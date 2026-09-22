@@ -80,6 +80,7 @@
   <PropertyGroup Label="UserMacros" />
   <ItemGroup>
     <ClCompile Include="run-test262.c" />
+    <ClCompile Include="zip.c" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="libquickjs.vcxproj">
@@ -88,6 +89,9 @@
     <ProjectReference Include="quickjs-libc.vcxproj">
       <Project>{9774DD8A-9FE5-4FC9-A7F7-F690B2710A50}</Project>
     </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="zip.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

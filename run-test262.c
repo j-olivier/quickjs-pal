@@ -50,6 +50,7 @@
 #include "list.h"
 #include "quickjs-libc.h"
 #include "quickjs-pal-overrides.h"
+#include "zip.h"
 
 #define CMD_NAME "run-test262"
 
@@ -61,6 +62,11 @@
    below, so the JS call stack can recurse as deep as some test262 tests
    expect. */
 #define TEST262_STACK_SIZE (2 << 20) /* 2 MiB, glibc default */
+
+/* used when "-z" asks to read tests & harness from "<dir>.zip" instead of
+   from the directory "<dir>" */
+static ZipArchive test_zip, harness_zip;
+BOOL use_zip = FALSE;
 
 typedef struct namelist_t {
     char **array;
@@ -137,6 +143,7 @@ char *stats_max_filename;
 pthread_mutex_t stats_mutex;
 int verbose;
 char *harness_dir;
+char *test_dir;
 char *harness_exclude;
 char *harness_features;
 char *harness_skip_features;
@@ -525,14 +532,18 @@ static int add_test_file(const char *filename, const struct stat *ptr, int flag)
     return 0;
 }
 
-/* find js files from the directory tree and sort the list */
-static void enumerate_tests(const char *path)
+static void sort_tests()
 {
     namelist_t *lp = &test_list;
     int start = lp->count;
-    ftw(path, add_test_file, 100);
     qsort(lp->array + start, lp->count - start, sizeof(*lp->array),
           namelist_cmp_indirect);
+}
+
+static void enumerate_tests(const char *path)
+{
+    ftw(path, add_test_file, 100);
+    sort_tests();
 }
 
 static void js_print_value_write(void *opaque, const char *buf, size_t len)
@@ -1020,7 +1031,10 @@ static char *load_file(const char *filename, size_t *lenp)
 {
     char *buf;
     size_t buf_len;
-    buf = (char *)js_load_file(NULL, &buf_len, filename);
+    if (test_zip.data)
+        buf = (char *)zip_find(&test_zip, filename, &buf_len);
+    else
+        buf = (char *)js_load_file(NULL, &buf_len, filename);
     if (!buf)
         perror_exit(1, filename);
     if (lenp)
@@ -1057,7 +1071,10 @@ static JSModuleDef *js_module_loader_test(JSContext *ctx,
         }
     }
 
-    buf = js_load_file(ctx, &buf_len, module_name);
+    if (test_zip.data)
+        buf = (uint8_t *)zip_find(&test_zip, module_name, &buf_len);
+    else
+        buf = js_load_file(ctx, &buf_len, module_name);
     if (!buf) {
         JS_ThrowReferenceError(ctx, "could not load module filename '%s'",
                                module_name);
@@ -1068,7 +1085,8 @@ static JSModuleDef *js_module_loader_test(JSContext *ctx,
         /* compile as JSON */
         JSValue val;
         val = JS_ParseJSON(ctx, (char *)buf, buf_len, module_name);
-        js_free(ctx, buf);
+        if (!zip_owns(&test_zip, buf))
+            js_free(ctx, buf);
         if (JS_IsException(val))
             return NULL;
         m = JS_NewCModule(ctx, module_name, json_module_init_test);
@@ -1084,7 +1102,8 @@ static JSModuleDef *js_module_loader_test(JSContext *ctx,
         /* compile the module */
         func_val = JS_Eval(ctx, (char *)buf, buf_len, module_name,
                            JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
-        js_free(ctx, buf);
+        if (!zip_owns(&test_zip, buf))
+            js_free(ctx, buf);
         if (JS_IsException(func_val))
             return NULL;
         /* the module is already referenced, so we must free it */
@@ -1235,9 +1254,7 @@ void load_config(const char *filename, const char *ignore)
                 continue;
             }
             if (str_equal(p, "testdir")) {
-                char *testdir = compose_path(base_name, q);
-                enumerate_tests(testdir);
-                free(testdir);
+                test_dir = compose_path(base_name, q);
                 continue;
             }
             if (str_equal(p, "harnessdir")) {
@@ -1356,6 +1373,9 @@ char *find_error(const char *filename, int *pline, int is_strict)
                     r++;
                     r += strcspn(r, "\n");
                 }
+                /* tolerate CRLF line endings in the error file */
+                if (r > q && r[-1] == '\r')
+                    r--;
                 if (pline)
                     *pline = line;
                 return strdup_len(q, r - q);
@@ -1663,7 +1683,10 @@ static int eval_file(JSContext *ctx, const char *base, const char *p,
     size_t buf_len;
     char *filename = compose_path(base, p);
 
-    buf = load_file(filename, &buf_len);
+    if (harness_zip.data)
+        buf = (char *)zip_find(&harness_zip, filename, &buf_len);
+    else
+        buf = (char *)js_load_file(NULL, &buf_len, filename);
     if (!buf) {
         warning("cannot load %s", filename);
         goto fail;
@@ -1673,12 +1696,14 @@ static int eval_file(JSContext *ctx, const char *base, const char *p,
         warning("error evaluating %s", filename);
         goto fail;
     }
-    free(buf);
+    if (!zip_owns(&harness_zip, buf))
+        free(buf);
     free(filename);
     return 0;
 
 fail:
-    free(buf);
+    if (!zip_owns(&harness_zip, buf))
+        free(buf);
     free(filename);
     return 1;
 }
@@ -2115,7 +2140,8 @@ int run_test(ThreadLocalStorage *tls, const char *filename, int index)
     }
     namelist_free(&include_list);
     free(error_type);
-    free(buf);
+    if (!zip_owns(&test_zip, buf))
+        free(buf);
 
     return ret;
 }
@@ -2193,7 +2219,8 @@ int run_test262_harness_test(ThreadLocalStorage *tls,
         }
         JS_FreeValue(ctx, promise);
     }
-    free(buf);
+    if (!zip_owns(&test_zip, buf))
+        free(buf);
     js_agent_free(ctx);
     JS_FreeContext(ctx);
     JS_FreeRuntime(rt);
@@ -2305,6 +2332,83 @@ void *run_test_dir_list(void *opaque)
     return NULL;
 }
 
+static char* compose_zip_filename(const char* path)
+{
+    size_t len = strlen(path);
+    char* zipfilename = malloc(len + 4 + 1); /* ".zip" + '\0' terminator */
+    memcpy(zipfilename, path, len);
+    memcpy(zipfilename + len, ".zip", 4 + 1);
+    return zipfilename;
+}
+
+/* load ZipArchive from "<path>.zip" if present and valid. */
+static BOOL zip_loaddir(ZipArchive *zip, const char* zippath)
+{
+    ZipError err = zip_load(zip, zippath);
+    if (err != ZIP_OK) {
+        if (err != ZIP_ERR_NOT_FOUND)
+            fprintf(stderr, "%s: %s (falling back to the directory)\n",
+                    zippath, zip_strerror(err));
+        return FALSE;
+    }
+    fprintf(stdout, "Using ZIP archive '%s' with %d files\n", zippath, zip->entry_count);
+    /* NUL-terminating file contents is required for the current parsing code.
+       It is possible since zip entries content have >1 byte suffix using
+       the next entry ZipLocalHeader or the first ZipCentralHeader */
+    for (int i = 0; i < zip->entry_count; i++) {
+        size_t size;
+        zip_content(zip->entries[i], &size)[size] = 0; /* NUL terminate in place */
+    }
+    return TRUE;
+}
+
+static void zip_enumerate_tests(const char* path)
+{
+    char* zippath = compose_zip_filename(path);
+    if (use_zip && zip_loaddir(&test_zip, zippath)) {
+        zip_ftw(&test_zip, add_test_file);
+        sort_tests();
+    }
+    else
+        enumerate_tests(path);
+    free(zippath);
+}
+
+/* progress state for zip_pack's callback below */
+typedef struct {
+    const char *src_dir;
+    int64_t last_report_ms;
+} ZipProgress;
+
+static void zip_progress(ZipArchive* zip, void *opaque)
+{
+    ZipProgress *p = opaque;
+    int64_t now = get_clock_ms();
+    /* refresh a one-line status at most every 500ms */
+    if (now - p->last_report_ms >= 500) {
+        p->last_report_ms = now;
+        printf("\r%s: %d files packed", p->src_dir, zip->entry_count);
+        fflush(stdout);
+    }
+}
+
+/* pack a directory tree into a stored zip, showing throttled progress */
+static void zip_pack_dir(const char *src_dir, const char *out_zip)
+{
+    ZipArchive zip;
+    ZipProgress p;
+    ZipError err;
+    p.src_dir = src_dir;
+    p.last_report_ms = get_clock_ms();
+    err = zip_pack(&zip, src_dir, out_zip, zip_progress, &p);
+    if (err != ZIP_OK) {
+        fprintf(stderr, "\n%s: %s\n", out_zip, zip_strerror(err));
+        exit(1);
+    }
+
+    printf("\r%s: %d files -> %s\n", src_dir, zip.entry_count, out_zip);
+}
+
 void help(void)
 {
     printf("run-test262 version " CONFIG_VERSION "\n"
@@ -2329,6 +2433,8 @@ void help(void)
            "-f file        execute single test from 'file'\n"
            "-r file        set the report file name (default=none)\n"
            "-x file        exclude tests listed in 'file'\n"
+           "-z             load test & harness files from config's <testdir>.zip & <harnessdir>.zip \n"
+           "-Z             pack config's <testdir> & <harnessdir> into zip archives\n"
            "--no-can-block set [[CanBlock]] to false (Atomics.wait will throw)\n");
     exit(1);
 }
@@ -2354,6 +2460,8 @@ int main(int argc, char **argv)
     BOOL can_block = TRUE;
     BOOL count_skipped_features = FALSE;
     int enable_progress = -1;
+    const char *config_filename = NULL;
+    BOOL do_pack = FALSE;
     clock_t clocks;
     
     pal_rt = JS_NewRuntime();
@@ -2413,13 +2521,18 @@ int main(int argc, char **argv)
         } else if (str_equal(arg, "-q")) {
             enable_progress = 0;
         } else if (str_equal(arg, "-c")) {
-            load_config(get_opt_arg(arg, argv[optind++]), ignore);
+            config_filename = get_opt_arg(arg, argv[optind++]);
         } else if (str_equal(arg, "-d")) {
             enumerate_tests(get_opt_arg(arg, argv[optind++]));
         } else if (str_equal(arg, "-e")) {
             error_filename = get_opt_arg(arg, argv[optind++]);
         } else if (str_equal(arg, "-x")) {
             namelist_load(&exclude_list, get_opt_arg(arg, argv[optind++]));
+        } else if (str_equal(arg, "-Z")) {
+            do_pack = TRUE;
+            use_zip = TRUE;
+        } else if (str_equal(arg, "-z")) {
+            use_zip = TRUE;
         } else if (str_equal(arg, "-f")) {
             is_dir_list = FALSE;
         } else if (str_equal(arg, "-r")) {
@@ -2444,8 +2557,34 @@ int main(int argc, char **argv)
         }
     }
 
+    if (config_filename)
+        load_config(config_filename, ignore);
+
+    if (do_pack) {
+        /* pack the test & harness folders set by load_config() */
+        if (test_dir != NULL) {
+            char* zippath = compose_zip_filename(test_dir);
+            zip_pack_dir(test_dir, zippath);
+            free(zippath);
+        }
+        if (harness_dir != NULL) {
+            char* zippath = compose_zip_filename(harness_dir);
+            zip_pack_dir(harness_dir, zippath);
+            free(zippath);
+        }
+    }
+
+    if (test_dir != NULL)
+        zip_enumerate_tests(test_dir);
+
     if (optind >= argc && !test_list.count)
         help();
+
+    if (use_zip) {
+        char* zippath = compose_zip_filename(harness_dir);
+        zip_loaddir(&harness_zip, zippath);
+        free(zippath);
+    }
 
     if (is_test262_harness) {
         return run_test262_harness_test(tls, argv[optind], is_module, can_block);
@@ -2461,7 +2600,7 @@ int main(int argc, char **argv)
     nthreads = max_int(nthreads, 1);
 
     if (error_filename) {
-        error_file = load_file(error_filename, NULL);
+        error_file = (char*)js_load_file(NULL, NULL, error_filename);
         if (only_check_errors && error_file) {
             namelist_free(&test_list);
             namelist_add_from_error_file(&test_list, error_file);
@@ -2660,11 +2799,14 @@ int main(int argc, char **argv)
     namelist_free(&exclude_dir_list);
     namelist_free(&error_list);
     free(harness_dir);
+    free(test_dir);
     free(harness_skip_features);
     free(harness_skip_features_count);
     free(harness_features);
     free(harness_exclude);
     free(error_file);
+    zip_close(&harness_zip);
+    zip_close(&test_zip);
 
     JS_FreeRuntime(pal_rt);
 
