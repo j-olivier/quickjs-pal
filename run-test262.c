@@ -57,6 +57,11 @@
    without a cap this can take very long on 64-bit systems and slow the tests down. */
 #define TEST262_MEMORY_LIMIT ((size_t)256 << 20) /* 256 MiB */
 
+/* must match the native thread stack size set via pthread_attr_setstacksize()
+   below, so the JS call stack can recurse as deep as some test262 tests
+   expect. */
+#define TEST262_STACK_SIZE (2 << 20) /* 2 MiB, glibc default */
+
 typedef struct namelist_t {
     char **array;
     int count;
@@ -611,6 +616,7 @@ static void *agent_start(void *arg)
         fatal(1, "JS_NewRuntime failure");
     }
     JS_SetMemoryLimit(rt, TEST262_MEMORY_LIMIT);
+    JS_SetRuntimeStack(rt, NULL, TEST262_STACK_SIZE);
     JS_SetRuntimeOpaque(rt, tls);
     ctx = JS_NewContext(rt);
     if (ctx == NULL) {
@@ -699,7 +705,7 @@ static JSValue js_agent_start(JSContext *ctx, JSValue this_val,
     pthread_attr_init(&attr);
     // musl libc gives threads 80 kb stacks, much smaller than
     // JS_DEFAULT_STACK_SIZE (256 kb)
-    pthread_attr_setstacksize(&attr, 2 << 20); // 2 MB, glibc default
+    pthread_attr_setstacksize(&attr, TEST262_STACK_SIZE);
     pthread_create(&agent->tid, &attr, agent_start, agent);
     pthread_attr_destroy(&attr);
     return JS_UNDEFINED;
@@ -1824,6 +1830,7 @@ int run_test_buf(ThreadLocalStorage *tls,
         fatal(1, "JS_NewRuntime failure");
     }
     JS_SetMemoryLimit(rt, TEST262_MEMORY_LIMIT);
+    JS_SetRuntimeStack(rt, NULL, TEST262_STACK_SIZE);
     JS_SetRuntimeOpaque(rt, tls);
     ctx = JS_NewContext(rt);
     if (ctx == NULL) {
@@ -2131,6 +2138,7 @@ int run_test262_harness_test(ThreadLocalStorage *tls,
         fatal(1, "JS_NewRuntime failure");
     }
     JS_SetMemoryLimit(rt, TEST262_MEMORY_LIMIT);
+    JS_SetRuntimeStack(rt, NULL, TEST262_STACK_SIZE);
     JS_SetRuntimeOpaque(rt, tls);
     ctx = JS_NewContext(rt);
     if (ctx == NULL) {
@@ -2542,7 +2550,7 @@ int main(int argc, char **argv)
             th->thread_index = i;
             
             pthread_attr_init(&attr);
-            pthread_attr_setstacksize(&attr, 2 << 20); // 2 MB, glibc default
+            pthread_attr_setstacksize(&attr, TEST262_STACK_SIZE);
             pthread_create(&th->tid, &attr, run_test_dir_list, th);
             pthread_attr_destroy(&attr);
         }

@@ -349,6 +349,14 @@ struct JSRuntime {
     uintptr_t stack_top;
     uintptr_t stack_limit; /* lower stack limit */
 
+    /* fixed-size buffer for JS call frames (args, locals, operand
+       stack). Set with JS_SetRuntimeStack(), or allocated with a
+       default size if not set. */
+    uint8_t *call_stack_buf;
+    uint8_t *call_stack_buf_end;
+    uint8_t *call_stack_top;
+    BOOL call_stack_buf_owned;
+
     JSValue current_exception;
     /* true if the current exception cannot be catched */
     BOOL current_exception_is_uncatchable : 8;
@@ -1289,6 +1297,7 @@ static JSProperty *add_property(JSContext *ctx,
 static void free_property(JSRuntime *rt, JSProperty *pr, int prop_flags);
 static int JS_ToBigInt64Free(JSContext *ctx, int64_t *pres, JSValue val);
 JSValue JS_ThrowOutOfMemory(JSContext *ctx);
+static JSValue JS_ThrowStackOverflow(JSContext *ctx);
 static JSValue JS_ThrowTypeErrorRevokedProxy(JSContext *ctx);
 
 static int js_resolve_proxy(JSContext *ctx, JSValueConst *pval, int throw_exception);
@@ -2079,6 +2088,25 @@ static inline BOOL js_check_stack_overflow(JSRuntime *rt, size_t alloca_size)
 }
 #endif
 
+/* fixed native stack cost of one more nested JS call: call-frame data
+   (args, locals, operand stack) now comes from call_stack_buf, not
+   the native stack, so js_check_stack_overflow() no longer needs a
+   size tied to that data; this bounds call depth instead. */
+#define JS_CALL_STACK_OVERHEAD sizeof(JSStackFrame)
+
+/* Take 'size' bytes from the runtime's call stack buffer (see
+   JS_SetRuntimeStack()). Returns NULL if not enough room is left.
+   The caller must give the memory back in LIFO order, by setting
+   rt->call_stack_top back to the returned pointer. */
+static void *js_call_stack_alloc(JSRuntime *rt, size_t size)
+{
+    uint8_t *p = rt->call_stack_top;
+    if (unlikely(size > (size_t)(rt->call_stack_buf_end - p)))
+        return NULL;
+    rt->call_stack_top = p + size;
+    return p;
+}
+
 JSRuntime *JS_NewRuntime2(const JSMallocFunctions *mf, void *opaque, JSPal *pal)
 {
     JSRuntime *rt;
@@ -2132,6 +2160,12 @@ JSRuntime *JS_NewRuntime2(const JSMallocFunctions *mf, void *opaque, JSPal *pal)
 
     rt->stack_size = JS_DEFAULT_STACK_SIZE;
     JS_UpdateStackTop(rt);
+
+    /* set up the default call stack buffer; can be changed later
+       with JS_SetRuntimeStack() */
+    JS_SetRuntimeStack(rt, NULL, 0);
+    if (!rt->call_stack_buf)
+        goto fail;
 
     rt->current_exception = JS_UNINITIALIZED;
 
@@ -2574,6 +2608,8 @@ void JS_FreeRuntime(JSRuntime *rt)
     js_free_rt(rt, rt->atom_array);
     js_free_rt(rt, rt->atom_hash);
     js_free_rt(rt, rt->shape_hash);
+    if (rt->call_stack_buf_owned)
+        js_free_rt(rt, rt->call_stack_buf);
 #ifdef DUMP_LEAKS
     if (!list_empty(&rt->string_list)) {
         if (rt->rt_info) {
@@ -2895,6 +2931,30 @@ void JS_UpdateStackTop(JSRuntime *rt)
 {
     rt->stack_top = js_get_stack_pointer();
     update_stack_limit(rt);
+}
+
+void JS_SetRuntimeStack(JSRuntime *rt, void *buf, size_t size)
+{
+    if (rt->call_stack_buf_owned)
+        js_free_rt(rt, rt->call_stack_buf);
+    if (!buf) {
+        if (size == 0)
+            size = JS_DEFAULT_VM_STACK_SIZE;
+        buf = js_malloc_rt(rt, size);
+        if (!buf) {
+            rt->call_stack_buf = NULL;
+            rt->call_stack_top = NULL;
+            rt->call_stack_buf_end = NULL;
+            rt->call_stack_buf_owned = FALSE;
+            return;
+        }
+        rt->call_stack_buf_owned = TRUE;
+    } else {
+        rt->call_stack_buf_owned = FALSE;
+    }
+    rt->call_stack_buf = buf;
+    rt->call_stack_top = buf;
+    rt->call_stack_buf_end = (uint8_t *)buf + size;
 }
 
 static inline BOOL is_strict_mode(JSContext *ctx)
@@ -6137,12 +6197,17 @@ static JSValue js_c_function_data_call(JSContext *ctx, JSValueConst func_obj,
                                        int argc, JSValueConst *argv, int flags)
 {
     JSCFunctionDataRecord *s = JS_GetOpaque(func_obj, JS_CLASS_C_FUNCTION_DATA);
+    JSRuntime *rt = ctx->rt;
     JSValueConst *arg_buf;
+    uint8_t *stack_mark = rt->call_stack_top;
+    JSValue ret_val;
     int i;
 
     /* XXX: could add the function on the stack for debug */
     if (unlikely(argc < s->length)) {
-        arg_buf = __builtin_alloca(sizeof(arg_buf[0]) * s->length);
+        arg_buf = js_call_stack_alloc(rt, sizeof(arg_buf[0]) * s->length);
+        if (!arg_buf)
+            return JS_ThrowStackOverflow(ctx);
         for(i = 0; i < argc; i++)
             arg_buf[i] = argv[i];
         for(i = argc; i < s->length; i++)
@@ -6151,7 +6216,9 @@ static JSValue js_c_function_data_call(JSContext *ctx, JSValueConst func_obj,
         arg_buf = argv;
     }
 
-    return s->func(ctx, this_val, argc, arg_buf, s->magic, s->data);
+    ret_val = s->func(ctx, this_val, argc, arg_buf, s->magic, s->data);
+    rt->call_stack_top = stack_mark;
+    return ret_val;
 }
 
 JSValue JS_NewCFunctionData(JSContext *ctx, JSCFunctionData *func,
@@ -17903,6 +17970,7 @@ static JSValue js_call_c_function(JSContext *ctx, JSValueConst func_obj,
     JSStackFrame sf_s, *sf = &sf_s, *prev_sf;
     JSValue ret_val;
     JSValueConst *arg_buf;
+    uint8_t *stack_mark;
     int arg_count, i;
     JSCFunctionEnum cproto;
 
@@ -17911,7 +17979,7 @@ static JSValue js_call_c_function(JSContext *ctx, JSValueConst func_obj,
     arg_count = p->u.cfunc.length;
 
     /* better to always check stack overflow */
-    if (js_check_stack_overflow(rt, sizeof(arg_buf[0]) * arg_count))
+    if (js_check_stack_overflow(rt, JS_CALL_STACK_OVERHEAD))
         return JS_ThrowStackOverflow(ctx);
 
     prev_sf = rt->current_stack_frame;
@@ -17922,10 +17990,15 @@ static JSValue js_call_c_function(JSContext *ctx, JSValueConst func_obj,
     sf->cur_func = (JSValue)func_obj;
     sf->arg_count = argc;
     arg_buf = argv;
+    stack_mark = rt->call_stack_top;
 
     if (unlikely(argc < arg_count)) {
         /* ensure that at least argc_count arguments are readable */
-        arg_buf = __builtin_alloca(sizeof(arg_buf[0]) * arg_count);
+        arg_buf = js_call_stack_alloc(rt, sizeof(arg_buf[0]) * arg_count);
+        if (!arg_buf) {
+            rt->current_stack_frame = prev_sf;
+            return JS_ThrowStackOverflow(ctx);
+        }
         for(i = 0; i < argc; i++)
             arg_buf[i] = argv[i];
         for(i = argc; i < arg_count; i++)
@@ -18022,6 +18095,7 @@ static JSValue js_call_c_function(JSContext *ctx, JSValueConst func_obj,
         break;
     }
 
+    rt->call_stack_top = stack_mark;
     rt->current_stack_frame = sf->prev_frame;
     return ret_val;
 }
@@ -18030,17 +18104,23 @@ static JSValue js_call_bound_function(JSContext *ctx, JSValueConst func_obj,
                                       JSValueConst this_obj,
                                       int argc, JSValueConst *argv, int flags)
 {
+    JSRuntime *rt = ctx->rt;
     JSObject *p;
     JSBoundFunction *bf;
     JSValueConst *arg_buf, new_target;
+    uint8_t *stack_mark;
+    JSValue ret_val;
     int arg_count, i;
 
     p = JS_VALUE_GET_OBJ(func_obj);
     bf = p->u.bound_function;
     arg_count = bf->argc + argc;
-    if (js_check_stack_overflow(ctx->rt, sizeof(JSValue) * arg_count))
+    if (js_check_stack_overflow(rt, JS_CALL_STACK_OVERHEAD))
         return JS_ThrowStackOverflow(ctx);
-    arg_buf = __builtin_alloca(sizeof(JSValue) * arg_count);
+    stack_mark = rt->call_stack_top;
+    arg_buf = js_call_stack_alloc(rt, sizeof(JSValue) * arg_count);
+    if (!arg_buf)
+        return JS_ThrowStackOverflow(ctx);
     for(i = 0; i < bf->argc; i++) {
         arg_buf[i] = bf->argv[i];
     }
@@ -18051,12 +18131,14 @@ static JSValue js_call_bound_function(JSContext *ctx, JSValueConst func_obj,
         new_target = this_obj;
         if (js_same_value(ctx, func_obj, new_target))
             new_target = bf->func_obj;
-        return JS_CallConstructor2(ctx, bf->func_obj, new_target,
-                                   arg_count, arg_buf);
+        ret_val = JS_CallConstructor2(ctx, bf->func_obj, new_target,
+                                      arg_count, arg_buf);
     } else {
-        return JS_Call(ctx, bf->func_obj, bf->this_val,
-                       arg_count, arg_buf);
+        ret_val = JS_Call(ctx, bf->func_obj, bf->this_val,
+                          arg_count, arg_buf);
     }
+    rt->call_stack_top = stack_mark;
+    return ret_val;
 }
 
 /* argument of OP_special_object */
@@ -18094,7 +18176,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
     int opcode, arg_allocated_size, i;
     JSValue *local_buf, *stack_buf, *var_buf, *arg_buf, *sp, ret_val, *pval;
     JSVarRef **var_refs;
-    size_t alloca_size;
+    size_t frame_size;
 
 #if !DIRECT_DISPATCH
 #define SWITCH(pc)      switch (opcode = *pc++)
@@ -18169,10 +18251,14 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
         arg_allocated_size = 0;
     }
 
-    alloca_size = sizeof(JSValue) * (arg_allocated_size + b->var_count +
-                                     b->stack_size) +
+    frame_size = sizeof(JSValue) * (arg_allocated_size + b->var_count +
+                                    b->stack_size) +
         sizeof(JSVarRef *) * b->var_ref_count;
-    if (js_check_stack_overflow(rt, alloca_size))
+    if (js_check_stack_overflow(rt, JS_CALL_STACK_OVERHEAD))
+        return JS_ThrowStackOverflow(caller_ctx);
+
+    local_buf = js_call_stack_alloc(rt, frame_size);
+    if (!local_buf)
         return JS_ThrowStackOverflow(caller_ctx);
 
     sf->js_mode = b->js_mode;
@@ -18181,7 +18267,6 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
     sf->cur_func = (JSValue)func_obj;
     var_refs = p->u.func.var_refs;
 
-    local_buf = __builtin_alloca(alloca_size);
     if (unlikely(arg_allocated_size)) {
         int n = min_int(argc, b->arg_count);
         arg_buf = local_buf;
@@ -21048,6 +21133,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
         for(pval = local_buf; pval < sp; pval++) {
             JS_FreeValue(ctx, *pval);
         }
+        rt->call_stack_top = (uint8_t *)local_buf;
     }
     rt->current_stack_frame = sf->prev_frame;
     return ret_val;

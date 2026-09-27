@@ -326,6 +326,11 @@ static inline JSValue __JS_NewShortBigInt(JSContext *ctx, int64_t d)
 #define JS_DEFAULT_STACK_SIZE (1024 * 1024)
 #endif
 
+/* default size of the call frame buffer */
+#ifndef JS_DEFAULT_VM_STACK_SIZE
+#define JS_DEFAULT_VM_STACK_SIZE (64 * 1024)
+#endif
+
 /* JS_Eval() flags */
 #define JS_EVAL_TYPE_GLOBAL   (0 << 0) /* global code (default) */
 #define JS_EVAL_TYPE_MODULE   (1 << 0) /* module code */
@@ -375,6 +380,13 @@ void JS_SetMaxStackSize(JSRuntime *rt, size_t stack_size);
 /* should be called when changing thread to update the stack top value
    used to check stack overflow. */
 void JS_UpdateStackTop(JSRuntime *rt);
+/* Set the fixed-size buffer used for JS call frames (arguments,
+   local variables, operand stack). 'buf' must stay valid and unused
+   by anything else while 'rt' is alive.
+   If 'buf' is NULL, the runtime allocates and owns its own buffer:
+   'size' bytes, or JS_DEFAULT_VM_STACK_SIZE bytes if 'size' is 0.
+   Do not call this while JS code is running on 'rt'. */
+void JS_SetRuntimeStack(JSRuntime *rt, void *buf, size_t size);
 JSRuntime *JS_NewRuntime2(const JSMallocFunctions *mf, void *opaque, JSPal *pal);
 void JS_FreeRuntime(JSRuntime *rt);
 void *JS_GetRuntimeOpaque(JSRuntime *rt);
