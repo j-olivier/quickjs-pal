@@ -146,6 +146,7 @@ else
     AR=$(CROSS_PREFIX)ar
   endif
 endif
+CXX?=g++
 STRIP?=$(CROSS_PREFIX)strip
 ifdef CONFIG_M32
 CFLAGS+=-msse2 -mfpmath=sse # use SSE math for correct FP rounding
@@ -281,6 +282,11 @@ qjs$(EXE): $(QJS_OBJS)
 qjs-debug$(EXE): $(patsubst %.o, %.debug.o, $(QJS_OBJS))
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
+# builds quickjs.c with g++ instead of gcc (all other objects stay gcc-built)
+# to compare C vs C++ compiler codegen/performance.
+qjs-cpp$(EXE): $(OBJDIR)/quickjs.cpp.o $(filter-out $(OBJDIR)/quickjs.o, $(QJS_OBJS))
+	$(CXX) $(LDFLAGS) $(LDEXPORT) -o $@ $^ $(LIBS)
+
 qjsc$(EXE): $(OBJDIR)/qjsc.o $(QJS_LIB_OBJS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
@@ -364,6 +370,9 @@ $(OBJDIR)/%.nolto.o: %.c | $(OBJDIR)
 
 $(OBJDIR)/%.debug.o: %.c | $(OBJDIR)
 	$(CC) $(CFLAGS_DEBUG) -c -o $@ $<
+
+$(OBJDIR)/%.cpp.o: %.c | $(OBJDIR)
+	$(CXX) $(CFLAGS_OPT) -std=gnu++17 -fpermissive -c -o $@ $<
 
 $(OBJDIR)/%.fuzz.o: %.c | $(OBJDIR)
 	$(CC) $(CFLAGS_OPT) -fsanitize=fuzzer-no-link -c -o $@ $<

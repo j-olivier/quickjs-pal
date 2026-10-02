@@ -26,6 +26,10 @@
 
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* unicode standard version */
 #define LIBUNICODE_UNICODE_VERSION_MAJOR 17
 #define LIBUNICODE_UNICODE_VERSION_MINOR 0
@@ -194,5 +198,9 @@ static inline int lre_js_is_ident_next(uint32_t c) {
 #endif
     }
 }
+
+#ifdef __cplusplus
+} /* extern "C" { */
+#endif
 
 #endif /* LIBUNICODE_H */

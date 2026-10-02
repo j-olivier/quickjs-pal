@@ -235,6 +235,9 @@ typedef enum {
     JS_GC_PHASE_REMOVE_CYCLES,
 } JSGCPhaseEnum;
 
+#ifdef __cplusplus
+enum OPCodeEnum : int;
+#endif
 typedef enum OPCodeEnum OPCodeEnum;
 
 /* JS malloc */
@@ -1139,7 +1142,11 @@ typedef enum OPCodeFormat {
 #undef FMT
 } OPCodeFormat;
 
-enum OPCodeEnum {
+enum OPCodeEnum
+#ifdef __cplusplus
+    : int
+#endif
+{
 #define FMT(f)
 #define DEF(id, size, n_pop, n_push, f) OP_ ## id,
 #define def(id, size, n_pop, n_push, f)
@@ -18184,6 +18191,26 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
 #define DEFAULT         default
 #define BREAK           break
 #else
+#ifdef __cplusplus
+    /* C++ has no GNU range-designated initializer ([a ... b] = v), so the
+       table is filled positionally by a one-time init block instead; the
+       end result is the same table as the C build below. */
+    static const void *dispatch_table[256];
+    static bool dispatch_table_init = ({
+        int dispatch_table_idx = 0;
+#define DEF(id, size, n_pop, n_push, f) dispatch_table[dispatch_table_idx++] = && case_OP_ ## id;
+#if SHORT_OPCODES
+#define def(id, size, n_pop, n_push, f)
+#else
+#define def(id, size, n_pop, n_push, f) dispatch_table[dispatch_table_idx++] = &&case_default;
+#endif
+#include "quickjs-opcode.h"
+        while (dispatch_table_idx < 256)
+            dispatch_table[dispatch_table_idx++] = &&case_default;
+        true;
+    });
+    (void)dispatch_table_init;
+#else
     static const void * const dispatch_table[256] = {
 #define DEF(id, size, n_pop, n_push, f) && case_OP_ ## id,
 #if SHORT_OPCODES
@@ -18194,6 +18221,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
 #include "quickjs-opcode.h"
         [ OP_COUNT ... 255 ] = &&case_default
     };
+#endif
 #define SWITCH(pc)      goto *dispatch_table[opcode = *pc++];
 #ifdef OPCODE_ASM_LABEL
 #define CASE(op)        case_ ## op: asm volatile("label_" #op ":\n.globl label_" #op); dummy_case_ ## op
@@ -47150,8 +47178,8 @@ static int js_string_delete_property(JSContext *ctx,
 
 static const JSClassExoticMethods js_string_exotic_methods = {
     .get_own_property = js_string_get_own_property,
-    .define_own_property = js_string_define_own_property,
     .delete_property = js_string_delete_property,
+    .define_own_property = js_string_define_own_property,
 };
 
 static JSValue js_string_constructor(JSContext *ctx, JSValueConst new_target,
@@ -53447,9 +53475,9 @@ static int js_resolve_proxy(JSContext *ctx, JSValueConst *pval, BOOL throw_excep
 
 static const JSClassExoticMethods js_proxy_exotic_methods = {
     .get_own_property = js_proxy_get_own_property,
-    .define_own_property = js_proxy_define_own_property,
-    .delete_property = js_proxy_delete_property,
     .get_own_property_names = js_proxy_get_own_property_names,
+    .delete_property = js_proxy_delete_property,
+    .define_own_property = js_proxy_define_own_property,
     .has_property = js_proxy_has,
     .get_property = js_proxy_get,
     .set_property = js_proxy_set,
@@ -63449,6 +63477,9 @@ int JS_AddIntrinsicTypedArrays(JSContext *ctx)
     if (JS_IsException(typed_array_base_func))
         return -1;
 
+    /* Used to squelch a -Wcast-function-type warning. */
+    JSCFunctionType ft = { .generic_magic = js_typed_array_constructor };
+
     /* TypedArray.prototype.toString must be the same object as Array.prototype.toString */
     obj = JS_GetProperty(ctx, ctx->class_proto[JS_CLASS_ARRAY], JS_ATOM_toString);
     if (JS_IsException(obj))
@@ -63462,9 +63493,7 @@ int JS_AddIntrinsicTypedArrays(JSContext *ctx)
     JS_FreeValue(ctx, typed_array_base_proto);
     if (ret < 0)
         goto fail;
-    
-    /* Used to squelch a -Wcast-function-type warning. */
-    JSCFunctionType ft = { .generic_magic = js_typed_array_constructor };
+
     for(i = JS_CLASS_UINT8C_ARRAY; i < JS_CLASS_UINT8C_ARRAY + JS_TYPED_ARRAY_COUNT; i++) {
         char buf[ATOM_GET_STR_BUF_SIZE];
         const char *name;
