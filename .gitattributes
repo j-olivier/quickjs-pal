@@ -1,0 +1,9 @@
+* text=auto eol=lf
+
+# Visual Studio solution/project files use CRLF
+*.sln text eol=crlf
+*.vcxproj text eol=crlf
+*.vcxproj.filters text eol=crlf
+*.vcxproj.user text eol=crlf
+*.props text eol=crlf
+*.targets text eol=crlf
