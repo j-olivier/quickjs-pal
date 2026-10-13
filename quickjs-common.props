@@ -32,6 +32,15 @@
       <PreprocessorDefinitions>CONFIG_TEMPORAL_INTL;strcasecmp=_stricmp;strncasecmp=_strnicmp;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>
+  <!-- 64 bit NaN boxing of JSValue: off by default, set JsNanBoxing64=true to enable (x64 only) -->
+  <PropertyGroup>
+    <JsNanBoxing64 Condition="'$(JsNanBoxing64)'==''">false</JsNanBoxing64>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Platform)'=='x64' And '$(JsNanBoxing64)'=='true'">
+    <ClCompile>
+      <PreprocessorDefinitions>JS_NAN_BOXING_64;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
     <ClCompile>
       <Optimization>Disabled</Optimization>

@@ -58,45 +58,25 @@ typedef uint32_t JSAtom;
 #define JS_PTR64_DEF(a)
 #endif
 
-/* JSValue is NaN-boxed into a single uint64_t instead of the larger
-   {JSValueUnion u; int64_t tag;} struct. On 32-bit targets the tag/payload
-   split is 32/32 and a pointer fits the payload exactly. On 64-bit targets
-   it is opt-in (define JS_NAN_BOXING_64) and uses a 20/44 split instead:
-   every pointer ever stored in a JSValue must then fit in
-   JS_NAN_BOX_PTR_BITS bits (top 20 bits zero). This holds for ordinary heap
-   addresses on x86-64/arm64 (44 bits is 16TB), but isn't yet enforced by a
-   dedicated allocator reserving a bounded virtual address range per
-   JSRuntime.
-
-   The tag field can't be made much narrower than this: the float64 tag
-   trick (see JS_FLOAT64_TAG_ADDEND below) biases the quiet-NaN bit pattern
-   so that every double's tag-field value lands numerically above the
-   small range of explicit JS_TAG_* values. That requires enough spare
-   mantissa bits inside the tag field (tag field width - 12, for the
-   sign+exponent bits) to cover the explicit tag range; below ~18 bits the
-   two ranges overlap and ordinary values like -0.0 or negative subnormals
-   get misdetected as an explicit tag instead of JS_TAG_FLOAT64. */
 #ifndef JS_PTR64
 #define JS_NAN_BOXING
-#define JS_NAN_BOX_PTR_BITS 32
-#else//if defined(JS_NAN_BOXING_64)
+#define JS_NAN_BOX_TAG_SHIFT 32
+#elif defined(JS_NAN_BOXING_64)
+/* optional NaN boxing with 64 bit pointers: 20 bit tag, 44 bit
+   payload. All the pointers stored in a JSValue must fit in 44 bits. */
 #define JS_NAN_BOXING
-#define JS_NAN_BOX_PTR_BITS 44
+#define JS_NAN_BOX_TAG_SHIFT 44
 #endif
 
-#if defined(__SIZEOF_INT128__) && (INTPTR_MAX >= INT64_MAX)
+/* 32 bit limbs are used with JS_NAN_BOXING_64 so that a short BigInt
+   still fits in the payload */
+#if defined(__SIZEOF_INT128__) && (INTPTR_MAX >= INT64_MAX) && !defined(JS_NAN_BOXING_64)
 #define JS_LIMB_BITS 64
 #else
 #define JS_LIMB_BITS 32
 #endif
 
-#ifdef JS_NAN_BOXING
-/* the short BigInt payload shares the NaN-boxed value's payload field with
-   pointers/ints, so it is bounded by that field's width, not JS_LIMB_BITS. */
-#define JS_SHORT_BIG_INT_BITS JS_NAN_BOX_PTR_BITS
-#else
 #define JS_SHORT_BIG_INT_BITS JS_LIMB_BITS
-#endif
     
 enum {
     /* all tags with a reference count are negative */
@@ -109,15 +89,15 @@ enum {
     JS_TAG_FUNCTION_BYTECODE = -2, /* used internally */
     JS_TAG_OBJECT      = -1,
 
-    JS_TAG_INT         = 0,   /* value as 32bits signed int */
-    JS_TAG_BOOL        = 1,   /* value as 32bits signed int */
-    JS_TAG_NULL        = 2,   /* value set to 0 */
-    JS_TAG_UNDEFINED   = 3,   /* value set to 0 */
-    JS_TAG_UNINITIALIZED = 4, /* value set to 0 */
-    JS_TAG_CATCH_OFFSET = 5,  /* value as offset 32bits signed int */
-    JS_TAG_EXCEPTION   = 6,   /* value set to 0 */
-    JS_TAG_SHORT_BIG_INT = 7, /* value as 64bits signed int */
-    JS_TAG_FLOAT64     = 8,   /* value as 64bits float */
+    JS_TAG_INT         = 0,
+    JS_TAG_BOOL        = 1,
+    JS_TAG_NULL        = 2,
+    JS_TAG_UNDEFINED   = 3,
+    JS_TAG_UNINITIALIZED = 4,
+    JS_TAG_CATCH_OFFSET = 5,
+    JS_TAG_EXCEPTION   = 6,
+    JS_TAG_SHORT_BIG_INT = 7,
+    JS_TAG_FLOAT64     = 8,
     /* any larger tag is FLOAT64 if JS_NAN_BOXING */
 };
 
@@ -167,39 +147,22 @@ static inline JSValue __JS_NewShortBigInt(JSContext *ctx, int32_t d)
 {
     return JS_MKVAL(JS_TAG_SHORT_BIG_INT, d);
 }
-
 #elif defined(JS_NAN_BOXING)
 
 typedef uint64_t JSValue;
 
 #define JSValueConst JSValue
 
-#define JS_NAN_BOX_TAG_SHIFT JS_NAN_BOX_PTR_BITS
-#define JS_NAN_BOX_PTR_MASK  (((uint64_t)1 << JS_NAN_BOX_PTR_BITS) - 1)
-
-/* sign-extend the (64 - JS_NAN_BOX_PTR_BITS)-bit tag field */
-#define JS_VALUE_GET_TAG(v) ((int32_t)((int64_t)(v) >> JS_NAN_BOX_TAG_SHIFT))
+#define JS_VALUE_GET_TAG(v) (int)((int64_t)(v) >> JS_NAN_BOX_TAG_SHIFT)
 #define JS_VALUE_GET_INT(v) (int)(v)
 #define JS_VALUE_GET_BOOL(v) (int)(v)
-/* pointers only ever use the low JS_NAN_BOX_PTR_BITS bits (zero-extended) */
-#define JS_VALUE_GET_PTR(v) (void *)(uintptr_t)((v) & JS_NAN_BOX_PTR_MASK)
+#define JS_VALUE_GET_SHORT_BIG_INT(v) (int)(v)
+#define JS_VALUE_GET_PTR(v) (void *)(intptr_t)((v) & (((uint64_t)1 << JS_NAN_BOX_TAG_SHIFT) - 1))
 
 #define JS_MKVAL(tag, val) (((uint64_t)(tag) << JS_NAN_BOX_TAG_SHIFT) | (uint32_t)(val))
-#define JS_MKPTR(tag, ptr) (((uint64_t)(tag) << JS_NAN_BOX_TAG_SHIFT) | ((uintptr_t)(ptr) & JS_NAN_BOX_PTR_MASK))
+#define JS_MKPTR(tag, ptr) (((uint64_t)(tag) << JS_NAN_BOX_TAG_SHIFT) | (uintptr_t)(ptr))
 
-#if JS_NAN_BOX_PTR_BITS == 32
-#define JS_VALUE_GET_SHORT_BIG_INT(v) (int)(v)
-#else
-/* sign-extend the JS_NAN_BOX_PTR_BITS-wide payload back to 64 bits */
-#define JS_VALUE_GET_SHORT_BIG_INT(v) \
-    ((int64_t)((uint64_t)(v) << (64 - JS_NAN_BOX_PTR_BITS)) >> (64 - JS_NAN_BOX_PTR_BITS))
-#endif
-
-/* top JS_NAN_BOX_PTR_BITS-complement bits of the canonical quiet-NaN pattern
-   0x7ff8000000000000, biased so every double's tag field lands numerically
-   above the explicit JS_TAG_* range (quiet NaN encoding) */
-#define JS_FLOAT64_TAG_ADDEND \
-    ((int64_t)(0x7ff8000000000000ULL >> JS_NAN_BOX_PTR_BITS) - JS_TAG_FIRST + 1)
+#define JS_FLOAT64_TAG_ADDEND ((int)(0x7ff8000000000000ULL >> JS_NAN_BOX_TAG_SHIFT) - JS_TAG_FIRST + 1) /* quiet NaN encoding */
 
 static inline double JS_VALUE_GET_FLOAT64(JSValue v)
 {
@@ -245,24 +208,15 @@ static inline int JS_VALUE_GET_NORM_TAG(JSValue v)
 
 static inline JS_BOOL JS_VALUE_IS_NAN(JSValue v)
 {
-    /* compare raw (non sign-extended) tag fields: JS_NAN's low
-       JS_NAN_BOX_TAG_SHIFT bits are always 0 by construction */
-    return (uint32_t)(v >> JS_NAN_BOX_TAG_SHIFT) ==
-           (uint32_t)((uint64_t)JS_NAN >> JS_NAN_BOX_TAG_SHIFT);
+    uint32_t tag;
+    tag = JS_VALUE_GET_TAG(v);
+    return tag == (uint32_t)((int64_t)JS_NAN >> JS_NAN_BOX_TAG_SHIFT);
 }
 
-#if JS_NAN_BOX_PTR_BITS == 32
 static inline JSValue __JS_NewShortBigInt(JSContext *ctx, int32_t d)
 {
     return JS_MKVAL(JS_TAG_SHORT_BIG_INT, d);
 }
-#else
-static inline JSValue __JS_NewShortBigInt(JSContext *ctx, int64_t d)
-{
-    return ((uint64_t)JS_TAG_SHORT_BIG_INT << JS_NAN_BOX_TAG_SHIFT) |
-           ((uint64_t)d & JS_NAN_BOX_PTR_MASK);
-}
-#endif
 
 #else /* !JS_NAN_BOXING */
 
@@ -300,7 +254,7 @@ typedef struct JSValue {
 
 #define JS_TAG_IS_FLOAT64(tag) ((unsigned)(tag) == JS_TAG_FLOAT64)
 
-#define JS_NAN (JSValue){ .u = { .float64 = JS_FLOAT64_NAN }, .tag = JS_TAG_FLOAT64 }
+#define JS_NAN (JSValue){ .u.float64 = JS_FLOAT64_NAN, JS_TAG_FLOAT64 }
 
 static inline JSValue __JS_NewFloat64(JSContext *ctx, double d)
 {

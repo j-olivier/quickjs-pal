@@ -11514,18 +11514,13 @@ static inline int to_digit(int c)
 
 #define JS_BIGINT_MAX_SIZE ((1024 * 1024) / JS_LIMB_BITS) /* in limbs */
 
-/* outside of JS_NAN_BOXING_64 (where the short BigInt payload is bounded by
-   the NaN-boxed value's JS_NAN_BOX_PTR_BITS-bit payload field instead), it
-   is assumed that JS_SHORT_BIG_INT_BITS = JS_LIMB_BITS */
+/* it is currently assumed that JS_SHORT_BIG_INT_BITS = JS_LIMB_BITS */
 #if JS_SHORT_BIG_INT_BITS == 32
 #define JS_SHORT_BIG_INT_MIN INT32_MIN
 #define JS_SHORT_BIG_INT_MAX INT32_MAX
 #elif JS_SHORT_BIG_INT_BITS == 64
 #define JS_SHORT_BIG_INT_MIN INT64_MIN
 #define JS_SHORT_BIG_INT_MAX INT64_MAX
-#elif JS_SHORT_BIG_INT_BITS > 0 && JS_SHORT_BIG_INT_BITS < 64
-#define JS_SHORT_BIG_INT_MIN (-(INT64_C(1) << (JS_SHORT_BIG_INT_BITS - 1)))
-#define JS_SHORT_BIG_INT_MAX ((INT64_C(1) << (JS_SHORT_BIG_INT_BITS - 1)) - 1)
 #else
 #error unsupported
 #endif
@@ -12988,15 +12983,8 @@ static JSValue js_bigint_to_string1(JSContext *ctx, JSValueConst val, int radix)
 static JSValue JS_CompactBigInt(JSContext *ctx, JSBigInt *p)
 {
     JSValue res;
-    js_slimb_t v;
-    /* under JS_NAN_BOXING_64, JS_SHORT_BIG_INT_BITS is narrower than
-       JS_LIMB_BITS, so a single-limb value isn't necessarily small enough
-       to fit the short representation: it must still be range-checked
-       instead of being unconditionally compacted. */
-    if (p->len == 1 &&
-        (v = (js_slimb_t)p->tab[0]) >= JS_SHORT_BIG_INT_MIN &&
-        v <= JS_SHORT_BIG_INT_MAX) {
-        res = __JS_NewShortBigInt(ctx, v);
+    if (p->len == 1) {
+        res = __JS_NewShortBigInt(ctx, (js_slimb_t)p->tab[0]);
         js_free(ctx, p);
         return res;
     } else {
