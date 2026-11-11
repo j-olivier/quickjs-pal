@@ -675,6 +675,63 @@ function assert_json_error(str, line_num, col_num)
     }
 }
 
+/* a NaN read from memory must not be mistaken for a tagged value */
+function test_nan_payload()
+{
+    var buf, dv, f64, le, hi, hi_list, lo, lo_list, x, i, v;
+
+    function check(x) {
+        assert(typeof x, "number");
+        assert(x !== x, true);
+        assert(Object.is(x, NaN), true);
+        assert(String(x), "NaN");
+        assert(JSON.stringify(x), "null");
+        assert(new Map([[x, 1]]).get(NaN), 1);
+        assert([x].includes(NaN), true);
+        assert([x].indexOf(NaN), -1);
+        assert(Number.isNaN(x + 1), true);
+        assert(Number.isNaN(-x), true);
+        assert(Number.isNaN(Math.abs(x)), true);
+    }
+
+    buf = new ArrayBuffer(8);
+    dv = new DataView(buf);
+    f64 = new Float64Array(buf);
+    le = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+    /* quiet NaNs with all the sign and tag field values */
+    hi_list = [0x7ff80000, 0xfff80000];
+    for(i = 0; i < 64; i++) {
+        hi_list.push((0x7ff80000 | (i << 12)) >>> 0);
+        hi_list.push((0xfff80000 | (i << 12)) >>> 0);
+    }
+    hi_list.push(0xffff8000, 0xfffff000, 0xffffffff, 0x7fffffff);
+    lo_list = [0, 1, 0x12345678, 0xffffffff];
+    for(hi of hi_list) {
+        for(lo of lo_list) {
+            dv.setUint32(le ? 4 : 0, hi, le);
+            dv.setUint32(le ? 0 : 4, lo, le);
+            check(f64[0]);
+            check(dv.getFloat64(0, le));
+        }
+    }
+    /* float32 and float16 */
+    buf = new ArrayBuffer(4);
+    dv = new DataView(buf);
+    for(v of [0x7fc00000, 0xffc00000, 0x7fffffff, 0xffffffff, 0xffc12345, 0x7f800001]) {
+        dv.setUint32(0, v);
+        check(dv.getFloat32(0));
+    }
+    dv.setUint16(0, 0x7e00);
+    check(dv.getFloat16(0));
+    for(v = 0x7c01; v < 0x8000; v++) {
+        dv.setUint16(0, v);
+        x = dv.getFloat16(0);
+        check(x);
+        dv.setUint16(0, v | 0x8000);
+        check(dv.getFloat16(0));
+    }
+}
+
 function test_json()
 {
     var a, s;
@@ -1287,6 +1344,7 @@ test_math();
 test_number();
 test_eval();
 test_typed_array();
+test_nan_payload();
 test_json();
 test_date();
 test_regexp();

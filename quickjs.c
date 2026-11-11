@@ -9345,13 +9345,13 @@ static JSValue JS_GetPropertyValue(JSContext *ctx, JSValueConst this_obj,
             return JS_NewBigUint64(ctx, p->u.array.u.uint64_ptr[idx]);
         case JS_CLASS_FLOAT16_ARRAY:
             if (unlikely(idx >= p->u.array.count)) goto slow_path;
-            return __JS_NewFloat64(ctx, fromfp16(p->u.array.u.fp16_ptr[idx]));
+            return __JS_NewFloat64Canonical(ctx, fromfp16(p->u.array.u.fp16_ptr[idx]));
         case JS_CLASS_FLOAT32_ARRAY:
             if (unlikely(idx >= p->u.array.count)) goto slow_path;
-            return __JS_NewFloat64(ctx, p->u.array.u.float_ptr[idx]);
+            return __JS_NewFloat64Canonical(ctx, p->u.array.u.float_ptr[idx]);
         case JS_CLASS_FLOAT64_ARRAY:
             if (unlikely(idx >= p->u.array.count)) goto slow_path;
-            return __JS_NewFloat64(ctx, p->u.array.u.double_ptr[idx]);
+            return __JS_NewFloat64Canonical(ctx, p->u.array.u.double_ptr[idx]);
         default:
             goto slow_path;
         }
@@ -13490,6 +13490,13 @@ static JSValue JS_ToNumeric(JSContext *ctx, JSValueConst val)
     return JS_ToNumericFree(ctx, JS_DupValue(ctx, val));
 }
 
+/* int, bool or null: the number value is the integer payload */
+#define JS_TAG_IS_INT_NUM(tag) JS_TAG_IS_ABOVE(tag, JS_TAG_NULL)
+
+/* int, bool, null or undefined: the value is false iff the integer
+   payload is 0 */
+#define JS_TAG_IS_INT_BOOL(tag) JS_TAG_IS_ABOVE(tag, JS_TAG_UNDEFINED)
+
 static __exception int __JS_ToFloat64Free(JSContext *ctx, double *pres,
                                           JSValue val)
 {
@@ -13522,7 +13529,7 @@ static inline int JS_ToFloat64Free(JSContext *ctx, double *pres, JSValue val)
     uint32_t tag;
 
     tag = JS_VALUE_GET_TAG(val);
-    if (tag <= JS_TAG_NULL) {
+    if (JS_TAG_IS_INT_NUM(tag)) {
         *pres = JS_VALUE_GET_INT(val);
         return 0;
     } else if (JS_TAG_IS_FLOAT64(tag)) {
@@ -15534,10 +15541,10 @@ static no_inline __exception int js_binary_arith_slow(JSContext *ctx, JSValue *s
 
     op1 = sp[-2];
     op2 = sp[-1];
-    tag1 = JS_VALUE_GET_NORM_TAG(op1);
-    tag2 = JS_VALUE_GET_NORM_TAG(op2);
+    tag1 = JS_VALUE_GET_TAG(op1);
+    tag2 = JS_VALUE_GET_TAG(op2);
     /* fast path for float operations */
-    if (tag1 == JS_TAG_FLOAT64 && tag2 == JS_TAG_FLOAT64) {
+    if (JS_TAG_IS_FLOAT64(tag1) && JS_TAG_IS_FLOAT64(tag2)) {
         d1 = JS_VALUE_GET_FLOAT64(op1);
         d2 = JS_VALUE_GET_FLOAT64(op2);
         goto handle_float64;
@@ -15596,8 +15603,8 @@ static no_inline __exception int js_binary_arith_slow(JSContext *ctx, JSValue *s
         JS_FreeValue(ctx, op1);
         goto exception;
     }
-    tag1 = JS_VALUE_GET_NORM_TAG(op1);
-    tag2 = JS_VALUE_GET_NORM_TAG(op2);
+    tag1 = JS_VALUE_GET_TAG(op1);
+    tag2 = JS_VALUE_GET_TAG(op2);
 
     if (tag1 == JS_TAG_INT && tag2 == JS_TAG_INT) {
         int32_t v1, v2;
@@ -15725,10 +15732,10 @@ static no_inline __exception int js_add_slow(JSContext *ctx, JSValue *sp)
     op1 = sp[-2];
     op2 = sp[-1];
 
-    tag1 = JS_VALUE_GET_NORM_TAG(op1);
-    tag2 = JS_VALUE_GET_NORM_TAG(op2);
+    tag1 = JS_VALUE_GET_TAG(op1);
+    tag2 = JS_VALUE_GET_TAG(op2);
     /* fast path for float64 */
-    if (tag1 == JS_TAG_FLOAT64 && tag2 == JS_TAG_FLOAT64) {
+    if (JS_TAG_IS_FLOAT64(tag1) && JS_TAG_IS_FLOAT64(tag2)) {
         double d1, d2;
         d1 = JS_VALUE_GET_FLOAT64(op1);
         d2 = JS_VALUE_GET_FLOAT64(op2);
@@ -15765,8 +15772,8 @@ static no_inline __exception int js_add_slow(JSContext *ctx, JSValue *sp)
             JS_FreeValue(ctx, op1);
             goto exception;
         }
-        tag1 = JS_VALUE_GET_NORM_TAG(op1);
-        tag2 = JS_VALUE_GET_NORM_TAG(op2);
+        tag1 = JS_VALUE_GET_TAG(op1);
+        tag2 = JS_VALUE_GET_TAG(op2);
     }
 
     if (tag_is_string(tag1) || tag_is_string(tag2)) {
@@ -15786,8 +15793,8 @@ static no_inline __exception int js_add_slow(JSContext *ctx, JSValue *sp)
         JS_FreeValue(ctx, op1);
         goto exception;
     }
-    tag1 = JS_VALUE_GET_NORM_TAG(op1);
-    tag2 = JS_VALUE_GET_NORM_TAG(op2);
+    tag1 = JS_VALUE_GET_TAG(op1);
+    tag2 = JS_VALUE_GET_TAG(op2);
 
     if (tag1 == JS_TAG_INT && tag2 == JS_TAG_INT) {
         int32_t v1, v2;
@@ -15843,8 +15850,8 @@ static no_inline __exception int js_binary_logic_slow(JSContext *ctx,
 
     op1 = sp[-2];
     op2 = sp[-1];
-    tag1 = JS_VALUE_GET_NORM_TAG(op1);
-    tag2 = JS_VALUE_GET_NORM_TAG(op2);
+    tag1 = JS_VALUE_GET_TAG(op1);
+    tag2 = JS_VALUE_GET_TAG(op2);
 
     if (tag1 == JS_TAG_SHORT_BIG_INT && tag2 == JS_TAG_SHORT_BIG_INT) {
         js_slimb_t v1, v2, v;
@@ -16135,8 +16142,8 @@ static no_inline int js_relational_slow(JSContext *ctx, JSValue *sp,
         }
         JS_FreeValue(ctx, op1);
         JS_FreeValue(ctx, op2);
-    } else if ((tag1 <= JS_TAG_NULL || tag1 == JS_TAG_FLOAT64) &&
-               (tag2 <= JS_TAG_NULL || tag2 == JS_TAG_FLOAT64)) {
+    } else if ((JS_TAG_IS_INT_NUM(tag1) || tag1 == JS_TAG_FLOAT64) &&
+               (JS_TAG_IS_INT_NUM(tag2) || tag2 == JS_TAG_FLOAT64)) {
         /* fast path for float64/int */
         goto float64_compare;
     } else {
@@ -19565,7 +19572,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
 
                 op1 = sp[-1];
                 pc += 4;
-                if ((uint32_t)JS_VALUE_GET_TAG(op1) <= JS_TAG_UNDEFINED) {
+                if (JS_TAG_IS_INT_BOOL(JS_VALUE_GET_TAG(op1))) {
                     res = JS_VALUE_GET_INT(op1);
                 } else {
                     res = JS_ToBoolFree(ctx, op1);
@@ -19586,7 +19593,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 op1 = sp[-1];
                 pc += 4;
                 /* quick and dirty test for JS_TAG_INT, JS_TAG_BOOL, JS_TAG_NULL and JS_TAG_UNDEFINED */
-                if ((uint32_t)JS_VALUE_GET_TAG(op1) <= JS_TAG_UNDEFINED) {
+                if (JS_TAG_IS_INT_BOOL(JS_VALUE_GET_TAG(op1))) {
                     res = JS_VALUE_GET_INT(op1);
                 } else {
                     res = JS_ToBoolFree(ctx, op1);
@@ -19607,7 +19614,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
 
                 op1 = sp[-1];
                 pc += 1;
-                if ((uint32_t)JS_VALUE_GET_TAG(op1) <= JS_TAG_UNDEFINED) {
+                if (JS_TAG_IS_INT_BOOL(JS_VALUE_GET_TAG(op1))) {
                     res = JS_VALUE_GET_INT(op1);
                 } else {
                     res = JS_ToBoolFree(ctx, op1);
@@ -19627,7 +19634,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
 
                 op1 = sp[-1];
                 pc += 1;
-                if ((uint32_t)JS_VALUE_GET_TAG(op1) <= JS_TAG_UNDEFINED) {
+                if (JS_TAG_IS_INT_BOOL(JS_VALUE_GET_TAG(op1))) {
                     res = JS_VALUE_GET_INT(op1);
                 } else {
                     res = JS_ToBoolFree(ctx, op1);
@@ -19935,7 +19942,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1;
 
                 op1 = sp[-1];
-                if ((uint32_t)JS_VALUE_GET_TAG(op1) <= JS_TAG_UNDEFINED) {
+                if (JS_TAG_IS_INT_BOOL(JS_VALUE_GET_TAG(op1))) {
                     res = JS_VALUE_GET_INT(op1) != 0;
                 } else {
                     res = JS_ToBoolFree(ctx, op1);
@@ -40846,7 +40853,7 @@ static JSValue JS_ReadObjectRec(BCReaderState *s)
             if (bc_get_u64(s, &u.u64))
                 return JS_EXCEPTION;
             bc_read_trace(s, "%g\n", u.d);
-            obj = __JS_NewFloat64(ctx, u.d);
+            obj = __JS_NewFloat64Canonical(ctx, u.d);
         }
         break;
     case BC_TAG_STRING:
@@ -63196,15 +63203,15 @@ static JSValue js_TA_get_uint64(JSContext *ctx, const void *a) {
 }
 
 static JSValue js_TA_get_float16(JSContext *ctx, const void *a) {
-    return __JS_NewFloat64(ctx, fromfp16(*(const uint16_t *)a));
+    return __JS_NewFloat64Canonical(ctx, fromfp16(*(const uint16_t *)a));
 }
 
 static JSValue js_TA_get_float32(JSContext *ctx, const void *a) {
-    return __JS_NewFloat64(ctx, *(const float *)a);
+    return __JS_NewFloat64Canonical(ctx, *(const float *)a);
 }
 
 static JSValue js_TA_get_float64(JSContext *ctx, const void *a) {
-    return __JS_NewFloat64(ctx, *(const double *)a);
+    return __JS_NewFloat64Canonical(ctx, *(const double *)a);
 }
 
 struct TA_sort_context {
@@ -64860,7 +64867,7 @@ static JSValue js_dataview_getValue(JSContext *ctx,
             v = get_u16(ptr);
             if (is_swap)
                 v = bswap16(v);
-            return __JS_NewFloat64(ctx, fromfp16(v));
+            return __JS_NewFloat64Canonical(ctx, fromfp16(v));
         }
     case JS_CLASS_FLOAT32_ARRAY:
         {
@@ -64872,7 +64879,7 @@ static JSValue js_dataview_getValue(JSContext *ctx,
             if (is_swap)
                 v = bswap32(v);
             u.i = v;
-            return __JS_NewFloat64(ctx, u.f);
+            return __JS_NewFloat64Canonical(ctx, u.f);
         }
     case JS_CLASS_FLOAT64_ARRAY:
         {
@@ -64883,7 +64890,7 @@ static JSValue js_dataview_getValue(JSContext *ctx,
             u.i = get_u64(ptr);
             if (is_swap)
                 u.i = bswap64(u.i);
-            return __JS_NewFloat64(ctx, u.f);
+            return __JS_NewFloat64Canonical(ctx, u.f);
         }
     default:
         abort();

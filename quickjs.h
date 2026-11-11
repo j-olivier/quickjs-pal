@@ -81,29 +81,41 @@ typedef uint32_t JSAtom;
 #define JS_SHORT_BIG_INT_BITS JS_LIMB_BITS
 #endif
 
+/* All the tags are negative. With JS_NAN_BOXING they are stored in the
+   negative quiet NaN space and any other value is a float64.
+   JS_TAG_INT must be -1 to test two ints with a single AND. The tags
+   with a reference count come first. */
 enum {
-    /* all tags with a reference count are negative */
-    JS_TAG_FIRST       = -8, /* first negative tag */
-    JS_TAG_UNUSED0     = -8, /* currently unused */
-    JS_TAG_BIG_INT     = -7,
-    JS_TAG_SYMBOL      = -6,
-    JS_TAG_STRING      = -5,
-    JS_TAG_STRING_ROPE = -4,
-    JS_TAG_MODULE      = -3, /* used internally */
-    JS_TAG_FUNCTION_BYTECODE = -2, /* used internally */
-    JS_TAG_OBJECT      = -1,
+    JS_TAG_FIRST       = -15, /* first tag */
+    JS_TAG_BIG_INT     = -15,
+    JS_TAG_SYMBOL      = -14,
+    JS_TAG_STRING      = -13,
+    JS_TAG_STRING_ROPE = -12,
+    JS_TAG_MODULE      = -11, /* used internally */
+    JS_TAG_FUNCTION_BYTECODE = -10, /* used internally */
+    JS_TAG_OBJECT      = -9,
 
-    JS_TAG_INT         = 0,
-    JS_TAG_BOOL        = 1,
-    JS_TAG_NULL        = 2,
-    JS_TAG_UNDEFINED   = 3,
-    JS_TAG_UNINITIALIZED = 4,
-    JS_TAG_CATCH_OFFSET = 5,
-    JS_TAG_EXCEPTION   = 6,
-    JS_TAG_SHORT_BIG_INT = 7,
-    JS_TAG_FLOAT64     = 8,
-    /* any larger tag is FLOAT64 if JS_NAN_BOXING */
+    JS_TAG_SHORT_BIG_INT = -8,
+    JS_TAG_EXCEPTION   = -7,
+    JS_TAG_CATCH_OFFSET = -6,
+    JS_TAG_UNINITIALIZED = -5,
+    JS_TAG_UNDEFINED   = -4,
+    JS_TAG_NULL        = -3,
+    JS_TAG_BOOL        = -2,
+    JS_TAG_INT         = -1,
+
+    /* with JS_NAN_BOXING, any other tag is a float64 */
+    JS_TAG_FLOAT64     = 0,
 };
+
+/* true if 'tag' is in [first, last]. Never true for a float64 with
+   JS_NAN_BOXING if the range is in [JS_TAG_FIRST, JS_TAG_INT]. */
+#define JS_TAG_IS_BETWEEN(tag, first, last) \
+    ((unsigned)((tag) - (first)) <= (unsigned)((last) - (first)))
+
+/* true if 'tag' is in [first, JS_TAG_INT]. Cheaper than
+   JS_TAG_IS_BETWEEN() and never true for a float64. */
+#define JS_TAG_IS_ABOVE(tag, first) ((unsigned)(tag) >= (unsigned)(first))
 
 /* must match the layout of 'JSMallocBlockHeader' */
 typedef struct JSRefCountHeader {
@@ -142,6 +154,8 @@ static inline JSValue __JS_NewFloat64(JSContext *ctx, double d)
     return JS_MKVAL(JS_TAG_FLOAT64, (int)d);
 }
 
+#define __JS_NewFloat64Canonical(ctx, d) __JS_NewFloat64(ctx, d)
+
 static inline JS_BOOL JS_VALUE_IS_NAN(JSValue v)
 {
     return 0;
@@ -159,6 +173,8 @@ typedef uint64_t JSValue;
 #define JSValueConst JSValue
 
 #define JS_VALUE_GET_TAG(v) (int)((int64_t)(v) >> JS_NAN_BOX_TAG_SHIFT)
+/* JS_TAG_INT is all ones */
+#define JS_VALUE_IS_BOTH_INT(v1, v2) (JS_VALUE_GET_TAG((v1) & (v2)) == JS_TAG_INT)
 #define JS_VALUE_GET_INT(v) (int)(v)
 #define JS_VALUE_GET_BOOL(v) (int)(v)
 #define JS_VALUE_GET_SHORT_BIG_INT(v) (int)(v)
@@ -167,8 +183,7 @@ typedef uint64_t JSValue;
 #define JS_MKVAL(tag, val) (((uint64_t)(tag) << JS_NAN_BOX_TAG_SHIFT) | (uint32_t)(val))
 #define JS_MKPTR(tag, ptr) (((uint64_t)(tag) << JS_NAN_BOX_TAG_SHIFT) | (uintptr_t)(ptr))
 
-#define JS_FLOAT64_ADDEND (0x7ff8000000000000 + ((uint64_t)(-JS_TAG_FIRST) << JS_NAN_BOX_TAG_SHIFT))
-
+/* a float64 is stored as is */
 static inline double JS_VALUE_GET_FLOAT64(JSValue v)
 {
     union {
@@ -176,29 +191,35 @@ static inline double JS_VALUE_GET_FLOAT64(JSValue v)
         double d;
     } u;
     u.v = v;
-    u.v += JS_FLOAT64_ADDEND;
     return u.d;
 }
 
-#define JS_NAN (0xfff8000000000000 - JS_FLOAT64_ADDEND)
+#define JS_NAN 0x7ff8000000000000
 
+/* 'd' must not be a NaN which looks like a tag (negative quiet NaN
+   with a non zero tag field). NaNs from arithmetic or libm are valid.
+   Use __JS_NewFloat64Canonical() for values coming from memory or the
+   public API. */
 static inline JSValue __JS_NewFloat64(JSContext *ctx, double d)
 {
     union {
         double d;
         uint64_t u64;
     } u;
-    JSValue v;
     u.d = d;
-    /* normalize NaN */
-    if (js_unlikely(d != d))
-        v = JS_NAN;
-    else
-        v = u.u64 - JS_FLOAT64_ADDEND;
-    return v;
+    return u.u64;
 }
 
-#define JS_TAG_IS_FLOAT64(tag) ((unsigned)((tag) - JS_TAG_FIRST) >= (JS_TAG_FLOAT64 - JS_TAG_FIRST))
+/* same as __JS_NewFloat64() but any NaN is replaced by the canonical NaN */
+static inline JSValue __JS_NewFloat64Canonical(JSContext *ctx, double d)
+{
+    if (js_unlikely(d != d))
+        return JS_NAN;
+    else
+        return __JS_NewFloat64(ctx, d);
+}
+
+#define JS_TAG_IS_FLOAT64(tag) ((unsigned)((tag) - JS_TAG_FIRST) >= (unsigned)(-JS_TAG_FIRST))
 
 /* same as JS_VALUE_GET_TAG, but return JS_TAG_FLOAT64 with NaN boxing */
 static inline int JS_VALUE_GET_NORM_TAG(JSValue v)
@@ -213,9 +234,11 @@ static inline int JS_VALUE_GET_NORM_TAG(JSValue v)
 
 static inline JS_BOOL JS_VALUE_IS_NAN(JSValue v)
 {
-    uint32_t tag;
-    tag = JS_VALUE_GET_TAG(v);
-    return tag == (uint32_t)((int64_t)JS_NAN >> JS_NAN_BOX_TAG_SHIFT);
+    double d;
+    if (!JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(v)))
+        return 0;
+    d = JS_VALUE_GET_FLOAT64(v);
+    return d != d;
 }
 
 static inline JSValue __JS_NewShortBigInt(JSContext *ctx, int32_t d)
@@ -269,6 +292,8 @@ static inline JSValue __JS_NewFloat64(JSContext *ctx, double d)
     return v;
 }
 
+#define __JS_NewFloat64Canonical(ctx, d) __JS_NewFloat64(ctx, d)
+
 static inline JS_BOOL JS_VALUE_IS_NAN(JSValue v)
 {
     union {
@@ -291,10 +316,12 @@ static inline JSValue __JS_NewShortBigInt(JSContext *ctx, int64_t d)
 
 #endif /* !JS_NAN_BOXING */
 
-#define JS_VALUE_IS_BOTH_INT(v1, v2) ((JS_VALUE_GET_TAG(v1) | JS_VALUE_GET_TAG(v2)) == 0)
+#ifndef JS_VALUE_IS_BOTH_INT
+#define JS_VALUE_IS_BOTH_INT(v1, v2) ((JS_VALUE_GET_TAG(v1) & JS_VALUE_GET_TAG(v2)) == JS_TAG_INT)
+#endif
 #define JS_VALUE_IS_BOTH_FLOAT(v1, v2) (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(v1)) && JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(v2)))
 
-#define JS_VALUE_HAS_REF_COUNT(v) ((unsigned)JS_VALUE_GET_TAG(v) >= (unsigned)JS_TAG_FIRST)
+#define JS_VALUE_HAS_REF_COUNT(v) JS_TAG_IS_BETWEEN(JS_VALUE_GET_TAG(v), JS_TAG_FIRST, JS_TAG_OBJECT)
 
 /* special values */
 #define JS_NULL      JS_MKVAL(JS_TAG_NULL, 0)
@@ -587,7 +614,12 @@ static js_force_inline JSValue JS_NewBool(JSContext *ctx, JS_BOOL val)
 
 static js_force_inline JSValue JS_NewInt32(JSContext *ctx, int32_t val)
 {
+#if defined(JS_NAN_BOXING) && !defined(CONFIG_CHECK_JSVALUE)
+    /* same as JS_MKVAL(JS_TAG_INT, val) without a 64 bit constant */
+    return ~(uint64_t)(uint32_t)~val;
+#else
     return JS_MKVAL(JS_TAG_INT, val);
+#endif
 }
 
 static js_force_inline JSValue JS_NewCatchOffset(JSContext *ctx, int32_t val)
@@ -636,7 +668,7 @@ static js_force_inline JSValue JS_NewFloat64(JSContext *ctx, double d)
         if (u.u == t.u)
             return JS_MKVAL(JS_TAG_INT, val);
     }
-    return __JS_NewFloat64(ctx, d);
+    return __JS_NewFloat64Canonical(ctx, d);
 }
 
 static inline JS_BOOL JS_IsNumber(JSValueConst v)
