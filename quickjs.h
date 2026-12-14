@@ -173,8 +173,14 @@ typedef uint64_t JSValue;
 #define JSValueConst JSValue
 
 #define JS_VALUE_GET_TAG(v) (int)((int64_t)(v) >> JS_NAN_BOX_TAG_SHIFT)
+/* the smallest value with the tag 'tag' */
+#define JS_VALUE_TAG_MIN(tag) ((uint64_t)(int64_t)(tag) << JS_NAN_BOX_TAG_SHIFT)
+/* the tags are the largest unsigned values so the following tests do
+   not need to extract the tag */
+#define JS_VALUE_IS_INT(v) ((uint64_t)(v) >= JS_VALUE_TAG_MIN(JS_TAG_INT))
 /* JS_TAG_INT is all ones */
-#define JS_VALUE_IS_BOTH_INT(v1, v2) (JS_VALUE_GET_TAG((v1) & (v2)) == JS_TAG_INT)
+#define JS_VALUE_IS_BOTH_INT(v1, v2) JS_VALUE_IS_INT((v1) & (v2))
+#define JS_VALUE_IS_FLOAT64(v) ((uint64_t)(v) < JS_VALUE_TAG_MIN(JS_TAG_FIRST))
 #define JS_VALUE_GET_INT(v) (int)(v)
 #define JS_VALUE_GET_BOOL(v) (int)(v)
 #define JS_VALUE_GET_SHORT_BIG_INT(v) (int)(v)
@@ -316,10 +322,12 @@ static inline JSValue __JS_NewShortBigInt(JSContext *ctx, int64_t d)
 
 #endif /* !JS_NAN_BOXING */
 
-#ifndef JS_VALUE_IS_BOTH_INT
+#ifndef JS_VALUE_IS_INT
+#define JS_VALUE_IS_INT(v) (JS_VALUE_GET_TAG(v) == JS_TAG_INT)
 #define JS_VALUE_IS_BOTH_INT(v1, v2) ((JS_VALUE_GET_TAG(v1) & JS_VALUE_GET_TAG(v2)) == JS_TAG_INT)
+#define JS_VALUE_IS_FLOAT64(v) JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(v))
 #endif
-#define JS_VALUE_IS_BOTH_FLOAT(v1, v2) (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(v1)) && JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(v2)))
+#define JS_VALUE_IS_BOTH_FLOAT(v1, v2) (JS_VALUE_IS_FLOAT64(v1) && JS_VALUE_IS_FLOAT64(v2))
 
 #define JS_VALUE_HAS_REF_COUNT(v) JS_TAG_IS_BETWEEN(JS_VALUE_GET_TAG(v), JS_TAG_FIRST, JS_TAG_OBJECT)
 

@@ -46,6 +46,12 @@
 
 #define CMD_NAME "run-test262"
 
+/* Some test262 tests (e.g. staging/sm/String/replace-math.js) try to build
+   a multi-gigabyte string and accept either the result or a clean OOM.
+   Without a cap the allocation can succeed and stall a worker thread for
+   tens of seconds, so limit each runtime well above what any test needs. */
+#define TEST262_MEMORY_LIMIT ((size_t)256 << 20) /* 256 MiB */
+
 typedef struct namelist_t {
     char **array;
     int count;
@@ -625,6 +631,7 @@ static void *agent_start(void *arg)
     if (rt == NULL) {
         fatal(1, "JS_NewRuntime failure");
     }
+    JS_SetMemoryLimit(rt, TEST262_MEMORY_LIMIT);
     JS_SetRuntimeOpaque(rt, tls);
     ctx = JS_NewContext(rt);
     if (ctx == NULL) {
@@ -1825,6 +1832,7 @@ int run_test_buf(ThreadLocalStorage *tls,
     if (rt == NULL) {
         fatal(1, "JS_NewRuntime failure");
     }
+    JS_SetMemoryLimit(rt, TEST262_MEMORY_LIMIT);
     JS_SetRuntimeOpaque(rt, tls);
     ctx = JS_NewContext(rt);
     if (ctx == NULL) {
@@ -2132,6 +2140,7 @@ int run_test262_harness_test(ThreadLocalStorage *tls,
     if (rt == NULL) {
         fatal(1, "JS_NewRuntime failure");
     }
+    JS_SetMemoryLimit(rt, TEST262_MEMORY_LIMIT);
     JS_SetRuntimeOpaque(rt, tls);
     ctx = JS_NewContext(rt);
     if (ctx == NULL) {

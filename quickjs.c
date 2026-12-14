@@ -9304,7 +9304,7 @@ static JSValue JS_GetPropertyValue(JSContext *ctx, JSValueConst this_obj,
     JSValue ret;
 
     if (likely(JS_VALUE_GET_TAG(this_obj) == JS_TAG_OBJECT &&
-               JS_VALUE_GET_TAG(prop) == JS_TAG_INT)) {
+               JS_VALUE_IS_INT(prop))) {
         JSObject *p;
         uint32_t idx;
         /* fast path for array access */
@@ -9897,7 +9897,7 @@ static inline int add_fast_array_element(JSContext *ctx, JSObject *p,
     new_len = p->u.array.count + 1;
     /* update the length if necessary. We assume that if the length is
        not an integer, then if it >= 2^31.  */
-    if (likely(JS_VALUE_GET_TAG(p->prop[0].u.value) == JS_TAG_INT)) {
+    if (likely(JS_VALUE_IS_INT(p->prop[0].u.value))) {
         array_len = JS_VALUE_GET_INT(p->prop[0].u.value);
         if (new_len > array_len) {
             if (unlikely(!(get_shape_prop(p->shape)->flags & JS_PROP_WRITABLE))) {
@@ -10330,7 +10330,7 @@ static int JS_SetPropertyValue(JSContext *ctx, JSValueConst this_obj,
                                JSValue prop, JSValue val, int flags)
 {
     if (likely(JS_VALUE_GET_TAG(this_obj) == JS_TAG_OBJECT &&
-               JS_VALUE_GET_TAG(prop) == JS_TAG_INT)) {
+               JS_VALUE_IS_INT(prop))) {
         JSObject *p;
         uint32_t idx;
         double d;
@@ -15357,7 +15357,7 @@ static no_inline __exception int js_unary_arith_slow(JSContext *ctx,
 
     op1 = sp[-1];
     /* fast path for float64 */
-    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op1)))
+    if (JS_VALUE_IS_FLOAT64(op1))
         goto handle_float64;
     op1 = JS_ToNumericFree(ctx, op1);
     if (JS_IsException(op1))
@@ -20249,7 +20249,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 obj = sp[-2];                                           \
                 prop = sp[-1];                                          \
                 if (likely(JS_VALUE_GET_TAG(obj) == JS_TAG_OBJECT &&    \
-                           JS_VALUE_GET_TAG(prop) == JS_TAG_INT)) {     \
+                           JS_VALUE_IS_INT(prop))) {     \
                     p = JS_VALUE_GET_OBJ(obj);                          \
                     idx = JS_VALUE_GET_INT(prop);                       \
                     if (unlikely(p->class_id != JS_CLASS_ARRAY))        \
@@ -20293,7 +20293,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 uint32_t idx;
 
                 if (likely(JS_VALUE_GET_TAG(sp[-2]) == JS_TAG_OBJECT &&
-                           JS_VALUE_GET_TAG(sp[-1]) == JS_TAG_INT)) {
+                           JS_VALUE_IS_INT(sp[-1]))) {
                     p = JS_VALUE_GET_OBJ(sp[-2]);
                     idx = JS_VALUE_GET_INT(sp[-1]);
                     if (unlikely(p->class_id != JS_CLASS_ARRAY))
@@ -20397,7 +20397,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 uint32_t idx;
 
                 if (likely(JS_VALUE_GET_TAG(sp[-3]) == JS_TAG_OBJECT &&
-                           JS_VALUE_GET_TAG(sp[-2]) == JS_TAG_INT)) {
+                           JS_VALUE_IS_INT(sp[-2]))) {
                     p = JS_VALUE_GET_OBJ(sp[-3]);
                     idx = JS_VALUE_GET_INT(sp[-2]);
                     if (unlikely(p->class_id != JS_CLASS_ARRAY))
@@ -20554,19 +20554,19 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         sp[-2] = JS_NewInt32(ctx, r);
                     }
                     sp--;
-                } else if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op1)) ||
-                           JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op2))) {
+                } else if (JS_VALUE_IS_FLOAT64(op1) ||
+                           JS_VALUE_IS_FLOAT64(op2)) {
                     double d1, d2;
-                    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op1))) {
+                    if (JS_VALUE_IS_FLOAT64(op1)) {
                         d1 = JS_VALUE_GET_FLOAT64(op1);
-                    } else if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {
+                    } else if (JS_VALUE_IS_INT(op1)) {
                         d1 = JS_VALUE_GET_INT(op1);
                     } else {
                         goto add_slow_case;
                     }
-                    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op2))) {
+                    if (JS_VALUE_IS_FLOAT64(op2)) {
                         d2 = JS_VALUE_GET_FLOAT64(op2);
-                    } else if (JS_VALUE_GET_TAG(op2) == JS_TAG_INT) {
+                    } else if (JS_VALUE_IS_INT(op2)) {
                         d2 = JS_VALUE_GET_INT(op2);
                     } else {
                         goto add_slow_case;
@@ -20650,19 +20650,19 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         sp[-2] = JS_NewInt32(ctx, r);
                     }
                     sp--;
-                } else if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op1)) ||
-                           JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op2))) {
+                } else if (JS_VALUE_IS_FLOAT64(op1) ||
+                           JS_VALUE_IS_FLOAT64(op2)) {
                     double d1, d2;
-                    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op1))) {
+                    if (JS_VALUE_IS_FLOAT64(op1)) {
                         d1 = JS_VALUE_GET_FLOAT64(op1);
-                    } else if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {
+                    } else if (JS_VALUE_IS_INT(op1)) {
                         d1 = JS_VALUE_GET_INT(op1);
                     } else {
                         goto binary_arith_slow;
                     }
-                    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op2))) {
+                    if (JS_VALUE_IS_FLOAT64(op2)) {
                         d2 = JS_VALUE_GET_FLOAT64(op2);
-                    } else if (JS_VALUE_GET_TAG(op2) == JS_TAG_INT) {
+                    } else if (JS_VALUE_IS_INT(op2)) {
                         d2 = JS_VALUE_GET_INT(op2);
                     } else {
                         goto binary_arith_slow;
@@ -20697,19 +20697,19 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     }
                     sp[-2] = JS_NewInt32(ctx, r);
                     sp--;
-                } else if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op1)) ||
-                           JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op2))) {
+                } else if (JS_VALUE_IS_FLOAT64(op1) ||
+                           JS_VALUE_IS_FLOAT64(op2)) {
                     double d1, d2;
-                    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op1))) {
+                    if (JS_VALUE_IS_FLOAT64(op1)) {
                         d1 = JS_VALUE_GET_FLOAT64(op1);
-                    } else if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {
+                    } else if (JS_VALUE_IS_INT(op1)) {
                         d1 = JS_VALUE_GET_INT(op1);
                     } else {
                         goto binary_arith_slow;
                     }
-                    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op2))) {
+                    if (JS_VALUE_IS_FLOAT64(op2)) {
                         d2 = JS_VALUE_GET_FLOAT64(op2);
-                    } else if (JS_VALUE_GET_TAG(op2) == JS_TAG_INT) {
+                    } else if (JS_VALUE_IS_INT(op2)) {
                         d2 = JS_VALUE_GET_INT(op2);
                     } else {
                         goto binary_arith_slow;
@@ -20822,7 +20822,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1;
                 int val;
                 op1 = sp[-1];
-                if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {
+                if (JS_VALUE_IS_INT(op1)) {
                     val = JS_VALUE_GET_INT(op1);
                     if (unlikely(val == INT32_MAX))
                         goto inc_slow;
@@ -20840,7 +20840,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1;
                 int val;
                 op1 = sp[-1];
-                if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {
+                if (JS_VALUE_IS_INT(op1)) {
                     val = JS_VALUE_GET_INT(op1);
                     if (unlikely(val == INT32_MIN))
                         goto dec_slow;
@@ -20858,7 +20858,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1;
                 int val;
                 op1 = sp[-1];
-                if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {
+                if (JS_VALUE_IS_INT(op1)) {
                     val = JS_VALUE_GET_INT(op1);
                     if (unlikely(val == INT32_MAX))
                         goto post_inc_slow;
@@ -20877,7 +20877,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1;
                 int val;
                 op1 = sp[-1];
-                if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {
+                if (JS_VALUE_IS_INT(op1)) {
                     val = JS_VALUE_GET_INT(op1);
                     if (unlikely(val == INT32_MIN))
                         goto post_dec_slow;
@@ -20900,7 +20900,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 pc += 1;
 
                 op1 = var_buf[idx];
-                if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {
+                if (JS_VALUE_IS_INT(op1)) {
                     val = JS_VALUE_GET_INT(op1);
                     if (unlikely(val == INT32_MAX))
                         goto inc_loc_slow;
@@ -20926,7 +20926,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 pc += 1;
 
                 op1 = var_buf[idx];
-                if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {
+                if (JS_VALUE_IS_INT(op1)) {
                     val = JS_VALUE_GET_INT(op1);
                     if (unlikely(val == INT32_MIN))
                         goto dec_loc_slow;
@@ -20947,7 +20947,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             {
                 JSValue op1;
                 op1 = sp[-1];
-                if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {
+                if (JS_VALUE_IS_INT(op1)) {
                     sp[-1] = JS_NewInt32(ctx, ~JS_VALUE_GET_INT(op1));
                 } else {
                     sf->cur_pc = pc;
@@ -21083,19 +21083,19 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 if (likely(JS_VALUE_IS_BOTH_INT(op1, op2))) {           \
                     sp[-2] = JS_NewBool(ctx, JS_VALUE_GET_INT(op1) binary_op JS_VALUE_GET_INT(op2)); \
                     sp--;                                               \
-                } else if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op1)) ||  \
-                           JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op2))) {  \
+                } else if (JS_VALUE_IS_FLOAT64(op1) ||  \
+                           JS_VALUE_IS_FLOAT64(op2)) {  \
                     double d1, d2;                                      \
-                    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op1))) {     \
+                    if (JS_VALUE_IS_FLOAT64(op1)) {     \
                         d1 = JS_VALUE_GET_FLOAT64(op1);                 \
-                    } else if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {   \
+                    } else if (JS_VALUE_IS_INT(op1)) {   \
                         d1 = JS_VALUE_GET_INT(op1);                     \
                     } else {                                            \
                         goto opcode ## _slow_case;                      \
                     }                                                   \
-                    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op2))) {     \
+                    if (JS_VALUE_IS_FLOAT64(op2)) {     \
                         d2 = JS_VALUE_GET_FLOAT64(op2);                 \
-                    } else if (JS_VALUE_GET_TAG(op2) == JS_TAG_INT) {   \
+                    } else if (JS_VALUE_IS_INT(op2)) {   \
                         d2 = JS_VALUE_GET_INT(op2);                     \
                     } else {                                            \
                         goto opcode ## _slow_case;                      \
@@ -21969,7 +21969,7 @@ static JSValue js_generator_next(JSContext *ctx, JSValueConst this_val,
             free_generator_stack(ctx, s);
             return func_ret;
         } else {
-            assert(JS_VALUE_GET_TAG(func_ret) == JS_TAG_INT);
+            assert(JS_VALUE_IS_INT(func_ret));
             /* get the returned yield value at the top of the stack */
             ret = sf->cur_sp[-1];
             sf->cur_sp[-1] = JS_UNDEFINED;
@@ -22481,7 +22481,7 @@ static void js_async_generator_resume_next(JSContext *ctx,
                 }
             } else {
                 int func_ret_code, ret;
-                assert(JS_VALUE_GET_TAG(func_ret) == JS_TAG_INT);
+                assert(JS_VALUE_IS_INT(func_ret));
                 func_ret_code = JS_VALUE_GET_INT(func_ret);
                 value = s->func_state->frame.cur_sp[-1];
                 s->func_state->frame.cur_sp[-1] = JS_UNDEFINED;
@@ -27751,7 +27751,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
             JSValue val;
             val = s->token.u.num.val;
 
-            if (JS_VALUE_GET_TAG(val) == JS_TAG_INT) {
+            if (JS_VALUE_IS_INT(val)) {
                 emit_op(s, OP_push_i32);
                 emit_u32(s, JS_VALUE_GET_INT(val));
             } else if (JS_VALUE_GET_TAG(val) == JS_TAG_SHORT_BIG_INT) {
@@ -42812,7 +42812,7 @@ static JSValue js_function_bind(JSContext *ctx, JSValueConst this_val,
         len_val = JS_GetProperty(ctx, this_val, JS_ATOM_length);
         if (JS_IsException(len_val))
             goto exception;
-        if (JS_VALUE_GET_TAG(len_val) == JS_TAG_INT) {
+        if (JS_VALUE_IS_INT(len_val)) {
             /* most common case */
             int len1 = JS_VALUE_GET_INT(len_val);
             if (len1 <= arg_count)
@@ -44899,7 +44899,7 @@ static JSValue js_array_push(JSContext *ctx, JSValueConst this_val,
         JSObject *p = JS_VALUE_GET_OBJ(this_val);
         if (likely(p->class_id == JS_CLASS_ARRAY && p->fast_array &&
                    can_extend_fast_array(p) &&
-                   JS_VALUE_GET_TAG(p->prop[0].u.value) == JS_TAG_INT &&
+                   JS_VALUE_IS_INT(p->prop[0].u.value) &&
                    JS_VALUE_GET_INT(p->prop[0].u.value) == p->u.array.count &&
                    (get_shape_prop(p->shape)->flags & JS_PROP_WRITABLE) != 0)) {
             /* fast case */
@@ -45517,7 +45517,7 @@ static int js_array_cmp_generic(const void *a, const void *b, void *opaque) {
         res = JS_Call(ctx, psc->method, JS_UNDEFINED, 2, argv);
         if (JS_IsException(res))
             goto exception;
-        if (JS_VALUE_GET_TAG(res) == JS_TAG_INT) {
+        if (JS_VALUE_IS_INT(res)) {
             int val = JS_VALUE_GET_INT(res);
             cmp = (val > 0) - (val < 0);
         } else {
@@ -47975,7 +47975,7 @@ static JSValue js_number_toString(JSContext *ctx, JSValueConst this_val,
         if (base < 0)
             goto fail;
     }
-    if (JS_VALUE_GET_TAG(val) == JS_TAG_INT) {
+    if (JS_VALUE_IS_INT(val)) {
         char buf1[70];
         int len;
         len = i64toa_radix(buf1, JS_VALUE_GET_INT(val), base);
@@ -48344,7 +48344,7 @@ static JSValue js_string_fromCodePoint(JSContext *ctx, JSValueConst this_val,
     if (string_buffer_init(ctx, b, argc))
         goto fail;
     for(i = 0; i < argc; i++) {
-        if (JS_VALUE_GET_TAG(argv[i]) == JS_TAG_INT) {
+        if (JS_VALUE_IS_INT(argv[i])) {
             c = JS_VALUE_GET_INT(argv[i]);
             if (c < 0 || c > 0x10ffff)
                 goto range_error;
@@ -51237,7 +51237,7 @@ static force_inline int js_regexp_get_lastIndex(JSContext *ctx, int64_t *plast_i
     JSObject *p = JS_VALUE_GET_OBJ(this_val);
     
     /* lastIndex is always the first property (it is not configurable) */
-    if (likely(JS_VALUE_GET_TAG(p->prop[0].u.value) == JS_TAG_INT)) {
+    if (likely(JS_VALUE_IS_INT(p->prop[0].u.value))) {
         *plast_index = max_int(JS_VALUE_GET_INT(p->prop[0].u.value), 0);
         return 0;
     } else {
@@ -51252,7 +51252,7 @@ static force_inline int js_regexp_set_lastIndex(JSContext *ctx, JSValueConst thi
     JSObject *p = JS_VALUE_GET_OBJ(this_val);
     
     /* lastIndex is always the first property (it is not configurable) */
-    if (likely(JS_VALUE_GET_TAG(p->prop[0].u.value) == JS_TAG_INT &&
+    if (likely(JS_VALUE_IS_INT(p->prop[0].u.value) &&
                (get_shape_prop(p->shape)->flags & JS_PROP_WRITABLE))) {
         set_value(ctx, &p->prop[0].u.value, JS_NewInt32(ctx, last_index));
     } else {
@@ -63246,7 +63246,7 @@ static int js_TA_cmp_generic(const void *a, const void *b, void *opaque) {
             psc->exception = 1;
             goto done;
         }
-        if (JS_VALUE_GET_TAG(res) == JS_TAG_INT) {
+        if (JS_VALUE_IS_INT(res)) {
             int val = JS_VALUE_GET_INT(res);
             cmp = (val > 0) - (val < 0);
         } else {
