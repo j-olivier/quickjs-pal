@@ -3,9 +3,10 @@
  *
  * Math
  *
- * This file is part of quickjs.c: it is included by it and must not be
- * compiled on its own (see quickjs.c for the license).
+ * See quickjs.c for the license.
  */
+
+#include "../internal.h"
 
 /* Math */
 
@@ -458,7 +459,7 @@ static uint64_t xorshift64star(uint64_t *pstate)
     return x * 0x2545F4914F6CDD1D;
 }
 
-static void js_random_init(JSContext *ctx)
+void js_random_init(JSContext *ctx)
 {
     JSPalTime tv;
     jspal_get_time(ctx->rt->pal, &tv);
@@ -531,7 +532,7 @@ static const JSCFunctionListEntry js_math_funcs[] = {
     JS_PROP_DOUBLE_DEF("SQRT2", 1.4142135623730951, 0 ),
 };
 
-static const JSCFunctionListEntry js_math_obj[] = {
+const JSCFunctionListEntry js_math_obj[] = {
     JS_OBJECT_DEF("Math", js_math_funcs, countof(js_math_funcs), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE ),
 };
 
@@ -539,7 +540,7 @@ static const JSCFunctionListEntry js_math_obj[] = {
 
 /* OS dependent. d = argv[0] is in ms from 1970. Return the difference
    between UTC time and local time 'd' in minutes */
-static int getTimezoneOffset(int64_t time, JSPal *pal)
+int getTimezoneOffset(int64_t time, JSPal *pal)
 {
     return jspal_get_timezone_offset(pal, time);
 }
@@ -573,7 +574,7 @@ static JSValue js_get_prototype_from_ctor(JSContext *ctx, JSValueConst ctor,
 }
 
 /* create a new date object */
-static JSValue js___date_create(JSContext *ctx, JSValueConst this_val,
+JSValue js___date_create(JSContext *ctx, JSValueConst this_val,
                                 int argc, JSValueConst *argv)
 {
     JSValue obj, proto;

@@ -3,13 +3,20 @@
  *
  * RegExp
  *
- * This file is part of quickjs.c: it is included by it and must not be
- * compiled on its own (see quickjs.c for the license).
+ * See quickjs.c for the license.
  */
+
+#include "../internal.h"
+
+/* forward declarations */
+static JSValue js_compile_regexp(JSContext *ctx, JSValueConst pattern,
+                                 JSValueConst flags);
+static JSValue js_regexp_toString(JSContext *ctx, JSValueConst this_val,
+                                  int argc, JSValueConst *argv);
 
 /* RegExp */
 
-static void js_regexp_finalizer(JSRuntime *rt, JSValue val)
+void js_regexp_finalizer(JSRuntime *rt, JSValue val)
 {
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSRegExp *re = &p->u.regexp;
@@ -99,7 +106,7 @@ static JSValue js_compile_regexp(JSContext *ctx, JSValueConst pattern,
 }
 
 /* fast regexp creation */
-static JSValue JS_NewRegexp(JSContext *ctx, JSValue pattern, JSValue bc)
+JSValue JS_NewRegexp(JSContext *ctx, JSValue pattern, JSValue bc)
 {
     JSValue obj;
     JSProperty props[1];
@@ -169,7 +176,7 @@ static JSRegExp *js_get_regexp(JSContext *ctx, JSValueConst obj, BOOL throw_erro
 }
 
 /* return < 0 if exception or TRUE/FALSE */
-static int js_is_regexp(JSContext *ctx, JSValueConst obj)
+int js_is_regexp(JSContext *ctx, JSValueConst obj)
 {
     JSValue m;
 
@@ -1016,15 +1023,7 @@ exception:
     return JS_EXCEPTION;
 }
 
-typedef struct JSRegExpStringIteratorData {
-    JSValue iterating_regexp;
-    JSValue iterated_string;
-    BOOL global;
-    BOOL unicode;
-    BOOL done;
-} JSRegExpStringIteratorData;
-
-static void js_regexp_string_iterator_finalizer(JSRuntime *rt, JSValue val)
+void js_regexp_string_iterator_finalizer(JSRuntime *rt, JSValue val)
 {
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSRegExpStringIteratorData *it = p->u.regexp_string_iterator_data;
@@ -1035,7 +1034,7 @@ static void js_regexp_string_iterator_finalizer(JSRuntime *rt, JSValue val)
     }
 }
 
-static void js_regexp_string_iterator_mark(JSRuntime *rt, JSValueConst val,
+void js_regexp_string_iterator_mark(JSRuntime *rt, JSValueConst val,
                                            JS_MarkFunc *mark_func)
 {
     JSObject *p = JS_VALUE_GET_OBJ(val);

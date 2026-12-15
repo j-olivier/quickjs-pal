@@ -3,17 +3,22 @@
  *
  * debugging dump helpers (atoms, strings, shapes, objects, bigint, malloc)
  *
- * This file is part of quickjs.c: it is included by it and must not be
- * compiled on its own (see quickjs.c for the license).
+ * See quickjs.c for the license.
  */
 
-static void js_dump_value_write(void *opaque, const char *buf, size_t len)
+#include "../internal.h"
+
+/* forward declarations */
+static __maybe_unused void JS_DumpAtom(JSContext *ctx, const char *str, JSAtom atom);
+static __maybe_unused void JS_DumpValueRT(JSRuntime *rt, const char *str, JSValueConst val);
+
+void js_dump_value_write(void *opaque, const char *buf, size_t len)
 {
     JSRuntime *rt = (JSRuntime *)opaque;
     printf("%.*s", (int)len, buf);
 }
 
-static __maybe_unused void print_atom(JSContext *ctx, JSAtom atom)
+__maybe_unused void print_atom(JSContext *ctx, JSAtom atom)
 {
     JSPrintValueState ss, *s = &ss;
     memset(s, 0, sizeof(*s));
@@ -32,7 +37,7 @@ static __maybe_unused void JS_DumpAtom(JSContext *ctx, const char *str, JSAtom a
     printf("\n");
 }
 
-static __maybe_unused void JS_DumpValue(JSContext *ctx, const char *str, JSValueConst val)
+__maybe_unused void JS_DumpValue(JSContext *ctx, const char *str, JSValueConst val)
 {
     JSRuntime* rt = ctx->rt;
     printf("%s=", str);
@@ -47,14 +52,14 @@ static __maybe_unused void JS_DumpValueRT(JSRuntime *rt, const char *str, JSValu
     printf("\n");
 }
 
-static __maybe_unused void JS_DumpObjectHeader(JSRuntime *rt)
+__maybe_unused void JS_DumpObjectHeader(JSRuntime *rt)
 {
     printf("%14s %4s %4s %14s %s\n",
            "ADDRESS", "REFS", "SHRF", "PROTO", "CONTENT");
 }
 
 /* for debug only: dump an object without side effect */
-static __maybe_unused void JS_DumpObject(JSRuntime *rt, JSObject *p)
+__maybe_unused void JS_DumpObject(JSRuntime *rt, JSObject *p)
 {
     JSShape *sh;
     JSPrintValueOptions options;
@@ -82,7 +87,7 @@ static __maybe_unused void JS_DumpObject(JSRuntime *rt, JSObject *p)
     printf("\n");
 }
 
-static __maybe_unused void JS_DumpGCObject(JSRuntime *rt, JSGCObjectHeader *p)
+__maybe_unused void JS_DumpGCObject(JSRuntime *rt, JSGCObjectHeader *p)
 {
     if (js_rc(p)->gc_obj_type == JS_GC_OBJ_TYPE_JS_OBJECT) {
         JS_DumpObject(rt, (JSObject *)p);
@@ -133,7 +138,7 @@ static __maybe_unused void JS_DumpChar(JSRuntime* rt, int c, int sep)
     }
 }
 
-static __maybe_unused void JS_DumpString(JSRuntime *rt, const JSString *p)
+__maybe_unused void JS_DumpString(JSRuntime *rt, const JSString *p)
 {
     int i, sep;
 
@@ -150,7 +155,7 @@ static __maybe_unused void JS_DumpString(JSRuntime *rt, const JSString *p)
     putchar(sep);
 }
 
-static __maybe_unused void JS_DumpAtoms(JSRuntime *rt)
+__maybe_unused void JS_DumpAtoms(JSRuntime *rt)
 {
     JSAtomStruct *p;
     int h, i;
@@ -241,7 +246,7 @@ static __maybe_unused void JS_DumpShape(JSRuntime *rt, int i, JSShape *sh)
     printf("\n");
 }
 
-static __maybe_unused void JS_DumpShapes(JSRuntime *rt)
+__maybe_unused void JS_DumpShapes(JSRuntime *rt)
 {
     int i;
     JSShape *sh;

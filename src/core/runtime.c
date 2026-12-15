@@ -82,7 +82,7 @@ void *js_mallocz(JSContext *ctx, size_t size)
 
 /* Allocate 'nmemb * elem_size' bytes. Throw out of memory in case of
    error */
-static void *js_malloc_array(JSContext *ctx, size_t nmemb, size_t elem_size)
+void *js_malloc_array(JSContext *ctx, size_t nmemb, size_t elem_size)
 {
     void *ptr;
     if (elem_size != 0 && nmemb >= ((SIZE_MAX - 4096) / elem_size))
@@ -98,7 +98,7 @@ static void *js_malloc_array(JSContext *ctx, size_t nmemb, size_t elem_size)
 
 /* Allocate 'nmemb * elem_size' bytes. Throw out of memory in case of
    error */
-static void *js_mallocz_array(JSContext *ctx, size_t nmemb, size_t elem_size)
+void *js_mallocz_array(JSContext *ctx, size_t nmemb, size_t elem_size)
 {
     void *ptr;
     if (elem_size != 0 && nmemb >= ((SIZE_MAX - 4096) / elem_size))
@@ -130,7 +130,7 @@ void *js_realloc(JSContext *ctx, void *ptr, size_t size)
 }
 
 /* store extra allocated number of elements in *pslack if successful */
-static void *js_realloc_array(JSContext *ctx, void *ptr, size_t nmemb, size_t elem_size, size_t *pslack)
+void *js_realloc_array(JSContext *ctx, void *ptr, size_t nmemb, size_t elem_size, size_t *pslack)
 {
     void *ret;
     size_t size;
@@ -177,7 +177,7 @@ char *js_strdup(JSContext *ctx, const char *str)
     return js_strndup(ctx, str, strlen(str));
 }
 
-static no_inline int __js_expand_array_realloc(JSContext *ctx, void **parray,
+no_inline int __js_expand_array_realloc(JSContext *ctx, void **parray,
                                                int elem_size, int *psize, int req_size, int min_size)
 {
     uint32_t new_size, size;
@@ -199,7 +199,7 @@ static no_inline int __js_expand_array_realloc(JSContext *ctx, void **parray,
     return 0;
 }
 
-static no_inline int __js_expand_array_static_realloc(JSContext *ctx, void **parray,
+no_inline int __js_expand_array_static_realloc(JSContext *ctx, void **parray,
                                                       int elem_size, int *psize, int req_size,
                                                       void *static_array)
 {
@@ -229,33 +229,8 @@ static no_inline int __js_expand_array_static_realloc(JSContext *ctx, void **par
     return 0;
 }
 
-/* resize the array and update its size if req_size > *psize. The
-   array is allocated with at least 'min_size' elements */
-static inline int __js_expand_array(JSContext *ctx, void **parray, int elem_size,
-                                   int *psize, int req_size, int min_size)
-{
-    if (unlikely(req_size > *psize))
-        return __js_expand_array_realloc(ctx, parray, elem_size, psize, req_size, min_size);
-    else
-        return 0;
-}
 
-/* resize the array and update its size if req_size > *psize. The
-   array is allocated with at least 'min_size' elements. It is assumed
-   that '*parray' is initially the statically allocated buffer
-   'static_buf' of size '*psize' */
-static inline int __js_expand_array_static(JSContext *ctx, void **parray, int elem_size,
-                                           int *psize, int req_size, void *static_buf)
-{
-    if (unlikely(req_size > *psize))
-        return __js_expand_array_static_realloc(ctx, parray, elem_size, psize, req_size, static_buf);
-    else
-        return 0;
-}
 
-#define js_expand_array(ctx, parray, psize, req_size) __js_expand_array(ctx, (void **)(parray), sizeof(**(parray)), psize, req_size, 1)
-#define js_expand_array_min(ctx, parray, psize, req_size, min_size) __js_expand_array(ctx, (void **)(parray), sizeof(**(parray)), psize, req_size, min_size)
-#define js_expand_array_static(ctx, parray, psize, req_size, static_buf) __js_expand_array_static(ctx, (void **)(parray), sizeof(**(parray)), psize, req_size, static_buf)
 
 static inline void js_dbuf_init(JSContext *ctx, DynBuf *s)
 {
@@ -283,15 +258,6 @@ static inline int is_digit(int c) {
     return c >= '0' && c <= '9';
 }
 
-static inline int string_get(const JSString *p, int idx) {
-    return p->is_wide_char ? p->u.str16[idx] : p->u.str8[idx];
-}
-
-typedef struct JSClassShortDef {
-    JSAtom class_name;
-    JSClassFinalizer *finalizer;
-    JSClassGCMark *gc_mark;
-} JSClassShortDef;
 
 static JSClassShortDef const js_std_class_def[] = {
     { JS_ATOM_Object, NULL, NULL },                             /* JS_CLASS_OBJECT */
@@ -349,7 +315,7 @@ static JSClassShortDef const js_std_class_def[] = {
     { JS_ATOM_Object, NULL, NULL }, /* JS_CLASS_RAWJSON */
 };
 
-static int init_class_range(JSRuntime *rt, JSClassShortDef const *tab,
+int init_class_range(JSRuntime *rt, JSClassShortDef const *tab,
                             int start, int count)
 {
     JSClassDef cm_s, *cm = &cm_s;
@@ -365,32 +331,6 @@ static int init_class_range(JSRuntime *rt, JSClassShortDef const *tab,
     }
     return 0;
 }
-
-#if !defined(CONFIG_STACK_CHECK)
-/* no stack limitation */
-static inline uintptr_t js_get_stack_pointer(void)
-{
-    return 0;
-}
-
-static inline BOOL js_check_stack_overflow(JSRuntime *rt, size_t alloca_size)
-{
-    return FALSE;
-}
-#else
-/* Note: OS and CPU dependent */
-static inline uintptr_t js_get_stack_pointer(void)
-{
-    return (uintptr_t)__builtin_frame_address(0);
-}
-
-static inline BOOL js_check_stack_overflow(JSRuntime *rt, size_t alloca_size)
-{
-    uintptr_t sp;
-    sp = js_get_stack_pointer() - alloca_size;
-    return unlikely(sp < rt->stack_limit);
-}
-#endif
 
 /* fixed native stack cost of one more nested JS call: call-frame data
    (args, locals, operand stack) now comes from call_stack_buf, not
@@ -651,7 +591,7 @@ int JS_GetStripInfo(JSRuntime *rt)
     return rt->strip_flags;
 }
 
-static int JS_EnqueueJob2(JSContext *ctx, JSJobFunc *job_func,
+int JS_EnqueueJob2(JSContext *ctx, JSJobFunc *job_func,
                           int argc, JSValueConst *argv, BOOL no_exception)
 {
     JSRuntime *rt = ctx->rt;
@@ -732,10 +672,6 @@ static inline uint32_t atom_get_free(const JSAtomStruct *p)
     return (uintptr_t)p >> 1;
 }
 
-static inline BOOL atom_is_free(const JSAtomStruct *p)
-{
-    return (uintptr_t)p & 1;
-}
 
 static inline JSAtomStruct *atom_set_free(uint32_t v)
 {
@@ -761,7 +697,7 @@ static JSString *js_alloc_string_rt(JSRuntime *rt, int max_len, int is_wide_char
     return str;
 }
 
-static JSString *js_alloc_string(JSContext *ctx, int max_len, int is_wide_char)
+JSString *js_alloc_string(JSContext *ctx, int max_len, int is_wide_char)
 {
     JSString *p;
     p = js_alloc_string_rt(ctx->rt, max_len, is_wide_char);
@@ -1055,15 +991,6 @@ void JS_SetContextOpaque(JSContext *ctx, void *opaque)
     ctx->user_opaque = opaque;
 }
 
-/* set the new value and free the old value after (freeing the value
-   can reallocate the object data) */
-static inline void set_value(JSContext *ctx, JSValue *pval, JSValue new_val)
-{
-    JSValue old_val;
-    old_val = *pval;
-    *pval = new_val;
-    JS_FreeValue(ctx, old_val);
-}
 
 void JS_SetClassProto(JSContext *ctx, JSClassID class_id, JSValue obj)
 {
@@ -1285,8 +1212,3 @@ void JS_SetRuntimeStack(JSRuntime *rt, void *buf, size_t size)
     rt->call_stack_buf_end = (uint8_t *)buf + size;
 }
 
-static inline BOOL is_strict_mode(JSContext *ctx)
-{
-    JSStackFrame *sf = ctx->rt->current_stack_frame;
-    return (sf && (sf->js_mode & JS_MODE_STRICT));
-}

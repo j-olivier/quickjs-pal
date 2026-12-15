@@ -196,7 +196,7 @@
     <ClInclude Include="libunicode-table.h" />
     <ClInclude Include="list.h" />
   </ItemGroup>
-  <!-- Fragments included by quickjs.c (unity build): not compiled on their own. -->
+  <!-- Fragments included by quickjs.c (unity build): not compiled on their own. The files under builtins and debug above are compiled separately. -->
   <ItemGroup>
     <ClCompile Include="src\core\atom.c">
       <ExcludedFromBuild>true</ExcludedFromBuild>
@@ -286,79 +286,81 @@
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="src\builtins\array.c">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
+      <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="src\builtins\arraybuffer.c">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
+      <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="src\builtins\bigint.c">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
+      <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="src\builtins\collection.c">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
+      <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="src\builtins\date.c">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
+      <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="src\builtins\disposable.c">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
+      <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="src\builtins\error.c">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
+      <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="src\builtins\function.c">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
+      <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="src\builtins\global.c">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
+      <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="src\builtins\iterator.c">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
+      <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="src\builtins\json.c">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="src\builtins\math.c">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
+      <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="src\builtins\number.c">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
+      <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="src\builtins\object.c">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
+      <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="src\builtins\promise.c">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
+      <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="src\builtins\proxy.c">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
+      <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="src\builtins\regexp.c">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
+      <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="src\builtins\string.c">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
+      <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="src\builtins\typed_array.c">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
+      <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="src\builtins\weakref.c">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
+      <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="src\debug\dump.c">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
+      <ObjectFileName>$(IntDir)src\debug\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="src\debug\dump_compiler.c">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="src\debug\memusage.c">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
+      <ObjectFileName>$(IntDir)src\debug\</ObjectFileName>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\internal.h" />
     <ClInclude Include="src\core\types.h" />
     <ClInclude Include="src\core\proto.h" />
+    <ClInclude Include="src\core\shared.h" />
+    <ClInclude Include="src\core\inline.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

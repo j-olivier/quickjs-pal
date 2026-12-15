@@ -3,9 +3,10 @@
  *
  * Object class
  *
- * This file is part of quickjs.c: it is included by it and must not be
- * compiled on its own (see quickjs.c for the license).
+ * See quickjs.c for the license.
  */
+
+#include "../internal.h"
 
 /* Object class */
 
@@ -59,14 +60,14 @@ JSValue JS_ToObject(JSContext *ctx, JSValueConst val)
     }
 }
 
-static JSValue JS_ToObjectFree(JSContext *ctx, JSValue val)
+JSValue JS_ToObjectFree(JSContext *ctx, JSValue val)
 {
     JSValue obj = JS_ToObject(ctx, val);
     JS_FreeValue(ctx, val);
     return obj;
 }
 
-static int js_obj_to_desc(JSContext *ctx, JSPropertyDescriptor *d,
+int js_obj_to_desc(JSContext *ctx, JSPropertyDescriptor *d,
                           JSValueConst desc)
 {
     JSValue val, getter, setter, prop;
@@ -228,7 +229,7 @@ exception:
     return ret;
 }
 
-static JSValue js_object_constructor(JSContext *ctx, JSValueConst new_target,
+JSValue js_object_constructor(JSContext *ctx, JSValueConst new_target,
                                      int argc, JSValueConst *argv)
 {
     JSValue ret;
@@ -273,7 +274,7 @@ static JSValue js_object_create(JSContext *ctx, JSValueConst this_val,
     return obj;
 }
 
-static JSValue js_object_getPrototypeOf(JSContext *ctx, JSValueConst this_val,
+JSValue js_object_getPrototypeOf(JSContext *ctx, JSValueConst this_val,
                                         int argc, JSValueConst *argv, int magic)
 {
     JSValueConst val;
@@ -300,7 +301,7 @@ static JSValue js_object_setPrototypeOf(JSContext *ctx, JSValueConst this_val,
 }
 
 /* magic = 1 if called as Reflect.defineProperty */
-static JSValue js_object_defineProperty(JSContext *ctx, JSValueConst this_val,
+JSValue js_object_defineProperty(JSContext *ctx, JSValueConst this_val,
                                         int argc, JSValueConst *argv, int magic)
 {
     JSValueConst obj, prop, desc;
@@ -389,7 +390,7 @@ static JSValue js_object___defineGetter__(JSContext *ctx, JSValueConst this_val,
     }
 }
 
-static JSValue js_object_getOwnPropertyDescriptor(JSContext *ctx, JSValueConst this_val,
+JSValue js_object_getOwnPropertyDescriptor(JSContext *ctx, JSValueConst this_val,
                                                   int argc, JSValueConst *argv, int magic)
 {
     JSValueConst prop;
@@ -504,7 +505,7 @@ exception:
     return JS_EXCEPTION;
 }
 
-static JSValue JS_GetOwnPropertyNames2(JSContext *ctx, JSValueConst obj1,
+JSValue JS_GetOwnPropertyNames2(JSContext *ctx, JSValueConst obj1,
                                        int flags, int kind)
 {
     JSValue obj, r, val, key, value;
@@ -597,14 +598,14 @@ static JSValue js_object_getOwnPropertySymbols(JSContext *ctx, JSValueConst this
                                    JS_GPN_SYMBOL_MASK, JS_ITERATOR_KIND_KEY);
 }
 
-static JSValue js_object_keys(JSContext *ctx, JSValueConst this_val,
+JSValue js_object_keys(JSContext *ctx, JSValueConst this_val,
                               int argc, JSValueConst *argv, int kind)
 {
     return JS_GetOwnPropertyNames2(ctx, argv[0],
                                    JS_GPN_ENUM_ONLY | JS_GPN_STRING_MASK, kind);
 }
 
-static JSValue js_object_isExtensible(JSContext *ctx, JSValueConst this_val,
+JSValue js_object_isExtensible(JSContext *ctx, JSValueConst this_val,
                                       int argc, JSValueConst *argv, int reflect)
 {
     JSValueConst obj;
@@ -624,7 +625,7 @@ static JSValue js_object_isExtensible(JSContext *ctx, JSValueConst this_val,
         return JS_NewBool(ctx, ret);
 }
 
-static JSValue js_object_preventExtensions(JSContext *ctx, JSValueConst this_val,
+JSValue js_object_preventExtensions(JSContext *ctx, JSValueConst this_val,
                                            int argc, JSValueConst *argv, int reflect)
 {
     JSValueConst obj;
@@ -707,7 +708,7 @@ static JSValue js_object_valueOf(JSContext *ctx, JSValueConst this_val,
     return JS_ToObject(ctx, this_val);
 }
 
-static JSValue js_object_toString(JSContext *ctx, JSValueConst this_val,
+JSValue js_object_toString(JSContext *ctx, JSValueConst this_val,
                                   int argc, JSValueConst *argv)
 {
     JSValue obj, tag;
@@ -788,7 +789,7 @@ exception:
     return JS_EXCEPTION;
 }
 
-static JSValue js_object_seal(JSContext *ctx, JSValueConst this_val,
+JSValue js_object_seal(JSContext *ctx, JSValueConst this_val,
                               int argc, JSValueConst *argv, int freeze_flag)
 {
     JSValueConst obj = argv[0];
@@ -959,7 +960,7 @@ static JSValue js_object_is(JSContext *ctx, JSValueConst this_val,
     return JS_NewBool(ctx, js_same_value(ctx, argv[0], argv[1]));
 }
 
-static JSValue JS_SpeciesConstructor(JSContext *ctx, JSValueConst obj,
+JSValue JS_SpeciesConstructor(JSContext *ctx, JSValueConst obj,
                                      JSValueConst defaultConstructor)
 {
     JSValue ctor, species;
@@ -1130,7 +1131,7 @@ exception:
     return res;
 }
 
-static const JSCFunctionListEntry js_object_funcs[] = {
+const JSCFunctionListEntry js_object_funcs[] = {
     JS_CFUNC_DEF("create", 2, js_object_create ),
     JS_CFUNC_MAGIC_DEF("getPrototypeOf", 1, js_object_getPrototypeOf, 0 ),
     JS_CFUNC_DEF("setPrototypeOf", 2, js_object_setPrototypeOf ),
@@ -1156,7 +1157,7 @@ static const JSCFunctionListEntry js_object_funcs[] = {
     JS_CFUNC_DEF("hasOwn", 2, js_object_hasOwn ),
 };
 
-static const JSCFunctionListEntry js_object_proto_funcs[] = {
+const JSCFunctionListEntry js_object_proto_funcs[] = {
     JS_CFUNC_DEF("toString", 0, js_object_toString ),
     JS_CFUNC_DEF("toLocaleString", 0, js_object_toLocaleString ),
     JS_CFUNC_DEF("valueOf", 0, js_object_valueOf ),

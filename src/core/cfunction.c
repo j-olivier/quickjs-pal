@@ -10,14 +10,8 @@
 /*******************************************************************/
 /* runtime functions & objects */
 
-static JSValue js_string_constructor(JSContext *ctx, JSValueConst this_val,
-                                     int argc, JSValueConst *argv);
-static JSValue js_boolean_constructor(JSContext *ctx, JSValueConst this_val,
-                                      int argc, JSValueConst *argv);
-static JSValue js_number_constructor(JSContext *ctx, JSValueConst this_val,
-                                     int argc, JSValueConst *argv);
 
-static int check_function(JSContext *ctx, JSValueConst obj)
+int check_function(JSContext *ctx, JSValueConst obj)
 {
     if (likely(JS_IsFunction(ctx, obj)))
         return 0;
@@ -25,7 +19,7 @@ static int check_function(JSContext *ctx, JSValueConst obj)
     return -1;
 }
 
-static int check_exception_free(JSContext *ctx, JSValue obj)
+int check_exception_free(JSContext *ctx, JSValue obj)
 {
     JS_FreeValue(ctx, obj);
     return JS_IsException(obj);
@@ -55,7 +49,7 @@ static JSAtom find_atom(JSContext *ctx, const char *name)
     return atom;
 }
 
-static JSValue JS_NewObjectProtoList(JSContext *ctx, JSValueConst proto,
+JSValue JS_NewObjectProtoList(JSContext *ctx, JSValueConst proto,
                                      const JSCFunctionListEntry *fields, int n_fields)
 {
     JSValue obj;
@@ -281,7 +275,7 @@ int JS_SetModuleExportList(JSContext *ctx, JSModuleDef *m,
 }
 
 /* Note: 'func_obj' is not necessarily a constructor */
-static int JS_SetConstructor2(JSContext *ctx,
+int JS_SetConstructor2(JSContext *ctx,
                               JSValueConst func_obj,
                               JSValueConst proto,
                               int proto_flags, int ctor_flags)
@@ -379,13 +373,13 @@ JSValue JS_NewCConstructor(JSContext *ctx, int class_id, const char *name,
     return JS_EXCEPTION;
 }
 
-static JSValue js_global_eval(JSContext *ctx, JSValueConst this_val,
+JSValue js_global_eval(JSContext *ctx, JSValueConst this_val,
                               int argc, JSValueConst *argv)
 {
     return JS_EvalObject(ctx, ctx->global_obj, argv[0], JS_EVAL_TYPE_INDIRECT, -1);
 }
 
-static JSValue js_global_isNaN(JSContext *ctx, JSValueConst this_val,
+JSValue js_global_isNaN(JSContext *ctx, JSValueConst this_val,
                                int argc, JSValueConst *argv)
 {
     double d;
@@ -395,7 +389,7 @@ static JSValue js_global_isNaN(JSContext *ctx, JSValueConst this_val,
     return JS_NewBool(ctx, isnan(d));
 }
 
-static JSValue js_global_isFinite(JSContext *ctx, JSValueConst this_val,
+JSValue js_global_isFinite(JSContext *ctx, JSValueConst this_val,
                                   int argc, JSValueConst *argv)
 {
     double d;

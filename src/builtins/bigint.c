@@ -3,9 +3,10 @@
  *
  * eval and BigInt
  *
- * This file is part of quickjs.c: it is included by it and must not be
- * compiled on its own (see quickjs.c for the license).
+ * See quickjs.c for the license.
  */
+
+#include "../internal.h"
 
 /* eval */
 
@@ -258,7 +259,7 @@ static int JS_AddIntrinsicBigInt(JSContext *ctx)
 
 /* Minimum amount of objects to be able to compile code and display
    error messages. */
-static int JS_AddIntrinsicBasicObjects(JSContext *ctx)
+int JS_AddIntrinsicBasicObjects(JSContext *ctx)
 {
     JSValue obj;
     JSCFunctionType ft;

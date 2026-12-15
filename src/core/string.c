@@ -7,7 +7,7 @@
  * compiled on its own (see quickjs.c for the license).
  */
 
-static JSValue js_new_string8_len(JSContext *ctx, const char *buf, int len)
+JSValue js_new_string8_len(JSContext *ctx, const char *buf, int len)
 {
     JSString *str;
 
@@ -22,12 +22,12 @@ static JSValue js_new_string8_len(JSContext *ctx, const char *buf, int len)
     return JS_MKPTR(JS_TAG_STRING, str);
 }
 
-static JSValue js_new_string8(JSContext *ctx, const char *buf)
+JSValue js_new_string8(JSContext *ctx, const char *buf)
 {
     return js_new_string8_len(ctx, buf, strlen(buf));
 }
 
-static JSValue js_new_string16_len(JSContext *ctx, const uint16_t *buf, int len)
+JSValue js_new_string16_len(JSContext *ctx, const uint16_t *buf, int len)
 {
     JSString *str;
     str = js_alloc_string(ctx, len, 1);
@@ -37,7 +37,7 @@ static JSValue js_new_string16_len(JSContext *ctx, const uint16_t *buf, int len)
     return JS_MKPTR(JS_TAG_STRING, str);
 }
 
-static JSValue js_new_string_char(JSContext *ctx, uint16_t c)
+JSValue js_new_string_char(JSContext *ctx, uint16_t c)
 {
     if (c < 0x100) {
         uint8_t ch8 = c;
@@ -48,7 +48,7 @@ static JSValue js_new_string_char(JSContext *ctx, uint16_t c)
     }
 }
 
-static JSValue js_sub_string(JSContext *ctx, JSString *p, int start, int end)
+JSValue js_sub_string(JSContext *ctx, JSString *p, int start, int end)
 {
     int len = end - start;
     if (start == 0 && end == p->len) {
@@ -77,20 +77,11 @@ static JSValue js_sub_string(JSContext *ctx, JSString *p, int start, int end)
     }
 }
 
-typedef struct StringBuffer {
-    JSContext *ctx;
-    JSString *str;
-    int len;
-    int size;
-    int is_wide_char;
-    int error_status;
-} StringBuffer;
-
 /* It is valid to call string_buffer_end() and all string_buffer functions even
    if string_buffer_init() or another string_buffer function returns an error.
    If the error_status is set, string_buffer_end() returns JS_EXCEPTION.
  */
-static int string_buffer_init2(JSContext *ctx, StringBuffer *s, int size,
+int string_buffer_init2(JSContext *ctx, StringBuffer *s, int size,
                                int is_wide)
 {
     s->ctx = ctx;
@@ -110,12 +101,8 @@ static int string_buffer_init2(JSContext *ctx, StringBuffer *s, int size,
     return 0;
 }
 
-static inline int string_buffer_init(JSContext *ctx, StringBuffer *s, int size)
-{
-    return string_buffer_init2(ctx, s, size, 0);
-}
 
-static void string_buffer_free(StringBuffer *s)
+void string_buffer_free(StringBuffer *s)
 {
     js_free(s->ctx, s->str);
     s->str = NULL;
@@ -198,7 +185,7 @@ static no_inline int string_buffer_putc16_slow(StringBuffer *s, uint32_t c)
 }
 
 /* 0 <= c <= 0xff */
-static int string_buffer_putc8(StringBuffer *s, uint32_t c)
+int string_buffer_putc8(StringBuffer *s, uint32_t c)
 {
     if (unlikely(s->len >= s->size)) {
         if (string_buffer_realloc(s, s->len + 1, c))
@@ -213,7 +200,7 @@ static int string_buffer_putc8(StringBuffer *s, uint32_t c)
 }
 
 /* 0 <= c <= 0xffff */
-static int string_buffer_putc16(StringBuffer *s, uint32_t c)
+int string_buffer_putc16(StringBuffer *s, uint32_t c)
 {
     if (likely(s->len < s->size)) {
         if (s->is_wide_char) {
@@ -227,7 +214,7 @@ static int string_buffer_putc16(StringBuffer *s, uint32_t c)
     return string_buffer_putc16_slow(s, c);
 }
 
-static int string_buffer_putc_slow(StringBuffer *s, uint32_t c)
+int string_buffer_putc_slow(StringBuffer *s, uint32_t c)
 {
     if (unlikely(c >= 0x10000)) {
         /* surrogate pair */
@@ -238,28 +225,8 @@ static int string_buffer_putc_slow(StringBuffer *s, uint32_t c)
     return string_buffer_putc16(s, c);
 }
 
-/* 0 <= c <= 0x10ffff */
-static inline int string_buffer_putc(StringBuffer *s, uint32_t c)
-{
-    if (likely(s->len < s->size)) {
-        if (s->is_wide_char) {
-            if (c < 0x10000) {
-                s->str->u.str16[s->len++] = c;
-                return 0;
-            } else if (likely((s->len + 1) < s->size)) {
-                s->str->u.str16[s->len++] = get_hi_surrogate(c);
-                s->str->u.str16[s->len++] = get_lo_surrogate(c);
-                return 0;
-            }
-        } else if (c < 0x100) {
-            s->str->u.str8[s->len++] = c;
-            return 0;
-        }
-    }
-    return string_buffer_putc_slow(s, c);
-}
 
-static int string_getc(const JSString *p, int *pidx)
+int string_getc(const JSString *p, int *pidx)
 {
     int idx, c, c1;
     idx = *pidx;
@@ -295,7 +262,7 @@ JSValue js_sub_string_val(JSContext *ctx, JSValueConst val, int start, int end)
     return js_sub_string(ctx, JS_VALUE_GET_STRING(val), start, end);
 }
 
-static int string_buffer_write8(StringBuffer *s, const uint8_t *p, int len)
+int string_buffer_write8(StringBuffer *s, const uint8_t *p, int len)
 {
     int i;
 
@@ -342,12 +309,12 @@ static int string_buffer_write16(StringBuffer *s, const uint16_t *p, int len)
 }
 
 /* appending an ASCII string */
-static int string_buffer_puts8(StringBuffer *s, const char *str)
+int string_buffer_puts8(StringBuffer *s, const char *str)
 {
     return string_buffer_write8(s, (const uint8_t *)str, strlen(str));
 }
 
-static int string_buffer_concat(StringBuffer *s, const JSString *p,
+int string_buffer_concat(StringBuffer *s, const JSString *p,
                                 uint32_t from, uint32_t to)
 {
     if (to <= from)
@@ -358,7 +325,7 @@ static int string_buffer_concat(StringBuffer *s, const JSString *p,
         return string_buffer_write8(s, p->u.str8 + from, to - from);
 }
 
-static int string_buffer_concat_value(StringBuffer *s, JSValueConst v)
+int string_buffer_concat_value(StringBuffer *s, JSValueConst v)
 {
     JSString *p;
     JSValue v1;
@@ -389,7 +356,7 @@ static int string_buffer_concat_value(StringBuffer *s, JSValueConst v)
     return string_buffer_concat(s, p, 0, p->len);
 }
 
-static int string_buffer_concat_value_free(StringBuffer *s, JSValue v)
+int string_buffer_concat_value_free(StringBuffer *s, JSValue v)
 {
     JSString *p;
     int res;
@@ -410,7 +377,7 @@ static int string_buffer_concat_value_free(StringBuffer *s, JSValue v)
     return res;
 }
 
-static int string_buffer_fill(StringBuffer *s, int c, int count)
+int string_buffer_fill(StringBuffer *s, int c, int count)
 {
     /* XXX: optimize */
     if (s->len + count > s->size) {
@@ -424,7 +391,7 @@ static int string_buffer_fill(StringBuffer *s, int c, int count)
     return 0;
 }
 
-static JSValue string_buffer_end(StringBuffer *s)
+JSValue string_buffer_end(StringBuffer *s)
 {
     JSString *str;
     str = s->str;
@@ -514,7 +481,7 @@ JSValue JS_NewStringLen(JSContext *ctx, const char *buf, size_t buf_len)
     return JS_EXCEPTION;
 }
 
-static JSValue JS_ConcatString3(JSContext *ctx, const char *str1,
+JSValue JS_ConcatString3(JSContext *ctx, const char *str1,
                                 JSValue str2, const char *str3)
 {
     StringBuffer b_s, *b = &b_s;
@@ -732,7 +699,7 @@ static BOOL js_string_eq(JSContext *ctx,
 }
 
 /* return < 0, 0 or > 0 */
-static int js_string_compare(JSContext *ctx,
+int js_string_compare(JSContext *ctx,
                              const JSString *p1, const JSString *p2)
 {
     int res, len;
@@ -1158,7 +1125,7 @@ static JSValue js_rebalancee_string_rope(JSContext *ctx, JSValueConst rope)
 
 /* op1 and op2 are converted to strings. For convenience, op1 or op2 =
    JS_EXCEPTION are accepted and return JS_EXCEPTION.  */
-static JSValue JS_ConcatString(JSContext *ctx, JSValue op1, JSValue op2)
+JSValue JS_ConcatString(JSContext *ctx, JSValue op1, JSValue op2)
 {
     JSString *p1, *p2;
 

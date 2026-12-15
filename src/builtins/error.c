@@ -3,9 +3,14 @@
  *
  * Error classes
  *
- * This file is part of quickjs.c: it is included by it and must not be
- * compiled on its own (see quickjs.c for the license).
+ * See quickjs.c for the license.
  */
+
+#include "../internal.h"
+
+/* forward declarations */
+static JSValue js_error_toString(JSContext *ctx, JSValueConst this_val,
+                                 int argc, JSValueConst *argv);
 
 /* Error class */
 
@@ -47,7 +52,7 @@ static JSValue iterator_to_array(JSContext *ctx, JSValueConst items)
     goto done;
 }
 
-static JSValue js_error_constructor(JSContext *ctx, JSValueConst new_target,
+JSValue js_error_constructor(JSContext *ctx, JSValueConst new_target,
                                     int argc, JSValueConst *argv, int magic)
 {
     JSValue obj, msg, proto;
@@ -211,7 +216,7 @@ static JSValue js_error_set_stack(JSContext *ctx, JSValueConst this_val,
     return JS_UNDEFINED;
 }
 
-static const JSCFunctionListEntry js_error_proto_funcs[] = {
+const JSCFunctionListEntry js_error_proto_funcs[] = {
     JS_CFUNC_DEF("toString", 0, js_error_toString ),
     JS_PROP_STRING_DEF("name", "Error", JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE ),
     JS_PROP_STRING_DEF("message", "", JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE ),
@@ -221,7 +226,7 @@ static const JSCFunctionListEntry js_error_proto_funcs[] = {
 /* 2 entries for each native error class */
 /* Note: we use an atom to avoid the autoinit definition which does
    not work in get_prop_string() */
-static const JSCFunctionListEntry js_native_error_proto_funcs[] = {
+const JSCFunctionListEntry js_native_error_proto_funcs[] = {
 #define DEF(name) \
     JS_PROP_ATOM_DEF("name", name, JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE ),\
     JS_PROP_STRING_DEF("message", "", JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE ),
@@ -244,14 +249,14 @@ static JSValue js_error_isError(JSContext *ctx, JSValueConst this_val,
     return JS_NewBool(ctx, JS_IsError(ctx, argv[0]));
 }
 
-static const JSCFunctionListEntry js_error_funcs[] = {
+const JSCFunctionListEntry js_error_funcs[] = {
     JS_CFUNC_DEF("isError", 1, js_error_isError),
 };
 
 /* AggregateError */
 
 /* used by C code. */
-static JSValue js_aggregate_error_constructor(JSContext *ctx,
+JSValue js_aggregate_error_constructor(JSContext *ctx,
                                               JSValueConst errors)
 {
     JSValue obj;

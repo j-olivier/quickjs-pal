@@ -260,11 +260,18 @@ endif
 
 all: $(OBJDIR) $(OBJDIR)/quickjs.check.o $(OBJDIR)/qjs.check.o $(PROGS)
 
+# files of src/ compiled as separate translation units; the other fragments are
+# still included by quickjs.c
+QJS_SPLIT_SRCS=$(filter-out src/builtins/json.c,$(wildcard src/builtins/*.c)) src/debug/dump.c src/debug/memusage.c
+QJS_SPLIT_OBJS=$(patsubst %.c,$(OBJDIR)/%.o,$(QJS_SPLIT_SRCS))
+
 QJS_LIB_OBJS=$(OBJDIR)/quickjs.o $(OBJDIR)/quickjs-pal.o $(OBJDIR)/dtoa.o $(OBJDIR)/libregexp.o $(OBJDIR)/libunicode.o $(OBJDIR)/cutils.o $(OBJDIR)/quickjs-libc.o $(OBJDIR)/quickjs-libc-pal.o
 ifdef CONFIG_TEMPORAL_INTL
 QJS_LIB_OBJS+=$(addprefix $(OBJDIR)/intl/, intl.o locale.o locale-data.o numberformat.o collator.o datetimeformat.o pluralrules.o listformat.o relativetimeformat.o displaynames.o segmenter.o durationformat.o)
 QJS_LIB_OBJS+=$(addprefix $(OBJDIR)/temporal/, temporal.o instant.o duration.o plaintime.o now.o plaindate.o plaindatetime.o plainyearmonth.o plainmonthday.o zoneddatetime.o calendar.o timezone.o tzdata_generated.o)
 endif
+
+QJS_LIB_OBJS+=$(QJS_SPLIT_OBJS)
 
 QJS_OBJS=$(OBJDIR)/qjs.o $(OBJDIR)/repl.o $(QJS_LIB_OBJS)
 
@@ -276,7 +283,7 @@ endif
 LIBS+=$(EXTRA_LIBS)
 
 $(OBJDIR):
-	mkdir -p $(OBJDIR) $(OBJDIR)/intl $(OBJDIR)/temporal $(OBJDIR)/examples $(OBJDIR)/tests
+	mkdir -p $(OBJDIR) $(OBJDIR)/src/builtins $(OBJDIR)/src/debug $(OBJDIR)/intl $(OBJDIR)/temporal $(OBJDIR)/examples $(OBJDIR)/tests
 
 qjs$(EXE): $(QJS_OBJS)
 	$(CC) $(LDFLAGS) $(LDEXPORT) -o $@ $^ $(LIBS)
@@ -286,7 +293,7 @@ qjs-debug$(EXE): $(patsubst %.o, %.debug.o, $(QJS_OBJS))
 
 # builds quickjs.c with g++ instead of gcc (all other objects stay gcc-built)
 # to compare C vs C++ compiler codegen/performance.
-qjs-cpp$(EXE): $(OBJDIR)/quickjs.cpp.o $(filter-out $(OBJDIR)/quickjs.o, $(QJS_OBJS))
+qjs-cpp$(EXE): $(OBJDIR)/quickjs.cpp.o $(patsubst %.o,%.cpp.o,$(QJS_SPLIT_OBJS)) $(filter-out $(OBJDIR)/quickjs.o $(QJS_SPLIT_OBJS), $(QJS_OBJS))
 	$(CXX) $(LDFLAGS) $(LDEXPORT) -o $@ $^ $(LIBS)
 
 qjsc$(EXE): $(OBJDIR)/qjsc.o $(QJS_LIB_OBJS)

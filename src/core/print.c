@@ -204,7 +204,7 @@ static void js_print_atom2(JSPrintValueState *s, JSAtom atom, BOOL is_property_n
     }
 }
 
-static void js_print_atom(JSPrintValueState *s, JSAtom atom)
+void js_print_atom(JSPrintValueState *s, JSAtom atom)
 {
     js_print_atom2(s, atom, FALSE);
 }
@@ -361,7 +361,7 @@ static void js_print_error(JSPrintValueState *s, JSObject *p)
     }
 }
 
-static uint32_t map_get_size(JSMapState *s)
+uint32_t map_get_size(JSMapState *s)
 {
     return s->record_total - s->deleted_record_count;
 }

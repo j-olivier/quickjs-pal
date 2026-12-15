@@ -327,7 +327,7 @@ static js_limb_t mp_shr(js_limb_t *tab_r, const js_limb_t *tab, int n,
     return l & (((js_limb_t)1 << shift) - 1);
 }
 
-static JSBigInt *js_bigint_new(JSContext *ctx, int len)
+JSBigInt *js_bigint_new(JSContext *ctx, int len)
 {
     JSBigInt *r;
     if (len > JS_BIGINT_MAX_SIZE) {
@@ -369,7 +369,7 @@ static JSBigInt *js_bigint_set_si64(JSBigIntBuf *buf, int64_t a)
 }
 
 /* val must be a short big int */
-static JSBigInt *js_bigint_set_short(JSBigIntBuf *buf, JSValueConst val)
+JSBigInt *js_bigint_set_short(JSBigIntBuf *buf, JSValueConst val)
 {
     return js_bigint_set_si(buf, JS_VALUE_GET_SHORT_BIG_INT(val));
 }
@@ -469,16 +469,11 @@ static JSBigInt *js_bigint_normalize1(JSContext *ctx, JSBigInt *a, int l)
     return a;
 }
 
-static JSBigInt *js_bigint_normalize(JSContext *ctx, JSBigInt *a)
+JSBigInt *js_bigint_normalize(JSContext *ctx, JSBigInt *a)
 {
     return js_bigint_normalize1(ctx, a, a->len);
 }
 
-/* return 0 or 1 depending on the sign */
-static inline int js_bigint_sign(const JSBigInt *a)
-{
-    return a->tab[a->len - 1] >> (JS_LIMB_BITS - 1);
-}
 
 static js_slimb_t js_bigint_get_si_sat(const JSBigInt *a)
 {
@@ -500,7 +495,7 @@ static js_slimb_t js_bigint_get_si_sat(const JSBigInt *a)
 }
 
 /* add the op1 limb */
-static JSBigInt *js_bigint_extend(JSContext *ctx, JSBigInt *r,
+JSBigInt *js_bigint_extend(JSContext *ctx, JSBigInt *r,
                                   js_limb_t op1)
 {
     int n2 = r->len;
@@ -974,7 +969,7 @@ static uint64_t shr_rndn(uint64_t a, int n)
 
 /* convert to float64 with round to nearest, ties to even. Return
    +/-infinity if too large. */
-static double js_bigint_to_float64(JSContext *ctx, const JSBigInt *a)
+double js_bigint_to_float64(JSContext *ctx, const JSBigInt *a)
 {
     int sgn, e;
     uint64_t mant;
@@ -1007,7 +1002,7 @@ static double js_bigint_to_float64(JSContext *ctx, const JSBigInt *a)
 
 /* return (1, NULL) if not an integer, (2, NULL) if NaN or Infinity,
    (0, n) if an integer, (0, NULL) in case of memory error */
-static JSBigInt *js_bigint_from_float64(JSContext *ctx, int *pres, double a1)
+JSBigInt *js_bigint_from_float64(JSContext *ctx, int *pres, double a1)
 {
     uint64_t a = float64_as_uint64(a1);
     int sgn, e, shift;
@@ -1350,7 +1345,7 @@ static const js_limb_t radix_base_table[JS_RADIX_MAX - 1] = {
 #endif
 };
 
-static JSValue js_bigint_to_string1(JSContext *ctx, JSValueConst val, int radix)
+JSValue js_bigint_to_string1(JSContext *ctx, JSValueConst val, int radix)
 {
     if (JS_VALUE_GET_TAG(val) == JS_TAG_SHORT_BIG_INT) {
         char buf[66];
@@ -1448,7 +1443,7 @@ static JSValue js_bigint_to_string1(JSContext *ctx, JSValueConst val, int radix)
 
 /* if possible transform a BigInt to short big and free it, otherwise
    return a normal bigint */
-static JSValue JS_CompactBigInt(JSContext *ctx, JSBigInt *p)
+JSValue JS_CompactBigInt(JSContext *ctx, JSBigInt *p)
 {
     JSValue res;
     if (p->len == 1 &&
@@ -1462,7 +1457,6 @@ static JSValue JS_CompactBigInt(JSContext *ctx, JSBigInt *p)
     }
 }
 
-#define ATOD_INT_ONLY        (1 << 0)
 /* accept Oo and Ob prefixes in addition to 0x prefix if radix = 0 */
 #define ATOD_ACCEPT_BIN_OCT  (1 << 2)
 /* accept O prefix as octal if radix == 0 and properly formed (Annex B) */
@@ -1475,5 +1469,3 @@ static JSValue JS_CompactBigInt(JSContext *ctx, JSBigInt *p)
 #define ATOD_TYPE_MASK        (3 << 7)
 #define ATOD_TYPE_FLOAT64     (0 << 7)
 #define ATOD_TYPE_BIG_INT     (1 << 7)
-/* accept -0x1 */
-#define ATOD_ACCEPT_PREFIX_AFTER_SIGN (1 << 10)

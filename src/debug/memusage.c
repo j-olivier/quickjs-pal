@@ -3,9 +3,10 @@
  *
  * memory usage
  *
- * This file is part of quickjs.c: it is included by it and must not be
- * compiled on its own (see quickjs.c for the license).
+ * See quickjs.c for the license.
  */
+
+#include "../internal.h"
 
 /* Compute memory used by various object types */
 /* XXX: poor man's approach to handling multiply referenced objects */

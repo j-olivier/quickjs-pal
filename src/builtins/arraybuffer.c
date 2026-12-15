@@ -3,19 +3,20 @@
  *
  * ArrayBuffer
  *
- * This file is part of quickjs.c: it is included by it and must not be
- * compiled on its own (see quickjs.c for the license).
+ * See quickjs.c for the license.
  */
+
+#include "../internal.h"
 
 /* Typed Arrays */
 
-JS_FWD_STATIC_CONST uint8_t typed_array_size_log2[JS_TYPED_ARRAY_COUNT] = {
+const uint8_t typed_array_size_log2[JS_TYPED_ARRAY_COUNT] = {
     0, 0, 0, 1, 1, 2, 2,
     3, 3,                   // BigInt64Array, BigUint64Array
     1, 2, 3                 // Float16Array, Float32Array, Float64Array
 };
 
-static JSValue js_array_buffer_constructor3(JSContext *ctx,
+JSValue js_array_buffer_constructor3(JSContext *ctx,
                                             JSValueConst new_target,
                                             uint64_t len, uint64_t *max_len,
                                             JSClassID class_id,
@@ -92,7 +93,7 @@ static JSValue js_array_buffer_constructor3(JSContext *ctx,
     return JS_EXCEPTION;
 }
 
-static void js_array_buffer_free(JSRuntime *rt, void *opaque, void *ptr)
+void js_array_buffer_free(JSRuntime *rt, void *opaque, void *ptr)
 {
     js_free_rt(rt, ptr);
 }
@@ -107,7 +108,7 @@ static JSValue js_array_buffer_constructor2(JSContext *ctx,
                                         TRUE);
 }
 
-static JSValue js_array_buffer_constructor1(JSContext *ctx,
+JSValue js_array_buffer_constructor1(JSContext *ctx,
                                             JSValueConst new_target,
                                             uint64_t len, uint64_t *max_len)
 {
@@ -175,7 +176,7 @@ next:
                                         class_id);
 }
 
-static JSValue js_array_buffer_constructor(JSContext *ctx,
+JSValue js_array_buffer_constructor(JSContext *ctx,
                                            JSValueConst new_target,
                                            int argc, JSValueConst *argv)
 {
@@ -183,7 +184,7 @@ static JSValue js_array_buffer_constructor(JSContext *ctx,
                                         JS_CLASS_ARRAY_BUFFER);
 }
 
-static JSValue js_shared_array_buffer_constructor(JSContext *ctx,
+JSValue js_shared_array_buffer_constructor(JSContext *ctx,
                                                   JSValueConst new_target,
                                                   int argc, JSValueConst *argv)
 {
@@ -192,7 +193,7 @@ static JSValue js_shared_array_buffer_constructor(JSContext *ctx,
 }
 
 /* also used for SharedArrayBuffer */
-static void js_array_buffer_finalizer(JSRuntime *rt, JSValue val)
+void js_array_buffer_finalizer(JSRuntime *rt, JSValue val)
 {
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSArrayBuffer *abuf = p->u.array_buffer;
@@ -243,22 +244,22 @@ static JSValue js_array_buffer_isView(JSContext *ctx,
     return JS_NewBool(ctx, res);
 }
 
-static const JSCFunctionListEntry js_array_buffer_funcs[] = {
+const JSCFunctionListEntry js_array_buffer_funcs[] = {
     JS_CFUNC_DEF("isView", 1, js_array_buffer_isView ),
     JS_CGETSET_DEF("[Symbol.species]", js_get_this, NULL ),
 };
 
-static JSValue JS_ThrowTypeErrorDetachedArrayBuffer(JSContext *ctx)
+JSValue JS_ThrowTypeErrorDetachedArrayBuffer(JSContext *ctx)
 {
     return JS_ThrowTypeError(ctx, "ArrayBuffer is detached");
 }
 
-static JSValue JS_ThrowTypeErrorImmutableArrayBuffer(JSContext *ctx)
+JSValue JS_ThrowTypeErrorImmutableArrayBuffer(JSContext *ctx)
 {
     return JS_ThrowTypeError(ctx, "ArrayBuffer is immutable");
 }
 
-static JSValue JS_ThrowTypeErrorArrayBufferOOB(JSContext *ctx)
+JSValue JS_ThrowTypeErrorArrayBufferOOB(JSContext *ctx)
 {
     return JS_ThrowTypeError(ctx, "ArrayBuffer is detached or resized");
 }
@@ -284,7 +285,7 @@ static JSValue js_array_buffer_get_immutable(JSContext *ctx,
     return JS_NewBool(ctx, abuf->immutable);
 }
 
-static JSValue js_array_buffer_get_byteLength(JSContext *ctx,
+JSValue js_array_buffer_get_byteLength(JSContext *ctx,
                                               JSValueConst this_val,
                                               int class_id)
 {
@@ -295,7 +296,7 @@ static JSValue js_array_buffer_get_byteLength(JSContext *ctx,
     return JS_NewUint32(ctx, abuf->byte_length);
 }
 
-static JSValue js_array_buffer_get_maxByteLength(JSContext *ctx,
+JSValue js_array_buffer_get_maxByteLength(JSContext *ctx,
                                                  JSValueConst this_val,
                                                  int class_id)
 {
@@ -307,7 +308,7 @@ static JSValue js_array_buffer_get_maxByteLength(JSContext *ctx,
     return JS_NewUint32(ctx, abuf->byte_length);
 }
 
-static JSValue js_array_buffer_get_resizable(JSContext *ctx,
+JSValue js_array_buffer_get_resizable(JSContext *ctx,
                                              JSValueConst this_val,
                                              int class_id)
 {
@@ -398,7 +399,7 @@ int JS_SetImmutableArrayBuffer(JSValueConst obj, BOOL immutable)
 }
 
 /* get an ArrayBuffer or SharedArrayBuffer */
-static JSArrayBuffer *js_get_array_buffer(JSContext *ctx, JSValueConst obj)
+JSArrayBuffer *js_get_array_buffer(JSContext *ctx, JSValueConst obj)
 {
     JSObject *p;
     if (JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT)
@@ -431,7 +432,7 @@ uint8_t *JS_GetArrayBuffer(JSContext *ctx, size_t *psize, JSValueConst obj)
     return NULL;
 }
 
-static BOOL array_buffer_is_resizable(const JSArrayBuffer *abuf)
+BOOL array_buffer_is_resizable(const JSArrayBuffer *abuf)
 {
     return abuf->max_byte_length >= 0;
 }
@@ -551,7 +552,7 @@ static JSValue js_array_buffer_transfer(JSContext *ctx,
     return res;
 }
 
-static JSValue js_array_buffer_resize(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_buffer_resize(JSContext *ctx, JSValueConst this_val,
                                       int argc, JSValueConst *argv, int class_id)
 {
     JSArrayBuffer *abuf;
@@ -603,7 +604,7 @@ static JSValue js_array_buffer_resize(JSContext *ctx, JSValueConst this_val,
     return JS_UNDEFINED;
 }
 
-static JSValue js_array_buffer_slice(JSContext *ctx,
+JSValue js_array_buffer_slice(JSContext *ctx,
                                      JSValueConst this_val,
                                      int argc, JSValueConst *argv, int magic)
 {
@@ -695,7 +696,7 @@ static JSValue js_array_buffer_slice(JSContext *ctx,
     return JS_EXCEPTION;
 }
 
-static const JSCFunctionListEntry js_array_buffer_proto_funcs[] = {
+const JSCFunctionListEntry js_array_buffer_proto_funcs[] = {
     JS_CGETSET_MAGIC_DEF("byteLength", js_array_buffer_get_byteLength, NULL, JS_CLASS_ARRAY_BUFFER ),
     JS_CGETSET_MAGIC_DEF("maxByteLength", js_array_buffer_get_maxByteLength, NULL, JS_CLASS_ARRAY_BUFFER ),
     JS_CGETSET_MAGIC_DEF("resizable", js_array_buffer_get_resizable, NULL, JS_CLASS_ARRAY_BUFFER ),

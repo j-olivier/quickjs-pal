@@ -7,7 +7,7 @@
  * compiled on its own (see quickjs.c for the license).
  */
 
-static void JS_SetImmutablePrototype(JSContext *ctx, JSValueConst obj)
+void JS_SetImmutablePrototype(JSContext *ctx, JSValueConst obj)
 {
     JSObject *p;
     if (JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT)
@@ -18,7 +18,7 @@ static void JS_SetImmutablePrototype(JSContext *ctx, JSValueConst obj)
 
 /* Return -1 (exception) or TRUE/FALSE. 'throw_flag' = FALSE indicates
    that it is called from Reflect.setPrototypeOf(). */
-static int JS_SetPrototypeInternal(JSContext *ctx, JSValueConst obj,
+int JS_SetPrototypeInternal(JSContext *ctx, JSValueConst obj,
                                    JSValueConst proto_val,
                                    BOOL throw_flag)
 {
@@ -174,7 +174,7 @@ JSValue JS_GetPrototype(JSContext *ctx, JSValueConst obj)
     return val;
 }
 
-static JSValue JS_GetPrototypeFree(JSContext *ctx, JSValue obj)
+JSValue JS_GetPrototypeFree(JSContext *ctx, JSValue obj)
 {
     JSValue obj1;
     obj1 = JS_GetPrototype(ctx, obj);
@@ -697,7 +697,7 @@ static int JS_CheckBrand(JSContext *ctx, JSValueConst obj, JSValueConst func)
     return (prs != NULL);
 }
 
-static uint32_t js_string_obj_get_length(JSContext *ctx,
+uint32_t js_string_obj_get_length(JSContext *ctx,
                                          JSValueConst obj)
 {
     JSObject *p;
@@ -743,7 +743,7 @@ void JS_FreePropertyEnum(JSContext *ctx, JSPropertyEnum *tab, uint32_t len)
 
 /* return < 0 in case if exception, 0 if OK. ptab and its atoms must
    be freed by the user. */
-static int __exception JS_GetOwnPropertyNamesInternal(JSContext *ctx,
+int __exception JS_GetOwnPropertyNamesInternal(JSContext *ctx,
                                                       JSPropertyEnum **ptab,
                                                       uint32_t *plen,
                                                       JSObject *p, int flags)
@@ -960,7 +960,7 @@ int JS_GetOwnPropertyNames(JSContext *ctx, JSPropertyEnum **ptab,
 /* Return -1 if exception,
    FALSE if the property does not exist, TRUE if it exists. If TRUE is
    returned, the property descriptor 'desc' is filled. */
-static int JS_GetOwnPropertyInternal(JSContext *ctx, JSPropertyDescriptor *desc,
+int JS_GetOwnPropertyInternal(JSContext *ctx, JSPropertyDescriptor *desc,
                                      JSObject *p, JSAtom prop)
 {
     JSShapeProperty *prs;
@@ -1179,7 +1179,7 @@ JSAtom JS_ValueToAtom(JSContext *ctx, JSValueConst val)
     return atom;
 }
 
-static JSValue JS_GetPropertyValue(JSContext *ctx, JSValueConst this_obj,
+JSValue JS_GetPropertyValue(JSContext *ctx, JSValueConst this_obj,
                                    JSValue prop)
 {
     JSAtom atom;
@@ -1280,7 +1280,7 @@ JSValue JS_GetPropertyUint32(JSContext *ctx, JSValueConst this_obj,
    (TRUE, prop) if property exists, stored into *pval,
    (FALSE, JS_UNDEFINED) if proprty does not exist.
  */
-static int JS_TryGetProperty(JSContext *ctx, JSValueConst obj, JSAtom prop, JSValue *pval)
+int JS_TryGetProperty(JSContext *ctx, JSValueConst obj, JSAtom prop, JSValue *pval)
 {
     int present = JS_HasProperty(ctx, obj, prop);
     if (present < 0) {
@@ -1303,7 +1303,7 @@ static int JS_TryGetProperty(JSContext *ctx, JSValueConst obj, JSAtom prop, JSVa
    TRUE if property exists, stored into *pval,
    FALSE if proprty does not exist.
  */
-static int JS_TryGetPropertyInt64(JSContext *ctx, JSValueConst obj, int64_t idx, JSValue *pval)
+int JS_TryGetPropertyInt64(JSContext *ctx, JSValueConst obj, int64_t idx, JSValue *pval)
 {
     JSAtom prop;
     int present;
@@ -1331,7 +1331,7 @@ static int JS_TryGetPropertyInt64(JSContext *ctx, JSValueConst obj, int64_t idx,
     return present;
 }
 
-static JSValue JS_GetPropertyInt64(JSContext *ctx, JSValueConst obj, int64_t idx)
+JSValue JS_GetPropertyInt64(JSContext *ctx, JSValueConst obj, int64_t idx)
 {
     JSAtom prop;
     JSValue val;
@@ -1496,7 +1496,7 @@ static int remove_global_object_property(JSContext *ctx, JSObject *p,
     return 0;
 }
 
-static int delete_property(JSContext *ctx, JSObject *p, JSAtom atom)
+int delete_property(JSContext *ctx, JSObject *p, JSAtom atom)
 {
     JSShape *sh;
     JSShapeProperty *pr, *lpr, *prop;
@@ -1754,7 +1754,7 @@ static int set_array_length(JSContext *ctx, JSObject *p, JSValue val,
 }
 
 /* return -1 if exception. new_len <= INT32_MAX */
-static int expand_fast_array(JSContext *ctx, JSObject *p, uint32_t new_len)
+int expand_fast_array(JSContext *ctx, JSObject *p, uint32_t new_len)
 {
     uint32_t new_size;
     size_t slack;
@@ -1813,7 +1813,7 @@ static inline int add_fast_array_element(JSContext *ctx, JSObject *p,
 /* Allocate a new fast array initialized to JS_UNDEFINED. Its maximum
    size is 2^31-1 elements. For convenience, 'len' is a 64 bit
    integer. */
-static JSValue js_allocate_fast_array(JSContext *ctx, int64_t len)
+JSValue js_allocate_fast_array(JSContext *ctx, int64_t len)
 {
     JSValue arr;
     JSObject *p;
@@ -1839,7 +1839,7 @@ static JSValue js_allocate_fast_array(JSContext *ctx, int64_t len)
     return arr;
 }
 
-static JSValue js_create_array(JSContext *ctx, int len, JSValueConst *tab)
+JSValue js_create_array(JSContext *ctx, int len, JSValueConst *tab)
 {
     JSValue obj;
     JSObject *p;
@@ -1863,7 +1863,7 @@ static JSValue js_create_array(JSContext *ctx, int len, JSValueConst *tab)
     return obj;
 }
 
-static JSValue js_create_array_free(JSContext *ctx, int len, JSValue *tab)
+JSValue js_create_array_free(JSContext *ctx, int len, JSValue *tab)
 {
     JSValue obj;
     JSObject *p;
@@ -1890,7 +1890,7 @@ static JSValue js_create_array_free(JSContext *ctx, int len, JSValue *tab)
     return obj;
 }
 
-static void js_free_desc(JSContext *ctx, JSPropertyDescriptor *desc)
+void js_free_desc(JSContext *ctx, JSPropertyDescriptor *desc)
 {
     JS_FreeValue(ctx, desc->getter);
     JS_FreeValue(ctx, desc->setter);
@@ -2195,20 +2195,9 @@ int JS_SetPropertyInternal(JSContext *ctx, JSValueConst obj,
     }
 }
 
-/* return true if an element can be added to a fast array without further tests */
-static force_inline BOOL can_extend_fast_array(JSObject *p)
-{
-    JSObject *proto;
-    if (!p->extensible)
-        return FALSE;
-    proto = p->shape->proto;
-    if (!proto)
-        return TRUE;
-    return proto->is_std_array_prototype;
-}
 
 /* flags can be JS_PROP_THROW or JS_PROP_THROW_STRICT */
-static int JS_SetPropertyValue(JSContext *ctx, JSValueConst this_obj,
+int JS_SetPropertyValue(JSContext *ctx, JSValueConst this_obj,
                                JSValue prop, JSValue val, int flags)
 {
     if (likely(JS_VALUE_GET_TAG(this_obj) == JS_TAG_OBJECT &&
@@ -2568,7 +2557,7 @@ static int JS_CreateProperty(JSContext *ctx, JSObject *p,
 }
 
 /* return FALSE if not OK */
-static BOOL check_define_prop_flags(int prop_flags, int flags)
+BOOL check_define_prop_flags(int prop_flags, int flags)
 {
     BOOL has_accessor, is_getset;
 
@@ -3009,7 +2998,7 @@ static int JS_DefineAutoInitProperty(JSContext *ctx, JSValueConst this_obj,
 
 /* shortcut to add or redefine a new property value */
 /* XXX: rename to JS_DefinePropertyValue ?  */
-static int JS_DefinePropertyValueC(JSContext *ctx, JSValueConst this_obj,
+int JS_DefinePropertyValueC(JSContext *ctx, JSValueConst this_obj,
                             JSAtom prop, JSValueConst  val, int flags)
 {
     return JS_DefineProperty(ctx, this_obj, prop, val, JS_UNDEFINED, JS_UNDEFINED,
@@ -3086,7 +3075,7 @@ int JS_DefinePropertyGetSet(JSContext *ctx, JSValueConst this_obj,
     return ret;
 }
 
-static int JS_CreateDataPropertyUint32(JSContext *ctx, JSValueConst this_obj,
+int JS_CreateDataPropertyUint32(JSContext *ctx, JSValueConst this_obj,
                                        int64_t idx, JSValue val, int flags)
 {
     return JS_DefinePropertyValueValue(ctx, this_obj, JS_NewInt64(ctx, idx),
@@ -3401,7 +3390,7 @@ void *JS_GetAnyOpaque(JSValueConst obj, JSClassID *class_id)
     return p->u.opaque;
 }
 
-static JSValue JS_ToPrimitiveFree(JSContext *ctx, JSValue val, int hint)
+JSValue JS_ToPrimitiveFree(JSContext *ctx, JSValue val, int hint)
 {
     int i;
     BOOL force_ordinary;
@@ -3498,7 +3487,7 @@ static inline BOOL JS_IsHTMLDDA(JSContext *ctx, JSValueConst obj)
     return p->is_HTMLDDA;
 }
 
-static int JS_ToBoolFree(JSContext *ctx, JSValue val)
+int JS_ToBoolFree(JSContext *ctx, JSValue val)
 {
     uint32_t tag = JS_VALUE_GET_TAG(val);
     switch(tag) {
@@ -3568,7 +3557,7 @@ int JS_ToBool(JSContext *ctx, JSValueConst val)
     return JS_ToBoolFree(ctx, JS_DupValue(ctx, val));
 }
 
-static int skip_spaces(const char *pc)
+int skip_spaces(const char *pc)
 {
     const uint8_t *p, *p_next, *p_start;
     uint32_t c;

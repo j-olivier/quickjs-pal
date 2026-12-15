@@ -10,7 +10,7 @@
 /* JSClass support */
 
 #ifdef CONFIG_ATOMICS
-static void js_pal_mutex_lazy_init(JSPal *pal, pthread_mutex_t *mutex, uint32_t *state)
+void js_pal_mutex_lazy_init(JSPal *pal, pthread_mutex_t *mutex, uint32_t *state)
 {
     uint32_t expected;
     for (;;) {

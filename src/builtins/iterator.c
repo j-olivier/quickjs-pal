@@ -3,18 +3,14 @@
  *
  * Iterator and helpers
  *
- * This file is part of quickjs.c: it is included by it and must not be
- * compiled on its own (see quickjs.c for the license).
+ * See quickjs.c for the license.
  */
+
+#include "../internal.h"
 
 /* Iterator Wrap */
 
-typedef struct JSIteratorWrapData {
-    JSValue wrapped_iter;
-    JSValue wrapped_next;
-} JSIteratorWrapData;
-
-static void js_iterator_wrap_finalizer(JSRuntime *rt, JSValue val)
+void js_iterator_wrap_finalizer(JSRuntime *rt, JSValue val)
 {
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSIteratorWrapData *it = p->u.iterator_wrap_data;
@@ -25,7 +21,7 @@ static void js_iterator_wrap_finalizer(JSRuntime *rt, JSValue val)
     }
 }
 
-static void js_iterator_wrap_mark(JSRuntime *rt, JSValueConst val,
+void js_iterator_wrap_mark(JSRuntime *rt, JSValueConst val,
                                   JS_MarkFunc *mark_func)
 {
     JSObject *p = JS_VALUE_GET_OBJ(val);
@@ -61,14 +57,14 @@ static JSValue js_iterator_wrap_next(JSContext *ctx, JSValueConst this_val,
     }
 }
 
-static const JSCFunctionListEntry js_iterator_wrap_proto_funcs[] = {
+const JSCFunctionListEntry js_iterator_wrap_proto_funcs[] = {
     JS_ITERATOR_NEXT_DEF("next", 0, js_iterator_wrap_next, GEN_MAGIC_NEXT ),
     JS_ITERATOR_NEXT_DEF("return", 0, js_iterator_wrap_next, GEN_MAGIC_RETURN ),
 };
 
 /* Iterator */
 
-static JSValue js_iterator_constructor_getset(JSContext *ctx,
+JSValue js_iterator_constructor_getset(JSContext *ctx,
                                               JSValueConst this_val,
                                               int argc, JSValueConst *argv,
                                               int magic,
@@ -90,7 +86,7 @@ static JSValue js_iterator_constructor_getset(JSContext *ctx,
     }
 }
 
-static JSValue js_iterator_constructor(JSContext *ctx, JSValueConst new_target,
+JSValue js_iterator_constructor(JSContext *ctx, JSValueConst new_target,
                                        int argc, JSValueConst *argv)
 {
     JSObject *p;
@@ -107,13 +103,7 @@ static JSValue js_iterator_constructor(JSContext *ctx, JSValueConst new_target,
 
 // note: deliberately doesn't use space-saving bit fields for
 // |index|, |count| and |running| because tcc miscompiles them
-typedef struct JSIteratorConcatData {
-    uint32_t index, count;             // elements (not pairs!) in values[] array
-    BOOL running;
-    JSValue iter, next, values[]; // array of (object, method) pairs
-} JSIteratorConcatData;
-
-static void js_iterator_concat_finalizer(JSRuntime *rt, JSValue val)
+void js_iterator_concat_finalizer(JSRuntime *rt, JSValue val)
 {
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSIteratorConcatData *it = p->u.iterator_concat_data;
@@ -126,7 +116,7 @@ static void js_iterator_concat_finalizer(JSRuntime *rt, JSValue val)
     }
 }
 
-static void js_iterator_concat_mark(JSRuntime *rt, JSValueConst val,
+void js_iterator_concat_mark(JSRuntime *rt, JSValueConst val,
                                     JS_MarkFunc *mark_func)
 {
     JSObject *p = JS_VALUE_GET_OBJ(val);
@@ -375,21 +365,7 @@ enum {
     ZIP_EXHAUSTED,  /* completed: the padding value is used instead */
 };
 
-typedef struct JSIteratorZipData {
-    JSValue *iters;   /* [count] iterator objects */
-    JSValue *nexts;   /* [count] captured next methods */
-    JSValue *padding; /* [count] padding values */
-    JSAtom *keys;      /* [count] property keys or NULL */
-    uint8_t *state;   /* [count] ZIP_xxx */
-    int count;
-    int mode;
-    BOOL keyed;
-    BOOL running;
-    BOOL done;
-    BOOL started;  /* at least one value was yielded */
-} JSIteratorZipData;
-
-static void js_iterator_zip_finalizer(JSRuntime *rt, JSValue val)
+void js_iterator_zip_finalizer(JSRuntime *rt, JSValue val)
 {
     JSIteratorZipData *it = JS_VALUE_GET_OBJ(val)->u.iterator_zip_data;
     int i;
@@ -411,7 +387,7 @@ static void js_iterator_zip_finalizer(JSRuntime *rt, JSValue val)
     js_free_rt(rt, it);
 }
 
-static void js_iterator_zip_mark(JSRuntime *rt, JSValueConst val,
+void js_iterator_zip_mark(JSRuntime *rt, JSValueConst val,
                                  JS_MarkFunc *mark_func)
 {
     JSIteratorZipData *it = JS_VALUE_GET_OBJ(val)->u.iterator_zip_data;
@@ -937,36 +913,6 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
     return JS_EXCEPTION;
 }
 
-typedef enum JSIteratorHelperKindEnum {
-    JS_ITERATOR_HELPER_KIND_CHUNKS,
-    JS_ITERATOR_HELPER_KIND_DROP,
-    JS_ITERATOR_HELPER_KIND_EVERY,
-    JS_ITERATOR_HELPER_KIND_FILTER,
-    JS_ITERATOR_HELPER_KIND_FIND,
-    JS_ITERATOR_HELPER_KIND_FLAT_MAP,
-    JS_ITERATOR_HELPER_KIND_FOR_EACH,
-    JS_ITERATOR_HELPER_KIND_MAP,
-    JS_ITERATOR_HELPER_KIND_SOME,
-    JS_ITERATOR_HELPER_KIND_TAKE,
-    JS_ITERATOR_HELPER_KIND_WINDOWS,
-} JSIteratorHelperKindEnum;
-
-typedef struct JSIteratorHelperData {
-    JSValue obj;
-    JSValue next;
-    JSValue func; // predicate (filter) or mapper (flatMap, map)
-    JSValue inner; // innerValue (flatMap)
-    JSValue inner_next; // innerValue next method (flatMap)
-    JSValue *buf; // buffered values (chunks, windows)
-    int64_t count; // limit (drop, take) or counter (filter, map, flatMap)
-    int buf_count; // number of values in |buf|
-    int buf_size; // allocated size of |buf|
-    JSIteratorHelperKindEnum kind : 8;
-    uint8_t executing : 1;
-    uint8_t done : 1;
-    uint8_t allow_partial : 1; // yield a partial final window (windows)
-} JSIteratorHelperData;
-
 static JSValue js_create_iterator_helper(JSContext *ctx, JSValueConst this_val,
                                          int argc, JSValueConst *argv, int magic)
 {
@@ -1475,15 +1421,12 @@ fail:
     return JS_EXCEPTION;
 }
 
-static JSValue js_iterator_proto_iterator(JSContext *ctx, JSValueConst this_val,
+JSValue js_iterator_proto_iterator(JSContext *ctx, JSValueConst this_val,
                                           int argc, JSValueConst *argv)
 {
     return JS_DupValue(ctx, this_val);
 }
 
-static JSValue js_async_dispose_to_undef(JSContext *ctx, JSValueConst this_val,
-                                         int argc, JSValueConst *argv,
-                                         int magic, JSValue *func_data);
 
 static JSValue js_iterator_proto_dispose(JSContext *ctx, JSValueConst this_val,
                                          int argc, JSValueConst *argv)
@@ -1498,7 +1441,7 @@ static JSValue js_iterator_proto_dispose(JSContext *ctx, JSValueConst this_val,
     return JS_CallFree(ctx, method, this_val, 0, NULL);
 }
 
-static JSValue js_async_iterator_proto_dispose(JSContext *ctx,
+JSValue js_async_iterator_proto_dispose(JSContext *ctx,
                                                JSValueConst this_val,
                                                int argc, JSValueConst *argv)
 {
@@ -1568,7 +1511,7 @@ static JSValue js_iterator_proto_set_toStringTag(JSContext *ctx, JSValueConst th
 
 /* Iterator Helper */
 
-static void js_iterator_helper_finalizer(JSRuntime *rt, JSValue val)
+void js_iterator_helper_finalizer(JSRuntime *rt, JSValue val)
 {
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSIteratorHelperData *it = p->u.iterator_helper_data;
@@ -1585,7 +1528,7 @@ static void js_iterator_helper_finalizer(JSRuntime *rt, JSValue val)
     }
 }
 
-static void js_iterator_helper_mark(JSRuntime *rt, JSValueConst val,
+void js_iterator_helper_mark(JSRuntime *rt, JSValueConst val,
                                    JS_MarkFunc *mark_func)
 {
     JSObject *p = JS_VALUE_GET_OBJ(val);
@@ -1884,14 +1827,14 @@ static JSValue js_iterator_helper_next(JSContext *ctx, JSValueConst this_val,
     goto done;
 }
 
-static const JSCFunctionListEntry js_iterator_funcs[] = {
+const JSCFunctionListEntry js_iterator_funcs[] = {
     JS_CFUNC_DEF("concat", 0, js_iterator_concat ),
     JS_CFUNC_DEF("from", 1, js_iterator_from ),
     JS_CFUNC_MAGIC_DEF("zip", 1, js_iterator_zip, 0 ),
     JS_CFUNC_MAGIC_DEF("zipKeyed", 1, js_iterator_zip, 1 ),
 };
 
-static const JSCFunctionListEntry js_iterator_proto_funcs[] = {
+const JSCFunctionListEntry js_iterator_proto_funcs[] = {
     JS_CFUNC_MAGIC_DEF("chunks", 1, js_create_iterator_helper, JS_ITERATOR_HELPER_KIND_CHUNKS ),
     JS_CFUNC_MAGIC_DEF("drop", 1, js_create_iterator_helper, JS_ITERATOR_HELPER_KIND_DROP ),
     JS_CFUNC_MAGIC_DEF("filter", 1, js_create_iterator_helper, JS_ITERATOR_HELPER_KIND_FILTER ),
@@ -1912,7 +1855,7 @@ static const JSCFunctionListEntry js_iterator_proto_funcs[] = {
     JS_CGETSET_DEF("[Symbol.toStringTag]", js_iterator_proto_get_toStringTag, js_iterator_proto_set_toStringTag),
 };
 
-static const JSCFunctionListEntry js_iterator_helper_proto_funcs[] = {
+const JSCFunctionListEntry js_iterator_helper_proto_funcs[] = {
     JS_ITERATOR_NEXT_DEF("next", 0, js_iterator_helper_next, GEN_MAGIC_NEXT ),
     JS_ITERATOR_NEXT_DEF("return", 0, js_iterator_helper_next, GEN_MAGIC_RETURN ),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Iterator Helper", JS_PROP_CONFIGURABLE ),
@@ -1937,7 +1880,7 @@ static const JSCFunctionListEntry js_array_unscopables_funcs[] = {
     JS_PROP_BOOL_DEF("values", TRUE, JS_PROP_C_W_E),
 };
 
-static const JSCFunctionListEntry js_array_proto_funcs[] = {
+const JSCFunctionListEntry js_array_proto_funcs[] = {
     JS_CFUNC_DEF("at", 1, js_array_at ),
     JS_CFUNC_DEF("with", 2, js_array_with ),
     JS_CFUNC_DEF("concat", 1, js_array_concat ),
@@ -1980,7 +1923,7 @@ static const JSCFunctionListEntry js_array_proto_funcs[] = {
     JS_OBJECT_DEF("[Symbol.unscopables]", js_array_unscopables_funcs, countof(js_array_unscopables_funcs), JS_PROP_CONFIGURABLE ),
 };
 
-static const JSCFunctionListEntry js_array_iterator_proto_funcs[] = {
+const JSCFunctionListEntry js_array_iterator_proto_funcs[] = {
     JS_ITERATOR_NEXT_DEF("next", 0, js_array_iterator_next, 0 ),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Array Iterator", JS_PROP_CONFIGURABLE ),
 };

@@ -10,7 +10,7 @@
 /* JS malloc */
 
 /* max overhead for size >= 64: 12.5% */
-static const uint16_t js_malloc_block_sizes[JS_MALLOC_BLOCK_SIZE_COUNT] = {
+const uint16_t js_malloc_block_sizes[JS_MALLOC_BLOCK_SIZE_COUNT] = {
     16,
     24,
     32,
@@ -83,10 +83,6 @@ static void *get_arena_block(JSMallocArena *ar, unsigned int idx, unsigned int b
     return ar->blocks + idx * block_size;
 }
 
-static inline JSMallocBlockHeader *js_rc(void *ptr)
-{
-    return container_of(ptr, JSMallocBlockHeader, user_data);
-}
 
 static no_inline JSMallocArena *js_malloc_new_arena(JSMallocContext *s, int block_size_idx)
 {

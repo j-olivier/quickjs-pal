@@ -3,9 +3,10 @@
  *
  * explicit resource management
  *
- * This file is part of quickjs.c: it is included by it and must not be
- * compiled on its own (see quickjs.c for the license).
+ * See quickjs.c for the license.
  */
+
+#include "../internal.h"
 
 /* Explicit resource management */
 
@@ -28,7 +29,7 @@ typedef struct JSDisposableStack {
     JSDisposableResource *resources;
 } JSDisposableStack;
 
-static JSValue js_new_suppressed_error(JSContext *ctx, JSValueConst error,
+JSValue js_new_suppressed_error(JSContext *ctx, JSValueConst error,
                                        JSValueConst suppressed)
 {
     JSValue obj;
@@ -140,7 +141,7 @@ static int js_disposable_stack_add(JSContext *ctx, JSDisposableStack *ds,
     return 0;
 }
 
-static JSValue js_sync_dispose_wrapper(JSContext *ctx, JSValueConst this_val,
+JSValue js_sync_dispose_wrapper(JSContext *ctx, JSValueConst this_val,
                                        int argc, JSValueConst *argv,
                                        int magic, JSValue *func_data)
 {
@@ -204,7 +205,7 @@ static JSValue js_get_dispose_method(JSContext *ctx, JSValueConst value, int hin
     return method;
 }
 
-static JSValue js_disposable_stack_constructor(JSContext *ctx,
+JSValue js_disposable_stack_constructor(JSContext *ctx,
                                                JSValueConst new_target,
                                                int argc, JSValueConst *argv,
                                                int class_id)
@@ -226,7 +227,7 @@ static JSValue js_disposable_stack_constructor(JSContext *ctx,
     return obj;
 }
 
-static void js_disposable_stack_finalizer(JSRuntime *rt, JSValue val)
+void js_disposable_stack_finalizer(JSRuntime *rt, JSValue val)
 {
     JSObject *p;
     JSDisposableStack *s;
@@ -239,7 +240,7 @@ static void js_disposable_stack_finalizer(JSRuntime *rt, JSValue val)
     }
 }
 
-static void js_disposable_stack_mark(JSRuntime *rt, JSValueConst val,
+void js_disposable_stack_mark(JSRuntime *rt, JSValueConst val,
                                      JS_MarkFunc *mark_func)
 {
     JSObject *p;
@@ -343,7 +344,7 @@ static JSValue js_disposable_stack_defer(JSContext *ctx, JSValueConst this_val,
 
 /* Simple .then handler that discards its argument and returns undefined;
    used to normalize the chain's resolved value after all disposals. */
-static JSValue js_async_dispose_to_undef(JSContext *ctx, JSValueConst this_val,
+JSValue js_async_dispose_to_undef(JSContext *ctx, JSValueConst this_val,
                                          int argc, JSValueConst *argv,
                                          int magic, JSValue *func_data)
 {
@@ -637,7 +638,7 @@ static JSValue js_disposable_stack_get_disposed(JSContext *ctx,
     return JS_NewBool(ctx, s->disposed);
 }
 
-static const JSCFunctionListEntry js_disposable_stack_proto_funcs[] = {
+const JSCFunctionListEntry js_disposable_stack_proto_funcs[] = {
     JS_CFUNC_MAGIC_DEF("adopt", 2, js_disposable_stack_adopt, JS_CLASS_DISPOSABLE_STACK ),
     JS_CFUNC_MAGIC_DEF("defer", 1, js_disposable_stack_defer, JS_CLASS_DISPOSABLE_STACK ),
     JS_CFUNC_MAGIC_DEF("dispose", 0, js_disposable_stack_dispose, JS_CLASS_DISPOSABLE_STACK ),
@@ -648,7 +649,7 @@ static const JSCFunctionListEntry js_disposable_stack_proto_funcs[] = {
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "DisposableStack", JS_PROP_CONFIGURABLE ),
 };
 
-static const JSCFunctionListEntry js_async_disposable_stack_proto_funcs[] = {
+const JSCFunctionListEntry js_async_disposable_stack_proto_funcs[] = {
     JS_CFUNC_MAGIC_DEF("adopt", 2, js_disposable_stack_adopt, JS_CLASS_ASYNC_DISPOSABLE_STACK ),
     JS_CFUNC_MAGIC_DEF("defer", 1, js_disposable_stack_defer, JS_CLASS_ASYNC_DISPOSABLE_STACK ),
     JS_CFUNC_MAGIC_DEF("disposeAsync", 0, js_disposable_stack_dispose, JS_CLASS_ASYNC_DISPOSABLE_STACK ),

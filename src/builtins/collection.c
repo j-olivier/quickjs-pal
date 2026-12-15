@@ -3,13 +3,14 @@
  *
  * Map, Set, WeakMap and WeakSet
  *
- * This file is part of quickjs.c: it is included by it and must not be
- * compiled on its own (see quickjs.c for the license).
+ * See quickjs.c for the license.
  */
+
+#include "../internal.h"
 
 /* Set/Map/WeakSet/WeakMap */
 
-static BOOL js_weakref_is_target(JSValueConst val)
+BOOL js_weakref_is_target(JSValueConst val)
 {
     switch (JS_VALUE_GET_TAG(val)) {
     case JS_TAG_OBJECT:
@@ -30,7 +31,7 @@ static BOOL js_weakref_is_target(JSValueConst val)
 
 /* JS_UNDEFINED is considered as a live weakref */
 /* XXX: add a specific JSWeakRef value type ? */
-static BOOL js_weakref_is_live(JSValueConst val)
+BOOL js_weakref_is_live(JSValueConst val)
 {
     void *p;
     if (JS_IsUndefined(val))
@@ -40,7 +41,7 @@ static BOOL js_weakref_is_live(JSValueConst val)
 }
 
 /* 'val' can be JS_UNDEFINED */
-static void js_weakref_free(JSRuntime *rt, JSValue val)
+void js_weakref_free(JSRuntime *rt, JSValue val)
 {
     if (JS_VALUE_GET_TAG(val) == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(val);
@@ -66,7 +67,7 @@ static void js_weakref_free(JSRuntime *rt, JSValue val)
 
 /* val must be an object, a symbol or undefined (see
    js_weakref_is_target). */
-static JSValue js_weakref_new(JSContext *ctx, JSValueConst val)
+JSValue js_weakref_new(JSContext *ctx, JSValueConst val)
 {
     if (JS_VALUE_GET_TAG(val) == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(val);
@@ -499,7 +500,7 @@ static void map_delete_record_internal(JSRuntime *rt, JSMapState *s, JSMapRecord
     s->deleted_record_count++;
 }
 
-static void map_delete_weakrefs(JSRuntime *rt, JSWeakRefHeader *wh)
+void map_delete_weakrefs(JSRuntime *rt, JSWeakRefHeader *wh)
 {
     JSMapState *s = container_of(wh, JSMapState, weakref_header);
     JSMapRecord *mr1;
@@ -779,7 +780,7 @@ static JSValue js_map_forEach(JSContext *ctx, JSValueConst this_val,
     return JS_UNDEFINED;
 }
 
-static JSValue js_object_groupBy(JSContext *ctx, JSValueConst this_val,
+JSValue js_object_groupBy(JSContext *ctx, JSValueConst this_val,
                                  int argc, JSValueConst *argv, int is_map)
 {
     JSValueConst cb, args[2];
@@ -895,7 +896,7 @@ static JSValue js_object_groupBy(JSContext *ctx, JSValueConst this_val,
     return JS_EXCEPTION;
 }
 
-static void js_map_finalizer(JSRuntime *rt, JSValue val)
+void js_map_finalizer(JSRuntime *rt, JSValue val)
 {
     JSObject *p;
     JSMapState *s;
@@ -933,7 +934,7 @@ static void js_map_finalizer(JSRuntime *rt, JSValue val)
     }
 }
 
-static void js_map_mark(JSRuntime *rt, JSValueConst val, JS_MarkFunc *mark_func)
+void js_map_mark(JSRuntime *rt, JSValueConst val, JS_MarkFunc *mark_func)
 {
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSMapState *s;
@@ -955,7 +956,7 @@ static void js_map_mark(JSRuntime *rt, JSValueConst val, JS_MarkFunc *mark_func)
 
 /* Map Iterator */
 
-static void js_map_iterator_finalizer(JSRuntime *rt, JSValue val)
+void js_map_iterator_finalizer(JSRuntime *rt, JSValue val)
 {
     JSObject *p;
     JSMapIteratorData *it;
@@ -966,7 +967,7 @@ static void js_map_iterator_finalizer(JSRuntime *rt, JSValue val)
         js_free_map_iterator_internal(rt, it);
 }
 
-static void js_map_iterator_mark(JSRuntime *rt, JSValueConst val,
+void js_map_iterator_mark(JSRuntime *rt, JSValueConst val,
                                  JS_MarkFunc *mark_func)
 {
     JSObject *p = JS_VALUE_GET_OBJ(val);
@@ -1737,11 +1738,11 @@ int JS_AddIntrinsicMapSet(JSContext *ctx)
 }
 
 /* Generator */
-static const JSCFunctionListEntry js_generator_function_proto_funcs[] = {
+const JSCFunctionListEntry js_generator_function_proto_funcs[] = {
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "GeneratorFunction", JS_PROP_CONFIGURABLE),
 };
 
-static const JSCFunctionListEntry js_generator_proto_funcs[] = {
+const JSCFunctionListEntry js_generator_proto_funcs[] = {
     JS_ITERATOR_NEXT_DEF("next", 1, js_generator_next, GEN_MAGIC_NEXT ),
     JS_ITERATOR_NEXT_DEF("return", 1, js_generator_next, GEN_MAGIC_RETURN ),
     JS_ITERATOR_NEXT_DEF("throw", 1, js_generator_next, GEN_MAGIC_THROW ),

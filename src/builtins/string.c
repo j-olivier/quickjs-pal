@@ -3,9 +3,10 @@
  *
  * String
  *
- * This file is part of quickjs.c: it is included by it and must not be
- * compiled on its own (see quickjs.c for the license).
+ * See quickjs.c for the license.
  */
+
+#include "../internal.h"
 
 /* String */
 
@@ -92,13 +93,13 @@ static int js_string_delete_property(JSContext *ctx,
     return TRUE;
 }
 
-JS_FWD_STATIC_CONST JSClassExoticMethods js_string_exotic_methods = {
+const JSClassExoticMethods js_string_exotic_methods = {
     .get_own_property = js_string_get_own_property,
     .delete_property = js_string_delete_property,
     .define_own_property = js_string_define_own_property,
 };
 
-static JSValue js_string_constructor(JSContext *ctx, JSValueConst new_target,
+JSValue js_string_constructor(JSContext *ctx, JSValueConst new_target,
                                      int argc, JSValueConst *argv)
 {
     JSValue val, obj;
@@ -390,7 +391,7 @@ static int string_cmp(JSString *p1, JSString *p2, int x1, int x2, int len)
     return 0;
 }
 
-static int string_indexof_char(JSString *p, int c, int from)
+int string_indexof_char(JSString *p, int c, int from)
 {
     /* assuming 0 <= from <= p->len */
     int i, len = p->len;
@@ -426,7 +427,7 @@ static int string_indexof(JSString *p1, JSString *p2, int from)
     return -1;
 }
 
-static int64_t string_advance_index(JSString *p, int64_t index, BOOL unicode)
+int64_t string_advance_index(JSString *p, int64_t index, BOOL unicode)
 {
     if (!unicode || index >= p->len || !p->is_wide_char) {
         index++;
@@ -440,7 +441,7 @@ static int64_t string_advance_index(JSString *p, int64_t index, BOOL unicode)
 
 /* return the position of the first invalid character in the string or
    -1 if none */
-static int js_string_find_invalid_codepoint(JSString *p)
+int js_string_find_invalid_codepoint(JSString *p)
 {
     int i;
     if (!p->is_wide_char)
@@ -578,7 +579,6 @@ fail:
 }
 
 /* return < 0 if exception or TRUE/FALSE */
-static int js_is_regexp(JSContext *ctx, JSValueConst obj);
 
 static JSValue js_string_includes(JSContext *ctx, JSValueConst this_val,
                                   int argc, JSValueConst *argv, int magic)
@@ -727,7 +727,7 @@ static JSValue js_string_match(JSContext *ctx, JSValueConst this_val,
    ignored. Otherwise, captures_len is ignored. 'matched' is
    JS_UNDEFINED or a string. 'captures_val' is JS_UNDEFINED or an
    array. */
-static int js_string_GetSubstitution(JSContext *ctx,
+int js_string_GetSubstitution(JSContext *ctx,
                                      StringBuffer *b,
                                      JSValueConst matched,
                                      JSString *sp,
@@ -1834,13 +1834,13 @@ static JSValue js_string_CreateHTML(JSContext *ctx, JSValueConst this_val,
     return string_buffer_end(b);
 }
 
-static const JSCFunctionListEntry js_string_funcs[] = {
+const JSCFunctionListEntry js_string_funcs[] = {
     JS_CFUNC_DEF("fromCharCode", 1, js_string_fromCharCode ),
     JS_CFUNC_DEF("fromCodePoint", 1, js_string_fromCodePoint ),
     JS_CFUNC_DEF("raw", 1, js_string_raw ),
 };
 
-static const JSCFunctionListEntry js_string_proto_funcs[] = {
+const JSCFunctionListEntry js_string_proto_funcs[] = {
     JS_PROP_INT32_DEF("length", 0, JS_PROP_CONFIGURABLE ),
     JS_CFUNC_MAGIC_DEF("at", 1, js_string_charAt, 1 ),
     JS_CFUNC_DEF("charCodeAt", 1, js_string_charCodeAt ),
@@ -1894,7 +1894,7 @@ static const JSCFunctionListEntry js_string_proto_funcs[] = {
     JS_CFUNC_MAGIC_DEF("sup", 0, js_string_CreateHTML, magic_string_sup ),
 };
 
-static const JSCFunctionListEntry js_string_iterator_proto_funcs[] = {
+const JSCFunctionListEntry js_string_iterator_proto_funcs[] = {
     JS_ITERATOR_NEXT_DEF("next", 0, js_string_iterator_next, 0 ),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "String Iterator", JS_PROP_CONFIGURABLE ),
 };

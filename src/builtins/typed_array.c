@@ -3,9 +3,21 @@
  *
  * SharedArrayBuffer, TypedArray, DataView and Atomics
  *
- * This file is part of quickjs.c: it is included by it and must not be
- * compiled on its own (see quickjs.c for the license).
+ * See quickjs.c for the license.
  */
+
+#include "../internal.h"
+
+/* forward declarations */
+static JSValue js_typed_array_constructor_ta(JSContext *ctx,
+                                             JSValueConst new_target,
+                                             JSValueConst src_obj,
+                                             int classid, uint32_t len);
+static JSValue js_array_from_iterator(JSContext *ctx, uint32_t *plen,
+                                      JSValueConst obj, JSValueConst method);
+static int typed_array_init(JSContext *ctx, JSValueConst obj,
+                            JSValue buffer, uint64_t offset, uint64_t len,
+                            BOOL track_rab);
 
 /* SharedArrayBuffer */
 
@@ -52,7 +64,7 @@ static BOOL typed_array_is_immutable(JSObject *p)
 
 // is the typed array detached or out of bounds relative to its RAB?
 // |p| must be a typed array, *not* a DataView
-static BOOL typed_array_is_oob(JSObject *p)
+BOOL typed_array_is_oob(JSObject *p)
 {
     JSArrayBuffer *abuf;
     JSTypedArray *ta;
@@ -86,7 +98,7 @@ static BOOL typed_array_is_oob(JSObject *p)
 // Exclusively reading or writing elements with JS_GetProperty,
 // JS_GetPropertyInt64, JS_SetProperty, etc. is safe because they
 // perform bounds checks, as does js_get_fast_array_element.
-static int js_typed_array_get_length_unsafe(JSContext *ctx, JSValueConst obj)
+int js_typed_array_get_length_unsafe(JSContext *ctx, JSValueConst obj)
 {
     JSObject *p;
     p = get_typed_array(ctx, obj);
@@ -434,7 +446,7 @@ static JSValue js_typed_array_create(JSContext *ctx, JSValueConst ctor,
     return ret;
 }
 
-static JSValue js_typed_array___speciesCreate(JSContext *ctx,
+JSValue js_typed_array___speciesCreate(JSContext *ctx,
                                               JSValueConst this_val,
                                               int argc, JSValueConst *argv,
                                               BOOL require_mutable)
@@ -2757,7 +2769,7 @@ static JSValue js_typed_array_constructor_ta(JSContext *ctx,
     return JS_EXCEPTION;
 }
 
-static JSValue js_typed_array_constructor(JSContext *ctx,
+JSValue js_typed_array_constructor(JSContext *ctx,
                                           JSValueConst new_target,
                                           int argc, JSValueConst *argv,
                                           int classid)
@@ -2841,7 +2853,7 @@ static JSValue js_typed_array_constructor(JSContext *ctx,
     return JS_EXCEPTION;
 }
 
-static void js_typed_array_finalizer(JSRuntime *rt, JSValue val)
+void js_typed_array_finalizer(JSRuntime *rt, JSValue val)
 {
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSTypedArray *ta = p->u.typed_array;
@@ -2856,7 +2868,7 @@ static void js_typed_array_finalizer(JSRuntime *rt, JSValue val)
     }
 }
 
-static void js_typed_array_mark(JSRuntime *rt, JSValueConst val,
+void js_typed_array_mark(JSRuntime *rt, JSValueConst val,
                                 JS_MarkFunc *mark_func)
 {
     JSObject *p = JS_VALUE_GET_OBJ(val);
@@ -3936,7 +3948,7 @@ void JS_AtomicsSetAsyncWaker(JSRuntime *rt, JS_AtomicsAsyncWaker *cb, void *opaq
 }
 
 /* free the asynchronous waiters of a runtime (JS_FreeRuntime) */
-static void js_atomics_free_waiters(JSRuntime *rt)
+void js_atomics_free_waiters(JSRuntime *rt)
 {
     struct list_head *el, *el1;
     JSAtomicsWaiter *waiter;

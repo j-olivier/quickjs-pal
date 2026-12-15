@@ -3,9 +3,10 @@
  *
  * Array
  *
- * This file is part of quickjs.c: it is included by it and must not be
- * compiled on its own (see quickjs.c for the license).
+ * See quickjs.c for the license.
  */
+
+#include "../internal.h"
 
 /* Array */
 
@@ -79,7 +80,7 @@ static int JS_CopySubArray(JSContext *ctx,
     return -1;
 }
 
-static JSValue js_array_constructor(JSContext *ctx, JSValueConst new_target,
+JSValue js_array_constructor(JSContext *ctx, JSValueConst new_target,
                                     int argc, JSValueConst *argv)
 {
     JSValue obj;
@@ -241,23 +242,7 @@ enum {
     AFS_STATE_CLOSE,       /* resumed after closing the iterator */
 };
 
-typedef struct JSArrayFromAsyncData {
-    JSValue promise;
-    JSValue resolving_funcs[2];
-    JSValue items;
-    JSValue ctor;
-    JSValue mapper, this_arg;
-    JSValue iterator, next_method;
-    JSValue array, array_like;
-    JSValue value;  /* value returned by the last Await */
-    JSValue error;  /* error propagated while closing the iterator */
-    int64_t k, length;
-    int state;
-    BOOL mapping;
-    BOOL has_iterator;
-} JSArrayFromAsyncData;
-
-static void js_array_from_async_finalizer(JSRuntime *rt, JSValue val)
+void js_array_from_async_finalizer(JSRuntime *rt, JSValue val)
 {
     JSArrayFromAsyncData *s = JS_VALUE_GET_OBJ(val)->u.array_from_async_data;
     int i;
@@ -280,7 +265,7 @@ static void js_array_from_async_finalizer(JSRuntime *rt, JSValue val)
     js_free_rt(rt, s);
 }
 
-static void js_array_from_async_mark(JSRuntime *rt, JSValueConst val,
+void js_array_from_async_mark(JSRuntime *rt, JSValueConst val,
                                      JS_MarkFunc *mark_func)
 {
     JSArrayFromAsyncData *s = JS_VALUE_GET_OBJ(val)->u.array_from_async_data;
@@ -775,7 +760,7 @@ static JSValue js_array_isArray(JSContext *ctx, JSValueConst this_val,
         return JS_NewBool(ctx, ret);
 }
 
-static JSValue js_get_this(JSContext *ctx,
+JSValue js_get_this(JSContext *ctx,
                            JSValueConst this_val)
 {
     return JS_DupValue(ctx, this_val);
@@ -853,7 +838,7 @@ static JSValue JS_ArraySpeciesCreate(JSContext *ctx, JSValueConst obj, int64_t l
     return ret;
 }
 
-static const JSCFunctionListEntry js_array_funcs[] = {
+const JSCFunctionListEntry js_array_funcs[] = {
     JS_CFUNC_DEF("isArray", 1, js_array_isArray ),
     JS_CFUNC_DEF("from", 1, js_array_from ),
     JS_CFUNC_DEF("fromAsync", 1, js_array_from_async ),
@@ -875,7 +860,7 @@ static int JS_isConcatSpreadable(JSContext *ctx, JSValueConst obj)
     return JS_IsArray(ctx, obj);
 }
 
-static JSValue js_array_at(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_at(JSContext *ctx, JSValueConst this_val,
                            int argc, JSValueConst *argv)
 {
     JSValue obj, ret;
@@ -906,7 +891,7 @@ static JSValue js_array_at(JSContext *ctx, JSValueConst this_val,
     return JS_EXCEPTION;
 }
 
-static JSValue js_array_with(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_with(JSContext *ctx, JSValueConst this_val,
                              int argc, JSValueConst *argv)
 {
     JSValue arr, obj, ret, *arrp, *pval;
@@ -970,7 +955,7 @@ exception:
     return ret;
 }
 
-static JSValue js_array_concat(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_concat(JSContext *ctx, JSValueConst this_val,
                                int argc, JSValueConst *argv)
 {
     JSValue obj, arr, val;
@@ -1036,19 +1021,7 @@ exception:
     return JS_EXCEPTION;
 }
 
-#define special_every    0
-#define special_some     1
-#define special_forEach  2
-#define special_map      3
-#define special_filter   4
-#define special_TA       8
-
-static JSValue js_typed_array___speciesCreate(JSContext *ctx,
-                                              JSValueConst this_val,
-                                              int argc, JSValueConst *argv,
-                                              BOOL require_mutable);
-
-static JSValue js_array_every(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_every(JSContext *ctx, JSValueConst this_val,
                               int argc, JSValueConst *argv, int special)
 {
     JSValue obj, val, index_val, res, ret;
@@ -1203,10 +1176,7 @@ exception:
     return JS_EXCEPTION;
 }
 
-#define special_reduce       0
-#define special_reduceRight  1
-
-static JSValue js_array_reduce(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_reduce(JSContext *ctx, JSValueConst this_val,
                                int argc, JSValueConst *argv, int special)
 {
     JSValue obj, val, index_val, acc, acc1;
@@ -1301,7 +1271,7 @@ exception:
     return JS_EXCEPTION;
 }
 
-static JSValue js_array_fill(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_fill(JSContext *ctx, JSValueConst this_val,
                              int argc, JSValueConst *argv)
 {
     JSValue obj;
@@ -1337,7 +1307,7 @@ static JSValue js_array_fill(JSContext *ctx, JSValueConst this_val,
     return JS_EXCEPTION;
 }
 
-static JSValue js_array_includes(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_includes(JSContext *ctx, JSValueConst this_val,
                                  int argc, JSValueConst *argv)
 {
     JSValue obj, val;
@@ -1392,7 +1362,7 @@ static JSValue js_array_includes(JSContext *ctx, JSValueConst this_val,
     return JS_EXCEPTION;
 }
 
-static JSValue js_array_indexOf(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_indexOf(JSContext *ctx, JSValueConst this_val,
                                 int argc, JSValueConst *argv)
 {
     JSValue obj, val;
@@ -1446,7 +1416,7 @@ static JSValue js_array_indexOf(JSContext *ctx, JSValueConst this_val,
     return JS_EXCEPTION;
 }
 
-static JSValue js_array_lastIndexOf(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_lastIndexOf(JSContext *ctx, JSValueConst this_val,
                                     int argc, JSValueConst *argv)
 {
     JSValue obj, val;
@@ -1489,14 +1459,7 @@ static JSValue js_array_lastIndexOf(JSContext *ctx, JSValueConst this_val,
     return JS_EXCEPTION;
 }
 
-enum {
-    ArrayFind,
-    ArrayFindIndex,
-    ArrayFindLast,
-    ArrayFindLastIndex,
-};
-
-static JSValue js_array_find(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_find(JSContext *ctx, JSValueConst this_val,
                              int argc, JSValueConst *argv, int mode)
 {
     JSValueConst func, this_arg;
@@ -1571,7 +1534,7 @@ exception:
     return JS_EXCEPTION;
 }
 
-static JSValue js_array_toString(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_toString(JSContext *ctx, JSValueConst this_val,
                                  int argc, JSValueConst *argv)
 {
     JSValue obj, method, ret;
@@ -1594,7 +1557,7 @@ static JSValue js_array_toString(JSContext *ctx, JSValueConst this_val,
     return ret;
 }
 
-static JSValue js_array_join(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_join(JSContext *ctx, JSValueConst this_val,
                              int argc, JSValueConst *argv, int toLocaleString)
 {
     JSValue obj, sep = JS_UNDEFINED, el;
@@ -1651,7 +1614,7 @@ exception:
     return JS_EXCEPTION;
 }
 
-static JSValue js_array_pop(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_pop(JSContext *ctx, JSValueConst this_val,
                             int argc, JSValueConst *argv, int shift)
 {
     JSValue obj, res = JS_UNDEFINED;
@@ -1704,7 +1667,7 @@ static JSValue js_array_pop(JSContext *ctx, JSValueConst this_val,
     return JS_EXCEPTION;
 }
 
-static JSValue js_array_push(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_push(JSContext *ctx, JSValueConst this_val,
                              int argc, JSValueConst *argv, int unshift)
 {
     JSValue obj;
@@ -1764,7 +1727,7 @@ static JSValue js_array_push(JSContext *ctx, JSValueConst this_val,
     return JS_EXCEPTION;
 }
 
-static JSValue js_array_reverse(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_reverse(JSContext *ctx, JSValueConst this_val,
                                 int argc, JSValueConst *argv)
 {
     JSValue obj, lval, hval;
@@ -1837,7 +1800,7 @@ static JSValue js_array_reverse(JSContext *ctx, JSValueConst this_val,
 // leaves holes in sparse arrays intact whereas a.toReversed() replaces them
 // with undefined, thus in effect creating a dense array.
 // Does not use Array[@@species], always returns a base Array.
-static JSValue js_array_toReversed(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_toReversed(JSContext *ctx, JSValueConst this_val,
                                    int argc, JSValueConst *argv)
 {
     JSValue arr, obj, ret, *arrp, *pval;
@@ -1884,7 +1847,7 @@ exception:
     return ret;
 }
 
-static JSValue js_array_slice(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_slice(JSContext *ctx, JSValueConst this_val,
                               int argc, JSValueConst *argv)
 {
     JSValue obj, arr, val, ctor;
@@ -1946,7 +1909,7 @@ static JSValue js_array_slice(JSContext *ctx, JSValueConst this_val,
     return JS_EXCEPTION;
 }
 
-static JSValue js_array_splice(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_splice(JSContext *ctx, JSValueConst this_val,
                               int argc, JSValueConst *argv)
 {
     JSValue obj, arr, val, ctor;
@@ -2072,7 +2035,7 @@ static JSValue js_array_splice(JSContext *ctx, JSValueConst this_val,
     return JS_EXCEPTION;
 }
 
-static JSValue js_array_toSpliced(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_toSpliced(JSContext *ctx, JSValueConst this_val,
                                   int argc, JSValueConst *argv)
 {
     JSValue arr, obj, ret, *arrp, *pval, *last;
@@ -2159,7 +2122,7 @@ exception:
     return ret;
 }
 
-static JSValue js_array_copyWithin(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_copyWithin(JSContext *ctx, JSValueConst this_val,
                                    int argc, JSValueConst *argv)
 {
     JSValue obj;
@@ -2256,7 +2219,7 @@ fail:
     return -1;
 }
 
-static JSValue js_array_flatten(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_flatten(JSContext *ctx, JSValueConst this_val,
                                 int argc, JSValueConst *argv, int map)
 {
     JSValue obj, arr;
@@ -2370,7 +2333,7 @@ exception:
     return 0;
 }
 
-static JSValue js_array_sort(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_sort(JSContext *ctx, JSValueConst this_val,
                              int argc, JSValueConst *argv)
 {
     struct array_sort_context asc = { ctx, 0, 0, argv[0] };
@@ -2456,7 +2419,7 @@ fail:
 // leaves holes in sparse arrays intact whereas a.toSorted() replaces them
 // with undefined, thus in effect creating a dense array.
 // Does not use Array[@@species], always returns a base Array.
-static JSValue js_array_toSorted(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_toSorted(JSContext *ctx, JSValueConst this_val,
                                  int argc, JSValueConst *argv)
 {
     JSValue arr, obj, ret, *arrp, *pval;
@@ -2511,13 +2474,7 @@ exception:
     return ret;
 }
 
-typedef struct JSArrayIteratorData {
-    JSValue obj;
-    JSIteratorKindEnum kind;
-    int64_t idx;
-} JSArrayIteratorData;
-
-static void js_array_iterator_finalizer(JSRuntime *rt, JSValue val)
+void js_array_iterator_finalizer(JSRuntime *rt, JSValue val)
 {
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSArrayIteratorData *it = p->u.array_iterator_data;
@@ -2527,7 +2484,7 @@ static void js_array_iterator_finalizer(JSRuntime *rt, JSValue val)
     }
 }
 
-static void js_array_iterator_mark(JSRuntime *rt, JSValueConst val,
+void js_array_iterator_mark(JSRuntime *rt, JSValueConst val,
                                    JS_MarkFunc *mark_func)
 {
     JSObject *p = JS_VALUE_GET_OBJ(val);
@@ -2537,7 +2494,7 @@ static void js_array_iterator_mark(JSRuntime *rt, JSValueConst val,
     }
 }
 
-static JSValue js_create_array_iterator(JSContext *ctx, JSValueConst this_val,
+JSValue js_create_array_iterator(JSContext *ctx, JSValueConst this_val,
                                         int argc, JSValueConst *argv, int magic)
 {
     JSValue enum_obj, arr;
@@ -2574,7 +2531,7 @@ static JSValue js_create_array_iterator(JSContext *ctx, JSValueConst this_val,
     return JS_EXCEPTION;
 }
 
-static JSValue js_array_iterator_next(JSContext *ctx, JSValueConst this_val,
+JSValue js_array_iterator_next(JSContext *ctx, JSValueConst this_val,
                                       int argc, JSValueConst *argv,
                                       BOOL *pdone, int magic)
 {

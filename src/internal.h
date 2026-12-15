@@ -29,6 +29,7 @@
 #include "../quickjs-pal-overrides.h"
 
 #include "core/types.h"
-#include "core/proto.h"
+#include "core/shared.h"
+#include "core/inline.h"
 
 #endif /* QUICKJS_INTERNAL_H */

@@ -3,9 +3,16 @@
  *
  * Reflect, Proxy and Symbol
  *
- * This file is part of quickjs.c: it is included by it and must not be
- * compiled on its own (see quickjs.c for the license).
+ * See quickjs.c for the license.
  */
+
+#include "../internal.h"
+
+/* forward declarations */
+static void js_proxy_finalizer(JSRuntime *rt, JSValue val);
+static void js_proxy_mark(JSRuntime *rt, JSValueConst val,
+                                JS_MarkFunc *mark_func);
+JS_FWD_STATIC_CONST JSClassExoticMethods js_proxy_exotic_methods;
 
 /* Reflect */
 
@@ -171,7 +178,7 @@ static const JSCFunctionListEntry js_reflect_funcs[] = {
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Reflect", JS_PROP_CONFIGURABLE ),
 };
 
-static const JSCFunctionListEntry js_reflect_obj[] = {
+const JSCFunctionListEntry js_reflect_obj[] = {
     JS_OBJECT_DEF("Reflect", js_reflect_funcs, countof(js_reflect_funcs), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE ),
 };
 
@@ -197,7 +204,7 @@ static void js_proxy_mark(JSRuntime *rt, JSValueConst val,
     }
 }
 
-static JSValue JS_ThrowTypeErrorRevokedProxy(JSContext *ctx)
+JSValue JS_ThrowTypeErrorRevokedProxy(JSContext *ctx)
 {
     return JS_ThrowTypeError(ctx, "revoked proxy");
 }
@@ -1068,7 +1075,7 @@ static JSValue js_proxy_call(JSContext *ctx, JSValueConst func_obj,
    - return -1 in case of error
    - otherwise return 0
  */
-static int js_resolve_proxy(JSContext *ctx, JSValueConst *pval, BOOL throw_exception) {
+int js_resolve_proxy(JSContext *ctx, JSValueConst *pval, BOOL throw_exception) {
     int depth = 0;
     JSObject *p;
     JSProxyData *s;
@@ -1229,7 +1236,7 @@ int JS_AddIntrinsicProxy(JSContext *ctx)
 
 /* Symbol */
 
-static JSValue js_symbol_constructor(JSContext *ctx, JSValueConst new_target,
+JSValue js_symbol_constructor(JSContext *ctx, JSValueConst new_target,
                                      int argc, JSValueConst *argv)
 {
     JSValue str;
@@ -1300,7 +1307,7 @@ static JSValue js_symbol_get_description(JSContext *ctx, JSValueConst this_val)
     return ret;
 }
 
-static const JSCFunctionListEntry js_symbol_proto_funcs[] = {
+const JSCFunctionListEntry js_symbol_proto_funcs[] = {
     JS_CFUNC_DEF("toString", 0, js_symbol_toString ),
     JS_CFUNC_DEF("valueOf", 0, js_symbol_valueOf ),
     // XXX: should have writable: false
@@ -1333,7 +1340,7 @@ static JSValue js_symbol_keyFor(JSContext *ctx, JSValueConst this_val,
     return JS_DupValue(ctx, JS_MKPTR(JS_TAG_STRING, p));
 }
 
-static const JSCFunctionListEntry js_symbol_funcs[] = {
+const JSCFunctionListEntry js_symbol_funcs[] = {
     JS_CFUNC_DEF("for", 1, js_symbol_for ),
     JS_CFUNC_DEF("keyFor", 1, js_symbol_keyFor ),
     JS_PROP_ATOM_DEF("toPrimitive", JS_ATOM_Symbol_toPrimitive, 0),
