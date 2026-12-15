@@ -58,13 +58,13 @@ typedef uint32_t JSAtom;
 #define JS_PTR64_DEF(a)
 #endif
 
+/* JSValue is always a NaN boxed 64 bit value. The payload (pointer or
+   32 bit value) is stored in the low JS_NAN_BOX_TAG_SHIFT bits */
 #if !defined(JS_PTR64)
-#define JS_NAN_BOXING
 #define JS_NAN_BOX_TAG_SHIFT 32
-#elif defined(__x86_64__) || (defined(__aarch64__) && defined(__APPLE__)) || defined(__riscv) || defined(JS_NAN_BOXING_64)
-/* we assume pointers fit on 47 bits. JS_NAN_BOXING_64 explicitly
-   enables it on other 64 bit targets (e.g. MSVC x64, Windows arm64) */
-#define JS_NAN_BOXING
+#else
+/* we assume that all the heap pointers fit on 47 bits (checked by the
+   default allocator) */
 #define JS_NAN_BOX_TAG_SHIFT 47
 #endif
 
@@ -74,11 +74,8 @@ typedef uint32_t JSAtom;
 #define JS_LIMB_BITS 32
 #endif
 
-#if defined(JS_NAN_BOXING)
+/* short BigInts are stored in the 32 bit payload */
 #define JS_SHORT_BIG_INT_BITS 32
-#else
-#define JS_SHORT_BIG_INT_BITS JS_LIMB_BITS
-#endif
 
 enum {
     /* all tags with a reference count are negative */
@@ -101,7 +98,7 @@ enum {
     JS_TAG_EXCEPTION   = 6,
     JS_TAG_SHORT_BIG_INT = 7,
     JS_TAG_FLOAT64     = 8,
-    /* any larger tag is FLOAT64 if JS_NAN_BOXING */
+    /* any larger tag is FLOAT64 */
 };
 
 /* must match the layout of 'JSMallocBlockHeader' */
@@ -150,7 +147,7 @@ static inline JSValue __JS_NewShortBigInt(JSContext *ctx, int32_t d)
 {
     return JS_MKVAL(JS_TAG_SHORT_BIG_INT, d);
 }
-#elif defined(JS_NAN_BOXING)
+#else
 
 typedef uint64_t JSValue;
 
@@ -198,7 +195,7 @@ static inline JSValue __JS_NewFloat64(JSContext *ctx, double d)
 
 #define JS_TAG_IS_FLOAT64(tag) ((unsigned)((tag) - JS_TAG_FIRST) >= (JS_TAG_FLOAT64 - JS_TAG_FIRST))
 
-/* same as JS_VALUE_GET_TAG, but return JS_TAG_FLOAT64 with NaN boxing */
+/* same as JS_VALUE_GET_TAG, but return JS_TAG_FLOAT64 for all the floats */
 static inline int JS_VALUE_GET_NORM_TAG(JSValue v)
 {
     uint32_t tag;
@@ -221,73 +218,7 @@ static inline JSValue __JS_NewShortBigInt(JSContext *ctx, int32_t d)
     return JS_MKVAL(JS_TAG_SHORT_BIG_INT, d);
 }
 
-#else /* !JS_NAN_BOXING */
-
-typedef union JSValueUnion {
-    uint64_t uint64;
-    double float64;
-    void *ptr;
-#if JS_SHORT_BIG_INT_BITS == 32
-    int32_t short_big_int;
-#else
-    int64_t short_big_int;
-#endif
-} JSValueUnion;
-
-typedef struct JSValue {
-    JSValueUnion u;
-    int64_t tag;
-} JSValue;
-
-#define JSValueConst JSValue
-
-#define JS_VALUE_GET_TAG(v) ((int32_t)(v).tag)
-/* same as JS_VALUE_GET_TAG, but return JS_TAG_FLOAT64 with NaN boxing */
-#define JS_VALUE_GET_NORM_TAG(v) JS_VALUE_GET_TAG(v)
-#define JS_VALUE_GET_INT(v) ((int)(v).u.uint64)
-#define JS_VALUE_GET_BOOL(v) ((int)(v).u.uint64)
-#define JS_VALUE_GET_FLOAT64(v) ((v).u.float64)
-#define JS_VALUE_GET_SHORT_BIG_INT(v) ((v).u.short_big_int)
-#define JS_VALUE_GET_PTR(v) ((v).u.ptr)
-
-/* avoid uninitialized data by using a 64 bit field even if only 32
-   bits are needed because some compilers generate slower code */
-#define JS_MKVAL(tag, val) (JSValue){ (JSValueUnion){ .uint64 = (uint32_t)(val) }, tag }
-#define JS_MKPTR(tag, p) (JSValue){ (JSValueUnion){ .ptr = p }, tag }
-
-#define JS_TAG_IS_FLOAT64(tag) ((unsigned)(tag) == JS_TAG_FLOAT64)
-
-#define JS_NAN (JSValue){ .u.float64 = JS_FLOAT64_NAN, JS_TAG_FLOAT64 }
-
-static inline JSValue __JS_NewFloat64(JSContext *ctx, double d)
-{
-    JSValue v;
-    v.tag = JS_TAG_FLOAT64;
-    v.u.float64 = d;
-    return v;
-}
-
-static inline JS_BOOL JS_VALUE_IS_NAN(JSValue v)
-{
-    union {
-        double d;
-        uint64_t u64;
-    } u;
-    if (v.tag != JS_TAG_FLOAT64)
-        return 0;
-    u.d = v.u.float64;
-    return (u.u64 & 0x7fffffffffffffff) > 0x7ff0000000000000;
-}
-
-static inline JSValue __JS_NewShortBigInt(JSContext *ctx, int64_t d)
-{
-    JSValue v;
-    v.tag = JS_TAG_SHORT_BIG_INT;
-    v.u.short_big_int = d;
-    return v;
-}
-
-#endif /* !JS_NAN_BOXING */
+#endif /* CONFIG_CHECK_JSVALUE */
 
 #define JS_VALUE_IS_BOTH_INT(v1, v2) ((JS_VALUE_GET_TAG(v1) | JS_VALUE_GET_TAG(v2)) == 0)
 #define JS_VALUE_IS_BOTH_FLOAT(v1, v2) (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(v1)) && JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(v2)))

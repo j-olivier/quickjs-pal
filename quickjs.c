@@ -2339,6 +2339,16 @@ static size_t js_def_malloc_usable_size(JSMallocState *s, const void *ptr)
     return jspal_malloc_usable_size((JSPal *)s->opaque, ptr);
 }
 
+/* JSValue stores heap pointers in JS_NAN_BOX_TAG_SHIFT bits */
+static inline BOOL js_ptr_fits_jsvalue(const void *ptr)
+{
+#ifdef JS_PTR64
+    return ((uintptr_t)ptr >> JS_NAN_BOX_TAG_SHIFT) == 0;
+#else
+    return TRUE;
+#endif
+}
+
 static void *js_def_malloc(JSMallocState *s, size_t size)
 {
     void *ptr;
@@ -2352,6 +2362,10 @@ static void *js_def_malloc(JSMallocState *s, size_t size)
     ptr = jspal_malloc((JSPal *)s->opaque, size);
     if (!ptr)
         return NULL;
+    if (unlikely(!js_ptr_fits_jsvalue(ptr))) {
+        jspal_free((JSPal *)s->opaque, ptr);
+        return NULL;
+    }
 
     s->malloc_count++;
     s->malloc_size += js_def_malloc_usable_size(s, ptr) + MALLOC_OVERHEAD;
@@ -2390,6 +2404,15 @@ static void *js_def_realloc(JSMallocState *s, void *ptr, size_t size)
     ptr = jspal_realloc((JSPal *)s->opaque, ptr, size);
     if (!ptr)
         return NULL;
+    if (unlikely(!js_ptr_fits_jsvalue(ptr))) {
+        /* the block moved out of the pointer range of JSValue: move
+           it again (the old block is already released) */
+        void *ptr1 = jspal_malloc((JSPal *)s->opaque, size);
+        assert(ptr1 && js_ptr_fits_jsvalue(ptr1));
+        memcpy(ptr1, ptr, size < old_size ? size : old_size);
+        jspal_free((JSPal *)s->opaque, ptr);
+        ptr = ptr1;
+    }
 
     s->malloc_size += js_def_malloc_usable_size(s, ptr) - old_size;
     return ptr;
@@ -11875,15 +11898,8 @@ static inline int to_digit(int c)
 #define JS_BIGINT_MAX_SIZE ((1024 * 1024) / JS_LIMB_BITS) /* in limbs */
 
 /* it is currently assumed that JS_SHORT_BIG_INT_BITS <= JS_LIMB_BITS */
-#if JS_SHORT_BIG_INT_BITS == 32
 #define JS_SHORT_BIG_INT_MIN INT32_MIN
 #define JS_SHORT_BIG_INT_MAX INT32_MAX
-#elif JS_SHORT_BIG_INT_BITS == 64
-#define JS_SHORT_BIG_INT_MIN INT64_MIN
-#define JS_SHORT_BIG_INT_MAX INT64_MAX
-#else
-#error unsupported
-#endif
 
 #define ADDC(res, carry_out, op1, op2, carry_in)        \
 do {                                                    \
@@ -15253,9 +15269,6 @@ static double js_pow(double a, double b)
 
 JSValue JS_NewBigInt64(JSContext *ctx, int64_t v)
 {
-#if JS_SHORT_BIG_INT_BITS == 64
-    return __JS_NewShortBigInt(ctx, v);
-#else
     if (v >= JS_SHORT_BIG_INT_MIN && v <= JS_SHORT_BIG_INT_MAX) {
         return __JS_NewShortBigInt(ctx, v);
     } else {
@@ -15265,7 +15278,6 @@ JSValue JS_NewBigInt64(JSContext *ctx, int64_t v)
             return JS_EXCEPTION;
         return JS_MKPTR(JS_TAG_BIG_INT, p);
     }
-#endif
 }
 
 JSValue JS_NewBigUint64(JSContext *ctx, uint64_t v)
