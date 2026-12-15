@@ -156,7 +156,7 @@ d="quickjs-${version}"
 outdir="/tmp/${d}"
 
 rm -rf $outdir
-mkdir -p $outdir $outdir/doc $outdir/tests $outdir/examples
+mkdir -p $outdir $outdir/doc $outdir/tests $outdir/examples $outdir/src $outdir/src/core $outdir/src/vm $outdir/src/compiler $outdir/src/builtins $outdir/src/debug
 
 cp Makefile VERSION TODO Changelog readme.txt LICENSE \
    release.sh unicode_download.sh \
@@ -171,6 +171,8 @@ cp Makefile VERSION TODO Changelog readme.txt LICENSE \
    run-test262.c test262o.conf test262.conf \
    test262o_errors.txt test262_errors.txt \
    $outdir
+
+for d in core vm compiler builtins debug; do cp src/$d/*.c $outdir/src/$d; done
 
 cp tests/*.js tests/*.patch tests/bjson.c $outdir/tests
 

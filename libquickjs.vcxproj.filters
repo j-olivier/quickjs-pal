@@ -99,4 +99,182 @@
       <Filter>temporal</Filter>
     </ClInclude>
   </ItemGroup>
+  <ItemGroup>
+    <Filter Include="src">
+      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1B00}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\core">
+      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1B01}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\vm">
+      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1B02}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\compiler">
+      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1B03}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\builtins">
+      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1B04}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\debug">
+      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1B05}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\core\atom.c">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\bigint.c">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\cfunction.c">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\class.c">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\convert.c">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\exception.c">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\gc.c">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\malloc.c">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\operator.c">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\print.c">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\property.c">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\proto.c">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\runtime.c">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\shape.c">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\string.c">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\types.c">
+      <Filter>src\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\vm\generator.c">
+      <Filter>src\vm</Filter>
+    </ClCompile>
+    <ClCompile Include="src\vm\interpreter.c">
+      <Filter>src\vm</Filter>
+    </ClCompile>
+    <ClCompile Include="src\vm\module.c">
+      <Filter>src\vm</Filter>
+    </ClCompile>
+    <ClCompile Include="src\vm\serialize.c">
+      <Filter>src\vm</Filter>
+    </ClCompile>
+    <ClCompile Include="src\vm\vm_helpers.c">
+      <Filter>src\vm</Filter>
+    </ClCompile>
+    <ClCompile Include="src\compiler\compile.c">
+      <Filter>src\compiler</Filter>
+    </ClCompile>
+    <ClCompile Include="src\compiler\emit.c">
+      <Filter>src\compiler</Filter>
+    </ClCompile>
+    <ClCompile Include="src\compiler\funcdef.c">
+      <Filter>src\compiler</Filter>
+    </ClCompile>
+    <ClCompile Include="src\compiler\lexer.c">
+      <Filter>src\compiler</Filter>
+    </ClCompile>
+    <ClCompile Include="src\compiler\parse_expr.c">
+      <Filter>src\compiler</Filter>
+    </ClCompile>
+    <ClCompile Include="src\compiler\parse_module.c">
+      <Filter>src\compiler</Filter>
+    </ClCompile>
+    <ClCompile Include="src\compiler\parse_stmt.c">
+      <Filter>src\compiler</Filter>
+    </ClCompile>
+    <ClCompile Include="src\compiler\resolve.c">
+      <Filter>src\compiler</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\array.c">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\arraybuffer.c">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\bigint.c">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\collection.c">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\date.c">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\disposable.c">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\error.c">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\function.c">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\global.c">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\iterator.c">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\json.c">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\math.c">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\number.c">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\object.c">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\promise.c">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\proxy.c">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\regexp.c">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\string.c">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\typed_array.c">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\weakref.c">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\debug\dump.c">
+      <Filter>src\debug</Filter>
+    </ClCompile>
+    <ClCompile Include="src\debug\dump_compiler.c">
+      <Filter>src\debug</Filter>
+    </ClCompile>
+    <ClCompile Include="src\debug\memusage.c">
+      <Filter>src\debug</Filter>
+    </ClCompile>
+  </ItemGroup>
 </Project>
