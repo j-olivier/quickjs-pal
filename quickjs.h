@@ -58,33 +58,36 @@ typedef uint32_t JSAtom;
 #define JS_PTR64_DEF(a)
 #endif
 
-#ifndef JS_PTR64
+#if !defined(JS_PTR64)
 #define JS_NAN_BOXING
 #define JS_NAN_BOX_TAG_SHIFT 32
-#elif defined(JS_NAN_BOXING_64)
-/* optional NaN boxing with 64 bit pointers: 20 bit tag, 44 bit
-   payload. All the pointers stored in a JSValue must fit in 44 bits. */
+#elif defined(__x86_64__) || (defined(__aarch64__) && defined(__APPLE__)) || defined(__riscv) || defined(JS_NAN_BOXING_64)
+/* we assume pointers fit on 47 bits. JS_NAN_BOXING_64 explicitly
+   enables it on other 64 bit targets (e.g. MSVC x64, Windows arm64) */
 #define JS_NAN_BOXING
-#define JS_NAN_BOX_TAG_SHIFT 44
+#define JS_NAN_BOX_TAG_SHIFT 47
 #endif
 
-/* 32 bit limbs are used with JS_NAN_BOXING_64 so that a short BigInt
-   still fits in the payload */
-#if defined(__SIZEOF_INT128__) && (INTPTR_MAX >= INT64_MAX) && !defined(JS_NAN_BOXING_64)
+#if defined(__SIZEOF_INT128__) && (INTPTR_MAX >= INT64_MAX)
 #define JS_LIMB_BITS 64
 #else
 #define JS_LIMB_BITS 32
 #endif
 
+#if defined(JS_NAN_BOXING)
+#define JS_SHORT_BIG_INT_BITS 32
+#else
 #define JS_SHORT_BIG_INT_BITS JS_LIMB_BITS
-    
+#endif
+
 enum {
     /* all tags with a reference count are negative */
-    JS_TAG_FIRST       = -9, /* first negative tag */
-    JS_TAG_BIG_INT     = -9,
-    JS_TAG_SYMBOL      = -8,
-    JS_TAG_STRING      = -7,
-    JS_TAG_STRING_ROPE = -6,
+    JS_TAG_FIRST       = -8, /* first negative tag */
+    JS_TAG_UNUSED0     = -8, /* currently unused */
+    JS_TAG_BIG_INT     = -7,
+    JS_TAG_SYMBOL      = -6,
+    JS_TAG_STRING      = -5,
+    JS_TAG_STRING_ROPE = -4,
     JS_TAG_MODULE      = -3, /* used internally */
     JS_TAG_FUNCTION_BYTECODE = -2, /* used internally */
     JS_TAG_OBJECT      = -1,
@@ -162,7 +165,7 @@ typedef uint64_t JSValue;
 #define JS_MKVAL(tag, val) (((uint64_t)(tag) << JS_NAN_BOX_TAG_SHIFT) | (uint32_t)(val))
 #define JS_MKPTR(tag, ptr) (((uint64_t)(tag) << JS_NAN_BOX_TAG_SHIFT) | (uintptr_t)(ptr))
 
-#define JS_FLOAT64_TAG_ADDEND ((int)(0x7ff8000000000000ULL >> JS_NAN_BOX_TAG_SHIFT) - JS_TAG_FIRST + 1) /* quiet NaN encoding */
+#define JS_FLOAT64_ADDEND (0x7ff8000000000000 + ((uint64_t)(-JS_TAG_FIRST) << JS_NAN_BOX_TAG_SHIFT))
 
 static inline double JS_VALUE_GET_FLOAT64(JSValue v)
 {
@@ -171,11 +174,11 @@ static inline double JS_VALUE_GET_FLOAT64(JSValue v)
         double d;
     } u;
     u.v = v;
-    u.v += (uint64_t)JS_FLOAT64_TAG_ADDEND << JS_NAN_BOX_TAG_SHIFT;
+    u.v += JS_FLOAT64_ADDEND;
     return u.d;
 }
 
-#define JS_NAN (0x7ff8000000000000 - ((uint64_t)JS_FLOAT64_TAG_ADDEND << JS_NAN_BOX_TAG_SHIFT))
+#define JS_NAN (0xfff8000000000000 - JS_FLOAT64_ADDEND)
 
 static inline JSValue __JS_NewFloat64(JSContext *ctx, double d)
 {
@@ -186,10 +189,10 @@ static inline JSValue __JS_NewFloat64(JSContext *ctx, double d)
     JSValue v;
     u.d = d;
     /* normalize NaN */
-    if (js_unlikely((u.u64 & 0x7fffffffffffffff) > 0x7ff0000000000000))
+    if (js_unlikely(d != d))
         v = JS_NAN;
     else
-        v = u.u64 - ((uint64_t)JS_FLOAT64_TAG_ADDEND << JS_NAN_BOX_TAG_SHIFT);
+        v = u.u64 - JS_FLOAT64_ADDEND;
     return v;
 }
 
@@ -583,7 +586,7 @@ typedef struct JSClassDef {
 #define JS_INVALID_CLASS_ID 0
 JSClassID JS_NewClassID(JSClassID *pclass_id, JSPal *pal);
 /* Returns the class ID if `v` is an object, otherwise returns JS_INVALID_CLASS_ID. */
-JSClassID JS_GetClassID(JSValue v);
+JSClassID JS_GetClassID(JSValueConst v);
 int JS_NewClass(JSRuntime *rt, JSClassID class_id, const JSClassDef *class_def);
 int JS_IsRegisteredClass(JSRuntime *rt, JSClassID class_id);
 
@@ -941,6 +944,11 @@ JSValue JS_NewArrayBuffer(JSContext *ctx, uint8_t *buf, size_t len,
 JSValue JS_NewArrayBufferCopy(JSContext *ctx, const uint8_t *buf, size_t len);
 void JS_DetachArrayBuffer(JSContext *ctx, JSValueConst obj);
 uint8_t *JS_GetArrayBuffer(JSContext *ctx, size_t *psize, JSValueConst obj);
+JS_BOOL JS_IsArrayBuffer(JSValueConst obj);
+// returns true or false if obj is an ArrayBuffer, -1 otherwise
+int JS_IsImmutableArrayBuffer(JSValueConst obj);
+// returns 0 if obj is an ArrayBuffer, -1 otherwise
+int JS_SetImmutableArrayBuffer(JSValueConst obj, JS_BOOL immutable);
 
 typedef enum JSTypedArrayEnum {
     JS_TYPED_ARRAY_UINT8C = 0,
@@ -963,6 +971,13 @@ JSValue JS_GetTypedArrayBuffer(JSContext *ctx, JSValueConst obj,
                                size_t *pbyte_offset,
                                size_t *pbyte_length,
                                size_t *pbytes_per_element);
+/* returns -1 if not a typed array otherwise return a JSTypedArrayEnum value */
+int JS_GetTypedArrayType(JSValueConst obj);
+JSValue JS_NewUint8Array(JSContext *ctx, uint8_t *buf, size_t len,
+                         JSFreeArrayBufferDataFunc *free_func,
+                         void *opaque, JS_BOOL is_shared);
+JSValue JS_NewUint8ArrayCopy(JSContext *ctx, const uint8_t *buf, size_t len);
+JSValue JS_NewUint8ArrayCopy2(JSContext *ctx, const uint8_t *buf, size_t len, JS_BOOL is_immutable);
 typedef struct {
     void *(*sab_alloc)(void *opaque, size_t size);
     void (*sab_free)(void *opaque, void *ptr);
@@ -971,7 +986,10 @@ typedef struct {
 } JSSharedArrayBufferFunctions;
 void JS_SetSharedArrayBufferFunctions(JSRuntime *rt,
                                       const JSSharedArrayBufferFunctions *sf);
-
+int64_t JS_AtomicsPollWaiters(JSContext *ctx);
+typedef void JS_AtomicsAsyncWaker(JSRuntime *rt, void *opaque);
+void JS_AtomicsSetAsyncWaker(JSRuntime *rt, JS_AtomicsAsyncWaker *cb, void *opaque);
+                             
 typedef enum JSPromiseStateEnum {
     JS_PROMISE_PENDING,
     JS_PROMISE_FULFILLED,

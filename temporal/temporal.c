@@ -20,10 +20,23 @@
 
 static int ti_is_valid_plain_offset_string(const char *str);
 
+/* Return TRUE if the named time zone identifier is available
+   (GetAvailableNamedTimeZoneIdentifier is not empty). */
+static BOOL ti_named_tz_is_available(const char *name, size_t name_len)
+{
+    char buf[TI_TIMEZONE_BUF_SIZE];
+    if (name_len == 0 || name_len >= sizeof(buf))
+        return FALSE;
+    memcpy(buf, name, name_len);
+    buf[name_len] = '\0';
+    return ti_tz_can_be_named(buf);
+}
+
 /* Parse a Temporal time zone string and return the fixed offset in nanoseconds.
    Returns 0 on success, -1 on RangeError, -2 on TypeError.
    Handles: "UTC", "±HH:MM", ISO date-time strings with Z/offset/bracket annotation.
-   This is a partial implementation of ToTemporalTimeZone for fixed-offset time zones. */
+   Named time zones are validated: an unknown named time zone is a RangeError.
+   This is a partial implementation of ToTemporalTimeZoneIdentifier. */
 int ti_parse_temporal_timezone_string(const char *str, int64_t *offset_ns)
 {
     int has_bracket = 0;
@@ -78,6 +91,9 @@ int ti_parse_temporal_timezone_string(const char *str, int64_t *offset_ns)
                 }
             }
             if (valid_iana && inner_len > 0) {
+                /* The time zone annotation takes precedence over any offset */
+                if (!ti_named_tz_is_available(bracket_open + 1, (size_t)inner_len))
+                    return -1;
                 *offset_ns = 0;
             } else {
                 return -1;
@@ -115,6 +131,8 @@ int ti_parse_temporal_timezone_string(const char *str, int64_t *offset_ns)
     if (len == 3 && (str[0] == 'U' || str[0] == 'u') &&
         (str[1] == 'T' || str[1] == 't') &&
         (str[2] == 'C' || str[2] == 'c')) {
+        if (!ti_named_tz_is_available(str, len))
+            return -1;
         *offset_ns = 0;
         return 0;
     }
@@ -180,7 +198,7 @@ int ti_parse_temporal_timezone_string(const char *str, int64_t *offset_ns)
     /* ISO date-time string with ±HHMM or ±HH:MM offset at end */
     if (len >= 5) {
         const char *offset_start = NULL;
-        int offset_len = 0;
+        size_t offset_len = 0;
         int i;
         for (i = (int)(len - 6); i >= 0; i--) {
             if ((str[i] == '+' || str[i] == '-') && str[i + 3] == ':') {
@@ -219,11 +237,7 @@ int ti_parse_temporal_timezone_string(const char *str, int64_t *offset_ns)
                 int hours = h1 * 10 + h2;
                 int mins = m1 * 10 + m2;
                 if (hours <= 23 && mins <= 59) {
-                    if ((int)len > (int)(offset_start - str) + offset_len && offset_start[offset_len] == ':')
-                        return -1;
-                    if ((int)len > (int)(offset_start - str) + offset_len && offset_start[offset_len] == '.')
-                        return -1;
-                    if (len >= 7 && !memcmp(str, "-000000", 7))
+                    if (len > (offset_start - str) + offset_len)
                         return -1;
                     *offset_ns = sign * ((int64_t)hours * 3600 + mins * 60) * 1000000000LL;
                     return 0;
@@ -245,6 +259,8 @@ int ti_parse_temporal_timezone_string(const char *str, int64_t *offset_ns)
             }
         }
         if (valid_iana && len > 0) {
+            if (!ti_named_tz_is_available(str, len))
+                return -1;
             *offset_ns = 0;
             return 0;
         }
@@ -3859,19 +3875,19 @@ int ti_validate_timezone_identifier(JSContext *ctx, JSValueConst v, const char *
             return JS_ThrowRangeError(ctx, "invalid time zone"), -1;
         }
     }
+    /* An offset time zone identifier or an available named time zone
+       identifier (GetAvailableNamedTimeZoneIdentifier is not empty) */
+    if (str[0] == '+' || str[0] == '-') {
+        int64_t offset_ns;
+        if (ti_parse_temporal_timezone_string(str, &offset_ns) < 0) {
+            JS_FreeCString(ctx, str);
+            return JS_ThrowRangeError(ctx, "invalid time zone"), -1;
+        }
+    }
     *out_str = str;
     return 1;
 }
-JSValue js_create_temporal_object(JSContext *ctx, JSValueConst new_target,
-                                                 JSClassID class_id, void *opaque)
-{
-    
-    JSValue obj = JS_CreateFromConstructor(ctx, new_target, class_id);
-    if (JS_IsException(obj))
-        return JS_EXCEPTION;
-    JS_SetOpaque(obj, opaque);
-    return obj;
-}
+
 int is_valid_epoch_timespec(const JSTimeSpec *ts)
 {
     if (ts->secs > INSTANT_MAX_SECS || ts->secs < -INSTANT_MAX_SECS)
