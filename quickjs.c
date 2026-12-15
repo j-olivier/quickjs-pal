@@ -22,25 +22,8 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
  */
-#include <stdlib.h>
-#include <stdio.h>
-#include <stdarg.h>
-#include <inttypes.h>
-#include <string.h>
-#include <assert.h>
-#include <math.h>
+#include "src/internal.h"
 
-#include "cutils.h"
-#include "list.h"
-#include "quickjs.h"
-#include "libregexp.h"
-#include "libunicode.h"
-#include "dtoa.h"
-#include "quickjs-pal.h"
-#include "quickjs-pal-overrides.h"
-
-#include "src/core/types.c"
-#include "src/core/proto.c"
 #include "src/core/malloc.c"
 #include "src/core/runtime.c"
 #include "src/core/atom.c"

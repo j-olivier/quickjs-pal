@@ -172,6 +172,8 @@ cp Makefile VERSION TODO Changelog readme.txt LICENSE \
    test262o_errors.txt test262_errors.txt \
    $outdir
 
+cp src/internal.h $outdir/src
+cp src/core/*.h $outdir/src/core
 for d in core vm compiler builtins debug; do cp src/$d/*.c $outdir/src/$d; done
 
 cp tests/*.js tests/*.patch tests/bjson.c $outdir/tests

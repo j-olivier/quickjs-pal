@@ -3,8 +3,8 @@
  *
  * forward declarations
  *
- * This file is part of quickjs.c: it is included by it and must not be
- * compiled on its own (see quickjs.c for the license).
+ * Internal header of the engine implementation: include "src/internal.h"
+ * instead of this file (see quickjs.c for the license).
  */
 
 static inline JSValueConst *vc(JSValue *vals)

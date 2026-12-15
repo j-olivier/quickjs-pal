@@ -277,4 +277,15 @@
       <Filter>src\debug</Filter>
     </ClCompile>
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\internal.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\types.h">
+      <Filter>src\core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\proto.h">
+      <Filter>src\core</Filter>
+    </ClInclude>
+  </ItemGroup>
 </Project>
