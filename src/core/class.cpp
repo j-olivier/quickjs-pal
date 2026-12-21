@@ -87,7 +87,7 @@ static int JS_NewClass1(JSRuntime *rt, JSClassID class_id,
         list_for_each(el, &rt->context_list) {
             JSContext *ctx = list_entry(el, JSContext, link);
             JSValue *new_tab;
-            new_tab = (JSValue *)rt->realloc(ctx->class_proto,
+            new_tab = (JSValue *)rt->Realloc(ctx->class_proto,
                                     js_array_size(new_size, sizeof(ctx->class_proto[0])));
             if (!new_tab)
                 return -1;
@@ -96,7 +96,7 @@ static int JS_NewClass1(JSRuntime *rt, JSClassID class_id,
             ctx->class_proto = new_tab;
         }
         /* reallocate the class array */
-        new_class_array = (JSClass *)rt->realloc(rt->class_array,
+        new_class_array = (JSClass *)rt->Realloc(rt->class_array,
                                         js_array_size(new_size, sizeof(JSClass)));
         if (!new_class_array)
             return -1;

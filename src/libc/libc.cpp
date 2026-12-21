@@ -84,6 +84,8 @@ typedef sig_t sighandler_t;
 #include "util/list.h"
 #include "libc/libc.h"
 #include "libc/libc-pal.h"
+#define JS_HOST_BUILD
+#include "internal.h"
 #include "pal/overrides.h"
 
 #if !defined(PATH_MAX)
@@ -376,17 +378,17 @@ static JSValue js_printf_internal(JSContext *ctx,
             default:
                 /* XXX: should support an extension mechanism */
             invalid:
-                JS_ThrowTypeError(ctx, "invalid conversion specifier in format string");
+                ctx->ThrowTypeError("invalid conversion specifier in format string");
                 goto fail;
             missing:
-                JS_ThrowReferenceError(ctx, "missing argument for conversion specifier");
+                ctx->ThrowReferenceError("missing argument for conversion specifier");
                 goto fail;
             }
         }
         JS_FreeCString(ctx, fmt_str);
     }
     if (dbuf.error) {
-        res = JS_ThrowOutOfMemory(ctx);
+        res = ctx->ThrowOutOfMemory();
     } else {
         if (fp) {
             len = fwrite(dbuf.buf, 1, dbuf.size, fp);
@@ -463,7 +465,7 @@ static JSValue js_loadScript(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     buf = js_load_file(ctx, &buf_len, filename);
     if (!buf) {
-        JS_ThrowReferenceError(ctx, "could not load '%s'", filename);
+        ctx->ThrowReferenceError("could not load '%s'", filename);
         JS_FreeCString(ctx, filename);
         return JS_EXCEPTION;
     }
@@ -503,7 +505,7 @@ typedef JSModuleDef *(JSInitModuleFunc)(JSContext *ctx,
 static JSModuleDef *js_module_loader_so(JSContext *ctx,
                                         const char *module_name)
 {
-    JS_ThrowReferenceError(ctx, "shared library modules are not supported yet");
+    ctx->ThrowReferenceError("shared library modules are not supported yet");
     return NULL;
 }
 #else
@@ -532,21 +534,21 @@ static JSModuleDef *js_module_loader_so(JSContext *ctx,
     if (filename != module_name)
         js_free(ctx, filename);
     if (!hd) {
-        JS_ThrowReferenceError(ctx, "could not load module filename '%s' as shared library",
+        ctx->ThrowReferenceError("could not load module filename '%s' as shared library",
                                module_name);
         goto fail;
     }
 
     init = dlsym(hd, "js_init_module");
     if (!init) {
-        JS_ThrowReferenceError(ctx, "could not load module filename '%s': js_init_module not found",
+        ctx->ThrowReferenceError("could not load module filename '%s': js_init_module not found",
                                module_name);
         goto fail;
     }
 
     m = init(ctx, module_name);
     if (!m) {
-        JS_ThrowReferenceError(ctx, "could not load module filename '%s': initialization error",
+        ctx->ThrowReferenceError("could not load module filename '%s': initialization error",
                                module_name);
     fail:
         if (hd)
@@ -583,7 +585,7 @@ int js_module_set_import_meta(JSContext *ctx, JSValueConst func_val,
         if (use_realpath) {
             char *res = realpath(module_name, buf + strlen(buf));
             if (!res) {
-                JS_ThrowTypeError(ctx, "realpath failure");
+                ctx->ThrowTypeError("realpath failure");
                 JS_FreeCString(ctx, module_name);
                 return -1;
             }
@@ -653,7 +655,7 @@ int js_module_check_attributes(JSContext *ctx, void *opaque,
             break;
         }
         if (!(cstr_len == 4 && !memcmp(cstr, "type", cstr_len))) {
-            JS_ThrowTypeError(ctx, "import attribute '%s' is not supported", cstr);
+            ctx->ThrowTypeError("import attribute '%s' is not supported", cstr);
             ret = -1;
         }
         JS_FreeCString(ctx, cstr);
@@ -694,7 +696,7 @@ int js_module_import_type(JSContext *ctx, JSValueConst attributes)
         res = JS_IMPORT_TYPE_BYTES;
     } else {
         /* unknown type - throw error */
-        JS_ThrowTypeError(ctx, "unsupported module type: '%s'", cstr);
+        ctx->ThrowTypeError("unsupported module type: '%s'", cstr);
         res = -1;
     }
     JS_FreeCString(ctx, cstr);
@@ -721,7 +723,7 @@ JSModuleDef *js_module_loader(JSContext *ctx,
 
         buf = js_load_file(ctx, &buf_len, module_name);
         if (!buf) {
-            JS_ThrowReferenceError(ctx, "could not load module filename '%s'",
+            ctx->ThrowReferenceError("could not load module filename '%s'",
                                    module_name);
             return NULL;
         }
@@ -756,7 +758,7 @@ JSModuleDef *js_module_loader(JSContext *ctx,
             val = JS_NewUint8ArrayCopy2(ctx, (uint8_t *)buf, buf_len, TRUE);
             break;
         default:
-            val = JS_ThrowInternalError(ctx, "unhandled import type");
+            val = ctx->ThrowInternalError("unhandled import type");
             break;
         }
         js_free(ctx, buf);
@@ -964,7 +966,7 @@ static JSValue js_evalScript(JSContext *ctx, JSValueConst this_val,
         /* convert the uncatchable "interrupted" error into a normal error
            so that it can be caught by the REPL */
         if (JS_IsException(ret))
-            JS_SetUncatchableException(ctx, FALSE);
+            ctx->SetUncatchableException(FALSE);
     }
     return ret;
 }
@@ -1064,7 +1066,7 @@ static JSValue js_std_open(JSContext *ctx, JSValueConst this_val,
     if (!mode)
         goto fail;
     if (mode[strspn(mode, "rwa+b")] != '\0') {
-        JS_ThrowTypeError(ctx, "invalid file mode");
+        ctx->ThrowTypeError("invalid file mode");
         goto fail;
     }
 
@@ -1100,7 +1102,7 @@ static JSValue js_std_popen(JSContext *ctx, JSValueConst this_val,
     if (!mode)
         goto fail;
     if (mode[strspn(mode, "rw")] != '\0') {
-        JS_ThrowTypeError(ctx, "invalid file mode");
+        ctx->ThrowTypeError("invalid file mode");
         goto fail;
     }
 
@@ -1135,7 +1137,7 @@ static JSValue js_std_fdopen(JSContext *ctx, JSValueConst this_val,
     if (!mode)
         goto fail;
     if (mode[strspn(mode, "rwa+")] != '\0') {
-        JS_ThrowTypeError(ctx, "invalid file mode");
+        ctx->ThrowTypeError("invalid file mode");
         goto fail;
     }
 
@@ -1185,7 +1187,7 @@ static FILE *js_std_file_get(JSContext *ctx, JSValueConst obj)
     if (!s)
         return NULL;
     if (!s->f) {
-        JS_ThrowTypeError(ctx, "invalid file handle");
+        ctx->ThrowTypeError("invalid file handle");
         return NULL;
     }
     return s->f;
@@ -1225,7 +1227,7 @@ static JSValue js_std_file_close(JSContext *ctx, JSValueConst this_val,
     if (!s)
         return JS_EXCEPTION;
     if (!s->f)
-        return JS_ThrowTypeError(ctx, "invalid file handle");
+        return ctx->ThrowTypeError("invalid file handle");
     if (s->is_popen)
         err = js_get_errno(pclose(s->f));
     else
@@ -1273,7 +1275,7 @@ static JSValue js_std_file_sprintObject(JSContext *ctx, JSValueConst this_val,
     dbuf_init2(&dbuf, JS_GetRuntime(ctx), (DynBufReallocFunc *)js_realloc_rt);
     JS_PrintValue(ctx, js_sprint_value_write, &dbuf, argv[0], NULL);
     if (dbuf_error(&dbuf)) {
-        res = JS_ThrowOutOfMemory(ctx);
+        res = ctx->ThrowOutOfMemory();
     } else {
         res = JS_NewStringLen(ctx, (const char *)dbuf.buf, dbuf.size);
     }
@@ -1386,7 +1388,7 @@ static JSValue js_std_file_read_write(JSContext *ctx, JSValueConst this_val,
     if (!buf)
         return JS_EXCEPTION;
     if (pos + len > size)
-        return JS_ThrowRangeError(ctx, "read/write array buffer overflow");
+        return ctx->ThrowRangeError("read/write array buffer overflow");
     if (magic)
         ret = fwrite(buf + pos, 1, len, f);
     else
@@ -1422,7 +1424,7 @@ static JSValue js_std_file_getline(JSContext *ctx, JSValueConst this_val,
             break;
         if (dbuf_putc(&dbuf, c)) {
             dbuf_free(&dbuf);
-            return JS_ThrowOutOfMemory(ctx);
+            return ctx->ThrowOutOfMemory();
         }
     }
     obj = JS_NewStringLen(ctx, (const char *)dbuf.buf, dbuf.size);
@@ -1598,7 +1600,7 @@ static JSValue js_std_urlGet(JSContext *ctx, JSValueConst this_val,
     f = popen((char *)cmd_buf.buf, "r");
     dbuf_free(&cmd_buf);
     if (!f) {
-        return JS_ThrowTypeError(ctx, "could not start curl");
+        return ctx->ThrowTypeError("could not start curl");
     }
 
     js_std_dbuf_init(ctx, data_buf);
@@ -1883,7 +1885,7 @@ static JSValue js_os_read_write(JSContext *ctx, JSValueConst this_val,
     if (!buf)
         return JS_EXCEPTION;
     if (pos + len > size)
-        return JS_ThrowRangeError(ctx, "read/write array buffer overflow");
+        return ctx->ThrowRangeError("read/write array buffer overflow");
     if (magic)
         ret = js_get_errno(write(fd, buf + pos, len));
     else
@@ -2105,7 +2107,7 @@ static JSValue js_os_setReadHandler(JSContext *ctx, JSValueConst this_val,
         }
     } else {
         if (!JS_IsFunction(ctx, func))
-            return JS_ThrowTypeError(ctx, "not a function");
+            return ctx->ThrowTypeError("not a function");
         rh = find_rh(ts, fd);
         if (!rh) {
             rh = (JSOSRWHandler*)js_mallocz(ctx, sizeof(*rh));
@@ -2161,12 +2163,12 @@ static JSValue js_os_signal(JSContext *ctx, JSValueConst this_val,
     sighandler_t handler;
 
     if (!is_main_thread(rt))
-        return JS_ThrowTypeError(ctx, "signal handler can only be set in the main thread");
+        return ctx->ThrowTypeError("signal handler can only be set in the main thread");
 
     if (JS_ToUint32(ctx, &sig_num, argv[0]))
         return JS_EXCEPTION;
     if (sig_num >= 64)
-        return JS_ThrowRangeError(ctx, "invalid signal number");
+        return ctx->ThrowRangeError("invalid signal number");
     func = argv[1];
     /* func = null: SIG_DFL, func = undefined, SIG_IGN */
     if (JS_IsNull(func) || JS_IsUndefined(func)) {
@@ -2181,7 +2183,7 @@ static JSValue js_os_signal(JSContext *ctx, JSValueConst this_val,
         signal(sig_num, handler);
     } else {
         if (!JS_IsFunction(ctx, func))
-            return JS_ThrowTypeError(ctx, "not a function");
+            return ctx->ThrowTypeError("not a function");
         sh = find_sh(ts, sig_num);
         if (!sh) {
             sh = (JSOSSignalHandler*)js_mallocz(ctx, sizeof(*sh));
@@ -2235,7 +2237,7 @@ static JSValue js_os_setTimeout(JSContext *ctx, JSValueConst this_val,
 
     func = argv[0];
     if (!JS_IsFunction(ctx, func))
-        return JS_ThrowTypeError(ctx, "not a function");
+        return ctx->ThrowTypeError("not a function");
     if (JS_ToInt64(ctx, &delay, argv[1]))
         return JS_EXCEPTION;
     th = (JSOSTimer*)js_mallocz(ctx, sizeof(*th));
@@ -3253,7 +3255,7 @@ static JSValue js_os_exec(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     /* arbitrary limit to avoid overflow */
     if (exec_argc < 1 || exec_argc > 65535) {
-        return JS_ThrowTypeError(ctx, "invalid number of arguments");
+        return ctx->ThrowTypeError("invalid number of arguments");
     }
     exec_argv = (const char**)js_mallocz(ctx, sizeof(exec_argv[0]) * (exec_argc + 1));
     if (!exec_argv)
@@ -3351,7 +3353,7 @@ static JSValue js_os_exec(JSContext *ctx, JSValueConst this_val,
     ret = jspal_process_spawn(pal, file, (char *const *)exec_argv,
                                      envp, cwd, std_fds, use_path, uid, gid, &pid);
     if (ret < 0) {
-        JS_ThrowTypeError(ctx, "fork error");
+        ctx->ThrowTypeError("fork error");
         goto exception;
     }
     /* parent */
@@ -3752,13 +3754,13 @@ static JSValue js_worker_ctor(JSContext *ctx, JSValueConst new_target,
     /* XXX: in order to avoid problems with resource liberation, we
        don't support creating workers inside workers */
     if (!is_main_thread(rt))
-        return JS_ThrowTypeError(ctx, "cannot create a worker inside a worker");
+        return ctx->ThrowTypeError("cannot create a worker inside a worker");
 
     /* base name, assuming the calling function is a normal JS
        function */
     basename_atom = JS_GetScriptOrModuleName(ctx, 1);
     if (basename_atom == JS_ATOM_NULL) {
-        return JS_ThrowTypeError(ctx, "could not determine calling script or module name");
+        return ctx->ThrowTypeError("could not determine calling script or module name");
     }
     basename = JS_AtomToCString(ctx, basename_atom);
     JS_FreeAtom(ctx, basename_atom);
@@ -3795,7 +3797,7 @@ static JSValue js_worker_ctor(JSContext *ctx, JSValueConst new_target,
     pthread_attr_init(&attr);
     ret = pthread_create(&tid, &attr, worker_func, args);
     if (ret != 0) {
-        JS_ThrowTypeError(ctx, "could not create worker");
+        ctx->ThrowTypeError("could not create worker");
         goto fail;
     }
     /* no join at the end */
@@ -3805,7 +3807,7 @@ static JSValue js_worker_ctor(JSContext *ctx, JSValueConst new_target,
     JS_FreeCString(ctx, filename);
     return obj;
  oom_fail:
-    JS_ThrowOutOfMemory(ctx);
+    ctx->ThrowOutOfMemory();
  fail:
     JS_FreeCString(ctx, basename);
     JS_FreeCString(ctx, filename);
@@ -3908,7 +3910,7 @@ static JSValue js_worker_set_onmessage(JSContext *ctx, JSValueConst this_val,
         }
     } else {
         if (!JS_IsFunction(ctx, func))
-            return JS_ThrowTypeError(ctx, "not a function");
+            return ctx->ThrowTypeError("not a function");
         if (!port) {
             port = (JSWorkerMessageHandler*)js_mallocz(ctx, sizeof(*port));
             if (!port)
@@ -4282,7 +4284,7 @@ void js_std_dump_error(JSContext *ctx)
 {
     JSValue exception_val;
 
-    exception_val = JS_GetException(ctx);
+    exception_val = ctx->GetException();
     js_std_dump_error1(ctx, exception_val);
     JS_FreeValue(ctx, exception_val);
 }
@@ -4389,7 +4391,7 @@ JSValue js_std_await(JSContext *ctx, JSValue obj)
             JS_FreeValue(ctx, obj);
             break;
         } else if (state == JS_PROMISE_REJECTED) {
-            ret = JS_Throw(ctx, JS_PromiseResult(ctx, obj));
+            ret = ctx->Throw(JS_PromiseResult(ctx, obj));
             JS_FreeValue(ctx, obj);
             break;
         } else if (state == JS_PROMISE_PENDING) {

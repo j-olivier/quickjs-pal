@@ -4,7 +4,7 @@
 
 #include <time.h>
 
-#include "quickjs.h"
+#include "internal.h"
 #include "util/cutils.h"
 #include "temporal_private.h"
 
@@ -26,7 +26,7 @@ static JSValue js_now_instant(JSContext *ctx, JSValueConst this_val,
     (void)this_val;
     JSTimeSpec ts;
     if (now_get_system_time(ctx, &ts) < 0)
-        return JS_ThrowInternalError(ctx, "cannot get system time");
+        return ctx->ThrowInternalError("cannot get system time");
     return js_create_instant(ctx, &ts);
 }
 
@@ -46,7 +46,7 @@ static char *now_get_canonical_timezone(JSContext *ctx, JSValueConst val)
     }
 
     if (!JS_IsString(val)) {
-        JS_ThrowTypeError(ctx, "invalid time zone");
+        ctx->ThrowTypeError("invalid time zone");
         return NULL;
     }
 
@@ -57,13 +57,13 @@ static char *now_get_canonical_timezone(JSContext *ctx, JSValueConst val)
     ret = ti_parse_temporal_timezone_string(str, &offset_ns);
     if (ret < 0) {
         JS_FreeCString(ctx, str);
-        JS_ThrowRangeError(ctx, "invalid time zone");
+        ctx->ThrowRangeError("invalid time zone");
         return NULL;
     }
 
     if (ti_canonicalize_timezone_identifier(str, offset_ns, buf, sizeof(buf)) < 0) {
         JS_FreeCString(ctx, str);
-        JS_ThrowRangeError(ctx, "invalid time zone");
+        ctx->ThrowRangeError("invalid time zone");
         return NULL;
     }
 
@@ -87,7 +87,7 @@ static JSValue js_now_plainDateISO(JSContext *ctx, JSValueConst this_val,
 
     if (now_get_system_time(ctx, &ts) < 0) {
         js_free(ctx, tz_str);
-        return JS_ThrowInternalError(ctx, "cannot get system time");
+        return ctx->ThrowInternalError("cannot get system time");
     }
 
     ti_zoneddatetime_to_local(tz_str, ts.secs, (int)ts.nsecs,
@@ -111,7 +111,7 @@ static JSValue js_now_plainTimeISO(JSContext *ctx, JSValueConst this_val,
 
     if (now_get_system_time(ctx, &ts) < 0) {
         js_free(ctx, tz_str);
-        return JS_ThrowInternalError(ctx, "cannot get system time");
+        return ctx->ThrowInternalError("cannot get system time");
     }
 
     ti_zoneddatetime_to_local(tz_str, ts.secs, (int)ts.nsecs,
@@ -138,7 +138,7 @@ static JSValue js_now_plainDateTimeISO(JSContext *ctx, JSValueConst this_val,
 
     if (now_get_system_time(ctx, &ts) < 0) {
         js_free(ctx, tz_str);
-        return JS_ThrowInternalError(ctx, "cannot get system time");
+        return ctx->ThrowInternalError("cannot get system time");
     }
 
     ti_zoneddatetime_to_local(tz_str, ts.secs, (int)ts.nsecs,
@@ -165,7 +165,7 @@ static JSValue js_now_zonedDateTimeISO(JSContext *ctx, JSValueConst this_val,
 
     if (now_get_system_time(ctx, &ts) < 0) {
         js_free(ctx, tz_str);
-        return JS_ThrowInternalError(ctx, "cannot get system time");
+        return ctx->ThrowInternalError("cannot get system time");
     }
 
     result = js_create_zoneddatetime(ctx, &ts, tz_str, CAL_ISO8601);

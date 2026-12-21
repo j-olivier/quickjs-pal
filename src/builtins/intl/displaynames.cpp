@@ -4,7 +4,7 @@
 
 #include <string.h>
 
-#include "quickjs.h"
+#include "internal.h"
 #include "util/cutils.h"
 #include "intl_private.h"
 
@@ -108,7 +108,7 @@ static JSValue js_displaynames_constructor(JSContext *ctx,
         if (JS_IsException(v))
             goto fail_options;
         if (JS_IsUndefined(v)) {
-            JS_ThrowTypeError(ctx, "type option is required");
+            ctx->ThrowTypeError("type option is required");
             JS_FreeValue(ctx, v);
             goto fail_options;
         }
@@ -123,7 +123,7 @@ static JSValue js_displaynames_constructor(JSContext *ctx,
             }
         }
         if (!found) {
-            JS_ThrowRangeError(ctx, "invalid type option");
+            ctx->ThrowRangeError("invalid type option");
             JS_FreeCString(ctx, str);
             goto fail_options;
         }
@@ -304,30 +304,30 @@ static JSValue js_displaynames_of(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     if (!s->type) {
         JS_FreeCString(ctx, code);
-        return JS_ThrowTypeError(ctx, "DisplayNames type not set");
+        return ctx->ThrowTypeError("DisplayNames type not set");
     }
     if (!strcmp(s->type, "language")) {
         if (!is_wellformed_language_tag(code)) {
             JS_FreeCString(ctx, code);
-            return JS_ThrowRangeError(ctx, "invalid language code");
+            return ctx->ThrowRangeError("invalid language code");
         } else if (language_has_extension(code)) {
             JS_FreeCString(ctx, code);
-            return JS_ThrowRangeError(ctx, "invalid language code");
+            return ctx->ThrowRangeError("invalid language code");
         }
     } else if (!strcmp(s->type, "region")) {
         if (!is_valid_region(code)) {
             JS_FreeCString(ctx, code);
-            return JS_ThrowRangeError(ctx, "invalid region code");
+            return ctx->ThrowRangeError("invalid region code");
         }
     } else if (!strcmp(s->type, "calendar")) {
         if (!is_valid_calendar(code)) {
             JS_FreeCString(ctx, code);
-            return JS_ThrowRangeError(ctx, "invalid calendar code");
+            return ctx->ThrowRangeError("invalid calendar code");
         }
     } else if (!strcmp(s->type, "dateTimeField")) {
         if (!is_valid_datetimefield(code)) {
             JS_FreeCString(ctx, code);
-            return JS_ThrowRangeError(ctx, "invalid dateTimeField code");
+            return ctx->ThrowRangeError("invalid dateTimeField code");
         }
     } else if (!strcmp(s->type, "currency")) {
         size_t len = strlen(code);
@@ -335,7 +335,7 @@ static JSValue js_displaynames_of(JSContext *ctx, JSValueConst this_val,
             !(code[1] >= 'A' && code[1] <= 'Z') ||
             !(code[2] >= 'A' && code[2] <= 'Z')) {
             JS_FreeCString(ctx, code);
-            return JS_ThrowRangeError(ctx, "invalid currency code");
+            return ctx->ThrowRangeError("invalid currency code");
         }
     }
 

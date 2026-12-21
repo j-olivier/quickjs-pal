@@ -27,7 +27,7 @@ static JSValue js_call_c_function(JSContext *ctx, JSValueConst func_obj,
 
     /* better to always check stack overflow */
     if (js_check_stack_overflow(rt, JS_CALL_STACK_OVERHEAD))
-        return JS_ThrowStackOverflow(ctx);
+        return ctx->ThrowStackOverflow();
 
     prev_sf = rt->current_stack_frame;
     sf->prev_frame = prev_sf;
@@ -44,7 +44,7 @@ static JSValue js_call_c_function(JSContext *ctx, JSValueConst func_obj,
         arg_buf = (JSValueConst *)js_call_stack_alloc(rt, sizeof(arg_buf[0]) * arg_count);
         if (!arg_buf) {
             rt->current_stack_frame = prev_sf;
-            return JS_ThrowStackOverflow(ctx);
+            return ctx->ThrowStackOverflow();
         }
         for(i = 0; i < argc; i++)
             arg_buf[i] = argv[i];
@@ -61,7 +61,7 @@ static JSValue js_call_c_function(JSContext *ctx, JSValueConst func_obj,
         if (!(flags & JS_CALL_FLAG_CONSTRUCTOR)) {
             if (cproto == JS_CFUNC_constructor) {
             not_a_constructor:
-                ret_val = JS_ThrowTypeError(ctx, "must be called with new");
+                ret_val = ctx->ThrowTypeError("must be called with new");
                 break;
             } else {
                 this_obj = JS_UNDEFINED;
@@ -138,7 +138,7 @@ static JSValue js_call_c_function(JSContext *ctx, JSValueConst func_obj,
         }
         break;
     default:
-        ret_val = JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_call_c_function: unhandled cproto");
+        ret_val = ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_call_c_function: unhandled cproto");
         break;
     }
 
@@ -163,11 +163,11 @@ static JSValue js_call_bound_function(JSContext *ctx, JSValueConst func_obj,
     bf = p->u.bound_function;
     arg_count = bf->argc + argc;
     if (js_check_stack_overflow(rt, JS_CALL_STACK_OVERHEAD))
-        return JS_ThrowStackOverflow(ctx);
+        return ctx->ThrowStackOverflow();
     stack_mark = rt->call_stack_top;
     arg_buf = (JSValueConst *)js_call_stack_alloc(rt, sizeof(JSValue) * arg_count);
     if (!arg_buf)
-        return JS_ThrowStackOverflow(ctx);
+        return ctx->ThrowStackOverflow();
     for(i = 0; i < bf->argc; i++) {
         arg_buf[i] = bf->argv[i];
     }
@@ -306,7 +306,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
         call_func = rt->class_array[p->class_id].call;
         if (!call_func) {
         not_a_function:
-            return JS_ThrowTypeError(caller_ctx, "not a function");
+            return caller_ctx->ThrowTypeError("not a function");
         }
         return call_func(caller_ctx, func_obj, this_obj, argc,
                          (JSValueConst *)argv, flags);
@@ -323,11 +323,11 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                                     b->stack_size) +
         sizeof(JSVarRef *) * b->var_ref_count;
     if (js_check_stack_overflow(rt, JS_CALL_STACK_OVERHEAD))
-        return JS_ThrowStackOverflow(caller_ctx);
+        return caller_ctx->ThrowStackOverflow();
 
     local_buf = (JSValue *)js_call_stack_alloc(rt, frame_size);
     if (!local_buf)
-        return JS_ThrowStackOverflow(caller_ctx);
+        return caller_ctx->ThrowStackOverflow();
 
     sf->js_mode = b->js_mode;
     arg_buf = argv;
@@ -496,7 +496,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         goto exception;
                     break;
                 default:
-                    JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "OP_special_object: unhandled arg");
+                    ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "OP_special_object: unhandled arg");
                     goto exception;
                 }
             }
@@ -766,7 +766,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             /* return TRUE if 'this' should be returned */
             if (!JS_IsObject(sp[-1])) {
                 if (!JS_IsUndefined(sp[-1])) {
-                    JS_ThrowTypeError(caller_ctx, "derived class constructor must return an object or undefined");
+                    caller_ctx->ThrowTypeError("derived class constructor must return an object or undefined");
                     goto exception;
                 }
                 sp[0] = JS_TRUE;
@@ -778,7 +778,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
         CASE(OP_check_ctor):
             if (JS_IsUndefined(new_target)) {
             non_ctor_call:
-                JS_ThrowTypeError(ctx, "class constructors must be invoked with 'new'");
+                ctx->ThrowTypeError("class constructors must be invoked with 'new'");
                 goto exception;
             }
             BREAK;
@@ -804,7 +804,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 if (ret < 0)
                     goto exception;
                 if (!ret) {
-                    JS_ThrowTypeError(ctx, "invalid brand on object");
+                    ctx->ThrowTypeError("invalid brand on object");
                     goto exception;
                 }
             }
@@ -818,7 +818,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             BREAK;
 
         CASE(OP_throw):
-            JS_Throw(ctx, *--sp);
+            ctx->Throw(*--sp);
             goto exception;
 
         CASE(OP_throw_error):
@@ -835,24 +835,24 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 type = pc[4];
                 pc += 5;
                 if (type == JS_THROW_VAR_RO)
-                    JS_ThrowTypeErrorReadOnly(ctx, JS_PROP_THROW, atom);
+                    ctx->ThrowTypeErrorReadOnly(JS_PROP_THROW, atom);
                 else
                 if (type == JS_THROW_VAR_REDECL)
-                    JS_ThrowSyntaxErrorVarRedeclaration(ctx, atom);
+                    ctx->ThrowSyntaxErrorVarRedeclaration(atom);
                 else
                 if (type == JS_THROW_VAR_UNINITIALIZED)
-                    JS_ThrowReferenceErrorUninitialized(ctx, atom);
+                    ctx->ThrowReferenceErrorUninitialized(atom);
                 else
                 if (type == JS_THROW_ERROR_DELETE_SUPER)
-                    JS_ThrowReferenceError(ctx, "unsupported reference to 'super'");
+                    ctx->ThrowReferenceError("unsupported reference to 'super'");
                 else
                 if (type == JS_THROW_ERROR_ITERATOR_THROW)
-                    JS_ThrowTypeError(ctx, "iterator does not have a throw method");
+                    ctx->ThrowTypeError("iterator does not have a throw method");
                 else
                 if (type == JS_THROW_ERROR_INVALID_LVALUE_CALL)
-                    JS_ThrowReferenceError(ctx, "invalid assignment left-hand side");
+                    ctx->ThrowReferenceError("invalid assignment left-hand side");
                 else
-                    JS_ThrowInternalError(ctx, "invalid throw var type %d", type);
+                    ctx->ThrowInternalError("invalid throw var type %d", type);
             }
             goto exception;
 
@@ -965,7 +965,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 if (unlikely(JS_IsUninitialized(val))) {
                     JSClosureVar *cv = &b->closure_var[idx];
                     if (cv->is_lexical) {
-                        JS_ThrowReferenceErrorUninitialized(ctx, cv->var_name);
+                        ctx->ThrowReferenceErrorUninitialized(cv->var_name);
                         goto exception;
                     } else {
                         sf->cur_pc = pc;
@@ -998,9 +998,9 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         if (opcode == OP_put_var_init)
                             goto put_var_ok;
                         if (JS_IsUninitialized(*var_ref->pvalue))
-                            JS_ThrowReferenceErrorUninitialized(ctx, cv->var_name);
+                            ctx->ThrowReferenceErrorUninitialized(cv->var_name);
                         else
-                            JS_ThrowTypeErrorReadOnly(ctx, JS_PROP_THROW, cv->var_name);
+                            ctx->ThrowTypeErrorReadOnly(JS_PROP_THROW, cv->var_name);
                         goto exception;
                     } else {
                         sf->cur_pc = pc;
@@ -1008,7 +1008,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         if (ret < 0)
                             goto exception;
                         if (ret == 0 && is_strict_mode(ctx)) {
-                            JS_ThrowReferenceErrorNotDefined(ctx, cv->var_name);
+                            ctx->ThrowReferenceErrorNotDefined(cv->var_name);
                             goto exception;
                         }
                         ret = JS_SetPropertyInternal(ctx, ctx->global_obj, cv->var_name, sp[-1],
@@ -1156,7 +1156,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 pc += 2;
                 val = *var_refs[idx]->pvalue;
                 if (unlikely(JS_IsUninitialized(val))) {
-                    JS_ThrowReferenceErrorUninitialized2(ctx, b, idx, TRUE);
+                    ctx->ThrowReferenceErrorUninitialized2(b, idx, TRUE);
                     goto exception;
                 }
                 sp[0] = JS_DupValue(ctx, val);
@@ -1169,7 +1169,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 idx = get_u16(pc);
                 pc += 2;
                 if (unlikely(JS_IsUninitialized(*var_refs[idx]->pvalue))) {
-                    JS_ThrowReferenceErrorUninitialized2(ctx, b, idx, TRUE);
+                    ctx->ThrowReferenceErrorUninitialized2(b, idx, TRUE);
                     goto exception;
                 }
                 set_value(ctx, var_refs[idx]->pvalue, sp[-1]);
@@ -1182,7 +1182,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 idx = get_u16(pc);
                 pc += 2;
                 if (unlikely(!JS_IsUninitialized(*var_refs[idx]->pvalue))) {
-                    JS_ThrowReferenceErrorUninitialized2(ctx, b, idx, TRUE);
+                    ctx->ThrowReferenceErrorUninitialized2(b, idx, TRUE);
                     goto exception;
                 }
                 set_value(ctx, var_refs[idx]->pvalue, sp[-1]);
@@ -1203,7 +1203,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 idx = get_u16(pc);
                 pc += 2;
                 if (unlikely(JS_IsUninitialized(var_buf[idx]))) {
-                    JS_ThrowReferenceErrorUninitialized2(ctx, b, idx, FALSE);
+                    ctx->ThrowReferenceErrorUninitialized2(b, idx, FALSE);
                     goto exception;
                 }
                 sp[0] = JS_DupValue(ctx, var_buf[idx]);
@@ -1216,7 +1216,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 idx = get_u16(pc);
                 pc += 2;
                 if (unlikely(JS_IsUninitialized(var_buf[idx]))) {
-                    JS_ThrowReferenceErrorUninitialized2(caller_ctx, b, idx, FALSE);
+                    caller_ctx->ThrowReferenceErrorUninitialized2(b, idx, FALSE);
                     goto exception;
                 }
                 sp[0] = JS_DupValue(ctx, var_buf[idx]);
@@ -1229,7 +1229,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 idx = get_u16(pc);
                 pc += 2;
                 if (unlikely(JS_IsUninitialized(var_buf[idx]))) {
-                    JS_ThrowReferenceErrorUninitialized2(ctx, b, idx, FALSE);
+                    ctx->ThrowReferenceErrorUninitialized2(b, idx, FALSE);
                     goto exception;
                 }
                 set_value(ctx, &var_buf[idx], sp[-1]);
@@ -1242,7 +1242,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 idx = get_u16(pc);
                 pc += 2;
                 if (unlikely(JS_IsUninitialized(var_buf[idx]))) {
-                    JS_ThrowReferenceErrorUninitialized2(ctx, b, idx, FALSE);
+                    ctx->ThrowReferenceErrorUninitialized2(b, idx, FALSE);
                     goto exception;
                 }
                 set_value(ctx, &var_buf[idx], JS_DupValue(ctx, sp[-1]));
@@ -1254,7 +1254,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 idx = get_u16(pc);
                 pc += 2;
                 if (unlikely(!JS_IsUninitialized(var_buf[idx]))) {
-                    JS_ThrowReferenceError(ctx, "'this' can be initialized only once");
+                    ctx->ThrowReferenceError("'this' can be initialized only once");
                     goto exception;
                 }
                 set_value(ctx, &var_buf[idx], sp[-1]);
@@ -1445,7 +1445,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 pos = op1.as_int();
                 if (unlikely(!b->pc_at((int)pos, &pc1))) {
                 ret_fail:
-                    JS_ThrowInternalError(ctx, "invalid ret value");
+                    ctx->ThrowInternalError("invalid ret value");
                     goto exception;
                 }
                 sp--;
@@ -1502,7 +1502,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             BREAK;
         CASE(OP_iterator_check_object):
             if (unlikely(!JS_IsObject(sp[-1]))) {
-                JS_ThrowTypeError(ctx, "iterator must return an object");
+                ctx->ThrowTypeError("iterator must return an object");
                 goto exception;
             }
             BREAK;
@@ -1530,7 +1530,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     JS_FreeValue(ctx, *--sp);
                 }
                 if (unlikely(sp == stack_buf)) {
-                    JS_ThrowInternalError(ctx, "nip_catch");
+                    ctx->ThrowInternalError("nip_catch");
                     JS_FreeValue(ctx, ret_val);
                     goto exception;
                 }
@@ -1563,7 +1563,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     sf->cur_pc = pc;
                     ret = JS_Call(ctx, method, val, 0, NULL);
                     if (JS_IsException(ret)) {
-                        JSValue new_error = JS_GetException(ctx);
+                        JSValue new_error = ctx->GetException();
                         if (!JS_IsUninitialized(error_state)) {
                             JSValue se;
                             se = js_new_suppressed_error(ctx, new_error,
@@ -1571,7 +1571,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                             JS_FreeValue(ctx, new_error);
                             JS_FreeValue(ctx, error_state);
                             if (JS_IsException(se)) {
-                                sp[-1] = JS_GetException(ctx);
+                                sp[-1] = ctx->GetException();
                             } else {
                                 sp[-1] = se;
                             }
@@ -1622,7 +1622,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     JS_FreeValue(ctx, new_error);
                     JS_FreeValue(ctx, error_state);
                     if (JS_IsException(se)) {
-                        sp[-1] = JS_GetException(ctx);
+                        sp[-1] = ctx->GetException();
                     } else {
                         sp[-1] = se;
                     }
@@ -1637,7 +1637,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue error_state = sp[-1];
                 sp--;
                 if (!JS_IsUninitialized(error_state)) {
-                    JS_Throw(ctx, error_state);
+                    ctx->Throw(error_state);
                     goto exception;
                 }
             }
@@ -2080,7 +2080,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     default:
                         /* must be tested before JS_ToPropertyKey */
                         if (unlikely(JS_IsUndefined(sp[-2]) || JS_IsNull(sp[-2]))) {
-                            JS_ThrowTypeError(ctx, "value has no property");
+                            ctx->ThrowTypeError("value has no property");
                             goto exception;
                         }
                         sf->cur_pc = pc;
@@ -2111,7 +2111,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 if (atom == JS_ATOM_NULL)
                     goto exception;
                 if (unlikely(JS_IsUndefined(sp[-2]))) {
-                    JS_ThrowReferenceErrorNotDefined(ctx, atom);
+                    ctx->ThrowReferenceErrorNotDefined(atom);
                     JS_FreeAtom(ctx, atom);
                     goto exception;
                 }
@@ -2122,7 +2122,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         goto exception;
                     }
                     if (is_strict_mode(ctx)) {
-                        JS_ThrowReferenceErrorNotDefined(ctx, atom);
+                        ctx->ThrowReferenceErrorNotDefined(atom);
                         JS_FreeAtom(ctx, atom);
                         goto exception;
                     } 
@@ -2218,7 +2218,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     goto exception;
                 if (unlikely(JS_IsUndefined(sp[-3]))) {
                     if (is_strict_mode(ctx)) {
-                        JS_ThrowReferenceErrorNotDefined(ctx, atom);
+                        ctx->ThrowReferenceErrorNotDefined(atom);
                         JS_FreeAtom(ctx, atom);
                         goto exception;
                     } else {
@@ -2232,7 +2232,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         goto exception;
                     }
                     if (is_strict_mode(ctx)) {
-                        JS_ThrowReferenceErrorNotDefined(ctx, atom);
+                        ctx->ThrowReferenceErrorNotDefined(atom);
                         JS_FreeAtom(ctx, atom);
                         goto exception;
                     }
@@ -2253,7 +2253,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSAtom atom;
                 sf->cur_pc = pc;
                 if ((sp[-3]).tag() != JS_TAG_OBJECT) {
-                    JS_ThrowTypeErrorNotAnObject(ctx);
+                    ctx->ThrowTypeErrorNotAnObject();
                     goto exception;
                 }
                 atom = JS_ValueToAtom(ctx, sp[-2]);
@@ -3138,7 +3138,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                             if (ret < 0)
                                 goto exception;
                             if (is_strict_mode(ctx)) {
-                                JS_ThrowReferenceErrorNotDefined(ctx, atom);
+                                ctx->ThrowReferenceErrorNotDefined(atom);
                                 goto exception;
                             } 
                             val = JS_UNDEFINED;
@@ -3156,7 +3156,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                             if (ret < 0)
                                 goto exception;
                             if (is_strict_mode(ctx)) {
-                                JS_ThrowReferenceErrorNotDefined(ctx, atom);
+                                ctx->ThrowReferenceErrorNotDefined(atom);
                                 goto exception;
                             } 
                         }
@@ -3237,7 +3237,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         sp[-1] = JS_NewInt32(ctx, (int32_t)d);
                     } else {
                         sf->cur_pc = pc;
-                        JS_ThrowTypeError(ctx, "i32 expected");
+                        ctx->ThrowTypeError("i32 expected");
                         goto exception;
                     }
                 }
@@ -3248,7 +3248,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 int tag = (sp[-1]).tag();
                 if (unlikely(tag != JS_TAG_INT && !JS_TAG_IS_FLOAT64(tag))) {
                     sf->cur_pc = pc;
-                    JS_ThrowTypeError(ctx, "f64 expected");
+                    ctx->ThrowTypeError("f64 expected");
                     goto exception;
                 }
             }
@@ -3314,7 +3314,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             BREAK;
         CASE(OP_invalid):
         DEFAULT:
-            JS_ThrowInternalError(ctx, "invalid opcode: pc=%u opcode=0x%02x",
+            ctx->ThrowInternalError("invalid opcode: pc=%u opcode=0x%02x",
                                   (int)(pc - b->byte_code_buf - 1), opcode);
             goto exception;
         }
@@ -3342,7 +3342,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     *sp++ = rt->current_exception;
                     rt->current_exception = JS_UNINITIALIZED;
                     if (!b->pc_at(pos, &pc)) {
-                        JS_ThrowInternalError(ctx, "invalid catch offset");
+                        ctx->ThrowInternalError("invalid catch offset");
                         goto exception;
                     }
                     goto restart;
@@ -3424,7 +3424,7 @@ JSContext *JS_GetFunctionRealm(JSContext *ctx, JSValueConst func_obj)
             if (!s)
                 return ctx;
             if (s->is_revoked) {
-                JS_ThrowTypeErrorRevokedProxy(ctx);
+                ctx->ThrowTypeErrorRevokedProxy();
                 return NULL;
             } else {
                 realm = JS_GetFunctionRealm(ctx, s->target);
@@ -3485,13 +3485,13 @@ static JSValue JS_CallConstructorInternal(JSContext *ctx,
         goto not_a_function;
     p = JS_VALUE_GET_OBJ(func_obj);
     if (unlikely(!p->is_constructor))
-        return JS_ThrowTypeErrorNotAConstructor(ctx, func_obj);
+        return ctx->ThrowTypeErrorNotAConstructor(func_obj);
     if (unlikely(p->class_id != JS_CLASS_BYTECODE_FUNCTION)) {
         JSClassCall *call_func;
         call_func = ctx->rt->class_array[p->class_id].call;
         if (!call_func) {
         not_a_function:
-            return JS_ThrowTypeError(ctx, "not a function");
+            return ctx->ThrowTypeError("not a function");
         }
         return call_func(ctx, func_obj, new_target, argc,
                          (JSValueConst *)argv, flags);

@@ -118,7 +118,7 @@ static int JS_ResizeAtomHash(JSRuntime *rt, int new_hash_size)
 
     assert((new_hash_size & (new_hash_size - 1)) == 0); /* power of two */
     new_hash_mask = new_hash_size - 1;
-    new_hash = (uint32_t *)rt->mallocz(js_array_size(new_hash_size, sizeof(rt->atom_hash[0])));
+    new_hash = (uint32_t *)rt->Mallocz(js_array_size(new_hash_size, sizeof(rt->atom_hash[0])));
     if (!new_hash)
         return -1;
     for(i = 0; i < rt->atom_hash_size; i++) {
@@ -133,7 +133,7 @@ static int JS_ResizeAtomHash(JSRuntime *rt, int new_hash_size)
             h = hash_next1;
         }
     }
-    rt->free(rt->atom_hash);
+    rt->Free(rt->atom_hash);
     rt->atom_hash = new_hash;
     rt->atom_hash_size = new_hash_size;
     rt->atom_count_resize = JS_ATOM_COUNT_RESIZE(new_hash_size);
@@ -214,7 +214,7 @@ static JSAtomKindEnum JS_AtomGetKind(JSContext *ctx, JSAtom v)
         else
             return JSAtomKindEnum::JS_ATOM_KIND_SYMBOL;
     default:
-        JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "JS_AtomGetKind: unhandled atom_type");
+        ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "JS_AtomGetKind: unhandled atom_type");
         return JSAtomKindEnum::JS_ATOM_KIND_STRING;
     }
 }
@@ -303,16 +303,16 @@ static JSAtom __JS_NewAtom(JSRuntime *rt, JSString *str, int atom_type)
         if (new_size > JS_ATOM_MAX)
             goto fail;
         /* XXX: should use realloc2 to use slack space */
-        new_array = (JSAtomStruct **)rt->realloc(rt->atom_array, js_array_size(new_size, sizeof(*new_array)));
+        new_array = (JSAtomStruct **)rt->Realloc(rt->atom_array, js_array_size(new_size, sizeof(*new_array)));
         if (!new_array)
             goto fail;
         /* Note: the atom 0 is not used */
         start = rt->atom_size;
         if (start == 0) {
             /* JS_ATOM_NULL entry */
-            p = (JSAtomStruct *)rt->mallocz(sizeof(JSAtomStruct));
+            p = (JSAtomStruct *)rt->Mallocz(sizeof(JSAtomStruct));
             if (!p) {
-                rt->free(new_array);
+                rt->Free(new_array);
                 goto fail;
             }
             js_rc(p)->ref_count = 1;  /* not refcounted */
@@ -342,7 +342,7 @@ static JSAtom __JS_NewAtom(JSRuntime *rt, JSString *str, int atom_type)
             p = str;
             p->atom_type = atom_type;
         } else {
-            p = (JSAtomStruct *)rt->malloc(js_flex_size(sizeof(JSString) + 1 - str->is_wide_char, str->len, str->is_wide_char ? 2 : 1));
+            p = (JSAtomStruct *)rt->Malloc(js_flex_size(sizeof(JSString) + 1 - str->is_wide_char, str->len, str->is_wide_char ? 2 : 1));
             if (unlikely(!p))
                 goto fail;
             js_rc(p)->ref_count = 1;
@@ -356,7 +356,7 @@ static JSAtom __JS_NewAtom(JSRuntime *rt, JSString *str, int atom_type)
             js_free_string(rt, str);
         }
     } else {
-        p = (JSAtomStruct *)rt->malloc(sizeof(JSAtomStruct)); /* empty wide string */
+        p = (JSAtomStruct *)rt->Malloc(sizeof(JSAtomStruct)); /* empty wide string */
         if (!p)
             return JS_ATOM_NULL;
         js_rc(p)->ref_count = 1;
@@ -479,7 +479,7 @@ static void JS_FreeAtomStruct(JSRuntime *rt, JSAtomStruct *p)
         /* live weak references are still present on this object: keep
            it */
     } else {
-        rt->free(p);
+        rt->Free(p);
     }
     rt->atom_count--;
     assert(rt->atom_count >= 0);
@@ -585,7 +585,7 @@ JSValue JS_NewSymbolInternal(JSContext *ctx, JSString *p, int atom_type)
     JSAtom atom;
     atom = __JS_NewAtom(rt, p, atom_type);
     if (atom == JS_ATOM_NULL)
-        return JS_ThrowOutOfMemory(ctx);
+        return ctx->ThrowOutOfMemory();
     return JS_MKPTR(JS_TAG_SYMBOL, rt->atom_array[atom]);
 }
 
@@ -868,14 +868,14 @@ static JSAtom js_atom_concat_str(JSContext *ctx, JSAtom name, const char *str1)
     if (!cstr)
         goto fail;
     len1 = strlen(str1);
-    cstr2 = (char *)ctx->malloc(len + len1 + 1);
+    cstr2 = (char *)ctx->Malloc(len + len1 + 1);
     if (!cstr2)
         goto fail;
     memcpy(cstr2, cstr, len);
     memcpy(cstr2 + len, str1, len1);
     cstr2[len + len1] = '\0';
     atom = JS_NewAtomLen(ctx, cstr2, len + len1);
-    ctx->free(cstr2);
+    ctx->Free(cstr2);
     JS_FreeCString(ctx, cstr);
     JS_FreeValue(ctx, str);
     return atom;

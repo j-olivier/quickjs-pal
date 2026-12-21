@@ -106,7 +106,7 @@ static void dump_byte_code(JSContext *ctx, int pass,
 {
     const JSOpCode *oi;
     int pos, pos_next, op, size, idx, addr, line, line1, in_source, line_num;
-    uint8_t *bits = ctx->mallocz_array(len, sizeof(*bits));
+    uint8_t *bits = ctx->MalloczArray(len, sizeof(*bits));
     BOOL use_short_opcodes = (b != NULL), dump_pc;
 
     if (b) {
@@ -374,7 +374,7 @@ static void dump_byte_code(JSContext *ctx, int pass,
             printf("\n");
         print_lines(source, line, INT32_MAX);
     }
-    ctx->free(bits);
+    ctx->Free(bits);
 }
 
 static __maybe_unused void dump_pc2line(JSContext *ctx, const uint8_t *buf, int len)

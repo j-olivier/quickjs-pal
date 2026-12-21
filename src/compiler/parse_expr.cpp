@@ -1218,9 +1218,9 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
 
     /* store the class source code in the constructor. */
     if (!fd->strip_source) {
-        ctx->free(ctor_fd->source);
+        ctx->Free(ctor_fd->source);
         ctor_fd->source_len = s->buf_ptr - class_start_ptr;
-        ctor_fd->source = ctx->strndup((const char *)class_start_ptr,
+        ctor_fd->source = ctx->Strndup((const char *)class_start_ptr,
                                      ctor_fd->source_len);
         if (!ctor_fd->source)
             goto fail;
@@ -1605,7 +1605,7 @@ static __exception int get_lvalue(JSParseState *s, int *popcode, int *pscope,
         case OP_call:
             break;
         default:
-            JS_ThrowFatalError(s->ctx, JS_FATAL_ERROR_INTERNAL, "get_lvalue: unhandled opcode");
+            s->ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "get_lvalue: unhandled opcode");
             return -1;
         }
     } else {
@@ -1667,7 +1667,7 @@ static void put_lvalue(JSParseState *s, int opcode, int scope,
             emit_op(s, OP_dup);
             break;
         default:
-            JS_ThrowFatalError(s->ctx, JS_FATAL_ERROR_INTERNAL, "put_lvalue: unhandled special (depth 0)");
+            s->ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "put_lvalue: unhandled special (depth 0)");
             return;
         }
         break;
@@ -1688,7 +1688,7 @@ static void put_lvalue(JSParseState *s, int opcode, int scope,
             emit_op(s, OP_swap);
             break;
         default:
-            JS_ThrowFatalError(s->ctx, JS_FATAL_ERROR_INTERNAL, "put_lvalue: unhandled special (depth 1)");
+            s->ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "put_lvalue: unhandled special (depth 1)");
             return;
         }
         break;
@@ -1715,7 +1715,7 @@ static void put_lvalue(JSParseState *s, int opcode, int scope,
             emit_op(s, OP_rot3l);
             break;
         default:
-            JS_ThrowFatalError(s->ctx, JS_FATAL_ERROR_INTERNAL, "put_lvalue: unhandled special (depth 2)");
+            s->ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "put_lvalue: unhandled special (depth 2)");
             return;
         }
         break;
@@ -1735,7 +1735,7 @@ static void put_lvalue(JSParseState *s, int opcode, int scope,
             emit_op(s, OP_rot4l);
             break;
         default:
-            JS_ThrowFatalError(s->ctx, JS_FATAL_ERROR_INTERNAL, "put_lvalue: unhandled special (depth 3)");
+            s->ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "put_lvalue: unhandled special (depth 3)");
             return;
         }
         break;
@@ -1771,7 +1771,7 @@ static void put_lvalue(JSParseState *s, int opcode, int scope,
     case OP_call:
         break;
     default:
-        JS_ThrowFatalError(s->ctx, JS_FATAL_ERROR_INTERNAL, "put_lvalue: unhandled opcode");
+        s->ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "put_lvalue: unhandled opcode");
         return;
     }
 }
@@ -1827,7 +1827,7 @@ static __exception int js_define_var(JSParseState *s, JSAtom name, int tok)
         var_def_type = JSVarDefEnum::JS_VAR_DEF_USING;
         break;
     default:
-        JS_ThrowFatalError(s->ctx, JS_FATAL_ERROR_INTERNAL, "js_define_var: unhandled tok");
+        s->ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_define_var: unhandled tok");
         return -1;
     }
     if (define_var(s, fd, name, var_def_type) < 0)
@@ -1971,7 +1971,7 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
             int prop_type;
             if (s->token.val == TOK_ELLIPSIS) {
                 if (!has_ellipsis) {
-                    JS_ThrowInternalError(s->ctx, "unexpected ellipsis token");
+                    s->ctx->ThrowInternalError("unexpected ellipsis token");
                     return -1;
                 }
                 if (next_token(s))
@@ -2122,7 +2122,7 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                             emit_op(s, OP_rot5l);
                             break;
                         default:
-                            JS_ThrowFatalError(s->ctx, JS_FATAL_ERROR_INTERNAL, "js_parse_destructuring_element: unhandled depth_lvalue (computed prop)");
+                            s->ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_parse_destructuring_element: unhandled depth_lvalue (computed prop)");
                             goto prop_error;
                         }
                     } else {
@@ -2142,7 +2142,7 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                             emit_op(s, OP_rot4l);
                             break;
                         default:
-                            JS_ThrowFatalError(s->ctx, JS_FATAL_ERROR_INTERNAL, "js_parse_destructuring_element: unhandled depth_lvalue");
+                            s->ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_parse_destructuring_element: unhandled depth_lvalue");
                             goto prop_error;
                         }
                     }
@@ -3230,7 +3230,7 @@ static __exception int js_parse_unary(JSParseState *s, int parse_flags)
             emit_op(s, OP_undefined);
             break;
         default:
-            JS_ThrowFatalError(s->ctx, JS_FATAL_ERROR_INTERNAL, "js_parse_unary: unhandled op");
+            s->ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_parse_unary: unhandled op");
             return -1;
         }
         parse_flags = 0;
@@ -3317,7 +3317,7 @@ static __exception int js_parse_unary(JSParseState *s, int parse_flags)
                postifx exponential, ES7 specifies that -2**2 is a
                syntax error. */
             if (parse_flags & PF_POW_FORBIDDEN) {
-                JS_ThrowSyntaxError(s->ctx, "unparenthesized unary expression can't appear on the left-hand side of '**'");
+                s->ctx->ThrowSyntaxError("unparenthesized unary expression can't appear on the left-hand side of '**'");
                 return -1;
             }
             op_token_ptr = s->token.ptr;
@@ -3485,7 +3485,7 @@ static __exception int js_parse_expr_binary(JSParseState *s, int level,
             }
             break;
         default:
-            JS_ThrowFatalError(s->ctx, JS_FATAL_ERROR_INTERNAL, "js_parse_expr_binary: unhandled level");
+            s->ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_parse_expr_binary: unhandled level");
             return -1;
         }
         if (next_token(s))
@@ -3860,7 +3860,7 @@ static __exception int js_parse_assign_expr2(JSParseState *s, int parse_flags)
             emit_op(s, OP_insert4);
             break;
         default:
-            JS_ThrowFatalError(s->ctx, JS_FATAL_ERROR_INTERNAL, "js_parse_assign_expr2: unhandled depth_lvalue");
+            s->ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_parse_assign_expr2: unhandled depth_lvalue");
             return -1;
         }
 

@@ -27,7 +27,7 @@ static void js_trigger_gc(JSRuntime *rt, size_t size)
     }
 }
 
-void *JSRuntime::malloc(size_t size)
+void *JSRuntime::Malloc(size_t size)
 {
     JSRuntime *rt = this;
     if (unlikely(size > JS_MALLOC_MAX_SIZE))
@@ -35,13 +35,13 @@ void *JSRuntime::malloc(size_t size)
     return __js_malloc(&rt->malloc_ctx, size);
 }
 
-void JSRuntime::free(void *ptr)
+void JSRuntime::Free(void *ptr)
 {
     JSRuntime *rt = this;
     __js_free(&rt->malloc_ctx, ptr);
 }
 
-void *JSRuntime::realloc(void *ptr, size_t size)
+void *JSRuntime::Realloc(void *ptr, size_t size)
 {
     JSRuntime *rt = this;
     if (unlikely(size > JS_MALLOC_MAX_SIZE))
@@ -49,43 +49,43 @@ void *JSRuntime::realloc(void *ptr, size_t size)
     return __js_realloc(&rt->malloc_ctx, ptr, size);
 }
 
-size_t JSRuntime::usable_size(const void *ptr)
+size_t JSRuntime::UsableSize(const void *ptr)
 {
     JSRuntime *rt = this;
     return __js_malloc_usable_size(&rt->malloc_ctx, (const char *)ptr);
 }
 
-void *JSRuntime::mallocz(size_t size)
+void *JSRuntime::Mallocz(size_t size)
 {
     JSRuntime *rt = this;
     void *ptr;
-    ptr = rt->malloc(size);
+    ptr = rt->Malloc(size);
     if (unlikely(!ptr))
         return NULL;
     return memset(ptr, 0, size);
 }
 
 /* Throw out of memory in case of error */
-void *JSContext::malloc(size_t size)
+void *JSContext::Malloc(size_t size)
 {
     JSContext *ctx = this;
     void *ptr;
-    ptr = ctx->rt->malloc(size);
+    ptr = ctx->rt->Malloc(size);
     if (unlikely(!ptr)) {
-        JS_ThrowOutOfMemory(ctx);
+        ctx->ThrowOutOfMemory();
         return NULL;
     }
     return ptr;
 }
 
 /* Throw out of memory in case of error */
-void *JSContext::mallocz(size_t size)
+void *JSContext::Mallocz(size_t size)
 {
     JSContext *ctx = this;
     void *ptr;
-    ptr = ctx->rt->mallocz(size);
+    ptr = ctx->rt->Mallocz(size);
     if (unlikely(!ptr)) {
-        JS_ThrowOutOfMemory(ctx);
+        ctx->ThrowOutOfMemory();
         return NULL;
     }
     return ptr;
@@ -93,16 +93,16 @@ void *JSContext::mallocz(size_t size)
 
 /* Allocate 'nmemb * elem_size' bytes. Throw out of memory in case of
    error */
-void *JSContext::malloc_array(size_t nmemb, size_t elem_size)
+void *JSContext::MallocArray(size_t nmemb, size_t elem_size)
 {
     JSContext *ctx = this;
     void *ptr;
     if (elem_size != 0 && nmemb >= ((SIZE_MAX - 4096) / elem_size))
         goto fail;
-    ptr = ctx->rt->malloc(nmemb * elem_size);
+    ptr = ctx->rt->Malloc(nmemb * elem_size);
     if (unlikely(!ptr)) {
     fail:
-        JS_ThrowOutOfMemory(ctx);
+        ctx->ThrowOutOfMemory();
         return NULL;
     }
     return ptr;
@@ -110,42 +110,42 @@ void *JSContext::malloc_array(size_t nmemb, size_t elem_size)
 
 /* Allocate 'nmemb * elem_size' bytes. Throw out of memory in case of
    error */
-void *JSContext::mallocz_array(size_t nmemb, size_t elem_size)
+void *JSContext::MalloczArray(size_t nmemb, size_t elem_size)
 {
     JSContext *ctx = this;
     void *ptr;
     if (elem_size != 0 && nmemb >= ((SIZE_MAX - 4096) / elem_size))
         goto fail;
-    ptr = ctx->rt->mallocz(nmemb * elem_size);
+    ptr = ctx->rt->Mallocz(nmemb * elem_size);
     if (unlikely(!ptr)) {
     fail:
-        JS_ThrowOutOfMemory(ctx);
+        ctx->ThrowOutOfMemory();
         return NULL;
     }
     return ptr;
 }
 
-void JSContext::free(void *ptr)
+void JSContext::Free(void *ptr)
 {
     JSContext *ctx = this;
-    ctx->rt->free(ptr);
+    ctx->rt->Free(ptr);
 }
 
 /* Throw out of memory in case of error */
-void *JSContext::realloc(void *ptr, size_t size)
+void *JSContext::Realloc(void *ptr, size_t size)
 {
     JSContext *ctx = this;
     void *ret;
-    ret = ctx->rt->realloc(ptr, size);
+    ret = ctx->rt->Realloc(ptr, size);
     if (unlikely(!ret && size != 0)) {
-        JS_ThrowOutOfMemory(ctx);
+        ctx->ThrowOutOfMemory();
         return NULL;
     }
     return ret;
 }
 
 /* store extra allocated number of elements in *pslack if successful */
-void *JSContext::realloc_array(void *ptr, size_t nmemb, size_t elem_size, size_t *pslack)
+void *JSContext::ReallocArray(void *ptr, size_t nmemb, size_t elem_size, size_t *pslack)
 {
     JSContext *ctx = this;
     void *ret;
@@ -153,37 +153,37 @@ void *JSContext::realloc_array(void *ptr, size_t nmemb, size_t elem_size, size_t
     if (elem_size != 0 && nmemb >= ((SIZE_MAX - 4096) / elem_size))
         goto fail;
     size = nmemb * elem_size;
-    ret = ctx->rt->realloc(ptr, size);
+    ret = ctx->rt->Realloc(ptr, size);
     if (unlikely(!ret && size != 0)) {
     fail:
-        JS_ThrowOutOfMemory(ctx);
+        ctx->ThrowOutOfMemory();
         return NULL;
     }
     if (pslack) {
-        size_t new_size = ctx->rt->usable_size(ret);
+        size_t new_size = ctx->rt->UsableSize(ret);
         *pslack = (new_size > size) ? (new_size - size) / elem_size : 0;
     }
     return ret;
 }
 
-void *JSContext::realloc2(void *ptr, size_t size, size_t *pslack)
+void *JSContext::Realloc2(void *ptr, size_t size, size_t *pslack)
 {
     JSContext *ctx = this;
-    return ctx->realloc_array(ptr, size, 1, pslack);
+    return ctx->ReallocArray(ptr, size, 1, pslack);
 }
 
-size_t JSContext::usable_size(const void *ptr)
+size_t JSContext::UsableSize(const void *ptr)
 {
     JSContext *ctx = this;
-    return ctx->rt->usable_size(ptr);
+    return ctx->rt->UsableSize(ptr);
 }
 
 /* Throw out of memory exception in case of error */
-char *JSContext::strndup(const char *s, size_t n)
+char *JSContext::Strndup(const char *s, size_t n)
 {
     JSContext *ctx = this;
     char *ptr;
-    ptr = (char *)ctx->malloc(n + 1);
+    ptr = (char *)ctx->Malloc(n + 1);
     if (ptr) {
         memcpy(ptr, s, n);
         ptr[n] = '\0';
@@ -191,26 +191,26 @@ char *JSContext::strndup(const char *s, size_t n)
     return ptr;
 }
 
-char *JSContext::strdup(const char *str)
+char *JSContext::Strdup(const char *str)
 {
     JSContext *ctx = this;
-    return ctx->strndup(str, strlen(str));
+    return ctx->Strndup(str, strlen(str));
 }
 
 /* public allocation API (src/quickjs.h) */
-void *js_malloc_rt(JSRuntime *rt, size_t size) { return rt->malloc(size); }
-void js_free_rt(JSRuntime *rt, void *ptr) { rt->free(ptr); }
-void *js_realloc_rt(JSRuntime *rt, void *ptr, size_t size) { return rt->realloc(ptr, size); }
-size_t js_malloc_usable_size_rt(JSRuntime *rt, const void *ptr) { return rt->usable_size(ptr); }
-void *js_mallocz_rt(JSRuntime *rt, size_t size) { return rt->mallocz(size); }
-void *js_malloc(JSContext *ctx, size_t size) { return ctx->malloc(size); }
-void js_free(JSContext *ctx, void *ptr) { ctx->free(ptr); }
-void *js_realloc(JSContext *ctx, void *ptr, size_t size) { return ctx->realloc(ptr, size); }
-size_t js_malloc_usable_size(JSContext *ctx, const void *ptr) { return ctx->usable_size(ptr); }
-void *js_realloc2(JSContext *ctx, void *ptr, size_t size, size_t *pslack) { return ctx->realloc2(ptr, size, pslack); }
-void *js_mallocz(JSContext *ctx, size_t size) { return ctx->mallocz(size); }
-char *js_strdup(JSContext *ctx, const char *str) { return ctx->strdup(str); }
-char *js_strndup(JSContext *ctx, const char *s, size_t n) { return ctx->strndup(s, n); }
+void *js_malloc_rt(JSRuntime *rt, size_t size) { return rt->Malloc(size); }
+void js_free_rt(JSRuntime *rt, void *ptr) { rt->Free(ptr); }
+void *js_realloc_rt(JSRuntime *rt, void *ptr, size_t size) { return rt->Realloc(ptr, size); }
+size_t js_malloc_usable_size_rt(JSRuntime *rt, const void *ptr) { return rt->UsableSize(ptr); }
+void *js_mallocz_rt(JSRuntime *rt, size_t size) { return rt->Mallocz(size); }
+void *js_malloc(JSContext *ctx, size_t size) { return ctx->Malloc(size); }
+void js_free(JSContext *ctx, void *ptr) { ctx->Free(ptr); }
+void *js_realloc(JSContext *ctx, void *ptr, size_t size) { return ctx->Realloc(ptr, size); }
+size_t js_malloc_usable_size(JSContext *ctx, const void *ptr) { return ctx->UsableSize(ptr); }
+void *js_realloc2(JSContext *ctx, void *ptr, size_t size, size_t *pslack) { return ctx->Realloc2(ptr, size, pslack); }
+void *js_mallocz(JSContext *ctx, size_t size) { return ctx->Mallocz(size); }
+char *js_strdup(JSContext *ctx, const char *str) { return ctx->Strdup(str); }
+char *js_strndup(JSContext *ctx, const char *s, size_t n) { return ctx->Strndup(s, n); }
 
 no_inline int __js_expand_array_realloc(JSContext *ctx, void **parray,
                                                int elem_size, int *psize, int req_size, int min_size)
@@ -222,10 +222,10 @@ no_inline int __js_expand_array_realloc(JSContext *ctx, void **parray,
     new_size = max_uint32(max_uint32(req_size, min_size),
                           size + (size / 2));
     if (new_size > INT32_MAX) {
-        JS_ThrowOutOfMemory(ctx);
+        ctx->ThrowOutOfMemory();
         return -1;
     }
-    new_array = ctx->realloc_array(*parray, new_size, elem_size, &slack);
+    new_array = ctx->ReallocArray(*parray, new_size, elem_size, &slack);
     if (!new_array)
         return -1;
     new_size += slack;
@@ -244,17 +244,17 @@ no_inline int __js_expand_array_static_realloc(JSContext *ctx, void **parray,
     size = *psize;
     new_size = max_uint32(req_size, size + (size / 2));
     if (new_size > INT32_MAX) {
-        JS_ThrowOutOfMemory(ctx);
+        ctx->ThrowOutOfMemory();
         return -1;
     }
     array = *parray;
     if (array == static_array) {
-        new_array = ctx->realloc_array(NULL, new_size, elem_size, &slack);
+        new_array = ctx->ReallocArray(NULL, new_size, elem_size, &slack);
         if (!new_array)
             return -1;
         memcpy(new_array, static_array, size * elem_size);
     } else {
-        new_array = ctx->realloc_array(array, new_size, elem_size, &slack);
+        new_array = ctx->ReallocArray(array, new_size, elem_size, &slack);
         if (!new_array)
             return -1;
     }
@@ -280,7 +280,7 @@ static void *js_realloc_bytecode_rt(void *opaque, void *ptr, size_t size)
            avoid some overflows. */
         return NULL;
     } else {
-        return rt->realloc(ptr, size);
+        return rt->Realloc(ptr, size);
     }
 }
 
@@ -635,9 +635,9 @@ int JS_EnqueueJob2(JSContext *ctx, JSJobFunc *job_func,
     int i;
 
     if (no_exception)
-        e = (JSJobEntry *)ctx->rt->malloc(sizeof(*e) + argc * sizeof(JSValue));
+        e = (JSJobEntry *)ctx->rt->Malloc(sizeof(*e) + argc * sizeof(JSValue));
     else
-        e = (JSJobEntry *)ctx->malloc(sizeof(*e) + argc * sizeof(JSValue));
+        e = (JSJobEntry *)ctx->Malloc(sizeof(*e) + argc * sizeof(JSValue));
     if (!e)
         return -1;
     e->realm = JS_DupContext(ctx);
@@ -692,7 +692,7 @@ int JS_ExecutePendingJob(JSRuntime *rt, JSContext **pctx)
     else
         ret = 1;
     JS_FreeValue(ctx, res);
-    ctx->free(e);
+    ctx->Free(e);
     if (pctx) {
         if (js_rc(ctx)->ref_count > 1)
             *pctx = ctx;
@@ -718,7 +718,7 @@ static inline JSAtomStruct *atom_set_free(uint32_t v)
 static JSString *js_alloc_string_rt(JSRuntime *rt, int max_len, int is_wide_char)
 {
     JSString *str;
-    str = (JSString *)rt->malloc(js_flex_size(sizeof(JSString) + 1 - is_wide_char, max_len, is_wide_char ? 2 : 1));
+    str = (JSString *)rt->Malloc(js_flex_size(sizeof(JSString) + 1 - is_wide_char, max_len, is_wide_char ? 2 : 1));
     if (unlikely(!str))
         return NULL;
     js_rc(str)->ref_count = 1;
@@ -738,7 +738,7 @@ JSString *js_alloc_string(JSContext *ctx, int max_len, int is_wide_char)
     JSString *p;
     p = js_alloc_string_rt(ctx->rt, max_len, is_wide_char);
     if (unlikely(!p)) {
-        JS_ThrowOutOfMemory(ctx);
+        ctx->ThrowOutOfMemory();
         return NULL;
     }
     return p;
@@ -754,7 +754,7 @@ static inline void js_free_string(JSRuntime *rt, JSString *str)
 #ifdef DUMP_LEAKS
             list_del(&str->link);
 #endif
-            rt->free(str);
+            rt->Free(str);
         }
     }
 }
@@ -777,7 +777,7 @@ void JS_FreeRuntime(JSRuntime *rt)
         for(i = 0; i < e->argc; i++)
             JS_FreeValueRT(rt, e->argv[i]);
         JS_FreeContext(e->realm);
-        rt->free(e);
+        rt->Free(e);
     }
     init_list_head(&rt->job_list);
     js_atomics_free_waiters(rt);
@@ -835,7 +835,7 @@ void JS_FreeRuntime(JSRuntime *rt)
             JS_FreeAtomRT(rt, cl->class_name);
         }
     }
-    rt->free(rt->class_array);
+    rt->Free(rt->class_array);
 
 #ifdef DUMP_LEAKS
     /* only the atoms defined in JS_InitAtoms() should be left */
@@ -902,14 +902,14 @@ void JS_FreeRuntime(JSRuntime *rt)
 #ifdef DUMP_LEAKS
             list_del(&p->link);
 #endif
-            rt->free(p);
+            rt->Free(p);
         }
     }
-    rt->free(rt->atom_array);
-    rt->free(rt->atom_hash);
-    rt->free(rt->shape_hash);
+    rt->Free(rt->atom_array);
+    rt->Free(rt->atom_hash);
+    rt->Free(rt->shape_hash);
     if (rt->call_stack_buf_owned)
-        rt->free(rt->call_stack_buf);
+        rt->Free(rt->call_stack_buf);
 #ifdef DUMP_LEAKS
     if (!list_empty(&rt->string_list)) {
         if (rt->rt_info) {
@@ -933,7 +933,7 @@ void JS_FreeRuntime(JSRuntime *rt)
                 printf("\n");
             }
             list_del(&str->link);
-            rt->free(str);
+            rt->Free(str);
         }
         if (rt->rt_info)
             printf("\n");
@@ -961,15 +961,15 @@ JSContext *JS_NewContextRaw(JSRuntime *rt)
     JSContext *ctx;
     int i;
 
-    ctx = (JSContext *)rt->mallocz(sizeof(JSContext));
+    ctx = (JSContext *)rt->Mallocz(sizeof(JSContext));
     if (!ctx)
         return NULL;
     js_rc(ctx)->ref_count = 1;
     add_gc_object(rt, &ctx->header, JS_GC_OBJ_TYPE_JS_CONTEXT);
 
-    ctx->class_proto = (JSValue *)rt->malloc(js_array_size(rt->class_count, sizeof(ctx->class_proto[0])));
+    ctx->class_proto = (JSValue *)rt->Malloc(js_array_size(rt->class_count, sizeof(ctx->class_proto[0])));
     if (!ctx->class_proto) {
-        rt->free(ctx);
+        rt->Free(ctx);
         return NULL;
     }
     ctx->rt = rt;
@@ -1177,7 +1177,7 @@ void JS_FreeContext(JSContext *ctx)
     for(i = 0; i < rt->class_count; i++) {
         JS_FreeValue(ctx, ctx->class_proto[i]);
     }
-    rt->free(ctx->class_proto);
+    rt->Free(ctx->class_proto);
     JS_FreeValue(ctx, ctx->iterator_ctor);
     JS_FreeValue(ctx, ctx->async_iterator_proto);
     JS_FreeValue(ctx, ctx->promise_ctor);
@@ -1194,7 +1194,7 @@ void JS_FreeContext(JSContext *ctx)
 
     list_del(&ctx->link);
     remove_gc_object(&ctx->header);
-    ctx->rt->free(ctx);
+    ctx->rt->Free(ctx);
 }
 
 JSRuntime *JS_GetRuntime(JSContext *ctx)
@@ -1226,11 +1226,11 @@ void JS_UpdateStackTop(JSRuntime *rt)
 void JS_SetRuntimeStack(JSRuntime *rt, void *buf, size_t size)
 {
     if (rt->call_stack_buf_owned)
-        rt->free(rt->call_stack_buf);
+        rt->Free(rt->call_stack_buf);
     if (!buf) {
         if (size == 0)
             size = JS_DEFAULT_VM_STACK_SIZE;
-        buf = rt->malloc(size);
+        buf = rt->Malloc(size);
         if (!buf) {
             rt->call_stack_buf = NULL;
             rt->call_stack_top = NULL;

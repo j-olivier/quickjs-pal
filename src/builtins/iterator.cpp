@@ -17,7 +17,7 @@ void js_iterator_wrap_finalizer(JSRuntime *rt, JSValue val)
     if (it) {
         JS_FreeValueRT(rt, it->wrapped_iter);
         JS_FreeValueRT(rt, it->wrapped_next);
-        rt->free(it);
+        rt->Free(it);
     }
 }
 
@@ -74,7 +74,7 @@ JSValue js_iterator_constructor_getset(JSContext *ctx,
 
     if (argc > 0) { // if setter
         if (!JS_IsObject(argv[0]))
-            return JS_ThrowTypeErrorNotAnObject(ctx);
+            return ctx->ThrowTypeErrorNotAnObject();
         ret = JS_DefinePropertyValueC(ctx, this_val, JS_ATOM_constructor,
                                       argv[0],
                                       JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
@@ -92,11 +92,11 @@ JSValue js_iterator_constructor(JSContext *ctx, JSValueConst new_target,
     JSObject *p;
 
     if (JS_TAG_OBJECT != new_target.tag())
-        return JS_ThrowTypeError(ctx, "constructor requires 'new'");
+        return ctx->ThrowTypeError("constructor requires 'new'");
     p = JS_VALUE_GET_OBJ(new_target);
     if (p->class_id == JS_CLASS_C_FUNCTION &&
         p->u.cfunc.c_function.generic == js_iterator_constructor) {
-        return JS_ThrowTypeError(ctx, "abstract class not constructable");
+        return ctx->ThrowTypeError("abstract class not constructable");
     }
     return JS_CreateFromConstructor(ctx, new_target, JS_CLASS_ITERATOR);
 }
@@ -112,7 +112,7 @@ void js_iterator_concat_finalizer(JSRuntime *rt, JSValue val)
         JS_FreeValueRT(rt, it->next);
         for (uint32_t i = it->index; i < it->count; i++)
             JS_FreeValueRT(rt, it->values[i]);
-        rt->free(it);
+        rt->Free(it);
     }
 }
 
@@ -143,7 +143,7 @@ static JSValue js_iterator_concat_next(JSContext *ctx, JSValueConst this_val,
     if (!it)
         return JS_EXCEPTION;
     if (it->running)
-        return JS_ThrowTypeError(ctx, "already running");
+        return ctx->ThrowTypeError("already running");
     
     if (magic == GEN_MAGIC_RETURN) {
         ret = JS_UNDEFINED;
@@ -233,7 +233,7 @@ static JSValue js_iterator_concat(JSContext *ctx, JSValueConst this_val,
     JSIteratorConcatData *it;
     JSValue obj, method;
 
-    it = (JSIteratorConcatData *)ctx->malloc(js_flex_size(sizeof(*it), 2 * (size_t)argc, sizeof(it->values[0])));
+    it = (JSIteratorConcatData *)ctx->Malloc(js_flex_size(sizeof(*it), 2 * (size_t)argc, sizeof(it->values[0])));
     if (!it)
         return JS_EXCEPTION;
     it->running = FALSE;
@@ -244,14 +244,14 @@ static JSValue js_iterator_concat(JSContext *ctx, JSValueConst this_val,
     for (int i = 0; i < argc; i++) {
         JSValueConst obj = argv[i];
         if (!JS_IsObject(obj)) {
-            JS_ThrowTypeErrorNotAnObject(ctx);
+            ctx->ThrowTypeErrorNotAnObject();
             goto fail;
         }
         method = JS_GetProperty(ctx, obj, JS_ATOM_Symbol_iterator);
         if (JS_IsException(method))
             goto fail;
         if (!JS_IsFunction(ctx, method)) {
-            JS_ThrowTypeError(ctx, "not a function");
+            ctx->ThrowTypeError("not a function");
             JS_FreeValue(ctx, method);
             goto fail;
         }
@@ -266,7 +266,7 @@ static JSValue js_iterator_concat(JSContext *ctx, JSValueConst this_val,
 fail:
     for (uint32_t i = 0; i < it->count; i++)
         JS_FreeValue(ctx, it->values[i]);
-    ctx->free(it);
+    ctx->Free(it);
     return JS_EXCEPTION;
 }
 
@@ -280,7 +280,7 @@ static JSValue js_get_iterator_flattenable(JSContext *ctx, JSValueConst obj,
     *pnext = JS_UNDEFINED;
     if (!JS_IsObject(obj)) {
         if (!allow_string || !JS_IsString(obj)) {
-            return JS_ThrowTypeErrorNotAnObject(ctx);
+            return ctx->ThrowTypeErrorNotAnObject();
         }
     }
     method = JS_GetProperty(ctx, obj, JS_ATOM_Symbol_iterator);
@@ -329,7 +329,7 @@ static JSValue js_iterator_from(JSContext *ctx, JSValueConst this_val,
     wrapper = JS_NewObjectClass(ctx, JS_CLASS_ITERATOR_WRAP);
     if (JS_IsException(wrapper))
         goto fail;
-    it = (JSIteratorWrapData *)ctx->malloc(sizeof(*it));
+    it = (JSIteratorWrapData *)ctx->Malloc(sizeof(*it));
     if (!it)
         goto fail;
     it->wrapped_iter = iter;
@@ -379,12 +379,12 @@ void js_iterator_zip_finalizer(JSRuntime *rt, JSValue val)
         if (it->keys)
             JS_FreeAtomRT(rt, it->keys[i]);
     }
-    rt->free(it->iters);
-    rt->free(it->nexts);
-    rt->free(it->padding);
-    rt->free(it->keys);
-    rt->free(it->state);
-    rt->free(it);
+    rt->Free(it->iters);
+    rt->Free(it->nexts);
+    rt->Free(it->padding);
+    rt->Free(it->keys);
+    rt->Free(it->state);
+    rt->Free(it);
 }
 
 void js_iterator_zip_mark(JSRuntime *rt, JSValueConst val,
@@ -447,7 +447,7 @@ static JSValue js_iterator_zip_next(JSContext *ctx, JSValueConst this_val,
     if (!it)
         return JS_EXCEPTION;
     if (it->running)
-        return JS_ThrowTypeError(ctx, "cannot invoke a running iterator");
+        return ctx->ThrowTypeError("cannot invoke a running iterator");
     if (it->done) {
         *pdone = TRUE;
         return JS_UNDEFINED;
@@ -476,7 +476,7 @@ static JSValue js_iterator_zip_next(JSContext *ctx, JSValueConst this_val,
     }
 
     while (TRUE) {
-        results = (JSValue *)ctx->malloc_array(it->count, sizeof(*results));
+        results = (JSValue *)ctx->MallocArray(it->count, sizeof(*results));
         if (!results) {
             ret = JS_EXCEPTION;
             goto fail;
@@ -511,8 +511,7 @@ static JSValue js_iterator_zip_next(JSContext *ctx, JSValueConst this_val,
             }
             if (it->mode == ZIP_MODE_STRICT) {
                 if (i != 0) {
-                    JS_ThrowTypeError(ctx,
-                                       "iterators have different lengths");
+                    ctx->ThrowTypeError("iterators have different lengths");
                     ret = JS_EXCEPTION;
                     goto fail;
                 }
@@ -527,8 +526,7 @@ static JSValue js_iterator_zip_next(JSContext *ctx, JSValueConst this_val,
                     if (done) {
                         it->state[k] = ZIP_CLOSED;
                     } else {
-                        JS_ThrowTypeError(ctx,
-                                           "iterators have different lengths");
+                        ctx->ThrowTypeError("iterators have different lengths");
                         ret = JS_EXCEPTION;
                         goto fail;
                     }
@@ -585,12 +583,12 @@ static JSValue js_iterator_zip_next(JSContext *ctx, JSValueConst this_val,
         if (JS_IsException(output)) {
             for (i = 0; i < it->count; i++)
                 JS_FreeValue(ctx, results[i]);
-            ctx->free(results);
+            ctx->Free(results);
             results = NULL;
             ret = JS_EXCEPTION;
             goto fail;
         }
-        ctx->free(results);
+        ctx->Free(results);
         results = NULL;
         /* Yield: the caller creates the iterator result */
         it->started = TRUE;
@@ -600,7 +598,7 @@ static JSValue js_iterator_zip_next(JSContext *ctx, JSValueConst this_val,
     free_results:
         for (i = 0; i < it->count; i++)
             JS_FreeValue(ctx, results[i]);
-        ctx->free(results);
+        ctx->Free(results);
         results = NULL;
         if (JS_IsException(ret))
             goto fail;
@@ -613,7 +611,7 @@ static JSValue js_iterator_zip_next(JSContext *ctx, JSValueConst this_val,
     if (results) {
         for (i = 0; i < it->count; i++)
             JS_FreeValue(ctx, results[i]);
-        ctx->free(results);
+        ctx->Free(results);
     }
     ret = JS_EXCEPTION;
  done:
@@ -642,10 +640,10 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
     uint32_t plen = 0;
     
     if (!JS_IsObject(iterables))
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
     /* GetOptionsObject */
     if (!JS_IsUndefined(options) && !JS_IsObject(options))
-        return JS_ThrowTypeError(ctx, "options must be an object");
+        return ctx->ThrowTypeError("options must be an object");
 
     /* mode */
     if (!JS_IsUndefined(options)) {
@@ -668,12 +666,12 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
             mode = ZIP_MODE_STRICT;
         } else {
             JS_FreeCString(ctx, str);
-            return JS_ThrowTypeError(ctx, "invalid mode");
+            return ctx->ThrowTypeError("invalid mode");
         }
         JS_FreeCString(ctx, str);
     } else {
         JS_FreeValue(ctx, mode_val);
-        return JS_ThrowTypeError(ctx, "invalid mode");
+        return ctx->ThrowTypeError("invalid mode");
     }
 
     /* padding option */
@@ -683,7 +681,7 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
             return JS_EXCEPTION;
         if (!JS_IsUndefined(paddingOption) && !JS_IsObject(paddingOption)) {
             JS_FreeValue(ctx, paddingOption);
-            return JS_ThrowTypeError(ctx, "padding must be an object");
+            return ctx->ThrowTypeError("padding must be an object");
         }
     }
 
@@ -717,15 +715,15 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
             }
             if (count == cap) {
                 newcap = cap ? cap + (cap / 2) : 4;
-                tab = (JSValue *)ctx->realloc_array(iters, newcap, sizeof(*tab), NULL);
+                tab = (JSValue *)ctx->ReallocArray(iters, newcap, sizeof(*tab), NULL);
                 if (!tab)
                     goto fail_iters;
                 iters = tab;
-                tab = (JSValue *)ctx->realloc_array(nexts, newcap, sizeof(*tab), NULL);
+                tab = (JSValue *)ctx->ReallocArray(nexts, newcap, sizeof(*tab), NULL);
                 if (!tab)
                     goto fail_iters;
                 nexts = tab;
-                st = (uint8_t *)ctx->realloc(state, newcap);
+                st = (uint8_t *)ctx->Realloc(state, newcap);
                 if (!st)
                     goto fail_iters;
                 state = st;
@@ -775,19 +773,19 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
             }
             if (count == cap) {
                 newcap = cap ? cap * 2 : 4;
-                tab = (JSValue *)ctx->realloc_array(iters, newcap, sizeof(*tab), NULL);
+                tab = (JSValue *)ctx->ReallocArray(iters, newcap, sizeof(*tab), NULL);
                 if (!tab)
                     goto fail_iters;
                 iters = tab;
-                tab = (JSValue *)ctx->realloc_array(nexts, newcap, sizeof(*tab), NULL);
+                tab = (JSValue *)ctx->ReallocArray(nexts, newcap, sizeof(*tab), NULL);
                 if (!tab)
                     goto fail_iters;
                 nexts = tab;
-                atab = (JSAtom *)ctx->realloc_array(keys, newcap, sizeof(*atab), NULL);
+                atab = (JSAtom *)ctx->ReallocArray(keys, newcap, sizeof(*atab), NULL);
                 if (!atab)
                     goto fail_iters;
                 keys = atab;
-                st = (uint8_t *)ctx->realloc(state, newcap);
+                st = (uint8_t *)ctx->Realloc(state, newcap);
                 if (!st)
                     goto fail_iters;
                 state = st;
@@ -806,7 +804,7 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
     }
 
     /* padding values */
-    padding = (JSValue *)ctx->malloc_array(count + 1, sizeof(*padding));
+    padding = (JSValue *)ctx->MallocArray(count + 1, sizeof(*padding));
     if (!padding)
         goto fail_iters;
     for (i = 0; i <= count; i++)
@@ -852,7 +850,7 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
     obj = JS_NewObjectClass(ctx, JS_CLASS_ITERATOR_ZIP);
     if (JS_IsException(obj))
         goto fail_iters;
-    it = (JSIteratorZipData *)ctx->malloc(sizeof(*it));
+    it = (JSIteratorZipData *)ctx->Malloc(sizeof(*it));
     if (!it) {
         JS_FreeValue(ctx, obj);
         goto fail_iters;
@@ -895,15 +893,15 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
         if (keys)
             JS_FreeAtom(ctx, keys[i]);
     }
-    ctx->free(iters);
-    ctx->free(nexts);
+    ctx->Free(iters);
+    ctx->Free(nexts);
     if (padding) {
         for (i = 0; i < pad_count; i++)
             JS_FreeValue(ctx, padding[i]);
-        ctx->free(padding);
+        ctx->Free(padding);
     }
-    ctx->free(keys);
-    ctx->free(state);
+    ctx->Free(keys);
+    ctx->Free(state);
     JS_FreePropertyEnum(ctx, ptab, plen);
     JS_FreeValue(ctx, inputIter);
     JS_FreeValue(ctx, inputNext);
@@ -923,7 +921,7 @@ static JSValue js_create_iterator_helper(JSContext *ctx, JSValueConst this_val,
     BOOL allow_partial;
 
     if (!JS_IsObject(this_val))
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
     func = JS_UNDEFINED;
     count = 0;
     allow_partial = FALSE;
@@ -943,11 +941,11 @@ static JSValue js_create_iterator_helper(JSContext *ctx, JSValueConst this_val,
             if (JS_IsNumber(argv[0]) && JS_ToFloat64(ctx, &d, argv[0]))
                 goto fail;
             if (!isfinite(d) || trunc(d) != d) {
-                JS_ThrowTypeError(ctx, "%s is not an integral number", name);
+                ctx->ThrowTypeError("%s is not an integral number", name);
                 goto fail;
             }
             if (d < 1 || d > UINT32_MAX) {
-                JS_ThrowRangeError(ctx, "%s out of range", name);
+                ctx->ThrowRangeError("%s out of range", name);
                 goto fail;
             }
             count = (int64_t)d;
@@ -963,7 +961,7 @@ static JSValue js_create_iterator_helper(JSContext *ctx, JSValueConst this_val,
                     JS_FreeCString(ctx, str);
                 }
                 if (!ok) {
-                    JS_ThrowTypeError(ctx, "bad undersized option");
+                    ctx->ThrowTypeError("bad undersized option");
                     goto fail;
                 }
             }
@@ -997,7 +995,7 @@ static JSValue js_create_iterator_helper(JSContext *ctx, JSValueConst this_val,
         }
         break;
     default:
-        JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_create_iterator_helper: unhandled magic");
+        ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_create_iterator_helper: unhandled magic");
         goto fail;
     }
 
@@ -1009,7 +1007,7 @@ static JSValue js_create_iterator_helper(JSContext *ctx, JSValueConst this_val,
         JS_FreeValue(ctx, method);
         goto fail;
     }
-    it = (JSIteratorHelperData *)ctx->malloc(sizeof(*it));
+    it = (JSIteratorHelperData *)ctx->Malloc(sizeof(*it));
     if (!it) {
         JS_FreeValue(ctx, obj);
         JS_FreeValue(ctx, method);
@@ -1031,7 +1029,7 @@ static JSValue js_create_iterator_helper(JSContext *ctx, JSValueConst this_val,
     JS_SetOpaque(obj, it);
     return obj;
 range_error:
-    JS_ThrowRangeError(ctx, "must be positive");
+    ctx->ThrowRangeError("must be positive");
 fail:
     JS_IteratorClose(ctx, this_val, TRUE);
     return JS_EXCEPTION;
@@ -1046,7 +1044,7 @@ static JSValue js_iterator_proto_func(JSContext *ctx, JSValueConst this_val,
     int done;
 
     if (!JS_IsObject(this_val))
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
     func = JS_UNDEFINED;
     method = JS_UNDEFINED;
     
@@ -1177,7 +1175,7 @@ static JSValue js_iterator_proto_func(JSContext *ctx, JSValueConst this_val,
         }
         break;
     default:
-        JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_iterator_proto_func: unhandled magic");
+        ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_iterator_proto_func: unhandled magic");
         goto fail;
     }
 
@@ -1201,7 +1199,7 @@ static JSValue js_iterator_proto_includes(JSContext *ctx, JSValueConst this_val,
     int done;
 
     if (!JS_IsObject(this_val))
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
 
     // skippedElements is deliberately not coerced: anything that isn't an
     // integral Number (or +/-Infinity) is a TypeError, and the underlying
@@ -1209,16 +1207,16 @@ static JSValue js_iterator_proto_includes(JSContext *ctx, JSValueConst this_val,
     to_skip = 0;
     if (argc > 1 && !JS_IsUndefined(argv[1])) {
         if (!JS_IsNumber(argv[1])) {
-            JS_ThrowTypeError(ctx, "not a number");
+            ctx->ThrowTypeError("not a number");
             goto fail;
         }
         JS_ToFloat64(ctx, &d, argv[1]); // cannot fail
         if (isnan(d) || (isfinite(d) && trunc(d) != d)) {
-            JS_ThrowTypeError(ctx, "not an integral number");
+            ctx->ThrowTypeError("not an integral number");
             goto fail;
         }
         if (d < 0 || (isfinite(d) && d > MAX_SAFE_INTEGER)) {
-            JS_ThrowRangeError(ctx, "must be positive");
+            ctx->ThrowRangeError("must be positive");
             goto fail;
         }
         // +Infinity means "skip everything"; use MAX_SAFE_INTEGER
@@ -1266,7 +1264,7 @@ static JSValue js_iterator_proto_reduce(JSContext *ctx, JSValueConst this_val,
     int done;
 
     if (!JS_IsObject(this_val))
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
     acc = JS_UNDEFINED;
     func = JS_UNDEFINED;
     method = JS_UNDEFINED;
@@ -1284,7 +1282,7 @@ static JSValue js_iterator_proto_reduce(JSContext *ctx, JSValueConst this_val,
         if (JS_IsException(acc))
             goto exception_no_close;
         if (done) {
-            JS_ThrowTypeError(ctx, "empty iterator");
+            ctx->ThrowTypeError("empty iterator");
             goto exception_no_close;
         }
         idx = 1;
@@ -1331,7 +1329,7 @@ static JSValue js_iterator_proto_toArray(JSContext *ctx, JSValueConst this_val,
 
     result = JS_UNDEFINED;
     if (!JS_IsObject(this_val))
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
     method = JS_GetProperty(ctx, this_val, JS_ATOM_next);
     if (JS_IsException(method))
         return JS_EXCEPTION;
@@ -1368,7 +1366,7 @@ static JSValue js_iterator_proto_join(JSContext *ctx, JSValueConst this_val,
     int c, done;
 
     if (!JS_IsObject(this_val))
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
     c = ',';    /* default separator */
     if (!JS_IsUndefined(argv[0])) {
         sep = JS_ToString(ctx, argv[0]);
@@ -1450,7 +1448,7 @@ JSValue js_async_iterator_proto_dispose(JSContext *ctx,
 
     method = JS_GetProperty(ctx, this_val, JS_ATOM_return);
     if (JS_IsException(method)) {
-        JSValue exc = JS_GetException(ctx);
+        JSValue exc = ctx->GetException();
         JSValue p = js_promise_resolve(ctx, ctx->promise_ctor, 1, vc(&exc), 1);
         JS_FreeValue(ctx, exc);
         return p;
@@ -1460,7 +1458,7 @@ JSValue js_async_iterator_proto_dispose(JSContext *ctx,
     }
     ret = JS_CallFree(ctx, method, this_val, 0, NULL);
     if (JS_IsException(ret)) {
-        JSValue exc = JS_GetException(ctx);
+        JSValue exc = ctx->GetException();
         JSValue p = js_promise_resolve(ctx, ctx->promise_ctor, 1, vc(&exc), 1);
         JS_FreeValue(ctx, exc);
         return p;
@@ -1493,9 +1491,9 @@ static JSValue js_iterator_proto_set_toStringTag(JSContext *ctx, JSValueConst th
     int res;
 
     if (!JS_IsObject(this_val))
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
     if (js_same_value(ctx, this_val, ctx->class_proto[JS_CLASS_ITERATOR]))
-        return JS_ThrowTypeError(ctx, "Cannot assign to read only property");
+        return ctx->ThrowTypeError("Cannot assign to read only property");
     res = JS_GetOwnProperty(ctx, NULL, this_val, JS_ATOM_Symbol_toStringTag);
     if (res < 0)
         return JS_EXCEPTION;
@@ -1523,8 +1521,8 @@ void js_iterator_helper_finalizer(JSRuntime *rt, JSValue val)
         JS_FreeValueRT(rt, it->inner_next);
         while (it->buf_count > 0)
             JS_FreeValueRT(rt, it->buf[--it->buf_count]);
-        rt->free(it->buf);
-        rt->free(it);
+        rt->Free(it->buf);
+        rt->Free(it);
     }
 }
 
@@ -1554,7 +1552,7 @@ static JSValue js_iterator_helper_next(JSContext *ctx, JSValueConst this_val,
     *pdone = FALSE;
 
     if (this_val.tag() != JS_TAG_OBJECT)
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
     if (JS_VALUE_GET_OBJ(this_val)->class_id == JS_CLASS_ITERATOR_ZIP)
         return js_iterator_zip_next(ctx, this_val, argc, argv, pdone, magic);
     if (JS_VALUE_GET_OBJ(this_val)->class_id == JS_CLASS_ITERATOR_CONCAT)
@@ -1564,7 +1562,7 @@ static JSValue js_iterator_helper_next(JSContext *ctx, JSValueConst this_val,
     if (!it)
         return JS_EXCEPTION;
     if (it->executing)
-        return JS_ThrowTypeError(ctx, "cannot invoke a running iterator");
+        return ctx->ThrowTypeError("cannot invoke a running iterator");
     if (it->done) {
         *pdone = TRUE;
         return JS_UNDEFINED;
@@ -1803,7 +1801,7 @@ static JSValue js_iterator_helper_next(JSContext *ctx, JSValueConst this_val,
         }
         break;
     default:
-        JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_iterator_helper_next: unhandled magic");
+        ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_iterator_helper_next: unhandled magic");
         goto fail;
     }
 
@@ -1813,7 +1811,7 @@ static JSValue js_iterator_helper_next(JSContext *ctx, JSValueConst this_val,
     if (it->done && it->buf) {
         while (it->buf_count > 0)
             JS_FreeValue(ctx, it->buf[--it->buf_count]);
-        ctx->free(it->buf);
+        ctx->Free(it->buf);
         it->buf = NULL;
         it->buf_size = 0;
     }

@@ -41,6 +41,8 @@
 
 #include "util/cutils.h"
 #include "libc/libc.h"
+#define JS_HOST_BUILD
+#include "internal.h"
 
 typedef struct {
     char *name;
@@ -279,7 +281,7 @@ JSModuleDef *jsc_module_loader(JSContext *ctx,
 
         buf = js_load_file(ctx, &buf_len, module_name);
         if (!buf) {
-            JS_ThrowReferenceError(ctx, "could not load module filename '%s'",
+            ctx->ThrowReferenceError("could not load module filename '%s'",
                                    module_name);
             return NULL;
         }
@@ -312,7 +314,7 @@ JSModuleDef *jsc_module_loader(JSContext *ctx,
             val = JS_NewUint8ArrayCopy2(ctx, (uint8_t *)buf, buf_len, TRUE);
             break;
         default:
-            val = JS_ThrowInternalError(ctx, "unhandled import type");
+            val = ctx->ThrowInternalError("unhandled import type");
             break;
         }
         js_free(ctx, buf);

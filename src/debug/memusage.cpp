@@ -400,15 +400,15 @@ void JS_DumpMemoryUsage(JSPal *fp, const JSMemoryUsage *s, JSRuntime *rt)
         int i, usage_size_ok = 0;
         for(i = 0; i < countof(object_types); i++) {
             unsigned int size = object_types[i].size;
-            void *p = rt->malloc(size);
+            void *p = rt->Malloc(size);
             if (p) {
-                unsigned int size1 = rt->usable_size(p);
+                unsigned int size1 = rt->UsableSize(p);
                 if (size1 >= size) {
                     usage_size_ok = 1;
                     fprintf(fp, "  %3u + %-2u  %s\n",
                             size, size1 - size, object_types[i].name);
                 }
-                rt->free(p);
+                rt->Free(p);
             }
         }
         if (!usage_size_ok) {

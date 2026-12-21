@@ -8,7 +8,7 @@
 #include <math.h>
 #include <assert.h>
 
-#include "quickjs.h"
+#include "internal.h"
 #include "util/cutils.h"
 #include "temporal_private.h"
 
@@ -88,11 +88,11 @@ static int to_integer_if_integral(JSContext *ctx, JSValueConst val, int64_t *pre
     if (JS_ToFloat64(ctx, &d, val))
         return -1;
     if (!isfinite(d) || floor(d) != d) {
-        JS_ThrowRangeError(ctx, "value must be an integer");
+        ctx->ThrowRangeError("value must be an integer");
         return -1;
     }
     if (d >= 0x1p63 || d < -0x1p63) {
-        JS_ThrowRangeError(ctx, "value out of range");
+        ctx->ThrowRangeError("value out of range");
         return -1;
     }
     *pres = (int64_t)d;
@@ -109,11 +109,11 @@ static int to_integer_if_integral128(JSContext *ctx, JSValueConst val, js_int128
     if (JS_ToFloat64(ctx, &d, val))
         return -1;
     if (!isfinite(d) || floor(d) != d) {
-        JS_ThrowRangeError(ctx, "value must be an integer");
+        ctx->ThrowRangeError("value must be an integer");
         return -1;
     }
     if (d >= 0x1p127 || d < -0x1p127) {
-        JS_ThrowRangeError(ctx, "value out of range");
+        ctx->ThrowRangeError("value out of range");
         return -1;
     }
     *pres = (js_int128_t)d;
@@ -331,7 +331,7 @@ int js_parse_duration_string(JSContext *ctx, const char *str, JSDurationData *ou
         p++;
     }
     if (*p != 'P' && *p != 'p') {
-        JS_ThrowRangeError(ctx, "invalid duration string");
+        ctx->ThrowRangeError("invalid duration string");
         return -1;
     }
     p++;
@@ -342,7 +342,7 @@ int js_parse_duration_string(JSContext *ctx, const char *str, JSDurationData *ou
         int num_len;
         if (*p == 'T' || *p == 't') {
             if (has_t) {
-                JS_ThrowRangeError(ctx, "invalid duration string");
+                ctx->ThrowRangeError("invalid duration string");
                 return -1;
             }
             has_t = 1;
@@ -351,7 +351,7 @@ int js_parse_duration_string(JSContext *ctx, const char *str, JSDurationData *ou
             continue;
         }
         if (*p < '0' || *p > '9') {
-            JS_ThrowRangeError(ctx, "invalid duration string");
+            ctx->ThrowRangeError("invalid duration string");
             return -1;
         }
         /* Copy number to buffer, replacing comma with dot for strtod */
@@ -364,12 +364,12 @@ int js_parse_duration_string(JSContext *ctx, const char *str, JSDurationData *ou
             p++;
         }
         if (num_len >= (int)(sizeof(num_buf) - 1)) {
-            JS_ThrowRangeError(ctx, "invalid duration string");
+            ctx->ThrowRangeError("invalid duration string");
             return -1;
         }
         /* Reject trailing decimal point (e.g. "2.") or leading decimal (".1") */
         if (num_buf[0] == '.' || (num_len > 0 && num_buf[num_len - 1] == '.')) {
-            JS_ThrowRangeError(ctx, "invalid duration string");
+            ctx->ThrowRangeError("invalid duration string");
             return -1;
         }
         /* Reject multiple decimal points */
@@ -379,19 +379,19 @@ int js_parse_duration_string(JSContext *ctx, const char *str, JSDurationData *ou
                 if (num_buf[i] == '.')
                     dot_count++;
             if (dot_count > 1) {
-                JS_ThrowRangeError(ctx, "invalid duration string");
+                ctx->ThrowRangeError("invalid duration string");
                 return -1;
             }
         }
         num_buf[num_len] = '\0';
         num = strtod(num_buf, &end);
         if (end == num_buf || !isfinite(num)) {
-            JS_ThrowRangeError(ctx, "invalid duration string");
+            ctx->ThrowRangeError("invalid duration string");
             return -1;
         }
         c = *p;
         if (!c) {
-            JS_ThrowRangeError(ctx, "invalid duration string");
+            ctx->ThrowRangeError("invalid duration string");
             return -1;
         }
         has_value = 1;
@@ -421,7 +421,7 @@ int js_parse_duration_string(JSContext *ctx, const char *str, JSDurationData *ou
                         char int_buf[32];
                         int64_t int_sec;
                         if (frac_digits > 9) {
-                            JS_ThrowRangeError(ctx, "invalid duration string");
+                            ctx->ThrowRangeError("invalid duration string");
                             return -1;
                         }
                         /* Parse integer part separately to avoid double rounding */
@@ -431,7 +431,7 @@ int js_parse_duration_string(JSContext *ctx, const char *str, JSDurationData *ou
                         int_buf[dot_pos] = '\0';
                         int_sec = strtoll(int_buf, NULL, 10);
                         if (int_sec > DURATION_MAX_SECONDS || int_sec < -DURATION_MAX_SECONDS) {
-                            JS_ThrowRangeError(ctx, "duration out of range");
+                            ctx->ThrowRangeError("duration out of range");
                             return -1;
                         }
                         seconds += (double)int_sec;
@@ -453,7 +453,7 @@ int js_parse_duration_string(JSContext *ctx, const char *str, JSDurationData *ou
                     } else {
                         int64_t int_sec = strtoll(num_buf, NULL, 10);
                         if (int_sec > DURATION_MAX_SECONDS || int_sec < -DURATION_MAX_SECONDS) {
-                            JS_ThrowRangeError(ctx, "duration out of range");
+                            ctx->ThrowRangeError("duration out of range");
                             return -1;
                         }
                         seconds += (double)int_sec;
@@ -461,58 +461,58 @@ int js_parse_duration_string(JSContext *ctx, const char *str, JSDurationData *ou
                 }
                 break;
             default:
-                JS_ThrowRangeError(ctx, "invalid duration string");
+                ctx->ThrowRangeError("invalid duration string");
                 return -1;
             }
         } else {
             switch (c) {
             case 'Y': case 'y':
                 if (floor(num) != num) {
-                    JS_ThrowRangeError(ctx, "invalid duration string");
+                    ctx->ThrowRangeError("invalid duration string");
                     return -1;
                 }
                 out->years = (int64_t)num;
                 break;
             case 'M': case 'm':
                 if (floor(num) != num) {
-                    JS_ThrowRangeError(ctx, "invalid duration string");
+                    ctx->ThrowRangeError("invalid duration string");
                     return -1;
                 }
                 out->months = (int64_t)num;
                 break;
             case 'W': case 'w':
                 if (floor(num) != num) {
-                    JS_ThrowRangeError(ctx, "invalid duration string");
+                    ctx->ThrowRangeError("invalid duration string");
                     return -1;
                 }
                 out->weeks = (int64_t)num;
                 break;
             case 'D': case 'd':
                 if (floor(num) != num) {
-                    JS_ThrowRangeError(ctx, "invalid duration string");
+                    ctx->ThrowRangeError("invalid duration string");
                     return -1;
                 }
                 out->days = (int64_t)num;
                 break;
             default:
-                JS_ThrowRangeError(ctx, "invalid duration string");
+                ctx->ThrowRangeError("invalid duration string");
                 return -1;
             }
         }
         p++;
     }
     if (!has_value) {
-        JS_ThrowRangeError(ctx, "invalid duration string");
+        ctx->ThrowRangeError("invalid duration string");
         return -1;
     }
     if (*p) {
-        JS_ThrowRangeError(ctx, "invalid duration string");
+        ctx->ThrowRangeError("invalid duration string");
         return -1;
     }
     /* If a unit is fractional, no lower time unit may be present */
     if ((frac_hours && (has_minutes || has_seconds)) ||
         (frac_minutes && has_seconds)) {
-        JS_ThrowRangeError(ctx, "invalid duration string");
+        ctx->ThrowRangeError("invalid duration string");
         return -1;
     }
     /* Distribute fractional time units */
@@ -603,11 +603,11 @@ int js_to_temporal_duration(JSContext *ctx, JSValueConst item, JSDurationData *o
         out->microseconds.int128_value = tmp_microseconds;
         out->nanoseconds.int128_value = tmp_nanoseconds;
         if (!has_any) {
-            JS_ThrowTypeError(ctx, "no duration properties found");
+            ctx->ThrowTypeError("no duration properties found");
             return -1;
         }
         if (duration_has_mixed_signs(out)) {
-            JS_ThrowRangeError(ctx, "mixed-sign duration not allowed");
+            ctx->ThrowRangeError("mixed-sign duration not allowed");
             return -1;
         }
         return 0;
@@ -620,7 +620,7 @@ int js_to_temporal_duration(JSContext *ctx, JSValueConst item, JSDurationData *o
         JS_FreeCString(ctx, str);
         return ret;
     }
-    JS_ThrowTypeError(ctx, "cannot convert argument to Temporal.Duration");
+    ctx->ThrowTypeError("cannot convert argument to Temporal.Duration");
     return -1;
 }
 
@@ -653,9 +653,9 @@ static JSValue js_duration_constructor(JSContext *ctx, JSValueConst new_target,
     d.microseconds.int128_value = tmp_microseconds;
     d.nanoseconds.int128_value = tmp_nanoseconds;
     if (duration_has_mixed_signs(&d))
-        return JS_ThrowRangeError(ctx, "duration out of range");
+        return ctx->ThrowRangeError("duration out of range");
     if (duration_is_out_of_range(&d))
-        return JS_ThrowRangeError(ctx, "duration out of range");
+        return ctx->ThrowRangeError("duration out of range");
     return js_create_duration2(ctx, new_target, &d);
 }
 
@@ -673,9 +673,9 @@ static JSValue js_duration_from(JSContext *ctx, JSValueConst this_val,
         if (js_to_temporal_duration(ctx, val, &d) < 0)
             return JS_EXCEPTION;
         if (duration_has_mixed_signs(&d))
-            return JS_ThrowRangeError(ctx, "duration out of range");
+            return ctx->ThrowRangeError("duration out of range");
         if (duration_is_out_of_range(&d))
-            return JS_ThrowRangeError(ctx, "duration out of range");
+            return ctx->ThrowRangeError("duration out of range");
         return js_create_duration(ctx, &d);
     }
     if (JS_IsString(val)) {
@@ -688,12 +688,12 @@ static JSValue js_duration_from(JSContext *ctx, JSValueConst this_val,
         if (ret < 0)
             return JS_EXCEPTION;
         if (duration_has_mixed_signs(&d))
-            return JS_ThrowRangeError(ctx, "duration out of range");
+            return ctx->ThrowRangeError("duration out of range");
         if (duration_is_out_of_range(&d))
-            return JS_ThrowRangeError(ctx, "duration out of range");
+            return ctx->ThrowRangeError("duration out of range");
         return js_create_duration(ctx, &d);
     }
-    return JS_ThrowTypeError(ctx, "unsupported argument type for Temporal.Duration.from");
+    return ctx->ThrowTypeError("unsupported argument type for Temporal.Duration.from");
 }
 
 #define DURATION_GETTER(name) \
@@ -819,7 +819,7 @@ static JSValue js_duration_with(JSContext *ctx, JSValueConst this_val,
     tmp_nanoseconds = d.nanoseconds.int128_value;
     val = argv[0];
     if (!JS_IsObject(val))
-        return JS_ThrowTypeError(ctx, "with argument must be an object");
+        return ctx->ThrowTypeError("with argument must be an object");
     {
         int ret;
         /* Read in alphabetical order per spec */
@@ -857,11 +857,11 @@ static JSValue js_duration_with(JSContext *ctx, JSValueConst this_val,
     d.microseconds.int128_value = tmp_microseconds;
     d.nanoseconds.int128_value = tmp_nanoseconds;
     if (!has_any)
-        return JS_ThrowTypeError(ctx, "no duration properties found");
+        return ctx->ThrowTypeError("no duration properties found");
     if (duration_has_mixed_signs(&d))
-        return JS_ThrowRangeError(ctx, "duration out of range");
+        return ctx->ThrowRangeError("duration out of range");
     if (duration_is_out_of_range(&d))
-        return JS_ThrowRangeError(ctx, "duration out of range");
+        return ctx->ThrowRangeError("duration out of range");
     return js_create_duration(ctx, &d);
 }
 
@@ -974,18 +974,18 @@ static JSValue js_duration_add_subtract(JSContext *ctx, JSValueConst this_val,
     if (js_to_temporal_duration(ctx, argv[0], &d) < 0)
         return JS_EXCEPTION;
     if (s->years != 0 || s->months != 0 || s->weeks != 0 || d.years != 0 || d.months != 0 || d.weeks != 0)
-        return JS_ThrowRangeError(ctx, "duration contains calendar units");
+        return ctx->ThrowRangeError("duration contains calendar units");
     {
         TIUnit largestUnit = ti_larger_of_two_units(duration_get_largest_unit(s), duration_get_largest_unit(&d));
         js_int128_t total1 = duration_to_total_ns(s);
         js_int128_t total2 = duration_to_total_ns(&d);
         js_int128_t sum = total1 + sign * total2;
         if (duration_from_total_ns(sum, largestUnit, &result) < 0)
-            return JS_ThrowRangeError(ctx, "duration out of range");
+            return ctx->ThrowRangeError("duration out of range");
     }
     duration_round_fields_to_float64(&result);
     if (duration_is_out_of_range(&result))
-        return JS_ThrowRangeError(ctx, "duration out of range");
+        return ctx->ThrowRangeError("duration out of range");
     return js_create_duration(ctx, &result);
 }
 
@@ -1023,9 +1023,9 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
     duration_round_fields_to_float64(&d1);
     duration_round_fields_to_float64(&d2);
     if (duration_is_out_of_range(&d1))
-        return JS_ThrowRangeError(ctx, "duration out of range");
+        return ctx->ThrowRangeError("duration out of range");
     if (duration_is_out_of_range(&d2))
-        return JS_ThrowRangeError(ctx, "duration out of range");
+        return ctx->ThrowRangeError("duration out of range");
     /* Validate options object (spec step 3: GetOptionsObject) */
     if (ti_validate_options_object(ctx, argc >= 3 ? argv[2] : JS_UNDEFINED) < 0)
         return JS_EXCEPTION;
@@ -1079,7 +1079,7 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
     if (d1.years != 0 || d1.months != 0 || d1.weeks != 0 ||
         d2.years != 0 || d2.months != 0 || d2.weeks != 0) {
         if (JS_IsUndefined(relativeTo))
-            return JS_ThrowRangeError(ctx, "relativeTo is required");
+            return ctx->ThrowRangeError("relativeTo is required");
     }
     /* If relativeTo is ISO PlainDate/PlainDateTime, use actual calendar
        arithmetic instead of approximate total nanoseconds. */
@@ -1103,11 +1103,11 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
                 d1.hours, d1.minutes, d1.seconds, d1.milliseconds, us_val, ns_val,
                 &y1, &m1, &d1d, &h1, &min1, &s1, &ms1, &us1, &ns1) < 0) {
                 JS_FreeValue(ctx, relativeTo);
-                return JS_ThrowRangeError(ctx, "duration out of range");
+                return ctx->ThrowRangeError("duration out of range");
             }
             if (!ti_is_date_within_iso_limits(y1, m1, d1d)) {
                 JS_FreeValue(ctx, relativeTo);
-                return JS_ThrowRangeError(ctx, "duration out of range");
+                return ctx->ThrowRangeError("duration out of range");
             }
             us_val = d2.microseconds.int128_value;
             ns_val = d2.nanoseconds.int128_value;
@@ -1117,11 +1117,11 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
                 d2.hours, d2.minutes, d2.seconds, d2.milliseconds, us_val, ns_val,
                 &y2, &m2, &d2d, &h2, &min2, &s2, &ms2, &us2, &ns2) < 0) {
                 JS_FreeValue(ctx, relativeTo);
-                return JS_ThrowRangeError(ctx, "duration out of range");
+                return ctx->ThrowRangeError("duration out of range");
             }
             if (!ti_is_date_within_iso_limits(y2, m2, d2d)) {
                 JS_FreeValue(ctx, relativeTo);
-                return JS_ThrowRangeError(ctx, "duration out of range");
+                return ctx->ThrowRangeError("duration out of range");
             }
             {
                 int64_t sec1 = pdt_to_ordinal_days(y1, m1, d1d) * 86400LL + h1 * 3600LL + min1 * 60LL + s1;
@@ -1151,11 +1151,11 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
                 d1.hours, d1.minutes, d1.seconds, d1.milliseconds, us_val, ns_val,
                 &y1, &m1, &d1d, &h1, &min1, &s1, &ms1, &us1, &ns1) < 0) {
                 JS_FreeValue(ctx, relativeTo);
-                return JS_ThrowRangeError(ctx, "duration out of range");
+                return ctx->ThrowRangeError("duration out of range");
             }
             if (!ti_is_date_within_iso_limits(y1, m1, d1d)) {
                 JS_FreeValue(ctx, relativeTo);
-                return JS_ThrowRangeError(ctx, "duration out of range");
+                return ctx->ThrowRangeError("duration out of range");
             }
             us_val = d2.microseconds.int128_value;
             ns_val = d2.nanoseconds.int128_value;
@@ -1166,11 +1166,11 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
                 d2.hours, d2.minutes, d2.seconds, d2.milliseconds, us_val, ns_val,
                 &y2, &m2, &d2d, &h2, &min2, &s2, &ms2, &us2, &ns2) < 0) {
                 JS_FreeValue(ctx, relativeTo);
-                return JS_ThrowRangeError(ctx, "duration out of range");
+                return ctx->ThrowRangeError("duration out of range");
             }
             if (!ti_is_date_within_iso_limits(y2, m2, d2d)) {
                 JS_FreeValue(ctx, relativeTo);
-                return JS_ThrowRangeError(ctx, "duration out of range");
+                return ctx->ThrowRangeError("duration out of range");
             }
             {
                 int64_t sec1 = pdt_to_ordinal_days(y1, m1, d1d) * 86400LL + h1 * 3600LL + min1 * 60LL + s1;
@@ -1546,11 +1546,11 @@ static JSValue ti_to_temporal_relative_to_string(JSContext *ctx, const char *str
     TISODateTimeParseResult r;
     memset(&r, 0, sizeof(r));
     if (ti_parse_iso_datetime_string(ctx, str, &r, TI_PARSE_DEFAULT) < 0)
-        return JS_ThrowRangeError(ctx, "invalid relativeTo string");
+        return ctx->ThrowRangeError("invalid relativeTo string");
     if (!r.has_date)
-        return JS_ThrowRangeError(ctx, "invalid relativeTo string");
+        return ctx->ThrowRangeError("invalid relativeTo string");
     if (r.has_utc && !r.has_tz_annotation)
-        return JS_ThrowRangeError(ctx, "invalid relativeTo string");
+        return ctx->ThrowRangeError("invalid relativeTo string");
 
     if (r.has_tz_annotation) {
         /* ZonedDateTime: call ZonedDateTime.from directly for proper
@@ -1563,7 +1563,7 @@ static JSValue ti_to_temporal_relative_to_string(JSContext *ctx, const char *str
         /* GetTemporalRelativeToOption returns PlainDate for all strings
            without time zone, discarding any time component. */
         if (r.has_calendar && r.calendar != CAL_ISO8601)
-            return JS_ThrowRangeError(ctx, "invalid calendar ID");
+            return ctx->ThrowRangeError("invalid calendar ID");
         return js_create_plaindate(ctx, r.year, r.month, r.day);
     }
 }
@@ -1697,10 +1697,10 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
     int use_iso = 0;
 
     if (JS_IsUndefined(argv[0]))
-        return JS_ThrowTypeError(ctx, "total requires a unit argument");
+        return ctx->ThrowTypeError("total requires a unit argument");
 
     if (!JS_IsString(argv[0]) && !JS_IsObject(argv[0]))
-        return JS_ThrowTypeError(ctx, "total requires a unit argument");
+        return ctx->ThrowTypeError("total requires a unit argument");
 
     s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
     if (!s)
@@ -1714,7 +1714,7 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
         unit_enum = ti_string_to_unit(unit_str, strlen(unit_str));
         JS_FreeCString(ctx, unit_str);
         if (unit_enum == TI_UNIT_INVALID)
-            return JS_ThrowRangeError(ctx, "invalid unit");
+            return ctx->ThrowRangeError("invalid unit");
     } else {
         /* Object argument: read relativeTo first, then unit */
         JSValue options = JS_ToObject(ctx, argv[0]);
@@ -1730,7 +1730,7 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
             if (!JS_IsString(relativeTo_val) && !JS_IsObject(relativeTo_val)) {
                 JS_FreeValue(ctx, options);
                 JS_FreeValue(ctx, relativeTo_val);
-                return JS_ThrowTypeError(ctx, "invalid relativeTo");
+                return ctx->ThrowTypeError("invalid relativeTo");
             }
             has_relativeTo = 1;
         }
@@ -1840,7 +1840,7 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
     /* If no relativeTo and either the duration or the unit involves calendar units, throw */
     if (!has_relativeTo && (has_calendar_units || is_calendar_unit)) {
         JS_FreeValue(ctx, relativeTo_val);
-        return JS_ThrowRangeError(ctx, "a starting point is required for durations with calendar units");
+        return ctx->ThrowRangeError("a starting point is required for durations with calendar units");
     }
 
     js_int128_t total_ns;
@@ -1855,7 +1855,7 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
         if (zdt && unit_enum == TI_UNIT_DAY) {
             if (!ti_zoneddatetime_day_boundary_in_range(zdt, 1)) {
                 JS_FreeValue(ctx, relativeTo_val);
-                return JS_ThrowRangeError(ctx, "relativeTo outside valid instant range");
+                return ctx->ThrowRangeError("relativeTo outside valid instant range");
             }
         }
         JS_FreeValue(ctx, relativeTo_val);
@@ -1874,7 +1874,7 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
             JSDurationData add_d = *s;
             if (ti_zoneddatetime_add_duration_iso(zdt->timeZone, zdt->calendar, origin, &add_d, 1, &target) < 0) {
                 JS_FreeValue(ctx, relativeTo_val);
-                return JS_ThrowRangeError(ctx, "total result outside valid ISO range");
+                return ctx->ThrowRangeError("total result outside valid ISO range");
             }
             js_int128_t zdt_total_ns = ti_timespec_to_ns(&target)
                                   - (ti_timespec_to_ns(&origin));
@@ -1883,11 +1883,11 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
                 JSDurationData diff;
                 if (ti_zoneddatetime_difference_iso(zdt->timeZone, zdt->calendar, origin, target, TI_UNIT_DAY, &diff) < 0) {
                     JS_FreeValue(ctx, relativeTo_val);
-                    return JS_ThrowRangeError(ctx, "total result outside valid ISO range");
+                    return ctx->ThrowRangeError("total result outside valid ISO range");
                 }
                 if (duration_total_nudge(zdt->timeZone, zdt->calendar, origin, target, &diff, TI_UNIT_DAY, &total) < 0) {
                     JS_FreeValue(ctx, relativeTo_val);
-                    return JS_ThrowRangeError(ctx, "total result outside valid ISO range");
+                    return ctx->ThrowRangeError("total result outside valid ISO range");
                 }
                 JS_FreeValue(ctx, relativeTo_val);
                 return JS_NewFloat64(ctx, total);
@@ -1895,11 +1895,11 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
                 JSDurationData diff;
                 if (ti_zoneddatetime_difference_iso(zdt->timeZone, zdt->calendar, origin, target, TI_UNIT_YEAR, &diff) < 0) {
                     JS_FreeValue(ctx, relativeTo_val);
-                    return JS_ThrowRangeError(ctx, "total result outside valid ISO range");
+                    return ctx->ThrowRangeError("total result outside valid ISO range");
                 }
                 if (duration_total_nudge(zdt->timeZone, zdt->calendar, origin, target, &diff, TI_UNIT_YEAR, &total) < 0) {
                     JS_FreeValue(ctx, relativeTo_val);
-                    return JS_ThrowRangeError(ctx, "total result outside valid ISO range");
+                    return ctx->ThrowRangeError("total result outside valid ISO range");
                 }
                 JS_FreeValue(ctx, relativeTo_val);
                 return JS_NewFloat64(ctx, total);
@@ -1907,11 +1907,11 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
                 JSDurationData diff;
                 if (ti_zoneddatetime_difference_iso(zdt->timeZone, zdt->calendar, origin, target, TI_UNIT_MONTH, &diff) < 0) {
                     JS_FreeValue(ctx, relativeTo_val);
-                    return JS_ThrowRangeError(ctx, "total result outside valid ISO range");
+                    return ctx->ThrowRangeError("total result outside valid ISO range");
                 }
                 if (duration_total_nudge(zdt->timeZone, zdt->calendar, origin, target, &diff, TI_UNIT_MONTH, &total) < 0) {
                     JS_FreeValue(ctx, relativeTo_val);
-                    return JS_ThrowRangeError(ctx, "total result outside valid ISO range");
+                    return ctx->ThrowRangeError("total result outside valid ISO range");
                 }
                 JS_FreeValue(ctx, relativeTo_val);
                 return JS_NewFloat64(ctx, total);
@@ -1919,11 +1919,11 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
                 JSDurationData diff;
                 if (ti_zoneddatetime_difference_iso(zdt->timeZone, zdt->calendar, origin, target, TI_UNIT_WEEK, &diff) < 0) {
                     JS_FreeValue(ctx, relativeTo_val);
-                    return JS_ThrowRangeError(ctx, "total result outside valid ISO range");
+                    return ctx->ThrowRangeError("total result outside valid ISO range");
                 }
                 if (duration_total_nudge(zdt->timeZone, zdt->calendar, origin, target, &diff, TI_UNIT_WEEK, &total) < 0) {
                     JS_FreeValue(ctx, relativeTo_val);
-                    return JS_ThrowRangeError(ctx, "total result outside valid ISO range");
+                    return ctx->ThrowRangeError("total result outside valid ISO range");
                 }
                 JS_FreeValue(ctx, relativeTo_val);
                 return JS_NewFloat64(ctx, total);
@@ -1941,7 +1941,7 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
                 total = (double)zdt_total_ns;
             } else {
                 JS_FreeValue(ctx, relativeTo_val);
-                return JS_ThrowRangeError(ctx, "unit out of range");
+                return ctx->ThrowRangeError("unit out of range");
             }
             JS_FreeValue(ctx, relativeTo_val);
             return JS_NewFloat64(ctx, total);
@@ -1961,17 +1961,17 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
             s->hours, s->minutes, s->seconds, s->milliseconds, us_val, ns_val,
             &ty, &tm, &td, &th, &tmin, &ts, &tms, &tus, &tns) < 0) {
                 JS_FreeValue(ctx, relativeTo_val);
-                return JS_ThrowRangeError(ctx, "total result outside valid ISO range");
+                return ctx->ThrowRangeError("total result outside valid ISO range");
             }
             if (!ti_is_date_within_iso_limits(ty, tm, td)) {
                 JS_FreeValue(ctx, relativeTo_val);
-                return JS_ThrowRangeError(ctx, "total result outside valid ISO range");
+                return ctx->ThrowRangeError("total result outside valid ISO range");
             }
             if (JS_GetOpaque(relativeTo_val, js_plaindate_class_id)) {
                 if (!pdt_is_within_limits(rel_year, rel_month, rel_day, rel_hour, rel_minute, rel_second, rel_ms, rel_us, rel_ns) ||
                     !pdt_is_within_limits(ty, tm, td, th, tmin, ts, tms, tus, tns)) {
                     JS_FreeValue(ctx, relativeTo_val);
-                    return JS_ThrowRangeError(ctx, "relativeTo outside valid ISO range");
+                    return ctx->ThrowRangeError("relativeTo outside valid ISO range");
                 }
             }
             {
@@ -1996,7 +1996,7 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
                     if (ti_iso_calendar_date_add(rel_year, rel_month, rel_day, add_y, add_m, add_w, add_d, &ny, &nm, &nd) < 0 ||
                         !ti_is_date_within_iso_limits(ny, nm, nd)) {
                         JS_FreeValue(ctx, relativeTo_val);
-                        return JS_ThrowRangeError(ctx, "total result outside valid ISO range");
+                        return ctx->ThrowRangeError("total result outside valid ISO range");
                     }
                 }
             }
@@ -2010,12 +2010,12 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
                     s->microseconds.int128_value, s->nanoseconds.int128_value,
                     &ety, &etm, &etd, &eth, &etmin, &ets, &etms, &etus, &etns) < 0) {
                     JS_FreeValue(ctx, relativeTo_val);
-                    return JS_ThrowRangeError(ctx, "relativeTo outside valid ISO range");
+                    return ctx->ThrowRangeError("relativeTo outside valid ISO range");
                 }
                 if (!pdt_is_within_limits(rel_year, rel_month, rel_day, rel_hour, rel_minute, rel_second, rel_ms, rel_us, rel_ns) ||
                     !pdt_is_within_limits(ety, etm, etd, eth, etmin, ets, etms, etus, etns)) {
                     JS_FreeValue(ctx, relativeTo_val);
-                    return JS_ThrowRangeError(ctx, "relativeTo outside valid ISO range");
+                    return ctx->ThrowRangeError("relativeTo outside valid ISO range");
                 }
             }
             {
@@ -2040,7 +2040,7 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
                 js_int128_t limit = (js_int128_t)INSTANT_MAX_SECS * 1000000000LL;
                 if (target_epoch_ns < -limit || target_epoch_ns > limit) {
                     JS_FreeValue(ctx, relativeTo_val);
-                    return JS_ThrowRangeError(ctx, "epoch nanoseconds outside valid limits");
+                    return ctx->ThrowRangeError("epoch nanoseconds outside valid limits");
                 }
             }
         }
@@ -2090,7 +2090,7 @@ calendar_units:
 
 fail_range:
     JS_FreeValue(ctx, relativeTo_val);
-    return JS_ThrowRangeError(ctx, "unit out of range");
+    return ctx->ThrowRangeError("unit out of range");
 fail:
     JS_FreeValue(ctx, relativeTo_val);
     return JS_EXCEPTION;
@@ -2227,7 +2227,7 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
     /* Step 3: GetOptionsObject */
     if (argc >= 1 && !JS_IsUndefined(argv[0])) {
         if (!JS_IsObject(argv[0]))
-            return JS_ThrowTypeError(ctx, "options must be an object");
+            return ctx->ThrowTypeError("options must be an object");
         options = JS_DupValue(ctx, argv[0]);
     }
 
@@ -2265,15 +2265,15 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
     /* Validate smallestUnit */
     if (has_smallestUnit) {
         if (smallestUnit == TI_UNIT_INVALID) {
-            return JS_ThrowRangeError(ctx, "invalid smallestUnit");
+            return ctx->ThrowRangeError("invalid smallestUnit");
         }
         /* Duration toString: hour and minute are invalid */
         if (smallestUnit == TI_UNIT_HOUR || smallestUnit == TI_UNIT_MINUTE) {
-            return JS_ThrowRangeError(ctx, "invalid smallestUnit");
+            return ctx->ThrowRangeError("invalid smallestUnit");
         }
         /* Must be a time unit (second, ms, us, ns) */
         if (smallestUnit < TI_UNIT_SECOND || smallestUnit > TI_UNIT_NANOSECOND) {
-            return JS_ThrowRangeError(ctx, "invalid smallestUnit");
+            return ctx->ThrowRangeError("invalid smallestUnit");
         }
         /* smallestUnit overrides fractionalSecondDigits */
         switch (smallestUnit) {
@@ -2325,10 +2325,10 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
             const js_int128_t MAX_TIME_DURATION = (((js_int128_t)9007199254740992LL) * 1000000000LL) - 1;
             if (rounded_ns < 0) {
                 if (-rounded_ns > MAX_TIME_DURATION)
-                    return JS_ThrowRangeError(ctx, "rounded duration out of range");
+                    return ctx->ThrowRangeError("rounded duration out of range");
             } else {
                 if (rounded_ns > MAX_TIME_DURATION)
-                    return JS_ThrowRangeError(ctx, "rounded duration out of range");
+                    return ctx->ThrowRangeError("rounded duration out of range");
             }
         }
 
@@ -2359,7 +2359,7 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
 
         /* Check if result is out of range */
         if (duration_is_out_of_range(&d))
-            return JS_ThrowRangeError(ctx, "rounded duration out of range");
+            return ctx->ThrowRangeError("rounded duration out of range");
     }
 
     /* Format using TemporalDurationToString */
@@ -2458,7 +2458,7 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
     dbuf_putc(&dbuf, '\0');
     if (dbuf_error(&dbuf)) {
         dbuf_free(&dbuf);
-        return JS_ThrowOutOfMemory(ctx);
+        return ctx->ThrowOutOfMemory();
     }
     {
         JSValue ret = JS_NewString(ctx, (const char *)dbuf.buf);
@@ -2549,7 +2549,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     if (JS_IsUndefined(argv[0]))
-        return JS_ThrowTypeError(ctx, "roundTo is required");
+        return ctx->ThrowTypeError("roundTo is required");
 
     if (JS_IsString(argv[0])) {
         /* If argument is a string, use it as smallestUnit */
@@ -2579,7 +2579,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
         if (JS_IsException(options))
             return JS_EXCEPTION;
     } else {
-        return JS_ThrowTypeError(ctx, "roundTo must be a string or object");
+        return ctx->ThrowTypeError("roundTo must be a string or object");
     }
 
     {
@@ -2614,7 +2614,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                         JS_FreeValue(ctx, rt);
                         JS_FreeValue(ctx, options);
                         JS_FreeValue(ctx, relativeTo_val);
-                        return JS_ThrowRangeError(ctx, "minus zero year is not allowed");
+                        return ctx->ThrowRangeError("minus zero year is not allowed");
                     }
                     JS_FreeValue(ctx, rt);
                     rt = ti_to_temporal_relative_to_string(ctx, rt_str);
@@ -2654,7 +2654,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                     JS_FreeValue(ctx, rt);
                     JS_FreeValue(ctx, options);
                     JS_FreeValue(ctx, relativeTo_val);
-                    return JS_ThrowTypeError(ctx, "invalid relativeTo");
+                    return ctx->ThrowTypeError("invalid relativeTo");
                 }
             } else {
                 JS_FreeValue(ctx, rt);
@@ -2685,7 +2685,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
         if (!has_smallest_unit && !has_largest_unit) {
             JS_FreeValue(ctx, options);
             JS_FreeValue(ctx, relativeTo_val);
-            return JS_ThrowRangeError(ctx, "smallestUnit or largestUnit is required");
+            return ctx->ThrowRangeError("smallestUnit or largestUnit is required");
         }
         if (!has_smallest_unit) {
             unit = TI_UNIT_NANOSECOND;
@@ -2703,14 +2703,14 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
         if (!has_relativeTo) {
             if (existingLargestUnit <= TI_UNIT_WEEK || largestUnit <= TI_UNIT_WEEK) {
                 JS_FreeValue(ctx, relativeTo_val);
-                return JS_ThrowRangeError(ctx, "a starting point is required for durations with calendar units");
+                return ctx->ThrowRangeError("a starting point is required for durations with calendar units");
             }
         }
     }
     /* Validate largestUnit >= smallestUnit (smallestUnit must not be larger than largestUnit) */
     if (unit < largestUnit) {
         JS_FreeValue(ctx, relativeTo_val);
-        return JS_ThrowRangeError(ctx, "smallestUnit must not be larger than largestUnit");
+        return ctx->ThrowRangeError("smallestUnit must not be larger than largestUnit");
     }
     /* Validate roundingIncrement */
     {
@@ -2724,12 +2724,12 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
         }
         if (maximum > 0 && (roundingIncrement >= maximum || maximum % roundingIncrement != 0)) {
             JS_FreeValue(ctx, relativeTo_val);
-            return JS_ThrowRangeError(ctx, "invalid roundingIncrement");
+            return ctx->ThrowRangeError("invalid roundingIncrement");
         }
         /* Calendar units with roundingIncrement > 1 require largestUnit == smallestUnit */
         if (roundingIncrement > 1 && unit <= TI_UNIT_DAY && unit != largestUnit) {
             JS_FreeValue(ctx, relativeTo_val);
-            return JS_ThrowRangeError(ctx, "invalid roundingIncrement");
+            return ctx->ThrowRangeError("invalid roundingIncrement");
         }
     }
 
@@ -2815,7 +2815,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                     JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
                     if (zdt && !ti_zoneddatetime_day_boundary_in_range(zdt, 1)) {
                         JS_FreeValue(ctx, relativeTo_val);
-                        return JS_ThrowRangeError(ctx, "relativeTo outside valid instant range");
+                        return ctx->ThrowRangeError("relativeTo outside valid instant range");
                     }
                 }
                 JS_FreeValue(ctx, relativeTo_val);
@@ -2831,7 +2831,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                     JSDurationData add_d = *s;
                     if (ti_zoneddatetime_add_duration_iso(zdt->timeZone, zdt->calendar, origin, &add_d, 1, &target) < 0) {
                         JS_FreeValue(ctx, relativeTo_val);
-                        return JS_ThrowRangeError(ctx, "round result outside valid range");
+                        return ctx->ThrowRangeError("round result outside valid range");
                     }
 
                     TIUnit effective_largest = largestUnit;
@@ -2854,7 +2854,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                             JSDurationData diff;
                             if (ti_zoneddatetime_difference_iso(zdt->timeZone, zdt->calendar, origin, target, effective_largest, &diff) < 0) {
                                 JS_FreeValue(ctx, relativeTo_val);
-                                return JS_ThrowRangeError(ctx, "round result outside valid range");
+                                return ctx->ThrowRangeError("round result outside valid range");
                             }
                             JS_FreeValue(ctx, relativeTo_val);
                             return js_create_duration(ctx, &diff);
@@ -2873,14 +2873,14 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                         JSDurationData diff;
                         if (ti_zoneddatetime_difference_iso(zdt->timeZone, zdt->calendar, origin, target, effective_largest, &diff) < 0) {
                             JS_FreeValue(ctx, relativeTo_val);
-                            return JS_ThrowRangeError(ctx, "round result outside valid range");
+                            return ctx->ThrowRangeError("round result outside valid range");
                         }
                         if (unit >= TI_UNIT_YEAR && unit <= TI_UNIT_DAY) {
                             /* Calendar unit rounding using NudgeToCalendarUnit */
                             double total;
                             if (duration_total_nudge(zdt->timeZone, zdt->calendar, origin, target, &diff, unit, &total) < 0) {
                                 JS_FreeValue(ctx, relativeTo_val);
-                                return JS_ThrowRangeError(ctx, "round result outside valid range");
+                                return ctx->ThrowRangeError("round result outside valid range");
                             }
                             double q = total / (double)roundingIncrement;
                             double rounded_q;
@@ -2931,7 +2931,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                             JSDurationData zdt_time_diff;
                             if (ti_zoneddatetime_difference_iso(zdt->timeZone, zdt->calendar, origin, target, effective_largest, &zdt_time_diff) < 0) {
                                 JS_FreeValue(ctx, relativeTo_val);
-                                return JS_ThrowRangeError(ctx, "round result outside valid range");
+                                return ctx->ThrowRangeError("round result outside valid range");
                             }
                             {
                                 int64_t total_seconds = zdt_time_diff.hours * 3600LL + zdt_time_diff.minutes * 60LL + zdt_time_diff.seconds;
@@ -3059,17 +3059,17 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                     s->hours, s->minutes, s->seconds, s->milliseconds, us_val, ns_val,
                     &ty, &tm, &td, &th, &tmin, &ts, &tms, &tus, &tns) < 0) {
                     JS_FreeValue(ctx, relativeTo_val);
-                    return JS_ThrowRangeError(ctx, "rounded date outside valid ISO range");
+                    return ctx->ThrowRangeError("rounded date outside valid ISO range");
                 }
                 if (!ti_is_date_within_iso_limits(ty, tm, td)) {
                     JS_FreeValue(ctx, relativeTo_val);
-                    return JS_ThrowRangeError(ctx, "rounded date outside valid ISO range");
+                    return ctx->ThrowRangeError("rounded date outside valid ISO range");
                 }
                 if (!has_timeZone) {
                     if (!pdt_is_within_limits(rel_year, rel_month, rel_day, rel_hour, rel_minute, rel_second, rel_ms, rel_us, rel_ns) ||
                         !pdt_is_within_limits(ty, tm, td, th, tmin, ts, tms, tus, tns)) {
                         JS_FreeValue(ctx, relativeTo_val);
-                        return JS_ThrowRangeError(ctx, "relativeTo outside valid ISO range");
+                        return ctx->ThrowRangeError("relativeTo outside valid ISO range");
                     }
                 }
 
@@ -3116,12 +3116,12 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                         s->microseconds.int128_value, s->nanoseconds.int128_value,
                         &ty, &tm, &td, &th, &tmin, &ts, &tms, &tus, &tns) < 0) {
                         JS_FreeValue(ctx, relativeTo_val);
-                        return JS_ThrowRangeError(ctx, "relativeTo outside valid ISO range");
+                        return ctx->ThrowRangeError("relativeTo outside valid ISO range");
                     }
                     if (!pdt_is_within_limits(rel_year, rel_month, rel_day, rel_hour, rel_minute, rel_second, rel_ms, rel_us, rel_ns) ||
                         !pdt_is_within_limits(ty, tm, td, th, tmin, ts, tms, tus, tns)) {
                         JS_FreeValue(ctx, relativeTo_val);
-                        return JS_ThrowRangeError(ctx, "relativeTo outside valid ISO range");
+                        return ctx->ThrowRangeError("relativeTo outside valid ISO range");
                     }
                 } else {
                     JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
@@ -3141,7 +3141,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                             if (target_epoch_ns < -limit || target_epoch_ns > limit) {
                             JS_FreeValue(ctx, relativeTo_val);
                                 JS_FreeValue(ctx, relativeTo_val);
-                                return JS_ThrowRangeError(ctx, "relativeTo outside valid instant range");
+                                return ctx->ThrowRangeError("relativeTo outside valid instant range");
                             }
                         }
                     }
@@ -3267,13 +3267,13 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
             unit_ns = ti_unit_to_nanoseconds(unit);
             if (unit_ns <= 0) {
                 JS_FreeValue(ctx, relativeTo_val);
-                return JS_ThrowRangeError(ctx, "invalid unit");
+                return ctx->ThrowRangeError("invalid unit");
             }
             inc_ns = unit_ns * roundingIncrement;
             rounded_ns = ti_round_to_increment128(total_ns, inc_ns, mode);
             if (duration_from_total_ns(rounded_ns, largestUnit, &result) < 0) {
                 JS_FreeValue(ctx, relativeTo_val);
-                return JS_ThrowRangeError(ctx, "result out of range");
+                return ctx->ThrowRangeError("result out of range");
             }
         }
     }
@@ -3281,7 +3281,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
     JS_FreeValue(ctx, relativeTo_val);
     duration_round_fields_to_float64(&result);
     if (duration_is_out_of_range(&result))
-        return JS_ThrowRangeError(ctx, "duration out of range");
+        return ctx->ThrowRangeError("duration out of range");
     return js_create_duration(ctx, &result);
 }
 
@@ -3291,7 +3291,7 @@ static JSValue js_duration_valueOf(JSContext *ctx, JSValueConst this_val,
     (void)this_val;
     (void)argc;
     (void)argv;
-    return JS_ThrowTypeError(ctx, "cannot compare Temporal.Duration with < or >");
+    return ctx->ThrowTypeError("cannot compare Temporal.Duration with < or >");
 }
 
 static const JSCFunctionListEntry js_duration_proto_funcs[] = {

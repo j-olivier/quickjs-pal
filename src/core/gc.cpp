@@ -30,7 +30,7 @@ static void gc_remove_weak_objects(JSRuntime *rt)
             finrec_delete_weakref(rt, wh);
             break;
         default:
-            JS_ThrowFatalErrorRT(rt, JS_FATAL_ERROR_INTERNAL, "gc_remove_weak_objects: unhandled weakref_type");
+            rt->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "gc_remove_weak_objects: unhandled weakref_type");
             break;
         }
     }
@@ -183,7 +183,7 @@ static void mark_children(JSRuntime *rt, JSGCObjectHeader *gp,
         }
         break;
     default:
-        JS_ThrowFatalErrorRT(rt, JS_FATAL_ERROR_INTERNAL, "mark_children: unhandled gc_obj_type");
+        rt->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "mark_children: unhandled gc_obj_type");
         break;
     }
 }
@@ -309,7 +309,7 @@ static void gc_free_cycles(JSRuntime *rt)
             /* keep the object because there are weak references to it */
             js_rc(p)->mark = 0;
         } else {
-            rt->free(p);
+            rt->Free(p);
         }
     }
 

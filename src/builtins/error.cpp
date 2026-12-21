@@ -154,7 +154,7 @@ static JSValue js_error_toString(JSContext *ctx, JSValueConst this_val,
     JSValue name, msg;
 
     if (!JS_IsObject(this_val))
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
     name = JS_GetProperty(ctx, this_val, JS_ATOM_name);
     if (JS_IsUndefined(name))
         name = JS_AtomToString(ctx, JS_ATOM_Error);
@@ -182,7 +182,7 @@ static JSValue js_error_get_stack(JSContext *ctx, JSValueConst this_val)
     JSObject *p;
 
     if (!JS_IsObject(this_val))
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
     p = JS_VALUE_GET_OBJ(this_val);
     if (p->class_id != JS_CLASS_ERROR)
         return JS_UNDEFINED;
@@ -195,11 +195,11 @@ static JSValue js_error_set_stack(JSContext *ctx, JSValueConst this_val,
     int ret;
 
     if (!JS_IsObject(this_val))
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
     if (!JS_IsString(value))
-        return JS_ThrowTypeError(ctx, "Error.prototype.stack setter expects a string");
+        return ctx->ThrowTypeError("Error.prototype.stack setter expects a string");
     if (js_same_value(ctx, this_val, ctx->class_proto[JS_CLASS_ERROR]))
-        return JS_ThrowTypeError(ctx, "Error.prototype.stack setter called on the home object");
+        return ctx->ThrowTypeError("Error.prototype.stack setter called on the home object");
     ret = JS_GetOwnPropertyInternal(ctx, NULL, JS_VALUE_GET_OBJ(this_val),
                                     JS_ATOM_stack);
     if (ret < 0)
@@ -246,7 +246,7 @@ const JSCFunctionListEntry js_native_error_proto_funcs[] = {
 static JSValue js_error_isError(JSContext *ctx, JSValueConst this_val,
                                 int argc, JSValueConst *argv)
 {
-    return JS_NewBool(ctx, JS_IsError(ctx, argv[0]));
+    return JS_NewBool(ctx, ctx->IsError(argv[0]));
 }
 
 const JSCFunctionListEntry js_error_funcs[] = {

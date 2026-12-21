@@ -6,7 +6,7 @@
 #include <math.h>
 #include <ctype.h>
 
-#include "quickjs.h"
+#include "internal.h"
 #include "util/cutils.h"
 #include "temporal_private.h"
 #include "../intl/intl_private.h"
@@ -42,7 +42,7 @@ static JSValue js_create_zoneddatetime2(JSContext *ctx, JSValueConst new_target,
     JSZonedDateTimeData *s;
     JSValue obj;
     if (!is_valid_epoch_timespec(ts))
-        return JS_ThrowRangeError(ctx, "epoch nanoseconds outside valid limits");
+        return ctx->ThrowRangeError("epoch nanoseconds outside valid limits");
     s = (JSZonedDateTimeData*)js_mallocz(ctx, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
@@ -77,11 +77,11 @@ JSValue ti_create_zoneddatetime_from_fields(JSContext *ctx, TIPreparedFields *fi
 
     if (fields->calendar == CAL_ISO8601 || fields->calendar == CAL_GREGORY) {
         if (!(fields->present_mask & TI_FIELD_YEAR))
-            return JS_ThrowTypeError(ctx, "missing required property");
+            return ctx->ThrowTypeError("missing required property");
         if (!(fields->present_mask & TI_FIELD_DAY))
-            return JS_ThrowTypeError(ctx, "missing required property");
+            return ctx->ThrowTypeError("missing required property");
         if (!(fields->present_mask & (TI_FIELD_MONTH | TI_FIELD_MONTH_CODE)))
-            return JS_ThrowTypeError(ctx, "missing required property");
+            return ctx->ThrowTypeError("missing required property");
     }
 
     year = (int)fields->year;
@@ -91,13 +91,13 @@ JSValue ti_create_zoneddatetime_from_fields(JSContext *ctx, TIPreparedFields *fi
     if (fields->present_mask & TI_FIELD_MONTH_CODE) {
         if (fields->calendar == CAL_ISO8601) {
             if (fields->month_from_code < 1 || fields->month_from_code > 12)
-                return JS_ThrowRangeError(ctx, "monthCode is not valid for ISO 8601 calendar");
+                return ctx->ThrowRangeError("monthCode is not valid for ISO 8601 calendar");
             if (fields->month_code_has_l)
-                return JS_ThrowRangeError(ctx, "monthCode is not valid for ISO 8601 calendar");
+                return ctx->ThrowRangeError("monthCode is not valid for ISO 8601 calendar");
             month = fields->month_from_code;
         } else {
             if (!ti_calendar_validate_month_code(fields->calendar, fields->month_from_code, fields->month_code_has_l))
-                return JS_ThrowRangeError(ctx, "monthCode is not valid for this calendar");
+                return ctx->ThrowRangeError("monthCode is not valid for this calendar");
             if (!(fields->present_mask & TI_FIELD_MONTH))
                 month = fields->month_from_code;
         }
@@ -106,12 +106,12 @@ JSValue ti_create_zoneddatetime_from_fields(JSContext *ctx, TIPreparedFields *fi
     if ((fields->calendar == CAL_ISO8601 || fields->calendar == CAL_GREGORY) &&
         (fields->present_mask & TI_FIELD_MONTH_CODE) && (fields->present_mask & TI_FIELD_MONTH) &&
         fields->month != fields->month_from_code)
-        return JS_ThrowRangeError(ctx, "month and monthCode must agree");
+        return ctx->ThrowRangeError("month and monthCode must agree");
 
     if (month <= 0)
-        return JS_ThrowRangeError(ctx, "month must be positive");
+        return ctx->ThrowRangeError("month must be positive");
     if (day <= 0)
-        return JS_ThrowRangeError(ctx, "day must be positive");
+        return ctx->ThrowRangeError("day must be positive");
 
     hour = (fields->present_mask & TI_FIELD_HOUR) ? fields->hour : 0;
     minute = (fields->present_mask & TI_FIELD_MINUTE) ? fields->minute : 0;
@@ -122,17 +122,17 @@ JSValue ti_create_zoneddatetime_from_fields(JSContext *ctx, TIPreparedFields *fi
 
     if (!overflow_constrain) {
         if (hour < 0 || hour > 23)
-            return JS_ThrowRangeError(ctx, "invalid hour");
+            return ctx->ThrowRangeError("invalid hour");
         if (minute < 0 || minute > 59)
-            return JS_ThrowRangeError(ctx, "invalid minute");
+            return ctx->ThrowRangeError("invalid minute");
         if (second < 0 || second > 59)
-            return JS_ThrowRangeError(ctx, "invalid second");
+            return ctx->ThrowRangeError("invalid second");
         if (ms < 0 || ms > 999)
-            return JS_ThrowRangeError(ctx, "invalid millisecond");
+            return ctx->ThrowRangeError("invalid millisecond");
         if (us < 0 || us > 999)
-            return JS_ThrowRangeError(ctx, "invalid microsecond");
+            return ctx->ThrowRangeError("invalid microsecond");
         if (ns < 0 || ns > 999)
-            return JS_ThrowRangeError(ctx, "invalid nanosecond");
+            return ctx->ThrowRangeError("invalid nanosecond");
     } else {
         if (hour > 23) hour = 23; else if (hour < 0) hour = 0;
         if (minute > 59) minute = 59; else if (minute < 0) minute = 0;
@@ -144,7 +144,7 @@ JSValue ti_create_zoneddatetime_from_fields(JSContext *ctx, TIPreparedFields *fi
 
     if (!pd_is_valid_date(year, month, day)) {
         if (!overflow_constrain)
-            return JS_ThrowRangeError(ctx, "invalid ZonedDateTime");
+            return ctx->ThrowRangeError("invalid ZonedDateTime");
         if (month > 12) month = 12;
         else if (month < 1) month = 1;
         {
@@ -177,7 +177,7 @@ JSValue ti_create_zoneddatetime_from_fields(JSContext *ctx, TIPreparedFields *fi
         {
             int ret = ti_parse_temporal_timezone_string(timeZone, &tz_offset_ns);
             if (ret < 0)
-                return JS_ThrowRangeError(ctx, "invalid timeZone");
+                return ctx->ThrowRangeError("invalid timeZone");
         }
 
         /* For named timezones, look up the exact offset */
@@ -220,7 +220,7 @@ JSValue ti_create_zoneddatetime_from_fields(JSContext *ctx, TIPreparedFields *fi
             } else {
                 /* Validate property bag offset against timezone (default = exact reject) */
                 if (offset_ns != tz_offset_ns)
-                    return JS_ThrowRangeError(ctx, "offset does not match time zone");
+                    return ctx->ThrowRangeError("offset does not match time zone");
             }
         }
 
@@ -284,7 +284,7 @@ static JSValue js_zoneddatetime_constructor(JSContext *ctx, JSValueConst new_tar
     if (ti_bigint_to_timespec(ctx, argv[0], &ts) < 0)
         return JS_EXCEPTION;
     if (!is_valid_epoch_timespec(&ts))
-        return JS_ThrowRangeError(ctx, "epochNanoseconds out of range");
+        return ctx->ThrowRangeError("epochNanoseconds out of range");
     {
         int tz_res = ti_validate_timezone_identifier(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, &timeZone);
         if (tz_res < 0)
@@ -641,7 +641,7 @@ static JSValue js_zoneddatetime_get_hoursInDay(JSContext *ctx, JSValueConst this
         int64_t offset_ns = 0;
         int ret = ti_parse_temporal_timezone_string(s->timeZone, &offset_ns);
         if (ret < 0)
-            return JS_ThrowRangeError(ctx, "invalid time zone");
+            return ctx->ThrowRangeError("invalid time zone");
         offset_sec = offset_ns / 1000000000LL;
     }
 
@@ -651,10 +651,10 @@ static JSValue js_zoneddatetime_get_hoursInDay(JSContext *ctx, JSValueConst this
     if (tz_id >= 0) {
         start_today_utc = ti_get_start_of_day_sec(tz_id, day_number * 86400LL);
         if (start_today_utc == INT64_MIN)
-            return JS_ThrowRangeError(ctx, "multiple instants found");
+            return ctx->ThrowRangeError("multiple instants found");
         start_tomorrow_utc = ti_get_start_of_day_sec(tz_id, (day_number + 1) * 86400LL);
         if (start_tomorrow_utc == INT64_MIN)
-            return JS_ThrowRangeError(ctx, "multiple instants found");
+            return ctx->ThrowRangeError("multiple instants found");
     } else {
         start_today_utc = day_number * 86400LL - offset_sec;
         start_tomorrow_utc = (day_number + 1) * 86400LL - offset_sec;
@@ -666,7 +666,7 @@ static JSValue js_zoneddatetime_get_hoursInDay(JSContext *ctx, JSValueConst this
     tomorrow_ts.nsecs = 0;
 
     if (!is_valid_epoch_timespec(&today_ts) || !is_valid_epoch_timespec(&tomorrow_ts))
-        return JS_ThrowRangeError(ctx, "hoursInDay out of range");
+        return ctx->ThrowRangeError("hoursInDay out of range");
 
     return JS_NewFloat64(ctx, (double)(start_tomorrow_utc - start_today_utc) / 3600.0);
 }
@@ -811,7 +811,7 @@ static JSValue js_zoneddatetime_compare(JSContext *ctx, JSValueConst this_val,
     if (!a || !b) {
         JS_FreeValue(ctx, a_val);
         JS_FreeValue(ctx, b_val);
-        return JS_ThrowTypeError(ctx, "invalid ZonedDateTime");
+        return ctx->ThrowTypeError("invalid ZonedDateTime");
     }
     ns_a = ti_timespec_to_ns(&a->ts);
     ns_b = ti_timespec_to_ns(&b->ts);
@@ -885,7 +885,7 @@ static JSValue js_zoneddatetime_startOfDay(JSContext *ctx, JSValueConst this_val
     if (tz_id >= 0) {
         int64_t utc_sec = ti_get_start_of_day_sec(tz_id, ts.secs);
         if (utc_sec == INT64_MIN)
-            return JS_ThrowRangeError(ctx, "multiple instants found");
+            return ctx->ThrowRangeError("multiple instants found");
         ts.secs = utc_sec;
     } else {
         ts.secs -= offset_sec;
@@ -908,7 +908,7 @@ static JSValue js_zoneddatetime_getTimeZoneTransition(JSContext *ctx, JSValueCon
     if (!s)
         return JS_EXCEPTION;
     if (JS_IsUndefined(argv[0]))
-        return JS_ThrowTypeError(ctx, "getTimeZoneTransition requires a direction argument");
+        return ctx->ThrowTypeError("getTimeZoneTransition requires a direction argument");
     if (JS_IsString(argv[0])) {
         str = JS_ToCStringLen(ctx, &len, argv[0]);
         if (!str)
@@ -919,13 +919,13 @@ static JSValue js_zoneddatetime_getTimeZoneTransition(JSContext *ctx, JSValueCon
             is_next = 0;
         JS_FreeCString(ctx, str);
         if (is_next < 0)
-            return JS_ThrowRangeError(ctx, "invalid direction");
+            return ctx->ThrowRangeError("invalid direction");
     } else if (JS_IsObject(argv[0])) {
         direction_val = JS_GetPropertyStr(ctx, argv[0], "direction");
         if (JS_IsException(direction_val))
             return JS_EXCEPTION;
         if (JS_IsUndefined(direction_val))
-            return JS_ThrowRangeError(ctx, "invalid direction");
+            return ctx->ThrowRangeError("invalid direction");
         str = JS_ToCStringLen(ctx, &len, direction_val);
         JS_FreeValue(ctx, direction_val);
         if (!str)
@@ -936,9 +936,9 @@ static JSValue js_zoneddatetime_getTimeZoneTransition(JSContext *ctx, JSValueCon
             is_next = 0;
         JS_FreeCString(ctx, str);
         if (is_next < 0)
-            return JS_ThrowRangeError(ctx, "invalid direction");
+            return ctx->ThrowRangeError("invalid direction");
     } else {
-        return JS_ThrowTypeError(ctx, "options must be an object");
+        return ctx->ThrowTypeError("options must be an object");
     }
     tz_id = ti_tz_find_id(s->timeZone);
     if (tz_id < 0)
@@ -1237,11 +1237,11 @@ static JSValue js_zoneddatetime_difference(JSContext *ctx, JSValueConst this_val
     other = (JSZonedDateTimeData*)JS_GetOpaque(other_val, js_zoneddatetime_class_id);
     if (!other) {
         JS_FreeValue(ctx, other_val);
-        return JS_ThrowTypeError(ctx, "invalid ZonedDateTime");
+        return ctx->ThrowTypeError("invalid ZonedDateTime");
     }
     if (s->calendar != other->calendar) {
         JS_FreeValue(ctx, other_val);
-        return JS_ThrowRangeError(ctx, "calendars must be the same");
+        return ctx->ThrowRangeError("calendars must be the same");
     }
     JSTimeSpec other_ts = other->ts;
     char other_tz[64];
@@ -1269,11 +1269,11 @@ static JSValue js_zoneddatetime_difference(JSContext *ctx, JSValueConst this_val
         largestUnit = (smallestUnit < TI_UNIT_HOUR) ? smallestUnit : TI_UNIT_HOUR;
 
     if (largestUnit > smallestUnit) {
-        return JS_ThrowRangeError(ctx, "invalid unit combination");
+        return ctx->ThrowRangeError("invalid unit combination");
     }
     if (largestUnit <= TI_UNIT_DAY && (s->ts.secs != other_ts.secs || s->ts.nsecs != other_ts.nsecs) &&
         !ti_timezones_are_equal(s->timeZone, other_tz)) {
-        return JS_ThrowRangeError(ctx, "cannot compute difference between different time zones");
+        return ctx->ThrowRangeError("cannot compute difference between different time zones");
     }
 
     /* roundingIncrement validation for time units */
@@ -1289,7 +1289,7 @@ static JSValue js_zoneddatetime_difference(JSContext *ctx, JSValueConst this_val
         default: break;
         }
         if (maximum > 0 && (roundingIncrement >= maximum || maximum % roundingIncrement != 0))
-            return JS_ThrowRangeError(ctx, "roundingIncrement does not divide evenly into the unit");
+            return ctx->ThrowRangeError("roundingIncrement does not divide evenly into the unit");
     }
 
     /* Convert to wall-clock PlainDateTimes */
@@ -1371,11 +1371,11 @@ static JSValue js_zoneddatetime_difference(JSContext *ctx, JSValueConst this_val
                         if (tz_id >= 0) {
                             int offset_sec;
                             if (ti_tz_local_to_utc(tz_id, local_sec, 2, &utc_sec, &offset_sec) < 0)
-                                return JS_ThrowRangeError(ctx, "multiple instants found");
+                                return ctx->ThrowRangeError("multiple instants found");
                         } else {
                             int64_t offset_ns = 0;
                             if (ti_parse_temporal_timezone_string(s->timeZone, &offset_ns) < 0)
-                                return JS_ThrowRangeError(ctx, "unsupported time zone for difference");
+                                return ctx->ThrowRangeError("unsupported time zone for difference");
                             int64_t offset_sec = offset_ns / 1000000000LL;
                             utc_sec = local_sec - offset_sec;
                         }
@@ -1500,7 +1500,7 @@ static JSValue js_zoneddatetime_round(JSContext *ctx, JSValueConst this_val,
     if (!s)
         return JS_EXCEPTION;
     if (JS_IsUndefined(argv[0]))
-        return JS_ThrowTypeError(ctx, "round requires an options object");
+        return ctx->ThrowTypeError("round requires an options object");
 
     if (JS_IsString(argv[0])) {
         TIUnit unit;
@@ -1511,7 +1511,7 @@ static JSValue js_zoneddatetime_round(JSContext *ctx, JSValueConst this_val,
         unit = ti_string_to_unit(unit_str, len);
         JS_FreeCString(ctx, unit_str);
         if (unit == TI_UNIT_INVALID)
-            return JS_ThrowRangeError(ctx, "invalid smallestUnit");
+            return ctx->ThrowRangeError("invalid smallestUnit");
         unit_ns = ti_unit_to_ns(unit);
         options = JS_NULL;
         mode = ROUND_HALF_EXPAND;
@@ -1536,11 +1536,11 @@ static JSValue js_zoneddatetime_round(JSContext *ctx, JSValueConst this_val,
         
         JS_FreeValue(ctx, options);
     } else {
-        return JS_ThrowTypeError(ctx, "round requires an options object");
+        return ctx->ThrowTypeError("round requires an options object");
     }
     
     if (unit_ns == 0)
-        return JS_ThrowRangeError(ctx, "invalid smallestUnit");
+        return ctx->ThrowRangeError("invalid smallestUnit");
     
     {
         int64_t maximum;
@@ -1556,7 +1556,7 @@ static JSValue js_zoneddatetime_round(JSContext *ctx, JSValueConst this_val,
         default:              maximum = 0; inclusive = 0; break;
         }
         if ((inclusive ? increment > maximum : increment >= maximum) || maximum % increment != 0) {
-            return JS_ThrowRangeError(ctx, "roundingIncrement does not divide evenly into the unit");
+            return ctx->ThrowRangeError("roundingIncrement does not divide evenly into the unit");
         }
     }
 
@@ -1574,7 +1574,7 @@ static JSValue js_zoneddatetime_round(JSContext *ctx, JSValueConst this_val,
             int64_t offset_ns = 0;
             int ret = ti_parse_temporal_timezone_string(s->timeZone, &offset_ns);
             if (ret != 0)
-                return JS_ThrowRangeError(ctx, "unsupported time zone");
+                return ctx->ThrowRangeError("unsupported time zone");
             offset_sec = (int)(offset_ns / 1000000000LL);
         }
         local_sec = s->ts.secs + offset_sec;
@@ -1593,7 +1593,7 @@ static JSValue js_zoneddatetime_round(JSContext *ctx, JSValueConst this_val,
             tomorrow_ts.secs = start_tomorrow_utc;
             tomorrow_ts.nsecs = 0;
             if (!is_valid_epoch_timespec(&today_ts) || !is_valid_epoch_timespec(&tomorrow_ts))
-                return JS_ThrowRangeError(ctx, "outside representable range");
+                return ctx->ThrowRangeError("outside representable range");
         }
         day_length_ns = (start_tomorrow_utc - start_today_utc) * 1000000000LL;
         {
@@ -1654,7 +1654,7 @@ static JSValue js_zoneddatetime_withTimeZone(JSContext *ctx, JSValueConst this_v
     if (!s)
         return JS_EXCEPTION;
     if (!JS_IsString(argv[0]))
-        return JS_ThrowTypeError(ctx, "timeZone must be a string");
+        return ctx->ThrowTypeError("timeZone must be a string");
     str = JS_ToCString(ctx, argv[0]);
     if (!str)
         return JS_EXCEPTION;
@@ -1662,7 +1662,7 @@ static JSValue js_zoneddatetime_withTimeZone(JSContext *ctx, JSValueConst this_v
     ret = ti_parse_temporal_timezone_string(str, &offset_ns);
     if (ret < 0) {
         JS_FreeCString(ctx, str);
-        return JS_ThrowRangeError(ctx, "unsupported time zone");
+        return ctx->ThrowRangeError("unsupported time zone");
     }
     t = (JSZonedDateTimeData*)js_mallocz(ctx, sizeof(*t));
     if (!t) {
@@ -1754,7 +1754,7 @@ static JSValue js_zoneddatetime_with(JSContext *ctx, JSValueConst this_val,
             int64_t offset_ns = 0;
             int ret = ti_parse_temporal_timezone_string(s->timeZone, &offset_ns);
             if (ret < 0)
-                return JS_ThrowRangeError(ctx, "invalid timeZone");
+                return ctx->ThrowRangeError("invalid timeZone");
             offset_sec = offset_ns / 1000000000LL;
         }
         original_offset_sec = offset_sec;
@@ -1830,16 +1830,16 @@ static JSValue js_zoneddatetime_with(JSContext *ctx, JSValueConst this_val,
     /* era/eraYear processing */
     if (fields.present_mask & (TI_FIELD_ERA | TI_FIELD_ERA_YEAR)) {
         if (!ti_calendar_requires_era(s->calendar))
-            return JS_ThrowTypeError(ctx, "era and eraYear are invalid for this calendar");
+            return ctx->ThrowTypeError("era and eraYear are invalid for this calendar");
         if (!(fields.present_mask & TI_FIELD_ERA) || !(fields.present_mask & TI_FIELD_ERA_YEAR))
-            return JS_ThrowTypeError(ctx, "era and eraYear must both be present");
+            return ctx->ThrowTypeError("era and eraYear must both be present");
         {
             int cal_year_from_era;
             if (fields.era == TI_ERA_UNKNOWN || ti_calendar_era_to_calendar_year(s->calendar, fields.era, (int)fields.era_year, &cal_year_from_era) < 0)
-                return JS_ThrowRangeError(ctx, "invalid era");
+                return ctx->ThrowRangeError("invalid era");
             if (has_year_prop) {
                 if (cal_year != cal_year_from_era)
-                    return JS_ThrowRangeError(ctx, "year and era/eraYear must agree");
+                    return ctx->ThrowRangeError("year and era/eraYear must agree");
             } else {
                 cal_year = cal_year_from_era;
             }
@@ -1864,10 +1864,10 @@ static JSValue js_zoneddatetime_with(JSContext *ctx, JSValueConst this_val,
     if (has_month_code) {
         if (s->calendar == CAL_ISO8601 || s->calendar == CAL_GREGORY) {
             if (month_from_code < 1 || month_from_code > 12 || mc_has_l)
-                return JS_ThrowRangeError(ctx, "monthCode is not valid for ISO 8601 calendar");
+                return ctx->ThrowRangeError("monthCode is not valid for ISO 8601 calendar");
         } else {
             if (!ti_calendar_validate_month_code(s->calendar, month_from_code, mc_has_l))
-                return JS_ThrowRangeError(ctx, "monthCode is not valid for this calendar");
+                return ctx->ThrowRangeError("monthCode is not valid for this calendar");
         }
     }
     {
@@ -1876,7 +1876,7 @@ static JSValue js_zoneddatetime_with(JSContext *ctx, JSValueConst this_val,
             resolved_month = ti_calendar_month_code_to_month(s->calendar, cal_year, month_from_code, mc_has_l);
         if (has_month_prop && has_month_code) {
             if (resolved_month >= 0 && cal_month != resolved_month)
-                return JS_ThrowRangeError(ctx, "month and monthCode must agree");
+                return ctx->ThrowRangeError("month and monthCode must agree");
         }
         if (has_month_code)
             cal_month = resolved_month;
@@ -1890,31 +1890,31 @@ static JSValue js_zoneddatetime_with(JSContext *ctx, JSValueConst this_val,
         resolved_month = ti_calendar_month_code_to_month(s->calendar, cal_year, orig_mc, orig_has_l);
         if (resolved_month < 0) {
             if (!overflow_constrain)
-                return JS_ThrowRangeError(ctx, "invalid ZonedDateTime date");
+                return ctx->ThrowRangeError("invalid ZonedDateTime date");
             resolved_month = ti_calendar_month_code_to_month(s->calendar, cal_year, orig_mc, 0);
         }
         cal_month = resolved_month;
         ti_calendar_month_to_month_code(s->calendar, cal_year, cal_month, &result_mc, &result_has_l);
         if (!overflow_constrain && (result_mc != orig_mc || result_has_l != orig_has_l))
-            return JS_ThrowRangeError(ctx, "invalid ZonedDateTime date");
+            return ctx->ThrowRangeError("invalid ZonedDateTime date");
     }
     if (!overflow_constrain) {
         if (cal_month < 1 || cal_month > ti_calendar_months_in_year(s->calendar, cal_year))
-            return JS_ThrowRangeError(ctx, "invalid month");
+            return ctx->ThrowRangeError("invalid month");
         if (cal_day < 1 || cal_day > ti_calendar_days_in_month(s->calendar, cal_year, cal_month))
-            return JS_ThrowRangeError(ctx, "invalid day");
+            return ctx->ThrowRangeError("invalid day");
         if (hour < 0 || hour > 23)
-            return JS_ThrowRangeError(ctx, "invalid hour");
+            return ctx->ThrowRangeError("invalid hour");
         if (minute < 0 || minute > 59)
-            return JS_ThrowRangeError(ctx, "invalid minute");
+            return ctx->ThrowRangeError("invalid minute");
         if (second < 0 || second > 59)
-            return JS_ThrowRangeError(ctx, "invalid second");
+            return ctx->ThrowRangeError("invalid second");
         if (ms < 0 || ms > 999)
-            return JS_ThrowRangeError(ctx, "invalid millisecond");
+            return ctx->ThrowRangeError("invalid millisecond");
         if (us < 0 || us > 999)
-            return JS_ThrowRangeError(ctx, "invalid microsecond");
+            return ctx->ThrowRangeError("invalid microsecond");
         if (ns < 0 || ns > 999)
-            return JS_ThrowRangeError(ctx, "invalid nanosecond");
+            return ctx->ThrowRangeError("invalid nanosecond");
     } else {
         if (cal_month > ti_calendar_months_in_year(s->calendar, cal_year))
             cal_month = ti_calendar_months_in_year(s->calendar, cal_year);
@@ -1963,16 +1963,16 @@ static JSValue js_zoneddatetime_with(JSContext *ctx, JSValueConst this_val,
                 int64_t utc_sec;
                 int offset_sec;
                 if (ti_tz_local_to_utc(tz_id, local_sec, dis_idx, &utc_sec, &offset_sec) < 0)
-                    return JS_ThrowRangeError(ctx, "multiple instants found");
+                    return ctx->ThrowRangeError("multiple instants found");
                 ts.secs = utc_sec;
                 ts.nsecs = (uint32_t)local_nsec;
             } else { /* prefer / reject */
                 int64_t cand1_utc, cand2_utc;
                 int cand1_off, cand2_off;
                 if (ti_tz_local_to_utc(tz_id, local_sec, 0, &cand1_utc, &cand1_off) < 0)
-                    return JS_ThrowRangeError(ctx, "multiple instants found");
+                    return ctx->ThrowRangeError("multiple instants found");
                 if (ti_tz_local_to_utc(tz_id, local_sec, 1, &cand2_utc, &cand2_off) < 0)
-                    return JS_ThrowRangeError(ctx, "multiple instants found");
+                    return ctx->ThrowRangeError("multiple instants found");
                 {
                     int64_t cand1_off_ns = (int64_t)cand1_off * 1000000000LL;
                     int64_t cand2_off_ns = (int64_t)cand2_off * 1000000000LL;
@@ -1985,10 +1985,10 @@ static JSValue js_zoneddatetime_with(JSContext *ctx, JSValueConst this_val,
                         utc_sec = cand2_utc;
                         offset_sec = cand2_off;
                     } else if (offset_idx == 3) { /* reject: no match */
-                        return JS_ThrowRangeError(ctx, "offset does not match time zone");
+                        return ctx->ThrowRangeError("offset does not match time zone");
                     } else { /* prefer: fallback to disambiguation */
                         if (ti_tz_local_to_utc(tz_id, local_sec, dis_idx, &utc_sec, &offset_sec) < 0)
-                            return JS_ThrowRangeError(ctx, "multiple instants found");
+                            return ctx->ThrowRangeError("multiple instants found");
                     }
                     ts.secs = utc_sec;
                     ts.nsecs = (uint32_t)local_nsec;
@@ -1998,7 +1998,7 @@ static JSValue js_zoneddatetime_with(JSContext *ctx, JSValueConst this_val,
             int64_t offset_ns = 0;
             int ret = ti_parse_temporal_timezone_string(s->timeZone, &offset_ns);
             if (ret < 0)
-                return JS_ThrowRangeError(ctx, "invalid timeZone");
+                return ctx->ThrowRangeError("invalid timeZone");
             if (offset_idx == 0)
                 offset_ns = parsed_offset_ns;
             {
@@ -2044,7 +2044,7 @@ static JSValue js_zoneddatetime_withPlainTime(JSContext *ctx, JSValueConst this_
             int64_t offset_ns = 0;
             int ret = ti_parse_temporal_timezone_string(s->timeZone, &offset_ns);
             if (ret < 0)
-                return JS_ThrowRangeError(ctx, "invalid timeZone");
+                return ctx->ThrowRangeError("invalid timeZone");
             offset_sec = offset_ns / 1000000000LL;
         }
         {
@@ -2065,7 +2065,7 @@ static JSValue js_zoneddatetime_withPlainTime(JSContext *ctx, JSValueConst this_
     pt = (JSPlainTimeData*)JS_GetOpaque(pt_val, js_plaintime_class_id);
     if (!pt) {
         JS_FreeValue(ctx, pt_val);
-        return JS_ThrowTypeError(ctx, "invalid PlainTime");
+        return ctx->ThrowTypeError("invalid PlainTime");
     }
     {
         int64_t days = pdt_to_ordinal_days((int)year, month, day);
@@ -2078,7 +2078,7 @@ static JSValue js_zoneddatetime_withPlainTime(JSContext *ctx, JSValueConst this_
                 int64_t utc_sec;
                 int offset_sec;
                 if (ti_tz_local_to_utc(tz_id, local_sec, 2, &utc_sec, &offset_sec) < 0)
-                    return JS_ThrowRangeError(ctx, "multiple instants found");
+                    return ctx->ThrowRangeError("multiple instants found");
                 ts.secs = utc_sec;
                 ts.nsecs = (uint32_t)local_nsec;
             } else {
@@ -2091,7 +2091,7 @@ static JSValue js_zoneddatetime_withPlainTime(JSContext *ctx, JSValueConst this_
             int64_t offset_ns = 0;
             int ret = ti_parse_temporal_timezone_string(s->timeZone, &offset_ns);
             if (ret < 0)
-                return JS_ThrowRangeError(ctx, "invalid timeZone");
+                return ctx->ThrowRangeError("invalid timeZone");
             {
                 int64_t offset_sec = offset_ns / 1000000000LL;
                 int offset_nsec = (int)(offset_ns % 1000000000LL);
@@ -2197,7 +2197,7 @@ static JSValue js_zoneddatetime_toString(JSContext *ctx, JSValueConst this_val,
                 } else {
                     JS_FreeCString(ctx, str);
                     JS_FreeValue(ctx, v);
-                    return JS_ThrowRangeError(ctx, "invalid offset");
+                    return ctx->ThrowRangeError("invalid offset");
                 }
                 JS_FreeCString(ctx, str);
             }
@@ -2239,7 +2239,7 @@ static JSValue js_zoneddatetime_toString(JSContext *ctx, JSValueConst this_val,
                 } else {
                     JS_FreeCString(ctx, str);
                     JS_FreeValue(ctx, v);
-                    return JS_ThrowRangeError(ctx, "invalid timeZoneName");
+                    return ctx->ThrowRangeError("invalid timeZoneName");
                 }
                 JS_FreeCString(ctx, str);
             }
@@ -2248,7 +2248,7 @@ static JSValue js_zoneddatetime_toString(JSContext *ctx, JSValueConst this_val,
     }
     /* Validation */
     if (has_smallestUnit && (smallestUnit == TI_UNIT_INVALID || smallestUnit < TI_UNIT_MINUTE || smallestUnit > TI_UNIT_NANOSECOND))
-        return JS_ThrowRangeError(ctx, "invalid smallestUnit");
+        return ctx->ThrowRangeError("invalid smallestUnit");
     /* Determine precision */
     if (has_smallestUnit) {
         precision_type = ti_precision_from_smallest_unit(smallestUnit);
@@ -2294,7 +2294,7 @@ static JSValue js_zoneddatetime_toString(JSContext *ctx, JSValueConst this_val,
             } else {
                 int ret = ti_parse_temporal_timezone_string(s->timeZone, &offset_ns);
                 if (ret != 0)
-                    return JS_ThrowRangeError(ctx, "unsupported time zone");
+                    return ctx->ThrowRangeError("unsupported time zone");
                 offset_sec = (int)(offset_ns / 1000000000LL);
             }
         }
@@ -2430,7 +2430,7 @@ static JSValue js_zoneddatetime_toLocaleString(JSContext *ctx, JSValueConst this
         int has_tz = JS_HasProperty(ctx, argv[1], tz_atom);
         JS_FreeAtom(ctx, tz_atom);
         if (has_tz > 0)
-            return JS_ThrowTypeError(ctx, "timeZone option disallowed");
+            return ctx->ThrowTypeError("timeZone option disallowed");
         if (has_tz < 0)
             return JS_EXCEPTION;
     }
@@ -2552,7 +2552,7 @@ static JSValue js_zoneddatetime_toLocaleString(JSContext *ctx, JSValueConst this
                         JS_FreeValue(ctx, dtf_cal_val);
                         JS_FreeValue(ctx, obj_cal_val);
                         JS_FreeValue(ctx, dtf);
-                        return JS_ThrowRangeError(ctx, "calendar mismatch");
+                        return ctx->ThrowRangeError("calendar mismatch");
                     }
                     JS_FreeCString(ctx, dtf_cal);
                     JS_FreeCString(ctx, obj_cal);
@@ -2590,7 +2590,7 @@ static JSValue js_zoneddatetime_valueOf(JSContext *ctx, JSValueConst this_val,
     (void)argc;
     (void)argv;
     (void)this_val;
-    return JS_ThrowTypeError(ctx, "cannot compare Temporal.ZonedDateTime with < or >");
+    return ctx->ThrowTypeError("cannot compare Temporal.ZonedDateTime with < or >");
 }
 
 /* toInstant */
@@ -2631,7 +2631,7 @@ static JSValue js_zoneddatetime_add_subtract(JSContext *ctx, JSValueConst this_v
         (int64_t)(int)d.months != d.months ||
         (int64_t)(int)d.weeks != d.weeks ||
         (int64_t)(int)d.days != d.days)
-        return JS_ThrowRangeError(ctx, "duration out of range");
+        return ctx->ThrowRangeError("duration out of range");
     /* Time-only path: exact instant arithmetic (AddInstant) per spec */
     if (d.years == 0 && d.months == 0 && d.weeks == 0 && d.days == 0) {
         js_int128_t total_ns = ti_timespec_to_ns(&s->ts);
@@ -2661,13 +2661,13 @@ static JSValue js_zoneddatetime_add_subtract(JSContext *ctx, JSValueConst this_v
             month = ti_calendar_month_code_to_month(s->calendar, year, orig_mc, orig_has_l);
             if (month < 0) {
                 if (!overflow_constrain)
-                    return JS_ThrowRangeError(ctx, "invalid ZonedDateTime");
+                    return ctx->ThrowRangeError("invalid ZonedDateTime");
                 month = ti_calendar_month_code_to_month(s->calendar, year, orig_mc, 0);
             } else if (!overflow_constrain) {
                 int result_mc, result_has_l;
                 ti_calendar_month_to_month_code(s->calendar, year, month, &result_mc, &result_has_l);
                 if (result_mc != orig_mc || result_has_l != orig_has_l)
-                    return JS_ThrowRangeError(ctx, "invalid ZonedDateTime");
+                    return ctx->ThrowRangeError("invalid ZonedDateTime");
             }
             month += sign * (int)d.months;
             pdt_balance_month_calendar(&year, &month, s->calendar);
@@ -2675,7 +2675,7 @@ static JSValue js_zoneddatetime_add_subtract(JSContext *ctx, JSValueConst this_v
                 int dim = ti_calendar_days_in_month(s->calendar, year, month);
                 if (day > dim) {
                     if (!overflow_constrain)
-                        return JS_ThrowRangeError(ctx, "invalid ZonedDateTime");
+                        return ctx->ThrowRangeError("invalid ZonedDateTime");
                     day = dim;
                 }
             }
@@ -2700,7 +2700,7 @@ static JSValue js_zoneddatetime_add_subtract(JSContext *ctx, JSValueConst this_v
                 int64_t utc_sec;
                 int offset_sec;
                 if (ti_tz_local_to_utc(tz_id, ts.secs, 2, &utc_sec, &offset_sec) < 0)
-                    return JS_ThrowRangeError(ctx, "multiple instants found");
+                    return ctx->ThrowRangeError("multiple instants found");
                 ts.secs = utc_sec;
             } else {
                 int64_t offset_ns = 0;
@@ -2955,14 +2955,14 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
             /* era/eraYear handling */
             if (ti_calendar_requires_era(calendar) && (fields.present_mask & (TI_FIELD_ERA | TI_FIELD_ERA_YEAR))) {
                 if (!(fields.present_mask & TI_FIELD_ERA) || !(fields.present_mask & TI_FIELD_ERA_YEAR))
-                    return JS_ThrowTypeError(ctx, "era and eraYear must both be present");
+                    return ctx->ThrowTypeError("era and eraYear must both be present");
                 {
                     int cal_year_from_era;
                     if (fields.era == TI_ERA_UNKNOWN || ti_calendar_era_to_calendar_year(calendar, fields.era, (int)fields.era_year, &cal_year_from_era) < 0)
-                        return JS_ThrowRangeError(ctx, "invalid era");
+                        return ctx->ThrowRangeError("invalid era");
                     if (has_year) {
                         if (year != cal_year_from_era)
-                            return JS_ThrowRangeError(ctx, "year and era/eraYear must agree");
+                            return ctx->ThrowRangeError("year and era/eraYear must agree");
                     } else {
                         year = cal_year_from_era;
                         has_year = 1;
@@ -2971,7 +2971,7 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
             }
 
             if (!has_time_zone)
-                return JS_ThrowTypeError(ctx, "missing timeZone");
+                return ctx->ThrowTypeError("missing timeZone");
             {
                 int overflow_constrain = 1;
                 int offset_idx = 3; /* default reject */
@@ -2992,13 +2992,13 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
                 if (argc >= 2 && ti_get_overflow_option(ctx, argv[1], &overflow_constrain) < 0)
                     return JS_EXCEPTION;
                 if (!has_year || !has_day || (!has_month && !has_month_code))
-                    return JS_ThrowTypeError(ctx, "missing required property");
+                    return ctx->ThrowTypeError("missing required property");
                 {
                     int resolved_month = 0;
                     if (has_month_code)
                         resolved_month = ti_calendar_month_code_to_month(calendar, year, month_from_code, mc_has_l);
                     if (has_month && has_month_code && month != resolved_month)
-                        return JS_ThrowRangeError(ctx, "monthCode and month conflict");
+                        return ctx->ThrowRangeError("monthCode and month conflict");
                     if (has_month_code && !has_month)
                         month = resolved_month;
                 }
@@ -3006,32 +3006,32 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
                 if (has_month_code) {
                     if (is_iso_calendar) {
                         if (month < 1 || month > 12 || mc_has_l)
-                            return JS_ThrowRangeError(ctx, "invalid monthCode");
+                            return ctx->ThrowRangeError("invalid monthCode");
                     } else {
                         if (!ti_calendar_validate_month_code(calendar, month_from_code, mc_has_l))
-                            return JS_ThrowRangeError(ctx, "invalid monthCode");
+                            return ctx->ThrowRangeError("invalid monthCode");
                     }
                 }
                 if (day < 1)
-                    return JS_ThrowRangeError(ctx, "invalid day");
+                    return ctx->ThrowRangeError("invalid day");
                 if (month < 1)
-                    return JS_ThrowRangeError(ctx, "invalid month");
+                    return ctx->ThrowRangeError("invalid month");
                 if (hour < 0 || minute < 0 || second < 0 ||
                     ms < 0 || us < 0 || ns < 0)
-                    return JS_ThrowRangeError(ctx, "invalid time");
+                    return ctx->ThrowRangeError("invalid time");
                 /* Apply overflow handling for month and day in calendar space */
                 if (calendar != CAL_ISO8601 && calendar != CAL_GREGORY) {
                     int max_month = ti_calendar_months_in_year(calendar, year);
                     if (month > max_month) {
                         if (!overflow_constrain)
-                            return JS_ThrowRangeError(ctx, "invalid ZonedDateTime");
+                            return ctx->ThrowRangeError("invalid ZonedDateTime");
                         month = max_month;
                     }
                     {
                         int dim = ti_calendar_days_in_month(calendar, year, month);
                         if (day > dim) {
                             if (!overflow_constrain)
-                                return JS_ThrowRangeError(ctx, "invalid ZonedDateTime");
+                                return ctx->ThrowRangeError("invalid ZonedDateTime");
                             day = dim;
                         }
                     }
@@ -3044,13 +3044,13 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
                     int dim;
                     if (month > 12) {
                         if (!overflow_constrain)
-                            return JS_ThrowRangeError(ctx, "invalid ZonedDateTime");
+                            return ctx->ThrowRangeError("invalid ZonedDateTime");
                         month = 12;
                     }
                     dim = pd_days_in_month(year, month);
                     if (day > dim) {
                         if (!overflow_constrain)
-                            return JS_ThrowRangeError(ctx, "invalid ZonedDateTime");
+                            return ctx->ThrowRangeError("invalid ZonedDateTime");
                         day = dim;
                     }
                 }
@@ -3070,9 +3070,9 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
                             int64_t cand1_utc, cand2_utc;
                             int cand1_off, cand2_off;
                             if (ti_tz_local_to_utc(tz_id, local_sec, 0, &cand1_utc, &cand1_off) < 0)
-                                return JS_ThrowRangeError(ctx, "multiple instants found");
+                                return ctx->ThrowRangeError("multiple instants found");
                             if (ti_tz_local_to_utc(tz_id, local_sec, 1, &cand2_utc, &cand2_off) < 0)
-                                return JS_ThrowRangeError(ctx, "multiple instants found");
+                                return ctx->ThrowRangeError("multiple instants found");
                             {
                                 int64_t cand1_off_ns = (int64_t)cand1_off * 1000000000LL;
                                 int64_t cand2_off_ns = (int64_t)cand2_off * 1000000000LL;
@@ -3084,12 +3084,12 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
                                     offset_sec = cand2_off;
                                 } else {
                                     if (ti_tz_local_to_utc(tz_id, local_sec, dis_idx, &utc_sec, &offset_sec) < 0)
-                                        return JS_ThrowRangeError(ctx, "multiple instants found");
+                                        return ctx->ThrowRangeError("multiple instants found");
                                 }
                             }
                         } else {
                             if (ti_tz_local_to_utc(tz_id, local_sec, dis_idx, &utc_sec, &offset_sec) < 0)
-                                return JS_ThrowRangeError(ctx, "multiple instants found");
+                                return ctx->ThrowRangeError("multiple instants found");
                         }
                         ts.secs = utc_sec;
                         computed_offset_ns = (int64_t)offset_sec * 1000000000LL;
@@ -3133,7 +3133,7 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
                             }
                         } else if (offset_idx == 3) { /* reject */
                             if (computed_offset_ns != prop_offset_ns)
-                                return JS_ThrowRangeError(ctx, "offset does not match time zone");
+                                return ctx->ThrowRangeError("offset does not match time zone");
                         }
                     }
                 }
@@ -3155,18 +3155,18 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
             return JS_EXCEPTION;
         if (ti_parse_iso_datetime_string(ctx, str, &r, TI_PARSE_DEFAULT) < 0) {
             JS_FreeCString(ctx, str);
-            return JS_ThrowRangeError(ctx, "invalid ZonedDateTime string");
+            return ctx->ThrowRangeError("invalid ZonedDateTime string");
         }
         JS_FreeCString(ctx, str);
         /* ZonedDateTime strings must have a bracket timezone annotation */
         if (!r.has_tz_annotation)
-            return JS_ThrowRangeError(ctx, "invalid ZonedDateTime string");
+            return ctx->ThrowRangeError("invalid ZonedDateTime string");
         /* ZonedDateTime must have date */
         if (!r.has_date)
-            return JS_ThrowRangeError(ctx, "invalid ZonedDateTime string");
+            return ctx->ThrowRangeError("invalid ZonedDateTime string");
         /* UTC designator or prefix offset requires time component */
         if ((r.has_utc || r.has_tz_offset) && !r.has_time)
-            return JS_ThrowRangeError(ctx, "invalid ZonedDateTime string");
+            return ctx->ThrowRangeError("invalid ZonedDateTime string");
         pstrcpy(timeZone, sizeof(timeZone), r.tz_annotation);
         /* Canonicalize UTC */
         if (timeZone[0] == 'u' || timeZone[0] == 'U') {
@@ -3201,7 +3201,7 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
                 if (check_local) {
                     int64_t epoch_days = days - 719162;
                     if (epoch_days < -100000000LL || epoch_days > 100000000LL)
-                        return JS_ThrowRangeError(ctx, "invalid ZonedDateTime string");
+                        return ctx->ThrowRangeError("invalid ZonedDateTime string");
                 }
             }
             ts.secs = (days - 719162) * 86400LL + r.hour * 3600LL + r.minute * 60LL + r.second;
@@ -3271,14 +3271,14 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
                         if (offset_idx == 3) { /* reject */
                             if (r.tz_offset_has_seconds) {
                                 if (prefix_offset_ns != computed_offset_ns)
-                                    return JS_ThrowRangeError(ctx, "offset does not match time zone");
+                                    return ctx->ThrowRangeError("offset does not match time zone");
                                 tz_offset_ns = prefix_offset_ns;
                             } else {
                                 int64_t diff_ns = prefix_offset_ns - computed_offset_ns;
                                 if (diff_ns < 0)
                                     diff_ns = -diff_ns;
                                 if (diff_ns >= 60 * 1000000000LL)
-                                    return JS_ThrowRangeError(ctx, "offset does not match time zone");
+                                    return ctx->ThrowRangeError("offset does not match time zone");
                                 tz_offset_ns = computed_offset_ns;
                             }
                         } else if (offset_idx == 0) { /* use */
@@ -3287,7 +3287,7 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
                             int64_t utc_sec;
                             int act_offset_sec;
                             if (ti_tz_local_to_utc(tz_id, ts.secs, dis_idx, &utc_sec, &act_offset_sec) < 0)
-                                return JS_ThrowRangeError(ctx, "multiple instants found");
+                                return ctx->ThrowRangeError("multiple instants found");
                             ts.secs = utc_sec;
                             tz_offset_ns = (int64_t)act_offset_sec * 1000000000LL;
                             has_computed_utc = 1;
@@ -3301,7 +3301,7 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
                                 int64_t utc_sec;
                                 int act_offset_sec;
                                 if (ti_tz_local_to_utc(tz_id, ts.secs, dis_idx, &utc_sec, &act_offset_sec) < 0)
-                                    return JS_ThrowRangeError(ctx, "multiple instants found");
+                                    return ctx->ThrowRangeError("multiple instants found");
                                 ts.secs = utc_sec;
                                 tz_offset_ns = (int64_t)act_offset_sec * 1000000000LL;
                                 has_computed_utc = 1;
@@ -3312,7 +3312,7 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
                         tz_offset_ns = prefix_offset_ns;
                     } else if (offset_idx == 3) { /* reject */
                         if (prefix_offset_ns != timezone_offset_ns)
-                            return JS_ThrowRangeError(ctx, "offset does not match time zone");
+                            return ctx->ThrowRangeError("offset does not match time zone");
                         tz_offset_ns = prefix_offset_ns;
                     } else if (offset_idx == 0) { /* use */
                         tz_offset_ns = prefix_offset_ns;
@@ -3331,7 +3331,7 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
                             /* Date-only string: use GetStartOfDay semantics */
                             int64_t utc_sec = ti_get_start_of_day_sec(tz_id, ts.secs);
                             if (utc_sec == INT64_MIN)
-                                return JS_ThrowRangeError(ctx, "multiple instants found");
+                                return ctx->ThrowRangeError("multiple instants found");
                             ts.secs = utc_sec;
                             tz_offset_ns = (int64_t)ti_tz_offset_at_sec(tz_id, utc_sec) * 1000000000LL;
                             has_computed_utc = 1;
@@ -3339,7 +3339,7 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
                             int64_t utc_sec;
                             int offset_sec;
                             if (ti_tz_local_to_utc(tz_id, ts.secs, dis_idx, &utc_sec, &offset_sec) < 0)
-                                return JS_ThrowRangeError(ctx, "multiple instants found");
+                                return ctx->ThrowRangeError("multiple instants found");
                             ts.secs = utc_sec;
                             tz_offset_ns = (int64_t)offset_sec * 1000000000LL;
                             has_computed_utc = 1;
@@ -3370,11 +3370,11 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
         {
             CalendarType cal = r.has_calendar ? r.calendar : CAL_ISO8601;
             if (cal == CAL_UNKNOWN)
-                return JS_ThrowRangeError(ctx, "invalid calendar ID");
+                return ctx->ThrowRangeError("invalid calendar ID");
             return js_create_zoneddatetime(ctx, &ts, timeZone, cal);
         }
     }
-    return JS_ThrowTypeError(ctx, "unsupported argument type for Temporal.ZonedDateTime.from");
+    return ctx->ThrowTypeError("unsupported argument type for Temporal.ZonedDateTime.from");
 }
 
 static const JSCFunctionListEntry js_zoneddatetime_proto_funcs[] = {

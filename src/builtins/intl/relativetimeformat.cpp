@@ -5,7 +5,7 @@
 #include <string.h>
 #include <math.h>
 
-#include "quickjs.h"
+#include "internal.h"
 #include "util/cutils.h"
 #include "intl_private.h"
 
@@ -122,7 +122,7 @@ static JSValue js_relativetimeformat_constructor(JSContext *ctx,
                     goto fail;
                 }
                 if (strcmp(str, "lookup") && strcmp(str, "best fit")) {
-                    JS_ThrowRangeError(ctx, "invalid localeMatcher option");
+                    ctx->ThrowRangeError("invalid localeMatcher option");
                     JS_FreeCString(ctx, str);
                     JS_FreeValue(ctx, options);
                     goto fail;
@@ -147,7 +147,7 @@ static JSValue js_relativetimeformat_constructor(JSContext *ctx,
                     goto fail;
                 }
                 if (!is_valid_locale_type(str)) {
-                    JS_ThrowRangeError(ctx, "invalid numberingSystem option");
+                    ctx->ThrowRangeError("invalid numberingSystem option");
                     JS_FreeCString(ctx, str);
                     JS_FreeValue(ctx, options);
                     goto fail;
@@ -178,7 +178,7 @@ static JSValue js_relativetimeformat_constructor(JSContext *ctx,
                     goto fail;
                 }
                 if (strcmp(str, "long") && strcmp(str, "short") && strcmp(str, "narrow")) {
-                    JS_ThrowRangeError(ctx, "invalid style option");
+                    ctx->ThrowRangeError("invalid style option");
                     JS_FreeCString(ctx, str);
                     JS_FreeValue(ctx, options);
                     goto fail;
@@ -208,7 +208,7 @@ static JSValue js_relativetimeformat_constructor(JSContext *ctx,
                     goto fail;
                 }
                 if (strcmp(str, "always") && strcmp(str, "auto")) {
-                    JS_ThrowRangeError(ctx, "invalid numeric option");
+                    ctx->ThrowRangeError("invalid numeric option");
                     JS_FreeCString(ctx, str);
                     JS_FreeValue(ctx, options);
                     goto fail;
@@ -296,7 +296,7 @@ static int js_relativetimeformat_validate(JSContext *ctx, int argc, JSValueConst
     if (JS_ToFloat64(ctx, &d, argv[0]) < 0)
         return -1;
     if (!isfinite(d))
-        return JS_ThrowRangeError(ctx, "invalid value"), -1;
+        return ctx->ThrowRangeError("invalid value"), -1;
     *pvalue = d;
 
     /* Validate unit */
@@ -333,7 +333,7 @@ static int js_relativetimeformat_validate(JSContext *ctx, int argc, JSValueConst
     return 0;
 
 invalid_unit:
-    return JS_ThrowRangeError(ctx, "invalid unit"), -1;
+    return ctx->ThrowRangeError("invalid unit"), -1;
 }
 
 /* --- Relative time formatting helpers --- */
@@ -791,7 +791,7 @@ static JSValue js_relativetimeformat_format(JSContext *ctx, JSValueConst this_va
 
     unit_idx = rtf_unit_idx(unit_buf);
     if (unit_idx < 0)
-        return JS_ThrowRangeError(ctx, "invalid unit"), JS_EXCEPTION;
+        return ctx->ThrowRangeError("invalid unit"), JS_EXCEPTION;
 
     ivalue = 999;
     if (value == 1.0) ivalue = 1;
@@ -897,7 +897,7 @@ static JSValue js_relativetimeformat_formatToParts(JSContext *ctx, JSValueConst 
     unit_idx = rtf_unit_idx(unit_buf);
     if (unit_idx < 0) {
         JS_FreeValue(ctx, arr);
-        return JS_ThrowRangeError(ctx, "invalid unit"), JS_EXCEPTION;
+        return ctx->ThrowRangeError("invalid unit"), JS_EXCEPTION;
     }
 
     ivalue = 999;

@@ -1,3 +1,4 @@
+#pragma once
 typedef JSPalThread pthread_t;
 typedef JSPalMutex pthread_mutex_t;
 typedef JSPalCond pthread_cond_t;

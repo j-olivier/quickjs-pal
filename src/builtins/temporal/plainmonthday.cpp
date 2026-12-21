@@ -5,7 +5,7 @@
 #include <string.h>
 #include <math.h>
 
-#include "quickjs.h"
+#include "internal.h"
 #include "util/cutils.h"
 #include "temporal_private.h"
 
@@ -29,7 +29,7 @@ static JSValue js_create_plainmonthday_with_calendar2(JSContext *ctx, JSValueCon
     JSPlainMonthDayData *s;
     JSValue obj;
     if (!ti_is_date_within_iso_limits(iso_year, iso_month, iso_day))
-        return JS_ThrowRangeError(ctx, "PlainMonthDay out of range");
+        return ctx->ThrowRangeError("PlainMonthDay out of range");
     s = (JSPlainMonthDayData*)js_mallocz(ctx, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
@@ -61,11 +61,11 @@ static int pmd_to_integer_with_truncation(JSContext *ctx, JSValueConst val, int 
     if (JS_ToFloat64(ctx, &d, val))
         return -1;
     if (!isfinite(d)) {
-        JS_ThrowRangeError(ctx, "value must be an integer");
+        ctx->ThrowRangeError("value must be an integer");
         return -1;
     }
     if (d < INT32_MIN || d > INT32_MAX) {
-        JS_ThrowRangeError(ctx, "value out of range");
+        ctx->ThrowRangeError("value out of range");
         return -1;
     }
     *pres = (int)(d < 0 ? ceil(d) : floor(d));
@@ -92,10 +92,10 @@ static JSValue js_plainmonthday_constructor(JSContext *ctx, JSValueConst new_tar
             if (pmd_to_integer_with_truncation(ctx, argv[3], &year) < 0)
                 return JS_EXCEPTION;
             if (ti_is_minus_zero(argv[3]))
-                return JS_ThrowRangeError(ctx, "minus zero year is not allowed");
+                return ctx->ThrowRangeError("minus zero year is not allowed");
         }
         if (month < 1 || month > 12 || day < 1 || day > pd_days_in_month(year, month))
-            return JS_ThrowRangeError(ctx, "invalid PlainMonthDay");
+            return ctx->ThrowRangeError("invalid PlainMonthDay");
         return js_create_plainmonthday_with_calendar2(ctx, new_target, year, month, day, calendar);
     }
 }
@@ -377,24 +377,24 @@ static JSValue js_plainmonthday_with(JSContext *ctx, JSValueConst this_val,
                 return JS_EXCEPTION;
         }
         if (s->calendar != CAL_ISO8601 && has_month_prop && !has_month_code)
-            return JS_ThrowTypeError(ctx, "monthCode is required");
+            return ctx->ThrowTypeError("monthCode is required");
         if (has_month_code) {
             if (!ti_calendar_validate_month_code(s->calendar, month_code_val, has_month_code_l))
-                return JS_ThrowRangeError(ctx, "monthCode is not valid for this calendar");
+                return ctx->ThrowRangeError("monthCode is not valid for this calendar");
             month = month_code_val;
         } else if (has_month_prop) {
             month = month_prop_val;
         }
         if (has_month_code && has_month_prop && month_code_val != month_prop_val &&
             ti_calendar_enforces_month_monthcode_agreement(s->calendar))
-            return JS_ThrowRangeError(ctx, "month and monthCode must agree");
+            return ctx->ThrowRangeError("month and monthCode must agree");
         {
             int ref_year = has_year ? year_for_overflow : orig_cal_y;
             int max_month = ti_calendar_months_in_year(s->calendar, ref_year);
 
             if (month < 1 || month > max_month) {
                 if (!overflow_constrain)
-                    return JS_ThrowRangeError(ctx, "invalid PlainMonthDay");
+                    return ctx->ThrowRangeError("invalid PlainMonthDay");
                 if (month > max_month)
                     month = max_month;
                 else if (month < 1)
@@ -404,7 +404,7 @@ static JSValue js_plainmonthday_with(JSContext *ctx, JSValueConst this_val,
             int dim = ti_calendar_days_in_month(s->calendar, ref_year, month);
             if (day > dim || day < 1) {
                 if (!overflow_constrain)
-                    return JS_ThrowRangeError(ctx, "invalid PlainMonthDay");
+                    return ctx->ThrowRangeError("invalid PlainMonthDay");
                 if (day > dim)
                     day = dim;
                 else if (day < 1)
@@ -415,7 +415,7 @@ static JSValue js_plainmonthday_with(JSContext *ctx, JSValueConst this_val,
                                                        has_month_code ? has_month_code_l : 0,
                                                        day, overflow_constrain, 0,
                                                        &iso_y, &iso_m, &iso_d) < 0)
-            return JS_ThrowRangeError(ctx, "invalid PlainMonthDay");
+            return ctx->ThrowRangeError("invalid PlainMonthDay");
         return js_create_plainmonthday_with_calendar(ctx, iso_y, iso_m, iso_d, s->calendar);
     }
 }
@@ -473,7 +473,7 @@ static JSValue js_plainmonthday_valueOf(JSContext *ctx, JSValueConst this_val,
     (void)argc;
     (void)argv;
     (void)this_val;
-    return JS_ThrowTypeError(ctx, "cannot compare Temporal.PlainMonthDay with < or >");
+    return ctx->ThrowTypeError("cannot compare Temporal.PlainMonthDay with < or >");
 }
 
 /* Temporal.PlainMonthDay.from */
@@ -549,19 +549,19 @@ static JSValue js_plainmonthday_from(JSContext *ctx, JSValueConst this_val,
             if (ti_calendar_requires_era(calendar) &&
                 (fields.present_mask & (TI_FIELD_ERA | TI_FIELD_ERA_YEAR))) {
                 if (!(fields.present_mask & TI_FIELD_ERA) || !(fields.present_mask & TI_FIELD_ERA_YEAR))
-                    return JS_ThrowTypeError(ctx, "era and eraYear must both be present");
+                    return ctx->ThrowTypeError("era and eraYear must both be present");
                 {
                     int iso_year;
                     if (fields.era == TI_ERA_UNKNOWN || ti_calendar_era_to_iso_year(calendar, fields.era, (int)fields.era_year, &iso_year) < 0)
-                        return JS_ThrowRangeError(ctx, "invalid era");
+                        return ctx->ThrowRangeError("invalid era");
                     if (has_year && ref_year != iso_year)
-                        return JS_ThrowRangeError(ctx, "year and era/eraYear must agree");
+                        return ctx->ThrowRangeError("year and era/eraYear must agree");
                     ref_year = iso_year;
                     has_year = 1;
                 }
             }
             if (!has_any)
-                return JS_ThrowTypeError(ctx, "plain object is not a valid property bag and does not convert to a string");
+                return ctx->ThrowTypeError("plain object is not a valid property bag and does not convert to a string");
             /* Validate options AFTER reading fields */
             if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
                 return JS_EXCEPTION;
@@ -569,31 +569,31 @@ static JSValue js_plainmonthday_from(JSContext *ctx, JSValueConst this_val,
                 return JS_EXCEPTION;
             /* Missing property check before algorithmic validation */
             if (!has_month || !has_day)
-                return JS_ThrowTypeError(ctx, "invalid PlainMonthDay");
+                return ctx->ThrowTypeError("invalid PlainMonthDay");
             /* Non-ISO calendars require monthCode or year */
             if (calendar != CAL_ISO8601 && !has_month_code && !has_year) {
-                return JS_ThrowTypeError(ctx, "invalid PlainMonthDay");
+                return ctx->ThrowTypeError("invalid PlainMonthDay");
             }
             /* Non-ISO calendars require year when numeric month is present */
             if (calendar != CAL_ISO8601 && has_numeric_month && !has_year) {
-                return JS_ThrowTypeError(ctx, "invalid PlainMonthDay");
+                return ctx->ThrowTypeError("invalid PlainMonthDay");
             }
             /* Validate monthCode */
             if (fields.present_mask & TI_FIELD_MONTH_CODE) {
                 if (!ti_calendar_validate_month_code(calendar, parsed_month, fields.month_code_has_l))
-                    return JS_ThrowRangeError(ctx, "invalid PlainMonthDay");
+                    return ctx->ThrowRangeError("invalid PlainMonthDay");
                 month = parsed_month;
             }
             /* Check month/monthCode agreement */
             if (has_numeric_month && (fields.present_mask & TI_FIELD_MONTH_CODE)) {
                 int resolved = ti_calendar_month_code_to_month(calendar, ref_year, parsed_month, fields.month_code_has_l);
                 if (resolved >= 0 && fields.month != resolved)
-                    return JS_ThrowRangeError(ctx, "month and monthCode must agree");
+                    return ctx->ThrowRangeError("month and monthCode must agree");
             }
             /* Bail out early if year is out of supported range for non-ISO calendars */
             if (has_year && calendar != CAL_ISO8601) {
                 if (ref_year < -271821 || ref_year > 275760)
-                    return JS_ThrowRangeError(ctx, "invalid PlainMonthDay");
+                    return ctx->ThrowRangeError("invalid PlainMonthDay");
             }
             /* When only numeric month is provided, convert to monthCode */
             if (has_month && !has_month_code && calendar != CAL_ISO8601 && calendar != CAL_GREGORY) {
@@ -602,7 +602,7 @@ static JSValue js_plainmonthday_from(JSContext *ctx, JSValueConst this_val,
                 int max_m = ti_calendar_months_in_year(calendar, user_year);
                 if (month < 1 || month > max_m) {
                     if (!overflow_constrain)
-                        return JS_ThrowRangeError(ctx, "invalid PlainMonthDay");
+                        return ctx->ThrowRangeError("invalid PlainMonthDay");
                     if (month < 1) month = 1;
                     else month = max_m;
                 }
@@ -613,7 +613,7 @@ static JSValue js_plainmonthday_from(JSContext *ctx, JSValueConst this_val,
             }
         }
         if (month < 1)
-            return JS_ThrowRangeError(ctx, "invalid PlainMonthDay");
+            return ctx->ThrowRangeError("invalid PlainMonthDay");
         {
             int iso_y, iso_m, iso_d;
             {
@@ -622,7 +622,7 @@ static JSValue js_plainmonthday_from(JSContext *ctx, JSValueConst this_val,
                                                               has_month_code ? month_code_has_l : 0,
                                                               day, overflow_constrain, overflow_year,
                                                               &iso_y, &iso_m, &iso_d) < 0)
-                    return JS_ThrowRangeError(ctx, "invalid PlainMonthDay");
+                    return ctx->ThrowRangeError("invalid PlainMonthDay");
                 return js_create_plainmonthday_with_calendar(ctx, iso_y, iso_m, iso_d, calendar);
             }
         }
@@ -636,12 +636,12 @@ static JSValue js_plainmonthday_from(JSContext *ctx, JSValueConst this_val,
             return JS_EXCEPTION;
         if (ti_is_minus_zero_year(str)) {
             JS_FreeCString(ctx, str);
-            return JS_ThrowRangeError(ctx, "invalid PlainMonthDay string");
+            return ctx->ThrowRangeError("invalid PlainMonthDay string");
         }
         memset(&result, 0, sizeof(result));
         if (ti_parse_iso_datetime_string(ctx, str, &result, TI_PARSE_PLAIN_MONTHDAY) < 0) {
             JS_FreeCString(ctx, str);
-            return JS_ThrowRangeError(ctx, "invalid PlainMonthDay string");
+            return ctx->ThrowRangeError("invalid PlainMonthDay string");
         }
         JS_FreeCString(ctx, str);
         if (result.has_date) {
@@ -655,10 +655,10 @@ static JSValue js_plainmonthday_from(JSContext *ctx, JSValueConst this_val,
         }
         str_calendar = result.has_calendar ? result.calendar : CAL_ISO8601;
         if (str_calendar == CAL_UNKNOWN)
-            return JS_ThrowRangeError(ctx, "invalid PlainMonthDay string");
+            return ctx->ThrowRangeError("invalid PlainMonthDay string");
         /* For month-day strings without a year, only iso8601 calendar is allowed */
         if (!result.has_date && str_calendar != CAL_ISO8601)
-            return JS_ThrowRangeError(ctx, "invalid PlainMonthDay string");
+            return ctx->ThrowRangeError("invalid PlainMonthDay string");
         /* Validate options AFTER string parsing */
         if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
             return JS_EXCEPTION;
@@ -670,7 +670,7 @@ static JSValue js_plainmonthday_from(JSContext *ctx, JSValueConst this_val,
                 int cal_y, cal_m, cal_d, cal_month, cal_has_l;
                 int iso_y, iso_m, iso_d;
                 if (!ti_is_date_within_iso_limits(pm_year, pm_month, pm_day))
-                    return JS_ThrowRangeError(ctx, "invalid PlainMonthDay string");
+                    return ctx->ThrowRangeError("invalid PlainMonthDay string");
                 /* ISODateToFields(calendar, isoDate, ~month-day~) gives the
                    month code and day of the parsed date; the resulting
                    PlainMonthDay stores a reference date chosen by
@@ -682,14 +682,14 @@ static JSValue js_plainmonthday_from(JSContext *ctx, JSValueConst this_val,
                 if (ti_calendar_monthday_iso_reference_date(str_calendar, cal_month,
                                                             cal_has_l, cal_d, 1, 0,
                                                             &iso_y, &iso_m, &iso_d) < 0)
-                    return JS_ThrowRangeError(ctx, "invalid PlainMonthDay string");
+                    return ctx->ThrowRangeError("invalid PlainMonthDay string");
                 return js_create_plainmonthday_with_calendar(ctx, iso_y, iso_m, iso_d,
                                                              str_calendar);
             }
             return js_create_plainmonthday_with_calendar(ctx, str_ref_year, pm_month, pm_day, str_calendar);
         }
     }
-    return JS_ThrowTypeError(ctx, "unsupported argument type for Temporal.PlainMonthDay.from");
+    return ctx->ThrowTypeError("unsupported argument type for Temporal.PlainMonthDay.from");
 }
 
 static JSValue js_plainmonthday_toPlainDate(JSContext *ctx, JSValueConst this_val,
@@ -703,7 +703,7 @@ static JSValue js_plainmonthday_toPlainDate(JSContext *ctx, JSValueConst this_va
         return JS_EXCEPTION;
     val = argv[0];
     if (!JS_IsObject(val))
-        return JS_ThrowTypeError(ctx, "toPlainDate argument must be an object");
+        return ctx->ThrowTypeError("toPlainDate argument must be an object");
     {
         JSValue v = JS_GetPropertyStr(ctx, val, "year");
         double d;
@@ -715,15 +715,15 @@ static JSValue js_plainmonthday_toPlainDate(JSContext *ctx, JSValueConst this_va
             }
             if (ti_is_minus_zero(v)) {
                 JS_FreeValue(ctx, v);
-                return JS_ThrowRangeError(ctx, "minus zero year is not allowed");
+                return ctx->ThrowRangeError("minus zero year is not allowed");
             }
             JS_FreeValue(ctx, v);
             if (!isfinite(d)) {
-                JS_ThrowRangeError(ctx, "year must be an integer");
+                ctx->ThrowRangeError("year must be an integer");
                 return JS_EXCEPTION;
             }
             if (d < INT32_MIN || d > INT32_MAX) {
-                JS_ThrowRangeError(ctx, "year out of range");
+                ctx->ThrowRangeError("year out of range");
                 return JS_EXCEPTION;
             }
             year = (int)(d < 0 ? ceil(d) : floor(d));
@@ -739,7 +739,7 @@ static JSValue js_plainmonthday_toPlainDate(JSContext *ctx, JSValueConst this_va
                 if (JS_IsUndefined(era_v) || JS_IsUndefined(eraYear_v)) {
                     JS_FreeValue(ctx, era_v);
                     JS_FreeValue(ctx, eraYear_v);
-                    return JS_ThrowTypeError(ctx, "era and eraYear must both be present");
+                    return ctx->ThrowTypeError("era and eraYear must both be present");
                 }
                 const char *era_str = JS_ToCString(ctx, era_v);
                 if (!era_str) {
@@ -752,7 +752,7 @@ static JSValue js_plainmonthday_toPlainDate(JSContext *ctx, JSValueConst this_va
                 JS_FreeValue(ctx, era_v);
                 if (era == TI_ERA_UNKNOWN) {
                     JS_FreeValue(ctx, eraYear_v);
-                    return JS_ThrowRangeError(ctx, "invalid era");
+                    return ctx->ThrowRangeError("invalid era");
                 }
                 if (JS_ToFloat64(ctx, &d, eraYear_v) < 0) {
                     JS_FreeValue(ctx, eraYear_v);
@@ -760,12 +760,12 @@ static JSValue js_plainmonthday_toPlainDate(JSContext *ctx, JSValueConst this_va
                 }
                 JS_FreeValue(ctx, eraYear_v);
                 if (!isfinite(d)) {
-                    JS_ThrowRangeError(ctx, "eraYear must be an integer");
+                    ctx->ThrowRangeError("eraYear must be an integer");
                     return JS_EXCEPTION;
                 }
                 int iso_year;
                 if (ti_calendar_era_to_iso_year(s->calendar, era, (int)d, &iso_year) < 0)
-                    return JS_ThrowRangeError(ctx, "invalid era");
+                    return ctx->ThrowRangeError("invalid era");
                 year = iso_year;
                 has_year = 1;
             } else {
@@ -774,7 +774,7 @@ static JSValue js_plainmonthday_toPlainDate(JSContext *ctx, JSValueConst this_va
             }
         }
         if (!has_year)
-            return JS_ThrowTypeError(ctx, "missing year property");
+            return ctx->ThrowTypeError("missing year property");
     }
     {
         int cal_y, cal_m, cal_d;
@@ -793,14 +793,14 @@ static JSValue js_plainmonthday_toPlainDate(JSContext *ctx, JSValueConst this_va
                     return JS_EXCEPTION;
             }
             if (!overflow_constrain)
-                return JS_ThrowRangeError(ctx, "invalid PlainDate");
+                return ctx->ThrowRangeError("invalid PlainDate");
             if (day > dim)
                 day = dim;
             else if (day < 1)
                 day = 1;
         }
         if (ti_calendar_date_to_iso(s->calendar, year, cal_m, day, &iso_y, &iso_m, &iso_d) < 0)
-            return JS_ThrowRangeError(ctx, "invalid PlainDate");
+            return ctx->ThrowRangeError("invalid PlainDate");
         return js_create_plaindate_with_calendar(ctx, iso_y, iso_m, iso_d, s->calendar);
     }
 }

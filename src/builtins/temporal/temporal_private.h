@@ -5,7 +5,7 @@
 #ifndef TEMPORAL_PRIVATE_H
 #define TEMPORAL_PRIVATE_H
 
-#include "quickjs.h"
+#include "internal.h"
 #include "timezone.h"
 
 /* 128-bit integer type: __int128 on 64-bit, _BitInt(128) on 32-bit */
@@ -36,7 +36,7 @@ int ti_is_partial_temporal_object(JSContext *ctx, JSValueConst obj);
 static inline int ti_validate_options_object(JSContext *ctx, JSValueConst v)
 {
     if (!JS_IsUndefined(v) && !JS_IsObject(v)) {
-        JS_ThrowTypeError(ctx, "options must be an object");
+        ctx->ThrowTypeError("options must be an object");
         return -1;
     }
     return 0;

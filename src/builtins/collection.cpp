@@ -52,7 +52,7 @@ void js_weakref_free(JSRuntime *rt, JSValue val)
            free_zero_refcount() */
         if (p->weakref_count == 0 && js_rc(p)->ref_count == 0 &&
             js_rc(p)->mark == 0) {
-            rt->free(p);
+            rt->Free(p);
         }
     } else if (val.tag() == JS_TAG_SYMBOL) {
         JSString *p = JS_VALUE_GET_STRING(val);
@@ -60,7 +60,7 @@ void js_weakref_free(JSRuntime *rt, JSValue val)
         p->hash--;
         if (p->hash == 0 && js_rc(p)->ref_count == 0) {
             /* can remove the dummy structure */
-            rt->free(p);
+            rt->Free(p);
         }
     }
 }
@@ -99,7 +99,7 @@ static JSValue js_map_constructor(JSContext *ctx, JSValueConst new_target,
     obj = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_MAP + magic);
     if (JS_IsException(obj))
         return JS_EXCEPTION;
-    s = (JSMapState *)ctx->mallocz(sizeof(*s));
+    s = (JSMapState *)ctx->Mallocz(sizeof(*s));
     if (!s)
         goto fail;
     init_list_head(&s->iterators);
@@ -111,7 +111,7 @@ static JSValue js_map_constructor(JSContext *ctx, JSValueConst new_target,
     JS_SetOpaque(obj, s);
     s->hash_bits = 1;
     s->hash_size = 1U << s->hash_bits;
-    s->hash_table = (uint32_t *)ctx->mallocz_array(s->hash_size, sizeof(s->hash_table[0]));
+    s->hash_table = (uint32_t *)ctx->MalloczArray(s->hash_size, sizeof(s->hash_table[0]));
     if (!s->hash_table)
         goto fail;
     s->record_count_threshold = 4;
@@ -127,7 +127,7 @@ static JSValue js_map_constructor(JSContext *ctx, JSValueConst new_target,
         if (JS_IsException(adder))
             goto fail;
         if (!JS_IsFunction(ctx, adder)) {
-            JS_ThrowTypeError(ctx, "set/add is not a function");
+            ctx->ThrowTypeError("set/add is not a function");
             goto fail;
         }
 
@@ -156,7 +156,7 @@ static JSValue js_map_constructor(JSContext *ctx, JSValueConst new_target,
                 key = JS_UNDEFINED;
                 value = JS_UNDEFINED;
                 if (!JS_IsObject(item)) {
-                    JS_ThrowTypeErrorNotAnObject(ctx);
+                    ctx->ThrowTypeErrorNotAnObject();
                     goto fail1;
                 }
                 key = JS_GetPropertyUint32(ctx, item, 0);
@@ -323,7 +323,7 @@ static void map_hash_resize(JSContext *ctx, JSMapState *s)
     /* XXX: no reporting of memory allocation failure */
     new_hash_bits = min_int(s->hash_bits + 1, 31);
     new_hash_size = 1U << new_hash_bits;
-    new_hash_table = (uint32_t *)ctx->realloc_array(s->hash_table,
+    new_hash_table = (uint32_t *)ctx->ReallocArray(s->hash_table,
                                       new_hash_size, sizeof(new_hash_table[0]), NULL);
     if (!new_hash_table)
         return;
@@ -392,7 +392,7 @@ static void map_compact(JSContext *ctx, JSMapState *s)
         iterator_count++;
     }
     if (iterator_count > 0) {
-        iterators = (JSMapIteratorData **)ctx->malloc_array(iterator_count, sizeof(iterators[0]));
+        iterators = (JSMapIteratorData **)ctx->MallocArray(iterator_count, sizeof(iterators[0]));
         if (!iterators)
             return;
         
@@ -426,13 +426,13 @@ static void map_compact(JSContext *ctx, JSMapState *s)
     for(; idx < iterator_count; idx++)
         iterators[idx]->idx = j - 1;
     
-    ctx->free(iterators);
+    ctx->Free(iterators);
     
     s->record_total = j;
     s->deleted_record_count = 0;
 
     /* reduce the size of the records */
-    new_records = (JSMapRecord *)ctx->realloc(s->records, js_array_size(s->record_total, sizeof(s->records[0])));
+    new_records = (JSMapRecord *)ctx->Realloc(s->records, js_array_size(s->record_total, sizeof(s->records[0])));
     if (new_records || s->record_total == 0) {
         s->records = new_records;
         s->record_size = s->record_total;
@@ -455,7 +455,7 @@ static JSMapRecord *map_add_record(JSContext *ctx, JSMapState *s,
     JSMapRecord *mr;
 
     if (unlikely(s->record_total >= INT32_MAX)) {
-        JS_ThrowOutOfMemory(ctx);
+        ctx->ThrowOutOfMemory();
         return NULL;
     }
     if (js_expand_array_min(ctx, &s->records, &s->record_size, s->record_total + 1, 4))
@@ -546,7 +546,7 @@ static JSValue js_map_set(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     key = map_normalize_key_const(ctx, argv[0]);
     if (s->is_weak && !js_weakref_is_target(key))
-        return JS_ThrowTypeError(ctx, "invalid value used as %s key", (magic & MAGIC_SET) ? "WeakSet" : "WeakMap");
+        return ctx->ThrowTypeError("invalid value used as %s key", (magic & MAGIC_SET) ? "WeakSet" : "WeakMap");
     if (magic & MAGIC_SET)
         value = JS_UNDEFINED;
     else
@@ -625,10 +625,10 @@ static JSValue js_map_getOrInsert(JSContext *ctx, JSValueConst this_val,
     if (!s)
         return JS_EXCEPTION;
     if (computed && !JS_IsFunction(ctx, argv[1]))
-        return JS_ThrowTypeError(ctx, "not a function");
+        return ctx->ThrowTypeError("not a function");
     key = map_normalize_key_const(ctx, argv[0]);
     if (s->is_weak && !js_weakref_is_target(key))
-        return JS_ThrowTypeError(ctx, "invalid value used as WeakMap key");
+        return ctx->ThrowTypeError("invalid value used as WeakMap key");
     mr = map_find_record(ctx, s, key);
     if (!mr) {
         if (computed) {
@@ -709,7 +709,7 @@ static JSMapIteratorData *js_create_map_iterator_internal(JSContext *ctx, JSValu
     JSObject *p = JS_VALUE_GET_OBJ(obj);
     JSMapState *s = p->u.map_state;
 
-    it = (JSMapIteratorData *)ctx->malloc(sizeof(*it));
+    it = (JSMapIteratorData *)ctx->Malloc(sizeof(*it));
     if (!it)
         return NULL;
     it->obj = JS_DupValue(ctx, obj);
@@ -726,7 +726,7 @@ static void js_free_map_iterator_internal(JSRuntime *rt, JSMapIteratorData *it)
     if (it->link.next)
         list_del(&it->link);
     JS_FreeValueRT(rt, it->obj);
-    rt->free(it);
+    rt->Free(it);
 }
 
 static JSValue js_map_forEach(JSContext *ctx, JSValueConst this_val,
@@ -818,7 +818,7 @@ JSValue js_object_groupBy(JSContext *ctx, JSValueConst this_val,
 
     for (idx = 0; ; idx++) {
         if (idx >= MAX_SAFE_INTEGER) {
-            JS_ThrowTypeError(ctx, "too many elements");
+            ctx->ThrowTypeError("too many elements");
             goto iterator_close_exception;
         }
         v = JS_IteratorNext(ctx, iter, next, &done);
@@ -925,12 +925,12 @@ void js_map_finalizer(JSRuntime *rt, JSValue val)
                 JS_FreeValueRT(rt, mr->key);
             JS_FreeValueRT(rt, mr->value);
         }
-        rt->free(s->records);
-        rt->free(s->hash_table);
+        rt->Free(s->records);
+        rt->Free(s->hash_table);
         if (s->is_weak) {
             list_del(&s->weakref_header.link);
         }
-        rt->free(s);
+        rt->Free(s);
     }
 }
 
@@ -1079,7 +1079,7 @@ static int get_set_record(JSContext *ctx, JSValueConst obj,
         if (JS_ToFloat64Free(ctx, &d, v) < 0)
             goto exception;
         if (isnan(d)) {
-            JS_ThrowTypeError(ctx, ".size is not a number");
+            ctx->ThrowTypeError(".size is not a number");
             goto exception;
         }
         if (d < INT64_MIN)
@@ -1089,7 +1089,7 @@ static int get_set_record(JSContext *ctx, JSValueConst obj,
         else
             size = (int64_t)d;
         if (size < 0) {
-            JS_ThrowRangeError(ctx, ".size must be positive");
+            ctx->ThrowRangeError(".size must be positive");
             goto exception;
         }
     }
@@ -1098,11 +1098,11 @@ static int get_set_record(JSContext *ctx, JSValueConst obj,
     if (JS_IsException(has))
         goto exception;
     if (JS_IsUndefined(has)) {
-        JS_ThrowTypeError(ctx, ".has is undefined");
+        ctx->ThrowTypeError(".has is undefined");
         goto exception;
     }
     if (!JS_IsFunction(ctx, has)) {
-        JS_ThrowTypeError(ctx, ".has is not a function");
+        ctx->ThrowTypeError(".has is not a function");
         goto exception;
     }
 
@@ -1110,11 +1110,11 @@ static int get_set_record(JSContext *ctx, JSValueConst obj,
     if (JS_IsException(keys))
         goto exception;
     if (JS_IsUndefined(keys)) {
-        JS_ThrowTypeError(ctx, ".keys is undefined");
+        ctx->ThrowTypeError(".keys is undefined");
         goto exception;
     }
     if (!JS_IsFunction(ctx, keys)) {
-        JS_ThrowTypeError(ctx, ".keys is not a function");
+        ctx->ThrowTypeError(".keys is not a function");
         goto exception;
     }
     *psize = size;

@@ -6,7 +6,7 @@
 #include <ctype.h>
 #include <math.h>
 
-#include "quickjs.h"
+#include "internal.h"
 #include "util/cutils.h"
 #include "intl_private.h"
 
@@ -1226,7 +1226,7 @@ static JSValue js_numberformat_unwrap(JSContext *ctx, JSValueConst this_val)
     int is_instance;
 
     if (!JS_IsObject(this_val))
-        return JS_ThrowTypeError(ctx, "NumberFormat object expected");
+        return ctx->ThrowTypeError("NumberFormat object expected");
 
     s = (JSNumberFormatData*)JS_GetOpaque(this_val, js_numberformat_class_id);
     if (s)
@@ -1239,7 +1239,7 @@ static JSValue js_numberformat_unwrap(JSContext *ctx, JSValueConst this_val)
     if (is_instance < 0)
         return JS_EXCEPTION;
     if (!is_instance)
-        return JS_ThrowTypeError(ctx, "NumberFormat object expected");
+        return ctx->ThrowTypeError("NumberFormat object expected");
 
     /* Return the fallback symbol value */
     sym = JS_GetContextValue(ctx, JS_INTL_FALLBACK_SYMBOL);
@@ -1373,7 +1373,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
                     }
                     if (!valid) {
                         JS_FreeCString(ctx, ns_str);
-                        JS_ThrowRangeError(ctx, "invalid numberingSystem option");
+                        ctx->ThrowRangeError("invalid numberingSystem option");
                         goto fail;
                     }
                     {
@@ -1422,7 +1422,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
                         JS_FreeCString(ctx, currency_str);
                     } else {
                         JS_FreeCString(ctx, currency_str);
-                        JS_ThrowRangeError(ctx, "invalid currency code");
+                        ctx->ThrowRangeError("invalid currency code");
                         goto fail;
                     }
                 }
@@ -1451,7 +1451,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
 
         /* Validate currency is present when style is currency */
         if (s->style == NF_STYLE_CURRENCY && !s->currency) {
-            JS_ThrowTypeError(ctx, "currency option is required when style is currency");
+            ctx->ThrowTypeError("currency option is required when style is currency");
             goto fail;
         }
 
@@ -1478,11 +1478,11 @@ JSValue js_numberformat_constructor(JSContext *ctx,
 
         /* Validate unit is present when style is unit, and well-formed */
         if (s->style == NF_STYLE_UNIT && !s->unit) {
-            JS_ThrowTypeError(ctx, "unit option is required when style is unit");
+            ctx->ThrowTypeError("unit option is required when style is unit");
             goto fail;
         }
         if (s->unit && !is_well_formed_unit_identifier(s->unit)) {
-            JS_ThrowRangeError(ctx, "invalid unit identifier");
+            ctx->ThrowRangeError("invalid unit identifier");
             goto fail;
         }
 
@@ -1579,7 +1579,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
                 int mnsd = s->hasMinimumSignificantDigits ? s->minimumSignificantDigits : 1;
                 int mxsd = s->hasMaximumSignificantDigits ? s->maximumSignificantDigits : 21;
                 if (mxsd < mnsd) {
-                    JS_ThrowRangeError(ctx, "maximumSignificantDigits must be >= minimumSignificantDigits");
+                    ctx->ThrowRangeError("maximumSignificantDigits must be >= minimumSignificantDigits");
                     goto fail;
                 }
                 s->minimumSignificantDigits = mnsd;
@@ -1599,7 +1599,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
                     }
                 }
                 if (!valid) {
-                    JS_ThrowRangeError(ctx, "roundingIncrement out of range");
+                    ctx->ThrowRangeError("roundingIncrement out of range");
                     goto fail;
                 }
                 s->roundingIncrement = v;
@@ -1622,15 +1622,15 @@ JSValue js_numberformat_constructor(JSContext *ctx,
             /* Validate roundingIncrement constraints */
             if (s->roundingIncrement > 1) {
                 if (s->roundingPriority != NF_ROUNDINGPRIORITY_AUTO) {
-                    JS_ThrowTypeError(ctx, "roundingIncrement cannot be used with morePrecision or lessPrecision");
+                    ctx->ThrowTypeError("roundingIncrement cannot be used with morePrecision or lessPrecision");
                     goto fail;
                 }
                 if (s->hasMinimumSignificantDigits || s->hasMaximumSignificantDigits) {
-                    JS_ThrowTypeError(ctx, "roundingIncrement cannot be used with significant digits");
+                    ctx->ThrowTypeError("roundingIncrement cannot be used with significant digits");
                     goto fail;
                 }
                 if (s->maximumFractionDigits != s->minimumFractionDigits) {
-                    JS_ThrowRangeError(ctx, "maximumFractionDigits must equal minimumFractionDigits when roundingIncrement is used");
+                    ctx->ThrowRangeError("maximumFractionDigits must equal minimumFractionDigits when roundingIncrement is used");
                     goto fail;
                 }
             }
@@ -1696,7 +1696,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
                     }
                     JS_FreeCString(ctx, str);
                     if (!found) {
-                        JS_ThrowRangeError(ctx, "invalid useGrouping option");
+                        ctx->ThrowRangeError("invalid useGrouping option");
                         goto fail;
                     }
                     if (i == 3 || i == 4) { /* "true" or "false" -> fallback */
@@ -1732,7 +1732,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
 
     /* currency style must have currency option */
     if (s->style == NF_STYLE_CURRENCY && !s->currency) {
-        JS_ThrowTypeError(ctx, "currency code is required with currency style");
+        ctx->ThrowTypeError("currency code is required with currency style");
         goto fail;
     }
 
@@ -3129,7 +3129,7 @@ static int js_numberformat_formatRange_validate(JSContext *ctx, int argc, JSValu
     IntlMV mv;
 
     if (JS_IsUndefined(argv[0]) || JS_IsUndefined(argv[1]))
-        return JS_ThrowTypeError(ctx, "start and end must be defined"), -1;
+        return ctx->ThrowTypeError("start and end must be defined"), -1;
 
     for (i = 0; i < 2; i++) {
         JSValue prim = JS_ToPrimitive(ctx, argv[i], JS_HINT_NUMBER);
@@ -3137,7 +3137,7 @@ static int js_numberformat_formatRange_validate(JSContext *ctx, int argc, JSValu
             return -1;
         if (JS_IsSymbol(prim)) {
             JS_FreeValue(ctx, prim);
-            return JS_ThrowTypeError(ctx, "cannot convert symbol to number"), -1;
+            return ctx->ThrowTypeError("cannot convert symbol to number"), -1;
         }
         JS_FreeValue(ctx, prim);
     }
@@ -3148,7 +3148,7 @@ static int js_numberformat_formatRange_validate(JSContext *ctx, int argc, JSValu
             return -1;
         if (mv.kind == INTL_MV_NAN) {
             intl_mv_free(ctx, &mv);
-            return JS_ThrowRangeError(ctx, "cannot format range with NaN"), -1;
+            return ctx->ThrowRangeError("cannot format range with NaN"), -1;
         }
         intl_mv_free(ctx, &mv);
     }
@@ -3789,7 +3789,7 @@ JSValue js_numberformat_format_number(JSContext *ctx, double d, int argc, JSValu
 
     ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_NUMBERFORMAT);
     if (JS_IsUndefined(ctor))
-        return JS_ThrowTypeError(ctx, "NumberFormat not available");
+        return ctx->ThrowTypeError("NumberFormat not available");
 
     obj = JS_CallConstructor(ctx, ctor, argc, argv);
     JS_FreeValue(ctx, ctor);
@@ -3826,7 +3826,7 @@ JSValue js_intl_bigint_toLocaleString(JSContext *ctx, JSValueConst this_val,
 
     ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_NUMBERFORMAT);
     if (JS_IsUndefined(ctor))
-        return JS_ThrowTypeError(ctx, "NumberFormat not available");
+        return ctx->ThrowTypeError("NumberFormat not available");
 
     obj = JS_CallConstructor(ctx, ctor, argc, argv);
     JS_FreeValue(ctx, ctor);

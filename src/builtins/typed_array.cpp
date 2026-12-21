@@ -43,7 +43,7 @@ static JSObject *get_typed_array(JSContext *ctx, JSValueConst this_val)
     if (!(p->class_id >= JS_CLASS_UINT8C_ARRAY &&
           p->class_id <= JS_CLASS_FLOAT64_ARRAY)) {
     fail:
-        JS_ThrowTypeError(ctx, "not a TypedArray");
+        ctx->ThrowTypeError("not a TypedArray");
         return NULL;
     }
     return p;
@@ -105,7 +105,7 @@ int js_typed_array_get_length_unsafe(JSContext *ctx, JSValueConst obj)
     if (!p)
         return -1;
     if (typed_array_is_oob(p)) {
-        JS_ThrowTypeErrorArrayBufferOOB(ctx);
+        ctx->ThrowTypeErrorArrayBufferOOB();
         return -1;
     }
     return p->u.array.count;
@@ -114,11 +114,11 @@ int js_typed_array_get_length_unsafe(JSContext *ctx, JSValueConst obj)
 static int validate_typed_array2(JSContext *ctx, JSObject *p, BOOL is_write)
 {
     if (is_write && typed_array_is_immutable(p)) {
-        JS_ThrowTypeErrorImmutableArrayBuffer(ctx);
+        ctx->ThrowTypeErrorImmutableArrayBuffer();
         return -1;
     }
     if (typed_array_is_oob(p)) {
-        JS_ThrowTypeErrorArrayBufferOOB(ctx);
+        ctx->ThrowTypeErrorArrayBufferOOB();
         return -1;
     }
     return 0;
@@ -192,7 +192,7 @@ JSValue JS_NewTypedArray(JSContext *ctx, int argc, JSValueConst *argv,
                          JSTypedArrayEnum type)
 {
     if (type < JS_TYPED_ARRAY_UINT8C || type > JS_TYPED_ARRAY_FLOAT64)
-        return JS_ThrowRangeError(ctx, "invalid typed array type");
+        return ctx->ThrowRangeError("invalid typed array type");
 
     return js_typed_array_constructor(ctx, JS_UNDEFINED, argc, argv,
                                       JS_CLASS_UINT8C_ARRAY + type);
@@ -212,7 +212,7 @@ JSValue JS_GetTypedArrayBuffer(JSContext *ctx, JSValueConst obj,
     if (!p)
         return JS_EXCEPTION;
     if (typed_array_is_oob(p))
-        return JS_ThrowTypeErrorArrayBufferOOB(ctx);
+        return ctx->ThrowTypeErrorArrayBufferOOB();
     ta = p->u.typed_array;
     if (pbyte_offset)
         *pbyte_offset = ta->offset;
@@ -252,7 +252,7 @@ static JSValue js_typed_array_set_internal(JSContext *ctx,
     if (!p)
         goto fail;
     if (typed_array_is_immutable(p)) {
-        JS_ThrowTypeErrorImmutableArrayBuffer(ctx);
+        ctx->ThrowTypeErrorImmutableArrayBuffer();
         goto fail;
     }
     if (JS_ToInt64Sat(ctx, &offset, off))
@@ -261,7 +261,7 @@ static JSValue js_typed_array_set_internal(JSContext *ctx,
         goto range_error;
     if (typed_array_is_oob(p)) {
     detached:
-        JS_ThrowTypeErrorArrayBufferOOB(ctx);
+        ctx->ThrowTypeErrorArrayBufferOOB();
         goto fail;
     }
     dst_len = p->u.array.count;
@@ -303,7 +303,7 @@ static JSValue js_typed_array_set_internal(JSContext *ctx,
             goto fail;
         if (offset > dst_len - src_len) {
         range_error:
-            JS_ThrowRangeError(ctx, "invalid array length");
+            ctx->ThrowRangeError("invalid array length");
             goto fail;
         }
     }
@@ -333,7 +333,7 @@ static JSValue js_typed_array_at(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     if (typed_array_is_oob(p))
-        return JS_ThrowTypeErrorDetachedArrayBuffer(ctx);
+        return ctx->ThrowTypeErrorDetachedArrayBuffer();
     len = p->u.array.count;
 
     // note: can change p->u.array.count
@@ -359,7 +359,7 @@ static JSValue js_typed_array_with(JSContext *ctx, JSValueConst this_val,
     if (!p)
         return JS_EXCEPTION;
     if (typed_array_is_oob(p))
-        return JS_ThrowTypeErrorDetachedArrayBuffer(ctx);
+        return ctx->ThrowTypeErrorDetachedArrayBuffer();
 
     len = p->u.array.count;
     if (JS_ToInt64Sat(ctx, &idx, argv[0]))
@@ -377,7 +377,7 @@ static JSValue js_typed_array_with(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     if (typed_array_is_oob(p) || idx < 0 || idx >= p->u.array.count)
-        return JS_ThrowRangeError(ctx, "invalid array index");
+        return ctx->ThrowRangeError("invalid array index");
 
     /* warning: 'this_val' may have been resized, so 'len' may be
        larger than its length */
@@ -429,7 +429,7 @@ static JSValue js_typed_array_create(JSContext *ctx, JSValueConst ctor,
     if (new_len < 0)
         goto fail;
     if (require_mutable && typed_array_is_immutable(JS_VALUE_GET_OBJ(ret))) {
-        JS_ThrowTypeErrorImmutableArrayBuffer(ctx);
+        ctx->ThrowTypeErrorImmutableArrayBuffer();
         goto fail;
     }
     if (argc == 1) {
@@ -437,7 +437,7 @@ static JSValue js_typed_array_create(JSContext *ctx, JSValueConst ctor,
         if (JS_ToLengthFree(ctx, &len, JS_DupValue(ctx, argv[0])))
             goto fail;
         if (new_len < len) {
-            JS_ThrowTypeError(ctx, "TypedArray length is too small");
+            ctx->ThrowTypeError("TypedArray length is too small");
         fail:
             JS_FreeValue(ctx, ret);
             return JS_EXCEPTION;
@@ -507,7 +507,7 @@ static JSValue js_typed_array_from(JSContext *ctx, JSValueConst this_val,
     if (!JS_IsUndefined(iter) && !JS_IsNull(iter)) {
         uint32_t len1;
         if (!JS_IsFunction(ctx, iter)) {
-            JS_ThrowTypeError(ctx, "value is not iterable");
+            ctx->ThrowTypeError("value is not iterable");
             goto exception;
         }
         arr = js_array_from_iterator(ctx, &len1, items, iter);
@@ -600,7 +600,7 @@ static JSValue js_typed_array_copyWithin(JSContext *ctx, JSValueConst this_val,
     }
 
     if (typed_array_is_oob(p))
-        return JS_ThrowTypeErrorArrayBufferOOB(ctx);
+        return ctx->ThrowTypeErrorArrayBufferOOB();
 
     // RAB may have been resized by evil .valueOf method
     space = p->u.array.count - max_int(to, from);
@@ -675,7 +675,7 @@ static JSValue js_typed_array_fill(JSContext *ctx, JSValueConst this_val,
     }
 
     if (typed_array_is_oob(p))
-        return JS_ThrowTypeErrorArrayBufferOOB(ctx);
+        return ctx->ThrowTypeErrorArrayBufferOOB();
 
     // RAB may have been resized by evil .valueOf method
     final = min_int(final, p->u.array.count);
@@ -702,7 +702,7 @@ static JSValue js_typed_array_fill(JSContext *ctx, JSValueConst this_val,
         }
         break;
     default:
-        return JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_typed_array_fill: unhandled shift");
+        return ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_typed_array_fill: unhandled shift");
     }
     return JS_DupValue(ctx, this_val);
 }
@@ -787,7 +787,7 @@ static JSValue js_typed_array_indexOf(JSContext *ctx, JSValueConst this_val,
     if (!p)
         return JS_EXCEPTION;
     if (typed_array_is_oob(p))
-        return JS_ThrowTypeErrorArrayBufferOOB(ctx);
+        return ctx->ThrowTypeErrorArrayBufferOOB();
     len = p->u.array.count;
 
     if (len == 0)
@@ -1074,7 +1074,7 @@ static JSValue js_typed_array_join(JSContext *ctx, JSValueConst this_val,
     if (!p)
         return JS_EXCEPTION;
     if (typed_array_is_oob(p))
-        return JS_ThrowTypeErrorArrayBufferOOB(ctx);
+        return ctx->ThrowTypeErrorArrayBufferOOB();
     len = oldlen = newlen = p->u.array.count;
 
     c = ',';    /* default separator */
@@ -1200,7 +1200,7 @@ static JSValue js_typed_array_reverse(JSContext *ctx, JSValueConst this_val,
             }
             break;
         default:
-            return JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_typed_array_reverse: unhandled size_log2");
+            return ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_typed_array_reverse: unhandled size_log2");
         }
     }
     return JS_DupValue(ctx, this_val);
@@ -1249,7 +1249,7 @@ static JSValue js_typed_array_slice(JSContext *ctx, JSValueConst this_val,
     if (!p)
         goto exception;
     if (typed_array_is_oob(p))
-        return JS_ThrowTypeErrorArrayBufferOOB(ctx);
+        return ctx->ThrowTypeErrorArrayBufferOOB();
     len = p->u.array.count;
 
     if (JS_ToInt32Clamp(ctx, &start, argv[0], 0, len, len))
@@ -1582,7 +1582,7 @@ static JSValue js_typed_array_sort(JSContext *ctx, JSValueConst this_val,
             cmpfun = js_TA_cmp_float64;
             break;
         default:
-            return JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_typed_array_sort: unhandled class_id");
+            return ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_typed_array_sort: unhandled class_id");
         }
         elt_size = 1 << typed_array_size_log2(p->class_id);
         if (!JS_IsUndefined(tsc.cmp)) {
@@ -1592,15 +1592,15 @@ static JSValue js_typed_array_sort(JSContext *ctx, JSValueConst this_val,
 
             /* the array must be copied because the comparison
                function may modify it */
-            array = ctx->malloc_array(len, elt_size);
+            array = ctx->MallocArray(len, elt_size);
             if (!array)
                 return JS_EXCEPTION;
             memcpy(array, p->u.array.u.ptr, len * elt_size);
             
             /* array_idx is needed to have a stable sort */
-            array_idx = (uint32_t *)ctx->malloc_array(len, sizeof(array_idx[0]));
+            array_idx = (uint32_t *)ctx->MallocArray(len, sizeof(array_idx[0]));
             if (!array_idx) {
-                ctx->free(array);
+                ctx->Free(array);
                 return JS_EXCEPTION;
             }
             for(i = 0; i < len; i++)
@@ -1611,8 +1611,8 @@ static JSValue js_typed_array_sort(JSContext *ctx, JSValueConst this_val,
                    js_TA_cmp_generic, &tsc);
             if (tsc.exception) {
                 if (tsc.exception == 1) {
-                    ctx->free(array_idx);
-                    ctx->free(array);
+                    ctx->Free(array_idx);
+                    ctx->Free(array);
                     return JS_EXCEPTION;
                 }
                 /* detached typed array during the sort: no error */
@@ -1645,14 +1645,14 @@ static JSValue js_typed_array_sort(JSContext *ctx, JSValueConst this_val,
                     }
                     break;
                 default:
-                    JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_typed_array_sort: unhandled elt_size");
-                    ctx->free(array_idx);
-                    ctx->free(array);
+                    ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_typed_array_sort: unhandled elt_size");
+                    ctx->Free(array_idx);
+                    ctx->Free(array);
                     return JS_EXCEPTION;
                 }
             }
-            ctx->free(array_idx);
-            ctx->free(array);
+            ctx->Free(array_idx);
+            ctx->Free(array);
         } else {
             rqsort(p->u.array.u.ptr, len, elt_size, cmpfun, &tsc);
             if (tsc.exception)
@@ -2100,12 +2100,12 @@ static JSObject *check_uint8array(JSContext *ctx, JSValueConst this_val, BOOL is
     if (p->class_id != JS_CLASS_UINT8_ARRAY)
         goto fail;
     if (is_write && typed_array_is_immutable(p)) {
-        JS_ThrowTypeErrorImmutableArrayBuffer(ctx);
+        ctx->ThrowTypeErrorImmutableArrayBuffer();
         return NULL;
     }
     return p;
 fail:
-    JS_ThrowTypeError(ctx, "not a Uint8Array");
+    ctx->ThrowTypeError("not a Uint8Array");
     return NULL;
 }
 
@@ -2116,7 +2116,7 @@ static int get_uint8array_bytes(JSContext *ctx, JSObject *p,
                                 uint8_t **pdata, size_t *plen)
 {
     if (typed_array_is_oob(p)) {
-        JS_ThrowTypeErrorArrayBufferOOB(ctx);
+        ctx->ThrowTypeErrorArrayBufferOOB();
         *pdata = NULL; /* fail safe */
         *plen = 0;
         return -1;
@@ -2133,7 +2133,7 @@ static int check_options_object(JSContext *ctx, JSValueConst options)
     if (JS_IsUndefined(options))
         return 0;
     if (!JS_IsObject(options)) {
-        JS_ThrowTypeError(ctx, "options must be an object");
+        ctx->ThrowTypeError("options must be an object");
         return -1;
     }
     return 0;
@@ -2157,7 +2157,7 @@ static int parse_alphabet_option(JSContext *ctx, JSValueConst options)
         return B64_ALPHABET_BASE64;
     if (!JS_IsString(val)) {
         JS_FreeValue(ctx, val);
-        JS_ThrowTypeError(ctx, "expected string for alphabet");
+        ctx->ThrowTypeError("expected string for alphabet");
         return -1;
     }
 
@@ -2171,7 +2171,7 @@ static int parse_alphabet_option(JSContext *ctx, JSValueConst options)
     else if (!strcmp(str, "base64url"))
         ret = B64_ALPHABET_BASE64URL;
     else {
-        JS_ThrowTypeError(ctx, "invalid alphabet");
+        ctx->ThrowTypeError("invalid alphabet");
         ret = -1;
     }
     JS_FreeCString(ctx, str);
@@ -2195,7 +2195,7 @@ static int parse_last_chunk_option(JSContext *ctx, JSValueConst options)
         return B64_LAST_LOOSE;
     if (!JS_IsString(val)) {
         JS_FreeValue(ctx, val);
-        JS_ThrowTypeError(ctx, "expected string for lastChunkHandling");
+        ctx->ThrowTypeError("expected string for lastChunkHandling");
         return -1;
     }
 
@@ -2211,7 +2211,7 @@ static int parse_last_chunk_option(JSContext *ctx, JSValueConst options)
     else if (!strcmp(str, "stop-before-partial"))
         ret = B64_LAST_STOP_BEFORE_PARTIAL;
     else {
-        JS_ThrowTypeError(ctx, "invalid lastChunkHandling option");
+        ctx->ThrowTypeError("invalid lastChunkHandling option");
         ret = -1;
     }
     JS_FreeCString(ctx, str);
@@ -2257,7 +2257,7 @@ static JSValue js_uint8array_to_base64(JSContext *ctx, JSValueConst this_val,
     out_len = 4 * ((len + 2) / 3);
 
     if (unlikely(out_len > JS_STRING_LEN_MAX))
-        return JS_ThrowRangeError(ctx, "output too large");
+        return ctx->ThrowRangeError("output too large");
 
     ostr = js_alloc_string(ctx, out_len, 0);
     if (!ostr)
@@ -2293,7 +2293,7 @@ static JSValue js_uint8array_to_hex(JSContext *ctx, JSValueConst this_val,
 
     out_len = len * 2;
     if (unlikely(out_len > JS_STRING_LEN_MAX))
-        return JS_ThrowRangeError(ctx, "output too large");
+        return ctx->ThrowRangeError("output too large");
 
     ostr = js_alloc_string(ctx, out_len, 0);
     if (!ostr)
@@ -2316,7 +2316,7 @@ static JSValue js_uint8array_from_base64(JSContext *ctx, JSValueConst this_val,
     JSValueConst options;
     
     if (!JS_IsString(argv[0]))
-        return JS_ThrowTypeError(ctx, "expected string");
+        return ctx->ThrowTypeError("expected string");
 
     str = JS_ToCStringLen(ctx, &str_len, argv[0]);
     if (!str)
@@ -2339,7 +2339,7 @@ static JSValue js_uint8array_from_base64(JSContext *ctx, JSValueConst this_val,
     }
 
     out_cap = (str_len / 4) * 3 + 3;
-    buf = (uint8_t *)ctx->malloc(out_cap);
+    buf = (uint8_t *)ctx->Malloc(out_cap);
     if (!buf) {
         JS_FreeCString(ctx, str);
         return JS_EXCEPTION;
@@ -2352,12 +2352,12 @@ static JSValue js_uint8array_from_base64(JSContext *ctx, JSValueConst this_val,
     JS_FreeCString(ctx, str);
 
     if (err) {
-        ctx->free(buf);
-        return JS_ThrowSyntaxError(ctx, "invalid base64 string");
+        ctx->Free(buf);
+        return ctx->ThrowSyntaxError("invalid base64 string");
     }
 
     result = JS_NewUint8ArrayCopy(ctx, buf, decoded_len);
-    ctx->free(buf);
+    ctx->Free(buf);
     return result;
 }
 
@@ -2372,14 +2372,14 @@ static JSValue js_uint8array_from_hex(JSContext *ctx, JSValueConst this_val,
     JSValue result;
 
     if (!JS_IsString(argv[0]))
-        return JS_ThrowTypeError(ctx, "expected string");
+        return ctx->ThrowTypeError("expected string");
 
     str = JS_ToCStringLen(ctx, &str_len, argv[0]);
     if (!str)
         return JS_EXCEPTION;
 
     out_cap = str_len / 2 + 1;
-    buf = (uint8_t *)ctx->malloc(out_cap);
+    buf = (uint8_t *)ctx->Malloc(out_cap);
     if (!buf) {
         JS_FreeCString(ctx, str);
         return JS_EXCEPTION;
@@ -2389,13 +2389,13 @@ static JSValue js_uint8array_from_hex(JSContext *ctx, JSValueConst this_val,
     JS_FreeCString(ctx, str);
 
     if (err) {
-        ctx->free(buf);
-        return JS_ThrowSyntaxError(ctx, "invalid hex string");
+        ctx->Free(buf);
+        return ctx->ThrowSyntaxError("invalid hex string");
     }
 
     /* XXX: could avoid the copy */
     result = JS_NewUint8ArrayCopy(ctx, buf, decoded_len);
-    ctx->free(buf);
+    ctx->Free(buf);
     return result;
 }
 
@@ -2435,7 +2435,7 @@ static JSValue js_uint8array_set_from_base64(JSContext *ctx,
         return JS_EXCEPTION;
 
     if (!JS_IsString(argv[0]))
-        return JS_ThrowTypeError(ctx, "expected string");
+        return ctx->ThrowTypeError("expected string");
 
     str = JS_ToCStringLen(ctx, &str_len, argv[0]);
     if (!str)
@@ -2469,7 +2469,7 @@ static JSValue js_uint8array_set_from_base64(JSContext *ctx,
     JS_FreeCString(ctx, str);
 
     if (err)
-        return JS_ThrowSyntaxError(ctx, "invalid base64 string");
+        return ctx->ThrowSyntaxError("invalid base64 string");
 
     return js_make_read_written(ctx, read_pos, decoded_len);
 }
@@ -2491,7 +2491,7 @@ static JSValue js_uint8array_set_from_hex(JSContext *ctx,
         return JS_EXCEPTION;
 
     if (!JS_IsString(argv[0]))
-        return JS_ThrowTypeError(ctx, "expected string");
+        return ctx->ThrowTypeError("expected string");
 
     str = JS_ToCStringLen(ctx, &str_len, argv[0]);
     if (!str)
@@ -2506,7 +2506,7 @@ static JSValue js_uint8array_set_from_hex(JSContext *ctx,
     JS_FreeCString(ctx, str);
 
     if (err)
-        return JS_ThrowSyntaxError(ctx, "invalid hex string");
+        return ctx->ThrowSyntaxError("invalid hex string");
 
     return js_make_read_written(ctx, read_pos, decoded_len);
 }
@@ -2582,7 +2582,7 @@ static JSValue js_typed_array_base_constructor(JSContext *ctx,
                                                JSValueConst this_val,
                                                int argc, JSValueConst *argv)
 {
-    return JS_ThrowTypeError(ctx, "cannot be called");
+    return ctx->ThrowTypeError("cannot be called");
 }
 
 /* 'obj' must be an allocated typed array object */
@@ -2597,7 +2597,7 @@ static int typed_array_init(JSContext *ctx, JSValueConst obj,
 
     p = JS_VALUE_GET_OBJ(obj);
     size_log2 = typed_array_size_log2(p->class_id);
-    ta = (JSTypedArray *)ctx->malloc(sizeof(*ta));
+    ta = (JSTypedArray *)ctx->Malloc(sizeof(*ta));
     if (!ta) {
         JS_FreeValue(ctx, buffer);
         return -1;
@@ -2728,7 +2728,7 @@ static JSValue js_typed_array_constructor_ta(JSContext *ctx,
         return obj;
     p = JS_VALUE_GET_OBJ(src_obj);
     if (typed_array_is_oob(p)) {
-        JS_ThrowTypeErrorArrayBufferOOB(ctx);
+        ctx->ThrowTypeErrorArrayBufferOOB();
         goto fail;
     }
     size_log2 = typed_array_size_log2(classid);
@@ -2740,7 +2740,7 @@ static JSValue js_typed_array_constructor_ta(JSContext *ctx,
     /* necessary because it could have been detached */
     if (typed_array_is_oob(p)) {
         JS_FreeValue(ctx, buffer);
-        JS_ThrowTypeErrorArrayBufferOOB(ctx);
+        ctx->ThrowTypeErrorArrayBufferOOB();
         goto fail;
     }
     abuf = (JSArrayBuffer *)JS_GetOpaque(buffer, JS_CLASS_ARRAY_BUFFER);
@@ -2807,12 +2807,12 @@ JSValue js_typed_array_constructor(JSContext *ctx,
             abuf = p->u.array_buffer;
             if (JS_IsUndefined(argv[2])) {
                 if (abuf->detached) {
-                    JS_ThrowTypeErrorDetachedArrayBuffer(ctx);
+                    ctx->ThrowTypeErrorDetachedArrayBuffer();
                     goto fail;
                 }
                 if (offset > abuf->byte_length) {
                 invalid_offset:
-                    JS_ThrowRangeError(ctx, "invalid offset");
+                    ctx->ThrowRangeError("invalid offset");
                     goto fail;
                 }
                 track_rab = array_buffer_is_resizable(abuf);
@@ -2825,12 +2825,12 @@ JSValue js_typed_array_constructor(JSContext *ctx,
                 if (JS_ToIndex(ctx, &len, argv[2]))
                     goto fail;
                 if (abuf->detached) {
-                    JS_ThrowTypeErrorDetachedArrayBuffer(ctx);
+                    ctx->ThrowTypeErrorDetachedArrayBuffer();
                     goto fail;
                 }
                 if ((offset + (len << size_log2)) > abuf->byte_length) {
                 invalid_length:
-                    JS_ThrowRangeError(ctx, "invalid length");
+                    ctx->ThrowRangeError("invalid length");
                     goto fail;
                 }
             }
@@ -2864,7 +2864,7 @@ void js_typed_array_finalizer(JSRuntime *rt, JSValue val)
             list_del(&ta->link);
         }
         JS_FreeValueRT(rt, JS_MKPTR(JS_TAG_OBJECT, ta->buffer));
-        rt->free(ta);
+        rt->Free(ta);
     }
 }
 
@@ -2902,16 +2902,16 @@ static JSValue js_dataview_constructor(JSContext *ctx,
             return JS_EXCEPTION;
     }
     if (abuf->detached)
-        return JS_ThrowTypeErrorDetachedArrayBuffer(ctx);
+        return ctx->ThrowTypeErrorDetachedArrayBuffer();
     if (offset > abuf->byte_length)
-        return JS_ThrowRangeError(ctx, "invalid byteOffset");
+        return ctx->ThrowRangeError("invalid byteOffset");
     len = abuf->byte_length - offset;
     if (argc > 2 && !JS_IsUndefined(argv[2])) {
         uint64_t l;
         if (JS_ToIndex(ctx, &l, argv[2]))
             return JS_EXCEPTION;
         if (l > len)
-            return JS_ThrowRangeError(ctx, "invalid byteLength");
+            return ctx->ThrowRangeError("invalid byteLength");
         len = l;
     } else {
         recompute_len = TRUE;
@@ -2923,7 +2923,7 @@ static JSValue js_dataview_constructor(JSContext *ctx,
         return JS_EXCEPTION;
     if (abuf->detached) {
         /* could have been detached in JS_CreateFromConstructor() */
-        JS_ThrowTypeErrorDetachedArrayBuffer(ctx);
+        ctx->ThrowTypeErrorDetachedArrayBuffer();
         goto fail;
     }
     // RAB could have been resized in JS_CreateFromConstructor()
@@ -2933,10 +2933,10 @@ static JSValue js_dataview_constructor(JSContext *ctx,
         len = abuf->byte_length - offset;
     } else if (offset + len > abuf->byte_length) {
     out_of_bound:
-        JS_ThrowRangeError(ctx, "invalid byteOffset or byteLength");
+        ctx->ThrowRangeError("invalid byteOffset or byteLength");
         goto fail;
     }
-    ta = (JSTypedArray *)ctx->malloc(sizeof(*ta));
+    ta = (JSTypedArray *)ctx->Malloc(sizeof(*ta));
     if (!ta) {
     fail:
         JS_FreeValue(ctx, obj);
@@ -2979,7 +2979,7 @@ static JSObject *get_dataview(JSContext *ctx, JSValueConst this_val)
     p = JS_VALUE_GET_OBJ(this_val);
     if (p->class_id != JS_CLASS_DATAVIEW) {
     fail:
-        JS_ThrowTypeError(ctx, "not a DataView");
+        ctx->ThrowTypeError("not a DataView");
         return NULL;
     }
     return p;
@@ -3051,15 +3051,15 @@ static JSValue js_dataview_getValue(JSContext *ctx,
     is_swap = littleEndian ^ !is_be();
     abuf = ta->buffer->u.array_buffer;
     if (abuf->detached)
-        return JS_ThrowTypeErrorDetachedArrayBuffer(ctx);
+        return ctx->ThrowTypeErrorDetachedArrayBuffer();
     // order matters: this check should come before the next one
     if ((pos + size) > ta->length)
-        return JS_ThrowRangeError(ctx, "out of bound");
+        return ctx->ThrowRangeError("out of bound");
     // test262 expects a TypeError for this and V8, in its infinite wisdom,
     // throws a "detached array buffer" exception, but IMO that doesn't make
     // sense because the buffer is not in fact detached, it's still there
     if ((int64_t)ta->offset + ta->length > abuf->byte_length)
-        return JS_ThrowTypeError(ctx, "out of bound");
+        return ctx->ThrowTypeError("out of bound");
     ptr = abuf->data + ta->offset + pos;
 
     switch(class_id) {
@@ -3137,7 +3137,7 @@ static JSValue js_dataview_getValue(JSContext *ctx,
             return __JS_NewFloat64(ctx, u.f);
         }
     default:
-        return JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_dataview_getValue: unhandled class_id");
+        return ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_dataview_getValue: unhandled class_id");
     }
 }
 
@@ -3160,7 +3160,7 @@ static JSValue js_dataview_setValue(JSContext *ctx,
         return JS_EXCEPTION;
     abuf = ta->buffer->u.array_buffer;
     if (abuf->immutable)
-        return JS_ThrowTypeErrorImmutableArrayBuffer(ctx);
+        return ctx->ThrowTypeErrorImmutableArrayBuffer();
     
     size = 1 << typed_array_size_log2(class_id);
     if (JS_ToIndex(ctx, &pos, argv[0]))
@@ -3196,15 +3196,15 @@ static JSValue js_dataview_setValue(JSContext *ctx,
     littleEndian = argc > 2 && JS_ToBool(ctx, argv[2]);
     is_swap = littleEndian ^ !is_be();
     if (abuf->detached)
-        return JS_ThrowTypeErrorDetachedArrayBuffer(ctx);
+        return ctx->ThrowTypeErrorDetachedArrayBuffer();
     // order matters: this check should come before the next one
     if ((pos + size) > ta->length)
-        return JS_ThrowRangeError(ctx, "out of bound");
+        return ctx->ThrowRangeError("out of bound");
     // test262 expects a TypeError for this and V8, in its infinite wisdom,
     // throws a "detached array buffer" exception, but IMO that doesn't make
     // sense because the buffer is not in fact detached, it's still there
     if ((int64_t)ta->offset + ta->length > abuf->byte_length)
-        return JS_ThrowTypeError(ctx, "out of bound");
+        return ctx->ThrowTypeError("out of bound");
     ptr = abuf->data + ta->offset + pos;
 
     switch(class_id) {
@@ -3234,7 +3234,7 @@ static JSValue js_dataview_setValue(JSContext *ctx,
         put_u64(ptr, v64);
         break;
     default:
-        return JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_dataview_setValue: unhandled class_id");
+        return ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_dataview_setValue: unhandled class_id");
     }
     return JS_UNDEFINED;
 }
@@ -3304,22 +3304,22 @@ static JSObject *js_atomics_get_buf(JSContext *ctx,
                 p->class_id <= JS_CLASS_BIG_UINT64_ARRAY);
     if (err) {
     fail:
-        JS_ThrowTypeError(ctx, "integer TypedArray expected");
+        ctx->ThrowTypeError("integer TypedArray expected");
         return NULL;
     }
     ta = p->u.typed_array;
     abuf = ta->buffer->u.array_buffer;
     if (is_write && abuf->immutable) {
-        JS_ThrowTypeErrorImmutableArrayBuffer(ctx);
+        ctx->ThrowTypeErrorImmutableArrayBuffer();
         return NULL;
     }
     if (!abuf->shared) {
         if (is_waitable == 2) {
-            JS_ThrowTypeError(ctx, "not a SharedArrayBuffer TypedArray");
+            ctx->ThrowTypeError("not a SharedArrayBuffer TypedArray");
             return NULL;
         }
         if (abuf->detached) {
-            JS_ThrowTypeErrorDetachedArrayBuffer(ctx);
+            ctx->ThrowTypeErrorDetachedArrayBuffer();
             return NULL;
         }
     }
@@ -3335,12 +3335,12 @@ static JSObject *js_atomics_get_buf(JSContext *ctx,
     if (is_waitable != 1) {
         /* RevalidateAtomicAccess() */
         if (typed_array_is_oob(p)) {
-            JS_ThrowTypeErrorArrayBufferOOB(ctx);
+            ctx->ThrowTypeErrorArrayBufferOOB();
             return NULL;
         }
         if (idx >= p->u.array.count) {
         oob:
-            JS_ThrowRangeError(ctx, "out-of-bound access");
+            ctx->ThrowRangeError("out-of-bound access");
             return NULL;
         }
     }
@@ -3389,9 +3389,9 @@ static JSValue js_atomics_op(JSContext *ctx,
                 }
         }
         if (typed_array_is_oob(p))
-            return JS_ThrowTypeErrorDetachedArrayBuffer(ctx);
+            return ctx->ThrowTypeErrorDetachedArrayBuffer();
         if (idx >= p->u.array.count)
-            return JS_ThrowRangeError(ctx, "out-of-bound access");
+            return ctx->ThrowRangeError("out-of-bound access");
     }
     ptr = p->u.array.u.uint8_ptr + ((uintptr_t)idx << size_log2);
     
@@ -3461,7 +3461,7 @@ static JSValue js_atomics_op(JSContext *ctx,
         }
         break;
     default:
-        return JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_atomics_op: unhandled op/size_log2");
+        return ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_atomics_op: unhandled op/size_log2");
     }
 
     switch(p->class_id) {
@@ -3491,7 +3491,7 @@ static JSValue js_atomics_op(JSContext *ctx,
         ret = JS_NewBigUint64(ctx, a);
         break;
     default:
-        return JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_atomics_op: unhandled class_id");
+        return ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_atomics_op: unhandled class_id");
     }
     return ret;
 }
@@ -3533,11 +3533,11 @@ static JSValue js_atomics_store(JSContext *ctx,
     }
     if (typed_array_is_oob(p)) {
         JS_FreeValue(ctx, ret);
-        return JS_ThrowTypeErrorDetachedArrayBuffer(ctx);
+        return ctx->ThrowTypeErrorDetachedArrayBuffer();
     }
     if (idx >= p->u.array.count) {
         JS_FreeValue(ctx, ret);
-        return JS_ThrowRangeError(ctx, "out-of-bound access");
+        return ctx->ThrowRangeError("out-of-bound access");
     }
 
     ptr = p->u.array.u.uint8_ptr + ((uintptr_t)idx << size_log2);
@@ -3556,7 +3556,7 @@ static JSValue js_atomics_store(JSContext *ctx,
         jspal_atomic_store_64((uint64_t *)ptr, v);
         break;
     default:
-        JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_atomics_store: unhandled size_log2");
+        ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_atomics_store: unhandled size_log2");
         JS_FreeValue(ctx, ret);
         return JS_EXCEPTION;
     }
@@ -3627,7 +3627,7 @@ static JSValue js_atomics_pause(JSContext *ctx, JSValueConst this_obj,
                     break;
             // fallthru
         default:
-            return JS_ThrowTypeError(ctx, "not an integral number");
+            return ctx->ThrowTypeError("not an integral number");
         case JS_TAG_UNDEFINED:
         case JS_TAG_INT:
             break;
@@ -3692,7 +3692,7 @@ static JSValue js_atomics_wait(JSContext *ctx,
     else
         timeout = (int64_t)d;
     if (!ctx->rt->can_block)
-        return JS_ThrowTypeError(ctx, "cannot block in this thread");
+        return ctx->ThrowTypeError("cannot block in this thread");
 
     /* XXX: inefficient if large number of waiters, should hash on
        'ptr' value */
@@ -3808,13 +3808,13 @@ static JSValue js_atomics_waitAsync(JSContext *ctx,
         timeout = (int64_t)d;
 
 
-    waiter = (JSAtomicsWaiter *)ctx->mallocz(sizeof(*waiter));
+    waiter = (JSAtomicsWaiter *)ctx->Mallocz(sizeof(*waiter));
     if (!waiter)
         return JS_EXCEPTION;
     
     promise = JS_NewPromiseCapability(ctx, resolving_funcs);
     if (JS_IsException(promise)) {
-        ctx->free(waiter);
+        ctx->Free(waiter);
         return JS_EXCEPTION;
     }
 
@@ -3822,7 +3822,7 @@ static JSValue js_atomics_waitAsync(JSContext *ctx,
     if (JS_IsException(result_obj)) {
         JS_FreeValue(ctx, resolving_funcs[0]);
         JS_FreeValue(ctx, resolving_funcs[1]);
-        ctx->free(waiter);
+        ctx->Free(waiter);
         return JS_EXCEPTION;
     }
     
@@ -3838,7 +3838,7 @@ static JSValue js_atomics_waitAsync(JSContext *ctx,
         JS_FreeValue(ctx, result_obj);
         JS_FreeValue(ctx, resolving_funcs[0]);
         JS_FreeValue(ctx, resolving_funcs[1]);
-        ctx->free(waiter);
+        ctx->Free(waiter);
         return js_atomics_wait_result(ctx, FALSE,
                                       JS_AtomToString(ctx, res ?
                                                       JS_ATOM_not_equal :
@@ -3881,7 +3881,7 @@ static void notify_async_waiters(JSContext *ctx, struct list_head *ready_list)
         JS_FreeValue(ctx, value);
         JS_FreeValue(ctx, waiter->resolving_funcs[0]);
         JS_FreeValue(ctx, waiter->resolving_funcs[1]);
-        ctx->free(waiter);
+        ctx->Free(waiter);
     }
 }
 
@@ -3964,7 +3964,7 @@ void js_atomics_free_waiters(JSRuntime *rt)
         waiter->linked = FALSE;
         JS_FreeValueRT(rt, waiter->resolving_funcs[0]);
         JS_FreeValueRT(rt, waiter->resolving_funcs[1]);
-        rt->free(waiter);
+        rt->Free(waiter);
     }
     pthread_mutex_unlock(&js_atomics_mutex);
 }

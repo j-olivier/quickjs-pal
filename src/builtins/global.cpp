@@ -29,7 +29,7 @@ static int __attribute__((format(printf, 2, 3))) js_throw_URIError(JSContext *ct
     va_list ap;
 
     va_start(ap, fmt);
-    JS_ThrowError(ctx, JS_URI_ERROR, fmt, ap);
+    ctx->ThrowError(JS_URI_ERROR, fmt, ap);
     va_end(ap);
     return -1;
 }

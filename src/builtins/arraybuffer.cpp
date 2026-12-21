@@ -32,8 +32,7 @@ JSValue js_array_buffer_constructor3(JSContext *ctx,
     if (!alloc_flag && buf && max_len && free_func != js_array_buffer_free) {
         // not observable from JS land, only through C API misuse;
         // JS code cannot create externally managed buffers directly
-        return JS_ThrowInternalError(ctx,
-                                     "resizable ArrayBuffers not supported "
+        return ctx->ThrowInternalError("resizable ArrayBuffers not supported "
                                      "for externally managed buffers");
     }
     obj = JS_CreateFromConstructor(ctx, new_target, class_id);
@@ -41,14 +40,14 @@ JSValue js_array_buffer_constructor3(JSContext *ctx,
         return obj;
     /* XXX: we are currently limited to 2 GB */
     if (len > INT32_MAX) {
-        JS_ThrowRangeError(ctx, "invalid array buffer length");
+        ctx->ThrowRangeError("invalid array buffer length");
         goto fail;
     }
     if (max_len && *max_len > INT32_MAX) {
-        JS_ThrowRangeError(ctx, "invalid max array buffer length");
+        ctx->ThrowRangeError("invalid max array buffer length");
         goto fail;
     }
-    abuf = (JSArrayBuffer *)ctx->malloc(sizeof(*abuf));
+    abuf = (JSArrayBuffer *)ctx->Malloc(sizeof(*abuf));
     if (!abuf)
         goto fail;
     abuf->byte_length = len;
@@ -66,7 +65,7 @@ JSValue js_array_buffer_constructor3(JSContext *ctx,
             memset(abuf->data, 0, sab_alloc_len);
         } else {
             /* the allocation must be done after the object creation */
-            abuf->data = (uint8_t *)ctx->mallocz(max_int(len, 1));
+            abuf->data = (uint8_t *)ctx->Mallocz(max_int(len, 1));
             if (!abuf->data)
                 goto fail;
         }
@@ -89,13 +88,13 @@ JSValue js_array_buffer_constructor3(JSContext *ctx,
     return obj;
  fail:
     JS_FreeValue(ctx, obj);
-    ctx->free(abuf);
+    ctx->Free(abuf);
     return JS_EXCEPTION;
 }
 
 void js_array_buffer_free(JSRuntime *rt, void *opaque, void *ptr)
 {
-    rt->free(ptr);
+    rt->Free(ptr);
 }
 
 static JSValue js_array_buffer_constructor2(JSContext *ctx,
@@ -169,7 +168,7 @@ static JSValue js_array_buffer_constructor0(JSContext *ctx, JSValueConst new_tar
     if (ret)
         return JS_EXCEPTION;
     if (len > max_len)
-        return JS_ThrowRangeError(ctx, "invalid array buffer max length");
+        return ctx->ThrowRangeError("invalid array buffer max length");
     pmax_len = &max_len;
 next:
     return js_array_buffer_constructor2(ctx, new_target, len, pmax_len,
@@ -223,7 +222,7 @@ void js_array_buffer_finalizer(JSRuntime *rt, JSValue val)
             if (abuf->free_func)
                 abuf->free_func(rt, abuf->opaque, abuf->data);
         }
-        rt->free(abuf);
+        rt->Free(abuf);
     }
 }
 
@@ -249,19 +248,22 @@ const JSCFunctionListEntry js_array_buffer_funcs[] = {
     JS_CGETSET_DEF("[Symbol.species]", js_get_this, NULL ),
 };
 
-JSValue JS_ThrowTypeErrorDetachedArrayBuffer(JSContext *ctx)
+JSValue JSContext::ThrowTypeErrorDetachedArrayBuffer()
 {
-    return JS_ThrowTypeError(ctx, "ArrayBuffer is detached");
+    JSContext *ctx = this;
+    return ctx->ThrowTypeError("ArrayBuffer is detached");
 }
 
-JSValue JS_ThrowTypeErrorImmutableArrayBuffer(JSContext *ctx)
+JSValue JSContext::ThrowTypeErrorImmutableArrayBuffer()
 {
-    return JS_ThrowTypeError(ctx, "ArrayBuffer is immutable");
+    JSContext *ctx = this;
+    return ctx->ThrowTypeError("ArrayBuffer is immutable");
 }
 
-JSValue JS_ThrowTypeErrorArrayBufferOOB(JSContext *ctx)
+JSValue JSContext::ThrowTypeErrorArrayBufferOOB()
 {
-    return JS_ThrowTypeError(ctx, "ArrayBuffer is detached or resized");
+    JSContext *ctx = this;
+    return ctx->ThrowTypeError("ArrayBuffer is detached or resized");
 }
 
 // #sec-get-arraybuffer.prototype.detached
@@ -272,7 +274,7 @@ static JSValue js_array_buffer_get_detached(JSContext *ctx,
     if (!abuf)
         return JS_EXCEPTION;
     if (abuf->shared)
-        return JS_ThrowTypeError(ctx, "detached called on SharedArrayBuffer");
+        return ctx->ThrowTypeError("detached called on SharedArrayBuffer");
     return JS_NewBool(ctx, abuf->detached);
 }
 
@@ -408,7 +410,7 @@ JSArrayBuffer *js_get_array_buffer(JSContext *ctx, JSValueConst obj)
     if (p->class_id != JS_CLASS_ARRAY_BUFFER &&
         p->class_id != JS_CLASS_SHARED_ARRAY_BUFFER) {
     fail:
-        JS_ThrowTypeErrorInvalidClass(ctx, JS_CLASS_ARRAY_BUFFER);
+        ctx->ThrowTypeErrorInvalidClass(JS_CLASS_ARRAY_BUFFER);
         return NULL;
     }
     return p->u.array_buffer;
@@ -422,7 +424,7 @@ uint8_t *JS_GetArrayBuffer(JSContext *ctx, size_t *psize, JSValueConst obj)
     if (!abuf)
         goto fail;
     if (abuf->detached) {
-        JS_ThrowTypeErrorDetachedArrayBuffer(ctx);
+        ctx->ThrowTypeErrorDetachedArrayBuffer();
         goto fail;
     }
     *psize = abuf->byte_length;
@@ -457,21 +459,21 @@ static JSValue js_array_buffer_transfer(JSContext *ctx,
     if (!abuf)
         return JS_EXCEPTION;
     if (abuf->shared)
-        return JS_ThrowTypeError(ctx, "cannot transfer a SharedArrayBuffer");
+        return ctx->ThrowTypeError("cannot transfer a SharedArrayBuffer");
     if (argc < 1 || JS_IsUndefined(argv[0]))
         new_len = abuf->byte_length;
     else if (JS_ToIndex(ctx, &new_len, argv[0]))
         return JS_EXCEPTION;
     if (abuf->immutable)
-        return JS_ThrowTypeErrorImmutableArrayBuffer(ctx);
+        return ctx->ThrowTypeErrorImmutableArrayBuffer();
     if (abuf->detached)
-        return JS_ThrowTypeErrorDetachedArrayBuffer(ctx);
+        return ctx->ThrowTypeErrorDetachedArrayBuffer();
     pmax_len = NULL;
     if (magic == JS_ARRAY_BUFFER_TRANSFER) {
         if (array_buffer_is_resizable(abuf)) { // carry over maxByteLength
             max_len = abuf->max_byte_length;
             if (new_len > max_len)
-                return JS_ThrowRangeError(ctx, "invalid array buffer length");
+                return ctx->ThrowRangeError("invalid array buffer length");
             // TODO(bnoordhuis) support externally managed RABs
             if (abuf->free_func == js_array_buffer_free)
                 pmax_len = &max_len;
@@ -493,7 +495,7 @@ static JSValue js_array_buffer_transfer(JSContext *ctx,
         if (new_len != old_len) {
             /* XXX: we are currently limited to 2 GB */
             if (new_len > INT32_MAX)
-                return JS_ThrowRangeError(ctx, "invalid array buffer length");
+                return ctx->ThrowRangeError("invalid array buffer length");
 
             if (abuf->free_func != js_array_buffer_free) {
                 JSArrayBuffer *new_abuf;
@@ -514,7 +516,7 @@ static JSValue js_array_buffer_transfer(JSContext *ctx,
                 res = js_array_buffer_constructor2(ctx, JS_UNDEFINED, 0, pmax_len, JS_CLASS_ARRAY_BUFFER);
                 if (JS_IsException(res))
                     return res;
-                new_bs = (uint8_t *)ctx->realloc(abuf->data, new_len);
+                new_bs = (uint8_t *)ctx->Realloc(abuf->data, new_len);
                 if (!new_bs) {
                     JS_FreeValue(ctx, res);
                     return JS_EXCEPTION;
@@ -522,7 +524,7 @@ static JSValue js_array_buffer_transfer(JSContext *ctx,
                 if (new_len > old_len)
                     memset(new_bs + old_len, 0, new_len - old_len);
                 new_abuf = (JSArrayBuffer *)JS_GetOpaque2(ctx, res, JS_CLASS_ARRAY_BUFFER);
-                ctx->free(new_abuf->data);
+                ctx->Free(new_abuf->data);
                 new_abuf->data = new_bs;
                 new_abuf->byte_length = new_len;
             }
@@ -563,19 +565,19 @@ JSValue js_array_buffer_resize(JSContext *ctx, JSValueConst this_val,
     if (!abuf)
         return JS_EXCEPTION;
     if (abuf->immutable)
-        return JS_ThrowTypeErrorImmutableArrayBuffer(ctx);
+        return ctx->ThrowTypeErrorImmutableArrayBuffer();
     if (JS_ToIndex(ctx, &len, argv[0]))
         return JS_EXCEPTION;
     if (abuf->detached)
-        return JS_ThrowTypeErrorDetachedArrayBuffer(ctx);
+        return ctx->ThrowTypeErrorDetachedArrayBuffer();
     if (!array_buffer_is_resizable(abuf))
-        return JS_ThrowTypeError(ctx, "array buffer is not resizable");
+        return ctx->ThrowTypeError("array buffer is not resizable");
     // TODO(bnoordhuis) support externally managed RABs
     if (abuf->free_func != js_array_buffer_free)
-        return JS_ThrowTypeError(ctx, "external array buffer is not resizable");
+        return ctx->ThrowTypeError("external array buffer is not resizable");
     if (len > abuf->max_byte_length) {
     bad_length:
-        return JS_ThrowRangeError(ctx, "invalid array buffer length");
+        return ctx->ThrowRangeError("invalid array buffer length");
     }
     // SABs can only grow and we don't need to realloc because
     // js_array_buffer_constructor3 commits all memory upfront;
@@ -592,7 +594,7 @@ JSValue js_array_buffer_resize(JSContext *ctx, JSValueConst this_val,
         // 2 bytes big in A, and 1 byte big in B
         abuf->byte_length = len;
     } else {
-        data = (uint8_t *)ctx->realloc(abuf->data, max_int(len, 1));
+        data = (uint8_t *)ctx->Realloc(abuf->data, max_int(len, 1));
         if (!data)
             return JS_EXCEPTION;
         if (len > abuf->byte_length)
@@ -624,9 +626,9 @@ JSValue js_array_buffer_slice(JSContext *ctx,
     if (!abuf)
         return JS_EXCEPTION;
     if (abuf->detached)
-        return JS_ThrowTypeErrorDetachedArrayBuffer(ctx);
+        return ctx->ThrowTypeErrorDetachedArrayBuffer();
     if (abuf->immutable)
-        return JS_ThrowTypeErrorImmutableArrayBuffer(ctx);
+        return ctx->ThrowTypeErrorImmutableArrayBuffer();
     len = abuf->byte_length;
 
     if (JS_ToInt64Clamp(ctx, &start, argv[0], 0, len, len))
@@ -661,31 +663,31 @@ JSValue js_array_buffer_slice(JSContext *ctx,
     if (!new_abuf)
         goto fail;
     if (new_abuf->immutable) {
-        JS_ThrowTypeErrorImmutableArrayBuffer(ctx);
+        ctx->ThrowTypeErrorImmutableArrayBuffer();
         goto fail;
     }
     if (js_same_value(ctx, new_obj, this_val)) {
-        JS_ThrowTypeError(ctx, "cannot use identical ArrayBuffer");
+        ctx->ThrowTypeError("cannot use identical ArrayBuffer");
         goto fail;
     }
     if (new_abuf->detached) {
-        JS_ThrowTypeErrorDetachedArrayBuffer(ctx);
+        ctx->ThrowTypeErrorDetachedArrayBuffer();
         goto fail;
     }
     if (new_abuf->byte_length < new_len) {
-        JS_ThrowTypeError(ctx, "new ArrayBuffer is too small");
+        ctx->ThrowTypeError("new ArrayBuffer is too small");
         goto fail;
     }
     /* must test again because of side effects */
     if (abuf->detached) {
-        JS_ThrowTypeErrorDetachedArrayBuffer(ctx);
+        ctx->ThrowTypeErrorDetachedArrayBuffer();
         goto fail;
     }
     if (abuf->byte_length < start + new_len) {
         if (immutable)
-            JS_ThrowRangeError(ctx, "invalid array buffer length");
+            ctx->ThrowRangeError("invalid array buffer length");
         else
-            JS_ThrowTypeErrorDetachedArrayBuffer(ctx);
+            ctx->ThrowTypeErrorDetachedArrayBuffer();
         goto fail;
     }
     memcpy(new_abuf->data, abuf->data + start, new_len);

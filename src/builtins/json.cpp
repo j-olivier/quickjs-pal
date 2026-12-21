@@ -76,10 +76,10 @@ static int json_parse_record_resize_hash(JSContext *ctx, JSONParseRecordObject *
     uint32_t i, h, *new_hash_table;
     JSONParseRecordEntry *e;
 
-    new_hash_table = (uint32_t *)ctx->malloc_array(new_hash_size, sizeof(new_hash_table[0]));
+    new_hash_table = (uint32_t *)ctx->MallocArray(new_hash_size, sizeof(new_hash_table[0]));
     if (!new_hash_table)
         return -1;
-    ctx->free(po->hash_table);
+    ctx->Free(po->hash_table);
     po->hash_table = new_hash_table;
     po->hash_size = new_hash_size;
 
@@ -159,14 +159,14 @@ static void json_free_parse_record(JSContext *ctx, JSONParseRecord *pr)
             for(i = 0; i < pr->u.array.count; i++) {
                 json_free_parse_record(ctx, &pr->u.array.elements[i]);
             }
-            ctx->free(pr->u.array.elements);
+            ctx->Free(pr->u.array.elements);
         } else {
             for(i = 0; i < pr->u.obj.count; i++) {
                 JS_FreeAtom(ctx, pr->u.obj.entries[i].atom);
                 json_free_parse_record(ctx, &pr->u.obj.entries[i].parse_record);
             }
-            ctx->free(pr->u.obj.entries);
-            ctx->free(pr->u.obj.hash_table);
+            ctx->Free(pr->u.obj.entries);
+            ctx->Free(pr->u.obj.hash_table);
         }
     }
     JS_FreeValue(ctx, pr->value);
@@ -411,7 +411,7 @@ static JSValue internalize_json_property(JSContext *ctx, JSValueConst holder,
     JSPropertyEnum *atoms = NULL;
 
     if (js_check_stack_overflow(ctx->rt, 0)) {
-        return JS_ThrowStackOverflow(ctx);
+        return ctx->ThrowStackOverflow();
     }
 
     val = JS_GetProperty(ctx, holder, name);
@@ -594,7 +594,7 @@ static JSValue js_json_rawJSON(JSContext *ctx, JSValueConst this_val,
     res = js_json_parse(ctx, JS_UNDEFINED, 1, (JSValueConst *)&str);
     if (JS_IsException(res)) {
     syntax_error:
-        JS_ThrowSyntaxError(ctx, "invalid rawJSON string");
+        ctx->ThrowSyntaxError("invalid rawJSON string");
         goto fail;
     }
     JS_FreeValue(ctx, res);
@@ -766,7 +766,7 @@ static int js_json_to_str(JSContext *ctx, JSONStringifyContext *jsc,
     prop = JS_UNDEFINED;
 
     if (js_check_stack_overflow(ctx->rt, 0)) {
-        JS_ThrowStackOverflow(ctx);
+        ctx->ThrowStackOverflow();
         goto exception;
     }
 
@@ -800,7 +800,7 @@ static int js_json_to_str(JSContext *ctx, JSONStringifyContext *jsc,
         if (JS_IsException(v))
             goto exception;
         if (JS_ToBoolFree(ctx, v)) {
-            JS_ThrowTypeError(ctx, "circular reference");
+            ctx->ThrowTypeError("circular reference");
             goto exception;
         }
         indent1 = JS_ConcatString(ctx, JS_DupValue(ctx, indent), JS_DupValue(ctx, jsc->gap));
@@ -924,7 +924,7 @@ static int js_json_to_str(JSContext *ctx, JSONStringifyContext *jsc,
     case JS_TAG_SHORT_BIG_INT:
     case JS_TAG_BIG_INT:
         /* reject big numbers: use toJSON method to override */
-        JS_ThrowTypeError(ctx, "Do not know how to serialize a BigInt");
+        ctx->ThrowTypeError("Do not know how to serialize a BigInt");
         goto exception;
     default:
         JS_FreeValue(ctx, val);

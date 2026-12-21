@@ -5,7 +5,7 @@
 #include <string.h>
 #include <math.h>
 
-#include "quickjs.h"
+#include "internal.h"
 #include "util/cutils.h"
 #include "temporal_private.h"
 #include "timezone.h"
@@ -30,7 +30,7 @@ static JSValue js_create_instant2(JSContext *ctx, JSValueConst new_target, const
     JSInstantData *s;
     JSValue obj;
     if (!is_valid_epoch_timespec(ts))
-        return JS_ThrowRangeError(ctx, "epochNanoseconds out of range");
+        return ctx->ThrowRangeError("epochNanoseconds out of range");
     s = (JSInstantData*)js_mallocz(ctx, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
@@ -108,7 +108,7 @@ static int ti_iso_to_epoch_ns(JSContext *ctx, int64_t year, int month, int day,
     }
     
     if (!is_valid_epoch_timespec(ts)) {
-        JS_ThrowRangeError(ctx, "epochNanoseconds out of range");
+        ctx->ThrowRangeError("epochNanoseconds out of range");
         return -1;
     }
     return 0;
@@ -151,7 +151,7 @@ static int ti_parse_instant_string(JSContext *ctx, const char *str, JSTimeSpec *
                                tz_offset_ns, ts);
 
 fail:
-    JS_ThrowRangeError(ctx, "invalid ISO string for Temporal.Instant");
+    ctx->ThrowRangeError("invalid ISO string for Temporal.Instant");
     return -1;
 }
 
@@ -163,14 +163,14 @@ static JSValue ti_parse_temporal_timezone_string_value(JSContext *ctx, JSValue v
     int ret;
 
     if (!JS_IsString(val))
-        return JS_ThrowTypeError(ctx, "timeZone is not a valid string");
+        return ctx->ThrowTypeError("timeZone is not a valid string");
     str = JS_ToCString(ctx, val);
     if (!str)
         return JS_EXCEPTION;
     ret = ti_parse_temporal_timezone_string(str, offset_ns);
     JS_FreeCString(ctx, str);
     if (ret == -1)
-        return JS_ThrowRangeError(ctx, "invalid time zone");
+        return ctx->ThrowRangeError("invalid time zone");
     return JS_UNDEFINED;
 }
 
@@ -317,7 +317,7 @@ static JSValue ti_to_temporal_instant(JSContext *ctx, JSValueConst item)
             return JS_EXCEPTION;
         if (!JS_IsString(prim)) {
             JS_FreeValue(ctx, prim);
-            return JS_ThrowTypeError(ctx, "cannot convert to Temporal.Instant");
+            return ctx->ThrowTypeError("cannot convert to Temporal.Instant");
         }
         str = JS_ToCString(ctx, prim);
         if (!str) {
@@ -332,7 +332,7 @@ static JSValue ti_to_temporal_instant(JSContext *ctx, JSValueConst item)
         return r;
     }
     if (!JS_IsString(item))
-        return JS_ThrowTypeError(ctx, "cannot convert to Temporal.Instant");
+        return ctx->ThrowTypeError("cannot convert to Temporal.Instant");
     str = JS_ToCString(ctx, item);
     if (!str)
         return JS_EXCEPTION;
@@ -351,7 +351,7 @@ static JSValue js_instant_constructor(JSContext *ctx, JSValueConst new_target,
 {
     JSTimeSpec ts;
     if (JS_IsUndefined(argv[0])) {
-        return JS_ThrowTypeError(ctx, "Temporal.Instant requires an epochNanoseconds argument");
+        return ctx->ThrowTypeError("Temporal.Instant requires an epochNanoseconds argument");
     }
     if (ti_bigint_to_timespec(ctx, argv[0], &ts) < 0)
         return JS_EXCEPTION;
@@ -366,7 +366,7 @@ static int js_number_to_int64(JSContext *ctx, JSValueConst val, int64_t *pres)
     if (JS_ToFloat64(ctx, &d, val))
         return -1;
     if (!isfinite(d) || floor(d) != d) {
-        JS_ThrowRangeError(ctx, "number cannot be converted to BigInt");
+        ctx->ThrowRangeError("number cannot be converted to BigInt");
         return -1;
     }
     *pres = (int64_t)d;
@@ -491,7 +491,7 @@ static JSValue js_instant_equals(JSContext *ctx, JSValueConst this_val,
     other = (JSInstantData*)JS_GetOpaque(other_val, js_instant_class_id);
     if (!other) {
         JS_FreeValue(ctx, other_val);
-        return JS_ThrowTypeError(ctx, "not an Instant");
+        return ctx->ThrowTypeError("not an Instant");
     }
     {
         JSTimeSpec s_ts = s->ts;
@@ -509,7 +509,7 @@ static JSValue js_instant_valueOf(JSContext *ctx, JSValueConst this_val,
     (void)argc;
     (void)argv;
     (void)this_val;
-    return JS_ThrowTypeError(ctx, "cannot compare Temporal.Instant with < or >");
+    return ctx->ThrowTypeError("cannot compare Temporal.Instant with < or >");
 }
 
 /* Forward declarations */
@@ -547,7 +547,7 @@ int ti_parse_rounding_mode(JSContext *ctx, JSValueConst val, TIRoundingMode *out
     else if (!strcmp(str, "halfEven"))
         *out = ROUND_HALF_EVEN;
     else {
-        JS_ThrowRangeError(ctx, "invalid rounding mode");
+        ctx->ThrowRangeError("invalid rounding mode");
         JS_FreeCString(ctx, str);
         return -1;
     }
@@ -959,7 +959,7 @@ static JSValue js_instant_round(JSContext *ctx, JSValueConst this_val,
     if (!s)
         return JS_EXCEPTION;
     if (JS_IsUndefined(argv[0]))
-        return JS_ThrowTypeError(ctx, "round requires an options object");
+        return ctx->ThrowTypeError("round requires an options object");
 
     /* Accept string as smallestUnit shorthand */
     if (JS_IsString(argv[0])) {
@@ -972,7 +972,7 @@ static JSValue js_instant_round(JSContext *ctx, JSValueConst this_val,
         }
         JS_FreeCString(ctx, unit_str);
         if (unit_ns == 0)
-            return JS_ThrowRangeError(ctx, "invalid smallestUnit");
+            return ctx->ThrowRangeError("invalid smallestUnit");
         options = JS_NULL;
         mode = ROUND_HALF_EXPAND;
     } else if (JS_IsObject(argv[0])) {
@@ -1000,12 +1000,12 @@ static JSValue js_instant_round(JSContext *ctx, JSValueConst this_val,
         
         JS_FreeValue(ctx, options);
     } else {
-        return JS_ThrowTypeError(ctx, "round requires an options object");
+        return ctx->ThrowTypeError("round requires an options object");
     }
     
     /* Validate smallestUnit */
     if (unit_ns == 0)
-        return JS_ThrowRangeError(ctx, "invalid smallestUnit");
+        return ctx->ThrowRangeError("invalid smallestUnit");
     
     /* Validate roundingIncrement against maximum for smallestUnit */
     {
@@ -1020,7 +1020,7 @@ static JSValue js_instant_round(JSContext *ctx, JSValueConst this_val,
         default:              maximum = 0; break;
         }
         if (increment > maximum || maximum % increment != 0) {
-            return JS_ThrowRangeError(ctx, "roundingIncrement does not divide evenly into the unit");
+            return ctx->ThrowRangeError("roundingIncrement does not divide evenly into the unit");
         }
     }
     
@@ -1089,7 +1089,7 @@ static int js_value_to_int128(JSContext *ctx, JSValueConst val, js_int128_t *res
         if (JS_ToFloat64(ctx, &d, val))
             return -1;
         if (!isfinite(d) || floor(d) != d) {
-            JS_ThrowRangeError(ctx, "value must be an integer");
+            ctx->ThrowRangeError("value must be an integer");
             return -1;
         }
         *res = (js_int128_t)d;
@@ -1118,11 +1118,11 @@ static int ti_read_instant_duration_ns(JSContext *ctx, JSValueConst item, js_int
         if (ret < 0)
             return -1;
         if (duration_has_mixed_signs(&d)) {
-            JS_ThrowRangeError(ctx, "mixed signs in duration fields");
+            ctx->ThrowRangeError("mixed signs in duration fields");
             return -1;
         }
         if (d.years != 0 || d.months != 0 || d.weeks != 0 || d.days != 0) {
-            JS_ThrowRangeError(ctx, "date units not allowed for Instant arithmetic");
+            ctx->ThrowRangeError("date units not allowed for Instant arithmetic");
             return -1;
         }
         ns += (js_int128_t)d.hours * 3600 * 1000000000;
@@ -1135,7 +1135,7 @@ static int ti_read_instant_duration_ns(JSContext *ctx, JSValueConst item, js_int
         return 0;
     }
     if (!JS_IsObject(item)) {
-        JS_ThrowTypeError(ctx, "expected object");
+        ctx->ThrowTypeError("expected object");
         return -1;
     }
 
@@ -1148,7 +1148,7 @@ static int ti_read_instant_duration_ns(JSContext *ctx, JSValueConst item, js_int
             return -1;
         }
         if (v != 0) {
-            JS_ThrowRangeError(ctx, "date units not allowed for Instant arithmetic");
+            ctx->ThrowRangeError("date units not allowed for Instant arithmetic");
             JS_FreeValue(ctx, val);
             return -1;
         }
@@ -1219,7 +1219,7 @@ static int ti_read_instant_duration_ns(JSContext *ctx, JSValueConst item, js_int
             return -1;
         }
         if (v != 0) {
-            JS_ThrowRangeError(ctx, "date units not allowed for Instant arithmetic");
+            ctx->ThrowRangeError("date units not allowed for Instant arithmetic");
             JS_FreeValue(ctx, val);
             return -1;
         }
@@ -1262,7 +1262,7 @@ static int ti_read_instant_duration_ns(JSContext *ctx, JSValueConst item, js_int
             return -1;
         }
         if (v != 0) {
-            JS_ThrowRangeError(ctx, "date units not allowed for Instant arithmetic");
+            ctx->ThrowRangeError("date units not allowed for Instant arithmetic");
             JS_FreeValue(ctx, val);
             return -1;
         }
@@ -1277,7 +1277,7 @@ static int ti_read_instant_duration_ns(JSContext *ctx, JSValueConst item, js_int
             return -1;
         }
         if (v != 0) {
-            JS_ThrowRangeError(ctx, "date units not allowed for Instant arithmetic");
+            ctx->ThrowRangeError("date units not allowed for Instant arithmetic");
             JS_FreeValue(ctx, val);
             return -1;
         }
@@ -1285,11 +1285,11 @@ static int ti_read_instant_duration_ns(JSContext *ctx, JSValueConst item, js_int
     }
 
     if (has_positive && has_negative) {
-        JS_ThrowRangeError(ctx, "mixed signs in duration fields");
+        ctx->ThrowRangeError("mixed signs in duration fields");
         return -1;
     }
     if (!has_any) {
-        JS_ThrowTypeError(ctx, "no duration properties found");
+        ctx->ThrowTypeError("no duration properties found");
         return -1;
     }
 
@@ -1324,7 +1324,7 @@ static JSValue js_instant_toZonedDateTimeISO(JSContext *ctx, JSValueConst this_v
         if (JS_IsException(canon))
             return JS_EXCEPTION;
         if (JS_IsUndefined(canon))
-            return JS_ThrowRangeError(ctx, "invalid time zone");
+            return ctx->ThrowRangeError("invalid time zone");
         timeZone = JS_ToCString(ctx, canon);
         if (!timeZone) {
             JS_FreeValue(ctx, canon);
@@ -1395,7 +1395,7 @@ static JSValue js_instant_difference(JSContext *ctx, JSValueConst this_val,
     if (argc >= 2 && !JS_IsUndefined(argv[1])) {
         if (!JS_IsObject(argv[1])) {
             JS_FreeValue(ctx, other_val);
-            return JS_ThrowTypeError(ctx, "options must be an object");
+            return ctx->ThrowTypeError("options must be an object");
         }
         options = JS_DupValue(ctx, argv[1]);
 
@@ -1428,17 +1428,17 @@ static JSValue js_instant_difference(JSContext *ctx, JSValueConst this_val,
     /* Validate units are time units (not date units) */
     if (largestUnit != TI_UNIT_INVALID && !ti_unit_is_time_unit(largestUnit)) {
         JS_FreeValue(ctx, other_val);
-        return JS_ThrowRangeError(ctx, "invalid largestUnit");
+        return ctx->ThrowRangeError("invalid largestUnit");
     }
     if (smallestUnit != TI_UNIT_INVALID && !ti_unit_is_time_unit(smallestUnit)) {
         JS_FreeValue(ctx, other_val);
-        return JS_ThrowRangeError(ctx, "invalid smallestUnit");
+        return ctx->ThrowRangeError("invalid smallestUnit");
     }
 
     /* Validate smallestUnit <= largestUnit (fineness) */
     if (smallestUnit < largestUnit) {
         JS_FreeValue(ctx, other_val);
-        return JS_ThrowRangeError(ctx, "smallestUnit must not be larger than largestUnit");
+        return ctx->ThrowRangeError("smallestUnit must not be larger than largestUnit");
     }
 
     /* Validate roundingIncrement against maximum for smallestUnit */
@@ -1457,7 +1457,7 @@ static JSValue js_instant_difference(JSContext *ctx, JSValueConst this_val,
             int64_t max_allowed = maximum - 1; /* inclusive = false */
             if (increment > max_allowed || maximum % increment != 0) {
                 JS_FreeValue(ctx, other_val);
-                return JS_ThrowRangeError(ctx, "roundingIncrement does not divide evenly into the unit");
+                return ctx->ThrowRangeError("roundingIncrement does not divide evenly into the unit");
             }
         }
     }
@@ -1581,7 +1581,7 @@ static JSValue js_instant_toString(JSContext *ctx, JSValueConst this_val,
         int su_valid = 0;
         
         if (!JS_IsObject(argv[0]))
-            return JS_ThrowTypeError(ctx, "options must be an object");
+            return ctx->ThrowTypeError("options must be an object");
         options = JS_DupValue(ctx, argv[0]);
         
         /* Read all options in spec order before any algorithmic validation */
@@ -1643,7 +1643,7 @@ static JSValue js_instant_toString(JSContext *ctx, JSValueConst this_val,
             if (!JS_IsString(v_tz)) {
                 JS_FreeValue(ctx, v_tz);
                 JS_FreeValue(ctx, options);
-                return JS_ThrowTypeError(ctx, "timeZone must be a string");
+                return ctx->ThrowTypeError("timeZone must be a string");
             }
             tz_str = JS_ToCString(ctx, v_tz);
             ret = ti_parse_temporal_timezone_string(tz_str, &offset_ns);
@@ -1651,7 +1651,7 @@ static JSValue js_instant_toString(JSContext *ctx, JSValueConst this_val,
                 JS_FreeCString(ctx, tz_str);
                 JS_FreeValue(ctx, v_tz);
                 JS_FreeValue(ctx, options);
-                return JS_ThrowRangeError(ctx, "invalid time zone");
+                return ctx->ThrowRangeError("invalid time zone");
             }
             if (offset_ns == 0) {
                 /* Named timezone - try full string first, then extract from brackets */
@@ -1682,7 +1682,7 @@ static JSValue js_instant_toString(JSContext *ctx, JSValueConst this_val,
         
         /* Validate smallestUnit after all reads */
         if (has_smallestUnit && !su_valid)
-            return JS_ThrowRangeError(ctx, "invalid smallestUnit");
+            return ctx->ThrowRangeError("invalid smallestUnit");
 
         /* Apply fractionalSecondDigits only if smallestUnit is not present */
         if (!has_smallestUnit && !fsd_is_auto) {

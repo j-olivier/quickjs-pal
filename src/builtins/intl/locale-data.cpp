@@ -1,5 +1,5 @@
 /* Auto-generated locale data from CLDR */
-#include "quickjs.h"
+#include "internal.h"
 #include "util/cutils.h"
 #include "intl_private.h"
 

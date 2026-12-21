@@ -7,6 +7,7 @@
  * instead of this file (see quickjs.c for the license).
  */
 
+#ifndef JS_HOST_BUILD /* the host code (libc, tools) keeps the C library names */
 // PAL redirections
 #define fprintf(pal, ...) jspal_printf(pal, __VA_ARGS__)
 #define fputc(c, pal) jspal_printf(pal, "%c", c)
@@ -17,6 +18,7 @@
 #define malloc(s) malloc_is_forbidden(s)
 #define free(p) free_is_forbidden(p)
 #define realloc(p,s) realloc_is_forbidden(p,s)
+#endif
 
 #define OPTIMIZE         1
 #define SHORT_OPCODES    1
@@ -299,11 +301,12 @@ typedef struct {
 
 struct JSRuntime {
     /* memory (the allocator checks the size, see JS_MALLOC_MAX_SIZE) */
-    void *malloc(size_t size);
-    void *mallocz(size_t size);
-    void *realloc(void *ptr, size_t size);
-    void free(void *ptr);
-    size_t usable_size(const void *ptr);
+    void *Malloc(size_t size);
+    void *Mallocz(size_t size);
+    void *Realloc(void *ptr, size_t size);
+    void Free(void *ptr);
+    size_t UsableSize(const void *ptr);
+    void ThrowFatalError(int32_t code, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 
     JSMallocContext malloc_ctx;
     JSPal* pal; /* opaque data for jspal OS primitives */
@@ -521,21 +524,59 @@ enum class JSAutoInitIDEnum {
    enough to call the interrupt callback often. */
 #define JS_INTERRUPT_COUNTER_INIT 10000
 
+struct JSFunctionBytecode;
 struct JSContext {
     /* memory: the functions below throw an out of memory exception when
        they fail */
-    void *malloc(size_t size);
-    void *mallocz(size_t size);
-    void *realloc(void *ptr, size_t size);
+    void *Malloc(size_t size);
+    void *Mallocz(size_t size);
+    void *Realloc(void *ptr, size_t size);
     /* store the extra allocated number of elements in *pslack */
-    void *realloc2(void *ptr, size_t size, size_t *pslack);
-    void free(void *ptr);
-    size_t usable_size(const void *ptr);
-    void *malloc_array(size_t nmemb, size_t elem_size);
-    void *mallocz_array(size_t nmemb, size_t elem_size);
-    void *realloc_array(void *ptr, size_t nmemb, size_t elem_size, size_t *pslack);
-    char *strdup(const char *str);
-    char *strndup(const char *s, size_t n);
+    void *Realloc2(void *ptr, size_t size, size_t *pslack);
+    void Free(void *ptr);
+    size_t UsableSize(const void *ptr);
+    void *MallocArray(size_t nmemb, size_t elem_size);
+    void *MalloczArray(size_t nmemb, size_t elem_size);
+    void *ReallocArray(void *ptr, size_t nmemb, size_t elem_size, size_t *pslack);
+    char *Strdup(const char *str);
+    char *Strndup(const char *s, size_t n);
+
+    /* exceptions */
+    JSValue ThrowTypeErrorDetachedArrayBuffer();
+    JSValue ThrowTypeErrorImmutableArrayBuffer();
+    JSValue ThrowTypeErrorArrayBufferOOB();
+    JSValue ThrowTypeErrorRevokedProxy();
+    JSValue Throw(JSValue obj);
+    JSValue GetException();
+    JS_BOOL HasException();
+    JSValue NewError();
+    JSValue ThrowError2(JSErrorEnum error_num, const char *fmt, va_list ap, BOOL add_backtrace);
+    JSValue ThrowError(JSErrorEnum error_num, const char *fmt, va_list ap);
+    JSValue __attribute__((format(printf, 2, 3))) ThrowSyntaxError(const char *fmt, ...);
+    JSValue __attribute__((format(printf, 2, 3))) ThrowTypeError(const char *fmt, ...);
+    int __attribute__((format(printf, 3, 4))) ThrowTypeErrorOrFalse(int flags, const char *fmt, ...);
+    int ThrowTypeErrorReadOnly(int flags, JSAtom atom);
+    JSValue __attribute__((format(printf, 2, 3))) ThrowReferenceError(const char *fmt, ...);
+    JSValue __attribute__((format(printf, 2, 3))) ThrowRangeError(const char *fmt, ...);
+    JSValue __attribute__((format(printf, 2, 3))) ThrowInternalError(const char *fmt, ...);
+    JSValue ThrowOutOfMemory();
+    JSValue ThrowStackOverflow();
+    JSValue ThrowTypeErrorNotAnObject();
+    JSValue ThrowTypeErrorNotAConstructor(JSValueConst func_obj);
+    JSValue ThrowTypeErrorNotASymbol();
+    JSValue ThrowReferenceErrorNotDefined(JSAtom name);
+    JSValue ThrowReferenceErrorUninitialized(JSAtom name);
+    JSValue ThrowReferenceErrorUninitialized2(JSFunctionBytecode *b, int idx, BOOL is_ref);
+    JSValue ThrowTypeErrorInvalidClass(int class_id);
+    void ThrowInterrupted();
+    JSValue ThrowFatalError(int32_t code, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+    JSValue ThrowTypeErrorPrivateNotFound(JSAtom atom);
+    JSValue ThrowSyntaxErrorVarRedeclaration(JSAtom prop);
+    BOOL IsError(JSValueConst val);
+    void SetUncatchableException(BOOL flag);
+    /* %s is replaced by the name of the atom */
+    JSValue ThrowTypeErrorAtom(const char *fmt, JSAtom atom);
+    JSValue ThrowSyntaxErrorAtom(const char *fmt, JSAtom atom);
 
     JSGCObjectHeader header; /* must come first */
     JSRuntime *rt;

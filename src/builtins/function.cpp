@@ -118,7 +118,7 @@ void free_arg_list(JSContext *ctx, JSValue *tab, uint32_t len)
     for(i = 0; i < len; i++) {
         JS_FreeValue(ctx, tab[i]);
     }
-    ctx->free(tab);
+    ctx->Free(tab);
 }
 
 /* XXX: should use ValueArray */
@@ -131,20 +131,20 @@ JSValue *build_arg_list(JSContext *ctx, uint32_t *plen,
     JSObject *p;
 
     if (array_arg.tag() != JS_TAG_OBJECT) {
-        JS_ThrowTypeError(ctx, "not a object");
+        ctx->ThrowTypeError("not a object");
         return NULL;
     }
     if (js_get_length64(ctx, &len64, array_arg))
         return NULL;
     if (len64 > JS_MAX_LOCAL_VARS) {
         // XXX: check for stack overflow?
-        JS_ThrowRangeError(ctx, "too many arguments in function call (only %d allowed)",
+        ctx->ThrowRangeError("too many arguments in function call (only %d allowed)",
                            JS_MAX_LOCAL_VARS);
         return NULL;
     }
     len = len64;
     /* avoid allocating 0 bytes */
-    tab = (JSValue *)ctx->mallocz_array(max_uint32(1, len), sizeof(tab[0]));
+    tab = (JSValue *)ctx->MalloczArray(max_uint32(1, len), sizeof(tab[0]));
     if (!tab)
         return NULL;
     p = JS_VALUE_GET_OBJ(array_arg);
@@ -235,7 +235,7 @@ static JSValue js_function_bind(JSContext *ctx, JSValueConst this_val,
     p = JS_VALUE_GET_OBJ(func_obj);
     p->is_constructor = JS_IsConstructor(ctx, this_val);
     arg_count = max_int(0, argc - 1);
-    bf = (JSBoundFunction *)ctx->malloc(js_flex_size(sizeof(*bf), arg_count, sizeof(JSValue)));
+    bf = (JSBoundFunction *)ctx->Malloc(js_flex_size(sizeof(*bf), arg_count, sizeof(JSValue)));
     if (!bf)
         goto exception;
     bf->func_obj = JS_DupValue(ctx, this_val);

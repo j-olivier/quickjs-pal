@@ -15,7 +15,7 @@ JSValue js_throw_type_error(JSContext *ctx, JSValueConst this_val,
 {
     JSFunctionBytecode *b = JS_GetFunctionBytecode(this_val);
     if (!b || (b->js_mode & JS_MODE_STRICT) || !b->has_prototype || argc >= 1) {
-        return JS_ThrowTypeError(ctx, "invalid property access");
+        return ctx->ThrowTypeError("invalid property access");
     }
     return JS_UNDEFINED;
 }
@@ -76,7 +76,7 @@ static JSValue js_build_arguments(JSContext *ctx, int argc, JSValueConst *argv)
     JSObject *p;
     int i;
 
-    getset = (JSPropertyGetSet *)ctx->malloc(sizeof(*getset));
+    getset = (JSPropertyGetSet *)ctx->Malloc(sizeof(*getset));
     if (!getset)
         return JS_EXCEPTION;
     props[0].u.value = JS_NewInt32(ctx, argc); /* length */
@@ -94,7 +94,7 @@ static JSValue js_build_arguments(JSContext *ctx, int argc, JSValueConst *argv)
     /* initialize the fast array part */
     tab = NULL;
     if (argc > 0) {
-        tab = (JSValue *)ctx->malloc_array(argc, sizeof(tab[0]));
+        tab = (JSValue *)ctx->MallocArray(argc, sizeof(tab[0]));
         if (!tab)
             goto fail;
         for(i = 0; i < argc; i++) {
@@ -119,7 +119,7 @@ static void js_mapped_arguments_finalizer(JSRuntime *rt, JSValue val)
     int i;
     for(i = 0; i < p->u.array.count; i++)
         free_var_ref(rt, var_refs[i]);
-    rt->free(var_refs);
+    rt->Free(var_refs);
 }
 
 static void js_mapped_arguments_mark(JSRuntime *rt, JSValueConst val,
@@ -157,7 +157,7 @@ static JSValue js_build_mapped_arguments(JSContext *ctx, int argc,
     /* initialize the fast array part */
     tab = NULL;
     if (argc > 0) {
-        tab = (JSVarRef **)ctx->malloc_array(argc, sizeof(tab[0]));
+        tab = (JSVarRef **)ctx->MallocArray(argc, sizeof(tab[0]));
         if (!tab)
             goto fail;
         for(i = 0; i < arg_count; i++) {
@@ -172,7 +172,7 @@ static JSValue js_build_mapped_arguments(JSContext *ctx, int argc,
             fail1:
                 for(j = 0; j < i; j++)
                     free_var_ref(ctx->rt, tab[j]);
-                ctx->free(tab);
+                ctx->Free(tab);
                 goto fail;
             }
             var_ref->value = JS_DupValue(ctx, argv[i]);
@@ -203,14 +203,14 @@ static JSValue build_for_in_iterator(JSContext *ctx, JSValue obj)
             return obj;
     }
 
-    it = (JSForInIterator *)ctx->malloc(sizeof(*it));
+    it = (JSForInIterator *)ctx->Malloc(sizeof(*it));
     if (!it) {
         JS_FreeValue(ctx, obj);
         return JS_EXCEPTION;
     }
     enum_obj = JS_NewObjectProtoClass(ctx, JS_NULL, JS_CLASS_FOR_IN_ITERATOR);
     if (JS_IsException(enum_obj)) {
-        ctx->free(it);
+        ctx->Free(it);
         JS_FreeValue(ctx, obj);
         return JS_EXCEPTION;
     }
@@ -429,7 +429,7 @@ JSValue JS_GetIterator2(JSContext *ctx, JSValueConst obj,
         return enum_obj;
     if (!JS_IsObject(enum_obj)) {
         JS_FreeValue(ctx, enum_obj);
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
     }
     return enum_obj;
 }
@@ -461,7 +461,7 @@ JSValue JS_GetIterator(JSContext *ctx, JSValueConst obj, BOOL is_async)
     }
     if (!JS_IsFunction(ctx, method)) {
         JS_FreeValue(ctx, method);
-        return JS_ThrowTypeError(ctx, "value is not iterable");
+        return ctx->ThrowTypeError("value is not iterable");
     }
     ret = JS_GetIterator2(ctx, obj, method);
     JS_FreeValue(ctx, method);
@@ -486,7 +486,7 @@ JSValue JS_IteratorNext3(JSContext *ctx, JSValueConst enum_obj,
             JSValueConst args[1];
 
             if (js_check_stack_overflow(ctx->rt, 0)) {
-                JS_ThrowStackOverflow(ctx);
+                ctx->ThrowStackOverflow();
                 goto fail;
             }
             /* in case the function expects one argument */
@@ -504,7 +504,7 @@ JSValue JS_IteratorNext3(JSContext *ctx, JSValueConst enum_obj,
         goto fail;
     if (check_object && !JS_IsObject(obj)) {
         JS_FreeValue(ctx, obj);
-        JS_ThrowTypeError(ctx, "iterator must return an object");
+        ctx->ThrowTypeError("iterator must return an object");
         goto fail;
     }
     *pdone = 2;
@@ -584,14 +584,14 @@ int JS_IteratorClose(JSContext *ctx, JSValueConst enum_obj,
         if (JS_IsException(ret)) {
             res = -1;
         } else if (!JS_IsObject(ret)) {
-            JS_ThrowTypeErrorNotAnObject(ctx);
+            ctx->ThrowTypeErrorNotAnObject();
             res = -1;
         }
     }
     JS_FreeValue(ctx, ret);
  done:
     if (is_exception_pending) {
-        JS_Throw(ctx, ex_obj);
+        ctx->Throw(ex_obj);
     }
     return res;
 }
@@ -690,7 +690,7 @@ static __exception int js_op_using_check(JSContext *ctx, JSValueConst val,
     if (JS_IsNull(val) || JS_IsUndefined(val))
         return 0;
     if (!JS_IsObject(val)) {
-        JS_ThrowTypeErrorNotAnObject(ctx);
+        ctx->ThrowTypeErrorNotAnObject();
         return -1;
     }
     if (hint == 1) {
@@ -710,12 +710,12 @@ static __exception int js_op_using_check(JSContext *ctx, JSValueConst val,
             return -1;
     }
     if (JS_IsUndefined(method) || JS_IsNull(method)) {
-        JS_ThrowTypeError(ctx, "value is not disposable");
+        ctx->ThrowTypeError("value is not disposable");
         return -1;
     }
     if (!JS_IsFunction(ctx, method)) {
         JS_FreeValue(ctx, method);
-        JS_ThrowTypeError(ctx, "dispose method is not a function");
+        ctx->ThrowTypeError("dispose method is not a function");
         return -1;
     }
     if (is_sync_fallback) {
@@ -739,7 +739,7 @@ static __exception int js_iterator_get_value_done(JSContext *ctx, JSValue *sp)
     BOOL done;
     obj = sp[-1];
     if (!JS_IsObject(obj)) {
-        JS_ThrowTypeError(ctx, "iterator must return an object");
+        ctx->ThrowTypeError("iterator must return an object");
         return -1;
     }
     value = JS_IteratorGetCompleteValue(ctx, obj, &done);
@@ -814,7 +814,7 @@ static __exception int js_append_enumerate(JSContext *ctx, JSValue *sp)
     JSCFunctionType ft;
 
     if ((sp[-2]).tag() != JS_TAG_INT) {
-        JS_ThrowInternalError(ctx, "invalid index for append");
+        ctx->ThrowInternalError("invalid index for append");
         return -1;
     }
 
@@ -980,7 +980,7 @@ JSValueConst JS_GetActiveFunction(JSContext *ctx)
 static JSVarRef *js_create_var_ref(JSContext *ctx, BOOL is_lexical)
 {
     JSVarRef *var_ref;
-    var_ref = (JSVarRef *)ctx->malloc(sizeof(JSVarRef));
+    var_ref = (JSVarRef *)ctx->Malloc(sizeof(JSVarRef));
     if (!var_ref)
         return NULL;
     js_rc(var_ref)->ref_count = 1;
@@ -1028,7 +1028,7 @@ static JSVarRef *get_var_ref(JSContext *ctx, JSStackFrame *sf, int var_idx,
     }
 
     /* create a new one */
-    var_ref = (JSVarRef *)ctx->malloc(sizeof(JSVarRef));
+    var_ref = (JSVarRef *)ctx->Malloc(sizeof(JSVarRef));
     if (!var_ref)
         return NULL;
     js_rc(var_ref)->ref_count = 1;
@@ -1276,7 +1276,7 @@ static JSValue js_closure2(JSContext *ctx, JSValue func_obj,
     p->u.func.home_object = NULL;
     p->u.func.var_refs = NULL;
     if (b->closure_var_count) {
-        var_refs = (JSVarRef **)ctx->mallocz_array(b->closure_var_count, sizeof(var_refs[0]));
+        var_refs = (JSVarRef **)ctx->MalloczArray(b->closure_var_count, sizeof(var_refs[0]));
         if (!var_refs)
             goto fail;
         p->u.func.var_refs = var_refs;
@@ -1326,7 +1326,7 @@ static JSValue js_closure2(JSContext *ctx, JSValue func_obj,
                 js_rc(var_ref)->ref_count++;
                 break;
             default:
-                JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_closure2: unhandled closure_type");
+                ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_closure2: unhandled closure_type");
                 var_ref = NULL;
                 break;
             }
@@ -1445,14 +1445,14 @@ static int js_op_define_class(JSContext *ctx, JSValue *sp,
             parent_class = JS_DupValue(ctx, ctx->function_proto);
         } else {
             if (!JS_IsConstructor(ctx, parent_class)) {
-                JS_ThrowTypeError(ctx, "parent class must be constructor");
+                ctx->ThrowTypeError("parent class must be constructor");
                 goto fail;
             }
             parent_proto = JS_GetProperty(ctx, parent_class, JS_ATOM_prototype);
             if (JS_IsException(parent_proto))
                 goto fail;
             if (!JS_IsNull(parent_proto) && !JS_IsObject(parent_proto)) {
-                JS_ThrowTypeError(ctx, "parent prototype must be an object or null");
+                ctx->ThrowTypeError("parent prototype must be an object or null");
                 goto fail;
             }
         }

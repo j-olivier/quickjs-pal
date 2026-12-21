@@ -17,7 +17,7 @@ static int add_closure_var(JSContext *ctx, JSFunctionDef *s,
 
     /* the closure variable indexes are currently stored on 16 bits */
     if (s->closure_var_count >= JS_MAX_LOCAL_VARS) {
-        JS_ThrowSyntaxError(ctx, "too many closure variables");
+        ctx->ThrowSyntaxError("too many closure variables");
         return -1;
     }
 
@@ -238,7 +238,7 @@ static inline __exception int capture_var(JSFunctionDef *s, JSVarDef *vd)
     if (!vd->is_captured) {
         /* the variable reference indexes are currently stored on 16 bits */
         if (unlikely(s->var_ref_count >= JS_MAX_LOCAL_VARS)) {
-            JS_ThrowSyntaxError(s->ctx, "too variable references");
+            s->ctx->ThrowSyntaxError("too variable references");
             return -1;
         }
         vd->is_captured = 1;
@@ -337,7 +337,7 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
             ((var_idx & ARGUMENT_VAR_OFFSET) ?
              s->args[var_idx - ARGUMENT_VAR_OFFSET].var_type :
              s->vars[var_idx].var_type) != JSStaticType::JS_TYPE_NONE) {
-            JS_ThrowSyntaxError(ctx, "a typed variable cannot be accessed by reference");
+            ctx->ThrowSyntaxError("a typed variable cannot be accessed by reference");
             return -1;
         }
         switch (op) {
@@ -656,7 +656,7 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
              fd->args[var_idx - ARGUMENT_VAR_OFFSET].var_type :
              fd->vars[var_idx].var_type) != JSStaticType::JS_TYPE_NONE) {
             char buf[ATOM_GET_STR_BUF_SIZE];
-            JS_ThrowSyntaxError(ctx, "cannot assign to the typed variable '%s' from a nested function",
+            ctx->ThrowSyntaxError("cannot assign to the typed variable '%s' from a nested function",
                                 JS_AtomGetStr(ctx, buf, sizeof(buf), var_name));
             return -1;
         }
@@ -849,7 +849,7 @@ static int resolve_scope_private_field1(JSContext *ctx,
                 }
             }
             /* XXX: no line number info */
-            JS_ThrowSyntaxErrorAtom(ctx, "undefined private field '%s'",
+            ctx->ThrowSyntaxErrorAtom("undefined private field '%s'",
                                     var_name);
             return -1;
         } else {
@@ -909,7 +909,7 @@ static int resolve_scope_private_field(JSContext *ctx, JSFunctionDef *s,
             dbuf_putc(bc, JS_THROW_VAR_RO);
             break;
         default:
-            JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "resolve_scope_private_field: unhandled var_kind (get)");
+            ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "resolve_scope_private_field: unhandled var_kind (get)");
             return -1;
         }
         break;
@@ -953,7 +953,7 @@ static int resolve_scope_private_field(JSContext *ctx, JSFunctionDef *s,
             }
             break;
         default:
-            JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "resolve_scope_private_field: unhandled var_kind (put)");
+            ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "resolve_scope_private_field: unhandled var_kind (put)");
             return -1;
         }
         break;
@@ -962,7 +962,7 @@ static int resolve_scope_private_field(JSContext *ctx, JSFunctionDef *s,
         dbuf_putc(bc, OP_private_in);
         break;
     default:
-        JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "resolve_scope_private_field: unhandled op");
+        ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "resolve_scope_private_field: unhandled op");
         return -1;
     }
     return 0;
@@ -1224,7 +1224,7 @@ static __exception int add_closure_variables(JSContext *ctx, JSFunctionDef *s,
     s->closure_var_size = count;
     if (count == 0)
         return 0;
-    s->closure_var = (JSClosureVar *)ctx->malloc_array(count, sizeof(s->closure_var[0]));
+    s->closure_var = (JSClosureVar *)ctx->MallocArray(count, sizeof(s->closure_var[0]));
     if (!s->closure_var)
         return -1;
     /* Add lexical variables in scope at the point of evaluation */
@@ -1283,7 +1283,7 @@ static __exception int add_closure_variables(JSContext *ctx, JSFunctionDef *s,
         case JSClosureTypeEnum::JS_CLOSURE_GLOBAL:
             continue; /* not necessary to add global variables */
         default:
-            JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "add_closure_variables: unhandled closure_type");
+            ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "add_closure_variables: unhandled closure_type");
             return -1;
         }
         cv = &s->closure_var[s->closure_var_count++];
@@ -1299,7 +1299,7 @@ static __exception int add_closure_variables(JSContext *ctx, JSFunctionDef *s,
     // of the calling function are limited separately, so their sum can
     // exceed it.
     if (s->closure_var_count > JS_MAX_LOCAL_VARS) {
-        JS_ThrowSyntaxError(ctx, "too many closure variables used (only %d allowed)",
+        ctx->ThrowSyntaxError("too many closure variables used (only %d allowed)",
                             JS_MAX_LOCAL_VARS - 1);
         return -1;
     }
@@ -1513,7 +1513,7 @@ static void instantiate_hoisted_definitions(JSContext *ctx, JSFunctionDef *s, Dy
                 goto closure_found;
             }
         }
-        JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "instantiate_hoisted_definitions: global var not found in closure");
+        ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "instantiate_hoisted_definitions: global var not found in closure");
         dbuf_set_error(bc);
         return;
     closure_found:
@@ -1549,7 +1549,7 @@ static void instantiate_hoisted_definitions(JSContext *ctx, JSFunctionDef *s, Dy
         s->label_slots[label_next].pos2 = bc->size;
     }
 
-    ctx->free(s->global_vars);
+    ctx->Free(s->global_vars);
     s->global_vars = NULL;
     s->global_var_count = 0;
     s->global_var_size = 0;
@@ -1979,7 +1979,7 @@ static __exception int resolve_variables(JSContext *ctx, JSFunctionDef *s)
     dbuf_free(&s->byte_code);
     s->byte_code = bc_out;
     if (dbuf_error(&s->byte_code)) {
-        JS_ThrowOutOfMemory(ctx);
+        ctx->ThrowOutOfMemory();
         return -1;
     }
     return 0;
@@ -2074,7 +2074,7 @@ static void compute_pc2line_info(JSFunctionDef *s)
 static RelocEntry *add_reloc(JSContext *ctx, LabelSlot *ls, uint32_t addr, int size)
 {
     RelocEntry *re;
-    re = (RelocEntry *)ctx->malloc(sizeof(*re));
+    re = (RelocEntry *)ctx->Malloc(sizeof(*re));
     if (!re)
         return NULL;
     re->addr = addr;
@@ -2272,14 +2272,14 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
 
 #if SHORT_OPCODES
     if (s->jump_size) {
-        s->jump_slots = (JumpSlot *)s->ctx->mallocz_array(s->jump_size, sizeof(*s->jump_slots));
+        s->jump_slots = (JumpSlot *)s->ctx->MalloczArray(s->jump_size, sizeof(*s->jump_slots));
         if (s->jump_slots == NULL)
             goto fail;
     }
 #endif
     /* XXX: Should skip this phase if not generating SHORT_OPCODES */
     if (s->line_number_size && !s->strip_debug) {
-        s->line_number_slots = (LineNumberSlot *)s->ctx->mallocz_array(s->line_number_size, sizeof(*s->line_number_slots));
+        s->line_number_slots = (LineNumberSlot *)s->ctx->MalloczArray(s->line_number_size, sizeof(*s->line_number_slots));
         if (s->line_number_slots == NULL)
             goto fail;
         s->line_number_last = s->source_pos;
@@ -2390,7 +2390,7 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
                         put_u8(bc_out.buf + re->addr, diff);
                         break;
                     }
-                    ctx->free(re);
+                    ctx->Free(re);
                 }
                 ls->first_reloc = NULL;
             }
@@ -3130,21 +3130,21 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
             }
         }
     }
-    ctx->free(s->jump_slots);
+    ctx->Free(s->jump_slots);
     s->jump_slots = NULL;
 #endif
-    ctx->free(s->label_slots);
+    ctx->Free(s->label_slots);
     s->label_slots = NULL;
     /* XXX: should delay until copying to runtime bytecode function */
     compute_pc2line_info(s);
-    ctx->free(s->line_number_slots);
+    ctx->Free(s->line_number_slots);
     s->line_number_slots = NULL;
     /* set the new byte code */
     dbuf_free(&s->byte_code);
     s->byte_code = bc_out;
     s->use_short_opcodes = TRUE;
     if (dbuf_error(&s->byte_code)) {
-        JS_ThrowOutOfMemory(ctx);
+        ctx->ThrowOutOfMemory();
         return -1;
     }
     return 0;
@@ -3171,24 +3171,24 @@ static __exception int ss_check(JSContext *ctx, StackSizeState *s,
                                 int pos, int op, int stack_len, int catch_pos)
 {
     if ((unsigned)pos >= s->bc_len) {
-        JS_ThrowInternalError(ctx, "bytecode buffer overflow (op=%d, pc=%d)", op, pos);
+        ctx->ThrowInternalError("bytecode buffer overflow (op=%d, pc=%d)", op, pos);
         return -1;
     }
     if (stack_len > s->stack_len_max) {
         s->stack_len_max = stack_len;
         if (s->stack_len_max > JS_STACK_SIZE_MAX) {
-            JS_ThrowInternalError(ctx, "stack overflow (op=%d, pc=%d)", op, pos);
+            ctx->ThrowInternalError("stack overflow (op=%d, pc=%d)", op, pos);
             return -1;
         }
     }
     if (s->stack_level_tab[pos] != 0xffff) {
         /* already explored: check that the stack size is consistent */
         if (s->stack_level_tab[pos] != stack_len) {
-            JS_ThrowInternalError(ctx, "inconsistent stack size: %d %d (pc=%d)",
+            ctx->ThrowInternalError("inconsistent stack size: %d %d (pc=%d)",
                                   s->stack_level_tab[pos], stack_len, pos);
             return -1;
         } else if (s->catch_pos_tab[pos] != catch_pos) {
-            JS_ThrowInternalError(ctx, "inconsistent catch position: %d %d (pc=%d)",
+            ctx->ThrowInternalError("inconsistent catch position: %d %d (pc=%d)",
                                   s->catch_pos_tab[pos], catch_pos, pos);
             return -1;
         } else {
@@ -3220,13 +3220,13 @@ static __exception int compute_stack_size(JSContext *ctx,
     bc_buf = ByteSpan(fd->byte_code.buf, fd->byte_code.size);
     s->bc_len = fd->byte_code.size;
     /* bc_len > 0 */
-    s->stack_level_tab = (uint16_t *)ctx->malloc_array(s->bc_len, sizeof(s->stack_level_tab[0]));
+    s->stack_level_tab = (uint16_t *)ctx->MallocArray(s->bc_len, sizeof(s->stack_level_tab[0]));
     if (!s->stack_level_tab)
         return -1;
     for(i = 0; i < s->bc_len; i++)
         s->stack_level_tab[i] = 0xffff;
     s->pc_stack = NULL;
-    s->catch_pos_tab = (int32_t *)ctx->malloc_array(s->bc_len, sizeof(s->catch_pos_tab[0]));
+    s->catch_pos_tab = (int32_t *)ctx->MallocArray(s->bc_len, sizeof(s->catch_pos_tab[0]));
     if (!s->catch_pos_tab)
         goto fail;
 
@@ -3244,7 +3244,7 @@ static __exception int compute_stack_size(JSContext *ctx,
         catch_pos = s->catch_pos_tab[pos];
         op = bc_buf[pos];
         if (op == 0 || op >= OP_COUNT) {
-            JS_ThrowInternalError(ctx, "invalid opcode (op=%d, pc=%d)", op, pos);
+            ctx->ThrowInternalError("invalid opcode (op=%d, pc=%d)", op, pos);
             goto fail;
         }
         oi = &short_opcode_info(op);
@@ -3253,7 +3253,7 @@ static __exception int compute_stack_size(JSContext *ctx,
 #endif
         pos_next = pos + oi->size;
         if (pos_next > s->bc_len) {
-            JS_ThrowInternalError(ctx, "bytecode buffer overflow (op=%d, pc=%d)", op, pos);
+            ctx->ThrowInternalError("bytecode buffer overflow (op=%d, pc=%d)", op, pos);
             goto fail;
         }
         n_pop = oi->n_pop;
@@ -3269,14 +3269,14 @@ static __exception int compute_stack_size(JSContext *ctx,
         }
 
         if (stack_len < n_pop) {
-            JS_ThrowInternalError(ctx, "stack underflow (op=%d, pc=%d)", op, pos);
+            ctx->ThrowInternalError("stack underflow (op=%d, pc=%d)", op, pos);
             goto fail;
         }
         stack_len += oi->n_push - n_pop;
         if (stack_len > s->stack_len_max) {
             s->stack_len_max = stack_len;
             if (s->stack_len_max > JS_STACK_SIZE_MAX) {
-                JS_ThrowInternalError(ctx, "stack overflow (op=%d, pc=%d)", op, pos);
+                ctx->ThrowInternalError("stack overflow (op=%d, pc=%d)", op, pos);
                 goto fail;
             }
         }
@@ -3378,7 +3378,7 @@ static __exception int compute_stack_size(JSContext *ctx,
             break;
         case OP_nip_catch:
             if (catch_pos < 0) {
-                JS_ThrowInternalError(ctx, "nip_catch: no catch op (pc=%d)", pos);
+                ctx->ThrowInternalError("nip_catch: no catch op (pc=%d)", pos);
                 goto fail;
             }
             stack_len = s->stack_level_tab[catch_pos];
@@ -3394,15 +3394,15 @@ static __exception int compute_stack_size(JSContext *ctx,
             goto fail;
     done_insn: ;
     }
-    ctx->free(s->pc_stack);
-    ctx->free(s->catch_pos_tab);
-    ctx->free(s->stack_level_tab);
+    ctx->Free(s->pc_stack);
+    ctx->Free(s->catch_pos_tab);
+    ctx->Free(s->stack_level_tab);
     *pstack_size = s->stack_len_max;
     return 0;
  fail:
-    ctx->free(s->pc_stack);
-    ctx->free(s->catch_pos_tab);
-    ctx->free(s->stack_level_tab);
+    ctx->Free(s->pc_stack);
+    ctx->Free(s->catch_pos_tab);
+    ctx->Free(s->stack_level_tab);
     *pstack_size = 0;
     return -1;
 }
@@ -3498,7 +3498,7 @@ static int add_global_variables(JSContext *ctx, JSFunctionDef *fd)
             if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL) {
                 idx = find_closure_var(ctx, fd, me->local_name);
                 if (idx < 0) {
-                    JS_ThrowSyntaxErrorAtom(ctx, "exported variable '%s' does not exist",
+                    ctx->ThrowSyntaxErrorAtom("exported variable '%s' does not exist",
                                             me->local_name);
                     return -1;
                 }

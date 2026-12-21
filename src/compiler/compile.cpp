@@ -126,7 +126,7 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
     byte_code_offset = function_size;
     function_size += fd->byte_code.size;
 
-    b = (JSFunctionBytecode *)ctx->mallocz(function_size);
+    b = (JSFunctionBytecode *)ctx->Mallocz(function_size);
     if (!b)
         goto fail;
     js_rc(b)->ref_count = 1;
@@ -134,7 +134,7 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
     b->byte_code_buf = (uint8_t *)(void *)((uint8_t*)b + byte_code_offset);
     b->byte_code_len = fd->byte_code.size;
     memcpy(b->byte_code_buf, fd->byte_code.buf, fd->byte_code.size);
-    ctx->free(fd->byte_code.buf);
+    ctx->Free(fd->byte_code.buf);
     fd->byte_code.buf = NULL;
 
     strip_var_debug = fd->strip_debug && !fd->has_eval_call; /* XXX: check */
@@ -181,15 +181,15 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
         b->arg_count = fd->arg_count;
         b->defined_arg_count = fd->defined_arg_count;
         b->var_ref_count = fd->var_ref_count;
-        ctx->free(fd->args);
-        ctx->free(fd->vars);
+        ctx->Free(fd->args);
+        ctx->Free(fd->vars);
     }
     b->cpool_count = fd->cpool_count;
     if (b->cpool_count) {
         b->cpool = (JSValue *)(void *)((uint8_t*)b + cpool_offset);
         memcpy(b->cpool, fd->cpool, b->cpool_count * sizeof(*b->cpool));
     }
-    ctx->free(fd->cpool);
+    ctx->Free(fd->cpool);
     fd->cpool = NULL;
 
     b->stack_size = stack_size;
@@ -206,8 +206,8 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
 
         //DynBuf pc2line;
         //compute_pc2line_info(fd, &pc2line);
-        //ctx->free(fd->line_number_slots)
-        b->debug.pc2line_buf = (uint8_t *)ctx->realloc(fd->pc2line.buf, fd->pc2line.size);
+        //ctx->Free(fd->line_number_slots)
+        b->debug.pc2line_buf = (uint8_t *)ctx->Realloc(fd->pc2line.buf, fd->pc2line.size);
         if (!b->debug.pc2line_buf)
             b->debug.pc2line_buf = fd->pc2line.buf;
         b->debug.pc2line_len = fd->pc2line.size;
@@ -215,7 +215,7 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
         b->debug.source_len = fd->source_len;
     }
     if (fd->scopes != fd->def_scope_array)
-        ctx->free(fd->scopes);
+        ctx->Free(fd->scopes);
 
     b->closure_var_count = fd->closure_var_count;
     if (b->closure_var_count) {
@@ -236,7 +236,7 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
         b->closure_var = (JSClosureVar *)(void *)((uint8_t*)b + closure_var_offset);
         memcpy(b->closure_var, fd->closure_var, b->closure_var_count * sizeof(*b->closure_var));
     }
-    ctx->free(fd->closure_var);
+    ctx->Free(fd->closure_var);
     fd->closure_var = NULL;
 
     b->has_prototype = fd->has_prototype;
@@ -267,7 +267,7 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
         list_del(&fd->link);
     }
 
-    ctx->free(fd);
+    ctx->Free(fd);
     return JS_MKPTR(JS_TAG_FUNCTION_BYTECODE, b);
  fail:
     js_free_function_def(ctx, fd);
@@ -306,15 +306,15 @@ static void free_function_bytecode(JSRuntime *rt, JSFunctionBytecode *b)
     JS_FreeAtomRT(rt, b->func_name);
     if (b->has_debug) {
         JS_FreeAtomRT(rt, b->debug.filename);
-        rt->free(b->debug.pc2line_buf);
-        rt->free(b->debug.source);
+        rt->Free(b->debug.pc2line_buf);
+        rt->Free(b->debug.source);
     }
 
     remove_gc_object(&b->header);
     if (rt->gc_phase == JSGCPhaseEnum::JS_GC_PHASE_REMOVE_CYCLES && js_rc(b)->ref_count != 0) {
         list_add_tail(&b->header.link, &rt->gc_zero_ref_count_list);
     } else {
-        rt->free(b);
+        rt->Free(b);
     }
 }
 
@@ -927,7 +927,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
                 /* the end of the function source code is after the last
                    token of the function source stored into s->last_ptr */
                 fd->source_len = s->last_ptr - ptr;
-                fd->source = ctx->strndup((const char *)ptr, fd->source_len);
+                fd->source = ctx->Strndup((const char *)ptr, fd->source_len);
                 if (!fd->source)
                     goto fail;
             }
@@ -965,7 +965,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
     if (!fd->strip_source) {
         /* save the function source code */
         fd->source_len = s->buf_ptr - ptr;
-        fd->source = ctx->strndup((const char *)ptr, fd->source_len);
+        fd->source = ctx->Strndup((const char *)ptr, fd->source_len);
         if (!fd->source)
             goto fail;
     }
@@ -1213,7 +1213,7 @@ static JSValue JS_EvalFunctionInternal(JSContext *ctx, JSValue fun_obj,
         }
     } else {
         JS_FreeValue(ctx, fun_obj);
-        ret_val = JS_ThrowTypeError(ctx, "bytecode function expected");
+        ret_val = ctx->ThrowTypeError("bytecode function expected");
     }
     return ret_val;
 }
@@ -1350,7 +1350,7 @@ static JSValue JS_EvalInternal(JSContext *ctx, JSValueConst this_obj,
     JSValue ret;
     
     if (unlikely(!ctx->eval_internal)) {
-        return JS_ThrowTypeError(ctx, "eval is not supported");
+        return ctx->ThrowTypeError("eval is not supported");
     }
     if (backtrace_barrier && ctx->rt->current_stack_frame) {
         saved_js_mode = ctx->rt->current_stack_frame->js_mode;

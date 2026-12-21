@@ -32,7 +32,7 @@ __exception int JS_ThisDateValue(JSContext *ctx, double *valp, JSValueConst this
         if (p->class_id == JS_CLASS_DATE && JS_IsNumber(p->u.object_data))
             return JS_ToFloat64(ctx, valp, p->u.object_data);
     }
-    JS_ThrowTypeError(ctx, "not a Date object");
+    ctx->ThrowTypeError("not a Date object");
     return -1;
 }
 
@@ -46,7 +46,7 @@ static JSValue JS_SetThisDateValue(JSContext *ctx, JSValueConst this_val, double
             return JS_DupValue(ctx, p->u.object_data);
         }
     }
-    return JS_ThrowTypeError(ctx, "not a Date object");
+    return ctx->ThrowTypeError("not a Date object");
 }
 
 static int64_t days_from_year(int64_t y) {
@@ -308,7 +308,7 @@ JSValue get_date_string(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     if (!res) {
         if (fmt == 2)
-            return JS_ThrowRangeError(ctx, "Date value is NaN");
+            return ctx->ThrowRangeError("Date value is NaN");
         else
             return js_new_string8(ctx, "Invalid Date");
     }
@@ -974,7 +974,7 @@ static JSValue js_date_Symbol_toPrimitive(JSContext *ctx, JSValueConst this_val,
     int hint_num;
 
     if (!JS_IsObject(obj))
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
 
     if (JS_IsString(argv[0])) {
         hint = JS_ValueToAtom(ctx, argv[0]);
@@ -992,7 +992,7 @@ static JSValue js_date_Symbol_toPrimitive(JSContext *ctx, JSValueConst this_val,
         hint_num = JS_HINT_STRING;
         break;
     default:
-        return JS_ThrowTypeError(ctx, "invalid hint");
+        return ctx->ThrowTypeError("invalid hint");
     }
     return JS_ToPrimitive(ctx, obj, hint_num | JS_HINT_FORCE_ORDINARY);
 }
@@ -1079,7 +1079,7 @@ static JSValue js_date_toJSON(JSContext *ctx, JSValueConst this_val,
     if (JS_IsException(method))
         goto exception;
     if (!JS_IsFunction(ctx, method)) {
-        JS_ThrowTypeError(ctx, "object needs toISOString method");
+        ctx->ThrowTypeError("object needs toISOString method");
         JS_FreeValue(ctx, method);
         goto exception;
     }

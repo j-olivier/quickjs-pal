@@ -141,7 +141,7 @@ static JSValue js_array_from(JSContext *ctx, JSValueConst this_val,
         goto exception;
     if (!JS_IsUndefined(iter) && !JS_IsNull(iter)) {
         if (!JS_IsFunction(ctx, iter)) {
-            JS_ThrowTypeError(ctx, "value is not iterable");
+            ctx->ThrowTypeError("value is not iterable");
             goto exception;
         }
         if (JS_IsConstructor(ctx, this_val))
@@ -262,7 +262,7 @@ void js_array_from_async_finalizer(JSRuntime *rt, JSValue val)
     JS_FreeValueRT(rt, s->array_like);
     JS_FreeValueRT(rt, s->value);
     JS_FreeValueRT(rt, s->error);
-    rt->free(s);
+    rt->Free(s);
 }
 
 void js_array_from_async_mark(JSRuntime *rt, JSValueConst val,
@@ -392,7 +392,7 @@ static void array_from_async_throw(JSContext *ctx, JSValueConst obj)
 (JSArrayFromAsyncData *)        JS_GetOpaque2(ctx, obj, JS_CLASS_ARRAY_FROM_ASYNC);
     JSValue error;
 
-    error = JS_GetException(ctx);
+    error = ctx->GetException();
     if (s->has_iterator)
         array_from_async_fail(ctx, obj, error);
     else
@@ -406,7 +406,7 @@ static void array_from_async_throw_plain(JSContext *ctx,
 {
     JSValue error;
 
-    error = JS_GetException(ctx);
+    error = ctx->GetException();
     array_from_async_reject(ctx, s, error);
     JS_FreeValue(ctx, error);
 }
@@ -510,7 +510,7 @@ static void js_array_from_async_resume(JSContext *ctx, JSValueConst obj,
             s->value = JS_UNDEFINED;
             if (!JS_IsObject(val)) {
                 JS_FreeValue(ctx, val);
-                JS_ThrowTypeError(ctx, "iterator result is not an object");
+                ctx->ThrowTypeError("iterator result is not an object");
                 goto throw_close;
             }
             ret = JS_GetProperty(ctx, val, JS_ATOM_done);
@@ -677,7 +677,7 @@ static JSValue js_array_from_async(JSContext *ctx, JSValueConst this_val,
     obj = JS_NewObjectClass(ctx, JS_CLASS_ARRAY_FROM_ASYNC);
     if (JS_IsException(obj))
         goto fail_capability;
-    s = (JSArrayFromAsyncData *)ctx->mallocz(sizeof(*s));
+    s = (JSArrayFromAsyncData *)ctx->Mallocz(sizeof(*s));
     if (!s) {
         JS_FreeValue(ctx, obj);
         goto fail_capability;
@@ -700,7 +700,7 @@ static JSValue js_array_from_async(JSContext *ctx, JSValueConst this_val,
 
     if (argc > 1 && !JS_IsUndefined(argv[1])) {
         if (!JS_IsFunction(ctx, argv[1])) {
-            JS_ThrowTypeError(ctx, "mapfn is not callable");
+            ctx->ThrowTypeError("mapfn is not callable");
             array_from_async_throw_plain(ctx, s);
             JS_FreeValue(ctx, obj);
             return promise;
@@ -912,7 +912,7 @@ JSValue js_array_with(JSContext *ctx, JSValueConst this_val,
         idx = len + idx;
 
     if (idx < 0 || idx >= len) {
-        JS_ThrowRangeError(ctx, "invalid array index: %" PRId64, idx);
+        ctx->ThrowRangeError("invalid array index: %" PRId64, idx);
         goto exception;
     }
 
@@ -985,7 +985,7 @@ JSValue js_array_concat(JSContext *ctx, JSValueConst this_val,
             if (js_get_length64(ctx, &len, e))
                 goto exception;
             if (n + len > MAX_SAFE_INTEGER) {
-                JS_ThrowTypeError(ctx, "Array loo long");
+                ctx->ThrowTypeError("Array loo long");
                 goto exception;
             }
             for (k = 0; k < len; k++, n++) {
@@ -1000,7 +1000,7 @@ JSValue js_array_concat(JSContext *ctx, JSValueConst this_val,
             }
         } else {
             if (n >= MAX_SAFE_INTEGER) {
-                JS_ThrowTypeError(ctx, "Array loo long");
+                ctx->ThrowTypeError("Array loo long");
                 goto exception;
             }
             if (JS_DefinePropertyValueInt64(ctx, arr, n, JS_DupValue(ctx, e),
@@ -1210,7 +1210,7 @@ JSValue js_array_reduce(JSContext *ctx, JSValueConst this_val,
             if (js_poll_interrupts(ctx))
                 goto exception;
             if (k >= len) {
-                JS_ThrowTypeError(ctx, "empty array");
+                ctx->ThrowTypeError("empty array");
                 goto exception;
             }
             k1 = (special & special_reduceRight) ? len - k - 1 : k;
@@ -1702,7 +1702,7 @@ JSValue js_array_push(JSContext *ctx, JSValueConst this_val,
         goto exception;
     newLen = len + argc;
     if (newLen > MAX_SAFE_INTEGER) {
-        JS_ThrowTypeError(ctx, "Array loo long");
+        ctx->ThrowTypeError("Array loo long");
         goto exception;
     }
     from = len;
@@ -1938,7 +1938,7 @@ JSValue js_array_splice(JSContext *ctx, JSValueConst this_val,
             goto exception;
     }
     if (len + item_count - del_count > MAX_SAFE_INTEGER) {
-        JS_ThrowTypeError(ctx, "Array loo long");
+        ctx->ThrowTypeError("Array loo long");
         goto exception;
     }
     final = start + del_count;
@@ -2070,7 +2070,7 @@ JSValue js_array_toSpliced(JSContext *ctx, JSValueConst this_val,
 
     newlen = len + add - del;
     if (newlen > MAX_SAFE_INTEGER) {
-        JS_ThrowTypeError(ctx, "invalid array length");
+        ctx->ThrowTypeError("invalid array length");
         goto exception;
     }
 
@@ -2168,7 +2168,7 @@ static int64_t JS_FlattenIntoArray(JSContext *ctx, JSValueConst target,
     int present, is_array;
 
     if (js_check_stack_overflow(ctx->rt, 0)) {
-        JS_ThrowStackOverflow(ctx);
+        ctx->ThrowStackOverflow();
         return -1;
     }
 
@@ -2204,7 +2204,7 @@ static int64_t JS_FlattenIntoArray(JSContext *ctx, JSValueConst target,
             }
         }
         if (targetIndex >= MAX_SAFE_INTEGER) {
-            JS_ThrowTypeError(ctx, "Array too long");
+            ctx->ThrowTypeError("Array too long");
             goto fail;
         }
         if (JS_DefinePropertyValueInt64(ctx, target, targetIndex, element,
@@ -2358,7 +2358,7 @@ JSValue js_array_sort(JSContext *ctx, JSValueConst this_val,
             size_t new_size, slack;
             ValueSlot *new_array;
             new_size = (array_size + (array_size >> 1) + 31) & ~15;
-            new_array = (ValueSlot *)ctx->realloc_array(array, new_size, sizeof(*array), &slack);
+            new_array = (ValueSlot *)ctx->ReallocArray(array, new_size, sizeof(*array), &slack);
             if (new_array == NULL)
                 goto exception;
             new_size += slack;
@@ -2392,7 +2392,7 @@ JSValue js_array_sort(JSContext *ctx, JSValueConst this_val,
         }
         n++;
     }
-    ctx->free(array);
+    ctx->Free(array);
     for (i = n; undefined_count-- > 0; i++) {
         if (JS_SetPropertyInt64(ctx, obj, i, JS_UNDEFINED) < 0)
             goto fail;
@@ -2409,7 +2409,7 @@ exception:
         if (array[n].str)
             JS_FreeValue(ctx, JS_MKPTR(JS_TAG_STRING, array[n].str));
     }
-    ctx->free(array);
+    ctx->Free(array);
 fail:
     JS_FreeValue(ctx, obj);
     return JS_EXCEPTION;
@@ -2430,7 +2430,7 @@ JSValue js_array_toSorted(JSContext *ctx, JSValueConst this_val,
 
     ok = JS_IsUndefined(argv[0]) || JS_IsFunction(ctx, argv[0]);
     if (!ok)
-        return JS_ThrowTypeError(ctx, "not a function");
+        return ctx->ThrowTypeError("not a function");
 
     ret = JS_EXCEPTION;
     arr = JS_UNDEFINED;
@@ -2480,7 +2480,7 @@ void js_array_iterator_finalizer(JSRuntime *rt, JSValue val)
     JSArrayIteratorData *it = p->u.array_iterator_data;
     if (it) {
         JS_FreeValueRT(rt, it->obj);
-        rt->free(it);
+        rt->Free(it);
     }
 }
 
@@ -2516,7 +2516,7 @@ JSValue js_create_array_iterator(JSContext *ctx, JSValueConst this_val,
     enum_obj = JS_NewObjectClass(ctx, class_id);
     if (JS_IsException(enum_obj))
         goto fail;
-    it = (JSArrayIteratorData *)ctx->malloc(sizeof(*it));
+    it = (JSArrayIteratorData *)ctx->Malloc(sizeof(*it));
     if (!it)
         goto fail1;
     it->obj = arr;
@@ -2552,7 +2552,7 @@ JSValue js_array_iterator_next(JSContext *ctx, JSValueConst this_val,
     if (p->class_id >= JS_CLASS_UINT8C_ARRAY &&
         p->class_id <= JS_CLASS_FLOAT64_ARRAY) {
         if (typed_array_is_oob(p)) {
-            JS_ThrowTypeErrorArrayBufferOOB(ctx);
+            ctx->ThrowTypeErrorArrayBufferOOB();
             goto fail;
         }
         len = p->u.array.count;

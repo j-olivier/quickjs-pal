@@ -4,7 +4,7 @@
 
 #include <string.h>
 
-#include "quickjs.h"
+#include "internal.h"
 #include "util/cutils.h"
 #include "intl_private.h"
 
@@ -181,7 +181,7 @@ static int string_list_from_iterable(JSContext *ctx, StringList *list, JSValueCo
         }
         if (!JS_IsString(v)) {
             JS_FreeValue(ctx, v);
-            JS_ThrowTypeError(ctx, "iterable yielded non-string value");
+            ctx->ThrowTypeError("iterable yielded non-string value");
             goto exception_close;
         }
         if ((list->count + 1) > list_size) {
@@ -192,7 +192,7 @@ static int string_list_from_iterable(JSContext *ctx, StringList *list, JSValueCo
                 list_size = list_size + list_size / 2;
             if (list_size > INT32_MAX) {
                 JS_FreeValue(ctx, v);
-                JS_ThrowOutOfMemory(ctx);
+                ctx->ThrowOutOfMemory();
                 goto exception_close;
             }
             new_items = (const char**)js_realloc(ctx, list->items, js_array_size(list_size, sizeof(new_items[0])));

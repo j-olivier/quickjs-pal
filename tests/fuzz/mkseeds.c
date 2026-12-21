@@ -36,8 +36,7 @@ int main(int argc, char **argv)
                 js_free(ctx, out);
             }
         } else {
-            JSValue e = JS_GetException(ctx);
-            JS_FreeValue(ctx, e);
+            /* the pending exception is replaced by the next failure and freed with the context */
         }
         JS_FreeValue(ctx, v);
         free(buf);

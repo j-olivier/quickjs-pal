@@ -5,7 +5,7 @@
 #include <string.h>
 #include <math.h>
 
-#include "quickjs.h"
+#include "internal.h"
 #include "util/cutils.h"
 #include "intl_private.h"
 
@@ -338,7 +338,7 @@ static JSValue js_pluralrules_select(JSContext *ctx, JSValueConst this_val,
     if (!s)
         return JS_EXCEPTION;
     if (JS_IsUndefined(argv[0]))
-        return JS_ThrowTypeError(ctx, "select requires a value");
+        return ctx->ThrowTypeError("select requires a value");
     ret = JS_ToFloat64(ctx, &n, argv[0]);
     if (ret < 0)
         return JS_EXCEPTION;
@@ -388,7 +388,7 @@ static JSValue js_pluralrules_selectRange(JSContext *ctx, JSValueConst this_val,
     if (!s)
         return JS_EXCEPTION;
     if (JS_IsUndefined(argv[0]) || JS_IsUndefined(argv[1]))
-        return JS_ThrowTypeError(ctx, "selectRange requires two arguments");
+        return ctx->ThrowTypeError("selectRange requires two arguments");
     ret = JS_ToFloat64(ctx, &start, argv[0]);
     if (ret < 0)
         return JS_EXCEPTION;
@@ -396,7 +396,7 @@ static JSValue js_pluralrules_selectRange(JSContext *ctx, JSValueConst this_val,
     if (ret < 0)
         return JS_EXCEPTION;
     if (isnan(start) || isnan(end))
-        return JS_ThrowRangeError(ctx, "selectRange argument is NaN");
+        return ctx->ThrowRangeError("selectRange argument is NaN");
     return JS_NewString(ctx, "other");
 }
 

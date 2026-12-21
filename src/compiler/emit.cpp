@@ -302,7 +302,7 @@ static int push_scope(JSParseState *s)
         JSFunctionDef *fd = s->cur_func;
         int scope = fd->scope_count;
         if (scope >= JS_MAX_SCOPES) {
-            JS_ThrowSyntaxError(s->ctx, "too many scopes");
+            s->ctx->ThrowSyntaxError("too many scopes");
             return -1;
         }
         if (js_expand_array_static(s->ctx, &fd->scopes, &fd->scope_size, scope + 1,
@@ -358,7 +358,7 @@ static int add_var(JSContext *ctx, JSFunctionDef *fd, JSAtom name)
 
     /* the local variable indexes are currently stored on 16 bits */
     if (fd->var_count >= JS_MAX_LOCAL_VARS) {
-        JS_ThrowSyntaxError(ctx, "too many local variables");
+        ctx->ThrowSyntaxError("too many local variables");
         return -1;
     }
     if (js_expand_array(ctx, &fd->vars,
@@ -438,7 +438,7 @@ static int add_arg(JSContext *ctx, JSFunctionDef *fd, JSAtom name)
 
     /* the local variable indexes are currently stored on 16 bits */
     if (fd->arg_count >= JS_MAX_LOCAL_VARS) {
-        JS_ThrowSyntaxError(ctx, "too many arguments");
+        ctx->ThrowSyntaxError("too many arguments");
         return -1;
     }
     if (js_expand_array(ctx, &fd->args, &fd->arg_size, fd->arg_count + 1))
@@ -609,7 +609,7 @@ static int define_var(JSParseState *s, JSFunctionDef *fd, JSAtom name,
         }
         break;
     default:
-        JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "define_var: unhandled var_def_type");
+        ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "define_var: unhandled var_def_type");
         idx = -1;
         break;
     }

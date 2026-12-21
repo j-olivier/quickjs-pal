@@ -27,7 +27,9 @@
 #include "unicode/libunicode.h"
 #include "util/dtoa.h"
 #include "pal/pal.h"
+#ifndef JS_NO_PAL_OVERRIDES
 #include "pal/overrides.h"
+#endif
 
 #include "core/types.h"
 #include "core/shared.h"

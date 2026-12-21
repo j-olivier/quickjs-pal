@@ -127,7 +127,7 @@ JSValue js_atof(JSContext *ctx, const char *str, const char **pp,
     buf_allocated = FALSE;
     len = p - p_start;
     if (unlikely((len + 2) > sizeof(buf1))) {
-        buf = (char *)ctx->rt->malloc(len + 2); /* no exception raised */
+        buf = (char *)ctx->rt->Malloc(len + 2); /* no exception raised */
         if (!buf)
             goto mem_error;
         buf_allocated = TRUE;
@@ -171,13 +171,13 @@ JSValue js_atof(JSContext *ctx, const char *str, const char **pp,
         }
         break;
     default:
-        val = JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_atof: unhandled atod_type");
+        val = ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_atof: unhandled atod_type");
         goto done;
     }
 
 done:
     if (buf_allocated)
-        ctx->rt->free(buf);
+        ctx->rt->Free(buf);
     if (pp)
         *pp = p;
     return val;
@@ -185,7 +185,7 @@ done:
     val = JS_NAN;
     goto done;
  mem_error:
-    val = JS_ThrowOutOfMemory(ctx);
+    val = ctx->ThrowOutOfMemory();
     goto done;
 }
 
@@ -207,7 +207,7 @@ static JSValue JS_ToNumberHintFree(JSContext *ctx, JSValue val,
     case JS_TAG_SHORT_BIG_INT:
         if (flag != JSToNumberHintEnum::TON_FLAG_NUMERIC) {
             JS_FreeValue(ctx, val);
-            return JS_ThrowTypeError(ctx, "cannot convert bigint to number");
+            return ctx->ThrowTypeError("cannot convert bigint to number");
         }
         ret = val;
         break;
@@ -259,7 +259,7 @@ static JSValue JS_ToNumberHintFree(JSContext *ctx, JSValue val,
         break;
     case JS_TAG_SYMBOL:
         JS_FreeValue(ctx, val);
-        return JS_ThrowTypeError(ctx, "cannot convert symbol to number");
+        return ctx->ThrowTypeError("cannot convert symbol to number");
     default:
         JS_FreeValue(ctx, val);
         ret = JS_NAN;
@@ -301,7 +301,7 @@ __exception int __JS_ToFloat64Free(JSContext *ctx, double *pres,
         d = val.as_float64();
         break;
     default:
-        JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "__JS_ToFloat64Free: unhandled tag");
+        ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "__JS_ToFloat64Free: unhandled tag");
         goto fail;
     }
     *pres = d;
@@ -729,7 +729,7 @@ __exception int JS_ToArrayLengthFree(JSContext *ctx, uint32_t *plen,
                     return -1;
                 if (len1 != len) {
                 fail:
-                    JS_ThrowRangeError(ctx, "invalid array length");
+                    ctx->ThrowRangeError("invalid array length");
                     return -1;
                 }
             }
@@ -753,7 +753,7 @@ int JS_ToIndex(JSContext *ctx, uint64_t *plen, JSValueConst val)
     if (JS_ToInt64Sat(ctx, &v, val))
         return -1;
     if (v < 0 || v > MAX_SAFE_INTEGER) {
-        JS_ThrowRangeError(ctx, "invalid array index");
+        ctx->ThrowRangeError("invalid array index");
         *plen = 0;
         return -1;
     }
@@ -828,7 +828,7 @@ JSValue js_dtoa2(JSContext *ctx,
     
     /* longer buffer may be used if radix != 10 */
     if (len_max > sizeof(static_buf) - 1) {
-        tmp_buf = (char *)ctx->malloc(len_max + 1);
+        tmp_buf = (char *)ctx->Malloc(len_max + 1);
         if (!tmp_buf)
             return JS_EXCEPTION;
         buf = tmp_buf;
@@ -838,7 +838,7 @@ JSValue js_dtoa2(JSContext *ctx,
     }
     len = js_dtoa(buf, d, radix, n_digits, flags, &dtoa_mem);
     res = js_new_string8_len(ctx, buf, len);
-    ctx->free(tmp_buf);
+    ctx->Free(tmp_buf);
     return res;
 }
 
@@ -886,7 +886,7 @@ static JSValue JS_ToStringInternal(JSContext *ctx, JSValueConst val, BOOL is_ToP
         if (is_ToPropertyKey) {
             return JS_DupValue(ctx, val);
         } else {
-            return JS_ThrowTypeError(ctx, "cannot convert symbol to string");
+            return ctx->ThrowTypeError("cannot convert symbol to string");
         }
     case JS_TAG_FLOAT64:
         return js_dtoa2(ctx, val.as_float64(), 10, 0,
@@ -936,7 +936,7 @@ JSValue JS_ToStringCheckObject(JSContext *ctx, JSValueConst val)
 {
     uint32_t tag = val.tag();
     if (tag == JS_TAG_NULL || tag == JS_TAG_UNDEFINED)
-        return JS_ThrowTypeError(ctx, "null or undefined are forbidden");
+        return ctx->ThrowTypeError("null or undefined are forbidden");
     return JS_ToString(ctx, val);
 }
 

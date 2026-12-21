@@ -5,9 +5,8 @@
 #include <string.h>
 #include <math.h>
 
-#include "quickjs.h"
+#include "internal.h"
 #include "util/cutils.h"
-#include "util/dtoa.h"
 #include "../temporal/temporal_private.h"
 #include "intl_private.h"
 
@@ -173,7 +172,7 @@ static int read_duration_unit(JSContext *ctx, JSValueConst options, const UnitDe
             }
         }
         if (!found) {
-            JS_ThrowRangeError(ctx, "invalid %s", def->unit);
+            ctx->ThrowRangeError("invalid %s", def->unit);
             goto done;
         }
         style_enum = df_style_string_to_enum(style_cstr);
@@ -212,7 +211,7 @@ static int read_duration_unit(JSContext *ctx, JSValueConst options, const UnitDe
                 goto done;
             display_enum = df_display_string_to_enum(display_cstr);
             if (display_enum < 0) {
-                JS_ThrowRangeError(ctx, "invalid %s", def->displaySlot);
+                ctx->ThrowRangeError("invalid %s", def->displaySlot);
                 goto done;
             }
         }
@@ -221,16 +220,16 @@ static int read_duration_unit(JSContext *ctx, JSValueConst options, const UnitDe
         display_enum = display_default;
     /* Step 6: ValidateDurationUnitStyle */
     if (display_enum == DF_DISPLAY_ALWAYS && style_enum == DF_STYLE_FRACTIONAL) {
-        JS_ThrowRangeError(ctx, "invalid %s", def->displaySlot);
+        ctx->ThrowRangeError("invalid %s", def->displaySlot);
         goto done;
     }
     if (prevStyle >= 0 && prevStyle == DF_STYLE_FRACTIONAL && style_enum != DF_STYLE_FRACTIONAL) {
-        JS_ThrowRangeError(ctx, "style conflict for %s", def->unit);
+        ctx->ThrowRangeError("style conflict for %s", def->unit);
         goto done;
     }
     if (prevStyle >= 0 && (prevStyle == DF_STYLE_NUMERIC || prevStyle == DF_STYLE_2DIGIT)) {
         if (style_enum != DF_STYLE_FRACTIONAL && style_enum != DF_STYLE_NUMERIC && style_enum != DF_STYLE_2DIGIT) {
-            JS_ThrowRangeError(ctx, "style conflict for %s", def->unit);
+            ctx->ThrowRangeError("style conflict for %s", def->unit);
             goto done;
         }
     }
@@ -323,7 +322,7 @@ static JSValue js_durationformat_constructor(JSContext *ctx,
                 goto fail_options;
             if (!is_valid_numbering_system(str)) {
                 JS_FreeCString(ctx, str);
-                JS_ThrowRangeError(ctx, "invalid numberingSystem");
+                ctx->ThrowRangeError("invalid numberingSystem");
                 goto fail_options;
             }
             {
@@ -536,43 +535,43 @@ static int is_valid_duration_record(JSContext *ctx, const JSDurationData *d)
         values[i] = fabs(values[i]);
     }
     if (has_negative && has_positive) {
-        JS_ThrowRangeError(ctx, "duration properties must not have mixed signs");
+        ctx->ThrowRangeError("duration properties must not have mixed signs");
         return -1;
     }
 
     if (values[0] >= 4294967296.0 ||
         values[1] >= 4294967296.0 ||
         values[2] >= 4294967296.0) {
-        JS_ThrowRangeError(ctx, "duration out of range");
+        ctx->ThrowRangeError("duration out of range");
         return -1;
     }
 
     if (values[3] != 0.0 && values[3] >= 104249991375.0) {
-        JS_ThrowRangeError(ctx, "duration out of range");
+        ctx->ThrowRangeError("duration out of range");
         return -1;
     }
     if (values[4] != 0.0 && values[4] >= 2501999792984.0) {
-        JS_ThrowRangeError(ctx, "duration out of range");
+        ctx->ThrowRangeError("duration out of range");
         return -1;
     }
     if (values[5] != 0.0 && values[5] >= 150119987579017.0) {
-        JS_ThrowRangeError(ctx, "duration out of range");
+        ctx->ThrowRangeError("duration out of range");
         return -1;
     }
     if (values[6] != 0.0 && values[6] >= 9007199254740992.0) {
-        JS_ThrowRangeError(ctx, "duration out of range");
+        ctx->ThrowRangeError("duration out of range");
         return -1;
     }
     if (values[7] != 0.0 && values[7] >= 9007199254740992000.0) {
-        JS_ThrowRangeError(ctx, "duration out of range");
+        ctx->ThrowRangeError("duration out of range");
         return -1;
     }
     if (values[8] != 0.0 && values[8] >= 9007199254740992000000.0) {
-        JS_ThrowRangeError(ctx, "duration out of range");
+        ctx->ThrowRangeError("duration out of range");
         return -1;
     }
     if (values[9] != 0.0 && values[9] >= 9007199254740992000000000.0) {
-        JS_ThrowRangeError(ctx, "duration out of range");
+        ctx->ThrowRangeError("duration out of range");
         return -1;
     }
 
@@ -596,7 +595,7 @@ static int is_valid_duration_record(JSContext *ctx, const JSDurationData *d)
         df_timespec_add(&total, &ts);
 
         if (total.secs >= 9007199254740992LL) {
-            JS_ThrowRangeError(ctx, "duration out of range");
+            ctx->ThrowRangeError("duration out of range");
             return -1;
         }
     }
@@ -698,7 +697,7 @@ static JSValue df_nf_format(JSContext *ctx, const char *locale,
 
     ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_NUMBERFORMAT);
     if (JS_IsUndefined(ctor))
-        return JS_ThrowTypeError(ctx, "NumberFormat not available");
+        return ctx->ThrowTypeError("NumberFormat not available");
 
     argv[0] = JS_NewString(ctx, locale);
     if (JS_IsException(argv[0])) {
@@ -738,7 +737,7 @@ static JSValue df_nf_formatToParts(JSContext *ctx, const char *locale,
 
     ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_NUMBERFORMAT);
     if (JS_IsUndefined(ctor))
-        return JS_ThrowTypeError(ctx, "NumberFormat not available");
+        return ctx->ThrowTypeError("NumberFormat not available");
 
     argv[0] = JS_NewString(ctx, locale);
     if (JS_IsException(argv[0])) {
@@ -762,7 +761,7 @@ static JSValue df_nf_formatToParts(JSContext *ctx, const char *locale,
     if (!JS_IsFunction(ctx, method)) {
         JS_FreeValue(ctx, method);
         JS_FreeValue(ctx, nf);
-        return JS_ThrowTypeError(ctx, "not a function");
+        return ctx->ThrowTypeError("not a function");
     }
 
     ret = JS_Call(ctx, method, nf, 1, &value);
@@ -800,7 +799,7 @@ static JSValue df_lf_format(JSContext *ctx, const char *locale,
 
     ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_LISTFORMAT);
     if (JS_IsUndefined(ctor))
-        return JS_ThrowTypeError(ctx, "ListFormat not available");
+        return ctx->ThrowTypeError("ListFormat not available");
 
     argv[0] = JS_NewString(ctx, locale);
     if (JS_IsException(argv[0])) {
@@ -833,7 +832,7 @@ static JSValue df_lf_format(JSContext *ctx, const char *locale,
     if (!JS_IsFunction(ctx, method)) {
         JS_FreeValue(ctx, method);
         JS_FreeValue(ctx, lf);
-        return JS_ThrowTypeError(ctx, "not a function");
+        return ctx->ThrowTypeError("not a function");
     }
 
     ret = JS_Call(ctx, method, lf, 1, &list);
@@ -851,7 +850,7 @@ static JSValue df_lf_formatToParts(JSContext *ctx, const char *locale,
 
     ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_LISTFORMAT);
     if (JS_IsUndefined(ctor))
-        return JS_ThrowTypeError(ctx, "ListFormat not available");
+        return ctx->ThrowTypeError("ListFormat not available");
 
     argv[0] = JS_NewString(ctx, locale);
     if (JS_IsException(argv[0])) {
@@ -1207,7 +1206,7 @@ static JSValue js_durationformat_format(JSContext *ctx, JSValueConst this_val,
     if (JS_IsUndefined(argv[0]) || JS_IsNull(argv[0]) ||
         JS_IsBool(argv[0]) || JS_IsSymbol(argv[0]) || JS_IsNumber(argv[0]) ||
         JS_IsBigInt(ctx, argv[0]))
-        return JS_ThrowTypeError(ctx, "format requires a duration argument");
+        return ctx->ThrowTypeError("format requires a duration argument");
 
     if (js_to_temporal_duration(ctx, argv[0], &d) < 0)
         return JS_EXCEPTION;
@@ -1266,7 +1265,7 @@ static JSValue js_durationformat_formatToParts(JSContext *ctx, JSValueConst this
     if (JS_IsUndefined(argv[0]) || JS_IsNull(argv[0]) ||
         JS_IsBool(argv[0]) || JS_IsSymbol(argv[0]) || JS_IsNumber(argv[0]) ||
         JS_IsBigInt(ctx, argv[0]))
-        return JS_ThrowTypeError(ctx, "formatToParts requires a duration argument");
+        return ctx->ThrowTypeError("formatToParts requires a duration argument");
 
     if (js_to_temporal_duration(ctx, argv[0], &d) < 0)
         return JS_EXCEPTION;

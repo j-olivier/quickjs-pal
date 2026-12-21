@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <math.h>
 
-#include "quickjs.h"
+#include "internal.h"
 #include "util/cutils.h"
 #include "intl_private.h"
 #include "../temporal/calendar.h"
@@ -27,7 +27,7 @@ JSValue js_intl_get_options_object(JSContext *ctx, JSValueConst options)
     if (JS_IsUndefined(options))
         return JS_NewObjectProto(ctx, JS_NULL);
     if (!JS_IsObject(options))
-        return JS_ThrowTypeError(ctx, "options must be an object");
+        return ctx->ThrowTypeError("options must be an object");
     return JS_DupValue(ctx, options);
 }
 
@@ -57,7 +57,7 @@ int js_intl_get_string_option(JSContext *ctx, JSValueConst options, const char *
         }
     }
 
-    JS_ThrowRangeError(ctx, "invalid %s", prop);
+    ctx->ThrowRangeError("invalid %s", prop);
     JS_FreeCString(ctx, str);
     return -1;
 }
@@ -82,7 +82,7 @@ int js_intl_get_number_option(JSContext *ctx, JSValueConst options, const char *
         return -1;
 
     if (isnan(d) || isinf(d) || d < val_min || d > val_max) {
-        JS_ThrowRangeError(ctx, "%s out of range", prop);
+        ctx->ThrowRangeError("%s out of range", prop);
         return -1;
     }
     *pval = (int)d;
@@ -295,7 +295,7 @@ JSValue js_intl_supportedLocalesOf(JSContext *ctx, JSValueConst this_val,
     (void)this_val;
 
     if (argc > 0 && JS_IsNull(argv[0])) {
-        JS_ThrowTypeError(ctx, "null is not a valid locale list");
+        ctx->ThrowTypeError("null is not a valid locale list");
         return JS_EXCEPTION;
     }
 
@@ -1404,7 +1404,7 @@ static int js_canonicalizeLocaleList_core(JSContext *ctx, JSValueConst locales,
 
         if (!JS_IsString(val) && !JS_IsObject(val)) {
             JS_FreeValue(ctx, val);
-            JS_ThrowTypeError(ctx, "locale must be a string or object");
+            ctx->ThrowTypeError("locale must be a string or object");
             goto fail;
         }
 
@@ -1438,7 +1438,7 @@ static int js_canonicalizeLocaleList_core(JSContext *ctx, JSValueConst locales,
 
         if (!is_wellformed_language_tag(tag)) {
             JS_FreeCString(ctx, tag);
-            JS_ThrowRangeError(ctx, "invalid language tag");
+            ctx->ThrowRangeError("invalid language tag");
             goto fail;
         }
 
@@ -1627,7 +1627,7 @@ static JSValue js_intl_supportedValuesOf(JSContext *ctx, JSValueConst this_val,
         }
     } else {
         JS_FreeValue(ctx, result);
-        JS_ThrowRangeError(ctx, "invalid key: %s", key);
+        ctx->ThrowRangeError("invalid key: %s", key);
         JS_FreeCString(ctx, key);
         return JS_EXCEPTION;
     }
@@ -1896,7 +1896,7 @@ static JSValue js_intl_string_localeCompare(JSContext *ctx, JSValueConst this_va
     if (JS_IsNull(this_val) || JS_IsUndefined(this_val)) {
         JS_FreeValue(ctx, compare);
         JS_FreeValue(ctx, collator);
-        return JS_ThrowTypeError(ctx, "null or undefined are forbidden");
+        return ctx->ThrowTypeError("null or undefined are forbidden");
     }
 
     str_a = JS_ToString(ctx, this_val);

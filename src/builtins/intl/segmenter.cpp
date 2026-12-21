@@ -5,7 +5,7 @@
 #include <string.h>
 #include <ctype.h>
 
-#include "quickjs.h"
+#include "internal.h"
 #include "util/cutils.h"
 #include "unicode/libunicode.h"
 #include "intl_private.h"

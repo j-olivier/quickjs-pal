@@ -434,7 +434,7 @@ static JSValue js_math_sumPrecise(JSContext *ctx, JSValueConst this_val,
             d = item.as_int();
         } else {
             JS_FreeValue(ctx, item);
-            JS_ThrowTypeError(ctx, "not a number");
+            ctx->ThrowTypeError("not a number");
             JS_IteratorClose(ctx, iter, TRUE);
             goto fail;
         }

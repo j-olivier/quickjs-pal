@@ -628,27 +628,13 @@ static inline JS_BOOL JS_IsObject(JSValueConst v)
     return JS_VALUE_GET_TAG(v) == JS_TAG_OBJECT;
 }
 
-JSValue JS_Throw(JSContext *ctx, JSValue obj);
-void JS_SetUncatchableException(JSContext *ctx, JS_BOOL flag);
-JSValue JS_GetException(JSContext *ctx);
-JS_BOOL JS_HasException(JSContext *ctx);
-JS_BOOL JS_IsError(JSContext *ctx, JSValueConst val);
-JSValue JS_NewError(JSContext *ctx);
-JSValue __js_printf_like(2, 3) JS_ThrowSyntaxError(JSContext *ctx, const char *fmt, ...);
-JSValue __js_printf_like(2, 3) JS_ThrowTypeError(JSContext *ctx, const char *fmt, ...);
-JSValue __js_printf_like(2, 3) JS_ThrowReferenceError(JSContext *ctx, const char *fmt, ...);
-JSValue __js_printf_like(2, 3) JS_ThrowRangeError(JSContext *ctx, const char *fmt, ...);
-JSValue __js_printf_like(2, 3) JS_ThrowInternalError(JSContext *ctx, const char *fmt, ...);
-JSValue JS_ThrowOutOfMemory(JSContext *ctx);
 
-/* Fatal error: like JS_ThrowInternalError(), but the exception cannot be caught by a
+/* Fatal error: like ThrowInternalError(), but the exception cannot be caught by a
    script try/catch. Replaces abort(): the host reads the code and message via the getters. */
 enum {
     JS_FATAL_ERROR_NONE     = 0,
     JS_FATAL_ERROR_INTERNAL = 1,
 };
-JSValue __js_printf_like(3, 4) JS_ThrowFatalError(JSContext *ctx, int32_t code, const char *fmt, ...);
-void __js_printf_like(3, 4) JS_ThrowFatalErrorRT(JSRuntime *rt, int32_t code, const char *fmt, ...);
 JS_BOOL JS_HasFatalError(JSRuntime *rt);
 int32_t JS_GetFatalErrorCode(JSRuntime *rt);
 const char *JS_GetFatalErrorMessage(JSRuntime *rt);

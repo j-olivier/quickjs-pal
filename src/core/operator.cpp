@@ -91,7 +91,7 @@ JSValue JS_StringToBigIntErr(JSContext *ctx, JSValue val)
 {
     val = JS_StringToBigInt(ctx, val);
     if (val.is_nan())
-        return JS_ThrowSyntaxError(ctx, "invalid bigint literal");
+        return ctx->ThrowSyntaxError("invalid bigint literal");
     return val;
 }
 
@@ -128,7 +128,7 @@ JSValue JS_ToBigIntFree(JSContext *ctx, JSValue val)
     default:
     fail:
         JS_FreeValue(ctx, val);
-        return JS_ThrowTypeError(ctx, "cannot convert to bigint");
+        return ctx->ThrowTypeError("cannot convert to bigint");
     }
     return val;
 }
@@ -235,7 +235,7 @@ int JS_ToBigInt128(JSContext *ctx, uint64_t *plow, uint64_t *phigh, JSValueConst
     int ret;
     ret = JS_ToBigInt128SatFree(ctx, plow, phigh, JS_DupValue(ctx, val));
     if (ret == 1) {
-        JS_ThrowRangeError(ctx, "BigInt does not fit in 128 bits");
+        ctx->ThrowRangeError("BigInt does not fit in 128 bits");
         return -1;
     }
     return ret;
@@ -313,7 +313,7 @@ static no_inline __exception int js_unary_arith_slow(JSContext *ctx,
                 }
                 break;
             default:
-                JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_unary_arith_slow: unhandled op (int)");
+                ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_unary_arith_slow: unhandled op (int)");
                 goto exception;
             }
             sp[-1] = JS_NewInt64(ctx, v64);
@@ -325,7 +325,7 @@ static no_inline __exception int js_unary_arith_slow(JSContext *ctx,
             v = op1.as_short_big_int();
             switch(op) {
             case OP_plus:
-                JS_ThrowTypeError(ctx, "bigint argument with unary +");
+                ctx->ThrowTypeError("bigint argument with unary +");
                 goto exception;
             case OP_inc:
                 if (v == JS_SHORT_BIG_INT_MAX)
@@ -347,7 +347,7 @@ static no_inline __exception int js_unary_arith_slow(JSContext *ctx,
                 sp[-1] = __JS_NewShortBigInt(ctx, -v);
                 break;
             default:
-                JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_unary_arith_slow: unhandled op (short bigint)");
+                ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_unary_arith_slow: unhandled op (short bigint)");
                 goto exception;
             }
         }
@@ -359,7 +359,7 @@ static no_inline __exception int js_unary_arith_slow(JSContext *ctx,
         bigint_slow_case1:
             switch(op) {
             case OP_plus:
-                JS_ThrowTypeError(ctx, "bigint argument with unary +");
+                ctx->ThrowTypeError("bigint argument with unary +");
                 JS_FreeValue(ctx, op1);
                 goto exception;
             case OP_inc:
@@ -379,7 +379,7 @@ static no_inline __exception int js_unary_arith_slow(JSContext *ctx,
                 r = js_bigint_not(ctx, p1);
                 break;
             default:
-                JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_unary_arith_slow: unhandled op (bigint)");
+                ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_unary_arith_slow: unhandled op (bigint)");
                 JS_FreeValue(ctx, op1);
                 goto exception;
             }
@@ -406,7 +406,7 @@ static no_inline __exception int js_unary_arith_slow(JSContext *ctx,
                 d = -d;
                 break;
             default:
-                JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_unary_arith_slow: unhandled op (float64)");
+                ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_unary_arith_slow: unhandled op (float64)");
                 goto exception;
             }
             sp[-1] = __JS_NewFloat64(ctx, d);
@@ -514,7 +514,7 @@ static no_inline __exception int js_binary_arith_slow(JSContext *ctx, JSValue *s
         case OP_pow:
             goto slow_big_int;
         default:
-            JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_binary_arith_slow: unhandled op (short bigint)");
+            ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_binary_arith_slow: unhandled op (short bigint)");
             goto exception;
         }
         if (likely(v >= JS_SHORT_BIG_INT_MIN && v <= JS_SHORT_BIG_INT_MAX)) {
@@ -571,7 +571,7 @@ static no_inline __exception int js_binary_arith_slow(JSContext *ctx, JSValue *s
             sp[-2] = JS_NewFloat64(ctx, js_pow(v1, v2));
             return 0;
         default:
-            JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_binary_arith_slow: unhandled op (int)");
+            ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_binary_arith_slow: unhandled op (int)");
             goto exception;
         }
         sp[-2] = JS_NewInt64(ctx, v);
@@ -609,7 +609,7 @@ static no_inline __exception int js_binary_arith_slow(JSContext *ctx, JSValue *s
             r = js_bigint_pow(ctx, p1, p2);
             break;
         default:
-            JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_binary_arith_slow: unhandled op (bigint)");
+            ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_binary_arith_slow: unhandled op (bigint)");
             r = NULL;
             break;
         }
@@ -645,7 +645,7 @@ static no_inline __exception int js_binary_arith_slow(JSContext *ctx, JSValue *s
             dr = js_pow(d1, d2);
             break;
         default:
-            JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_binary_arith_slow: unhandled op (float64)");
+            ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_binary_arith_slow: unhandled op (float64)");
             goto exception;
         }
         sp[-2] = __JS_NewFloat64(ctx, dr);
@@ -842,7 +842,7 @@ static no_inline __exception int js_binary_logic_slow(JSContext *ctx,
             }
             break;
         default:
-            JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_binary_logic_slow: unhandled op (short bigint)");
+            ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_binary_logic_slow: unhandled op (short bigint)");
             goto exception;
         }
         sp[-2] = __JS_NewShortBigInt(ctx, v);
@@ -898,7 +898,7 @@ static no_inline __exception int js_binary_logic_slow(JSContext *ctx,
             }
             break;
         default:
-            JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_binary_logic_slow: unhandled op (bigint)");
+            ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_binary_logic_slow: unhandled op (bigint)");
             r = NULL;
             break;
         }
@@ -931,7 +931,7 @@ static no_inline __exception int js_binary_logic_slow(JSContext *ctx,
             r = v1 ^ v2;
             break;
         default:
-            JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_binary_logic_slow: unhandled op (int32)");
+            ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_binary_logic_slow: unhandled op (int32)");
             goto exception;
         }
         sp[-2] = JS_NewInt32(ctx, r);
@@ -960,7 +960,7 @@ static JSBigInt *JS_ToBigIntBuf(JSContext *ctx, JSBigIntBuf *buf1,
         p1 = (JSBigInt *)op1.as_ptr();
         break;
     default:
-        JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "JS_ToBigIntBuf: unhandled tag");
+        ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "JS_ToBigIntBuf: unhandled tag");
         return NULL;
     }
     return p1;
@@ -1038,7 +1038,7 @@ static int js_compare_bigint(JSContext *ctx, OPCodeEnum op,
         res = val == 0;
         break;
     default:
-        JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_compare_bigint: unhandled op");
+        ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_compare_bigint: unhandled op");
         return FALSE;
     }
     return res;
@@ -1336,7 +1336,7 @@ static no_inline int js_shr_slow(JSContext *ctx, JSValue *sp)
         op1.tag() == JS_TAG_SHORT_BIG_INT ||
         op2.tag() == JS_TAG_BIG_INT ||
         op2.tag() == JS_TAG_SHORT_BIG_INT) {
-        JS_ThrowTypeError(ctx, "bigint operands are forbidden for >>>");
+        ctx->ThrowTypeError("bigint operands are forbidden for >>>");
         JS_FreeValue(ctx, op1);
         JS_FreeValue(ctx, op2);
         goto exception;
@@ -1514,7 +1514,7 @@ static __exception int js_operator_in(JSContext *ctx, JSValue *sp)
     op2 = sp[-1];
 
     if (op2.tag() != JS_TAG_OBJECT) {
-        JS_ThrowTypeError(ctx, "invalid 'in' operand");
+        ctx->ThrowTypeError("invalid 'in' operand");
         return -1;
     }
     atom = JS_ValueToAtom(ctx, op1);
@@ -1539,7 +1539,7 @@ static __exception int js_operator_private_in(JSContext *ctx, JSValue *sp)
     op2 = sp[-1]; /* field name or method function */
 
     if (op1.tag() != JS_TAG_OBJECT) {
-        JS_ThrowTypeError(ctx, "invalid 'in' operand");
+        ctx->ThrowTypeError("invalid 'in' operand");
         return -1;
     }
     if (JS_IsObject(op2)) {

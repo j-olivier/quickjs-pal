@@ -13,8 +13,9 @@ JSValue JS_GetGlobalObject(JSContext *ctx)
 }
 
 /* WARNING: obj is freed */
-JSValue JS_Throw(JSContext *ctx, JSValue obj)
+JSValue JSContext::Throw(JSValue obj)
 {
+    JSContext *ctx = this;
     JSRuntime *rt = ctx->rt;
     JS_FreeValue(ctx, rt->current_exception);
     rt->current_exception = obj;
@@ -23,8 +24,9 @@ JSValue JS_Throw(JSContext *ctx, JSValue obj)
 }
 
 /* return the pending exception (cannot be called twice). */
-JSValue JS_GetException(JSContext *ctx)
+JSValue JSContext::GetException()
 {
+    JSContext *ctx = this;
     JSValue val;
     JSRuntime *rt = ctx->rt;
     val = rt->current_exception;
@@ -32,8 +34,9 @@ JSValue JS_GetException(JSContext *ctx)
     return val;
 }
 
-JS_BOOL JS_HasException(JSContext *ctx)
+JS_BOOL JSContext::HasException()
 {
+    JSContext *ctx = this;
     return !JS_IsUninitialized(ctx->rt->current_exception);
 }
 
@@ -277,7 +280,7 @@ void build_backtrace(JSContext *ctx, JSValueConst error_val,
     else
         str = JS_NewString(ctx, (char *)dbuf.buf);
     dbuf_free(&dbuf);
-    if (JS_IsError(ctx, error_obj)) {
+    if (ctx->IsError(error_obj)) {
         p = JS_VALUE_GET_OBJ(error_obj);
         JS_FreeValue(ctx, p->u.object_data);
         p->u.object_data = str;
@@ -303,14 +306,15 @@ static BOOL is_backtrace_needed(JSContext *ctx, JSValueConst obj)
     return TRUE;
 }
 
-JSValue JS_NewError(JSContext *ctx)
+JSValue JSContext::NewError()
 {
+    JSContext *ctx = this;
     return JS_NewObjectClass(ctx, JS_CLASS_ERROR);
 }
 
-static JSValue JS_ThrowError2(JSContext *ctx, JSErrorEnum error_num,
-                              const char *fmt, va_list ap, BOOL add_backtrace)
+JSValue JSContext::ThrowError2(JSErrorEnum error_num, const char *fmt, va_list ap, BOOL add_backtrace)
 {
+    JSContext *ctx = this;
     char buf[256];
     JSValue obj, ret;
 
@@ -328,13 +332,13 @@ static JSValue JS_ThrowError2(JSContext *ctx, JSErrorEnum error_num,
             build_backtrace(ctx, obj, NULL, 0, 0, 0);
         }
     }
-    ret = JS_Throw(ctx, obj);
+    ret = ctx->Throw(obj);
     return ret;
 }
 
-JSValue JS_ThrowError(JSContext *ctx, JSErrorEnum error_num,
-                             const char *fmt, va_list ap)
+JSValue JSContext::ThrowError(JSErrorEnum error_num, const char *fmt, va_list ap)
 {
+    JSContext *ctx = this;
     JSRuntime *rt = ctx->rt;
     JSStackFrame *sf;
     BOOL add_backtrace;
@@ -343,39 +347,42 @@ JSValue JS_ThrowError(JSContext *ctx, JSErrorEnum error_num,
     sf = rt->current_stack_frame;
     add_backtrace = !rt->in_out_of_memory &&
         (!sf || (JS_GetFunctionBytecode(sf->cur_func) == NULL));
-    return JS_ThrowError2(ctx, error_num, fmt, ap, add_backtrace);
+    return ctx->ThrowError2(error_num, fmt, ap, add_backtrace);
 }
 
-JSValue __attribute__((format(printf, 2, 3))) JS_ThrowSyntaxError(JSContext *ctx, const char *fmt, ...)
+JSValue JSContext::ThrowSyntaxError(const char *fmt, ...)
 {
+    JSContext *ctx = this;
     JSValue val;
     va_list ap;
 
     va_start(ap, fmt);
-    val = JS_ThrowError(ctx, JS_SYNTAX_ERROR, fmt, ap);
+    val = ctx->ThrowError(JS_SYNTAX_ERROR, fmt, ap);
     va_end(ap);
     return val;
 }
 
-JSValue __attribute__((format(printf, 2, 3))) JS_ThrowTypeError(JSContext *ctx, const char *fmt, ...)
+JSValue JSContext::ThrowTypeError(const char *fmt, ...)
 {
+    JSContext *ctx = this;
     JSValue val;
     va_list ap;
 
     va_start(ap, fmt);
-    val = JS_ThrowError(ctx, JS_TYPE_ERROR, fmt, ap);
+    val = ctx->ThrowError(JS_TYPE_ERROR, fmt, ap);
     va_end(ap);
     return val;
 }
 
-int __attribute__((format(printf, 3, 4))) JS_ThrowTypeErrorOrFalse(JSContext *ctx, int flags, const char *fmt, ...)
+int JSContext::ThrowTypeErrorOrFalse(int flags, const char *fmt, ...)
 {
+    JSContext *ctx = this;
     va_list ap;
 
     if ((flags & JS_PROP_THROW) ||
         ((flags & JS_PROP_THROW_STRICT) && is_strict_mode(ctx))) {
         va_start(ap, fmt);
-        JS_ThrowError(ctx, JS_TYPE_ERROR, fmt, ap);
+        ctx->ThrowError(JS_TYPE_ERROR, fmt, ap);
         va_end(ap);
         return -1;
     } else {
@@ -383,132 +390,133 @@ int __attribute__((format(printf, 3, 4))) JS_ThrowTypeErrorOrFalse(JSContext *ct
     }
 }
 
-/* never use it directly */
-static JSValue __attribute__((format(printf, 3, 4))) __JS_ThrowTypeErrorAtom(JSContext *ctx, JSAtom atom, const char *fmt, ...)
+/* %s is replaced by the name of 'atom'. */
+JSValue JSContext::ThrowTypeErrorAtom(const char *fmt, JSAtom atom)
 {
     char buf[ATOM_GET_STR_BUF_SIZE];
-    return JS_ThrowTypeError(ctx, fmt,
-                             JS_AtomGetStr(ctx, buf, sizeof(buf), atom));
+    return ThrowTypeError(fmt, JS_AtomGetStr(this, buf, sizeof(buf), atom));
 }
 
-/* never use it directly */
-static JSValue __attribute__((format(printf, 3, 4))) __JS_ThrowSyntaxErrorAtom(JSContext *ctx, JSAtom atom, const char *fmt, ...)
+JSValue JSContext::ThrowSyntaxErrorAtom(const char *fmt, JSAtom atom)
 {
     char buf[ATOM_GET_STR_BUF_SIZE];
-    return JS_ThrowSyntaxError(ctx, fmt,
-                             JS_AtomGetStr(ctx, buf, sizeof(buf), atom));
+    return ThrowSyntaxError(fmt, JS_AtomGetStr(this, buf, sizeof(buf), atom));
 }
 
-/* %s is replaced by 'atom'. The macro is used so that gcc can check
-    the format string. */
-#define JS_ThrowTypeErrorAtom(ctx, fmt, atom) __JS_ThrowTypeErrorAtom(ctx, atom, fmt, "")
-#define JS_ThrowSyntaxErrorAtom(ctx, fmt, atom) __JS_ThrowSyntaxErrorAtom(ctx, atom, fmt, "")
-
-static int JS_ThrowTypeErrorReadOnly(JSContext *ctx, int flags, JSAtom atom)
+int JSContext::ThrowTypeErrorReadOnly(int flags, JSAtom atom)
 {
+    JSContext *ctx = this;
     if ((flags & JS_PROP_THROW) ||
         ((flags & JS_PROP_THROW_STRICT) && is_strict_mode(ctx))) {
-        JS_ThrowTypeErrorAtom(ctx, "'%s' is read-only", atom);
+        ctx->ThrowTypeErrorAtom("'%s' is read-only", atom);
         return -1;
     } else {
         return FALSE;
     }
 }
 
-JSValue __attribute__((format(printf, 2, 3))) JS_ThrowReferenceError(JSContext *ctx, const char *fmt, ...)
+JSValue JSContext::ThrowReferenceError(const char *fmt, ...)
 {
+    JSContext *ctx = this;
     JSValue val;
     va_list ap;
 
     va_start(ap, fmt);
-    val = JS_ThrowError(ctx, JS_REFERENCE_ERROR, fmt, ap);
+    val = ctx->ThrowError(JS_REFERENCE_ERROR, fmt, ap);
     va_end(ap);
     return val;
 }
 
-JSValue __attribute__((format(printf, 2, 3))) JS_ThrowRangeError(JSContext *ctx, const char *fmt, ...)
+JSValue JSContext::ThrowRangeError(const char *fmt, ...)
 {
+    JSContext *ctx = this;
     JSValue val;
     va_list ap;
 
     va_start(ap, fmt);
-    val = JS_ThrowError(ctx, JS_RANGE_ERROR, fmt, ap);
+    val = ctx->ThrowError(JS_RANGE_ERROR, fmt, ap);
     va_end(ap);
     return val;
 }
 
-JSValue __attribute__((format(printf, 2, 3))) JS_ThrowInternalError(JSContext *ctx, const char *fmt, ...)
+JSValue JSContext::ThrowInternalError(const char *fmt, ...)
 {
+    JSContext *ctx = this;
     JSValue val;
     va_list ap;
 
     va_start(ap, fmt);
-    val = JS_ThrowError(ctx, JS_INTERNAL_ERROR, fmt, ap);
+    val = ctx->ThrowError(JS_INTERNAL_ERROR, fmt, ap);
     va_end(ap);
     return val;
 }
 
-JSValue JS_ThrowOutOfMemory(JSContext *ctx)
+JSValue JSContext::ThrowOutOfMemory()
 {
+    JSContext *ctx = this;
     JSRuntime *rt = ctx->rt;
     if (!rt->in_out_of_memory) {
         rt->in_out_of_memory = TRUE;
-        JS_ThrowInternalError(ctx, "out of memory");
+        ctx->ThrowInternalError("out of memory");
         rt->in_out_of_memory = FALSE;
     }
     return JS_EXCEPTION;
 }
 
-JSValue JS_ThrowStackOverflow(JSContext *ctx)
+JSValue JSContext::ThrowStackOverflow()
 {
-    return JS_ThrowInternalError(ctx, "stack overflow");
+    JSContext *ctx = this;
+    return ctx->ThrowInternalError("stack overflow");
 }
 
-JSValue JS_ThrowTypeErrorNotAnObject(JSContext *ctx)
+JSValue JSContext::ThrowTypeErrorNotAnObject()
 {
-    return JS_ThrowTypeError(ctx, "not an object");
+    JSContext *ctx = this;
+    return ctx->ThrowTypeError("not an object");
 }
 
-JSValue JS_ThrowTypeErrorNotAConstructor(JSContext *ctx,
-                                                JSValueConst func_obj)
+JSValue JSContext::ThrowTypeErrorNotAConstructor(JSValueConst func_obj)
 {
+    JSContext *ctx = this;
     const char *name;
     if (!JS_IsFunction(ctx, func_obj))
         goto fail;
     name = get_prop_string(ctx, func_obj, JS_ATOM_name);
     if (!name) {
     fail:
-        return JS_ThrowTypeError(ctx, "not a constructor");
+        return ctx->ThrowTypeError("not a constructor");
     }
-    JS_ThrowTypeError(ctx, "%s is not a constructor", name);
+    ctx->ThrowTypeError("%s is not a constructor", name);
     JS_FreeCString(ctx, name);
     return JS_EXCEPTION;
 }
 
-static JSValue JS_ThrowTypeErrorNotASymbol(JSContext *ctx)
+JSValue JSContext::ThrowTypeErrorNotASymbol()
 {
-    return JS_ThrowTypeError(ctx, "not a symbol");
+    JSContext *ctx = this;
+    return ctx->ThrowTypeError("not a symbol");
 }
 
-static JSValue JS_ThrowReferenceErrorNotDefined(JSContext *ctx, JSAtom name)
+JSValue JSContext::ThrowReferenceErrorNotDefined(JSAtom name)
 {
+    JSContext *ctx = this;
     char buf[ATOM_GET_STR_BUF_SIZE];
-    return JS_ThrowReferenceError(ctx, "'%s' is not defined",
+    return ctx->ThrowReferenceError("'%s' is not defined",
                                   JS_AtomGetStr(ctx, buf, sizeof(buf), name));
 }
 
-static JSValue JS_ThrowReferenceErrorUninitialized(JSContext *ctx, JSAtom name)
+JSValue JSContext::ThrowReferenceErrorUninitialized(JSAtom name)
 {
+    JSContext *ctx = this;
     char buf[ATOM_GET_STR_BUF_SIZE];
-    return JS_ThrowReferenceError(ctx, "%s is not initialized",
+    return ctx->ThrowReferenceError("%s is not initialized",
                                   name == JS_ATOM_NULL ? "lexical variable" :
                                   JS_AtomGetStr(ctx, buf, sizeof(buf), name));
 }
 
-static JSValue JS_ThrowReferenceErrorUninitialized2(JSContext *ctx,
-                                                    JSFunctionBytecode *b,
-                                                    int idx, BOOL is_ref)
+JSValue JSContext::ThrowReferenceErrorUninitialized2(JSFunctionBytecode *b, int idx, BOOL is_ref)
 {
+    JSContext *ctx = this;
     JSAtom atom = JS_ATOM_NULL;
     if (is_ref) {
         atom = b->closure_var[idx].var_name;
@@ -517,21 +525,23 @@ static JSValue JS_ThrowReferenceErrorUninitialized2(JSContext *ctx,
         if (b->vardefs)
             atom = b->vardefs[b->arg_count + idx].var_name;
     }
-    return JS_ThrowReferenceErrorUninitialized(ctx, atom);
+    return ctx->ThrowReferenceErrorUninitialized(atom);
 }
 
-JSValue JS_ThrowTypeErrorInvalidClass(JSContext *ctx, int class_id)
+JSValue JSContext::ThrowTypeErrorInvalidClass(int class_id)
 {
+    JSContext *ctx = this;
     JSRuntime *rt = ctx->rt;
     JSAtom name;
     name = rt->class_array[class_id].class_name;
-    return JS_ThrowTypeErrorAtom(ctx, "%s object expected", name);
+    return ctx->ThrowTypeErrorAtom("%s object expected", name);
 }
 
-void JS_ThrowInterrupted(JSContext *ctx)
+void JSContext::ThrowInterrupted()
 {
-    JS_ThrowInternalError(ctx, "interrupted");
-    JS_SetUncatchableException(ctx, TRUE);
+    JSContext *ctx = this;
+    ctx->ThrowInternalError("interrupted");
+    ctx->SetUncatchableException(TRUE);
 }
 
 static void js_fatal_error_record(JSRuntime *rt, int32_t code,
@@ -542,8 +552,9 @@ static void js_fatal_error_record(JSRuntime *rt, int32_t code,
     rt->fatal_error_code = code;
 }
 
-void JS_ThrowFatalErrorRT(JSRuntime *rt, int32_t code, const char *fmt, ...)
+void JSRuntime::ThrowFatalError(int32_t code, const char *fmt, ...)
 {
+    JSRuntime *rt = this;
     va_list ap;
 
     va_start(ap, fmt);
@@ -551,17 +562,18 @@ void JS_ThrowFatalErrorRT(JSRuntime *rt, int32_t code, const char *fmt, ...)
     va_end(ap);
 }
 
-JSValue JS_ThrowFatalError(JSContext *ctx, int32_t code, const char *fmt, ...)
+JSValue JSContext::ThrowFatalError(int32_t code, const char *fmt, ...)
 {
+    JSContext *ctx = this;
     JSRuntime *rt = ctx->rt;
     va_list ap;
 
     va_start(ap, fmt);
     js_fatal_error_record(rt, code, fmt, ap);
     va_end(ap);
-    JS_ThrowInternalError(ctx, "%s", rt->fatal_error_msg);
+    ctx->ThrowInternalError("%s", rt->fatal_error_msg);
     /* a script try/catch must not catch a fatal engine error and keep running. */
-    JS_SetUncatchableException(ctx, TRUE);
+    ctx->SetUncatchableException(TRUE);
     return JS_EXCEPTION;
 }
 
@@ -586,7 +598,7 @@ no_inline __exception int __js_poll_interrupts(JSContext *ctx)
     ctx->interrupt_counter = JS_INTERRUPT_COUNTER_INIT;
     if (rt->interrupt_handler) {
         if (rt->interrupt_handler(rt, rt->interrupt_opaque)) {
-            JS_ThrowInterrupted(ctx);
+            ctx->ThrowInterrupted();
             return -1;
         }
     }

@@ -6,7 +6,7 @@
 #include <ctype.h>
 #include <stdlib.h>
 
-#include "quickjs.h"
+#include "internal.h"
 #include "util/cutils.h"
 #include "../temporal/temporal_private.h"
 #include "intl_private.h"
@@ -518,7 +518,7 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
         if (!str) goto fail;
         if (!is_valid_language_subtag(str)) {
             JS_FreeCString(ctx, str);
-            JS_ThrowRangeError(ctx, "invalid language subtag");
+            ctx->ThrowRangeError("invalid language subtag");
             goto fail;
         }
         js_free(ctx, language);
@@ -535,7 +535,7 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
         if (!str) goto fail;
         if (!is_valid_script_subtag(str)) {
             JS_FreeCString(ctx, str);
-            JS_ThrowRangeError(ctx, "invalid script subtag");
+            ctx->ThrowRangeError("invalid script subtag");
             goto fail;
         }
         js_free(ctx, script);
@@ -553,7 +553,7 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
         if (!str) goto fail;
         if (!is_valid_region_subtag(str)) {
             JS_FreeCString(ctx, str);
-            JS_ThrowRangeError(ctx, "invalid region subtag");
+            ctx->ThrowRangeError("invalid region subtag");
             goto fail;
         }
         js_free(ctx, region);
@@ -571,7 +571,7 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
         if (!str) goto fail;
         if (strlen(str) == 0) {
             JS_FreeCString(ctx, str);
-            JS_ThrowRangeError(ctx, "invalid variants");
+            ctx->ThrowRangeError("invalid variants");
             goto fail;
         }
         {
@@ -585,14 +585,14 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
                 for (i = 0; str[i]; i++) if (str[i] == '-') dash_count++;
                 if ((vn == 0 && dash_count > 0) || (vn > 0 && dash_count != vn - 1)) {
                     JS_FreeCString(ctx, str);
-                    JS_ThrowRangeError(ctx, "invalid variant subtag");
+                    ctx->ThrowRangeError("invalid variant subtag");
                     goto fail;
                 }
             }
             for (i = 0; i < vn; i++) {
                 if (!is_valid_variant_subtag(vsubtags[i])) {
                     JS_FreeCString(ctx, str);
-                    JS_ThrowRangeError(ctx, "invalid variant subtag");
+                    ctx->ThrowRangeError("invalid variant subtag");
                     goto fail;
                 }
             }
@@ -602,7 +602,7 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
                 for (j = i + 1; j < vn; j++) {
                     if (!strcasecmp(vsubtags[i], vsubtags[j])) {
                         JS_FreeCString(ctx, str);
-                        JS_ThrowRangeError(ctx, "duplicate variant subtag");
+                        ctx->ThrowRangeError("duplicate variant subtag");
                         goto fail;
                     }
                 }
@@ -660,7 +660,7 @@ JS_FreeValue(ctx, val);
 if (!str) goto fail;
             if (!is_valid_type(str)) {
                 JS_FreeCString(ctx, str);
-                JS_ThrowRangeError(ctx, "invalid calendar");
+                ctx->ThrowRangeError("invalid calendar");
                 goto fail;
             }
             {
@@ -699,12 +699,12 @@ JS_FreeValue(ctx, val);
 if (!str) goto fail;
             if (!is_valid_type(str)) {
                 JS_FreeCString(ctx, str);
-                JS_ThrowRangeError(ctx, "invalid collation");
+                ctx->ThrowRangeError("invalid collation");
                 goto fail;
             }
             if (!is_valid_type(str)) {
                 JS_FreeCString(ctx, str);
-                JS_ThrowRangeError(ctx, "invalid collation");
+                ctx->ThrowRangeError("invalid collation");
                 goto fail;
             }
             {
@@ -746,7 +746,7 @@ if (!str) goto fail;
                     /* not a weekday name, validate as type */
                     if (!is_valid_type(str)) {
                         JS_FreeCString(ctx, str);
-                        JS_ThrowRangeError(ctx, "invalid firstDayOfWeek");
+                        ctx->ThrowRangeError("invalid firstDayOfWeek");
                         goto fail;
                     }
                     fw_canon = canonicalize_u_value(ctx, "fw", str);
@@ -784,7 +784,7 @@ JS_FreeValue(ctx, val);
 if (!str) goto fail;
             if (!is_valid_hour_cycle(str)) {
                 JS_FreeCString(ctx, str);
-                JS_ThrowRangeError(ctx, "invalid hourCycle");
+                ctx->ThrowRangeError("invalid hourCycle");
                 goto fail;
             }
             for (i = 0; i < num_u_keywords; i++) {
@@ -812,7 +812,7 @@ JS_FreeValue(ctx, val);
 if (!str) goto fail;
             if (!is_valid_case_first(str)) {
                 JS_FreeCString(ctx, str);
-                JS_ThrowRangeError(ctx, "invalid caseFirst");
+                ctx->ThrowRangeError("invalid caseFirst");
                 goto fail;
             }
             for (i = 0; i < num_u_keywords; i++) {
@@ -864,12 +864,12 @@ JS_FreeValue(ctx, val);
 if (!str) goto fail;
             if (!is_valid_type(str)) {
                 JS_FreeCString(ctx, str);
-                JS_ThrowRangeError(ctx, "invalid numberingSystem");
+                ctx->ThrowRangeError("invalid numberingSystem");
                 goto fail;
             }
             if (!is_valid_type(str)) {
                 JS_FreeCString(ctx, str);
-                JS_ThrowRangeError(ctx, "invalid numberingSystem");
+                ctx->ThrowRangeError("invalid numberingSystem");
                 goto fail;
             }
             {
@@ -1159,7 +1159,7 @@ static JSValue js_locale_constructor(JSContext *ctx, JSValueConst new_target,
 
     /* Step 8: If tag is not a String and not an Object, throw TypeError */
     if (argc == 0 || (!JS_IsString(argv[0]) && !JS_IsObject(argv[0]))) {
-        JS_ThrowTypeError(ctx, "tag must be a string or object");
+        ctx->ThrowTypeError("tag must be a string or object");
         return JS_EXCEPTION;
     }
     if (JS_IsObject(argv[0])) {
@@ -1191,7 +1191,7 @@ static JSValue js_locale_constructor(JSContext *ctx, JSValueConst new_target,
 
     /* Step 12: If IsWellFormedLanguageTag(tag) is false, throw RangeError */
     if (!is_wellformed_language_tag(tag)) {
-        JS_ThrowRangeError(ctx, "invalid language tag");
+        ctx->ThrowRangeError("invalid language tag");
         goto fail;
     }
 

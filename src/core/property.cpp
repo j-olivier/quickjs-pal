@@ -37,7 +37,7 @@ int JS_SetPrototypeInternal(JSContext *ctx, JSValueConst obj,
     if (proto_val.tag() != JS_TAG_OBJECT) {
         if (proto_val.tag() != JS_TAG_NULL) {
         not_obj:
-            JS_ThrowTypeErrorNotAnObject(ctx);
+            ctx->ThrowTypeErrorNotAnObject();
             return -1;
         }
         proto = NULL;
@@ -54,7 +54,7 @@ int JS_SetPrototypeInternal(JSContext *ctx, JSValueConst obj,
         if (em && em->set_prototype) {
             ret = em->set_prototype(ctx, obj, proto_val);
             if (ret == 0 && throw_flag) {
-                JS_ThrowTypeError(ctx, "proxy: bad prototype");
+                ctx->ThrowTypeError("proxy: bad prototype");
                 return -1;
             } else {
                 return ret;
@@ -67,7 +67,7 @@ int JS_SetPrototypeInternal(JSContext *ctx, JSValueConst obj,
         return TRUE;
     if (unlikely(p->has_immutable_prototype)) {
         if (throw_flag) {
-            JS_ThrowTypeError(ctx, "prototype is immutable");
+            ctx->ThrowTypeError("prototype is immutable");
             return -1;
         } else {
             return FALSE;
@@ -75,7 +75,7 @@ int JS_SetPrototypeInternal(JSContext *ctx, JSValueConst obj,
     }
     if (unlikely(!p->extensible)) {
         if (throw_flag) {
-            JS_ThrowTypeError(ctx, "object is not extensible");
+            ctx->ThrowTypeError("object is not extensible");
             return -1;
         } else {
             return FALSE;
@@ -87,7 +87,7 @@ int JS_SetPrototypeInternal(JSContext *ctx, JSValueConst obj,
         do {
             if (p1 == p) {
                 if (throw_flag) {
-                    JS_ThrowTypeError(ctx, "circular prototype chain");
+                    ctx->ThrowTypeError("circular prototype chain");
                     return -1;
                 } else {
                     return FALSE;
@@ -197,7 +197,7 @@ int JS_OrdinaryIsInstanceOf(JSContext *ctx, JSValueConst val,
     if (p->class_id == JS_CLASS_BOUND_FUNCTION) {
         JSBoundFunction *s = p->u.bound_function;
         if (js_check_stack_overflow(ctx->rt, 0)) {
-            JS_ThrowStackOverflow(ctx);
+            ctx->ThrowStackOverflow();
             return -1;
         }
         return JS_IsInstanceOf(ctx, val, s->func_obj);
@@ -209,7 +209,7 @@ int JS_OrdinaryIsInstanceOf(JSContext *ctx, JSValueConst val,
     obj_proto = JS_GetProperty(ctx, obj, JS_ATOM_prototype);
     if (obj_proto.tag() != JS_TAG_OBJECT) {
         if (!JS_IsException(obj_proto))
-            JS_ThrowTypeError(ctx, "operand 'prototype' property is not an object");
+            ctx->ThrowTypeError("operand 'prototype' property is not an object");
         ret = -1;
         goto done;
     }
@@ -279,7 +279,7 @@ int JS_IsInstanceOf(JSContext *ctx, JSValueConst val, JSValueConst obj)
     /* legacy case */
     if (!JS_IsFunction(ctx, obj)) {
     fail:
-        JS_ThrowTypeError(ctx, "invalid 'instanceof' right operand");
+        ctx->ThrowTypeError("invalid 'instanceof' right operand");
         return -1;
     }
     return JS_OrdinaryIsInstanceOf(ctx, val, obj);
@@ -357,9 +357,9 @@ JSValue JS_GetPropertyInternal(JSContext *ctx, JSValueConst obj,
     if (unlikely(tag != JS_TAG_OBJECT)) {
         switch((int)(tag)) {
         case JS_TAG_NULL:
-            return JS_ThrowTypeErrorAtom(ctx, "cannot read property '%s' of null", prop);
+            return ctx->ThrowTypeErrorAtom("cannot read property '%s' of null", prop);
         case JS_TAG_UNDEFINED:
-            return JS_ThrowTypeErrorAtom(ctx, "cannot read property '%s' of undefined", prop);
+            return ctx->ThrowTypeErrorAtom("cannot read property '%s' of undefined", prop);
         case JS_TAG_EXCEPTION:
             return JS_EXCEPTION;
         case JS_TAG_STRING:
@@ -418,7 +418,7 @@ JSValue JS_GetPropertyInternal(JSContext *ctx, JSValueConst obj,
                 } else if ((prs->flags & JS_PROP_TMASK) == JS_PROP_VARREF) {
                     JSValue val = *pr->u.var_ref->pvalue;
                     if (unlikely(JS_IsUninitialized(val)))
-                        return JS_ThrowReferenceErrorUninitialized(ctx, prs->atom);
+                        return ctx->ThrowReferenceErrorUninitialized(prs->atom);
                     return JS_DupValue(ctx, val);
                 } else if ((prs->flags & JS_PROP_TMASK) == JS_PROP_AUTOINIT) {
                     /* Instantiate property and retry */
@@ -494,15 +494,16 @@ JSValue JS_GetPropertyInternal(JSContext *ctx, JSValueConst obj,
             break;
     }
     if (unlikely(throw_ref_error)) {
-        return JS_ThrowReferenceErrorNotDefined(ctx, prop);
+        return ctx->ThrowReferenceErrorNotDefined(prop);
     } else {
         return JS_UNDEFINED;
     }
 }
 
-static JSValue JS_ThrowTypeErrorPrivateNotFound(JSContext *ctx, JSAtom atom)
+JSValue JSContext::ThrowTypeErrorPrivateNotFound(JSAtom atom)
 {
-    return JS_ThrowTypeErrorAtom(ctx, "private class field '%s' does not exist",
+    JSContext *ctx = this;
+    return ctx->ThrowTypeErrorAtom("private class field '%s' does not exist",
                                  atom);
 }
 
@@ -519,23 +520,23 @@ static int JS_DefinePrivateField(JSContext *ctx, JSValueConst obj,
     JSAtom prop;
 
     if (unlikely(obj.tag() != JS_TAG_OBJECT)) {
-        JS_ThrowTypeErrorNotAnObject(ctx);
+        ctx->ThrowTypeErrorNotAnObject();
         goto fail;
     }
     /* safety check */
     if (unlikely(name.tag() != JS_TAG_SYMBOL)) {
-        JS_ThrowTypeErrorNotASymbol(ctx);
+        ctx->ThrowTypeErrorNotASymbol();
         goto fail;
     }
     prop = js_symbol_to_atom(ctx, name);
     p = JS_VALUE_GET_OBJ(obj);
     if (unlikely(!p->extensible)) {
-        JS_ThrowTypeError(ctx, "object is not extensible");
+        ctx->ThrowTypeError("object is not extensible");
         goto fail;
     }
     prs = find_own_property(&pr, p, prop);
     if (prs) {
-        JS_ThrowTypeErrorAtom(ctx, "private class field '%s' already exists",
+        ctx->ThrowTypeErrorAtom("private class field '%s' already exists",
                               prop);
         goto fail;
     }
@@ -558,15 +559,15 @@ static JSValue JS_GetPrivateField(JSContext *ctx, JSValueConst obj,
     JSAtom prop;
 
     if (unlikely(obj.tag() != JS_TAG_OBJECT))
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
     /* safety check */
     if (unlikely(name.tag() != JS_TAG_SYMBOL))
-        return JS_ThrowTypeErrorNotASymbol(ctx);
+        return ctx->ThrowTypeErrorNotASymbol();
     prop = js_symbol_to_atom(ctx, name);
     p = JS_VALUE_GET_OBJ(obj);
     prs = find_own_property(&pr, p, prop);
     if (!prs) {
-        JS_ThrowTypeErrorPrivateNotFound(ctx, prop);
+        ctx->ThrowTypeErrorPrivateNotFound(prop);
         return JS_EXCEPTION;
     }
     return JS_DupValue(ctx, pr->u.value);
@@ -581,19 +582,19 @@ static int JS_SetPrivateField(JSContext *ctx, JSValueConst obj,
     JSAtom prop;
 
     if (unlikely(obj.tag() != JS_TAG_OBJECT)) {
-        JS_ThrowTypeErrorNotAnObject(ctx);
+        ctx->ThrowTypeErrorNotAnObject();
         goto fail;
     }
     /* safety check */
     if (unlikely(name.tag() != JS_TAG_SYMBOL)) {
-        JS_ThrowTypeErrorNotASymbol(ctx);
+        ctx->ThrowTypeErrorNotASymbol();
         goto fail;
     }
     prop = js_symbol_to_atom(ctx, name);
     p = JS_VALUE_GET_OBJ(obj);
     prs = find_own_property(&pr, p, prop);
     if (!prs) {
-        JS_ThrowTypeErrorPrivateNotFound(ctx, prop);
+        ctx->ThrowTypeErrorPrivateNotFound(prop);
     fail:
         JS_FreeValue(ctx, val);
         return -1;
@@ -613,7 +614,7 @@ static int JS_AddBrand(JSContext *ctx, JSValueConst obj, JSValueConst home_obj)
     JSAtom brand_atom;
 
     if (unlikely(home_obj.tag() != JS_TAG_OBJECT)) {
-        JS_ThrowTypeErrorNotAnObject(ctx);
+        ctx->ThrowTypeErrorNotAnObject();
         return -1;
     }
     p = JS_VALUE_GET_OBJ(home_obj);
@@ -638,13 +639,13 @@ static int JS_AddBrand(JSContext *ctx, JSValueConst obj, JSValueConst home_obj)
         p1 = JS_VALUE_GET_OBJ(obj);
         if (unlikely(!p1->extensible)) {
             JS_FreeAtom(ctx, brand_atom);
-            JS_ThrowTypeError(ctx, "object is not extensible");
+            ctx->ThrowTypeError("object is not extensible");
             return -1;
         }
         prs = find_own_property(&pr, p1, brand_atom);
         if (unlikely(prs)) {
             JS_FreeAtom(ctx, brand_atom);
-            JS_ThrowTypeError(ctx, "private method is already present");
+            ctx->ThrowTypeError("private method is already present");
             return -1;
         }
         pr = add_property(ctx, p1, brand_atom, JS_PROP_C_W_E);
@@ -678,7 +679,7 @@ static int JS_CheckBrand(JSContext *ctx, JSValueConst obj, JSValueConst func)
         goto not_obj;
     prs = find_own_property(&pr, home_obj, JS_ATOM_Private_brand);
     if (!prs) {
-        JS_ThrowTypeError(ctx, "expecting <brand> private field");
+        ctx->ThrowTypeError("expecting <brand> private field");
         return -1;
     }
     brand = pr->u.value;
@@ -689,7 +690,7 @@ static int JS_CheckBrand(JSContext *ctx, JSValueConst obj, JSValueConst func)
     /* get the brand array of 'obj' */
     if (unlikely(obj.tag() != JS_TAG_OBJECT)) {
     not_obj:
-        JS_ThrowTypeErrorNotAnObject(ctx);
+        ctx->ThrowTypeErrorNotAnObject();
         return -1;
     }
     p = JS_VALUE_GET_OBJ(obj);
@@ -737,7 +738,7 @@ void JS_FreePropertyEnum(JSContext *ctx, JSPropertyEnum *tab, uint32_t len)
     if (tab) {
         for(i = 0; i < len; i++)
             JS_FreeAtom(ctx, tab[i].atom);
-        ctx->free(tab);
+        ctx->Free(tab);
     }
 }
 
@@ -784,7 +785,7 @@ int __exception JS_GetOwnPropertyNamesInternal(JSContext *ctx,
                     (flags & (JS_GPN_SET_ENUM | JS_GPN_ENUM_ONLY))) {
                     JSVarRef *var_ref = p->prop[i].u.var_ref;
                     if (unlikely(JS_IsUninitialized(*var_ref->pvalue))) {
-                        JS_ThrowReferenceErrorUninitialized(ctx, prs->atom);
+                        ctx->ThrowReferenceErrorUninitialized(prs->atom);
                         return -1;
                     }
                 }
@@ -855,12 +856,12 @@ int __exception JS_GetOwnPropertyNamesInternal(JSContext *ctx,
     atom_count += exotic_keys_count;
     if (atom_count < exotic_keys_count || atom_count > INT32_MAX) {
     add_overflow:
-        JS_ThrowOutOfMemory(ctx);
+        ctx->ThrowOutOfMemory();
         JS_FreePropertyEnum(ctx, tab_exotic, exotic_count);
         return -1;
     }
     /* avoid allocating 0 bytes */
-    tab_atom = (JSPropertyEnum *)ctx->malloc_array(max_int(atom_count, 1), sizeof(tab_atom[0]));
+    tab_atom = (JSPropertyEnum *)ctx->MallocArray(max_int(atom_count, 1), sizeof(tab_atom[0]));
     if (!tab_atom) {
         JS_FreePropertyEnum(ctx, tab_exotic, exotic_count);
         return -1;
@@ -929,7 +930,7 @@ int __exception JS_GetOwnPropertyNamesInternal(JSContext *ctx,
                     JS_FreeAtom(ctx, atom);
                 }
             }
-            ctx->free(tab_exotic);
+            ctx->Free(tab_exotic);
         }
     }
 
@@ -950,7 +951,7 @@ int JS_GetOwnPropertyNames(JSContext *ctx, JSPropertyEnum **ptab,
                            uint32_t *plen, JSValueConst obj, int flags)
 {
     if (obj.tag() != JS_TAG_OBJECT) {
-        JS_ThrowTypeErrorNotAnObject(ctx);
+        ctx->ThrowTypeErrorNotAnObject();
         return -1;
     }
     return JS_GetOwnPropertyNamesInternal(ctx, ptab, plen,
@@ -984,7 +985,7 @@ retry:
                 } else if ((prs->flags & JS_PROP_TMASK) == JS_PROP_VARREF) {
                     JSValue val = *pr->u.var_ref->pvalue;
                     if (unlikely(JS_IsUninitialized(val))) {
-                        JS_ThrowReferenceErrorUninitialized(ctx, prs->atom);
+                        ctx->ThrowReferenceErrorUninitialized(prs->atom);
                         return -1;
                     }
                     desc->value = JS_DupValue(ctx, val);
@@ -1001,7 +1002,7 @@ retry:
             /* for consistency, send the exception even if desc is NULL */
             if (unlikely((prs->flags & JS_PROP_TMASK) == JS_PROP_VARREF)) {
                 if (unlikely(JS_IsUninitialized(*pr->u.var_ref->pvalue))) {
-                    JS_ThrowReferenceErrorUninitialized(ctx, prs->atom);
+                    ctx->ThrowReferenceErrorUninitialized(prs->atom);
                     return -1;
                 }
             } else if ((prs->flags & JS_PROP_TMASK) == JS_PROP_AUTOINIT) {
@@ -1049,7 +1050,7 @@ int JS_GetOwnProperty(JSContext *ctx, JSPropertyDescriptor *desc,
                       JSValueConst obj, JSAtom prop)
 {
     if (obj.tag() != JS_TAG_OBJECT) {
-        JS_ThrowTypeErrorNotAnObject(ctx);
+        ctx->ThrowTypeErrorNotAnObject();
         return -1;
     }
     return JS_GetOwnPropertyInternal(ctx, desc, JS_VALUE_GET_OBJ(obj), prop);
@@ -1248,15 +1249,15 @@ JSValue JS_GetPropertyValue(JSContext *ctx, JSValueConst this_obj,
                 if (unlikely(atom == JS_ATOM_NULL))
                     return JS_EXCEPTION;
                 if (JS_IsNull(this_obj)) {
-                    JS_ThrowTypeErrorAtom(ctx, "cannot read property '%s' of null", atom);
+                    ctx->ThrowTypeErrorAtom("cannot read property '%s' of null", atom);
                 } else {
-                    JS_ThrowTypeErrorAtom(ctx, "cannot read property '%s' of undefined", atom);
+                    ctx->ThrowTypeErrorAtom("cannot read property '%s' of undefined", atom);
                 }
                 JS_FreeAtom(ctx, atom);
                 return JS_EXCEPTION;
             } else {
                 JS_FreeValue(ctx, prop);
-                return JS_ThrowTypeError(ctx, "cannot read property of %s", JS_IsNull(this_obj) ? "null" : "undefined");
+                return ctx->ThrowTypeError("cannot read property of %s", JS_IsNull(this_obj) ? "null" : "undefined");
             }
         }
         atom = JS_ValueToAtom(ctx, prop);
@@ -1399,7 +1400,7 @@ static JSProperty *add_property(JSContext *ctx,
             /*  the property array may need to be resized */
             if (new_sh->prop_size != sh->prop_size) {
                 JSProperty *new_prop;
-                new_prop = (JSProperty *)ctx->realloc(p->prop, js_array_size(new_sh->prop_size, sizeof(p->prop[0])));
+                new_prop = (JSProperty *)ctx->Realloc(p->prop, js_array_size(new_sh->prop_size, sizeof(p->prop[0])));
                 if (!new_prop)
                     return NULL;
                 p->prop = new_prop;
@@ -1463,7 +1464,7 @@ static no_inline __exception int convert_fast_array_to_array(JSContext *ctx,
             pr->u.value = *tab++;
         }
     }
-    ctx->free(p->u.array.u.values);
+    ctx->Free(p->u.array.u.values);
     p->u.array.count = 0;
     p->u.array.u.values = NULL; /* fail safe */
     p->u.array.u1.size = 0;
@@ -1609,7 +1610,7 @@ static int call_setter(JSContext *ctx, JSObject *setter,
         JS_FreeValue(ctx, val);
         if ((flags & JS_PROP_THROW) ||
             ((flags & JS_PROP_THROW_STRICT) && is_strict_mode(ctx))) {
-            JS_ThrowTypeError(ctx, "no setter for property");
+            ctx->ThrowTypeError("no setter for property");
             return -1;
         }
         return FALSE;
@@ -1667,7 +1668,7 @@ static int set_array_length(JSContext *ctx, JSObject *p, JSValue val,
         return -1;
     /* JS_ToArrayLengthFree() must be done before the read-only test */
     if (unlikely(!(get_shape_prop(p->shape)[0].flags & JS_PROP_WRITABLE)))
-        return JS_ThrowTypeErrorReadOnly(ctx, flags, JS_ATOM_length);
+        return ctx->ThrowTypeErrorReadOnly(flags, JS_ATOM_length);
 
     if (likely(p->fast_array)) {
         uint32_t old_len = p->u.array.count;
@@ -1746,7 +1747,7 @@ static int set_array_length(JSContext *ctx, JSObject *p, JSValue val,
         }
         set_value(ctx, &p->prop[0].u.value, JS_NewUint32(ctx, cur_len));
         if (unlikely(cur_len > len)) {
-            return JS_ThrowTypeErrorOrFalse(ctx, flags, "not configurable");
+            return ctx->ThrowTypeErrorOrFalse(flags, "not configurable");
         }
     }
     return TRUE;
@@ -1759,7 +1760,7 @@ int expand_fast_array(JSContext *ctx, JSObject *p, uint32_t new_len)
     size_t slack;
     JSValue *new_array_prop;
     new_size = max_uint32(new_len, p->u.array.u1.size + p->u.array.u1.size / 2);
-    new_array_prop = (JSValue *)ctx->realloc_array(p->u.array.u.values, new_size, sizeof(JSValue), &slack);
+    new_array_prop = (JSValue *)ctx->ReallocArray(p->u.array.u.values, new_size, sizeof(JSValue), &slack);
     if (!new_array_prop)
         return -1;
     new_size += slack;
@@ -1783,7 +1784,7 @@ static inline int add_fast_array_element(JSContext *ctx, JSObject *p,
         if (new_len > array_len) {
             if (unlikely(!(get_shape_prop(p->shape)->flags & JS_PROP_WRITABLE))) {
                 JS_FreeValue(ctx, val);
-                return JS_ThrowTypeErrorReadOnly(ctx, flags, JS_ATOM_length);
+                return ctx->ThrowTypeErrorReadOnly(flags, JS_ATOM_length);
             }
             if (unlikely(new_len > p->u.array.u1.size)) {
                 if (expand_fast_array(ctx, p, new_len)) {
@@ -1819,7 +1820,7 @@ JSValue js_allocate_fast_array(JSContext *ctx, int64_t len)
     int i;
     
     if (len > INT32_MAX)
-        return JS_ThrowRangeError(ctx, "invalid array length");
+        return ctx->ThrowRangeError("invalid array length");
     arr = JS_NewArray(ctx);
     if (JS_IsException(arr))
         return arr;
@@ -1922,11 +1923,11 @@ int JS_SetPropertyInternal(JSContext *ctx, JSValueConst obj,
             switch(tag) {
             case JS_TAG_NULL:
                 JS_FreeValue(ctx, val);
-                JS_ThrowTypeErrorAtom(ctx, "cannot set property '%s' of null", prop);
+                ctx->ThrowTypeErrorAtom("cannot set property '%s' of null", prop);
                 return -1;
             case JS_TAG_UNDEFINED:
                 JS_FreeValue(ctx, val);
-                JS_ThrowTypeErrorAtom(ctx, "cannot set property '%s' of undefined", prop);
+                ctx->ThrowTypeErrorAtom("cannot set property '%s' of undefined", prop);
                 return -1;
             default:
                 /* even on a primitive type we can have setters on the prototype */
@@ -1993,7 +1994,7 @@ int JS_SetPropertyInternal(JSContext *ctx, JSValueConst obj,
                                  p1->class_id <= JS_CLASS_FLOAT64_ARRAY) &&
                                 p1->u.typed_array->buffer->u.array_buffer->immutable) {
                                 JS_FreeValue(ctx, val);
-                                return JS_ThrowTypeErrorOrFalse(ctx, flags, "ArrayBuffer is immutable");
+                                return ctx->ThrowTypeErrorOrFalse(flags, "ArrayBuffer is immutable");
                             }
                             break;
                         }
@@ -2012,7 +2013,7 @@ int JS_SetPropertyInternal(JSContext *ctx, JSValueConst obj,
                     typed_array_oob:
                         if (p1->u.typed_array->buffer->u.array_buffer->immutable) {
                             JS_FreeValue(ctx, val);
-                            return JS_ThrowTypeErrorOrFalse(ctx, flags, "ArrayBuffer is immutable");
+                            return ctx->ThrowTypeErrorOrFalse(flags, "ArrayBuffer is immutable");
                         }
                         if (p == p1) {
                             /* must convert the argument even if out of bound access */
@@ -2113,7 +2114,7 @@ int JS_SetPropertyInternal(JSContext *ctx, JSValueConst obj,
 
     if (unlikely(!p)) {
         JS_FreeValue(ctx, val);
-        return JS_ThrowTypeErrorOrFalse(ctx, flags, "not an object");
+        return ctx->ThrowTypeErrorOrFalse(flags, "not an object");
     }
 
     if (likely(p == JS_VALUE_GET_OBJ(obj))) {
@@ -2124,7 +2125,7 @@ int JS_SetPropertyInternal(JSContext *ctx, JSValueConst obj,
                 if (idx == p->u.array.count) {
                     if (unlikely(!p->extensible)) {
                         JS_FreeValue(ctx, val);
-                        return JS_ThrowTypeErrorOrFalse(ctx, flags, "object is not extensible");
+                        return ctx->ThrowTypeErrorOrFalse(flags, "object is not extensible");
                     }
                     if (idx == INT32_MAX)
                         goto generic_create_prop;
@@ -2141,7 +2142,7 @@ int JS_SetPropertyInternal(JSContext *ctx, JSValueConst obj,
                 goto generic_create_prop;
             if (unlikely(!p->extensible)) {
                 JS_FreeValue(ctx, val);
-                return JS_ThrowTypeErrorOrFalse(ctx, flags, "object is not extensible");
+                return ctx->ThrowTypeErrorOrFalse(flags, "object is not extensible");
             }
             pr = add_property(ctx, p, prop, JS_PROP_C_W_E);
             if (unlikely(!pr)) {
@@ -2163,14 +2164,14 @@ int JS_SetPropertyInternal(JSContext *ctx, JSValueConst obj,
                 JS_FreeValue(ctx, desc.getter);
                 JS_FreeValue(ctx, desc.setter);
                 JS_FreeValue(ctx, val);
-                return JS_ThrowTypeErrorOrFalse(ctx, flags, "setter is forbidden");
+                return ctx->ThrowTypeErrorOrFalse(flags, "setter is forbidden");
             } else {
                 JS_FreeValue(ctx, desc.value);
                 if (!(desc.flags & JS_PROP_WRITABLE) ||
                     p->class_id == JS_CLASS_MODULE_NS) {
                 read_only_prop:
                     JS_FreeValue(ctx, val);
-                    return JS_ThrowTypeErrorReadOnly(ctx, flags, prop);
+                    return ctx->ThrowTypeErrorReadOnly(flags, prop);
                 }
             }
             ret = JS_DefineProperty(ctx, this_obj, prop, val,
@@ -2311,7 +2312,7 @@ int JS_SetPropertyValue(JSContext *ctx, JSValueConst this_obj,
             if (unlikely(p->u.typed_array->immutable)) {
             ta_immutable:
                 JS_FreeValue(ctx, val);
-                return JS_ThrowTypeErrorOrFalse(ctx, flags, "ArrayBuffer is immutable");
+                return ctx->ThrowTypeErrorOrFalse(flags, "ArrayBuffer is immutable");
             }
             if (JS_ToFloat64Free(ctx, &d, val))
                 return -1;
@@ -2448,7 +2449,7 @@ static int JS_CreateProperty(JSContext *ctx, JSObject *p,
                 if ((idx + 1) > len) {
                     pslen = get_shape_prop(p->shape);
                     if (unlikely(!(pslen->flags & JS_PROP_WRITABLE)))
-                        return JS_ThrowTypeErrorReadOnly(ctx, flags, JS_ATOM_length);
+                        return ctx->ThrowTypeErrorReadOnly(flags, JS_ATOM_length);
                     /* XXX: should update the length after defining
                        the property */
                     len = idx + 1;
@@ -2461,7 +2462,7 @@ static int JS_CreateProperty(JSContext *ctx, JSObject *p,
             if (ret != 0) {
                 if (ret < 0)
                     return -1;
-                return JS_ThrowTypeErrorOrFalse(ctx, flags, "cannot create numeric index in typed array");
+                return ctx->ThrowTypeErrorOrFalse(flags, "cannot create numeric index in typed array");
             }
         } else if (!(flags & JS_PROP_NO_EXOTIC)) {
             const JSClassExoticMethods *em = ctx->rt->class_array[p->class_id].exotic;
@@ -2481,7 +2482,7 @@ static int JS_CreateProperty(JSContext *ctx, JSObject *p,
 
     if (!p->extensible) {
     not_extensible:
-        return JS_ThrowTypeErrorOrFalse(ctx, flags, "object is not extensible");
+        return ctx->ThrowTypeErrorOrFalse(flags, "object is not extensible");
     }
 
     var_ref = NULL;
@@ -2512,7 +2513,7 @@ static int JS_CreateProperty(JSContext *ctx, JSObject *p,
 
     if (flags & (JS_PROP_HAS_GET | JS_PROP_HAS_SET)) {
         /* allocate before to avoid problems in case of memory error */
-        getset = (JSPropertyGetSet *)ctx->malloc(sizeof(JSPropertyGetSet));
+        getset = (JSPropertyGetSet *)ctx->Malloc(sizeof(JSPropertyGetSet));
         if (!getset)
             return -1;
     }
@@ -2521,7 +2522,7 @@ static int JS_CreateProperty(JSContext *ctx, JSObject *p,
     if (unlikely(!pr)) {
         if (var_ref)
             free_var_ref(ctx->rt, var_ref);
-        ctx->free(getset);
+        ctx->Free(getset);
         return -1;
     }
     if (flags & (JS_PROP_HAS_GET | JS_PROP_HAS_SET)) {
@@ -2644,7 +2645,7 @@ int JS_DefineProperty(JSContext *ctx, JSValueConst this_obj,
     int mask, res;
 
     if (this_obj.tag() != JS_TAG_OBJECT) {
-        JS_ThrowTypeErrorNotAnObject(ctx);
+        ctx->ThrowTypeErrorNotAnObject();
         return -1;
     }
     p = JS_VALUE_GET_OBJ(this_obj);
@@ -2668,7 +2669,7 @@ int JS_DefineProperty(JSContext *ctx, JSValueConst this_obj,
         /* property already exists */
         if (!check_define_prop_flags(prs->flags, flags)) {
         not_configurable:
-            return JS_ThrowTypeErrorOrFalse(ctx, flags, "property is not configurable");
+            return ctx->ThrowTypeErrorOrFalse(flags, "property is not configurable");
         }
 
         if ((prs->flags & JS_PROP_TMASK) == JS_PROP_AUTOINIT) {
@@ -2696,18 +2697,18 @@ int JS_DefineProperty(JSContext *ctx, JSValueConst this_obj,
 
                 if ((prs->flags & JS_PROP_TMASK) != JS_PROP_GETSET) {
                     JSPropertyGetSet *getset;
-                    getset = (JSPropertyGetSet *)ctx->malloc(sizeof(JSPropertyGetSet));
+                    getset = (JSPropertyGetSet *)ctx->Malloc(sizeof(JSPropertyGetSet));
                     if (!getset)
                         return -1;
                     if (js_shape_prepare_update(ctx, p, &prs)) {
-                        ctx->free(getset);
+                        ctx->Free(getset);
                         return -1;
                     }
                     /* convert to getset */
                     if ((prs->flags & JS_PROP_TMASK) == JS_PROP_VARREF) {
                         if (unlikely(p->class_id == JS_CLASS_GLOBAL_OBJECT)) {
                             if (remove_global_object_property(ctx, p, prs, pr)) {
-                                ctx->free(getset);
+                                ctx->Free(getset);
                                 return -1;
                             }
                         }
@@ -2767,7 +2768,7 @@ int JS_DefineProperty(JSContext *ctx, JSValueConst this_obj,
                         JS_FreeValue(ctx, JS_MKPTR(JS_TAG_OBJECT, pr->u.getset->getter));
                     if (pr->u.getset->setter)
                         JS_FreeValue(ctx, JS_MKPTR(JS_TAG_OBJECT, pr->u.getset->setter));
-                    ctx->free(pr->u.getset);
+                    ctx->Free(pr->u.getset);
                     if (var_ref) {
                         prs->flags = (prs->flags & ~JS_PROP_TMASK) |
                             JS_PROP_VARREF | JS_PROP_WRITABLE;
@@ -2805,7 +2806,7 @@ int JS_DefineProperty(JSContext *ctx, JSValueConst this_obj,
                     if ((flags & (JS_PROP_HAS_WRITABLE | JS_PROP_WRITABLE)) == JS_PROP_HAS_WRITABLE) {
                         JSValue val1;
                         if (p->class_id == JS_CLASS_MODULE_NS) {
-                            return JS_ThrowTypeErrorOrFalse(ctx, flags, "module namespace properties have writable = false");
+                            return ctx->ThrowTypeErrorOrFalse(flags, "module namespace properties have writable = false");
                         }
                         if (js_shape_prepare_update(ctx, p, &prs))
                             return -1;
@@ -2910,12 +2911,12 @@ int JS_DefineProperty(JSContext *ctx, JSValueConst this_obj,
                 }
                 if (!ret) {
                     JS_FreeValue(ctx, num);
-                    return JS_ThrowTypeErrorOrFalse(ctx, flags, "non integer index in typed array");
+                    return ctx->ThrowTypeErrorOrFalse(flags, "non integer index in typed array");
                 }
                 ret = JS_NumberIsNegativeOrMinusZero(ctx, num);
                 JS_FreeValue(ctx, num);
                 if (ret) {
-                    return JS_ThrowTypeErrorOrFalse(ctx, flags, "negative index in typed array");
+                    return ctx->ThrowTypeErrorOrFalse(flags, "negative index in typed array");
                 }
                 if (!__JS_AtomIsTaggedInt(prop))
                     goto typed_array_oob;
@@ -2924,7 +2925,7 @@ int JS_DefineProperty(JSContext *ctx, JSValueConst this_obj,
             /* if the typed array is detached, p->u.array.count = 0 */
             if (idx >= p->u.array.count) {
             typed_array_oob:
-                return JS_ThrowTypeErrorOrFalse(ctx, flags, "out-of-bound index in typed array");
+                return ctx->ThrowTypeErrorOrFalse(flags, "out-of-bound index in typed array");
             }
             expected_prop_flags = JS_PROP_ENUMERABLE;
             if (!p->u.typed_array->immutable)
@@ -2932,7 +2933,7 @@ int JS_DefineProperty(JSContext *ctx, JSValueConst this_obj,
             prop_flags = get_prop_flags(flags, expected_prop_flags);
             if (flags & (JS_PROP_HAS_GET | JS_PROP_HAS_SET) ||
                 prop_flags != expected_prop_flags) {
-                return JS_ThrowTypeErrorOrFalse(ctx, flags, "invalid descriptor flags");
+                return ctx->ThrowTypeErrorOrFalse(flags, "invalid descriptor flags");
             }
             if (flags & JS_PROP_HAS_VALUE) {
                 if (p->u.typed_array->immutable) {
@@ -2973,13 +2974,13 @@ static int JS_DefineAutoInitProperty(JSContext *ctx, JSValueConst this_obj,
     if (find_own_property(&pr, p, prop)) {
         /* property already exists */
         char buf1[ATOM_GET_STR_BUF_SIZE];
-        JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL,
+        ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL,
                            "JS_DefineAutoInitProperty: property '%s' already exists",
                            JS_AtomGetStr(ctx, buf1, sizeof(buf1), prop));
         return -1;
     }
 
-    init = (JSPropertyAutoInit *)ctx->malloc(sizeof(*init));
+    init = (JSPropertyAutoInit *)ctx->Malloc(sizeof(*init));
     if (!init)
         return -1;
     /* Specialized CreateProperty */
@@ -3138,9 +3139,10 @@ static int JS_DefineObjectNameComputed(JSContext *ctx, JSValueConst obj,
 #define DEFINE_GLOBAL_LEX_VAR (1 << 7)
 #define DEFINE_GLOBAL_FUNC_VAR (1 << 6)
 
-static JSValue JS_ThrowSyntaxErrorVarRedeclaration(JSContext *ctx, JSAtom prop)
+JSValue JSContext::ThrowSyntaxErrorVarRedeclaration(JSAtom prop)
 {
-    return JS_ThrowSyntaxErrorAtom(ctx, "redeclaration of '%s'", prop);
+    JSContext *ctx = this;
+    return ctx->ThrowSyntaxErrorAtom("redeclaration of '%s'", prop);
 }
 
 /* flags is 0, DEFINE_GLOBAL_LEX_VAR or DEFINE_GLOBAL_FUNC_VAR */
@@ -3166,7 +3168,7 @@ static int JS_CheckDefineGlobalVar(JSContext *ctx, JSAtom prop, int flags)
                      ((prs->flags & (JS_PROP_WRITABLE | JS_PROP_ENUMERABLE)) !=
                       (JS_PROP_WRITABLE | JS_PROP_ENUMERABLE)))) {
                 define_error:
-                    JS_ThrowTypeErrorAtom(ctx, "cannot define variable '%s'",
+                    ctx->ThrowTypeErrorAtom("cannot define variable '%s'",
                                           prop);
                     return -1;
                 }
@@ -3178,7 +3180,7 @@ static int JS_CheckDefineGlobalVar(JSContext *ctx, JSAtom prop, int flags)
     prs = find_own_property1(p, prop);
     if (prs) {
     fail_redeclaration:
-        JS_ThrowSyntaxErrorVarRedeclaration(ctx, prop);
+        ctx->ThrowSyntaxErrorVarRedeclaration(prop);
         return -1;
     }
     return 0;
@@ -3198,11 +3200,11 @@ static int JS_GetGlobalVarRef(JSContext *ctx, JSAtom prop, JSValue *sp)
         /* XXX: conformance: do these tests in
            OP_put_var_ref/OP_get_var_ref ? */
         if (unlikely(JS_IsUninitialized(*pr->u.var_ref->pvalue))) {
-            JS_ThrowReferenceErrorUninitialized(ctx, prs->atom);
+            ctx->ThrowReferenceErrorUninitialized(prs->atom);
             return -1;
         }
         if (unlikely(!(prs->flags & JS_PROP_WRITABLE))) {
-            return JS_ThrowTypeErrorReadOnly(ctx, JS_PROP_THROW, prop);
+            return ctx->ThrowTypeErrorReadOnly(JS_PROP_THROW, prop);
         }
         sp[0] = JS_DupValue(ctx, ctx->global_var_obj);
     } else {
@@ -3262,7 +3264,7 @@ int JS_DeleteProperty(JSContext *ctx, JSValueConst obj, JSAtom prop, int flags)
         return res;
     if ((flags & JS_PROP_THROW) ||
         ((flags & JS_PROP_THROW_STRICT) && is_strict_mode(ctx))) {
-        JS_ThrowTypeError(ctx, "could not delete property");
+        ctx->ThrowTypeError("could not delete property");
         return -1;
     }
     return FALSE;
@@ -3332,7 +3334,7 @@ BOOL JS_SetConstructorBit(JSContext *ctx, JSValueConst func_obj, BOOL val)
     return TRUE;
 }
 
-BOOL JS_IsError(JSContext *ctx, JSValueConst val)
+BOOL JSContext::IsError(JSValueConst val)
 {
     JSObject *p;
     if (val.tag() != JS_TAG_OBJECT)
@@ -3342,8 +3344,9 @@ BOOL JS_IsError(JSContext *ctx, JSValueConst val)
 }
 
 /* must be called after JS_Throw() */
-void JS_SetUncatchableException(JSContext *ctx, BOOL flag)
+void JSContext::SetUncatchableException(BOOL flag)
 {
+    JSContext *ctx = this;
     ctx->rt->current_exception_is_uncatchable = flag;
 }
 
@@ -3372,7 +3375,7 @@ void *JS_GetOpaque2(JSContext *ctx, JSValueConst obj, JSClassID class_id)
 {
     void *p = JS_GetOpaque(obj, class_id);
     if (unlikely(!p)) {
-        JS_ThrowTypeErrorInvalidClass(ctx, class_id);
+        ctx->ThrowTypeErrorInvalidClass(class_id);
     }
     return p;
 }
@@ -3430,7 +3433,7 @@ JSValue JS_ToPrimitiveFree(JSContext *ctx, JSValue val, int hint)
             if (ret.tag() != JS_TAG_OBJECT)
                 return ret;
             JS_FreeValue(ctx, ret);
-            return JS_ThrowTypeError(ctx, "toPrimitive");
+            return ctx->ThrowTypeError("toPrimitive");
         }
     }
     if (hint != JS_HINT_STRING)
@@ -3457,7 +3460,7 @@ JSValue JS_ToPrimitiveFree(JSContext *ctx, JSValue val, int hint)
             JS_FreeValue(ctx, method);
         }
     }
-    JS_ThrowTypeError(ctx, "toPrimitive");
+    ctx->ThrowTypeError("toPrimitive");
 exception:
     JS_FreeValue(ctx, val);
     return JS_EXCEPTION;

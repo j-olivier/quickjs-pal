@@ -68,7 +68,7 @@ static int js_string_define_own_property(JSContext *ctx,
                 goto fail;
             if (string_get(p1, idx) != string_get(p2, 0)) {
             fail:
-                return JS_ThrowTypeErrorOrFalse(ctx, flags, "property is not configurable");
+                return ctx->ThrowTypeErrorOrFalse(flags, "property is not configurable");
             }
         }
         return TRUE;
@@ -147,7 +147,7 @@ static JSValue js_thisStringValue(JSContext *ctx, JSValueConst this_val)
                 return JS_DupValue(ctx, p->u.object_data);
         }
     }
-    return JS_ThrowTypeError(ctx, "not a string");
+    return ctx->ThrowTypeError("not a string");
 }
 
 static JSValue js_string_fromCharCode(JSContext *ctx, JSValueConst this_val,
@@ -196,7 +196,7 @@ static JSValue js_string_fromCodePoint(JSContext *ctx, JSValueConst this_val,
     return string_buffer_end(b);
 
  range_error:
-    JS_ThrowRangeError(ctx, "invalid code point");
+    ctx->ThrowRangeError("invalid code point");
  fail:
     string_buffer_free(b);
     return JS_EXCEPTION;
@@ -594,7 +594,7 @@ static JSValue js_string_includes(JSContext *ctx, JSValueConst this_val,
     ret = js_is_regexp(ctx, argv[0]);
     if (ret) {
         if (ret > 0)
-            JS_ThrowTypeError(ctx, "regexp not supported");
+            ctx->ThrowTypeError("regexp not supported");
         goto fail;
     }
     v = JS_ToString(ctx, argv[0]);
@@ -657,7 +657,7 @@ static int check_regexp_g_flag(JSContext *ctx, JSValueConst regexp)
         if (JS_IsException(flags))
             return -1;
         if (JS_IsUndefined(flags) || JS_IsNull(flags)) {
-            JS_ThrowTypeError(ctx, "cannot convert to object");
+            ctx->ThrowTypeError("cannot convert to object");
             return -1;
         }
         flags = JS_ToStringFree(ctx, flags);
@@ -666,7 +666,7 @@ static int check_regexp_g_flag(JSContext *ctx, JSValueConst regexp)
         ret = string_indexof_char(JS_VALUE_GET_STRING(flags), 'g', 0);
         JS_FreeValue(ctx, flags);
         if (ret < 0) {
-            JS_ThrowTypeError(ctx, "regexp must have the 'g' flag");
+            ctx->ThrowTypeError("regexp must have the 'g' flag");
             return -1;
         }
     }
@@ -683,7 +683,7 @@ static JSValue js_string_match(JSContext *ctx, JSValueConst this_val,
     int args_len;
 
     if (JS_IsUndefined(O) || JS_IsNull(O))
-        return JS_ThrowTypeError(ctx, "cannot convert to object");
+        return ctx->ThrowTypeError("cannot convert to object");
 
     if (JS_IsObject(regexp)) {
         matcher = JS_GetProperty(ctx, regexp, atom);
@@ -745,7 +745,7 @@ int js_string_GetSubstitution(JSContext *ctx,
     JSString *rp;
 
     if (rep.tag() != JS_TAG_STRING) {
-        JS_ThrowTypeError(ctx, "not a string");
+        ctx->ThrowTypeError("not a string");
         goto exception;
     }
     shift = sp->is_wide_char;
@@ -863,7 +863,7 @@ static JSValue js_string_replace(JSContext *ctx, JSValueConst this_val,
     BOOL is_first;
 
     if (JS_IsUndefined(O) || JS_IsNull(O))
-        return JS_ThrowTypeError(ctx, "cannot convert to object");
+        return ctx->ThrowTypeError("cannot convert to object");
 
     search_str = JS_UNDEFINED;
     replaceValue_str = JS_UNDEFINED;
@@ -974,7 +974,7 @@ static JSValue js_string_split(JSContext *ctx, JSValueConst this_val,
     JSString *sp, *rp;
 
     if (JS_IsUndefined(O) || JS_IsNull(O))
-        return JS_ThrowTypeError(ctx, "cannot convert to object");
+        return ctx->ThrowTypeError("cannot convert to object");
 
     S = JS_UNDEFINED;
     A = JS_UNDEFINED;
@@ -1173,7 +1173,7 @@ static JSValue js_string_pad(JSContext *ctx, JSValueConst this_val,
         }
     }
     if (n > JS_STRING_LEN_MAX) {
-        JS_ThrowRangeError(ctx, "invalid string length");
+        ctx->ThrowRangeError("invalid string length");
         goto fail3;
     }
     if (string_buffer_init(ctx, b, n))
@@ -1228,7 +1228,7 @@ static JSValue js_string_repeat(JSContext *ctx, JSValueConst this_val,
     if (ret < 0)
         goto fail;
     if (val < 0 || ret == JS_TO_INT64_SAT_INF) {
-        JS_ThrowRangeError(ctx, "invalid repeat count");
+        ctx->ThrowRangeError("invalid repeat count");
         goto fail;
     }
     p = JS_VALUE_GET_STRING(str);
@@ -1239,7 +1239,7 @@ static JSValue js_string_repeat(JSContext *ctx, JSValueConst this_val,
         goto string_too_long;
     if (val * len > JS_STRING_LEN_MAX) {
     string_too_long:
-        JS_ThrowRangeError(ctx, "string too long");
+        ctx->ThrowRangeError("string too long");
         goto fail;
     }
     n = val;
@@ -1533,7 +1533,7 @@ int JS_ToUTF32String(JSContext *ctx, uint32_t **pbuf, JSValueConst val1)
     p = JS_VALUE_GET_STRING(val);
     len = p->len;
     /* UTF32 buffer length is len minus the number of correct surrogates pairs */
-    buf = (uint32_t *)ctx->malloc_array(max_int(len, 1), sizeof(buf[0]));
+    buf = (uint32_t *)ctx->MallocArray(max_int(len, 1), sizeof(buf[0]));
     if (!buf) {
         JS_FreeValue(ctx, val);
         goto fail;
@@ -1576,7 +1576,7 @@ static int js_string_normalize1(JSContext *ctx, uint32_t **pout_buf,
         return -1;
     out_len = unicode_normalize(&out_buf, buf, buf_len, n_type,
                                 ctx->rt, (DynBufReallocFunc *)js_realloc_rt);
-    ctx->free(buf);
+    ctx->Free(buf);
     if (out_len < 0)
         return -1;
     *pout_buf = out_buf;
@@ -1619,7 +1619,7 @@ static JSValue js_string_normalize(JSContext *ctx, JSValueConst this_val,
         } else {
         bad_form:
             JS_FreeCString(ctx, form);
-            JS_ThrowRangeError(ctx, "bad normalization form");
+            ctx->ThrowRangeError("bad normalization form");
         fail1:
             JS_FreeValue(ctx, val);
             return JS_EXCEPTION;
@@ -1632,7 +1632,7 @@ static JSValue js_string_normalize(JSContext *ctx, JSValueConst this_val,
     if (out_len < 0)
         return JS_EXCEPTION;
     val = JS_NewUTF32String(ctx, out_buf, out_len);
-    ctx->free(out_buf);
+    ctx->Free(out_buf);
     return val;
 }
 
@@ -1685,12 +1685,12 @@ static JSValue js_string_localeCompare(JSContext *ctx, JSValueConst this_val,
     b_len = js_string_normalize1(ctx, &b_buf, b, UNICODE_NFC);
     JS_FreeValue(ctx, b);
     if (b_len < 0) {
-        ctx->free(a_buf);
+        ctx->Free(a_buf);
         return JS_EXCEPTION;
     }
     cmp = js_UTF32_compare(a_buf, a_len, b_buf, b_len);
-    ctx->free(a_buf);
-    ctx->free(b_buf);
+    ctx->Free(a_buf);
+    ctx->Free(b_buf);
     return JS_NewInt32(ctx, cmp);
 }
 #else /* CONFIG_ALL_UNICODE */

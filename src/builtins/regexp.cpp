@@ -86,7 +86,7 @@ static JSValue js_compile_regexp(JSContext *ctx, JSValueConst pattern,
     /* 'u' and 'v' cannot be both set */
     if ((re_flags & LRE_FLAG_UNICODE_SETS) && (re_flags & LRE_FLAG_UNICODE)) {
     bad_flags1:
-        return JS_ThrowSyntaxError(ctx, "invalid regular expression flags");
+        return ctx->ThrowSyntaxError("invalid regular expression flags");
     }
     
     str = JS_ToCStringLen2(ctx, &len, pattern, !(re_flags & (LRE_FLAG_UNICODE | LRE_FLAG_UNICODE_SETS)));
@@ -96,12 +96,12 @@ static JSValue js_compile_regexp(JSContext *ctx, JSValueConst pattern,
                                   sizeof(error_msg), str, len, re_flags, ctx);
     JS_FreeCString(ctx, str);
     if (!re_bytecode_buf) {
-        JS_ThrowSyntaxError(ctx, "%s", error_msg);
+        ctx->ThrowSyntaxError("%s", error_msg);
         return JS_EXCEPTION;
     }
 
     ret = js_new_string8_len(ctx, (const char *)re_bytecode_buf, re_bytecode_len);
-    ctx->free(re_bytecode_buf);
+    ctx->Free(re_bytecode_buf);
     return ret;
 }
 
@@ -116,7 +116,7 @@ JSValue JS_NewRegexp(JSContext *ctx, JSValue pattern, JSValue bc)
     /* sanity check */
     if (unlikely(bc.tag() != JS_TAG_STRING ||
                  pattern.tag() != JS_TAG_STRING)) {
-        JS_ThrowTypeError(ctx, "string expected");
+        ctx->ThrowTypeError("string expected");
         goto fail;
     }
     props[0].u.value = JS_NewInt32(ctx, 0); /* lastIndex */
@@ -145,7 +145,7 @@ static JSValue js_regexp_set_internal(JSContext *ctx,
     /* sanity check */
     if (unlikely(bc.tag() != JS_TAG_STRING ||
                  pattern.tag() != JS_TAG_STRING)) {
-        JS_ThrowTypeError(ctx, "string expected");
+        ctx->ThrowTypeError("string expected");
         JS_FreeValue(ctx, obj);
         JS_FreeValue(ctx, bc);
         JS_FreeValue(ctx, pattern);
@@ -170,7 +170,7 @@ static JSRegExp *js_get_regexp(JSContext *ctx, JSValueConst obj, BOOL throw_erro
             return &p->u.regexp;
     }
     if (throw_error) {
-        JS_ThrowTypeErrorInvalidClass(ctx, JS_CLASS_REGEXP);
+        ctx->ThrowTypeErrorInvalidClass(JS_CLASS_REGEXP);
     }
     return NULL;
 }
@@ -288,7 +288,7 @@ static JSValue js_regexp_compile(JSContext *ctx, JSValueConst this_val,
     re1 = js_get_regexp(ctx, pattern1, FALSE);
     if (re1) {
         if (!JS_IsUndefined(flags1))
-            return JS_ThrowTypeError(ctx, "flags must be undefined");
+            return ctx->ThrowTypeError("flags must be undefined");
         pattern = JS_DupValue(ctx, JS_MKPTR(JS_TAG_STRING, re1->pattern));
         bc = JS_DupValue(ctx, JS_MKPTR(JS_TAG_STRING, re1->bytecode));
     } else {
@@ -325,7 +325,7 @@ static JSValue js_regexp_get_source(JSContext *ctx, JSValueConst this_val)
     int i, n, c, c2, bra;
 
     if (this_val.tag() != JS_TAG_OBJECT)
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
 
     if (js_same_value(ctx, this_val, ctx->class_proto[JS_CLASS_REGEXP]))
         goto empty_regex;
@@ -389,14 +389,14 @@ static JSValue js_regexp_get_flag(JSContext *ctx, JSValueConst this_val, int mas
     int flags;
 
     if (this_val.tag() != JS_TAG_OBJECT)
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
 
     re = js_get_regexp(ctx, this_val, FALSE);
     if (!re) {
         if (js_same_value(ctx, this_val, ctx->class_proto[JS_CLASS_REGEXP]))
             return JS_UNDEFINED;
         else
-            return JS_ThrowTypeErrorInvalidClass(ctx, JS_CLASS_REGEXP);
+            return ctx->ThrowTypeErrorInvalidClass(JS_CLASS_REGEXP);
     }
 
     flags = lre_get_flags(re->bytecode->u.str8);
@@ -422,7 +422,7 @@ static JSValue js_regexp_get_flags(JSContext *ctx, JSValueConst this_val)
     static const char flag_char[RE_FLAG_COUNT] = { 'd', 'g', 'i', 'm', 's', 'u', 'v', 'y' };
     
     if (this_val.tag() != JS_TAG_OBJECT)
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
 
     for(i = 0; i < RE_FLAG_COUNT; i++) {
         res = JS_ToBoolFree(ctx, JS_GetProperty(ctx, this_val, flag_atom[i]));
@@ -444,7 +444,7 @@ static JSValue js_regexp_toString(JSContext *ctx, JSValueConst this_val,
     StringBuffer b_s, *b = &b_s;
 
     if (!JS_IsObject(this_val))
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
 
     string_buffer_init(ctx, b, 0);
     string_buffer_putc8(b, '/');
@@ -480,7 +480,7 @@ void *lre_realloc(void *opaque, void *ptr, size_t size)
 {
     JSContext *ctx = (JSContext *)opaque;
     /* No JS exception is raised here */
-    return ctx->rt->realloc(ptr, size);
+    return ctx->rt->Realloc(ptr, size);
 }
 
 static JSValue js_regexp_escape(JSContext *ctx, JSValueConst this_val,
@@ -494,7 +494,7 @@ static JSValue js_regexp_escape(JSContext *ctx, JSValueConst this_val,
     int i, i0;
     
     if (!JS_IsString(argv[0]))
-        return JS_ThrowTypeError(ctx, "not a string");
+        return ctx->ThrowTypeError("not a string");
     str = JS_ToString(ctx, argv[0]); /* must call it to linearlize ropes */
     if (JS_IsException(str))
         return JS_EXCEPTION;
@@ -611,7 +611,7 @@ static JSValue js_regexp_exec(JSContext *ctx, JSValueConst this_val,
     str = JS_VALUE_GET_STRING(str_val);
     alloc_count = lre_get_alloc_count(re_bytecode);
     if (alloc_count > 0) {
-        capture = (uint8_t **)ctx->malloc_array(alloc_count, sizeof(capture[0]));
+        capture = (uint8_t **)ctx->MallocArray(alloc_count, sizeof(capture[0]));
         if (!capture)
             goto fail;
     }
@@ -633,11 +633,11 @@ static JSValue js_regexp_exec(JSContext *ctx, JSValueConst this_val,
             }
         } else {
             if (rc == LRE_RET_TIMEOUT) {
-                JS_ThrowInterrupted(ctx);
+                ctx->ThrowInterrupted();
             } else if (rc == LRE_RET_BAD_ARGS) {
-                JS_ThrowInternalError(ctx, "invalid regexp execution arguments");
+                ctx->ThrowInternalError("invalid regexp execution arguments");
             } else {
-                JS_ThrowInternalError(ctx, "out of memory in regexp execution");
+                ctx->ThrowInternalError("out of memory in regexp execution");
             }
             goto fail;
         }
@@ -786,7 +786,7 @@ fail:
     JS_FreeValue(ctx, str_val);
     JS_FreeValue(ctx, groups);
     JS_FreeValue(ctx, obj);
-    ctx->free(capture);
+    ctx->Free(capture);
     return ret;
 }
 
@@ -836,7 +836,7 @@ static JSValue js_regexp_replace(JSContext *ctx, JSValueConst this_val, JSValueC
     }
     alloc_count = lre_get_alloc_count(re_bytecode);
     if (alloc_count > 0) {
-        capture = (uint8_t **)ctx->malloc_array(alloc_count, sizeof(capture[0]));
+        capture = (uint8_t **)ctx->MallocArray(alloc_count, sizeof(capture[0]));
         if (!capture)
             goto fail;
     }
@@ -860,11 +860,11 @@ static JSValue js_regexp_replace(JSContext *ctx, JSValueConst this_val, JSValueC
                 }
             } else {
                 if (ret == LRE_RET_TIMEOUT) {
-                    JS_ThrowInterrupted(ctx);
+                    ctx->ThrowInterrupted();
                 } else if (ret == LRE_RET_BAD_ARGS) {
-                    JS_ThrowInternalError(ctx, "invalid regexp execution arguments");
+                    ctx->ThrowInternalError("invalid regexp execution arguments");
                 } else {
-                    JS_ThrowInternalError(ctx, "out of memory in regexp execution");
+                    ctx->ThrowInternalError("out of memory in regexp execution");
                 }
                 goto fail;
             }
@@ -900,11 +900,11 @@ static JSValue js_regexp_replace(JSContext *ctx, JSValueConst this_val, JSValueC
     if (string_buffer_concat(b, str, next_src_pos, str->len))
         goto fail;
     JS_FreeValue(ctx, str_val);
-    ctx->free(capture);
+    ctx->Free(capture);
     return string_buffer_end(b);
 fail:
     JS_FreeValue(ctx, str_val);
-    ctx->free(capture);
+    ctx->Free(capture);
     string_buffer_free(b);
     return JS_EXCEPTION;
 }
@@ -922,7 +922,7 @@ static JSValue JS_RegExpExec(JSContext *ctx, JSValueConst r, JSValueConst s)
             return ret;
         if (!JS_IsObject(ret) && !JS_IsNull(ret)) {
             JS_FreeValue(ctx, ret);
-            return JS_ThrowTypeError(ctx, "RegExp exec method must return an object or null");
+            return ctx->ThrowTypeError("RegExp exec method must return an object or null");
         }
         return ret;
     }
@@ -954,7 +954,7 @@ static JSValue js_regexp_Symbol_match(JSContext *ctx, JSValueConst this_val,
     JSString *p;
 
     if (!JS_IsObject(rx))
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
 
     A = JS_UNDEFINED;
     flags = JS_UNDEFINED;
@@ -1034,7 +1034,7 @@ void js_regexp_string_iterator_finalizer(JSRuntime *rt, JSValue val)
     if (it) {
         JS_FreeValueRT(rt, it->iterating_regexp);
         JS_FreeValueRT(rt, it->iterated_string);
-        rt->free(it);
+        rt->Free(it);
     }
 }
 
@@ -1115,7 +1115,7 @@ static JSValue js_regexp_Symbol_matchAll(JSContext *ctx, JSValueConst this_val,
     JSRegExpStringIteratorData *it;
 
     if (!JS_IsObject(R))
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
 
     C = JS_UNDEFINED;
     flags = JS_UNDEFINED;
@@ -1146,7 +1146,7 @@ static JSValue js_regexp_Symbol_matchAll(JSContext *ctx, JSValueConst this_val,
     iter = JS_NewObjectClass(ctx, JS_CLASS_REGEXP_STRING_ITERATOR);
     if (JS_IsException(iter))
         goto exception;
-    it = (JSRegExpStringIteratorData *)ctx->malloc(sizeof(*it));
+    it = (JSRegExpStringIteratorData *)ctx->Malloc(sizeof(*it));
     if (!it)
         goto exception;
     it->iterating_regexp = matcher;
@@ -1194,7 +1194,7 @@ static void value_buffer_free(ValueBuffer *b)
     while (b->len > 0)
         JS_FreeValue(b->ctx, b->arr[--b->len]);
     if (b->arr != b->def)
-        b->ctx->free(b->arr);
+        b->ctx->Free(b->arr);
     b->arr = b->def;
     b->size = 4;
 }
@@ -1303,7 +1303,7 @@ static JSValue js_regexp_Symbol_replace(JSContext *ctx, JSValueConst this_val,
     int64_t nCaptures, n, position;
 
     if (!JS_IsObject(rx))
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
 
     string_buffer_init(ctx, b, 0);
     value_buffer_init(ctx, results);
@@ -1490,7 +1490,7 @@ static JSValue js_regexp_Symbol_search(JSContext *ctx, JSValueConst this_val,
     JSValue str, previousLastIndex, currentLastIndex, result, index;
 
     if (!JS_IsObject(rx))
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
 
     result = JS_UNDEFINED;
     currentLastIndex = JS_UNDEFINED;
@@ -1554,7 +1554,7 @@ static JSValue js_regexp_Symbol_split(JSContext *ctx, JSValueConst this_val,
     int64_t lengthA, e, numberOfCaptures, i;
 
     if (!JS_IsObject(rx))
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
 
     ctor = JS_UNDEFINED;
     splitter = JS_UNDEFINED;

@@ -17,7 +17,7 @@ static JSFunctionDef *js_new_function_def(JSContext *ctx,
 {
     JSFunctionDef *fd;
 
-    fd = (JSFunctionDef *)ctx->mallocz(sizeof(*fd));
+    fd = (JSFunctionDef *)ctx->Mallocz(sizeof(*fd));
     if (!fd)
         return NULL;
 
@@ -123,49 +123,49 @@ static void js_free_function_def(JSContext *ctx, JSFunctionDef *fd)
     free_bytecode_atoms(ctx->rt, ByteSpan(fd->byte_code.buf, fd->byte_code.size),
                         fd->use_short_opcodes);
     dbuf_free(&fd->byte_code);
-    ctx->free(fd->jump_slots);
-    ctx->free(fd->label_slots);
-    ctx->free(fd->line_number_slots);
+    ctx->Free(fd->jump_slots);
+    ctx->Free(fd->label_slots);
+    ctx->Free(fd->line_number_slots);
 
     for(i = 0; i < fd->cpool_count; i++) {
         JS_FreeValue(ctx, fd->cpool[i]);
     }
-    ctx->free(fd->cpool);
+    ctx->Free(fd->cpool);
 
     JS_FreeAtom(ctx, fd->func_name);
 
     for(i = 0; i < fd->var_count; i++) {
         JS_FreeAtom(ctx, fd->vars[i].var_name);
     }
-    ctx->free(fd->vars);
+    ctx->Free(fd->vars);
     for(i = 0; i < fd->arg_count; i++) {
         JS_FreeAtom(ctx, fd->args[i].var_name);
     }
-    ctx->free(fd->args);
+    ctx->Free(fd->args);
 
     for(i = 0; i < fd->global_var_count; i++) {
         JS_FreeAtom(ctx, fd->global_vars[i].var_name);
     }
-    ctx->free(fd->global_vars);
+    ctx->Free(fd->global_vars);
 
     for(i = 0; i < fd->closure_var_count; i++) {
         JSClosureVar *cv = &fd->closure_var[i];
         JS_FreeAtom(ctx, cv->var_name);
     }
-    ctx->free(fd->closure_var);
+    ctx->Free(fd->closure_var);
 
     if (fd->scopes != fd->def_scope_array)
-        ctx->free(fd->scopes);
+        ctx->Free(fd->scopes);
 
     JS_FreeAtom(ctx, fd->filename);
     dbuf_free(&fd->pc2line);
 
-    ctx->free(fd->source);
+    ctx->Free(fd->source);
 
     if (fd->parent) {
         /* remove in parent list */
         list_del(&fd->link);
     }
-    ctx->free(fd);
+    ctx->Free(fd);
 }
 

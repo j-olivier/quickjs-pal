@@ -97,15 +97,6 @@ void js_bytecode_function_mark(JSRuntime *rt, JSValueConst val,
 void build_backtrace(JSContext *ctx, JSValueConst error_val,
                             const char *filename, int line_num, int col_num,
                             int backtrace_flags);
-JSValue JS_ThrowError(JSContext *ctx, JSErrorEnum error_num,
-                             const char *fmt, va_list ap);
-int __attribute__((format(printf, 3, 4))) JS_ThrowTypeErrorOrFalse(JSContext *ctx, int flags, const char *fmt, ...);
-JSValue JS_ThrowStackOverflow(JSContext *ctx);
-JSValue JS_ThrowTypeErrorNotAnObject(JSContext *ctx);
-JSValue JS_ThrowTypeErrorNotAConstructor(JSContext *ctx,
-                                                JSValueConst func_obj);
-JSValue JS_ThrowTypeErrorInvalidClass(JSContext *ctx, int class_id);
-void JS_ThrowInterrupted(JSContext *ctx);
 no_inline __exception int __js_poll_interrupts(JSContext *ctx);
 
 /* core/property.c */
@@ -504,7 +495,6 @@ void js_regexp_string_iterator_mark(JSRuntime *rt, JSValueConst val,
 
 /* builtins/proxy.c */
 extern const JSCFunctionListEntry js_reflect_obj[1];
-JSValue JS_ThrowTypeErrorRevokedProxy(JSContext *ctx);
 int js_resolve_proxy(JSContext *ctx, JSValueConst *pval, BOOL throw_exception);
 JSValue js_symbol_constructor(JSContext *ctx, JSValueConst new_target,
                                      int argc, JSValueConst *argv);
@@ -589,9 +579,6 @@ JSValue js_shared_array_buffer_constructor(JSContext *ctx,
                                                   int argc, JSValueConst *argv);
 void js_array_buffer_finalizer(JSRuntime *rt, JSValue val);
 extern const JSCFunctionListEntry js_array_buffer_funcs[2];
-JSValue JS_ThrowTypeErrorDetachedArrayBuffer(JSContext *ctx);
-JSValue JS_ThrowTypeErrorImmutableArrayBuffer(JSContext *ctx);
-JSValue JS_ThrowTypeErrorArrayBufferOOB(JSContext *ctx);
 JSValue js_array_buffer_get_byteLength(JSContext *ctx,
                                               JSValueConst this_val,
                                               int class_id);

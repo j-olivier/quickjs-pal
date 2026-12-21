@@ -5,7 +5,7 @@
 #include <string.h>
 #include <ctype.h>
 
-#include "quickjs.h"
+#include "internal.h"
 #include "util/cutils.h"
 #include "unicode/libunicode.h"
 #include "intl_private.h"
@@ -259,7 +259,7 @@ static JSValue js_collator_constructor(JSContext *ctx,
                 }
                 if (!valid) {
                     JS_FreeCString(ctx, str);
-                    JS_ThrowRangeError(ctx, "invalid collation option");
+                    ctx->ThrowRangeError("invalid collation option");
                     goto fail;
                 }
                 if (is_collation_supported(str, s->locale)) {
@@ -313,7 +313,7 @@ static JSValue js_collator_constructor(JSContext *ctx,
                 }
                 JS_FreeCString(ctx, str);
                 if (idx < 0) {
-                    JS_ThrowRangeError(ctx, "invalid caseFirst option");
+                    ctx->ThrowRangeError("invalid caseFirst option");
                     goto fail;
                 }
                 s->caseFirst = idx;

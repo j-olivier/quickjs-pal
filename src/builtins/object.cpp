@@ -19,7 +19,7 @@ JSValue JS_ToObject(JSContext *ctx, JSValueConst val)
     default:
     case JS_TAG_NULL:
     case JS_TAG_UNDEFINED:
-        return JS_ThrowTypeError(ctx, "cannot convert to object");
+        return ctx->ThrowTypeError("cannot convert to object");
     case JS_TAG_OBJECT:
     case JS_TAG_EXCEPTION:
         return JS_DupValue(ctx, val);
@@ -74,7 +74,7 @@ int js_obj_to_desc(JSContext *ctx, JSPropertyDescriptor *d,
     int present, flags;
 
     if (!JS_IsObject(desc)) {
-        JS_ThrowTypeErrorNotAnObject(ctx);
+        ctx->ThrowTypeErrorNotAnObject();
         return -1;
     }
     flags = 0;
@@ -117,7 +117,7 @@ int js_obj_to_desc(JSContext *ctx, JSPropertyDescriptor *d,
     if (present) {
         flags |= JS_PROP_HAS_GET;
         if (!(JS_IsUndefined(getter) || JS_IsFunction(ctx, getter))) {
-            JS_ThrowTypeError(ctx, "invalid getter");
+            ctx->ThrowTypeError("invalid getter");
             goto fail;
         }
     }
@@ -127,13 +127,13 @@ int js_obj_to_desc(JSContext *ctx, JSPropertyDescriptor *d,
     if (present) {
         flags |= JS_PROP_HAS_SET;
         if (!(JS_IsUndefined(setter) || JS_IsFunction(ctx, setter))) {
-            JS_ThrowTypeError(ctx, "invalid setter");
+            ctx->ThrowTypeError("invalid setter");
             goto fail;
         }
     }
     if ((flags & (JS_PROP_HAS_SET | JS_PROP_HAS_GET)) &&
         (flags & (JS_PROP_HAS_VALUE | JS_PROP_HAS_WRITABLE))) {
-        JS_ThrowTypeError(ctx, "cannot have setter/getter and value or writable");
+        ctx->ThrowTypeError("cannot have setter/getter and value or writable");
         goto fail;
     }
     d->flags = flags;
@@ -175,7 +175,7 @@ static __exception int JS_ObjectDefineProperties(JSContext *ctx,
     int ret = -1;
 
     if (!JS_IsObject(obj)) {
-        JS_ThrowTypeErrorNotAnObject(ctx);
+        ctx->ThrowTypeErrorNotAnObject();
         return -1;
     }
     props = JS_ToObject(ctx, properties);
@@ -184,7 +184,7 @@ static __exception int JS_ObjectDefineProperties(JSContext *ctx,
     p = JS_VALUE_GET_OBJ(props);
     if (JS_GetOwnPropertyNamesInternal(ctx, &atoms, &len, p, JS_GPN_STRING_MASK | JS_GPN_SYMBOL_MASK) < 0)
         goto exception;
-    descs = (JSValue *)ctx->malloc_array(len, sizeof(descs[0]));
+    descs = (JSValue *)ctx->MallocArray(len, sizeof(descs[0]));
     if (!descs)
         goto exception;
     for(i = 0; i < len; i++)
@@ -222,7 +222,7 @@ exception:
     if (descs) {
         for(i = 0; i < len; i++)
             JS_FreeValue(ctx, descs[i]);
-        ctx->free(descs);
+        ctx->Free(descs);
     }
     JS_FreePropertyEnum(ctx, atoms, len);
     JS_FreeValue(ctx, props);
@@ -260,7 +260,7 @@ static JSValue js_object_create(JSContext *ctx, JSValueConst this_val,
 
     proto = argv[0];
     if (!JS_IsObject(proto) && !JS_IsNull(proto))
-        return JS_ThrowTypeError(ctx, "not a prototype");
+        return ctx->ThrowTypeError("not a prototype");
     obj = JS_NewObjectProto(ctx, proto);
     if (JS_IsException(obj))
         return JS_EXCEPTION;
@@ -285,7 +285,7 @@ JSValue js_object_getPrototypeOf(JSContext *ctx, JSValueConst this_val,
            accepted */
         if (magic || val.tag() == JS_TAG_NULL ||
             val.tag() == JS_TAG_UNDEFINED)
-            return JS_ThrowTypeErrorNotAnObject(ctx);
+            return ctx->ThrowTypeErrorNotAnObject();
     }
     return JS_GetPrototype(ctx, val);
 }
@@ -313,7 +313,7 @@ JSValue js_object_defineProperty(JSContext *ctx, JSValueConst this_val,
     desc = argv[2];
 
     if (obj.tag() != JS_TAG_OBJECT)
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
     atom = JS_ValueToAtom(ctx, prop);
     if (unlikely(atom == JS_ATOM_NULL))
         return JS_EXCEPTION;
@@ -402,7 +402,7 @@ JSValue js_object_getOwnPropertyDescriptor(JSContext *ctx, JSValueConst this_val
     if (magic) {
         /* Reflect.getOwnPropertyDescriptor case */
         if (argv[0].tag() != JS_TAG_OBJECT)
-            return JS_ThrowTypeErrorNotAnObject(ctx);
+            return ctx->ThrowTypeErrorNotAnObject();
         obj = JS_DupValue(ctx, argv[0]);
     } else {
         obj = JS_ToObject(ctx, argv[0]);
@@ -614,7 +614,7 @@ JSValue js_object_isExtensible(JSContext *ctx, JSValueConst this_val,
     obj = argv[0];
     if (obj.tag() != JS_TAG_OBJECT) {
         if (reflect)
-            return JS_ThrowTypeErrorNotAnObject(ctx);
+            return ctx->ThrowTypeErrorNotAnObject();
         else
             return JS_FALSE;
     }
@@ -634,7 +634,7 @@ JSValue js_object_preventExtensions(JSContext *ctx, JSValueConst this_val,
     obj = argv[0];
     if (obj.tag() != JS_TAG_OBJECT) {
         if (reflect)
-            return JS_ThrowTypeErrorNotAnObject(ctx);
+            return ctx->ThrowTypeErrorNotAnObject();
         else
             return JS_DupValue(ctx, obj);
     }
@@ -645,7 +645,7 @@ JSValue js_object_preventExtensions(JSContext *ctx, JSValueConst this_val,
         return JS_NewBool(ctx, ret);
     } else {
         if (!ret)
-            return JS_ThrowTypeError(ctx, "proxy preventExtensions handler returned false");
+            return ctx->ThrowTypeError("proxy preventExtensions handler returned false");
         return JS_DupValue(ctx, obj);
     }
 }
@@ -805,7 +805,7 @@ JSValue js_object_seal(JSContext *ctx, JSValueConst this_val,
     if (res < 0)
         return JS_EXCEPTION;
     if (!res) {
-        return JS_ThrowTypeError(ctx, "proxy preventExtensions handler returned false");
+        return ctx->ThrowTypeError("proxy preventExtensions handler returned false");
     }
 
     p = JS_VALUE_GET_OBJ(obj);
@@ -921,7 +921,7 @@ static JSValue js_object_fromEntries(JSContext *ctx, JSValueConst this_val,
         key = JS_UNDEFINED;
         value = JS_UNDEFINED;
         if (!JS_IsObject(item)) {
-            JS_ThrowTypeErrorNotAnObject(ctx);
+            ctx->ThrowTypeErrorNotAnObject();
             goto fail1;
         }
         key = JS_GetPropertyUint32(ctx, item, 0);
@@ -966,7 +966,7 @@ JSValue JS_SpeciesConstructor(JSContext *ctx, JSValueConst obj,
     JSValue ctor, species;
 
     if (!JS_IsObject(obj))
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
     ctor = JS_GetProperty(ctx, obj, JS_ATOM_constructor);
     if (JS_IsException(ctor))
         return ctor;
@@ -974,7 +974,7 @@ JSValue JS_SpeciesConstructor(JSContext *ctx, JSValueConst obj,
         return JS_DupValue(ctx, defaultConstructor);
     if (!JS_IsObject(ctor)) {
         JS_FreeValue(ctx, ctor);
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
     }
     species = JS_GetProperty(ctx, ctor, JS_ATOM_Symbol_species);
     JS_FreeValue(ctx, ctor);
@@ -983,7 +983,7 @@ JSValue JS_SpeciesConstructor(JSContext *ctx, JSValueConst obj,
     if (JS_IsUndefined(species) || JS_IsNull(species))
         return JS_DupValue(ctx, defaultConstructor);
     if (!JS_IsConstructor(ctx, species)) {
-        JS_ThrowTypeErrorNotAConstructor(ctx, species);
+        ctx->ThrowTypeErrorNotAConstructor(species);
         JS_FreeValue(ctx, species);
         return JS_EXCEPTION;
     }
@@ -1006,7 +1006,7 @@ static JSValue js_object_set___proto__(JSContext *ctx, JSValueConst this_val,
                                        JSValueConst proto)
 {
     if (JS_IsUndefined(this_val) || JS_IsNull(this_val))
-        return JS_ThrowTypeErrorNotAnObject(ctx);
+        return ctx->ThrowTypeErrorNotAnObject();
     if (!JS_IsObject(proto) && !JS_IsNull(proto))
         return JS_UNDEFINED;
     if (JS_SetPrototypeInternal(ctx, this_val, proto, TRUE) < 0)

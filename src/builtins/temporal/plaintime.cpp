@@ -5,7 +5,7 @@
 #include <string.h>
 #include <math.h>
 
-#include "quickjs.h"
+#include "internal.h"
 #include "util/cutils.h"
 #include "temporal_private.h"
 
@@ -59,11 +59,11 @@ static int pt_to_integer_with_truncation(JSContext *ctx, JSValueConst val, int *
     if (JS_ToFloat64(ctx, &d, val))
         return -1;
     if (!isfinite(d)) {
-        JS_ThrowRangeError(ctx, "value must be an integer");
+        ctx->ThrowRangeError("value must be an integer");
         return -1;
     }
     if (d < INT32_MIN || d > INT32_MAX) {
-        JS_ThrowRangeError(ctx, "value out of range");
+        ctx->ThrowRangeError("value out of range");
         return -1;
     }
     *pres = (int)(d < 0 ? ceil(d) : floor(d));
@@ -107,7 +107,7 @@ static JSValue js_plaintime_constructor(JSContext *ctx, JSValueConst new_target,
     if (argc > 5 && pt_to_integer_with_truncation(ctx, argv[5], &t.nanosecond) < 0)
         return JS_EXCEPTION;
     if (!pt_is_valid_time(t.hour, t.minute, t.second, t.millisecond, t.microsecond, t.nanosecond))
-        return JS_ThrowRangeError(ctx, "invalid PlainTime");
+        return ctx->ThrowRangeError("invalid PlainTime");
     return js_create_plaintime2(ctx, new_target, &t);
 }
 
@@ -183,7 +183,7 @@ static JSValue js_plaintime_toString(JSContext *ctx, JSValueConst this_val,
 
     if (argc >= 1 && !JS_IsUndefined(argv[0])) {
         if (!JS_IsObject(argv[0]))
-            return JS_ThrowTypeError(ctx, "options must be an object");
+            return ctx->ThrowTypeError("options must be an object");
 
         /* Step 1: Read fractionalSecondDigits */
         {
@@ -216,7 +216,7 @@ static JSValue js_plaintime_toString(JSContext *ctx, JSValueConst this_val,
 
     /* Validation */
     if (has_smallestUnit && (smallestUnit == TI_UNIT_INVALID || smallestUnit < TI_UNIT_MINUTE || smallestUnit > TI_UNIT_NANOSECOND))
-        return JS_ThrowRangeError(ctx, "invalid smallestUnit");
+        return ctx->ThrowRangeError("invalid smallestUnit");
 
     /* Determine precision: smallestUnit overrides fractionalSecondDigits */
     if (has_smallestUnit && smallestUnit >= TI_UNIT_MINUTE && smallestUnit <= TI_UNIT_NANOSECOND) {
@@ -335,7 +335,7 @@ static JSValue js_plaintime_valueOf(JSContext *ctx, JSValueConst this_val,
     (void)argc;
     (void)argv;
     (void)this_val;
-    return JS_ThrowTypeError(ctx, "cannot compare Temporal.PlainTime with < or >");
+    return ctx->ThrowTypeError("cannot compare Temporal.PlainTime with < or >");
 }
 
 /* Temporal.PlainTime.compare */
@@ -360,7 +360,7 @@ static JSValue js_plaintime_compare(JSContext *ctx, JSValueConst this_val,
     if (!s1 || !s2) {
         JS_FreeValue(ctx, a);
         JS_FreeValue(ctx, b);
-        return JS_ThrowTypeError(ctx, "compare arguments must be PlainTime objects");
+        return ctx->ThrowTypeError("compare arguments must be PlainTime objects");
     }
     if (s1->hour != s2->hour) {
         cmp = s1->hour < s2->hour ? -1 : 1;
@@ -430,9 +430,9 @@ static JSValue js_plaintime_add_subtract(JSContext *ctx, JSValueConst this_val,
     if (js_to_temporal_duration(ctx, argv[0], &d) < 0)
         return JS_EXCEPTION;
     if (duration_has_mixed_signs(&d))
-        return JS_ThrowRangeError(ctx, "mixed signs in duration fields");
+        return ctx->ThrowRangeError("mixed signs in duration fields");
     if (duration_is_out_of_range(&d))
-        return JS_ThrowRangeError(ctx, "duration out of range");
+        return ctx->ThrowRangeError("duration out of range");
     {
         js_int128_t total = (js_int128_t)pt_to_nanoseconds(s) +
             sign * ti_duration_time_fields_to_ns(&d);
@@ -470,7 +470,7 @@ static JSValue js_plaintime_round(JSContext *ctx, JSValueConst this_val,
         JS_SetPropertyStr(ctx, options, "smallestUnit", JS_NewStringLen(ctx, str, len));
         JS_FreeCString(ctx, str);
     } else if (!JS_IsObject(argv[0])) {
-        return JS_ThrowTypeError(ctx, "round options must be an object or string");
+        return ctx->ThrowTypeError("round options must be an object or string");
     } else {
         options = JS_DupValue(ctx, argv[0]);
     }
@@ -488,7 +488,7 @@ static JSValue js_plaintime_round(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     }
     if (smallestUnit < TI_UNIT_HOUR || smallestUnit > TI_UNIT_NANOSECOND) {
-        JS_ThrowRangeError(ctx, "invalid smallestUnit");
+        ctx->ThrowRangeError("invalid smallestUnit");
         JS_FreeValue(ctx, options);
         return JS_EXCEPTION;
     }
@@ -505,7 +505,7 @@ static JSValue js_plaintime_round(JSContext *ctx, JSValueConst this_val,
         default:                  maximum = 0; break;
         }
         if (increment >= maximum || maximum % increment != 0) {
-            JS_ThrowRangeError(ctx, "roundingIncrement does not divide evenly into the unit");
+            ctx->ThrowRangeError("roundingIncrement does not divide evenly into the unit");
             goto round_fail;
         }
     }
@@ -633,7 +633,7 @@ static JSValue js_plaintime_difference(JSContext *ctx, JSValueConst this_val,
     if (argc >= 2 && !JS_IsUndefined(argv[1])) {
         if (!JS_IsObject(argv[1])) {
             JS_FreeValue(ctx, other_val);
-            return JS_ThrowTypeError(ctx, "options must be an object");
+            return ctx->ThrowTypeError("options must be an object");
         }
         options = JS_DupValue(ctx, argv[1]);
 
@@ -648,11 +648,11 @@ static JSValue js_plaintime_difference(JSContext *ctx, JSValueConst this_val,
 
         /* Validate unit restrictions */
         if (largestUnit != TI_UNIT_INVALID && largestUnit != TI_UNIT_AUTO && largestUnit < TI_UNIT_HOUR) {
-            JS_ThrowRangeError(ctx, "invalid largestUnit");
+            ctx->ThrowRangeError("invalid largestUnit");
             goto fail;
         }
         if (smallestUnit != TI_UNIT_INVALID && smallestUnit < TI_UNIT_HOUR) {
-            JS_ThrowRangeError(ctx, "invalid smallestUnit");
+            ctx->ThrowRangeError("invalid smallestUnit");
             goto fail;
         }
         /* Validate roundingIncrement against per-unit maximum (inclusive = false) */
@@ -669,7 +669,7 @@ static JSValue js_plaintime_difference(JSContext *ctx, JSValueConst this_val,
             default:                  maximum = 0; break;
             }
             if (increment >= maximum || maximum % increment != 0) {
-                JS_ThrowRangeError(ctx, "roundingIncrement does not divide evenly into the unit");
+                ctx->ThrowRangeError("roundingIncrement does not divide evenly into the unit");
                 goto fail;
             }
         }
@@ -678,7 +678,7 @@ static JSValue js_plaintime_difference(JSContext *ctx, JSValueConst this_val,
             TIUnit eff_lu = (largestUnit == TI_UNIT_INVALID || largestUnit == TI_UNIT_AUTO) ? TI_UNIT_HOUR : largestUnit;
             TIUnit eff_su = (smallestUnit == TI_UNIT_INVALID) ? TI_UNIT_NANOSECOND : smallestUnit;
             if (eff_lu > eff_su) {
-                JS_ThrowRangeError(ctx, "largestUnit must be larger than smallestUnit");
+                ctx->ThrowRangeError("largestUnit must be larger than smallestUnit");
                 goto fail;
             }
         }
@@ -772,12 +772,12 @@ JSValue js_plaintime_from(JSContext *ctx, JSValueConst this_val,
             if (argc >= 2) {
                 if (JS_IsNull(argv[1])) {
                     JS_FreeValue(ctx, result);
-                    return JS_ThrowTypeError(ctx, "options must be an object");
+                    return ctx->ThrowTypeError("options must be an object");
                 }
                 if (!JS_IsUndefined(argv[1])) {
                     if (!JS_IsObject(argv[1])) {
                         JS_FreeValue(ctx, result);
-                        return JS_ThrowTypeError(ctx, "options must be an object");
+                        return ctx->ThrowTypeError("options must be an object");
                     }
                     {
                         int oc = 1;
@@ -799,7 +799,7 @@ JSValue js_plaintime_from(JSContext *ctx, JSValueConst this_val,
                                             0, 0, &fields, CAL_ISO8601) < 0)
                 return JS_EXCEPTION;
             if (!fields.present_mask)
-                return JS_ThrowTypeError(ctx, "invalid PlainTime");
+                return ctx->ThrowTypeError("invalid PlainTime");
             if (fields.present_mask & TI_FIELD_HOUR) t.hour = fields.hour;
             if (fields.present_mask & TI_FIELD_MINUTE) t.minute = fields.minute;
             if (fields.present_mask & TI_FIELD_SECOND) t.second = fields.second;
@@ -812,10 +812,10 @@ JSValue js_plaintime_from(JSContext *ctx, JSValueConst this_val,
             int overflow_reject = 0;
             if (argc >= 2) {
                 if (JS_IsNull(argv[1]))
-                    return JS_ThrowTypeError(ctx, "options must be an object");
+                    return ctx->ThrowTypeError("options must be an object");
                 if (!JS_IsUndefined(argv[1])) {
                     if (!JS_IsObject(argv[1]))
-                        return JS_ThrowTypeError(ctx, "options must be an object");
+                        return ctx->ThrowTypeError("options must be an object");
                     {
                         int oc = 1;
                         if (ti_get_overflow_option(ctx, argv[1], &oc) < 0)
@@ -828,7 +828,7 @@ JSValue js_plaintime_from(JSContext *ctx, JSValueConst this_val,
             /* Handle leap second: second 60 is normalized to 59 with constrain, rejected with reject */
             if (t.second == 60) {
                 if (overflow_reject)
-                    return JS_ThrowRangeError(ctx, "invalid PlainTime");
+                    return ctx->ThrowRangeError("invalid PlainTime");
                 t.second = 59;
             }
             if (!overflow_reject) {
@@ -847,7 +847,7 @@ JSValue js_plaintime_from(JSContext *ctx, JSValueConst this_val,
             }
         }
         if (!pt_is_valid_time(t.hour, t.minute, t.second, t.millisecond, t.microsecond, t.nanosecond))
-            return JS_ThrowRangeError(ctx, "invalid PlainTime");
+            return ctx->ThrowRangeError("invalid PlainTime");
         return js_create_plaintime(ctx, &t);
     }
     if (JS_IsString(val)) {
@@ -857,18 +857,18 @@ JSValue js_plaintime_from(JSContext *ctx, JSValueConst this_val,
             return JS_EXCEPTION;
         if (ti_parse_iso_datetime_string(ctx, str, &r, TI_PARSE_PLAIN_TIME) < 0) {
             JS_FreeCString(ctx, str);
-            return JS_ThrowRangeError(ctx, "invalid PlainTime string");
+            return ctx->ThrowRangeError("invalid PlainTime string");
         }
         JS_FreeCString(ctx, str);
         if (r.second == 60) r.second = 59;
         if (!pt_is_valid_time(r.hour, r.minute, r.second, r.millisecond, r.microsecond, r.nanosecond))
-            return JS_ThrowRangeError(ctx, "invalid PlainTime");
+            return ctx->ThrowRangeError("invalid PlainTime");
         if (argc >= 2) {
             if (JS_IsNull(argv[1]))
-                return JS_ThrowTypeError(ctx, "options must be an object");
+                return ctx->ThrowTypeError("options must be an object");
             if (!JS_IsUndefined(argv[1])) {
                 if (!JS_IsObject(argv[1]))
-                    return JS_ThrowTypeError(ctx, "options must be an object");
+                    return ctx->ThrowTypeError("options must be an object");
                 {
                     int oc = 1;
                     if (ti_get_overflow_option(ctx, argv[1], &oc) < 0)
@@ -884,7 +884,7 @@ JSValue js_plaintime_from(JSContext *ctx, JSValueConst this_val,
         t.nanosecond = r.nanosecond;
         return js_create_plaintime(ctx, &t);
     }
-    return JS_ThrowTypeError(ctx, "unsupported argument type for Temporal.PlainTime.from");
+    return ctx->ThrowTypeError("unsupported argument type for Temporal.PlainTime.from");
 }
 
 /* Temporal.PlainTime.prototype.with */
@@ -916,7 +916,7 @@ static JSValue js_plaintime_with(JSContext *ctx, JSValueConst this_val,
     /* Read and validate overflow option */
     if (argc >= 2 && !JS_IsUndefined(argv[1])) {
         if (!JS_IsObject(argv[1]))
-            return JS_ThrowTypeError(ctx, "options must be an object");
+            return ctx->ThrowTypeError("options must be an object");
         {
             int oc = 1;
             if (ti_get_overflow_option(ctx, argv[1], &oc) < 0)
@@ -928,12 +928,12 @@ static JSValue js_plaintime_with(JSContext *ctx, JSValueConst this_val,
     /* Handle leap second */
     if (t.second == 60) {
         if (overflow_reject)
-            return JS_ThrowRangeError(ctx, "invalid PlainTime");
+            return ctx->ThrowRangeError("invalid PlainTime");
         t.second = 59;
     }
     if (overflow_reject) {
         if (!pt_is_valid_time(t.hour, t.minute, t.second, t.millisecond, t.microsecond, t.nanosecond))
-            return JS_ThrowRangeError(ctx, "invalid PlainTime");
+            return ctx->ThrowRangeError("invalid PlainTime");
     } else {
         /* constrain */
         if (t.hour < 0) t.hour = 0;

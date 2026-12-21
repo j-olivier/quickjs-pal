@@ -513,7 +513,7 @@ static int js_parse_error_v(JSParseState *s, const uint8_t *ptr, const char *fmt
     JSContext *ctx = s->ctx;
     int line_num, col_num;
     line_num = get_line_col(&col_num, s->buf_start, ptr - s->buf_start);
-    JS_ThrowError2(ctx, JS_SYNTAX_ERROR, fmt, ap, FALSE);
+    ctx->ThrowError2(JS_SYNTAX_ERROR, fmt, ap, FALSE);
     build_backtrace(ctx, ctx->rt->current_exception, s->filename,
                     line_num + 1, col_num + 1, 0);
     return -1;
@@ -896,12 +896,12 @@ static __exception int ident_realloc(JSContext *ctx, char **pbuf, size_t *psize,
     else
         new_size = size + (size >> 1);
     if (buf == static_buf) {
-        new_buf = (char *)ctx->malloc(new_size);
+        new_buf = (char *)ctx->Malloc(new_size);
         if (!new_buf)
             return -1;
         memcpy(new_buf, buf, size);
     } else {
-        new_buf = (char *)ctx->realloc(buf, new_size);
+        new_buf = (char *)ctx->Realloc(buf, new_size);
         if (!new_buf)
             return -1;
     }
@@ -1007,7 +1007,7 @@ static JSAtom parse_ident(JSParseState *s, const uint8_t **pp,
     atom = JS_NewAtomLen(s->ctx, buf, ident_pos);
  done:
     if (unlikely(buf != ident_buf))
-        s->ctx->free(buf);
+        s->ctx->Free(buf);
     *pp = p;
     return atom;
 }
@@ -1484,7 +1484,7 @@ static JSAtom json_parse_ident(JSParseState *s, const uint8_t **pp, int c)
     atom = JS_NewAtomLen(s->ctx, buf, ident_pos);
  done:
     if (unlikely(buf != ident_buf))
-        s->ctx->free(buf);
+        s->ctx->Free(buf);
     *pp = p;
     return atom;
 }

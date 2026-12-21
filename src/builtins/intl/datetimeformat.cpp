@@ -8,7 +8,7 @@
 #include <math.h>
 #include <time.h>
 
-#include "quickjs.h"
+#include "internal.h"
 #include "util/cutils.h"
 #include "../temporal/temporal_private.h"
 #include "intl_private.h"
@@ -697,17 +697,17 @@ static int dtf_check_temporal_overlap(JSContext *ctx, JSDateTimeFormatData *s,
         return 0;
     /* ZonedDateTime is not supported directly by DateTimeFormat */
     if (p_zdt) {
-        JS_ThrowTypeError(ctx, "format() does not support Temporal.ZonedDateTime");
+        ctx->ThrowTypeError("format() does not support Temporal.ZonedDateTime");
         return -1;
     }
     /* Style branch: dateStyle/timeStyle */
     if (s->dateStyle != DTF_STYLE_UNSET || s->timeStyle != DTF_STYLE_UNSET) {
         if (p_pt && s->timeStyle == DTF_STYLE_UNSET) {
-            JS_ThrowTypeError(ctx, "no overlap between dateTimeFormat options and Temporal object fields");
+            ctx->ThrowTypeError("no overlap between dateTimeFormat options and Temporal object fields");
             return -1;
         }
         if ((p_pd || p_pym || p_pmd) && s->dateStyle == DTF_STYLE_UNSET) {
-            JS_ThrowTypeError(ctx, "no overlap between dateTimeFormat options and Temporal object fields");
+            ctx->ThrowTypeError("no overlap between dateTimeFormat options and Temporal object fields");
             return -1;
         }
         return 0;
@@ -745,7 +745,7 @@ static int dtf_check_temporal_overlap(JSContext *ctx, JSDateTimeFormatData *s,
             required_present = 1; /* always has overlap since any_present field is required */
         }
         if (!required_present && any_present) {
-            JS_ThrowTypeError(ctx, "no overlap between dateTimeFormat options and Temporal object fields");
+            ctx->ThrowTypeError("no overlap between dateTimeFormat options and Temporal object fields");
             return -1;
         }
     }
@@ -813,7 +813,7 @@ static int dtf_to_datetimeformattable(JSContext *ctx, JSValueConst arg, double *
     *is_temporal = FALSE;
     *needs_clip = FALSE;
     if (JS_IsUndefined(arg)) {
-        JS_ThrowTypeError(ctx, "date argument is undefined");
+        ctx->ThrowTypeError("date argument is undefined");
         return -1;
     }
     if (JS_IsObject(arg)) {
@@ -2189,7 +2189,7 @@ static JSValue js_datetimeformat_unwrap(JSContext *ctx, JSValueConst this_val)
     int is_instance;
 
     if (!JS_IsObject(this_val))
-        return JS_ThrowTypeError(ctx, "DateTimeFormat object expected");
+        return ctx->ThrowTypeError("DateTimeFormat object expected");
 
     s = (JSDateTimeFormatData*)JS_GetOpaque(this_val, js_datetimeformat_class_id);
     if (s)
@@ -2202,7 +2202,7 @@ static JSValue js_datetimeformat_unwrap(JSContext *ctx, JSValueConst this_val)
     if (is_instance < 0)
         return JS_EXCEPTION;
     if (!is_instance)
-        return JS_ThrowTypeError(ctx, "DateTimeFormat object expected");
+        return ctx->ThrowTypeError("DateTimeFormat object expected");
 
     /* Return the fallback symbol value */
     sym = JS_GetContextValue(ctx, JS_INTL_FALLBACK_SYMBOL);
@@ -2382,7 +2382,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
                 if (!str)
                     goto fail;
                 if (!is_valid_locale_type(str)) {
-                    JS_ThrowRangeError(ctx, "invalid calendar option");
+                    ctx->ThrowRangeError("invalid calendar option");
                     JS_FreeCString(ctx, str);
                     goto fail;
                 }
@@ -2423,7 +2423,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
                 if (!str)
                     goto fail;
                 if (!is_valid_locale_type(str)) {
-                    JS_ThrowRangeError(ctx, "invalid numberingSystem option");
+                    ctx->ThrowRangeError("invalid numberingSystem option");
                     JS_FreeCString(ctx, str);
                     goto fail;
                 }
@@ -2495,7 +2495,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
                 if (!str)
                     goto fail;
                 if (strlen(str) != slen || !is_valid_time_zone(str)) {
-                    JS_ThrowRangeError(ctx, "invalid timeZone option");
+                    ctx->ThrowRangeError("invalid timeZone option");
                     JS_FreeCString(ctx, str);
                     goto fail;
                 }
@@ -2613,7 +2613,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
                     int is_undef = JS_IsUndefined(v);
                     JS_FreeValue(ctx, v);
                     if (!is_undef) {
-                        JS_ThrowTypeError(ctx, "conflicting formatting option");
+                        ctx->ThrowTypeError("conflicting formatting option");
                         goto fail;
                     }
                 }
@@ -2859,7 +2859,7 @@ static int datetimeformat_validate_date(JSContext *ctx, JSValueConst arg, double
         *is_plain = 0;
 
     if (JS_IsUndefined(arg)) {
-        JS_ThrowTypeError(ctx, "date argument is undefined");
+        ctx->ThrowTypeError("date argument is undefined");
         return -1;
     }
 
@@ -2929,7 +2929,7 @@ static int datetimeformat_validate_date(JSContext *ctx, JSValueConst arg, double
 do_clip:
     *pd = time_clip(*pd);
     if (isnan(*pd)) {
-        JS_ThrowRangeError(ctx, "Invalid time value");
+        ctx->ThrowRangeError("Invalid time value");
         return -1;
     }
     return 0;
@@ -2945,7 +2945,7 @@ static JSValue js_datetimeformat_bound_format(JSContext *ctx, JSValueConst this_
     int is_plain = 0;
 
     if (!s)
-        return JS_ThrowTypeError(ctx, "DateTimeFormat object expected");
+        return ctx->ThrowTypeError("DateTimeFormat object expected");
 
     if (argc == 0 || JS_IsUndefined(argv[0])) {
         d = time_clip((double)datetime_now(ctx));
@@ -3113,7 +3113,7 @@ static JSValue js_datetimeformat_formatRange(JSContext *ctx, JSValueConst this_v
     }
     if (JS_IsUndefined(argv[0]) || JS_IsUndefined(argv[1])) {
         JS_FreeValue(ctx, unwrapped);
-        return JS_ThrowTypeError(ctx, "date argument is undefined");
+        return ctx->ThrowTypeError("date argument is undefined");
     }
     {
         BOOL t0, t1, c0, c1;
@@ -3127,14 +3127,14 @@ static JSValue js_datetimeformat_formatRange(JSContext *ctx, JSValueConst this_v
         }
         if (t0 != t1 || (t0 && !dtf_same_temporal_type(ctx, argv[0], argv[1]))) {
             JS_FreeValue(ctx, unwrapped);
-            return JS_ThrowTypeError(ctx, "cannot format range between different types");
+            return ctx->ThrowTypeError("cannot format range between different types");
         }
         if (t0) {
             int cal0 = dtf_get_temporal_calendar(ctx, argv[0]);
             int cal1 = dtf_get_temporal_calendar(ctx, argv[1]);
             if (cal0 != cal1) {
                 JS_FreeValue(ctx, unwrapped);
-                return JS_ThrowRangeError(ctx, "cannot format range between different calendars");
+                return ctx->ThrowRangeError("cannot format range between different calendars");
             }
             if (dtf_check_temporal_overlap(ctx, s, argv[0]) < 0) {
                 JS_FreeValue(ctx, unwrapped);
@@ -3159,7 +3159,7 @@ static JSValue js_datetimeformat_formatRange(JSContext *ctx, JSValueConst this_v
             x = time_clip(x);
             if (isnan(x)) {
                 JS_FreeValue(ctx, unwrapped);
-                JS_ThrowRangeError(ctx, "Invalid time value");
+                ctx->ThrowRangeError("Invalid time value");
                 return JS_EXCEPTION;
             }
         }
@@ -3167,7 +3167,7 @@ static JSValue js_datetimeformat_formatRange(JSContext *ctx, JSValueConst this_v
             y = time_clip(y);
             if (isnan(y)) {
                 JS_FreeValue(ctx, unwrapped);
-                JS_ThrowRangeError(ctx, "Invalid time value");
+                ctx->ThrowRangeError("Invalid time value");
                 return JS_EXCEPTION;
             }
         }
@@ -3399,7 +3399,7 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
     }
     if (JS_IsUndefined(argv[0]) || JS_IsUndefined(argv[1])) {
         JS_FreeValue(ctx, unwrapped);
-        return JS_ThrowTypeError(ctx, "date argument is undefined");
+        return ctx->ThrowTypeError("date argument is undefined");
     }
     {
         BOOL t0, t1, c0, c1;
@@ -3413,14 +3413,14 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
         }
         if (t0 != t1 || (t0 && !dtf_same_temporal_type(ctx, argv[0], argv[1]))) {
             JS_FreeValue(ctx, unwrapped);
-            return JS_ThrowTypeError(ctx, "cannot format range between different types");
+            return ctx->ThrowTypeError("cannot format range between different types");
         }
         if (t0) {
             int cal0 = dtf_get_temporal_calendar(ctx, argv[0]);
             int cal1 = dtf_get_temporal_calendar(ctx, argv[1]);
             if (cal0 != cal1) {
                 JS_FreeValue(ctx, unwrapped);
-                return JS_ThrowRangeError(ctx, "cannot format range between different calendars");
+                return ctx->ThrowRangeError("cannot format range between different calendars");
             }
             if (dtf_check_temporal_overlap(ctx, s, argv[0]) < 0) {
                 JS_FreeValue(ctx, unwrapped);
@@ -3445,7 +3445,7 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
             x = time_clip(x);
             if (isnan(x)) {
                 JS_FreeValue(ctx, unwrapped);
-                JS_ThrowRangeError(ctx, "Invalid time value");
+                ctx->ThrowRangeError("Invalid time value");
                 return JS_EXCEPTION;
             }
         }
@@ -3453,7 +3453,7 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
             y = time_clip(y);
             if (isnan(y)) {
                 JS_FreeValue(ctx, unwrapped);
-                JS_ThrowRangeError(ctx, "Invalid time value");
+                ctx->ThrowRangeError("Invalid time value");
                 return JS_EXCEPTION;
             }
         }
@@ -3923,7 +3923,7 @@ JSValue js_datetimeformat_format_date(JSContext *ctx, JSValueConst date_val,
 
     ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_DATETIMEFORMAT);
     if (JS_IsUndefined(ctor))
-        return JS_ThrowTypeError(ctx, "DateTimeFormat not available");
+        return ctx->ThrowTypeError("DateTimeFormat not available");
 
     obj = js_datetimeformat_constructor(ctx, ctor, ctor, argc, argv, JS_CALL_FLAG_CONSTRUCTOR);
     JS_FreeValue(ctx, ctor);

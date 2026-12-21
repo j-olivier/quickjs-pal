@@ -15,7 +15,7 @@ int check_function(JSContext *ctx, JSValueConst obj)
 {
     if (likely(JS_IsFunction(ctx, obj)))
         return 0;
-    JS_ThrowTypeError(ctx, "not a function");
+    ctx->ThrowTypeError("not a function");
     return -1;
 }
 
@@ -41,7 +41,7 @@ static JSAtom find_atom(JSContext *ctx, const char *name)
             if (str->len == len && !memcmp(str->u.str8, name, len))
                 return JS_DupAtom(ctx, atom);
         }
-        JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "find_atom: symbol name not found");
+        ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "find_atom: symbol name not found");
         return JS_ATOM_NULL;
     } else {
         atom = JS_NewAtom(ctx, name);
@@ -87,7 +87,7 @@ static JSValue JS_InstantiateFunctionListItem2(JSContext *ctx, JSObject *p,
                                     e->u.prop_list.tab, e->u.prop_list.len);
         break;
     default:
-        return JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "JS_InstantiateFunctionListItem2: unhandled def_type");
+        return ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "JS_InstantiateFunctionListItem2: unhandled def_type");
     }
     return val;
 }
@@ -114,7 +114,7 @@ static int JS_InstantiateFunctionListItem(JSContext *ctx, JSValueConst obj,
                 val = JS_GetProperty(ctx, ctx->class_proto[JS_CLASS_ARRAY], atom1);
                 break;
             default:
-                JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "JS_InstantiateFunctionListItem: unhandled u.alias.base");
+                ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "JS_InstantiateFunctionListItem: unhandled u.alias.base");
                 val = JS_EXCEPTION;
                 break;
             }
@@ -198,7 +198,7 @@ static int JS_InstantiateFunctionListItem(JSContext *ctx, JSValueConst obj,
             return -1;
         return 0;
     default:
-        JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "JS_InstantiateFunctionListItem: unhandled def_type");
+        ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "JS_InstantiateFunctionListItem: unhandled def_type");
         return -1;
     }
     if (JS_DefinePropertyValue(ctx, obj, atom, val, prop_flags) < 0)
@@ -265,7 +265,7 @@ int JS_SetModuleExportList(JSContext *ctx, JSModuleDef *m,
                                         e->u.prop_list.tab, e->u.prop_list.len);
             break;
         default:
-            JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "JS_SetModuleExportList: unhandled def_type");
+            ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "JS_SetModuleExportList: unhandled def_type");
             return -1;
         }
         if (JS_SetModuleExport(ctx, m, e->name, val))

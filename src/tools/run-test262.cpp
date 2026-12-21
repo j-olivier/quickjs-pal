@@ -49,6 +49,8 @@
 #include "util/cutils.h"
 #include "util/list.h"
 #include "libc/libc.h"
+#define JS_HOST_BUILD
+#include "internal.h"
 #include "pal/overrides.h"
 #include "zip.h"
 
@@ -628,8 +630,8 @@ static void test262_dump_error(JSContext *ctx)
 {
     JSValue exception_val;
 
-    exception_val = JS_GetException(ctx);
-    if (JS_IsError(ctx, exception_val)) {
+    exception_val = ctx->GetException();
+    if (ctx->IsError(exception_val)) {
         JS_PrintValue(ctx, js_print_value_write, stderr, exception_val, NULL);
         fputc('\n', stderr);
     } else {
@@ -736,7 +738,7 @@ static JSValue js_agent_start(JSContext *ctx, JSValue this_val,
     pthread_attr_t attr;
 
     if (JS_GetContextOpaque(ctx) != NULL)
-        return JS_ThrowTypeError(ctx, "cannot be called inside an agent");
+        return ctx->ThrowTypeError("cannot be called inside an agent");
 
     script = JS_ToCString(ctx, argv[0]);
     if (!script)
@@ -799,7 +801,7 @@ static JSValue js_agent_leaving(JSContext *ctx, JSValue this_val,
 {
     Test262Agent *agent = (Test262Agent*)JS_GetContextOpaque(ctx);
     if (!agent)
-        return JS_ThrowTypeError(ctx, "must be called inside an agent");
+        return ctx->ThrowTypeError("must be called inside an agent");
     /* nothing to do */
     return JS_UNDEFINED;
 }
@@ -828,7 +830,7 @@ static JSValue js_agent_broadcast(JSContext *ctx, JSValue this_val,
     int32_t val;
 
     if (JS_GetContextOpaque(ctx) != NULL)
-        return JS_ThrowTypeError(ctx, "cannot be called inside an agent");
+        return ctx->ThrowTypeError("cannot be called inside an agent");
 
     buf = JS_GetArrayBuffer(ctx, &buf_size, sab);
     if (!buf)
@@ -863,9 +865,9 @@ static JSValue js_agent_receiveBroadcast(JSContext *ctx, JSValue this_val,
 {
     Test262Agent *agent = (Test262Agent*)JS_GetContextOpaque(ctx);
     if (!agent)
-        return JS_ThrowTypeError(ctx, "must be called inside an agent");
+        return ctx->ThrowTypeError("must be called inside an agent");
     if (!JS_IsFunction(ctx, argv[0]))
-        return JS_ThrowTypeError(ctx, "expecting function");
+        return ctx->ThrowTypeError("expecting function");
     JS_FreeValue(ctx, agent->broadcast_func);
     agent->broadcast_func = JS_DupValue(ctx, argv[0]);
     return JS_UNDEFINED;
@@ -993,7 +995,7 @@ static JSValue js_createRealm(JSContext *ctx, JSValue this_val,
 
     ctx1 = JS_NewContext(JS_GetRuntime(ctx));
     if (!ctx1)
-        return JS_ThrowOutOfMemory(ctx);
+        return ctx->ThrowOutOfMemory();
     ret = add_helpers1(ctx1);
     /* ctx1 has a refcount so it stays alive */
     JS_FreeContext(ctx1);
@@ -1118,7 +1120,7 @@ static JSModuleDef *js_module_loader_test(JSContext *ctx,
     else
         buf = js_load_file(ctx, &buf_len, module_name);
     if (!buf) {
-        JS_ThrowReferenceError(ctx, "could not load module filename '%s'",
+        ctx->ThrowReferenceError("could not load module filename '%s'",
                                module_name);
         return NULL;
     }
@@ -1138,7 +1140,7 @@ static JSModuleDef *js_module_loader_test(JSContext *ctx,
         val = JS_NewUint8ArrayCopy2(ctx, (uint8_t *)buf, buf_len, TRUE);
         break;
     default:
-        val = JS_ThrowInternalError(ctx, "unhandled import type");
+        val = ctx->ThrowInternalError("unhandled import type");
         break;
     }
 
@@ -1579,7 +1581,7 @@ static int eval_buf(JSContext *ctx, const char *buf, size_t buf_len,
                 if (is_async) {
                     /* test if the test called $DONE() once */
                     if (tls->async_done != 1) {
-                        res_val = JS_ThrowTypeError(ctx, "$DONE() not called");
+                        res_val = ctx->ThrowTypeError("$DONE() not called");
                     } else {
                         res_val = JS_UNDEFINED;
                     }
@@ -1589,9 +1591,9 @@ static int eval_buf(JSContext *ctx, const char *buf, size_t buf_len,
                     if (state == JS_PROMISE_FULFILLED)
                         res_val = JS_UNDEFINED;
                     else if (state == JS_PROMISE_REJECTED)
-                        res_val = JS_Throw(ctx, JS_PromiseResult(ctx, promise));
+                        res_val = ctx->Throw(JS_PromiseResult(ctx, promise));
                     else
-                        res_val = JS_ThrowTypeError(ctx, "promise is pending");
+                        res_val = ctx->ThrowTypeError("promise is pending");
                 }
                 break;
             }
@@ -1600,8 +1602,8 @@ static int eval_buf(JSContext *ctx, const char *buf, size_t buf_len,
     }
 
     if (JS_IsException(res_val)) {
-        exception_val = JS_GetException(ctx);
-        is_error = JS_IsError(ctx, exception_val);
+        exception_val = ctx->GetException();
+        is_error = ctx->IsError(exception_val);
         /* XXX: should get the filename and line number */
         if (outfile) {
             if (!is_error) {
@@ -2277,7 +2279,7 @@ int run_test262_harness_test(ThreadLocalStorage *tls,
         if (is_module) {
             JSPromiseStateEnum state = JS_PromiseState(ctx, promise);
             if (state == JS_PROMISE_REJECTED) {
-                JS_Throw(ctx, JS_PromiseResult(ctx, promise));
+                ctx->Throw(JS_PromiseResult(ctx, promise));
                 test262_dump_error(ctx);
                 ret_code = 1;
             }
