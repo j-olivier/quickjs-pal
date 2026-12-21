@@ -92,109 +92,109 @@
     </Lib>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="quickjs.cpp" />
-    <ClCompile Include="quickjs-pal.cpp" />
-    <ClCompile Include="dtoa.cpp" />
-    <ClCompile Include="libregexp.cpp" />
-    <ClCompile Include="libunicode.cpp" />
-    <ClCompile Include="cutils.cpp" />
+    <ClCompile Include="src\quickjs.cpp" />
+    <ClCompile Include="src\pal\pal.cpp" />
+    <ClCompile Include="src\util\dtoa.cpp" />
+    <ClCompile Include="src\regexp\libregexp.cpp" />
+    <ClCompile Include="src\unicode\libunicode.cpp" />
+    <ClCompile Include="src\util\cutils.cpp" />
   </ItemGroup>
   <ItemGroup Condition="'$(Platform)'=='x64'">
-    <ClCompile Include="intl\intl.cpp">
+    <ClCompile Include="src\builtins\intl\intl.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\locale.cpp">
+    <ClCompile Include="src\builtins\intl\locale.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\locale-data.cpp">
+    <ClCompile Include="src\builtins\intl\locale-data.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\numberformat.cpp">
+    <ClCompile Include="src\builtins\intl\numberformat.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\collator.cpp">
+    <ClCompile Include="src\builtins\intl\collator.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\datetimeformat.cpp">
+    <ClCompile Include="src\builtins\intl\datetimeformat.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\pluralrules.cpp">
+    <ClCompile Include="src\builtins\intl\pluralrules.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\listformat.cpp">
+    <ClCompile Include="src\builtins\intl\listformat.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\relativetimeformat.cpp">
+    <ClCompile Include="src\builtins\intl\relativetimeformat.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\displaynames.cpp">
+    <ClCompile Include="src\builtins\intl\displaynames.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\segmenter.cpp">
+    <ClCompile Include="src\builtins\intl\segmenter.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\durationformat.cpp">
+    <ClCompile Include="src\builtins\intl\durationformat.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\temporal.cpp">
+    <ClCompile Include="src\builtins\temporal\temporal.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\instant.cpp">
+    <ClCompile Include="src\builtins\temporal\instant.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\duration.cpp">
+    <ClCompile Include="src\builtins\temporal\duration.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\plaintime.cpp">
+    <ClCompile Include="src\builtins\temporal\plaintime.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\now.cpp">
+    <ClCompile Include="src\builtins\temporal\now.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\plaindate.cpp">
+    <ClCompile Include="src\builtins\temporal\plaindate.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\plaindatetime.cpp">
+    <ClCompile Include="src\builtins\temporal\plaindatetime.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\plainyearmonth.cpp">
+    <ClCompile Include="src\builtins\temporal\plainyearmonth.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\plainmonthday.cpp">
+    <ClCompile Include="src\builtins\temporal\plainmonthday.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\zoneddatetime.cpp">
+    <ClCompile Include="src\builtins\temporal\zoneddatetime.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\calendar.cpp">
+    <ClCompile Include="src\builtins\temporal\calendar.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\timezone.cpp">
+    <ClCompile Include="src\builtins\temporal\timezone.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\tzdata_generated.cpp">
+    <ClCompile Include="src\builtins\temporal\tzdata_generated.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
   </ItemGroup>
   <ItemGroup Condition="'$(Platform)'=='x64'">
-    <ClInclude Include="intl\intl_private.h" />
-    <ClInclude Include="temporal\calendar.h" />
-    <ClInclude Include="temporal\temporal_private.h" />
-    <ClInclude Include="temporal\timezone.h" />
+    <ClInclude Include="src\builtins\intl\intl_private.h" />
+    <ClInclude Include="src\builtins\temporal\calendar.h" />
+    <ClInclude Include="src\builtins\temporal\temporal_private.h" />
+    <ClInclude Include="src\builtins\temporal\timezone.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="quickjs-pal-overrides.h" />
-    <ClInclude Include="quickjs.h" />
-    <ClInclude Include="quickjs-atom.h" />
-    <ClInclude Include="quickjs-opcode.h" />
-    <ClInclude Include="quickjs-pal.h" />
-    <ClInclude Include="cutils.h" />
-    <ClInclude Include="dtoa.h" />
-    <ClInclude Include="libregexp.h" />
-    <ClInclude Include="libregexp-opcode.h" />
-    <ClInclude Include="libunicode.h" />
-    <ClInclude Include="libunicode-table.h" />
-    <ClInclude Include="list.h" />
+    <ClInclude Include="src\pal\overrides.h" />
+    <ClInclude Include="src\quickjs.h" />
+    <ClInclude Include="src\core\quickjs-atom.h" />
+    <ClInclude Include="src\vm\quickjs-opcode.h" />
+    <ClInclude Include="src\pal\pal.h" />
+    <ClInclude Include="src\util\cutils.h" />
+    <ClInclude Include="src\util\dtoa.h" />
+    <ClInclude Include="src\regexp\libregexp.h" />
+    <ClInclude Include="src\regexp\libregexp-opcode.h" />
+    <ClInclude Include="src\unicode\libunicode.h" />
+    <ClInclude Include="src\unicode\libunicode-table.h" />
+    <ClInclude Include="src\util\list.h" />
   </ItemGroup>
   <!-- Fragments included by quickjs.c (unity build): not compiled on their own. The files under builtins and debug above are compiled separately. -->
   <ItemGroup>

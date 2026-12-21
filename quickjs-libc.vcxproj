@@ -79,13 +79,13 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <ItemGroup>
-    <ClCompile Include="quickjs-libc.cpp" />
-    <ClCompile Include="quickjs-libc-pal.cpp" />
+    <ClCompile Include="src\libc\libc.cpp" />
+    <ClCompile Include="src\libc\libc-pal.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="quickjs-libc.h" />
-    <ClInclude Include="quickjs-libc-pal.h" />
-    <ClInclude Include="quickjs-libc-win32-compat.h" />
+    <ClInclude Include="src\libc\libc.h" />
+    <ClInclude Include="src\libc\libc-pal.h" />
+    <ClInclude Include="src\libc\win32-compat.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

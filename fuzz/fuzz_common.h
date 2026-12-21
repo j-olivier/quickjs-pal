@@ -14,7 +14,7 @@
  */
 
 #include "quickjs.h"
-#include "quickjs-libc.h"
+#include "libc/libc.h"
 
 static int nbinterrupts = 0;
 

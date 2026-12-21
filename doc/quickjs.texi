@@ -957,8 +957,8 @@ atomics, and debug output---goes through a @dfn{Platform Abstraction
 Layer}, represented by the opaque type @code{JSPal}. This lets QuickJS
 be ported to a new host, including one with no standard C library or
 operating system, by supplying a single implementation of these
-primitives. The interface is declared in @code{quickjs-pal.h}; a default
-implementation (@code{quickjs-pal.c}) uses pthreads on Unix and the
+primitives. The interface is declared in @code{src/pal/pal.h}; a default
+implementation (@code{src/pal/pal.cpp}) uses pthreads on Unix and the
 Win32 API on Windows.
 
 The PAL is passed to @code{JS_NewRuntime2()}:

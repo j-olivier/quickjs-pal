@@ -81,15 +81,15 @@
   <PropertyGroup Label="UserMacros" />
   <ItemDefinitionGroup>
     <CustomBuildStep>
-      <Command>cd /d "$(ProjectDir)" &amp;&amp; "$(OutDir)qjsc.exe" -s -c -o repl.c -m repl.js</Command>
+      <Command>cd /d "$(ProjectDir)" &amp;&amp; "$(OutDir)qjsc.exe" -s -c -o "$(IntDir)repl.c" -m src\tools\repl.js</Command>
       <Message>Generating repl.c from repl.js via qjsc</Message>
-      <Outputs>$(ProjectDir)repl.c</Outputs>
-      <Inputs>$(ProjectDir)repl.js;$(OutDir)qjsc.exe</Inputs>
+      <Outputs>$(IntDir)repl.c</Outputs>
+      <Inputs>$(ProjectDir)src\tools\repl.js;$(OutDir)qjsc.exe</Inputs>
     </CustomBuildStep>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="qjs.cpp" />
-    <ClCompile Include="repl.c" />
+    <ClCompile Include="src\tools\qjs.cpp" />
+    <ClCompile Include="$(IntDir)repl.c" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="libquickjs.vcxproj">

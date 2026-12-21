@@ -156,25 +156,18 @@ d="quickjs-${version}"
 outdir="/tmp/${d}"
 
 rm -rf $outdir
-mkdir -p $outdir $outdir/doc $outdir/tests $outdir/examples $outdir/src $outdir/src/core $outdir/src/vm $outdir/src/compiler $outdir/src/builtins $outdir/src/debug
+mkdir -p $outdir $outdir/doc $outdir/tests $outdir/examples
+for d in builtins builtins/intl builtins/temporal compiler core debug libc pal regexp tools unicode util vm; do mkdir -p $outdir/src/$d; done
 
 cp Makefile VERSION TODO Changelog readme.txt LICENSE \
-   release.sh unicode_download.sh \
-   qjs.cpp qjsc.cpp repl.js \
-   quickjs.cpp quickjs.h quickjs-atom.h \
-   quickjs-libc.cpp quickjs-libc.h quickjs-opcode.h \
-   cutils.cpp cutils.h list.h \
-   libregexp.cpp libregexp.h libregexp-opcode.h \
-   libunicode.cpp libunicode.h libunicode-table.h \
-   dtoa.cpp dtoa.h \
-   unicode_gen.c unicode_gen_def.h \
-   run-test262.cpp test262o.conf test262.conf \
+   release.sh unicode_download.sh test262o.conf test262.conf \
    test262o_errors.txt test262_errors.txt \
    $outdir
 
-cp src/internal.h $outdir/src
-cp src/core/*.h $outdir/src/core
-for d in core vm compiler builtins debug; do cp src/$d/*.cpp $outdir/src/$d; done
+cp src/internal.h src/quickjs.h src/quickjs.cpp $outdir/src
+for d in builtins builtins/intl builtins/temporal compiler core debug libc pal regexp tools unicode util vm; do
+  cp src/$d/*.cpp src/$d/*.h src/$d/*.c src/$d/*.js $outdir/src/$d 2>/dev/null
+done
 
 cp tests/*.js tests/*.patch tests/bjson.c $outdir/tests
 

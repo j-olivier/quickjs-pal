@@ -164,7 +164,7 @@ CFLAGS+=-fwrapv # ensure that signed overflows behave as expected
 ifdef CONFIG_WERROR
 CFLAGS+=-Werror
 endif
-DEFINES:=-D_GNU_SOURCE -DCONFIG_VERSION=\"$(shell cat VERSION)\"
+DEFINES:=-Isrc -D_GNU_SOURCE -DCONFIG_VERSION=\"$(shell cat VERSION)\"
 ifdef CONFIG_WIN32
 DEFINES+=-D__USE_MINGW_ANSI_STDIO # for standard snprintf behavior
 endif
@@ -261,22 +261,23 @@ endif
 endif
 endif
 
-all: $(OBJDIR) $(OBJDIR)/quickjs.check.o $(OBJDIR)/qjs.check.o $(PROGS)
+all: $(OBJDIR) $(OBJDIR)/src/quickjs.check.o $(OBJDIR)/src/tools/qjs.check.o $(PROGS)
 
 # files of src/ compiled as separate translation units; the other fragments are
 # still included by quickjs.c
+GENDIR=$(OBJDIR)/gen
 QJS_SPLIT_SRCS=$(filter-out src/builtins/json.cpp,$(wildcard src/builtins/*.cpp)) src/debug/dump.cpp src/debug/memusage.cpp
 QJS_SPLIT_OBJS=$(patsubst %.cpp,$(OBJDIR)/%.o,$(QJS_SPLIT_SRCS))
 
-QJS_LIB_OBJS=$(OBJDIR)/quickjs.o $(OBJDIR)/quickjs-pal.o $(OBJDIR)/dtoa.o $(OBJDIR)/libregexp.o $(OBJDIR)/libunicode.o $(OBJDIR)/cutils.o $(OBJDIR)/quickjs-libc.o $(OBJDIR)/quickjs-libc-pal.o
+QJS_LIB_OBJS=$(OBJDIR)/src/quickjs.o $(OBJDIR)/src/pal/pal.o $(OBJDIR)/src/util/dtoa.o $(OBJDIR)/src/regexp/libregexp.o $(OBJDIR)/src/unicode/libunicode.o $(OBJDIR)/src/util/cutils.o $(OBJDIR)/src/libc/libc.o $(OBJDIR)/src/libc/libc-pal.o
 ifdef CONFIG_TEMPORAL_INTL
-QJS_LIB_OBJS+=$(addprefix $(OBJDIR)/intl/, intl.o locale.o locale-data.o numberformat.o collator.o datetimeformat.o pluralrules.o listformat.o relativetimeformat.o displaynames.o segmenter.o durationformat.o)
-QJS_LIB_OBJS+=$(addprefix $(OBJDIR)/temporal/, temporal.o instant.o duration.o plaintime.o now.o plaindate.o plaindatetime.o plainyearmonth.o plainmonthday.o zoneddatetime.o calendar.o timezone.o tzdata_generated.o)
+QJS_LIB_OBJS+=$(addprefix $(OBJDIR)/src/builtins/intl/, intl.o locale.o locale-data.o numberformat.o collator.o datetimeformat.o pluralrules.o listformat.o relativetimeformat.o displaynames.o segmenter.o durationformat.o)
+QJS_LIB_OBJS+=$(addprefix $(OBJDIR)/src/builtins/temporal/, temporal.o instant.o duration.o plaintime.o now.o plaindate.o plaindatetime.o plainyearmonth.o plainmonthday.o zoneddatetime.o calendar.o timezone.o tzdata_generated.o)
 endif
 
 QJS_LIB_OBJS+=$(QJS_SPLIT_OBJS)
 
-QJS_OBJS=$(OBJDIR)/qjs.o $(OBJDIR)/repl.o $(QJS_LIB_OBJS)
+QJS_OBJS=$(OBJDIR)/src/tools/qjs.o $(GENDIR)/repl.o $(QJS_LIB_OBJS)
 
 HOST_LIBS=-lm -ldl -lpthread
 LIBS=-lm -lpthread
@@ -286,7 +287,7 @@ endif
 LIBS+=$(EXTRA_LIBS)
 
 $(OBJDIR):
-	mkdir -p $(OBJDIR) $(OBJDIR)/src/builtins $(OBJDIR)/src/debug $(OBJDIR)/intl $(OBJDIR)/temporal $(OBJDIR)/examples $(OBJDIR)/tests
+	mkdir -p $(OBJDIR) $(GENDIR) $(foreach d,builtins builtins/intl builtins/temporal debug util unicode regexp pal libc tools,$(OBJDIR)/src/$(d)) $(OBJDIR)/examples $(OBJDIR)/tests
 
 qjs$(EXE): $(QJS_OBJS)
 	$(CXX) $(LDFLAGS) $(LDEXPORT) -o $@ $^ $(LIBS)
@@ -294,7 +295,7 @@ qjs$(EXE): $(QJS_OBJS)
 qjs-debug$(EXE): $(patsubst %.o, %.debug.o, $(QJS_OBJS))
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
 
-qjsc$(EXE): $(OBJDIR)/qjsc.o $(QJS_LIB_OBJS)
+qjsc$(EXE): $(OBJDIR)/src/tools/qjsc.o $(QJS_LIB_OBJS)
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 fuzz_eval: $(OBJDIR)/fuzz_eval.o $(OBJDIR)/fuzz_common.o libquickjs.fuzz.a
@@ -303,14 +304,14 @@ fuzz_eval: $(OBJDIR)/fuzz_eval.o $(OBJDIR)/fuzz_common.o libquickjs.fuzz.a
 fuzz_compile: $(OBJDIR)/fuzz_compile.o $(OBJDIR)/fuzz_common.o libquickjs.fuzz.a
 	$(CC) $(CFLAGS_OPT) $^ -o fuzz_compile $(LIB_FUZZING_ENGINE)
 
-fuzz_regexp: $(OBJDIR)/fuzz_regexp.o $(OBJDIR)/libregexp.fuzz.o $(OBJDIR)/cutils.fuzz.o $(OBJDIR)/libunicode.fuzz.o
+fuzz_regexp: $(OBJDIR)/fuzz_regexp.o $(OBJDIR)/src/regexp/libregexp.fuzz.o $(OBJDIR)/src/util/cutils.fuzz.o $(OBJDIR)/src/unicode/libunicode.fuzz.o
 	$(CC) $(CFLAGS_OPT) $^ -o fuzz_regexp $(LIB_FUZZING_ENGINE)
 
 libfuzzer: fuzz_eval fuzz_compile fuzz_regexp
 
 ifneq ($(CROSS_PREFIX),)
 
-$(QJSC): $(OBJDIR)/qjsc.host.o \
+$(QJSC): $(OBJDIR)/src/tools/qjsc.host.o \
     $(patsubst %.o, %.host.o, $(QJS_LIB_OBJS))
 	$(HOST_CC) $(LDFLAGS) -o $@ $^ $(HOST_LIBS)
 
@@ -322,8 +323,8 @@ QJSC_DEFINES+=-DCONFIG_LTO
 endif
 QJSC_HOST_DEFINES:=-DCONFIG_CC=\"$(HOST_CC)\" -DCONFIG_PREFIX=\"$(PREFIX)\"
 
-$(OBJDIR)/qjsc.o: CFLAGS+=$(QJSC_DEFINES)
-$(OBJDIR)/qjsc.host.o: CFLAGS+=$(QJSC_HOST_DEFINES)
+$(OBJDIR)/src/tools/qjsc.o: CFLAGS+=$(QJSC_DEFINES)
+$(OBJDIR)/src/tools/qjsc.host.o: CFLAGS+=$(QJSC_HOST_DEFINES)
 
 ifdef CONFIG_LTO
 LTOEXT=.lto
@@ -342,20 +343,26 @@ endif # CONFIG_LTO
 libquickjs.fuzz.a: $(patsubst %.o, %.fuzz.o, $(QJS_LIB_OBJS))
 	$(AR) rcs $@ $^
 
-repl.c: $(QJSC) repl.js
-	$(QJSC) -s -c -o $@ -m repl.js
+$(GENDIR)/repl.c: $(QJSC) src/tools/repl.js | $(OBJDIR)
+	$(QJSC) -s -c -o $@ -m src/tools/repl.js
+
+$(GENDIR)/%.o: $(GENDIR)/%.c | $(OBJDIR)
+	$(CC) $(CFLAGS_OPT) -c -o $@ $<
+
+$(GENDIR)/%.debug.o: $(GENDIR)/%.c | $(OBJDIR)
+	$(CC) $(CFLAGS_DEBUG) -c -o $@ $<
 
 ifneq ($(wildcard unicode/UnicodeData.txt),)
-$(OBJDIR)/libunicode.o $(OBJDIR)/libunicode.nolto.o: libunicode-table.h
+$(OBJDIR)/src/unicode/libunicode.o $(OBJDIR)/src/unicode/libunicode.nolto.o: src/unicode/libunicode-table.h
 
-libunicode-table.h: unicode_gen
+src/unicode/libunicode-table.h: unicode_gen
 	./unicode_gen unicode $@
 endif
 
-run-test262$(EXE): $(OBJDIR)/run-test262.o $(OBJDIR)/zip.o $(QJS_LIB_OBJS)
+run-test262$(EXE): $(OBJDIR)/src/tools/run-test262.o $(OBJDIR)/src/tools/zip.o $(QJS_LIB_OBJS)
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
 
-run-test262-debug: $(patsubst %.o, %.debug.o, $(OBJDIR)/run-test262.o $(OBJDIR)/zip.o $(QJS_LIB_OBJS))
+run-test262-debug: $(patsubst %.o, %.debug.o, $(OBJDIR)/src/tools/run-test262.o $(OBJDIR)/src/tools/zip.o $(QJS_LIB_OBJS))
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 # object suffix order: nolto
@@ -405,16 +412,15 @@ $(OBJDIR)/%.check.o: %.c | $(OBJDIR)
 $(OBJDIR)/%.check.o: %.cpp | $(OBJDIR)
 	$(CXX) $(CXXSTD) $(CFLAGS) -DCONFIG_CHECK_JSVALUE -c -o $@ $<
 
-regexp_test: libregexp.cpp libunicode.cpp cutils.cpp
-	$(CXX) $(CXXSTD) $(LDFLAGS) $(CFLAGS) -DTEST -o $@ libregexp.cpp libunicode.cpp cutils.cpp $(LIBS)
+regexp_test: src/regexp/libregexp.cpp src/unicode/libunicode.cpp src/util/cutils.cpp
+	$(CXX) $(CXXSTD) $(LDFLAGS) $(CFLAGS) -DTEST -o $@ src/regexp/libregexp.cpp src/unicode/libunicode.cpp src/util/cutils.cpp $(LIBS)
 
-unicode_gen: $(OBJDIR)/unicode_gen.host.o $(OBJDIR)/cutils.host.o libunicode.cpp unicode_gen_def.h
-	$(HOST_CXX) $(LDFLAGS) $(CFLAGS) -o $@ $(OBJDIR)/unicode_gen.host.o $(OBJDIR)/cutils.host.o
+unicode_gen: $(OBJDIR)/src/unicode/unicode_gen.host.o $(OBJDIR)/src/util/cutils.host.o src/unicode/libunicode.cpp src/unicode/unicode_gen_def.h
+	$(HOST_CXX) $(LDFLAGS) $(CFLAGS) -o $@ $(OBJDIR)/src/unicode/unicode_gen.host.o $(OBJDIR)/src/util/cutils.host.o
 
 clean:
-	rm -f repl.c out.c
+	rm -f out.c
 	rm -f *.a *.o *.d *~ unicode_gen regexp_test fuzz_eval fuzz_compile fuzz_regexp $(PROGS)
-	rm -f hello.c test_fib.c
 	rm -f examples/*.so tests/*.so
 	rm -rf $(OBJDIR)/ *.dSYM/ qjs-debug$(EXE)
 	rm -rf run-test262-debug$(EXE)
@@ -430,7 +436,10 @@ ifdef CONFIG_LTO
 	install -m644 libquickjs.lto.a "$(DESTDIR)$(PREFIX)/lib/quickjs"
 endif
 	mkdir -p "$(DESTDIR)$(PREFIX)/include/quickjs"
-	install -m644 quickjs.h quickjs-libc.h "$(DESTDIR)$(PREFIX)/include/quickjs"
+	install -d "$(DESTDIR)$(PREFIX)/include/quickjs/libc" "$(DESTDIR)$(PREFIX)/include/quickjs/pal"
+	install -m644 src/quickjs.h "$(DESTDIR)$(PREFIX)/include/quickjs"
+	install -m644 src/libc/libc.h "$(DESTDIR)$(PREFIX)/include/quickjs/libc"
+	install -m644 src/pal/pal.h "$(DESTDIR)$(PREFIX)/include/quickjs/pal"
 
 ###############################################################################
 # examples
@@ -441,10 +450,10 @@ HELLO_OPTS=-fno-string-normalize -fno-map -fno-promise -fno-typedarray \
            -fno-typedarray -fno-regexp -fno-json -fno-eval -fno-proxy \
            -fno-date -fno-module-loader
 
-hello.c: $(QJSC) $(HELLO_SRCS)
+$(GENDIR)/hello.c: $(QJSC) $(HELLO_SRCS) | $(OBJDIR)
 	$(QJSC) -e $(HELLO_OPTS) -o $@ $(HELLO_SRCS)
 
-examples/hello: $(OBJDIR)/hello.o $(QJS_LIB_OBJS)
+examples/hello: $(GENDIR)/hello.o $(QJS_LIB_OBJS)
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 # example of static JS compilation with modules
@@ -457,10 +466,10 @@ examples/hello_module: $(QJSC) libquickjs$(LTOEXT).a $(HELLO_MODULE_SRCS)
 
 # use of an external C module (static compilation)
 
-test_fib.c: $(QJSC) examples/test_fib.js
+$(GENDIR)/test_fib.c: $(QJSC) examples/test_fib.js | $(OBJDIR)
 	$(QJSC) -e -M examples/fib.so,fib -m -o $@ examples/test_fib.js
 
-examples/test_fib: $(OBJDIR)/test_fib.o $(OBJDIR)/examples/fib.o libquickjs$(LTOEXT).a
+examples/test_fib: $(GENDIR)/test_fib.o $(OBJDIR)/examples/fib.o libquickjs$(LTOEXT).a
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 examples/fib.so: $(OBJDIR)/examples/fib.pic.o

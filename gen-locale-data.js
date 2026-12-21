@@ -5,7 +5,7 @@ const path = require('path');
 const CLDR_BASE = process.argv[2] || '../cldr-json/cldr-json/cldr-numbers-full/main';
 const CLDR_DATES_BASE = path.join(path.dirname(CLDR_BASE), '..', 'cldr-dates-full', 'main');
 const CLDR_LOCALENAMES_BASE = path.join(path.dirname(CLDR_BASE), '..', 'cldr-localenames-full', 'main');
-const OUT_PATH = process.argv[3] || 'intl/locale-data.cpp';
+const OUT_PATH = process.argv[3] || 'src/builtins/intl/locale-data.cpp';
 
 // Locales for which to generate DisplayNames data
 const DISPLAY_NAME_LOCALES = ['en', 'fr'];

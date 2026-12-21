@@ -19,14 +19,14 @@
 #include <assert.h>
 #include <math.h>
 
-#include "../cutils.h"
-#include "../list.h"
-#include "../quickjs.h"
-#include "../libregexp.h"
-#include "../libunicode.h"
-#include "../dtoa.h"
-#include "../quickjs-pal.h"
-#include "../quickjs-pal-overrides.h"
+#include "util/cutils.h"
+#include "util/list.h"
+#include "quickjs.h"
+#include "regexp/libregexp.h"
+#include "unicode/libunicode.h"
+#include "util/dtoa.h"
+#include "pal/pal.h"
+#include "pal/overrides.h"
 
 #include "core/types.h"
 #include "core/shared.h"

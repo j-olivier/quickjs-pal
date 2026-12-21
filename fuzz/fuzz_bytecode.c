@@ -2,7 +2,7 @@
 // Fuzz target for QuickJS bytecode execution
 
 #include "quickjs.h"
-#include "quickjs-libc.h"
+#include "libc/libc.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>

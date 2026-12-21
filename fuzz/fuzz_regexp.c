@@ -13,8 +13,8 @@
  limitations under the License.
  */
 
-#include "libregexp.h"
-#include "quickjs-libc.h"
+#include "regexp/libregexp.h"
+#include "libc/libc.h"
 
 static int nbinterrupts = 0;
 

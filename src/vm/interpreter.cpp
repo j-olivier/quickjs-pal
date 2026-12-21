@@ -244,7 +244,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
 #else
 #define def(id, size, n_pop, n_push, f) dispatch_table[dispatch_table_idx++] = &&case_default;
 #endif
-#include "../../quickjs-opcode.h"
+#include "vm/quickjs-opcode.h"
         while (dispatch_table_idx < 256)
             dispatch_table[dispatch_table_idx++] = &&case_default;
         true;
@@ -258,7 +258,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
 #else
 #define def(id, size, n_pop, n_push, f) && case_default,
 #endif
-#include "../../quickjs-opcode.h"
+#include "vm/quickjs-opcode.h"
         [ OP_COUNT ... 255 ] = &&case_default
     };
 #endif

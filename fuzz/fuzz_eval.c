@@ -14,7 +14,7 @@
  */
 
 #include "quickjs.h"
-#include "quickjs-libc.h"
+#include "libc/libc.h"
 #include "fuzz/fuzz_common.h"
 
 #include <stdint.h>

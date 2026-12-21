@@ -9,93 +9,93 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="intl\collator.cpp">
+    <ClCompile Include="src\builtins\intl\collator.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\datetimeformat.cpp">
+    <ClCompile Include="src\builtins\intl\datetimeformat.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\displaynames.cpp">
+    <ClCompile Include="src\builtins\intl\displaynames.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\durationformat.cpp">
+    <ClCompile Include="src\builtins\intl\durationformat.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\intl.cpp">
+    <ClCompile Include="src\builtins\intl\intl.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\listformat.cpp">
+    <ClCompile Include="src\builtins\intl\listformat.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\locale-data.cpp">
+    <ClCompile Include="src\builtins\intl\locale-data.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\locale.cpp">
+    <ClCompile Include="src\builtins\intl\locale.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\numberformat.cpp">
+    <ClCompile Include="src\builtins\intl\numberformat.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\pluralrules.cpp">
+    <ClCompile Include="src\builtins\intl\pluralrules.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\relativetimeformat.cpp">
+    <ClCompile Include="src\builtins\intl\relativetimeformat.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\segmenter.cpp">
+    <ClCompile Include="src\builtins\intl\segmenter.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\calendar.cpp">
+    <ClCompile Include="src\builtins\temporal\calendar.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\duration.cpp">
+    <ClCompile Include="src\builtins\temporal\duration.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\instant.cpp">
+    <ClCompile Include="src\builtins\temporal\instant.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\now.cpp">
+    <ClCompile Include="src\builtins\temporal\now.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\plaindate.cpp">
+    <ClCompile Include="src\builtins\temporal\plaindate.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\plaindatetime.cpp">
+    <ClCompile Include="src\builtins\temporal\plaindatetime.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\plainmonthday.cpp">
+    <ClCompile Include="src\builtins\temporal\plainmonthday.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\plaintime.cpp">
+    <ClCompile Include="src\builtins\temporal\plaintime.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\plainyearmonth.cpp">
+    <ClCompile Include="src\builtins\temporal\plainyearmonth.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\temporal.cpp">
+    <ClCompile Include="src\builtins\temporal\temporal.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\timezone.cpp">
+    <ClCompile Include="src\builtins\temporal\timezone.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\tzdata_generated.cpp">
+    <ClCompile Include="src\builtins\temporal\tzdata_generated.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\zoneddatetime.cpp">
+    <ClCompile Include="src\builtins\temporal\zoneddatetime.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="intl\intl_private.h">
+    <ClInclude Include="src\builtins\intl\intl_private.h">
       <Filter>intl</Filter>
     </ClInclude>
-    <ClInclude Include="temporal\calendar.h">
+    <ClInclude Include="src\builtins\temporal\calendar.h">
       <Filter>temporal</Filter>
     </ClInclude>
-    <ClInclude Include="temporal\temporal_private.h">
+    <ClInclude Include="src\builtins\temporal\temporal_private.h">
       <Filter>temporal</Filter>
     </ClInclude>
-    <ClInclude Include="temporal\timezone.h">
+    <ClInclude Include="src\builtins\temporal\timezone.h">
       <Filter>temporal</Filter>
     </ClInclude>
   </ItemGroup>
