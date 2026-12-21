@@ -560,7 +560,7 @@ static void js_print_object(JSPrintValueState *s, JSObject *p)
                         if (s->options.raw_dump) {
                             js_printf(s, "[autoinit %p %d %p]",
                                     (void *)js_autoinit_get_realm(pr),
-                                    js_autoinit_get_id(pr),
+                                    (int)js_autoinit_get_id(pr),
                                     (void *)pr->u.init->opaque);
                         } else {
                             /* XXX: could autoinit but need to restart

@@ -2117,7 +2117,7 @@ JSValue JS_ReadObject(JSContext *ctx, const uint8_t *buf, size_t buf_len,
     ctx->binary_object_count += 1;
     ctx->binary_object_size += buf_len;
 
-    memset(s, 0, sizeof(*s));
+    *s = BCReaderState();
     s->ctx = ctx;
     s->rd = ByteReader(ByteSpan(buf, buf_len));
     s->allow_bytecode = ((flags & JS_READ_OBJ_BYTECODE) != 0);
