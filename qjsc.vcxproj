@@ -79,7 +79,7 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <ItemGroup>
-    <ClCompile Include="qjsc.c" />
+    <ClCompile Include="qjsc.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="libquickjs.vcxproj">

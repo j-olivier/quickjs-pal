@@ -22,21 +22,21 @@ CFLAGS="$COV -g -O1 -fno-omit-frame-pointer -fwrapv -w -I. $SAN \
   -include tests/fuzz/shim.h -DCONFIG_TEMPORAL_INTL -D_GNU_SOURCE -DCONFIG_VERSION=\"\\\"san\\\"\" \
   -D_CRT_SECURE_NO_WARNINGS -D_CRT_NONSTDC_NO_WARNINGS"
 
-LIB_SRCS="quickjs.c quickjs-pal.c dtoa.c libregexp.c libunicode.c cutils.c
-  $(ls src/builtins/*.c | grep -v json.c) src/debug/dump.c src/debug/memusage.c
-  $(ls intl/*.c temporal/*.c)"
-QJS_SRCS="qjs.c repl.c quickjs-libc.c quickjs-libc-pal.c run-test262.c zip.c"
+LIB_SRCS="quickjs.cpp quickjs-pal.cpp dtoa.cpp libregexp.cpp libunicode.cpp cutils.cpp
+  $(ls src/builtins/*.cpp | grep -v json.cpp) src/debug/dump.cpp src/debug/memusage.cpp
+  $(ls intl/*.cpp temporal/*.cpp)"
+QJS_SRCS="qjs.cpp repl.c quickjs-libc.cpp quickjs-libc-pal.cpp run-test262.cpp zip.cpp"
 
-obj() { echo "$OUT/obj/${1%.c}.o"; }
+obj() { local b=${1%.cpp}; b=${b%.c}; echo "$OUT/obj/$b.o"; }
 compile() { "$CC" $CFLAGS "$@"; }
 export -f compile obj; export CC CFLAGS OUT
 
 echo "$LIB_SRCS $QJS_SRCS" | tr ' ' '\n' | grep . | \
-  xargs -P8 -I{} bash -c '"$CC" $CFLAGS -c {} -o "$OUT/obj/$(echo {} | sed "s/\.c$/.o/")" || exit 255'
+  xargs -P8 -I{} bash -c 'case {} in *.cpp) X="-std=gnu++17 -fno-exceptions -fno-rtti -D_GLIBCXX_ASSERTIONS";; *) X="";; esac; o=$(echo {} | sed "s/\.cpp$/.o/;s/\.c$/.o/"); "$CC" $CFLAGS $X -c {} -o "$OUT/obj/$o" || exit 255'
 
 LIB_OBJS=$(for f in $LIB_SRCS; do obj $f; done)
-QJS_OBJS=$(for f in qjs.c repl.c quickjs-libc.c quickjs-libc-pal.c; do obj $f; done)
-T262_OBJS=$(for f in run-test262.c zip.c quickjs-libc.c quickjs-libc-pal.c; do obj $f; done)
+QJS_OBJS=$(for f in qjs.cpp repl.c quickjs-libc.cpp quickjs-libc-pal.cpp; do obj $f; done)
+T262_OBJS=$(for f in run-test262.cpp zip.cpp quickjs-libc.cpp quickjs-libc-pal.cpp; do obj $f; done)
 "$CC" $SAN -o "$OUT/qjs-san.exe" $QJS_OBJS $LIB_OBJS "$RT"
 echo "built $OUT/qjs-san.exe"
 "$CC" $SAN -o "$OUT/run-test262-san.exe" $T262_OBJS $LIB_OBJS "$RT"

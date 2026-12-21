@@ -92,87 +92,87 @@
     </Lib>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="quickjs.c" />
-    <ClCompile Include="quickjs-pal.c" />
-    <ClCompile Include="dtoa.c" />
-    <ClCompile Include="libregexp.c" />
-    <ClCompile Include="libunicode.c" />
-    <ClCompile Include="cutils.c" />
+    <ClCompile Include="quickjs.cpp" />
+    <ClCompile Include="quickjs-pal.cpp" />
+    <ClCompile Include="dtoa.cpp" />
+    <ClCompile Include="libregexp.cpp" />
+    <ClCompile Include="libunicode.cpp" />
+    <ClCompile Include="cutils.cpp" />
   </ItemGroup>
   <ItemGroup Condition="'$(Platform)'=='x64'">
-    <ClCompile Include="intl\intl.c">
+    <ClCompile Include="intl\intl.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\locale.c">
+    <ClCompile Include="intl\locale.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\locale-data.c">
+    <ClCompile Include="intl\locale-data.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\numberformat.c">
+    <ClCompile Include="intl\numberformat.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\collator.c">
+    <ClCompile Include="intl\collator.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\datetimeformat.c">
+    <ClCompile Include="intl\datetimeformat.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\pluralrules.c">
+    <ClCompile Include="intl\pluralrules.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\listformat.c">
+    <ClCompile Include="intl\listformat.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\relativetimeformat.c">
+    <ClCompile Include="intl\relativetimeformat.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\displaynames.c">
+    <ClCompile Include="intl\displaynames.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\segmenter.c">
+    <ClCompile Include="intl\segmenter.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="intl\durationformat.c">
+    <ClCompile Include="intl\durationformat.cpp">
       <ObjectFileName>$(IntDir)intl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\temporal.c">
+    <ClCompile Include="temporal\temporal.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\instant.c">
+    <ClCompile Include="temporal\instant.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\duration.c">
+    <ClCompile Include="temporal\duration.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\plaintime.c">
+    <ClCompile Include="temporal\plaintime.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\now.c">
+    <ClCompile Include="temporal\now.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\plaindate.c">
+    <ClCompile Include="temporal\plaindate.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\plaindatetime.c">
+    <ClCompile Include="temporal\plaindatetime.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\plainyearmonth.c">
+    <ClCompile Include="temporal\plainyearmonth.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\plainmonthday.c">
+    <ClCompile Include="temporal\plainmonthday.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\zoneddatetime.c">
+    <ClCompile Include="temporal\zoneddatetime.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\calendar.c">
+    <ClCompile Include="temporal\calendar.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\timezone.c">
+    <ClCompile Include="temporal\timezone.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="temporal\tzdata_generated.c">
+    <ClCompile Include="temporal\tzdata_generated.cpp">
       <ObjectFileName>$(IntDir)temporal\</ObjectFileName>
     </ClCompile>
   </ItemGroup>
@@ -198,163 +198,163 @@
   </ItemGroup>
   <!-- Fragments included by quickjs.c (unity build): not compiled on their own. The files under builtins and debug above are compiled separately. -->
   <ItemGroup>
-    <ClCompile Include="src\core\atom.c">
+    <ClCompile Include="src\core\atom.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\core\bigint.c">
+    <ClCompile Include="src\core\bigint.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\core\cfunction.c">
+    <ClCompile Include="src\core\cfunction.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\core\class.c">
+    <ClCompile Include="src\core\class.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\core\convert.c">
+    <ClCompile Include="src\core\convert.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\core\exception.c">
+    <ClCompile Include="src\core\exception.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\core\gc.c">
+    <ClCompile Include="src\core\gc.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\core\malloc.c">
+    <ClCompile Include="src\core\malloc.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\core\operator.c">
+    <ClCompile Include="src\core\operator.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\core\print.c">
+    <ClCompile Include="src\core\print.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\core\property.c">
+    <ClCompile Include="src\core\property.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="src\core\proto.c">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\core\runtime.c">
+    <ClCompile Include="src\core\runtime.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\core\shape.c">
+    <ClCompile Include="src\core\shape.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\core\string.c">
+    <ClCompile Include="src\core\string.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="src\core\types.c">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\vm\generator.c">
+    <ClCompile Include="src\vm\generator.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\vm\interpreter.c">
+    <ClCompile Include="src\vm\interpreter.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\vm\module.c">
+    <ClCompile Include="src\vm\module.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\vm\serialize.c">
+    <ClCompile Include="src\vm\serialize.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\vm\vm_helpers.c">
+    <ClCompile Include="src\vm\vm_helpers.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\compiler\compile.c">
+    <ClCompile Include="src\compiler\compile.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\compiler\emit.c">
+    <ClCompile Include="src\compiler\emit.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\compiler\types.c">
+    <ClCompile Include="src\compiler\types.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\compiler\funcdef.c">
+    <ClCompile Include="src\compiler\funcdef.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\compiler\lexer.c">
+    <ClCompile Include="src\compiler\lexer.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\compiler\parse_expr.c">
+    <ClCompile Include="src\compiler\parse_expr.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\compiler\parse_module.c">
+    <ClCompile Include="src\compiler\parse_module.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\compiler\parse_stmt.c">
+    <ClCompile Include="src\compiler\parse_stmt.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\compiler\resolve.c">
+    <ClCompile Include="src\compiler\resolve.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\builtins\array.c">
+    <ClCompile Include="src\builtins\array.cpp">
       <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="src\builtins\arraybuffer.c">
+    <ClCompile Include="src\builtins\arraybuffer.cpp">
       <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="src\builtins\bigint.c">
+    <ClCompile Include="src\builtins\bigint.cpp">
       <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="src\builtins\collection.c">
+    <ClCompile Include="src\builtins\collection.cpp">
       <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="src\builtins\date.c">
+    <ClCompile Include="src\builtins\date.cpp">
       <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="src\builtins\disposable.c">
+    <ClCompile Include="src\builtins\disposable.cpp">
       <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="src\builtins\error.c">
+    <ClCompile Include="src\builtins\error.cpp">
       <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="src\builtins\function.c">
+    <ClCompile Include="src\builtins\function.cpp">
       <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="src\builtins\global.c">
+    <ClCompile Include="src\builtins\global.cpp">
       <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="src\builtins\iterator.c">
+    <ClCompile Include="src\builtins\iterator.cpp">
       <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="src\builtins\json.c">
+    <ClCompile Include="src\builtins\json.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\builtins\math.c">
+    <ClCompile Include="src\builtins\math.cpp">
       <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="src\builtins\number.c">
+    <ClCompile Include="src\builtins\number.cpp">
       <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="src\builtins\object.c">
+    <ClCompile Include="src\builtins\object.cpp">
       <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="src\builtins\promise.c">
+    <ClCompile Include="src\builtins\promise.cpp">
       <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="src\builtins\proxy.c">
+    <ClCompile Include="src\builtins\proxy.cpp">
       <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="src\builtins\regexp.c">
+    <ClCompile Include="src\builtins\regexp.cpp">
       <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="src\builtins\string.c">
+    <ClCompile Include="src\builtins\string.cpp">
       <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="src\builtins\typed_array.c">
+    <ClCompile Include="src\builtins\typed_array.cpp">
       <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="src\builtins\weakref.c">
+    <ClCompile Include="src\builtins\weakref.cpp">
       <ObjectFileName>$(IntDir)src\builtins\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="src\debug\dump.c">
+    <ClCompile Include="src\debug\dump.cpp">
       <ObjectFileName>$(IntDir)src\debug\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="src\debug\dump_compiler.c">
+    <ClCompile Include="src\debug\dump_compiler.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\debug\memusage.c">
+    <ClCompile Include="src\debug\memusage.cpp">
       <ObjectFileName>$(IntDir)src\debug\</ObjectFileName>
     </ClCompile>
   </ItemGroup>

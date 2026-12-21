@@ -108,6 +108,7 @@ endif
 ifdef CONFIG_CLANG
   HOST_CC=clang
   CC=$(CROSS_PREFIX)clang
+  CXX=$(CROSS_PREFIX)clang++
   CFLAGS+=-g -Wall -MMD -MF $(OBJDIR)/$(@F).d
   CFLAGS += -Wextra
   CFLAGS += -Wno-sign-compare
@@ -148,7 +149,9 @@ else
     AR=$(CROSS_PREFIX)ar
   endif
 endif
-CXX?=g++
+CXX?=$(CROSS_PREFIX)g++
+HOST_CXX?=g++
+CXXSTD=-std=gnu++17 -fno-exceptions -fno-rtti -D_GLIBCXX_ASSERTIONS -Wno-sign-compare
 STRIP?=$(CROSS_PREFIX)strip
 ifdef CONFIG_M32
 CFLAGS+=-msse2 -mfpmath=sse # use SSE math for correct FP rounding
@@ -262,8 +265,8 @@ all: $(OBJDIR) $(OBJDIR)/quickjs.check.o $(OBJDIR)/qjs.check.o $(PROGS)
 
 # files of src/ compiled as separate translation units; the other fragments are
 # still included by quickjs.c
-QJS_SPLIT_SRCS=$(filter-out src/builtins/json.c,$(wildcard src/builtins/*.c)) src/debug/dump.c src/debug/memusage.c
-QJS_SPLIT_OBJS=$(patsubst %.c,$(OBJDIR)/%.o,$(QJS_SPLIT_SRCS))
+QJS_SPLIT_SRCS=$(filter-out src/builtins/json.cpp,$(wildcard src/builtins/*.cpp)) src/debug/dump.cpp src/debug/memusage.cpp
+QJS_SPLIT_OBJS=$(patsubst %.cpp,$(OBJDIR)/%.o,$(QJS_SPLIT_SRCS))
 
 QJS_LIB_OBJS=$(OBJDIR)/quickjs.o $(OBJDIR)/quickjs-pal.o $(OBJDIR)/dtoa.o $(OBJDIR)/libregexp.o $(OBJDIR)/libunicode.o $(OBJDIR)/cutils.o $(OBJDIR)/quickjs-libc.o $(OBJDIR)/quickjs-libc-pal.o
 ifdef CONFIG_TEMPORAL_INTL
@@ -286,18 +289,13 @@ $(OBJDIR):
 	mkdir -p $(OBJDIR) $(OBJDIR)/src/builtins $(OBJDIR)/src/debug $(OBJDIR)/intl $(OBJDIR)/temporal $(OBJDIR)/examples $(OBJDIR)/tests
 
 qjs$(EXE): $(QJS_OBJS)
-	$(CC) $(LDFLAGS) $(LDEXPORT) -o $@ $^ $(LIBS)
-
-qjs-debug$(EXE): $(patsubst %.o, %.debug.o, $(QJS_OBJS))
-	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
-
-# builds quickjs.c with g++ instead of gcc (all other objects stay gcc-built)
-# to compare C vs C++ compiler codegen/performance.
-qjs-cpp$(EXE): $(OBJDIR)/quickjs.cpp.o $(patsubst %.o,%.cpp.o,$(QJS_SPLIT_OBJS)) $(filter-out $(OBJDIR)/quickjs.o $(QJS_SPLIT_OBJS), $(QJS_OBJS))
 	$(CXX) $(LDFLAGS) $(LDEXPORT) -o $@ $^ $(LIBS)
 
+qjs-debug$(EXE): $(patsubst %.o, %.debug.o, $(QJS_OBJS))
+	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
+
 qjsc$(EXE): $(OBJDIR)/qjsc.o $(QJS_LIB_OBJS)
-	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
+	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 fuzz_eval: $(OBJDIR)/fuzz_eval.o $(OBJDIR)/fuzz_common.o libquickjs.fuzz.a
 	$(CC) $(CFLAGS_OPT) $^ -o fuzz_eval $(LIB_FUZZING_ENGINE)
@@ -355,15 +353,18 @@ libunicode-table.h: unicode_gen
 endif
 
 run-test262$(EXE): $(OBJDIR)/run-test262.o $(OBJDIR)/zip.o $(QJS_LIB_OBJS)
-	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
+	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 run-test262-debug: $(patsubst %.o, %.debug.o, $(OBJDIR)/run-test262.o $(OBJDIR)/zip.o $(QJS_LIB_OBJS))
-	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
+	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 # object suffix order: nolto
 
 $(OBJDIR)/%.o: %.c | $(OBJDIR)
 	$(CC) $(CFLAGS_OPT) -c -o $@ $<
+
+$(OBJDIR)/%.o: %.cpp | $(OBJDIR)
+	$(CXX) $(CXXSTD) $(CFLAGS_OPT) -c -o $@ $<
 
 $(OBJDIR)/fuzz_%.o: fuzz/fuzz_%.c | $(OBJDIR)
 	$(CC) $(CFLAGS_OPT) -c -I. -o $@ $<
@@ -371,29 +372,44 @@ $(OBJDIR)/fuzz_%.o: fuzz/fuzz_%.c | $(OBJDIR)
 $(OBJDIR)/%.host.o: %.c | $(OBJDIR)
 	$(HOST_CC) $(CFLAGS_OPT) -c -o $@ $<
 
+$(OBJDIR)/%.host.o: %.cpp | $(OBJDIR)
+	$(HOST_CXX) $(CXXSTD) $(CFLAGS_OPT) -c -o $@ $<
+
 $(OBJDIR)/%.pic.o: %.c | $(OBJDIR)
 	$(CC) $(CFLAGS_OPT) -fPIC -DJS_SHARED_LIBRARY -c -o $@ $<
+
+$(OBJDIR)/%.pic.o: %.cpp | $(OBJDIR)
+	$(CXX) $(CXXSTD) $(CFLAGS_OPT) -fPIC -DJS_SHARED_LIBRARY -c -o $@ $<
 
 $(OBJDIR)/%.nolto.o: %.c | $(OBJDIR)
 	$(CC) $(CFLAGS_NOLTO) -c -o $@ $<
 
+$(OBJDIR)/%.nolto.o: %.cpp | $(OBJDIR)
+	$(CXX) $(CXXSTD) $(CFLAGS_NOLTO) -c -o $@ $<
+
 $(OBJDIR)/%.debug.o: %.c | $(OBJDIR)
 	$(CC) $(CFLAGS_DEBUG) -c -o $@ $<
 
-$(OBJDIR)/%.cpp.o: %.c | $(OBJDIR)
-	$(CXX) $(CFLAGS_OPT) -std=gnu++17 -fpermissive -c -o $@ $<
+$(OBJDIR)/%.debug.o: %.cpp | $(OBJDIR)
+	$(CXX) $(CXXSTD) $(CFLAGS_DEBUG) -c -o $@ $<
 
 $(OBJDIR)/%.fuzz.o: %.c | $(OBJDIR)
 	$(CC) $(CFLAGS_OPT) -fsanitize=fuzzer-no-link -c -o $@ $<
 
+$(OBJDIR)/%.fuzz.o: %.cpp | $(OBJDIR)
+	$(CXX) $(CXXSTD) $(CFLAGS_OPT) -fsanitize=fuzzer-no-link -c -o $@ $<
+
 $(OBJDIR)/%.check.o: %.c | $(OBJDIR)
 	$(CC) $(CFLAGS) -DCONFIG_CHECK_JSVALUE -c -o $@ $<
 
-regexp_test: libregexp.c libunicode.c cutils.c
-	$(CC) $(LDFLAGS) $(CFLAGS) -DTEST -o $@ libregexp.c libunicode.c cutils.c $(LIBS)
+$(OBJDIR)/%.check.o: %.cpp | $(OBJDIR)
+	$(CXX) $(CXXSTD) $(CFLAGS) -DCONFIG_CHECK_JSVALUE -c -o $@ $<
 
-unicode_gen: $(OBJDIR)/unicode_gen.host.o $(OBJDIR)/cutils.host.o libunicode.c unicode_gen_def.h
-	$(HOST_CC) $(LDFLAGS) $(CFLAGS) -o $@ $(OBJDIR)/unicode_gen.host.o $(OBJDIR)/cutils.host.o
+regexp_test: libregexp.cpp libunicode.cpp cutils.cpp
+	$(CXX) $(CXXSTD) $(LDFLAGS) $(CFLAGS) -DTEST -o $@ libregexp.cpp libunicode.cpp cutils.cpp $(LIBS)
+
+unicode_gen: $(OBJDIR)/unicode_gen.host.o $(OBJDIR)/cutils.host.o libunicode.cpp unicode_gen_def.h
+	$(HOST_CXX) $(LDFLAGS) $(CFLAGS) -o $@ $(OBJDIR)/unicode_gen.host.o $(OBJDIR)/cutils.host.o
 
 clean:
 	rm -f repl.c out.c
@@ -429,7 +445,7 @@ hello.c: $(QJSC) $(HELLO_SRCS)
 	$(QJSC) -e $(HELLO_OPTS) -o $@ $(HELLO_SRCS)
 
 examples/hello: $(OBJDIR)/hello.o $(QJS_LIB_OBJS)
-	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
+	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 # example of static JS compilation with modules
 HELLO_MODULE_SRCS=examples/hello_module.js
@@ -445,13 +461,13 @@ test_fib.c: $(QJSC) examples/test_fib.js
 	$(QJSC) -e -M examples/fib.so,fib -m -o $@ examples/test_fib.js
 
 examples/test_fib: $(OBJDIR)/test_fib.o $(OBJDIR)/examples/fib.o libquickjs$(LTOEXT).a
-	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
+	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 examples/fib.so: $(OBJDIR)/examples/fib.pic.o
-	$(CC) $(LDFLAGS) -shared -o $@ $^
+	$(CXX) $(LDFLAGS) -shared -o $@ $^
 
 examples/point.so: $(OBJDIR)/examples/point.pic.o
-	$(CC) $(LDFLAGS) -shared -o $@ $^
+	$(CXX) $(LDFLAGS) -shared -o $@ $^
 
 ###############################################################################
 # documentation
@@ -572,7 +588,7 @@ node-bench-v8:
 	node --jitless tests/bench-v8/combined.js
 
 tests/bjson.so: $(OBJDIR)/tests/bjson.pic.o
-	$(CC) $(LDFLAGS) -shared -o $@ $^ $(LIBS)
+	$(CXX) $(LDFLAGS) -shared -o $@ $^ $(LIBS)
 
 BENCHMARKDIR=../quickjs-benchmarks
 

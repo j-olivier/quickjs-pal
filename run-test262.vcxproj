@@ -79,8 +79,8 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <ItemGroup>
-    <ClCompile Include="run-test262.c" />
-    <ClCompile Include="zip.c" />
+    <ClCompile Include="run-test262.cpp" />
+    <ClCompile Include="zip.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="libquickjs.vcxproj">

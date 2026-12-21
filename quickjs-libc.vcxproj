@@ -79,8 +79,8 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <ItemGroup>
-    <ClCompile Include="quickjs-libc.c" />
-    <ClCompile Include="quickjs-libc-pal.c" />
+    <ClCompile Include="quickjs-libc.cpp" />
+    <ClCompile Include="quickjs-libc-pal.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="quickjs-libc.h" />

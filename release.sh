@@ -160,21 +160,21 @@ mkdir -p $outdir $outdir/doc $outdir/tests $outdir/examples $outdir/src $outdir/
 
 cp Makefile VERSION TODO Changelog readme.txt LICENSE \
    release.sh unicode_download.sh \
-   qjs.c qjsc.c repl.js \
-   quickjs.c quickjs.h quickjs-atom.h \
-   quickjs-libc.c quickjs-libc.h quickjs-opcode.h \
-   cutils.c cutils.h list.h \
-   libregexp.c libregexp.h libregexp-opcode.h \
-   libunicode.c libunicode.h libunicode-table.h \
-   dtoa.c dtoa.h \
+   qjs.cpp qjsc.cpp repl.js \
+   quickjs.cpp quickjs.h quickjs-atom.h \
+   quickjs-libc.cpp quickjs-libc.h quickjs-opcode.h \
+   cutils.cpp cutils.h list.h \
+   libregexp.cpp libregexp.h libregexp-opcode.h \
+   libunicode.cpp libunicode.h libunicode-table.h \
+   dtoa.cpp dtoa.h \
    unicode_gen.c unicode_gen_def.h \
-   run-test262.c test262o.conf test262.conf \
+   run-test262.cpp test262o.conf test262.conf \
    test262o_errors.txt test262_errors.txt \
    $outdir
 
 cp src/internal.h $outdir/src
 cp src/core/*.h $outdir/src/core
-for d in core vm compiler builtins debug; do cp src/$d/*.c $outdir/src/$d; done
+for d in core vm compiler builtins debug; do cp src/$d/*.cpp $outdir/src/$d; done
 
 cp tests/*.js tests/*.patch tests/bjson.c $outdir/tests
 

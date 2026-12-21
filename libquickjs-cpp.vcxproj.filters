@@ -9,79 +9,79 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="intl\collator.c">
+    <ClCompile Include="intl\collator.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\datetimeformat.c">
+    <ClCompile Include="intl\datetimeformat.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\displaynames.c">
+    <ClCompile Include="intl\displaynames.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\durationformat.c">
+    <ClCompile Include="intl\durationformat.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\intl.c">
+    <ClCompile Include="intl\intl.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\listformat.c">
+    <ClCompile Include="intl\listformat.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\locale-data.c">
+    <ClCompile Include="intl\locale-data.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\locale.c">
+    <ClCompile Include="intl\locale.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\numberformat.c">
+    <ClCompile Include="intl\numberformat.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\pluralrules.c">
+    <ClCompile Include="intl\pluralrules.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\relativetimeformat.c">
+    <ClCompile Include="intl\relativetimeformat.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="intl\segmenter.c">
+    <ClCompile Include="intl\segmenter.cpp">
       <Filter>intl</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\calendar.c">
+    <ClCompile Include="temporal\calendar.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\duration.c">
+    <ClCompile Include="temporal\duration.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\instant.c">
+    <ClCompile Include="temporal\instant.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\now.c">
+    <ClCompile Include="temporal\now.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\plaindate.c">
+    <ClCompile Include="temporal\plaindate.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\plaindatetime.c">
+    <ClCompile Include="temporal\plaindatetime.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\plainmonthday.c">
+    <ClCompile Include="temporal\plainmonthday.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\plaintime.c">
+    <ClCompile Include="temporal\plaintime.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\plainyearmonth.c">
+    <ClCompile Include="temporal\plainyearmonth.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\temporal.c">
+    <ClCompile Include="temporal\temporal.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\timezone.c">
+    <ClCompile Include="temporal\timezone.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\tzdata_generated.c">
+    <ClCompile Include="temporal\tzdata_generated.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
-    <ClCompile Include="temporal\zoneddatetime.c">
+    <ClCompile Include="temporal\zoneddatetime.cpp">
       <Filter>temporal</Filter>
     </ClCompile>
   </ItemGroup>
@@ -120,163 +120,163 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\core\atom.c">
+    <ClCompile Include="src\core\atom.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\core\bigint.c">
+    <ClCompile Include="src\core\bigint.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\core\cfunction.c">
+    <ClCompile Include="src\core\cfunction.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\core\class.c">
+    <ClCompile Include="src\core\class.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\core\convert.c">
+    <ClCompile Include="src\core\convert.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\core\exception.c">
+    <ClCompile Include="src\core\exception.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\core\gc.c">
+    <ClCompile Include="src\core\gc.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\core\malloc.c">
+    <ClCompile Include="src\core\malloc.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\core\operator.c">
+    <ClCompile Include="src\core\operator.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\core\print.c">
+    <ClCompile Include="src\core\print.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\core\property.c">
+    <ClCompile Include="src\core\property.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
     <ClCompile Include="src\core\proto.c">
       <Filter>src\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\core\runtime.c">
+    <ClCompile Include="src\core\runtime.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\core\shape.c">
+    <ClCompile Include="src\core\shape.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\core\string.c">
+    <ClCompile Include="src\core\string.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
     <ClCompile Include="src\core\types.c">
       <Filter>src\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\vm\generator.c">
+    <ClCompile Include="src\vm\generator.cpp">
       <Filter>src\vm</Filter>
     </ClCompile>
-    <ClCompile Include="src\vm\interpreter.c">
+    <ClCompile Include="src\vm\interpreter.cpp">
       <Filter>src\vm</Filter>
     </ClCompile>
-    <ClCompile Include="src\vm\module.c">
+    <ClCompile Include="src\vm\module.cpp">
       <Filter>src\vm</Filter>
     </ClCompile>
-    <ClCompile Include="src\vm\serialize.c">
+    <ClCompile Include="src\vm\serialize.cpp">
       <Filter>src\vm</Filter>
     </ClCompile>
-    <ClCompile Include="src\vm\vm_helpers.c">
+    <ClCompile Include="src\vm\vm_helpers.cpp">
       <Filter>src\vm</Filter>
     </ClCompile>
-    <ClCompile Include="src\compiler\compile.c">
+    <ClCompile Include="src\compiler\compile.cpp">
       <Filter>src\compiler</Filter>
     </ClCompile>
-    <ClCompile Include="src\compiler\emit.c">
+    <ClCompile Include="src\compiler\emit.cpp">
       <Filter>src\compiler</Filter>
     </ClCompile>
-    <ClCompile Include="src\compiler\types.c">
+    <ClCompile Include="src\compiler\types.cpp">
       <Filter>src\compiler</Filter>
     </ClCompile>
-    <ClCompile Include="src\compiler\funcdef.c">
+    <ClCompile Include="src\compiler\funcdef.cpp">
       <Filter>src\compiler</Filter>
     </ClCompile>
-    <ClCompile Include="src\compiler\lexer.c">
+    <ClCompile Include="src\compiler\lexer.cpp">
       <Filter>src\compiler</Filter>
     </ClCompile>
-    <ClCompile Include="src\compiler\parse_expr.c">
+    <ClCompile Include="src\compiler\parse_expr.cpp">
       <Filter>src\compiler</Filter>
     </ClCompile>
-    <ClCompile Include="src\compiler\parse_module.c">
+    <ClCompile Include="src\compiler\parse_module.cpp">
       <Filter>src\compiler</Filter>
     </ClCompile>
-    <ClCompile Include="src\compiler\parse_stmt.c">
+    <ClCompile Include="src\compiler\parse_stmt.cpp">
       <Filter>src\compiler</Filter>
     </ClCompile>
-    <ClCompile Include="src\compiler\resolve.c">
+    <ClCompile Include="src\compiler\resolve.cpp">
       <Filter>src\compiler</Filter>
     </ClCompile>
-    <ClCompile Include="src\builtins\array.c">
+    <ClCompile Include="src\builtins\array.cpp">
       <Filter>src\builtins</Filter>
     </ClCompile>
-    <ClCompile Include="src\builtins\arraybuffer.c">
+    <ClCompile Include="src\builtins\arraybuffer.cpp">
       <Filter>src\builtins</Filter>
     </ClCompile>
-    <ClCompile Include="src\builtins\bigint.c">
+    <ClCompile Include="src\builtins\bigint.cpp">
       <Filter>src\builtins</Filter>
     </ClCompile>
-    <ClCompile Include="src\builtins\collection.c">
+    <ClCompile Include="src\builtins\collection.cpp">
       <Filter>src\builtins</Filter>
     </ClCompile>
-    <ClCompile Include="src\builtins\date.c">
+    <ClCompile Include="src\builtins\date.cpp">
       <Filter>src\builtins</Filter>
     </ClCompile>
-    <ClCompile Include="src\builtins\disposable.c">
+    <ClCompile Include="src\builtins\disposable.cpp">
       <Filter>src\builtins</Filter>
     </ClCompile>
-    <ClCompile Include="src\builtins\error.c">
+    <ClCompile Include="src\builtins\error.cpp">
       <Filter>src\builtins</Filter>
     </ClCompile>
-    <ClCompile Include="src\builtins\function.c">
+    <ClCompile Include="src\builtins\function.cpp">
       <Filter>src\builtins</Filter>
     </ClCompile>
-    <ClCompile Include="src\builtins\global.c">
+    <ClCompile Include="src\builtins\global.cpp">
       <Filter>src\builtins</Filter>
     </ClCompile>
-    <ClCompile Include="src\builtins\iterator.c">
+    <ClCompile Include="src\builtins\iterator.cpp">
       <Filter>src\builtins</Filter>
     </ClCompile>
-    <ClCompile Include="src\builtins\json.c">
+    <ClCompile Include="src\builtins\json.cpp">
       <Filter>src\builtins</Filter>
     </ClCompile>
-    <ClCompile Include="src\builtins\math.c">
+    <ClCompile Include="src\builtins\math.cpp">
       <Filter>src\builtins</Filter>
     </ClCompile>
-    <ClCompile Include="src\builtins\number.c">
+    <ClCompile Include="src\builtins\number.cpp">
       <Filter>src\builtins</Filter>
     </ClCompile>
-    <ClCompile Include="src\builtins\object.c">
+    <ClCompile Include="src\builtins\object.cpp">
       <Filter>src\builtins</Filter>
     </ClCompile>
-    <ClCompile Include="src\builtins\promise.c">
+    <ClCompile Include="src\builtins\promise.cpp">
       <Filter>src\builtins</Filter>
     </ClCompile>
-    <ClCompile Include="src\builtins\proxy.c">
+    <ClCompile Include="src\builtins\proxy.cpp">
       <Filter>src\builtins</Filter>
     </ClCompile>
-    <ClCompile Include="src\builtins\regexp.c">
+    <ClCompile Include="src\builtins\regexp.cpp">
       <Filter>src\builtins</Filter>
     </ClCompile>
-    <ClCompile Include="src\builtins\string.c">
+    <ClCompile Include="src\builtins\string.cpp">
       <Filter>src\builtins</Filter>
     </ClCompile>
-    <ClCompile Include="src\builtins\typed_array.c">
+    <ClCompile Include="src\builtins\typed_array.cpp">
       <Filter>src\builtins</Filter>
     </ClCompile>
-    <ClCompile Include="src\builtins\weakref.c">
+    <ClCompile Include="src\builtins\weakref.cpp">
       <Filter>src\builtins</Filter>
     </ClCompile>
-    <ClCompile Include="src\debug\dump.c">
+    <ClCompile Include="src\debug\dump.cpp">
       <Filter>src\debug</Filter>
     </ClCompile>
-    <ClCompile Include="src\debug\dump_compiler.c">
+    <ClCompile Include="src\debug\dump_compiler.cpp">
       <Filter>src\debug</Filter>
     </ClCompile>
-    <ClCompile Include="src\debug\memusage.c">
+    <ClCompile Include="src\debug\memusage.cpp">
       <Filter>src\debug</Filter>
     </ClCompile>
   </ItemGroup>
