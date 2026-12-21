@@ -85,6 +85,14 @@ enum RegOpFlags : uint16_t {
     RF_IC     = 1 << 3,  /* one inline-cache word follows the instruction */
     RF_CALL   = 1 << 4,
     RF_SIDE   = 1 << 5,  /* writes memory visible outside the registers */
+    RF_DEREF  = 1 << 6,  /* dereferences its first ref use operand (the object): it must be non-null */
+};
+
+/* memory for the builder, the verifier and other tools that must not abort */
+struct RegAllocator {
+    void *opaque;
+    /* realloc semantics: size 0 frees, ptr NULL allocates; NULL on failure */
+    void *(*realloc_fn)(void *opaque, void *ptr, size_t size);
 };
 
 struct RegOpInfo {

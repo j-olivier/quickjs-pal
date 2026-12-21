@@ -288,6 +288,9 @@
     <ClCompile Include="src\vm\reginst.cpp">
       <Filter>src\vm</Filter>
     </ClCompile>
+    <ClCompile Include="src\vm\regverify.cpp">
+      <Filter>src\vm</Filter>
+    </ClCompile>
     <ClCompile Include="src\vm\serialize.cpp">
       <Filter>src\vm</Filter>
     </ClCompile>
@@ -372,6 +375,9 @@
       <Filter>src\vm</Filter>
     </ClInclude>
     <ClInclude Include="src\vm\reginst.h">
+      <Filter>src\vm</Filter>
+    </ClInclude>
+    <ClInclude Include="src\vm\regverify.h">
       <Filter>src\vm</Filter>
     </ClInclude>
     <ClInclude Include="src\vm\regcode-table.h">

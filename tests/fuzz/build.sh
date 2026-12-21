@@ -6,7 +6,7 @@
 #
 # <outdir> gets: qjs-san.exe (qjs with ASan+UBSan) and, in 'fuzz' mode, one
 # libFuzzer executable per target (fuzz-eval, fuzz-bytecode, fuzz-regexp,
-# fuzz-json). Includes Intl/Temporal.
+# fuzz-json, fuzz-regverify). Includes Intl/Temporal.
 set -e
 OUT=${1:?usage: build.sh <outdir> [san|fuzz]}
 MODE=${2:-san}
@@ -52,4 +52,14 @@ if [ "$MODE" = fuzz ]; then
     "$CC" $SAN -fsanitize=fuzzer -o "$OUT/fuzz-$t.exe" "$OUT/obj/fuzz-$t.o" $LIB_OBJS "$RT"
     echo "built $OUT/fuzz-$t.exe"
   done
+  # the verifier fuzzer needs only the register VM sources, not the engine
+  VSRC="src/vm/regcode.cpp src/vm/reginst.cpp src/vm/regverify.cpp"
+  VOBJS=""
+  for f in $VSRC; do
+    o="$OUT/obj/$(basename ${f%.cpp}).rv.o"
+    "$CC" $CFLAGS -std=gnu++17 -fno-exceptions -fno-rtti -c $f -o "$o"; VOBJS="$VOBJS $o"
+  done
+  "$CC" $CFLAGS -std=gnu++17 -fno-exceptions -fno-rtti -c tests/fuzz/fuzz_regverify.cpp -o "$OUT/obj/fuzz-regverify.o"
+  "$CC" $SAN -fsanitize=fuzzer -o "$OUT/fuzz-regverify.exe" "$OUT/obj/fuzz-regverify.o" $VOBJS "$RT"
+  echo "built $OUT/fuzz-regverify.exe"
 fi

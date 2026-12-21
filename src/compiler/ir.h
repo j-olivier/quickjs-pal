@@ -17,11 +17,7 @@
 
 #include "vm/regcode.h"
 
-struct IRAllocator {
-    void *opaque;
-    /* realloc semantics: size 0 frees, ptr NULL allocates; NULL on failure */
-    void *(*realloc_fn)(void *opaque, void *ptr, size_t size);
-};
+typedef RegAllocator IRAllocator;
 
 extern const IRAllocator ir_default_allocator; /* libc realloc */
 

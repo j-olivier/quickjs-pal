@@ -24,6 +24,8 @@ test_regcode
 test_regcode.exe
 test_ir
 test_ir.exe
+test_regverify
+test_regverify.exe
 test262
 test262_*.txt
 test262o
