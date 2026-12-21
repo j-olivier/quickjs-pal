@@ -149,33 +149,51 @@ static inline JSValue __JS_NewShortBigInt(JSContext *ctx, int32_t d)
 }
 #else
 
+#ifdef __cplusplus
+/* strongly typed NaN boxed value: no implicit conversion from or to
+   integers, pointers or doubles. The layout and the calling convention
+   are the same as a plain uint64_t. */
+struct JSValue {
+    uint64_t bits;
+    static constexpr JSValue from_bits(uint64_t b) { JSValue v = { b }; return v; }
+    constexpr bool operator==(JSValue o) const { return bits == o.bits; }
+    constexpr bool operator!=(JSValue o) const { return bits != o.bits; }
+};
+static_assert(sizeof(JSValue) == sizeof(uint64_t), "JSValue must stay a single register");
+static_assert(__is_trivially_copyable(JSValue), "JSValue must be trivially copyable");
+typedef JSValue JSValueConst;
+#define JS_VALUE_BITS(v) ((v).bits)
+#define JS_VALUE_FROM_BITS(b) JSValue::from_bits(b)
+#else
 typedef uint64_t JSValue;
-
 #define JSValueConst JSValue
+#define JS_VALUE_BITS(v) (v)
+#define JS_VALUE_FROM_BITS(b) (b)
+#endif
 
-#define JS_VALUE_GET_TAG(v) (int)((int64_t)(v) >> JS_NAN_BOX_TAG_SHIFT)
-#define JS_VALUE_GET_INT(v) (int)(v)
-#define JS_VALUE_GET_BOOL(v) (int)(v)
-#define JS_VALUE_GET_SHORT_BIG_INT(v) (int)(v)
-#define JS_VALUE_GET_PTR(v) (void *)(intptr_t)((v) & (((uint64_t)1 << JS_NAN_BOX_TAG_SHIFT) - 1))
+#define JS_VALUE_GET_TAG(v) (int)((int64_t)JS_VALUE_BITS(v) >> JS_NAN_BOX_TAG_SHIFT)
+#define JS_VALUE_GET_INT(v) (int)JS_VALUE_BITS(v)
+#define JS_VALUE_GET_BOOL(v) (int)JS_VALUE_BITS(v)
+#define JS_VALUE_GET_SHORT_BIG_INT(v) (int)JS_VALUE_BITS(v)
+#define JS_VALUE_GET_PTR(v) (void *)(intptr_t)(JS_VALUE_BITS(v) & (((uint64_t)1 << JS_NAN_BOX_TAG_SHIFT) - 1))
 
-#define JS_MKVAL(tag, val) (((uint64_t)(tag) << JS_NAN_BOX_TAG_SHIFT) | (uint32_t)(val))
-#define JS_MKPTR(tag, ptr) (((uint64_t)(tag) << JS_NAN_BOX_TAG_SHIFT) | (uintptr_t)(ptr))
+#define JS_MKVAL(tag, val) JS_VALUE_FROM_BITS(((uint64_t)(tag) << JS_NAN_BOX_TAG_SHIFT) | (uint32_t)(val))
+#define JS_MKPTR(tag, ptr) JS_VALUE_FROM_BITS(((uint64_t)(tag) << JS_NAN_BOX_TAG_SHIFT) | (uintptr_t)(ptr))
 
 #define JS_FLOAT64_ADDEND (0x7ff8000000000000 + ((uint64_t)(-JS_TAG_FIRST) << JS_NAN_BOX_TAG_SHIFT))
 
 static inline double JS_VALUE_GET_FLOAT64(JSValue v)
 {
     union {
-        JSValue v;
+        uint64_t v;
         double d;
     } u;
-    u.v = v;
+    u.v = JS_VALUE_BITS(v);
     u.v += JS_FLOAT64_ADDEND;
     return u.d;
 }
 
-#define JS_NAN (0xfff8000000000000 - JS_FLOAT64_ADDEND)
+#define JS_NAN JS_VALUE_FROM_BITS(0xfff8000000000000 - JS_FLOAT64_ADDEND)
 
 static inline JSValue __JS_NewFloat64(JSContext *ctx, double d)
 {
@@ -183,14 +201,14 @@ static inline JSValue __JS_NewFloat64(JSContext *ctx, double d)
         double d;
         uint64_t u64;
     } u;
-    JSValue v;
+    uint64_t v;
     u.d = d;
     /* normalize NaN */
     if (js_unlikely(d != d))
-        v = JS_NAN;
+        v = 0xfff8000000000000 - JS_FLOAT64_ADDEND;
     else
         v = u.u64 - JS_FLOAT64_ADDEND;
-    return v;
+    return JS_VALUE_FROM_BITS(v);
 }
 
 #define JS_TAG_IS_FLOAT64(tag) ((unsigned)((tag) - JS_TAG_FIRST) >= (JS_TAG_FLOAT64 - JS_TAG_FIRST))
@@ -210,7 +228,7 @@ static inline JS_BOOL JS_VALUE_IS_NAN(JSValue v)
 {
     uint32_t tag;
     tag = JS_VALUE_GET_TAG(v);
-    return tag == (uint32_t)((int64_t)JS_NAN >> JS_NAN_BOX_TAG_SHIFT);
+    return tag == (uint32_t)((int64_t)JS_VALUE_BITS(JS_NAN) >> JS_NAN_BOX_TAG_SHIFT);
 }
 
 static inline JSValue __JS_NewShortBigInt(JSContext *ctx, int32_t d)
