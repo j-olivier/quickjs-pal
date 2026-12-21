@@ -15,7 +15,7 @@ static void js_plainyearmonth_finalizer(JSRuntime *rt, JSValue val)
 {
     JSPlainYearMonthData *s = (JSPlainYearMonthData*)JS_GetOpaque(val, js_plainyearmonth_class_id);
     if (s)
-        js_free_rt(rt, s);
+        rt->Free(s);
 }
 
 static const JSClassDef js_plainyearmonth_class = {

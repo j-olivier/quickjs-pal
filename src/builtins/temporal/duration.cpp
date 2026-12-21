@@ -18,7 +18,7 @@ static void js_duration_finalizer(JSRuntime *rt, JSValue val)
 {
     JSDurationData *s = (JSDurationData*)JS_GetOpaque(val, js_duration_class_id);
     if (s) {
-        js_free_rt(rt, s);
+        rt->Free(s);
     }
 }
 

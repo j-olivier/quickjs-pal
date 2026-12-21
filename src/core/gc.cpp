@@ -97,7 +97,7 @@ static void mark_children(JSRuntime *rt, JSGCObjectHeader *gp,
                                provided it is a GC object */
                             mark_func(rt, &pr->u.var_ref->header);
                         } else if ((prs->flags & JS_PROP_TMASK) == JS_PROP_AUTOINIT) {
-                            js_autoinit_mark(rt, pr, mark_func);
+                            rt->AutoinitMark(pr, mark_func);
                         }
                     } else {
                         rt->MarkValue(pr->u.value, mark_func);
@@ -180,7 +180,7 @@ static void mark_children(JSRuntime *rt, JSGCObjectHeader *gp,
     case JS_GC_OBJ_TYPE_MODULE:
         {
             JSModuleDef *m = (JSModuleDef *)gp;
-            js_mark_module_def(rt, m, mark_func);
+            rt->MarkModuleDef(m, mark_func);
         }
         break;
     default:

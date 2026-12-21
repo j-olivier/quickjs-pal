@@ -228,8 +228,9 @@ static BOOL JS_AtomIsString(JSContext *ctx, JSAtom v)
     return JS_AtomGetKind(ctx, v) == JSAtomKindEnum::JS_ATOM_KIND_STRING;
 }
 
-JSAtom js_get_atom_index(JSRuntime *rt, JSAtomStruct *p)
+JSAtom JSRuntime::GetAtomIndex(JSAtomStruct *p)
 {
+    JSRuntime *rt = this;
     uint32_t i = p->hash_next;  /* atom_index */
     if (p->atom_type != JS_ATOM_TYPE_SYMBOL) {
         JSAtomStruct *p1;
@@ -260,7 +261,7 @@ static JSAtom __JS_NewAtom(JSRuntime *rt, JSString *str, int atom_type)
         /* str is not NULL */
         if (str->atom_type == atom_type) {
             /* str is the atom, return its index */
-            i = js_get_atom_index(rt, str);
+            i = rt->GetAtomIndex(str);
             /* reduce string refcount and increase atom's unless constant */
             if (__JS_AtomIsConst(i))
                 js_rc(str)->ref_count--;
@@ -357,7 +358,7 @@ static JSAtom __JS_NewAtom(JSRuntime *rt, JSString *str, int atom_type)
 #endif
             memcpy(p->u.str8, str->u.str8, (str->len << str->is_wide_char) +
                    1 - str->is_wide_char);
-            js_free_string(rt, str);
+            rt->FreeString(str);
         }
     } else {
         p = (JSAtomStruct *)rt->Malloc(sizeof(JSAtomStruct)); /* empty wide string */
@@ -396,7 +397,7 @@ static JSAtom __JS_NewAtom(JSRuntime *rt, JSString *str, int atom_type)
     i = JS_ATOM_NULL;
  done:
     if (str)
-        js_free_string(rt, str);
+        rt->FreeString(str);
     return i;
 }
 
@@ -405,7 +406,7 @@ static JSAtom __JS_NewAtomInit(JSRuntime *rt, const char *str, int len,
                                int atom_type)
 {
     JSString *p;
-    p = js_alloc_string_rt(rt, len, 0);
+    p = rt->AllocString(len, 0);
     if (!p)
         return JS_ATOM_NULL;
     memcpy(p->u.str8, str, len);
@@ -507,7 +508,7 @@ static JSAtom JS_NewAtomStr(JSContext *ctx, JSString *p)
     uint32_t n;
     if (is_num_string(&n, p)) {
         if (n <= JS_ATOM_MAX_INT) {
-            js_free_string(rt, p);
+            rt->FreeString(p);
             return __JS_AtomFromUInt32(n);
         }
     }

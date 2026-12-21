@@ -465,7 +465,7 @@ fail:
 int lre_check_stack_overflow(void *opaque, size_t alloca_size)
 {
     JSContext *ctx = (JSContext *)opaque;
-    return js_check_stack_overflow(ctx->rt, alloca_size);
+    return ctx->rt->CheckStackOverflow(alloca_size);
 }
 
 int lre_check_timeout(void *opaque)

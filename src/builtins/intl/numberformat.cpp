@@ -1205,11 +1205,11 @@ static void js_numberformat_finalizer(JSRuntime *rt, JSValue val)
 {
     JSNumberFormatData *s = (JSNumberFormatData*)JS_GetOpaque(val, js_numberformat_class_id);
     if (s) {
-        js_free_rt(rt, s->locale);
-        js_free_rt(rt, s->locale_canonical);
-        js_free_rt(rt, s->currency);
-        js_free_rt(rt, s->unit);
-        js_free_rt(rt, s);
+        rt->Free(s->locale);
+        rt->Free(s->locale_canonical);
+        rt->Free(s->currency);
+        rt->Free(s->unit);
+        rt->Free(s);
     }
 }
 

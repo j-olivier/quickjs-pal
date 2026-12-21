@@ -7,8 +7,9 @@
  * compiled on its own (see quickjs.c for the license).
  */
 
-static void js_trigger_gc(JSRuntime *rt, size_t size)
+void JSRuntime::TriggerGC(size_t size)
 {
+    JSRuntime *rt = this;
     BOOL force_gc;
 #ifdef FORCE_GC_AT_MALLOC
     force_gc = TRUE;
@@ -198,11 +199,7 @@ char *JSContext::Strdup(const char *str)
 }
 
 /* public allocation API (src/quickjs.h) */
-void *js_malloc_rt(JSRuntime *rt, size_t size) { return rt->Malloc(size); }
-void js_free_rt(JSRuntime *rt, void *ptr) { rt->Free(ptr); }
 void *js_realloc_rt(JSRuntime *rt, void *ptr, size_t size) { return rt->Realloc(ptr, size); }
-size_t js_malloc_usable_size_rt(JSRuntime *rt, const void *ptr) { return rt->UsableSize(ptr); }
-void *js_mallocz_rt(JSRuntime *rt, size_t size) { return rt->Mallocz(size); }
 void *js_malloc(JSContext *ctx, size_t size) { return ctx->Malloc(size); }
 void js_free(JSContext *ctx, void *ptr) { ctx->Free(ptr); }
 void *js_realloc(JSContext *ctx, void *ptr, size_t size) { return ctx->Realloc(ptr, size); }
@@ -377,8 +374,9 @@ int init_class_range(JSRuntime *rt, JSClassShortDef const *tab,
    JS_SetRuntimeStack()). Returns NULL if not enough room is left.
    The caller must give the memory back in LIFO order, by setting
    rt->call_stack_top back to the returned pointer. */
-static void *js_call_stack_alloc(JSRuntime *rt, size_t size)
+void *JSRuntime::CallStackAlloc(size_t size)
 {
+    JSRuntime *rt = this;
     uint8_t *p = rt->call_stack_top;
     if (unlikely(size > (size_t)(rt->call_stack_buf_end - p)))
         return NULL;
@@ -729,8 +727,9 @@ static inline JSAtomStruct *atom_set_free(uint32_t v)
 }
 
 /* Note: the string contents are uninitialized */
-static JSString *js_alloc_string_rt(JSRuntime *rt, int max_len, int is_wide_char)
+JSString *JSRuntime::AllocString(int max_len, int is_wide_char)
 {
+    JSRuntime *rt = this;
     JSString *str;
     str = (JSString *)rt->Malloc(js_flex_size(sizeof(JSString) + 1 - is_wide_char, max_len, is_wide_char ? 2 : 1));
     if (unlikely(!str))
@@ -750,7 +749,7 @@ static JSString *js_alloc_string_rt(JSRuntime *rt, int max_len, int is_wide_char
 JSString *js_alloc_string(JSContext *ctx, int max_len, int is_wide_char)
 {
     JSString *p;
-    p = js_alloc_string_rt(ctx->rt, max_len, is_wide_char);
+    p = ctx->rt->AllocString(max_len, is_wide_char);
     if (unlikely(!p)) {
         ctx->ThrowOutOfMemory();
         return NULL;
@@ -759,8 +758,9 @@ JSString *js_alloc_string(JSContext *ctx, int max_len, int is_wide_char)
 }
 
 /* same as JS_FreeValueRT() but faster */
-static inline void js_free_string(JSRuntime *rt, JSString *str)
+inline void JSRuntime::FreeString(JSString *str)
 {
+    JSRuntime *rt = this;
     if (--js_rc(str)->ref_count <= 0) {
         if (str->atom_type) {
             rt->FreeAtomStruct(str);
@@ -796,7 +796,7 @@ void JSRuntime::FreeRuntime()
         rt->Free(e);
     }
     init_list_head(&rt->job_list);
-    js_atomics_free_waiters(rt);
+    rt->AtomicsFreeWaiters();
 
     /* don't remove the weak objects to avoid create new jobs with
        FinalizationRegistry */
@@ -1209,11 +1209,11 @@ void JS_FreeContext(JSContext *ctx)
     ctx->FreeValue(ctx->function_ctor);
     ctx->FreeValue(ctx->function_proto);
 
-    js_free_shape_null(ctx->rt, ctx->array_shape);
-    js_free_shape_null(ctx->rt, ctx->arguments_shape);
-    js_free_shape_null(ctx->rt, ctx->mapped_arguments_shape);
-    js_free_shape_null(ctx->rt, ctx->regexp_shape);
-    js_free_shape_null(ctx->rt, ctx->regexp_result_shape);
+    ctx->rt->FreeShapeNull(ctx->array_shape);
+    ctx->rt->FreeShapeNull(ctx->arguments_shape);
+    ctx->rt->FreeShapeNull(ctx->mapped_arguments_shape);
+    ctx->rt->FreeShapeNull(ctx->regexp_shape);
+    ctx->rt->FreeShapeNull(ctx->regexp_result_shape);
 
     list_del(&ctx->link);
     remove_gc_object(&ctx->header);

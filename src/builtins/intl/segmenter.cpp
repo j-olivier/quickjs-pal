@@ -44,8 +44,8 @@ static void js_segmenter_finalizer(JSRuntime *rt, JSValue val)
 {
     JSSegmenterData *s = (JSSegmenterData*)JS_GetOpaque(val, js_segmenter_class_id);
     if (s) {
-        js_free_rt(rt, s->locale);
-        js_free_rt(rt, s);
+        rt->Free(s->locale);
+        rt->Free(s);
     }
 }
 
@@ -55,7 +55,7 @@ static void js_segments_finalizer(JSRuntime *rt, JSValue val)
     if (s) {
         rt->FreeValue(s->segmenter);
         rt->FreeValue(s->string);
-        js_free_rt(rt, s);
+        rt->Free(s);
     }
 }
 
@@ -75,7 +75,7 @@ static void js_segment_iterator_finalizer(JSRuntime *rt, JSValue val)
     if (s) {
         rt->FreeValue(s->segmenter);
         rt->FreeValue(s->string);
-        js_free_rt(rt, s);
+        rt->Free(s);
     }
 }
 

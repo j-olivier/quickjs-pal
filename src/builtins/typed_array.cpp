@@ -3949,8 +3949,9 @@ void JSRuntime::AtomicsSetAsyncWaker(JS_AtomicsAsyncWaker *cb, void *opaque)
 }
 
 /* free the asynchronous waiters of a runtime (JS_FreeRuntime) */
-void js_atomics_free_waiters(JSRuntime *rt)
+void JSRuntime::AtomicsFreeWaiters()
 {
+    JSRuntime *rt = this;
     struct list_head *el, *el1;
     JSAtomicsWaiter *waiter;
     JSPal *pal = rt->pal;

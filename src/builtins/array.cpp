@@ -2167,7 +2167,7 @@ static int64_t JS_FlattenIntoArray(JSContext *ctx, JSValueConst target,
     int64_t sourceIndex, elementLen;
     int present, is_array;
 
-    if (js_check_stack_overflow(ctx->rt, 0)) {
+    if (ctx->rt->CheckStackOverflow(0)) {
         ctx->ThrowStackOverflow();
         return -1;
     }

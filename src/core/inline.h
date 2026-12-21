@@ -231,7 +231,7 @@ static inline uintptr_t js_get_stack_pointer(void)
     return 0;
 }
 
-static inline BOOL js_check_stack_overflow(JSRuntime *rt, size_t alloca_size)
+inline BOOL JSRuntime::CheckStackOverflow(size_t alloca_size)
 {
     return FALSE;
 }
@@ -242,8 +242,9 @@ static inline uintptr_t js_get_stack_pointer(void)
     return (uintptr_t)__builtin_frame_address(0);
 }
 
-static inline BOOL js_check_stack_overflow(JSRuntime *rt, size_t alloca_size)
+inline BOOL JSRuntime::CheckStackOverflow(size_t alloca_size)
 {
+    JSRuntime *rt = this;
     uintptr_t sp;
     sp = js_get_stack_pointer() - alloca_size;
     return unlikely(sp < rt->stack_limit);
@@ -413,5 +414,7 @@ inline JSValue JSRuntime::DupValue(JSValueConst v)
     }
     return (JSValue)v;
 }
+
+/* JSRuntime helpers */
 
 #endif /* QUICKJS_INLINE_H */

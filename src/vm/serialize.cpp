@@ -764,7 +764,7 @@ static int JS_WriteObjectRec(BCWriterState *s, JSValueConst obj)
 {
     uint32_t tag;
 
-    if (js_check_stack_overflow(s->ctx->rt, 0)) {
+    if (s->ctx->rt->CheckStackOverflow(0)) {
         s->ctx->ThrowStackOverflow();
         return -1;
     }
@@ -1184,7 +1184,7 @@ static JSString *JS_ReadString(BCReaderState *s)
     size = (size_t)len << is_wide_char;
     if (!s->rd.read_bytes(p->u.str8, size)) {
         bc_read_error_end(s);
-        js_free_string(s->ctx->rt, p);
+        s->ctx->rt->FreeString(p);
         return NULL;
     }
     if (is_wide_char) {
@@ -1976,7 +1976,7 @@ static JSValue JS_ReadObjectRec(BCReaderState *s)
     uint8_t tag;
     JSValue obj = JS_UNDEFINED;
 
-    if (js_check_stack_overflow(ctx->rt, 0))
+    if (ctx->rt->CheckStackOverflow(0))
         return ctx->ThrowStackOverflow();
 
     if (bc_get_u8(s, &tag))

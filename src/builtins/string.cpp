@@ -108,7 +108,7 @@ JSValue js_string_constructor(JSContext *ctx, JSValueConst new_target,
     } else {
         if (JS_IsUndefined(new_target) && JS_IsSymbol(argv[0])) {
             JSAtomStruct *p = (JSAtomStruct *)argv[0].as_ptr();
-            val = JS_ConcatString3(ctx, "Symbol(", ctx->AtomToString(js_get_atom_index(ctx->rt, p)), ")");
+            val = JS_ConcatString3(ctx, "Symbol(", ctx->AtomToString(ctx->rt->GetAtomIndex(p)), ")");
         } else {
             val = ctx->ToString(argv[0]);
         }

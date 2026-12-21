@@ -78,8 +78,8 @@ static void js_pluralrules_finalizer(JSRuntime *rt, JSValue val)
 {
     JSPluralRulesData *s = (JSPluralRulesData*)JS_GetOpaque(val, js_pluralrules_class_id);
     if (s) {
-        js_free_rt(rt, s->locale);
-        js_free_rt(rt, s);
+        rt->Free(s->locale);
+        rt->Free(s);
     }
 }
 

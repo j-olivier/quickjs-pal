@@ -726,7 +726,7 @@ static void js_print_value(JSPrintValueState *s, JSValueConst val)
     case JS_TAG_SYMBOL:
         {
             JSAtomStruct *p = (JSAtomStruct *)val.as_ptr();
-            js_print_atom(s, js_get_atom_index(s->rt, p));
+            js_print_atom(s, s->rt->GetAtomIndex(p));
         }
         break;
     case JS_TAG_MODULE:

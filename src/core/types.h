@@ -299,6 +299,12 @@ typedef struct {
 
 /* end JS Malloc */
 
+struct JSProperty;
+struct JSMapIteratorData;
+struct JSDisposableStack;
+struct JSAsyncGeneratorData;
+struct JSPromiseFunctionDataResolved;
+
 struct JSRuntime {
     /* memory (the allocator checks the size, see JS_MALLOC_MAX_SIZE) */
     void *Malloc(size_t size);
@@ -307,6 +313,31 @@ struct JSRuntime {
     void Free(void *ptr);
     size_t UsableSize(const void *ptr);
     void ThrowFatalError(int32_t code, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+
+    /* runtime */
+    JSString * AllocString(int max_len, int is_wide_char);
+    void * CallStackAlloc(size_t size);
+    BOOL CheckStackOverflow(size_t alloca_size);
+    void RecordFatalError(int32_t code, const char *fmt, va_list ap);
+    void FreeString(JSString *str);
+    void FreeShape(JSShape *sh);
+    void FreeShape0(JSShape *sh);
+    void FreeShapeNull(JSShape *sh);
+    void FreeModuleDef(JSModuleDef *m);
+    void MarkModuleDef(JSModuleDef *m, JS_MarkFunc *mark_func);
+    JSAtom GetAtomIndex(JSAtomStruct *p);
+    __maybe_unused void MallocDumpArenas();
+    void ShapeHashLink(JSShape *sh);
+    void ShapeHashUnlink(JSShape *sh);
+    void TriggerGC(size_t size);
+    void AtomicsFreeWaiters();
+    void AutoinitFree(JSProperty *pr);
+    void AutoinitMark(JSProperty *pr, JS_MarkFunc *mark_func);
+    void FreeMapIteratorInternal(JSMapIteratorData *it);
+    void WeakrefFree(JSValue val);
+    void DisposableStackClear(struct JSDisposableStack *ds);
+    void AsyncGeneratorFree(JSAsyncGeneratorData *s);
+    void PromiseResolveFunctionFreeResolved(JSPromiseFunctionDataResolved *sr);
 
     /* runtime */
     void SetRuntimeInfo(const char *s);

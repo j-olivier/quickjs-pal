@@ -179,9 +179,9 @@ static JSValue js_promise_resolve_thenable_job(JSContext *ctx,
     return res;
 }
 
-static void js_promise_resolve_function_free_resolved(JSRuntime *rt,
-                                                      JSPromiseFunctionDataResolved *sr)
+void JSRuntime::PromiseResolveFunctionFreeResolved(JSPromiseFunctionDataResolved *sr)
 {
+    JSRuntime *rt = this;
     if (--sr->ref_count == 0) {
         rt->Free(sr);
     }
@@ -225,7 +225,7 @@ static int js_create_resolving_functions(JSContext *ctx,
         js_function_set_properties(ctx, obj, JS_ATOM_empty_string, 1);
         resolving_funcs[i] = obj;
     }
-    js_promise_resolve_function_free_resolved(ctx->rt, sr);
+    ctx->rt->PromiseResolveFunctionFreeResolved(sr);
     return ret;
 }
 
@@ -233,7 +233,7 @@ static void js_promise_resolve_function_finalizer(JSRuntime *rt, JSValue val)
 {
     JSPromiseFunctionData *s = JS_VALUE_GET_OBJ(val)->u.promise_function_data;
     if (s) {
-        js_promise_resolve_function_free_resolved(rt, s->presolved);
+        rt->PromiseResolveFunctionFreeResolved(s->presolved);
         rt->FreeValue(s->promise);
         rt->Free(s);
     }

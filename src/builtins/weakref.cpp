@@ -20,7 +20,7 @@ static void js_weakref_finalizer(JSRuntime *rt, JSValue val)
     JSWeakRefData *wrd = (JSWeakRefData *)JS_GetOpaque(val, JS_CLASS_WEAK_REF);
     if (!wrd)
         return;
-    js_weakref_free(rt, wrd->target);
+    rt->WeakrefFree(wrd->target);
     list_del(&wrd->weakref_header.link);
     rt->Free(wrd);
 }
@@ -30,7 +30,7 @@ void weakref_delete_weakref(JSRuntime *rt, JSWeakRefHeader *wh)
     JSWeakRefData *wrd = container_of(wh, JSWeakRefData, weakref_header);
 
     if (!js_weakref_is_live(wrd->target)) {
-        js_weakref_free(rt, wrd->target);
+        rt->WeakrefFree(wrd->target);
         wrd->target = JS_UNDEFINED;
     }
 }
@@ -102,8 +102,8 @@ static void js_finrec_finalizer(JSRuntime *rt, JSValue val)
         struct list_head *el, *el1;
         list_for_each_safe(el, el1, &frd->entries) {
             JSFinRecEntry *fre = list_entry(el, JSFinRecEntry, link);
-            js_weakref_free(rt, fre->target);
-            js_weakref_free(rt, fre->token);
+            rt->WeakrefFree(fre->target);
+            rt->WeakrefFree(fre->token);
             rt->FreeValue(fre->held_val);
             rt->Free(fre);
         }
@@ -143,7 +143,7 @@ void finrec_delete_weakref(JSRuntime *rt, JSWeakRefHeader *wh)
         JSFinRecEntry *fre = list_entry(el, JSFinRecEntry, link);
 
         if (!js_weakref_is_live(fre->token)) {
-            js_weakref_free(rt, fre->token);
+            rt->WeakrefFree(fre->token);
             fre->token = JS_UNDEFINED;
         }
 
@@ -154,8 +154,8 @@ void finrec_delete_weakref(JSRuntime *rt, JSWeakRefHeader *wh)
             /* no exception is raised to avoid recursing into the GC */
             JS_EnqueueJob2(frd->realm, js_finrec_job, 2, args, TRUE);
                 
-            js_weakref_free(rt, fre->target);
-            js_weakref_free(rt, fre->token);
+            rt->WeakrefFree(fre->target);
+            rt->WeakrefFree(fre->token);
             rt->FreeValue(fre->held_val);
             list_del(&fre->link);
             rt->Free(fre);
@@ -240,8 +240,8 @@ static JSValue js_finrec_unregister(JSContext *ctx, JSValueConst this_val, int a
     list_for_each_safe(el, el1, &frd->entries) {
         JSFinRecEntry *fre = list_entry(el, JSFinRecEntry, link);
         if (js_weakref_is_live(fre->token) && js_same_value(ctx, fre->token, token)) {
-            js_weakref_free(ctx->rt, fre->target);
-            js_weakref_free(ctx->rt, fre->token);
+            ctx->rt->WeakrefFree(fre->target);
+            ctx->rt->WeakrefFree(fre->token);
             ctx->FreeValue(fre->held_val);
             list_del(&fre->link);
             ctx->Free(fre);

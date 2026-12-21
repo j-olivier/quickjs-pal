@@ -35,10 +35,10 @@ static void js_listformat_finalizer(JSRuntime *rt, JSValue val)
 {
     JSListFormatData *s = (JSListFormatData*)JS_GetOpaque(val, js_listformat_class_id);
     if (s) {
-        js_free_rt(rt, s->locale);
-        js_free_rt(rt, s->type);
-        js_free_rt(rt, s->style);
-        js_free_rt(rt, s);
+        rt->Free(s->locale);
+        rt->Free(s->type);
+        rt->Free(s->style);
+        rt->Free(s);
     }
 }
 

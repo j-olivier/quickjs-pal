@@ -32,9 +32,9 @@ static JSModuleDef *js_new_module_def(JSContext *ctx, JSAtom name)
     return m;
 }
 
-static void js_mark_module_def(JSRuntime *rt, JSModuleDef *m,
-                               JS_MarkFunc *mark_func)
+void JSRuntime::MarkModuleDef(JSModuleDef *m, JS_MarkFunc *mark_func)
 {
+    JSRuntime *rt = this;
     int i;
 
     for(i = 0; i < m->req_module_entries_count; i++) {
@@ -61,8 +61,9 @@ static void js_mark_module_def(JSRuntime *rt, JSModuleDef *m,
     rt->MarkValue(m->attributes, mark_func);
 }
 
-static void js_free_module_def(JSRuntime *rt, JSModuleDef *m)
+void JSRuntime::FreeModuleDef(JSModuleDef *m)
 {
+    JSRuntime *rt = this;
     int i;
 
     rt->FreeAtom(m->module_name);
@@ -1049,7 +1050,7 @@ static int js_inner_module_linking(JSContext *ctx, JSModuleDef *m,
     BOOL is_c_module;
     JSValue ret_val;
 
-    if (js_check_stack_overflow(ctx->rt, 0)) {
+    if (ctx->rt->CheckStackOverflow(0)) {
         ctx->ThrowStackOverflow();
         return -1;
     }
@@ -1627,7 +1628,7 @@ static int gather_available_ancestors(JSContext *ctx, JSModuleDef *module,
 {
     int i;
 
-    if (js_check_stack_overflow(ctx->rt, 0)) {
+    if (ctx->rt->CheckStackOverflow(0)) {
         ctx->ThrowStackOverflow();
         return -1;
     }
@@ -1685,7 +1686,7 @@ static JSValue js_async_module_execution_rejected(JSContext *ctx, JSValueConst t
 #ifdef DUMP_MODULE_EXEC
     js_dump_module(ctx, __func__, module);
 #endif
-    if (js_check_stack_overflow(ctx->rt, 0))
+    if (ctx->rt->CheckStackOverflow(0))
         return ctx->ThrowStackOverflow();
 
     if (module->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED) {
@@ -1853,7 +1854,7 @@ static int js_inner_module_evaluation(JSContext *ctx, JSModuleDef *m,
     js_dump_module(ctx, __func__, m);
 #endif
 
-    if (js_check_stack_overflow(ctx->rt, 0)) {
+    if (ctx->rt->CheckStackOverflow(0)) {
         ctx->ThrowStackOverflow();
         *pvalue = ctx->GetException();
         return -1;

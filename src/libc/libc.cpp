@@ -989,7 +989,7 @@ static void js_std_file_finalizer(JSRuntime *rt, JSValue val)
             else
                 fclose(s->f);
         }
-        js_free_rt(rt, s);
+        rt->Free(s);
     }
 }
 
@@ -2078,7 +2078,7 @@ static void free_rw_handler(JSRuntime *rt, JSOSRWHandler *rh)
     for(i = 0; i < 2; i++) {
         rt->FreeValue(rh->rw_func[i]);
     }
-    js_free_rt(rt, rh);
+    rt->Free(rh);
 }
 
 static JSValue js_os_setReadHandler(JSContext *ctx, JSValueConst this_val,
@@ -2139,7 +2139,7 @@ static void free_sh(JSRuntime *rt, JSOSSignalHandler *sh)
 {
     list_del(&sh->link);
     rt->FreeValue(sh->func);
-    js_free_rt(rt, sh);
+    rt->Free(sh);
 }
 
 static void os_signal_handler(int sig_num)
@@ -2222,7 +2222,7 @@ static void free_timer(JSRuntime *rt, JSOSTimer *th)
 {
     list_del(&th->link);
     rt->FreeValue(th->func);
-    js_free_rt(rt, th);
+    rt->Free(th);
 }
 
 static JSValue js_os_setTimeout(JSContext *ctx, JSValueConst this_val,
@@ -3621,7 +3621,7 @@ static void js_free_port(JSRuntime *rt, JSWorkerMessageHandler *port)
         rt->FreeValue(port->on_message_func);
         if (port->link.prev)
             list_del(&port->link);
-        js_free_rt(rt, port);
+        rt->Free(port);
     }
 }
 
@@ -3632,7 +3632,7 @@ static void js_worker_finalizer(JSRuntime *rt, JSValue val)
         js_free_message_pipe(rt, worker->recv_pipe);
         js_free_message_pipe(rt, worker->send_pipe);
         js_free_port(rt, worker->msg_handler);
-        js_free_rt(rt, worker);
+        rt->Free(worker);
     }
 }
 

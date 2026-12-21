@@ -41,8 +41,9 @@ BOOL js_weakref_is_live(JSValueConst val)
 }
 
 /* 'val' can be JS_UNDEFINED */
-void js_weakref_free(JSRuntime *rt, JSValue val)
+void JSRuntime::WeakrefFree(JSValue val)
 {
+    JSRuntime *rt = this;
     if (val.tag() == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(val);
         assert(p->weakref_count >= 1);
@@ -490,7 +491,7 @@ static JSMapRecord *set_add_record(JSContext *ctx, JSMapState *s,
 static void map_delete_record_internal(JSRuntime *rt, JSMapState *s, JSMapRecord *mr)
 {
     if (s->is_weak) {
-        js_weakref_free(rt, mr->key);
+        rt->WeakrefFree(mr->key);
     } else {
         rt->FreeValue(mr->key);
     }
@@ -719,8 +720,9 @@ static JSMapIteratorData *js_create_map_iterator_internal(JSContext *ctx, JSValu
     return it;
 }
 
-static void js_free_map_iterator_internal(JSRuntime *rt, JSMapIteratorData *it)
+void JSRuntime::FreeMapIteratorInternal(JSMapIteratorData *it)
 {
+    JSRuntime *rt = this;
     /* During the GC sweep phase the Map finalizer may be
        called before the Map iterator finalizer */
     if (it->link.next)
@@ -770,13 +772,13 @@ static JSValue js_map_forEach(JSContext *ctx, JSValueConst this_val,
             if (!magic)
                 ctx->FreeValue(args[1]);
             if (JS_IsException(ret)) {
-                js_free_map_iterator_internal(ctx->rt, it);
+                ctx->rt->FreeMapIteratorInternal(it);
                 return JS_EXCEPTION;
             }
             ctx->FreeValue(ret);
         }
     }
-    js_free_map_iterator_internal(ctx->rt, it);
+    ctx->rt->FreeMapIteratorInternal(it);
     return JS_UNDEFINED;
 }
 
@@ -920,7 +922,7 @@ void js_map_finalizer(JSRuntime *rt, JSValue val)
             if (JS_IsUninitialized(mr->key))
                 continue;
             if (s->is_weak)
-                js_weakref_free(rt, mr->key);
+                rt->WeakrefFree(mr->key);
             else
                 rt->FreeValue(mr->key);
             rt->FreeValue(mr->value);
@@ -964,7 +966,7 @@ void js_map_iterator_finalizer(JSRuntime *rt, JSValue val)
     p = JS_VALUE_GET_OBJ(val);
     it = p->u.map_iterator_data;
     if (it)
-        js_free_map_iterator_internal(rt, it);
+        rt->FreeMapIteratorInternal(it);
 }
 
 void js_map_iterator_mark(JSRuntime *rt, JSValueConst val,

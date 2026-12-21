@@ -22,12 +22,12 @@ static void js_displaynames_finalizer(JSRuntime *rt, JSValue val)
 {
     JSDisplayNamesData *s = (JSDisplayNamesData*)JS_GetOpaque(val, js_displaynames_class_id);
     if (s) {
-        js_free_rt(rt, s->locale);
-        js_free_rt(rt, s->style);
-        js_free_rt(rt, s->type);
-        js_free_rt(rt, s->fallback);
-        js_free_rt(rt, s->languageDisplay);
-        js_free_rt(rt, s);
+        rt->Free(s->locale);
+        rt->Free(s->style);
+        rt->Free(s->type);
+        rt->Free(s->fallback);
+        rt->Free(s->languageDisplay);
+        rt->Free(s);
     }
 }
 

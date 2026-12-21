@@ -1020,7 +1020,7 @@ static __exception int next_token(JSParseState *s)
     BOOL ident_has_escape;
     JSAtom atom;
 
-    if (js_check_stack_overflow(s->ctx->rt, 0)) {
+    if (s->ctx->rt->CheckStackOverflow(0)) {
         return js_parse_error(s, "stack overflow");
     }
 
@@ -1667,7 +1667,7 @@ static __exception int json_next_token(JSParseState *s)
     int c;
     JSAtom atom;
 
-    if (js_check_stack_overflow(s->ctx->rt, 0)) {
+    if (s->ctx->rt->CheckStackOverflow(0)) {
         return js_parse_error(s, "stack overflow");
     }
 

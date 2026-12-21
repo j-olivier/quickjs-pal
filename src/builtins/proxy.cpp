@@ -217,7 +217,7 @@ static JSProxyData *get_proxy_method(JSContext *ctx, JSValue *pmethod,
     JSValue method;
 
     /* safer to test recursion in all proxy methods */
-    if (js_check_stack_overflow(ctx->rt, 0)) {
+    if (ctx->rt->CheckStackOverflow(0)) {
         ctx->ThrowStackOverflow();
         return NULL;
     }
@@ -1303,7 +1303,7 @@ static JSValue js_symbol_get_description(JSContext *ctx, JSValueConst this_val)
     if (p->len == 0 && p->is_wide_char != 0) {
         ret = JS_UNDEFINED;
     } else {
-        ret = ctx->AtomToString(js_get_atom_index(ctx->rt, p));
+        ret = ctx->AtomToString(ctx->rt->GetAtomIndex(p));
     }
     ctx->FreeValue(val);
     return ret;

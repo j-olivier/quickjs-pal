@@ -41,7 +41,7 @@ static void js_point_finalizer(JSRuntime *rt, JSValue val)
 {
     JSPointData *s = JS_GetOpaque(val, js_point_class_id);
     /* Note: 's' can be NULL in case JS_SetOpaque() was not called */
-    js_free_rt(rt, s);
+    rt->Free(s);
 }
 
 static JSValue js_point_ctor(JSContext *ctx,

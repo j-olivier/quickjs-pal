@@ -16,7 +16,7 @@ static void js_instant_finalizer(JSRuntime *rt, JSValue val)
 {
     JSInstantData *s = (JSInstantData*)JS_GetOpaque(val, js_instant_class_id);
     if (s) {
-        js_free_rt(rt, s);
+        rt->Free(s);
     }
 }
 

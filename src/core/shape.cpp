@@ -68,8 +68,9 @@ static int resize_shape_hash(JSRuntime *rt, int new_shape_hash_bits)
     return 0;
 }
 
-static void js_shape_hash_link(JSRuntime *rt, JSShape *sh)
+void JSRuntime::ShapeHashLink(JSShape *sh)
 {
+    JSRuntime *rt = this;
     uint32_t h;
     h = get_shape_hash(sh->hash, rt->shape_hash_bits);
     sh->shape_hash_next = rt->shape_hash[h];
@@ -77,8 +78,9 @@ static void js_shape_hash_link(JSRuntime *rt, JSShape *sh)
     rt->shape_hash_count++;
 }
 
-static void js_shape_hash_unlink(JSRuntime *rt, JSShape *sh)
+void JSRuntime::ShapeHashUnlink(JSShape *sh)
 {
+    JSRuntime *rt = this;
     uint32_t h;
     JSShape **psh;
 
@@ -133,7 +135,7 @@ no_inline JSShape *js_new_shape2(JSContext *ctx, JSObject *proto,
     /* insert in the hash table */
     sh->hash = shape_initial_hash(proto);
     sh->is_hashed = TRUE;
-    js_shape_hash_link(ctx->rt, sh);
+    ctx->rt->ShapeHashLink(sh);
     return sh;
 }
 
@@ -177,14 +179,15 @@ JSShape *js_dup_shape(JSShape *sh)
     return sh;
 }
 
-static void js_free_shape0(JSRuntime *rt, JSShape *sh)
+void JSRuntime::FreeShape0(JSShape *sh)
 {
+    JSRuntime *rt = this;
     uint32_t i;
     JSShapeProperty *pr;
 
     assert(js_rc(sh)->ref_count == 0);
     if (sh->is_hashed)
-        js_shape_hash_unlink(rt, sh);
+        rt->ShapeHashUnlink(sh);
     if (sh->proto != NULL) {
         rt->FreeValue(JS_MKPTR(JS_TAG_OBJECT, sh->proto));
     }
@@ -197,17 +200,19 @@ static void js_free_shape0(JSRuntime *rt, JSShape *sh)
     rt->Free(sh);
 }
 
-static void js_free_shape(JSRuntime *rt, JSShape *sh)
+void JSRuntime::FreeShape(JSShape *sh)
 {
+    JSRuntime *rt = this;
     if (unlikely(--js_rc(sh)->ref_count <= 0)) {
-        js_free_shape0(rt, sh);
+        rt->FreeShape0(sh);
     }
 }
 
-static void js_free_shape_null(JSRuntime *rt, JSShape *sh)
+void JSRuntime::FreeShapeNull(JSShape *sh)
 {
+    JSRuntime *rt = this;
     if (sh)
-        js_free_shape(rt, sh);
+        rt->FreeShape(sh);
 }
 
 /* make space to hold at least 'count' properties */
@@ -357,7 +362,7 @@ int add_shape_property(JSContext *ctx, JSShape **psh,
 
     /* update the shape hash */
     if (sh->is_hashed) {
-        js_shape_hash_unlink(rt, sh);
+        rt->ShapeHashUnlink(sh);
         new_shape_hash = shape_hash(shape_hash(sh->hash, atom), prop_flags);
     }
 
@@ -366,14 +371,14 @@ int add_shape_property(JSContext *ctx, JSShape **psh,
             /* in case of error, reinsert in the hash table.
                sh is still valid if resize_properties() failed */
             if (sh->is_hashed)
-                js_shape_hash_link(rt, sh);
+                rt->ShapeHashLink(sh);
             return -1;
         }
         sh = *psh;
     }
     if (sh->is_hashed) {
         sh->hash = new_shape_hash;
-        js_shape_hash_link(rt, sh);
+        rt->ShapeHashLink(sh);
     }
     /* Initialize the new shape property.
        The object property at p->prop[sh->prop_count] is uninitialized */
@@ -451,7 +456,7 @@ JSValue JS_NewObjectFromShape(JSContext *ctx, JSShape *sh, JSClassID class_id,
     JSObject *p;
     int i;
     
-    js_trigger_gc(ctx->rt, sizeof(JSObject));
+    ctx->rt->TriggerGC(sizeof(JSObject));
     p = (JSObject *)ctx->Malloc(sizeof(JSObject));
     if (unlikely(!p))
         goto fail;
@@ -479,7 +484,7 @@ JSValue JS_NewObjectFromShape(JSContext *ctx, JSShape *sh, JSClassID class_id,
                 prs++;
             }
         }
-        js_free_shape(ctx->rt, sh);
+        ctx->rt->FreeShape(sh);
         return JS_EXCEPTION;
     }
 
@@ -867,7 +872,7 @@ static JSValue js_c_function_data_call(JSContext *ctx, JSValueConst func_obj,
 
     /* XXX: could add the function on the stack for debug */
     if (unlikely(argc < s->length)) {
-        arg_buf = (JSValueConst *)js_call_stack_alloc(rt, sizeof(arg_buf[0]) * s->length);
+        arg_buf = (JSValueConst *)rt->CallStackAlloc(sizeof(arg_buf[0]) * s->length);
         if (!arg_buf)
             return ctx->ThrowStackOverflow();
         for(i = 0; i < argc; i++)
@@ -921,15 +926,16 @@ static JSAutoInitIDEnum js_autoinit_get_id(JSProperty *pr)
     return (JSAutoInitIDEnum)(pr->u.init->realm_and_id & 3);
 }
 
-static void js_autoinit_free(JSRuntime *rt, JSProperty *pr)
+void JSRuntime::AutoinitFree(JSProperty *pr)
 {
+    JSRuntime *rt = this;
     JS_FreeContext(js_autoinit_get_realm(pr));
     rt->Free(pr->u.init);
 }
 
-static void js_autoinit_mark(JSRuntime *rt, JSProperty *pr,
-                             JS_MarkFunc *mark_func)
+void JSRuntime::AutoinitMark(JSProperty *pr, JS_MarkFunc *mark_func)
 {
+    JSRuntime *rt = this;
     mark_func(rt, &js_autoinit_get_realm(pr)->header);
 }
 
@@ -946,7 +952,7 @@ static void free_property(JSRuntime *rt, JSProperty *pr, int prop_flags)
         } else if ((prop_flags & JS_PROP_TMASK) == JS_PROP_VARREF) {
             free_var_ref(rt, pr->u.var_ref);
         } else if ((prop_flags & JS_PROP_TMASK) == JS_PROP_AUTOINIT) {
-            js_autoinit_free(rt, pr);
+            rt->AutoinitFree(pr);
         }
     } else {
         rt->FreeValue(pr->u.value);
@@ -1174,7 +1180,7 @@ static void free_object(JSRuntime *rt, JSObject *p)
     rt->Free(p->prop);
     /* as an optimization we destroy the shape immediately without
        putting it in gc_zero_ref_count_list */
-    js_free_shape(rt, sh);
+    rt->FreeShape(sh);
 
     /* fail safe */
     p->shape = NULL;
@@ -1222,7 +1228,7 @@ static void free_gc_object(JSRuntime *rt, JSGCObjectHeader *gp)
         __async_func_free(rt, (JSAsyncFunctionState *)gp);
         break;
     case JS_GC_OBJ_TYPE_MODULE:
-        js_free_module_def(rt, (JSModuleDef *)gp);
+        rt->FreeModuleDef((JSModuleDef *)gp);
         break;
     default:
         rt->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "free_gc_object: unhandled gc_obj_type");

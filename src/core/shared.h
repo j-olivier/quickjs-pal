@@ -33,7 +33,6 @@ JSString *js_alloc_string(JSContext *ctx, int max_len, int is_wide_char);
 /* core/atom.c */
 uint32_t hash_string(const JSString *str, uint32_t h);
 uint32_t hash_string_rope(JSValueConst val, uint32_t h);
-JSAtom js_get_atom_index(JSRuntime *rt, JSAtomStruct *p);
 JSValue JS_NewSymbolInternal(JSContext *ctx, JSString *p, int atom_type);
 const char *JS_AtomGetStr(JSContext *ctx, char *buf, int buf_size, JSAtom atom);
 
@@ -496,7 +495,6 @@ extern const JSCFunctionListEntry js_symbol_funcs[17];
 /* builtins/collection.c */
 BOOL js_weakref_is_target(JSValueConst val);
 BOOL js_weakref_is_live(JSValueConst val);
-void js_weakref_free(JSRuntime *rt, JSValue val);
 JSValue js_weakref_new(JSContext *ctx, JSValueConst val);
 void map_delete_weakrefs(JSRuntime *rt, JSWeakRefHeader *wh);
 JSValue js_object_groupBy(JSContext *ctx, JSValueConst this_val,
@@ -603,7 +601,6 @@ JSValue js_typed_array_constructor(JSContext *ctx,
 void js_typed_array_finalizer(JSRuntime *rt, JSValue val);
 void js_typed_array_mark(JSRuntime *rt, JSValueConst val,
                                 JS_MarkFunc *mark_func);
-void js_atomics_free_waiters(JSRuntime *rt);
 
 /* builtins/weakref.c */
 void weakref_delete_weakref(JSRuntime *rt, JSWeakRefHeader *wh);

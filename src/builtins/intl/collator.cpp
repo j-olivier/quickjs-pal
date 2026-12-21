@@ -50,10 +50,10 @@ static void js_collator_finalizer(JSRuntime *rt, JSValue val)
 {
     JSCollatorData *s = (JSCollatorData*)JS_GetOpaque(val, js_collator_class_id);
     if (s) {
-        js_free_rt(rt, s->locale);
-        js_free_rt(rt, s->locale_canonical);
-        js_free_rt(rt, s->collation);
-        js_free_rt(rt, s);
+        rt->Free(s->locale);
+        rt->Free(s->locale_canonical);
+        rt->Free(s->collation);
+        rt->Free(s);
     }
 }
 

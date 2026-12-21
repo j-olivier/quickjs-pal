@@ -26,7 +26,7 @@ static JSValue js_call_c_function(JSContext *ctx, JSValueConst func_obj,
     arg_count = p->u.cfunc.length;
 
     /* better to always check stack overflow */
-    if (js_check_stack_overflow(rt, JS_CALL_STACK_OVERHEAD))
+    if (rt->CheckStackOverflow(JS_CALL_STACK_OVERHEAD))
         return ctx->ThrowStackOverflow();
 
     prev_sf = rt->current_stack_frame;
@@ -41,7 +41,7 @@ static JSValue js_call_c_function(JSContext *ctx, JSValueConst func_obj,
 
     if (unlikely(argc < arg_count)) {
         /* ensure that at least argc_count arguments are readable */
-        arg_buf = (JSValueConst *)js_call_stack_alloc(rt, sizeof(arg_buf[0]) * arg_count);
+        arg_buf = (JSValueConst *)rt->CallStackAlloc(sizeof(arg_buf[0]) * arg_count);
         if (!arg_buf) {
             rt->current_stack_frame = prev_sf;
             return ctx->ThrowStackOverflow();
@@ -162,10 +162,10 @@ static JSValue js_call_bound_function(JSContext *ctx, JSValueConst func_obj,
     p = JS_VALUE_GET_OBJ(func_obj);
     bf = p->u.bound_function;
     arg_count = bf->argc + argc;
-    if (js_check_stack_overflow(rt, JS_CALL_STACK_OVERHEAD))
+    if (rt->CheckStackOverflow(JS_CALL_STACK_OVERHEAD))
         return ctx->ThrowStackOverflow();
     stack_mark = rt->call_stack_top;
-    arg_buf = (JSValueConst *)js_call_stack_alloc(rt, sizeof(JSValue) * arg_count);
+    arg_buf = (JSValueConst *)rt->CallStackAlloc(sizeof(JSValue) * arg_count);
     if (!arg_buf)
         return ctx->ThrowStackOverflow();
     for(i = 0; i < bf->argc; i++) {
@@ -322,10 +322,10 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
     frame_size = sizeof(JSValue) * (arg_allocated_size + b->var_count +
                                     b->stack_size) +
         sizeof(JSVarRef *) * b->var_ref_count;
-    if (js_check_stack_overflow(rt, JS_CALL_STACK_OVERHEAD))
+    if (rt->CheckStackOverflow(JS_CALL_STACK_OVERHEAD))
         return caller_ctx->ThrowStackOverflow();
 
-    local_buf = (JSValue *)js_call_stack_alloc(rt, frame_size);
+    local_buf = (JSValue *)rt->CallStackAlloc(frame_size);
     if (!local_buf)
         return caller_ctx->ThrowStackOverflow();
 

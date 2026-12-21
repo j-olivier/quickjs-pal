@@ -544,9 +544,9 @@ void JSContext::ThrowInterrupted()
     ctx->SetUncatchableException(TRUE);
 }
 
-static void js_fatal_error_record(JSRuntime *rt, int32_t code,
-                                  const char *fmt, va_list ap)
+void JSRuntime::RecordFatalError(int32_t code, const char *fmt, va_list ap)
 {
+    JSRuntime *rt = this;
     vsnprintf(rt->fatal_error_msg, sizeof(rt->fatal_error_msg), fmt, ap);
     rt->fatal_error = TRUE;
     rt->fatal_error_code = code;
@@ -558,7 +558,7 @@ void JSRuntime::ThrowFatalError(int32_t code, const char *fmt, ...)
     va_list ap;
 
     va_start(ap, fmt);
-    js_fatal_error_record(rt, code, fmt, ap);
+    rt->RecordFatalError(code, fmt, ap);
     va_end(ap);
 }
 
@@ -569,7 +569,7 @@ JSValue JSContext::ThrowFatalError(int32_t code, const char *fmt, ...)
     va_list ap;
 
     va_start(ap, fmt);
-    js_fatal_error_record(rt, code, fmt, ap);
+    rt->RecordFatalError(code, fmt, ap);
     va_end(ap);
     ctx->ThrowInternalError("%s", rt->fatal_error_msg);
     /* a script try/catch must not catch a fatal engine error and keep running. */

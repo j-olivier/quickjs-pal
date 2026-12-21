@@ -2169,10 +2169,10 @@ static void js_datetimeformat_finalizer(JSRuntime *rt, JSValue val)
 {
     JSDateTimeFormatData *s = (JSDateTimeFormatData*)JS_GetOpaque(val, js_datetimeformat_class_id);
     if (s) {
-        js_free_rt(rt, s->locale);
-        js_free_rt(rt, s->locale_canonical);
-        js_free_rt(rt, s->timeZone);
-        js_free_rt(rt, s);
+        rt->Free(s->locale);
+        rt->Free(s->locale_canonical);
+        rt->Free(s->timeZone);
+        rt->Free(s);
     }
 }
 

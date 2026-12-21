@@ -33,7 +33,7 @@ static void js_locale_finalizer(JSRuntime *rt, JSValue val)
 {
     JSLocaleData *s = (JSLocaleData*)JS_GetOpaque(val, js_locale_class_id);
     if (s) {
-# define FREE_FIELD(f) if (s->f) js_free_rt(rt, s->f)
+# define FREE_FIELD(f) if (s->f) rt->Free(s->f)
         FREE_FIELD(locale);
         FREE_FIELD(baseName);
         FREE_FIELD(language);
@@ -47,7 +47,7 @@ static void js_locale_finalizer(JSRuntime *rt, JSValue val)
         FREE_FIELD(caseFirst);
         FREE_FIELD(firstDayOfWeek);
 #undef FREE_FIELD
-        js_free_rt(rt, s);
+        rt->Free(s);
     }
 }
 

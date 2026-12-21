@@ -198,7 +198,7 @@ int JSContext::OrdinaryIsInstanceOf(JSValueConst val, JSValueConst obj)
     p = JS_VALUE_GET_OBJ(obj);
     if (p->class_id == JS_CLASS_BOUND_FUNCTION) {
         JSBoundFunction *s = p->u.bound_function;
-        if (js_check_stack_overflow(ctx->rt, 0)) {
+        if (ctx->rt->CheckStackOverflow(0)) {
             ctx->ThrowStackOverflow();
             return -1;
         }
@@ -319,7 +319,7 @@ static int JS_AutoInitProperty(JSContext *ctx, JSObject *p, JSAtom prop,
     if (id == JSAutoInitIDEnum::JS_AUTOINIT_ID_MODULE_NS &&
         val.tag() == JS_TAG_STRING) {
         /* WARNING: a varref is returned as a string  ! */
-        js_autoinit_free(ctx->rt, pr);
+        ctx->rt->AutoinitFree(pr);
         prs->flags &= ~JS_PROP_TMASK;
         prs->flags |= JS_PROP_VARREF;
         pr->u.var_ref = (JSVarRef *)val.as_ptr();
@@ -332,14 +332,14 @@ static int JS_AutoInitProperty(JSContext *ctx, JSObject *p, JSAtom prop,
             ctx->FreeValue(val);
             return -1;
         }
-        js_autoinit_free(ctx->rt, pr);
+        ctx->rt->AutoinitFree(pr);
         prs->flags &= ~JS_PROP_TMASK;
         prs->flags |= JS_PROP_VARREF;
         pr->u.var_ref = var_ref;
         var_ref->value = val; 
         var_ref->is_const = !(prs->flags & JS_PROP_WRITABLE);
     } else {
-        js_autoinit_free(ctx->rt, pr);
+        ctx->rt->AutoinitFree(pr);
         prs->flags &= ~JS_PROP_TMASK;
         pr->u.value = JS_UNDEFINED;
         pr->u.value = val;
@@ -1156,7 +1156,7 @@ int JSContext::HasProperty(JSValueConst obj, JSAtom prop)
 static JSAtom js_symbol_to_atom(JSContext *ctx, JSValueConst val)
 {
     JSAtomStruct *p = (JSAtomStruct *)val.as_ptr();
-    return js_get_atom_index(ctx->rt, p);
+    return ctx->rt->GetAtomIndex(p);
 }
 
 /* return JS_ATOM_NULL in case of exception */
@@ -1413,7 +1413,7 @@ static JSProperty *add_property(JSContext *ctx,
                 p->prop = new_prop;
             }
             p->shape = js_dup_shape(new_sh);
-            js_free_shape(ctx->rt, sh);
+            ctx->rt->FreeShape(sh);
             return &p->prop[new_sh->prop_count - 1];
         } else if (js_rc(sh)->ref_count != 1) {
             /* if the shape is shared, clone it */
@@ -1422,8 +1422,8 @@ static JSProperty *add_property(JSContext *ctx,
                 return NULL;
             /* hash the cloned shape */
             new_sh->is_hashed = TRUE;
-            js_shape_hash_link(ctx->rt, new_sh);
-            js_free_shape(ctx->rt, p->shape);
+            ctx->rt->ShapeHashLink(new_sh);
+            ctx->rt->FreeShape(p->shape);
             p->shape = new_sh;
         }
     }
@@ -2609,12 +2609,12 @@ static int js_shape_prepare_update(JSContext *ctx, JSObject *p,
             sh = js_clone_shape(ctx, sh);
             if (!sh)
                 return -1;
-            js_free_shape(ctx->rt, p->shape);
+            ctx->rt->FreeShape(p->shape);
             p->shape = sh;
             if (pprs)
                 *pprs = get_shape_prop(sh) + idx;
         } else {
-            js_shape_hash_unlink(ctx->rt, sh);
+            ctx->rt->ShapeHashUnlink(sh);
             sh->is_hashed = FALSE;
         }
     }

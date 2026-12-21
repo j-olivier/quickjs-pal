@@ -486,7 +486,7 @@ JSValue JS_IteratorNext3(JSContext *ctx, JSValueConst enum_obj,
             JSCFunctionType func;
             JSValueConst args[1];
 
-            if (js_check_stack_overflow(ctx->rt, 0)) {
+            if (ctx->rt->CheckStackOverflow(0)) {
                 ctx->ThrowStackOverflow();
                 goto fail;
             }

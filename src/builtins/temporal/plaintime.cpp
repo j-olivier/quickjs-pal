@@ -15,7 +15,7 @@ static void js_plaintime_finalizer(JSRuntime *rt, JSValue val)
 {
     JSPlainTimeData *s = (JSPlainTimeData*)JS_GetOpaque(val, js_plaintime_class_id);
     if (s)
-        js_free_rt(rt, s);
+        rt->Free(s);
 }
 
 static const JSClassDef js_plaintime_class = {

@@ -217,8 +217,9 @@ static __maybe_unused void js_bigint_dump(JSContext *ctx, const char *str,
     js_bigint_dump1(ctx, str, p->tab, p->len);
 }
 
-static __maybe_unused void js_malloc_dump_arenas(JSRuntime *rt)
+__maybe_unused void JSRuntime::MallocDumpArenas()
 {
+    JSRuntime *rt = this;
     struct list_head *el;
     int block_size_idx;
     JSMallocContext* s = &rt->malloc_ctx;

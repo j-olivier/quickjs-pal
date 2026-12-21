@@ -410,7 +410,7 @@ static JSValue internalize_json_property(JSContext *ctx, JSValueConst holder,
     JSAtom prop;
     JSPropertyEnum *atoms = NULL;
 
-    if (js_check_stack_overflow(ctx->rt, 0)) {
+    if (ctx->rt->CheckStackOverflow(0)) {
         return ctx->ThrowStackOverflow();
     }
 
@@ -765,7 +765,7 @@ static int js_json_to_str(JSContext *ctx, JSONStringifyContext *jsc,
     tab = JS_UNDEFINED;
     prop = JS_UNDEFINED;
 
-    if (js_check_stack_overflow(ctx->rt, 0)) {
+    if (ctx->rt->CheckStackOverflow(0)) {
         ctx->ThrowStackOverflow();
         goto exception;
     }

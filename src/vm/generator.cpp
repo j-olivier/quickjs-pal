@@ -73,7 +73,7 @@ static JSValue async_func_resume(JSContext *ctx, JSAsyncFunctionState *s)
     JSValue func_obj, ret;
 
     assert(!s->is_completed);
-    if (js_check_stack_overflow(ctx->rt, 0)) {
+    if (ctx->rt->CheckStackOverflow(0)) {
         ret = ctx->ThrowStackOverflow();
     } else {
         /* the tag does not matter provided it is not an object */
@@ -453,9 +453,9 @@ typedef struct JSAsyncGeneratorRequest {
     JSValue resolving_funcs[2];
 } JSAsyncGeneratorRequest;
 
-static void js_async_generator_free(JSRuntime *rt,
-                                    JSAsyncGeneratorData *s)
+void JSRuntime::AsyncGeneratorFree(JSAsyncGeneratorData *s)
 {
+    JSRuntime *rt = this;
     struct list_head *el, *el1;
     JSAsyncGeneratorRequest *req;
 
@@ -477,7 +477,7 @@ void js_async_generator_finalizer(JSRuntime *rt, JSValue obj)
     JSAsyncGeneratorData *s = (JSAsyncGeneratorData *)JS_GetOpaque(obj, JS_CLASS_ASYNC_GENERATOR);
 
     if (s) {
-        js_async_generator_free(rt, s);
+        rt->AsyncGeneratorFree(s);
     }
 }
 
@@ -863,6 +863,6 @@ JSValue js_async_generator_function_call(JSContext *ctx, JSValueConst func_obj,
     JS_SetOpaque(obj, s);
     return obj;
  fail:
-    js_async_generator_free(ctx->rt, s);
+    ctx->rt->AsyncGeneratorFree(s);
     return JS_EXCEPTION;
 }

@@ -48,11 +48,11 @@ static void js_relativetimeformat_finalizer(JSRuntime *rt, JSValue val)
 {
     JSRelativeTimeFormatData *s = (JSRelativeTimeFormatData*)JS_GetOpaque(val, js_relativetimeformat_class_id);
     if (s) {
-        js_free_rt(rt, s->locale);
-        js_free_rt(rt, s->locale_canonical);
-        js_free_rt(rt, s->style);
-        js_free_rt(rt, s->numeric);
-        js_free_rt(rt, s);
+        rt->Free(s->locale);
+        rt->Free(s->locale_canonical);
+        rt->Free(s->style);
+        rt->Free(s->numeric);
+        rt->Free(s);
     }
 }
 

@@ -15,7 +15,7 @@ static void js_plaindatetime_finalizer(JSRuntime *rt, JSValue val)
 {
     JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque(val, js_plaindatetime_class_id);
     if (s)
-        js_free_rt(rt, s);
+        rt->Free(s);
 }
 
 static const JSClassDef js_plaindatetime_class = {

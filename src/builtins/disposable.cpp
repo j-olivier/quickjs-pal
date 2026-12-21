@@ -115,8 +115,9 @@ static int js_dispose_resources(JSContext *ctx, JSDisposableStack *ds,
     return 0;
 }
 
-static void js_disposable_stack_clear(JSRuntime *rt, JSDisposableStack *ds)
+void JSRuntime::DisposableStackClear(JSDisposableStack *ds)
 {
+    JSRuntime *rt = this;
     int i;
     for (i = 0; i < ds->resource_count; i++) {
         rt->FreeValue(ds->resources[i].value);
@@ -234,7 +235,7 @@ void js_disposable_stack_finalizer(JSRuntime *rt, JSValue val)
     p = JS_VALUE_GET_OBJ(val);
     s = (JSDisposableStack *)p->u.opaque;
     if (s) {
-        js_disposable_stack_clear(rt, s);
+        rt->DisposableStackClear(s);
         rt->Free(s);
     }
 }
