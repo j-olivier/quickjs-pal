@@ -81,7 +81,7 @@
   <PropertyGroup Label="UserMacros" />
   <ItemDefinitionGroup>
     <CustomBuildStep>
-      <Command>cd /d "$(ProjectDir)" &amp;&amp; "$(OutDir)qjsc.exe" -s -c -o "$(IntDir)repl.c" -m src\tools\repl.js</Command>
+      <Command>cd /d "$(ProjectDir)" &amp;&amp; "$(OutDir)qjsc.exe" -s -c -N qjsc_repl -o "$(IntDir)repl.c" -m src\tools\repl.js</Command>
       <Message>Generating repl.c from repl.js via qjsc</Message>
       <Outputs>$(IntDir)repl.c</Outputs>
       <Inputs>$(ProjectDir)src\tools\repl.js;$(OutDir)qjsc.exe</Inputs>
@@ -89,7 +89,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="src\tools\qjs.cpp" />
-    <ClCompile Include="$(IntDir)repl.c" />
+    <ClCompile Include="$(IntDir)repl.c"><CompileAs>CompileAsC</CompileAs><AdditionalOptions Condition="'$(Platform)'=='x64'">/clang:-m64 /clang:-std=gnu11 -Wno-unused-parameter</AdditionalOptions><AdditionalOptions Condition="'$(Platform)'!='x64'">/clang:-std=gnu11 -Wno-unused-parameter</AdditionalOptions></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="libquickjs.vcxproj">

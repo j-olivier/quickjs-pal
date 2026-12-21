@@ -1,125 +1,206 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="intl">
-      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1A01}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="temporal">
-      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1A02}</UniqueIdentifier>
-    </Filter>
-  </ItemGroup>
-  <ItemGroup>
-    <ClCompile Include="src\builtins\intl\collator.cpp">
-      <Filter>intl</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\intl\datetimeformat.cpp">
-      <Filter>intl</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\intl\displaynames.cpp">
-      <Filter>intl</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\intl\durationformat.cpp">
-      <Filter>intl</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\intl\intl.cpp">
-      <Filter>intl</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\intl\listformat.cpp">
-      <Filter>intl</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\intl\locale-data.cpp">
-      <Filter>intl</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\intl\locale.cpp">
-      <Filter>intl</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\intl\numberformat.cpp">
-      <Filter>intl</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\intl\pluralrules.cpp">
-      <Filter>intl</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\intl\relativetimeformat.cpp">
-      <Filter>intl</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\intl\segmenter.cpp">
-      <Filter>intl</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\temporal\calendar.cpp">
-      <Filter>temporal</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\temporal\duration.cpp">
-      <Filter>temporal</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\temporal\instant.cpp">
-      <Filter>temporal</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\temporal\now.cpp">
-      <Filter>temporal</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\temporal\plaindate.cpp">
-      <Filter>temporal</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\temporal\plaindatetime.cpp">
-      <Filter>temporal</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\temporal\plainmonthday.cpp">
-      <Filter>temporal</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\temporal\plaintime.cpp">
-      <Filter>temporal</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\temporal\plainyearmonth.cpp">
-      <Filter>temporal</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\temporal\temporal.cpp">
-      <Filter>temporal</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\temporal\timezone.cpp">
-      <Filter>temporal</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\temporal\tzdata_generated.cpp">
-      <Filter>temporal</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\temporal\zoneddatetime.cpp">
-      <Filter>temporal</Filter>
-    </ClCompile>
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="src\builtins\intl\intl_private.h">
-      <Filter>intl</Filter>
-    </ClInclude>
-    <ClInclude Include="src\builtins\temporal\calendar.h">
-      <Filter>temporal</Filter>
-    </ClInclude>
-    <ClInclude Include="src\builtins\temporal\temporal_private.h">
-      <Filter>temporal</Filter>
-    </ClInclude>
-    <ClInclude Include="src\builtins\temporal\timezone.h">
-      <Filter>temporal</Filter>
-    </ClInclude>
-  </ItemGroup>
-  <ItemGroup>
     <Filter Include="src">
-      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1B00}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="src\core">
-      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1B01}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="src\vm">
-      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1B02}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="src\compiler">
-      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1B03}</UniqueIdentifier>
+      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1000}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\builtins">
-      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1B04}</UniqueIdentifier>
+      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1001}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\builtins\intl">
+      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1002}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\builtins\temporal">
+      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1003}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\compiler">
+      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1004}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\core">
+      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1005}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\debug">
-      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1B05}</UniqueIdentifier>
+      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1006}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\pal">
+      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1007}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\regexp">
+      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1008}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\unicode">
+      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F1009}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\util">
+      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F100A}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\vm">
+      <UniqueIdentifier>{7B1E6C0A-3F41-4C57-9A0D-5C3E2D8F100B}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="src\builtins\array.cpp">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\arraybuffer.cpp">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\bigint.cpp">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\collection.cpp">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\date.cpp">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\disposable.cpp">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\error.cpp">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\function.cpp">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\global.cpp">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\intl\collator.cpp">
+      <Filter>src\builtins\intl</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\intl\datetimeformat.cpp">
+      <Filter>src\builtins\intl</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\intl\displaynames.cpp">
+      <Filter>src\builtins\intl</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\intl\durationformat.cpp">
+      <Filter>src\builtins\intl</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\intl\intl.cpp">
+      <Filter>src\builtins\intl</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\intl\listformat.cpp">
+      <Filter>src\builtins\intl</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\intl\locale-data.cpp">
+      <Filter>src\builtins\intl</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\intl\locale.cpp">
+      <Filter>src\builtins\intl</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\intl\numberformat.cpp">
+      <Filter>src\builtins\intl</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\intl\pluralrules.cpp">
+      <Filter>src\builtins\intl</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\intl\relativetimeformat.cpp">
+      <Filter>src\builtins\intl</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\intl\segmenter.cpp">
+      <Filter>src\builtins\intl</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\iterator.cpp">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\json.cpp">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\math.cpp">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\number.cpp">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\object.cpp">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\promise.cpp">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\proxy.cpp">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\regexp.cpp">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\string.cpp">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\temporal\calendar.cpp">
+      <Filter>src\builtins\temporal</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\temporal\duration.cpp">
+      <Filter>src\builtins\temporal</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\temporal\instant.cpp">
+      <Filter>src\builtins\temporal</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\temporal\now.cpp">
+      <Filter>src\builtins\temporal</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\temporal\plaindate.cpp">
+      <Filter>src\builtins\temporal</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\temporal\plaindatetime.cpp">
+      <Filter>src\builtins\temporal</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\temporal\plainmonthday.cpp">
+      <Filter>src\builtins\temporal</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\temporal\plaintime.cpp">
+      <Filter>src\builtins\temporal</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\temporal\plainyearmonth.cpp">
+      <Filter>src\builtins\temporal</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\temporal\temporal.cpp">
+      <Filter>src\builtins\temporal</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\temporal\timezone.cpp">
+      <Filter>src\builtins\temporal</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\temporal\tzdata_generated.cpp">
+      <Filter>src\builtins\temporal</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\temporal\zoneddatetime.cpp">
+      <Filter>src\builtins\temporal</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\typed_array.cpp">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\builtins\weakref.cpp">
+      <Filter>src\builtins</Filter>
+    </ClCompile>
+    <ClCompile Include="src\compiler\compile.cpp">
+      <Filter>src\compiler</Filter>
+    </ClCompile>
+    <ClCompile Include="src\compiler\emit.cpp">
+      <Filter>src\compiler</Filter>
+    </ClCompile>
+    <ClCompile Include="src\compiler\funcdef.cpp">
+      <Filter>src\compiler</Filter>
+    </ClCompile>
+    <ClCompile Include="src\compiler\lexer.cpp">
+      <Filter>src\compiler</Filter>
+    </ClCompile>
+    <ClCompile Include="src\compiler\parse_expr.cpp">
+      <Filter>src\compiler</Filter>
+    </ClCompile>
+    <ClCompile Include="src\compiler\parse_module.cpp">
+      <Filter>src\compiler</Filter>
+    </ClCompile>
+    <ClCompile Include="src\compiler\parse_stmt.cpp">
+      <Filter>src\compiler</Filter>
+    </ClCompile>
+    <ClCompile Include="src\compiler\resolve.cpp">
+      <Filter>src\compiler</Filter>
+    </ClCompile>
+    <ClCompile Include="src\compiler\types.cpp">
+      <Filter>src\compiler</Filter>
+    </ClCompile>
     <ClCompile Include="src\core\atom.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
@@ -153,9 +234,6 @@
     <ClCompile Include="src\core\property.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\core\proto.c">
-      <Filter>src\core</Filter>
-    </ClCompile>
     <ClCompile Include="src\core\runtime.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
@@ -165,8 +243,32 @@
     <ClCompile Include="src\core\string.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\core\types.c">
-      <Filter>src\core</Filter>
+    <ClCompile Include="src\debug\dump.cpp">
+      <Filter>src\debug</Filter>
+    </ClCompile>
+    <ClCompile Include="src\debug\dump_compiler.cpp">
+      <Filter>src\debug</Filter>
+    </ClCompile>
+    <ClCompile Include="src\debug\memusage.cpp">
+      <Filter>src\debug</Filter>
+    </ClCompile>
+    <ClCompile Include="src\pal\pal.cpp">
+      <Filter>src\pal</Filter>
+    </ClCompile>
+    <ClCompile Include="src\quickjs.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="src\regexp\libregexp.cpp">
+      <Filter>src\regexp</Filter>
+    </ClCompile>
+    <ClCompile Include="src\unicode\libunicode.cpp">
+      <Filter>src\unicode</Filter>
+    </ClCompile>
+    <ClCompile Include="src\util\cutils.cpp">
+      <Filter>src\util</Filter>
+    </ClCompile>
+    <ClCompile Include="src\util\dtoa.cpp">
+      <Filter>src\util</Filter>
     </ClCompile>
     <ClCompile Include="src\vm\generator.cpp">
       <Filter>src\vm</Filter>
@@ -183,118 +285,73 @@
     <ClCompile Include="src\vm\vm_helpers.cpp">
       <Filter>src\vm</Filter>
     </ClCompile>
-    <ClCompile Include="src\compiler\compile.cpp">
-      <Filter>src\compiler</Filter>
-    </ClCompile>
-    <ClCompile Include="src\compiler\emit.cpp">
-      <Filter>src\compiler</Filter>
-    </ClCompile>
-    <ClCompile Include="src\compiler\types.cpp">
-      <Filter>src\compiler</Filter>
-    </ClCompile>
-    <ClCompile Include="src\compiler\funcdef.cpp">
-      <Filter>src\compiler</Filter>
-    </ClCompile>
-    <ClCompile Include="src\compiler\lexer.cpp">
-      <Filter>src\compiler</Filter>
-    </ClCompile>
-    <ClCompile Include="src\compiler\parse_expr.cpp">
-      <Filter>src\compiler</Filter>
-    </ClCompile>
-    <ClCompile Include="src\compiler\parse_module.cpp">
-      <Filter>src\compiler</Filter>
-    </ClCompile>
-    <ClCompile Include="src\compiler\parse_stmt.cpp">
-      <Filter>src\compiler</Filter>
-    </ClCompile>
-    <ClCompile Include="src\compiler\resolve.cpp">
-      <Filter>src\compiler</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\array.cpp">
-      <Filter>src\builtins</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\arraybuffer.cpp">
-      <Filter>src\builtins</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\bigint.cpp">
-      <Filter>src\builtins</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\collection.cpp">
-      <Filter>src\builtins</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\date.cpp">
-      <Filter>src\builtins</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\disposable.cpp">
-      <Filter>src\builtins</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\error.cpp">
-      <Filter>src\builtins</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\function.cpp">
-      <Filter>src\builtins</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\global.cpp">
-      <Filter>src\builtins</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\iterator.cpp">
-      <Filter>src\builtins</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\json.cpp">
-      <Filter>src\builtins</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\math.cpp">
-      <Filter>src\builtins</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\number.cpp">
-      <Filter>src\builtins</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\object.cpp">
-      <Filter>src\builtins</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\promise.cpp">
-      <Filter>src\builtins</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\proxy.cpp">
-      <Filter>src\builtins</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\regexp.cpp">
-      <Filter>src\builtins</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\string.cpp">
-      <Filter>src\builtins</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\typed_array.cpp">
-      <Filter>src\builtins</Filter>
-    </ClCompile>
-    <ClCompile Include="src\builtins\weakref.cpp">
-      <Filter>src\builtins</Filter>
-    </ClCompile>
-    <ClCompile Include="src\debug\dump.cpp">
-      <Filter>src\debug</Filter>
-    </ClCompile>
-    <ClCompile Include="src\debug\dump_compiler.cpp">
-      <Filter>src\debug</Filter>
-    </ClCompile>
-    <ClCompile Include="src\debug\memusage.cpp">
-      <Filter>src\debug</Filter>
-    </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="src\internal.h">
-      <Filter>src</Filter>
+    <ClInclude Include="src\builtins\intl\intl_private.h">
+      <Filter>src\builtins\intl</Filter>
     </ClInclude>
-    <ClInclude Include="src\core\types.h">
+    <ClInclude Include="src\builtins\temporal\calendar.h">
+      <Filter>src\builtins\temporal</Filter>
+    </ClInclude>
+    <ClInclude Include="src\builtins\temporal\temporal_private.h">
+      <Filter>src\builtins\temporal</Filter>
+    </ClInclude>
+    <ClInclude Include="src\builtins\temporal\timezone.h">
+      <Filter>src\builtins\temporal</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\inline.h">
       <Filter>src\core</Filter>
     </ClInclude>
     <ClInclude Include="src\core\proto.h">
       <Filter>src\core</Filter>
     </ClInclude>
+    <ClInclude Include="src\core\quickjs-atom.h">
+      <Filter>src\core</Filter>
+    </ClInclude>
     <ClInclude Include="src\core\shared.h">
       <Filter>src\core</Filter>
     </ClInclude>
-    <ClInclude Include="src\core\inline.h">
+    <ClInclude Include="src\core\types.h">
       <Filter>src\core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\internal.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="src\pal\overrides.h">
+      <Filter>src\pal</Filter>
+    </ClInclude>
+    <ClInclude Include="src\pal\pal.h">
+      <Filter>src\pal</Filter>
+    </ClInclude>
+    <ClInclude Include="src\quickjs.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="src\regexp\libregexp-opcode.h">
+      <Filter>src\regexp</Filter>
+    </ClInclude>
+    <ClInclude Include="src\regexp\libregexp.h">
+      <Filter>src\regexp</Filter>
+    </ClInclude>
+    <ClInclude Include="src\unicode\libunicode-table.h">
+      <Filter>src\unicode</Filter>
+    </ClInclude>
+    <ClInclude Include="src\unicode\libunicode.h">
+      <Filter>src\unicode</Filter>
+    </ClInclude>
+    <ClInclude Include="src\unicode\unicode_gen_def.h">
+      <Filter>src\unicode</Filter>
+    </ClInclude>
+    <ClInclude Include="src\util\cutils.h">
+      <Filter>src\util</Filter>
+    </ClInclude>
+    <ClInclude Include="src\util\dtoa.h">
+      <Filter>src\util</Filter>
+    </ClInclude>
+    <ClInclude Include="src\util\list.h">
+      <Filter>src\util</Filter>
+    </ClInclude>
+    <ClInclude Include="src\vm\quickjs-opcode.h">
+      <Filter>src\vm</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>
