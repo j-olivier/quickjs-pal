@@ -43,6 +43,7 @@ extern "C" {
 
 #define LRE_RET_MEMORY_ERROR (-1)
 #define LRE_RET_TIMEOUT      (-2)
+#define LRE_RET_BAD_ARGS     (-3) /* invalid start index, length or string type */
 
 /* trailer length after the group name including the trailing '\0' */
 #define LRE_GROUP_NAME_TRAILER_LEN 2 

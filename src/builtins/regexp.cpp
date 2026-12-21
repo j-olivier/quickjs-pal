@@ -634,6 +634,8 @@ static JSValue js_regexp_exec(JSContext *ctx, JSValueConst this_val,
         } else {
             if (rc == LRE_RET_TIMEOUT) {
                 JS_ThrowInterrupted(ctx);
+            } else if (rc == LRE_RET_BAD_ARGS) {
+                JS_ThrowInternalError(ctx, "invalid regexp execution arguments");
             } else {
                 JS_ThrowInternalError(ctx, "out of memory in regexp execution");
             }
@@ -859,6 +861,8 @@ static JSValue js_regexp_replace(JSContext *ctx, JSValueConst this_val, JSValueC
             } else {
                 if (ret == LRE_RET_TIMEOUT) {
                     JS_ThrowInterrupted(ctx);
+                } else if (ret == LRE_RET_BAD_ARGS) {
+                    JS_ThrowInternalError(ctx, "invalid regexp execution arguments");
                 } else {
                     JS_ThrowInternalError(ctx, "out of memory in regexp execution");
                 }

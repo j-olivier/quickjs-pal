@@ -29,6 +29,7 @@
 #include <assert.h>
 
 #include "util/cutils.h"
+#include "util/span.h"
 #include "regexp/libregexp.h"
 #include "unicode/libunicode.h"
 
@@ -2521,6 +2522,158 @@ static int compute_register_count(uint8_t *bc_buf, int bc_buf_len)
     return stack_size_max;
 }
 
+/* Length of the instruction at 'pos', or 0 if it is invalid or does not
+   fit in the buffer. */
+static size_t re_insn_len(ByteSpan code, size_t pos)
+{
+    size_t len, extra;
+    int opcode;
+
+    opcode = code[pos];
+    if (opcode == REOP_invalid || opcode >= REOP_COUNT)
+        return 0;
+    len = reopcode_info[opcode].size;
+    switch(opcode) {
+    case REOP_range:
+    case REOP_range_i:
+    case REOP_range32:
+    case REOP_range32_i:
+        if (code.size() - pos < 3)
+            return 0;
+        extra = get_u16(code.data() + pos + 1);
+        if (extra == 0) /* n must be >= 1 */
+            return 0;
+        len += extra * ((opcode == REOP_range || opcode == REOP_range_i) ? 4 : 8);
+        break;
+    case REOP_back_reference:
+    case REOP_back_reference_i:
+    case REOP_backward_back_reference:
+    case REOP_backward_back_reference_i:
+        if (code.size() - pos < 2)
+            return 0;
+        len += code[pos + 1];
+        break;
+    default:
+        break;
+    }
+    if (len > code.size() - pos)
+        return 0;
+    return len;
+}
+
+/* Check the compiled bytecode: every instruction is valid and fully
+   inside the buffer, the capture and register indexes are in range,
+   every jump lands on the start of an instruction and the code ends
+   with a 'match'. The matcher relies on it: it does not check these
+   again while running. 'bc_buf' is the whole buffer, including the
+   header. Return 0 if the bytecode is valid, -1 if not and -2 if out of
+   memory. */
+static int lre_verify_bytecode(const uint8_t *bc_buf, size_t bc_buf_len,
+                               void *opaque)
+{
+    size_t pos, len, target, last;
+    int opcode, capture_count, register_count;
+    uint8_t *is_start;
+    int ret = -1;
+
+    if (bc_buf_len < RE_HEADER_LEN)
+        return -1;
+    capture_count = bc_buf[RE_HEADER_CAPTURE_COUNT];
+    register_count = bc_buf[RE_HEADER_REGISTER_COUNT];
+    if (capture_count < 1)
+        return -1;
+    if ((size_t)get_u32(bc_buf + RE_HEADER_BYTECODE_LEN) > bc_buf_len - RE_HEADER_LEN)
+        return -1;
+    ByteSpan code(bc_buf + RE_HEADER_LEN,
+                  get_u32(bc_buf + RE_HEADER_BYTECODE_LEN));
+    if (code.empty())
+        return -1;
+
+    is_start = (uint8_t *)lre_realloc(opaque, NULL, code.size() / 8 + 1);
+    if (!is_start)
+        return -2;
+    memset(is_start, 0, code.size() / 8 + 1);
+
+    /* first pass: the instructions and their operands */
+    last = 0;
+    for (pos = 0; pos < code.size(); pos += len) {
+        len = re_insn_len(code, pos);
+        if (len == 0)
+            goto done;
+        is_start[pos >> 3] |= 1 << (pos & 7);
+        last = pos;
+        opcode = code[pos];
+        switch(opcode) {
+        case REOP_save_start:
+        case REOP_save_end:
+            if (code[pos + 1] >= capture_count)
+                goto done;
+            break;
+        case REOP_save_reset:
+            if (code[pos + 1] > code[pos + 2] || code[pos + 2] >= capture_count)
+                goto done;
+            break;
+        case REOP_set_i32:
+        case REOP_set_char_pos:
+        case REOP_check_advance:
+        case REOP_loop:
+        case REOP_loop_split_goto_first:
+        case REOP_loop_split_next_first:
+        case REOP_loop_check_adv_split_goto_first:
+        case REOP_loop_check_adv_split_next_first:
+            if (code[pos + 1] >= register_count)
+                goto done;
+            /* the check advance variants also use the next register */
+            if ((opcode == REOP_loop_check_adv_split_goto_first ||
+                 opcode == REOP_loop_check_adv_split_next_first) &&
+                code[pos + 1] + 1 >= register_count)
+                goto done;
+            break;
+        default:
+            break;
+        }
+    }
+    if (code[last] != REOP_match)
+        goto done;
+
+    /* second pass: the jump targets */
+    for (pos = 0; pos < code.size(); pos += len) {
+        len = re_insn_len(code, pos);
+        opcode = code[pos];
+        switch(opcode) {
+        case REOP_goto:
+        case REOP_split_goto_first:
+        case REOP_split_next_first:
+        case REOP_lookahead:
+        case REOP_negative_lookahead:
+        case REOP_loop:
+        case REOP_loop_split_goto_first:
+        case REOP_loop_split_next_first:
+        case REOP_loop_check_adv_split_goto_first:
+        case REOP_loop_check_adv_split_next_first:
+            {
+                int32_t off;
+                int64_t tgt;
+                /* the offset is relative to the end of the instruction */
+                off = (int32_t)get_u32(code.data() + pos + len - 4);
+                tgt = (int64_t)(pos + len) + off;
+                if (tgt < 0 || (uint64_t)tgt >= code.size())
+                    goto done;
+                target = (size_t)tgt;
+                if (!(is_start[target >> 3] & (1 << (target & 7))))
+                    goto done;
+            }
+            break;
+        default:
+            break;
+        }
+    }
+    ret = 0;
+ done:
+    lre_realloc(opaque, is_start, 0);
+    return ret;
+}
+
 static void *lre_bytecode_realloc(void *opaque, void *ptr, size_t size)
 {
     if (size > (INT32_MAX / 2)) {
@@ -2612,6 +2765,17 @@ uint8_t *lre_compile(int *plen, char *error_msg, int error_msg_size,
     s->byte_code.buf[RE_HEADER_REGISTER_COUNT] = register_count;
     put_u32(s->byte_code.buf + RE_HEADER_BYTECODE_LEN,
             s->byte_code.size - RE_HEADER_LEN);
+
+    switch (lre_verify_bytecode(s->byte_code.buf, s->byte_code.size, s->opaque)) {
+    case 0:
+        break;
+    case -2:
+        re_parse_out_of_memory(s);
+        goto error;
+    default:
+        re_parse_error(s, "internal error: invalid regexp bytecode");
+        goto error;
+    }
 
     /* add the named groups if needed */
     if (s->group_names.size > (s->capture_count - 1) * LRE_GROUP_NAME_TRAILER_LEN) {
@@ -3348,6 +3512,9 @@ int lre_exec(uint8_t **capture,
     int re_flags, i, ret;
     const uint8_t *cptr;
 
+    if (unlikely(clen < 0 || cindex < 0 || cindex > clen ||
+                 (cbuf_type != 0 && cbuf_type != 1)))
+        return LRE_RET_BAD_ARGS;
     re_flags = lre_get_flags(bc_buf);
     s->is_unicode = (re_flags & (LRE_FLAG_UNICODE | LRE_FLAG_UNICODE_SETS)) != 0;
     s->capture_count = bc_buf[RE_HEADER_CAPTURE_COUNT];
