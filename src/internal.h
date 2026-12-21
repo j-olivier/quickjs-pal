@@ -20,6 +20,7 @@
 #include <math.h>
 
 #include "util/cutils.h"
+#include "util/span.h"
 #include "util/list.h"
 #include "quickjs.h"
 #include "regexp/libregexp.h"

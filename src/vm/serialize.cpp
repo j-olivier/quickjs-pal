@@ -982,7 +982,7 @@ uint8_t *JS_WriteObject(JSContext *ctx, size_t *psize, JSValueConst obj,
 
 typedef struct BCReaderState {
     JSContext *ctx;
-    const uint8_t *buf_start, *ptr, *buf_end;
+    ByteReader rd;
     uint32_t first_atom;
     uint32_t idx_to_atom_count;
     JSAtom *idx_to_atom;
@@ -997,7 +997,7 @@ typedef struct BCReaderState {
     int objects_size;
 
 #ifdef DUMP_READ_OBJECT
-    const uint8_t *ptr_last;
+    size_t pos_last;
     int level;
 #endif
 } BCReaderState;
@@ -1008,20 +1008,17 @@ static void __attribute__((format(printf, 2, 3))) bc_read_trace(BCReaderState *s
     va_list ap;
     int i, n, n0;
 
-    if (!s->ptr_last)
-        s->ptr_last = s->buf_start;
-
     n = n0 = 0;
-    if (s->ptr > s->ptr_last || s->ptr == s->buf_start) {
-        n0 = printf("%04x: ", (int)(s->ptr_last - s->buf_start));
+    if (s->rd.pos() > s->pos_last || s->rd.pos() == 0) {
+        n0 = printf("%04x: ", (int)s->pos_last);
         n += n0;
     }
-    for (i = 0; s->ptr_last < s->ptr; i++) {
+    for (i = 0; s->pos_last < s->rd.pos(); i++) {
         if ((i & 7) == 0 && i > 0) {
             printf("\n%*s", n0, "");
             n = n0;
         }
-        n += printf(" %02x", *s->ptr_last++);
+        n += printf(" %02x", s->rd.buffer()[s->pos_last++]);
     }
     if (*fmt == '}')
         s->level--;
@@ -1048,76 +1045,47 @@ static int bc_read_error_end(BCReaderState *s)
 
 static int bc_get_u8(BCReaderState *s, uint8_t *pval)
 {
-    if (unlikely(s->buf_end - s->ptr < 1)) {
-        *pval = 0; /* avoid warning */
+    if (unlikely(!s->rd.read_u8(pval)))
         return bc_read_error_end(s);
-    }
-    *pval = *s->ptr++;
     return 0;
 }
 
 static int bc_get_u16(BCReaderState *s, uint16_t *pval)
 {
-    uint16_t v;
-    if (unlikely(s->buf_end - s->ptr < 2)) {
-        *pval = 0; /* avoid warning */
+    if (unlikely(!s->rd.read_u16(pval)))
         return bc_read_error_end(s);
-    }
-    v = get_u16(s->ptr);
-    if (is_be())
-        v = bswap16(v);
-    *pval = v;
-    s->ptr += 2;
     return 0;
 }
 
 static __maybe_unused int bc_get_u32(BCReaderState *s, uint32_t *pval)
 {
-    uint32_t v;
-    if (unlikely(s->buf_end - s->ptr < 4)) {
-        *pval = 0; /* avoid warning */
+    if (unlikely(!s->rd.read_u32(pval)))
         return bc_read_error_end(s);
-    }
-    v = get_u32(s->ptr);
-    if (is_be())
-        v = bswap32(v);
-    *pval = v;
-    s->ptr += 4;
     return 0;
 }
 
 static int bc_get_u64(BCReaderState *s, uint64_t *pval)
 {
-    uint64_t v;
-    if (unlikely(s->buf_end - s->ptr < 8)) {
-        *pval = 0; /* avoid warning */
+    if (unlikely(!s->rd.read_u64(pval)))
         return bc_read_error_end(s);
-    }
-    v = get_u64(s->ptr);
-    if (is_be())
-        v = bswap64(v);
-    *pval = v;
-    s->ptr += 8;
     return 0;
 }
 
 static int bc_get_leb128(BCReaderState *s, uint32_t *pval)
 {
-    int ret;
-    ret = get_leb128(pval, s->ptr, s->buf_end);
-    if (unlikely(ret < 0))
+    ByteSpan rest = s->rd.rest();
+    int ret = get_leb128(pval, rest.data(), rest.data() + rest.size());
+    if (unlikely(ret < 0 || !s->rd.skip(ret)))
         return bc_read_error_end(s);
-    s->ptr += ret;
     return 0;
 }
 
 static int bc_get_sleb128(BCReaderState *s, int32_t *pval)
 {
-    int ret;
-    ret = get_sleb128(pval, s->ptr, s->buf_end);
-    if (unlikely(ret < 0))
+    ByteSpan rest = s->rd.rest();
+    int ret = get_sleb128(pval, rest.data(), rest.data() + rest.size());
+    if (unlikely(ret < 0 || !s->rd.skip(ret)))
         return bc_read_error_end(s);
-    s->ptr += ret;
     return 0;
 }
 
@@ -1141,10 +1109,8 @@ static int bc_get_leb128_u16(BCReaderState *s, uint16_t *pval)
 static int bc_get_buf(BCReaderState *s, uint8_t *buf, uint32_t buf_len)
 {
     if (buf_len != 0) {
-        if (unlikely(!buf || s->buf_end - s->ptr < buf_len))
+        if (unlikely(!buf || !s->rd.read_bytes(buf, buf_len)))
             return bc_read_error_end(s);
-        memcpy(buf, s->ptr, buf_len);
-        s->ptr += buf_len;
     }
     return 0;
 }
@@ -1161,7 +1127,7 @@ static int bc_idx_to_atom(BCReaderState *s, JSAtom *patom, uint32_t idx)
         idx -= s->first_atom;
         if (idx >= s->idx_to_atom_count) {
             JS_ThrowSyntaxError(s->ctx, "invalid atom index (pos=%u)",
-                                (unsigned int)(s->ptr - s->buf_start));
+                                (unsigned int)s->rd.pos());
             *patom = JS_ATOM_NULL;
             return s->error_state = -1;
         }
@@ -1208,13 +1174,11 @@ static JSString *JS_ReadString(BCReaderState *s)
         return NULL;
     }
     size = (size_t)len << is_wide_char;
-    if ((s->buf_end - s->ptr) < size) {
+    if (!s->rd.read_bytes(p->u.str8, size)) {
         bc_read_error_end(s);
         js_free_string(s->ctx->rt, p);
         return NULL;
     }
-    memcpy(p->u.str8, s->ptr, size);
-    s->ptr += size;
     if (is_wide_char) {
         if (is_be()) {
             uint32_t i;
@@ -1242,14 +1206,14 @@ static uint32_t bc_get_flags(uint32_t flags, int *pidx, int n)
 /* check that the bytecode is a sequence of valid opcodes whose operands
    are fully inside the buffer: the fixups below and the interpreter rely
    on it */
-static int bc_check_opcodes(BCReaderState *s, const uint8_t *bc_buf,
-                            uint32_t bc_len)
+static int bc_check_opcodes(BCReaderState *s, ByteSpan bc)
 {
-    uint32_t pos = 0;
+    size_t pos = 0;
+    size_t bc_len = bc.size();
     int op;
 
     while (pos < bc_len) {
-        op = bc_buf[pos];
+        op = bc[pos];
         if (op >= OP_COUNT || short_opcode_info(op).size > bc_len - pos) {
             JS_ThrowSyntaxError(s->ctx, "invalid bytecode");
             return s->error_state = -1;
@@ -1272,10 +1236,10 @@ static int JS_ReadFunctionBytecode(BCReaderState *s, JSFunctionBytecode *b,
 
     if (s->is_rom_data) {
         /* directly use the input buffer */
-        if (unlikely(s->buf_end - s->ptr < bc_len))
+        ByteSpan sp;
+        if (unlikely(!s->rd.take(bc_len, &sp)))
             return bc_read_error_end(s);
-        bc_buf = (uint8_t *)s->ptr;
-        s->ptr += bc_len;
+        bc_buf = (uint8_t *)sp.data();
     } else {
         bc_buf = (uint8_t *)(void *)((uint8_t*)b + byte_code_offset);
         if (bc_get_buf(s, bc_buf, bc_len))
@@ -1283,7 +1247,7 @@ static int JS_ReadFunctionBytecode(BCReaderState *s, JSFunctionBytecode *b,
     }
     b->byte_code_buf = bc_buf;
 
-    if (bc_check_opcodes(s, bc_buf, bc_len)) {
+    if (bc_check_opcodes(s, ByteSpan(bc_buf, bc_len))) {
         b->byte_code_len = 0; /* no atom reference was taken yet */
         return -1;
     }
@@ -1872,7 +1836,8 @@ static JSValue JS_ReadArrayBuffer(BCReaderState *s)
         max_byte_length_u64 = max_byte_length;
         pmax_byte_length = &max_byte_length_u64;
     }
-    if (unlikely(s->buf_end - s->ptr < byte_length)) {
+    ByteSpan data;
+    if (unlikely(!s->rd.take(byte_length, &data))) {
         bc_read_error_end(s);
         return JS_EXCEPTION;
     }
@@ -1880,14 +1845,13 @@ static JSValue JS_ReadArrayBuffer(BCReaderState *s)
     obj = js_array_buffer_constructor3(ctx, JS_UNDEFINED,
                                        byte_length, pmax_byte_length,
                                        JS_CLASS_ARRAY_BUFFER,
-                                       (uint8_t*)s->ptr,
+                                       (uint8_t*)data.data(),
                                        js_array_buffer_free, NULL,
                                        /*alloc_flag*/TRUE);
     if (JS_IsException(obj))
         goto fail;
     if (BC_add_object_ref(s, obj))
         goto fail;
-    s->ptr += byte_length;
     return obj;
  fail:
     JS_FreeValue(ctx, obj);
@@ -2086,7 +2050,7 @@ static JSValue JS_ReadObjectRec(BCReaderState *s)
     default:
     invalid_tag:
         return JS_ThrowSyntaxError(ctx, "invalid tag (tag=%d pos=%u)",
-                                   tag, (unsigned int)(s->ptr - s->buf_start));
+                                   tag, (unsigned int)s->rd.pos());
     }
     bc_read_trace(s, "}\n");
     return obj;
@@ -2155,9 +2119,7 @@ JSValue JS_ReadObject(JSContext *ctx, const uint8_t *buf, size_t buf_len,
 
     memset(s, 0, sizeof(*s));
     s->ctx = ctx;
-    s->buf_start = buf;
-    s->buf_end = buf + buf_len;
-    s->ptr = buf;
+    s->rd = ByteReader(ByteSpan(buf, buf_len));
     s->allow_bytecode = ((flags & JS_READ_OBJ_BYTECODE) != 0);
     s->is_rom_data = ((flags & JS_READ_OBJ_ROM_DATA) != 0);
     s->allow_sab = ((flags & JS_READ_OBJ_SAB) != 0);
