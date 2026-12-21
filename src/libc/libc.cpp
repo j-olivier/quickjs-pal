@@ -748,7 +748,7 @@ JSModuleDef *js_module_loader(JSContext *ctx,
                     flags = JS_PARSE_JSON_EXT;
                 else
                     flags = 0;
-                val = JS_ParseJSON2(ctx, (char *)buf, buf_len, module_name, flags);
+                val = ctx->ParseJSON2((char *)buf, buf_len, module_name, flags);
             }
             break;
         case JS_IMPORT_TYPE_TEXT:
@@ -1019,7 +1019,7 @@ static JSValue js_std_parseExtJSON(JSContext *ctx, JSValueConst this_val,
     str = ctx->ToCStringLen(&len, argv[0]);
     if (!str)
         return JS_EXCEPTION;
-    obj = JS_ParseJSON2(ctx, str, len, "<input>", JS_PARSE_JSON_EXT);
+    obj = ctx->ParseJSON2(str, len, "<input>", JS_PARSE_JSON_EXT);
     ctx->FreeCString(str);
     return obj;
 }
@@ -1774,7 +1774,7 @@ static int js_std_init(JSContext *ctx, JSModuleDef *m)
     /* the class is created once per runtime */
     JS_NewClass(JS_GetRuntime(ctx), js_std_file_class_id, &js_std_file_class);
     proto = ctx->NewObject();
-    JS_SetPropertyFunctionList(ctx, proto, js_std_file_proto_funcs,
+    ctx->SetPropertyFunctionList(proto, js_std_file_proto_funcs,
                                countof(js_std_file_proto_funcs));
     JS_SetClassProto(ctx, js_std_file_class_id, proto);
 
@@ -2295,7 +2295,7 @@ static JSValue js_os_sleepAsync(JSContext *ctx, JSValueConst this_val,
 
     if (ctx->ToInt64(&delay, argv[0]))
         return JS_EXCEPTION;
-    promise = JS_NewPromiseCapability(ctx, resolving_funcs);
+    promise = ctx->NewPromiseCapability(resolving_funcs);
     if (JS_IsException(promise))
         return JS_EXCEPTION;
 
@@ -2439,7 +2439,7 @@ static int handle_posted_message(JSRuntime *rt, JSContext *ctx,
            handler), so must take extra care */
         func = ctx->DupValue(port->on_message_func);
 
-        data_obj = JS_ReadObject(ctx, msg->data, msg->data_len,
+        data_obj = ctx->ReadObject(msg->data, msg->data_len,
                                  JS_READ_OBJ_SAB | JS_READ_OBJ_REFERENCE);
 
         js_free_message(msg);
@@ -3835,7 +3835,7 @@ static JSValue js_worker_postMessage(JSContext *ctx, JSValueConst this_val,
     if (!worker)
         return JS_EXCEPTION;
 
-    data = JS_WriteObject2(ctx, &data_len, argv[0],
+    data = ctx->WriteObject2(&data_len, argv[0],
                            JS_WRITE_OBJ_SAB | JS_WRITE_OBJ_REFERENCE,
                            &sab_tab, &sab_tab_len);
     if (!data)
@@ -4069,11 +4069,11 @@ static int js_os_init(JSContext *ctx, JSModuleDef *m)
         JS_NewClassID(&js_worker_class_id, JS_GetRuntimePal(rt));
         JS_NewClass(JS_GetRuntime(ctx), js_worker_class_id, &js_worker_class);
         proto = ctx->NewObject();
-        JS_SetPropertyFunctionList(ctx, proto, js_worker_proto_funcs, countof(js_worker_proto_funcs));
+        ctx->SetPropertyFunctionList(proto, js_worker_proto_funcs, countof(js_worker_proto_funcs));
 
-        obj = JS_NewCFunction2(ctx, js_worker_ctor, "Worker", 1,
+        obj = ctx->NewCFunction2(js_worker_ctor, "Worker", 1,
                                JS_CFUNC_constructor, 0);
-        JS_SetConstructor(ctx, obj, proto);
+        ctx->SetConstructor(obj, proto);
 
         JS_SetClassProto(ctx, js_worker_class_id, proto);
 
@@ -4152,12 +4152,12 @@ void js_std_add_helpers(JSContext *ctx, int argc, char **argv)
 
     console = ctx->NewObject();
     ctx->SetPropertyStr(console, "log",
-                      JS_NewCFunction(ctx, js_console_log, "log", 1));
+                      ctx->NewCFunction(js_console_log, "log", 1));
     ctx->SetPropertyStr(global_obj, "console", console);
 
     performance = ctx->NewObject();
     ctx->SetPropertyStr(performance, "now",
-                      JS_NewCFunction(ctx, js_os_now, "now", 0));
+                      ctx->NewCFunction(js_os_now, "now", 0));
     ctx->SetPropertyStr(global_obj, "performance", performance);
 
     /* same methods as the mozilla JS shell */
@@ -4170,9 +4170,9 @@ void js_std_add_helpers(JSContext *ctx, int argc, char **argv)
     }
 
     ctx->SetPropertyStr(global_obj, "print",
-                      JS_NewCFunction(ctx, js_print, "print", 1));
+                      ctx->NewCFunction(js_print, "print", 1));
     ctx->SetPropertyStr(global_obj, "__loadScript",
-                      JS_NewCFunction(ctx, js_loadScript, "__loadScript", 1));
+                      ctx->NewCFunction(js_loadScript, "__loadScript", 1));
 
     ctx->FreeValue(global_obj);
 }
@@ -4384,13 +4384,13 @@ JSValue js_std_await(JSContext *ctx, JSValue obj)
     int state;
 
     for(;;) {
-        state = JS_PromiseState(ctx, obj);
+        state = ctx->PromiseState(obj);
         if (state == JS_PROMISE_FULFILLED) {
-            ret = JS_PromiseResult(ctx, obj);
+            ret = ctx->PromiseResult(obj);
             ctx->FreeValue(obj);
             break;
         } else if (state == JS_PROMISE_REJECTED) {
-            ret = ctx->Throw(JS_PromiseResult(ctx, obj));
+            ret = ctx->Throw(ctx->PromiseResult(obj));
             ctx->FreeValue(obj);
             break;
         } else if (state == JS_PROMISE_PENDING) {
@@ -4418,7 +4418,7 @@ void js_std_eval_binary(JSContext *ctx, const uint8_t *buf, size_t buf_len,
                         int load_only)
 {
     JSValue obj, val;
-    obj = JS_ReadObject(ctx, buf, buf_len, JS_READ_OBJ_BYTECODE);
+    obj = ctx->ReadObject(buf, buf_len, JS_READ_OBJ_BYTECODE);
     if (JS_IsException(obj))
         goto exception;
     if (load_only) {
@@ -4454,7 +4454,7 @@ void js_std_eval_binary_data_module(JSContext *ctx,
     JSValue obj;
     JSModuleDef *m;
     
-    obj = JS_ReadObject(ctx, buf, buf_len, 0);
+    obj = ctx->ReadObject(buf, buf_len, 0);
     if (JS_IsException(obj))
         goto exception;
     m = create_data_module(ctx, module_name, obj);

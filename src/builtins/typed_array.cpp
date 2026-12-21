@@ -3811,7 +3811,7 @@ static JSValue js_atomics_waitAsync(JSContext *ctx,
     if (!waiter)
         return JS_EXCEPTION;
     
-    promise = JS_NewPromiseCapability(ctx, resolving_funcs);
+    promise = ctx->NewPromiseCapability(resolving_funcs);
     if (JS_IsException(promise)) {
         ctx->Free(waiter);
         return JS_EXCEPTION;
@@ -4072,7 +4072,7 @@ static const JSCFunctionListEntry js_atomics_obj[] = {
 static int JS_AddIntrinsicAtomics(JSContext *ctx)
 {
     /* add Atomics as autoinit object */
-    return JS_SetPropertyFunctionList(ctx, ctx->global_obj, js_atomics_obj, countof(js_atomics_obj));
+    return ctx->SetPropertyFunctionList(ctx->global_obj, js_atomics_obj, countof(js_atomics_obj));
 }
 
 #endif /* CONFIG_ATOMICS */
@@ -4083,7 +4083,7 @@ int JSContext::AddIntrinsicTypedArrays()
     JSValue typed_array_base_func, typed_array_base_proto, obj;
     int i, ret;
 
-    obj = JS_NewCConstructor(ctx, JS_CLASS_ARRAY_BUFFER, "ArrayBuffer",
+    obj = ctx->NewCConstructor(JS_CLASS_ARRAY_BUFFER, "ArrayBuffer",
                                     js_array_buffer_constructor, 1, JS_CFUNC_constructor, 0,
                                     JS_UNDEFINED,
                                     js_array_buffer_funcs, countof(js_array_buffer_funcs),
@@ -4093,7 +4093,7 @@ int JSContext::AddIntrinsicTypedArrays()
         return -1;
     ctx->FreeValue(obj);
 
-    obj = JS_NewCConstructor(ctx, JS_CLASS_SHARED_ARRAY_BUFFER, "SharedArrayBuffer",
+    obj = ctx->NewCConstructor(JS_CLASS_SHARED_ARRAY_BUFFER, "SharedArrayBuffer",
                                     js_shared_array_buffer_constructor, 1, JS_CFUNC_constructor, 0,
                                     JS_UNDEFINED,
                                     js_shared_array_buffer_funcs, countof(js_shared_array_buffer_funcs),
@@ -4105,7 +4105,7 @@ int JSContext::AddIntrinsicTypedArrays()
 
 
     typed_array_base_func =
-        JS_NewCConstructor(ctx, -1, "TypedArray",
+        ctx->NewCConstructor(-1, "TypedArray",
                                   js_typed_array_base_constructor, 0, JS_CFUNC_constructor_or_func, 0,
                                   JS_UNDEFINED,
                                   js_typed_array_base_funcs, countof(js_typed_array_base_funcs),
@@ -4140,7 +4140,7 @@ int JSContext::AddIntrinsicTypedArrays()
         name = JS_AtomGetStr(ctx, buf, sizeof(buf),
                              JS_ATOM_Uint8ClampedArray + i - JS_CLASS_UINT8C_ARRAY);
         if (i == JS_CLASS_UINT8_ARRAY) {
-            obj = JS_NewCConstructor(ctx, i, name,
+            obj = ctx->NewCConstructor(i, name,
                                      ft.generic, 3, JS_CFUNC_constructor_magic, i,
                                      typed_array_base_func,
                                      js_uint8array_funcs, countof(js_uint8array_funcs),
@@ -4148,7 +4148,7 @@ int JSContext::AddIntrinsicTypedArrays()
                                      0);
         } else {
             const JSCFunctionListEntry *bpe = js_typed_array_funcs + typed_array_size_log2(i);
-            obj = JS_NewCConstructor(ctx, i, name,
+            obj = ctx->NewCConstructor(i, name,
                                      ft.generic, 3, JS_CFUNC_constructor_magic, i,
                                      typed_array_base_func,
                                      bpe, 1,
@@ -4165,7 +4165,7 @@ int JSContext::AddIntrinsicTypedArrays()
     ctx->FreeValue(typed_array_base_func);
 
     /* DataView */
-    obj = JS_NewCConstructor(ctx, JS_CLASS_DATAVIEW, "DataView",
+    obj = ctx->NewCConstructor(JS_CLASS_DATAVIEW, "DataView",
                                     js_dataview_constructor, 1, JS_CFUNC_constructor, 0,
                                     JS_UNDEFINED,
                                     NULL, 0,

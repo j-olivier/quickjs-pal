@@ -1468,7 +1468,7 @@ JSValue js_async_iterator_proto_dispose(JSContext *ctx,
     ctx->FreeValue(ret);
     if (JS_IsException(promise))
         return promise;
-    undef_fn = JS_NewCFunctionData(ctx, js_async_dispose_to_undef, 0, 0, 0,
+    undef_fn = ctx->NewCFunctionData(js_async_dispose_to_undef, 0, 0, 0,
                                    NULL);
     if (JS_IsException(undef_fn)) {
         ctx->FreeValue(promise);

@@ -1318,7 +1318,7 @@ int js_add_plaindate(JSContext *ctx, JSValue temporal_obj)
     JS_NewClassID(&js_plaindate_class_id, JS_GetRuntimePal(JS_GetRuntime(ctx)));
     JS_NewClass(JS_GetRuntime(ctx), js_plaindate_class_id, &js_plaindate_class);
     
-    ctor = JS_NewCConstructor(ctx, (int)js_plaindate_class_id, "PlainDate",
+    ctor = ctx->NewCConstructor((int)js_plaindate_class_id, "PlainDate",
                                (JSCFunction *)js_plaindate_constructor, 3,
                                JS_CFUNC_constructor, 0,
                                JS_UNDEFINED,

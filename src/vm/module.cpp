@@ -1432,8 +1432,8 @@ static void JS_LoadModuleInternal(JSContext *ctx, const char *basename,
     func_data[0] = resolving_funcs[0];
     func_data[1] = resolving_funcs[1];
     func_data[2] = func_obj;
-    evaluate_resolving_funcs[0] = JS_NewCFunctionData(ctx, js_load_module_fulfilled, 0, 0, 3, func_data);
-    evaluate_resolving_funcs[1] = JS_NewCFunctionData(ctx, js_load_module_rejected, 0, 0, 3, func_data);
+    evaluate_resolving_funcs[0] = ctx->NewCFunctionData(js_load_module_fulfilled, 0, 0, 3, func_data);
+    evaluate_resolving_funcs[1] = ctx->NewCFunctionData(js_load_module_rejected, 0, 0, 3, func_data);
     ctx->FreeValue(func_obj);
     ret = js_promise_then(ctx, evaluate_promise, 2, (JSValueConst *)evaluate_resolving_funcs);
     ctx->FreeValue(ret);
@@ -1449,7 +1449,7 @@ JSValue JSContext::LoadModule(const char *basename, const char *filename)
     JSContext *ctx = this;
     JSValue promise, resolving_funcs[2];
 
-    promise = JS_NewPromiseCapability(ctx, resolving_funcs);
+    promise = ctx->NewPromiseCapability(resolving_funcs);
     if (JS_IsException(promise))
         return JS_EXCEPTION;
     JS_LoadModuleInternal(ctx, basename, filename,
@@ -1512,7 +1512,7 @@ static JSValue js_dynamic_import(JSContext *ctx, JSValueConst specifier, JSValue
     if (JS_IsException(basename_val))
         return basename_val;
 
-    promise = JS_NewPromiseCapability(ctx, resolving_funcs);
+    promise = ctx->NewPromiseCapability(resolving_funcs);
     if (JS_IsException(promise)) {
         ctx->FreeValue(basename_val);
         return promise;
@@ -1796,8 +1796,8 @@ static int js_execute_async_module(JSContext *ctx, JSModuleDef *m)
     if (JS_IsException(promise))
         return -1;
     m_obj = JS_NewModuleValue(ctx, m);
-    resolve_funcs[0] = JS_NewCFunctionData(ctx, js_async_module_execution_fulfilled, 0, 0, 1, (JSValueConst *)&m_obj);
-    resolve_funcs[1] = JS_NewCFunctionData(ctx, js_async_module_execution_rejected, 0, 0, 1, (JSValueConst *)&m_obj);
+    resolve_funcs[0] = ctx->NewCFunctionData(js_async_module_execution_fulfilled, 0, 0, 1, (JSValueConst *)&m_obj);
+    resolve_funcs[1] = ctx->NewCFunctionData(js_async_module_execution_rejected, 0, 0, 1, (JSValueConst *)&m_obj);
     ret_val = js_promise_then(ctx, promise, 2, (JSValueConst *)resolve_funcs);
     ctx->FreeValue(ret_val);
     ctx->FreeValue(m_obj);
@@ -1825,11 +1825,11 @@ static int js_execute_sync_module(JSContext *ctx, JSModuleDef *m,
         promise = js_async_function_call(ctx, m->func_obj, JS_UNDEFINED, 0, NULL, 0);
         if (JS_IsException(promise))
             goto fail;
-        state = JS_PromiseState(ctx, promise);
+        state = ctx->PromiseState(promise);
         if (state == JS_PROMISE_FULFILLED) {
             ctx->FreeValue(promise);
         } else if (state == JS_PROMISE_REJECTED) {
-            *pvalue = JS_PromiseResult(ctx, promise);
+            *pvalue = ctx->PromiseResult(promise);
             ctx->FreeValue(promise);
             return -1;
         } else {
@@ -1976,7 +1976,7 @@ static JSValue js_evaluate_module(JSContext *ctx, JSModuleDef *m)
     /* a promise may be created only on the cycle_root of a cycle */
     if (!JS_IsUndefined(m->promise))
         return ctx->DupValue(m->promise);
-    m->promise = JS_NewPromiseCapability(ctx, m->resolving_funcs);
+    m->promise = ctx->NewPromiseCapability(m->resolving_funcs);
     if (JS_IsException(m->promise))
         return JS_EXCEPTION;
 

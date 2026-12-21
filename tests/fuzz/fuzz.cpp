@@ -68,7 +68,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     ctx->FreeValue(v);
     free(src);
 #elif defined(FUZZ_TARGET_bytecode)
-    v = JS_ReadObject(ctx, data, size, JS_READ_OBJ_BYTECODE);
+    v = ctx->ReadObject(data, size, JS_READ_OBJ_BYTECODE);
     ctx->FreeValue(v);
 #elif defined(FUZZ_TARGET_regexp)
     const uint8_t *p = (const uint8_t *)memchr(data, '\n', size);
@@ -101,7 +101,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     free(flags);
 #elif defined(FUZZ_TARGET_json)
     char *src = dup0(data, size);
-    v = JS_ParseJSON(ctx, src, size, "<fuzz>");
+    v = ctx->ParseJSON(src, size, "<fuzz>");
     ctx->FreeValue(v);
     free(src);
 #else

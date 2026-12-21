@@ -1910,6 +1910,6 @@ static const JSCFunctionListEntry js_string_proto_normalize[] = {
 int JSContext::AddIntrinsicStringNormalize()
 {
     JSContext *ctx = this;
-    return JS_SetPropertyFunctionList(ctx, ctx->class_proto[JS_CLASS_STRING], js_string_proto_normalize,
+    return ctx->SetPropertyFunctionList(ctx->class_proto[JS_CLASS_STRING], js_string_proto_normalize,
                                       countof(js_string_proto_normalize));
 }

@@ -821,10 +821,9 @@ JSValue JS_NewCFunction3(JSContext *ctx, JSCFunction *func,
 }
 
 /* Note: at least 'length' arguments will be readable in 'argv' */
-JSValue JS_NewCFunction2(JSContext *ctx, JSCFunction *func,
-                         const char *name,
-                         int length, JSCFunctionEnum cproto, int magic)
+JSValue JSContext::NewCFunction2(JSCFunction *func, const char *name, int length, JSCFunctionEnum cproto, int magic)
 {
+    JSContext *ctx = this;
     return JS_NewCFunction3(ctx, func, name, length, cproto, magic,
                             ctx->function_proto, 0);
 }
@@ -884,10 +883,9 @@ static JSValue js_c_function_data_call(JSContext *ctx, JSValueConst func_obj,
     return ret_val;
 }
 
-JSValue JS_NewCFunctionData(JSContext *ctx, JSCFunctionData *func,
-                            int length, int magic, int data_len,
-                            JSValueConst *data)
+JSValue JSContext::NewCFunctionData(JSCFunctionData *func, int length, int magic, int data_len, JSValueConst *data)
 {
+    JSContext *ctx = this;
     JSCFunctionDataRecord *s;
     JSValue func_obj;
     int i;

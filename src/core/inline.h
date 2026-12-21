@@ -382,3 +382,18 @@ inline const char * JSContext::AtomToCString(JSAtom atom)
 }
 
 /* JSContext value helpers */
+
+/* JSContext value helpers */
+inline JSValue JSContext::NewCFunction(JSCFunction *func, const char *name, int length)
+{
+    JSContext *ctx = this;
+    return ctx->NewCFunction2(func, name, length, JS_CFUNC_generic, 0);
+}
+
+inline JSValue JSContext::NewCFunctionMagic(JSCFunctionMagic *func, const char *name, int length, JSCFunctionEnum cproto, int magic)
+{
+    JSContext *ctx = this;
+    /* Used to squelch a -Wcast-function-type warning. */
+    JSCFunctionType ft = { .generic_magic = func };
+    return ctx->NewCFunction2(ft.generic, name, length, cproto, magic);
+}

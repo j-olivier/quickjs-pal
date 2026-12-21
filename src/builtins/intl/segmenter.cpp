@@ -632,7 +632,7 @@ int js_add_segmenter(JSContext *ctx, JSValue intl_obj)
     segments_proto = ctx->NewObject();
     if (JS_IsException(segments_proto))
         return -1;
-    JS_SetPropertyFunctionList(ctx, segments_proto, js_segments_proto_funcs,
+    ctx->SetPropertyFunctionList(segments_proto, js_segments_proto_funcs,
                                countof(js_segments_proto_funcs));
     JS_SetClassProto(ctx, js_segments_class_id, segments_proto);
 
@@ -642,7 +642,7 @@ int js_add_segmenter(JSContext *ctx, JSValue intl_obj)
         ctx->FreeValue(segments_proto);
         return -1;
     }
-    JS_SetPropertyFunctionList(ctx, segiter_proto, js_segment_iterator_proto_funcs,
+    ctx->SetPropertyFunctionList(segiter_proto, js_segment_iterator_proto_funcs,
                                countof(js_segment_iterator_proto_funcs));
     JS_SetClassProto(ctx, js_segment_iterator_class_id, segiter_proto);
 

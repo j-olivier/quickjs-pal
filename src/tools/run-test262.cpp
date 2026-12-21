@@ -982,7 +982,7 @@ static JSValue js_new_agent(JSContext *ctx)
 {
     JSValue agent;
     agent = ctx->NewObject();
-    JS_SetPropertyFunctionList(ctx, agent, js_agent_funcs,
+    ctx->SetPropertyFunctionList(agent, js_agent_funcs,
                                countof(js_agent_funcs));
     return agent;
 }
@@ -1023,31 +1023,31 @@ static JSValue add_helpers1(JSContext *ctx)
     global_obj = JS_GetGlobalObject(ctx);
 
     ctx->SetPropertyStr(global_obj, "print",
-                      JS_NewCFunction(ctx, js_print, "print", 1));
+                      ctx->NewCFunction(js_print, "print", 1));
 
     /* $262 special object used by the tests */
     obj262 = ctx->NewObject();
     ctx->SetPropertyStr(obj262, "detachArrayBuffer",
-                      JS_NewCFunction(ctx, js_detachArrayBuffer,
+                      ctx->NewCFunction(js_detachArrayBuffer,
                                       "detachArrayBuffer", 1));
     ctx->SetPropertyStr(obj262, "evalScript",
-                      JS_NewCFunction(ctx, js_evalScript,
+                      ctx->NewCFunction(js_evalScript,
                                       "evalScript", 1));
     ctx->SetPropertyStr(obj262, "codePointRange",
-                      JS_NewCFunction(ctx, js_string_codePointRange,
+                      ctx->NewCFunction(js_string_codePointRange,
                                       "codePointRange", 2));
     ctx->SetPropertyStr(obj262, "agent", js_new_agent(ctx));
 
     ctx->SetPropertyStr(obj262, "global",
                       ctx->DupValue(global_obj));
     ctx->SetPropertyStr(obj262, "createRealm",
-                      JS_NewCFunction(ctx, js_createRealm,
+                      ctx->NewCFunction(js_createRealm,
                                       "createRealm", 0));
-    obj = JS_NewCFunction(ctx, js_IsHTMLDDA, "IsHTMLDDA", 0);
+    obj = ctx->NewCFunction(js_IsHTMLDDA, "IsHTMLDDA", 0);
     JS_SetIsHTMLDDA(ctx, obj);
     ctx->SetPropertyStr(obj262, "IsHTMLDDA", obj);
     ctx->SetPropertyStr(obj262, "gc",
-                      JS_NewCFunction(ctx, js_gc, "gc", 0));
+                      ctx->NewCFunction(js_gc, "gc", 0));
 
     ctx->SetPropertyStr(global_obj, "$262", ctx->DupValue(obj262));
 
@@ -1131,7 +1131,7 @@ static JSModuleDef *js_module_loader_test(JSContext *ctx,
                       JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
         break;
     case JS_IMPORT_TYPE_JSON:
-        val = JS_ParseJSON(ctx, (char *)buf, buf_len, module_name);
+        val = ctx->ParseJSON((char *)buf, buf_len, module_name);
         break;
     case JS_IMPORT_TYPE_TEXT:
         val = ctx->NewStringLen((char *)buf, buf_len);
@@ -1587,11 +1587,11 @@ static int eval_buf(JSContext *ctx, const char *buf, size_t buf_len,
                     }
                 } else {
                     /* check that the returned promise is fulfilled */
-                    JSPromiseStateEnum state = JS_PromiseState(ctx, promise);
+                    JSPromiseStateEnum state = ctx->PromiseState(promise);
                     if (state == JS_PROMISE_FULFILLED)
                         res_val = JS_UNDEFINED;
                     else if (state == JS_PROMISE_REJECTED)
-                        res_val = ctx->Throw(JS_PromiseResult(ctx, promise));
+                        res_val = ctx->Throw(ctx->PromiseResult(promise));
                     else
                         res_val = ctx->ThrowTypeError("promise is pending");
                 }
@@ -2277,9 +2277,9 @@ int run_test262_harness_test(ThreadLocalStorage *tls,
         }
         /* dump the error if the module returned an error. */
         if (is_module) {
-            JSPromiseStateEnum state = JS_PromiseState(ctx, promise);
+            JSPromiseStateEnum state = ctx->PromiseState(promise);
             if (state == JS_PROMISE_REJECTED) {
-                ctx->Throw(JS_PromiseResult(ctx, promise));
+                ctx->Throw(ctx->PromiseResult(promise));
                 test262_dump_error(ctx);
                 ret_code = 1;
             }

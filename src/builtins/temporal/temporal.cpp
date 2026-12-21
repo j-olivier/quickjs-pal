@@ -3484,7 +3484,7 @@ int JSContext::AddIntrinsicTemporal()
     if (JS_IsException(temporal_obj))
         goto fail;
     
-    ret = JS_SetPropertyFunctionList(ctx, temporal_obj, js_temporal_funcs,
+    ret = ctx->SetPropertyFunctionList(temporal_obj, js_temporal_funcs,
                                      countof(js_temporal_funcs));
     if (ret < 0)
         goto fail;
@@ -3541,7 +3541,7 @@ int JSContext::AddIntrinsicTemporal()
                 goto fail;
             }
             if (!JS_IsUndefined(date_proto)) {
-                JSValue func = JS_NewCFunction(ctx, js_date_toTemporalInstant, "toTemporalInstant", 0);
+                JSValue func = ctx->NewCFunction(js_date_toTemporalInstant, "toTemporalInstant", 0);
                 ctx->DefinePropertyValueStr(date_proto, "toTemporalInstant", func,
                                           JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
                 ctx->FreeValue(date_proto);

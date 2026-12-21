@@ -27,7 +27,7 @@ typedef struct JSPromiseReactionData {
     JSValue handler;
 } JSPromiseReactionData;
 
-JSPromiseStateEnum JS_PromiseState(JSContext *ctx, JSValue promise)
+JSPromiseStateEnum JSContext::PromiseState(JSValue promise)
 {
     JSPromiseData *s = (JSPromiseData *)JS_GetOpaque(promise, JS_CLASS_PROMISE);
     if (!s)
@@ -35,8 +35,9 @@ JSPromiseStateEnum JS_PromiseState(JSContext *ctx, JSValue promise)
     return s->promise_state;
 }
 
-JSValue JS_PromiseResult(JSContext *ctx, JSValue promise)
+JSValue JSContext::PromiseResult(JSValue promise)
 {
+    JSContext *ctx = this;
     JSPromiseData *s = (JSPromiseData *)JS_GetOpaque(promise, JS_CLASS_PROMISE);
     if (!s)
         return JS_UNDEFINED;
@@ -410,7 +411,7 @@ static JSValue js_promise_executor_new(JSContext *ctx)
 
     func_data[0] = JS_UNDEFINED;
     func_data[1] = JS_UNDEFINED;
-    return JS_NewCFunctionData(ctx, js_promise_executor, 2,
+    return ctx->NewCFunctionData(js_promise_executor, 2,
                                0, 2, func_data);
 }
 
@@ -450,8 +451,9 @@ static JSValue js_new_promise_capability(JSContext *ctx,
     return JS_EXCEPTION;
 }
 
-JSValue JS_NewPromiseCapability(JSContext *ctx, JSValue *resolving_funcs)
+JSValue JSContext::NewPromiseCapability(JSValue *resolving_funcs)
 {
+    JSContext *ctx = this;
     return js_new_promise_capability(ctx, resolving_funcs, JS_UNDEFINED);
 }
 
@@ -689,7 +691,7 @@ static JSValue js_promise_all(JSContext *ctx, JSValueConst this_val,
         resolve_element_data[3] = resolving_funcs[is_promise_any];
         resolve_element_data[4] = resolve_element_env;
         resolve_element =
-            JS_NewCFunctionData(ctx, js_promise_all_resolve_element, 1,
+            ctx->NewCFunctionData(js_promise_all_resolve_element, 1,
                                 magic, 5, resolve_element_data);
         if (JS_IsException(resolve_element)) {
             ctx->FreeValue(next_promise);
@@ -698,7 +700,7 @@ static JSValue js_promise_all(JSContext *ctx, JSValueConst this_val,
 
         if (magic == PROMISE_MAGIC_allSettled) {
             reject_element =
-                JS_NewCFunctionData(ctx, js_promise_all_resolve_element, 1,
+                ctx->NewCFunctionData(js_promise_all_resolve_element, 1,
                                     magic | 4, 5, resolve_element_data);
             if (JS_IsException(reject_element)) {
                 ctx->FreeValue(next_promise);
@@ -1015,7 +1017,7 @@ static JSValue js_promise_allKeyed(JSContext *ctx, JSValueConst this_val,
         data[4] = resolving_funcs[0];
         data[5] = env;
         resolve_element =
-            JS_NewCFunctionData(ctx, js_promise_allKeyed_resolve_element, 1,
+            ctx->NewCFunctionData(js_promise_allKeyed_resolve_element, 1,
                                 magic, 6, data);
         if (JS_IsException(resolve_element)) {
             ctx->FreeValue(next_promise);
@@ -1023,7 +1025,7 @@ static JSValue js_promise_allKeyed(JSContext *ctx, JSValueConst this_val,
         }
         if (magic & PROMISE_KEYED_MAGIC_allSettled) {
             reject_element =
-                JS_NewCFunctionData(ctx, js_promise_allKeyed_resolve_element,
+                ctx->NewCFunctionData(js_promise_allKeyed_resolve_element,
                                     1, magic | PROMISE_KEYED_MAGIC_reject,
                                     6, data);
             if (JS_IsException(reject_element)) {
@@ -1286,10 +1288,10 @@ static JSValue js_promise_then_finally_func(JSContext *ctx, JSValueConst this_va
     if (JS_IsException(promise))
         return promise;
     if (magic == 0) {
-        then_func = JS_NewCFunctionData(ctx, js_promise_finally_value_thunk, 0,
+        then_func = ctx->NewCFunctionData(js_promise_finally_value_thunk, 0,
                                         0, 1, argv);
     } else {
-        then_func = JS_NewCFunctionData(ctx, js_promise_finally_thrower, 0,
+        then_func = ctx->NewCFunctionData(js_promise_finally_thrower, 0,
                                         0, 1, argv);
     }
     if (JS_IsException(then_func)) {
@@ -1320,7 +1322,7 @@ static JSValue js_promise_finally(JSContext *ctx, JSValueConst this_val,
         func_data[0] = ctor;
         func_data[1] = onFinally;
         for(i = 0; i < 2; i++) {
-            then_funcs[i] = JS_NewCFunctionData(ctx, js_promise_then_finally_func, 1, i, 2, func_data);
+            then_funcs[i] = ctx->NewCFunctionData(js_promise_then_finally_func, 1, i, 2, func_data);
             if (JS_IsException(then_funcs[i])) {
                 if (i == 1)
                     ctx->FreeValue(then_funcs[0]);
@@ -1434,7 +1436,7 @@ static JSValue js_async_from_sync_iterator_unwrap_func_create(JSContext *ctx,
     JSValueConst func_data[1];
 
     func_data[0] = (JSValueConst)ctx->NewBool(done);
-    return JS_NewCFunctionData(ctx, js_async_from_sync_iterator_unwrap,
+    return ctx->NewCFunctionData(js_async_from_sync_iterator_unwrap,
                                1, 0, 1, func_data);
 }
 
@@ -1450,7 +1452,7 @@ static JSValue js_async_from_sync_iterator_close_wrap(JSContext *ctx,
 
 static JSValue js_async_from_sync_iterator_close_wrap_func_create(JSContext *ctx, JSValueConst sync_iter)
 {
-    return JS_NewCFunctionData(ctx, js_async_from_sync_iterator_close_wrap,
+    return ctx->NewCFunctionData(js_async_from_sync_iterator_close_wrap,
                                1, 0, 1, &sync_iter);
 }
 
@@ -1463,7 +1465,7 @@ static JSValue js_async_from_sync_iterator_next(JSContext *ctx, JSValueConst thi
     int done;
     int is_reject;
 
-    promise = JS_NewPromiseCapability(ctx, resolving_funcs);
+    promise = ctx->NewPromiseCapability(resolving_funcs);
     if (JS_IsException(promise))
         return JS_EXCEPTION;
     s = (JSAsyncFromSyncIteratorData *)JS_GetOpaque(this_val, JS_CLASS_ASYNC_FROM_SYNC_ITERATOR);
@@ -1626,7 +1628,7 @@ int JSContext::AddIntrinsicPromise()
     }
 
     /* Promise */
-    obj1 = JS_NewCConstructor(ctx, JS_CLASS_PROMISE, "Promise",
+    obj1 = ctx->NewCConstructor(JS_CLASS_PROMISE, "Promise",
                                      js_promise_constructor, 1, JS_CFUNC_constructor, 0,
                                      JS_UNDEFINED,
                                      js_promise_funcs, countof(js_promise_funcs),
@@ -1638,7 +1640,7 @@ int JSContext::AddIntrinsicPromise()
     
     /* AsyncFunction */
     ft.generic_magic = js_function_constructor;
-    obj1 = JS_NewCConstructor(ctx, JS_CLASS_ASYNC_FUNCTION, "AsyncFunction",
+    obj1 = ctx->NewCConstructor(JS_CLASS_ASYNC_FUNCTION, "AsyncFunction",
                                      ft.generic, 1, JS_CFUNC_constructor_or_func_magic, JS_FUNC_ASYNC,
                                      ctx->function_ctor,
                                      NULL, 0,
@@ -1674,7 +1676,7 @@ int JSContext::AddIntrinsicPromise()
 
     /* AsyncGeneratorFunction */
     ft.generic_magic = js_function_constructor;
-    obj1 = JS_NewCConstructor(ctx, JS_CLASS_ASYNC_GENERATOR_FUNCTION, "AsyncGeneratorFunction",
+    obj1 = ctx->NewCConstructor(JS_CLASS_ASYNC_GENERATOR_FUNCTION, "AsyncGeneratorFunction",
                                      ft.generic, 1, JS_CFUNC_constructor_or_func_magic, JS_FUNC_ASYNC_GENERATOR,
                                      ctx->function_ctor,
                                      NULL, 0,
@@ -1690,7 +1692,7 @@ int JSContext::AddIntrinsicPromise()
         return -1;
 
     ft.generic_magic = js_disposable_stack_constructor;
-    obj1 = JS_NewCConstructor(ctx, JS_CLASS_ASYNC_DISPOSABLE_STACK, "AsyncDisposableStack",
+    obj1 = ctx->NewCConstructor(JS_CLASS_ASYNC_DISPOSABLE_STACK, "AsyncDisposableStack",
                               ft.generic, 0, JS_CFUNC_constructor_or_func_magic, JS_CLASS_ASYNC_DISPOSABLE_STACK,
                               JS_UNDEFINED,
                               NULL, 0,

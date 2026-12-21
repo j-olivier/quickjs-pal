@@ -28,7 +28,7 @@ int main(int argc, char **argv)
         JSValue v = ctx->Eval(buf, len, argv[i], JS_EVAL_FLAG_COMPILE_ONLY);
         if (!JS_IsException(v)) {
             size_t size;
-            uint8_t *out = JS_WriteObject(ctx, &size, v, JS_WRITE_OBJ_BYTECODE);
+            uint8_t *out = ctx->WriteObject(&size, v, JS_WRITE_OBJ_BYTECODE);
             if (out) {
                 char name[1024];
                 snprintf(name, sizeof(name), "%s/%d.bin", argv[1], n++);

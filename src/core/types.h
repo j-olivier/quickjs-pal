@@ -702,6 +702,23 @@ struct JSContext {
     JSValue NewUint8Array(uint8_t *buf, size_t len, JSFreeArrayBufferDataFunc *free_func, void *opaque, BOOL is_shared);
     JSValue NewUint8ArrayCopy(const uint8_t *buf, size_t len);
     JSValue NewUint8ArrayCopy2(const uint8_t *buf, size_t len, BOOL is_immutable);
+    /* values */
+    JSValue NewPromiseCapability(JSValue *resolving_funcs);
+    JSPromiseStateEnum PromiseState(JSValue promise);
+    JSValue PromiseResult(JSValue promise);
+    uint8_t * WriteObject(size_t *psize, JSValueConst obj, int flags);
+    uint8_t * WriteObject2(size_t *psize, JSValueConst obj, int flags, uint8_t ***psab_tab, size_t *psab_tab_len);
+    JSValue ReadObject(const uint8_t *buf, size_t buf_len, int flags);
+    JSValue ParseJSON(const char *buf, size_t buf_len, const char *filename);
+    JSValue ParseJSON2(const char *buf, size_t buf_len, const char *filename, int flags);
+    JSValue JSONStringify(JSValueConst obj, JSValueConst replacer, JSValueConst space0);
+    JSValue NewCFunction2(JSCFunction *func, const char *name, int length, JSCFunctionEnum cproto, int magic);
+    JSValue NewCFunctionData(JSCFunctionData *func, int length, int magic, int data_len, JSValueConst *data);
+    JSValue NewCFunction(JSCFunction *func, const char *name, int length);
+    JSValue NewCFunctionMagic(JSCFunctionMagic *func, const char *name, int length, JSCFunctionEnum cproto, int magic);
+    int SetConstructor(JSValueConst func_obj, JSValueConst proto);
+    int SetPropertyFunctionList(JSValueConst obj, const JSCFunctionListEntry *tab, int len);
+    JSValue NewCConstructor(int class_id, const char *name, JSCFunction *func, int length, JSCFunctionEnum cproto, int magic, JSValueConst parent_ctor, const JSCFunctionListEntry *ctor_fields, int n_ctor_fields, const JSCFunctionListEntry *proto_fields, int n_proto_fields, int flags);
     /* %s is replaced by the name of the atom */
     JSValue ThrowTypeErrorAtom(const char *fmt, JSAtom atom);
     JSValue ThrowSyntaxErrorAtom(const char *fmt, JSAtom atom);

@@ -203,7 +203,7 @@ int js_add_now(JSContext *ctx, JSValue temporal_obj)
     now_obj = ctx->NewObject();
     if (JS_IsException(now_obj))
         return -1;
-    if (JS_SetPropertyFunctionList(ctx, now_obj, js_now_funcs,
+    if (ctx->SetPropertyFunctionList(now_obj, js_now_funcs,
                                     countof(js_now_funcs)) < 0) {
         ctx->FreeValue(now_obj);
         return -1;

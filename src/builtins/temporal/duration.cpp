@@ -3333,7 +3333,7 @@ int js_add_duration(JSContext *ctx, JSValue temporal_obj)
     JS_NewClassID(&js_duration_class_id, JS_GetRuntimePal(JS_GetRuntime(ctx)));
     JS_NewClass(JS_GetRuntime(ctx), js_duration_class_id, &js_duration_class);
     
-    ctor = JS_NewCConstructor(ctx, (int)js_duration_class_id, "Duration",
+    ctor = ctx->NewCConstructor((int)js_duration_class_id, "Duration",
                                (JSCFunction *)js_duration_constructor, 0,
                                JS_CFUNC_constructor, 0,
                                JS_UNDEFINED,

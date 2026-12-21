@@ -2987,7 +2987,7 @@ static JSValue js_datetimeformat_get_format(JSContext *ctx, JSValueConst this_va
     }
 
     func_data[0] = unwrapped;
-    JSValue ret = JS_NewCFunctionData(ctx, (JSCFunctionData *)js_datetimeformat_bound_format,
+    JSValue ret = ctx->NewCFunctionData((JSCFunctionData *)js_datetimeformat_bound_format,
                                 1, 0, 1, func_data);
     ctx->FreeValue(unwrapped);
     return ret;

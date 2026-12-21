@@ -328,7 +328,7 @@ static int array_from_async_await(JSContext *ctx, JSValueConst obj,
         return -1;
     s->state = next_state;
     for (i = 0; i < 2; i++) {
-        funcs[i] = JS_NewCFunctionData(ctx, array_from_async_handler, 1,
+        funcs[i] = ctx->NewCFunctionData(array_from_async_handler, 1,
                                        i, 1, (JSValueConst *)&obj);
         if (JS_IsException(funcs[i])) {
             ctx->FreeValue(promise);
@@ -671,7 +671,7 @@ static JSValue js_array_from_async(JSContext *ctx, JSValueConst this_val,
     JSArrayFromAsyncData *s;
     JSValue promise, resolving_funcs[2], obj;
 
-    promise = JS_NewPromiseCapability(ctx, resolving_funcs);
+    promise = ctx->NewPromiseCapability(resolving_funcs);
     if (JS_IsException(promise))
         return JS_EXCEPTION;
     obj = ctx->NewObjectClass(JS_CLASS_ARRAY_FROM_ASYNC);

@@ -3441,7 +3441,7 @@ int js_add_zoneddatetime(JSContext *ctx, JSValue temporal_obj)
     JS_NewClassID(&js_zoneddatetime_class_id, JS_GetRuntimePal(JS_GetRuntime(ctx)));
     JS_NewClass(JS_GetRuntime(ctx), js_zoneddatetime_class_id, &js_zoneddatetime_class);
     
-    ctor = JS_NewCConstructor(ctx, (int)js_zoneddatetime_class_id, "ZonedDateTime",
+    ctor = ctx->NewCConstructor((int)js_zoneddatetime_class_id, "ZonedDateTime",
                                (JSCFunction *)js_zoneddatetime_constructor, 2,
                                JS_CFUNC_constructor, 0,
                                JS_UNDEFINED,

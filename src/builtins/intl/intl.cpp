@@ -1299,7 +1299,7 @@ JSValue js_intl_new_constructor(JSContext *ctx, JSValue intl_obj,
                                  const JSCFunctionListEntry *static_funcs, int n_static,
                                  const JSCFunctionListEntry *proto_funcs, int n_proto)
 {
-    JSValue ctor = JS_NewCConstructor(ctx, (int)class_id, name, func, length, cproto, magic,
+    JSValue ctor = ctx->NewCConstructor((int)class_id, name, func, length, cproto, magic,
                                        JS_UNDEFINED,
                                        static_funcs, n_static,
                                        proto_funcs, n_proto,
@@ -1658,7 +1658,7 @@ int JSContext::AddIntrinsicIntl()
         goto fail;
 
     /* add functions and Symbol.toStringTag */
-    ret = JS_SetPropertyFunctionList(ctx, intl_obj, js_intl_funcs,
+    ret = ctx->SetPropertyFunctionList(intl_obj, js_intl_funcs,
                                      countof(js_intl_funcs));
     if (ret < 0)
         goto fail;

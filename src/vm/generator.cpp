@@ -428,7 +428,7 @@ JSValue js_async_function_call(JSContext *ctx, JSValueConst func_obj,
     if (!s)
         return JS_EXCEPTION;
 
-    promise = JS_NewPromiseCapability(ctx, s->resolving_funcs);
+    promise = ctx->NewPromiseCapability(s->resolving_funcs);
     if (JS_IsException(promise)) {
         async_func_free(ctx->rt, s);
         return JS_EXCEPTION;
@@ -515,7 +515,7 @@ static int js_async_generator_resolve_function_create(JSContext *ctx,
     JSValue func;
 
     for(i = 0; i < 2; i++) {
-        func = JS_NewCFunctionData(ctx, js_async_generator_resolve_function, 1,
+        func = ctx->NewCFunctionData(js_async_generator_resolve_function, 1,
                                    i + is_resume_next * 2, 1, &generator);
         if (JS_IsException(func)) {
             if (i == 1)
@@ -798,7 +798,7 @@ JSValue js_async_generator_next(JSContext *ctx, JSValueConst this_val,
     JSValue promise, resolving_funcs[2];
     JSAsyncGeneratorRequest *req;
 
-    promise = JS_NewPromiseCapability(ctx, resolving_funcs);
+    promise = ctx->NewPromiseCapability(resolving_funcs);
     if (JS_IsException(promise))
         return JS_EXCEPTION;
     if (!s) {

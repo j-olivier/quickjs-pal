@@ -1163,7 +1163,7 @@ static JSValue js_proxy_revoke(JSContext *ctx, JSValueConst this_val,
 static JSValue js_proxy_revoke_constructor(JSContext *ctx,
                                            JSValueConst proxy_obj)
 {
-    return JS_NewCFunctionData(ctx, js_proxy_revoke, 0, 0, 1, &proxy_obj);
+    return ctx->NewCFunctionData(js_proxy_revoke, 0, 0, 1, &proxy_obj);
 }
 
 static JSValue js_proxy_revocable(JSContext *ctx, JSValueConst this_val,
@@ -1224,7 +1224,7 @@ int JSContext::AddIntrinsicProxy()
     if (JS_IsException(obj1))
         return -1;
     JS_SetConstructorBit(ctx, obj1, TRUE);
-    if (JS_SetPropertyFunctionList(ctx, obj1, js_proxy_funcs,
+    if (ctx->SetPropertyFunctionList(obj1, js_proxy_funcs,
                                    countof(js_proxy_funcs)))
         goto fail;
     if (ctx->DefinePropertyValueStr(ctx->global_obj, "Proxy",

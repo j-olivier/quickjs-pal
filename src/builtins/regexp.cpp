@@ -1713,7 +1713,7 @@ int JSContext::AddIntrinsicRegExp()
 
     ctx->AddIntrinsicRegExpCompiler();
 
-    obj = JS_NewCConstructor(ctx, JS_CLASS_REGEXP, "RegExp",
+    obj = ctx->NewCConstructor(JS_CLASS_REGEXP, "RegExp",
                                     js_regexp_constructor, 2, JS_CFUNC_constructor_or_func, 0,
                                     JS_UNDEFINED,
                                     js_regexp_funcs, countof(js_regexp_funcs),

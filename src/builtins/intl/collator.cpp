@@ -754,7 +754,7 @@ static JSValue js_collator_get_compare(JSContext *ctx, JSValueConst this_val)
         return JS_EXCEPTION;
 
     JSValueConst data[1] = { this_val };
-    return JS_NewCFunctionData(ctx, js_collator_bound_compare,
+    return ctx->NewCFunctionData(js_collator_bound_compare,
                                2, 0, 1, data);
 }
 

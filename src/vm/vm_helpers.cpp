@@ -722,7 +722,7 @@ static __exception int js_op_using_check(JSContext *ctx, JSValueConst val,
         JSValueConst data[1];
         JSValue wrapped;
         data[0] = method;
-        wrapped = JS_NewCFunctionData(ctx, js_sync_dispose_wrapper, 0, 0,
+        wrapped = ctx->NewCFunctionData(js_sync_dispose_wrapper, 0, 0,
                                       1, data);
         ctx->FreeValue(method);
         if (JS_IsException(wrapped))

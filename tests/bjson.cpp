@@ -47,7 +47,7 @@ static JSValue js_bjson_read(JSContext *ctx, JSValueConst this_val,
     flags = 0;
     if (ctx->ToBool(argv[3]))
         flags |= JS_READ_OBJ_REFERENCE;
-    obj = JS_ReadObject(ctx, buf + pos, len, flags);
+    obj = ctx->ReadObject(buf + pos, len, flags);
     return obj;
 }
 
@@ -62,7 +62,7 @@ static JSValue js_bjson_write(JSContext *ctx, JSValueConst this_val,
     flags = 0;
     if (ctx->ToBool(argv[1]))
         flags |= JS_WRITE_OBJ_REFERENCE;
-    buf = JS_WriteObject(ctx, &len, argv[0], flags);
+    buf = ctx->WriteObject(&len, argv[0], flags);
     if (!buf)
         return JS_EXCEPTION;
     array = ctx->NewArrayBufferCopy(buf, len);

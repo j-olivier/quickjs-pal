@@ -131,11 +131,11 @@ static int js_point_init(JSContext *ctx, JSModuleDef *m)
     JS_NewClass(JS_GetRuntime(ctx), js_point_class_id, &js_point_class);
 
     point_proto = ctx->NewObject();
-    JS_SetPropertyFunctionList(ctx, point_proto, js_point_proto_funcs, countof(js_point_proto_funcs));
+    ctx->SetPropertyFunctionList(point_proto, js_point_proto_funcs, countof(js_point_proto_funcs));
 
-    point_class = JS_NewCFunction2(ctx, js_point_ctor, "Point", 2, JS_CFUNC_constructor, 0);
+    point_class = ctx->NewCFunction2(js_point_ctor, "Point", 2, JS_CFUNC_constructor, 0);
     /* set proto.constructor and ctor.prototype */
-    JS_SetConstructor(ctx, point_class, point_proto);
+    ctx->SetConstructor(point_class, point_proto);
     JS_SetClassProto(ctx, js_point_class_id, point_proto);
 
     ctx->SetModuleExport(m, "Point", point_class);

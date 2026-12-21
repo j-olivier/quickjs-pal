@@ -56,7 +56,7 @@ JSValue JS_NewObjectProtoList(JSContext *ctx, JSValueConst proto,
     obj = JS_NewObjectProtoClassAlloc(ctx, proto, JS_CLASS_OBJECT, n_fields);
     if (JS_IsException(obj))
         return obj;
-    if (JS_SetPropertyFunctionList(ctx, obj, fields, n_fields)) {
+    if (ctx->SetPropertyFunctionList(obj, fields, n_fields)) {
         ctx->FreeValue(obj);
         return JS_EXCEPTION;
     }
@@ -71,7 +71,7 @@ static JSValue JS_InstantiateFunctionListItem2(JSContext *ctx, JSObject *p,
 
     switch(e->def_type) {
     case JS_DEF_CFUNC:
-        val = JS_NewCFunction2(ctx, e->u.func.cfunc.generic,
+        val = ctx->NewCFunction2(e->u.func.cfunc.generic,
                                e->name, e->u.func.length, (JSCFunctionEnum)e->u.func.cproto, e->magic);
         break;
     case JS_DEF_PROP_STRING:
@@ -151,7 +151,7 @@ static int JS_InstantiateFunctionListItem(JSContext *ctx, JSValueConst obj,
             getter = JS_UNDEFINED;
             if (e->u.getset.get.generic) {
                 snprintf(buf, sizeof(buf), "get %s", e->name);
-                getter = JS_NewCFunction2(ctx, e->u.getset.get.generic,
+                getter = ctx->NewCFunction2(e->u.getset.get.generic,
                                           buf, 0, e->def_type == JS_DEF_CGETSET_MAGIC ? JS_CFUNC_getter_magic : JS_CFUNC_getter,
                                           e->magic);
                 if (JS_IsException(getter))
@@ -160,7 +160,7 @@ static int JS_InstantiateFunctionListItem(JSContext *ctx, JSValueConst obj,
             setter = JS_UNDEFINED;
             if (e->u.getset.set.generic) {
                 snprintf(buf, sizeof(buf), "set %s", e->name);
-                setter = JS_NewCFunction2(ctx, e->u.getset.set.generic,
+                setter = ctx->NewCFunction2(e->u.getset.set.generic,
                                           buf, 1, e->def_type == JS_DEF_CGETSET_MAGIC ? JS_CFUNC_setter_magic : JS_CFUNC_setter,
                                           e->magic);
                 if (JS_IsException(setter)) {
@@ -206,9 +206,9 @@ static int JS_InstantiateFunctionListItem(JSContext *ctx, JSValueConst obj,
     return 0;
 }
 
-int JS_SetPropertyFunctionList(JSContext *ctx, JSValueConst obj,
-                               const JSCFunctionListEntry *tab, int len)
+int JSContext::SetPropertyFunctionList(JSValueConst obj, const JSCFunctionListEntry *tab, int len)
 {
+    JSContext *ctx = this;
     int i, ret;
 
     for (i = 0; i < len; i++) {
@@ -245,7 +245,7 @@ int JSContext::SetModuleExportList(JSModuleDef *m, const JSCFunctionListEntry *t
         const JSCFunctionListEntry *e = &tab[i];
         switch(e->def_type) {
         case JS_DEF_CFUNC:
-            val = JS_NewCFunction2(ctx, e->u.func.cfunc.generic,
+            val = ctx->NewCFunction2(e->u.func.cfunc.generic,
                                    e->name, e->u.func.length, (JSCFunctionEnum)e->u.func.cproto, e->magic);
             break;
         case JS_DEF_PROP_STRING:
@@ -293,9 +293,9 @@ int JS_SetConstructor2(JSContext *ctx,
 }
 
 /* return 0 if OK, -1 if exception */
-int JS_SetConstructor(JSContext *ctx, JSValueConst func_obj,
-                      JSValueConst proto)
+int JSContext::SetConstructor(JSValueConst func_obj, JSValueConst proto)
 {
+    JSContext *ctx = this;
     return JS_SetConstructor2(ctx, func_obj, proto,
                               0, JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
 }
@@ -304,13 +304,9 @@ int JS_SetConstructor(JSContext *ctx, JSValueConst func_obj,
    JS_NEW_CTOR_NO_GLOBAL is set. The new class inherit from
    parent_ctor if it is not JS_UNDEFINED. if class_id is != -1,
    class_proto[class_id] is set. */
-JSValue JS_NewCConstructor(JSContext *ctx, int class_id, const char *name,
-                           JSCFunction *func, int length, JSCFunctionEnum cproto, int magic,
-                           JSValueConst parent_ctor,
-                           const JSCFunctionListEntry *ctor_fields, int n_ctor_fields,
-                           const JSCFunctionListEntry *proto_fields, int n_proto_fields,
-                           int flags)
+JSValue JSContext::NewCConstructor(int class_id, const char *name, JSCFunction *func, int length, JSCFunctionEnum cproto, int magic, JSValueConst parent_ctor, const JSCFunctionListEntry *ctor_fields, int n_ctor_fields, const JSCFunctionListEntry *proto_fields, int n_proto_fields, int flags)
 {
+    JSContext *ctx = this;
     JSValue ctor = JS_UNDEFINED, proto, parent_proto;
     int proto_class_id, proto_flags, ctor_flags;
 
@@ -345,7 +341,7 @@ JSValue JS_NewCConstructor(JSContext *ctx, int class_id, const char *name,
         if (class_id >= 0)
             ctx->class_proto[class_id] = ctx->DupValue(proto);
     }
-    if (JS_SetPropertyFunctionList(ctx, proto, proto_fields, n_proto_fields))
+    if (ctx->SetPropertyFunctionList(proto, proto_fields, n_proto_fields))
         goto fail;
 
     /* additional fields: name, length, prototype */
@@ -353,7 +349,7 @@ JSValue JS_NewCConstructor(JSContext *ctx, int class_id, const char *name,
                             n_ctor_fields + 3);
     if (JS_IsException(ctor))
         goto fail;
-    if (JS_SetPropertyFunctionList(ctx, ctor, ctor_fields, n_ctor_fields))
+    if (ctx->SetPropertyFunctionList(ctor, ctor_fields, n_ctor_fields))
         goto fail;
     if (!(flags & JS_NEW_CTOR_NO_GLOBAL)) {
         if (ctx->DefinePropertyValueStr(ctx->global_obj, name,

@@ -386,15 +386,15 @@ JSValue JS_ParseJSON3(JSContext *ctx, const char *buf, size_t buf_len,
     return JS_EXCEPTION;
 }
 
-JSValue JS_ParseJSON2(JSContext *ctx, const char *buf, size_t buf_len,
-                      const char *filename, int flags)
+JSValue JSContext::ParseJSON2(const char *buf, size_t buf_len, const char *filename, int flags)
 {
+    JSContext *ctx = this;
     return JS_ParseJSON3(ctx, buf, buf_len, filename, flags, NULL);
 }
 
-JSValue JS_ParseJSON(JSContext *ctx, const char *buf, size_t buf_len,
-                     const char *filename)
+JSValue JSContext::ParseJSON(const char *buf, size_t buf_len, const char *filename)
 {
+    JSContext *ctx = this;
     return JS_ParseJSON3(ctx, buf, buf_len, filename, 0, NULL);
 }
 
@@ -941,9 +941,9 @@ exception:
     return -1;
 }
 
-JSValue JS_JSONStringify(JSContext *ctx, JSValueConst obj,
-                         JSValueConst replacer, JSValueConst space0)
+JSValue JSContext::JSONStringify(JSValueConst obj, JSValueConst replacer, JSValueConst space0)
 {
+    JSContext *ctx = this;
     StringBuffer b_s;
     JSONStringifyContext jsc_s, *jsc = &jsc_s;
     JSValue val, v, space, ret, wrapper;
@@ -1079,7 +1079,7 @@ static JSValue js_json_stringify(JSContext *ctx, JSValueConst this_val,
                                  int argc, JSValueConst *argv)
 {
     // stringify(val, replacer, space)
-    return JS_JSONStringify(ctx, argv[0], argv[1], argv[2]);
+    return ctx->JSONStringify(argv[0], argv[1], argv[2]);
 }
 
 static const JSCFunctionListEntry js_json_funcs[] = {
@@ -1098,5 +1098,5 @@ int JSContext::AddIntrinsicJSON()
 {
     JSContext *ctx = this;
     /* add JSON as autoinit object */
-    return JS_SetPropertyFunctionList(ctx, ctx->global_obj, js_json_obj, countof(js_json_obj));
+    return ctx->SetPropertyFunctionList(ctx->global_obj, js_json_obj, countof(js_json_obj));
 }

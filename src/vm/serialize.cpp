@@ -938,9 +938,9 @@ static int JS_WriteObjectAtoms(BCWriterState *s)
     return -1;
 }
 
-uint8_t *JS_WriteObject2(JSContext *ctx, size_t *psize, JSValueConst obj,
-                         int flags, uint8_t ***psab_tab, size_t *psab_tab_len)
+uint8_t *JSContext::WriteObject2(size_t *psize, JSValueConst obj, int flags, uint8_t ***psab_tab, size_t *psab_tab_len)
 {
+    JSContext *ctx = this;
     BCWriterState ss, *s = &ss;
 
     memset(s, 0, sizeof(*s));
@@ -982,10 +982,10 @@ uint8_t *JS_WriteObject2(JSContext *ctx, size_t *psize, JSValueConst obj,
     return NULL;
 }
 
-uint8_t *JS_WriteObject(JSContext *ctx, size_t *psize, JSValueConst obj,
-                        int flags)
+uint8_t *JSContext::WriteObject(size_t *psize, JSValueConst obj, int flags)
 {
-    return JS_WriteObject2(ctx, psize, obj, flags, NULL, NULL);
+    JSContext *ctx = this;
+    return ctx->WriteObject2(psize, obj, flags, NULL, NULL);
 }
 
 typedef struct BCReaderState {
@@ -2135,9 +2135,9 @@ static void bc_reader_free(BCReaderState *s)
     s->ctx->Free(s->objects);
 }
 
-JSValue JS_ReadObject(JSContext *ctx, const uint8_t *buf, size_t buf_len,
-                       int flags)
+JSValue JSContext::ReadObject(const uint8_t *buf, size_t buf_len, int flags)
 {
+    JSContext *ctx = this;
     BCReaderState ss, *s = &ss;
     JSValue obj;
 

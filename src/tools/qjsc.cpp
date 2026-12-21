@@ -201,7 +201,7 @@ static void output_object_code(JSContext *ctx,
         flags = JS_WRITE_OBJ_BYTECODE;
     if (byte_swap)
         flags |= JS_WRITE_OBJ_BSWAP;
-    out_buf = JS_WriteObject(ctx, &out_buf_len, obj, flags);
+    out_buf = ctx->WriteObject(&out_buf_len, obj, flags);
     if (!out_buf) {
         js_std_dump_error(ctx);
         exit(1);
@@ -304,7 +304,7 @@ JSModuleDef *jsc_module_loader(JSContext *ctx,
                     flags = JS_PARSE_JSON_EXT;
                 else
                     flags = 0;
-                val = JS_ParseJSON2(ctx, (char *)buf, buf_len, module_name, flags);
+                val = ctx->ParseJSON2((char *)buf, buf_len, module_name, flags);
             }
             break;
         case JS_IMPORT_TYPE_TEXT:

@@ -184,7 +184,7 @@ static JSValue js_get_dispose_method(JSContext *ctx, JSValueConst value, int hin
         {
             JSValue data[1], wrapped;
             data[0] = method;
-            wrapped = JS_NewCFunctionData(ctx, js_sync_dispose_wrapper, 0, 0,
+            wrapped = ctx->NewCFunctionData(js_sync_dispose_wrapper, 0, 0,
                                           1, vc(data));
             ctx->FreeValue(method);
             return wrapped;
@@ -420,9 +420,9 @@ static JSValue js_async_dispose_step(JSContext *ctx, JSValueConst this_val,
         ctx->FreeValue(ret);
         if (JS_IsException(ret_promise))
             return JS_EXCEPTION;
-        resolve_fn = JS_NewCFunctionData(ctx, js_async_dispose_rethrow, 0, 0,
+        resolve_fn = ctx->NewCFunctionData(js_async_dispose_rethrow, 0, 0,
                                          1, &prev_err);
-        reject_fn = JS_NewCFunctionData(ctx, js_async_dispose_rethrow, 1, 1,
+        reject_fn = ctx->NewCFunctionData(js_async_dispose_rethrow, 1, 1,
                                         1, &prev_err);
         then_args[0] = resolve_fn;
         then_args[1] = reject_fn;
@@ -531,9 +531,9 @@ static JSValue js_disposable_stack_dispose(JSContext *ctx,
             data[0] = res->value;
             data[1] = res->method;
             data[2] = hint_val;
-            resolve_fn = JS_NewCFunctionData(ctx, js_async_dispose_step, 0, 0,
+            resolve_fn = ctx->NewCFunctionData(js_async_dispose_step, 0, 0,
                                              3, data);
-            reject_fn = JS_NewCFunctionData(ctx, js_async_dispose_step, 1, 1,
+            reject_fn = ctx->NewCFunctionData(js_async_dispose_step, 1, 1,
                                             3, data);
             ctx->FreeValue(hint_val);
             ctx->FreeValue(res->value);
@@ -563,7 +563,7 @@ static JSValue js_disposable_stack_dispose(JSContext *ctx,
 
         if (count > 0) {
             JSValue undef_fn, then_args[1], new_chain;
-            undef_fn = JS_NewCFunctionData(ctx, js_async_dispose_to_undef,
+            undef_fn = ctx->NewCFunctionData(js_async_dispose_to_undef,
                                            0, 0, 0, NULL);
             if (JS_IsException(undef_fn)) {
                 ctx->FreeValue(chain);

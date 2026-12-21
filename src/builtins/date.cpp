@@ -1163,7 +1163,7 @@ int JSContext::AddIntrinsicDate()
     JSValue obj;
 
     /* Date */
-    obj = JS_NewCConstructor(ctx, JS_CLASS_DATE, "Date",
+    obj = ctx->NewCConstructor(JS_CLASS_DATE, "Date",
                                     js_date_constructor, 7, JS_CFUNC_constructor_or_func, 0,
                                     JS_UNDEFINED,
                                     js_date_funcs, countof(js_date_funcs),
