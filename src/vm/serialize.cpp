@@ -113,7 +113,7 @@ static void js_object_list_end(JSContext *ctx, JSObjectList *s)
 /*******************************************************************/
 /* binary object writer & reader */
 
-typedef enum BCTagEnum {
+enum class BCTagEnum : uint8_t {
     BC_TAG_NULL = 1,
     BC_TAG_UNDEFINED,
     BC_TAG_BOOL_FALSE,
@@ -133,7 +133,7 @@ typedef enum BCTagEnum {
     BC_TAG_DATE,
     BC_TAG_OBJECT_VALUE,
     BC_TAG_OBJECT_REFERENCE,
-} BCTagEnum;
+};
 
 #define BC_VERSION 6
 
@@ -182,9 +182,15 @@ static const char * const bc_tag_str[] = {
 #endif
 
 
+static void bc_put_tag(BCWriterState *s, BCTagEnum tag);
 static void bc_put_u8(BCWriterState *s, uint8_t v)
 {
     dbuf_putc(&s->dbuf, v);
+}
+
+static void bc_put_tag(BCWriterState *s, BCTagEnum tag)
+{
+    bc_put_u8(s, (uint8_t)tag);
 }
 
 static void bc_put_u16(BCWriterState *s, uint16_t v)
@@ -405,7 +411,7 @@ static int JS_WriteBigInt(BCWriterState *s, JSValueConst obj)
     js_limb_t v, b;
     int shift;
     
-    bc_put_u8(s, BC_TAG_BIG_INT);
+    bc_put_tag(s, BCTagEnum::BC_TAG_BIG_INT);
 
     if (obj.tag() == JS_TAG_SHORT_BIG_INT)
         p = js_bigint_set_short(&buf, obj);
@@ -454,7 +460,7 @@ static int JS_WriteFunctionTag(BCWriterState *s, JSValueConst obj)
     uint32_t flags;
     int idx, i;
 
-    bc_put_u8(s, BC_TAG_FUNCTION_BYTECODE);
+    bc_put_tag(s, BCTagEnum::BC_TAG_FUNCTION_BYTECODE);
     flags = idx = 0;
     bc_set_flags(&flags, &idx, b->has_prototype, 1);
     bc_set_flags(&flags, &idx, b->has_simple_parameter_list, 1);
@@ -542,7 +548,7 @@ static int JS_WriteModule(BCWriterState *s, JSValueConst obj)
     JSModuleDef *m = (JSModuleDef *)obj.as_ptr();
     int i;
 
-    bc_put_u8(s, BC_TAG_MODULE);
+    bc_put_tag(s, BCTagEnum::BC_TAG_MODULE);
     bc_put_atom(s, m->module_name);
 
     bc_put_leb128(s, m->req_module_entries_count);
@@ -604,10 +610,10 @@ static int JS_WriteArray(BCWriterState *s, JSValueConst obj)
     if (s->allow_bytecode && !p->extensible) {
         /* not extensible array: we consider it is a
            template when we are saving bytecode */
-        bc_put_u8(s, BC_TAG_TEMPLATE_OBJECT);
+        bc_put_tag(s, BCTagEnum::BC_TAG_TEMPLATE_OBJECT);
         is_template = TRUE;
     } else {
-        bc_put_u8(s, BC_TAG_ARRAY);
+        bc_put_tag(s, BCTagEnum::BC_TAG_ARRAY);
         is_template = FALSE;
     }
     if (js_get_length32(ctx, &len, obj)) /* no side effect */
@@ -678,7 +684,7 @@ static int JS_WriteObjectTag(BCWriterState *s, JSValueConst obj)
     int pass;
     JSAtom atom;
 
-    bc_put_u8(s, BC_TAG_OBJECT);
+    bc_put_tag(s, BCTagEnum::BC_TAG_OBJECT);
     prop_count = 0;
     sh = p->shape;
     for(pass = 0; pass < 2; pass++) {
@@ -713,7 +719,7 @@ static int JS_WriteTypedArray(BCWriterState *s, JSValueConst obj)
     JSObject *p = JS_VALUE_GET_OBJ(obj);
     JSTypedArray *ta = p->u.typed_array;
 
-    bc_put_u8(s, BC_TAG_TYPED_ARRAY);
+    bc_put_tag(s, BCTagEnum::BC_TAG_TYPED_ARRAY);
     bc_put_u8(s, p->class_id - JS_CLASS_UINT8C_ARRAY);
     bc_put_leb128(s, p->u.array.count);
     bc_put_leb128(s, ta->offset);
@@ -730,7 +736,7 @@ static int JS_WriteArrayBuffer(BCWriterState *s, JSValueConst obj)
         JS_ThrowTypeErrorDetachedArrayBuffer(s->ctx);
         return -1;
     }
-    bc_put_u8(s, BC_TAG_ARRAY_BUFFER);
+    bc_put_tag(s, BCTagEnum::BC_TAG_ARRAY_BUFFER);
     bc_put_leb128(s, abuf->byte_length);
     bc_put_leb128(s, abuf->max_byte_length);
     dbuf_put(&s->dbuf, abuf->data, abuf->byte_length);
@@ -742,7 +748,7 @@ static int JS_WriteSharedArrayBuffer(BCWriterState *s, JSValueConst obj)
     JSObject *p = JS_VALUE_GET_OBJ(obj);
     JSArrayBuffer *abuf = p->u.array_buffer;
     assert(!abuf->detached); /* SharedArrayBuffer are never detached */
-    bc_put_u8(s, BC_TAG_SHARED_ARRAY_BUFFER);
+    bc_put_tag(s, BCTagEnum::BC_TAG_SHARED_ARRAY_BUFFER);
     bc_put_leb128(s, abuf->byte_length);
     bc_put_leb128(s, abuf->max_byte_length);
     bc_put_u64(s, (uintptr_t)abuf->data);
@@ -766,22 +772,22 @@ static int JS_WriteObjectRec(BCWriterState *s, JSValueConst obj)
     tag = obj.norm_tag();
     switch((int)(tag)) {
     case JS_TAG_NULL:
-        bc_put_u8(s, BC_TAG_NULL);
+        bc_put_tag(s, BCTagEnum::BC_TAG_NULL);
         break;
     case JS_TAG_UNDEFINED:
-        bc_put_u8(s, BC_TAG_UNDEFINED);
+        bc_put_tag(s, BCTagEnum::BC_TAG_UNDEFINED);
         break;
     case JS_TAG_BOOL:
-        bc_put_u8(s, BC_TAG_BOOL_FALSE + obj.as_int());
+        bc_put_tag(s, obj.as_int() ? BCTagEnum::BC_TAG_BOOL_TRUE : BCTagEnum::BC_TAG_BOOL_FALSE);
         break;
     case JS_TAG_INT:
-        bc_put_u8(s, BC_TAG_INT32);
+        bc_put_tag(s, BCTagEnum::BC_TAG_INT32);
         bc_put_sleb128(s, obj.as_int());
         break;
     case JS_TAG_FLOAT64:
         {
             JSFloat64Union u;
-            bc_put_u8(s, BC_TAG_FLOAT64);
+            bc_put_tag(s, BCTagEnum::BC_TAG_FLOAT64);
             u.d = obj.as_float64();
             bc_put_u64(s, u.u64);
         }
@@ -789,7 +795,7 @@ static int JS_WriteObjectRec(BCWriterState *s, JSValueConst obj)
     case JS_TAG_STRING:
         {
             JSString *p = JS_VALUE_GET_STRING(obj);
-            bc_put_u8(s, BC_TAG_STRING);
+            bc_put_tag(s, BCTagEnum::BC_TAG_STRING);
             JS_WriteString(s, p);
         }
         break;
@@ -826,7 +832,7 @@ static int JS_WriteObjectRec(BCWriterState *s, JSValueConst obj)
             if (s->allow_reference) {
                 idx = js_object_list_find(s->ctx, &s->object_list, p);
                 if (idx >= 0) {
-                    bc_put_u8(s, BC_TAG_OBJECT_REFERENCE);
+                    bc_put_tag(s, BCTagEnum::BC_TAG_OBJECT_REFERENCE);
                     bc_put_leb128(s, idx);
                     break;
                 } else {
@@ -856,14 +862,14 @@ static int JS_WriteObjectRec(BCWriterState *s, JSValueConst obj)
                 ret = JS_WriteSharedArrayBuffer(s, obj);
                 break;
             case JS_CLASS_DATE:
-                bc_put_u8(s, BC_TAG_DATE);
+                bc_put_tag(s, BCTagEnum::BC_TAG_DATE);
                 ret = JS_WriteObjectRec(s, p->u.object_data);
                 break;
             case JS_CLASS_NUMBER:
             case JS_CLASS_STRING:
             case JS_CLASS_BOOLEAN:
             case JS_CLASS_BIG_INT:
-                bc_put_u8(s, BC_TAG_OBJECT_VALUE);
+                bc_put_tag(s, BCTagEnum::BC_TAG_OBJECT_VALUE);
                 ret = JS_WriteObjectRec(s, p->u.object_data);
                 break;
             default:
@@ -1759,7 +1765,7 @@ static JSValue JS_ReadArray(BCReaderState *s, int tag)
     obj = JS_NewArray(ctx);
     if (BC_add_object_ref(s, obj))
         goto fail;
-    is_template = (tag == BC_TAG_TEMPLATE_OBJECT);
+    is_template = ((BCTagEnum)tag == BCTagEnum::BC_TAG_TEMPLATE_OBJECT);
     if (bc_get_leb128(s, &len))
         goto fail;
     for(i = 0; i < len; i++) {
@@ -1978,18 +1984,18 @@ static JSValue JS_ReadObjectRec(BCReaderState *s)
 
     bc_read_trace(s, "%s {\n", bc_tag_str[tag]);
 
-    switch(tag) {
-    case BC_TAG_NULL:
+    switch((BCTagEnum)tag) {
+    case BCTagEnum::BC_TAG_NULL:
         obj = JS_NULL;
         break;
-    case BC_TAG_UNDEFINED:
+    case BCTagEnum::BC_TAG_UNDEFINED:
         obj = JS_UNDEFINED;
         break;
-    case BC_TAG_BOOL_FALSE:
-    case BC_TAG_BOOL_TRUE:
-        obj = JS_NewBool(ctx, tag - BC_TAG_BOOL_FALSE);
+    case BCTagEnum::BC_TAG_BOOL_FALSE:
+    case BCTagEnum::BC_TAG_BOOL_TRUE:
+        obj = JS_NewBool(ctx, (BCTagEnum)tag == BCTagEnum::BC_TAG_BOOL_TRUE);
         break;
-    case BC_TAG_INT32:
+    case BCTagEnum::BC_TAG_INT32:
         {
             int32_t val;
             if (bc_get_sleb128(s, &val))
@@ -1998,7 +2004,7 @@ static JSValue JS_ReadObjectRec(BCReaderState *s)
             obj = JS_NewInt32(ctx, val);
         }
         break;
-    case BC_TAG_FLOAT64:
+    case BCTagEnum::BC_TAG_FLOAT64:
         {
             JSFloat64Union u;
             if (bc_get_u64(s, &u.u64))
@@ -2007,7 +2013,7 @@ static JSValue JS_ReadObjectRec(BCReaderState *s)
             obj = __JS_NewFloat64(ctx, u.d);
         }
         break;
-    case BC_TAG_STRING:
+    case BCTagEnum::BC_TAG_STRING:
         {
             JSString *p;
             p = JS_ReadString(s);
@@ -2016,44 +2022,44 @@ static JSValue JS_ReadObjectRec(BCReaderState *s)
             obj = JS_MKPTR(JS_TAG_STRING, p);
         }
         break;
-    case BC_TAG_FUNCTION_BYTECODE:
+    case BCTagEnum::BC_TAG_FUNCTION_BYTECODE:
         if (!s->allow_bytecode)
             goto invalid_tag;
         obj = JS_ReadFunctionTag(s);
         break;
-    case BC_TAG_MODULE:
+    case BCTagEnum::BC_TAG_MODULE:
         if (!s->allow_bytecode)
             goto invalid_tag;
         obj = JS_ReadModule(s);
         break;
-    case BC_TAG_OBJECT:
+    case BCTagEnum::BC_TAG_OBJECT:
         obj = JS_ReadObjectTag(s);
         break;
-    case BC_TAG_ARRAY:
-    case BC_TAG_TEMPLATE_OBJECT:
+    case BCTagEnum::BC_TAG_ARRAY:
+    case BCTagEnum::BC_TAG_TEMPLATE_OBJECT:
         obj = JS_ReadArray(s, tag);
         break;
-    case BC_TAG_TYPED_ARRAY:
+    case BCTagEnum::BC_TAG_TYPED_ARRAY:
         obj = JS_ReadTypedArray(s);
         break;
-    case BC_TAG_ARRAY_BUFFER:
+    case BCTagEnum::BC_TAG_ARRAY_BUFFER:
         obj = JS_ReadArrayBuffer(s);
         break;
-    case BC_TAG_SHARED_ARRAY_BUFFER:
+    case BCTagEnum::BC_TAG_SHARED_ARRAY_BUFFER:
         if (!s->allow_sab || !ctx->rt->sab_funcs.sab_dup)
             goto invalid_tag;
         obj = JS_ReadSharedArrayBuffer(s);
         break;
-    case BC_TAG_DATE:
+    case BCTagEnum::BC_TAG_DATE:
         obj = JS_ReadDate(s);
         break;
-    case BC_TAG_OBJECT_VALUE:
+    case BCTagEnum::BC_TAG_OBJECT_VALUE:
         obj = JS_ReadObjectValue(s);
         break;
-    case BC_TAG_BIG_INT:
+    case BCTagEnum::BC_TAG_BIG_INT:
         obj = JS_ReadBigInt(s);
         break;
-    case BC_TAG_OBJECT_REFERENCE:
+    case BCTagEnum::BC_TAG_OBJECT_REFERENCE:
         {
             uint32_t val;
             if (!s->allow_reference)

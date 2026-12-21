@@ -42,7 +42,7 @@
 /* ---- parsing ---- */
 
 /* parse ': i32' or ': f64'. The current token is ':'. */
-static int js_parse_type(JSParseState *s, int *ptype)
+static int js_parse_type(JSParseState *s, JSStaticType *ptype)
 {
     JSAtom atom;
     if (next_token(s))
@@ -51,9 +51,9 @@ static int js_parse_type(JSParseState *s, int *ptype)
         return js_parse_error(s, "type name expected");
     atom = s->token.u.ident.atom;
     if (atom == JS_ATOM_i32)
-        *ptype = JS_TYPE_I32;
+        *ptype = JSStaticType::JS_TYPE_I32;
     else if (atom == JS_ATOM_f64)
-        *ptype = JS_TYPE_F64;
+        *ptype = JSStaticType::JS_TYPE_F64;
     else
         return js_parse_error(s, "unknown type (expecting i32 or f64)");
     return next_token(s);
@@ -64,7 +64,8 @@ static int js_parse_type(JSParseState *s, int *ptype)
 static int js_parse_var_type(JSParseState *s, int tok, JSAtom name)
 {
     JSFunctionDef *fd = s->cur_func;
-    int type, idx;
+    JSStaticType type;
+    int idx;
 
     if (!(fd->js_mode & JS_MODE_TYPES))
         return js_parse_error(s, "type annotations require the \"use types\" directive");
@@ -87,17 +88,17 @@ static int js_parse_typed_prologue(JSParseState *s, JSFunctionDef *fd)
 {
     int i;
 
-    if (!fd->has_typed_args && fd->ret_type == JS_TYPE_NONE)
+    if (!fd->has_typed_args && fd->ret_type == JSStaticType::JS_TYPE_NONE)
         return 0;
     if (!(fd->js_mode & JS_MODE_TYPES))
         return js_parse_error(s, "type annotations require the \"use types\" directive");
     for (i = 0; i < fd->arg_count; i++) {
-        int type = fd->args[i].var_type;
-        if (type == JS_TYPE_NONE)
+        JSStaticType type = fd->args[i].var_type;
+        if (type == JSStaticType::JS_TYPE_NONE)
             continue;
         emit_op(s, OP_get_arg);
         emit_u16(s, i);
-        emit_op(s, type == JS_TYPE_I32 ? OP_check_i32 : OP_check_f64);
+        emit_op(s, type == JSStaticType::JS_TYPE_I32 ? OP_check_i32 : OP_check_f64);
         emit_op(s, OP_put_arg);
         emit_u16(s, i);
     }
@@ -107,13 +108,13 @@ static int js_parse_typed_prologue(JSParseState *s, JSFunctionDef *fd)
 /* ---- data flow analysis ---- */
 
 /* lattice: NONE (unknown) > F64 (number) > I32 */
-static inline int type_join(int a, int b)
+static inline JSStaticType type_join(JSStaticType a, JSStaticType b)
 {
     if (a == b)
         return a;
-    if (a != JS_TYPE_NONE && b != JS_TYPE_NONE)
-        return JS_TYPE_F64;
-    return JS_TYPE_NONE;
+    if (a != JSStaticType::JS_TYPE_NONE && b != JSStaticType::JS_TYPE_NONE)
+        return JSStaticType::JS_TYPE_F64;
+    return JSStaticType::JS_TYPE_NONE;
 }
 
 typedef struct TypePass {
@@ -126,7 +127,7 @@ typedef struct TypePass {
     int leader_count;
     int *leader_pc;
     int *leader_depth;      /* -1 if no state yet */
-    uint8_t *leader_types;  /* cap entries per leader */
+    JSStaticType *leader_types;  /* cap entries per leader */
     uint8_t *queued;
     int *work;
     int work_len;
@@ -143,10 +144,10 @@ static void tp_enqueue(TypePass *p, int li)
 }
 
 /* merge a state into the leader at the given pc */
-static void tp_merge(TypePass *p, int pc, int depth, const uint8_t *st)
+static void tp_merge(TypePass *p, int pc, int depth, const JSStaticType *st)
 {
     int li, i;
-    uint8_t *lt;
+    JSStaticType *lt;
 
     if (pc < 0 || pc >= p->bc_len || p->leader_of_pc[pc] < 0 || depth >= p->cap) {
         p->bail = TRUE;
@@ -156,14 +157,14 @@ static void tp_merge(TypePass *p, int pc, int depth, const uint8_t *st)
     lt = &p->leader_types[li * p->cap];
     if (p->leader_depth[li] < 0) {
         p->leader_depth[li] = depth;
-        memcpy(lt, st, depth);
+        memcpy(lt, st, depth * sizeof(st[0]));
         tp_enqueue(p, li);
     } else if (p->leader_depth[li] != depth) {
         p->bail = TRUE;
     } else {
         BOOL changed = FALSE;
         for (i = 0; i < depth; i++) {
-            int t = type_join(lt[i], st[i]);
+            JSStaticType t = type_join(lt[i], st[i]);
             if (t != lt[i]) {
                 lt[i] = t;
                 changed = TRUE;
@@ -174,27 +175,27 @@ static void tp_merge(TypePass *p, int pc, int depth, const uint8_t *st)
     }
 }
 
-static int tp_var_type(TypePass *p, BOOL is_arg, int idx)
+static JSStaticType tp_var_type(TypePass *p, BOOL is_arg, int idx)
 {
     JSFunctionDef *fd = p->fd;
     if (is_arg)
-        return idx < fd->arg_count ? fd->args[idx].var_type : JS_TYPE_NONE;
+        return idx < fd->arg_count ? fd->args[idx].var_type : JSStaticType::JS_TYPE_NONE;
     else
-        return idx < fd->var_count ? fd->vars[idx].var_type : JS_TYPE_NONE;
+        return idx < fd->var_count ? fd->vars[idx].var_type : JSStaticType::JS_TYPE_NONE;
 }
 
-static int tp_const_type(TypePass *p, int idx)
+static JSStaticType tp_const_type(TypePass *p, int idx)
 {
     JSFunctionDef *fd = p->fd;
     JSValue v;
     if (idx < 0 || idx >= fd->cpool_count)
-        return JS_TYPE_NONE;
+        return JSStaticType::JS_TYPE_NONE;
     v = fd->cpool[idx];
     if (v.tag() == JS_TAG_INT)
-        return JS_TYPE_I32;
+        return JSStaticType::JS_TYPE_I32;
     if (JS_TAG_IS_FLOAT64(v.tag()))
-        return JS_TYPE_F64;
-    return JS_TYPE_NONE;
+        return JSStaticType::JS_TYPE_F64;
+    return JSStaticType::JS_TYPE_NONE;
 }
 
 /* return TRUE if the instruction at 'pc' stores into the argument 'idx' */
@@ -216,7 +217,7 @@ static BOOL tp_is_store_arg(TypePass *p, int pc, int idx)
 /* simulate the instructions starting at 'pc' until the end of the basic
    block. 'st' contains the stack types and is modified. If p->rewrite is
    true, the opcodes are rewritten. */
-static void tp_run_block(TypePass *p, int start, int depth, uint8_t *st)
+static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
 {
     const uint8_t *bc = p->bc;
     int pc = start;
@@ -224,7 +225,8 @@ static void tp_run_block(TypePass *p, int start, int depth, uint8_t *st)
 
     for (;;) {
         const JSOpCode *oi;
-        int op, n_pop, n_push, size, i, t0, t1, rt;
+        int op, n_pop, n_push, size, i;
+        JSStaticType t0, t1, rt;
         int this_arg = -1; /* argument read by this instruction */
 
         if (p->bail)
@@ -262,7 +264,7 @@ static void tp_run_block(TypePass *p, int start, int depth, uint8_t *st)
         case OP_push_minus1: case OP_push_0: case OP_push_1: case OP_push_2:
         case OP_push_3: case OP_push_4: case OP_push_5: case OP_push_6:
         case OP_push_7: case OP_push_i8: case OP_push_i16: case OP_push_i32:
-            st[depth++] = JS_TYPE_I32;
+            st[depth++] = JSStaticType::JS_TYPE_I32;
             break;
         case OP_push_const:
             st[depth++] = tp_const_type(p, get_u32(bc + pc + 1));
@@ -318,17 +320,17 @@ static void tp_run_block(TypePass *p, int start, int depth, uint8_t *st)
             /* the check of the arguments done at the start of the function
                (get_arg N; check; put_arg N) must be kept: the declared
                type of the arguments is only valid after it */
-            if (TOP(0) == JS_TYPE_I32 &&
+            if (TOP(0) == JSStaticType::JS_TYPE_I32 &&
                 !(prev_arg >= 0 && tp_is_store_arg(p, pc + 1, prev_arg)))
                 SET_OP(OP_nop);
-            TOP(0) = JS_TYPE_I32;
+            TOP(0) = JSStaticType::JS_TYPE_I32;
             break;
         case OP_check_f64:
-            if (TOP(0) != JS_TYPE_NONE) {
+            if (TOP(0) != JSStaticType::JS_TYPE_NONE) {
                 if (!(prev_arg >= 0 && tp_is_store_arg(p, pc + 1, prev_arg)))
                     SET_OP(OP_nop);
             } else {
-                TOP(0) = JS_TYPE_F64;
+                TOP(0) = JSStaticType::JS_TYPE_F64;
             }
             break;
         /* arithmetic */
@@ -336,14 +338,14 @@ static void tp_run_block(TypePass *p, int start, int depth, uint8_t *st)
             t0 = TOP(0);
             t1 = TOP(1);
             depth--;
-            if (t0 == JS_TYPE_I32 && t1 == JS_TYPE_I32) {
+            if (t0 == JSStaticType::JS_TYPE_I32 && t1 == JSStaticType::JS_TYPE_I32) {
                 SET_OP(op == OP_add ? OP_add_i32 :
                        op == OP_sub ? OP_sub_i32 : OP_mul_i32);
-                rt = JS_TYPE_I32;
-            } else if (t0 != JS_TYPE_NONE && t1 != JS_TYPE_NONE) {
-                rt = JS_TYPE_F64;
+                rt = JSStaticType::JS_TYPE_I32;
+            } else if (t0 != JSStaticType::JS_TYPE_NONE && t1 != JSStaticType::JS_TYPE_NONE) {
+                rt = JSStaticType::JS_TYPE_F64;
             } else {
-                rt = JS_TYPE_NONE;
+                rt = JSStaticType::JS_TYPE_NONE;
             }
             TOP(0) = rt;
             break;
@@ -351,36 +353,36 @@ static void tp_run_block(TypePass *p, int start, int depth, uint8_t *st)
             t0 = TOP(0);
             t1 = TOP(1);
             depth--;
-            TOP(0) = (t0 != JS_TYPE_NONE && t1 != JS_TYPE_NONE) ?
-                JS_TYPE_F64 : JS_TYPE_NONE;
+            TOP(0) = (t0 != JSStaticType::JS_TYPE_NONE && t1 != JSStaticType::JS_TYPE_NONE) ?
+                JSStaticType::JS_TYPE_F64 : JSStaticType::JS_TYPE_NONE;
             break;
         case OP_and: case OP_or: case OP_xor: case OP_shl: case OP_sar:
             t0 = TOP(0);
             t1 = TOP(1);
             depth--;
-            TOP(0) = (t0 != JS_TYPE_NONE && t1 != JS_TYPE_NONE) ?
-                JS_TYPE_I32 : JS_TYPE_NONE;
+            TOP(0) = (t0 != JSStaticType::JS_TYPE_NONE && t1 != JSStaticType::JS_TYPE_NONE) ?
+                JSStaticType::JS_TYPE_I32 : JSStaticType::JS_TYPE_NONE;
             break;
         case OP_not:
-            TOP(0) = (TOP(0) != JS_TYPE_NONE) ? JS_TYPE_I32 : JS_TYPE_NONE;
+            TOP(0) = (TOP(0) != JSStaticType::JS_TYPE_NONE) ? JSStaticType::JS_TYPE_I32 : JSStaticType::JS_TYPE_NONE;
             break;
         case OP_plus:
             /* the result is always a number (or an exception) */
-            if (TOP(0) != JS_TYPE_I32)
-                TOP(0) = JS_TYPE_F64;
+            if (TOP(0) != JSStaticType::JS_TYPE_I32)
+                TOP(0) = JSStaticType::JS_TYPE_F64;
             break;
         case OP_neg: case OP_inc: case OP_dec:
             /* i32 operands can overflow to a float64, e.g. -0 or INT32_MAX + 1 */
-            if (TOP(0) != JS_TYPE_NONE)
-                TOP(0) = JS_TYPE_F64;
+            if (TOP(0) != JSStaticType::JS_TYPE_NONE)
+                TOP(0) = JSStaticType::JS_TYPE_F64;
             break;
         case OP_post_inc: case OP_post_dec:
             /* a -> a(numeric) a+1 */
             t0 = TOP(0);
-            if (t0 == JS_TYPE_NONE) {
-                st[depth++] = JS_TYPE_NONE;
+            if (t0 == JSStaticType::JS_TYPE_NONE) {
+                st[depth++] = JSStaticType::JS_TYPE_NONE;
             } else {
-                st[depth++] = JS_TYPE_F64;
+                st[depth++] = JSStaticType::JS_TYPE_F64;
             }
             break;
         /* control flow */
@@ -404,11 +406,11 @@ static void tp_run_block(TypePass *p, int start, int depth, uint8_t *st)
         case OP_catch:
             /* the exception handler starts with the same stack, the catch
                offset being replaced by the exception */
-            st[depth++] = JS_TYPE_NONE;
+            st[depth++] = JSStaticType::JS_TYPE_NONE;
             tp_merge(p, pc + 1 + (int32_t)get_u32(bc + pc + 1), depth, st);
             break;
         case OP_gosub:
-            st[depth] = JS_TYPE_NONE;
+            st[depth] = JSStaticType::JS_TYPE_NONE;
             tp_merge(p, pc + 1 + (int32_t)get_u32(bc + pc + 1), depth + 1, st);
             break;
         case OP_return: case OP_return_undef: case OP_return_async:
@@ -423,7 +425,7 @@ static void tp_run_block(TypePass *p, int start, int depth, uint8_t *st)
             /* unknown results */
             depth -= n_pop;
             for (i = 0; i < n_push; i++)
-                st[depth++] = JS_TYPE_NONE;
+                st[depth++] = JSStaticType::JS_TYPE_NONE;
             break;
         }
 #undef TOP
@@ -453,7 +455,7 @@ static int js_resolve_types_body(TypePass *p, int stack_size)
     JSContext *ctx = p->ctx;
     const uint8_t *bc = p->bc;
     int pc, i, nleaders;
-    uint8_t *st = NULL;
+    JSStaticType *st = NULL;
 
     p->cap = stack_size + 2;
 
@@ -496,10 +498,10 @@ static int js_resolve_types_body(TypePass *p, int stack_size)
     nleaders = p->leader_count;
     p->leader_pc = (int *)js_malloc(ctx, js_array_size(nleaders, sizeof(int)));
     p->leader_depth = (int *)js_malloc(ctx, js_array_size(nleaders, sizeof(int)));
-    p->leader_types = (uint8_t *)js_malloc(ctx, js_array_size(nleaders, p->cap));
+    p->leader_types = (JSStaticType *)js_malloc(ctx, js_array_size(js_array_size(nleaders, p->cap), sizeof(JSStaticType)));
     p->queued = (uint8_t *)js_mallocz(ctx, nleaders);
     p->work = (int *)js_malloc(ctx, js_array_size(nleaders, sizeof(int)));
-    st = (uint8_t *)js_malloc(ctx, p->cap);
+    st = (JSStaticType *)js_malloc(ctx, js_array_size(p->cap, sizeof(JSStaticType)));
     if (!p->leader_pc || !p->leader_depth || !p->leader_types ||
         !p->queued || !p->work || !st) {
         js_free(ctx, st);
@@ -519,7 +521,7 @@ static int js_resolve_types_body(TypePass *p, int stack_size)
     while (p->work_len > 0 && !p->bail) {
         int li = p->work[--p->work_len];
         p->queued[li] = 0;
-        memcpy(st, &p->leader_types[li * p->cap], p->leader_depth[li]);
+        memcpy(st, &p->leader_types[li * p->cap], p->leader_depth[li] * sizeof(st[0]));
         tp_run_block(p, p->leader_pc[li], p->leader_depth[li], st);
     }
 
@@ -529,7 +531,7 @@ static int js_resolve_types_body(TypePass *p, int stack_size)
         for (i = 0; i < nleaders && !p->bail; i++) {
             if (p->leader_depth[i] < 0)
                 continue; /* unreachable */
-            memcpy(st, &p->leader_types[i * p->cap], p->leader_depth[i]);
+            memcpy(st, &p->leader_types[i * p->cap], p->leader_depth[i] * sizeof(st[0]));
             tp_run_block(p, p->leader_pc[i], p->leader_depth[i], st);
         }
     }

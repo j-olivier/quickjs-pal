@@ -189,7 +189,7 @@ static JSValue js_call_bound_function(JSContext *ctx, JSValueConst func_obj,
 }
 
 /* argument of OP_special_object */
-typedef enum {
+enum class OPSpecialObjectEnum : uint8_t {
     OP_SPECIAL_OBJECT_ARGUMENTS,
     OP_SPECIAL_OBJECT_MAPPED_ARGUMENTS,
     OP_SPECIAL_OBJECT_THIS_FUNC,
@@ -197,7 +197,7 @@ typedef enum {
     OP_SPECIAL_OBJECT_HOME_OBJECT,
     OP_SPECIAL_OBJECT_VAR_OBJECT,
     OP_SPECIAL_OBJECT_IMPORT_META,
-} OPSpecialObjectEnum;
+};
 
 #define FUNC_RET_AWAIT         0
 #define FUNC_RET_YIELD         1
@@ -456,26 +456,26 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             BREAK;
         CASE(OP_special_object):
             {
-                int arg = *pc++;
+                OPSpecialObjectEnum arg = (OPSpecialObjectEnum)*pc++;
                 switch(arg) {
-                case OP_SPECIAL_OBJECT_ARGUMENTS:
+                case OPSpecialObjectEnum::OP_SPECIAL_OBJECT_ARGUMENTS:
                     *sp++ = js_build_arguments(ctx, argc, (JSValueConst *)argv);
                     if (unlikely(JS_IsException(sp[-1])))
                         goto exception;
                     break;
-                case OP_SPECIAL_OBJECT_MAPPED_ARGUMENTS:
+                case OPSpecialObjectEnum::OP_SPECIAL_OBJECT_MAPPED_ARGUMENTS:
                     *sp++ = js_build_mapped_arguments(ctx, argc, (JSValueConst *)argv,
                                                       sf, min_int(argc, b->arg_count));
                     if (unlikely(JS_IsException(sp[-1])))
                         goto exception;
                     break;
-                case OP_SPECIAL_OBJECT_THIS_FUNC:
+                case OPSpecialObjectEnum::OP_SPECIAL_OBJECT_THIS_FUNC:
                     *sp++ = JS_DupValue(ctx, sf->cur_func);
                     break;
-                case OP_SPECIAL_OBJECT_NEW_TARGET:
+                case OPSpecialObjectEnum::OP_SPECIAL_OBJECT_NEW_TARGET:
                     *sp++ = JS_DupValue(ctx, new_target);
                     break;
-                case OP_SPECIAL_OBJECT_HOME_OBJECT:
+                case OPSpecialObjectEnum::OP_SPECIAL_OBJECT_HOME_OBJECT:
                     {
                         JSObject *p1;
                         p1 = p->u.func.home_object;
@@ -485,12 +485,12 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                             *sp++ = JS_DupValue(ctx, JS_MKPTR(JS_TAG_OBJECT, p1));
                     }
                     break;
-                case OP_SPECIAL_OBJECT_VAR_OBJECT:
+                case OPSpecialObjectEnum::OP_SPECIAL_OBJECT_VAR_OBJECT:
                     *sp++ = JS_NewObjectProto(ctx, JS_NULL);
                     if (unlikely(JS_IsException(sp[-1])))
                         goto exception;
                     break;
-                case OP_SPECIAL_OBJECT_IMPORT_META:
+                case OPSpecialObjectEnum::OP_SPECIAL_OBJECT_IMPORT_META:
                     *sp++ = js_import_meta(ctx);
                     if (unlikely(JS_IsException(sp[-1])))
                         goto exception;

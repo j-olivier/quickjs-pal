@@ -336,7 +336,7 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
         if (op == OP_scope_make_ref &&
             ((var_idx & ARGUMENT_VAR_OFFSET) ?
              s->args[var_idx - ARGUMENT_VAR_OFFSET].var_type :
-             s->vars[var_idx].var_type) != JS_TYPE_NONE) {
+             s->vars[var_idx].var_type) != JSStaticType::JS_TYPE_NONE) {
             JS_ThrowSyntaxError(ctx, "a typed variable cannot be accessed by reference");
             return -1;
         }
@@ -403,11 +403,11 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
             is_put = (op == OP_scope_put_var || op == OP_scope_put_var_init);
             if (is_put) {
                 /* typed variable ("use types"): check the stored value */
-                int vtype = (var_idx & ARGUMENT_VAR_OFFSET) ?
+                JSStaticType vtype = (var_idx & ARGUMENT_VAR_OFFSET) ?
                     s->args[var_idx - ARGUMENT_VAR_OFFSET].var_type :
                     s->vars[var_idx].var_type;
-                if (vtype != JS_TYPE_NONE)
-                    dbuf_putc(bc, vtype == JS_TYPE_I32 ? OP_check_i32 : OP_check_f64);
+                if (vtype != JSStaticType::JS_TYPE_NONE)
+                    dbuf_putc(bc, vtype == JSStaticType::JS_TYPE_I32 ? OP_check_i32 : OP_check_f64);
             }
             if (var_idx & ARGUMENT_VAR_OFFSET) {
                 dbuf_putc(bc, OP_get_arg + is_put);
@@ -654,7 +654,7 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
         if ((op == OP_scope_put_var || op == OP_scope_make_ref) &&
             ((var_idx & ARGUMENT_VAR_OFFSET) ?
              fd->args[var_idx - ARGUMENT_VAR_OFFSET].var_type :
-             fd->vars[var_idx].var_type) != JS_TYPE_NONE) {
+             fd->vars[var_idx].var_type) != JSStaticType::JS_TYPE_NONE) {
             char buf[ATOM_GET_STR_BUF_SIZE];
             JS_ThrowSyntaxError(ctx, "cannot assign to the typed variable '%s' from a nested function",
                                 JS_AtomGetStr(ctx, buf, sizeof(buf), var_name));
@@ -2289,19 +2289,19 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
     /* initialize the 'home_object' variable if needed */
     if (s->home_object_var_idx >= 0) {
         dbuf_putc(&bc_out, OP_special_object);
-        dbuf_putc(&bc_out, OP_SPECIAL_OBJECT_HOME_OBJECT);
+        dbuf_putc(&bc_out, (uint8_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_HOME_OBJECT);
         put_short_code(&bc_out, OP_put_loc, s->home_object_var_idx);
     }
     /* initialize the 'this.active_func' variable if needed */
     if (s->this_active_func_var_idx >= 0) {
         dbuf_putc(&bc_out, OP_special_object);
-        dbuf_putc(&bc_out, OP_SPECIAL_OBJECT_THIS_FUNC);
+        dbuf_putc(&bc_out, (uint8_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_THIS_FUNC);
         put_short_code(&bc_out, OP_put_loc, s->this_active_func_var_idx);
     }
     /* initialize the 'new.target' variable if needed */
     if (s->new_target_var_idx >= 0) {
         dbuf_putc(&bc_out, OP_special_object);
-        dbuf_putc(&bc_out, OP_SPECIAL_OBJECT_NEW_TARGET);
+        dbuf_putc(&bc_out, (uint8_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_NEW_TARGET);
         put_short_code(&bc_out, OP_put_loc, s->new_target_var_idx);
     }
     /* initialize the 'this' variable if needed. In a derived class
@@ -2319,10 +2319,10 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
     if (s->arguments_var_idx >= 0) {
         if ((s->js_mode & JS_MODE_STRICT) || !s->has_simple_parameter_list) {
             dbuf_putc(&bc_out, OP_special_object);
-            dbuf_putc(&bc_out, OP_SPECIAL_OBJECT_ARGUMENTS);
+            dbuf_putc(&bc_out, (uint8_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_ARGUMENTS);
         } else {
             dbuf_putc(&bc_out, OP_special_object);
-            dbuf_putc(&bc_out, OP_SPECIAL_OBJECT_MAPPED_ARGUMENTS);
+            dbuf_putc(&bc_out, (uint8_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_MAPPED_ARGUMENTS);
             /* the arguments are implicitly captured because
                references to them are created with the 'argument'
                object */
@@ -2338,18 +2338,18 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
     /* initialize a reference to the current function if needed */
     if (s->func_var_idx >= 0) {
         dbuf_putc(&bc_out, OP_special_object);
-        dbuf_putc(&bc_out, OP_SPECIAL_OBJECT_THIS_FUNC);
+        dbuf_putc(&bc_out, (uint8_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_THIS_FUNC);
         put_short_code(&bc_out, OP_put_loc, s->func_var_idx);
     }
     /* initialize the variable environment object if needed */
     if (s->var_object_idx >= 0) {
         dbuf_putc(&bc_out, OP_special_object);
-        dbuf_putc(&bc_out, OP_SPECIAL_OBJECT_VAR_OBJECT);
+        dbuf_putc(&bc_out, (uint8_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_VAR_OBJECT);
         put_short_code(&bc_out, OP_put_loc, s->var_object_idx);
     }
     if (s->arg_var_object_idx >= 0) {
         dbuf_putc(&bc_out, OP_special_object);
-        dbuf_putc(&bc_out, OP_SPECIAL_OBJECT_VAR_OBJECT);
+        dbuf_putc(&bc_out, (uint8_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_VAR_OBJECT);
         put_short_code(&bc_out, OP_put_loc, s->arg_var_object_idx);
     }
 

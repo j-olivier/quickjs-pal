@@ -758,7 +758,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
                     goto fail;
                 if (s->token.val == ':') {
                     /* type annotation (checked later: needs "use types") */
-                    int arg_type;
+                    JSStaticType arg_type;
                     if (rest || fd->has_parameter_expressions) {
                         js_parse_error(s, "typed parameters cannot be rest parameters or be used with parameter expressions");
                         goto fail;
@@ -882,7 +882,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
 
     if (s->token.val == ':' && func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW) {
         /* return type annotation (checked later: needs "use types") */
-        int ret_type;
+        JSStaticType ret_type;
         if (func_kind != JS_FUNC_NORMAL) {
             js_parse_error(s, "return types are not supported for generator and async functions");
             goto fail;

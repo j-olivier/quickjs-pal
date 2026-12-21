@@ -196,13 +196,13 @@ static void emit_return(JSParseState *s, BOOL hasval)
 {
     BlockEnv *top;
 
-    if (s->cur_func->ret_type != JS_TYPE_NONE) {
+    if (s->cur_func->ret_type != JSStaticType::JS_TYPE_NONE) {
         /* typed return value: a missing value is a TypeError at run time */
         if (!hasval) {
             emit_op(s, OP_undefined);
             hasval = TRUE;
         }
-        emit_op(s, s->cur_func->ret_type == JS_TYPE_I32 ? OP_check_i32 : OP_check_f64);
+        emit_op(s, s->cur_func->ret_type == JSStaticType::JS_TYPE_I32 ? OP_check_i32 : OP_check_f64);
     }
 
     if (s->cur_func->func_kind != JS_FUNC_NORMAL) {

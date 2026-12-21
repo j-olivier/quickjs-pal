@@ -2657,7 +2657,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
             if (next_token(s))
                 return -1;
             emit_op(s, OP_special_object);
-            emit_u8(s, OP_SPECIAL_OBJECT_IMPORT_META);
+            emit_u8(s, (uint8_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_IMPORT_META);
         } else {
             if (js_parse_expect(s, '('))
                 return -1;
