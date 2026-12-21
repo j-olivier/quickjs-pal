@@ -118,6 +118,14 @@ static int js_reg_slow_opcode(RegOp op)
     }
 }
 
+struct JSRegStats {
+    uint32_t ready, s2r_fail, verify_fail, predecode_fail, other_fail;
+    uint64_t calls_reg, calls_stack;
+    uint32_t s2r_ops[512];
+    uint32_t pd_ops[512];
+};
+static JSRegStats js_reg_stats;
+
 /* Predecode verified register code. Returns NULL if an operation is not
    implemented by this interpreter or the code is malformed. */
 static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
@@ -274,6 +282,8 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
                 break;
             }
             default:
+                if (in.op < 512)
+                    js_reg_stats.pd_ops[in.op]++;
                 goto done;
             }
             pos += n;
@@ -324,7 +334,12 @@ static void js_reg_prepare(JSContext *ctx, JSFunctionBytecode *b)
     in.nvar_refs = (uint32_t)b->closure_var_count;
     in.atom_length = JS_ATOM_length;
     if (!stack2reg(in, &f, &res))
-        goto done;
+    {
+            if (res.op >= 0 && res.op < 512)
+                js_reg_stats.s2r_ops[res.op]++;
+            js_reg_stats.s2r_fail++;
+            goto done;
+        }
     if (f.nregs > 60000)
         goto done;
     if (!f.encode(&words, &nwords))
@@ -345,12 +360,17 @@ static void js_reg_prepare(JSContext *ctx, JSFunctionBytecode *b)
         d.const_kinds = kinds;
         d.nconsts = f.nconsts;
         d.nparams = res.nparams;
-        if (!reg_verify(d, al).ok())
-            goto done;
+        if (!reg_verify(d, al).ok()) {
+                js_reg_stats.verify_fail++;
+                goto done;
+            }
     }
     rc = js_reg_predecode(rt, f, words, nwords);
-    if (!rc)
+    if (!rc) {
+        js_reg_stats.predecode_fail++;
         goto done;
+    }
+    js_reg_stats.ready++;
     b->reg_code = rc;
     b->reg_state = JS_REG_READY;
  done:
@@ -365,11 +385,37 @@ static void js_reg_prepare(JSContext *ctx, JSFunctionBytecode *b)
 
 static force_inline BOOL js_reg_ready(JSContext *ctx, JSFunctionBytecode *b)
 {
-    if (likely(b->reg_state == JS_REG_READY))
-        return TRUE;
-    if (b->reg_state == JS_REG_UNTRIED)
+    if (unlikely(b->reg_state == JS_REG_UNTRIED))
         js_reg_prepare(ctx, b);
-    return b->reg_state == JS_REG_READY;
+    if (likely(b->reg_state == JS_REG_READY)) {
+        js_reg_stats.calls_reg++;
+        return TRUE;
+    }
+    js_reg_stats.calls_stack++;
+    return FALSE;
+}
+
+/* debug: print conversion and call coverage (QJS_REGSTAT) */
+void JS_RegDumpStats(JSRuntime *rt)
+{
+    JSPal *pal = rt->GetRuntimePal();
+    const JSRegStats &s = js_reg_stats;
+    jspal_printf(pal, "regvm: functions ready=%u s2r_fail=%u verify_fail=%u predecode_fail=%u\n",
+                 s.ready, s.s2r_fail, s.verify_fail, s.predecode_fail);
+    jspal_printf(pal, "regvm: calls on register VM=%llu on stack VM=%llu\n",
+                 (unsigned long long)s.calls_reg, (unsigned long long)s.calls_stack);
+    for (unsigned i = 0; i < 512; i++) {
+        const char *name = "?";
+        unsigned size;
+        if (!s.s2r_ops[i])
+            continue;
+        unsigned np, nq; s2r_op_info(i, &name, &size, &np, &nq);
+        jspal_printf(pal, "regvm: stack op blocking conversion %-24s %u\n", name, s.s2r_ops[i]);
+    }
+    for (unsigned i = 0; i < 512; i++)
+        if (s.pd_ops[i])
+            jspal_printf(pal, "regvm: reg op not implemented %-24s %u\n",
+                         reg_op_info((uint16_t)i).name, s.pd_ops[i]);
 }
 
 /* property read with the own-property fast path of the stack interpreter */

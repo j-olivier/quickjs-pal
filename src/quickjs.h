@@ -344,6 +344,7 @@ typedef struct JSMallocFunctions {
 typedef struct JSGCObjectHeader JSGCObjectHeader;
 
 JSRuntime *JS_NewRuntime(void);
+void JS_RegDumpStats(JSRuntime *rt);
 /* info lifetime must exceed that of rt */
 /* use 0 to disable maximum stack size check */
 /* should be called when changing thread to update the stack top value

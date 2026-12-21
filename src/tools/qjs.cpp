@@ -565,6 +565,7 @@ int main(int argc, char **argv)
         rt->ComputeMemoryUsage(&stats);
         JS_DumpMemoryUsage(rt->GetRuntimePal(), &stats, rt);
     }
+    if (getenv("QJS_REGSTAT")) JS_RegDumpStats(rt);
     js_std_free_handlers(rt);
     JS_FreeContext(ctx);
     rt->FreeRuntime();
