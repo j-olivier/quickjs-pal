@@ -82,7 +82,7 @@ static int get_with_scope_opcode(int op)
         return OP_with_get_var + (op - OP_scope_get_var);
 }
 
-static BOOL can_opt_put_ref_value(const uint8_t *bc_buf, int pos)
+static BOOL can_opt_put_ref_value(ByteSpan bc_buf, int pos)
 {
     int opcode = bc_buf[pos];
     return (bc_buf[pos + 1] == OP_put_ref_value &&
@@ -92,7 +92,7 @@ static BOOL can_opt_put_ref_value(const uint8_t *bc_buf, int pos)
              opcode == OP_rot3l));
 }
 
-static BOOL can_opt_put_global_ref_value(const uint8_t *bc_buf, int pos)
+static BOOL can_opt_put_global_ref_value(ByteSpan bc_buf, int pos)
 {
     int opcode = bc_buf[pos];
     return (bc_buf[pos + 1] == OP_put_ref_value &&
@@ -103,7 +103,7 @@ static BOOL can_opt_put_global_ref_value(const uint8_t *bc_buf, int pos)
 }
 
 static int optimize_scope_make_ref(JSContext *ctx, JSFunctionDef *s,
-                                   DynBuf *bc, uint8_t *bc_buf,
+                                   DynBuf *bc, Span<uint8_t> bc_buf,
                                    LabelSlot *ls, int pos_next,
                                    int get_op, int var_idx)
 {
@@ -138,7 +138,7 @@ static int optimize_scope_make_ref(JSContext *ctx, JSFunctionDef *s,
     if (bc_buf[label_pos] == OP_insert3)
         bc_buf[pos++] = OP_dup;
     bc_buf[pos] = get_op + 1;
-    put_u16(bc_buf + pos + 1, var_idx);
+    span_put_u16(bc_buf, pos + 1, var_idx);
     pos += 3;
     /* pad with OP_nop */
     while (pos < end_pos)
@@ -250,7 +250,7 @@ static inline __exception int capture_var(JSFunctionDef *s, JSVarDef *vd)
 /* return the position of the next opcode or -1 if error */
 static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
                              JSAtom var_name, int scope_level, int op,
-                             DynBuf *bc, uint8_t *bc_buf,
+                             DynBuf *bc, Span<uint8_t> bc_buf,
                              LabelSlot *ls, int pos_next)
 {
     int idx, var_idx, is_put;
@@ -1305,7 +1305,7 @@ static __exception int add_closure_variables(JSContext *ctx, JSFunctionDef *s,
 }
 
 typedef struct CodeContext {
-    const uint8_t *bc_buf; /* code buffer */
+    ByteSpan bc_buf; /* code buffer */
     int bc_len;   /* length of the code buffer */
     int pos;      /* position past the matched code pattern */
     int line_num; /* last visited OP_line_num parameter or -1 */
@@ -1322,7 +1322,7 @@ typedef struct CodeContext {
 
 static BOOL code_match(CodeContext *s, int pos, ...)
 {
-    const uint8_t *tab = s->bc_buf;
+    ByteSpan tab = s->bc_buf;
     int op, len, op1, line_num, pos_next;
     va_list ap;
     BOOL ret = FALSE;
@@ -1347,7 +1347,7 @@ static BOOL code_match(CodeContext *s, int pos, ...)
             if (pos_next > s->bc_len)
                 goto done;
             if (op == OP_line_num) {
-                line_num = get_u32(tab + pos + 1);
+                line_num = span_get_u32(tab, pos + 1);
                 pos = pos_next;
             } else {
                 break;
@@ -1386,7 +1386,7 @@ static BOOL code_match(CodeContext *s, int pos, ...)
         case OP_FMT_arg:
         case OP_FMT_var_ref:
             {
-                int idx = get_u16(tab + pos);
+                int idx = span_get_u16(tab, pos);
                 int arg = va_arg(ap, int);
                 if (arg == -1) {
                     s->idx = idx;
@@ -1401,37 +1401,37 @@ static BOOL code_match(CodeContext *s, int pos, ...)
         case OP_FMT_label:
         case OP_FMT_const:
             {
-                s->label = get_u32(tab + pos);
+                s->label = span_get_u32(tab, pos);
                 break;
             }
         case OP_FMT_label_u16:
             {
-                s->label = get_u32(tab + pos);
-                s->val = get_u16(tab + pos + 4);
+                s->label = span_get_u32(tab, pos);
+                s->val = span_get_u16(tab, pos + 4);
                 break;
             }
         case OP_FMT_atom:
             {
-                s->atom = get_u32(tab + pos);
+                s->atom = span_get_u32(tab, pos);
                 break;
             }
         case OP_FMT_atom_u8:
             {
-                s->atom = get_u32(tab + pos);
-                s->val = get_u8(tab + pos + 4);
+                s->atom = span_get_u32(tab, pos);
+                s->val = tab[pos + 4];
                 break;
             }
         case OP_FMT_atom_u16:
             {
-                s->atom = get_u32(tab + pos);
-                s->val = get_u16(tab + pos + 4);
+                s->atom = span_get_u32(tab, pos);
+                s->val = span_get_u16(tab, pos + 4);
                 break;
             }
         case OP_FMT_atom_label_u8:
             {
-                s->atom = get_u32(tab + pos);
-                s->label = get_u32(tab + pos + 4);
-                s->val = get_u8(tab + pos + 8);
+                s->atom = span_get_u32(tab, pos);
+                s->label = span_get_u32(tab, pos + 4);
+                s->val = tab[pos + 8];
                 break;
             }
         default:
@@ -1553,7 +1553,7 @@ static void instantiate_hoisted_definitions(JSContext *ctx, JSFunctionDef *s, Dy
     s->global_var_size = 0;
 }
 
-static int skip_dead_code(JSFunctionDef *s, const uint8_t *bc_buf, int bc_len,
+static int skip_dead_code(JSFunctionDef *s, ByteSpan bc_buf, int bc_len,
                           int pos, int *linep)
 {
     int op, len, label;
@@ -1562,10 +1562,10 @@ static int skip_dead_code(JSFunctionDef *s, const uint8_t *bc_buf, int bc_len,
         op = bc_buf[pos];
         len = opcode_info[op].size;
         if (op == OP_line_num) {
-            *linep = get_u32(bc_buf + pos + 1);
+            *linep = span_get_u32(bc_buf, pos + 1);
         } else
         if (op == OP_label) {
-            label = get_u32(bc_buf + pos + 1);
+            label = span_get_u32(bc_buf, pos + 1);
             if (update_label(s, label, 0) > 0)
                 break;
 #if 0
@@ -1581,18 +1581,18 @@ static int skip_dead_code(JSFunctionDef *s, const uint8_t *bc_buf, int bc_len,
             switch(opcode_info[op].fmt) {
             case OP_FMT_label:
             case OP_FMT_label_u16:
-                label = get_u32(bc_buf + pos + 1);
+                label = span_get_u32(bc_buf, pos + 1);
                 update_label(s, label, -1);
                 break;
             case OP_FMT_atom_label_u8:
             case OP_FMT_atom_label_u16:
-                label = get_u32(bc_buf + pos + 5);
+                label = span_get_u32(bc_buf, pos + 5);
                 update_label(s, label, -1);
                 /* fall thru */
             case OP_FMT_atom:
             case OP_FMT_atom_u8:
             case OP_FMT_atom_u16:
-                atom = get_u32(bc_buf + pos + 1);
+                atom = span_get_u32(bc_buf, pos + 1);
                 JS_FreeAtom(s->ctx, atom);
                 break;
             default:
@@ -1631,14 +1631,16 @@ static int get_label_pos(JSFunctionDef *s, int label)
 static __exception int resolve_variables(JSContext *ctx, JSFunctionDef *s)
 {
     int pos, pos_next, bc_len, op, len, line_num, i, idx;
-    uint8_t *bc_buf;
+    Span<uint8_t> bc_buf;
     JSAtom var_name;
     DynBuf bc_out;
     CodeContext cc;
     int scope;
 
-    cc.bc_buf = bc_buf = s->byte_code.buf;
-    cc.bc_len = bc_len = s->byte_code.size;
+    bc_len = s->byte_code.size;
+    bc_buf = Span<uint8_t>(s->byte_code.buf, bc_len);
+    cc.bc_buf = bc_buf;
+    cc.bc_len = bc_len;
     js_dbuf_bytecode_init(ctx, &bc_out);
 
     /* first pass for runtime checks (must be done before the
@@ -1684,14 +1686,14 @@ static __exception int resolve_variables(JSContext *ctx, JSFunctionDef *s)
         pos_next = pos + len;
         switch(op) {
         case OP_line_num:
-            line_num = get_u32(bc_buf + pos + 1);
+            line_num = span_get_u32(bc_buf, pos + 1);
             s->line_number_size++;
             goto no_change;
 
         case OP_eval: /* convert scope index to adjusted variable index */
             {
-                int call_argc = get_u16(bc_buf + pos + 1);
-                scope = get_u16(bc_buf + pos + 1 + 2);
+                int call_argc = span_get_u16(bc_buf, pos + 1);
+                scope = span_get_u16(bc_buf, pos + 1 + 2);
                 if (mark_eval_captured_variables(ctx, s, scope))
                     goto fail;
                 dbuf_putc(&bc_out, op);
@@ -1700,7 +1702,7 @@ static __exception int resolve_variables(JSContext *ctx, JSFunctionDef *s)
             }
             break;
         case OP_apply_eval: /* convert scope index to adjusted variable index */
-            scope = get_u16(bc_buf + pos + 1);
+            scope = span_get_u16(bc_buf, pos + 1);
             if (mark_eval_captured_variables(ctx, s, scope))
                 goto fail;
             dbuf_putc(&bc_out, op);
@@ -1713,10 +1715,10 @@ static __exception int resolve_variables(JSContext *ctx, JSFunctionDef *s)
         case OP_scope_delete_var:
         case OP_scope_get_ref:
         case OP_scope_put_var_init:
-            var_name = get_u32(bc_buf + pos + 1);
-            scope = get_u16(bc_buf + pos + 5);
+            var_name = span_get_u32(bc_buf, pos + 1);
+            scope = span_get_u16(bc_buf, pos + 5);
             pos_next = resolve_scope_var(ctx, s, var_name, scope, op, &bc_out,
-                                         NULL, NULL, pos_next);
+                                         Span<uint8_t>(), NULL, pos_next);
             if (pos_next < 0)
                 goto fail;
             JS_FreeAtom(ctx, var_name);
@@ -1725,9 +1727,9 @@ static __exception int resolve_variables(JSContext *ctx, JSFunctionDef *s)
             {
                 int label;
                 LabelSlot *ls;
-                var_name = get_u32(bc_buf + pos + 1);
-                label = get_u32(bc_buf + pos + 5);
-                scope = get_u16(bc_buf + pos + 9);
+                var_name = span_get_u32(bc_buf, pos + 1);
+                label = span_get_u32(bc_buf, pos + 5);
+                scope = span_get_u16(bc_buf, pos + 9);
                 ls = &s->label_slots[label];
                 ls->ref_count--;  /* always remove label reference */
                 pos_next = resolve_scope_var(ctx, s, var_name, scope, op, &bc_out,
@@ -1743,8 +1745,8 @@ static __exception int resolve_variables(JSContext *ctx, JSFunctionDef *s)
         case OP_scope_in_private_field:
             {
                 int ret;
-                var_name = get_u32(bc_buf + pos + 1);
-                scope = get_u16(bc_buf + pos + 5);
+                var_name = span_get_u32(bc_buf, pos + 1);
+                scope = span_get_u16(bc_buf, pos + 5);
                 ret = resolve_scope_private_field(ctx, s, var_name, scope, op, &bc_out);
                 if (ret < 0)
                     goto fail;
@@ -1758,7 +1760,7 @@ static __exception int resolve_variables(JSContext *ctx, JSFunctionDef *s)
                 int label;
                 LabelSlot *ls;
 
-                label = get_u32(bc_buf + pos + 1);
+                label = span_get_u32(bc_buf, pos + 1);
                 assert(label >= 0 && label < s->label_count);
                 ls = &s->label_slots[label];
                 if (code_match(&cc, ls->pos, OP_ret, -1)) {
@@ -1820,7 +1822,7 @@ static __exception int resolve_variables(JSContext *ctx, JSFunctionDef *s)
             if (OPTIMIZE) {
                 /* remove dead code */
                 int line = -1;
-                dbuf_put(&bc_out, bc_buf + pos, len);
+                dbuf_put(&bc_out, bc_buf.subspan(pos, len).data(), len);
                 pos = skip_dead_code(s, bc_buf, bc_len, pos + len, &line);
                 pos_next = pos;
                 if (pos < bc_len && line >= 0 && line_num != line) {
@@ -1838,7 +1840,7 @@ static __exception int resolve_variables(JSContext *ctx, JSFunctionDef *s)
                 int label;
                 LabelSlot *ls;
 
-                label = get_u32(bc_buf + pos + 1);
+                label = span_get_u32(bc_buf, pos + 1);
                 assert(label >= 0 && label < s->label_count);
                 ls = &s->label_slots[label];
                 ls->pos2 = bc_out.size + opcode_info[op].size;
@@ -1847,7 +1849,7 @@ static __exception int resolve_variables(JSContext *ctx, JSFunctionDef *s)
 
         case OP_enter_scope:
             {
-                int scope_idx, scope = get_u16(bc_buf + pos + 1);
+                int scope_idx, scope = span_get_u16(bc_buf, pos + 1);
 
                 if (scope == s->body_scope) {
                     instantiate_hoisted_definitions(ctx, s, &bc_out);
@@ -1881,7 +1883,7 @@ static __exception int resolve_variables(JSContext *ctx, JSFunctionDef *s)
 
         case OP_leave_scope:
             {
-                int scope_idx, scope = get_u16(bc_buf + pos + 1);
+                int scope_idx, scope = span_get_u16(bc_buf, pos + 1);
 
                 for(scope_idx = s->scopes[scope].first; scope_idx >= 0;) {
                     JSVarDef *vd = &s->vars[scope_idx];
@@ -1901,7 +1903,7 @@ static __exception int resolve_variables(JSContext *ctx, JSFunctionDef *s)
         case OP_set_name:
             {
                 /* remove dummy set_name opcodes */
-                JSAtom name = get_u32(bc_buf + pos + 1);
+                JSAtom name = span_get_u32(bc_buf, pos + 1);
                 if (name == JS_ATOM_NULL)
                     break;
             }
@@ -1955,7 +1957,7 @@ static __exception int resolve_variables(JSContext *ctx, JSFunctionDef *s)
 
         case OP_get_field_opt_chain: /* equivalent to OP_get_field */
             {
-                JSAtom name = get_u32(bc_buf + pos + 1);
+                JSAtom name = span_get_u32(bc_buf, pos + 1);
                 dbuf_putc(&bc_out, OP_get_field);
                 dbuf_put_u32(&bc_out, name);
             }
@@ -1966,7 +1968,7 @@ static __exception int resolve_variables(JSContext *ctx, JSFunctionDef *s)
 
         default:
         no_change:
-            dbuf_put(&bc_out, bc_buf + pos, len);
+            dbuf_put(&bc_out, bc_buf.subspan(pos, len).data(), len);
             break;
         }
     }
@@ -1986,7 +1988,7 @@ static __exception int resolve_variables(JSContext *ctx, JSFunctionDef *s)
         op = bc_buf[pos];
         len = opcode_info[op].size;
         pos_next = pos + len;
-        dbuf_put(&bc_out, bc_buf + pos, len);
+        dbuf_put(&bc_out, bc_buf.subspan(pos, len).data(), len);
     }
     dbuf_free(&s->byte_code);
     s->byte_code = bc_out;
@@ -2089,14 +2091,14 @@ static BOOL code_has_label(CodeContext *s, int pos, int label)
             continue;
         }
         if (op == OP_label) {
-            int lab = get_u32(s->bc_buf + pos + 1);
+            int lab = span_get_u32(s->bc_buf, pos + 1);
             if (lab == label)
                 return TRUE;
             pos += 5;
             continue;
         }
         if (op == OP_goto) {
-            int lab = get_u32(s->bc_buf + pos + 1);
+            int lab = span_get_u32(s->bc_buf, pos + 1);
             if (lab == label)
                 return TRUE;
         }
@@ -2246,7 +2248,7 @@ static void put_short_code(DynBuf *bc_out, int op, int idx)
 static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
 {
     int pos, pos_next, bc_len, op, op1, len, i, line_num;
-    const uint8_t *bc_buf;
+    ByteSpan bc_buf;
     DynBuf bc_out;
     LabelSlot *label_slots, *ls;
     RelocEntry *re, *re_next;
@@ -2260,8 +2262,10 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
 
     line_num = s->source_pos;
 
-    cc.bc_buf = bc_buf = s->byte_code.buf;
-    cc.bc_len = bc_len = s->byte_code.size;
+    bc_len = s->byte_code.size;
+    bc_buf = Span<uint8_t>(s->byte_code.buf, bc_len);
+    cc.bc_buf = bc_buf;
+    cc.bc_len = bc_len;
     js_dbuf_bytecode_init(ctx, &bc_out);
 
 #if SHORT_OPCODES
@@ -2357,12 +2361,12 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
             /* line number info (for debug). We put it in a separate
                compressed table to reduce memory usage and get better
                performance */
-            line_num = get_u32(bc_buf + pos + 1);
+            line_num = span_get_u32(bc_buf, pos + 1);
             break;
 
         case OP_label:
             {
-                label = get_u32(bc_buf + pos + 1);
+                label = span_get_u32(bc_buf, pos + 1);
                 assert(label >= 0 && label < s->label_count);
                 ls = &label_slots[label];
                 assert(ls->addr == -1);
@@ -2395,7 +2399,7 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
             {
                 /* detect and transform tail calls */
                 int argc;
-                argc = get_u16(bc_buf + pos + 1);
+                argc = span_get_u16(bc_buf, pos + 1);
                 if (code_match(&cc, pos_next, OP_return, -1)) {
                     if (cc.line_num >= 0) line_num = cc.line_num;
                     add_pc2line_info(s, bc_out.size, line_num);
@@ -2418,7 +2422,7 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
             goto no_change;
 
         case OP_goto:
-            label = get_u32(bc_buf + pos + 1);
+            label = span_get_u32(bc_buf, pos + 1);
         has_goto:
             if (OPTIMIZE) {
                 int line1 = -1;
@@ -2449,7 +2453,7 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
             goto has_label;
 
         case OP_gosub:
-            label = get_u32(bc_buf + pos + 1);
+            label = span_get_u32(bc_buf, pos + 1);
             if (0 && OPTIMIZE) {
                 label = find_jump_target(s, label, &op1, NULL);
                 if (op1 == OP_ret) {
@@ -2461,12 +2465,12 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
             goto has_label;
 
         case OP_catch:
-            label = get_u32(bc_buf + pos + 1);
+            label = span_get_u32(bc_buf, pos + 1);
             goto has_label;
 
         case OP_if_true:
         case OP_if_false:
-            label = get_u32(bc_buf + pos + 1);
+            label = span_get_u32(bc_buf, pos + 1);
             if (OPTIMIZE) {
                 label = find_jump_target(s, label, &op1, NULL);
                 /* transform if_false/if_true(l1) label(l1) -> drop label(l1) */
@@ -2557,8 +2561,8 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
                 JSAtom atom;
                 int is_with;
 
-                atom = get_u32(bc_buf + pos + 1);
-                label = get_u32(bc_buf + pos + 5);
+                atom = span_get_u32(bc_buf, pos + 1);
+                label = span_get_u32(bc_buf, pos + 5);
                 is_with = bc_buf[pos + 9];
                 if (OPTIMIZE) {
                     label = find_jump_target(s, label, &op1, NULL);
@@ -2649,7 +2653,7 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
         case OP_push_i32:
             if (OPTIMIZE) {
                 /* transform i32(val) neg -> i32(-val) */
-                val = get_i32(bc_buf + pos + 1);
+                val = span_get_i32(bc_buf, pos + 1);
                 if ((val != INT32_MIN && val != 0)
                 &&  code_match(&cc, pos_next, OP_neg, -1)) {
                     if (cc.line_num >= 0) line_num = cc.line_num;
@@ -2682,7 +2686,7 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
         case OP_push_bigint_i32:
             if (OPTIMIZE) {
                 /* transform i32(val) neg -> i32(-val) */
-                val = get_i32(bc_buf + pos + 1);
+                val = span_get_i32(bc_buf, pos + 1);
                 if (val != INT32_MIN
                 &&  code_match(&cc, pos_next, OP_neg, -1)) {
                     if (cc.line_num >= 0) line_num = cc.line_num;
@@ -2703,7 +2707,7 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
         case OP_push_const:
         case OP_fclosure:
             if (OPTIMIZE) {
-                int idx = get_u32(bc_buf + pos + 1);
+                int idx = span_get_u32(bc_buf, pos + 1);
                 if (idx < 256) {
                     add_pc2line_info(s, bc_out.size, line_num);
                     dbuf_putc(&bc_out, OP_push_const8 + op - OP_push_const);
@@ -2715,7 +2719,7 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
 
         case OP_get_field:
             if (OPTIMIZE) {
-                JSAtom atom = get_u32(bc_buf + pos + 1);
+                JSAtom atom = span_get_u32(bc_buf, pos + 1);
                 if (atom == JS_ATOM_length) {
                     JS_FreeAtom(ctx, atom);
                     add_pc2line_info(s, bc_out.size, line_num);
@@ -2727,7 +2731,7 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
 #endif
         case OP_push_atom_value:
             if (OPTIMIZE) {
-                JSAtom atom = get_u32(bc_buf + pos + 1);
+                JSAtom atom = span_get_u32(bc_buf, pos + 1);
                 /* remove push/drop pairs generated by the parser */
                 if (code_match(&cc, pos_next, OP_drop, -1)) {
                     JS_FreeAtom(ctx, atom);
@@ -2853,7 +2857,7 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
                    get_loc(n) inc dup put_loc(n) drop -> inc_loc(n)
                  */
                 int idx;
-                idx = get_u16(bc_buf + pos + 1);
+                idx = span_get_u16(bc_buf, pos + 1);
                 if (idx >= 256)
                     goto no_change;
                 if (code_match(&cc, pos_next, M2(OP_post_dec, OP_post_inc), OP_put_loc, idx, OP_drop, -1) ||
@@ -2922,7 +2926,7 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
         case OP_get_var_ref:
             if (OPTIMIZE) {
                 int idx;
-                idx = get_u16(bc_buf + pos + 1);
+                idx = span_get_u16(bc_buf, pos + 1);
                 add_pc2line_info(s, bc_out.size, line_num);
                 put_short_code(&bc_out, op, idx);
                 break;
@@ -2936,7 +2940,7 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
             if (OPTIMIZE) {
                 /* transformation: put_x(n) get_x(n) -> set_x(n) */
                 int idx;
-                idx = get_u16(bc_buf + pos + 1);
+                idx = span_get_u16(bc_buf, pos + 1);
                 if (code_match(&cc, pos_next, op - 1, idx, -1)) {
                     if (cc.line_num >= 0) line_num = cc.line_num;
                     add_pc2line_info(s, bc_out.size, line_num);
@@ -3039,7 +3043,7 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
         default:
         no_change:
             add_pc2line_info(s, bc_out.size, line_num);
-            dbuf_put(&bc_out, bc_buf + pos, len);
+            dbuf_put(&bc_out, bc_buf.subspan(pos, len).data(), len);
             break;
         }
     }
@@ -3209,9 +3213,9 @@ static __exception int compute_stack_size(JSContext *ctx,
     StackSizeState s_s, *s = &s_s;
     int i, diff, n_pop, pos_next, stack_len, pos, op, catch_pos, catch_level;
     const JSOpCode *oi;
-    const uint8_t *bc_buf;
+    ByteSpan bc_buf;
 
-    bc_buf = fd->byte_code.buf;
+    bc_buf = ByteSpan(fd->byte_code.buf, fd->byte_code.size);
     s->bc_len = fd->byte_code.size;
     /* bc_len > 0 */
     s->stack_level_tab = (uint16_t *)js_malloc_array(ctx, s->bc_len, sizeof(s->stack_level_tab[0]));
@@ -3253,7 +3257,7 @@ static __exception int compute_stack_size(JSContext *ctx,
         n_pop = oi->n_pop;
         /* call pops a variable number of arguments */
         if (oi->fmt == OP_FMT_npop || oi->fmt == OP_FMT_npop_u16) {
-            n_pop += get_u16(bc_buf + pos + 1);
+            n_pop += span_get_u16(bc_buf, pos + 1);
         } else {
 #if SHORT_OPCODES
             if (oi->fmt == OP_FMT_npopx) {
@@ -3285,12 +3289,12 @@ static __exception int compute_stack_size(JSContext *ctx,
         case OP_ret:
             goto done_insn;
         case OP_goto:
-            diff = get_u32(bc_buf + pos + 1);
+            diff = span_get_u32(bc_buf, pos + 1);
             pos_next = pos + 1 + diff;
             break;
 #if SHORT_OPCODES
         case OP_goto16:
-            diff = (int16_t)get_u16(bc_buf + pos + 1);
+            diff = (int16_t)span_get_u16(bc_buf, pos + 1);
             pos_next = pos + 1 + diff;
             break;
         case OP_goto8:
@@ -3306,34 +3310,34 @@ static __exception int compute_stack_size(JSContext *ctx,
 #endif
         case OP_if_true:
         case OP_if_false:
-            diff = get_u32(bc_buf + pos + 1);
+            diff = span_get_u32(bc_buf, pos + 1);
             if (ss_check(ctx, s, pos + 1 + diff, op, stack_len, catch_pos))
                 goto fail;
             break;
         case OP_gosub:
-            diff = get_u32(bc_buf + pos + 1);
+            diff = span_get_u32(bc_buf, pos + 1);
             if (ss_check(ctx, s, pos + 1 + diff, op, stack_len + 1, catch_pos))
                 goto fail;
             break;
         case OP_with_get_var:
         case OP_with_delete_var:
-            diff = get_u32(bc_buf + pos + 5);
+            diff = span_get_u32(bc_buf, pos + 5);
             if (ss_check(ctx, s, pos + 5 + diff, op, stack_len + 1, catch_pos))
                 goto fail;
             break;
         case OP_with_make_ref:
         case OP_with_get_ref:
-            diff = get_u32(bc_buf + pos + 5);
+            diff = span_get_u32(bc_buf, pos + 5);
             if (ss_check(ctx, s, pos + 5 + diff, op, stack_len + 2, catch_pos))
                 goto fail;
             break;
         case OP_with_put_var:
-            diff = get_u32(bc_buf + pos + 5);
+            diff = span_get_u32(bc_buf, pos + 5);
             if (ss_check(ctx, s, pos + 5 + diff, op, stack_len - 1, catch_pos))
                 goto fail;
             break;
         case OP_catch:
-            diff = get_u32(bc_buf + pos + 1);
+            diff = span_get_u32(bc_buf, pos + 1);
             if (ss_check(ctx, s, pos + 1 + diff, op, stack_len, catch_pos))
                 goto fail;
             catch_pos = pos;

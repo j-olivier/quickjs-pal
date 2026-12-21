@@ -14,7 +14,6 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include <type_traits>
 
 #ifdef __cplusplus
 
@@ -28,7 +27,7 @@ public:
     constexpr Span() : p_(nullptr), n_(0) {}
     constexpr Span(T *p, size_t n) : p_(p), n_(n) {}
     /* Span<U> converts to Span<const U> */
-    template <class U, class = typename std::enable_if<std::is_same<const U, T>::value>::type>
+    template <class U>
     constexpr Span(const Span<U> &o) : p_(o.data()), n_(o.size()) {}
 
     constexpr T *data() const { return p_; }
@@ -142,6 +141,7 @@ static inline uint32_t span_get_u32(ByteSpan b, size_t pos) {
     if (pos > b.size() || b.size() - pos < 4) span_detail::trap();
     uint32_t v; memcpy(&v, b.data() + pos, 4); return v;
 }
+static inline int32_t span_get_i32(ByteSpan b, size_t pos) { return (int32_t)span_get_u32(b, pos); }
 static inline void span_put_u16(Span<uint8_t> b, size_t pos, uint16_t v) {
     if (pos > b.size() || b.size() - pos < 2) span_detail::trap();
     memcpy(b.data() + pos, &v, 2);
