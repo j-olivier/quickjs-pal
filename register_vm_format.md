@@ -23,13 +23,14 @@ byte sequence that passes the loader, no compatibility with the stack bytecode.
 
 ## 2. Instruction word layout
 
-Word 0 (always present):
+Word 0 (always present), little-endian bit order: opcode in bits 0-15 (bit 15 =
+wide), A in bits 16-23, B in bits 24-31.
 
 ```
- 31            16 15           8 7            0
-+----------------+--------------+--------------+
-|     opcode     |      A       |      B       |
-+----------------+--------------+--------------+
+ 31        24 23        16 15                    0
++------------+------------+-----------------------+
+|     B      |     A      |        opcode         |
++------------+------------+-----------------------+
 ```
 
 Format classes (the opcode determines the class, so length is a table lookup):
@@ -41,7 +42,7 @@ Format classes (the opcode determines the class, so length is a table lookup):
 | RI    | 2     | A=dst, B=unused; word1 = imm32 (i32 or float32 bits)|
 | RK    | 2     | A=dst; word1 = constant pool index (u32)            |
 | J     | 2     | A=cond reg (or unused); word1 = signed word offset  |
-| CALL  | 2+n   | A=dst, B=argc; word1 = callee reg, then n arg regs  |
+| CALL  | 2+n   | A=dst, B=argc; word1 = callee reg (bits 0-7) and this reg (8-15, callm only); [direct call: constant index word]; then the argument registers packed 4 per word (2 per word when wide) |
 | IC    | +1    | any class can append one inline-cache word          |
 
 Registers are 8-bit in word 0 (`r0..r255`). Functions needing more than 255

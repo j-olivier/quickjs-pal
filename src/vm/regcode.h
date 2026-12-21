@@ -49,7 +49,8 @@ template <RegType T> constexpr Operand reg_use() { return Operand(OperandRole::u
 template <RegType T> constexpr Operand reg_take() { return Operand(OperandRole::take, T); }
 
 /* encoding class: fixes the layout and the length of the instruction.
-   Word 0 is always [opcode:16][A:8][B:8]; extra words are listed. */
+   Word 0 is always [B:8][A:8][opcode:16] from the top bit down, i.e. the
+   opcode is bits 0-15, A bits 16-23, B bits 24-31. Extra words are listed. */
 enum class InstClass : uint8_t {
     N,    /* word0                                   no operand */
     R1,   /* word0: A                                */
@@ -156,6 +157,8 @@ inline uint32_t reg_inst_words(uint16_t op, uint32_t argc)
     if (oi.cls == InstClass::CALL) {
         uint32_t per_word = wide ? 2 : 4;
         n += (argc + per_word - 1) / per_word;
+        if (oi.kconst != ConstKind::none)
+            n += 1; /* direct call: constant index word */
     }
     if (oi.flags & RF_IC)
         n += 1;

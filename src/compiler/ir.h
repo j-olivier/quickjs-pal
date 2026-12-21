@@ -1,0 +1,94 @@
+/*
+ * Typed register IR (see register_vm_format.md and type_model.md).
+ *
+ * A function is a flat list of instructions over virtual registers. Each
+ * virtual register has one static type. Instructions are the register VM
+ * opcodes themselves (vm/regcode.h) with virtual registers and labels as
+ * operands; every emit is checked against the opcode table, so an ill-typed
+ * IR cannot be built. ir_encode() resolves labels, picks narrow or wide
+ * forms and produces the instruction words.
+ *
+ * The builder is independent of the engine: memory comes from an allocator
+ * callback. It never aborts. After an error (allocation failure, a limit, a
+ * bad operand) every later call fails and error() says why.
+ */
+#ifndef IR_H
+#define IR_H
+
+#include "vm/regcode.h"
+
+struct IRAllocator {
+    void *opaque;
+    /* realloc semantics: size 0 frees, ptr NULL allocates; NULL on failure */
+    void *(*realloc_fn)(void *opaque, void *ptr, size_t size);
+};
+
+extern const IRAllocator ir_default_allocator; /* libc realloc */
+
+#define IR_NO_REG    0xffffffffu
+#define IR_NO_LABEL  0xffffffffu
+#define IR_MAX_REGS  65535u       /* 16-bit wide operands */
+#define IR_MAX_INSTS (1u << 24)
+#define IR_MAX_CONSTS (1u << 24)
+#define IR_MAX_LABELS (1u << 22)
+#define IR_MAX_WORDS (1u << 26)
+
+struct IRInst {
+    uint16_t op;        /* RegOp */
+    uint32_t a, b, c;   /* virtual registers, IR_NO_REG when unused */
+    int32_t imm;        /* RI, RRI */
+    uint32_t k;         /* constant index */
+    uint32_t label;     /* branch target label */
+    uint32_t callee, thisreg;
+    uint32_t args_off, argc; /* call arguments in IRFunc::args */
+};
+
+struct IRConst {
+    ConstKind kind;
+    uint64_t payload;   /* atom id, function index, f64 bits, ... */
+};
+
+struct IRFunc {
+    IRAllocator al;
+    const char *error;  /* first error, NULL if none */
+
+    RegType *reg_types; uint32_t nregs, regs_cap;
+    IRConst *consts;    uint32_t nconsts, consts_cap;
+    IRInst *insts;      uint32_t ninsts, insts_cap;
+    uint32_t *args;     uint32_t nargs, args_cap;
+    int64_t *label_pos; uint32_t nlabels, labels_cap; /* inst index, -1 if unbound */
+
+    void init(const IRAllocator &allocator);
+    void destroy();
+    bool ok() const { return error == NULL; }
+
+    /* registers, labels, constants; return IR_NO_REG / IR_NO_LABEL / ~0 on error */
+    uint32_t new_reg(RegType t);
+    uint32_t new_label();
+    bool bind(uint32_t label);            /* the next instruction is the target */
+    uint32_t add_const(ConstKind kind, uint64_t payload);
+
+    /* instructions; unused operands are IR_NO_REG */
+    bool emit(RegOp op, uint32_t a = IR_NO_REG, uint32_t b = IR_NO_REG,
+              uint32_t c = IR_NO_REG);                         /* N R1 R2 R3 */
+    bool emit_imm(RegOp op, uint32_t a, uint32_t b, int32_t imm); /* RI RRI */
+    bool emit_k(RegOp op, uint32_t a, uint32_t b, uint32_t k);    /* RK RRK */
+    bool emit_jump(RegOp op, uint32_t a, uint32_t b, uint32_t label); /* J RJ RRJ */
+    /* dst is IR_NO_REG for tailcall; thisreg only for callm; k only for calld */
+    bool emit_call(RegOp op, uint32_t dst, uint32_t callee, uint32_t thisreg,
+                   const uint32_t *argv, uint32_t argc, uint32_t k = IR_NO_REG);
+
+    /* Encode into words (allocated with the function's allocator; free with
+       ir_free_words). Fails if the IR is not well formed: unbound or
+       out-of-range label, code that can fall off the end, size limits. */
+    bool encode(uint32_t **words, uint32_t *nwords);
+
+    bool fail(const char *msg);
+};
+
+void ir_free_words(const IRAllocator &al, uint32_t *words);
+
+/* Disassembly of an IR instruction (virtual registers, labels as L<n>). */
+void ir_dump_inst(const IRFunc &f, uint32_t index, char *buf, size_t size);
+
+#endif /* IR_H */
