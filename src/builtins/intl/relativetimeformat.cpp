@@ -265,7 +265,7 @@ static JSValue js_relativetimeformat_constructor(JSContext *ctx,
         }
     }
 
-    obj = JS_CreateFromConstructor(ctx, new_target, js_relativetimeformat_class_id);
+    obj = ctx->CreateFromConstructor(new_target, js_relativetimeformat_class_id);
     if (JS_IsException(obj))
         goto fail;
     JS_SetOpaque(obj, s);
@@ -771,7 +771,7 @@ static int rtf_add_number_parts(JSContext *ctx, JSValue arr, int *pidx, const ch
 static JSValue js_relativetimeformat_format(JSContext *ctx, JSValueConst this_val,
                                              int argc, JSValueConst *argv)
 {
-    JSRelativeTimeFormatData *s = (JSRelativeTimeFormatData*)JS_GetOpaque2(ctx, this_val, js_relativetimeformat_class_id);
+    JSRelativeTimeFormatData *s = (JSRelativeTimeFormatData*)ctx->GetOpaque2(this_val, js_relativetimeformat_class_id);
     double value;
     char unit_buf[16];
     JSValue num_val;
@@ -871,7 +871,7 @@ static JSValue js_relativetimeformat_format(JSContext *ctx, JSValueConst this_va
 static JSValue js_relativetimeformat_formatToParts(JSContext *ctx, JSValueConst this_val,
                                                     int argc, JSValueConst *argv)
 {
-    JSRelativeTimeFormatData *s = (JSRelativeTimeFormatData*)JS_GetOpaque2(ctx, this_val, js_relativetimeformat_class_id);
+    JSRelativeTimeFormatData *s = (JSRelativeTimeFormatData*)ctx->GetOpaque2(this_val, js_relativetimeformat_class_id);
     double value;
     char unit_buf[16];
     JSValue arr, num_val;
@@ -1023,7 +1023,7 @@ static JSValue js_relativetimeformat_resolvedOptions(JSContext *ctx, JSValueCons
                                                       int argc, JSValueConst *argv)
 {
     JSValue obj;
-    JSRelativeTimeFormatData *s = (JSRelativeTimeFormatData*)JS_GetOpaque2(ctx, this_val, js_relativetimeformat_class_id);
+    JSRelativeTimeFormatData *s = (JSRelativeTimeFormatData*)ctx->GetOpaque2(this_val, js_relativetimeformat_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -1062,8 +1062,8 @@ static const JSCFunctionListEntry js_relativetimeformat_static_funcs[] = {
 
 int js_add_relativetimeformat(JSContext *ctx, JSValue intl_obj)
 {
-    JS_NewClassID(&js_relativetimeformat_class_id, JS_GetRuntimePal(JS_GetRuntime(ctx)));
-    JS_NewClass(JS_GetRuntime(ctx), js_relativetimeformat_class_id, &js_relativetimeformat_class);
+    JS_NewClassID(&js_relativetimeformat_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
+    JS_NewClass(ctx->GetRuntime(), js_relativetimeformat_class_id, &js_relativetimeformat_class);
 
     if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
                                                 -1,

@@ -397,3 +397,5 @@ inline JSValue JSContext::NewCFunctionMagic(JSCFunctionMagic *func, const char *
     JSCFunctionType ft = { .generic_magic = func };
     return ctx->NewCFunction2(ft.generic, name, length, cproto, magic);
 }
+
+/* JSContext value helpers */

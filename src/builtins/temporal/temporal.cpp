@@ -3276,7 +3276,7 @@ static JSValue js_date_toTemporalInstant(JSContext *ctx, JSValueConst this_val,
     js_int128_t total_ns;
     JSTimeSpec ts;
     
-    if (JS_ThisDateValue(ctx, &v, this_val))
+    if (ctx->ThisDateValue(&v, this_val))
         return JS_EXCEPTION;
     if (isnan(v))
         return ctx->ThrowRangeError("invalid Date");
@@ -3300,7 +3300,7 @@ JSValue ti_temporal_toLocaleString(JSContext *ctx, JSValueConst this_val,
                                     int default_mode,
                                     JSValue (*toString_func)(JSContext *, JSValueConst, int, JSValueConst *))
 {
-    JSValue ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_DATETIMEFORMAT);
+    JSValue ctor = ctx->GetContextValue(JS_INTL_CTOR_DATETIMEFORMAT);
     JSValue new_argv[2];
     JSValue dtf, method, ret;
 

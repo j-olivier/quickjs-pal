@@ -86,7 +86,7 @@ JSValue js_array_constructor(JSContext *ctx, JSValueConst new_target,
     JSValue obj;
     int i;
 
-    obj = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_ARRAY);
+    obj = ctx->CreateFromConstructor(new_target, JS_CLASS_ARRAY);
     if (JS_IsException(obj))
         return obj;
     if (argc == 1 && JS_IsNumber(argv[0])) {
@@ -157,7 +157,7 @@ static JSValue js_array_from(JSContext *ctx, JSValueConst this_val,
         if (JS_IsException(next_method))
             goto exception;
         for (k = 0;; k++) {
-            v = JS_IteratorNext(ctx, enum_obj, next_method, &done);
+            v = ctx->IteratorNext(enum_obj, next_method, &done);
             if (JS_IsException(v))
                 goto exception;
             if (done)
@@ -214,7 +214,7 @@ static JSValue js_array_from(JSContext *ctx, JSValueConst this_val,
     goto done;
 
  exception_close:
-    JS_IteratorClose(ctx, enum_obj, TRUE);
+    ctx->IteratorClose(enum_obj, TRUE);
  exception:
     ctx->FreeValue(r);
     r = JS_EXCEPTION;
@@ -319,7 +319,7 @@ static int array_from_async_await(JSContext *ctx, JSValueConst obj,
                                   JSValueConst value, int next_state)
 {
     JSArrayFromAsyncData *s =
-(JSArrayFromAsyncData *)        JS_GetOpaque2(ctx, obj, JS_CLASS_ARRAY_FROM_ASYNC);
+(JSArrayFromAsyncData *)        ctx->GetOpaque2(obj, JS_CLASS_ARRAY_FROM_ASYNC);
     JSValue promise, funcs[2], undef[2];
     int i, res;
 
@@ -353,7 +353,7 @@ static void array_from_async_fail(JSContext *ctx, JSValueConst obj,
                                   JSValueConst error)
 {
     JSArrayFromAsyncData *s =
-(JSArrayFromAsyncData *)        JS_GetOpaque2(ctx, obj, JS_CLASS_ARRAY_FROM_ASYNC);
+(JSArrayFromAsyncData *)        ctx->GetOpaque2(obj, JS_CLASS_ARRAY_FROM_ASYNC);
     JSValue method, ret;
     int res;
 
@@ -389,7 +389,7 @@ static void array_from_async_fail(JSContext *ctx, JSValueConst obj,
 static void array_from_async_throw(JSContext *ctx, JSValueConst obj)
 {
     JSArrayFromAsyncData *s =
-(JSArrayFromAsyncData *)        JS_GetOpaque2(ctx, obj, JS_CLASS_ARRAY_FROM_ASYNC);
+(JSArrayFromAsyncData *)        ctx->GetOpaque2(obj, JS_CLASS_ARRAY_FROM_ASYNC);
     JSValue error;
 
     error = ctx->GetException();
@@ -2540,7 +2540,7 @@ JSValue js_array_iterator_next(JSContext *ctx, JSValueConst this_val,
     JSValue val, arr;
     JSObject *p;
 
-    it = (JSArrayIteratorData *)JS_GetOpaque2(ctx, this_val, JS_CLASS_ARRAY_ITERATOR);
+    it = (JSArrayIteratorData *)ctx->GetOpaque2(this_val, JS_CLASS_ARRAY_ITERATOR);
     if (!it)
         goto fail1;
     

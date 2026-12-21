@@ -1141,7 +1141,7 @@ static JSValue js_proxy_constructor(JSContext *ctx, JSValueConst this_val,
     s->is_func = JS_IsFunction(ctx, target);
     s->is_revoked = FALSE;
     JS_SetOpaque(obj, s);
-    JS_SetConstructorBit(ctx, obj, JS_IsConstructor(ctx, target));
+    ctx->SetConstructorBit(obj, JS_IsConstructor(ctx, target));
     return obj;
 }
 
@@ -1223,7 +1223,7 @@ int JSContext::AddIntrinsicProxy()
                             ctx->function_proto, countof(js_proxy_funcs) + 2);
     if (JS_IsException(obj1))
         return -1;
-    JS_SetConstructorBit(ctx, obj1, TRUE);
+    ctx->SetConstructorBit(obj1, TRUE);
     if (ctx->SetPropertyFunctionList(obj1, js_proxy_funcs,
                                    countof(js_proxy_funcs)))
         goto fail;

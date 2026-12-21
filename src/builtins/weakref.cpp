@@ -46,7 +46,7 @@ static JSValue js_weakref_constructor(JSContext *ctx, JSValueConst new_target,
     arg = argv[0];
     if (!js_weakref_is_target(arg))
         return ctx->ThrowTypeError("invalid target");
-    obj = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_WEAK_REF);
+    obj = ctx->CreateFromConstructor(new_target, JS_CLASS_WEAK_REF);
     if (JS_IsException(obj))
         return JS_EXCEPTION;
     JSWeakRefData *wrd = (JSWeakRefData *)ctx->Mallocz(sizeof(*wrd));
@@ -63,7 +63,7 @@ static JSValue js_weakref_constructor(JSContext *ctx, JSValueConst new_target,
 
 static JSValue js_weakref_deref(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv)
 {
-    JSWeakRefData *wrd = (JSWeakRefData *)JS_GetOpaque2(ctx, this_val, JS_CLASS_WEAK_REF);
+    JSWeakRefData *wrd = (JSWeakRefData *)ctx->GetOpaque2(this_val, JS_CLASS_WEAK_REF);
     if (!wrd)
         return JS_EXCEPTION;
     if (js_weakref_is_live(wrd->target)) 
@@ -176,7 +176,7 @@ static JSValue js_finrec_constructor(JSContext *ctx, JSValueConst new_target,
     if (!JS_IsFunction(ctx, cb))
         return ctx->ThrowTypeError("argument must be a function");
 
-    obj = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_FINALIZATION_REGISTRY);
+    obj = ctx->CreateFromConstructor(new_target, JS_CLASS_FINALIZATION_REGISTRY);
     if (JS_IsException(obj))
         return JS_EXCEPTION;
     frd = (JSFinalizationRegistryData *)ctx->Mallocz(sizeof(*frd));
@@ -187,7 +187,7 @@ static JSValue js_finrec_constructor(JSContext *ctx, JSValueConst new_target,
     frd->weakref_header.weakref_type = JSWeakRefHeaderTypeEnum::JS_WEAKREF_TYPE_FINREC;
     list_add_tail(&frd->weakref_header.link, &ctx->rt->weakref_list);
     init_list_head(&frd->entries);
-    frd->realm = JS_DupContext(ctx);
+    frd->realm = ctx->DupContext();
     frd->cb = ctx->DupValue(cb);
     JS_SetOpaque(obj, frd);
     return obj;
@@ -200,7 +200,7 @@ static JSValue js_finrec_register(JSContext *ctx, JSValueConst this_val,
     JSFinalizationRegistryData *frd;
     JSFinRecEntry *fre;
 
-    frd = (JSFinalizationRegistryData *)JS_GetOpaque2(ctx, this_val, JS_CLASS_FINALIZATION_REGISTRY);
+    frd = (JSFinalizationRegistryData *)ctx->GetOpaque2(this_val, JS_CLASS_FINALIZATION_REGISTRY);
     if (!frd)
         return JS_EXCEPTION;
     target = argv[0];
@@ -225,7 +225,7 @@ static JSValue js_finrec_register(JSContext *ctx, JSValueConst this_val,
 
 static JSValue js_finrec_unregister(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv)
 {
-    JSFinalizationRegistryData *frd = (JSFinalizationRegistryData *)JS_GetOpaque2(ctx, this_val, JS_CLASS_FINALIZATION_REGISTRY);
+    JSFinalizationRegistryData *frd = (JSFinalizationRegistryData *)ctx->GetOpaque2(this_val, JS_CLASS_FINALIZATION_REGISTRY);
     JSValueConst token;
     BOOL removed;
     struct list_head *el, *el1;

@@ -1514,7 +1514,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             sp--;
             if (!JS_IsUndefined(sp[-1])) {
                 sf->cur_pc = pc;
-                if (JS_IteratorClose(ctx, sp[-1], FALSE))
+                if (ctx->IteratorClose(sp[-1], FALSE))
                     goto exception;
                 ctx->FreeValue(sp[-1]);
             }
@@ -3332,7 +3332,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     /* enumerator: close it with a throw */
                     ctx->FreeValue(sp[-1]); /* drop the next method */
                     sp--;
-                    JS_IteratorClose(ctx, sp[-1], TRUE);
+                    ctx->IteratorClose(sp[-1], TRUE);
                 } else {
                     *sp++ = rt->current_exception;
                     rt->current_exception = JS_UNINITIALIZED;
@@ -3439,9 +3439,9 @@ JSContext *JS_GetFunctionRealm(JSContext *ctx, JSValueConst func_obj)
     return realm;
 }
 
-JSValue JS_CreateFromConstructor(JSContext *ctx, JSValueConst ctor, 
-                                 int class_id)
+JSValue JSContext::CreateFromConstructor(JSValueConst ctor, int class_id)
 {
+    JSContext *ctx = this;
     JSValue proto, obj;
     JSContext *realm;
 
@@ -3498,7 +3498,7 @@ static JSValue JS_CallConstructorInternal(JSContext *ctx,
     } else {
         JSValue obj, ret;
         /* legacy constructor behavior */
-        obj = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_OBJECT);
+        obj = ctx->CreateFromConstructor(new_target, JS_CLASS_OBJECT);
         if (JS_IsException(obj))
             return JS_EXCEPTION;
         ret = JS_CallInternal(ctx, func_obj, obj, new_target, argc, argv, flags);

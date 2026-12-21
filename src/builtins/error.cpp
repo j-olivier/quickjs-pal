@@ -21,7 +21,7 @@ static JSValue iterator_to_array(JSContext *ctx, JSValueConst items)
     int64_t k;
     BOOL done;
 
-    iter = JS_GetIterator(ctx, items, FALSE);
+    iter = ctx->GetIterator(items, FALSE);
     if (JS_IsException(iter))
         goto exception;
     next_method = ctx->GetProperty(iter, JS_ATOM_next);
@@ -31,7 +31,7 @@ static JSValue iterator_to_array(JSContext *ctx, JSValueConst items)
     if (JS_IsException(r))
         goto exception;
     for (k = 0;; k++) {
-        v = JS_IteratorNext(ctx, iter, next_method, &done);
+        v = ctx->IteratorNext(iter, next_method, &done);
         if (JS_IsException(v))
             goto exception_close;
         if (done)
@@ -45,7 +45,7 @@ static JSValue iterator_to_array(JSContext *ctx, JSValueConst items)
     ctx->FreeValue(iter);
     return r;
  exception_close:
-    JS_IteratorClose(ctx, iter, TRUE);
+    ctx->IteratorClose(iter, TRUE);
  exception:
     ctx->FreeValue(r);
     r = JS_EXCEPTION;

@@ -11,7 +11,7 @@
 static int now_get_system_time(JSContext *ctx, JSTimeSpec *ts)
 {
     JSPalTime t;
-    jspal_get_time(JS_GetRuntimePal(JS_GetRuntime(ctx)), &t);
+    jspal_get_time(JS_GetRuntimePal(ctx->GetRuntime()), &t);
     ts->secs = t.tv_sec;
     ts->nsecs = (uint32_t)t.tv_usec * 1000;
     return 0;

@@ -584,13 +584,15 @@ void JS_SetInterruptHandler(JSRuntime *rt, JSInterruptHandler *cb, void *opaque)
     rt->interrupt_opaque = opaque;
 }
 
-void JS_SetLocaleCallbacks(JSContext *ctx, const JSLocaleCallbacks *callbacks)
+void JSContext::SetLocaleCallbacks(const JSLocaleCallbacks *callbacks)
 {
+    JSContext *ctx = this;
     ctx->locale_callbacks = callbacks;
 }
 
-void JS_SetContextValue(JSContext *ctx, int idx, JSValue val)
+void JSContext::SetContextValue(int idx, JSValue val)
 {
+    JSContext *ctx = this;
     if (idx >= 0 && idx < JS_CONTEXT_VALUE_COUNT) {
         ctx->FreeValue(ctx->user_values[idx]);
         ctx->user_values[idx] = val;
@@ -599,8 +601,9 @@ void JS_SetContextValue(JSContext *ctx, int idx, JSValue val)
     }
 }
 
-JSValue JS_GetContextValue(JSContext *ctx, int idx)
+JSValue JSContext::GetContextValue(int idx)
 {
+    JSContext *ctx = this;
     if (idx >= 0 && idx < JS_CONTEXT_VALUE_COUNT)
         return ctx->DupValue(ctx->user_values[idx]);
     return JS_UNDEFINED;
@@ -640,7 +643,7 @@ int JS_EnqueueJob2(JSContext *ctx, JSJobFunc *job_func,
         e = (JSJobEntry *)ctx->Malloc(sizeof(*e) + argc * sizeof(JSValue));
     if (!e)
         return -1;
-    e->realm = JS_DupContext(ctx);
+    e->realm = ctx->DupContext();
     e->job_func = job_func;
     e->argc = argc;
     for(i = 0; i < argc; i++) {
@@ -1016,26 +1019,30 @@ JSContext *JS_NewContext(JSRuntime *rt)
     return ctx;
 }
 
-void *JS_GetContextOpaque(JSContext *ctx)
+void *JSContext::GetContextOpaque()
 {
+    JSContext *ctx = this;
     return ctx->user_opaque;
 }
 
-void JS_SetContextOpaque(JSContext *ctx, void *opaque)
+void JSContext::SetContextOpaque(void *opaque)
 {
+    JSContext *ctx = this;
     ctx->user_opaque = opaque;
 }
 
 
-void JS_SetClassProto(JSContext *ctx, JSClassID class_id, JSValue obj)
+void JSContext::SetClassProto(JSClassID class_id, JSValue obj)
 {
+    JSContext *ctx = this;
     JSRuntime *rt = ctx->rt;
     assert(class_id < rt->class_count);
     set_value(ctx, &ctx->class_proto[class_id], obj);
 }
 
-JSValue JS_GetClassProto(JSContext *ctx, JSClassID class_id)
+JSValue JSContext::GetClassProto(JSClassID class_id)
 {
+    JSContext *ctx = this;
     JSRuntime *rt = ctx->rt;
     assert(class_id < rt->class_count);
     return ctx->DupValue(ctx->class_proto[class_id]);
@@ -1065,8 +1072,9 @@ static void js_free_modules(JSContext *ctx, JSFreeModuleEnum flag)
     }
 }
 
-JSContext *JS_DupContext(JSContext *ctx)
+JSContext *JSContext::DupContext()
 {
+    JSContext *ctx = this;
     js_rc(ctx)->ref_count++;
     return ctx;
 }
@@ -1197,8 +1205,9 @@ void JS_FreeContext(JSContext *ctx)
     ctx->rt->Free(ctx);
 }
 
-JSRuntime *JS_GetRuntime(JSContext *ctx)
+JSRuntime *JSContext::GetRuntime()
 {
+    JSContext *ctx = this;
     return ctx->rt;
 }
 

@@ -78,7 +78,7 @@ static JSValue js_point_ctor(JSContext *ctx,
 
 static JSValue js_point_get_xy(JSContext *ctx, JSValueConst this_val, int magic)
 {
-    JSPointData *s = JS_GetOpaque2(ctx, this_val, js_point_class_id);
+    JSPointData *s = ctx->GetOpaque2(this_val, js_point_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (magic == 0)
@@ -89,7 +89,7 @@ static JSValue js_point_get_xy(JSContext *ctx, JSValueConst this_val, int magic)
 
 static JSValue js_point_set_xy(JSContext *ctx, JSValueConst this_val, JSValue val, int magic)
 {
-    JSPointData *s = JS_GetOpaque2(ctx, this_val, js_point_class_id);
+    JSPointData *s = ctx->GetOpaque2(this_val, js_point_class_id);
     int v;
     if (!s)
         return JS_EXCEPTION;
@@ -105,7 +105,7 @@ static JSValue js_point_set_xy(JSContext *ctx, JSValueConst this_val, JSValue va
 static JSValue js_point_norm(JSContext *ctx, JSValueConst this_val,
                              int argc, JSValueConst *argv)
 {
-    JSPointData *s = JS_GetOpaque2(ctx, this_val, js_point_class_id);
+    JSPointData *s = ctx->GetOpaque2(this_val, js_point_class_id);
     if (!s)
         return JS_EXCEPTION;
     return ctx->NewFloat64(sqrt((double)s->x * s->x + (double)s->y * s->y));
@@ -128,7 +128,7 @@ static int js_point_init(JSContext *ctx, JSModuleDef *m)
 
     /* create the Point class */
     JS_NewClassID(&js_point_class_id);
-    JS_NewClass(JS_GetRuntime(ctx), js_point_class_id, &js_point_class);
+    JS_NewClass(ctx->GetRuntime(), js_point_class_id, &js_point_class);
 
     point_proto = ctx->NewObject();
     ctx->SetPropertyFunctionList(point_proto, js_point_proto_funcs, countof(js_point_proto_funcs));
@@ -136,7 +136,7 @@ static int js_point_init(JSContext *ctx, JSModuleDef *m)
     point_class = ctx->NewCFunction2(js_point_ctor, "Point", 2, JS_CFUNC_constructor, 0);
     /* set proto.constructor and ctor.prototype */
     ctx->SetConstructor(point_class, point_proto);
-    JS_SetClassProto(ctx, js_point_class_id, point_proto);
+    ctx->SetClassProto(js_point_class_id, point_proto);
 
     ctx->SetModuleExport(m, "Point", point_class);
     return 0;

@@ -1590,7 +1590,7 @@ static JSValue JS_ReadFunctionTag(BCReaderState *s)
         }
         bc_read_trace(s, "}\n");
     }
-    b->realm = JS_DupContext(ctx);
+    b->realm = ctx->DupContext();
     return obj;
  fail:
     ctx->FreeValue(obj);

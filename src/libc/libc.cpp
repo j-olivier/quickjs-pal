@@ -180,7 +180,7 @@ static int (*os_poll_func)(JSContext *ctx);
 
 static void js_std_dbuf_init(JSContext *ctx, DynBuf *s)
 {
-    dbuf_init2(s, JS_GetRuntime(ctx), (DynBufReallocFunc *)js_realloc_rt);
+    dbuf_init2(s, ctx->GetRuntime(), (DynBufReallocFunc *)js_realloc_rt);
 }
 
 static BOOL my_isdigit(int c)
@@ -898,7 +898,7 @@ static JSValue js_std_getenviron(JSContext *ctx, JSValueConst this_val,
 static JSValue js_std_gc(JSContext *ctx, JSValueConst this_val,
                          int argc, JSValueConst *argv)
 {
-    JS_RunGC(JS_GetRuntime(ctx));
+    JS_RunGC(ctx->GetRuntime());
     return JS_UNDEFINED;
 }
 
@@ -925,7 +925,7 @@ static int get_bool_option(JSContext *ctx, BOOL *pbool,
 static JSValue js_evalScript(JSContext *ctx, JSValueConst this_val,
                              int argc, JSValueConst *argv)
 {
-    JSRuntime *rt = JS_GetRuntime(ctx);
+    JSRuntime *rt = ctx->GetRuntime();
     JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
     const char *str;
     size_t len;
@@ -950,7 +950,7 @@ static JSValue js_evalScript(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     if (!ts->recv_pipe && ++ts->eval_script_recurse == 1) {
         /* install the interrupt handler */
-        JS_SetInterruptHandler(JS_GetRuntime(ctx), interrupt_handler, NULL);
+        JS_SetInterruptHandler(ctx->GetRuntime(), interrupt_handler, NULL);
     }
     flags = JS_EVAL_TYPE_GLOBAL;
     if (backtrace_barrier)
@@ -961,7 +961,7 @@ static JSValue js_evalScript(JSContext *ctx, JSValueConst this_val,
     ctx->FreeCString(str);
     if (!ts->recv_pipe && --ts->eval_script_recurse == 0) {
         /* remove the interrupt handler */
-        JS_SetInterruptHandler(JS_GetRuntime(ctx), NULL, NULL);
+        JS_SetInterruptHandler(ctx->GetRuntime(), NULL, NULL);
         os_pending_signals &= ~((uint64_t)1 << SIGINT);
         /* convert the uncatchable "interrupted" error into a normal error
            so that it can be caught by the REPL */
@@ -1183,7 +1183,7 @@ static JSValue js_std_printf(JSContext *ctx, JSValueConst this_val,
 
 static FILE *js_std_file_get(JSContext *ctx, JSValueConst obj)
 {
-    JSSTDFile *s = (JSSTDFile*)JS_GetOpaque2(ctx, obj, js_std_file_class_id);
+    JSSTDFile *s = (JSSTDFile*)ctx->GetOpaque2(obj, js_std_file_class_id);
     if (!s)
         return NULL;
     if (!s->f) {
@@ -1222,7 +1222,7 @@ static JSValue js_std_file_puts(JSContext *ctx, JSValueConst this_val,
 static JSValue js_std_file_close(JSContext *ctx, JSValueConst this_val,
                                  int argc, JSValueConst *argv)
 {
-    JSSTDFile *s = (JSSTDFile*)JS_GetOpaque2(ctx, this_val, js_std_file_class_id);
+    JSSTDFile *s = (JSSTDFile*)ctx->GetOpaque2(this_val, js_std_file_class_id);
     int err;
     if (!s)
         return JS_EXCEPTION;
@@ -1254,7 +1254,7 @@ static void js_print_value_write(void *opaque, const char *buf, size_t len)
 static JSValue js_std_file_printObject(JSContext *ctx, JSValueConst this_val,
                                        int argc, JSValueConst *argv)
 {
-    JS_PrintValue(ctx, js_print_value_write, stdout, argv[0], NULL);
+    ctx->PrintValue(js_print_value_write, stdout, argv[0], NULL);
     return JS_UNDEFINED;
 }
 
@@ -1272,8 +1272,8 @@ static JSValue js_std_file_sprintObject(JSContext *ctx, JSValueConst this_val,
     DynBuf dbuf;
     JSValue res;
 
-    dbuf_init2(&dbuf, JS_GetRuntime(ctx), (DynBufReallocFunc *)js_realloc_rt);
-    JS_PrintValue(ctx, js_sprint_value_write, &dbuf, argv[0], NULL);
+    dbuf_init2(&dbuf, ctx->GetRuntime(), (DynBufReallocFunc *)js_realloc_rt);
+    ctx->PrintValue(js_sprint_value_write, &dbuf, argv[0], NULL);
     if (dbuf_error(&dbuf)) {
         res = ctx->ThrowOutOfMemory();
     } else {
@@ -1770,13 +1770,13 @@ static int js_std_init(JSContext *ctx, JSModuleDef *m)
 
     /* FILE class */
     /* the class ID is created once */
-    JS_NewClassID(&js_std_file_class_id, JS_GetRuntimePal(JS_GetRuntime(ctx)));
+    JS_NewClassID(&js_std_file_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
     /* the class is created once per runtime */
-    JS_NewClass(JS_GetRuntime(ctx), js_std_file_class_id, &js_std_file_class);
+    JS_NewClass(ctx->GetRuntime(), js_std_file_class_id, &js_std_file_class);
     proto = ctx->NewObject();
     ctx->SetPropertyFunctionList(proto, js_std_file_proto_funcs,
                                countof(js_std_file_proto_funcs));
-    JS_SetClassProto(ctx, js_std_file_class_id, proto);
+    ctx->SetClassProto(js_std_file_class_id, proto);
 
     ctx->SetModuleExportList(m, js_std_funcs,
                            countof(js_std_funcs));
@@ -2084,7 +2084,7 @@ static void free_rw_handler(JSRuntime *rt, JSOSRWHandler *rh)
 static JSValue js_os_setReadHandler(JSContext *ctx, JSValueConst this_val,
                                     int argc, JSValueConst *argv, int magic)
 {
-    JSRuntime *rt = JS_GetRuntime(ctx);
+    JSRuntime *rt = ctx->GetRuntime();
     JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
     JSOSRWHandler *rh;
     int fd;
@@ -2101,7 +2101,7 @@ static JSValue js_os_setReadHandler(JSContext *ctx, JSValueConst this_val,
             if (JS_IsNull(rh->rw_func[0]) &&
                 JS_IsNull(rh->rw_func[1])) {
                 /* remove the entry */
-                free_rw_handler(JS_GetRuntime(ctx), rh);
+                free_rw_handler(ctx->GetRuntime(), rh);
             }
         }
     } else {
@@ -2154,7 +2154,7 @@ typedef void (*sighandler_t)(int sig_num);
 static JSValue js_os_signal(JSContext *ctx, JSValueConst this_val,
                             int argc, JSValueConst *argv)
 {
-    JSRuntime *rt = JS_GetRuntime(ctx);
+    JSRuntime *rt = ctx->GetRuntime();
     JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
     JSOSSignalHandler *sh;
     uint32_t sig_num;
@@ -2173,7 +2173,7 @@ static JSValue js_os_signal(JSContext *ctx, JSValueConst this_val,
     if (JS_IsNull(func) || JS_IsUndefined(func)) {
         sh = find_sh(ts, sig_num);
         if (sh) {
-            free_sh(JS_GetRuntime(ctx), sh);
+            free_sh(ctx->GetRuntime(), sh);
         }
         if (JS_IsNull(func))
             handler = SIG_DFL;
@@ -2215,7 +2215,7 @@ static int64_t get_time_ns(JSRuntime *rt)
 static JSValue js_os_now(JSContext *ctx, JSValue this_val,
                          int argc, JSValue *argv)
 {
-    return ctx->NewFloat64((double)get_time_ns(JS_GetRuntime(ctx)) / 1e6);
+    return ctx->NewFloat64((double)get_time_ns(ctx->GetRuntime()) / 1e6);
 }
 
 static void free_timer(JSRuntime *rt, JSOSTimer *th)
@@ -2228,7 +2228,7 @@ static void free_timer(JSRuntime *rt, JSOSTimer *th)
 static JSValue js_os_setTimeout(JSContext *ctx, JSValueConst this_val,
                                 int argc, JSValueConst *argv)
 {
-    JSRuntime *rt = JS_GetRuntime(ctx);
+    JSRuntime *rt = ctx->GetRuntime();
     JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
     int64_t delay;
     JSValueConst func;
@@ -2269,7 +2269,7 @@ static JSOSTimer *find_timer_by_id(JSThreadState *ts, int timer_id)
 static JSValue js_os_clearTimeout(JSContext *ctx, JSValueConst this_val,
                                   int argc, JSValueConst *argv)
 {
-    JSRuntime *rt = JS_GetRuntime(ctx);
+    JSRuntime *rt = ctx->GetRuntime();
     JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
     JSOSTimer *th;
     int timer_id;
@@ -2287,7 +2287,7 @@ static JSValue js_os_clearTimeout(JSContext *ctx, JSValueConst this_val,
 static JSValue js_os_sleepAsync(JSContext *ctx, JSValueConst this_val,
                                 int argc, JSValueConst *argv)
 {
-    JSRuntime *rt = JS_GetRuntime(ctx);
+    JSRuntime *rt = ctx->GetRuntime();
     JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
     int64_t delay;
     JSOSTimer *th;
@@ -2481,7 +2481,7 @@ static int handle_posted_message(JSRuntime *rt, JSContext *ctx,
 
 static int js_os_poll(JSContext *ctx)
 {
-    JSRuntime *rt = JS_GetRuntime(ctx);
+    JSRuntime *rt = ctx->GetRuntime();
     JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
     int min_delay, count;
     int64_t cur_time, delay;
@@ -2491,7 +2491,7 @@ static int js_os_poll(JSContext *ctx)
 
     /* XXX: handle signals if useful */
 
-    delay = JS_AtomicsPollWaiters(ctx);
+    delay = ctx->AtomicsPollWaiters();
 
     if (list_empty(&ts->os_rw_handlers) && list_empty(&ts->os_timers) &&
         list_empty(&ts->port_list) && delay < 0) {
@@ -2617,7 +2617,7 @@ static int js_poll_add_poll_fd(JSThreadState *ts, int *pnfds, int fd, int events
 
 static int js_os_poll(JSContext *ctx)
 {
-    JSRuntime *rt = JS_GetRuntime(ctx);
+    JSRuntime *rt = ctx->GetRuntime();
     JSThreadState *ts = JS_GetRuntimeOpaque(rt);
     int min_delay, nfds, atomics_async_waker_fd_index;
     int64_t cur_time, delay;
@@ -2641,7 +2641,7 @@ static int js_os_poll(JSContext *ctx)
         }
     }
 
-    delay = JS_AtomicsPollWaiters(ctx);
+    delay = ctx->AtomicsPollWaiters();
 
     if (list_empty(&ts->os_rw_handlers) && list_empty(&ts->os_timers) &&
         list_empty(&ts->port_list) && delay < 0)
@@ -3243,7 +3243,7 @@ static JSValue js_os_exec(JSContext *ctx, JSValueConst this_val,
     static const char *std_name[3] = { "stdin", "stdout", "stderr" };
     int std_fds[3];
     uint32_t uid = -1, gid = -1;
-    JSPal *pal = JS_GetRuntimePal(JS_GetRuntime(ctx));
+    JSPal *pal = JS_GetRuntimePal(ctx->GetRuntime());
 
     val = ctx->GetPropertyStr(args, "length");
     if (JS_IsException(val))
@@ -3415,7 +3415,7 @@ static JSValue js_os_waitpid(JSContext *ctx, JSValueConst this_val,
     if (ctx->ToInt32(&options, argv[1]))
         return JS_EXCEPTION;
 
-    ret = jspal_process_wait(JS_GetRuntimePal(JS_GetRuntime(ctx)),
+    ret = jspal_process_wait(JS_GetRuntimePal(ctx->GetRuntime()),
                                    pid, options, &status);
     if (ret < 0) {
         status = 0;
@@ -3463,7 +3463,7 @@ static JSValue js_os_kill(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     if (ctx->ToInt32(&sig, argv[1]))
         return JS_EXCEPTION;
-    ret = jspal_process_kill(JS_GetRuntimePal(JS_GetRuntime(ctx)), pid, sig);
+    ret = jspal_process_kill(JS_GetRuntimePal(ctx->GetRuntime()), pid, sig);
     return ctx->NewInt32(ret);
 }
 
@@ -3714,7 +3714,7 @@ static JSValue js_worker_ctor_internal(JSContext *ctx, JSValueConst new_target,
 
     /* create the object */
     if (JS_IsUndefined(new_target)) {
-        proto = JS_GetClassProto(ctx, js_worker_class_id);
+        proto = ctx->GetClassProto(js_worker_class_id);
     } else {
         proto = ctx->GetPropertyStr(new_target, "prototype");
         if (JS_IsException(proto))
@@ -3740,7 +3740,7 @@ static JSValue js_worker_ctor_internal(JSContext *ctx, JSValueConst new_target,
 static JSValue js_worker_ctor(JSContext *ctx, JSValueConst new_target,
                               int argc, JSValueConst *argv)
 {
-    JSRuntime *rt = JS_GetRuntime(ctx);
+    JSRuntime *rt = ctx->GetRuntime();
     JSPal *pal = JS_GetRuntimePal(rt);
     WorkerFuncArgs *args = NULL;
     pthread_t tid;
@@ -3824,8 +3824,8 @@ static JSValue js_worker_ctor(JSContext *ctx, JSValueConst new_target,
 static JSValue js_worker_postMessage(JSContext *ctx, JSValueConst this_val,
                                      int argc, JSValueConst *argv)
 {
-    JSWorkerData *worker = (JSWorkerData*)JS_GetOpaque2(ctx, this_val, js_worker_class_id);
-    JSPal *pal = JS_GetRuntimePal(JS_GetRuntime(ctx));
+    JSWorkerData *worker = (JSWorkerData*)ctx->GetOpaque2(this_val, js_worker_class_id);
+    JSPal *pal = JS_GetRuntimePal(ctx->GetRuntime());
     JSWorkerMessagePipe *ps;
     size_t data_len, sab_tab_len, i;
     uint8_t *data;
@@ -3893,9 +3893,9 @@ static JSValue js_worker_postMessage(JSContext *ctx, JSValueConst this_val,
 static JSValue js_worker_set_onmessage(JSContext *ctx, JSValueConst this_val,
                                    JSValueConst func)
 {
-    JSRuntime *rt = JS_GetRuntime(ctx);
+    JSRuntime *rt = ctx->GetRuntime();
     JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
-    JSWorkerData *worker = (JSWorkerData*)JS_GetOpaque2(ctx, this_val, js_worker_class_id);
+    JSWorkerData *worker = (JSWorkerData*)ctx->GetOpaque2(this_val, js_worker_class_id);
     JSWorkerMessageHandler *port;
 
     if (!worker)
@@ -3927,7 +3927,7 @@ static JSValue js_worker_set_onmessage(JSContext *ctx, JSValueConst this_val,
 
 static JSValue js_worker_get_onmessage(JSContext *ctx, JSValueConst this_val)
 {
-    JSWorkerData *worker = (JSWorkerData*)JS_GetOpaque2(ctx, this_val, js_worker_class_id);
+    JSWorkerData *worker = (JSWorkerData*)ctx->GetOpaque2(this_val, js_worker_class_id);
     JSWorkerMessageHandler *port;
     if (!worker)
         return JS_EXCEPTION;
@@ -4062,12 +4062,12 @@ static int js_os_init(JSContext *ctx, JSModuleDef *m)
 
 #ifdef USE_WORKER
     {
-        JSRuntime *rt = JS_GetRuntime(ctx);
+        JSRuntime *rt = ctx->GetRuntime();
         JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
         JSValue proto, obj;
         /* Worker class */
         JS_NewClassID(&js_worker_class_id, JS_GetRuntimePal(rt));
-        JS_NewClass(JS_GetRuntime(ctx), js_worker_class_id, &js_worker_class);
+        JS_NewClass(ctx->GetRuntime(), js_worker_class_id, &js_worker_class);
         proto = ctx->NewObject();
         ctx->SetPropertyFunctionList(proto, js_worker_proto_funcs, countof(js_worker_proto_funcs));
 
@@ -4075,7 +4075,7 @@ static int js_os_init(JSContext *ctx, JSModuleDef *m)
                                JS_CFUNC_constructor, 0);
         ctx->SetConstructor(obj, proto);
 
-        JS_SetClassProto(ctx, js_worker_class_id, proto);
+        ctx->SetClassProto(js_worker_class_id, proto);
 
         /* set 'Worker.parent' if necessary */
         if (ts->recv_pipe && ts->send_pipe) {
@@ -4126,7 +4126,7 @@ static JSValue js_print(JSContext *ctx, JSValueConst this_val,
             fwrite(str, 1, len, stdout);
             ctx->FreeCString(str);
         } else {
-            JS_PrintValue(ctx, js_print_value_write, stdout, v, NULL);
+            ctx->PrintValue(js_print_value_write, stdout, v, NULL);
         }
     }
     putchar('\n');
@@ -4275,7 +4275,7 @@ void js_std_free_handlers(JSRuntime *rt)
 
 static void js_std_dump_error1(JSContext *ctx, JSValueConst exception_val)
 {
-    JS_PrintValue(ctx, js_print_value_write, stderr, exception_val, NULL);
+    ctx->PrintValue(js_print_value_write, stderr, exception_val, NULL);
     fputc('\n', stderr);
 }
 
@@ -4305,7 +4305,7 @@ void js_std_promise_rejection_tracker(JSContext *ctx, JSValueConst promise,
                                       JSValueConst reason,
                                       BOOL is_handled, void *opaque)
 {
-    JSRuntime *rt = JS_GetRuntime(ctx);
+    JSRuntime *rt = ctx->GetRuntime();
     JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
     JSRejectedPromiseEntry *rp;
 
@@ -4338,7 +4338,7 @@ void js_std_promise_rejection_tracker(JSContext *ctx, JSValueConst promise,
    more often if needed. */
 static void js_std_promise_rejection_check(JSContext *ctx)
 {
-    JSRuntime *rt = JS_GetRuntime(ctx);
+    JSRuntime *rt = ctx->GetRuntime();
     JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
     struct list_head *el;
 
@@ -4360,7 +4360,7 @@ void js_std_loop(JSContext *ctx)
     for(;;) {
         /* execute the pending jobs */
         for(;;) {
-            err = JS_ExecutePendingJob(JS_GetRuntime(ctx), NULL);
+            err = JS_ExecutePendingJob(ctx->GetRuntime(), NULL);
             if (err <= 0) {
                 if (err < 0)
                     js_std_dump_error(ctx);
@@ -4395,7 +4395,7 @@ JSValue js_std_await(JSContext *ctx, JSValue obj)
             break;
         } else if (state == JS_PROMISE_PENDING) {
             int err;
-            err = JS_ExecutePendingJob(JS_GetRuntime(ctx), NULL);
+            err = JS_ExecutePendingJob(ctx->GetRuntime(), NULL);
             if (err < 0) {
                 js_std_dump_error(ctx);
             }

@@ -2994,7 +2994,7 @@ static int JS_DefineAutoInitProperty(JSContext *ctx, JSValueConst this_obj,
     if (unlikely(!pr))
         return -1;
     pr->u.init = init;
-    init->realm_and_id = (uintptr_t)JS_DupContext(ctx);
+    init->realm_and_id = (uintptr_t)ctx->DupContext();
     assert((init->realm_and_id & 3) == 0);
     assert((int)id <= 3);
     init->realm_and_id |= (int)id;
@@ -3330,7 +3330,7 @@ BOOL JS_IsConstructor(JSContext *ctx, JSValueConst val)
     return p->is_constructor;
 }
 
-BOOL JS_SetConstructorBit(JSContext *ctx, JSValueConst func_obj, BOOL val)
+BOOL JSContext::SetConstructorBit(JSValueConst func_obj, BOOL val)
 {
     JSObject *p;
     if (func_obj.tag() != JS_TAG_OBJECT)
@@ -3377,8 +3377,9 @@ void *JS_GetOpaque(JSValueConst obj, JSClassID class_id)
     return p->u.opaque;
 }
 
-void *JS_GetOpaque2(JSContext *ctx, JSValueConst obj, JSClassID class_id)
+void *JSContext::GetOpaque2(JSValueConst obj, JSClassID class_id)
 {
+    JSContext *ctx = this;
     void *p = JS_GetOpaque(obj, class_id);
     if (unlikely(!p)) {
         ctx->ThrowTypeErrorInvalidClass(class_id);
@@ -3478,7 +3479,7 @@ JSValue JSContext::ToPrimitive(JSValueConst val, int hint)
     return JS_ToPrimitiveFree(ctx, ctx->DupValue(val), hint);
 }
 
-void JS_SetIsHTMLDDA(JSContext *ctx, JSValueConst obj)
+void JSContext::SetIsHTMLDDA(JSValueConst obj)
 {
     JSObject *p;
     if (obj.tag() != JS_TAG_OBJECT)

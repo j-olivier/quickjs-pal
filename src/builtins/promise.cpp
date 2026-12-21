@@ -354,7 +354,7 @@ static JSValue js_promise_constructor(JSContext *ctx, JSValueConst new_target,
     executor = argv[0];
     if (check_function(ctx, executor))
         return JS_EXCEPTION;
-    obj = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_PROMISE);
+    obj = ctx->CreateFromConstructor(new_target, JS_CLASS_PROMISE);
     if (JS_IsException(obj))
         return JS_EXCEPTION;
     s = (JSPromiseData *)ctx->Mallocz(sizeof(*s));
@@ -653,7 +653,7 @@ static JSValue js_promise_all(JSContext *ctx, JSValueConst this_val,
     if (JS_IsException(promise_resolve) ||
         check_function(ctx, promise_resolve))
         goto fail_reject;
-    iter = JS_GetIterator(ctx, argv[0], FALSE);
+    iter = ctx->GetIterator(argv[0], FALSE);
     if (JS_IsException(iter))
         goto fail_reject;
     next_method = ctx->GetProperty(iter, JS_ATOM_next);
@@ -675,7 +675,7 @@ static JSValue js_promise_all(JSContext *ctx, JSValueConst this_val,
     for(;;) {
         /* XXX: conformance: should close the iterator if error on 'done'
            access, but not on 'value' access */
-        item = JS_IteratorNext(ctx, iter, next_method, &done);
+        item = ctx->IteratorNext(iter, next_method, &done);
         if (JS_IsException(item))
             goto fail_reject;
         if (done)
@@ -734,7 +734,7 @@ static JSValue js_promise_all(JSContext *ctx, JSValueConst this_val,
         ctx->FreeValue(reject_element);
         if (check_exception_free(ctx, ret)) {
         fail_reject1:
-            JS_IteratorClose(ctx, iter, TRUE);
+            ctx->IteratorClose(iter, TRUE);
             goto fail_reject;
         }
         index++;
@@ -1113,7 +1113,7 @@ static JSValue js_promise_race(JSContext *ctx, JSValueConst this_val,
     if (JS_IsException(promise_resolve) ||
         check_function(ctx, promise_resolve))
         goto fail_reject;
-    iter = JS_GetIterator(ctx, argv[0], FALSE);
+    iter = ctx->GetIterator(argv[0], FALSE);
     if (JS_IsException(iter)) {
         JSValue error;
     fail_reject:
@@ -1132,7 +1132,7 @@ static JSValue js_promise_race(JSContext *ctx, JSValueConst this_val,
         for(;;) {
             /* XXX: conformance: should close the iterator if error on 'done'
                access, but not on 'value' access */
-            item = JS_IteratorNext(ctx, iter, next_method, &done);
+            item = ctx->IteratorNext(iter, next_method, &done);
             if (JS_IsException(item))
                 goto fail_reject;
             if (done)
@@ -1142,7 +1142,7 @@ static JSValue js_promise_race(JSContext *ctx, JSValueConst this_val,
             ctx->FreeValue(item);
             if (JS_IsException(next_promise)) {
             fail_reject1:
-                JS_IteratorClose(ctx, iter, TRUE);
+                ctx->IteratorClose(iter, TRUE);
                 goto fail_reject;
             }
             ret = JS_InvokeFree(ctx, next_promise, JS_ATOM_then, 2,
@@ -1227,7 +1227,7 @@ JSValue js_promise_then(JSContext *ctx, JSValueConst this_val,
     JSPromiseData *s;
     int i, ret;
 
-    s = (JSPromiseData *)JS_GetOpaque2(ctx, this_val, JS_CLASS_PROMISE);
+    s = (JSPromiseData *)ctx->GetOpaque2(this_val, JS_CLASS_PROMISE);
     if (!s)
         return JS_EXCEPTION;
 
@@ -1446,7 +1446,7 @@ static JSValue js_async_from_sync_iterator_close_wrap(JSContext *ctx,
                                                       int magic, JSValue *func_data)
 {
     ctx->Throw(ctx->DupValue(argv[0]));
-    JS_IteratorClose(ctx, func_data[0], TRUE);
+    ctx->IteratorClose(func_data[0], TRUE);
     return JS_EXCEPTION;
 }
 
@@ -1488,7 +1488,7 @@ static JSValue js_async_from_sync_iterator_next(JSContext *ctx, JSValueConst thi
                 is_reject = 0;
                 goto done_resolve;
             } else {
-                if (JS_IteratorClose(ctx, s->sync_iter, FALSE))
+                if (ctx->IteratorClose(s->sync_iter, FALSE))
                     goto reject;
                 ctx->ThrowTypeError("throw is not a method");
                 goto reject;
@@ -1520,7 +1520,7 @@ static JSValue js_async_from_sync_iterator_next(JSContext *ctx, JSValueConst thi
             JSValue res2;
             ctx->FreeValue(value);
             if (magic != GEN_MAGIC_RETURN && !done) {
-                JS_IteratorClose(ctx, s->sync_iter, TRUE);
+                ctx->IteratorClose(s->sync_iter, TRUE);
             }
         reject:
             err = ctx->GetException();

@@ -1307,7 +1307,7 @@ JSValue js_intl_new_constructor(JSContext *ctx, JSValue intl_obj,
     if (JS_IsException(ctor))
         return JS_EXCEPTION;
     if (intl_idx >= 0)
-        JS_SetContextValue(ctx, intl_idx, ctx->DupValue(ctor));
+        ctx->SetContextValue(intl_idx, ctx->DupValue(ctor));
     if (ctx->DefinePropertyValueStr(intl_obj, name, ctor,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
         return JS_EXCEPTION;
@@ -1718,7 +1718,7 @@ int JSContext::AddIntrinsicIntl()
         JSValue sym = ctx->NewSymbol("IntlLegacyConstructedSymbol", FALSE);
         if (JS_IsException(sym))
             goto fail;
-        JS_SetContextValue(ctx, JS_INTL_FALLBACK_SYMBOL, sym);
+        ctx->SetContextValue(JS_INTL_FALLBACK_SYMBOL, sym);
     }
 
     /* set Intl on global object */
@@ -1790,12 +1790,12 @@ static JSValue js_intl_date_toLocaleString(JSContext *ctx, JSValueConst this_val
     JSValue new_argv[2];
     int has_options = (argc > 1 && !JS_IsUndefined(argv[1]));
 
-    if (JS_ThisDateValue(ctx, &dval, this_val) < 0)
+    if (ctx->ThisDateValue(&dval, this_val) < 0)
         return JS_EXCEPTION;
     if (isnan(dval))
         return ctx->NewString("Invalid Date");
 
-    ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_DATETIMEFORMAT);
+    ctor = ctx->GetContextValue(JS_INTL_CTOR_DATETIMEFORMAT);
     if (JS_IsUndefined(ctor))
         return JS_UNDEFINED;
 
@@ -1874,7 +1874,7 @@ static JSValue js_intl_string_localeCompare(JSContext *ctx, JSValueConst this_va
     JSValueConst collator_argv[2];
     int collator_argc = 0;
 
-    ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_COLLATOR);
+    ctor = ctx->GetContextValue(JS_INTL_CTOR_COLLATOR);
     if (JS_IsException(ctor))
         return JS_EXCEPTION;
 
@@ -2168,5 +2168,5 @@ static void js_intl_set_locale_callbacks(JSContext *ctx)
     callbacks.date_toLocaleString = js_intl_date_toLocaleString;
     callbacks.string_localeCompare = js_intl_string_localeCompare;
     callbacks.get_string_locale_lang = js_intl_get_string_locale_lang;
-    JS_SetLocaleCallbacks(ctx, &callbacks);
+    ctx->SetLocaleCallbacks(&callbacks);
 }

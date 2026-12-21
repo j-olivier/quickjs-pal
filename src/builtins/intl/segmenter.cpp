@@ -181,7 +181,7 @@ static JSValue js_segmenter_constructor(JSContext *ctx,
 
     s->granularity = granularity_idx;
 
-    obj = JS_CreateFromConstructor(ctx, new_target, js_segmenter_class_id);
+    obj = ctx->CreateFromConstructor(new_target, js_segmenter_class_id);
     if (JS_IsException(obj))
         goto fail;
     JS_SetOpaque(obj, s);
@@ -305,7 +305,7 @@ static int hangul_combine(int prev_type, int type)
 static JSValue js_segments_containing(JSContext *ctx, JSValueConst this_val,
                                        int argc, JSValueConst *argv)
 {
-    JSSegmentsData *seg = (JSSegmentsData*)JS_GetOpaque2(ctx, this_val, js_segments_class_id);
+    JSSegmentsData *seg = (JSSegmentsData*)ctx->GetOpaque2(this_val, js_segments_class_id);
     JSSegmenterData *s;
     JSValue str_val;
     int len, pos, start, segment_len, is_word_like;
@@ -412,7 +412,7 @@ static JSValue js_segments_containing(JSContext *ctx, JSValueConst this_val,
 static JSValue js_segments_iterator(JSContext *ctx, JSValueConst this_val,
                                      int argc, JSValueConst *argv)
 {
-    JSSegmentsData *seg = (JSSegmentsData*)JS_GetOpaque2(ctx, this_val, js_segments_class_id);
+    JSSegmentsData *seg = (JSSegmentsData*)ctx->GetOpaque2(this_val, js_segments_class_id);
     JSValue obj = JS_UNDEFINED;
     JSValue proto;
     JSSegmentIteratorData *it;
@@ -428,7 +428,7 @@ static JSValue js_segments_iterator(JSContext *ctx, JSValueConst this_val,
     it->string = ctx->DupValue(seg->string);
     it->next_index = 0;
 
-    proto = JS_GetClassProto(ctx, js_segment_iterator_class_id);
+    proto = ctx->GetClassProto(js_segment_iterator_class_id);
     obj = ctx->NewObjectProtoClass(proto, js_segment_iterator_class_id);
     ctx->FreeValue(proto);
     if (JS_IsException(obj))
@@ -456,7 +456,7 @@ static JSValue js_segment_iterator_next(JSContext *ctx, JSValueConst this_val,
                                          int argc, JSValueConst *argv,
                                          int *pdone, int magic)
 {
-    JSSegmentIteratorData *it = (JSSegmentIteratorData*)JS_GetOpaque2(ctx, this_val, js_segment_iterator_class_id);
+    JSSegmentIteratorData *it = (JSSegmentIteratorData*)ctx->GetOpaque2(this_val, js_segment_iterator_class_id);
     JSSegmenterData *s;
     JSValue str_val;
     int len, start, segment_len, is_word_like;
@@ -544,7 +544,7 @@ static const JSCFunctionListEntry js_segment_iterator_proto_funcs[] = {
 static JSValue js_segmenter_segment(JSContext *ctx, JSValueConst this_val,
                                      int argc, JSValueConst *argv)
 {
-    JSSegmenterData *s = (JSSegmenterData*)JS_GetOpaque2(ctx, this_val, js_segmenter_class_id);
+    JSSegmenterData *s = (JSSegmenterData*)ctx->GetOpaque2(this_val, js_segmenter_class_id);
     JSValue str_val, obj = JS_UNDEFINED, proto;
     JSSegmentsData *seg;
 
@@ -565,7 +565,7 @@ static JSValue js_segmenter_segment(JSContext *ctx, JSValueConst this_val,
     seg->segmenter = ctx->DupValue(this_val);
     seg->string = str_val;
 
-    proto = JS_GetClassProto(ctx, js_segments_class_id);
+    proto = ctx->GetClassProto(js_segments_class_id);
     obj = ctx->NewObjectProtoClass(proto, js_segments_class_id);
     ctx->FreeValue(proto);
     if (JS_IsException(obj))
@@ -584,7 +584,7 @@ static JSValue js_segmenter_resolvedOptions(JSContext *ctx, JSValueConst this_va
                                              int argc, JSValueConst *argv)
 {
     JSValue obj;
-    JSSegmenterData *s = (JSSegmenterData*)JS_GetOpaque2(ctx, this_val, js_segmenter_class_id);
+    JSSegmenterData *s = (JSSegmenterData*)ctx->GetOpaque2(this_val, js_segmenter_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -620,13 +620,13 @@ int js_add_segmenter(JSContext *ctx, JSValue intl_obj)
 {
     JSValue segments_proto, segiter_proto;
 
-    JS_NewClassID(&js_segmenter_class_id, JS_GetRuntimePal(JS_GetRuntime(ctx)));
-    JS_NewClassID(&js_segments_class_id, JS_GetRuntimePal(JS_GetRuntime(ctx)));
-    JS_NewClassID(&js_segment_iterator_class_id, JS_GetRuntimePal(JS_GetRuntime(ctx)));
+    JS_NewClassID(&js_segmenter_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
+    JS_NewClassID(&js_segments_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
+    JS_NewClassID(&js_segment_iterator_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
 
-    JS_NewClass(JS_GetRuntime(ctx), js_segmenter_class_id, &js_segmenter_class);
-    JS_NewClass(JS_GetRuntime(ctx), js_segments_class_id, &js_segments_class);
-    JS_NewClass(JS_GetRuntime(ctx), js_segment_iterator_class_id, &js_segment_iterator_class);
+    JS_NewClass(ctx->GetRuntime(), js_segmenter_class_id, &js_segmenter_class);
+    JS_NewClass(ctx->GetRuntime(), js_segments_class_id, &js_segments_class);
+    JS_NewClass(ctx->GetRuntime(), js_segment_iterator_class_id, &js_segment_iterator_class);
 
     /* Segments prototype */
     segments_proto = ctx->NewObject();
@@ -634,7 +634,7 @@ int js_add_segmenter(JSContext *ctx, JSValue intl_obj)
         return -1;
     ctx->SetPropertyFunctionList(segments_proto, js_segments_proto_funcs,
                                countof(js_segments_proto_funcs));
-    JS_SetClassProto(ctx, js_segments_class_id, segments_proto);
+    ctx->SetClassProto(js_segments_class_id, segments_proto);
 
     /* SegmentIterator prototype */
     segiter_proto = ctx->NewObject();
@@ -644,7 +644,7 @@ int js_add_segmenter(JSContext *ctx, JSValue intl_obj)
     }
     ctx->SetPropertyFunctionList(segiter_proto, js_segment_iterator_proto_funcs,
                                countof(js_segment_iterator_proto_funcs));
-    JS_SetClassProto(ctx, js_segment_iterator_class_id, segiter_proto);
+    ctx->SetClassProto(js_segment_iterator_class_id, segiter_proto);
 
     if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
                                                 -1,

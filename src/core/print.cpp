@@ -779,8 +779,8 @@ void JS_PrintValueRT(JSRuntime *rt, JSPrintValueWrite *write_func, void *write_o
     JS_PrintValueInternal(rt, NULL, write_func, write_opaque, val, options);
 }
 
-void JS_PrintValue(JSContext *ctx, JSPrintValueWrite *write_func, void *write_opaque,
-                   JSValueConst val, const JSPrintValueOptions *options)
+void JSContext::PrintValue(JSPrintValueWrite *write_func, void *write_opaque, JSValueConst val, const JSPrintValueOptions *options)
 {
+    JSContext *ctx = this;
     JS_PrintValueInternal(ctx->rt, ctx, write_func, write_opaque, val, options);
 }

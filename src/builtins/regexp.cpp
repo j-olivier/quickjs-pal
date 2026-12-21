@@ -224,7 +224,7 @@ static JSValue js_regexp_constructor(JSContext *ctx, JSValueConst new_target,
         pattern = ctx->DupValue(JS_MKPTR(JS_TAG_STRING, re->pattern));
         if (JS_IsUndefined(flags1)) {
             bc = ctx->DupValue(JS_MKPTR(JS_TAG_STRING, re->bytecode));
-            obj = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_REGEXP);
+            obj = ctx->CreateFromConstructor(new_target, JS_CLASS_REGEXP);
             if (JS_IsException(obj))
                 goto fail;
             goto no_compilation;
@@ -257,7 +257,7 @@ static JSValue js_regexp_constructor(JSContext *ctx, JSValueConst new_target,
                 goto fail;
         }
     }
-    obj = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_REGEXP);
+    obj = ctx->CreateFromConstructor(new_target, JS_CLASS_REGEXP);
     if (JS_IsException(obj))
         goto fail;
     bc = js_compile_regexp(ctx, pattern, flags);
@@ -1059,7 +1059,7 @@ static JSValue js_regexp_string_iterator_next(JSContext *ctx,
     JSValue matchStr = JS_UNDEFINED, match = JS_UNDEFINED;
     JSString *sp;
 
-    it = (JSRegExpStringIteratorData *)JS_GetOpaque2(ctx, this_val, JS_CLASS_REGEXP_STRING_ITERATOR);
+    it = (JSRegExpStringIteratorData *)ctx->GetOpaque2(this_val, JS_CLASS_REGEXP_STRING_ITERATOR);
     if (!it)
         goto exception;
     if (it->done) {

@@ -266,7 +266,7 @@ static JSValue js_durationformat_constructor(JSContext *ctx,
     s->numberingSystem = NS_LATN;
     s->style = DF_STYLE_SHORT;
 
-    obj = JS_CreateFromConstructor(ctx, new_target, js_durationformat_class_id);
+    obj = ctx->CreateFromConstructor(new_target, js_durationformat_class_id);
     if (JS_IsException(obj))
         goto fail;
 
@@ -695,7 +695,7 @@ static JSValue df_nf_format(JSContext *ctx, const char *locale,
 {
     JSValue ctor, argv[2], nf, method, ret;
 
-    ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_NUMBERFORMAT);
+    ctor = ctx->GetContextValue(JS_INTL_CTOR_NUMBERFORMAT);
     if (JS_IsUndefined(ctor))
         return ctx->ThrowTypeError("NumberFormat not available");
 
@@ -735,7 +735,7 @@ static JSValue df_nf_formatToParts(JSContext *ctx, const char *locale,
     int32_t len;
     int i;
 
-    ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_NUMBERFORMAT);
+    ctor = ctx->GetContextValue(JS_INTL_CTOR_NUMBERFORMAT);
     if (JS_IsUndefined(ctor))
         return ctx->ThrowTypeError("NumberFormat not available");
 
@@ -797,7 +797,7 @@ static JSValue df_lf_format(JSContext *ctx, const char *locale,
 {
     JSValue ctor, argv[2], lf, method, ret, options;
 
-    ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_LISTFORMAT);
+    ctor = ctx->GetContextValue(JS_INTL_CTOR_LISTFORMAT);
     if (JS_IsUndefined(ctor))
         return ctx->ThrowTypeError("ListFormat not available");
 
@@ -848,7 +848,7 @@ static JSValue df_lf_formatToParts(JSContext *ctx, const char *locale,
 {
     JSValue ctor, argv[2], lf, method, ret, options;
 
-    ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_LISTFORMAT);
+    ctor = ctx->GetContextValue(JS_INTL_CTOR_LISTFORMAT);
     if (JS_IsUndefined(ctor))
         return ctx->ThrowTypeError("ListFormat not available");
 
@@ -1190,7 +1190,7 @@ fail:
 static JSValue js_durationformat_format(JSContext *ctx, JSValueConst this_val,
                                          int argc, JSValueConst *argv)
 {
-    JSDurationFormatData *s = (JSDurationFormatData*)JS_GetOpaque2(ctx, this_val, js_durationformat_class_id);
+    JSDurationFormatData *s = (JSDurationFormatData*)ctx->GetOpaque2(this_val, js_durationformat_class_id);
     JSDurationData d = {0};
     JSValue strings = JS_UNDEFINED;
     JSValue parts = JS_UNDEFINED;
@@ -1247,7 +1247,7 @@ fail:
 static JSValue js_durationformat_formatToParts(JSContext *ctx, JSValueConst this_val,
                                                 int argc, JSValueConst *argv)
 {
-    JSDurationFormatData *s = (JSDurationFormatData*)JS_GetOpaque2(ctx, this_val, js_durationformat_class_id);
+    JSDurationFormatData *s = (JSDurationFormatData*)ctx->GetOpaque2(this_val, js_durationformat_class_id);
     JSDurationData d = {0};
     JSValue strings = JS_UNDEFINED;
     JSValue parts = JS_UNDEFINED;
@@ -1381,7 +1381,7 @@ static JSValue js_durationformat_resolvedOptions(JSContext *ctx, JSValueConst th
                                                   int argc, JSValueConst *argv)
 {
     JSValue obj;
-    JSDurationFormatData *s = (JSDurationFormatData*)JS_GetOpaque2(ctx, this_val, js_durationformat_class_id);
+    JSDurationFormatData *s = (JSDurationFormatData*)ctx->GetOpaque2(this_val, js_durationformat_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -1438,8 +1438,8 @@ static const JSCFunctionListEntry js_durationformat_static_funcs[] = {
 
 int js_add_durationformat(JSContext *ctx, JSValue intl_obj)
 {
-    JS_NewClassID(&js_durationformat_class_id, JS_GetRuntimePal(JS_GetRuntime(ctx)));
-    JS_NewClass(JS_GetRuntime(ctx), js_durationformat_class_id, &js_durationformat_class);
+    JS_NewClassID(&js_durationformat_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
+    JS_NewClass(ctx->GetRuntime(), js_durationformat_class_id, &js_durationformat_class);
 
     if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
                                                 JS_INTL_CTOR_DURATIONFORMAT,

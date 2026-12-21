@@ -2196,7 +2196,7 @@ static JSValue js_datetimeformat_unwrap(JSContext *ctx, JSValueConst this_val)
         return ctx->DupValue(this_val);
 
     /* No internal slot; check if it's an instance of DateTimeFormat */
-    ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_DATETIMEFORMAT);
+    ctor = ctx->GetContextValue(JS_INTL_CTOR_DATETIMEFORMAT);
     is_instance = ctx->OrdinaryIsInstanceOf(this_val, ctor);
     ctx->FreeValue(ctor);
     if (is_instance < 0)
@@ -2205,7 +2205,7 @@ static JSValue js_datetimeformat_unwrap(JSContext *ctx, JSValueConst this_val)
         return ctx->ThrowTypeError("DateTimeFormat object expected");
 
     /* Return the fallback symbol value */
-    sym = JS_GetContextValue(ctx, JS_INTL_FALLBACK_SYMBOL);
+    sym = ctx->GetContextValue(JS_INTL_FALLBACK_SYMBOL);
     if (JS_IsException(sym))
         return sym;
     {
@@ -2771,14 +2771,14 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
         }
     }
 
-    obj = JS_CreateFromConstructor(ctx, new_target, js_datetimeformat_class_id);
+    obj = ctx->CreateFromConstructor(new_target, js_datetimeformat_class_id);
     if (JS_IsException(obj))
         goto fail;
     JS_SetOpaque(obj, s);
 
     if (!is_new) {
         /* ChainDateTimeFormat: if this is a DateTimeFormat instance, define fallback symbol */
-        JSValue ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_DATETIMEFORMAT);
+        JSValue ctor = ctx->GetContextValue(JS_INTL_CTOR_DATETIMEFORMAT);
         int is_instance = ctx->OrdinaryIsInstanceOf(this_val, ctor);
         ctx->FreeValue(ctor);
         if (is_instance < 0) {
@@ -2786,7 +2786,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
             return JS_EXCEPTION;
         }
         if (is_instance) {
-            JSValue sym = JS_GetContextValue(ctx, JS_INTL_FALLBACK_SYMBOL);
+            JSValue sym = ctx->GetContextValue(JS_INTL_FALLBACK_SYMBOL);
             if (JS_IsException(sym)) {
                 ctx->FreeValue(obj);
                 return JS_EXCEPTION;
@@ -2825,7 +2825,7 @@ static double time_clip(double x)
 static int64_t datetime_now(JSContext *ctx)
 {
     JSPalTime tv;
-    jspal_get_time(JS_GetRuntimePal(JS_GetRuntime(ctx)), &tv);
+    jspal_get_time(JS_GetRuntimePal(ctx->GetRuntime()), &tv);
     return tv.tv_sec * 1000 + (tv.tv_usec / 1000);
 }
 
@@ -2980,7 +2980,7 @@ static JSValue js_datetimeformat_get_format(JSContext *ctx, JSValueConst this_va
     JSValue unwrapped = js_datetimeformat_unwrap(ctx, this_val);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    JSDateTimeFormatData *s = (JSDateTimeFormatData*)JS_GetOpaque2(ctx, unwrapped, js_datetimeformat_class_id);
+    JSDateTimeFormatData *s = (JSDateTimeFormatData*)ctx->GetOpaque2(unwrapped, js_datetimeformat_class_id);
     if (!s) {
         ctx->FreeValue(unwrapped);
         return JS_EXCEPTION;
@@ -2999,7 +2999,7 @@ static JSValue js_datetimeformat_formatToParts(JSContext *ctx, JSValueConst this
     JSValue unwrapped = js_datetimeformat_unwrap(ctx, this_val);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    JSDateTimeFormatData *s = (JSDateTimeFormatData*)JS_GetOpaque2(ctx, unwrapped, js_datetimeformat_class_id);
+    JSDateTimeFormatData *s = (JSDateTimeFormatData*)ctx->GetOpaque2(unwrapped, js_datetimeformat_class_id);
     double d;
     int is_plain = 0;
     if (!s) {
@@ -3101,7 +3101,7 @@ static JSValue js_datetimeformat_formatRange(JSContext *ctx, JSValueConst this_v
     JSValue unwrapped = js_datetimeformat_unwrap(ctx, this_val);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    JSDateTimeFormatData *s = (JSDateTimeFormatData*)JS_GetOpaque2(ctx, unwrapped, js_datetimeformat_class_id);
+    JSDateTimeFormatData *s = (JSDateTimeFormatData*)ctx->GetOpaque2(unwrapped, js_datetimeformat_class_id);
     JSDateTimeFormatData *s_use = s;
     JSDateTimeFormatData s_copy;
     JSValue start, end, ret;
@@ -3386,7 +3386,7 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
     JSValue unwrapped = js_datetimeformat_unwrap(ctx, this_val);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    JSDateTimeFormatData *s = (JSDateTimeFormatData*)JS_GetOpaque2(ctx, unwrapped, js_datetimeformat_class_id);
+    JSDateTimeFormatData *s = (JSDateTimeFormatData*)ctx->GetOpaque2(unwrapped, js_datetimeformat_class_id);
     JSDateTimeFormatData *s_use = s;
     JSDateTimeFormatData s_copy;
     JSValue start_arr, end_arr, ret = JS_UNDEFINED;
@@ -3801,7 +3801,7 @@ static JSValue js_datetimeformat_resolvedOptions(JSContext *ctx, JSValueConst th
     JSValue unwrapped = js_datetimeformat_unwrap(ctx, this_val);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    JSDateTimeFormatData *s = (JSDateTimeFormatData*)JS_GetOpaque2(ctx, unwrapped, js_datetimeformat_class_id);
+    JSDateTimeFormatData *s = (JSDateTimeFormatData*)ctx->GetOpaque2(unwrapped, js_datetimeformat_class_id);
     if (!s) {
         ctx->FreeValue(unwrapped);
         return JS_EXCEPTION;
@@ -3899,8 +3899,8 @@ static const JSCFunctionListEntry js_datetimeformat_static_funcs[] = {
 
 int js_add_datetimeformat(JSContext *ctx, JSValue intl_obj)
 {
-    JS_NewClassID(&js_datetimeformat_class_id, JS_GetRuntimePal(JS_GetRuntime(ctx)));
-    JS_NewClass(JS_GetRuntime(ctx), js_datetimeformat_class_id, &js_datetimeformat_class);
+    JS_NewClassID(&js_datetimeformat_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
+    JS_NewClass(ctx->GetRuntime(), js_datetimeformat_class_id, &js_datetimeformat_class);
 
     JSCFunctionType ft = { .constructor_or_func_flags = js_datetimeformat_constructor };
 
@@ -3921,7 +3921,7 @@ JSValue js_datetimeformat_format_date(JSContext *ctx, JSValueConst date_val,
 {
     JSValue ctor, obj, func, ret;
 
-    ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_DATETIMEFORMAT);
+    ctor = ctx->GetContextValue(JS_INTL_CTOR_DATETIMEFORMAT);
     if (JS_IsUndefined(ctor))
         return ctx->ThrowTypeError("DateTimeFormat not available");
 

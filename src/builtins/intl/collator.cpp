@@ -404,7 +404,7 @@ static JSValue js_collator_constructor(JSContext *ctx,
         }
     }
 
-    obj = JS_CreateFromConstructor(ctx, new_target, js_collator_class_id);
+    obj = ctx->CreateFromConstructor(new_target, js_collator_class_id);
     if (JS_IsException(obj))
         goto fail;
     JS_SetOpaque(obj, s);
@@ -494,7 +494,7 @@ static uint32_t *transform_string(JSContext *ctx, JSCollatorData *s,
         turkish = 1;
 
     nfd_len = unicode_normalize(&nfd, src, src_len, UNICODE_NFD,
-                                JS_GetRuntime(ctx), (DynBufReallocFunc *)js_realloc_rt);
+                                ctx->GetRuntime(), (DynBufReallocFunc *)js_realloc_rt);
     if (nfd_len < 0) return NULL;
 
     result_cap = nfd_len * 4 + 4;
@@ -647,7 +647,7 @@ static int js_string_normalize1(JSContext *ctx, uint32_t **pout_buf,
     if (buf_len < 0)
         return -1;
     out_len = unicode_normalize(&out_buf, buf, buf_len, (UnicodeNormalizationEnum)n_type,
-                                JS_GetRuntime(ctx), (DynBufReallocFunc *)js_realloc_rt);
+                                ctx->GetRuntime(), (DynBufReallocFunc *)js_realloc_rt);
     js_free(ctx, buf);
     if (out_len < 0)
         return -1;
@@ -666,7 +666,7 @@ static JSValue js_collator_bound_compare(JSContext *ctx, JSValueConst this_val,
     int a_key_len = 0, b_key_len = 0;
     uint32_t *a_key2 = NULL, *b_key2 = NULL;
     int a_key2_len = 0, b_key2_len = 0;
-    JSCollatorData *s = (JSCollatorData*)JS_GetOpaque2(ctx, func_data[0], js_collator_class_id);
+    JSCollatorData *s = (JSCollatorData*)ctx->GetOpaque2(func_data[0], js_collator_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -749,7 +749,7 @@ static JSValue js_collator_bound_compare(JSContext *ctx, JSValueConst this_val,
 /* getter for Intl.Collator.prototype.compare */
 static JSValue js_collator_get_compare(JSContext *ctx, JSValueConst this_val)
 {
-    JSCollatorData *s = (JSCollatorData*)JS_GetOpaque2(ctx, this_val, js_collator_class_id);
+    JSCollatorData *s = (JSCollatorData*)ctx->GetOpaque2(this_val, js_collator_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -762,7 +762,7 @@ static JSValue js_collator_resolvedOptions(JSContext *ctx, JSValueConst this_val
                                             int argc, JSValueConst *argv)
 {
     JSValue obj;
-    JSCollatorData *s = (JSCollatorData*)JS_GetOpaque2(ctx, this_val, js_collator_class_id);
+    JSCollatorData *s = (JSCollatorData*)ctx->GetOpaque2(this_val, js_collator_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -807,8 +807,8 @@ static const JSCFunctionListEntry js_collator_static_funcs[] = {
 
 int js_add_collator(JSContext *ctx, JSValue intl_obj)
 {
-    JS_NewClassID(&js_collator_class_id, JS_GetRuntimePal(JS_GetRuntime(ctx)));
-    JS_NewClass(JS_GetRuntime(ctx), js_collator_class_id, &js_collator_class);
+    JS_NewClassID(&js_collator_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
+    JS_NewClass(ctx->GetRuntime(), js_collator_class_id, &js_collator_class);
 
     JSCFunctionType ft = { .constructor_or_func_flags = js_collator_constructor };
     

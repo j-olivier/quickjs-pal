@@ -557,7 +557,7 @@ static void js_print_value_write(void *opaque, const char *buf, size_t len)
 static JSValue js_print(JSContext *ctx, JSValueConst this_val,
                         int argc, JSValueConst *argv)
 {
-    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(ctx->GetRuntime());
     int i;
     JSValueConst v;
     
@@ -582,7 +582,7 @@ static JSValue js_print(JSContext *ctx, JSValueConst this_val,
             ctx->FreeCString(str);
         } else {
             if (outfile) {
-                JS_PrintValue(ctx, js_print_value_write, outfile, v, NULL);
+                ctx->PrintValue(js_print_value_write, outfile, v, NULL);
             }
         }
     }
@@ -632,7 +632,7 @@ static void test262_dump_error(JSContext *ctx)
 
     exception_val = ctx->GetException();
     if (ctx->IsError(exception_val)) {
-        JS_PrintValue(ctx, js_print_value_write, stderr, exception_val, NULL);
+        ctx->PrintValue(js_print_value_write, stderr, exception_val, NULL);
         fputc('\n', stderr);
     } else {
         js_dump_obj(ctx, stderr, exception_val);
@@ -666,7 +666,7 @@ static void *agent_start(void *arg)
         JS_FreeRuntime(rt);
         fatal(1, "JS_NewContext failure");
     }
-    JS_SetContextOpaque(ctx, agent);
+    ctx->SetContextOpaque(agent);
     JS_SetRuntimeInfo(rt, "agent");
     JS_SetCanBlock(rt, TRUE);
 
@@ -680,12 +680,12 @@ static void *agent_start(void *arg)
     ctx->FreeValue(ret_val);
 
     for(;;) {
-        ret = JS_ExecutePendingJob(JS_GetRuntime(ctx), NULL);
+        ret = JS_ExecutePendingJob(ctx->GetRuntime(), NULL);
         if (ret < 0) {
             test262_dump_error(ctx);
             break;
         }
-        delay = JS_AtomicsPollWaiters(ctx);
+        delay = ctx->AtomicsPollWaiters();
         if (ret == 0) {
             if (JS_IsUndefined(agent->broadcast_func)) {
                 if (delay >= 0) {
@@ -732,12 +732,12 @@ static void *agent_start(void *arg)
 static JSValue js_agent_start(JSContext *ctx, JSValue this_val,
                               int argc, JSValue *argv)
 {
-    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(ctx->GetRuntime());
     const char *script;
     Test262Agent *agent;
     pthread_attr_t attr;
 
-    if (JS_GetContextOpaque(ctx) != NULL)
+    if (ctx->GetContextOpaque() != NULL)
         return ctx->ThrowTypeError("cannot be called inside an agent");
 
     script = ctx->ToCString(argv[0]);
@@ -762,7 +762,7 @@ static JSValue js_agent_start(JSContext *ctx, JSValue this_val,
 
 static void js_agent_free(JSContext *ctx)
 {
-    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(ctx->GetRuntime());
     struct list_head *el, *el1;
     Test262Agent *agent;
     AgentReport *rep;
@@ -799,7 +799,7 @@ static void js_agent_free(JSContext *ctx)
 static JSValue js_agent_leaving(JSContext *ctx, JSValue this_val,
                                 int argc, JSValue *argv)
 {
-    Test262Agent *agent = (Test262Agent*)JS_GetContextOpaque(ctx);
+    Test262Agent *agent = (Test262Agent*)ctx->GetContextOpaque();
     if (!agent)
         return ctx->ThrowTypeError("must be called inside an agent");
     /* nothing to do */
@@ -821,7 +821,7 @@ static BOOL is_broadcast_pending(ThreadLocalStorage *tls)
 static JSValue js_agent_broadcast(JSContext *ctx, JSValue this_val,
                                   int argc, JSValue *argv)
 {
-    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(ctx->GetRuntime());
     JSValueConst sab = argv[0];
     struct list_head *el;
     Test262Agent *agent;
@@ -829,7 +829,7 @@ static JSValue js_agent_broadcast(JSContext *ctx, JSValue this_val,
     size_t buf_size;
     int32_t val;
 
-    if (JS_GetContextOpaque(ctx) != NULL)
+    if (ctx->GetContextOpaque() != NULL)
         return ctx->ThrowTypeError("cannot be called inside an agent");
 
     buf = ctx->GetArrayBuffer(&buf_size, sab);
@@ -863,7 +863,7 @@ static JSValue js_agent_broadcast(JSContext *ctx, JSValue this_val,
 static JSValue js_agent_receiveBroadcast(JSContext *ctx, JSValue this_val,
                                          int argc, JSValue *argv)
 {
-    Test262Agent *agent = (Test262Agent*)JS_GetContextOpaque(ctx);
+    Test262Agent *agent = (Test262Agent*)ctx->GetContextOpaque();
     if (!agent)
         return ctx->ThrowTypeError("must be called inside an agent");
     if (!JS_IsFunction(ctx, argv[0]))
@@ -922,7 +922,7 @@ static JSValue js_agent_monotonicNow(JSContext *ctx, JSValue this_val,
 static JSValue js_agent_getReport(JSContext *ctx, JSValue this_val,
                                   int argc, JSValue *argv)
 {
-    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(ctx->GetRuntime());
     AgentReport *rep;
     JSValue ret;
 
@@ -947,7 +947,7 @@ static JSValue js_agent_getReport(JSContext *ctx, JSValue this_val,
 static JSValue js_agent_report(JSContext *ctx, JSValue this_val,
                                int argc, JSValue *argv)
 {
-    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(ctx->GetRuntime());
     const char *str;
     AgentReport *rep;
 
@@ -993,7 +993,7 @@ static JSValue js_createRealm(JSContext *ctx, JSValue this_val,
     JSContext *ctx1;
     JSValue ret;
 
-    ctx1 = JS_NewContext(JS_GetRuntime(ctx));
+    ctx1 = JS_NewContext(ctx->GetRuntime());
     if (!ctx1)
         return ctx->ThrowOutOfMemory();
     ret = add_helpers1(ctx1);
@@ -1011,7 +1011,7 @@ static JSValue js_IsHTMLDDA(JSContext *ctx, JSValue this_val,
 static JSValue js_gc(JSContext *ctx, JSValueConst this_val,
                      int argc, JSValueConst *argv)
 {
-    JS_RunGC(JS_GetRuntime(ctx));
+    JS_RunGC(ctx->GetRuntime());
     return JS_UNDEFINED;
 }
 
@@ -1044,7 +1044,7 @@ static JSValue add_helpers1(JSContext *ctx)
                       ctx->NewCFunction(js_createRealm,
                                       "createRealm", 0));
     obj = ctx->NewCFunction(js_IsHTMLDDA, "IsHTMLDDA", 0);
-    JS_SetIsHTMLDDA(ctx, obj);
+    ctx->SetIsHTMLDDA(obj);
     ctx->SetPropertyStr(obj262, "IsHTMLDDA", obj);
     ctx->SetPropertyStr(obj262, "gc",
                       ctx->NewCFunction(js_gc, "gc", 0));
@@ -1540,7 +1540,7 @@ static int eval_buf(JSContext *ctx, const char *buf, size_t buf_len,
                     const char *error_type, FILE *outfile, int eval_flags,
                     int is_async)
 {
-    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(ctx->GetRuntime());
     JSValue res_val, exception_val;
     int ret, error_line, pos, pos_line;
     BOOL is_error, has_error_line, ret_promise;
@@ -1567,12 +1567,12 @@ static int eval_buf(JSContext *ctx, const char *buf, size_t buf_len,
             ctx->FreeValue(res_val);
         }
         for(;;) {
-            ret = JS_ExecutePendingJob(JS_GetRuntime(ctx), NULL);
+            ret = JS_ExecutePendingJob(ctx->GetRuntime(), NULL);
             if (ret < 0) {
                 res_val = JS_EXCEPTION;
                 break;
             } 
-            delay = JS_AtomicsPollWaiters(ctx);
+            delay = ctx->AtomicsPollWaiters();
             if (ret == 0) {
                 if (delay >= 0) {
                     /* don't exit if there are asynchronous waiters left */
@@ -2264,13 +2264,13 @@ int run_test262_harness_test(ThreadLocalStorage *tls,
             ctx->FreeValue(res_val);
         }
         for(;;) {
-            ret = JS_ExecutePendingJob(JS_GetRuntime(ctx), NULL);
+            ret = JS_ExecutePendingJob(ctx->GetRuntime(), NULL);
             if (ret < 0) {
                 test262_dump_error(ctx);
                 ret_code = 1;
                 break;
             }
-            delay = JS_AtomicsPollWaiters(ctx);
+            delay = ctx->AtomicsPollWaiters();
             if (ret == 0 && delay < 0) {
                 break;
             }

@@ -333,12 +333,6 @@ JS_BOOL JS_IsLiveObject(JSRuntime *rt, JSValueConst obj);
 
 JSContext *JS_NewContext(JSRuntime *rt);
 void JS_FreeContext(JSContext *s);
-JSContext *JS_DupContext(JSContext *ctx);
-void *JS_GetContextOpaque(JSContext *ctx);
-void JS_SetContextOpaque(JSContext *ctx, void *opaque);
-JSRuntime *JS_GetRuntime(JSContext *ctx);
-void JS_SetClassProto(JSContext *ctx, JSClassID class_id, JSValue obj);
-JSValue JS_GetClassProto(JSContext *ctx, JSClassID class_id);
 
 enum {
     JS_INTL_CTOR_NUMBERFORMAT = 0,
@@ -351,8 +345,6 @@ enum {
     JS_CONTEXT_VALUE_COUNT,
 };
 
-void JS_SetContextValue(JSContext *ctx, int idx, JSValue val);
-JSValue JS_GetContextValue(JSContext *ctx, int idx);
 
 /* the following functions are used to select the intrinsic object to
    save memory */
@@ -593,15 +585,11 @@ static inline JSValue JS_DupValueRT(JSRuntime *rt, JSValueConst v)
 
 
 
-JSValue JS_CreateFromConstructor(JSContext *ctx, JSValueConst ctor, 
-                                 int class_id);
 
 JS_BOOL JS_IsFunction(JSContext* ctx, JSValueConst val);
 JS_BOOL JS_IsConstructor(JSContext* ctx, JSValueConst val);
-JS_BOOL JS_SetConstructorBit(JSContext *ctx, JSValueConst func_obj, JS_BOOL val);
 
 
-int JS_ThisDateValue(JSContext *ctx, double *valp, JSValueConst this_val);
 
 
 
@@ -620,7 +608,6 @@ JS_BOOL JS_DetectModule(const char *input, size_t input_len);
 JSValue JS_GetGlobalObject(JSContext *ctx);
 void JS_SetOpaque(JSValue obj, void *opaque);
 void *JS_GetOpaque(JSValueConst obj, JSClassID class_id);
-void *JS_GetOpaque2(JSContext *ctx, JSValueConst obj, JSClassID class_id);
 void *JS_GetAnyOpaque(JSValueConst obj, JSClassID *class_id);
 
 /* 'buf' must be zero terminated i.e. buf[buf_len] = '\0'. */
@@ -658,7 +645,6 @@ typedef struct {
 } JSSharedArrayBufferFunctions;
 void JS_SetSharedArrayBufferFunctions(JSRuntime *rt,
                                       const JSSharedArrayBufferFunctions *sf);
-int64_t JS_AtomicsPollWaiters(JSContext *ctx);
 typedef void JS_AtomicsAsyncWaker(JSRuntime *rt, void *opaque);
 void JS_AtomicsSetAsyncWaker(JSRuntime *rt, JS_AtomicsAsyncWaker *cb, void *opaque);
                              
@@ -687,7 +673,6 @@ void JS_SetStripInfo(JSRuntime *rt, int flags);
 int JS_GetStripInfo(JSRuntime *rt);
 
 /* set the [IsHTMLDDA] internal slot */
-void JS_SetIsHTMLDDA(JSContext *ctx, JSValueConst obj);
 
 typedef struct JSModuleDef JSModuleDef;
 
@@ -857,11 +842,6 @@ typedef struct JSCFunctionListEntry {
 
 /* iterator helpers */
 
-JSValue JS_GetIterator(JSContext *ctx, JSValueConst obj, JS_BOOL is_async);
-JSValue JS_IteratorNext(JSContext *ctx, JSValueConst enum_obj,
-                        JSValueConst method, JS_BOOL *pdone);
-int JS_IteratorClose(JSContext *ctx, JSValueConst enum_obj,
-                     JS_BOOL is_exception_pending);
 
 #ifdef CONFIG_TEMPORAL_INTL
 /*
@@ -895,7 +875,6 @@ typedef struct JSLocaleCallbacks {
     int (*get_string_locale_lang)(JSContext *ctx, int argc, JSValueConst *argv);
 } JSLocaleCallbacks;
 
-void JS_SetLocaleCallbacks(JSContext *ctx, const JSLocaleCallbacks *callbacks);
 
 /* debug value output */
 
@@ -914,8 +893,6 @@ typedef void JSPrintValueWrite(void *opaque, const char *buf, size_t len);
 void JS_PrintValueSetDefaultOptions(JSPrintValueOptions *options);
 void JS_PrintValueRT(JSRuntime *rt, JSPrintValueWrite *write_func, void *write_opaque,
                      JSValueConst val, const JSPrintValueOptions *options);
-void JS_PrintValue(JSContext *ctx, JSPrintValueWrite *write_func, void *write_opaque,
-                   JSValueConst val, const JSPrintValueOptions *options);
 
 #undef js_unlikely
 #undef js_force_inline

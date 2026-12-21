@@ -113,7 +113,7 @@ static JSValue js_listformat_constructor(JSContext *ctx,
         ctx->FreeValue(options);
     }
 
-    obj = JS_CreateFromConstructor(ctx, new_target, js_listformat_class_id);
+    obj = ctx->CreateFromConstructor(new_target, js_listformat_class_id);
     if (JS_IsException(obj))
         goto fail;
     JS_SetOpaque(obj, s);
@@ -164,7 +164,7 @@ static int string_list_from_iterable(JSContext *ctx, StringList *list, JSValueCo
     if (JS_IsUndefined(iterable))
         return 0;
 
-    iter = JS_GetIterator(ctx, iterable, FALSE);
+    iter = ctx->GetIterator(iterable, FALSE);
     if (JS_IsException(iter))
         goto exception;
     next_method = ctx->GetPropertyStr(iter, "next");
@@ -172,7 +172,7 @@ static int string_list_from_iterable(JSContext *ctx, StringList *list, JSValueCo
         goto exception;
 
     for (;;) {
-        v = JS_IteratorNext(ctx, iter, next_method, &done);
+        v = ctx->IteratorNext(iter, next_method, &done);
         if (JS_IsException(v))
             goto exception;
         if (done) {
@@ -214,7 +214,7 @@ static int string_list_from_iterable(JSContext *ctx, StringList *list, JSValueCo
     ctx->FreeValue(iter);
     return ret;
  exception_close:
-    JS_IteratorClose(ctx, iter, TRUE);
+    ctx->IteratorClose(iter, TRUE);
  exception:
     free_string_list(ctx, list);
     ret = -1;
@@ -439,7 +439,7 @@ static JSValue js_listformat_format_to_parts(JSContext *ctx, JSListFormatData *s
 static JSValue js_listformat_format(JSContext *ctx, JSValueConst this_val,
                                      int argc, JSValueConst *argv)
 {
-    JSListFormatData *s = (JSListFormatData*)JS_GetOpaque2(ctx, this_val, js_listformat_class_id);
+    JSListFormatData *s = (JSListFormatData*)ctx->GetOpaque2(this_val, js_listformat_class_id);
     JSValue ret = JS_UNDEFINED;
     StringList list;
     DynBuf db;
@@ -470,7 +470,7 @@ static JSValue js_listformat_format(JSContext *ctx, JSValueConst this_val,
 static JSValue js_listformat_formatToParts(JSContext *ctx, JSValueConst this_val,
                                             int argc, JSValueConst *argv)
 {
-    JSListFormatData *s = (JSListFormatData*)JS_GetOpaque2(ctx, this_val, js_listformat_class_id);
+    JSListFormatData *s = (JSListFormatData*)ctx->GetOpaque2(this_val, js_listformat_class_id);
     JSValue ret = JS_UNDEFINED;
     StringList list;
 
@@ -490,7 +490,7 @@ static JSValue js_listformat_resolvedOptions(JSContext *ctx, JSValueConst this_v
                                               int argc, JSValueConst *argv)
 {
     JSValue obj;
-    JSListFormatData *s = (JSListFormatData*)JS_GetOpaque2(ctx, this_val, js_listformat_class_id);
+    JSListFormatData *s = (JSListFormatData*)ctx->GetOpaque2(this_val, js_listformat_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -527,8 +527,8 @@ static const JSCFunctionListEntry js_listformat_static_funcs[] = {
 
 int js_add_listformat(JSContext *ctx, JSValue intl_obj)
 {
-    JS_NewClassID(&js_listformat_class_id, JS_GetRuntimePal(JS_GetRuntime(ctx)));
-    JS_NewClass(JS_GetRuntime(ctx), js_listformat_class_id, &js_listformat_class);
+    JS_NewClassID(&js_listformat_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
+    JS_NewClass(ctx->GetRuntime(), js_listformat_class_id, &js_listformat_class);
 
     if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
                                                 JS_INTL_CTOR_LISTFORMAT,

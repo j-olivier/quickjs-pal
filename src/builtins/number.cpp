@@ -40,7 +40,7 @@ JSValue js_number_constructor(JSContext *ctx, JSValueConst new_target,
         }
     }
     if (!JS_IsUndefined(new_target)) {
-        obj = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_NUMBER);
+        obj = ctx->CreateFromConstructor(new_target, JS_CLASS_NUMBER);
         if (!JS_IsException(obj))
             JS_SetObjectData(ctx, obj, val);
         return obj;
@@ -331,7 +331,7 @@ JSValue js_boolean_constructor(JSContext *ctx, JSValueConst new_target,
     JSValue val, obj;
     val = ctx->NewBool(ctx->ToBool(argv[0]));
     if (!JS_IsUndefined(new_target)) {
-        obj = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_BOOLEAN);
+        obj = ctx->CreateFromConstructor(new_target, JS_CLASS_BOOLEAN);
         if (!JS_IsException(obj))
             JS_SetObjectData(ctx, obj, val);
         return obj;

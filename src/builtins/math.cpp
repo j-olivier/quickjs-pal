@@ -413,7 +413,7 @@ static JSValue js_math_sumPrecise(JSContext *ctx, JSValueConst this_val,
     double d;
     SumPreciseState s_s, *s = &s_s;
 
-    iter = JS_GetIterator(ctx, argv[0], FALSE);
+    iter = ctx->GetIterator(argv[0], FALSE);
     if (JS_IsException(iter))
         return JS_EXCEPTION;
     ret = JS_EXCEPTION;
@@ -422,7 +422,7 @@ static JSValue js_math_sumPrecise(JSContext *ctx, JSValueConst this_val,
         goto fail;
     sum_precise_init(s);
     for (;;) {
-        item = JS_IteratorNext(ctx, iter, next, &done);
+        item = ctx->IteratorNext(iter, next, &done);
         if (JS_IsException(item))
             goto fail;
         if (done)
@@ -435,7 +435,7 @@ static JSValue js_math_sumPrecise(JSContext *ctx, JSValueConst this_val,
         } else {
             ctx->FreeValue(item);
             ctx->ThrowTypeError("not a number");
-            JS_IteratorClose(ctx, iter, TRUE);
+            ctx->IteratorClose(iter, TRUE);
             goto fail;
         }
         sum_precise_add(s, d);

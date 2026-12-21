@@ -25,8 +25,9 @@ static int64_t floor_div(int64_t a, int64_t b) {
 static JSValue js_Date_parse(JSContext *ctx, JSValueConst this_val,
                              int argc, JSValueConst *argv);
 
-__exception int JS_ThisDateValue(JSContext *ctx, double *valp, JSValueConst this_val)
+__exception int JSContext::ThisDateValue(double *valp, JSValueConst this_val)
 {
+    JSContext *ctx = this;
     if (this_val.tag() == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(this_val);
         if (p->class_id == JS_CLASS_DATE && JS_IsNumber(p->u.object_data))
@@ -91,7 +92,7 @@ static __exception int get_date_fields(JSContext *ctx, JSValueConst obj,
     double dval;
     int64_t d, days, wd, y, i, md, h, m, s, ms, tz = 0;
 
-    if (JS_ThisDateValue(ctx, &dval, obj))
+    if (ctx->ThisDateValue(&dval, obj))
         return -1;
 
     if (isnan(dval)) {
@@ -461,7 +462,7 @@ has_val:
     args[2] = ctx->NewFloat64(val);
     rv = js___date_create(ctx, JS_UNDEFINED, 3, args);
 #else
-    rv = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_DATE);
+    rv = ctx->CreateFromConstructor(new_target, JS_CLASS_DATE);
     if (!JS_IsException(rv))
         JS_SetObjectData(ctx, rv, ctx->NewFloat64(val));
 #endif
@@ -1003,7 +1004,7 @@ static JSValue js_date_getTimezoneOffset(JSContext *ctx, JSValueConst this_val,
     // getTimezoneOffset()
     double v;
 
-    if (JS_ThisDateValue(ctx, &v, this_val))
+    if (ctx->ThisDateValue(&v, this_val))
         return JS_EXCEPTION;
     if (isnan(v))
         return JS_NAN;
@@ -1018,7 +1019,7 @@ static JSValue js_date_getTime(JSContext *ctx, JSValueConst this_val,
     // getTime()
     double v;
 
-    if (JS_ThisDateValue(ctx, &v, this_val))
+    if (ctx->ThisDateValue(&v, this_val))
         return JS_EXCEPTION;
     return ctx->NewFloat64(v);
 }
@@ -1029,7 +1030,7 @@ static JSValue js_date_setTime(JSContext *ctx, JSValueConst this_val,
     // setTime(v)
     double v;
 
-    if (JS_ThisDateValue(ctx, &v, this_val) || ctx->ToFloat64(&v, argv[0]))
+    if (ctx->ThisDateValue(&v, this_val) || ctx->ToFloat64(&v, argv[0]))
         return JS_EXCEPTION;
     return JS_SetThisDateValue(ctx, this_val, time_clip(v));
 }
@@ -1041,7 +1042,7 @@ static JSValue js_date_setYear(JSContext *ctx, JSValueConst this_val,
     double y;
     JSValueConst args[1];
 
-    if (JS_ThisDateValue(ctx, &y, this_val) || ctx->ToFloat64(&y, argv[0]))
+    if (ctx->ThisDateValue(&y, this_val) || ctx->ToFloat64(&y, argv[0]))
         return JS_EXCEPTION;
     y = +y;
     if (isfinite(y)) {
@@ -1150,7 +1151,7 @@ static const JSCFunctionListEntry js_date_proto_funcs[] = {
 JSValue JSContext::NewDate(double epoch_ms)
 {
     JSContext *ctx = this;
-    JSValue obj = JS_CreateFromConstructor(ctx, JS_UNDEFINED, JS_CLASS_DATE);
+    JSValue obj = ctx->CreateFromConstructor(JS_UNDEFINED, JS_CLASS_DATE);
     if (JS_IsException(obj))
         return JS_EXCEPTION;
     JS_SetObjectData(ctx, obj, __JS_NewFloat64(ctx, time_clip(epoch_ms)));

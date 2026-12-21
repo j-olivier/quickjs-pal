@@ -96,7 +96,7 @@ static JSValue js_map_constructor(JSContext *ctx, JSValueConst new_target,
 
     is_set = magic & MAGIC_SET;
     is_weak = ((magic & MAGIC_WEAK) != 0);
-    obj = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_MAP + magic);
+    obj = ctx->CreateFromConstructor(new_target, JS_CLASS_MAP + magic);
     if (JS_IsException(obj))
         return JS_EXCEPTION;
     s = (JSMapState *)ctx->Mallocz(sizeof(*s));
@@ -131,7 +131,7 @@ static JSValue js_map_constructor(JSContext *ctx, JSValueConst new_target,
             goto fail;
         }
 
-        iter = JS_GetIterator(ctx, arr, FALSE);
+        iter = ctx->GetIterator(arr, FALSE);
         if (JS_IsException(iter))
             goto fail;
         next_method = ctx->GetProperty(iter, JS_ATOM_next);
@@ -139,7 +139,7 @@ static JSValue js_map_constructor(JSContext *ctx, JSValueConst new_target,
             goto fail;
 
         for(;;) {
-            item = JS_IteratorNext(ctx, iter, next_method, &done);
+            item = ctx->IteratorNext(iter, next_method, &done);
             if (JS_IsException(item))
                 goto fail;
             if (done)
@@ -188,7 +188,7 @@ static JSValue js_map_constructor(JSContext *ctx, JSValueConst new_target,
     return obj;
  fail_close:
     /* close the iterator object, preserving pending exception */
-    JS_IteratorClose(ctx, iter, TRUE);
+    ctx->IteratorClose(iter, TRUE);
  fail:
     ctx->FreeValue(next_method);
     ctx->FreeValue(iter);
@@ -538,7 +538,7 @@ void map_delete_weakrefs(JSRuntime *rt, JSWeakRefHeader *wh)
 static JSValue js_map_set(JSContext *ctx, JSValueConst this_val,
                           int argc, JSValueConst *argv, int magic)
 {
-    JSMapState *s = (JSMapState *)JS_GetOpaque2(ctx, this_val, JS_CLASS_MAP + magic);
+    JSMapState *s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_MAP + magic);
     JSMapRecord *mr;
     JSValueConst key, value;
 
@@ -566,7 +566,7 @@ static JSValue js_map_set(JSContext *ctx, JSValueConst this_val,
 static JSValue js_map_get(JSContext *ctx, JSValueConst this_val,
                           int argc, JSValueConst *argv, int magic)
 {
-    JSMapState *s = (JSMapState *)JS_GetOpaque2(ctx, this_val, JS_CLASS_MAP + magic);
+    JSMapState *s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_MAP + magic);
     JSMapRecord *mr;
     JSValueConst key;
 
@@ -617,7 +617,7 @@ static JSValue js_map_getOrInsert(JSContext *ctx, JSValueConst this_val,
 {
     BOOL computed = magic & 1;
     JSClassID class_id = magic >> 1;
-    JSMapState *s = (JSMapState *)JS_GetOpaque2(ctx, this_val, class_id);
+    JSMapState *s = (JSMapState *)ctx->GetOpaque2(this_val, class_id);
     JSMapRecord *mr;
     JSValueConst key;
     JSValue value;
@@ -652,7 +652,7 @@ static JSValue js_map_getOrInsert(JSContext *ctx, JSValueConst this_val,
 static JSValue js_map_has(JSContext *ctx, JSValueConst this_val,
                           int argc, JSValueConst *argv, int magic)
 {
-    JSMapState *s = (JSMapState *)JS_GetOpaque2(ctx, this_val, JS_CLASS_MAP + magic);
+    JSMapState *s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_MAP + magic);
     JSMapRecord *mr;
     JSValueConst key;
 
@@ -666,7 +666,7 @@ static JSValue js_map_has(JSContext *ctx, JSValueConst this_val,
 static JSValue js_map_delete(JSContext *ctx, JSValueConst this_val,
                              int argc, JSValueConst *argv, int magic)
 {
-    JSMapState *s = (JSMapState *)JS_GetOpaque2(ctx, this_val, JS_CLASS_MAP + magic);
+    JSMapState *s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_MAP + magic);
     if (!s)
         return JS_EXCEPTION;
     return map_delete_record(ctx, s, argv[0]);
@@ -675,7 +675,7 @@ static JSValue js_map_delete(JSContext *ctx, JSValueConst this_val,
 static JSValue js_map_clear(JSContext *ctx, JSValueConst this_val,
                             int argc, JSValueConst *argv, int magic)
 {
-    JSMapState *s = (JSMapState *)JS_GetOpaque2(ctx, this_val, JS_CLASS_MAP + magic);
+    JSMapState *s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_MAP + magic);
     int i;
     JSMapRecord *mr;
 
@@ -696,7 +696,7 @@ static JSValue js_map_clear(JSContext *ctx, JSValueConst this_val,
 
 static JSValue js_map_get_size(JSContext *ctx, JSValueConst this_val, int magic)
 {
-    JSMapState *s = (JSMapState *)JS_GetOpaque2(ctx, this_val, JS_CLASS_MAP + magic);
+    JSMapState *s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_MAP + magic);
     if (!s)
         return JS_EXCEPTION;
     return ctx->NewUint32(map_get_size(s));
@@ -732,7 +732,7 @@ static void js_free_map_iterator_internal(JSRuntime *rt, JSMapIteratorData *it)
 static JSValue js_map_forEach(JSContext *ctx, JSValueConst this_val,
                               int argc, JSValueConst *argv, int magic)
 {
-    JSMapState *s = (JSMapState *)JS_GetOpaque2(ctx, this_val, JS_CLASS_MAP + magic);
+    JSMapState *s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_MAP + magic);
     JSValueConst func, this_arg;
     JSValue ret, args[3];
     JSMapRecord *mr;
@@ -794,7 +794,7 @@ JSValue js_object_groupBy(JSContext *ctx, JSValueConst this_val,
     if (check_function(ctx, cb))
         return JS_EXCEPTION;
 
-    iter = JS_GetIterator(ctx, argv[0], /*is_async*/FALSE);
+    iter = ctx->GetIterator(argv[0], /*is_async*/FALSE);
     if (JS_IsException(iter))
         return JS_EXCEPTION;
 
@@ -821,7 +821,7 @@ JSValue js_object_groupBy(JSContext *ctx, JSValueConst this_val,
             ctx->ThrowTypeError("too many elements");
             goto iterator_close_exception;
         }
-        v = JS_IteratorNext(ctx, iter, next, &done);
+        v = ctx->IteratorNext(iter, next, &done);
         if (JS_IsException(v))
             goto exception;
         if (done)
@@ -884,7 +884,7 @@ JSValue js_object_groupBy(JSContext *ctx, JSValueConst this_val,
     return groups;
 
  iterator_close_exception:
-    JS_IteratorClose(ctx, iter, TRUE);
+    ctx->IteratorClose(iter, TRUE);
  exception:
     ctx->FreeAtom(key_atom);
     ctx->FreeValue(prop);
@@ -988,7 +988,7 @@ static JSValue js_create_map_iterator(JSContext *ctx, JSValueConst this_val,
 
     kind = (JSIteratorKindEnum)(magic >> 2);
     magic &= 3;
-    s = (JSMapState *)JS_GetOpaque2(ctx, this_val, JS_CLASS_MAP + magic);
+    s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_MAP + magic);
     if (!s)
         return JS_EXCEPTION;
     enum_obj = ctx->NewObjectClass(JS_CLASS_MAP_ITERATOR + magic);
@@ -1013,7 +1013,7 @@ static JSValue js_map_iterator_next(JSContext *ctx, JSValueConst this_val,
     JSMapState *s;
     JSMapRecord *mr;
 
-    it = (JSMapIteratorData *)JS_GetOpaque2(ctx, this_val, JS_CLASS_MAP_ITERATOR + magic);
+    it = (JSMapIteratorData *)ctx->GetOpaque2(this_val, JS_CLASS_MAP_ITERATOR + magic);
     if (!it) {
         *pdone = FALSE;
         return JS_EXCEPTION;
@@ -1138,7 +1138,7 @@ static JSValue js_copy_set(JSContext *ctx, JSValueConst this_val)
     JSMapState *s, *t;
     int i;
    
-    s = (JSMapState *)JS_GetOpaque2(ctx, this_val, JS_CLASS_SET);
+    s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_SET);
     if (!s)
         return JS_EXCEPTION;
 
@@ -1175,7 +1175,7 @@ static JSValue js_set_isDisjointFrom(JSContext *ctx, JSValueConst this_val,
     iter = JS_UNDEFINED;
     next = JS_UNDEFINED;
     rval = JS_EXCEPTION;
-    s = (JSMapState *)JS_GetOpaque2(ctx, this_val, JS_CLASS_SET);
+    s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_SET);
     if (!s)
         return JS_EXCEPTION;
     if (get_set_record(ctx, argv[0], &size, &has, &keys) < 0)
@@ -1207,7 +1207,7 @@ static JSValue js_set_isDisjointFrom(JSContext *ctx, JSValueConst this_val,
             goto exception;
         found = FALSE;
         for(;;) {
-            item = JS_IteratorNext(ctx, iter, next, &done);
+            item = ctx->IteratorNext(iter, next, &done);
             if (JS_IsException(item))
                 goto exception;
             if (done) // item is JS_UNDEFINED
@@ -1216,7 +1216,7 @@ static JSValue js_set_isDisjointFrom(JSContext *ctx, JSValueConst this_val,
             found = (NULL != map_find_record(ctx, s, item));
             ctx->FreeValue(item);
             if (found) {
-                JS_IteratorClose(ctx, iter, FALSE);
+                ctx->IteratorClose(iter, FALSE);
                 break;
             }
         }
@@ -1242,7 +1242,7 @@ static JSValue js_set_isSubsetOf(JSContext *ctx, JSValueConst this_val,
     iter = JS_UNDEFINED;
     next = JS_UNDEFINED;
     rval = JS_EXCEPTION;
-    s = (JSMapState *)JS_GetOpaque2(ctx, this_val, JS_CLASS_SET);
+    s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_SET);
     if (!s)
         return JS_EXCEPTION;
     if (get_set_record(ctx, argv[0], &size, &has, &keys) < 0)
@@ -1289,7 +1289,7 @@ static JSValue js_set_isSupersetOf(JSContext *ctx, JSValueConst this_val,
     iter = JS_UNDEFINED;
     next = JS_UNDEFINED;
     rval = JS_EXCEPTION;
-    s = (JSMapState *)JS_GetOpaque2(ctx, this_val, JS_CLASS_SET);
+    s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_SET);
     if (!s)
         return JS_EXCEPTION;
     if (get_set_record(ctx, argv[0], &size, &has, &keys) < 0)
@@ -1305,7 +1305,7 @@ static JSValue js_set_isSupersetOf(JSContext *ctx, JSValueConst this_val,
         goto exception;
     found = TRUE;
     for(;;) {
-        item = JS_IteratorNext(ctx, iter, next, &done);
+        item = ctx->IteratorNext(iter, next, &done);
         if (JS_IsException(item))
             goto exception;
         if (done) // item is JS_UNDEFINED
@@ -1314,7 +1314,7 @@ static JSValue js_set_isSupersetOf(JSContext *ctx, JSValueConst this_val,
         found = (NULL != map_find_record(ctx, s, item));
         ctx->FreeValue(item);
         if (!found) {
-            JS_IteratorClose(ctx, iter, FALSE);
+            ctx->IteratorClose(iter, FALSE);
             break;
         }
     }
@@ -1340,7 +1340,7 @@ static JSValue js_set_intersection(JSContext *ctx, JSValueConst this_val,
     iter = JS_UNDEFINED;
     next = JS_UNDEFINED;
     newset = JS_UNDEFINED;
-    s = (JSMapState *)JS_GetOpaque2(ctx, this_val, JS_CLASS_SET);
+    s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_SET);
     if (!s)
         return JS_EXCEPTION;
     if (get_set_record(ctx, argv[0], &size, &has, &keys) < 0)
@@ -1357,7 +1357,7 @@ static JSValue js_set_intersection(JSContext *ctx, JSValueConst this_val,
             goto exception;
         t = (JSMapState *)JS_GetOpaque(newset, JS_CLASS_SET);
         for (;;) {
-            item = JS_IteratorNext(ctx, iter, next, &done);
+            item = ctx->IteratorNext(iter, next, &done);
             if (JS_IsException(item))
                 goto exception;
             if (done) // item is JS_UNDEFINED
@@ -1431,7 +1431,7 @@ static JSValue js_set_difference(JSContext *ctx, JSValueConst this_val,
     iter = JS_UNDEFINED;
     next = JS_UNDEFINED;
     newset = JS_UNDEFINED;
-    s = (JSMapState *)JS_GetOpaque2(ctx, this_val, JS_CLASS_SET);
+    s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_SET);
     if (!s)
         return JS_EXCEPTION;
     if (get_set_record(ctx, argv[0], &size, &has, &keys) < 0)
@@ -1471,7 +1471,7 @@ static JSValue js_set_difference(JSContext *ctx, JSValueConst this_val,
         if (JS_IsException(next))
             goto exception;
         for (;;) {
-            item = JS_IteratorNext(ctx, iter, next, &done);
+            item = ctx->IteratorNext(iter, next, &done);
             if (JS_IsException(item))
                 goto exception;
             if (done) // item is JS_UNDEFINED
@@ -1502,7 +1502,7 @@ static JSValue js_set_symmetricDifference(JSContext *ctx, JSValueConst this_val,
     int done;
     BOOL present;
 
-    s = (JSMapState *)JS_GetOpaque2(ctx, this_val, JS_CLASS_SET);
+    s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_SET);
     if (!s)
         return JS_EXCEPTION;
     if (get_set_record(ctx, argv[0], &size, &has, &keys) < 0)
@@ -1522,7 +1522,7 @@ static JSValue js_set_symmetricDifference(JSContext *ctx, JSValueConst this_val,
         goto exception;
     t = (JSMapState *)JS_GetOpaque(newset, JS_CLASS_SET);
     for (;;) {
-        item = JS_IteratorNext(ctx, iter, next, &done);
+        item = ctx->IteratorNext(iter, next, &done);
         if (JS_IsException(item))
             goto exception;
         if (done) // item is JS_UNDEFINED
@@ -1569,7 +1569,7 @@ static JSValue js_set_union(JSContext *ctx, JSValueConst this_val,
     int64_t size;
     int done;
 
-    s = (JSMapState *)JS_GetOpaque2(ctx, this_val, JS_CLASS_SET);
+    s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_SET);
     if (!s)
         return JS_EXCEPTION;
     if (get_set_record(ctx, argv[0], &size, &has, &keys) < 0)
@@ -1590,7 +1590,7 @@ static JSValue js_set_union(JSContext *ctx, JSValueConst this_val,
         goto exception;
 
     for (;;) {
-        item = JS_IteratorNext(ctx, iter, next, &done);
+        item = ctx->IteratorNext(iter, next, &done);
         if (JS_IsException(item))
             goto exception;
         if (done) // item is JS_UNDEFINED

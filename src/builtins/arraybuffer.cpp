@@ -35,7 +35,7 @@ JSValue js_array_buffer_constructor3(JSContext *ctx,
         return ctx->ThrowInternalError("resizable ArrayBuffers not supported "
                                      "for externally managed buffers");
     }
-    obj = JS_CreateFromConstructor(ctx, new_target, class_id);
+    obj = ctx->CreateFromConstructor(new_target, class_id);
     if (JS_IsException(obj))
         return obj;
     /* XXX: we are currently limited to 2 GB */
@@ -270,7 +270,7 @@ JSValue JSContext::ThrowTypeErrorArrayBufferOOB()
 static JSValue js_array_buffer_get_detached(JSContext *ctx,
                                                  JSValueConst this_val)
 {
-    JSArrayBuffer *abuf = (JSArrayBuffer *)JS_GetOpaque2(ctx, this_val, JS_CLASS_ARRAY_BUFFER);
+    JSArrayBuffer *abuf = (JSArrayBuffer *)ctx->GetOpaque2(this_val, JS_CLASS_ARRAY_BUFFER);
     if (!abuf)
         return JS_EXCEPTION;
     if (abuf->shared)
@@ -281,7 +281,7 @@ static JSValue js_array_buffer_get_detached(JSContext *ctx,
 static JSValue js_array_buffer_get_immutable(JSContext *ctx,
                                              JSValueConst this_val)
 {
-    JSArrayBuffer *abuf = (JSArrayBuffer *)JS_GetOpaque2(ctx, this_val, JS_CLASS_ARRAY_BUFFER);
+    JSArrayBuffer *abuf = (JSArrayBuffer *)ctx->GetOpaque2(this_val, JS_CLASS_ARRAY_BUFFER);
     if (!abuf)
         return JS_EXCEPTION;
     return ctx->NewBool(abuf->immutable);
@@ -291,7 +291,7 @@ JSValue js_array_buffer_get_byteLength(JSContext *ctx,
                                               JSValueConst this_val,
                                               int class_id)
 {
-    JSArrayBuffer *abuf = (JSArrayBuffer *)JS_GetOpaque2(ctx, this_val, class_id);
+    JSArrayBuffer *abuf = (JSArrayBuffer *)ctx->GetOpaque2(this_val, class_id);
     if (!abuf)
         return JS_EXCEPTION;
     /* return 0 if detached */
@@ -302,7 +302,7 @@ JSValue js_array_buffer_get_maxByteLength(JSContext *ctx,
                                                  JSValueConst this_val,
                                                  int class_id)
 {
-    JSArrayBuffer *abuf = (JSArrayBuffer *)JS_GetOpaque2(ctx, this_val, class_id);
+    JSArrayBuffer *abuf = (JSArrayBuffer *)ctx->GetOpaque2(this_val, class_id);
     if (!abuf)
         return JS_EXCEPTION;
     if (array_buffer_is_resizable(abuf))
@@ -314,7 +314,7 @@ JSValue js_array_buffer_get_resizable(JSContext *ctx,
                                              JSValueConst this_val,
                                              int class_id)
 {
-    JSArrayBuffer *abuf = (JSArrayBuffer *)JS_GetOpaque2(ctx, this_val, class_id);
+    JSArrayBuffer *abuf = (JSArrayBuffer *)ctx->GetOpaque2(this_val, class_id);
     if (!abuf)
         return JS_EXCEPTION;
     return ctx->NewBool(array_buffer_is_resizable(abuf));
@@ -457,7 +457,7 @@ static JSValue js_array_buffer_transfer(JSContext *ctx,
     uint64_t new_len, *pmax_len, max_len;
     JSValue res;
 
-    abuf = (JSArrayBuffer *)JS_GetOpaque2(ctx, this_val, JS_CLASS_ARRAY_BUFFER);
+    abuf = (JSArrayBuffer *)ctx->GetOpaque2(this_val, JS_CLASS_ARRAY_BUFFER);
     if (!abuf)
         return JS_EXCEPTION;
     if (abuf->shared)
@@ -506,7 +506,7 @@ static JSValue js_array_buffer_transfer(JSContext *ctx,
                 res = js_array_buffer_constructor2(ctx, JS_UNDEFINED, new_len, pmax_len, JS_CLASS_ARRAY_BUFFER);
                 if (JS_IsException(res))
                     return res;
-                new_abuf = (JSArrayBuffer *)JS_GetOpaque2(ctx, res, JS_CLASS_ARRAY_BUFFER);
+                new_abuf = (JSArrayBuffer *)ctx->GetOpaque2(res, JS_CLASS_ARRAY_BUFFER);
                 memcpy(new_abuf->data, abuf->data, min_int(old_len, new_len));
                 abuf->free_func(ctx->rt, abuf->opaque, abuf->data);
             } else {
@@ -525,7 +525,7 @@ static JSValue js_array_buffer_transfer(JSContext *ctx,
                 }
                 if (new_len > old_len)
                     memset(new_bs + old_len, 0, new_len - old_len);
-                new_abuf = (JSArrayBuffer *)JS_GetOpaque2(ctx, res, JS_CLASS_ARRAY_BUFFER);
+                new_abuf = (JSArrayBuffer *)ctx->GetOpaque2(res, JS_CLASS_ARRAY_BUFFER);
                 ctx->Free(new_abuf->data);
                 new_abuf->data = new_bs;
                 new_abuf->byte_length = new_len;
@@ -548,7 +548,7 @@ static JSValue js_array_buffer_transfer(JSContext *ctx,
         js_array_buffer_update_typed_arrays(abuf);
     }
     if (magic == JS_ARRAY_BUFFER_TRANSFER_TO_IMMUTABLE && !JS_IsException(res)) {
-        abuf = (JSArrayBuffer *)JS_GetOpaque2(ctx, res, JS_CLASS_ARRAY_BUFFER);
+        abuf = (JSArrayBuffer *)ctx->GetOpaque2(res, JS_CLASS_ARRAY_BUFFER);
         if (!abuf)
             return JS_EXCEPTION;
         abuf->immutable = TRUE;
@@ -563,7 +563,7 @@ JSValue js_array_buffer_resize(JSContext *ctx, JSValueConst this_val,
     uint8_t *data;
     uint64_t len;
 
-    abuf = (JSArrayBuffer *)JS_GetOpaque2(ctx, this_val, class_id);
+    abuf = (JSArrayBuffer *)ctx->GetOpaque2(this_val, class_id);
     if (!abuf)
         return JS_EXCEPTION;
     if (abuf->immutable)
@@ -624,7 +624,7 @@ JSValue js_array_buffer_slice(JSContext *ctx,
     else
         class_id = JS_CLASS_ARRAY_BUFFER;
     
-    abuf = (JSArrayBuffer *)JS_GetOpaque2(ctx, this_val, class_id);
+    abuf = (JSArrayBuffer *)ctx->GetOpaque2(this_val, class_id);
     if (!abuf)
         return JS_EXCEPTION;
     if (abuf->detached)
@@ -661,7 +661,7 @@ JSValue js_array_buffer_slice(JSContext *ctx,
     }
     if (JS_IsException(new_obj))
         return new_obj;
-    new_abuf = (JSArrayBuffer *)JS_GetOpaque2(ctx, new_obj, class_id);
+    new_abuf = (JSArrayBuffer *)ctx->GetOpaque2(new_obj, class_id);
     if (!new_abuf)
         goto fail;
     if (new_abuf->immutable) {

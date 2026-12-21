@@ -40,7 +40,7 @@ static JSContext *new_ctx(void)
 
 static void free_ctx(JSContext *ctx)
 {
-    JSRuntime *rt = JS_GetRuntime(ctx);
+    JSRuntime *rt = ctx->GetRuntime();
     JS_FreeContext(ctx);
     JS_FreeRuntime(rt);
 }

@@ -60,7 +60,7 @@ static JSValue js_displaynames_constructor(JSContext *ctx,
     s->languageDisplay = js_strdup(ctx, "dialect");
 
     /* Step 2: Create object first (before any option processing) */
-    obj = JS_CreateFromConstructor(ctx, new_target, js_displaynames_class_id);
+    obj = ctx->CreateFromConstructor(new_target, js_displaynames_class_id);
     if (JS_IsException(obj))
         goto fail;
 
@@ -292,7 +292,7 @@ static const DisplayNamesData *dn_find_locale_data(const char *locale)
 static JSValue js_displaynames_of(JSContext *ctx, JSValueConst this_val,
                                    int argc, JSValueConst *argv)
 {
-    JSDisplayNamesData *s = (JSDisplayNamesData*)JS_GetOpaque2(ctx, this_val, js_displaynames_class_id);
+    JSDisplayNamesData *s = (JSDisplayNamesData*)ctx->GetOpaque2(this_val, js_displaynames_class_id);
     const char *code;
     const char *name = NULL;
     int use_short = 0;
@@ -383,7 +383,7 @@ static JSValue js_displaynames_resolvedOptions(JSContext *ctx, JSValueConst this
                                                 int argc, JSValueConst *argv)
 {
     JSValue obj;
-    JSDisplayNamesData *s = (JSDisplayNamesData*)JS_GetOpaque2(ctx, this_val, js_displaynames_class_id);
+    JSDisplayNamesData *s = (JSDisplayNamesData*)ctx->GetOpaque2(this_val, js_displaynames_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -424,8 +424,8 @@ static const JSCFunctionListEntry js_displaynames_static_funcs[] = {
 
 int js_add_displaynames(JSContext *ctx, JSValue intl_obj)
 {
-    JS_NewClassID(&js_displaynames_class_id, JS_GetRuntimePal(JS_GetRuntime(ctx)));
-    JS_NewClass(JS_GetRuntime(ctx), js_displaynames_class_id, &js_displaynames_class);
+    JS_NewClassID(&js_displaynames_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
+    JS_NewClass(ctx->GetRuntime(), js_displaynames_class_id, &js_displaynames_class);
 
     if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
                                                 -1,

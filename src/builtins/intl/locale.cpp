@@ -1218,7 +1218,7 @@ static JSValue js_locale_constructor(JSContext *ctx, JSValueConst new_target,
         canonical = NULL;
     }
 
-    obj = JS_CreateFromConstructor(ctx, new_target, js_locale_class_id);
+    obj = ctx->CreateFromConstructor(new_target, js_locale_class_id);
     if (JS_IsException(obj))
         goto fail;
 
@@ -1232,7 +1232,7 @@ fail:
     ctx->FreeValue(options);
     js_free(ctx, canonical);
     if (s) {
-        js_locale_finalizer(JS_GetRuntime(ctx), JS_UNDEFINED);
+        js_locale_finalizer(ctx->GetRuntime(), JS_UNDEFINED);
         /* Note: js_locale_finalizer needs a JSValue to get opaque, but we don't have one.
          * We'll free manually. */
 # define FREE_FIELD(f) if (s->f) js_free(ctx, s->f)
@@ -1261,7 +1261,7 @@ fail:
 
 static JSValue js_locale_get_language(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->language)
@@ -1271,7 +1271,7 @@ static JSValue js_locale_get_language(JSContext *ctx, JSValueConst this_val)
 
 static JSValue js_locale_get_script(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->script)
@@ -1281,7 +1281,7 @@ static JSValue js_locale_get_script(JSContext *ctx, JSValueConst this_val)
 
 static JSValue js_locale_get_region(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->region)
@@ -1291,7 +1291,7 @@ static JSValue js_locale_get_region(JSContext *ctx, JSValueConst this_val)
 
 static JSValue js_locale_get_baseName(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->baseName)
@@ -1301,7 +1301,7 @@ static JSValue js_locale_get_baseName(JSContext *ctx, JSValueConst this_val)
 
 static JSValue js_locale_get_variants(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->variants)
@@ -1311,7 +1311,7 @@ static JSValue js_locale_get_variants(JSContext *ctx, JSValueConst this_val)
 
 static JSValue js_locale_get_calendar(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->calendar)
@@ -1321,7 +1321,7 @@ static JSValue js_locale_get_calendar(JSContext *ctx, JSValueConst this_val)
 
 static JSValue js_locale_get_collation(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->collation)
@@ -1331,7 +1331,7 @@ static JSValue js_locale_get_collation(JSContext *ctx, JSValueConst this_val)
 
 static JSValue js_locale_get_hourCycle(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->hourCycle)
@@ -1341,7 +1341,7 @@ static JSValue js_locale_get_hourCycle(JSContext *ctx, JSValueConst this_val)
 
 static JSValue js_locale_get_numberingSystem(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->numberingSystem)
@@ -1351,7 +1351,7 @@ static JSValue js_locale_get_numberingSystem(JSContext *ctx, JSValueConst this_v
 
 static JSValue js_locale_get_caseFirst(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->caseFirst)
@@ -1361,7 +1361,7 @@ static JSValue js_locale_get_caseFirst(JSContext *ctx, JSValueConst this_val)
 
 static JSValue js_locale_get_numeric(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->numeric >= 0)
@@ -1371,7 +1371,7 @@ static JSValue js_locale_get_numeric(JSContext *ctx, JSValueConst this_val)
 
 static JSValue js_locale_get_firstDayOfWeek(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->firstDayOfWeek)
@@ -1625,7 +1625,7 @@ static char *locale_maximize_base(JSContext *ctx, const char *base)
 static JSValue js_locale_maximize(JSContext *ctx, JSValueConst this_val,
                                    int argc, JSValueConst *argv)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     const char *locale;
     char base[256], suffix[256];
     char *new_base = NULL;
@@ -1646,7 +1646,7 @@ static JSValue js_locale_maximize(JSContext *ctx, JSValueConst this_val,
             js_free(ctx, new_base);
             return JS_EXCEPTION;
         }
-        ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_LOCALE);
+        ctor = ctx->GetContextValue(JS_INTL_CTOR_LOCALE);
         args[0] = ctx->NewString((const char *)db.buf);
         result = ctx->CallConstructor(ctor, 1, args);
         ctx->FreeValue(args[0]);
@@ -1701,7 +1701,7 @@ static char *locale_minimize_base(JSContext *ctx, const char *base)
 static JSValue js_locale_minimize(JSContext *ctx, JSValueConst this_val,
                                    int argc, JSValueConst *argv)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     const char *locale;
     char base[256], suffix[256];
     char *new_base = NULL;
@@ -1722,7 +1722,7 @@ static JSValue js_locale_minimize(JSContext *ctx, JSValueConst this_val,
             js_free(ctx, new_base);
             return JS_EXCEPTION;
         }
-        ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_LOCALE);
+        ctor = ctx->GetContextValue(JS_INTL_CTOR_LOCALE);
         args[0] = ctx->NewString((const char *)db.buf);
         result = ctx->CallConstructor(ctor, 1, args);
         ctx->FreeValue(args[0]);
@@ -1932,7 +1932,7 @@ static int weekday_u_value_to_number(const char *s)
 static JSValue js_locale_getCalendars(JSContext *ctx, JSValueConst this_val,
                                       int argc, JSValueConst *argv)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     const char *language, *items[16];
     const IntlPrefData *entry = NULL;
     const char *regions[2];
@@ -2028,7 +2028,7 @@ static JSValue locale_region_time_zones(JSContext *ctx, const char *region)
 static JSValue js_locale_getTimeZones(JSContext *ctx, JSValueConst this_val,
                                       int argc, JSValueConst *argv)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     /* TimeZonesOfLocale returns undefined if the locale has no region subtag */
@@ -2040,7 +2040,7 @@ static JSValue js_locale_getTimeZones(JSContext *ctx, JSValueConst this_val,
 static JSValue js_locale_getTextInfo(JSContext *ctx, JSValueConst this_val,
                                      int argc, JSValueConst *argv)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     const char *script;
     char base[256], suffix[256], max[256];
     LocaleNameParts name;
@@ -2076,7 +2076,7 @@ static JSValue js_locale_getTextInfo(JSContext *ctx, JSValueConst this_val,
 static JSValue js_locale_getCollations(JSContext *ctx, JSValueConst this_val,
                                        int argc, JSValueConst *argv)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     const LocaleData *ld;
     const char *items[8];
     int i, n = 0;
@@ -2114,7 +2114,7 @@ static JSValue js_locale_getCollations(JSContext *ctx, JSValueConst this_val,
 static JSValue js_locale_getHourCycles(JSContext *ctx, JSValueConst this_val,
                                        int argc, JSValueConst *argv)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     const IntlPrefData *entry = NULL;
     const char *language, *regions[2], *items[8];
     char region[16], *override, key[64], list[64];
@@ -2154,7 +2154,7 @@ static JSValue js_locale_getHourCycles(JSContext *ctx, JSValueConst this_val,
 static JSValue js_locale_getNumberingSystems(JSContext *ctx, JSValueConst this_val,
                                              int argc, JSValueConst *argv)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     const char *items[1];
 
     if (!s)
@@ -2173,7 +2173,7 @@ static JSValue js_locale_getNumberingSystems(JSContext *ctx, JSValueConst this_v
 static JSValue js_locale_getWeekInfo(JSContext *ctx, JSValueConst this_val,
                                      int argc, JSValueConst *argv)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     const IntlWeekData *wd = NULL;
     char region[16], *override;
     int firstDay, weekendStart, weekendEnd, days[7], ndays;
@@ -2234,7 +2234,7 @@ static JSValue js_locale_getWeekInfo(JSContext *ctx, JSValueConst this_val,
 static JSValue js_locale_toString(JSContext *ctx, JSValueConst this_val,
                                    int argc, JSValueConst *argv)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     return ctx->NewString(s->locale);
@@ -2272,8 +2272,8 @@ static const JSCFunctionListEntry js_locale_proto_funcs[] = {
 
 int js_add_locale(JSContext *ctx, JSValue intl_obj)
 {
-    JS_NewClassID(&js_locale_class_id, JS_GetRuntimePal(JS_GetRuntime(ctx)));
-    JS_NewClass(JS_GetRuntime(ctx), js_locale_class_id, &js_locale_class);
+    JS_NewClassID(&js_locale_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
+    JS_NewClass(ctx->GetRuntime(), js_locale_class_id, &js_locale_class);
 
     if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
                                                 JS_INTL_CTOR_LOCALE,

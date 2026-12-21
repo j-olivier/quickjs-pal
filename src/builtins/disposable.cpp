@@ -214,7 +214,7 @@ JSValue js_disposable_stack_constructor(JSContext *ctx,
 
     if (JS_IsUndefined(new_target))
         return ctx->ThrowTypeError("Constructor requires 'new'");
-    obj = JS_CreateFromConstructor(ctx, new_target, class_id);
+    obj = ctx->CreateFromConstructor(new_target, class_id);
     if (JS_IsException(obj))
         return JS_EXCEPTION;
     s = (JSDisposableStack *)ctx->Mallocz(sizeof(*s));
@@ -261,7 +261,7 @@ static JSDisposableStack *js_disposable_stack_get(JSContext *ctx,
                                                   int class_id)
 {
     JSDisposableStack *s;
-    s = (JSDisposableStack *)JS_GetOpaque2(ctx, this_val, class_id);
+    s = (JSDisposableStack *)ctx->GetOpaque2(this_val, class_id);
     if (!s)
         return NULL;
     if (s->disposed) {
@@ -442,7 +442,7 @@ static JSValue js_disposable_stack_dispose(JSContext *ctx,
 {
     JSDisposableStack *s;
 
-    s = (JSDisposableStack *)JS_GetOpaque2(ctx, this_val, class_id);
+    s = (JSDisposableStack *)ctx->GetOpaque2(this_val, class_id);
     if (!s) {
         if (class_id == JS_CLASS_ASYNC_DISPOSABLE_STACK) {
             JSValue exc = ctx->GetException();
@@ -631,7 +631,7 @@ static JSValue js_disposable_stack_get_disposed(JSContext *ctx,
 {
     JSDisposableStack *s;
 
-    s = (JSDisposableStack *)JS_GetOpaque2(ctx, this_val, class_id);
+    s = (JSDisposableStack *)ctx->GetOpaque2(this_val, class_id);
     if (!s)
         return JS_EXCEPTION;
     return ctx->NewBool(s->disposed);

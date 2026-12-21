@@ -31,7 +31,7 @@ static JSValue js_create_plaintime2(JSContext *ctx, JSValueConst new_target, con
     if (!s)
         return JS_EXCEPTION;
     *s = *t;
-    obj = JS_CreateFromConstructor(ctx, new_target, js_plaintime_class_id);
+    obj = ctx->CreateFromConstructor(new_target, js_plaintime_class_id);
     if (JS_IsException(obj)) {
         js_free(ctx, s);
         return JS_EXCEPTION;
@@ -123,7 +123,7 @@ enum {
 
 static JSValue js_plaintime_get_field(JSContext *ctx, JSValueConst this_val, int magic)
 {
-    JSPlainTimeData *s = (JSPlainTimeData*)JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
+    JSPlainTimeData *s = (JSPlainTimeData*)ctx->GetOpaque2(this_val, js_plaintime_class_id);
     if (!s)
         return JS_EXCEPTION;
     switch (magic) {
@@ -145,7 +145,7 @@ static JSValue js_plaintime_equals(JSContext *ctx, JSValueConst this_val,
     JSPlainTimeData *s, *other;
     JSValue other_val;
     int ret;
-    s = (JSPlainTimeData*)JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
+    s = (JSPlainTimeData*)ctx->GetOpaque2(this_val, js_plaintime_class_id);
     if (!s)
         return JS_EXCEPTION;
     other_val = js_plaintime_from(ctx, JS_UNDEFINED, 1, argv);
@@ -177,7 +177,7 @@ static JSValue js_plaintime_toString(JSContext *ctx, JSValueConst this_val,
     TIUnit smallestUnit = TI_UNIT_INVALID;
     TIRoundingMode rounding_mode = ROUND_TRUNC;
     int has_smallestUnit = 0;
-    s = (JSPlainTimeData*)JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
+    s = (JSPlainTimeData*)ctx->GetOpaque2(this_val, js_plaintime_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -323,7 +323,7 @@ static JSValue js_plaintime_toJSON(JSContext *ctx, JSValueConst this_val,
 static JSValue js_plaintime_toLocaleString(JSContext *ctx, JSValueConst this_val,
                                             int argc, JSValueConst *argv)
 {
-    JSPlainTimeData *s = (JSPlainTimeData*)JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
+    JSPlainTimeData *s = (JSPlainTimeData*)ctx->GetOpaque2(this_val, js_plaintime_class_id);
     if (!s)
         return JS_EXCEPTION;
     return ti_temporal_toLocaleString(ctx, this_val, argc, argv, 2, js_plaintime_toString);
@@ -424,7 +424,7 @@ static JSValue js_plaintime_add_subtract(JSContext *ctx, JSValueConst this_val,
     int64_t result_ns;
     JSPlainTimeData result;
     int sign = is_add ? 1 : -1;
-    s = (JSPlainTimeData*)JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
+    s = (JSPlainTimeData*)ctx->GetOpaque2(this_val, js_plaintime_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (js_to_temporal_duration(ctx, argv[0], &d) < 0)
@@ -458,7 +458,7 @@ static JSValue js_plaintime_round(JSContext *ctx, JSValueConst this_val,
     int64_t total_ns, rounded_ns, unit_ns;
     JSPlainTimeData result;
 
-    s = (JSPlainTimeData*)JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
+    s = (JSPlainTimeData*)ctx->GetOpaque2(this_val, js_plaintime_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (JS_IsString(argv[0])) {
@@ -618,7 +618,7 @@ static JSValue js_plaintime_difference(JSContext *ctx, JSValueConst this_val,
     int64_t increment = 1;
     int64_t this_ns, other_ns, diff_ns;
 
-    s = (JSPlainTimeData*)JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
+    s = (JSPlainTimeData*)ctx->GetOpaque2(this_val, js_plaintime_class_id);
     if (!s)
         return JS_EXCEPTION;
     other_val = js_plaintime_from(ctx, JS_UNDEFINED, 1, argv);
@@ -895,7 +895,7 @@ static JSValue js_plaintime_with(JSContext *ctx, JSValueConst this_val,
     JSPlainTimeData t;
     TIPreparedFields fields;
     int overflow_reject = 0;
-    s = (JSPlainTimeData*)JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
+    s = (JSPlainTimeData*)ctx->GetOpaque2(this_val, js_plaintime_class_id);
     if (!s)
         return JS_EXCEPTION;
     t = *s;
@@ -982,8 +982,8 @@ int js_add_plaintime(JSContext *ctx, JSValue temporal_obj)
 {
     JSValue ctor;
     
-    JS_NewClassID(&js_plaintime_class_id, JS_GetRuntimePal(JS_GetRuntime(ctx)));
-    JS_NewClass(JS_GetRuntime(ctx), js_plaintime_class_id, &js_plaintime_class);
+    JS_NewClassID(&js_plaintime_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
+    JS_NewClass(ctx->GetRuntime(), js_plaintime_class_id, &js_plaintime_class);
     
     ctor = ctx->NewCConstructor((int)js_plaintime_class_id, "PlainTime",
                                (JSCFunction *)js_plaintime_constructor, 0,

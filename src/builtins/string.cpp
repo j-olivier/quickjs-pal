@@ -118,7 +118,7 @@ JSValue js_string_constructor(JSContext *ctx, JSValueConst new_target,
     if (!JS_IsUndefined(new_target)) {
         JSString *p1 = JS_VALUE_GET_STRING(val);
 
-        obj = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_STRING);
+        obj = ctx->CreateFromConstructor(new_target, JS_CLASS_STRING);
         if (JS_IsException(obj)) {
             ctx->FreeValue(val);
         } else {
@@ -1736,7 +1736,7 @@ static JSValue js_string_iterator_next(JSContext *ctx, JSValueConst this_val,
     uint32_t idx, c, start;
     JSString *p;
 
-    it = (JSArrayIteratorData *)JS_GetOpaque2(ctx, this_val, JS_CLASS_STRING_ITERATOR);
+    it = (JSArrayIteratorData *)ctx->GetOpaque2(this_val, JS_CLASS_STRING_ITERATOR);
     if (!it) {
         *pdone = FALSE;
         return JS_EXCEPTION;

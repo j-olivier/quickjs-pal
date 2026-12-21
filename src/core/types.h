@@ -719,6 +719,26 @@ struct JSContext {
     int SetConstructor(JSValueConst func_obj, JSValueConst proto);
     int SetPropertyFunctionList(JSValueConst obj, const JSCFunctionListEntry *tab, int len);
     JSValue NewCConstructor(int class_id, const char *name, JSCFunction *func, int length, JSCFunctionEnum cproto, int magic, JSValueConst parent_ctor, const JSCFunctionListEntry *ctor_fields, int n_ctor_fields, const JSCFunctionListEntry *proto_fields, int n_proto_fields, int flags);
+    /* values */
+    JSValue GetIterator(JSValueConst obj, JS_BOOL is_async);
+    JSValue IteratorNext(JSValueConst enum_obj, JSValueConst method, JS_BOOL *pdone);
+    int IteratorClose(JSValueConst enum_obj, JS_BOOL is_exception_pending);
+    void SetClassProto(JSClassID class_id, JSValue obj);
+    JSValue GetClassProto(JSClassID class_id);
+    void SetContextValue(int idx, JSValue val);
+    JSValue GetContextValue(int idx);
+    JSContext * DupContext();
+    void * GetContextOpaque();
+    void SetContextOpaque(void *opaque);
+    JSRuntime * GetRuntime();
+    void * GetOpaque2(JSValueConst obj, JSClassID class_id);
+    void SetIsHTMLDDA(JSValueConst obj);
+    JSValue CreateFromConstructor(JSValueConst ctor, int class_id);
+    BOOL SetConstructorBit(JSValueConst func_obj, BOOL val);
+    __exception int ThisDateValue(double *valp, JSValueConst this_val);
+    int64_t AtomicsPollWaiters();
+    void SetLocaleCallbacks(const JSLocaleCallbacks *callbacks);
+    void PrintValue(JSPrintValueWrite *write_func, void *write_opaque, JSValueConst val, const JSPrintValueOptions *options);
     /* %s is replaced by the name of the atom */
     JSValue ThrowTypeErrorAtom(const char *fmt, JSAtom atom);
     JSValue ThrowSyntaxErrorAtom(const char *fmt, JSAtom atom);

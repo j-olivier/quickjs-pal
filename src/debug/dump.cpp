@@ -41,7 +41,7 @@ __maybe_unused void JS_DumpValue(JSContext *ctx, const char *str, JSValueConst v
 {
     JSRuntime* rt = ctx->rt;
     printf("%s=", str);
-    JS_PrintValue(ctx, js_dump_value_write, rt, val, NULL);
+    ctx->PrintValue(js_dump_value_write, rt, val, NULL);
     printf("\n");
 }
 

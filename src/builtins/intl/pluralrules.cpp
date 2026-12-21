@@ -304,7 +304,7 @@ static JSValue js_pluralrules_constructor(JSContext *ctx,
     ctx->FreeValue(options);
     options = JS_UNDEFINED;
 
-    obj = JS_CreateFromConstructor(ctx, new_target, js_pluralrules_class_id);
+    obj = ctx->CreateFromConstructor(new_target, js_pluralrules_class_id);
     if (JS_IsException(obj))
         goto fail;
     JS_SetOpaque(obj, s);
@@ -332,7 +332,7 @@ static int is_power_of_10(double n)
 static JSValue js_pluralrules_select(JSContext *ctx, JSValueConst this_val,
                                       int argc, JSValueConst *argv)
 {
-    JSPluralRulesData *s = (JSPluralRulesData*)JS_GetOpaque2(ctx, this_val, js_pluralrules_class_id);
+    JSPluralRulesData *s = (JSPluralRulesData*)ctx->GetOpaque2(this_val, js_pluralrules_class_id);
     double n, abs_n;
     int ret;
     if (!s)
@@ -382,7 +382,7 @@ static JSValue js_pluralrules_select(JSContext *ctx, JSValueConst this_val,
 static JSValue js_pluralrules_selectRange(JSContext *ctx, JSValueConst this_val,
                                            int argc, JSValueConst *argv)
 {
-    JSPluralRulesData *s = (JSPluralRulesData*)JS_GetOpaque2(ctx, this_val, js_pluralrules_class_id);
+    JSPluralRulesData *s = (JSPluralRulesData*)ctx->GetOpaque2(this_val, js_pluralrules_class_id);
     double start, end;
     int ret;
     if (!s)
@@ -417,7 +417,7 @@ static JSValue js_pluralrules_resolvedOptions(JSContext *ctx, JSValueConst this_
                                                int argc, JSValueConst *argv)
 {
     JSValue obj;
-    JSPluralRulesData *s = (JSPluralRulesData*)JS_GetOpaque2(ctx, this_val, js_pluralrules_class_id);
+    JSPluralRulesData *s = (JSPluralRulesData*)ctx->GetOpaque2(this_val, js_pluralrules_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -482,8 +482,8 @@ static const JSCFunctionListEntry js_pluralrules_static_funcs[] = {
 
 int js_add_pluralrules(JSContext *ctx, JSValue intl_obj)
 {
-    JS_NewClassID(&js_pluralrules_class_id, JS_GetRuntimePal(JS_GetRuntime(ctx)));
-    JS_NewClass(JS_GetRuntime(ctx), js_pluralrules_class_id, &js_pluralrules_class);
+    JS_NewClassID(&js_pluralrules_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
+    JS_NewClass(ctx->GetRuntime(), js_pluralrules_class_id, &js_pluralrules_class);
 
     if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
                                                 -1,

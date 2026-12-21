@@ -1233,7 +1233,7 @@ static JSValue js_numberformat_unwrap(JSContext *ctx, JSValueConst this_val)
         return ctx->DupValue(this_val);
 
     /* No internal slot; check if it's an instance of NumberFormat */
-    ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_NUMBERFORMAT);
+    ctor = ctx->GetContextValue(JS_INTL_CTOR_NUMBERFORMAT);
     is_instance = ctx->OrdinaryIsInstanceOf(this_val, ctor);
     ctx->FreeValue(ctor);
     if (is_instance < 0)
@@ -1242,7 +1242,7 @@ static JSValue js_numberformat_unwrap(JSContext *ctx, JSValueConst this_val)
         return ctx->ThrowTypeError("NumberFormat object expected");
 
     /* Return the fallback symbol value */
-    sym = JS_GetContextValue(ctx, JS_INTL_FALLBACK_SYMBOL);
+    sym = ctx->GetContextValue(JS_INTL_FALLBACK_SYMBOL);
     if (JS_IsException(sym))
         return sym;
     {
@@ -1774,14 +1774,14 @@ JSValue js_numberformat_constructor(JSContext *ctx,
         }
     }
 
-    obj = JS_CreateFromConstructor(ctx, new_target, js_numberformat_class_id);
+    obj = ctx->CreateFromConstructor(new_target, js_numberformat_class_id);
     if (JS_IsException(obj))
         goto fail;
     JS_SetOpaque(obj, s);
 
     if (!is_new) {
         /* ChainNumberFormat: if this is a NumberFormat instance, define fallback symbol */
-        JSValue ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_NUMBERFORMAT);
+        JSValue ctor = ctx->GetContextValue(JS_INTL_CTOR_NUMBERFORMAT);
         int is_instance = ctx->OrdinaryIsInstanceOf(this_val, ctor);
         ctx->FreeValue(ctor);
         if (is_instance < 0) {
@@ -1789,7 +1789,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
             return JS_EXCEPTION;
         }
         if (is_instance) {
-            JSValue sym = JS_GetContextValue(ctx, JS_INTL_FALLBACK_SYMBOL);
+            JSValue sym = ctx->GetContextValue(JS_INTL_FALLBACK_SYMBOL);
             if (JS_IsException(sym)) {
                 ctx->FreeValue(obj);
                 return JS_EXCEPTION;
@@ -3042,7 +3042,7 @@ static JSValue js_numberformat_bound_format(JSContext *ctx, JSValueConst this_va
 {
     (void)this_val;
     (void)magic;
-    JSNumberFormatData *s = (JSNumberFormatData*)JS_GetOpaque2(ctx, func_data[0], js_numberformat_class_id);
+    JSNumberFormatData *s = (JSNumberFormatData*)ctx->GetOpaque2(func_data[0], js_numberformat_class_id);
     if (!s)
         return JS_EXCEPTION;
     return js_numberformat_format_internal(ctx, s, argc, argv);
@@ -3056,7 +3056,7 @@ static JSValue js_numberformat_get_format(JSContext *ctx, JSValueConst this_val)
     JSValue unwrapped = js_numberformat_unwrap(ctx, this_val);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    s = (JSNumberFormatData*)JS_GetOpaque2(ctx, unwrapped, js_numberformat_class_id);
+    s = (JSNumberFormatData*)ctx->GetOpaque2(unwrapped, js_numberformat_class_id);
     if (!s) {
         ctx->FreeValue(unwrapped);
         return JS_EXCEPTION;
@@ -3099,7 +3099,7 @@ static JSValue js_numberformat_formatToParts(JSContext *ctx, JSValueConst this_v
     JSValue unwrapped = js_numberformat_unwrap(ctx, this_val);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    s = (JSNumberFormatData*)JS_GetOpaque2(ctx, unwrapped, js_numberformat_class_id);
+    s = (JSNumberFormatData*)ctx->GetOpaque2(unwrapped, js_numberformat_class_id);
     if (!s) {
         ctx->FreeValue(unwrapped);
         return JS_EXCEPTION;
@@ -3176,7 +3176,7 @@ static JSValue js_numberformat_formatRange(JSContext *ctx, JSValueConst this_val
 
     if (JS_IsException(unwrapped))
         return unwrapped;
-    s = (JSNumberFormatData*)JS_GetOpaque2(ctx, unwrapped, js_numberformat_class_id);
+    s = (JSNumberFormatData*)ctx->GetOpaque2(unwrapped, js_numberformat_class_id);
     if (!s) {
         ctx->FreeValue(unwrapped);
         return JS_EXCEPTION;
@@ -3475,7 +3475,7 @@ static JSValue js_numberformat_formatRangeToParts(JSContext *ctx, JSValueConst t
 
     if (JS_IsException(unwrapped))
         return unwrapped;
-    s = (JSNumberFormatData*)JS_GetOpaque2(ctx, unwrapped, js_numberformat_class_id);
+    s = (JSNumberFormatData*)ctx->GetOpaque2(unwrapped, js_numberformat_class_id);
     if (!s) {
         ctx->FreeValue(unwrapped);
         return JS_EXCEPTION;
@@ -3666,7 +3666,7 @@ static JSValue js_numberformat_resolvedOptions(JSContext *ctx, JSValueConst this
     JSValue unwrapped = js_numberformat_unwrap(ctx, this_val);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    s = (JSNumberFormatData*)JS_GetOpaque2(ctx, unwrapped, js_numberformat_class_id);
+    s = (JSNumberFormatData*)ctx->GetOpaque2(unwrapped, js_numberformat_class_id);
     if (!s) {
         ctx->FreeValue(unwrapped);
         return JS_EXCEPTION;
@@ -3766,8 +3766,8 @@ static const JSCFunctionListEntry js_numberformat_static_funcs[] = {
 
 int js_add_numberformat(JSContext *ctx, JSValue intl_obj)
 {
-    JS_NewClassID(&js_numberformat_class_id, JS_GetRuntimePal(JS_GetRuntime(ctx)));
-    JS_NewClass(JS_GetRuntime(ctx), js_numberformat_class_id, &js_numberformat_class);
+    JS_NewClassID(&js_numberformat_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
+    JS_NewClass(ctx->GetRuntime(), js_numberformat_class_id, &js_numberformat_class);
 
     JSCFunctionType ft = { .constructor_or_func_flags = js_numberformat_constructor };
     
@@ -3787,7 +3787,7 @@ JSValue js_numberformat_format_number(JSContext *ctx, double d, int argc, JSValu
 {
     JSValue ctor, obj, val, ret;
 
-    ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_NUMBERFORMAT);
+    ctor = ctx->GetContextValue(JS_INTL_CTOR_NUMBERFORMAT);
     if (JS_IsUndefined(ctor))
         return ctx->ThrowTypeError("NumberFormat not available");
 
@@ -3824,7 +3824,7 @@ JSValue js_intl_bigint_toLocaleString(JSContext *ctx, JSValueConst this_val,
 {
     JSValue ctor, obj, func, ret;
 
-    ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_NUMBERFORMAT);
+    ctor = ctx->GetContextValue(JS_INTL_CTOR_NUMBERFORMAT);
     if (JS_IsUndefined(ctor))
         return ctx->ThrowTypeError("NumberFormat not available");
 

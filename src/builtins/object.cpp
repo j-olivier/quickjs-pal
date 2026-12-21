@@ -237,7 +237,7 @@ JSValue js_object_constructor(JSContext *ctx, JSValueConst new_target,
     if (!JS_IsUndefined(new_target) &&
         JS_VALUE_GET_OBJ(new_target) !=
         JS_VALUE_GET_OBJ(JS_GetActiveFunction(ctx))) {
-        ret = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_OBJECT);
+        ret = ctx->CreateFromConstructor(new_target, JS_CLASS_OBJECT);
     } else {
         int tag = argv[0].norm_tag();
         switch(tag) {
@@ -904,7 +904,7 @@ static JSValue js_object_fromEntries(JSContext *ctx, JSValueConst this_val,
     if (JS_IsException(obj))
         return obj;
 
-    iter = JS_GetIterator(ctx, iterable, FALSE);
+    iter = ctx->GetIterator(iterable, FALSE);
     if (JS_IsException(iter))
         goto fail;
     next_method = ctx->GetProperty(iter, JS_ATOM_next);
@@ -913,7 +913,7 @@ static JSValue js_object_fromEntries(JSContext *ctx, JSValueConst this_val,
 
     for(;;) {
         JSValue key, value, item;
-        item = JS_IteratorNext(ctx, iter, next_method, &done);
+        item = ctx->IteratorNext(iter, next_method, &done);
         if (JS_IsException(item))
             goto fail;
         if (done)
@@ -947,7 +947,7 @@ static JSValue js_object_fromEntries(JSContext *ctx, JSValueConst this_val,
  fail:
     if (JS_IsObject(iter)) {
         /* close the iterator object, preserving pending exception */
-        JS_IteratorClose(ctx, iter, TRUE);
+        ctx->IteratorClose(iter, TRUE);
     }
     ctx->FreeValue(next_method);
     ctx->FreeValue(iter);

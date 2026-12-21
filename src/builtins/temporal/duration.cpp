@@ -64,7 +64,7 @@ static JSValue js_create_duration2(JSContext *ctx, JSValueConst new_target, cons
     *s = *d;
     /* Round fields to float64-representable integers to match spec behavior */
     duration_round_fields_to_float64(s);
-    obj = JS_CreateFromConstructor(ctx, new_target, js_duration_class_id);
+    obj = ctx->CreateFromConstructor(new_target, js_duration_class_id);
     if (JS_IsException(obj)) {
         js_free(ctx, s);
         return JS_EXCEPTION;
@@ -699,7 +699,7 @@ static JSValue js_duration_from(JSContext *ctx, JSValueConst this_val,
 #define DURATION_GETTER(name) \
 static JSValue js_duration_get_##name(JSContext *ctx, JSValueConst this_val) \
 { \
-    JSDurationData *s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id); \
+    JSDurationData *s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id); \
     if (!s) \
         return JS_EXCEPTION; \
     return ctx->NewFloat64((double)s->name); \
@@ -716,7 +716,7 @@ DURATION_GETTER(milliseconds)
 
 static JSValue js_duration_get_microseconds(JSContext *ctx, JSValueConst this_val)
 {
-    JSDurationData *s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    JSDurationData *s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
     if (!s)
         return JS_EXCEPTION;
     return ctx->NewFloat64((double)s->microseconds.int128_value);
@@ -724,7 +724,7 @@ static JSValue js_duration_get_microseconds(JSContext *ctx, JSValueConst this_va
 
 static JSValue js_duration_get_nanoseconds(JSContext *ctx, JSValueConst this_val)
 {
-    JSDurationData *s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    JSDurationData *s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
     if (!s)
         return JS_EXCEPTION;
     return ctx->NewFloat64((double)s->nanoseconds.int128_value);
@@ -732,7 +732,7 @@ static JSValue js_duration_get_nanoseconds(JSContext *ctx, JSValueConst this_val
 
 static JSValue js_duration_get_blank(JSContext *ctx, JSValueConst this_val)
 {
-    JSDurationData *s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    JSDurationData *s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
     if (!s)
         return JS_EXCEPTION;
     return ctx->NewBool(s->years == 0 && s->months == 0 && s->weeks == 0 &&
@@ -744,7 +744,7 @@ static JSValue js_duration_get_blank(JSContext *ctx, JSValueConst this_val)
 static JSValue js_duration_negated(JSContext *ctx, JSValueConst this_val,
                                      int argc, JSValueConst *argv)
 {
-    JSDurationData *s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    JSDurationData *s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
     (void)argc;
     (void)argv;
     JSDurationData d;
@@ -766,7 +766,7 @@ static JSValue js_duration_negated(JSContext *ctx, JSValueConst this_val,
 static JSValue js_duration_abs(JSContext *ctx, JSValueConst this_val,
                                 int argc, JSValueConst *argv)
 {
-    JSDurationData *s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    JSDurationData *s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
     (void)argc;
     (void)argv;
     JSDurationData d;
@@ -787,7 +787,7 @@ static JSValue js_duration_abs(JSContext *ctx, JSValueConst this_val,
 
 static JSValue js_duration_get_sign(JSContext *ctx, JSValueConst this_val)
 {
-    JSDurationData *s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    JSDurationData *s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
     int sign = 0;
     if (!s)
         return JS_EXCEPTION;
@@ -811,7 +811,7 @@ static JSValue js_duration_with(JSContext *ctx, JSValueConst this_val,
     JSValue val;
     int has_any = 0;
     js_int128_t tmp_microseconds, tmp_nanoseconds;
-    s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
     if (!s)
         return JS_EXCEPTION;
     d = *s;
@@ -968,7 +968,7 @@ static JSValue js_duration_add_subtract(JSContext *ctx, JSValueConst this_val,
     JSDurationData *s;
     JSDurationData d;
     JSDurationData result;
-    s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (js_to_temporal_duration(ctx, argv[0], &d) < 0)
@@ -1702,7 +1702,7 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
     if (!JS_IsString(argv[0]) && !JS_IsObject(argv[0]))
         return ctx->ThrowTypeError("total requires a unit argument");
 
-    s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -2220,7 +2220,7 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
     int needs_rounding = 0;
     js_int128_t total_ns, rounded_ns;
 
-    s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -2482,11 +2482,11 @@ static JSValue js_duration_toLocaleString(JSContext *ctx, JSValueConst this_val,
     JSValue args[2];
     int i;
 
-    s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
     if (!s)
         return JS_EXCEPTION;
 
-    df_ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_DURATIONFORMAT);
+    df_ctor = ctx->GetContextValue(JS_INTL_CTOR_DURATIONFORMAT);
 
     for (i = 0; i < argc && i < 2; i++)
         args[i] = argv[i];
@@ -2544,7 +2544,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
     int has_relativeTo = 0;
     TIUnit largestUnit = TI_UNIT_INVALID;
 
-    s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -3330,8 +3330,8 @@ int js_add_duration(JSContext *ctx, JSValue temporal_obj)
 {
     JSValue ctor;
     
-    JS_NewClassID(&js_duration_class_id, JS_GetRuntimePal(JS_GetRuntime(ctx)));
-    JS_NewClass(JS_GetRuntime(ctx), js_duration_class_id, &js_duration_class);
+    JS_NewClassID(&js_duration_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
+    JS_NewClass(ctx->GetRuntime(), js_duration_class_id, &js_duration_class);
     
     ctor = ctx->NewCConstructor((int)js_duration_class_id, "Duration",
                                (JSCFunction *)js_duration_constructor, 0,

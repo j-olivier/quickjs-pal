@@ -434,8 +434,9 @@ JSValue JS_GetIterator2(JSContext *ctx, JSValueConst obj,
     return enum_obj;
 }
 
-JSValue JS_GetIterator(JSContext *ctx, JSValueConst obj, BOOL is_async)
+JSValue JSContext::GetIterator(JSValueConst obj, BOOL is_async)
 {
+    JSContext *ctx = this;
     JSValue method, ret, sync_iter;
 
     if (is_async) {
@@ -522,9 +523,9 @@ JSValue JS_IteratorNext2(JSContext *ctx, JSValueConst enum_obj,
 }
 
 /* Note: always return JS_UNDEFINED when *pdone = TRUE. */
-JSValue JS_IteratorNext(JSContext *ctx, JSValueConst enum_obj,
-                        JSValueConst method, BOOL *pdone)
+JSValue JSContext::IteratorNext(JSValueConst enum_obj, JSValueConst method, BOOL *pdone)
 {
+    JSContext *ctx = this;
     JSValue obj, value, done_val;
     int done;
 
@@ -557,9 +558,9 @@ JSValue JS_IteratorNext(JSContext *ctx, JSValueConst enum_obj,
 }
 
 /* return < 0 in case of exception */
-int JS_IteratorClose(JSContext *ctx, JSValueConst enum_obj,
-                     BOOL is_exception_pending)
+int JSContext::IteratorClose(JSValueConst enum_obj, BOOL is_exception_pending)
 {
+    JSContext *ctx = this;
     JSValue method, ret, ex_obj;
     int res;
 
@@ -602,7 +603,7 @@ static __exception int js_for_of_start(JSContext *ctx, JSValue *sp,
 {
     JSValue op1, obj, method;
     op1 = sp[-1];
-    obj = JS_GetIterator(ctx, op1, is_async);
+    obj = ctx->GetIterator(op1, is_async);
     if (JS_IsException(obj))
         return -1;
     ctx->FreeValue(op1);
@@ -624,7 +625,7 @@ static __exception int js_for_of_next(JSContext *ctx, JSValue *sp, int offset)
     int done = 1;
 
     if (likely(!JS_IsUndefined(sp[offset]))) {
-        value = JS_IteratorNext(ctx, sp[offset], sp[offset + 1], &done);
+        value = ctx->IteratorNext(sp[offset], sp[offset + 1], &done);
         if (JS_IsException(value))
             done = -1;
         if (done) {
@@ -864,7 +865,7 @@ static __exception int js_append_enumerate(JSContext *ctx, JSValue *sp)
     general_case:
         for (;;) {
             BOOL done;
-            value = JS_IteratorNext(ctx, enumobj, method, &done);
+            value = ctx->IteratorNext(enumobj, method, &done);
             if (JS_IsException(value))
                 goto exception_no_close;
             if (done) {
@@ -882,7 +883,7 @@ static __exception int js_append_enumerate(JSContext *ctx, JSValue *sp)
     return 0;
 
  exception:
-    JS_IteratorClose(ctx, enumobj, TRUE);
+    ctx->IteratorClose(enumobj, TRUE);
  exception_no_close:
     ctx->FreeValue(enumobj);
     ctx->FreeValue(method);
@@ -1413,7 +1414,7 @@ static JSValue js_closure(JSContext *ctx, JSValue bfunc,
         /* add the 'prototype' property: delay instantiation to avoid
            creating cycles for every javascript function. The prototype
            object is created on the fly when first accessed */
-        JS_SetConstructorBit(ctx, func_obj, TRUE);
+        ctx->SetConstructorBit(func_obj, TRUE);
         JS_DefineAutoInitProperty(ctx, func_obj, JS_ATOM_prototype,
                                   JSAutoInitIDEnum::JS_AUTOINIT_ID_PROTOTYPE, NULL,
                                   JS_PROP_WRITABLE);
@@ -1476,7 +1477,7 @@ static int js_op_define_class(JSContext *ctx, JSValue *sp,
     if (JS_IsException(ctor))
         goto fail;
     js_method_set_home_object(ctx, ctor, proto);
-    JS_SetConstructorBit(ctx, ctor, TRUE);
+    ctx->SetConstructorBit(ctor, TRUE);
 
     ctx->DefinePropertyValue(ctor, JS_ATOM_length,
                            ctx->NewInt32(b->defined_arg_count),

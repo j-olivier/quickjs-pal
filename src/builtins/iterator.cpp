@@ -38,7 +38,7 @@ static JSValue js_iterator_wrap_next(JSContext *ctx, JSValueConst this_val,
 {
     JSIteratorWrapData *it;
     JSValue method, ret;
-    it = (JSIteratorWrapData *)JS_GetOpaque2(ctx, this_val, JS_CLASS_ITERATOR_WRAP);
+    it = (JSIteratorWrapData *)ctx->GetOpaque2(this_val, JS_CLASS_ITERATOR_WRAP);
     if (!it)
         return JS_EXCEPTION;
     if (magic == GEN_MAGIC_NEXT) {
@@ -98,7 +98,7 @@ JSValue js_iterator_constructor(JSContext *ctx, JSValueConst new_target,
         p->u.cfunc.c_function.generic == js_iterator_constructor) {
         return ctx->ThrowTypeError("abstract class not constructable");
     }
-    return JS_CreateFromConstructor(ctx, new_target, JS_CLASS_ITERATOR);
+    return ctx->CreateFromConstructor(new_target, JS_CLASS_ITERATOR);
 }
 
 // note: deliberately doesn't use space-saving bit fields for
@@ -139,7 +139,7 @@ static JSValue js_iterator_concat_next(JSContext *ctx, JSValueConst this_val,
 
     *pdone = FALSE;
 
-    it = (JSIteratorConcatData *)JS_GetOpaque2(ctx, this_val, JS_CLASS_ITERATOR_CONCAT);
+    it = (JSIteratorConcatData *)ctx->GetOpaque2(this_val, JS_CLASS_ITERATOR_CONCAT);
     if (!it)
         return JS_EXCEPTION;
     if (it->running)
@@ -151,7 +151,7 @@ static JSValue js_iterator_concat_next(JSContext *ctx, JSValueConst this_val,
             /* IteratorClose: leaves the iterator alone when it has no .return
                method and rejects a result that is not an object */
             it->running = TRUE;
-            if (JS_IteratorClose(ctx, it->iter, /*is_exception_pending*/FALSE))
+            if (ctx->IteratorClose(it->iter, /*is_exception_pending*/FALSE))
                 ret = JS_EXCEPTION;
             it->running = FALSE;
             ctx->FreeValue(it->iter);
@@ -412,7 +412,7 @@ static int zip_close_range(JSContext *ctx, JSValue *iters, int count,
 
     while (count > 0) {
         count--;
-        if (JS_IteratorClose(ctx, iters[count], res < 0))
+        if (ctx->IteratorClose(iters[count], res < 0))
             res = -1;
     }
     return res;
@@ -428,7 +428,7 @@ static int js_iterator_zip_close_all(JSContext *ctx, JSIteratorZipData *it,
         if (it->state[i] != ZIP_OPEN)
             continue;
         it->state[i] = ZIP_CLOSED;
-        if (JS_IteratorClose(ctx, it->iters[i], res < 0))
+        if (ctx->IteratorClose(it->iters[i], res < 0))
             res = -1;
     }
     return res;
@@ -443,7 +443,7 @@ static JSValue js_iterator_zip_next(JSContext *ctx, JSValueConst this_val,
     int i, k, done, open;
 
     *pdone = FALSE;
-    it = (JSIteratorZipData *)JS_GetOpaque2(ctx, this_val, JS_CLASS_ITERATOR_ZIP);
+    it = (JSIteratorZipData *)ctx->GetOpaque2(this_val, JS_CLASS_ITERATOR_ZIP);
     if (!it)
         return JS_EXCEPTION;
     if (it->running)
@@ -488,7 +488,7 @@ static JSValue js_iterator_zip_next(JSContext *ctx, JSValueConst this_val,
                 results[i] = ctx->DupValue(it->padding[i]);
                 continue;
             }
-            ret = JS_IteratorNext(ctx, it->iters[i], it->nexts[i], &done);
+            ret = ctx->IteratorNext(it->iters[i], it->nexts[i], &done);
             if (JS_IsException(ret)) {
                 it->state[i] = ZIP_CLOSED;
                 goto fail;
@@ -516,7 +516,7 @@ static JSValue js_iterator_zip_next(JSContext *ctx, JSValueConst this_val,
                     goto fail;
                 }
                 for (k = 1; k < it->count; k++) {
-                    ret = JS_IteratorNext(ctx, it->iters[k], it->nexts[k], &done);
+                    ret = ctx->IteratorNext(it->iters[k], it->nexts[k], &done);
                     if (JS_IsException(ret)) {
                         it->state[k] = ZIP_CLOSED;
                         ret = JS_EXCEPTION;
@@ -687,7 +687,7 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
 
     if (!keyed) {
         /* collect the iterators of the input iterable */
-        inputIter = JS_GetIterator(ctx, iterables, FALSE);
+        inputIter = ctx->GetIterator(iterables, FALSE);
         if (JS_IsException(inputIter))
             goto fail_all;
         inputNext = ctx->GetProperty(inputIter, JS_ATOM_next);
@@ -700,7 +700,7 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
             JSValue *tab, item;
             uint8_t *st;
 
-            item = JS_IteratorNext(ctx, inputIter, inputNext, &done);
+            item = ctx->IteratorNext(inputIter, inputNext, &done);
             if (JS_IsException(item))
                 goto fail_iters;
             if (done) {
@@ -811,7 +811,7 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
         padding[i] = JS_UNDEFINED;
     if (mode == ZIP_MODE_LONGEST && !JS_IsUndefined(paddingOption)) {
         if (!keyed) {
-            paddingIter = JS_GetIterator(ctx, paddingOption, FALSE);
+            paddingIter = ctx->GetIterator(paddingOption, FALSE);
             if (JS_IsException(paddingIter))
                 goto fail_iters;
             paddingNext = ctx->GetProperty(paddingIter, JS_ATOM_next);
@@ -821,7 +821,7 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
             while (pad_count < count) {
                 int done;
                 JSValue item;
-                item = JS_IteratorNext(ctx, paddingIter, paddingNext, &done);
+                item = ctx->IteratorNext(paddingIter, paddingNext, &done);
                 if (JS_IsException(item))
                     goto fail_iters;
                 if (done) {
@@ -833,7 +833,7 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
                 padding[pad_count++] = item;
             }
             if (using_iterator) {
-                if (JS_IteratorClose(ctx, paddingIter, FALSE) < 0)
+                if (ctx->IteratorClose(paddingIter, FALSE) < 0)
                     goto fail_iters;
             }
         } else {
@@ -883,7 +883,7 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
     /* an exception is pending: close the collected iterators */
     zip_close_range(ctx, iters, count, TRUE);
     if (close_input)
-        JS_IteratorClose(ctx, inputIter, TRUE);
+        ctx->IteratorClose(inputIter, TRUE);
  fail_all:
     ctx->FreeValue(iter);
     ctx->FreeValue(next);
@@ -1031,7 +1031,7 @@ static JSValue js_create_iterator_helper(JSContext *ctx, JSValueConst this_val,
 range_error:
     ctx->ThrowRangeError("must be positive");
 fail:
-    JS_IteratorClose(ctx, this_val, TRUE);
+    ctx->IteratorClose(this_val, TRUE);
     return JS_EXCEPTION;
 }
 
@@ -1062,7 +1062,7 @@ static JSValue js_iterator_proto_func(JSContext *ctx, JSValueConst this_val,
         {
             r = JS_TRUE;
             for (idx = 0; /*empty*/; idx++) {
-                item = JS_IteratorNext(ctx, this_val, method, &done);
+                item = ctx->IteratorNext(this_val, method, &done);
                 if (JS_IsException(item))
                     goto fail_no_close;
                 if (done)
@@ -1076,7 +1076,7 @@ static JSValue js_iterator_proto_func(JSContext *ctx, JSValueConst this_val,
                 if (JS_IsException(ret))
                     goto fail;
                 if (!JS_ToBoolFree(ctx, ret)) {
-                    if (JS_IteratorClose(ctx, this_val, FALSE) < 0)
+                    if (ctx->IteratorClose(this_val, FALSE) < 0)
                         r = JS_EXCEPTION;
                     else
                         r = JS_FALSE;
@@ -1091,7 +1091,7 @@ static JSValue js_iterator_proto_func(JSContext *ctx, JSValueConst this_val,
     case JS_ITERATOR_HELPER_KIND_FIND:
         {
             for (idx = 0; /*empty*/; idx++) {
-                item = JS_IteratorNext(ctx, this_val, method, &done);
+                item = ctx->IteratorNext(this_val, method, &done);
                 if (JS_IsException(item))
                     goto fail_no_close;
                 if (done)
@@ -1106,7 +1106,7 @@ static JSValue js_iterator_proto_func(JSContext *ctx, JSValueConst this_val,
                     goto fail;
                 }
                 if (JS_ToBoolFree(ctx, ret)) {
-                    if (JS_IteratorClose(ctx, this_val, FALSE) < 0) {
+                    if (ctx->IteratorClose(this_val, FALSE) < 0) {
                         ctx->FreeValue(item);
                         r = JS_EXCEPTION;
                     } else {
@@ -1124,7 +1124,7 @@ static JSValue js_iterator_proto_func(JSContext *ctx, JSValueConst this_val,
     case JS_ITERATOR_HELPER_KIND_FOR_EACH:
         {
             for (idx = 0; /*empty*/; idx++) {
-                item = JS_IteratorNext(ctx, this_val, method, &done);
+                item = ctx->IteratorNext(this_val, method, &done);
                 if (JS_IsException(item))
                     goto fail_no_close;
                 if (done)
@@ -1148,7 +1148,7 @@ static JSValue js_iterator_proto_func(JSContext *ctx, JSValueConst this_val,
         {
             r = JS_FALSE;
             for (idx = 0; /*empty*/; idx++) {
-                item = JS_IteratorNext(ctx, this_val, method, &done);
+                item = ctx->IteratorNext(this_val, method, &done);
                 if (JS_IsException(item))
                     goto fail_no_close;
                 if (done)
@@ -1162,7 +1162,7 @@ static JSValue js_iterator_proto_func(JSContext *ctx, JSValueConst this_val,
                 if (JS_IsException(ret))
                     goto fail;
                 if (JS_ToBoolFree(ctx, ret)) {
-                    if (JS_IteratorClose(ctx, this_val, FALSE) < 0)
+                    if (ctx->IteratorClose(this_val, FALSE) < 0)
                         r = JS_EXCEPTION;
                     else
                         r = JS_TRUE;
@@ -1183,7 +1183,7 @@ static JSValue js_iterator_proto_func(JSContext *ctx, JSValueConst this_val,
     ctx->FreeValue(method);
     return r;
  fail:
-    JS_IteratorClose(ctx, this_val, TRUE);
+    ctx->IteratorClose(this_val, TRUE);
  fail_no_close:
     ctx->FreeValue(func);
     ctx->FreeValue(method);
@@ -1229,7 +1229,7 @@ static JSValue js_iterator_proto_includes(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     for (skipped = 0; /*empty*/; /*empty*/) {
-        item = JS_IteratorNext(ctx, this_val, method, &done);
+        item = ctx->IteratorNext(this_val, method, &done);
         if (JS_IsException(item)) {
             // IteratorStepValue marks the iterator done, it does not close it.
             ctx->FreeValue(method);
@@ -1244,14 +1244,14 @@ static JSValue js_iterator_proto_includes(JSContext *ctx, JSValueConst this_val,
         } else if (js_same_value_zero(ctx, item, argv[0])) {
             ctx->FreeValue(item);
             ctx->FreeValue(method);
-            if (JS_IteratorClose(ctx, this_val, FALSE) < 0)
+            if (ctx->IteratorClose(this_val, FALSE) < 0)
                 return JS_EXCEPTION;
             return JS_TRUE;
         }
         ctx->FreeValue(item);
     }
 fail:
-    JS_IteratorClose(ctx, this_val, TRUE);
+    ctx->IteratorClose(this_val, TRUE);
     return JS_EXCEPTION;
 }
 
@@ -1278,7 +1278,7 @@ static JSValue js_iterator_proto_reduce(JSContext *ctx, JSValueConst this_val,
         acc = ctx->DupValue(argv[1]);
         idx = 0;
     } else {
-        acc = JS_IteratorNext(ctx, this_val, method, &done);
+        acc = ctx->IteratorNext(this_val, method, &done);
         if (JS_IsException(acc))
             goto exception_no_close;
         if (done) {
@@ -1288,7 +1288,7 @@ static JSValue js_iterator_proto_reduce(JSContext *ctx, JSValueConst this_val,
         idx = 1;
     }
     for (/* empty */; /*empty*/; idx++) {
-        item = JS_IteratorNext(ctx, this_val, method, &done);
+        item = ctx->IteratorNext(this_val, method, &done);
         if (JS_IsException(item))
             goto exception_no_close;
         if (done)
@@ -1312,7 +1312,7 @@ static JSValue js_iterator_proto_reduce(JSContext *ctx, JSValueConst this_val,
     ctx->FreeValue(method);
     return acc;
  exception:
-    JS_IteratorClose(ctx, this_val, TRUE);
+    ctx->IteratorClose(this_val, TRUE);
  exception_no_close:
     ctx->FreeValue(acc);
     ctx->FreeValue(func);
@@ -1337,7 +1337,7 @@ static JSValue js_iterator_proto_toArray(JSContext *ctx, JSValueConst this_val,
     if (JS_IsException(result))
         goto exception;
     for (idx = 0; /*empty*/; idx++) {
-        item = JS_IteratorNext(ctx, this_val, method, &done);
+        item = ctx->IteratorNext(this_val, method, &done);
         if (JS_IsException(item))
             goto exception;
         if (done)
@@ -1371,7 +1371,7 @@ static JSValue js_iterator_proto_join(JSContext *ctx, JSValueConst this_val,
     if (!JS_IsUndefined(argv[0])) {
         sep = ctx->ToString(argv[0]);
         if (JS_IsException(sep)) {
-            JS_IteratorClose(ctx, this_val, /*is_exception_pending*/TRUE);
+            ctx->IteratorClose(this_val, /*is_exception_pending*/TRUE);
             return JS_EXCEPTION;
         }
         p = JS_VALUE_GET_STRING(sep);
@@ -1387,7 +1387,7 @@ static JSValue js_iterator_proto_join(JSContext *ctx, JSValueConst this_val,
     }
     string_buffer_init(ctx, b, 0);
     for (first = TRUE; /*empty*/; first = FALSE) {
-        item = JS_IteratorNext(ctx, this_val, method, &done);
+        item = ctx->IteratorNext(this_val, method, &done);
         if (JS_IsException(item))
             goto fail;
         if (done)
@@ -1411,7 +1411,7 @@ static JSValue js_iterator_proto_join(JSContext *ctx, JSValueConst this_val,
     return string_buffer_end(b);
 
 close:
-    JS_IteratorClose(ctx, this_val, /*is_exception_pending*/TRUE);
+    ctx->IteratorClose(this_val, /*is_exception_pending*/TRUE);
 fail:
     string_buffer_free(b);
     ctx->FreeValue(method);
@@ -1558,7 +1558,7 @@ static JSValue js_iterator_helper_next(JSContext *ctx, JSValueConst this_val,
     if (JS_VALUE_GET_OBJ(this_val)->class_id == JS_CLASS_ITERATOR_CONCAT)
         return js_iterator_concat_next(ctx, this_val, argc, argv, pdone, magic);
     
-    it = (JSIteratorHelperData *)JS_GetOpaque2(ctx, this_val, JS_CLASS_ITERATOR_HELPER);
+    it = (JSIteratorHelperData *)ctx->GetOpaque2(this_val, JS_CLASS_ITERATOR_HELPER);
     if (!it)
         return JS_EXCEPTION;
     if (it->executing)
@@ -1575,14 +1575,14 @@ static JSValue js_iterator_helper_next(JSContext *ctx, JSValueConst this_val,
         ret = JS_UNDEFINED;
         
         if (!JS_IsUndefined(it->inner)) {
-            if (JS_IteratorClose(ctx, it->inner, FALSE))
+            if (ctx->IteratorClose(it->inner, FALSE))
                 ret = JS_EXCEPTION;
             ctx->FreeValue(it->inner);
             ctx->FreeValue(it->inner_next);
             it->inner = JS_UNDEFINED;
             it->inner_next = JS_UNDEFINED;
         }
-        if (JS_IteratorClose(ctx, it->obj, JS_IsException(ret)))
+        if (ctx->IteratorClose(it->obj, JS_IsException(ret)))
             ret = JS_EXCEPTION;
         it->done = TRUE;
         goto done;
@@ -1596,7 +1596,7 @@ static JSValue js_iterator_helper_next(JSContext *ctx, JSValueConst this_val,
             JSValue item;
 
             for (;;) {
-                item = JS_IteratorNext(ctx, it->obj, it->next, pdone);
+                item = ctx->IteratorNext(it->obj, it->next, pdone);
                 if (JS_IsException(item))
                     goto fail_no_close;
                 if (*pdone) {
@@ -1672,7 +1672,7 @@ static JSValue js_iterator_helper_next(JSContext *ctx, JSValueConst this_val,
                 }
             }
 
-            item = JS_IteratorNext(ctx, it->obj, it->next, pdone);
+            item = ctx->IteratorNext(it->obj, it->next, pdone);
             if (JS_IsException(item))
                 goto fail_no_close;
             ret = item;
@@ -1684,7 +1684,7 @@ static JSValue js_iterator_helper_next(JSContext *ctx, JSValueConst this_val,
             JSValue item, selected, index_val;
             JSValueConst args[2];
             for(;;) {
-                item = JS_IteratorNext(ctx, it->obj, it->next, pdone);
+                item = ctx->IteratorNext(it->obj, it->next, pdone);
                 if (JS_IsException(item))
                     goto fail_no_close;
                 if (*pdone) {
@@ -1714,7 +1714,7 @@ static JSValue js_iterator_helper_next(JSContext *ctx, JSValueConst this_val,
             JSValueConst args[2];
             for(;;) {
                 if (JS_IsUndefined(it->inner)) {
-                    item = JS_IteratorNext(ctx, it->obj, it->next, pdone);
+                    item = ctx->IteratorNext(it->obj, it->next, pdone);
                     if (JS_IsException(item))
                         goto fail_no_close;
                     if (*pdone) {
@@ -1738,7 +1738,7 @@ static JSValue js_iterator_helper_next(JSContext *ctx, JSValueConst this_val,
                     it->inner_next = method;
                 }
 
-                item = JS_IteratorNext(ctx, it->inner, it->inner_next, pdone);
+                item = ctx->IteratorNext(it->inner, it->inner_next, pdone);
                 if (JS_IsException(item)) {
                     /* the inner iterator is only marked done, the outer one is
                        closed by the |fail| label */
@@ -1753,7 +1753,7 @@ static JSValue js_iterator_helper_next(JSContext *ctx, JSValueConst this_val,
                     break;
                 }
                 *pdone = FALSE; // The outer iterator must continue.
-                JS_IteratorClose(ctx, it->inner, FALSE);
+                ctx->IteratorClose(it->inner, FALSE);
                 ctx->FreeValue(it->inner);
                 ctx->FreeValue(it->inner_next);
                 it->inner = JS_UNDEFINED;
@@ -1765,7 +1765,7 @@ static JSValue js_iterator_helper_next(JSContext *ctx, JSValueConst this_val,
         {
             JSValue item, index_val;
             JSValueConst args[2];
-            item = JS_IteratorNext(ctx, it->obj, it->next, pdone);
+            item = ctx->IteratorNext(it->obj, it->next, pdone);
             if (JS_IsException(item))
                 goto fail_no_close;
             if (*pdone) {
@@ -1787,13 +1787,13 @@ static JSValue js_iterator_helper_next(JSContext *ctx, JSValueConst this_val,
             JSValue item;
             if (it->count > 0) {
                 it->count--;
-                item = JS_IteratorNext(ctx, it->obj, it->next, pdone);
+                item = ctx->IteratorNext(it->obj, it->next, pdone);
                 if (JS_IsException(item))
                     goto fail_no_close;
                 ret = item;
             } else {
                 *pdone = TRUE;
-                if (JS_IteratorClose(ctx, it->obj, FALSE))
+                if (ctx->IteratorClose(it->obj, FALSE))
                     ret = JS_EXCEPTION;
                 else
                     ret = JS_UNDEFINED;
@@ -1818,7 +1818,7 @@ static JSValue js_iterator_helper_next(JSContext *ctx, JSValueConst this_val,
     return ret;
  fail:
     /* close the iterator object, preserving pending exception */
-    JS_IteratorClose(ctx, it->obj, TRUE);
+    ctx->IteratorClose(it->obj, TRUE);
  fail_no_close:
     ret = JS_EXCEPTION;
     it->done = TRUE;

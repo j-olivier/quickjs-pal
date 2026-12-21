@@ -2028,7 +2028,7 @@ static JSValue js_new_uint8array(JSContext *ctx, JSValue buffer)
     JSValue obj;
     JSArrayBuffer *abuf;
 
-    obj = JS_CreateFromConstructor(ctx, JS_UNDEFINED, JS_CLASS_UINT8_ARRAY);
+    obj = ctx->CreateFromConstructor(JS_UNDEFINED, JS_CLASS_UINT8_ARRAY);
     if (JS_IsException(obj)) {
         ctx->FreeValue(buffer);
         return JS_EXCEPTION;
@@ -2636,7 +2636,7 @@ static JSValue js_array_from_iterator(JSContext *ctx, uint32_t *plen,
         goto fail;
     k = 0;
     for(;;) {
-        val = JS_IteratorNext(ctx, iter, next_method, &done);
+        val = ctx->IteratorNext(iter, next_method, &done);
         if (JS_IsException(val))
             goto fail;
         if (done)
@@ -2667,7 +2667,7 @@ static JSValue js_typed_array_constructor_obj(JSContext *ctx,
     int64_t len;
 
     size_log2 = typed_array_size_log2(classid);
-    ret = JS_CreateFromConstructor(ctx, new_target, classid);
+    ret = ctx->CreateFromConstructor(new_target, classid);
     if (JS_IsException(ret))
         return JS_EXCEPTION;
 
@@ -2722,7 +2722,7 @@ static JSValue js_typed_array_constructor_ta(JSContext *ctx,
     int size_log2;
     JSArrayBuffer *src_abuf, *abuf;
 
-    obj = JS_CreateFromConstructor(ctx, new_target, classid);
+    obj = ctx->CreateFromConstructor(new_target, classid);
     if (JS_IsException(obj))
         return obj;
     p = JS_VALUE_GET_OBJ(src_obj);
@@ -2783,7 +2783,7 @@ JSValue js_typed_array_constructor(JSContext *ctx,
     if (argv[0].tag() != JS_TAG_OBJECT) {
         if (ctx->ToIndex(&len, argv[0]))
             return JS_EXCEPTION;
-        obj = JS_CreateFromConstructor(ctx, new_target, classid);
+        obj = ctx->CreateFromConstructor(new_target, classid);
         if (JS_IsException(obj))
             return JS_EXCEPTION;
         buffer = js_array_buffer_constructor1(ctx, JS_UNDEFINED,
@@ -2796,7 +2796,7 @@ JSValue js_typed_array_constructor(JSContext *ctx,
         JSObject *p = JS_VALUE_GET_OBJ(argv[0]);
         if (p->class_id == JS_CLASS_ARRAY_BUFFER ||
             p->class_id == JS_CLASS_SHARED_ARRAY_BUFFER) {
-            obj = JS_CreateFromConstructor(ctx, new_target, classid);
+            obj = ctx->CreateFromConstructor(new_target, classid);
             if (JS_IsException(obj))
                 return JS_EXCEPTION;
             if (ctx->ToIndex(&offset, argv[1]))
@@ -2917,7 +2917,7 @@ static JSValue js_dataview_constructor(JSContext *ctx,
         track_rab = array_buffer_is_resizable(abuf);
     }
 
-    obj = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_DATAVIEW);
+    obj = ctx->CreateFromConstructor(new_target, JS_CLASS_DATAVIEW);
     if (JS_IsException(obj))
         return JS_EXCEPTION;
     if (abuf->detached) {
@@ -3040,7 +3040,7 @@ static JSValue js_dataview_getValue(JSContext *ctx,
     uint32_t v;
     uint64_t pos;
 
-    ta = (JSTypedArray *)JS_GetOpaque2(ctx, this_obj, JS_CLASS_DATAVIEW);
+    ta = (JSTypedArray *)ctx->GetOpaque2(this_obj, JS_CLASS_DATAVIEW);
     if (!ta)
         return JS_EXCEPTION;
     size = 1 << typed_array_size_log2(class_id);
@@ -3154,7 +3154,7 @@ static JSValue js_dataview_setValue(JSContext *ctx,
     uint64_t pos;
     JSValueConst val;
 
-    ta = (JSTypedArray *)JS_GetOpaque2(ctx, this_obj, JS_CLASS_DATAVIEW);
+    ta = (JSTypedArray *)ctx->GetOpaque2(this_obj, JS_CLASS_DATAVIEW);
     if (!ta)
         return JS_EXCEPTION;
     abuf = ta->buffer->u.array_buffer;
@@ -3889,8 +3889,9 @@ static void notify_async_waiters(JSContext *ctx, struct list_head *ready_list)
    before the next call must be done, 0 if promise callbacks were
    called or -1 if there is no asynchronous waiter left for this
    runtime. */
-int64_t JS_AtomicsPollWaiters(JSContext *ctx)
+int64_t JSContext::AtomicsPollWaiters()
 {
+    JSContext *ctx = this;
     struct list_head *el, *el1, ready_list;
     JSAtomicsWaiter *waiter;
     JSRuntime *rt = ctx->rt;
