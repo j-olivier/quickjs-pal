@@ -1239,6 +1239,26 @@ static uint32_t bc_get_flags(uint32_t flags, int *pidx, int n)
     return val;
 }
 
+/* check that the bytecode is a sequence of valid opcodes whose operands
+   are fully inside the buffer: the fixups below and the interpreter rely
+   on it */
+static int bc_check_opcodes(BCReaderState *s, const uint8_t *bc_buf,
+                            uint32_t bc_len)
+{
+    uint32_t pos = 0;
+    int op;
+
+    while (pos < bc_len) {
+        op = bc_buf[pos];
+        if (op >= OP_COUNT || short_opcode_info(op).size > bc_len - pos) {
+            JS_ThrowSyntaxError(s->ctx, "invalid bytecode");
+            return s->error_state = -1;
+        }
+        pos += short_opcode_info(op).size;
+    }
+    return 0;
+}
+
 static int JS_ReadFunctionBytecode(BCReaderState *s, JSFunctionBytecode *b,
                                    int byte_code_offset, uint32_t bc_len)
 {
@@ -1262,6 +1282,11 @@ static int JS_ReadFunctionBytecode(BCReaderState *s, JSFunctionBytecode *b,
             return -1;
     }
     b->byte_code_buf = bc_buf;
+
+    if (bc_check_opcodes(s, bc_buf, bc_len)) {
+        b->byte_code_len = 0; /* no atom reference was taken yet */
+        return -1;
+    }
 
     if (is_be())
         bc_byte_swap(bc_buf, bc_len);
@@ -1424,6 +1449,13 @@ static JSValue JS_ReadFunctionTag(BCReaderState *s)
         goto fail;
     if (bc_get_leb128_int(s, &local_count))
         goto fail;
+    /* the writer always emits arg_count + var_count; freeing the function
+       relies on it */
+    if (local_count != bc.arg_count + bc.var_count) {
+        JS_ThrowSyntaxError(ctx, "invalid bytecode");
+        s->error_state = -1;
+        goto fail;
+    }
 
     if (bc.has_debug) {
         function_size = sizeof(*b);
