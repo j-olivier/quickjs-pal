@@ -218,6 +218,7 @@ typedef struct JSVarDef {
     uint8_t var_kind : 4; /* see JSVarKindEnum */
     /* if is_captured = TRUE, provides, the index of the corresponding
        JSVarRef on stack */
+    uint8_t var_type; /* JSStaticType, JS_TYPE_NONE if untyped */
     uint16_t var_ref_idx;
     /* function pool index for lexical variables with var_kind =
        JS_VAR_FUNCTION_DECL/JS_VAR_NEW_FUNCTION_DECL or scope level of
@@ -259,6 +260,8 @@ typedef struct JSFunctionDef {
     BOOL in_function_body;
     JSFunctionKindEnum func_kind : 8;
     JSParseFunctionEnum func_type : 8;
+    uint8_t ret_type; /* JSStaticType of the return value */
+    BOOL has_typed_args; /* true if an argument has a type annotation */
     uint8_t js_mode; /* bitmap of JS_MODE_x */
     JSAtom func_name; /* JS_ATOM_NULL if no name */
 

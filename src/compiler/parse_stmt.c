@@ -196,6 +196,15 @@ static void emit_return(JSParseState *s, BOOL hasval)
 {
     BlockEnv *top;
 
+    if (s->cur_func->ret_type != JS_TYPE_NONE) {
+        /* typed return value: a missing value is a TypeError at run time */
+        if (!hasval) {
+            emit_op(s, OP_undefined);
+            hasval = TRUE;
+        }
+        emit_op(s, s->cur_func->ret_type == JS_TYPE_I32 ? OP_check_i32 : OP_check_f64);
+    }
+
     if (s->cur_func->func_kind != JS_FUNC_NORMAL) {
         if (!hasval) {
             /* no value: direct return in case of async generator */
@@ -392,6 +401,12 @@ static __exception int js_parse_var(JSParseState *s, int parse_flags, int tok,
             if (export_flag) {
                 if (!add_export_entry(s, s->cur_func->module, name, name,
                                       JS_EXPORT_TYPE_LOCAL))
+                    goto var_error;
+            }
+
+            if (s->token.val == ':') {
+                /* type annotation ("use types" mode) */
+                if (js_parse_var_type(s, tok, name))
                     goto var_error;
             }
 

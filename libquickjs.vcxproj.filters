@@ -189,6 +189,9 @@
     <ClCompile Include="src\compiler\emit.c">
       <Filter>src\compiler</Filter>
     </ClCompile>
+    <ClCompile Include="src\compiler\types.c">
+      <Filter>src\compiler</Filter>
+    </ClCompile>
     <ClCompile Include="src\compiler\funcdef.c">
       <Filter>src\compiler</Filter>
     </ClCompile>

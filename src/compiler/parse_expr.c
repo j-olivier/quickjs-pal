@@ -2793,6 +2793,8 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                         drop_count = 1;
                         if (name == JS_ATOM_eval && call_type == FUNC_CALL_NORMAL && !has_optional_chain) {
                             /* direct 'eval' */
+                            if (fd->js_mode & JS_MODE_TYPES)
+                                return js_parse_error(s, "direct eval is not allowed in \"use types\" code");
                             opcode = OP_eval;
                         } else {
                             /* verify if function name resolves to a simple

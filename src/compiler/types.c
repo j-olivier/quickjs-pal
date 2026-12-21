@@ -1,0 +1,563 @@
+/*
+ * Static types for the "use types" mode.
+ *
+ * See quickjs.c for the license.
+ *
+ * Overview:
+ *
+ * - A function (or a script) that starts with the "use types" directive is
+ *   in strict mode and may annotate its parameters, its return value and its
+ *   let/const declarations with the types 'i32' and 'f64':
+ *
+ *       "use types";
+ *       function f(a: i32, b: f64): f64 {
+ *           let x: f64 = a * b;
+ *           return x;
+ *       }
+ *
+ * - The parser and resolve_variables() make the typing sound without any
+ *   analysis: every store into a typed variable and every typed return is
+ *   preceded by a check_i32/check_f64 opcode which throws a TypeError if the
+ *   value does not have the declared type. Typed variables cannot be assigned
+ *   from a nested function, so their value always has the declared type.
+ *
+ * - js_resolve_types() runs on the final bytecode. It propagates the types
+ *   of the stack slots with a data flow analysis (the type of a typed
+ *   variable is known, literals have a type, ...) and uses them to rewrite
+ *   opcodes in place: the checks which are proven useless become OP_nop and
+ *   generic arithmetic opcodes become the i32/f64 specialized ones. When a
+ *   type is not known the generic opcode is kept, so the analysis can always
+ *   be conservative.
+ *
+ * Type semantic: 'i32' is a 32 bit integer: i32 + i32, i32 - i32 and
+ * i32 * i32 wrap around (they are specialized to add_i32, sub_i32 and
+ * mul_i32 and give an i32). 'f64' is any JS number. The other arithmetic
+ * operators (including ++, --, unary - and /) on numbers give an f64, so
+ * assigning their result to an i32 variable is checked at run time (it
+ * throws a TypeError if the int32 range is exceeded). The bitwise operators
+ * give an i32 (>>> gives an f64), so x | 0 is the conversion from f64 to
+ * i32.
+ */
+
+/* ---- parsing ---- */
+
+/* parse ': i32' or ': f64'. The current token is ':'. */
+static int js_parse_type(JSParseState *s, int *ptype)
+{
+    JSAtom atom;
+    if (next_token(s))
+        return -1;
+    if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
+        return js_parse_error(s, "type name expected");
+    atom = s->token.u.ident.atom;
+    if (atom == JS_ATOM_i32)
+        *ptype = JS_TYPE_I32;
+    else if (atom == JS_ATOM_f64)
+        *ptype = JS_TYPE_F64;
+    else
+        return js_parse_error(s, "unknown type (expecting i32 or f64)");
+    return next_token(s);
+}
+
+/* parse the type annotation of a let/const declaration. The current token
+   is ':'. */
+static int js_parse_var_type(JSParseState *s, int tok, JSAtom name)
+{
+    JSFunctionDef *fd = s->cur_func;
+    int type, idx;
+
+    if (!(fd->js_mode & JS_MODE_TYPES))
+        return js_parse_error(s, "type annotations require the \"use types\" directive");
+    if (tok != TOK_LET && tok != TOK_CONST)
+        return js_parse_error(s, "only let and const declarations can have a type");
+    if (js_parse_type(s, &type))
+        return -1;
+    idx = find_lexical_decl(s->ctx, fd, name, fd->scope_first, FALSE);
+    if (idx < 0 || idx >= GLOBAL_VAR_OFFSET)
+        return js_parse_error(s, "a typed variable must be declared inside a function or a module");
+    fd->vars[idx].var_type = type;
+    if (s->token.val != '=')
+        return js_parse_error(s, "a typed variable needs an initializer");
+    return 0;
+}
+
+/* called when the function body starts (after the directives): check that
+   the annotations are allowed and check the type of the arguments */
+static int js_parse_typed_prologue(JSParseState *s, JSFunctionDef *fd)
+{
+    int i;
+
+    if (!fd->has_typed_args && fd->ret_type == JS_TYPE_NONE)
+        return 0;
+    if (!(fd->js_mode & JS_MODE_TYPES))
+        return js_parse_error(s, "type annotations require the \"use types\" directive");
+    for (i = 0; i < fd->arg_count; i++) {
+        int type = fd->args[i].var_type;
+        if (type == JS_TYPE_NONE)
+            continue;
+        emit_op(s, OP_get_arg);
+        emit_u16(s, i);
+        emit_op(s, type == JS_TYPE_I32 ? OP_check_i32 : OP_check_f64);
+        emit_op(s, OP_put_arg);
+        emit_u16(s, i);
+    }
+    return 0;
+}
+
+/* ---- data flow analysis ---- */
+
+/* lattice: NONE (unknown) > F64 (number) > I32 */
+static inline int type_join(int a, int b)
+{
+    if (a == b)
+        return a;
+    if (a != JS_TYPE_NONE && b != JS_TYPE_NONE)
+        return JS_TYPE_F64;
+    return JS_TYPE_NONE;
+}
+
+typedef struct TypePass {
+    JSContext *ctx;
+    JSFunctionDef *fd;
+    uint8_t *bc;
+    int bc_len;
+    int cap;                /* max stack depth + 1 */
+    int32_t *leader_of_pc;  /* index in the leader tables or -1 */
+    int leader_count;
+    int *leader_pc;
+    int *leader_depth;      /* -1 if no state yet */
+    uint8_t *leader_types;  /* cap entries per leader */
+    uint8_t *queued;
+    int *work;
+    int work_len;
+    BOOL bail;              /* the analysis gave up: do not rewrite anything */
+    BOOL rewrite;
+} TypePass;
+
+static void tp_enqueue(TypePass *p, int li)
+{
+    if (!p->queued[li]) {
+        p->queued[li] = 1;
+        p->work[p->work_len++] = li;
+    }
+}
+
+/* merge a state into the leader at the given pc */
+static void tp_merge(TypePass *p, int pc, int depth, const uint8_t *st)
+{
+    int li, i;
+    uint8_t *lt;
+
+    if (pc < 0 || pc >= p->bc_len || p->leader_of_pc[pc] < 0 || depth >= p->cap) {
+        p->bail = TRUE;
+        return;
+    }
+    li = p->leader_of_pc[pc];
+    lt = &p->leader_types[li * p->cap];
+    if (p->leader_depth[li] < 0) {
+        p->leader_depth[li] = depth;
+        memcpy(lt, st, depth);
+        tp_enqueue(p, li);
+    } else if (p->leader_depth[li] != depth) {
+        p->bail = TRUE;
+    } else {
+        BOOL changed = FALSE;
+        for (i = 0; i < depth; i++) {
+            int t = type_join(lt[i], st[i]);
+            if (t != lt[i]) {
+                lt[i] = t;
+                changed = TRUE;
+            }
+        }
+        if (changed)
+            tp_enqueue(p, li);
+    }
+}
+
+static int tp_var_type(TypePass *p, BOOL is_arg, int idx)
+{
+    JSFunctionDef *fd = p->fd;
+    if (is_arg)
+        return idx < fd->arg_count ? fd->args[idx].var_type : JS_TYPE_NONE;
+    else
+        return idx < fd->var_count ? fd->vars[idx].var_type : JS_TYPE_NONE;
+}
+
+static int tp_const_type(TypePass *p, int idx)
+{
+    JSFunctionDef *fd = p->fd;
+    JSValue v;
+    if (idx < 0 || idx >= fd->cpool_count)
+        return JS_TYPE_NONE;
+    v = fd->cpool[idx];
+    if (JS_VALUE_GET_TAG(v) == JS_TAG_INT)
+        return JS_TYPE_I32;
+    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(v)))
+        return JS_TYPE_F64;
+    return JS_TYPE_NONE;
+}
+
+/* return TRUE if the instruction at 'pc' stores into the argument 'idx' */
+static BOOL tp_is_store_arg(TypePass *p, int pc, int idx)
+{
+    int op;
+    if (pc >= p->bc_len)
+        return FALSE;
+    op = p->bc[pc];
+    if (op == OP_put_arg || op == OP_set_arg)
+        return pc + 3 <= p->bc_len && get_u16(p->bc + pc + 1) == idx;
+    if (op >= OP_put_arg0 && op <= OP_put_arg3)
+        return op - OP_put_arg0 == idx;
+    if (op >= OP_set_arg0 && op <= OP_set_arg3)
+        return op - OP_set_arg0 == idx;
+    return FALSE;
+}
+
+/* simulate the instructions starting at 'pc' until the end of the basic
+   block. 'st' contains the stack types and is modified. If p->rewrite is
+   true, the opcodes are rewritten. */
+static void tp_run_block(TypePass *p, int start, int depth, uint8_t *st)
+{
+    const uint8_t *bc = p->bc;
+    int pc = start;
+    int prev_arg = -1; /* argument read by the previous instruction */
+
+    for (;;) {
+        const JSOpCode *oi;
+        int op, n_pop, n_push, size, i, t0, t1, rt;
+        int this_arg = -1; /* argument read by this instruction */
+
+        if (p->bail)
+            return;
+        if (pc != start && p->leader_of_pc[pc] >= 0) {
+            /* fall through to another basic block */
+            tp_merge(p, pc, depth, st);
+            return;
+        }
+        if (pc >= p->bc_len) {
+            p->bail = TRUE;
+            return;
+        }
+        op = bc[pc];
+        if (op == 0 || op >= OP_COUNT) {
+            p->bail = TRUE;
+            return;
+        }
+        oi = &short_opcode_info(op);
+        size = oi->size;
+        n_pop = oi->n_pop;
+        n_push = oi->n_push;
+        if (oi->fmt == OP_FMT_npop || oi->fmt == OP_FMT_npop_u16)
+            n_pop += get_u16(bc + pc + 1);
+        else if (oi->fmt == OP_FMT_npopx)
+            n_pop += op - OP_call0;
+        if (depth < n_pop || pc + size > p->bc_len) {
+            p->bail = TRUE;
+            return;
+        }
+#define TOP(i) st[depth - 1 - (i)]
+#define SET_OP(new_op) do { if (p->rewrite) p->bc[pc] = (new_op); } while (0)
+        switch (op) {
+        /* constants */
+        case OP_push_minus1: case OP_push_0: case OP_push_1: case OP_push_2:
+        case OP_push_3: case OP_push_4: case OP_push_5: case OP_push_6:
+        case OP_push_7: case OP_push_i8: case OP_push_i16: case OP_push_i32:
+            st[depth++] = JS_TYPE_I32;
+            break;
+        case OP_push_const:
+            st[depth++] = tp_const_type(p, get_u32(bc + pc + 1));
+            break;
+        case OP_push_const8:
+            st[depth++] = tp_const_type(p, bc[pc + 1]);
+            break;
+        /* variables */
+        case OP_get_loc: case OP_get_loc_check:
+            st[depth++] = tp_var_type(p, FALSE, get_u16(bc + pc + 1));
+            break;
+        case OP_get_loc8:
+            st[depth++] = tp_var_type(p, FALSE, bc[pc + 1]);
+            break;
+        case OP_get_loc0: case OP_get_loc1: case OP_get_loc2: case OP_get_loc3:
+            st[depth++] = tp_var_type(p, FALSE, op - OP_get_loc0);
+            break;
+        case OP_get_arg:
+            this_arg = get_u16(bc + pc + 1);
+            st[depth++] = tp_var_type(p, TRUE, this_arg);
+            break;
+        case OP_get_arg0: case OP_get_arg1: case OP_get_arg2: case OP_get_arg3:
+            this_arg = op - OP_get_arg0;
+            st[depth++] = tp_var_type(p, TRUE, this_arg);
+            break;
+        /* stack manipulation */
+        case OP_dup:
+            st[depth] = st[depth - 1];
+            depth++;
+            break;
+        case OP_drop:
+            depth--;
+            break;
+        case OP_swap:
+            t0 = TOP(0);
+            TOP(0) = TOP(1);
+            TOP(1) = t0;
+            break;
+        case OP_nip:
+            TOP(1) = TOP(0);
+            depth--;
+            break;
+        case OP_nop:
+            break;
+        case OP_set_loc: case OP_set_loc_check: case OP_set_loc8:
+        case OP_set_loc0: case OP_set_loc1: case OP_set_loc2: case OP_set_loc3:
+        case OP_set_arg: case OP_set_arg0: case OP_set_arg1: case OP_set_arg2:
+        case OP_set_arg3:
+            /* the value stays on the stack */
+            break;
+        /* checks */
+        case OP_check_i32:
+            /* the check of the arguments done at the start of the function
+               (get_arg N; check; put_arg N) must be kept: the declared
+               type of the arguments is only valid after it */
+            if (TOP(0) == JS_TYPE_I32 &&
+                !(prev_arg >= 0 && tp_is_store_arg(p, pc + 1, prev_arg)))
+                SET_OP(OP_nop);
+            TOP(0) = JS_TYPE_I32;
+            break;
+        case OP_check_f64:
+            if (TOP(0) != JS_TYPE_NONE) {
+                if (!(prev_arg >= 0 && tp_is_store_arg(p, pc + 1, prev_arg)))
+                    SET_OP(OP_nop);
+            } else {
+                TOP(0) = JS_TYPE_F64;
+            }
+            break;
+        /* arithmetic */
+        case OP_add: case OP_sub: case OP_mul:
+            t0 = TOP(0);
+            t1 = TOP(1);
+            depth--;
+            if (t0 == JS_TYPE_I32 && t1 == JS_TYPE_I32) {
+                SET_OP(op == OP_add ? OP_add_i32 :
+                       op == OP_sub ? OP_sub_i32 : OP_mul_i32);
+                rt = JS_TYPE_I32;
+            } else if (t0 != JS_TYPE_NONE && t1 != JS_TYPE_NONE) {
+                rt = JS_TYPE_F64;
+            } else {
+                rt = JS_TYPE_NONE;
+            }
+            TOP(0) = rt;
+            break;
+        case OP_div: case OP_mod: case OP_pow: case OP_shr:
+            t0 = TOP(0);
+            t1 = TOP(1);
+            depth--;
+            TOP(0) = (t0 != JS_TYPE_NONE && t1 != JS_TYPE_NONE) ?
+                JS_TYPE_F64 : JS_TYPE_NONE;
+            break;
+        case OP_and: case OP_or: case OP_xor: case OP_shl: case OP_sar:
+            t0 = TOP(0);
+            t1 = TOP(1);
+            depth--;
+            TOP(0) = (t0 != JS_TYPE_NONE && t1 != JS_TYPE_NONE) ?
+                JS_TYPE_I32 : JS_TYPE_NONE;
+            break;
+        case OP_not:
+            TOP(0) = (TOP(0) != JS_TYPE_NONE) ? JS_TYPE_I32 : JS_TYPE_NONE;
+            break;
+        case OP_plus:
+            /* the result is always a number (or an exception) */
+            if (TOP(0) != JS_TYPE_I32)
+                TOP(0) = JS_TYPE_F64;
+            break;
+        case OP_neg: case OP_inc: case OP_dec:
+            /* i32 operands can overflow to a float64, e.g. -0 or INT32_MAX + 1 */
+            if (TOP(0) != JS_TYPE_NONE)
+                TOP(0) = JS_TYPE_F64;
+            break;
+        case OP_post_inc: case OP_post_dec:
+            /* a -> a(numeric) a+1 */
+            t0 = TOP(0);
+            if (t0 == JS_TYPE_NONE) {
+                st[depth++] = JS_TYPE_NONE;
+            } else {
+                st[depth++] = JS_TYPE_F64;
+            }
+            break;
+        /* control flow */
+        case OP_goto:
+            tp_merge(p, pc + 1 + (int32_t)get_u32(bc + pc + 1), depth, st);
+            return;
+        case OP_goto16:
+            tp_merge(p, pc + 1 + (int16_t)get_u16(bc + pc + 1), depth, st);
+            return;
+        case OP_goto8:
+            tp_merge(p, pc + 1 + (int8_t)bc[pc + 1], depth, st);
+            return;
+        case OP_if_true: case OP_if_false:
+            depth--;
+            tp_merge(p, pc + 1 + (int32_t)get_u32(bc + pc + 1), depth, st);
+            break;
+        case OP_if_true8: case OP_if_false8:
+            depth--;
+            tp_merge(p, pc + 1 + (int8_t)bc[pc + 1], depth, st);
+            break;
+        case OP_catch:
+            /* the exception handler starts with the same stack, the catch
+               offset being replaced by the exception */
+            st[depth++] = JS_TYPE_NONE;
+            tp_merge(p, pc + 1 + (int32_t)get_u32(bc + pc + 1), depth, st);
+            break;
+        case OP_gosub:
+            st[depth] = JS_TYPE_NONE;
+            tp_merge(p, pc + 1 + (int32_t)get_u32(bc + pc + 1), depth + 1, st);
+            break;
+        case OP_return: case OP_return_undef: case OP_return_async:
+        case OP_throw: case OP_throw_error: case OP_ret:
+        case OP_tail_call: case OP_tail_call_method:
+            return;
+        case OP_with_get_var: case OP_with_put_var: case OP_with_delete_var:
+        case OP_with_make_ref: case OP_with_get_ref:
+            p->bail = TRUE;
+            return;
+        default:
+            /* unknown results */
+            depth -= n_pop;
+            for (i = 0; i < n_push; i++)
+                st[depth++] = JS_TYPE_NONE;
+            break;
+        }
+#undef TOP
+#undef SET_OP
+        if (depth >= p->cap) {
+            p->bail = TRUE;
+            return;
+        }
+        prev_arg = this_arg;
+        pc += size;
+    }
+}
+
+/* mark the target of the branch at 'pc' as the start of a basic block */
+static void tp_mark_target(TypePass *p, int target)
+{
+    if (target < 0 || target >= p->bc_len) {
+        p->bail = TRUE;
+        return;
+    }
+    if (p->leader_of_pc[target] < 0)
+        p->leader_of_pc[target] = p->leader_count++;
+}
+
+static int js_resolve_types_body(TypePass *p, int stack_size)
+{
+    JSContext *ctx = p->ctx;
+    const uint8_t *bc = p->bc;
+    int pc, i, nleaders;
+    uint8_t *st = NULL;
+
+    p->cap = stack_size + 2;
+
+    p->leader_of_pc = (int32_t *)js_malloc(ctx, sizeof(p->leader_of_pc[0]) * p->bc_len);
+    if (!p->leader_of_pc)
+        return -1;
+    for (pc = 0; pc < p->bc_len; pc++)
+        p->leader_of_pc[pc] = -1;
+    p->leader_count = 0;
+
+    /* find the basic block starts */
+    tp_mark_target(p, 0);
+    for (pc = 0; pc < p->bc_len && !p->bail;) {
+        int op = bc[pc];
+        const JSOpCode *oi;
+        if (op == 0 || op >= OP_COUNT) {
+            p->bail = TRUE;
+            break;
+        }
+        oi = &short_opcode_info(op);
+        switch (op) {
+        case OP_goto: case OP_if_true: case OP_if_false: case OP_catch:
+        case OP_gosub:
+            tp_mark_target(p, pc + 1 + (int32_t)get_u32(bc + pc + 1));
+            break;
+        case OP_goto16:
+            tp_mark_target(p, pc + 1 + (int16_t)get_u16(bc + pc + 1));
+            break;
+        case OP_goto8: case OP_if_true8: case OP_if_false8:
+            tp_mark_target(p, pc + 1 + (int8_t)bc[pc + 1]);
+            break;
+        default:
+            break;
+        }
+        pc += oi->size;
+    }
+    if (p->bail)
+        return 0;
+
+    nleaders = p->leader_count;
+    p->leader_pc = (int *)js_malloc(ctx, sizeof(int) * nleaders);
+    p->leader_depth = (int *)js_malloc(ctx, sizeof(int) * nleaders);
+    p->leader_types = (uint8_t *)js_malloc(ctx, (size_t)nleaders * p->cap);
+    p->queued = (uint8_t *)js_mallocz(ctx, nleaders);
+    p->work = (int *)js_malloc(ctx, sizeof(int) * nleaders);
+    st = (uint8_t *)js_malloc(ctx, p->cap);
+    if (!p->leader_pc || !p->leader_depth || !p->leader_types ||
+        !p->queued || !p->work || !st) {
+        js_free(ctx, st);
+        return -1;
+    }
+    for (pc = 0; pc < p->bc_len; pc++) {
+        if (p->leader_of_pc[pc] >= 0)
+            p->leader_pc[p->leader_of_pc[pc]] = pc;
+    }
+    for (i = 0; i < nleaders; i++)
+        p->leader_depth[i] = -1;
+    p->work_len = 0;
+
+    /* fixed point: the entry has an empty stack */
+    p->rewrite = FALSE;
+    tp_merge(p, 0, 0, st);
+    while (p->work_len > 0 && !p->bail) {
+        int li = p->work[--p->work_len];
+        p->queued[li] = 0;
+        memcpy(st, &p->leader_types[li * p->cap], p->leader_depth[li]);
+        tp_run_block(p, p->leader_pc[li], p->leader_depth[li], st);
+    }
+
+    /* rewrite the reachable blocks */
+    if (!p->bail) {
+        p->rewrite = TRUE;
+        for (i = 0; i < nleaders && !p->bail; i++) {
+            if (p->leader_depth[i] < 0)
+                continue; /* unreachable */
+            memcpy(st, &p->leader_types[i * p->cap], p->leader_depth[i]);
+            tp_run_block(p, p->leader_pc[i], p->leader_depth[i], st);
+        }
+    }
+    js_free(ctx, st);
+    return 0;
+}
+
+/* Specialize the final bytecode of 'fd' using the static types. If the
+   analysis gives up, the bytecode is left unchanged except for the opcodes
+   already rewritten, which are always valid. */
+static int js_resolve_types(JSContext *ctx, JSFunctionDef *fd, int stack_size)
+{
+    TypePass tp, *p = &tp;
+    int ret;
+
+    if (!(fd->js_mode & JS_MODE_TYPES) || fd->byte_code.size == 0)
+        return 0;
+    memset(p, 0, sizeof(*p));
+    p->ctx = ctx;
+    p->fd = fd;
+    p->bc = fd->byte_code.buf;
+    p->bc_len = fd->byte_code.size;
+    ret = js_resolve_types_body(p, stack_size);
+    js_free(ctx, p->leader_of_pc);
+    js_free(ctx, p->leader_pc);
+    js_free(ctx, p->leader_depth);
+    js_free(ctx, p->leader_types);
+    js_free(ctx, p->queued);
+    js_free(ctx, p->work);
+    return ret;
+}

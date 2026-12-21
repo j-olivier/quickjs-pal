@@ -43,6 +43,7 @@
 #include "src/vm/generator.c"
 #include "src/compiler/lexer.c"
 #include "src/compiler/emit.c"
+#include "src/compiler/types.c"
 #include "src/compiler/parse_expr.c"
 #include "src/compiler/parse_stmt.c"
 #include "src/vm/module.c"

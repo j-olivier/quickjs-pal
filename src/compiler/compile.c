@@ -109,6 +109,9 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
     if (compute_stack_size(ctx, fd, &stack_size) < 0)
         goto fail;
 
+    if (js_resolve_types(ctx, fd, stack_size) < 0)
+        goto fail;
+
     if (fd->strip_debug) {
         function_size = offsetof(JSFunctionBytecode, debug);
     } else {
@@ -396,6 +399,10 @@ static __exception int js_parse_directives(JSParseState *s)
         if (!strcmp(str, "use strict")) {
             s->cur_func->has_use_strict = TRUE;
             s->cur_func->js_mode |= JS_MODE_STRICT;
+        } else if (!strcmp(str, "use types")) {
+            /* typed mode implies strict mode */
+            s->cur_func->has_use_strict = TRUE;
+            s->cur_func->js_mode |= JS_MODE_STRICT | JS_MODE_TYPES;
         }
     }
     return js_parse_seek_token(s, &pos);
@@ -749,6 +756,18 @@ static __exception int js_parse_function_decl2(JSParseState *s,
                     goto fail;
                 if (next_token(s))
                     goto fail;
+                if (s->token.val == ':') {
+                    /* type annotation (checked later: needs "use types") */
+                    int arg_type;
+                    if (rest || fd->has_parameter_expressions) {
+                        js_parse_error(s, "typed parameters cannot be rest parameters or be used with parameter expressions");
+                        goto fail;
+                    }
+                    if (js_parse_type(s, &arg_type))
+                        goto fail;
+                    fd->args[idx].var_type = arg_type;
+                    fd->has_typed_args = TRUE;
+                }
                 if (rest) {
                     emit_op(s, OP_rest);
                     emit_u16(s, idx);
@@ -861,6 +880,18 @@ static __exception int js_parse_function_decl2(JSParseState *s,
     if (next_token(s))
         goto fail;
 
+    if (s->token.val == ':' && func_type != JS_PARSE_FUNC_ARROW) {
+        /* return type annotation (checked later: needs "use types") */
+        int ret_type;
+        if (func_kind != JS_FUNC_NORMAL) {
+            js_parse_error(s, "return types are not supported for generator and async functions");
+            goto fail;
+        }
+        if (js_parse_type(s, &ret_type))
+            goto fail;
+        fd->ret_type = ret_type;
+    }
+
     /* generator function: yield after the parameters are evaluated */
     if (func_kind == JS_FUNC_GENERATOR ||
         func_kind == JS_FUNC_ASYNC_GENERATOR)
@@ -879,6 +910,8 @@ static __exception int js_parse_function_decl2(JSParseState *s,
 
         if (s->token.val != '{') {
             if (js_parse_function_check_names(s, fd, func_name))
+                goto fail;
+            if (js_parse_typed_prologue(s, fd))
                 goto fail;
 
             if (js_parse_assign_expr(s))
@@ -912,6 +945,8 @@ static __exception int js_parse_function_decl2(JSParseState *s,
 
     /* in strict_mode, check function and argument names */
     if (js_parse_function_check_names(s, fd, func_name))
+        goto fail;
+    if (js_parse_typed_prologue(s, fd))
         goto fail;
 
     {

@@ -271,6 +271,9 @@
     <ClCompile Include="src\compiler\emit.c">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
+    <ClCompile Include="src\compiler\types.c">
+      <ExcludedFromBuild>true</ExcludedFromBuild>
+    </ClCompile>
     <ClCompile Include="src\compiler\funcdef.c">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>

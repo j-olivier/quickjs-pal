@@ -398,6 +398,14 @@ struct JSClass {
 #define JS_MODE_STRICT (1 << 0)
 #define JS_MODE_ASYNC  (1 << 2) /* async function */
 #define JS_MODE_BACKTRACE_BARRIER (1 << 3) /* stop backtrace before this frame */
+#define JS_MODE_TYPES (1 << 4) /* "use types": typed i32/f64 declarations */
+
+/* static types of variables and return values (JS_MODE_TYPES) */
+typedef enum JSStaticType {
+    JS_TYPE_NONE = 0, /* untyped */
+    JS_TYPE_I32 = 1,  /* int32, always stored with the int tag */
+    JS_TYPE_F64 = 2,  /* any JS number (int32 or float64) */
+} JSStaticType;
 
 typedef struct JSStackFrame {
     struct JSStackFrame *prev_frame; /* NULL if first stack frame */

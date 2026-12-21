@@ -270,6 +270,8 @@ DEF(URIError, "URIError")
 DEF(InternalError, "InternalError")
 DEF(AggregateError, "AggregateError")
 DEF(SuppressedError, "SuppressedError")
+DEF(i32, "i32")
+DEF(f64, "f64")
 /* private symbols */
 DEF(Private_brand, "<brand>")
 /* symbols */

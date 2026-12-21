@@ -262,6 +262,12 @@ DEF(using_dispose_async, 3, 0, 1, loc)
 DEF(using_dispose_merge, 1, 2, 1, none)
 DEF(  using_dispose_end, 1, 1, 0, none)
 DEF(        using_check, 2, 1, 2, u8) /* obj -> obj method */
+/* typed ("use types") opcodes: see src/compiler/types.c */
+DEF(    check_i32, 1, 1, 1, none) /* throw a TypeError unless the top is an int32 */
+DEF(    check_f64, 1, 1, 1, none) /* throw a TypeError unless the top is a number */
+DEF(      add_i32, 1, 2, 1, none) /* wrapping int32 addition */
+DEF(      sub_i32, 1, 2, 1, none)
+DEF(      mul_i32, 1, 2, 1, none)
 /* must be the last non short and non temporary opcode */
 DEF(            nop, 1, 0, 0, none)
 

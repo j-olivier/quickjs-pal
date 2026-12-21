@@ -333,6 +333,13 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
         /* OP_scope_put_var_init is only used to initialize a
            lexical variable, so it is never used in a with or var object. It
            can be used with a closure (module global variable case). */
+        if (op == OP_scope_make_ref &&
+            ((var_idx & ARGUMENT_VAR_OFFSET) ?
+             s->args[var_idx - ARGUMENT_VAR_OFFSET].var_type :
+             s->vars[var_idx].var_type) != JS_TYPE_NONE) {
+            JS_ThrowSyntaxError(ctx, "a typed variable cannot be accessed by reference");
+            return -1;
+        }
         switch (op) {
         case OP_scope_make_ref:
             if (!(var_idx & ARGUMENT_VAR_OFFSET) &&
@@ -394,6 +401,14 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
         case OP_scope_put_var_init:
         local_scope_var:
             is_put = (op == OP_scope_put_var || op == OP_scope_put_var_init);
+            if (is_put) {
+                /* typed variable ("use types"): check the stored value */
+                int vtype = (var_idx & ARGUMENT_VAR_OFFSET) ?
+                    s->args[var_idx - ARGUMENT_VAR_OFFSET].var_type :
+                    s->vars[var_idx].var_type;
+                if (vtype != JS_TYPE_NONE)
+                    dbuf_putc(bc, vtype == JS_TYPE_I32 ? OP_check_i32 : OP_check_f64);
+            }
             if (var_idx & ARGUMENT_VAR_OFFSET) {
                 dbuf_putc(bc, OP_get_arg + is_put);
                 dbuf_put_u16(bc, var_idx - ARGUMENT_VAR_OFFSET);
@@ -636,6 +651,15 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
         }
     } else {
         /* find the corresponding closure variable */
+        if ((op == OP_scope_put_var || op == OP_scope_make_ref) &&
+            ((var_idx & ARGUMENT_VAR_OFFSET) ?
+             fd->args[var_idx - ARGUMENT_VAR_OFFSET].var_type :
+             fd->vars[var_idx].var_type) != JS_TYPE_NONE) {
+            char buf[ATOM_GET_STR_BUF_SIZE];
+            JS_ThrowSyntaxError(ctx, "cannot assign to the typed variable '%s' from a nested function",
+                                JS_AtomGetStr(ctx, buf, sizeof(buf), var_name));
+            return -1;
+        }
         if (var_idx & ARGUMENT_VAR_OFFSET) {
             if (capture_var(fd, &fd->args[var_idx - ARGUMENT_VAR_OFFSET]))
                 return -1;

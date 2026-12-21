@@ -3224,6 +3224,49 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
 
         CASE(OP_nop):
             BREAK;
+        CASE(OP_check_i32):
+            {
+                JSValue v = sp[-1];
+                if (unlikely(JS_VALUE_GET_TAG(v) != JS_TAG_INT)) {
+                    double d;
+                    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(v)) &&
+                        (d = JS_VALUE_GET_FLOAT64(v)) >= -2147483648.0 &&
+                        d <= 2147483647.0 && d == (double)(int32_t)d) {
+                        /* integral float64: store it with the int tag */
+                        sp[-1] = JS_NewInt32(ctx, (int32_t)d);
+                    } else {
+                        sf->cur_pc = pc;
+                        JS_ThrowTypeError(ctx, "i32 expected");
+                        goto exception;
+                    }
+                }
+            }
+            BREAK;
+        CASE(OP_check_f64):
+            {
+                int tag = JS_VALUE_GET_TAG(sp[-1]);
+                if (unlikely(tag != JS_TAG_INT && !JS_TAG_IS_FLOAT64(tag))) {
+                    sf->cur_pc = pc;
+                    JS_ThrowTypeError(ctx, "f64 expected");
+                    goto exception;
+                }
+            }
+            BREAK;
+        CASE(OP_add_i32):
+            sp[-2] = JS_NewInt32(ctx, (int32_t)((uint32_t)JS_VALUE_GET_INT(sp[-2]) +
+                                                (uint32_t)JS_VALUE_GET_INT(sp[-1])));
+            sp--;
+            BREAK;
+        CASE(OP_sub_i32):
+            sp[-2] = JS_NewInt32(ctx, (int32_t)((uint32_t)JS_VALUE_GET_INT(sp[-2]) -
+                                                (uint32_t)JS_VALUE_GET_INT(sp[-1])));
+            sp--;
+            BREAK;
+        CASE(OP_mul_i32):
+            sp[-2] = JS_NewInt32(ctx, (int32_t)((uint32_t)JS_VALUE_GET_INT(sp[-2]) *
+                                                (uint32_t)JS_VALUE_GET_INT(sp[-1])));
+            sp--;
+            BREAK;
         CASE(OP_is_undefined_or_null):
             if (JS_VALUE_GET_TAG(sp[-1]) == JS_TAG_UNDEFINED ||
                 JS_VALUE_GET_TAG(sp[-1]) == JS_TAG_NULL) {
