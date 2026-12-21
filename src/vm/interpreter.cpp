@@ -41,7 +41,7 @@ static JSValue js_call_c_function(JSContext *ctx, JSValueConst func_obj,
 
     if (unlikely(argc < arg_count)) {
         /* ensure that at least argc_count arguments are readable */
-        arg_buf = (JSValue *)js_call_stack_alloc(rt, sizeof(arg_buf[0]) * arg_count);
+        arg_buf = (JSValueConst *)js_call_stack_alloc(rt, sizeof(arg_buf[0]) * arg_count);
         if (!arg_buf) {
             rt->current_stack_frame = prev_sf;
             return JS_ThrowStackOverflow(ctx);
@@ -165,7 +165,7 @@ static JSValue js_call_bound_function(JSContext *ctx, JSValueConst func_obj,
     if (js_check_stack_overflow(rt, JS_CALL_STACK_OVERHEAD))
         return JS_ThrowStackOverflow(ctx);
     stack_mark = rt->call_stack_top;
-    arg_buf = (JSValue *)js_call_stack_alloc(rt, sizeof(JSValue) * arg_count);
+    arg_buf = (JSValueConst *)js_call_stack_alloc(rt, sizeof(JSValue) * arg_count);
     if (!arg_buf)
         return JS_ThrowStackOverflow(ctx);
     for(i = 0; i < bf->argc; i++) {

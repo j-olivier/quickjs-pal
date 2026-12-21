@@ -1931,83 +1931,106 @@ static JSValue js_intl_string_localeCompare(JSContext *ctx, JSValueConst this_va
 /* --------------------------------------------------------------------- */
 
 static const uint32_t nf_digit_base[NS_COUNT] = {
-    [NS_ADLM]    = 0x1E950,
-    [NS_AHOM]    = 0x11730,
-    [NS_ARAB]    = 0x0660,
-    [NS_ARABEXT] = 0x06F0,
-    [NS_BALI]    = 0x1B50,
-    [NS_BENG]    = 0x09E6,
-    [NS_BHKS]    = 0x11C50,
-    [NS_BRAH]    = 0x11066,
-    [NS_CAKM]    = 0x11136,
-    [NS_CHAM]    = 0xAA50,
-    [NS_DEVA]    = 0x0966,
-    [NS_DIAK]    = 0x11950,
-    [NS_FULLWIDE]= 0xFF10,
-    [NS_GARA]    = 0x10D40,
-    [NS_GONG]    = 0x11DA0,
-    [NS_GONM]    = 0x11D50,
-    [NS_GUJR]    = 0x0AE6,
-    [NS_GUKH]    = 0x16130,
-    [NS_GURU]    = 0x0A66,
-    [NS_HMNG]    = 0x16B50,
-    [NS_HMNP]    = 0x1E140,
-    [NS_JAVA]    = 0xA9D0,
-    [NS_KALI]    = 0xA900,
-    [NS_KAWI]    = 0x11F50,
-    [NS_KHMR]    = 0x17E0,
-    [NS_KNDA]    = 0x0CE6,
-    [NS_KRAI]    = 0x16D70,
-    [NS_LANA]    = 0x1A80,
-    [NS_LANATHAM]= 0x1A90,
-    [NS_LAOO]    = 0x0ED0,
-    [NS_LATN]    = 0x0030,
-    [NS_LEPC]    = 0x1C40,
-    [NS_LIMB]    = 0x1946,
-    [NS_MATHBOLD]= 0x1D7CE,
-    [NS_MATHDBL] = 0x1D7D8,
-    [NS_MATHMONO]= 0x1D7F6,
-    [NS_MATHSANB]= 0x1D7EC,
-    [NS_MATHSANS]= 0x1D7E2,
-    [NS_MLYM]    = 0x0D66,
-    [NS_MODI]    = 0x11650,
-    [NS_MONG]    = 0x1810,
-    [NS_MROO]    = 0x16A60,
-    [NS_MTEI]    = 0xABF0,
-    [NS_MYMR]    = 0x1040,
-    [NS_MYMREPKA]= 0x116DA,
-    [NS_MYMRPAO] = 0x116D0,
-    [NS_MYMRSHAN] = 0x1090,
-    [NS_MYMRTLNG]= 0xA9F0,
-    [NS_NAGM]    = 0x1E4F0,
-    [NS_NEWA]    = 0x11450,
-    [NS_NKOO]    = 0x07C0,
-    [NS_OLCK]    = 0x1C50,
-    [NS_ONAO]    = 0x1E5F1,
-    [NS_ORYA]    = 0x0B66,
-    [NS_OSMA]    = 0x104A0,
-    [NS_OUTLINED]= 0x1CCF0,
-    [NS_ROHG]    = 0x10D30,
-    [NS_SAUR]    = 0xA8D0,
-    [NS_SEGMENT] = 0x1FBF0,
-    [NS_SHRD]    = 0x111D0,
-    [NS_SIND]    = 0x112F0,
-    [NS_SINH]    = 0x0DE6,
-    [NS_SORA]    = 0x110F0,
-    [NS_SUND]    = 0x1BB0,
-    [NS_SUNU]    = 0x11BF0,
-    [NS_TAKR]    = 0x116C0,
-    [NS_TALU]    = 0x19D0,
-    [NS_TAMLDEC] = 0x0BE6,
-    [NS_TELU]    = 0x0C66,
-    [NS_THAI]    = 0x0E50,
-    [NS_TIBT]    = 0x0F20,
-    [NS_TIRH]    = 0x114D0,
-    [NS_TNSA]    = 0x16AC0,
-    [NS_TOLS]    = 0x11DE0,
-    [NS_VAII]    = 0xA620,
-    [NS_WARA]    = 0x118E0,
-    [NS_WCHO]    = 0x1E2F0,
+    0x1E950 , /* NS_ADLM */
+    0x11730 , /* NS_AHOM */
+    0x0660  , /* NS_ARAB */
+    0x06F0  , /* NS_ARABEXT */
+    0       , /* NS_ARMN */
+    0       , /* NS_ARMNLOW */
+    0x1B50  , /* NS_BALI */
+    0x09E6  , /* NS_BENG */
+    0x11C50 , /* NS_BHKS */
+    0x11066 , /* NS_BRAH */
+    0x11136 , /* NS_CAKM */
+    0xAA50  , /* NS_CHAM */
+    0       , /* NS_CYRL */
+    0x0966  , /* NS_DEVA */
+    0x11950 , /* NS_DIAK */
+    0       , /* NS_ETHI */
+    0       , /* NS_FINANCE */
+    0xFF10  , /* NS_FULLWIDE */
+    0x10D40 , /* NS_GARA */
+    0       , /* NS_GEOR */
+    0x11DA0 , /* NS_GONG */
+    0x11D50 , /* NS_GONM */
+    0       , /* NS_GREK */
+    0       , /* NS_GREKLOW */
+    0x0AE6  , /* NS_GUJR */
+    0x16130 , /* NS_GUKH */
+    0x0A66  , /* NS_GURU */
+    0       , /* NS_HANIDAYS */
+    0       , /* NS_HANIDEC */
+    0       , /* NS_HANS */
+    0       , /* NS_HANSFIN */
+    0       , /* NS_HANT */
+    0       , /* NS_HANTFIN */
+    0       , /* NS_HEBR */
+    0x16B50 , /* NS_HMNG */
+    0x1E140 , /* NS_HMNP */
+    0xA9D0  , /* NS_JAVA */
+    0       , /* NS_JPAN */
+    0       , /* NS_JPANFIN */
+    0       , /* NS_JPANYEAR */
+    0xA900  , /* NS_KALI */
+    0x11F50 , /* NS_KAWI */
+    0x17E0  , /* NS_KHMR */
+    0x0CE6  , /* NS_KNDA */
+    0x16D70 , /* NS_KRAI */
+    0x1A80  , /* NS_LANA */
+    0x1A90  , /* NS_LANATHAM */
+    0x0ED0  , /* NS_LAOO */
+    0x0030  , /* NS_LATN */
+    0x1C40  , /* NS_LEPC */
+    0x1946  , /* NS_LIMB */
+    0x1D7CE , /* NS_MATHBOLD */
+    0x1D7D8 , /* NS_MATHDBL */
+    0x1D7F6 , /* NS_MATHMONO */
+    0x1D7EC , /* NS_MATHSANB */
+    0x1D7E2 , /* NS_MATHSANS */
+    0x0D66  , /* NS_MLYM */
+    0x11650 , /* NS_MODI */
+    0x1810  , /* NS_MONG */
+    0x16A60 , /* NS_MROO */
+    0xABF0  , /* NS_MTEI */
+    0x1040  , /* NS_MYMR */
+    0x116DA , /* NS_MYMREPKA */
+    0x116D0 , /* NS_MYMRPAO */
+    0x1090  , /* NS_MYMRSHAN */
+    0xA9F0  , /* NS_MYMRTLNG */
+    0x1E4F0 , /* NS_NAGM */
+    0       , /* NS_NATIVE */
+    0x11450 , /* NS_NEWA */
+    0x07C0  , /* NS_NKOO */
+    0x1C50  , /* NS_OLCK */
+    0x1E5F1 , /* NS_ONAO */
+    0x0B66  , /* NS_ORYA */
+    0x104A0 , /* NS_OSMA */
+    0x1CCF0 , /* NS_OUTLINED */
+    0x10D30 , /* NS_ROHG */
+    0       , /* NS_ROMAN */
+    0       , /* NS_ROMANLOW */
+    0xA8D0  , /* NS_SAUR */
+    0x1FBF0 , /* NS_SEGMENT */
+    0x111D0 , /* NS_SHRD */
+    0x112F0 , /* NS_SIND */
+    0x0DE6  , /* NS_SINH */
+    0x110F0 , /* NS_SORA */
+    0x1BB0  , /* NS_SUND */
+    0x11BF0 , /* NS_SUNU */
+    0x116C0 , /* NS_TAKR */
+    0x19D0  , /* NS_TALU */
+    0       , /* NS_TAML */
+    0x0BE6  , /* NS_TAMLDEC */
+    0x0C66  , /* NS_TELU */
+    0x0E50  , /* NS_THAI */
+    0x0F20  , /* NS_TIBT */
+    0x114D0 , /* NS_TIRH */
+    0x16AC0 , /* NS_TNSA */
+    0x11DE0 , /* NS_TOLS */
+    0       , /* NS_TRADITIO */
+    0xA620  , /* NS_VAII */
+    0x118E0 , /* NS_WARA */
+    0x1E2F0 , /* NS_WCHO */
 };
 
 static const uint32_t hanidec_cps[10] = {

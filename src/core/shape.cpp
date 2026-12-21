@@ -866,7 +866,7 @@ static JSValue js_c_function_data_call(JSContext *ctx, JSValueConst func_obj,
 
     /* XXX: could add the function on the stack for debug */
     if (unlikely(argc < s->length)) {
-        arg_buf = (JSValue *)js_call_stack_alloc(rt, sizeof(arg_buf[0]) * s->length);
+        arg_buf = (JSValueConst *)js_call_stack_alloc(rt, sizeof(arg_buf[0]) * s->length);
         if (!arg_buf)
             return JS_ThrowStackOverflow(ctx);
         for(i = 0; i < argc; i++)
