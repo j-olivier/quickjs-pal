@@ -39,12 +39,12 @@ static JSAtom find_atom(JSContext *ctx, const char *name)
             JSAtomStruct *p = ctx->rt->atom_array[atom];
             JSString *str = p;
             if (str->len == len && !memcmp(str->u.str8, name, len))
-                return JS_DupAtom(ctx, atom);
+                return ctx->DupAtom(atom);
         }
         ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "find_atom: symbol name not found");
         return JS_ATOM_NULL;
     } else {
-        atom = JS_NewAtom(ctx, name);
+        atom = ctx->NewAtom(name);
     }
     return atom;
 }
@@ -118,7 +118,7 @@ static int JS_InstantiateFunctionListItem(JSContext *ctx, JSValueConst obj,
                 val = JS_EXCEPTION;
                 break;
             }
-            JS_FreeAtom(ctx, atom1);
+            ctx->FreeAtom(atom1);
             if (JS_IsException(val))
                 return -1;
             if (atom == JS_ATOM_Symbol_toPrimitive) {
@@ -186,7 +186,7 @@ static int JS_InstantiateFunctionListItem(JSContext *ctx, JSValueConst obj,
         val = JS_UNDEFINED;
         break;
     case JS_DEF_PROP_ATOM:
-        val = JS_AtomToValue(ctx, e->u.i32);
+        val = ctx->AtomToValue(e->u.i32);
         break;
     case JS_DEF_PROP_BOOL:
         val = ctx->NewBool(e->u.i32);
@@ -217,27 +217,27 @@ int JS_SetPropertyFunctionList(JSContext *ctx, JSValueConst obj,
         if (atom == JS_ATOM_NULL)
             return -1;
         ret = JS_InstantiateFunctionListItem(ctx, obj, atom, e);
-        JS_FreeAtom(ctx, atom);
+        ctx->FreeAtom(atom);
         if (ret)
             return -1;
     }
     return 0;
 }
 
-int JS_AddModuleExportList(JSContext *ctx, JSModuleDef *m,
-                           const JSCFunctionListEntry *tab, int len)
+int JSContext::AddModuleExportList(JSModuleDef *m, const JSCFunctionListEntry *tab, int len)
 {
+    JSContext *ctx = this;
     int i;
     for(i = 0; i < len; i++) {
-        if (JS_AddModuleExport(ctx, m, tab[i].name))
+        if (ctx->AddModuleExport(m, tab[i].name))
             return -1;
     }
     return 0;
 }
 
-int JS_SetModuleExportList(JSContext *ctx, JSModuleDef *m,
-                           const JSCFunctionListEntry *tab, int len)
+int JSContext::SetModuleExportList(JSModuleDef *m, const JSCFunctionListEntry *tab, int len)
 {
+    JSContext *ctx = this;
     int i;
     JSValue val;
 
@@ -268,7 +268,7 @@ int JS_SetModuleExportList(JSContext *ctx, JSModuleDef *m,
             ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "JS_SetModuleExportList: unhandled def_type");
             return -1;
         }
-        if (JS_SetModuleExport(ctx, m, e->name, val))
+        if (ctx->SetModuleExport(m, e->name, val))
             return -1;
     }
     return 0;

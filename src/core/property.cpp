@@ -640,23 +640,23 @@ static int JS_AddBrand(JSContext *ctx, JSValueConst obj, JSValueConst home_obj)
     if (JS_IsObject(obj)) {
         p1 = JS_VALUE_GET_OBJ(obj);
         if (unlikely(!p1->extensible)) {
-            JS_FreeAtom(ctx, brand_atom);
+            ctx->FreeAtom(brand_atom);
             ctx->ThrowTypeError("object is not extensible");
             return -1;
         }
         prs = find_own_property(&pr, p1, brand_atom);
         if (unlikely(prs)) {
-            JS_FreeAtom(ctx, brand_atom);
+            ctx->FreeAtom(brand_atom);
             ctx->ThrowTypeError("private method is already present");
             return -1;
         }
         pr = add_property(ctx, p1, brand_atom, JS_PROP_C_W_E);
-        JS_FreeAtom(ctx, brand_atom);
+        ctx->FreeAtom(brand_atom);
         if (!pr)
             return -1;
         pr->u.value = JS_UNDEFINED;
     } else {
-        JS_FreeAtom(ctx, brand_atom);
+        ctx->FreeAtom(brand_atom);
     }
     return 0;
 }
@@ -740,7 +740,7 @@ void JSContext::FreePropertyEnum(JSPropertyEnum *tab, uint32_t len)
     uint32_t i;
     if (tab) {
         for(i = 0; i < len; i++)
-            JS_FreeAtom(ctx, tab[i].atom);
+            ctx->FreeAtom(tab[i].atom);
         ctx->Free(tab);
     }
 }
@@ -891,7 +891,7 @@ int __exception JS_GetOwnPropertyNamesInternal(JSContext *ctx,
                 } else {
                     j = sym_index++;
                 }
-                tab_atom[j].atom = JS_DupAtom(ctx, atom);
+                tab_atom[j].atom = ctx->DupAtom(atom);
                 tab_atom[j].is_enumerable = is_enumerable;
             }
         }
@@ -930,7 +930,7 @@ int __exception JS_GetOwnPropertyNamesInternal(JSContext *ctx,
                     tab_atom[sym_index].is_enumerable = is_enumerable;
                     sym_index++;
                 } else {
-                    JS_FreeAtom(ctx, atom);
+                    ctx->FreeAtom(atom);
                 }
             }
             ctx->Free(tab_exotic);
@@ -1160,8 +1160,9 @@ static JSAtom js_symbol_to_atom(JSContext *ctx, JSValueConst val)
 }
 
 /* return JS_ATOM_NULL in case of exception */
-JSAtom JS_ValueToAtom(JSContext *ctx, JSValueConst val)
+JSAtom JSContext::ValueToAtom(JSValueConst val)
 {
+    JSContext *ctx = this;
     JSAtom atom;
     uint32_t tag;
     tag = val.tag();
@@ -1170,14 +1171,14 @@ JSAtom JS_ValueToAtom(JSContext *ctx, JSValueConst val)
         /* fast path for integer values */
         atom = __JS_AtomFromUInt32(val.as_int());
     } else if (tag == JS_TAG_SYMBOL) {
-        atom = JS_DupAtom(ctx, js_symbol_to_atom(ctx, val));
+        atom = ctx->DupAtom(js_symbol_to_atom(ctx, val));
     } else {
         JSValue str;
         str = ctx->ToPropertyKey(val);
         if (JS_IsException(str))
             return JS_ATOM_NULL;
         if (str.tag() == JS_TAG_SYMBOL) {
-            atom = JS_DupAtom(ctx, js_symbol_to_atom(ctx, str));
+            atom = ctx->DupAtom(js_symbol_to_atom(ctx, str));
             ctx->FreeValue(str);
         } else {
             atom = JS_NewAtomStr(ctx, JS_VALUE_GET_STRING(str));
@@ -1250,7 +1251,7 @@ JSValue JS_GetPropertyValue(JSContext *ctx, JSValueConst this_obj,
         if (JS_IsNull(this_obj) || JS_IsUndefined(this_obj)) {
             /* avoid side effects, so only print the property name for common cases */
             if (JS_IsNumber(prop) || JS_IsString(prop)) {
-                atom = JS_ValueToAtom(ctx, prop);
+                atom = ctx->ValueToAtom(prop);
                 ctx->FreeValue(prop);
                 if (unlikely(atom == JS_ATOM_NULL))
                     return JS_EXCEPTION;
@@ -1259,19 +1260,19 @@ JSValue JS_GetPropertyValue(JSContext *ctx, JSValueConst this_obj,
                 } else {
                     ctx->ThrowTypeErrorAtom("cannot read property '%s' of undefined", atom);
                 }
-                JS_FreeAtom(ctx, atom);
+                ctx->FreeAtom(atom);
                 return JS_EXCEPTION;
             } else {
                 ctx->FreeValue(prop);
                 return ctx->ThrowTypeError("cannot read property of %s", JS_IsNull(this_obj) ? "null" : "undefined");
             }
         }
-        atom = JS_ValueToAtom(ctx, prop);
+        atom = ctx->ValueToAtom(prop);
         ctx->FreeValue(prop);
         if (unlikely(atom == JS_ATOM_NULL))
             return JS_EXCEPTION;
         ret = ctx->GetProperty(this_obj, atom);
-        JS_FreeAtom(ctx, atom);
+        ctx->FreeAtom(atom);
         return ret;
     }
 }
@@ -1332,7 +1333,7 @@ int JS_TryGetPropertyInt64(JSContext *ctx, JSValueConst obj, int64_t idx, JSValu
             *pval = JS_EXCEPTION;
         } else {
             present = JS_TryGetProperty(ctx, obj, prop, pval);
-            JS_FreeAtom(ctx, prop);
+            ctx->FreeAtom(prop);
         }
     }
     return present;
@@ -1352,7 +1353,7 @@ JSValue JS_GetPropertyInt64(JSContext *ctx, JSValueConst obj, int64_t idx)
         return JS_EXCEPTION;
 
     val = ctx->GetProperty(obj, prop);
-    JS_FreeAtom(ctx, prop);
+    ctx->FreeAtom(prop);
     return val;
 }
 
@@ -1361,11 +1362,11 @@ JSValue JSContext::GetPropertyStr(JSValueConst this_obj, const char *prop)
     JSContext *ctx = this;
     JSAtom atom;
     JSValue ret;
-    atom = JS_NewAtom(ctx, prop);
+    atom = ctx->NewAtom(prop);
     if (atom == JS_ATOM_NULL)
         return JS_EXCEPTION;
     ret = ctx->GetProperty(this_obj, atom);
-    JS_FreeAtom(ctx, atom);
+    ctx->FreeAtom(atom);
     return ret;
 }
 
@@ -1545,7 +1546,7 @@ int delete_property(JSContext *ctx, JSObject *p, JSAtom atom)
                         return -1;
             }
             free_property(ctx->rt, pr1, pr->flags);
-            JS_FreeAtom(ctx, pr->atom);
+            ctx->FreeAtom(pr->atom);
             /* put default values */
             pr->flags = 0;
             pr->atom = JS_ATOM_NULL;
@@ -1648,7 +1649,7 @@ static void delete_property_no_move(JSContext *ctx, JSObject *p, JSShapeProperty
             /* free the entry */
             pr1 = &p->prop[h - 1];
             free_property(ctx->rt, pr1, pr->flags);
-            JS_FreeAtom(ctx, pr->atom);
+            ctx->FreeAtom(pr->atom);
             /* put default values */
             pr->flags = 0;
             pr->atom = JS_ATOM_NULL;
@@ -1701,9 +1702,9 @@ static int set_array_length(JSContext *ctx, JSObject *p, JSValue val,
 
                 /* faster to iterate */
                 while (cur_len > len) {
-                    atom = JS_NewAtomUInt32(ctx, cur_len - 1);
+                    atom = ctx->NewAtomUInt32(cur_len - 1);
                     ret = delete_property(ctx, p, atom);
-                    JS_FreeAtom(ctx, atom);
+                    ctx->FreeAtom(atom);
                     if (unlikely(!ret)) {
                         /* unlikely case: property is not
                            configurable */
@@ -2336,14 +2337,14 @@ int JS_SetPropertyValue(JSContext *ctx, JSValueConst this_obj,
         JSAtom atom;
         int ret;
     slow_path:
-        atom = JS_ValueToAtom(ctx, prop);
+        atom = ctx->ValueToAtom(prop);
         ctx->FreeValue(prop);
         if (unlikely(atom == JS_ATOM_NULL)) {
             ctx->FreeValue(val);
             return -1;
         }
         ret = ctx->SetPropertyInternal(this_obj, atom, val, this_obj, flags);
-        JS_FreeAtom(ctx, atom);
+        ctx->FreeAtom(atom);
         return ret;
     }
 }
@@ -2372,7 +2373,7 @@ int JSContext::SetPropertyInt64(JSValueConst this_obj, int64_t idx, JSValue val)
         return -1;
     }
     res = ctx->SetProperty(this_obj, prop, val);
-    JS_FreeAtom(ctx, prop);
+    ctx->FreeAtom(prop);
     return res;
 }
 
@@ -2381,13 +2382,13 @@ int JSContext::SetPropertyStr(JSValueConst this_obj, const char *prop, JSValue v
     JSContext *ctx = this;
     JSAtom atom;
     int ret;
-    atom = JS_NewAtom(ctx, prop);
+    atom = ctx->NewAtom(prop);
     if (atom == JS_ATOM_NULL) {
         ctx->FreeValue(val);
         return -1;
     }
     ret = ctx->SetPropertyInternal(this_obj, atom, val, this_obj, JS_PROP_THROW);
-    JS_FreeAtom(ctx, atom);
+    ctx->FreeAtom(atom);
     return ret;
 }
 
@@ -3026,14 +3027,14 @@ int JS_DefinePropertyValueValue(JSContext *ctx, JSValueConst this_obj,
 {
     JSAtom atom;
     int ret;
-    atom = JS_ValueToAtom(ctx, prop);
+    atom = ctx->ValueToAtom(prop);
     ctx->FreeValue(prop);
     if (unlikely(atom == JS_ATOM_NULL)) {
         ctx->FreeValue(val);
         return -1;
     }
     ret = ctx->DefinePropertyValue(this_obj, atom, val, flags);
-    JS_FreeAtom(ctx, atom);
+    ctx->FreeAtom(atom);
     return ret;
 }
 
@@ -3056,13 +3057,13 @@ int JSContext::DefinePropertyValueStr(JSValueConst this_obj, const char *prop, J
     JSContext *ctx = this;
     JSAtom atom;
     int ret;
-    atom = JS_NewAtom(ctx, prop);
+    atom = ctx->NewAtom(prop);
     if (atom == JS_ATOM_NULL) {
         ctx->FreeValue(val);
         return -1;
     }
     ret = ctx->DefinePropertyValue(this_obj, atom, val, flags);
-    JS_FreeAtom(ctx, atom);
+    ctx->FreeAtom(atom);
     return ret;
 }
 
@@ -3114,7 +3115,7 @@ static int JS_DefineObjectName(JSContext *ctx, JSValueConst obj,
     if (name != JS_ATOM_NULL
     &&  JS_IsObject(obj)
     &&  !js_object_has_name(ctx, obj)
-    &&  ctx->DefinePropertyValue(obj, JS_ATOM_name, JS_AtomToString(ctx, name), flags) < 0) {
+    &&  ctx->DefinePropertyValue(obj, JS_ATOM_name, ctx->AtomToString(name), flags) < 0) {
         return -1;
     }
     return 0;
@@ -3127,11 +3128,11 @@ static int JS_DefineObjectNameComputed(JSContext *ctx, JSValueConst obj,
         !js_object_has_name(ctx, obj)) {
         JSAtom prop;
         JSValue name_str;
-        prop = JS_ValueToAtom(ctx, str);
+        prop = ctx->ValueToAtom(str);
         if (prop == JS_ATOM_NULL)
             return -1;
         name_str = js_get_function_name(ctx, prop);
-        JS_FreeAtom(ctx, prop);
+        ctx->FreeAtom(prop);
         if (JS_IsException(name_str))
             return -1;
         if (ctx->DefinePropertyValue(obj, JS_ATOM_name, name_str, flags) < 0)
@@ -3222,7 +3223,7 @@ static int JS_GetGlobalVarRef(JSContext *ctx, JSAtom prop, JSValue *sp)
             sp[0] = JS_UNDEFINED;
         }
     }
-    sp[1] = JS_AtomToValue(ctx, prop);
+    sp[1] = ctx->AtomToValue(prop);
     return 0;
 }
 
@@ -3288,7 +3289,7 @@ int JS_DeletePropertyInt64(JSContext *ctx, JSValueConst obj, int64_t idx, int fl
     if (prop == JS_ATOM_NULL)
         return -1;
     res = ctx->DeleteProperty(obj, prop, flags);
-    JS_FreeAtom(ctx, prop);
+    ctx->FreeAtom(prop);
     return res;
 }
 
@@ -3429,7 +3430,7 @@ JSValue JS_ToPrimitiveFree(JSContext *ctx, JSValue val, int hint)
                 atom = JS_ATOM_default;
                 break;
             }
-            arg = JS_AtomToString(ctx, atom);
+            arg = ctx->AtomToString(atom);
             ret = JS_CallFree(ctx, method, val, 1, (JSValueConst *)&arg);
             ctx->FreeValue(arg);
             if (JS_IsException(ret))

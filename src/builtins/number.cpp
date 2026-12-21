@@ -361,7 +361,7 @@ static JSValue js_boolean_toString(JSContext *ctx, JSValueConst this_val,
     JSValue val = js_thisBooleanValue(ctx, this_val);
     if (JS_IsException(val))
         return val;
-    return JS_AtomToString(ctx, val.as_bool() ?
+    return ctx->AtomToString(val.as_bool() ?
                        JS_ATOM_true : JS_ATOM_false);
 }
 

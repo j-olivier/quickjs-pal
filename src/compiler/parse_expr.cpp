@@ -177,7 +177,7 @@ static int __exception js_parse_property_name(JSParseState *s,
         if (token_is_pseudo_keyword(s, JS_ATOM_get) ||
             token_is_pseudo_keyword(s, JS_ATOM_set)) {
             /* get x(), set x() */
-            name = JS_DupAtom(s->ctx, s->token.u.ident.atom);
+            name = s->ctx->DupAtom(s->token.u.ident.atom);
             if (next_token(s))
                 goto fail1;
             if (s->token.val == ':' || s->token.val == ',' ||
@@ -189,14 +189,14 @@ static int __exception js_parse_property_name(JSParseState *s,
                 goto ident_found;
             }
             prop_type = PROP_TYPE_GET + (name == JS_ATOM_set);
-            JS_FreeAtom(s->ctx, name);
+            s->ctx->FreeAtom(name);
         } else if (s->token.val == '*') {
             if (next_token(s))
                 goto fail;
             prop_type = PROP_TYPE_STAR;
         } else if (token_is_pseudo_keyword(s, JS_ATOM_async) &&
                    peek_token(s, TRUE) != '\n') {
-            name = JS_DupAtom(s->ctx, s->token.u.ident.atom);
+            name = s->ctx->DupAtom(s->token.u.ident.atom);
             if (next_token(s))
                 goto fail1;
             if (s->token.val == ':' || s->token.val == ',' ||
@@ -205,7 +205,7 @@ static int __exception js_parse_property_name(JSParseState *s,
                 is_non_reserved_ident = TRUE;
                 goto ident_found;
             }
-            JS_FreeAtom(s->ctx, name);
+            s->ctx->FreeAtom(name);
             if (s->token.val == '*') {
                 if (next_token(s))
                     goto fail;
@@ -221,7 +221,7 @@ static int __exception js_parse_property_name(JSParseState *s,
         is_non_reserved_ident =
             (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved);
         /* keywords and reserved words have a valid atom */
-        name = JS_DupAtom(s->ctx, s->token.u.ident.atom);
+        name = s->ctx->DupAtom(s->token.u.ident.atom);
         if (next_token(s))
             goto fail1;
     ident_found:
@@ -233,7 +233,7 @@ static int __exception js_parse_property_name(JSParseState *s,
             }
         }
     } else if (s->token.val == TOK_STRING) {
-        name = JS_ValueToAtom(s->ctx, s->token.u.str.str);
+        name = s->ctx->ValueToAtom(s->token.u.str.str);
         if (name == JS_ATOM_NULL)
             goto fail;
         if (next_token(s))
@@ -241,7 +241,7 @@ static int __exception js_parse_property_name(JSParseState *s,
     } else if (s->token.val == TOK_NUMBER) {
         JSValue val;
         val = s->token.u.num.val;
-        name = JS_ValueToAtom(s->ctx, val);
+        name = s->ctx->ValueToAtom(val);
         if (name == JS_ATOM_NULL)
             goto fail;
         if (next_token(s))
@@ -255,7 +255,7 @@ static int __exception js_parse_property_name(JSParseState *s,
             goto fail;
         name = JS_ATOM_NULL;
     } else if (s->token.val == TOK_PRIVATE_NAME && allow_private) {
-        name = JS_DupAtom(s->ctx, s->token.u.ident.atom);
+        name = s->ctx->DupAtom(s->token.u.ident.atom);
         if (next_token(s))
             goto fail1;
         is_private = PROP_TYPE_PRIVATE;
@@ -264,7 +264,7 @@ static int __exception js_parse_property_name(JSParseState *s,
     }
     if (prop_type != PROP_TYPE_IDENT && prop_type != PROP_TYPE_VAR &&
         s->token.val != '(') {
-        JS_FreeAtom(s->ctx, name);
+        s->ctx->FreeAtom(name);
     invalid_prop:
         js_parse_error(s, "invalid property name");
         goto fail;
@@ -272,7 +272,7 @@ static int __exception js_parse_property_name(JSParseState *s,
     *pname = name;
     return prop_type | is_private;
  fail1:
-    JS_FreeAtom(s->ctx, name);
+    s->ctx->FreeAtom(name);
  fail:
     *pname = JS_ATOM_NULL;
     return -1;
@@ -480,9 +480,9 @@ static void set_object_name(JSParseState *s, JSAtom name)
         /* for consistency we free the previous atom which is
            JS_ATOM_empty_string */
         atom = get_u32(fd->byte_code.buf + define_class_pos + 1);
-        JS_FreeAtom(s->ctx, atom);
+        s->ctx->FreeAtom(atom);
         put_u32(fd->byte_code.buf + define_class_pos + 1,
-                JS_DupAtom(s->ctx, name));
+                s->ctx->DupAtom(name));
         fd->last_opcode_pos = -1;
     }
 }
@@ -609,7 +609,7 @@ static __exception int js_parse_object_literal(JSParseState *s)
                 emit_atom(s, name);
             }
         }
-        JS_FreeAtom(s->ctx, name);
+        s->ctx->FreeAtom(name);
     next:
         name = JS_ATOM_NULL;
         if (s->token.val != ',')
@@ -621,7 +621,7 @@ static __exception int js_parse_object_literal(JSParseState *s)
         goto fail;
     return 0;
  fail:
-    JS_FreeAtom(s->ctx, name);
+    s->ctx->FreeAtom(name);
     return -1;
 }
 
@@ -846,7 +846,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             js_parse_error_reserved_identifier(s);
             goto fail;
         }
-        class_name = JS_DupAtom(ctx, s->token.u.ident.atom);
+        class_name = ctx->DupAtom(s->token.u.ident.atom);
         if (next_token(s))
             goto fail;
     } else if (!is_class_expr && export_flag != JSParseExportEnum::JS_PARSE_EXPORT_DEFAULT) {
@@ -858,7 +858,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             class_var_name = JS_ATOM__default_; /* export default */
         else
             class_var_name = class_name;
-        class_var_name = JS_DupAtom(ctx, class_var_name);
+        class_var_name = ctx->DupAtom(class_var_name);
     }
 
     if (push_scope(s) < 0)
@@ -970,7 +970,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             /* allow "static" field name */
             if (s->token.val == ';' || s->token.val == '=') {
                 is_static = FALSE;
-                name = JS_DupAtom(ctx, JS_ATOM_static);
+                name = ctx->DupAtom(JS_ATOM_static);
                 prop_type = PROP_TYPE_IDENT;
             }
         }
@@ -1040,7 +1040,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                     emit_atom(s, setter_name);
                     ret = add_private_class_field(s, fd, setter_name,
                                                   JSVarKindEnum::JS_VAR_PRIVATE_SETTER, is_static);
-                    JS_FreeAtom(ctx, setter_name);
+                    ctx->FreeAtom(setter_name);
                     if (ret < 0)
                         goto fail;
                 } else {
@@ -1093,7 +1093,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 if (field_var_name == JS_ATOM_NULL)
                     goto fail;
                 if (define_var(s, fd, field_var_name, JSVarDefEnum::JS_VAR_DEF_CONST) < 0) {
-                    JS_FreeAtom(ctx, field_var_name);
+                    ctx->FreeAtom(field_var_name);
                     goto fail;
                 }
                 emit_op(s, OP_to_propkey);
@@ -1111,7 +1111,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 emit_atom(s, field_var_name);
                 emit_u16(s, s->cur_func->scope_level);
                 cf->computed_fields_count++;
-                JS_FreeAtom(ctx, field_var_name);
+                ctx->FreeAtom(field_var_name);
             } else if (is_private) {
                 emit_op(s, OP_scope_get_var);
                 emit_atom(s, name);
@@ -1200,7 +1200,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
         }
         if (is_static)
             emit_op(s, OP_swap);
-        JS_FreeAtom(ctx, name);
+        ctx->FreeAtom(name);
         name = JS_ATOM_NULL;
     }
 
@@ -1325,14 +1325,14 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             goto fail;
     }
 
-    JS_FreeAtom(ctx, class_name);
-    JS_FreeAtom(ctx, class_var_name);
+    ctx->FreeAtom(class_name);
+    ctx->FreeAtom(class_var_name);
     fd->js_mode = saved_js_mode;
     return 0;
  fail:
-    JS_FreeAtom(ctx, name);
-    JS_FreeAtom(ctx, class_name);
-    JS_FreeAtom(ctx, class_var_name);
+    ctx->FreeAtom(name);
+    ctx->FreeAtom(class_name);
+    ctx->FreeAtom(class_var_name);
     fd->js_mode = saved_js_mode;
     return -1;
 }
@@ -1696,7 +1696,7 @@ static void put_lvalue(JSParseState *s, int opcode, int scope,
     case OP_get_ref_value:
         /* depth = 2 */
         if (opcode == OP_get_ref_value) {
-            JS_FreeAtom(s->ctx, name);
+            s->ctx->FreeAtom(name);
             emit_label(s, label);
         }
         switch(special) {
@@ -1909,7 +1909,7 @@ static JSAtom js_parse_destructuring_var(JSParseState *s, int tok, int is_arg)
         js_parse_error(s, "invalid destructuring target");
         return JS_ATOM_NULL;
     }
-    name = JS_DupAtom(s->ctx, s->token.u.ident.atom);
+    name = s->ctx->DupAtom(s->token.u.ident.atom);
     if (is_arg && js_parse_check_duplicate_parameter(s, name))
         goto fail;
     if (next_token(s))
@@ -1917,7 +1917,7 @@ static JSAtom js_parse_destructuring_var(JSParseState *s, int tok, int is_arg)
 
     return name;
 fail:
-    JS_FreeAtom(s->ctx, name);
+    s->ctx->FreeAtom(name);
     return JS_ATOM_NULL;
 }
 
@@ -1985,7 +1985,7 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                         emit_op(s, OP_scope_get_var);
                         emit_atom(s, var_name);
                         emit_u16(s, s->cur_func->scope_level);
-                        JS_FreeAtom(s->ctx, var_name);
+                        s->ctx->FreeAtom(var_name);
                         goto lvalue0;
                     } else {
                         opcode = OP_scope_get_var;
@@ -2087,7 +2087,7 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                         emit_op(s, OP_scope_get_var);
                         emit_atom(s, var_name);
                         emit_u16(s, s->cur_func->scope_level);
-                        JS_FreeAtom(s->ctx, var_name);
+                        s->ctx->FreeAtom(var_name);
                         goto lvalue1;
                     } else {
                         /* no need to make a reference for let/const */
@@ -2186,7 +2186,7 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                     goto lvalue1;
                 } else {
                     /* no need to make a reference for let/const */
-                    var_name = JS_DupAtom(s->ctx, prop_name);
+                    var_name = s->ctx->DupAtom(prop_name);
                     opcode = OP_scope_get_var;
                     scope = s->cur_func->scope_level;
                     label_lvalue = -1;
@@ -2301,7 +2301,7 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                         emit_op(s, OP_scope_get_var);
                         emit_atom(s, var_name);
                         emit_u16(s, s->cur_func->scope_level);
-                        JS_FreeAtom(s->ctx, var_name);
+                        s->ctx->FreeAtom(var_name);
                         goto lvalue2;
                     } else {
                         /* no need to make a reference for let/const */
@@ -2393,9 +2393,9 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
     return has_initializer;
 
  prop_error:
-    JS_FreeAtom(s->ctx, prop_name);
+    s->ctx->FreeAtom(prop_name);
  var_error:
-    JS_FreeAtom(s->ctx, var_name);
+    s->ctx->FreeAtom(var_name);
     return -1;
 }
 
@@ -2561,7 +2561,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                                                source_ptr))
                         return -1;
                 } else {
-                    name = JS_DupAtom(s->ctx, JS_ATOM_async);
+                    name = s->ctx->DupAtom(JS_ATOM_async);
                     goto do_get_var;
                 }
             } else {
@@ -2570,9 +2570,9 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                     js_parse_error(s, "'arguments' identifier is not allowed in class field initializer");
                     return -1;
                 }
-                name = JS_DupAtom(s->ctx, s->token.u.ident.atom);
+                name = s->ctx->DupAtom(s->token.u.ident.atom);
                 if (next_token(s)) {
-                    JS_FreeAtom(s->ctx, name);
+                    s->ctx->FreeAtom(name);
                     return -1;
                 }
             do_get_var:
@@ -3039,7 +3039,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                 if (get_prev_opcode(fd) == OP_get_super) {
                     JSValue val;
                     int ret;
-                    val = JS_AtomToValue(s->ctx, s->token.u.ident.atom);
+                    val = s->ctx->AtomToValue(s->token.u.ident.atom);
                     ret = emit_push_const(s, val, 1);
                     s->ctx->FreeValue(val);
                     if (ret)
@@ -3123,10 +3123,10 @@ static __exception int js_parse_delete(JSParseState *s)
             }
             name = get_u32(fd->byte_code.buf + fd->last_opcode_pos + 1);
             fd->byte_code.size = fd->last_opcode_pos;
-            val = JS_AtomToValue(s->ctx, name);
+            val = s->ctx->AtomToValue(name);
             ret = emit_push_const(s, val, 1);
             s->ctx->FreeValue(val);
-            JS_FreeAtom(s->ctx, name);
+            s->ctx->FreeAtom(name);
             if (ret)
                 return ret;
             emit_op(s, OP_delete);
@@ -3346,20 +3346,20 @@ static __exception int js_parse_expr_binary(JSParseState *s, int level,
                peek_token(s, FALSE) == TOK_IN) {
         JSAtom atom;
 
-        atom = JS_DupAtom(s->ctx, s->token.u.ident.atom);
+        atom = s->ctx->DupAtom(s->token.u.ident.atom);
         if (next_token(s))
             goto fail_private_in;
         if (js_parse_expect(s, TOK_IN))
             goto fail_private_in;
         if (js_parse_expr_binary(s, level - 1, parse_flags)) {
         fail_private_in:
-            JS_FreeAtom(s->ctx, atom);
+            s->ctx->FreeAtom(atom);
             return -1;
         }
         emit_op(s, OP_scope_in_private_field);
         emit_atom(s, atom);
         emit_u16(s, s->cur_func->scope_level);
-        JS_FreeAtom(s->ctx, atom);
+        s->ctx->FreeAtom(atom);
         return 0;
     } else {
         if (js_parse_expr_binary(s, level - 1, parse_flags))
@@ -3802,7 +3802,7 @@ static __exception int js_parse_assign_expr2(JSParseState *s, int parse_flags)
             return -1;
 
         if (js_parse_assign_expr2(s, parse_flags)) {
-            JS_FreeAtom(s->ctx, name);
+            s->ctx->FreeAtom(name);
             return -1;
         }
 
@@ -3838,7 +3838,7 @@ static __exception int js_parse_assign_expr2(JSParseState *s, int parse_flags)
         emit_op(s, OP_drop);
 
         if (js_parse_assign_expr2(s, parse_flags)) {
-            JS_FreeAtom(s->ctx, name);
+            s->ctx->FreeAtom(name);
             return -1;
         }
 

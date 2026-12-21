@@ -550,7 +550,7 @@ int JS_AddIntrinsicBaseObjects(JSContext *ctx)
     if (JS_IsException(obj1))
         return -1;
     ctx->FreeValue(obj1);
-    if (JS_SetObjectData(ctx, ctx->class_proto[JS_CLASS_STRING], JS_AtomToString(ctx, JS_ATOM_empty_string)))
+    if (JS_SetObjectData(ctx, ctx->class_proto[JS_CLASS_STRING], ctx->AtomToString(JS_ATOM_empty_string)))
         return -1;
 
     ctx->class_proto[JS_CLASS_STRING_ITERATOR] =

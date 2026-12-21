@@ -43,7 +43,7 @@ static __exception int js_parse_export(JSParseState *s)
                 if (js_string_find_invalid_codepoint(JS_VALUE_GET_STRING(s->token.u.str.str)) >= 0) {
                     return js_parse_error(s, "contains unpaired surrogate");
                 }
-                local_name = JS_ValueToAtom(s->ctx, s->token.u.str.str);
+                local_name = s->ctx->ValueToAtom(s->token.u.str.str);
                 if (local_name == JS_ATOM_NULL)
                     return -1;
                 has_string_binding = TRUE;
@@ -52,7 +52,7 @@ static __exception int js_parse_export(JSParseState *s)
                     js_parse_error(s, "identifier or string expected");
                     return -1;
                 }
-                local_name = JS_DupAtom(ctx, s->token.u.ident.atom);
+                local_name = ctx->DupAtom(s->token.u.ident.atom);
             }
             export_name = JS_ATOM_NULL;
             if (next_token(s))
@@ -65,7 +65,7 @@ static __exception int js_parse_export(JSParseState *s)
                         js_parse_error(s, "contains unpaired surrogate");
                         goto fail;
                     }
-                    export_name = JS_ValueToAtom(s->ctx, s->token.u.str.str);
+                    export_name = s->ctx->ValueToAtom(s->token.u.str.str);
                     if (export_name == JS_ATOM_NULL)
                         goto fail;
                 } else {
@@ -73,22 +73,22 @@ static __exception int js_parse_export(JSParseState *s)
                         js_parse_error(s, "identifier or string expected");
                         goto fail;
                     }
-                    export_name = JS_DupAtom(ctx, s->token.u.ident.atom);
+                    export_name = ctx->DupAtom(s->token.u.ident.atom);
                 }
                 if (next_token(s)) {
                 fail:
-                    JS_FreeAtom(ctx, local_name);
+                    ctx->FreeAtom(local_name);
                 fail1:
-                    JS_FreeAtom(ctx, export_name);
+                    ctx->FreeAtom(export_name);
                     return -1;
                 }
             } else {
-                export_name = JS_DupAtom(ctx, local_name);
+                export_name = ctx->DupAtom(local_name);
             }
             me = add_export_entry(s, m, local_name, export_name,
                                   JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL);
-            JS_FreeAtom(ctx, local_name);
-            JS_FreeAtom(ctx, export_name);
+            ctx->FreeAtom(local_name);
+            ctx->FreeAtom(export_name);
             if (!me)
                 return -1;
             if (s->token.val != ',')
@@ -121,7 +121,7 @@ static __exception int js_parse_export(JSParseState *s)
                     js_parse_error(s, "contains unpaired surrogate");
                     return -1;
                 }
-                export_name = JS_ValueToAtom(s->ctx, s->token.u.str.str);
+                export_name = s->ctx->ValueToAtom(s->token.u.str.str);
                 if (export_name == JS_ATOM_NULL)
                     return -1;
             } else {
@@ -129,7 +129,7 @@ static __exception int js_parse_export(JSParseState *s)
                     js_parse_error(s, "identifier or string expected");
                     return -1;
                 }
-                export_name = JS_DupAtom(ctx, s->token.u.ident.atom);
+                export_name = ctx->DupAtom(s->token.u.ident.atom);
             }
             if (next_token(s))
                 goto fail1;
@@ -138,7 +138,7 @@ static __exception int js_parse_export(JSParseState *s)
                 goto fail1;
             me = add_export_entry(s, m, JS_ATOM__star_, export_name,
                                   JSExportTypeEnum::JS_EXPORT_TYPE_INDIRECT);
-            JS_FreeAtom(ctx, export_name);
+            ctx->FreeAtom(export_name);
             if (!me)
                 return -1;
             me->u.req_module_idx = idx;
@@ -224,7 +224,7 @@ static int add_import(JSParseState *s, JSModuleDef *m,
                         m->import_entries_count + 1))
         return -1;
     mi = &m->import_entries[m->import_entries_count++];
-    mi->import_name = JS_DupAtom(ctx, import_name);
+    mi->import_name = ctx->DupAtom(import_name);
     mi->var_idx = var_idx;
     mi->is_star = is_star;
     return 0;
@@ -243,23 +243,23 @@ static __exception int js_parse_import(JSParseState *s)
     first_import = m->import_entries_count;
     if (s->token.val == TOK_STRING) {
         JSValue attributes;
-        module_name = JS_ValueToAtom(ctx, s->token.u.str.str);
+        module_name = ctx->ValueToAtom(s->token.u.str.str);
         if (module_name == JS_ATOM_NULL)
             return -1;
         if (next_token(s)) {
-            JS_FreeAtom(ctx, module_name);
+            ctx->FreeAtom(module_name);
             return -1;
         }
         attributes = JS_UNDEFINED;
         if (s->token.val == TOK_WITH) {
             attributes = js_parse_with_clause(s);
             if (JS_IsException(attributes)) {
-                JS_FreeAtom(s->ctx, module_name);
+                s->ctx->FreeAtom(module_name);
                 return -1;
             }
         }
         idx = add_req_module_entry(ctx, m, module_name, attributes);
-        JS_FreeAtom(ctx, module_name);
+        ctx->FreeAtom(module_name);
         ctx->FreeValue(attributes);
         if (idx < 0)
             return -1;
@@ -269,13 +269,13 @@ static __exception int js_parse_import(JSParseState *s)
                 return js_parse_error_reserved_identifier(s);
             }
             /* "default" import */
-            local_name = JS_DupAtom(ctx, s->token.u.ident.atom);
+            local_name = ctx->DupAtom(s->token.u.ident.atom);
             import_name = JS_ATOM_default;
             if (next_token(s))
                 goto fail;
             if (add_import(s, m, local_name, import_name, FALSE))
                 goto fail;
-            JS_FreeAtom(ctx, local_name);
+            ctx->FreeAtom(local_name);
 
             if (s->token.val != ',')
                 goto end_import_clause;
@@ -295,13 +295,13 @@ static __exception int js_parse_import(JSParseState *s)
                 js_parse_error(s, "identifier expected");
                 return -1;
             }
-            local_name = JS_DupAtom(ctx, s->token.u.ident.atom);
+            local_name = ctx->DupAtom(s->token.u.ident.atom);
             import_name = JS_ATOM__star_;
             if (next_token(s))
                 goto fail;
             if (add_import(s, m, local_name, import_name, TRUE))
                 goto fail;
-            JS_FreeAtom(ctx, local_name);
+            ctx->FreeAtom(local_name);
         } else if (s->token.val == '{') {
             if (next_token(s))
                 return -1;
@@ -314,7 +314,7 @@ static __exception int js_parse_import(JSParseState *s)
                         js_parse_error(s, "contains unpaired surrogate");
                         return -1;
                     }
-                    import_name = JS_ValueToAtom(s->ctx, s->token.u.str.str);
+                    import_name = s->ctx->ValueToAtom(s->token.u.str.str);
                     if (import_name == JS_ATOM_NULL)
                         return -1;
                 } else {
@@ -323,7 +323,7 @@ static __exception int js_parse_import(JSParseState *s)
                         js_parse_error(s, "identifier expected");
                         return -1;
                     }
-                    import_name = JS_DupAtom(ctx, s->token.u.ident.atom);
+                    import_name = ctx->DupAtom(s->token.u.ident.atom);
                 }
                 local_name = JS_ATOM_NULL;
                 if (next_token(s))
@@ -335,23 +335,23 @@ static __exception int js_parse_import(JSParseState *s)
                         js_parse_error(s, "identifier expected");
                         goto fail;
                     }
-                    local_name = JS_DupAtom(ctx, s->token.u.ident.atom);
+                    local_name = ctx->DupAtom(s->token.u.ident.atom);
                     if (next_token(s))
                         goto fail;
                 } else {
                     if (is_string) {
                         js_parse_error(s, "expecting 'as'");
                     fail:
-                        JS_FreeAtom(ctx, local_name);
-                        JS_FreeAtom(ctx, import_name);
+                        ctx->FreeAtom(local_name);
+                        ctx->FreeAtom(import_name);
                         return -1;
                     }
-                    local_name = JS_DupAtom(ctx, import_name);
+                    local_name = ctx->DupAtom(import_name);
                 }
                 if (add_import(s, m, local_name, import_name, FALSE))
                     goto fail;
-                JS_FreeAtom(ctx, local_name);
-                JS_FreeAtom(ctx, import_name);
+                ctx->FreeAtom(local_name);
+                ctx->FreeAtom(import_name);
                 if (s->token.val != ',')
                     break;
                 if (next_token(s))

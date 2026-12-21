@@ -651,6 +651,31 @@ struct JSContext {
     JSValue Invoke(JSValueConst this_val, JSAtom atom, int argc, JSValueConst *argv);
     JSValue CallConstructor(JSValueConst func_obj, int argc, JSValueConst *argv);
     JSValue CallConstructor2(JSValueConst func_obj, JSValueConst new_target, int argc, JSValueConst *argv);
+    /* values */
+    JSAtom NewAtomLen(const char *str, size_t len);
+    JSAtom NewAtom(const char *str);
+    JSAtom NewAtomUInt32(uint32_t n);
+    JSAtom DupAtom(JSAtom v);
+    void FreeAtom(JSAtom v);
+    JSValue AtomToValue(JSAtom atom);
+    JSValue AtomToString(JSAtom atom);
+    const char * AtomToCStringLen(size_t *plen, JSAtom atom);
+    const char * AtomToCString(JSAtom atom);
+    JSAtom ValueToAtom(JSValueConst val);
+    JSValue GetImportMeta(JSModuleDef *m);
+    JSAtom GetModuleName(JSModuleDef *m);
+    JSValue GetModuleNamespace(JSModuleDef *m);
+    int ResolveModule(JSValueConst obj);
+    JSAtom GetScriptOrModuleName(int n_stack_levels);
+    JSValue LoadModule(const char *basename, const char *filename);
+    JSModuleDef * NewCModule(const char *name_str, JSModuleInitFunc *func);
+    int AddModuleExport(JSModuleDef *m, const char *name_str);
+    int AddModuleExportList(JSModuleDef *m, const JSCFunctionListEntry *tab, int len);
+    int SetModuleExport(JSModuleDef *m, const char *export_name, JSValue val);
+    int SetModuleExportList(JSModuleDef *m, const JSCFunctionListEntry *tab, int len);
+    int SetModulePrivateValue(JSModuleDef *m, JSValue val);
+    JSValue GetModulePrivateValue(JSModuleDef *m);
+    JSValue EvalFunction(JSValue fun_obj);
     /* %s is replaced by the name of the atom */
     JSValue ThrowTypeErrorAtom(const char *fmt, JSAtom atom);
     JSValue ThrowSyntaxErrorAtom(const char *fmt, JSAtom atom);

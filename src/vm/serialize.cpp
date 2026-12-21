@@ -633,11 +633,11 @@ static int JS_WriteArray(BCWriterState *s, JSValueConst obj)
     } else {
         for(i = 0; i < len; i++) {
             JSAtom atom;
-            atom = JS_NewAtomUInt32(ctx, i);
+            atom = ctx->NewAtomUInt32(i);
             if (atom == JS_ATOM_NULL)
                 goto fail;
             prs = find_own_property(&pr, p, atom);
-            JS_FreeAtom(ctx, atom);
+            ctx->FreeAtom(atom);
             if (prs && (prs->flags & JS_PROP_ENUMERABLE)) {
                 if (prs->flags & JS_PROP_TMASK) {
                     ctx->ThrowTypeError("only value properties are supported");
@@ -1130,7 +1130,7 @@ static int bc_idx_to_atom(BCReaderState *s, JSAtom *patom, uint32_t idx)
     if (__JS_AtomIsTaggedInt(idx)) {
         atom = idx;
     } else if (idx < s->first_atom) {
-        atom = JS_DupAtom(s->ctx, idx);
+        atom = s->ctx->DupAtom(idx);
     } else {
         idx -= s->first_atom;
         if (idx >= s->idx_to_atom_count) {
@@ -1139,7 +1139,7 @@ static int bc_idx_to_atom(BCReaderState *s, JSAtom *patom, uint32_t idx)
             *patom = JS_ATOM_NULL;
             return s->error_state = -1;
         }
-        atom = JS_DupAtom(s->ctx, s->idx_to_atom[idx]);
+        atom = s->ctx->DupAtom(s->idx_to_atom[idx]);
     }
     *patom = atom;
     return 0;
@@ -1289,7 +1289,7 @@ static int JS_ReadFunctionBytecode(BCReaderState *s, JSFunctionBytecode *b,
             idx = span_get_u32(bc, pos + 1);
             if (s->is_rom_data) {
                 /* just increment the reference count of the atom */
-                JS_DupAtom(s->ctx, (JSAtom)idx);
+                s->ctx->DupAtom((JSAtom)idx);
             } else {
                 if (bc_idx_to_atom(s, &atom, idx)) {
                     /* Note: the atoms will be freed up to this position */
@@ -1739,11 +1739,11 @@ static JSValue JS_ReadObjectTag(BCReaderState *s)
 #endif
         val = JS_ReadObjectRec(s);
         if (JS_IsException(val)) {
-            JS_FreeAtom(ctx, atom);
+            ctx->FreeAtom(atom);
             goto fail;
         }
         ret = ctx->DefinePropertyValue(obj, atom, val, JS_PROP_C_W_E);
-        JS_FreeAtom(ctx, atom);
+        ctx->FreeAtom(atom);
         if (ret < 0)
             goto fail;
     }
@@ -2128,7 +2128,7 @@ static void bc_reader_free(BCReaderState *s)
     int i;
     if (s->idx_to_atom) {
         for(i = 0; i < s->idx_to_atom_count; i++) {
-            JS_FreeAtom(s->ctx, s->idx_to_atom[i]);
+            s->ctx->FreeAtom(s->idx_to_atom[i]);
         }
         s->ctx->Free(s->idx_to_atom);
     }

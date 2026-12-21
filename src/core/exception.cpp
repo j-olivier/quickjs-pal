@@ -261,7 +261,7 @@ void build_backtrace(JSContext *ctx, JSValueConst error_val,
             if (b->has_debug) {
                 line_num1 = find_line_num(ctx, b,
                                           b->pc_offset(sf->cur_pc) - 1, &col_num1);
-                atom_str = JS_AtomToCString(ctx, b->debug.filename);
+                atom_str = ctx->AtomToCString(b->debug.filename);
                 dbuf_printf(&dbuf, " (%s",
                             atom_str ? atom_str : "<null>");
                 ctx->FreeCString(atom_str);

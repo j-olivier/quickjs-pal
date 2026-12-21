@@ -12,7 +12,7 @@ JSValue js_new_string8_len(JSContext *ctx, const char *buf, int len)
     JSString *str;
 
     if (len <= 0) {
-        return JS_AtomToString(ctx, JS_ATOM_empty_string);
+        return ctx->AtomToString(JS_ATOM_empty_string);
     }
     str = js_alloc_string(ctx, len, 0);
     if (!str)
@@ -400,7 +400,7 @@ JSValue string_buffer_end(StringBuffer *s)
     if (s->len == 0) {
         s->ctx->Free(str);
         s->str = NULL;
-        return JS_AtomToString(s->ctx, JS_ATOM_empty_string);
+        return s->ctx->AtomToString(JS_ATOM_empty_string);
     }
     if (s->len < s->size) {
         /* smaller size so js_realloc should not fail, but OK if it does */
@@ -515,11 +515,11 @@ JSValue JS_ConcatString3(JSContext *ctx, const char *str1,
 JSValue JSContext::NewAtomString(const char *str)
 {
     JSContext *ctx = this;
-    JSAtom atom = JS_NewAtom(ctx, str);
+    JSAtom atom = ctx->NewAtom(str);
     if (atom == JS_ATOM_NULL)
         return JS_EXCEPTION;
-    JSValue val = JS_AtomToString(ctx, atom);
-    JS_FreeAtom(ctx, atom);
+    JSValue val = ctx->AtomToString(atom);
+    ctx->FreeAtom(atom);
     return val;
 }
 
@@ -943,7 +943,7 @@ static JSValue js_linearize_string_rope(JSContext *ctx, JSValue rope)
         ctx->FreeValue(r->left);
         ctx->FreeValue(r->right);
         r->left = ctx->DupValue(ret);
-        r->right = JS_AtomToString(ctx, JS_ATOM_empty_string);
+        r->right = ctx->AtomToString(JS_ATOM_empty_string);
     }
     ctx->FreeValue(rope);
     return ret;
@@ -1117,7 +1117,7 @@ static JSValue js_rebalancee_string_rope(JSContext *ctx, JSValueConst rope)
     }
     /* fail safe */
     if (JS_IsNull(a))
-        return JS_AtomToString(ctx, JS_ATOM_empty_string);
+        return ctx->AtomToString(JS_ATOM_empty_string);
     else
         return a;
  fail:

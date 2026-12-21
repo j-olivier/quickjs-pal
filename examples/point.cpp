@@ -138,16 +138,16 @@ static int js_point_init(JSContext *ctx, JSModuleDef *m)
     JS_SetConstructor(ctx, point_class, point_proto);
     JS_SetClassProto(ctx, js_point_class_id, point_proto);
 
-    JS_SetModuleExport(ctx, m, "Point", point_class);
+    ctx->SetModuleExport(m, "Point", point_class);
     return 0;
 }
 
 extern "C" JSModuleDef *js_init_module(JSContext *ctx, const char *module_name)
 {
     JSModuleDef *m;
-    m = JS_NewCModule(ctx, module_name, js_point_init);
+    m = ctx->NewCModule(module_name, js_point_init);
     if (!m)
         return NULL;
-    JS_AddModuleExport(ctx, m, "Point");
+    ctx->AddModuleExport(m, "Point");
     return m;
 }

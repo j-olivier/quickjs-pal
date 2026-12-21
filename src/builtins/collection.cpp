@@ -836,7 +836,7 @@ JSValue js_object_groupBy(JSContext *ctx, JSValueConst this_val,
         if (is_map) {
             prop = js_map_get(ctx, groups, 1, (JSValueConst *)&key, 0);
         } else {
-            key_atom = JS_ValueToAtom(ctx, key);
+            key_atom = ctx->ValueToAtom(key);
             ctx->FreeValue(key);
             key = JS_UNDEFINED;
             if (key_atom == JS_ATOM_NULL)
@@ -871,7 +871,7 @@ JSValue js_object_groupBy(JSContext *ctx, JSValueConst this_val,
 
         ctx->FreeValue(prop);
         ctx->FreeValue(key);
-        JS_FreeAtom(ctx, key_atom);
+        ctx->FreeAtom(key_atom);
         ctx->FreeValue(v);
         prop = JS_UNDEFINED;
         key = JS_UNDEFINED;
@@ -886,7 +886,7 @@ JSValue js_object_groupBy(JSContext *ctx, JSValueConst this_val,
  iterator_close_exception:
     JS_IteratorClose(ctx, iter, TRUE);
  exception:
-    JS_FreeAtom(ctx, key_atom);
+    ctx->FreeAtom(key_atom);
     ctx->FreeValue(prop);
     ctx->FreeValue(key);
     ctx->FreeValue(v);

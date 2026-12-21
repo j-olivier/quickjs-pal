@@ -791,7 +791,7 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
                 state = st;
                 cap = newcap;
             }
-            keys[count] = JS_DupAtom(ctx, key);
+            keys[count] = ctx->DupAtom(key);
             iters[count] = iter;
             nexts[count] = next;
             state[count] = ZIP_OPEN;
@@ -891,7 +891,7 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
         ctx->FreeValue(iters[i]);
         ctx->FreeValue(nexts[i]);
         if (keys)
-            JS_FreeAtom(ctx, keys[i]);
+            ctx->FreeAtom(keys[i]);
     }
     ctx->Free(iters);
     ctx->Free(nexts);
@@ -1483,7 +1483,7 @@ JSValue js_async_iterator_proto_dispose(JSContext *ctx,
 
 static JSValue js_iterator_proto_get_toStringTag(JSContext *ctx, JSValueConst this_val)
 {
-    return JS_AtomToString(ctx, JS_ATOM_Iterator);
+    return ctx->AtomToString(JS_ATOM_Iterator);
 }
 
 static JSValue js_iterator_proto_set_toStringTag(JSContext *ctx, JSValueConst this_val, JSValueConst val)

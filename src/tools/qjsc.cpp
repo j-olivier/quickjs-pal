@@ -260,11 +260,11 @@ JSModuleDef *jsc_module_loader(JSContext *ctx,
         /* add in the static init module list */
         namelist_add(&init_module_list, e->name, e->short_name, 0);
         /* create a dummy module */
-        m = JS_NewCModule(ctx, module_name, js_module_dummy_init);
+        m = ctx->NewCModule(module_name, js_module_dummy_init);
     } else if (has_suffix(module_name, ".so")) {
         fprintf(stderr, "Warning: binary module '%s' will be dynamically loaded\n", module_name);
         /* create a dummy module */
-        m = JS_NewCModule(ctx, module_name, js_module_dummy_init);
+        m = ctx->NewCModule(module_name, js_module_dummy_init);
         /* the resulting executable will export its symbols for the
            dynamic library */
         dynamic_export = TRUE;
@@ -333,7 +333,7 @@ JSModuleDef *jsc_module_loader(JSContext *ctx,
             ctx->FreeValue(val);
         } else {
             /* create a dummy module */
-            m = JS_NewCModule(ctx, module_name, js_module_dummy_init);
+            m = ctx->NewCModule(module_name, js_module_dummy_init);
             if (!m) {
                 ctx->FreeValue(val);
                 return NULL;

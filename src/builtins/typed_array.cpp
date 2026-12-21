@@ -234,7 +234,7 @@ static JSValue js_typed_array_get_toStringTag(JSContext *ctx,
     if (!(p->class_id >= JS_CLASS_UINT8C_ARRAY &&
           p->class_id <= JS_CLASS_FLOAT64_ARRAY))
         return JS_UNDEFINED;
-    return JS_AtomToString(ctx, ctx->rt->class_array[p->class_id].class_name);
+    return ctx->AtomToString(ctx->rt->class_array[p->class_id].class_name);
 }
 
 static JSValue js_typed_array_set_internal(JSContext *ctx,
@@ -3706,7 +3706,7 @@ static JSValue js_atomics_wait(JSContext *ctx,
     }
     if (res) {
         pthread_mutex_unlock(&js_atomics_mutex);
-        return JS_AtomToString(ctx, JS_ATOM_not_equal);
+        return ctx->AtomToString(JS_ATOM_not_equal);
     }
 
     waiter = &waiter_s;
@@ -3728,9 +3728,9 @@ static JSValue js_atomics_wait(JSContext *ctx,
     pthread_mutex_unlock(&js_atomics_mutex);
     pthread_cond_destroy(&waiter->cond);
     if (ret != 0) {
-        return JS_AtomToString(ctx, JS_ATOM_timed_out);
+        return ctx->AtomToString(JS_ATOM_timed_out);
     } else {
-        return JS_AtomToString(ctx, JS_ATOM_ok);
+        return ctx->AtomToString(JS_ATOM_ok);
     }
 }
 
@@ -3840,7 +3840,7 @@ static JSValue js_atomics_waitAsync(JSContext *ctx,
         ctx->FreeValue(resolving_funcs[1]);
         ctx->Free(waiter);
         return js_atomics_wait_result(ctx, FALSE,
-                                      JS_AtomToString(ctx, res ?
+                                      ctx->AtomToString(res ?
                                                       JS_ATOM_not_equal :
                                                       JS_ATOM_timed_out));
     }
@@ -3871,7 +3871,7 @@ static void notify_async_waiters(JSContext *ctx, struct list_head *ready_list)
     list_for_each_safe(el, el1, ready_list) {
         waiter = list_entry(el, JSAtomicsWaiter, link);
         list_del(&waiter->link);
-        value = JS_AtomToString(ctx, waiter->async_state == 1 ?
+        value = ctx->AtomToString(waiter->async_state == 1 ?
                                 JS_ATOM_ok : JS_ATOM_timed_out);
         if (!JS_IsException(value)) {
             ret = ctx->Call(waiter->resolving_funcs[0], JS_UNDEFINED, 1,

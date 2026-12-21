@@ -290,7 +290,7 @@ static JSValue js_function_bind(JSContext *ctx, JSValueConst this_val,
         goto exception;
     if (!JS_IsString(name1)) {
         ctx->FreeValue(name1);
-        name1 = JS_AtomToString(ctx, JS_ATOM_empty_string);
+        name1 = ctx->AtomToString(JS_ATOM_empty_string);
     }
     name1 = JS_ConcatString3(ctx, "bound ", name1, "");
     if (JS_IsException(name1))
@@ -346,7 +346,7 @@ static JSValue js_function_toString(JSContext *ctx, JSValueConst this_val,
         else
             name = ctx->GetProperty(this_val, JS_ATOM_name);
         if (JS_IsUndefined(name))
-            name = JS_AtomToString(ctx, JS_ATOM_empty_string);
+            name = ctx->AtomToString(JS_ATOM_empty_string);
         return JS_ConcatString3(ctx, pref, name, suff);
     }
 }

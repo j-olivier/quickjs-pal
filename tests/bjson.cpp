@@ -77,7 +77,7 @@ static const JSCFunctionListEntry js_bjson_funcs[] = {
 
 static int js_bjson_init(JSContext *ctx, JSModuleDef *m)
 {
-    return JS_SetModuleExportList(ctx, m, js_bjson_funcs,
+    return ctx->SetModuleExportList(m, js_bjson_funcs,
                                   countof(js_bjson_funcs));
 }
 
@@ -90,9 +90,9 @@ static int js_bjson_init(JSContext *ctx, JSModuleDef *m)
 extern "C" JSModuleDef *JS_INIT_MODULE(JSContext *ctx, const char *module_name)
 {
     JSModuleDef *m;
-    m = JS_NewCModule(ctx, module_name, js_bjson_init);
+    m = ctx->NewCModule(module_name, js_bjson_init);
     if (!m)
         return NULL;
-    JS_AddModuleExportList(ctx, m, js_bjson_funcs, countof(js_bjson_funcs));
+    ctx->AddModuleExportList(m, js_bjson_funcs, countof(js_bjson_funcs));
     return m;
 }

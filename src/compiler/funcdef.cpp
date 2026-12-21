@@ -61,7 +61,7 @@ static JSFunctionDef *js_new_function_def(JSContext *ctx,
     fd->scope_first = -1;
     fd->body_scope = -1;
 
-    fd->filename = JS_NewAtom(ctx, filename);
+    fd->filename = ctx->NewAtom(filename);
     fd->source_pos = source_ptr - get_line_col_cache->buf_start;
     fd->get_line_col_cache = get_line_col_cache;
     
@@ -132,32 +132,32 @@ static void js_free_function_def(JSContext *ctx, JSFunctionDef *fd)
     }
     ctx->Free(fd->cpool);
 
-    JS_FreeAtom(ctx, fd->func_name);
+    ctx->FreeAtom(fd->func_name);
 
     for(i = 0; i < fd->var_count; i++) {
-        JS_FreeAtom(ctx, fd->vars[i].var_name);
+        ctx->FreeAtom(fd->vars[i].var_name);
     }
     ctx->Free(fd->vars);
     for(i = 0; i < fd->arg_count; i++) {
-        JS_FreeAtom(ctx, fd->args[i].var_name);
+        ctx->FreeAtom(fd->args[i].var_name);
     }
     ctx->Free(fd->args);
 
     for(i = 0; i < fd->global_var_count; i++) {
-        JS_FreeAtom(ctx, fd->global_vars[i].var_name);
+        ctx->FreeAtom(fd->global_vars[i].var_name);
     }
     ctx->Free(fd->global_vars);
 
     for(i = 0; i < fd->closure_var_count; i++) {
         JSClosureVar *cv = &fd->closure_var[i];
-        JS_FreeAtom(ctx, cv->var_name);
+        ctx->FreeAtom(cv->var_name);
     }
     ctx->Free(fd->closure_var);
 
     if (fd->scopes != fd->def_scope_array)
         ctx->Free(fd->scopes);
 
-    JS_FreeAtom(ctx, fd->filename);
+    ctx->FreeAtom(fd->filename);
     dbuf_free(&fd->pc2line);
 
     ctx->Free(fd->source);

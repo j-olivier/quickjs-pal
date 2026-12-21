@@ -104,11 +104,11 @@ JSValue js_string_constructor(JSContext *ctx, JSValueConst new_target,
 {
     JSValue val, obj;
     if (argc == 0) {
-        val = JS_AtomToString(ctx, JS_ATOM_empty_string);
+        val = ctx->AtomToString(JS_ATOM_empty_string);
     } else {
         if (JS_IsUndefined(new_target) && JS_IsSymbol(argv[0])) {
             JSAtomStruct *p = (JSAtomStruct *)argv[0].as_ptr();
-            val = JS_ConcatString3(ctx, "Symbol(", JS_AtomToString(ctx, js_get_atom_index(ctx->rt, p)), ")");
+            val = JS_ConcatString3(ctx, "Symbol(", ctx->AtomToString(js_get_atom_index(ctx->rt, p)), ")");
         } else {
             val = ctx->ToString(argv[0]);
         }
@@ -326,7 +326,7 @@ static JSValue js_string_charAt(JSContext *ctx, JSValueConst this_val,
         if (is_at)
             ret = JS_UNDEFINED;
         else
-            ret = JS_AtomToString(ctx, JS_ATOM_empty_string);
+            ret = ctx->AtomToString(JS_ATOM_empty_string);
     } else {
         c = string_get(p, idx);
         ret = js_new_string_char(ctx, c);

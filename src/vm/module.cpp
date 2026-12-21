@@ -13,7 +13,7 @@ static JSModuleDef *js_new_module_def(JSContext *ctx, JSAtom name)
     JSModuleDef *m;
     m = (JSModuleDef *)ctx->Mallocz(sizeof(*m));
     if (!m) {
-        JS_FreeAtom(ctx, name);
+        ctx->FreeAtom(name);
         return NULL;
     }
     js_rc(m)->ref_count = 1;
@@ -124,7 +124,7 @@ static int add_req_module_entry(JSContext *ctx, JSModuleDef *m,
                         m->req_module_entries_count + 1))
         return -1;
     rme = &m->req_module_entries[m->req_module_entries_count++];
-    rme->module_name = JS_DupAtom(ctx, module_name);
+    rme->module_name = ctx->DupAtom(module_name);
     rme->module = NULL;
     rme->attributes = ctx->DupValue(attributes);
     return m->req_module_entries_count - 1;
@@ -167,8 +167,8 @@ static JSExportEntry *add_export_entry2(JSContext *ctx,
         return NULL;
     me = &m->export_entries[m->export_entries_count++];
     memset(me, 0, sizeof(*me));
-    me->local_name = JS_DupAtom(ctx, local_name);
-    me->export_name = JS_DupAtom(ctx, export_name);
+    me->local_name = ctx->DupAtom(local_name);
+    me->export_name = ctx->DupAtom(export_name);
     me->export_type = export_type;
     return me;
 }
@@ -196,12 +196,12 @@ static int add_star_export_entry(JSContext *ctx, JSModuleDef *m,
 }
 
 /* create a C module */
-JSModuleDef *JS_NewCModule(JSContext *ctx, const char *name_str,
-                           JSModuleInitFunc *func)
+JSModuleDef *JSContext::NewCModule(const char *name_str, JSModuleInitFunc *func)
 {
+    JSContext *ctx = this;
     JSModuleDef *m;
     JSAtom name;
-    name = JS_NewAtom(ctx, name_str);
+    name = ctx->NewAtom(name_str);
     if (name == JS_ATOM_NULL)
         return NULL;
     m = js_new_module_def(ctx, name);
@@ -211,32 +211,33 @@ JSModuleDef *JS_NewCModule(JSContext *ctx, const char *name_str,
     return m;
 }
 
-int JS_AddModuleExport(JSContext *ctx, JSModuleDef *m, const char *export_name)
+int JSContext::AddModuleExport(JSModuleDef *m, const char *export_name)
 {
+    JSContext *ctx = this;
     JSExportEntry *me;
     JSAtom name;
-    name = JS_NewAtom(ctx, export_name);
+    name = ctx->NewAtom(export_name);
     if (name == JS_ATOM_NULL)
         return -1;
     me = add_export_entry2(ctx, NULL, m, JS_ATOM_NULL, name,
                            JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL);
-    JS_FreeAtom(ctx, name);
+    ctx->FreeAtom(name);
     if (!me)
         return -1;
     else
         return 0;
 }
 
-int JS_SetModuleExport(JSContext *ctx, JSModuleDef *m, const char *export_name,
-                       JSValue val)
+int JSContext::SetModuleExport(JSModuleDef *m, const char *export_name, JSValue val)
 {
+    JSContext *ctx = this;
     JSExportEntry *me;
     JSAtom name;
-    name = JS_NewAtom(ctx, export_name);
+    name = ctx->NewAtom(export_name);
     if (name == JS_ATOM_NULL)
         goto fail;
     me = find_export_entry(ctx, m, name);
-    JS_FreeAtom(ctx, name);
+    ctx->FreeAtom(name);
     if (!me)
         goto fail;
     set_value(ctx, me->u.local.var_ref->pvalue, val);
@@ -246,14 +247,16 @@ int JS_SetModuleExport(JSContext *ctx, JSModuleDef *m, const char *export_name,
     return -1;
 }
 
-int JS_SetModulePrivateValue(JSContext *ctx, JSModuleDef *m, JSValue val)
+int JSContext::SetModulePrivateValue(JSModuleDef *m, JSValue val)
 {
+    JSContext *ctx = this;
     set_value(ctx, &m->private_value, val);
     return 0;
 }
 
-JSValue JS_GetModulePrivateValue(JSContext *ctx, JSModuleDef *m)
+JSValue JSContext::GetModulePrivateValue(JSModuleDef *m)
 {
+    JSContext *ctx = this;
     return ctx->DupValue(m->private_value);
 }
 
@@ -436,7 +439,7 @@ static JSModuleDef *js_host_resolve_imported_module(JSContext *ctx,
     if (!cname)
         return NULL;
 
-    module_name = JS_NewAtom(ctx, cname);
+    module_name = ctx->NewAtom(cname);
     if (module_name == JS_ATOM_NULL) {
         ctx->Free(cname);
         return NULL;
@@ -446,11 +449,11 @@ static JSModuleDef *js_host_resolve_imported_module(JSContext *ctx,
     m = js_find_loaded_module(ctx, module_name, attributes);
     if (m) {
         ctx->Free(cname);
-        JS_FreeAtom(ctx, module_name);
+        ctx->FreeAtom(module_name);
         return m;
     }
 
-    JS_FreeAtom(ctx, module_name);
+    ctx->FreeAtom(module_name);
 
     /* load the module */
     if (!rt->u.module_loader_func) {
@@ -481,10 +484,10 @@ static JSModuleDef *js_host_resolve_imported_module_atom(JSContext *ctx,
     const char *base_cname, *cname;
     JSModuleDef *m;
 
-    base_cname = JS_AtomToCString(ctx, base_module_name);
+    base_cname = ctx->AtomToCString(base_module_name);
     if (!base_cname)
         return NULL;
-    cname = JS_AtomToCString(ctx, module_name1);
+    cname = ctx->AtomToCString(module_name1);
     if (!cname) {
         ctx->FreeCString(base_cname);
         return NULL;
@@ -528,7 +531,7 @@ static int add_resolve_entry(JSContext *ctx, JSResolveState *s,
         return -1;
     re = &s->array[s->count++];
     re->module = m;
-    re->name = JS_DupAtom(ctx, name);
+    re->name = ctx->DupAtom(name);
     return 0;
 }
 
@@ -642,7 +645,7 @@ static JSResolveResultEnum js_resolve_export(JSContext *ctx,
     ret = js_resolve_export1(ctx, pmodule, pme, m, export_name, s);
 
     for(i = 0; i < s->count; i++)
-        JS_FreeAtom(ctx, s->array[i].name);
+        ctx->FreeAtom(s->array[i].name);
     ctx->Free(s->array);
 
     return ret;
@@ -780,8 +783,8 @@ static int exported_names_cmp(const void *p1, const void *p2, void *opaque)
     int ret;
 
     /* XXX: should avoid allocation memory in atom comparison */
-    str1 = JS_AtomToString(ctx, me1->export_name);
-    str2 = JS_AtomToString(ctx, me2->export_name);
+    str1 = ctx->AtomToString(me1->export_name);
+    str2 = ctx->AtomToString(me2->export_name);
     if (JS_IsException(str1) || JS_IsException(str2)) {
         /* XXX: raise an error ? */
         ret = 0;
@@ -810,7 +813,7 @@ static JSValue js_module_ns_autoinit(JSContext *ctx, JSObject *p, JSAtom atom,
         return JS_EXCEPTION;
     }
     if (res_me->local_name == JS_ATOM__star_) {
-        return JS_GetModuleNamespace(ctx, res_m->req_module_entries[res_me->u.req_module_idx].module);
+        return ctx->GetModuleNamespace(res_m->req_module_entries[res_me->u.req_module_idx].module);
     } else {
         if (res_me->u.local.var_ref) {
             var_ref = res_me->u.local.var_ref;
@@ -917,7 +920,7 @@ static JSValue js_build_module_ns(JSContext *ctx, JSModuleDef *m)
     ctx->Free(s->exported_names);
 
     ctx->DefinePropertyValue(obj, JS_ATOM_Symbol_toStringTag,
-                           JS_AtomToString(ctx, JS_ATOM_Module),
+                           ctx->AtomToString(JS_ATOM_Module),
                            0);
 
     p->extensible = FALSE;
@@ -928,8 +931,9 @@ static JSValue js_build_module_ns(JSContext *ctx, JSModuleDef *m)
     return JS_EXCEPTION;
 }
 
-JSValue JS_GetModuleNamespace(JSContext *ctx, JSModuleDef *m)
+JSValue JSContext::GetModuleNamespace(JSModuleDef *m)
 {
+    JSContext *ctx = this;
     if (JS_IsUndefined(m->module_ns)) {
         JSValue val;
         val = js_build_module_ns(ctx, m);
@@ -1144,7 +1148,7 @@ static int js_inner_module_linking(JSContext *ctx, JSModuleDef *m,
             if (mi->is_star) {
                 JSValue val;
                 /* name space import */
-                val = JS_GetModuleNamespace(ctx, m1);
+                val = ctx->GetModuleNamespace(m1);
                 if (JS_IsException(val))
                     goto fail;
                 set_value(ctx, &var_refs[mi->var_idx]->value, val);
@@ -1168,7 +1172,7 @@ static int js_inner_module_linking(JSContext *ctx, JSModuleDef *m,
                     JSModuleDef *m2;
                     /* name space import from */
                     m2 = res_m->req_module_entries[res_me->u.req_module_idx].module;
-                    val = JS_GetModuleNamespace(ctx, m2);
+                    val = ctx->GetModuleNamespace(m2);
                     if (JS_IsException(val))
                         goto fail;
                     var_ref = js_create_var_ref(ctx, TRUE);
@@ -1270,8 +1274,9 @@ static int js_link_module(JSContext *ctx, JSModuleDef *m)
 
 /* return JS_ATOM_NULL if the name cannot be found. Only works with
    not striped bytecode functions. */
-JSAtom JS_GetScriptOrModuleName(JSContext *ctx, int n_stack_levels)
+JSAtom JSContext::GetScriptOrModuleName(int n_stack_levels)
 {
+    JSContext *ctx = this;
     JSStackFrame *sf;
     JSFunctionBytecode *b;
     JSObject *p;
@@ -1296,7 +1301,7 @@ JSAtom JS_GetScriptOrModuleName(JSContext *ctx, int n_stack_levels)
         if (!b->is_direct_or_indirect_eval) {
             if (!b->has_debug)
                 return JS_ATOM_NULL;
-            return JS_DupAtom(ctx, b->debug.filename);
+            return ctx->DupAtom(b->debug.filename);
         } else {
             sf = sf->prev_frame;
             if (!sf)
@@ -1305,13 +1310,15 @@ JSAtom JS_GetScriptOrModuleName(JSContext *ctx, int n_stack_levels)
     }
 }
 
-JSAtom JS_GetModuleName(JSContext *ctx, JSModuleDef *m)
+JSAtom JSContext::GetModuleName(JSModuleDef *m)
 {
-    return JS_DupAtom(ctx, m->module_name);
+    JSContext *ctx = this;
+    return ctx->DupAtom(m->module_name);
 }
 
-JSValue JS_GetImportMeta(JSContext *ctx, JSModuleDef *m)
+JSValue JSContext::GetImportMeta(JSModuleDef *m)
 {
+    JSContext *ctx = this;
     JSValue obj;
     /* allocate meta_obj only if requested to save memory */
     obj = m->meta_obj;
@@ -1329,20 +1336,20 @@ static JSValue js_import_meta(JSContext *ctx)
     JSAtom filename;
     JSModuleDef *m;
 
-    filename = JS_GetScriptOrModuleName(ctx, 0);
+    filename = ctx->GetScriptOrModuleName(0);
     if (filename == JS_ATOM_NULL)
         goto fail;
 
     /* XXX: inefficient, need to add a module or script pointer in
        JSFunctionBytecode */
     m = js_find_loaded_module_by_name(ctx, filename);
-    JS_FreeAtom(ctx, filename);
+    ctx->FreeAtom(filename);
     if (!m) {
     fail:
         ctx->ThrowTypeError("import.meta not supported in this context");
         return JS_EXCEPTION;
     }
-    return JS_GetImportMeta(ctx, m);
+    return ctx->GetImportMeta(m);
 }
 
 static JSValue JS_NewModuleValue(JSContext *ctx, JSModuleDef *m)
@@ -1376,7 +1383,7 @@ static JSValue js_load_module_fulfilled(JSContext *ctx, JSValueConst this_val,
     JSValue ret, ns;
 
     /* return the module namespace */
-    ns = JS_GetModuleNamespace(ctx, m);
+    ns = ctx->GetModuleNamespace(m);
     if (JS_IsException(ns)) {
         JSValue err = ctx->GetException();
         js_load_module_rejected(ctx, JS_UNDEFINED, 1, (JSValueConst *)&err, 0, func_data);
@@ -1410,7 +1417,7 @@ static void JS_LoadModuleInternal(JSContext *ctx, const char *basename,
 
     /* Evaluate the module code */
     func_obj = JS_NewModuleValue(ctx, m);
-    evaluate_promise = JS_EvalFunction(ctx, func_obj);
+    evaluate_promise = ctx->EvalFunction(func_obj);
     if (JS_IsException(evaluate_promise)) {
     fail:
         err = ctx->GetException();
@@ -1437,9 +1444,9 @@ static void JS_LoadModuleInternal(JSContext *ctx, const char *basename,
 
 /* Return a promise or an exception in case of memory error. Used by
    os.Worker() */
-JSValue JS_LoadModule(JSContext *ctx, const char *basename,
-                      const char *filename)
+JSValue JSContext::LoadModule(const char *basename, const char *filename)
 {
+    JSContext *ctx = this;
     JSValue promise, resolving_funcs[2];
 
     promise = JS_NewPromiseCapability(ctx, resolving_funcs);
@@ -1496,12 +1503,12 @@ static JSValue js_dynamic_import(JSContext *ctx, JSValueConst specifier, JSValue
     JSValue specifier_str = JS_UNDEFINED, attributes = JS_UNDEFINED, attributes_obj = JS_UNDEFINED;
     JSValueConst args[5];
 
-    basename = JS_GetScriptOrModuleName(ctx, 0);
+    basename = ctx->GetScriptOrModuleName(0);
     if (basename == JS_ATOM_NULL)
         basename_val = JS_NULL;
     else
-        basename_val = JS_AtomToValue(ctx, basename);
-    JS_FreeAtom(ctx, basename);
+        basename_val = ctx->AtomToValue(basename);
+    ctx->FreeAtom(basename);
     if (JS_IsException(basename_val))
         return basename_val;
 
@@ -2025,7 +2032,7 @@ static __exception JSValue js_parse_with_clause(JSParseState *s)
     while (s->token.val != '}') {
         key_token_ptr = s->token.ptr;
         if (s->token.val == TOK_STRING) {
-            key = JS_ValueToAtom(ctx, s->token.u.str.str);
+            key = ctx->ValueToAtom(s->token.u.str.str);
             if (key == JS_ATOM_NULL)
                 goto fail;
         } else {
@@ -2033,12 +2040,12 @@ static __exception JSValue js_parse_with_clause(JSParseState *s)
                 js_parse_error(s, "identifier expected");
                 goto fail;
             }
-            key = JS_DupAtom(ctx, s->token.u.ident.atom);
+            key = ctx->DupAtom(s->token.u.ident.atom);
         }
         if (next_token(s))
             goto fail;
         if (js_parse_expect(s, ':')) {
-            JS_FreeAtom(ctx, key);
+            ctx->FreeAtom(key);
             goto fail;
         }
         if (s->token.val != TOK_STRING) {
@@ -2048,13 +2055,13 @@ static __exception JSValue js_parse_with_clause(JSParseState *s)
         if (JS_IsUndefined(attributes)) {
             attributes = ctx->NewObjectProto(JS_NULL);
             if (JS_IsException(attributes)) {
-                JS_FreeAtom(ctx, key);
+                ctx->FreeAtom(key);
                 goto fail;
             }
         }
         ret = ctx->HasProperty(attributes, key);
         if (ret != 0) {
-            JS_FreeAtom(ctx, key);
+            ctx->FreeAtom(key);
             if (ret < 0) {
                 goto fail;
             } else {
@@ -2064,7 +2071,7 @@ static __exception JSValue js_parse_with_clause(JSParseState *s)
         }
         ret = JS_DefinePropertyValueC(ctx, attributes, key,
                                       s->token.u.str.str, JS_PROP_C_W_E);
-        JS_FreeAtom(ctx, key);
+        ctx->FreeAtom(key);
         if (ret < 0)
             goto fail;
         if (next_token(s))
@@ -2104,23 +2111,23 @@ static __exception int js_parse_from_clause(JSParseState *s, JSModuleDef *m)
         js_parse_error(s, "string expected");
         return -1;
     }
-    module_name = JS_ValueToAtom(s->ctx, s->token.u.str.str);
+    module_name = s->ctx->ValueToAtom(s->token.u.str.str);
     if (module_name == JS_ATOM_NULL)
         return -1;
     if (next_token(s)) {
-        JS_FreeAtom(s->ctx, module_name);
+        s->ctx->FreeAtom(module_name);
         return -1;
     }
     attributes = JS_UNDEFINED;
     if (s->token.val == TOK_WITH) {
         attributes = js_parse_with_clause(s);
         if (JS_IsException(attributes)) {
-            JS_FreeAtom(s->ctx, module_name);
+            s->ctx->FreeAtom(module_name);
             return -1;
         }
     }
     idx = add_req_module_entry(s->ctx, m, module_name, attributes);
-    JS_FreeAtom(s->ctx, module_name);
+    s->ctx->FreeAtom(module_name);
     s->ctx->FreeValue(attributes);
     if (idx < 0)
         return -1;

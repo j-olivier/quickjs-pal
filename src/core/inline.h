@@ -373,3 +373,10 @@ inline int JSContext::SetProperty(JSValueConst this_obj, JSAtom prop, JSValue va
 }
 
 #endif /* QUICKJS_INLINE_H */
+
+/* JSContext value helpers */
+inline const char * JSContext::AtomToCString(JSAtom atom)
+{
+    JSContext *ctx = this;
+    return ctx->AtomToCStringLen(NULL, atom);
+}

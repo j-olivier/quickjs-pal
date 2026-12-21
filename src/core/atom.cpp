@@ -181,8 +181,9 @@ static JSAtom JS_DupAtomRT(JSRuntime *rt, JSAtom v)
     return v;
 }
 
-JSAtom JS_DupAtom(JSContext *ctx, JSAtom v)
+JSAtom JSContext::DupAtom(JSAtom v)
 {
+    JSContext *ctx = this;
     JSRuntime *rt;
     JSAtomStruct *p;
 
@@ -522,8 +523,9 @@ static size_t count_ascii(const uint8_t *buf, size_t len)
 }
 
 /* str is UTF-8 encoded */
-JSAtom JS_NewAtomLen(JSContext *ctx, const char *str, size_t len)
+JSAtom JSContext::NewAtomLen(const char *str, size_t len)
 {
+    JSContext *ctx = this;
     JSValue val;
 
     if (len == 0 ||
@@ -539,13 +541,15 @@ JSAtom JS_NewAtomLen(JSContext *ctx, const char *str, size_t len)
     return JS_NewAtomStr(ctx, JS_VALUE_GET_STRING(val));
 }
 
-JSAtom JS_NewAtom(JSContext *ctx, const char *str)
+JSAtom JSContext::NewAtom(const char *str)
 {
-    return JS_NewAtomLen(ctx, str, strlen(str));
+    JSContext *ctx = this;
+    return ctx->NewAtomLen(str, strlen(str));
 }
 
-JSAtom JS_NewAtomUInt32(JSContext *ctx, uint32_t n)
+JSAtom JSContext::NewAtomUInt32(uint32_t n)
 {
+    JSContext *ctx = this;
     if (n <= JS_ATOM_MAX_INT) {
         return __JS_AtomFromUInt32(n);
     } else {
@@ -706,13 +710,15 @@ static JSValue __JS_AtomToValue(JSContext *ctx, JSAtom atom, BOOL force_string)
     }
 }
 
-JSValue JS_AtomToValue(JSContext *ctx, JSAtom atom)
+JSValue JSContext::AtomToValue(JSAtom atom)
 {
+    JSContext *ctx = this;
     return __JS_AtomToValue(ctx, atom, FALSE);
 }
 
-JSValue JS_AtomToString(JSContext *ctx, JSAtom atom)
+JSValue JSContext::AtomToString(JSAtom atom)
 {
+    JSContext *ctx = this;
     return __JS_AtomToValue(ctx, atom, TRUE);
 }
 
@@ -808,8 +814,9 @@ static int JS_AtomIsNumericIndex(JSContext *ctx, JSAtom atom)
     return TRUE;
 }
 
-void JS_FreeAtom(JSContext *ctx, JSAtom v)
+void JSContext::FreeAtom(JSAtom v)
 {
+    JSContext *ctx = this;
     if (!__JS_AtomIsConst(v))
         __JS_FreeAtom(ctx->rt, v);
 }
@@ -837,12 +844,13 @@ static BOOL JS_AtomSymbolHasDescription(JSContext *ctx, JSAtom v)
 }
 
 /* free with JS_FreeCString() */
-const char *JS_AtomToCStringLen(JSContext *ctx, size_t *plen, JSAtom atom)
+const char *JSContext::AtomToCStringLen(size_t *plen, JSAtom atom)
 {
+    JSContext *ctx = this;
     JSValue str;
     const char *cstr;
 
-    str = JS_AtomToString(ctx, atom);
+    str = ctx->AtomToString(atom);
     if (JS_IsException(str)) {
         if (plen)
             *plen = 0;
@@ -862,7 +870,7 @@ static JSAtom js_atom_concat_str(JSContext *ctx, JSAtom name, const char *str1)
     char *cstr2;
     size_t len, len1;
 
-    str = JS_AtomToString(ctx, name);
+    str = ctx->AtomToString(name);
     if (JS_IsException(str))
         return JS_ATOM_NULL;
     cstr = ctx->ToCStringLen(&len, str);
@@ -875,7 +883,7 @@ static JSAtom js_atom_concat_str(JSContext *ctx, JSAtom name, const char *str1)
     memcpy(cstr2, cstr, len);
     memcpy(cstr2 + len, str1, len1);
     cstr2[len + len1] = '\0';
-    atom = JS_NewAtomLen(ctx, cstr2, len + len1);
+    atom = ctx->NewAtomLen(cstr2, len + len1);
     ctx->Free(cstr2);
     ctx->FreeCString(cstr);
     ctx->FreeValue(str);

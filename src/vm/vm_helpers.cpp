@@ -25,7 +25,7 @@ JSValue js_function_proto_fileName(JSContext *ctx,
 {
     JSFunctionBytecode *b = JS_GetFunctionBytecode(this_val);
     if (b && b->has_debug) {
-        return JS_AtomToString(ctx, b->debug.filename);
+        return ctx->AtomToString(b->debug.filename);
     }
     return JS_UNDEFINED;
 }
@@ -409,7 +409,7 @@ static __exception int js_for_in_next(JSContext *ctx, JSValue *sp)
         }
     }
     /* return the property */
-    sp[0] = JS_AtomToValue(ctx, prop);
+    sp[0] = ctx->AtomToValue(prop);
     sp[1] = JS_FALSE;
     return 0;
  done:

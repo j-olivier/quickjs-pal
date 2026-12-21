@@ -977,10 +977,10 @@ static JSValue js_date_Symbol_toPrimitive(JSContext *ctx, JSValueConst this_val,
         return ctx->ThrowTypeErrorNotAnObject();
 
     if (JS_IsString(argv[0])) {
-        hint = JS_ValueToAtom(ctx, argv[0]);
+        hint = ctx->ValueToAtom(argv[0]);
         if (hint == JS_ATOM_NULL)
             return JS_EXCEPTION;
-        JS_FreeAtom(ctx, hint);
+        ctx->FreeAtom(hint);
     }
     switch (hint) {
     case JS_ATOM_number:

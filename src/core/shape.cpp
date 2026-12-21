@@ -166,7 +166,7 @@ static JSShape *js_clone_shape(JSContext *ctx, JSShape *sh1)
         ctx->DupValue(JS_MKPTR(JS_TAG_OBJECT, sh->proto));
     }
     for(i = 0, pr = get_shape_prop(sh); i < sh->prop_count; i++, pr++) {
-        JS_DupAtom(ctx, pr->atom);
+        ctx->DupAtom(pr->atom);
     }
     return sh;
 }
@@ -379,7 +379,7 @@ int add_shape_property(JSContext *ctx, JSShape **psh,
        The object property at p->prop[sh->prop_count] is uninitialized */
     prop = get_shape_prop(sh);
     pr = &prop[sh->prop_count++];
-    pr->atom = JS_DupAtom(ctx, atom);
+    pr->atom = ctx->DupAtom(atom);
     pr->flags = prop_flags;
     /* add in hash table */
     hash_mask = sh->prop_hash_mask;
@@ -697,7 +697,7 @@ void js_function_set_properties(JSContext *ctx, JSValueConst func_obj,
     ctx->DefinePropertyValue(func_obj, JS_ATOM_length, ctx->NewInt32(len),
                            JS_PROP_CONFIGURABLE);
     ctx->DefinePropertyValue(func_obj, JS_ATOM_name,
-                           JS_AtomToString(ctx, name), JS_PROP_CONFIGURABLE);
+                           ctx->AtomToString(name), JS_PROP_CONFIGURABLE);
 }
 
 BOOL js_class_has_bytecode(JSClassID class_id)
@@ -749,7 +749,7 @@ static JSValue js_get_function_name(JSContext *ctx, JSAtom name)
 {
     JSValue name_str;
 
-    name_str = JS_AtomToString(ctx, name);
+    name_str = ctx->AtomToString(name);
     if (JS_AtomSymbolHasDescription(ctx, name)) {
         name_str = JS_ConcatString3(ctx, "[", name_str, "]");
     }
@@ -810,13 +810,13 @@ JSValue JS_NewCFunction3(JSContext *ctx, JSCFunction *func,
                          cproto == JS_CFUNC_constructor_or_func_flags);
     if (!name)
         name = "";
-    name_atom = JS_NewAtom(ctx, name);
+    name_atom = ctx->NewAtom(name);
     if (name_atom == JS_ATOM_NULL) {
         ctx->FreeValue(func_obj);
         return JS_EXCEPTION;
     }
     js_function_set_properties(ctx, func_obj, name_atom, length);
-    JS_FreeAtom(ctx, name_atom);
+    ctx->FreeAtom(name_atom);
     return func_obj;
 }
 

@@ -157,7 +157,7 @@ static JSValue js_error_toString(JSContext *ctx, JSValueConst this_val,
         return ctx->ThrowTypeErrorNotAnObject();
     name = ctx->GetProperty(this_val, JS_ATOM_name);
     if (JS_IsUndefined(name))
-        name = JS_AtomToString(ctx, JS_ATOM_Error);
+        name = ctx->AtomToString(JS_ATOM_Error);
     else
         name = JS_ToStringFree(ctx, name);
     if (JS_IsException(name))
@@ -165,7 +165,7 @@ static JSValue js_error_toString(JSContext *ctx, JSValueConst this_val,
 
     msg = ctx->GetProperty(this_val, JS_ATOM_message);
     if (JS_IsUndefined(msg))
-        msg = JS_AtomToString(ctx, JS_ATOM_empty_string);
+        msg = ctx->AtomToString(JS_ATOM_empty_string);
     else
         msg = JS_ToStringFree(ctx, msg);
     if (JS_IsException(msg)) {

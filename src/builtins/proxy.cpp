@@ -56,11 +56,11 @@ static JSValue js_reflect_deleteProperty(JSContext *ctx, JSValueConst this_val,
     obj = argv[0];
     if (obj.tag() != JS_TAG_OBJECT)
         return ctx->ThrowTypeErrorNotAnObject();
-    atom = JS_ValueToAtom(ctx, argv[1]);
+    atom = ctx->ValueToAtom(argv[1]);
     if (unlikely(atom == JS_ATOM_NULL))
         return JS_EXCEPTION;
     ret = ctx->DeleteProperty(obj, atom, 0);
-    JS_FreeAtom(ctx, atom);
+    ctx->FreeAtom(atom);
     if (ret < 0)
         return JS_EXCEPTION;
     else
@@ -82,11 +82,11 @@ static JSValue js_reflect_get(JSContext *ctx, JSValueConst this_val,
         receiver = argv[2];
     else
         receiver = obj;
-    atom = JS_ValueToAtom(ctx, prop);
+    atom = ctx->ValueToAtom(prop);
     if (unlikely(atom == JS_ATOM_NULL))
         return JS_EXCEPTION;
     ret = ctx->GetPropertyInternal(obj, atom, receiver, FALSE);
-    JS_FreeAtom(ctx, atom);
+    ctx->FreeAtom(atom);
     return ret;
 }
 
@@ -101,11 +101,11 @@ static JSValue js_reflect_has(JSContext *ctx, JSValueConst this_val,
     prop = argv[1];
     if (obj.tag() != JS_TAG_OBJECT)
         return ctx->ThrowTypeErrorNotAnObject();
-    atom = JS_ValueToAtom(ctx, prop);
+    atom = ctx->ValueToAtom(prop);
     if (unlikely(atom == JS_ATOM_NULL))
         return JS_EXCEPTION;
     ret = ctx->HasProperty(obj, atom);
-    JS_FreeAtom(ctx, atom);
+    ctx->FreeAtom(atom);
     if (ret < 0)
         return JS_EXCEPTION;
     else
@@ -128,12 +128,12 @@ static JSValue js_reflect_set(JSContext *ctx, JSValueConst this_val,
         receiver = obj;
     if (obj.tag() != JS_TAG_OBJECT)
         return ctx->ThrowTypeErrorNotAnObject();
-    atom = JS_ValueToAtom(ctx, prop);
+    atom = ctx->ValueToAtom(prop);
     if (unlikely(atom == JS_ATOM_NULL))
         return JS_EXCEPTION;
     ret = ctx->SetPropertyInternal(obj, atom,
                                  ctx->DupValue(val), receiver, 0);
-    JS_FreeAtom(ctx, atom);
+    ctx->FreeAtom(atom);
     if (ret < 0)
         return JS_EXCEPTION;
     else
@@ -384,7 +384,7 @@ static int js_proxy_has(JSContext *ctx, JSValueConst obj, JSAtom atom)
         return -1;
     if (JS_IsUndefined(method))
         return ctx->HasProperty(s->target, atom);
-    atom_val = JS_AtomToValue(ctx, atom);
+    atom_val = ctx->AtomToValue(atom);
     if (JS_IsException(atom_val)) {
         ctx->FreeValue(method);
         return -1;
@@ -435,7 +435,7 @@ static JSValue js_proxy_get(JSContext *ctx, JSValueConst obj, JSAtom atom,
     /* Note: recursion is possible thru the prototype of s->target */
     if (JS_IsUndefined(method))
         return ctx->GetPropertyInternal(s->target, atom, receiver, FALSE);
-    atom_val = JS_AtomToValue(ctx, atom);
+    atom_val = ctx->AtomToValue(atom);
     if (JS_IsException(atom_val)) {
         ctx->FreeValue(method);
         return JS_EXCEPTION;
@@ -486,7 +486,7 @@ static int js_proxy_set(JSContext *ctx, JSValueConst obj, JSAtom atom,
                                       ctx->DupValue(value), receiver,
                                       flags);
     }
-    atom_val = JS_AtomToValue(ctx, atom);
+    atom_val = ctx->AtomToValue(atom);
     if (JS_IsException(atom_val)) {
         ctx->FreeValue(method);
         return -1;
@@ -621,7 +621,7 @@ static int js_proxy_get_own_property(JSContext *ctx, JSPropertyDescriptor *pdesc
     if (JS_IsUndefined(method)) {
         return JS_GetOwnPropertyInternal(ctx, pdesc, p, prop);
     }
-    prop_val = JS_AtomToValue(ctx, prop);
+    prop_val = ctx->AtomToValue(prop);
     if (JS_IsException(prop_val)) {
         ctx->FreeValue(method);
         return -1;
@@ -743,7 +743,7 @@ static int js_proxy_define_own_property(JSContext *ctx, JSValueConst obj,
     if (JS_IsUndefined(method)) {
         return ctx->DefineProperty(s->target, prop, val, getter, setter, flags);
     }
-    prop_val = JS_AtomToValue(ctx, prop);
+    prop_val = ctx->AtomToValue(prop);
     if (JS_IsException(prop_val)) {
         ctx->FreeValue(method);
         return -1;
@@ -823,7 +823,7 @@ static int js_proxy_delete_property(JSContext *ctx, JSValueConst obj,
     if (JS_IsUndefined(method)) {
         return ctx->DeleteProperty(s->target, atom, 0);
     }
-    atom_val = JS_AtomToValue(ctx, atom);;
+    atom_val = ctx->AtomToValue(atom);;
     if (JS_IsException(atom_val)) {
         ctx->FreeValue(method);
         return -1;
@@ -927,7 +927,7 @@ static int js_proxy_get_own_property_names(JSContext *ctx,
             ctx->ThrowTypeError("proxy: properties must be strings or symbols");
             goto fail;
         }
-        atom = JS_ValueToAtom(ctx, val);
+        atom = ctx->ValueToAtom(val);
         ctx->FreeValue(val);
         if (atom == JS_ATOM_NULL)
             goto fail;
@@ -1302,7 +1302,7 @@ static JSValue js_symbol_get_description(JSContext *ctx, JSValueConst this_val)
     if (p->len == 0 && p->is_wide_char != 0) {
         ret = JS_UNDEFINED;
     } else {
-        ret = JS_AtomToString(ctx, js_get_atom_index(ctx->rt, p));
+        ret = ctx->AtomToString(js_get_atom_index(ctx->rt, p));
     }
     ctx->FreeValue(val);
     return ret;

@@ -439,12 +439,12 @@ static void free_token(JSParseState *s, JSToken *token)
         break;
     case TOK_IDENT:
     case TOK_PRIVATE_NAME:
-        JS_FreeAtom(s->ctx, token->u.ident.atom);
+        s->ctx->FreeAtom(token->u.ident.atom);
         break;
     default:
         if (token->val >= TOK_FIRST_KEYWORD &&
             token->val <= TOK_LAST_KEYWORD) {
-            JS_FreeAtom(s->ctx, token->u.ident.atom);
+            s->ctx->FreeAtom(token->u.ident.atom);
         }
         break;
     }
@@ -1004,7 +1004,7 @@ static JSAtom parse_ident(JSParseState *s, const uint8_t **pp,
             }
         }
     }
-    atom = JS_NewAtomLen(s->ctx, buf, ident_pos);
+    atom = s->ctx->NewAtomLen(buf, ident_pos);
  done:
     if (unlikely(buf != ident_buf))
         s->ctx->Free(buf);
@@ -1481,7 +1481,7 @@ static JSAtom json_parse_ident(JSParseState *s, const uint8_t **pp, int c)
             }
         }
     }
-    atom = JS_NewAtomLen(s->ctx, buf, ident_pos);
+    atom = s->ctx->NewAtomLen(buf, ident_pos);
  done:
     if (unlikely(buf != ident_buf))
         s->ctx->Free(buf);

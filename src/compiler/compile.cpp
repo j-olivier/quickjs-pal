@@ -146,7 +146,7 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
             JSVarDef *vd = &fd->args[i];
             JSBytecodeVarDef *vd1 = &b->vardefs[i];
             if (strip_var_debug) {
-                JS_FreeAtom(ctx, vd->var_name);
+                ctx->FreeAtom(vd->var_name);
                 vd1->var_name = JS_ATOM_NULL;
             } else {
                 vd1->var_name = vd->var_name;
@@ -164,7 +164,7 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
             JSVarDef *vd = &fd->vars[i];
             JSBytecodeVarDef *vd1 = &b->vardefs[i + fd->arg_count];
             if (strip_var_debug) {
-                JS_FreeAtom(ctx, vd->var_name);
+                ctx->FreeAtom(vd->var_name);
                 vd1->var_name = JS_ATOM_NULL;
             } else {
                 vd1->var_name = vd->var_name;
@@ -195,7 +195,7 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
     b->stack_size = stack_size;
 
     if (fd->strip_debug) {
-        JS_FreeAtom(ctx, fd->filename);
+        ctx->FreeAtom(fd->filename);
         dbuf_free(&fd->pc2line);    // probably useless
     } else {
         /* XXX: source and pc2line info should be packed at the end of the
@@ -228,7 +228,7 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
                     cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_GLOBAL &&
                     cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_MODULE_DECL &&
                     cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_MODULE_IMPORT) {
-                    JS_FreeAtom(ctx, cv->var_name);
+                    ctx->FreeAtom(cv->var_name);
                     cv->var_name = JS_ATOM_NULL;
                 }
             }
@@ -540,9 +540,9 @@ static __exception int js_parse_function_decl2(JSParseState *s,
         if (s->token.val == TOK_IDENT) {
             if (s->token.u.ident.is_reserved)
                 return js_parse_error_reserved_identifier(s);
-            func_name = JS_DupAtom(ctx, s->token.u.ident.atom);
+            func_name = ctx->DupAtom(s->token.u.ident.atom);
             if (next_token(s)) {
-                JS_FreeAtom(ctx, func_name);
+                ctx->FreeAtom(func_name);
                 return -1;
             }
         } else {
@@ -552,7 +552,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
             }
         }
     } else if (func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW) {
-        func_name = JS_DupAtom(ctx, func_name);
+        func_name = ctx->DupAtom(func_name);
     }
 
     if (fd->is_eval && fd->eval_type == JS_EVAL_TYPE_MODULE &&
@@ -562,7 +562,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
         /* XXX: should check scope chain */
         if (hf && hf->scope_level == fd->scope_level) {
             js_parse_error(s, "invalid redefinition of global identifier in module code");
-            JS_FreeAtom(ctx, func_name);
+            ctx->FreeAtom(func_name);
             return -1;
         }
     }
@@ -588,7 +588,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
             /* XXX: should check scope chain */
             if (hf && hf->scope_level == fd->scope_level) {
                 js_parse_error(s, "invalid redefinition of global identifier");
-                JS_FreeAtom(ctx, func_name);
+                ctx->FreeAtom(func_name);
                 return -1;
             }
         } else {
@@ -600,7 +600,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
                                           JSVarDefEnum::JS_VAR_DEF_NEW_FUNCTION_DECL :
                                           JSVarDefEnum::JS_VAR_DEF_FUNCTION_DECL);
             if (lexical_func_idx < 0) {
-                JS_FreeAtom(ctx, func_name);
+                ctx->FreeAtom(func_name);
                 return -1;
             }
         }
@@ -610,7 +610,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
                              s->filename, ptr,
                              &s->get_line_col_cache);
     if (!fd) {
-        JS_FreeAtom(ctx, func_name);
+        ctx->FreeAtom(func_name);
         return -1;
     }
     if (pfd)
@@ -1218,8 +1218,9 @@ static JSValue JS_EvalFunctionInternal(JSContext *ctx, JSValue fun_obj,
     return ret_val;
 }
 
-JSValue JS_EvalFunction(JSContext *ctx, JSValue fun_obj)
+JSValue JSContext::EvalFunction(JSValue fun_obj)
 {
+    JSContext *ctx = this;
     return JS_EvalFunctionInternal(ctx, fun_obj, ctx->global_obj, NULL, NULL);
 }
 
@@ -1260,7 +1261,7 @@ JSValue __JS_EvalInternal(JSContext *ctx, JSValueConst this_obj,
         if (flags & JS_EVAL_FLAG_STRICT)
             js_mode |= JS_MODE_STRICT;
         if (eval_type == JS_EVAL_TYPE_MODULE) {
-            JSAtom module_name = JS_NewAtom(ctx, filename);
+            JSAtom module_name = ctx->NewAtom(filename);
             if (module_name == JS_ATOM_NULL)
                 return JS_EXCEPTION;
             m = js_new_module_def(ctx, module_name);
@@ -1288,7 +1289,7 @@ JSValue __JS_EvalInternal(JSContext *ctx, JSValueConst this_obj,
         fd->arguments_allowed = TRUE;
     }
     fd->js_mode = js_mode;
-    fd->func_name = JS_DupAtom(ctx, JS_ATOM__eval_);
+    fd->func_name = ctx->DupAtom(JS_ATOM__eval_);
     if (b) {
         if (add_closure_variables(ctx, fd, b, scope_idx))
             goto fail;
@@ -1401,8 +1402,9 @@ JSValue JS_Eval(JSContext *ctx, const char *input, size_t input_len,
                        eval_flags);
 }
 
-int JS_ResolveModule(JSContext *ctx, JSValueConst obj)
+int JSContext::ResolveModule(JSValueConst obj)
 {
+    JSContext *ctx = this;
     if (obj.tag() == JS_TAG_MODULE) {
         JSModuleDef *m = (JSModuleDef *)obj.as_ptr();
         if (js_resolve_module(ctx, m) < 0) {

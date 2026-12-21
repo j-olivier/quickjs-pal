@@ -248,7 +248,7 @@ static JSValue js_regexp_constructor(JSContext *ctx, JSValueConst new_target,
             flags = ctx->DupValue(flags1);
         }
         if (JS_IsUndefined(pattern)) {
-            pattern = JS_AtomToString(ctx, JS_ATOM_empty_string);
+            pattern = ctx->AtomToString(JS_ATOM_empty_string);
         } else {
             val = pattern;
             pattern = ctx->ToString(val);
@@ -294,7 +294,7 @@ static JSValue js_regexp_compile(JSContext *ctx, JSValueConst this_val,
     } else {
         bc = JS_UNDEFINED;
         if (JS_IsUndefined(pattern1))
-            pattern = JS_AtomToString(ctx, JS_ATOM_empty_string);
+            pattern = ctx->AtomToString(JS_ATOM_empty_string);
         else
             pattern = ctx->ToString(pattern1);
         if (JS_IsException(pattern))
@@ -693,7 +693,7 @@ static JSValue js_regexp_exec(JSContext *ctx, JSValueConst this_val,
                 if (*group_name_ptr) {
                     /* XXX: slow, should create a shape when the regexp is
                        compiled */
-                    group_name = JS_NewAtom(ctx, group_name_ptr);
+                    group_name = ctx->NewAtom(group_name_ptr);
                     if (group_name == JS_ATOM_NULL)
                         goto fail;
                 }
@@ -758,7 +758,7 @@ static JSValue js_regexp_exec(JSContext *ctx, JSValueConst this_val,
                         goto fail;
                     }
                 }
-                JS_FreeAtom(ctx, group_name);
+                ctx->FreeAtom(group_name);
                 group_name = JS_ATOM_NULL;
             }
             p_obj->u.array.u.values[p_obj->u.array.count++] = val;
@@ -780,7 +780,7 @@ static JSValue js_regexp_exec(JSContext *ctx, JSValueConst this_val,
     ret = obj;
     obj = JS_UNDEFINED;
 fail:
-    JS_FreeAtom(ctx, group_name);
+    ctx->FreeAtom(group_name);
     ctx->FreeValue(indices_groups);
     ctx->FreeValue(indices);
     ctx->FreeValue(str_val);

@@ -808,18 +808,18 @@ static JSValue promise_keyed_result_object(JSContext *ctx, JSValueConst keys,
         key = ctx->GetPropertyUint32(keys, i);
         if (JS_IsException(key))
             goto fail;
-        atom = JS_ValueToAtom(ctx, key);
+        atom = ctx->ValueToAtom(key);
         ctx->FreeValue(key);
         if (atom == JS_ATOM_NULL)
             goto fail;
         val = ctx->GetPropertyUint32(values, i);
         if (JS_IsException(val)) {
-            JS_FreeAtom(ctx, atom);
+            ctx->FreeAtom(atom);
             goto fail;
         }
         res = ctx->DefinePropertyValue(obj, atom, val,
                                      JS_PROP_C_W_E | JS_PROP_THROW);
-        JS_FreeAtom(ctx, atom);
+        ctx->FreeAtom(atom);
         if (res < 0)
             goto fail;
     }
@@ -975,7 +975,7 @@ static JSValue js_promise_allKeyed(JSContext *ctx, JSValueConst this_val,
         if (JS_IsException(propertyValue))
             goto fail_reject;
         /* entries.append(Record { [[Key]]: key, [[Value]]: undefined }) */
-        ret = JS_AtomToValue(ctx, key);
+        ret = ctx->AtomToValue(key);
         if (JS_IsException(ret)) {
             ctx->FreeValue(propertyValue);
             goto fail_reject;

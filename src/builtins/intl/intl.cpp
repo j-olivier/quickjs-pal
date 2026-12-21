@@ -1389,9 +1389,9 @@ static int js_canonicalizeLocaleList_core(JSContext *ctx, JSValueConst locales,
         int i;
 
         {
-            JSAtom prop = JS_NewAtomUInt32(ctx, (uint32_t)k);
+            JSAtom prop = ctx->NewAtomUInt32((uint32_t)k);
             has_prop = ctx->HasProperty(O, prop);
-            JS_FreeAtom(ctx, prop);
+            ctx->FreeAtom(prop);
         }
         if (has_prop < 0)
             goto fail;

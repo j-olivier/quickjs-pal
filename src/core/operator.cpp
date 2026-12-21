@@ -1527,11 +1527,11 @@ static __exception int js_operator_in(JSContext *ctx, JSValue *sp)
         ctx->ThrowTypeError("invalid 'in' operand");
         return -1;
     }
-    atom = JS_ValueToAtom(ctx, op1);
+    atom = ctx->ValueToAtom(op1);
     if (unlikely(atom == JS_ATOM_NULL))
         return -1;
     ret = ctx->HasProperty(op2, atom);
-    JS_FreeAtom(ctx, atom);
+    ctx->FreeAtom(atom);
     if (ret < 0)
         return -1;
     ctx->FreeValue(op1);
@@ -1563,12 +1563,12 @@ static __exception int js_operator_private_in(JSContext *ctx, JSValue *sp)
         JSShapeProperty *prs;
         JSProperty *pr;
         /* field */
-        atom = JS_ValueToAtom(ctx, op2);
+        atom = ctx->ValueToAtom(op2);
         if (unlikely(atom == JS_ATOM_NULL))
             return -1;
         p = JS_VALUE_GET_OBJ(op1);
         prs = find_own_property(&pr, p, atom);
-        JS_FreeAtom(ctx, atom);
+        ctx->FreeAtom(atom);
         ret = (prs != NULL);
     }
     ctx->FreeValue(op1);
@@ -1670,11 +1670,11 @@ static __exception int js_operator_delete(JSContext *ctx, JSValue *sp)
 
     op1 = sp[-2];
     op2 = sp[-1];
-    atom = JS_ValueToAtom(ctx, op2);
+    atom = ctx->ValueToAtom(op2);
     if (unlikely(atom == JS_ATOM_NULL))
         return -1;
     ret = ctx->DeleteProperty(op1, atom, JS_PROP_THROW_STRICT);
-    JS_FreeAtom(ctx, atom);
+    ctx->FreeAtom(atom);
     if (unlikely(ret < 0))
         return -1;
     ctx->FreeValue(op1);

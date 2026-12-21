@@ -867,12 +867,12 @@ static JSValue JS_ToStringInternal(JSContext *ctx, JSValueConst val, BOOL is_ToP
         }
         break;
     case JS_TAG_BOOL:
-        return JS_AtomToString(ctx, val.as_bool() ?
+        return ctx->AtomToString(val.as_bool() ?
                           JS_ATOM_true : JS_ATOM_false);
     case JS_TAG_NULL:
-        return JS_AtomToString(ctx, JS_ATOM_null);
+        return ctx->AtomToString(JS_ATOM_null);
     case JS_TAG_UNDEFINED:
-        return JS_AtomToString(ctx, JS_ATOM_undefined);
+        return ctx->AtomToString(JS_ATOM_undefined);
     case JS_TAG_EXCEPTION:
         return JS_EXCEPTION;
     case JS_TAG_OBJECT:

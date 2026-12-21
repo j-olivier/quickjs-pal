@@ -114,7 +114,7 @@ static JSONParseRecord *json_parse_record_add(JSContext *ctx, JSONParseRecord *p
     }
 
     e = &po->entries[po->count++];
-    e->atom = JS_DupAtom(ctx, key);
+    e->atom = ctx->DupAtom(key);
     pr1 = &e->parse_record;
     pr1->value = JS_UNDEFINED;
     if (po->hash_size != 0) {
@@ -162,7 +162,7 @@ static void json_free_parse_record(JSContext *ctx, JSONParseRecord *pr)
             ctx->Free(pr->u.array.elements);
         } else {
             for(i = 0; i < pr->u.obj.count; i++) {
-                JS_FreeAtom(ctx, pr->u.obj.entries[i].atom);
+                ctx->FreeAtom(pr->u.obj.entries[i].atom);
                 json_free_parse_record(ctx, &pr->u.obj.entries[i].parse_record);
             }
             ctx->Free(pr->u.obj.entries);
@@ -204,11 +204,11 @@ static JSValue json_parse_value(JSParseState *s, JSONParseRecord *pr)
             if (s->token.val != '}') {
                 for(;;) {
                     if (s->token.val == TOK_STRING) {
-                        prop_name = JS_ValueToAtom(ctx, s->token.u.str.str);
+                        prop_name = ctx->ValueToAtom(s->token.u.str.str);
                         if (prop_name == JS_ATOM_NULL)
                             goto fail;
                     } else if (s->ext_json && s->token.val == TOK_IDENT) {
-                        prop_name = JS_DupAtom(ctx, s->token.u.ident.atom);
+                        prop_name = ctx->DupAtom(s->token.u.ident.atom);
                     } else {
                         js_parse_error(s, "expecting property name");
                         goto fail;
@@ -227,12 +227,12 @@ static JSValue json_parse_value(JSParseState *s, JSONParseRecord *pr)
                     prop_val = json_parse_value(s, pr1);
                     if (JS_IsException(prop_val)) {
                     fail1:
-                        JS_FreeAtom(ctx, prop_name);
+                        ctx->FreeAtom(prop_name);
                         goto fail;
                     }
                     ret = ctx->DefinePropertyValue(val, prop_name,
                                                  prop_val, JS_PROP_C_W_E);
-                    JS_FreeAtom(ctx, prop_name);
+                    ctx->FreeAtom(prop_name);
                     if (ret < 0)
                         goto fail;
 
@@ -454,15 +454,15 @@ static JSValue internalize_json_property(JSContext *ctx, JSValueConst holder,
         }
         for(i = 0; i < len; i++) {
             if (is_array) {
-                prop = JS_NewAtomUInt32(ctx, i);
+                prop = ctx->NewAtomUInt32(i);
                 if (prop == JS_ATOM_NULL)
                     goto fail;
             } else {
-                prop = JS_DupAtom(ctx, atoms[i].atom);
+                prop = ctx->DupAtom(atoms[i].atom);
             }
             new_el = internalize_json_property(ctx, val, prop, reviver, text_str, pr);
             if (JS_IsException(new_el)) {
-                JS_FreeAtom(ctx, prop);
+                ctx->FreeAtom(prop);
                 goto fail;
             }
             if (JS_IsUndefined(new_el)) {
@@ -470,7 +470,7 @@ static JSValue internalize_json_property(JSContext *ctx, JSValueConst holder,
             } else {
                 ret = ctx->DefinePropertyValue(val, prop, new_el, JS_PROP_C_W_E);
             }
-            JS_FreeAtom(ctx, prop);
+            ctx->FreeAtom(prop);
             if (ret < 0)
                 goto fail;
         }
@@ -486,7 +486,7 @@ static JSValue internalize_json_property(JSContext *ctx, JSValueConst holder,
     }
     ctx->FreePropertyEnum(atoms, len);
     atoms = NULL;
-    name_val = JS_AtomToValue(ctx, name);
+    name_val = ctx->AtomToValue(name);
     if (JS_IsException(name_val))
         goto fail;
     args[0] = name_val;
@@ -955,7 +955,7 @@ JSValue JS_JSONStringify(JSContext *ctx, JSValueConst obj,
     jsc->property_list = JS_UNDEFINED;
     jsc->gap = JS_UNDEFINED;
     jsc->b = &b_s;
-    jsc->empty = JS_AtomToString(ctx, JS_ATOM_empty_string);
+    jsc->empty = ctx->AtomToString(JS_ATOM_empty_string);
     ret = JS_UNDEFINED;
     wrapper = JS_UNDEFINED;
 

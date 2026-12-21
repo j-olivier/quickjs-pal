@@ -1246,9 +1246,9 @@ static JSValue js_numberformat_unwrap(JSContext *ctx, JSValueConst this_val)
     if (JS_IsException(sym))
         return sym;
     {
-        JSAtom sym_atom = JS_ValueToAtom(ctx, sym);
+        JSAtom sym_atom = ctx->ValueToAtom(sym);
         unwrapped = ctx->GetProperty(this_val, sym_atom);
-        JS_FreeAtom(ctx, sym_atom);
+        ctx->FreeAtom(sym_atom);
     }
     ctx->FreeValue(sym);
     return unwrapped;
@@ -1795,9 +1795,9 @@ JSValue js_numberformat_constructor(JSContext *ctx,
                 return JS_EXCEPTION;
             }
             if (!JS_IsUndefined(sym)) {
-                JSAtom sym_atom = JS_ValueToAtom(ctx, sym);
+                JSAtom sym_atom = ctx->ValueToAtom(sym);
                 ctx->DefinePropertyValue(this_val, sym_atom, ctx->DupValue(obj), 0);
-                JS_FreeAtom(ctx, sym_atom);
+                ctx->FreeAtom(sym_atom);
             }
             ctx->FreeValue(sym);
             ctx->FreeValue(obj);

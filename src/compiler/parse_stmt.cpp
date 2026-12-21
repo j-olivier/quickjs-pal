@@ -318,12 +318,12 @@ static __exception int js_parse_block(JSParseState *s)
 /* compute the name of the hidden variable which stores the 'using' method */
 static JSAtom js_get_using_method_name(JSContext *ctx, JSAtom name)
 {
-    JSValue v = JS_AtomToString(ctx, name);
+    JSValue v = ctx->AtomToString(name);
     JSAtom ret;
     v = JS_ConcatString(ctx, ctx->NewString("<dispose>"), v);
     if (JS_IsException(v))
         return JS_ATOM_NULL;
-    ret = JS_ValueToAtom(ctx, v);
+    ret = ctx->ValueToAtom(v);
     ctx->FreeValue(v);
     return ret;
 }
@@ -346,7 +346,7 @@ static __exception int js_add_using_method_var(JSParseState *s, JSAtom name)
         return -1;
     using_method_idx = add_scope_var(ctx, fd, using_method_name,
                                      JSVarKindEnum::JS_VAR_USING_METHOD);
-    JS_FreeAtom(ctx, using_method_name);
+    ctx->FreeAtom(using_method_name);
     if (using_method_idx < 0)
         return -1;
     fd->vars[using_method_idx].is_lexical = 1;
@@ -384,7 +384,7 @@ static __exception int js_parse_var(JSParseState *s, int parse_flags, int tok,
             if (s->token.u.ident.is_reserved) {
                 return js_parse_error_reserved_identifier(s);
             }
-            name = JS_DupAtom(ctx, s->token.u.ident.atom);
+            name = ctx->DupAtom(s->token.u.ident.atom);
             if (name == JS_ATOM_let && (tok == TOK_LET || tok == TOK_CONST || tok == TOK_USING)) {
                 js_parse_error(s, "'let' is not a valid lexical identifier");
                 goto var_error;
@@ -425,7 +425,7 @@ static __exception int js_parse_var(JSParseState *s, int parse_flags, int tok,
                     if (get_lvalue(s, &opcode, &scope, &name1, &label, NULL, FALSE, '=') < 0)
                         goto var_error;
                     if (js_parse_assign_expr2(s, parse_flags)) {
-                        JS_FreeAtom(ctx, name1);
+                        ctx->FreeAtom(name1);
                         goto var_error;
                     }
                     set_object_name(s, name);
@@ -466,7 +466,7 @@ static __exception int js_parse_var(JSParseState *s, int parse_flags, int tok,
                     emit_u16(s, fd->scope_level);
                 }
             }
-            JS_FreeAtom(ctx, name);
+            ctx->FreeAtom(name);
         } else {
             int skip_bits;
             if ((s->token.val == '[' || s->token.val == '{')
@@ -490,7 +490,7 @@ static __exception int js_parse_var(JSParseState *s, int parse_flags, int tok,
     return 0;
 
  var_error:
-    JS_FreeAtom(ctx, name);
+    ctx->FreeAtom(name);
     return -1;
 }
 
@@ -659,24 +659,24 @@ static __exception int js_parse_for_in_of(JSParseState *s, int label_name,
             }
             var_name = JS_ATOM_NULL;
         } else {
-            var_name = JS_DupAtom(ctx, s->token.u.ident.atom);
+            var_name = ctx->DupAtom(s->token.u.ident.atom);
             if (var_name == JS_ATOM_let &&
                 (tok == TOK_LET || tok == TOK_CONST || tok == TOK_USING)) {
-                JS_FreeAtom(s->ctx, var_name);
+                s->ctx->FreeAtom(var_name);
                 return js_parse_error(s, "'let' is not a valid lexical identifier");
             }
             if (next_token(s)) {
-                JS_FreeAtom(s->ctx, var_name);
+                s->ctx->FreeAtom(var_name);
                 return -1;
             }
             if (js_define_var(s, var_name, tok)) {
-                JS_FreeAtom(s->ctx, var_name);
+                s->ctx->FreeAtom(var_name);
                 return -1;
             }
             if (tok == TOK_USING) {
                 int using_method_idx = js_add_using_method_var(s, var_name);
                 if (using_method_idx < 0) {
-                    JS_FreeAtom(s->ctx, var_name);
+                    s->ctx->FreeAtom(var_name);
                     return -1;
                 }
                 emit_op(s, OP_using_check);
@@ -722,7 +722,7 @@ static __exception int js_parse_for_in_of(JSParseState *s, int label_name,
            object (only used with "for in" with a non lexical variable
            in non strict mode */
         if (next_token(s) || js_parse_assign_expr2(s, 0)) {
-            JS_FreeAtom(ctx, var_name);
+            ctx->FreeAtom(var_name);
             return -1;
         }
         set_object_name(s, var_name);
@@ -733,7 +733,7 @@ static __exception int js_parse_for_in_of(JSParseState *s, int label_name,
             emit_u16(s, fd->scope_level);
         }
     }
-    JS_FreeAtom(ctx, var_name);
+    ctx->FreeAtom(var_name);
 
     if (token_is_pseudo_keyword(s, JS_ATOM_of)) {
         is_for_of = TRUE;
@@ -883,7 +883,7 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
     if (is_label(s)) {
         BlockEnv *be;
 
-        label_name = JS_DupAtom(ctx, s->token.u.ident.atom);
+        label_name = ctx->DupAtom(s->token.u.ident.atom);
 
         for (be = s->cur_func->top_break; be; be = be->prev) {
             if (be->label_name == label_name) {
@@ -1455,10 +1455,10 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
                             goto fail;
                         }
                     } else {
-                        name = JS_DupAtom(ctx, s->token.u.ident.atom);
+                        name = ctx->DupAtom(s->token.u.ident.atom);
                         if (next_token(s)
                         ||  js_define_var(s, name, TOK_CATCH) < 0) {
-                            JS_FreeAtom(ctx, name);
+                            ctx->FreeAtom(name);
                             goto fail;
                         }
                         /* store the exception value in the catch variable */
@@ -1689,9 +1689,9 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
         break;
     }
 done:
-    JS_FreeAtom(ctx, label_name);
+    ctx->FreeAtom(label_name);
     return 0;
 fail:
-    JS_FreeAtom(ctx, label_name);
+    ctx->FreeAtom(label_name);
     return -1;
 }

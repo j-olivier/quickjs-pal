@@ -1083,8 +1083,8 @@ static char *load_file(const char *filename, size_t *lenp)
 static int json_module_init_test(JSContext *ctx, JSModuleDef *m)
 {
     JSValue val;
-    val = JS_GetModulePrivateValue(ctx, m);
-    JS_SetModuleExport(ctx, m, "default", val);
+    val = ctx->GetModulePrivateValue(m);
+    ctx->SetModuleExport(m, "default", val);
     return 0;
 }
 
@@ -1154,14 +1154,14 @@ static JSModuleDef *js_module_loader_test(JSContext *ctx,
         m = (JSModuleDef *)val.as_ptr();
         ctx->FreeValue(val);
     } else {
-        m = JS_NewCModule(ctx, module_name, json_module_init_test);
+        m = ctx->NewCModule(module_name, json_module_init_test);
         if (!m) {
             ctx->FreeValue(val);
             return NULL;
         }
         /* only export the "default" symbol which will contain the JSON object */
-        JS_AddModuleExport(ctx, m, "default");
-        JS_SetModulePrivateValue(ctx, m, val);
+        ctx->AddModuleExport(m, "default");
+        ctx->SetModulePrivateValue(m, val);
     }
     return m;
 }

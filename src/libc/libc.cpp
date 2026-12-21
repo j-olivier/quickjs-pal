@@ -571,9 +571,9 @@ int js_module_set_import_meta(JSContext *ctx, JSValueConst func_val,
     assert(func_val.tag() == JS_TAG_MODULE);
     m = (JSModuleDef *)func_val.as_ptr();
 
-    module_name_atom = JS_GetModuleName(ctx, m);
-    module_name = JS_AtomToCString(ctx, module_name_atom);
-    JS_FreeAtom(ctx, module_name_atom);
+    module_name_atom = ctx->GetModuleName(m);
+    module_name = ctx->AtomToCString(module_name_atom);
+    ctx->FreeAtom(module_name_atom);
     if (!module_name)
         return -1;
     if (!strchr(module_name, ':')) {
@@ -599,7 +599,7 @@ int js_module_set_import_meta(JSContext *ctx, JSValueConst func_val,
     }
     ctx->FreeCString(module_name);
 
-    meta_obj = JS_GetImportMeta(ctx, m);
+    meta_obj = ctx->GetImportMeta(m);
     if (JS_IsException(meta_obj))
         return -1;
     ctx->DefinePropertyValueStr(meta_obj, "url",
@@ -615,22 +615,22 @@ int js_module_set_import_meta(JSContext *ctx, JSValueConst func_val,
 static int json_module_init(JSContext *ctx, JSModuleDef *m)
 {
     JSValue val;
-    val = JS_GetModulePrivateValue(ctx, m);
-    JS_SetModuleExport(ctx, m, "default", val);
+    val = ctx->GetModulePrivateValue(m);
+    ctx->SetModuleExport(m, "default", val);
     return 0;
 }
 
 static JSModuleDef *create_data_module(JSContext *ctx, const char *module_name, JSValue val)
 {
     JSModuleDef *m;
-    m = JS_NewCModule(ctx, module_name, json_module_init);
+    m = ctx->NewCModule(module_name, json_module_init);
     if (!m) {
         ctx->FreeValue(val);
         return NULL;
     }
     /* only export the "default" symbol which will contain the JSON object */
-    JS_AddModuleExport(ctx, m, "default");
-    JS_SetModulePrivateValue(ctx, m, val);
+    ctx->AddModuleExport(m, "default");
+    ctx->SetModulePrivateValue(m, val);
     return m;
 }
 
@@ -649,7 +649,7 @@ int js_module_check_attributes(JSContext *ctx, void *opaque,
         return -1;
     ret = 0;
     for(i = 0; i < len; i++) {
-        cstr = JS_AtomToCStringLen(ctx, &cstr_len, tab[i].atom);
+        cstr = ctx->AtomToCStringLen(&cstr_len, tab[i].atom);
         if (!cstr) {
             ret = -1;
             break;
@@ -880,12 +880,12 @@ static JSValue js_std_getenviron(JSContext *ctx, JSValueConst this_val,
         if (!p)
             continue;
         value = p + 1;
-        atom = JS_NewAtomLen(ctx, name, name_len);
+        atom = ctx->NewAtomLen(name, name_len);
         if (atom == JS_ATOM_NULL)
             goto fail;
         ret = ctx->DefinePropertyValue(obj, atom, ctx->NewString(value),
                                      JS_PROP_C_W_E);
-        JS_FreeAtom(ctx, atom);
+        ctx->FreeAtom(atom);
         if (ret < 0)
             goto fail;
     }
@@ -1779,24 +1779,24 @@ static int js_std_init(JSContext *ctx, JSModuleDef *m)
                                countof(js_std_file_proto_funcs));
     JS_SetClassProto(ctx, js_std_file_class_id, proto);
 
-    JS_SetModuleExportList(ctx, m, js_std_funcs,
+    ctx->SetModuleExportList(m, js_std_funcs,
                            countof(js_std_funcs));
-    JS_SetModuleExport(ctx, m, "in", js_new_std_file(ctx, stdin, FALSE, FALSE));
-    JS_SetModuleExport(ctx, m, "out", js_new_std_file(ctx, stdout, FALSE, FALSE));
-    JS_SetModuleExport(ctx, m, "err", js_new_std_file(ctx, stderr, FALSE, FALSE));
+    ctx->SetModuleExport(m, "in", js_new_std_file(ctx, stdin, FALSE, FALSE));
+    ctx->SetModuleExport(m, "out", js_new_std_file(ctx, stdout, FALSE, FALSE));
+    ctx->SetModuleExport(m, "err", js_new_std_file(ctx, stderr, FALSE, FALSE));
     return 0;
 }
 
 JSModuleDef *js_init_module_std(JSContext *ctx, const char *module_name)
 {
     JSModuleDef *m;
-    m = JS_NewCModule(ctx, module_name, js_std_init);
+    m = ctx->NewCModule(module_name, js_std_init);
     if (!m)
         return NULL;
-    JS_AddModuleExportList(ctx, m, js_std_funcs, countof(js_std_funcs));
-    JS_AddModuleExport(ctx, m, "in");
-    JS_AddModuleExport(ctx, m, "out");
-    JS_AddModuleExport(ctx, m, "err");
+    ctx->AddModuleExportList(m, js_std_funcs, countof(js_std_funcs));
+    ctx->AddModuleExport(m, "in");
+    ctx->AddModuleExport(m, "out");
+    ctx->AddModuleExport(m, "err");
     return m;
 }
 
@@ -3138,7 +3138,7 @@ static char **build_envp(JSContext *ctx, JSValueConst obj)
         ctx->FreeValue(val);
         if (!str)
             goto fail;
-        key = JS_AtomToCString(ctx, tab[i].atom);
+        key = ctx->AtomToCString(tab[i].atom);
         if (!key) {
             ctx->FreeCString(str);
             goto fail;
@@ -3689,7 +3689,7 @@ static void *worker_func(void *opaque)
 
     js_std_add_helpers(ctx, -1, NULL);
 
-    val = JS_LoadModule(ctx, args->basename, args->filename);
+    val = ctx->LoadModule(args->basename, args->filename);
     free(args->filename);
     free(args->basename);
     free(args);
@@ -3758,12 +3758,12 @@ static JSValue js_worker_ctor(JSContext *ctx, JSValueConst new_target,
 
     /* base name, assuming the calling function is a normal JS
        function */
-    basename_atom = JS_GetScriptOrModuleName(ctx, 1);
+    basename_atom = ctx->GetScriptOrModuleName(1);
     if (basename_atom == JS_ATOM_NULL) {
         return ctx->ThrowTypeError("could not determine calling script or module name");
     }
-    basename = JS_AtomToCString(ctx, basename_atom);
-    JS_FreeAtom(ctx, basename_atom);
+    basename = ctx->AtomToCString(basename_atom);
+    ctx->FreeAtom(basename_atom);
     if (!basename)
         goto fail;
 
@@ -4085,23 +4085,23 @@ static int js_os_init(JSContext *ctx, JSModuleDef *m)
                                       JS_PROP_C_W_E);
         }
 
-        JS_SetModuleExport(ctx, m, "Worker", obj);
+        ctx->SetModuleExport(m, "Worker", obj);
     }
 #endif /* USE_WORKER */
 
-    return JS_SetModuleExportList(ctx, m, js_os_funcs,
+    return ctx->SetModuleExportList(m, js_os_funcs,
                                   countof(js_os_funcs));
 }
 
 JSModuleDef *js_init_module_os(JSContext *ctx, const char *module_name)
 {
     JSModuleDef *m;
-    m = JS_NewCModule(ctx, module_name, js_os_init);
+    m = ctx->NewCModule(module_name, js_os_init);
     if (!m)
         return NULL;
-    JS_AddModuleExportList(ctx, m, js_os_funcs, countof(js_os_funcs));
+    ctx->AddModuleExportList(m, js_os_funcs, countof(js_os_funcs));
 #ifdef USE_WORKER
-    JS_AddModuleExport(ctx, m, "Worker");
+    ctx->AddModuleExport(m, "Worker");
 #endif
     return m;
 }
@@ -4429,15 +4429,15 @@ void js_std_eval_binary(JSContext *ctx, const uint8_t *buf, size_t buf_len,
         ctx->FreeValue(obj);
     } else {
         if (obj.tag() == JS_TAG_MODULE) {
-            if (JS_ResolveModule(ctx, obj) < 0) {
+            if (ctx->ResolveModule(obj) < 0) {
                 ctx->FreeValue(obj);
                 goto exception;
             }
             js_module_set_import_meta(ctx, obj, FALSE, TRUE);
-            val = JS_EvalFunction(ctx, obj);
+            val = ctx->EvalFunction(obj);
             val = js_std_await(ctx, val);
         } else {
-            val = JS_EvalFunction(ctx, obj);
+            val = ctx->EvalFunction(obj);
         }
         if (JS_IsException(val)) {
         exception:

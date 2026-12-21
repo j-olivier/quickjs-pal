@@ -69,7 +69,7 @@ static void emit_atom(JSParseState *s, JSAtom name)
     DynBuf *bc = &s->cur_func->byte_code;
     if (dbuf_claim(bc, 4))
         return; /* not enough memory : don't duplicate the atom */
-    put_u32(bc->buf + bc->size, JS_DupAtom(s->ctx, name));
+    put_u32(bc->buf + bc->size, s->ctx->DupAtom(name));
     bc->size += 4;
 }
 
@@ -366,7 +366,7 @@ static int add_var(JSContext *ctx, JSFunctionDef *fd, JSAtom name)
         return -1;
     vd = &fd->vars[fd->var_count++];
     memset(vd, 0, sizeof(*vd));
-    vd->var_name = JS_DupAtom(ctx, name);
+    vd->var_name = ctx->DupAtom(name);
     vd->func_pool_idx = -1;
     return fd->var_count - 1;
 }
@@ -445,7 +445,7 @@ static int add_arg(JSContext *ctx, JSFunctionDef *fd, JSAtom name)
         return -1;
     vd = &fd->args[fd->arg_count++];
     memset(vd, 0, sizeof(*vd));
-    vd->var_name = JS_DupAtom(ctx, name);
+    vd->var_name = ctx->DupAtom(name);
     vd->func_pool_idx = -1;
     return fd->arg_count - 1;
 }
@@ -465,7 +465,7 @@ static JSGlobalVar *add_global_var(JSContext *ctx, JSFunctionDef *s,
     hf->is_lexical = FALSE;
     hf->is_const = FALSE;
     hf->scope_level = s->scope_level;
-    hf->var_name = JS_DupAtom(ctx, name);
+    hf->var_name = ctx->DupAtom(name);
     return hf;
 }
 

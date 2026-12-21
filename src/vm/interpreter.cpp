@@ -408,11 +408,11 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 goto exception;
             BREAK;
         CASE(OP_push_empty_string):
-            *sp++ = JS_AtomToString(ctx, JS_ATOM_empty_string);
+            *sp++ = ctx->AtomToString(JS_ATOM_empty_string);
             BREAK;
 #endif
         CASE(OP_push_atom_value):
-            *sp++ = JS_AtomToValue(ctx, get_u32(pc));
+            *sp++ = ctx->AtomToValue(get_u32(pc));
             pc += 4;
             BREAK;
         CASE(OP_undefined):
@@ -1299,7 +1299,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     goto exception;
                 }
                 pr->u.var_ref = var_ref;
-                *sp++ = JS_AtomToValue(ctx, atom);
+                *sp++ = ctx->AtomToValue(atom);
             }
             BREAK;
         CASE(OP_make_var_ref):
@@ -1947,7 +1947,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
 
                 is_computed = (opcode == OP_define_method_computed);
                 if (is_computed) {
-                    atom = JS_ValueToAtom(ctx, sp[-2]);
+                    atom = ctx->ValueToAtom(sp[-2]);
                     if (unlikely(atom == JS_ATOM_NULL))
                         goto exception;
                     opcode += OP_define_method - OP_define_method_computed;
@@ -1983,7 +1983,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 }
                 ctx->FreeValue(sp[-1]);
                 if (is_computed) {
-                    JS_FreeAtom(ctx, atom);
+                    ctx->FreeAtom(atom);
                     ctx->FreeValue(sp[-2]);
                 }
                 sp -= 1 + is_computed;
@@ -2107,30 +2107,30 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 int ret;
                 
                 sf->cur_pc = pc;
-                atom = JS_ValueToAtom(ctx, sp[-1]);
+                atom = ctx->ValueToAtom(sp[-1]);
                 if (atom == JS_ATOM_NULL)
                     goto exception;
                 if (unlikely(JS_IsUndefined(sp[-2]))) {
                     ctx->ThrowReferenceErrorNotDefined(atom);
-                    JS_FreeAtom(ctx, atom);
+                    ctx->FreeAtom(atom);
                     goto exception;
                 }
                 ret = ctx->HasProperty(sp[-2], atom);
                 if (unlikely(ret <= 0)) {
                     if (ret < 0) {
-                        JS_FreeAtom(ctx, atom);
+                        ctx->FreeAtom(atom);
                         goto exception;
                     }
                     if (is_strict_mode(ctx)) {
                         ctx->ThrowReferenceErrorNotDefined(atom);
-                        JS_FreeAtom(ctx, atom);
+                        ctx->FreeAtom(atom);
                         goto exception;
                     } 
                     val = JS_UNDEFINED;
                 } else {
                     val = ctx->GetProperty(sp[-2], atom);
                 }
-                JS_FreeAtom(ctx, atom);
+                ctx->FreeAtom(atom);
                 if (unlikely(JS_IsException(val)))
                     goto exception;
                 sp[0] = val;
@@ -2143,11 +2143,11 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue val;
                 JSAtom atom;
                 sf->cur_pc = pc;
-                atom = JS_ValueToAtom(ctx, sp[-1]);
+                atom = ctx->ValueToAtom(sp[-1]);
                 if (unlikely(atom == JS_ATOM_NULL))
                     goto exception;
                 val = ctx->GetPropertyInternal(sp[-2], atom, sp[-3], FALSE);
-                JS_FreeAtom(ctx, atom);
+                ctx->FreeAtom(atom);
                 if (unlikely(JS_IsException(val)))
                     goto exception;
                 ctx->FreeValue(sp[-1]);
@@ -2213,13 +2213,13 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 int ret;
                 JSAtom atom;
                 sf->cur_pc = pc;
-                atom = JS_ValueToAtom(ctx, sp[-2]);
+                atom = ctx->ValueToAtom(sp[-2]);
                 if (unlikely(atom == JS_ATOM_NULL))
                     goto exception;
                 if (unlikely(JS_IsUndefined(sp[-3]))) {
                     if (is_strict_mode(ctx)) {
                         ctx->ThrowReferenceErrorNotDefined(atom);
-                        JS_FreeAtom(ctx, atom);
+                        ctx->FreeAtom(atom);
                         goto exception;
                     } else {
                         sp[-3] = ctx->DupValue(ctx->global_obj);
@@ -2228,17 +2228,17 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 ret = ctx->HasProperty(sp[-3], atom);
                 if (unlikely(ret <= 0)) {
                     if (unlikely(ret < 0)) {
-                        JS_FreeAtom(ctx, atom);
+                        ctx->FreeAtom(atom);
                         goto exception;
                     }
                     if (is_strict_mode(ctx)) {
                         ctx->ThrowReferenceErrorNotDefined(atom);
-                        JS_FreeAtom(ctx, atom);
+                        ctx->FreeAtom(atom);
                         goto exception;
                     }
                 }
                 ret = ctx->SetPropertyInternal(sp[-3], atom, sp[-1], sp[-3], JS_PROP_THROW_STRICT);
-                JS_FreeAtom(ctx, atom);
+                ctx->FreeAtom(atom);
                 ctx->FreeValue(sp[-2]);
                 ctx->FreeValue(sp[-3]);
                 sp -= 3;
@@ -2256,12 +2256,12 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     ctx->ThrowTypeErrorNotAnObject();
                     goto exception;
                 }
-                atom = JS_ValueToAtom(ctx, sp[-2]);
+                atom = ctx->ValueToAtom(sp[-2]);
                 if (unlikely(atom == JS_ATOM_NULL))
                     goto exception;
                 ret = ctx->SetPropertyInternal(sp[-3], atom, sp[-1], sp[-4],
                                              JS_PROP_THROW_STRICT);
-                JS_FreeAtom(ctx, atom);
+                ctx->FreeAtom(atom);
                 ctx->FreeValue(sp[-4]);
                 ctx->FreeValue(sp[-3]);
                 ctx->FreeValue(sp[-2]);
@@ -3033,7 +3033,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 op1 = sp[-1];
                 atom = js_operator_typeof(ctx, op1);
                 ctx->FreeValue(op1);
-                sp[-1] = JS_AtomToString(ctx, atom);
+                sp[-1] = ctx->AtomToString(atom);
             }
             BREAK;
         CASE(OP_delete):
@@ -3171,7 +3171,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         break;
                     case OP_with_make_ref:
                         /* produce a pair object/propname on the stack */
-                        *sp++ = JS_AtomToValue(ctx, atom);
+                        *sp++ = ctx->AtomToValue(atom);
                         break;
                     case OP_with_get_ref:
                         /* produce a pair object/method on the stack */

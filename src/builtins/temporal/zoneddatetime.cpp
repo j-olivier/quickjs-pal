@@ -2426,9 +2426,9 @@ static JSValue js_zoneddatetime_toLocaleString(JSContext *ctx, JSValueConst this
 
     /* timeZone option is not allowed in toLocaleString for ZonedDateTime */
     if (argc > 1 && JS_IsObject(argv[1])) {
-        JSAtom tz_atom = JS_NewAtom(ctx, "timeZone");
+        JSAtom tz_atom = ctx->NewAtom("timeZone");
         int has_tz = ctx->HasProperty(argv[1], tz_atom);
-        JS_FreeAtom(ctx, tz_atom);
+        ctx->FreeAtom(tz_atom);
         if (has_tz > 0)
             return ctx->ThrowTypeError("timeZone option disallowed");
         if (has_tz < 0)
@@ -2514,9 +2514,9 @@ static JSValue js_zoneddatetime_toLocaleString(JSContext *ctx, JSValueConst this
                                            ctx->NewString("numeric"), JS_PROP_C_W_E);
             }
             if (!has_ds && !has_ts) {
-                JSAtom tzn_atom = JS_NewAtom(ctx, "timeZoneName");
+                JSAtom tzn_atom = ctx->NewAtom("timeZoneName");
                 int has_tzn = ctx->HasProperty(new_argv[1], tzn_atom);
-                JS_FreeAtom(ctx, tzn_atom);
+                ctx->FreeAtom(tzn_atom);
                 if (has_tzn <= 0) {
                     ctx->DefinePropertyValueStr(new_argv[1], "timeZoneName",
                                                ctx->NewString("short"), JS_PROP_C_W_E);
