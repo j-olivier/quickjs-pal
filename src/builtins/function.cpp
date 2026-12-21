@@ -130,7 +130,7 @@ JSValue *build_arg_list(JSContext *ctx, uint32_t *plen,
     JSValue *tab, ret;
     JSObject *p;
 
-    if (JS_VALUE_GET_TAG(array_arg) != JS_TAG_OBJECT) {
+    if (array_arg.tag() != JS_TAG_OBJECT) {
         JS_ThrowTypeError(ctx, "not a object");
         return NULL;
     }
@@ -187,8 +187,8 @@ JSValue js_function_apply(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     this_arg = argv[0];
     array_arg = argv[1];
-    if ((JS_VALUE_GET_TAG(array_arg) == JS_TAG_UNDEFINED ||
-         JS_VALUE_GET_TAG(array_arg) == JS_TAG_NULL) && magic != 2) {
+    if ((array_arg.tag() == JS_TAG_UNDEFINED ||
+         array_arg.tag() == JS_TAG_NULL) && magic != 2) {
         return JS_Call(ctx, this_val, this_arg, 0, NULL);
     }
     tab = build_arg_list(ctx, &len, array_arg);
@@ -256,16 +256,16 @@ static JSValue js_function_bind(JSContext *ctx, JSValueConst this_val,
         len_val = JS_GetProperty(ctx, this_val, JS_ATOM_length);
         if (JS_IsException(len_val))
             goto exception;
-        if (JS_VALUE_GET_TAG(len_val) == JS_TAG_INT) {
+        if (len_val.tag() == JS_TAG_INT) {
             /* most common case */
-            int len1 = JS_VALUE_GET_INT(len_val);
+            int len1 = len_val.as_int();
             if (len1 <= arg_count)
                 len1 = 0;
             else
                 len1 -= arg_count;
             len_val = JS_NewInt32(ctx, len1);
-        } else if (JS_VALUE_GET_NORM_TAG(len_val) == JS_TAG_FLOAT64) {
-            double d = JS_VALUE_GET_FLOAT64(len_val);
+        } else if (len_val.norm_tag() == JS_TAG_FLOAT64) {
+            double d = len_val.as_float64();
             if (isnan(d)) {
                 d = 0.0;
             } else {

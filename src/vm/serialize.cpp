@@ -405,10 +405,10 @@ static int JS_WriteBigInt(BCWriterState *s, JSValueConst obj)
     
     bc_put_u8(s, BC_TAG_BIG_INT);
 
-    if (JS_VALUE_GET_TAG(obj) == JS_TAG_SHORT_BIG_INT)
+    if (obj.tag() == JS_TAG_SHORT_BIG_INT)
         p = js_bigint_set_short(&buf, obj);
     else
-        p = (JSBigInt *)JS_VALUE_GET_PTR(obj);
+        p = (JSBigInt *)obj.as_ptr();
     if (p->len == 1 && p->tab[0] == 0) {
         /* zero case */
         len = 0;
@@ -448,7 +448,7 @@ static int JS_WriteObjectRec(BCWriterState *s, JSValueConst obj);
 
 static int JS_WriteFunctionTag(BCWriterState *s, JSValueConst obj)
 {
-    JSFunctionBytecode *b = (JSFunctionBytecode *)JS_VALUE_GET_PTR(obj);
+    JSFunctionBytecode *b = (JSFunctionBytecode *)obj.as_ptr();
     uint32_t flags;
     int idx, i;
 
@@ -537,7 +537,7 @@ static int JS_WriteFunctionTag(BCWriterState *s, JSValueConst obj)
 
 static int JS_WriteModule(BCWriterState *s, JSValueConst obj)
 {
-    JSModuleDef *m = (JSModuleDef *)JS_VALUE_GET_PTR(obj);
+    JSModuleDef *m = (JSModuleDef *)obj.as_ptr();
     int i;
 
     bc_put_u8(s, BC_TAG_MODULE);
@@ -761,7 +761,7 @@ static int JS_WriteObjectRec(BCWriterState *s, JSValueConst obj)
         return -1;
     }
 
-    tag = JS_VALUE_GET_NORM_TAG(obj);
+    tag = obj.norm_tag();
     switch((int)(tag)) {
     case JS_TAG_NULL:
         bc_put_u8(s, BC_TAG_NULL);
@@ -770,17 +770,17 @@ static int JS_WriteObjectRec(BCWriterState *s, JSValueConst obj)
         bc_put_u8(s, BC_TAG_UNDEFINED);
         break;
     case JS_TAG_BOOL:
-        bc_put_u8(s, BC_TAG_BOOL_FALSE + JS_VALUE_GET_INT(obj));
+        bc_put_u8(s, BC_TAG_BOOL_FALSE + obj.as_int());
         break;
     case JS_TAG_INT:
         bc_put_u8(s, BC_TAG_INT32);
-        bc_put_sleb128(s, JS_VALUE_GET_INT(obj));
+        bc_put_sleb128(s, obj.as_int());
         break;
     case JS_TAG_FLOAT64:
         {
             JSFloat64Union u;
             bc_put_u8(s, BC_TAG_FLOAT64);
-            u.d = JS_VALUE_GET_FLOAT64(obj);
+            u.d = obj.as_float64();
             bc_put_u64(s, u.u64);
         }
         break;

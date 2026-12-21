@@ -20,7 +20,7 @@ static int JS_CopySubArray(JSContext *ctx,
     int fromPresent;
 
     p = NULL;
-    if (JS_VALUE_GET_TAG(obj) == JS_TAG_OBJECT) {
+    if (obj.tag() == JS_TAG_OBJECT) {
         p = JS_VALUE_GET_OBJ(obj);
         if (p->class_id != JS_CLASS_ARRAY || !p->fast_array) {
             p = NULL;
@@ -1674,12 +1674,12 @@ JSValue js_array_push(JSContext *ctx, JSValueConst this_val,
     int i;
     int64_t len, from, newLen;
 
-    if (likely(JS_VALUE_GET_TAG(this_val) == JS_TAG_OBJECT && !unshift)) {
+    if (likely(this_val.tag() == JS_TAG_OBJECT && !unshift)) {
         JSObject *p = JS_VALUE_GET_OBJ(this_val);
         if (likely(p->class_id == JS_CLASS_ARRAY && p->fast_array &&
                    can_extend_fast_array(p) &&
-                   JS_VALUE_GET_TAG(p->prop[0].u.value) == JS_TAG_INT &&
-                   JS_VALUE_GET_INT(p->prop[0].u.value) == p->u.array.count &&
+                   p->prop[0].u.value.tag() == JS_TAG_INT &&
+                   p->prop[0].u.value.as_int() == p->u.array.count &&
                    (get_shape_prop(p->shape)->flags & JS_PROP_WRITABLE) != 0)) {
             /* fast case */
             uint32_t new_len;
@@ -1950,7 +1950,7 @@ JSValue js_array_splice(JSContext *ctx, JSValueConst this_val,
     if (JS_IsException(ctor))
         goto exception;
 
-    p = (JSObject *)JS_VALUE_GET_PTR(obj);
+    p = (JSObject *)obj.as_ptr();
     if (JS_IsUndefined(ctor) &&
         p->class_id == JS_CLASS_ARRAY &&
         p->fast_array &&
@@ -2296,8 +2296,8 @@ static int js_array_cmp_generic(const void *a, const void *b, void *opaque) {
         res = JS_Call(ctx, psc->method, JS_UNDEFINED, 2, argv);
         if (JS_IsException(res))
             goto exception;
-        if (JS_VALUE_GET_TAG(res) == JS_TAG_INT) {
-            int val = JS_VALUE_GET_INT(res);
+        if (res.tag() == JS_TAG_INT) {
+            int val = res.as_int();
             cmp = (val > 0) - (val < 0);
         } else {
             double val;

@@ -196,7 +196,7 @@ static JSValue build_for_in_iterator(JSContext *ctx, JSValue obj)
     JSForInIterator *it;
     uint32_t tag, tab_atom_count;
 
-    tag = JS_VALUE_GET_TAG(obj);
+    tag = obj.tag();
     if (tag != JS_TAG_OBJECT && tag != JS_TAG_NULL && tag != JS_TAG_UNDEFINED) {
         obj = JS_ToObjectFree(ctx, obj);
         if (JS_IsException(obj))
@@ -337,7 +337,7 @@ static __exception int js_for_in_next(JSContext *ctx, JSValue *sp)
 
     enum_obj = sp[-1];
     /* fail safe */
-    if (JS_VALUE_GET_TAG(enum_obj) != JS_TAG_OBJECT)
+    if (enum_obj.tag() != JS_TAG_OBJECT)
         goto done;
     p = JS_VALUE_GET_OBJ(enum_obj);
     if (p->class_id != JS_CLASS_FOR_IN_ITERATOR)
@@ -794,7 +794,7 @@ BOOL js_get_fast_array(JSContext *ctx, JSValueConst obj,
                               JSValue **arrpp, uint32_t *countp)
 {
     /* Try and handle fast arrays explicitly */
-    if (JS_VALUE_GET_TAG(obj) == JS_TAG_OBJECT) {
+    if (obj.tag() == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(obj);
         if (p->class_id == JS_CLASS_ARRAY && p->fast_array) {
             *countp = p->u.array.count;
@@ -813,12 +813,12 @@ static __exception int js_append_enumerate(JSContext *ctx, JSValue *sp)
     uint32_t i, count32, pos;
     JSCFunctionType ft;
 
-    if (JS_VALUE_GET_TAG(sp[-2]) != JS_TAG_INT) {
+    if ((sp[-2]).tag() != JS_TAG_INT) {
         JS_ThrowInternalError(ctx, "invalid index for append");
         return -1;
     }
 
-    pos = JS_VALUE_GET_INT(sp[-2]);
+    pos = (sp[-2]).as_int();
 
     /* XXX: further optimisations:
        - use ctx->array_proto_values?
@@ -910,7 +910,7 @@ __exception int JS_CopyDataProperties(JSContext *ctx,
     if (JS_IsException(source))
         return -1;
 
-    if (JS_VALUE_GET_TAG(excluded) == JS_TAG_OBJECT)
+    if (excluded.tag() == JS_TAG_OBJECT)
         pexcl = JS_VALUE_GET_OBJ(excluded);
 
     p = JS_VALUE_GET_OBJ(source);
@@ -1378,7 +1378,7 @@ static JSValue js_closure(JSContext *ctx, JSValue bfunc,
     JSValue func_obj;
     JSAtom name_atom;
 
-    b = (JSFunctionBytecode *)JS_VALUE_GET_PTR(bfunc);
+    b = (JSFunctionBytecode *)bfunc.as_ptr();
     func_obj = JS_NewObjectClass(ctx, func_kind_to_class_id[b->func_kind]);
     if (JS_IsException(func_obj)) {
         JS_FreeValue(ctx, bfunc);
@@ -1465,7 +1465,7 @@ static int js_op_define_class(JSContext *ctx, JSValue *sp,
     if (JS_IsException(proto))
         goto fail;
 
-    b = (JSFunctionBytecode *)JS_VALUE_GET_PTR(bfunc);
+    b = (JSFunctionBytecode *)bfunc.as_ptr();
     assert(b->func_kind == JS_FUNC_NORMAL);
     ctor = JS_NewObjectProtoClass(ctx, parent_class,
                                   JS_CLASS_BYTECODE_FUNCTION);

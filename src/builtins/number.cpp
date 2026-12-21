@@ -20,15 +20,15 @@ JSValue js_number_constructor(JSContext *ctx, JSValueConst new_target,
         val = JS_ToNumeric(ctx, argv[0]);
         if (JS_IsException(val))
             return val;
-        switch(JS_VALUE_GET_TAG(val)) {
+        switch(val.tag()) {
         case JS_TAG_SHORT_BIG_INT:
-            val = JS_NewInt64(ctx, JS_VALUE_GET_SHORT_BIG_INT(val));
+            val = JS_NewInt64(ctx, val.as_short_big_int());
             if (JS_IsException(val))
                 return val;
             break;
         case JS_TAG_BIG_INT:
             {
-                JSBigInt *p = (JSBigInt *)JS_VALUE_GET_PTR(val);
+                JSBigInt *p = (JSBigInt *)val.as_ptr();
                 double d;
                 d = js_bigint_to_float64(ctx, p);
                 JS_FreeValue(ctx, val);
@@ -129,7 +129,7 @@ static JSValue js_thisNumberValue(JSContext *ctx, JSValueConst this_val)
     if (JS_IsNumber(this_val))
         return JS_DupValue(ctx, this_val);
 
-    if (JS_VALUE_GET_TAG(this_val) == JS_TAG_OBJECT) {
+    if (this_val.tag() == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(this_val);
         if (p->class_id == JS_CLASS_NUMBER) {
             if (JS_IsNumber(p->u.object_data))
@@ -179,10 +179,10 @@ static JSValue js_number_toString(JSContext *ctx, JSValueConst this_val,
         if (base < 0)
             goto fail;
     }
-    if (JS_VALUE_GET_TAG(val) == JS_TAG_INT) {
+    if (val.tag() == JS_TAG_INT) {
         char buf1[70];
         int len;
-        len = i64toa_radix(buf1, JS_VALUE_GET_INT(val), base);
+        len = i64toa_radix(buf1, val.as_int(), base);
         return js_new_string8_len(ctx, buf1, len);
     }
     if (JS_ToFloat64Free(ctx, &d, val))
@@ -342,13 +342,13 @@ JSValue js_boolean_constructor(JSContext *ctx, JSValueConst new_target,
 
 static JSValue js_thisBooleanValue(JSContext *ctx, JSValueConst this_val)
 {
-    if (JS_VALUE_GET_TAG(this_val) == JS_TAG_BOOL)
+    if (this_val.tag() == JS_TAG_BOOL)
         return JS_DupValue(ctx, this_val);
 
-    if (JS_VALUE_GET_TAG(this_val) == JS_TAG_OBJECT) {
+    if (this_val.tag() == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(this_val);
         if (p->class_id == JS_CLASS_BOOLEAN) {
-            if (JS_VALUE_GET_TAG(p->u.object_data) == JS_TAG_BOOL)
+            if (p->u.object_data.tag() == JS_TAG_BOOL)
                 return p->u.object_data;
         }
     }
@@ -361,7 +361,7 @@ static JSValue js_boolean_toString(JSContext *ctx, JSValueConst this_val,
     JSValue val = js_thisBooleanValue(ctx, this_val);
     if (JS_IsException(val))
         return val;
-    return JS_AtomToString(ctx, JS_VALUE_GET_BOOL(val) ?
+    return JS_AtomToString(ctx, val.as_bool() ?
                        JS_ATOM_true : JS_ATOM_false);
 }
 

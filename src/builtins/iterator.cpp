@@ -91,7 +91,7 @@ JSValue js_iterator_constructor(JSContext *ctx, JSValueConst new_target,
 {
     JSObject *p;
 
-    if (JS_TAG_OBJECT != JS_VALUE_GET_TAG(new_target))
+    if (JS_TAG_OBJECT != new_target.tag())
         return JS_ThrowTypeError(ctx, "constructor requires 'new'");
     p = JS_VALUE_GET_OBJ(new_target);
     if (p->class_id == JS_CLASS_C_FUNCTION &&
@@ -1553,7 +1553,7 @@ static JSValue js_iterator_helper_next(JSContext *ctx, JSValueConst this_val,
 
     *pdone = FALSE;
 
-    if (JS_VALUE_GET_TAG(this_val) != JS_TAG_OBJECT)
+    if (this_val.tag() != JS_TAG_OBJECT)
         return JS_ThrowTypeErrorNotAnObject(ctx);
     if (JS_VALUE_GET_OBJ(this_val)->class_id == JS_CLASS_ITERATOR_ZIP)
         return js_iterator_zip_next(ctx, this_val, argc, argv, pdone, magic);

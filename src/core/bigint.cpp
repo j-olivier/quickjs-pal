@@ -371,7 +371,7 @@ static JSBigInt *js_bigint_set_si64(JSBigIntBuf *buf, int64_t a)
 /* val must be a short big int */
 JSBigInt *js_bigint_set_short(JSBigIntBuf *buf, JSValueConst val)
 {
-    return js_bigint_set_si(buf, JS_VALUE_GET_SHORT_BIG_INT(val));
+    return js_bigint_set_si(buf, val.as_short_big_int());
 }
 
 static JSBigInt *js_bigint_new_si(JSContext *ctx, js_slimb_t a)
@@ -1347,10 +1347,10 @@ static const js_limb_t radix_base_table[JS_RADIX_MAX - 1] = {
 
 JSValue js_bigint_to_string1(JSContext *ctx, JSValueConst val, int radix)
 {
-    if (JS_VALUE_GET_TAG(val) == JS_TAG_SHORT_BIG_INT) {
+    if (val.tag() == JS_TAG_SHORT_BIG_INT) {
         char buf[66];
         int len;
-        len = i64toa_radix(buf, JS_VALUE_GET_SHORT_BIG_INT(val), radix);
+        len = i64toa_radix(buf, val.as_short_big_int(), radix);
         return js_new_string8_len(ctx, buf, len);
     } else {
         JSBigInt *r, *tmp = NULL;
@@ -1359,8 +1359,8 @@ JSValue js_bigint_to_string1(JSContext *ctx, JSValueConst val, int radix)
         BOOL is_binary_radix;
         JSValue res;
         
-        assert(JS_VALUE_GET_TAG(val) == JS_TAG_BIG_INT);
-        r = (JSBigInt *)JS_VALUE_GET_PTR(val);
+        assert(val.tag() == JS_TAG_BIG_INT);
+        r = (JSBigInt *)val.as_ptr();
         if (r->len == 1 && r->tab[0] == 0) {
             /* '0' case */
             return js_new_string8_len(ctx, "0", 1);

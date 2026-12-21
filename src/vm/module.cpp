@@ -985,7 +985,7 @@ static int js_create_module_bytecode_function(JSContext *ctx, JSModuleDef *m)
     if (JS_IsException(func_obj))
         return -1;
     m->func_obj = func_obj;
-    b = (JSFunctionBytecode *)JS_VALUE_GET_PTR(bfunc);
+    b = (JSFunctionBytecode *)bfunc.as_ptr();
     func_obj = js_closure2(ctx, func_obj, b, NULL, NULL, TRUE, m);
     if (JS_IsException(func_obj)) {
         m->func_obj = JS_UNDEFINED; /* XXX: keep it ? */
@@ -1287,7 +1287,7 @@ JSAtom JS_GetScriptOrModuleName(JSContext *ctx, int n_stack_levels)
             return JS_ATOM_NULL;
     }
     for(;;) {
-        if (JS_VALUE_GET_TAG(sf->cur_func) != JS_TAG_OBJECT)
+        if (sf->cur_func.tag() != JS_TAG_OBJECT)
             return JS_ATOM_NULL;
         p = JS_VALUE_GET_OBJ(sf->cur_func);
         if (!js_class_has_bytecode(p->class_id))
@@ -1372,7 +1372,7 @@ static JSValue js_load_module_fulfilled(JSContext *ctx, JSValueConst this_val,
                                         int argc, JSValueConst *argv, int magic, JSValue *func_data)
 {
     JSValueConst *resolving_funcs = (JSValueConst *)func_data;
-    JSModuleDef *m = (JSModuleDef *)JS_VALUE_GET_PTR(func_data[2]);
+    JSModuleDef *m = (JSModuleDef *)func_data[2].as_ptr();
     JSValue ret, ns;
 
     /* return the module namespace */
@@ -1675,7 +1675,7 @@ static void js_dump_module(JSContext *ctx, const char *str, JSModuleDef *m)
 static JSValue js_async_module_execution_rejected(JSContext *ctx, JSValueConst this_val,
                                                   int argc, JSValueConst *argv, int magic, JSValue *func_data)
 {
-    JSModuleDef *module = (JSModuleDef *)JS_VALUE_GET_PTR(func_data[0]);
+    JSModuleDef *module = (JSModuleDef *)func_data[0].as_ptr();
     JSValueConst error = argv[0];
     int i;
 
@@ -1720,7 +1720,7 @@ static JSValue js_async_module_execution_rejected(JSContext *ctx, JSValueConst t
 static JSValue js_async_module_execution_fulfilled(JSContext *ctx, JSValueConst this_val,
                                                    int argc, JSValueConst *argv, int magic, JSValue *func_data)
 {
-    JSModuleDef *module = (JSModuleDef *)JS_VALUE_GET_PTR(func_data[0]);
+    JSModuleDef *module = (JSModuleDef *)func_data[0].as_ptr();
     ExecModuleList exec_list_s, *exec_list = &exec_list_s;
     int i;
 

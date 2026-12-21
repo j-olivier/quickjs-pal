@@ -23,18 +23,18 @@ static JSValue JS_ToBigIntCtorFree(JSContext *ctx, JSValue val)
     uint32_t tag;
 
  redo:
-    tag = JS_VALUE_GET_NORM_TAG(val);
+    tag = val.norm_tag();
     switch((int)(tag)) {
     case JS_TAG_INT:
     case JS_TAG_BOOL:
-        val = JS_NewBigInt64(ctx, JS_VALUE_GET_INT(val));
+        val = JS_NewBigInt64(ctx, val.as_int());
         break;
     case JS_TAG_SHORT_BIG_INT:
     case JS_TAG_BIG_INT:
         break;
     case JS_TAG_FLOAT64:
         {
-            double d = JS_VALUE_GET_FLOAT64(val);
+            double d = val.as_float64();
             JSBigInt *r;
             int res;
             r = js_bigint_from_float64(ctx, &res, d);
@@ -82,7 +82,7 @@ static JSValue js_thisBigIntValue(JSContext *ctx, JSValueConst this_val)
     if (JS_IsBigInt(ctx, this_val))
         return JS_DupValue(ctx, this_val);
 
-    if (JS_VALUE_GET_TAG(this_val) == JS_TAG_OBJECT) {
+    if (this_val.tag() == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(this_val);
         if (p->class_id == JS_CLASS_BIG_INT) {
             if (JS_IsBigInt(ctx, p->u.object_data))
@@ -157,9 +157,9 @@ static JSValue js_bigint_asUintN(JSContext *ctx,
     if (bits == 0) {
         JS_FreeValue(ctx, a);
         res = __JS_NewShortBigInt(ctx, 0);
-    } else if (JS_VALUE_GET_TAG(a) == JS_TAG_SHORT_BIG_INT) {
+    } else if (a.tag() == JS_TAG_SHORT_BIG_INT) {
         /* fast case */
-        js_slimb_t sv = JS_VALUE_GET_SHORT_BIG_INT(a);
+        js_slimb_t sv = a.as_short_big_int();
         if (bits >= JS_SHORT_BIG_INT_BITS) {
             if (!asIntN && sv < 0) {
                 p = js_bigint_set_short(&buf, a);
@@ -180,7 +180,7 @@ static JSValue js_bigint_asUintN(JSContext *ctx,
         }
     } else {
         JSBigInt *r;
-        p = (JSBigInt *)JS_VALUE_GET_PTR(a);
+        p = (JSBigInt *)a.as_ptr();
         if (bits >= p->len * JS_LIMB_BITS && (asIntN || !js_bigint_sign(p))) {
             res = a;
         } else {

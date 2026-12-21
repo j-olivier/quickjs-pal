@@ -37,7 +37,7 @@ static const JSCFunctionListEntry js_shared_array_buffer_proto_funcs[] = {
 static JSObject *get_typed_array(JSContext *ctx, JSValueConst this_val)
 {
     JSObject *p;
-    if (JS_VALUE_GET_TAG(this_val) != JS_TAG_OBJECT)
+    if (this_val.tag() != JS_TAG_OBJECT)
         goto fail;
     p = JS_VALUE_GET_OBJ(this_val);
     if (!(p->class_id >= JS_CLASS_UINT8C_ARRAY &&
@@ -228,7 +228,7 @@ static JSValue js_typed_array_get_toStringTag(JSContext *ctx,
                                               JSValueConst this_val)
 {
     JSObject *p;
-    if (JS_VALUE_GET_TAG(this_val) != JS_TAG_OBJECT)
+    if (this_val.tag() != JS_TAG_OBJECT)
         return JS_UNDEFINED;
     p = JS_VALUE_GET_OBJ(this_val);
     if (!(p->class_id >= JS_CLASS_UINT8C_ARRAY &&
@@ -835,14 +835,14 @@ static JSValue js_typed_array_indexOf(JSContext *ctx, JSValueConst this_val,
     is_bigint = 0;
     is_int = 0; /* avoid warning */
     v64 = 0; /* avoid warning */
-    tag = JS_VALUE_GET_NORM_TAG(argv[0]);
+    tag = argv[0].norm_tag();
     if (tag == JS_TAG_INT) {
         is_int = 1;
-        v64 = JS_VALUE_GET_INT(argv[0]);
+        v64 = argv[0].as_int();
         d = v64;
     } else
     if (tag == JS_TAG_FLOAT64) {
-        d = JS_VALUE_GET_FLOAT64(argv[0]);
+        d = argv[0].as_float64();
         if (d >= INT64_MIN && d < 0x1p63) {
             v64 = d;
             is_int = (v64 == d);
@@ -854,7 +854,7 @@ static JSValue js_typed_array_indexOf(JSContext *ctx, JSValueConst this_val,
         if (tag == JS_TAG_SHORT_BIG_INT)
             p1 = js_bigint_set_short(&buf1, argv[0]);
         else
-            p1 = (JSBigInt *)JS_VALUE_GET_PTR(argv[0]);
+            p1 = (JSBigInt *)argv[0].as_ptr();
         
         if (p->class_id == JS_CLASS_BIG_INT64_ARRAY) {
             if (p1->len > sz)
@@ -1487,8 +1487,8 @@ static int js_TA_cmp_generic(const void *a, const void *b, void *opaque) {
             psc->exception = 1;
             goto done;
         }
-        if (JS_VALUE_GET_TAG(res) == JS_TAG_INT) {
-            int val = JS_VALUE_GET_INT(res);
+        if (res.tag() == JS_TAG_INT) {
+            int val = res.as_int();
             cmp = (val > 0) - (val < 0);
         } else {
             double val;
@@ -2094,7 +2094,7 @@ static JSObject *check_uint8array(JSContext *ctx, JSValueConst this_val, BOOL is
 {
     JSObject *p;
 
-    if (JS_VALUE_GET_TAG(this_val) != JS_TAG_OBJECT)
+    if (this_val.tag() != JS_TAG_OBJECT)
         goto fail;
     p = JS_VALUE_GET_OBJ(this_val);
     if (p->class_id != JS_CLASS_UINT8_ARRAY)
@@ -2781,7 +2781,7 @@ JSValue js_typed_array_constructor(JSContext *ctx,
     uint64_t len, offset;
 
     size_log2 = typed_array_size_log2(classid);
-    if (JS_VALUE_GET_TAG(argv[0]) != JS_TAG_OBJECT) {
+    if (argv[0].tag() != JS_TAG_OBJECT) {
         if (JS_ToIndex(ctx, &len, argv[0]))
             return JS_EXCEPTION;
         obj = JS_CreateFromConstructor(ctx, new_target, classid);
@@ -2974,7 +2974,7 @@ static BOOL dataview_is_oob(JSObject *p)
 static JSObject *get_dataview(JSContext *ctx, JSValueConst this_val)
 {
     JSObject *p;
-    if (JS_VALUE_GET_TAG(this_val) != JS_TAG_OBJECT)
+    if (this_val.tag() != JS_TAG_OBJECT)
         goto fail;
     p = JS_VALUE_GET_OBJ(this_val);
     if (p->class_id != JS_CLASS_DATAVIEW) {
@@ -3293,7 +3293,7 @@ static JSObject *js_atomics_get_buf(JSContext *ctx,
     BOOL err;
     int old_len;
 
-    if (JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT)
+    if (obj.tag() != JS_TAG_OBJECT)
         goto fail;
     p = JS_VALUE_GET_OBJ(obj);
     if (is_waitable)
@@ -3619,9 +3619,9 @@ static JSValue js_atomics_pause(JSContext *ctx, JSValueConst this_obj,
     double d;
 
     if (argc > 0) {
-        switch (JS_VALUE_GET_NORM_TAG(argv[0])) {
+        switch (argv[0].norm_tag()) {
         case JS_TAG_FLOAT64: // accepted if and only if fraction == 0.0
-            d = JS_VALUE_GET_FLOAT64(argv[0]);
+            d = argv[0].as_float64();
             if (isfinite(d))
                 if (0 == modf(d, &d))
                     break;

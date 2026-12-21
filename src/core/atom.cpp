@@ -102,7 +102,7 @@ uint32_t hash_string(const JSString *str, uint32_t h)
 
 uint32_t hash_string_rope(JSValueConst val, uint32_t h)
 {
-    if (JS_VALUE_GET_TAG(val) == JS_TAG_STRING) {
+    if (val.tag() == JS_TAG_STRING) {
         return hash_string(JS_VALUE_GET_STRING(val), h);
     } else {
         JSStringRope *r = JS_VALUE_GET_STRING_ROPE(val);

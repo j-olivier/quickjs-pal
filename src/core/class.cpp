@@ -52,7 +52,7 @@ JSClassID JS_NewClassID(JSClassID *pclass_id, JSPal *pal)
 JSClassID JS_GetClassID(JSValueConst v)
 {
     JSObject *p;
-    if (JS_VALUE_GET_TAG(v) != JS_TAG_OBJECT)
+    if (v.tag() != JS_TAG_OBJECT)
         return JS_INVALID_CLASS_ID;
     p = JS_VALUE_GET_OBJ(v);
     return p->class_id;

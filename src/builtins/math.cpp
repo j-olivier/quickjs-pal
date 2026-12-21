@@ -50,16 +50,16 @@ static JSValue js_math_min_max(JSContext *ctx, JSValueConst this_val,
         return __JS_NewFloat64(ctx, is_max ? -1.0 / 0.0 : 1.0 / 0.0);
     }
 
-    tag = JS_VALUE_GET_TAG(argv[0]);
+    tag = argv[0].tag();
     if (tag == JS_TAG_INT) {
-        int a1, r1 = JS_VALUE_GET_INT(argv[0]);
+        int a1, r1 = argv[0].as_int();
         for(i = 1; i < argc; i++) {
-            tag = JS_VALUE_GET_TAG(argv[i]);
+            tag = argv[i].tag();
             if (tag != JS_TAG_INT) {
                 r = r1;
                 goto generic_case;
             }
-            a1 = JS_VALUE_GET_INT(argv[i]);
+            a1 = argv[i].as_int();
             if (is_max)
                 r1 = max_int(r1, a1);
             else
@@ -427,11 +427,11 @@ static JSValue js_math_sumPrecise(JSContext *ctx, JSValueConst this_val,
             goto fail;
         if (done)
             break;
-        tag = JS_VALUE_GET_TAG(item);
+        tag = item.tag();
         if (JS_TAG_IS_FLOAT64(tag)) {
-            d = JS_VALUE_GET_FLOAT64(item);
+            d = item.as_float64();
         } else if (tag == JS_TAG_INT) {
-            d = JS_VALUE_GET_INT(item);
+            d = item.as_int();
         } else {
             JS_FreeValue(ctx, item);
             JS_ThrowTypeError(ctx, "not a number");

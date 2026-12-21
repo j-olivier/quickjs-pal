@@ -74,7 +74,7 @@ static void compute_bytecode_size(JSFunctionBytecode *b, JSMemoryUsage_helper *h
 
 static void compute_value_size(JSValueConst val, JSMemoryUsage_helper *hp)
 {
-    switch(JS_VALUE_GET_TAG(val)) {
+    switch(val.tag()) {
     case JS_TAG_STRING:
         compute_jsstring_size(JS_VALUE_GET_STRING(val), hp);
         break;

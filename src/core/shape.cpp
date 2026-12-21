@@ -571,7 +571,7 @@ JSValue JS_NewObjectFromShape(JSContext *ctx, JSShape *sh, JSClassID class_id,
 
 JSObject *get_proto_obj(JSValueConst proto_val)
 {
-    if (JS_VALUE_GET_TAG(proto_val) != JS_TAG_OBJECT)
+    if (proto_val.tag() != JS_TAG_OBJECT)
         return NULL;
     else
         return JS_VALUE_GET_OBJ(proto_val);
@@ -624,7 +624,7 @@ static JSValue JS_GetObjectData(JSContext *ctx, JSValueConst obj)
 {
     JSObject *p;
 
-    if (JS_VALUE_GET_TAG(obj) == JS_TAG_OBJECT) {
+    if (obj.tag() == JS_TAG_OBJECT) {
         p = JS_VALUE_GET_OBJ(obj);
         switch(p->class_id) {
         case JS_CLASS_NUMBER:
@@ -644,7 +644,7 @@ int JS_SetObjectData(JSContext *ctx, JSValueConst obj, JSValue val)
 {
     JSObject *p;
 
-    if (JS_VALUE_GET_TAG(obj) == JS_TAG_OBJECT) {
+    if (obj.tag() == JS_TAG_OBJECT) {
         p = JS_VALUE_GET_OBJ(obj);
         switch(p->class_id) {
         case JS_CLASS_NUMBER:
@@ -710,7 +710,7 @@ BOOL js_class_has_bytecode(JSClassID class_id)
 static JSFunctionBytecode *JS_GetFunctionBytecode(JSValueConst val)
 {
     JSObject *p;
-    if (JS_VALUE_GET_TAG(val) != JS_TAG_OBJECT)
+    if (val.tag() != JS_TAG_OBJECT)
         return NULL;
     p = JS_VALUE_GET_OBJ(val);
     if (!js_class_has_bytecode(p->class_id))
@@ -724,7 +724,7 @@ static void js_method_set_home_object(JSContext *ctx, JSValueConst func_obj,
     JSObject *p, *p1;
     JSFunctionBytecode *b;
 
-    if (JS_VALUE_GET_TAG(func_obj) != JS_TAG_OBJECT)
+    if (func_obj.tag() != JS_TAG_OBJECT)
         return;
     p = JS_VALUE_GET_OBJ(func_obj);
     if (!js_class_has_bytecode(p->class_id))
@@ -735,7 +735,7 @@ static void js_method_set_home_object(JSContext *ctx, JSValueConst func_obj,
         if (p1) {
             JS_FreeValue(ctx, JS_MKPTR(JS_TAG_OBJECT, p1));
         }
-        if (JS_VALUE_GET_TAG(home_obj) == JS_TAG_OBJECT)
+        if (home_obj.tag() == JS_TAG_OBJECT)
             p1 = JS_VALUE_GET_OBJ(JS_DupValue(ctx, home_obj));
         else
             p1 = NULL;
@@ -1250,7 +1250,7 @@ static void free_zero_refcount(JSRuntime *rt)
 /* called with the ref_count of 'v' reaches zero. */
 void __JS_FreeValueRT(JSRuntime *rt, JSValue v)
 {
-    uint32_t tag = JS_VALUE_GET_TAG(v);
+    uint32_t tag = v.tag();
 
 #ifdef DUMP_FREE
     {
@@ -1291,7 +1291,7 @@ void __JS_FreeValueRT(JSRuntime *rt, JSValue v)
     case JS_TAG_FUNCTION_BYTECODE:
     case JS_TAG_MODULE:
         {
-            JSGCObjectHeader *p = (JSGCObjectHeader *)JS_VALUE_GET_PTR(v);
+            JSGCObjectHeader *p = (JSGCObjectHeader *)v.as_ptr();
             if (rt->gc_phase != JS_GC_PHASE_REMOVE_CYCLES) {
                 list_del(&p->link);
                 list_add(&p->link, &rt->gc_zero_ref_count_list);
@@ -1304,13 +1304,13 @@ void __JS_FreeValueRT(JSRuntime *rt, JSValue v)
         break;
     case JS_TAG_BIG_INT:
         {
-            JSBigInt *p = (JSBigInt *)JS_VALUE_GET_PTR(v);
+            JSBigInt *p = (JSBigInt *)v.as_ptr();
             js_free_rt(rt, p);
         }
         break;
     case JS_TAG_SYMBOL:
         {
-            JSAtomStruct *p = (JSAtomStruct *)JS_VALUE_GET_PTR(v);
+            JSAtomStruct *p = (JSAtomStruct *)v.as_ptr();
             JS_FreeAtomStruct(rt, p);
         }
         break;

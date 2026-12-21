@@ -88,7 +88,7 @@ static inline uint32_t __JS_AtomToUInt32(JSAtom atom)
 
 static inline BOOL JS_IsEmptyString(JSValueConst v)
 {
-    return JS_VALUE_GET_TAG(v) == JS_TAG_STRING && JS_VALUE_GET_STRING(v)->len == 0;
+    return v.tag() == JS_TAG_STRING && JS_VALUE_GET_STRING(v)->len == 0;
 }
 
 
@@ -195,12 +195,12 @@ static inline int JS_ToFloat64Free(JSContext *ctx, double *pres, JSValue val)
 {
     uint32_t tag;
 
-    tag = JS_VALUE_GET_TAG(val);
+    tag = val.tag();
     if (tag <= JS_TAG_NULL) {
-        *pres = JS_VALUE_GET_INT(val);
+        *pres = val.as_int();
         return 0;
     } else if (JS_TAG_IS_FLOAT64(tag)) {
-        *pres = JS_VALUE_GET_FLOAT64(val);
+        *pres = val.as_float64();
         return 0;
     } else {
         return __JS_ToFloat64Free(ctx, pres, val);

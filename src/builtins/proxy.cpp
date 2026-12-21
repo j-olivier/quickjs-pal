@@ -54,7 +54,7 @@ static JSValue js_reflect_deleteProperty(JSContext *ctx, JSValueConst this_val,
     int ret;
 
     obj = argv[0];
-    if (JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT)
+    if (obj.tag() != JS_TAG_OBJECT)
         return JS_ThrowTypeErrorNotAnObject(ctx);
     atom = JS_ValueToAtom(ctx, argv[1]);
     if (unlikely(atom == JS_ATOM_NULL))
@@ -76,7 +76,7 @@ static JSValue js_reflect_get(JSContext *ctx, JSValueConst this_val,
 
     obj = argv[0];
     prop = argv[1];
-    if (JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT)
+    if (obj.tag() != JS_TAG_OBJECT)
         return JS_ThrowTypeErrorNotAnObject(ctx);
     if (argc > 2)
         receiver = argv[2];
@@ -99,7 +99,7 @@ static JSValue js_reflect_has(JSContext *ctx, JSValueConst this_val,
 
     obj = argv[0];
     prop = argv[1];
-    if (JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT)
+    if (obj.tag() != JS_TAG_OBJECT)
         return JS_ThrowTypeErrorNotAnObject(ctx);
     atom = JS_ValueToAtom(ctx, prop);
     if (unlikely(atom == JS_ATOM_NULL))
@@ -126,7 +126,7 @@ static JSValue js_reflect_set(JSContext *ctx, JSValueConst this_val,
         receiver = argv[3];
     else
         receiver = obj;
-    if (JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT)
+    if (obj.tag() != JS_TAG_OBJECT)
         return JS_ThrowTypeErrorNotAnObject(ctx);
     atom = JS_ValueToAtom(ctx, prop);
     if (unlikely(atom == JS_ATOM_NULL))
@@ -154,7 +154,7 @@ static JSValue js_reflect_setPrototypeOf(JSContext *ctx, JSValueConst this_val,
 static JSValue js_reflect_ownKeys(JSContext *ctx, JSValueConst this_val,
                                   int argc, JSValueConst *argv)
 {
-    if (JS_VALUE_GET_TAG(argv[0]) != JS_TAG_OBJECT)
+    if (argv[0].tag() != JS_TAG_OBJECT)
         return JS_ThrowTypeErrorNotAnObject(ctx);
     return JS_GetOwnPropertyNames2(ctx, argv[0],
                                    JS_GPN_STRING_MASK | JS_GPN_SYMBOL_MASK,
@@ -249,8 +249,8 @@ static JSValue js_proxy_get_prototype(JSContext *ctx, JSValueConst obj)
     ret = JS_CallFree(ctx, method, s->handler, 1, (JSValueConst *)&s->target);
     if (JS_IsException(ret))
         return ret;
-    if (JS_VALUE_GET_TAG(ret) != JS_TAG_NULL &&
-        JS_VALUE_GET_TAG(ret) != JS_TAG_OBJECT) {
+    if (ret.tag() != JS_TAG_NULL &&
+        ret.tag() != JS_TAG_OBJECT) {
         goto fail;
     }
     res = JS_IsExtensible(ctx, s->target);
@@ -1024,7 +1024,7 @@ static JSValue js_proxy_call_constructor(JSContext *ctx, JSValueConst func_obj,
     args[1] = arg_array;
     args[2] = new_target;
     ret = JS_Call(ctx, method, s->handler, 3, args);
-    if (!JS_IsException(ret) && JS_VALUE_GET_TAG(ret) != JS_TAG_OBJECT) {
+    if (!JS_IsException(ret) && ret.tag() != JS_TAG_OBJECT) {
         JS_FreeValue(ctx, ret);
         ret = JS_ThrowTypeErrorNotAnObject(ctx);
     }
@@ -1080,7 +1080,7 @@ int js_resolve_proxy(JSContext *ctx, JSValueConst *pval, BOOL throw_exception) {
     JSObject *p;
     JSProxyData *s;
 
-    while (JS_VALUE_GET_TAG(*pval) == JS_TAG_OBJECT) {
+    while ((*pval).tag() == JS_TAG_OBJECT) {
         p = JS_VALUE_GET_OBJ(*pval);
         if (p->class_id != JS_CLASS_PROXY)
             break;
@@ -1123,8 +1123,8 @@ static JSValue js_proxy_constructor(JSContext *ctx, JSValueConst this_val,
 
     target = argv[0];
     handler = argv[1];
-    if (JS_VALUE_GET_TAG(target) != JS_TAG_OBJECT ||
-        JS_VALUE_GET_TAG(handler) != JS_TAG_OBJECT)
+    if (target.tag() != JS_TAG_OBJECT ||
+        handler.tag() != JS_TAG_OBJECT)
         return JS_ThrowTypeErrorNotAnObject(ctx);
 
     obj = JS_NewObjectProtoClass(ctx, JS_NULL, JS_CLASS_PROXY);
@@ -1257,13 +1257,13 @@ JSValue js_symbol_constructor(JSContext *ctx, JSValueConst new_target,
 
 static JSValue js_thisSymbolValue(JSContext *ctx, JSValueConst this_val)
 {
-    if (JS_VALUE_GET_TAG(this_val) == JS_TAG_SYMBOL)
+    if (this_val.tag() == JS_TAG_SYMBOL)
         return JS_DupValue(ctx, this_val);
 
-    if (JS_VALUE_GET_TAG(this_val) == JS_TAG_OBJECT) {
+    if (this_val.tag() == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(this_val);
         if (p->class_id == JS_CLASS_SYMBOL) {
-            if (JS_VALUE_GET_TAG(p->u.object_data) == JS_TAG_SYMBOL)
+            if (p->u.object_data.tag() == JS_TAG_SYMBOL)
                 return JS_DupValue(ctx, p->u.object_data);
         }
     }
@@ -1297,7 +1297,7 @@ static JSValue js_symbol_get_description(JSContext *ctx, JSValueConst this_val)
     val = js_thisSymbolValue(ctx, this_val);
     if (JS_IsException(val))
         return val;
-    p = (JSAtomStruct *)JS_VALUE_GET_PTR(val);
+    p = (JSAtomStruct *)val.as_ptr();
     if (p->len == 0 && p->is_wide_char != 0) {
         ret = JS_UNDEFINED;
     } else {
@@ -1334,7 +1334,7 @@ static JSValue js_symbol_keyFor(JSContext *ctx, JSValueConst this_val,
 
     if (!JS_IsSymbol(argv[0]))
         return JS_ThrowTypeError(ctx, "not a symbol");
-    p = (JSAtomStruct *)JS_VALUE_GET_PTR(argv[0]);
+    p = (JSAtomStruct *)argv[0].as_ptr();
     if (p->atom_type != JS_ATOM_TYPE_GLOBAL_SYMBOL)
         return JS_UNDEFINED;
     return JS_DupValue(ctx, JS_MKPTR(JS_TAG_STRING, p));

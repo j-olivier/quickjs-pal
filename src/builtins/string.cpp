@@ -21,7 +21,7 @@ static int js_string_get_own_property(JSContext *ctx,
     /* This is a class exotic method: obj class_id is JS_CLASS_STRING */
     if (__JS_AtomIsTaggedInt(prop)) {
         p = JS_VALUE_GET_OBJ(obj);
-        if (JS_VALUE_GET_TAG(p->u.object_data) == JS_TAG_STRING) {
+        if (p->u.object_data.tag() == JS_TAG_STRING) {
             p1 = JS_VALUE_GET_STRING(p->u.object_data);
             idx = __JS_AtomToUInt32(prop);
             if (idx < p1->len) {
@@ -52,7 +52,7 @@ static int js_string_define_own_property(JSContext *ctx,
     if (__JS_AtomIsTaggedInt(prop)) {
         idx = __JS_AtomToUInt32(prop);
         p = JS_VALUE_GET_OBJ(this_obj);
-        if (JS_VALUE_GET_TAG(p->u.object_data) != JS_TAG_STRING)
+        if (p->u.object_data.tag() != JS_TAG_STRING)
             goto def;
         p1 = JS_VALUE_GET_STRING(p->u.object_data);
         if (idx >= p1->len)
@@ -61,7 +61,7 @@ static int js_string_define_own_property(JSContext *ctx,
             goto fail;
         /* check that the same value is configured */
         if (flags & JS_PROP_HAS_VALUE) {
-            if (JS_VALUE_GET_TAG(val) != JS_TAG_STRING)
+            if (val.tag() != JS_TAG_STRING)
                 goto fail;
             p2 = JS_VALUE_GET_STRING(val);
             if (p2->len != 1)
@@ -107,7 +107,7 @@ JSValue js_string_constructor(JSContext *ctx, JSValueConst new_target,
         val = JS_AtomToString(ctx, JS_ATOM_empty_string);
     } else {
         if (JS_IsUndefined(new_target) && JS_IsSymbol(argv[0])) {
-            JSAtomStruct *p = (JSAtomStruct *)JS_VALUE_GET_PTR(argv[0]);
+            JSAtomStruct *p = (JSAtomStruct *)argv[0].as_ptr();
             val = JS_ConcatString3(ctx, "Symbol(", JS_AtomToString(ctx, js_get_atom_index(ctx->rt, p)), ")");
         } else {
             val = JS_ToString(ctx, argv[0]);
@@ -136,14 +136,14 @@ JSValue js_string_constructor(JSContext *ctx, JSValueConst new_target,
 
 static JSValue js_thisStringValue(JSContext *ctx, JSValueConst this_val)
 {
-    if (JS_VALUE_GET_TAG(this_val) == JS_TAG_STRING ||
-        JS_VALUE_GET_TAG(this_val) == JS_TAG_STRING_ROPE)
+    if (this_val.tag() == JS_TAG_STRING ||
+        this_val.tag() == JS_TAG_STRING_ROPE)
         return JS_DupValue(ctx, this_val);
 
-    if (JS_VALUE_GET_TAG(this_val) == JS_TAG_OBJECT) {
+    if (this_val.tag() == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(this_val);
         if (p->class_id == JS_CLASS_STRING) {
-            if (JS_VALUE_GET_TAG(p->u.object_data) == JS_TAG_STRING)
+            if (p->u.object_data.tag() == JS_TAG_STRING)
                 return JS_DupValue(ctx, p->u.object_data);
         }
     }
@@ -180,8 +180,8 @@ static JSValue js_string_fromCodePoint(JSContext *ctx, JSValueConst this_val,
     if (string_buffer_init(ctx, b, argc))
         goto fail;
     for(i = 0; i < argc; i++) {
-        if (JS_VALUE_GET_TAG(argv[i]) == JS_TAG_INT) {
-            c = JS_VALUE_GET_INT(argv[i]);
+        if (argv[i].tag() == JS_TAG_INT) {
+            c = argv[i].as_int();
             if (c < 0 || c > 0x10ffff)
                 goto range_error;
         } else {
@@ -744,7 +744,7 @@ int js_string_GetSubstitution(JSContext *ctx,
     int c, c1;
     JSString *rp;
 
-    if (JS_VALUE_GET_TAG(rep) != JS_TAG_STRING) {
+    if (rep.tag() != JS_TAG_STRING) {
         JS_ThrowTypeError(ctx, "not a string");
         goto exception;
     }

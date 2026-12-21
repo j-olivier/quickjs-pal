@@ -201,7 +201,7 @@ static JSValue JS_ToNumberHintFree(JSContext *ctx, JSValue val,
     JSValue ret;
 
  redo:
-    tag = JS_VALUE_GET_NORM_TAG(val);
+    tag = val.norm_tag();
     switch((int)(tag)) {
     case JS_TAG_BIG_INT:
     case JS_TAG_SHORT_BIG_INT:
@@ -218,7 +218,7 @@ static JSValue JS_ToNumberHintFree(JSContext *ctx, JSValue val,
         break;
     case JS_TAG_BOOL:
     case JS_TAG_NULL:
-        ret = JS_NewInt32(ctx, JS_VALUE_GET_INT(val));
+        ret = JS_NewInt32(ctx, val.as_int());
         break;
     case JS_TAG_UNDEFINED:
         ret = JS_NAN;
@@ -292,13 +292,13 @@ __exception int __JS_ToFloat64Free(JSContext *ctx, double *pres,
     val = JS_ToNumberFree(ctx, val);
     if (JS_IsException(val))
         goto fail;
-    tag = JS_VALUE_GET_NORM_TAG(val);
+    tag = val.norm_tag();
     switch(tag) {
     case JS_TAG_INT:
-        d = JS_VALUE_GET_INT(val);
+        d = val.as_int();
         break;
     case JS_TAG_FLOAT64:
-        d = JS_VALUE_GET_FLOAT64(val);
+        d = val.as_float64();
         break;
     default:
         JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "__JS_ToFloat64Free: unhandled tag");
@@ -329,17 +329,17 @@ __maybe_unused JSValue JS_ToIntegerFree(JSContext *ctx, JSValue val)
     JSValue ret;
 
  redo:
-    tag = JS_VALUE_GET_NORM_TAG(val);
+    tag = val.norm_tag();
     switch(tag) {
     case JS_TAG_INT:
     case JS_TAG_BOOL:
     case JS_TAG_NULL:
     case JS_TAG_UNDEFINED:
-        ret = JS_NewInt32(ctx, JS_VALUE_GET_INT(val));
+        ret = JS_NewInt32(ctx, val.as_int());
         break;
     case JS_TAG_FLOAT64:
         {
-            double d = JS_VALUE_GET_FLOAT64(val);
+            double d = val.as_float64();
             if (isnan(d)) {
                 ret = JS_NewInt32(ctx, 0);
             } else {
@@ -365,20 +365,20 @@ static int JS_ToInt32SatFree(JSContext *ctx, int *pres, JSValue val)
     int ret;
 
  redo:
-    tag = JS_VALUE_GET_NORM_TAG(val);
+    tag = val.norm_tag();
     switch(tag) {
     case JS_TAG_INT:
     case JS_TAG_BOOL:
     case JS_TAG_NULL:
     case JS_TAG_UNDEFINED:
-        ret = JS_VALUE_GET_INT(val);
+        ret = val.as_int();
         break;
     case JS_TAG_EXCEPTION:
         *pres = 0;
         return -1;
     case JS_TAG_FLOAT64:
         {
-            double d = JS_VALUE_GET_FLOAT64(val);
+            double d = val.as_float64();
             if (isnan(d)) {
                 ret = 0;
             } else {
@@ -433,12 +433,12 @@ static int JS_ToInt64SatFree(JSContext *ctx, int64_t *pres, JSValue val,
     int ret;
     
  redo:
-    tag = JS_VALUE_GET_NORM_TAG(val);
+    tag = val.norm_tag();
     switch(tag) {
     case JS_TAG_INT:
     case JS_TAG_BOOL:
     case JS_TAG_NULL:
-        *pres = JS_VALUE_GET_INT(val);
+        *pres = val.as_int();
         return 0;
     case JS_TAG_UNDEFINED:
         *pres = 0;
@@ -451,7 +451,7 @@ static int JS_ToInt64SatFree(JSContext *ctx, int64_t *pres, JSValue val,
         return -1;
     case JS_TAG_FLOAT64:
         {
-            double d = JS_VALUE_GET_FLOAT64(val);
+            double d = val.as_float64();
             if (isnan(d)) {
                 *pres = 0;
                 ret = JS_TO_INT64_SAT_NAN;
@@ -519,20 +519,20 @@ static int JS_ToInt64Free(JSContext *ctx, int64_t *pres, JSValue val)
     int64_t ret;
 
  redo:
-    tag = JS_VALUE_GET_NORM_TAG(val);
+    tag = val.norm_tag();
     switch(tag) {
     case JS_TAG_INT:
     case JS_TAG_BOOL:
     case JS_TAG_NULL:
     case JS_TAG_UNDEFINED:
-        ret = JS_VALUE_GET_INT(val);
+        ret = val.as_int();
         break;
     case JS_TAG_FLOAT64:
         {
             JSFloat64Union u;
             double d;
             int e;
-            d = JS_VALUE_GET_FLOAT64(val);
+            d = val.as_float64();
             u.d = d;
             /* we avoid doing fmod(x, 2^64) */
             e = (u.u64 >> 52) & 0x7ff;
@@ -584,20 +584,20 @@ int JS_ToInt32Free(JSContext *ctx, int32_t *pres, JSValue val)
     int32_t ret;
 
  redo:
-    tag = JS_VALUE_GET_NORM_TAG(val);
+    tag = val.norm_tag();
     switch(tag) {
     case JS_TAG_INT:
     case JS_TAG_BOOL:
     case JS_TAG_NULL:
     case JS_TAG_UNDEFINED:
-        ret = JS_VALUE_GET_INT(val);
+        ret = val.as_int();
         break;
     case JS_TAG_FLOAT64:
         {
             JSFloat64Union u;
             double d;
             int e;
-            d = JS_VALUE_GET_FLOAT64(val);
+            d = val.as_float64();
             u.d = d;
             /* we avoid doing fmod(x, 2^32) */
             e = (u.u64 >> 52) & 0x7ff;
@@ -642,18 +642,18 @@ int JS_ToUint8ClampFree(JSContext *ctx, int32_t *pres, JSValue val)
     int res;
 
  redo:
-    tag = JS_VALUE_GET_NORM_TAG(val);
+    tag = val.norm_tag();
     switch(tag) {
     case JS_TAG_INT:
     case JS_TAG_BOOL:
     case JS_TAG_NULL:
     case JS_TAG_UNDEFINED:
-        res = JS_VALUE_GET_INT(val);
+        res = val.as_int();
         res = max_int(0, min_int(255, res));
         break;
     case JS_TAG_FLOAT64:
         {
-            double d = JS_VALUE_GET_FLOAT64(val);
+            double d = val.as_float64();
             if (isnan(d)) {
                 res = 0;
             } else {
@@ -683,14 +683,14 @@ __exception int JS_ToArrayLengthFree(JSContext *ctx, uint32_t *plen,
 {
     uint32_t tag, len;
 
-    tag = JS_VALUE_GET_TAG(val);
+    tag = val.tag();
     switch(tag) {
     case JS_TAG_INT:
     case JS_TAG_BOOL:
     case JS_TAG_NULL:
         {
             int v;
-            v = JS_VALUE_GET_INT(val);
+            v = val.as_int();
             if (v < 0)
                 goto fail;
             len = v;
@@ -699,7 +699,7 @@ __exception int JS_ToArrayLengthFree(JSContext *ctx, uint32_t *plen,
     default:
         if (JS_TAG_IS_FLOAT64(tag)) {
             double d;
-            d = JS_VALUE_GET_FLOAT64(val);
+            d = val.as_float64();
             if (!(d >= 0 && d <= UINT32_MAX))
                 goto fail;
             len = (uint32_t)d;
@@ -786,25 +786,25 @@ static BOOL JS_NumberIsNegativeOrMinusZero(JSContext *ctx, JSValueConst val)
 {
     uint32_t tag;
 
-    tag = JS_VALUE_GET_NORM_TAG(val);
+    tag = val.norm_tag();
     switch((int)(tag)) {
     case JS_TAG_INT:
         {
             int v;
-            v = JS_VALUE_GET_INT(val);
+            v = val.as_int();
             return (v < 0);
         }
     case JS_TAG_FLOAT64:
         {
             JSFloat64Union u;
-            u.d = JS_VALUE_GET_FLOAT64(val);
+            u.d = val.as_float64();
             return (u.u64 >> 63);
         }
     case JS_TAG_SHORT_BIG_INT:
-        return (JS_VALUE_GET_SHORT_BIG_INT(val) < 0);
+        return (val.as_short_big_int() < 0);
     case JS_TAG_BIG_INT:
         {
-            JSBigInt *p = (JSBigInt *)JS_VALUE_GET_PTR(val);
+            JSBigInt *p = (JSBigInt *)val.as_ptr();
             return js_bigint_sign(p);
         }
     default:
@@ -847,7 +847,7 @@ static JSValue JS_ToStringInternal(JSContext *ctx, JSValueConst val, BOOL is_ToP
     uint32_t tag;
     char buf[32];
 
-    tag = JS_VALUE_GET_NORM_TAG(val);
+    tag = val.norm_tag();
     switch((int)(tag)) {
     case JS_TAG_STRING:
         return JS_DupValue(ctx, val);
@@ -856,12 +856,12 @@ static JSValue JS_ToStringInternal(JSContext *ctx, JSValueConst val, BOOL is_ToP
     case JS_TAG_INT:
         {
             size_t len;
-            len = i32toa(buf, JS_VALUE_GET_INT(val));
+            len = i32toa(buf, val.as_int());
             return js_new_string8_len(ctx, buf, len);
         }
         break;
     case JS_TAG_BOOL:
-        return JS_AtomToString(ctx, JS_VALUE_GET_BOOL(val) ?
+        return JS_AtomToString(ctx, val.as_bool() ?
                           JS_ATOM_true : JS_ATOM_false);
     case JS_TAG_NULL:
         return JS_AtomToString(ctx, JS_ATOM_null);
@@ -889,7 +889,7 @@ static JSValue JS_ToStringInternal(JSContext *ctx, JSValueConst val, BOOL is_ToP
             return JS_ThrowTypeError(ctx, "cannot convert symbol to string");
         }
     case JS_TAG_FLOAT64:
-        return js_dtoa2(ctx, JS_VALUE_GET_FLOAT64(val), 10, 0,
+        return js_dtoa2(ctx, val.as_float64(), 10, 0,
                         JS_DTOA_FORMAT_FREE);
     case JS_TAG_SHORT_BIG_INT:
     case JS_TAG_BIG_INT:
@@ -934,7 +934,7 @@ JSValue JS_ToPropertyKey(JSContext *ctx, JSValueConst val)
 
 JSValue JS_ToStringCheckObject(JSContext *ctx, JSValueConst val)
 {
-    uint32_t tag = JS_VALUE_GET_TAG(val);
+    uint32_t tag = val.tag();
     if (tag == JS_TAG_NULL || tag == JS_TAG_UNDEFINED)
         return JS_ThrowTypeError(ctx, "null or undefined are forbidden");
     return JS_ToString(ctx, val);

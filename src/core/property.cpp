@@ -10,7 +10,7 @@
 void JS_SetImmutablePrototype(JSContext *ctx, JSValueConst obj)
 {
     JSObject *p;
-    if (JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT)
+    if (obj.tag() != JS_TAG_OBJECT)
         return;
     p = JS_VALUE_GET_OBJ(obj);
     p->has_immutable_prototype = TRUE;
@@ -26,16 +26,16 @@ int JS_SetPrototypeInternal(JSContext *ctx, JSValueConst obj,
     JSShape *sh;
 
     if (throw_flag) {
-        if (JS_VALUE_GET_TAG(obj) == JS_TAG_NULL ||
-            JS_VALUE_GET_TAG(obj) == JS_TAG_UNDEFINED)
+        if (obj.tag() == JS_TAG_NULL ||
+            obj.tag() == JS_TAG_UNDEFINED)
             goto not_obj;
     } else {
-        if (JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT)
+        if (obj.tag() != JS_TAG_OBJECT)
             goto not_obj;
     }
     p = JS_VALUE_GET_OBJ(obj);
-    if (JS_VALUE_GET_TAG(proto_val) != JS_TAG_OBJECT) {
-        if (JS_VALUE_GET_TAG(proto_val) != JS_TAG_NULL) {
+    if (proto_val.tag() != JS_TAG_OBJECT) {
+        if (proto_val.tag() != JS_TAG_NULL) {
         not_obj:
             JS_ThrowTypeErrorNotAnObject(ctx);
             return -1;
@@ -45,7 +45,7 @@ int JS_SetPrototypeInternal(JSContext *ctx, JSValueConst obj,
         proto = JS_VALUE_GET_OBJ(proto_val);
     }
 
-    if (throw_flag && JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT)
+    if (throw_flag && obj.tag() != JS_TAG_OBJECT)
         return TRUE;
 
     if (unlikely(p->is_exotic)) {
@@ -121,7 +121,7 @@ int JS_SetPrototype(JSContext *ctx, JSValueConst obj, JSValueConst proto_val)
 /* Only works for primitive types, otherwise return JS_NULL. */
 static JSValueConst JS_GetPrototypePrimitive(JSContext *ctx, JSValueConst val)
 {
-    switch(JS_VALUE_GET_NORM_TAG(val)) {
+    switch(val.norm_tag()) {
     case JS_TAG_SHORT_BIG_INT:
     case JS_TAG_BIG_INT:
         val = ctx->class_proto[JS_CLASS_BIG_INT];
@@ -154,7 +154,7 @@ static JSValueConst JS_GetPrototypePrimitive(JSContext *ctx, JSValueConst val)
 JSValue JS_GetPrototype(JSContext *ctx, JSValueConst obj)
 {
     JSValue val;
-    if (JS_VALUE_GET_TAG(obj) == JS_TAG_OBJECT) {
+    if (obj.tag() == JS_TAG_OBJECT) {
         JSObject *p;
         p = JS_VALUE_GET_OBJ(obj);
         if (unlikely(p->is_exotic)) {
@@ -204,10 +204,10 @@ int JS_OrdinaryIsInstanceOf(JSContext *ctx, JSValueConst val,
     }
 
     /* Only explicitly boxed values are instances of constructors */
-    if (JS_VALUE_GET_TAG(val) != JS_TAG_OBJECT)
+    if (val.tag() != JS_TAG_OBJECT)
         return FALSE;
     obj_proto = JS_GetProperty(ctx, obj, JS_ATOM_prototype);
-    if (JS_VALUE_GET_TAG(obj_proto) != JS_TAG_OBJECT) {
+    if (obj_proto.tag() != JS_TAG_OBJECT) {
         if (!JS_IsException(obj_proto))
             JS_ThrowTypeError(ctx, "operand 'prototype' property is not an object");
         ret = -1;
@@ -314,12 +314,12 @@ static int JS_AutoInitProperty(JSContext *ctx, JSObject *p, JSAtom prop,
     if (JS_IsException(val))
         return -1;
     if (id == JS_AUTOINIT_ID_MODULE_NS &&
-        JS_VALUE_GET_TAG(val) == JS_TAG_STRING) {
+        val.tag() == JS_TAG_STRING) {
         /* WARNING: a varref is returned as a string  ! */
         js_autoinit_free(ctx->rt, pr);
         prs->flags &= ~JS_PROP_TMASK;
         prs->flags |= JS_PROP_VARREF;
-        pr->u.var_ref = (JSVarRef *)JS_VALUE_GET_PTR(val);
+        pr->u.var_ref = (JSVarRef *)val.as_ptr();
         js_rc(pr->u.var_ref)->ref_count++;
     } else if (p->class_id == JS_CLASS_GLOBAL_OBJECT) {
         JSVarRef *var_ref;
@@ -353,7 +353,7 @@ JSValue JS_GetPropertyInternal(JSContext *ctx, JSValueConst obj,
     JSShapeProperty *prs;
     uint32_t tag;
 
-    tag = JS_VALUE_GET_TAG(obj);
+    tag = obj.tag();
     if (unlikely(tag != JS_TAG_OBJECT)) {
         switch((int)(tag)) {
         case JS_TAG_NULL:
@@ -518,12 +518,12 @@ static int JS_DefinePrivateField(JSContext *ctx, JSValueConst obj,
     JSProperty *pr;
     JSAtom prop;
 
-    if (unlikely(JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT)) {
+    if (unlikely(obj.tag() != JS_TAG_OBJECT)) {
         JS_ThrowTypeErrorNotAnObject(ctx);
         goto fail;
     }
     /* safety check */
-    if (unlikely(JS_VALUE_GET_TAG(name) != JS_TAG_SYMBOL)) {
+    if (unlikely(name.tag() != JS_TAG_SYMBOL)) {
         JS_ThrowTypeErrorNotASymbol(ctx);
         goto fail;
     }
@@ -557,10 +557,10 @@ static JSValue JS_GetPrivateField(JSContext *ctx, JSValueConst obj,
     JSProperty *pr;
     JSAtom prop;
 
-    if (unlikely(JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT))
+    if (unlikely(obj.tag() != JS_TAG_OBJECT))
         return JS_ThrowTypeErrorNotAnObject(ctx);
     /* safety check */
-    if (unlikely(JS_VALUE_GET_TAG(name) != JS_TAG_SYMBOL))
+    if (unlikely(name.tag() != JS_TAG_SYMBOL))
         return JS_ThrowTypeErrorNotASymbol(ctx);
     prop = js_symbol_to_atom(ctx, name);
     p = JS_VALUE_GET_OBJ(obj);
@@ -580,12 +580,12 @@ static int JS_SetPrivateField(JSContext *ctx, JSValueConst obj,
     JSProperty *pr;
     JSAtom prop;
 
-    if (unlikely(JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT)) {
+    if (unlikely(obj.tag() != JS_TAG_OBJECT)) {
         JS_ThrowTypeErrorNotAnObject(ctx);
         goto fail;
     }
     /* safety check */
-    if (unlikely(JS_VALUE_GET_TAG(name) != JS_TAG_SYMBOL)) {
+    if (unlikely(name.tag() != JS_TAG_SYMBOL)) {
         JS_ThrowTypeErrorNotASymbol(ctx);
         goto fail;
     }
@@ -612,7 +612,7 @@ static int JS_AddBrand(JSContext *ctx, JSValueConst obj, JSValueConst home_obj)
     JSValue brand;
     JSAtom brand_atom;
 
-    if (unlikely(JS_VALUE_GET_TAG(home_obj) != JS_TAG_OBJECT)) {
+    if (unlikely(home_obj.tag() != JS_TAG_OBJECT)) {
         JS_ThrowTypeErrorNotAnObject(ctx);
         return -1;
     }
@@ -668,7 +668,7 @@ static int JS_CheckBrand(JSContext *ctx, JSValueConst obj, JSValueConst func)
     JSValueConst brand;
 
     /* get the home object of 'func' */
-    if (unlikely(JS_VALUE_GET_TAG(func) != JS_TAG_OBJECT))
+    if (unlikely(func.tag() != JS_TAG_OBJECT))
         goto not_obj;
     p1 = JS_VALUE_GET_OBJ(func);
     if (!js_class_has_bytecode(p1->class_id))
@@ -683,11 +683,11 @@ static int JS_CheckBrand(JSContext *ctx, JSValueConst obj, JSValueConst func)
     }
     brand = pr->u.value;
     /* safety check */
-    if (unlikely(JS_VALUE_GET_TAG(brand) != JS_TAG_SYMBOL))
+    if (unlikely(brand.tag() != JS_TAG_SYMBOL))
         goto not_obj;
 
     /* get the brand array of 'obj' */
-    if (unlikely(JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT)) {
+    if (unlikely(obj.tag() != JS_TAG_OBJECT)) {
     not_obj:
         JS_ThrowTypeErrorNotAnObject(ctx);
         return -1;
@@ -705,7 +705,7 @@ uint32_t js_string_obj_get_length(JSContext *ctx,
 
     /* This is a class exotic method: obj class_id is JS_CLASS_STRING */
     p = JS_VALUE_GET_OBJ(obj);
-    if (JS_VALUE_GET_TAG(p->u.object_data) == JS_TAG_STRING) {
+    if (p->u.object_data.tag() == JS_TAG_STRING) {
         JSString *p1 = JS_VALUE_GET_STRING(p->u.object_data);
         len = p1->len;
     }
@@ -949,7 +949,7 @@ int __exception JS_GetOwnPropertyNamesInternal(JSContext *ctx,
 int JS_GetOwnPropertyNames(JSContext *ctx, JSPropertyEnum **ptab,
                            uint32_t *plen, JSValueConst obj, int flags)
 {
-    if (JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT) {
+    if (obj.tag() != JS_TAG_OBJECT) {
         JS_ThrowTypeErrorNotAnObject(ctx);
         return -1;
     }
@@ -1048,7 +1048,7 @@ retry:
 int JS_GetOwnProperty(JSContext *ctx, JSPropertyDescriptor *desc,
                       JSValueConst obj, JSAtom prop)
 {
-    if (JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT) {
+    if (obj.tag() != JS_TAG_OBJECT) {
         JS_ThrowTypeErrorNotAnObject(ctx);
         return -1;
     }
@@ -1060,7 +1060,7 @@ int JS_IsExtensible(JSContext *ctx, JSValueConst obj)
 {
     JSObject *p;
 
-    if (unlikely(JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT))
+    if (unlikely(obj.tag() != JS_TAG_OBJECT))
         return FALSE;
     p = JS_VALUE_GET_OBJ(obj);
     if (unlikely(p->is_exotic)) {
@@ -1077,7 +1077,7 @@ int JS_PreventExtensions(JSContext *ctx, JSValueConst obj)
 {
     JSObject *p;
 
-    if (unlikely(JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT))
+    if (unlikely(obj.tag() != JS_TAG_OBJECT))
         return FALSE;
     p = JS_VALUE_GET_OBJ(obj);
     if (unlikely(p->is_exotic)) {
@@ -1109,7 +1109,7 @@ int JS_HasProperty(JSContext *ctx, JSValueConst obj, JSAtom prop)
     int ret;
     JSValue obj1;
 
-    if (unlikely(JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT))
+    if (unlikely(obj.tag() != JS_TAG_OBJECT))
         return FALSE;
     p = JS_VALUE_GET_OBJ(obj);
     for(;;) {
@@ -1148,7 +1148,7 @@ int JS_HasProperty(JSContext *ctx, JSValueConst obj, JSAtom prop)
 /* val must be a symbol. Warning: the atom is not allocated. */
 static JSAtom js_symbol_to_atom(JSContext *ctx, JSValueConst val)
 {
-    JSAtomStruct *p = (JSAtomStruct *)JS_VALUE_GET_PTR(val);
+    JSAtomStruct *p = (JSAtomStruct *)val.as_ptr();
     return js_get_atom_index(ctx->rt, p);
 }
 
@@ -1157,11 +1157,11 @@ JSAtom JS_ValueToAtom(JSContext *ctx, JSValueConst val)
 {
     JSAtom atom;
     uint32_t tag;
-    tag = JS_VALUE_GET_TAG(val);
+    tag = val.tag();
     if (tag == JS_TAG_INT &&
-        (uint32_t)JS_VALUE_GET_INT(val) <= JS_ATOM_MAX_INT) {
+        (uint32_t)val.as_int() <= JS_ATOM_MAX_INT) {
         /* fast path for integer values */
-        atom = __JS_AtomFromUInt32(JS_VALUE_GET_INT(val));
+        atom = __JS_AtomFromUInt32(val.as_int());
     } else if (tag == JS_TAG_SYMBOL) {
         atom = JS_DupAtom(ctx, js_symbol_to_atom(ctx, val));
     } else {
@@ -1169,7 +1169,7 @@ JSAtom JS_ValueToAtom(JSContext *ctx, JSValueConst val)
         str = JS_ToPropertyKey(ctx, val);
         if (JS_IsException(str))
             return JS_ATOM_NULL;
-        if (JS_VALUE_GET_TAG(str) == JS_TAG_SYMBOL) {
+        if (str.tag() == JS_TAG_SYMBOL) {
             atom = JS_DupAtom(ctx, js_symbol_to_atom(ctx, str));
             JS_FreeValue(ctx, str);
         } else {
@@ -1185,13 +1185,13 @@ JSValue JS_GetPropertyValue(JSContext *ctx, JSValueConst this_obj,
     JSAtom atom;
     JSValue ret;
 
-    if (likely(JS_VALUE_GET_TAG(this_obj) == JS_TAG_OBJECT &&
-               JS_VALUE_GET_TAG(prop) == JS_TAG_INT)) {
+    if (likely(this_obj.tag() == JS_TAG_OBJECT &&
+               prop.tag() == JS_TAG_INT)) {
         JSObject *p;
         uint32_t idx;
         /* fast path for array access */
         p = JS_VALUE_GET_OBJ(this_obj);
-        idx = JS_VALUE_GET_INT(prop);
+        idx = prop.as_int();
         switch(p->class_id) {
         case JS_CLASS_ARRAY:
         case JS_CLASS_ARGUMENTS:
@@ -1779,8 +1779,8 @@ static inline int add_fast_array_element(JSContext *ctx, JSObject *p,
     new_len = p->u.array.count + 1;
     /* update the length if necessary. We assume that if the length is
        not an integer, then if it >= 2^31.  */
-    if (likely(JS_VALUE_GET_TAG(p->prop[0].u.value) == JS_TAG_INT)) {
-        array_len = JS_VALUE_GET_INT(p->prop[0].u.value);
+    if (likely(p->prop[0].u.value.tag() == JS_TAG_INT)) {
+        array_len = p->prop[0].u.value.as_int();
         if (new_len > array_len) {
             if (unlikely(!(get_shape_prop(p->shape)->flags & JS_PROP_WRITABLE))) {
                 JS_FreeValue(ctx, val);
@@ -1913,9 +1913,9 @@ int JS_SetPropertyInternal(JSContext *ctx, JSValueConst obj,
 #if 0
     printf("JS_SetPropertyInternal: "); print_atom(ctx, prop); printf("\n");
 #endif
-    tag = JS_VALUE_GET_TAG(this_obj);
+    tag = this_obj.tag();
     if (unlikely(tag != JS_TAG_OBJECT)) {
-        if (JS_VALUE_GET_TAG(obj) == JS_TAG_OBJECT) {
+        if (obj.tag() == JS_TAG_OBJECT) {
             p = NULL;
             p1 = JS_VALUE_GET_OBJ(obj);
             goto prototype_lookup;
@@ -2200,8 +2200,8 @@ int JS_SetPropertyInternal(JSContext *ctx, JSValueConst obj,
 int JS_SetPropertyValue(JSContext *ctx, JSValueConst this_obj,
                                JSValue prop, JSValue val, int flags)
 {
-    if (likely(JS_VALUE_GET_TAG(this_obj) == JS_TAG_OBJECT &&
-               JS_VALUE_GET_TAG(prop) == JS_TAG_INT)) {
+    if (likely(this_obj.tag() == JS_TAG_OBJECT &&
+               prop.tag() == JS_TAG_INT)) {
         JSObject *p;
         uint32_t idx;
         double d;
@@ -2209,7 +2209,7 @@ int JS_SetPropertyValue(JSContext *ctx, JSValueConst this_obj,
 
         /* fast path for array access */
         p = JS_VALUE_GET_OBJ(this_obj);
-        idx = JS_VALUE_GET_INT(prop);
+        idx = prop.as_int();
         switch(p->class_id) {
         case JS_CLASS_ARRAY:
             if (unlikely(idx >= (uint32_t)p->u.array.count)) {
@@ -2644,7 +2644,7 @@ int JS_DefineProperty(JSContext *ctx, JSValueConst this_obj,
     JSProperty *pr;
     int mask, res;
 
-    if (JS_VALUE_GET_TAG(this_obj) != JS_TAG_OBJECT) {
+    if (this_obj.tag() != JS_TAG_OBJECT) {
         JS_ThrowTypeErrorNotAnObject(ctx);
         return -1;
     }
@@ -2966,7 +2966,7 @@ static int JS_DefineAutoInitProperty(JSContext *ctx, JSValueConst this_obj,
     JSProperty *pr;
     JSPropertyAutoInit *init;
     
-    if (JS_VALUE_GET_TAG(this_obj) != JS_TAG_OBJECT)
+    if (this_obj.tag() != JS_TAG_OBJECT)
         return FALSE;
 
     p = JS_VALUE_GET_OBJ(this_obj);
@@ -3098,7 +3098,7 @@ static BOOL js_object_has_name(JSContext *ctx, JSValueConst obj)
     if ((prs->flags & JS_PROP_TMASK) != JS_PROP_NORMAL)
         return TRUE;
     val = pr->u.value;
-    if (JS_VALUE_GET_TAG(val) != JS_TAG_STRING)
+    if (val.tag() != JS_TAG_STRING)
         return TRUE;
     p = JS_VALUE_GET_STRING(val);
     return (p->len != 0);
@@ -3289,7 +3289,7 @@ int JS_DeletePropertyInt64(JSContext *ctx, JSValueConst obj, int64_t idx, int fl
 BOOL JS_IsFunction(JSContext *ctx, JSValueConst val)
 {
     JSObject *p;
-    if (JS_VALUE_GET_TAG(val) != JS_TAG_OBJECT)
+    if (val.tag() != JS_TAG_OBJECT)
         return FALSE;
     p = JS_VALUE_GET_OBJ(val);
     switch(p->class_id) {
@@ -3305,7 +3305,7 @@ BOOL JS_IsFunction(JSContext *ctx, JSValueConst val)
 BOOL JS_IsCFunction(JSContext *ctx, JSValueConst val, JSCFunction *func, int magic)
 {
     JSObject *p;
-    if (JS_VALUE_GET_TAG(val) != JS_TAG_OBJECT)
+    if (val.tag() != JS_TAG_OBJECT)
         return FALSE;
     p = JS_VALUE_GET_OBJ(val);
     if (p->class_id == JS_CLASS_C_FUNCTION)
@@ -3317,7 +3317,7 @@ BOOL JS_IsCFunction(JSContext *ctx, JSValueConst val, JSCFunction *func, int mag
 BOOL JS_IsConstructor(JSContext *ctx, JSValueConst val)
 {
     JSObject *p;
-    if (JS_VALUE_GET_TAG(val) != JS_TAG_OBJECT)
+    if (val.tag() != JS_TAG_OBJECT)
         return FALSE;
     p = JS_VALUE_GET_OBJ(val);
     return p->is_constructor;
@@ -3326,7 +3326,7 @@ BOOL JS_IsConstructor(JSContext *ctx, JSValueConst val)
 BOOL JS_SetConstructorBit(JSContext *ctx, JSValueConst func_obj, BOOL val)
 {
     JSObject *p;
-    if (JS_VALUE_GET_TAG(func_obj) != JS_TAG_OBJECT)
+    if (func_obj.tag() != JS_TAG_OBJECT)
         return FALSE;
     p = JS_VALUE_GET_OBJ(func_obj);
     p->is_constructor = val;
@@ -3336,7 +3336,7 @@ BOOL JS_SetConstructorBit(JSContext *ctx, JSValueConst func_obj, BOOL val)
 BOOL JS_IsError(JSContext *ctx, JSValueConst val)
 {
     JSObject *p;
-    if (JS_VALUE_GET_TAG(val) != JS_TAG_OBJECT)
+    if (val.tag() != JS_TAG_OBJECT)
         return FALSE;
     p = JS_VALUE_GET_OBJ(val);
     return (p->class_id == JS_CLASS_ERROR);
@@ -3351,7 +3351,7 @@ void JS_SetUncatchableException(JSContext *ctx, BOOL flag)
 void JS_SetOpaque(JSValue obj, void *opaque)
 {
    JSObject *p;
-    if (JS_VALUE_GET_TAG(obj) == JS_TAG_OBJECT) {
+    if (obj.tag() == JS_TAG_OBJECT) {
         p = JS_VALUE_GET_OBJ(obj);
         p->u.opaque = opaque;
     }
@@ -3361,7 +3361,7 @@ void JS_SetOpaque(JSValue obj, void *opaque)
 void *JS_GetOpaque(JSValueConst obj, JSClassID class_id)
 {
     JSObject *p;
-    if (JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT)
+    if (obj.tag() != JS_TAG_OBJECT)
         return NULL;
     p = JS_VALUE_GET_OBJ(obj);
     if (p->class_id != class_id)
@@ -3381,7 +3381,7 @@ void *JS_GetOpaque2(JSContext *ctx, JSValueConst obj, JSClassID class_id)
 void *JS_GetAnyOpaque(JSValueConst obj, JSClassID *class_id)
 {
     JSObject *p;
-    if (JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT) {
+    if (obj.tag() != JS_TAG_OBJECT) {
         *class_id = 0;
         return NULL;
     }
@@ -3397,7 +3397,7 @@ JSValue JS_ToPrimitiveFree(JSContext *ctx, JSValue val, int hint)
 
     JSAtom method_name;
     JSValue method, ret;
-    if (JS_VALUE_GET_TAG(val) != JS_TAG_OBJECT)
+    if (val.tag() != JS_TAG_OBJECT)
         return val;
     force_ordinary = hint & JS_HINT_FORCE_ORDINARY;
     hint &= ~JS_HINT_FORCE_ORDINARY;
@@ -3428,7 +3428,7 @@ JSValue JS_ToPrimitiveFree(JSContext *ctx, JSValue val, int hint)
             if (JS_IsException(ret))
                 goto exception;
             JS_FreeValue(ctx, val);
-            if (JS_VALUE_GET_TAG(ret) != JS_TAG_OBJECT)
+            if (ret.tag() != JS_TAG_OBJECT)
                 return ret;
             JS_FreeValue(ctx, ret);
             return JS_ThrowTypeError(ctx, "toPrimitive");
@@ -3449,7 +3449,7 @@ JSValue JS_ToPrimitiveFree(JSContext *ctx, JSValue val, int hint)
             ret = JS_CallFree(ctx, method, val, 0, NULL);
             if (JS_IsException(ret))
                 goto exception;
-            if (JS_VALUE_GET_TAG(ret) != JS_TAG_OBJECT) {
+            if (ret.tag() != JS_TAG_OBJECT) {
                 JS_FreeValue(ctx, val);
                 return ret;
             }
@@ -3472,7 +3472,7 @@ JSValue JS_ToPrimitive(JSContext *ctx, JSValueConst val, int hint)
 void JS_SetIsHTMLDDA(JSContext *ctx, JSValueConst obj)
 {
     JSObject *p;
-    if (JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT)
+    if (obj.tag() != JS_TAG_OBJECT)
         return;
     p = JS_VALUE_GET_OBJ(obj);
     p->is_HTMLDDA = TRUE;
@@ -3481,7 +3481,7 @@ void JS_SetIsHTMLDDA(JSContext *ctx, JSValueConst obj)
 static inline BOOL JS_IsHTMLDDA(JSContext *ctx, JSValueConst obj)
 {
     JSObject *p;
-    if (JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT)
+    if (obj.tag() != JS_TAG_OBJECT)
         return FALSE;
     p = JS_VALUE_GET_OBJ(obj);
     return p->is_HTMLDDA;
@@ -3489,14 +3489,14 @@ static inline BOOL JS_IsHTMLDDA(JSContext *ctx, JSValueConst obj)
 
 int JS_ToBoolFree(JSContext *ctx, JSValue val)
 {
-    uint32_t tag = JS_VALUE_GET_TAG(val);
+    uint32_t tag = val.tag();
     switch((int)(tag)) {
     case JS_TAG_INT:
-        return JS_VALUE_GET_INT(val) != 0;
+        return val.as_int() != 0;
     case JS_TAG_BOOL:
     case JS_TAG_NULL:
     case JS_TAG_UNDEFINED:
-        return JS_VALUE_GET_INT(val);
+        return val.as_int();
     case JS_TAG_EXCEPTION:
         return -1;
     case JS_TAG_STRING:
@@ -3512,10 +3512,10 @@ int JS_ToBoolFree(JSContext *ctx, JSValue val)
             return ret;
         }
     case JS_TAG_SHORT_BIG_INT:
-        return JS_VALUE_GET_SHORT_BIG_INT(val) != 0;
+        return val.as_short_big_int() != 0;
     case JS_TAG_BIG_INT:
         {
-            JSBigInt *p = (JSBigInt *)JS_VALUE_GET_PTR(val);
+            JSBigInt *p = (JSBigInt *)val.as_ptr();
             BOOL ret;
             int i;
             
@@ -3543,7 +3543,7 @@ int JS_ToBoolFree(JSContext *ctx, JSValue val)
         break;
     default:
         if (JS_TAG_IS_FLOAT64(tag)) {
-            double d = JS_VALUE_GET_FLOAT64(val);
+            double d = val.as_float64();
             return !isnan(d) && d != 0;
         } else {
             JS_FreeValue(ctx, val);

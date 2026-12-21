@@ -55,12 +55,12 @@ static void remove_gc_object(JSGCObjectHeader *h)
 
 void JS_MarkValue(JSRuntime *rt, JSValueConst val, JS_MarkFunc *mark_func)
 {
-    if (JS_VALUE_HAS_REF_COUNT(val)) {
-        switch(JS_VALUE_GET_TAG(val)) {
+    if (val.has_ref_count()) {
+        switch(val.tag()) {
         case JS_TAG_OBJECT:
         case JS_TAG_FUNCTION_BYTECODE:
         case JS_TAG_MODULE:
-            mark_func(rt, (JSGCObjectHeader *)JS_VALUE_GET_PTR(val));
+            mark_func(rt, (JSGCObjectHeader *)val.as_ptr());
             break;
         default:
             break;

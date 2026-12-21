@@ -274,9 +274,9 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
 
     if (js_poll_interrupts(caller_ctx))
         return JS_EXCEPTION;
-    if (unlikely(JS_VALUE_GET_TAG(func_obj) != JS_TAG_OBJECT)) {
+    if (unlikely(func_obj.tag() != JS_TAG_OBJECT)) {
         if (flags & JS_CALL_FLAG_GENERATOR) {
-            JSAsyncFunctionState *s = (JSAsyncFunctionState *)JS_VALUE_GET_PTR(func_obj);
+            JSAsyncFunctionState *s = (JSAsyncFunctionState *)func_obj.as_ptr();
             /* func_obj get contains a pointer to JSFuncAsyncState */
             /* the stack frame is already allocated */
             sf = &s->frame;
@@ -426,7 +426,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             {
                 JSValue val;
                 if (!(b->js_mode & JS_MODE_STRICT)) {
-                    uint32_t tag = JS_VALUE_GET_TAG(this_obj);
+                    uint32_t tag = this_obj.tag();
                     if (likely(tag == JS_TAG_OBJECT))
                         goto normal_this;
                     if (tag == JS_TAG_NULL || tag == JS_TAG_UNDEFINED) {
@@ -1339,8 +1339,8 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
 
                 op1 = sp[-1];
                 pc += 4;
-                if ((uint32_t)JS_VALUE_GET_TAG(op1) <= JS_TAG_UNDEFINED) {
-                    res = JS_VALUE_GET_INT(op1);
+                if ((uint32_t)op1.tag() <= JS_TAG_UNDEFINED) {
+                    res = op1.as_int();
                 } else {
                     res = JS_ToBoolFree(ctx, op1);
                 }
@@ -1360,8 +1360,8 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 op1 = sp[-1];
                 pc += 4;
                 /* quick and dirty test for JS_TAG_INT, JS_TAG_BOOL, JS_TAG_NULL and JS_TAG_UNDEFINED */
-                if ((uint32_t)JS_VALUE_GET_TAG(op1) <= JS_TAG_UNDEFINED) {
-                    res = JS_VALUE_GET_INT(op1);
+                if ((uint32_t)op1.tag() <= JS_TAG_UNDEFINED) {
+                    res = op1.as_int();
                 } else {
                     res = JS_ToBoolFree(ctx, op1);
                 }
@@ -1381,8 +1381,8 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
 
                 op1 = sp[-1];
                 pc += 1;
-                if ((uint32_t)JS_VALUE_GET_TAG(op1) <= JS_TAG_UNDEFINED) {
-                    res = JS_VALUE_GET_INT(op1);
+                if ((uint32_t)op1.tag() <= JS_TAG_UNDEFINED) {
+                    res = op1.as_int();
                 } else {
                     res = JS_ToBoolFree(ctx, op1);
                 }
@@ -1401,8 +1401,8 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
 
                 op1 = sp[-1];
                 pc += 1;
-                if ((uint32_t)JS_VALUE_GET_TAG(op1) <= JS_TAG_UNDEFINED) {
-                    res = JS_VALUE_GET_INT(op1);
+                if ((uint32_t)op1.tag() <= JS_TAG_UNDEFINED) {
+                    res = op1.as_int();
                 } else {
                     res = JS_ToBoolFree(ctx, op1);
                 }
@@ -1439,9 +1439,9 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1;
                 uint32_t pos;
                 op1 = sp[-1];
-                if (unlikely(JS_VALUE_GET_TAG(op1) != JS_TAG_INT))
+                if (unlikely(op1.tag() != JS_TAG_INT))
                     goto ret_fail;
-                pos = JS_VALUE_GET_INT(op1);
+                pos = op1.as_int();
                 if (unlikely(pos >= b->byte_code_len)) {
                 ret_fail:
                     JS_ThrowInternalError(ctx, "invalid ret value");
@@ -1525,7 +1525,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 /* catch_offset ... ret_val -> ret_eval */
                 ret_val = *--sp;
                 while (sp > stack_buf &&
-                       JS_VALUE_GET_TAG(sp[-1]) != JS_TAG_CATCH_OFFSET) {
+                       (sp[-1]).tag() != JS_TAG_CATCH_OFFSET) {
                     JS_FreeValue(ctx, *--sp);
                 }
                 if (unlikely(sp == stack_buf)) {
@@ -1709,8 +1709,8 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1;
 
                 op1 = sp[-1];
-                if ((uint32_t)JS_VALUE_GET_TAG(op1) <= JS_TAG_UNDEFINED) {
-                    res = JS_VALUE_GET_INT(op1) != 0;
+                if ((uint32_t)op1.tag() <= JS_TAG_UNDEFINED) {
+                    res = op1.as_int() != 0;
                 } else {
                     res = JS_ToBoolFree(ctx, op1);
                 }
@@ -1734,7 +1734,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 }                                                       \
                                                                         \
                 obj = sp[-1];                                           \
-                if (likely(JS_VALUE_GET_TAG(obj) == JS_TAG_OBJECT)) {   \
+                if (likely(obj.tag() == JS_TAG_OBJECT)) {   \
                     p = JS_VALUE_GET_OBJ(obj);                          \
                     for(;;) {                                           \
                         prs = find_own_property(&pr, p, atom);          \
@@ -1801,7 +1801,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 pc += 4;
 
                 obj = sp[-2];
-                if (likely(JS_VALUE_GET_TAG(obj) == JS_TAG_OBJECT)) {
+                if (likely(obj.tag() == JS_TAG_OBJECT)) {
                     p = JS_VALUE_GET_OBJ(obj);
                     prs = find_own_property(&pr, p, atom);
                     if (!prs)
@@ -2015,10 +2015,10 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                                                                         \
                 obj = sp[-2];                                           \
                 prop = sp[-1];                                          \
-                if (likely(JS_VALUE_GET_TAG(obj) == JS_TAG_OBJECT &&    \
-                           JS_VALUE_GET_TAG(prop) == JS_TAG_INT)) {     \
+                if (likely(obj.tag() == JS_TAG_OBJECT &&    \
+                           prop.tag() == JS_TAG_INT)) {     \
                     p = JS_VALUE_GET_OBJ(obj);                          \
-                    idx = JS_VALUE_GET_INT(prop);                       \
+                    idx = prop.as_int();                       \
                     if (unlikely(p->class_id != JS_CLASS_ARRAY))        \
                         goto name ## _slow_path;                        \
                     if (unlikely(idx >= p->u.array.count))              \
@@ -2059,10 +2059,10 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSObject *p;
                 uint32_t idx;
 
-                if (likely(JS_VALUE_GET_TAG(sp[-2]) == JS_TAG_OBJECT &&
-                           JS_VALUE_GET_TAG(sp[-1]) == JS_TAG_INT)) {
+                if (likely((sp[-2]).tag() == JS_TAG_OBJECT &&
+                           (sp[-1]).tag() == JS_TAG_INT)) {
                     p = JS_VALUE_GET_OBJ(sp[-2]);
-                    idx = JS_VALUE_GET_INT(sp[-1]);
+                    idx = (sp[-1]).as_int();
                     if (unlikely(p->class_id != JS_CLASS_ARRAY))
                         goto get_array_el3_slow_path;
                     if (unlikely(idx >= p->u.array.count))
@@ -2070,7 +2070,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     val = JS_DupValue(ctx, p->u.array.u.values[idx]);
                 } else {
                 get_array_el3_slow_path:
-                    switch (JS_VALUE_GET_TAG(sp[-1])) {
+                    switch ((sp[-1]).tag()) {
                     case JS_TAG_INT:
                     case JS_TAG_STRING:
                     case JS_TAG_SYMBOL:
@@ -2163,10 +2163,10 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSObject *p;
                 uint32_t idx;
 
-                if (likely(JS_VALUE_GET_TAG(sp[-3]) == JS_TAG_OBJECT &&
-                           JS_VALUE_GET_TAG(sp[-2]) == JS_TAG_INT)) {
+                if (likely((sp[-3]).tag() == JS_TAG_OBJECT &&
+                           (sp[-2]).tag() == JS_TAG_INT)) {
                     p = JS_VALUE_GET_OBJ(sp[-3]);
-                    idx = JS_VALUE_GET_INT(sp[-2]);
+                    idx = (sp[-2]).as_int();
                     if (unlikely(p->class_id != JS_CLASS_ARRAY))
                         goto put_array_el_slow_path;
                     if (unlikely(idx >= (uint32_t)p->u.array.count)) {
@@ -2176,13 +2176,13 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                                      !can_extend_fast_array(p))) {
                             goto put_array_el_slow_path;
                         }
-                        if (likely(JS_VALUE_GET_TAG(p->prop[0].u.value) != JS_TAG_INT))
+                        if (likely(p->prop[0].u.value.tag() != JS_TAG_INT))
                             goto put_array_el_slow_path;
                         /* cannot overflow otherwise the length would not be an integer */
                         new_len = idx + 1;
                         if (unlikely(new_len > p->u.array.u1.size))
                             goto put_array_el_slow_path;
-                        array_len = JS_VALUE_GET_INT(p->prop[0].u.value);
+                        array_len = p->prop[0].u.value.as_int();
                         if (new_len > array_len) {
                             if (unlikely(!(get_shape_prop(p->shape)->flags & JS_PROP_WRITABLE)))
                                 goto put_array_el_slow_path;
@@ -2251,7 +2251,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 int ret;
                 JSAtom atom;
                 sf->cur_pc = pc;
-                if (JS_VALUE_GET_TAG(sp[-3]) != JS_TAG_OBJECT) {
+                if ((sp[-3]).tag() != JS_TAG_OBJECT) {
                     JS_ThrowTypeErrorNotAnObject(ctx);
                     goto exception;
                 }
@@ -2312,29 +2312,29 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1, op2;
                 op1 = sp[-2];
                 op2 = sp[-1];
-                if (likely(JS_VALUE_IS_BOTH_INT(op1, op2))) {
+                if (likely(JSValue::both_int(op1, op2))) {
                     int64_t r;
-                    r = (int64_t)JS_VALUE_GET_INT(op1) + JS_VALUE_GET_INT(op2);
+                    r = (int64_t)op1.as_int() + op2.as_int();
                     if (unlikely((int)r != r)) {
                         sp[-2] = __JS_NewFloat64(ctx, (double)r);
                     } else {
                         sp[-2] = JS_NewInt32(ctx, r);
                     }
                     sp--;
-                } else if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op1)) ||
-                           JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op2))) {
+                } else if (JS_TAG_IS_FLOAT64(op1.tag()) ||
+                           JS_TAG_IS_FLOAT64(op2.tag())) {
                     double d1, d2;
-                    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op1))) {
-                        d1 = JS_VALUE_GET_FLOAT64(op1);
-                    } else if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {
-                        d1 = JS_VALUE_GET_INT(op1);
+                    if (JS_TAG_IS_FLOAT64(op1.tag())) {
+                        d1 = op1.as_float64();
+                    } else if (op1.tag() == JS_TAG_INT) {
+                        d1 = op1.as_int();
                     } else {
                         goto add_slow_case;
                     }
-                    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op2))) {
-                        d2 = JS_VALUE_GET_FLOAT64(op2);
-                    } else if (JS_VALUE_GET_TAG(op2) == JS_TAG_INT) {
-                        d2 = JS_VALUE_GET_INT(op2);
+                    if (JS_TAG_IS_FLOAT64(op2.tag())) {
+                        d2 = op2.as_float64();
+                    } else if (op2.tag() == JS_TAG_INT) {
+                        d2 = op2.as_int();
                     } else {
                         goto add_slow_case;
                     }
@@ -2364,21 +2364,21 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
 
                 op2 = sp[-1];
                 pv = &var_buf[idx];
-                if (likely(JS_VALUE_IS_BOTH_INT(*pv, op2))) {
+                if (likely(JSValue::both_int(*pv, op2))) {
                     int64_t r;
-                    r = (int64_t)JS_VALUE_GET_INT(*pv) + JS_VALUE_GET_INT(op2);
+                    r = (int64_t)(*pv).as_int() + op2.as_int();
                     if (unlikely((int)r != r)) {
                         *pv = __JS_NewFloat64(ctx, (double)r);
                     } else {
                         *pv = JS_NewInt32(ctx, r);
                     }
                     sp--;
-                } else if (JS_VALUE_IS_BOTH_FLOAT(*pv, op2)) {
-                    *pv = __JS_NewFloat64(ctx, JS_VALUE_GET_FLOAT64(*pv) +
-                                               JS_VALUE_GET_FLOAT64(op2));
+                } else if (JSValue::both_float(*pv, op2)) {
+                    *pv = __JS_NewFloat64(ctx, (*pv).as_float64() +
+                                               op2.as_float64());
                     sp--;
-                } else if (JS_VALUE_GET_TAG(*pv) == JS_TAG_STRING &&
-                           JS_VALUE_GET_TAG(op2) == JS_TAG_STRING) {
+                } else if ((*pv).tag() == JS_TAG_STRING &&
+                           op2.tag() == JS_TAG_STRING) {
                     sp--;
                     sf->cur_pc = pc;
                     if (JS_ConcatStringInPlace(ctx, JS_VALUE_GET_STRING(*pv), op2)) {
@@ -2408,29 +2408,29 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1, op2;
                 op1 = sp[-2];
                 op2 = sp[-1];
-                if (likely(JS_VALUE_IS_BOTH_INT(op1, op2))) {
+                if (likely(JSValue::both_int(op1, op2))) {
                     int64_t r;
-                    r = (int64_t)JS_VALUE_GET_INT(op1) - JS_VALUE_GET_INT(op2);
+                    r = (int64_t)op1.as_int() - op2.as_int();
                     if (unlikely((int)r != r)) {
                         sp[-2] = __JS_NewFloat64(ctx, (double)r);
                     } else {
                         sp[-2] = JS_NewInt32(ctx, r);
                     }
                     sp--;
-                } else if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op1)) ||
-                           JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op2))) {
+                } else if (JS_TAG_IS_FLOAT64(op1.tag()) ||
+                           JS_TAG_IS_FLOAT64(op2.tag())) {
                     double d1, d2;
-                    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op1))) {
-                        d1 = JS_VALUE_GET_FLOAT64(op1);
-                    } else if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {
-                        d1 = JS_VALUE_GET_INT(op1);
+                    if (JS_TAG_IS_FLOAT64(op1.tag())) {
+                        d1 = op1.as_float64();
+                    } else if (op1.tag() == JS_TAG_INT) {
+                        d1 = op1.as_int();
                     } else {
                         goto binary_arith_slow;
                     }
-                    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op2))) {
-                        d2 = JS_VALUE_GET_FLOAT64(op2);
-                    } else if (JS_VALUE_GET_TAG(op2) == JS_TAG_INT) {
-                        d2 = JS_VALUE_GET_INT(op2);
+                    if (JS_TAG_IS_FLOAT64(op2.tag())) {
+                        d2 = op2.as_float64();
+                    } else if (op2.tag() == JS_TAG_INT) {
+                        d2 = op2.as_int();
                     } else {
                         goto binary_arith_slow;
                     }
@@ -2447,11 +2447,11 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 double d;
                 op1 = sp[-2];
                 op2 = sp[-1];
-                if (likely(JS_VALUE_IS_BOTH_INT(op1, op2))) {
+                if (likely(JSValue::both_int(op1, op2))) {
                     int32_t v1, v2;
                     int64_t r;
-                    v1 = JS_VALUE_GET_INT(op1);
-                    v2 = JS_VALUE_GET_INT(op2);
+                    v1 = op1.as_int();
+                    v2 = op2.as_int();
                     r = (int64_t)v1 * v2;
                     if (unlikely((int)r != r)) {
                         d = (double)r;
@@ -2464,20 +2464,20 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     }
                     sp[-2] = JS_NewInt32(ctx, r);
                     sp--;
-                } else if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op1)) ||
-                           JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op2))) {
+                } else if (JS_TAG_IS_FLOAT64(op1.tag()) ||
+                           JS_TAG_IS_FLOAT64(op2.tag())) {
                     double d1, d2;
-                    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op1))) {
-                        d1 = JS_VALUE_GET_FLOAT64(op1);
-                    } else if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {
-                        d1 = JS_VALUE_GET_INT(op1);
+                    if (JS_TAG_IS_FLOAT64(op1.tag())) {
+                        d1 = op1.as_float64();
+                    } else if (op1.tag() == JS_TAG_INT) {
+                        d1 = op1.as_int();
                     } else {
                         goto binary_arith_slow;
                     }
-                    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op2))) {
-                        d2 = JS_VALUE_GET_FLOAT64(op2);
-                    } else if (JS_VALUE_GET_TAG(op2) == JS_TAG_INT) {
-                        d2 = JS_VALUE_GET_INT(op2);
+                    if (JS_TAG_IS_FLOAT64(op2.tag())) {
+                        d2 = op2.as_float64();
+                    } else if (op2.tag() == JS_TAG_INT) {
+                        d2 = op2.as_int();
                     } else {
                         goto binary_arith_slow;
                     }
@@ -2495,10 +2495,10 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1, op2;
                 op1 = sp[-2];
                 op2 = sp[-1];
-                if (likely(JS_VALUE_IS_BOTH_INT(op1, op2))) {
+                if (likely(JSValue::both_int(op1, op2))) {
                     int v1, v2;
-                    v1 = JS_VALUE_GET_INT(op1);
-                    v2 = JS_VALUE_GET_INT(op2);
+                    v1 = op1.as_int();
+                    v2 = op2.as_int();
                     sp[-2] = JS_NewFloat64(ctx, (double)v1 / (double)v2);
                     sp--;
                 } else {
@@ -2511,10 +2511,10 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1, op2;
                 op1 = sp[-2];
                 op2 = sp[-1];
-                if (likely(JS_VALUE_IS_BOTH_INT(op1, op2))) {
+                if (likely(JSValue::both_int(op1, op2))) {
                     int v1, v2, r;
-                    v1 = JS_VALUE_GET_INT(op1);
-                    v2 = JS_VALUE_GET_INT(op2);
+                    v1 = op1.as_int();
+                    v2 = op2.as_int();
                     /* We must avoid v2 = 0, v1 = INT32_MIN and v2 =
                        -1 and the cases where the result is -0. */
                     if (unlikely(v1 < 0 || v2 <= 0))
@@ -2540,10 +2540,10 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1;
                 uint32_t tag;
                 op1 = sp[-1];
-                tag = JS_VALUE_GET_TAG(op1);
+                tag = op1.tag();
                 if (tag == JS_TAG_INT || JS_TAG_IS_FLOAT64(tag)) {
                 } else if (tag == JS_TAG_NULL || tag == JS_TAG_BOOL) {
-                    sp[-1] = JS_NewInt32(ctx, JS_VALUE_GET_INT(op1));
+                    sp[-1] = JS_NewInt32(ctx, op1.as_int());
                 } else {
                     sf->cur_pc = pc;
                     if (js_unary_arith_slow(ctx, sp, (OPCodeEnum)opcode))
@@ -2558,11 +2558,11 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 int val;
                 double d;
                 op1 = sp[-1];
-                tag = JS_VALUE_GET_TAG(op1);
+                tag = op1.tag();
                 if (tag == JS_TAG_INT ||
                     tag == JS_TAG_BOOL ||
                     tag == JS_TAG_NULL) {
-                    val = JS_VALUE_GET_INT(op1);
+                    val = op1.as_int();
                     /* Note: -0 cannot be expressed as integer */
                     if (unlikely(val == 0)) {
                         d = -0.0;
@@ -2574,7 +2574,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     }
                     sp[-1] = JS_NewInt32(ctx, -val);
                 } else if (JS_TAG_IS_FLOAT64(tag)) {
-                    d = -JS_VALUE_GET_FLOAT64(op1);
+                    d = -op1.as_float64();
                 neg_fp_res:
                     sp[-1] = __JS_NewFloat64(ctx, d);
                 } else {
@@ -2589,8 +2589,8 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1;
                 int val;
                 op1 = sp[-1];
-                if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {
-                    val = JS_VALUE_GET_INT(op1);
+                if (op1.tag() == JS_TAG_INT) {
+                    val = op1.as_int();
                     if (unlikely(val == INT32_MAX))
                         goto inc_slow;
                     sp[-1] = JS_NewInt32(ctx, val + 1);
@@ -2607,8 +2607,8 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1;
                 int val;
                 op1 = sp[-1];
-                if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {
-                    val = JS_VALUE_GET_INT(op1);
+                if (op1.tag() == JS_TAG_INT) {
+                    val = op1.as_int();
                     if (unlikely(val == INT32_MIN))
                         goto dec_slow;
                     sp[-1] = JS_NewInt32(ctx, val - 1);
@@ -2625,8 +2625,8 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1;
                 int val;
                 op1 = sp[-1];
-                if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {
-                    val = JS_VALUE_GET_INT(op1);
+                if (op1.tag() == JS_TAG_INT) {
+                    val = op1.as_int();
                     if (unlikely(val == INT32_MAX))
                         goto post_inc_slow;
                     sp[0] = JS_NewInt32(ctx, val + 1);
@@ -2644,8 +2644,8 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1;
                 int val;
                 op1 = sp[-1];
-                if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {
-                    val = JS_VALUE_GET_INT(op1);
+                if (op1.tag() == JS_TAG_INT) {
+                    val = op1.as_int();
                     if (unlikely(val == INT32_MIN))
                         goto post_dec_slow;
                     sp[0] = JS_NewInt32(ctx, val - 1);
@@ -2667,8 +2667,8 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 pc += 1;
 
                 op1 = var_buf[idx];
-                if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {
-                    val = JS_VALUE_GET_INT(op1);
+                if (op1.tag() == JS_TAG_INT) {
+                    val = op1.as_int();
                     if (unlikely(val == INT32_MAX))
                         goto inc_loc_slow;
                     var_buf[idx] = JS_NewInt32(ctx, val + 1);
@@ -2693,8 +2693,8 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 pc += 1;
 
                 op1 = var_buf[idx];
-                if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {
-                    val = JS_VALUE_GET_INT(op1);
+                if (op1.tag() == JS_TAG_INT) {
+                    val = op1.as_int();
                     if (unlikely(val == INT32_MIN))
                         goto dec_loc_slow;
                     var_buf[idx] = JS_NewInt32(ctx, val - 1);
@@ -2714,8 +2714,8 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             {
                 JSValue op1;
                 op1 = sp[-1];
-                if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {
-                    sp[-1] = JS_NewInt32(ctx, ~JS_VALUE_GET_INT(op1));
+                if (op1.tag() == JS_TAG_INT) {
+                    sp[-1] = JS_NewInt32(ctx, ~op1.as_int());
                 } else {
                     sf->cur_pc = pc;
                     if (js_not_slow(ctx, sp))
@@ -2729,10 +2729,10 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1, op2;
                 op1 = sp[-2];
                 op2 = sp[-1];
-                if (likely(JS_VALUE_IS_BOTH_INT(op1, op2))) {
+                if (likely(JSValue::both_int(op1, op2))) {
                     uint32_t v1, v2;
-                    v1 = JS_VALUE_GET_INT(op1);
-                    v2 = JS_VALUE_GET_INT(op2);
+                    v1 = op1.as_int();
+                    v2 = op2.as_int();
                     v2 &= 0x1f;
                     sp[-2] = JS_NewInt32(ctx, v1 << v2);
                     sp--;
@@ -2749,12 +2749,12 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1, op2;
                 op1 = sp[-2];
                 op2 = sp[-1];
-                if (likely(JS_VALUE_IS_BOTH_INT(op1, op2))) {
+                if (likely(JSValue::both_int(op1, op2))) {
                     uint32_t v2;
-                    v2 = JS_VALUE_GET_INT(op2);
+                    v2 = op2.as_int();
                     v2 &= 0x1f;
                     sp[-2] = JS_NewUint32(ctx,
-                                          (uint32_t)JS_VALUE_GET_INT(op1) >>
+                                          (uint32_t)op1.as_int() >>
                                           v2);
                     sp--;
                 } else {
@@ -2770,12 +2770,12 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1, op2;
                 op1 = sp[-2];
                 op2 = sp[-1];
-                if (likely(JS_VALUE_IS_BOTH_INT(op1, op2))) {
+                if (likely(JSValue::both_int(op1, op2))) {
                     uint32_t v2;
-                    v2 = JS_VALUE_GET_INT(op2);
+                    v2 = op2.as_int();
                     v2 &= 0x1f;
                     sp[-2] = JS_NewInt32(ctx,
-                                          (int)JS_VALUE_GET_INT(op1) >> v2);
+                                          (int)op1.as_int() >> v2);
                     sp--;
                 } else {
                     sf->cur_pc = pc;
@@ -2790,10 +2790,10 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1, op2;
                 op1 = sp[-2];
                 op2 = sp[-1];
-                if (likely(JS_VALUE_IS_BOTH_INT(op1, op2))) {
+                if (likely(JSValue::both_int(op1, op2))) {
                     sp[-2] = JS_NewInt32(ctx,
-                                         JS_VALUE_GET_INT(op1) &
-                                         JS_VALUE_GET_INT(op2));
+                                         op1.as_int() &
+                                         op2.as_int());
                     sp--;
                 } else {
                     sf->cur_pc = pc;
@@ -2808,10 +2808,10 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1, op2;
                 op1 = sp[-2];
                 op2 = sp[-1];
-                if (likely(JS_VALUE_IS_BOTH_INT(op1, op2))) {
+                if (likely(JSValue::both_int(op1, op2))) {
                     sp[-2] = JS_NewInt32(ctx,
-                                         JS_VALUE_GET_INT(op1) |
-                                         JS_VALUE_GET_INT(op2));
+                                         op1.as_int() |
+                                         op2.as_int());
                     sp--;
                 } else {
                     sf->cur_pc = pc;
@@ -2826,10 +2826,10 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1, op2;
                 op1 = sp[-2];
                 op2 = sp[-1];
-                if (likely(JS_VALUE_IS_BOTH_INT(op1, op2))) {
+                if (likely(JSValue::both_int(op1, op2))) {
                     sp[-2] = JS_NewInt32(ctx,
-                                         JS_VALUE_GET_INT(op1) ^
-                                         JS_VALUE_GET_INT(op2));
+                                         op1.as_int() ^
+                                         op2.as_int());
                     sp--;
                 } else {
                     sf->cur_pc = pc;
@@ -2847,23 +2847,23 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1, op2;                                       \
                 op1 = sp[-2];                                           \
                 op2 = sp[-1];                                           \
-                if (likely(JS_VALUE_IS_BOTH_INT(op1, op2))) {           \
-                    sp[-2] = JS_NewBool(ctx, JS_VALUE_GET_INT(op1) binary_op JS_VALUE_GET_INT(op2)); \
+                if (likely(JSValue::both_int(op1, op2))) {           \
+                    sp[-2] = JS_NewBool(ctx, op1.as_int() binary_op op2.as_int()); \
                     sp--;                                               \
-                } else if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op1)) ||  \
-                           JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op2))) {  \
+                } else if (JS_TAG_IS_FLOAT64(op1.tag()) ||  \
+                           JS_TAG_IS_FLOAT64(op2.tag())) {  \
                     double d1, d2;                                      \
-                    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op1))) {     \
-                        d1 = JS_VALUE_GET_FLOAT64(op1);                 \
-                    } else if (JS_VALUE_GET_TAG(op1) == JS_TAG_INT) {   \
-                        d1 = JS_VALUE_GET_INT(op1);                     \
+                    if (JS_TAG_IS_FLOAT64(op1.tag())) {     \
+                        d1 = op1.as_float64();                 \
+                    } else if (op1.tag() == JS_TAG_INT) {   \
+                        d1 = op1.as_int();                     \
                     } else {                                            \
                         goto opcode ## _slow_case;                      \
                     }                                                   \
-                    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op2))) {     \
-                        d2 = JS_VALUE_GET_FLOAT64(op2);                 \
-                    } else if (JS_VALUE_GET_TAG(op2) == JS_TAG_INT) {   \
-                        d2 = JS_VALUE_GET_INT(op2);                     \
+                    if (JS_TAG_IS_FLOAT64(op2.tag())) {     \
+                        d2 = op2.as_float64();                 \
+                    } else if (op2.tag() == JS_TAG_INT) {   \
+                        d2 = op2.as_int();                     \
                     } else {                                            \
                         goto opcode ## _slow_case;                      \
                     }                                                   \
@@ -2892,21 +2892,21 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 uint32_t tag1, tag2;                                    \
                 op1 = sp[-2];                                           \
                 op2 = sp[-1];                                           \
-                tag1 = JS_VALUE_GET_TAG(op1);                           \
-                tag2 = JS_VALUE_GET_TAG(op2);                           \
+                tag1 = op1.tag();                           \
+                tag2 = op2.tag();                           \
                 if (likely(tag1 == JS_TAG_INT)) {                       \
                     if (tag2 == JS_TAG_INT) {                           \
-                        res = JS_VALUE_GET_INT(op1) == JS_VALUE_GET_INT(op2); \
+                        res = op1.as_int() == op2.as_int(); \
                     } else if (JS_TAG_IS_FLOAT64(tag2)) {               \
-                        res = (JS_VALUE_GET_INT(op1) == JS_VALUE_GET_FLOAT64(op2)); \
+                        res = (op1.as_int() == op2.as_float64()); \
                     } else {                                            \
                         goto slow_eq ## inv;                            \
                     }                                                   \
                 } else if (JS_TAG_IS_FLOAT64(tag1)) {                   \
                     if (tag2 == JS_TAG_INT) {                           \
-                        res = JS_VALUE_GET_FLOAT64(op1) == JS_VALUE_GET_INT(op2); \
+                        res = op1.as_float64() == op2.as_int(); \
                     } else if (JS_TAG_IS_FLOAT64(tag2)) {               \
-                        res = (JS_VALUE_GET_FLOAT64(op1) == JS_VALUE_GET_FLOAT64(op2)); \
+                        res = (op1.as_float64() == op2.as_float64()); \
                     } else {                                            \
                         goto slow_eq ## inv;                            \
                     }                                                   \
@@ -2962,22 +2962,22 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 uint32_t tag1, tag2;                                    \
                 op1 = sp[-2];                                           \
                 op2 = sp[-1];                                           \
-                tag1 = JS_VALUE_GET_TAG(op1);                           \
-                tag2 = JS_VALUE_GET_TAG(op2);                           \
+                tag1 = op1.tag();                           \
+                tag2 = op2.tag();                           \
                 if (likely(tag1 == JS_TAG_INT)) {                       \
                     if (tag2 == JS_TAG_INT) {                           \
-                        res = JS_VALUE_GET_INT(op1) == JS_VALUE_GET_INT(op2); \
+                        res = op1.as_int() == op2.as_int(); \
                     } else if (JS_TAG_IS_FLOAT64(tag2)) {               \
-                        res = (JS_VALUE_GET_INT(op1) == JS_VALUE_GET_FLOAT64(op2)); \
+                        res = (op1.as_int() == op2.as_float64()); \
                     } else {                                            \
                         JS_FreeValue(ctx, op2);                         \
                         res = FALSE;                                    \
                     }                                                   \
                 } else if (JS_TAG_IS_FLOAT64(tag1)) {                   \
                     if (tag2 == JS_TAG_INT) {                           \
-                        res = JS_VALUE_GET_FLOAT64(op1) == JS_VALUE_GET_INT(op2); \
+                        res = op1.as_float64() == op2.as_int(); \
                     } else if (JS_TAG_IS_FLOAT64(tag2)) {               \
-                        res = (JS_VALUE_GET_FLOAT64(op1) == JS_VALUE_GET_FLOAT64(op2)); \
+                        res = (op1.as_float64() == op2.as_float64()); \
                     } else {                                            \
                         JS_FreeValue(ctx, op2);                         \
                         res = FALSE;                                    \
@@ -3063,7 +3063,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             BREAK;
 
         CASE(OP_to_object):
-            if (JS_VALUE_GET_TAG(sp[-1]) != JS_TAG_OBJECT) {
+            if ((sp[-1]).tag() != JS_TAG_OBJECT) {
                 sf->cur_pc = pc;
                 ret_val = JS_ToObject(ctx, sp[-1]);
                 if (JS_IsException(ret_val))
@@ -3074,7 +3074,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             BREAK;
 
         CASE(OP_to_propkey):
-            switch (JS_VALUE_GET_TAG(sp[-1])) {
+            switch ((sp[-1]).tag()) {
             case JS_TAG_INT:
             case JS_TAG_STRING:
             case JS_TAG_SYMBOL:
@@ -3092,7 +3092,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
 
 #if 0
         CASE(OP_to_string):
-            if (JS_VALUE_GET_TAG(sp[-1]) != JS_TAG_STRING) {
+            if ((sp[-1]).tag() != JS_TAG_STRING) {
                 ret_val = JS_ToString(ctx, sp[-1]);
                 if (JS_IsException(ret_val))
                     goto exception;
@@ -3227,10 +3227,10 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
         CASE(OP_check_i32):
             {
                 JSValue v = sp[-1];
-                if (unlikely(JS_VALUE_GET_TAG(v) != JS_TAG_INT)) {
+                if (unlikely(v.tag() != JS_TAG_INT)) {
                     double d;
-                    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(v)) &&
-                        (d = JS_VALUE_GET_FLOAT64(v)) >= -2147483648.0 &&
+                    if (JS_TAG_IS_FLOAT64(v.tag()) &&
+                        (d = v.as_float64()) >= -2147483648.0 &&
                         d <= 2147483647.0 && d == (double)(int32_t)d) {
                         /* integral float64: store it with the int tag */
                         sp[-1] = JS_NewInt32(ctx, (int32_t)d);
@@ -3244,7 +3244,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             BREAK;
         CASE(OP_check_f64):
             {
-                int tag = JS_VALUE_GET_TAG(sp[-1]);
+                int tag = (sp[-1]).tag();
                 if (unlikely(tag != JS_TAG_INT && !JS_TAG_IS_FLOAT64(tag))) {
                     sf->cur_pc = pc;
                     JS_ThrowTypeError(ctx, "f64 expected");
@@ -3253,36 +3253,36 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             }
             BREAK;
         CASE(OP_add_i32):
-            sp[-2] = JS_NewInt32(ctx, (int32_t)((uint32_t)JS_VALUE_GET_INT(sp[-2]) +
-                                                (uint32_t)JS_VALUE_GET_INT(sp[-1])));
+            sp[-2] = JS_NewInt32(ctx, (int32_t)((uint32_t)(sp[-2]).as_int() +
+                                                (uint32_t)(sp[-1]).as_int()));
             sp--;
             BREAK;
         CASE(OP_sub_i32):
-            sp[-2] = JS_NewInt32(ctx, (int32_t)((uint32_t)JS_VALUE_GET_INT(sp[-2]) -
-                                                (uint32_t)JS_VALUE_GET_INT(sp[-1])));
+            sp[-2] = JS_NewInt32(ctx, (int32_t)((uint32_t)(sp[-2]).as_int() -
+                                                (uint32_t)(sp[-1]).as_int()));
             sp--;
             BREAK;
         CASE(OP_mul_i32):
-            sp[-2] = JS_NewInt32(ctx, (int32_t)((uint32_t)JS_VALUE_GET_INT(sp[-2]) *
-                                                (uint32_t)JS_VALUE_GET_INT(sp[-1])));
+            sp[-2] = JS_NewInt32(ctx, (int32_t)((uint32_t)(sp[-2]).as_int() *
+                                                (uint32_t)(sp[-1]).as_int()));
             sp--;
             BREAK;
         CASE(OP_is_undefined_or_null):
-            if (JS_VALUE_GET_TAG(sp[-1]) == JS_TAG_UNDEFINED ||
-                JS_VALUE_GET_TAG(sp[-1]) == JS_TAG_NULL) {
+            if ((sp[-1]).tag() == JS_TAG_UNDEFINED ||
+                (sp[-1]).tag() == JS_TAG_NULL) {
                 goto set_true;
             } else {
                 goto free_and_set_false;
             }
 #if SHORT_OPCODES
         CASE(OP_is_undefined):
-            if (JS_VALUE_GET_TAG(sp[-1]) == JS_TAG_UNDEFINED) {
+            if ((sp[-1]).tag() == JS_TAG_UNDEFINED) {
                 goto set_true;
             } else {
                 goto free_and_set_false;
             }
         CASE(OP_is_null):
-            if (JS_VALUE_GET_TAG(sp[-1]) == JS_TAG_NULL) {
+            if ((sp[-1]).tag() == JS_TAG_NULL) {
                 goto set_true;
             } else {
                 goto free_and_set_false;
@@ -3330,8 +3330,8 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
         while (sp > stack_buf) {
             JSValue val = *--sp;
             JS_FreeValue(ctx, val);
-            if (JS_VALUE_GET_TAG(val) == JS_TAG_CATCH_OFFSET) {
-                int pos = JS_VALUE_GET_INT(val);
+            if (val.tag() == JS_TAG_CATCH_OFFSET) {
+                int pos = val.as_int();
                 if (pos == 0) {
                     /* enumerator: close it with a throw */
                     JS_FreeValue(ctx, sp[-1]); /* drop the next method */
@@ -3397,7 +3397,7 @@ JSContext *JS_GetFunctionRealm(JSContext *ctx, JSValueConst func_obj)
     JSObject *p;
     JSContext *realm;
 
-    if (JS_VALUE_GET_TAG(func_obj) != JS_TAG_OBJECT)
+    if (func_obj.tag() != JS_TAG_OBJECT)
         return ctx;
     p = JS_VALUE_GET_OBJ(func_obj);
     switch(p->class_id) {
@@ -3477,7 +3477,7 @@ static JSValue JS_CallConstructorInternal(JSContext *ctx,
     if (js_poll_interrupts(ctx))
         return JS_EXCEPTION;
     flags |= JS_CALL_FLAG_CONSTRUCTOR;
-    if (unlikely(JS_VALUE_GET_TAG(func_obj) != JS_TAG_OBJECT))
+    if (unlikely(func_obj.tag() != JS_TAG_OBJECT))
         goto not_a_function;
     p = JS_VALUE_GET_OBJ(func_obj);
     if (unlikely(!p->is_constructor))
@@ -3503,7 +3503,7 @@ static JSValue JS_CallConstructorInternal(JSContext *ctx,
         if (JS_IsException(obj))
             return JS_EXCEPTION;
         ret = JS_CallInternal(ctx, func_obj, obj, new_target, argc, argv, flags);
-        if (JS_VALUE_GET_TAG(ret) == JS_TAG_OBJECT ||
+        if (ret.tag() == JS_TAG_OBJECT ||
             JS_IsException(ret)) {
             JS_FreeValue(ctx, obj);
             return ret;

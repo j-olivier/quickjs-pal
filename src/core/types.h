@@ -204,9 +204,9 @@ typedef struct JSString JSString;
 typedef struct JSString JSAtomStruct;
 typedef struct JSObject JSObject;
 
-#define JS_VALUE_GET_OBJ(v) ((JSObject *)JS_VALUE_GET_PTR(v))
-#define JS_VALUE_GET_STRING(v) ((JSString *)JS_VALUE_GET_PTR(v))
-#define JS_VALUE_GET_STRING_ROPE(v) ((JSStringRope *)JS_VALUE_GET_PTR(v))
+#define JS_VALUE_GET_OBJ(v) ((JSObject *)(v).as_ptr())
+#define JS_VALUE_GET_STRING(v) ((JSString *)(v).as_ptr())
+#define JS_VALUE_GET_STRING_ROPE(v) ((JSStringRope *)(v).as_ptr())
 
 typedef enum {
     JS_GC_PHASE_NONE,

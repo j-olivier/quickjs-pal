@@ -169,7 +169,7 @@ static const char *get_prop_string(JSContext *ctx, JSValueConst obj, JSAtom prop
     JSShapeProperty *prs;
     JSValueConst val;
 
-    if (JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT)
+    if (obj.tag() != JS_TAG_OBJECT)
         return NULL;
     p = JS_VALUE_GET_OBJ(obj);
     prs = find_own_property(&pr, p, prop);
@@ -187,7 +187,7 @@ static const char *get_prop_string(JSContext *ctx, JSValueConst obj, JSAtom prop
     if ((prs->flags & JS_PROP_TMASK) != JS_PROP_NORMAL)
         return NULL;
     val = pr->u.value;
-    if (JS_VALUE_GET_TAG(val) != JS_TAG_STRING)
+    if (val.tag() != JS_TAG_STRING)
         return NULL;
     return JS_ToCString(ctx, val);
 }
@@ -293,7 +293,7 @@ void build_backtrace(JSContext *ctx, JSValueConst error_val,
 static BOOL is_backtrace_needed(JSContext *ctx, JSValueConst obj)
 {
     JSObject *p;
-    if (JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT)
+    if (obj.tag() != JS_TAG_OBJECT)
         return FALSE;
     p = JS_VALUE_GET_OBJ(obj);
     if (p->class_id != JS_CLASS_ERROR)

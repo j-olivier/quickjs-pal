@@ -190,9 +190,9 @@ static int tp_const_type(TypePass *p, int idx)
     if (idx < 0 || idx >= fd->cpool_count)
         return JS_TYPE_NONE;
     v = fd->cpool[idx];
-    if (JS_VALUE_GET_TAG(v) == JS_TAG_INT)
+    if (v.tag() == JS_TAG_INT)
         return JS_TYPE_I32;
-    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(v)))
+    if (JS_TAG_IS_FLOAT64(v.tag()))
         return JS_TYPE_F64;
     return JS_TYPE_NONE;
 }

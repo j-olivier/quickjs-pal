@@ -13,7 +13,7 @@ int JS_IsArray(JSContext *ctx, JSValueConst val)
 {
     if (js_resolve_proxy(ctx, &val, TRUE))
         return -1;
-    if (JS_VALUE_GET_TAG(val) == JS_TAG_OBJECT) {
+    if (val.tag() == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(val);
         return p->class_id == JS_CLASS_ARRAY;
     } else {
@@ -90,7 +90,7 @@ static JSValue JS_StringToBigInt(JSContext *ctx, JSValue val)
 JSValue JS_StringToBigIntErr(JSContext *ctx, JSValue val)
 {
     val = JS_StringToBigInt(ctx, val);
-    if (JS_VALUE_IS_NAN(val))
+    if (val.is_nan())
         return JS_ThrowSyntaxError(ctx, "invalid bigint literal");
     return val;
 }
@@ -101,7 +101,7 @@ JSValue JS_ToBigIntFree(JSContext *ctx, JSValue val)
     uint32_t tag;
 
  redo:
-    tag = JS_VALUE_GET_NORM_TAG(val);
+    tag = val.norm_tag();
     switch((int)(tag)) {
     case JS_TAG_SHORT_BIG_INT:
     case JS_TAG_BIG_INT:
@@ -112,7 +112,7 @@ JSValue JS_ToBigIntFree(JSContext *ctx, JSValue val)
     case JS_TAG_FLOAT64:
         goto fail;
     case JS_TAG_BOOL:
-        val = __JS_NewShortBigInt(ctx, JS_VALUE_GET_INT(val));
+        val = __JS_NewShortBigInt(ctx, val.as_int());
         break;
     case JS_TAG_STRING:
     case JS_TAG_STRING_ROPE:
@@ -149,10 +149,10 @@ static int JS_ToBigInt64Free(JSContext *ctx, int64_t *pres, JSValue val)
         *pres = 0;
         return -1;
     }
-    if (JS_VALUE_GET_TAG(val) == JS_TAG_SHORT_BIG_INT) {
-        res = JS_VALUE_GET_SHORT_BIG_INT(val);
+    if (val.tag() == JS_TAG_SHORT_BIG_INT) {
+        res = val.as_short_big_int();
     } else {
-        JSBigInt *p = (JSBigInt *)JS_VALUE_GET_PTR(val);
+        JSBigInt *p = (JSBigInt *)val.as_ptr();
         res = p->tab[0];
 #if JS_LIMB_BITS == 32
         if (p->len >= 2) {
@@ -182,12 +182,12 @@ static int JS_ToBigInt128SatFree(JSContext *ctx, uint64_t *plow, uint64_t *phigh
         *phigh = 0;
         return -1;
     }
-    if (JS_VALUE_GET_TAG(val) == JS_TAG_SHORT_BIG_INT) {
-        r0 = JS_VALUE_GET_SHORT_BIG_INT(val);
+    if (val.tag() == JS_TAG_SHORT_BIG_INT) {
+        r0 = val.as_short_big_int();
         r1 = -((int64_t)r0 < 0);
         ret = 0;
     } else {
-        JSBigInt *p = (JSBigInt *)JS_VALUE_GET_PTR(val);
+        JSBigInt *p = (JSBigInt *)val.as_ptr();
         if (p->len > 128 / JS_LIMB_BITS) {
             /* overflow */
             int is_neg = js_bigint_sign(p);
@@ -285,17 +285,17 @@ static no_inline __exception int js_unary_arith_slow(JSContext *ctx,
 
     op1 = sp[-1];
     /* fast path for float64 */
-    if (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(op1)))
+    if (JS_TAG_IS_FLOAT64(op1.tag()))
         goto handle_float64;
     op1 = JS_ToNumericFree(ctx, op1);
     if (JS_IsException(op1))
         goto exception;
-    tag = JS_VALUE_GET_TAG(op1);
+    tag = op1.tag();
     switch((int)(tag)) {
     case JS_TAG_INT:
         {
             int64_t v64;
-            v64 = JS_VALUE_GET_INT(op1);
+            v64 = op1.as_int();
             switch(op) {
             case OP_inc:
             case OP_dec:
@@ -322,7 +322,7 @@ static no_inline __exception int js_unary_arith_slow(JSContext *ctx,
     case JS_TAG_SHORT_BIG_INT:
         {
             int64_t v;
-            v = JS_VALUE_GET_SHORT_BIG_INT(op1);
+            v = op1.as_short_big_int();
             switch(op) {
             case OP_plus:
                 JS_ThrowTypeError(ctx, "bigint argument with unary +");
@@ -338,7 +338,7 @@ static no_inline __exception int js_unary_arith_slow(JSContext *ctx,
                 sp[-1] = __JS_NewShortBigInt(ctx, v - 1);
                 break;
             case OP_neg:
-                v = JS_VALUE_GET_SHORT_BIG_INT(op1);
+                v = op1.as_short_big_int();
                 if (v == JS_SHORT_BIG_INT_MIN) {
                 bigint_slow_case:
                     p1 = js_bigint_set_short(&buf1, op1);
@@ -355,7 +355,7 @@ static no_inline __exception int js_unary_arith_slow(JSContext *ctx,
     case JS_TAG_BIG_INT:
         {
             JSBigInt *r;
-            p1 = (JSBigInt *)JS_VALUE_GET_PTR(op1);
+            p1 = (JSBigInt *)op1.as_ptr();
         bigint_slow_case1:
             switch(op) {
             case OP_plus:
@@ -393,7 +393,7 @@ static no_inline __exception int js_unary_arith_slow(JSContext *ctx,
     handle_float64:
         {
             double d;
-            d = JS_VALUE_GET_FLOAT64(op1);
+            d = op1.as_float64();
             switch(op) {
             case OP_inc:
             case OP_dec:
@@ -444,11 +444,11 @@ static no_inline int js_not_slow(JSContext *ctx, JSValue *sp)
     op1 = JS_ToNumericFree(ctx, op1);
     if (JS_IsException(op1))
         goto exception;
-    if (JS_VALUE_GET_TAG(op1) == JS_TAG_SHORT_BIG_INT) {
-        sp[-1] = __JS_NewShortBigInt(ctx, ~JS_VALUE_GET_SHORT_BIG_INT(op1));
-    } else if (JS_VALUE_GET_TAG(op1) == JS_TAG_BIG_INT) {
+    if (op1.tag() == JS_TAG_SHORT_BIG_INT) {
+        sp[-1] = __JS_NewShortBigInt(ctx, ~op1.as_short_big_int());
+    } else if (op1.tag() == JS_TAG_BIG_INT) {
         JSBigInt *r;
-        r = js_bigint_not(ctx, (const JSBigInt *)JS_VALUE_GET_PTR(op1));
+        r = js_bigint_not(ctx, (const JSBigInt *)op1.as_ptr());
         JS_FreeValue(ctx, op1);
         if (!r)
             goto exception;
@@ -474,20 +474,20 @@ static no_inline __exception int js_binary_arith_slow(JSContext *ctx, JSValue *s
 
     op1 = sp[-2];
     op2 = sp[-1];
-    tag1 = JS_VALUE_GET_NORM_TAG(op1);
-    tag2 = JS_VALUE_GET_NORM_TAG(op2);
+    tag1 = op1.norm_tag();
+    tag2 = op2.norm_tag();
     /* fast path for float operations */
     if (tag1 == JS_TAG_FLOAT64 && tag2 == JS_TAG_FLOAT64) {
-        d1 = JS_VALUE_GET_FLOAT64(op1);
-        d2 = JS_VALUE_GET_FLOAT64(op2);
+        d1 = op1.as_float64();
+        d2 = op2.as_float64();
         goto handle_float64;
     }
     /* fast path for short big int operations */
     if (tag1 == JS_TAG_SHORT_BIG_INT && tag2 == JS_TAG_SHORT_BIG_INT) {
         js_slimb_t v1, v2;
         js_sdlimb_t v;
-        v1 = JS_VALUE_GET_SHORT_BIG_INT(op1);
-        v2 = JS_VALUE_GET_SHORT_BIG_INT(op2);
+        v1 = op1.as_short_big_int();
+        v2 = op2.as_short_big_int();
         switch(op) {
         case OP_sub:
             v = (js_sdlimb_t)v1 - (js_sdlimb_t)v2;
@@ -537,14 +537,14 @@ static no_inline __exception int js_binary_arith_slow(JSContext *ctx, JSValue *s
         JS_FreeValue(ctx, op1);
         goto exception;
     }
-    tag1 = JS_VALUE_GET_NORM_TAG(op1);
-    tag2 = JS_VALUE_GET_NORM_TAG(op2);
+    tag1 = op1.norm_tag();
+    tag2 = op2.norm_tag();
 
     if (tag1 == JS_TAG_INT && tag2 == JS_TAG_INT) {
         int32_t v1, v2;
         int64_t v;
-        v1 = JS_VALUE_GET_INT(op1);
-        v2 = JS_VALUE_GET_INT(op2);
+        v1 = op1.as_int();
+        v2 = op2.as_int();
         switch(op) {
         case OP_sub:
             v = (int64_t)v1 - (int64_t)v2;
@@ -581,14 +581,14 @@ static no_inline __exception int js_binary_arith_slow(JSContext *ctx, JSValue *s
         JSBigIntBuf buf1, buf2;
     slow_big_int:
         /* bigint result */
-        if (JS_VALUE_GET_TAG(op1) == JS_TAG_SHORT_BIG_INT)
+        if (op1.tag() == JS_TAG_SHORT_BIG_INT)
             p1 = js_bigint_set_short(&buf1, op1);
         else
-            p1 = (JSBigInt *)JS_VALUE_GET_PTR(op1);
-        if (JS_VALUE_GET_TAG(op2) == JS_TAG_SHORT_BIG_INT)
+            p1 = (JSBigInt *)op1.as_ptr();
+        if (op2.tag() == JS_TAG_SHORT_BIG_INT)
             p2 = js_bigint_set_short(&buf2, op2);
         else
-            p2 = (JSBigInt *)JS_VALUE_GET_PTR(op2);
+            p2 = (JSBigInt *)op2.as_ptr();
         switch(op) {
         case OP_add:
             r = js_bigint_add(ctx, p1, p2, 0);
@@ -670,13 +670,13 @@ static no_inline __exception int js_add_slow(JSContext *ctx, JSValue *sp)
     op1 = sp[-2];
     op2 = sp[-1];
 
-    tag1 = JS_VALUE_GET_NORM_TAG(op1);
-    tag2 = JS_VALUE_GET_NORM_TAG(op2);
+    tag1 = op1.norm_tag();
+    tag2 = op2.norm_tag();
     /* fast path for float64 */
     if (tag1 == JS_TAG_FLOAT64 && tag2 == JS_TAG_FLOAT64) {
         double d1, d2;
-        d1 = JS_VALUE_GET_FLOAT64(op1);
-        d2 = JS_VALUE_GET_FLOAT64(op2);
+        d1 = op1.as_float64();
+        d2 = op2.as_float64();
         sp[-2] = __JS_NewFloat64(ctx, d1 + d2);
         return 0;
     }
@@ -684,8 +684,8 @@ static no_inline __exception int js_add_slow(JSContext *ctx, JSValue *sp)
     if (tag1 == JS_TAG_SHORT_BIG_INT && tag2 == JS_TAG_SHORT_BIG_INT) {
         js_slimb_t v1, v2;
         js_sdlimb_t v;
-        v1 = JS_VALUE_GET_SHORT_BIG_INT(op1);
-        v2 = JS_VALUE_GET_SHORT_BIG_INT(op2);
+        v1 = op1.as_short_big_int();
+        v2 = op2.as_short_big_int();
         v = (js_sdlimb_t)v1 + (js_sdlimb_t)v2;
         if (likely(v >= JS_SHORT_BIG_INT_MIN && v <= JS_SHORT_BIG_INT_MAX)) {
             sp[-2] = __JS_NewShortBigInt(ctx, v);
@@ -710,8 +710,8 @@ static no_inline __exception int js_add_slow(JSContext *ctx, JSValue *sp)
             JS_FreeValue(ctx, op1);
             goto exception;
         }
-        tag1 = JS_VALUE_GET_NORM_TAG(op1);
-        tag2 = JS_VALUE_GET_NORM_TAG(op2);
+        tag1 = op1.norm_tag();
+        tag2 = op2.norm_tag();
     }
 
     if (tag_is_string(tag1) || tag_is_string(tag2)) {
@@ -731,14 +731,14 @@ static no_inline __exception int js_add_slow(JSContext *ctx, JSValue *sp)
         JS_FreeValue(ctx, op1);
         goto exception;
     }
-    tag1 = JS_VALUE_GET_NORM_TAG(op1);
-    tag2 = JS_VALUE_GET_NORM_TAG(op2);
+    tag1 = op1.norm_tag();
+    tag2 = op2.norm_tag();
 
     if (tag1 == JS_TAG_INT && tag2 == JS_TAG_INT) {
         int32_t v1, v2;
         int64_t v;
-        v1 = JS_VALUE_GET_INT(op1);
-        v2 = JS_VALUE_GET_INT(op2);
+        v1 = op1.as_int();
+        v2 = op2.as_int();
         v = (int64_t)v1 + (int64_t)v2;
         sp[-2] = JS_NewInt64(ctx, v);
     } else if ((tag1 == JS_TAG_BIG_INT || tag1 == JS_TAG_SHORT_BIG_INT) &&
@@ -746,14 +746,14 @@ static no_inline __exception int js_add_slow(JSContext *ctx, JSValue *sp)
         JSBigInt *p1, *p2, *r;
         JSBigIntBuf buf1, buf2;
         /* bigint result */
-        if (JS_VALUE_GET_TAG(op1) == JS_TAG_SHORT_BIG_INT)
+        if (op1.tag() == JS_TAG_SHORT_BIG_INT)
             p1 = js_bigint_set_short(&buf1, op1);
         else
-            p1 = (JSBigInt *)JS_VALUE_GET_PTR(op1);
-        if (JS_VALUE_GET_TAG(op2) == JS_TAG_SHORT_BIG_INT)
+            p1 = (JSBigInt *)op1.as_ptr();
+        if (op2.tag() == JS_TAG_SHORT_BIG_INT)
             p2 = js_bigint_set_short(&buf2, op2);
         else
-            p2 = (JSBigInt *)JS_VALUE_GET_PTR(op2);
+            p2 = (JSBigInt *)op2.as_ptr();
         r = js_bigint_add(ctx, p1, p2, 0);
         JS_FreeValue(ctx, op1);
         JS_FreeValue(ctx, op2);
@@ -788,14 +788,14 @@ static no_inline __exception int js_binary_logic_slow(JSContext *ctx,
 
     op1 = sp[-2];
     op2 = sp[-1];
-    tag1 = JS_VALUE_GET_NORM_TAG(op1);
-    tag2 = JS_VALUE_GET_NORM_TAG(op2);
+    tag1 = op1.norm_tag();
+    tag2 = op2.norm_tag();
 
     if (tag1 == JS_TAG_SHORT_BIG_INT && tag2 == JS_TAG_SHORT_BIG_INT) {
         js_slimb_t v1, v2, v;
         js_sdlimb_t vd;
-        v1 = JS_VALUE_GET_SHORT_BIG_INT(op1);
-        v2 = JS_VALUE_GET_SHORT_BIG_INT(op2);
+        v1 = op1.as_short_big_int();
+        v2 = op2.as_short_big_int();
         /* bigint fast path */
         switch(op) {
         case OP_and:
@@ -859,21 +859,21 @@ static no_inline __exception int js_binary_logic_slow(JSContext *ctx,
         goto exception;
     }
 
-    tag1 = JS_VALUE_GET_TAG(op1);
-    tag2 = JS_VALUE_GET_TAG(op2);
+    tag1 = op1.tag();
+    tag2 = op2.tag();
     if ((tag1 == JS_TAG_BIG_INT || tag1 == JS_TAG_SHORT_BIG_INT) &&
         (tag2 == JS_TAG_BIG_INT || tag2 == JS_TAG_SHORT_BIG_INT)) {
         JSBigInt *p1, *p2, *r;
         JSBigIntBuf buf1, buf2;
     slow_big_int:
-        if (JS_VALUE_GET_TAG(op1) == JS_TAG_SHORT_BIG_INT)
+        if (op1.tag() == JS_TAG_SHORT_BIG_INT)
             p1 = js_bigint_set_short(&buf1, op1);
         else
-            p1 = (JSBigInt *)JS_VALUE_GET_PTR(op1);
-        if (JS_VALUE_GET_TAG(op2) == JS_TAG_SHORT_BIG_INT)
+            p1 = (JSBigInt *)op1.as_ptr();
+        if (op2.tag() == JS_TAG_SHORT_BIG_INT)
             p2 = js_bigint_set_short(&buf2, op2);
         else
-            p2 = (JSBigInt *)JS_VALUE_GET_PTR(op2);
+            p2 = (JSBigInt *)op2.as_ptr();
         switch(op) {
         case OP_and:
         case OP_or:
@@ -949,15 +949,15 @@ static JSBigInt *JS_ToBigIntBuf(JSContext *ctx, JSBigIntBuf *buf1,
 {
     JSBigInt *p1;
     
-    switch(JS_VALUE_GET_TAG(op1)) {
+    switch(op1.tag()) {
     case JS_TAG_INT:
-        p1 = js_bigint_set_si(buf1, JS_VALUE_GET_INT(op1));
+        p1 = js_bigint_set_si(buf1, op1.as_int());
         break;
     case JS_TAG_SHORT_BIG_INT:
         p1 = js_bigint_set_short(buf1, op1);
         break;
     case JS_TAG_BIG_INT:
-        p1 = (JSBigInt *)JS_VALUE_GET_PTR(op1);
+        p1 = (JSBigInt *)op1.as_ptr();
         break;
     default:
         JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "JS_ToBigIntBuf: unhandled tag");
@@ -975,27 +975,27 @@ static int js_compare_bigint(JSContext *ctx, OPCodeEnum op,
     JSBigIntBuf buf1, buf2;
     JSBigInt *p1, *p2;
     
-    tag1 = JS_VALUE_GET_NORM_TAG(op1);
-    tag2 = JS_VALUE_GET_NORM_TAG(op2);
+    tag1 = op1.norm_tag();
+    tag2 = op2.norm_tag();
     if ((tag1 == JS_TAG_SHORT_BIG_INT || tag1 == JS_TAG_INT) &&
         (tag2 == JS_TAG_SHORT_BIG_INT || tag2 == JS_TAG_INT)) {
         /* fast path */
         js_slimb_t v1, v2;
         if (tag1 == JS_TAG_INT)
-            v1 = JS_VALUE_GET_INT(op1);
+            v1 = op1.as_int();
         else
-            v1 = JS_VALUE_GET_SHORT_BIG_INT(op1);
+            v1 = op1.as_short_big_int();
         if (tag2 == JS_TAG_INT)
-            v2 = JS_VALUE_GET_INT(op2);
+            v2 = op2.as_int();
         else
-            v2 = JS_VALUE_GET_SHORT_BIG_INT(op2);
+            v2 = op2.as_short_big_int();
         val = (v1 > v2) - (v1 < v2);
     } else {
         if (tag1 == JS_TAG_FLOAT64) {
             p2 = JS_ToBigIntBuf(ctx, &buf2, op2);
             if (!p2)
                 goto unordered;
-            val = js_bigint_float64_cmp(ctx, p2, JS_VALUE_GET_FLOAT64(op1));
+            val = js_bigint_float64_cmp(ctx, p2, op1.as_float64());
             if (val == 2)
                 goto unordered;
             val = -val;
@@ -1003,7 +1003,7 @@ static int js_compare_bigint(JSContext *ctx, OPCodeEnum op,
             p1 = JS_ToBigIntBuf(ctx, &buf1, op1);
             if (!p1)
                 goto unordered;
-            val = js_bigint_float64_cmp(ctx, p1, JS_VALUE_GET_FLOAT64(op2));
+            val = js_bigint_float64_cmp(ctx, p1, op2.as_float64());
             if (val == 2) {
             unordered:
                 JS_FreeValue(ctx, op1);
@@ -1053,8 +1053,8 @@ static no_inline int js_relational_slow(JSContext *ctx, JSValue *sp,
 
     op1 = sp[-2];
     op2 = sp[-1];
-    tag1 = JS_VALUE_GET_NORM_TAG(op1);
-    tag2 = JS_VALUE_GET_NORM_TAG(op2);
+    tag1 = op1.norm_tag();
+    tag2 = op2.norm_tag();
     op1 = JS_ToPrimitiveFree(ctx, op1, JS_HINT_NUMBER);
     if (JS_IsException(op1)) {
         JS_FreeValue(ctx, op2);
@@ -1065,8 +1065,8 @@ static no_inline int js_relational_slow(JSContext *ctx, JSValue *sp,
         JS_FreeValue(ctx, op1);
         goto exception;
     }
-    tag1 = JS_VALUE_GET_NORM_TAG(op1);
-    tag2 = JS_VALUE_GET_NORM_TAG(op2);
+    tag1 = op1.norm_tag();
+    tag2 = op2.norm_tag();
 
     if (tag_is_string(tag1) && tag_is_string(tag2)) {
         if (tag1 == JS_TAG_STRING && tag2 == JS_TAG_STRING) {
@@ -1103,14 +1103,14 @@ static no_inline int js_relational_slow(JSContext *ctx, JSValue *sp,
               tag_is_string(tag1)))) {
             if (tag_is_string(tag1)) {
                 op1 = JS_StringToBigInt(ctx, op1);
-                if (JS_VALUE_GET_TAG(op1) != JS_TAG_BIG_INT &&
-                    JS_VALUE_GET_TAG(op1) != JS_TAG_SHORT_BIG_INT)
+                if (op1.tag() != JS_TAG_BIG_INT &&
+                    op1.tag() != JS_TAG_SHORT_BIG_INT)
                     goto invalid_bigint_string;
             }
             if (tag_is_string(tag2)) {
                 op2 = JS_StringToBigInt(ctx, op2);
-                if (JS_VALUE_GET_TAG(op2) != JS_TAG_BIG_INT &&
-                    JS_VALUE_GET_TAG(op2) != JS_TAG_SHORT_BIG_INT) {
+                if (op2.tag() != JS_TAG_BIG_INT &&
+                    op2.tag() != JS_TAG_SHORT_BIG_INT) {
                 invalid_bigint_string:
                     JS_FreeValue(ctx, op1);
                     JS_FreeValue(ctx, op2);
@@ -1131,8 +1131,8 @@ static no_inline int js_relational_slow(JSContext *ctx, JSValue *sp,
             }
         }
 
-        tag1 = JS_VALUE_GET_NORM_TAG(op1);
-        tag2 = JS_VALUE_GET_NORM_TAG(op2);
+        tag1 = op1.norm_tag();
+        tag2 = op2.norm_tag();
 
         if (tag1 == JS_TAG_BIG_INT || tag1 == JS_TAG_SHORT_BIG_INT ||
             tag2 == JS_TAG_BIG_INT || tag2 == JS_TAG_SHORT_BIG_INT) {
@@ -1145,14 +1145,14 @@ static no_inline int js_relational_slow(JSContext *ctx, JSValue *sp,
         float64_compare:
             /* can use floating point comparison */
             if (tag1 == JS_TAG_FLOAT64) {
-                d1 = JS_VALUE_GET_FLOAT64(op1);
+                d1 = op1.as_float64();
             } else {
-                d1 = JS_VALUE_GET_INT(op1);
+                d1 = op1.as_int();
             }
             if (tag2 == JS_TAG_FLOAT64) {
-                d2 = JS_VALUE_GET_FLOAT64(op2);
+                d2 = op2.as_float64();
             } else {
-                d2 = JS_VALUE_GET_INT(op2);
+                d2 = op2.as_int();
             }
             switch(op) {
             case OP_lt:
@@ -1197,25 +1197,25 @@ static no_inline __exception int js_eq_slow(JSContext *ctx, JSValue *sp,
     op1 = sp[-2];
     op2 = sp[-1];
  redo:
-    tag1 = JS_VALUE_GET_NORM_TAG(op1);
-    tag2 = JS_VALUE_GET_NORM_TAG(op2);
+    tag1 = op1.norm_tag();
+    tag2 = op2.norm_tag();
     if (tag_is_number(tag1) && tag_is_number(tag2)) {
         if (tag1 == JS_TAG_INT && tag2 == JS_TAG_INT) {
-            res = JS_VALUE_GET_INT(op1) == JS_VALUE_GET_INT(op2);
+            res = op1.as_int() == op2.as_int();
         } else if ((tag1 == JS_TAG_FLOAT64 &&
                     (tag2 == JS_TAG_INT || tag2 == JS_TAG_FLOAT64)) ||
                    (tag2 == JS_TAG_FLOAT64 &&
                     (tag1 == JS_TAG_INT || tag1 == JS_TAG_FLOAT64))) {
             double d1, d2;
             if (tag1 == JS_TAG_FLOAT64) {
-                d1 = JS_VALUE_GET_FLOAT64(op1);
+                d1 = op1.as_float64();
             } else {
-                d1 = JS_VALUE_GET_INT(op1);
+                d1 = op1.as_int();
             }
             if (tag2 == JS_TAG_FLOAT64) {
-                d2 = JS_VALUE_GET_FLOAT64(op2);
+                d2 = op2.as_float64();
             } else {
-                d2 = JS_VALUE_GET_INT(op2);
+                d2 = op2.as_int();
             }
             res = (d1 == d2);
         } else {
@@ -1242,14 +1242,14 @@ static no_inline __exception int js_eq_slow(JSContext *ctx, JSValue *sp,
             tag2 == JS_TAG_BIG_INT || tag2 == JS_TAG_SHORT_BIG_INT) {
             if (tag_is_string(tag1)) {
                 op1 = JS_StringToBigInt(ctx, op1);
-                if (JS_VALUE_GET_TAG(op1) != JS_TAG_BIG_INT &&
-                    JS_VALUE_GET_TAG(op1) != JS_TAG_SHORT_BIG_INT)
+                if (op1.tag() != JS_TAG_BIG_INT &&
+                    op1.tag() != JS_TAG_SHORT_BIG_INT)
                     goto invalid_bigint_string;
             }
             if (tag_is_string(tag2)) {
                 op2 = JS_StringToBigInt(ctx, op2);
-                if (JS_VALUE_GET_TAG(op2) != JS_TAG_BIG_INT &&
-                    JS_VALUE_GET_TAG(op2) != JS_TAG_SHORT_BIG_INT ) {
+                if (op2.tag() != JS_TAG_BIG_INT &&
+                    op2.tag() != JS_TAG_SHORT_BIG_INT ) {
                 invalid_bigint_string:
                     JS_FreeValue(ctx, op1);
                     JS_FreeValue(ctx, op2);
@@ -1273,10 +1273,10 @@ static no_inline __exception int js_eq_slow(JSContext *ctx, JSValue *sp,
         JS_FreeValue(ctx, op1);
         JS_FreeValue(ctx, op2);
     } else if (tag1 == JS_TAG_BOOL) {
-        op1 = JS_NewInt32(ctx, JS_VALUE_GET_INT(op1));
+        op1 = JS_NewInt32(ctx, op1.as_int());
         goto redo;
     } else if (tag2 == JS_TAG_BOOL) {
-        op2 = JS_NewInt32(ctx, JS_VALUE_GET_INT(op2));
+        op2 = JS_NewInt32(ctx, op2.as_int());
         goto redo;
     } else if ((tag1 == JS_TAG_OBJECT &&
                 (tag_is_number(tag2) || tag_is_string(tag2) || tag2 == JS_TAG_SYMBOL)) ||
@@ -1332,10 +1332,10 @@ static no_inline int js_shr_slow(JSContext *ctx, JSValue *sp)
         JS_FreeValue(ctx, op1);
         goto exception;
     }
-    if (JS_VALUE_GET_TAG(op1) == JS_TAG_BIG_INT ||
-        JS_VALUE_GET_TAG(op1) == JS_TAG_SHORT_BIG_INT ||
-        JS_VALUE_GET_TAG(op2) == JS_TAG_BIG_INT ||
-        JS_VALUE_GET_TAG(op2) == JS_TAG_SHORT_BIG_INT) {
+    if (op1.tag() == JS_TAG_BIG_INT ||
+        op1.tag() == JS_TAG_SHORT_BIG_INT ||
+        op2.tag() == JS_TAG_BIG_INT ||
+        op2.tag() == JS_TAG_SHORT_BIG_INT) {
         JS_ThrowTypeError(ctx, "bigint operands are forbidden for >>>");
         JS_FreeValue(ctx, op1);
         JS_FreeValue(ctx, op2);
@@ -1360,14 +1360,14 @@ BOOL js_strict_eq2(JSContext *ctx, JSValueConst op1, JSValueConst op2,
     int tag1, tag2;
     double d1, d2;
 
-    tag1 = JS_VALUE_GET_NORM_TAG(op1);
-    tag2 = JS_VALUE_GET_NORM_TAG(op2);
+    tag1 = op1.norm_tag();
+    tag2 = op2.norm_tag();
     switch(tag1) {
     case JS_TAG_BOOL:
         if (tag1 != tag2) {
             res = FALSE;
         } else {
-            res = JS_VALUE_GET_INT(op1) == JS_VALUE_GET_INT(op2);
+            res = op1.as_int() == op2.as_int();
         }
         break;
     case JS_TAG_NULL:
@@ -1393,8 +1393,8 @@ BOOL js_strict_eq2(JSContext *ctx, JSValueConst op1, JSValueConst op2,
             if (tag1 != tag2) {
                 res = FALSE;
             } else {
-                p1 = (JSAtomStruct *)JS_VALUE_GET_PTR(op1);
-                p2 = (JSAtomStruct *)JS_VALUE_GET_PTR(op2);
+                p1 = (JSAtomStruct *)op1.as_ptr();
+                p2 = (JSAtomStruct *)op2.as_ptr();
                 res = (p1 == p2);
             }
         }
@@ -1406,23 +1406,23 @@ BOOL js_strict_eq2(JSContext *ctx, JSValueConst op1, JSValueConst op2,
             res = JS_VALUE_GET_OBJ(op1) == JS_VALUE_GET_OBJ(op2);
         break;
     case JS_TAG_INT:
-        d1 = JS_VALUE_GET_INT(op1);
+        d1 = op1.as_int();
         if (tag2 == JS_TAG_INT) {
-            d2 = JS_VALUE_GET_INT(op2);
+            d2 = op2.as_int();
             goto number_test;
         } else if (tag2 == JS_TAG_FLOAT64) {
-            d2 = JS_VALUE_GET_FLOAT64(op2);
+            d2 = op2.as_float64();
             goto number_test;
         } else {
             res = FALSE;
         }
         break;
     case JS_TAG_FLOAT64:
-        d1 = JS_VALUE_GET_FLOAT64(op1);
+        d1 = op1.as_float64();
         if (tag2 == JS_TAG_FLOAT64) {
-            d2 = JS_VALUE_GET_FLOAT64(op2);
+            d2 = op2.as_float64();
         } else if (tag2 == JS_TAG_INT) {
-            d2 = JS_VALUE_GET_INT(op2);
+            d2 = op2.as_int();
         } else {
             res = FALSE;
             break;
@@ -1456,14 +1456,14 @@ BOOL js_strict_eq2(JSContext *ctx, JSValueConst op1, JSValueConst op2,
                 break;
             }
             
-            if (JS_VALUE_GET_TAG(op1) == JS_TAG_SHORT_BIG_INT)
+            if (op1.tag() == JS_TAG_SHORT_BIG_INT)
                 p1 = js_bigint_set_short(&buf1, op1);
             else
-                p1 = (JSBigInt *)JS_VALUE_GET_PTR(op1);
-            if (JS_VALUE_GET_TAG(op2) == JS_TAG_SHORT_BIG_INT)
+                p1 = (JSBigInt *)op1.as_ptr();
+            if (op2.tag() == JS_TAG_SHORT_BIG_INT)
                 p2 = js_bigint_set_short(&buf2, op2);
             else
-                p2 = (JSBigInt *)JS_VALUE_GET_PTR(op2);
+                p2 = (JSBigInt *)op2.as_ptr();
             res = (js_bigint_cmp(ctx, p1, p2) == 0);
         }
         break;
@@ -1513,7 +1513,7 @@ static __exception int js_operator_in(JSContext *ctx, JSValue *sp)
     op1 = sp[-2];
     op2 = sp[-1];
 
-    if (JS_VALUE_GET_TAG(op2) != JS_TAG_OBJECT) {
+    if (op2.tag() != JS_TAG_OBJECT) {
         JS_ThrowTypeError(ctx, "invalid 'in' operand");
         return -1;
     }
@@ -1538,7 +1538,7 @@ static __exception int js_operator_private_in(JSContext *ctx, JSValue *sp)
     op1 = sp[-2]; /* object */
     op2 = sp[-1]; /* field name or method function */
 
-    if (JS_VALUE_GET_TAG(op1) != JS_TAG_OBJECT) {
+    if (op1.tag() != JS_TAG_OBJECT) {
         JS_ThrowTypeError(ctx, "invalid 'in' operand");
         return -1;
     }
@@ -1606,7 +1606,7 @@ static __exception int js_operator_typeof(JSContext *ctx, JSValueConst op1)
     JSAtom atom;
     uint32_t tag;
 
-    tag = JS_VALUE_GET_NORM_TAG(op1);
+    tag = op1.norm_tag();
     switch((int)(tag)) {
     case JS_TAG_SHORT_BIG_INT:
     case JS_TAG_BIG_INT:

@@ -12,7 +12,7 @@
 
 JSValue JS_ToObject(JSContext *ctx, JSValueConst val)
 {
-    int tag = JS_VALUE_GET_NORM_TAG(val);
+    int tag = val.norm_tag();
     JSValue obj;
 
     switch(tag) {
@@ -238,7 +238,7 @@ JSValue js_object_constructor(JSContext *ctx, JSValueConst new_target,
         JS_VALUE_GET_OBJ(JS_GetActiveFunction(ctx))) {
         ret = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_OBJECT);
     } else {
-        int tag = JS_VALUE_GET_NORM_TAG(argv[0]);
+        int tag = argv[0].norm_tag();
         switch(tag) {
         case JS_TAG_NULL:
         case JS_TAG_UNDEFINED:
@@ -280,11 +280,11 @@ JSValue js_object_getPrototypeOf(JSContext *ctx, JSValueConst this_val,
     JSValueConst val;
 
     val = argv[0];
-    if (JS_VALUE_GET_TAG(val) != JS_TAG_OBJECT) {
+    if (val.tag() != JS_TAG_OBJECT) {
         /* ES6 feature non compatible with ES5.1: primitive types are
            accepted */
-        if (magic || JS_VALUE_GET_TAG(val) == JS_TAG_NULL ||
-            JS_VALUE_GET_TAG(val) == JS_TAG_UNDEFINED)
+        if (magic || val.tag() == JS_TAG_NULL ||
+            val.tag() == JS_TAG_UNDEFINED)
             return JS_ThrowTypeErrorNotAnObject(ctx);
     }
     return JS_GetPrototype(ctx, val);
@@ -312,7 +312,7 @@ JSValue js_object_defineProperty(JSContext *ctx, JSValueConst this_val,
     prop = argv[1];
     desc = argv[2];
 
-    if (JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT)
+    if (obj.tag() != JS_TAG_OBJECT)
         return JS_ThrowTypeErrorNotAnObject(ctx);
     atom = JS_ValueToAtom(ctx, prop);
     if (unlikely(atom == JS_ATOM_NULL))
@@ -401,7 +401,7 @@ JSValue js_object_getOwnPropertyDescriptor(JSContext *ctx, JSValueConst this_val
 
     if (magic) {
         /* Reflect.getOwnPropertyDescriptor case */
-        if (JS_VALUE_GET_TAG(argv[0]) != JS_TAG_OBJECT)
+        if (argv[0].tag() != JS_TAG_OBJECT)
             return JS_ThrowTypeErrorNotAnObject(ctx);
         obj = JS_DupValue(ctx, argv[0]);
     } else {
@@ -414,7 +414,7 @@ JSValue js_object_getOwnPropertyDescriptor(JSContext *ctx, JSValueConst this_val
     if (unlikely(atom == JS_ATOM_NULL))
         goto exception;
     ret = JS_UNDEFINED;
-    if (JS_VALUE_GET_TAG(obj) == JS_TAG_OBJECT) {
+    if (obj.tag() == JS_TAG_OBJECT) {
         res = JS_GetOwnPropertyInternal(ctx, &desc, JS_VALUE_GET_OBJ(obj), atom);
         if (res < 0)
             goto exception;
@@ -612,7 +612,7 @@ JSValue js_object_isExtensible(JSContext *ctx, JSValueConst this_val,
     int ret;
 
     obj = argv[0];
-    if (JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT) {
+    if (obj.tag() != JS_TAG_OBJECT) {
         if (reflect)
             return JS_ThrowTypeErrorNotAnObject(ctx);
         else
@@ -632,7 +632,7 @@ JSValue js_object_preventExtensions(JSContext *ctx, JSValueConst this_val,
     int ret;
 
     obj = argv[0];
-    if (JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT) {
+    if (obj.tag() != JS_TAG_OBJECT) {
         if (reflect)
             return JS_ThrowTypeErrorNotAnObject(ctx);
         else

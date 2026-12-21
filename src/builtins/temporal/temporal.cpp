@@ -3647,8 +3647,8 @@ static int ti_is_valid_plain_offset_string(const char *str)
 int ti_is_minus_zero(JSValueConst v)
 {
     /* Check if JS value is -0 (negative zero float64) */
-    if (JS_VALUE_GET_TAG(v) == JS_TAG_FLOAT64) {
-        double d = JS_VALUE_GET_FLOAT64(v);
+    if (v.tag() == JS_TAG_FLOAT64) {
+        double d = v.as_float64();
         if (d == 0.0) {
             union { double d; uint64_t u; } u;
             u.d = d;

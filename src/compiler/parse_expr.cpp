@@ -2437,12 +2437,12 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
             JSValue val;
             val = s->token.u.num.val;
 
-            if (JS_VALUE_GET_TAG(val) == JS_TAG_INT) {
+            if (val.tag() == JS_TAG_INT) {
                 emit_op(s, OP_push_i32);
-                emit_u32(s, JS_VALUE_GET_INT(val));
-            } else if (JS_VALUE_GET_TAG(val) == JS_TAG_SHORT_BIG_INT) {
+                emit_u32(s, val.as_int());
+            } else if (val.tag() == JS_TAG_SHORT_BIG_INT) {
                 int64_t v;
-                v = JS_VALUE_GET_SHORT_BIG_INT(val);
+                v = val.as_short_big_int();
                 if (v >= INT32_MIN && v <= INT32_MAX) {
                     emit_op(s, OP_push_bigint_i32);
                     emit_u32(s, v);

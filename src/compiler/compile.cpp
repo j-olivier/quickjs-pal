@@ -1191,7 +1191,7 @@ static JSValue JS_EvalFunctionInternal(JSContext *ctx, JSValue fun_obj,
     JSValue ret_val;
     uint32_t tag;
 
-    tag = JS_VALUE_GET_TAG(fun_obj);
+    tag = fun_obj.tag();
     if (tag == JS_TAG_FUNCTION_BYTECODE) {
         fun_obj = js_closure(ctx, fun_obj, var_refs, sf, TRUE);
         if (JS_IsException(fun_obj))
@@ -1199,7 +1199,7 @@ static JSValue JS_EvalFunctionInternal(JSContext *ctx, JSValue fun_obj,
         ret_val = JS_CallFree(ctx, fun_obj, this_obj, 0, NULL);
     } else if (tag == JS_TAG_MODULE) {
         JSModuleDef *m;
-        m = (JSModuleDef *)JS_VALUE_GET_PTR(fun_obj);
+        m = (JSModuleDef *)fun_obj.as_ptr();
         /* the module refcount should be >= 2 */
         JS_FreeValue(ctx, fun_obj);
         if (js_create_module_function(ctx, m) < 0)
@@ -1246,7 +1246,7 @@ JSValue __JS_EvalInternal(JSContext *ctx, JSValueConst this_obj,
         JSObject *p;
         sf = ctx->rt->current_stack_frame;
         assert(sf != NULL);
-        assert(JS_VALUE_GET_TAG(sf->cur_func) == JS_TAG_OBJECT);
+        assert(sf->cur_func.tag() == JS_TAG_OBJECT);
         p = JS_VALUE_GET_OBJ(sf->cur_func);
         assert(js_class_has_bytecode(p->class_id));
         b = p->u.func.function_bytecode;
@@ -1403,8 +1403,8 @@ JSValue JS_Eval(JSContext *ctx, const char *input, size_t input_len,
 
 int JS_ResolveModule(JSContext *ctx, JSValueConst obj)
 {
-    if (JS_VALUE_GET_TAG(obj) == JS_TAG_MODULE) {
-        JSModuleDef *m = (JSModuleDef *)JS_VALUE_GET_PTR(obj);
+    if (obj.tag() == JS_TAG_MODULE) {
+        JSModuleDef *m = (JSModuleDef *)obj.as_ptr();
         if (js_resolve_module(ctx, m) < 0) {
             js_free_modules(ctx, JS_FREE_MODULE_NOT_RESOLVED);
             return -1;

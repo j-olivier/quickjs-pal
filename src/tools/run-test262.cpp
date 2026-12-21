@@ -1149,7 +1149,7 @@ static JSModuleDef *js_module_loader_test(JSContext *ctx,
 
     if (type == JS_IMPORT_TYPE_JS) {
         /* the module is already referenced, so we must free it */
-        m = (JSModuleDef *)JS_VALUE_GET_PTR(val);
+        m = (JSModuleDef *)val.as_ptr();
         JS_FreeValue(ctx, val);
     } else {
         m = JS_NewCModule(ctx, module_name, json_module_init_test);

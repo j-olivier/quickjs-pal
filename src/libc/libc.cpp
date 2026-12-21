@@ -566,8 +566,8 @@ int js_module_set_import_meta(JSContext *ctx, JSValueConst func_val,
     JSAtom module_name_atom;
     const char *module_name;
 
-    assert(JS_VALUE_GET_TAG(func_val) == JS_TAG_MODULE);
-    m = (JSModuleDef *)JS_VALUE_GET_PTR(func_val);
+    assert(func_val.tag() == JS_TAG_MODULE);
+    m = (JSModuleDef *)func_val.as_ptr();
 
     module_name_atom = JS_GetModuleName(ctx, m);
     module_name = JS_AtomToCString(ctx, module_name_atom);
@@ -766,7 +766,7 @@ JSModuleDef *js_module_loader(JSContext *ctx,
         if (type == JS_IMPORT_TYPE_JS) {
             js_module_set_import_meta(ctx, val, TRUE, FALSE);
             /* the module is already referenced, so we must free it */
-            m = (JSModuleDef *)JS_VALUE_GET_PTR(val);
+            m = (JSModuleDef *)val.as_ptr();
             JS_FreeValue(ctx, val);
         } else {
             m = create_data_module(ctx, module_name, val);
@@ -4421,12 +4421,12 @@ void js_std_eval_binary(JSContext *ctx, const uint8_t *buf, size_t buf_len,
     if (JS_IsException(obj))
         goto exception;
     if (load_only) {
-        if (JS_VALUE_GET_TAG(obj) == JS_TAG_MODULE) {
+        if (obj.tag() == JS_TAG_MODULE) {
             js_module_set_import_meta(ctx, obj, FALSE, FALSE);
         }
         JS_FreeValue(ctx, obj);
     } else {
-        if (JS_VALUE_GET_TAG(obj) == JS_TAG_MODULE) {
+        if (obj.tag() == JS_TAG_MODULE) {
             if (JS_ResolveModule(ctx, obj) < 0) {
                 JS_FreeValue(ctx, obj);
                 goto exception;

@@ -39,11 +39,11 @@ static void js_print_float64(JSPrintValueState *s, double d)
 
 static uint32_t js_string_get_length(JSValueConst val)
 {
-    if (JS_VALUE_GET_TAG(val) == JS_TAG_STRING) {
+    if (val.tag() == JS_TAG_STRING) {
         JSString *p = JS_VALUE_GET_STRING(val);
         return p->len;
-    } else if (JS_VALUE_GET_TAG(val) == JS_TAG_STRING_ROPE) {
-        JSStringRope *r = (JSStringRope *)JS_VALUE_GET_PTR(val);
+    } else if (val.tag() == JS_TAG_STRING_ROPE) {
+        JSStringRope *r = (JSStringRope *)val.as_ptr();
         return r->len;
     } else {
         return 0;
@@ -111,26 +111,26 @@ static void js_print_string1(JSPrintValueState *s, JSString *p, int len, int sep
 static void js_print_string_rec(JSPrintValueState *s, JSValueConst val,
                                 int sep, uint32_t pos)
 {
-    if (JS_VALUE_GET_TAG(val) == JS_TAG_STRING) {
+    if (val.tag() == JS_TAG_STRING) {
         JSString *p = JS_VALUE_GET_STRING(val);
         uint32_t len;
         if (pos < s->options.max_string_length) {
             len = min_uint32(p->len, s->options.max_string_length - pos);
             js_print_string1(s, p, len, sep);
         }
-    } else if (JS_VALUE_GET_TAG(val) == JS_TAG_STRING_ROPE) {
-        JSStringRope *r = (JSStringRope *)JS_VALUE_GET_PTR(val);
+    } else if (val.tag() == JS_TAG_STRING_ROPE) {
+        JSStringRope *r = (JSStringRope *)val.as_ptr();
         js_print_string_rec(s, r->left, sep, pos);
         js_print_string_rec(s, r->right, sep, pos + js_string_get_length(r->left));
     } else {
-        js_printf(s, "<invalid string tag %d>", (int)JS_VALUE_GET_TAG(val));
+        js_printf(s, "<invalid string tag %d>", (int)val.tag());
     }
 }
 
 static void js_print_string(JSPrintValueState *s, JSValueConst val)
 {
     int sep;
-    if (s->options.raw_dump && JS_VALUE_GET_TAG(val) == JS_TAG_STRING) {
+    if (s->options.raw_dump && val.tag() == JS_TAG_STRING) {
         JSString *p = JS_VALUE_GET_STRING(val);
         js_printf(s, "%d", js_rc(p)->ref_count);
         sep = (js_rc(p)->ref_count == 1) ? '\"' : '\'';
@@ -222,11 +222,11 @@ static uint32_t js_print_array_get_length(JSObject *p)
     if ((prs->flags & JS_PROP_TMASK) != JS_PROP_NORMAL)
         return 0;
     val = pr->u.value;
-    switch(JS_VALUE_GET_NORM_TAG(val)) {
+    switch(val.norm_tag()) {
     case JS_TAG_INT:
-        return JS_VALUE_GET_INT(val);
+        return val.as_int();
     case JS_TAG_FLOAT64:
-        return (uint32_t)JS_VALUE_GET_FLOAT64(val);
+        return (uint32_t)val.as_float64();
     default:
         return 0;
     }
@@ -619,15 +619,15 @@ static int js_print_stack_index(JSPrintValueState *s, JSObject *p)
 
 static void js_print_value(JSPrintValueState *s, JSValueConst val)
 {
-    uint32_t tag = JS_VALUE_GET_NORM_TAG(val);
+    uint32_t tag = val.norm_tag();
     const char *str;
 
     switch((int)(tag)) {
     case JS_TAG_INT:
-        js_printf(s, "%d", JS_VALUE_GET_INT(val));
+        js_printf(s, "%d", val.as_int());
         break;
     case JS_TAG_BOOL:
-        if (JS_VALUE_GET_BOOL(val))
+        if (val.as_bool())
             str = "true";
         else
             str = "false";
@@ -647,10 +647,10 @@ static void js_print_value(JSPrintValueState *s, JSValueConst val)
         js_puts(s, str);
         break;
     case JS_TAG_FLOAT64:
-        js_print_float64(s, JS_VALUE_GET_FLOAT64(val));
+        js_print_float64(s, val.as_float64());
         break;
     case JS_TAG_SHORT_BIG_INT:
-        js_printf(s, "%" PRId64 "n", (int64_t)JS_VALUE_GET_SHORT_BIG_INT(val));
+        js_printf(s, "%" PRId64 "n", (int64_t)val.as_short_big_int());
         break;
     case JS_TAG_BIG_INT:
         if (!s->options.raw_dump && s->ctx) {
@@ -664,7 +664,7 @@ static void js_print_value(JSPrintValueState *s, JSValueConst val)
             JSBigInt *p;
             int sgn, i;
         raw_bigint:
-            p = (JSBigInt *)JS_VALUE_GET_PTR(val);
+            p = (JSBigInt *)val.as_ptr();
             /* In order to avoid allocations we just dump the limbs */
             sgn = js_bigint_sign(p);
             if (sgn)
@@ -695,7 +695,7 @@ static void js_print_value(JSPrintValueState *s, JSValueConst val)
         break;
     case JS_TAG_FUNCTION_BYTECODE:
         {
-            JSFunctionBytecode *b = (JSFunctionBytecode *)JS_VALUE_GET_PTR(val);
+            JSFunctionBytecode *b = (JSFunctionBytecode *)val.as_ptr();
             js_puts(s, "[bytecode ");
             js_print_atom(s, b->func_name);
             js_putc(s, ']');
@@ -725,7 +725,7 @@ static void js_print_value(JSPrintValueState *s, JSValueConst val)
         break;
     case JS_TAG_SYMBOL:
         {
-            JSAtomStruct *p = (JSAtomStruct *)JS_VALUE_GET_PTR(val);
+            JSAtomStruct *p = (JSAtomStruct *)val.as_ptr();
             js_print_atom(s, js_get_atom_index(s->rt, p));
         }
         break;

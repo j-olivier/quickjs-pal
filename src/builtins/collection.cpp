@@ -12,12 +12,12 @@
 
 BOOL js_weakref_is_target(JSValueConst val)
 {
-    switch (JS_VALUE_GET_TAG(val)) {
+    switch (val.tag()) {
     case JS_TAG_OBJECT:
         return TRUE;
     case JS_TAG_SYMBOL:
         {
-            JSAtomStruct *p = (JSAtomStruct *)JS_VALUE_GET_PTR(val);
+            JSAtomStruct *p = (JSAtomStruct *)val.as_ptr();
             if (p->atom_type == JS_ATOM_TYPE_SYMBOL &&
                 p->hash != JS_ATOM_HASH_PRIVATE)
                 return TRUE;
@@ -36,14 +36,14 @@ BOOL js_weakref_is_live(JSValueConst val)
     void *p;
     if (JS_IsUndefined(val))
         return TRUE;
-    p = JS_VALUE_GET_PTR(val);
+    p = val.as_ptr();
     return (js_rc(p)->ref_count != 0);
 }
 
 /* 'val' can be JS_UNDEFINED */
 void js_weakref_free(JSRuntime *rt, JSValue val)
 {
-    if (JS_VALUE_GET_TAG(val) == JS_TAG_OBJECT) {
+    if (val.tag() == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(val);
         assert(p->weakref_count >= 1);
         p->weakref_count--;
@@ -54,7 +54,7 @@ void js_weakref_free(JSRuntime *rt, JSValue val)
             js_rc(p)->mark == 0) {
             js_free_rt(rt, p);
         }
-    } else if (JS_VALUE_GET_TAG(val) == JS_TAG_SYMBOL) {
+    } else if (val.tag() == JS_TAG_SYMBOL) {
         JSString *p = JS_VALUE_GET_STRING(val);
         assert(p->hash >= 1);
         p->hash--;
@@ -69,10 +69,10 @@ void js_weakref_free(JSRuntime *rt, JSValue val)
    js_weakref_is_target). */
 JSValue js_weakref_new(JSContext *ctx, JSValueConst val)
 {
-    if (JS_VALUE_GET_TAG(val) == JS_TAG_OBJECT) {
+    if (val.tag() == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(val);
         p->weakref_count++;
-    } else if (JS_VALUE_GET_TAG(val) == JS_TAG_SYMBOL) {
+    } else if (val.tag() == JS_TAG_SYMBOL) {
         JSString *p = JS_VALUE_GET_STRING(val);
         /* XXX: could return an exception if too many references */
         assert(p->hash < JS_ATOM_HASH_MASK - 2);
@@ -200,9 +200,9 @@ static JSValue js_map_constructor(JSContext *ctx, JSValueConst new_target,
 /* XXX: could normalize strings to speed up comparison */
 static JSValue map_normalize_key(JSContext *ctx, JSValue key)
 {
-    uint32_t tag = JS_VALUE_GET_TAG(key);
+    uint32_t tag = key.tag();
     /* convert -0.0 to +0.0 */
-    if (JS_TAG_IS_FLOAT64(tag) && JS_VALUE_GET_FLOAT64(key) == 0.0) {
+    if (JS_TAG_IS_FLOAT64(tag) && key.as_float64() == 0.0) {
         key = JS_NewInt32(ctx, 0);
     }
     return key;
@@ -241,7 +241,7 @@ static uint32_t map_hash_pointer(uintptr_t a, int hash_bits)
 /* precondition: 1 <= hash_bits <= 32 */
 static uint32_t map_hash_key(JSValueConst key, int hash_bits)
 {
-    uint32_t tag = JS_VALUE_GET_NORM_TAG(key);
+    uint32_t tag = key.norm_tag();
     uint32_t h;
     double d;
     JSBigInt *p;
@@ -249,7 +249,7 @@ static uint32_t map_hash_key(JSValueConst key, int hash_bits)
     
     switch((int)(tag)) {
     case JS_TAG_BOOL:
-        h = map_hash32(JS_VALUE_GET_INT(key) ^ JS_TAG_BOOL, hash_bits);
+        h = map_hash32(key.as_int() ^ JS_TAG_BOOL, hash_bits);
         break;
     case JS_TAG_STRING:
         h = map_hash32(hash_string(JS_VALUE_GET_STRING(key), 0) ^ JS_TAG_STRING, hash_bits);
@@ -259,13 +259,13 @@ static uint32_t map_hash_key(JSValueConst key, int hash_bits)
         break;
     case JS_TAG_OBJECT:
     case JS_TAG_SYMBOL:
-        h = map_hash_pointer((uintptr_t)JS_VALUE_GET_PTR(key) ^ tag, hash_bits);
+        h = map_hash_pointer((uintptr_t)key.as_ptr() ^ tag, hash_bits);
         break;
     case JS_TAG_INT:
-        d = JS_VALUE_GET_INT(key);
+        d = key.as_int();
         goto hash_float64;
     case JS_TAG_FLOAT64:
-        d = JS_VALUE_GET_FLOAT64(key);
+        d = key.as_float64();
         /* normalize the NaN */
         if (isnan(d))
             d = JS_FLOAT64_NAN;
@@ -276,7 +276,7 @@ static uint32_t map_hash_key(JSValueConst key, int hash_bits)
         p = js_bigint_set_short(&buf, key);
         goto hash_bigint;
     case JS_TAG_BIG_INT:
-        p = (JSBigInt *)JS_VALUE_GET_PTR(key);
+        p = (JSBigInt *)key.as_ptr();
     hash_bigint:
         {
             int i;

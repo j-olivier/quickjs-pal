@@ -27,7 +27,7 @@ static JSValue js_Date_parse(JSContext *ctx, JSValueConst this_val,
 
 __exception int JS_ThisDateValue(JSContext *ctx, double *valp, JSValueConst this_val)
 {
-    if (JS_VALUE_GET_TAG(this_val) == JS_TAG_OBJECT) {
+    if (this_val.tag() == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(this_val);
         if (p->class_id == JS_CLASS_DATE && JS_IsNumber(p->u.object_data))
             return JS_ToFloat64(ctx, valp, p->u.object_data);
@@ -38,7 +38,7 @@ __exception int JS_ThisDateValue(JSContext *ctx, double *valp, JSValueConst this
 
 static JSValue JS_SetThisDateValue(JSContext *ctx, JSValueConst this_val, double v)
 {
-    if (JS_VALUE_GET_TAG(this_val) == JS_TAG_OBJECT) {
+    if (this_val.tag() == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(this_val);
         if (p->class_id == JS_CLASS_DATE) {
             JS_FreeValue(ctx, p->u.object_data);
@@ -421,7 +421,7 @@ static JSValue js_date_constructor(JSContext *ctx, JSValueConst new_target,
         val = date_now(ctx->rt);
     } else if (n == 1) {
         JSValue v, dv;
-        if (JS_VALUE_GET_TAG(argv[0]) == JS_TAG_OBJECT) {
+        if (argv[0].tag() == JS_TAG_OBJECT) {
             JSObject *p = JS_VALUE_GET_OBJ(argv[0]);
             if (p->class_id == JS_CLASS_DATE && JS_IsNumber(p->u.object_data)) {
                 if (JS_ToFloat64(ctx, &val, p->u.object_data))

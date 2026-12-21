@@ -373,7 +373,7 @@ static JSValue js_async_dispose_step(JSContext *ctx, JSValueConst this_val,
 {
     JSValueConst value = func_data[0];
     JSValueConst method = func_data[1];
-    int hint = JS_VALUE_GET_INT(func_data[2]);
+    int hint = func_data[2].as_int();
     BOOL has_prev_err = (magic == 1);
     JSValue ret;
 

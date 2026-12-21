@@ -261,7 +261,7 @@ endif
 endif
 endif
 
-all: $(OBJDIR) $(OBJDIR)/src/quickjs.check.o $(OBJDIR)/src/tools/qjs.check.o $(PROGS)
+all: $(OBJDIR) $(PROGS)
 
 # files of src/ compiled as separate translation units; the other fragments are
 # still included by quickjs.c
@@ -405,12 +405,6 @@ $(OBJDIR)/%.fuzz.o: %.c | $(OBJDIR)
 
 $(OBJDIR)/%.fuzz.o: %.cpp | $(OBJDIR)
 	$(CXX) $(CXXSTD) $(CFLAGS_OPT) -fsanitize=fuzzer-no-link -c -o $@ $<
-
-$(OBJDIR)/%.check.o: %.c | $(OBJDIR)
-	$(CC) $(CFLAGS) -DCONFIG_CHECK_JSVALUE -c -o $@ $<
-
-$(OBJDIR)/%.check.o: %.cpp | $(OBJDIR)
-	$(CXX) $(CXXSTD) $(CFLAGS) -DCONFIG_CHECK_JSVALUE -c -o $@ $<
 
 regexp_test: src/regexp/libregexp.cpp src/unicode/libunicode.cpp src/util/cutils.cpp
 	$(CXX) $(CXXSTD) $(LDFLAGS) $(CFLAGS) -DTEST -o $@ src/regexp/libregexp.cpp src/unicode/libunicode.cpp src/util/cutils.cpp $(LIBS)

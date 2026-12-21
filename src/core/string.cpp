@@ -335,8 +335,8 @@ int string_buffer_concat_value(StringBuffer *s, JSValueConst v)
         /* prevent exception overload */
         return -1;
     }
-    if (unlikely(JS_VALUE_GET_TAG(v) != JS_TAG_STRING)) {
-        if (JS_VALUE_GET_TAG(v) == JS_TAG_STRING_ROPE) {
+    if (unlikely(v.tag() != JS_TAG_STRING)) {
+        if (v.tag() == JS_TAG_STRING_ROPE) {
             JSStringRope *r = JS_VALUE_GET_STRING_ROPE(v);
             /* recursion is acceptable because the rope depth is bounded */
             if (string_buffer_concat_value(s, r->left))
@@ -366,7 +366,7 @@ int string_buffer_concat_value_free(StringBuffer *s, JSValue v)
         JS_FreeValue(s->ctx, v);
         return -1;
     }
-    if (unlikely(JS_VALUE_GET_TAG(v) != JS_TAG_STRING)) {
+    if (unlikely(v.tag() != JS_TAG_STRING)) {
         v = JS_ToStringFree(s->ctx, v);
         if (JS_IsException(v))
             return string_buffer_set_error(s);
@@ -488,7 +488,7 @@ JSValue JS_ConcatString3(JSContext *ctx, const char *str1,
     int len1, len3;
     JSString *p;
 
-    if (unlikely(JS_VALUE_GET_TAG(str2) != JS_TAG_STRING)) {
+    if (unlikely(str2.tag() != JS_TAG_STRING)) {
         str2 = JS_ToStringFree(ctx, str2);
         if (JS_IsException(str2))
             goto fail;
@@ -534,7 +534,7 @@ const char *JS_ToCStringLen2(JSContext *ctx, size_t *plen, JSValueConst val1, BO
     int pos, len, c, c1;
     uint8_t *q;
 
-    if (JS_VALUE_GET_TAG(val1) != JS_TAG_STRING) {
+    if (val1.tag() != JS_TAG_STRING) {
         val = JS_ToString(ctx, val1);
         if (JS_IsException(val))
             goto fail;
@@ -755,7 +755,7 @@ static JSValue JS_ConcatString1(JSContext *ctx,
 }
 
 static BOOL JS_ConcatStringInPlace(JSContext *ctx, JSString *p1, JSValueConst op2) {
-    if (JS_VALUE_GET_TAG(op2) == JS_TAG_STRING) {
+    if (op2.tag() == JS_TAG_STRING) {
         JSString *p2 = JS_VALUE_GET_STRING(op2);
         size_t size1;
 
@@ -809,12 +809,12 @@ static JSValue JS_ConcatString2(JSContext *ctx, JSValue op1, JSValue op2)
 /* Return the character at position 'idx'. 'val' must be a string or rope */
 static int string_rope_get(JSValueConst val, uint32_t idx)
 {
-    if (JS_VALUE_GET_TAG(val) == JS_TAG_STRING) {
+    if (val.tag() == JS_TAG_STRING) {
         return string_get(JS_VALUE_GET_STRING(val), idx);
     } else {
         JSStringRope *r = JS_VALUE_GET_STRING_ROPE(val);
         uint32_t len;
-        if (JS_VALUE_GET_TAG(r->left) == JS_TAG_STRING)
+        if (r->left.tag() == JS_TAG_STRING)
             len = JS_VALUE_GET_STRING(r->left)->len;
         else
             len = JS_VALUE_GET_STRING_ROPE(r->left)->len;
@@ -846,7 +846,7 @@ static JSString *string_rope_iter_next(JSStringRopeIter *s)
         return NULL;
     val = s->stack[--s->stack_len];
     for(;;) {
-        if (JS_VALUE_GET_TAG(val) == JS_TAG_STRING)
+        if (val.tag() == JS_TAG_STRING)
             return JS_VALUE_GET_STRING(val);
         r = JS_VALUE_GET_STRING_ROPE(val);
         assert(s->stack_len < JS_STRING_ROPE_MAX_DEPTH);
@@ -857,7 +857,7 @@ static JSString *string_rope_iter_next(JSStringRopeIter *s)
 
 static uint32_t string_rope_get_len(JSValueConst val)
 {
-    if (JS_VALUE_GET_TAG(val) == JS_TAG_STRING)
+    if (val.tag() == JS_TAG_STRING)
         return JS_VALUE_GET_STRING(val)->len;
     else
         return JS_VALUE_GET_STRING_ROPE(val)->len;
@@ -923,7 +923,7 @@ static JSValue js_linearize_string_rope(JSContext *ctx, JSValue rope)
     r = JS_VALUE_GET_STRING_ROPE(rope);
 
     /* check whether it is already linearized */
-    if (JS_VALUE_GET_TAG(r->right) == JS_TAG_STRING &&
+    if (r->right.tag() == JS_TAG_STRING &&
         JS_VALUE_GET_STRING(r->right)->len == 0) {
         ret = JS_DupValue(ctx, r->left);
         JS_FreeValue(ctx, rope);
@@ -958,7 +958,7 @@ static JSValue js_new_string_rope(JSContext *ctx, JSValue op1, JSValue op2)
     JSStringRope *r;
     JSValue res;
     
-    if (JS_VALUE_GET_TAG(op1) == JS_TAG_STRING) {
+    if (op1.tag() == JS_TAG_STRING) {
         JSString *p1 = JS_VALUE_GET_STRING(op1);
         len = p1->len;
         is_wide_char = p1->is_wide_char;
@@ -970,7 +970,7 @@ static JSValue js_new_string_rope(JSContext *ctx, JSValue op1, JSValue op2)
         depth = r1->depth;
     }
 
-    if (JS_VALUE_GET_TAG(op2) == JS_TAG_STRING) {
+    if (op2.tag() == JS_TAG_STRING) {
         JSString *p2 = JS_VALUE_GET_STRING(op2);
         len += p2->len;
         is_wide_char |= p2->is_wide_char;
@@ -1001,7 +1001,7 @@ static JSValue js_new_string_rope(JSContext *ctx, JSValue op1, JSValue op2)
 #endif
         res2 = js_rebalancee_string_rope(ctx, res);
 #ifdef DUMP_ROPE_REBALANCE
-        if (JS_VALUE_GET_TAG(res2) == JS_TAG_STRING_ROPE) 
+        if (res2.tag() == JS_TAG_STRING_ROPE) 
             printf("rebalance: final depth=%d\n", JS_VALUE_GET_STRING_ROPE(res2)->depth);
 #endif
         JS_FreeValue(ctx, res);
@@ -1035,7 +1035,7 @@ static const uint32_t rope_bucket_len[ROPE_N_BUCKETS] = {
 static int js_rebalancee_string_rope_rec(JSContext *ctx, JSValue *buckets,
                                           JSValueConst val)
 {
-    if (JS_VALUE_GET_TAG(val) == JS_TAG_STRING) {
+    if (val.tag() == JS_TAG_STRING) {
         JSString *p = JS_VALUE_GET_STRING(val);
         uint32_t len, i;
         JSValue a, b;
@@ -1129,16 +1129,16 @@ JSValue JS_ConcatString(JSContext *ctx, JSValue op1, JSValue op2)
 {
     JSString *p1, *p2;
 
-    if (unlikely(JS_VALUE_GET_TAG(op1) != JS_TAG_STRING &&
-                 JS_VALUE_GET_TAG(op1) != JS_TAG_STRING_ROPE)) {
+    if (unlikely(op1.tag() != JS_TAG_STRING &&
+                 op1.tag() != JS_TAG_STRING_ROPE)) {
         op1 = JS_ToStringFree(ctx, op1);
         if (JS_IsException(op1)) {
             JS_FreeValue(ctx, op2);
             return JS_EXCEPTION;
         }
     }
-    if (unlikely(JS_VALUE_GET_TAG(op2) != JS_TAG_STRING &&
-                 JS_VALUE_GET_TAG(op2) != JS_TAG_STRING_ROPE)) {
+    if (unlikely(op2.tag() != JS_TAG_STRING &&
+                 op2.tag() != JS_TAG_STRING_ROPE)) {
         op2 = JS_ToStringFree(ctx, op2);
         if (JS_IsException(op2)) {
             JS_FreeValue(ctx, op1);
@@ -1147,14 +1147,14 @@ JSValue JS_ConcatString(JSContext *ctx, JSValue op1, JSValue op2)
     }
 
     /* normal concatenation for short strings */
-    if (JS_VALUE_GET_TAG(op2) == JS_TAG_STRING) {
+    if (op2.tag() == JS_TAG_STRING) {
         p2 = JS_VALUE_GET_STRING(op2);
         if (p2->len == 0) {
             JS_FreeValue(ctx, op2);
             return op1;
         }
         if (p2->len <= JS_STRING_ROPE_SHORT_LEN) {
-            if (JS_VALUE_GET_TAG(op1) == JS_TAG_STRING) {
+            if (op1.tag() == JS_TAG_STRING) {
                 p1 = JS_VALUE_GET_STRING(op1);
                 if (p1->len <= JS_STRING_ROPE_SHORT2_LEN) {
                     return JS_ConcatString2(ctx, op1, op2);
@@ -1164,7 +1164,7 @@ JSValue JS_ConcatString(JSContext *ctx, JSValue op1, JSValue op2)
             } else {
                 JSStringRope *r1;
                 r1 = JS_VALUE_GET_STRING_ROPE(op1);
-                if (JS_VALUE_GET_TAG(r1->right) == JS_TAG_STRING &&
+                if (r1->right.tag() == JS_TAG_STRING &&
                     JS_VALUE_GET_STRING(r1->right)->len <= JS_STRING_ROPE_SHORT_LEN) {
                     JSValue val, ret;
                     val = JS_ConcatString2(ctx, JS_DupValue(ctx, r1->right), op2);
@@ -1178,7 +1178,7 @@ JSValue JS_ConcatString(JSContext *ctx, JSValue op1, JSValue op2)
                 }
             }
         }
-    } else if (JS_VALUE_GET_TAG(op1) == JS_TAG_STRING) {
+    } else if (op1.tag() == JS_TAG_STRING) {
         JSStringRope *r2;
         p1 = JS_VALUE_GET_STRING(op1);
         if (p1->len == 0) {
@@ -1186,7 +1186,7 @@ JSValue JS_ConcatString(JSContext *ctx, JSValue op1, JSValue op2)
             return op2;
         }
         r2 = JS_VALUE_GET_STRING_ROPE(op2);
-        if (JS_VALUE_GET_TAG(r2->left) == JS_TAG_STRING &&
+        if (r2->left.tag() == JS_TAG_STRING &&
             JS_VALUE_GET_STRING(r2->left)->len <= JS_STRING_ROPE_SHORT_LEN) {
             JSValue val, ret;
             val = JS_ConcatString2(ctx, op1, JS_DupValue(ctx, r2->left));

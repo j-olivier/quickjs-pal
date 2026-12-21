@@ -561,7 +561,7 @@ static JSValue js_json_isRawJSON(JSContext *ctx, JSValueConst this_val,
                                  int argc, JSValueConst *argv)
 {
     JSValueConst obj = argv[0];
-    if (JS_VALUE_GET_TAG(obj) == JS_TAG_OBJECT) {
+    if (obj.tag() == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(obj);
         return JS_NewBool(ctx, p->class_id == JS_CLASS_RAWJSON);
     } else {
@@ -724,7 +724,7 @@ static JSValue js_json_check(JSContext *ctx, JSONStringifyContext *jsc,
             goto exception;
     }
 
-    switch (JS_VALUE_GET_NORM_TAG(val)) {
+    switch (val.norm_tag()) {
     case JS_TAG_OBJECT:
         if (JS_IsFunction(ctx, val))
             break;
@@ -907,12 +907,12 @@ static int js_json_to_str(JSContext *ctx, JSONStringifyContext *jsc,
         return 0;
     }
  concat_primitive:
-    switch (JS_VALUE_GET_NORM_TAG(val)) {
+    switch (val.norm_tag()) {
     case JS_TAG_STRING:
     case JS_TAG_STRING_ROPE:
         return JS_ToQuotedStringFree(ctx, jsc->b, val);
     case JS_TAG_FLOAT64:
-        if (!isfinite(JS_VALUE_GET_FLOAT64(val))) {
+        if (!isfinite(val.as_float64())) {
             val = JS_NULL;
         }
         goto concat_value;

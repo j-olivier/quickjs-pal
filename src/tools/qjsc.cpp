@@ -327,7 +327,7 @@ JSModuleDef *jsc_module_loader(JSContext *ctx,
             output_object_code(ctx, outfile, val, cname, CNAME_TYPE_MODULE);
             
             /* the module is already referenced, so we must free it */
-            m = (JSModuleDef *)JS_VALUE_GET_PTR(val);
+            m = (JSModuleDef *)val.as_ptr();
             JS_FreeValue(ctx, val);
         } else {
             /* create a dummy module */

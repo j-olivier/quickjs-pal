@@ -221,11 +221,11 @@ JSValue js_generator_next(JSContext *ctx, JSValueConst this_val,
             free_generator_stack(ctx, s);
             return func_ret;
         } else {
-            assert(JS_VALUE_GET_TAG(func_ret) == JS_TAG_INT);
+            assert(func_ret.tag() == JS_TAG_INT);
             /* get the returned yield value at the top of the stack */
             ret = sf->cur_sp[-1];
             sf->cur_sp[-1] = JS_UNDEFINED;
-            if (JS_VALUE_GET_INT(func_ret) == FUNC_RET_YIELD_STAR) {
+            if (func_ret.as_int() == FUNC_RET_YIELD_STAR) {
                 s->state = JS_GENERATOR_STATE_SUSPENDED_YIELD_STAR;
                 /* return (value, done) object */
                 *pdone = 2;
@@ -716,8 +716,8 @@ static void js_async_generator_resume_next(JSContext *ctx,
                 }
             } else {
                 int func_ret_code, ret;
-                assert(JS_VALUE_GET_TAG(func_ret) == JS_TAG_INT);
-                func_ret_code = JS_VALUE_GET_INT(func_ret);
+                assert(func_ret.tag() == JS_TAG_INT);
+                func_ret_code = func_ret.as_int();
                 value = s->func_state->frame.cur_sp[-1];
                 s->func_state->frame.cur_sp[-1] = JS_UNDEFINED;
                 switch(func_ret_code) {

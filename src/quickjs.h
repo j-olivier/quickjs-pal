@@ -108,46 +108,11 @@ typedef struct JSRefCountHeader {
 
 #define JS_FLOAT64_NAN NAN
 
-#ifdef CONFIG_CHECK_JSVALUE
-/* JSValue consistency : it is not possible to run the code in this
-   mode, but it is useful to detect simple reference counting
-   errors. It would be interesting to modify a static C analyzer to
-   handle specific annotations (clang has such annotations but only
-   for objective C) */
-typedef struct __JSValue *JSValue;
-typedef const struct __JSValue *JSValueConst;
+/* tags >= JS_TAG_FLOAT64 are all floats (the double is stored in the tag and payload bits) */
+#define JS_TAG_IS_FLOAT64(tag) ((unsigned)((tag) - JS_TAG_FIRST) >= (JS_TAG_FLOAT64 - JS_TAG_FIRST))
 
-#define JS_VALUE_GET_TAG(v) (int)((uintptr_t)(v) & 0xf)
-/* same as JS_VALUE_GET_TAG, but return JS_TAG_FLOAT64 with NaN boxing */
-#define JS_VALUE_GET_NORM_TAG(v) JS_VALUE_GET_TAG(v)
-#define JS_VALUE_GET_INT(v) (int)((intptr_t)(v) >> 4)
-#define JS_VALUE_GET_BOOL(v) JS_VALUE_GET_INT(v)
-#define JS_VALUE_GET_FLOAT64(v) (double)JS_VALUE_GET_INT(v)
-#define JS_VALUE_GET_SHORT_BIG_INT(v) JS_VALUE_GET_INT(v)
-#define JS_VALUE_GET_PTR(v) (void *)((intptr_t)(v) & ~0xf)
-
-#define JS_MKVAL(tag, val) (JSValue)(intptr_t)(((val) << 4) | (tag))
-#define JS_MKPTR(tag, p) (JSValue)((intptr_t)(p) | (tag))
-
-#define JS_TAG_IS_FLOAT64(tag) ((unsigned)(tag) == JS_TAG_FLOAT64)
-
-#define JS_NAN JS_MKVAL(JS_TAG_FLOAT64, 1)
-
-static inline JSValue __JS_NewFloat64(JSContext *ctx, double d)
-{
-    return JS_MKVAL(JS_TAG_FLOAT64, (int)d);
-}
-
-static inline JS_BOOL JS_VALUE_IS_NAN(JSValue v)
-{
-    return 0;
-}
-
-static inline JSValue __JS_NewShortBigInt(JSContext *ctx, int32_t d)
-{
-    return JS_MKVAL(JS_TAG_SHORT_BIG_INT, d);
-}
-#else
+#define JS_FLOAT64_ADDEND (0x7ff8000000000000 + ((uint64_t)(-JS_TAG_FIRST) << JS_NAN_BOX_TAG_SHIFT))
+#define JS_NAN_BITS (0xfff8000000000000 - JS_FLOAT64_ADDEND)
 
 #ifdef __cplusplus
 /* strongly typed NaN boxed value: no implicit conversion from or to
@@ -155,45 +120,77 @@ static inline JSValue __JS_NewShortBigInt(JSContext *ctx, int32_t d)
    are the same as a plain uint64_t. */
 struct JSValue {
     uint64_t bits;
+
     static constexpr JSValue from_bits(uint64_t b) { JSValue v = { b }; return v; }
+    static constexpr JSValue make_val(int tag, uint32_t val) {
+        return from_bits(((uint64_t)tag << JS_NAN_BOX_TAG_SHIFT) | val);
+    }
+    static JSValue make_ptr(int tag, const void *p) {
+        return from_bits(((uint64_t)tag << JS_NAN_BOX_TAG_SHIFT) | (uintptr_t)p);
+    }
+
     constexpr bool operator==(JSValue o) const { return bits == o.bits; }
     constexpr bool operator!=(JSValue o) const { return bits != o.bits; }
+
+    /* the tag is a single arithmetic shift: keep it branch free */
+    constexpr int tag() const { return (int)((int64_t)bits >> JS_NAN_BOX_TAG_SHIFT); }
+    /* same as tag(), but return JS_TAG_FLOAT64 for all the floats */
+    int norm_tag() const {
+        int t = tag();
+        return JS_TAG_IS_FLOAT64(t) ? JS_TAG_FLOAT64 : t;
+    }
+    constexpr int as_int() const { return (int)bits; }
+    constexpr int as_bool() const { return (int)bits; }
+    constexpr int as_short_big_int() const { return (int)bits; }
+    void *as_ptr() const {
+        return (void *)(intptr_t)(bits & (((uint64_t)1 << JS_NAN_BOX_TAG_SHIFT) - 1));
+    }
+    double as_float64() const {
+        union { uint64_t u; double d; } u;
+        u.u = bits + JS_FLOAT64_ADDEND;
+        return u.d;
+    }
+    constexpr bool is_nan() const { return tag() == (int)((int64_t)JS_NAN_BITS >> JS_NAN_BOX_TAG_SHIFT); }
+    constexpr bool has_ref_count() const { return (unsigned)tag() >= (unsigned)JS_TAG_FIRST; }
+
+    static constexpr bool both_int(JSValue a, JSValue b) { return (a.tag() | b.tag()) == 0; }
+    static constexpr bool both_float(JSValue a, JSValue b) {
+        return JS_TAG_IS_FLOAT64(a.tag()) && JS_TAG_IS_FLOAT64(b.tag());
+    }
 };
 static_assert(sizeof(JSValue) == sizeof(uint64_t), "JSValue must stay a single register");
 static_assert(__is_trivially_copyable(JSValue), "JSValue must be trivially copyable");
 typedef JSValue JSValueConst;
-#define JS_VALUE_BITS(v) ((v).bits)
-#define JS_VALUE_FROM_BITS(b) JSValue::from_bits(b)
+#define JS_VALUE_GET_TAG(v) ((v).tag())
+#define JS_VALUE_GET_INT(v) ((v).as_int())
+#define JS_VALUE_GET_BOOL(v) ((v).as_bool())
+#define JS_VALUE_GET_SHORT_BIG_INT(v) ((v).as_short_big_int())
+#define JS_VALUE_GET_PTR(v) ((v).as_ptr())
+#define JS_VALUE_GET_NORM_TAG(v) ((v).norm_tag())
+#define JS_VALUE_GET_FLOAT64(v) ((v).as_float64())
+#define JS_VALUE_IS_NAN(v) ((v).is_nan())
+#define JS_VALUE_HAS_REF_COUNT(v) ((v).has_ref_count())
+#define JS_VALUE_IS_BOTH_INT(v1, v2) JSValue::both_int((v1), (v2))
+#define JS_VALUE_IS_BOTH_FLOAT(v1, v2) JSValue::both_float((v1), (v2))
+#define JS_MKVAL(tag, val) JSValue::make_val((tag), (uint32_t)(val))
+#define JS_MKPTR(tag, ptr) JSValue::make_ptr((tag), (ptr))
+#define JS_NAN JSValue::from_bits(JS_NAN_BITS)
 #else
 typedef uint64_t JSValue;
 #define JSValueConst JSValue
-#define JS_VALUE_BITS(v) (v)
-#define JS_VALUE_FROM_BITS(b) (b)
+#define JS_MKVAL(tag, val) (((uint64_t)(tag) << JS_NAN_BOX_TAG_SHIFT) | (uint32_t)(val))
+#define JS_MKPTR(tag, ptr) (((uint64_t)(tag) << JS_NAN_BOX_TAG_SHIFT) | (uintptr_t)(ptr))
+#define JS_NAN JS_NAN_BITS
+#define JS_VALUE_GET_TAG(v) (int)((int64_t)(v) >> JS_NAN_BOX_TAG_SHIFT)
+#define JS_VALUE_GET_INT(v) (int)(v)
+#define JS_VALUE_GET_BOOL(v) (int)(v)
+#define JS_VALUE_GET_SHORT_BIG_INT(v) (int)(v)
+#define JS_VALUE_GET_PTR(v) (void *)(intptr_t)((v) & (((uint64_t)1 << JS_NAN_BOX_TAG_SHIFT) - 1))
+#define JS_VALUE_GET_NORM_TAG(v) (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(v)) ? JS_TAG_FLOAT64 : JS_VALUE_GET_TAG(v))
+#define JS_VALUE_HAS_REF_COUNT(v) ((unsigned)JS_VALUE_GET_TAG(v) >= (unsigned)JS_TAG_FIRST)
+#define JS_VALUE_IS_BOTH_INT(v1, v2) ((JS_VALUE_GET_TAG(v1) | JS_VALUE_GET_TAG(v2)) == 0)
+#define JS_VALUE_IS_BOTH_FLOAT(v1, v2) (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(v1)) && JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(v2)))
 #endif
-
-#define JS_VALUE_GET_TAG(v) (int)((int64_t)JS_VALUE_BITS(v) >> JS_NAN_BOX_TAG_SHIFT)
-#define JS_VALUE_GET_INT(v) (int)JS_VALUE_BITS(v)
-#define JS_VALUE_GET_BOOL(v) (int)JS_VALUE_BITS(v)
-#define JS_VALUE_GET_SHORT_BIG_INT(v) (int)JS_VALUE_BITS(v)
-#define JS_VALUE_GET_PTR(v) (void *)(intptr_t)(JS_VALUE_BITS(v) & (((uint64_t)1 << JS_NAN_BOX_TAG_SHIFT) - 1))
-
-#define JS_MKVAL(tag, val) JS_VALUE_FROM_BITS(((uint64_t)(tag) << JS_NAN_BOX_TAG_SHIFT) | (uint32_t)(val))
-#define JS_MKPTR(tag, ptr) JS_VALUE_FROM_BITS(((uint64_t)(tag) << JS_NAN_BOX_TAG_SHIFT) | (uintptr_t)(ptr))
-
-#define JS_FLOAT64_ADDEND (0x7ff8000000000000 + ((uint64_t)(-JS_TAG_FIRST) << JS_NAN_BOX_TAG_SHIFT))
-
-static inline double JS_VALUE_GET_FLOAT64(JSValue v)
-{
-    union {
-        uint64_t v;
-        double d;
-    } u;
-    u.v = JS_VALUE_BITS(v);
-    u.v += JS_FLOAT64_ADDEND;
-    return u.d;
-}
-
-#define JS_NAN JS_VALUE_FROM_BITS(0xfff8000000000000 - JS_FLOAT64_ADDEND)
 
 static inline JSValue __JS_NewFloat64(JSContext *ctx, double d)
 {
@@ -205,30 +202,14 @@ static inline JSValue __JS_NewFloat64(JSContext *ctx, double d)
     u.d = d;
     /* normalize NaN */
     if (js_unlikely(d != d))
-        v = 0xfff8000000000000 - JS_FLOAT64_ADDEND;
+        v = JS_NAN_BITS;
     else
         v = u.u64 - JS_FLOAT64_ADDEND;
-    return JS_VALUE_FROM_BITS(v);
-}
-
-#define JS_TAG_IS_FLOAT64(tag) ((unsigned)((tag) - JS_TAG_FIRST) >= (JS_TAG_FLOAT64 - JS_TAG_FIRST))
-
-/* same as JS_VALUE_GET_TAG, but return JS_TAG_FLOAT64 for all the floats */
-static inline int JS_VALUE_GET_NORM_TAG(JSValue v)
-{
-    uint32_t tag;
-    tag = JS_VALUE_GET_TAG(v);
-    if (JS_TAG_IS_FLOAT64(tag))
-        return JS_TAG_FLOAT64;
-    else
-        return tag;
-}
-
-static inline JS_BOOL JS_VALUE_IS_NAN(JSValue v)
-{
-    uint32_t tag;
-    tag = JS_VALUE_GET_TAG(v);
-    return tag == (uint32_t)((int64_t)JS_VALUE_BITS(JS_NAN) >> JS_NAN_BOX_TAG_SHIFT);
+#ifdef __cplusplus
+    return JSValue::from_bits(v);
+#else
+    return v;
+#endif
 }
 
 static inline JSValue __JS_NewShortBigInt(JSContext *ctx, int32_t d)
@@ -236,12 +217,6 @@ static inline JSValue __JS_NewShortBigInt(JSContext *ctx, int32_t d)
     return JS_MKVAL(JS_TAG_SHORT_BIG_INT, d);
 }
 
-#endif /* CONFIG_CHECK_JSVALUE */
-
-#define JS_VALUE_IS_BOTH_INT(v1, v2) ((JS_VALUE_GET_TAG(v1) | JS_VALUE_GET_TAG(v2)) == 0)
-#define JS_VALUE_IS_BOTH_FLOAT(v1, v2) (JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(v1)) && JS_TAG_IS_FLOAT64(JS_VALUE_GET_TAG(v2)))
-
-#define JS_VALUE_HAS_REF_COUNT(v) ((unsigned)JS_VALUE_GET_TAG(v) >= (unsigned)JS_TAG_FIRST)
 
 /* special values */
 #define JS_NULL      JS_MKVAL(JS_TAG_NULL, 0)

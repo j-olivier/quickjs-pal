@@ -114,8 +114,8 @@ JSValue JS_NewRegexp(JSContext *ctx, JSValue pattern, JSValue bc)
     JSRegExp *re;
 
     /* sanity check */
-    if (unlikely(JS_VALUE_GET_TAG(bc) != JS_TAG_STRING ||
-                 JS_VALUE_GET_TAG(pattern) != JS_TAG_STRING)) {
+    if (unlikely(bc.tag() != JS_TAG_STRING ||
+                 pattern.tag() != JS_TAG_STRING)) {
         JS_ThrowTypeError(ctx, "string expected");
         goto fail;
     }
@@ -143,8 +143,8 @@ static JSValue js_regexp_set_internal(JSContext *ctx,
     JSRegExp *re;
 
     /* sanity check */
-    if (unlikely(JS_VALUE_GET_TAG(bc) != JS_TAG_STRING ||
-                 JS_VALUE_GET_TAG(pattern) != JS_TAG_STRING)) {
+    if (unlikely(bc.tag() != JS_TAG_STRING ||
+                 pattern.tag() != JS_TAG_STRING)) {
         JS_ThrowTypeError(ctx, "string expected");
         JS_FreeValue(ctx, obj);
         JS_FreeValue(ctx, bc);
@@ -164,7 +164,7 @@ static JSValue js_regexp_set_internal(JSContext *ctx,
 
 static JSRegExp *js_get_regexp(JSContext *ctx, JSValueConst obj, BOOL throw_error)
 {
-    if (JS_VALUE_GET_TAG(obj) == JS_TAG_OBJECT) {
+    if (obj.tag() == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(obj);
         if (p->class_id == JS_CLASS_REGEXP)
             return &p->u.regexp;
@@ -324,7 +324,7 @@ static JSValue js_regexp_get_source(JSContext *ctx, JSValueConst this_val)
     StringBuffer b_s, *b = &b_s;
     int i, n, c, c2, bra;
 
-    if (JS_VALUE_GET_TAG(this_val) != JS_TAG_OBJECT)
+    if (this_val.tag() != JS_TAG_OBJECT)
         return JS_ThrowTypeErrorNotAnObject(ctx);
 
     if (js_same_value(ctx, this_val, ctx->class_proto[JS_CLASS_REGEXP]))
@@ -388,7 +388,7 @@ static JSValue js_regexp_get_flag(JSContext *ctx, JSValueConst this_val, int mas
     JSRegExp *re;
     int flags;
 
-    if (JS_VALUE_GET_TAG(this_val) != JS_TAG_OBJECT)
+    if (this_val.tag() != JS_TAG_OBJECT)
         return JS_ThrowTypeErrorNotAnObject(ctx);
 
     re = js_get_regexp(ctx, this_val, FALSE);
@@ -421,7 +421,7 @@ static JSValue js_regexp_get_flags(JSContext *ctx, JSValueConst this_val)
     };
     static const char flag_char[RE_FLAG_COUNT] = { 'd', 'g', 'i', 'm', 's', 'u', 'v', 'y' };
     
-    if (JS_VALUE_GET_TAG(this_val) != JS_TAG_OBJECT)
+    if (this_val.tag() != JS_TAG_OBJECT)
         return JS_ThrowTypeErrorNotAnObject(ctx);
 
     for(i = 0; i < RE_FLAG_COUNT; i++) {
@@ -544,8 +544,8 @@ static force_inline int js_regexp_get_lastIndex(JSContext *ctx, int64_t *plast_i
     JSObject *p = JS_VALUE_GET_OBJ(this_val);
     
     /* lastIndex is always the first property (it is not configurable) */
-    if (likely(JS_VALUE_GET_TAG(p->prop[0].u.value) == JS_TAG_INT)) {
-        *plast_index = max_int(JS_VALUE_GET_INT(p->prop[0].u.value), 0);
+    if (likely(p->prop[0].u.value.tag() == JS_TAG_INT)) {
+        *plast_index = max_int(p->prop[0].u.value.as_int(), 0);
         return 0;
     } else {
         return JS_ToLengthFree(ctx, plast_index, JS_DupValue(ctx, p->prop[0].u.value));
@@ -559,7 +559,7 @@ static force_inline int js_regexp_set_lastIndex(JSContext *ctx, JSValueConst thi
     JSObject *p = JS_VALUE_GET_OBJ(this_val);
     
     /* lastIndex is always the first property (it is not configurable) */
-    if (likely(JS_VALUE_GET_TAG(p->prop[0].u.value) == JS_TAG_INT &&
+    if (likely(p->prop[0].u.value.tag() == JS_TAG_INT &&
                (get_shape_prop(p->shape)->flags & JS_PROP_WRITABLE))) {
         set_value(ctx, &p->prop[0].u.value, JS_NewInt32(ctx, last_index));
     } else {
@@ -1252,7 +1252,7 @@ static BOOL js_is_standard_regexp(JSContext *ctx, JSValueConst obj)
     JSShapeProperty *prs;
     JSCFunctionType ft;
     
-    if (JS_VALUE_GET_TAG(obj) != JS_TAG_OBJECT)
+    if (obj.tag() != JS_TAG_OBJECT)
         return FALSE;
     p = JS_VALUE_GET_OBJ(obj);
     if (p->class_id != JS_CLASS_REGEXP)
