@@ -126,7 +126,7 @@ void JS_ComputeMemoryUsage(JSRuntime *rt, JSMemoryUsage *s)
                 s->memory_used_size += m->export_entries_count * sizeof(*m->export_entries);
                 for (i = 0; i < m->export_entries_count; i++) {
                     JSExportEntry *me = &m->export_entries[i];
-                    if (me->export_type == JS_EXPORT_TYPE_LOCAL && me->u.local.var_ref) {
+                    if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL && me->u.local.var_ref) {
                         /* potential multiple count */
                         s->memory_used_count += 1;
                         compute_value_size(me->u.local.var_ref->value, hp);

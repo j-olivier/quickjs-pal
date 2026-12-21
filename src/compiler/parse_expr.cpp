@@ -557,9 +557,9 @@ static __exception int js_parse_object_literal(JSParseState *s)
 
             func_kind = JS_FUNC_NORMAL;
             if (is_getset) {
-                func_type = (JSParseFunctionEnum)(JS_PARSE_FUNC_GETTER + prop_type - PROP_TYPE_GET);
+                func_type = (JSParseFunctionEnum)((int)JSParseFunctionEnum::JS_PARSE_FUNC_GETTER + prop_type - PROP_TYPE_GET);
             } else {
-                func_type = JS_PARSE_FUNC_METHOD;
+                func_type = JSParseFunctionEnum::JS_PARSE_FUNC_METHOD;
                 if (prop_type == PROP_TYPE_STAR)
                     func_kind = JS_FUNC_GENERATOR;
                 else if (prop_type == PROP_TYPE_ASYNC)
@@ -683,7 +683,7 @@ static __exception int js_parse_class_default_ctor(JSParseState *s,
         fd->super_call_allowed = TRUE;
         fd->arguments_allowed = TRUE;
         fd->has_arguments_binding = TRUE;
-        func_type = JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR;
+        func_type = JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR;
         emit_op(s, OP_init_ctor);
         // TODO(bnoordhuis) roll into OP_init_ctor
         emit_op(s, OP_scope_put_var_init);
@@ -691,7 +691,7 @@ static __exception int js_parse_class_default_ctor(JSParseState *s,
         emit_u16(s, 0);
         emit_class_field_init(s);
     } else {
-        func_type = JS_PARSE_FUNC_CLASS_CONSTRUCTOR;
+        func_type = JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR;
         /* error if not invoked as a constructor */
         emit_op(s, OP_check_ctor);
         emit_class_field_init(s);
@@ -849,7 +849,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
         class_name = JS_DupAtom(ctx, s->token.u.ident.atom);
         if (next_token(s))
             goto fail;
-    } else if (!is_class_expr && export_flag != JS_PARSE_EXPORT_DEFAULT) {
+    } else if (!is_class_expr && export_flag != JSParseExportEnum::JS_PARSE_EXPORT_DEFAULT) {
         js_parse_error(s, "class statement requires a name");
         goto fail;
     }
@@ -876,7 +876,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
 
     /* add a 'const' definition for the class name */
     if (class_name != JS_ATOM_NULL) {
-        class_name_var_idx = define_var(s, fd, class_name, JS_VAR_DEF_CONST);
+        class_name_var_idx = define_var(s, fd, class_name, JSVarDefEnum::JS_VAR_DEF_CONST);
         if (class_name_var_idx < 0)
             goto fail;
     }
@@ -943,10 +943,10 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                    reuse 'fields_init_fd' with a specific 'var'
                    scope */
                 // stack is now: <empty>
-                if (js_parse_function_decl2(s, JS_PARSE_FUNC_CLASS_STATIC_INIT,
+                if (js_parse_function_decl2(s, JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_STATIC_INIT,
                                             JS_FUNC_NORMAL, JS_ATOM_NULL,
                                             s->token.ptr,
-                                            JS_PARSE_EXPORT_NONE, &init) < 0) {
+                                            JSParseExportEnum::JS_PARSE_EXPORT_NONE, &init) < 0) {
                     goto fail;
                 }
                 // stack is now: fclosure
@@ -1019,10 +1019,10 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 class_fields[is_static].need_brand = TRUE;
             }
 
-            if (js_parse_function_decl2(s, (JSParseFunctionEnum)(JS_PARSE_FUNC_GETTER + is_set),
+            if (js_parse_function_decl2(s, (JSParseFunctionEnum)((int)JSParseFunctionEnum::JS_PARSE_FUNC_GETTER + is_set),
                                         JS_FUNC_NORMAL, JS_ATOM_NULL,
                                         start_ptr,
-                                        JS_PARSE_EXPORT_NONE, &method_fd))
+                                        JSParseExportEnum::JS_PARSE_EXPORT_NONE, &method_fd))
                 goto fail;
             if (is_private) {
                 method_fd->need_home_object = TRUE; /* needed for brand check */
@@ -1091,7 +1091,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 field_var_name = js_atom_concat_num(ctx, JS_ATOM_computed_field + is_static, cf->computed_fields_count);
                 if (field_var_name == JS_ATOM_NULL)
                     goto fail;
-                if (define_var(s, fd, field_var_name, JS_VAR_DEF_CONST) < 0) {
+                if (define_var(s, fd, field_var_name, JSVarDefEnum::JS_VAR_DEF_CONST) < 0) {
                     JS_FreeAtom(ctx, field_var_name);
                     goto fail;
                 }
@@ -1144,7 +1144,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             JSParseFunctionEnum func_type;
             JSFunctionKindEnum func_kind;
 
-            func_type = JS_PARSE_FUNC_METHOD;
+            func_type = JSParseFunctionEnum::JS_PARSE_FUNC_METHOD;
             func_kind = JS_FUNC_NORMAL;
             if (prop_type == PROP_TYPE_STAR) {
                 func_kind = JS_FUNC_GENERATOR;
@@ -1158,17 +1158,17 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                     goto fail;
                 }
                 if (class_flags & JS_DEFINE_CLASS_HAS_HERITAGE)
-                    func_type = JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR;
+                    func_type = JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR;
                 else
-                    func_type = JS_PARSE_FUNC_CLASS_CONSTRUCTOR;
+                    func_type = JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR;
             }
             if (is_private) {
                 class_fields[is_static].need_brand = TRUE;
             }
-            if (js_parse_function_decl2(s, func_type, func_kind, JS_ATOM_NULL, start_ptr, JS_PARSE_EXPORT_NONE, &method_fd))
+            if (js_parse_function_decl2(s, func_type, func_kind, JS_ATOM_NULL, start_ptr, JSParseExportEnum::JS_PARSE_EXPORT_NONE, &method_fd))
                 goto fail;
-            if (func_type == JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR ||
-                func_type == JS_PARSE_FUNC_CLASS_CONSTRUCTOR) {
+            if (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR ||
+                func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR) {
                 ctor_fd = method_fd;
             } else if (is_private) {
                 method_fd->need_home_object = TRUE; /* needed for brand check */
@@ -1253,7 +1253,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
         /* store the function to initialize the fields to that it can be
            referenced by the constructor */
         var_idx = define_var(s, fd, JS_ATOM_class_fields_init,
-                             JS_VAR_DEF_CONST);
+                             JSVarDefEnum::JS_VAR_DEF_CONST);
         if (var_idx < 0)
             goto fail;
         if (cf->fields_init_fd) {
@@ -1301,7 +1301,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
 
     /* the class statements have a block level scope */
     if (class_var_name != JS_ATOM_NULL) {
-        if (define_var(s, fd, class_var_name, JS_VAR_DEF_LET) < 0)
+        if (define_var(s, fd, class_var_name, JSVarDefEnum::JS_VAR_DEF_LET) < 0)
             goto fail;
         emit_op(s, OP_scope_put_var_init);
         emit_atom(s, class_var_name);
@@ -1316,11 +1316,11 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
         }
     }
 
-    if (export_flag != JS_PARSE_EXPORT_NONE) {
+    if (export_flag != JSParseExportEnum::JS_PARSE_EXPORT_NONE) {
         if (!add_export_entry(s, fd->module,
                               class_var_name,
-                              export_flag == JS_PARSE_EXPORT_NAMED ? class_var_name : JS_ATOM_default,
-                              JS_EXPORT_TYPE_LOCAL))
+                              export_flag == JSParseExportEnum::JS_PARSE_EXPORT_NAMED ? class_var_name : JS_ATOM_default,
+                              JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL))
             goto fail;
     }
 
@@ -1638,14 +1638,14 @@ static __exception int get_lvalue(JSParseState *s, int *popcode, int *pscope,
     return 0;
 }
 
-typedef enum {
+enum class PutLValueEnum {
     PUT_LVALUE_NOKEEP, /* [depth] v -> */
     PUT_LVALUE_NOKEEP_DEPTH, /* [depth] v -> , keep depth (currently
                                 just disable optimizations) */
     PUT_LVALUE_KEEP_TOP,  /* [depth] v -> v */
     PUT_LVALUE_KEEP_SECOND, /* [depth] v0 v -> v0 */
     PUT_LVALUE_NOKEEP_BOTTOM, /* v [depth] -> */
-} PutLValueEnum;
+};
 
 /* name has a live reference. 'is_let' is only used with opcode =
    OP_scope_get_var which is never generated by get_lvalue(). */
@@ -1657,12 +1657,12 @@ static void put_lvalue(JSParseState *s, int opcode, int scope,
     case OP_scope_get_var:
         /* depth = 0 */
         switch(special) {
-        case PUT_LVALUE_NOKEEP:
-        case PUT_LVALUE_NOKEEP_DEPTH:
-        case PUT_LVALUE_KEEP_SECOND:
-        case PUT_LVALUE_NOKEEP_BOTTOM:
+        case PutLValueEnum::PUT_LVALUE_NOKEEP:
+        case PutLValueEnum::PUT_LVALUE_NOKEEP_DEPTH:
+        case PutLValueEnum::PUT_LVALUE_KEEP_SECOND:
+        case PutLValueEnum::PUT_LVALUE_NOKEEP_BOTTOM:
             break;
-        case PUT_LVALUE_KEEP_TOP:
+        case PutLValueEnum::PUT_LVALUE_KEEP_TOP:
             emit_op(s, OP_dup);
             break;
         default:
@@ -1674,16 +1674,16 @@ static void put_lvalue(JSParseState *s, int opcode, int scope,
     case OP_scope_get_private_field:
         /* depth = 1 */
         switch(special) {
-        case PUT_LVALUE_NOKEEP:
-        case PUT_LVALUE_NOKEEP_DEPTH:
+        case PutLValueEnum::PUT_LVALUE_NOKEEP:
+        case PutLValueEnum::PUT_LVALUE_NOKEEP_DEPTH:
             break;
-        case PUT_LVALUE_KEEP_TOP:
+        case PutLValueEnum::PUT_LVALUE_KEEP_TOP:
             emit_op(s, OP_insert2); /* obj v -> v obj v */
             break;
-        case PUT_LVALUE_KEEP_SECOND:
+        case PutLValueEnum::PUT_LVALUE_KEEP_SECOND:
             emit_op(s, OP_perm3); /* obj v0 v -> v0 obj v */
             break;
-        case PUT_LVALUE_NOKEEP_BOTTOM:
+        case PutLValueEnum::PUT_LVALUE_NOKEEP_BOTTOM:
             emit_op(s, OP_swap);
             break;
         default:
@@ -1699,18 +1699,18 @@ static void put_lvalue(JSParseState *s, int opcode, int scope,
             emit_label(s, label);
         }
         switch(special) {
-        case PUT_LVALUE_NOKEEP:
+        case PutLValueEnum::PUT_LVALUE_NOKEEP:
             emit_op(s, OP_nop); /* will trigger optimization */
             break;
-        case PUT_LVALUE_NOKEEP_DEPTH:
+        case PutLValueEnum::PUT_LVALUE_NOKEEP_DEPTH:
             break;
-        case PUT_LVALUE_KEEP_TOP:
+        case PutLValueEnum::PUT_LVALUE_KEEP_TOP:
             emit_op(s, OP_insert3); /* obj prop v -> v obj prop v */
             break;
-        case PUT_LVALUE_KEEP_SECOND:
+        case PutLValueEnum::PUT_LVALUE_KEEP_SECOND:
             emit_op(s, OP_perm4); /* obj prop v0 v -> v0 obj prop v */
             break;
-        case PUT_LVALUE_NOKEEP_BOTTOM:
+        case PutLValueEnum::PUT_LVALUE_NOKEEP_BOTTOM:
             emit_op(s, OP_rot3l);
             break;
         default:
@@ -1721,16 +1721,16 @@ static void put_lvalue(JSParseState *s, int opcode, int scope,
     case OP_get_super_value:
         /* depth = 3 */
         switch(special) {
-        case PUT_LVALUE_NOKEEP:
-        case PUT_LVALUE_NOKEEP_DEPTH:
+        case PutLValueEnum::PUT_LVALUE_NOKEEP:
+        case PutLValueEnum::PUT_LVALUE_NOKEEP_DEPTH:
             break;
-        case PUT_LVALUE_KEEP_TOP:
+        case PutLValueEnum::PUT_LVALUE_KEEP_TOP:
             emit_op(s, OP_insert4); /* this obj prop v -> v this obj prop v */
             break;
-        case PUT_LVALUE_KEEP_SECOND:
+        case PutLValueEnum::PUT_LVALUE_KEEP_SECOND:
             emit_op(s, OP_perm5); /* this obj prop v0 v -> v0 this obj prop v */
             break;
-        case PUT_LVALUE_NOKEEP_BOTTOM:
+        case PutLValueEnum::PUT_LVALUE_NOKEEP_BOTTOM:
             emit_op(s, OP_rot4l);
             break;
         default:
@@ -1811,19 +1811,19 @@ static __exception int js_define_var(JSParseState *s, JSAtom name, int tok)
     }
     switch(tok) {
     case TOK_LET:
-        var_def_type = JS_VAR_DEF_LET;
+        var_def_type = JSVarDefEnum::JS_VAR_DEF_LET;
         break;
     case TOK_CONST:
-        var_def_type = JS_VAR_DEF_CONST;
+        var_def_type = JSVarDefEnum::JS_VAR_DEF_CONST;
         break;
     case TOK_VAR:
-        var_def_type = JS_VAR_DEF_VAR;
+        var_def_type = JSVarDefEnum::JS_VAR_DEF_VAR;
         break;
     case TOK_CATCH:
-        var_def_type = JS_VAR_DEF_CATCH;
+        var_def_type = JSVarDefEnum::JS_VAR_DEF_CATCH;
         break;
     case TOK_USING:
-        var_def_type = JS_VAR_DEF_USING;
+        var_def_type = JSVarDefEnum::JS_VAR_DEF_USING;
         break;
     default:
         JS_ThrowFatalError(s->ctx, JS_FATAL_ERROR_INTERNAL, "js_define_var: unhandled tok");
@@ -2202,7 +2202,7 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                     goto var_error;
                 if (export_flag) {
                     if (!add_export_entry(s, s->cur_func->module, var_name, var_name,
-                                          JS_EXPORT_TYPE_LOCAL))
+                                          JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL))
                         goto var_error;
                 }
                 scope = s->cur_func->scope_level; /* XXX: check */
@@ -2224,7 +2224,7 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
             }
             /* store value into lvalue object */
             put_lvalue(s, opcode, scope, var_name, label_lvalue,
-                       PUT_LVALUE_NOKEEP_DEPTH,
+                       PutLValueEnum::PUT_LVALUE_NOKEEP_DEPTH,
                        (tok == TOK_CONST || tok == TOK_LET));
             if (s->token.val == '}')
                 break;
@@ -2292,7 +2292,7 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                         goto var_error;
                     if (export_flag) {
                         if (!add_export_entry(s, s->cur_func->module, var_name, var_name,
-                                              JS_EXPORT_TYPE_LOCAL))
+                                              JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL))
                             goto var_error;
                     }
                     if (need_var_reference(s, tok)) {
@@ -2343,7 +2343,7 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                 }
                 /* store value into lvalue object */
                 put_lvalue(s, opcode, scope, var_name,
-                           label_lvalue, PUT_LVALUE_NOKEEP_DEPTH,
+                           label_lvalue, PutLValueEnum::PUT_LVALUE_NOKEEP_DEPTH,
                            (tok == TOK_CONST || tok == TOK_LET));
             }
             if (s->token.val == ']')
@@ -2398,12 +2398,12 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
     return -1;
 }
 
-typedef enum FuncCallType {
+enum class FuncCallType {
     FUNC_CALL_NORMAL,
     FUNC_CALL_NEW,
     FUNC_CALL_SUPER_CTOR,
     FUNC_CALL_TEMPLATE,
-} FuncCallType;
+};
 
 static void optional_chain_test(JSParseState *s, int *poptional_chaining_label,
                                 int drop_count)
@@ -2430,7 +2430,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
     BOOL accept_lparen = (parse_flags & PF_POSTFIX_CALL) != 0;
     const uint8_t *op_token_ptr;
     
-    call_type = FUNC_CALL_NORMAL;
+    call_type = FuncCallType::FUNC_CALL_NORMAL;
     switch(s->token.val) {
     case TOK_NUMBER:
         {
@@ -2511,13 +2511,13 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
             return -1;
         break;
     case TOK_FUNCTION:
-        if (js_parse_function_decl(s, JS_PARSE_FUNC_EXPR,
+        if (js_parse_function_decl(s, JSParseFunctionEnum::JS_PARSE_FUNC_EXPR,
                                    JS_FUNC_NORMAL, JS_ATOM_NULL,
                                    s->token.ptr))
             return -1;
         break;
     case TOK_CLASS:
-        if (js_parse_class(s, TRUE, JS_PARSE_EXPORT_NONE))
+        if (js_parse_class(s, TRUE, JSParseExportEnum::JS_PARSE_EXPORT_NONE))
             return -1;
         break;
     case TOK_NULL:
@@ -2555,7 +2555,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                 if (next_token(s))
                     return -1;
                 if (s->token.val == TOK_FUNCTION) {
-                    if (js_parse_function_decl(s, JS_PARSE_FUNC_EXPR,
+                    if (js_parse_function_decl(s, JSParseFunctionEnum::JS_PARSE_FUNC_EXPR,
                                                JS_FUNC_ASYNC, JS_ATOM_NULL,
                                                source_ptr))
                         return -1;
@@ -2618,7 +2618,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                 emit_op(s, OP_call_constructor);
                 emit_u16(s, 0);
             } else {
-                call_type = FUNC_CALL_NEW;
+                call_type = FuncCallType::FUNC_CALL_NEW;
             }
         }
         break;
@@ -2628,7 +2628,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
         if (s->token.val == '(') {
             if (!s->cur_func->super_call_allowed)
                 return js_parse_error(s, "super() is only valid in a derived class constructor");
-            call_type = FUNC_CALL_SUPER_CTOR;
+            call_type = FuncCallType::FUNC_CALL_SUPER_CTOR;
         } else if (s->token.val == '.' || s->token.val == '[') {
             if (!s->cur_func->super_allowed)
                 return js_parse_error(s, "'super' is only valid in a method");
@@ -2712,11 +2712,11 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                 goto parse_property;
             }
         } else if (s->token.val == TOK_TEMPLATE &&
-                   call_type == FUNC_CALL_NORMAL) {
+                   call_type == FuncCallType::FUNC_CALL_NORMAL) {
             if (optional_chaining_label >= 0) {
                 return js_parse_error(s, "template literal cannot appear in an optional chain");
             }
-            call_type = FUNC_CALL_TEMPLATE;
+            call_type = FuncCallType::FUNC_CALL_TEMPLATE;
             op_token_ptr = s->token.ptr; /* XXX: check if right position */
             goto parse_func_call2;
         } else if (s->token.val == '(' && accept_lparen) {
@@ -2728,7 +2728,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
             if (next_token(s))
                 return -1;
 
-            if (call_type == FUNC_CALL_NORMAL) {
+            if (call_type == FuncCallType::FUNC_CALL_NORMAL) {
             parse_func_call2:
                 switch(opcode = get_prev_opcode(fd)) {
                 case OP_get_field:
@@ -2791,7 +2791,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                         name = get_u32(fd->byte_code.buf + fd->last_opcode_pos + 1);
                         scope = get_u16(fd->byte_code.buf + fd->last_opcode_pos + 5);
                         drop_count = 1;
-                        if (name == JS_ATOM_eval && call_type == FUNC_CALL_NORMAL && !has_optional_chain) {
+                        if (name == JS_ATOM_eval && call_type == FuncCallType::FUNC_CALL_NORMAL && !has_optional_chain) {
                             /* direct 'eval' */
                             if (fd->js_mode & JS_MODE_TYPES)
                                 return js_parse_error(s, "direct eval is not allowed in \"use types\" code");
@@ -2832,11 +2832,11 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                 opcode = OP_invalid;
             }
 
-            if (call_type == FUNC_CALL_TEMPLATE) {
+            if (call_type == FuncCallType::FUNC_CALL_TEMPLATE) {
                 if (js_parse_template(s, 1, &arg_count))
                     return -1;
                 goto emit_func_call;
-            } else if (call_type == FUNC_CALL_SUPER_CTOR) {
+            } else if (call_type == FuncCallType::FUNC_CALL_SUPER_CTOR) {
                 emit_op(s, OP_scope_get_var);
                 emit_atom(s, JS_ATOM_this_active_func);
                 emit_u16(s, 0);
@@ -2846,7 +2846,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                 emit_op(s, OP_scope_get_var);
                 emit_atom(s, JS_ATOM_new_target);
                 emit_u16(s, 0);
-            } else if (call_type == FUNC_CALL_NEW) {
+            } else if (call_type == FuncCallType::FUNC_CALL_NEW) {
                 emit_op(s, OP_dup); /* new.target = function */
             }
 
@@ -2936,7 +2936,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                     /* obj func array -> func obj array */
                     emit_op(s, OP_perm3);
                     emit_op(s, OP_apply);
-                    emit_u16(s, call_type == FUNC_CALL_NEW);
+                    emit_u16(s, call_type == FuncCallType::FUNC_CALL_NEW);
                     break;
                 case OP_eval:
                     emit_op(s, OP_apply_eval);
@@ -2944,7 +2944,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                     fd->has_eval_call = TRUE;
                     break;
                 default:
-                    if (call_type == FUNC_CALL_SUPER_CTOR) {
+                    if (call_type == FuncCallType::FUNC_CALL_SUPER_CTOR) {
                         emit_op(s, OP_apply);
                         emit_u16(s, 1);
                         /* set the 'this' value */
@@ -2954,7 +2954,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                         emit_u16(s, 0);
 
                         emit_class_field_init(s);
-                    } else if (call_type == FUNC_CALL_NEW) {
+                    } else if (call_type == FuncCallType::FUNC_CALL_NEW) {
                         /* obj func array -> func obj array */
                         emit_op(s, OP_perm3);
                         emit_op(s, OP_apply);
@@ -2988,7 +2988,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                     fd->has_eval_call = TRUE;
                     break;
                 default:
-                    if (call_type == FUNC_CALL_SUPER_CTOR) {
+                    if (call_type == FuncCallType::FUNC_CALL_SUPER_CTOR) {
                         emit_op(s, OP_call_constructor);
                         emit_u16(s, arg_count);
 
@@ -2999,7 +2999,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                         emit_u16(s, 0);
 
                         emit_class_field_init(s);
-                    } else if (call_type == FUNC_CALL_NEW) {
+                    } else if (call_type == FuncCallType::FUNC_CALL_NEW) {
                         emit_op(s, OP_call_constructor);
                         emit_u16(s, arg_count);
                     } else {
@@ -3008,12 +3008,12 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                     }
                     break;
                 }
-                if (call_type == FUNC_CALL_TEMPLATE) {
+                if (call_type == FuncCallType::FUNC_CALL_TEMPLATE) {
                     /* annex B: syntax error if used as lvalue */
                     s->cur_func->last_opcode_pos = -1;
                 }
             }
-            call_type = FUNC_CALL_NORMAL;
+            call_type = FuncCallType::FUNC_CALL_NORMAL;
         } else if (s->token.val == '.') {
             op_token_ptr = s->token.ptr;
             if (next_token(s))
@@ -3249,7 +3249,7 @@ static __exception int js_parse_unary(JSParseState *s, int parse_flags)
                 return -1;
             emit_source_pos(s, op_token_ptr);
             emit_op(s, OP_dec + op - TOK_DEC);
-            put_lvalue(s, opcode, scope, name, label, PUT_LVALUE_KEEP_TOP,
+            put_lvalue(s, opcode, scope, name, label, PutLValueEnum::PUT_LVALUE_KEEP_TOP,
                        FALSE);
         }
         break;
@@ -3301,7 +3301,7 @@ static __exception int js_parse_unary(JSParseState *s, int parse_flags)
                 return -1;
             emit_source_pos(s, op_token_ptr);
             emit_op(s, OP_post_dec + op - TOK_DEC);
-            put_lvalue(s, opcode, scope, name, label, PUT_LVALUE_KEEP_SECOND,
+            put_lvalue(s, opcode, scope, name, label, PutLValueEnum::PUT_LVALUE_KEEP_SECOND,
                        FALSE);
             if (next_token(s))
                 return -1;
@@ -3742,7 +3742,7 @@ static __exception int js_parse_assign_expr2(JSParseState *s, int parse_flags)
         return 0;
     } else if (s->token.val == '(' &&
                js_parse_skip_parens_token(s, NULL, TRUE) == TOK_ARROW) {
-        return js_parse_function_decl(s, JS_PARSE_FUNC_ARROW,
+        return js_parse_function_decl(s, JSParseFunctionEnum::JS_PARSE_FUNC_ARROW,
                                       JS_FUNC_NORMAL, JS_ATOM_NULL,
                                       s->token.ptr);
     } else if (token_is_pseudo_keyword(s, JS_ATOM_async)) {
@@ -3763,7 +3763,7 @@ static __exception int js_parse_assign_expr2(JSParseState *s, int parse_flags)
              js_parse_skip_parens_token(s, NULL, TRUE) == TOK_ARROW) ||
             (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved &&
              peek_token(s, TRUE) == TOK_ARROW)) {
-            return js_parse_function_decl(s, JS_PARSE_FUNC_ARROW,
+            return js_parse_function_decl(s, JSParseFunctionEnum::JS_PARSE_FUNC_ARROW,
                                           JS_FUNC_ASYNC, JS_ATOM_NULL,
                                           source_ptr);
         } else {
@@ -3773,7 +3773,7 @@ static __exception int js_parse_assign_expr2(JSParseState *s, int parse_flags)
         }
     } else if (s->token.val == TOK_IDENT &&
                peek_token(s, TRUE) == TOK_ARROW) {
-        return js_parse_function_decl(s, JS_PARSE_FUNC_ARROW,
+        return js_parse_function_decl(s, JSParseFunctionEnum::JS_PARSE_FUNC_ARROW,
                                       JS_FUNC_NORMAL, JS_ATOM_NULL,
                                       s->token.ptr);
     } else if ((s->token.val == '{' || s->token.val == '[') &&
@@ -3819,7 +3819,7 @@ static __exception int js_parse_assign_expr2(JSParseState *s, int parse_flags)
             emit_source_pos(s, op_token_ptr);
             emit_op(s, op);
         }
-        put_lvalue(s, opcode, scope, name, label, PUT_LVALUE_KEEP_TOP, FALSE);
+        put_lvalue(s, opcode, scope, name, label, PutLValueEnum::PUT_LVALUE_KEEP_TOP, FALSE);
     } else if (op >= TOK_LAND_ASSIGN && op <= TOK_DOUBLE_QUESTION_MARK_ASSIGN) {
         int label, label1, depth_lvalue, label2;
 
@@ -3865,7 +3865,7 @@ static __exception int js_parse_assign_expr2(JSParseState *s, int parse_flags)
 
         /* XXX: we disable the OP_put_ref_value optimization by not
            using put_lvalue() otherwise depth_lvalue is not correct */
-        put_lvalue(s, opcode, scope, name, label, PUT_LVALUE_NOKEEP_DEPTH,
+        put_lvalue(s, opcode, scope, name, label, PutLValueEnum::PUT_LVALUE_NOKEEP_DEPTH,
                    FALSE);
         label2 = emit_goto(s, OP_goto, -1);
 

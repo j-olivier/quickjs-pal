@@ -400,7 +400,7 @@ static __exception int js_parse_var(JSParseState *s, int parse_flags, int tok,
             }
             if (export_flag) {
                 if (!add_export_entry(s, s->cur_func->module, name, name,
-                                      JS_EXPORT_TYPE_LOCAL))
+                                      JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL))
                     goto var_error;
             }
 
@@ -431,7 +431,7 @@ static __exception int js_parse_var(JSParseState *s, int parse_flags, int tok,
                     set_object_name(s, name);
                     emit_source_pos(s, source_ptr);
                     put_lvalue(s, opcode, scope, name1, label,
-                               PUT_LVALUE_NOKEEP, FALSE);
+                               PutLValueEnum::PUT_LVALUE_NOKEEP, FALSE);
                 } else {
                     if (tok == TOK_USING) {
                         js_add_using_catch(s, is_await_using);
@@ -706,7 +706,7 @@ static __exception int js_parse_for_in_of(JSParseState *s, int label_name,
                            NULL, FALSE, TOK_FOR))
                 return -1;
             put_lvalue(s, opcode, scope, var_name, lvalue_label,
-                       PUT_LVALUE_NOKEEP_BOTTOM, FALSE);
+                       PutLValueEnum::PUT_LVALUE_NOKEEP_BOTTOM, FALSE);
         }
         var_name = JS_ATOM_NULL;
     }
@@ -933,7 +933,7 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
                 js_parse_error(s, "return not in a function");
                 goto fail;
             }
-            if (s->cur_func->func_type == JS_PARSE_FUNC_CLASS_STATIC_INIT) {
+            if (s->cur_func->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_STATIC_INIT) {
                 js_parse_error(s, "return in a static initializer block");
                 goto fail;
             }
@@ -1574,7 +1574,7 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
             if (push_scope(s) < 0)
                 goto fail;
             with_idx = define_var(s, s->cur_func, JS_ATOM__with_,
-                                  JS_VAR_DEF_WITH);
+                                  JSVarDefEnum::JS_VAR_DEF_WITH);
             if (with_idx < 0)
                 goto fail;
             emit_op(s, OP_to_object);
@@ -1619,7 +1619,7 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
                 goto fail;
             }
         parse_func_var:
-            if (js_parse_function_decl(s, JS_PARSE_FUNC_VAR,
+            if (js_parse_function_decl(s, JSParseFunctionEnum::JS_PARSE_FUNC_VAR,
                                        JS_FUNC_NORMAL, JS_ATOM_NULL,
                                        s->token.ptr))
                 goto fail;
@@ -1653,7 +1653,7 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
             js_parse_error(s, "class declarations can't appear in single-statement context");
             goto fail;
         }
-        if (js_parse_class(s, FALSE, JS_PARSE_EXPORT_NONE))
+        if (js_parse_class(s, FALSE, JSParseExportEnum::JS_PARSE_EXPORT_NONE))
             return -1;
         break;
 

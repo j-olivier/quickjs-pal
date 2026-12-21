@@ -55,7 +55,7 @@ static JSValue js_weakref_constructor(JSContext *ctx, JSValueConst new_target,
         return JS_EXCEPTION;
     }
     wrd->target = js_weakref_new(ctx, arg);
-    wrd->weakref_header.weakref_type = JS_WEAKREF_TYPE_WEAKREF;
+    wrd->weakref_header.weakref_type = JSWeakRefHeaderTypeEnum::JS_WEAKREF_TYPE_WEAKREF;
     list_add_tail(&wrd->weakref_header.link, &ctx->rt->weakref_list);
     JS_SetOpaque(obj, wrd);
     return obj;
@@ -184,7 +184,7 @@ static JSValue js_finrec_constructor(JSContext *ctx, JSValueConst new_target,
         JS_FreeValue(ctx, obj);
         return JS_EXCEPTION;
     }
-    frd->weakref_header.weakref_type = JS_WEAKREF_TYPE_FINREC;
+    frd->weakref_header.weakref_type = JSWeakRefHeaderTypeEnum::JS_WEAKREF_TYPE_FINREC;
     list_add_tail(&frd->weakref_header.link, &ctx->rt->weakref_list);
     init_list_head(&frd->entries);
     frd->realm = JS_DupContext(ctx);

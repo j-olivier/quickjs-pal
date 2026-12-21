@@ -44,7 +44,7 @@ static void js_mark_module_def(JSRuntime *rt, JSModuleDef *m,
     
     for(i = 0; i < m->export_entries_count; i++) {
         JSExportEntry *me = &m->export_entries[i];
-        if (me->export_type == JS_EXPORT_TYPE_LOCAL &&
+        if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL &&
             me->u.local.var_ref) {
             mark_func(rt, &me->u.local.var_ref->header);
         }
@@ -76,7 +76,7 @@ static void js_free_module_def(JSRuntime *rt, JSModuleDef *m)
 
     for(i = 0; i < m->export_entries_count; i++) {
         JSExportEntry *me = &m->export_entries[i];
-        if (me->export_type == JS_EXPORT_TYPE_LOCAL)
+        if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL)
             free_var_ref(rt, me->u.local.var_ref);
         JS_FreeAtomRT(rt, me->export_name);
         JS_FreeAtomRT(rt, me->local_name);
@@ -107,7 +107,7 @@ static void js_free_module_def(JSRuntime *rt, JSModuleDef *m)
         list_del(&m->link);
     }
     remove_gc_object(&m->header);
-    if (rt->gc_phase == JS_GC_PHASE_REMOVE_CYCLES && js_rc(m)->ref_count != 0) {
+    if (rt->gc_phase == JSGCPhaseEnum::JS_GC_PHASE_REMOVE_CYCLES && js_rc(m)->ref_count != 0) {
         list_add_tail(&m->header.link, &rt->gc_zero_ref_count_list);
     } else {
         js_free_rt(rt, m);
@@ -219,7 +219,7 @@ int JS_AddModuleExport(JSContext *ctx, JSModuleDef *m, const char *export_name)
     if (name == JS_ATOM_NULL)
         return -1;
     me = add_export_entry2(ctx, NULL, m, JS_ATOM_NULL, name,
-                           JS_EXPORT_TYPE_LOCAL);
+                           JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL);
     JS_FreeAtom(ctx, name);
     if (!me)
         return -1;
@@ -532,13 +532,13 @@ static int add_resolve_entry(JSContext *ctx, JSResolveState *s,
     return 0;
 }
 
-typedef enum JSResolveResultEnum {
+enum class JSResolveResultEnum {
     JS_RESOLVE_RES_EXCEPTION = -1, /* memory alloc error */
     JS_RESOLVE_RES_FOUND = 0,
     JS_RESOLVE_RES_NOT_FOUND,
     JS_RESOLVE_RES_CIRCULAR,
     JS_RESOLVE_RES_AMBIGUOUS,
-} JSResolveResultEnum;
+};
 
 static JSResolveResultEnum js_resolve_export1(JSContext *ctx,
                                               JSModuleDef **pmodule,
@@ -552,16 +552,16 @@ static JSResolveResultEnum js_resolve_export1(JSContext *ctx,
     *pmodule = NULL;
     *pme = NULL;
     if (find_resolve_entry(s, m, export_name) >= 0)
-        return JS_RESOLVE_RES_CIRCULAR;
+        return JSResolveResultEnum::JS_RESOLVE_RES_CIRCULAR;
     if (add_resolve_entry(ctx, s, m, export_name) < 0)
-        return JS_RESOLVE_RES_EXCEPTION;
+        return JSResolveResultEnum::JS_RESOLVE_RES_EXCEPTION;
     me = find_export_entry(ctx, m, export_name);
     if (me) {
-        if (me->export_type == JS_EXPORT_TYPE_LOCAL) {
+        if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL) {
             /* local export */
             *pmodule = m;
             *pme = me;
-            return JS_RESOLVE_RES_FOUND;
+            return JSResolveResultEnum::JS_RESOLVE_RES_FOUND;
         } else {
             /* indirect export */
             JSModuleDef *m1;
@@ -570,7 +570,7 @@ static JSResolveResultEnum js_resolve_export1(JSContext *ctx,
                 /* export ns from */
                 *pmodule = m;
                 *pme = me;
-                return JS_RESOLVE_RES_FOUND;
+                return JSResolveResultEnum::JS_RESOLVE_RES_FOUND;
             } else {
                 return js_resolve_export1(ctx, pmodule, pme, m1,
                                           me->local_name, s);
@@ -590,10 +590,10 @@ static JSResolveResultEnum js_resolve_export1(JSContext *ctx,
                 m1 = m->req_module_entries[se->req_module_idx].module;
                 ret = js_resolve_export1(ctx, &res_m, &res_me, m1,
                                          export_name, s);
-                if (ret == JS_RESOLVE_RES_AMBIGUOUS ||
-                    ret == JS_RESOLVE_RES_EXCEPTION) {
+                if (ret == JSResolveResultEnum::JS_RESOLVE_RES_AMBIGUOUS ||
+                    ret == JSResolveResultEnum::JS_RESOLVE_RES_EXCEPTION) {
                     return ret;
-                } else if (ret == JS_RESOLVE_RES_FOUND) {
+                } else if (ret == JSResolveResultEnum::JS_RESOLVE_RES_FOUND) {
                     if (*pme != NULL) {
                         if (res_me->local_name != (*pme)->local_name)
                             goto ambiguous_result;
@@ -607,7 +607,7 @@ static JSResolveResultEnum js_resolve_export1(JSContext *ctx,
                         ambiguous_result:
                             *pmodule = NULL;
                             *pme = NULL;
-                            return JS_RESOLVE_RES_AMBIGUOUS;
+                            return JSResolveResultEnum::JS_RESOLVE_RES_AMBIGUOUS;
                         }
                     } else {
                         *pmodule = res_m;
@@ -616,13 +616,13 @@ static JSResolveResultEnum js_resolve_export1(JSContext *ctx,
                 }
             }
             if (*pme != NULL)
-                return JS_RESOLVE_RES_FOUND;
+                return JSResolveResultEnum::JS_RESOLVE_RES_FOUND;
         }
-        return JS_RESOLVE_RES_NOT_FOUND;
+        return JSResolveResultEnum::JS_RESOLVE_RES_NOT_FOUND;
     }
 }
 
-/* If the return value is JS_RESOLVE_RES_FOUND, return the module
+/* If the return value is JSResolveResultEnum::JS_RESOLVE_RES_FOUND, return the module
   (*pmodule) and the corresponding local export entry
   (*pme). Otherwise return (NULL, NULL) */
 static JSResolveResultEnum js_resolve_export(JSContext *ctx,
@@ -655,20 +655,20 @@ static void js_resolve_export_throw_error(JSContext *ctx,
     char buf1[ATOM_GET_STR_BUF_SIZE];
     char buf2[ATOM_GET_STR_BUF_SIZE];
     switch(res) {
-    case JS_RESOLVE_RES_EXCEPTION:
+    case JSResolveResultEnum::JS_RESOLVE_RES_EXCEPTION:
         break;
     default:
-    case JS_RESOLVE_RES_NOT_FOUND:
+    case JSResolveResultEnum::JS_RESOLVE_RES_NOT_FOUND:
         JS_ThrowSyntaxError(ctx, "Could not find export '%s' in module '%s'",
                             JS_AtomGetStr(ctx, buf1, sizeof(buf1), export_name),
                             JS_AtomGetStr(ctx, buf2, sizeof(buf2), m->module_name));
         break;
-    case JS_RESOLVE_RES_CIRCULAR:
+    case JSResolveResultEnum::JS_RESOLVE_RES_CIRCULAR:
         JS_ThrowSyntaxError(ctx, "circular reference when looking for export '%s' in module '%s'",
                             JS_AtomGetStr(ctx, buf1, sizeof(buf1), export_name),
                             JS_AtomGetStr(ctx, buf2, sizeof(buf2), m->module_name));
         break;
-    case JS_RESOLVE_RES_AMBIGUOUS:
+    case JSResolveResultEnum::JS_RESOLVE_RES_AMBIGUOUS:
         JS_ThrowSyntaxError(ctx, "export '%s' in module '%s' is ambiguous",
                             JS_AtomGetStr(ctx, buf1, sizeof(buf1), export_name),
                             JS_AtomGetStr(ctx, buf2, sizeof(buf2), m->module_name));
@@ -677,18 +677,18 @@ static void js_resolve_export_throw_error(JSContext *ctx,
 }
 
 
-typedef enum {
+enum class ExportedNameEntryEnum {
     EXPORTED_NAME_AMBIGUOUS,
     EXPORTED_NAME_NORMAL,
     EXPORTED_NAME_DELAYED,
-} ExportedNameEntryEnum;
+};
 
 typedef struct ExportedNameEntry {
     JSAtom export_name;
     ExportedNameEntryEnum export_type;
     union {
         JSExportEntry *me; /* using when the list is built */
-        JSVarRef *var_ref; /* EXPORTED_NAME_NORMAL */
+        JSVarRef *var_ref; /* ExportedNameEntryEnum::EXPORTED_NAME_NORMAL */
     } u;
 } ExportedNameEntry;
 
@@ -742,7 +742,7 @@ static __exception int get_exported_names(JSContext *ctx,
             en = &s->exported_names[s->exported_names_count++];
             en->export_name = me->export_name;
             /* avoid a second lookup for simple module exports */
-            if (from_star || me->export_type != JS_EXPORT_TYPE_LOCAL)
+            if (from_star || me->export_type != JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL)
                 en->u.me = NULL;
             else
                 en->u.me = me;
@@ -804,7 +804,7 @@ static JSValue js_module_ns_autoinit(JSContext *ctx, JSObject *p, JSAtom atom,
     JSVarRef *var_ref;
 
     res = js_resolve_export(ctx, &res_m, &res_me, m, atom);
-    if (res != JS_RESOLVE_RES_FOUND) {
+    if (res != JSResolveResultEnum::JS_RESOLVE_RES_FOUND) {
         /* fail safe: normally no error should happen here except for memory */
         js_resolve_export_throw_error(ctx, res, m, atom);
         return JS_EXCEPTION;
@@ -852,20 +852,20 @@ static JSValue js_build_module_ns(JSContext *ctx, JSModuleDef *m)
         if (en->u.me) {
             res_me = en->u.me; /* fast case: no resolution needed */
             res_m = m;
-            res = JS_RESOLVE_RES_FOUND;
+            res = JSResolveResultEnum::JS_RESOLVE_RES_FOUND;
         } else {
             res = js_resolve_export(ctx, &res_m, &res_me, m,
                                     en->export_name);
         }
-        if (res != JS_RESOLVE_RES_FOUND) {
-            if (res != JS_RESOLVE_RES_AMBIGUOUS) {
+        if (res != JSResolveResultEnum::JS_RESOLVE_RES_FOUND) {
+            if (res != JSResolveResultEnum::JS_RESOLVE_RES_AMBIGUOUS) {
                 js_resolve_export_throw_error(ctx, res, m, en->export_name);
                 goto fail;
             }
-            en->export_type = EXPORTED_NAME_AMBIGUOUS;
+            en->export_type = ExportedNameEntryEnum::EXPORTED_NAME_AMBIGUOUS;
         } else {
             if (res_me->local_name == JS_ATOM__star_) {
-                en->export_type = EXPORTED_NAME_DELAYED;
+                en->export_type = ExportedNameEntryEnum::EXPORTED_NAME_DELAYED;
             } else {
                 if (res_me->u.local.var_ref) {
                     en->u.var_ref = res_me->u.local.var_ref;
@@ -874,9 +874,9 @@ static JSValue js_build_module_ns(JSContext *ctx, JSModuleDef *m)
                     en->u.var_ref = p1->u.func.var_refs[res_me->u.local.var_idx];
                 }
                 if (en->u.var_ref == NULL)
-                    en->export_type = EXPORTED_NAME_DELAYED;
+                    en->export_type = ExportedNameEntryEnum::EXPORTED_NAME_DELAYED;
                 else
-                    en->export_type = EXPORTED_NAME_NORMAL;
+                    en->export_type = ExportedNameEntryEnum::EXPORTED_NAME_NORMAL;
             }
         }
     }
@@ -888,7 +888,7 @@ static JSValue js_build_module_ns(JSContext *ctx, JSModuleDef *m)
     for(i = 0; i < s->exported_names_count; i++) {
         ExportedNameEntry *en = &s->exported_names[i];
         switch(en->export_type) {
-        case EXPORTED_NAME_NORMAL:
+        case ExportedNameEntryEnum::EXPORTED_NAME_NORMAL:
             {
                 JSVarRef *var_ref = en->u.var_ref;
                 pr = add_property(ctx, p, en->export_name,
@@ -900,12 +900,12 @@ static JSValue js_build_module_ns(JSContext *ctx, JSModuleDef *m)
                 pr->u.var_ref = var_ref;
             }
             break;
-        case EXPORTED_NAME_DELAYED:
+        case ExportedNameEntryEnum::EXPORTED_NAME_DELAYED:
             /* the exported namespace or reference may depend on
                circular references, so we resolve it lazily */
             if (JS_DefineAutoInitProperty(ctx, obj,
                                           en->export_name,
-                                          JS_AUTOINIT_ID_MODULE_NS,
+                                          JSAutoInitIDEnum::JS_AUTOINIT_ID_MODULE_NS,
                                           m, JS_PROP_ENUMERABLE | JS_PROP_WRITABLE) < 0)
                 goto fail;
             break;
@@ -1011,7 +1011,7 @@ static int js_create_module_function(JSContext *ctx, JSModuleDef *m)
         /* initialize the exported variables */
         for(i = 0; i < m->export_entries_count; i++) {
             JSExportEntry *me = &m->export_entries[i];
-            if (me->export_type == JS_EXPORT_TYPE_LOCAL) {
+            if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL) {
                 var_ref = js_create_var_ref(ctx, FALSE);
                 if (!var_ref)
                     return -1;
@@ -1061,14 +1061,14 @@ static int js_inner_module_linking(JSContext *ctx, JSModuleDef *m,
     }
 #endif
 
-    if (m->status == JS_MODULE_STATUS_LINKING ||
-        m->status == JS_MODULE_STATUS_LINKED ||
-        m->status == JS_MODULE_STATUS_EVALUATING_ASYNC ||
-        m->status == JS_MODULE_STATUS_EVALUATED)
+    if (m->status == JSModuleStatus::JS_MODULE_STATUS_LINKING ||
+        m->status == JSModuleStatus::JS_MODULE_STATUS_LINKED ||
+        m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC ||
+        m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED)
         return index;
 
-    assert(m->status == JS_MODULE_STATUS_UNLINKED);
-    m->status = JS_MODULE_STATUS_LINKING;
+    assert(m->status == JSModuleStatus::JS_MODULE_STATUS_UNLINKED);
+    m->status = JSModuleStatus::JS_MODULE_STATUS_LINKING;
     m->dfs_index = index;
     m->dfs_ancestor_index = index;
     index++;
@@ -1082,11 +1082,11 @@ static int js_inner_module_linking(JSContext *ctx, JSModuleDef *m,
         index = js_inner_module_linking(ctx, m1, pstack_top, index);
         if (index < 0)
             goto fail;
-        assert(m1->status == JS_MODULE_STATUS_LINKING ||
-               m1->status == JS_MODULE_STATUS_LINKED ||
-               m1->status == JS_MODULE_STATUS_EVALUATING_ASYNC ||
-               m1->status == JS_MODULE_STATUS_EVALUATED);
-        if (m1->status == JS_MODULE_STATUS_LINKING) {
+        assert(m1->status == JSModuleStatus::JS_MODULE_STATUS_LINKING ||
+               m1->status == JSModuleStatus::JS_MODULE_STATUS_LINKED ||
+               m1->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC ||
+               m1->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED);
+        if (m1->status == JSModuleStatus::JS_MODULE_STATUS_LINKING) {
             m->dfs_ancestor_index = min_int(m->dfs_ancestor_index,
                                             m1->dfs_ancestor_index);
         }
@@ -1101,14 +1101,14 @@ static int js_inner_module_linking(JSContext *ctx, JSModuleDef *m,
     /* check the indirect exports */
     for(i = 0; i < m->export_entries_count; i++) {
         JSExportEntry *me = &m->export_entries[i];
-        if (me->export_type == JS_EXPORT_TYPE_INDIRECT &&
+        if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_INDIRECT &&
             me->local_name != JS_ATOM__star_) {
             JSResolveResultEnum ret;
             JSExportEntry *res_me;
             JSModuleDef *res_m, *m1;
             m1 = m->req_module_entries[me->u.req_module_idx].module;
             ret = js_resolve_export(ctx, &res_m, &res_me, m1, me->local_name);
-            if (ret != JS_RESOLVE_RES_FOUND) {
+            if (ret != JSResolveResultEnum::JS_RESOLVE_RES_FOUND) {
                 js_resolve_export_throw_error(ctx, ret, m, me->export_name);
                 goto fail;
             }
@@ -1159,7 +1159,7 @@ static int js_inner_module_linking(JSContext *ctx, JSModuleDef *m,
 
                 ret = js_resolve_export(ctx, &res_m,
                                         &res_me, m1, mi->import_name);
-                if (ret != JS_RESOLVE_RES_FOUND) {
+                if (ret != JSResolveResultEnum::JS_RESOLVE_RES_FOUND) {
                     js_resolve_export_throw_error(ctx, ret, m1, mi->import_name);
                     goto fail;
                 }
@@ -1201,7 +1201,7 @@ static int js_inner_module_linking(JSContext *ctx, JSModuleDef *m,
            initialized before in case imports are exported) */
         for(i = 0; i < m->export_entries_count; i++) {
             JSExportEntry *me = &m->export_entries[i];
-            if (me->export_type == JS_EXPORT_TYPE_LOCAL) {
+            if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL) {
                 var_ref = var_refs[me->u.local.var_idx];
                 js_rc(var_ref)->ref_count++;
                 me->u.local.var_ref = var_ref;
@@ -1221,7 +1221,7 @@ static int js_inner_module_linking(JSContext *ctx, JSModuleDef *m,
             /* pop m1 from stack */
             m1 = *pstack_top;
             *pstack_top = m1->stack_prev;
-            m1->status = JS_MODULE_STATUS_LINKED;
+            m1->status = JSModuleStatus::JS_MODULE_STATUS_LINKED;
             if (m1 == m)
                 break;
         }
@@ -1247,24 +1247,24 @@ static int js_link_module(JSContext *ctx, JSModuleDef *m)
         printf("js_link_module '%s':\n", JS_AtomGetStr(ctx, buf1, sizeof(buf1), m->module_name));
     }
 #endif
-    assert(m->status == JS_MODULE_STATUS_UNLINKED ||
-           m->status == JS_MODULE_STATUS_LINKED ||
-           m->status == JS_MODULE_STATUS_EVALUATING_ASYNC ||
-           m->status == JS_MODULE_STATUS_EVALUATED);
+    assert(m->status == JSModuleStatus::JS_MODULE_STATUS_UNLINKED ||
+           m->status == JSModuleStatus::JS_MODULE_STATUS_LINKED ||
+           m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC ||
+           m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED);
     stack_top = NULL;
     if (js_inner_module_linking(ctx, m, &stack_top, 0) < 0) {
         while (stack_top != NULL) {
             m1 = stack_top;
-            assert(m1->status == JS_MODULE_STATUS_LINKING);
-            m1->status = JS_MODULE_STATUS_UNLINKED;
+            assert(m1->status == JSModuleStatus::JS_MODULE_STATUS_LINKING);
+            m1->status = JSModuleStatus::JS_MODULE_STATUS_UNLINKED;
             stack_top = m1->stack_prev;
         }
         return -1;
     }
     assert(stack_top == NULL);
-    assert(m->status == JS_MODULE_STATUS_LINKED ||
-           m->status == JS_MODULE_STATUS_EVALUATING_ASYNC ||
-           m->status == JS_MODULE_STATUS_EVALUATED);
+    assert(m->status == JSModuleStatus::JS_MODULE_STATUS_LINKED ||
+           m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC ||
+           m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED);
     return 0;
 }
 
@@ -1404,7 +1404,7 @@ static void JS_LoadModuleInternal(JSContext *ctx, const char *basename,
         goto fail;
 
     if (js_resolve_module(ctx, m) < 0) {
-        js_free_modules(ctx, JS_FREE_MODULE_NOT_RESOLVED);
+        js_free_modules(ctx, JSFreeModuleEnum::JS_FREE_MODULE_NOT_RESOLVED);
         goto fail;
     }
 
@@ -1591,7 +1591,7 @@ static JSValue js_dynamic_import(JSContext *ctx, JSValueConst specifier, JSValue
 
 static void js_set_module_evaluated(JSContext *ctx, JSModuleDef *m)
 {
-    m->status = JS_MODULE_STATUS_EVALUATED;
+    m->status = JSModuleStatus::JS_MODULE_STATUS_EVALUATED;
     if (!JS_IsUndefined(m->promise)) {
         JSValue value, ret_val;
         assert(m->cycle_root == m);
@@ -1632,7 +1632,7 @@ static int gather_available_ancestors(JSContext *ctx, JSModuleDef *module,
         JSModuleDef *m = module->async_parent_modules[i];
         if (!find_in_exec_module_list(exec_list, m) &&
             !m->cycle_root->eval_has_exception) {
-            assert(m->status == JS_MODULE_STATUS_EVALUATING_ASYNC);
+            assert(m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC);
             assert(!m->eval_has_exception);
             assert(m->async_evaluation);
             assert(m->pending_async_dependencies > 0);
@@ -1685,18 +1685,18 @@ static JSValue js_async_module_execution_rejected(JSContext *ctx, JSValueConst t
     if (js_check_stack_overflow(ctx->rt, 0))
         return JS_ThrowStackOverflow(ctx);
 
-    if (module->status == JS_MODULE_STATUS_EVALUATED) {
+    if (module->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED) {
         assert(module->eval_has_exception);
         return JS_UNDEFINED;
     }
 
-    assert(module->status == JS_MODULE_STATUS_EVALUATING_ASYNC);
+    assert(module->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC);
     assert(!module->eval_has_exception);
     assert(module->async_evaluation);
 
     module->eval_has_exception = TRUE;
     module->eval_exception = JS_DupValue(ctx, error);
-    module->status = JS_MODULE_STATUS_EVALUATED;
+    module->status = JSModuleStatus::JS_MODULE_STATUS_EVALUATED;
     module->async_evaluation = FALSE;
 
     if (!JS_IsUndefined(module->promise)) {
@@ -1727,11 +1727,11 @@ static JSValue js_async_module_execution_fulfilled(JSContext *ctx, JSValueConst 
 #ifdef DUMP_MODULE_EXEC
     js_dump_module(ctx, __func__, module);
 #endif
-    if (module->status == JS_MODULE_STATUS_EVALUATED) {
+    if (module->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED) {
         assert(module->eval_has_exception);
         return JS_UNDEFINED;
     }
-    assert(module->status == JS_MODULE_STATUS_EVALUATING_ASYNC);
+    assert(module->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC);
     assert(!module->eval_has_exception);
     assert(module->async_evaluation);
     module->async_evaluation = FALSE;
@@ -1755,7 +1755,7 @@ static JSValue js_async_module_execution_fulfilled(JSContext *ctx, JSValueConst 
 #ifdef DUMP_MODULE_EXEC
         printf("  %d/%d", i, exec_list->count); js_dump_module(ctx, "", m);
 #endif
-        if (m->status == JS_MODULE_STATUS_EVALUATED) {
+        if (m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED) {
             assert(m->eval_has_exception);
         } else if (m->has_tla) {
             js_execute_async_module(ctx, m);
@@ -1856,8 +1856,8 @@ static int js_inner_module_evaluation(JSContext *ctx, JSModuleDef *m,
         return -1;
     }
 
-    if (m->status == JS_MODULE_STATUS_EVALUATING_ASYNC ||
-        m->status == JS_MODULE_STATUS_EVALUATED) {
+    if (m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC ||
+        m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED) {
         if (m->eval_has_exception) {
             *pvalue = JS_DupValue(ctx, m->eval_exception);
             return -1;
@@ -1866,13 +1866,13 @@ static int js_inner_module_evaluation(JSContext *ctx, JSModuleDef *m,
             return index;
         }
     }
-    if (m->status == JS_MODULE_STATUS_EVALUATING) {
+    if (m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING) {
         *pvalue = JS_UNDEFINED;
         return index;
     }
-    assert(m->status == JS_MODULE_STATUS_LINKED);
+    assert(m->status == JSModuleStatus::JS_MODULE_STATUS_LINKED);
 
-    m->status = JS_MODULE_STATUS_EVALUATING;
+    m->status = JSModuleStatus::JS_MODULE_STATUS_EVALUATING;
     m->dfs_index = index;
     m->dfs_ancestor_index = index;
     m->pending_async_dependencies = 0;
@@ -1887,16 +1887,16 @@ static int js_inner_module_evaluation(JSContext *ctx, JSModuleDef *m,
         index = js_inner_module_evaluation(ctx, m1, index, pstack_top, pvalue);
         if (index < 0)
             return -1;
-        assert(m1->status == JS_MODULE_STATUS_EVALUATING ||
-               m1->status == JS_MODULE_STATUS_EVALUATING_ASYNC ||
-               m1->status == JS_MODULE_STATUS_EVALUATED);
-        if (m1->status == JS_MODULE_STATUS_EVALUATING) {
+        assert(m1->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING ||
+               m1->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC ||
+               m1->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED);
+        if (m1->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING) {
             m->dfs_ancestor_index = min_int(m->dfs_ancestor_index,
                                             m1->dfs_ancestor_index);
         } else {
             m1 = m1->cycle_root;
-            assert(m1->status == JS_MODULE_STATUS_EVALUATING_ASYNC ||
-                   m1->status == JS_MODULE_STATUS_EVALUATED);
+            assert(m1->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC ||
+                   m1->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED);
             if (m1->eval_has_exception) {
                 *pvalue = JS_DupValue(ctx, m1->eval_exception);
                 return -1;
@@ -1935,9 +1935,9 @@ static int js_inner_module_evaluation(JSContext *ctx, JSModuleDef *m,
             m1 = *pstack_top;
             *pstack_top = m1->stack_prev;
             if (!m1->async_evaluation) {
-                m1->status = JS_MODULE_STATUS_EVALUATED;
+                m1->status = JSModuleStatus::JS_MODULE_STATUS_EVALUATED;
             } else {
-                m1->status = JS_MODULE_STATUS_EVALUATING_ASYNC;
+                m1->status = JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC;
             }
             /* spec bug: cycle_root must be assigned before the test */
             m1->cycle_root = m;
@@ -1959,11 +1959,11 @@ static JSValue js_evaluate_module(JSContext *ctx, JSModuleDef *m)
 #ifdef DUMP_MODULE_EXEC
     js_dump_module(ctx, __func__, m);
 #endif
-    assert(m->status == JS_MODULE_STATUS_LINKED ||
-           m->status == JS_MODULE_STATUS_EVALUATING_ASYNC ||
-           m->status == JS_MODULE_STATUS_EVALUATED);
-    if (m->status == JS_MODULE_STATUS_EVALUATING_ASYNC ||
-        m->status == JS_MODULE_STATUS_EVALUATED) {
+    assert(m->status == JSModuleStatus::JS_MODULE_STATUS_LINKED ||
+           m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC ||
+           m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED);
+    if (m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC ||
+        m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED) {
         m = m->cycle_root;
     }
     /* a promise may be created only on the cycle_root of a cycle */
@@ -1977,15 +1977,15 @@ static JSValue js_evaluate_module(JSContext *ctx, JSModuleDef *m)
     if (js_inner_module_evaluation(ctx, m, 0, &stack_top, &result) < 0) {
         while (stack_top != NULL) {
             m1 = stack_top;
-            assert(m1->status == JS_MODULE_STATUS_EVALUATING);
-            m1->status = JS_MODULE_STATUS_EVALUATED;
+            assert(m1->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING);
+            m1->status = JSModuleStatus::JS_MODULE_STATUS_EVALUATED;
             m1->eval_has_exception = TRUE;
             m1->eval_exception = JS_DupValue(ctx, result);
             m1->cycle_root = m; /* spec bug: should be present */
             stack_top = m1->stack_prev;
         }
         JS_FreeValue(ctx, result);
-        assert(m->status == JS_MODULE_STATUS_EVALUATED);
+        assert(m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED);
         assert(m->eval_has_exception);
         ret_val = JS_Call(ctx, m->resolving_funcs[1], JS_UNDEFINED,
                           1, (JSValueConst *)&m->eval_exception);
@@ -1994,12 +1994,12 @@ static JSValue js_evaluate_module(JSContext *ctx, JSModuleDef *m)
 #ifdef DUMP_MODULE_EXEC
         js_dump_module(ctx, "  done", m);
 #endif
-        assert(m->status == JS_MODULE_STATUS_EVALUATING_ASYNC ||
-               m->status == JS_MODULE_STATUS_EVALUATED);
+        assert(m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC ||
+               m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED);
         assert(!m->eval_has_exception);
         if (!m->async_evaluation) {
             JSValue value;
-            assert(m->status == JS_MODULE_STATUS_EVALUATED);
+            assert(m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED);
             value = JS_UNDEFINED;
             ret_val = JS_Call(ctx, m->resolving_funcs[0], JS_UNDEFINED,
                               1, (JSValueConst *)&value);

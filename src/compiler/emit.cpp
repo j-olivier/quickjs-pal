@@ -469,7 +469,7 @@ static JSGlobalVar *add_global_var(JSContext *ctx, JSFunctionDef *s,
     return hf;
 }
 
-typedef enum {
+enum class JSVarDefEnum {
     JS_VAR_DEF_WITH,
     JS_VAR_DEF_LET,
     JS_VAR_DEF_CONST,
@@ -478,7 +478,7 @@ typedef enum {
     JS_VAR_DEF_CATCH,
     JS_VAR_DEF_VAR,
     JS_VAR_DEF_USING,
-} JSVarDefEnum;
+};
 
 static int define_var(JSParseState *s, JSFunctionDef *fd, JSAtom name,
                       JSVarDefEnum var_def_type)
@@ -488,15 +488,15 @@ static int define_var(JSParseState *s, JSFunctionDef *fd, JSAtom name,
     int idx;
 
     switch (var_def_type) {
-    case JS_VAR_DEF_WITH:
+    case JSVarDefEnum::JS_VAR_DEF_WITH:
         idx = add_scope_var(ctx, fd, name, JS_VAR_NORMAL);
         break;
 
-    case JS_VAR_DEF_LET:
-    case JS_VAR_DEF_CONST:
-    case JS_VAR_DEF_USING:
-    case JS_VAR_DEF_FUNCTION_DECL:
-    case JS_VAR_DEF_NEW_FUNCTION_DECL:
+    case JSVarDefEnum::JS_VAR_DEF_LET:
+    case JSVarDefEnum::JS_VAR_DEF_CONST:
+    case JSVarDefEnum::JS_VAR_DEF_USING:
+    case JSVarDefEnum::JS_VAR_DEF_FUNCTION_DECL:
+    case JSVarDefEnum::JS_VAR_DEF_NEW_FUNCTION_DECL:
         idx = find_lexical_decl(ctx, fd, name, fd->scope_first, TRUE);
         if (idx >= 0) {
             if (idx < GLOBAL_VAR_OFFSET) {
@@ -504,7 +504,7 @@ static int define_var(JSParseState *s, JSFunctionDef *fd, JSAtom name,
                     /* same scope: in non strict mode, functions
                        can be redefined (annex B.3.3.4). */
                     if (!(!(fd->js_mode & JS_MODE_STRICT) &&
-                          var_def_type == JS_VAR_DEF_FUNCTION_DECL &&
+                          var_def_type == JSVarDefEnum::JS_VAR_DEF_FUNCTION_DECL &&
                           fd->vars[idx].var_kind == JS_VAR_FUNCTION_DECL)) {
                         goto redef_lex_error;
                     }
@@ -519,8 +519,8 @@ static int define_var(JSParseState *s, JSFunctionDef *fd, JSAtom name,
                 }
             }
         }
-        if (var_def_type != JS_VAR_DEF_FUNCTION_DECL &&
-            var_def_type != JS_VAR_DEF_NEW_FUNCTION_DECL &&
+        if (var_def_type != JSVarDefEnum::JS_VAR_DEF_FUNCTION_DECL &&
+            var_def_type != JSVarDefEnum::JS_VAR_DEF_NEW_FUNCTION_DECL &&
             fd->scope_level == fd->body_scope &&
             find_arg(ctx, fd, name) >= 0) {
             /* lexical variable redefines a parameter name */
@@ -544,22 +544,22 @@ static int define_var(JSParseState *s, JSFunctionDef *fd, JSAtom name,
             (fd->eval_type == JS_EVAL_TYPE_GLOBAL ||
              fd->eval_type == JS_EVAL_TYPE_MODULE) &&
             fd->scope_level == fd->body_scope &&
-            var_def_type != JS_VAR_DEF_USING) {
+            var_def_type != JSVarDefEnum::JS_VAR_DEF_USING) {
             JSGlobalVar *hf;
             /* XXX: 'using' variables are currently not exported in modules */
             hf = add_global_var(s->ctx, fd, name);
             if (!hf)
                 return -1;
             hf->is_lexical = TRUE;
-            hf->is_const = (var_def_type == JS_VAR_DEF_CONST);
+            hf->is_const = (var_def_type == JSVarDefEnum::JS_VAR_DEF_CONST);
             idx = GLOBAL_VAR_OFFSET;
         } else {
             JSVarKindEnum var_kind;
-            if (var_def_type == JS_VAR_DEF_FUNCTION_DECL)
+            if (var_def_type == JSVarDefEnum::JS_VAR_DEF_FUNCTION_DECL)
                 var_kind = JS_VAR_FUNCTION_DECL;
-            else if (var_def_type == JS_VAR_DEF_NEW_FUNCTION_DECL)
+            else if (var_def_type == JSVarDefEnum::JS_VAR_DEF_NEW_FUNCTION_DECL)
                 var_kind = JS_VAR_NEW_FUNCTION_DECL;
-            else if (var_def_type == JS_VAR_DEF_USING)
+            else if (var_def_type == JSVarDefEnum::JS_VAR_DEF_USING)
                 var_kind = JS_VAR_USING;
             else
                 var_kind = JS_VAR_NORMAL;
@@ -567,17 +567,17 @@ static int define_var(JSParseState *s, JSFunctionDef *fd, JSAtom name,
             if (idx >= 0) {
                 vd = &fd->vars[idx];
                 vd->is_lexical = 1;
-                vd->is_const = (var_def_type == JS_VAR_DEF_CONST ||
-                                var_def_type == JS_VAR_DEF_USING);
+                vd->is_const = (var_def_type == JSVarDefEnum::JS_VAR_DEF_CONST ||
+                                var_def_type == JSVarDefEnum::JS_VAR_DEF_USING);
             }
         }
         break;
 
-    case JS_VAR_DEF_CATCH:
+    case JSVarDefEnum::JS_VAR_DEF_CATCH:
         idx = add_scope_var(ctx, fd, name, JS_VAR_CATCH);
         break;
 
-    case JS_VAR_DEF_VAR:
+    case JSVarDefEnum::JS_VAR_DEF_VAR:
         if (find_lexical_decl(ctx, fd, name, fd->scope_first,
                               FALSE) >= 0) {
        invalid_lexical_redefinition:

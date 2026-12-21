@@ -15,18 +15,18 @@ static void gc_remove_weak_objects(JSRuntime *rt)
 
     /* add the freed objects to rt->gc_zero_ref_count_list so that
        rt->weakref_list is not modified while we traverse it */
-    rt->gc_phase = JS_GC_PHASE_DECREF; 
+    rt->gc_phase = JSGCPhaseEnum::JS_GC_PHASE_DECREF; 
         
     list_for_each(el, &rt->weakref_list) {
         JSWeakRefHeader *wh = list_entry(el, JSWeakRefHeader, link);
         switch(wh->weakref_type) {
-        case JS_WEAKREF_TYPE_MAP:
+        case JSWeakRefHeaderTypeEnum::JS_WEAKREF_TYPE_MAP:
             map_delete_weakrefs(rt, wh);
             break;
-        case JS_WEAKREF_TYPE_WEAKREF:
+        case JSWeakRefHeaderTypeEnum::JS_WEAKREF_TYPE_WEAKREF:
             weakref_delete_weakref(rt, wh);
             break;
-        case JS_WEAKREF_TYPE_FINREC:
+        case JSWeakRefHeaderTypeEnum::JS_WEAKREF_TYPE_FINREC:
             finrec_delete_weakref(rt, wh);
             break;
         default:
@@ -35,7 +35,7 @@ static void gc_remove_weak_objects(JSRuntime *rt)
         }
     }
 
-    rt->gc_phase = JS_GC_PHASE_NONE;
+    rt->gc_phase = JSGCPhaseEnum::JS_GC_PHASE_NONE;
     /* free the freed objects here. */
     free_zero_refcount(rt);
 }
@@ -265,7 +265,7 @@ static void gc_free_cycles(JSRuntime *rt)
     BOOL header_done = FALSE;
 #endif
 
-    rt->gc_phase = JS_GC_PHASE_REMOVE_CYCLES;
+    rt->gc_phase = JSGCPhaseEnum::JS_GC_PHASE_REMOVE_CYCLES;
 
     for(;;) {
         el = rt->tmp_obj_list.next;
@@ -296,7 +296,7 @@ static void gc_free_cycles(JSRuntime *rt)
             break;
         }
     }
-    rt->gc_phase = JS_GC_PHASE_NONE;
+    rt->gc_phase = JSGCPhaseEnum::JS_GC_PHASE_NONE;
 
     list_for_each_safe(el, el1, &rt->gc_zero_ref_count_list) {
         p = list_entry(el, JSGCObjectHeader, link);

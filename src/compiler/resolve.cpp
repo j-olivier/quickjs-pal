@@ -3466,13 +3466,13 @@ static int add_global_variables(JSContext *ctx, JSFunctionDef *fd)
         /* Convert local exports to indirect if the local name was imported */
         for(i = 0; i < m->export_entries_count; i++) {
             me = &m->export_entries[i];
-            if (me->export_type == JS_EXPORT_TYPE_LOCAL) {
+            if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL) {
                 JSImportEntry *mi;
                 int import_idx;
                 import_idx = find_import_local(fd, m, me->local_name);
                 if (import_idx >= 0) {
                     mi = &m->import_entries[import_idx];
-                    me->export_type = JS_EXPORT_TYPE_INDIRECT;
+                    me->export_type = JSExportTypeEnum::JS_EXPORT_TYPE_INDIRECT;
                     me->u.req_module_idx = mi->req_module_idx;
                     JS_FreeAtom(ctx, me->local_name);
                     if (mi->is_star) {
@@ -3489,7 +3489,7 @@ static int add_global_variables(JSContext *ctx, JSFunctionDef *fd)
         /* resolve the variable names of the local exports */
         for(i = 0; i < m->export_entries_count; i++) {
             me = &m->export_entries[i];
-            if (me->export_type == JS_EXPORT_TYPE_LOCAL) {
+            if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL) {
                 idx = find_closure_var(ctx, fd, me->local_name);
                 if (idx < 0) {
                     JS_ThrowSyntaxErrorAtom(ctx, "exported variable '%s' does not exist",

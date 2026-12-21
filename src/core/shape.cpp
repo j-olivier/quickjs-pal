@@ -1191,7 +1191,7 @@ static void free_object(JSRuntime *rt, JSObject *p)
     p->u.func.home_object = NULL;
 
     remove_gc_object(&p->header);
-    if (rt->gc_phase == JS_GC_PHASE_REMOVE_CYCLES) {
+    if (rt->gc_phase == JSGCPhaseEnum::JS_GC_PHASE_REMOVE_CYCLES) {
         if (js_rc(p)->ref_count == 0 && p->weakref_count == 0) {
             js_free_rt(rt, p);
         } else {
@@ -1235,7 +1235,7 @@ static void free_zero_refcount(JSRuntime *rt)
     struct list_head *el;
     JSGCObjectHeader *p;
 
-    rt->gc_phase = JS_GC_PHASE_DECREF;
+    rt->gc_phase = JSGCPhaseEnum::JS_GC_PHASE_DECREF;
     for(;;) {
         el = rt->gc_zero_ref_count_list.next;
         if (el == &rt->gc_zero_ref_count_list)
@@ -1244,7 +1244,7 @@ static void free_zero_refcount(JSRuntime *rt)
         assert(js_rc(p)->ref_count == 0);
         free_gc_object(rt, p);
     }
-    rt->gc_phase = JS_GC_PHASE_NONE;
+    rt->gc_phase = JSGCPhaseEnum::JS_GC_PHASE_NONE;
 }
 
 /* called with the ref_count of 'v' reaches zero. */
@@ -1292,11 +1292,11 @@ void __JS_FreeValueRT(JSRuntime *rt, JSValue v)
     case JS_TAG_MODULE:
         {
             JSGCObjectHeader *p = (JSGCObjectHeader *)v.as_ptr();
-            if (rt->gc_phase != JS_GC_PHASE_REMOVE_CYCLES) {
+            if (rt->gc_phase != JSGCPhaseEnum::JS_GC_PHASE_REMOVE_CYCLES) {
                 list_del(&p->link);
                 list_add(&p->link, &rt->gc_zero_ref_count_list);
                 js_rc(p)->mark = 1; /* indicate that the object is about to be freed */
-                if (rt->gc_phase == JS_GC_PHASE_NONE) {
+                if (rt->gc_phase == JSGCPhaseEnum::JS_GC_PHASE_NONE) {
                     free_zero_refcount(rt);
                 }
             }

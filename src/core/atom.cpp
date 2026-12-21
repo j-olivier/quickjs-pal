@@ -201,27 +201,27 @@ static JSAtomKindEnum JS_AtomGetKind(JSContext *ctx, JSAtom v)
 
     rt = ctx->rt;
     if (__JS_AtomIsTaggedInt(v))
-        return JS_ATOM_KIND_STRING;
+        return JSAtomKindEnum::JS_ATOM_KIND_STRING;
     p = rt->atom_array[v];
     switch(p->atom_type) {
     case JS_ATOM_TYPE_STRING:
-        return JS_ATOM_KIND_STRING;
+        return JSAtomKindEnum::JS_ATOM_KIND_STRING;
     case JS_ATOM_TYPE_GLOBAL_SYMBOL:
-        return JS_ATOM_KIND_SYMBOL;
+        return JSAtomKindEnum::JS_ATOM_KIND_SYMBOL;
     case JS_ATOM_TYPE_SYMBOL:
         if (p->hash == JS_ATOM_HASH_PRIVATE)
-            return JS_ATOM_KIND_PRIVATE;
+            return JSAtomKindEnum::JS_ATOM_KIND_PRIVATE;
         else
-            return JS_ATOM_KIND_SYMBOL;
+            return JSAtomKindEnum::JS_ATOM_KIND_SYMBOL;
     default:
         JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "JS_AtomGetKind: unhandled atom_type");
-        return JS_ATOM_KIND_STRING;
+        return JSAtomKindEnum::JS_ATOM_KIND_STRING;
     }
 }
 
 static BOOL JS_AtomIsString(JSContext *ctx, JSAtom v)
 {
-    return JS_AtomGetKind(ctx, v) == JS_ATOM_KIND_STRING;
+    return JS_AtomGetKind(ctx, v) == JSAtomKindEnum::JS_ATOM_KIND_STRING;
 }
 
 JSAtom js_get_atom_index(JSRuntime *rt, JSAtomStruct *p)

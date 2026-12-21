@@ -178,7 +178,7 @@ typedef struct {
     const uint8_t *buf_start;
 } GetLineColCache;
 
-typedef enum JSParseFunctionEnum {
+enum class JSParseFunctionEnum {
     JS_PARSE_FUNC_STATEMENT,
     JS_PARSE_FUNC_VAR,
     JS_PARSE_FUNC_EXPR,
@@ -189,13 +189,13 @@ typedef enum JSParseFunctionEnum {
     JS_PARSE_FUNC_CLASS_STATIC_INIT,
     JS_PARSE_FUNC_CLASS_CONSTRUCTOR,
     JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR,
-} JSParseFunctionEnum;
+};
 
-typedef enum JSParseExportEnum {
+enum class JSParseExportEnum {
     JS_PARSE_EXPORT_NONE,
     JS_PARSE_EXPORT_NAMED,
     JS_PARSE_EXPORT_DEFAULT,
-} JSParseExportEnum;
+};
 
 typedef struct JSVarScope {
     int parent;  /* index into fd->scopes of the enclosing scope */
@@ -919,10 +919,10 @@ static BOOL func_has_ancestor_kind(JSFunctionDef *fd, int forced_func_kind, int 
     for(;;) {
         if (fd->func_kind & kind_flags)
             return TRUE;
-        if (fd->func_type == JS_PARSE_FUNC_CLASS_STATIC_INIT && kind_flags == JS_FUNC_ASYNC)
+        if (fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_STATIC_INIT && kind_flags == JS_FUNC_ASYNC)
             return TRUE;
         /* Arrow function parameters inherit binding from parent context */
-        if (fd->func_type == JS_PARSE_FUNC_ARROW && !fd->in_function_body && fd->parent) 
+        if (fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_ARROW && !fd->in_function_body && fd->parent) 
             fd = fd->parent;
         else
             break;

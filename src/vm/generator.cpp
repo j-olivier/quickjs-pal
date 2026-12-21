@@ -115,7 +115,7 @@ static void __async_func_free(JSRuntime *rt, JSAsyncFunctionState *s)
     JS_FreeValueRT(rt, s->resolving_funcs[1]);
 
     remove_gc_object(&s->header);
-    if (rt->gc_phase == JS_GC_PHASE_REMOVE_CYCLES && js_rc(s)->ref_count != 0) {
+    if (rt->gc_phase == JSGCPhaseEnum::JS_GC_PHASE_REMOVE_CYCLES && js_rc(s)->ref_count != 0) {
         list_add_tail(&s->header.link, &rt->gc_zero_ref_count_list);
     } else {
         js_free_rt(rt, s);
@@ -125,10 +125,10 @@ static void __async_func_free(JSRuntime *rt, JSAsyncFunctionState *s)
 static void async_func_free(JSRuntime *rt, JSAsyncFunctionState *s)
 {
     if (--js_rc(s)->ref_count == 0) {
-        if (rt->gc_phase != JS_GC_PHASE_REMOVE_CYCLES) {
+        if (rt->gc_phase != JSGCPhaseEnum::JS_GC_PHASE_REMOVE_CYCLES) {
             list_del(&s->header.link);
             list_add(&s->header.link, &rt->gc_zero_ref_count_list);
-            if (rt->gc_phase == JS_GC_PHASE_NONE) {
+            if (rt->gc_phase == JSGCPhaseEnum::JS_GC_PHASE_NONE) {
                 free_zero_refcount(rt);
             }
         }
@@ -139,13 +139,13 @@ static void async_func_free(JSRuntime *rt, JSAsyncFunctionState *s)
 
 static void free_generator_stack_rt(JSRuntime *rt, JSGeneratorData *s)
 {
-    if (s->state == JS_GENERATOR_STATE_COMPLETED)
+    if (s->state == JSGeneratorStateEnum::JS_GENERATOR_STATE_COMPLETED)
         return;
     if (s->func_state) {
         async_func_free(rt, s->func_state);
         s->func_state = NULL;
     }
-    s->state = JS_GENERATOR_STATE_COMPLETED;
+    s->state = JSGeneratorStateEnum::JS_GENERATOR_STATE_COMPLETED;
 }
 
 static void js_generator_finalizer(JSRuntime *rt, JSValue obj)
@@ -188,7 +188,7 @@ JSValue js_generator_next(JSContext *ctx, JSValueConst this_val,
         return JS_ThrowTypeError(ctx, "not a generator");
     switch(s->state) {
     default:
-    case JS_GENERATOR_STATE_SUSPENDED_START:
+    case JSGeneratorStateEnum::JS_GENERATOR_STATE_SUSPENDED_START:
         sf = &s->func_state->frame;
         if (magic == GEN_MAGIC_NEXT) {
             goto exec_no_arg;
@@ -197,13 +197,13 @@ JSValue js_generator_next(JSContext *ctx, JSValueConst this_val,
             goto done;
         }
         break;
-    case JS_GENERATOR_STATE_SUSPENDED_YIELD_STAR:
-    case JS_GENERATOR_STATE_SUSPENDED_YIELD:
+    case JSGeneratorStateEnum::JS_GENERATOR_STATE_SUSPENDED_YIELD_STAR:
+    case JSGeneratorStateEnum::JS_GENERATOR_STATE_SUSPENDED_YIELD:
         sf = &s->func_state->frame;
         /* cur_sp[-1] was set to JS_UNDEFINED in the previous call */
         ret = JS_DupValue(ctx, argv[0]);
         if (magic == GEN_MAGIC_THROW &&
-            s->state == JS_GENERATOR_STATE_SUSPENDED_YIELD) {
+            s->state == JSGeneratorStateEnum::JS_GENERATOR_STATE_SUSPENDED_YIELD) {
             JS_Throw(ctx, ret);
             s->func_state->throw_flag = TRUE;
         } else {
@@ -213,9 +213,9 @@ JSValue js_generator_next(JSContext *ctx, JSValueConst this_val,
         exec_no_arg:
             s->func_state->throw_flag = FALSE;
         }
-        s->state = JS_GENERATOR_STATE_EXECUTING;
+        s->state = JSGeneratorStateEnum::JS_GENERATOR_STATE_EXECUTING;
         func_ret = async_func_resume(ctx, s->func_state);
-        s->state = JS_GENERATOR_STATE_SUSPENDED_YIELD;
+        s->state = JSGeneratorStateEnum::JS_GENERATOR_STATE_SUSPENDED_YIELD;
         if (s->func_state->is_completed) {
             /* finalize the execution in case of exception or normal return */
             free_generator_stack(ctx, s);
@@ -226,7 +226,7 @@ JSValue js_generator_next(JSContext *ctx, JSValueConst this_val,
             ret = sf->cur_sp[-1];
             sf->cur_sp[-1] = JS_UNDEFINED;
             if (func_ret.as_int() == FUNC_RET_YIELD_STAR) {
-                s->state = JS_GENERATOR_STATE_SUSPENDED_YIELD_STAR;
+                s->state = JSGeneratorStateEnum::JS_GENERATOR_STATE_SUSPENDED_YIELD_STAR;
                 /* return (value, done) object */
                 *pdone = 2;
             } else {
@@ -234,7 +234,7 @@ JSValue js_generator_next(JSContext *ctx, JSValueConst this_val,
             }
         }
         break;
-    case JS_GENERATOR_STATE_COMPLETED:
+    case JSGeneratorStateEnum::JS_GENERATOR_STATE_COMPLETED:
     done:
         /* execution is finished */
         switch(magic) {
@@ -250,7 +250,7 @@ JSValue js_generator_next(JSContext *ctx, JSValueConst this_val,
             break;
         }
         break;
-    case JS_GENERATOR_STATE_EXECUTING:
+    case JSGeneratorStateEnum::JS_GENERATOR_STATE_EXECUTING:
         ret = JS_ThrowTypeError(ctx, "cannot invoke a running generator");
         break;
     }
@@ -268,10 +268,10 @@ static JSValue js_generator_function_call(JSContext *ctx, JSValueConst func_obj,
     s = (JSGeneratorData *)js_mallocz(ctx, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
-    s->state = JS_GENERATOR_STATE_SUSPENDED_START;
+    s->state = JSGeneratorStateEnum::JS_GENERATOR_STATE_SUSPENDED_START;
     s->func_state = async_func_init(ctx, func_obj, this_obj, argc, argv);
     if (!s->func_state) {
-        s->state = JS_GENERATOR_STATE_COMPLETED;
+        s->state = JSGeneratorStateEnum::JS_GENERATOR_STATE_COMPLETED;
         goto fail;
     }
 
@@ -604,8 +604,8 @@ static void js_async_generator_reject(JSContext *ctx,
 static void js_async_generator_complete(JSContext *ctx,
                                         JSAsyncGeneratorData *s)
 {
-    if (s->state != JS_ASYNC_GENERATOR_STATE_COMPLETED) {
-        s->state = JS_ASYNC_GENERATOR_STATE_COMPLETED;
+    if (s->state != JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_COMPLETED) {
+        s->state = JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_COMPLETED;
         async_func_free(ctx->rt, s->func_state);
         s->func_state = NULL;
     }
@@ -660,33 +660,33 @@ static void js_async_generator_resume_next(JSContext *ctx,
             break;
         next = list_entry(s->queue.next, JSAsyncGeneratorRequest, link);
         switch(s->state) {
-        case JS_ASYNC_GENERATOR_STATE_EXECUTING:
+        case JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_EXECUTING:
             /* only happens when restarting execution after await() */
             goto resume_exec;
-        case JS_ASYNC_GENERATOR_STATE_AWAITING_RETURN:
+        case JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_AWAITING_RETURN:
             goto done;
-        case JS_ASYNC_GENERATOR_STATE_SUSPENDED_START:
+        case JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_SUSPENDED_START:
             if (next->completion_type == GEN_MAGIC_NEXT) {
                 goto exec_no_arg;
             } else {
                 js_async_generator_complete(ctx, s);
             }
             break;
-        case JS_ASYNC_GENERATOR_STATE_COMPLETED:
+        case JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_COMPLETED:
             if (next->completion_type == GEN_MAGIC_NEXT) {
                 js_async_generator_resolve(ctx, s, JS_UNDEFINED, TRUE);
             } else if (next->completion_type == GEN_MAGIC_RETURN) {
-                s->state = JS_ASYNC_GENERATOR_STATE_AWAITING_RETURN;
+                s->state = JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_AWAITING_RETURN;
                 js_async_generator_completed_return(ctx, s, next->result);
             } else {
                 js_async_generator_reject(ctx, s, next->result);
             }
             goto done;
-        case JS_ASYNC_GENERATOR_STATE_SUSPENDED_YIELD:
-        case JS_ASYNC_GENERATOR_STATE_SUSPENDED_YIELD_STAR:
+        case JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_SUSPENDED_YIELD:
+        case JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_SUSPENDED_YIELD_STAR:
             value = JS_DupValue(ctx, next->result);
             if (next->completion_type == GEN_MAGIC_THROW &&
-                s->state == JS_ASYNC_GENERATOR_STATE_SUSPENDED_YIELD) {
+                s->state == JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_SUSPENDED_YIELD) {
                 JS_Throw(ctx, value);
                 s->func_state->throw_flag = TRUE;
             } else {
@@ -699,7 +699,7 @@ static void js_async_generator_resume_next(JSContext *ctx,
             exec_no_arg:
                 s->func_state->throw_flag = FALSE;
             }
-            s->state = JS_ASYNC_GENERATOR_STATE_EXECUTING;
+            s->state = JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_EXECUTING;
         resume_exec:
             func_ret = async_func_resume(ctx, s->func_state);
             if (s->func_state->is_completed) {
@@ -724,9 +724,9 @@ static void js_async_generator_resume_next(JSContext *ctx,
                 case FUNC_RET_YIELD:
                 case FUNC_RET_YIELD_STAR:
                     if (func_ret_code == FUNC_RET_YIELD_STAR)
-                        s->state = JS_ASYNC_GENERATOR_STATE_SUSPENDED_YIELD_STAR;
+                        s->state = JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_SUSPENDED_YIELD_STAR;
                     else
-                        s->state = JS_ASYNC_GENERATOR_STATE_SUSPENDED_YIELD;
+                        s->state = JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_SUSPENDED_YIELD;
                     js_async_generator_resolve(ctx, s, value, FALSE);
                     JS_FreeValue(ctx, value);
                     break;
@@ -767,15 +767,15 @@ static JSValue js_async_generator_resolve_function(JSContext *ctx,
 
     if (magic >= 2) {
         /* resume next case in AWAITING_RETURN state */
-        assert(s->state == JS_ASYNC_GENERATOR_STATE_AWAITING_RETURN ||
-               s->state == JS_ASYNC_GENERATOR_STATE_COMPLETED);
-        s->state = JS_ASYNC_GENERATOR_STATE_COMPLETED;
+        assert(s->state == JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_AWAITING_RETURN ||
+               s->state == JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_COMPLETED);
+        s->state = JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_COMPLETED;
         if (is_reject) {
             js_async_generator_reject(ctx, s, arg);
         } else {
             js_async_generator_resolve(ctx, s, arg, TRUE);
         }
-    } else if (s->state == JS_ASYNC_GENERATOR_STATE_EXECUTING) {
+    } else if (s->state == JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_EXECUTING) {
         /* restart function execution after await() */
         s->func_state->throw_flag = is_reject;
         if (is_reject) {
@@ -822,7 +822,7 @@ JSValue js_async_generator_next(JSContext *ctx, JSValueConst this_val,
     req->resolving_funcs[0] = resolving_funcs[0];
     req->resolving_funcs[1] = resolving_funcs[1];
     list_add_tail(&req->link, &s->queue);
-    if (s->state != JS_ASYNC_GENERATOR_STATE_EXECUTING) {
+    if (s->state != JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_EXECUTING) {
         js_async_generator_resume_next(ctx, s);
     }
     return promise;
@@ -844,7 +844,7 @@ JSValue js_async_generator_function_call(JSContext *ctx, JSValueConst func_obj,
     s = (JSAsyncGeneratorData *)js_mallocz(ctx, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
-    s->state = JS_ASYNC_GENERATOR_STATE_SUSPENDED_START;
+    s->state = JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_SUSPENDED_START;
     init_list_head(&s->queue);
     s->func_state = async_func_init(ctx, func_obj, this_obj, argc, argv);
     if (!s->func_state)

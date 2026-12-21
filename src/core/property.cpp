@@ -289,9 +289,9 @@ int JS_IsInstanceOf(JSContext *ctx, JSValueConst val, JSValueConst obj)
 typedef JSValue JSAutoInitFunc(JSContext *ctx, JSObject *p, JSAtom atom, void *opaque);
 
 static JSAutoInitFunc *js_autoinit_func_table[] = {
-    js_instantiate_prototype, /* JS_AUTOINIT_ID_PROTOTYPE */
-    js_module_ns_autoinit, /* JS_AUTOINIT_ID_MODULE_NS */
-    JS_InstantiateFunctionListItem2, /* JS_AUTOINIT_ID_PROP */
+    js_instantiate_prototype, /* JSAutoInitIDEnum::JS_AUTOINIT_ID_PROTOTYPE */
+    js_module_ns_autoinit, /* JSAutoInitIDEnum::JS_AUTOINIT_ID_MODULE_NS */
+    JS_InstantiateFunctionListItem2, /* JSAutoInitIDEnum::JS_AUTOINIT_ID_PROP */
 };
 
 /* warning: 'prs' is reallocated after it */
@@ -308,12 +308,12 @@ static int JS_AutoInitProperty(JSContext *ctx, JSObject *p, JSAtom prop,
 
     realm = js_autoinit_get_realm(pr);
     id = js_autoinit_get_id(pr);
-    func = js_autoinit_func_table[id];
+    func = js_autoinit_func_table[(int)id];
     /* 'func' shall not modify the object properties 'pr' */
     val = func(realm, p, prop, pr->u.init->opaque);
     if (JS_IsException(val))
         return -1;
-    if (id == JS_AUTOINIT_ID_MODULE_NS &&
+    if (id == JSAutoInitIDEnum::JS_AUTOINIT_ID_MODULE_NS &&
         val.tag() == JS_TAG_STRING) {
         /* WARNING: a varref is returned as a string  ! */
         js_autoinit_free(ctx->rt, pr);
@@ -777,7 +777,7 @@ int __exception JS_GetOwnPropertyNamesInternal(JSContext *ctx,
             is_enumerable = ((prs->flags & JS_PROP_ENUMERABLE) != 0);
             kind = JS_AtomGetKind(ctx, atom);
             if ((!(flags & JS_GPN_ENUM_ONLY) || is_enumerable) &&
-                ((flags >> kind) & 1) != 0) {
+                ((flags >> (int)kind) & 1) != 0) {
                 /* need to raise an exception in case of the module
                    name space (implicit GetOwnProperty) */
                 if (unlikely((prs->flags & JS_PROP_TMASK) == JS_PROP_VARREF) &&
@@ -790,7 +790,7 @@ int __exception JS_GetOwnPropertyNamesInternal(JSContext *ctx,
                 }
                 if (JS_AtomIsArrayIndex(ctx, &num_key, atom)) {
                     num_keys_count++;
-                } else if (kind == JS_ATOM_KIND_STRING) {
+                } else if (kind == JSAtomKindEnum::JS_ATOM_KIND_STRING) {
                     str_keys_count++;
                 } else {
                     sym_keys_count++;
@@ -817,7 +817,7 @@ int __exception JS_GetOwnPropertyNamesInternal(JSContext *ctx,
                 for(i = 0; i < exotic_count; i++) {
                     atom = tab_exotic[i].atom;
                     kind = JS_AtomGetKind(ctx, atom);
-                    if (((flags >> kind) & 1) != 0) {
+                    if (((flags >> (int)kind) & 1) != 0) {
                         is_enumerable = FALSE;
                         if (flags & (JS_GPN_SET_ENUM | JS_GPN_ENUM_ONLY)) {
                             JSPropertyDescriptor desc;
@@ -878,11 +878,11 @@ int __exception JS_GetOwnPropertyNamesInternal(JSContext *ctx,
             is_enumerable = ((prs->flags & JS_PROP_ENUMERABLE) != 0);
             kind = JS_AtomGetKind(ctx, atom);
             if ((!(flags & JS_GPN_ENUM_ONLY) || is_enumerable) &&
-                ((flags >> kind) & 1) != 0) {
+                ((flags >> (int)kind) & 1) != 0) {
                 if (JS_AtomIsArrayIndex(ctx, &num_key, atom)) {
                     j = num_index++;
                     num_sorted = FALSE;
-                } else if (kind == JS_ATOM_KIND_STRING) {
+                } else if (kind == JSAtomKindEnum::JS_ATOM_KIND_STRING) {
                     j = str_index++;
                 } else {
                     j = sym_index++;
@@ -921,7 +921,7 @@ int __exception JS_GetOwnPropertyNamesInternal(JSContext *ctx,
                 is_enumerable = tab_exotic[i].is_enumerable;
                 kind = JS_AtomGetKind(ctx, atom);
                 if ((!(flags & JS_GPN_ENUM_ONLY) || is_enumerable) &&
-                    ((flags >> kind) & 1) != 0) {
+                    ((flags >> (int)kind) & 1) != 0) {
                     tab_atom[sym_index].atom = atom;
                     tab_atom[sym_index].is_enumerable = is_enumerable;
                     sym_index++;
@@ -2990,8 +2990,8 @@ static int JS_DefineAutoInitProperty(JSContext *ctx, JSValueConst this_obj,
     pr->u.init = init;
     init->realm_and_id = (uintptr_t)JS_DupContext(ctx);
     assert((init->realm_and_id & 3) == 0);
-    assert(id <= 3);
-    init->realm_and_id |= id;
+    assert((int)id <= 3);
+    init->realm_and_id |= (int)id;
     init->opaque = opaque;
     return TRUE;
 }

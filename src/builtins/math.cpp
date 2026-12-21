@@ -192,12 +192,12 @@ static JSValue js_math_clz32(JSContext *ctx, JSValueConst this_val,
     return JS_NewInt32(ctx, r);
 }
 
-typedef enum {
+enum class SumPreciseStateEnum {
     SUM_PRECISE_STATE_FINITE,
     SUM_PRECISE_STATE_INFINITY,
     SUM_PRECISE_STATE_MINUS_INFINITY, /* must be after SUM_PRECISE_STATE_INFINITY */
     SUM_PRECISE_STATE_NAN, /* must be after SUM_PRECISE_STATE_MINUS_INFINITY */
-} SumPreciseStateEnum;
+};
 
 #define SP_LIMB_BITS 56
 #define SP_RND_BITS (SP_LIMB_BITS - 53)
@@ -211,14 +211,14 @@ typedef struct {
     uint32_t counter;
     int n_limbs; /* 'acc' contains n_limbs and is not necessarily
                     acc[n_limb - 1] may be 0. 0 indicates minus zero
-                    result when state = SUM_PRECISE_STATE_FINITE */
+                    result when state = SumPreciseStateEnum::SUM_PRECISE_STATE_FINITE */
     int64_t acc[SUM_PRECISE_ACC_LEN];
 } SumPreciseState;
 
 static void sum_precise_init(SumPreciseState *s)
 {
     memset(s->acc, 0, sizeof(s->acc));
-    s->state = SUM_PRECISE_STATE_FINITE;
+    s->state = SumPreciseStateEnum::SUM_PRECISE_STATE_FINITE;
     s->counter = SUM_PRECISE_COUNTER_INIT;
     s->n_limbs = 0;
 }
@@ -253,16 +253,16 @@ static void sum_precise_add(SumPreciseState *s, double d)
     if (unlikely(e == 2047)) {
         if (m == 0) {
             /* +/- infinity */
-            if (s->state == SUM_PRECISE_STATE_NAN ||
-                (s->state == SUM_PRECISE_STATE_MINUS_INFINITY && !sgn) ||
-                (s->state == SUM_PRECISE_STATE_INFINITY && sgn)) {
-                s->state = SUM_PRECISE_STATE_NAN;
+            if (s->state == SumPreciseStateEnum::SUM_PRECISE_STATE_NAN ||
+                (s->state == SumPreciseStateEnum::SUM_PRECISE_STATE_MINUS_INFINITY && !sgn) ||
+                (s->state == SumPreciseStateEnum::SUM_PRECISE_STATE_INFINITY && sgn)) {
+                s->state = SumPreciseStateEnum::SUM_PRECISE_STATE_NAN;
             } else {
-                s->state = (SumPreciseStateEnum)(SUM_PRECISE_STATE_INFINITY + sgn);
+                s->state = (SumPreciseStateEnum)((int)SumPreciseStateEnum::SUM_PRECISE_STATE_INFINITY + sgn);
             }
         } else {
             /* NaN */
-            s->state = SUM_PRECISE_STATE_NAN;
+            s->state = SumPreciseStateEnum::SUM_PRECISE_STATE_NAN;
         }
     } else if (e == 0) {
         if (likely(m == 0)) {
@@ -276,7 +276,7 @@ static void sum_precise_add(SumPreciseState *s, double d)
             goto add;
         }
     } else {
-        /* Note: we sum even if state != SUM_PRECISE_STATE_FINITE to
+        /* Note: we sum even if state != SumPreciseStateEnum::SUM_PRECISE_STATE_FINITE to
            avoid tests */
         m |= (uint64_t)1 << 52;
         shift = e - 1;
@@ -308,14 +308,14 @@ static double sum_precise_get_result(SumPreciseState *s)
     int n, shift, e, p, is_neg;
     uint64_t m, addend;
         
-    if (s->state != SUM_PRECISE_STATE_FINITE) {
+    if (s->state != SumPreciseStateEnum::SUM_PRECISE_STATE_FINITE) {
         switch(s->state) {
         default:
-        case SUM_PRECISE_STATE_INFINITY:
+        case SumPreciseStateEnum::SUM_PRECISE_STATE_INFINITY:
             return INFINITY;
-        case SUM_PRECISE_STATE_MINUS_INFINITY:
+        case SumPreciseStateEnum::SUM_PRECISE_STATE_MINUS_INFINITY:
             return -INFINITY;
-        case SUM_PRECISE_STATE_NAN:
+        case SumPreciseStateEnum::SUM_PRECISE_STATE_NAN:
             return NAN;
         }
     }

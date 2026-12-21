@@ -2718,11 +2718,11 @@ static BOOL is_line_terminator(uint32_t c)
         }                                                               \
     } while (0)
 
-typedef enum {
+enum class REExecStateEnum {
     RE_EXEC_STATE_SPLIT,
     RE_EXEC_STATE_LOOKAHEAD,
     RE_EXEC_STATE_NEGATIVE_LOOKAHEAD,
-} REExecStateEnum;
+};
 
 #if INTPTR_MAX >= INT64_MAX
 #define BP_TYPE_BITS 3
@@ -2882,7 +2882,7 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
                 type = (REExecStateEnum)sp[-1].bp.type;
                 bp = s->stack_buf + sp[-1].bp.val;
                 sp -= 3;
-                if (type != RE_EXEC_STATE_LOOKAHEAD)
+                if (type != REExecStateEnum::RE_EXEC_STATE_LOOKAHEAD)
                     break;
             }
             if (lre_poll_timeout(s))
@@ -2906,7 +2906,7 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
                     bp = s->stack_buf + sp[-1].bp.val;
                     sp[-1].ptr = (uint8_t *)sp1; /* save the next value for the copy step */
                     sp -= 3;
-                    if (type == RE_EXEC_STATE_LOOKAHEAD)
+                    if (type == REExecStateEnum::RE_EXEC_STATE_LOOKAHEAD)
                         break;
                 }
                 if (sp != s->stack_buf) {
@@ -2936,7 +2936,7 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
                 type = (REExecStateEnum)sp[-1].bp.type;
                 bp = s->stack_buf + sp[-1].bp.val;
                 sp -= 3;
-                if (type == RE_EXEC_STATE_NEGATIVE_LOOKAHEAD)
+                if (type == REExecStateEnum::RE_EXEC_STATE_NEGATIVE_LOOKAHEAD)
                     break;
             }
             goto no_match;
@@ -2976,7 +2976,7 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
                 sp[0].ptr = (uint8_t *)pc1;
                 sp[1].ptr = (uint8_t *)cptr;
                 sp[2].bp.val = bp - s->stack_buf;
-                sp[2].bp.type = RE_EXEC_STATE_SPLIT;
+                sp[2].bp.type = (uintptr_t)REExecStateEnum::RE_EXEC_STATE_SPLIT;
                 sp += 3;
                 bp = sp;
             }
@@ -2989,7 +2989,7 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
             sp[0].ptr = (uint8_t *)(pc + (int)val);
             sp[1].ptr = (uint8_t *)cptr;
             sp[2].bp.val = bp - s->stack_buf;
-            sp[2].bp.type = RE_EXEC_STATE_LOOKAHEAD + opcode - REOP_lookahead;
+            sp[2].bp.type = (uintptr_t)REExecStateEnum::RE_EXEC_STATE_LOOKAHEAD + opcode - REOP_lookahead;
             sp += 3;
             bp = sp;
             break;
@@ -3134,7 +3134,7 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
                         sp[0].ptr = (uint8_t *)pc1;
                         sp[1].ptr = (uint8_t *)cptr;
                         sp[2].bp.val = bp - s->stack_buf;
-                        sp[2].bp.type = RE_EXEC_STATE_SPLIT;
+                        sp[2].bp.type = (uintptr_t)REExecStateEnum::RE_EXEC_STATE_SPLIT;
                         sp += 3;
                         bp = sp;
                     }

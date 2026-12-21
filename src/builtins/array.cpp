@@ -1332,7 +1332,7 @@ JSValue js_array_includes(JSContext *ctx, JSValueConst this_val,
                 count = len;
             for (; n < count; n++) {
                 if (js_strict_eq2(ctx, argv[0], arrp[n],
-                                  JS_EQ_SAME_VALUE_ZERO)) {
+                                  JSStrictEqModeEnum::JS_EQ_SAME_VALUE_ZERO)) {
                     res = TRUE;
                     goto done;
                 }
@@ -1345,7 +1345,7 @@ JSValue js_array_includes(JSContext *ctx, JSValueConst this_val,
             if (JS_IsException(val))
                 goto exception;
             if (js_strict_eq2(ctx, argv[0], val,
-                              JS_EQ_SAME_VALUE_ZERO)) {
+                              JSStrictEqModeEnum::JS_EQ_SAME_VALUE_ZERO)) {
                 JS_FreeValue(ctx, val);
                 res = TRUE;
                 break;
@@ -1385,7 +1385,7 @@ JSValue js_array_indexOf(JSContext *ctx, JSValueConst this_val,
             if (count > len)
                 count = len;
             for (; n < count; n++) {
-                if (js_strict_eq2(ctx, argv[0], arrp[n], JS_EQ_STRICT)) {
+                if (js_strict_eq2(ctx, argv[0], arrp[n], JSStrictEqModeEnum::JS_EQ_STRICT)) {
                     res = n;
                     goto done;
                 }
@@ -1398,7 +1398,7 @@ JSValue js_array_indexOf(JSContext *ctx, JSValueConst this_val,
             if (present < 0)
                 goto exception;
             if (present) {
-                if (js_strict_eq2(ctx, argv[0], val, JS_EQ_STRICT)) {
+                if (js_strict_eq2(ctx, argv[0], val, JSStrictEqModeEnum::JS_EQ_STRICT)) {
                     JS_FreeValue(ctx, val);
                     res = n;
                     break;
@@ -1442,7 +1442,7 @@ JSValue js_array_lastIndexOf(JSContext *ctx, JSValueConst this_val,
             if (present < 0)
                 goto exception;
             if (present) {
-                if (js_strict_eq2(ctx, argv[0], val, JS_EQ_STRICT)) {
+                if (js_strict_eq2(ctx, argv[0], val, JSStrictEqModeEnum::JS_EQ_STRICT)) {
                     JS_FreeValue(ctx, val);
                     res = n;
                     break;

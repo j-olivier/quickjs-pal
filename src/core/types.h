@@ -208,11 +208,11 @@ typedef struct JSObject JSObject;
 #define JS_VALUE_GET_STRING(v) ((JSString *)(v).as_ptr())
 #define JS_VALUE_GET_STRING_ROPE(v) ((JSStringRope *)(v).as_ptr())
 
-typedef enum {
+enum class JSGCPhaseEnum {
     JS_GC_PHASE_NONE,
     JS_GC_PHASE_DECREF,
     JS_GC_PHASE_REMOVE_CYCLES,
-} JSGCPhaseEnum;
+};
 
 #ifdef __cplusplus
 enum OPCodeEnum : int;
@@ -439,11 +439,11 @@ struct JSGCObjectHeader {
     struct list_head link;
 };
 
-typedef enum {
+enum class JSWeakRefHeaderTypeEnum {
     JS_WEAKREF_TYPE_MAP,
     JS_WEAKREF_TYPE_WEAKREF,
     JS_WEAKREF_TYPE_FINREC,
-} JSWeakRefHeaderTypeEnum;
+};
 
 typedef struct {
     struct list_head link;
@@ -504,11 +504,11 @@ typedef struct {
     js_limb_t tab[(64 + JS_LIMB_BITS - 1) / JS_LIMB_BITS];
 } JSBigIntBuf;
     
-typedef enum {
+enum class JSAutoInitIDEnum {
     JS_AUTOINIT_ID_PROTOTYPE,
     JS_AUTOINIT_ID_MODULE_NS,
     JS_AUTOINIT_ID_PROP,
-} JSAutoInitIDEnum;
+};
 
 /* must be large enough to have a negligible runtime cost and small
    enough to call the interrupt callback often. */
@@ -576,11 +576,11 @@ enum {
     JS_ATOM_TYPE_PRIVATE,
 };
 
-typedef enum {
+enum class JSAtomKindEnum {
     JS_ATOM_KIND_STRING,
     JS_ATOM_KIND_SYMBOL,
     JS_ATOM_KIND_PRIVATE,
-} JSAtomKindEnum;
+};
 
 #define JS_ATOM_HASH_MASK  ((1 << 30) - 1)
 #define JS_ATOM_HASH_PRIVATE JS_ATOM_HASH_MASK
@@ -857,10 +857,10 @@ typedef struct JSReqModuleEntry {
     JSValue attributes; /* JS_UNDEFINED or an object contains the attributes as key/value */
 } JSReqModuleEntry;
 
-typedef enum JSExportTypeEnum {
+enum class JSExportTypeEnum {
     JS_EXPORT_TYPE_LOCAL,
     JS_EXPORT_TYPE_INDIRECT,
-} JSExportTypeEnum;
+};
 
 typedef struct JSExportEntry {
     union {
@@ -887,14 +887,14 @@ typedef struct JSImportEntry {
     int req_module_idx; /* in req_module_entries */
 } JSImportEntry;
 
-typedef enum {
+enum class JSModuleStatus {
     JS_MODULE_STATUS_UNLINKED,
     JS_MODULE_STATUS_LINKING,
     JS_MODULE_STATUS_LINKED,
     JS_MODULE_STATUS_EVALUATING,
     JS_MODULE_STATUS_EVALUATING_ASYNC,
     JS_MODULE_STATUS_EVALUATED,
-} JSModuleStatus;
+};
 
 struct JSModuleDef {
     JSGCObjectHeader header; /* must come first */
@@ -1205,11 +1205,11 @@ enum OPCodeEnum
 
 /* from core/proto.h */
 #define JS_HINT_FORCE_ORDINARY (1 << 4) // don't try Symbol.toPrimitive
-typedef enum JSStrictEqModeEnum {
+enum class JSStrictEqModeEnum {
     JS_EQ_STRICT,
     JS_EQ_SAME_VALUE,
     JS_EQ_SAME_VALUE_ZERO,
-} JSStrictEqModeEnum;
+};
 
 /* from builtins/array.c */
 typedef struct JSArrayFromAsyncData {
@@ -1368,25 +1368,25 @@ typedef struct {
 } JSPrintValueState;
 
 /* from vm/generator.c */
-typedef enum JSGeneratorStateEnum {
+enum class JSGeneratorStateEnum {
     JS_GENERATOR_STATE_SUSPENDED_START,
     JS_GENERATOR_STATE_SUSPENDED_YIELD,
     JS_GENERATOR_STATE_SUSPENDED_YIELD_STAR,
     JS_GENERATOR_STATE_EXECUTING,
     JS_GENERATOR_STATE_COMPLETED,
-} JSGeneratorStateEnum;
+};
 typedef struct JSGeneratorData {
     JSGeneratorStateEnum state;
     JSAsyncFunctionState *func_state;
 } JSGeneratorData;
-typedef enum JSAsyncGeneratorStateEnum {
+enum class JSAsyncGeneratorStateEnum {
     JS_ASYNC_GENERATOR_STATE_SUSPENDED_START,
     JS_ASYNC_GENERATOR_STATE_SUSPENDED_YIELD,
     JS_ASYNC_GENERATOR_STATE_SUSPENDED_YIELD_STAR,
     JS_ASYNC_GENERATOR_STATE_EXECUTING,
     JS_ASYNC_GENERATOR_STATE_AWAITING_RETURN,
     JS_ASYNC_GENERATOR_STATE_COMPLETED,
-} JSAsyncGeneratorStateEnum;
+};
 typedef struct JSAsyncGeneratorData {
     JSObject *generator; /* back pointer to the object (const) */
     JSAsyncGeneratorStateEnum state;

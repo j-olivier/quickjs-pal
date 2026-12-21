@@ -375,7 +375,7 @@ JSRuntime *JS_NewRuntime2(const JSMallocFunctions *mf, void *opaque, JSPal *pal)
     init_list_head(&rt->context_list);
     init_list_head(&rt->gc_obj_list);
     init_list_head(&rt->gc_zero_ref_count_list);
-    rt->gc_phase = JS_GC_PHASE_NONE;
+    rt->gc_phase = JSGCPhaseEnum::JS_GC_PHASE_NONE;
     init_list_head(&rt->weakref_list);
 
 #ifdef DUMP_LEAKS
@@ -1006,10 +1006,10 @@ JSValue JS_GetClassProto(JSContext *ctx, JSClassID class_id)
     return JS_DupValue(ctx, ctx->class_proto[class_id]);
 }
 
-typedef enum JSFreeModuleEnum {
+enum class JSFreeModuleEnum {
     JS_FREE_MODULE_ALL,
     JS_FREE_MODULE_NOT_RESOLVED,
-} JSFreeModuleEnum;
+};
 
 /* XXX: would be more efficient with separate module lists */
 static void js_free_modules(JSContext *ctx, JSFreeModuleEnum flag)
@@ -1017,8 +1017,8 @@ static void js_free_modules(JSContext *ctx, JSFreeModuleEnum flag)
     struct list_head *el, *el1;
     list_for_each_safe(el, el1, &ctx->loaded_modules) {
         JSModuleDef *m = list_entry(el, JSModuleDef, link);
-        if (flag == JS_FREE_MODULE_ALL ||
-            (flag == JS_FREE_MODULE_NOT_RESOLVED && !m->resolved)) {
+        if (flag == JSFreeModuleEnum::JS_FREE_MODULE_ALL ||
+            (flag == JSFreeModuleEnum::JS_FREE_MODULE_NOT_RESOLVED && !m->resolved)) {
             /* warning: the module may be referenced elsewhere. It
                could be simpler to use an array instead of a list for
                'ctx->loaded_modules' */
@@ -1124,7 +1124,7 @@ void JS_FreeContext(JSContext *ctx)
     }
 #endif
 
-    js_free_modules(ctx, JS_FREE_MODULE_ALL);
+    js_free_modules(ctx, JSFreeModuleEnum::JS_FREE_MODULE_ALL);
 
     JS_FreeValue(ctx, ctx->global_obj);
     JS_FreeValue(ctx, ctx->global_var_obj);

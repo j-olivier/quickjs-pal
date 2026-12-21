@@ -21,14 +21,14 @@ static __exception int js_parse_export(JSParseState *s)
 
     tok = s->token.val;
     if (tok == TOK_CLASS) {
-        return js_parse_class(s, FALSE, JS_PARSE_EXPORT_NAMED);
+        return js_parse_class(s, FALSE, JSParseExportEnum::JS_PARSE_EXPORT_NAMED);
     } else if (tok == TOK_FUNCTION ||
                (token_is_pseudo_keyword(s, JS_ATOM_async) &&
                 peek_token(s, TRUE) == TOK_FUNCTION)) {
-        return js_parse_function_decl2(s, JS_PARSE_FUNC_STATEMENT,
+        return js_parse_function_decl2(s, JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT,
                                        JS_FUNC_NORMAL, JS_ATOM_NULL,
                                        s->token.ptr,
-                                       JS_PARSE_EXPORT_NAMED, NULL);
+                                       JSParseExportEnum::JS_PARSE_EXPORT_NAMED, NULL);
     }
 
     if (next_token(s))
@@ -86,7 +86,7 @@ static __exception int js_parse_export(JSParseState *s)
                 export_name = JS_DupAtom(ctx, local_name);
             }
             me = add_export_entry(s, m, local_name, export_name,
-                                  JS_EXPORT_TYPE_LOCAL);
+                                  JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL);
             JS_FreeAtom(ctx, local_name);
             JS_FreeAtom(ctx, export_name);
             if (!me)
@@ -104,7 +104,7 @@ static __exception int js_parse_export(JSParseState *s)
                 return -1;
             for(i = first_export; i < m->export_entries_count; i++) {
                 me = &m->export_entries[i];
-                me->export_type = JS_EXPORT_TYPE_INDIRECT;
+                me->export_type = JSExportTypeEnum::JS_EXPORT_TYPE_INDIRECT;
                 me->u.req_module_idx = idx;
             }
         } else if (has_string_binding) {
@@ -137,7 +137,7 @@ static __exception int js_parse_export(JSParseState *s)
             if (idx < 0)
                 goto fail1;
             me = add_export_entry(s, m, JS_ATOM__star_, export_name,
-                                  JS_EXPORT_TYPE_INDIRECT);
+                                  JSExportTypeEnum::JS_EXPORT_TYPE_INDIRECT);
             JS_FreeAtom(ctx, export_name);
             if (!me)
                 return -1;
@@ -152,14 +152,14 @@ static __exception int js_parse_export(JSParseState *s)
         break;
     case TOK_DEFAULT:
         if (s->token.val == TOK_CLASS) {
-            return js_parse_class(s, FALSE, JS_PARSE_EXPORT_DEFAULT);
+            return js_parse_class(s, FALSE, JSParseExportEnum::JS_PARSE_EXPORT_DEFAULT);
         } else if (s->token.val == TOK_FUNCTION ||
                    (token_is_pseudo_keyword(s, JS_ATOM_async) &&
                     peek_token(s, TRUE) == TOK_FUNCTION)) {
-            return js_parse_function_decl2(s, JS_PARSE_FUNC_STATEMENT,
+            return js_parse_function_decl2(s, JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT,
                                            JS_FUNC_NORMAL, JS_ATOM_NULL,
                                            s->token.ptr,
-                                           JS_PARSE_EXPORT_DEFAULT, NULL);
+                                           JSParseExportEnum::JS_PARSE_EXPORT_DEFAULT, NULL);
         } else {
             if (js_parse_assign_expr(s))
                 return -1;
@@ -170,14 +170,14 @@ static __exception int js_parse_export(JSParseState *s)
         /* store the value in the _default_ global variable and export
            it */
         local_name = JS_ATOM__default_;
-        if (define_var(s, s->cur_func, local_name, JS_VAR_DEF_LET) < 0)
+        if (define_var(s, s->cur_func, local_name, JSVarDefEnum::JS_VAR_DEF_LET) < 0)
             return -1;
         emit_op(s, OP_scope_put_var_init);
         emit_atom(s, local_name);
         emit_u16(s, 0);
 
         if (!add_export_entry(s, m, local_name, JS_ATOM_default,
-                              JS_EXPORT_TYPE_LOCAL))
+                              JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL))
             return -1;
         break;
     case TOK_VAR:
@@ -379,7 +379,7 @@ static __exception int js_parse_source_element(JSParseState *s)
     if (s->token.val == TOK_FUNCTION ||
         (token_is_pseudo_keyword(s, JS_ATOM_async) &&
          peek_token(s, TRUE) == TOK_FUNCTION)) {
-        if (js_parse_function_decl(s, JS_PARSE_FUNC_STATEMENT,
+        if (js_parse_function_decl(s, JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT,
                                    JS_FUNC_NORMAL, JS_ATOM_NULL,
                                    s->token.ptr))
             return -1;

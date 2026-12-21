@@ -138,7 +138,7 @@ static int JS_InstantiateFunctionListItem(JSContext *ctx, JSValueConst obj,
             /* Function.prototype[Symbol.hasInstance] is not writable nor configurable */
             prop_flags = 0;
         }
-        if (JS_DefineAutoInitProperty(ctx, obj, atom, JS_AUTOINIT_ID_PROP,
+        if (JS_DefineAutoInitProperty(ctx, obj, atom, JSAutoInitIDEnum::JS_AUTOINIT_ID_PROP,
                                       (void *)e, prop_flags) < 0)
             return -1;
         return 0;
@@ -193,7 +193,7 @@ static int JS_InstantiateFunctionListItem(JSContext *ctx, JSValueConst obj,
         break;
     case JS_DEF_PROP_STRING:
     case JS_DEF_OBJECT:
-        if (JS_DefineAutoInitProperty(ctx, obj, atom, JS_AUTOINIT_ID_PROP,
+        if (JS_DefineAutoInitProperty(ctx, obj, atom, JSAutoInitIDEnum::JS_AUTOINIT_ID_PROP,
                                       (void *)e, prop_flags) < 0)
             return -1;
         return 0;

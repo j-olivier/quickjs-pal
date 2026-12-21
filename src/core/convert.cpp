@@ -189,10 +189,10 @@ done:
     goto done;
 }
 
-typedef enum JSToNumberHintEnum {
+enum class JSToNumberHintEnum {
     TON_FLAG_NUMBER,
     TON_FLAG_NUMERIC,
-} JSToNumberHintEnum;
+};
 
 static JSValue JS_ToNumberHintFree(JSContext *ctx, JSValue val,
                                    JSToNumberHintEnum flag)
@@ -205,7 +205,7 @@ static JSValue JS_ToNumberHintFree(JSContext *ctx, JSValue val,
     switch((int)(tag)) {
     case JS_TAG_BIG_INT:
     case JS_TAG_SHORT_BIG_INT:
-        if (flag != TON_FLAG_NUMERIC) {
+        if (flag != JSToNumberHintEnum::TON_FLAG_NUMERIC) {
             JS_FreeValue(ctx, val);
             return JS_ThrowTypeError(ctx, "cannot convert bigint to number");
         }
@@ -270,12 +270,12 @@ static JSValue JS_ToNumberHintFree(JSContext *ctx, JSValue val,
 
 static JSValue JS_ToNumberFree(JSContext *ctx, JSValue val)
 {
-    return JS_ToNumberHintFree(ctx, val, TON_FLAG_NUMBER);
+    return JS_ToNumberHintFree(ctx, val, JSToNumberHintEnum::TON_FLAG_NUMBER);
 }
 
 static JSValue JS_ToNumericFree(JSContext *ctx, JSValue val)
 {
-    return JS_ToNumberHintFree(ctx, val, TON_FLAG_NUMERIC);
+    return JS_ToNumberHintFree(ctx, val, JSToNumberHintEnum::TON_FLAG_NUMERIC);
 }
 
 JSValue JS_ToNumeric(JSContext *ctx, JSValueConst val)

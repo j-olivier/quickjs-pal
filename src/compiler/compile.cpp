@@ -311,7 +311,7 @@ static void free_function_bytecode(JSRuntime *rt, JSFunctionBytecode *b)
     }
 
     remove_gc_object(&b->header);
-    if (rt->gc_phase == JS_GC_PHASE_REMOVE_CYCLES && js_rc(b)->ref_count != 0) {
+    if (rt->gc_phase == JSGCPhaseEnum::JS_GC_PHASE_REMOVE_CYCLES && js_rc(b)->ref_count != 0) {
         list_add_tail(&b->header.link, &rt->gc_zero_ref_count_list);
     } else {
         js_free_rt(rt, b);
@@ -440,9 +440,9 @@ static int js_parse_function_check_names(JSParseState *s, JSFunctionDef *fd,
     /* check async_generator case */
     if ((fd->js_mode & JS_MODE_STRICT)
     ||  !fd->has_simple_parameter_list
-    ||  (fd->func_type == JS_PARSE_FUNC_METHOD && fd->func_kind == JS_FUNC_ASYNC)
-    ||  fd->func_type == JS_PARSE_FUNC_ARROW
-    ||  fd->func_type == JS_PARSE_FUNC_METHOD) {
+    ||  (fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_METHOD && fd->func_kind == JS_FUNC_ASYNC)
+    ||  fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_ARROW
+    ||  fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_METHOD) {
         for (idx = 0; idx < fd->arg_count; idx++) {
             name = fd->args[idx].var_name;
             if (name != JS_ATOM_NULL) {
@@ -489,12 +489,12 @@ static JSFunctionDef *js_parse_function_class_fields_init(JSParseState *s)
     fd->arguments_allowed = FALSE;
 
     fd->func_kind = JS_FUNC_NORMAL;
-    fd->func_type = JS_PARSE_FUNC_METHOD;
+    fd->func_type = JSParseFunctionEnum::JS_PARSE_FUNC_METHOD;
     return fd;
 }
 
-/* func_name must be JS_ATOM_NULL for JS_PARSE_FUNC_STATEMENT and
-   JS_PARSE_FUNC_EXPR, JS_PARSE_FUNC_ARROW and JS_PARSE_FUNC_VAR */
+/* func_name must be JS_ATOM_NULL for JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT and
+   JSParseFunctionEnum::JS_PARSE_FUNC_EXPR, JSParseFunctionEnum::JS_PARSE_FUNC_ARROW and JSParseFunctionEnum::JS_PARSE_FUNC_VAR */
 static __exception int js_parse_function_decl2(JSParseState *s,
                                                JSParseFunctionEnum func_type,
                                                JSFunctionKindEnum func_kind,
@@ -510,12 +510,12 @@ static __exception int js_parse_function_decl2(JSParseState *s,
     BOOL has_opt_arg;
     BOOL create_func_var = FALSE;
 
-    is_expr = (func_type != JS_PARSE_FUNC_STATEMENT &&
-               func_type != JS_PARSE_FUNC_VAR);
+    is_expr = (func_type != JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT &&
+               func_type != JSParseFunctionEnum::JS_PARSE_FUNC_VAR);
 
-    if (func_type == JS_PARSE_FUNC_STATEMENT ||
-        func_type == JS_PARSE_FUNC_VAR ||
-        func_type == JS_PARSE_FUNC_EXPR) {
+    if (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT ||
+        func_type == JSParseFunctionEnum::JS_PARSE_FUNC_VAR ||
+        func_type == JSParseFunctionEnum::JS_PARSE_FUNC_EXPR) {
         if (func_kind == JS_FUNC_NORMAL &&
             token_is_pseudo_keyword(s, JS_ATOM_async) &&
             peek_token(s, TRUE) != '\n') {
@@ -531,7 +531,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
             func_kind = (JSFunctionKindEnum)(func_kind | JS_FUNC_GENERATOR);
         }
 
-        if (func_type == JS_PARSE_FUNC_EXPR) {
+        if (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_EXPR) {
             /* in function expressions, the function name must be
                parsed in the function context */
             reparse_ident_token(s, func_kind);
@@ -546,17 +546,17 @@ static __exception int js_parse_function_decl2(JSParseState *s,
                 return -1;
             }
         } else {
-            if (func_type != JS_PARSE_FUNC_EXPR &&
-                export_flag != JS_PARSE_EXPORT_DEFAULT) {
+            if (func_type != JSParseFunctionEnum::JS_PARSE_FUNC_EXPR &&
+                export_flag != JSParseExportEnum::JS_PARSE_EXPORT_DEFAULT) {
                 return js_parse_error(s, "function name expected");
             }
         }
-    } else if (func_type != JS_PARSE_FUNC_ARROW) {
+    } else if (func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW) {
         func_name = JS_DupAtom(ctx, func_name);
     }
 
     if (fd->is_eval && fd->eval_type == JS_EVAL_TYPE_MODULE &&
-        (func_type == JS_PARSE_FUNC_STATEMENT || func_type == JS_PARSE_FUNC_VAR)) {
+        (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT || func_type == JSParseFunctionEnum::JS_PARSE_FUNC_VAR)) {
         JSGlobalVar *hf;
         hf = find_global_var(fd, func_name);
         /* XXX: should check scope chain */
@@ -567,7 +567,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
         }
     }
 
-    if (func_type == JS_PARSE_FUNC_VAR) {
+    if (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_VAR) {
         if (!(fd->js_mode & JS_MODE_STRICT)
         && func_kind == JS_FUNC_NORMAL
         &&  find_lexical_decl(ctx, fd, func_name, fd->scope_first, FALSE) < 0
@@ -597,8 +597,8 @@ static __exception int js_parse_function_decl2(JSParseState *s,
             /* Lexical variable will be initialized upon entering scope */
             lexical_func_idx = define_var(s, fd, func_name,
                                           func_kind != JS_FUNC_NORMAL ?
-                                          JS_VAR_DEF_NEW_FUNCTION_DECL :
-                                          JS_VAR_DEF_FUNCTION_DECL);
+                                          JSVarDefEnum::JS_VAR_DEF_NEW_FUNCTION_DECL :
+                                          JSVarDefEnum::JS_VAR_DEF_FUNCTION_DECL);
             if (lexical_func_idx < 0) {
                 JS_FreeAtom(ctx, func_name);
                 return -1;
@@ -618,25 +618,25 @@ static __exception int js_parse_function_decl2(JSParseState *s,
     s->cur_func = fd;
     fd->func_name = func_name;
     /* XXX: test !fd->is_generator is always false */
-    fd->has_prototype = (func_type == JS_PARSE_FUNC_STATEMENT ||
-                         func_type == JS_PARSE_FUNC_VAR ||
-                         func_type == JS_PARSE_FUNC_EXPR) &&
+    fd->has_prototype = (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT ||
+                         func_type == JSParseFunctionEnum::JS_PARSE_FUNC_VAR ||
+                         func_type == JSParseFunctionEnum::JS_PARSE_FUNC_EXPR) &&
                         func_kind == JS_FUNC_NORMAL;
-    fd->has_home_object = (func_type == JS_PARSE_FUNC_METHOD ||
-                           func_type == JS_PARSE_FUNC_GETTER ||
-                           func_type == JS_PARSE_FUNC_SETTER ||
-                           func_type == JS_PARSE_FUNC_CLASS_CONSTRUCTOR ||
-                           func_type == JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR);
-    fd->has_arguments_binding = (func_type != JS_PARSE_FUNC_ARROW &&
-                                 func_type != JS_PARSE_FUNC_CLASS_STATIC_INIT);
+    fd->has_home_object = (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_METHOD ||
+                           func_type == JSParseFunctionEnum::JS_PARSE_FUNC_GETTER ||
+                           func_type == JSParseFunctionEnum::JS_PARSE_FUNC_SETTER ||
+                           func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR ||
+                           func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR);
+    fd->has_arguments_binding = (func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW &&
+                                 func_type != JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_STATIC_INIT);
     fd->has_this_binding = fd->has_arguments_binding;
-    fd->is_derived_class_constructor = (func_type == JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR);
-    if (func_type == JS_PARSE_FUNC_ARROW) {
+    fd->is_derived_class_constructor = (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR);
+    if (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_ARROW) {
         fd->new_target_allowed = fd->parent->new_target_allowed;
         fd->super_call_allowed = fd->parent->super_call_allowed;
         fd->super_allowed = fd->parent->super_allowed;
         fd->arguments_allowed = fd->parent->arguments_allowed;
-    } else if (func_type == JS_PARSE_FUNC_CLASS_STATIC_INIT) {
+    } else if (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_STATIC_INIT) {
         fd->new_target_allowed = TRUE; // although new.target === undefined
         fd->super_call_allowed = FALSE;
         fd->super_allowed = TRUE;
@@ -654,13 +654,13 @@ static __exception int js_parse_function_decl2(JSParseState *s,
     fd->func_kind = func_kind;
     fd->func_type = func_type;
 
-    if (func_type == JS_PARSE_FUNC_CLASS_CONSTRUCTOR ||
-        func_type == JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR) {
+    if (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR ||
+        func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR) {
         /* error if not invoked as a constructor */
         emit_op(s, OP_check_ctor);
     }
 
-    if (func_type == JS_PARSE_FUNC_CLASS_CONSTRUCTOR) {
+    if (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR) {
         emit_class_field_init(s);
     }
 
@@ -669,12 +669,12 @@ static __exception int js_parse_function_decl2(JSParseState *s,
     fd->has_parameter_expressions = FALSE;
     has_opt_arg = FALSE;
 
-    if (func_type == JS_PARSE_FUNC_ARROW) {
+    if (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_ARROW) {
         /* reparse the potential arrow first parameter in the function context */
         reparse_ident_token(s, -1);
     }
     
-    if (func_type == JS_PARSE_FUNC_ARROW && s->token.val == TOK_IDENT) {
+    if (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_ARROW && s->token.val == TOK_IDENT) {
         JSAtom name;
         if (s->token.u.ident.is_reserved) {
             js_parse_error_reserved_identifier(s);
@@ -684,7 +684,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
         if (add_arg(ctx, fd, name) < 0)
             goto fail;
         fd->defined_arg_count = 1;
-    } else if (func_type != JS_PARSE_FUNC_CLASS_STATIC_INIT) {
+    } else if (func_type != JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_STATIC_INIT) {
         if (s->token.val == '(') {
             int skip_bits;
             /* if there is an '=' inside the parameter list, we
@@ -711,7 +711,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
             int idx, has_initializer;
 
             if (s->token.val == TOK_ELLIPSIS) {
-                if (func_type == JS_PARSE_FUNC_SETTER)
+                if (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_SETTER)
                     goto fail_accessor;
                 fd->has_simple_parameter_list = FALSE;
                 rest = TRUE;
@@ -747,7 +747,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
                 if (fd->has_parameter_expressions) {
                     if (js_parse_check_duplicate_parameter(s, name))
                         goto fail;
-                    if (define_var(s, fd, name, JS_VAR_DEF_LET) < 0)
+                    if (define_var(s, fd, name, JSVarDefEnum::JS_VAR_DEF_LET) < 0)
                         goto fail;
                 }
                 /* XXX: could avoid allocating an argument if rest is true */
@@ -834,8 +834,8 @@ static __exception int js_parse_function_decl2(JSParseState *s,
             if (js_parse_expect(s, ','))
                 goto fail;
         }
-        if ((func_type == JS_PARSE_FUNC_GETTER && fd->arg_count != 0) ||
-            (func_type == JS_PARSE_FUNC_SETTER && fd->arg_count != 1)) {
+        if ((func_type == JSParseFunctionEnum::JS_PARSE_FUNC_GETTER && fd->arg_count != 0) ||
+            (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_SETTER && fd->arg_count != 1)) {
         fail_accessor:
             js_parse_error(s, "invalid number of arguments for getter or setter");
             goto fail;
@@ -880,7 +880,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
     if (next_token(s))
         goto fail;
 
-    if (s->token.val == ':' && func_type != JS_PARSE_FUNC_ARROW) {
+    if (s->token.val == ':' && func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW) {
         /* return type annotation (checked later: needs "use types") */
         int ret_type;
         if (func_kind != JS_FUNC_NORMAL) {
@@ -904,7 +904,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
         goto fail;
     fd->body_scope = fd->scope_level;
 
-    if (s->token.val == TOK_ARROW && func_type == JS_PARSE_FUNC_ARROW) {
+    if (s->token.val == TOK_ARROW && func_type == JSParseFunctionEnum::JS_PARSE_FUNC_ARROW) {
         if (next_token(s))
             goto fail;
 
@@ -935,7 +935,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
         }
     }
 
-    if (func_type != JS_PARSE_FUNC_CLASS_STATIC_INIT) {
+    if (func_type != JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_STATIC_INIT) {
         if (js_parse_expect(s, '{'))
             goto fail;
     }
@@ -999,8 +999,8 @@ static __exception int js_parse_function_decl2(JSParseState *s,
 
         if (is_expr) {
             /* for constructors, no code needs to be generated here */
-            if (func_type != JS_PARSE_FUNC_CLASS_CONSTRUCTOR &&
-                func_type != JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR) {
+            if (func_type != JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR &&
+                func_type != JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR) {
                 /* OP_fclosure creates the function object from the bytecode
                    and adds the scope information */
                 emit_op(s, OP_fclosure);
@@ -1010,7 +1010,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
                     emit_u32(s, JS_ATOM_NULL);
                 }
             }
-        } else if (func_type == JS_PARSE_FUNC_VAR) {
+        } else if (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_VAR) {
             emit_op(s, OP_fclosure);
             emit_u32(s, idx);
             if (create_func_var) {
@@ -1059,7 +1059,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
             }
         } else {
             if (!s->cur_func->is_global_var) {
-                int var_idx = define_var(s, s->cur_func, func_name, JS_VAR_DEF_VAR);
+                int var_idx = define_var(s, s->cur_func, func_name, JSVarDefEnum::JS_VAR_DEF_VAR);
 
                 if (var_idx < 0)
                     goto fail;
@@ -1081,9 +1081,9 @@ static __exception int js_parse_function_decl2(JSParseState *s,
                 if (!hf)
                     goto fail;
                 hf->cpool_idx = idx;
-                if (export_flag != JS_PARSE_EXPORT_NONE) {
+                if (export_flag != JSParseExportEnum::JS_PARSE_EXPORT_NONE) {
                     if (!add_export_entry(s, s->cur_func->module, func_var_name,
-                                          export_flag == JS_PARSE_EXPORT_NAMED ? func_var_name : JS_ATOM_default, JS_EXPORT_TYPE_LOCAL))
+                                          export_flag == JSParseExportEnum::JS_PARSE_EXPORT_NAMED ? func_var_name : JS_ATOM_default, JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL))
                         goto fail;
                 }
             }
@@ -1105,7 +1105,7 @@ static __exception int js_parse_function_decl(JSParseState *s,
                                               const uint8_t *ptr)
 {
     return js_parse_function_decl2(s, func_type, func_kind, func_name, ptr,
-                                   JS_PARSE_EXPORT_NONE, NULL);
+                                   JSParseExportEnum::JS_PARSE_EXPORT_NONE, NULL);
 }
 
 static __exception int js_parse_program(JSParseState *s)
@@ -1406,7 +1406,7 @@ int JS_ResolveModule(JSContext *ctx, JSValueConst obj)
     if (obj.tag() == JS_TAG_MODULE) {
         JSModuleDef *m = (JSModuleDef *)obj.as_ptr();
         if (js_resolve_module(ctx, m) < 0) {
-            js_free_modules(ctx, JS_FREE_MODULE_NOT_RESOLVED);
+            js_free_modules(ctx, JSFreeModuleEnum::JS_FREE_MODULE_NOT_RESOLVED);
             return -1;
         }
     }

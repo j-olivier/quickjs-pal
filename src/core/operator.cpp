@@ -1224,7 +1224,7 @@ static no_inline __exception int js_eq_slow(JSContext *ctx, JSValue *sp,
                 goto exception;
         }
     } else if (tag1 == tag2) {
-        res = js_strict_eq2(ctx, op1, op2, JS_EQ_STRICT);
+        res = js_strict_eq2(ctx, op1, op2, JSStrictEqModeEnum::JS_EQ_STRICT);
         JS_FreeValue(ctx, op1);
         JS_FreeValue(ctx, op2);
     } else if ((tag1 == JS_TAG_NULL && tag2 == JS_TAG_UNDEFINED) ||
@@ -1232,7 +1232,7 @@ static no_inline __exception int js_eq_slow(JSContext *ctx, JSValue *sp,
         res = TRUE;
     } else if (tag_is_string(tag1) && tag_is_string(tag2)) {
         /* needed when comparing strings and ropes */
-        res = js_strict_eq2(ctx, op1, op2, JS_EQ_STRICT);
+        res = js_strict_eq2(ctx, op1, op2, JSStrictEqModeEnum::JS_EQ_STRICT);
         JS_FreeValue(ctx, op1);
         JS_FreeValue(ctx, op2);
     } else if ((tag_is_string(tag1) && tag_is_number(tag2)) ||
@@ -1269,7 +1269,7 @@ static no_inline __exception int js_eq_slow(JSContext *ctx, JSValue *sp,
                 goto exception;
             }
         }
-        res = js_strict_eq2(ctx, op1, op2, JS_EQ_STRICT);
+        res = js_strict_eq2(ctx, op1, op2, JSStrictEqModeEnum::JS_EQ_STRICT);
         JS_FreeValue(ctx, op1);
         JS_FreeValue(ctx, op2);
     } else if (tag1 == JS_TAG_BOOL) {
@@ -1428,12 +1428,12 @@ BOOL js_strict_eq2(JSContext *ctx, JSValueConst op1, JSValueConst op2,
             break;
         }
     number_test:
-        if (unlikely(eq_mode >= JS_EQ_SAME_VALUE)) {
+        if (unlikely(eq_mode >= JSStrictEqModeEnum::JS_EQ_SAME_VALUE)) {
             JSFloat64Union u1, u2;
             /* NaN is not always normalized, so this test is necessary */
             if (isnan(d1) || isnan(d2)) {
                 res = isnan(d1) == isnan(d2);
-            } else if (eq_mode == JS_EQ_SAME_VALUE_ZERO) {
+            } else if (eq_mode == JSStrictEqModeEnum::JS_EQ_SAME_VALUE_ZERO) {
                 res = (d1 == d2); /* +0 == -0 */
             } else {
                 u1.d = d1;
@@ -1476,7 +1476,7 @@ BOOL js_strict_eq2(JSContext *ctx, JSValueConst op1, JSValueConst op2,
 
 static BOOL js_strict_eq(JSContext *ctx, JSValueConst op1, JSValueConst op2)
 {
-    return js_strict_eq2(ctx, op1, op2, JS_EQ_STRICT);
+    return js_strict_eq2(ctx, op1, op2, JSStrictEqModeEnum::JS_EQ_STRICT);
 }
 
 BOOL JS_StrictEq(JSContext *ctx, JSValueConst op1, JSValueConst op2)
@@ -1486,7 +1486,7 @@ BOOL JS_StrictEq(JSContext *ctx, JSValueConst op1, JSValueConst op2)
 
 BOOL js_same_value(JSContext *ctx, JSValueConst op1, JSValueConst op2)
 {
-    return js_strict_eq2(ctx, op1, op2, JS_EQ_SAME_VALUE);
+    return js_strict_eq2(ctx, op1, op2, JSStrictEqModeEnum::JS_EQ_SAME_VALUE);
 }
 
 BOOL JS_SameValue(JSContext *ctx, JSValueConst op1, JSValueConst op2)
@@ -1496,7 +1496,7 @@ BOOL JS_SameValue(JSContext *ctx, JSValueConst op1, JSValueConst op2)
 
 BOOL js_same_value_zero(JSContext *ctx, JSValueConst op1, JSValueConst op2)
 {
-    return js_strict_eq2(ctx, op1, op2, JS_EQ_SAME_VALUE_ZERO);
+    return js_strict_eq2(ctx, op1, op2, JSStrictEqModeEnum::JS_EQ_SAME_VALUE_ZERO);
 }
 
 BOOL JS_SameValueZero(JSContext *ctx, JSValueConst op1, JSValueConst op2)

@@ -179,11 +179,11 @@ static void dump_hex(FILE *f, const uint8_t *buf, size_t len)
         fprintf(f, "\n");
 }
 
-typedef enum {
+enum class CNameTypeEnum {
     CNAME_TYPE_SCRIPT,
     CNAME_TYPE_MODULE,
     CNAME_TYPE_DATA_MODULE,
-} CNameTypeEnum;
+};
 
 static void output_object_code(JSContext *ctx,
                                FILE *fo, JSValueConst obj, const char *c_name,
@@ -193,7 +193,7 @@ static void output_object_code(JSContext *ctx,
     size_t out_buf_len;
     int flags;
 
-    if (c_name_type == CNAME_TYPE_DATA_MODULE)
+    if (c_name_type == CNameTypeEnum::CNAME_TYPE_DATA_MODULE)
         flags = 0;
     else
         flags = JS_WRITE_OBJ_BYTECODE;
@@ -205,7 +205,7 @@ static void output_object_code(JSContext *ctx,
         exit(1);
     }
 
-    namelist_add(&cname_list, c_name, NULL, c_name_type);
+    namelist_add(&cname_list, c_name, NULL, (int)c_name_type);
 
     fprintf(fo, "const uint32_t %s_size = %u;\n\n",
             c_name, (unsigned int)out_buf_len);
@@ -324,7 +324,7 @@ JSModuleDef *jsc_module_loader(JSContext *ctx,
             if (namelist_find(&cname_list, cname)) {
                 find_unique_cname(cname, sizeof(cname));
             }
-            output_object_code(ctx, outfile, val, cname, CNAME_TYPE_MODULE);
+            output_object_code(ctx, outfile, val, cname, CNameTypeEnum::CNAME_TYPE_MODULE);
             
             /* the module is already referenced, so we must free it */
             m = (JSModuleDef *)val.as_ptr();
@@ -348,7 +348,7 @@ JSModuleDef *jsc_module_loader(JSContext *ctx,
             dump_hex(outfile, (const uint8_t *)module_name, strlen(module_name) + 1);
             fprintf(outfile, "};\n\n");
 
-            output_object_code(ctx, outfile, val, cname, CNAME_TYPE_DATA_MODULE);
+            output_object_code(ctx, outfile, val, cname, CNameTypeEnum::CNAME_TYPE_DATA_MODULE);
             JS_FreeValue(ctx, val);
         }
     }
@@ -394,7 +394,7 @@ static void compile_file(JSContext *ctx, FILE *fo,
             find_unique_cname(c_name, sizeof(c_name));
         }
     }
-    output_object_code(ctx, fo, obj, c_name, CNAME_TYPE_SCRIPT);
+    output_object_code(ctx, fo, obj, c_name, CNameTypeEnum::CNAME_TYPE_SCRIPT);
     JS_FreeValue(ctx, obj);
 }
 
@@ -590,11 +590,11 @@ static size_t get_suffixed_size(const char *str)
     return v;
 }
 
-typedef enum {
+enum class OutputTypeEnum {
     OUTPUT_C,
     OUTPUT_C_MAIN,
     OUTPUT_EXECUTABLE,
-} OutputTypeEnum;
+};
 
 static const char *get_short_optarg(int *poptind, int opt,
                                     const char *arg, int argc, char **argv)
@@ -627,7 +627,7 @@ int main(int argc, char **argv)
     namelist_t dynamic_module_list;
 
     out_filename = NULL;
-    output_type = OUTPUT_EXECUTABLE;
+    output_type = OutputTypeEnum::OUTPUT_EXECUTABLE;
     cname = NULL;
     feature_bitmap = FE_ALL;
     module = -1;
@@ -671,11 +671,11 @@ int main(int argc, char **argv)
                 break;
             }
             if (opt == 'c') {
-                output_type = OUTPUT_C;
+                output_type = OutputTypeEnum::OUTPUT_C;
                 continue;
             }
             if (opt == 'e') {
-                output_type = OUTPUT_C_MAIN;
+                output_type = OutputTypeEnum::OUTPUT_C_MAIN;
                 continue;
             }
             if (opt == 'N') {
@@ -775,14 +775,14 @@ int main(int argc, char **argv)
         help();
 
     if (!out_filename) {
-        if (output_type == OUTPUT_EXECUTABLE) {
+        if (output_type == OutputTypeEnum::OUTPUT_EXECUTABLE) {
             out_filename = "a.out";
         } else {
             out_filename = "out.c";
         }
     }
 
-    if (output_type == OUTPUT_EXECUTABLE) {
+    if (output_type == OutputTypeEnum::OUTPUT_EXECUTABLE) {
 #if defined(_WIN32) || defined(__ANDROID__)
         /* XXX: find a /tmp directory ? */
         snprintf(cfilename, sizeof(cfilename), "out%d.c", getpid());
@@ -812,7 +812,7 @@ int main(int argc, char **argv)
             "\n"
             );
 
-    if (output_type != OUTPUT_C) {
+    if (output_type != OutputTypeEnum::OUTPUT_C) {
         fprintf(fo, "#include \"libc/libc.h\"\n"
                 "\n"
                 );
@@ -836,7 +836,7 @@ int main(int argc, char **argv)
         }
     }
 
-    if (output_type != OUTPUT_C) {
+    if (output_type != OutputTypeEnum::OUTPUT_C) {
         fprintf(fo,
                 "static JSContext *JS_NewCustomContext(JSRuntime *rt)\n"
                 "{\n"
@@ -874,10 +874,10 @@ int main(int argc, char **argv)
         }
         for(i = 0; i < cname_list.count; i++) {
             namelist_entry_t *e = &cname_list.array[i];
-            if (e->flags == CNAME_TYPE_MODULE) {
+            if (e->flags == (int)CNameTypeEnum::CNAME_TYPE_MODULE) {
                 fprintf(fo, "  js_std_eval_binary(ctx, %s, %s_size, 1);\n",
                         e->name, e->name);
-            } else if (e->flags == CNAME_TYPE_DATA_MODULE) {
+            } else if (e->flags == (int)CNameTypeEnum::CNAME_TYPE_DATA_MODULE) {
                 fprintf(fo, "  js_std_eval_binary_data_module(ctx, %s, %s_size, (const char *)%s_module_name);\n",
                         e->name, e->name, e->name);
             }
@@ -904,7 +904,7 @@ int main(int argc, char **argv)
 
         for(i = 0; i < cname_list.count; i++) {
             namelist_entry_t *e = &cname_list.array[i];
-            if (e->flags == CNAME_TYPE_SCRIPT) {
+            if (e->flags == (int)CNameTypeEnum::CNAME_TYPE_SCRIPT) {
                 fprintf(fo, "  js_std_eval_binary(ctx, %s, %s_size, 0);\n",
                         e->name, e->name);
             }
@@ -917,7 +917,7 @@ int main(int argc, char **argv)
 
     fclose(fo);
 
-    if (output_type == OUTPUT_EXECUTABLE) {
+    if (output_type == OutputTypeEnum::OUTPUT_EXECUTABLE) {
         return output_executable(out_filename, cfilename, use_lto, verbose,
                                  argv[0]);
     }

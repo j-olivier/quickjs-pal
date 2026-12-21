@@ -554,8 +554,8 @@ static int JS_WriteModule(BCWriterState *s, JSValueConst obj)
     bc_put_leb128(s, m->export_entries_count);
     for(i = 0; i < m->export_entries_count; i++) {
         JSExportEntry *me = &m->export_entries[i];
-        bc_put_u8(s, me->export_type);
-        if (me->export_type == JS_EXPORT_TYPE_LOCAL) {
+        bc_put_u8(s, (uint8_t)me->export_type);
+        if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL) {
             bc_put_leb128(s, me->u.local.var_idx);
         } else {
             bc_put_leb128(s, me->u.req_module_idx);
@@ -1658,7 +1658,7 @@ static JSValue JS_ReadModule(BCReaderState *s)
             if (bc_get_u8(s, &v8))
                 goto fail;
             me->export_type = (JSExportTypeEnum)v8;
-            if (me->export_type == JS_EXPORT_TYPE_LOCAL) {
+            if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL) {
                 if (bc_get_leb128_int(s, &me->u.local.var_idx))
                     goto fail;
             } else {

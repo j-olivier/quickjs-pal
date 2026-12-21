@@ -105,7 +105,7 @@ static JSValue js_map_constructor(JSContext *ctx, JSValueConst new_target,
     init_list_head(&s->iterators);
     s->is_weak = is_weak;
     if (is_weak) {
-        s->weakref_header.weakref_type = JS_WEAKREF_TYPE_MAP;
+        s->weakref_header.weakref_type = JSWeakRefHeaderTypeEnum::JS_WEAKREF_TYPE_MAP;
         list_add_tail(&s->weakref_header.link, &ctx->rt->weakref_list);
     }
     JS_SetOpaque(obj, s);
