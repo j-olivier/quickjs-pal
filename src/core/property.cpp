@@ -737,7 +737,7 @@ void JS_FreePropertyEnum(JSContext *ctx, JSPropertyEnum *tab, uint32_t len)
     if (tab) {
         for(i = 0; i < len; i++)
             JS_FreeAtom(ctx, tab[i].atom);
-        js_free(ctx, tab);
+        ctx->free(tab);
     }
 }
 
@@ -860,7 +860,7 @@ int __exception JS_GetOwnPropertyNamesInternal(JSContext *ctx,
         return -1;
     }
     /* avoid allocating 0 bytes */
-    tab_atom = (JSPropertyEnum *)js_malloc_array(ctx, max_int(atom_count, 1), sizeof(tab_atom[0]));
+    tab_atom = (JSPropertyEnum *)ctx->malloc_array(max_int(atom_count, 1), sizeof(tab_atom[0]));
     if (!tab_atom) {
         JS_FreePropertyEnum(ctx, tab_exotic, exotic_count);
         return -1;
@@ -929,7 +929,7 @@ int __exception JS_GetOwnPropertyNamesInternal(JSContext *ctx,
                     JS_FreeAtom(ctx, atom);
                 }
             }
-            js_free(ctx, tab_exotic);
+            ctx->free(tab_exotic);
         }
     }
 
@@ -1399,7 +1399,7 @@ static JSProperty *add_property(JSContext *ctx,
             /*  the property array may need to be resized */
             if (new_sh->prop_size != sh->prop_size) {
                 JSProperty *new_prop;
-                new_prop = (JSProperty *)js_realloc(ctx, p->prop, js_array_size(new_sh->prop_size, sizeof(p->prop[0])));
+                new_prop = (JSProperty *)ctx->realloc(p->prop, js_array_size(new_sh->prop_size, sizeof(p->prop[0])));
                 if (!new_prop)
                     return NULL;
                 p->prop = new_prop;
@@ -1463,7 +1463,7 @@ static no_inline __exception int convert_fast_array_to_array(JSContext *ctx,
             pr->u.value = *tab++;
         }
     }
-    js_free(ctx, p->u.array.u.values);
+    ctx->free(p->u.array.u.values);
     p->u.array.count = 0;
     p->u.array.u.values = NULL; /* fail safe */
     p->u.array.u1.size = 0;
@@ -1759,7 +1759,7 @@ int expand_fast_array(JSContext *ctx, JSObject *p, uint32_t new_len)
     size_t slack;
     JSValue *new_array_prop;
     new_size = max_uint32(new_len, p->u.array.u1.size + p->u.array.u1.size / 2);
-    new_array_prop = (JSValue *)js_realloc_array(ctx, p->u.array.u.values, new_size, sizeof(JSValue), &slack);
+    new_array_prop = (JSValue *)ctx->realloc_array(p->u.array.u.values, new_size, sizeof(JSValue), &slack);
     if (!new_array_prop)
         return -1;
     new_size += slack;
@@ -2512,7 +2512,7 @@ static int JS_CreateProperty(JSContext *ctx, JSObject *p,
 
     if (flags & (JS_PROP_HAS_GET | JS_PROP_HAS_SET)) {
         /* allocate before to avoid problems in case of memory error */
-        getset = (JSPropertyGetSet *)js_malloc(ctx, sizeof(JSPropertyGetSet));
+        getset = (JSPropertyGetSet *)ctx->malloc(sizeof(JSPropertyGetSet));
         if (!getset)
             return -1;
     }
@@ -2521,7 +2521,7 @@ static int JS_CreateProperty(JSContext *ctx, JSObject *p,
     if (unlikely(!pr)) {
         if (var_ref)
             free_var_ref(ctx->rt, var_ref);
-        js_free(ctx, getset);
+        ctx->free(getset);
         return -1;
     }
     if (flags & (JS_PROP_HAS_GET | JS_PROP_HAS_SET)) {
@@ -2696,18 +2696,18 @@ int JS_DefineProperty(JSContext *ctx, JSValueConst this_obj,
 
                 if ((prs->flags & JS_PROP_TMASK) != JS_PROP_GETSET) {
                     JSPropertyGetSet *getset;
-                    getset = (JSPropertyGetSet *)js_malloc(ctx, sizeof(JSPropertyGetSet));
+                    getset = (JSPropertyGetSet *)ctx->malloc(sizeof(JSPropertyGetSet));
                     if (!getset)
                         return -1;
                     if (js_shape_prepare_update(ctx, p, &prs)) {
-                        js_free(ctx, getset);
+                        ctx->free(getset);
                         return -1;
                     }
                     /* convert to getset */
                     if ((prs->flags & JS_PROP_TMASK) == JS_PROP_VARREF) {
                         if (unlikely(p->class_id == JS_CLASS_GLOBAL_OBJECT)) {
                             if (remove_global_object_property(ctx, p, prs, pr)) {
-                                js_free(ctx, getset);
+                                ctx->free(getset);
                                 return -1;
                             }
                         }
@@ -2767,7 +2767,7 @@ int JS_DefineProperty(JSContext *ctx, JSValueConst this_obj,
                         JS_FreeValue(ctx, JS_MKPTR(JS_TAG_OBJECT, pr->u.getset->getter));
                     if (pr->u.getset->setter)
                         JS_FreeValue(ctx, JS_MKPTR(JS_TAG_OBJECT, pr->u.getset->setter));
-                    js_free(ctx, pr->u.getset);
+                    ctx->free(pr->u.getset);
                     if (var_ref) {
                         prs->flags = (prs->flags & ~JS_PROP_TMASK) |
                             JS_PROP_VARREF | JS_PROP_WRITABLE;
@@ -2979,7 +2979,7 @@ static int JS_DefineAutoInitProperty(JSContext *ctx, JSValueConst this_obj,
         return -1;
     }
 
-    init = (JSPropertyAutoInit *)js_malloc(ctx, sizeof(*init));
+    init = (JSPropertyAutoInit *)ctx->malloc(sizeof(*init));
     if (!init)
         return -1;
     /* Specialized CreateProperty */

@@ -118,7 +118,7 @@ static int JS_ResizeAtomHash(JSRuntime *rt, int new_hash_size)
 
     assert((new_hash_size & (new_hash_size - 1)) == 0); /* power of two */
     new_hash_mask = new_hash_size - 1;
-    new_hash = (uint32_t *)js_mallocz_rt(rt, js_array_size(new_hash_size, sizeof(rt->atom_hash[0])));
+    new_hash = (uint32_t *)rt->mallocz(js_array_size(new_hash_size, sizeof(rt->atom_hash[0])));
     if (!new_hash)
         return -1;
     for(i = 0; i < rt->atom_hash_size; i++) {
@@ -133,7 +133,7 @@ static int JS_ResizeAtomHash(JSRuntime *rt, int new_hash_size)
             h = hash_next1;
         }
     }
-    js_free_rt(rt, rt->atom_hash);
+    rt->free(rt->atom_hash);
     rt->atom_hash = new_hash;
     rt->atom_hash_size = new_hash_size;
     rt->atom_count_resize = JS_ATOM_COUNT_RESIZE(new_hash_size);
@@ -303,16 +303,16 @@ static JSAtom __JS_NewAtom(JSRuntime *rt, JSString *str, int atom_type)
         if (new_size > JS_ATOM_MAX)
             goto fail;
         /* XXX: should use realloc2 to use slack space */
-        new_array = (JSAtomStruct **)js_realloc_rt(rt, rt->atom_array, js_array_size(new_size, sizeof(*new_array)));
+        new_array = (JSAtomStruct **)rt->realloc(rt->atom_array, js_array_size(new_size, sizeof(*new_array)));
         if (!new_array)
             goto fail;
         /* Note: the atom 0 is not used */
         start = rt->atom_size;
         if (start == 0) {
             /* JS_ATOM_NULL entry */
-            p = (JSAtomStruct *)js_mallocz_rt(rt, sizeof(JSAtomStruct));
+            p = (JSAtomStruct *)rt->mallocz(sizeof(JSAtomStruct));
             if (!p) {
-                js_free_rt(rt, new_array);
+                rt->free(new_array);
                 goto fail;
             }
             js_rc(p)->ref_count = 1;  /* not refcounted */
@@ -342,7 +342,7 @@ static JSAtom __JS_NewAtom(JSRuntime *rt, JSString *str, int atom_type)
             p = str;
             p->atom_type = atom_type;
         } else {
-            p = (JSAtomStruct *)js_malloc_rt(rt, js_flex_size(sizeof(JSString) + 1 - str->is_wide_char, str->len, str->is_wide_char ? 2 : 1));
+            p = (JSAtomStruct *)rt->malloc(js_flex_size(sizeof(JSString) + 1 - str->is_wide_char, str->len, str->is_wide_char ? 2 : 1));
             if (unlikely(!p))
                 goto fail;
             js_rc(p)->ref_count = 1;
@@ -356,7 +356,7 @@ static JSAtom __JS_NewAtom(JSRuntime *rt, JSString *str, int atom_type)
             js_free_string(rt, str);
         }
     } else {
-        p = (JSAtomStruct *)js_malloc_rt(rt, sizeof(JSAtomStruct)); /* empty wide string */
+        p = (JSAtomStruct *)rt->malloc(sizeof(JSAtomStruct)); /* empty wide string */
         if (!p)
             return JS_ATOM_NULL;
         js_rc(p)->ref_count = 1;
@@ -479,7 +479,7 @@ static void JS_FreeAtomStruct(JSRuntime *rt, JSAtomStruct *p)
         /* live weak references are still present on this object: keep
            it */
     } else {
-        js_free_rt(rt, p);
+        rt->free(p);
     }
     rt->atom_count--;
     assert(rt->atom_count >= 0);
@@ -868,14 +868,14 @@ static JSAtom js_atom_concat_str(JSContext *ctx, JSAtom name, const char *str1)
     if (!cstr)
         goto fail;
     len1 = strlen(str1);
-    cstr2 = (char *)js_malloc(ctx, len + len1 + 1);
+    cstr2 = (char *)ctx->malloc(len + len1 + 1);
     if (!cstr2)
         goto fail;
     memcpy(cstr2, cstr, len);
     memcpy(cstr2 + len, str1, len1);
     cstr2[len + len1] = '\0';
     atom = JS_NewAtomLen(ctx, cstr2, len + len1);
-    js_free(ctx, cstr2);
+    ctx->free(cstr2);
     JS_FreeCString(ctx, cstr);
     JS_FreeValue(ctx, str);
     return atom;

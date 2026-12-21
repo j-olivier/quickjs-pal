@@ -76,7 +76,7 @@ static JSValue js_build_arguments(JSContext *ctx, int argc, JSValueConst *argv)
     JSObject *p;
     int i;
 
-    getset = (JSPropertyGetSet *)js_malloc(ctx, sizeof(*getset));
+    getset = (JSPropertyGetSet *)ctx->malloc(sizeof(*getset));
     if (!getset)
         return JS_EXCEPTION;
     props[0].u.value = JS_NewInt32(ctx, argc); /* length */
@@ -94,7 +94,7 @@ static JSValue js_build_arguments(JSContext *ctx, int argc, JSValueConst *argv)
     /* initialize the fast array part */
     tab = NULL;
     if (argc > 0) {
-        tab = (JSValue *)js_malloc_array(ctx, argc, sizeof(tab[0]));
+        tab = (JSValue *)ctx->malloc_array(argc, sizeof(tab[0]));
         if (!tab)
             goto fail;
         for(i = 0; i < argc; i++) {
@@ -119,7 +119,7 @@ static void js_mapped_arguments_finalizer(JSRuntime *rt, JSValue val)
     int i;
     for(i = 0; i < p->u.array.count; i++)
         free_var_ref(rt, var_refs[i]);
-    js_free_rt(rt, var_refs);
+    rt->free(var_refs);
 }
 
 static void js_mapped_arguments_mark(JSRuntime *rt, JSValueConst val,
@@ -157,7 +157,7 @@ static JSValue js_build_mapped_arguments(JSContext *ctx, int argc,
     /* initialize the fast array part */
     tab = NULL;
     if (argc > 0) {
-        tab = (JSVarRef **)js_malloc_array(ctx, argc, sizeof(tab[0]));
+        tab = (JSVarRef **)ctx->malloc_array(argc, sizeof(tab[0]));
         if (!tab)
             goto fail;
         for(i = 0; i < arg_count; i++) {
@@ -172,7 +172,7 @@ static JSValue js_build_mapped_arguments(JSContext *ctx, int argc,
             fail1:
                 for(j = 0; j < i; j++)
                     free_var_ref(ctx->rt, tab[j]);
-                js_free(ctx, tab);
+                ctx->free(tab);
                 goto fail;
             }
             var_ref->value = JS_DupValue(ctx, argv[i]);
@@ -203,14 +203,14 @@ static JSValue build_for_in_iterator(JSContext *ctx, JSValue obj)
             return obj;
     }
 
-    it = (JSForInIterator *)js_malloc(ctx, sizeof(*it));
+    it = (JSForInIterator *)ctx->malloc(sizeof(*it));
     if (!it) {
         JS_FreeValue(ctx, obj);
         return JS_EXCEPTION;
     }
     enum_obj = JS_NewObjectProtoClass(ctx, JS_NULL, JS_CLASS_FOR_IN_ITERATOR);
     if (JS_IsException(enum_obj)) {
-        js_free(ctx, it);
+        ctx->free(it);
         JS_FreeValue(ctx, obj);
         return JS_EXCEPTION;
     }
@@ -980,7 +980,7 @@ JSValueConst JS_GetActiveFunction(JSContext *ctx)
 static JSVarRef *js_create_var_ref(JSContext *ctx, BOOL is_lexical)
 {
     JSVarRef *var_ref;
-    var_ref = (JSVarRef *)js_malloc(ctx, sizeof(JSVarRef));
+    var_ref = (JSVarRef *)ctx->malloc(sizeof(JSVarRef));
     if (!var_ref)
         return NULL;
     js_rc(var_ref)->ref_count = 1;
@@ -1028,7 +1028,7 @@ static JSVarRef *get_var_ref(JSContext *ctx, JSStackFrame *sf, int var_idx,
     }
 
     /* create a new one */
-    var_ref = (JSVarRef *)js_malloc(ctx, sizeof(JSVarRef));
+    var_ref = (JSVarRef *)ctx->malloc(sizeof(JSVarRef));
     if (!var_ref)
         return NULL;
     js_rc(var_ref)->ref_count = 1;
@@ -1276,7 +1276,7 @@ static JSValue js_closure2(JSContext *ctx, JSValue func_obj,
     p->u.func.home_object = NULL;
     p->u.func.var_refs = NULL;
     if (b->closure_var_count) {
-        var_refs = (JSVarRef **)js_mallocz_array(ctx, b->closure_var_count, sizeof(var_refs[0]));
+        var_refs = (JSVarRef **)ctx->mallocz_array(b->closure_var_count, sizeof(var_refs[0]));
         if (!var_refs)
             goto fail;
         p->u.func.var_refs = var_refs;

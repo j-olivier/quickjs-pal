@@ -123,7 +123,7 @@ static void js_disposable_stack_clear(JSRuntime *rt, JSDisposableStack *ds)
         JS_FreeValueRT(rt, ds->resources[i].value);
         JS_FreeValueRT(rt, ds->resources[i].method);
     }
-    js_free_rt(rt, ds->resources);
+    rt->free(ds->resources);
 }
 
 static int js_disposable_stack_add(JSContext *ctx, JSDisposableStack *ds,
@@ -218,7 +218,7 @@ JSValue js_disposable_stack_constructor(JSContext *ctx,
     obj = JS_CreateFromConstructor(ctx, new_target, class_id);
     if (JS_IsException(obj))
         return JS_EXCEPTION;
-    s = (JSDisposableStack *)js_mallocz(ctx, sizeof(*s));
+    s = (JSDisposableStack *)ctx->mallocz(sizeof(*s));
     if (!s) {
         JS_FreeValue(ctx, obj);
         return JS_EXCEPTION;
@@ -236,7 +236,7 @@ void js_disposable_stack_finalizer(JSRuntime *rt, JSValue val)
     s = (JSDisposableStack *)p->u.opaque;
     if (s) {
         js_disposable_stack_clear(rt, s);
-        js_free_rt(rt, s);
+        rt->free(s);
     }
 }
 
@@ -609,7 +609,7 @@ static JSValue js_disposable_stack_move(JSContext *ctx, JSValueConst this_val,
                                      class_id);
     if (JS_IsException(new_obj))
         return JS_EXCEPTION;
-    ns = (JSDisposableStack *)js_mallocz(ctx, sizeof(*ns));
+    ns = (JSDisposableStack *)ctx->mallocz(sizeof(*ns));
     if (!ns) {
         JS_FreeValue(ctx, new_obj);
         return JS_EXCEPTION;

@@ -76,10 +76,10 @@ static int json_parse_record_resize_hash(JSContext *ctx, JSONParseRecordObject *
     uint32_t i, h, *new_hash_table;
     JSONParseRecordEntry *e;
 
-    new_hash_table = (uint32_t *)js_malloc_array(ctx, new_hash_size, sizeof(new_hash_table[0]));
+    new_hash_table = (uint32_t *)ctx->malloc_array(new_hash_size, sizeof(new_hash_table[0]));
     if (!new_hash_table)
         return -1;
-    js_free(ctx, po->hash_table);
+    ctx->free(po->hash_table);
     po->hash_table = new_hash_table;
     po->hash_size = new_hash_size;
 
@@ -159,14 +159,14 @@ static void json_free_parse_record(JSContext *ctx, JSONParseRecord *pr)
             for(i = 0; i < pr->u.array.count; i++) {
                 json_free_parse_record(ctx, &pr->u.array.elements[i]);
             }
-            js_free(ctx, pr->u.array.elements);
+            ctx->free(pr->u.array.elements);
         } else {
             for(i = 0; i < pr->u.obj.count; i++) {
                 JS_FreeAtom(ctx, pr->u.obj.entries[i].atom);
                 json_free_parse_record(ctx, &pr->u.obj.entries[i].parse_record);
             }
-            js_free(ctx, pr->u.obj.entries);
-            js_free(ctx, pr->u.obj.hash_table);
+            ctx->free(pr->u.obj.entries);
+            ctx->free(pr->u.obj.hash_table);
         }
     }
     JS_FreeValue(ctx, pr->value);

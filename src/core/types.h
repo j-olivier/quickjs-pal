@@ -298,6 +298,13 @@ typedef struct {
 /* end JS Malloc */
 
 struct JSRuntime {
+    /* memory (the allocator checks the size, see JS_MALLOC_MAX_SIZE) */
+    void *malloc(size_t size);
+    void *mallocz(size_t size);
+    void *realloc(void *ptr, size_t size);
+    void free(void *ptr);
+    size_t usable_size(const void *ptr);
+
     JSMallocContext malloc_ctx;
     JSPal* pal; /* opaque data for jspal OS primitives */
     const char *rt_info;
@@ -515,6 +522,21 @@ enum class JSAutoInitIDEnum {
 #define JS_INTERRUPT_COUNTER_INIT 10000
 
 struct JSContext {
+    /* memory: the functions below throw an out of memory exception when
+       they fail */
+    void *malloc(size_t size);
+    void *mallocz(size_t size);
+    void *realloc(void *ptr, size_t size);
+    /* store the extra allocated number of elements in *pslack */
+    void *realloc2(void *ptr, size_t size, size_t *pslack);
+    void free(void *ptr);
+    size_t usable_size(const void *ptr);
+    void *malloc_array(size_t nmemb, size_t elem_size);
+    void *mallocz_array(size_t nmemb, size_t elem_size);
+    void *realloc_array(void *ptr, size_t nmemb, size_t elem_size, size_t *pslack);
+    char *strdup(const char *str);
+    char *strndup(const char *s, size_t n);
+
     JSGCObjectHeader header; /* must come first */
     JSRuntime *rt;
     struct list_head link;

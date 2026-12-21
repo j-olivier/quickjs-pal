@@ -127,7 +127,7 @@ JSValue js_atof(JSContext *ctx, const char *str, const char **pp,
     buf_allocated = FALSE;
     len = p - p_start;
     if (unlikely((len + 2) > sizeof(buf1))) {
-        buf = (char *)js_malloc_rt(ctx->rt, len + 2); /* no exception raised */
+        buf = (char *)ctx->rt->malloc(len + 2); /* no exception raised */
         if (!buf)
             goto mem_error;
         buf_allocated = TRUE;
@@ -177,7 +177,7 @@ JSValue js_atof(JSContext *ctx, const char *str, const char **pp,
 
 done:
     if (buf_allocated)
-        js_free_rt(ctx->rt, buf);
+        ctx->rt->free(buf);
     if (pp)
         *pp = p;
     return val;
@@ -828,7 +828,7 @@ JSValue js_dtoa2(JSContext *ctx,
     
     /* longer buffer may be used if radix != 10 */
     if (len_max > sizeof(static_buf) - 1) {
-        tmp_buf = (char *)js_malloc(ctx, len_max + 1);
+        tmp_buf = (char *)ctx->malloc(len_max + 1);
         if (!tmp_buf)
             return JS_EXCEPTION;
         buf = tmp_buf;
@@ -838,7 +838,7 @@ JSValue js_dtoa2(JSContext *ctx,
     }
     len = js_dtoa(buf, d, radix, n_digits, flags, &dtoa_mem);
     res = js_new_string8_len(ctx, buf, len);
-    js_free(ctx, tmp_buf);
+    ctx->free(tmp_buf);
     return res;
 }
 

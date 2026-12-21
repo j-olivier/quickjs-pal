@@ -184,7 +184,7 @@ static __exception int JS_ObjectDefineProperties(JSContext *ctx,
     p = JS_VALUE_GET_OBJ(props);
     if (JS_GetOwnPropertyNamesInternal(ctx, &atoms, &len, p, JS_GPN_STRING_MASK | JS_GPN_SYMBOL_MASK) < 0)
         goto exception;
-    descs = (JSValue *)js_malloc_array(ctx, len, sizeof(descs[0]));
+    descs = (JSValue *)ctx->malloc_array(len, sizeof(descs[0]));
     if (!descs)
         goto exception;
     for(i = 0; i < len; i++)
@@ -222,7 +222,7 @@ exception:
     if (descs) {
         for(i = 0; i < len; i++)
             JS_FreeValue(ctx, descs[i]);
-        js_free(ctx, descs);
+        ctx->free(descs);
     }
     JS_FreePropertyEnum(ctx, atoms, len);
     JS_FreeValue(ctx, props);

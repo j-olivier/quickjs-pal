@@ -104,13 +104,13 @@ int string_buffer_init2(JSContext *ctx, StringBuffer *s, int size,
 
 void string_buffer_free(StringBuffer *s)
 {
-    js_free(s->ctx, s->str);
+    s->ctx->free(s->str);
     s->str = NULL;
 }
 
 static int string_buffer_set_error(StringBuffer *s)
 {
-    js_free(s->ctx, s->str);
+    s->ctx->free(s->str);
     s->str = NULL;
     s->size = 0;
     s->len = 0;
@@ -126,7 +126,7 @@ static no_inline int string_buffer_widen(StringBuffer *s, int size)
     if (s->error_status)
         return -1;
 
-    str = (JSString *)js_realloc2(s->ctx, s->str, js_flex_size(sizeof(JSString), size, 2), &slack);
+    str = (JSString *)s->ctx->realloc2(s->str, js_flex_size(sizeof(JSString), size, 2), &slack);
     if (!str)
         return string_buffer_set_error(s);
     size += slack >> 1;
@@ -157,7 +157,7 @@ static no_inline int string_buffer_realloc(StringBuffer *s, int new_len, int c)
         return string_buffer_widen(s, new_size);
     }
     new_size_bytes = js_flex_size(sizeof(JSString) + 1 - s->is_wide_char, new_size, s->is_wide_char ? 2 : 1);
-    new_str = (JSString *)js_realloc2(s->ctx, s->str, new_size_bytes, &slack);
+    new_str = (JSString *)s->ctx->realloc2(s->str, new_size_bytes, &slack);
     if (!new_str)
         return string_buffer_set_error(s);
     new_size = min_int(new_size + (slack >> s->is_wide_char), JS_STRING_LEN_MAX);
@@ -398,7 +398,7 @@ JSValue string_buffer_end(StringBuffer *s)
     if (s->error_status)
         return JS_EXCEPTION;
     if (s->len == 0) {
-        js_free(s->ctx, str);
+        s->ctx->free(str);
         s->str = NULL;
         return JS_AtomToString(s->ctx, JS_ATOM_empty_string);
     }
@@ -406,7 +406,7 @@ JSValue string_buffer_end(StringBuffer *s)
         /* smaller size so js_realloc should not fail, but OK if it does */
         /* XXX: should add some slack to avoid unnecessary calls */
         /* XXX: might need to use malloc+free to ensure smaller size */
-        str = (JSString *)js_realloc_rt(s->ctx->rt, str, js_flex_size(sizeof(JSString) + 1 - s->is_wide_char, s->len, s->is_wide_char ? 2 : 1));
+        str = (JSString *)s->ctx->rt->realloc(str, js_flex_size(sizeof(JSString) + 1 - s->is_wide_char, s->len, s->is_wide_char ? 2 : 1));
         if (str == NULL)
             str = s->str;
         s->str = str;
@@ -762,7 +762,7 @@ static BOOL JS_ConcatStringInPlace(JSContext *ctx, JSString *p1, JSValueConst op
             return TRUE;
         if (js_rc(p1)->ref_count != 1 || p1->atom_type != 0)
             return FALSE;
-        size1 = js_malloc_usable_size(ctx, p1);
+        size1 = ctx->usable_size(p1);
         if (p1->is_wide_char) {
             if (size1 >= sizeof(*p1) + ((p1->len + p2->len) << 1)) {
                 if (p2->is_wide_char) {
@@ -983,7 +983,7 @@ static JSValue js_new_string_rope(JSContext *ctx, JSValue op1, JSValue op2)
         JS_ThrowInternalError(ctx, "string too long");
         goto fail;
     }
-    r = (JSStringRope *)js_malloc(ctx, sizeof(*r));
+    r = (JSStringRope *)ctx->malloc(sizeof(*r));
     if (!r)
         goto fail;
     js_rc(r)->ref_count = 1;

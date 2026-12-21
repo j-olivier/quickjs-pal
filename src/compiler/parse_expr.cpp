@@ -1218,9 +1218,9 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
 
     /* store the class source code in the constructor. */
     if (!fd->strip_source) {
-        js_free(ctx, ctor_fd->source);
+        ctx->free(ctor_fd->source);
         ctor_fd->source_len = s->buf_ptr - class_start_ptr;
-        ctor_fd->source = js_strndup(ctx, (const char *)class_start_ptr,
+        ctor_fd->source = ctx->strndup((const char *)class_start_ptr,
                                      ctor_fd->source_len);
         if (!ctor_fd->source)
             goto fail;

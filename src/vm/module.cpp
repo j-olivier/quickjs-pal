@@ -11,7 +11,7 @@
 static JSModuleDef *js_new_module_def(JSContext *ctx, JSAtom name)
 {
     JSModuleDef *m;
-    m = (JSModuleDef *)js_mallocz(ctx, sizeof(*m));
+    m = (JSModuleDef *)ctx->mallocz(sizeof(*m));
     if (!m) {
         JS_FreeAtom(ctx, name);
         return NULL;
@@ -72,7 +72,7 @@ static void js_free_module_def(JSRuntime *rt, JSModuleDef *m)
         JS_FreeAtomRT(rt, rme->module_name);
         JS_FreeValueRT(rt, rme->attributes);
     }
-    js_free_rt(rt, m->req_module_entries);
+    rt->free(m->req_module_entries);
 
     for(i = 0; i < m->export_entries_count; i++) {
         JSExportEntry *me = &m->export_entries[i];
@@ -81,16 +81,16 @@ static void js_free_module_def(JSRuntime *rt, JSModuleDef *m)
         JS_FreeAtomRT(rt, me->export_name);
         JS_FreeAtomRT(rt, me->local_name);
     }
-    js_free_rt(rt, m->export_entries);
+    rt->free(m->export_entries);
 
-    js_free_rt(rt, m->star_export_entries);
+    rt->free(m->star_export_entries);
 
     for(i = 0; i < m->import_entries_count; i++) {
         JSImportEntry *mi = &m->import_entries[i];
         JS_FreeAtomRT(rt, mi->import_name);
     }
-    js_free_rt(rt, m->import_entries);
-    js_free_rt(rt, m->async_parent_modules);
+    rt->free(m->import_entries);
+    rt->free(m->async_parent_modules);
 
     JS_FreeValueRT(rt, m->module_ns);
     JS_FreeValueRT(rt, m->func_obj);
@@ -110,7 +110,7 @@ static void js_free_module_def(JSRuntime *rt, JSModuleDef *m)
     if (rt->gc_phase == JSGCPhaseEnum::JS_GC_PHASE_REMOVE_CYCLES && js_rc(m)->ref_count != 0) {
         list_add_tail(&m->header.link, &rt->gc_zero_ref_count_list);
     } else {
-        js_free_rt(rt, m);
+        rt->free(m);
     }
 }
 
@@ -293,7 +293,7 @@ static char *js_default_module_normalize_name(JSContext *ctx,
 
     if (name[0] != '.') {
         /* if no initial dot, the module name is not modified */
-        return js_strdup(ctx, name);
+        return ctx->strdup(name);
     }
 
     r = strrchr(base_name, '/');
@@ -303,7 +303,7 @@ static char *js_default_module_normalize_name(JSContext *ctx,
         len = 0;
 
     cap = len + strlen(name) + 1 + 1;
-    filename = (char *)js_malloc(ctx, cap);
+    filename = (char *)ctx->malloc(cap);
     if (!filename)
         return NULL;
     memcpy(filename, base_name, len);
@@ -438,14 +438,14 @@ static JSModuleDef *js_host_resolve_imported_module(JSContext *ctx,
 
     module_name = JS_NewAtom(ctx, cname);
     if (module_name == JS_ATOM_NULL) {
-        js_free(ctx, cname);
+        ctx->free(cname);
         return NULL;
     }
 
     /* first look at the loaded modules */
     m = js_find_loaded_module(ctx, module_name, attributes);
     if (m) {
-        js_free(ctx, cname);
+        ctx->free(cname);
         JS_FreeAtom(ctx, module_name);
         return m;
     }
@@ -457,7 +457,7 @@ static JSModuleDef *js_host_resolve_imported_module(JSContext *ctx,
         /* XXX: use a syntax error ? */
         JS_ThrowReferenceError(ctx, "could not load module '%s'",
                                cname);
-        js_free(ctx, cname);
+        ctx->free(cname);
         return NULL;
     }
     if (rt->module_loader_has_attr) {
@@ -469,7 +469,7 @@ static JSModuleDef *js_host_resolve_imported_module(JSContext *ctx,
         assert(JS_IsUndefined(m->attributes));
         m->attributes = JS_DupValue(ctx, attributes);
     }
-    js_free(ctx, cname);
+    ctx->free(cname);
     return m;
 }
 
@@ -643,7 +643,7 @@ static JSResolveResultEnum js_resolve_export(JSContext *ctx,
 
     for(i = 0; i < s->count; i++)
         JS_FreeAtom(ctx, s->array[i].name);
-    js_free(ctx, s->array);
+    ctx->free(s->array);
 
     return ret;
 }
@@ -838,7 +838,7 @@ static JSValue js_build_module_ns(JSContext *ctx, JSModuleDef *m)
 
     memset(s, 0, sizeof(*s));
     ret = get_exported_names(ctx, s, m, FALSE);
-    js_free(ctx, s->modules);
+    ctx->free(s->modules);
     if (ret)
         goto fail;
 
@@ -914,7 +914,7 @@ static JSValue js_build_module_ns(JSContext *ctx, JSModuleDef *m)
         }
     }
 
-    js_free(ctx, s->exported_names);
+    ctx->free(s->exported_names);
 
     JS_DefinePropertyValue(ctx, obj, JS_ATOM_Symbol_toStringTag,
                            JS_AtomToString(ctx, JS_ATOM_Module),
@@ -923,7 +923,7 @@ static JSValue js_build_module_ns(JSContext *ctx, JSModuleDef *m)
     p->extensible = FALSE;
     return obj;
  fail:
-    js_free(ctx, s->exported_names);
+    ctx->free(s->exported_names);
     JS_FreeValue(ctx, obj);
     return JS_EXCEPTION;
 }
@@ -1742,7 +1742,7 @@ static JSValue js_async_module_execution_fulfilled(JSContext *ctx, JSValueConst 
     exec_list->size = 0;
 
     if (gather_available_ancestors(ctx, module, exec_list) < 0) {
-        js_free(ctx, exec_list->tab);
+        ctx->free(exec_list->tab);
         return JS_EXCEPTION;
     }
 
@@ -1774,7 +1774,7 @@ static JSValue js_async_module_execution_fulfilled(JSContext *ctx, JSValueConst 
             }
         }
     }
-    js_free(ctx, exec_list->tab);
+    ctx->free(exec_list->tab);
     return JS_UNDEFINED;
 }
 

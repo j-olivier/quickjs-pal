@@ -1224,7 +1224,7 @@ static __exception int add_closure_variables(JSContext *ctx, JSFunctionDef *s,
     s->closure_var_size = count;
     if (count == 0)
         return 0;
-    s->closure_var = (JSClosureVar *)js_malloc_array(ctx, count, sizeof(s->closure_var[0]));
+    s->closure_var = (JSClosureVar *)ctx->malloc_array(count, sizeof(s->closure_var[0]));
     if (!s->closure_var)
         return -1;
     /* Add lexical variables in scope at the point of evaluation */
@@ -1549,7 +1549,7 @@ static void instantiate_hoisted_definitions(JSContext *ctx, JSFunctionDef *s, Dy
         s->label_slots[label_next].pos2 = bc->size;
     }
 
-    js_free(ctx, s->global_vars);
+    ctx->free(s->global_vars);
     s->global_vars = NULL;
     s->global_var_count = 0;
     s->global_var_size = 0;
@@ -2074,7 +2074,7 @@ static void compute_pc2line_info(JSFunctionDef *s)
 static RelocEntry *add_reloc(JSContext *ctx, LabelSlot *ls, uint32_t addr, int size)
 {
     RelocEntry *re;
-    re = (RelocEntry *)js_malloc(ctx, sizeof(*re));
+    re = (RelocEntry *)ctx->malloc(sizeof(*re));
     if (!re)
         return NULL;
     re->addr = addr;
@@ -2272,14 +2272,14 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
 
 #if SHORT_OPCODES
     if (s->jump_size) {
-        s->jump_slots = (JumpSlot *)js_mallocz_array(s->ctx, s->jump_size, sizeof(*s->jump_slots));
+        s->jump_slots = (JumpSlot *)s->ctx->mallocz_array(s->jump_size, sizeof(*s->jump_slots));
         if (s->jump_slots == NULL)
             goto fail;
     }
 #endif
     /* XXX: Should skip this phase if not generating SHORT_OPCODES */
     if (s->line_number_size && !s->strip_debug) {
-        s->line_number_slots = (LineNumberSlot *)js_mallocz_array(s->ctx, s->line_number_size, sizeof(*s->line_number_slots));
+        s->line_number_slots = (LineNumberSlot *)s->ctx->mallocz_array(s->line_number_size, sizeof(*s->line_number_slots));
         if (s->line_number_slots == NULL)
             goto fail;
         s->line_number_last = s->source_pos;
@@ -2390,7 +2390,7 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
                         put_u8(bc_out.buf + re->addr, diff);
                         break;
                     }
-                    js_free(ctx, re);
+                    ctx->free(re);
                 }
                 ls->first_reloc = NULL;
             }
@@ -3130,14 +3130,14 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
             }
         }
     }
-    js_free(ctx, s->jump_slots);
+    ctx->free(s->jump_slots);
     s->jump_slots = NULL;
 #endif
-    js_free(ctx, s->label_slots);
+    ctx->free(s->label_slots);
     s->label_slots = NULL;
     /* XXX: should delay until copying to runtime bytecode function */
     compute_pc2line_info(s);
-    js_free(ctx, s->line_number_slots);
+    ctx->free(s->line_number_slots);
     s->line_number_slots = NULL;
     /* set the new byte code */
     dbuf_free(&s->byte_code);
@@ -3220,13 +3220,13 @@ static __exception int compute_stack_size(JSContext *ctx,
     bc_buf = ByteSpan(fd->byte_code.buf, fd->byte_code.size);
     s->bc_len = fd->byte_code.size;
     /* bc_len > 0 */
-    s->stack_level_tab = (uint16_t *)js_malloc_array(ctx, s->bc_len, sizeof(s->stack_level_tab[0]));
+    s->stack_level_tab = (uint16_t *)ctx->malloc_array(s->bc_len, sizeof(s->stack_level_tab[0]));
     if (!s->stack_level_tab)
         return -1;
     for(i = 0; i < s->bc_len; i++)
         s->stack_level_tab[i] = 0xffff;
     s->pc_stack = NULL;
-    s->catch_pos_tab = (int32_t *)js_malloc_array(ctx, s->bc_len, sizeof(s->catch_pos_tab[0]));
+    s->catch_pos_tab = (int32_t *)ctx->malloc_array(s->bc_len, sizeof(s->catch_pos_tab[0]));
     if (!s->catch_pos_tab)
         goto fail;
 
@@ -3394,15 +3394,15 @@ static __exception int compute_stack_size(JSContext *ctx,
             goto fail;
     done_insn: ;
     }
-    js_free(ctx, s->pc_stack);
-    js_free(ctx, s->catch_pos_tab);
-    js_free(ctx, s->stack_level_tab);
+    ctx->free(s->pc_stack);
+    ctx->free(s->catch_pos_tab);
+    ctx->free(s->stack_level_tab);
     *pstack_size = s->stack_len_max;
     return 0;
  fail:
-    js_free(ctx, s->pc_stack);
-    js_free(ctx, s->catch_pos_tab);
-    js_free(ctx, s->stack_level_tab);
+    ctx->free(s->pc_stack);
+    ctx->free(s->catch_pos_tab);
+    ctx->free(s->stack_level_tab);
     *pstack_size = 0;
     return -1;
 }

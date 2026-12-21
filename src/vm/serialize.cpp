@@ -40,10 +40,10 @@ static int js_object_list_resize_hash(JSContext *ctx, JSObjectList *s,
     JSObjectListEntry *e;
     uint32_t i, h, *new_hash_table;
 
-    new_hash_table = (uint32_t *)js_malloc_array(ctx, new_hash_size, sizeof(new_hash_table[0]));
+    new_hash_table = (uint32_t *)ctx->malloc_array(new_hash_size, sizeof(new_hash_table[0]));
     if (!new_hash_table)
         return -1;
-    js_free(ctx, s->hash_table);
+    ctx->free(s->hash_table);
     s->hash_table = new_hash_table;
     s->hash_size = new_hash_size;
 
@@ -106,8 +106,8 @@ static int js_object_list_find(JSContext *ctx, JSObjectList *s, JSObject *obj)
 
 static void js_object_list_end(JSContext *ctx, JSObjectList *s)
 {
-    js_free(ctx, s->object_tab);
-    js_free(ctx, s->hash_table);
+    ctx->free(s->object_tab);
+    ctx->free(s->hash_table);
 }
 
 /*******************************************************************/
@@ -352,7 +352,7 @@ static int JS_WriteFunctionBytecode(BCWriterState *s,
     uint8_t *bc_buf;
     uint32_t val;
 
-    bc_buf = (uint8_t *)js_malloc(s->ctx, bc_len);
+    bc_buf = (uint8_t *)s->ctx->malloc(bc_len);
     if (!bc_buf)
         return -1;
     memcpy(bc_buf, bc_buf1, bc_len);
@@ -384,10 +384,10 @@ static int JS_WriteFunctionBytecode(BCWriterState *s,
 
     dbuf_put(&s->dbuf, bc_buf, bc_len);
 
-    js_free(s->ctx, bc_buf);
+    s->ctx->free(bc_buf);
     return 0;
  fail:
-    js_free(s->ctx, bc_buf);
+    s->ctx->free(bc_buf);
     return -1;
 }
 
@@ -961,8 +961,8 @@ uint8_t *JS_WriteObject2(JSContext *ctx, size_t *psize, JSValueConst obj,
     if (JS_WriteObjectAtoms(s))
         goto fail;
     js_object_list_end(ctx, &s->object_list);
-    js_free(ctx, s->atom_to_idx);
-    js_free(ctx, s->idx_to_atom);
+    ctx->free(s->atom_to_idx);
+    ctx->free(s->idx_to_atom);
     *psize = s->dbuf.size;
     if (psab_tab)
         *psab_tab = s->sab_tab;
@@ -971,8 +971,8 @@ uint8_t *JS_WriteObject2(JSContext *ctx, size_t *psize, JSValueConst obj,
     return s->dbuf.buf;
  fail:
     js_object_list_end(ctx, &s->object_list);
-    js_free(ctx, s->atom_to_idx);
-    js_free(ctx, s->idx_to_atom);
+    ctx->free(s->atom_to_idx);
+    ctx->free(s->idx_to_atom);
     dbuf_free(&s->dbuf);
     *psize = 0;
     if (psab_tab)
@@ -1357,7 +1357,7 @@ static JSValue JS_ReadBigInt(BCReaderState *s)
     bc_read_trace(s, "}\n");
     return JS_CompactBigInt(s->ctx, p);
  fail:
-    js_free(s->ctx, p);
+    s->ctx->free(p);
     return JS_EXCEPTION;
 }
 
@@ -1461,7 +1461,7 @@ static JSValue JS_ReadFunctionTag(BCReaderState *s)
     if (function_size > INT32_MAX)
         return JS_ThrowOutOfMemory(ctx);
 
-    b = (JSFunctionBytecode *)js_mallocz(ctx, function_size);
+    b = (JSFunctionBytecode *)ctx->mallocz(function_size);
     if (!b)
         return JS_EXCEPTION;
 
@@ -1561,7 +1561,7 @@ static JSValue JS_ReadFunctionTag(BCReaderState *s)
         if (bc_get_leb128_int(s, &b->debug.pc2line_len))
             goto fail;
         if (b->debug.pc2line_len) {
-            b->debug.pc2line_buf = (uint8_t *)js_mallocz(ctx, b->debug.pc2line_len);
+            b->debug.pc2line_buf = (uint8_t *)ctx->mallocz(b->debug.pc2line_len);
             if (!b->debug.pc2line_buf)
                 goto fail;
             if (bc_get_buf(s, b->debug.pc2line_buf, b->debug.pc2line_len))
@@ -1571,7 +1571,7 @@ static JSValue JS_ReadFunctionTag(BCReaderState *s)
             goto fail;
         if (b->debug.source_len) {
             bc_read_trace(s, "source: %d bytes\n", b->debug.source_len);
-            b->debug.source = (char *)js_mallocz(ctx, b->debug.source_len);
+            b->debug.source = (char *)ctx->mallocz(b->debug.source_len);
             if (!b->debug.source)
                 goto fail;
             if (bc_get_buf(s, (uint8_t *)b->debug.source, b->debug.source_len))
@@ -1622,7 +1622,7 @@ static JSValue JS_ReadModule(BCReaderState *s)
         goto fail;
     if (m->req_module_entries_count != 0) {
         m->req_module_entries_size = m->req_module_entries_count;
-        m->req_module_entries = (JSReqModuleEntry *)js_mallocz_array(ctx, m->req_module_entries_size, sizeof(m->req_module_entries[0]));
+        m->req_module_entries = (JSReqModuleEntry *)ctx->mallocz_array(m->req_module_entries_size, sizeof(m->req_module_entries[0]));
         if (!m->req_module_entries)
             goto fail;
         for(i = 0; i < m->req_module_entries_count; i++) {
@@ -1641,7 +1641,7 @@ static JSValue JS_ReadModule(BCReaderState *s)
         goto fail;
     if (m->export_entries_count != 0) {
         m->export_entries_size = m->export_entries_count;
-        m->export_entries = (JSExportEntry *)js_mallocz_array(ctx, m->export_entries_size, sizeof(m->export_entries[0]));
+        m->export_entries = (JSExportEntry *)ctx->mallocz_array(m->export_entries_size, sizeof(m->export_entries[0]));
         if (!m->export_entries)
             goto fail;
         for(i = 0; i < m->export_entries_count; i++) {
@@ -1667,7 +1667,7 @@ static JSValue JS_ReadModule(BCReaderState *s)
         goto fail;
     if (m->star_export_entries_count != 0) {
         m->star_export_entries_size = m->star_export_entries_count;
-        m->star_export_entries = (JSStarExportEntry *)js_mallocz_array(ctx, m->star_export_entries_size, sizeof(m->star_export_entries[0]));
+        m->star_export_entries = (JSStarExportEntry *)ctx->mallocz_array(m->star_export_entries_size, sizeof(m->star_export_entries[0]));
         if (!m->star_export_entries)
             goto fail;
         for(i = 0; i < m->star_export_entries_count; i++) {
@@ -1681,7 +1681,7 @@ static JSValue JS_ReadModule(BCReaderState *s)
         goto fail;
     if (m->import_entries_count != 0) {
         m->import_entries_size = m->import_entries_count;
-        m->import_entries = (JSImportEntry *)js_mallocz_array(ctx, m->import_entries_size, sizeof(m->import_entries[0]));
+        m->import_entries = (JSImportEntry *)ctx->mallocz_array(m->import_entries_size, sizeof(m->import_entries[0]));
         if (!m->import_entries)
             goto fail;
         for(i = 0; i < m->import_entries_count; i++) {
@@ -2103,7 +2103,7 @@ static int JS_ReadObjectAtoms(BCReaderState *s)
     bc_read_trace(s, "%d atom indexes {\n", s->idx_to_atom_count);
 
     if (s->idx_to_atom_count != 0) {
-        s->idx_to_atom = (JSAtom *)js_mallocz_array(s->ctx, s->idx_to_atom_count,
+        s->idx_to_atom = (JSAtom *)s->ctx->mallocz_array(s->idx_to_atom_count,
                                           sizeof(s->idx_to_atom[0]));
         if (!s->idx_to_atom)
             return s->error_state = -1;
@@ -2130,9 +2130,9 @@ static void bc_reader_free(BCReaderState *s)
         for(i = 0; i < s->idx_to_atom_count; i++) {
             JS_FreeAtom(s->ctx, s->idx_to_atom[i]);
         }
-        js_free(s->ctx, s->idx_to_atom);
+        s->ctx->free(s->idx_to_atom);
     }
-    js_free(s->ctx, s->objects);
+    s->ctx->free(s->objects);
 }
 
 JSValue JS_ReadObject(JSContext *ctx, const uint8_t *buf, size_t buf_len,

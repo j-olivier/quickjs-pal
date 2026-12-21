@@ -1533,7 +1533,7 @@ int JS_ToUTF32String(JSContext *ctx, uint32_t **pbuf, JSValueConst val1)
     p = JS_VALUE_GET_STRING(val);
     len = p->len;
     /* UTF32 buffer length is len minus the number of correct surrogates pairs */
-    buf = (uint32_t *)js_malloc_array(ctx, max_int(len, 1), sizeof(buf[0]));
+    buf = (uint32_t *)ctx->malloc_array(max_int(len, 1), sizeof(buf[0]));
     if (!buf) {
         JS_FreeValue(ctx, val);
         goto fail;
@@ -1576,7 +1576,7 @@ static int js_string_normalize1(JSContext *ctx, uint32_t **pout_buf,
         return -1;
     out_len = unicode_normalize(&out_buf, buf, buf_len, n_type,
                                 ctx->rt, (DynBufReallocFunc *)js_realloc_rt);
-    js_free(ctx, buf);
+    ctx->free(buf);
     if (out_len < 0)
         return -1;
     *pout_buf = out_buf;
@@ -1632,7 +1632,7 @@ static JSValue js_string_normalize(JSContext *ctx, JSValueConst this_val,
     if (out_len < 0)
         return JS_EXCEPTION;
     val = JS_NewUTF32String(ctx, out_buf, out_len);
-    js_free(ctx, out_buf);
+    ctx->free(out_buf);
     return val;
 }
 
@@ -1685,12 +1685,12 @@ static JSValue js_string_localeCompare(JSContext *ctx, JSValueConst this_val,
     b_len = js_string_normalize1(ctx, &b_buf, b, UNICODE_NFC);
     JS_FreeValue(ctx, b);
     if (b_len < 0) {
-        js_free(ctx, a_buf);
+        ctx->free(a_buf);
         return JS_EXCEPTION;
     }
     cmp = js_UTF32_compare(a_buf, a_len, b_buf, b_len);
-    js_free(ctx, a_buf);
-    js_free(ctx, b_buf);
+    ctx->free(a_buf);
+    ctx->free(b_buf);
     return JS_NewInt32(ctx, cmp);
 }
 #else /* CONFIG_ALL_UNICODE */

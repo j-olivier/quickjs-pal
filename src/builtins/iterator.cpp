@@ -17,7 +17,7 @@ void js_iterator_wrap_finalizer(JSRuntime *rt, JSValue val)
     if (it) {
         JS_FreeValueRT(rt, it->wrapped_iter);
         JS_FreeValueRT(rt, it->wrapped_next);
-        js_free_rt(rt, it);
+        rt->free(it);
     }
 }
 
@@ -112,7 +112,7 @@ void js_iterator_concat_finalizer(JSRuntime *rt, JSValue val)
         JS_FreeValueRT(rt, it->next);
         for (uint32_t i = it->index; i < it->count; i++)
             JS_FreeValueRT(rt, it->values[i]);
-        js_free_rt(rt, it);
+        rt->free(it);
     }
 }
 
@@ -233,7 +233,7 @@ static JSValue js_iterator_concat(JSContext *ctx, JSValueConst this_val,
     JSIteratorConcatData *it;
     JSValue obj, method;
 
-    it = (JSIteratorConcatData *)js_malloc(ctx, js_flex_size(sizeof(*it), 2 * (size_t)argc, sizeof(it->values[0])));
+    it = (JSIteratorConcatData *)ctx->malloc(js_flex_size(sizeof(*it), 2 * (size_t)argc, sizeof(it->values[0])));
     if (!it)
         return JS_EXCEPTION;
     it->running = FALSE;
@@ -266,7 +266,7 @@ static JSValue js_iterator_concat(JSContext *ctx, JSValueConst this_val,
 fail:
     for (uint32_t i = 0; i < it->count; i++)
         JS_FreeValue(ctx, it->values[i]);
-    js_free(ctx, it);
+    ctx->free(it);
     return JS_EXCEPTION;
 }
 
@@ -329,7 +329,7 @@ static JSValue js_iterator_from(JSContext *ctx, JSValueConst this_val,
     wrapper = JS_NewObjectClass(ctx, JS_CLASS_ITERATOR_WRAP);
     if (JS_IsException(wrapper))
         goto fail;
-    it = (JSIteratorWrapData *)js_malloc(ctx, sizeof(*it));
+    it = (JSIteratorWrapData *)ctx->malloc(sizeof(*it));
     if (!it)
         goto fail;
     it->wrapped_iter = iter;
@@ -379,12 +379,12 @@ void js_iterator_zip_finalizer(JSRuntime *rt, JSValue val)
         if (it->keys)
             JS_FreeAtomRT(rt, it->keys[i]);
     }
-    js_free_rt(rt, it->iters);
-    js_free_rt(rt, it->nexts);
-    js_free_rt(rt, it->padding);
-    js_free_rt(rt, it->keys);
-    js_free_rt(rt, it->state);
-    js_free_rt(rt, it);
+    rt->free(it->iters);
+    rt->free(it->nexts);
+    rt->free(it->padding);
+    rt->free(it->keys);
+    rt->free(it->state);
+    rt->free(it);
 }
 
 void js_iterator_zip_mark(JSRuntime *rt, JSValueConst val,
@@ -476,7 +476,7 @@ static JSValue js_iterator_zip_next(JSContext *ctx, JSValueConst this_val,
     }
 
     while (TRUE) {
-        results = (JSValue *)js_malloc_array(ctx, it->count, sizeof(*results));
+        results = (JSValue *)ctx->malloc_array(it->count, sizeof(*results));
         if (!results) {
             ret = JS_EXCEPTION;
             goto fail;
@@ -585,12 +585,12 @@ static JSValue js_iterator_zip_next(JSContext *ctx, JSValueConst this_val,
         if (JS_IsException(output)) {
             for (i = 0; i < it->count; i++)
                 JS_FreeValue(ctx, results[i]);
-            js_free(ctx, results);
+            ctx->free(results);
             results = NULL;
             ret = JS_EXCEPTION;
             goto fail;
         }
-        js_free(ctx, results);
+        ctx->free(results);
         results = NULL;
         /* Yield: the caller creates the iterator result */
         it->started = TRUE;
@@ -600,7 +600,7 @@ static JSValue js_iterator_zip_next(JSContext *ctx, JSValueConst this_val,
     free_results:
         for (i = 0; i < it->count; i++)
             JS_FreeValue(ctx, results[i]);
-        js_free(ctx, results);
+        ctx->free(results);
         results = NULL;
         if (JS_IsException(ret))
             goto fail;
@@ -613,7 +613,7 @@ static JSValue js_iterator_zip_next(JSContext *ctx, JSValueConst this_val,
     if (results) {
         for (i = 0; i < it->count; i++)
             JS_FreeValue(ctx, results[i]);
-        js_free(ctx, results);
+        ctx->free(results);
     }
     ret = JS_EXCEPTION;
  done:
@@ -717,15 +717,15 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
             }
             if (count == cap) {
                 newcap = cap ? cap + (cap / 2) : 4;
-                tab = (JSValue *)js_realloc_array(ctx, iters, newcap, sizeof(*tab), NULL);
+                tab = (JSValue *)ctx->realloc_array(iters, newcap, sizeof(*tab), NULL);
                 if (!tab)
                     goto fail_iters;
                 iters = tab;
-                tab = (JSValue *)js_realloc_array(ctx, nexts, newcap, sizeof(*tab), NULL);
+                tab = (JSValue *)ctx->realloc_array(nexts, newcap, sizeof(*tab), NULL);
                 if (!tab)
                     goto fail_iters;
                 nexts = tab;
-                st = (uint8_t *)js_realloc(ctx, state, newcap);
+                st = (uint8_t *)ctx->realloc(state, newcap);
                 if (!st)
                     goto fail_iters;
                 state = st;
@@ -775,19 +775,19 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
             }
             if (count == cap) {
                 newcap = cap ? cap * 2 : 4;
-                tab = (JSValue *)js_realloc_array(ctx, iters, newcap, sizeof(*tab), NULL);
+                tab = (JSValue *)ctx->realloc_array(iters, newcap, sizeof(*tab), NULL);
                 if (!tab)
                     goto fail_iters;
                 iters = tab;
-                tab = (JSValue *)js_realloc_array(ctx, nexts, newcap, sizeof(*tab), NULL);
+                tab = (JSValue *)ctx->realloc_array(nexts, newcap, sizeof(*tab), NULL);
                 if (!tab)
                     goto fail_iters;
                 nexts = tab;
-                atab = (JSAtom *)js_realloc_array(ctx, keys, newcap, sizeof(*atab), NULL);
+                atab = (JSAtom *)ctx->realloc_array(keys, newcap, sizeof(*atab), NULL);
                 if (!atab)
                     goto fail_iters;
                 keys = atab;
-                st = (uint8_t *)js_realloc(ctx, state, newcap);
+                st = (uint8_t *)ctx->realloc(state, newcap);
                 if (!st)
                     goto fail_iters;
                 state = st;
@@ -806,7 +806,7 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
     }
 
     /* padding values */
-    padding = (JSValue *)js_malloc_array(ctx, count + 1, sizeof(*padding));
+    padding = (JSValue *)ctx->malloc_array(count + 1, sizeof(*padding));
     if (!padding)
         goto fail_iters;
     for (i = 0; i <= count; i++)
@@ -852,7 +852,7 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
     obj = JS_NewObjectClass(ctx, JS_CLASS_ITERATOR_ZIP);
     if (JS_IsException(obj))
         goto fail_iters;
-    it = (JSIteratorZipData *)js_malloc(ctx, sizeof(*it));
+    it = (JSIteratorZipData *)ctx->malloc(sizeof(*it));
     if (!it) {
         JS_FreeValue(ctx, obj);
         goto fail_iters;
@@ -895,15 +895,15 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
         if (keys)
             JS_FreeAtom(ctx, keys[i]);
     }
-    js_free(ctx, iters);
-    js_free(ctx, nexts);
+    ctx->free(iters);
+    ctx->free(nexts);
     if (padding) {
         for (i = 0; i < pad_count; i++)
             JS_FreeValue(ctx, padding[i]);
-        js_free(ctx, padding);
+        ctx->free(padding);
     }
-    js_free(ctx, keys);
-    js_free(ctx, state);
+    ctx->free(keys);
+    ctx->free(state);
     JS_FreePropertyEnum(ctx, ptab, plen);
     JS_FreeValue(ctx, inputIter);
     JS_FreeValue(ctx, inputNext);
@@ -1009,7 +1009,7 @@ static JSValue js_create_iterator_helper(JSContext *ctx, JSValueConst this_val,
         JS_FreeValue(ctx, method);
         goto fail;
     }
-    it = (JSIteratorHelperData *)js_malloc(ctx, sizeof(*it));
+    it = (JSIteratorHelperData *)ctx->malloc(sizeof(*it));
     if (!it) {
         JS_FreeValue(ctx, obj);
         JS_FreeValue(ctx, method);
@@ -1523,8 +1523,8 @@ void js_iterator_helper_finalizer(JSRuntime *rt, JSValue val)
         JS_FreeValueRT(rt, it->inner_next);
         while (it->buf_count > 0)
             JS_FreeValueRT(rt, it->buf[--it->buf_count]);
-        js_free_rt(rt, it->buf);
-        js_free_rt(rt, it);
+        rt->free(it->buf);
+        rt->free(it);
     }
 }
 
@@ -1813,7 +1813,7 @@ static JSValue js_iterator_helper_next(JSContext *ctx, JSValueConst this_val,
     if (it->done && it->buf) {
         while (it->buf_count > 0)
             JS_FreeValue(ctx, it->buf[--it->buf_count]);
-        js_free(ctx, it->buf);
+        ctx->free(it->buf);
         it->buf = NULL;
         it->buf_size = 0;
     }

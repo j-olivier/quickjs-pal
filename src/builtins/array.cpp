@@ -262,7 +262,7 @@ void js_array_from_async_finalizer(JSRuntime *rt, JSValue val)
     JS_FreeValueRT(rt, s->array_like);
     JS_FreeValueRT(rt, s->value);
     JS_FreeValueRT(rt, s->error);
-    js_free_rt(rt, s);
+    rt->free(s);
 }
 
 void js_array_from_async_mark(JSRuntime *rt, JSValueConst val,
@@ -677,7 +677,7 @@ static JSValue js_array_from_async(JSContext *ctx, JSValueConst this_val,
     obj = JS_NewObjectClass(ctx, JS_CLASS_ARRAY_FROM_ASYNC);
     if (JS_IsException(obj))
         goto fail_capability;
-    s = (JSArrayFromAsyncData *)js_mallocz(ctx, sizeof(*s));
+    s = (JSArrayFromAsyncData *)ctx->mallocz(sizeof(*s));
     if (!s) {
         JS_FreeValue(ctx, obj);
         goto fail_capability;
@@ -2358,7 +2358,7 @@ JSValue js_array_sort(JSContext *ctx, JSValueConst this_val,
             size_t new_size, slack;
             ValueSlot *new_array;
             new_size = (array_size + (array_size >> 1) + 31) & ~15;
-            new_array = (ValueSlot *)js_realloc_array(ctx, array, new_size, sizeof(*array), &slack);
+            new_array = (ValueSlot *)ctx->realloc_array(array, new_size, sizeof(*array), &slack);
             if (new_array == NULL)
                 goto exception;
             new_size += slack;
@@ -2392,7 +2392,7 @@ JSValue js_array_sort(JSContext *ctx, JSValueConst this_val,
         }
         n++;
     }
-    js_free(ctx, array);
+    ctx->free(array);
     for (i = n; undefined_count-- > 0; i++) {
         if (JS_SetPropertyInt64(ctx, obj, i, JS_UNDEFINED) < 0)
             goto fail;
@@ -2409,7 +2409,7 @@ exception:
         if (array[n].str)
             JS_FreeValue(ctx, JS_MKPTR(JS_TAG_STRING, array[n].str));
     }
-    js_free(ctx, array);
+    ctx->free(array);
 fail:
     JS_FreeValue(ctx, obj);
     return JS_EXCEPTION;
@@ -2480,7 +2480,7 @@ void js_array_iterator_finalizer(JSRuntime *rt, JSValue val)
     JSArrayIteratorData *it = p->u.array_iterator_data;
     if (it) {
         JS_FreeValueRT(rt, it->obj);
-        js_free_rt(rt, it);
+        rt->free(it);
     }
 }
 
@@ -2516,7 +2516,7 @@ JSValue js_create_array_iterator(JSContext *ctx, JSValueConst this_val,
     enum_obj = JS_NewObjectClass(ctx, class_id);
     if (JS_IsException(enum_obj))
         goto fail;
-    it = (JSArrayIteratorData *)js_malloc(ctx, sizeof(*it));
+    it = (JSArrayIteratorData *)ctx->malloc(sizeof(*it));
     if (!it)
         goto fail1;
     it->obj = arr;

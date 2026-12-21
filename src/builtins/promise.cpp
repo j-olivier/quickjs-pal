@@ -52,7 +52,7 @@ static void promise_reaction_data_free(JSRuntime *rt,
     JS_FreeValueRT(rt, rd->resolving_funcs[0]);
     JS_FreeValueRT(rt, rd->resolving_funcs[1]);
     JS_FreeValueRT(rt, rd->handler);
-    js_free_rt(rt, rd);
+    rt->free(rd);
 }
 
 static JSValue promise_reaction_job(JSContext *ctx, int argc,
@@ -183,7 +183,7 @@ static void js_promise_resolve_function_free_resolved(JSRuntime *rt,
                                                       JSPromiseFunctionDataResolved *sr)
 {
     if (--sr->ref_count == 0) {
-        js_free_rt(rt, sr);
+        rt->free(sr);
     }
 }
 
@@ -197,7 +197,7 @@ static int js_create_resolving_functions(JSContext *ctx,
     JSPromiseFunctionDataResolved *sr;
     int i, ret;
 
-    sr = (JSPromiseFunctionDataResolved *)js_malloc(ctx, sizeof(*sr));
+    sr = (JSPromiseFunctionDataResolved *)ctx->malloc(sizeof(*sr));
     if (!sr)
         return -1;
     sr->ref_count = 1;
@@ -208,7 +208,7 @@ static int js_create_resolving_functions(JSContext *ctx,
                                      JS_CLASS_PROMISE_RESOLVE_FUNCTION + i);
         if (JS_IsException(obj))
             goto fail;
-        s = (JSPromiseFunctionData *)js_malloc(ctx, sizeof(*s));
+        s = (JSPromiseFunctionData *)ctx->malloc(sizeof(*s));
         if (!s) {
             JS_FreeValue(ctx, obj);
         fail:
@@ -235,7 +235,7 @@ static void js_promise_resolve_function_finalizer(JSRuntime *rt, JSValue val)
     if (s) {
         js_promise_resolve_function_free_resolved(rt, s->presolved);
         JS_FreeValueRT(rt, s->promise);
-        js_free_rt(rt, s);
+        rt->free(s);
     }
 }
 
@@ -317,7 +317,7 @@ static void js_promise_finalizer(JSRuntime *rt, JSValue val)
         }
     }
     JS_FreeValueRT(rt, s->promise_result);
-    js_free_rt(rt, s);
+    rt->free(s);
 }
 
 static void js_promise_mark(JSRuntime *rt, JSValueConst val,
@@ -356,7 +356,7 @@ static JSValue js_promise_constructor(JSContext *ctx, JSValueConst new_target,
     obj = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_PROMISE);
     if (JS_IsException(obj))
         return JS_EXCEPTION;
-    s = (JSPromiseData *)js_mallocz(ctx, sizeof(*s));
+    s = (JSPromiseData *)ctx->mallocz(sizeof(*s));
     if (!s)
         goto fail;
     s->promise_state = JS_PROMISE_PENDING;
@@ -1176,7 +1176,7 @@ __exception int perform_promise_then(JSContext *ctx,
     rd_array[1] = NULL;
     for(i = 0; i < 2; i++) {
         JSValueConst handler;
-        rd = (JSPromiseReactionData *)js_mallocz(ctx, sizeof(*rd));
+        rd = (JSPromiseReactionData *)ctx->mallocz(sizeof(*rd));
         if (!rd) {
             if (i == 1)
                 promise_reaction_data_free(ctx->rt, rd_array[0]);
@@ -1378,7 +1378,7 @@ static void js_async_from_sync_iterator_finalizer(JSRuntime *rt, JSValue val)
     if (s) {
         JS_FreeValueRT(rt, s->sync_iter);
         JS_FreeValueRT(rt, s->next_method);
-        js_free_rt(rt, s);
+        rt->free(s);
     }
 }
 
@@ -1407,7 +1407,7 @@ JSValue JS_CreateAsyncFromSyncIterator(JSContext *ctx,
         JS_FreeValue(ctx, next_method);
         return async_iter;
     }
-    s = (JSAsyncFromSyncIteratorData *)js_mallocz(ctx, sizeof(*s));
+    s = (JSAsyncFromSyncIteratorData *)ctx->mallocz(sizeof(*s));
     if (!s) {
         JS_FreeValue(ctx, async_iter);
         JS_FreeValue(ctx, next_method);

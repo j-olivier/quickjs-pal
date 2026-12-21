@@ -118,7 +118,7 @@ void free_arg_list(JSContext *ctx, JSValue *tab, uint32_t len)
     for(i = 0; i < len; i++) {
         JS_FreeValue(ctx, tab[i]);
     }
-    js_free(ctx, tab);
+    ctx->free(tab);
 }
 
 /* XXX: should use ValueArray */
@@ -144,7 +144,7 @@ JSValue *build_arg_list(JSContext *ctx, uint32_t *plen,
     }
     len = len64;
     /* avoid allocating 0 bytes */
-    tab = (JSValue *)js_mallocz_array(ctx, max_uint32(1, len), sizeof(tab[0]));
+    tab = (JSValue *)ctx->mallocz_array(max_uint32(1, len), sizeof(tab[0]));
     if (!tab)
         return NULL;
     p = JS_VALUE_GET_OBJ(array_arg);
@@ -235,7 +235,7 @@ static JSValue js_function_bind(JSContext *ctx, JSValueConst this_val,
     p = JS_VALUE_GET_OBJ(func_obj);
     p->is_constructor = JS_IsConstructor(ctx, this_val);
     arg_count = max_int(0, argc - 1);
-    bf = (JSBoundFunction *)js_malloc(ctx, js_flex_size(sizeof(*bf), arg_count, sizeof(JSValue)));
+    bf = (JSBoundFunction *)ctx->malloc(js_flex_size(sizeof(*bf), arg_count, sizeof(JSValue)));
     if (!bf)
         goto exception;
     bf->func_obj = JS_DupValue(ctx, this_val);

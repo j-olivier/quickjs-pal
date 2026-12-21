@@ -459,7 +459,7 @@ static int js_resolve_types_body(TypePass *p, int stack_size)
 
     p->cap = stack_size + 2;
 
-    p->leader_of_pc = (int32_t *)js_malloc(ctx, js_array_size(p->bc_len, sizeof(p->leader_of_pc[0])));
+    p->leader_of_pc = (int32_t *)ctx->malloc(js_array_size(p->bc_len, sizeof(p->leader_of_pc[0])));
     if (!p->leader_of_pc)
         return -1;
     for (pc = 0; pc < p->bc_len; pc++)
@@ -496,15 +496,15 @@ static int js_resolve_types_body(TypePass *p, int stack_size)
         return 0;
 
     nleaders = p->leader_count;
-    p->leader_pc = (int *)js_malloc(ctx, js_array_size(nleaders, sizeof(int)));
-    p->leader_depth = (int *)js_malloc(ctx, js_array_size(nleaders, sizeof(int)));
-    p->leader_types = (JSStaticType *)js_malloc(ctx, js_array_size(js_array_size(nleaders, p->cap), sizeof(JSStaticType)));
-    p->queued = (uint8_t *)js_mallocz(ctx, nleaders);
-    p->work = (int *)js_malloc(ctx, js_array_size(nleaders, sizeof(int)));
-    st = (JSStaticType *)js_malloc(ctx, js_array_size(p->cap, sizeof(JSStaticType)));
+    p->leader_pc = (int *)ctx->malloc(js_array_size(nleaders, sizeof(int)));
+    p->leader_depth = (int *)ctx->malloc(js_array_size(nleaders, sizeof(int)));
+    p->leader_types = (JSStaticType *)ctx->malloc(js_array_size(js_array_size(nleaders, p->cap), sizeof(JSStaticType)));
+    p->queued = (uint8_t *)ctx->mallocz(nleaders);
+    p->work = (int *)ctx->malloc(js_array_size(nleaders, sizeof(int)));
+    st = (JSStaticType *)ctx->malloc(js_array_size(p->cap, sizeof(JSStaticType)));
     if (!p->leader_pc || !p->leader_depth || !p->leader_types ||
         !p->queued || !p->work || !st) {
-        js_free(ctx, st);
+        ctx->free(st);
         return -1;
     }
     for (pc = 0; pc < p->bc_len; pc++) {
@@ -535,7 +535,7 @@ static int js_resolve_types_body(TypePass *p, int stack_size)
             tp_run_block(p, p->leader_pc[i], p->leader_depth[i], st);
         }
     }
-    js_free(ctx, st);
+    ctx->free(st);
     return 0;
 }
 
@@ -555,11 +555,11 @@ static int js_resolve_types(JSContext *ctx, JSFunctionDef *fd, int stack_size)
     p->bc = fd->byte_code.buf;
     p->bc_len = fd->byte_code.size;
     ret = js_resolve_types_body(p, stack_size);
-    js_free(ctx, p->leader_of_pc);
-    js_free(ctx, p->leader_pc);
-    js_free(ctx, p->leader_depth);
-    js_free(ctx, p->leader_types);
-    js_free(ctx, p->queued);
-    js_free(ctx, p->work);
+    ctx->free(p->leader_of_pc);
+    ctx->free(p->leader_pc);
+    ctx->free(p->leader_depth);
+    ctx->free(p->leader_types);
+    ctx->free(p->queued);
+    ctx->free(p->work);
     return ret;
 }

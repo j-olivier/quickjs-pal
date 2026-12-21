@@ -52,7 +52,7 @@ void js_weakref_free(JSRuntime *rt, JSValue val)
            free_zero_refcount() */
         if (p->weakref_count == 0 && js_rc(p)->ref_count == 0 &&
             js_rc(p)->mark == 0) {
-            js_free_rt(rt, p);
+            rt->free(p);
         }
     } else if (val.tag() == JS_TAG_SYMBOL) {
         JSString *p = JS_VALUE_GET_STRING(val);
@@ -60,7 +60,7 @@ void js_weakref_free(JSRuntime *rt, JSValue val)
         p->hash--;
         if (p->hash == 0 && js_rc(p)->ref_count == 0) {
             /* can remove the dummy structure */
-            js_free_rt(rt, p);
+            rt->free(p);
         }
     }
 }
@@ -99,7 +99,7 @@ static JSValue js_map_constructor(JSContext *ctx, JSValueConst new_target,
     obj = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_MAP + magic);
     if (JS_IsException(obj))
         return JS_EXCEPTION;
-    s = (JSMapState *)js_mallocz(ctx, sizeof(*s));
+    s = (JSMapState *)ctx->mallocz(sizeof(*s));
     if (!s)
         goto fail;
     init_list_head(&s->iterators);
@@ -111,7 +111,7 @@ static JSValue js_map_constructor(JSContext *ctx, JSValueConst new_target,
     JS_SetOpaque(obj, s);
     s->hash_bits = 1;
     s->hash_size = 1U << s->hash_bits;
-    s->hash_table = (uint32_t *)js_mallocz_array(ctx, s->hash_size, sizeof(s->hash_table[0]));
+    s->hash_table = (uint32_t *)ctx->mallocz_array(s->hash_size, sizeof(s->hash_table[0]));
     if (!s->hash_table)
         goto fail;
     s->record_count_threshold = 4;
@@ -323,7 +323,7 @@ static void map_hash_resize(JSContext *ctx, JSMapState *s)
     /* XXX: no reporting of memory allocation failure */
     new_hash_bits = min_int(s->hash_bits + 1, 31);
     new_hash_size = 1U << new_hash_bits;
-    new_hash_table = (uint32_t *)js_realloc_array(ctx, s->hash_table,
+    new_hash_table = (uint32_t *)ctx->realloc_array(s->hash_table,
                                       new_hash_size, sizeof(new_hash_table[0]), NULL);
     if (!new_hash_table)
         return;
@@ -392,7 +392,7 @@ static void map_compact(JSContext *ctx, JSMapState *s)
         iterator_count++;
     }
     if (iterator_count > 0) {
-        iterators = (JSMapIteratorData **)js_malloc_array(ctx, iterator_count, sizeof(iterators[0]));
+        iterators = (JSMapIteratorData **)ctx->malloc_array(iterator_count, sizeof(iterators[0]));
         if (!iterators)
             return;
         
@@ -426,13 +426,13 @@ static void map_compact(JSContext *ctx, JSMapState *s)
     for(; idx < iterator_count; idx++)
         iterators[idx]->idx = j - 1;
     
-    js_free(ctx, iterators);
+    ctx->free(iterators);
     
     s->record_total = j;
     s->deleted_record_count = 0;
 
     /* reduce the size of the records */
-    new_records = (JSMapRecord *)js_realloc(ctx, s->records, js_array_size(s->record_total, sizeof(s->records[0])));
+    new_records = (JSMapRecord *)ctx->realloc(s->records, js_array_size(s->record_total, sizeof(s->records[0])));
     if (new_records || s->record_total == 0) {
         s->records = new_records;
         s->record_size = s->record_total;
@@ -709,7 +709,7 @@ static JSMapIteratorData *js_create_map_iterator_internal(JSContext *ctx, JSValu
     JSObject *p = JS_VALUE_GET_OBJ(obj);
     JSMapState *s = p->u.map_state;
 
-    it = (JSMapIteratorData *)js_malloc(ctx, sizeof(*it));
+    it = (JSMapIteratorData *)ctx->malloc(sizeof(*it));
     if (!it)
         return NULL;
     it->obj = JS_DupValue(ctx, obj);
@@ -726,7 +726,7 @@ static void js_free_map_iterator_internal(JSRuntime *rt, JSMapIteratorData *it)
     if (it->link.next)
         list_del(&it->link);
     JS_FreeValueRT(rt, it->obj);
-    js_free_rt(rt, it);
+    rt->free(it);
 }
 
 static JSValue js_map_forEach(JSContext *ctx, JSValueConst this_val,
@@ -925,12 +925,12 @@ void js_map_finalizer(JSRuntime *rt, JSValue val)
                 JS_FreeValueRT(rt, mr->key);
             JS_FreeValueRT(rt, mr->value);
         }
-        js_free_rt(rt, s->records);
-        js_free_rt(rt, s->hash_table);
+        rt->free(s->records);
+        rt->free(s->hash_table);
         if (s->is_weak) {
             list_del(&s->weakref_header.link);
         }
-        js_free_rt(rt, s);
+        rt->free(s);
     }
 }
 

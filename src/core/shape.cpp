@@ -16,7 +16,7 @@ static int init_shape_hash(JSRuntime *rt)
     rt->shape_hash_bits = 4;   /* 16 shapes */
     rt->shape_hash_size = 1 << rt->shape_hash_bits;
     rt->shape_hash_count = 0;
-    rt->shape_hash = (JSShape **)js_mallocz_rt(rt, js_array_size(rt->shape_hash_size, sizeof(rt->shape_hash[0])));
+    rt->shape_hash = (JSShape **)rt->mallocz(js_array_size(rt->shape_hash_size, sizeof(rt->shape_hash[0])));
     if (!rt->shape_hash)
         return -1;
     return 0;
@@ -50,7 +50,7 @@ static int resize_shape_hash(JSRuntime *rt, int new_shape_hash_bits)
     JSShape **new_shape_hash, *sh, *sh_next;
 
     new_shape_hash_size = 1 << new_shape_hash_bits;
-    new_shape_hash = (JSShape **)js_mallocz_rt(rt, js_array_size(new_shape_hash_size, sizeof(rt->shape_hash[0])));
+    new_shape_hash = (JSShape **)rt->mallocz(js_array_size(new_shape_hash_size, sizeof(rt->shape_hash[0])));
     if (!new_shape_hash)
         return -1;
     for(i = 0; i < rt->shape_hash_size; i++) {
@@ -61,7 +61,7 @@ static int resize_shape_hash(JSRuntime *rt, int new_shape_hash_bits)
             new_shape_hash[h] = sh;
         }
     }
-    js_free_rt(rt, rt->shape_hash);
+    rt->free(rt->shape_hash);
     rt->shape_hash_bits = new_shape_hash_bits;
     rt->shape_hash_size = new_shape_hash_size;
     rt->shape_hash = new_shape_hash;
@@ -97,7 +97,7 @@ static inline JSShape *js_new_shape_nohash(JSContext *ctx, JSObject *proto,
     JSRuntime *rt = ctx->rt;
     JSShape *sh;
 
-    sh = (JSShape *)js_malloc(ctx, get_shape_size(hash_size, prop_size));
+    sh = (JSShape *)ctx->malloc(get_shape_size(hash_size, prop_size));
     if (!sh)
         return NULL;
     js_rc(sh)->ref_count = 1;
@@ -154,7 +154,7 @@ static JSShape *js_clone_shape(JSContext *ctx, JSShape *sh1)
 
     hash_size = sh1->prop_hash_mask + 1;
     size = get_shape_size(hash_size, sh1->prop_size);
-    sh = (JSShape *)js_malloc(ctx, size);
+    sh = (JSShape *)ctx->malloc(size);
     if (!sh)
         return NULL;
     memcpy(&sh->header + 1, &sh1->header + 1,
@@ -194,7 +194,7 @@ static void js_free_shape0(JSRuntime *rt, JSShape *sh)
         pr++;
     }
     remove_gc_object(&sh->header);
-    js_free_rt(rt, sh);
+    rt->free(sh);
 }
 
 static void js_free_shape(JSRuntime *rt, JSShape *sh)
@@ -226,7 +226,7 @@ static no_inline int resize_properties(JSContext *ctx, JSShape **psh,
        in case of memory allocation failure */
     if (p) {
         JSProperty *new_prop;
-        new_prop = (JSProperty *)js_realloc(ctx, p->prop, js_array_size(new_size, sizeof(new_prop[0])));
+        new_prop = (JSProperty *)ctx->realloc(p->prop, js_array_size(new_size, sizeof(new_prop[0])));
         if (unlikely(!new_prop))
             return -1;
         p->prop = new_prop;
@@ -237,7 +237,7 @@ static no_inline int resize_properties(JSContext *ctx, JSShape **psh,
     /* resize the property shapes. Using js_realloc() is not possible in
        case the GC runs during the allocation */
     old_sh = sh;
-    sh = (JSShape *)js_malloc(ctx, get_shape_size(new_hash_size, new_size));
+    sh = (JSShape *)ctx->malloc(get_shape_size(new_hash_size, new_size));
     if (!sh)
         return -1;
     remove_gc_object(&old_sh->header);
@@ -271,7 +271,7 @@ static no_inline int resize_properties(JSContext *ctx, JSShape **psh,
         memcpy(get_shape_prop(sh), get_shape_prop(old_sh),
                sizeof(JSShapeProperty) * old_sh->prop_count);
     }
-    js_free(ctx, old_sh);
+    ctx->free(old_sh);
     *psh = sh;
     sh->prop_size = new_size;
     return 0;
@@ -300,7 +300,7 @@ static int compact_properties(JSContext *ctx, JSObject *p)
 
     /* resize the hash table and the properties */
     old_sh = sh;
-    sh = (JSShape *)js_malloc(ctx, get_shape_size(new_hash_size, new_size));
+    sh = (JSShape *)ctx->malloc(get_shape_size(new_hash_size, new_size));
     if (!sh)
         return -1;
     remove_gc_object(&old_sh->header);
@@ -337,10 +337,10 @@ static int compact_properties(JSContext *ctx, JSObject *p)
     sh->prop_count = j;
 
     p->shape = sh;
-    js_free(ctx, old_sh);
+    ctx->free(old_sh);
 
     /* reduce the size of the object properties */
-    new_prop = (JSProperty *)js_realloc(ctx, p->prop, sizeof(new_prop[0]) * new_size);
+    new_prop = (JSProperty *)ctx->realloc(p->prop, sizeof(new_prop[0]) * new_size);
     if (new_prop)
         p->prop = new_prop;
     return 0;
@@ -452,7 +452,7 @@ JSValue JS_NewObjectFromShape(JSContext *ctx, JSShape *sh, JSClassID class_id,
     int i;
     
     js_trigger_gc(ctx->rt, sizeof(JSObject));
-    p = (JSObject *)js_malloc(ctx, sizeof(JSObject));
+    p = (JSObject *)ctx->malloc(sizeof(JSObject));
     if (unlikely(!p))
         goto fail;
     p->class_id = class_id;
@@ -468,9 +468,9 @@ JSValue JS_NewObjectFromShape(JSContext *ctx, JSShape *sh, JSClassID class_id,
     p->weakref_count = 0;
     p->u.opaque = NULL;
     p->shape = sh;
-    p->prop = (JSProperty *)js_malloc_array(ctx, sh->prop_size, sizeof(JSProperty));
+    p->prop = (JSProperty *)ctx->malloc_array(sh->prop_size, sizeof(JSProperty));
     if (unlikely(!p->prop)) {
-        js_free(ctx, p);
+        ctx->free(p);
     fail:
         if (props) {
             JSShapeProperty *prs = get_shape_prop(sh);
@@ -834,7 +834,7 @@ static void js_c_function_data_finalizer(JSRuntime *rt, JSValue val)
         for(i = 0; i < s->data_len; i++) {
             JS_FreeValueRT(rt, s->data[i]);
         }
-        js_free_rt(rt, s);
+        rt->free(s);
     }
 }
 
@@ -892,7 +892,7 @@ JSValue JS_NewCFunctionData(JSContext *ctx, JSCFunctionData *func,
                                       JS_CLASS_C_FUNCTION_DATA);
     if (JS_IsException(func_obj))
         return func_obj;
-    s = (JSCFunctionDataRecord *)js_malloc(ctx, sizeof(*s) + data_len * sizeof(JSValue));
+    s = (JSCFunctionDataRecord *)ctx->malloc(sizeof(*s) + data_len * sizeof(JSValue));
     if (!s) {
         JS_FreeValue(ctx, func_obj);
         return JS_EXCEPTION;
@@ -922,7 +922,7 @@ static JSAutoInitIDEnum js_autoinit_get_id(JSProperty *pr)
 static void js_autoinit_free(JSRuntime *rt, JSProperty *pr)
 {
     JS_FreeContext(js_autoinit_get_realm(pr));
-    js_free_rt(rt, pr->u.init);
+    rt->free(pr->u.init);
 }
 
 static void js_autoinit_mark(JSRuntime *rt, JSProperty *pr,
@@ -940,7 +940,7 @@ static void free_property(JSRuntime *rt, JSProperty *pr, int prop_flags)
                 JS_FreeValueRT(rt, JS_MKPTR(JS_TAG_OBJECT, pr->u.getset->getter));
             if (getset->setter)
                 JS_FreeValueRT(rt, JS_MKPTR(JS_TAG_OBJECT, pr->u.getset->setter));
-            js_free_rt(rt, getset);
+            rt->free(getset);
         } else if ((prop_flags & JS_PROP_TMASK) == JS_PROP_VARREF) {
             free_var_ref(rt, pr->u.var_ref);
         } else if ((prop_flags & JS_PROP_TMASK) == JS_PROP_AUTOINIT) {
@@ -994,7 +994,7 @@ static void free_var_ref(JSRuntime *rt, JSVarRef *var_ref)
                 }
             }
             remove_gc_object(&var_ref->header);
-            js_free_rt(rt, var_ref);
+            rt->free(var_ref);
         }
     }
 }
@@ -1007,7 +1007,7 @@ static void js_array_finalizer(JSRuntime *rt, JSValue val)
     for(i = 0; i < p->u.array.count; i++) {
         JS_FreeValueRT(rt, p->u.array.u.values[i]);
     }
-    js_free_rt(rt, p->u.array.u.values);
+    rt->free(p->u.array.u.values);
 }
 
 static void js_array_mark(JSRuntime *rt, JSValueConst val,
@@ -1069,7 +1069,7 @@ void js_bytecode_function_finalizer(JSRuntime *rt, JSValue val)
         if (var_refs) {
             for(i = 0; i < b->closure_var_count; i++)
                 free_var_ref(rt, var_refs[i]);
-            js_free_rt(rt, var_refs);
+            rt->free(var_refs);
         }
         JS_FreeValueRT(rt, JS_MKPTR(JS_TAG_FUNCTION_BYTECODE, b));
     }
@@ -1113,7 +1113,7 @@ static void js_bound_function_finalizer(JSRuntime *rt, JSValue val)
     for(i = 0; i < bf->argc; i++) {
         JS_FreeValueRT(rt, bf->argv[i]);
     }
-    js_free_rt(rt, bf);
+    rt->free(bf);
 }
 
 static void js_bound_function_mark(JSRuntime *rt, JSValueConst val,
@@ -1140,9 +1140,9 @@ static void js_for_in_iterator_finalizer(JSRuntime *rt, JSValue val)
         for(i = 0; i < it->atom_count; i++) {
             JS_FreeAtomRT(rt, it->tab_atom[i].atom);
         }
-        js_free_rt(rt, it->tab_atom);
+        rt->free(it->tab_atom);
     }
-    js_free_rt(rt, it);
+    rt->free(it);
 }
 
 static void js_for_in_iterator_mark(JSRuntime *rt, JSValueConst val,
@@ -1169,7 +1169,7 @@ static void free_object(JSRuntime *rt, JSObject *p)
         free_property(rt, &p->prop[i], pr->flags);
         pr++;
     }
-    js_free_rt(rt, p->prop);
+    rt->free(p->prop);
     /* as an optimization we destroy the shape immediately without
        putting it in gc_zero_ref_count_list */
     js_free_shape(rt, sh);
@@ -1191,7 +1191,7 @@ static void free_object(JSRuntime *rt, JSObject *p)
     remove_gc_object(&p->header);
     if (rt->gc_phase == JSGCPhaseEnum::JS_GC_PHASE_REMOVE_CYCLES) {
         if (js_rc(p)->ref_count == 0 && p->weakref_count == 0) {
-            js_free_rt(rt, p);
+            rt->free(p);
         } else {
             /* keep the object structure because there are may be
                references to it */
@@ -1200,7 +1200,7 @@ static void free_object(JSRuntime *rt, JSObject *p)
     } else {
         /* keep the object structure in case there are weak references to it */
         if (p->weakref_count == 0) {
-            js_free_rt(rt, p);
+            rt->free(p);
         } else {
             js_rc(p)->mark = 0; /* reset the mark so that the weakref can be freed */
         }
@@ -1272,7 +1272,7 @@ void __JS_FreeValueRT(JSRuntime *rt, JSValue v)
 #ifdef DUMP_LEAKS
                 list_del(&p->link);
 #endif
-                js_free_rt(rt, p);
+                rt->free(p);
             }
         }
         break;
@@ -1282,7 +1282,7 @@ void __JS_FreeValueRT(JSRuntime *rt, JSValue v)
             JSStringRope *p = JS_VALUE_GET_STRING_ROPE(v);
             JS_FreeValueRT(rt, p->left);
             JS_FreeValueRT(rt, p->right);
-            js_free_rt(rt, p);
+            rt->free(p);
         }
         break;
     case JS_TAG_OBJECT:
@@ -1303,7 +1303,7 @@ void __JS_FreeValueRT(JSRuntime *rt, JSValue v)
     case JS_TAG_BIG_INT:
         {
             JSBigInt *p = (JSBigInt *)v.as_ptr();
-            js_free_rt(rt, p);
+            rt->free(p);
         }
         break;
     case JS_TAG_SYMBOL:

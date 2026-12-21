@@ -334,7 +334,7 @@ JSBigInt *js_bigint_new(JSContext *ctx, int len)
         JS_ThrowRangeError(ctx, "BigInt is too large to allocate");
         return NULL;
     }
-    r = (JSBigInt *)js_malloc(ctx, sizeof(JSBigInt) + len * sizeof(js_limb_t));
+    r = (JSBigInt *)ctx->malloc(sizeof(JSBigInt) + len * sizeof(js_limb_t));
     if (!r)
         return NULL;
     js_rc(r)->ref_count = 1;
@@ -462,7 +462,7 @@ static JSBigInt *js_bigint_normalize1(JSContext *ctx, JSBigInt *a, int l)
         JSBigInt *a1;
         /* realloc to reduce the size */
         a->len = l;
-        a1 = (JSBigInt *)js_realloc(ctx, a, js_flex_size(sizeof(JSBigInt), l, sizeof(js_limb_t)));
+        a1 = (JSBigInt *)ctx->realloc(a, js_flex_size(sizeof(JSBigInt), l, sizeof(js_limb_t)));
         if (a1)
             a = a1;
     }
@@ -502,10 +502,10 @@ JSBigInt *js_bigint_extend(JSContext *ctx, JSBigInt *r,
     if ((op1 != 0 && op1 != -1) ||
         (op1 & 1) != r->tab[n2 - 1] >> (JS_LIMB_BITS - 1)) {
         JSBigInt *r1;
-        r1 = (JSBigInt *)js_realloc(ctx, r,
+        r1 = (JSBigInt *)ctx->realloc(r,
                         js_flex_size(sizeof(JSBigInt), n2 + 1, sizeof(js_limb_t)));
         if (!r1) {
-            js_free(ctx, r);
+            ctx->free(r);
             return NULL;
         }
         r = r1;
@@ -619,9 +619,9 @@ static JSBigInt *js_bigint_divrem(JSContext *ctx, const JSBigInt *a,
     while (na > 1 && r->tab[na - 1] == 0)
         na--;
 
-    tabb = (js_limb_t *)js_malloc(ctx, js_array_size(nb, sizeof(tabb[0])));
+    tabb = (js_limb_t *)ctx->malloc(js_array_size(nb, sizeof(tabb[0])));
     if (!tabb) {
-        js_free(ctx, r);
+        ctx->free(r);
         return NULL;
     }
     if (b_sign) {
@@ -635,8 +635,8 @@ static JSBigInt *js_bigint_divrem(JSContext *ctx, const JSBigInt *a,
 
     /* trivial case if 'a' is small */
     if (na < nb) {
-        js_free(ctx, r);
-        js_free(ctx, tabb);
+        ctx->free(r);
+        ctx->free(tabb);
         if (is_rem) {
             /* r = a */
             r = js_bigint_new(ctx, a->len);
@@ -661,18 +661,18 @@ static JSBigInt *js_bigint_divrem(JSContext *ctx, const JSBigInt *a,
 
     q = js_bigint_new(ctx, na - nb + 2); /* one more limb for the sign */
     if (!q) {
-        js_free(ctx, r);
-        js_free(ctx, tabb);
+        ctx->free(r);
+        ctx->free(tabb);
         return NULL;
     }
 
     //    js_bigint_dump1(ctx, "a", r->tab, na);
     //    js_bigint_dump1(ctx, "b", tabb, nb);
     mp_divnorm(q->tab, r->tab, na, tabb, nb);
-    js_free(ctx, tabb);
+    ctx->free(tabb);
 
     if (is_rem) {
-        js_free(ctx, q);
+        ctx->free(q);
         if (shift != 0)
             mp_shr(r->tab, r->tab, nb, shift, 0);
         r->tab[nb++] = 0;
@@ -681,7 +681,7 @@ static JSBigInt *js_bigint_divrem(JSContext *ctx, const JSBigInt *a,
         r = js_bigint_normalize1(ctx, r, nb);
         return r;
     } else {
-        js_free(ctx, r);
+        ctx->free(r);
         q->tab[na - nb + 1] = 0;
         if (a_sign ^ b_sign) {
             mp_neg(q->tab, q->tab, q->len);
@@ -883,13 +883,13 @@ static JSBigInt *js_bigint_pow(JSContext *ctx, const JSBigInt *a, JSBigInt *b)
         r1 = js_bigint_mul(ctx, r, r);
         if (!r1)
             return NULL;
-        js_free(ctx, r);
+        ctx->free(r);
         r = r1;
         if ((e >> i) & 1) {
             r1 = js_bigint_mul(ctx, r, a);
             if (!r1)
                 return NULL;
-            js_free(ctx, r);
+            ctx->free(r);
             r = r1;
         }
     }
@@ -1253,7 +1253,7 @@ static JSBigInt *js_bigint_from_string(JSContext *ctx,
     if (is_neg) {
         JSBigInt *r1;
         r1 = js_bigint_neg(ctx, r);
-        js_free(ctx, r);
+        ctx->free(r);
         r = r1;
     }
     return r;
@@ -1386,9 +1386,9 @@ JSValue js_bigint_to_string1(JSContext *ctx, JSValueConst val, int radix)
            two. Otherwise it is >= the exact number of digits */
         n_digits = (n_bits + log2_radix - 1) / log2_radix;
         /* XXX: could directly build the JSString */
-        buf = (char *)js_malloc(ctx, n_digits + is_neg + 1);
+        buf = (char *)ctx->malloc(n_digits + is_neg + 1);
         if (!buf) {
-            js_free(ctx, tmp);
+            ctx->free(tmp);
             return JS_EXCEPTION;
         }
         q = buf + n_digits + is_neg + 1;
@@ -1434,9 +1434,9 @@ JSValue js_bigint_to_string1(JSContext *ctx, JSValueConst val, int radix)
         }
         if (is_neg)
             *--q = '-';
-        js_free(ctx, tmp);
+        ctx->free(tmp);
         res = js_new_string8_len(ctx, q, buf_end - q);
-        js_free(ctx, buf);
+        ctx->free(buf);
         return res;
     }
 }
@@ -1450,7 +1450,7 @@ JSValue JS_CompactBigInt(JSContext *ctx, JSBigInt *p)
         (js_slimb_t)p->tab[0] >= JS_SHORT_BIG_INT_MIN &&
         (js_slimb_t)p->tab[0] <= JS_SHORT_BIG_INT_MAX) {
         res = __JS_NewShortBigInt(ctx, (js_slimb_t)p->tab[0]);
-        js_free(ctx, p);
+        ctx->free(p);
         return res;
     } else {
         return JS_MKPTR(JS_TAG_BIG_INT, p);

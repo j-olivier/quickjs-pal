@@ -190,7 +190,7 @@ static void js_proxy_finalizer(JSRuntime *rt, JSValue val)
     if (s) {
         JS_FreeValueRT(rt, s->target);
         JS_FreeValueRT(rt, s->handler);
-        js_free_rt(rt, s);
+        rt->free(s);
     }
 }
 
@@ -913,7 +913,7 @@ static int js_proxy_get_own_property_names(JSContext *ctx,
     }
     len = len64;
     if (len > 0) {
-        tab = (JSPropertyEnum *)js_mallocz_array(ctx, len, sizeof(tab[0]));
+        tab = (JSPropertyEnum *)ctx->mallocz_array(len, sizeof(tab[0]));
         if (!tab)
             goto fail;
     }
@@ -1130,7 +1130,7 @@ static JSValue js_proxy_constructor(JSContext *ctx, JSValueConst this_val,
     obj = JS_NewObjectProtoClass(ctx, JS_NULL, JS_CLASS_PROXY);
     if (JS_IsException(obj))
         return obj;
-    s = (JSProxyData *)js_malloc(ctx, sizeof(JSProxyData));
+    s = (JSProxyData *)ctx->malloc(sizeof(JSProxyData));
     if (!s) {
         JS_FreeValue(ctx, obj);
         return JS_EXCEPTION;

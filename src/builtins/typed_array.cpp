@@ -1592,15 +1592,15 @@ static JSValue js_typed_array_sort(JSContext *ctx, JSValueConst this_val,
 
             /* the array must be copied because the comparison
                function may modify it */
-            array = js_malloc_array(ctx, len, elt_size);
+            array = ctx->malloc_array(len, elt_size);
             if (!array)
                 return JS_EXCEPTION;
             memcpy(array, p->u.array.u.ptr, len * elt_size);
             
             /* array_idx is needed to have a stable sort */
-            array_idx = (uint32_t *)js_malloc_array(ctx, len, sizeof(array_idx[0]));
+            array_idx = (uint32_t *)ctx->malloc_array(len, sizeof(array_idx[0]));
             if (!array_idx) {
-                js_free(ctx, array);
+                ctx->free(array);
                 return JS_EXCEPTION;
             }
             for(i = 0; i < len; i++)
@@ -1611,8 +1611,8 @@ static JSValue js_typed_array_sort(JSContext *ctx, JSValueConst this_val,
                    js_TA_cmp_generic, &tsc);
             if (tsc.exception) {
                 if (tsc.exception == 1) {
-                    js_free(ctx, array_idx);
-                    js_free(ctx, array);
+                    ctx->free(array_idx);
+                    ctx->free(array);
                     return JS_EXCEPTION;
                 }
                 /* detached typed array during the sort: no error */
@@ -1646,13 +1646,13 @@ static JSValue js_typed_array_sort(JSContext *ctx, JSValueConst this_val,
                     break;
                 default:
                     JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "js_typed_array_sort: unhandled elt_size");
-                    js_free(ctx, array_idx);
-                    js_free(ctx, array);
+                    ctx->free(array_idx);
+                    ctx->free(array);
                     return JS_EXCEPTION;
                 }
             }
-            js_free(ctx, array_idx);
-            js_free(ctx, array);
+            ctx->free(array_idx);
+            ctx->free(array);
         } else {
             rqsort(p->u.array.u.ptr, len, elt_size, cmpfun, &tsc);
             if (tsc.exception)
@@ -2339,7 +2339,7 @@ static JSValue js_uint8array_from_base64(JSContext *ctx, JSValueConst this_val,
     }
 
     out_cap = (str_len / 4) * 3 + 3;
-    buf = (uint8_t *)js_malloc(ctx, out_cap);
+    buf = (uint8_t *)ctx->malloc(out_cap);
     if (!buf) {
         JS_FreeCString(ctx, str);
         return JS_EXCEPTION;
@@ -2352,12 +2352,12 @@ static JSValue js_uint8array_from_base64(JSContext *ctx, JSValueConst this_val,
     JS_FreeCString(ctx, str);
 
     if (err) {
-        js_free(ctx, buf);
+        ctx->free(buf);
         return JS_ThrowSyntaxError(ctx, "invalid base64 string");
     }
 
     result = JS_NewUint8ArrayCopy(ctx, buf, decoded_len);
-    js_free(ctx, buf);
+    ctx->free(buf);
     return result;
 }
 
@@ -2379,7 +2379,7 @@ static JSValue js_uint8array_from_hex(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     out_cap = str_len / 2 + 1;
-    buf = (uint8_t *)js_malloc(ctx, out_cap);
+    buf = (uint8_t *)ctx->malloc(out_cap);
     if (!buf) {
         JS_FreeCString(ctx, str);
         return JS_EXCEPTION;
@@ -2389,13 +2389,13 @@ static JSValue js_uint8array_from_hex(JSContext *ctx, JSValueConst this_val,
     JS_FreeCString(ctx, str);
 
     if (err) {
-        js_free(ctx, buf);
+        ctx->free(buf);
         return JS_ThrowSyntaxError(ctx, "invalid hex string");
     }
 
     /* XXX: could avoid the copy */
     result = JS_NewUint8ArrayCopy(ctx, buf, decoded_len);
-    js_free(ctx, buf);
+    ctx->free(buf);
     return result;
 }
 
@@ -2597,7 +2597,7 @@ static int typed_array_init(JSContext *ctx, JSValueConst obj,
 
     p = JS_VALUE_GET_OBJ(obj);
     size_log2 = typed_array_size_log2(p->class_id);
-    ta = (JSTypedArray *)js_malloc(ctx, sizeof(*ta));
+    ta = (JSTypedArray *)ctx->malloc(sizeof(*ta));
     if (!ta) {
         JS_FreeValue(ctx, buffer);
         return -1;
@@ -2864,7 +2864,7 @@ void js_typed_array_finalizer(JSRuntime *rt, JSValue val)
             list_del(&ta->link);
         }
         JS_FreeValueRT(rt, JS_MKPTR(JS_TAG_OBJECT, ta->buffer));
-        js_free_rt(rt, ta);
+        rt->free(ta);
     }
 }
 
@@ -2936,7 +2936,7 @@ static JSValue js_dataview_constructor(JSContext *ctx,
         JS_ThrowRangeError(ctx, "invalid byteOffset or byteLength");
         goto fail;
     }
-    ta = (JSTypedArray *)js_malloc(ctx, sizeof(*ta));
+    ta = (JSTypedArray *)ctx->malloc(sizeof(*ta));
     if (!ta) {
     fail:
         JS_FreeValue(ctx, obj);
@@ -3808,13 +3808,13 @@ static JSValue js_atomics_waitAsync(JSContext *ctx,
         timeout = (int64_t)d;
 
 
-    waiter = (JSAtomicsWaiter *)js_mallocz(ctx, sizeof(*waiter));
+    waiter = (JSAtomicsWaiter *)ctx->mallocz(sizeof(*waiter));
     if (!waiter)
         return JS_EXCEPTION;
     
     promise = JS_NewPromiseCapability(ctx, resolving_funcs);
     if (JS_IsException(promise)) {
-        js_free(ctx, waiter);
+        ctx->free(waiter);
         return JS_EXCEPTION;
     }
 
@@ -3822,7 +3822,7 @@ static JSValue js_atomics_waitAsync(JSContext *ctx,
     if (JS_IsException(result_obj)) {
         JS_FreeValue(ctx, resolving_funcs[0]);
         JS_FreeValue(ctx, resolving_funcs[1]);
-        js_free(ctx, waiter);
+        ctx->free(waiter);
         return JS_EXCEPTION;
     }
     
@@ -3838,7 +3838,7 @@ static JSValue js_atomics_waitAsync(JSContext *ctx,
         JS_FreeValue(ctx, result_obj);
         JS_FreeValue(ctx, resolving_funcs[0]);
         JS_FreeValue(ctx, resolving_funcs[1]);
-        js_free(ctx, waiter);
+        ctx->free(waiter);
         return js_atomics_wait_result(ctx, FALSE,
                                       JS_AtomToString(ctx, res ?
                                                       JS_ATOM_not_equal :
@@ -3881,7 +3881,7 @@ static void notify_async_waiters(JSContext *ctx, struct list_head *ready_list)
         JS_FreeValue(ctx, value);
         JS_FreeValue(ctx, waiter->resolving_funcs[0]);
         JS_FreeValue(ctx, waiter->resolving_funcs[1]);
-        js_free(ctx, waiter);
+        ctx->free(waiter);
     }
 }
 
@@ -3964,7 +3964,7 @@ void js_atomics_free_waiters(JSRuntime *rt)
         waiter->linked = FALSE;
         JS_FreeValueRT(rt, waiter->resolving_funcs[0]);
         JS_FreeValueRT(rt, waiter->resolving_funcs[1]);
-        js_free_rt(rt, waiter);
+        rt->free(waiter);
     }
     pthread_mutex_unlock(&js_atomics_mutex);
 }

@@ -896,12 +896,12 @@ static __exception int ident_realloc(JSContext *ctx, char **pbuf, size_t *psize,
     else
         new_size = size + (size >> 1);
     if (buf == static_buf) {
-        new_buf = (char *)js_malloc(ctx, new_size);
+        new_buf = (char *)ctx->malloc(new_size);
         if (!new_buf)
             return -1;
         memcpy(new_buf, buf, size);
     } else {
-        new_buf = (char *)js_realloc(ctx, buf, new_size);
+        new_buf = (char *)ctx->realloc(buf, new_size);
         if (!new_buf)
             return -1;
     }
@@ -1007,7 +1007,7 @@ static JSAtom parse_ident(JSParseState *s, const uint8_t **pp,
     atom = JS_NewAtomLen(s->ctx, buf, ident_pos);
  done:
     if (unlikely(buf != ident_buf))
-        js_free(s->ctx, buf);
+        s->ctx->free(buf);
     *pp = p;
     return atom;
 }
@@ -1484,7 +1484,7 @@ static JSAtom json_parse_ident(JSParseState *s, const uint8_t **pp, int c)
     atom = JS_NewAtomLen(s->ctx, buf, ident_pos);
  done:
     if (unlikely(buf != ident_buf))
-        js_free(s->ctx, buf);
+        s->ctx->free(buf);
     *pp = p;
     return atom;
 }

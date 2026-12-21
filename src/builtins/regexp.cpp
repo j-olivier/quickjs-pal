@@ -101,7 +101,7 @@ static JSValue js_compile_regexp(JSContext *ctx, JSValueConst pattern,
     }
 
     ret = js_new_string8_len(ctx, (const char *)re_bytecode_buf, re_bytecode_len);
-    js_free(ctx, re_bytecode_buf);
+    ctx->free(re_bytecode_buf);
     return ret;
 }
 
@@ -480,7 +480,7 @@ void *lre_realloc(void *opaque, void *ptr, size_t size)
 {
     JSContext *ctx = (JSContext *)opaque;
     /* No JS exception is raised here */
-    return js_realloc_rt(ctx->rt, ptr, size);
+    return ctx->rt->realloc(ptr, size);
 }
 
 static JSValue js_regexp_escape(JSContext *ctx, JSValueConst this_val,
@@ -611,7 +611,7 @@ static JSValue js_regexp_exec(JSContext *ctx, JSValueConst this_val,
     str = JS_VALUE_GET_STRING(str_val);
     alloc_count = lre_get_alloc_count(re_bytecode);
     if (alloc_count > 0) {
-        capture = (uint8_t **)js_malloc_array(ctx, alloc_count, sizeof(capture[0]));
+        capture = (uint8_t **)ctx->malloc_array(alloc_count, sizeof(capture[0]));
         if (!capture)
             goto fail;
     }
@@ -786,7 +786,7 @@ fail:
     JS_FreeValue(ctx, str_val);
     JS_FreeValue(ctx, groups);
     JS_FreeValue(ctx, obj);
-    js_free(ctx, capture);
+    ctx->free(capture);
     return ret;
 }
 
@@ -836,7 +836,7 @@ static JSValue js_regexp_replace(JSContext *ctx, JSValueConst this_val, JSValueC
     }
     alloc_count = lre_get_alloc_count(re_bytecode);
     if (alloc_count > 0) {
-        capture = (uint8_t **)js_malloc_array(ctx, alloc_count, sizeof(capture[0]));
+        capture = (uint8_t **)ctx->malloc_array(alloc_count, sizeof(capture[0]));
         if (!capture)
             goto fail;
     }
@@ -900,11 +900,11 @@ static JSValue js_regexp_replace(JSContext *ctx, JSValueConst this_val, JSValueC
     if (string_buffer_concat(b, str, next_src_pos, str->len))
         goto fail;
     JS_FreeValue(ctx, str_val);
-    js_free(ctx, capture);
+    ctx->free(capture);
     return string_buffer_end(b);
 fail:
     JS_FreeValue(ctx, str_val);
-    js_free(ctx, capture);
+    ctx->free(capture);
     string_buffer_free(b);
     return JS_EXCEPTION;
 }
@@ -1034,7 +1034,7 @@ void js_regexp_string_iterator_finalizer(JSRuntime *rt, JSValue val)
     if (it) {
         JS_FreeValueRT(rt, it->iterating_regexp);
         JS_FreeValueRT(rt, it->iterated_string);
-        js_free_rt(rt, it);
+        rt->free(it);
     }
 }
 
@@ -1146,7 +1146,7 @@ static JSValue js_regexp_Symbol_matchAll(JSContext *ctx, JSValueConst this_val,
     iter = JS_NewObjectClass(ctx, JS_CLASS_REGEXP_STRING_ITERATOR);
     if (JS_IsException(iter))
         goto exception;
-    it = (JSRegExpStringIteratorData *)js_malloc(ctx, sizeof(*it));
+    it = (JSRegExpStringIteratorData *)ctx->malloc(sizeof(*it));
     if (!it)
         goto exception;
     it->iterating_regexp = matcher;
@@ -1194,7 +1194,7 @@ static void value_buffer_free(ValueBuffer *b)
     while (b->len > 0)
         JS_FreeValue(b->ctx, b->arr[--b->len]);
     if (b->arr != b->def)
-        js_free(b->ctx, b->arr);
+        b->ctx->free(b->arr);
     b->arr = b->def;
     b->size = 4;
 }

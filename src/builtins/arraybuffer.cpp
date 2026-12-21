@@ -48,7 +48,7 @@ JSValue js_array_buffer_constructor3(JSContext *ctx,
         JS_ThrowRangeError(ctx, "invalid max array buffer length");
         goto fail;
     }
-    abuf = (JSArrayBuffer *)js_malloc(ctx, sizeof(*abuf));
+    abuf = (JSArrayBuffer *)ctx->malloc(sizeof(*abuf));
     if (!abuf)
         goto fail;
     abuf->byte_length = len;
@@ -66,7 +66,7 @@ JSValue js_array_buffer_constructor3(JSContext *ctx,
             memset(abuf->data, 0, sab_alloc_len);
         } else {
             /* the allocation must be done after the object creation */
-            abuf->data = (uint8_t *)js_mallocz(ctx, max_int(len, 1));
+            abuf->data = (uint8_t *)ctx->mallocz(max_int(len, 1));
             if (!abuf->data)
                 goto fail;
         }
@@ -89,13 +89,13 @@ JSValue js_array_buffer_constructor3(JSContext *ctx,
     return obj;
  fail:
     JS_FreeValue(ctx, obj);
-    js_free(ctx, abuf);
+    ctx->free(abuf);
     return JS_EXCEPTION;
 }
 
 void js_array_buffer_free(JSRuntime *rt, void *opaque, void *ptr)
 {
-    js_free_rt(rt, ptr);
+    rt->free(ptr);
 }
 
 static JSValue js_array_buffer_constructor2(JSContext *ctx,
@@ -223,7 +223,7 @@ void js_array_buffer_finalizer(JSRuntime *rt, JSValue val)
             if (abuf->free_func)
                 abuf->free_func(rt, abuf->opaque, abuf->data);
         }
-        js_free_rt(rt, abuf);
+        rt->free(abuf);
     }
 }
 
@@ -514,7 +514,7 @@ static JSValue js_array_buffer_transfer(JSContext *ctx,
                 res = js_array_buffer_constructor2(ctx, JS_UNDEFINED, 0, pmax_len, JS_CLASS_ARRAY_BUFFER);
                 if (JS_IsException(res))
                     return res;
-                new_bs = (uint8_t *)js_realloc(ctx, abuf->data, new_len);
+                new_bs = (uint8_t *)ctx->realloc(abuf->data, new_len);
                 if (!new_bs) {
                     JS_FreeValue(ctx, res);
                     return JS_EXCEPTION;
@@ -522,7 +522,7 @@ static JSValue js_array_buffer_transfer(JSContext *ctx,
                 if (new_len > old_len)
                     memset(new_bs + old_len, 0, new_len - old_len);
                 new_abuf = (JSArrayBuffer *)JS_GetOpaque2(ctx, res, JS_CLASS_ARRAY_BUFFER);
-                js_free(ctx, new_abuf->data);
+                ctx->free(new_abuf->data);
                 new_abuf->data = new_bs;
                 new_abuf->byte_length = new_len;
             }
@@ -592,7 +592,7 @@ JSValue js_array_buffer_resize(JSContext *ctx, JSValueConst this_val,
         // 2 bytes big in A, and 1 byte big in B
         abuf->byte_length = len;
     } else {
-        data = (uint8_t *)js_realloc(ctx, abuf->data, max_int(len, 1));
+        data = (uint8_t *)ctx->realloc(abuf->data, max_int(len, 1));
         if (!data)
             return JS_EXCEPTION;
         if (len > abuf->byte_length)

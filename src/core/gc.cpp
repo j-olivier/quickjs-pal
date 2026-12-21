@@ -309,7 +309,7 @@ static void gc_free_cycles(JSRuntime *rt)
             /* keep the object because there are weak references to it */
             js_rc(p)->mark = 0;
         } else {
-            js_free_rt(rt, p);
+            rt->free(p);
         }
     }
 

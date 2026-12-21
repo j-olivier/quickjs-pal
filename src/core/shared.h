@@ -19,9 +19,6 @@ extern "C" {
 extern const uint16_t js_malloc_block_sizes[JS_MALLOC_BLOCK_SIZE_COUNT];
 
 /* core/runtime.c */
-void *js_malloc_array(JSContext *ctx, size_t nmemb, size_t elem_size);
-void *js_mallocz_array(JSContext *ctx, size_t nmemb, size_t elem_size);
-void *js_realloc_array(JSContext *ctx, void *ptr, size_t nmemb, size_t elem_size, size_t *pslack);
 no_inline int __js_expand_array_realloc(JSContext *ctx, void **parray,
                                                int elem_size, int *psize, int req_size, int min_size);
 no_inline int __js_expand_array_static_realloc(JSContext *ctx, void **parray,

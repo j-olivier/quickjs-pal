@@ -21,7 +21,7 @@ static JSAsyncFunctionState *async_func_init(JSContext *ctx,
     p = JS_VALUE_GET_OBJ(func_obj);
     b = p->u.func.function_bytecode;
     arg_buf_len = max_int(b->arg_count, argc);
-    s = (JSAsyncFunctionState *)js_malloc(ctx, sizeof(*s) + sizeof(JSValue) * (arg_buf_len + b->var_count + b->stack_size) + sizeof(JSVarRef *) * b->var_ref_count);
+    s = (JSAsyncFunctionState *)ctx->malloc(sizeof(*s) + sizeof(JSValue) * (arg_buf_len + b->var_count + b->stack_size) + sizeof(JSVarRef *) * b->var_ref_count);
     if (!s)
         return NULL;
     memset(s, 0, sizeof(*s));
@@ -118,7 +118,7 @@ static void __async_func_free(JSRuntime *rt, JSAsyncFunctionState *s)
     if (rt->gc_phase == JSGCPhaseEnum::JS_GC_PHASE_REMOVE_CYCLES && js_rc(s)->ref_count != 0) {
         list_add_tail(&s->header.link, &rt->gc_zero_ref_count_list);
     } else {
-        js_free_rt(rt, s);
+        rt->free(s);
     }
 }
 
@@ -154,7 +154,7 @@ static void js_generator_finalizer(JSRuntime *rt, JSValue obj)
 
     if (s) {
         free_generator_stack_rt(rt, s);
-        js_free_rt(rt, s);
+        rt->free(s);
     }
 }
 
@@ -265,7 +265,7 @@ static JSValue js_generator_function_call(JSContext *ctx, JSValueConst func_obj,
     JSValue obj, func_ret;
     JSGeneratorData *s;
 
-    s = (JSGeneratorData *)js_mallocz(ctx, sizeof(*s));
+    s = (JSGeneratorData *)ctx->mallocz(sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
     s->state = JSGeneratorStateEnum::JS_GENERATOR_STATE_SUSPENDED_START;
@@ -288,7 +288,7 @@ static JSValue js_generator_function_call(JSContext *ctx, JSValueConst func_obj,
     return obj;
  fail:
     free_generator_stack_rt(ctx->rt, s);
-    js_free(ctx, s);
+    ctx->free(s);
     return JS_EXCEPTION;
 }
 
@@ -465,11 +465,11 @@ static void js_async_generator_free(JSRuntime *rt,
         JS_FreeValueRT(rt, req->promise);
         JS_FreeValueRT(rt, req->resolving_funcs[0]);
         JS_FreeValueRT(rt, req->resolving_funcs[1]);
-        js_free_rt(rt, req);
+        rt->free(req);
     }
     if (s->func_state)
         async_func_free(rt, s->func_state);
-    js_free_rt(rt, s);
+    rt->free(s);
 }
 
 void js_async_generator_finalizer(JSRuntime *rt, JSValue obj)
@@ -579,7 +579,7 @@ static void js_async_generator_resolve_or_reject(JSContext *ctx,
     JS_FreeValue(ctx, next->promise);
     JS_FreeValue(ctx, next->resolving_funcs[0]);
     JS_FreeValue(ctx, next->resolving_funcs[1]);
-    js_free(ctx, next);
+    ctx->free(next);
 }
 
 static void js_async_generator_resolve(JSContext *ctx,
@@ -813,7 +813,7 @@ JSValue js_async_generator_next(JSContext *ctx, JSValueConst this_val,
         JS_FreeValue(ctx, resolving_funcs[1]);
         return promise;
     }
-    req = (JSAsyncGeneratorRequest *)js_mallocz(ctx, sizeof(*req));
+    req = (JSAsyncGeneratorRequest *)ctx->mallocz(sizeof(*req));
     if (!req)
         goto fail;
     req->completion_type = magic;
@@ -841,7 +841,7 @@ JSValue js_async_generator_function_call(JSContext *ctx, JSValueConst func_obj,
     JSValue obj, func_ret;
     JSAsyncGeneratorData *s;
 
-    s = (JSAsyncGeneratorData *)js_mallocz(ctx, sizeof(*s));
+    s = (JSAsyncGeneratorData *)ctx->mallocz(sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
     s->state = JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_SUSPENDED_START;

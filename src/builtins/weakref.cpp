@@ -22,7 +22,7 @@ static void js_weakref_finalizer(JSRuntime *rt, JSValue val)
         return;
     js_weakref_free(rt, wrd->target);
     list_del(&wrd->weakref_header.link);
-    js_free_rt(rt, wrd);
+    rt->free(wrd);
 }
 
 void weakref_delete_weakref(JSRuntime *rt, JSWeakRefHeader *wh)
@@ -49,7 +49,7 @@ static JSValue js_weakref_constructor(JSContext *ctx, JSValueConst new_target,
     obj = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_WEAK_REF);
     if (JS_IsException(obj))
         return JS_EXCEPTION;
-    JSWeakRefData *wrd = (JSWeakRefData *)js_mallocz(ctx, sizeof(*wrd));
+    JSWeakRefData *wrd = (JSWeakRefData *)ctx->mallocz(sizeof(*wrd));
     if (!wrd) {
         JS_FreeValue(ctx, obj);
         return JS_EXCEPTION;
@@ -105,12 +105,12 @@ static void js_finrec_finalizer(JSRuntime *rt, JSValue val)
             js_weakref_free(rt, fre->target);
             js_weakref_free(rt, fre->token);
             JS_FreeValueRT(rt, fre->held_val);
-            js_free_rt(rt, fre);
+            rt->free(fre);
         }
         JS_FreeValueRT(rt, frd->cb);
         JS_FreeContext(frd->realm);
         list_del(&frd->weakref_header.link);
-        js_free_rt(rt, frd);
+        rt->free(frd);
     }
 }
 
@@ -158,7 +158,7 @@ void finrec_delete_weakref(JSRuntime *rt, JSWeakRefHeader *wh)
             js_weakref_free(rt, fre->token);
             JS_FreeValueRT(rt, fre->held_val);
             list_del(&fre->link);
-            js_free_rt(rt, fre);
+            rt->free(fre);
         }
     }
 }
@@ -179,7 +179,7 @@ static JSValue js_finrec_constructor(JSContext *ctx, JSValueConst new_target,
     obj = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_FINALIZATION_REGISTRY);
     if (JS_IsException(obj))
         return JS_EXCEPTION;
-    frd = (JSFinalizationRegistryData *)js_mallocz(ctx, sizeof(*frd));
+    frd = (JSFinalizationRegistryData *)ctx->mallocz(sizeof(*frd));
     if (!frd) {
         JS_FreeValue(ctx, obj);
         return JS_EXCEPTION;
@@ -213,7 +213,7 @@ static JSValue js_finrec_register(JSContext *ctx, JSValueConst this_val,
         return JS_ThrowTypeError(ctx, "held value cannot be the target");
     if (!JS_IsUndefined(token) && !js_weakref_is_target(token))
         return JS_ThrowTypeError(ctx, "invalid unregister token");
-    fre = (JSFinRecEntry *)js_malloc(ctx, sizeof(*fre));
+    fre = (JSFinRecEntry *)ctx->malloc(sizeof(*fre));
     if (!fre)
         return JS_EXCEPTION;
     fre->target = js_weakref_new(ctx, target);
@@ -244,7 +244,7 @@ static JSValue js_finrec_unregister(JSContext *ctx, JSValueConst this_val, int a
             js_weakref_free(ctx->rt, fre->token);
             JS_FreeValue(ctx, fre->held_val);
             list_del(&fre->link);
-            js_free(ctx, fre);
+            ctx->free(fre);
             removed = TRUE;
         }
     }
