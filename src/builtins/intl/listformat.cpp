@@ -28,8 +28,8 @@ typedef struct {
     char *style;
 } JSListFormatData;
 
-static const char *lf_type_names[] = {"conjunction", "disjunction", "unit"};
-static const char *lf_style_names[] = {"long", "short", "narrow"};
+static const CString lf_type_names[] = {CSTR("conjunction"), CSTR("disjunction"), CSTR("unit")};
+static const CString lf_style_names[] = {CSTR("long"), CSTR("short"), CSTR("narrow")};
 
 static void js_listformat_finalizer(JSRuntime *rt, JSValue val)
 {
@@ -59,9 +59,9 @@ static JSValue js_listformat_constructor(JSContext *ctx,
     if (!s)
         return JS_EXCEPTION;
 
-    s->locale = js_strdup(ctx, "en-US");
-    s->type = js_strdup(ctx, "conjunction");
-    s->style = js_strdup(ctx, "long");
+    s->locale = ctx->Strdup(CSTR("en-US"));
+    s->type = ctx->Strdup(CSTR("conjunction"));
+    s->style = ctx->Strdup(CSTR("long"));
 
     {
         char *loc = js_intl_extract_locale(ctx, argc, argv);
@@ -77,7 +77,7 @@ static JSValue js_listformat_constructor(JSContext *ctx,
             goto fail;
         /* localeMatcher first (spec order) */
         {
-            int idx = js_intl_get_string_option(ctx, options, "localeMatcher",
+            int idx = js_intl_get_string_option(ctx, options, CSTR("localeMatcher"),
                                                  intl_localeMatcher_names,
                                                  countof(intl_localeMatcher_names),
                                                  INTL_LOCALEMATCHER_BESTFIT);
@@ -86,27 +86,27 @@ static JSValue js_listformat_constructor(JSContext *ctx,
         }
         /* type */
         {
-            int idx = js_intl_get_string_option(ctx, options, "type",
+            int idx = js_intl_get_string_option(ctx, options, CSTR("type"),
                                                  lf_type_names,
                                                  countof(lf_type_names),
                                                  LF_TYPE_CONJUNCTION);
             if (idx < 0)
                 goto fail_options;
             js_free(ctx, s->type);
-            s->type = js_strdup(ctx, lf_type_names[idx]);
+            s->type = ctx->Strdup(lf_type_names[idx]);
             if (!s->type)
                 goto fail_options;
         }
         /* style */
         {
-            int idx = js_intl_get_string_option(ctx, options, "style",
+            int idx = js_intl_get_string_option(ctx, options, CSTR("style"),
                                                  lf_style_names,
                                                  countof(lf_style_names),
                                                  LF_STYLE_LONG);
             if (idx < 0)
                 goto fail_options;
             js_free(ctx, s->style);
-            s->style = js_strdup(ctx, lf_style_names[idx]);
+            s->style = ctx->Strdup(lf_style_names[idx]);
             if (!s->style)
                 goto fail_options;
         }
@@ -532,7 +532,7 @@ int js_add_listformat(JSContext *ctx, JSValue intl_obj)
 
     if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
                                                 JS_INTL_CTOR_LISTFORMAT,
-                                                js_listformat_class_id, "ListFormat",
+                                                js_listformat_class_id, CSTR("ListFormat"),
                                                 (JSCFunction *)js_listformat_constructor, 0,
                                                 JS_CFUNC_constructor, 0,
                                                 js_listformat_static_funcs, countof(js_listformat_static_funcs),

@@ -11,17 +11,17 @@ const int ti_iso_month_days[] = {0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 
 
 /* List of built-in calendar identifiers per spec AvailableCalendars().
    Order matches the CalendarType enum. */
-const char *ti_calendar_names[] = {
-    "buddhist", "chinese", "coptic", "dangi", "ethioaa", "ethiopic",
-    "gregory", "hebrew", "indian", "islamic-civil", "islamic-tbla",
-    "islamic-umalqura", "iso8601", "japanese", "persian", "roc"
+const CString ti_calendar_names[] = {
+    CSTR("buddhist"), CSTR("chinese"), CSTR("coptic"), CSTR("dangi"), CSTR("ethioaa"), CSTR("ethiopic"),
+    CSTR("gregory"), CSTR("hebrew"), CSTR("indian"), CSTR("islamic-civil"), CSTR("islamic-tbla"),
+    CSTR("islamic-umalqura"), CSTR("iso8601"), CSTR("japanese"), CSTR("persian"), CSTR("roc")
 };
 
 CalendarType ti_calendar_string_to_enum(const char *str)
 {
     int i;
     for (i = 0; i < CAL_COUNT; i++) {
-        if (!strcmp(str, ti_calendar_names[i]))
+        if (ti_calendar_names[i].EqualsNul(str))
             return (CalendarType)i;
     }
     if (!strcmp(str, "ethiopic-amete-alem"))
@@ -31,11 +31,19 @@ CalendarType ti_calendar_string_to_enum(const char *str)
     return CAL_UNKNOWN;
 }
 
+/* the names are built from string literals, so .p is nul-terminated */
 const char *ti_calendar_enum_to_string(CalendarType cal)
 {
     if (cal >= 0 && cal < CAL_COUNT)
-        return ti_calendar_names[cal];
+        return ti_calendar_names[cal].p;
     return NULL;
+}
+
+CString ti_calendar_name(CalendarType cal)
+{
+    if (cal >= 0 && cal < CAL_COUNT)
+        return ti_calendar_names[cal];
+    return CString();
 }
 
 /* Compressed Chinese/Dangi calendar data (3 bytes per entry) */
@@ -2392,16 +2400,17 @@ int ti_calendar_monthday_iso_reference_date(CalendarType cal, int month, int has
     return -1;
 }
 
-static const char *era_strings[] = {
-    NULL, "ce", "bce", "be", "am", "aa", "shaka", "ap", "ah", "bh",
-    "roc", "broc", "meiji", "taisho", "showa", "heisei", "reiwa"
+static const CString era_strings[] = {
+    CString(), CSTR("ce"), CSTR("bce"), CSTR("be"), CSTR("am"), CSTR("aa"), CSTR("shaka"),
+    CSTR("ap"), CSTR("ah"), CSTR("bh"), CSTR("roc"), CSTR("broc"), CSTR("meiji"),
+    CSTR("taisho"), CSTR("showa"), CSTR("heisei"), CSTR("reiwa")
 };
 
 TIEra ti_string_to_era(const char *era)
 {
     int i;
     for (i = TI_ERA_CE; i <= TI_ERA_REIWA; i++) {
-        if (!strcmp(era, era_strings[i]))
+        if (era_strings[i].EqualsNul(era))
             return (TIEra)i;
     }
     if (!strcmp(era, "ad"))
@@ -2411,11 +2420,19 @@ TIEra ti_string_to_era(const char *era)
     return TI_ERA_UNKNOWN;
 }
 
+/* the era names are built from string literals, so .p is nul-terminated */
 const char *ti_era_to_string(TIEra era)
 {
     if (era >= TI_ERA_CE && era <= TI_ERA_REIWA)
-        return era_strings[era];
+        return era_strings[era].p;
     return NULL;
+}
+
+CString ti_era_name(TIEra era)
+{
+    if (era >= TI_ERA_CE && era <= TI_ERA_REIWA)
+        return era_strings[era];
+    return CString();
 }
 int ti_calendar_validate_month_code(CalendarType cal, int month_from_code, int has_l)
 {

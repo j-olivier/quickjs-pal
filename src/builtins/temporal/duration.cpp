@@ -534,10 +534,10 @@ int js_parse_duration_string(JSContext *ctx, const char *str, JSDurationData *ou
 
 /* Convert an arbitrary value to a JSDurationData */
 /* Read a single duration property. Returns 1 if found, 0 if undefined, -1 on error. */
-static int read_duration_property(JSContext *ctx, JSValueConst obj, const char *name,
+static int read_duration_property(JSContext *ctx, JSValueConst obj, CString name,
                                    int use_128, int64_t *out_i64, js_int128_t *out_i128)
 {
-    JSValue v = ctx->GetPropertyStr(obj, CString::FromNul(name, CSTRING_MAX_LEN));
+    JSValue v = ctx->GetPropertyStr(obj, name);
     if (JS_IsUndefined(v))
         return 0;
     if (use_128) {
@@ -570,34 +570,34 @@ int js_to_temporal_duration(JSContext *ctx, JSValueConst item, JSDurationData *o
             return 0;
         }
         /* Read duration-like properties in alphabetical order per spec */
-        ret = read_duration_property(ctx, item, "days", 0, &out->days, NULL);
+        ret = read_duration_property(ctx, item, CSTR("days"), 0, &out->days, NULL);
         if (ret < 0) return -1;
         has_any |= ret;
-        ret = read_duration_property(ctx, item, "hours", 0, &out->hours, NULL);
+        ret = read_duration_property(ctx, item, CSTR("hours"), 0, &out->hours, NULL);
         if (ret < 0) return -1;
         has_any |= ret;
-        ret = read_duration_property(ctx, item, "microseconds", 1, NULL, &tmp_microseconds);
+        ret = read_duration_property(ctx, item, CSTR("microseconds"), 1, NULL, &tmp_microseconds);
         if (ret < 0) return -1;
         has_any |= ret;
-        ret = read_duration_property(ctx, item, "milliseconds", 0, &out->milliseconds, NULL);
+        ret = read_duration_property(ctx, item, CSTR("milliseconds"), 0, &out->milliseconds, NULL);
         if (ret < 0) return -1;
         has_any |= ret;
-        ret = read_duration_property(ctx, item, "minutes", 0, &out->minutes, NULL);
+        ret = read_duration_property(ctx, item, CSTR("minutes"), 0, &out->minutes, NULL);
         if (ret < 0) return -1;
         has_any |= ret;
-        ret = read_duration_property(ctx, item, "months", 0, &out->months, NULL);
+        ret = read_duration_property(ctx, item, CSTR("months"), 0, &out->months, NULL);
         if (ret < 0) return -1;
         has_any |= ret;
-        ret = read_duration_property(ctx, item, "nanoseconds", 1, NULL, &tmp_nanoseconds);
+        ret = read_duration_property(ctx, item, CSTR("nanoseconds"), 1, NULL, &tmp_nanoseconds);
         if (ret < 0) return -1;
         has_any |= ret;
-        ret = read_duration_property(ctx, item, "seconds", 0, &out->seconds, NULL);
+        ret = read_duration_property(ctx, item, CSTR("seconds"), 0, &out->seconds, NULL);
         if (ret < 0) return -1;
         has_any |= ret;
-        ret = read_duration_property(ctx, item, "weeks", 0, &out->weeks, NULL);
+        ret = read_duration_property(ctx, item, CSTR("weeks"), 0, &out->weeks, NULL);
         if (ret < 0) return -1;
         has_any |= ret;
-        ret = read_duration_property(ctx, item, "years", 0, &out->years, NULL);
+        ret = read_duration_property(ctx, item, CSTR("years"), 0, &out->years, NULL);
         if (ret < 0) return -1;
         has_any |= ret;
         out->microseconds.int128_value = tmp_microseconds;
@@ -823,34 +823,34 @@ static JSValue js_duration_with(JSContext *ctx, JSValueConst this_val,
     {
         int ret;
         /* Read in alphabetical order per spec */
-        ret = read_duration_property(ctx, val, "days", 0, &d.days, NULL);
+        ret = read_duration_property(ctx, val, CSTR("days"), 0, &d.days, NULL);
         if (ret < 0) return JS_EXCEPTION;
         has_any |= ret;
-        ret = read_duration_property(ctx, val, "hours", 0, &d.hours, NULL);
+        ret = read_duration_property(ctx, val, CSTR("hours"), 0, &d.hours, NULL);
         if (ret < 0) return JS_EXCEPTION;
         has_any |= ret;
-        ret = read_duration_property(ctx, val, "microseconds", 1, NULL, &tmp_microseconds);
+        ret = read_duration_property(ctx, val, CSTR("microseconds"), 1, NULL, &tmp_microseconds);
         if (ret < 0) return JS_EXCEPTION;
         has_any |= ret;
-        ret = read_duration_property(ctx, val, "milliseconds", 0, &d.milliseconds, NULL);
+        ret = read_duration_property(ctx, val, CSTR("milliseconds"), 0, &d.milliseconds, NULL);
         if (ret < 0) return JS_EXCEPTION;
         has_any |= ret;
-        ret = read_duration_property(ctx, val, "minutes", 0, &d.minutes, NULL);
+        ret = read_duration_property(ctx, val, CSTR("minutes"), 0, &d.minutes, NULL);
         if (ret < 0) return JS_EXCEPTION;
         has_any |= ret;
-        ret = read_duration_property(ctx, val, "months", 0, &d.months, NULL);
+        ret = read_duration_property(ctx, val, CSTR("months"), 0, &d.months, NULL);
         if (ret < 0) return JS_EXCEPTION;
         has_any |= ret;
-        ret = read_duration_property(ctx, val, "nanoseconds", 1, NULL, &tmp_nanoseconds);
+        ret = read_duration_property(ctx, val, CSTR("nanoseconds"), 1, NULL, &tmp_nanoseconds);
         if (ret < 0) return JS_EXCEPTION;
         has_any |= ret;
-        ret = read_duration_property(ctx, val, "seconds", 0, &d.seconds, NULL);
+        ret = read_duration_property(ctx, val, CSTR("seconds"), 0, &d.seconds, NULL);
         if (ret < 0) return JS_EXCEPTION;
         has_any |= ret;
-        ret = read_duration_property(ctx, val, "weeks", 0, &d.weeks, NULL);
+        ret = read_duration_property(ctx, val, CSTR("weeks"), 0, &d.weeks, NULL);
         if (ret < 0) return JS_EXCEPTION;
         has_any |= ret;
-        ret = read_duration_property(ctx, val, "years", 0, &d.years, NULL);
+        ret = read_duration_property(ctx, val, CSTR("years"), 0, &d.years, NULL);
         if (ret < 0) return JS_EXCEPTION;
         has_any |= ret;
     }
@@ -1778,7 +1778,7 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
             }
         }
 
-        if (ti_parse_unit_option(ctx, options, "unit", &unit_enum, 0, (TIUnit)0) < 0) {
+        if (ti_parse_unit_option(ctx, options, CSTR("unit"), &unit_enum, 0, (TIUnit)0) < 0) {
             ctx->FreeValue(options);
             goto fail;
         }
@@ -2250,7 +2250,7 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
     /* Read smallestUnit */
     if (!JS_IsUndefined(options)) {
         TIUnit unit;
-        if (ti_parse_unit_option(ctx, options, "smallestUnit", &unit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
+        if (ti_parse_unit_option(ctx, options, CSTR("smallestUnit"), &unit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
             ctx->FreeValue(options);
             return JS_EXCEPTION;
         }
@@ -2584,7 +2584,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
 
     {
         int has_smallest_unit = 0, has_largest_unit = 0;
-        if (ti_parse_unit_option(ctx, options, "largestUnit", &largestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED | TI_UNIT_OPT_ALLOW_AUTO, TI_UNIT_INVALID) < 0) {
+        if (ti_parse_unit_option(ctx, options, CSTR("largestUnit"), &largestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED | TI_UNIT_OPT_ALLOW_AUTO, TI_UNIT_INVALID) < 0) {
             ctx->FreeValue(options);
             ctx->FreeValue(relativeTo_val);
             return JS_EXCEPTION;
@@ -2674,7 +2674,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
             return JS_EXCEPTION;
         }
 
-        if (ti_parse_unit_option(ctx, options, "smallestUnit", &unit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
+        if (ti_parse_unit_option(ctx, options, CSTR("smallestUnit"), &unit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
             ctx->FreeValue(options);
             ctx->FreeValue(relativeTo_val);
             return JS_EXCEPTION;

@@ -188,7 +188,7 @@ static JSValue js_plaindate_get_calendarId(JSContext *ctx, JSValueConst this_val
     JSPlainDateData *s = (JSPlainDateData*)ctx->GetOpaque2(this_val, js_plaindate_class_id);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewString(CString::FromNul(ti_calendar_enum_to_string(s->calendar), CSTRING_MAX_LEN));
+    return ctx->NewString(ti_calendar_name(s->calendar));
 }
 
 static JSValue js_plaindate_get_era(JSContext *ctx, JSValueConst this_val)
@@ -202,7 +202,7 @@ static JSValue js_plaindate_get_era(JSContext *ctx, JSValueConst this_val)
     pd_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
     ti_calendar_era_and_era_year(s->calendar, s->year, s->month, s->day, cal_y, &era, &era_year);
     if (era != TI_ERA_UNKNOWN)
-        return ctx->NewString(CString::FromNul(ti_era_to_string(era), CSTRING_MAX_LEN));
+        return ctx->NewString(ti_era_name(era));
     return JS_UNDEFINED;
 }
 
@@ -766,7 +766,7 @@ static JSValue js_plaindate_difference(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     }
     if (argc >= 2 && !JS_IsUndefined(argv[1])) {
-        if (ti_parse_unit_option(ctx, argv[1], "largestUnit", &largestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED | TI_UNIT_OPT_ALLOW_AUTO, TI_UNIT_INVALID) < 0) {
+        if (ti_parse_unit_option(ctx, argv[1], CSTR("largestUnit"), &largestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED | TI_UNIT_OPT_ALLOW_AUTO, TI_UNIT_INVALID) < 0) {
             ctx->FreeValue(other_val);
             return JS_EXCEPTION;
         }
@@ -778,7 +778,7 @@ static JSValue js_plaindate_difference(JSContext *ctx, JSValueConst this_val,
             ctx->FreeValue(other_val);
             return JS_EXCEPTION;
         }
-        if (ti_parse_unit_option(ctx, argv[1], "smallestUnit", &smallestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
+        if (ti_parse_unit_option(ctx, argv[1], CSTR("smallestUnit"), &smallestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
             ctx->FreeValue(other_val);
             return JS_EXCEPTION;
         }

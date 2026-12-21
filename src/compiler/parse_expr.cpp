@@ -1220,8 +1220,8 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
     if (!fd->strip_source) {
         ctx->Free(ctor_fd->source);
         ctor_fd->source_len = s->buf_ptr - class_start_ptr;
-        ctor_fd->source = ctx->Strndup((const char *)class_start_ptr,
-                                     ctor_fd->source_len);
+        ctor_fd->source = ctx->Strdup(CString((const char *)class_start_ptr,
+                                                   ctor_fd->source_len));
         if (!ctor_fd->source)
             goto fail;
     }

@@ -42,7 +42,7 @@ static char *now_get_canonical_timezone(JSContext *ctx, JSValueConst val)
     if (JS_IsUndefined(val)) {
         char tz[TI_TIMEZONE_BUF_SIZE];
         ti_get_default_timezone(tz, sizeof(tz));
-        return js_strdup(ctx, tz);
+        return ctx->Strdup(CString::FromNul(tz, CSTRING_MAX_LEN));
     }
 
     if (!JS_IsString(val)) {
@@ -68,7 +68,7 @@ static char *now_get_canonical_timezone(JSContext *ctx, JSValueConst val)
     }
 
     ctx->FreeCString(str);
-    return js_strdup(ctx, buf);
+    return ctx->Strdup(CString::FromNul(buf, CSTRING_MAX_LEN));
 }
 
 /* Temporal.Now.plainDateISO(timeZone) */

@@ -31,10 +31,10 @@ static void js_displaynames_finalizer(JSRuntime *rt, JSValue val)
     }
 }
 
-static const char *dn_style_names[] = {"narrow", "short", "long"};
-static const char *dn_type_names[] = {"language", "region", "script", "currency", "calendar", "dateTimeField"};
-static const char *dn_fallback_names[] = {"code", "none"};
-static const char *dn_languageDisplay_names[] = {"dialect", "standard"};
+static const CString dn_style_names[] = {CSTR("narrow"), CSTR("short"), CSTR("long")};
+static const CString dn_type_names[] = {CSTR("language"), CSTR("region"), CSTR("script"), CSTR("currency"), CSTR("calendar"), CSTR("dateTimeField")};
+static const CString dn_fallback_names[] = {CSTR("code"), CSTR("none")};
+static const CString dn_languageDisplay_names[] = {CSTR("dialect"), CSTR("standard")};
 
 static JSClassDef js_displaynames_class = {
     "DisplayNames",
@@ -53,11 +53,11 @@ static JSValue js_displaynames_constructor(JSContext *ctx,
     if (!s)
         return JS_EXCEPTION;
 
-    s->locale = js_strdup(ctx, "en-US");
-    s->style = js_strdup(ctx, "long");
+    s->locale = ctx->Strdup(CSTR("en-US"));
+    s->style = ctx->Strdup(CSTR("long"));
     s->type = NULL;
-    s->fallback = js_strdup(ctx, "code");
-    s->languageDisplay = js_strdup(ctx, "dialect");
+    s->fallback = ctx->Strdup(CSTR("code"));
+    s->languageDisplay = ctx->Strdup(CSTR("dialect"));
 
     /* Step 2: Create object first (before any option processing) */
     obj = ctx->CreateFromConstructor(new_target, js_displaynames_class_id);
@@ -79,7 +79,7 @@ static JSValue js_displaynames_constructor(JSContext *ctx,
 
     /* localeMatcher first (spec order via ResolveOptions) */
     {
-        int idx = js_intl_get_string_option(ctx, options, "localeMatcher",
+        int idx = js_intl_get_string_option(ctx, options, CSTR("localeMatcher"),
                                              intl_localeMatcher_names,
                                              countof(intl_localeMatcher_names),
                                              INTL_LOCALEMATCHER_BESTFIT);
@@ -88,14 +88,14 @@ static JSValue js_displaynames_constructor(JSContext *ctx,
     }
     /* style */
     {
-        int idx = js_intl_get_string_option(ctx, options, "style",
+        int idx = js_intl_get_string_option(ctx, options, CSTR("style"),
                                              dn_style_names,
                                              countof(dn_style_names),
                                              2 /* "long" */);
         if (idx < 0)
             goto fail_options;
         js_free(ctx, s->style);
-        s->style = js_strdup(ctx, dn_style_names[idx]);
+        s->style = ctx->Strdup(dn_style_names[idx]);
         if (!s->style)
             goto fail_options;
     }
@@ -117,7 +117,7 @@ static JSValue js_displaynames_constructor(JSContext *ctx,
         if (!str)
             goto fail_options;
         for (i = 0; i < countof(dn_type_names); i++) {
-            if (!strcmp(str, dn_type_names[i])) {
+            if (dn_type_names[i].EqualsNul(str)) {
                 found = 1;
                 break;
             }
@@ -128,34 +128,34 @@ static JSValue js_displaynames_constructor(JSContext *ctx,
             goto fail_options;
         }
         js_free(ctx, s->type);
-        s->type = js_strdup(ctx, str);
+        s->type = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
         ctx->FreeCString(str);
         if (!s->type)
             goto fail_options;
     }
     /* fallback */
     {
-        int idx = js_intl_get_string_option(ctx, options, "fallback",
+        int idx = js_intl_get_string_option(ctx, options, CSTR("fallback"),
                                              dn_fallback_names,
                                              countof(dn_fallback_names),
                                              0 /* "code" */);
         if (idx < 0)
             goto fail_options;
         js_free(ctx, s->fallback);
-        s->fallback = js_strdup(ctx, dn_fallback_names[idx]);
+        s->fallback = ctx->Strdup(dn_fallback_names[idx]);
         if (!s->fallback)
             goto fail_options;
     }
     /* languageDisplay */
     {
-        int idx = js_intl_get_string_option(ctx, options, "languageDisplay",
+        int idx = js_intl_get_string_option(ctx, options, CSTR("languageDisplay"),
                                              dn_languageDisplay_names,
                                              countof(dn_languageDisplay_names),
                                              0 /* "dialect" */);
         if (idx < 0)
             goto fail_options;
         js_free(ctx, s->languageDisplay);
-        s->languageDisplay = js_strdup(ctx, dn_languageDisplay_names[idx]);
+        s->languageDisplay = ctx->Strdup(dn_languageDisplay_names[idx]);
         if (!s->languageDisplay)
             goto fail_options;
     }
@@ -248,13 +248,13 @@ static int is_valid_calendar(const char *str)
 
 static int is_valid_datetimefield(const char *str)
 {
-    static const char *valid[] = {
-        "era", "year", "quarter", "month", "weekOfYear", "weekday",
-        "day", "dayPeriod", "hour", "minute", "second", "timeZoneName"
+    static const CString valid[] = {
+        CSTR("era"), CSTR("year"), CSTR("quarter"), CSTR("month"), CSTR("weekOfYear"), CSTR("weekday"),
+        CSTR("day"), CSTR("dayPeriod"), CSTR("hour"), CSTR("minute"), CSTR("second"), CSTR("timeZoneName")
     };
     size_t i;
     for (i = 0; i < countof(valid); i++) {
-        if (!strcmp(str, valid[i]))
+        if (valid[i].EqualsNul(str))
             return 1;
     }
     return 0;
@@ -429,7 +429,7 @@ int js_add_displaynames(JSContext *ctx, JSValue intl_obj)
 
     if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
                                                 -1,
-                                                js_displaynames_class_id, "DisplayNames",
+                                                js_displaynames_class_id, CSTR("DisplayNames"),
                                                 (JSCFunction *)js_displaynames_constructor, 2,
                                                 JS_CFUNC_constructor, 0,
                                                 js_displaynames_static_funcs, countof(js_displaynames_static_funcs),

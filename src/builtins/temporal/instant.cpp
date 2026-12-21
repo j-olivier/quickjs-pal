@@ -991,7 +991,7 @@ static JSValue js_instant_round(JSContext *ctx, JSValueConst this_val,
         /* smallestUnit */
         {
             TIUnit smallestUnit;
-            if (ti_parse_unit_option(ctx, options, "smallestUnit", &smallestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
+            if (ti_parse_unit_option(ctx, options, CSTR("smallestUnit"), &smallestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
                 ctx->FreeValue(options);
                 return JS_EXCEPTION;
             }
@@ -1399,13 +1399,13 @@ static JSValue js_instant_difference(JSContext *ctx, JSValueConst this_val,
         }
         options = ctx->DupValue(argv[1]);
 
-        if (ti_parse_unit_option(ctx, options, "largestUnit", &largestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0)
+        if (ti_parse_unit_option(ctx, options, CSTR("largestUnit"), &largestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0)
             goto fail;
         if (ti_get_rounding_increment_option(ctx, options, &increment) < 0)
             goto fail;
         if (ti_get_rounding_mode_option_default(ctx, options, &mode, ROUND_TRUNC) < 0)
             goto fail;
-        if (ti_parse_unit_option(ctx, options, "smallestUnit", &smallestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0)
+        if (ti_parse_unit_option(ctx, options, CSTR("smallestUnit"), &smallestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0)
             goto fail;
 
         ctx->FreeValue(options);
@@ -1607,7 +1607,7 @@ static JSValue js_instant_toString(JSContext *ctx, JSValueConst this_val,
         /* smallestUnit */
         {
             TIUnit su = TI_UNIT_INVALID;
-            if (ti_parse_unit_option(ctx, options, "smallestUnit", &su, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
+            if (ti_parse_unit_option(ctx, options, CSTR("smallestUnit"), &su, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
                 ctx->FreeValue(options);
                 return JS_EXCEPTION;
             }

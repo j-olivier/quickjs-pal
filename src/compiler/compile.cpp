@@ -927,7 +927,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
                 /* the end of the function source code is after the last
                    token of the function source stored into s->last_ptr */
                 fd->source_len = s->last_ptr - ptr;
-                fd->source = ctx->Strndup((const char *)ptr, fd->source_len);
+                fd->source = ctx->Strdup(CString((const char *)ptr, fd->source_len));
                 if (!fd->source)
                     goto fail;
             }
@@ -965,7 +965,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
     if (!fd->strip_source) {
         /* save the function source code */
         fd->source_len = s->buf_ptr - ptr;
-        fd->source = ctx->Strndup((const char *)ptr, fd->source_len);
+        fd->source = ctx->Strdup(CString((const char *)ptr, fd->source_len));
         if (!fd->source)
             goto fail;
     }

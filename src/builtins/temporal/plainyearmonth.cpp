@@ -173,7 +173,7 @@ static JSValue js_plainyearmonth_get_calendarId(JSContext *ctx, JSValueConst thi
     JSPlainYearMonthData *s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewString(CString::FromNul(ti_calendar_enum_to_string(s->calendar), CSTRING_MAX_LEN));
+    return ctx->NewString(ti_calendar_name(s->calendar));
 }
 
 static JSValue js_plainyearmonth_get_daysInMonth(JSContext *ctx, JSValueConst this_val)
@@ -267,7 +267,7 @@ static JSValue js_plainyearmonth_get_era(JSContext *ctx, JSValueConst this_val)
     ti_calendar_era_and_era_year(s->calendar, s->iso_year, s->iso_month, s->iso_day,
                                   cal_y, &era, &dummy_era_year);
     if (era != TI_ERA_UNKNOWN)
-        return ctx->NewString(CString::FromNul(ti_era_to_string(era), CSTRING_MAX_LEN));
+        return ctx->NewString(ti_era_name(era));
     return JS_UNDEFINED;
 }
 
@@ -710,13 +710,13 @@ static JSValue js_plainyearmonth_difference(JSContext *ctx, JSValueConst this_va
     if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
         return JS_EXCEPTION;
     if (argc >= 2 && !JS_IsUndefined(argv[1])) {
-        if (ti_parse_unit_option(ctx, argv[1], "largestUnit", &largestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED | TI_UNIT_OPT_ALLOW_AUTO, TI_UNIT_INVALID) < 0)
+        if (ti_parse_unit_option(ctx, argv[1], CSTR("largestUnit"), &largestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED | TI_UNIT_OPT_ALLOW_AUTO, TI_UNIT_INVALID) < 0)
             return JS_EXCEPTION;
         if (ti_get_rounding_increment_option(ctx, argv[1], &roundingIncrement) < 0)
             return JS_EXCEPTION;
         if (ti_get_rounding_mode_option_default(ctx, argv[1], &roundingMode, ROUND_TRUNC) < 0)
             return JS_EXCEPTION;
-        if (ti_parse_unit_option(ctx, argv[1], "smallestUnit", &smallestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0)
+        if (ti_parse_unit_option(ctx, argv[1], CSTR("smallestUnit"), &smallestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0)
             return JS_EXCEPTION;
         /* Validate unit restrictions */
         if (largestUnit != TI_UNIT_INVALID && largestUnit != TI_UNIT_AUTO &&

@@ -73,34 +73,34 @@ static JSClassDef js_durationformat_class = {
 #define dn_is_alpha(c) (((c) >= 'a' && (c) <= 'z') || ((c) >= 'A' && (c) <= 'Z'))
 #define dn_is_digit(c) ((c) >= '0' && (c) <= '9')
 
-static const char *df_top_style_names[] = {"long", "short", "narrow", "digital"};
-static const char *df_style_names[] = {"long", "short", "narrow", "digital", "numeric", "2-digit", "fractional"};
-static const char *df_display_names[] = {"auto", "always"};
+static const CString df_top_style_names[] = {CSTR("long"), CSTR("short"), CSTR("narrow"), CSTR("digital")};
+static const CString df_style_names[] = {CSTR("long"), CSTR("short"), CSTR("narrow"), CSTR("digital"), CSTR("numeric"), CSTR("2-digit"), CSTR("fractional")};
+static const CString df_display_names[] = {CSTR("auto"), CSTR("always")};
 
 typedef struct {
-    const char *unit;
-    const char *displaySlot;
-    const char **styles;
+    CString unit;
+    CString displaySlot;
+    const CString *styles;
     int num_styles;
     int digitalBase;
     int unit_idx;
 } UnitDef;
 
-static const char *df_ysmwd_styles[] = {"long", "short", "narrow"};
-static const char *df_hms_styles[] = {"long", "short", "narrow", "numeric", "2-digit"};
-static const char *df_mms_styles[] = {"long", "short", "narrow", "numeric"};
+static const CString df_ysmwd_styles[] = {CSTR("long"), CSTR("short"), CSTR("narrow")};
+static const CString df_hms_styles[] = {CSTR("long"), CSTR("short"), CSTR("narrow"), CSTR("numeric"), CSTR("2-digit")};
+static const CString df_mms_styles[] = {CSTR("long"), CSTR("short"), CSTR("narrow"), CSTR("numeric")};
 
 static const UnitDef df_units[] = {
-    {"years", "yearsDisplay", df_ysmwd_styles, 3, DF_STYLE_SHORT, DF_UNIT_YEARS},
-    {"months", "monthsDisplay", df_ysmwd_styles, 3, DF_STYLE_SHORT, DF_UNIT_MONTHS},
-    {"weeks", "weeksDisplay", df_ysmwd_styles, 3, DF_STYLE_SHORT, DF_UNIT_WEEKS},
-    {"days", "daysDisplay", df_ysmwd_styles, 3, DF_STYLE_SHORT, DF_UNIT_DAYS},
-    {"hours", "hoursDisplay", df_hms_styles, 5, DF_STYLE_NUMERIC, DF_UNIT_HOURS},
-    {"minutes", "minutesDisplay", df_hms_styles, 5, DF_STYLE_NUMERIC, DF_UNIT_MINUTES},
-    {"seconds", "secondsDisplay", df_hms_styles, 5, DF_STYLE_NUMERIC, DF_UNIT_SECONDS},
-    {"milliseconds", "millisecondsDisplay", df_mms_styles, 4, DF_STYLE_NUMERIC, DF_UNIT_MILLISECONDS},
-    {"microseconds", "microsecondsDisplay", df_mms_styles, 4, DF_STYLE_NUMERIC, DF_UNIT_MICROSECONDS},
-    {"nanoseconds", "nanosecondsDisplay", df_mms_styles, 4, DF_STYLE_NUMERIC, DF_UNIT_NANOSECONDS},
+    {CSTR("years"), CSTR("yearsDisplay"), df_ysmwd_styles, 3, DF_STYLE_SHORT, DF_UNIT_YEARS},
+    {CSTR("months"), CSTR("monthsDisplay"), df_ysmwd_styles, 3, DF_STYLE_SHORT, DF_UNIT_MONTHS},
+    {CSTR("weeks"), CSTR("weeksDisplay"), df_ysmwd_styles, 3, DF_STYLE_SHORT, DF_UNIT_WEEKS},
+    {CSTR("days"), CSTR("daysDisplay"), df_ysmwd_styles, 3, DF_STYLE_SHORT, DF_UNIT_DAYS},
+    {CSTR("hours"), CSTR("hoursDisplay"), df_hms_styles, 5, DF_STYLE_NUMERIC, DF_UNIT_HOURS},
+    {CSTR("minutes"), CSTR("minutesDisplay"), df_hms_styles, 5, DF_STYLE_NUMERIC, DF_UNIT_MINUTES},
+    {CSTR("seconds"), CSTR("secondsDisplay"), df_hms_styles, 5, DF_STYLE_NUMERIC, DF_UNIT_SECONDS},
+    {CSTR("milliseconds"), CSTR("millisecondsDisplay"), df_mms_styles, 4, DF_STYLE_NUMERIC, DF_UNIT_MILLISECONDS},
+    {CSTR("microseconds"), CSTR("microsecondsDisplay"), df_mms_styles, 4, DF_STYLE_NUMERIC, DF_UNIT_MICROSECONDS},
+    {CSTR("nanoseconds"), CSTR("nanosecondsDisplay"), df_mms_styles, 4, DF_STYLE_NUMERIC, DF_UNIT_NANOSECONDS},
 };
 
 /* Note: this function checks the Unicode Locale Identifier type nonterminal
@@ -131,7 +131,7 @@ static int df_style_string_to_enum(const char *str)
 {
     int i;
     for (i = 0; i < DF_STYLE_COUNT; i++) {
-        if (!strcmp(str, df_style_names[i]))
+        if (df_style_names[i].EqualsNul(str))
             return i;
     }
     return -1;
@@ -149,7 +149,7 @@ static int read_duration_unit(JSContext *ctx, JSValueConst options, const UnitDe
                                int two_digit_hours,
                                JSDurationFormatData *s)
 {
-    JSValue val = ctx->GetPropertyStr(options, CString::FromNul(def->unit, CSTRING_MAX_LEN));
+    JSValue val = ctx->GetPropertyStr(options, def->unit);
     const char *style_cstr = NULL;
     const char *display_cstr = NULL;
     int style_enum = -1;
@@ -166,13 +166,13 @@ static int read_duration_unit(JSContext *ctx, JSValueConst options, const UnitDe
         if (!style_cstr)
             goto done;
         for (i = 0; i < def->num_styles; i++) {
-            if (!strcmp(style_cstr, def->styles[i])) {
+            if (def->styles[i].EqualsNul(style_cstr)) {
                 found = 1;
                 break;
             }
         }
         if (!found) {
-            ctx->ThrowRangeError("invalid %s", def->unit);
+            ctx->ThrowRangeError("invalid %.*s", (int)def->unit.len, def->unit.p);
             goto done;
         }
         style_enum = df_style_string_to_enum(style_cstr);
@@ -201,7 +201,7 @@ static int read_duration_unit(JSContext *ctx, JSValueConst options, const UnitDe
     }
     /* Step 5: GetOption(options, unitDisplay, "string", ["auto", "always"], displayDefault) */
     {
-        JSValue dval = ctx->GetPropertyStr(options, CString::FromNul(def->displaySlot, CSTRING_MAX_LEN));
+        JSValue dval = ctx->GetPropertyStr(options, def->displaySlot);
         if (JS_IsException(dval))
             goto done;
         if (!JS_IsUndefined(dval)) {
@@ -211,7 +211,7 @@ static int read_duration_unit(JSContext *ctx, JSValueConst options, const UnitDe
                 goto done;
             display_enum = df_display_string_to_enum(display_cstr);
             if (display_enum < 0) {
-                ctx->ThrowRangeError("invalid %s", def->displaySlot);
+                ctx->ThrowRangeError("invalid %.*s", (int)def->displaySlot.len, def->displaySlot.p);
                 goto done;
             }
         }
@@ -220,16 +220,16 @@ static int read_duration_unit(JSContext *ctx, JSValueConst options, const UnitDe
         display_enum = display_default;
     /* Step 6: ValidateDurationUnitStyle */
     if (display_enum == DF_DISPLAY_ALWAYS && style_enum == DF_STYLE_FRACTIONAL) {
-        ctx->ThrowRangeError("invalid %s", def->displaySlot);
+        ctx->ThrowRangeError("invalid %.*s", (int)def->displaySlot.len, def->displaySlot.p);
         goto done;
     }
     if (prevStyle >= 0 && prevStyle == DF_STYLE_FRACTIONAL && style_enum != DF_STYLE_FRACTIONAL) {
-        ctx->ThrowRangeError("style conflict for %s", def->unit);
+        ctx->ThrowRangeError("style conflict for %.*s", (int)def->unit.len, def->unit.p);
         goto done;
     }
     if (prevStyle >= 0 && (prevStyle == DF_STYLE_NUMERIC || prevStyle == DF_STYLE_2DIGIT)) {
         if (style_enum != DF_STYLE_FRACTIONAL && style_enum != DF_STYLE_NUMERIC && style_enum != DF_STYLE_2DIGIT) {
-            ctx->ThrowRangeError("style conflict for %s", def->unit);
+            ctx->ThrowRangeError("style conflict for %.*s", (int)def->unit.len, def->unit.p);
             goto done;
         }
     }
@@ -262,7 +262,7 @@ static JSValue js_durationformat_constructor(JSContext *ctx,
     if (!s)
         return JS_EXCEPTION;
 
-    s->locale = js_strdup(ctx, "en-US");
+    s->locale = ctx->Strdup(CSTR("en-US"));
     s->numberingSystem = NS_LATN;
     s->style = DF_STYLE_SHORT;
 
@@ -302,7 +302,7 @@ static JSValue js_durationformat_constructor(JSContext *ctx,
 
     /* localeMatcher */
     {
-        int idx = js_intl_get_string_option(ctx, options, "localeMatcher",
+        int idx = js_intl_get_string_option(ctx, options, CSTR("localeMatcher"),
                                              intl_localeMatcher_names,
                                              countof(intl_localeMatcher_names),
                                              INTL_LOCALEMATCHER_BESTFIT);
@@ -337,7 +337,7 @@ static JSValue js_durationformat_constructor(JSContext *ctx,
     }
     /* style */
     {
-        int idx = js_intl_get_string_option(ctx, options, "style",
+        int idx = js_intl_get_string_option(ctx, options, CSTR("style"),
                                              df_top_style_names,
                                              countof(df_top_style_names),
                                              1 /* "short" */);
@@ -359,7 +359,7 @@ static JSValue js_durationformat_constructor(JSContext *ctx,
     /* fractionalDigits */
     {
         int val;
-        int ret = js_intl_get_number_option(ctx, options, "fractionalDigits",
+        int ret = js_intl_get_number_option(ctx, options, CSTR("fractionalDigits"),
                                              &val, 0, 9);
         if (ret < 0)
             goto fail_options;
@@ -402,7 +402,7 @@ static JSValue js_durationformat_constructor(JSContext *ctx,
                 return JS_EXCEPTION;
             }
             js_free(ctx, s->locale);
-            s->locale = js_strdup(ctx, (char *)db.buf);
+            s->locale = ctx->Strdup(CString::FromNul((char *)db.buf, CSTRING_MAX_LEN));
             dbuf_free(&db);
         }
     }
@@ -729,7 +729,7 @@ static JSValue df_nf_format(JSContext *ctx, const char *locale,
    'unit' property to each part. */
 static JSValue df_nf_formatToParts(JSContext *ctx, const char *locale,
                                     JSValueConst options, JSValueConst value,
-                                    const char *unit_name)
+                                    CString unit_name)
 {
     JSValue ctor, argv[2], nf, method, ret, arr;
     int32_t len;
@@ -779,7 +779,7 @@ static JSValue df_nf_formatToParts(JSContext *ctx, const char *locale,
                     JSValue part = ctx->GetPropertyUint32(arr, (uint32_t)i);
                     if (!JS_IsException(part)) {
                         ctx->SetPropertyStr(part, CSTR("unit"),
-                                          ctx->NewString(CString::FromNul(unit_name, CSTRING_MAX_LEN)));
+                                          ctx->NewString(unit_name));
                         ctx->FreeValue(part);
                     }
                 }
@@ -792,7 +792,7 @@ static JSValue df_nf_formatToParts(JSContext *ctx, const char *locale,
 
 /* Create a ListFormat JS object and call format(list). */
 static JSValue df_lf_format(JSContext *ctx, const char *locale,
-                             const char *type, const char *style,
+                             CString type, CString style,
                              JSValueConst list)
 {
     JSValue ctor, argv[2], lf, method, ret, options;
@@ -813,8 +813,8 @@ static JSValue df_lf_format(JSContext *ctx, const char *locale,
         ctx->FreeValue(argv[0]);
         return options;
     }
-    ctx->SetPropertyStr(options, CSTR("type"), ctx->NewString(CString::FromNul(type, CSTRING_MAX_LEN)));
-    ctx->SetPropertyStr(options, CSTR("style"), ctx->NewString(CString::FromNul(style, CSTRING_MAX_LEN)));
+    ctx->SetPropertyStr(options, CSTR("type"), ctx->NewString(type));
+    ctx->SetPropertyStr(options, CSTR("style"), ctx->NewString(style));
     argv[1] = options;
 
     lf = ctx->CallConstructor(ctor, 2, argv);
@@ -843,7 +843,7 @@ static JSValue df_lf_format(JSContext *ctx, const char *locale,
 
 /* Create a ListFormat JS object and call formatToParts(list). */
 static JSValue df_lf_formatToParts(JSContext *ctx, const char *locale,
-                                    const char *type, const char *style,
+                                    CString type, CString style,
                                     JSValueConst list)
 {
     JSValue ctor, argv[2], lf, method, ret, options;
@@ -864,8 +864,8 @@ static JSValue df_lf_formatToParts(JSContext *ctx, const char *locale,
         ctx->FreeValue(argv[0]);
         return options;
     }
-    ctx->SetPropertyStr(options, CSTR("type"), ctx->NewString(CString::FromNul(type, CSTRING_MAX_LEN)));
-    ctx->SetPropertyStr(options, CSTR("style"), ctx->NewString(CString::FromNul(style, CSTRING_MAX_LEN)));
+    ctx->SetPropertyStr(options, CSTR("type"), ctx->NewString(type));
+    ctx->SetPropertyStr(options, CSTR("style"), ctx->NewString(style));
     argv[1] = options;
 
     lf = ctx->CallConstructor(ctor, 2, argv);
@@ -893,9 +893,9 @@ static int df_build_groups(JSContext *ctx, JSDurationFormatData *s,
                             const JSDurationData *duration,
                             JSValue *out_strings, JSValue *out_parts)
 {
-    const char *unit_names[] = {"year", "month", "week", "day", "hour",
-                                "minute", "second", "millisecond",
-                                "microsecond", "nanosecond"};
+    const CString unit_names[] = {CSTR("year"), CSTR("month"), CSTR("week"), CSTR("day"), CSTR("hour"),
+                                CSTR("minute"), CSTR("second"), CSTR("millisecond"),
+                                CSTR("microsecond"), CSTR("nanosecond")};
     double values[DF_UNIT_COUNT] = {0};
     int is_negative = 0;
     int displayNegativeSign = 1;
@@ -1031,7 +1031,7 @@ static int df_build_groups(JSContext *ctx, JSDurationFormatData *s,
             goto loop_fail;
 
         ctx->SetPropertyStr(nfOpts, CSTR("numberingSystem"),
-                          ctx->NewString(CString::FromNul(js_intl_numbering_system_to_string(s->numberingSystem), CSTRING_MAX_LEN)));
+                          ctx->NewString(js_intl_numbering_system_to_string(s->numberingSystem)));
 
         if (displayNegativeSign) {
             displayNegativeSign = 0;
@@ -1085,9 +1085,9 @@ static int df_build_groups(JSContext *ctx, JSDurationFormatData *s,
             ctx->SetPropertyStr(nfOpts, CSTR("style"),
                               ctx->NewString(CSTR("unit")));
             ctx->SetPropertyStr(nfOpts, CSTR("unit"),
-                              ctx->NewString(CString::FromNul(unit_names[i], CSTRING_MAX_LEN)));
+                              ctx->NewString(unit_names[i]));
             ctx->SetPropertyStr(nfOpts, CSTR("unitDisplay"),
-                              ctx->NewString(CString::FromNul(df_style_names[style], CSTRING_MAX_LEN)));
+                              ctx->NewString(df_style_names[style]));
         } else {
             ctx->SetPropertyStr(nfOpts, CSTR("useGrouping"),
                               ctx->NewBool(0));
@@ -1198,7 +1198,7 @@ static JSValue js_durationformat_format(JSContext *ctx, JSValueConst this_val,
     JSValue ret = JS_UNDEFINED;
     int group_count;
     int i;
-    const char *list_style_str;
+    CString list_style_str;
 
     if (!s)
         return JS_EXCEPTION;
@@ -1231,7 +1231,7 @@ static JSValue js_durationformat_format(JSContext *ctx, JSValueConst this_val,
 
     list_style_str = df_style_names[s->style == DF_STYLE_DIGITAL ? DF_STYLE_SHORT : s->style];
 
-    ret = df_lf_format(ctx, s->locale, "unit", list_style_str, list);
+    ret = df_lf_format(ctx, s->locale, CSTR("unit"), list_style_str, list);
     ctx->FreeValue(list);
     ctx->FreeValue(strings);
     ctx->FreeValue(parts);
@@ -1257,7 +1257,7 @@ static JSValue js_durationformat_formatToParts(JSContext *ctx, JSValueConst this
     int group_count;
     int i;
     int32_t lf_len;
-    const char *list_style_str;
+    CString list_style_str;
 
     if (!s)
         return JS_EXCEPTION;
@@ -1290,7 +1290,7 @@ static JSValue js_durationformat_formatToParts(JSContext *ctx, JSValueConst this
 
     list_style_str = df_style_names[s->style == DF_STYLE_DIGITAL ? DF_STYLE_SHORT : s->style];
 
-    lf_parts = df_lf_formatToParts(ctx, s->locale, "unit", list_style_str, list);
+    lf_parts = df_lf_formatToParts(ctx, s->locale, CSTR("unit"), list_style_str, list);
     if (JS_IsException(lf_parts))
         goto fail;
 
@@ -1392,9 +1392,9 @@ static JSValue js_durationformat_resolvedOptions(JSContext *ctx, JSValueConst th
     ctx->DefinePropertyValueStr(obj, CSTR("locale"),
                                ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     ctx->DefinePropertyValueStr(obj, CSTR("numberingSystem"),
-                               ctx->NewString(CString::FromNul(js_intl_numbering_system_to_string(s->numberingSystem), CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                               ctx->NewString(js_intl_numbering_system_to_string(s->numberingSystem)), JS_PROP_C_W_E);
     ctx->DefinePropertyValueStr(obj, CSTR("style"),
-                               ctx->NewString(CString::FromNul(df_style_names[s->style], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                               ctx->NewString(df_style_names[s->style]), JS_PROP_C_W_E);
     {
         int i;
         for (i = 0; i < (int)countof(df_units); i++) {
@@ -1402,15 +1402,15 @@ static JSValue js_durationformat_resolvedOptions(JSContext *ctx, JSValueConst th
             int style_val = s->unit_style[def->unit_idx];
             int display_val = s->unit_display[def->unit_idx];
             if (style_val >= 0) {
-                const char *out_style = df_style_names[style_val];
+                CString out_style = df_style_names[style_val];
                 if (style_val == DF_STYLE_FRACTIONAL)
-                    out_style = "numeric";
-                ctx->DefinePropertyValueStr(obj, CString::FromNul(def->unit, CSTRING_MAX_LEN),
-                                           ctx->NewString(CString::FromNul(out_style, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                    out_style = CSTR("numeric");
+                ctx->DefinePropertyValueStr(obj, def->unit,
+                                           ctx->NewString(out_style), JS_PROP_C_W_E);
             }
             if (display_val >= 0)
-                ctx->DefinePropertyValueStr(obj, CString::FromNul(def->displaySlot, CSTRING_MAX_LEN),
-                                           ctx->NewString(CString::FromNul(df_display_names[display_val], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                ctx->DefinePropertyValueStr(obj, def->displaySlot,
+                                           ctx->NewString(df_display_names[display_val]), JS_PROP_C_W_E);
         }
     }
     if (s->has_fractionalDigits)
@@ -1443,7 +1443,7 @@ int js_add_durationformat(JSContext *ctx, JSValue intl_obj)
 
     if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
                                                 JS_INTL_CTOR_DURATIONFORMAT,
-                                                js_durationformat_class_id, "DurationFormat",
+                                                js_durationformat_class_id, CSTR("DurationFormat"),
                                                 (JSCFunction *)js_durationformat_constructor, 0,
                                                 JS_CFUNC_constructor, 0,
                                                 js_durationformat_static_funcs, countof(js_durationformat_static_funcs),

@@ -20,8 +20,8 @@ enum {
     GRANULARITY_SENTENCE,
 };
 
-static const char *granularity_names[] = {
-    "grapheme", "word", "sentence"
+static const CString granularity_names[] = {
+    CSTR("grapheme"), CSTR("word"), CSTR("sentence")
 };
 
 typedef struct {
@@ -122,11 +122,11 @@ static JSValue js_segmenter_constructor(JSContext *ctx,
     if (!s)
         return JS_EXCEPTION;
 
-    s->locale = js_strdup(ctx, "en-US");
+    s->locale = ctx->Strdup(CSTR("en-US"));
 
     {
-        static const char *available[] = {
-            "ar", "de", "en", "fr", "hi", "it", "ja", "ko", "sr", "zh"
+        static const CString available[] = {
+            CSTR("ar"), CSTR("de"), CSTR("en"), CSTR("fr"), CSTR("hi"), CSTR("it"), CSTR("ja"), CSTR("ko"), CSTR("sr"), CSTR("zh")
         };
         char **locales = NULL;
         int count = 0;
@@ -138,11 +138,11 @@ static JSValue js_segmenter_constructor(JSContext *ctx,
             const char *str = locales[k];
             size_t i;
             for (i = 0; i < countof(available); i++) {
-                size_t alen = strlen(available[i]);
-                if (!strncmp(str, available[i], alen) &&
+                size_t alen = available[i].len;
+                if (!strncmp(str, available[i].p, alen) &&
                     (str[alen] == '\0' || str[alen] == '-')) {
                     js_free(ctx, s->locale);
-                    s->locale = js_strdup(ctx, str);
+                    s->locale = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
                     break;
                 }
             }
@@ -161,7 +161,7 @@ static JSValue js_segmenter_constructor(JSContext *ctx,
 
     /* Read localeMatcher first (spec order) */
     {
-        int idx = js_intl_get_string_option(ctx, options, "localeMatcher",
+        int idx = js_intl_get_string_option(ctx, options, CSTR("localeMatcher"),
                                              intl_localeMatcher_names,
                                              countof(intl_localeMatcher_names),
                                              INTL_LOCALEMATCHER_BESTFIT);
@@ -169,7 +169,7 @@ static JSValue js_segmenter_constructor(JSContext *ctx,
             goto fail;
     }
 
-    granularity_idx = js_intl_get_string_option(ctx, options, "granularity",
+    granularity_idx = js_intl_get_string_option(ctx, options, CSTR("granularity"),
                                                  granularity_names,
                                                  countof(granularity_names),
                                                  GRANULARITY_GRAPHEME);
@@ -595,7 +595,7 @@ static JSValue js_segmenter_resolvedOptions(JSContext *ctx, JSValueConst this_va
     ctx->DefinePropertyValueStr(obj, CSTR("locale"),
                                ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     ctx->DefinePropertyValueStr(obj, CSTR("granularity"),
-                               ctx->NewString(CString::FromNul(granularity_names[s->granularity], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                               ctx->NewString(granularity_names[s->granularity]), JS_PROP_C_W_E);
 
     return obj;
 }
@@ -648,7 +648,7 @@ int js_add_segmenter(JSContext *ctx, JSValue intl_obj)
 
     if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
                                                 -1,
-                                                js_segmenter_class_id, "Segmenter",
+                                                js_segmenter_class_id, CSTR("Segmenter"),
                                                 (JSCFunction *)js_segmenter_constructor, 0,
                                                 JS_CFUNC_constructor, 0,
                                                 js_segmenter_static_funcs, countof(js_segmenter_static_funcs),

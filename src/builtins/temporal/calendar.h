@@ -5,6 +5,7 @@
 #ifndef TEMPORAL_CALENDAR_H
 #define TEMPORAL_CALENDAR_H
 
+#include "quickjs.h"
 #include "util/cutils.h"
 
 #define TI_TIMEZONE_BUF_SIZE 128
@@ -53,11 +54,12 @@ typedef enum {
 } TIEra;
 
 /* Calendar names array (order matches CalendarType enum) */
-extern const char *ti_calendar_names[];
+extern const CString ti_calendar_names[];
 
 /* Calendar string <-> enum conversions */
 CalendarType ti_calendar_string_to_enum(const char *str);
 const char *ti_calendar_enum_to_string(CalendarType cal);
+CString ti_calendar_name(CalendarType cal);
 
 /* ISO month days table */
 extern const int ti_iso_month_days[];
@@ -77,6 +79,7 @@ void ti_calendar_era_and_era_year(CalendarType cal, int iso_year, int iso_month,
                                    int cal_year, TIEra *era, int *era_year);
 TIEra ti_string_to_era(const char *era);
 const char *ti_era_to_string(TIEra era);
+CString ti_era_name(TIEra era);
 int ti_calendar_validate_month_code(CalendarType cal, int month_from_code, int has_l);
 int ti_calendar_era_to_iso_year(CalendarType cal, TIEra era, int eraYear, int *iso_year);
 int ti_calendar_era_to_calendar_year(CalendarType cal, TIEra era, int eraYear, int *cal_year);

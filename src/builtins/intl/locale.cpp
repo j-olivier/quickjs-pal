@@ -260,7 +260,7 @@ static const char *canonicalize_keyword_value(const char *key, const char *value
    Returns a newly allocated string. */
 static char *canonicalize_u_value(JSContext *ctx, const char *key, const char *value)
 {
-    char *lower = js_strdup(ctx, value);
+    char *lower = ctx->Strdup(CString::FromNul(value, CSTRING_MAX_LEN));
     const char *canon;
     if (!lower)
         return NULL;
@@ -268,13 +268,13 @@ static char *canonicalize_u_value(JSContext *ctx, const char *key, const char *v
     canon = canonicalize_keyword_value(key, lower);
     if (canon != lower) {
         js_free(ctx, lower);
-        lower = js_strdup(ctx, canon);
+        lower = ctx->Strdup(CString::FromNul(canon, CSTRING_MAX_LEN));
         if (!lower)
             return NULL;
     }
     if (!strcmp(lower, "true")) {
         js_free(ctx, lower);
-        lower = js_strdup(ctx, "");
+        lower = ctx->Strdup(CSTR(""));
     }
     return lower;
 }
@@ -316,7 +316,7 @@ static int locale_parse_u_keywords(JSContext *ctx, const char *u_ext, int u_len,
                     }
                 }
                 if (!already_seen && num_kw < max_kw) {
-                    keywords[num_kw].key = js_strdup(ctx, key);
+                    keywords[num_kw].key = ctx->Strdup(CString::FromNul(key, CSTRING_MAX_LEN));
                     {
                         int vlen = i - vstart - (i < u_len ? 1 : 0);
                         if (vlen < 0) vlen = 0;
@@ -329,7 +329,7 @@ static int locale_parse_u_keywords(JSContext *ctx, const char *u_ext, int u_len,
                             cval = canonicalize_keyword_value(key, keywords[num_kw].value);
                             if (cval != keywords[num_kw].value) {
                                 js_free(ctx, keywords[num_kw].value);
-                                keywords[num_kw].value = js_strdup(ctx, cval);
+                                keywords[num_kw].value = ctx->Strdup(CString::FromNul(cval, CSTRING_MAX_LEN));
                             }
                         }
                     }
@@ -425,7 +425,7 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
             num_u_keywords = locale_parse_u_keywords(ctx, u_ext_str, (int)strlen(u_ext_str),
                                                       u_keywords, 16, &u_attributes);
     } else {
-        baseName = js_strdup(ctx, canonical);
+        baseName = ctx->Strdup(CString::FromNul(canonical, CSTRING_MAX_LEN));
     }
 
     if (!baseName)
@@ -439,7 +439,7 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
         pstrcpy(buf, sizeof(buf), baseName);
         n_subtags = locale_split_subtags(buf, subtags, 16);
         for (i = 0; i < n_subtags; i++)
-            subtags[i] = js_strdup(ctx, subtags[i]);
+            subtags[i] = ctx->Strdup(CString::FromNul(subtags[i], CSTRING_MAX_LEN));
         /* find first extension singleton (length 1 alpha) */
         for (i = 1; i < n_subtags; i++) {
             if (strlen(subtags[i]) == 1 && isalpha((unsigned char)subtags[i][0])) {
@@ -459,17 +459,17 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
                 pos = dash + 1;
             }
             if (pos <= canon_len) {
-                ext_suffix = js_strdup(ctx, canonical + pos - 1); /* include leading dash */
+                ext_suffix = ctx->Strdup(CString::FromNul(canonical + pos - 1, CSTRING_MAX_LEN)); /* include leading dash */
             }
         }
-        if (n_subtags > 0) language = js_strdup(ctx, subtags[0]);
+        if (n_subtags > 0) language = ctx->Strdup(CString::FromNul(subtags[0], CSTRING_MAX_LEN));
         idx = 1;
         if (idx < n_subtags && (ext_start < 0 || idx < ext_start) && strlen(subtags[idx]) == 4 &&
             isalpha((unsigned char)subtags[idx][0]) &&
             isalpha((unsigned char)subtags[idx][1]) &&
             isalpha((unsigned char)subtags[idx][2]) &&
             isalpha((unsigned char)subtags[idx][3])) {
-            script = js_strdup(ctx, subtags[idx]);
+            script = ctx->Strdup(CString::FromNul(subtags[idx], CSTRING_MAX_LEN));
             to_title_case(script);
             idx++;
         }
@@ -481,7 +481,7 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
                 if (strlen(subtags[idx]) == 3 && !isdigit((unsigned char)subtags[idx][j])) is_region = 0;
             }
             if (is_region) {
-                region = js_strdup(ctx, subtags[idx]);
+                region = ctx->Strdup(CString::FromNul(subtags[idx], CSTRING_MAX_LEN));
                 to_upper_case(region);
                 idx++;
             }
@@ -522,7 +522,7 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
             goto fail;
         }
         js_free(ctx, language);
-        language = js_strdup(ctx, str);
+        language = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
         ctx->FreeCString(str);
     }
 
@@ -539,7 +539,7 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
             goto fail;
         }
         js_free(ctx, script);
-        script = js_strdup(ctx, str);
+        script = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
         to_title_case(script);
         ctx->FreeCString(str);
     }
@@ -557,7 +557,7 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
             goto fail;
         }
         js_free(ctx, region);
-        region = js_strdup(ctx, str);
+        region = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
         to_upper_case(region);
         ctx->FreeCString(str);
     }
@@ -643,7 +643,7 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
     }
     dbuf_putc(&db, '\0');
     {
-        char *new_base = js_strdup(ctx, (const char *)db.buf);
+        char *new_base = ctx->Strdup(CString::FromNul((const char *)db.buf, CSTRING_MAX_LEN));
         js_free(ctx, baseName);
         baseName = new_base;
     }
@@ -674,17 +674,17 @@ if (!str) goto fail;
                 for (i = 0; i < num_u_keywords; i++) {
                     if (!strcmp(u_keywords[i].key, "ca")) {
                         js_free(ctx, u_keywords[i].value);
-                        u_keywords[i].value = js_strdup(ctx, cal_val);
+                        u_keywords[i].value = ctx->Strdup(CString::FromNul(cal_val, CSTRING_MAX_LEN));
                         break;
                     }
                 }
                 if (i == num_u_keywords && num_u_keywords < 16) {
-                    u_keywords[num_u_keywords].key = js_strdup(ctx, "ca");
-                    u_keywords[num_u_keywords].value = js_strdup(ctx, cal_val);
+                    u_keywords[num_u_keywords].key = ctx->Strdup(CSTR("ca"));
+                    u_keywords[num_u_keywords].value = ctx->Strdup(CString::FromNul(cal_val, CSTRING_MAX_LEN));
                     num_u_keywords++;
                 }
                 js_free(ctx, out->calendar);
-                out->calendar = js_strdup(ctx, cal_val);
+                out->calendar = ctx->Strdup(CString::FromNul(cal_val, CSTRING_MAX_LEN));
                 js_free(ctx, cal_val);
                 ctx->FreeCString(str);
             }
@@ -716,17 +716,17 @@ if (!str) goto fail;
                 for (i = 0; i < num_u_keywords; i++) {
                     if (!strcmp(u_keywords[i].key, "co")) {
                         js_free(ctx, u_keywords[i].value);
-                        u_keywords[i].value = js_strdup(ctx, co_val);
+                        u_keywords[i].value = ctx->Strdup(CString::FromNul(co_val, CSTRING_MAX_LEN));
                         break;
                     }
                 }
                 if (i == num_u_keywords && num_u_keywords < 16) {
-                    u_keywords[num_u_keywords].key = js_strdup(ctx, "co");
-                    u_keywords[num_u_keywords].value = js_strdup(ctx, co_val);
+                    u_keywords[num_u_keywords].key = ctx->Strdup(CSTR("co"));
+                    u_keywords[num_u_keywords].value = ctx->Strdup(CString::FromNul(co_val, CSTRING_MAX_LEN));
                     num_u_keywords++;
                 }
                 js_free(ctx, out->collation);
-                out->collation = js_strdup(ctx, co_val);
+                out->collation = ctx->Strdup(CString::FromNul(co_val, CSTRING_MAX_LEN));
                 js_free(ctx, co_val);
             }
             ctx->FreeCString(str);
@@ -759,17 +759,17 @@ if (!str) goto fail;
                 for (i = 0; i < num_u_keywords; i++) {
                     if (!strcmp(u_keywords[i].key, "fw")) {
                         js_free(ctx, u_keywords[i].value);
-                        u_keywords[i].value = js_strdup(ctx, fw_val);
+                        u_keywords[i].value = ctx->Strdup(CString::FromNul(fw_val, CSTRING_MAX_LEN));
                         break;
                     }
                 }
                 if (i == num_u_keywords && num_u_keywords < 16) {
-                    u_keywords[num_u_keywords].key = js_strdup(ctx, "fw");
-                    u_keywords[num_u_keywords].value = js_strdup(ctx, fw_val);
+                    u_keywords[num_u_keywords].key = ctx->Strdup(CSTR("fw"));
+                    u_keywords[num_u_keywords].value = ctx->Strdup(CString::FromNul(fw_val, CSTRING_MAX_LEN));
                     num_u_keywords++;
                 }
                 js_free(ctx, out->firstDayOfWeek);
-                out->firstDayOfWeek = js_strdup(ctx, fw_val);
+                out->firstDayOfWeek = ctx->Strdup(CString::FromNul(fw_val, CSTRING_MAX_LEN));
                 js_free(ctx, fw_canon);
             }
             ctx->FreeCString(str);
@@ -790,16 +790,16 @@ if (!str) goto fail;
             for (i = 0; i < num_u_keywords; i++) {
                 if (!strcmp(u_keywords[i].key, "hc")) {
                     js_free(ctx, u_keywords[i].value);
-                    u_keywords[i].value = js_strdup(ctx, str);
+                    u_keywords[i].value = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
                     break;
                 }
             }
             if (i == num_u_keywords && num_u_keywords < 16) {
-                u_keywords[num_u_keywords].key = js_strdup(ctx, "hc");
-                u_keywords[num_u_keywords].value = js_strdup(ctx, str);
+                u_keywords[num_u_keywords].key = ctx->Strdup(CSTR("hc"));
+                u_keywords[num_u_keywords].value = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
                 num_u_keywords++;
             }
-            out->hourCycle = js_strdup(ctx, str);
+            out->hourCycle = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
             ctx->FreeCString(str);
         }
 
@@ -818,16 +818,16 @@ if (!str) goto fail;
             for (i = 0; i < num_u_keywords; i++) {
                 if (!strcmp(u_keywords[i].key, "kf")) {
                     js_free(ctx, u_keywords[i].value);
-                    u_keywords[i].value = js_strdup(ctx, str);
+                    u_keywords[i].value = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
                     break;
                 }
             }
             if (i == num_u_keywords && num_u_keywords < 16) {
-                u_keywords[num_u_keywords].key = js_strdup(ctx, "kf");
-                u_keywords[num_u_keywords].value = js_strdup(ctx, str);
+                u_keywords[num_u_keywords].key = ctx->Strdup(CSTR("kf"));
+                u_keywords[num_u_keywords].value = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
                 num_u_keywords++;
             }
-            out->caseFirst = js_strdup(ctx, str);
+            out->caseFirst = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
             ctx->FreeCString(str);
         }
 
@@ -842,13 +842,13 @@ if (!str) goto fail;
                 for (i = 0; i < num_u_keywords; i++) {
                     if (!strcmp(u_keywords[i].key, "kn")) {
                         js_free(ctx, u_keywords[i].value);
-                        u_keywords[i].value = js_strdup(ctx, num_str);
+                        u_keywords[i].value = ctx->Strdup(CString::FromNul(num_str, CSTRING_MAX_LEN));
                         break;
                     }
                 }
                 if (i == num_u_keywords && num_u_keywords < 16) {
-                    u_keywords[num_u_keywords].key = js_strdup(ctx, "kn");
-                    u_keywords[num_u_keywords].value = js_strdup(ctx, num_str);
+                    u_keywords[num_u_keywords].key = ctx->Strdup(CSTR("kn"));
+                    u_keywords[num_u_keywords].value = ctx->Strdup(CString::FromNul(num_str, CSTRING_MAX_LEN));
                     num_u_keywords++;
                 }
                 out->numeric = bool_val;
@@ -881,17 +881,17 @@ if (!str) goto fail;
                 for (i = 0; i < num_u_keywords; i++) {
                     if (!strcmp(u_keywords[i].key, "nu")) {
                         js_free(ctx, u_keywords[i].value);
-                        u_keywords[i].value = js_strdup(ctx, nu_val);
+                        u_keywords[i].value = ctx->Strdup(CString::FromNul(nu_val, CSTRING_MAX_LEN));
                         break;
                     }
                 }
                 if (i == num_u_keywords && num_u_keywords < 16) {
-                    u_keywords[num_u_keywords].key = js_strdup(ctx, "nu");
-                    u_keywords[num_u_keywords].value = js_strdup(ctx, nu_val);
+                    u_keywords[num_u_keywords].key = ctx->Strdup(CSTR("nu"));
+                    u_keywords[num_u_keywords].value = ctx->Strdup(CString::FromNul(nu_val, CSTRING_MAX_LEN));
                     num_u_keywords++;
                 }
                 js_free(ctx, out->numberingSystem);
-                out->numberingSystem = js_strdup(ctx, nu_val);
+                out->numberingSystem = ctx->Strdup(CString::FromNul(nu_val, CSTRING_MAX_LEN));
                 js_free(ctx, nu_val);
             }
             ctx->FreeCString(str);
@@ -901,18 +901,18 @@ if (!str) goto fail;
     /* 9. Extract values from existing u-extension for slots not set by options */
     for (i = 0; i < num_u_keywords; i++) {
         if (!out->calendar && !strcmp(u_keywords[i].key, "ca"))
-            out->calendar = js_strdup(ctx, u_keywords[i].value);
+            out->calendar = ctx->Strdup(CString::FromNul(u_keywords[i].value, CSTRING_MAX_LEN));
         if (!out->collation && !strcmp(u_keywords[i].key, "co"))
-            out->collation = js_strdup(ctx, u_keywords[i].value);
+            out->collation = ctx->Strdup(CString::FromNul(u_keywords[i].value, CSTRING_MAX_LEN));
         if (!out->firstDayOfWeek && !strcmp(u_keywords[i].key, "fw"))
-            out->firstDayOfWeek = js_strdup(ctx, u_keywords[i].value);
+            out->firstDayOfWeek = ctx->Strdup(CString::FromNul(u_keywords[i].value, CSTRING_MAX_LEN));
         if (!out->hourCycle && !strcmp(u_keywords[i].key, "hc"))
-            out->hourCycle = js_strdup(ctx, u_keywords[i].value);
+            out->hourCycle = ctx->Strdup(CString::FromNul(u_keywords[i].value, CSTRING_MAX_LEN));
         if (!out->caseFirst && !strcmp(u_keywords[i].key, "kf")) {
             if (!strcmp(u_keywords[i].value, "true") || u_keywords[i].value[0] == '\0')
-                out->caseFirst = js_strdup(ctx, "");
+                out->caseFirst = ctx->Strdup(CSTR(""));
             else
-                out->caseFirst = js_strdup(ctx, u_keywords[i].value);
+                out->caseFirst = ctx->Strdup(CString::FromNul(u_keywords[i].value, CSTRING_MAX_LEN));
         }
         if (out->numeric < 0 && !strcmp(u_keywords[i].key, "kn")) {
             if (!strcmp(u_keywords[i].value, "true") || u_keywords[i].value[0] == '\0')
@@ -921,7 +921,7 @@ if (!str) goto fail;
                 out->numeric = 0;
         }
         if (!out->numberingSystem && !strcmp(u_keywords[i].key, "nu"))
-            out->numberingSystem = js_strdup(ctx, u_keywords[i].value);
+            out->numberingSystem = ctx->Strdup(CString::FromNul(u_keywords[i].value, CSTRING_MAX_LEN));
     }
     /* Default numeric to false when kn keyword is absent */
     if (out->numeric < 0)
@@ -1011,7 +1011,7 @@ if (!str) goto fail;
     dbuf_putc(&db, '\0');
     if (dbuf_error(&db))
         goto fail;
-    result = js_strdup(ctx, (const char *)db.buf);
+    result = ctx->Strdup(CString::FromNul((const char *)db.buf, CSTRING_MAX_LEN));
 
     /* Re-canonicalize the rebuilt locale (ApplyOptionsToTag step 13) */
     {
@@ -1032,7 +1032,7 @@ if (!str) goto fail;
                         baseName = new_base;
                     }
                 } else {
-                    char *new_base = js_strdup(ctx, result);
+                    char *new_base = ctx->Strdup(CString::FromNul(result, CSTRING_MAX_LEN));
                     if (new_base) {
                         js_free(ctx, baseName);
                         baseName = new_base;
@@ -1050,14 +1050,14 @@ if (!str) goto fail;
                     int n2, idx;
                     pstrcpy(buf2, sizeof(buf2), baseName);
                     n2 = locale_split_subtags(buf2, subtags2, 16);
-                    if (n2 > 0) language = js_strdup(ctx, subtags2[0]);
+                    if (n2 > 0) language = ctx->Strdup(CString::FromNul(subtags2[0], CSTRING_MAX_LEN));
                     idx = 1;
                     if (idx < n2 && strlen(subtags2[idx]) == 4 &&
                         isalpha((unsigned char)subtags2[idx][0]) &&
                         isalpha((unsigned char)subtags2[idx][1]) &&
                         isalpha((unsigned char)subtags2[idx][2]) &&
                         isalpha((unsigned char)subtags2[idx][3])) {
-                        script = js_strdup(ctx, subtags2[idx]);
+                        script = ctx->Strdup(CString::FromNul(subtags2[idx], CSTRING_MAX_LEN));
                         to_title_case(script);
                         idx++;
                     }
@@ -1069,7 +1069,7 @@ if (!str) goto fail;
                             if (strlen(subtags2[idx]) == 3 && !isdigit((unsigned char)subtags2[idx][j])) is_reg = 0;
                         }
                         if (is_reg) {
-                            region = js_strdup(ctx, subtags2[idx]);
+                            region = ctx->Strdup(CString::FromNul(subtags2[idx], CSTRING_MAX_LEN));
                             to_upper_case(region);
                             idx++;
                         }
@@ -1618,8 +1618,8 @@ static char *locale_maximize_base(JSContext *ctx, const char *base)
 {
     char res[256];
     if (locale_maximize_to(base, res, sizeof(res)) == 0)
-        return js_strdup(ctx, res);
-    return js_strdup(ctx, base);
+        return ctx->Strdup(CString::FromNul(res, CSTRING_MAX_LEN));
+    return ctx->Strdup(CString::FromNul(base, CSTRING_MAX_LEN));
 }
 
 static JSValue js_locale_maximize(JSContext *ctx, JSValueConst this_val,
@@ -1664,12 +1664,12 @@ static char *locale_minimize_base(JSContext *ctx, const char *base)
     char max[256], test[256], res[256];
 
     if (locale_parse_name(base, &name) < 0)
-        return js_strdup(ctx, base);
+        return ctx->Strdup(CString::FromNul(base, CSTRING_MAX_LEN));
     if (locale_maximize_parts(&name, name.lang, name.script, name.region,
                               max, sizeof(max)) < 0)
-        return js_strdup(ctx, base);
+        return ctx->Strdup(CString::FromNul(base, CSTRING_MAX_LEN));
     if (locale_parse_name(max, &maximal) < 0)
-        return js_strdup(ctx, max);
+        return ctx->Strdup(CString::FromNul(max, CSTRING_MAX_LEN));
     /* Remove Likely Subtags: try to remove the script and the region first,
        then the script only, then the region only. A subtag is removed only
        if the result still maximizes back to the maximal form. */
@@ -1677,7 +1677,7 @@ static char *locale_minimize_base(JSContext *ctx, const char *base)
                               test, sizeof(test)) == 0 &&
         !strcmp(test, max)) {
         locale_join_parts(&maximal, maximal.lang, NULL, NULL, res, sizeof(res));
-        return js_strdup(ctx, res);
+        return ctx->Strdup(CString::FromNul(res, CSTRING_MAX_LEN));
     }
     if (maximal.region &&
         locale_maximize_parts(&maximal, maximal.lang, NULL, maximal.region,
@@ -1685,7 +1685,7 @@ static char *locale_minimize_base(JSContext *ctx, const char *base)
         !strcmp(test, max)) {
         locale_join_parts(&maximal, maximal.lang, NULL, maximal.region,
                           res, sizeof(res));
-        return js_strdup(ctx, res);
+        return ctx->Strdup(CString::FromNul(res, CSTRING_MAX_LEN));
     }
     if (maximal.script &&
         locale_maximize_parts(&maximal, maximal.lang, maximal.script, NULL,
@@ -1693,9 +1693,9 @@ static char *locale_minimize_base(JSContext *ctx, const char *base)
         !strcmp(test, max)) {
         locale_join_parts(&maximal, maximal.lang, maximal.script, NULL,
                           res, sizeof(res));
-        return js_strdup(ctx, res);
+        return ctx->Strdup(CString::FromNul(res, CSTRING_MAX_LEN));
     }
-    return js_strdup(ctx, max);
+    return ctx->Strdup(CString::FromNul(max, CSTRING_MAX_LEN));
 }
 
 static JSValue js_locale_minimize(JSContext *ctx, JSValueConst this_val,
@@ -1869,7 +1869,7 @@ static char *locale_canonical_subdivision(JSContext *ctx, const char *locale,
         return NULL;
     for (i = 0; rbuf[i]; i++)
         rbuf[i] = toupper((unsigned char)rbuf[i]);
-    return js_strdup(ctx, rbuf);
+    return ctx->Strdup(CString::FromNul(rbuf, CSTRING_MAX_LEN));
 }
 
 /* RegionPreference (ECMA-402): compute the region used to look up the
@@ -2096,7 +2096,7 @@ static JSValue js_locale_getCollations(JSContext *ctx, JSValueConst this_val,
     items[n++] = "emoji";
     items[n++] = "eor";
     for (i = 0; ld && i < intl_supported_collations_count; i++) {
-        const char *c = intl_supported_collations[i];
+        const char *c = intl_supported_collations[i].p; /* built from a literal: nul-terminated */
         int j;
         if (!js_intl_collation_is_supported(c, ld->locale))
             continue;
@@ -2277,7 +2277,7 @@ int js_add_locale(JSContext *ctx, JSValue intl_obj)
 
     if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
                                                 JS_INTL_CTOR_LOCALE,
-                                                js_locale_class_id, "Locale",
+                                                js_locale_class_id, CSTR("Locale"),
                                                 (JSCFunction *)js_locale_constructor, 1,
                                                 JS_CFUNC_constructor, 0,
                                                 NULL, 0,

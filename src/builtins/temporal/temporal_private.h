@@ -264,7 +264,7 @@ int64_t ti_unit_to_ns(TIUnit unit);
    If ALLOW_UNDEFINED is set and the property is undefined, *out = default_unit.
    If ALLOW_AUTO is set and the value is "auto", *out = TI_UNIT_AUTO.
    Otherwise throws RangeError for undefined or invalid strings. */
-int ti_parse_unit_option(JSContext *ctx, JSValueConst options, const char *prop,
+int ti_parse_unit_option(JSContext *ctx, JSValueConst options, CString prop,
                           TIUnit *out, int flags, TIUnit default_unit);
 int ti_get_rounding_increment_option(JSContext *ctx, JSValueConst options, int64_t *out);
 int ti_get_rounding_mode_option_default(JSContext *ctx, JSValueConst options, TIRoundingMode *out, int default_mode);
@@ -443,8 +443,8 @@ int js_zoneddatetime_get_timespec(JSContext *ctx, JSValueConst val, JSTimeSpec *
 /* TimeZone string parsing */
 int ti_parse_temporal_timezone_string(const char *str, int64_t *offset_ns);
 void ti_get_default_timezone(char *buf, size_t buf_size);
-int ti_get_string_option(JSContext *ctx, JSValueConst options, const char *prop,
-                          const char **valid_values, int num_values, int default_index);
+int ti_get_string_option(JSContext *ctx, JSValueConst options, CString prop,
+                          const CString *valid_values, int num_values, int default_index);
 int ti_get_overflow_option(JSContext *ctx, JSValueConst options, int *overflow_constrain);
 
 /* Calendar Fields Record - like PrepareCalendarFields from the spec */

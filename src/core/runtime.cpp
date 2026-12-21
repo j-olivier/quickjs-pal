@@ -179,23 +179,17 @@ size_t JSContext::UsableSize(const void *ptr)
     return ctx->rt->UsableSize(ptr);
 }
 
-/* Throw out of memory exception in case of error */
-char *JSContext::Strndup(const char *s, size_t n)
+/* Duplicate a bounded string. Reads exactly str.len bytes; the result is nul
+   terminated. Throws out of memory in case of error. */
+char *JSContext::Strdup(CString str)
 {
     JSContext *ctx = this;
-    char *ptr;
-    ptr = (char *)ctx->Malloc(n + 1);
+    char *ptr = (char *)ctx->Malloc(str.len + 1);
     if (ptr) {
-        memcpy(ptr, s, n);
-        ptr[n] = '\0';
+        memcpy(ptr, str.p, str.len);
+        ptr[str.len] = '\0';
     }
     return ptr;
-}
-
-char *JSContext::Strdup(const char *str)
-{
-    JSContext *ctx = this;
-    return ctx->Strndup(str, strlen(str));
 }
 
 /* public allocation API (src/quickjs.h) */
@@ -206,8 +200,6 @@ void *js_realloc(JSContext *ctx, void *ptr, size_t size) { return ctx->Realloc(p
 size_t js_malloc_usable_size(JSContext *ctx, const void *ptr) { return ctx->UsableSize(ptr); }
 void *js_realloc2(JSContext *ctx, void *ptr, size_t size, size_t *pslack) { return ctx->Realloc2(ptr, size, pslack); }
 void *js_mallocz(JSContext *ctx, size_t size) { return ctx->Mallocz(size); }
-char *js_strdup(JSContext *ctx, const char *str) { return ctx->Strdup(str); }
-char *js_strndup(JSContext *ctx, const char *s, size_t n) { return ctx->Strndup(s, n); }
 
 no_inline int __js_expand_array_realloc(JSContext *ctx, void **parray,
                                                int elem_size, int *psize, int req_size, int min_size)

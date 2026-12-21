@@ -1290,8 +1290,8 @@ error:
    Returns the index of the matched value, or default_index if the property is undefined.
    Returns -1 on error (exception thrown).
    Uses JS_ToCStringLen for exact length comparison to handle embedded null bytes. */
-int ti_get_string_option(JSContext *ctx, JSValueConst options, const char *prop,
-                          const char **valid_values, int num_values, int default_index)
+int ti_get_string_option(JSContext *ctx, JSValueConst options, CString prop,
+                          const CString *valid_values, int num_values, int default_index)
 {
     JSValue val;
     size_t slen;
@@ -1301,7 +1301,7 @@ int ti_get_string_option(JSContext *ctx, JSValueConst options, const char *prop,
     if (JS_IsUndefined(options))
         return default_index;
 
-    val = ctx->GetPropertyStr(options, CString::FromNul(prop, CSTRING_MAX_LEN));
+    val = ctx->GetPropertyStr(options, prop);
 
     if (JS_IsException(val))
         return -1;
@@ -1314,14 +1314,13 @@ int ti_get_string_option(JSContext *ctx, JSValueConst options, const char *prop,
         return -1;
 
     for (i = 0; i < num_values; i++) {
-        size_t vlen = strlen(valid_values[i]);
-        if (slen == vlen && memcmp(str, valid_values[i], vlen) == 0) {
+        if (valid_values[i].Equals(str, slen)) {
             ctx->FreeCString(str);
             return i;
         }
     }
 
-    ctx->ThrowRangeError("invalid %s", prop);
+    ctx->ThrowRangeError("invalid %.*s", (int)prop.len, prop.p);
     ctx->FreeCString(str);
     return -1;
 }
@@ -1332,8 +1331,8 @@ int ti_get_string_option(JSContext *ctx, JSValueConst options, const char *prop,
    Default is "constrain" (returns 1). */
 int ti_get_overflow_option(JSContext *ctx, JSValueConst options, int *overflow_constrain)
 {
-    static const char *overflow_values[] = { "reject", "constrain" };
-    int idx = ti_get_string_option(ctx, options, "overflow", overflow_values, 2, 1);
+    static const CString overflow_values[] = { CSTR("reject"), CSTR("constrain") };
+    int idx = ti_get_string_option(ctx, options, CSTR("overflow"), overflow_values, 2, 1);
     if (idx < 0)
         return -1;
     *overflow_constrain = idx; /* 0 = reject, 1 = constrain */
@@ -1342,16 +1341,16 @@ int ti_get_overflow_option(JSContext *ctx, JSValueConst options, int *overflow_c
 
 TIUnit ti_string_to_unit(const char *str, size_t len)
 {
-    static const char *unit_strings[] = {
-        "year", "month", "week", "day", "hour", "minute", "second",
-        "millisecond", "microsecond", "nanosecond"
+    static const CString unit_strings[] = {
+        CSTR("year"), CSTR("month"), CSTR("week"), CSTR("day"), CSTR("hour"), CSTR("minute"), CSTR("second"),
+        CSTR("millisecond"), CSTR("microsecond"), CSTR("nanosecond")
     };
     int i;
     for (i = 0; i < (int)(sizeof(unit_strings) / sizeof(unit_strings[0])); i++) {
-        size_t unit_len = strlen(unit_strings[i]);
-        if (len == unit_len && memcmp(str, unit_strings[i], unit_len) == 0)
+        size_t unit_len = unit_strings[i].len;
+        if (len == unit_len && memcmp(str, unit_strings[i].p, unit_len) == 0)
             return (TIUnit)(TI_UNIT_YEAR + i);
-        if (len == unit_len + 1 && str[len - 1] == 's' && memcmp(str, unit_strings[i], unit_len) == 0)
+        if (len == unit_len + 1 && str[len - 1] == 's' && memcmp(str, unit_strings[i].p, unit_len) == 0)
             return (TIUnit)(TI_UNIT_YEAR + i);
     }
     return TI_UNIT_INVALID;
@@ -1363,10 +1362,10 @@ TIUnit ti_string_to_unit(const char *str, size_t len)
    If ALLOW_UNDEFINED is set and the property is undefined, *out = default_unit.
    If ALLOW_AUTO is set and the value is "auto", *out = TI_UNIT_AUTO.
    Otherwise throws RangeError for undefined or invalid strings. */
-int ti_parse_unit_option(JSContext *ctx, JSValueConst options, const char *prop,
+int ti_parse_unit_option(JSContext *ctx, JSValueConst options, CString prop,
                           TIUnit *out, int flags, TIUnit default_unit)
 {
-    JSValue val = ctx->GetPropertyStr(options, CString::FromNul(prop, CSTRING_MAX_LEN));
+    JSValue val = ctx->GetPropertyStr(options, prop);
     size_t len;
     const char *str;
     TIUnit unit;
@@ -2120,10 +2119,10 @@ offset_done:
 
     /* Check required fields */
     {
-        static const char *field_names[] = {
-            "year", "month", "monthCode", "day", "hour", "minute", "second",
-            "millisecond", "microsecond", "nanosecond", "offset", "timeZone",
-            "calendar", "era", "eraYear"
+        static const CString field_names[] = {
+            CSTR("year"), CSTR("month"), CSTR("monthCode"), CSTR("day"), CSTR("hour"), CSTR("minute"), CSTR("second"),
+            CSTR("millisecond"), CSTR("microsecond"), CSTR("nanosecond"), CSTR("offset"), CSTR("timeZone"),
+            CSTR("calendar"), CSTR("era"), CSTR("eraYear")
         };
         uint32_t missing = required_mask & ~out->present_mask;
         if (missing) {
@@ -3859,16 +3858,16 @@ int ti_validate_timezone_identifier(JSContext *ctx, JSValueConst v, const char *
     /* Reject legacy non-IANA 3-letter abbreviations */
     if (len == 3 && str[0] >= 'A' && str[0] <= 'Z' &&
         str[1] >= 'A' && str[1] <= 'Z' && str[2] >= 'A' && str[2] <= 'Z') {
-        static const char *legacy_non_iana[] = {
-            "ACT", "AET", "AGT", "ART", "AST", "BET", "BST", "CAT",
-            "CNT", "CST", "CTT", "EAT", "ECT", "IET", "IST", "JST",
-            "MIT", "NET", "NST", "PLT", "PNT", "PRT", "PST", "SST",
-            "VST"
+        static const CString legacy_non_iana[] = {
+            CSTR("ACT"), CSTR("AET"), CSTR("AGT"), CSTR("ART"), CSTR("AST"), CSTR("BET"), CSTR("BST"), CSTR("CAT"),
+            CSTR("CNT"), CSTR("CST"), CSTR("CTT"), CSTR("EAT"), CSTR("ECT"), CSTR("IET"), CSTR("IST"), CSTR("JST"),
+            CSTR("MIT"), CSTR("NET"), CSTR("NST"), CSTR("PLT"), CSTR("PNT"), CSTR("PRT"), CSTR("PST"), CSTR("SST"),
+            CSTR("VST")
         };
         int is_legacy = 0;
         size_t j;
         for (j = 0; j < sizeof(legacy_non_iana) / sizeof(legacy_non_iana[0]); j++) {
-            if (!strcmp(str, legacy_non_iana[j])) {
+            if (legacy_non_iana[j].EqualsNul(str)) {
                 is_legacy = 1;
                 break;
             }

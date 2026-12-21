@@ -13,7 +13,7 @@
 #include "../temporal/calendar.h"
 #include "../temporal/timezone.h"
 
-const char *intl_localeMatcher_names[] = {"lookup", "best fit"};
+const CString intl_localeMatcher_names[] = {CSTR("lookup"), CSTR("best fit")};
 
 JSValue js_canonicalizeLocaleList(JSContext *ctx, JSValueConst locales);
 static void js_intl_set_locale_callbacks(JSContext *ctx);
@@ -31,10 +31,10 @@ JSValue js_intl_get_options_object(JSContext *ctx, JSValueConst options)
     return ctx->DupValue(options);
 }
 
-int js_intl_get_string_option(JSContext *ctx, JSValueConst options, const char *prop,
-                               const char **valid_values, int num_values, int default_index)
+int js_intl_get_string_option(JSContext *ctx, JSValueConst options, CString prop,
+                               const CString *valid_values, int num_values, int default_index)
 {
-    JSValue val = ctx->GetPropertyStr(options, CString::FromNul(prop, CSTRING_MAX_LEN));
+    JSValue val = ctx->GetPropertyStr(options, prop);
     size_t slen;
     const char *str;
     int i;
@@ -50,22 +50,21 @@ int js_intl_get_string_option(JSContext *ctx, JSValueConst options, const char *
         return -1;
 
     for (i = 0; i < num_values; i++) {
-        size_t vlen = strlen(valid_values[i]);
-        if (slen == vlen && memcmp(str, valid_values[i], vlen) == 0) {
+        if (valid_values[i].Equals(str, slen)) {
             ctx->FreeCString(str);
             return i;
         }
     }
 
-    ctx->ThrowRangeError("invalid %s", prop);
+    ctx->ThrowRangeError("invalid %.*s", (int)prop.len, prop.p);
     ctx->FreeCString(str);
     return -1;
 }
 
-int js_intl_get_number_option(JSContext *ctx, JSValueConst options, const char *prop,
+int js_intl_get_number_option(JSContext *ctx, JSValueConst options, CString prop,
                                int *pval, int val_min, int val_max)
 {
-    JSValue val = ctx->GetPropertyStr(options, CString::FromNul(prop, CSTRING_MAX_LEN));
+    JSValue val = ctx->GetPropertyStr(options, prop);
     double d;
     int ret;
 
@@ -82,7 +81,7 @@ int js_intl_get_number_option(JSContext *ctx, JSValueConst options, const char *
         return -1;
 
     if (isnan(d) || isinf(d) || d < val_min || d > val_max) {
-        ctx->ThrowRangeError("%s out of range", prop);
+        ctx->ThrowRangeError("%.*s out of range", (int)prop.len, prop.p);
         return -1;
     }
     *pval = (int)d;
@@ -110,7 +109,7 @@ char *js_intl_strip_unicode_extensions(JSContext *ctx, const char *locale)
         }
         return res;
     }
-    return js_strdup(ctx, locale);
+    return ctx->Strdup(CString::FromNul(locale, CSTRING_MAX_LEN));
 }
 
 /* Extract locale from Intl constructor first argument.
@@ -118,26 +117,37 @@ char *js_intl_strip_unicode_extensions(JSContext *ctx, const char *locale)
    Unicode extensions stripped, or "en-US" if list is empty.
    Returns a newly allocated string, or NULL on error/exception.
    Caller must js_free the result. */
-const char *intl_all_numbering_systems[] = {
-    "adlm", "ahom", "arab", "arabext", "armn", "armnlow", "bali", "beng", "bhks",
-    "brah", "cakm", "cham", "cyrl", "deva", "diak", "ethi", "finance", "fullwide",
-    "gara", "geor", "gong", "gonm", "grek", "greklow", "gujr", "gukh", "guru",
-    "hanidays", "hanidec", "hans", "hansfin", "hant", "hantfin", "hebr", "hmng",
-    "hmnp", "java", "jpan", "jpanfin", "jpanyear", "kali", "kawi", "khmr", "knda",
-    "krai", "lana", "lanatham", "laoo", "latn", "lepc", "limb", "mathbold", "mathdbl",
-    "mathmono", "mathsanb", "mathsans", "mlym", "modi", "mong", "mroo", "mtei",
-    "mymr", "mymrepka", "mymrpao", "mymrshan", "mymrtlng", "nagm", "native", "newa",
-    "nkoo", "olck", "onao", "orya", "osma", "outlined", "rohg", "roman", "romanlow",
-    "saur", "segment", "shrd", "sind", "sinh", "sora", "sund", "sunu", "takr",
-    "talu", "taml", "tamldec", "telu", "thai", "tibt", "tirh", "tnsa", "tols",
-    "traditio", "vaii", "wara", "wcho"
+const CString intl_all_numbering_systems[] = {
+    CSTR("adlm"), CSTR("ahom"), CSTR("arab"), CSTR("arabext"), CSTR("armn"), CSTR("armnlow"), CSTR("bali"), CSTR("beng"), CSTR("bhks"),
+    CSTR("brah"), CSTR("cakm"), CSTR("cham"), CSTR("cyrl"), CSTR("deva"), CSTR("diak"), CSTR("ethi"), CSTR("finance"), CSTR("fullwide"),
+    CSTR("gara"), CSTR("geor"), CSTR("gong"), CSTR("gonm"), CSTR("grek"), CSTR("greklow"), CSTR("gujr"), CSTR("gukh"), CSTR("guru"),
+    CSTR("hanidays"), CSTR("hanidec"), CSTR("hans"), CSTR("hansfin"), CSTR("hant"), CSTR("hantfin"), CSTR("hebr"), CSTR("hmng"),
+    CSTR("hmnp"), CSTR("java"), CSTR("jpan"), CSTR("jpanfin"), CSTR("jpanyear"), CSTR("kali"), CSTR("kawi"), CSTR("khmr"), CSTR("knda"),
+    CSTR("krai"), CSTR("lana"), CSTR("lanatham"), CSTR("laoo"), CSTR("latn"), CSTR("lepc"), CSTR("limb"), CSTR("mathbold"), CSTR("mathdbl"),
+    CSTR("mathmono"), CSTR("mathsanb"), CSTR("mathsans"), CSTR("mlym"), CSTR("modi"), CSTR("mong"), CSTR("mroo"), CSTR("mtei"),
+    CSTR("mymr"), CSTR("mymrepka"), CSTR("mymrpao"), CSTR("mymrshan"), CSTR("mymrtlng"), CSTR("nagm"), CSTR("native"), CSTR("newa"),
+    CSTR("nkoo"), CSTR("olck"), CSTR("onao"), CSTR("orya"), CSTR("osma"), CSTR("outlined"), CSTR("rohg"), CSTR("roman"), CSTR("romanlow"),
+    CSTR("saur"), CSTR("segment"), CSTR("shrd"), CSTR("sind"), CSTR("sinh"), CSTR("sora"), CSTR("sund"), CSTR("sunu"), CSTR("takr"),
+    CSTR("talu"), CSTR("taml"), CSTR("tamldec"), CSTR("telu"), CSTR("thai"), CSTR("tibt"), CSTR("tirh"), CSTR("tnsa"), CSTR("tols"),
+    CSTR("traditio"), CSTR("vaii"), CSTR("wara"), CSTR("wcho")
 };
 const int intl_all_numbering_systems_count = countof(intl_all_numbering_systems);
 
-const char *intl_supported_collations[] = {
-    "emoji", "eor", "phonebk"
+const CString intl_supported_collations[] = {
+    CSTR("emoji"), CSTR("eor"), CSTR("phonebk")
 };
 const int intl_supported_collations_count = countof(intl_supported_collations);
+
+/* compare a nul-terminated key with a CString table element */
+static int cmp_nul_cstring(const void *key, const void *elt)
+{
+    const char *s = (const char *)key;
+    const CString *e = (const CString *)elt;
+    int r = strncmp(s, e->p, e->len);
+    if (r != 0)
+        return r;
+    return (unsigned char)s[e->len];
+}
 
 static int cmp_str(const void *a, const void *b)
 {
@@ -148,29 +158,29 @@ static int is_valid_numbering_system(const char *name)
 {
     if (!strcmp(name, "native") || !strcmp(name, "traditio") || !strcmp(name, "finance"))
         return 0;
-    return bsearch(&name, intl_all_numbering_systems,
-                   (size_t)intl_all_numbering_systems_count, sizeof(char *),
-                   cmp_str) != NULL;
+    return bsearch(name, intl_all_numbering_systems,
+                   (size_t)intl_all_numbering_systems_count, sizeof(CString),
+                   cmp_nul_cstring) != NULL;
 }
 
 int js_intl_string_to_numbering_system(const char *str)
 {
-    const char **p;
+    const CString *p;
     if (!str)
         return NS_UNKNOWN;
-    p = (const char**)bsearch(&str, intl_all_numbering_systems,
-                (size_t)intl_all_numbering_systems_count, sizeof(char *),
-                cmp_str);
+    p = (const CString *)bsearch(str, intl_all_numbering_systems,
+                (size_t)intl_all_numbering_systems_count, sizeof(CString),
+                cmp_nul_cstring);
     if (p)
         return (int)(p - intl_all_numbering_systems);
     return NS_UNKNOWN;
 }
 
-const char *js_intl_numbering_system_to_string(int ns)
+CString js_intl_numbering_system_to_string(int ns)
 {
     if (ns >= 0 && ns < intl_all_numbering_systems_count)
         return intl_all_numbering_systems[ns];
-    return NULL;
+    return CString();
 }
 
 /* Extract a Unicode extension keyword value from a canonicalized locale string.
@@ -273,16 +283,16 @@ char *js_intl_extract_locale(JSContext *ctx, int argc, JSValueConst *argv)
     char *res = NULL;
 
     if (argc == 0 || JS_IsUndefined(argv[0]))
-        return js_strdup(ctx, "en-US");
+        return ctx->Strdup(CSTR("en-US"));
 
     if (js_canonicalizeLocaleList_first(ctx, argv[0], &canonical) < 0)
         return NULL;
     if (!canonical)
-        return js_strdup(ctx, "en-US");
+        return ctx->Strdup(CSTR("en-US"));
     res = js_intl_strip_unicode_extensions(ctx, canonical);
     js_free(ctx, canonical);
     if (!res)
-        res = js_strdup(ctx, "en-US");
+        res = ctx->Strdup(CSTR("en-US"));
     return res;
 }
 
@@ -309,7 +319,7 @@ JSValue js_intl_supportedLocalesOf(JSContext *ctx, JSValueConst this_val,
         if (JS_IsException(options))
             return JS_EXCEPTION;
         {
-            int lm = js_intl_get_string_option(ctx, options, "localeMatcher",
+            int lm = js_intl_get_string_option(ctx, options, CSTR("localeMatcher"),
                                                 intl_localeMatcher_names, 2,
                                                 INTL_LOCALEMATCHER_BESTFIT);
             if (lm < 0) {
@@ -442,21 +452,21 @@ static void strntoupper(char *s, int len)
    This operates on the ASCII-lowercase form.  */
 static int is_grandfathered_irregular(const char *tag)
 {
-    static const char *irregular[] = {
-        "en-gb-oed", "i-ami", "i-bnn", "i-default", "i-enochian",
-        "i-hak", "i-klingon", "i-lux", "i-mingo", "i-navajo",
-        "i-pwn", "i-tao", "i-tay", "i-tsu", "sgn-be-fr",
-        "sgn-be-nl", "sgn-ch-de"
+    static const CString irregular[] = {
+        CSTR("en-gb-oed"), CSTR("i-ami"), CSTR("i-bnn"), CSTR("i-default"), CSTR("i-enochian"),
+        CSTR("i-hak"), CSTR("i-klingon"), CSTR("i-lux"), CSTR("i-mingo"), CSTR("i-navajo"),
+        CSTR("i-pwn"), CSTR("i-tao"), CSTR("i-tay"), CSTR("i-tsu"), CSTR("sgn-be-fr"),
+        CSTR("sgn-be-nl"), CSTR("sgn-ch-de")
     };
-    static const char *regular_non_uts35[] = {
-        "no-bok", "no-nyn", "zh-min", "zh-min-nan"
+    static const CString regular_non_uts35[] = {
+        CSTR("no-bok"), CSTR("no-nyn"), CSTR("zh-min"), CSTR("zh-min-nan")
     };
     int i;
     for (i = 0; i < (int)countof(irregular); i++)
-        if (!strcasecmp(tag, irregular[i]))
+        if (irregular[i].EqualsNulNoCase(tag))
             return 1;
     for (i = 0; i < (int)countof(regular_non_uts35); i++)
-        if (!strcasecmp(tag, regular_non_uts35[i]))
+        if (regular_non_uts35[i].EqualsNulNoCase(tag))
             return 1;
     return 0;
 }
@@ -1293,13 +1303,13 @@ void js_intl_dbuf_init(JSContext *ctx, DynBuf *s)
 JSValue js_intl_new_constructor(JSContext *ctx, JSValue intl_obj,
                                  int intl_idx,
                                  JSClassID class_id,
-                                 const char *name,
+                                 CString name,
                                  JSCFunction *func, int length,
                                  JSCFunctionEnum cproto, int magic,
                                  const JSCFunctionListEntry *static_funcs, int n_static,
                                  const JSCFunctionListEntry *proto_funcs, int n_proto)
 {
-    JSValue ctor = ctx->NewCConstructor((int)class_id, CString::FromNul(name, CSTRING_MAX_LEN), func, length, cproto, magic,
+    JSValue ctor = ctx->NewCConstructor((int)class_id, name, func, length, cproto, magic,
                                        JS_UNDEFINED,
                                        static_funcs, n_static,
                                        proto_funcs, n_proto,
@@ -1308,7 +1318,7 @@ JSValue js_intl_new_constructor(JSContext *ctx, JSValue intl_obj,
         return JS_EXCEPTION;
     if (intl_idx >= 0)
         ctx->SetContextValue(intl_idx, ctx->DupValue(ctor));
-    if (ctx->DefinePropertyValueStr(intl_obj, CString::FromNul(name, CSTRING_MAX_LEN), ctor,
+    if (ctx->DefinePropertyValueStr(intl_obj, name, ctor,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
         return JS_EXCEPTION;
     return JS_UNDEFINED;
@@ -1321,7 +1331,7 @@ JSValue js_intl_new_constructor(JSContext *ctx, JSValue intl_obj,
 /* Internal core: canonicalize locales into a C array of strings.
    Returns 0 on success, -1 on exception.
    On success, *plocales is an array of canonical strings (allocated with
-   js_strdup / js_realloc) and *pcount is the number of strings.
+   Strdup / js_realloc) and *pcount is the number of strings.
    Caller must free with js_canonicalizeLocaleList_free_c(). */
 static int js_canonicalizeLocaleList_core(JSContext *ctx, JSValueConst locales,
                                            char ***plocales, int *pcount)
@@ -1587,14 +1597,14 @@ static JSValue js_intl_supportedValuesOf(JSContext *ctx, JSValueConst this_val,
         int i;
         for (i = 0; i < CAL_COUNT; i++) {
             ctx->DefinePropertyValueUint32(result, (uint32_t)i,
-                                         ctx->NewString(CString::FromNul(ti_calendar_enum_to_string((CalendarType)i), CSTRING_MAX_LEN)),
+                                         ctx->NewString(ti_calendar_name((CalendarType)i)),
                                          JS_PROP_C_W_E);
         }
     } else if (!strcmp(key, "collation")) {
         int i;
         for (i = 0; i < intl_supported_collations_count; i++) {
             ctx->DefinePropertyValueUint32(result, (uint32_t)i,
-                                         ctx->NewString(CString::FromNul(intl_supported_collations[i], CSTRING_MAX_LEN)),
+                                         ctx->NewString(intl_supported_collations[i]),
                                          JS_PROP_C_W_E);
         }
     } else if (!strcmp(key, "currency")) {
@@ -1608,7 +1618,7 @@ static JSValue js_intl_supportedValuesOf(JSContext *ctx, JSValueConst this_val,
         int i;
         for (i = 0; i < intl_all_numbering_systems_count; i++) {
             ctx->DefinePropertyValueUint32(result, (uint32_t)i,
-                                         ctx->NewString(CString::FromNul(intl_all_numbering_systems[i], CSTRING_MAX_LEN)),
+                                         ctx->NewString(intl_all_numbering_systems[i]),
                                          JS_PROP_C_W_E);
         }
     } else if (!strcmp(key, "timeZone")) {
@@ -1622,7 +1632,7 @@ static JSValue js_intl_supportedValuesOf(JSContext *ctx, JSValueConst this_val,
         int i;
         for (i = 0; i < sanctioned_simple_units_count; i++) {
             ctx->DefinePropertyValueUint32(result, (uint32_t)i,
-                                         ctx->NewString(CString::FromNul(sanctioned_simple_units[i], CSTRING_MAX_LEN)),
+                                         ctx->NewString(sanctioned_simple_units[i]),
                                          JS_PROP_C_W_E);
         }
     } else {
@@ -1742,12 +1752,12 @@ fail:
 
 int js_intl_options_has_date_fields(JSContext *ctx, JSValueConst options)
 {
-    static const char *date_fields[] = {"weekday", "year", "month", "day", "dateStyle"};
+    static const CString date_fields[] = {CSTR("weekday"), CSTR("year"), CSTR("month"), CSTR("day"), CSTR("dateStyle")};
     int i;
     if (JS_IsUndefined(options) || JS_IsNull(options))
         return 0;
     for (i = 0; i < 5; i++) {
-        JSValue v = ctx->GetPropertyStr(options, CString::FromNul(date_fields[i], CSTRING_MAX_LEN));
+        JSValue v = ctx->GetPropertyStr(options, date_fields[i]);
         if (JS_IsException(v)) {
             ctx->FreeValue(v);
             return -1;
@@ -1763,12 +1773,12 @@ int js_intl_options_has_date_fields(JSContext *ctx, JSValueConst options)
 
 int js_intl_options_has_time_fields(JSContext *ctx, JSValueConst options)
 {
-    static const char *time_fields[] = {"hour", "minute", "second", "timeStyle"};
+    static const CString time_fields[] = {CSTR("hour"), CSTR("minute"), CSTR("second"), CSTR("timeStyle")};
     int i;
     if (JS_IsUndefined(options) || JS_IsNull(options))
         return 0;
     for (i = 0; i < 4; i++) {
-        JSValue v = ctx->GetPropertyStr(options, CString::FromNul(time_fields[i], CSTRING_MAX_LEN));
+        JSValue v = ctx->GetPropertyStr(options, time_fields[i]);
         if (JS_IsException(v)) {
             ctx->FreeValue(v);
             return -1;

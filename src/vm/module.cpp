@@ -293,7 +293,7 @@ static char *js_default_module_normalize_name(JSContext *ctx,
 
     if (name[0] != '.') {
         /* if no initial dot, the module name is not modified */
-        return ctx->Strdup(name);
+        return ctx->Strdup(CString::FromNul(name, CSTRING_MAX_LEN));
     }
 
     r = strrchr(base_name, '/');

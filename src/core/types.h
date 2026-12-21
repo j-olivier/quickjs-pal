@@ -627,8 +627,7 @@ struct JSContext {
     void *MallocArray(size_t nmemb, size_t elem_size);
     void *MalloczArray(size_t nmemb, size_t elem_size);
     void *ReallocArray(void *ptr, size_t nmemb, size_t elem_size, size_t *pslack);
-    char *Strdup(const char *str);
-    char *Strndup(const char *s, size_t n);
+    char *Strdup(CString str);
 
     /* exceptions */
     JSValue ThrowTypeErrorDetachedArrayBuffer();

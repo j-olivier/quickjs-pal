@@ -37,12 +37,12 @@ int js_add_durationformat(JSContext *ctx, JSValue intl_obj);
 
 /* Read a string option. Returns index in valid_values[], or -1 on error.
    If property is undefined, returns default_index. */
-int js_intl_get_string_option(JSContext *ctx, JSValueConst options, const char *prop,
-                               const char **valid_values, int num_values, int default_index);
+int js_intl_get_string_option(JSContext *ctx, JSValueConst options, CString prop,
+                               const CString *valid_values, int num_values, int default_index);
 
 /* Read a numeric option. Returns 1 if present and valid, 0 if undefined, -1 on error.
    Value is stored in *pval. Throws RangeError if out of range or NaN. */
-int js_intl_get_number_option(JSContext *ctx, JSValueConst options, const char *prop,
+int js_intl_get_number_option(JSContext *ctx, JSValueConst options, CString prop,
                                int *pval, int val_min, int val_max);
 
 JSValue js_intl_get_options_object(JSContext *ctx, JSValueConst options);
@@ -59,7 +59,7 @@ const char *js_intl_find_u_extension(const char *locale);
 int js_intl_locale_has_key(const char *locale, const char *key);
 BOOL js_intl_collation_is_supported(const char *collation, const char *locale);
 
-extern const char *intl_all_numbering_systems[];
+extern const CString intl_all_numbering_systems[];
 extern const int intl_all_numbering_systems_count;
 
 enum {
@@ -168,14 +168,14 @@ enum {
 };
 
 int js_intl_string_to_numbering_system(const char *str);
-const char *js_intl_numbering_system_to_string(int ns);
+CString js_intl_numbering_system_to_string(int ns);
 uint32_t nf_get_digit(int ns, int d);
 void nf_put_digit(DynBuf *db, int ns, int d);
 
 
-extern const char *intl_supported_collations[];
+extern const CString intl_supported_collations[];
 extern const int intl_supported_collations_count;
-extern const char *sanctioned_simple_units[];
+extern const CString sanctioned_simple_units[];
 extern const int sanctioned_simple_units_count;
 
 enum {
@@ -187,13 +187,13 @@ enum {
     PLURAL_OTHER,
     PLURAL_COUNT
 };
-extern const char *plural_category_names[PLURAL_COUNT];
+extern const CString plural_category_names[PLURAL_COUNT];
 char *js_intl_extract_locale(JSContext *ctx, int argc, JSValueConst *argv);
 void js_intl_dbuf_init(JSContext *ctx, DynBuf *s);
 JSValue js_intl_new_constructor(JSContext *ctx, JSValue intl_obj,
                                  int intl_idx,
                                  JSClassID class_id,
-                                 const char *name,
+                                 CString name,
                                  JSCFunction *func, int length,
                                  JSCFunctionEnum cproto, int magic,
                                  const JSCFunctionListEntry *static_funcs, int n_static,
@@ -205,7 +205,7 @@ enum {
     INTL_LOCALEMATCHER_LOOKUP = 0,
     INTL_LOCALEMATCHER_BESTFIT = 1,
 };
-extern const char *intl_localeMatcher_names[2];
+extern const CString intl_localeMatcher_names[2];
 
 /* Locale data structures */
 typedef struct {

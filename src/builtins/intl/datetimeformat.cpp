@@ -22,7 +22,7 @@ enum {
     DTF_STYLE_SHORT,
     DTF_STYLE_UNSET,
 };
-static const char *dtf_style_names[] = {"full", "long", "medium", "short"};
+static const CString dtf_style_names[] = {CSTR("full"), CSTR("long"), CSTR("medium"), CSTR("short")};
 
 enum {
     DTF_HOURCYCLE_H11 = 0,
@@ -32,7 +32,7 @@ enum {
     DTF_HOURCYCLE_UNSET,
 };
 
-static const char *dtf_hourcycle_names[] = {"h11", "h12", "h23", "h24"};
+static const CString dtf_hourcycle_names[] = {CSTR("h11"), CSTR("h12"), CSTR("h23"), CSTR("h24")};
 
 enum {
     DTF_WEEKDAY_NARROW = 0,
@@ -40,7 +40,7 @@ enum {
     DTF_WEEKDAY_LONG,
     DTF_WEEKDAY_UNSET,
 };
-static const char *dtf_weekday_names[] = {"narrow", "short", "long"};
+static const CString dtf_weekday_names[] = {CSTR("narrow"), CSTR("short"), CSTR("long")};
 
 enum {
     DTF_ERA_NARROW = 0,
@@ -48,14 +48,14 @@ enum {
     DTF_ERA_LONG,
     DTF_ERA_UNSET,
 };
-static const char *dtf_era_names[] = {"narrow", "short", "long"};
+static const CString dtf_era_names[] = {CSTR("narrow"), CSTR("short"), CSTR("long")};
 
 enum {
     DTF_YEAR_2DIGIT = 0,
     DTF_YEAR_NUMERIC,
     DTF_YEAR_UNSET,
 };
-static const char *dtf_year_names[] = {"2-digit", "numeric"};
+static const CString dtf_year_names[] = {CSTR("2-digit"), CSTR("numeric")};
 
 enum {
     DTF_MONTH_2DIGIT = 0,
@@ -65,14 +65,14 @@ enum {
     DTF_MONTH_LONG,
     DTF_MONTH_UNSET,
 };
-static const char *dtf_month_names[] = {"2-digit", "numeric", "narrow", "short", "long"};
+static const CString dtf_month_names[] = {CSTR("2-digit"), CSTR("numeric"), CSTR("narrow"), CSTR("short"), CSTR("long")};
 
 enum {
     DTF_DAY_2DIGIT = 0,
     DTF_DAY_NUMERIC,
     DTF_DAY_UNSET,
 };
-static const char *dtf_day_names[] = {"2-digit", "numeric"};
+static const CString dtf_day_names[] = {CSTR("2-digit"), CSTR("numeric")};
 
 enum {
     DTF_DAYPERIOD_NARROW = 0,
@@ -80,28 +80,28 @@ enum {
     DTF_DAYPERIOD_LONG,
     DTF_DAYPERIOD_UNSET,
 };
-static const char *dtf_dayperiod_names[] = {"narrow", "short", "long"};
+static const CString dtf_dayperiod_names[] = {CSTR("narrow"), CSTR("short"), CSTR("long")};
 
 enum {
     DTF_HOUR_2DIGIT = 0,
     DTF_HOUR_NUMERIC,
     DTF_HOUR_UNSET,
 };
-static const char *dtf_hour_names[] = {"2-digit", "numeric"};
+static const CString dtf_hour_names[] = {CSTR("2-digit"), CSTR("numeric")};
 
 enum {
     DTF_MINUTE_2DIGIT = 0,
     DTF_MINUTE_NUMERIC,
     DTF_MINUTE_UNSET,
 };
-static const char *dtf_minute_names[] = {"2-digit", "numeric"};
+static const CString dtf_minute_names[] = {CSTR("2-digit"), CSTR("numeric")};
 
 enum {
     DTF_SECOND_2DIGIT = 0,
     DTF_SECOND_NUMERIC,
     DTF_SECOND_UNSET,
 };
-static const char *dtf_second_names[] = {"2-digit", "numeric"};
+static const CString dtf_second_names[] = {CSTR("2-digit"), CSTR("numeric")};
 
 enum {
     DTF_TIMEZONE_SHORT = 0,
@@ -112,14 +112,14 @@ enum {
     DTF_TIMEZONE_LONGGENERIC,
     DTF_TIMEZONE_UNSET,
 };
-static const char *dtf_timezonename_names[] = {"short", "long", "shortOffset", "longOffset", "shortGeneric", "longGeneric"};
+static const CString dtf_timezonename_names[] = {CSTR("short"), CSTR("long"), CSTR("shortOffset"), CSTR("longOffset"), CSTR("shortGeneric"), CSTR("longGeneric")};
 
 enum {
     DTF_FORMATMATCHER_BASIC = 0,
     DTF_FORMATMATCHER_BESTFIT,
     DTF_FORMATMATCHER_UNSET,
 };
-static const char *dtf_formatmatcher_names[] = {"basic", "best fit"};
+static const CString dtf_formatmatcher_names[] = {CSTR("basic"), CSTR("best fit")};
 
 /* Validate Unicode Locale Identifier type: alphanum{3,8} (- alphanum{3,8})* */
 static int is_valid_locale_type(const char *str)
@@ -2247,7 +2247,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
     {
         char tz[TI_TIMEZONE_BUF_SIZE];
         ti_get_default_timezone(tz, sizeof(tz));
-        s->timeZone = js_strdup(ctx, tz);
+        s->timeZone = ctx->Strdup(CString::FromNul(tz, CSTRING_MAX_LEN));
     }
     s->dateStyle = DTF_STYLE_UNSET;
     s->timeStyle = DTF_STYLE_UNSET;
@@ -2298,10 +2298,10 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
                 if (cal) {
                     if (!strcasecmp(cal, "islamicc")) {
                         js_free(ctx, cal);
-                        cal = js_strdup(ctx, "islamic-civil");
+                        cal = ctx->Strdup(CSTR("islamic-civil"));
                     } else if (!strcasecmp(cal, "ethiopic-amete-alem")) {
                         js_free(ctx, cal);
-                        cal = js_strdup(ctx, "ethioaa");
+                        cal = ctx->Strdup(CSTR("ethioaa"));
                     }
                     if (cal) {
                         int cal_enum = ti_calendar_string_to_enum(cal);
@@ -2364,7 +2364,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
 
         /* Step 5: localeMatcher (read for spec order, ignore value) */
         {
-            int lm = js_intl_get_string_option(ctx, options, "localeMatcher",
+            int lm = js_intl_get_string_option(ctx, options, CSTR("localeMatcher"),
                                                 intl_localeMatcher_names, 2,
                                                 INTL_LOCALEMATCHER_BESTFIT);
             if (lm < 0)
@@ -2465,7 +2465,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
 
         /* Step 13: hourCycle */
         {
-            int hc = js_intl_get_string_option(ctx, options, "hourCycle",
+            int hc = js_intl_get_string_option(ctx, options, CSTR("hourCycle"),
                                                 dtf_hourcycle_names, 4, 4);
             if (hc < 0)
                 goto fail;
@@ -2504,9 +2504,9 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
                     if (str[0] == '+' || str[0] == '-') {
                         tz = canonicalize_offset_time_zone(ctx, str);
                     } else if (!strcasecmp(str, "UTC")) {
-                        tz = js_strdup(ctx, "UTC");
+                        tz = ctx->Strdup(CSTR("UTC"));
                     } else {
-                        tz = js_strdup(ctx, str);
+                        tz = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
                     }
                     js_free(ctx, s->timeZone);
                     s->timeZone = tz;
@@ -2520,42 +2520,42 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
         }
 
         /* Step 37: Table 7 options in table order */
-        s->weekday = js_intl_get_string_option(ctx, options, "weekday",
+        s->weekday = js_intl_get_string_option(ctx, options, CSTR("weekday"),
                                                   dtf_weekday_names, 3,
                                                   DTF_WEEKDAY_UNSET);
         if (s->weekday < 0) goto fail;
-        s->era = js_intl_get_string_option(ctx, options, "era",
+        s->era = js_intl_get_string_option(ctx, options, CSTR("era"),
                                               dtf_era_names, 3,
                                               DTF_ERA_UNSET);
         if (s->era < 0) goto fail;
-        s->year = js_intl_get_string_option(ctx, options, "year",
+        s->year = js_intl_get_string_option(ctx, options, CSTR("year"),
                                              dtf_year_names, 2,
                                              DTF_YEAR_UNSET);
         if (s->year < 0) goto fail;
         s->has_year_option = (s->year != DTF_YEAR_UNSET);
-        s->month = js_intl_get_string_option(ctx, options, "month",
+        s->month = js_intl_get_string_option(ctx, options, CSTR("month"),
                                               dtf_month_names, 5,
                                               DTF_MONTH_UNSET);
         if (s->month < 0) goto fail;
         s->has_month_option = (s->month != DTF_MONTH_UNSET);
-        s->day = js_intl_get_string_option(ctx, options, "day",
+        s->day = js_intl_get_string_option(ctx, options, CSTR("day"),
                                             dtf_day_names, 2,
                                             DTF_DAY_UNSET);
         if (s->day < 0) goto fail;
         s->has_day_option = (s->day != DTF_DAY_UNSET);
-        s->dayPeriod = js_intl_get_string_option(ctx, options, "dayPeriod",
+        s->dayPeriod = js_intl_get_string_option(ctx, options, CSTR("dayPeriod"),
                                                   dtf_dayperiod_names, 3,
                                                   DTF_DAYPERIOD_UNSET);
         if (s->dayPeriod < 0) goto fail;
-        s->hour = js_intl_get_string_option(ctx, options, "hour",
+        s->hour = js_intl_get_string_option(ctx, options, CSTR("hour"),
                                              dtf_hour_names, 2,
                                              DTF_HOUR_UNSET);
         if (s->hour < 0) goto fail;
-        s->minute = js_intl_get_string_option(ctx, options, "minute",
+        s->minute = js_intl_get_string_option(ctx, options, CSTR("minute"),
                                                dtf_minute_names, 2,
                                                DTF_MINUTE_UNSET);
         if (s->minute < 0) goto fail;
-        s->second = js_intl_get_string_option(ctx, options, "second",
+        s->second = js_intl_get_string_option(ctx, options, CSTR("second"),
                                                dtf_second_names, 2,
                                                DTF_SECOND_UNSET);
         if (s->second < 0) goto fail;
@@ -2563,7 +2563,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
         /* fractionalSecondDigits: GetNumberOption(options, prop, 1, 3, undefined) */
         {
             int fsd;
-            ret = js_intl_get_number_option(ctx, options, "fractionalSecondDigits", &fsd, 1, 3);
+            ret = js_intl_get_number_option(ctx, options, CSTR("fractionalSecondDigits"), &fsd, 1, 3);
             if (ret < 0) goto fail;
             if (ret > 0) {
                 s->fractionalSecondDigits = fsd;
@@ -2571,27 +2571,27 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
             }
         }
 
-        s->timeZoneName = js_intl_get_string_option(ctx, options, "timeZoneName",
+        s->timeZoneName = js_intl_get_string_option(ctx, options, CSTR("timeZoneName"),
                                                       dtf_timezonename_names, 6,
                                                       DTF_TIMEZONE_UNSET);
         if (s->timeZoneName < 0) goto fail;
 
         /* Step 37 (continued): formatMatcher */
-        s->formatMatcher = js_intl_get_string_option(ctx, options, "formatMatcher",
+        s->formatMatcher = js_intl_get_string_option(ctx, options, CSTR("formatMatcher"),
                                                       dtf_formatmatcher_names, 2,
                                                       DTF_FORMATMATCHER_UNSET);
         if (s->formatMatcher < 0) goto fail;
 
         /* Step 38: dateStyle */
         {
-            int ds_idx = js_intl_get_string_option(ctx, options, "dateStyle",
+            int ds_idx = js_intl_get_string_option(ctx, options, CSTR("dateStyle"),
                                                     dtf_style_names, 4,
                                                     DTF_STYLE_UNSET);
             if (ds_idx < 0)
                 goto fail;
 
             /* Step 40: timeStyle */
-            int ts_idx = js_intl_get_string_option(ctx, options, "timeStyle",
+            int ts_idx = js_intl_get_string_option(ctx, options, CSTR("timeStyle"),
                                                     dtf_style_names, 4,
                                                     DTF_STYLE_UNSET);
             if (ts_idx < 0)
@@ -2600,14 +2600,14 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
             int has_style = (ds_idx != DTF_STYLE_UNSET || ts_idx != DTF_STYLE_UNSET);
 
             if (has_style) {
-                static const char *conflicting[] = {
-                    "weekday", "era", "year", "month", "day",
-                    "dayPeriod", "hour", "minute", "second",
-                    "fractionalSecondDigits", "timeZoneName"
+                static const CString conflicting[] = {
+                    CSTR("weekday"), CSTR("era"), CSTR("year"), CSTR("month"), CSTR("day"),
+                    CSTR("dayPeriod"), CSTR("hour"), CSTR("minute"), CSTR("second"),
+                    CSTR("fractionalSecondDigits"), CSTR("timeZoneName")
                 };
                 int i;
                 for (i = 0; i < 11; i++) {
-                    JSValue v = ctx->GetPropertyStr(options, CString::FromNul(conflicting[i], CSTRING_MAX_LEN));
+                    JSValue v = ctx->GetPropertyStr(options, conflicting[i]);
                     if (JS_IsException(v))
                         goto fail;
                     int is_undef = JS_IsUndefined(v);
@@ -2697,7 +2697,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
                     !strcmp(ext_val, "h23") || !strcmp(ext_val, "h24"))
                     hc_valid = 1;
                 if (hc_valid && !s->has_hour12 &&
-                    (!s->has_hourCycle_option || !strcmp(ext_val, dtf_hourcycle_names[s->hourCycle])))
+                    (!s->has_hourCycle_option || dtf_hourcycle_names[s->hourCycle].EqualsNul(ext_val)))
                     preserve_hc = 1;
                 js_free(ctx, ext_val);
             }
@@ -2738,7 +2738,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
                 goto fail;
             }
             js_free(ctx, s->locale);
-            s->locale = js_strdup(ctx, (char *)db.buf);
+            s->locale = ctx->Strdup(CString::FromNul((char *)db.buf, CSTRING_MAX_LEN));
             dbuf_free(&db);
         }
     }
@@ -3817,15 +3817,15 @@ static JSValue js_datetimeformat_resolvedOptions(JSContext *ctx, JSValueConst th
     ctx->DefinePropertyValueStr(obj, CSTR("locale"),
                                ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     ctx->DefinePropertyValueStr(obj, CSTR("calendar"),
-                               ctx->NewString(CString::FromNul(ti_calendar_enum_to_string((CalendarType)s->calendar), CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                               ctx->NewString(ti_calendar_name((CalendarType)s->calendar)), JS_PROP_C_W_E);
     ctx->DefinePropertyValueStr(obj, CSTR("numberingSystem"),
-                               ctx->NewString(CString::FromNul(js_intl_numbering_system_to_string(s->numberingSystem), CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                               ctx->NewString(js_intl_numbering_system_to_string(s->numberingSystem)), JS_PROP_C_W_E);
     ctx->DefinePropertyValueStr(obj, CSTR("timeZone"),
                                ctx->NewString(CString::FromNul(s->timeZone, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     /* hourCycle only if hour-related formatting is used */
     if (s->has_hourCycle && (s->hour != DTF_HOUR_UNSET || s->timeStyle != DTF_STYLE_UNSET)) {
         ctx->DefinePropertyValueStr(obj, CSTR("hourCycle"),
-                                   ctx->NewString(CString::FromNul(dtf_hourcycle_names[s->hourCycle], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                                   ctx->NewString(dtf_hourcycle_names[s->hourCycle]), JS_PROP_C_W_E);
     }
     /* hour12 if hour-related formatting is used */
     if (s->hour != DTF_HOUR_UNSET || s->timeStyle != DTF_STYLE_UNSET) {
@@ -3835,44 +3835,44 @@ static JSValue js_datetimeformat_resolvedOptions(JSContext *ctx, JSValueConst th
     }
     if (s->weekday != DTF_WEEKDAY_UNSET)
         ctx->DefinePropertyValueStr(obj, CSTR("weekday"),
-                                   ctx->NewString(CString::FromNul(dtf_weekday_names[s->weekday], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                                   ctx->NewString(dtf_weekday_names[s->weekday]), JS_PROP_C_W_E);
     if (s->era != DTF_ERA_UNSET)
         ctx->DefinePropertyValueStr(obj, CSTR("era"),
-                                   ctx->NewString(CString::FromNul(dtf_era_names[s->era], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                                   ctx->NewString(dtf_era_names[s->era]), JS_PROP_C_W_E);
     if (s->year != DTF_YEAR_UNSET)
         ctx->DefinePropertyValueStr(obj, CSTR("year"),
-                                   ctx->NewString(CString::FromNul(dtf_year_names[s->year], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                                   ctx->NewString(dtf_year_names[s->year]), JS_PROP_C_W_E);
     if (s->month != DTF_MONTH_UNSET)
         ctx->DefinePropertyValueStr(obj, CSTR("month"),
-                                   ctx->NewString(CString::FromNul(dtf_month_names[s->month], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                                   ctx->NewString(dtf_month_names[s->month]), JS_PROP_C_W_E);
     if (s->day != DTF_DAY_UNSET)
         ctx->DefinePropertyValueStr(obj, CSTR("day"),
-                                   ctx->NewString(CString::FromNul(dtf_day_names[s->day], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                                   ctx->NewString(dtf_day_names[s->day]), JS_PROP_C_W_E);
     if (s->dayPeriod != DTF_DAYPERIOD_UNSET)
         ctx->DefinePropertyValueStr(obj, CSTR("dayPeriod"),
-                                   ctx->NewString(CString::FromNul(dtf_dayperiod_names[s->dayPeriod], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                                   ctx->NewString(dtf_dayperiod_names[s->dayPeriod]), JS_PROP_C_W_E);
     if (s->hour != DTF_HOUR_UNSET)
         ctx->DefinePropertyValueStr(obj, CSTR("hour"),
-                                   ctx->NewString(CString::FromNul(dtf_hour_names[s->hour], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                                   ctx->NewString(dtf_hour_names[s->hour]), JS_PROP_C_W_E);
     if (s->minute != DTF_MINUTE_UNSET)
         ctx->DefinePropertyValueStr(obj, CSTR("minute"),
-                                   ctx->NewString(CString::FromNul(dtf_minute_names[s->minute], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                                   ctx->NewString(dtf_minute_names[s->minute]), JS_PROP_C_W_E);
     if (s->second != DTF_SECOND_UNSET)
         ctx->DefinePropertyValueStr(obj, CSTR("second"),
-                                   ctx->NewString(CString::FromNul(dtf_second_names[s->second], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                                   ctx->NewString(dtf_second_names[s->second]), JS_PROP_C_W_E);
     if (s->has_fractionalSecondDigits) {
         ctx->DefinePropertyValueStr(obj, CSTR("fractionalSecondDigits"),
                                    ctx->NewInt32(s->fractionalSecondDigits), JS_PROP_C_W_E);
     }
     if (s->timeZoneName != DTF_TIMEZONE_UNSET)
         ctx->DefinePropertyValueStr(obj, CSTR("timeZoneName"),
-                                   ctx->NewString(CString::FromNul(dtf_timezonename_names[s->timeZoneName], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                                   ctx->NewString(dtf_timezonename_names[s->timeZoneName]), JS_PROP_C_W_E);
     if (s->dateStyle != DTF_STYLE_UNSET)
         ctx->DefinePropertyValueStr(obj, CSTR("dateStyle"),
-                                   ctx->NewString(CString::FromNul(dtf_style_names[s->dateStyle], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                                   ctx->NewString(dtf_style_names[s->dateStyle]), JS_PROP_C_W_E);
     if (s->timeStyle != DTF_STYLE_UNSET)
         ctx->DefinePropertyValueStr(obj, CSTR("timeStyle"),
-                                   ctx->NewString(CString::FromNul(dtf_style_names[s->timeStyle], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                                   ctx->NewString(dtf_style_names[s->timeStyle]), JS_PROP_C_W_E);
 
     ctx->FreeValue(unwrapped);
     return obj;
@@ -3906,7 +3906,7 @@ int js_add_datetimeformat(JSContext *ctx, JSValue intl_obj)
 
     if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
                                                 JS_INTL_CTOR_DATETIMEFORMAT,
-                                                js_datetimeformat_class_id, "DateTimeFormat",
+                                                js_datetimeformat_class_id, CSTR("DateTimeFormat"),
                                                 ft.generic, 0,
                                                 JS_CFUNC_constructor_or_func_flags, 0,
                                                 js_datetimeformat_static_funcs, countof(js_datetimeformat_static_funcs),

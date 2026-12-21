@@ -340,7 +340,7 @@ static JSValue js_zoneddatetime_get_calendarId(JSContext *ctx, JSValueConst this
     JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewString(CString::FromNul(ti_calendar_enum_to_string(s->calendar), CSTRING_MAX_LEN));
+    return ctx->NewString(ti_calendar_name(s->calendar));
 }
 
 /* Getters for date/time components (apply timezone offset for local wall-clock time) */
@@ -531,7 +531,7 @@ static JSValue js_zoneddatetime_get_era(JSContext *ctx, JSValueConst this_val)
     ti_iso_to_calendar_date(s->calendar, (int)year, month, day, &cal_year, &cal_m, &cal_d);
     ti_calendar_era_and_era_year(s->calendar, (int)year, month, day, cal_year, &era, &dummy_era_year);
     if (era != TI_ERA_UNKNOWN)
-        return ctx->NewString(CString::FromNul(ti_era_to_string(era), CSTRING_MAX_LEN));
+        return ctx->NewString(ti_era_name(era));
     return JS_UNDEFINED;
 }
 
@@ -1251,7 +1251,7 @@ static JSValue js_zoneddatetime_difference(JSContext *ctx, JSValueConst this_val
     if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
         return JS_EXCEPTION;
     if (argc >= 2 && !JS_IsUndefined(argv[1])) {
-        if (ti_parse_unit_option(ctx, argv[1], "largestUnit", &largestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED | TI_UNIT_OPT_ALLOW_AUTO, TI_UNIT_INVALID) < 0)
+        if (ti_parse_unit_option(ctx, argv[1], CSTR("largestUnit"), &largestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED | TI_UNIT_OPT_ALLOW_AUTO, TI_UNIT_INVALID) < 0)
             return JS_EXCEPTION;
 
         if (ti_get_rounding_increment_option(ctx, argv[1], &roundingIncrement) < 0)
@@ -1260,7 +1260,7 @@ static JSValue js_zoneddatetime_difference(JSContext *ctx, JSValueConst this_val
         if (ti_get_rounding_mode_option_default(ctx, argv[1], &roundingMode, ROUND_TRUNC) < 0)
             return JS_EXCEPTION;
 
-        if (ti_parse_unit_option(ctx, argv[1], "smallestUnit", &smallestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0)
+        if (ti_parse_unit_option(ctx, argv[1], CSTR("smallestUnit"), &smallestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0)
             return JS_EXCEPTION;
     }
     if (smallestUnit == TI_UNIT_INVALID)
@@ -1528,7 +1528,7 @@ static JSValue js_zoneddatetime_round(JSContext *ctx, JSValueConst this_val,
             return JS_EXCEPTION;
         }
         
-        if (ti_parse_unit_option(ctx, options, "smallestUnit", &unit, 0, (TIUnit)0) < 0) {
+        if (ti_parse_unit_option(ctx, options, CSTR("smallestUnit"), &unit, 0, (TIUnit)0) < 0) {
             ctx->FreeValue(options);
             return JS_EXCEPTION;
         }
@@ -1849,12 +1849,12 @@ static JSValue js_zoneddatetime_with(JSContext *ctx, JSValueConst this_val,
     if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
         return JS_EXCEPTION;
     if (argc >= 2 && !JS_IsUndefined(argv[1])) {
-        static const char *dis_values[] = { "earlier", "later", "compatible", "reject" };
-        static const char *offset_values[] = { "use", "ignore", "prefer", "reject" };
-        dis_idx = ti_get_string_option(ctx, argv[1], "disambiguation", dis_values, 4, 2);
+        static const CString dis_values[] = { CSTR("earlier"), CSTR("later"), CSTR("compatible"), CSTR("reject") };
+        static const CString offset_values[] = { CSTR("use"), CSTR("ignore"), CSTR("prefer"), CSTR("reject") };
+        dis_idx = ti_get_string_option(ctx, argv[1], CSTR("disambiguation"), dis_values, 4, 2);
         if (dis_idx < 0)
             return JS_EXCEPTION;
-        offset_idx = ti_get_string_option(ctx, argv[1], "offset", offset_values, 4, 3);
+        offset_idx = ti_get_string_option(ctx, argv[1], CSTR("offset"), offset_values, 4, 3);
         if (offset_idx < 0)
             return JS_EXCEPTION;
         if (ti_get_overflow_option(ctx, argv[1], &overflow_constrain) < 0)
@@ -2213,7 +2213,7 @@ static JSValue js_zoneddatetime_toString(JSContext *ctx, JSValueConst this_val,
         /* Step 5: smallestUnit */
         {
             TIUnit unit;
-            if (ti_parse_unit_option(ctx, argv[0], "smallestUnit", &unit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0)
+            if (ti_parse_unit_option(ctx, argv[0], CSTR("smallestUnit"), &unit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0)
                 return JS_EXCEPTION;
             if (unit != TI_UNIT_INVALID) {
                 smallestUnit = unit;
@@ -2824,11 +2824,11 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
             if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
                 return JS_EXCEPTION;
             if (argc >= 2) {
-                static const char *dis_values[] = { "earlier", "later", "compatible", "reject" };
-                if (ti_get_string_option(ctx, argv[1], "disambiguation", dis_values, 4, 2) < 0)
+                static const CString dis_values[] = { CSTR("earlier"), CSTR("later"), CSTR("compatible"), CSTR("reject") };
+                if (ti_get_string_option(ctx, argv[1], CSTR("disambiguation"), dis_values, 4, 2) < 0)
                     return JS_EXCEPTION;
-                static const char *offset_values[] = { "use", "ignore", "prefer", "reject" };
-                if (ti_get_string_option(ctx, argv[1], "offset", offset_values, 4, 3) < 0)
+                static const CString offset_values[] = { CSTR("use"), CSTR("ignore"), CSTR("prefer"), CSTR("reject") };
+                if (ti_get_string_option(ctx, argv[1], CSTR("offset"), offset_values, 4, 3) < 0)
                     return JS_EXCEPTION;
             }
             if (argc >= 2 && ti_get_overflow_option(ctx, argv[1], &overflow_dummy) < 0)
@@ -2980,12 +2980,12 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
                     return JS_EXCEPTION;
                 int dis_idx = 2; /* default compatible */
                 if (argc >= 2) {
-                    static const char *dis_values[] = { "earlier", "later", "compatible", "reject" };
-                    dis_idx = ti_get_string_option(ctx, argv[1], "disambiguation", dis_values, 4, 2);
+                    static const CString dis_values[] = { CSTR("earlier"), CSTR("later"), CSTR("compatible"), CSTR("reject") };
+                    dis_idx = ti_get_string_option(ctx, argv[1], CSTR("disambiguation"), dis_values, 4, 2);
                     if (dis_idx < 0)
                         return JS_EXCEPTION;
-                    static const char *offset_values[] = { "use", "ignore", "prefer", "reject" };
-                    offset_idx = ti_get_string_option(ctx, argv[1], "offset", offset_values, 4, 3);
+                    static const CString offset_values[] = { CSTR("use"), CSTR("ignore"), CSTR("prefer"), CSTR("reject") };
+                    offset_idx = ti_get_string_option(ctx, argv[1], CSTR("offset"), offset_values, 4, 3);
                     if (offset_idx < 0)
                         return JS_EXCEPTION;
                 }
@@ -3179,12 +3179,12 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
         if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
             return JS_EXCEPTION;
         if (argc >= 2) {
-            static const char *dis_values[] = { "earlier", "later", "compatible", "reject" };
-            dis_idx = ti_get_string_option(ctx, argv[1], "disambiguation", dis_values, 4, 2);
+            static const CString dis_values[] = { CSTR("earlier"), CSTR("later"), CSTR("compatible"), CSTR("reject") };
+            dis_idx = ti_get_string_option(ctx, argv[1], CSTR("disambiguation"), dis_values, 4, 2);
             if (dis_idx < 0)
                 return JS_EXCEPTION;
-            static const char *offset_values[] = { "use", "ignore", "prefer", "reject" };
-            offset_idx = ti_get_string_option(ctx, argv[1], "offset", offset_values, 4, 3);
+            static const CString offset_values[] = { CSTR("use"), CSTR("ignore"), CSTR("prefer"), CSTR("reject") };
+            offset_idx = ti_get_string_option(ctx, argv[1], CSTR("offset"), offset_values, 4, 3);
             if (offset_idx < 0)
                 return JS_EXCEPTION;
         }

@@ -134,7 +134,7 @@ static JSValue js_plainmonthday_get_calendarId(JSContext *ctx, JSValueConst this
     JSPlainMonthDayData *s = (JSPlainMonthDayData*)ctx->GetOpaque2(this_val, js_plainmonthday_class_id);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewString(CString::FromNul(ti_calendar_enum_to_string(s->calendar), CSTRING_MAX_LEN));
+    return ctx->NewString(ti_calendar_name(s->calendar));
 }
 
 static int pmd_day_of_week(int year, int month, int day)
@@ -179,7 +179,7 @@ static JSValue js_plainmonthday_get_era(JSContext *ctx, JSValueConst this_val)
     ti_calendar_era_and_era_year(s->calendar, s->iso_year, s->iso_month, s->iso_day,
                                   cal_y, &era, &dummy_era_year);
     if (era != TI_ERA_UNKNOWN)
-        return ctx->NewString(CString::FromNul(ti_era_to_string(era), CSTRING_MAX_LEN));
+        return ctx->NewString(ti_era_name(era));
     return JS_UNDEFINED;
 }
 

@@ -53,6 +53,16 @@ struct CString {
             n++;
         return CString(s, n);
     }
+    /* comparison with a nul-terminated string, bounded by len */
+    bool EqualsNul(const char *s) const {
+        return strncmp(s, p, len) == 0 && s[len] == 0;
+    }
+    bool EqualsNulNoCase(const char *s) const {
+        return strncasecmp(s, p, len) == 0 && s[len] == 0;
+    }
+    bool Equals(const char *s, size_t n) const {
+        return n == len && memcmp(s, p, len) == 0;
+    }
     template <size_t N> static CString FromArray(const char (&a)[N]) {
         return FromNul(a, N);
     }
@@ -367,8 +377,6 @@ void *js_realloc(JSContext *ctx, void *ptr, size_t size);
 size_t js_malloc_usable_size(JSContext *ctx, const void *ptr);
 void *js_realloc2(JSContext *ctx, void *ptr, size_t size, size_t *pslack);
 void *js_mallocz(JSContext *ctx, size_t size);
-char *js_strdup(JSContext *ctx, const char *str);
-char *js_strndup(JSContext *ctx, const char *s, size_t n);
 
 typedef struct JSMemoryUsage {
     int64_t malloc_size, malloc_limit, memory_used_size;

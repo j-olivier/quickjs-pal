@@ -72,10 +72,10 @@ static JSValue js_relativetimeformat_constructor(JSContext *ctx,
     if (!s)
         return JS_EXCEPTION;
 
-    s->locale = js_strdup(ctx, "en-US");
+    s->locale = ctx->Strdup(CSTR("en-US"));
     s->numberingSystem = NS_LATN;
-    s->style = js_strdup(ctx, "long");
-    s->numeric = js_strdup(ctx, "always");
+    s->style = ctx->Strdup(CSTR("long"));
+    s->numeric = ctx->Strdup(CSTR("always"));
 
     {
         char *loc = js_intl_extract_locale(ctx, argc, argv);
@@ -184,7 +184,7 @@ static JSValue js_relativetimeformat_constructor(JSContext *ctx,
                     goto fail;
                 }
                 js_free(ctx, s->style);
-                s->style = js_strdup(ctx, str);
+                s->style = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
                 ctx->FreeCString(str);
                 if (!s->style) {
                     ctx->FreeValue(options);
@@ -214,7 +214,7 @@ static JSValue js_relativetimeformat_constructor(JSContext *ctx,
                     goto fail;
                 }
                 js_free(ctx, s->numeric);
-                s->numeric = js_strdup(ctx, str);
+                s->numeric = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
                 ctx->FreeCString(str);
                 if (!s->numeric) {
                     ctx->FreeValue(options);
@@ -260,7 +260,7 @@ static JSValue js_relativetimeformat_constructor(JSContext *ctx,
                 return JS_EXCEPTION;
             }
             js_free(ctx, s->locale);
-            s->locale = js_strdup(ctx, (char *)db.buf);
+            s->locale = ctx->Strdup(CString::FromNul((char *)db.buf, CSTRING_MAX_LEN));
             dbuf_free(&db);
         }
     }
@@ -280,8 +280,8 @@ static JSValue js_relativetimeformat_constructor(JSContext *ctx,
     return JS_EXCEPTION;
 }
 
-static const char *relativetimeformat_units[] = {
-    "second", "minute", "hour", "day", "week", "month", "quarter", "year"
+static const CString relativetimeformat_units[] = {
+    CSTR("second"), CSTR("minute"), CSTR("hour"), CSTR("day"), CSTR("week"), CSTR("month"), CSTR("quarter"), CSTR("year")
 };
 
 static int js_relativetimeformat_validate(JSContext *ctx, int argc, JSValueConst *argv,
@@ -323,7 +323,7 @@ static int js_relativetimeformat_validate(JSContext *ctx, int argc, JSValueConst
     }
 
     for (i = 0; i < (int)countof(relativetimeformat_units); i++) {
-        if (!strcmp(unit_buf, relativetimeformat_units[i])) {
+        if (relativetimeformat_units[i].EqualsNul(unit_buf)) {
             valid = 1;
             break;
         }
@@ -342,7 +342,7 @@ static int rtf_unit_idx(const char *unit)
 {
     int i;
     for (i = 0; i < (int)countof(relativetimeformat_units); i++) {
-        if (!strcmp(unit, relativetimeformat_units[i]))
+        if (relativetimeformat_units[i].EqualsNul(unit))
             return i;
     }
     return -1;
@@ -712,7 +712,7 @@ static JSValue rtf_format_number_value(JSContext *ctx, JSRelativeTimeFormatData 
         return argv[1];
     }
 
-    ctx->SetPropertyStr(argv[1], CSTR("numberingSystem"), ctx->NewString(CString::FromNul(js_intl_numbering_system_to_string(s->numberingSystem), CSTRING_MAX_LEN)));
+    ctx->SetPropertyStr(argv[1], CSTR("numberingSystem"), ctx->NewString(js_intl_numbering_system_to_string(s->numberingSystem)));
     /* Some locales use min2 grouping by default (e.g. Polish) */
     if (strstart(s->locale, "pl", NULL)) {
         ctx->SetPropertyStr(argv[1], CSTR("useGrouping"), ctx->NewString(CSTR("min2")));
@@ -725,7 +725,7 @@ static JSValue rtf_format_number_value(JSContext *ctx, JSRelativeTimeFormatData 
 }
 
 static int rtf_add_number_parts(JSContext *ctx, JSValue arr, int *pidx, const char *num_str,
-                                const char *unit_name, const char *decimal_sep, const char *group_sep)
+                                CString unit_name, const char *decimal_sep, const char *group_sep)
 {
     const char *p = num_str;
     int decimal_len = decimal_sep ? (int)strlen(decimal_sep) : 0;
@@ -738,7 +738,7 @@ static int rtf_add_number_parts(JSContext *ctx, JSValue arr, int *pidx, const ch
             if (JS_IsException(part)) return -1;
             ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("group")));
             ctx->SetPropertyStr(part, CSTR("value"), ctx->NewStringLen(p, (size_t)group_len));
-            ctx->SetPropertyStr(part, CSTR("unit"), ctx->NewString(CString::FromNul(unit_name, CSTRING_MAX_LEN)));
+            ctx->SetPropertyStr(part, CSTR("unit"), ctx->NewString(unit_name));
             ctx->DefinePropertyValueUint32(arr, (uint32_t)(*pidx)++, part, JS_PROP_C_W_E);
             p += group_len;
         } else if (decimal_len > 0 && !memcmp(p, decimal_sep, (size_t)decimal_len)) {
@@ -746,7 +746,7 @@ static int rtf_add_number_parts(JSContext *ctx, JSValue arr, int *pidx, const ch
             if (JS_IsException(part)) return -1;
             ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("decimal")));
             ctx->SetPropertyStr(part, CSTR("value"), ctx->NewStringLen(p, (size_t)decimal_len));
-            ctx->SetPropertyStr(part, CSTR("unit"), ctx->NewString(CString::FromNul(unit_name, CSTRING_MAX_LEN)));
+            ctx->SetPropertyStr(part, CSTR("unit"), ctx->NewString(unit_name));
             ctx->DefinePropertyValueUint32(arr, (uint32_t)(*pidx)++, part, JS_PROP_C_W_E);
             p += decimal_len;
             in_fraction = 1;
@@ -758,7 +758,7 @@ static int rtf_add_number_parts(JSContext *ctx, JSValue arr, int *pidx, const ch
                 if (JS_IsException(part)) return -1;
                 ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(in_fraction ? CSTR("fraction") : CSTR("integer")));
                 ctx->SetPropertyStr(part, CSTR("value"), ctx->NewStringLen(start, (size_t)(p - start)));
-                ctx->SetPropertyStr(part, CSTR("unit"), ctx->NewString(CString::FromNul(unit_name, CSTRING_MAX_LEN)));
+                ctx->SetPropertyStr(part, CSTR("unit"), ctx->NewString(unit_name));
                 ctx->DefinePropertyValueUint32(arr, (uint32_t)(*pidx)++, part, JS_PROP_C_W_E);
             }
         } else {
@@ -965,7 +965,7 @@ static JSValue js_relativetimeformat_formatToParts(JSContext *ctx, JSValueConst 
                 ctx->DefinePropertyValueUint32(arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
             }
         }
-        if (rtf_add_number_parts(ctx, arr, &idx, num_str, unit_buf,
+        if (rtf_add_number_parts(ctx, arr, &idx, num_str, CString::FromNul(unit_buf, CSTRING_MAX_LEN),
                                  NS_DECIMAL(ldata->symbols), NS_GROUP(ldata->symbols)) < 0) {
             ctx->FreeCString(num_str);
             ctx->FreeValue(num_val);
@@ -993,7 +993,7 @@ static JSValue js_relativetimeformat_formatToParts(JSContext *ctx, JSValueConst 
                 ctx->DefinePropertyValueUint32(arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
             }
         }
-        if (rtf_add_number_parts(ctx, arr, &idx, num_str, unit_buf,
+        if (rtf_add_number_parts(ctx, arr, &idx, num_str, CString::FromNul(unit_buf, CSTRING_MAX_LEN),
                                  NS_DECIMAL(ldata->symbols), NS_GROUP(ldata->symbols)) < 0) {
             ctx->FreeCString(num_str);
             ctx->FreeValue(num_val);
@@ -1038,7 +1038,7 @@ static JSValue js_relativetimeformat_resolvedOptions(JSContext *ctx, JSValueCons
     ctx->DefinePropertyValueStr(obj, CSTR("numeric"),
                                ctx->NewString(CString::FromNul(s->numeric, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     ctx->DefinePropertyValueStr(obj, CSTR("numberingSystem"),
-                               ctx->NewString(CString::FromNul(js_intl_numbering_system_to_string(s->numberingSystem), CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                               ctx->NewString(js_intl_numbering_system_to_string(s->numberingSystem)), JS_PROP_C_W_E);
 
     return obj;
 }
@@ -1067,7 +1067,7 @@ int js_add_relativetimeformat(JSContext *ctx, JSValue intl_obj)
 
     if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
                                                 -1,
-                                                js_relativetimeformat_class_id, "RelativeTimeFormat",
+                                                js_relativetimeformat_class_id, CSTR("RelativeTimeFormat"),
                                                 (JSCFunction *)js_relativetimeformat_constructor, 0,
                                                 JS_CFUNC_constructor, 0,
                                                 js_relativetimeformat_static_funcs, countof(js_relativetimeformat_static_funcs),

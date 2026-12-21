@@ -32,14 +32,14 @@ typedef struct {
 } IntlMV;
 
 /* Sanctioned simple unit identifiers per ECMA-402 Table 2 */
-const char *sanctioned_simple_units[] = {
-    "acre", "bit", "byte", "celsius", "centimeter", "day", "degree",
-    "fahrenheit", "fluid-ounce", "foot", "gallon", "gigabit", "gigabyte",
-    "gram", "hectare", "hour", "inch", "kilobit", "kilobyte", "kilogram",
-    "kilometer", "liter", "megabit", "megabyte", "meter", "microsecond",
-    "mile", "mile-scandinavian", "milliliter", "millimeter", "millisecond",
-    "minute", "month", "nanosecond", "ounce", "percent", "petabyte",
-    "pound", "second", "stone", "terabit", "terabyte", "week", "yard", "year",
+const CString sanctioned_simple_units[] = {
+    CSTR("acre"), CSTR("bit"), CSTR("byte"), CSTR("celsius"), CSTR("centimeter"), CSTR("day"), CSTR("degree"),
+    CSTR("fahrenheit"), CSTR("fluid-ounce"), CSTR("foot"), CSTR("gallon"), CSTR("gigabit"), CSTR("gigabyte"),
+    CSTR("gram"), CSTR("hectare"), CSTR("hour"), CSTR("inch"), CSTR("kilobit"), CSTR("kilobyte"), CSTR("kilogram"),
+    CSTR("kilometer"), CSTR("liter"), CSTR("megabit"), CSTR("megabyte"), CSTR("meter"), CSTR("microsecond"),
+    CSTR("mile"), CSTR("mile-scandinavian"), CSTR("milliliter"), CSTR("millimeter"), CSTR("millisecond"),
+    CSTR("minute"), CSTR("month"), CSTR("nanosecond"), CSTR("ounce"), CSTR("percent"), CSTR("petabyte"),
+    CSTR("pound"), CSTR("second"), CSTR("stone"), CSTR("terabit"), CSTR("terabyte"), CSTR("week"), CSTR("yard"), CSTR("year"),
 };
 const int sanctioned_simple_units_count = countof(sanctioned_simple_units);
 
@@ -47,7 +47,7 @@ static int is_sanctioned_simple_unit(const char *str)
 {
     int i, n = countof(sanctioned_simple_units);
     for (i = 0; i < n; i++) {
-        if (!strcmp(str, sanctioned_simple_units[i]))
+        if (sanctioned_simple_units[i].EqualsNul(str))
             return 1;
     }
     return 0;
@@ -157,7 +157,7 @@ static int intl_mv_parse(JSContext *ctx, IntlMV *mv, const char *str)
     buf_len = int_len + frac_count;
     if (buf_len == 0) {
         mv->sign = neg;
-        mv->digits = js_strdup(ctx, "0");
+        mv->digits = ctx->Strdup(CSTR("0"));
         mv->num_digits = 1;
         mv->exponent = 0;
         return 0;
@@ -181,7 +181,7 @@ static int intl_mv_parse(JSContext *ctx, IntlMV *mv, const char *str)
             /* All zeros */
             js_free(ctx, buf);
             mv->sign = neg;
-            mv->digits = js_strdup(ctx, "0");
+            mv->digits = ctx->Strdup(CSTR("0"));
             mv->num_digits = 1;
             mv->exponent = 0;
             return 0;
@@ -287,7 +287,7 @@ static int intl_mv_init_from_value(JSContext *ctx, JSValueConst val, IntlMV *mv)
     /* Detect negative zero */
     if (signbit(d) && d == 0.0) {
         mv->sign = 1;
-        mv->digits = js_strdup(ctx, "0");
+        mv->digits = ctx->Strdup(CSTR("0"));
         if (!mv->digits)
             return -1;
         mv->num_digits = 1;
@@ -386,7 +386,7 @@ enum {
     NF_STYLE_CURRENCY,
     NF_STYLE_UNIT,
 };
-static const char *nf_style_names[] = {"decimal", "percent", "currency", "unit"};
+static const CString nf_style_names[] = {CSTR("decimal"), CSTR("percent"), CSTR("currency"), CSTR("unit")};
 
 enum {
     NF_GROUPING_AUTO = 0,
@@ -394,7 +394,7 @@ enum {
     NF_GROUPING_ALWAYS,
     NF_GROUPING_FALSE_BOOL,
 };
-static const char *nf_grouping_names[] = {"auto", "min2", "always"};
+static const CString nf_grouping_names[] = {CSTR("auto"), CSTR("min2"), CSTR("always")};
 
 enum {
     NF_NOTATION_STANDARD = 0,
@@ -402,7 +402,7 @@ enum {
     NF_NOTATION_ENGINEERING,
     NF_NOTATION_COMPACT,
 };
-static const char *nf_notation_names[] = {"standard", "scientific", "engineering", "compact"};
+static const CString nf_notation_names[] = {CSTR("standard"), CSTR("scientific"), CSTR("engineering"), CSTR("compact")};
 
 enum {
     NF_CURRENCYDISPLAY_CODE = 0,
@@ -410,20 +410,20 @@ enum {
     NF_CURRENCYDISPLAY_NARROW,
     NF_CURRENCYDISPLAY_NAME,
 };
-static const char *nf_currencydisplay_names[] = {"code", "symbol", "narrowSymbol", "name"};
+static const CString nf_currencydisplay_names[] = {CSTR("code"), CSTR("symbol"), CSTR("narrowSymbol"), CSTR("name")};
 
 enum {
     NF_CURRENCYSIGN_STANDARD = 0,
     NF_CURRENCYSIGN_ACCOUNTING,
 };
-static const char *nf_currencysign_names[] = {"standard", "accounting"};
+static const CString nf_currencysign_names[] = {CSTR("standard"), CSTR("accounting")};
 
 enum {
     NF_UNITDISPLAY_SHORT = 0,
     NF_UNITDISPLAY_NARROW,
     NF_UNITDISPLAY_LONG,
 };
-static const char *nf_unitdisplay_names[] = {"short", "narrow", "long"};
+static const CString nf_unitdisplay_names[] = {CSTR("short"), CSTR("narrow"), CSTR("long")};
 
 enum {
     NF_SIGNDISPLAY_AUTO = 0,
@@ -432,7 +432,7 @@ enum {
     NF_SIGNDISPLAY_EXCEPTZERO,
     NF_SIGNDISPLAY_NEGATIVE,
 };
-static const char *nf_signdisplay_names[] = {"auto", "never", "always", "exceptZero", "negative"};
+static const CString nf_signdisplay_names[] = {CSTR("auto"), CSTR("never"), CSTR("always"), CSTR("exceptZero"), CSTR("negative")};
 
 enum {
     NF_ROUNDINGMODE_CEIL = 0,
@@ -445,27 +445,27 @@ enum {
     NF_ROUNDINGMODE_HALFTRUNC,
     NF_ROUNDINGMODE_HALFEVEN,
 };
-static const char *nf_roundingmode_names[] = {"ceil", "floor", "expand", "trunc", "halfCeil", "halfFloor", "halfExpand", "halfTrunc", "halfEven"};
+static const CString nf_roundingmode_names[] = {CSTR("ceil"), CSTR("floor"), CSTR("expand"), CSTR("trunc"), CSTR("halfCeil"), CSTR("halfFloor"), CSTR("halfExpand"), CSTR("halfTrunc"), CSTR("halfEven")};
 
 enum {
     NF_ROUNDINGPRIORITY_AUTO = 0,
     NF_ROUNDINGPRIORITY_MOREPRECISION,
     NF_ROUNDINGPRIORITY_LESSPRECISION,
 };
-static const char *nf_roundingpriority_names[] = {"auto", "morePrecision", "lessPrecision"};
+static const CString nf_roundingpriority_names[] = {CSTR("auto"), CSTR("morePrecision"), CSTR("lessPrecision")};
 
 enum {
     NF_TRAILINGZERO_AUTO = 0,
     NF_TRAILINGZERO_STRIPIFINTEGER,
 };
-static const char *nf_trailingzero_names[] = {"auto", "stripIfInteger"};
+static const CString nf_trailingzero_names[] = {CSTR("auto"), CSTR("stripIfInteger")};
 
 enum {
     NF_COMPACT_SHORT = 0,
     NF_COMPACT_LONG,
     NF_COMPACT_UNSET,
 };
-static const char *nf_compact_names[] = {"short", "long"};
+static const CString nf_compact_names[] = {CSTR("short"), CSTR("long")};
 
 /* Compute parity of last quotient digit when dividing decimal string by divisor.
    Used for half-even rounding tie-breaking. */
@@ -517,7 +517,7 @@ static int intl_mv_round_fraction(JSContext *ctx, IntlMV *mv, int maxFD, int min
     } else {
         k = -scale;
         scaled_len = mv->num_digits;
-        scaled_digits = js_strdup(ctx, mv->digits);
+        scaled_digits = ctx->Strdup(CString::FromNul(mv->digits, CSTRING_MAX_LEN));
         if (!scaled_digits) return -1;
     }
 
@@ -530,7 +530,7 @@ static int intl_mv_round_fraction(JSContext *ctx, IntlMV *mv, int maxFD, int min
                 /* Number is tiny compared to rounding unit: round to zero */
                 js_free(ctx, scaled_digits);
                 js_free(ctx, mv->digits);
-                mv->digits = js_strdup(ctx, "0");
+                mv->digits = ctx->Strdup(CSTR("0"));
                 mv->num_digits = 1;
                 mv->exponent = -maxFD;
                 return 0;
@@ -663,7 +663,7 @@ static int intl_mv_round_fraction(JSContext *ctx, IntlMV *mv, int maxFD, int min
                 } else {
                     char *new_digits;
                     if (prefix_len == 0) {
-                        new_digits = js_strdup(ctx, "0");
+                        new_digits = ctx->Strdup(CSTR("0"));
                     } else {
                         new_digits = (char*)js_malloc(ctx, (size_t)prefix_len + 1);
                         if (!new_digits) { js_free(ctx, scaled_digits); return -1; }
@@ -773,7 +773,7 @@ static int intl_mv_round_fraction(JSContext *ctx, IntlMV *mv, int maxFD, int min
     if (i == scaled_len) {
         js_free(ctx, scaled_digits);
         js_free(ctx, mv->digits);
-        mv->digits = js_strdup(ctx, "0");
+        mv->digits = ctx->Strdup(CSTR("0"));
         mv->num_digits = 1;
         mv->exponent = -maxFD;
         return 0;
@@ -875,7 +875,7 @@ static int intl_mv_round_significant(JSContext *ctx, IntlMV *mv, int maxSD, int 
 
     /* Round the coefficient to nearest multiple of 10^drop */
     scaled_len = mv->num_digits;
-    scaled_digits = js_strdup(ctx, mv->digits);
+    scaled_digits = ctx->Strdup(CString::FromNul(mv->digits, CSTRING_MAX_LEN));
     if (!scaled_digits) return -1;
 
     M = 1;
@@ -886,7 +886,7 @@ static int intl_mv_round_significant(JSContext *ctx, IntlMV *mv, int maxSD, int 
             if (prefix_len <= 0) {
                 js_free(ctx, scaled_digits);
                 js_free(ctx, mv->digits);
-                mv->digits = js_strdup(ctx, "0");
+                mv->digits = ctx->Strdup(CSTR("0"));
                 mv->num_digits = 1;
                 mv->exponent = 0;
                 return 0;
@@ -1011,7 +1011,7 @@ static int intl_mv_round_significant(JSContext *ctx, IntlMV *mv, int maxSD, int 
                 } else {
                     char *new_digits;
                     if (prefix_len == 0) {
-                        new_digits = js_strdup(ctx, "0");
+                        new_digits = ctx->Strdup(CSTR("0"));
                     } else {
                         new_digits = (char*)js_malloc(ctx, (size_t)prefix_len + 1);
                         if (!new_digits) { js_free(ctx, scaled_digits); return -1; }
@@ -1122,7 +1122,7 @@ static int intl_mv_round_significant(JSContext *ctx, IntlMV *mv, int maxSD, int 
     if (i == scaled_len) {
         js_free(ctx, scaled_digits);
         js_free(ctx, mv->digits);
-        mv->digits = js_strdup(ctx, "0");
+        mv->digits = ctx->Strdup(CSTR("0"));
         mv->num_digits = 1;
         mv->exponent = 0;
         return 0;
@@ -1282,7 +1282,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
         return JS_EXCEPTION;
 
     /* defaults */
-    s->locale = js_strdup(ctx, "en-US");
+    s->locale = ctx->Strdup(CSTR("en-US"));
     s->numberingSystem = NS_LATN;
     s->style = NF_STYLE_DECIMAL;
     s->currencyDisplay = NF_CURRENCYDISPLAY_SYMBOL;
@@ -1335,7 +1335,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
 
         /* ResolveOptions reads: localeMatcher, numberingSystem */
         {
-            int idx = js_intl_get_string_option(ctx, options, "localeMatcher",
+            int idx = js_intl_get_string_option(ctx, options, CSTR("localeMatcher"),
                                                  intl_localeMatcher_names,
                                                  countof(intl_localeMatcher_names),
                                                  INTL_LOCALEMATCHER_BESTFIT);
@@ -1390,7 +1390,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
 
         /* SetNumberFormatUnitOptions order: style, currency, currencyDisplay, currencySign, unit, unitDisplay */
         {
-            int idx = js_intl_get_string_option(ctx, options, "style",
+            int idx = js_intl_get_string_option(ctx, options, CSTR("style"),
                                                  nf_style_names,
                                                  countof(nf_style_names),
                                                  NF_STYLE_DECIMAL);
@@ -1418,7 +1418,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
                         upper_currency[2] = (char)toupper((unsigned char)currency_str[2]);
                         upper_currency[3] = '\0';
                         js_free(ctx, s->currency);
-                        s->currency = js_strdup(ctx, upper_currency);
+                        s->currency = ctx->Strdup(CString::FromNul(upper_currency, CSTRING_MAX_LEN));
                         ctx->FreeCString(currency_str);
                     } else {
                         ctx->FreeCString(currency_str);
@@ -1430,7 +1430,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
         }
 
         {
-            int idx = js_intl_get_string_option(ctx, options, "currencyDisplay",
+            int idx = js_intl_get_string_option(ctx, options, CSTR("currencyDisplay"),
                                                  nf_currencydisplay_names,
                                                  countof(nf_currencydisplay_names),
                                                  NF_CURRENCYDISPLAY_SYMBOL);
@@ -1440,7 +1440,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
         }
 
         {
-            int idx = js_intl_get_string_option(ctx, options, "currencySign",
+            int idx = js_intl_get_string_option(ctx, options, CSTR("currencySign"),
                                                  nf_currencysign_names,
                                                  countof(nf_currencysign_names),
                                                  NF_CURRENCYSIGN_STANDARD);
@@ -1470,7 +1470,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
                 ctx->FreeValue(unit_val);
                 if (unit_str) {
                     js_free(ctx, s->unit);
-                    s->unit = js_strdup(ctx, unit_str);
+                    s->unit = ctx->Strdup(CString::FromNul(unit_str, CSTRING_MAX_LEN));
                     ctx->FreeCString(unit_str);
                 }
             }
@@ -1487,7 +1487,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
         }
 
         {
-            int idx = js_intl_get_string_option(ctx, options, "unitDisplay",
+            int idx = js_intl_get_string_option(ctx, options, CSTR("unitDisplay"),
                                                  nf_unitdisplay_names,
                                                  countof(nf_unitdisplay_names),
                                                  NF_UNITDISPLAY_SHORT);
@@ -1498,7 +1498,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
 
         /* notation */
         {
-            int idx = js_intl_get_string_option(ctx, options, "notation",
+            int idx = js_intl_get_string_option(ctx, options, CSTR("notation"),
                                                  nf_notation_names,
                                                  countof(nf_notation_names),
                                                  NF_NOTATION_STANDARD);
@@ -1535,18 +1535,18 @@ JSValue js_numberformat_constructor(JSContext *ctx,
         {
             int v, ret;
             int has_mnfd = 0, has_mxfd = 0;
-            ret = js_intl_get_number_option(ctx, options, "minimumIntegerDigits", &v, 1, 21);
+            ret = js_intl_get_number_option(ctx, options, CSTR("minimumIntegerDigits"), &v, 1, 21);
             if (ret < 0) goto fail;
             if (ret > 0) s->minimumIntegerDigits = v;
 
-            ret = js_intl_get_number_option(ctx, options, "minimumFractionDigits", &v, 0, 100);
+            ret = js_intl_get_number_option(ctx, options, CSTR("minimumFractionDigits"), &v, 0, 100);
             if (ret < 0) goto fail;
             if (ret > 0) {
                 s->minimumFractionDigits = v;
                 has_mnfd = 1;
             }
 
-            ret = js_intl_get_number_option(ctx, options, "maximumFractionDigits", &v, 0, 100);
+            ret = js_intl_get_number_option(ctx, options, CSTR("maximumFractionDigits"), &v, 0, 100);
             if (ret < 0) goto fail;
             if (ret > 0) {
                 s->maximumFractionDigits = v;
@@ -1560,14 +1560,14 @@ JSValue js_numberformat_constructor(JSContext *ctx,
                 s->maximumFractionDigits = s->minimumFractionDigits > default_mxfd ? s->minimumFractionDigits : default_mxfd;
             }
 
-            ret = js_intl_get_number_option(ctx, options, "minimumSignificantDigits", &v, 1, 21);
+            ret = js_intl_get_number_option(ctx, options, CSTR("minimumSignificantDigits"), &v, 1, 21);
             if (ret < 0) goto fail;
             if (ret > 0) {
                 s->minimumSignificantDigits = v;
                 s->hasMinimumSignificantDigits = 1;
             }
 
-            ret = js_intl_get_number_option(ctx, options, "maximumSignificantDigits", &v, 1, 21);
+            ret = js_intl_get_number_option(ctx, options, CSTR("maximumSignificantDigits"), &v, 1, 21);
             if (ret < 0) goto fail;
             if (ret > 0) {
                 s->maximumSignificantDigits = v;
@@ -1586,7 +1586,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
                 s->maximumSignificantDigits = mxsd;
             }
 
-            ret = js_intl_get_number_option(ctx, options, "roundingIncrement", &v, 1, 5000);
+            ret = js_intl_get_number_option(ctx, options, CSTR("roundingIncrement"), &v, 1, 5000);
             if (ret < 0) goto fail;
             if (ret > 0) {
                 static const int valid_increments[] = {1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000};
@@ -1605,14 +1605,14 @@ JSValue js_numberformat_constructor(JSContext *ctx,
                 s->roundingIncrement = v;
             }
 
-            ret = js_intl_get_string_option(ctx, options, "roundingMode",
+            ret = js_intl_get_string_option(ctx, options, CSTR("roundingMode"),
                                             nf_roundingmode_names,
                                             countof(nf_roundingmode_names),
                                             NF_ROUNDINGMODE_HALFEXPAND);
             if (ret < 0) goto fail;
             s->roundingMode = ret;
 
-            ret = js_intl_get_string_option(ctx, options, "roundingPriority",
+            ret = js_intl_get_string_option(ctx, options, CSTR("roundingPriority"),
                                             nf_roundingpriority_names,
                                             countof(nf_roundingpriority_names),
                                             NF_ROUNDINGPRIORITY_AUTO);
@@ -1635,7 +1635,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
                 }
             }
 
-            ret = js_intl_get_string_option(ctx, options, "trailingZeroDisplay",
+            ret = js_intl_get_string_option(ctx, options, CSTR("trailingZeroDisplay"),
                                             nf_trailingzero_names,
                                             countof(nf_trailingzero_names),
                                             NF_TRAILINGZERO_AUTO);
@@ -1657,7 +1657,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
 
         /* Back to constructor: compactDisplay, useGrouping, signDisplay */
         {
-            int idx = js_intl_get_string_option(ctx, options, "compactDisplay",
+            int idx = js_intl_get_string_option(ctx, options, CSTR("compactDisplay"),
                                                  nf_compact_names,
                                                  countof(nf_compact_names),
                                                  NF_COMPACT_UNSET);
@@ -1668,7 +1668,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
 
         /* useGrouping: GetBooleanOrStringNumberFormatOption */
         {
-            static const char *ug_string_values[] = {"min2", "auto", "always", "true", "false"};
+            static const CString ug_string_values[] = {CSTR("min2"), CSTR("auto"), CSTR("always"), CSTR("true"), CSTR("false")};
             JSValue v = ctx->GetPropertyStr(options, CSTR("useGrouping"));
             if (JS_IsException(v))
                 goto fail;
@@ -1689,7 +1689,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
                     if (!str)
                         goto fail;
                     for (i = 0; i < 5; i++) {
-                        if (!strcmp(str, ug_string_values[i])) {
+                        if (ug_string_values[i].EqualsNul(str)) {
                             found = 1;
                             break;
                         }
@@ -1713,7 +1713,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
         }
 
         {
-            int idx = js_intl_get_string_option(ctx, options, "signDisplay",
+            int idx = js_intl_get_string_option(ctx, options, CSTR("signDisplay"),
                                                  nf_signdisplay_names,
                                                  countof(nf_signdisplay_names),
                                                  NF_SIGNDISPLAY_AUTO);
@@ -1769,7 +1769,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
                 return JS_EXCEPTION;
             }
             js_free(ctx, s->locale);
-            s->locale = js_strdup(ctx, (char *)db.buf);
+            s->locale = ctx->Strdup(CString::FromNul((char *)db.buf, CSTRING_MAX_LEN));
             dbuf_free(&db);
         }
     }
@@ -2007,7 +2007,7 @@ static void add_grouping(DynBuf *db, const char *digits, int len, const char *gr
     }
 }
 
-static void nf_add_part(JSContext *ctx, JSValue parts, const char *type, const char *value)
+static void nf_add_part(JSContext *ctx, JSValue parts, CString type, CString value)
 {
     JSValue part;
     int32_t len = 0;
@@ -2019,8 +2019,8 @@ static void nf_add_part(JSContext *ctx, JSValue parts, const char *type, const c
     part = ctx->NewObject();
     if (JS_IsException(part))
         return;
-    ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CString::FromNul(type, CSTRING_MAX_LEN)));
-    ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromNul(value, CSTRING_MAX_LEN)));
+    ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(type));
+    ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(value));
 
     lv = ctx->GetPropertyStr(parts, CSTR("length"));
     if (!JS_IsException(lv)) {
@@ -2062,7 +2062,7 @@ static void nf_add_grouped_integer_parts(JSContext *ctx, JSValue parts, const ch
         if (!tmp) return;
         memcpy(tmp, digits, (size_t)len);
         tmp[len] = '\0';
-        nf_add_part(ctx, parts, "integer", tmp);
+        nf_add_part(ctx, parts, CSTR("integer"), CString::FromNul(tmp, CSTRING_MAX_LEN));
         js_free(ctx, tmp);
         return;
     }
@@ -2074,7 +2074,7 @@ static void nf_add_grouped_integer_parts(JSContext *ctx, JSValue parts, const ch
         if (!tmp) return;
         memcpy(tmp, digits, (size_t)len);
         tmp[len] = '\0';
-        nf_add_part(ctx, parts, "integer", tmp);
+        nf_add_part(ctx, parts, CSTR("integer"), CString::FromNul(tmp, CSTRING_MAX_LEN));
         js_free(ctx, tmp);
         return;
     }
@@ -2082,12 +2082,12 @@ static void nf_add_grouped_integer_parts(JSContext *ctx, JSValue parts, const ch
     i = 0;
     for (gi = num_groups - 1; gi >= 0; gi--) {
         if (gi < num_groups - 1)
-            nf_add_part(ctx, parts, "group", group_sep);
+            nf_add_part(ctx, parts, CSTR("group"), CString::FromNul(group_sep, CSTRING_MAX_LEN));
         tmp = (char*)js_malloc(ctx, (size_t)(groups[gi] + 1));
         if (!tmp) continue;
         memcpy(tmp, digits + i, (size_t)groups[gi]);
         tmp[groups[gi]] = '\0';
-        nf_add_part(ctx, parts, "integer", tmp);
+        nf_add_part(ctx, parts, CSTR("integer"), CString::FromNul(tmp, CSTRING_MAX_LEN));
         js_free(ctx, tmp);
         i += groups[gi];
     }
@@ -2140,7 +2140,7 @@ static JSValue intl_mv_format_standard(JSContext *ctx, IntlMV *mv, JSNumberForma
             frac_str[frac_len] = '\0';
         } else if (int_part == 0) {
             int_len = 1;
-            int_str = js_strdup(ctx, "0");
+            int_str = ctx->Strdup(CSTR("0"));
             if (!int_str) goto fail;
             frac_len = mv->num_digits;
             frac_str = (char*)js_malloc(ctx, (size_t)frac_len + 1);
@@ -2151,7 +2151,7 @@ static JSValue intl_mv_format_standard(JSContext *ctx, IntlMV *mv, JSNumberForma
             /* int_part < 0: leading zeros in fraction */
             int leading_zeros = (int)(-mv->exponent - mv->num_digits);
             int_len = 1;
-            int_str = js_strdup(ctx, "0");
+            int_str = ctx->Strdup(CSTR("0"));
             if (!int_str) goto fail;
             frac_len = -mv->exponent;
             frac_str = (char*)js_malloc(ctx, (size_t)frac_len + 1);
@@ -2227,7 +2227,7 @@ static JSValue intl_mv_format_standard(JSContext *ctx, IntlMV *mv, JSNumberForma
         if (prepend_plus) {
             dbuf_putstr(&db, NS_PLUS(ldata->symbols));
             if (!JS_IsUndefined(parts))
-                nf_add_part(ctx, parts, "plusSign", NS_PLUS(ldata->symbols));
+                nf_add_part(ctx, parts, CSTR("plusSign"), CString::FromNul(NS_PLUS(ldata->symbols), CSTRING_MAX_LEN));
         }
         if (s->style == NF_STYLE_PERCENT) {
             pattern = use_negative_pattern ? NP_PCT_NEG(ldata->patterns) : NP_PCT_POS(ldata->patterns);
@@ -2276,15 +2276,15 @@ static JSValue intl_mv_format_standard(JSContext *ctx, IntlMV *mv, JSNumberForma
                             nf_add_grouped_integer_parts(ctx, parts, ungrouped_int_str, ungrouped_int_len, NS_GROUP(ldata->symbols), min2,
                                                          ldata->groupSize1, ldata->groupSize2);
                         } else {
-                            nf_add_part(ctx, parts, "integer", ungrouped_int_str);
+                            nf_add_part(ctx, parts, CSTR("integer"), CString::FromNul(ungrouped_int_str, CSTRING_MAX_LEN));
                         }
                     }
                     if (frac_len > 0) {
                         dbuf_putstr(&db, NS_DECIMAL(ldata->symbols));
                         dbuf_putstr(&db, frac_str);
                         if (!JS_IsUndefined(parts)) {
-                            nf_add_part(ctx, parts, "decimal", NS_DECIMAL(ldata->symbols));
-                            nf_add_part(ctx, parts, "fraction", frac_str);
+                            nf_add_part(ctx, parts, CSTR("decimal"), CString::FromNul(NS_DECIMAL(ldata->symbols), CSTRING_MAX_LEN));
+                            nf_add_part(ctx, parts, CSTR("fraction"), CString::FromNul(frac_str, CSTRING_MAX_LEN));
                         }
                     }
                     p = next;
@@ -2294,7 +2294,7 @@ static JSValue intl_mv_format_standard(JSContext *ctx, IntlMV *mv, JSNumberForma
                             (s->signDisplay == NF_SIGNDISPLAY_EXCEPTZERO && !is_zero)) {
                             dbuf_putstr(&db, NS_PLUS(ldata->symbols));
                             if (!JS_IsUndefined(parts))
-                                nf_add_part(ctx, parts, "plusSign", NS_PLUS(ldata->symbols));
+                                nf_add_part(ctx, parts, CSTR("plusSign"), CString::FromNul(NS_PLUS(ldata->symbols), CSTRING_MAX_LEN));
                         }
                     }
                     p = next;
@@ -2308,14 +2308,14 @@ static JSValue intl_mv_format_standard(JSContext *ctx, IntlMV *mv, JSNumberForma
                         if (show) {
                             dbuf_putstr(&db, NS_MINUS(ldata->symbols));
                             if (!JS_IsUndefined(parts))
-                                nf_add_part(ctx, parts, "minusSign", NS_MINUS(ldata->symbols));
+                                nf_add_part(ctx, parts, CSTR("minusSign"), CString::FromNul(NS_MINUS(ldata->symbols), CSTRING_MAX_LEN));
                         }
                     }
                     p = next;
                 } else if (strstart(p, "{percentSign}", &next)) {
                     dbuf_putstr(&db, NS_PERCENT(ldata->symbols));
                     if (!JS_IsUndefined(parts))
-                        nf_add_part(ctx, parts, "percentSign", NS_PERCENT(ldata->symbols));
+                        nf_add_part(ctx, parts, CSTR("percentSign"), CString::FromNul(NS_PERCENT(ldata->symbols), CSTRING_MAX_LEN));
                     p = next;
                 } else if (strstart(p, "{currency}", &next)) {
                     if (s->currency) {
@@ -2326,7 +2326,7 @@ static JSValue intl_mv_format_standard(JSContext *ctx, IntlMV *mv, JSNumberForma
                             currency_str = js_intl_get_currency_symbol(s->currency, s->locale);
                         dbuf_putstr(&db, currency_str);
                         if (!JS_IsUndefined(parts))
-                            nf_add_part(ctx, parts, "currency", currency_str);
+                            nf_add_part(ctx, parts, CSTR("currency"), CString::FromNul(currency_str, CSTRING_MAX_LEN));
                     }
                     p = next;
                 } else {
@@ -2346,7 +2346,7 @@ static JSValue intl_mv_format_standard(JSContext *ctx, IntlMV *mv, JSNumberForma
                             if (lit) {
                                 memcpy(lit, lit_start, (size_t)lit_len);
                                 lit[lit_len] = '\0';
-                                nf_add_part(ctx, parts, "literal", lit);
+                                nf_add_part(ctx, parts, CSTR("literal"), CString::FromNul(lit, CSTRING_MAX_LEN));
                                 js_free(ctx, lit);
                             }
                         }
@@ -2419,7 +2419,7 @@ static JSValue intl_mv_format_scientific(JSContext *ctx, IntlMV *mv, JSNumberFor
     if (sign_str[0]) {
         dbuf_putstr(&db, sign_str);
         if (!JS_IsUndefined(parts))
-            nf_add_part(ctx, parts, is_negative ? "minusSign" : "plusSign", sign_str);
+            nf_add_part(ctx, parts, is_negative ? CSTR("minusSign") : CSTR("plusSign"), CString::FromNul(sign_str, CSTRING_MAX_LEN));
     }
 
     /* Integer part of mantissa */
@@ -2434,7 +2434,7 @@ static JSValue intl_mv_format_scientific(JSContext *ctx, IntlMV *mv, JSNumberFor
         int_buf[n] = '\0';
         dbuf_putstr(&db, int_buf);
         if (!JS_IsUndefined(parts))
-            nf_add_part(ctx, parts, "integer", int_buf);
+            nf_add_part(ctx, parts, CSTR("integer"), CString::FromNul(int_buf, CSTRING_MAX_LEN));
         js_free(ctx, int_buf);
     }
 
@@ -2457,8 +2457,8 @@ static JSValue intl_mv_format_scientific(JSContext *ctx, IntlMV *mv, JSNumberFor
             dbuf_putstr(&db, NS_DECIMAL(ldata->symbols));
             dbuf_putstr(&db, frac_buf);
             if (!JS_IsUndefined(parts)) {
-                nf_add_part(ctx, parts, "decimal", NS_DECIMAL(ldata->symbols));
-                nf_add_part(ctx, parts, "fraction", frac_buf);
+                nf_add_part(ctx, parts, CSTR("decimal"), CString::FromNul(NS_DECIMAL(ldata->symbols), CSTRING_MAX_LEN));
+                nf_add_part(ctx, parts, CSTR("fraction"), CString::FromNul(frac_buf, CSTRING_MAX_LEN));
             }
         }
         js_free(ctx, frac_buf);
@@ -2467,12 +2467,12 @@ static JSValue intl_mv_format_scientific(JSContext *ctx, IntlMV *mv, JSNumberFor
     /* Exponent */
     dbuf_putstr(&db, "E");
     if (!JS_IsUndefined(parts))
-        nf_add_part(ctx, parts, "exponentSeparator", "E");
+        nf_add_part(ctx, parts, CSTR("exponentSeparator"), CSTR("E"));
 
     if (eng_exp < 0) {
         dbuf_putstr(&db, "-");
         if (!JS_IsUndefined(parts))
-            nf_add_part(ctx, parts, "exponentMinusSign", "-");
+            nf_add_part(ctx, parts, CSTR("exponentMinusSign"), CSTR("-"));
         eng_exp = -eng_exp;
     }
 
@@ -2497,7 +2497,7 @@ static JSValue intl_mv_format_scientific(JSContext *ctx, IntlMV *mv, JSNumberFor
         exp_buf[exp_len] = '\0';
         dbuf_putstr(&db, exp_buf);
         if (!JS_IsUndefined(parts))
-            nf_add_part(ctx, parts, "exponentInteger", exp_buf);
+            nf_add_part(ctx, parts, CSTR("exponentInteger"), CString::FromNul(exp_buf, CSTRING_MAX_LEN));
     }
 
     dbuf_putc(&db, '\0');
@@ -2561,7 +2561,7 @@ static JSValue intl_mv_format_compact(JSContext *ctx, IntlMV *mv, JSNumberFormat
 
     scaled_mv.kind = mv->kind;
     scaled_mv.sign = mv->sign;
-    scaled_mv.digits = js_strdup(ctx, mv->digits);
+    scaled_mv.digits = ctx->Strdup(CString::FromNul(mv->digits, CSTRING_MAX_LEN));
     if (!scaled_mv.digits)
         return JS_EXCEPTION;
     scaled_mv.num_digits = mv->num_digits;
@@ -2637,17 +2637,17 @@ static JSValue intl_mv_format_compact(JSContext *ctx, IntlMV *mv, JSNumberFormat
         const char *p = suffix_start;
         while (*p) {
             if (*p == ' ') {
-                nf_add_part(ctx, parts, "literal", " ");
+                nf_add_part(ctx, parts, CSTR("literal"), CSTR(" "));
                 p++;
             } else if ((unsigned char)p[0] == 0xC2 && (unsigned char)p[1] == 0xA0) {
-                nf_add_part(ctx, parts, "literal", "\xC2\xA0");
+                nf_add_part(ctx, parts, CSTR("literal"), CSTR("\xC2\xA0"));
                 p += 2;
             } else {
                 break;
             }
         }
         if (*p) {
-            nf_add_part(ctx, parts, "compact", p);
+            nf_add_part(ctx, parts, CSTR("compact"), CString::FromNul(p, CSTRING_MAX_LEN));
         }
     }
 
@@ -2705,8 +2705,8 @@ static JSValue intl_mv_format_unit(JSContext *ctx, IntlMV *mv, JSNumberFormatDat
         ctx->FreeValue(num_str);
 
         if (has_parts) {
-            nf_add_part(ctx, parts, "literal", " ");
-            nf_add_part(ctx, parts, "unit", s->unit);
+            nf_add_part(ctx, parts, CSTR("literal"), CSTR(" "));
+            nf_add_part(ctx, parts, CSTR("unit"), CString::FromNul(s->unit, CSTRING_MAX_LEN));
         }
         return ret;
     }
@@ -2733,16 +2733,16 @@ static JSValue intl_mv_format_unit(JSContext *ctx, IntlMV *mv, JSNumberFormatDat
         while (prefix_unit > prefix && prefix_unit[-1] == ' ') prefix_unit--;
         int prefix_space_len = (int)(prefix_len - (prefix_unit - prefix));
         if (prefix_unit > prefix) {
-            char *unit_str = js_strndup(ctx, prefix, (size_t)(prefix_unit - prefix));
+            char *unit_str = ctx->Strdup(CString(prefix, (size_t)(prefix_unit - prefix)));
             if (unit_str) {
-                nf_add_part(ctx, parts, "unit", unit_str);
+                nf_add_part(ctx, parts, CSTR("unit"), CString::FromNul(unit_str, CSTRING_MAX_LEN));
                 js_free(ctx, unit_str);
             }
         }
         if (prefix_space_len > 0) {
-            char *space_str = js_strndup(ctx, prefix_unit, (size_t)prefix_space_len);
+            char *space_str = ctx->Strdup(CString(prefix_unit, (size_t)prefix_space_len));
             if (space_str) {
-                nf_add_part(ctx, parts, "literal", space_str);
+                nf_add_part(ctx, parts, CSTR("literal"), CString::FromNul(space_str, CSTRING_MAX_LEN));
                 js_free(ctx, space_str);
             }
         }
@@ -2783,14 +2783,14 @@ static JSValue intl_mv_format_unit(JSContext *ctx, IntlMV *mv, JSNumberFormatDat
         while (*unit_text == ' ') unit_text++;
         int space_len = (int)(unit_text - suffix);
         if (space_len > 0) {
-            char *space_str = js_strndup(ctx, suffix, (size_t)space_len);
+            char *space_str = ctx->Strdup(CString(suffix, (size_t)space_len));
             if (space_str) {
-                nf_add_part(ctx, parts, "literal", space_str);
+                nf_add_part(ctx, parts, CSTR("literal"), CString::FromNul(space_str, CSTRING_MAX_LEN));
                 js_free(ctx, space_str);
             }
         }
         if (*unit_text) {
-            nf_add_part(ctx, parts, "unit", unit_text);
+            nf_add_part(ctx, parts, CSTR("unit"), CString::FromNul(unit_text, CSTRING_MAX_LEN));
         }
     }
 
@@ -2849,7 +2849,7 @@ static JSValue js_numberformat_format_internal2(JSContext *ctx, JSNumberFormatDa
         if (sign_str[0]) {
             dbuf_putstr(&db, sign_str);
             if (!JS_IsUndefined(parts))
-                nf_add_part(ctx, parts, is_negative ? "minusSign" : "plusSign", sign_str);
+                nf_add_part(ctx, parts, is_negative ? CSTR("minusSign") : CSTR("plusSign"), CString::FromNul(sign_str, CSTRING_MAX_LEN));
         }
         {
             const char *sym = (mv.kind == INTL_MV_NAN) ?
@@ -2857,7 +2857,7 @@ static JSValue js_numberformat_format_internal2(JSContext *ctx, JSNumberFormatDa
                 (NS_INFINITY(ldata->symbols) ? NS_INFINITY(ldata->symbols) : "∞");
             dbuf_putstr(&db, sym);
             if (!JS_IsUndefined(parts))
-                nf_add_part(ctx, parts, mv.kind == INTL_MV_NAN ? "nan" : "infinity", sym);
+                nf_add_part(ctx, parts, mv.kind == INTL_MV_NAN ? CSTR("nan") : CSTR("infinity"), CString::FromNul(sym, CSTRING_MAX_LEN));
         }
         dbuf_putc(&db, '\0');
         ret = nf_finish_with_digits(ctx, &db, s->numberingSystem);
@@ -2895,7 +2895,7 @@ static JSValue js_numberformat_format_internal2(JSContext *ctx, JSNumberFormatDa
         /* Copy mv for significant-digit rounding */
         mv_sig.kind = mv.kind;
         mv_sig.sign = mv.sign;
-        mv_sig.digits = js_strdup(ctx, mv.digits);
+        mv_sig.digits = ctx->Strdup(CString::FromNul(mv.digits, CSTRING_MAX_LEN));
         if (!mv_sig.digits) goto precision_fail;
         mv_sig.num_digits = mv.num_digits;
         mv_sig.exponent = mv.exponent;
@@ -2910,7 +2910,7 @@ static JSValue js_numberformat_format_internal2(JSContext *ctx, JSNumberFormatDa
         /* Copy mv for fraction-digit rounding */
         mv_frac.kind = mv.kind;
         mv_frac.sign = mv.sign;
-        mv_frac.digits = js_strdup(ctx, mv.digits);
+        mv_frac.digits = ctx->Strdup(CString::FromNul(mv.digits, CSTRING_MAX_LEN));
         if (!mv_frac.digits) {
             intl_mv_free(ctx, &mv_sig);
             goto precision_fail;
@@ -3681,23 +3681,23 @@ static JSValue js_numberformat_resolvedOptions(JSContext *ctx, JSValueConst this
     ctx->DefinePropertyValueStr(obj, CSTR("locale"),
                                ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     ctx->DefinePropertyValueStr(obj, CSTR("numberingSystem"),
-                               ctx->NewString(CString::FromNul(js_intl_numbering_system_to_string(s->numberingSystem), CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                               ctx->NewString(js_intl_numbering_system_to_string(s->numberingSystem)), JS_PROP_C_W_E);
     ctx->DefinePropertyValueStr(obj, CSTR("style"),
-                               ctx->NewString(CString::FromNul(nf_style_names[s->style], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                               ctx->NewString(nf_style_names[s->style]), JS_PROP_C_W_E);
 
     if (s->style == NF_STYLE_CURRENCY && s->currency) {
         ctx->DefinePropertyValueStr(obj, CSTR("currency"),
                                    ctx->NewString(CString::FromNul(s->currency, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
         ctx->DefinePropertyValueStr(obj, CSTR("currencyDisplay"),
-                                   ctx->NewString(CString::FromNul(nf_currencydisplay_names[s->currencyDisplay], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                                   ctx->NewString(nf_currencydisplay_names[s->currencyDisplay]), JS_PROP_C_W_E);
         ctx->DefinePropertyValueStr(obj, CSTR("currencySign"),
-                                   ctx->NewString(CString::FromNul(nf_currencysign_names[s->currencySign], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                                   ctx->NewString(nf_currencysign_names[s->currencySign]), JS_PROP_C_W_E);
     }
     if (s->style == NF_STYLE_UNIT && s->unit) {
         ctx->DefinePropertyValueStr(obj, CSTR("unit"),
                                    ctx->NewString(CString::FromNul(s->unit, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
         ctx->DefinePropertyValueStr(obj, CSTR("unitDisplay"),
-                                   ctx->NewString(CString::FromNul(nf_unitdisplay_names[s->unitDisplay], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                                   ctx->NewString(nf_unitdisplay_names[s->unitDisplay]), JS_PROP_C_W_E);
     }
 
     ctx->DefinePropertyValueStr(obj, CSTR("minimumIntegerDigits"),
@@ -3719,26 +3719,26 @@ static JSValue js_numberformat_resolvedOptions(JSContext *ctx, JSValueConst this
                                    ctx->NewBool(0), JS_PROP_C_W_E);
     } else {
         ctx->DefinePropertyValueStr(obj, CSTR("useGrouping"),
-                                   ctx->NewString(CString::FromNul(nf_grouping_names[s->useGrouping], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                                   ctx->NewString(nf_grouping_names[s->useGrouping]), JS_PROP_C_W_E);
     }
     ctx->DefinePropertyValueStr(obj, CSTR("notation"),
-                               ctx->NewString(CString::FromNul(nf_notation_names[s->notation], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                               ctx->NewString(nf_notation_names[s->notation]), JS_PROP_C_W_E);
 
     if (s->notation == NF_NOTATION_COMPACT) {
         ctx->DefinePropertyValueStr(obj, CSTR("compactDisplay"),
-                                   ctx->NewString(CString::FromNul(nf_compact_names[s->compactDisplay], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                                   ctx->NewString(nf_compact_names[s->compactDisplay]), JS_PROP_C_W_E);
     }
 
     ctx->DefinePropertyValueStr(obj, CSTR("signDisplay"),
-                               ctx->NewString(CString::FromNul(nf_signdisplay_names[s->signDisplay], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                               ctx->NewString(nf_signdisplay_names[s->signDisplay]), JS_PROP_C_W_E);
     ctx->DefinePropertyValueStr(obj, CSTR("roundingIncrement"),
                                ctx->NewInt32(s->roundingIncrement), JS_PROP_C_W_E);
     ctx->DefinePropertyValueStr(obj, CSTR("roundingMode"),
-                               ctx->NewString(CString::FromNul(nf_roundingmode_names[s->roundingMode], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                               ctx->NewString(nf_roundingmode_names[s->roundingMode]), JS_PROP_C_W_E);
     ctx->DefinePropertyValueStr(obj, CSTR("roundingPriority"),
-                               ctx->NewString(CString::FromNul(nf_roundingpriority_names[s->roundingPriority], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                               ctx->NewString(nf_roundingpriority_names[s->roundingPriority]), JS_PROP_C_W_E);
     ctx->DefinePropertyValueStr(obj, CSTR("trailingZeroDisplay"),
-                               ctx->NewString(CString::FromNul(nf_trailingzero_names[s->trailingZeroDisplay], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                               ctx->NewString(nf_trailingzero_names[s->trailingZeroDisplay]), JS_PROP_C_W_E);
 
     ctx->FreeValue(unwrapped);
     return obj;
@@ -3773,7 +3773,7 @@ int js_add_numberformat(JSContext *ctx, JSValue intl_obj)
     
     if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
                                                 JS_INTL_CTOR_NUMBERFORMAT,
-                                                js_numberformat_class_id, "NumberFormat",
+                                                js_numberformat_class_id, CSTR("NumberFormat"),
                                                 ft.generic, 0,
                                                 JS_CFUNC_constructor_or_func_flags, 0,
                                                 js_numberformat_static_funcs, countof(js_numberformat_static_funcs),

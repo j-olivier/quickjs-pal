@@ -16,7 +16,7 @@ enum {
     COLLATOR_USAGE_SORT = 0,
     COLLATOR_USAGE_SEARCH,
 };
-static const char *collator_usage_names[] = {"sort", "search"};
+static const CString collator_usage_names[] = {CSTR("sort"), CSTR("search")};
 
 enum {
     COLLATOR_SENSITIVITY_BASE = 0,
@@ -24,14 +24,14 @@ enum {
     COLLATOR_SENSITIVITY_CASE,
     COLLATOR_SENSITIVITY_VARIANT,
 };
-static const char *collator_sensitivity_names[] = {"base", "accent", "case", "variant"};
+static const CString collator_sensitivity_names[] = {CSTR("base"), CSTR("accent"), CSTR("case"), CSTR("variant")};
 
 enum {
     COLLATOR_CASEFIRST_UPPER = 0,
     COLLATOR_CASEFIRST_LOWER,
     COLLATOR_CASEFIRST_FALSE,
 };
-static const char *collator_casefirst_names[] = {"upper", "lower", "false"};
+static const CString collator_casefirst_names[] = {CSTR("upper"), CSTR("lower"), CSTR("false")};
 
 typedef struct {
     char *locale;
@@ -135,13 +135,13 @@ static JSValue js_collator_constructor(JSContext *ctx,
     if (!s)
         return JS_EXCEPTION;
 
-    s->locale = js_strdup(ctx, "en-US");
+    s->locale = ctx->Strdup(CSTR("en-US"));
     s->usage = COLLATOR_USAGE_SORT;
     s->sensitivity = COLLATOR_SENSITIVITY_VARIANT;
     s->caseFirst = COLLATOR_CASEFIRST_FALSE;
     s->numeric = 0;
     s->ignorePunctuation = 0;
-    s->collation = js_strdup(ctx, "default");
+    s->collation = ctx->Strdup(CSTR("default"));
 
     if (js_collator_get_locale(ctx, s, argc, argv) < 0)
         goto fail;
@@ -184,7 +184,7 @@ static JSValue js_collator_constructor(JSContext *ctx,
             if (v) {
                 if (is_collation_supported(v, s->locale)) {
                     js_free(ctx, s->collation);
-                    s->collation = js_strdup(ctx, v);
+                    s->collation = ctx->Strdup(CString::FromNul(v, CSTRING_MAX_LEN));
                 }
                 js_free(ctx, v);
             }
@@ -203,7 +203,7 @@ static JSValue js_collator_constructor(JSContext *ctx,
     }
 
     {
-        int idx = js_intl_get_string_option(ctx, options, "localeMatcher",
+        int idx = js_intl_get_string_option(ctx, options, CSTR("localeMatcher"),
                                              intl_localeMatcher_names,
                                              countof(intl_localeMatcher_names),
                                              INTL_LOCALEMATCHER_BESTFIT);
@@ -212,7 +212,7 @@ static JSValue js_collator_constructor(JSContext *ctx,
     }
 
     {
-        int idx = js_intl_get_string_option(ctx, options, "usage",
+        int idx = js_intl_get_string_option(ctx, options, CSTR("usage"),
                                              collator_usage_names,
                                              countof(collator_usage_names),
                                              COLLATOR_USAGE_SORT);
@@ -222,7 +222,7 @@ static JSValue js_collator_constructor(JSContext *ctx,
     }
 
     {
-        int idx = js_intl_get_string_option(ctx, options, "sensitivity",
+        int idx = js_intl_get_string_option(ctx, options, CSTR("sensitivity"),
                                              collator_sensitivity_names,
                                              countof(collator_sensitivity_names),
                                              COLLATOR_SENSITIVITY_VARIANT);
@@ -264,16 +264,16 @@ static JSValue js_collator_constructor(JSContext *ctx,
                 }
                 if (is_collation_supported(str, s->locale)) {
                     js_free(ctx, s->collation);
-                    s->collation = js_strdup(ctx, str);
+                    s->collation = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
                 } else {
                     /* Unsupported option: keep locale extension if supported */
                     char *co_val = js_intl_locale_get_unicode_key(ctx, s->locale_canonical, "co");
                     if (co_val && is_collation_supported(co_val, s->locale)) {
                         js_free(ctx, s->collation);
-                        s->collation = js_strdup(ctx, co_val);
+                        s->collation = ctx->Strdup(CString::FromNul(co_val, CSTRING_MAX_LEN));
                     } else {
                         js_free(ctx, s->collation);
-                        s->collation = js_strdup(ctx, "default");
+                        s->collation = ctx->Strdup(CSTR("default"));
                     }
                     js_free(ctx, co_val);
                 }
@@ -305,8 +305,7 @@ static JSValue js_collator_constructor(JSContext *ctx,
                 int idx = -1;
                 int i;
                 for (i = 0; i < (int)countof(collator_casefirst_names); i++) {
-                    size_t vlen = strlen(collator_casefirst_names[i]);
-                    if (slen == vlen && !memcmp(str, collator_casefirst_names[i], vlen)) {
+                    if (collator_casefirst_names[i].Equals(str, slen)) {
                         idx = i;
                         break;
                     }
@@ -340,7 +339,7 @@ static JSValue js_collator_constructor(JSContext *ctx,
         }
         if (locale_has_key(s->locale_canonical, "kf")) {
             char *v = js_intl_locale_get_unicode_key(ctx, s->locale_canonical, "kf");
-            const char *resolved_kf = collator_casefirst_names[s->caseFirst];
+            const char *resolved_kf = collator_casefirst_names[s->caseFirst].p;
             int kf_matches = 0;
             if (v) {
                 kf_matches = !strcmp(v, resolved_kf);
@@ -399,7 +398,7 @@ static JSValue js_collator_constructor(JSContext *ctx,
                 return JS_EXCEPTION;
             }
             js_free(ctx, s->locale);
-            s->locale = js_strdup(ctx, (char *)db.buf);
+            s->locale = ctx->Strdup(CString::FromNul((char *)db.buf, CSTRING_MAX_LEN));
             dbuf_free(&db);
         }
     }
@@ -773,9 +772,9 @@ static JSValue js_collator_resolvedOptions(JSContext *ctx, JSValueConst this_val
     ctx->DefinePropertyValueStr(obj, CSTR("locale"),
                                ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     ctx->DefinePropertyValueStr(obj, CSTR("usage"),
-                               ctx->NewString(CString::FromNul(collator_usage_names[s->usage], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                               ctx->NewString(collator_usage_names[s->usage]), JS_PROP_C_W_E);
     ctx->DefinePropertyValueStr(obj, CSTR("sensitivity"),
-                               ctx->NewString(CString::FromNul(collator_sensitivity_names[s->sensitivity], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                               ctx->NewString(collator_sensitivity_names[s->sensitivity]), JS_PROP_C_W_E);
     ctx->DefinePropertyValueStr(obj, CSTR("ignorePunctuation"),
                                ctx->NewBool(s->ignorePunctuation), JS_PROP_C_W_E);
     ctx->DefinePropertyValueStr(obj, CSTR("collation"),
@@ -785,7 +784,7 @@ static JSValue js_collator_resolvedOptions(JSContext *ctx, JSValueConst this_val
                                    ctx->NewBool(s->numeric), JS_PROP_C_W_E);
     if (s->hasCaseFirst)
         ctx->DefinePropertyValueStr(obj, CSTR("caseFirst"),
-                                   ctx->NewString(CString::FromNul(collator_casefirst_names[s->caseFirst], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+                                   ctx->NewString(collator_casefirst_names[s->caseFirst]), JS_PROP_C_W_E);
     return obj;
 }
 
@@ -814,7 +813,7 @@ int js_add_collator(JSContext *ctx, JSValue intl_obj)
     
     if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
                                                 JS_INTL_CTOR_COLLATOR,
-                                                js_collator_class_id, "Collator",
+                                                js_collator_class_id, CSTR("Collator"),
                                                 ft.generic, 0,
                                                 JS_CFUNC_constructor_or_func_flags, 0,
                                                 js_collator_static_funcs, countof(js_collator_static_funcs),
