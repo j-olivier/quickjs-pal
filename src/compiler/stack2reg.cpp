@@ -171,7 +171,7 @@ static Kind kind_of(unsigned op)
     case OPS_set_name: return K_SET_NAME;
     case OPS_regexp: return K_REGEXP;
     case OPS_delete: return K_DELETE;
-    case OPS_is_undefined: case OPS_is_null: case OPS_typeof_is_undefined:
+    case OPS_is_undefined: case OPS_is_null:
     case OPS_is_undefined_or_null:
         return K_TEST1;
     case OPS_post_inc: return K_POST_INC;
@@ -842,7 +842,8 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
         idx = rd_u16(p + 1);
         if (!in->var_ref_atoms || idx >= in->nvar_refs)
             return fail("global variable without a name", pc, (int)op);
-        kc = konst(ConstKind::atom, in->var_ref_atoms[idx]);
+        /* low 32 bits: atom, high bits: closure variable index */
+        kc = konst(ConstKind::atom, (uint64_t)in->var_ref_atoms[idx] | ((uint64_t)idx << 32));
         if (k == K_GET_VAR)
             f->emit_k(RegOp::ldglobal, S(d), IR_NO_REG, kc);
         else
@@ -863,6 +864,7 @@ bool Conv::emit_all()
             break; /* only reachable if the walk is out of step: checked below */
         uint32_t size = op_table[op].size;
         if (depth[pc] != NO_DEPTH) {
+            f->cur_src_pc = pc;
             if (label_of[pc] != IR_NO_LABEL && !f->bind(label_of[pc]))
                 return ir_ok(pc, (int)op);
             uint32_t extra = 0;

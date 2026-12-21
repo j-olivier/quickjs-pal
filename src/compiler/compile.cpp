@@ -285,6 +285,7 @@ static void free_function_bytecode(JSRuntime *rt, JSFunctionBytecode *b)
                rt->AtomGetStr(buf, sizeof(buf), b->func_name));
     }
 #endif
+    js_reg_free(rt, b);
     if (b->byte_code_buf)
         free_bytecode_atoms(rt, ByteSpan(b->byte_code_buf, b->byte_code_len), TRUE);
 

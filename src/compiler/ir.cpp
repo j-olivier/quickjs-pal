@@ -139,7 +139,8 @@ static bool push_inst(IRFunc *f, const IRInst &in)
 {
     if (!grow(f, (void **)&f->insts, &f->insts_cap, f->ninsts + 1, sizeof(IRInst), IR_MAX_INSTS))
         return false;
-    f->insts[f->ninsts++] = in;
+    f->insts[f->ninsts] = in;
+    f->insts[f->ninsts++].src_pc = f->cur_src_pc;
     return true;
 }
 

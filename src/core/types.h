@@ -448,6 +448,7 @@ struct JSRuntime {
     char fatal_error_msg[256]; /* fixed size: may be set when memory is low */
 
     struct JSStackFrame *current_stack_frame;
+    int reg_vm; /* nonzero: run converted functions on the register VM */
 
     JSInterruptHandler *interrupt_handler;
     void *interrupt_opaque;
@@ -1059,6 +1060,9 @@ typedef struct JSFunctionBytecode {
     JSValue *cpool; /* constant pool (self pointer) */
     int cpool_count;
     int closure_var_count;
+    /* register VM translation, created on the first call (see vm/reginterp.cpp) */
+    struct JSRegCode *reg_code;
+    uint8_t reg_state; /* JSRegState */
     struct {
         /* debug info, move to separate structure to save memory? */
         JSAtom filename;

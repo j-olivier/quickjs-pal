@@ -40,6 +40,7 @@
 #include "core/operator.cpp"
 #include "vm/vm_helpers.cpp"
 #include "vm/interpreter.cpp"
+#include "vm/reginterp.cpp"
 #include "vm/generator.cpp"
 #include "compiler/lexer.cpp"
 #include "compiler/emit.cpp"

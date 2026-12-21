@@ -37,6 +37,7 @@ struct IRInst {
     uint32_t label;     /* branch target label */
     uint32_t callee, thisreg;
     uint32_t args_off, argc; /* call arguments in IRFunc::args */
+    uint32_t src_pc;    /* source position (stack bytecode offset) for backtraces */
 };
 
 struct IRConst {
@@ -52,6 +53,7 @@ struct IRFunc {
     IRConst *consts;    uint32_t nconsts, consts_cap;
     IRInst *insts;      uint32_t ninsts, insts_cap;
     uint32_t *args;     uint32_t nargs, args_cap;
+    uint32_t cur_src_pc; /* stamped on every emitted instruction */
     int64_t *label_pos; uint32_t nlabels, labels_cap; /* inst index, -1 if unbound */
 
     void init(const IRAllocator &allocator);

@@ -1,0 +1,1151 @@
+/*
+ * Register VM interpreter (any-only subset).
+ *
+ * A bytecode function is converted on its first call: the stack bytecode goes
+ * through stack2reg(), the register code is encoded and checked by
+ * reg_verify(), then predecoded into fixed-size instructions. The result is
+ * cached in JSFunctionBytecode::reg_code. A function the converter cannot
+ * handle is marked unsupported and keeps running on the stack interpreter.
+ *
+ * Frame layout: regs[0, arg_count) are the arguments, then the local
+ * variables, then the converted stack slots and temporaries, so closures can
+ * point their variable references at the frame exactly as they do for the
+ * stack interpreter. After the registers comes a staging area for call
+ * arguments, then the variable reference table.
+ *
+ * Register ownership: `any` registers own a reference (or hold a value
+ * without one). Operands are borrowed by every operation; `take_any` is the
+ * only operation that moves a reference. Boolean registers hold a plain
+ * boolean value. Every register starts as undefined, so the frame teardown
+ * frees all of them unconditionally.
+ *
+ * This file is part of the quickjs.cpp unity build.
+ */
+#include "vm/reginst.h"
+#include "vm/regverify.h"
+#include "compiler/ir.h"
+#include "compiler/stack2reg.h"
+
+enum JSRegState {
+    JS_REG_UNTRIED = 0,
+    JS_REG_READY = 1,
+    JS_REG_UNSUPPORTED = 2,
+};
+
+/* predecoded instruction */
+struct RXInst {
+    uint16_t op;
+    uint16_t a, b, c;
+    int32_t x;  /* constant, immediate, atom or jump target (instruction index) */
+    int32_t y;  /* second constant: stack opcode for slow paths, closure index
+                   for globals, argument count for calls */
+};
+
+/* constant loads are split by kind when predecoding */
+enum {
+    RX_LDK_INT = 0x2000,
+    RX_LDK_CPOOL,
+    RX_LDK_BOOL,
+    RX_LDK_ATOM,
+    RX_LDK_EMPTY,
+};
+
+struct JSRegCode {
+    RXInst *insts;
+    uint32_t ninsts;
+    uint16_t *args;      /* argument registers of all calls */
+    uint32_t *src_pc;    /* stack bytecode offset of each instruction */
+    uint32_t nregs;
+    uint32_t max_argc;
+};
+
+#define RO(name) ((uint16_t)RegOp::name)
+
+static void *js_reg_alloc_cb(void *opaque, void *ptr, size_t size)
+{
+    JSRuntime *rt = (JSRuntime *)opaque;
+    if (size == 0) {
+        if (ptr)
+            rt->Free(ptr);
+        return NULL;
+    }
+    if (!ptr)
+        return rt->Malloc(size);
+    return rt->Realloc(ptr, size);
+}
+
+static void js_reg_free_code(JSRuntime *rt, JSRegCode *rc)
+{
+    if (!rc)
+        return;
+    rt->Free(rc->insts);
+    rt->Free(rc->args);
+    rt->Free(rc->src_pc);
+    rt->Free(rc);
+}
+
+static void js_reg_free(JSRuntime *rt, JSFunctionBytecode *b)
+{
+    js_reg_free_code(rt, b->reg_code);
+    b->reg_code = NULL;
+    b->reg_state = JS_REG_UNTRIED;
+}
+
+/* map the stack opcode used by the slow paths */
+static int js_reg_slow_opcode(RegOp op)
+{
+    switch (op) {
+    case RegOp::add_any: return OP_add;
+    case RegOp::sub_any: return OP_sub;
+    case RegOp::mul_any: return OP_mul;
+    case RegOp::div_any: return OP_div;
+    case RegOp::mod_any: return OP_mod;
+    case RegOp::pow_any: return OP_pow;
+    case RegOp::band_any: return OP_and;
+    case RegOp::bor_any: return OP_or;
+    case RegOp::bxor_any: return OP_xor;
+    case RegOp::shl_any: return OP_shl;
+    case RegOp::sar_any: return OP_sar;
+    case RegOp::neg_any: return OP_neg;
+    case RegOp::plus_any: return OP_plus;
+    case RegOp::inc_any: return OP_inc;
+    case RegOp::dec_any: return OP_dec;
+    case RegOp::lt_any: return OP_lt;
+    case RegOp::le_any: return OP_lte;
+    case RegOp::gt_any: return OP_gt;
+    case RegOp::ge_any: return OP_gte;
+    default: return 0;
+    }
+}
+
+/* Predecode verified register code. Returns NULL if an operation is not
+   implemented by this interpreter or the code is malformed. */
+static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
+                                   const uint32_t *words, uint32_t nwords)
+{
+    JSRegCode *rc = NULL;
+    uint32_t *wordidx = NULL;
+    uint32_t pos, n, ninsts = 0, nargs_total = 0, max_argc = 0;
+    RegInst in;
+    bool ok = false;
+
+    wordidx = (uint32_t *)rt->Malloc(((size_t)nwords + 1) * sizeof(uint32_t));
+    rc = (JSRegCode *)rt->Mallocz(sizeof(*rc));
+    if (!wordidx || !rc)
+        goto done;
+    for (pos = 0; pos <= nwords; pos++)
+        wordidx[pos] = 0xffffffffu;
+    for (pos = 0; pos < nwords;) {
+        n = reg_decode(words + pos, nwords - pos, &in);
+        if (!n)
+            goto done;
+        wordidx[pos] = ninsts++;
+        if (reg_op_info(in.op).cls == InstClass::CALL) {
+            nargs_total += in.argc;
+            if (in.argc > max_argc)
+                max_argc = in.argc;
+        }
+        pos += n;
+    }
+    if (ninsts != f.ninsts || ninsts == 0)
+        goto done;
+
+    rc->insts = (RXInst *)rt->Mallocz((size_t)ninsts * sizeof(RXInst));
+    rc->src_pc = (uint32_t *)rt->Malloc((size_t)ninsts * sizeof(uint32_t));
+    rc->args = (uint16_t *)rt->Malloc(((size_t)nargs_total + 1) * sizeof(uint16_t));
+    if (!rc->insts || !rc->src_pc || !rc->args)
+        goto done;
+    rc->ninsts = ninsts;
+    rc->nregs = f.nregs;
+    rc->max_argc = max_argc;
+
+    {
+        uint32_t idx = 0, argpos = 0;
+        for (pos = 0; pos < nwords; idx++) {
+            RXInst *x = &rc->insts[idx];
+            uint64_t payload = 0;
+            n = reg_decode(words + pos, nwords - pos, &in);
+            if (!n)
+                goto done;
+            x->op = in.op;
+            x->a = (uint16_t)in.a;
+            x->b = (uint16_t)in.b;
+            x->c = (uint16_t)in.c;
+            rc->src_pc[idx] = f.insts[idx].src_pc;
+            if (reg_op_info(in.op).cls == InstClass::RK ||
+                reg_op_info(in.op).cls == InstClass::RRK) {
+                if (in.k >= f.nconsts)
+                    goto done;
+                payload = f.consts[in.k].payload;
+            }
+            RegOp op = (RegOp)in.op;
+            switch (op) {
+            case RegOp::nop:
+            case RegOp::retvoid:
+            case RegOp::ret_any:
+            case RegOp::throw_any:
+            case RegOp::mov_any:
+            case RegOp::take_any:
+            case RegOp::ld_undef:
+            case RegOp::ld_null_any:
+            case RegOp::box_boolean:
+            case RegOp::new_object:
+            case RegOp::getidx_any:
+            case RegOp::setidx_any:
+            case RegOp::regexp_any:
+            case RegOp::delete_any:
+            case RegOp::tonum_any:
+            case RegOp::isundef_any:
+            case RegOp::isnull_any:
+            case RegOp::isundefnull_any:
+            case RegOp::ldthis:
+            case RegOp::typeof_any:
+            case RegOp::lnot_any:
+            case RegOp::instanceof_any:
+            case RegOp::in_any:
+            case RegOp::eq_any:
+            case RegOp::ne_any:
+            case RegOp::seq_any:
+            case RegOp::sne_any:
+            case RegOp::shr_any:
+            case RegOp::bnot_any:
+                break;
+            case RegOp::add_any: case RegOp::sub_any: case RegOp::mul_any:
+            case RegOp::div_any: case RegOp::mod_any: case RegOp::pow_any:
+            case RegOp::band_any: case RegOp::bor_any: case RegOp::bxor_any:
+            case RegOp::shl_any: case RegOp::sar_any: case RegOp::neg_any:
+            case RegOp::plus_any: case RegOp::inc_any: case RegOp::dec_any:
+            case RegOp::lt_any: case RegOp::le_any: case RegOp::gt_any:
+            case RegOp::ge_any:
+                x->y = js_reg_slow_opcode(op);
+                break;
+            case RegOp::ldk_any: {
+                uint32_t tag = (uint32_t)(payload >> 32);
+                x->x = (int32_t)(uint32_t)payload;
+                switch (tag) {
+                case S2R_VAL_INT: x->op = RX_LDK_INT; break;
+                case S2R_VAL_CPOOL: x->op = RX_LDK_CPOOL; break;
+                case S2R_VAL_BOOL: x->op = RX_LDK_BOOL; break;
+                case S2R_VAL_ATOM: x->op = RX_LDK_ATOM; break;
+                case S2R_VAL_EMPTY_STRING: x->op = RX_LDK_EMPTY; break;
+                default: goto done;
+                }
+                break;
+            }
+            case RegOp::closure:
+            case RegOp::getf_any:
+            case RegOp::setf_any:
+            case RegOp::deff_any:
+            case RegOp::setname_any:
+                x->x = (int32_t)(uint32_t)payload;
+                break;
+            case RegOp::ldglobal:
+            case RegOp::stglobal:
+                x->x = (int32_t)(uint32_t)payload;
+                x->y = (int32_t)(uint32_t)(payload >> 32);
+                break;
+            case RegOp::getcv_any:
+            case RegOp::setcv_any:
+                x->x = in.imm;
+                break;
+            case RegOp::jmp:
+            case RegOp::jtrue_boolean:
+            case RegOp::jfalse_boolean:
+            case RegOp::jtrue_any:
+            case RegOp::jfalse_any: {
+                int64_t tw = (int64_t)pos + n + in.imm;
+                if (tw < 0 || tw >= (int64_t)nwords || wordidx[tw] == 0xffffffffu)
+                    goto done;
+                x->x = (int32_t)wordidx[tw];
+                break;
+            }
+            case RegOp::call:
+            case RegOp::callm:
+            case RegOp::callnew:
+            case RegOp::callnewt:
+            case RegOp::tailcall: {
+                x->a = (uint16_t)(op == RegOp::tailcall ? 0 : in.a);
+                x->b = (uint16_t)in.callee;
+                x->c = (uint16_t)(reg_op_has_this(in.op) ? in.thisreg : 0);
+                x->x = (int32_t)argpos;
+                x->y = (int32_t)in.argc;
+                for (uint32_t i = 0; i < in.argc; i++)
+                    rc->args[argpos++] = (uint16_t)reg_inst_arg(in, i);
+                break;
+            }
+            default:
+                goto done;
+            }
+            pos += n;
+        }
+    }
+    ok = true;
+ done:
+    if (wordidx)
+        rt->Free(wordidx);
+    if (!ok) {
+        js_reg_free_code(rt, rc);
+        return NULL;
+    }
+    return rc;
+}
+
+/* Convert, verify and predecode the function. Sets b->reg_state. */
+static void js_reg_prepare(JSContext *ctx, JSFunctionBytecode *b)
+{
+    JSRuntime *rt = ctx->rt;
+    RegAllocator al = { rt, js_reg_alloc_cb };
+    IRFunc f;
+    S2RInput in;
+    S2RResult res;
+    uint32_t *atoms = NULL, *words = NULL, nwords = 0;
+    ConstKind *kinds = NULL;
+    JSRegCode *rc = NULL;
+    int i;
+
+    b->reg_state = JS_REG_UNSUPPORTED;
+    if (b->func_kind != JS_FUNC_NORMAL || b->is_direct_or_indirect_eval ||
+        b->byte_code_len <= 0)
+        return;
+
+    f.init(al);
+    atoms = (uint32_t *)rt->Malloc(((size_t)b->closure_var_count + 1) * sizeof(uint32_t));
+    if (!atoms)
+        goto done;
+    for (i = 0; i < b->closure_var_count; i++)
+        atoms[i] = b->closure_var[i].var_name;
+
+    memset(&in, 0, sizeof(in));
+    in.code = b->byte_code_buf;
+    in.len = (size_t)b->byte_code_len;
+    in.nargs = b->arg_count;
+    in.nlocals = b->var_count;
+    in.var_ref_atoms = atoms;
+    in.nvar_refs = (uint32_t)b->closure_var_count;
+    in.atom_length = JS_ATOM_length;
+    if (!stack2reg(in, &f, &res))
+        goto done;
+    if (f.nregs > 60000)
+        goto done;
+    if (!f.encode(&words, &nwords))
+        goto done;
+
+    kinds = (ConstKind *)rt->Malloc(((size_t)f.nconsts + 1) * sizeof(ConstKind));
+    if (!kinds)
+        goto done;
+    for (uint32_t k = 0; k < f.nconsts; k++)
+        kinds[k] = f.consts[k].kind;
+    {
+        RegFuncDesc d;
+        memset(&d, 0, sizeof(d));
+        d.code = words;
+        d.ncode = nwords;
+        d.reg_types = f.reg_types;
+        d.nregs = f.nregs;
+        d.const_kinds = kinds;
+        d.nconsts = f.nconsts;
+        d.nparams = res.nparams;
+        if (!reg_verify(d, al).ok())
+            goto done;
+    }
+    rc = js_reg_predecode(rt, f, words, nwords);
+    if (!rc)
+        goto done;
+    b->reg_code = rc;
+    b->reg_state = JS_REG_READY;
+ done:
+    if (words)
+        ir_free_words(al, words);
+    if (kinds)
+        rt->Free(kinds);
+    if (atoms)
+        rt->Free(atoms);
+    f.destroy();
+}
+
+static force_inline BOOL js_reg_ready(JSContext *ctx, JSFunctionBytecode *b)
+{
+    if (likely(b->reg_state == JS_REG_READY))
+        return TRUE;
+    if (b->reg_state == JS_REG_UNTRIED)
+        js_reg_prepare(ctx, b);
+    return b->reg_state == JS_REG_READY;
+}
+
+/* property read with the own-property fast path of the stack interpreter */
+static force_inline JSValue js_reg_get_field(JSContext *ctx, JSValueConst obj,
+                                             JSAtom atom)
+{
+    if (likely(obj.tag() == JS_TAG_OBJECT)) {
+        JSObject *p = JS_VALUE_GET_OBJ(obj);
+        for (;;) {
+            JSProperty *pr;
+            JSShapeProperty *prs = find_own_property(&pr, p, atom);
+            if (prs) {
+                if (unlikely(prs->flags & JS_PROP_TMASK))
+                    break;
+                return ctx->DupValue(pr->u.value);
+            }
+            if (unlikely(p->is_exotic))
+                break;
+            p = p->shape->proto;
+            if (!p)
+                return JS_UNDEFINED;
+        }
+    }
+    return ctx->GetPropertyInternal(obj, atom, obj, 0);
+}
+
+static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
+                           JSObject *p, JSFunctionBytecode *b,
+                           JSValueConst this_obj, JSValueConst new_target,
+                           int argc, JSValue *argv)
+{
+    JSRuntime *rt = caller_ctx->rt;
+    JSContext *ctx = b->realm;
+    JSRegCode *rc = b->reg_code;
+    const RXInst *insts = rc->insts;
+    const RXInst *ip = insts;
+    const RXInst *in;
+    JSStackFrame sf_s, *sf = &sf_s;
+    JSVarRef **var_refs = p->u.func.var_refs;
+    JSValue *regs, *argbuf, ret_val;
+    size_t frame_size;
+    uint32_t nregs = rc->nregs;
+    uint32_t nargs = b->arg_count;
+    uint32_t i;
+    (void)new_target;
+
+    frame_size = sizeof(JSValue) * ((size_t)nregs + rc->max_argc) +
+        sizeof(JSVarRef *) * b->var_ref_count;
+    if (rt->CheckStackOverflow(JS_CALL_STACK_OVERHEAD))
+        return caller_ctx->ThrowStackOverflow();
+    regs = (JSValue *)rt->CallStackAlloc(frame_size);
+    if (!regs)
+        return caller_ctx->ThrowStackOverflow();
+    argbuf = regs + nregs;
+
+    for (i = 0; i < nargs; i++)
+        regs[i] = (int)i < argc ? caller_ctx->DupValue(argv[i]) : JS_UNDEFINED;
+    for (; i < nregs; i++)
+        regs[i] = JS_UNDEFINED;
+
+    sf->js_mode = b->js_mode;
+    sf->cur_func = (JSValue)func_obj;
+    sf->arg_count = (int)nargs;
+    sf->arg_buf = regs;
+    sf->var_buf = regs + nargs;
+    sf->var_refs = (JSVarRef **)(argbuf + rc->max_argc);
+    for (i = 0; i < b->var_ref_count; i++)
+        sf->var_refs[i] = NULL;
+    sf->cur_pc = b->byte_code_buf;
+    sf->cur_sp = NULL;
+    sf->prev_frame = rt->current_stack_frame;
+    rt->current_stack_frame = sf;
+
+#define RA regs[in->a]
+#define RB regs[in->b]
+#define RC regs[in->c]
+#define SETPC() (sf->cur_pc = b->byte_code_buf + rc->src_pc[in - insts] + 1)
+#define NUM_OPERAND(v, d, slow)                                         \
+    do {                                                                \
+        if (JS_TAG_IS_FLOAT64((v).tag())) d = (v).as_float64();         \
+        else if ((v).tag() == JS_TAG_INT) d = (v).as_int();             \
+        else goto slow;                                                 \
+    } while (0)
+
+    for (;;) {
+        in = ip++;
+        switch (in->op) {
+        case RO(nop):
+            break;
+        case RO(mov_any): {
+            JSValue v = ctx->DupValue(RB);
+            set_value(ctx, &RA, v);
+            break;
+        }
+        case RO(take_any):
+            if (in->a != in->b) {
+                JSValue v = RB;
+                RB = JS_UNDEFINED;
+                set_value(ctx, &RA, v);
+            }
+            break;
+        case RX_LDK_INT:
+            set_value(ctx, &RA, ctx->NewInt32(in->x));
+            break;
+        case RX_LDK_CPOOL:
+            set_value(ctx, &RA, ctx->DupValue(b->cpool[in->x]));
+            break;
+        case RX_LDK_BOOL:
+            set_value(ctx, &RA, ctx->NewBool(in->x));
+            break;
+        case RX_LDK_ATOM:
+            set_value(ctx, &RA, ctx->AtomToValue((JSAtom)in->x));
+            break;
+        case RX_LDK_EMPTY:
+            set_value(ctx, &RA, ctx->AtomToString(JS_ATOM_empty_string));
+            break;
+        case RO(ld_undef):
+            set_value(ctx, &RA, JS_UNDEFINED);
+            break;
+        case RO(ld_null_any):
+            set_value(ctx, &RA, JS_NULL);
+            break;
+        case RO(box_boolean):
+            set_value(ctx, &RA, RB); /* a boolean register holds a plain value */
+            break;
+        case RO(new_object): {
+            JSValue v = ctx->NewObject();
+            if (unlikely(JS_IsException(v)))
+                goto exception;
+            set_value(ctx, &RA, v);
+            break;
+        }
+        case RO(closure): {
+            JSValue v;
+            SETPC();
+            v = js_closure(ctx, ctx->DupValue(b->cpool[in->x]), var_refs, sf, FALSE);
+            if (unlikely(JS_IsException(v)))
+                goto exception;
+            set_value(ctx, &RA, v);
+            break;
+        }
+        case RO(ldthis): {
+            JSValue v;
+            uint32_t tag = this_obj.tag();
+            if (!(b->js_mode & JS_MODE_STRICT) && tag != JS_TAG_OBJECT) {
+                if (tag == JS_TAG_NULL || tag == JS_TAG_UNDEFINED) {
+                    v = ctx->DupValue(ctx->global_obj);
+                } else {
+                    SETPC();
+                    v = ctx->ToObject(this_obj);
+                    if (JS_IsException(v))
+                        goto exception;
+                }
+            } else {
+                v = ctx->DupValue(this_obj);
+            }
+            set_value(ctx, &RA, v);
+            break;
+        }
+
+        /* ---- control flow ---- */
+        case RO(jmp):
+            ip = insts + in->x;
+            if (unlikely(js_poll_interrupts(ctx))) {
+                SETPC();
+                goto exception;
+            }
+            break;
+        case RO(jtrue_boolean):
+        case RO(jfalse_boolean): {
+            int res = RA.as_int();
+            if (in->op == RO(jfalse_boolean))
+                res = !res;
+            if (res)
+                ip = insts + in->x;
+            if (unlikely(js_poll_interrupts(ctx))) {
+                SETPC();
+                goto exception;
+            }
+            break;
+        }
+        case RO(jtrue_any):
+        case RO(jfalse_any): {
+            JSValue v = RA;
+            int res;
+            if ((uint32_t)v.tag() <= JS_TAG_UNDEFINED)
+                res = v.as_int();
+            else
+                res = ctx->ToBool(v);
+            if (in->op == RO(jfalse_any))
+                res = !res;
+            if (res)
+                ip = insts + in->x;
+            if (unlikely(js_poll_interrupts(ctx))) {
+                SETPC();
+                goto exception;
+            }
+            break;
+        }
+        case RO(retvoid):
+            ret_val = JS_UNDEFINED;
+            goto done;
+        case RO(ret_any):
+            ret_val = ctx->DupValue(RA);
+            goto done;
+        case RO(throw_any):
+            SETPC();
+            ctx->Throw(ctx->DupValue(RA));
+            goto exception;
+
+        /* ---- closure variables and globals ---- */
+        case RO(getcv_any): {
+            JSValue v = ctx->DupValue(*var_refs[in->x]->pvalue);
+            set_value(ctx, &RA, v);
+            break;
+        }
+        case RO(setcv_any):
+            set_value(ctx, var_refs[in->x]->pvalue, ctx->DupValue(RA));
+            break;
+        case RO(ldglobal): {
+            JSValue v = *var_refs[in->y]->pvalue;
+            if (unlikely(JS_IsUninitialized(v))) {
+                JSClosureVar *cv = &b->closure_var[in->y];
+                if (cv->is_lexical) {
+                    ctx->ThrowReferenceErrorUninitialized(cv->var_name);
+                    goto exception;
+                }
+                SETPC();
+                v = ctx->GetPropertyInternal(ctx->global_obj, cv->var_name,
+                                             ctx->global_obj, 1);
+                if (JS_IsException(v))
+                    goto exception;
+            } else {
+                v = ctx->DupValue(v);
+            }
+            set_value(ctx, &RA, v);
+            break;
+        }
+        case RO(stglobal): {
+            JSVarRef *var_ref = var_refs[in->y];
+            if (unlikely(JS_IsUninitialized(*var_ref->pvalue) || var_ref->is_const)) {
+                JSClosureVar *cv = &b->closure_var[in->y];
+                int ret;
+                if (var_ref->is_lexical) {
+                    if (JS_IsUninitialized(*var_ref->pvalue))
+                        ctx->ThrowReferenceErrorUninitialized(cv->var_name);
+                    else
+                        ctx->ThrowTypeErrorReadOnly(JS_PROP_THROW, cv->var_name);
+                    goto exception;
+                }
+                SETPC();
+                ret = ctx->HasProperty(ctx->global_obj, cv->var_name);
+                if (ret < 0)
+                    goto exception;
+                if (ret == 0 && is_strict_mode(ctx)) {
+                    ctx->ThrowReferenceErrorNotDefined(cv->var_name);
+                    goto exception;
+                }
+                ret = ctx->SetPropertyInternal(ctx->global_obj, cv->var_name,
+                                               ctx->DupValue(RA), ctx->global_obj,
+                                               JS_PROP_THROW_STRICT);
+                if (ret < 0)
+                    goto exception;
+            } else {
+                set_value(ctx, var_ref->pvalue, ctx->DupValue(RA));
+            }
+            break;
+        }
+
+        /* ---- properties ---- */
+        case RO(getf_any): {
+            JSValue v;
+            SETPC();
+            v = js_reg_get_field(ctx, RB, (JSAtom)in->x);
+            if (unlikely(JS_IsException(v)))
+                goto exception;
+            set_value(ctx, &RA, v);
+            break;
+        }
+        case RO(setf_any): {
+            JSValue obj = RA;
+            if (likely(obj.tag() == JS_TAG_OBJECT)) {
+                JSProperty *pr;
+                JSShapeProperty *prs = find_own_property(&pr, JS_VALUE_GET_OBJ(obj),
+                                                         (JSAtom)in->x);
+                if (prs && (prs->flags & (JS_PROP_TMASK | JS_PROP_WRITABLE |
+                                          JS_PROP_LENGTH)) == JS_PROP_WRITABLE) {
+                    set_value(ctx, &pr->u.value, ctx->DupValue(RB));
+                    break;
+                }
+            }
+            SETPC();
+            if (ctx->SetPropertyInternal(obj, (JSAtom)in->x, ctx->DupValue(RB), obj,
+                                         JS_PROP_THROW_STRICT) < 0)
+                goto exception;
+            break;
+        }
+        case RO(getidx_any): {
+            JSValue obj = RB, prop = RC, v;
+            if (likely(obj.tag() == JS_TAG_OBJECT && prop.tag() == JS_TAG_INT)) {
+                JSObject *p2 = JS_VALUE_GET_OBJ(obj);
+                uint32_t idx = prop.as_int();
+                if (likely(p2->class_id == JS_CLASS_ARRAY && idx < p2->u.array.count)) {
+                    v = ctx->DupValue(p2->u.array.u.values[idx]);
+                    set_value(ctx, &RA, v);
+                    break;
+                }
+            }
+            SETPC();
+            v = JS_GetPropertyValue(ctx, obj, ctx->DupValue(prop));
+            if (unlikely(JS_IsException(v)))
+                goto exception;
+            set_value(ctx, &RA, v);
+            break;
+        }
+        case RO(setidx_any): {
+            JSValue obj = RA, prop = RB, val = RC;
+            if (likely(obj.tag() == JS_TAG_OBJECT && prop.tag() == JS_TAG_INT)) {
+                JSObject *p2 = JS_VALUE_GET_OBJ(obj);
+                uint32_t idx = prop.as_int();
+                if (likely(p2->class_id == JS_CLASS_ARRAY && idx < (uint32_t)p2->u.array.count)) {
+                    set_value(ctx, &p2->u.array.u.values[idx], ctx->DupValue(val));
+                    break;
+                }
+            }
+            SETPC();
+            if (JS_SetPropertyValue(ctx, obj, ctx->DupValue(prop), ctx->DupValue(val),
+                                    JS_PROP_THROW_STRICT) < 0)
+                goto exception;
+            break;
+        }
+        case RO(deff_any):
+            SETPC();
+            if (ctx->DefinePropertyValue(RA, (JSAtom)in->x, ctx->DupValue(RB),
+                                         JS_PROP_C_W_E | JS_PROP_THROW) < 0)
+                goto exception;
+            break;
+        case RO(setname_any):
+            SETPC();
+            if (JS_DefineObjectName(ctx, RA, (JSAtom)in->x, JS_PROP_CONFIGURABLE) < 0)
+                goto exception;
+            break;
+        case RO(regexp_any): {
+            JSValue v;
+            SETPC();
+            v = JS_NewRegexp(ctx, ctx->DupValue(RB), ctx->DupValue(RC));
+            if (JS_IsException(v))
+                goto exception;
+            set_value(ctx, &RA, v);
+            break;
+        }
+
+        /* ---- calls ---- */
+        case RO(call):
+        case RO(callm):
+        case RO(callnew):
+        case RO(callnewt):
+        case RO(tailcall): {
+            const uint16_t *ap = rc->args + in->x;
+            int call_argc = in->y;
+            JSValue r;
+            for (int j = 0; j < call_argc; j++)
+                argbuf[j] = ctx->DupValue(regs[ap[j]]);
+            SETPC();
+            switch ((RegOp)in->op) {
+            case RegOp::callm:
+                r = JS_CallInternal(ctx, RB, RC, JS_UNDEFINED, call_argc, argbuf, 0);
+                break;
+            case RegOp::callnew:
+                r = JS_CallConstructorInternal(ctx, RB, RB, call_argc, argbuf, 0);
+                break;
+            case RegOp::callnewt:
+                r = JS_CallConstructorInternal(ctx, RB, RC, call_argc, argbuf, 0);
+                break;
+            default:
+                r = JS_CallInternal(ctx, RB, JS_UNDEFINED, JS_UNDEFINED,
+                                    call_argc, argbuf, 0);
+                break;
+            }
+            for (int j = 0; j < call_argc; j++)
+                ctx->FreeValue(argbuf[j]);
+            if (unlikely(JS_IsException(r)))
+                goto exception;
+            if (in->op == RO(tailcall)) {
+                ret_val = r;
+                goto done;
+            }
+            set_value(ctx, &RA, r);
+            break;
+        }
+
+        /* ---- arithmetic ---- */
+        case RO(add_any): {
+            JSValue op1 = RB, op2 = RC, r;
+            if (likely(JSValue::both_int(op1, op2))) {
+                int64_t s = (int64_t)op1.as_int() + op2.as_int();
+                r = ((int)s != s) ? __JS_NewFloat64(ctx, (double)s) : ctx->NewInt32((int)s);
+            } else if (JS_TAG_IS_FLOAT64(op1.tag()) || JS_TAG_IS_FLOAT64(op2.tag())) {
+                double d1, d2;
+                NUM_OPERAND(op1, d1, add_slow);
+                NUM_OPERAND(op2, d2, add_slow);
+                r = __JS_NewFloat64(ctx, d1 + d2);
+            } else if (JS_IsString(op1) && JS_IsString(op2)) {
+                SETPC();
+                r = JS_ConcatString(ctx, ctx->DupValue(op1), ctx->DupValue(op2));
+                if (JS_IsException(r))
+                    goto exception;
+            } else {
+                goto add_slow;
+            }
+            set_value(ctx, &RA, r);
+            break;
+        }
+        add_slow: {
+            JSValue tmp[2];
+            tmp[0] = ctx->DupValue(RB);
+            tmp[1] = ctx->DupValue(RC);
+            SETPC();
+            if (js_add_slow(ctx, tmp + 2))
+                goto exception;
+            set_value(ctx, &RA, tmp[0]);
+            break;
+        }
+        case RO(sub_any): {
+            JSValue op1 = RB, op2 = RC, r;
+            if (likely(JSValue::both_int(op1, op2))) {
+                int64_t s = (int64_t)op1.as_int() - op2.as_int();
+                r = ((int)s != s) ? __JS_NewFloat64(ctx, (double)s) : ctx->NewInt32((int)s);
+            } else {
+                double d1, d2;
+                NUM_OPERAND(op1, d1, arith_slow);
+                NUM_OPERAND(op2, d2, arith_slow);
+                r = __JS_NewFloat64(ctx, d1 - d2);
+            }
+            set_value(ctx, &RA, r);
+            break;
+        }
+        case RO(mul_any): {
+            JSValue op1 = RB, op2 = RC, r;
+            double d;
+            if (likely(JSValue::both_int(op1, op2))) {
+                int32_t v1 = op1.as_int(), v2 = op2.as_int();
+                int64_t s = (int64_t)v1 * v2;
+                if (unlikely((int)s != s)) {
+                    d = (double)s;
+                    goto mul_fp;
+                }
+                if (unlikely(s == 0 && (v1 | v2) < 0)) {
+                    d = -0.0;
+                    goto mul_fp;
+                }
+                r = ctx->NewInt32((int)s);
+            } else {
+                double d1, d2;
+                NUM_OPERAND(op1, d1, arith_slow);
+                NUM_OPERAND(op2, d2, arith_slow);
+                d = d1 * d2;
+            mul_fp:
+                r = __JS_NewFloat64(ctx, d);
+            }
+            set_value(ctx, &RA, r);
+            break;
+        }
+        case RO(div_any): {
+            JSValue op1 = RB, op2 = RC;
+            if (likely(JSValue::both_int(op1, op2))) {
+                JSValue r = ctx->NewFloat64((double)op1.as_int() / (double)op2.as_int());
+                set_value(ctx, &RA, r);
+                break;
+            }
+            goto arith_slow;
+        }
+        case RO(mod_any): {
+            JSValue op1 = RB, op2 = RC;
+            if (likely(JSValue::both_int(op1, op2))) {
+                int v1 = op1.as_int(), v2 = op2.as_int();
+                if (likely(v1 >= 0 && v2 > 0)) {
+                    set_value(ctx, &RA, ctx->NewInt32(v1 % v2));
+                    break;
+                }
+            }
+            goto arith_slow;
+        }
+        case RO(pow_any):
+        arith_slow: {
+            JSValue tmp[2];
+            tmp[0] = ctx->DupValue(RB);
+            tmp[1] = ctx->DupValue(RC);
+            SETPC();
+            if (js_binary_arith_slow(ctx, tmp + 2, (OPCodeEnum)in->y))
+                goto exception;
+            set_value(ctx, &RA, tmp[0]);
+            break;
+        }
+        case RO(band_any):
+        case RO(bor_any):
+        case RO(bxor_any):
+        case RO(shl_any):
+        case RO(sar_any): {
+            JSValue op1 = RB, op2 = RC;
+            if (likely(JSValue::both_int(op1, op2))) {
+                int32_t v1 = op1.as_int(), v2 = op2.as_int();
+                int32_t r;
+                switch (in->op) {
+                case RO(band_any): r = v1 & v2; break;
+                case RO(bor_any): r = v1 | v2; break;
+                case RO(bxor_any): r = v1 ^ v2; break;
+                case RO(shl_any): r = (int32_t)((uint32_t)v1 << (v2 & 0x1f)); break;
+                default: r = v1 >> (v2 & 0x1f); break;
+                }
+                set_value(ctx, &RA, ctx->NewInt32(r));
+            } else {
+                JSValue tmp[2];
+                tmp[0] = ctx->DupValue(op1);
+                tmp[1] = ctx->DupValue(op2);
+                SETPC();
+                if (js_binary_logic_slow(ctx, tmp + 2, (OPCodeEnum)in->y))
+                    goto exception;
+                set_value(ctx, &RA, tmp[0]);
+            }
+            break;
+        }
+        case RO(shr_any): {
+            JSValue op1 = RB, op2 = RC;
+            if (likely(JSValue::both_int(op1, op2))) {
+                uint32_t v2 = (uint32_t)op2.as_int() & 0x1f;
+                set_value(ctx, &RA, ctx->NewUint32((uint32_t)op1.as_int() >> v2));
+            } else {
+                JSValue tmp[2];
+                tmp[0] = ctx->DupValue(op1);
+                tmp[1] = ctx->DupValue(op2);
+                SETPC();
+                if (js_shr_slow(ctx, tmp + 2))
+                    goto exception;
+                set_value(ctx, &RA, tmp[0]);
+            }
+            break;
+        }
+        case RO(neg_any): {
+            JSValue op1 = RB;
+            uint32_t tag = op1.tag();
+            double d;
+            if (tag == JS_TAG_INT || tag == JS_TAG_BOOL || tag == JS_TAG_NULL) {
+                int val = op1.as_int();
+                if (unlikely(val == 0)) {
+                    d = -0.0;
+                    goto neg_fp;
+                }
+                if (unlikely(val == INT32_MIN)) {
+                    d = -(double)val;
+                    goto neg_fp;
+                }
+                set_value(ctx, &RA, ctx->NewInt32(-val));
+            } else if (JS_TAG_IS_FLOAT64(tag)) {
+                d = -op1.as_float64();
+            neg_fp:
+                set_value(ctx, &RA, __JS_NewFloat64(ctx, d));
+            } else {
+                goto unary_slow;
+            }
+            break;
+        }
+        case RO(plus_any): {
+            JSValue op1 = RB;
+            uint32_t tag = op1.tag();
+            if (tag == JS_TAG_INT || JS_TAG_IS_FLOAT64(tag))
+                set_value(ctx, &RA, op1);
+            else if (tag == JS_TAG_NULL || tag == JS_TAG_BOOL)
+                set_value(ctx, &RA, ctx->NewInt32(op1.as_int()));
+            else
+                goto unary_slow;
+            break;
+        }
+        case RO(inc_any): {
+            JSValue op1 = RB;
+            if (likely(op1.tag() == JS_TAG_INT && op1.as_int() != INT32_MAX)) {
+                set_value(ctx, &RA, ctx->NewInt32(op1.as_int() + 1));
+                break;
+            }
+            goto unary_slow;
+        }
+        case RO(dec_any): {
+            JSValue op1 = RB;
+            if (likely(op1.tag() == JS_TAG_INT && op1.as_int() != INT32_MIN)) {
+                set_value(ctx, &RA, ctx->NewInt32(op1.as_int() - 1));
+                break;
+            }
+            goto unary_slow;
+        }
+        unary_slow: {
+            JSValue tmp[1];
+            tmp[0] = ctx->DupValue(RB);
+            SETPC();
+            if (js_unary_arith_slow(ctx, tmp + 1, (OPCodeEnum)in->y))
+                goto exception;
+            set_value(ctx, &RA, tmp[0]);
+            break;
+        }
+        case RO(bnot_any): {
+            JSValue op1 = RB;
+            if (likely(op1.tag() == JS_TAG_INT)) {
+                set_value(ctx, &RA, ctx->NewInt32(~op1.as_int()));
+            } else {
+                JSValue tmp[1];
+                tmp[0] = ctx->DupValue(op1);
+                SETPC();
+                if (js_not_slow(ctx, tmp + 1))
+                    goto exception;
+                set_value(ctx, &RA, tmp[0]);
+            }
+            break;
+        }
+        case RO(tonum_any): {
+            JSValue op1 = RB, v;
+            uint32_t tag = op1.tag();
+            if (tag == JS_TAG_INT || JS_TAG_IS_FLOAT64(tag)) {
+                v = op1;
+            } else {
+                SETPC();
+                v = JS_ToNumericFree(ctx, ctx->DupValue(op1));
+                if (JS_IsException(v))
+                    goto exception;
+            }
+            set_value(ctx, &RA, v);
+            break;
+        }
+        case RO(typeof_any): {
+            JSAtom atom = js_operator_typeof(ctx, RB);
+            set_value(ctx, &RA, ctx->AtomToString(atom));
+            break;
+        }
+
+        /* ---- comparisons: the destination is a boolean register ---- */
+        case RO(lt_any):
+        case RO(le_any):
+        case RO(gt_any):
+        case RO(ge_any): {
+            JSValue op1 = RB, op2 = RC;
+            if (likely(JSValue::both_int(op1, op2))) {
+                int32_t v1 = op1.as_int(), v2 = op2.as_int();
+                int res;
+                switch (in->op) {
+                case RO(lt_any): res = v1 < v2; break;
+                case RO(le_any): res = v1 <= v2; break;
+                case RO(gt_any): res = v1 > v2; break;
+                default: res = v1 >= v2; break;
+                }
+                RA = ctx->NewBool(res);
+            } else if (JS_TAG_IS_FLOAT64(op1.tag()) || JS_TAG_IS_FLOAT64(op2.tag())) {
+                double d1, d2;
+                int res;
+                NUM_OPERAND(op1, d1, rel_slow);
+                NUM_OPERAND(op2, d2, rel_slow);
+                switch (in->op) {
+                case RO(lt_any): res = d1 < d2; break;
+                case RO(le_any): res = d1 <= d2; break;
+                case RO(gt_any): res = d1 > d2; break;
+                default: res = d1 >= d2; break;
+                }
+                RA = ctx->NewBool(res);
+            } else {
+                goto rel_slow;
+            }
+            break;
+        }
+        rel_slow: {
+            JSValue tmp[2];
+            tmp[0] = ctx->DupValue(RB);
+            tmp[1] = ctx->DupValue(RC);
+            SETPC();
+            if (js_relational_slow(ctx, tmp + 2, (OPCodeEnum)in->y))
+                goto exception;
+            RA = tmp[0];
+            break;
+        }
+        case RO(eq_any):
+        case RO(ne_any): {
+            JSValue op1 = RB, op2 = RC;
+            int inv = in->op == RO(ne_any);
+            if (likely(JSValue::both_int(op1, op2))) {
+                RA = ctx->NewBool((op1.as_int() == op2.as_int()) ^ inv);
+            } else if (op1.tag() == JS_TAG_STRING && op2.tag() == JS_TAG_STRING) {
+                RA = ctx->NewBool(js_string_eq(ctx, JS_VALUE_GET_STRING(op1),
+                                               JS_VALUE_GET_STRING(op2)) ^ inv);
+            } else {
+                JSValue tmp[2];
+                tmp[0] = ctx->DupValue(op1);
+                tmp[1] = ctx->DupValue(op2);
+                SETPC();
+                if (js_eq_slow(ctx, tmp + 2, inv))
+                    goto exception;
+                RA = tmp[0];
+            }
+            break;
+        }
+        case RO(seq_any):
+        case RO(sne_any): {
+            JSValue op1 = RB, op2 = RC;
+            int inv = in->op == RO(sne_any);
+            int res;
+            if (likely(JSValue::both_int(op1, op2))) {
+                res = op1.as_int() == op2.as_int();
+            } else if (op1.tag() == JS_TAG_OBJECT) {
+                res = op2.tag() == JS_TAG_OBJECT &&
+                    JS_VALUE_GET_OBJ(op1) == JS_VALUE_GET_OBJ(op2);
+            } else {
+                SETPC();
+                res = js_strict_eq(ctx, op1, op2);
+            }
+            RA = ctx->NewBool(res ^ inv);
+            break;
+        }
+        case RO(lnot_any): {
+            JSValue v = RB;
+            int res;
+            if ((uint32_t)v.tag() <= JS_TAG_UNDEFINED)
+                res = v.as_int() != 0;
+            else
+                res = ctx->ToBool(v);
+            RA = ctx->NewBool(!res);
+            break;
+        }
+        case RO(isundef_any):
+            RA = ctx->NewBool(RB.tag() == JS_TAG_UNDEFINED);
+            break;
+        case RO(isnull_any):
+            RA = ctx->NewBool(RB.tag() == JS_TAG_NULL);
+            break;
+        case RO(isundefnull_any):
+            RA = ctx->NewBool(RB.tag() == JS_TAG_UNDEFINED || RB.tag() == JS_TAG_NULL);
+            break;
+        case RO(instanceof_any):
+        case RO(in_any):
+        case RO(delete_any): {
+            JSValue tmp[2];
+            int ret;
+            tmp[0] = ctx->DupValue(RB);
+            tmp[1] = ctx->DupValue(RC);
+            SETPC();
+            if (in->op == RO(instanceof_any))
+                ret = js_operator_instanceof(ctx, tmp + 2);
+            else if (in->op == RO(in_any))
+                ret = js_operator_in(ctx, tmp + 2);
+            else
+                ret = js_operator_delete(ctx, tmp + 2);
+            if (unlikely(ret)) {
+                ctx->FreeValue(tmp[0]);
+                ctx->FreeValue(tmp[1]);
+                goto exception;
+            }
+            RA = tmp[0];
+            break;
+        }
+        default:
+            ctx->ThrowInternalError("invalid register opcode");
+            goto exception;
+        }
+    }
+
+ exception:
+    if (is_backtrace_needed(ctx, rt->current_exception)) {
+        sf->cur_pc = b->byte_code_buf + rc->src_pc[ip - 1 - insts] + 1;
+        build_backtrace(ctx, rt->current_exception, NULL, 0, 0, 0);
+    }
+    ret_val = JS_EXCEPTION;
+ done:
+    if (unlikely(b->var_ref_count != 0))
+        close_var_refs(rt, b, sf);
+    for (i = 0; i < nregs; i++)
+        ctx->FreeValue(regs[i]);
+    rt->call_stack_top = (uint8_t *)regs;
+    rt->current_stack_frame = sf->prev_frame;
+    return ret_val;
+#undef RA
+#undef RB
+#undef RC
+#undef SETPC
+#undef NUM_OPERAND
+}
