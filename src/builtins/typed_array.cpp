@@ -188,9 +188,9 @@ static JSValue js_typed_array_get_byteOffset(JSContext *ctx,
     return ctx->NewUint32(ta->offset);
 }
 
-JSValue JS_NewTypedArray(JSContext *ctx, int argc, JSValueConst *argv,
-                         JSTypedArrayEnum type)
+JSValue JSContext::NewTypedArray(int argc, JSValueConst *argv, JSTypedArrayEnum type)
 {
+    JSContext *ctx = this;
     if (type < JS_TYPED_ARRAY_UINT8C || type > JS_TYPED_ARRAY_FLOAT64)
         return ctx->ThrowRangeError("invalid typed array type");
 
@@ -201,11 +201,9 @@ JSValue JS_NewTypedArray(JSContext *ctx, int argc, JSValueConst *argv,
 /* Return the buffer associated to the typed array or an exception if
    it is not a typed array or if the buffer is detached. pbyte_offset,
    pbyte_length or pbytes_per_element can be NULL. */
-JSValue JS_GetTypedArrayBuffer(JSContext *ctx, JSValueConst obj,
-                               size_t *pbyte_offset,
-                               size_t *pbyte_length,
-                               size_t *pbytes_per_element)
+JSValue JSContext::GetTypedArrayBuffer(JSValueConst obj, size_t *pbyte_offset, size_t *pbyte_length, size_t *pbytes_per_element)
 {
+    JSContext *ctx = this;
     JSObject *p;
     JSTypedArray *ta;
     p = get_typed_array(ctx, obj);
@@ -2045,10 +2043,9 @@ static JSValue js_new_uint8array(JSContext *ctx, JSValue buffer)
     return obj;
 }
 
-JSValue JS_NewUint8Array(JSContext *ctx, uint8_t *buf, size_t len,
-                         JSFreeArrayBufferDataFunc *free_func,
-                         void *opaque, BOOL is_shared)
+JSValue JSContext::NewUint8Array(uint8_t *buf, size_t len, JSFreeArrayBufferDataFunc *free_func, void *opaque, BOOL is_shared)
 {
+    JSContext *ctx = this;
     JSClassID class_id =
         is_shared ? JS_CLASS_SHARED_ARRAY_BUFFER : JS_CLASS_ARRAY_BUFFER;
     JSValue buffer = js_array_buffer_constructor3(ctx, JS_UNDEFINED, len, NULL,
@@ -2059,8 +2056,9 @@ JSValue JS_NewUint8Array(JSContext *ctx, uint8_t *buf, size_t len,
     return js_new_uint8array(ctx, buffer);
 }
 
-JSValue JS_NewUint8ArrayCopy2(JSContext *ctx, const uint8_t *buf, size_t len, BOOL is_immutable)
+JSValue JSContext::NewUint8ArrayCopy2(const uint8_t *buf, size_t len, BOOL is_immutable)
 {
+    JSContext *ctx = this;
     JSValue buffer = js_array_buffer_constructor3(ctx, JS_UNDEFINED, len, NULL,
                                                   JS_CLASS_ARRAY_BUFFER,
                                                   (uint8_t *)buf,
@@ -2074,9 +2072,10 @@ JSValue JS_NewUint8ArrayCopy2(JSContext *ctx, const uint8_t *buf, size_t len, BO
     return js_new_uint8array(ctx, buffer);
 }
 
-JSValue JS_NewUint8ArrayCopy(JSContext *ctx, const uint8_t *buf, size_t len)
+JSValue JSContext::NewUint8ArrayCopy(const uint8_t *buf, size_t len)
 {
-    return JS_NewUint8ArrayCopy2(ctx, buf, len, FALSE);
+    JSContext *ctx = this;
+    return ctx->NewUint8ArrayCopy2(buf, len, FALSE);
 }
 
 int JS_GetTypedArrayType(JSValueConst obj)
@@ -2356,7 +2355,7 @@ static JSValue js_uint8array_from_base64(JSContext *ctx, JSValueConst this_val,
         return ctx->ThrowSyntaxError("invalid base64 string");
     }
 
-    result = JS_NewUint8ArrayCopy(ctx, buf, decoded_len);
+    result = ctx->NewUint8ArrayCopy(buf, decoded_len);
     ctx->Free(buf);
     return result;
 }
@@ -2394,7 +2393,7 @@ static JSValue js_uint8array_from_hex(JSContext *ctx, JSValueConst this_val,
     }
 
     /* XXX: could avoid the copy */
-    result = JS_NewUint8ArrayCopy(ctx, buf, decoded_len);
+    result = ctx->NewUint8ArrayCopy(buf, decoded_len);
     ctx->Free(buf);
     return result;
 }
@@ -4078,8 +4077,9 @@ static int JS_AddIntrinsicAtomics(JSContext *ctx)
 
 #endif /* CONFIG_ATOMICS */
 
-int JS_AddIntrinsicTypedArrays(JSContext *ctx)
+int JSContext::AddIntrinsicTypedArrays()
 {
+    JSContext *ctx = this;
     JSValue typed_array_base_func, typed_array_base_proto, obj;
     int i, ret;
 

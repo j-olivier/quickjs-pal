@@ -10,8 +10,9 @@
 
 /* eval */
 
-int JS_AddIntrinsicEval(JSContext *ctx)
+int JSContext::AddIntrinsicEval()
 {
+    JSContext *ctx = this;
     ctx->eval_internal = __JS_EvalInternal;
     return 0;
 }
@@ -401,8 +402,9 @@ int JS_AddIntrinsicBasicObjects(JSContext *ctx)
     return 0;
 }
 
-int JS_AddIntrinsicBaseObjects(JSContext *ctx)
+int JSContext::AddIntrinsicBaseObjects()
 {
+    JSContext *ctx = this;
     JSValue obj1, obj2;
     JSCFunctionType ft;
 

@@ -676,6 +676,32 @@ struct JSContext {
     int SetModulePrivateValue(JSModuleDef *m, JSValue val);
     JSValue GetModulePrivateValue(JSModuleDef *m);
     JSValue EvalFunction(JSValue fun_obj);
+    /* values */
+    int AddIntrinsicBaseObjects();
+    int AddIntrinsicDate();
+    int AddIntrinsicEval();
+    int AddIntrinsicStringNormalize();
+    void AddIntrinsicRegExpCompiler();
+    int AddIntrinsicRegExp();
+    int AddIntrinsicJSON();
+    int AddIntrinsicProxy();
+    int AddIntrinsicMapSet();
+    int AddIntrinsicTypedArrays();
+    int AddIntrinsicPromise();
+    int AddIntrinsicWeakRef();
+    int AddIntrinsicTemporal();
+    int AddIntrinsicIntl();
+    JSValue Eval(const char *input, size_t input_len, const char *filename, int eval_flags);
+    JSValue EvalThis(JSValueConst this_obj, const char *input, size_t input_len, const char *filename, int eval_flags);
+    JSValue NewArrayBuffer(uint8_t *buf, size_t len, JSFreeArrayBufferDataFunc *free_func, void *opaque, BOOL is_shared);
+    JSValue NewArrayBufferCopy(const uint8_t *buf, size_t len);
+    void DetachArrayBuffer(JSValueConst obj);
+    uint8_t * GetArrayBuffer(size_t *psize, JSValueConst obj);
+    JSValue NewTypedArray(int argc, JSValueConst *argv, JSTypedArrayEnum type);
+    JSValue GetTypedArrayBuffer(JSValueConst obj, size_t *pbyte_offset, size_t *pbyte_length, size_t *pbytes_per_element);
+    JSValue NewUint8Array(uint8_t *buf, size_t len, JSFreeArrayBufferDataFunc *free_func, void *opaque, BOOL is_shared);
+    JSValue NewUint8ArrayCopy(const uint8_t *buf, size_t len);
+    JSValue NewUint8ArrayCopy2(const uint8_t *buf, size_t len, BOOL is_immutable);
     /* %s is replaced by the name of the atom */
     JSValue ThrowTypeErrorAtom(const char *fmt, JSAtom atom);
     JSValue ThrowSyntaxErrorAtom(const char *fmt, JSAtom atom);

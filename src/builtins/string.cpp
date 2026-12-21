@@ -1907,8 +1907,9 @@ static const JSCFunctionListEntry js_string_proto_normalize[] = {
     JS_CFUNC_DEF("localeCompare", 1, js_string_localeCompare ),
 };
 
-int JS_AddIntrinsicStringNormalize(JSContext *ctx)
+int JSContext::AddIntrinsicStringNormalize()
 {
+    JSContext *ctx = this;
     return JS_SetPropertyFunctionList(ctx, ctx->class_proto[JS_CLASS_STRING], js_string_proto_normalize,
                                       countof(js_string_proto_normalize));
 }

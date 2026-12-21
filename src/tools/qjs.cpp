@@ -69,7 +69,7 @@ static int eval_buf(JSContext *ctx, const void *buf, int buf_len,
     if ((eval_flags & JS_EVAL_TYPE_MASK) == JS_EVAL_TYPE_MODULE) {
         /* for the modules, we compile then run to be able to set
            import.meta */
-        val = JS_Eval(ctx, (const char*)buf, buf_len, filename,
+        val = ctx->Eval((const char*)buf, buf_len, filename,
                       eval_flags | JS_EVAL_FLAG_COMPILE_ONLY);
         if (!JS_IsException(val)) {
             js_module_set_import_meta(ctx, val, TRUE, TRUE);
@@ -77,7 +77,7 @@ static int eval_buf(JSContext *ctx, const void *buf, int buf_len,
         }
         val = js_std_await(ctx, val);
     } else {
-        val = JS_Eval(ctx, (const char*)buf, buf_len, filename, eval_flags);
+        val = ctx->Eval((const char*)buf, buf_len, filename, eval_flags);
     }
     if (JS_IsException(val)) {
         js_std_dump_error(ctx);
@@ -129,8 +129,8 @@ static JSContext *JS_NewCustomContext(JSRuntime *rt)
     js_init_module_os(ctx, "os");
 #ifdef CONFIG_TEMPORAL_INTL
     if (enable_experimental) {
-        JS_AddIntrinsicTemporal(ctx);
-        JS_AddIntrinsicIntl(ctx);
+        ctx->AddIntrinsicTemporal();
+        ctx->AddIntrinsicIntl();
     }
 #endif
     return ctx;

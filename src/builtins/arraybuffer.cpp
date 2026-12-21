@@ -115,10 +115,9 @@ JSValue js_array_buffer_constructor1(JSContext *ctx,
                                         JS_CLASS_ARRAY_BUFFER);
 }
 
-JSValue JS_NewArrayBuffer(JSContext *ctx, uint8_t *buf, size_t len,
-                          JSFreeArrayBufferDataFunc *free_func, void *opaque,
-                          BOOL is_shared)
+JSValue JSContext::NewArrayBuffer(uint8_t *buf, size_t len, JSFreeArrayBufferDataFunc *free_func, void *opaque, BOOL is_shared)
 {
+    JSContext *ctx = this;
     JSClassID class_id =
         is_shared ? JS_CLASS_SHARED_ARRAY_BUFFER : JS_CLASS_ARRAY_BUFFER;
     return js_array_buffer_constructor3(ctx, JS_UNDEFINED, len, NULL, class_id,
@@ -126,8 +125,9 @@ JSValue JS_NewArrayBuffer(JSContext *ctx, uint8_t *buf, size_t len,
 }
 
 /* create a new ArrayBuffer of length 'len' and copy 'buf' to it */
-JSValue JS_NewArrayBufferCopy(JSContext *ctx, const uint8_t *buf, size_t len)
+JSValue JSContext::NewArrayBufferCopy(const uint8_t *buf, size_t len)
 {
+    JSContext *ctx = this;
     return js_array_buffer_constructor3(ctx, JS_UNDEFINED, len, NULL,
                                         JS_CLASS_ARRAY_BUFFER,
                                         (uint8_t *)buf,
@@ -364,8 +364,9 @@ static void js_array_buffer_update_typed_arrays(JSArrayBuffer *abuf)
     
 }
 
-void JS_DetachArrayBuffer(JSContext *ctx, JSValueConst obj)
+void JSContext::DetachArrayBuffer(JSValueConst obj)
 {
+    JSContext *ctx = this;
     JSArrayBuffer *abuf = (JSArrayBuffer *)JS_GetOpaque(obj, JS_CLASS_ARRAY_BUFFER);
 
     if (!abuf || abuf->detached)
@@ -418,8 +419,9 @@ JSArrayBuffer *js_get_array_buffer(JSContext *ctx, JSValueConst obj)
 
 /* return NULL if exception. WARNING: any JS call can detach the
    buffer and render the returned pointer invalid */
-uint8_t *JS_GetArrayBuffer(JSContext *ctx, size_t *psize, JSValueConst obj)
+uint8_t *JSContext::GetArrayBuffer(size_t *psize, JSValueConst obj)
 {
+    JSContext *ctx = this;
     JSArrayBuffer *abuf = js_get_array_buffer(ctx, obj);
     if (!abuf)
         goto fail;
@@ -485,7 +487,7 @@ static JSValue js_array_buffer_transfer(JSContext *ctx,
         res = js_array_buffer_constructor2(ctx, JS_UNDEFINED, 0, pmax_len, JS_CLASS_ARRAY_BUFFER);
         if (JS_IsException(res))
             return res;
-        JS_DetachArrayBuffer(ctx, this_val);
+        ctx->DetachArrayBuffer(this_val);
     } else {
         uint64_t old_len;
         

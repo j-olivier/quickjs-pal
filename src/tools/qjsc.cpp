@@ -293,7 +293,7 @@ JSModuleDef *jsc_module_loader(JSContext *ctx,
         
         switch(type) {
         case JS_IMPORT_TYPE_JS:
-            val = JS_Eval(ctx, (char *)buf, buf_len, module_name,
+            val = ctx->Eval((char *)buf, buf_len, module_name,
                           JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
             break;
         case JS_IMPORT_TYPE_JSON:
@@ -311,7 +311,7 @@ JSModuleDef *jsc_module_loader(JSContext *ctx,
             val = ctx->NewStringLen((char *)buf, buf_len);
             break;
         case JS_IMPORT_TYPE_BYTES:
-            val = JS_NewUint8ArrayCopy2(ctx, (uint8_t *)buf, buf_len, TRUE);
+            val = ctx->NewUint8ArrayCopy2((uint8_t *)buf, buf_len, TRUE);
             break;
         default:
             val = ctx->ThrowInternalError("unhandled import type");
@@ -382,7 +382,7 @@ static void compile_file(JSContext *ctx, FILE *fo,
         eval_flags |= JS_EVAL_TYPE_MODULE;
     else
         eval_flags |= JS_EVAL_TYPE_GLOBAL;
-    obj = JS_Eval(ctx, (const char *)buf, buf_len, filename, eval_flags);
+    obj = ctx->Eval((const char *)buf, buf_len, filename, eval_flags);
     if (JS_IsException(obj)) {
         js_std_dump_error(ctx);
         exit(1);
@@ -515,6 +515,9 @@ static int output_executable(const char *out_filename, const char *cfilename,
     arg = argv;
     *arg++ = CONFIG_CC;
     *arg++ = "-O2";
+    *arg++ = "-std=gnu++17";
+    *arg++ = "-fno-exceptions";
+    *arg++ = "-fno-rtti";
 #ifdef CONFIG_LTO
     if (use_lto) {
         *arg++ = "-flto";
@@ -780,16 +783,16 @@ int main(int argc, char **argv)
         if (output_type == OutputTypeEnum::OUTPUT_EXECUTABLE) {
             out_filename = "a.out";
         } else {
-            out_filename = "out.c";
+            out_filename = output_type == OutputTypeEnum::OUTPUT_C ? "out.c" : "out.cpp";
         }
     }
 
     if (output_type == OutputTypeEnum::OUTPUT_EXECUTABLE) {
 #if defined(_WIN32) || defined(__ANDROID__)
         /* XXX: find a /tmp directory ? */
-        snprintf(cfilename, sizeof(cfilename), "out%d.c", getpid());
+        snprintf(cfilename, sizeof(cfilename), "out%d.cpp", getpid());
 #else
-        snprintf(cfilename, sizeof(cfilename), "/tmp/out%d.c", getpid());
+        snprintf(cfilename, sizeof(cfilename), "/tmp/out%d.cpp", getpid());
 #endif
     } else {
         pstrcpy(cfilename, sizeof(cfilename), out_filename);
@@ -816,6 +819,8 @@ int main(int argc, char **argv)
 
     if (output_type != OutputTypeEnum::OUTPUT_C) {
         fprintf(fo, "#include \"libc/libc.h\"\n"
+                "#define JS_HOST_BUILD\n"
+                "#include \"internal.h\"\n"
                 "\n"
                 );
     } else {
@@ -839,6 +844,10 @@ int main(int argc, char **argv)
     }
 
     if (output_type != OutputTypeEnum::OUTPUT_C) {
+        for(i = 0; i < init_module_list.count; i++) {
+            fprintf(fo, "extern \"C\" JSModuleDef *js_init_module_%s(JSContext *ctx, const char *name);\n",
+                    init_module_list.array[i].short_name);
+        }
         fprintf(fo,
                 "static JSContext *JS_NewCustomContext(JSRuntime *rt)\n"
                 "{\n"
@@ -846,19 +855,19 @@ int main(int argc, char **argv)
                 "  if (!ctx)\n"
                 "    return NULL;\n");
         /* add the basic objects */
-        fprintf(fo, "  JS_AddIntrinsicBaseObjects(ctx);\n");
+        fprintf(fo, "  ctx->AddIntrinsicBaseObjects();\n");
         for(i = 0; i < countof(feature_list); i++) {
             if ((feature_bitmap & ((uint64_t)1 << i)) &&
                 feature_list[i].init_name) {
-                fprintf(fo, "  JS_AddIntrinsic%s(ctx);\n",
+                fprintf(fo, "  ctx->AddIntrinsic%s();\n",
                         feature_list[i].init_name);
             }
         }
         
 #ifdef CONFIG_TEMPORAL_INTL
         if (enable_experimental) {
-            fprintf(fo, "  JS_AddIntrinsicTemporal(ctx);\n");
-            fprintf(fo, "  JS_AddIntrinsicIntl(ctx);\n");
+            fprintf(fo, "  ctx->AddIntrinsicTemporal();\n");
+            fprintf(fo, "  ctx->AddIntrinsicIntl();\n");
         }
 #endif
         /* add the precompiled modules (XXX: could modify the module
@@ -869,10 +878,9 @@ int main(int argc, char **argv)
 
             fprintf(fo,
                     "  {\n"
-                    "    extern JSModuleDef *js_init_module_%s(JSContext *ctx, const char *name);\n"
                     "    js_init_module_%s(ctx, \"%s\");\n"
                     "  }\n",
-                    e->short_name, e->short_name, e->name);
+                    e->short_name, e->name);
         }
         for(i = 0; i < cname_list.count; i++) {
             namelist_entry_t *e = &cname_list.array[i];

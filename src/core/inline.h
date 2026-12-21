@@ -380,3 +380,5 @@ inline const char * JSContext::AtomToCString(JSAtom atom)
     JSContext *ctx = this;
     return ctx->AtomToCStringLen(NULL, atom);
 }
+
+/* JSContext value helpers */

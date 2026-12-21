@@ -594,7 +594,7 @@ static JSValue js_print(JSContext *ctx, JSValueConst this_val,
 static JSValue js_detachArrayBuffer(JSContext *ctx, JSValue this_val,
                                     int argc, JSValue *argv)
 {
-    JS_DetachArrayBuffer(ctx, argv[0]);
+    ctx->DetachArrayBuffer(argv[0]);
     return JS_UNDEFINED;
 }
 
@@ -607,7 +607,7 @@ static JSValue js_evalScript(JSContext *ctx, JSValue this_val,
     str = ctx->ToCStringLen(&len, argv[0]);
     if (!str)
         return JS_EXCEPTION;
-    ret = JS_Eval(ctx, str, len, "<evalScript>", JS_EVAL_TYPE_GLOBAL);
+    ret = ctx->Eval(str, len, "<evalScript>", JS_EVAL_TYPE_GLOBAL);
     ctx->FreeCString(str);
     return ret;
 }
@@ -671,7 +671,7 @@ static void *agent_start(void *arg)
     JS_SetCanBlock(rt, TRUE);
 
     add_helpers(ctx);
-    ret_val = JS_Eval(ctx, agent->script, strlen(agent->script),
+    ret_val = ctx->Eval(agent->script, strlen(agent->script),
                       "<evalScript>", JS_EVAL_TYPE_GLOBAL);
     free(agent->script);
     agent->script = NULL;
@@ -706,7 +706,7 @@ static void *agent_start(void *arg)
 
                 pthread_mutex_unlock(&tls->agent_mutex);
 
-                args[0] = JS_NewArrayBuffer(ctx, agent->broadcast_sab_buf,
+                args[0] = ctx->NewArrayBuffer(agent->broadcast_sab_buf,
                                             agent->broadcast_sab_size,
                                             NULL, NULL, TRUE);
                 args[1] = ctx->NewInt32(agent->broadcast_val);
@@ -832,7 +832,7 @@ static JSValue js_agent_broadcast(JSContext *ctx, JSValue this_val,
     if (JS_GetContextOpaque(ctx) != NULL)
         return ctx->ThrowTypeError("cannot be called inside an agent");
 
-    buf = JS_GetArrayBuffer(ctx, &buf_size, sab);
+    buf = ctx->GetArrayBuffer(&buf_size, sab);
     if (!buf)
         return JS_EXCEPTION;
     if (ctx->ToInt32(&val, argv[1]))
@@ -1052,8 +1052,8 @@ static JSValue add_helpers1(JSContext *ctx)
     ctx->SetPropertyStr(global_obj, "$262", ctx->DupValue(obj262));
 
 #ifdef CONFIG_TEMPORAL_INTL
-    JS_AddIntrinsicTemporal(ctx);
-    JS_AddIntrinsicIntl(ctx);
+    ctx->AddIntrinsicTemporal();
+    ctx->AddIntrinsicIntl();
 #endif
 
     ctx->FreeValue(global_obj);
@@ -1127,7 +1127,7 @@ static JSModuleDef *js_module_loader_test(JSContext *ctx,
 
     switch(type) {
     case JS_IMPORT_TYPE_JS:
-        val = JS_Eval(ctx, (char *)buf, buf_len, module_name,
+        val = ctx->Eval((char *)buf, buf_len, module_name,
                       JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
         break;
     case JS_IMPORT_TYPE_JSON:
@@ -1137,7 +1137,7 @@ static JSModuleDef *js_module_loader_test(JSContext *ctx,
         val = ctx->NewStringLen((char *)buf, buf_len);
         break;
     case JS_IMPORT_TYPE_BYTES:
-        val = JS_NewUint8ArrayCopy2(ctx, (uint8_t *)buf, buf_len, TRUE);
+        val = ctx->NewUint8ArrayCopy2((uint8_t *)buf, buf_len, TRUE);
         break;
     default:
         val = ctx->ThrowInternalError("unhandled import type");
@@ -1557,7 +1557,7 @@ static int eval_buf(JSContext *ctx, const char *buf, size_t buf_len,
     ret_promise = ((eval_flags & JS_EVAL_TYPE_MODULE) != 0);
     tls->async_done = 0; /* counter of "Test262:AsyncTestComplete" messages */
 
-    res_val = JS_Eval(ctx, buf, buf_len, filename, eval_flags);
+    res_val = ctx->Eval(buf, buf_len, filename, eval_flags);
 
     if ((is_async || ret_promise) && !JS_IsException(res_val)) {
         JSValue promise = JS_UNDEFINED;
@@ -2251,7 +2251,7 @@ int run_test262_harness_test(ThreadLocalStorage *tls,
     } else {
       eval_flags = JS_EVAL_TYPE_GLOBAL;
     }
-    res_val = JS_Eval(ctx, buf, buf_len, filename, eval_flags);
+    res_val = ctx->Eval(buf, buf_len, filename, eval_flags);
     ret_code = 0;
     if (JS_IsException(res_val)) {
        test262_dump_error(ctx);

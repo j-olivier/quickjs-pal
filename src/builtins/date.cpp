@@ -1157,8 +1157,9 @@ JSValue JSContext::NewDate(double epoch_ms)
     return obj;
 }
 
-int JS_AddIntrinsicDate(JSContext *ctx)
+int JSContext::AddIntrinsicDate()
 {
+    JSContext *ctx = this;
     JSValue obj;
 
     /* Date */

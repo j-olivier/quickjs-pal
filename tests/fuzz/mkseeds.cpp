@@ -25,7 +25,7 @@ int main(int argc, char **argv)
         }
         buf[len] = 0;
         fclose(f);
-        JSValue v = JS_Eval(ctx, buf, len, argv[i], JS_EVAL_FLAG_COMPILE_ONLY);
+        JSValue v = ctx->Eval(buf, len, argv[i], JS_EVAL_FLAG_COMPILE_ONLY);
         if (!JS_IsException(v)) {
             size_t size;
             uint8_t *out = JS_WriteObject(ctx, &size, v, JS_WRITE_OBJ_BYTECODE);

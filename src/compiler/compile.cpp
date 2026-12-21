@@ -1381,10 +1381,9 @@ JSValue JS_EvalObject(JSContext *ctx, JSValueConst this_obj,
     return ret;
 }
 
-JSValue JS_EvalThis(JSContext *ctx, JSValueConst this_obj,
-                    const char *input, size_t input_len,
-                    const char *filename, int eval_flags)
+JSValue JSContext::EvalThis(JSValueConst this_obj, const char *input, size_t input_len, const char *filename, int eval_flags)
 {
+    JSContext *ctx = this;
     int eval_type = eval_flags & JS_EVAL_TYPE_MASK;
     JSValue ret;
 
@@ -1395,10 +1394,10 @@ JSValue JS_EvalThis(JSContext *ctx, JSValueConst this_obj,
     return ret;
 }
 
-JSValue JS_Eval(JSContext *ctx, const char *input, size_t input_len,
-                const char *filename, int eval_flags)
+JSValue JSContext::Eval(const char *input, size_t input_len, const char *filename, int eval_flags)
 {
-    return JS_EvalThis(ctx, ctx->global_obj, input, input_len, filename,
+    JSContext *ctx = this;
+    return ctx->EvalThis(ctx->global_obj, input, input_len, filename,
                        eval_flags);
 }
 

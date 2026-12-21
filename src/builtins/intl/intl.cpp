@@ -1646,8 +1646,9 @@ static const JSCFunctionListEntry js_intl_funcs[] = {
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Intl", JS_PROP_CONFIGURABLE),
 };
 
-int JS_AddIntrinsicIntl(JSContext *ctx)
+int JSContext::AddIntrinsicIntl()
 {
+    JSContext *ctx = this;
     JSValue global_obj, intl_obj;
     int ret;
 

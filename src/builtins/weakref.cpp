@@ -261,8 +261,9 @@ static const JSClassShortDef js_finrec_class_def[] = {
     { JS_ATOM_FinalizationRegistry, js_finrec_finalizer, js_finrec_mark }, /* JS_CLASS_FINALIZATION_REGISTRY */
 };
 
-int JS_AddIntrinsicWeakRef(JSContext *ctx)
+int JSContext::AddIntrinsicWeakRef()
 {
+    JSContext *ctx = this;
     JSRuntime *rt = ctx->rt;
     JSValue obj;
     

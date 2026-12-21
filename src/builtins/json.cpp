@@ -1094,8 +1094,9 @@ static const JSCFunctionListEntry js_json_obj[] = {
     JS_OBJECT_DEF("JSON", js_json_funcs, countof(js_json_funcs), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE ),
 };
 
-int JS_AddIntrinsicJSON(JSContext *ctx)
+int JSContext::AddIntrinsicJSON()
 {
+    JSContext *ctx = this;
     /* add JSON as autoinit object */
     return JS_SetPropertyFunctionList(ctx, ctx->global_obj, js_json_obj, countof(js_json_obj));
 }

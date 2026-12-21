@@ -1700,16 +1700,18 @@ static const JSCFunctionListEntry js_regexp_string_iterator_proto_funcs[] = {
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "RegExp String Iterator", JS_PROP_CONFIGURABLE ),
 };
 
-void JS_AddIntrinsicRegExpCompiler(JSContext *ctx)
+void JSContext::AddIntrinsicRegExpCompiler()
 {
+    JSContext *ctx = this;
     ctx->compile_regexp = js_compile_regexp;
 }
 
-int JS_AddIntrinsicRegExp(JSContext *ctx)
+int JSContext::AddIntrinsicRegExp()
 {
+    JSContext *ctx = this;
     JSValue obj;
 
-    JS_AddIntrinsicRegExpCompiler(ctx);
+    ctx->AddIntrinsicRegExpCompiler();
 
     obj = JS_NewCConstructor(ctx, JS_CLASS_REGEXP, "RegExp",
                                     js_regexp_constructor, 2, JS_CFUNC_constructor_or_func, 0,

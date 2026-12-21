@@ -999,17 +999,17 @@ JSContext *JS_NewContext(JSRuntime *rt)
     if (!ctx)
         return NULL;
 
-    if (JS_AddIntrinsicBaseObjects(ctx) ||
-        JS_AddIntrinsicDate(ctx) ||
-        JS_AddIntrinsicEval(ctx) ||
-        JS_AddIntrinsicStringNormalize(ctx) ||
-        JS_AddIntrinsicRegExp(ctx) ||
-        JS_AddIntrinsicJSON(ctx) ||
-        JS_AddIntrinsicProxy(ctx) ||
-        JS_AddIntrinsicMapSet(ctx) ||
-        JS_AddIntrinsicTypedArrays(ctx) ||
-        JS_AddIntrinsicPromise(ctx) ||
-        JS_AddIntrinsicWeakRef(ctx)) {
+    if (ctx->AddIntrinsicBaseObjects() ||
+        ctx->AddIntrinsicDate() ||
+        ctx->AddIntrinsicEval() ||
+        ctx->AddIntrinsicStringNormalize() ||
+        ctx->AddIntrinsicRegExp() ||
+        ctx->AddIntrinsicJSON() ||
+        ctx->AddIntrinsicProxy() ||
+        ctx->AddIntrinsicMapSet() ||
+        ctx->AddIntrinsicTypedArrays() ||
+        ctx->AddIntrinsicPromise() ||
+        ctx->AddIntrinsicWeakRef()) {
         JS_FreeContext(ctx);
         return NULL;
     }

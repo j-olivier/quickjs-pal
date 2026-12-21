@@ -349,6 +349,9 @@ $(GENDIR)/repl.c: $(QJSC) src/tools/repl.js | $(OBJDIR)
 $(GENDIR)/%.o: $(GENDIR)/%.c | $(OBJDIR)
 	$(CC) $(CFLAGS_OPT) -c -o $@ $<
 
+$(GENDIR)/%.o: $(GENDIR)/%.cpp | $(OBJDIR)
+	$(CXX) $(CXXSTD) $(CFLAGS_OPT) -c -o $@ $<
+
 $(GENDIR)/%.debug.o: $(GENDIR)/%.c | $(OBJDIR)
 	$(CC) $(CFLAGS_DEBUG) -c -o $@ $<
 
@@ -444,7 +447,7 @@ HELLO_OPTS=-fno-string-normalize -fno-map -fno-promise -fno-typedarray \
            -fno-typedarray -fno-regexp -fno-json -fno-eval -fno-proxy \
            -fno-date -fno-module-loader
 
-$(GENDIR)/hello.c: $(QJSC) $(HELLO_SRCS) | $(OBJDIR)
+$(GENDIR)/hello.cpp: $(QJSC) $(HELLO_SRCS) | $(OBJDIR)
 	$(QJSC) -e $(HELLO_OPTS) -o $@ $(HELLO_SRCS)
 
 examples/hello: $(GENDIR)/hello.o $(QJS_LIB_OBJS)
@@ -460,7 +463,7 @@ examples/hello_module: $(QJSC) libquickjs$(LTOEXT).a $(HELLO_MODULE_SRCS)
 
 # use of an external C module (static compilation)
 
-$(GENDIR)/test_fib.c: $(QJSC) examples/test_fib.js | $(OBJDIR)
+$(GENDIR)/test_fib.cpp: $(QJSC) examples/test_fib.js | $(OBJDIR)
 	$(QJSC) -e -M examples/fib.so,fib -m -o $@ examples/test_fib.js
 
 examples/test_fib: $(GENDIR)/test_fib.o $(OBJDIR)/examples/fib.o libquickjs$(LTOEXT).a

@@ -469,7 +469,7 @@ static JSValue js_loadScript(JSContext *ctx, JSValueConst this_val,
         ctx->FreeCString(filename);
         return JS_EXCEPTION;
     }
-    ret = JS_Eval(ctx, (char *)buf, buf_len, filename,
+    ret = ctx->Eval((char *)buf, buf_len, filename,
                   JS_EVAL_TYPE_GLOBAL);
     js_free(ctx, buf);
     ctx->FreeCString(filename);
@@ -737,7 +737,7 @@ JSModuleDef *js_module_loader(JSContext *ctx,
 
         switch(type) {
         case JS_IMPORT_TYPE_JS:
-            val = JS_Eval(ctx, (char *)buf, buf_len, module_name,
+            val = ctx->Eval((char *)buf, buf_len, module_name,
                           JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
             break;
         case JS_IMPORT_TYPE_JSON:
@@ -755,7 +755,7 @@ JSModuleDef *js_module_loader(JSContext *ctx,
             val = ctx->NewStringLen((char *)buf, buf_len);
             break;
         case JS_IMPORT_TYPE_BYTES:
-            val = JS_NewUint8ArrayCopy2(ctx, (uint8_t *)buf, buf_len, TRUE);
+            val = ctx->NewUint8ArrayCopy2((uint8_t *)buf, buf_len, TRUE);
             break;
         default:
             val = ctx->ThrowInternalError("unhandled import type");
@@ -957,7 +957,7 @@ static JSValue js_evalScript(JSContext *ctx, JSValueConst this_val,
         flags |= JS_EVAL_FLAG_BACKTRACE_BARRIER;
     if (is_async)
         flags |= JS_EVAL_FLAG_ASYNC;
-    ret = JS_Eval(ctx, str, len, "<evalScript>", flags);
+    ret = ctx->Eval(str, len, "<evalScript>", flags);
     ctx->FreeCString(str);
     if (!ts->recv_pipe && --ts->eval_script_recurse == 0) {
         /* remove the interrupt handler */
@@ -1384,7 +1384,7 @@ static JSValue js_std_file_read_write(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     if (ctx->ToIndex(&len, argv[2]))
         return JS_EXCEPTION;
-    buf = JS_GetArrayBuffer(ctx, &size, argv[0]);
+    buf = ctx->GetArrayBuffer(&size, argv[0]);
     if (!buf)
         return JS_EXCEPTION;
     if (pos + len > size)
@@ -1644,8 +1644,7 @@ static JSValue js_std_urlGet(JSContext *ctx, JSValueConst this_val,
     if (dbuf_error(data_buf))
         goto fail;
     if (binary_flag) {
-        response = JS_NewArrayBufferCopy(ctx,
-                                         data_buf->buf, data_buf->size);
+        response = ctx->NewArrayBufferCopy(data_buf->buf, data_buf->size);
     } else {
         response = ctx->NewStringLen((char *)data_buf->buf, data_buf->size);
     }
@@ -1881,7 +1880,7 @@ static JSValue js_os_read_write(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     if (ctx->ToIndex(&len, argv[3]))
         return JS_EXCEPTION;
-    buf = JS_GetArrayBuffer(ctx, &size, argv[1]);
+    buf = ctx->GetArrayBuffer(&size, argv[1]);
     if (!buf)
         return JS_EXCEPTION;
     if (pos + len > size)

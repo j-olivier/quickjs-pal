@@ -39,7 +39,7 @@ static JSValue js_bjson_read(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     if (ctx->ToIndex(&len, argv[2]))
         return JS_EXCEPTION;
-    buf = JS_GetArrayBuffer(ctx, &size, argv[0]);
+    buf = ctx->GetArrayBuffer(&size, argv[0]);
     if (!buf)
         return JS_EXCEPTION;
     if (pos + len > size)
@@ -65,7 +65,7 @@ static JSValue js_bjson_write(JSContext *ctx, JSValueConst this_val,
     buf = JS_WriteObject(ctx, &len, argv[0], flags);
     if (!buf)
         return JS_EXCEPTION;
-    array = JS_NewArrayBufferCopy(ctx, buf, len);
+    array = ctx->NewArrayBufferCopy(buf, len);
     js_free(ctx, buf);
     return array;
 }

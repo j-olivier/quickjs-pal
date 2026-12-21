@@ -1704,8 +1704,9 @@ static const uint8_t js_map_proto_funcs_count[6] = {
     countof(js_set_iterator_proto_funcs),
 };
 
-int JS_AddIntrinsicMapSet(JSContext *ctx)
+int JSContext::AddIntrinsicMapSet()
 {
+    JSContext *ctx = this;
     int i;
     JSValue obj1;
     char buf[ATOM_GET_STR_BUF_SIZE];

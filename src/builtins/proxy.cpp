@@ -1203,8 +1203,9 @@ static const JSClassShortDef js_proxy_class_def[] = {
     { JS_ATOM_Object, js_proxy_finalizer, js_proxy_mark }, /* JS_CLASS_PROXY */
 };
 
-int JS_AddIntrinsicProxy(JSContext *ctx)
+int JSContext::AddIntrinsicProxy()
 {
+    JSContext *ctx = this;
     JSRuntime *rt = ctx->rt;
     JSValue obj1;
 

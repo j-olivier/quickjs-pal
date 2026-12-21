@@ -357,21 +357,7 @@ JSValue JS_GetContextValue(JSContext *ctx, int idx);
 /* the following functions are used to select the intrinsic object to
    save memory */
 JSContext *JS_NewContextRaw(JSRuntime *rt);
-int JS_AddIntrinsicBaseObjects(JSContext *ctx);
-int JS_AddIntrinsicDate(JSContext *ctx);
-int JS_AddIntrinsicEval(JSContext *ctx);
-int JS_AddIntrinsicStringNormalize(JSContext *ctx);
-void JS_AddIntrinsicRegExpCompiler(JSContext *ctx);
-int JS_AddIntrinsicRegExp(JSContext *ctx);
-int JS_AddIntrinsicJSON(JSContext *ctx);
-int JS_AddIntrinsicProxy(JSContext *ctx);
-int JS_AddIntrinsicMapSet(JSContext *ctx);
-int JS_AddIntrinsicTypedArrays(JSContext *ctx);
-int JS_AddIntrinsicPromise(JSContext *ctx);
-int JS_AddIntrinsicWeakRef(JSContext *ctx);
 #ifdef CONFIG_TEMPORAL_INTL
-int JS_AddIntrinsicTemporal(JSContext *ctx);
-int JS_AddIntrinsicIntl(JSContext *ctx);
 #endif
 
 JSValue js_string_codePointRange(JSContext *ctx, JSValueConst this_val,
@@ -630,12 +616,7 @@ int JS_ThisDateValue(JSContext *ctx, double *valp, JSValueConst this_val);
 
 JS_BOOL JS_DetectModule(const char *input, size_t input_len);
 /* 'input' must be zero terminated i.e. input[input_len] = '\0'. */
-JSValue JS_Eval(JSContext *ctx, const char *input, size_t input_len,
-                const char *filename, int eval_flags);
 /* same as JS_Eval() but with an explicit 'this_obj' parameter */
-JSValue JS_EvalThis(JSContext *ctx, JSValueConst this_obj,
-                    const char *input, size_t input_len,
-                    const char *filename, int eval_flags);
 JSValue JS_GetGlobalObject(JSContext *ctx);
 void JS_SetOpaque(JSValue obj, void *opaque);
 void *JS_GetOpaque(JSValueConst obj, JSClassID class_id);
@@ -652,12 +633,6 @@ JSValue JS_JSONStringify(JSContext *ctx, JSValueConst obj,
                          JSValueConst replacer, JSValueConst space0);
 
 typedef void JSFreeArrayBufferDataFunc(JSRuntime *rt, void *opaque, void *ptr);
-JSValue JS_NewArrayBuffer(JSContext *ctx, uint8_t *buf, size_t len,
-                          JSFreeArrayBufferDataFunc *free_func, void *opaque,
-                          JS_BOOL is_shared);
-JSValue JS_NewArrayBufferCopy(JSContext *ctx, const uint8_t *buf, size_t len);
-void JS_DetachArrayBuffer(JSContext *ctx, JSValueConst obj);
-uint8_t *JS_GetArrayBuffer(JSContext *ctx, size_t *psize, JSValueConst obj);
 JS_BOOL JS_IsArrayBuffer(JSValueConst obj);
 // returns true or false if obj is an ArrayBuffer, -1 otherwise
 int JS_IsImmutableArrayBuffer(JSValueConst obj);
@@ -679,19 +654,8 @@ typedef enum JSTypedArrayEnum {
     JS_TYPED_ARRAY_FLOAT64,
 } JSTypedArrayEnum;
 
-JSValue JS_NewTypedArray(JSContext *ctx, int argc, JSValueConst *argv,
-                         JSTypedArrayEnum array_type);
-JSValue JS_GetTypedArrayBuffer(JSContext *ctx, JSValueConst obj,
-                               size_t *pbyte_offset,
-                               size_t *pbyte_length,
-                               size_t *pbytes_per_element);
 /* returns -1 if not a typed array otherwise return a JSTypedArrayEnum value */
 int JS_GetTypedArrayType(JSValueConst obj);
-JSValue JS_NewUint8Array(JSContext *ctx, uint8_t *buf, size_t len,
-                         JSFreeArrayBufferDataFunc *free_func,
-                         void *opaque, JS_BOOL is_shared);
-JSValue JS_NewUint8ArrayCopy(JSContext *ctx, const uint8_t *buf, size_t len);
-JSValue JS_NewUint8ArrayCopy2(JSContext *ctx, const uint8_t *buf, size_t len, JS_BOOL is_immutable);
 typedef struct {
     void *(*sab_alloc)(void *opaque, size_t size);
     void (*sab_free)(void *opaque, void *ptr);

@@ -1606,8 +1606,9 @@ static JSClassShortDef const js_async_class_def[] = {
     { JS_ATOM_AsyncGenerator, js_async_generator_finalizer, js_async_generator_mark },  /* JS_CLASS_ASYNC_GENERATOR */
     { JS_ATOM_AsyncDisposableStack, js_disposable_stack_finalizer, js_disposable_stack_mark }, /* JS_CLASS_ASYNC_DISPOSABLE_STACK */};
 
-int JS_AddIntrinsicPromise(JSContext *ctx)
+int JSContext::AddIntrinsicPromise()
 {
+    JSContext *ctx = this;
     JSRuntime *rt = ctx->rt;
     JSValue obj1;
     JSCFunctionType ft;

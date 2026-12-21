@@ -3473,8 +3473,9 @@ JSValue ti_temporal_toLocaleString(JSContext *ctx, JSValueConst this_val,
     return ret;
 }
 
-int JS_AddIntrinsicTemporal(JSContext *ctx)
+int JSContext::AddIntrinsicTemporal()
 {
+    JSContext *ctx = this;
     JSValue global_obj, temporal_obj;
     int ret;
     

@@ -64,7 +64,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     int flags = JS_EVAL_FLAG_COMPILE_ONLY;
     if (size && (data[0] & 1))
         flags |= JS_EVAL_TYPE_MODULE;
-    v = JS_Eval(ctx, src, size, "<fuzz>", flags);
+    v = ctx->Eval(src, size, "<fuzz>", flags);
     ctx->FreeValue(v);
     free(src);
 #elif defined(FUZZ_TARGET_bytecode)
