@@ -248,7 +248,7 @@ static int re_string_find2(REStringList *s, int len, const uint32_t *buf,
         uint32_t new_hash_size;
         new_hash_bits = max_int(s->hash_bits + 1, 4);
         new_hash_size = 1 << new_hash_bits;
-        new_hash_table = lre_realloc(s->cr.mem_opaque, NULL,
+        new_hash_table = (REString**)lre_realloc(s->cr.mem_opaque, NULL,
                                      sizeof(new_hash_table[0]) * new_hash_size);
         if (!new_hash_table)
             return -1;
@@ -268,7 +268,7 @@ static int re_string_find2(REStringList *s, int len, const uint32_t *buf,
         h = h0 >> (32 - s->hash_bits);
     }
 
-    p = lre_realloc(s->cr.mem_opaque, NULL, sizeof(REString) + len * sizeof(buf[0]));
+    p = (REString*)lre_realloc(s->cr.mem_opaque, NULL, sizeof(REString) + len * sizeof(buf[0]));
     if (!p)
         return -1;
     p->next = s->hash_table[h];
@@ -862,7 +862,7 @@ static BOOL is_unicode_char(int c)
 /* XXX: memory error test */
 static void seq_prop_cb(void *opaque, const uint32_t *seq, int seq_len)
 {
-    REStringList *sl = opaque;
+    REStringList *sl = (REStringList*)opaque;
     re_string_add(sl, seq_len, seq);
 }
 
@@ -1304,7 +1304,7 @@ static int re_emit_string_list(REParseState *s, const REStringList *sl)
     } else {
         /* at least one string list is present : match the longest ones first */
         /* XXX: add a new op_switch opcode to compile as a trie */
-        tab = lre_realloc(s->opaque, NULL, sizeof(tab[0]) * sl->n_strings);
+        tab = (REString**)lre_realloc(s->opaque, NULL, sizeof(tab[0]) * sl->n_strings);
         if (!tab) {
             re_parse_out_of_memory(s);
             return -1;
@@ -2648,7 +2648,7 @@ static BOOL is_line_terminator(uint32_t c)
                     c = from_surrogate(c, *_p++);                       \
                 }                                                       \
             }                                                           \
-            cptr = (const void *)_p;                                    \
+            cptr = (const uint8_t *)_p;                                    \
         }                                                               \
     } while (0)
 
@@ -2698,7 +2698,7 @@ static BOOL is_line_terminator(uint32_t c)
                     c = from_surrogate(*--_p, c);                       \
                 }                                                       \
             }                                                           \
-            cptr = (const void *)_p;                                    \
+            cptr = (const uint8_t *)_p;                                    \
         }                                                               \
     } while (0)
 
@@ -2714,7 +2714,7 @@ static BOOL is_line_terminator(uint32_t c)
                     --_p;                                               \
                 }                                                       \
             }                                                           \
-            cptr = (const void *)_p;                                    \
+            cptr = (const uint8_t *)_p;                                    \
         }                                                               \
     } while (0)
 
@@ -2772,13 +2772,13 @@ static no_inline int stack_realloc(REExecContext *s, size_t n)
     if (new_size < n)
         new_size = n;
     if (s->stack_buf == s->static_stack_buf) {
-        new_stack = lre_realloc(s->opaque, NULL, new_size * sizeof(StackElem));
+        new_stack = (StackElem*)lre_realloc(s->opaque, NULL, new_size * sizeof(StackElem));
         if (!new_stack)
             return -1;
         /* XXX: could use correct size */
         memcpy(new_stack, s->stack_buf, s->stack_size * sizeof(StackElem));
     } else {
-        new_stack = lre_realloc(s->opaque, s->stack_buf, new_size * sizeof(StackElem));
+        new_stack = (StackElem*)lre_realloc(s->opaque, s->stack_buf, new_size * sizeof(StackElem));
         if (!new_stack)
             return -1;
     }
@@ -2879,7 +2879,7 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
                 
                 pc = sp[-3].ptr;
                 cptr = sp[-2].ptr;
-                type = sp[-1].bp.type;
+                type = (REExecStateEnum)sp[-1].bp.type;
                 bp = s->stack_buf + sp[-1].bp.val;
                 sp -= 3;
                 if (type != RE_EXEC_STATE_LOOKAHEAD)
@@ -2902,9 +2902,9 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
                     sp = bp;
                     pc = sp[-3].ptr;
                     cptr = sp[-2].ptr;
-                    type = sp[-1].bp.type;
+                    type = (REExecStateEnum)sp[-1].bp.type;
                     bp = s->stack_buf + sp[-1].bp.val;
-                    sp[-1].ptr = (void *)sp1; /* save the next value for the copy step */
+                    sp[-1].ptr = (uint8_t *)sp1; /* save the next value for the copy step */
                     sp -= 3;
                     if (type == RE_EXEC_STATE_LOOKAHEAD)
                         break;
@@ -2913,7 +2913,7 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
                     /* keep the undo info if there is a saved state */
                     sp1 = sp;
                     while (sp1 < sp_top) {
-                        next_sp = (void *)sp1[2].ptr;
+                        next_sp = (StackElem *)sp1[2].ptr;
                         sp1 += 3;
                         while (sp1 < next_sp)
                             *sp++ = *sp1++;
@@ -2925,7 +2925,7 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
             /* pop all the saved states until reaching start of the negative lookahead */
             for(;;) {
                 REExecStateEnum type;
-                type = bp[-1].bp.type;
+                type = (REExecStateEnum)bp[-1].bp.type;
                 /* undo the modifications to capture[] */
                 while (sp > bp) {
                     capture[sp[-2].val] = sp[-1].ptr;
@@ -2933,7 +2933,7 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
                 }
                 pc = sp[-3].ptr;
                 cptr = sp[-2].ptr;
-                type = sp[-1].bp.type;
+                type = (REExecStateEnum)sp[-1].bp.type;
                 bp = s->stack_buf + sp[-1].bp.val;
                 sp -= 3;
                 if (type == RE_EXEC_STATE_NEGATIVE_LOOKAHEAD)
@@ -3073,7 +3073,7 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
             idx = 2 * s->capture_count + pc[0];
             val = get_u32(pc + 1);
             pc += 5;
-            SAVE_CAPTURE_CHECK(idx, (void *)(uintptr_t)val);
+            SAVE_CAPTURE_CHECK(idx, (uint8_t *)(uintptr_t)val);
             break;
         case REOP_loop:
             {
@@ -3083,7 +3083,7 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
                 pc += 5;
 
                 val2 = (uintptr_t)capture[idx] - 1;
-                SAVE_CAPTURE_CHECK(idx, (void *)(uintptr_t)val2);
+                SAVE_CAPTURE_CHECK(idx, (uint8_t *)(uintptr_t)val2);
                 if (val2 != 0) {
                     pc += (int)val;
                     if (lre_poll_timeout(s))
@@ -3105,7 +3105,7 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
 
                 /* decrement the counter */
                 val2 = (uintptr_t)capture[idx] - 1;
-                SAVE_CAPTURE_CHECK(idx, (void *)(uintptr_t)val2);
+                SAVE_CAPTURE_CHECK(idx, (uint8_t *)(uintptr_t)val2);
 
                 if (val2 > limit) {
                     /* normal loop if counter > limit */

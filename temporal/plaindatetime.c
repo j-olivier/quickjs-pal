@@ -13,7 +13,7 @@ JSClassID js_plaindatetime_class_id;
 
 static void js_plaindatetime_finalizer(JSRuntime *rt, JSValue val)
 {
-    JSPlainDateTimeData *s = JS_GetOpaque(val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque(val, js_plaindatetime_class_id);
     if (s)
         js_free_rt(rt, s);
 }
@@ -51,7 +51,7 @@ static JSValue js_create_plaindatetime_with_calendar2(JSContext *ctx, JSValueCon
                               millisecond, microsecond, nanosecond)) {
         return JS_ThrowRangeError(ctx, "PlainDateTime outside valid ISO range");
     }
-    s = js_mallocz(ctx, sizeof(*s));
+    s = (JSPlainDateTimeData*)js_mallocz(ctx, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
     s->year = year;
@@ -287,7 +287,7 @@ enum {
 
 static JSValue js_plaindatetime_get_field(JSContext *ctx, JSValueConst this_val, int magic)
 {
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     int cal_y, cal_m, cal_d;
     if (!s)
         return JS_EXCEPTION;
@@ -308,7 +308,7 @@ static JSValue js_plaindatetime_get_field(JSContext *ctx, JSValueConst this_val,
 
 static JSValue js_plaindatetime_get_monthCode(JSContext *ctx, JSValueConst this_val)
 {
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     int cal_y, cal_m, cal_d;
     if (!s)
         return JS_EXCEPTION;
@@ -318,7 +318,7 @@ static JSValue js_plaindatetime_get_monthCode(JSContext *ctx, JSValueConst this_
 
 static JSValue js_plaindatetime_get_calendarId(JSContext *ctx, JSValueConst this_val)
 {
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     if (!s)
         return JS_EXCEPTION;
     return JS_NewString(ctx, ti_calendar_enum_to_string(s->calendar));
@@ -354,7 +354,7 @@ static void pdt_iso_week(int year, int month, int day, int *weekYear, int *weekN
 
 static JSValue js_plaindatetime_get_era(JSContext *ctx, JSValueConst this_val)
 {
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     TIEra era;
     int dummy_era_year;
     int cal_y, cal_m, cal_d;
@@ -371,7 +371,7 @@ static JSValue js_plaindatetime_get_era(JSContext *ctx, JSValueConst this_val)
 
 static JSValue js_plaindatetime_get_eraYear(JSContext *ctx, JSValueConst this_val)
 {
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     int era_year;
     TIEra era;
     int cal_y, cal_m, cal_d;
@@ -388,7 +388,7 @@ static JSValue js_plaindatetime_get_eraYear(JSContext *ctx, JSValueConst this_va
 
 static JSValue js_plaindatetime_get_inLeapYear(JSContext *ctx, JSValueConst this_val)
 {
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     int cal_y, cal_m, cal_d;
     if (!s)
         return JS_EXCEPTION;
@@ -398,7 +398,7 @@ static JSValue js_plaindatetime_get_inLeapYear(JSContext *ctx, JSValueConst this
 
 static JSValue js_plaindatetime_get_daysInMonth(JSContext *ctx, JSValueConst this_val)
 {
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     int cal_y, cal_m, cal_d;
     if (!s)
         return JS_EXCEPTION;
@@ -408,7 +408,7 @@ static JSValue js_plaindatetime_get_daysInMonth(JSContext *ctx, JSValueConst thi
 
 static JSValue js_plaindatetime_get_daysInYear(JSContext *ctx, JSValueConst this_val)
 {
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     int cal_y, cal_m, cal_d;
     if (!s)
         return JS_EXCEPTION;
@@ -418,7 +418,7 @@ static JSValue js_plaindatetime_get_daysInYear(JSContext *ctx, JSValueConst this
 
 static JSValue js_plaindatetime_get_daysInWeek(JSContext *ctx, JSValueConst this_val)
 {
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     if (!s)
         return JS_EXCEPTION;
     return JS_NewInt32(ctx, 7);
@@ -426,7 +426,7 @@ static JSValue js_plaindatetime_get_daysInWeek(JSContext *ctx, JSValueConst this
 
 static JSValue js_plaindatetime_get_monthsInYear(JSContext *ctx, JSValueConst this_val)
 {
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     int cal_y, cal_m, cal_d;
     if (!s)
         return JS_EXCEPTION;
@@ -436,7 +436,7 @@ static JSValue js_plaindatetime_get_monthsInYear(JSContext *ctx, JSValueConst th
 
 static JSValue js_plaindatetime_get_dayOfYear(JSContext *ctx, JSValueConst this_val)
 {
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     int cal_y, cal_m, cal_d;
     if (!s)
         return JS_EXCEPTION;
@@ -446,7 +446,7 @@ static JSValue js_plaindatetime_get_dayOfYear(JSContext *ctx, JSValueConst this_
 
 static JSValue js_plaindatetime_get_dayOfWeek(JSContext *ctx, JSValueConst this_val)
 {
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     if (!s)
         return JS_EXCEPTION;
     return JS_NewInt32(ctx, pdt_day_of_week(s->year, s->month, s->day));
@@ -454,7 +454,7 @@ static JSValue js_plaindatetime_get_dayOfWeek(JSContext *ctx, JSValueConst this_
 
 static JSValue js_plaindatetime_get_weekOfYear(JSContext *ctx, JSValueConst this_val)
 {
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     int weekYear, weekNumber;
     if (!s)
         return JS_EXCEPTION;
@@ -466,7 +466,7 @@ static JSValue js_plaindatetime_get_weekOfYear(JSContext *ctx, JSValueConst this
 
 static JSValue js_plaindatetime_get_yearOfWeek(JSContext *ctx, JSValueConst this_val)
 {
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     int weekYear, weekNumber;
     if (!s)
         return JS_EXCEPTION;
@@ -487,7 +487,7 @@ static JSValue js_plaindatetime_equals(JSContext *ctx, JSValueConst this_val,
     (void)argc;
     JSPlainDateTimeData *s, *other;
     JSValue other_val;
-    s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (JS_IsNumber(argv[0]) || JS_IsUndefined(argv[0]) || JS_IsNull(argv[0]) ||
@@ -496,7 +496,7 @@ static JSValue js_plaindatetime_equals(JSContext *ctx, JSValueConst this_val,
     other_val = js_plaindatetime_from(ctx, JS_UNDEFINED, 1, argv);
     if (JS_IsException(other_val))
         return JS_EXCEPTION;
-    other = JS_GetOpaque(other_val, js_plaindatetime_class_id);
+    other = (JSPlainDateTimeData*)JS_GetOpaque(other_val, js_plaindatetime_class_id);
     if (!other) {
         JS_FreeValue(ctx, other_val);
         return JS_NewBool(ctx, 0);
@@ -531,8 +531,8 @@ static JSValue js_plaindatetime_compare(JSContext *ctx, JSValueConst this_val,
         JS_FreeValue(ctx, v1);
         return JS_EXCEPTION;
     }
-    s1 = JS_GetOpaque(v1, js_plaindatetime_class_id);
-    s2 = JS_GetOpaque(v2, js_plaindatetime_class_id);
+    s1 = (JSPlainDateTimeData*)JS_GetOpaque(v1, js_plaindatetime_class_id);
+    s2 = (JSPlainDateTimeData*)JS_GetOpaque(v2, js_plaindatetime_class_id);
     if (!s1 || !s2) {
         JS_FreeValue(ctx, v1);
         JS_FreeValue(ctx, v2);
@@ -580,7 +580,7 @@ static JSValue js_plaindatetime_toString(JSContext *ctx, JSValueConst this_val,
     TIRoundingMode rounding_mode = ROUND_TRUNC;
     if (argc >= 1 && ti_validate_options_object(ctx, argv[0]) < 0)
         return JS_EXCEPTION;
-    s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (argc >= 1 && JS_IsObject(argv[0])) {
@@ -739,7 +739,7 @@ static JSValue js_plaindatetime_toJSON(JSContext *ctx, JSValueConst this_val,
 static JSValue js_plaindatetime_toLocaleString(JSContext *ctx, JSValueConst this_val,
                                                 int argc, JSValueConst *argv)
 {
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     if (!s)
         return JS_EXCEPTION;
     return ti_temporal_toLocaleString(ctx, this_val, argc, argv, 0, js_plaindatetime_toString);
@@ -770,7 +770,7 @@ static JSValue js_plaindatetime_with(JSContext *ctx, JSValueConst this_val,
     int has_month_code_l = 0;
     int overflow_constrain = 1;
     TIPreparedFields fields;
-    s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     if (!s)
         return JS_EXCEPTION;
     ti_iso_to_calendar_date(s->calendar, s->year, s->month, s->day, &orig_cal_year, &orig_cal_month, &day);
@@ -976,7 +976,7 @@ static JSValue js_plaindatetime_add_subtract(JSContext *ctx, JSValueConst this_v
                                               int argc, JSValueConst *argv,
                                               int is_add)
 {
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     JSDurationData d = {0};
     int year, month, day, hour, minute, second, ms, us, ns;
     int overflow_constrain = 1;
@@ -1069,7 +1069,7 @@ static JSValue js_plaindatetime_add_subtract(JSContext *ctx, JSValueConst this_v
     {
         JSValue obj = js_create_plaindatetime(ctx, year, month, day, hour, minute, second, ms, us, ns);
         if (!JS_IsException(obj)) {
-            JSPlainDateTimeData *res = JS_GetOpaque(obj, js_plaindatetime_class_id);
+            JSPlainDateTimeData *res = (JSPlainDateTimeData*)JS_GetOpaque(obj, js_plaindatetime_class_id);
             if (res)
                 res->calendar = s->calendar;
         }
@@ -1080,7 +1080,7 @@ static JSValue js_plaindatetime_add_subtract(JSContext *ctx, JSValueConst this_v
 static JSValue js_plaindatetime_withPlainTime(JSContext *ctx, JSValueConst this_val,
                                                int argc, JSValueConst *argv)
 {
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     JSPlainTimeData *pt;
     JSValue pt_val;
     if (!s)
@@ -1093,7 +1093,7 @@ static JSValue js_plaindatetime_withPlainTime(JSContext *ctx, JSValueConst this_
     }
     if (JS_IsException(pt_val))
         return pt_val;
-    pt = JS_GetOpaque(pt_val, js_plaintime_class_id);
+    pt = (JSPlainTimeData*)JS_GetOpaque(pt_val, js_plaintime_class_id);
     if (!pt) {
         JS_FreeValue(ctx, pt_val);
         return JS_ThrowTypeError(ctx, "invalid PlainTime");
@@ -1102,7 +1102,7 @@ static JSValue js_plaindatetime_withPlainTime(JSContext *ctx, JSValueConst this_
         JSValue result = js_create_plaindatetime(ctx, s->year, s->month, s->day,
                                                   pt->hour, pt->minute, pt->second,
                                                   pt->millisecond, pt->microsecond, pt->nanosecond);
-        JSPlainDateTimeData *res = JS_GetOpaque(result, js_plaindatetime_class_id);
+        JSPlainDateTimeData *res = (JSPlainDateTimeData*)JS_GetOpaque(result, js_plaindatetime_class_id);
         if (res)
             res->calendar = s->calendar;
         JS_FreeValue(ctx, pt_val);
@@ -1114,7 +1114,7 @@ static JSValue plaindatetime_difference(JSContext *ctx, JSValueConst this_val,
                                          int argc, JSValueConst *argv,
                                          int is_until)
 {
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     JSValue other_val;
     JSPlainDateTimeData *other;
     JSDurationData diff = {0};
@@ -1131,7 +1131,7 @@ static JSValue plaindatetime_difference(JSContext *ctx, JSValueConst this_val,
     other_val = js_plaindatetime_from(ctx, JS_UNDEFINED, 1, argv);
     if (JS_IsException(other_val))
         return JS_EXCEPTION;
-    other = JS_GetOpaque(other_val, js_plaindatetime_class_id);
+    other = (JSPlainDateTimeData*)JS_GetOpaque(other_val, js_plaindatetime_class_id);
     if (!other) {
         JS_FreeValue(ctx, other_val);
         return JS_ThrowTypeError(ctx, "invalid PlainDateTime");
@@ -1260,7 +1260,7 @@ static JSValue js_plaindatetime_toPlainDate(JSContext *ctx, JSValueConst this_va
 {
     (void)argc;
     (void)argv;
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     if (!s)
         return JS_EXCEPTION;
     return js_create_plaindate(ctx, s->year, s->month, s->day);
@@ -1271,7 +1271,7 @@ static JSValue js_plaindatetime_toPlainTime(JSContext *ctx, JSValueConst this_va
 {
     (void)argc;
     (void)argv;
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     JSPlainTimeData pt;
     if (!s)
         return JS_EXCEPTION;
@@ -1302,7 +1302,7 @@ static JSValue js_plaindatetime_round(JSContext *ctx, JSValueConst this_val,
                                        int argc, JSValueConst *argv)
 {
     (void)argc;
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     JSValue options;
     const char *smallestUnit = NULL;
     TIRoundingMode mode = ROUND_HALF_EXPAND;
@@ -1417,7 +1417,7 @@ static JSValue js_plaindatetime_withCalendar(JSContext *ctx, JSValueConst this_v
                                                 int argc, JSValueConst *argv)
 {
     (void)argc;
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     JSPlainDateTimeData *t;
     JSValue obj;
     CalendarType cal;
@@ -1425,7 +1425,7 @@ static JSValue js_plaindatetime_withCalendar(JSContext *ctx, JSValueConst this_v
         return JS_EXCEPTION;
     if (ti_resolve_calendar_value(ctx, argv[0], &cal) < 0)
         return JS_EXCEPTION;
-    t = js_mallocz(ctx, sizeof(*t));
+    t = (JSPlainDateTimeData*)js_mallocz(ctx, sizeof(*t));
     if (!t)
         return JS_EXCEPTION;
     *t = *s;
@@ -1442,7 +1442,7 @@ static JSValue js_plaindatetime_withCalendar(JSContext *ctx, JSValueConst this_v
 static JSValue js_plaindatetime_toZonedDateTime(JSContext *ctx, JSValueConst this_val,
                                                 int argc, JSValueConst *argv)
 {
-    JSPlainDateTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     JSTimeSpec ts;
     char tz_buf[64] = "UTC";
     const char *timeZone = "UTC";
@@ -1571,7 +1571,7 @@ static JSValue js_plaindatetime_from(JSContext *ctx, JSValueConst this_val,
     int overflow_constrain = 1; /* default is constrain */
     val = argv[0];
     if (JS_IsObject(val)) {
-        JSPlainDateTimeData *s = JS_GetOpaque(val, js_plaindatetime_class_id);
+        JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque(val, js_plaindatetime_class_id);
         if (s) {
             if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
                 return JS_EXCEPTION;
@@ -1582,7 +1582,7 @@ static JSValue js_plaindatetime_from(JSContext *ctx, JSValueConst this_val,
                                             s->millisecond, s->microsecond, s->nanosecond, s->calendar);
         }
         {
-            JSPlainDateData *pd = JS_GetOpaque(val, js_plaindate_class_id);
+            JSPlainDateData *pd = (JSPlainDateData*)JS_GetOpaque(val, js_plaindate_class_id);
             if (pd) {
                 if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
                     return JS_EXCEPTION;
@@ -1593,7 +1593,7 @@ static JSValue js_plaindatetime_from(JSContext *ctx, JSValueConst this_val,
             }
         }
         {
-            JSZonedDateTimeData *zdt = JS_GetOpaque(val, js_zoneddatetime_class_id);
+            JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(val, js_zoneddatetime_class_id);
             if (zdt) {
                 int64_t epoch_sec = zdt->ts.secs;
                 int epoch_nsec = (int)zdt->ts.nsecs;

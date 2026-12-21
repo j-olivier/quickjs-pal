@@ -58,7 +58,7 @@ static JSClassID js_durationformat_class_id;
 
 static void js_durationformat_finalizer(JSRuntime *rt, JSValue val)
 {
-    JSDurationFormatData *s = JS_GetOpaque(val, js_durationformat_class_id);
+    JSDurationFormatData *s = (JSDurationFormatData*)JS_GetOpaque(val, js_durationformat_class_id);
     if (s) {
         js_free_rt(rt, s->locale);
         js_free_rt(rt, s->locale_canonical);
@@ -259,7 +259,7 @@ static JSValue js_durationformat_constructor(JSContext *ctx,
     JSValue obj = JS_UNDEFINED;
     JSValue options = JS_UNDEFINED;
 
-    s = js_mallocz(ctx, sizeof(*s));
+    s = (JSDurationFormatData*)js_mallocz(ctx, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
 
@@ -1191,7 +1191,7 @@ fail:
 static JSValue js_durationformat_format(JSContext *ctx, JSValueConst this_val,
                                          int argc, JSValueConst *argv)
 {
-    JSDurationFormatData *s = JS_GetOpaque2(ctx, this_val, js_durationformat_class_id);
+    JSDurationFormatData *s = (JSDurationFormatData*)JS_GetOpaque2(ctx, this_val, js_durationformat_class_id);
     JSDurationData d = {0};
     JSValue strings = JS_UNDEFINED;
     JSValue parts = JS_UNDEFINED;
@@ -1248,7 +1248,7 @@ fail:
 static JSValue js_durationformat_formatToParts(JSContext *ctx, JSValueConst this_val,
                                                 int argc, JSValueConst *argv)
 {
-    JSDurationFormatData *s = JS_GetOpaque2(ctx, this_val, js_durationformat_class_id);
+    JSDurationFormatData *s = (JSDurationFormatData*)JS_GetOpaque2(ctx, this_val, js_durationformat_class_id);
     JSDurationData d = {0};
     JSValue strings = JS_UNDEFINED;
     JSValue parts = JS_UNDEFINED;
@@ -1382,7 +1382,7 @@ static JSValue js_durationformat_resolvedOptions(JSContext *ctx, JSValueConst th
                                                   int argc, JSValueConst *argv)
 {
     JSValue obj;
-    JSDurationFormatData *s = JS_GetOpaque2(ctx, this_val, js_durationformat_class_id);
+    JSDurationFormatData *s = (JSDurationFormatData*)JS_GetOpaque2(ctx, this_val, js_durationformat_class_id);
     if (!s)
         return JS_EXCEPTION;
 

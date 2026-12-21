@@ -33,7 +33,7 @@ static const char *lf_style_names[] = {"long", "short", "narrow"};
 
 static void js_listformat_finalizer(JSRuntime *rt, JSValue val)
 {
-    JSListFormatData *s = JS_GetOpaque(val, js_listformat_class_id);
+    JSListFormatData *s = (JSListFormatData*)JS_GetOpaque(val, js_listformat_class_id);
     if (s) {
         js_free_rt(rt, s->locale);
         js_free_rt(rt, s->type);
@@ -55,7 +55,7 @@ static JSValue js_listformat_constructor(JSContext *ctx,
     JSValue obj = JS_UNDEFINED;
     JSValue options = JS_UNDEFINED;
 
-    s = js_mallocz(ctx, sizeof(*s));
+    s = (JSListFormatData*)js_mallocz(ctx, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
 
@@ -195,7 +195,7 @@ static int string_list_from_iterable(JSContext *ctx, StringList *list, JSValueCo
                 JS_ThrowOutOfMemory(ctx);
                 goto exception_close;
             }
-            new_items = js_realloc(ctx, list->items, sizeof(new_items[0]) * list_size);
+            new_items = (const char**)js_realloc(ctx, list->items, sizeof(new_items[0]) * list_size);
             if (!new_items) {
                 JS_FreeValue(ctx, v);
                 goto exception_close;
@@ -439,7 +439,7 @@ static JSValue js_listformat_format_to_parts(JSContext *ctx, JSListFormatData *s
 static JSValue js_listformat_format(JSContext *ctx, JSValueConst this_val,
                                      int argc, JSValueConst *argv)
 {
-    JSListFormatData *s = JS_GetOpaque2(ctx, this_val, js_listformat_class_id);
+    JSListFormatData *s = (JSListFormatData*)JS_GetOpaque2(ctx, this_val, js_listformat_class_id);
     JSValue ret = JS_UNDEFINED;
     StringList list;
     DynBuf db;
@@ -470,7 +470,7 @@ static JSValue js_listformat_format(JSContext *ctx, JSValueConst this_val,
 static JSValue js_listformat_formatToParts(JSContext *ctx, JSValueConst this_val,
                                             int argc, JSValueConst *argv)
 {
-    JSListFormatData *s = JS_GetOpaque2(ctx, this_val, js_listformat_class_id);
+    JSListFormatData *s = (JSListFormatData*)JS_GetOpaque2(ctx, this_val, js_listformat_class_id);
     JSValue ret = JS_UNDEFINED;
     StringList list;
 
@@ -490,7 +490,7 @@ static JSValue js_listformat_resolvedOptions(JSContext *ctx, JSValueConst this_v
                                               int argc, JSValueConst *argv)
 {
     JSValue obj;
-    JSListFormatData *s = JS_GetOpaque2(ctx, this_val, js_listformat_class_id);
+    JSListFormatData *s = (JSListFormatData*)JS_GetOpaque2(ctx, this_val, js_listformat_class_id);
     if (!s)
         return JS_EXCEPTION;
 

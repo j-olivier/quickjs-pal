@@ -46,7 +46,7 @@ typedef struct {
 
 static void js_relativetimeformat_finalizer(JSRuntime *rt, JSValue val)
 {
-    JSRelativeTimeFormatData *s = JS_GetOpaque(val, js_relativetimeformat_class_id);
+    JSRelativeTimeFormatData *s = (JSRelativeTimeFormatData*)JS_GetOpaque(val, js_relativetimeformat_class_id);
     if (s) {
         js_free_rt(rt, s->locale);
         js_free_rt(rt, s->locale_canonical);
@@ -68,7 +68,7 @@ static JSValue js_relativetimeformat_constructor(JSContext *ctx,
     JSRelativeTimeFormatData *s;
     JSValue obj = JS_UNDEFINED;
 
-    s = js_mallocz(ctx, sizeof(*s));
+    s = (JSRelativeTimeFormatData*)js_mallocz(ctx, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
 
@@ -771,7 +771,7 @@ static int rtf_add_number_parts(JSContext *ctx, JSValue arr, int *pidx, const ch
 static JSValue js_relativetimeformat_format(JSContext *ctx, JSValueConst this_val,
                                              int argc, JSValueConst *argv)
 {
-    JSRelativeTimeFormatData *s = JS_GetOpaque2(ctx, this_val, js_relativetimeformat_class_id);
+    JSRelativeTimeFormatData *s = (JSRelativeTimeFormatData*)JS_GetOpaque2(ctx, this_val, js_relativetimeformat_class_id);
     double value;
     char unit_buf[16];
     JSValue num_val;
@@ -871,7 +871,7 @@ static JSValue js_relativetimeformat_format(JSContext *ctx, JSValueConst this_va
 static JSValue js_relativetimeformat_formatToParts(JSContext *ctx, JSValueConst this_val,
                                                     int argc, JSValueConst *argv)
 {
-    JSRelativeTimeFormatData *s = JS_GetOpaque2(ctx, this_val, js_relativetimeformat_class_id);
+    JSRelativeTimeFormatData *s = (JSRelativeTimeFormatData*)JS_GetOpaque2(ctx, this_val, js_relativetimeformat_class_id);
     double value;
     char unit_buf[16];
     JSValue arr, num_val;
@@ -1023,7 +1023,7 @@ static JSValue js_relativetimeformat_resolvedOptions(JSContext *ctx, JSValueCons
                                                       int argc, JSValueConst *argv)
 {
     JSValue obj;
-    JSRelativeTimeFormatData *s = JS_GetOpaque2(ctx, this_val, js_relativetimeformat_class_id);
+    JSRelativeTimeFormatData *s = (JSRelativeTimeFormatData*)JS_GetOpaque2(ctx, this_val, js_relativetimeformat_class_id);
     if (!s)
         return JS_EXCEPTION;
 

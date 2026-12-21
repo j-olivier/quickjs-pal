@@ -355,7 +355,7 @@ JSValue JS_GetPropertyInternal(JSContext *ctx, JSValueConst obj,
 
     tag = JS_VALUE_GET_TAG(obj);
     if (unlikely(tag != JS_TAG_OBJECT)) {
-        switch(tag) {
+        switch((int)(tag)) {
         case JS_TAG_NULL:
             return JS_ThrowTypeErrorAtom(ctx, "cannot read property '%s' of null", prop);
         case JS_TAG_UNDEFINED:
@@ -3490,7 +3490,7 @@ static inline BOOL JS_IsHTMLDDA(JSContext *ctx, JSValueConst obj)
 int JS_ToBoolFree(JSContext *ctx, JSValue val)
 {
     uint32_t tag = JS_VALUE_GET_TAG(val);
-    switch(tag) {
+    switch((int)(tag)) {
     case JS_TAG_INT:
         return JS_VALUE_GET_INT(val) != 0;
     case JS_TAG_BOOL:

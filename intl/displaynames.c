@@ -20,7 +20,7 @@ typedef struct {
 
 static void js_displaynames_finalizer(JSRuntime *rt, JSValue val)
 {
-    JSDisplayNamesData *s = JS_GetOpaque(val, js_displaynames_class_id);
+    JSDisplayNamesData *s = (JSDisplayNamesData*)JS_GetOpaque(val, js_displaynames_class_id);
     if (s) {
         js_free_rt(rt, s->locale);
         js_free_rt(rt, s->style);
@@ -49,7 +49,7 @@ static JSValue js_displaynames_constructor(JSContext *ctx,
     JSValue obj = JS_UNDEFINED;
     JSValue options = JS_UNDEFINED;
 
-    s = js_mallocz(ctx, sizeof(*s));
+    s = (JSDisplayNamesData*)js_mallocz(ctx, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
 
@@ -292,7 +292,7 @@ static const DisplayNamesData *dn_find_locale_data(const char *locale)
 static JSValue js_displaynames_of(JSContext *ctx, JSValueConst this_val,
                                    int argc, JSValueConst *argv)
 {
-    JSDisplayNamesData *s = JS_GetOpaque2(ctx, this_val, js_displaynames_class_id);
+    JSDisplayNamesData *s = (JSDisplayNamesData*)JS_GetOpaque2(ctx, this_val, js_displaynames_class_id);
     const char *code;
     const char *name = NULL;
     int use_short = 0;
@@ -383,7 +383,7 @@ static JSValue js_displaynames_resolvedOptions(JSContext *ctx, JSValueConst this
                                                 int argc, JSValueConst *argv)
 {
     JSValue obj;
-    JSDisplayNamesData *s = JS_GetOpaque2(ctx, this_val, js_displaynames_class_id);
+    JSDisplayNamesData *s = (JSDisplayNamesData*)JS_GetOpaque2(ctx, this_val, js_displaynames_class_id);
     if (!s)
         return JS_EXCEPTION;
 

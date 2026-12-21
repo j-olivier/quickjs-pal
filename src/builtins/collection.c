@@ -247,7 +247,7 @@ static uint32_t map_hash_key(JSValueConst key, int hash_bits)
     JSBigInt *p;
     JSBigIntBuf buf;
     
-    switch(tag) {
+    switch((int)(tag)) {
     case JS_TAG_BOOL:
         h = map_hash32(JS_VALUE_GET_INT(key) ^ JS_TAG_BOOL, hash_bits);
         break;

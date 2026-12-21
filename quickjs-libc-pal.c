@@ -53,7 +53,7 @@ static ProcEntry *proc_table;
 
 static void proc_table_add(DWORD pid, HANDLE handle)
 {
-    ProcEntry *e = malloc(sizeof(*e));
+    ProcEntry *e = (ProcEntry*)malloc(sizeof(*e));
     if (!e) {
         /* out of memory: leak the handle */
         return;

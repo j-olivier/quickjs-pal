@@ -102,7 +102,7 @@ JSValue JS_ToBigIntFree(JSContext *ctx, JSValue val)
 
  redo:
     tag = JS_VALUE_GET_NORM_TAG(val);
-    switch(tag) {
+    switch((int)(tag)) {
     case JS_TAG_SHORT_BIG_INT:
     case JS_TAG_BIG_INT:
         break;
@@ -291,7 +291,7 @@ static no_inline __exception int js_unary_arith_slow(JSContext *ctx,
     if (JS_IsException(op1))
         goto exception;
     tag = JS_VALUE_GET_TAG(op1);
-    switch(tag) {
+    switch((int)(tag)) {
     case JS_TAG_INT:
         {
             int64_t v64;
@@ -1607,7 +1607,7 @@ static __exception int js_operator_typeof(JSContext *ctx, JSValueConst op1)
     uint32_t tag;
 
     tag = JS_VALUE_GET_NORM_TAG(op1);
-    switch(tag) {
+    switch((int)(tag)) {
     case JS_TAG_SHORT_BIG_INT:
     case JS_TAG_BIG_INT:
         atom = JS_ATOM_bigint;

@@ -16,7 +16,7 @@ static JSClassID js_duration_class_id;
 
 static void js_duration_finalizer(JSRuntime *rt, JSValue val)
 {
-    JSDurationData *s = JS_GetOpaque(val, js_duration_class_id);
+    JSDurationData *s = (JSDurationData*)JS_GetOpaque(val, js_duration_class_id);
     if (s) {
         js_free_rt(rt, s);
     }
@@ -58,7 +58,7 @@ static JSValue js_create_duration2(JSContext *ctx, JSValueConst new_target, cons
 {
     JSDurationData *s;
     JSValue obj;
-    s = js_mallocz(ctx, sizeof(*s));
+    s = (JSDurationData*)js_mallocz(ctx, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
     *s = *d;
@@ -564,7 +564,7 @@ int js_to_temporal_duration(JSContext *ctx, JSValueConst item, JSDurationData *o
     memset(out, 0, sizeof(*out));
     if (JS_IsObject(item)) {
         /* If it's already a Duration, extract its data */
-        s = JS_GetOpaque(item, js_duration_class_id);
+        s = (JSDurationData*)JS_GetOpaque(item, js_duration_class_id);
         if (s) {
             *out = *s;
             return 0;
@@ -699,7 +699,7 @@ static JSValue js_duration_from(JSContext *ctx, JSValueConst this_val,
 #define DURATION_GETTER(name) \
 static JSValue js_duration_get_##name(JSContext *ctx, JSValueConst this_val) \
 { \
-    JSDurationData *s = JS_GetOpaque2(ctx, this_val, js_duration_class_id); \
+    JSDurationData *s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id); \
     if (!s) \
         return JS_EXCEPTION; \
     return JS_NewFloat64(ctx, (double)s->name); \
@@ -716,7 +716,7 @@ DURATION_GETTER(milliseconds)
 
 static JSValue js_duration_get_microseconds(JSContext *ctx, JSValueConst this_val)
 {
-    JSDurationData *s = JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    JSDurationData *s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
     if (!s)
         return JS_EXCEPTION;
     return JS_NewFloat64(ctx, (double)s->microseconds.int128_value);
@@ -724,7 +724,7 @@ static JSValue js_duration_get_microseconds(JSContext *ctx, JSValueConst this_va
 
 static JSValue js_duration_get_nanoseconds(JSContext *ctx, JSValueConst this_val)
 {
-    JSDurationData *s = JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    JSDurationData *s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
     if (!s)
         return JS_EXCEPTION;
     return JS_NewFloat64(ctx, (double)s->nanoseconds.int128_value);
@@ -732,7 +732,7 @@ static JSValue js_duration_get_nanoseconds(JSContext *ctx, JSValueConst this_val
 
 static JSValue js_duration_get_blank(JSContext *ctx, JSValueConst this_val)
 {
-    JSDurationData *s = JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    JSDurationData *s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
     if (!s)
         return JS_EXCEPTION;
     return JS_NewBool(ctx, s->years == 0 && s->months == 0 && s->weeks == 0 &&
@@ -744,7 +744,7 @@ static JSValue js_duration_get_blank(JSContext *ctx, JSValueConst this_val)
 static JSValue js_duration_negated(JSContext *ctx, JSValueConst this_val,
                                      int argc, JSValueConst *argv)
 {
-    JSDurationData *s = JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    JSDurationData *s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
     (void)argc;
     (void)argv;
     JSDurationData d;
@@ -766,7 +766,7 @@ static JSValue js_duration_negated(JSContext *ctx, JSValueConst this_val,
 static JSValue js_duration_abs(JSContext *ctx, JSValueConst this_val,
                                 int argc, JSValueConst *argv)
 {
-    JSDurationData *s = JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    JSDurationData *s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
     (void)argc;
     (void)argv;
     JSDurationData d;
@@ -787,7 +787,7 @@ static JSValue js_duration_abs(JSContext *ctx, JSValueConst this_val,
 
 static JSValue js_duration_get_sign(JSContext *ctx, JSValueConst this_val)
 {
-    JSDurationData *s = JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    JSDurationData *s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
     int sign = 0;
     if (!s)
         return JS_EXCEPTION;
@@ -811,7 +811,7 @@ static JSValue js_duration_with(JSContext *ctx, JSValueConst this_val,
     JSValue val;
     int has_any = 0;
     js_int128_t tmp_microseconds, tmp_nanoseconds;
-    s = JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
     if (!s)
         return JS_EXCEPTION;
     d = *s;
@@ -968,7 +968,7 @@ static JSValue js_duration_add_subtract(JSContext *ctx, JSValueConst this_val,
     JSDurationData *s;
     JSDurationData d;
     JSDurationData result;
-    s = JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (js_to_temporal_duration(ctx, argv[0], &d) < 0)
@@ -1036,7 +1036,7 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
             return JS_EXCEPTION;
         if (!JS_IsUndefined(relativeTo)) {
             if (JS_IsObject(relativeTo)) {
-                JSPlainDateTimeData *pdt = JS_GetOpaque(relativeTo, js_plaindatetime_class_id);
+                JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(relativeTo, js_plaindatetime_class_id);
                 if (pdt && (pdt->calendar == CAL_ISO8601 || pdt->calendar == CAL_GREGORY)) {
                     JSValue plainDate = js_create_plaindate(ctx, pdt->year, pdt->month, pdt->day);
                     JS_FreeValue(ctx, relativeTo);
@@ -1084,8 +1084,8 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
     /* If relativeTo is ISO PlainDate/PlainDateTime, use actual calendar
        arithmetic instead of approximate total nanoseconds. */
     if (!JS_IsUndefined(relativeTo)) {
-        JSPlainDateData *pd = JS_GetOpaque(relativeTo, js_plaindate_class_id);
-        JSPlainDateTimeData *pdt = JS_GetOpaque(relativeTo, js_plaindatetime_class_id);
+        JSPlainDateData *pd = (JSPlainDateData*)JS_GetOpaque(relativeTo, js_plaindate_class_id);
+        JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(relativeTo, js_plaindatetime_class_id);
         if (pd && (pd->calendar == CAL_ISO8601 || pd->calendar == CAL_GREGORY)) {
             /* For time-only durations, skip calendar arithmetic and compare directly */
             if (d1.years == 0 && d1.months == 0 && d1.weeks == 0 && d1.days == 0 &&
@@ -1183,7 +1183,7 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
                 return JS_NewInt32(ctx, 0);
             }
         } else {
-            JSZonedDateTimeData *zdt = JS_GetOpaque(relativeTo, js_zoneddatetime_class_id);
+            JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo, js_zoneddatetime_class_id);
             if (zdt) {
                 /* Only use ZonedDateTime arithmetic if date units are present.
                    For time-only durations, fall through to plain nanosecond comparison
@@ -1217,8 +1217,8 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
                     JS_FreeValue(ctx, after1);
                     return JS_EXCEPTION;
                 }
-                JSZonedDateTimeData *a1 = JS_GetOpaque(after1, js_zoneddatetime_class_id);
-                JSZonedDateTimeData *a2 = JS_GetOpaque(after2, js_zoneddatetime_class_id);
+                JSZonedDateTimeData *a1 = (JSZonedDateTimeData*)JS_GetOpaque(after1, js_zoneddatetime_class_id);
+                JSZonedDateTimeData *a2 = (JSZonedDateTimeData*)JS_GetOpaque(after2, js_zoneddatetime_class_id);
                 js_int128_t ns1 = ti_timespec_to_ns(&a1->ts);
                 js_int128_t ns2 = ti_timespec_to_ns(&a2->ts);
                 JS_FreeValue(ctx, after1);
@@ -1692,6 +1692,9 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
     int has_relativeTo = 0;
     int is_calendar_unit;
     int has_calendar_units;
+    int rel_year = 0, rel_month = 0, rel_day = 0;
+    int rel_hour = 0, rel_minute = 0, rel_second = 0, rel_ms = 0, rel_us = 0, rel_ns = 0;
+    int use_iso = 0;
 
     if (JS_IsUndefined(argv[0]))
         return JS_ThrowTypeError(ctx, "total requires a unit argument");
@@ -1699,7 +1702,7 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
     if (!JS_IsString(argv[0]) && !JS_IsObject(argv[0]))
         return JS_ThrowTypeError(ctx, "total requires a unit argument");
 
-    s = JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -1749,7 +1752,7 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
         }
         /* Convert PlainDateTime objects to PlainDate per GetTemporalRelativeToOption */
         if (has_relativeTo && JS_IsObject(relativeTo_val)) {
-            JSPlainDateTimeData *pdt = JS_GetOpaque(relativeTo_val, js_plaindatetime_class_id);
+            JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(relativeTo_val, js_plaindatetime_class_id);
             if (pdt && (pdt->calendar == CAL_ISO8601 || pdt->calendar == CAL_GREGORY)) {
                 JSValue plainDate = js_create_plaindate(ctx, pdt->year, pdt->month, pdt->day);
                 JS_FreeValue(ctx, relativeTo_val);
@@ -1775,7 +1778,7 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
             }
         }
 
-        if (ti_parse_unit_option(ctx, options, "unit", &unit_enum, 0, 0) < 0) {
+        if (ti_parse_unit_option(ctx, options, "unit", &unit_enum, 0, (TIUnit)0) < 0) {
             JS_FreeValue(ctx, options);
             goto fail;
         }
@@ -1786,23 +1789,20 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
     has_calendar_units = duration_has_calendar_units(s);
 
     /* Extract ISO date fields from relativeTo object */
-    int rel_year = 0, rel_month = 0, rel_day = 0;
-    int rel_hour = 0, rel_minute = 0, rel_second = 0, rel_ms = 0, rel_us = 0, rel_ns = 0;
-    int use_iso = 0;
     if (has_relativeTo && JS_IsObject(relativeTo_val)) {
-        JSPlainDateData *pd = JS_GetOpaque(relativeTo_val, js_plaindate_class_id);
+        JSPlainDateData *pd = (JSPlainDateData*)JS_GetOpaque(relativeTo_val, js_plaindate_class_id);
         if (pd && (pd->calendar == CAL_ISO8601 || pd->calendar == CAL_GREGORY)) {
             rel_year = pd->year; rel_month = pd->month; rel_day = pd->day;
             use_iso = 1;
         } else {
-            JSPlainDateTimeData *pdt = JS_GetOpaque(relativeTo_val, js_plaindatetime_class_id);
+            JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(relativeTo_val, js_plaindatetime_class_id);
             if (pdt && (pdt->calendar == CAL_ISO8601 || pdt->calendar == CAL_GREGORY)) {
                 rel_year = pdt->year; rel_month = pdt->month; rel_day = pdt->day;
                 rel_hour = pdt->hour; rel_minute = pdt->minute; rel_second = pdt->second;
                 rel_ms = pdt->millisecond; rel_us = pdt->microsecond; rel_ns = pdt->nanosecond;
                 use_iso = 1;
             } else {
-                JSZonedDateTimeData *zdt = JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
+                JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
                 if (zdt && (zdt->calendar == CAL_ISO8601 || zdt->calendar == CAL_GREGORY)) {
                     int64_t offset_sec = 0;
                     int tz_id = ti_tz_find_id(zdt->timeZone);
@@ -1851,7 +1851,7 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
     if (s->years == 0 && s->months == 0 && s->weeks == 0 && s->days == 0 &&
         s->hours == 0 && s->minutes == 0 && s->seconds == 0 &&
         s->milliseconds == 0 && s->microseconds.int128_value == 0 && s->nanoseconds.int128_value == 0) {
-        JSZonedDateTimeData *zdt = JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
+        JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
         if (zdt && unit_enum == TI_UNIT_DAY) {
             if (!ti_zoneddatetime_day_boundary_in_range(zdt, 1)) {
                 JS_FreeValue(ctx, relativeTo_val);
@@ -1867,7 +1867,7 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
     {
         JSZonedDateTimeData *zdt = NULL;
         if (has_relativeTo && JS_IsObject(relativeTo_val))
-            zdt = JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
+            zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
         if (zdt && (zdt->calendar == CAL_ISO8601 || zdt->calendar == CAL_GREGORY)) {
             JSTimeSpec origin = zdt->ts;
             JSTimeSpec target;
@@ -2033,7 +2033,7 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
         /* For ZonedDateTime relativeTo with time-only durations, validate
            that the result epoch nanoseconds are within Instant limits. */
         if (has_relativeTo && JS_IsObject(relativeTo_val)) {
-            JSZonedDateTimeData *zdt = JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
+            JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
             if (zdt && s->years == 0 && s->months == 0 && s->weeks == 0 && s->days == 0) {
                 js_int128_t zdt_epoch_ns = ti_timespec_to_ns(&zdt->ts);
                 js_int128_t target_epoch_ns = zdt_epoch_ns + total_ns;
@@ -2220,7 +2220,7 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
     int needs_rounding = 0;
     js_int128_t total_ns, rounded_ns;
 
-    s = JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -2482,7 +2482,7 @@ static JSValue js_duration_toLocaleString(JSContext *ctx, JSValueConst this_val,
     JSValue args[2];
     int i;
 
-    s = JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -2544,7 +2544,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
     int has_relativeTo = 0;
     TIUnit largestUnit = TI_UNIT_INVALID;
 
-    s = JS_GetOpaque2(ctx, this_val, js_duration_class_id);
+    s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -2626,7 +2626,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                     }
                     relativeTo_val = rt;
                 } else if (JS_IsObject(rt)) {
-                    JSPlainDateTimeData *pdt = JS_GetOpaque(rt, js_plaindatetime_class_id);
+                    JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(rt, js_plaindatetime_class_id);
                     if (pdt && (pdt->calendar == CAL_ISO8601 || pdt->calendar == CAL_GREGORY)) {
                         JSValue plainDate = js_create_plaindate(ctx, pdt->year, pdt->month, pdt->day);
                         JS_FreeValue(ctx, rt);
@@ -2743,14 +2743,14 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
         int rel_ms = 0, rel_us = 0, rel_ns = 0;
 
         if (JS_IsObject(relativeTo_val)) {
-            JSPlainDateData *pd = JS_GetOpaque(relativeTo_val, js_plaindate_class_id);
+            JSPlainDateData *pd = (JSPlainDateData*)JS_GetOpaque(relativeTo_val, js_plaindate_class_id);
             if (pd && (pd->calendar == CAL_ISO8601 || pd->calendar == CAL_GREGORY)) {
                 rel_year = pd->year;
                 rel_month = pd->month;
                 rel_day = pd->day;
                 use_iso_rounding = 1;
             } else {
-                JSPlainDateTimeData *pdt = JS_GetOpaque(relativeTo_val, js_plaindatetime_class_id);
+                JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(relativeTo_val, js_plaindatetime_class_id);
                 if (pdt && (pdt->calendar == CAL_ISO8601 || pdt->calendar == CAL_GREGORY)) {
                     rel_year = pdt->year;
                     rel_month = pdt->month;
@@ -2763,7 +2763,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                     rel_ns = pdt->nanosecond;
                     use_iso_rounding = 1;
                 } else {
-                    JSZonedDateTimeData *zdt = JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
+                    JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
                     if (zdt && (zdt->calendar == CAL_ISO8601 || zdt->calendar == CAL_GREGORY)) {
                         int64_t offset_sec = 0;
                         int tz_id = ti_tz_find_id(zdt->timeZone);
@@ -2812,7 +2812,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                    would be called (largestUnit is date and smallestUnit is not the
                    default nanosecond/1 early-return case). */
                 if (has_timeZone && is_calendar_unit && (unit != TI_UNIT_NANOSECOND || roundingIncrement != 1)) {
-                    JSZonedDateTimeData *zdt = JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
+                    JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
                     if (zdt && !ti_zoneddatetime_day_boundary_in_range(zdt, 1)) {
                         JS_FreeValue(ctx, relativeTo_val);
                         return JS_ThrowRangeError(ctx, "relativeTo outside valid instant range");
@@ -2824,7 +2824,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
 
             /* ZonedDateTime-specific path for ISO-like calendars */
             if (has_timeZone) {
-                JSZonedDateTimeData *zdt = JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
+                JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
                 if (zdt) {
                     JSTimeSpec origin = zdt->ts;
                     JSTimeSpec target;
@@ -3124,7 +3124,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                         return JS_ThrowRangeError(ctx, "relativeTo outside valid ISO range");
                     }
                 } else {
-                    JSZonedDateTimeData *zdt = JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
+                    JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
                     if (zdt) {
                         js_int128_t zdt_epoch_ns = ti_timespec_to_ns(&zdt->ts);
                         {

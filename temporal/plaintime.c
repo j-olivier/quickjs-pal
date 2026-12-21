@@ -13,7 +13,7 @@ JSClassID js_plaintime_class_id;
 
 static void js_plaintime_finalizer(JSRuntime *rt, JSValue val)
 {
-    JSPlainTimeData *s = JS_GetOpaque(val, js_plaintime_class_id);
+    JSPlainTimeData *s = (JSPlainTimeData*)JS_GetOpaque(val, js_plaintime_class_id);
     if (s)
         js_free_rt(rt, s);
 }
@@ -27,7 +27,7 @@ static JSValue js_create_plaintime2(JSContext *ctx, JSValueConst new_target, con
 {
     JSPlainTimeData *s;
     JSValue obj;
-    s = js_mallocz(ctx, sizeof(*s));
+    s = (JSPlainTimeData*)js_mallocz(ctx, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
     *s = *t;
@@ -123,7 +123,7 @@ enum {
 
 static JSValue js_plaintime_get_field(JSContext *ctx, JSValueConst this_val, int magic)
 {
-    JSPlainTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
+    JSPlainTimeData *s = (JSPlainTimeData*)JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
     if (!s)
         return JS_EXCEPTION;
     switch (magic) {
@@ -145,13 +145,13 @@ static JSValue js_plaintime_equals(JSContext *ctx, JSValueConst this_val,
     JSPlainTimeData *s, *other;
     JSValue other_val;
     int ret;
-    s = JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
+    s = (JSPlainTimeData*)JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
     if (!s)
         return JS_EXCEPTION;
     other_val = js_plaintime_from(ctx, JS_UNDEFINED, 1, argv);
     if (JS_IsException(other_val))
         return JS_EXCEPTION;
-    other = JS_GetOpaque(other_val, js_plaintime_class_id);
+    other = (JSPlainTimeData*)JS_GetOpaque(other_val, js_plaintime_class_id);
     if (!other) {
         JS_FreeValue(ctx, other_val);
         return JS_NewBool(ctx, 0);
@@ -177,7 +177,7 @@ static JSValue js_plaintime_toString(JSContext *ctx, JSValueConst this_val,
     TIUnit smallestUnit = TI_UNIT_INVALID;
     TIRoundingMode rounding_mode = ROUND_TRUNC;
     int has_smallestUnit = 0;
-    s = JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
+    s = (JSPlainTimeData*)JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -323,7 +323,7 @@ static JSValue js_plaintime_toJSON(JSContext *ctx, JSValueConst this_val,
 static JSValue js_plaintime_toLocaleString(JSContext *ctx, JSValueConst this_val,
                                             int argc, JSValueConst *argv)
 {
-    JSPlainTimeData *s = JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
+    JSPlainTimeData *s = (JSPlainTimeData*)JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
     if (!s)
         return JS_EXCEPTION;
     return ti_temporal_toLocaleString(ctx, this_val, argc, argv, 2, js_plaintime_toString);
@@ -355,8 +355,8 @@ static JSValue js_plaintime_compare(JSContext *ctx, JSValueConst this_val,
         JS_FreeValue(ctx, a);
         return JS_EXCEPTION;
     }
-    s1 = JS_GetOpaque(a, js_plaintime_class_id);
-    s2 = JS_GetOpaque(b, js_plaintime_class_id);
+    s1 = (JSPlainTimeData*)JS_GetOpaque(a, js_plaintime_class_id);
+    s2 = (JSPlainTimeData*)JS_GetOpaque(b, js_plaintime_class_id);
     if (!s1 || !s2) {
         JS_FreeValue(ctx, a);
         JS_FreeValue(ctx, b);
@@ -424,7 +424,7 @@ static JSValue js_plaintime_add_subtract(JSContext *ctx, JSValueConst this_val,
     int64_t result_ns;
     JSPlainTimeData result;
     int sign = is_add ? 1 : -1;
-    s = JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
+    s = (JSPlainTimeData*)JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (js_to_temporal_duration(ctx, argv[0], &d) < 0)
@@ -458,7 +458,7 @@ static JSValue js_plaintime_round(JSContext *ctx, JSValueConst this_val,
     int64_t total_ns, rounded_ns, unit_ns;
     JSPlainTimeData result;
 
-    s = JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
+    s = (JSPlainTimeData*)JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (JS_IsString(argv[0])) {
@@ -483,7 +483,7 @@ static JSValue js_plaintime_round(JSContext *ctx, JSValueConst this_val,
         JS_FreeValue(ctx, options);
         return JS_EXCEPTION;
     }
-    if (ti_parse_unit_option(ctx, options, "smallestUnit", &smallestUnit, 0, 0) < 0) {
+    if (ti_parse_unit_option(ctx, options, "smallestUnit", &smallestUnit, 0, (TIUnit)0) < 0) {
         JS_FreeValue(ctx, options);
         return JS_EXCEPTION;
     }
@@ -618,13 +618,13 @@ static JSValue js_plaintime_difference(JSContext *ctx, JSValueConst this_val,
     int64_t increment = 1;
     int64_t this_ns, other_ns, diff_ns;
 
-    s = JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
+    s = (JSPlainTimeData*)JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
     if (!s)
         return JS_EXCEPTION;
     other_val = js_plaintime_from(ctx, JS_UNDEFINED, 1, argv);
     if (JS_IsException(other_val))
         return JS_EXCEPTION;
-    other = JS_GetOpaque(other_val, js_plaintime_class_id);
+    other = (JSPlainTimeData*)JS_GetOpaque(other_val, js_plaintime_class_id);
     if (!other) {
         JS_FreeValue(ctx, other_val);
         return JS_EXCEPTION;
@@ -728,12 +728,12 @@ JSValue js_plaintime_from(JSContext *ctx, JSValueConst this_val,
     JSValue val, result = JS_UNDEFINED;
     val = argv[0];
     if (JS_IsObject(val)) {
-        JSPlainTimeData *s = JS_GetOpaque(val, js_plaintime_class_id);
+        JSPlainTimeData *s = (JSPlainTimeData*)JS_GetOpaque(val, js_plaintime_class_id);
         if (s) {
             result = js_create_plaintime(ctx, s);
         }
         if (JS_IsUndefined(result)) {
-            JSPlainDateTimeData *pdt = JS_GetOpaque(val, js_plaindatetime_class_id);
+            JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(val, js_plaindatetime_class_id);
             if (pdt) {
                 JSPlainTimeData pt;
                 pt.hour = pdt->hour;
@@ -746,7 +746,7 @@ JSValue js_plaintime_from(JSContext *ctx, JSValueConst this_val,
             }
         }
         if (JS_IsUndefined(result)) {
-            JSZonedDateTimeData *zdt = JS_GetOpaque(val, js_zoneddatetime_class_id);
+            JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(val, js_zoneddatetime_class_id);
             if (zdt) {
                 JSPlainTimeData pt;
                 /* Convert epoch nanoseconds to time of day, applying timezone offset */
@@ -895,7 +895,7 @@ static JSValue js_plaintime_with(JSContext *ctx, JSValueConst this_val,
     JSPlainTimeData t;
     TIPreparedFields fields;
     int overflow_reject = 0;
-    s = JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
+    s = (JSPlainTimeData*)JS_GetOpaque2(ctx, this_val, js_plaintime_class_id);
     if (!s)
         return JS_EXCEPTION;
     t = *s;

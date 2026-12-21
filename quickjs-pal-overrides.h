@@ -5,7 +5,6 @@ typedef struct pthread_attr_t
 {
     size_t stack_size;
 } pthread_attr_t;
-typedef JSPalTime timespec;
 #define pthread_attr_init(attr) memset((attr), 0, sizeof(*(attr)))
 #define pthread_attr_destroy(attr)
 #define pthread_attr_setstacksize(attr, size) (attr)->stack_size = (size)

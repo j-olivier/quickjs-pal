@@ -22,7 +22,7 @@ CalendarType ti_calendar_string_to_enum(const char *str)
     int i;
     for (i = 0; i < CAL_COUNT; i++) {
         if (!strcmp(str, ti_calendar_names[i]))
-            return i;
+            return (CalendarType)i;
     }
     if (!strcmp(str, "ethiopic-amete-alem"))
         return CAL_ETHIOAA;
@@ -1666,7 +1666,7 @@ void ti_calendar_date_until(CalendarType cal, int one_year, int one_month, int o
     if (cal == CAL_ISO8601 || cal == CAL_GREGORY ||
         cal == CAL_BUDDHIST || cal == CAL_ROC || cal == CAL_JAPANESE) {
         ti_iso_calendar_date_until(one_year, one_month, one_day,
-                                    two_year, two_month, two_day, largestUnit,
+                                    two_year, two_month, two_day, (TIUnit)largestUnit,
                                     out_years, out_months, out_weeks, out_days);
         return;
     }
@@ -1748,7 +1748,7 @@ void ti_calendar_date_until_with_monthcode(CalendarType cal,
     if (cal == CAL_ISO8601 || cal == CAL_GREGORY ||
         cal == CAL_BUDDHIST || cal == CAL_ROC || cal == CAL_JAPANESE) {
         ti_iso_calendar_date_until(one_year, one_month, one_day,
-                                    two_year, two_month, two_day, largestUnit,
+                                    two_year, two_month, two_day, (TIUnit)largestUnit,
                                     out_years, out_months, out_weeks, out_days);
         return;
     }
@@ -2402,7 +2402,7 @@ TIEra ti_string_to_era(const char *era)
     int i;
     for (i = TI_ERA_CE; i <= TI_ERA_REIWA; i++) {
         if (!strcmp(era, era_strings[i]))
-            return i;
+            return (TIEra)i;
     }
     if (!strcmp(era, "ad"))
         return TI_ERA_CE;

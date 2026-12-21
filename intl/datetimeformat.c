@@ -220,7 +220,7 @@ static char *canonicalize_offset_time_zone(JSContext *ctx, const char *str)
     }
     if (sign == '-' && hh == 0 && mm == 0)
         sign = '+';
-    buf = js_malloc(ctx, 7);
+    buf = (char*)js_malloc(ctx, 7);
     if (!buf)
         return NULL;
     snprintf(buf, 7, "%c%02d:%02d", sign, hh, mm);
@@ -781,7 +781,7 @@ static int dtf_record_part(JSContext *ctx, DynBuf *db, DTFPartInfo **parts, int 
         return 0;
     if (*n_parts >= *max_parts) {
         int new_max = *max_parts ? *max_parts * 2 : 8;
-        DTFPartInfo *new_parts = js_realloc(ctx, *parts, (size_t)new_max * sizeof(DTFPartInfo));
+        DTFPartInfo *new_parts = (DTFPartInfo*)js_realloc(ctx, *parts, (size_t)new_max * sizeof(DTFPartInfo));
         if (!new_parts)
             return -1;
         *parts = new_parts;
@@ -817,46 +817,46 @@ static int dtf_to_datetimeformattable(JSContext *ctx, JSValueConst arg, double *
         return -1;
     }
     if (JS_IsObject(arg)) {
-        JSInstantData *instant = JS_GetOpaque(arg, js_instant_class_id);
+        JSInstantData *instant = (JSInstantData*)JS_GetOpaque(arg, js_instant_class_id);
         if (instant) {
             *pd = timespec_to_ms(&instant->ts);
             *is_temporal = TRUE;
             *needs_clip = TRUE;
             return 0;
         }
-        JSZonedDateTimeData *zdt = JS_GetOpaque(arg, js_zoneddatetime_class_id);
+        JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(arg, js_zoneddatetime_class_id);
         if (zdt) {
             *pd = timespec_to_ms(&zdt->ts);
             *is_temporal = TRUE;
             *needs_clip = TRUE;
             return 0;
         }
-        JSPlainDateTimeData *pdt = JS_GetOpaque(arg, js_plaindatetime_class_id);
+        JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(arg, js_plaindatetime_class_id);
         if (pdt) {
             *pd = dtf_iso_to_epoch_ms(pdt->year, pdt->month, pdt->day,
                                        pdt->hour, pdt->minute, pdt->second, pdt->millisecond);
             *is_temporal = TRUE;
             return 0;
         }
-        JSPlainDateData *pdate = JS_GetOpaque(arg, js_plaindate_class_id);
+        JSPlainDateData *pdate = (JSPlainDateData*)JS_GetOpaque(arg, js_plaindate_class_id);
         if (pdate) {
             *pd = dtf_iso_to_epoch_ms(pdate->year, pdate->month, pdate->day, 12, 0, 0, 0);
             *is_temporal = TRUE;
             return 0;
         }
-        JSPlainTimeData *pt = JS_GetOpaque(arg, js_plaintime_class_id);
+        JSPlainTimeData *pt = (JSPlainTimeData*)JS_GetOpaque(arg, js_plaintime_class_id);
         if (pt) {
             *pd = dtf_iso_to_epoch_ms(1970, 1, 1, pt->hour, pt->minute, pt->second, pt->millisecond);
             *is_temporal = TRUE;
             return 0;
         }
-        JSPlainYearMonthData *pym = JS_GetOpaque(arg, js_plainyearmonth_class_id);
+        JSPlainYearMonthData *pym = (JSPlainYearMonthData*)JS_GetOpaque(arg, js_plainyearmonth_class_id);
         if (pym) {
             *pd = dtf_iso_to_epoch_ms(pym->iso_year, pym->iso_month, pym->iso_day, 12, 0, 0, 0);
             *is_temporal = TRUE;
             return 0;
         }
-        JSPlainMonthDayData *pmd = JS_GetOpaque(arg, js_plainmonthday_class_id);
+        JSPlainMonthDayData *pmd = (JSPlainMonthDayData*)JS_GetOpaque(arg, js_plainmonthday_class_id);
         if (pmd) {
             *pd = dtf_iso_to_epoch_ms(pmd->iso_year, pmd->iso_month, pmd->iso_day, 12, 0, 0, 0);
             *is_temporal = TRUE;
@@ -888,25 +888,25 @@ static BOOL dtf_same_temporal_type(JSContext *ctx, JSValueConst a, JSValueConst 
 
 static int dtf_get_temporal_calendar(JSContext *ctx, JSValueConst obj)
 {
-    JSPlainDateTimeData *pdt = JS_GetOpaque(obj, js_plaindatetime_class_id);
+    JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(obj, js_plaindatetime_class_id);
     if (pdt)
         return pdt->calendar;
-    JSPlainDateData *pd = JS_GetOpaque(obj, js_plaindate_class_id);
+    JSPlainDateData *pd = (JSPlainDateData*)JS_GetOpaque(obj, js_plaindate_class_id);
     if (pd)
         return pd->calendar;
-    JSPlainTimeData *pt = JS_GetOpaque(obj, js_plaintime_class_id);
+    JSPlainTimeData *pt = (JSPlainTimeData*)JS_GetOpaque(obj, js_plaintime_class_id);
     if (pt)
         return CAL_ISO8601;
-    JSPlainYearMonthData *pym = JS_GetOpaque(obj, js_plainyearmonth_class_id);
+    JSPlainYearMonthData *pym = (JSPlainYearMonthData*)JS_GetOpaque(obj, js_plainyearmonth_class_id);
     if (pym)
         return pym->calendar;
-    JSPlainMonthDayData *pmd = JS_GetOpaque(obj, js_plainmonthday_class_id);
+    JSPlainMonthDayData *pmd = (JSPlainMonthDayData*)JS_GetOpaque(obj, js_plainmonthday_class_id);
     if (pmd)
         return pmd->calendar;
-    JSZonedDateTimeData *zdt = JS_GetOpaque(obj, js_zoneddatetime_class_id);
+    JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(obj, js_zoneddatetime_class_id);
     if (zdt)
         return zdt->calendar;
-    JSInstantData *instant = JS_GetOpaque(obj, js_instant_class_id);
+    JSInstantData *instant = (JSInstantData*)JS_GetOpaque(obj, js_instant_class_id);
     if (instant)
         return CAL_ISO8601;
     return -1;
@@ -1183,19 +1183,19 @@ static int dtf_format_from_pattern(JSContext *ctx, DynBuf *db,
     int cal_year = fields->year;
     int cal_month = fields->month + 1;
     int cal_day = fields->day;
-    ti_iso_to_calendar_date(s->calendar, fields->year, fields->month + 1, fields->day, &cal_year, &cal_month, &cal_day);
+    ti_iso_to_calendar_date((CalendarType)s->calendar, fields->year, fields->month + 1, fields->day, &cal_year, &cal_month, &cal_day);
 
     TIEra era = TI_ERA_UNKNOWN;
     int era_year = cal_year;
-    ti_calendar_era_and_era_year(s->calendar, fields->year, fields->month + 1, fields->day, cal_year, &era, &era_year);
+    ti_calendar_era_and_era_year((CalendarType)s->calendar, fields->year, fields->month + 1, fields->day, cal_year, &era, &era_year);
 
     int relatedYear = fields->year;
     int lmonth = cal_month;
     int lday = cal_day;
     int is_leap_month = 0;
     if (s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) {
-        relatedYear = ti_chinese_related_year(s->calendar, fields->year, fields->month + 1, fields->day);
-        ti_calendar_month_to_month_code(s->calendar, cal_year, cal_month, &lmonth, &is_leap_month);
+        relatedYear = ti_chinese_related_year((CalendarType)s->calendar, fields->year, fields->month + 1, fields->day);
+        ti_calendar_month_to_month_code((CalendarType)s->calendar, cal_year, cal_month, &lmonth, &is_leap_month);
         lday = cal_day;
     }
 
@@ -1667,11 +1667,11 @@ static JSValue dtf_format_date(JSContext *ctx, JSDateTimeFormatData *s, double m
     int cal_year2 = fields.year;
     int cal_month2 = fields.month + 1;
     int cal_day2 = fields.day;
-    ti_iso_to_calendar_date(s->calendar, fields.year, fields.month + 1, fields.day, &cal_year2, &cal_month2, &cal_day2);
+    ti_iso_to_calendar_date((CalendarType)s->calendar, fields.year, fields.month + 1, fields.day, &cal_year2, &cal_month2, &cal_day2);
 
     TIEra era2 = TI_ERA_UNKNOWN;
     int era_year2 = cal_year2;
-    ti_calendar_era_and_era_year(s->calendar, fields.year, fields.month + 1, fields.day, cal_year2, &era2, &era_year2);
+    ti_calendar_era_and_era_year((CalendarType)s->calendar, fields.year, fields.month + 1, fields.day, cal_year2, &era2, &era_year2);
 
     if (has_dayperiod) {
         int dp_idx = get_en_dayperiod_idx(fields.hour);
@@ -1688,8 +1688,8 @@ static JSValue dtf_format_date(JSContext *ctx, JSDateTimeFormatData *s, double m
         int lday2 = cal_day2;
         int is_leap_month2 = 0;
         if (s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) {
-            relatedYear2 = ti_chinese_related_year(s->calendar, fields.year, fields.month + 1, fields.day);
-            ti_calendar_month_to_month_code(s->calendar, cal_year2, cal_month2, &lmonth2, &is_leap_month2);
+            relatedYear2 = ti_chinese_related_year((CalendarType)s->calendar, fields.year, fields.month + 1, fields.day);
+            ti_calendar_month_to_month_code((CalendarType)s->calendar, cal_year2, cal_month2, &lmonth2, &is_leap_month2);
             lday2 = cal_day2;
         }
 
@@ -2167,7 +2167,7 @@ static JSValue dtf_format_date(JSContext *ctx, JSDateTimeFormatData *s, double m
 
 static void js_datetimeformat_finalizer(JSRuntime *rt, JSValue val)
 {
-    JSDateTimeFormatData *s = JS_GetOpaque(val, js_datetimeformat_class_id);
+    JSDateTimeFormatData *s = (JSDateTimeFormatData*)JS_GetOpaque(val, js_datetimeformat_class_id);
     if (s) {
         js_free_rt(rt, s->locale);
         js_free_rt(rt, s->locale_canonical);
@@ -2191,7 +2191,7 @@ static JSValue js_datetimeformat_unwrap(JSContext *ctx, JSValueConst this_val)
     if (!JS_IsObject(this_val))
         return JS_ThrowTypeError(ctx, "DateTimeFormat object expected");
 
-    s = JS_GetOpaque(this_val, js_datetimeformat_class_id);
+    s = (JSDateTimeFormatData*)JS_GetOpaque(this_val, js_datetimeformat_class_id);
     if (s)
         return JS_DupValue(ctx, this_val);
 
@@ -2238,7 +2238,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
         new_target = func_obj;
     }
 
-    s = js_mallocz(ctx, sizeof(*s));
+    s = (JSDateTimeFormatData*)js_mallocz(ctx, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
 
@@ -2865,7 +2865,7 @@ static int datetimeformat_validate_date(JSContext *ctx, JSValueConst arg, double
 
     /* Handle Temporal objects */
     if (JS_IsObject(arg)) {
-        JSInstantData *instant = JS_GetOpaque(arg, js_instant_class_id);
+        JSInstantData *instant = (JSInstantData*)JS_GetOpaque(arg, js_instant_class_id);
         if (instant) {
             *pd = timespec_to_ms(&instant->ts);
             if (is_plain)
@@ -2873,13 +2873,13 @@ static int datetimeformat_validate_date(JSContext *ctx, JSValueConst arg, double
             goto do_clip;
         }
 
-        JSZonedDateTimeData *zdt = JS_GetOpaque(arg, js_zoneddatetime_class_id);
+        JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(arg, js_zoneddatetime_class_id);
         if (zdt) {
             *pd = timespec_to_ms(&zdt->ts);
             goto do_clip;
         }
 
-        JSPlainDateTimeData *pdt = JS_GetOpaque(arg, js_plaindatetime_class_id);
+        JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(arg, js_plaindatetime_class_id);
         if (pdt) {
             *pd = dtf_iso_to_epoch_ms(pdt->year, pdt->month, pdt->day,
                                        pdt->hour, pdt->minute, pdt->second, pdt->millisecond);
@@ -2888,7 +2888,7 @@ static int datetimeformat_validate_date(JSContext *ctx, JSValueConst arg, double
             return 0;
         }
 
-        JSPlainDateData *pdate = JS_GetOpaque(arg, js_plaindate_class_id);
+        JSPlainDateData *pdate = (JSPlainDateData*)JS_GetOpaque(arg, js_plaindate_class_id);
         if (pdate) {
             *pd = dtf_iso_to_epoch_ms(pdate->year, pdate->month, pdate->day, 12, 0, 0, 0);
             if (is_plain)
@@ -2896,7 +2896,7 @@ static int datetimeformat_validate_date(JSContext *ctx, JSValueConst arg, double
             return 0;
         }
 
-        JSPlainTimeData *pt = JS_GetOpaque(arg, js_plaintime_class_id);
+        JSPlainTimeData *pt = (JSPlainTimeData*)JS_GetOpaque(arg, js_plaintime_class_id);
         if (pt) {
             *pd = dtf_iso_to_epoch_ms(1970, 1, 1, pt->hour, pt->minute, pt->second, pt->millisecond);
             if (is_plain)
@@ -2904,7 +2904,7 @@ static int datetimeformat_validate_date(JSContext *ctx, JSValueConst arg, double
             return 0;
         }
 
-        JSPlainYearMonthData *pym = JS_GetOpaque(arg, js_plainyearmonth_class_id);
+        JSPlainYearMonthData *pym = (JSPlainYearMonthData*)JS_GetOpaque(arg, js_plainyearmonth_class_id);
         if (pym) {
             *pd = dtf_iso_to_epoch_ms(pym->iso_year, pym->iso_month, pym->iso_day, 12, 0, 0, 0);
             if (is_plain)
@@ -2912,7 +2912,7 @@ static int datetimeformat_validate_date(JSContext *ctx, JSValueConst arg, double
             return 0;
         }
 
-        JSPlainMonthDayData *pmd = JS_GetOpaque(arg, js_plainmonthday_class_id);
+        JSPlainMonthDayData *pmd = (JSPlainMonthDayData*)JS_GetOpaque(arg, js_plainmonthday_class_id);
         if (pmd) {
             *pd = dtf_iso_to_epoch_ms(pmd->iso_year, pmd->iso_month, pmd->iso_day, 12, 0, 0, 0);
             if (is_plain)
@@ -2940,7 +2940,7 @@ static JSValue js_datetimeformat_bound_format(JSContext *ctx, JSValueConst this_
                                                int argc, JSValueConst *argv,
                                                int magic, JSValue *func_data)
 {
-    JSDateTimeFormatData *s = JS_GetOpaque(func_data[0], js_datetimeformat_class_id);
+    JSDateTimeFormatData *s = (JSDateTimeFormatData*)JS_GetOpaque(func_data[0], js_datetimeformat_class_id);
     double d;
     int is_plain = 0;
 
@@ -2980,7 +2980,7 @@ static JSValue js_datetimeformat_get_format(JSContext *ctx, JSValueConst this_va
     JSValue unwrapped = js_datetimeformat_unwrap(ctx, this_val);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    JSDateTimeFormatData *s = JS_GetOpaque2(ctx, unwrapped, js_datetimeformat_class_id);
+    JSDateTimeFormatData *s = (JSDateTimeFormatData*)JS_GetOpaque2(ctx, unwrapped, js_datetimeformat_class_id);
     if (!s) {
         JS_FreeValue(ctx, unwrapped);
         return JS_EXCEPTION;
@@ -2999,7 +2999,7 @@ static JSValue js_datetimeformat_formatToParts(JSContext *ctx, JSValueConst this
     JSValue unwrapped = js_datetimeformat_unwrap(ctx, this_val);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    JSDateTimeFormatData *s = JS_GetOpaque2(ctx, unwrapped, js_datetimeformat_class_id);
+    JSDateTimeFormatData *s = (JSDateTimeFormatData*)JS_GetOpaque2(ctx, unwrapped, js_datetimeformat_class_id);
     double d;
     int is_plain = 0;
     if (!s) {
@@ -3101,7 +3101,7 @@ static JSValue js_datetimeformat_formatRange(JSContext *ctx, JSValueConst this_v
     JSValue unwrapped = js_datetimeformat_unwrap(ctx, this_val);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    JSDateTimeFormatData *s = JS_GetOpaque2(ctx, unwrapped, js_datetimeformat_class_id);
+    JSDateTimeFormatData *s = (JSDateTimeFormatData*)JS_GetOpaque2(ctx, unwrapped, js_datetimeformat_class_id);
     JSDateTimeFormatData *s_use = s;
     JSDateTimeFormatData s_copy;
     JSValue start, end, ret;
@@ -3386,7 +3386,7 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
     JSValue unwrapped = js_datetimeformat_unwrap(ctx, this_val);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    JSDateTimeFormatData *s = JS_GetOpaque2(ctx, unwrapped, js_datetimeformat_class_id);
+    JSDateTimeFormatData *s = (JSDateTimeFormatData*)JS_GetOpaque2(ctx, unwrapped, js_datetimeformat_class_id);
     JSDateTimeFormatData *s_use = s;
     JSDateTimeFormatData s_copy;
     JSValue start_arr, end_arr, ret = JS_UNDEFINED;
@@ -3801,7 +3801,7 @@ static JSValue js_datetimeformat_resolvedOptions(JSContext *ctx, JSValueConst th
     JSValue unwrapped = js_datetimeformat_unwrap(ctx, this_val);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    JSDateTimeFormatData *s = JS_GetOpaque2(ctx, unwrapped, js_datetimeformat_class_id);
+    JSDateTimeFormatData *s = (JSDateTimeFormatData*)JS_GetOpaque2(ctx, unwrapped, js_datetimeformat_class_id);
     if (!s) {
         JS_FreeValue(ctx, unwrapped);
         return JS_EXCEPTION;
@@ -3817,7 +3817,7 @@ static JSValue js_datetimeformat_resolvedOptions(JSContext *ctx, JSValueConst th
     JS_DefinePropertyValueStr(ctx, obj, "locale",
                                JS_NewString(ctx, s->locale), JS_PROP_C_W_E);
     JS_DefinePropertyValueStr(ctx, obj, "calendar",
-                               JS_NewString(ctx, ti_calendar_enum_to_string(s->calendar)), JS_PROP_C_W_E);
+                               JS_NewString(ctx, ti_calendar_enum_to_string((CalendarType)s->calendar)), JS_PROP_C_W_E);
     JS_DefinePropertyValueStr(ctx, obj, "numberingSystem",
                                JS_NewString(ctx, js_intl_numbering_system_to_string(s->numberingSystem)), JS_PROP_C_W_E);
     JS_DefinePropertyValueStr(ctx, obj, "timeZone",

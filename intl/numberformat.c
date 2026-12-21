@@ -163,7 +163,7 @@ static int intl_mv_parse(JSContext *ctx, IntlMV *mv, const char *str)
         return 0;
     }
 
-    buf = js_malloc(ctx, (size_t)buf_len + 1);
+    buf = (char*)js_malloc(ctx, (size_t)buf_len + 1);
     if (!buf) return -1;
     memcpy(buf, int_start, (size_t)int_len);
     if (frac_count > 0)
@@ -508,7 +508,7 @@ static int intl_mv_round_fraction(JSContext *ctx, IntlMV *mv, int maxFD, int min
     if (scale >= 0) {
         k = 0;
         scaled_len = mv->num_digits + scale;
-        scaled_digits = js_malloc(ctx, (size_t)scaled_len + 1);
+        scaled_digits = (char*)js_malloc(ctx, (size_t)scaled_len + 1);
         if (!scaled_digits) return -1;
         memcpy(scaled_digits, mv->digits, (size_t)mv->num_digits);
         for (i = 0; i < scale; i++)
@@ -628,12 +628,12 @@ static int intl_mv_round_fraction(JSContext *ctx, IntlMV *mv, int maxFD, int min
                     char *new_digits;
                     int j2;
                     if (prefix_len == 0) {
-                        new_digits = js_malloc(ctx, 2);
+                        new_digits = (char*)js_malloc(ctx, 2);
                         if (!new_digits) { js_free(ctx, scaled_digits); return -1; }
                         new_digits[0] = '1';
                         new_digits[1] = '\0';
                     } else {
-                        new_digits = js_malloc(ctx, (size_t)prefix_len + 1);
+                        new_digits = (char*)js_malloc(ctx, (size_t)prefix_len + 1);
                         if (!new_digits) { js_free(ctx, scaled_digits); return -1; }
                         memcpy(new_digits, scaled_digits, (size_t)prefix_len);
                         new_digits[prefix_len] = '\0';
@@ -647,7 +647,7 @@ static int intl_mv_round_fraction(JSContext *ctx, IntlMV *mv, int maxFD, int min
                         }
                         if (j2 < 0) {
                             js_free(ctx, new_digits);
-                            new_digits = js_malloc(ctx, (size_t)prefix_len + 2);
+                            new_digits = (char*)js_malloc(ctx, (size_t)prefix_len + 2);
                             if (!new_digits) { js_free(ctx, scaled_digits); return -1; }
                             new_digits[0] = '1';
                             for (j2 = 0; j2 < prefix_len; j2++)
@@ -665,7 +665,7 @@ static int intl_mv_round_fraction(JSContext *ctx, IntlMV *mv, int maxFD, int min
                     if (prefix_len == 0) {
                         new_digits = js_strdup(ctx, "0");
                     } else {
-                        new_digits = js_malloc(ctx, (size_t)prefix_len + 1);
+                        new_digits = (char*)js_malloc(ctx, (size_t)prefix_len + 1);
                         if (!new_digits) { js_free(ctx, scaled_digits); return -1; }
                         memcpy(new_digits, scaled_digits, (size_t)prefix_len);
                         new_digits[prefix_len] = '\0';
@@ -751,7 +751,7 @@ static int intl_mv_round_fraction(JSContext *ctx, IntlMV *mv, int maxFD, int min
         if (intl_mv_add_small_inplace(scaled_digits, scaled_len, add_val) < 0) {
             js_free(ctx, scaled_digits);
             scaled_len++;
-            scaled_digits = js_malloc(ctx, (size_t)scaled_len + 1);
+            scaled_digits = (char*)js_malloc(ctx, (size_t)scaled_len + 1);
             if (!scaled_digits) return -1;
             scaled_digits[0] = '1';
             for (i = 1; i < scaled_len; i++)
@@ -801,7 +801,7 @@ static int intl_mv_round_fraction(JSContext *ctx, IntlMV *mv, int maxFD, int min
         if (current_frac < minFD) {
             int pad = (int)(minFD - current_frac);
             int new_len = mv->num_digits + pad;
-            char *new_d = js_malloc(ctx, (size_t)new_len + 1);
+            char *new_d = (char*)js_malloc(ctx, (size_t)new_len + 1);
             if (!new_d) return -1;
             memcpy(new_d, mv->digits, (size_t)mv->num_digits);
             for (i = 0; i < pad; i++)
@@ -837,7 +837,7 @@ static int intl_mv_round_significant(JSContext *ctx, IntlMV *mv, int maxSD, int 
         if (minSD > 1) {
             int pad = (int)(minSD - 1);
             int new_len = 1 + pad;
-            char *new_d = js_malloc(ctx, (size_t)new_len + 1);
+            char *new_d = (char*)js_malloc(ctx, (size_t)new_len + 1);
             if (!new_d) return -1;
             new_d[0] = '0';
             for (i = 0; i < pad; i++)
@@ -859,7 +859,7 @@ static int intl_mv_round_significant(JSContext *ctx, IntlMV *mv, int maxSD, int 
         if (mv->num_digits < minSD) {
             int pad = (int)(minSD - mv->num_digits);
             int new_len = mv->num_digits + pad;
-            char *new_d = js_malloc(ctx, (size_t)new_len + 1);
+            char *new_d = (char*)js_malloc(ctx, (size_t)new_len + 1);
             if (!new_d) return -1;
             memcpy(new_d, mv->digits, (size_t)mv->num_digits);
             for (i = 0; i < pad; i++)
@@ -976,12 +976,12 @@ static int intl_mv_round_significant(JSContext *ctx, IntlMV *mv, int maxSD, int 
                     char *new_digits;
                     int j2;
                     if (prefix_len == 0) {
-                        new_digits = js_malloc(ctx, 2);
+                        new_digits = (char*)js_malloc(ctx, 2);
                         if (!new_digits) { js_free(ctx, scaled_digits); return -1; }
                         new_digits[0] = '1';
                         new_digits[1] = '\0';
                     } else {
-                        new_digits = js_malloc(ctx, (size_t)prefix_len + 1);
+                        new_digits = (char*)js_malloc(ctx, (size_t)prefix_len + 1);
                         if (!new_digits) { js_free(ctx, scaled_digits); return -1; }
                         memcpy(new_digits, scaled_digits, (size_t)prefix_len);
                         new_digits[prefix_len] = '\0';
@@ -995,7 +995,7 @@ static int intl_mv_round_significant(JSContext *ctx, IntlMV *mv, int maxSD, int 
                         }
                         if (j2 < 0) {
                             js_free(ctx, new_digits);
-                            new_digits = js_malloc(ctx, (size_t)prefix_len + 2);
+                            new_digits = (char*)js_malloc(ctx, (size_t)prefix_len + 2);
                             if (!new_digits) { js_free(ctx, scaled_digits); return -1; }
                             new_digits[0] = '1';
                             for (j2 = 0; j2 < prefix_len; j2++)
@@ -1013,7 +1013,7 @@ static int intl_mv_round_significant(JSContext *ctx, IntlMV *mv, int maxSD, int 
                     if (prefix_len == 0) {
                         new_digits = js_strdup(ctx, "0");
                     } else {
-                        new_digits = js_malloc(ctx, (size_t)prefix_len + 1);
+                        new_digits = (char*)js_malloc(ctx, (size_t)prefix_len + 1);
                         if (!new_digits) { js_free(ctx, scaled_digits); return -1; }
                         memcpy(new_digits, scaled_digits, (size_t)prefix_len);
                         new_digits[prefix_len] = '\0';
@@ -1100,7 +1100,7 @@ static int intl_mv_round_significant(JSContext *ctx, IntlMV *mv, int maxSD, int 
         if (intl_mv_add_small_inplace(scaled_digits, scaled_len, add_val) < 0) {
             js_free(ctx, scaled_digits);
             scaled_len++;
-            scaled_digits = js_malloc(ctx, (size_t)scaled_len + 1);
+            scaled_digits = (char*)js_malloc(ctx, (size_t)scaled_len + 1);
             if (!scaled_digits) return -1;
             scaled_digits[0] = '1';
             for (i = 1; i < scaled_len; i++)
@@ -1156,7 +1156,7 @@ finalize:
     if (mv->num_digits < minSD) {
         int pad = (int)(minSD - mv->num_digits);
         int new_len = mv->num_digits + pad;
-        char *new_d = js_malloc(ctx, (size_t)new_len + 1);
+        char *new_d = (char*)js_malloc(ctx, (size_t)new_len + 1);
         if (!new_d) return -1;
         memcpy(new_d, mv->digits, (size_t)mv->num_digits);
         for (i = 0; i < pad; i++)
@@ -1203,7 +1203,7 @@ typedef struct JSNumberFormatData {
 
 static void js_numberformat_finalizer(JSRuntime *rt, JSValue val)
 {
-    JSNumberFormatData *s = JS_GetOpaque(val, js_numberformat_class_id);
+    JSNumberFormatData *s = (JSNumberFormatData*)JS_GetOpaque(val, js_numberformat_class_id);
     if (s) {
         js_free_rt(rt, s->locale);
         js_free_rt(rt, s->locale_canonical);
@@ -1228,7 +1228,7 @@ static JSValue js_numberformat_unwrap(JSContext *ctx, JSValueConst this_val)
     if (!JS_IsObject(this_val))
         return JS_ThrowTypeError(ctx, "NumberFormat object expected");
 
-    s = JS_GetOpaque(this_val, js_numberformat_class_id);
+    s = (JSNumberFormatData*)JS_GetOpaque(this_val, js_numberformat_class_id);
     if (s)
         return JS_DupValue(ctx, this_val);
 
@@ -1277,7 +1277,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
         new_target = func_obj;
     }
 
-    s = js_mallocz(ctx, sizeof(*s));
+    s = (JSNumberFormatData*)js_mallocz(ctx, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
 
@@ -1930,7 +1930,7 @@ static JSValue nf_finish_with_digits(JSContext *ctx, DynBuf *db, int numberingSy
     }
 
     len = (int)db->size - 1; /* exclude '\0' */
-    new_buf = js_malloc(ctx, (size_t)(len * 4 + 1));
+    new_buf = (char*)js_malloc(ctx, (size_t)(len * 4 + 1));
     if (!new_buf) {
         dbuf_free(db);
         return JS_EXCEPTION;
@@ -2058,7 +2058,7 @@ static void nf_add_grouped_integer_parts(JSContext *ctx, JSValue parts, const ch
     }
 
     if (num_groups == 0) {
-        tmp = js_malloc(ctx, (size_t)len + 1);
+        tmp = (char*)js_malloc(ctx, (size_t)len + 1);
         if (!tmp) return;
         memcpy(tmp, digits, (size_t)len);
         tmp[len] = '\0';
@@ -2070,7 +2070,7 @@ static void nf_add_grouped_integer_parts(JSContext *ctx, JSValue parts, const ch
     first_group = groups[num_groups - 1];
 
     if (min2 && num_groups == 2 && first_group < 2) {
-        tmp = js_malloc(ctx, (size_t)len + 1);
+        tmp = (char*)js_malloc(ctx, (size_t)len + 1);
         if (!tmp) return;
         memcpy(tmp, digits, (size_t)len);
         tmp[len] = '\0';
@@ -2083,7 +2083,7 @@ static void nf_add_grouped_integer_parts(JSContext *ctx, JSValue parts, const ch
     for (gi = num_groups - 1; gi >= 0; gi--) {
         if (gi < num_groups - 1)
             nf_add_part(ctx, parts, "group", group_sep);
-        tmp = js_malloc(ctx, (size_t)(groups[gi] + 1));
+        tmp = (char*)js_malloc(ctx, (size_t)(groups[gi] + 1));
         if (!tmp) continue;
         memcpy(tmp, digits + i, (size_t)groups[gi]);
         tmp[groups[gi]] = '\0';
@@ -2118,7 +2118,7 @@ static JSValue intl_mv_format_standard(JSContext *ctx, IntlMV *mv, JSNumberForma
     if (mv->exponent >= 0) {
         /* Pure integer: digits followed by exponent zeros */
         int_len = mv->num_digits + mv->exponent;
-        int_str = js_malloc(ctx, (size_t)int_len + 1);
+        int_str = (char*)js_malloc(ctx, (size_t)int_len + 1);
         if (!int_str) goto fail;
         memcpy(int_str, mv->digits, (size_t)mv->num_digits);
         for (i = 0; i < mv->exponent; i++)
@@ -2129,12 +2129,12 @@ static JSValue intl_mv_format_standard(JSContext *ctx, IntlMV *mv, JSNumberForma
         int int_part = mv->num_digits + mv->exponent; /* may be <= 0 */
         if (int_part > 0) {
             int_len = int_part;
-            int_str = js_malloc(ctx, (size_t)int_len + 1);
+            int_str = (char*)js_malloc(ctx, (size_t)int_len + 1);
             if (!int_str) goto fail;
             memcpy(int_str, mv->digits, (size_t)int_len);
             int_str[int_len] = '\0';
             frac_len = -mv->exponent;
-            frac_str = js_malloc(ctx, (size_t)frac_len + 1);
+            frac_str = (char*)js_malloc(ctx, (size_t)frac_len + 1);
             if (!frac_str) goto fail;
             memcpy(frac_str, mv->digits + int_part, (size_t)frac_len);
             frac_str[frac_len] = '\0';
@@ -2143,7 +2143,7 @@ static JSValue intl_mv_format_standard(JSContext *ctx, IntlMV *mv, JSNumberForma
             int_str = js_strdup(ctx, "0");
             if (!int_str) goto fail;
             frac_len = mv->num_digits;
-            frac_str = js_malloc(ctx, (size_t)frac_len + 1);
+            frac_str = (char*)js_malloc(ctx, (size_t)frac_len + 1);
             if (!frac_str) goto fail;
             memcpy(frac_str, mv->digits, (size_t)frac_len);
             frac_str[frac_len] = '\0';
@@ -2154,7 +2154,7 @@ static JSValue intl_mv_format_standard(JSContext *ctx, IntlMV *mv, JSNumberForma
             int_str = js_strdup(ctx, "0");
             if (!int_str) goto fail;
             frac_len = -mv->exponent;
-            frac_str = js_malloc(ctx, (size_t)frac_len + 1);
+            frac_str = (char*)js_malloc(ctx, (size_t)frac_len + 1);
             if (!frac_str) goto fail;
             for (i = 0; i < leading_zeros; i++)
                 frac_str[i] = '0';
@@ -2196,7 +2196,7 @@ static JSValue intl_mv_format_standard(JSContext *ctx, IntlMV *mv, JSNumberForma
     /* Pad integer part to minimumIntegerDigits */
     if (int_len < s->minimumIntegerDigits) {
         int pad = (int)(s->minimumIntegerDigits - int_len);
-        char *padded = js_malloc(ctx, (size_t)(s->minimumIntegerDigits + 1));
+        char *padded = (char*)js_malloc(ctx, (size_t)(s->minimumIntegerDigits + 1));
         if (!padded) goto fail;
         memset(padded, '0', (size_t)pad);
         memcpy(padded + pad, int_str, (size_t)int_len);
@@ -2342,7 +2342,7 @@ static JSValue intl_mv_format_standard(JSContext *ctx, IntlMV *mv, JSNumberForma
                     if (!JS_IsUndefined(parts)) {
                         int lit_len = (int)(p - lit_start);
                         if (lit_len > 0) {
-                            char *lit = js_malloc(ctx, (size_t)lit_len + 1);
+                            char *lit = (char*)js_malloc(ctx, (size_t)lit_len + 1);
                             if (lit) {
                                 memcpy(lit, lit_start, (size_t)lit_len);
                                 lit[lit_len] = '\0';
@@ -2424,7 +2424,7 @@ static JSValue intl_mv_format_scientific(JSContext *ctx, IntlMV *mv, JSNumberFor
 
     /* Integer part of mantissa */
     {
-        char *int_buf = js_malloc(ctx, (size_t)digits_before + 1);
+        char *int_buf = (char*)js_malloc(ctx, (size_t)digits_before + 1);
         int n;
         if (!int_buf) goto sci_fail;
         n = min_int(digits_before, mv->num_digits);
@@ -2441,7 +2441,7 @@ static JSValue intl_mv_format_scientific(JSContext *ctx, IntlMV *mv, JSNumberFor
     /* Fraction part */
     if (mv->num_digits > digits_before) {
         int frac_len = (int)(mv->num_digits - digits_before);
-        char *frac_buf = js_malloc(ctx, (size_t)frac_len + 1);
+        char *frac_buf = (char*)js_malloc(ctx, (size_t)frac_len + 1);
         if (!frac_buf) goto sci_fail;
         memcpy(frac_buf, mv->digits + digits_before, (size_t)frac_len);
         frac_buf[frac_len] = '\0';
@@ -2532,7 +2532,7 @@ static JSValue intl_mv_format_compact(JSContext *ctx, IntlMV *mv, JSNumberFormat
     int scale_exp = 0;
     int i;
     JSNumberFormatData s2;
-    IntlMV scaled_mv = {0};
+    IntlMV scaled_mv = {};
     JSValue num_str = JS_UNDEFINED;
     const char *num_cstr = NULL;
     const char *suffix_start = NULL;
@@ -2804,7 +2804,7 @@ static JSValue js_numberformat_format_internal2(JSContext *ctx, JSNumberFormatDa
                                                  JSValue *out_parts)
 {
     const LocaleData *ldata;
-    IntlMV mv = {0};
+    IntlMV mv = {};
     JSValue ret;
     DynBuf db;
     const char *sign_str = "";
@@ -2887,7 +2887,7 @@ static JSValue js_numberformat_format_internal2(JSContext *ctx, JSNumberFormatDa
     } else if (s->roundingPriority == NF_ROUNDINGPRIORITY_MOREPRECISION ||
                s->roundingPriority == NF_ROUNDINGPRIORITY_LESSPRECISION) {
         /* Compute both and pick based on RoundingMagnitude */
-        IntlMV mv_sig = {0}, mv_frac = {0};
+        IntlMV mv_sig = {}, mv_frac = {};
         int rm_sig, rm_frac;
         int fixed_is_more_precise;
         int use_frac;
@@ -3042,7 +3042,7 @@ static JSValue js_numberformat_bound_format(JSContext *ctx, JSValueConst this_va
 {
     (void)this_val;
     (void)magic;
-    JSNumberFormatData *s = JS_GetOpaque2(ctx, func_data[0], js_numberformat_class_id);
+    JSNumberFormatData *s = (JSNumberFormatData*)JS_GetOpaque2(ctx, func_data[0], js_numberformat_class_id);
     if (!s)
         return JS_EXCEPTION;
     return js_numberformat_format_internal(ctx, s, argc, argv);
@@ -3056,7 +3056,7 @@ static JSValue js_numberformat_get_format(JSContext *ctx, JSValueConst this_val)
     JSValue unwrapped = js_numberformat_unwrap(ctx, this_val);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    s = JS_GetOpaque2(ctx, unwrapped, js_numberformat_class_id);
+    s = (JSNumberFormatData*)JS_GetOpaque2(ctx, unwrapped, js_numberformat_class_id);
     if (!s) {
         JS_FreeValue(ctx, unwrapped);
         return JS_EXCEPTION;
@@ -3099,7 +3099,7 @@ static JSValue js_numberformat_formatToParts(JSContext *ctx, JSValueConst this_v
     JSValue unwrapped = js_numberformat_unwrap(ctx, this_val);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    s = JS_GetOpaque2(ctx, unwrapped, js_numberformat_class_id);
+    s = (JSNumberFormatData*)JS_GetOpaque2(ctx, unwrapped, js_numberformat_class_id);
     if (!s) {
         JS_FreeValue(ctx, unwrapped);
         return JS_EXCEPTION;
@@ -3176,7 +3176,7 @@ static JSValue js_numberformat_formatRange(JSContext *ctx, JSValueConst this_val
 
     if (JS_IsException(unwrapped))
         return unwrapped;
-    s = JS_GetOpaque2(ctx, unwrapped, js_numberformat_class_id);
+    s = (JSNumberFormatData*)JS_GetOpaque2(ctx, unwrapped, js_numberformat_class_id);
     if (!s) {
         JS_FreeValue(ctx, unwrapped);
         return JS_EXCEPTION;
@@ -3475,7 +3475,7 @@ static JSValue js_numberformat_formatRangeToParts(JSContext *ctx, JSValueConst t
 
     if (JS_IsException(unwrapped))
         return unwrapped;
-    s = JS_GetOpaque2(ctx, unwrapped, js_numberformat_class_id);
+    s = (JSNumberFormatData*)JS_GetOpaque2(ctx, unwrapped, js_numberformat_class_id);
     if (!s) {
         JS_FreeValue(ctx, unwrapped);
         return JS_EXCEPTION;
@@ -3666,7 +3666,7 @@ static JSValue js_numberformat_resolvedOptions(JSContext *ctx, JSValueConst this
     JSValue unwrapped = js_numberformat_unwrap(ctx, this_val);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    s = JS_GetOpaque2(ctx, unwrapped, js_numberformat_class_id);
+    s = (JSNumberFormatData*)JS_GetOpaque2(ctx, unwrapped, js_numberformat_class_id);
     if (!s) {
         JS_FreeValue(ctx, unwrapped);
         return JS_EXCEPTION;
@@ -3797,7 +3797,7 @@ JSValue js_numberformat_format_number(JSContext *ctx, double d, int argc, JSValu
         return obj;
 
     {
-        JSNumberFormatData *s = JS_GetOpaque(obj, js_numberformat_class_id);
+        JSNumberFormatData *s = (JSNumberFormatData*)JS_GetOpaque(obj, js_numberformat_class_id);
         if (!s) {
             JS_FreeValue(ctx, obj);
             return JS_EXCEPTION;

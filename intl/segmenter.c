@@ -42,7 +42,7 @@ typedef struct {
 
 static void js_segmenter_finalizer(JSRuntime *rt, JSValue val)
 {
-    JSSegmenterData *s = JS_GetOpaque(val, js_segmenter_class_id);
+    JSSegmenterData *s = (JSSegmenterData*)JS_GetOpaque(val, js_segmenter_class_id);
     if (s) {
         js_free_rt(rt, s->locale);
         js_free_rt(rt, s);
@@ -51,7 +51,7 @@ static void js_segmenter_finalizer(JSRuntime *rt, JSValue val)
 
 static void js_segments_finalizer(JSRuntime *rt, JSValue val)
 {
-    JSSegmentsData *s = JS_GetOpaque(val, js_segments_class_id);
+    JSSegmentsData *s = (JSSegmentsData*)JS_GetOpaque(val, js_segments_class_id);
     if (s) {
         JS_FreeValueRT(rt, s->segmenter);
         JS_FreeValueRT(rt, s->string);
@@ -62,7 +62,7 @@ static void js_segments_finalizer(JSRuntime *rt, JSValue val)
 static void js_segments_mark(JSRuntime *rt, JSValueConst val,
                               JS_MarkFunc *mark_func)
 {
-    JSSegmentsData *s = JS_GetOpaque(val, js_segments_class_id);
+    JSSegmentsData *s = (JSSegmentsData*)JS_GetOpaque(val, js_segments_class_id);
     if (s) {
         JS_MarkValue(rt, s->segmenter, mark_func);
         JS_MarkValue(rt, s->string, mark_func);
@@ -71,7 +71,7 @@ static void js_segments_mark(JSRuntime *rt, JSValueConst val,
 
 static void js_segment_iterator_finalizer(JSRuntime *rt, JSValue val)
 {
-    JSSegmentIteratorData *s = JS_GetOpaque(val, js_segment_iterator_class_id);
+    JSSegmentIteratorData *s = (JSSegmentIteratorData*)JS_GetOpaque(val, js_segment_iterator_class_id);
     if (s) {
         JS_FreeValueRT(rt, s->segmenter);
         JS_FreeValueRT(rt, s->string);
@@ -82,7 +82,7 @@ static void js_segment_iterator_finalizer(JSRuntime *rt, JSValue val)
 static void js_segment_iterator_mark(JSRuntime *rt, JSValueConst val,
                                       JS_MarkFunc *mark_func)
 {
-    JSSegmentIteratorData *s = JS_GetOpaque(val, js_segment_iterator_class_id);
+    JSSegmentIteratorData *s = (JSSegmentIteratorData*)JS_GetOpaque(val, js_segment_iterator_class_id);
     if (s) {
         JS_MarkValue(rt, s->segmenter, mark_func);
         JS_MarkValue(rt, s->string, mark_func);
@@ -118,7 +118,7 @@ static JSValue js_segmenter_constructor(JSContext *ctx,
     JSValue obj = JS_UNDEFINED;
     JSValue options = JS_UNDEFINED;
     int granularity_idx;
-    s = js_mallocz(ctx, sizeof(*s));
+    s = (JSSegmenterData*)js_mallocz(ctx, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
 
@@ -305,7 +305,7 @@ static int hangul_combine(int prev_type, int type)
 static JSValue js_segments_containing(JSContext *ctx, JSValueConst this_val,
                                        int argc, JSValueConst *argv)
 {
-    JSSegmentsData *seg = JS_GetOpaque2(ctx, this_val, js_segments_class_id);
+    JSSegmentsData *seg = (JSSegmentsData*)JS_GetOpaque2(ctx, this_val, js_segments_class_id);
     JSSegmenterData *s;
     JSValue str_val;
     int len, pos, start, segment_len, is_word_like;
@@ -313,7 +313,7 @@ static JSValue js_segments_containing(JSContext *ctx, JSValueConst this_val,
     if (!seg)
         return JS_EXCEPTION;
 
-    s = JS_GetOpaque(seg->segmenter, js_segmenter_class_id);
+    s = (JSSegmenterData*)JS_GetOpaque(seg->segmenter, js_segmenter_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -412,7 +412,7 @@ static JSValue js_segments_containing(JSContext *ctx, JSValueConst this_val,
 static JSValue js_segments_iterator(JSContext *ctx, JSValueConst this_val,
                                      int argc, JSValueConst *argv)
 {
-    JSSegmentsData *seg = JS_GetOpaque2(ctx, this_val, js_segments_class_id);
+    JSSegmentsData *seg = (JSSegmentsData*)JS_GetOpaque2(ctx, this_val, js_segments_class_id);
     JSValue obj = JS_UNDEFINED;
     JSValue proto;
     JSSegmentIteratorData *it;
@@ -420,7 +420,7 @@ static JSValue js_segments_iterator(JSContext *ctx, JSValueConst this_val,
     if (!seg)
         return JS_EXCEPTION;
 
-    it = js_mallocz(ctx, sizeof(*it));
+    it = (JSSegmentIteratorData*)js_mallocz(ctx, sizeof(*it));
     if (!it)
         return JS_EXCEPTION;
 
@@ -456,7 +456,7 @@ static JSValue js_segment_iterator_next(JSContext *ctx, JSValueConst this_val,
                                          int argc, JSValueConst *argv,
                                          int *pdone, int magic)
 {
-    JSSegmentIteratorData *it = JS_GetOpaque2(ctx, this_val, js_segment_iterator_class_id);
+    JSSegmentIteratorData *it = (JSSegmentIteratorData*)JS_GetOpaque2(ctx, this_val, js_segment_iterator_class_id);
     JSSegmenterData *s;
     JSValue str_val;
     int len, start, segment_len, is_word_like;
@@ -465,7 +465,7 @@ static JSValue js_segment_iterator_next(JSContext *ctx, JSValueConst this_val,
     if (!it)
         return JS_EXCEPTION;
 
-    s = JS_GetOpaque(it->segmenter, js_segmenter_class_id);
+    s = (JSSegmenterData*)JS_GetOpaque(it->segmenter, js_segmenter_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -544,7 +544,7 @@ static const JSCFunctionListEntry js_segment_iterator_proto_funcs[] = {
 static JSValue js_segmenter_segment(JSContext *ctx, JSValueConst this_val,
                                      int argc, JSValueConst *argv)
 {
-    JSSegmenterData *s = JS_GetOpaque2(ctx, this_val, js_segmenter_class_id);
+    JSSegmenterData *s = (JSSegmenterData*)JS_GetOpaque2(ctx, this_val, js_segmenter_class_id);
     JSValue str_val, obj = JS_UNDEFINED, proto;
     JSSegmentsData *seg;
 
@@ -556,7 +556,7 @@ static JSValue js_segmenter_segment(JSContext *ctx, JSValueConst this_val,
     if (JS_IsException(str_val))
         return JS_EXCEPTION;
 
-    seg = js_mallocz(ctx, sizeof(*seg));
+    seg = (JSSegmentsData*)js_mallocz(ctx, sizeof(*seg));
     if (!seg) {
         JS_FreeValue(ctx, str_val);
         return JS_EXCEPTION;
@@ -584,7 +584,7 @@ static JSValue js_segmenter_resolvedOptions(JSContext *ctx, JSValueConst this_va
                                              int argc, JSValueConst *argv)
 {
     JSValue obj;
-    JSSegmenterData *s = JS_GetOpaque2(ctx, this_val, js_segmenter_class_id);
+    JSSegmenterData *s = (JSSegmenterData*)JS_GetOpaque2(ctx, this_val, js_segmenter_class_id);
     if (!s)
         return JS_EXCEPTION;
 

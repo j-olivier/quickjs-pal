@@ -202,7 +202,7 @@ static JSValue JS_ToNumberHintFree(JSContext *ctx, JSValue val,
 
  redo:
     tag = JS_VALUE_GET_NORM_TAG(val);
-    switch(tag) {
+    switch((int)(tag)) {
     case JS_TAG_BIG_INT:
     case JS_TAG_SHORT_BIG_INT:
         if (flag != TON_FLAG_NUMERIC) {
@@ -787,7 +787,7 @@ static BOOL JS_NumberIsNegativeOrMinusZero(JSContext *ctx, JSValueConst val)
     uint32_t tag;
 
     tag = JS_VALUE_GET_NORM_TAG(val);
-    switch(tag) {
+    switch((int)(tag)) {
     case JS_TAG_INT:
         {
             int v;
@@ -848,7 +848,7 @@ static JSValue JS_ToStringInternal(JSContext *ctx, JSValueConst val, BOOL is_ToP
     char buf[32];
 
     tag = JS_VALUE_GET_NORM_TAG(val);
-    switch(tag) {
+    switch((int)(tag)) {
     case JS_TAG_STRING:
         return JS_DupValue(ctx, val);
     case JS_TAG_STRING_ROPE:

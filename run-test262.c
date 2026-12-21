@@ -297,7 +297,7 @@ void perror_exit(int errcode, const char *s)
 
 char *strdup_len(const char *str, int len)
 {
-    char *p = malloc(len + 1);
+    char *p = (char*)malloc(len + 1);
     memcpy(p, str, len);
     p[len] = '\0';
     return p;
@@ -314,7 +314,7 @@ char *str_append(char **pp, const char *sep, const char *str) {
     if (p) {
         len = strlen(p) + strlen(sep);
     }
-    res = malloc(len + strlen(str) + 1);
+    res = (char*)malloc(len + strlen(str) + 1);
     if (p) {
         strcpy(res, p);
         strcat(res, sep);
@@ -373,7 +373,7 @@ char *compose_path(const char *path, const char *name)
     } else {
         path_len = strlen(path);
         name_len = strlen(name);
-        d = malloc(path_len + 1 + name_len + 1);
+        d = (char*)malloc(path_len + 1 + name_len + 1);
         if (d) {
             q = d;
             memcpy(q, path, path_len);
@@ -464,7 +464,7 @@ void namelist_add(namelist_t *lp, const char *base, const char *name)
         goto fail;
     if (lp->count == lp->size) {
         size_t newsize = lp->size + (lp->size >> 1) + 4;
-        char **a = realloc(lp->array, sizeof(lp->array[0]) * newsize);
+        char **a = (char**)realloc(lp->array, sizeof(lp->array[0]) * newsize);
         if (!a)
             goto fail;
         lp->array = a;
@@ -548,14 +548,14 @@ static void enumerate_tests(const char *path)
 
 static void js_print_value_write(void *opaque, const char *buf, size_t len)
 {
-    FILE *fo = opaque;
+    FILE *fo = (FILE*)opaque;
     fwrite(buf, 1, len, fo);
 }
 
 static JSValue js_print(JSContext *ctx, JSValueConst this_val,
                         int argc, JSValueConst *argv)
 {
-    ThreadLocalStorage *tls = JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
     int i;
     JSValueConst v;
     
@@ -644,7 +644,7 @@ static void add_helpers(JSContext *ctx);
 
 static void *agent_start(void *arg)
 {
-    Test262Agent *agent = arg;
+    Test262Agent *agent = (Test262Agent*)arg;
     ThreadLocalStorage *tls = agent->tls;
     JSRuntime *rt;
     JSContext *ctx;
@@ -730,7 +730,7 @@ static void *agent_start(void *arg)
 static JSValue js_agent_start(JSContext *ctx, JSValue this_val,
                               int argc, JSValue *argv)
 {
-    ThreadLocalStorage *tls = JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
     const char *script;
     Test262Agent *agent;
     pthread_attr_t attr;
@@ -741,7 +741,7 @@ static JSValue js_agent_start(JSContext *ctx, JSValue this_val,
     script = JS_ToCString(ctx, argv[0]);
     if (!script)
         return JS_EXCEPTION;
-    agent = malloc(sizeof(*agent));
+    agent = (Test262Agent*)malloc(sizeof(*agent));
     memset(agent, 0, sizeof(*agent));
     agent->tls = tls;
     agent->broadcast_func = JS_UNDEFINED;
@@ -760,7 +760,7 @@ static JSValue js_agent_start(JSContext *ctx, JSValue this_val,
 
 static void js_agent_free(JSContext *ctx)
 {
-    ThreadLocalStorage *tls = JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
     struct list_head *el, *el1;
     Test262Agent *agent;
     AgentReport *rep;
@@ -797,7 +797,7 @@ static void js_agent_free(JSContext *ctx)
 static JSValue js_agent_leaving(JSContext *ctx, JSValue this_val,
                                 int argc, JSValue *argv)
 {
-    Test262Agent *agent = JS_GetContextOpaque(ctx);
+    Test262Agent *agent = (Test262Agent*)JS_GetContextOpaque(ctx);
     if (!agent)
         return JS_ThrowTypeError(ctx, "must be called inside an agent");
     /* nothing to do */
@@ -819,7 +819,7 @@ static BOOL is_broadcast_pending(ThreadLocalStorage *tls)
 static JSValue js_agent_broadcast(JSContext *ctx, JSValue this_val,
                                   int argc, JSValue *argv)
 {
-    ThreadLocalStorage *tls = JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
     JSValueConst sab = argv[0];
     struct list_head *el;
     Test262Agent *agent;
@@ -861,7 +861,7 @@ static JSValue js_agent_broadcast(JSContext *ctx, JSValue this_val,
 static JSValue js_agent_receiveBroadcast(JSContext *ctx, JSValue this_val,
                                          int argc, JSValue *argv)
 {
-    Test262Agent *agent = JS_GetContextOpaque(ctx);
+    Test262Agent *agent = (Test262Agent*)JS_GetContextOpaque(ctx);
     if (!agent)
         return JS_ThrowTypeError(ctx, "must be called inside an agent");
     if (!JS_IsFunction(ctx, argv[0]))
@@ -920,7 +920,7 @@ static JSValue js_agent_monotonicNow(JSContext *ctx, JSValue this_val,
 static JSValue js_agent_getReport(JSContext *ctx, JSValue this_val,
                                   int argc, JSValue *argv)
 {
-    ThreadLocalStorage *tls = JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
     AgentReport *rep;
     JSValue ret;
 
@@ -945,14 +945,14 @@ static JSValue js_agent_getReport(JSContext *ctx, JSValue this_val,
 static JSValue js_agent_report(JSContext *ctx, JSValue this_val,
                                int argc, JSValue *argv)
 {
-    ThreadLocalStorage *tls = JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
     const char *str;
     AgentReport *rep;
 
     str = JS_ToCString(ctx, argv[0]);
     if (!str)
         return JS_EXCEPTION;
-    rep = malloc(sizeof(*rep));
+    rep = (AgentReport*)malloc(sizeof(*rep));
     rep->str = strdup(str);
     JS_FreeCString(ctx, str);
 
@@ -1099,7 +1099,7 @@ static JSModuleDef *js_module_loader_test(JSContext *ctx,
     
     // interpret import("bar.js") from path/to/foo.js as
     // import("path/to/bar.js") but leave import("./bar.js") untouched
-    filename = opaque;
+    filename = (char*)opaque;
     if (!strchr(module_name, '/')) {
         slash = strrchr(filename, '/');
         if (slash) {
@@ -1149,7 +1149,7 @@ static JSModuleDef *js_module_loader_test(JSContext *ctx,
 
     if (type == JS_IMPORT_TYPE_JS) {
         /* the module is already referenced, so we must free it */
-        m = JS_VALUE_GET_PTR(val);
+        m = (JSModuleDef *)JS_VALUE_GET_PTR(val);
         JS_FreeValue(ctx, val);
     } else {
         m = JS_NewCModule(ctx, module_name, json_module_init_test);
@@ -1514,7 +1514,7 @@ static __attribute__((__format__(__printf__, 1, 2))) void print_error(const char
         len = vsnprintf(buf, sizeof(buf), fmt, ap);
         va_end(ap);
         if (len >= sizeof(buf)) {
-            str = malloc(len + 1);
+            str = (char*)malloc(len + 1);
             va_start(ap, fmt);
             vsnprintf(str, len + 1, fmt, ap);
             va_end(ap);
@@ -1538,7 +1538,7 @@ static int eval_buf(JSContext *ctx, const char *buf, size_t buf_len,
                     const char *error_type, FILE *outfile, int eval_flags,
                     int is_async)
 {
-    ThreadLocalStorage *tls = JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
     JSValue res_val, exception_val;
     int ret, error_line, pos, pos_line;
     BOOL is_error, has_error_line, ret_promise;
@@ -1787,7 +1787,7 @@ char *extract_desc(const char *buf, char style)
                 return NULL;
             }
             len = p - desc_start;
-            desc = malloc(len + 1);
+            desc = (char*)malloc(len + 1);
             memcpy(desc, desc_start, len);
             desc[len] = '\0';
             return desc;
@@ -2369,7 +2369,7 @@ typedef struct {
 
 void *run_test_dir_list(void *opaque)
 {
-    RunTestDirThread *th = opaque;
+    RunTestDirThread *th = (RunTestDirThread*)opaque;
     ThreadLocalStorage tls_s, *tls = &tls_s;
     namelist_t *lp = &test_list;
     int i;
@@ -2400,7 +2400,7 @@ void *run_test_dir_list(void *opaque)
 static char* compose_zip_filename(const char* path)
 {
     size_t len = strlen(path);
-    char* zipfilename = malloc(len + 4 + 1); /* ".zip" + '\0' terminator */
+    char* zipfilename = (char*)malloc(len + 4 + 1); /* ".zip" + '\0' terminator */
     memcpy(zipfilename, path, len);
     memcpy(zipfilename + len, ".zip", 4 + 1);
     return zipfilename;
@@ -2447,7 +2447,7 @@ typedef struct {
 
 static void zip_progress(ZipArchive* zip, void *opaque)
 {
-    ZipProgress *p = opaque;
+    ZipProgress *p = (ZipProgress*)opaque;
     int64_t now = get_clock_ms();
     /* refresh a one-line status at most every 500ms */
     if (now - p->last_report_ms >= 500) {
@@ -2692,7 +2692,7 @@ int main(int argc, char **argv)
         /* not storage efficient but it is simple */
         size_t size;
         size = sizeof(harness_skip_features_count[0]) * strlen(harness_skip_features);
-        harness_skip_features_count = malloc(size);
+        harness_skip_features_count = (int*)malloc(size);
         memset(harness_skip_features_count, 0, size);
     }
     
@@ -2746,7 +2746,7 @@ int main(int argc, char **argv)
             pthread_create(&progress_thread, NULL, show_progress, NULL);
         }
         
-        threads = malloc(sizeof(threads[0]) * nthreads);
+        threads = (RunTestDirThread*)malloc(sizeof(threads[0]) * nthreads);
         for (i = 0; i < nthreads; i++) {
             RunTestDirThread *th = &threads[i];
             pthread_attr_t attr;

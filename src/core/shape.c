@@ -1264,7 +1264,7 @@ void __JS_FreeValueRT(JSRuntime *rt, JSValue v)
     }
 #endif
 
-    switch(tag) {
+    switch((int)(tag)) {
     case JS_TAG_STRING:
         {
             JSString *p = JS_VALUE_GET_STRING(v);

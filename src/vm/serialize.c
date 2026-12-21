@@ -762,7 +762,7 @@ static int JS_WriteObjectRec(BCWriterState *s, JSValueConst obj)
     }
 
     tag = JS_VALUE_GET_NORM_TAG(obj);
-    switch(tag) {
+    switch((int)(tag)) {
     case JS_TAG_NULL:
         bc_put_u8(s, BC_TAG_NULL);
         break;

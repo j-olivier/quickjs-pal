@@ -14,7 +14,7 @@ JSClassID js_instant_class_id;
 
 static void js_instant_finalizer(JSRuntime *rt, JSValue val)
 {
-    JSInstantData *s = JS_GetOpaque(val, js_instant_class_id);
+    JSInstantData *s = (JSInstantData*)JS_GetOpaque(val, js_instant_class_id);
     if (s) {
         js_free_rt(rt, s);
     }
@@ -31,7 +31,7 @@ static JSValue js_create_instant2(JSContext *ctx, JSValueConst new_target, const
     JSValue obj;
     if (!is_valid_epoch_timespec(ts))
         return JS_ThrowRangeError(ctx, "epochNanoseconds out of range");
-    s = js_mallocz(ctx, sizeof(*s));
+    s = (JSInstantData*)js_mallocz(ctx, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
     s->ts = *ts;
@@ -305,7 +305,7 @@ static JSValue ti_to_temporal_instant(JSContext *ctx, JSValueConst item)
     JSValue prim, r;
     
     if (JS_IsObject(item)) {
-        s = JS_GetOpaque(item, js_instant_class_id);
+        s = (JSInstantData*)JS_GetOpaque(item, js_instant_class_id);
         if (s)
             return js_create_instant(ctx, &s->ts);
         /* Fast path for ZonedDateTime */
@@ -428,8 +428,8 @@ static JSValue js_instant_compare(JSContext *ctx, JSValueConst this_val,
         JS_FreeValue(ctx, a);
         return JS_EXCEPTION;
     }
-    s1 = JS_GetOpaque(a, js_instant_class_id);
-    s2 = JS_GetOpaque(b, js_instant_class_id);
+    s1 = (JSInstantData*)JS_GetOpaque(a, js_instant_class_id);
+    s2 = (JSInstantData*)JS_GetOpaque(b, js_instant_class_id);
     if (s1->ts.secs < s2->ts.secs)
         cmp = -1;
     else if (s1->ts.secs > s2->ts.secs)
@@ -457,7 +457,7 @@ static JSValue js_instant_from(JSContext *ctx, JSValueConst this_val,
 /* get epochMilliseconds */
 static JSValue js_instant_get_epochMilliseconds(JSContext *ctx, JSValueConst this_val)
 {
-    JSInstantData *s = JS_GetOpaque2(ctx, this_val, js_instant_class_id);
+    JSInstantData *s = (JSInstantData*)JS_GetOpaque2(ctx, this_val, js_instant_class_id);
     int64_t ms;
     if (!s)
         return JS_EXCEPTION;
@@ -468,7 +468,7 @@ static JSValue js_instant_get_epochMilliseconds(JSContext *ctx, JSValueConst thi
 /* get epochNanoseconds */
 static JSValue js_instant_get_epochNanoseconds(JSContext *ctx, JSValueConst this_val)
 {
-    JSInstantData *s = JS_GetOpaque2(ctx, this_val, js_instant_class_id);
+    JSInstantData *s = (JSInstantData*)JS_GetOpaque2(ctx, this_val, js_instant_class_id);
     if (!s)
         return JS_EXCEPTION;
     return ti_timespec_to_bigint(ctx, &s->ts);
@@ -482,13 +482,13 @@ static JSValue js_instant_equals(JSContext *ctx, JSValueConst this_val,
     (void)argc;
     JSInstantData *s, *other;
     JSValue other_val;
-    s = JS_GetOpaque2(ctx, this_val, js_instant_class_id);
+    s = (JSInstantData*)JS_GetOpaque2(ctx, this_val, js_instant_class_id);
     if (!s)
         return JS_EXCEPTION;
     other_val = ti_to_temporal_instant(ctx, argv[0]);
     if (JS_IsException(other_val))
         return JS_EXCEPTION;
-    other = JS_GetOpaque(other_val, js_instant_class_id);
+    other = (JSInstantData*)JS_GetOpaque(other_val, js_instant_class_id);
     if (!other) {
         JS_FreeValue(ctx, other_val);
         return JS_ThrowTypeError(ctx, "not an Instant");
@@ -955,7 +955,7 @@ static JSValue js_instant_round(JSContext *ctx, JSValueConst this_val,
     js_int128_t total_ns, rounded_ns;
     JSTimeSpec result;
     
-    s = JS_GetOpaque2(ctx, this_val, js_instant_class_id);
+    s = (JSInstantData*)JS_GetOpaque2(ctx, this_val, js_instant_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (JS_IsUndefined(argv[0]))
@@ -1051,7 +1051,7 @@ static JSValue js_instant_toJSON(JSContext *ctx, JSValueConst this_val,
 static JSValue js_instant_toLocaleString(JSContext *ctx, JSValueConst this_val,
                                           int argc, JSValueConst *argv)
 {
-    JSInstantData *s = JS_GetOpaque2(ctx, this_val, js_instant_class_id);
+    JSInstantData *s = (JSInstantData*)JS_GetOpaque2(ctx, this_val, js_instant_class_id);
     if (!s)
         return JS_EXCEPTION;
     return ti_temporal_toLocaleString(ctx, this_val, argc, argv, 0, js_instant_toString);
@@ -1305,7 +1305,7 @@ static JSValue js_instant_toZonedDateTimeISO(JSContext *ctx, JSValueConst this_v
     JSInstantData *s;
     JSValue result;
 
-    s = JS_GetOpaque2(ctx, this_val, js_instant_class_id);
+    s = (JSInstantData*)JS_GetOpaque2(ctx, this_val, js_instant_class_id);
     if (!s)
         return JS_EXCEPTION;
     /* Validate timeZone */
@@ -1349,7 +1349,7 @@ static JSValue js_instant_add_subtract(JSContext *ctx, JSValueConst this_val,
     js_int128_t total_ns;
     JSTimeSpec result;
 
-    s = JS_GetOpaque2(ctx, this_val, js_instant_class_id);
+    s = (JSInstantData*)JS_GetOpaque2(ctx, this_val, js_instant_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (ti_read_instant_duration_ns(ctx, argv[0], &total_ns) < 0)
@@ -1378,14 +1378,14 @@ static JSValue js_instant_difference(JSContext *ctx, JSValueConst this_val,
     int64_t increment = 1;
     js_int128_t total_ns, rounded_ns;
 
-    s = JS_GetOpaque2(ctx, this_val, js_instant_class_id);
+    s = (JSInstantData*)JS_GetOpaque2(ctx, this_val, js_instant_class_id);
     if (!s)
         return JS_EXCEPTION;
     /* Convert other first */
     other_val = ti_to_temporal_instant(ctx, argv[0]);
     if (JS_IsException(other_val))
         return JS_EXCEPTION;
-    other = JS_GetOpaque(other_val, js_instant_class_id);
+    other = (JSInstantData*)JS_GetOpaque(other_val, js_instant_class_id);
     if (!other) {
         JS_FreeValue(ctx, other_val);
         return JS_EXCEPTION;
@@ -1554,7 +1554,7 @@ void ti_epoch_sec_to_date(int64_t epoch_sec, int64_t *year, int *month, int *day
 static JSValue js_instant_toString(JSContext *ctx, JSValueConst this_val,
                                     int argc, JSValueConst *argv)
 {
-    JSInstantData *s = JS_GetOpaque2(ctx, this_val, js_instant_class_id);
+    JSInstantData *s = (JSInstantData*)JS_GetOpaque2(ctx, this_val, js_instant_class_id);
     char buf[64];
     int64_t year;
     int month, day, hour, minute, second;

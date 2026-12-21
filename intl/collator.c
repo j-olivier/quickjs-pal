@@ -48,7 +48,7 @@ typedef struct {
 
 static void js_collator_finalizer(JSRuntime *rt, JSValue val)
 {
-    JSCollatorData *s = JS_GetOpaque(val, js_collator_class_id);
+    JSCollatorData *s = (JSCollatorData*)JS_GetOpaque(val, js_collator_class_id);
     if (s) {
         js_free_rt(rt, s->locale);
         js_free_rt(rt, s->locale_canonical);
@@ -131,7 +131,7 @@ static JSValue js_collator_constructor(JSContext *ctx,
         new_target = func_obj;
     }
 
-    s = js_mallocz(ctx, sizeof(*s));
+    s = (JSCollatorData*)js_mallocz(ctx, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
 
@@ -498,7 +498,7 @@ static uint32_t *transform_string(JSContext *ctx, JSCollatorData *s,
     if (nfd_len < 0) return NULL;
 
     result_cap = nfd_len * 4 + 4;
-    result = js_malloc(ctx, sizeof(uint32_t) * (size_t)result_cap);
+    result = (uint32_t*)js_malloc(ctx, sizeof(uint32_t) * (size_t)result_cap);
     if (!result) {
         js_free(ctx, nfd);
         return NULL;
@@ -570,7 +570,7 @@ static uint32_t *transform_string(JSContext *ctx, JSCollatorData *s,
             if (turkish && flen == 1 && folded[0] == 0x0131) {
                 if (result_len + 2 > result_cap) {
                     int new_cap = result_cap * 2;
-                    uint32_t *new_result = js_realloc(ctx, result, sizeof(uint32_t) * (size_t)new_cap);
+                    uint32_t *new_result = (uint32_t*)js_realloc(ctx, result, sizeof(uint32_t) * (size_t)new_cap);
                     if (!new_result) {
                         js_free(ctx, nfd);
                         js_free(ctx, result);
@@ -585,7 +585,7 @@ static uint32_t *transform_string(JSContext *ctx, JSCollatorData *s,
             }
             if (result_len + flen > result_cap) {
                 int new_cap = result_cap * 2;
-                uint32_t *new_result = js_realloc(ctx, result, sizeof(uint32_t) * (size_t)new_cap);
+                uint32_t *new_result = (uint32_t*)js_realloc(ctx, result, sizeof(uint32_t) * (size_t)new_cap);
                 if (!new_result) {
                     js_free(ctx, nfd);
                     js_free(ctx, result);
@@ -600,7 +600,7 @@ static uint32_t *transform_string(JSContext *ctx, JSCollatorData *s,
             /* Preserve case for case and tertiary */
             if (result_len >= result_cap) {
                 int new_cap = result_cap * 2;
-                uint32_t *new_result = js_realloc(ctx, result, sizeof(uint32_t) * (size_t)new_cap);
+                uint32_t *new_result = (uint32_t*)js_realloc(ctx, result, sizeof(uint32_t) * (size_t)new_cap);
                 if (!new_result) {
                     js_free(ctx, nfd);
                     js_free(ctx, result);
@@ -646,7 +646,7 @@ static int js_string_normalize1(JSContext *ctx, uint32_t **pout_buf,
     buf_len = JS_ToUTF32String(ctx, &buf, val);
     if (buf_len < 0)
         return -1;
-    out_len = unicode_normalize(&out_buf, buf, buf_len, n_type,
+    out_len = unicode_normalize(&out_buf, buf, buf_len, (UnicodeNormalizationEnum)n_type,
                                 JS_GetRuntime(ctx), (DynBufReallocFunc *)js_realloc_rt);
     js_free(ctx, buf);
     if (out_len < 0)
@@ -666,7 +666,7 @@ static JSValue js_collator_bound_compare(JSContext *ctx, JSValueConst this_val,
     int a_key_len = 0, b_key_len = 0;
     uint32_t *a_key2 = NULL, *b_key2 = NULL;
     int a_key2_len = 0, b_key2_len = 0;
-    JSCollatorData *s = JS_GetOpaque2(ctx, func_data[0], js_collator_class_id);
+    JSCollatorData *s = (JSCollatorData*)JS_GetOpaque2(ctx, func_data[0], js_collator_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -749,7 +749,7 @@ static JSValue js_collator_bound_compare(JSContext *ctx, JSValueConst this_val,
 /* getter for Intl.Collator.prototype.compare */
 static JSValue js_collator_get_compare(JSContext *ctx, JSValueConst this_val)
 {
-    JSCollatorData *s = JS_GetOpaque2(ctx, this_val, js_collator_class_id);
+    JSCollatorData *s = (JSCollatorData*)JS_GetOpaque2(ctx, this_val, js_collator_class_id);
     if (!s)
         return JS_EXCEPTION;
 
@@ -762,7 +762,7 @@ static JSValue js_collator_resolvedOptions(JSContext *ctx, JSValueConst this_val
                                             int argc, JSValueConst *argv)
 {
     JSValue obj;
-    JSCollatorData *s = JS_GetOpaque2(ctx, this_val, js_collator_class_id);
+    JSCollatorData *s = (JSCollatorData*)JS_GetOpaque2(ctx, this_val, js_collator_class_id);
     if (!s)
         return JS_EXCEPTION;
 

@@ -27,7 +27,6 @@
 #include <assert.h>
 #include <errno.h>
 #include <stdarg.h>
-#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -424,41 +423,42 @@ int jspal_thread_detach(JSPal *opaque, JSPalThread *thread)
 #endif
 }
 
-/* atomics: plain C11 stdatomic.h wrappers. */
+/* atomics: sequentially consistent wrappers on the GCC/clang builtins (they
+   work from C and C++, unlike _Atomic). */
 
-uint8_t  jspal_atomic_load_8(uint8_t *ptr) { return atomic_load((_Atomic(uint8_t) *)ptr); }
-uint16_t jspal_atomic_load_16(uint16_t *ptr) { return atomic_load((_Atomic(uint16_t) *)ptr); }
-uint32_t jspal_atomic_load_32(uint32_t *ptr) { return atomic_load((_Atomic(uint32_t) *)ptr); }
-uint64_t jspal_atomic_load_64(uint64_t *ptr)  { return atomic_load((_Atomic(uint64_t) *)ptr); }
-void jspal_atomic_store_8(uint8_t *ptr, uint8_t v) { atomic_store((_Atomic(uint8_t) *)ptr, v); }
-void jspal_atomic_store_16(uint16_t *ptr, uint16_t v) { atomic_store((_Atomic(uint16_t) *)ptr, v); }
-void jspal_atomic_store_32(uint32_t *ptr, uint32_t v) { atomic_store((_Atomic(uint32_t) *)ptr, v); }
-void jspal_atomic_store_64(uint64_t *ptr, uint64_t v)  { atomic_store((_Atomic(uint64_t) *)ptr, v); }
-uint8_t  jspal_atomic_exchange_8(uint8_t *ptr, uint8_t v) { return atomic_exchange((_Atomic(uint8_t) *)ptr, v); }
-uint16_t jspal_atomic_exchange_16(uint16_t *ptr, uint16_t v) { return atomic_exchange((_Atomic(uint16_t) *)ptr, v); }
-uint32_t jspal_atomic_exchange_32(uint32_t *ptr, uint32_t v) { return atomic_exchange((_Atomic(uint32_t) *)ptr, v); }
-uint64_t jspal_atomic_exchange_64(uint64_t *ptr, uint64_t v)  { return atomic_exchange((_Atomic(uint64_t) *)ptr, v); }
-JS_BOOL jspal_atomic_compare_exchange_8(uint8_t *ptr, uint8_t *expected, uint8_t desired) { return atomic_compare_exchange_strong((_Atomic(uint8_t) *)ptr, expected, desired); }
-JS_BOOL jspal_atomic_compare_exchange_16(uint16_t *ptr, uint16_t *expected, uint16_t desired) { return atomic_compare_exchange_strong((_Atomic(uint16_t) *)ptr, expected, desired); }
-JS_BOOL jspal_atomic_compare_exchange_32(uint32_t *ptr, uint32_t *expected, uint32_t desired) { return atomic_compare_exchange_strong((_Atomic(uint32_t) *)ptr, expected, desired); }
-JS_BOOL jspal_atomic_compare_exchange_64(uint64_t *ptr, uint64_t *expected, uint64_t desired)  { return atomic_compare_exchange_strong((_Atomic(uint64_t) *)ptr, expected, desired); }
-uint8_t  jspal_atomic_fetch_add_8(uint8_t *ptr, uint8_t v) { return atomic_fetch_add((_Atomic(uint8_t) *)ptr, v); }
-uint16_t jspal_atomic_fetch_add_16(uint16_t *ptr, uint16_t v) { return atomic_fetch_add((_Atomic(uint16_t) *)ptr, v); }
-uint32_t jspal_atomic_fetch_add_32(uint32_t *ptr, uint32_t v) { return atomic_fetch_add((_Atomic(uint32_t) *)ptr, v); }
-uint64_t jspal_atomic_fetch_add_64(uint64_t *ptr, uint64_t v)  { return atomic_fetch_add((_Atomic(uint64_t) *)ptr, v); }
-uint8_t  jspal_atomic_fetch_sub_8(uint8_t *ptr, uint8_t v) { return atomic_fetch_sub((_Atomic(uint8_t) *)ptr, v); }
-uint16_t jspal_atomic_fetch_sub_16(uint16_t *ptr, uint16_t v) { return atomic_fetch_sub((_Atomic(uint16_t) *)ptr, v); }
-uint32_t jspal_atomic_fetch_sub_32(uint32_t *ptr, uint32_t v) { return atomic_fetch_sub((_Atomic(uint32_t) *)ptr, v); }
-uint64_t jspal_atomic_fetch_sub_64(uint64_t *ptr, uint64_t v)  { return atomic_fetch_sub((_Atomic(uint64_t) *)ptr, v); }
-uint8_t  jspal_atomic_fetch_and_8(uint8_t *ptr, uint8_t v) { return atomic_fetch_and((_Atomic(uint8_t) *)ptr, v); }
-uint16_t jspal_atomic_fetch_and_16(uint16_t *ptr, uint16_t v) { return atomic_fetch_and((_Atomic(uint16_t) *)ptr, v); }
-uint32_t jspal_atomic_fetch_and_32(uint32_t *ptr, uint32_t v) { return atomic_fetch_and((_Atomic(uint32_t) *)ptr, v); }
-uint64_t jspal_atomic_fetch_and_64(uint64_t *ptr, uint64_t v)  { return atomic_fetch_and((_Atomic(uint64_t) *)ptr, v); }
-uint8_t  jspal_atomic_fetch_or_8(uint8_t *ptr, uint8_t v) { return atomic_fetch_or((_Atomic(uint8_t) *)ptr, v); }
-uint16_t jspal_atomic_fetch_or_16(uint16_t *ptr, uint16_t v) { return atomic_fetch_or((_Atomic(uint16_t) *)ptr, v); }
-uint32_t jspal_atomic_fetch_or_32(uint32_t *ptr, uint32_t v) { return atomic_fetch_or((_Atomic(uint32_t) *)ptr, v); }
-uint64_t jspal_atomic_fetch_or_64(uint64_t *ptr, uint64_t v)  { return atomic_fetch_or((_Atomic(uint64_t) *)ptr, v); }
-uint8_t  jspal_atomic_fetch_xor_8(uint8_t *ptr, uint8_t v) { return atomic_fetch_xor((_Atomic(uint8_t) *)ptr, v); }
-uint16_t jspal_atomic_fetch_xor_16(uint16_t *ptr, uint16_t v) { return atomic_fetch_xor((_Atomic(uint16_t) *)ptr, v); }
-uint32_t jspal_atomic_fetch_xor_32(uint32_t *ptr, uint32_t v) { return atomic_fetch_xor((_Atomic(uint32_t) *)ptr, v); }
-uint64_t jspal_atomic_fetch_xor_64(uint64_t *ptr, uint64_t v) { return atomic_fetch_xor((_Atomic(uint64_t) *)ptr, v); }
+uint8_t  jspal_atomic_load_8(uint8_t *ptr) { return __atomic_load_n(ptr, __ATOMIC_SEQ_CST); }
+uint16_t jspal_atomic_load_16(uint16_t *ptr) { return __atomic_load_n(ptr, __ATOMIC_SEQ_CST); }
+uint32_t jspal_atomic_load_32(uint32_t *ptr) { return __atomic_load_n(ptr, __ATOMIC_SEQ_CST); }
+uint64_t jspal_atomic_load_64(uint64_t *ptr)  { return __atomic_load_n(ptr, __ATOMIC_SEQ_CST); }
+void jspal_atomic_store_8(uint8_t *ptr, uint8_t v) { __atomic_store_n(ptr, v, __ATOMIC_SEQ_CST); }
+void jspal_atomic_store_16(uint16_t *ptr, uint16_t v) { __atomic_store_n(ptr, v, __ATOMIC_SEQ_CST); }
+void jspal_atomic_store_32(uint32_t *ptr, uint32_t v) { __atomic_store_n(ptr, v, __ATOMIC_SEQ_CST); }
+void jspal_atomic_store_64(uint64_t *ptr, uint64_t v)  { __atomic_store_n(ptr, v, __ATOMIC_SEQ_CST); }
+uint8_t  jspal_atomic_exchange_8(uint8_t *ptr, uint8_t v) { return __atomic_exchange_n(ptr, v, __ATOMIC_SEQ_CST); }
+uint16_t jspal_atomic_exchange_16(uint16_t *ptr, uint16_t v) { return __atomic_exchange_n(ptr, v, __ATOMIC_SEQ_CST); }
+uint32_t jspal_atomic_exchange_32(uint32_t *ptr, uint32_t v) { return __atomic_exchange_n(ptr, v, __ATOMIC_SEQ_CST); }
+uint64_t jspal_atomic_exchange_64(uint64_t *ptr, uint64_t v)  { return __atomic_exchange_n(ptr, v, __ATOMIC_SEQ_CST); }
+JS_BOOL jspal_atomic_compare_exchange_8(uint8_t *ptr, uint8_t *expected, uint8_t desired) { return __atomic_compare_exchange_n(ptr, expected, desired, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }
+JS_BOOL jspal_atomic_compare_exchange_16(uint16_t *ptr, uint16_t *expected, uint16_t desired) { return __atomic_compare_exchange_n(ptr, expected, desired, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }
+JS_BOOL jspal_atomic_compare_exchange_32(uint32_t *ptr, uint32_t *expected, uint32_t desired) { return __atomic_compare_exchange_n(ptr, expected, desired, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }
+JS_BOOL jspal_atomic_compare_exchange_64(uint64_t *ptr, uint64_t *expected, uint64_t desired)  { return __atomic_compare_exchange_n(ptr, expected, desired, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }
+uint8_t  jspal_atomic_fetch_add_8(uint8_t *ptr, uint8_t v) { return __atomic_fetch_add(ptr, v, __ATOMIC_SEQ_CST); }
+uint16_t jspal_atomic_fetch_add_16(uint16_t *ptr, uint16_t v) { return __atomic_fetch_add(ptr, v, __ATOMIC_SEQ_CST); }
+uint32_t jspal_atomic_fetch_add_32(uint32_t *ptr, uint32_t v) { return __atomic_fetch_add(ptr, v, __ATOMIC_SEQ_CST); }
+uint64_t jspal_atomic_fetch_add_64(uint64_t *ptr, uint64_t v)  { return __atomic_fetch_add(ptr, v, __ATOMIC_SEQ_CST); }
+uint8_t  jspal_atomic_fetch_sub_8(uint8_t *ptr, uint8_t v) { return __atomic_fetch_sub(ptr, v, __ATOMIC_SEQ_CST); }
+uint16_t jspal_atomic_fetch_sub_16(uint16_t *ptr, uint16_t v) { return __atomic_fetch_sub(ptr, v, __ATOMIC_SEQ_CST); }
+uint32_t jspal_atomic_fetch_sub_32(uint32_t *ptr, uint32_t v) { return __atomic_fetch_sub(ptr, v, __ATOMIC_SEQ_CST); }
+uint64_t jspal_atomic_fetch_sub_64(uint64_t *ptr, uint64_t v)  { return __atomic_fetch_sub(ptr, v, __ATOMIC_SEQ_CST); }
+uint8_t  jspal_atomic_fetch_and_8(uint8_t *ptr, uint8_t v) { return __atomic_fetch_and(ptr, v, __ATOMIC_SEQ_CST); }
+uint16_t jspal_atomic_fetch_and_16(uint16_t *ptr, uint16_t v) { return __atomic_fetch_and(ptr, v, __ATOMIC_SEQ_CST); }
+uint32_t jspal_atomic_fetch_and_32(uint32_t *ptr, uint32_t v) { return __atomic_fetch_and(ptr, v, __ATOMIC_SEQ_CST); }
+uint64_t jspal_atomic_fetch_and_64(uint64_t *ptr, uint64_t v)  { return __atomic_fetch_and(ptr, v, __ATOMIC_SEQ_CST); }
+uint8_t  jspal_atomic_fetch_or_8(uint8_t *ptr, uint8_t v) { return __atomic_fetch_or(ptr, v, __ATOMIC_SEQ_CST); }
+uint16_t jspal_atomic_fetch_or_16(uint16_t *ptr, uint16_t v) { return __atomic_fetch_or(ptr, v, __ATOMIC_SEQ_CST); }
+uint32_t jspal_atomic_fetch_or_32(uint32_t *ptr, uint32_t v) { return __atomic_fetch_or(ptr, v, __ATOMIC_SEQ_CST); }
+uint64_t jspal_atomic_fetch_or_64(uint64_t *ptr, uint64_t v)  { return __atomic_fetch_or(ptr, v, __ATOMIC_SEQ_CST); }
+uint8_t  jspal_atomic_fetch_xor_8(uint8_t *ptr, uint8_t v) { return __atomic_fetch_xor(ptr, v, __ATOMIC_SEQ_CST); }
+uint16_t jspal_atomic_fetch_xor_16(uint16_t *ptr, uint16_t v) { return __atomic_fetch_xor(ptr, v, __ATOMIC_SEQ_CST); }
+uint32_t jspal_atomic_fetch_xor_32(uint32_t *ptr, uint32_t v) { return __atomic_fetch_xor(ptr, v, __ATOMIC_SEQ_CST); }
+uint64_t jspal_atomic_fetch_xor_64(uint64_t *ptr, uint64_t v) { return __atomic_fetch_xor(ptr, v, __ATOMIC_SEQ_CST); }

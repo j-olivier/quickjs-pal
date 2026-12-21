@@ -45,8 +45,14 @@
 #include "cutils.h"
 #include "quickjs-libc.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
 extern const uint8_t qjsc_repl[];
 extern const uint32_t qjsc_repl_size;
+#ifdef __cplusplus
+}
+#endif
 
 #ifdef CONFIG_TEMPORAL_INTL
 static int enable_experimental = 0;
@@ -61,7 +67,7 @@ static int eval_buf(JSContext *ctx, const void *buf, int buf_len,
     if ((eval_flags & JS_EVAL_TYPE_MASK) == JS_EVAL_TYPE_MODULE) {
         /* for the modules, we compile then run to be able to set
            import.meta */
-        val = JS_Eval(ctx, buf, buf_len, filename,
+        val = JS_Eval(ctx, (const char*)buf, buf_len, filename,
                       eval_flags | JS_EVAL_FLAG_COMPILE_ONLY);
         if (!JS_IsException(val)) {
             js_module_set_import_meta(ctx, val, TRUE, TRUE);
@@ -69,7 +75,7 @@ static int eval_buf(JSContext *ctx, const void *buf, int buf_len,
         }
         val = js_std_await(ctx, val);
     } else {
-        val = JS_Eval(ctx, buf, buf_len, filename, eval_flags);
+        val = JS_Eval(ctx, (const char*)buf, buf_len, filename, eval_flags);
     }
     if (JS_IsException(val)) {
         js_std_dump_error(ctx);
@@ -179,12 +185,12 @@ __attribute__((format(printf, 2, 3)))
         if (c == '%') {
             /* only handle %p and %zd */
             if (*fmt == 'p') {
-                uint8_t *ptr = va_arg(ap, void *);
+                uint8_t *ptr = (uint8_t *)va_arg(ap, void *);
                 if (ptr == NULL) {
                     printf("NULL");
                 } else {
                     printf("H%+06lld.%zd",
-                           js_trace_malloc_ptr_offset(ptr, s->opaque),
+                           js_trace_malloc_ptr_offset(ptr, (struct trace_malloc_data *)s->opaque),
                            js_trace_malloc_usable_size(s, ptr));
                 }
                 fmt++;
@@ -204,7 +210,7 @@ __attribute__((format(printf, 2, 3)))
 
 static void js_trace_malloc_init(struct trace_malloc_data *s)
 {
-    free(s->base = malloc(8));
+    free(s->base = (uint8_t*)malloc(8));
 }
 
 static void *js_trace_malloc(JSMallocState *s, size_t size)

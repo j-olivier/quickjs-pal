@@ -31,7 +31,7 @@ typedef struct {
 
 static void js_locale_finalizer(JSRuntime *rt, JSValue val)
 {
-    JSLocaleData *s = JS_GetOpaque(val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque(val, js_locale_class_id);
     if (s) {
 # define FREE_FIELD(f) if (s->f) js_free_rt(rt, s->f)
         FREE_FIELD(locale);
@@ -206,8 +206,8 @@ typedef struct {
 
 static int cmp_ukeyword(const void *a, const void *b)
 {
-    const UKeyword *ka = a;
-    const UKeyword *kb = b;
+    const UKeyword *ka = (const UKeyword*)a;
+    const UKeyword *kb = (const UKeyword*)b;
     return strcmp(ka->key, kb->key);
 }
 
@@ -321,7 +321,7 @@ static int locale_parse_u_keywords(JSContext *ctx, const char *u_ext, int u_len,
                         int vlen = i - vstart - (i < u_len ? 1 : 0);
                         if (vlen < 0) vlen = 0;
                         if (vlen > 0 && u_ext[vstart + vlen - 1] == '-') vlen--;
-                        keywords[num_kw].value = js_malloc(ctx, (size_t)vlen + 1);
+                        keywords[num_kw].value = (char*)js_malloc(ctx, (size_t)vlen + 1);
                         if (keywords[num_kw].value) {
                             const char *cval;
                             memcpy(keywords[num_kw].value, u_ext + vstart, (size_t)vlen);
@@ -340,14 +340,14 @@ static int locale_parse_u_keywords(JSContext *ctx, const char *u_ext, int u_len,
             /* attribute */
             int alen = j - i;
             if (!*attributes) {
-                *attributes = js_malloc(ctx, (size_t)alen + 1);
+                *attributes = (char*)js_malloc(ctx, (size_t)alen + 1);
                 if (*attributes) {
                     memcpy(*attributes, u_ext + i, (size_t)alen);
                     (*attributes)[alen] = '\0';
                 }
             } else {
                 int old_len = (int)strlen(*attributes);
-                char *new_attr = js_malloc(ctx, (size_t)old_len + 1 + (size_t)alen + 1);
+                char *new_attr = (char*)js_malloc(ctx, (size_t)old_len + 1 + (size_t)alen + 1);
                 if (new_attr) {
                     memcpy(new_attr, *attributes, (size_t)old_len);
                     new_attr[old_len] = '-';
@@ -411,12 +411,12 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
     /* 1. Extract base name and existing u-extension */
     has_u = locale_find_u_extension(canonical, &u_start, &u_end);
     if (has_u) {
-        baseName = js_malloc(ctx, (size_t)u_start);
+        baseName = (char*)js_malloc(ctx, (size_t)u_start);
         if (baseName) {
             memcpy(baseName, canonical, (size_t)u_start - 1);
             baseName[u_start - 1] = '\0';
         }
-        u_ext_str = js_malloc(ctx, (size_t)(u_end - u_start) + 1);
+        u_ext_str = (char*)js_malloc(ctx, (size_t)(u_end - u_start) + 1);
         if (u_ext_str) {
             memcpy(u_ext_str, canonical + u_start, (size_t)(u_end - u_start));
             u_ext_str[u_end - u_start] = '\0';
@@ -494,7 +494,7 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
             if (num_variants > 1)
                 qsort(&subtags[idx], (size_t)num_variants, sizeof(char *), cmp_str);
             for (j = idx; j < idx + num_variants; j++) vlen += (int)strlen(subtags[j]) + 1;
-            variants = js_malloc(ctx, (size_t)vlen);
+            variants = (char*)js_malloc(ctx, (size_t)vlen);
             if (variants) {
                 variants[0] = '\0';
                 for (j = idx; j < idx + num_variants; j++) {
@@ -613,7 +613,7 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
                 int j, vlen = 0;
                 for (j = 0; j < vn; j++) vlen += (int)strlen(vsubtags[j]) + 1;
                 js_free(ctx, variants);
-                variants = js_malloc(ctx, (size_t)vlen);
+                variants = (char*)js_malloc(ctx, (size_t)vlen);
                 if (variants) {
                     variants[0] = '\0';
                     for (j = 0; j < vn; j++) {
@@ -966,7 +966,7 @@ if (!str) goto fail;
             qsort(attr_subtags, (size_t)attr_n, sizeof(char *), cmp_str);
             for (i = 0; i < attr_n; i++) alen += (int)strlen(attr_subtags[i]) + 1;
             {
-                char *new_attr = js_malloc(ctx, (size_t)alen);
+                char *new_attr = (char*)js_malloc(ctx, (size_t)alen);
                 if (new_attr) {
                     new_attr[0] = '\0';
                     for (i = 0; i < attr_n; i++) {
@@ -1024,7 +1024,7 @@ if (!str) goto fail;
                 int new_u_start = 0, new_u_end = 0;
                 locale_find_u_extension(result, &new_u_start, &new_u_end);
                 if (new_u_start > 0) {
-                    char *new_base = js_malloc(ctx, (size_t)new_u_start);
+                    char *new_base = (char*)js_malloc(ctx, (size_t)new_u_start);
                     if (new_base) {
                         memcpy(new_base, result, (size_t)(new_u_start - 1));
                         new_base[new_u_start - 1] = '\0';
@@ -1078,7 +1078,7 @@ if (!str) goto fail;
                         int j, vlen = 0;
                         qsort(&subtags2[idx], (size_t)(n2 - idx), sizeof(char *), cmp_str);
                         for (j = idx; j < n2; j++) vlen += (int)strlen(subtags2[j]) + 1;
-                        variants = js_malloc(ctx, (size_t)vlen);
+                        variants = (char*)js_malloc(ctx, (size_t)vlen);
                         if (variants) {
                             variants[0] = '\0';
                             for (j = idx; j < n2; j++) {
@@ -1138,7 +1138,7 @@ fail:
 
 JSValue js_locale_get_locale_string(JSContext *ctx, JSValueConst val)
 {
-    JSLocaleData *s = JS_GetOpaque(val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque(val, js_locale_class_id);
     if (s)
         return JS_NewString(ctx, s->locale);
     return JS_UNDEFINED;
@@ -1201,7 +1201,7 @@ static JSValue js_locale_constructor(JSContext *ctx, JSValueConst new_target,
         goto fail;
 
     /* Apply options: UpdateLanguageId + MakeLocaleRecord */
-    s = js_mallocz(ctx, sizeof(*s));
+    s = (JSLocaleData*)js_mallocz(ctx, sizeof(*s));
     if (!s)
         goto fail;
     s->numeric = -1;
@@ -1261,7 +1261,7 @@ fail:
 
 static JSValue js_locale_get_language(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->language)
@@ -1271,7 +1271,7 @@ static JSValue js_locale_get_language(JSContext *ctx, JSValueConst this_val)
 
 static JSValue js_locale_get_script(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->script)
@@ -1281,7 +1281,7 @@ static JSValue js_locale_get_script(JSContext *ctx, JSValueConst this_val)
 
 static JSValue js_locale_get_region(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->region)
@@ -1291,7 +1291,7 @@ static JSValue js_locale_get_region(JSContext *ctx, JSValueConst this_val)
 
 static JSValue js_locale_get_baseName(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->baseName)
@@ -1301,7 +1301,7 @@ static JSValue js_locale_get_baseName(JSContext *ctx, JSValueConst this_val)
 
 static JSValue js_locale_get_variants(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->variants)
@@ -1311,7 +1311,7 @@ static JSValue js_locale_get_variants(JSContext *ctx, JSValueConst this_val)
 
 static JSValue js_locale_get_calendar(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->calendar)
@@ -1321,7 +1321,7 @@ static JSValue js_locale_get_calendar(JSContext *ctx, JSValueConst this_val)
 
 static JSValue js_locale_get_collation(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->collation)
@@ -1331,7 +1331,7 @@ static JSValue js_locale_get_collation(JSContext *ctx, JSValueConst this_val)
 
 static JSValue js_locale_get_hourCycle(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->hourCycle)
@@ -1341,7 +1341,7 @@ static JSValue js_locale_get_hourCycle(JSContext *ctx, JSValueConst this_val)
 
 static JSValue js_locale_get_numberingSystem(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->numberingSystem)
@@ -1351,7 +1351,7 @@ static JSValue js_locale_get_numberingSystem(JSContext *ctx, JSValueConst this_v
 
 static JSValue js_locale_get_caseFirst(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->caseFirst)
@@ -1361,7 +1361,7 @@ static JSValue js_locale_get_caseFirst(JSContext *ctx, JSValueConst this_val)
 
 static JSValue js_locale_get_numeric(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->numeric >= 0)
@@ -1371,7 +1371,7 @@ static JSValue js_locale_get_numeric(JSContext *ctx, JSValueConst this_val)
 
 static JSValue js_locale_get_firstDayOfWeek(JSContext *ctx, JSValueConst this_val)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     if (s->firstDayOfWeek)
@@ -1625,7 +1625,7 @@ static char *locale_maximize_base(JSContext *ctx, const char *base)
 static JSValue js_locale_maximize(JSContext *ctx, JSValueConst this_val,
                                    int argc, JSValueConst *argv)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     const char *locale;
     char base[256], suffix[256];
     char *new_base = NULL;
@@ -1701,7 +1701,7 @@ static char *locale_minimize_base(JSContext *ctx, const char *base)
 static JSValue js_locale_minimize(JSContext *ctx, JSValueConst this_val,
                                    int argc, JSValueConst *argv)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     const char *locale;
     char base[256], suffix[256];
     char *new_base = NULL;
@@ -1907,7 +1907,7 @@ static BOOL calendar_is_available(const char *name)
 {
     int i;
     for (i = 0; i < CAL_COUNT; i++) {
-        const char *c = ti_calendar_enum_to_string(i);
+        const char *c = ti_calendar_enum_to_string((CalendarType)i);
         if (c && !strcmp(c, name))
             return TRUE;
     }
@@ -1932,7 +1932,7 @@ static int weekday_u_value_to_number(const char *s)
 static JSValue js_locale_getCalendars(JSContext *ctx, JSValueConst this_val,
                                       int argc, JSValueConst *argv)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     const char *language, *items[16];
     const IntlPrefData *entry = NULL;
     const char *regions[2];
@@ -2028,7 +2028,7 @@ static JSValue locale_region_time_zones(JSContext *ctx, const char *region)
 static JSValue js_locale_getTimeZones(JSContext *ctx, JSValueConst this_val,
                                       int argc, JSValueConst *argv)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     /* TimeZonesOfLocale returns undefined if the locale has no region subtag */
@@ -2040,7 +2040,7 @@ static JSValue js_locale_getTimeZones(JSContext *ctx, JSValueConst this_val,
 static JSValue js_locale_getTextInfo(JSContext *ctx, JSValueConst this_val,
                                      int argc, JSValueConst *argv)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     const char *script;
     char base[256], suffix[256], max[256];
     LocaleNameParts name;
@@ -2076,7 +2076,7 @@ static JSValue js_locale_getTextInfo(JSContext *ctx, JSValueConst this_val,
 static JSValue js_locale_getCollations(JSContext *ctx, JSValueConst this_val,
                                        int argc, JSValueConst *argv)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     const LocaleData *ld;
     const char *items[8];
     int i, n = 0;
@@ -2114,7 +2114,7 @@ static JSValue js_locale_getCollations(JSContext *ctx, JSValueConst this_val,
 static JSValue js_locale_getHourCycles(JSContext *ctx, JSValueConst this_val,
                                        int argc, JSValueConst *argv)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     const IntlPrefData *entry = NULL;
     const char *language, *regions[2], *items[8];
     char region[16], *override, key[64], list[64];
@@ -2154,7 +2154,7 @@ static JSValue js_locale_getHourCycles(JSContext *ctx, JSValueConst this_val,
 static JSValue js_locale_getNumberingSystems(JSContext *ctx, JSValueConst this_val,
                                              int argc, JSValueConst *argv)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     const char *items[1];
 
     if (!s)
@@ -2173,7 +2173,7 @@ static JSValue js_locale_getNumberingSystems(JSContext *ctx, JSValueConst this_v
 static JSValue js_locale_getWeekInfo(JSContext *ctx, JSValueConst this_val,
                                      int argc, JSValueConst *argv)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     const IntlWeekData *wd = NULL;
     char region[16], *override;
     int firstDay, weekendStart, weekendEnd, days[7], ndays;
@@ -2234,7 +2234,7 @@ static JSValue js_locale_getWeekInfo(JSContext *ctx, JSValueConst this_val,
 static JSValue js_locale_toString(JSContext *ctx, JSValueConst this_val,
                                    int argc, JSValueConst *argv)
 {
-    JSLocaleData *s = JS_GetOpaque2(ctx, this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque2(ctx, this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
     return JS_NewString(ctx, s->locale);

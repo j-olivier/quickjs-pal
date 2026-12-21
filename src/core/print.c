@@ -622,7 +622,7 @@ static void js_print_value(JSPrintValueState *s, JSValueConst val)
     uint32_t tag = JS_VALUE_GET_NORM_TAG(val);
     const char *str;
 
-    switch(tag) {
+    switch((int)(tag)) {
     case JS_TAG_INT:
         js_printf(s, "%d", JS_VALUE_GET_INT(val));
         break;

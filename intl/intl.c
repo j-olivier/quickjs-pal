@@ -103,7 +103,7 @@ char *js_intl_strip_unicode_extensions(JSContext *ctx, const char *locale)
     }
     if (p) {
         size_t len = (size_t)(p - locale);
-        char *res = js_malloc(ctx, len + 1);
+        char *res = (char*)js_malloc(ctx, len + 1);
         if (res) {
             memcpy(res, locale, len);
             res[len] = '\0';
@@ -158,7 +158,7 @@ int js_intl_string_to_numbering_system(const char *str)
     const char **p;
     if (!str)
         return NS_UNKNOWN;
-    p = bsearch(&str, intl_all_numbering_systems,
+    p = (const char**)bsearch(&str, intl_all_numbering_systems,
                 (size_t)intl_all_numbering_systems_count, sizeof(char *),
                 cmp_str);
     if (p)
@@ -243,7 +243,7 @@ char *js_intl_locale_get_unicode_key(JSContext *ctx, const char *locale, const c
                 val_len--;
             if (val_len == 0)
                 return NULL;
-            char *res = js_malloc(ctx, val_len + 1);
+            char *res = (char*)js_malloc(ctx, val_len + 1);
             if (res) {
                 memcpy(res, val, val_len);
                 res[val_len] = '\0';
@@ -737,8 +737,8 @@ typedef struct {
 
 static int ext_block_cmp(const void *a, const void *b)
 {
-    const ExtBlock *ea = a;
-    const ExtBlock *eb = b;
+    const ExtBlock *ea = (const ExtBlock*)a;
+    const ExtBlock *eb = (const ExtBlock*)b;
     return (int)ea->singleton - (int)eb->singleton;
 }
 
@@ -1461,7 +1461,7 @@ static int js_canonicalizeLocaleList_core(JSContext *ctx, JSValueConst locales,
 
         if (arr_count >= arr_size) {
             int new_size = arr_size ? arr_size * 2 : 4;
-            char **new_arr = js_realloc(ctx, arr, (size_t)new_size * sizeof(*arr));
+            char **new_arr = (char**)js_realloc(ctx, arr, (size_t)new_size * sizeof(*arr));
             if (!new_arr) {
                 js_free(ctx, canonical);
                 goto fail;
@@ -1587,7 +1587,7 @@ static JSValue js_intl_supportedValuesOf(JSContext *ctx, JSValueConst this_val,
         int i;
         for (i = 0; i < CAL_COUNT; i++) {
             JS_DefinePropertyValueUint32(ctx, result, (uint32_t)i,
-                                         JS_NewString(ctx, ti_calendar_enum_to_string(i)),
+                                         JS_NewString(ctx, ti_calendar_enum_to_string((CalendarType)i)),
                                          JS_PROP_C_W_E);
         }
     } else if (!strcmp(key, "collation")) {

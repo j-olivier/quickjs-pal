@@ -367,7 +367,7 @@ static int ti_canonicalize_calendar(JSContext *ctx, JSValue val, CalendarType *o
         return -1;
     }
 
-    lower = js_malloc(ctx, len + 1);
+    lower = (char*)js_malloc(ctx, len + 1);
     if (!lower) {
         JS_FreeCString(ctx, str);
         return -2;
@@ -509,7 +509,7 @@ static int ti_parse_temporal_calendar_string(JSContext *ctx, JSValue val, Calend
     }
 
     {
-        char *lower = js_malloc(ctx, cal_len + 1);
+        char *lower = (char*)js_malloc(ctx, cal_len + 1);
         if (!lower) {
             JS_FreeCString(ctx, str);
             return -1;
@@ -1460,7 +1460,7 @@ int ti_get_rounding_mode_option_default(JSContext *ctx, JSValueConst options, TI
         return -1;
 
     if (JS_IsUndefined(val)) {
-        *out = (default_mode < 0) ? ROUND_HALF_EXPAND : default_mode;
+        *out = (default_mode < 0) ? ROUND_HALF_EXPAND : (TIRoundingMode)default_mode;
         JS_FreeValue(ctx, val);
         return 0;
     }
@@ -1652,11 +1652,11 @@ int ti_resolve_calendar_value(JSContext *ctx, JSValue cal_v, CalendarType *out)
             return -1;
         }
     } else if (JS_IsObject(cal_v)) {
-        JSPlainDateData *pd = JS_GetOpaque(cal_v, js_plaindate_class_id);
-        JSPlainDateTimeData *pdt = JS_GetOpaque(cal_v, js_plaindatetime_class_id);
-        JSPlainMonthDayData *pmd = JS_GetOpaque(cal_v, js_plainmonthday_class_id);
-        JSPlainYearMonthData *pym = JS_GetOpaque(cal_v, js_plainyearmonth_class_id);
-        JSZonedDateTimeData *zdt = js_zoneddatetime_class_id ? JS_GetOpaque(cal_v, js_zoneddatetime_class_id) : NULL;
+        JSPlainDateData *pd = (JSPlainDateData*)JS_GetOpaque(cal_v, js_plaindate_class_id);
+        JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(cal_v, js_plaindatetime_class_id);
+        JSPlainMonthDayData *pmd = (JSPlainMonthDayData*)JS_GetOpaque(cal_v, js_plainmonthday_class_id);
+        JSPlainYearMonthData *pym = (JSPlainYearMonthData*)JS_GetOpaque(cal_v, js_plainyearmonth_class_id);
+        JSZonedDateTimeData *zdt = js_zoneddatetime_class_id ? (JSZonedDateTimeData *)JS_GetOpaque(cal_v, js_zoneddatetime_class_id) : NULL;
         if (pd) *out = pd->calendar;
         else if (pdt) *out = pdt->calendar;
         else if (pmd) *out = pmd->calendar;
@@ -2085,7 +2085,7 @@ offset_done:
                 pstrcpy(out->time_zone, sizeof(out->time_zone), tz);
                 JS_FreeCString(ctx, tz);
             } else if (JS_IsObject(v)) {
-                JSZonedDateTimeData *zdt = JS_GetOpaque(v, js_zoneddatetime_class_id);
+                JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(v, js_zoneddatetime_class_id);
                 if (!zdt) {
                     JS_ThrowTypeError(ctx, "timeZone must be a string or object");
                     goto fail;
@@ -3771,7 +3771,7 @@ int ti_validate_constructor_calendar(JSContext *ctx, JSValueConst v, CalendarTyp
         return JS_ThrowRangeError(ctx, "invalid calendar ID"), -1;
     }
 
-    lower = js_malloc(ctx, len + 1);
+    lower = (char*)js_malloc(ctx, len + 1);
     if (!lower) {
         JS_FreeCString(ctx, cal);
         return -1;

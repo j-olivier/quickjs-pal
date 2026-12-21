@@ -24,7 +24,7 @@ static JSValue JS_ToBigIntCtorFree(JSContext *ctx, JSValue val)
 
  redo:
     tag = JS_VALUE_GET_NORM_TAG(val);
-    switch(tag) {
+    switch((int)(tag)) {
     case JS_TAG_INT:
     case JS_TAG_BOOL:
         val = JS_NewBigInt64(ctx, JS_VALUE_GET_INT(val));

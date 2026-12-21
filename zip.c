@@ -28,6 +28,7 @@
  * library needed, so CRC32 and the archive layout are implemented below.
  */
 #include <stdlib.h>
+#include <assert.h>
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
@@ -114,9 +115,9 @@ typedef struct {
 
 #pragma pack(pop)
 
-_Static_assert(sizeof(ZipLocalHeader) == 30, "ZipLocalHeader must be 30 bytes");
-_Static_assert(sizeof(ZipCentralHeader) == 46, "ZipCentralHeader must be 46 bytes");
-_Static_assert(sizeof(ZipEndOfCentralHeader) == 22, "ZipEndOfCentralHeader must be 22 bytes");
+static_assert(sizeof(ZipLocalHeader) == 30, "ZipLocalHeader must be 30 bytes");
+static_assert(sizeof(ZipCentralHeader) == 46, "ZipCentralHeader must be 46 bytes");
+static_assert(sizeof(ZipEndOfCentralHeader) == 22, "ZipEndOfCentralHeader must be 22 bytes");
 
 /* ---- CRC32 (zip/gzip/png polynomial 0xEDB88320) ---------------------- */
 
@@ -200,7 +201,7 @@ static void cd_append(const void *data, size_t len)
         uint8_t *nc;
         while (n < g_zw.cd_size + len)
             n *= 2;
-        nc = realloc(g_zw.cd, n);
+        nc = (uint8_t*)realloc(g_zw.cd, n);
         if (!nc) {
             g_zw.err = ZIP_ERR_NOMEM;
             return;
@@ -225,7 +226,7 @@ static uint8_t *zip_read_file(const char *path, size_t size)
         return NULL;
     }
     if (need > g_zw.buf_alloc) {
-        nb = realloc(g_zw.buf, need);
+        nb = (uint8_t*)realloc(g_zw.buf, need);
         if (!nb) {
             fclose(f);
             g_zw.err = ZIP_ERR_NOMEM;
@@ -413,7 +414,7 @@ ZipError zip_load(ZipArchive *zip, const char *path)
         return ZIP_ERR_IO;
     }
     size = (size_t)fsize;
-    data = malloc(size ? size : 1); /* keep the buffer non-NULL for an empty file */
+    data = (uint8_t*)malloc(size ? size : 1); /* keep the buffer non-NULL for an empty file */
     if (!data) {
         fclose(f);
         return ZIP_ERR_NOMEM;
@@ -446,7 +447,7 @@ ZipError zip_load(ZipArchive *zip, const char *path)
     cd_offset = zip_le32(((const ZipEndOfCentralHeader *)eocd)->cd_offset);
 
     /* the entry count is known from the EOCD, so size the table up front */
-    zip->entries = count ? malloc(count * sizeof(zip->entries[0])) : NULL;
+    zip->entries = count ? (const ZipLocalHeader **)malloc(count * sizeof(zip->entries[0])) : NULL;
     if (count && !zip->entries)
         FAIL(ZIP_ERR_NOMEM);
     zip->data = data;
@@ -545,7 +546,7 @@ void zip_ftw(const ZipArchive *zip, ZipFtwFn callback)
 {
     struct stat st;
     size_t filename_size = 256;
-    char *filename = malloc(filename_size); /* NUL terminated buffer for the callback */
+    char *filename = (char*)malloc(filename_size); /* NUL terminated buffer for the callback */
     int j;
 
     memset(&st, 0, sizeof(st));
@@ -554,7 +555,7 @@ void zip_ftw(const ZipArchive *zip, ZipFtwFn callback)
         uint32_t name_len = zip_le16(lhdr->name_len);
 
         if (name_len + 1 > filename_size) {
-            char *nb = realloc(filename, name_len + 1);
+            char *nb = (char*)realloc(filename, name_len + 1);
             if (!nb)
                 break;
             filename = nb;

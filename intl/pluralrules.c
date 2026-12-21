@@ -76,7 +76,7 @@ typedef struct {
 
 static void js_pluralrules_finalizer(JSRuntime *rt, JSValue val)
 {
-    JSPluralRulesData *s = JS_GetOpaque(val, js_pluralrules_class_id);
+    JSPluralRulesData *s = (JSPluralRulesData*)JS_GetOpaque(val, js_pluralrules_class_id);
     if (s) {
         js_free_rt(rt, s->locale);
         js_free_rt(rt, s);
@@ -157,7 +157,7 @@ static JSValue js_pluralrules_constructor(JSContext *ctx,
     int v;
     int ret;
 
-    s = js_mallocz(ctx, sizeof(*s));
+    s = (JSPluralRulesData*)js_mallocz(ctx, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
 
@@ -332,7 +332,7 @@ static int is_power_of_10(double n)
 static JSValue js_pluralrules_select(JSContext *ctx, JSValueConst this_val,
                                       int argc, JSValueConst *argv)
 {
-    JSPluralRulesData *s = JS_GetOpaque2(ctx, this_val, js_pluralrules_class_id);
+    JSPluralRulesData *s = (JSPluralRulesData*)JS_GetOpaque2(ctx, this_val, js_pluralrules_class_id);
     double n, abs_n;
     int ret;
     if (!s)
@@ -382,7 +382,7 @@ static JSValue js_pluralrules_select(JSContext *ctx, JSValueConst this_val,
 static JSValue js_pluralrules_selectRange(JSContext *ctx, JSValueConst this_val,
                                            int argc, JSValueConst *argv)
 {
-    JSPluralRulesData *s = JS_GetOpaque2(ctx, this_val, js_pluralrules_class_id);
+    JSPluralRulesData *s = (JSPluralRulesData*)JS_GetOpaque2(ctx, this_val, js_pluralrules_class_id);
     double start, end;
     int ret;
     if (!s)
@@ -417,7 +417,7 @@ static JSValue js_pluralrules_resolvedOptions(JSContext *ctx, JSValueConst this_
                                                int argc, JSValueConst *argv)
 {
     JSValue obj;
-    JSPluralRulesData *s = JS_GetOpaque2(ctx, this_val, js_pluralrules_class_id);
+    JSPluralRulesData *s = (JSPluralRulesData*)JS_GetOpaque2(ctx, this_val, js_pluralrules_class_id);
     if (!s)
         return JS_EXCEPTION;
 

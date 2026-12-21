@@ -11,6 +11,10 @@
 #ifndef QUICKJS_SHARED_H
 #define QUICKJS_SHARED_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* core/malloc.c */
 extern const uint16_t js_malloc_block_sizes[JS_MALLOC_BLOCK_SIZE_COUNT];
 
@@ -628,5 +632,9 @@ void js_atomics_free_waiters(JSRuntime *rt);
 /* builtins/weakref.c */
 void weakref_delete_weakref(JSRuntime *rt, JSWeakRefHeader *wh);
 void finrec_delete_weakref(JSRuntime *rt, JSWeakRefHeader *wh);
+
+#ifdef __cplusplus
+} /* extern "C" */
+#endif
 
 #endif /* QUICKJS_SHARED_H */
