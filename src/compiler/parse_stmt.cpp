@@ -39,7 +39,7 @@ static void js_emit_dispose_scope(JSParseState *s, int scope,
         JSVarDef *vd = &fd->vars[scope_idx];
         if (vd->scope_level != scope)
             break;
-        if (vd->var_kind == JS_VAR_USING) {
+        if (vd->var_kind == JSVarKindEnum::JS_VAR_USING) {
             if (is_await_using) {
                 int label_catch, label_end;
                 
@@ -345,7 +345,7 @@ static __exception int js_add_using_method_var(JSParseState *s, JSAtom name)
     if (using_method_name == JS_ATOM_NULL)
         return -1;
     using_method_idx = add_scope_var(ctx, fd, using_method_name,
-                                     JS_VAR_USING_METHOD);
+                                     JSVarKindEnum::JS_VAR_USING_METHOD);
     JS_FreeAtom(ctx, using_method_name);
     if (using_method_idx < 0)
         return -1;

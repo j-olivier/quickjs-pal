@@ -283,7 +283,7 @@ static int find_lexical_decl(JSContext *ctx, JSFunctionDef *fd, JSAtom name,
     while (scope_idx >= 0) {
         JSVarDef *vd = &fd->vars[scope_idx];
         if (vd->var_name == name &&
-            (vd->is_lexical || (vd->var_kind == JS_VAR_CATCH &&
+            (vd->is_lexical || (vd->var_kind == JSVarKindEnum::JS_VAR_CATCH &&
                                 check_catch_var)))
             return scope_idx;
         scope_idx = vd->scope_next;
@@ -391,7 +391,7 @@ static int add_func_var(JSContext *ctx, JSFunctionDef *fd, JSAtom name)
     int idx = fd->func_var_idx;
     if (idx < 0 && (idx = add_var(ctx, fd, name)) >= 0) {
         fd->func_var_idx = idx;
-        fd->vars[idx].var_kind = JS_VAR_FUNCTION_NAME;
+        fd->vars[idx].var_kind = JSVarKindEnum::JS_VAR_FUNCTION_NAME;
         if (fd->js_mode & JS_MODE_STRICT)
             fd->vars[idx].is_const = TRUE;
     }
@@ -489,7 +489,7 @@ static int define_var(JSParseState *s, JSFunctionDef *fd, JSAtom name,
 
     switch (var_def_type) {
     case JSVarDefEnum::JS_VAR_DEF_WITH:
-        idx = add_scope_var(ctx, fd, name, JS_VAR_NORMAL);
+        idx = add_scope_var(ctx, fd, name, JSVarKindEnum::JS_VAR_NORMAL);
         break;
 
     case JSVarDefEnum::JS_VAR_DEF_LET:
@@ -505,10 +505,10 @@ static int define_var(JSParseState *s, JSFunctionDef *fd, JSAtom name,
                        can be redefined (annex B.3.3.4). */
                     if (!(!(fd->js_mode & JS_MODE_STRICT) &&
                           var_def_type == JSVarDefEnum::JS_VAR_DEF_FUNCTION_DECL &&
-                          fd->vars[idx].var_kind == JS_VAR_FUNCTION_DECL)) {
+                          fd->vars[idx].var_kind == JSVarKindEnum::JS_VAR_FUNCTION_DECL)) {
                         goto redef_lex_error;
                     }
-                } else if (fd->vars[idx].var_kind == JS_VAR_CATCH && (fd->vars[idx].scope_level + 2) == fd->scope_level) {
+                } else if (fd->vars[idx].var_kind == JSVarKindEnum::JS_VAR_CATCH && (fd->vars[idx].scope_level + 2) == fd->scope_level) {
                     goto redef_lex_error;
                 }
             } else {
@@ -556,13 +556,13 @@ static int define_var(JSParseState *s, JSFunctionDef *fd, JSAtom name,
         } else {
             JSVarKindEnum var_kind;
             if (var_def_type == JSVarDefEnum::JS_VAR_DEF_FUNCTION_DECL)
-                var_kind = JS_VAR_FUNCTION_DECL;
+                var_kind = JSVarKindEnum::JS_VAR_FUNCTION_DECL;
             else if (var_def_type == JSVarDefEnum::JS_VAR_DEF_NEW_FUNCTION_DECL)
-                var_kind = JS_VAR_NEW_FUNCTION_DECL;
+                var_kind = JSVarKindEnum::JS_VAR_NEW_FUNCTION_DECL;
             else if (var_def_type == JSVarDefEnum::JS_VAR_DEF_USING)
-                var_kind = JS_VAR_USING;
+                var_kind = JSVarKindEnum::JS_VAR_USING;
             else
-                var_kind = JS_VAR_NORMAL;
+                var_kind = JSVarKindEnum::JS_VAR_NORMAL;
             idx = add_scope_var(ctx, fd, name, var_kind);
             if (idx >= 0) {
                 vd = &fd->vars[idx];
@@ -574,7 +574,7 @@ static int define_var(JSParseState *s, JSFunctionDef *fd, JSAtom name,
         break;
 
     case JSVarDefEnum::JS_VAR_DEF_CATCH:
-        idx = add_scope_var(ctx, fd, name, JS_VAR_CATCH);
+        idx = add_scope_var(ctx, fd, name, JSVarKindEnum::JS_VAR_CATCH);
         break;
 
     case JSVarDefEnum::JS_VAR_DEF_VAR:

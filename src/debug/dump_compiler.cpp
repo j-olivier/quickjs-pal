@@ -471,9 +471,9 @@ static __maybe_unused void js_dump_function_bytecode(JSContext *ctx, JSFunctionB
         for(i = 0; i < b->var_count; i++) {
             JSBytecodeVarDef *vd = &b->vardefs[b->arg_count + i];
             printf("%5d: %s %s", i,
-                   vd->var_kind == JS_VAR_CATCH ? "catch" :
-                   (vd->var_kind == JS_VAR_FUNCTION_DECL ||
-                    vd->var_kind == JS_VAR_NEW_FUNCTION_DECL) ? "function" :
+                   vd->var_kind == JSVarKindEnum::JS_VAR_CATCH ? "catch" :
+                   (vd->var_kind == JSVarKindEnum::JS_VAR_FUNCTION_DECL ||
+                    vd->var_kind == JSVarKindEnum::JS_VAR_NEW_FUNCTION_DECL) ? "function" :
                    vd->is_const ? "const" :
                    vd->is_lexical ? "let" : "var",
                    JS_AtomGetStr(ctx, atom_buf, sizeof(atom_buf), vd->var_name));
@@ -491,28 +491,28 @@ static __maybe_unused void js_dump_function_bytecode(JSContext *ctx, JSFunctionB
                    cv->is_lexical ? "let" : "var",
                    JS_AtomGetStr(ctx, atom_buf, sizeof(atom_buf), cv->var_name));
             switch(cv->closure_type) {
-            case JS_CLOSURE_LOCAL:
+            case JSClosureTypeEnum::JS_CLOSURE_LOCAL:
                 printf(" [loc%d]\n", cv->var_idx);
                 break;
-            case JS_CLOSURE_ARG:
+            case JSClosureTypeEnum::JS_CLOSURE_ARG:
                 printf(" [arg%d]\n", cv->var_idx);
                 break;
-            case JS_CLOSURE_REF:
+            case JSClosureTypeEnum::JS_CLOSURE_REF:
                 printf(" [ref%d]\n", cv->var_idx);
                 break;
-            case JS_CLOSURE_GLOBAL_REF:
+            case JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF:
                 printf(" [global_ref%d]\n", cv->var_idx);
                 break;
-            case JS_CLOSURE_GLOBAL_DECL:
+            case JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL:
                 printf(" [global_decl]\n");
                 break;
-            case JS_CLOSURE_GLOBAL:
+            case JSClosureTypeEnum::JS_CLOSURE_GLOBAL:
                 printf(" [global]\n");
                 break;
-            case JS_CLOSURE_MODULE_DECL:
+            case JSClosureTypeEnum::JS_CLOSURE_MODULE_DECL:
                 printf(" [module_decl]\n");
                 break;
-            case JS_CLOSURE_MODULE_IMPORT:
+            case JSClosureTypeEnum::JS_CLOSURE_MODULE_IMPORT:
                 printf(" [module_import]\n");
                 break;
             default:

@@ -488,7 +488,7 @@ static int JS_WriteFunctionTag(BCWriterState *s, JSValueConst obj)
             bc_put_leb128(s, vd->scope_next + 1);
             bc_put_leb128(s, vd->var_ref_idx);
             flags = idx = 0;
-            bc_set_flags(&flags, &idx, vd->var_kind, 4);
+            bc_set_flags(&flags, &idx, (uint32_t)vd->var_kind, 4);
             bc_set_flags(&flags, &idx, vd->is_const, 1);
             bc_set_flags(&flags, &idx, vd->is_lexical, 1);
             bc_set_flags(&flags, &idx, vd->is_captured, 1);
@@ -505,10 +505,10 @@ static int JS_WriteFunctionTag(BCWriterState *s, JSValueConst obj)
         bc_put_atom(s, cv->var_name);
         bc_put_leb128(s, cv->var_idx);
         flags = idx = 0;
-        bc_set_flags(&flags, &idx, cv->closure_type, 3);
+        bc_set_flags(&flags, &idx, (uint32_t)cv->closure_type, 3);
         bc_set_flags(&flags, &idx, cv->is_const, 1);
         bc_set_flags(&flags, &idx, cv->is_lexical, 1);
-        bc_set_flags(&flags, &idx, cv->var_kind, 4);
+        bc_set_flags(&flags, &idx, (uint32_t)cv->var_kind, 4);
         assert(idx <= 16);
         bc_put_u16(s, flags);
     }
@@ -1196,6 +1196,18 @@ static JSString *JS_ReadString(BCReaderState *s)
     return p;
 }
 
+static uint32_t bc_get_flags(uint32_t flags, int *pidx, int n);
+
+static int bc_get_var_kind(BCReaderState *s, uint32_t v, JSVarKindEnum *pkind)
+{
+    if (v > (uint32_t)JSVarKindEnum::JS_VAR_USING_METHOD) {
+        JS_ThrowSyntaxError(s->ctx, "invalid variable kind");
+        return s->error_state = -1;
+    }
+    *pkind = (JSVarKindEnum)v;
+    return 0;
+}
+
 static uint32_t bc_get_flags(uint32_t flags, int *pidx, int n)
 {
     uint32_t val;
@@ -1476,6 +1488,7 @@ static JSValue JS_ReadFunctionTag(BCReaderState *s)
         bc_read_trace(s, "vars {\n");
         for(i = 0; i < local_count; i++) {
             JSBytecodeVarDef *vd = &b->vardefs[i];
+            JSVarKindEnum vk;
             if (bc_get_atom(s, &vd->var_name))
                 goto fail;
             if (bc_get_leb128_int(s, &vd->scope_next))
@@ -1486,7 +1499,9 @@ static JSValue JS_ReadFunctionTag(BCReaderState *s)
             if (bc_get_u8(s, &v8))
                 goto fail;
             idx = 0;
-            vd->var_kind = bc_get_flags(v8, &idx, 4);
+            if (bc_get_var_kind(s, bc_get_flags(v8, &idx, 4), &vk))
+                goto fail;
+            vd->var_kind = vk;
             vd->is_const = bc_get_flags(v8, &idx, 1);
             vd->is_lexical = bc_get_flags(v8, &idx, 1);
             vd->is_captured = bc_get_flags(v8, &idx, 1);
@@ -1501,6 +1516,7 @@ static JSValue JS_ReadFunctionTag(BCReaderState *s)
         bc_read_trace(s, "closure vars {\n");
         for(i = 0; i < b->closure_var_count; i++) {
             JSClosureVar *cv = &b->closure_var[i];
+            JSVarKindEnum vk;
             int var_idx;
             if (bc_get_atom(s, &cv->var_name))
                 goto fail;
@@ -1510,10 +1526,12 @@ static JSValue JS_ReadFunctionTag(BCReaderState *s)
             if (bc_get_u16(s, &v16))
                 goto fail;
             idx = 0;
-            cv->closure_type = bc_get_flags(v16, &idx, 3);
+            cv->closure_type = (JSClosureTypeEnum)bc_get_flags(v16, &idx, 3); /* all 8 values are valid */
             cv->is_const = bc_get_flags(v16, &idx, 1);
             cv->is_lexical = bc_get_flags(v16, &idx, 1);
-            cv->var_kind = bc_get_flags(v16, &idx, 4);
+            if (bc_get_var_kind(s, bc_get_flags(v16, &idx, 4), &vk))
+                goto fail;
+            cv->var_kind = vk;
 #ifdef DUMP_READ_OBJECT
             bc_read_trace(s, "name: "); print_atom(s->ctx, cv->var_name); printf("\n");
 #endif

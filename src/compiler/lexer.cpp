@@ -215,13 +215,13 @@ typedef struct JSVarDef {
     uint8_t is_lexical : 1;
     uint8_t is_captured : 1; /* XXX: could remove and use a var_ref_idx value */
     uint8_t is_static_private : 1; /* only used during private class field parsing */
-    uint8_t var_kind : 4; /* see JSVarKindEnum */
+    JSVarKindEnum var_kind : 4;
     /* if is_captured = TRUE, provides, the index of the corresponding
        JSVarRef on stack */
     uint8_t var_type; /* JSStaticType, JS_TYPE_NONE if untyped */
     uint16_t var_ref_idx;
     /* function pool index for lexical variables with var_kind =
-       JS_VAR_FUNCTION_DECL/JS_VAR_NEW_FUNCTION_DECL or scope level of
+       JSVarKindEnum::JS_VAR_FUNCTION_DECL/JSVarKindEnum::JS_VAR_NEW_FUNCTION_DECL or scope level of
        the definition of the 'var' variables (they have scope_level =
        0) */
     int func_pool_idx;

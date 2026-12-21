@@ -62,8 +62,8 @@ static int get_closure_var(JSContext *ctx, JSFunctionDef *s,
                                   is_const, is_lexical, (JSVarKindEnum)var_kind);
         if (var_idx < 0)
             return -1;
-        if (closure_type != JS_CLOSURE_GLOBAL_REF)
-            closure_type = JS_CLOSURE_REF;
+        if (closure_type != JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF)
+            closure_type = JSClosureTypeEnum::JS_CLOSURE_REF;
     }
     for(i = 0; i < s->closure_var_count; i++) {
         JSClosureVar *cv = &s->closure_var[i];
@@ -343,7 +343,7 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
         switch (op) {
         case OP_scope_make_ref:
             if (!(var_idx & ARGUMENT_VAR_OFFSET) &&
-                s->vars[var_idx].var_kind == JS_VAR_FUNCTION_NAME) {
+                s->vars[var_idx].var_kind == JSVarKindEnum::JS_VAR_FUNCTION_NAME) {
                 /* Create a dummy object reference for the func_var */
                 dbuf_putc(bc, OP_object);
                 dbuf_putc(bc, OP_get_loc);
@@ -386,7 +386,7 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
             break;
         case OP_scope_put_var:
             if (!(var_idx & ARGUMENT_VAR_OFFSET) &&
-                s->vars[var_idx].var_kind == JS_VAR_FUNCTION_NAME) {
+                s->vars[var_idx].var_kind == JSVarKindEnum::JS_VAR_FUNCTION_NAME) {
                 /* in non strict mode, modifying the function name is ignored */
                 dbuf_putc(bc, OP_drop);
                 goto done;
@@ -481,7 +481,7 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
             } else if (vd->var_name == JS_ATOM__with_ && !is_pseudo_var) {
                 if (capture_var(fd, vd))
                     return -1;
-                idx = get_closure_var(ctx, s, fd, JS_CLOSURE_LOCAL, idx, vd->var_name, FALSE, FALSE, JS_VAR_NORMAL);
+                idx = get_closure_var(ctx, s, fd, JSClosureTypeEnum::JS_CLOSURE_LOCAL, idx, vd->var_name, FALSE, FALSE, JSVarKindEnum::JS_VAR_NORMAL);
                 if (idx >= 0) {
                     dbuf_putc(bc, OP_get_var_ref);
                     dbuf_put_u16(bc, idx);
@@ -525,9 +525,9 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
             vd = &fd->vars[fd->var_object_idx];
             if (capture_var(fd, vd))
                 return -1;
-            idx = get_closure_var(ctx, s, fd, JS_CLOSURE_LOCAL,
+            idx = get_closure_var(ctx, s, fd, JSClosureTypeEnum::JS_CLOSURE_LOCAL,
                                   fd->var_object_idx, vd->var_name,
-                                  FALSE, FALSE, JS_VAR_NORMAL);
+                                  FALSE, FALSE, JSVarKindEnum::JS_VAR_NORMAL);
             dbuf_putc(bc, OP_get_var_ref);
             dbuf_put_u16(bc, idx);
             var_object_test(ctx, s, var_name, op, bc, &label_done, 0);
@@ -538,9 +538,9 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
             vd = &fd->vars[fd->arg_var_object_idx];
             if (capture_var(fd, vd))
                 return -1;
-            idx = get_closure_var(ctx, s, fd, JS_CLOSURE_LOCAL,
+            idx = get_closure_var(ctx, s, fd, JSClosureTypeEnum::JS_CLOSURE_LOCAL,
                                   fd->arg_var_object_idx, vd->var_name,
-                                  FALSE, FALSE, JS_VAR_NORMAL);
+                                  FALSE, FALSE, JSVarKindEnum::JS_VAR_NORMAL);
             dbuf_putc(bc, OP_get_var_ref);
             dbuf_put_u16(bc, idx);
             var_object_test(ctx, s, var_name, op, bc, &label_done, 0);
@@ -561,12 +561,12 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
             if (var_name == cv->var_name) {
                 if (fd != s) {
                     JSClosureTypeEnum closure_type;
-                    if (cv->closure_type == JS_CLOSURE_GLOBAL ||
-                        cv->closure_type == JS_CLOSURE_GLOBAL_DECL ||
-                        cv->closure_type == JS_CLOSURE_GLOBAL_REF)
-                        closure_type = JS_CLOSURE_GLOBAL_REF;
+                    if (cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL ||
+                        cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL ||
+                        cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF)
+                        closure_type = JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF;
                     else
-                        closure_type = JS_CLOSURE_REF;
+                        closure_type = JSClosureTypeEnum::JS_CLOSURE_REF;
                     idx = get_closure_var(ctx, s, fd,
                                           closure_type,
                                           idx1,
@@ -575,9 +575,9 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
                 } else {
                     idx = idx1;
                 }
-                if (cv->closure_type == JS_CLOSURE_GLOBAL ||
-                    cv->closure_type == JS_CLOSURE_GLOBAL_DECL ||
-                    cv->closure_type == JS_CLOSURE_GLOBAL_REF)
+                if (cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL ||
+                    cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL ||
+                    cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF)
                     goto has_global_idx;
                 else
                     goto has_idx;
@@ -587,10 +587,10 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
                 int is_with = (cv->var_name == JS_ATOM__with_);
                 if (fd != s) {
                     idx = get_closure_var(ctx, s, fd,
-                                          JS_CLOSURE_REF,
+                                          JSClosureTypeEnum::JS_CLOSURE_REF,
                                           idx1,
                                           cv->var_name, FALSE, FALSE,
-                                          JS_VAR_NORMAL);
+                                          JSVarKindEnum::JS_VAR_NORMAL);
                 } else {
                     idx = idx1;
                 }
@@ -601,16 +601,16 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
         }
 
         /* not found: add a closure for a global variable access */
-        idx1 = add_closure_var(ctx, fd, JS_CLOSURE_GLOBAL, 0, var_name,
-                              FALSE, FALSE, JS_VAR_NORMAL);
+        idx1 = add_closure_var(ctx, fd, JSClosureTypeEnum::JS_CLOSURE_GLOBAL, 0, var_name,
+                              FALSE, FALSE, JSVarKindEnum::JS_VAR_NORMAL);
         if (idx1 < 0)
             return -1;
         if (fd != s) {
             idx = get_closure_var(ctx, s, fd,
-                                  JS_CLOSURE_GLOBAL_REF,
+                                  JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF,
                                   idx1,
                                   var_name, FALSE, FALSE, 
-                                  JS_VAR_NORMAL);
+                                  JSVarKindEnum::JS_VAR_NORMAL);
         } else {
             idx = idx1;
         }
@@ -664,13 +664,13 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
             if (capture_var(fd, &fd->args[var_idx - ARGUMENT_VAR_OFFSET]))
                 return -1;
             idx = get_closure_var(ctx, s, fd,
-                                  JS_CLOSURE_ARG, var_idx - ARGUMENT_VAR_OFFSET,
-                                  var_name, FALSE, FALSE, JS_VAR_NORMAL);
+                                  JSClosureTypeEnum::JS_CLOSURE_ARG, var_idx - ARGUMENT_VAR_OFFSET,
+                                  var_name, FALSE, FALSE, JSVarKindEnum::JS_VAR_NORMAL);
         } else {
             if (capture_var(fd, &fd->vars[var_idx]))
                 return -1;
             idx = get_closure_var(ctx, s, fd,
-                                  JS_CLOSURE_LOCAL, var_idx,
+                                  JSClosureTypeEnum::JS_CLOSURE_LOCAL, var_idx,
                                   var_name,
                                   fd->vars[var_idx].is_const,
                                   fd->vars[var_idx].is_lexical,
@@ -687,7 +687,7 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
             }
             switch (op) {
             case OP_scope_make_ref:
-                if (s->closure_var[idx].var_kind == JS_VAR_FUNCTION_NAME) {
+                if (s->closure_var[idx].var_kind == JSVarKindEnum::JS_VAR_FUNCTION_NAME) {
                     /* Create a dummy object reference for the func_var */
                     dbuf_putc(bc, OP_object);
                     dbuf_putc(bc, OP_get_var_ref);
@@ -716,7 +716,7 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
                 }
                 break;
             case OP_scope_put_var:
-                if (s->closure_var[idx].var_kind == JS_VAR_FUNCTION_NAME) {
+                if (s->closure_var[idx].var_kind == JSVarKindEnum::JS_VAR_FUNCTION_NAME) {
                     /* in non strict mode, modifying the function name is ignored */
                     dbuf_putc(bc, OP_drop);
                     goto done;
@@ -800,11 +800,12 @@ static void get_loc_or_ref(DynBuf *bc, BOOL is_ref, int idx)
 }
 
 static int resolve_scope_private_field1(JSContext *ctx,
-                                        BOOL *pis_ref, int *pvar_kind,
+                                        BOOL *pis_ref, JSVarKindEnum *pvar_kind,
                                         JSFunctionDef *s,
                                         JSAtom var_name, int scope_level)
 {
-    int idx, var_kind;
+    int idx;
+    JSVarKindEnum var_kind;
     JSFunctionDef *fd;
     BOOL is_ref;
 
@@ -817,8 +818,8 @@ static int resolve_scope_private_field1(JSContext *ctx,
             if (is_ref) {
                 if (capture_var(fd, &fd->vars[idx]))
                     return -1;
-                idx = get_closure_var(ctx, s, fd, JS_CLOSURE_LOCAL, idx, var_name,
-                                      TRUE, TRUE, JS_VAR_NORMAL);
+                idx = get_closure_var(ctx, s, fd, JSClosureTypeEnum::JS_CLOSURE_LOCAL, idx, var_name,
+                                      TRUE, TRUE, JSVarKindEnum::JS_VAR_NORMAL);
                 if (idx < 0)
                     return -1;
             }
@@ -835,7 +836,7 @@ static int resolve_scope_private_field1(JSContext *ctx,
                         is_ref = TRUE;
                         if (fd != s) {
                             idx = get_closure_var(ctx, s, fd,
-                                                  JS_CLOSURE_REF,
+                                                  JSClosureTypeEnum::JS_CLOSURE_REF,
                                                   idx,
                                                   cv->var_name, cv->is_const,
                                                   cv->is_lexical,
@@ -867,32 +868,33 @@ static int resolve_scope_private_field(JSContext *ctx, JSFunctionDef *s,
                                        JSAtom var_name, int scope_level, int op,
                                        DynBuf *bc)
 {
-    int idx, var_kind;
+    int idx;
+    JSVarKindEnum var_kind;
     BOOL is_ref;
 
     idx = resolve_scope_private_field1(ctx, &is_ref, &var_kind, s,
                                        var_name, scope_level);
     if (idx < 0)
         return -1;
-    assert(var_kind != JS_VAR_NORMAL);
+    assert(var_kind != JSVarKindEnum::JS_VAR_NORMAL);
     switch (op) {
     case OP_scope_get_private_field:
     case OP_scope_get_private_field2:
         switch(var_kind) {
-        case JS_VAR_PRIVATE_FIELD:
+        case JSVarKindEnum::JS_VAR_PRIVATE_FIELD:
             if (op == OP_scope_get_private_field2)
                 dbuf_putc(bc, OP_dup);
             get_loc_or_ref(bc, is_ref, idx);
             dbuf_putc(bc, OP_get_private_field);
             break;
-        case JS_VAR_PRIVATE_METHOD:
+        case JSVarKindEnum::JS_VAR_PRIVATE_METHOD:
             get_loc_or_ref(bc, is_ref, idx);
             dbuf_putc(bc, OP_check_brand);
             if (op != OP_scope_get_private_field2)
                 dbuf_putc(bc, OP_nip);
             break;
-        case JS_VAR_PRIVATE_GETTER:
-        case JS_VAR_PRIVATE_GETTER_SETTER:
+        case JSVarKindEnum::JS_VAR_PRIVATE_GETTER:
+        case JSVarKindEnum::JS_VAR_PRIVATE_GETTER_SETTER:
             if (op == OP_scope_get_private_field2)
                 dbuf_putc(bc, OP_dup);
             get_loc_or_ref(bc, is_ref, idx);
@@ -900,7 +902,7 @@ static int resolve_scope_private_field(JSContext *ctx, JSFunctionDef *s,
             dbuf_putc(bc, OP_call_method);
             dbuf_put_u16(bc, 0);
             break;
-        case JS_VAR_PRIVATE_SETTER:
+        case JSVarKindEnum::JS_VAR_PRIVATE_SETTER:
             /* XXX: add clearer error message */
             dbuf_putc(bc, OP_throw_error);
             dbuf_put_u32(bc, JS_DupAtom(ctx, var_name));
@@ -913,19 +915,19 @@ static int resolve_scope_private_field(JSContext *ctx, JSFunctionDef *s,
         break;
     case OP_scope_put_private_field:
         switch(var_kind) {
-        case JS_VAR_PRIVATE_FIELD:
+        case JSVarKindEnum::JS_VAR_PRIVATE_FIELD:
             get_loc_or_ref(bc, is_ref, idx);
             dbuf_putc(bc, OP_put_private_field);
             break;
-        case JS_VAR_PRIVATE_METHOD:
-        case JS_VAR_PRIVATE_GETTER:
+        case JSVarKindEnum::JS_VAR_PRIVATE_METHOD:
+        case JSVarKindEnum::JS_VAR_PRIVATE_GETTER:
             /* XXX: add clearer error message */
             dbuf_putc(bc, OP_throw_error);
             dbuf_put_u32(bc, JS_DupAtom(ctx, var_name));
             dbuf_putc(bc, JS_THROW_VAR_RO);
             break;
-        case JS_VAR_PRIVATE_SETTER:
-        case JS_VAR_PRIVATE_GETTER_SETTER:
+        case JSVarKindEnum::JS_VAR_PRIVATE_SETTER:
+        case JSVarKindEnum::JS_VAR_PRIVATE_GETTER_SETTER:
             {
                 JSAtom setter_name = get_private_setter_name(ctx, var_name);
                 if (setter_name == JS_ATOM_NULL)
@@ -936,7 +938,7 @@ static int resolve_scope_private_field(JSContext *ctx, JSFunctionDef *s,
                 JS_FreeAtom(ctx, setter_name);
                 if (idx < 0)
                     return -1;
-                assert(var_kind == JS_VAR_PRIVATE_SETTER);
+                assert(var_kind == JSVarKindEnum::JS_VAR_PRIVATE_SETTER);
                 get_loc_or_ref(bc, is_ref, idx);
                 dbuf_putc(bc, OP_swap);
                 /* obj func value */
@@ -989,7 +991,7 @@ static BOOL is_var_in_arg_scope(JSAtom var_name, JSVarKindEnum var_kind)
             var_name == JS_ATOM_new_target ||
             var_name == JS_ATOM_this ||
             var_name == JS_ATOM__arg_var_ ||
-            var_kind == JS_VAR_FUNCTION_NAME);
+            var_kind == JSVarKindEnum::JS_VAR_FUNCTION_NAME);
 }
 
 static __exception int add_eval_variables(JSContext *ctx, JSFunctionDef *s)
@@ -1126,7 +1128,7 @@ static __exception int add_eval_variables(JSContext *ctx, JSFunctionDef *s)
             vd = &fd->vars[scope_idx];
             if (capture_var(fd, vd))
                 return -1;
-            if (get_closure_var(ctx, s, fd, JS_CLOSURE_LOCAL, scope_idx,
+            if (get_closure_var(ctx, s, fd, JSClosureTypeEnum::JS_CLOSURE_LOCAL, scope_idx,
                                 vd->var_name, vd->is_const, vd->is_lexical, (JSVarKindEnum)vd->var_kind) < 0)
                 return -1;
             scope_idx = vd->scope_next;
@@ -1141,8 +1143,8 @@ static __exception int add_eval_variables(JSContext *ctx, JSFunctionDef *s)
                     if (capture_var(fd, vd))
                         return -1;
                     if (get_closure_var(ctx, s, fd,
-                                        JS_CLOSURE_ARG, i, vd->var_name, FALSE,
-                                        vd->is_lexical, JS_VAR_NORMAL) < 0)
+                                        JSClosureTypeEnum::JS_CLOSURE_ARG, i, vd->var_name, FALSE,
+                                        vd->is_lexical, JSVarKindEnum::JS_VAR_NORMAL) < 0)
                         return -1;
                 }
             }
@@ -1155,8 +1157,8 @@ static __exception int add_eval_variables(JSContext *ctx, JSFunctionDef *s)
                     if (capture_var(fd, vd))
                         return -1;
                     if (get_closure_var(ctx, s, fd,
-                                        JS_CLOSURE_LOCAL, i, vd->var_name, FALSE,
-                                        vd->is_lexical, JS_VAR_NORMAL) < 0)
+                                        JSClosureTypeEnum::JS_CLOSURE_LOCAL, i, vd->var_name, FALSE,
+                                        vd->is_lexical, JSVarKindEnum::JS_VAR_NORMAL) < 0)
                         return -1;
                 }
             }
@@ -1168,8 +1170,8 @@ static __exception int add_eval_variables(JSContext *ctx, JSFunctionDef *s)
                     if (capture_var(fd, vd))
                         return -1;
                     if (get_closure_var(ctx, s, fd,
-                                        JS_CLOSURE_LOCAL, i, vd->var_name, FALSE,
-                                        vd->is_lexical, JS_VAR_NORMAL) < 0)
+                                        JSClosureTypeEnum::JS_CLOSURE_LOCAL, i, vd->var_name, FALSE,
+                                        vd->is_lexical, JSVarKindEnum::JS_VAR_NORMAL) < 0)
                         return -1;
                 }
             }
@@ -1182,11 +1184,11 @@ static __exception int add_eval_variables(JSContext *ctx, JSFunctionDef *s)
                 JSClosureVar *cv = &fd->closure_var[idx];
                 /* Global variables are removed but module
                    definitions are kept. */
-                if (cv->closure_type != JS_CLOSURE_GLOBAL_REF &&
-                    cv->closure_type != JS_CLOSURE_GLOBAL_DECL &&
-                    cv->closure_type != JS_CLOSURE_GLOBAL) {
+                if (cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF &&
+                    cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL &&
+                    cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_GLOBAL) {
                     get_closure_var(ctx, s, fd,
-                                    JS_CLOSURE_REF,
+                                    JSClosureTypeEnum::JS_CLOSURE_REF,
                                     idx, cv->var_name, cv->is_const,
                                     cv->is_lexical, (JSVarKindEnum)cv->var_kind);
                 }
@@ -1199,7 +1201,7 @@ static __exception int add_eval_variables(JSContext *ctx, JSFunctionDef *s)
 static void set_closure_from_var(JSContext *ctx, JSClosureVar *cv,
                                  JSBytecodeVarDef *vd, int var_idx)
 {
-    cv->closure_type = JS_CLOSURE_LOCAL;
+    cv->closure_type = JSClosureTypeEnum::JS_CLOSURE_LOCAL;
     cv->is_const = vd->is_const;
     cv->is_lexical = vd->is_lexical;
     cv->var_kind = vd->var_kind;
@@ -1240,10 +1242,10 @@ static __exception int add_closure_variables(JSContext *ctx, JSFunctionDef *s,
         for(i = 0; i < b->arg_count; i++) {
             JSClosureVar *cv = &s->closure_var[s->closure_var_count++];
             vd = &b->vardefs[i];
-            cv->closure_type = JS_CLOSURE_ARG;
+            cv->closure_type = JSClosureTypeEnum::JS_CLOSURE_ARG;
             cv->is_const = FALSE;
             cv->is_lexical = FALSE;
-            cv->var_kind = JS_VAR_NORMAL;
+            cv->var_kind = JSVarKindEnum::JS_VAR_NORMAL;
             cv->var_idx = i;
             cv->var_name = JS_DupAtom(ctx, vd->var_name);
         }
@@ -1270,22 +1272,22 @@ static __exception int add_closure_variables(JSContext *ctx, JSFunctionDef *s,
         JSClosureVar *cv;
 
         switch(cv0->closure_type) {
-        case JS_CLOSURE_LOCAL:
-        case JS_CLOSURE_ARG:
-        case JS_CLOSURE_REF:
-        case JS_CLOSURE_MODULE_DECL:
-        case JS_CLOSURE_MODULE_IMPORT:
+        case JSClosureTypeEnum::JS_CLOSURE_LOCAL:
+        case JSClosureTypeEnum::JS_CLOSURE_ARG:
+        case JSClosureTypeEnum::JS_CLOSURE_REF:
+        case JSClosureTypeEnum::JS_CLOSURE_MODULE_DECL:
+        case JSClosureTypeEnum::JS_CLOSURE_MODULE_IMPORT:
             break;
-        case JS_CLOSURE_GLOBAL_REF:
-        case JS_CLOSURE_GLOBAL_DECL:
-        case JS_CLOSURE_GLOBAL:
+        case JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF:
+        case JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL:
+        case JSClosureTypeEnum::JS_CLOSURE_GLOBAL:
             continue; /* not necessary to add global variables */
         default:
             JS_ThrowFatalError(ctx, JS_FATAL_ERROR_INTERNAL, "add_closure_variables: unhandled closure_type");
             return -1;
         }
         cv = &s->closure_var[s->closure_var_count++];
-        cv->closure_type = JS_CLOSURE_REF;
+        cv->closure_type = JSClosureTypeEnum::JS_CLOSURE_REF;
         cv->is_const = cv0->is_const;
         cv->is_lexical = cv0->is_lexical;
         cv->var_kind = cv0->var_kind;
@@ -1652,11 +1654,11 @@ static __exception int resolve_variables(JSContext *ctx, JSFunctionDef *s)
         /* check if global variable (XXX: simplify) */
         for(idx = 0; idx < s->closure_var_count; idx++) {
             JSClosureVar *cv = &s->closure_var[idx];
-            if (cv->closure_type == JS_CLOSURE_GLOBAL_REF ||
-                cv->closure_type == JS_CLOSURE_GLOBAL_DECL ||
-                cv->closure_type == JS_CLOSURE_GLOBAL ||
-                cv->closure_type == JS_CLOSURE_MODULE_DECL ||
-                cv->closure_type == JS_CLOSURE_MODULE_IMPORT)
+            if (cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF ||
+                cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL ||
+                cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL ||
+                cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_MODULE_DECL ||
+                cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_MODULE_IMPORT)
                 goto next; /* don't look at global variables (they are at the end) */
             if (cv->var_name == hf->var_name) {
                 if (s->eval_type == JS_EVAL_TYPE_DIRECT &&
@@ -1859,8 +1861,8 @@ static __exception int resolve_variables(JSContext *ctx, JSFunctionDef *s)
                     JSVarDef *vd = &s->vars[scope_idx];
                     if (vd->scope_level == scope) {
                         if (scope_idx != s->arguments_arg_idx) {
-                            if (vd->var_kind == JS_VAR_FUNCTION_DECL ||
-                                vd->var_kind == JS_VAR_NEW_FUNCTION_DECL) {
+                            if (vd->var_kind == JSVarKindEnum::JS_VAR_FUNCTION_DECL ||
+                                vd->var_kind == JSVarKindEnum::JS_VAR_NEW_FUNCTION_DECL) {
                                 /* Initialize lexical variable upon entering scope */
                                 dbuf_putc(&bc_out, OP_fclosure);
                                 dbuf_put_u32(&bc_out, vd->func_pool_idx);
@@ -3446,16 +3448,16 @@ static int add_global_variables(JSContext *ctx, JSFunctionDef *fd)
     if (need_global_closures) {
         JSClosureTypeEnum closure_type;
         if (fd->module)
-            closure_type = JS_CLOSURE_MODULE_DECL;
+            closure_type = JSClosureTypeEnum::JS_CLOSURE_MODULE_DECL;
         else
-            closure_type = JS_CLOSURE_GLOBAL_DECL;
+            closure_type = JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL;
         for(i = 0; i < fd->global_var_count; i++) {
             JSVarKindEnum var_kind;
             hf = &fd->global_vars[i];
             if (hf->cpool_idx >= 0 && !hf->is_lexical) {
-                var_kind = JS_VAR_GLOBAL_FUNCTION_DECL;
+                var_kind = JSVarKindEnum::JS_VAR_GLOBAL_FUNCTION_DECL;
             } else {
-                var_kind = JS_VAR_NORMAL;
+                var_kind = JSVarKindEnum::JS_VAR_NORMAL;
             }
             if (add_closure_var(ctx, fd, closure_type, i, hf->var_name, hf->is_const,
                                 hf->is_lexical, var_kind) < 0)

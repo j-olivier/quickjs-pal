@@ -613,7 +613,7 @@ typedef struct JSStringRope {
     JSValue right; /* might be the empty string */
 } JSStringRope;
 
-typedef enum {
+enum class JSClosureTypeEnum : uint8_t {
     JS_CLOSURE_LOCAL, /* 'var_idx' is the index of a local variable in the parent function */
     JS_CLOSURE_ARG, /* 'var_idx' is the index of a argument variable in the parent function */
     JS_CLOSURE_REF, /* 'var_idx' is the index of a closure variable in the parent function */
@@ -624,24 +624,9 @@ typedef enum {
     JS_CLOSURE_GLOBAL, /* global variable (eval code only) */
     JS_CLOSURE_MODULE_DECL, /* definition of a module variable (eval code only) */
     JS_CLOSURE_MODULE_IMPORT, /* definition of a module import (eval code only) */ 
-} JSClosureTypeEnum;
+};
 
-typedef struct JSClosureVar {
-    /* uint8_t, not the enum, to keep the bit-field unsigned. */
-    uint8_t closure_type : 3; /* JSClosureTypeEnum */
-    uint8_t is_lexical : 1; /* lexical variable */
-    uint8_t is_const : 1; /* const variable (is_lexical = 1 if is_const = 1 */
-    uint8_t var_kind : 4; /* see JSVarKindEnum */
-    uint16_t var_idx; /* is_local = TRUE: index to a normal variable of the
-                    parent function. otherwise: index to a closure
-                    variable of the parent function */
-    JSAtom var_name;
-} JSClosureVar;
-
-#define ARG_SCOPE_INDEX 1
-#define ARG_SCOPE_END (-2)
-
-typedef enum {
+enum class JSVarKindEnum : uint8_t {
     /* XXX: add more variable kinds here instead of using bit fields */
     JS_VAR_NORMAL,
     JS_VAR_FUNCTION_DECL, /* lexical var with function declaration */
@@ -658,7 +643,27 @@ typedef enum {
     JS_VAR_USING, /* using declaration variable */
     JS_VAR_USING_METHOD, /* hidden local holding the cached dispose method 
                             for a JS_VAR_USING var */
-} JSVarKindEnum;
+};
+
+/* the private accessor kinds are ordered: getter, setter, getter+setter */
+static inline JSVarKindEnum js_var_kind_add(JSVarKindEnum k, int delta)
+{
+    return (JSVarKindEnum)((int)k + delta);
+}
+
+typedef struct JSClosureVar {
+    JSClosureTypeEnum closure_type : 3;
+    uint8_t is_lexical : 1; /* lexical variable */
+    uint8_t is_const : 1; /* const variable (is_lexical = 1 if is_const = 1 */
+    JSVarKindEnum var_kind : 4;
+    uint16_t var_idx; /* is_local = TRUE: index to a normal variable of the
+                    parent function. otherwise: index to a closure
+                    variable of the parent function */
+    JSAtom var_name;
+} JSClosureVar;
+
+#define ARG_SCOPE_INDEX 1
+#define ARG_SCOPE_END (-2)
 
 typedef struct JSBytecodeVarDef {
     JSAtom var_name;
@@ -670,7 +675,7 @@ typedef struct JSBytecodeVarDef {
     uint8_t is_lexical : 1;
     uint8_t is_captured : 1; /* XXX: could remove and use a var_ref_idx value */
     uint8_t has_scope: 1; /* true if JSVarDef.scope_level != 0 */
-    uint8_t var_kind : 4; /* see JSVarKindEnum */
+    JSVarKindEnum var_kind : 4;
     /* If is_captured = TRUE, provides, the index of the corresponding
        JSVarRef on stack. It would be more compact to have a separate
        table with the corresponding inverted table but it requires

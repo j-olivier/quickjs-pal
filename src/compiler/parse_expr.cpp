@@ -997,23 +997,24 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             JSFunctionDef *method_fd;
 
             if (is_private) {
-                int idx, var_kind, is_static1;
+                int idx, is_static1;
+                JSVarKindEnum var_kind;
                 idx = find_private_class_field(ctx, fd, name, fd->scope_level);
                 if (idx >= 0) {
                     var_kind = fd->vars[idx].var_kind;
                     is_static1 = fd->vars[idx].is_static_private;
-                    if (var_kind == JS_VAR_PRIVATE_FIELD ||
-                        var_kind == JS_VAR_PRIVATE_METHOD ||
-                        var_kind == JS_VAR_PRIVATE_GETTER_SETTER ||
-                        var_kind == (JS_VAR_PRIVATE_GETTER + is_set) ||
-                        (var_kind == (JS_VAR_PRIVATE_GETTER + 1 - is_set) &&
+                    if (var_kind == JSVarKindEnum::JS_VAR_PRIVATE_FIELD ||
+                        var_kind == JSVarKindEnum::JS_VAR_PRIVATE_METHOD ||
+                        var_kind == JSVarKindEnum::JS_VAR_PRIVATE_GETTER_SETTER ||
+                        var_kind == js_var_kind_add(JSVarKindEnum::JS_VAR_PRIVATE_GETTER, is_set) ||
+                        (var_kind == js_var_kind_add(JSVarKindEnum::JS_VAR_PRIVATE_GETTER, 1 - is_set) &&
                          is_static != is_static1)) {
                         goto private_field_already_defined;
                     }
-                    fd->vars[idx].var_kind = JS_VAR_PRIVATE_GETTER_SETTER;
+                    fd->vars[idx].var_kind = JSVarKindEnum::JS_VAR_PRIVATE_GETTER_SETTER;
                 } else {
                     if (add_private_class_field(s, fd, name,
-                                                (JSVarKindEnum)(JS_VAR_PRIVATE_GETTER + is_set), is_static) < 0)
+                                                js_var_kind_add(JSVarKindEnum::JS_VAR_PRIVATE_GETTER, is_set), is_static) < 0)
                         goto fail;
                 }
                 class_fields[is_static].need_brand = TRUE;
@@ -1038,7 +1039,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                         goto fail;
                     emit_atom(s, setter_name);
                     ret = add_private_class_field(s, fd, setter_name,
-                                                  JS_VAR_PRIVATE_SETTER, is_static);
+                                                  JSVarKindEnum::JS_VAR_PRIVATE_SETTER, is_static);
                     JS_FreeAtom(ctx, setter_name);
                     if (ret < 0)
                         goto fail;
@@ -1073,7 +1074,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                     goto private_field_already_defined;
                 }
                 if (add_private_class_field(s, fd, name,
-                                            JS_VAR_PRIVATE_FIELD, is_static) < 0)
+                                            JSVarKindEnum::JS_VAR_PRIVATE_FIELD, is_static) < 0)
                     goto fail;
                 emit_op(s, OP_private_symbol);
                 emit_atom(s, name);
@@ -1179,7 +1180,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                     goto fail;
                 }
                 if (add_private_class_field(s, fd, name,
-                                            JS_VAR_PRIVATE_METHOD, is_static) < 0)
+                                            JSVarKindEnum::JS_VAR_PRIVATE_METHOD, is_static) < 0)
                     goto fail;
                 emit_op(s, OP_set_home_object);
                 emit_op(s, OP_set_name);

@@ -223,11 +223,11 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
             int i;
             for(i = 0; i < fd->closure_var_count; i++) {
                 JSClosureVar *cv = &fd->closure_var[i];
-                if (cv->closure_type != JS_CLOSURE_GLOBAL_REF &&
-                    cv->closure_type != JS_CLOSURE_GLOBAL_DECL &&
-                    cv->closure_type != JS_CLOSURE_GLOBAL &&
-                    cv->closure_type != JS_CLOSURE_MODULE_DECL &&
-                    cv->closure_type != JS_CLOSURE_MODULE_IMPORT) {
+                if (cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF &&
+                    cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL &&
+                    cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_GLOBAL &&
+                    cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_MODULE_DECL &&
+                    cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_MODULE_IMPORT) {
                     JS_FreeAtom(ctx, cv->var_name);
                     cv->var_name = JS_ATOM_NULL;
                 }

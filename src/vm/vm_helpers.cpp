@@ -1183,7 +1183,7 @@ static JSVarRef *js_closure_define_global_var(JSContext *ctx, JSClosureVar *cv,
                 var_ref = pr->u.var_ref;
                 js_rc(var_ref)->ref_count++;
             }
-            if (cv->var_kind == JS_VAR_GLOBAL_FUNCTION_DECL &&
+            if (cv->var_kind == JSVarKindEnum::JS_VAR_GLOBAL_FUNCTION_DECL &&
                 (prs->flags & JS_PROP_CONFIGURABLE)) {
                 /* update the property flags if possible when
                    declaring a global function */
@@ -1284,12 +1284,12 @@ static JSValue js_closure2(JSContext *ctx, JSValue func_obj,
             /* first pass to check the global variable definitions */
             for(i = 0; i < b->closure_var_count; i++) {
                 JSClosureVar *cv = &b->closure_var[i];
-                if (cv->closure_type == JS_CLOSURE_GLOBAL_DECL) {
+                if (cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL) {
                     int flags;
                     flags = 0;
                     if (cv->is_lexical)
                         flags |= DEFINE_GLOBAL_LEX_VAR;
-                    if (cv->var_kind == JS_VAR_GLOBAL_FUNCTION_DECL)
+                    if (cv->var_kind == JSVarKindEnum::JS_VAR_GLOBAL_FUNCTION_DECL)
                         flags |= DEFINE_GLOBAL_FUNC_VAR;
                     if (JS_CheckDefineGlobalVar(ctx, cv->var_name, flags))
                         goto fail;
@@ -1300,28 +1300,28 @@ static JSValue js_closure2(JSContext *ctx, JSValue func_obj,
             JSClosureVar *cv = &b->closure_var[i];
             JSVarRef *var_ref;
             switch(cv->closure_type) {
-            case JS_CLOSURE_MODULE_IMPORT:
+            case JSClosureTypeEnum::JS_CLOSURE_MODULE_IMPORT:
                 /* imported from other modules */
                 continue;
-            case JS_CLOSURE_MODULE_DECL:
+            case JSClosureTypeEnum::JS_CLOSURE_MODULE_DECL:
                 var_ref = js_create_var_ref(ctx, cv->is_lexical);
                 break;
-            case JS_CLOSURE_GLOBAL_DECL:
+            case JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL:
                 var_ref = js_closure_define_global_var(ctx, cv, b->is_direct_or_indirect_eval);
                 break;
-            case JS_CLOSURE_GLOBAL:
+            case JSClosureTypeEnum::JS_CLOSURE_GLOBAL:
                 var_ref = js_closure_global_var(ctx, cv);
                 break;
-            case JS_CLOSURE_LOCAL:
+            case JSClosureTypeEnum::JS_CLOSURE_LOCAL:
                 /* reuse the existing variable reference if it already exists */
                 var_ref = get_var_ref(ctx, sf, cv->var_idx, FALSE);
                 break;
-            case JS_CLOSURE_ARG:
+            case JSClosureTypeEnum::JS_CLOSURE_ARG:
                 /* reuse the existing variable reference if it already exists */
                 var_ref = get_var_ref(ctx, sf, cv->var_idx, TRUE);
                 break;
-            case JS_CLOSURE_REF:
-            case JS_CLOSURE_GLOBAL_REF:
+            case JSClosureTypeEnum::JS_CLOSURE_REF:
+            case JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF:
                 var_ref = cur_var_refs[cv->var_idx];
                 js_rc(var_ref)->ref_count++;
                 break;
