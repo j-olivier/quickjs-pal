@@ -50,24 +50,24 @@ static char *now_get_canonical_timezone(JSContext *ctx, JSValueConst val)
         return NULL;
     }
 
-    str = JS_ToCString(ctx, val);
+    str = ctx->ToCString(val);
     if (!str)
         return NULL;
 
     ret = ti_parse_temporal_timezone_string(str, &offset_ns);
     if (ret < 0) {
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         ctx->ThrowRangeError("invalid time zone");
         return NULL;
     }
 
     if (ti_canonicalize_timezone_identifier(str, offset_ns, buf, sizeof(buf)) < 0) {
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         ctx->ThrowRangeError("invalid time zone");
         return NULL;
     }
 
-    JS_FreeCString(ctx, str);
+    ctx->FreeCString(str);
     return js_strdup(ctx, buf);
 }
 
@@ -183,7 +183,7 @@ static JSValue js_now_timeZoneId(JSContext *ctx, JSValueConst this_val,
     char tz[TI_TIMEZONE_BUF_SIZE];
     (void)argc; (void)argv;
     ti_get_default_timezone(tz, sizeof(tz));
-    r = JS_NewString(ctx, tz);
+    r = ctx->NewString(tz);
     return r;
 }
 
@@ -200,17 +200,17 @@ static const JSCFunctionListEntry js_now_funcs[] = {
 int js_add_now(JSContext *ctx, JSValue temporal_obj)
 {
     JSValue now_obj;
-    now_obj = JS_NewObject(ctx);
+    now_obj = ctx->NewObject();
     if (JS_IsException(now_obj))
         return -1;
     if (JS_SetPropertyFunctionList(ctx, now_obj, js_now_funcs,
                                     countof(js_now_funcs)) < 0) {
-        JS_FreeValue(ctx, now_obj);
+        ctx->FreeValue(now_obj);
         return -1;
     }
-    if (JS_DefinePropertyValueStr(ctx, temporal_obj, "Now", now_obj,
+    if (ctx->DefinePropertyValueStr(temporal_obj, "Now", now_obj,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0) {
-        JS_FreeValue(ctx, now_obj);
+        ctx->FreeValue(now_obj);
         return -1;
     }
     return 0;

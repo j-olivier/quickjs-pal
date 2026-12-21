@@ -260,7 +260,7 @@ static __exception int js_parse_import(JSParseState *s)
         }
         idx = add_req_module_entry(ctx, m, module_name, attributes);
         JS_FreeAtom(ctx, module_name);
-        JS_FreeValue(ctx, attributes);
+        ctx->FreeValue(attributes);
         if (idx < 0)
             return -1;
     } else {

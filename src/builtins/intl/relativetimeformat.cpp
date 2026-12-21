@@ -104,52 +104,52 @@ static JSValue js_relativetimeformat_constructor(JSContext *ctx,
     }
 
     if (argc > 1 && !JS_IsUndefined(argv[1])) {
-        JSValue options = JS_ToObject(ctx, argv[1]);
+        JSValue options = ctx->ToObject(argv[1]);
         if (JS_IsException(options))
             goto fail;
         /* localeMatcher (read for spec order) */
         {
-            JSValue v = JS_GetPropertyStr(ctx, options, "localeMatcher");
+            JSValue v = ctx->GetPropertyStr(options, "localeMatcher");
             if (JS_IsException(v)) {
-                JS_FreeValue(ctx, options);
+                ctx->FreeValue(options);
                 goto fail;
             }
             if (!JS_IsUndefined(v)) {
-                const char *str = JS_ToCStringNZ(ctx, v);
-                JS_FreeValue(ctx, v);
+                const char *str = ctx->ToCStringNZ(v);
+                ctx->FreeValue(v);
                 if (!str) {
-                    JS_FreeValue(ctx, options);
+                    ctx->FreeValue(options);
                     goto fail;
                 }
                 if (strcmp(str, "lookup") && strcmp(str, "best fit")) {
                     ctx->ThrowRangeError("invalid localeMatcher option");
-                    JS_FreeCString(ctx, str);
-                    JS_FreeValue(ctx, options);
+                    ctx->FreeCString(str);
+                    ctx->FreeValue(options);
                     goto fail;
                 }
-                JS_FreeCString(ctx, str);
+                ctx->FreeCString(str);
             } else {
-                JS_FreeValue(ctx, v);
+                ctx->FreeValue(v);
             }
         }
         /* numberingSystem (read for spec order) */
         {
-            JSValue v = JS_GetPropertyStr(ctx, options, "numberingSystem");
+            JSValue v = ctx->GetPropertyStr(options, "numberingSystem");
             if (JS_IsException(v)) {
-                JS_FreeValue(ctx, options);
+                ctx->FreeValue(options);
                 goto fail;
             }
             if (!JS_IsUndefined(v)) {
-                const char *str = JS_ToCStringNZ(ctx, v);
-                JS_FreeValue(ctx, v);
+                const char *str = ctx->ToCStringNZ(v);
+                ctx->FreeValue(v);
                 if (!str) {
-                    JS_FreeValue(ctx, options);
+                    ctx->FreeValue(options);
                     goto fail;
                 }
                 if (!is_valid_locale_type(str)) {
                     ctx->ThrowRangeError("invalid numberingSystem option");
-                    JS_FreeCString(ctx, str);
-                    JS_FreeValue(ctx, options);
+                    ctx->FreeCString(str);
+                    ctx->FreeValue(options);
                     goto fail;
                 }
                 {
@@ -159,72 +159,72 @@ static JSValue js_relativetimeformat_constructor(JSContext *ctx,
                         s->numberingSystem = ns;
                     }
                 }
-                JS_FreeCString(ctx, str);
+                ctx->FreeCString(str);
             } else {
-                JS_FreeValue(ctx, v);
+                ctx->FreeValue(v);
             }
         }
         {
-            JSValue v = JS_GetPropertyStr(ctx, options, "style");
+            JSValue v = ctx->GetPropertyStr(options, "style");
             if (JS_IsException(v)) {
-                JS_FreeValue(ctx, options);
+                ctx->FreeValue(options);
                 goto fail;
             }
             if (!JS_IsUndefined(v)) {
-                const char *str = JS_ToCStringNZ(ctx, v);
-                JS_FreeValue(ctx, v);
+                const char *str = ctx->ToCStringNZ(v);
+                ctx->FreeValue(v);
                 if (!str) {
-                    JS_FreeValue(ctx, options);
+                    ctx->FreeValue(options);
                     goto fail;
                 }
                 if (strcmp(str, "long") && strcmp(str, "short") && strcmp(str, "narrow")) {
                     ctx->ThrowRangeError("invalid style option");
-                    JS_FreeCString(ctx, str);
-                    JS_FreeValue(ctx, options);
+                    ctx->FreeCString(str);
+                    ctx->FreeValue(options);
                     goto fail;
                 }
                 js_free(ctx, s->style);
                 s->style = js_strdup(ctx, str);
-                JS_FreeCString(ctx, str);
+                ctx->FreeCString(str);
                 if (!s->style) {
-                    JS_FreeValue(ctx, options);
+                    ctx->FreeValue(options);
                     goto fail;
                 }
             } else {
-                JS_FreeValue(ctx, v);
+                ctx->FreeValue(v);
             }
         }
         {
-            JSValue v = JS_GetPropertyStr(ctx, options, "numeric");
+            JSValue v = ctx->GetPropertyStr(options, "numeric");
             if (JS_IsException(v)) {
-                JS_FreeValue(ctx, options);
+                ctx->FreeValue(options);
                 goto fail;
             }
             if (!JS_IsUndefined(v)) {
-                const char *str = JS_ToCStringNZ(ctx, v);
-                JS_FreeValue(ctx, v);
+                const char *str = ctx->ToCStringNZ(v);
+                ctx->FreeValue(v);
                 if (!str) {
-                    JS_FreeValue(ctx, options);
+                    ctx->FreeValue(options);
                     goto fail;
                 }
                 if (strcmp(str, "always") && strcmp(str, "auto")) {
                     ctx->ThrowRangeError("invalid numeric option");
-                    JS_FreeCString(ctx, str);
-                    JS_FreeValue(ctx, options);
+                    ctx->FreeCString(str);
+                    ctx->FreeValue(options);
                     goto fail;
                 }
                 js_free(ctx, s->numeric);
                 s->numeric = js_strdup(ctx, str);
-                JS_FreeCString(ctx, str);
+                ctx->FreeCString(str);
                 if (!s->numeric) {
-                    JS_FreeValue(ctx, options);
+                    ctx->FreeValue(options);
                     goto fail;
                 }
             } else {
-                JS_FreeValue(ctx, v);
+                ctx->FreeValue(v);
             }
         }
-        JS_FreeValue(ctx, options);
+        ctx->FreeValue(options);
     }
 
     /* Rebuild locale with preserved Unicode extensions */
@@ -276,7 +276,7 @@ static JSValue js_relativetimeformat_constructor(JSContext *ctx,
     if (s->style) js_free(ctx, s->style);
     if (s->numeric) js_free(ctx, s->numeric);
     js_free(ctx, s);
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -293,7 +293,7 @@ static int js_relativetimeformat_validate(JSContext *ctx, int argc, JSValueConst
     const char *str;
 
     /* ToNumber(value) */
-    if (JS_ToFloat64(ctx, &d, argv[0]) < 0)
+    if (ctx->ToFloat64(&d, argv[0]) < 0)
         return -1;
     if (!isfinite(d))
         return ctx->ThrowRangeError("invalid value"), -1;
@@ -302,15 +302,15 @@ static int js_relativetimeformat_validate(JSContext *ctx, int argc, JSValueConst
     /* Validate unit */
     {
         size_t slen;
-        str = JS_ToCStringLen(ctx, &slen, argv[1]);
+        str = ctx->ToCStringLen(&slen, argv[1]);
         if (!str)
             return -1;
         if (strlen(str) != slen) {
-            JS_FreeCString(ctx, str);
+            ctx->FreeCString(str);
             goto invalid_unit;
         }
         pstrcpy(unit_buf, unit_buf_size, str);
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
     }
 
     /* normalize plural forms to singular by stripping trailing 's' */
@@ -702,25 +702,25 @@ static JSValue rtf_format_number_value(JSContext *ctx, JSRelativeTimeFormatData 
     JSValue argv[2];
     JSValue ret;
 
-    argv[0] = JS_NewString(ctx, s->locale);
+    argv[0] = ctx->NewString(s->locale);
     if (JS_IsException(argv[0]))
         return argv[0];
 
-    argv[1] = JS_NewObject(ctx);
+    argv[1] = ctx->NewObject();
     if (JS_IsException(argv[1])) {
-        JS_FreeValue(ctx, argv[0]);
+        ctx->FreeValue(argv[0]);
         return argv[1];
     }
 
-    JS_SetPropertyStr(ctx, argv[1], "numberingSystem", JS_NewString(ctx, js_intl_numbering_system_to_string(s->numberingSystem)));
+    ctx->SetPropertyStr(argv[1], "numberingSystem", ctx->NewString(js_intl_numbering_system_to_string(s->numberingSystem)));
     /* Some locales use min2 grouping by default (e.g. Polish) */
     if (strstart(s->locale, "pl", NULL)) {
-        JS_SetPropertyStr(ctx, argv[1], "useGrouping", JS_NewString(ctx, "min2"));
+        ctx->SetPropertyStr(argv[1], "useGrouping", ctx->NewString("min2"));
     }
 
     ret = js_numberformat_format_number(ctx, value, 2, argv);
-    JS_FreeValue(ctx, argv[0]);
-    JS_FreeValue(ctx, argv[1]);
+    ctx->FreeValue(argv[0]);
+    ctx->FreeValue(argv[1]);
     return ret;
 }
 
@@ -734,32 +734,32 @@ static int rtf_add_number_parts(JSContext *ctx, JSValue arr, int *pidx, const ch
 
     while (*p) {
         if (group_len > 0 && !memcmp(p, group_sep, (size_t)group_len)) {
-            JSValue part = JS_NewObject(ctx);
+            JSValue part = ctx->NewObject();
             if (JS_IsException(part)) return -1;
-            JS_SetPropertyStr(ctx, part, "type", JS_NewString(ctx, "group"));
-            JS_SetPropertyStr(ctx, part, "value", JS_NewStringLen(ctx, p, (size_t)group_len));
-            JS_SetPropertyStr(ctx, part, "unit", JS_NewString(ctx, unit_name));
-            JS_DefinePropertyValueUint32(ctx, arr, (uint32_t)(*pidx)++, part, JS_PROP_C_W_E);
+            ctx->SetPropertyStr(part, "type", ctx->NewString("group"));
+            ctx->SetPropertyStr(part, "value", ctx->NewStringLen(p, (size_t)group_len));
+            ctx->SetPropertyStr(part, "unit", ctx->NewString(unit_name));
+            ctx->DefinePropertyValueUint32(arr, (uint32_t)(*pidx)++, part, JS_PROP_C_W_E);
             p += group_len;
         } else if (decimal_len > 0 && !memcmp(p, decimal_sep, (size_t)decimal_len)) {
-            JSValue part = JS_NewObject(ctx);
+            JSValue part = ctx->NewObject();
             if (JS_IsException(part)) return -1;
-            JS_SetPropertyStr(ctx, part, "type", JS_NewString(ctx, "decimal"));
-            JS_SetPropertyStr(ctx, part, "value", JS_NewStringLen(ctx, p, (size_t)decimal_len));
-            JS_SetPropertyStr(ctx, part, "unit", JS_NewString(ctx, unit_name));
-            JS_DefinePropertyValueUint32(ctx, arr, (uint32_t)(*pidx)++, part, JS_PROP_C_W_E);
+            ctx->SetPropertyStr(part, "type", ctx->NewString("decimal"));
+            ctx->SetPropertyStr(part, "value", ctx->NewStringLen(p, (size_t)decimal_len));
+            ctx->SetPropertyStr(part, "unit", ctx->NewString(unit_name));
+            ctx->DefinePropertyValueUint32(arr, (uint32_t)(*pidx)++, part, JS_PROP_C_W_E);
             p += decimal_len;
             in_fraction = 1;
         } else if (*p >= '0' && *p <= '9') {
             const char *start = p;
             while (*p >= '0' && *p <= '9') p++;
             {
-                JSValue part = JS_NewObject(ctx);
+                JSValue part = ctx->NewObject();
                 if (JS_IsException(part)) return -1;
-                JS_SetPropertyStr(ctx, part, "type", JS_NewString(ctx, in_fraction ? "fraction" : "integer"));
-                JS_SetPropertyStr(ctx, part, "value", JS_NewStringLen(ctx, start, (size_t)(p - start)));
-                JS_SetPropertyStr(ctx, part, "unit", JS_NewString(ctx, unit_name));
-                JS_DefinePropertyValueUint32(ctx, arr, (uint32_t)(*pidx)++, part, JS_PROP_C_W_E);
+                ctx->SetPropertyStr(part, "type", ctx->NewString(in_fraction ? "fraction" : "integer"));
+                ctx->SetPropertyStr(part, "value", ctx->NewStringLen(start, (size_t)(p - start)));
+                ctx->SetPropertyStr(part, "unit", ctx->NewString(unit_name));
+                ctx->DefinePropertyValueUint32(arr, (uint32_t)(*pidx)++, part, JS_PROP_C_W_E);
             }
         } else {
             p++;
@@ -802,7 +802,7 @@ static JSValue js_relativetimeformat_format(JSContext *ctx, JSValueConst this_va
     if (!strcmp(s->numeric, "auto") && (ivalue == -1 || ivalue == 0 || ivalue == 1)) {
         auto_exc = rtf_auto_exception(s->locale, unit_idx, ivalue);
         if (auto_exc)
-            return JS_NewString(ctx, auto_exc);
+            return ctx->NewString(auto_exc);
     }
 
     /* Determine plural */
@@ -830,9 +830,9 @@ static JSValue js_relativetimeformat_format(JSContext *ctx, JSValueConst this_va
             return num_val;
     }
 
-    num_str = JS_ToCString(ctx, num_val);
+    num_str = ctx->ToCString(num_val);
     if (!num_str) {
-        JS_FreeValue(ctx, num_val);
+        ctx->FreeValue(num_val);
         return JS_EXCEPTION;
     }
 
@@ -853,16 +853,16 @@ static JSValue js_relativetimeformat_format(JSContext *ctx, JSValueConst this_va
     dbuf_putc(&db, '\0');
     if (dbuf_error(&db)) {
         dbuf_free(&db);
-        JS_FreeCString(ctx, num_str);
-        JS_FreeValue(ctx, num_val);
+        ctx->FreeCString(num_str);
+        ctx->FreeValue(num_val);
         return JS_EXCEPTION;
     }
 
-    JS_FreeCString(ctx, num_str);
-    JS_FreeValue(ctx, num_val);
+    ctx->FreeCString(num_str);
+    ctx->FreeValue(num_val);
 
     {
-        JSValue ret = JS_NewString(ctx, (char *)db.buf);
+        JSValue ret = ctx->NewString((char *)db.buf);
         dbuf_free(&db);
         return ret;
     }
@@ -890,13 +890,13 @@ static JSValue js_relativetimeformat_formatToParts(JSContext *ctx, JSValueConst 
     if (js_relativetimeformat_validate(ctx, argc, argv, &value, unit_buf, sizeof(unit_buf)) < 0)
         return JS_EXCEPTION;
 
-    arr = JS_NewArray(ctx);
+    arr = ctx->NewArray();
     if (JS_IsException(arr))
         return arr;
 
     unit_idx = rtf_unit_idx(unit_buf);
     if (unit_idx < 0) {
-        JS_FreeValue(ctx, arr);
+        ctx->FreeValue(arr);
         return ctx->ThrowRangeError("invalid unit"), JS_EXCEPTION;
     }
 
@@ -909,14 +909,14 @@ static JSValue js_relativetimeformat_formatToParts(JSContext *ctx, JSValueConst 
     if (!strcmp(s->numeric, "auto") && (ivalue == -1 || ivalue == 0 || ivalue == 1)) {
         auto_exc = rtf_auto_exception(s->locale, unit_idx, ivalue);
         if (auto_exc) {
-            JSValue part = JS_NewObject(ctx);
+            JSValue part = ctx->NewObject();
             if (JS_IsException(part)) {
-                JS_FreeValue(ctx, arr);
+                ctx->FreeValue(arr);
                 return part;
             }
-            JS_SetPropertyStr(ctx, part, "type", JS_NewString(ctx, "literal"));
-            JS_SetPropertyStr(ctx, part, "value", JS_NewString(ctx, auto_exc));
-            JS_DefinePropertyValueUint32(ctx, arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
+            ctx->SetPropertyStr(part, "type", ctx->NewString("literal"));
+            ctx->SetPropertyStr(part, "value", ctx->NewString(auto_exc));
+            ctx->DefinePropertyValueUint32(arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
             return arr;
         }
     }
@@ -944,78 +944,78 @@ static JSValue js_relativetimeformat_formatToParts(JSContext *ctx, JSValueConst 
         if (value == 0.0) abs_val = 0.0;
         num_val = rtf_format_number_value(ctx, s, abs_val);
         if (JS_IsException(num_val)) {
-            JS_FreeValue(ctx, arr);
+            ctx->FreeValue(arr);
             return num_val;
         }
     }
 
-    num_str = JS_ToCString(ctx, num_val);
+    num_str = ctx->ToCString(num_val);
     if (!num_str) {
-        JS_FreeValue(ctx, num_val);
-        JS_FreeValue(ctx, arr);
+        ctx->FreeValue(num_val);
+        ctx->FreeValue(arr);
         return JS_EXCEPTION;
     }
 
     if (value > 0 || (value == 0.0 && !signbit(value))) {
         if (fut_pre[0]) {
-            JSValue part = JS_NewObject(ctx);
+            JSValue part = ctx->NewObject();
             if (!JS_IsException(part)) {
-                JS_SetPropertyStr(ctx, part, "type", JS_NewString(ctx, "literal"));
-                JS_SetPropertyStr(ctx, part, "value", JS_NewString(ctx, fut_pre));
-                JS_DefinePropertyValueUint32(ctx, arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
+                ctx->SetPropertyStr(part, "type", ctx->NewString("literal"));
+                ctx->SetPropertyStr(part, "value", ctx->NewString(fut_pre));
+                ctx->DefinePropertyValueUint32(arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
             }
         }
         if (rtf_add_number_parts(ctx, arr, &idx, num_str, unit_buf,
                                  NS_DECIMAL(ldata->symbols), NS_GROUP(ldata->symbols)) < 0) {
-            JS_FreeCString(ctx, num_str);
-            JS_FreeValue(ctx, num_val);
-            JS_FreeValue(ctx, arr);
+            ctx->FreeCString(num_str);
+            ctx->FreeValue(num_val);
+            ctx->FreeValue(arr);
             return JS_EXCEPTION;
         }
         {
             char lit_buf[64];
             snprintf(lit_buf, sizeof(lit_buf), " %s%s", unit_str, fut_suf);
             {
-                JSValue part = JS_NewObject(ctx);
+                JSValue part = ctx->NewObject();
                 if (!JS_IsException(part)) {
-                    JS_SetPropertyStr(ctx, part, "type", JS_NewString(ctx, "literal"));
-                    JS_SetPropertyStr(ctx, part, "value", JS_NewString(ctx, lit_buf));
-                    JS_DefinePropertyValueUint32(ctx, arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
+                    ctx->SetPropertyStr(part, "type", ctx->NewString("literal"));
+                    ctx->SetPropertyStr(part, "value", ctx->NewString(lit_buf));
+                    ctx->DefinePropertyValueUint32(arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
                 }
             }
         }
     } else {
         if (past_pre[0]) {
-            JSValue part = JS_NewObject(ctx);
+            JSValue part = ctx->NewObject();
             if (!JS_IsException(part)) {
-                JS_SetPropertyStr(ctx, part, "type", JS_NewString(ctx, "literal"));
-                JS_SetPropertyStr(ctx, part, "value", JS_NewString(ctx, past_pre));
-                JS_DefinePropertyValueUint32(ctx, arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
+                ctx->SetPropertyStr(part, "type", ctx->NewString("literal"));
+                ctx->SetPropertyStr(part, "value", ctx->NewString(past_pre));
+                ctx->DefinePropertyValueUint32(arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
             }
         }
         if (rtf_add_number_parts(ctx, arr, &idx, num_str, unit_buf,
                                  NS_DECIMAL(ldata->symbols), NS_GROUP(ldata->symbols)) < 0) {
-            JS_FreeCString(ctx, num_str);
-            JS_FreeValue(ctx, num_val);
-            JS_FreeValue(ctx, arr);
+            ctx->FreeCString(num_str);
+            ctx->FreeValue(num_val);
+            ctx->FreeValue(arr);
             return JS_EXCEPTION;
         }
         {
             char lit_buf[64];
             snprintf(lit_buf, sizeof(lit_buf), " %s%s", unit_str, past_suf);
             {
-                JSValue part = JS_NewObject(ctx);
+                JSValue part = ctx->NewObject();
                 if (!JS_IsException(part)) {
-                    JS_SetPropertyStr(ctx, part, "type", JS_NewString(ctx, "literal"));
-                    JS_SetPropertyStr(ctx, part, "value", JS_NewString(ctx, lit_buf));
-                    JS_DefinePropertyValueUint32(ctx, arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
+                    ctx->SetPropertyStr(part, "type", ctx->NewString("literal"));
+                    ctx->SetPropertyStr(part, "value", ctx->NewString(lit_buf));
+                    ctx->DefinePropertyValueUint32(arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
                 }
             }
         }
     }
 
-    JS_FreeCString(ctx, num_str);
-    JS_FreeValue(ctx, num_val);
+    ctx->FreeCString(num_str);
+    ctx->FreeValue(num_val);
     return arr;
 }
 
@@ -1027,18 +1027,18 @@ static JSValue js_relativetimeformat_resolvedOptions(JSContext *ctx, JSValueCons
     if (!s)
         return JS_EXCEPTION;
 
-    obj = JS_NewObject(ctx);
+    obj = ctx->NewObject();
     if (JS_IsException(obj))
         return JS_EXCEPTION;
 
-    JS_DefinePropertyValueStr(ctx, obj, "locale",
-                               JS_NewString(ctx, s->locale), JS_PROP_C_W_E);
-    JS_DefinePropertyValueStr(ctx, obj, "style",
-                               JS_NewString(ctx, s->style), JS_PROP_C_W_E);
-    JS_DefinePropertyValueStr(ctx, obj, "numeric",
-                               JS_NewString(ctx, s->numeric), JS_PROP_C_W_E);
-    JS_DefinePropertyValueStr(ctx, obj, "numberingSystem",
-                               JS_NewString(ctx, js_intl_numbering_system_to_string(s->numberingSystem)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "locale",
+                               ctx->NewString(s->locale), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "style",
+                               ctx->NewString(s->style), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "numeric",
+                               ctx->NewString(s->numeric), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "numberingSystem",
+                               ctx->NewString(js_intl_numbering_system_to_string(s->numberingSystem)), JS_PROP_C_W_E);
 
     return obj;
 }

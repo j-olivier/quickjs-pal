@@ -44,6 +44,8 @@
 
 #include "util/cutils.h"
 #include "libc/libc.h"
+#define JS_HOST_BUILD
+#include "internal.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -83,7 +85,7 @@ static int eval_buf(JSContext *ctx, const void *buf, int buf_len,
     } else {
         ret = 0;
     }
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     return ret;
 }
 

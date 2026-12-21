@@ -30,7 +30,7 @@ __exception int JS_ThisDateValue(JSContext *ctx, double *valp, JSValueConst this
     if (this_val.tag() == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(this_val);
         if (p->class_id == JS_CLASS_DATE && JS_IsNumber(p->u.object_data))
-            return JS_ToFloat64(ctx, valp, p->u.object_data);
+            return ctx->ToFloat64(valp, p->u.object_data);
     }
     ctx->ThrowTypeError("not a Date object");
     return -1;
@@ -41,9 +41,9 @@ static JSValue JS_SetThisDateValue(JSContext *ctx, JSValueConst this_val, double
     if (this_val.tag() == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(this_val);
         if (p->class_id == JS_CLASS_DATE) {
-            JS_FreeValue(ctx, p->u.object_data);
-            p->u.object_data = JS_NewFloat64(ctx, v);
-            return JS_DupValue(ctx, p->u.object_data);
+            ctx->FreeValue(p->u.object_data);
+            p->u.object_data = ctx->NewFloat64(v);
+            return ctx->DupValue(p->u.object_data);
         }
     }
     return ctx->ThrowTypeError("not a Date object");
@@ -237,7 +237,7 @@ static JSValue get_date_field(JSContext *ctx, JSValueConst this_val,
     if (magic & 0x100) {    // getYear
         fields[0] -= 1900;
     }
-    return JS_NewFloat64(ctx, fields[n]);
+    return ctx->NewFloat64(fields[n]);
 }
 
 static JSValue set_date_field(JSContext *ctx, JSValueConst this_val,
@@ -261,7 +261,7 @@ static JSValue set_date_field(JSContext *ctx, JSValueConst this_val,
     // Argument coercion is observable and must be done unconditionally.
     n = min_int(argc, end_field - first_field);
     for(i = 0; i < n; i++) {
-        if (JS_ToFloat64(ctx, &a, argv[i]))
+        if (ctx->ToFloat64(&a, argv[i]))
             return JS_EXCEPTION;
         if (!isfinite(a))
             res = FALSE;
@@ -394,7 +394,7 @@ JSValue get_date_string(JSContext *ctx, JSValueConst this_val,
             break;
         }
     }
-    return JS_NewStringLen(ctx, buf, pos);
+    return ctx->NewStringLen(buf, pos);
 }
 
 /* OS dependent: return the UTC time in ms since 1970. */
@@ -424,16 +424,16 @@ static JSValue js_date_constructor(JSContext *ctx, JSValueConst new_target,
         if (argv[0].tag() == JS_TAG_OBJECT) {
             JSObject *p = JS_VALUE_GET_OBJ(argv[0]);
             if (p->class_id == JS_CLASS_DATE && JS_IsNumber(p->u.object_data)) {
-                if (JS_ToFloat64(ctx, &val, p->u.object_data))
+                if (ctx->ToFloat64(&val, p->u.object_data))
                     return JS_EXCEPTION;
                 val = time_clip(val);
                 goto has_val;
             }
         }
-        v = JS_ToPrimitive(ctx, argv[0], JS_HINT_NONE);
+        v = ctx->ToPrimitive(argv[0], JS_HINT_NONE);
         if (JS_IsString(v)) {
             dv = js_Date_parse(ctx, JS_UNDEFINED, 1, (JSValueConst *)&v);
-            JS_FreeValue(ctx, v);
+            ctx->FreeValue(v);
             if (JS_IsException(dv))
                 return JS_EXCEPTION;
             if (JS_ToFloat64Free(ctx, &val, dv))
@@ -448,7 +448,7 @@ static JSValue js_date_constructor(JSContext *ctx, JSValueConst new_target,
         if (n > 7)
             n = 7;
         for(i = 0; i < n; i++) {
-            if (JS_ToFloat64(ctx, &fields[i], argv[i]))
+            if (ctx->ToFloat64(&fields[i], argv[i]))
                 return JS_EXCEPTION;
         }
         val = set_date_fields_checked(fields, 1, ctx->rt->pal);
@@ -458,18 +458,18 @@ has_val:
     JSValueConst args[3];
     args[0] = new_target;
     args[1] = ctx->class_proto[JS_CLASS_DATE];
-    args[2] = JS_NewFloat64(ctx, val);
+    args[2] = ctx->NewFloat64(val);
     rv = js___date_create(ctx, JS_UNDEFINED, 3, args);
 #else
     rv = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_DATE);
     if (!JS_IsException(rv))
-        JS_SetObjectData(ctx, rv, JS_NewFloat64(ctx, val));
+        JS_SetObjectData(ctx, rv, ctx->NewFloat64(val));
 #endif
     if (!JS_IsException(rv) && JS_IsUndefined(new_target)) {
         /* invoked as a function, return (new Date()).toString(); */
         JSValue s;
         s = get_date_string(ctx, rv, 0, NULL, 0x13);
-        JS_FreeValue(ctx, rv);
+        ctx->FreeValue(rv);
         rv = s;
     }
     return rv;
@@ -488,10 +488,10 @@ static JSValue js_Date_UTC(JSContext *ctx, JSValueConst this_val,
     if (n > 7)
         n = 7;
     for(i = 0; i < n; i++) {
-        if (JS_ToFloat64(ctx, &fields[i], argv[i]))
+        if (ctx->ToFloat64(&fields[i], argv[i]))
             return JS_EXCEPTION;
     }
-    return JS_NewFloat64(ctx, set_date_fields_checked(fields, 0, ctx->rt->pal));
+    return ctx->NewFloat64(set_date_fields_checked(fields, 0, ctx->rt->pal));
 }
 
 /* Date string parsing */
@@ -922,7 +922,7 @@ static JSValue js_Date_parse(JSContext *ctx, JSValueConst this_val,
 
     rv = JS_NAN;
 
-    s = JS_ToString(ctx, argv[0]);
+    s = ctx->ToString(argv[0]);
     if (JS_IsException(s))
         return JS_EXCEPTION;
 
@@ -951,10 +951,10 @@ static JSValue js_Date_parse(JSContext *ctx, JSValueConst this_val,
             for(i = 0; i < 7; i++)
                 fields1[i] = fields[i];
             d = set_date_fields(fields1, is_local, ctx->rt->pal) - fields[8] * 60000;
-            rv = JS_NewFloat64(ctx, d);
+            rv = ctx->NewFloat64(d);
         }
     }
-    JS_FreeValue(ctx, s);
+    ctx->FreeValue(s);
     return rv;
 }
 
@@ -962,7 +962,7 @@ static JSValue js_Date_now(JSContext *ctx, JSValueConst this_val,
                            int argc, JSValueConst *argv)
 {
     // now()
-    return JS_NewInt64(ctx, date_now(ctx->rt));
+    return ctx->NewInt64(date_now(ctx->rt));
 }
 
 static JSValue js_date_Symbol_toPrimitive(JSContext *ctx, JSValueConst this_val,
@@ -994,7 +994,7 @@ static JSValue js_date_Symbol_toPrimitive(JSContext *ctx, JSValueConst this_val,
     default:
         return ctx->ThrowTypeError("invalid hint");
     }
-    return JS_ToPrimitive(ctx, obj, hint_num | JS_HINT_FORCE_ORDINARY);
+    return ctx->ToPrimitive(obj, hint_num | JS_HINT_FORCE_ORDINARY);
 }
 
 static JSValue js_date_getTimezoneOffset(JSContext *ctx, JSValueConst this_val,
@@ -1009,7 +1009,7 @@ static JSValue js_date_getTimezoneOffset(JSContext *ctx, JSValueConst this_val,
         return JS_NAN;
     else
         /* assuming -8.64e15 <= v <= -8.64e15 */
-        return JS_NewInt64(ctx, getTimezoneOffset((int64_t)trunc(v), ctx->rt->pal));
+        return ctx->NewInt64(getTimezoneOffset((int64_t)trunc(v), ctx->rt->pal));
 }
 
 static JSValue js_date_getTime(JSContext *ctx, JSValueConst this_val,
@@ -1020,7 +1020,7 @@ static JSValue js_date_getTime(JSContext *ctx, JSValueConst this_val,
 
     if (JS_ThisDateValue(ctx, &v, this_val))
         return JS_EXCEPTION;
-    return JS_NewFloat64(ctx, v);
+    return ctx->NewFloat64(v);
 }
 
 static JSValue js_date_setTime(JSContext *ctx, JSValueConst this_val,
@@ -1029,7 +1029,7 @@ static JSValue js_date_setTime(JSContext *ctx, JSValueConst this_val,
     // setTime(v)
     double v;
 
-    if (JS_ThisDateValue(ctx, &v, this_val) || JS_ToFloat64(ctx, &v, argv[0]))
+    if (JS_ThisDateValue(ctx, &v, this_val) || ctx->ToFloat64(&v, argv[0]))
         return JS_EXCEPTION;
     return JS_SetThisDateValue(ctx, this_val, time_clip(v));
 }
@@ -1041,7 +1041,7 @@ static JSValue js_date_setYear(JSContext *ctx, JSValueConst this_val,
     double y;
     JSValueConst args[1];
 
-    if (JS_ThisDateValue(ctx, &y, this_val) || JS_ToFloat64(ctx, &y, argv[0]))
+    if (JS_ThisDateValue(ctx, &y, this_val) || ctx->ToFloat64(&y, argv[0]))
         return JS_EXCEPTION;
     y = +y;
     if (isfinite(y)) {
@@ -1049,7 +1049,7 @@ static JSValue js_date_setYear(JSContext *ctx, JSValueConst this_val,
         if (y >= 0 && y < 100)
             y += 1900;
     }
-    args[0] = JS_NewFloat64(ctx, y);
+    args[0] = ctx->NewFloat64(y);
     return set_date_field(ctx, this_val, 1, args, 0x011);
 }
 
@@ -1063,31 +1063,31 @@ static JSValue js_date_toJSON(JSContext *ctx, JSValueConst this_val,
     rv = JS_EXCEPTION;
     tv = JS_UNDEFINED;
 
-    obj = JS_ToObject(ctx, this_val);
-    tv = JS_ToPrimitive(ctx, obj, JS_HINT_NUMBER);
+    obj = ctx->ToObject(this_val);
+    tv = ctx->ToPrimitive(obj, JS_HINT_NUMBER);
     if (JS_IsException(tv))
         goto exception;
     if (JS_IsNumber(tv)) {
-        if (JS_ToFloat64(ctx, &d, tv) < 0)
+        if (ctx->ToFloat64(&d, tv) < 0)
             goto exception;
         if (!isfinite(d)) {
             rv = JS_NULL;
             goto done;
         }
     }
-    method = JS_GetProperty(ctx, obj, JS_ATOM_toISOString);
+    method = ctx->GetProperty(obj, JS_ATOM_toISOString);
     if (JS_IsException(method))
         goto exception;
     if (!JS_IsFunction(ctx, method)) {
         ctx->ThrowTypeError("object needs toISOString method");
-        JS_FreeValue(ctx, method);
+        ctx->FreeValue(method);
         goto exception;
     }
     rv = JS_CallFree(ctx, method, obj, 0, NULL);
 exception:
 done:
-    JS_FreeValue(ctx, obj);
-    JS_FreeValue(ctx, tv);
+    ctx->FreeValue(obj);
+    ctx->FreeValue(tv);
     return rv;
 }
 
@@ -1147,8 +1147,9 @@ static const JSCFunctionListEntry js_date_proto_funcs[] = {
     JS_CFUNC_DEF("toJSON", 1, js_date_toJSON ),
 };
 
-JSValue JS_NewDate(JSContext *ctx, double epoch_ms)
+JSValue JSContext::NewDate(double epoch_ms)
 {
+    JSContext *ctx = this;
     JSValue obj = JS_CreateFromConstructor(ctx, JS_UNDEFINED, JS_CLASS_DATE);
     if (JS_IsException(obj))
         return JS_EXCEPTION;
@@ -1169,6 +1170,6 @@ int JS_AddIntrinsicDate(JSContext *ctx)
                                     0);
     if (JS_IsException(obj))
         return -1;
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     return 0;
 }

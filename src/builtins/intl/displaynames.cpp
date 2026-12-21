@@ -101,7 +101,7 @@ static JSValue js_displaynames_constructor(JSContext *ctx,
     }
     /* type (required) */
     {
-        JSValue v = JS_GetPropertyStr(ctx, options, "type");
+        JSValue v = ctx->GetPropertyStr(options, "type");
         const char *str;
         int found = 0;
         size_t i;
@@ -109,11 +109,11 @@ static JSValue js_displaynames_constructor(JSContext *ctx,
             goto fail_options;
         if (JS_IsUndefined(v)) {
             ctx->ThrowTypeError("type option is required");
-            JS_FreeValue(ctx, v);
+            ctx->FreeValue(v);
             goto fail_options;
         }
-        str = JS_ToCStringNZ(ctx, v);
-        JS_FreeValue(ctx, v);
+        str = ctx->ToCStringNZ(v);
+        ctx->FreeValue(v);
         if (!str)
             goto fail_options;
         for (i = 0; i < countof(dn_type_names); i++) {
@@ -124,12 +124,12 @@ static JSValue js_displaynames_constructor(JSContext *ctx,
         }
         if (!found) {
             ctx->ThrowRangeError("invalid type option");
-            JS_FreeCString(ctx, str);
+            ctx->FreeCString(str);
             goto fail_options;
         }
         js_free(ctx, s->type);
         s->type = js_strdup(ctx, str);
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         if (!s->type)
             goto fail_options;
     }
@@ -160,11 +160,11 @@ static JSValue js_displaynames_constructor(JSContext *ctx,
             goto fail_options;
     }
 
-    JS_FreeValue(ctx, options);
+    ctx->FreeValue(options);
     JS_SetOpaque(obj, s);
     return obj;
  fail_options:
-    JS_FreeValue(ctx, options);
+    ctx->FreeValue(options);
  fail:
     if (s->locale) js_free(ctx, s->locale);
     if (s->style) js_free(ctx, s->style);
@@ -172,7 +172,7 @@ static JSValue js_displaynames_constructor(JSContext *ctx,
     if (s->fallback) js_free(ctx, s->fallback);
     if (s->languageDisplay) js_free(ctx, s->languageDisplay);
     js_free(ctx, s);
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -299,34 +299,34 @@ static JSValue js_displaynames_of(JSContext *ctx, JSValueConst this_val,
     const DisplayNamesData *dn = NULL;
     if (!s)
         return JS_EXCEPTION;
-    code = JS_ToCString(ctx, argv[0]);
+    code = ctx->ToCString(argv[0]);
     if (!code)
         return JS_EXCEPTION;
     if (!s->type) {
-        JS_FreeCString(ctx, code);
+        ctx->FreeCString(code);
         return ctx->ThrowTypeError("DisplayNames type not set");
     }
     if (!strcmp(s->type, "language")) {
         if (!is_wellformed_language_tag(code)) {
-            JS_FreeCString(ctx, code);
+            ctx->FreeCString(code);
             return ctx->ThrowRangeError("invalid language code");
         } else if (language_has_extension(code)) {
-            JS_FreeCString(ctx, code);
+            ctx->FreeCString(code);
             return ctx->ThrowRangeError("invalid language code");
         }
     } else if (!strcmp(s->type, "region")) {
         if (!is_valid_region(code)) {
-            JS_FreeCString(ctx, code);
+            ctx->FreeCString(code);
             return ctx->ThrowRangeError("invalid region code");
         }
     } else if (!strcmp(s->type, "calendar")) {
         if (!is_valid_calendar(code)) {
-            JS_FreeCString(ctx, code);
+            ctx->FreeCString(code);
             return ctx->ThrowRangeError("invalid calendar code");
         }
     } else if (!strcmp(s->type, "dateTimeField")) {
         if (!is_valid_datetimefield(code)) {
-            JS_FreeCString(ctx, code);
+            ctx->FreeCString(code);
             return ctx->ThrowRangeError("invalid dateTimeField code");
         }
     } else if (!strcmp(s->type, "currency")) {
@@ -334,7 +334,7 @@ static JSValue js_displaynames_of(JSContext *ctx, JSValueConst this_val,
         if (len != 3 || !(code[0] >= 'A' && code[0] <= 'Z') ||
             !(code[1] >= 'A' && code[1] <= 'Z') ||
             !(code[2] >= 'A' && code[2] <= 'Z')) {
-            JS_FreeCString(ctx, code);
+            ctx->FreeCString(code);
             return ctx->ThrowRangeError("invalid currency code");
         }
     }
@@ -366,17 +366,17 @@ static JSValue js_displaynames_of(JSContext *ctx, JSValueConst this_val,
     if (!name) {
         JSValue v;
         if (!strcmp(s->fallback, "none")) {
-            JS_FreeCString(ctx, code);
+            ctx->FreeCString(code);
             return JS_UNDEFINED;
         }
         /* fallback "code": return the code itself */
-        v = JS_NewString(ctx, code);
-        JS_FreeCString(ctx, code);
+        v = ctx->NewString(code);
+        ctx->FreeCString(code);
         return v;
     }
 
-    JS_FreeCString(ctx, code);
-    return JS_NewString(ctx, name);
+    ctx->FreeCString(code);
+    return ctx->NewString(name);
 }
 
 static JSValue js_displaynames_resolvedOptions(JSContext *ctx, JSValueConst this_val,
@@ -387,21 +387,21 @@ static JSValue js_displaynames_resolvedOptions(JSContext *ctx, JSValueConst this
     if (!s)
         return JS_EXCEPTION;
 
-    obj = JS_NewObject(ctx);
+    obj = ctx->NewObject();
     if (JS_IsException(obj))
         return JS_EXCEPTION;
 
-    JS_DefinePropertyValueStr(ctx, obj, "locale",
-                               JS_NewString(ctx, s->locale), JS_PROP_C_W_E);
-    JS_DefinePropertyValueStr(ctx, obj, "style",
-                               JS_NewString(ctx, s->style), JS_PROP_C_W_E);
-    JS_DefinePropertyValueStr(ctx, obj, "type",
-                               JS_NewString(ctx, s->type), JS_PROP_C_W_E);
-    JS_DefinePropertyValueStr(ctx, obj, "fallback",
-                               JS_NewString(ctx, s->fallback), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "locale",
+                               ctx->NewString(s->locale), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "style",
+                               ctx->NewString(s->style), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "type",
+                               ctx->NewString(s->type), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "fallback",
+                               ctx->NewString(s->fallback), JS_PROP_C_W_E);
     if (s->type && !strcmp(s->type, "language"))
-        JS_DefinePropertyValueStr(ctx, obj, "languageDisplay",
-                                   JS_NewString(ctx, s->languageDisplay), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, "languageDisplay",
+                                   ctx->NewString(s->languageDisplay), JS_PROP_C_W_E);
 
     return obj;
 }

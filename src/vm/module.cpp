@@ -126,7 +126,7 @@ static int add_req_module_entry(JSContext *ctx, JSModuleDef *m,
     rme = &m->req_module_entries[m->req_module_entries_count++];
     rme->module_name = JS_DupAtom(ctx, module_name);
     rme->module = NULL;
-    rme->attributes = JS_DupValue(ctx, attributes);
+    rme->attributes = ctx->DupValue(attributes);
     return m->req_module_entries_count - 1;
 }
 
@@ -242,7 +242,7 @@ int JS_SetModuleExport(JSContext *ctx, JSModuleDef *m, const char *export_name,
     set_value(ctx, me->u.local.var_ref->pvalue, val);
     return 0;
  fail:
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     return -1;
 }
 
@@ -254,7 +254,7 @@ int JS_SetModulePrivateValue(JSContext *ctx, JSModuleDef *m, JSValue val)
 
 JSValue JS_GetModulePrivateValue(JSContext *ctx, JSModuleDef *m)
 {
-    return JS_DupValue(ctx, m->private_value);
+    return ctx->DupValue(m->private_value);
 }
 
 void JS_SetModuleLoaderFunc(JSRuntime *rt,
@@ -467,7 +467,7 @@ static JSModuleDef *js_host_resolve_imported_module(JSContext *ctx,
     }
     if (m) {
         assert(JS_IsUndefined(m->attributes));
-        m->attributes = JS_DupValue(ctx, attributes);
+        m->attributes = ctx->DupValue(attributes);
     }
     ctx->Free(cname);
     return m;
@@ -486,12 +486,12 @@ static JSModuleDef *js_host_resolve_imported_module_atom(JSContext *ctx,
         return NULL;
     cname = JS_AtomToCString(ctx, module_name1);
     if (!cname) {
-        JS_FreeCString(ctx, base_cname);
+        ctx->FreeCString(base_cname);
         return NULL;
     }
     m = js_host_resolve_imported_module(ctx, base_cname, cname, attributes);
-    JS_FreeCString(ctx, base_cname);
-    JS_FreeCString(ctx, cname);
+    ctx->FreeCString(base_cname);
+    ctx->FreeCString(cname);
     return m;
 }
 
@@ -789,8 +789,8 @@ static int exported_names_cmp(const void *p1, const void *p2, void *opaque)
         ret = js_string_compare(ctx, JS_VALUE_GET_STRING(str1),
                                 JS_VALUE_GET_STRING(str2));
     }
-    JS_FreeValue(ctx, str1);
-    JS_FreeValue(ctx, str2);
+    ctx->FreeValue(str1);
+    ctx->FreeValue(str2);
     return ret;
 }
 
@@ -831,7 +831,7 @@ static JSValue js_build_module_ns(JSContext *ctx, JSModuleDef *m)
     int i, ret;
     JSProperty *pr;
 
-    obj = JS_NewObjectClass(ctx, JS_CLASS_MODULE_NS);
+    obj = ctx->NewObjectClass(JS_CLASS_MODULE_NS);
     if (JS_IsException(obj))
         return obj;
     p = JS_VALUE_GET_OBJ(obj);
@@ -916,7 +916,7 @@ static JSValue js_build_module_ns(JSContext *ctx, JSModuleDef *m)
 
     ctx->Free(s->exported_names);
 
-    JS_DefinePropertyValue(ctx, obj, JS_ATOM_Symbol_toStringTag,
+    ctx->DefinePropertyValue(obj, JS_ATOM_Symbol_toStringTag,
                            JS_AtomToString(ctx, JS_ATOM_Module),
                            0);
 
@@ -924,7 +924,7 @@ static JSValue js_build_module_ns(JSContext *ctx, JSModuleDef *m)
     return obj;
  fail:
     ctx->Free(s->exported_names);
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -937,7 +937,7 @@ JSValue JS_GetModuleNamespace(JSContext *ctx, JSModuleDef *m)
             return JS_EXCEPTION;
         m->module_ns = val;
     }
-    return JS_DupValue(ctx, m->module_ns);
+    return ctx->DupValue(m->module_ns);
 }
 
 /* Load all the required modules for module 'm' */
@@ -979,7 +979,7 @@ static int js_create_module_bytecode_function(JSContext *ctx, JSModuleDef *m)
     JSValue func_obj, bfunc;
 
     bfunc = m->func_obj;
-    func_obj = JS_NewObjectProtoClass(ctx, ctx->function_proto,
+    func_obj = ctx->NewObjectProtoClass(ctx->function_proto,
                                       JS_CLASS_BYTECODE_FUNCTION);
 
     if (JS_IsException(func_obj))
@@ -989,7 +989,7 @@ static int js_create_module_bytecode_function(JSContext *ctx, JSModuleDef *m)
     func_obj = js_closure2(ctx, func_obj, b, NULL, NULL, TRUE, m);
     if (JS_IsException(func_obj)) {
         m->func_obj = JS_UNDEFINED; /* XXX: keep it ? */
-        JS_FreeValue(ctx, func_obj);
+        ctx->FreeValue(func_obj);
         return -1;
     }
     return 0;
@@ -1173,7 +1173,7 @@ static int js_inner_module_linking(JSContext *ctx, JSModuleDef *m,
                         goto fail;
                     var_ref = js_create_var_ref(ctx, TRUE);
                     if (!var_ref) {
-                        JS_FreeValue(ctx, val);
+                        ctx->FreeValue(val);
                         goto fail;
                     }
                     set_value(ctx, &var_ref->value, val);
@@ -1209,10 +1209,10 @@ static int js_inner_module_linking(JSContext *ctx, JSModuleDef *m,
         }
 
         /* initialize the global variables */
-        ret_val = JS_Call(ctx, m->func_obj, JS_TRUE, 0, NULL);
+        ret_val = ctx->Call(m->func_obj, JS_TRUE, 0, NULL);
         if (JS_IsException(ret_val))
             goto fail;
-        JS_FreeValue(ctx, ret_val);
+        ctx->FreeValue(ret_val);
     }
 
     assert(m->dfs_ancestor_index <= m->dfs_index);
@@ -1316,12 +1316,12 @@ JSValue JS_GetImportMeta(JSContext *ctx, JSModuleDef *m)
     /* allocate meta_obj only if requested to save memory */
     obj = m->meta_obj;
     if (JS_IsUndefined(obj)) {
-        obj = JS_NewObjectProto(ctx, JS_NULL);
+        obj = ctx->NewObjectProto(JS_NULL);
         if (JS_IsException(obj))
             return JS_EXCEPTION;
         m->meta_obj = obj;
     }
-    return JS_DupValue(ctx, obj);
+    return ctx->DupValue(obj);
 }
 
 static JSValue js_import_meta(JSContext *ctx)
@@ -1347,7 +1347,7 @@ static JSValue js_import_meta(JSContext *ctx)
 
 static JSValue JS_NewModuleValue(JSContext *ctx, JSModuleDef *m)
 {
-    return JS_DupValue(ctx, JS_MKPTR(JS_TAG_MODULE, m));
+    return ctx->DupValue(JS_MKPTR(JS_TAG_MODULE, m));
 }
 
 static JSValue js_load_module_rejected(JSContext *ctx, JSValueConst this_val,
@@ -1362,9 +1362,9 @@ static JSValue js_load_module_rejected(JSContext *ctx, JSValueConst this_val,
         error = argv[0];
     else
         error = JS_UNDEFINED;
-    ret = JS_Call(ctx, resolving_funcs[1], JS_UNDEFINED,
+    ret = ctx->Call(resolving_funcs[1], JS_UNDEFINED,
                   1, &error);
-    JS_FreeValue(ctx, ret);
+    ctx->FreeValue(ret);
     return JS_UNDEFINED;
 }
 
@@ -1382,10 +1382,10 @@ static JSValue js_load_module_fulfilled(JSContext *ctx, JSValueConst this_val,
         js_load_module_rejected(ctx, JS_UNDEFINED, 1, (JSValueConst *)&err, 0, func_data);
         return JS_UNDEFINED;
     }
-    ret = JS_Call(ctx, resolving_funcs[0], JS_UNDEFINED,
+    ret = ctx->Call(resolving_funcs[0], JS_UNDEFINED,
                    1, (JSValueConst *)&ns);
-    JS_FreeValue(ctx, ret);
-    JS_FreeValue(ctx, ns);
+    ctx->FreeValue(ret);
+    ctx->FreeValue(ns);
     return JS_UNDEFINED;
 }
 
@@ -1414,10 +1414,10 @@ static void JS_LoadModuleInternal(JSContext *ctx, const char *basename,
     if (JS_IsException(evaluate_promise)) {
     fail:
         err = ctx->GetException();
-        ret = JS_Call(ctx, resolving_funcs[1], JS_UNDEFINED,
+        ret = ctx->Call(resolving_funcs[1], JS_UNDEFINED,
                       1, (JSValueConst *)&err);
-        JS_FreeValue(ctx, ret); /* XXX: what to do if exception ? */
-        JS_FreeValue(ctx, err);
+        ctx->FreeValue(ret); /* XXX: what to do if exception ? */
+        ctx->FreeValue(err);
         return;
     }
 
@@ -1427,12 +1427,12 @@ static void JS_LoadModuleInternal(JSContext *ctx, const char *basename,
     func_data[2] = func_obj;
     evaluate_resolving_funcs[0] = JS_NewCFunctionData(ctx, js_load_module_fulfilled, 0, 0, 3, func_data);
     evaluate_resolving_funcs[1] = JS_NewCFunctionData(ctx, js_load_module_rejected, 0, 0, 3, func_data);
-    JS_FreeValue(ctx, func_obj);
+    ctx->FreeValue(func_obj);
     ret = js_promise_then(ctx, evaluate_promise, 2, (JSValueConst *)evaluate_resolving_funcs);
-    JS_FreeValue(ctx, ret);
-    JS_FreeValue(ctx, evaluate_resolving_funcs[0]);
-    JS_FreeValue(ctx, evaluate_resolving_funcs[1]);
-    JS_FreeValue(ctx, evaluate_promise);
+    ctx->FreeValue(ret);
+    ctx->FreeValue(evaluate_resolving_funcs[0]);
+    ctx->FreeValue(evaluate_resolving_funcs[1]);
+    ctx->FreeValue(evaluate_promise);
 }
 
 /* Return a promise or an exception in case of memory error. Used by
@@ -1447,8 +1447,8 @@ JSValue JS_LoadModule(JSContext *ctx, const char *basename,
         return JS_EXCEPTION;
     JS_LoadModuleInternal(ctx, basename, filename,
                           (JSValueConst *)resolving_funcs, JS_UNDEFINED);
-    JS_FreeValue(ctx, resolving_funcs[0]);
-    JS_FreeValue(ctx, resolving_funcs[1]);
+    ctx->FreeValue(resolving_funcs[0]);
+    ctx->FreeValue(resolving_funcs[1]);
     return promise;
 }
 
@@ -1466,26 +1466,26 @@ static JSValue js_dynamic_import_job(JSContext *ctx,
         ctx->ThrowTypeError("no function filename for import()");
         goto exception;
     }
-    basename = JS_ToCString(ctx, basename_val);
+    basename = ctx->ToCString(basename_val);
     if (!basename)
         goto exception;
 
-    filename = JS_ToCString(ctx, specifier);
+    filename = ctx->ToCString(specifier);
     if (!filename)
         goto exception;
 
     JS_LoadModuleInternal(ctx, basename, filename,
                           resolving_funcs, attributes);
-    JS_FreeCString(ctx, filename);
-    JS_FreeCString(ctx, basename);
+    ctx->FreeCString(filename);
+    ctx->FreeCString(basename);
     return JS_UNDEFINED;
  exception:
     err = ctx->GetException();
-    ret = JS_Call(ctx, resolving_funcs[1], JS_UNDEFINED,
+    ret = ctx->Call(resolving_funcs[1], JS_UNDEFINED,
                    1, (JSValueConst *)&err);
-    JS_FreeValue(ctx, ret); /* XXX: what to do if exception ? */
-    JS_FreeValue(ctx, err);
-    JS_FreeCString(ctx, basename);
+    ctx->FreeValue(ret); /* XXX: what to do if exception ? */
+    ctx->FreeValue(err);
+    ctx->FreeCString(basename);
     return JS_UNDEFINED;
 }
 
@@ -1507,12 +1507,12 @@ static JSValue js_dynamic_import(JSContext *ctx, JSValueConst specifier, JSValue
 
     promise = JS_NewPromiseCapability(ctx, resolving_funcs);
     if (JS_IsException(promise)) {
-        JS_FreeValue(ctx, basename_val);
+        ctx->FreeValue(basename_val);
         return promise;
     }
 
     /* the string conversion must occur here */
-    specifier_str = JS_ToString(ctx, specifier);
+    specifier_str = ctx->ToString(specifier);
     if (JS_IsException(specifier_str))
         goto exception;
     
@@ -1521,7 +1521,7 @@ static JSValue js_dynamic_import(JSContext *ctx, JSValueConst specifier, JSValue
             ctx->ThrowTypeError("options must be an object");
             goto exception;
         }
-        attributes_obj = JS_GetProperty(ctx, options, JS_ATOM_with);
+        attributes_obj = ctx->GetProperty(options, JS_ATOM_with);
         if (JS_IsException(attributes_obj))
             goto exception;
         if (!JS_IsUndefined(attributes_obj)) {
@@ -1533,33 +1533,33 @@ static JSValue js_dynamic_import(JSContext *ctx, JSValueConst specifier, JSValue
                 ctx->ThrowTypeError("options.with must be an object");
                 goto exception;
             }
-            attributes = JS_NewObjectProto(ctx, JS_NULL);
+            attributes = ctx->NewObjectProto(JS_NULL);
             if (JS_GetOwnPropertyNamesInternal(ctx, &atoms, &atoms_len, JS_VALUE_GET_OBJ(attributes_obj),
                                                JS_GPN_STRING_MASK | JS_GPN_ENUM_ONLY)) {
                 goto exception;
             }
             for(i = 0; i < atoms_len; i++) {
-                val = JS_GetProperty(ctx, attributes_obj, atoms[i].atom);
+                val = ctx->GetProperty(attributes_obj, atoms[i].atom);
                 if (JS_IsException(val))
                     goto exception1;
                 if (!JS_IsString(val)) {
-                    JS_FreeValue(ctx, val);
+                    ctx->FreeValue(val);
                     ctx->ThrowTypeError("module attribute values must be strings");
                     goto exception1;
                 }
-                if (JS_DefinePropertyValue(ctx, attributes,  atoms[i].atom, val,
+                if (ctx->DefinePropertyValue(attributes,  atoms[i].atom, val,
                                            JS_PROP_C_W_E) < 0) {
                 exception1:
-                    JS_FreePropertyEnum(ctx, atoms, atoms_len);
+                    ctx->FreePropertyEnum(atoms, atoms_len);
                     goto exception;
                 }
             }
-            JS_FreePropertyEnum(ctx, atoms, atoms_len);
+            ctx->FreePropertyEnum(atoms, atoms_len);
             if (ctx->rt->module_check_attrs &&
                 ctx->rt->module_check_attrs(ctx, ctx->rt->module_loader_opaque, attributes) < 0) {
                 goto exception;
             }
-            JS_FreeValue(ctx, attributes_obj);
+            ctx->FreeValue(attributes_obj);
         }
     }
 
@@ -1573,19 +1573,19 @@ static JSValue js_dynamic_import(JSContext *ctx, JSValueConst specifier, JSValue
        cause an unexpected recursion in js_evaluate_module() */
     JS_EnqueueJob(ctx, js_dynamic_import_job, 5, args);
  done:
-    JS_FreeValue(ctx, basename_val);
-    JS_FreeValue(ctx, resolving_funcs[0]);
-    JS_FreeValue(ctx, resolving_funcs[1]);
-    JS_FreeValue(ctx, specifier_str);
-    JS_FreeValue(ctx, attributes);
+    ctx->FreeValue(basename_val);
+    ctx->FreeValue(resolving_funcs[0]);
+    ctx->FreeValue(resolving_funcs[1]);
+    ctx->FreeValue(specifier_str);
+    ctx->FreeValue(attributes);
     return promise;
  exception:
-    JS_FreeValue(ctx, attributes_obj);
+    ctx->FreeValue(attributes_obj);
     err = ctx->GetException();
-    ret = JS_Call(ctx, resolving_funcs[1], JS_UNDEFINED,
+    ret = ctx->Call(resolving_funcs[1], JS_UNDEFINED,
                    1, (JSValueConst *)&err);
-    JS_FreeValue(ctx, ret);
-    JS_FreeValue(ctx, err);
+    ctx->FreeValue(ret);
+    ctx->FreeValue(err);
     goto done;
 }
 
@@ -1596,9 +1596,9 @@ static void js_set_module_evaluated(JSContext *ctx, JSModuleDef *m)
         JSValue value, ret_val;
         assert(m->cycle_root == m);
         value = JS_UNDEFINED;
-        ret_val = JS_Call(ctx, m->resolving_funcs[0], JS_UNDEFINED,
+        ret_val = ctx->Call(m->resolving_funcs[0], JS_UNDEFINED,
                           1, (JSValueConst *)&value);
-        JS_FreeValue(ctx, ret_val);
+        ctx->FreeValue(ret_val);
     }
 }
 
@@ -1695,16 +1695,16 @@ static JSValue js_async_module_execution_rejected(JSContext *ctx, JSValueConst t
     assert(module->async_evaluation);
 
     module->eval_has_exception = TRUE;
-    module->eval_exception = JS_DupValue(ctx, error);
+    module->eval_exception = ctx->DupValue(error);
     module->status = JSModuleStatus::JS_MODULE_STATUS_EVALUATED;
     module->async_evaluation = FALSE;
 
     if (!JS_IsUndefined(module->promise)) {
         JSValue ret_val;
         assert(module->cycle_root == module);
-        ret_val = JS_Call(ctx, module->resolving_funcs[1], JS_UNDEFINED,
+        ret_val = ctx->Call(module->resolving_funcs[1], JS_UNDEFINED,
                           1, &error);
-        JS_FreeValue(ctx, ret_val);
+        ctx->FreeValue(ret_val);
     }
 
     for(i = 0; i < module->async_parent_modules_count; i++) {
@@ -1712,7 +1712,7 @@ static JSValue js_async_module_execution_rejected(JSContext *ctx, JSValueConst t
         JSValue m_obj = JS_NewModuleValue(ctx, m);
         js_async_module_execution_rejected(ctx, JS_UNDEFINED, 1, &error, 0,
                                            &m_obj);
-        JS_FreeValue(ctx, m_obj);
+        ctx->FreeValue(m_obj);
     }
     return JS_UNDEFINED;
 }
@@ -1766,8 +1766,8 @@ static JSValue js_async_module_execution_fulfilled(JSContext *ctx, JSValueConst 
                 js_async_module_execution_rejected(ctx, JS_UNDEFINED,
                                                    1, (JSValueConst *)&error, 0,
                                                    &m_obj);
-                JS_FreeValue(ctx, m_obj);
-                JS_FreeValue(ctx, error);
+                ctx->FreeValue(m_obj);
+                ctx->FreeValue(error);
             } else {
                 m->async_evaluation = FALSE;
                 js_set_module_evaluated(ctx, m);
@@ -1792,11 +1792,11 @@ static int js_execute_async_module(JSContext *ctx, JSModuleDef *m)
     resolve_funcs[0] = JS_NewCFunctionData(ctx, js_async_module_execution_fulfilled, 0, 0, 1, (JSValueConst *)&m_obj);
     resolve_funcs[1] = JS_NewCFunctionData(ctx, js_async_module_execution_rejected, 0, 0, 1, (JSValueConst *)&m_obj);
     ret_val = js_promise_then(ctx, promise, 2, (JSValueConst *)resolve_funcs);
-    JS_FreeValue(ctx, ret_val);
-    JS_FreeValue(ctx, m_obj);
-    JS_FreeValue(ctx, resolve_funcs[0]);
-    JS_FreeValue(ctx, resolve_funcs[1]);
-    JS_FreeValue(ctx, promise);
+    ctx->FreeValue(ret_val);
+    ctx->FreeValue(m_obj);
+    ctx->FreeValue(resolve_funcs[0]);
+    ctx->FreeValue(resolve_funcs[1]);
+    ctx->FreeValue(promise);
     return 0;
 }
 
@@ -1820,13 +1820,13 @@ static int js_execute_sync_module(JSContext *ctx, JSModuleDef *m,
             goto fail;
         state = JS_PromiseState(ctx, promise);
         if (state == JS_PROMISE_FULFILLED) {
-            JS_FreeValue(ctx, promise);
+            ctx->FreeValue(promise);
         } else if (state == JS_PROMISE_REJECTED) {
             *pvalue = JS_PromiseResult(ctx, promise);
-            JS_FreeValue(ctx, promise);
+            ctx->FreeValue(promise);
             return -1;
         } else {
-            JS_FreeValue(ctx, promise);
+            ctx->FreeValue(promise);
             ctx->ThrowTypeError("promise is pending");
         fail:
             *pvalue = ctx->GetException();
@@ -1859,7 +1859,7 @@ static int js_inner_module_evaluation(JSContext *ctx, JSModuleDef *m,
     if (m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC ||
         m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED) {
         if (m->eval_has_exception) {
-            *pvalue = JS_DupValue(ctx, m->eval_exception);
+            *pvalue = ctx->DupValue(m->eval_exception);
             return -1;
         } else {
             *pvalue = JS_UNDEFINED;
@@ -1898,7 +1898,7 @@ static int js_inner_module_evaluation(JSContext *ctx, JSModuleDef *m,
             assert(m1->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC ||
                    m1->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED);
             if (m1->eval_has_exception) {
-                *pvalue = JS_DupValue(ctx, m1->eval_exception);
+                *pvalue = ctx->DupValue(m1->eval_exception);
                 return -1;
             }
         }
@@ -1968,7 +1968,7 @@ static JSValue js_evaluate_module(JSContext *ctx, JSModuleDef *m)
     }
     /* a promise may be created only on the cycle_root of a cycle */
     if (!JS_IsUndefined(m->promise))
-        return JS_DupValue(ctx, m->promise);
+        return ctx->DupValue(m->promise);
     m->promise = JS_NewPromiseCapability(ctx, m->resolving_funcs);
     if (JS_IsException(m->promise))
         return JS_EXCEPTION;
@@ -1980,16 +1980,16 @@ static JSValue js_evaluate_module(JSContext *ctx, JSModuleDef *m)
             assert(m1->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING);
             m1->status = JSModuleStatus::JS_MODULE_STATUS_EVALUATED;
             m1->eval_has_exception = TRUE;
-            m1->eval_exception = JS_DupValue(ctx, result);
+            m1->eval_exception = ctx->DupValue(result);
             m1->cycle_root = m; /* spec bug: should be present */
             stack_top = m1->stack_prev;
         }
-        JS_FreeValue(ctx, result);
+        ctx->FreeValue(result);
         assert(m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED);
         assert(m->eval_has_exception);
-        ret_val = JS_Call(ctx, m->resolving_funcs[1], JS_UNDEFINED,
+        ret_val = ctx->Call(m->resolving_funcs[1], JS_UNDEFINED,
                           1, (JSValueConst *)&m->eval_exception);
-        JS_FreeValue(ctx, ret_val);
+        ctx->FreeValue(ret_val);
     } else {
 #ifdef DUMP_MODULE_EXEC
         js_dump_module(ctx, "  done", m);
@@ -2001,13 +2001,13 @@ static JSValue js_evaluate_module(JSContext *ctx, JSModuleDef *m)
             JSValue value;
             assert(m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED);
             value = JS_UNDEFINED;
-            ret_val = JS_Call(ctx, m->resolving_funcs[0], JS_UNDEFINED,
+            ret_val = ctx->Call(m->resolving_funcs[0], JS_UNDEFINED,
                               1, (JSValueConst *)&value);
-            JS_FreeValue(ctx, ret_val);
+            ctx->FreeValue(ret_val);
         }
         assert(stack_top == NULL);
     }
-    return JS_DupValue(ctx, m->promise);
+    return ctx->DupValue(m->promise);
 }
 
 static __exception JSValue js_parse_with_clause(JSParseState *s)
@@ -2046,13 +2046,13 @@ static __exception JSValue js_parse_with_clause(JSParseState *s)
             goto fail;
         }
         if (JS_IsUndefined(attributes)) {
-            attributes = JS_NewObjectProto(ctx, JS_NULL);
+            attributes = ctx->NewObjectProto(JS_NULL);
             if (JS_IsException(attributes)) {
                 JS_FreeAtom(ctx, key);
                 goto fail;
             }
         }
-        ret = JS_HasProperty(ctx, attributes, key);
+        ret = ctx->HasProperty(attributes, key);
         if (ret != 0) {
             JS_FreeAtom(ctx, key);
             if (ret < 0) {
@@ -2083,7 +2083,7 @@ static __exception JSValue js_parse_with_clause(JSParseState *s)
         goto fail;
     return attributes;
  fail:
-    JS_FreeValue(ctx, attributes);
+    ctx->FreeValue(attributes);
     return JS_EXCEPTION;
 }
 
@@ -2121,7 +2121,7 @@ static __exception int js_parse_from_clause(JSParseState *s, JSModuleDef *m)
     }
     idx = add_req_module_entry(s->ctx, m, module_name, attributes);
     JS_FreeAtom(s->ctx, module_name);
-    JS_FreeValue(s->ctx, attributes);
+    s->ctx->FreeValue(attributes);
     if (idx < 0)
         return -1;
     return idx;

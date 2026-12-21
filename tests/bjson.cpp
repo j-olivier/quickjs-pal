@@ -23,6 +23,8 @@
  */
 #include "libc/libc.h"
 #include "util/cutils.h"
+#define JS_HOST_BUILD
+#include "internal.h"
 
 static JSValue js_bjson_read(JSContext *ctx, JSValueConst this_val,
                              int argc, JSValueConst *argv)
@@ -33,9 +35,9 @@ static JSValue js_bjson_read(JSContext *ctx, JSValueConst this_val,
     size_t size;
     int flags;
 
-    if (JS_ToIndex(ctx, &pos, argv[1]))
+    if (ctx->ToIndex(&pos, argv[1]))
         return JS_EXCEPTION;
-    if (JS_ToIndex(ctx, &len, argv[2]))
+    if (ctx->ToIndex(&len, argv[2]))
         return JS_EXCEPTION;
     buf = JS_GetArrayBuffer(ctx, &size, argv[0]);
     if (!buf)
@@ -43,7 +45,7 @@ static JSValue js_bjson_read(JSContext *ctx, JSValueConst this_val,
     if (pos + len > size)
         return JS_ThrowRangeError(ctx, "array buffer overflow");
     flags = 0;
-    if (JS_ToBool(ctx, argv[3]))
+    if (ctx->ToBool(argv[3]))
         flags |= JS_READ_OBJ_REFERENCE;
     obj = JS_ReadObject(ctx, buf + pos, len, flags);
     return obj;
@@ -58,7 +60,7 @@ static JSValue js_bjson_write(JSContext *ctx, JSValueConst this_val,
     int flags;
 
     flags = 0;
-    if (JS_ToBool(ctx, argv[1]))
+    if (ctx->ToBool(argv[1]))
         flags |= JS_WRITE_OBJ_REFERENCE;
     buf = JS_WriteObject(ctx, &len, argv[0], flags);
     if (!buf)
@@ -85,7 +87,7 @@ static int js_bjson_init(JSContext *ctx, JSModuleDef *m)
 #define JS_INIT_MODULE js_init_module_bjson
 #endif
 
-JSModuleDef *JS_INIT_MODULE(JSContext *ctx, const char *module_name)
+extern "C" JSModuleDef *JS_INIT_MODULE(JSContext *ctx, const char *module_name)
 {
     JSModuleDef *m;
     m = JS_NewCModule(ctx, module_name, js_bjson_init);

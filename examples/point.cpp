@@ -22,6 +22,8 @@
  * THE SOFTWARE.
  */
 #include "quickjs.h"
+#define JS_HOST_BUILD
+#include "internal.h"
 #include <math.h>
 
 #define countof(x) (sizeof(x) / sizeof((x)[0]))
@@ -53,24 +55,24 @@ static JSValue js_point_ctor(JSContext *ctx,
     s = js_mallocz(ctx, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
-    if (JS_ToInt32(ctx, &s->x, argv[0]))
+    if (ctx->ToInt32(&s->x, argv[0]))
         goto fail;
-    if (JS_ToInt32(ctx, &s->y, argv[1]))
+    if (ctx->ToInt32(&s->y, argv[1]))
         goto fail;
     /* using new_target to get the prototype is necessary when the
        class is extended. */
-    proto = JS_GetPropertyStr(ctx, new_target, "prototype");
+    proto = ctx->GetPropertyStr(new_target, "prototype");
     if (JS_IsException(proto))
         goto fail;
-    obj = JS_NewObjectProtoClass(ctx, proto, js_point_class_id);
-    JS_FreeValue(ctx, proto);
+    obj = ctx->NewObjectProtoClass(proto, js_point_class_id);
+    ctx->FreeValue(proto);
     if (JS_IsException(obj))
         goto fail;
     JS_SetOpaque(obj, s);
     return obj;
  fail:
     js_free(ctx, s);
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -80,9 +82,9 @@ static JSValue js_point_get_xy(JSContext *ctx, JSValueConst this_val, int magic)
     if (!s)
         return JS_EXCEPTION;
     if (magic == 0)
-        return JS_NewInt32(ctx, s->x);
+        return ctx->NewInt32(s->x);
     else
-        return JS_NewInt32(ctx, s->y);
+        return ctx->NewInt32(s->y);
 }
 
 static JSValue js_point_set_xy(JSContext *ctx, JSValueConst this_val, JSValue val, int magic)
@@ -91,7 +93,7 @@ static JSValue js_point_set_xy(JSContext *ctx, JSValueConst this_val, JSValue va
     int v;
     if (!s)
         return JS_EXCEPTION;
-    if (JS_ToInt32(ctx, &v, val))
+    if (ctx->ToInt32(&v, val))
         return JS_EXCEPTION;
     if (magic == 0)
         s->x = v;
@@ -106,7 +108,7 @@ static JSValue js_point_norm(JSContext *ctx, JSValueConst this_val,
     JSPointData *s = JS_GetOpaque2(ctx, this_val, js_point_class_id);
     if (!s)
         return JS_EXCEPTION;
-    return JS_NewFloat64(ctx, sqrt((double)s->x * s->x + (double)s->y * s->y));
+    return ctx->NewFloat64(sqrt((double)s->x * s->x + (double)s->y * s->y));
 }
 
 static JSClassDef js_point_class = {
@@ -128,7 +130,7 @@ static int js_point_init(JSContext *ctx, JSModuleDef *m)
     JS_NewClassID(&js_point_class_id);
     JS_NewClass(JS_GetRuntime(ctx), js_point_class_id, &js_point_class);
 
-    point_proto = JS_NewObject(ctx);
+    point_proto = ctx->NewObject();
     JS_SetPropertyFunctionList(ctx, point_proto, js_point_proto_funcs, countof(js_point_proto_funcs));
 
     point_class = JS_NewCFunction2(ctx, js_point_ctor, "Point", 2, JS_CFUNC_constructor, 0);
@@ -140,7 +142,7 @@ static int js_point_init(JSContext *ctx, JSModuleDef *m)
     return 0;
 }
 
-JSModuleDef *js_init_module(JSContext *ctx, const char *module_name)
+extern "C" JSModuleDef *js_init_module(JSContext *ctx, const char *module_name)
 {
     JSModuleDef *m;
     m = JS_NewCModule(ctx, module_name, js_point_init);

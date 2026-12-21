@@ -49,7 +49,7 @@ typedef struct JSONParseRecordEntry {
 
 static void json_parse_record_init_obj(JSContext *ctx, JSONParseRecord *pr, JSValueConst val)
 {
-    pr->value = JS_DupValue(ctx, val);
+    pr->value = ctx->DupValue(val);
     pr->u.obj.count = 0;
     pr->u.obj.entries = NULL;
     pr->u.obj.hash_table = NULL;
@@ -58,7 +58,7 @@ static void json_parse_record_init_obj(JSContext *ctx, JSONParseRecord *pr, JSVa
 
 static void json_parse_record_init_array(JSContext *ctx, JSONParseRecord *pr, JSValueConst val)
 {
-    pr->value = JS_DupValue(ctx, val);
+    pr->value = ctx->DupValue(val);
     pr->u.array.count = 0;
     pr->u.array.elements = NULL;
 }
@@ -66,7 +66,7 @@ static void json_parse_record_init_array(JSContext *ctx, JSONParseRecord *pr, JS
 static void json_parse_record_init_primitive(JSContext *ctx, JSONParseRecord *pr, JSValueConst val,
                                              uint32_t source_pos, uint32_t source_len)
 {
-    pr->value = JS_DupValue(ctx, val);
+    pr->value = ctx->DupValue(val);
     pr->u.primitive.source_pos = source_pos;
     pr->u.primitive.source_len = source_len;
 }
@@ -155,7 +155,7 @@ static void json_free_parse_record(JSContext *ctx, JSONParseRecord *pr)
     if (!pr)
         return;
     if (JS_IsObject(pr->value)) {
-        if (JS_IsArray(ctx, pr->value)) {
+        if (ctx->IsArray(pr->value)) {
             for(i = 0; i < pr->u.array.count; i++) {
                 json_free_parse_record(ctx, &pr->u.array.elements[i]);
             }
@@ -169,7 +169,7 @@ static void json_free_parse_record(JSContext *ctx, JSONParseRecord *pr)
             ctx->Free(pr->u.obj.hash_table);
         }
     }
-    JS_FreeValue(ctx, pr->value);
+    ctx->FreeValue(pr->value);
     pr->value = JS_UNDEFINED; /* fail safe */
 }
 
@@ -194,7 +194,7 @@ static JSValue json_parse_value(JSParseState *s, JSONParseRecord *pr)
             
             if (json_next_token(s))
                 goto fail;
-            val = JS_NewObject(ctx);
+            val = ctx->NewObject();
             if (JS_IsException(val))
                 goto fail;
             if (pr) {
@@ -230,7 +230,7 @@ static JSValue json_parse_value(JSParseState *s, JSONParseRecord *pr)
                         JS_FreeAtom(ctx, prop_name);
                         goto fail;
                     }
-                    ret = JS_DefinePropertyValue(ctx, val, prop_name,
+                    ret = ctx->DefinePropertyValue(val, prop_name,
                                                  prop_val, JS_PROP_C_W_E);
                     JS_FreeAtom(ctx, prop_name);
                     if (ret < 0)
@@ -257,7 +257,7 @@ static JSValue json_parse_value(JSParseState *s, JSONParseRecord *pr)
             
             if (json_next_token(s))
                 goto fail;
-            val = JS_NewArray(ctx);
+            val = ctx->NewArray();
             if (JS_IsException(val))
                 goto fail;
             if (pr) {
@@ -279,7 +279,7 @@ static JSValue json_parse_value(JSParseState *s, JSONParseRecord *pr)
                     el = json_parse_value(s, pr1);
                     if (JS_IsException(el))
                         goto fail;
-                    ret = JS_DefinePropertyValueUint32(ctx, val, idx, el, JS_PROP_C_W_E);
+                    ret = ctx->DefinePropertyValueUint32(val, idx, el, JS_PROP_C_W_E);
                     if (ret < 0)
                         goto fail;
                     if (s->token.val != ',')
@@ -296,7 +296,7 @@ static JSValue json_parse_value(JSParseState *s, JSONParseRecord *pr)
         }
         break;
     case TOK_STRING:
-        val = JS_DupValue(ctx, s->token.u.str.str);
+        val = ctx->DupValue(s->token.u.str.str);
         if (pr) {
             json_parse_record_init_primitive(ctx, pr, val, 
                                              s->token.ptr - s->buf_start,
@@ -318,7 +318,7 @@ static JSValue json_parse_value(JSParseState *s, JSONParseRecord *pr)
     case TOK_IDENT:
         if (s->token.u.ident.atom == JS_ATOM_false ||
             s->token.u.ident.atom == JS_ATOM_true) {
-            val = JS_NewBool(ctx, s->token.u.ident.atom == JS_ATOM_true);
+            val = ctx->NewBool(s->token.u.ident.atom == JS_ATOM_true);
             if (pr) {
                 json_parse_record_init_primitive(ctx, pr, val, 
                                                  s->token.ptr - s->buf_start,
@@ -334,9 +334,9 @@ static JSValue json_parse_value(JSParseState *s, JSONParseRecord *pr)
         } else if (s->token.u.ident.atom == JS_ATOM_NaN && s->ext_json) {
             /* Note: json5 identifier handling is ambiguous e.g. is 
                '{ NaN: 1 }' a valid JSON5 production ? */ 
-            val = JS_NewFloat64(s->ctx, NAN);
+            val = s->ctx->NewFloat64(NAN);
         } else if (s->token.u.ident.atom == JS_ATOM_Infinity && s->ext_json) {
-            val = JS_NewFloat64(s->ctx, INFINITY);
+            val = s->ctx->NewFloat64(INFINITY);
         } else {
             goto def_token;
         }
@@ -356,7 +356,7 @@ static JSValue json_parse_value(JSParseState *s, JSONParseRecord *pr)
     return val;
  fail:
     json_free_parse_record(ctx, pr);
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     return JS_EXCEPTION;
 }
 
@@ -381,7 +381,7 @@ JSValue JS_ParseJSON3(JSContext *ctx, const char *buf, size_t buf_len,
     }
     return val;
  fail:
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     free_token(s, &s->token);
     return JS_EXCEPTION;
 }
@@ -414,12 +414,12 @@ static JSValue internalize_json_property(JSContext *ctx, JSValueConst holder,
         return ctx->ThrowStackOverflow();
     }
 
-    val = JS_GetProperty(ctx, holder, name);
+    val = ctx->GetProperty(holder, name);
     if (JS_IsException(val))
         return val;
 
     if (pr) {
-        if (JS_IsArray(ctx, pr->value)) {
+        if (ctx->IsArray(pr->value)) {
             if (__JS_AtomIsTaggedInt(name)) {
                 uint32_t idx = __JS_AtomToUInt32(name);
                 if (idx < pr->u.array.count) {
@@ -436,12 +436,12 @@ static JSValue internalize_json_property(JSContext *ctx, JSValueConst holder,
         }
     }
 
-    context = JS_NewObject(ctx);
+    context = ctx->NewObject();
     if (JS_IsException(context))
         goto fail;
     
     if (JS_IsObject(val)) {
-        is_array = JS_IsArray(ctx, val);
+        is_array = ctx->IsArray(val);
         if (is_array < 0)
             goto fail;
         if (is_array) {
@@ -466,9 +466,9 @@ static JSValue internalize_json_property(JSContext *ctx, JSValueConst holder,
                 goto fail;
             }
             if (JS_IsUndefined(new_el)) {
-                ret = JS_DeleteProperty(ctx, val, prop, 0);
+                ret = ctx->DeleteProperty(val, prop, 0);
             } else {
-                ret = JS_DefinePropertyValue(ctx, val, prop, new_el, JS_PROP_C_W_E);
+                ret = ctx->DefinePropertyValue(val, prop, new_el, JS_PROP_C_W_E);
             }
             JS_FreeAtom(ctx, prop);
             if (ret < 0)
@@ -476,15 +476,15 @@ static JSValue internalize_json_property(JSContext *ctx, JSValueConst holder,
         }
     } else {
         if (pr) {
-            new_el = JS_NewStringLen(ctx, text_str + pr->u.primitive.source_pos,
+            new_el = ctx->NewStringLen(text_str + pr->u.primitive.source_pos,
                                      pr->u.primitive.source_len);
             if (JS_IsException(new_el))
                 goto fail;
-            if (JS_DefinePropertyValue(ctx, context, JS_ATOM_source, new_el, JS_PROP_C_W_E) < 0)
+            if (ctx->DefinePropertyValue(context, JS_ATOM_source, new_el, JS_PROP_C_W_E) < 0)
                 goto fail;
         }
     }
-    JS_FreePropertyEnum(ctx, atoms, len);
+    ctx->FreePropertyEnum(atoms, len);
     atoms = NULL;
     name_val = JS_AtomToValue(ctx, name);
     if (JS_IsException(name_val))
@@ -492,15 +492,15 @@ static JSValue internalize_json_property(JSContext *ctx, JSValueConst holder,
     args[0] = name_val;
     args[1] = val;
     args[2] = context;
-    res = JS_Call(ctx, reviver, holder, 3, args);
-    JS_FreeValue(ctx, name_val);
-    JS_FreeValue(ctx, val);
-    JS_FreeValue(ctx, context);
+    res = ctx->Call(reviver, holder, 3, args);
+    ctx->FreeValue(name_val);
+    ctx->FreeValue(val);
+    ctx->FreeValue(context);
     return res;
  fail:
-    JS_FreePropertyEnum(ctx, atoms, len);
-    JS_FreeValue(ctx, context);
-    JS_FreeValue(ctx, val);
+    ctx->FreePropertyEnum(atoms, len);
+    ctx->FreeValue(context);
+    ctx->FreeValue(val);
     return JS_EXCEPTION;
 }
 
@@ -511,7 +511,7 @@ static JSValue js_json_parse(JSContext *ctx, JSValueConst this_val,
     const char *str;
     size_t len;
     
-    str = JS_ToCStringLen(ctx, &len, argv[0]);
+    str = ctx->ToCStringLen(&len, argv[0]);
     if (!str)
         return JS_EXCEPTION;
     if (argc > 1 && JS_IsFunction(ctx, argv[1])) {
@@ -521,7 +521,7 @@ static JSValue js_json_parse(JSContext *ctx, JSValueConst this_val,
         int size;
         
         reviver = argv[1];
-        root = JS_NewObject(ctx);
+        root = ctx->NewObject();
         if (JS_IsException(root))
             goto fail;
         json_parse_record_init_obj(ctx, pr, root);
@@ -534,26 +534,26 @@ static JSValue js_json_parse(JSContext *ctx, JSValueConst this_val,
         if (JS_IsException(obj))
             goto fail1;
         
-        if (JS_DefinePropertyValue(ctx, root, JS_ATOM_empty_string, obj,
+        if (ctx->DefinePropertyValue(root, JS_ATOM_empty_string, obj,
                                    JS_PROP_C_W_E) < 0) {
-            JS_FreeValue(ctx, obj);
+            ctx->FreeValue(obj);
         fail1:
             json_free_parse_record(ctx, pr);
-            JS_FreeValue(ctx, root);
+            ctx->FreeValue(root);
             goto fail;
         }
         
         obj = internalize_json_property(ctx, root, JS_ATOM_empty_string,
                                         reviver, str, pr);
         json_free_parse_record(ctx, pr);
-        JS_FreeValue(ctx, root);
+        ctx->FreeValue(root);
     } else {
         obj = JS_ParseJSON3(ctx, str, len, "<input>", 0, NULL);
     }
-    JS_FreeCString(ctx, str);
+    ctx->FreeCString(str);
     return obj;
  fail:
-    JS_FreeCString(ctx, str);
+    ctx->FreeCString(str);
     return JS_EXCEPTION;
 }
 
@@ -563,7 +563,7 @@ static JSValue js_json_isRawJSON(JSContext *ctx, JSValueConst this_val,
     JSValueConst obj = argv[0];
     if (obj.tag() == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(obj);
-        return JS_NewBool(ctx, p->class_id == JS_CLASS_RAWJSON);
+        return ctx->NewBool(p->class_id == JS_CLASS_RAWJSON);
     } else {
         return JS_FALSE;
     }
@@ -582,7 +582,7 @@ static JSValue js_json_rawJSON(JSContext *ctx, JSValueConst this_val,
 {
     JSValue str, res, obj;
     JSString *p;
-    str = JS_ToString(ctx, argv[0]);
+    str = ctx->ToString(argv[0]);
     if (JS_IsException(str))
         return str;
     p = JS_VALUE_GET_STRING(str);
@@ -597,19 +597,19 @@ static JSValue js_json_rawJSON(JSContext *ctx, JSValueConst this_val,
         ctx->ThrowSyntaxError("invalid rawJSON string");
         goto fail;
     }
-    JS_FreeValue(ctx, res);
+    ctx->FreeValue(res);
     
-    obj = JS_NewObjectProtoClass(ctx, JS_NULL, JS_CLASS_RAWJSON);
+    obj = ctx->NewObjectProtoClass(JS_NULL, JS_CLASS_RAWJSON);
     if (JS_IsException(obj))
         goto fail;
-    if (JS_DefinePropertyValue(ctx, obj, JS_ATOM_rawJSON, str, JS_PROP_ENUMERABLE) < 0) {
-        JS_FreeValue(ctx, obj);
+    if (ctx->DefinePropertyValue(obj, JS_ATOM_rawJSON, str, JS_PROP_ENUMERABLE) < 0) {
+        ctx->FreeValue(obj);
         return JS_EXCEPTION;
     }
-    JS_PreventExtensions(ctx, obj);
+    ctx->PreventExtensions(obj);
     return obj;
  fail:
-    JS_FreeValue(ctx, str);
+    ctx->FreeValue(str);
     return JS_EXCEPTION;
 }
 
@@ -678,16 +678,16 @@ static int JS_ToQuotedString(JSContext *ctx, StringBuffer *b, JSValueConst val1)
     }
     if (string_buffer_putc8(b, '\"'))
         goto fail;
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     return 0;
  fail:
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     return -1;
 }
 
 static int JS_ToQuotedStringFree(JSContext *ctx, StringBuffer *b, JSValue val) {
     int ret = JS_ToQuotedString(ctx, b, val);
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     return ret;
 }
 
@@ -699,26 +699,26 @@ static JSValue js_json_check(JSContext *ctx, JSONStringifyContext *jsc,
 
     /* check for object.toJSON method */
     /* ECMA specifies this is done only for Object and BigInt */
-    if (JS_IsObject(val) || JS_IsBigInt(ctx, val)) {
-        JSValue f = JS_GetProperty(ctx, val, JS_ATOM_toJSON);
+    if (JS_IsObject(val) || ctx->IsBigInt(val)) {
+        JSValue f = ctx->GetProperty(val, JS_ATOM_toJSON);
         if (JS_IsException(f))
             goto exception;
         if (JS_IsFunction(ctx, f)) {
             v = JS_CallFree(ctx, f, val, 1, &key);
-            JS_FreeValue(ctx, val);
+            ctx->FreeValue(val);
             val = v;
             if (JS_IsException(val))
                 goto exception;
         } else {
-            JS_FreeValue(ctx, f);
+            ctx->FreeValue(f);
         }
     }
 
     if (!JS_IsUndefined(jsc->replacer_func)) {
         args[0] = key;
         args[1] = val;
-        v = JS_Call(ctx, jsc->replacer_func, holder, 2, args);
-        JS_FreeValue(ctx, val);
+        v = ctx->Call(jsc->replacer_func, holder, 2, args);
+        ctx->FreeValue(val);
         val = v;
         if (JS_IsException(val))
             goto exception;
@@ -741,11 +741,11 @@ static JSValue js_json_check(JSContext *ctx, JSONStringifyContext *jsc,
     default:
         break;
     }
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     return JS_UNDEFINED;
 
 exception:
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     return JS_EXCEPTION;
 }
 
@@ -785,14 +785,14 @@ static int js_json_to_str(JSContext *ctx, JSONStringifyContext *jsc,
             goto concat_primitive;
         } else if (cl == JS_CLASS_BOOLEAN || cl == JS_CLASS_BIG_INT) {
             /* This will thow the same error as for the primitive object */
-            set_value(ctx, &val, JS_DupValue(ctx, p->u.object_data));
+            set_value(ctx, &val, ctx->DupValue(p->u.object_data));
             goto concat_primitive;
         } else if (cl == JS_CLASS_RAWJSON) {
             JSValue val1;
-            val1 = JS_GetProperty(ctx, val, JS_ATOM_rawJSON);
+            val1 = ctx->GetProperty(val, JS_ATOM_rawJSON);
             if (JS_IsException(val1))
                 goto exception;
-            JS_FreeValue(ctx, val);
+            ctx->FreeValue(val);
             val = val1;
             goto concat_value;
         }
@@ -803,24 +803,24 @@ static int js_json_to_str(JSContext *ctx, JSONStringifyContext *jsc,
             ctx->ThrowTypeError("circular reference");
             goto exception;
         }
-        indent1 = JS_ConcatString(ctx, JS_DupValue(ctx, indent), JS_DupValue(ctx, jsc->gap));
+        indent1 = JS_ConcatString(ctx, ctx->DupValue(indent), ctx->DupValue(jsc->gap));
         if (JS_IsException(indent1))
             goto exception;
         if (!JS_IsEmptyString(jsc->gap)) {
-            sep = JS_ConcatString3(ctx, "\n", JS_DupValue(ctx, indent1), "");
+            sep = JS_ConcatString3(ctx, "\n", ctx->DupValue(indent1), "");
             if (JS_IsException(sep))
                 goto exception;
             sep1 = js_new_string8(ctx, " ");
             if (JS_IsException(sep1))
                 goto exception;
         } else {
-            sep = JS_DupValue(ctx, jsc->empty);
-            sep1 = JS_DupValue(ctx, jsc->empty);
+            sep = ctx->DupValue(jsc->empty);
+            sep1 = ctx->DupValue(jsc->empty);
         }
         v = js_array_push(ctx, jsc->stack, 1, (JSValueConst *)&val, 0);
         if (check_exception_free(ctx, v))
             goto exception;
-        ret = JS_IsArray(ctx, val);
+        ret = ctx->IsArray(val);
         if (ret < 0)
             goto exception;
         if (ret) {
@@ -835,11 +835,11 @@ static int js_json_to_str(JSContext *ctx, JSONStringifyContext *jsc,
                 if (JS_IsException(v))
                     goto exception;
                 /* XXX: could do this string conversion only when needed */
-                prop = JS_ToStringFree(ctx, JS_NewInt64(ctx, i));
+                prop = JS_ToStringFree(ctx, ctx->NewInt64(i));
                 if (JS_IsException(prop))
                     goto exception;
                 v = js_json_check(ctx, jsc, val, v, prop);
-                JS_FreeValue(ctx, prop);
+                ctx->FreeValue(prop);
                 prop = JS_UNDEFINED;
                 if (JS_IsException(v))
                     goto exception;
@@ -855,7 +855,7 @@ static int js_json_to_str(JSContext *ctx, JSONStringifyContext *jsc,
             string_buffer_putc8(jsc->b, ']');
         } else {
             if (!JS_IsUndefined(jsc->property_list))
-                tab = JS_DupValue(ctx, jsc->property_list);
+                tab = ctx->DupValue(jsc->property_list);
             else
                 tab = js_object_keys(ctx, JS_UNDEFINED, 1, (JSValueConst *)&val, JS_ITERATOR_KIND_KEY);
             if (JS_IsException(tab))
@@ -865,11 +865,11 @@ static int js_json_to_str(JSContext *ctx, JSONStringifyContext *jsc,
             string_buffer_putc8(jsc->b, '{');
             has_content = FALSE;
             for(i = 0; i < len; i++) {
-                JS_FreeValue(ctx, prop);
+                ctx->FreeValue(prop);
                 prop = JS_GetPropertyInt64(ctx, tab, i);
                 if (JS_IsException(prop))
                     goto exception;
-                v = JS_GetPropertyValue(ctx, val, JS_DupValue(ctx, prop));
+                v = JS_GetPropertyValue(ctx, val, ctx->DupValue(prop));
                 if (JS_IsException(v))
                     goto exception;
                 v = js_json_check(ctx, jsc, val, v, prop);
@@ -880,7 +880,7 @@ static int js_json_to_str(JSContext *ctx, JSONStringifyContext *jsc,
                         string_buffer_putc8(jsc->b, ',');
                     string_buffer_concat_value(jsc->b, sep);
                     if (JS_ToQuotedString(ctx, jsc->b, prop)) {
-                        JS_FreeValue(ctx, v);
+                        ctx->FreeValue(v);
                         goto exception;
                     }
                     string_buffer_putc8(jsc->b, ':');
@@ -898,12 +898,12 @@ static int js_json_to_str(JSContext *ctx, JSONStringifyContext *jsc,
         }
         if (check_exception_free(ctx, js_array_pop(ctx, jsc->stack, 0, NULL, 0)))
             goto exception;
-        JS_FreeValue(ctx, val);
-        JS_FreeValue(ctx, tab);
-        JS_FreeValue(ctx, sep);
-        JS_FreeValue(ctx, sep1);
-        JS_FreeValue(ctx, indent1);
-        JS_FreeValue(ctx, prop);
+        ctx->FreeValue(val);
+        ctx->FreeValue(tab);
+        ctx->FreeValue(sep);
+        ctx->FreeValue(sep1);
+        ctx->FreeValue(indent1);
+        ctx->FreeValue(prop);
         return 0;
     }
  concat_primitive:
@@ -927,17 +927,17 @@ static int js_json_to_str(JSContext *ctx, JSONStringifyContext *jsc,
         ctx->ThrowTypeError("Do not know how to serialize a BigInt");
         goto exception;
     default:
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
         return 0;
     }
 
 exception:
-    JS_FreeValue(ctx, val);
-    JS_FreeValue(ctx, tab);
-    JS_FreeValue(ctx, sep);
-    JS_FreeValue(ctx, sep1);
-    JS_FreeValue(ctx, indent1);
-    JS_FreeValue(ctx, prop);
+    ctx->FreeValue(val);
+    ctx->FreeValue(tab);
+    ctx->FreeValue(sep);
+    ctx->FreeValue(sep1);
+    ctx->FreeValue(indent1);
+    ctx->FreeValue(prop);
     return -1;
 }
 
@@ -960,18 +960,18 @@ JSValue JS_JSONStringify(JSContext *ctx, JSValueConst obj,
     wrapper = JS_UNDEFINED;
 
     string_buffer_init(ctx, jsc->b, 0);
-    jsc->stack = JS_NewArray(ctx);
+    jsc->stack = ctx->NewArray();
     if (JS_IsException(jsc->stack))
         goto exception;
     if (JS_IsFunction(ctx, replacer)) {
         jsc->replacer_func = replacer;
     } else {
-        res = JS_IsArray(ctx, replacer);
+        res = ctx->IsArray(replacer);
         if (res < 0)
             goto exception;
         if (res) {
             /* XXX: enumeration is not fully correct */
-            jsc->property_list = JS_NewArray(ctx);
+            jsc->property_list = ctx->NewArray();
             if (JS_IsException(jsc->property_list))
                 goto exception;
             if (js_get_length64(ctx, &n, replacer))
@@ -989,7 +989,7 @@ JSValue JS_JSONStringify(JSContext *ctx, JSValueConst obj,
                         if (JS_IsException(v))
                             goto exception;
                     } else {
-                        JS_FreeValue(ctx, v);
+                        ctx->FreeValue(v);
                         continue;
                     }
                 } else if (JS_IsNumber(v)) {
@@ -997,24 +997,24 @@ JSValue JS_JSONStringify(JSContext *ctx, JSValueConst obj,
                     if (JS_IsException(v))
                         goto exception;
                 } else if (!JS_IsString(v)) {
-                    JS_FreeValue(ctx, v);
+                    ctx->FreeValue(v);
                     continue;
                 }
                 present = js_array_includes(ctx, jsc->property_list,
                                             1, (JSValueConst *)&v);
                 if (JS_IsException(present)) {
-                    JS_FreeValue(ctx, v);
+                    ctx->FreeValue(v);
                     goto exception;
                 }
                 if (!JS_ToBoolFree(ctx, present)) {
-                    JS_SetPropertyInt64(ctx, jsc->property_list, j++, v);
+                    ctx->SetPropertyInt64(jsc->property_list, j++, v);
                 } else {
-                    JS_FreeValue(ctx, v);
+                    ctx->FreeValue(v);
                 }
             }
         }
     }
-    space = JS_DupValue(ctx, space0);
+    space = ctx->DupValue(space0);
     if (JS_IsObject(space)) {
         JSObject *p = JS_VALUE_GET_OBJ(space);
         if (p->class_id == JS_CLASS_NUMBER) {
@@ -1023,7 +1023,7 @@ JSValue JS_JSONStringify(JSContext *ctx, JSValueConst obj,
             space = JS_ToStringFree(ctx, space);
         }
         if (JS_IsException(space)) {
-            JS_FreeValue(ctx, space);
+            ctx->FreeValue(space);
             goto exception;
         }
     }
@@ -1036,18 +1036,18 @@ JSValue JS_JSONStringify(JSContext *ctx, JSValueConst obj,
         JSString *p = JS_VALUE_GET_STRING(space);
         jsc->gap = js_sub_string(ctx, p, 0, min_int(p->len, 10));
     } else {
-        jsc->gap = JS_DupValue(ctx, jsc->empty);
+        jsc->gap = ctx->DupValue(jsc->empty);
     }
-    JS_FreeValue(ctx, space);
+    ctx->FreeValue(space);
     if (JS_IsException(jsc->gap))
         goto exception;
-    wrapper = JS_NewObject(ctx);
+    wrapper = ctx->NewObject();
     if (JS_IsException(wrapper))
         goto exception;
     if (JS_DefinePropertyValueC(ctx, wrapper, JS_ATOM_empty_string,
                                 obj, JS_PROP_C_W_E) < 0)
         goto exception;
-    val = JS_DupValue(ctx, obj);
+    val = ctx->DupValue(obj);
 
     val = js_json_check(ctx, jsc, wrapper, val, jsc->empty);
     if (JS_IsException(val))
@@ -1067,11 +1067,11 @@ exception:
 done1:
     string_buffer_free(jsc->b);
 done:
-    JS_FreeValue(ctx, wrapper);
-    JS_FreeValue(ctx, jsc->empty);
-    JS_FreeValue(ctx, jsc->gap);
-    JS_FreeValue(ctx, jsc->property_list);
-    JS_FreeValue(ctx, jsc->stack);
+    ctx->FreeValue(wrapper);
+    ctx->FreeValue(jsc->empty);
+    ctx->FreeValue(jsc->gap);
+    ctx->FreeValue(jsc->property_list);
+    ctx->FreeValue(jsc->stack);
     return ret;
 }
 

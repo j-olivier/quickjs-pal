@@ -803,11 +803,11 @@ static int JS_WriteObjectRec(BCWriterState *s, JSValueConst obj)
         {
             JSValue str;
             int ret;
-            str = JS_ToString(s->ctx, obj);
+            str = s->ctx->ToString(obj);
             if (JS_IsException(str))
                 goto fail;
             ret = JS_WriteObjectRec(s, str);
-            JS_FreeValue(s->ctx, str);
+            s->ctx->FreeValue(str);
             if (ret)
                 goto fail;
         }
@@ -1593,7 +1593,7 @@ static JSValue JS_ReadFunctionTag(BCReaderState *s)
     b->realm = JS_DupContext(ctx);
     return obj;
  fail:
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -1709,7 +1709,7 @@ static JSValue JS_ReadModule(BCReaderState *s)
     return obj;
  fail:
     if (m) {
-        JS_FreeValue(ctx, JS_MKPTR(JS_TAG_MODULE, m));
+        ctx->FreeValue(JS_MKPTR(JS_TAG_MODULE, m));
     }
     return JS_EXCEPTION;
 }
@@ -1726,7 +1726,7 @@ static JSValue JS_ReadObjectTag(BCReaderState *s)
     JSValue val;
     int ret;
 
-    obj = JS_NewObject(ctx);
+    obj = ctx->NewObject();
     if (BC_add_object_ref(s, obj))
         goto fail;
     if (bc_get_leb128(s, &prop_count))
@@ -1742,14 +1742,14 @@ static JSValue JS_ReadObjectTag(BCReaderState *s)
             JS_FreeAtom(ctx, atom);
             goto fail;
         }
-        ret = JS_DefinePropertyValue(ctx, obj, atom, val, JS_PROP_C_W_E);
+        ret = ctx->DefinePropertyValue(obj, atom, val, JS_PROP_C_W_E);
         JS_FreeAtom(ctx, atom);
         if (ret < 0)
             goto fail;
     }
     return obj;
  fail:
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -1762,7 +1762,7 @@ static JSValue JS_ReadArray(BCReaderState *s, int tag)
     int ret, prop_flags;
     BOOL is_template;
 
-    obj = JS_NewArray(ctx);
+    obj = ctx->NewArray();
     if (BC_add_object_ref(s, obj))
         goto fail;
     is_template = ((BCTagEnum)tag == BCTagEnum::BC_TAG_TEMPLATE_OBJECT);
@@ -1776,7 +1776,7 @@ static JSValue JS_ReadArray(BCReaderState *s, int tag)
             prop_flags = JS_PROP_ENUMERABLE;
         else
             prop_flags = JS_PROP_C_W_E;
-        ret = JS_DefinePropertyValueUint32(ctx, obj, i, val,
+        ret = ctx->DefinePropertyValueUint32(obj, i, val,
                                            prop_flags);
         if (ret < 0)
             goto fail;
@@ -1786,7 +1786,7 @@ static JSValue JS_ReadArray(BCReaderState *s, int tag)
         if (JS_IsException(val))
             goto fail;
         if (!JS_IsUndefined(val)) {
-            ret = JS_DefinePropertyValue(ctx, obj, JS_ATOM_raw, val, 0);
+            ret = ctx->DefinePropertyValue(obj, JS_ATOM_raw, val, 0);
             if (ret < 0)
                 goto fail;
         }
@@ -1795,7 +1795,7 @@ static JSValue JS_ReadArray(BCReaderState *s, int tag)
     }
     return obj;
  fail:
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -1824,12 +1824,12 @@ static JSValue JS_ReadTypedArray(BCReaderState *s)
     if (JS_IsException(array_buffer))
         return JS_EXCEPTION;
     if (!js_get_array_buffer(ctx, array_buffer)) {
-        JS_FreeValue(ctx, array_buffer);
+        ctx->FreeValue(array_buffer);
         return JS_EXCEPTION;
     }
     args[0] = array_buffer;
-    args[1] = JS_NewInt64(ctx, offset);
-    args[2] = JS_NewInt64(ctx, len);
+    args[1] = ctx->NewInt64(offset);
+    args[2] = ctx->NewInt64(len);
     obj = js_typed_array_constructor(ctx, JS_UNDEFINED,
                                      3, args,
                                      JS_CLASS_UINT8C_ARRAY + array_tag);
@@ -1838,11 +1838,11 @@ static JSValue JS_ReadTypedArray(BCReaderState *s)
     if (s->allow_reference) {
         s->objects[idx] = JS_VALUE_GET_OBJ(obj);
     }
-    JS_FreeValue(ctx, array_buffer);
+    ctx->FreeValue(array_buffer);
     return obj;
  fail:
-    JS_FreeValue(ctx, array_buffer);
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(array_buffer);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -1881,7 +1881,7 @@ static JSValue JS_ReadArrayBuffer(BCReaderState *s)
         goto fail;
     return obj;
  fail:
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -1919,7 +1919,7 @@ static JSValue JS_ReadSharedArrayBuffer(BCReaderState *s)
         goto fail;
     return obj;
  fail:
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -1935,7 +1935,7 @@ static JSValue JS_ReadDate(BCReaderState *s)
         ctx->ThrowTypeError("Number tag expected for date");
         goto fail;
     }
-    obj = JS_NewObjectProtoClass(ctx, ctx->class_proto[JS_CLASS_DATE],
+    obj = ctx->NewObjectProtoClass(ctx->class_proto[JS_CLASS_DATE],
                                  JS_CLASS_DATE);
     if (JS_IsException(obj))
         goto fail;
@@ -1944,8 +1944,8 @@ static JSValue JS_ReadDate(BCReaderState *s)
     JS_SetObjectData(ctx, obj, val);
     return obj;
  fail:
-    JS_FreeValue(ctx, val);
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(val);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -1957,16 +1957,16 @@ static JSValue JS_ReadObjectValue(BCReaderState *s)
     val = JS_ReadObjectRec(s);
     if (JS_IsException(val))
         goto fail;
-    obj = JS_ToObject(ctx, val);
+    obj = ctx->ToObject(val);
     if (JS_IsException(obj))
         goto fail;
     if (BC_add_object_ref(s, obj))
         goto fail;
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     return obj;
  fail:
-    JS_FreeValue(ctx, val);
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(val);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -1993,7 +1993,7 @@ static JSValue JS_ReadObjectRec(BCReaderState *s)
         break;
     case BCTagEnum::BC_TAG_BOOL_FALSE:
     case BCTagEnum::BC_TAG_BOOL_TRUE:
-        obj = JS_NewBool(ctx, (BCTagEnum)tag == BCTagEnum::BC_TAG_BOOL_TRUE);
+        obj = ctx->NewBool((BCTagEnum)tag == BCTagEnum::BC_TAG_BOOL_TRUE);
         break;
     case BCTagEnum::BC_TAG_INT32:
         {
@@ -2001,7 +2001,7 @@ static JSValue JS_ReadObjectRec(BCReaderState *s)
             if (bc_get_sleb128(s, &val))
                 return JS_EXCEPTION;
             bc_read_trace(s, "%d\n", val);
-            obj = JS_NewInt32(ctx, val);
+            obj = ctx->NewInt32(val);
         }
         break;
     case BCTagEnum::BC_TAG_FLOAT64:
@@ -2071,7 +2071,7 @@ static JSValue JS_ReadObjectRec(BCReaderState *s)
                 return ctx->ThrowSyntaxError("invalid object reference (%u >= %u)",
                                            val, s->objects_count);
             }
-            obj = JS_DupValue(ctx, JS_MKPTR(JS_TAG_OBJECT, s->objects[val]));
+            obj = ctx->DupValue(JS_MKPTR(JS_TAG_OBJECT, s->objects[val]));
         }
         break;
     default:

@@ -110,7 +110,7 @@ static JSValue js_listformat_constructor(JSContext *ctx,
             if (!s->style)
                 goto fail_options;
         }
-        JS_FreeValue(ctx, options);
+        ctx->FreeValue(options);
     }
 
     obj = JS_CreateFromConstructor(ctx, new_target, js_listformat_class_id);
@@ -119,13 +119,13 @@ static JSValue js_listformat_constructor(JSContext *ctx,
     JS_SetOpaque(obj, s);
     return obj;
  fail_options:
-    JS_FreeValue(ctx, options);
+    ctx->FreeValue(options);
  fail:
     if (s->locale) js_free(ctx, s->locale);
     if (s->type) js_free(ctx, s->type);
     if (s->style) js_free(ctx, s->style);
     js_free(ctx, s);
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -139,7 +139,7 @@ static void free_string_list(JSContext *ctx, StringList *list)
     int i;
     for(i = 0; i < list->count; i++) {
         if (list->items[i])
-            JS_FreeCString(ctx, list->items[i]);
+            ctx->FreeCString(list->items[i]);
     }
     js_free(ctx, list->items);
 }
@@ -167,7 +167,7 @@ static int string_list_from_iterable(JSContext *ctx, StringList *list, JSValueCo
     iter = JS_GetIterator(ctx, iterable, FALSE);
     if (JS_IsException(iter))
         goto exception;
-    next_method = JS_GetPropertyStr(ctx, iter, "next");
+    next_method = ctx->GetPropertyStr(iter, "next");
     if (JS_IsException(next_method))
         goto exception;
 
@@ -176,11 +176,11 @@ static int string_list_from_iterable(JSContext *ctx, StringList *list, JSValueCo
         if (JS_IsException(v))
             goto exception;
         if (done) {
-            JS_FreeValue(ctx, v);
+            ctx->FreeValue(v);
             break;
         }
         if (!JS_IsString(v)) {
-            JS_FreeValue(ctx, v);
+            ctx->FreeValue(v);
             ctx->ThrowTypeError("iterable yielded non-string value");
             goto exception_close;
         }
@@ -191,27 +191,27 @@ static int string_list_from_iterable(JSContext *ctx, StringList *list, JSValueCo
             else
                 list_size = list_size + list_size / 2;
             if (list_size > INT32_MAX) {
-                JS_FreeValue(ctx, v);
+                ctx->FreeValue(v);
                 ctx->ThrowOutOfMemory();
                 goto exception_close;
             }
             new_items = (const char**)js_realloc(ctx, list->items, js_array_size(list_size, sizeof(new_items[0])));
             if (!new_items) {
-                JS_FreeValue(ctx, v);
+                ctx->FreeValue(v);
                 goto exception_close;
             }
             list->items = new_items;
         }
-        str = JS_ToCString(ctx, v);
-        JS_FreeValue(ctx, v);
+        str = ctx->ToCString(v);
+        ctx->FreeValue(v);
         if (!str)
             goto exception_close;
         list->items[list->count++] = str;
     }
     ret = 0;
  done:
-    JS_FreeValue(ctx, next_method);
-    JS_FreeValue(ctx, iter);
+    ctx->FreeValue(next_method);
+    ctx->FreeValue(iter);
     return ret;
  exception_close:
     JS_IteratorClose(ctx, iter, TRUE);
@@ -377,62 +377,62 @@ static JSValue js_listformat_format_to_parts(JSContext *ctx, JSListFormatData *s
 
     js_listformat_get_separators(ctx, s, &start_sep, &middle_sep, &end_sep, &pair_sep);
 
-    arr = JS_NewArray(ctx);
+    arr = ctx->NewArray();
     if (JS_IsException(arr))
         return arr;
 
     if (list->count == 0)
         return arr;
     if (list->count == 1) {
-        JSValue part = JS_NewObject(ctx);
+        JSValue part = ctx->NewObject();
         if (JS_IsException(part)) goto fail;
-        JS_SetPropertyStr(ctx, part, "type", JS_NewString(ctx, "element"));
-        JS_SetPropertyStr(ctx, part, "value", JS_NewString(ctx, list->items[0]));
-        JS_DefinePropertyValueUint32(ctx, arr, idx++, part, JS_PROP_C_W_E);
+        ctx->SetPropertyStr(part, "type", ctx->NewString("element"));
+        ctx->SetPropertyStr(part, "value", ctx->NewString(list->items[0]));
+        ctx->DefinePropertyValueUint32(arr, idx++, part, JS_PROP_C_W_E);
         return arr;
     }
     if (list->count == 2) {
         JSValue part;
-        part = JS_NewObject(ctx);
+        part = ctx->NewObject();
         if (JS_IsException(part)) goto fail;
-        JS_SetPropertyStr(ctx, part, "type", JS_NewString(ctx, "element"));
-        JS_SetPropertyStr(ctx, part, "value", JS_NewString(ctx, list->items[0]));
-        JS_DefinePropertyValueUint32(ctx, arr, idx++, part, JS_PROP_C_W_E);
+        ctx->SetPropertyStr(part, "type", ctx->NewString("element"));
+        ctx->SetPropertyStr(part, "value", ctx->NewString(list->items[0]));
+        ctx->DefinePropertyValueUint32(arr, idx++, part, JS_PROP_C_W_E);
 
-        part = JS_NewObject(ctx);
+        part = ctx->NewObject();
         if (JS_IsException(part)) goto fail;
-        JS_SetPropertyStr(ctx, part, "type", JS_NewString(ctx, "literal"));
-        JS_SetPropertyStr(ctx, part, "value", JS_NewString(ctx, pair_sep));
-        JS_DefinePropertyValueUint32(ctx, arr, idx++, part, JS_PROP_C_W_E);
+        ctx->SetPropertyStr(part, "type", ctx->NewString("literal"));
+        ctx->SetPropertyStr(part, "value", ctx->NewString(pair_sep));
+        ctx->DefinePropertyValueUint32(arr, idx++, part, JS_PROP_C_W_E);
 
-        part = JS_NewObject(ctx);
+        part = ctx->NewObject();
         if (JS_IsException(part)) goto fail;
-        JS_SetPropertyStr(ctx, part, "type", JS_NewString(ctx, "element"));
-        JS_SetPropertyStr(ctx, part, "value", JS_NewString(ctx, list->items[1]));
-        JS_DefinePropertyValueUint32(ctx, arr, idx++, part, JS_PROP_C_W_E);
+        ctx->SetPropertyStr(part, "type", ctx->NewString("element"));
+        ctx->SetPropertyStr(part, "value", ctx->NewString(list->items[1]));
+        ctx->DefinePropertyValueUint32(arr, idx++, part, JS_PROP_C_W_E);
         return arr;
     }
     /* 3+ items */
     for (i = 0; i < list->count; i++) {
         JSValue part;
-        part = JS_NewObject(ctx);
+        part = ctx->NewObject();
         if (JS_IsException(part)) goto fail;
-        JS_SetPropertyStr(ctx, part, "type", JS_NewString(ctx, "element"));
-        JS_SetPropertyStr(ctx, part, "value", JS_NewString(ctx, list->items[i]));
-        JS_DefinePropertyValueUint32(ctx, arr, idx++, part, JS_PROP_C_W_E);
+        ctx->SetPropertyStr(part, "type", ctx->NewString("element"));
+        ctx->SetPropertyStr(part, "value", ctx->NewString(list->items[i]));
+        ctx->DefinePropertyValueUint32(arr, idx++, part, JS_PROP_C_W_E);
 
         if (i < list->count - 1) {
             const char *sep = (i == list->count - 2) ? end_sep : middle_sep;
-            part = JS_NewObject(ctx);
+            part = ctx->NewObject();
             if (JS_IsException(part)) goto fail;
-            JS_SetPropertyStr(ctx, part, "type", JS_NewString(ctx, "literal"));
-            JS_SetPropertyStr(ctx, part, "value", JS_NewString(ctx, sep));
-            JS_DefinePropertyValueUint32(ctx, arr, idx++, part, JS_PROP_C_W_E);
+            ctx->SetPropertyStr(part, "type", ctx->NewString("literal"));
+            ctx->SetPropertyStr(part, "value", ctx->NewString(sep));
+            ctx->DefinePropertyValueUint32(arr, idx++, part, JS_PROP_C_W_E);
         }
     }
     return arr;
  fail:
-    JS_FreeValue(ctx, arr);
+    ctx->FreeValue(arr);
     return JS_EXCEPTION;
 }
 
@@ -459,7 +459,7 @@ static JSValue js_listformat_format(JSContext *ctx, JSValueConst this_val,
         ret = JS_EXCEPTION;
         goto fail;
     }
-    ret = JS_NewString(ctx, (char *)db.buf);
+    ret = ctx->NewString((char *)db.buf);
     dbuf_free(&db);
 
  fail:
@@ -494,16 +494,16 @@ static JSValue js_listformat_resolvedOptions(JSContext *ctx, JSValueConst this_v
     if (!s)
         return JS_EXCEPTION;
 
-    obj = JS_NewObject(ctx);
+    obj = ctx->NewObject();
     if (JS_IsException(obj))
         return JS_EXCEPTION;
 
-    JS_DefinePropertyValueStr(ctx, obj, "locale",
-                               JS_NewString(ctx, s->locale), JS_PROP_C_W_E);
-    JS_DefinePropertyValueStr(ctx, obj, "type",
-                               JS_NewString(ctx, s->type), JS_PROP_C_W_E);
-    JS_DefinePropertyValueStr(ctx, obj, "style",
-                               JS_NewString(ctx, s->style), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "locale",
+                               ctx->NewString(s->locale), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "type",
+                               ctx->NewString(s->type), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "style",
+                               ctx->NewString(s->style), JS_PROP_C_W_E);
 
     return obj;
 }

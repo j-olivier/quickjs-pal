@@ -38,9 +38,9 @@ JSValue js_function_proto_lineNumber(JSContext *ctx,
         int line_num, col_num;
         line_num = find_line_num(ctx, b, -1, &col_num);
         if (is_col)
-            return JS_NewInt32(ctx, col_num);
+            return ctx->NewInt32(col_num);
         else
-            return JS_NewInt32(ctx, line_num);
+            return ctx->NewInt32(line_num);
     }
     return JS_UNDEFINED;
 }
@@ -60,7 +60,7 @@ static int js_arguments_define_own_property(JSContext *ctx,
             return -1;
     }
     /* run the default define own property */
-    return JS_DefineProperty(ctx, this_obj, prop, val, getter, setter,
+    return ctx->DefineProperty(this_obj, prop, val, getter, setter,
                              flags | JS_PROP_NO_EXOTIC);
 }
 
@@ -79,10 +79,10 @@ static JSValue js_build_arguments(JSContext *ctx, int argc, JSValueConst *argv)
     getset = (JSPropertyGetSet *)ctx->Malloc(sizeof(*getset));
     if (!getset)
         return JS_EXCEPTION;
-    props[0].u.value = JS_NewInt32(ctx, argc); /* length */
-    props[1].u.value = JS_DupValue(ctx, ctx->array_proto_values); /* Symbol.iterator */
-    getset->getter = JS_VALUE_GET_OBJ(JS_DupValue(ctx, ctx->throw_type_error)); /* callee */
-    getset->setter = JS_VALUE_GET_OBJ(JS_DupValue(ctx, ctx->throw_type_error)); /* callee */
+    props[0].u.value = ctx->NewInt32(argc); /* length */
+    props[1].u.value = ctx->DupValue(ctx->array_proto_values); /* Symbol.iterator */
+    getset->getter = JS_VALUE_GET_OBJ(ctx->DupValue(ctx->throw_type_error)); /* callee */
+    getset->setter = JS_VALUE_GET_OBJ(ctx->DupValue(ctx->throw_type_error)); /* callee */
     props[2].u.getset = getset;
     
     val = JS_NewObjectFromShape(ctx, js_dup_shape(ctx->arguments_shape),
@@ -98,14 +98,14 @@ static JSValue js_build_arguments(JSContext *ctx, int argc, JSValueConst *argv)
         if (!tab)
             goto fail;
         for(i = 0; i < argc; i++) {
-            tab[i] = JS_DupValue(ctx, argv[i]);
+            tab[i] = ctx->DupValue(argv[i]);
         }
     }
     p->u.array.u.values = tab;
     p->u.array.count = argc;
     return val;
  fail:
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     return JS_EXCEPTION;
 }
 
@@ -144,9 +144,9 @@ static JSValue js_build_mapped_arguments(JSContext *ctx, int argc,
     JSObject *p;
     int i, j;
 
-    props[0].u.value = JS_NewInt32(ctx, argc); /* length */
-    props[1].u.value = JS_DupValue(ctx, ctx->array_proto_values); /* Symbol.iterator */
-    props[2].u.value = JS_DupValue(ctx, ctx->rt->current_stack_frame->cur_func); /* callee */
+    props[0].u.value = ctx->NewInt32(argc); /* length */
+    props[1].u.value = ctx->DupValue(ctx->array_proto_values); /* Symbol.iterator */
+    props[2].u.value = ctx->DupValue(ctx->rt->current_stack_frame->cur_func); /* callee */
     
     val = JS_NewObjectFromShape(ctx, js_dup_shape(ctx->mapped_arguments_shape),
                                 JS_CLASS_MAPPED_ARGUMENTS, props);
@@ -175,7 +175,7 @@ static JSValue js_build_mapped_arguments(JSContext *ctx, int argc,
                 ctx->Free(tab);
                 goto fail;
             }
-            var_ref->value = JS_DupValue(ctx, argv[i]);
+            var_ref->value = ctx->DupValue(argv[i]);
             tab[i] = var_ref;
         }
     }
@@ -183,7 +183,7 @@ static JSValue js_build_mapped_arguments(JSContext *ctx, int argc,
     p->u.array.count = argc;
     return val;
  fail:
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     return JS_EXCEPTION;
 }
 
@@ -205,13 +205,13 @@ static JSValue build_for_in_iterator(JSContext *ctx, JSValue obj)
 
     it = (JSForInIterator *)ctx->Malloc(sizeof(*it));
     if (!it) {
-        JS_FreeValue(ctx, obj);
+        ctx->FreeValue(obj);
         return JS_EXCEPTION;
     }
-    enum_obj = JS_NewObjectProtoClass(ctx, JS_NULL, JS_CLASS_FOR_IN_ITERATOR);
+    enum_obj = ctx->NewObjectProtoClass(JS_NULL, JS_CLASS_FOR_IN_ITERATOR);
     if (JS_IsException(enum_obj)) {
         ctx->Free(it);
-        JS_FreeValue(ctx, obj);
+        ctx->FreeValue(obj);
         return JS_EXCEPTION;
     }
     it->is_array = FALSE;
@@ -243,7 +243,7 @@ static JSValue build_for_in_iterator(JSContext *ctx, JSValue obj)
     normal_case:
         if (JS_GetOwnPropertyNamesInternal(ctx, &tab_atom, &tab_atom_count, p,
                                            JS_GPN_STRING_MASK | JS_GPN_SET_ENUM)) {
-            JS_FreeValue(ctx, enum_obj);
+            ctx->FreeValue(enum_obj);
             return JS_EXCEPTION;
         }
         it->tab_atom = tab_atom;
@@ -275,7 +275,7 @@ static __exception int js_for_in_prepare_prototype_chain_enum(JSContext *ctx,
     it = p->u.for_in_iterator;
 
     /* check if there are enumerable properties in the prototype chain (fast path) */
-    obj1 = JS_DupValue(ctx, it->obj);
+    obj1 = ctx->DupValue(it->obj);
     for(;;) {
         obj1 = JS_GetPrototypeFree(ctx, obj1);
         if (JS_IsNull(obj1))
@@ -285,21 +285,21 @@ static __exception int js_for_in_prepare_prototype_chain_enum(JSContext *ctx,
         if (JS_GetOwnPropertyNamesInternal(ctx, &tab_atom, &tab_atom_count,
                                            JS_VALUE_GET_OBJ(obj1),
                                            JS_GPN_STRING_MASK | JS_GPN_ENUM_ONLY)) {
-            JS_FreeValue(ctx, obj1);
+            ctx->FreeValue(obj1);
             goto fail;
         }
-        JS_FreePropertyEnum(ctx, tab_atom, tab_atom_count);
+        ctx->FreePropertyEnum(tab_atom, tab_atom_count);
         if (tab_atom_count != 0) {
-            JS_FreeValue(ctx, obj1);
+            ctx->FreeValue(obj1);
             goto slow_path;
         }
         /* must check for timeout to avoid infinite loop */
         if (js_poll_interrupts(ctx)) {
-            JS_FreeValue(ctx, obj1);
+            ctx->FreeValue(obj1);
             goto fail;
         }
     }
-    JS_FreeValue(ctx, obj1);
+    ctx->FreeValue(obj1);
     return 1;
 
  slow_path:
@@ -316,7 +316,7 @@ static __exception int js_for_in_prepare_prototype_chain_enum(JSContext *ctx,
     }
 
     for(i = 0; i < it->atom_count; i++) {
-        if (JS_DefinePropertyValue(ctx, enum_obj, it->tab_atom[i].atom, JS_NULL, JS_PROP_ENUMERABLE) < 0)
+        if (ctx->DefinePropertyValue(enum_obj, it->tab_atom[i].atom, JS_NULL, JS_PROP_ENUMERABLE) < 0)
             goto fail;
     }
     return 0;
@@ -372,7 +372,7 @@ static __exception int js_for_in_next(JSContext *ctx, JSValue *sp)
                                                JS_GPN_STRING_MASK | JS_GPN_SET_ENUM)) {
                 return -1;
             }
-            JS_FreePropertyEnum(ctx, it->tab_atom, it->atom_count);
+            ctx->FreePropertyEnum(it->tab_atom, it->atom_count);
             it->tab_atom = tab_atom;
             it->atom_count = tab_atom_count;
             it->idx = 0;
@@ -393,7 +393,7 @@ static __exception int js_for_in_next(JSContext *ctx, JSValue *sp)
                     if (ret)
                         continue; /* already visited */
                     /* add to the visited property list */
-                    if (JS_DefinePropertyValue(ctx, enum_obj, prop, JS_NULL,
+                    if (ctx->DefinePropertyValue(enum_obj, prop, JS_NULL,
                                                JS_PROP_ENUMERABLE) < 0)
                         return -1;
                 }
@@ -424,11 +424,11 @@ JSValue JS_GetIterator2(JSContext *ctx, JSValueConst obj,
 {
     JSValue enum_obj;
 
-    enum_obj = JS_Call(ctx, method, obj, 0, NULL);
+    enum_obj = ctx->Call(method, obj, 0, NULL);
     if (JS_IsException(enum_obj))
         return enum_obj;
     if (!JS_IsObject(enum_obj)) {
-        JS_FreeValue(ctx, enum_obj);
+        ctx->FreeValue(enum_obj);
         return ctx->ThrowTypeErrorNotAnObject();
     }
     return enum_obj;
@@ -439,32 +439,32 @@ JSValue JS_GetIterator(JSContext *ctx, JSValueConst obj, BOOL is_async)
     JSValue method, ret, sync_iter;
 
     if (is_async) {
-        method = JS_GetProperty(ctx, obj, JS_ATOM_Symbol_asyncIterator);
+        method = ctx->GetProperty(obj, JS_ATOM_Symbol_asyncIterator);
         if (JS_IsException(method))
             return method;
         if (JS_IsUndefined(method) || JS_IsNull(method)) {
-            method = JS_GetProperty(ctx, obj, JS_ATOM_Symbol_iterator);
+            method = ctx->GetProperty(obj, JS_ATOM_Symbol_iterator);
             if (JS_IsException(method))
                 return method;
             sync_iter = JS_GetIterator2(ctx, obj, method);
-            JS_FreeValue(ctx, method);
+            ctx->FreeValue(method);
             if (JS_IsException(sync_iter))
                 return sync_iter;
             ret = JS_CreateAsyncFromSyncIterator(ctx, sync_iter);
-            JS_FreeValue(ctx, sync_iter);
+            ctx->FreeValue(sync_iter);
             return ret;
         }
     } else {
-        method = JS_GetProperty(ctx, obj, JS_ATOM_Symbol_iterator);
+        method = ctx->GetProperty(obj, JS_ATOM_Symbol_iterator);
         if (JS_IsException(method))
             return method;
     }
     if (!JS_IsFunction(ctx, method)) {
-        JS_FreeValue(ctx, method);
+        ctx->FreeValue(method);
         return ctx->ThrowTypeError("value is not iterable");
     }
     ret = JS_GetIterator2(ctx, obj, method);
-    JS_FreeValue(ctx, method);
+    ctx->FreeValue(method);
     return ret;
 }
 
@@ -499,11 +499,11 @@ JSValue JS_IteratorNext3(JSContext *ctx, JSValueConst enum_obj,
                                       pdone, p->u.cfunc.magic);
         }
     }
-    obj = JS_Call(ctx, method, enum_obj, argc, argv);
+    obj = ctx->Call(method, enum_obj, argc, argv);
     if (JS_IsException(obj))
         goto fail;
     if (check_object && !JS_IsObject(obj)) {
-        JS_FreeValue(ctx, obj);
+        ctx->FreeValue(obj);
         ctx->ThrowTypeError("iterator must return an object");
         goto fail;
     }
@@ -535,23 +535,23 @@ JSValue JS_IteratorNext(JSContext *ctx, JSValueConst enum_obj,
         *pdone = FALSE;
         return obj;
     } else if (done != 2) {
-        JS_FreeValue(ctx, obj);
+        ctx->FreeValue(obj);
         *pdone = TRUE;
         return JS_UNDEFINED;
     } else {
-        done_val = JS_GetProperty(ctx, obj, JS_ATOM_done);
+        done_val = ctx->GetProperty(obj, JS_ATOM_done);
         if (JS_IsException(done_val))
             goto fail;
         *pdone = JS_ToBoolFree(ctx, done_val);
         value = JS_UNDEFINED;
         if (!*pdone) {
-            value = JS_GetProperty(ctx, obj, JS_ATOM_value);
+            value = ctx->GetProperty(obj, JS_ATOM_value);
         }
-        JS_FreeValue(ctx, obj);
+        ctx->FreeValue(obj);
         return value;
     }
  fail:
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     *pdone = FALSE;
     return JS_EXCEPTION;
 }
@@ -571,7 +571,7 @@ int JS_IteratorClose(JSContext *ctx, JSValueConst enum_obj,
         ex_obj = JS_UNDEFINED;
         res = 0;
     }
-    method = JS_GetProperty(ctx, enum_obj, JS_ATOM_return);
+    method = ctx->GetProperty(enum_obj, JS_ATOM_return);
     if (JS_IsException(method)) {
         res = -1;
         goto done;
@@ -588,7 +588,7 @@ int JS_IteratorClose(JSContext *ctx, JSValueConst enum_obj,
             res = -1;
         }
     }
-    JS_FreeValue(ctx, ret);
+    ctx->FreeValue(ret);
  done:
     if (is_exception_pending) {
         ctx->Throw(ex_obj);
@@ -605,9 +605,9 @@ static __exception int js_for_of_start(JSContext *ctx, JSValue *sp,
     obj = JS_GetIterator(ctx, op1, is_async);
     if (JS_IsException(obj))
         return -1;
-    JS_FreeValue(ctx, op1);
+    ctx->FreeValue(op1);
     sp[-1] = obj;
-    method = JS_GetProperty(ctx, obj, JS_ATOM_next);
+    method = ctx->GetProperty(obj, JS_ATOM_next);
     if (JS_IsException(method))
         return -1;
     sp[0] = method;
@@ -630,18 +630,18 @@ static __exception int js_for_of_next(JSContext *ctx, JSValue *sp, int offset)
         if (done) {
             /* value is JS_UNDEFINED or JS_EXCEPTION */
             /* replace the iteration object with undefined */
-            JS_FreeValue(ctx, sp[offset]);
+            ctx->FreeValue(sp[offset]);
             sp[offset] = JS_UNDEFINED;
             if (done < 0) {
                 return -1;
             } else {
-                JS_FreeValue(ctx, value);
+                ctx->FreeValue(value);
                 value = JS_UNDEFINED;
             }
         }
     }
     sp[0] = value;
-    sp[1] = JS_NewBool(ctx, done);
+    sp[1] = ctx->NewBool(done);
     return 0;
 }
 
@@ -653,7 +653,7 @@ static __exception int js_for_await_of_next(JSContext *ctx, JSValue *sp)
                               exceptions do not close the iterator */
     iter = sp[-3];
     next = sp[-2];
-    obj = JS_Call(ctx, next, iter, 0, NULL);
+    obj = ctx->Call(next, iter, 0, NULL);
     if (JS_IsException(obj))
         return -1;
     sp[0] = obj;
@@ -665,11 +665,11 @@ JSValue JS_IteratorGetCompleteValue(JSContext *ctx, JSValueConst obj,
 {
     JSValue done_val, value;
     BOOL done;
-    done_val = JS_GetProperty(ctx, obj, JS_ATOM_done);
+    done_val = ctx->GetProperty(obj, JS_ATOM_done);
     if (JS_IsException(done_val))
         goto fail;
     done = JS_ToBoolFree(ctx, done_val);
-    value = JS_GetProperty(ctx, obj, JS_ATOM_value);
+    value = ctx->GetProperty(obj, JS_ATOM_value);
     if (JS_IsException(value))
         goto fail;
     *pdone = done;
@@ -694,18 +694,18 @@ static __exception int js_op_using_check(JSContext *ctx, JSValueConst val,
         return -1;
     }
     if (hint == 1) {
-        method = JS_GetProperty(ctx, val, JS_ATOM_Symbol_asyncDispose);
+        method = ctx->GetProperty(val, JS_ATOM_Symbol_asyncDispose);
         if (JS_IsException(method))
             return -1;
         if (JS_IsUndefined(method) || JS_IsNull(method)) {
-            JS_FreeValue(ctx, method);
-            method = JS_GetProperty(ctx, val, JS_ATOM_Symbol_dispose);
+            ctx->FreeValue(method);
+            method = ctx->GetProperty(val, JS_ATOM_Symbol_dispose);
             if (JS_IsException(method))
                 return -1;
             is_sync_fallback = TRUE;
         }
     } else {
-        method = JS_GetProperty(ctx, val, JS_ATOM_Symbol_dispose);
+        method = ctx->GetProperty(val, JS_ATOM_Symbol_dispose);
         if (JS_IsException(method))
             return -1;
     }
@@ -714,7 +714,7 @@ static __exception int js_op_using_check(JSContext *ctx, JSValueConst val,
         return -1;
     }
     if (!JS_IsFunction(ctx, method)) {
-        JS_FreeValue(ctx, method);
+        ctx->FreeValue(method);
         ctx->ThrowTypeError("dispose method is not a function");
         return -1;
     }
@@ -724,7 +724,7 @@ static __exception int js_op_using_check(JSContext *ctx, JSValueConst val,
         data[0] = method;
         wrapped = JS_NewCFunctionData(ctx, js_sync_dispose_wrapper, 0, 0,
                                       1, data);
-        JS_FreeValue(ctx, method);
+        ctx->FreeValue(method);
         if (JS_IsException(wrapped))
             return -1;
         method = wrapped;
@@ -745,12 +745,12 @@ static __exception int js_iterator_get_value_done(JSContext *ctx, JSValue *sp)
     value = JS_IteratorGetCompleteValue(ctx, obj, &done);
     if (JS_IsException(value))
         return -1;
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     /* put again the catch offset so that exceptions close the
        iterator */
-    sp[-2] = JS_NewCatchOffset(ctx, 0); 
+    sp[-2] = ctx->NewCatchOffset(0); 
     sp[-1] = value;
-    sp[0] = JS_NewBool(ctx, done);
+    sp[0] = ctx->NewBool(done);
     if (done) {
         /* Iterator exhausted via {done:true}: drop the iterator object (stack
            layout at the for-await `next` call is iter_obj,next,catch_offset,result
@@ -758,7 +758,7 @@ static __exception int js_iterator_get_value_done(JSContext *ctx, JSValue *sp)
            return(). Mirrors js_for_of_next, which nulls the iterator on done.
            Per spec AsyncIteratorClose must NOT run on normal completion. This op
            is emitted only by the for-await-of loop, so the layout is fixed. */
-        JS_FreeValue(ctx, sp[-4]);
+        ctx->FreeValue(sp[-4]);
         sp[-4] = JS_UNDEFINED;
     }
     return 0;
@@ -769,19 +769,19 @@ JSValue js_create_iterator_result(JSContext *ctx,
                                          BOOL done)
 {
     JSValue obj;
-    obj = JS_NewObject(ctx);
+    obj = ctx->NewObject();
     if (JS_IsException(obj)) {
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
         return obj;
     }
-    if (JS_DefinePropertyValue(ctx, obj, JS_ATOM_value,
+    if (ctx->DefinePropertyValue(obj, JS_ATOM_value,
                                val, JS_PROP_C_W_E) < 0) {
         goto fail;
     }
-    if (JS_DefinePropertyValue(ctx, obj, JS_ATOM_done,
-                               JS_NewBool(ctx, done), JS_PROP_C_W_E) < 0) {
+    if (ctx->DefinePropertyValue(obj, JS_ATOM_done,
+                               ctx->NewBool(done), JS_PROP_C_W_E) < 0) {
     fail:
-        JS_FreeValue(ctx, obj);
+        ctx->FreeValue(obj);
         return JS_EXCEPTION;
     }
     return obj;
@@ -826,7 +826,7 @@ static __exception int js_append_enumerate(JSContext *ctx, JSValue *sp)
          avoid constructing actual iterator object?
        - build this into js_for_of_start and use in all `for (x of o)` loops
      */
-    iterator = JS_GetProperty(ctx, sp[-1], JS_ATOM_Symbol_iterator);
+    iterator = ctx->GetProperty(sp[-1], JS_ATOM_Symbol_iterator);
     if (JS_IsException(iterator))
         return -1;
     ft.generic_magic = js_create_array_iterator;
@@ -834,12 +834,12 @@ static __exception int js_append_enumerate(JSContext *ctx, JSValue *sp)
                                        JS_ITERATOR_KIND_VALUE);
 
     enumobj = JS_GetIterator2(ctx, sp[-1], iterator);
-    JS_FreeValue(ctx, iterator);
+    ctx->FreeValue(iterator);
     if (JS_IsException(enumobj))
         return -1;
-    method = JS_GetProperty(ctx, enumobj, JS_ATOM_next);
+    method = ctx->GetProperty(enumobj, JS_ATOM_next);
     if (JS_IsException(method)) {
-        JS_FreeValue(ctx, enumobj);
+        ctx->FreeValue(enumobj);
         return -1;
     }
 
@@ -856,8 +856,8 @@ static __exception int js_append_enumerate(JSContext *ctx, JSValue *sp)
             goto general_case;
         /* Handle fast arrays explicitly */
         for (i = 0; i < count32; i++) {
-            if (JS_DefinePropertyValueUint32(ctx, sp[-3], pos++,
-                                             JS_DupValue(ctx, arrp[i]), JS_PROP_C_W_E) < 0)
+            if (ctx->DefinePropertyValueUint32(sp[-3], pos++,
+                                             ctx->DupValue(arrp[i]), JS_PROP_C_W_E) < 0)
                 goto exception;
         }
     } else {
@@ -871,21 +871,21 @@ static __exception int js_append_enumerate(JSContext *ctx, JSValue *sp)
                 /* value is JS_UNDEFINED */
                 break;
             }
-            if (JS_DefinePropertyValueUint32(ctx, sp[-3], pos++, value, JS_PROP_C_W_E) < 0)
+            if (ctx->DefinePropertyValueUint32(sp[-3], pos++, value, JS_PROP_C_W_E) < 0)
                 goto exception;
         }
     }
     /* Note: could raise an error if too many elements */
-    sp[-2] = JS_NewInt32(ctx, pos);
-    JS_FreeValue(ctx, enumobj);
-    JS_FreeValue(ctx, method);
+    sp[-2] = ctx->NewInt32(pos);
+    ctx->FreeValue(enumobj);
+    ctx->FreeValue(method);
     return 0;
 
  exception:
     JS_IteratorClose(ctx, enumobj, TRUE);
  exception_no_close:
-    JS_FreeValue(ctx, enumobj);
-    JS_FreeValue(ctx, method);
+    ctx->FreeValue(enumobj);
+    ctx->FreeValue(method);
     return -1;
 }
 
@@ -906,7 +906,7 @@ __exception int JS_CopyDataProperties(JSContext *ctx,
 
     if (JS_IsNull(source0) || JS_IsUndefined(source0))
         return 0;
-    source = JS_ToObject(ctx, source0);
+    source = ctx->ToObject(source0);
     if (JS_IsException(source))
         return -1;
 
@@ -926,7 +926,7 @@ __exception int JS_CopyDataProperties(JSContext *ctx,
     }
     if (JS_GetOwnPropertyNamesInternal(ctx, &tab_atom, &tab_atom_count, p,
                                        gpn_flags)) {
-        JS_FreeValue(ctx, source);
+        ctx->FreeValue(source);
         return -1;
     }
 
@@ -951,23 +951,23 @@ __exception int JS_CopyDataProperties(JSContext *ctx,
             if (!is_enumerable)
                 continue;
         }
-        val = JS_GetProperty(ctx, source, tab_atom[i].atom);
+        val = ctx->GetProperty(source, tab_atom[i].atom);
         if (JS_IsException(val))
             goto exception;
         if (setprop)
-            ret = JS_SetProperty(ctx, target, tab_atom[i].atom, val);
+            ret = ctx->SetProperty(target, tab_atom[i].atom, val);
         else
-            ret = JS_DefinePropertyValue(ctx, target, tab_atom[i].atom, val,
+            ret = ctx->DefinePropertyValue(target, tab_atom[i].atom, val,
                                          JS_PROP_C_W_E);
         if (ret < 0)
             goto exception;
     }
-    JS_FreePropertyEnum(ctx, tab_atom, tab_atom_count);
-    JS_FreeValue(ctx, source);
+    ctx->FreePropertyEnum(tab_atom, tab_atom_count);
+    ctx->FreeValue(source);
     return 0;
  exception:
-    JS_FreePropertyEnum(ctx, tab_atom, tab_atom_count);
-    JS_FreeValue(ctx, source);
+    ctx->FreePropertyEnum(tab_atom, tab_atom_count);
+    ctx->FreeValue(source);
     return -1;
 }
 
@@ -1338,7 +1338,7 @@ static JSValue js_closure2(JSContext *ctx, JSValue func_obj,
     return func_obj;
  fail:
     /* bfunc is freed when func_obj is freed */
-    JS_FreeValue(ctx, func_obj);
+    ctx->FreeValue(func_obj);
     return JS_EXCEPTION;
 }
 
@@ -1348,7 +1348,7 @@ static JSValue js_instantiate_prototype(JSContext *ctx, JSObject *p, JSAtom atom
     int ret;
 
     this_val = JS_MKPTR(JS_TAG_OBJECT, p);
-    obj = JS_NewObject(ctx);
+    obj = ctx->NewObject();
     if (JS_IsException(obj))
         return JS_EXCEPTION;
     set_cycle_flag(ctx, obj);
@@ -1357,7 +1357,7 @@ static JSValue js_instantiate_prototype(JSContext *ctx, JSObject *p, JSAtom atom
                                   this_val,
                                   JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
     if (ret < 0) {
-        JS_FreeValue(ctx, obj);
+        ctx->FreeValue(obj);
         return JS_EXCEPTION;
     }
     return obj;
@@ -1379,9 +1379,9 @@ static JSValue js_closure(JSContext *ctx, JSValue bfunc,
     JSAtom name_atom;
 
     b = (JSFunctionBytecode *)bfunc.as_ptr();
-    func_obj = JS_NewObjectClass(ctx, func_kind_to_class_id[b->func_kind]);
+    func_obj = ctx->NewObjectClass(func_kind_to_class_id[b->func_kind]);
     if (JS_IsException(func_obj)) {
-        JS_FreeValue(ctx, bfunc);
+        ctx->FreeValue(bfunc);
         return JS_EXCEPTION;
     }
     func_obj = js_closure2(ctx, func_obj, b, cur_var_refs, sf, is_eval, NULL);
@@ -1404,10 +1404,10 @@ static JSValue js_closure(JSContext *ctx, JSValue bfunc,
             proto_class_id = JS_CLASS_ASYNC_GENERATOR;
         else
             proto_class_id = JS_CLASS_GENERATOR;
-        proto = JS_NewObjectProto(ctx, ctx->class_proto[proto_class_id]);
+        proto = ctx->NewObjectProto(ctx->class_proto[proto_class_id]);
         if (JS_IsException(proto))
             goto fail;
-        JS_DefinePropertyValue(ctx, func_obj, JS_ATOM_prototype, proto,
+        ctx->DefinePropertyValue(func_obj, JS_ATOM_prototype, proto,
                                JS_PROP_WRITABLE);
     } else if (b->has_prototype) {
         /* add the 'prototype' property: delay instantiation to avoid
@@ -1421,7 +1421,7 @@ static JSValue js_closure(JSContext *ctx, JSValue bfunc,
     return func_obj;
  fail:
     /* bfunc is freed when func_obj is freed */
-    JS_FreeValue(ctx, func_obj);
+    ctx->FreeValue(func_obj);
     return JS_EXCEPTION;
 }
 
@@ -1442,13 +1442,13 @@ static int js_op_define_class(JSContext *ctx, JSValue *sp,
     if (class_flags & JS_DEFINE_CLASS_HAS_HERITAGE) {
         if (JS_IsNull(parent_class)) {
             parent_proto = JS_NULL;
-            parent_class = JS_DupValue(ctx, ctx->function_proto);
+            parent_class = ctx->DupValue(ctx->function_proto);
         } else {
             if (!JS_IsConstructor(ctx, parent_class)) {
                 ctx->ThrowTypeError("parent class must be constructor");
                 goto fail;
             }
-            parent_proto = JS_GetProperty(ctx, parent_class, JS_ATOM_prototype);
+            parent_proto = ctx->GetProperty(parent_class, JS_ATOM_prototype);
             if (JS_IsException(parent_proto))
                 goto fail;
             if (!JS_IsNull(parent_proto) && !JS_IsObject(parent_proto)) {
@@ -1458,16 +1458,16 @@ static int js_op_define_class(JSContext *ctx, JSValue *sp,
         }
     } else {
         /* parent_class is JS_UNDEFINED in this case */
-        parent_proto = JS_DupValue(ctx, ctx->class_proto[JS_CLASS_OBJECT]);
-        parent_class = JS_DupValue(ctx, ctx->function_proto);
+        parent_proto = ctx->DupValue(ctx->class_proto[JS_CLASS_OBJECT]);
+        parent_class = ctx->DupValue(ctx->function_proto);
     }
-    proto = JS_NewObjectProto(ctx, parent_proto);
+    proto = ctx->NewObjectProto(parent_proto);
     if (JS_IsException(proto))
         goto fail;
 
     b = (JSFunctionBytecode *)bfunc.as_ptr();
     assert(b->func_kind == JS_FUNC_NORMAL);
-    ctor = JS_NewObjectProtoClass(ctx, parent_class,
+    ctor = ctx->NewObjectProtoClass(parent_class,
                                   JS_CLASS_BYTECODE_FUNCTION);
     if (JS_IsException(ctor))
         goto fail;
@@ -1478,8 +1478,8 @@ static int js_op_define_class(JSContext *ctx, JSValue *sp,
     js_method_set_home_object(ctx, ctor, proto);
     JS_SetConstructorBit(ctx, ctor, TRUE);
 
-    JS_DefinePropertyValue(ctx, ctor, JS_ATOM_length,
-                           JS_NewInt32(ctx, b->defined_arg_count),
+    ctx->DefinePropertyValue(ctor, JS_ATOM_length,
+                           ctx->NewInt32(b->defined_arg_count),
                            JS_PROP_CONFIGURABLE);
 
     if (is_computed_name) {
@@ -1505,18 +1505,18 @@ static int js_op_define_class(JSContext *ctx, JSValue *sp,
     set_cycle_flag(ctx, ctor);
     set_cycle_flag(ctx, proto);
 
-    JS_FreeValue(ctx, parent_proto);
-    JS_FreeValue(ctx, parent_class);
+    ctx->FreeValue(parent_proto);
+    ctx->FreeValue(parent_class);
 
     sp[-2] = ctor;
     sp[-1] = proto;
     return 0;
  fail:
-    JS_FreeValue(ctx, parent_class);
-    JS_FreeValue(ctx, parent_proto);
-    JS_FreeValue(ctx, bfunc);
-    JS_FreeValue(ctx, proto);
-    JS_FreeValue(ctx, ctor);
+    ctx->FreeValue(parent_class);
+    ctx->FreeValue(parent_proto);
+    ctx->FreeValue(bfunc);
+    ctx->FreeValue(proto);
+    ctx->FreeValue(ctor);
     sp[-2] = JS_UNDEFINED;
     sp[-1] = JS_UNDEFINED;
     return -1;

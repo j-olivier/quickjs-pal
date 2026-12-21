@@ -1201,7 +1201,7 @@ static JSValue JS_EvalFunctionInternal(JSContext *ctx, JSValue fun_obj,
         JSModuleDef *m;
         m = (JSModuleDef *)fun_obj.as_ptr();
         /* the module refcount should be >= 2 */
-        JS_FreeValue(ctx, fun_obj);
+        ctx->FreeValue(fun_obj);
         if (js_create_module_function(ctx, m) < 0)
             goto fail;
         if (js_link_module(ctx, m) < 0)
@@ -1212,7 +1212,7 @@ static JSValue JS_EvalFunctionInternal(JSContext *ctx, JSValue fun_obj,
             return JS_EXCEPTION;
         }
     } else {
-        JS_FreeValue(ctx, fun_obj);
+        ctx->FreeValue(fun_obj);
         ret_val = ctx->ThrowTypeError("bytecode function expected");
     }
     return ret_val;
@@ -1336,7 +1336,7 @@ JSValue __JS_EvalInternal(JSContext *ctx, JSValueConst this_obj,
  fail1:
     /* XXX: should free all the unresolved dependencies */
     if (m)
-        JS_FreeValue(ctx, JS_MKPTR(JS_TAG_MODULE, m));
+        ctx->FreeValue(JS_MKPTR(JS_TAG_MODULE, m));
     return JS_EXCEPTION;
 }
 
@@ -1371,12 +1371,12 @@ JSValue JS_EvalObject(JSContext *ctx, JSValueConst this_obj,
     size_t len;
 
     if (!JS_IsString(val))
-        return JS_DupValue(ctx, val);
-    str = JS_ToCStringLen(ctx, &len, val);
+        return ctx->DupValue(val);
+    str = ctx->ToCStringLen(&len, val);
     if (!str)
         return JS_EXCEPTION;
     ret = JS_EvalInternal(ctx, this_obj, str, len, "<input>", flags, scope_idx);
-    JS_FreeCString(ctx, str);
+    ctx->FreeCString(str);
     return ret;
 }
 

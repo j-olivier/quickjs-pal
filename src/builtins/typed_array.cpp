@@ -140,7 +140,7 @@ static JSValue js_typed_array_get_length(JSContext *ctx,
     p = get_typed_array(ctx, this_val);
     if (!p)
         return JS_EXCEPTION;
-    return JS_NewInt32(ctx, p->u.array.count);
+    return ctx->NewInt32(p->u.array.count);
 }
 
 static JSValue js_typed_array_get_buffer(JSContext *ctx,
@@ -152,7 +152,7 @@ static JSValue js_typed_array_get_buffer(JSContext *ctx,
     if (!p)
         return JS_EXCEPTION;
     ta = p->u.typed_array;
-    return JS_DupValue(ctx, JS_MKPTR(JS_TAG_OBJECT, ta->buffer));
+    return ctx->DupValue(JS_MKPTR(JS_TAG_OBJECT, ta->buffer));
 }
 
 static JSValue js_typed_array_get_byteLength(JSContext *ctx,
@@ -166,12 +166,12 @@ static JSValue js_typed_array_get_byteLength(JSContext *ctx,
     if (!p)
         return JS_EXCEPTION;
     if (typed_array_is_oob(p))
-        return JS_NewInt32(ctx, 0);
+        return ctx->NewInt32(0);
     ta = p->u.typed_array;
     if (!ta->track_rab)
-        return JS_NewUint32(ctx, ta->length);
+        return ctx->NewUint32(ta->length);
     size_log2 = typed_array_size_log2(p->class_id);
-    return JS_NewInt64(ctx, (int64_t)p->u.array.count << size_log2);
+    return ctx->NewInt64((int64_t)p->u.array.count << size_log2);
 }
 
 static JSValue js_typed_array_get_byteOffset(JSContext *ctx,
@@ -183,9 +183,9 @@ static JSValue js_typed_array_get_byteOffset(JSContext *ctx,
     if (!p)
         return JS_EXCEPTION;
     if (typed_array_is_oob(p))
-        return JS_NewInt32(ctx, 0);
+        return ctx->NewInt32(0);
     ta = p->u.typed_array;
-    return JS_NewUint32(ctx, ta->offset);
+    return ctx->NewUint32(ta->offset);
 }
 
 JSValue JS_NewTypedArray(JSContext *ctx, int argc, JSValueConst *argv,
@@ -221,7 +221,7 @@ JSValue JS_GetTypedArrayBuffer(JSContext *ctx, JSValueConst obj,
     if (pbytes_per_element) {
         *pbytes_per_element = 1 << typed_array_size_log2(p->class_id);
     }
-    return JS_DupValue(ctx, JS_MKPTR(JS_TAG_OBJECT, ta->buffer));
+    return ctx->DupValue(JS_MKPTR(JS_TAG_OBJECT, ta->buffer));
 }
 
 static JSValue js_typed_array_get_toStringTag(JSContext *ctx,
@@ -265,7 +265,7 @@ static JSValue js_typed_array_set_internal(JSContext *ctx,
         goto fail;
     }
     dst_len = p->u.array.count;
-    src_obj = JS_ToObject(ctx, src);
+    src_obj = ctx->ToObject(src);
     if (JS_IsException(src_obj))
         goto fail;
     src_p = JS_VALUE_GET_OBJ(src_obj);
@@ -308,17 +308,17 @@ static JSValue js_typed_array_set_internal(JSContext *ctx,
         }
     }
     for(i = 0; i < src_len; i++) {
-        val = JS_GetPropertyUint32(ctx, src_obj, i);
+        val = ctx->GetPropertyUint32(src_obj, i);
         if (JS_IsException(val))
             goto fail;
-        if (JS_SetPropertyUint32(ctx, dst, offset + i, val) < 0)
+        if (ctx->SetPropertyUint32(dst, offset + i, val) < 0)
             goto fail;
     }
 done:
-    JS_FreeValue(ctx, src_obj);
+    ctx->FreeValue(src_obj);
     return JS_UNDEFINED;
 fail:
-    JS_FreeValue(ctx, src_obj);
+    ctx->FreeValue(src_obj);
     return JS_EXCEPTION;
 }
 
@@ -384,11 +384,11 @@ static JSValue js_typed_array_with(JSContext *ctx, JSValueConst this_val,
     arr = js_typed_array_constructor_ta(ctx, JS_UNDEFINED, this_val,
                                         p->class_id, len);
     if (JS_IsException(arr)) {
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
         return JS_EXCEPTION;
     }
-    if (JS_SetPropertyInt64(ctx, arr, idx, val) < 0) {
-        JS_FreeValue(ctx, arr);
+    if (ctx->SetPropertyInt64(arr, idx, val) < 0) {
+        ctx->FreeValue(arr);
         return JS_EXCEPTION;
     }
     return arr;
@@ -421,7 +421,7 @@ static JSValue js_typed_array_create(JSContext *ctx, JSValueConst ctor,
     int new_len;
     int64_t len;
 
-    ret = JS_CallConstructor(ctx, ctor, argc, argv);
+    ret = ctx->CallConstructor(ctor, argc, argv);
     if (JS_IsException(ret))
         return ret;
     /* validate the typed array */
@@ -434,12 +434,12 @@ static JSValue js_typed_array_create(JSContext *ctx, JSValueConst ctor,
     }
     if (argc == 1) {
         /* ensure that it is large enough */
-        if (JS_ToLengthFree(ctx, &len, JS_DupValue(ctx, argv[0])))
+        if (JS_ToLengthFree(ctx, &len, ctx->DupValue(argv[0])))
             goto fail;
         if (new_len < len) {
             ctx->ThrowTypeError("TypedArray length is too small");
         fail:
-            JS_FreeValue(ctx, ret);
+            ctx->FreeValue(ret);
             return JS_EXCEPTION;
         }
     }
@@ -469,7 +469,7 @@ JSValue js_typed_array___speciesCreate(JSContext *ctx,
                                          p->class_id);
     } else {
         ret = js_typed_array_create(ctx, ctor, argc1, argv + 1, require_mutable);
-        JS_FreeValue(ctx, ctor);
+        ctx->FreeValue(ctor);
     }
     return ret;
 }
@@ -501,7 +501,7 @@ static JSValue js_typed_array_from(JSContext *ctx, JSValueConst this_val,
                 this_arg = argv[2];
         }
     }
-    iter = JS_GetProperty(ctx, items, JS_ATOM_Symbol_iterator);
+    iter = ctx->GetProperty(items, JS_ATOM_Symbol_iterator);
     if (JS_IsException(iter))
         goto exception;
     if (!JS_IsUndefined(iter) && !JS_IsNull(iter)) {
@@ -515,16 +515,16 @@ static JSValue js_typed_array_from(JSContext *ctx, JSValueConst this_val,
             goto exception;
         len = len1;
     } else {
-        arr = JS_ToObject(ctx, items);
+        arr = ctx->ToObject(items);
         if (JS_IsException(arr))
             goto exception;
         if (js_get_length64(ctx, &len, arr) < 0)
             goto exception;
     }
-    v = JS_NewInt64(ctx, len);
+    v = ctx->NewInt64(len);
     args[0] = v;
     r = js_typed_array_create(ctx, this_val, 1, args, TRUE);
-    JS_FreeValue(ctx, v);
+    ctx->FreeValue(v);
     if (JS_IsException(r))
         goto exception;
     for(k = 0; k < len; k++) {
@@ -533,23 +533,23 @@ static JSValue js_typed_array_from(JSContext *ctx, JSValueConst this_val,
             goto exception;
         if (mapping) {
             args[0] = v;
-            args[1] = JS_NewInt32(ctx, k);
-            v2 = JS_Call(ctx, mapfn, this_arg, 2, args);
-            JS_FreeValue(ctx, v);
+            args[1] = ctx->NewInt32(k);
+            v2 = ctx->Call(mapfn, this_arg, 2, args);
+            ctx->FreeValue(v);
             v = v2;
             if (JS_IsException(v))
                 goto exception;
         }
-        if (JS_SetPropertyInt64(ctx, r, k, v) < 0)
+        if (ctx->SetPropertyInt64(r, k, v) < 0)
             goto exception;
     }
     goto done;
  exception:
-    JS_FreeValue(ctx, r);
+    ctx->FreeValue(r);
     r = JS_EXCEPTION;
  done:
-    JS_FreeValue(ctx, arr);
-    JS_FreeValue(ctx, iter);
+    ctx->FreeValue(arr);
+    ctx->FreeValue(iter);
     return r;
 }
 
@@ -560,14 +560,14 @@ static JSValue js_typed_array_of(JSContext *ctx, JSValueConst this_val,
     JSValueConst args[1];
     int i;
 
-    args[0] = JS_NewInt32(ctx, argc);
+    args[0] = ctx->NewInt32(argc);
     obj = js_typed_array_create(ctx, this_val, 1, args, TRUE);
     if (JS_IsException(obj))
         return obj;
 
     for(i = 0; i < argc; i++) {
-        if (JS_SetPropertyUint32(ctx, obj, i, JS_DupValue(ctx, argv[i])) < 0) {
-            JS_FreeValue(ctx, obj);
+        if (ctx->SetPropertyUint32(obj, i, ctx->DupValue(argv[i])) < 0) {
+            ctx->FreeValue(obj);
             return JS_EXCEPTION;
         }
     }
@@ -612,7 +612,7 @@ static JSValue js_typed_array_copyWithin(JSContext *ctx, JSValueConst this_val,
                 p->u.array.u.uint8_ptr + (from << shift),
                 count << shift);
     }
-    return JS_DupValue(ctx, this_val);
+    return ctx->DupValue(this_val);
 }
 
 static JSValue js_typed_array_fill(JSContext *ctx, JSValueConst this_val,
@@ -631,20 +631,20 @@ static JSValue js_typed_array_fill(JSContext *ctx, JSValueConst this_val,
 
     if (p->class_id == JS_CLASS_UINT8C_ARRAY) {
         int32_t v;
-        if (JS_ToUint8ClampFree(ctx, &v, JS_DupValue(ctx, argv[0])))
+        if (JS_ToUint8ClampFree(ctx, &v, ctx->DupValue(argv[0])))
             return JS_EXCEPTION;
         v64 = v;
     } else if (p->class_id <= JS_CLASS_UINT32_ARRAY) {
         uint32_t v;
-        if (JS_ToUint32(ctx, &v, argv[0]))
+        if (ctx->ToUint32(&v, argv[0]))
             return JS_EXCEPTION;
         v64 = v;
     } else if (p->class_id <= JS_CLASS_BIG_UINT64_ARRAY) {
-        if (JS_ToBigInt64(ctx, (int64_t *)&v64, argv[0]))
+        if (ctx->ToBigInt64((int64_t *)&v64, argv[0]))
             return JS_EXCEPTION;
     } else {
         double d;
-        if (JS_ToFloat64(ctx, &d, argv[0]))
+        if (ctx->ToFloat64(&d, argv[0]))
             return JS_EXCEPTION;
         if (p->class_id == JS_CLASS_FLOAT16_ARRAY) {
             v64 = tofp16(d);
@@ -704,7 +704,7 @@ static JSValue js_typed_array_fill(JSContext *ctx, JSValueConst this_val,
     default:
         return ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_typed_array_fill: unhandled shift");
     }
-    return JS_DupValue(ctx, this_val);
+    return ctx->DupValue(this_val);
 }
 
 static JSValue js_typed_array_find(JSContext *ctx, JSValueConst this_val,
@@ -739,33 +739,33 @@ static JSValue js_typed_array_find(JSContext *ctx, JSValueConst this_val,
     }
 
     for(; k != end; k += dir) {
-        index_val = JS_NewInt32(ctx, k);
+        index_val = ctx->NewInt32(k);
         val = JS_GetPropertyValue(ctx, this_val, index_val);
         if (JS_IsException(val))
             goto exception;
         args[0] = val;
         args[1] = index_val;
         args[2] = this_val;
-        res = JS_Call(ctx, func, this_arg, 3, args);
+        res = ctx->Call(func, this_arg, 3, args);
         if (JS_IsException(res))
             goto exception;
         if (JS_ToBoolFree(ctx, res)) {
             if (mode == ArrayFindIndex || mode == ArrayFindLastIndex) {
-                JS_FreeValue(ctx, val);
+                ctx->FreeValue(val);
                 return index_val;
             } else {
                 return val;
             }
         }
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
     }
     if (mode == ArrayFindIndex || mode == ArrayFindLastIndex)
-        return JS_NewInt32(ctx, -1);
+        return ctx->NewInt32(-1);
     else
         return JS_UNDEFINED;
 
 exception:
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     return JS_EXCEPTION;
 }
 
@@ -872,7 +872,7 @@ static JSValue js_typed_array_indexOf(JSContext *ctx, JSValueConst this_val,
         } else {
             goto done;
         }
-        if (JS_ToBigInt64(ctx, &v64, argv[0]))
+        if (ctx->ToBigInt64(&v64, argv[0]))
             goto exception;
         d = 0;
         is_bigint = 1;
@@ -1052,9 +1052,9 @@ static JSValue js_typed_array_indexOf(JSContext *ctx, JSValueConst this_val,
 
 done:
     if (special == special_includes)
-        return JS_NewBool(ctx, res >= 0);
+        return ctx->NewBool(res >= 0);
     else
-        return JS_NewInt32(ctx, res);
+        return ctx->NewInt32(res);
 
 exception:
     return JS_EXCEPTION;
@@ -1079,7 +1079,7 @@ static JSValue js_typed_array_join(JSContext *ctx, JSValueConst this_val,
 
     c = ',';    /* default separator */
     if (!toLocaleString && argc > 0 && !JS_IsUndefined(argv[0])) {
-        sep = JS_ToString(ctx, argv[0]);
+        sep = ctx->ToString(argv[0]);
         if (JS_IsException(sep))
             goto exception;
         s = JS_VALUE_GET_STRING(sep);
@@ -1104,7 +1104,7 @@ static JSValue js_typed_array_join(JSContext *ctx, JSValueConst this_val,
                     goto fail;
             }
         }
-        el = JS_GetPropertyUint32(ctx, this_val, i);
+        el = ctx->GetPropertyUint32(this_val, i);
         /* Can return undefined for example if the typed array is detached */
         if (!JS_IsNull(el) && !JS_IsUndefined(el)) {
             if (JS_IsException(el))
@@ -1129,12 +1129,12 @@ static JSValue js_typed_array_join(JSContext *ctx, JSValueConst this_val,
         }
     }
 
-    JS_FreeValue(ctx, sep);
+    ctx->FreeValue(sep);
     return string_buffer_end(b);
 
 fail:
     string_buffer_free(b);
-    JS_FreeValue(ctx, sep);
+    ctx->FreeValue(sep);
 exception:
     return JS_EXCEPTION;
 }
@@ -1203,7 +1203,7 @@ static JSValue js_typed_array_reverse(JSContext *ctx, JSValueConst this_val,
             return ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_typed_array_reverse: unhandled size_log2");
         }
     }
-    return JS_DupValue(ctx, this_val);
+    return ctx->DupValue(this_val);
 }
 
 static JSValue js_typed_array_toReversed(JSContext *ctx, JSValueConst this_val,
@@ -1220,7 +1220,7 @@ static JSValue js_typed_array_toReversed(JSContext *ctx, JSValueConst this_val,
     if (JS_IsException(arr))
         return JS_EXCEPTION;
     ret = js_typed_array_reverse(ctx, arr, argc, argv);
-    JS_FreeValue(ctx, arr);
+    ctx->FreeValue(arr);
     return ret;
 }
 
@@ -1264,7 +1264,7 @@ static JSValue js_typed_array_slice(JSContext *ctx, JSValueConst this_val,
     shift = typed_array_size_log2(p->class_id);
 
     args[0] = this_val;
-    args[1] = JS_NewInt32(ctx, count);
+    args[1] = ctx->NewInt32(count);
     arr = js_typed_array___speciesCreate(ctx, JS_UNDEFINED, 2, args, TRUE);
     if (JS_IsException(arr))
         goto exception;
@@ -1283,10 +1283,10 @@ static JSValue js_typed_array_slice(JSContext *ctx, JSValueConst this_val,
                          count << shift);
         } else {
             for (n = 0; n < count; n++) {
-                val = JS_GetPropertyValue(ctx, this_val, JS_NewInt32(ctx, start + n));
+                val = JS_GetPropertyValue(ctx, this_val, ctx->NewInt32(start + n));
                 if (JS_IsException(val))
                     goto exception;
-                if (JS_SetPropertyValue(ctx, arr, JS_NewInt32(ctx, n), val,
+                if (JS_SetPropertyValue(ctx, arr, ctx->NewInt32(n), val,
                                         JS_PROP_THROW) < 0)
                     goto exception;
             }
@@ -1295,7 +1295,7 @@ static JSValue js_typed_array_slice(JSContext *ctx, JSValueConst this_val,
     return arr;
 
  exception:
-    JS_FreeValue(ctx, arr);
+    ctx->FreeValue(arr);
     return JS_EXCEPTION;
 }
 
@@ -1335,10 +1335,10 @@ static JSValue js_typed_array_subarray(JSContext *ctx, JSValueConst this_val,
         goto exception;
     args[0] = this_val;
     args[1] = ta_buffer;
-    args[2] = JS_NewInt32(ctx, offset);
-    args[3] = JS_NewInt32(ctx, count);
+    args[2] = ctx->NewInt32(offset);
+    args[3] = ctx->NewInt32(count);
     arr = js_typed_array___speciesCreate(ctx, JS_UNDEFINED, is_auto ? 3 : 4, args, FALSE);
-    JS_FreeValue(ctx, ta_buffer);
+    ctx->FreeValue(ta_buffer);
     return arr;
 
  exception:
@@ -1412,35 +1412,35 @@ static int js_TA_cmp_float64(const void *a, const void *b, void *opaque) {
 }
 
 static JSValue js_TA_get_int8(JSContext *ctx, const void *a) {
-    return JS_NewInt32(ctx, *(const int8_t *)a);
+    return ctx->NewInt32(*(const int8_t *)a);
 }
 
 static JSValue js_TA_get_uint8(JSContext *ctx, const void *a) {
-    return JS_NewInt32(ctx, *(const uint8_t *)a);
+    return ctx->NewInt32(*(const uint8_t *)a);
 }
 
 static JSValue js_TA_get_int16(JSContext *ctx, const void *a) {
-    return JS_NewInt32(ctx, *(const int16_t *)a);
+    return ctx->NewInt32(*(const int16_t *)a);
 }
 
 static JSValue js_TA_get_uint16(JSContext *ctx, const void *a) {
-    return JS_NewInt32(ctx, *(const uint16_t *)a);
+    return ctx->NewInt32(*(const uint16_t *)a);
 }
 
 static JSValue js_TA_get_int32(JSContext *ctx, const void *a) {
-    return JS_NewInt32(ctx, *(const int32_t *)a);
+    return ctx->NewInt32(*(const int32_t *)a);
 }
 
 static JSValue js_TA_get_uint32(JSContext *ctx, const void *a) {
-    return JS_NewUint32(ctx, *(const uint32_t *)a);
+    return ctx->NewUint32(*(const uint32_t *)a);
 }
 
 static JSValue js_TA_get_int64(JSContext *ctx, const void *a) {
-    return JS_NewBigInt64(ctx, *(int64_t *)a);
+    return ctx->NewBigInt64(*(int64_t *)a);
 }
 
 static JSValue js_TA_get_uint64(JSContext *ctx, const void *a) {
-    return JS_NewBigUint64(ctx, *(uint64_t *)a);
+    return ctx->NewBigUint64(*(uint64_t *)a);
 }
 
 static JSValue js_TA_get_float16(JSContext *ctx, const void *a) {
@@ -1482,7 +1482,7 @@ static int js_TA_cmp_generic(const void *a, const void *b, void *opaque) {
                               a_idx * (size_t)psc->elt_size);
         argv[1] = psc->getfun(ctx, psc->array +
                               b_idx * (size_t)(psc->elt_size));
-        res = JS_Call(ctx, psc->cmp, JS_UNDEFINED, 2, argv);
+        res = ctx->Call(psc->cmp, JS_UNDEFINED, 2, argv);
         if (JS_IsException(res)) {
             psc->exception = 1;
             goto done;
@@ -1504,8 +1504,8 @@ static int js_TA_cmp_generic(const void *a, const void *b, void *opaque) {
             cmp = (a_idx > b_idx) - (a_idx < b_idx);
         }
     done:
-        JS_FreeValue(ctx, (JSValue)argv[0]);
-        JS_FreeValue(ctx, (JSValue)argv[1]);
+        ctx->FreeValue((JSValue)argv[0]);
+        ctx->FreeValue((JSValue)argv[1]);
     }
     return cmp;
 }
@@ -1659,7 +1659,7 @@ static JSValue js_typed_array_sort(JSContext *ctx, JSValueConst this_val,
                 return JS_EXCEPTION;
         }
     }
-    return JS_DupValue(ctx, this_val);
+    return ctx->DupValue(this_val);
 }
 
 static JSValue js_typed_array_toSorted(JSContext *ctx, JSValueConst this_val,
@@ -1676,7 +1676,7 @@ static JSValue js_typed_array_toSorted(JSContext *ctx, JSValueConst this_val,
     if (JS_IsException(arr))
         return JS_EXCEPTION;
     ret = js_typed_array_sort(ctx, arr, argc, argv);
-    JS_FreeValue(ctx, arr);
+    ctx->FreeValue(arr);
     return ret;
 }
 
@@ -2032,14 +2032,14 @@ static JSValue js_new_uint8array(JSContext *ctx, JSValue buffer)
 
     obj = JS_CreateFromConstructor(ctx, JS_UNDEFINED, JS_CLASS_UINT8_ARRAY);
     if (JS_IsException(obj)) {
-        JS_FreeValue(ctx, buffer);
+        ctx->FreeValue(buffer);
         return JS_EXCEPTION;
     }
     abuf = js_get_array_buffer(ctx, buffer);
     assert(abuf != NULL);
     if (typed_array_init(ctx, obj, buffer, 0, abuf->byte_length, /*track_rab*/FALSE)) {
         // 'buffer' is freed on error above.
-        JS_FreeValue(ctx, obj);
+        ctx->FreeValue(obj);
         return JS_EXCEPTION;
     }
     return obj;
@@ -2150,19 +2150,19 @@ static int parse_alphabet_option(JSContext *ctx, JSValueConst options)
     if (JS_IsUndefined(options))
         return B64_ALPHABET_BASE64;
 
-    val = JS_GetProperty(ctx, options, JS_ATOM_alphabet);
+    val = ctx->GetProperty(options, JS_ATOM_alphabet);
     if (JS_IsException(val))
         return -1;
     if (JS_IsUndefined(val))
         return B64_ALPHABET_BASE64;
     if (!JS_IsString(val)) {
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
         ctx->ThrowTypeError("expected string for alphabet");
         return -1;
     }
 
-    str = JS_ToCString(ctx, val);
-    JS_FreeValue(ctx, val);
+    str = ctx->ToCString(val);
+    ctx->FreeValue(val);
     if (!str)
         return -1;
 
@@ -2174,7 +2174,7 @@ static int parse_alphabet_option(JSContext *ctx, JSValueConst options)
         ctx->ThrowTypeError("invalid alphabet");
         ret = -1;
     }
-    JS_FreeCString(ctx, str);
+    ctx->FreeCString(str);
     return ret;
 }
 
@@ -2188,19 +2188,19 @@ static int parse_last_chunk_option(JSContext *ctx, JSValueConst options)
     if (JS_IsUndefined(options))
         return B64_LAST_LOOSE;
 
-    val = JS_GetProperty(ctx, options, JS_ATOM_lastChunkHandling);
+    val = ctx->GetProperty(options, JS_ATOM_lastChunkHandling);
     if (JS_IsException(val))
         return -1;
     if (JS_IsUndefined(val))
         return B64_LAST_LOOSE;
     if (!JS_IsString(val)) {
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
         ctx->ThrowTypeError("expected string for lastChunkHandling");
         return -1;
     }
 
-    str = JS_ToCString(ctx, val);
-    JS_FreeValue(ctx, val);
+    str = ctx->ToCString(val);
+    ctx->FreeValue(val);
     if (!str)
         return -1;
 
@@ -2214,7 +2214,7 @@ static int parse_last_chunk_option(JSContext *ctx, JSValueConst options)
         ctx->ThrowTypeError("invalid lastChunkHandling option");
         ret = -1;
     }
-    JS_FreeCString(ctx, str);
+    ctx->FreeCString(str);
     return ret;
 }
 
@@ -2244,11 +2244,11 @@ static JSValue js_uint8array_to_base64(JSContext *ctx, JSValueConst this_val,
 
     omit_padding = 0;
     if (!JS_IsUndefined(options)) {
-        JSValue op_val = JS_GetProperty(ctx, options, JS_ATOM_omitPadding);
+        JSValue op_val = ctx->GetProperty(options, JS_ATOM_omitPadding);
         if (JS_IsException(op_val))
             return JS_EXCEPTION;
-        omit_padding = JS_ToBool(ctx, op_val);
-        JS_FreeValue(ctx, op_val);
+        omit_padding = ctx->ToBool(op_val);
+        ctx->FreeValue(op_val);
     }
 
     if (get_uint8array_bytes(ctx, p, &data, &len))
@@ -2318,30 +2318,30 @@ static JSValue js_uint8array_from_base64(JSContext *ctx, JSValueConst this_val,
     if (!JS_IsString(argv[0]))
         return ctx->ThrowTypeError("expected string");
 
-    str = JS_ToCStringLen(ctx, &str_len, argv[0]);
+    str = ctx->ToCStringLen(&str_len, argv[0]);
     if (!str)
         return JS_EXCEPTION;
 
     options = argc > 1 ? argv[1] : JS_UNDEFINED;
     if (check_options_object(ctx, options)) {
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         return JS_EXCEPTION;
     }
     alphabet = parse_alphabet_option(ctx, options);
     if (alphabet < 0) {
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         return JS_EXCEPTION;
     }
     last_chunk = parse_last_chunk_option(ctx, options);
     if (last_chunk < 0) {
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         return JS_EXCEPTION;
     }
 
     out_cap = (str_len / 4) * 3 + 3;
     buf = (uint8_t *)ctx->Malloc(out_cap);
     if (!buf) {
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         return JS_EXCEPTION;
     }
 
@@ -2349,7 +2349,7 @@ static JSValue js_uint8array_from_base64(JSContext *ctx, JSValueConst this_val,
                               alphabet == B64_ALPHABET_BASE64URL
                                   ? b64url_dec : b64_dec,
                               last_chunk, &read_pos, &err);
-    JS_FreeCString(ctx, str);
+    ctx->FreeCString(str);
 
     if (err) {
         ctx->Free(buf);
@@ -2374,19 +2374,19 @@ static JSValue js_uint8array_from_hex(JSContext *ctx, JSValueConst this_val,
     if (!JS_IsString(argv[0]))
         return ctx->ThrowTypeError("expected string");
 
-    str = JS_ToCStringLen(ctx, &str_len, argv[0]);
+    str = ctx->ToCStringLen(&str_len, argv[0]);
     if (!str)
         return JS_EXCEPTION;
 
     out_cap = str_len / 2 + 1;
     buf = (uint8_t *)ctx->Malloc(out_cap);
     if (!buf) {
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         return JS_EXCEPTION;
     }
 
     decoded_len = u8a_hex_decode(str, str_len, buf, out_cap, &read_pos, &err);
-    JS_FreeCString(ctx, str);
+    ctx->FreeCString(str);
 
     if (err) {
         ctx->Free(buf);
@@ -2402,18 +2402,18 @@ static JSValue js_uint8array_from_hex(JSContext *ctx, JSValueConst this_val,
 /* Return a { read, written } result object */
 static JSValue js_make_read_written(JSContext *ctx, size_t read, size_t written)
 {
-    JSValue obj = JS_NewObject(ctx);
+    JSValue obj = ctx->NewObject();
     if (JS_IsException(obj))
         return JS_EXCEPTION;
-    if (JS_DefinePropertyValueStr(ctx, obj, "read",
-                                  JS_NewUint32(ctx, read), JS_PROP_C_W_E) < 0)
+    if (ctx->DefinePropertyValueStr(obj, "read",
+                                  ctx->NewUint32(read), JS_PROP_C_W_E) < 0)
         goto fail;
-    if (JS_DefinePropertyValueStr(ctx, obj, "written",
-                                  JS_NewUint32(ctx, written), JS_PROP_C_W_E) < 0)
+    if (ctx->DefinePropertyValueStr(obj, "written",
+                                  ctx->NewUint32(written), JS_PROP_C_W_E) < 0)
         goto fail;
     return obj;
 fail:
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -2437,28 +2437,28 @@ static JSValue js_uint8array_set_from_base64(JSContext *ctx,
     if (!JS_IsString(argv[0]))
         return ctx->ThrowTypeError("expected string");
 
-    str = JS_ToCStringLen(ctx, &str_len, argv[0]);
+    str = ctx->ToCStringLen(&str_len, argv[0]);
     if (!str)
         return JS_EXCEPTION;
 
     options = argc > 1 ? argv[1] : JS_UNDEFINED;
     if (check_options_object(ctx, options)) {
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         return JS_EXCEPTION;
     }
     alphabet = parse_alphabet_option(ctx, options);
     if (alphabet < 0) {
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         return JS_EXCEPTION;
     }
     last_chunk = parse_last_chunk_option(ctx, options);
     if (last_chunk < 0) {
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         return JS_EXCEPTION;
     }
 
     if (get_uint8array_bytes(ctx, p, &data, &len)) {
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         return JS_EXCEPTION;
     }
 
@@ -2466,7 +2466,7 @@ static JSValue js_uint8array_set_from_base64(JSContext *ctx,
                               alphabet == B64_ALPHABET_BASE64URL
                                   ? b64url_dec : b64_dec,
                               last_chunk, &read_pos, &err);
-    JS_FreeCString(ctx, str);
+    ctx->FreeCString(str);
 
     if (err)
         return ctx->ThrowSyntaxError("invalid base64 string");
@@ -2493,17 +2493,17 @@ static JSValue js_uint8array_set_from_hex(JSContext *ctx,
     if (!JS_IsString(argv[0]))
         return ctx->ThrowTypeError("expected string");
 
-    str = JS_ToCStringLen(ctx, &str_len, argv[0]);
+    str = ctx->ToCStringLen(&str_len, argv[0]);
     if (!str)
         return JS_EXCEPTION;
 
     if (get_uint8array_bytes(ctx, p, &data, &len)) {
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         return JS_EXCEPTION;
     }
 
     decoded_len = u8a_hex_decode(str, str_len, data, len, &read_pos, &err);
-    JS_FreeCString(ctx, str);
+    ctx->FreeCString(str);
 
     if (err)
         return ctx->ThrowSyntaxError("invalid hex string");
@@ -2599,7 +2599,7 @@ static int typed_array_init(JSContext *ctx, JSValueConst obj,
     size_log2 = typed_array_size_log2(p->class_id);
     ta = (JSTypedArray *)ctx->Malloc(sizeof(*ta));
     if (!ta) {
-        JS_FreeValue(ctx, buffer);
+        ctx->FreeValue(buffer);
         return -1;
     }
     pbuffer = JS_VALUE_GET_OBJ(buffer);
@@ -2626,13 +2626,13 @@ static JSValue js_array_from_iterator(JSContext *ctx, uint32_t *plen,
     uint32_t k;
 
     *plen = 0;
-    arr = JS_NewArray(ctx);
+    arr = ctx->NewArray();
     if (JS_IsException(arr))
         return arr;
     iter = JS_GetIterator2(ctx, obj, method);
     if (JS_IsException(iter))
         goto fail;
-    next_method = JS_GetProperty(ctx, iter, JS_ATOM_next);
+    next_method = ctx->GetProperty(iter, JS_ATOM_next);
     if (JS_IsException(next_method))
         goto fail;
     k = 0;
@@ -2646,14 +2646,14 @@ static JSValue js_array_from_iterator(JSContext *ctx, uint32_t *plen,
             goto fail;
         k++;
     }
-    JS_FreeValue(ctx, next_method);
-    JS_FreeValue(ctx, iter);
+    ctx->FreeValue(next_method);
+    ctx->FreeValue(iter);
     *plen = k;
     return arr;
  fail:
-    JS_FreeValue(ctx, next_method);
-    JS_FreeValue(ctx, iter);
-    JS_FreeValue(ctx, arr);
+    ctx->FreeValue(next_method);
+    ctx->FreeValue(iter);
+    ctx->FreeValue(arr);
     return JS_EXCEPTION;
 }
 
@@ -2672,20 +2672,20 @@ static JSValue js_typed_array_constructor_obj(JSContext *ctx,
     if (JS_IsException(ret))
         return JS_EXCEPTION;
 
-    iter = JS_GetProperty(ctx, obj, JS_ATOM_Symbol_iterator);
+    iter = ctx->GetProperty(obj, JS_ATOM_Symbol_iterator);
     if (JS_IsException(iter))
         goto fail;
     if (!JS_IsUndefined(iter) && !JS_IsNull(iter)) {
         uint32_t len1;
         arr = js_array_from_iterator(ctx, &len1, obj, iter);
-        JS_FreeValue(ctx, iter);
+        ctx->FreeValue(iter);
         if (JS_IsException(arr))
             goto fail;
         len = len1;
     } else {
         if (js_get_length64(ctx, &len, obj))
             goto fail;
-        arr = JS_DupValue(ctx, obj);
+        arr = ctx->DupValue(obj);
     }
 
     buffer = js_array_buffer_constructor1(ctx, JS_UNDEFINED,
@@ -2697,17 +2697,17 @@ static JSValue js_typed_array_constructor_obj(JSContext *ctx,
         goto fail;
 
     for(i = 0; i < len; i++) {
-        val = JS_GetPropertyUint32(ctx, arr, i);
+        val = ctx->GetPropertyUint32(arr, i);
         if (JS_IsException(val))
             goto fail;
-        if (JS_SetPropertyUint32(ctx, ret, i, val) < 0)
+        if (ctx->SetPropertyUint32(ret, i, val) < 0)
             goto fail;
     }
-    JS_FreeValue(ctx, arr);
+    ctx->FreeValue(arr);
     return ret;
  fail:
-    JS_FreeValue(ctx, arr);
-    JS_FreeValue(ctx, ret);
+    ctx->FreeValue(arr);
+    ctx->FreeValue(ret);
     return JS_EXCEPTION;
 }
 
@@ -2739,7 +2739,7 @@ static JSValue js_typed_array_constructor_ta(JSContext *ctx,
         goto fail;
     /* necessary because it could have been detached */
     if (typed_array_is_oob(p)) {
-        JS_FreeValue(ctx, buffer);
+        ctx->FreeValue(buffer);
         ctx->ThrowTypeErrorArrayBufferOOB();
         goto fail;
     }
@@ -2756,16 +2756,16 @@ static JSValue js_typed_array_constructor_ta(JSContext *ctx,
     } else {
         for(i = 0; i < len; i++) {
             JSValue val;
-            val = JS_GetPropertyUint32(ctx, src_obj, i);
+            val = ctx->GetPropertyUint32(src_obj, i);
             if (JS_IsException(val))
                 goto fail;
-            if (JS_SetPropertyUint32(ctx, obj, i, val) < 0)
+            if (ctx->SetPropertyUint32(obj, i, val) < 0)
                 goto fail;
         }
     }
     return obj;
  fail:
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -2782,7 +2782,7 @@ JSValue js_typed_array_constructor(JSContext *ctx,
 
     size_log2 = typed_array_size_log2(classid);
     if (argv[0].tag() != JS_TAG_OBJECT) {
-        if (JS_ToIndex(ctx, &len, argv[0]))
+        if (ctx->ToIndex(&len, argv[0]))
             return JS_EXCEPTION;
         obj = JS_CreateFromConstructor(ctx, new_target, classid);
         if (JS_IsException(obj))
@@ -2800,7 +2800,7 @@ JSValue js_typed_array_constructor(JSContext *ctx,
             obj = JS_CreateFromConstructor(ctx, new_target, classid);
             if (JS_IsException(obj))
                 return JS_EXCEPTION;
-            if (JS_ToIndex(ctx, &offset, argv[1]))
+            if (ctx->ToIndex(&offset, argv[1]))
                 goto fail;
             if ((offset & ((1 << size_log2) - 1)) != 0)
                 goto invalid_offset;
@@ -2822,7 +2822,7 @@ JSValue js_typed_array_constructor(JSContext *ctx,
                 }
                 len = (abuf->byte_length - offset) >> size_log2;
             } else {
-                if (JS_ToIndex(ctx, &len, argv[2]))
+                if (ctx->ToIndex(&len, argv[2]))
                     goto fail;
                 if (abuf->detached) {
                     ctx->ThrowTypeErrorDetachedArrayBuffer();
@@ -2834,7 +2834,7 @@ JSValue js_typed_array_constructor(JSContext *ctx,
                     goto fail;
                 }
             }
-            buffer = JS_DupValue(ctx, argv[0]);
+            buffer = ctx->DupValue(argv[0]);
         } else {
             if (p->class_id >= JS_CLASS_UINT8C_ARRAY &&
                 p->class_id <= JS_CLASS_FLOAT64_ARRAY) {
@@ -2849,7 +2849,7 @@ JSValue js_typed_array_constructor(JSContext *ctx,
         goto fail;
     return obj;
  fail:
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -2898,7 +2898,7 @@ static JSValue js_dataview_constructor(JSContext *ctx,
         return JS_EXCEPTION;
     offset = 0;
     if (argc > 1) {
-        if (JS_ToIndex(ctx, &offset, argv[1]))
+        if (ctx->ToIndex(&offset, argv[1]))
             return JS_EXCEPTION;
     }
     if (abuf->detached)
@@ -2908,7 +2908,7 @@ static JSValue js_dataview_constructor(JSContext *ctx,
     len = abuf->byte_length - offset;
     if (argc > 2 && !JS_IsUndefined(argv[2])) {
         uint64_t l;
-        if (JS_ToIndex(ctx, &l, argv[2]))
+        if (ctx->ToIndex(&l, argv[2]))
             return JS_EXCEPTION;
         if (l > len)
             return ctx->ThrowRangeError("invalid byteLength");
@@ -2939,12 +2939,12 @@ static JSValue js_dataview_constructor(JSContext *ctx,
     ta = (JSTypedArray *)ctx->Malloc(sizeof(*ta));
     if (!ta) {
     fail:
-        JS_FreeValue(ctx, obj);
+        ctx->FreeValue(obj);
         return JS_EXCEPTION;
     }
     p = JS_VALUE_GET_OBJ(obj);
     ta->obj = p;
-    ta->buffer = JS_VALUE_GET_OBJ(JS_DupValue(ctx, buffer));
+    ta->buffer = JS_VALUE_GET_OBJ(ctx->DupValue(buffer));
     ta->offset = offset;
     ta->length = len;
     ta->track_rab = track_rab;
@@ -2993,7 +2993,7 @@ static JSValue js_dataview_get_buffer(JSContext *ctx, JSValueConst this_val)
     if (!p)
         return JS_EXCEPTION;
     ta = p->u.typed_array;
-    return JS_DupValue(ctx, JS_MKPTR(JS_TAG_OBJECT, ta->buffer));
+    return ctx->DupValue(JS_MKPTR(JS_TAG_OBJECT, ta->buffer));
 }
 
 static JSValue js_dataview_get_byteLength(JSContext *ctx, JSValueConst this_val)
@@ -3006,13 +3006,13 @@ static JSValue js_dataview_get_byteLength(JSContext *ctx, JSValueConst this_val)
     if (!p)
         return JS_EXCEPTION;
     if (dataview_is_oob(p))
-        return JS_NewInt32(ctx, 0);
+        return ctx->NewInt32(0);
     ta = p->u.typed_array;
     if (ta->track_rab) {
         abuf = ta->buffer->u.array_buffer;
-        return JS_NewUint32(ctx, abuf->byte_length - ta->offset);
+        return ctx->NewUint32(abuf->byte_length - ta->offset);
     }
-    return JS_NewUint32(ctx, ta->length);
+    return ctx->NewUint32(ta->length);
 }
 
 static JSValue js_dataview_get_byteOffset(JSContext *ctx, JSValueConst this_val)
@@ -3024,9 +3024,9 @@ static JSValue js_dataview_get_byteOffset(JSContext *ctx, JSValueConst this_val)
     if (!p)
         return JS_EXCEPTION;
     if (dataview_is_oob(p))
-        return JS_NewInt32(ctx, 0);
+        return ctx->NewInt32(0);
     ta = p->u.typed_array;
-    return JS_NewUint32(ctx, ta->offset);
+    return ctx->NewUint32(ta->offset);
 }
 
 static JSValue js_dataview_getValue(JSContext *ctx,
@@ -3045,9 +3045,9 @@ static JSValue js_dataview_getValue(JSContext *ctx,
     if (!ta)
         return JS_EXCEPTION;
     size = 1 << typed_array_size_log2(class_id);
-    if (JS_ToIndex(ctx, &pos, argv[0]))
+    if (ctx->ToIndex(&pos, argv[0]))
         return JS_EXCEPTION;
-    littleEndian = argc > 1 && JS_ToBool(ctx, argv[1]);
+    littleEndian = argc > 1 && ctx->ToBool(argv[1]);
     is_swap = littleEndian ^ !is_be();
     abuf = ta->buffer->u.array_buffer;
     if (abuf->detached)
@@ -3064,36 +3064,36 @@ static JSValue js_dataview_getValue(JSContext *ctx,
 
     switch(class_id) {
     case JS_CLASS_INT8_ARRAY:
-        return JS_NewInt32(ctx, *(int8_t *)ptr);
+        return ctx->NewInt32(*(int8_t *)ptr);
     case JS_CLASS_UINT8_ARRAY:
-        return JS_NewInt32(ctx, *(uint8_t *)ptr);
+        return ctx->NewInt32(*(uint8_t *)ptr);
     case JS_CLASS_INT16_ARRAY:
         v = get_u16(ptr);
         if (is_swap)
             v = bswap16(v);
-        return JS_NewInt32(ctx, (int16_t)v);
+        return ctx->NewInt32((int16_t)v);
     case JS_CLASS_UINT16_ARRAY:
         v = get_u16(ptr);
         if (is_swap)
             v = bswap16(v);
-        return JS_NewInt32(ctx, v);
+        return ctx->NewInt32(v);
     case JS_CLASS_INT32_ARRAY:
         v = get_u32(ptr);
         if (is_swap)
             v = bswap32(v);
-        return JS_NewInt32(ctx, v);
+        return ctx->NewInt32(v);
     case JS_CLASS_UINT32_ARRAY:
         v = get_u32(ptr);
         if (is_swap)
             v = bswap32(v);
-        return JS_NewUint32(ctx, v);
+        return ctx->NewUint32(v);
     case JS_CLASS_BIG_INT64_ARRAY:
         {
             uint64_t v;
             v = get_u64(ptr);
             if (is_swap)
                 v = bswap64(v);
-            return JS_NewBigInt64(ctx, v);
+            return ctx->NewBigInt64(v);
         }
         break;
     case JS_CLASS_BIG_UINT64_ARRAY:
@@ -3102,7 +3102,7 @@ static JSValue js_dataview_getValue(JSContext *ctx,
             v = get_u64(ptr);
             if (is_swap)
                 v = bswap64(v);
-            return JS_NewBigUint64(ctx, v);
+            return ctx->NewBigUint64(v);
         }
         break;
     case JS_CLASS_FLOAT16_ARRAY:
@@ -3163,20 +3163,20 @@ static JSValue js_dataview_setValue(JSContext *ctx,
         return ctx->ThrowTypeErrorImmutableArrayBuffer();
     
     size = 1 << typed_array_size_log2(class_id);
-    if (JS_ToIndex(ctx, &pos, argv[0]))
+    if (ctx->ToIndex(&pos, argv[0]))
         return JS_EXCEPTION;
     val = argv[1];
     v = 0; /* avoid warning */
     v64 = 0; /* avoid warning */
     if (class_id <= JS_CLASS_UINT32_ARRAY) {
-        if (JS_ToUint32(ctx, &v, val))
+        if (ctx->ToUint32(&v, val))
             return JS_EXCEPTION;
     } else if (class_id <= JS_CLASS_BIG_UINT64_ARRAY) {
-        if (JS_ToBigInt64(ctx, (int64_t *)&v64, val))
+        if (ctx->ToBigInt64((int64_t *)&v64, val))
             return JS_EXCEPTION;
     } else {
         double d;
-        if (JS_ToFloat64(ctx, &d, val))
+        if (ctx->ToFloat64(&d, val))
             return JS_EXCEPTION;
         if (class_id == JS_CLASS_FLOAT16_ARRAY) {
             v = tofp16(d);
@@ -3193,7 +3193,7 @@ static JSValue js_dataview_setValue(JSContext *ctx,
             v64 = u.u64;
         }
     }
-    littleEndian = argc > 2 && JS_ToBool(ctx, argv[2]);
+    littleEndian = argc > 2 && ctx->ToBool(argv[2]);
     is_swap = littleEndian ^ !is_be();
     if (abuf->detached)
         return ctx->ThrowTypeErrorDetachedArrayBuffer();
@@ -3325,7 +3325,7 @@ static JSObject *js_atomics_get_buf(JSContext *ctx,
     }
     old_len = p->u.array.count;
     
-    if (JS_ToIndex(ctx, &idx, idx_val)) {
+    if (ctx->ToIndex(&idx, idx_val)) {
         return NULL;
     }
 
@@ -3369,21 +3369,21 @@ static JSValue js_atomics_op(JSContext *ctx,
     } else {
         if (size_log2 == 3) {
             int64_t v64;
-            if (JS_ToBigInt64(ctx, &v64, argv[2]))
+            if (ctx->ToBigInt64(&v64, argv[2]))
                 return JS_EXCEPTION;
             v = v64;
             if (op == ATOMICS_OP_COMPARE_EXCHANGE) {
-                if (JS_ToBigInt64(ctx, &v64, argv[3]))
+                if (ctx->ToBigInt64(&v64, argv[3]))
                     return JS_EXCEPTION;
                 rep_val = v64;
             }
         } else {
                 uint32_t v32;
-                if (JS_ToUint32(ctx, &v32, argv[2]))
+                if (ctx->ToUint32(&v32, argv[2]))
                     return JS_EXCEPTION;
                 v = v32;
                 if (op == ATOMICS_OP_COMPARE_EXCHANGE) {
-                    if (JS_ToUint32(ctx, &v32, argv[3]))
+                    if (ctx->ToUint32(&v32, argv[3]))
                         return JS_EXCEPTION;
                     rep_val = v32;
                 }
@@ -3479,16 +3479,16 @@ static JSValue js_atomics_op(JSContext *ctx,
         goto done;
     case JS_CLASS_INT32_ARRAY:
     done:
-        ret = JS_NewInt32(ctx, a);
+        ret = ctx->NewInt32(a);
         break;
     case JS_CLASS_UINT32_ARRAY:
-        ret = JS_NewUint32(ctx, a);
+        ret = ctx->NewUint32(a);
         break;
     case JS_CLASS_BIG_INT64_ARRAY:
-        ret = JS_NewBigInt64(ctx, a);
+        ret = ctx->NewBigInt64(a);
         break;
     case JS_CLASS_BIG_UINT64_ARRAY:
-        ret = JS_NewBigUint64(ctx, a);
+        ret = ctx->NewBigUint64(a);
         break;
     default:
         return ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_atomics_op: unhandled class_id");
@@ -3512,31 +3512,31 @@ static JSValue js_atomics_store(JSContext *ctx,
         return JS_EXCEPTION;
     size_log2 = typed_array_size_log2(p->class_id);
     if (size_log2 == 3) {
-        ret = JS_ToBigIntFree(ctx, JS_DupValue(ctx, argv[2]));
+        ret = JS_ToBigIntFree(ctx, ctx->DupValue(argv[2]));
         if (JS_IsException(ret))
             return ret;
-        if (JS_ToBigInt64(ctx, &v, ret)) {
-            JS_FreeValue(ctx, ret);
+        if (ctx->ToBigInt64(&v, ret)) {
+            ctx->FreeValue(ret);
             return JS_EXCEPTION;
         }
     } else {
         uint32_t v32;
         /* XXX: spec, would be simpler to return the written value */
-        ret = JS_ToIntegerFree(ctx, JS_DupValue(ctx, argv[2]));
+        ret = JS_ToIntegerFree(ctx, ctx->DupValue(argv[2]));
         if (JS_IsException(ret))
             return ret;
-        if (JS_ToUint32(ctx, &v32, ret)) {
-            JS_FreeValue(ctx, ret);
+        if (ctx->ToUint32(&v32, ret)) {
+            ctx->FreeValue(ret);
             return JS_EXCEPTION;
         }
         v = v32;
     }
     if (typed_array_is_oob(p)) {
-        JS_FreeValue(ctx, ret);
+        ctx->FreeValue(ret);
         return ctx->ThrowTypeErrorDetachedArrayBuffer();
     }
     if (idx >= p->u.array.count) {
-        JS_FreeValue(ctx, ret);
+        ctx->FreeValue(ret);
         return ctx->ThrowRangeError("out-of-bound access");
     }
 
@@ -3557,7 +3557,7 @@ static JSValue js_atomics_store(JSContext *ctx,
         break;
     default:
         ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_atomics_store: unhandled size_log2");
-        JS_FreeValue(ctx, ret);
+        ctx->FreeValue(ret);
         return JS_EXCEPTION;
     }
     return ret;
@@ -3568,10 +3568,10 @@ static JSValue js_atomics_isLockFree(JSContext *ctx,
                                      int argc, JSValueConst *argv)
 {
     int v, ret;
-    if (JS_ToInt32Sat(ctx, &v, argv[0]))
+    if (ctx->ToInt32Sat(&v, argv[0]))
         return JS_EXCEPTION;
     ret = (v == 1 || v == 2 || v == 4 || v == 8);
-    return JS_NewBool(ctx, ret);
+    return ctx->NewBool(ret);
 }
 
 typedef struct JSAtomicsWaiter {
@@ -3675,14 +3675,14 @@ static JSValue js_atomics_wait(JSContext *ctx,
     
     /* 'argv[0]' is a SharedArrayBuffer so it cannot be detached nor reduced */
     if (size_log2 == 3) {
-        if (JS_ToBigInt64(ctx, &v, argv[2]))
+        if (ctx->ToBigInt64(&v, argv[2]))
             return JS_EXCEPTION;
     } else {
-        if (JS_ToInt32(ctx, &v32, argv[2]))
+        if (ctx->ToInt32(&v32, argv[2]))
             return JS_EXCEPTION;
         v = v32;
     }
-    if (JS_ToFloat64(ctx, &d, argv[3]))
+    if (ctx->ToFloat64(&d, argv[3]))
         return JS_EXCEPTION;
     /* must use INT64_MAX + 1 because INT64_MAX cannot be exactly represented as a double */
     if (isnan(d) || d >= 0x1p63)
@@ -3746,17 +3746,17 @@ static JSValue js_atomics_wait_result(JSContext *ctx,
                                       BOOL async, JSValue value)
 {
     JSValue result_obj;
-    result_obj = JS_NewObject(ctx);
-    if (JS_DefinePropertyValue(ctx, result_obj, JS_ATOM_async,
-                               JS_NewBool(ctx, async),
+    result_obj = ctx->NewObject();
+    if (ctx->DefinePropertyValue(result_obj, JS_ATOM_async,
+                               ctx->NewBool(async),
                                JS_PROP_C_W_E) < 0) {
-        JS_FreeValue(ctx, result_obj);
-        JS_FreeValue(ctx, value);
+        ctx->FreeValue(result_obj);
+        ctx->FreeValue(value);
         return JS_EXCEPTION;
     }
-    if (JS_DefinePropertyValue(ctx, result_obj, JS_ATOM_value,
+    if (ctx->DefinePropertyValue(result_obj, JS_ATOM_value,
                                value, JS_PROP_C_W_E) < 0) {
-        JS_FreeValue(ctx, result_obj);
+        ctx->FreeValue(result_obj);
         return JS_EXCEPTION;
     }
     return result_obj;
@@ -3791,14 +3791,14 @@ static JSValue js_atomics_waitAsync(JSContext *ctx,
     ptr = p->u.array.u.uint8_ptr + ((uintptr_t)idx << size_log2);
 
     if (size_log2 == 3) {
-        if (JS_ToBigInt64(ctx, &v, expected_val))
+        if (ctx->ToBigInt64(&v, expected_val))
             return JS_EXCEPTION;
     } else {
-        if (JS_ToInt32(ctx, &v32, expected_val))
+        if (ctx->ToInt32(&v32, expected_val))
             return JS_EXCEPTION;
         v = v32;
     }
-    if (JS_ToFloat64(ctx, &d, timeout_val))
+    if (ctx->ToFloat64(&d, timeout_val))
         return JS_EXCEPTION;
     if (isnan(d) || d >= 0x1p63)
         timeout = INT64_MAX;
@@ -3820,8 +3820,8 @@ static JSValue js_atomics_waitAsync(JSContext *ctx,
 
     result_obj = js_atomics_wait_result(ctx, TRUE, promise);
     if (JS_IsException(result_obj)) {
-        JS_FreeValue(ctx, resolving_funcs[0]);
-        JS_FreeValue(ctx, resolving_funcs[1]);
+        ctx->FreeValue(resolving_funcs[0]);
+        ctx->FreeValue(resolving_funcs[1]);
         ctx->Free(waiter);
         return JS_EXCEPTION;
     }
@@ -3835,9 +3835,9 @@ static JSValue js_atomics_waitAsync(JSContext *ctx,
     }
     if (res || timeout == 0) {
         pthread_mutex_unlock(&js_atomics_mutex);
-        JS_FreeValue(ctx, result_obj);
-        JS_FreeValue(ctx, resolving_funcs[0]);
-        JS_FreeValue(ctx, resolving_funcs[1]);
+        ctx->FreeValue(result_obj);
+        ctx->FreeValue(resolving_funcs[0]);
+        ctx->FreeValue(resolving_funcs[1]);
         ctx->Free(waiter);
         return js_atomics_wait_result(ctx, FALSE,
                                       JS_AtomToString(ctx, res ?
@@ -3874,13 +3874,13 @@ static void notify_async_waiters(JSContext *ctx, struct list_head *ready_list)
         value = JS_AtomToString(ctx, waiter->async_state == 1 ?
                                 JS_ATOM_ok : JS_ATOM_timed_out);
         if (!JS_IsException(value)) {
-            ret = JS_Call(ctx, waiter->resolving_funcs[0], JS_UNDEFINED, 1,
+            ret = ctx->Call(waiter->resolving_funcs[0], JS_UNDEFINED, 1,
                           vc(&value));
-            JS_FreeValue(ctx, ret);
+            ctx->FreeValue(ret);
         }
-        JS_FreeValue(ctx, value);
-        JS_FreeValue(ctx, waiter->resolving_funcs[0]);
-        JS_FreeValue(ctx, waiter->resolving_funcs[1]);
+        ctx->FreeValue(value);
+        ctx->FreeValue(waiter->resolving_funcs[0]);
+        ctx->FreeValue(waiter->resolving_funcs[1]);
         ctx->Free(waiter);
     }
 }
@@ -4045,7 +4045,7 @@ static JSValue js_atomics_notify(JSContext *ctx,
         if (!list_empty(&async_waiter_list))
             notify_async_waiters(ctx, &async_waiter_list);
     }
-    return JS_NewInt32(ctx, n);
+    return ctx->NewInt32(n);
 }
 
 static const JSCFunctionListEntry js_atomics_funcs[] = {
@@ -4091,7 +4091,7 @@ int JS_AddIntrinsicTypedArrays(JSContext *ctx)
                                     0);
     if (JS_IsException(obj))
         return -1;
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
 
     obj = JS_NewCConstructor(ctx, JS_CLASS_SHARED_ARRAY_BUFFER, "SharedArrayBuffer",
                                     js_shared_array_buffer_constructor, 1, JS_CFUNC_constructor, 0,
@@ -4101,7 +4101,7 @@ int JS_AddIntrinsicTypedArrays(JSContext *ctx)
                                     0);
     if (JS_IsException(obj))
         return -1;
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
 
 
     typed_array_base_func =
@@ -4118,18 +4118,18 @@ int JS_AddIntrinsicTypedArrays(JSContext *ctx)
     JSCFunctionType ft = { .generic_magic = js_typed_array_constructor };
 
     /* TypedArray.prototype.toString must be the same object as Array.prototype.toString */
-    obj = JS_GetProperty(ctx, ctx->class_proto[JS_CLASS_ARRAY], JS_ATOM_toString);
+    obj = ctx->GetProperty(ctx->class_proto[JS_CLASS_ARRAY], JS_ATOM_toString);
     if (JS_IsException(obj))
         goto fail;
     /* XXX: should use alias method in JSCFunctionListEntry */ //@@@
-    typed_array_base_proto = JS_GetProperty(ctx, typed_array_base_func, JS_ATOM_prototype);
+    typed_array_base_proto = ctx->GetProperty(typed_array_base_func, JS_ATOM_prototype);
     if (JS_IsException(typed_array_base_proto)) {
-        JS_FreeValue(ctx, obj);
+        ctx->FreeValue(obj);
         goto fail;
     }
-    ret = JS_DefinePropertyValue(ctx, typed_array_base_proto, JS_ATOM_toString, obj,
+    ret = ctx->DefinePropertyValue(typed_array_base_proto, JS_ATOM_toString, obj,
                                  JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
-    JS_FreeValue(ctx, typed_array_base_proto);
+    ctx->FreeValue(typed_array_base_proto);
     if (ret < 0)
         goto fail;
 
@@ -4157,12 +4157,12 @@ int JS_AddIntrinsicTypedArrays(JSContext *ctx)
         }
         if (JS_IsException(obj)) {
         fail:
-            JS_FreeValue(ctx, typed_array_base_func);
+            ctx->FreeValue(typed_array_base_func);
             return -1;
         }
-        JS_FreeValue(ctx, obj);
+        ctx->FreeValue(obj);
     }
-    JS_FreeValue(ctx, typed_array_base_func);
+    ctx->FreeValue(typed_array_base_func);
 
     /* DataView */
     obj = JS_NewCConstructor(ctx, JS_CLASS_DATAVIEW, "DataView",
@@ -4173,7 +4173,7 @@ int JS_AddIntrinsicTypedArrays(JSContext *ctx)
                                     0);
     if (JS_IsException(obj))
         return -1;
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
 
     /* Atomics */
 #ifdef CONFIG_ATOMICS

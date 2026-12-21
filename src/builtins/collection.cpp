@@ -123,7 +123,7 @@ static JSValue js_map_constructor(JSContext *ctx, JSValueConst new_target,
         JSValue item, ret;
         BOOL done;
 
-        adder = JS_GetProperty(ctx, obj, is_set ? JS_ATOM_add : JS_ATOM_set);
+        adder = ctx->GetProperty(obj, is_set ? JS_ATOM_add : JS_ATOM_set);
         if (JS_IsException(adder))
             goto fail;
         if (!JS_IsFunction(ctx, adder)) {
@@ -134,7 +134,7 @@ static JSValue js_map_constructor(JSContext *ctx, JSValueConst new_target,
         iter = JS_GetIterator(ctx, arr, FALSE);
         if (JS_IsException(iter))
             goto fail;
-        next_method = JS_GetProperty(ctx, iter, JS_ATOM_next);
+        next_method = ctx->GetProperty(iter, JS_ATOM_next);
         if (JS_IsException(next_method))
             goto fail;
 
@@ -145,9 +145,9 @@ static JSValue js_map_constructor(JSContext *ctx, JSValueConst new_target,
             if (done)
                 break;
             if (is_set) {
-                ret = JS_Call(ctx, adder, obj, 1, (JSValueConst *)&item);
+                ret = ctx->Call(adder, obj, 1, (JSValueConst *)&item);
                 if (JS_IsException(ret)) {
-                    JS_FreeValue(ctx, item);
+                    ctx->FreeValue(item);
                     goto fail_close;
                 }
             } else {
@@ -159,41 +159,41 @@ static JSValue js_map_constructor(JSContext *ctx, JSValueConst new_target,
                     ctx->ThrowTypeErrorNotAnObject();
                     goto fail1;
                 }
-                key = JS_GetPropertyUint32(ctx, item, 0);
+                key = ctx->GetPropertyUint32(item, 0);
                 if (JS_IsException(key))
                     goto fail1;
-                value = JS_GetPropertyUint32(ctx, item, 1);
+                value = ctx->GetPropertyUint32(item, 1);
                 if (JS_IsException(value))
                     goto fail1;
                 args[0] = key;
                 args[1] = value;
-                ret = JS_Call(ctx, adder, obj, 2, args);
+                ret = ctx->Call(adder, obj, 2, args);
                 if (JS_IsException(ret)) {
                 fail1:
-                    JS_FreeValue(ctx, item);
-                    JS_FreeValue(ctx, key);
-                    JS_FreeValue(ctx, value);
+                    ctx->FreeValue(item);
+                    ctx->FreeValue(key);
+                    ctx->FreeValue(value);
                     goto fail_close;
                 }
-                JS_FreeValue(ctx, key);
-                JS_FreeValue(ctx, value);
+                ctx->FreeValue(key);
+                ctx->FreeValue(value);
             }
-            JS_FreeValue(ctx, ret);
-            JS_FreeValue(ctx, item);
+            ctx->FreeValue(ret);
+            ctx->FreeValue(item);
         }
-        JS_FreeValue(ctx, next_method);
-        JS_FreeValue(ctx, iter);
-        JS_FreeValue(ctx, adder);
+        ctx->FreeValue(next_method);
+        ctx->FreeValue(iter);
+        ctx->FreeValue(adder);
     }
     return obj;
  fail_close:
     /* close the iterator object, preserving pending exception */
     JS_IteratorClose(ctx, iter, TRUE);
  fail:
-    JS_FreeValue(ctx, next_method);
-    JS_FreeValue(ctx, iter);
-    JS_FreeValue(ctx, adder);
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(next_method);
+    ctx->FreeValue(iter);
+    ctx->FreeValue(adder);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -203,7 +203,7 @@ static JSValue map_normalize_key(JSContext *ctx, JSValue key)
     uint32_t tag = key.tag();
     /* convert -0.0 to +0.0 */
     if (JS_TAG_IS_FLOAT64(tag) && key.as_float64() == 0.0) {
-        key = JS_NewInt32(ctx, 0);
+        key = ctx->NewInt32(0);
     }
     return key;
 }
@@ -464,7 +464,7 @@ static JSMapRecord *map_add_record(JSContext *ctx, JSMapState *s,
     if (s->is_weak) {
         mr->key = js_weakref_new(ctx, key);
     } else {
-        mr->key = JS_DupValue(ctx, key);
+        mr->key = ctx->DupValue(key);
     }
     h = map_hash_key(key, s->hash_bits);
     mr->hash_next = s->hash_table[h];
@@ -553,14 +553,14 @@ static JSValue js_map_set(JSContext *ctx, JSValueConst this_val,
         value = argv[1];
     mr = map_find_record(ctx, s, key);
     if (mr) {
-        JS_FreeValue(ctx, mr->value);
+        ctx->FreeValue(mr->value);
     } else {
         mr = map_add_record(ctx, s, key);
         if (!mr)
             return JS_EXCEPTION;
     }
-    mr->value = JS_DupValue(ctx, value);
-    return JS_DupValue(ctx, this_val);
+    mr->value = ctx->DupValue(value);
+    return ctx->DupValue(this_val);
 }
 
 static JSValue js_map_get(JSContext *ctx, JSValueConst this_val,
@@ -577,7 +577,7 @@ static JSValue js_map_get(JSContext *ctx, JSValueConst this_val,
     if (!mr)
         return JS_UNDEFINED;
     else
-        return JS_DupValue(ctx, mr->value);
+        return ctx->DupValue(mr->value);
 }
 
 /* return JS_TRUE or JS_FALSE */
@@ -632,21 +632,21 @@ static JSValue js_map_getOrInsert(JSContext *ctx, JSValueConst this_val,
     mr = map_find_record(ctx, s, key);
     if (!mr) {
         if (computed) {
-            value = JS_Call(ctx, argv[1], JS_UNDEFINED, 1, &key);
+            value = ctx->Call(argv[1], JS_UNDEFINED, 1, &key);
             if (JS_IsException(value))
                 return JS_EXCEPTION;
             map_delete_record(ctx, s, key);
         } else {
-            value = JS_DupValue(ctx, argv[1]);
+            value = ctx->DupValue(argv[1]);
         }
         mr = map_add_record(ctx, s, key);
         if (!mr) {
-            JS_FreeValue(ctx, value);
+            ctx->FreeValue(value);
             return JS_EXCEPTION;
         }
         mr->value = value;
     }
-    return JS_DupValue(ctx, mr->value);
+    return ctx->DupValue(mr->value);
 }
 
 static JSValue js_map_has(JSContext *ctx, JSValueConst this_val,
@@ -660,7 +660,7 @@ static JSValue js_map_has(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     key = map_normalize_key_const(ctx, argv[0]);
     mr = map_find_record(ctx, s, key);
-    return JS_NewBool(ctx, mr != NULL);
+    return ctx->NewBool(mr != NULL);
 }
 
 static JSValue js_map_delete(JSContext *ctx, JSValueConst this_val,
@@ -699,7 +699,7 @@ static JSValue js_map_get_size(JSContext *ctx, JSValueConst this_val, int magic)
     JSMapState *s = (JSMapState *)JS_GetOpaque2(ctx, this_val, JS_CLASS_MAP + magic);
     if (!s)
         return JS_EXCEPTION;
-    return JS_NewUint32(ctx, map_get_size(s));
+    return ctx->NewUint32(map_get_size(s));
 }
 
 /* 'obj' must be a Set or Map */
@@ -712,7 +712,7 @@ static JSMapIteratorData *js_create_map_iterator_internal(JSContext *ctx, JSValu
     it = (JSMapIteratorData *)ctx->Malloc(sizeof(*it));
     if (!it)
         return NULL;
-    it->obj = JS_DupValue(ctx, obj);
+    it->obj = ctx->DupValue(obj);
     it->kind = (JSIteratorKindEnum)kind;
     it->idx = -1;
     list_add_tail(&it->link, &s->iterators);
@@ -759,21 +759,21 @@ static JSValue js_map_forEach(JSContext *ctx, JSValueConst this_val,
         mr = &s->records[it->idx];
         if (!JS_IsUninitialized(mr->key)) {
             /* must duplicate in case the record is deleted */
-            args[1] = JS_DupValue(ctx, mr->key);
+            args[1] = ctx->DupValue(mr->key);
             if (magic)
                 args[0] = args[1];
             else
-                args[0] = JS_DupValue(ctx, mr->value);
+                args[0] = ctx->DupValue(mr->value);
             args[2] = (JSValue)this_val;
-            ret = JS_Call(ctx, func, this_arg, 3, (JSValueConst *)args);
-            JS_FreeValue(ctx, args[0]);
+            ret = ctx->Call(func, this_arg, 3, (JSValueConst *)args);
+            ctx->FreeValue(args[0]);
             if (!magic)
-                JS_FreeValue(ctx, args[1]);
+                ctx->FreeValue(args[1]);
             if (JS_IsException(ret)) {
                 js_free_map_iterator_internal(ctx->rt, it);
                 return JS_EXCEPTION;
             }
-            JS_FreeValue(ctx, ret);
+            ctx->FreeValue(ret);
         }
     }
     js_free_map_iterator_internal(ctx->rt, it);
@@ -804,14 +804,14 @@ JSValue js_object_groupBy(JSContext *ctx, JSValueConst this_val,
     prop = JS_UNDEFINED;
     groups = JS_UNDEFINED;
 
-    next = JS_GetProperty(ctx, iter, JS_ATOM_next);
+    next = ctx->GetProperty(iter, JS_ATOM_next);
     if (JS_IsException(next))
         goto exception;
 
     if (is_map) {
         groups = js_map_constructor(ctx, JS_UNDEFINED, 0, NULL, 0);
     } else {
-        groups = JS_NewObjectProto(ctx, JS_NULL);
+        groups = ctx->NewObjectProto(JS_NULL);
     }
     if (JS_IsException(groups))
         goto exception;
@@ -828,8 +828,8 @@ JSValue js_object_groupBy(JSContext *ctx, JSValueConst this_val,
             break; // v is JS_UNDEFINED
 
         args[0] = v;
-        args[1] = JS_NewInt64(ctx, idx);
-        key = JS_Call(ctx, cb, ctx->global_obj, 2, args);
+        args[1] = ctx->NewInt64(idx);
+        key = ctx->Call(cb, ctx->global_obj, 2, args);
         if (JS_IsException(key))
             goto iterator_close_exception;
 
@@ -837,17 +837,17 @@ JSValue js_object_groupBy(JSContext *ctx, JSValueConst this_val,
             prop = js_map_get(ctx, groups, 1, (JSValueConst *)&key, 0);
         } else {
             key_atom = JS_ValueToAtom(ctx, key);
-            JS_FreeValue(ctx, key);
+            ctx->FreeValue(key);
             key = JS_UNDEFINED;
             if (key_atom == JS_ATOM_NULL)
                 goto iterator_close_exception;
-            prop = JS_GetProperty(ctx, groups, key_atom);
+            prop = ctx->GetProperty(groups, key_atom);
         }
         if (JS_IsException(prop))
             goto exception;
 
         if (JS_IsUndefined(prop)) {
-            prop = JS_NewArray(ctx);
+            prop = ctx->NewArray();
             if (JS_IsException(prop))
                 goto exception;
             if (is_map) {
@@ -856,7 +856,7 @@ JSValue js_object_groupBy(JSContext *ctx, JSValueConst this_val,
                 res = js_map_set(ctx, groups, 2, args, 0);
                 if (JS_IsException(res))
                     goto exception;
-                JS_FreeValue(ctx, res);
+                ctx->FreeValue(res);
             } else {
                 if (JS_DefinePropertyValueC(ctx, groups, key_atom, prop,
                                            JS_PROP_C_W_E) < 0) {
@@ -869,30 +869,30 @@ JSValue js_object_groupBy(JSContext *ctx, JSValueConst this_val,
             goto exception;
         // res is an int64
 
-        JS_FreeValue(ctx, prop);
-        JS_FreeValue(ctx, key);
+        ctx->FreeValue(prop);
+        ctx->FreeValue(key);
         JS_FreeAtom(ctx, key_atom);
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
         prop = JS_UNDEFINED;
         key = JS_UNDEFINED;
         key_atom = JS_ATOM_NULL;
         v = JS_UNDEFINED;
     }
 
-    JS_FreeValue(ctx, iter);
-    JS_FreeValue(ctx, next);
+    ctx->FreeValue(iter);
+    ctx->FreeValue(next);
     return groups;
 
  iterator_close_exception:
     JS_IteratorClose(ctx, iter, TRUE);
  exception:
     JS_FreeAtom(ctx, key_atom);
-    JS_FreeValue(ctx, prop);
-    JS_FreeValue(ctx, key);
-    JS_FreeValue(ctx, v);
-    JS_FreeValue(ctx, groups);
-    JS_FreeValue(ctx, iter);
-    JS_FreeValue(ctx, next);
+    ctx->FreeValue(prop);
+    ctx->FreeValue(key);
+    ctx->FreeValue(v);
+    ctx->FreeValue(groups);
+    ctx->FreeValue(iter);
+    ctx->FreeValue(next);
     return JS_EXCEPTION;
 }
 
@@ -991,12 +991,12 @@ static JSValue js_create_map_iterator(JSContext *ctx, JSValueConst this_val,
     s = (JSMapState *)JS_GetOpaque2(ctx, this_val, JS_CLASS_MAP + magic);
     if (!s)
         return JS_EXCEPTION;
-    enum_obj = JS_NewObjectClass(ctx, JS_CLASS_MAP_ITERATOR + magic);
+    enum_obj = ctx->NewObjectClass(JS_CLASS_MAP_ITERATOR + magic);
     if (JS_IsException(enum_obj))
         goto fail;
     it = js_create_map_iterator_internal(ctx, this_val, kind);
     if (!it) {
-        JS_FreeValue(ctx, enum_obj);
+        ctx->FreeValue(enum_obj);
         goto fail;
     }
     JS_SetOpaque(enum_obj, it);
@@ -1028,7 +1028,7 @@ static JSValue js_map_iterator_next(JSContext *ctx, JSValueConst this_val,
         if (it->idx >= s->record_total) {
             /* no more record */
             list_del(&it->link);
-            JS_FreeValue(ctx, it->obj);
+            ctx->FreeValue(it->obj);
             it->obj = JS_UNDEFINED;
         done:
             /* end of enumeration */
@@ -1043,7 +1043,7 @@ static JSValue js_map_iterator_next(JSContext *ctx, JSValueConst this_val,
     *pdone = FALSE;
 
     if (it->kind == JS_ITERATOR_KIND_KEY) {
-        return JS_DupValue(ctx, mr->key);
+        return ctx->DupValue(mr->key);
     } else {
         JSValueConst args[2];
         args[0] = mr->key;
@@ -1052,7 +1052,7 @@ static JSValue js_map_iterator_next(JSContext *ctx, JSValueConst this_val,
         else
             args[1] = mr->value;
         if (it->kind == JS_ITERATOR_KIND_VALUE) {
-            return JS_DupValue(ctx, args[1]);
+            return ctx->DupValue(args[1]);
         } else {
             return js_create_array(ctx, 2, args);
         }
@@ -1073,7 +1073,7 @@ static int get_set_record(JSContext *ctx, JSValueConst obj,
         JSValue v;
         double d;
 
-        v = JS_GetProperty(ctx, obj, JS_ATOM_size);
+        v = ctx->GetProperty(obj, JS_ATOM_size);
         if (JS_IsException(v))
             goto exception;
         if (JS_ToFloat64Free(ctx, &d, v) < 0)
@@ -1094,7 +1094,7 @@ static int get_set_record(JSContext *ctx, JSValueConst obj,
         }
     }
 
-    has = JS_GetProperty(ctx, obj, JS_ATOM_has);
+    has = ctx->GetProperty(obj, JS_ATOM_has);
     if (JS_IsException(has))
         goto exception;
     if (JS_IsUndefined(has)) {
@@ -1106,7 +1106,7 @@ static int get_set_record(JSContext *ctx, JSValueConst obj,
         goto exception;
     }
 
-    keys = JS_GetProperty(ctx, obj, JS_ATOM_keys);
+    keys = ctx->GetProperty(obj, JS_ATOM_keys);
     if (JS_IsException(keys))
         goto exception;
     if (JS_IsUndefined(keys)) {
@@ -1123,8 +1123,8 @@ static int get_set_record(JSContext *ctx, JSValueConst obj,
     return 0;
 
  exception:
-    JS_FreeValue(ctx, has);
-    JS_FreeValue(ctx, keys);
+    ctx->FreeValue(has);
+    ctx->FreeValue(keys);
     *psize = 0;
     *phas = JS_UNDEFINED;
     *pkeys = JS_UNDEFINED;
@@ -1158,7 +1158,7 @@ static JSValue js_copy_set(JSContext *ctx, JSValueConst this_val)
     }
     return newset;
  exception:
-    JS_FreeValue(ctx, newset);
+    ctx->FreeValue(newset);
     return JS_EXCEPTION;
 }
 
@@ -1191,18 +1191,18 @@ static JSValue js_set_isDisjointFrom(JSContext *ctx, JSValueConst this_val,
                 goto exception;
             if (done) // item is JS_UNDEFINED
                 break;
-            rv = JS_Call(ctx, has, argv[0], 1, (JSValueConst *)&item);
-            JS_FreeValue(ctx, item);
+            rv = ctx->Call(has, argv[0], 1, (JSValueConst *)&item);
+            ctx->FreeValue(item);
             ok = JS_ToBoolFree(ctx, rv); // returns -1 if rv is JS_EXCEPTION
             if (ok < 0)
                 goto exception;
             found = (ok > 0);
         } while (!found);
     } else {
-        iter = JS_Call(ctx, keys, argv[0], 0, NULL);
+        iter = ctx->Call(keys, argv[0], 0, NULL);
         if (JS_IsException(iter))
             goto exception;
-        next = JS_GetProperty(ctx, iter, JS_ATOM_next);
+        next = ctx->GetProperty(iter, JS_ATOM_next);
         if (JS_IsException(next))
             goto exception;
         found = FALSE;
@@ -1214,7 +1214,7 @@ static JSValue js_set_isDisjointFrom(JSContext *ctx, JSValueConst this_val,
                 break;
             item = map_normalize_key(ctx, item);
             found = (NULL != map_find_record(ctx, s, item));
-            JS_FreeValue(ctx, item);
+            ctx->FreeValue(item);
             if (found) {
                 JS_IteratorClose(ctx, iter, FALSE);
                 break;
@@ -1223,10 +1223,10 @@ static JSValue js_set_isDisjointFrom(JSContext *ctx, JSValueConst this_val,
     }
     rval = !found ? JS_TRUE : JS_FALSE;
 exception:
-    JS_FreeValue(ctx, has);
-    JS_FreeValue(ctx, keys);
-    JS_FreeValue(ctx, iter);
-    JS_FreeValue(ctx, next);
+    ctx->FreeValue(has);
+    ctx->FreeValue(keys);
+    ctx->FreeValue(iter);
+    ctx->FreeValue(next);
     return rval;
 }
 
@@ -1260,8 +1260,8 @@ static JSValue js_set_isSubsetOf(JSContext *ctx, JSValueConst this_val,
             goto exception;
         if (done) // item is JS_UNDEFINED
             break;
-        rv = JS_Call(ctx, has, argv[0], 1, (JSValueConst *)&item);
-        JS_FreeValue(ctx, item);
+        rv = ctx->Call(has, argv[0], 1, (JSValueConst *)&item);
+        ctx->FreeValue(item);
         ok = JS_ToBoolFree(ctx, rv); // returns -1 if rv is JS_EXCEPTION
         if (ok < 0)
             goto exception;
@@ -1270,10 +1270,10 @@ static JSValue js_set_isSubsetOf(JSContext *ctx, JSValueConst this_val,
 fini:
     rval = found ? JS_TRUE : JS_FALSE;
 exception:
-    JS_FreeValue(ctx, has);
-    JS_FreeValue(ctx, keys);
-    JS_FreeValue(ctx, iter);
-    JS_FreeValue(ctx, next);
+    ctx->FreeValue(has);
+    ctx->FreeValue(keys);
+    ctx->FreeValue(iter);
+    ctx->FreeValue(next);
     return rval;
 }
 
@@ -1297,10 +1297,10 @@ static JSValue js_set_isSupersetOf(JSContext *ctx, JSValueConst this_val,
     found = FALSE;
     if (map_get_size(s) < size)
         goto fini;
-    iter = JS_Call(ctx, keys, argv[0], 0, NULL);
+    iter = ctx->Call(keys, argv[0], 0, NULL);
     if (JS_IsException(iter))
         goto exception;
-    next = JS_GetProperty(ctx, iter, JS_ATOM_next);
+    next = ctx->GetProperty(iter, JS_ATOM_next);
     if (JS_IsException(next))
         goto exception;
     found = TRUE;
@@ -1312,7 +1312,7 @@ static JSValue js_set_isSupersetOf(JSContext *ctx, JSValueConst this_val,
             break;
         item = map_normalize_key(ctx, item);
         found = (NULL != map_find_record(ctx, s, item));
-        JS_FreeValue(ctx, item);
+        ctx->FreeValue(item);
         if (!found) {
             JS_IteratorClose(ctx, iter, FALSE);
             break;
@@ -1321,10 +1321,10 @@ static JSValue js_set_isSupersetOf(JSContext *ctx, JSValueConst this_val,
 fini:
     rval = found ? JS_TRUE : JS_FALSE;
 exception:
-    JS_FreeValue(ctx, has);
-    JS_FreeValue(ctx, keys);
-    JS_FreeValue(ctx, iter);
-    JS_FreeValue(ctx, next);
+    ctx->FreeValue(has);
+    ctx->FreeValue(keys);
+    ctx->FreeValue(iter);
+    ctx->FreeValue(next);
     return rval;
 }
 
@@ -1346,10 +1346,10 @@ static JSValue js_set_intersection(JSContext *ctx, JSValueConst this_val,
     if (get_set_record(ctx, argv[0], &size, &has, &keys) < 0)
         goto exception;
     if (map_get_size(s) > size) {
-        iter = JS_Call(ctx, keys, argv[0], 0, NULL);
+        iter = ctx->Call(keys, argv[0], 0, NULL);
         if (JS_IsException(iter))
             goto exception;
-        next = JS_GetProperty(ctx, iter, JS_ATOM_next);
+        next = ctx->GetProperty(iter, JS_ATOM_next);
         if (JS_IsException(next))
             goto exception;
         newset = js_map_constructor(ctx, JS_UNDEFINED, 0, NULL, MAGIC_SET);
@@ -1364,12 +1364,12 @@ static JSValue js_set_intersection(JSContext *ctx, JSValueConst this_val,
                 break;
             item = map_normalize_key(ctx, item);
             if (!map_find_record(ctx, s, item)) {
-                JS_FreeValue(ctx, item);
+                ctx->FreeValue(item);
             } else if (map_find_record(ctx, t, item)) {
-                JS_FreeValue(ctx, item); // no duplicates
+                ctx->FreeValue(item); // no duplicates
             } else {
                 mr = set_add_record(ctx, t, item);
-                JS_FreeValue(ctx, item);
+                ctx->FreeValue(item);
                 if (!mr)
                     goto exception;
             }
@@ -1388,20 +1388,20 @@ static JSValue js_set_intersection(JSContext *ctx, JSValueConst this_val,
                 goto exception;
             if (done) // item is JS_UNDEFINED
                 break;
-            rv = JS_Call(ctx, has, argv[0], 1, (JSValueConst *)&item);
+            rv = ctx->Call(has, argv[0], 1, (JSValueConst *)&item);
             ok = JS_ToBoolFree(ctx, rv); // returns -1 if rv is JS_EXCEPTION
             if (ok > 0) {
                 item = map_normalize_key(ctx, item);
                 if (map_find_record(ctx, t, item)) {
-                    JS_FreeValue(ctx, item); // no duplicates
+                    ctx->FreeValue(item); // no duplicates
                 } else {
                     mr = set_add_record(ctx, t, item);
-                    JS_FreeValue(ctx, item);
+                    ctx->FreeValue(item);
                     if (!mr)
                         goto exception;
                 }
             } else {
-                JS_FreeValue(ctx, item);
+                ctx->FreeValue(item);
                 if (ok < 0)
                     goto exception;
             }
@@ -1409,13 +1409,13 @@ static JSValue js_set_intersection(JSContext *ctx, JSValueConst this_val,
     }
     goto fini;
 exception:
-    JS_FreeValue(ctx, newset);
+    ctx->FreeValue(newset);
     newset = JS_EXCEPTION;
 fini:
-    JS_FreeValue(ctx, has);
-    JS_FreeValue(ctx, keys);
-    JS_FreeValue(ctx, iter);
-    JS_FreeValue(ctx, next);
+    ctx->FreeValue(has);
+    ctx->FreeValue(keys);
+    ctx->FreeValue(iter);
+    ctx->FreeValue(next);
     return newset;
 }
 
@@ -1452,22 +1452,22 @@ static JSValue js_set_difference(JSContext *ctx, JSValueConst this_val,
                 goto exception;
             if (done) // item is JS_UNDEFINED
                 break;
-            rv = JS_Call(ctx, has, argv[0], 1, (JSValueConst *)&item);
+            rv = ctx->Call(has, argv[0], 1, (JSValueConst *)&item);
             ok = JS_ToBoolFree(ctx, rv); // returns -1 if rv is JS_EXCEPTION
             if (ok < 0) {
-                JS_FreeValue(ctx, item);
+                ctx->FreeValue(item);
                 goto exception;
             }
             if (ok) {
                 map_delete_record(ctx, t, item);
             }
-            JS_FreeValue(ctx, item);
+            ctx->FreeValue(item);
         }
     } else {
-        iter = JS_Call(ctx, keys, argv[0], 0, NULL);
+        iter = ctx->Call(keys, argv[0], 0, NULL);
         if (JS_IsException(iter))
             goto exception;
-        next = JS_GetProperty(ctx, iter, JS_ATOM_next);
+        next = ctx->GetProperty(iter, JS_ATOM_next);
         if (JS_IsException(next))
             goto exception;
         for (;;) {
@@ -1477,18 +1477,18 @@ static JSValue js_set_difference(JSContext *ctx, JSValueConst this_val,
             if (done) // item is JS_UNDEFINED
                 break;
             map_delete_record(ctx, t, item);
-            JS_FreeValue(ctx, item);
+            ctx->FreeValue(item);
         }
     }
     goto fini;
 exception:
-    JS_FreeValue(ctx, newset);
+    ctx->FreeValue(newset);
     newset = JS_EXCEPTION;
 fini:
-    JS_FreeValue(ctx, has);
-    JS_FreeValue(ctx, keys);
-    JS_FreeValue(ctx, iter);
-    JS_FreeValue(ctx, next);
+    ctx->FreeValue(has);
+    ctx->FreeValue(keys);
+    ctx->FreeValue(iter);
+    ctx->FreeValue(next);
     return newset;
 }
 
@@ -1507,14 +1507,14 @@ static JSValue js_set_symmetricDifference(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     if (get_set_record(ctx, argv[0], &size, &has, &keys) < 0)
         return JS_EXCEPTION;
-    JS_FreeValue(ctx, has);
+    ctx->FreeValue(has);
 
     next = JS_UNDEFINED;
     newset = JS_UNDEFINED;
-    iter = JS_Call(ctx, keys, argv[0], 0, NULL);
+    iter = ctx->Call(keys, argv[0], 0, NULL);
     if (JS_IsException(iter))
         goto exception;
-    next = JS_GetProperty(ctx, iter, JS_ATOM_next);
+    next = ctx->GetProperty(iter, JS_ATOM_next);
     if (JS_IsException(next))
         goto exception;
     newset = js_copy_set(ctx, this_val);
@@ -1540,24 +1540,24 @@ static JSValue js_set_symmetricDifference(JSContext *ctx, JSValueConst this_val,
         mr = map_find_record(ctx, t, item);
         if (present) {
             map_delete_record(ctx, t, item);
-            JS_FreeValue(ctx, item);
+            ctx->FreeValue(item);
         } else if (mr) {
-            JS_FreeValue(ctx, item);
+            ctx->FreeValue(item);
         } else {
             mr = set_add_record(ctx, t, item);
-            JS_FreeValue(ctx, item);
+            ctx->FreeValue(item);
             if (!mr)
                 goto exception;
         }
     }
     goto fini;
 exception:
-    JS_FreeValue(ctx, newset);
+    ctx->FreeValue(newset);
     newset = JS_EXCEPTION;
 fini:
-    JS_FreeValue(ctx, next);
-    JS_FreeValue(ctx, iter);
-    JS_FreeValue(ctx, keys);
+    ctx->FreeValue(next);
+    ctx->FreeValue(iter);
+    ctx->FreeValue(keys);
     return newset;
 }
 
@@ -1574,14 +1574,14 @@ static JSValue js_set_union(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     if (get_set_record(ctx, argv[0], &size, &has, &keys) < 0)
         return JS_EXCEPTION;
-    JS_FreeValue(ctx, has);
+    ctx->FreeValue(has);
 
     next = JS_UNDEFINED;
     newset = JS_UNDEFINED;
-    iter = JS_Call(ctx, keys, argv[0], 0, NULL);
+    iter = ctx->Call(keys, argv[0], 0, NULL);
     if (JS_IsException(iter))
         goto exception;
-    next = JS_GetProperty(ctx, iter, JS_ATOM_next);
+    next = ctx->GetProperty(iter, JS_ATOM_next);
     if (JS_IsException(next))
         goto exception;
 
@@ -1596,19 +1596,19 @@ static JSValue js_set_union(JSContext *ctx, JSValueConst this_val,
         if (done) // item is JS_UNDEFINED
             break;
         rv = js_map_set(ctx, newset, 1, (JSValueConst *)&item, MAGIC_SET);
-        JS_FreeValue(ctx, item);
+        ctx->FreeValue(item);
         if (JS_IsException(rv))
             goto exception;
-        JS_FreeValue(ctx, rv);
+        ctx->FreeValue(rv);
     }
     goto fini;
 exception:
-    JS_FreeValue(ctx, newset);
+    ctx->FreeValue(newset);
     newset = JS_EXCEPTION;
 fini:
-    JS_FreeValue(ctx, next);
-    JS_FreeValue(ctx, iter);
-    JS_FreeValue(ctx, keys);
+    ctx->FreeValue(next);
+    ctx->FreeValue(iter);
+    ctx->FreeValue(keys);
     return newset;
 }
 
@@ -1723,7 +1723,7 @@ int JS_AddIntrinsicMapSet(JSContext *ctx)
                                   0);
         if (JS_IsException(obj1))
             return -1;
-        JS_FreeValue(ctx, obj1);
+        ctx->FreeValue(obj1);
     }
 
     for(i = 0; i < 2; i++) {

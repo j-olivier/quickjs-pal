@@ -150,10 +150,10 @@ static void js_print_raw_string(JSPrintValueState *s, JSValueConst val)
 {
     const char *cstr;
     size_t len;
-    cstr = JS_ToCStringLen(s->ctx, &len, val);
+    cstr = s->ctx->ToCStringLen(&len, val);
     if (cstr) {
         s->write_func(s->write_opaque, cstr, len);
-        JS_FreeCString(s->ctx, cstr);
+        s->ctx->FreeCString(cstr);
     }
 }
 
@@ -332,7 +332,7 @@ static void js_print_error(JSPrintValueState *s, JSObject *p)
         js_puts(s, "Error");
     } else {
         js_puts(s, str);
-        JS_FreeCString(s->ctx, str);
+        s->ctx->FreeCString(str);
     }
     
     str = get_prop_string(s->ctx, JS_MKPTR(JS_TAG_OBJECT, p), JS_ATOM_message);
@@ -340,12 +340,12 @@ static void js_print_error(JSPrintValueState *s, JSObject *p)
         js_puts(s, ": ");
         js_puts(s, str);
     }
-    JS_FreeCString(s->ctx, str);
+    s->ctx->FreeCString(str);
 
     /* dump the stack if present */
     stack = p->u.object_data;
     if (JS_IsString(stack)) {
-        str = JS_ToCString(s->ctx, stack);
+        str = s->ctx->ToCString(stack);
         if (str) {
             js_putc(s, '\n');
             
@@ -356,7 +356,7 @@ static void js_print_error(JSPrintValueState *s, JSObject *p)
                 len--;
             s->write_func(s->write_opaque, str, len);
             
-            JS_FreeCString(s->ctx, str);
+            s->ctx->FreeCString(str);
         }
     }
 }
@@ -466,7 +466,7 @@ static void js_print_object(JSPrintValueState *s, JSObject *p)
                 js_puts(s, "(anonymous)");
             else
                 js_puts(s, func_name_str);
-            JS_FreeCString(s->ctx, func_name_str);
+            s->ctx->FreeCString(func_name_str);
         }
         js_printf(s, "]");
         comma_state = 2;

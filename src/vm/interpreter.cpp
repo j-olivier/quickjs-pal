@@ -105,26 +105,26 @@ static JSValue js_call_c_function(JSContext *ctx, JSValueConst func_obj,
         {
             double d1;
 
-            if (unlikely(JS_ToFloat64(ctx, &d1, arg_buf[0]))) {
+            if (unlikely(ctx->ToFloat64(&d1, arg_buf[0]))) {
                 ret_val = JS_EXCEPTION;
                 break;
             }
-            ret_val = JS_NewFloat64(ctx, func.f_f(d1));
+            ret_val = ctx->NewFloat64(func.f_f(d1));
         }
         break;
     case JS_CFUNC_f_f_f:
         {
             double d1, d2;
 
-            if (unlikely(JS_ToFloat64(ctx, &d1, arg_buf[0]))) {
+            if (unlikely(ctx->ToFloat64(&d1, arg_buf[0]))) {
                 ret_val = JS_EXCEPTION;
                 break;
             }
-            if (unlikely(JS_ToFloat64(ctx, &d2, arg_buf[1]))) {
+            if (unlikely(ctx->ToFloat64(&d2, arg_buf[1]))) {
                 ret_val = JS_EXCEPTION;
                 break;
             }
-            ret_val = JS_NewFloat64(ctx, func.f_f_f(d1, d2));
+            ret_val = ctx->NewFloat64(func.f_f_f(d1, d2));
         }
         break;
     case JS_CFUNC_iterator_next:
@@ -178,10 +178,10 @@ static JSValue js_call_bound_function(JSContext *ctx, JSValueConst func_obj,
         new_target = this_obj;
         if (js_same_value(ctx, func_obj, new_target))
             new_target = bf->func_obj;
-        ret_val = JS_CallConstructor2(ctx, bf->func_obj, new_target,
+        ret_val = ctx->CallConstructor2(bf->func_obj, new_target,
                                       arg_count, arg_buf);
     } else {
-        ret_val = JS_Call(ctx, bf->func_obj, bf->this_val,
+        ret_val = ctx->Call(bf->func_obj, bf->this_val,
                           arg_count, arg_buf);
     }
     rt->call_stack_top = stack_mark;
@@ -339,7 +339,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
         int n = min_int(argc, b->arg_count);
         arg_buf = local_buf;
         for(i = 0; i < n; i++)
-            arg_buf[i] = JS_DupValue(caller_ctx, argv[i]);
+            arg_buf[i] = caller_ctx->DupValue(argv[i]);
         for(; i < b->arg_count; i++)
             arg_buf[i] = JS_UNDEFINED;
         sf->arg_count = b->arg_count;
@@ -368,7 +368,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
 
         SWITCH(pc) {
         CASE(OP_push_i32):
-            *sp++ = JS_NewInt32(ctx, get_u32(pc));
+            *sp++ = ctx->NewInt32(get_u32(pc));
             pc += 4;
             BREAK;
         CASE(OP_push_bigint_i32):
@@ -376,7 +376,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             pc += 4;
             BREAK;
         CASE(OP_push_const):
-            *sp++ = JS_DupValue(ctx, b->cpool[get_u32(pc)]);
+            *sp++ = ctx->DupValue(b->cpool[get_u32(pc)]);
             pc += 4;
             BREAK;
 #if SHORT_OPCODES
@@ -389,21 +389,21 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
         CASE(OP_push_5):
         CASE(OP_push_6):
         CASE(OP_push_7):
-            *sp++ = JS_NewInt32(ctx, opcode - OP_push_0);
+            *sp++ = ctx->NewInt32(opcode - OP_push_0);
             BREAK;
         CASE(OP_push_i8):
-            *sp++ = JS_NewInt32(ctx, get_i8(pc));
+            *sp++ = ctx->NewInt32(get_i8(pc));
             pc += 1;
             BREAK;
         CASE(OP_push_i16):
-            *sp++ = JS_NewInt32(ctx, get_i16(pc));
+            *sp++ = ctx->NewInt32(get_i16(pc));
             pc += 2;
             BREAK;
         CASE(OP_push_const8):
-            *sp++ = JS_DupValue(ctx, b->cpool[*pc++]);
+            *sp++ = ctx->DupValue(b->cpool[*pc++]);
             BREAK;
         CASE(OP_fclosure8):
-            *sp++ = js_closure(ctx, JS_DupValue(ctx, b->cpool[*pc++]), var_refs, sf, FALSE);
+            *sp++ = js_closure(ctx, ctx->DupValue(b->cpool[*pc++]), var_refs, sf, FALSE);
             if (unlikely(JS_IsException(sp[-1])))
                 goto exception;
             BREAK;
@@ -430,15 +430,15 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     if (likely(tag == JS_TAG_OBJECT))
                         goto normal_this;
                     if (tag == JS_TAG_NULL || tag == JS_TAG_UNDEFINED) {
-                        val = JS_DupValue(ctx, ctx->global_obj);
+                        val = ctx->DupValue(ctx->global_obj);
                     } else {
-                        val = JS_ToObject(ctx, this_obj);
+                        val = ctx->ToObject(this_obj);
                         if (JS_IsException(val))
                             goto exception;
                     }
                 } else {
                 normal_this:
-                    val = JS_DupValue(ctx, this_obj);
+                    val = ctx->DupValue(this_obj);
                 }
                 *sp++ = val;
             }
@@ -450,7 +450,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             *sp++ = JS_TRUE;
             BREAK;
         CASE(OP_object):
-            *sp++ = JS_NewObject(ctx);
+            *sp++ = ctx->NewObject();
             if (unlikely(JS_IsException(sp[-1])))
                 goto exception;
             BREAK;
@@ -470,10 +470,10 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         goto exception;
                     break;
                 case OPSpecialObjectEnum::OP_SPECIAL_OBJECT_THIS_FUNC:
-                    *sp++ = JS_DupValue(ctx, sf->cur_func);
+                    *sp++ = ctx->DupValue(sf->cur_func);
                     break;
                 case OPSpecialObjectEnum::OP_SPECIAL_OBJECT_NEW_TARGET:
-                    *sp++ = JS_DupValue(ctx, new_target);
+                    *sp++ = ctx->DupValue(new_target);
                     break;
                 case OPSpecialObjectEnum::OP_SPECIAL_OBJECT_HOME_OBJECT:
                     {
@@ -482,11 +482,11 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         if (unlikely(!p1))
                             *sp++ = JS_UNDEFINED;
                         else
-                            *sp++ = JS_DupValue(ctx, JS_MKPTR(JS_TAG_OBJECT, p1));
+                            *sp++ = ctx->DupValue(JS_MKPTR(JS_TAG_OBJECT, p1));
                     }
                     break;
                 case OPSpecialObjectEnum::OP_SPECIAL_OBJECT_VAR_OBJECT:
-                    *sp++ = JS_NewObjectProto(ctx, JS_NULL);
+                    *sp++ = ctx->NewObjectProto(JS_NULL);
                     if (unlikely(JS_IsException(sp[-1])))
                         goto exception;
                     break;
@@ -513,51 +513,51 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             BREAK;
 
         CASE(OP_drop):
-            JS_FreeValue(ctx, sp[-1]);
+            ctx->FreeValue(sp[-1]);
             sp--;
             BREAK;
         CASE(OP_nip):
-            JS_FreeValue(ctx, sp[-2]);
+            ctx->FreeValue(sp[-2]);
             sp[-2] = sp[-1];
             sp--;
             BREAK;
         CASE(OP_nip1): /* a b c -> b c */
-            JS_FreeValue(ctx, sp[-3]);
+            ctx->FreeValue(sp[-3]);
             sp[-3] = sp[-2];
             sp[-2] = sp[-1];
             sp--;
             BREAK;
         CASE(OP_dup):
-            sp[0] = JS_DupValue(ctx, sp[-1]);
+            sp[0] = ctx->DupValue(sp[-1]);
             sp++;
             BREAK;
         CASE(OP_dup2): /* a b -> a b a b */
-            sp[0] = JS_DupValue(ctx, sp[-2]);
-            sp[1] = JS_DupValue(ctx, sp[-1]);
+            sp[0] = ctx->DupValue(sp[-2]);
+            sp[1] = ctx->DupValue(sp[-1]);
             sp += 2;
             BREAK;
         CASE(OP_dup3): /* a b c -> a b c a b c */
-            sp[0] = JS_DupValue(ctx, sp[-3]);
-            sp[1] = JS_DupValue(ctx, sp[-2]);
-            sp[2] = JS_DupValue(ctx, sp[-1]);
+            sp[0] = ctx->DupValue(sp[-3]);
+            sp[1] = ctx->DupValue(sp[-2]);
+            sp[2] = ctx->DupValue(sp[-1]);
             sp += 3;
             BREAK;
         CASE(OP_dup1): /* a b -> a a b */
             sp[0] = sp[-1];
-            sp[-1] = JS_DupValue(ctx, sp[-2]);
+            sp[-1] = ctx->DupValue(sp[-2]);
             sp++;
             BREAK;
         CASE(OP_insert2): /* obj a -> a obj a (dup_x1) */
             sp[0] = sp[-1];
             sp[-1] = sp[-2];
-            sp[-2] = JS_DupValue(ctx, sp[0]);
+            sp[-2] = ctx->DupValue(sp[0]);
             sp++;
             BREAK;
         CASE(OP_insert3): /* obj prop a -> a obj prop a (dup_x2) */
             sp[0] = sp[-1];
             sp[-1] = sp[-2];
             sp[-2] = sp[-3];
-            sp[-3] = JS_DupValue(ctx, sp[0]);
+            sp[-3] = ctx->DupValue(sp[0]);
             sp++;
             BREAK;
         CASE(OP_insert4): /* this obj prop a -> a this obj prop a */
@@ -565,7 +565,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             sp[-1] = sp[-2];
             sp[-2] = sp[-3];
             sp[-3] = sp[-4];
-            sp[-4] = JS_DupValue(ctx, sp[0]);
+            sp[-4] = ctx->DupValue(sp[0]);
             sp++;
             BREAK;
         CASE(OP_perm3): /* obj a b -> a obj b (213) */
@@ -656,7 +656,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
 
         CASE(OP_fclosure):
             {
-                JSValue bfunc = JS_DupValue(ctx, b->cpool[get_u32(pc)]);
+                JSValue bfunc = ctx->DupValue(b->cpool[get_u32(pc)]);
                 pc += 4;
                 *sp++ = js_closure(ctx, bfunc, var_refs, sf, FALSE);
                 if (unlikely(JS_IsException(sp[-1])))
@@ -687,7 +687,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 if (opcode == OP_tail_call)
                     goto done;
                 for(i = -1; i < call_argc; i++)
-                    JS_FreeValue(ctx, call_argv[i]);
+                    ctx->FreeValue(call_argv[i]);
                 sp -= call_argc + 1;
                 *sp++ = ret_val;
             }
@@ -704,7 +704,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 if (unlikely(JS_IsException(ret_val)))
                     goto exception;
                 for(i = -2; i < call_argc; i++)
-                    JS_FreeValue(ctx, call_argv[i]);
+                    ctx->FreeValue(call_argv[i]);
                 sp -= call_argc + 2;
                 *sp++ = ret_val;
             }
@@ -723,7 +723,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 if (opcode == OP_tail_call_method)
                     goto done;
                 for(i = -2; i < call_argc; i++)
-                    JS_FreeValue(ctx, call_argv[i]);
+                    ctx->FreeValue(call_argv[i]);
                 sp -= call_argc + 2;
                 *sp++ = ret_val;
             }
@@ -748,9 +748,9 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 ret_val = js_function_apply(ctx, sp[-3], 2, (JSValueConst *)&sp[-2], magic);
                 if (unlikely(JS_IsException(ret_val)))
                     goto exception;
-                JS_FreeValue(ctx, sp[-3]);
-                JS_FreeValue(ctx, sp[-2]);
-                JS_FreeValue(ctx, sp[-1]);
+                ctx->FreeValue(sp[-3]);
+                ctx->FreeValue(sp[-2]);
+                ctx->FreeValue(sp[-1]);
                 sp -= 3;
                 *sp++ = ret_val;
             }
@@ -788,11 +788,11 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 sf->cur_pc = pc;
                 if (JS_IsUndefined(new_target))
                     goto non_ctor_call;
-                super = JS_GetPrototype(ctx, func_obj);
+                super = ctx->GetPrototype(func_obj);
                 if (JS_IsException(super))
                     goto exception;
-                ret = JS_CallConstructor2(ctx, super, new_target, argc, (JSValueConst *)argv);
-                JS_FreeValue(ctx, super);
+                ret = ctx->CallConstructor2(super, new_target, argc, (JSValueConst *)argv);
+                ctx->FreeValue(super);
                 if (JS_IsException(ret))
                     goto exception;
                 *sp++ = ret;
@@ -812,8 +812,8 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
         CASE(OP_add_brand):
             if (JS_AddBrand(ctx, sp[-2], sp[-1]) < 0)
                 goto exception;
-            JS_FreeValue(ctx, sp[-2]);
-            JS_FreeValue(ctx, sp[-1]);
+            ctx->FreeValue(sp[-2]);
+            ctx->FreeValue(sp[-1]);
             sp -= 2;
             BREAK;
 
@@ -879,7 +879,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 if (unlikely(JS_IsException(ret_val)))
                     goto exception;
                 for(i = -1; i < call_argc; i++)
-                    JS_FreeValue(ctx, call_argv[i]);
+                    ctx->FreeValue(call_argv[i]);
                 sp -= call_argc + 1;
                 *sp++ = ret_val;
             }
@@ -906,14 +906,14 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     ret_val = JS_EvalObject(ctx, JS_UNDEFINED, obj,
                                             JS_EVAL_TYPE_DIRECT, scope_idx);
                 } else {
-                    ret_val = JS_Call(ctx, sp[-2], JS_UNDEFINED, len,
+                    ret_val = ctx->Call(sp[-2], JS_UNDEFINED, len,
                                       (JSValueConst *)tab);
                 }
                 free_arg_list(ctx, tab, len);
                 if (unlikely(JS_IsException(ret_val)))
                     goto exception;
-                JS_FreeValue(ctx, sp[-2]);
-                JS_FreeValue(ctx, sp[-1]);
+                ctx->FreeValue(sp[-2]);
+                ctx->FreeValue(sp[-1]);
                 sp -= 2;
                 *sp++ = ret_val;
             }
@@ -932,10 +932,10 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             {
                 JSValue proto;
                 sf->cur_pc = pc;
-                proto = JS_GetPrototype(ctx, sp[-1]);
+                proto = ctx->GetPrototype(sp[-1]);
                 if (JS_IsException(proto))
                     goto exception;
-                JS_FreeValue(ctx, sp[-1]);
+                ctx->FreeValue(sp[-1]);
                 sp[-1] = proto;
             }
             BREAK;
@@ -947,8 +947,8 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 val = js_dynamic_import(ctx, sp[-2], sp[-1]);
                 if (JS_IsException(val))
                     goto exception;
-                JS_FreeValue(ctx, sp[-2]);
-                JS_FreeValue(ctx, sp[-1]);
+                ctx->FreeValue(sp[-2]);
+                ctx->FreeValue(sp[-1]);
                 sp--;
                 sp[-1] = val;
             }
@@ -969,7 +969,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         goto exception;
                     } else {
                         sf->cur_pc = pc;
-                        sp[0] = JS_GetPropertyInternal(ctx, ctx->global_obj,
+                        sp[0] = ctx->GetPropertyInternal(ctx->global_obj,
                                                        cv->var_name,
                                                        ctx->global_obj,
                                                        opcode - OP_get_var_undef);
@@ -977,7 +977,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                             goto exception;
                     }
                 } else {
-                    sp[0] = JS_DupValue(ctx, val);
+                    sp[0] = ctx->DupValue(val);
                 }
                 sp++;
             }
@@ -1004,14 +1004,14 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         goto exception;
                     } else {
                         sf->cur_pc = pc;
-                        ret = JS_HasProperty(ctx, ctx->global_obj, cv->var_name);
+                        ret = ctx->HasProperty(ctx->global_obj, cv->var_name);
                         if (ret < 0)
                             goto exception;
                         if (ret == 0 && is_strict_mode(ctx)) {
                             ctx->ThrowReferenceErrorNotDefined(cv->var_name);
                             goto exception;
                         }
-                        ret = JS_SetPropertyInternal(ctx, ctx->global_obj, cv->var_name, sp[-1],
+                        ret = ctx->SetPropertyInternal(ctx->global_obj, cv->var_name, sp[-1],
                                                      ctx->global_obj, JS_PROP_THROW_STRICT);
                         sp--;
                         if (ret < 0)
@@ -1029,7 +1029,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 int idx;
                 idx = get_u16(pc);
                 pc += 2;
-                sp[0] = JS_DupValue(ctx, var_buf[idx]);
+                sp[0] = ctx->DupValue(var_buf[idx]);
                 sp++;
             }
             BREAK;
@@ -1047,7 +1047,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 int idx;
                 idx = get_u16(pc);
                 pc += 2;
-                set_value(ctx, &var_buf[idx], JS_DupValue(ctx, sp[-1]));
+                set_value(ctx, &var_buf[idx], ctx->DupValue(sp[-1]));
             }
             BREAK;
         CASE(OP_get_arg):
@@ -1055,7 +1055,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 int idx;
                 idx = get_u16(pc);
                 pc += 2;
-                sp[0] = JS_DupValue(ctx, arg_buf[idx]);
+                sp[0] = ctx->DupValue(arg_buf[idx]);
                 sp++;
             }
             BREAK;
@@ -1073,51 +1073,51 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 int idx;
                 idx = get_u16(pc);
                 pc += 2;
-                set_value(ctx, &arg_buf[idx], JS_DupValue(ctx, sp[-1]));
+                set_value(ctx, &arg_buf[idx], ctx->DupValue(sp[-1]));
             }
             BREAK;
 
 #if SHORT_OPCODES
-        CASE(OP_get_loc8): *sp++ = JS_DupValue(ctx, var_buf[*pc++]); BREAK;
+        CASE(OP_get_loc8): *sp++ = ctx->DupValue(var_buf[*pc++]); BREAK;
         CASE(OP_put_loc8): set_value(ctx, &var_buf[*pc++], *--sp); BREAK;
-        CASE(OP_set_loc8): set_value(ctx, &var_buf[*pc++], JS_DupValue(ctx, sp[-1])); BREAK;
+        CASE(OP_set_loc8): set_value(ctx, &var_buf[*pc++], ctx->DupValue(sp[-1])); BREAK;
 
-        CASE(OP_get_loc0): *sp++ = JS_DupValue(ctx, var_buf[0]); BREAK;
-        CASE(OP_get_loc1): *sp++ = JS_DupValue(ctx, var_buf[1]); BREAK;
-        CASE(OP_get_loc2): *sp++ = JS_DupValue(ctx, var_buf[2]); BREAK;
-        CASE(OP_get_loc3): *sp++ = JS_DupValue(ctx, var_buf[3]); BREAK;
+        CASE(OP_get_loc0): *sp++ = ctx->DupValue(var_buf[0]); BREAK;
+        CASE(OP_get_loc1): *sp++ = ctx->DupValue(var_buf[1]); BREAK;
+        CASE(OP_get_loc2): *sp++ = ctx->DupValue(var_buf[2]); BREAK;
+        CASE(OP_get_loc3): *sp++ = ctx->DupValue(var_buf[3]); BREAK;
         CASE(OP_put_loc0): set_value(ctx, &var_buf[0], *--sp); BREAK;
         CASE(OP_put_loc1): set_value(ctx, &var_buf[1], *--sp); BREAK;
         CASE(OP_put_loc2): set_value(ctx, &var_buf[2], *--sp); BREAK;
         CASE(OP_put_loc3): set_value(ctx, &var_buf[3], *--sp); BREAK;
-        CASE(OP_set_loc0): set_value(ctx, &var_buf[0], JS_DupValue(ctx, sp[-1])); BREAK;
-        CASE(OP_set_loc1): set_value(ctx, &var_buf[1], JS_DupValue(ctx, sp[-1])); BREAK;
-        CASE(OP_set_loc2): set_value(ctx, &var_buf[2], JS_DupValue(ctx, sp[-1])); BREAK;
-        CASE(OP_set_loc3): set_value(ctx, &var_buf[3], JS_DupValue(ctx, sp[-1])); BREAK;
-        CASE(OP_get_arg0): *sp++ = JS_DupValue(ctx, arg_buf[0]); BREAK;
-        CASE(OP_get_arg1): *sp++ = JS_DupValue(ctx, arg_buf[1]); BREAK;
-        CASE(OP_get_arg2): *sp++ = JS_DupValue(ctx, arg_buf[2]); BREAK;
-        CASE(OP_get_arg3): *sp++ = JS_DupValue(ctx, arg_buf[3]); BREAK;
+        CASE(OP_set_loc0): set_value(ctx, &var_buf[0], ctx->DupValue(sp[-1])); BREAK;
+        CASE(OP_set_loc1): set_value(ctx, &var_buf[1], ctx->DupValue(sp[-1])); BREAK;
+        CASE(OP_set_loc2): set_value(ctx, &var_buf[2], ctx->DupValue(sp[-1])); BREAK;
+        CASE(OP_set_loc3): set_value(ctx, &var_buf[3], ctx->DupValue(sp[-1])); BREAK;
+        CASE(OP_get_arg0): *sp++ = ctx->DupValue(arg_buf[0]); BREAK;
+        CASE(OP_get_arg1): *sp++ = ctx->DupValue(arg_buf[1]); BREAK;
+        CASE(OP_get_arg2): *sp++ = ctx->DupValue(arg_buf[2]); BREAK;
+        CASE(OP_get_arg3): *sp++ = ctx->DupValue(arg_buf[3]); BREAK;
         CASE(OP_put_arg0): set_value(ctx, &arg_buf[0], *--sp); BREAK;
         CASE(OP_put_arg1): set_value(ctx, &arg_buf[1], *--sp); BREAK;
         CASE(OP_put_arg2): set_value(ctx, &arg_buf[2], *--sp); BREAK;
         CASE(OP_put_arg3): set_value(ctx, &arg_buf[3], *--sp); BREAK;
-        CASE(OP_set_arg0): set_value(ctx, &arg_buf[0], JS_DupValue(ctx, sp[-1])); BREAK;
-        CASE(OP_set_arg1): set_value(ctx, &arg_buf[1], JS_DupValue(ctx, sp[-1])); BREAK;
-        CASE(OP_set_arg2): set_value(ctx, &arg_buf[2], JS_DupValue(ctx, sp[-1])); BREAK;
-        CASE(OP_set_arg3): set_value(ctx, &arg_buf[3], JS_DupValue(ctx, sp[-1])); BREAK;
-        CASE(OP_get_var_ref0): *sp++ = JS_DupValue(ctx, *var_refs[0]->pvalue); BREAK;
-        CASE(OP_get_var_ref1): *sp++ = JS_DupValue(ctx, *var_refs[1]->pvalue); BREAK;
-        CASE(OP_get_var_ref2): *sp++ = JS_DupValue(ctx, *var_refs[2]->pvalue); BREAK;
-        CASE(OP_get_var_ref3): *sp++ = JS_DupValue(ctx, *var_refs[3]->pvalue); BREAK;
+        CASE(OP_set_arg0): set_value(ctx, &arg_buf[0], ctx->DupValue(sp[-1])); BREAK;
+        CASE(OP_set_arg1): set_value(ctx, &arg_buf[1], ctx->DupValue(sp[-1])); BREAK;
+        CASE(OP_set_arg2): set_value(ctx, &arg_buf[2], ctx->DupValue(sp[-1])); BREAK;
+        CASE(OP_set_arg3): set_value(ctx, &arg_buf[3], ctx->DupValue(sp[-1])); BREAK;
+        CASE(OP_get_var_ref0): *sp++ = ctx->DupValue(*var_refs[0]->pvalue); BREAK;
+        CASE(OP_get_var_ref1): *sp++ = ctx->DupValue(*var_refs[1]->pvalue); BREAK;
+        CASE(OP_get_var_ref2): *sp++ = ctx->DupValue(*var_refs[2]->pvalue); BREAK;
+        CASE(OP_get_var_ref3): *sp++ = ctx->DupValue(*var_refs[3]->pvalue); BREAK;
         CASE(OP_put_var_ref0): set_value(ctx, var_refs[0]->pvalue, *--sp); BREAK;
         CASE(OP_put_var_ref1): set_value(ctx, var_refs[1]->pvalue, *--sp); BREAK;
         CASE(OP_put_var_ref2): set_value(ctx, var_refs[2]->pvalue, *--sp); BREAK;
         CASE(OP_put_var_ref3): set_value(ctx, var_refs[3]->pvalue, *--sp); BREAK;
-        CASE(OP_set_var_ref0): set_value(ctx, var_refs[0]->pvalue, JS_DupValue(ctx, sp[-1])); BREAK;
-        CASE(OP_set_var_ref1): set_value(ctx, var_refs[1]->pvalue, JS_DupValue(ctx, sp[-1])); BREAK;
-        CASE(OP_set_var_ref2): set_value(ctx, var_refs[2]->pvalue, JS_DupValue(ctx, sp[-1])); BREAK;
-        CASE(OP_set_var_ref3): set_value(ctx, var_refs[3]->pvalue, JS_DupValue(ctx, sp[-1])); BREAK;
+        CASE(OP_set_var_ref0): set_value(ctx, var_refs[0]->pvalue, ctx->DupValue(sp[-1])); BREAK;
+        CASE(OP_set_var_ref1): set_value(ctx, var_refs[1]->pvalue, ctx->DupValue(sp[-1])); BREAK;
+        CASE(OP_set_var_ref2): set_value(ctx, var_refs[2]->pvalue, ctx->DupValue(sp[-1])); BREAK;
+        CASE(OP_set_var_ref3): set_value(ctx, var_refs[3]->pvalue, ctx->DupValue(sp[-1])); BREAK;
 #endif
 
         CASE(OP_get_var_ref):
@@ -1127,7 +1127,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 idx = get_u16(pc);
                 pc += 2;
                 val = *var_refs[idx]->pvalue;
-                sp[0] = JS_DupValue(ctx, val);
+                sp[0] = ctx->DupValue(val);
                 sp++;
             }
             BREAK;
@@ -1145,7 +1145,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 int idx;
                 idx = get_u16(pc);
                 pc += 2;
-                set_value(ctx, var_refs[idx]->pvalue, JS_DupValue(ctx, sp[-1]));
+                set_value(ctx, var_refs[idx]->pvalue, ctx->DupValue(sp[-1]));
             }
             BREAK;
         CASE(OP_get_var_ref_check):
@@ -1159,7 +1159,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     ctx->ThrowReferenceErrorUninitialized2(b, idx, TRUE);
                     goto exception;
                 }
-                sp[0] = JS_DupValue(ctx, val);
+                sp[0] = ctx->DupValue(val);
                 sp++;
             }
             BREAK;
@@ -1206,7 +1206,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     ctx->ThrowReferenceErrorUninitialized2(b, idx, FALSE);
                     goto exception;
                 }
-                sp[0] = JS_DupValue(ctx, var_buf[idx]);
+                sp[0] = ctx->DupValue(var_buf[idx]);
                 sp++;
             }
             BREAK;
@@ -1219,7 +1219,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     caller_ctx->ThrowReferenceErrorUninitialized2(b, idx, FALSE);
                     goto exception;
                 }
-                sp[0] = JS_DupValue(ctx, var_buf[idx]);
+                sp[0] = ctx->DupValue(var_buf[idx]);
                 sp++;
             }
             BREAK;
@@ -1245,7 +1245,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     ctx->ThrowReferenceErrorUninitialized2(b, idx, FALSE);
                     goto exception;
                 }
-                set_value(ctx, &var_buf[idx], JS_DupValue(ctx, sp[-1]));
+                set_value(ctx, &var_buf[idx], ctx->DupValue(sp[-1]));
             }
             BREAK;
         CASE(OP_put_loc_check_init):
@@ -1281,7 +1281,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 atom = get_u32(pc);
                 idx = get_u16(pc + 4);
                 pc += 6;
-                *sp++ = JS_NewObjectProto(ctx, JS_NULL);
+                *sp++ = ctx->NewObjectProto(JS_NULL);
                 if (unlikely(JS_IsException(sp[-1])))
                     goto exception;
                 if (opcode == OP_make_var_ref_ref) {
@@ -1419,7 +1419,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             {
                 int32_t diff;
                 diff = get_u32(pc);
-                sp[0] = JS_NewCatchOffset(ctx, b->pc_offset(pc + diff));
+                sp[0] = ctx->NewCatchOffset(b->pc_offset(pc + diff));
                 sp++;
                 pc += 4;
             }
@@ -1429,7 +1429,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 int32_t diff;
                 diff = get_u32(pc);
                 /* XXX: should have a different tag to avoid security flaw */
-                sp[0] = JS_NewInt32(ctx, b->pc_offset(pc + 4));
+                sp[0] = ctx->NewInt32(b->pc_offset(pc + 4));
                 sp++;
                 pc += diff;
             }
@@ -1469,7 +1469,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             if (js_for_of_start(ctx, sp, FALSE))
                 goto exception;
             sp += 1;
-            *sp++ = JS_NewCatchOffset(ctx, 0);
+            *sp++ = ctx->NewCatchOffset(0);
             BREAK;
         CASE(OP_for_of_next):
             {
@@ -1492,7 +1492,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             if (js_for_of_start(ctx, sp, TRUE))
                 goto exception;
             sp += 1;
-            *sp++ = JS_NewCatchOffset(ctx, 0);
+            *sp++ = ctx->NewCatchOffset(0);
             BREAK;
         CASE(OP_iterator_get_value_done):
             sf->cur_pc = pc;
@@ -1510,13 +1510,13 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
         CASE(OP_iterator_close):
             /* iter_obj next catch_offset -> */
             sp--; /* drop the catch offset to avoid getting caught by exception */
-            JS_FreeValue(ctx, sp[-1]); /* drop the next method */
+            ctx->FreeValue(sp[-1]); /* drop the next method */
             sp--;
             if (!JS_IsUndefined(sp[-1])) {
                 sf->cur_pc = pc;
                 if (JS_IteratorClose(ctx, sp[-1], FALSE))
                     goto exception;
-                JS_FreeValue(ctx, sp[-1]);
+                ctx->FreeValue(sp[-1]);
             }
             sp--;
             BREAK;
@@ -1527,11 +1527,11 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 ret_val = *--sp;
                 while (sp > stack_buf &&
                        (sp[-1]).tag() != JS_TAG_CATCH_OFFSET) {
-                    JS_FreeValue(ctx, *--sp);
+                    ctx->FreeValue(*--sp);
                 }
                 if (unlikely(sp == stack_buf)) {
                     ctx->ThrowInternalError("nip_catch");
-                    JS_FreeValue(ctx, ret_val);
+                    ctx->FreeValue(ret_val);
                     goto exception;
                 }
                 sp[-1] = ret_val;
@@ -1561,15 +1561,15 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                        (declaration threw before assignment). */
                 } else {
                     sf->cur_pc = pc;
-                    ret = JS_Call(ctx, method, val, 0, NULL);
+                    ret = ctx->Call(method, val, 0, NULL);
                     if (JS_IsException(ret)) {
                         JSValue new_error = ctx->GetException();
                         if (!JS_IsUninitialized(error_state)) {
                             JSValue se;
                             se = js_new_suppressed_error(ctx, new_error,
                                                          error_state);
-                            JS_FreeValue(ctx, new_error);
-                            JS_FreeValue(ctx, error_state);
+                            ctx->FreeValue(new_error);
+                            ctx->FreeValue(error_state);
                             if (JS_IsException(se)) {
                                 sp[-1] = ctx->GetException();
                             } else {
@@ -1579,7 +1579,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                             sp[-1] = new_error;
                         }
                     } else {
-                        JS_FreeValue(ctx, ret);
+                        ctx->FreeValue(ret);
                     }
                 }
             }
@@ -1602,7 +1602,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     sp++;
                 } else {
                     sf->cur_pc = pc;
-                    ret = JS_Call(ctx, method, val, 0, NULL);
+                    ret = ctx->Call(method, val, 0, NULL);
                     if (JS_IsException(ret))
                         goto exception;
                     sp[0] = ret;
@@ -1619,8 +1619,8 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 if (!JS_IsUninitialized(error_state)) {
                     JSValue se = js_new_suppressed_error(ctx, new_error,
                                                          error_state);
-                    JS_FreeValue(ctx, new_error);
-                    JS_FreeValue(ctx, error_state);
+                    ctx->FreeValue(new_error);
+                    ctx->FreeValue(error_state);
                     if (JS_IsException(se)) {
                         sp[-1] = ctx->GetException();
                     } else {
@@ -1661,11 +1661,11 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             {
                 JSValue ret;
                 sf->cur_pc = pc;
-                ret = JS_Call(ctx, sp[-3], sp[-4],
+                ret = ctx->Call(sp[-3], sp[-4],
                               1, (JSValueConst *)(sp - 1));
                 if (JS_IsException(ret))
                     goto exception;
-                JS_FreeValue(ctx, sp[-1]);
+                ctx->FreeValue(sp[-1]);
                 sp[-1] = ret;
             }
             BREAK;
@@ -1678,7 +1678,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 int flags;
                 flags = *pc++;
                 sf->cur_pc = pc;
-                method = JS_GetProperty(ctx, sp[-4], (flags & 1) ?
+                method = ctx->GetProperty(sp[-4], (flags & 1) ?
                                         JS_ATOM_throw : JS_ATOM_return);
                 if (JS_IsException(method))
                     goto exception;
@@ -1695,11 +1695,11 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     }
                     if (JS_IsException(ret))
                         goto exception;
-                    JS_FreeValue(ctx, sp[-1]);
+                    ctx->FreeValue(sp[-1]);
                     sp[-1] = ret;
                     ret_flag = FALSE;
                 }
-                sp[0] = JS_NewBool(ctx, ret_flag);
+                sp[0] = ctx->NewBool(ret_flag);
                 sp += 1;
             }
             BREAK;
@@ -1715,7 +1715,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 } else {
                     res = JS_ToBoolFree(ctx, op1);
                 }
-                sp[-1] = JS_NewBool(ctx, !res);
+                sp[-1] = ctx->NewBool(!res);
             }
             BREAK;
 
@@ -1743,7 +1743,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                             /* found */                                 \
                             if (unlikely(prs->flags & JS_PROP_TMASK))   \
                                     goto name ## _slow_path;            \
-                            val = JS_DupValue(ctx, pr->u.value);        \
+                            val = ctx->DupValue(pr->u.value);        \
                             break;                                      \
                         }                                               \
                         if (unlikely(p->is_exotic)) {                   \
@@ -1762,14 +1762,14 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 } else {                                                \
                 name ## _slow_path:                                     \
                     sf->cur_pc = pc;                                    \
-                    val = JS_GetPropertyInternal(ctx, obj, atom, sp[-1], 0); \
+                    val = ctx->GetPropertyInternal(obj, atom, sp[-1], 0); \
                     if (unlikely(JS_IsException(val)))                  \
                         goto exception;                                 \
                 }                                                       \
                 if (keep) {                                             \
                     *sp++ = val;                                        \
                 } else {                                                \
-                    JS_FreeValue(ctx, sp[-1]);                          \
+                    ctx->FreeValue(sp[-1]);                          \
                     sp[-1] = val;                                       \
                 }                                                       \
             }
@@ -1814,14 +1814,14 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     } else {
                         goto put_field_slow_path;
                     }
-                    JS_FreeValue(ctx, obj);
+                    ctx->FreeValue(obj);
                     sp -= 2;
                 } else {
                 put_field_slow_path:
                     sf->cur_pc = pc;
-                    ret = JS_SetPropertyInternal(ctx, obj, atom, sp[-1], obj,
+                    ret = ctx->SetPropertyInternal(obj, atom, sp[-1], obj,
                                                  JS_PROP_THROW_STRICT);
-                    JS_FreeValue(ctx, obj);
+                    ctx->FreeValue(obj);
                     sp -= 2;
                     if (unlikely(ret < 0))
                         goto exception;
@@ -1849,8 +1849,8 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue val;
 
                 val = JS_GetPrivateField(ctx, sp[-2], sp[-1]);
-                JS_FreeValue(ctx, sp[-1]);
-                JS_FreeValue(ctx, sp[-2]);
+                ctx->FreeValue(sp[-1]);
+                ctx->FreeValue(sp[-2]);
                 sp[-2] = val;
                 sp--;
                 if (unlikely(JS_IsException(val)))
@@ -1862,8 +1862,8 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             {
                 int ret;
                 ret = JS_SetPrivateField(ctx, sp[-3], sp[-1], sp[-2]);
-                JS_FreeValue(ctx, sp[-3]);
-                JS_FreeValue(ctx, sp[-1]);
+                ctx->FreeValue(sp[-3]);
+                ctx->FreeValue(sp[-1]);
                 sp -= 3;
                 if (unlikely(ret < 0))
                     goto exception;
@@ -1874,7 +1874,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             {
                 int ret;
                 ret = JS_DefinePrivateField(ctx, sp[-3], sp[-2], sp[-1]);
-                JS_FreeValue(ctx, sp[-2]);
+                ctx->FreeValue(sp[-2]);
                 sp -= 2;
                 if (unlikely(ret < 0))
                     goto exception;
@@ -1888,7 +1888,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 atom = get_u32(pc);
                 pc += 4;
 
-                ret = JS_DefinePropertyValue(ctx, sp[-2], atom, sp[-1],
+                ret = ctx->DefinePropertyValue(sp[-2], atom, sp[-1],
                                              JS_PROP_C_W_E | JS_PROP_THROW);
                 sp--;
                 if (unlikely(ret < 0))
@@ -1925,7 +1925,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     if (JS_SetPrototypeInternal(ctx, sp[-2], proto, TRUE) < 0)
                         goto exception;
                 }
-                JS_FreeValue(ctx, proto);
+                ctx->FreeValue(proto);
                 sp--;
             }
             BREAK;
@@ -1978,13 +1978,13 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 }
                 ret = js_method_set_properties(ctx, sp[-1], atom, flags, obj);
                 if (ret >= 0) {
-                    ret = JS_DefineProperty(ctx, obj, atom, value,
+                    ret = ctx->DefineProperty(obj, atom, value,
                                             getter, setter, flags);
                 }
-                JS_FreeValue(ctx, sp[-1]);
+                ctx->FreeValue(sp[-1]);
                 if (is_computed) {
                     JS_FreeAtom(ctx, atom);
-                    JS_FreeValue(ctx, sp[-2]);
+                    ctx->FreeValue(sp[-2]);
                 }
                 sp -= 1 + is_computed;
                 if (unlikely(ret < 0))
@@ -2024,7 +2024,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         goto name ## _slow_path;                        \
                     if (unlikely(idx >= p->u.array.count))              \
                         goto name ## _slow_path;                        \
-                    val = JS_DupValue(ctx, p->u.array.u.values[idx]);   \
+                    val = ctx->DupValue(p->u.array.u.values[idx]);   \
                 } else {                                                \
                     name ## _slow_path:                                 \
                     sf->cur_pc = pc;                                    \
@@ -2040,7 +2040,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 if (keep) {                                             \
                     sp[-1] = val;                                       \
                 } else {                                                \
-                    JS_FreeValue(ctx, obj);                             \
+                    ctx->FreeValue(obj);                             \
                     sp[-2] = val;                                       \
                     sp--;                                               \
                 }                                                       \
@@ -2068,7 +2068,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         goto get_array_el3_slow_path;
                     if (unlikely(idx >= p->u.array.count))
                         goto get_array_el3_slow_path;
-                    val = JS_DupValue(ctx, p->u.array.u.values[idx]);
+                    val = ctx->DupValue(p->u.array.u.values[idx]);
                 } else {
                 get_array_el3_slow_path:
                     switch ((sp[-1]).tag()) {
@@ -2084,15 +2084,15 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                             goto exception;
                         }
                         sf->cur_pc = pc;
-                        ret_val = JS_ToPropertyKey(ctx, sp[-1]);
+                        ret_val = ctx->ToPropertyKey(sp[-1]);
                         if (JS_IsException(ret_val))
                             goto exception;
-                        JS_FreeValue(ctx, sp[-1]);
+                        ctx->FreeValue(sp[-1]);
                         sp[-1] = ret_val;
                         break;
                     }
                     sf->cur_pc = pc;
-                    val = JS_GetPropertyValue(ctx, sp[-2], JS_DupValue(ctx, sp[-1]));
+                    val = JS_GetPropertyValue(ctx, sp[-2], ctx->DupValue(sp[-1]));
                     if (unlikely(JS_IsException(val)))
                         goto exception;
                 }
@@ -2115,7 +2115,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     JS_FreeAtom(ctx, atom);
                     goto exception;
                 }
-                ret = JS_HasProperty(ctx, sp[-2], atom);
+                ret = ctx->HasProperty(sp[-2], atom);
                 if (unlikely(ret <= 0)) {
                     if (ret < 0) {
                         JS_FreeAtom(ctx, atom);
@@ -2128,7 +2128,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     } 
                     val = JS_UNDEFINED;
                 } else {
-                    val = JS_GetProperty(ctx, sp[-2], atom);
+                    val = ctx->GetProperty(sp[-2], atom);
                 }
                 JS_FreeAtom(ctx, atom);
                 if (unlikely(JS_IsException(val)))
@@ -2146,13 +2146,13 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 atom = JS_ValueToAtom(ctx, sp[-1]);
                 if (unlikely(atom == JS_ATOM_NULL))
                     goto exception;
-                val = JS_GetPropertyInternal(ctx, sp[-2], atom, sp[-3], FALSE);
+                val = ctx->GetPropertyInternal(sp[-2], atom, sp[-3], FALSE);
                 JS_FreeAtom(ctx, atom);
                 if (unlikely(JS_IsException(val)))
                     goto exception;
-                JS_FreeValue(ctx, sp[-1]);
-                JS_FreeValue(ctx, sp[-2]);
-                JS_FreeValue(ctx, sp[-3]);
+                ctx->FreeValue(sp[-1]);
+                ctx->FreeValue(sp[-2]);
+                ctx->FreeValue(sp[-3]);
                 sp[-3] = val;
                 sp -= 2;
             }
@@ -2187,20 +2187,20 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         if (new_len > array_len) {
                             if (unlikely(!(get_shape_prop(p->shape)->flags & JS_PROP_WRITABLE)))
                                 goto put_array_el_slow_path;
-                            p->prop[0].u.value = JS_NewInt32(ctx, new_len);
+                            p->prop[0].u.value = ctx->NewInt32(new_len);
                         }
                         p->u.array.count = new_len;
                         p->u.array.u.values[idx] = sp[-1];
                     } else {
                         set_value(ctx, &p->u.array.u.values[idx], sp[-1]);
                     }
-                    JS_FreeValue(ctx, sp[-3]);
+                    ctx->FreeValue(sp[-3]);
                     sp -= 3;
                 } else {
                 put_array_el_slow_path:
                     sf->cur_pc = pc;
                     ret = JS_SetPropertyValue(ctx, sp[-3], sp[-2], sp[-1], JS_PROP_THROW_STRICT);
-                    JS_FreeValue(ctx, sp[-3]);
+                    ctx->FreeValue(sp[-3]);
                     sp -= 3;
                     if (unlikely(ret < 0))
                         goto exception;
@@ -2222,10 +2222,10 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         JS_FreeAtom(ctx, atom);
                         goto exception;
                     } else {
-                        sp[-3] = JS_DupValue(ctx, ctx->global_obj);
+                        sp[-3] = ctx->DupValue(ctx->global_obj);
                     }
                 }
-                ret = JS_HasProperty(ctx, sp[-3], atom);
+                ret = ctx->HasProperty(sp[-3], atom);
                 if (unlikely(ret <= 0)) {
                     if (unlikely(ret < 0)) {
                         JS_FreeAtom(ctx, atom);
@@ -2237,10 +2237,10 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         goto exception;
                     }
                 }
-                ret = JS_SetPropertyInternal(ctx, sp[-3], atom, sp[-1], sp[-3], JS_PROP_THROW_STRICT);
+                ret = ctx->SetPropertyInternal(sp[-3], atom, sp[-1], sp[-3], JS_PROP_THROW_STRICT);
                 JS_FreeAtom(ctx, atom);
-                JS_FreeValue(ctx, sp[-2]);
-                JS_FreeValue(ctx, sp[-3]);
+                ctx->FreeValue(sp[-2]);
+                ctx->FreeValue(sp[-3]);
                 sp -= 3;
                 if (unlikely(ret < 0))
                     goto exception;
@@ -2259,12 +2259,12 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 atom = JS_ValueToAtom(ctx, sp[-2]);
                 if (unlikely(atom == JS_ATOM_NULL))
                     goto exception;
-                ret = JS_SetPropertyInternal(ctx, sp[-3], atom, sp[-1], sp[-4],
+                ret = ctx->SetPropertyInternal(sp[-3], atom, sp[-1], sp[-4],
                                              JS_PROP_THROW_STRICT);
                 JS_FreeAtom(ctx, atom);
-                JS_FreeValue(ctx, sp[-4]);
-                JS_FreeValue(ctx, sp[-3]);
-                JS_FreeValue(ctx, sp[-2]);
+                ctx->FreeValue(sp[-4]);
+                ctx->FreeValue(sp[-3]);
+                ctx->FreeValue(sp[-2]);
                 sp -= 4;
                 if (ret < 0)
                     goto exception;
@@ -2274,7 +2274,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
         CASE(OP_define_array_el):
             {
                 int ret;
-                ret = JS_DefinePropertyValueValue(ctx, sp[-3], JS_DupValue(ctx, sp[-2]), sp[-1],
+                ret = JS_DefinePropertyValueValue(ctx, sp[-3], ctx->DupValue(sp[-2]), sp[-1],
                                                   JS_PROP_C_W_E | JS_PROP_THROW);
                 sp -= 1;
                 if (unlikely(ret < 0))
@@ -2287,7 +2287,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 sf->cur_pc = pc;
                 if (js_append_enumerate(ctx, sp))
                     goto exception;
-                JS_FreeValue(ctx, *--sp);
+                ctx->FreeValue(*--sp);
             }
             BREAK;
 
@@ -2319,7 +2319,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     if (unlikely((int)r != r)) {
                         sp[-2] = __JS_NewFloat64(ctx, (double)r);
                     } else {
-                        sp[-2] = JS_NewInt32(ctx, r);
+                        sp[-2] = ctx->NewInt32(r);
                     }
                     sp--;
                 } else if (JS_TAG_IS_FLOAT64(op1.tag()) ||
@@ -2371,7 +2371,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     if (unlikely((int)r != r)) {
                         *pv = __JS_NewFloat64(ctx, (double)r);
                     } else {
-                        *pv = JS_NewInt32(ctx, r);
+                        *pv = ctx->NewInt32(r);
                     }
                     sp--;
                 } else if (JSValue::both_float(*pv, op2)) {
@@ -2383,9 +2383,9 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     sp--;
                     sf->cur_pc = pc;
                     if (JS_ConcatStringInPlace(ctx, JS_VALUE_GET_STRING(*pv), op2)) {
-                        JS_FreeValue(ctx, op2);
+                        ctx->FreeValue(op2);
                     } else {
-                        op2 = JS_ConcatString(ctx, JS_DupValue(ctx, *pv), op2);
+                        op2 = JS_ConcatString(ctx, ctx->DupValue(*pv), op2);
                         if (JS_IsException(op2))
                             goto exception;
                         set_value(ctx, pv, op2);
@@ -2395,7 +2395,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     /* In case of exception, js_add_slow frees ops[0]
                        and ops[1], so we must duplicate *pv */
                     sf->cur_pc = pc;
-                    ops[0] = JS_DupValue(ctx, *pv);
+                    ops[0] = ctx->DupValue(*pv);
                     ops[1] = op2;
                     sp--;
                     if (js_add_slow(ctx, ops + 2))
@@ -2415,7 +2415,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     if (unlikely((int)r != r)) {
                         sp[-2] = __JS_NewFloat64(ctx, (double)r);
                     } else {
-                        sp[-2] = JS_NewInt32(ctx, r);
+                        sp[-2] = ctx->NewInt32(r);
                     }
                     sp--;
                 } else if (JS_TAG_IS_FLOAT64(op1.tag()) ||
@@ -2463,7 +2463,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         d = -0.0;
                         goto mul_fp_res;
                     }
-                    sp[-2] = JS_NewInt32(ctx, r);
+                    sp[-2] = ctx->NewInt32(r);
                     sp--;
                 } else if (JS_TAG_IS_FLOAT64(op1.tag()) ||
                            JS_TAG_IS_FLOAT64(op2.tag())) {
@@ -2500,7 +2500,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     int v1, v2;
                     v1 = op1.as_int();
                     v2 = op2.as_int();
-                    sp[-2] = JS_NewFloat64(ctx, (double)v1 / (double)v2);
+                    sp[-2] = ctx->NewFloat64((double)v1 / (double)v2);
                     sp--;
                 } else {
                     goto binary_arith_slow;
@@ -2521,7 +2521,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     if (unlikely(v1 < 0 || v2 <= 0))
                         goto binary_arith_slow;
                     r = v1 % v2;
-                    sp[-2] = JS_NewInt32(ctx, r);
+                    sp[-2] = ctx->NewInt32(r);
                     sp--;
                 } else {
                     goto binary_arith_slow;
@@ -2544,7 +2544,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 tag = op1.tag();
                 if (tag == JS_TAG_INT || JS_TAG_IS_FLOAT64(tag)) {
                 } else if (tag == JS_TAG_NULL || tag == JS_TAG_BOOL) {
-                    sp[-1] = JS_NewInt32(ctx, op1.as_int());
+                    sp[-1] = ctx->NewInt32(op1.as_int());
                 } else {
                     sf->cur_pc = pc;
                     if (js_unary_arith_slow(ctx, sp, (OPCodeEnum)opcode))
@@ -2573,7 +2573,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         d = -(double)val;
                         goto neg_fp_res;
                     }
-                    sp[-1] = JS_NewInt32(ctx, -val);
+                    sp[-1] = ctx->NewInt32(-val);
                 } else if (JS_TAG_IS_FLOAT64(tag)) {
                     d = -op1.as_float64();
                 neg_fp_res:
@@ -2594,7 +2594,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     val = op1.as_int();
                     if (unlikely(val == INT32_MAX))
                         goto inc_slow;
-                    sp[-1] = JS_NewInt32(ctx, val + 1);
+                    sp[-1] = ctx->NewInt32(val + 1);
                 } else {
                 inc_slow:
                     sf->cur_pc = pc;
@@ -2612,7 +2612,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     val = op1.as_int();
                     if (unlikely(val == INT32_MIN))
                         goto dec_slow;
-                    sp[-1] = JS_NewInt32(ctx, val - 1);
+                    sp[-1] = ctx->NewInt32(val - 1);
                 } else {
                 dec_slow:
                     sf->cur_pc = pc;
@@ -2630,7 +2630,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     val = op1.as_int();
                     if (unlikely(val == INT32_MAX))
                         goto post_inc_slow;
-                    sp[0] = JS_NewInt32(ctx, val + 1);
+                    sp[0] = ctx->NewInt32(val + 1);
                 } else {
                 post_inc_slow:
                     sf->cur_pc = pc;
@@ -2649,7 +2649,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     val = op1.as_int();
                     if (unlikely(val == INT32_MIN))
                         goto post_dec_slow;
-                    sp[0] = JS_NewInt32(ctx, val - 1);
+                    sp[0] = ctx->NewInt32(val - 1);
                 } else {
                 post_dec_slow:
                     sf->cur_pc = pc;
@@ -2672,13 +2672,13 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     val = op1.as_int();
                     if (unlikely(val == INT32_MAX))
                         goto inc_loc_slow;
-                    var_buf[idx] = JS_NewInt32(ctx, val + 1);
+                    var_buf[idx] = ctx->NewInt32(val + 1);
                 } else {
                 inc_loc_slow:
                     sf->cur_pc = pc;
                     /* must duplicate otherwise the variable value may
                        be destroyed before JS code accesses it */
-                    op1 = JS_DupValue(ctx, op1);
+                    op1 = ctx->DupValue(op1);
                     if (js_unary_arith_slow(ctx, &op1 + 1, OP_inc))
                         goto exception;
                     set_value(ctx, &var_buf[idx], op1);
@@ -2698,13 +2698,13 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     val = op1.as_int();
                     if (unlikely(val == INT32_MIN))
                         goto dec_loc_slow;
-                    var_buf[idx] = JS_NewInt32(ctx, val - 1);
+                    var_buf[idx] = ctx->NewInt32(val - 1);
                 } else {
                 dec_loc_slow:
                     sf->cur_pc = pc;
                     /* must duplicate otherwise the variable value may
                        be destroyed before JS code accesses it */
-                    op1 = JS_DupValue(ctx, op1);
+                    op1 = ctx->DupValue(op1);
                     if (js_unary_arith_slow(ctx, &op1 + 1, OP_dec))
                         goto exception;
                     set_value(ctx, &var_buf[idx], op1);
@@ -2716,7 +2716,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 JSValue op1;
                 op1 = sp[-1];
                 if (op1.tag() == JS_TAG_INT) {
-                    sp[-1] = JS_NewInt32(ctx, ~op1.as_int());
+                    sp[-1] = ctx->NewInt32(~op1.as_int());
                 } else {
                     sf->cur_pc = pc;
                     if (js_not_slow(ctx, sp))
@@ -2735,7 +2735,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     v1 = op1.as_int();
                     v2 = op2.as_int();
                     v2 &= 0x1f;
-                    sp[-2] = JS_NewInt32(ctx, v1 << v2);
+                    sp[-2] = ctx->NewInt32(v1 << v2);
                     sp--;
                 } else {
                     sf->cur_pc = pc;
@@ -2754,8 +2754,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     uint32_t v2;
                     v2 = op2.as_int();
                     v2 &= 0x1f;
-                    sp[-2] = JS_NewUint32(ctx,
-                                          (uint32_t)op1.as_int() >>
+                    sp[-2] = ctx->NewUint32((uint32_t)op1.as_int() >>
                                           v2);
                     sp--;
                 } else {
@@ -2775,8 +2774,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     uint32_t v2;
                     v2 = op2.as_int();
                     v2 &= 0x1f;
-                    sp[-2] = JS_NewInt32(ctx,
-                                          (int)op1.as_int() >> v2);
+                    sp[-2] = ctx->NewInt32((int)op1.as_int() >> v2);
                     sp--;
                 } else {
                     sf->cur_pc = pc;
@@ -2792,8 +2790,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 op1 = sp[-2];
                 op2 = sp[-1];
                 if (likely(JSValue::both_int(op1, op2))) {
-                    sp[-2] = JS_NewInt32(ctx,
-                                         op1.as_int() &
+                    sp[-2] = ctx->NewInt32(op1.as_int() &
                                          op2.as_int());
                     sp--;
                 } else {
@@ -2810,8 +2807,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 op1 = sp[-2];
                 op2 = sp[-1];
                 if (likely(JSValue::both_int(op1, op2))) {
-                    sp[-2] = JS_NewInt32(ctx,
-                                         op1.as_int() |
+                    sp[-2] = ctx->NewInt32(op1.as_int() |
                                          op2.as_int());
                     sp--;
                 } else {
@@ -2828,8 +2824,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 op1 = sp[-2];
                 op2 = sp[-1];
                 if (likely(JSValue::both_int(op1, op2))) {
-                    sp[-2] = JS_NewInt32(ctx,
-                                         op1.as_int() ^
+                    sp[-2] = ctx->NewInt32(op1.as_int() ^
                                          op2.as_int());
                     sp--;
                 } else {
@@ -2849,7 +2844,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 op1 = sp[-2];                                           \
                 op2 = sp[-1];                                           \
                 if (likely(JSValue::both_int(op1, op2))) {           \
-                    sp[-2] = JS_NewBool(ctx, op1.as_int() binary_op op2.as_int()); \
+                    sp[-2] = ctx->NewBool(op1.as_int() binary_op op2.as_int()); \
                     sp--;                                               \
                 } else if (JS_TAG_IS_FLOAT64(op1.tag()) ||  \
                            JS_TAG_IS_FLOAT64(op2.tag())) {  \
@@ -2868,7 +2863,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     } else {                                            \
                         goto opcode ## _slow_case;                      \
                     }                                                   \
-                    sp[-2] = JS_NewBool(ctx, d1 binary_op d2);          \
+                    sp[-2] = ctx->NewBool(d1 binary_op d2);          \
                     sp--;                                               \
                 } else {                                                \
                 opcode ## _slow_case:                                   \
@@ -2915,11 +2910,11 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     if (tag2 == JS_TAG_NULL || tag2 == JS_TAG_UNDEFINED) { \
                         JSObject *p = JS_VALUE_GET_OBJ(op1);            \
                         res = p->is_HTMLDDA;                            \
-                        JS_FreeValue(ctx, op1);                         \
+                        ctx->FreeValue(op1);                         \
                     } else if (tag2 == JS_TAG_OBJECT) {                 \
                         res = JS_VALUE_GET_OBJ(op1) == JS_VALUE_GET_OBJ(op2); \
-                        JS_FreeValue(ctx, op1);                         \
-                        JS_FreeValue(ctx, op2);                         \
+                        ctx->FreeValue(op1);                         \
+                        ctx->FreeValue(op2);                         \
                     } else {                                            \
                         goto slow_eq ## inv;                            \
                     }                                                   \
@@ -2929,15 +2924,15 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     } else if (tag2 == JS_TAG_OBJECT) {                 \
                         JSObject *p = JS_VALUE_GET_OBJ(op2);            \
                         res = p->is_HTMLDDA;                            \
-                        JS_FreeValue(ctx, op2);                         \
+                        ctx->FreeValue(op2);                         \
                     } else {                                            \
                         goto slow_eq ## inv;                            \
                     }                                                   \
                 } else if (tag1 == JS_TAG_STRING && tag2 == JS_TAG_STRING) { \
                     res = js_string_eq(ctx, JS_VALUE_GET_STRING(op1),   \
                                        JS_VALUE_GET_STRING(op2));       \
-                    JS_FreeValue(ctx, op1);                             \
-                    JS_FreeValue(ctx, op2);                             \
+                    ctx->FreeValue(op1);                             \
+                    ctx->FreeValue(op2);                             \
                 } else {                                                \
                     slow_eq ## inv:                                     \
                     sf->cur_pc = pc;                                    \
@@ -2946,7 +2941,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     sp--;                                               \
                     goto slow_eq_done ## inv;                           \
                 }                                                       \
-                sp[-2] = JS_NewBool(ctx, res ^ inv);                    \
+                sp[-2] = ctx->NewBool(res ^ inv);                    \
                 sp--;                                                   \
                 slow_eq_done ## inv: ;                                  \
                 }                                                       \
@@ -2971,7 +2966,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     } else if (JS_TAG_IS_FLOAT64(tag2)) {               \
                         res = (op1.as_int() == op2.as_float64()); \
                     } else {                                            \
-                        JS_FreeValue(ctx, op2);                         \
+                        ctx->FreeValue(op2);                         \
                         res = FALSE;                                    \
                     }                                                   \
                 } else if (JS_TAG_IS_FLOAT64(tag1)) {                   \
@@ -2980,7 +2975,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     } else if (JS_TAG_IS_FLOAT64(tag2)) {               \
                         res = (op1.as_float64() == op2.as_float64()); \
                     } else {                                            \
-                        JS_FreeValue(ctx, op2);                         \
+                        ctx->FreeValue(op2);                         \
                         res = FALSE;                                    \
                     }                                                   \
                 } else if (tag1 == JS_TAG_OBJECT) {                     \
@@ -2989,22 +2984,22 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     } else {                                            \
                         res = FALSE;                                    \
                     }                                                   \
-                    JS_FreeValue(ctx, op1);                             \
-                    JS_FreeValue(ctx, op2);                             \
+                    ctx->FreeValue(op1);                             \
+                    ctx->FreeValue(op2);                             \
                 } else if (tag1 == JS_TAG_NULL || tag1 == JS_TAG_UNDEFINED) { \
                     res = (tag1 == tag2);                               \
-                    JS_FreeValue(ctx, op2);                             \
+                    ctx->FreeValue(op2);                             \
                 } else if (tag1 == JS_TAG_STRING && tag2 == JS_TAG_STRING) { \
                     res = js_string_eq(ctx, JS_VALUE_GET_STRING(op1),   \
                                        JS_VALUE_GET_STRING(op2));       \
-                    JS_FreeValue(ctx, op1);                             \
-                    JS_FreeValue(ctx, op2);                             \
+                    ctx->FreeValue(op1);                             \
+                    ctx->FreeValue(op2);                             \
                 } else {                                                \
                     res = js_strict_eq2(ctx, op1, op2, JSStrictEqModeEnum::JS_EQ_STRICT);   \
-                    JS_FreeValue(ctx, op1);                             \
-                    JS_FreeValue(ctx, op2);                             \
+                    ctx->FreeValue(op1);                             \
+                    ctx->FreeValue(op2);                             \
                 }                                                       \
-                sp[-2] = JS_NewBool(ctx, res ^ inv);                    \
+                sp[-2] = ctx->NewBool(res ^ inv);                    \
                 sp--;                                                   \
                 }                                                       \
             BREAK
@@ -3037,7 +3032,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
 
                 op1 = sp[-1];
                 atom = js_operator_typeof(ctx, op1);
-                JS_FreeValue(ctx, op1);
+                ctx->FreeValue(op1);
                 sp[-1] = JS_AtomToString(ctx, atom);
             }
             BREAK;
@@ -3059,17 +3054,17 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 ret = JS_DeleteGlobalVar(ctx, atom);
                 if (unlikely(ret < 0))
                     goto exception;
-                *sp++ = JS_NewBool(ctx, ret);
+                *sp++ = ctx->NewBool(ret);
             }
             BREAK;
 
         CASE(OP_to_object):
             if ((sp[-1]).tag() != JS_TAG_OBJECT) {
                 sf->cur_pc = pc;
-                ret_val = JS_ToObject(ctx, sp[-1]);
+                ret_val = ctx->ToObject(sp[-1]);
                 if (JS_IsException(ret_val))
                     goto exception;
-                JS_FreeValue(ctx, sp[-1]);
+                ctx->FreeValue(sp[-1]);
                 sp[-1] = ret_val;
             }
             BREAK;
@@ -3082,10 +3077,10 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 break;
             default:
                 sf->cur_pc = pc;
-                ret_val = JS_ToPropertyKey(ctx, sp[-1]);
+                ret_val = ctx->ToPropertyKey(sp[-1]);
                 if (JS_IsException(ret_val))
                     goto exception;
-                JS_FreeValue(ctx, sp[-1]);
+                ctx->FreeValue(sp[-1]);
                 sp[-1] = ret_val;
                 break;
             }
@@ -3094,10 +3089,10 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
 #if 0
         CASE(OP_to_string):
             if ((sp[-1]).tag() != JS_TAG_STRING) {
-                ret_val = JS_ToString(ctx, sp[-1]);
+                ret_val = ctx->ToString(sp[-1]);
                 if (JS_IsException(ret_val))
                     goto exception;
-                JS_FreeValue(ctx, sp[-1]);
+                ctx->FreeValue(sp[-1]);
                 sp[-1] = ret_val;
             }
             BREAK;
@@ -3119,7 +3114,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 sf->cur_pc = pc;
 
                 obj = sp[-1];
-                ret = JS_HasProperty(ctx, obj, atom);
+                ret = ctx->HasProperty(obj, atom);
                 if (unlikely(ret < 0))
                     goto exception;
                 if (ret) {
@@ -3133,7 +3128,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     switch (opcode) {
                     case OP_with_get_var:
                         /* in Object Environment Records, GetBindingValue() calls HasProperty() */
-                        ret = JS_HasProperty(ctx, obj, atom);
+                        ret = ctx->HasProperty(obj, atom);
                         if (unlikely(ret <= 0)) {
                             if (ret < 0)
                                 goto exception;
@@ -3143,7 +3138,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                             } 
                             val = JS_UNDEFINED;
                         } else {
-                            val = JS_GetProperty(ctx, obj, atom);
+                            val = ctx->GetProperty(obj, atom);
                             if (unlikely(JS_IsException(val)))
                                 goto exception;
                         }
@@ -3151,7 +3146,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         break;
                     case OP_with_put_var: /* used e.g. in for in/of */
                         /* in Object Environment Records, SetMutableBinding() calls HasProperty() */
-                        ret = JS_HasProperty(ctx, obj, atom);
+                        ret = ctx->HasProperty(obj, atom);
                         if (unlikely(ret <= 0)) {
                             if (ret < 0)
                                 goto exception;
@@ -3160,19 +3155,19 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                                 goto exception;
                             } 
                         }
-                        ret = JS_SetPropertyInternal(ctx, obj, atom, sp[-2], obj,
+                        ret = ctx->SetPropertyInternal(obj, atom, sp[-2], obj,
                                                      JS_PROP_THROW_STRICT);
-                        JS_FreeValue(ctx, sp[-1]);
+                        ctx->FreeValue(sp[-1]);
                         sp -= 2;
                         if (unlikely(ret < 0))
                             goto exception;
                         break;
                     case OP_with_delete_var:
-                        ret = JS_DeleteProperty(ctx, obj, atom, 0);
+                        ret = ctx->DeleteProperty(obj, atom, 0);
                         if (unlikely(ret < 0))
                             goto exception;
-                        JS_FreeValue(ctx, sp[-1]);
-                        sp[-1] = JS_NewBool(ctx, ret);
+                        ctx->FreeValue(sp[-1]);
+                        sp[-1] = ctx->NewBool(ret);
                         break;
                     case OP_with_make_ref:
                         /* produce a pair object/propname on the stack */
@@ -3181,13 +3176,13 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                     case OP_with_get_ref:
                         /* produce a pair object/method on the stack */
                         /* in Object Environment Records, GetBindingValue() calls HasProperty() */
-                        ret = JS_HasProperty(ctx, obj, atom);
+                        ret = ctx->HasProperty(obj, atom);
                         if (unlikely(ret < 0))
                             goto exception;
                         if (!ret) {
                             val = JS_UNDEFINED;
                         } else {
-                            val = JS_GetProperty(ctx, obj, atom);
+                            val = ctx->GetProperty(obj, atom);
                             if (unlikely(JS_IsException(val)))
                                 goto exception;
                         }
@@ -3200,27 +3195,27 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 } else {
                 no_with:
                     /* if not jumping, drop the object argument */
-                    JS_FreeValue(ctx, sp[-1]);
+                    ctx->FreeValue(sp[-1]);
                     sp--;
                 }
             }
             BREAK;
 
         CASE(OP_await):
-            ret_val = JS_NewInt32(ctx, FUNC_RET_AWAIT);
+            ret_val = ctx->NewInt32(FUNC_RET_AWAIT);
             goto done_generator;
         CASE(OP_yield):
-            ret_val = JS_NewInt32(ctx, FUNC_RET_YIELD);
+            ret_val = ctx->NewInt32(FUNC_RET_YIELD);
             goto done_generator;
         CASE(OP_yield_star):
         CASE(OP_async_yield_star):
-            ret_val = JS_NewInt32(ctx, FUNC_RET_YIELD_STAR);
+            ret_val = ctx->NewInt32(FUNC_RET_YIELD_STAR);
             goto done_generator;
         CASE(OP_return_async):
             ret_val = JS_UNDEFINED;
             goto done_generator;
         CASE(OP_initial_yield):
-            ret_val = JS_NewInt32(ctx, FUNC_RET_INITIAL_YIELD);
+            ret_val = ctx->NewInt32(FUNC_RET_INITIAL_YIELD);
             goto done_generator;
 
         CASE(OP_nop):
@@ -3234,7 +3229,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                         (d = v.as_float64()) >= -2147483648.0 &&
                         d <= 2147483647.0 && d == (double)(int32_t)d) {
                         /* integral float64: store it with the int tag */
-                        sp[-1] = JS_NewInt32(ctx, (int32_t)d);
+                        sp[-1] = ctx->NewInt32((int32_t)d);
                     } else {
                         sf->cur_pc = pc;
                         ctx->ThrowTypeError("i32 expected");
@@ -3254,17 +3249,17 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             }
             BREAK;
         CASE(OP_add_i32):
-            sp[-2] = JS_NewInt32(ctx, (int32_t)((uint32_t)(sp[-2]).as_int() +
+            sp[-2] = ctx->NewInt32((int32_t)((uint32_t)(sp[-2]).as_int() +
                                                 (uint32_t)(sp[-1]).as_int()));
             sp--;
             BREAK;
         CASE(OP_sub_i32):
-            sp[-2] = JS_NewInt32(ctx, (int32_t)((uint32_t)(sp[-2]).as_int() -
+            sp[-2] = ctx->NewInt32((int32_t)((uint32_t)(sp[-2]).as_int() -
                                                 (uint32_t)(sp[-1]).as_int()));
             sp--;
             BREAK;
         CASE(OP_mul_i32):
-            sp[-2] = JS_NewInt32(ctx, (int32_t)((uint32_t)(sp[-2]).as_int() *
+            sp[-2] = ctx->NewInt32((int32_t)((uint32_t)(sp[-2]).as_int() *
                                                 (uint32_t)(sp[-1]).as_int()));
             sp--;
             BREAK;
@@ -3303,13 +3298,13 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 goto free_and_set_false;
             }
         free_and_set_true:
-            JS_FreeValue(ctx, sp[-1]);
+            ctx->FreeValue(sp[-1]);
 #endif
         set_true:
             sp[-1] = JS_TRUE;
             BREAK;
         free_and_set_false:
-            JS_FreeValue(ctx, sp[-1]);
+            ctx->FreeValue(sp[-1]);
             sp[-1] = JS_FALSE;
             BREAK;
         CASE(OP_invalid):
@@ -3330,12 +3325,12 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
     if (!rt->current_exception_is_uncatchable) {
         while (sp > stack_buf) {
             JSValue val = *--sp;
-            JS_FreeValue(ctx, val);
+            ctx->FreeValue(val);
             if (val.tag() == JS_TAG_CATCH_OFFSET) {
                 int pos = val.as_int();
                 if (pos == 0) {
                     /* enumerator: close it with a throw */
-                    JS_FreeValue(ctx, sp[-1]); /* drop the next method */
+                    ctx->FreeValue(sp[-1]); /* drop the next method */
                     sp--;
                     JS_IteratorClose(ctx, sp[-1], TRUE);
                 } else {
@@ -3366,7 +3361,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
         }
         /* free the local variables and stack */
         for(pval = local_buf; pval < sp; pval++) {
-            JS_FreeValue(ctx, *pval);
+            ctx->FreeValue(*pval);
         }
         rt->call_stack_top = (uint8_t *)local_buf;
     }
@@ -3378,9 +3373,9 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
 #pragma GCC diagnostic pop
 #endif
 
-JSValue JS_Call(JSContext *ctx, JSValueConst func_obj, JSValueConst this_obj,
-                int argc, JSValueConst *argv)
+JSValue JSContext::Call(JSValueConst func_obj, JSValueConst this_obj, int argc, JSValueConst *argv)
 {
+    JSContext *ctx = this;
     return JS_CallInternal(ctx, func_obj, this_obj, JS_UNDEFINED,
                            argc, (JSValue *)argv, JS_CALL_FLAG_COPY_ARGV);
 }
@@ -3390,7 +3385,7 @@ JSValue JS_CallFree(JSContext *ctx, JSValue func_obj, JSValueConst this_obj,
 {
     JSValue res = JS_CallInternal(ctx, func_obj, this_obj, JS_UNDEFINED,
                                   argc, (JSValue *)argv, JS_CALL_FLAG_COPY_ARGV);
-    JS_FreeValue(ctx, func_obj);
+    ctx->FreeValue(func_obj);
     return res;
 }
 
@@ -3451,21 +3446,21 @@ JSValue JS_CreateFromConstructor(JSContext *ctx, JSValueConst ctor,
     JSContext *realm;
 
     if (JS_IsUndefined(ctor)) {
-        proto = JS_DupValue(ctx, ctx->class_proto[class_id]);
+        proto = ctx->DupValue(ctx->class_proto[class_id]);
     } else {
-        proto = JS_GetProperty(ctx, ctor, JS_ATOM_prototype);
+        proto = ctx->GetProperty(ctor, JS_ATOM_prototype);
         if (JS_IsException(proto))
             return proto;
         if (!JS_IsObject(proto)) {
-            JS_FreeValue(ctx, proto);
+            ctx->FreeValue(proto);
             realm = JS_GetFunctionRealm(ctx, ctor);
             if (!realm)
                 return JS_EXCEPTION;
-            proto = JS_DupValue(ctx, realm->class_proto[class_id]);
+            proto = ctx->DupValue(realm->class_proto[class_id]);
         }
     }
-    obj = JS_NewObjectProtoClass(ctx, proto, class_id);
-    JS_FreeValue(ctx, proto);
+    obj = ctx->NewObjectProtoClass(proto, class_id);
+    ctx->FreeValue(proto);
     return obj;
 }
 
@@ -3509,37 +3504,36 @@ static JSValue JS_CallConstructorInternal(JSContext *ctx,
         ret = JS_CallInternal(ctx, func_obj, obj, new_target, argc, argv, flags);
         if (ret.tag() == JS_TAG_OBJECT ||
             JS_IsException(ret)) {
-            JS_FreeValue(ctx, obj);
+            ctx->FreeValue(obj);
             return ret;
         } else {
-            JS_FreeValue(ctx, ret);
+            ctx->FreeValue(ret);
             return obj;
         }
     }
 }
 
-JSValue JS_CallConstructor2(JSContext *ctx, JSValueConst func_obj,
-                            JSValueConst new_target,
-                            int argc, JSValueConst *argv)
+JSValue JSContext::CallConstructor2(JSValueConst func_obj, JSValueConst new_target, int argc, JSValueConst *argv)
 {
+    JSContext *ctx = this;
     return JS_CallConstructorInternal(ctx, func_obj, new_target,
                                       argc, (JSValue *)argv,
                                       JS_CALL_FLAG_COPY_ARGV);
 }
 
-JSValue JS_CallConstructor(JSContext *ctx, JSValueConst func_obj,
-                           int argc, JSValueConst *argv)
+JSValue JSContext::CallConstructor(JSValueConst func_obj, int argc, JSValueConst *argv)
 {
+    JSContext *ctx = this;
     return JS_CallConstructorInternal(ctx, func_obj, func_obj,
                                       argc, (JSValue *)argv,
                                       JS_CALL_FLAG_COPY_ARGV);
 }
 
-JSValue JS_Invoke(JSContext *ctx, JSValueConst this_val, JSAtom atom,
-                  int argc, JSValueConst *argv)
+JSValue JSContext::Invoke(JSValueConst this_val, JSAtom atom, int argc, JSValueConst *argv)
 {
+    JSContext *ctx = this;
     JSValue func_obj;
-    func_obj = JS_GetProperty(ctx, this_val, atom);
+    func_obj = ctx->GetProperty(this_val, atom);
     if (JS_IsException(func_obj))
         return func_obj;
     return JS_CallFree(ctx, func_obj, this_val, argc, argv);
@@ -3548,7 +3542,7 @@ JSValue JS_Invoke(JSContext *ctx, JSValueConst this_val, JSAtom atom,
 JSValue JS_InvokeFree(JSContext *ctx, JSValue this_val, JSAtom atom,
                              int argc, JSValueConst *argv)
 {
-    JSValue res = JS_Invoke(ctx, this_val, atom, argc, argv);
-    JS_FreeValue(ctx, this_val);
+    JSValue res = ctx->Invoke(this_val, atom, argc, argv);
+    ctx->FreeValue(this_val);
     return res;
 }

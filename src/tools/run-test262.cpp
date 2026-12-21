@@ -568,7 +568,7 @@ static JSValue js_print(JSContext *ctx, JSValueConst this_val,
         if (JS_IsString(v)) {
             const char *str;
             size_t len;
-            str = JS_ToCStringLen(ctx, &len, v);
+            str = ctx->ToCStringLen(&len, v);
             if (!str)
                 return JS_EXCEPTION;
             if (!strcmp(str, "Test262:AsyncTestComplete")) {
@@ -579,7 +579,7 @@ static JSValue js_print(JSContext *ctx, JSValueConst this_val,
             if (outfile) {
                 fwrite(str, 1, len, outfile);
             }
-            JS_FreeCString(ctx, str);
+            ctx->FreeCString(str);
         } else {
             if (outfile) {
                 JS_PrintValue(ctx, js_print_value_write, outfile, v, NULL);
@@ -604,11 +604,11 @@ static JSValue js_evalScript(JSContext *ctx, JSValue this_val,
     const char *str;
     size_t len;
     JSValue ret;
-    str = JS_ToCStringLen(ctx, &len, argv[0]);
+    str = ctx->ToCStringLen(&len, argv[0]);
     if (!str)
         return JS_EXCEPTION;
     ret = JS_Eval(ctx, str, len, "<evalScript>", JS_EVAL_TYPE_GLOBAL);
-    JS_FreeCString(ctx, str);
+    ctx->FreeCString(str);
     return ret;
 }
 
@@ -617,10 +617,10 @@ static void js_dump_obj(JSContext *ctx, FILE *f, JSValueConst val)
 {
     const char *str;
 
-    str = JS_ToCString(ctx, val);
+    str = ctx->ToCString(val);
     if (str) {
         fprintf(f, "%s\n", str);
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
     } else {
         fprintf(f, "[exception]\n");
     }
@@ -637,7 +637,7 @@ static void test262_dump_error(JSContext *ctx)
     } else {
         js_dump_obj(ctx, stderr, exception_val);
     }
-    JS_FreeValue(ctx, exception_val);
+    ctx->FreeValue(exception_val);
 }
 
 
@@ -677,7 +677,7 @@ static void *agent_start(void *arg)
     agent->script = NULL;
     if (JS_IsException(ret_val))
         test262_dump_error(ctx);
-    JS_FreeValue(ctx, ret_val);
+    ctx->FreeValue(ret_val);
 
     for(;;) {
         ret = JS_ExecutePendingJob(JS_GetRuntime(ctx), NULL);
@@ -709,20 +709,20 @@ static void *agent_start(void *arg)
                 args[0] = JS_NewArrayBuffer(ctx, agent->broadcast_sab_buf,
                                             agent->broadcast_sab_size,
                                             NULL, NULL, TRUE);
-                args[1] = JS_NewInt32(ctx, agent->broadcast_val);
-                ret_val = JS_Call(ctx, agent->broadcast_func, JS_UNDEFINED,
+                args[1] = ctx->NewInt32(agent->broadcast_val);
+                ret_val = ctx->Call(agent->broadcast_func, JS_UNDEFINED,
                                   2, (JSValueConst *)args);
-                JS_FreeValue(ctx, args[0]);
-                JS_FreeValue(ctx, args[1]);
+                ctx->FreeValue(args[0]);
+                ctx->FreeValue(args[1]);
                 if (JS_IsException(ret_val))
                     test262_dump_error(ctx);
-                JS_FreeValue(ctx, ret_val);
-                JS_FreeValue(ctx, agent->broadcast_func);
+                ctx->FreeValue(ret_val);
+                ctx->FreeValue(agent->broadcast_func);
                 agent->broadcast_func = JS_UNDEFINED;
             }
         }
     }
-    JS_FreeValue(ctx, agent->broadcast_func);
+    ctx->FreeValue(agent->broadcast_func);
 
     JS_FreeContext(ctx);
     JS_FreeRuntime(rt);
@@ -740,7 +740,7 @@ static JSValue js_agent_start(JSContext *ctx, JSValue this_val,
     if (JS_GetContextOpaque(ctx) != NULL)
         return ctx->ThrowTypeError("cannot be called inside an agent");
 
-    script = JS_ToCString(ctx, argv[0]);
+    script = ctx->ToCString(argv[0]);
     if (!script)
         return JS_EXCEPTION;
     agent = (Test262Agent*)malloc(sizeof(*agent));
@@ -749,7 +749,7 @@ static JSValue js_agent_start(JSContext *ctx, JSValue this_val,
     agent->broadcast_func = JS_UNDEFINED;
     agent->broadcast_sab = JS_UNDEFINED;
     agent->script = strdup(script);
-    JS_FreeCString(ctx, script);
+    ctx->FreeCString(script);
     list_add_tail(&agent->link, &tls->agent_list);
     pthread_attr_init(&attr);
     // musl libc gives threads 80 kb stacks, much smaller than
@@ -770,7 +770,7 @@ static void js_agent_free(JSContext *ctx)
     list_for_each_safe(el, el1, &tls->agent_list) {
         agent = list_entry(el, Test262Agent, link);
         pthread_join(agent->tid, NULL);
-        JS_FreeValue(ctx, agent->broadcast_sab);
+        ctx->FreeValue(agent->broadcast_sab);
         list_del(&agent->link);
         free(agent);
     }
@@ -835,7 +835,7 @@ static JSValue js_agent_broadcast(JSContext *ctx, JSValue this_val,
     buf = JS_GetArrayBuffer(ctx, &buf_size, sab);
     if (!buf)
         return JS_EXCEPTION;
-    if (JS_ToInt32(ctx, &val, argv[1]))
+    if (ctx->ToInt32(&val, argv[1]))
         return JS_EXCEPTION;
 
     /* broadcast the values and wait until all agents have started
@@ -846,7 +846,7 @@ static JSValue js_agent_broadcast(JSContext *ctx, JSValue this_val,
         agent->broadcast_pending = TRUE;
         /* the shared array buffer is used by the thread, so increment
            its refcount */
-        agent->broadcast_sab = JS_DupValue(ctx, sab);
+        agent->broadcast_sab = ctx->DupValue(sab);
         agent->broadcast_sab_buf = buf;
         agent->broadcast_sab_size = buf_size;
         agent->broadcast_val = val;
@@ -868,8 +868,8 @@ static JSValue js_agent_receiveBroadcast(JSContext *ctx, JSValue this_val,
         return ctx->ThrowTypeError("must be called inside an agent");
     if (!JS_IsFunction(ctx, argv[0]))
         return ctx->ThrowTypeError("expecting function");
-    JS_FreeValue(ctx, agent->broadcast_func);
-    agent->broadcast_func = JS_DupValue(ctx, argv[0]);
+    ctx->FreeValue(agent->broadcast_func);
+    agent->broadcast_func = ctx->DupValue(argv[0]);
     return JS_UNDEFINED;
 }
 
@@ -900,7 +900,7 @@ static JSValue js_agent_sleep(JSContext *ctx, JSValue this_val,
                               int argc, JSValue *argv)
 {
     uint32_t duration;
-    if (JS_ToUint32(ctx, &duration, argv[0]))
+    if (ctx->ToUint32(&duration, argv[0]))
         return JS_EXCEPTION;
     pal_sleep_ms(duration);
     return JS_UNDEFINED;
@@ -916,7 +916,7 @@ static int64_t get_clock_ms(void)
 static JSValue js_agent_monotonicNow(JSContext *ctx, JSValue this_val,
                                      int argc, JSValue *argv)
 {
-    return JS_NewInt64(ctx, get_clock_ms());
+    return ctx->NewInt64(get_clock_ms());
 }
 
 static JSValue js_agent_getReport(JSContext *ctx, JSValue this_val,
@@ -935,7 +935,7 @@ static JSValue js_agent_getReport(JSContext *ctx, JSValue this_val,
     }
     pthread_mutex_unlock(&tls->report_mutex);
     if (rep) {
-        ret = JS_NewString(ctx, rep->str);
+        ret = ctx->NewString(rep->str);
         free(rep->str);
         free(rep);
     } else {
@@ -951,12 +951,12 @@ static JSValue js_agent_report(JSContext *ctx, JSValue this_val,
     const char *str;
     AgentReport *rep;
 
-    str = JS_ToCString(ctx, argv[0]);
+    str = ctx->ToCString(argv[0]);
     if (!str)
         return JS_EXCEPTION;
     rep = (AgentReport*)malloc(sizeof(*rep));
     rep->str = strdup(str);
-    JS_FreeCString(ctx, str);
+    ctx->FreeCString(str);
 
     pthread_mutex_lock(&tls->report_mutex);
     list_add_tail(&rep->link, &tls->report_list);
@@ -981,7 +981,7 @@ static const JSCFunctionListEntry js_agent_funcs[] = {
 static JSValue js_new_agent(JSContext *ctx)
 {
     JSValue agent;
-    agent = JS_NewObject(ctx);
+    agent = ctx->NewObject();
     JS_SetPropertyFunctionList(ctx, agent, js_agent_funcs,
                                countof(js_agent_funcs));
     return agent;
@@ -1022,47 +1022,47 @@ static JSValue add_helpers1(JSContext *ctx)
 
     global_obj = JS_GetGlobalObject(ctx);
 
-    JS_SetPropertyStr(ctx, global_obj, "print",
+    ctx->SetPropertyStr(global_obj, "print",
                       JS_NewCFunction(ctx, js_print, "print", 1));
 
     /* $262 special object used by the tests */
-    obj262 = JS_NewObject(ctx);
-    JS_SetPropertyStr(ctx, obj262, "detachArrayBuffer",
+    obj262 = ctx->NewObject();
+    ctx->SetPropertyStr(obj262, "detachArrayBuffer",
                       JS_NewCFunction(ctx, js_detachArrayBuffer,
                                       "detachArrayBuffer", 1));
-    JS_SetPropertyStr(ctx, obj262, "evalScript",
+    ctx->SetPropertyStr(obj262, "evalScript",
                       JS_NewCFunction(ctx, js_evalScript,
                                       "evalScript", 1));
-    JS_SetPropertyStr(ctx, obj262, "codePointRange",
+    ctx->SetPropertyStr(obj262, "codePointRange",
                       JS_NewCFunction(ctx, js_string_codePointRange,
                                       "codePointRange", 2));
-    JS_SetPropertyStr(ctx, obj262, "agent", js_new_agent(ctx));
+    ctx->SetPropertyStr(obj262, "agent", js_new_agent(ctx));
 
-    JS_SetPropertyStr(ctx, obj262, "global",
-                      JS_DupValue(ctx, global_obj));
-    JS_SetPropertyStr(ctx, obj262, "createRealm",
+    ctx->SetPropertyStr(obj262, "global",
+                      ctx->DupValue(global_obj));
+    ctx->SetPropertyStr(obj262, "createRealm",
                       JS_NewCFunction(ctx, js_createRealm,
                                       "createRealm", 0));
     obj = JS_NewCFunction(ctx, js_IsHTMLDDA, "IsHTMLDDA", 0);
     JS_SetIsHTMLDDA(ctx, obj);
-    JS_SetPropertyStr(ctx, obj262, "IsHTMLDDA", obj);
-    JS_SetPropertyStr(ctx, obj262, "gc",
+    ctx->SetPropertyStr(obj262, "IsHTMLDDA", obj);
+    ctx->SetPropertyStr(obj262, "gc",
                       JS_NewCFunction(ctx, js_gc, "gc", 0));
 
-    JS_SetPropertyStr(ctx, global_obj, "$262", JS_DupValue(ctx, obj262));
+    ctx->SetPropertyStr(global_obj, "$262", ctx->DupValue(obj262));
 
 #ifdef CONFIG_TEMPORAL_INTL
     JS_AddIntrinsicTemporal(ctx);
     JS_AddIntrinsicIntl(ctx);
 #endif
 
-    JS_FreeValue(ctx, global_obj);
+    ctx->FreeValue(global_obj);
     return obj262;
 }
 
 static void add_helpers(JSContext *ctx)
 {
-    JS_FreeValue(ctx, add_helpers1(ctx));
+    ctx->FreeValue(add_helpers1(ctx));
 }
 
 static char *load_file(const char *filename, size_t *lenp)
@@ -1134,7 +1134,7 @@ static JSModuleDef *js_module_loader_test(JSContext *ctx,
         val = JS_ParseJSON(ctx, (char *)buf, buf_len, module_name);
         break;
     case JS_IMPORT_TYPE_TEXT:
-        val = JS_NewStringLen(ctx, (char *)buf, buf_len);
+        val = ctx->NewStringLen((char *)buf, buf_len);
         break;
     case JS_IMPORT_TYPE_BYTES:
         val = JS_NewUint8ArrayCopy2(ctx, (uint8_t *)buf, buf_len, TRUE);
@@ -1152,11 +1152,11 @@ static JSModuleDef *js_module_loader_test(JSContext *ctx,
     if (type == JS_IMPORT_TYPE_JS) {
         /* the module is already referenced, so we must free it */
         m = (JSModuleDef *)val.as_ptr();
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
     } else {
         m = JS_NewCModule(ctx, module_name, json_module_init_test);
         if (!m) {
-            JS_FreeValue(ctx, val);
+            ctx->FreeValue(val);
             return NULL;
         }
         /* only export the "default" symbol which will contain the JSON object */
@@ -1564,7 +1564,7 @@ static int eval_buf(JSContext *ctx, const char *buf, size_t buf_len,
         if (ret_promise) {
             promise = res_val;
         } else {
-            JS_FreeValue(ctx, res_val);
+            ctx->FreeValue(res_val);
         }
         for(;;) {
             ret = JS_ExecutePendingJob(JS_GetRuntime(ctx), NULL);
@@ -1598,7 +1598,7 @@ static int eval_buf(JSContext *ctx, const char *buf, size_t buf_len,
                 break;
             }
         }
-        JS_FreeValue(ctx, promise);
+        ctx->FreeValue(promise);
     }
 
     if (JS_IsException(res_val)) {
@@ -1618,11 +1618,11 @@ static int eval_buf(JSContext *ctx, const char *buf, size_t buf_len,
             JSValue name, stack;
             const char *stack_str;
 
-            name = JS_GetPropertyStr(ctx, exception_val, "name");
-            error_name = JS_ToCString(ctx, name);
-            stack = JS_GetPropertyStr(ctx, exception_val, "stack");
+            name = ctx->GetPropertyStr(exception_val, "name");
+            error_name = ctx->ToCString(name);
+            stack = ctx->GetPropertyStr(exception_val, "stack");
             if (!JS_IsUndefined(stack)) {
-                stack_str = JS_ToCString(ctx, stack);
+                stack_str = ctx->ToCString(stack);
                 if (stack_str) {
                     const char *p;
                     int len;
@@ -1636,11 +1636,11 @@ static int eval_buf(JSContext *ctx, const char *buf, size_t buf_len,
                         error_line = atoi(p + len + 1);
                         has_error_line = TRUE;
                     }
-                    JS_FreeCString(ctx, stack_str);
+                    ctx->FreeCString(stack_str);
                 }
             }
-            JS_FreeValue(ctx, stack);
-            JS_FreeValue(ctx, name);
+            ctx->FreeValue(stack);
+            ctx->FreeValue(name);
         }
         if (is_negative) {
             ret = 0;
@@ -1648,12 +1648,12 @@ static int eval_buf(JSContext *ctx, const char *buf, size_t buf_len,
                 char *error_class;
                 const char *msg;
 
-                msg = JS_ToCString(ctx, exception_val);
+                msg = ctx->ToCString(exception_val);
                 error_class = strdup_len(msg, strcspn(msg, ":"));
                 if (!str_equal(error_class, error_type))
                     ret = -1;
                 free(error_class);
-                JS_FreeCString(ctx, msg);
+                ctx->FreeCString(msg);
             }
         } else {
             ret = -1;
@@ -1673,8 +1673,8 @@ static int eval_buf(JSContext *ctx, const char *buf, size_t buf_len,
         const char *strict_mode = (eval_flags & JS_EVAL_FLAG_STRICT) ? "strict mode: " : "";
 
         if (!JS_IsUndefined(exception_val)) {
-            msg_val = JS_ToString(ctx, exception_val);
-            msg = JS_ToCString(ctx, msg_val);
+            msg_val = ctx->ToString(exception_val);
+            msg = ctx->ToCString(msg_val);
         }
         if (is_negative) {  // expect error
             if (ret == 0) {
@@ -1729,13 +1729,13 @@ static int eval_buf(JSContext *ctx, const char *buf, size_t buf_len,
                 }
             }
         }
-        JS_FreeValue(ctx, msg_val);
-        JS_FreeCString(ctx, msg);
+        ctx->FreeValue(msg_val);
+        ctx->FreeCString(msg);
         free(s);
     }
-    JS_FreeCString(ctx, error_name);
-    JS_FreeValue(ctx, exception_val);
-    JS_FreeValue(ctx, res_val);
+    ctx->FreeCString(error_name);
+    ctx->FreeValue(exception_val);
+    ctx->FreeValue(res_val);
     return ret;
 }
 
@@ -2261,7 +2261,7 @@ int run_test262_harness_test(ThreadLocalStorage *tls,
         if (is_module) {
             promise = res_val;
         } else {
-            JS_FreeValue(ctx, res_val);
+            ctx->FreeValue(res_val);
         }
         for(;;) {
             ret = JS_ExecutePendingJob(JS_GetRuntime(ctx), NULL);
@@ -2284,7 +2284,7 @@ int run_test262_harness_test(ThreadLocalStorage *tls,
                 ret_code = 1;
             }
         }
-        JS_FreeValue(ctx, promise);
+        ctx->FreeValue(promise);
     }
     if (!zip_owns(&test_zip, buf))
         free(buf);

@@ -308,7 +308,7 @@ JSModuleDef *jsc_module_loader(JSContext *ctx,
             }
             break;
         case JS_IMPORT_TYPE_TEXT:
-            val = JS_NewStringLen(ctx, (char *)buf, buf_len);
+            val = ctx->NewStringLen((char *)buf, buf_len);
             break;
         case JS_IMPORT_TYPE_BYTES:
             val = JS_NewUint8ArrayCopy2(ctx, (uint8_t *)buf, buf_len, TRUE);
@@ -330,12 +330,12 @@ JSModuleDef *jsc_module_loader(JSContext *ctx,
             
             /* the module is already referenced, so we must free it */
             m = (JSModuleDef *)val.as_ptr();
-            JS_FreeValue(ctx, val);
+            ctx->FreeValue(val);
         } else {
             /* create a dummy module */
             m = JS_NewCModule(ctx, module_name, js_module_dummy_init);
             if (!m) {
-                JS_FreeValue(ctx, val);
+                ctx->FreeValue(val);
                 return NULL;
             }
 
@@ -351,7 +351,7 @@ JSModuleDef *jsc_module_loader(JSContext *ctx,
             fprintf(outfile, "};\n\n");
 
             output_object_code(ctx, outfile, val, cname, CNameTypeEnum::CNAME_TYPE_DATA_MODULE);
-            JS_FreeValue(ctx, val);
+            ctx->FreeValue(val);
         }
     }
     return m;
@@ -397,7 +397,7 @@ static void compile_file(JSContext *ctx, FILE *fo,
         }
     }
     output_object_code(ctx, fo, obj, c_name, CNameTypeEnum::CNAME_TYPE_SCRIPT);
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
 }
 
 static const char main_c_template1[] =

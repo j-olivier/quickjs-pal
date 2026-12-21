@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "quickjs.h"
+#define JS_HOST_BUILD
+#include "internal.h"
 
 int main(int argc, char **argv)
 {
@@ -16,7 +18,7 @@ int main(int argc, char **argv)
         fseek(f, 0, SEEK_END);
         long len = ftell(f);
         fseek(f, 0, SEEK_SET);
-        char *buf = malloc(len + 1);
+        char *buf = (char *)malloc(len + 1);
         if (fread(buf, 1, len, f) != (size_t)len) {
             fclose(f);
             continue;
@@ -33,12 +35,12 @@ int main(int argc, char **argv)
                 FILE *o = fopen(name, "wb");
                 fwrite(out, 1, size, o);
                 fclose(o);
-                js_free(ctx, out);
+                ctx->Free(out);
             }
         } else {
             /* the pending exception is replaced by the next failure and freed with the context */
         }
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
         free(buf);
     }
     printf("%d seeds\n", n);

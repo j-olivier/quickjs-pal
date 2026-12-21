@@ -193,11 +193,11 @@ static JSValue js_collator_constructor(JSContext *ctx,
 
     /* parse options */
     if (argc > 1 && !JS_IsUndefined(argv[1])) {
-        options = JS_ToObject(ctx, argv[1]);
+        options = ctx->ToObject(argv[1]);
         if (JS_IsException(options))
             goto fail;
     } else {
-        options = JS_NewObjectProto(ctx, JS_NULL);
+        options = ctx->NewObjectProto(JS_NULL);
         if (JS_IsException(options))
             goto fail;
     }
@@ -232,22 +232,22 @@ static JSValue js_collator_constructor(JSContext *ctx,
     }
 
     {
-        JSValue val = JS_GetPropertyStr(ctx, options, "ignorePunctuation");
+        JSValue val = ctx->GetPropertyStr(options, "ignorePunctuation");
         if (JS_IsException(val))
             goto fail;
         if (!JS_IsUndefined(val)) {
-            s->ignorePunctuation = JS_ToBool(ctx, val);
+            s->ignorePunctuation = ctx->ToBool(val);
         }
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
     }
 
     {
-        JSValue val = JS_GetPropertyStr(ctx, options, "collation");
+        JSValue val = ctx->GetPropertyStr(options, "collation");
         if (JS_IsException(val))
             goto fail;
         if (!JS_IsUndefined(val)) {
-            const char *str = JS_ToCString(ctx, val);
-            JS_FreeValue(ctx, val);
+            const char *str = ctx->ToCString(val);
+            ctx->FreeValue(val);
             if (str) {
                 int valid = 1;
                 int len = (int)strlen(str);
@@ -258,7 +258,7 @@ static JSValue js_collator_constructor(JSContext *ctx,
                         valid = 0;
                 }
                 if (!valid) {
-                    JS_FreeCString(ctx, str);
+                    ctx->FreeCString(str);
                     ctx->ThrowRangeError("invalid collation option");
                     goto fail;
                 }
@@ -277,30 +277,30 @@ static JSValue js_collator_constructor(JSContext *ctx,
                     }
                     js_free(ctx, co_val);
                 }
-                JS_FreeCString(ctx, str);
+                ctx->FreeCString(str);
             }
         }
     }
 
     {
-        JSValue val = JS_GetPropertyStr(ctx, options, "numeric");
+        JSValue val = ctx->GetPropertyStr(options, "numeric");
         if (JS_IsException(val))
             goto fail;
         if (!JS_IsUndefined(val)) {
-            s->numeric = JS_ToBool(ctx, val);
+            s->numeric = ctx->ToBool(val);
             s->hasNumeric = 1;
         }
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
     }
 
     {
-        JSValue val = JS_GetPropertyStr(ctx, options, "caseFirst");
+        JSValue val = ctx->GetPropertyStr(options, "caseFirst");
         if (JS_IsException(val))
             goto fail;
         if (!JS_IsUndefined(val)) {
             size_t slen;
-            const char *str = JS_ToCStringLen(ctx, &slen, val);
-            JS_FreeValue(ctx, val);
+            const char *str = ctx->ToCStringLen(&slen, val);
+            ctx->FreeValue(val);
             if (str) {
                 int idx = -1;
                 int i;
@@ -311,7 +311,7 @@ static JSValue js_collator_constructor(JSContext *ctx,
                         break;
                     }
                 }
-                JS_FreeCString(ctx, str);
+                ctx->FreeCString(str);
                 if (idx < 0) {
                     ctx->ThrowRangeError("invalid caseFirst option");
                     goto fail;
@@ -320,11 +320,11 @@ static JSValue js_collator_constructor(JSContext *ctx,
                 s->hasCaseFirst = 1;
             }
         } else {
-            JS_FreeValue(ctx, val);
+            ctx->FreeValue(val);
         }
     }
 
-    JS_FreeValue(ctx, options);
+    ctx->FreeValue(options);
     options = JS_UNDEFINED;
 
     /* Rebuild locale with preserved Unicode extensions */
@@ -410,12 +410,12 @@ static JSValue js_collator_constructor(JSContext *ctx,
     JS_SetOpaque(obj, s);
     return obj;
  fail:
-    JS_FreeValue(ctx, options);
+    ctx->FreeValue(options);
     if (s->locale) js_free(ctx, s->locale);
     if (s->locale_canonical) js_free(ctx, s->locale_canonical);
     if (s->collation) js_free(ctx, s->collation);
     js_free(ctx, s);
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -643,7 +643,7 @@ static int js_string_normalize1(JSContext *ctx, uint32_t **pout_buf,
     int buf_len, out_len;
     uint32_t *buf, *out_buf;
 
-    buf_len = JS_ToUTF32String(ctx, &buf, val);
+    buf_len = ctx->ToUTF32String(&buf, val);
     if (buf_len < 0)
         return -1;
     out_len = unicode_normalize(&out_buf, buf, buf_len, (UnicodeNormalizationEnum)n_type,
@@ -670,24 +670,24 @@ static JSValue js_collator_bound_compare(JSContext *ctx, JSValueConst this_val,
     if (!s)
         return JS_EXCEPTION;
 
-    a = JS_ToString(ctx, argv[0]);
+    a = ctx->ToString(argv[0]);
     if (JS_IsException(a))
         return JS_EXCEPTION;
-    b = JS_ToString(ctx, argv[1]);
+    b = ctx->ToString(argv[1]);
     if (JS_IsException(b)) {
-        JS_FreeValue(ctx, a);
+        ctx->FreeValue(a);
         return JS_EXCEPTION;
     }
 
     a_len = js_string_normalize1(ctx, &a_buf, a, UNICODE_NFD);
-    JS_FreeValue(ctx, a);
+    ctx->FreeValue(a);
     if (a_len < 0) {
-        JS_FreeValue(ctx, b);
+        ctx->FreeValue(b);
         return JS_EXCEPTION;
     }
 
     b_len = js_string_normalize1(ctx, &b_buf, b, UNICODE_NFD);
-    JS_FreeValue(ctx, b);
+    ctx->FreeValue(b);
     if (b_len < 0) {
         js_free(ctx, a_buf);
         return JS_EXCEPTION;
@@ -743,7 +743,7 @@ static JSValue js_collator_bound_compare(JSContext *ctx, JSValueConst this_val,
     js_free(ctx, b_key);
     js_free(ctx, a_key2);
     js_free(ctx, b_key2);
-    return JS_NewInt32(ctx, cmp);
+    return ctx->NewInt32(cmp);
 }
 
 /* getter for Intl.Collator.prototype.compare */
@@ -766,26 +766,26 @@ static JSValue js_collator_resolvedOptions(JSContext *ctx, JSValueConst this_val
     if (!s)
         return JS_EXCEPTION;
 
-    obj = JS_NewObject(ctx);
+    obj = ctx->NewObject();
     if (JS_IsException(obj))
         return JS_EXCEPTION;
 
-    JS_DefinePropertyValueStr(ctx, obj, "locale",
-                               JS_NewString(ctx, s->locale), JS_PROP_C_W_E);
-    JS_DefinePropertyValueStr(ctx, obj, "usage",
-                               JS_NewString(ctx, collator_usage_names[s->usage]), JS_PROP_C_W_E);
-    JS_DefinePropertyValueStr(ctx, obj, "sensitivity",
-                               JS_NewString(ctx, collator_sensitivity_names[s->sensitivity]), JS_PROP_C_W_E);
-    JS_DefinePropertyValueStr(ctx, obj, "ignorePunctuation",
-                               JS_NewBool(ctx, s->ignorePunctuation), JS_PROP_C_W_E);
-    JS_DefinePropertyValueStr(ctx, obj, "collation",
-                               JS_NewString(ctx, s->collation), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "locale",
+                               ctx->NewString(s->locale), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "usage",
+                               ctx->NewString(collator_usage_names[s->usage]), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "sensitivity",
+                               ctx->NewString(collator_sensitivity_names[s->sensitivity]), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "ignorePunctuation",
+                               ctx->NewBool(s->ignorePunctuation), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "collation",
+                               ctx->NewString(s->collation), JS_PROP_C_W_E);
     if (s->hasNumeric)
-        JS_DefinePropertyValueStr(ctx, obj, "numeric",
-                                   JS_NewBool(ctx, s->numeric), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, "numeric",
+                                   ctx->NewBool(s->numeric), JS_PROP_C_W_E);
     if (s->hasCaseFirst)
-        JS_DefinePropertyValueStr(ctx, obj, "caseFirst",
-                                   JS_NewString(ctx, collator_casefirst_names[s->caseFirst]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, "caseFirst",
+                                   ctx->NewString(collator_casefirst_names[s->caseFirst]), JS_PROP_C_W_E);
     return obj;
 }
 

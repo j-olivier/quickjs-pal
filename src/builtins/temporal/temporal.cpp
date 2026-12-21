@@ -358,18 +358,18 @@ static int ti_canonicalize_calendar(JSContext *ctx, JSValue val, CalendarType *o
     if (!JS_IsString(val))
         return -2;
 
-    str = JS_ToCStringLen(ctx, &len, val);
+    str = ctx->ToCStringLen(&len, val);
     if (!str)
         return -2;
 
     if (len == 0) {
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         return -1;
     }
 
     lower = (char*)js_malloc(ctx, len + 1);
     if (!lower) {
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         return -2;
     }
 
@@ -387,7 +387,7 @@ static int ti_canonicalize_calendar(JSContext *ctx, JSValue val, CalendarType *o
         *out = ti_calendar_string_to_enum(lower);
 
     js_free(ctx, lower);
-    JS_FreeCString(ctx, str);
+    ctx->FreeCString(str);
 
     if (*out == CAL_UNKNOWN)
         return -1;
@@ -408,17 +408,17 @@ static int ti_parse_temporal_calendar_string(JSContext *ctx, JSValue val, Calend
     if (!JS_IsString(val))
         return -2;
 
-    str = JS_ToCStringLen(ctx, &len, val);
+    str = ctx->ToCStringLen(&len, val);
     if (!str)
         return -2;
 
     if (len == 0) {
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         return -1;
     }
 
     if (ti_is_minus_zero_year(str)) {
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         return -1;
     }
 
@@ -438,7 +438,7 @@ static int ti_parse_temporal_calendar_string(JSContext *ctx, JSValue val, Calend
         if (c == '[') {
             const char *end = strchr(str + i, ']');
             if (!end) {
-                JS_FreeCString(ctx, str);
+                ctx->FreeCString(str);
                 return -1;
             }
             has_annotation = 1;
@@ -457,18 +457,18 @@ static int ti_parse_temporal_calendar_string(JSContext *ctx, JSValue val, Calend
                     cal_len = content_len - 5;
                 } else if (looks_like_iso) {
                     if (is_bang) {
-                        JS_FreeCString(ctx, str);
+                        ctx->FreeCString(str);
                         return -1;
                     }
                 } else {
                     if (content_len == 0) {
-                        JS_FreeCString(ctx, str);
+                        ctx->FreeCString(str);
                         return -1;
                     }
                     {
                         char k0 = content[0];
                         if (!(islower((unsigned char)k0) || k0 == '_')) {
-                            JS_FreeCString(ctx, str);
+                            ctx->FreeCString(str);
                             return -1;
                         }
                     }
@@ -478,7 +478,7 @@ static int ti_parse_temporal_calendar_string(JSContext *ctx, JSValue val, Calend
                             break;
                         }
                         if (!(islower((unsigned char)kc) || isdigit((unsigned char)kc) || kc == '_' || kc == '-')) {
-                            JS_FreeCString(ctx, str);
+                            ctx->FreeCString(str);
                             return -1;
                         }
                     }
@@ -490,28 +490,28 @@ static int ti_parse_temporal_calendar_string(JSContext *ctx, JSValue val, Calend
 
     if (!looks_like_iso) {
         if (has_annotation) {
-            JS_FreeCString(ctx, str);
+            ctx->FreeCString(str);
             return -1;
         }
         cal = str;
         cal_len = len;
     } else {
         if (cal == NULL) {
-            JS_FreeCString(ctx, str);
+            ctx->FreeCString(str);
             *out = CAL_ISO8601;
             return 0;
         }
     }
 
     if (cal == NULL || cal_len == 0) {
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         return -1;
     }
 
     {
         char *lower = (char*)js_malloc(ctx, cal_len + 1);
         if (!lower) {
-            JS_FreeCString(ctx, str);
+            ctx->FreeCString(str);
             return -1;
         }
         for (i = 0; i < cal_len; i++) {
@@ -530,7 +530,7 @@ static int ti_parse_temporal_calendar_string(JSContext *ctx, JSValue val, Calend
         js_free(ctx, lower);
     }
 
-    JS_FreeCString(ctx, str);
+    ctx->FreeCString(str);
     if (*out == CAL_UNKNOWN)
         return -1;
     return 0;
@@ -1301,28 +1301,28 @@ int ti_get_string_option(JSContext *ctx, JSValueConst options, const char *prop,
     if (JS_IsUndefined(options))
         return default_index;
 
-    val = JS_GetPropertyStr(ctx, options, prop);
+    val = ctx->GetPropertyStr(options, prop);
 
     if (JS_IsException(val))
         return -1;
     if (JS_IsUndefined(val))
         return default_index;
 
-    str = JS_ToCStringLen(ctx, &slen, val);
-    JS_FreeValue(ctx, val);
+    str = ctx->ToCStringLen(&slen, val);
+    ctx->FreeValue(val);
     if (!str)
         return -1;
 
     for (i = 0; i < num_values; i++) {
         size_t vlen = strlen(valid_values[i]);
         if (slen == vlen && memcmp(str, valid_values[i], vlen) == 0) {
-            JS_FreeCString(ctx, str);
+            ctx->FreeCString(str);
             return i;
         }
     }
 
     ctx->ThrowRangeError("invalid %s", prop);
-    JS_FreeCString(ctx, str);
+    ctx->FreeCString(str);
     return -1;
 }
 
@@ -1366,7 +1366,7 @@ TIUnit ti_string_to_unit(const char *str, size_t len)
 int ti_parse_unit_option(JSContext *ctx, JSValueConst options, const char *prop,
                           TIUnit *out, int flags, TIUnit default_unit)
 {
-    JSValue val = JS_GetPropertyStr(ctx, options, prop);
+    JSValue val = ctx->GetPropertyStr(options, prop);
     size_t len;
     const char *str;
     TIUnit unit;
@@ -1374,7 +1374,7 @@ int ti_parse_unit_option(JSContext *ctx, JSValueConst options, const char *prop,
     if (JS_IsException(val))
         return -1;
     if (JS_IsUndefined(val)) {
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
         if (flags & TI_UNIT_OPT_ALLOW_UNDEFINED) {
             *out = default_unit;
             return 0;
@@ -1383,19 +1383,19 @@ int ti_parse_unit_option(JSContext *ctx, JSValueConst options, const char *prop,
         return -1;
     }
 
-    str = JS_ToCStringLen(ctx, &len, val);
-    JS_FreeValue(ctx, val);
+    str = ctx->ToCStringLen(&len, val);
+    ctx->FreeValue(val);
     if (!str)
         return -1;
 
     if ((flags & TI_UNIT_OPT_ALLOW_AUTO) && len == 4 && memcmp(str, "auto", 4) == 0) {
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         *out = TI_UNIT_AUTO;
         return 0;
     }
 
     unit = ti_string_to_unit(str, len);
-    JS_FreeCString(ctx, str);
+    ctx->FreeCString(str);
     if (unit == TI_UNIT_INVALID) {
         ctx->ThrowRangeError("invalid %s", prop);
         return -1;
@@ -1423,21 +1423,21 @@ int64_t ti_unit_to_ns(TIUnit unit)
    If the property is undefined, *out is left unchanged. */
 int ti_get_rounding_increment_option(JSContext *ctx, JSValueConst options, int64_t *out)
 {
-    JSValue val = JS_GetPropertyStr(ctx, options, "roundingIncrement");
+    JSValue val = ctx->GetPropertyStr(options, "roundingIncrement");
     double d;
     int64_t ri;
 
     if (JS_IsException(val))
         return -1;
     if (JS_IsUndefined(val)) {
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
         return 0;
     }
-    if (JS_ToFloat64(ctx, &d, val) < 0) {
-        JS_FreeValue(ctx, val);
+    if (ctx->ToFloat64(&d, val) < 0) {
+        ctx->FreeValue(val);
         return -1;
     }
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     /* the value is truncated before the range check: check it before the
        cast, as NaN and out of range doubles are UB */
     if (!(d >= 1 && d < 1000000001.0)) {
@@ -1454,7 +1454,7 @@ int ti_get_rounding_increment_option(JSContext *ctx, JSValueConst options, int64
    If default_mode is -1, uses ROUND_HALF_EXPAND as default. */
 int ti_get_rounding_mode_option_default(JSContext *ctx, JSValueConst options, TIRoundingMode *out, int default_mode)
 {
-    JSValue val = JS_GetPropertyStr(ctx, options, "roundingMode");
+    JSValue val = ctx->GetPropertyStr(options, "roundingMode");
     int ret;
 
     if (JS_IsException(val))
@@ -1462,12 +1462,12 @@ int ti_get_rounding_mode_option_default(JSContext *ctx, JSValueConst options, TI
 
     if (JS_IsUndefined(val)) {
         *out = (default_mode < 0) ? ROUND_HALF_EXPAND : (TIRoundingMode)default_mode;
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
         return 0;
     }
 
     ret = ti_parse_rounding_mode(ctx, val, out);
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     return ret;
 }
 
@@ -1482,17 +1482,17 @@ int ti_get_rounding_mode_option(JSContext *ctx, JSValueConst options, TIRounding
    Leaves *out unchanged if property is undefined. */
 int ti_get_calendar_name_option(JSContext *ctx, JSValueConst options, int *out)
 {
-    JSValue v = JS_GetPropertyStr(ctx, options, "calendarName");
+    JSValue v = ctx->GetPropertyStr(options, "calendarName");
     size_t len;
     const char *str;
     if (JS_IsException(v))
         return -1;
     if (JS_IsUndefined(v)) {
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
         return 0;
     }
-    str = JS_ToCStringLen(ctx, &len, v);
-    JS_FreeValue(ctx, v);
+    str = ctx->ToCStringLen(&len, v);
+    ctx->FreeValue(v);
     if (!str)
         return -1;
     if (len == 6 && memcmp(str, "always", 6) == 0)
@@ -1504,11 +1504,11 @@ int ti_get_calendar_name_option(JSContext *ctx, JSValueConst options, int *out)
     else if (len == 4 && memcmp(str, "auto", 4) == 0)
         *out = 0;
     else {
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         ctx->ThrowRangeError("invalid calendarName");
         return -1;
     }
-    JS_FreeCString(ctx, str);
+    ctx->FreeCString(str);
     return 0;
 }
 
@@ -1518,7 +1518,7 @@ int ti_get_calendar_name_option(JSContext *ctx, JSValueConst options, int *out)
    Leaves *out unchanged if property is undefined. */
 int ti_get_fractional_second_digits_option(JSContext *ctx, JSValueConst options, int *out)
 {
-    JSValue v = JS_GetPropertyStr(ctx, options, "fractionalSecondDigits");
+    JSValue v = ctx->GetPropertyStr(options, "fractionalSecondDigits");
     if (JS_IsException(v))
         return -1;
     if (JS_IsUndefined(v)) {
@@ -1527,9 +1527,9 @@ int ti_get_fractional_second_digits_option(JSContext *ctx, JSValueConst options,
     }
     if (JS_IsNumber(v)) {
         double d;
-        if (JS_ToFloat64(ctx, &d, v) < 0)
+        if (ctx->ToFloat64(&d, v) < 0)
             goto fail;
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
         if (isnan(d) || isinf(d)) {
             ctx->ThrowRangeError("invalid fractionalSecondDigits");
             return -1;
@@ -1542,19 +1542,19 @@ int ti_get_fractional_second_digits_option(JSContext *ctx, JSValueConst options,
         *out = digitCount;
         return 0;
     } else {
-        JSValue str = JS_ToString(ctx, v);
-        JS_FreeValue(ctx, v);
+        JSValue str = ctx->ToString(v);
+        ctx->FreeValue(v);
         if (JS_IsException(str))
             return -1;
         size_t len;
-        const char *p = JS_ToCStringLen(ctx, &len, str);
+        const char *p = ctx->ToCStringLen(&len, str);
         if (!p) {
-            JS_FreeValue(ctx, str);
+            ctx->FreeValue(str);
             return -1;
         }
         int ok = (len == 4 && memcmp(p, "auto", 4) == 0);
-        JS_FreeCString(ctx, p);
-        JS_FreeValue(ctx, str);
+        ctx->FreeCString(p);
+        ctx->FreeValue(str);
         if (!ok) {
             ctx->ThrowRangeError("invalid fractionalSecondDigits");
             return -1;
@@ -1563,7 +1563,7 @@ int ti_get_fractional_second_digits_option(JSContext *ctx, JSValueConst options,
         return 0;
     }
 fail:
-    JS_FreeValue(ctx, v);
+    ctx->FreeValue(v);
     return -1;
 }
 
@@ -1595,7 +1595,7 @@ static void ti_prepared_fields_init(TIPreparedFields *fields)
 static int ti_to_integer_with_truncation(JSContext *ctx, JSValue v, int64_t *out)
 {
     double d;
-    if (JS_ToFloat64(ctx, &d, v) < 0)
+    if (ctx->ToFloat64(&d, v) < 0)
         return -1;
     if (!isfinite(d)) {
         ctx->ThrowRangeError("value must be finite");
@@ -1610,7 +1610,7 @@ static int ti_to_integer_with_truncation(JSContext *ctx, JSValue v, int64_t *out
 static int ti_to_positive_integer_with_truncation(JSContext *ctx, JSValue v, int *out)
 {
     double d;
-    if (JS_ToFloat64(ctx, &d, v) < 0)
+    if (ctx->ToFloat64(&d, v) < 0)
         return -1;
     if (!isfinite(d) || d <= 0) {
         ctx->ThrowRangeError("value must be a finite positive number");
@@ -1627,7 +1627,7 @@ int ti_resolve_calendar_value(JSContext *ctx, JSValue cal_v, CalendarType *out)
     if (JS_IsString(cal_v)) {
         int cal_res;
         size_t cal_len;
-        const char *cal_raw = JS_ToCStringLen(ctx, &cal_len, cal_v);
+        const char *cal_raw = ctx->ToCStringLen(&cal_len, cal_v);
         if (!cal_raw)
             return -1;
         int looks_temporal = 0;
@@ -1643,7 +1643,7 @@ int ti_resolve_calendar_value(JSContext *ctx, JSValue cal_v, CalendarType *out)
         } else {
             cal_res = ti_canonicalize_calendar(ctx, cal_v, out);
         }
-        JS_FreeCString(ctx, cal_raw);
+        ctx->FreeCString(cal_raw);
         if (cal_res == -2) {
             ctx->ThrowTypeError("invalid calendar");
             return -1;
@@ -1678,7 +1678,7 @@ int ti_resolve_calendar_value(JSContext *ctx, JSValue cal_v, CalendarType *out)
    Returns 0 on success, -1 on exception. Default is CAL_ISO8601. */
 int ti_resolve_calendar_from_object(JSContext *ctx, JSValueConst obj, CalendarType *out)
 {
-    JSValue cal_v = JS_GetPropertyStr(ctx, obj, "calendar");
+    JSValue cal_v = ctx->GetPropertyStr(obj, "calendar");
     if (JS_IsException(cal_v))
         return -1;
     if (JS_IsUndefined(cal_v)) {
@@ -1686,7 +1686,7 @@ int ti_resolve_calendar_from_object(JSContext *ctx, JSValueConst obj, CalendarTy
         return 0;
     }
     int ret = ti_resolve_calendar_value(ctx, cal_v, out);
-    JS_FreeValue(ctx, cal_v);
+    ctx->FreeValue(cal_v);
     return ret;
 }
 
@@ -1706,26 +1706,26 @@ int ti_is_partial_temporal_object(JSContext *ctx, JSValueConst obj)
         JS_GetOpaque(obj, js_plainyearmonth_class_id) ||
         JS_GetOpaque(obj, js_zoneddatetime_class_id))
         return ctx->ThrowTypeError("object must not be a Temporal instance"), -1;
-    v = JS_GetPropertyStr(ctx, obj, "calendar");
+    v = ctx->GetPropertyStr(obj, "calendar");
     if (JS_IsException(v)) {
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
         return -1;
     }
     if (!JS_IsUndefined(v)) {
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
         return ctx->ThrowTypeError("object must not have a calendar property"), -1;
     }
-    JS_FreeValue(ctx, v);
-    v = JS_GetPropertyStr(ctx, obj, "timeZone");
+    ctx->FreeValue(v);
+    v = ctx->GetPropertyStr(obj, "timeZone");
     if (JS_IsException(v)) {
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
         return -1;
     }
     if (!JS_IsUndefined(v)) {
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
         return ctx->ThrowTypeError("object must not have a timeZone property"), -1;
     }
-    JS_FreeValue(ctx, v);
+    ctx->FreeValue(v);
     return 0;
 }
 
@@ -1736,7 +1736,7 @@ JSValue ti_get_month_code(JSContext *ctx, CalendarType cal, int year, int month)
     int mc, has_l;
     ti_calendar_month_to_month_code(cal, year, month, &mc, &has_l);
     snprintf(buf, sizeof(buf), "M%02d%s", mc, has_l ? "L" : "");
-    return JS_NewString(ctx, buf);
+    return ctx->NewString(buf);
 }
 
 /* Read fields from a property bag according to field_mask.
@@ -1765,7 +1765,7 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
 
     /* day */
     if (field_mask & TI_FIELD_DAY) {
-        v = JS_GetPropertyStr(ctx, obj, "day");
+        v = ctx->GetPropertyStr(obj, "day");
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -1774,30 +1774,30 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
             }
             out->present_mask |= TI_FIELD_DAY;
         }
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
         v = JS_UNDEFINED;
     }
 
     /* era */
     if (field_mask & TI_FIELD_ERA) {
-        v = JS_GetPropertyStr(ctx, obj, "era");
+        v = ctx->GetPropertyStr(obj, "era");
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
-            const char *era_str = JS_ToCString(ctx, v);
+            const char *era_str = ctx->ToCString(v);
             if (!era_str)
                 goto fail;
             out->era = ti_string_to_era(era_str);
-            JS_FreeCString(ctx, era_str);
+            ctx->FreeCString(era_str);
             out->present_mask |= TI_FIELD_ERA;
         }
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
         v = JS_UNDEFINED;
     }
 
     /* eraYear */
     if (field_mask & TI_FIELD_ERA_YEAR) {
-        v = JS_GetPropertyStr(ctx, obj, "eraYear");
+        v = ctx->GetPropertyStr(obj, "eraYear");
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -1806,13 +1806,13 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
             }
             out->present_mask |= TI_FIELD_ERA_YEAR;
         }
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
         v = JS_UNDEFINED;
     }
 
     /* hour */
     if (field_mask & TI_FIELD_HOUR) {
-        v = JS_GetPropertyStr(ctx, obj, "hour");
+        v = ctx->GetPropertyStr(obj, "hour");
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -1823,13 +1823,13 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
             out->hour = (int)tmp;
             out->present_mask |= TI_FIELD_HOUR;
         }
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
         v = JS_UNDEFINED;
     }
 
     /* microsecond */
     if (field_mask & TI_FIELD_MICROSECOND) {
-        v = JS_GetPropertyStr(ctx, obj, "microsecond");
+        v = ctx->GetPropertyStr(obj, "microsecond");
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -1840,13 +1840,13 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
             out->microsecond = (int)tmp;
             out->present_mask |= TI_FIELD_MICROSECOND;
         }
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
         v = JS_UNDEFINED;
     }
 
     /* millisecond */
     if (field_mask & TI_FIELD_MILLISECOND) {
-        v = JS_GetPropertyStr(ctx, obj, "millisecond");
+        v = ctx->GetPropertyStr(obj, "millisecond");
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -1857,13 +1857,13 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
             out->millisecond = (int)tmp;
             out->present_mask |= TI_FIELD_MILLISECOND;
         }
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
         v = JS_UNDEFINED;
     }
 
     /* minute */
     if (field_mask & TI_FIELD_MINUTE) {
-        v = JS_GetPropertyStr(ctx, obj, "minute");
+        v = ctx->GetPropertyStr(obj, "minute");
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -1874,13 +1874,13 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
             out->minute = (int)tmp;
             out->present_mask |= TI_FIELD_MINUTE;
         }
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
         v = JS_UNDEFINED;
     }
 
     /* month */
     if (field_mask & TI_FIELD_MONTH) {
-        v = JS_GetPropertyStr(ctx, obj, "month");
+        v = ctx->GetPropertyStr(obj, "month");
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -1889,32 +1889,32 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
             }
             out->present_mask |= TI_FIELD_MONTH;
         }
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
         v = JS_UNDEFINED;
     }
 
     /* monthCode */
     if (field_mask & TI_FIELD_MONTH_CODE) {
-        v = JS_GetPropertyStr(ctx, obj, "monthCode");
+        v = ctx->GetPropertyStr(obj, "monthCode");
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
-            JSValue prim = JS_ToPrimitive(ctx, v, JS_HINT_STRING);
-            JS_FreeValue(ctx, v);
+            JSValue prim = ctx->ToPrimitive(v, JS_HINT_STRING);
+            ctx->FreeValue(v);
             v = JS_UNDEFINED;
             if (JS_IsException(prim)) {
-                JS_FreeValue(ctx, prim);
+                ctx->FreeValue(prim);
                 goto fail;
             }
             if (!JS_IsString(prim)) {
-                JS_FreeValue(ctx, prim);
+                ctx->FreeValue(prim);
                 ctx->ThrowTypeError("monthCode must be a string");
                 goto fail;
             }
             {
-                const char *mc = JS_ToCString(ctx, prim);
+                const char *mc = ctx->ToCString(prim);
                 if (!mc) {
-                    JS_FreeValue(ctx, prim);
+                    ctx->FreeValue(prim);
                     goto fail;
                 }
                 /* Validate monthCode format: M## or M##L */
@@ -1926,27 +1926,27 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
                         out->month_from_code = atoi(mc + 1);
                         out->month_code_has_l = 1;
                     } else {
-                        JS_FreeCString(ctx, mc);
-                        JS_FreeValue(ctx, prim);
+                        ctx->FreeCString(mc);
+                        ctx->FreeValue(prim);
                         ctx->ThrowRangeError("monthCode is not well-formed");
                         goto fail;
                     }
                 } else {
-                    JS_FreeCString(ctx, mc);
-                    JS_FreeValue(ctx, prim);
+                    ctx->FreeCString(mc);
+                    ctx->FreeValue(prim);
                     ctx->ThrowRangeError("monthCode is not well-formed");
                     goto fail;
                 }
-                JS_FreeCString(ctx, mc);
+                ctx->FreeCString(mc);
             }
-            JS_FreeValue(ctx, prim);
+            ctx->FreeValue(prim);
             out->present_mask |= TI_FIELD_MONTH_CODE;
         }
     }
 
     /* nanosecond */
     if (field_mask & TI_FIELD_NANOSECOND) {
-        v = JS_GetPropertyStr(ctx, obj, "nanosecond");
+        v = ctx->GetPropertyStr(obj, "nanosecond");
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -1957,47 +1957,47 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
             out->nanosecond = (int)tmp;
             out->present_mask |= TI_FIELD_NANOSECOND;
         }
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
         v = JS_UNDEFINED;
     }
 
     /* offset */
     if (field_mask & TI_FIELD_OFFSET) {
-        v = JS_GetPropertyStr(ctx, obj, "offset");
+        v = ctx->GetPropertyStr(obj, "offset");
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
-            JSValue prim = JS_ToPrimitive(ctx, v, JS_HINT_STRING);
-            JS_FreeValue(ctx, v);
+            JSValue prim = ctx->ToPrimitive(v, JS_HINT_STRING);
+            ctx->FreeValue(v);
             v = JS_UNDEFINED;
             if (JS_IsException(prim)) {
-                JS_FreeValue(ctx, prim);
+                ctx->FreeValue(prim);
                 goto fail;
             }
             if (!JS_IsString(prim)) {
-                JS_FreeValue(ctx, prim);
+                ctx->FreeValue(prim);
                 ctx->ThrowTypeError("offset must be a string");
                 goto fail;
             }
             {
-                const char *str = JS_ToCString(ctx, prim);
+                const char *str = ctx->ToCString(prim);
                 size_t len;
                 int sign;
                 if (!str) {
-                    JS_FreeValue(ctx, prim);
+                    ctx->FreeValue(prim);
                     goto fail;
                 }
                 len = strlen(str);
                 if (len == 1 && (str[0] == 'Z' || str[0] == 'z')) {
                     out->offset_ns = 0;
-                    JS_FreeCString(ctx, str);
-                    JS_FreeValue(ctx, prim);
+                    ctx->FreeCString(str);
+                    ctx->FreeValue(prim);
                     out->present_mask |= TI_FIELD_OFFSET;
                     goto offset_done;
                 }
                 if (!ti_is_valid_plain_offset_string(str)) {
-                    JS_FreeCString(ctx, str);
-                    JS_FreeValue(ctx, prim);
+                    ctx->FreeCString(str);
+                    ctx->FreeValue(prim);
                     ctx->ThrowRangeError("invalid offset string");
                     goto fail;
                 }
@@ -2030,9 +2030,9 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
                         out->offset_ns += sign * frac;
                     }
                 }
-                JS_FreeCString(ctx, str);
+                ctx->FreeCString(str);
             }
-            JS_FreeValue(ctx, prim);
+            ctx->FreeValue(prim);
             out->present_mask |= TI_FIELD_OFFSET;
         }
     }
@@ -2040,7 +2040,7 @@ offset_done:
 
     /* second */
     if (field_mask & TI_FIELD_SECOND) {
-        v = JS_GetPropertyStr(ctx, obj, "second");
+        v = ctx->GetPropertyStr(obj, "second");
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -2051,13 +2051,13 @@ offset_done:
             out->second = (int)tmp;
             out->present_mask |= TI_FIELD_SECOND;
         }
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
         v = JS_UNDEFINED;
     }
 
     /* timeZone */
     if (field_mask & TI_FIELD_TIMEZONE) {
-        v = JS_GetPropertyStr(ctx, obj, "timeZone");
+        v = ctx->GetPropertyStr(obj, "timeZone");
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -2066,25 +2066,25 @@ offset_done:
                 goto fail;
             }
             if (JS_IsString(v)) {
-                const char *tz = JS_ToCString(ctx, v);
+                const char *tz = ctx->ToCString(v);
                 int64_t tz_offset_ns;
                 if (!tz || *tz == '\0') {
-                    JS_FreeCString(ctx, tz);
+                    ctx->FreeCString(tz);
                     ctx->ThrowRangeError("invalid timeZone");
                     goto fail;
                 }
                 if (ti_is_minus_zero_year(tz)) {
-                    JS_FreeCString(ctx, tz);
+                    ctx->FreeCString(tz);
                     ctx->ThrowRangeError("minus zero year is not allowed");
                     goto fail;
                 }
                 if (ti_parse_temporal_timezone_string(tz, &tz_offset_ns) < 0) {
-                    JS_FreeCString(ctx, tz);
+                    ctx->FreeCString(tz);
                     ctx->ThrowRangeError("invalid timeZone");
                     goto fail;
                 }
                 pstrcpy(out->time_zone, sizeof(out->time_zone), tz);
-                JS_FreeCString(ctx, tz);
+                ctx->FreeCString(tz);
             } else if (JS_IsObject(v)) {
                 JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(v, js_zoneddatetime_class_id);
                 if (!zdt) {
@@ -2093,7 +2093,7 @@ offset_done:
                 }
                 pstrcpy(out->time_zone, sizeof(out->time_zone), zdt->timeZone);
             }
-            JS_FreeValue(ctx, v);
+            ctx->FreeValue(v);
             v = JS_UNDEFINED;
             out->present_mask |= TI_FIELD_TIMEZONE;
         }
@@ -2101,7 +2101,7 @@ offset_done:
 
     /* year */
     if (field_mask & TI_FIELD_YEAR) {
-        v = JS_GetPropertyStr(ctx, obj, "year");
+        v = ctx->GetPropertyStr(obj, "year");
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -2114,7 +2114,7 @@ offset_done:
             }
             out->present_mask |= TI_FIELD_YEAR;
         }
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
         v = JS_UNDEFINED;
     }
 
@@ -2142,7 +2142,7 @@ offset_done:
     return 0;
 
 fail:
-    JS_FreeValue(ctx, v);
+    ctx->FreeValue(v);
     return -1;
 }
 
@@ -3305,19 +3305,19 @@ JSValue ti_temporal_toLocaleString(JSContext *ctx, JSValueConst this_val,
     JSValue dtf, method, ret;
 
     if (JS_IsNull(ctor) || JS_IsUndefined(ctor)) {
-        JS_FreeValue(ctx, ctor);
+        ctx->FreeValue(ctor);
         return toString_func(ctx, this_val, 0, NULL);
     }
 
-    new_argv[0] = argc > 0 ? JS_DupValue(ctx, argv[0]) : JS_UNDEFINED;
-    new_argv[1] = argc > 1 ? JS_DupValue(ctx, argv[1]) : JS_UNDEFINED;
+    new_argv[0] = argc > 0 ? ctx->DupValue(argv[0]) : JS_UNDEFINED;
+    new_argv[1] = argc > 1 ? ctx->DupValue(argv[1]) : JS_UNDEFINED;
 
     if (JS_IsUndefined(new_argv[1]) || JS_IsNull(new_argv[1])) {
-        JS_FreeValue(ctx, new_argv[1]);
-        new_argv[1] = JS_NewObject(ctx);
+        ctx->FreeValue(new_argv[1]);
+        new_argv[1] = ctx->NewObject();
         if (JS_IsException(new_argv[1])) {
-            JS_FreeValue(ctx, new_argv[0]);
-            JS_FreeValue(ctx, ctor);
+            ctx->FreeValue(new_argv[0]);
+            ctx->FreeValue(ctor);
             return JS_EXCEPTION;
         }
     }
@@ -3326,90 +3326,90 @@ JSValue ti_temporal_toLocaleString(JSContext *ctx, JSValueConst this_val,
         int has_date = js_intl_options_has_date_fields(ctx, new_argv[1]);
         int has_time = js_intl_options_has_time_fields(ctx, new_argv[1]);
         if (has_date < 0 || has_time < 0) {
-            JS_FreeValue(ctx, new_argv[0]);
-            JS_FreeValue(ctx, new_argv[1]);
-            JS_FreeValue(ctx, ctor);
+            ctx->FreeValue(new_argv[0]);
+            ctx->FreeValue(new_argv[1]);
+            ctx->FreeValue(ctor);
             return JS_EXCEPTION;
         }
-        JSValue ds_val = JS_GetPropertyStr(ctx, new_argv[1], "dateStyle");
+        JSValue ds_val = ctx->GetPropertyStr(new_argv[1], "dateStyle");
         if (JS_IsException(ds_val)) {
-            JS_FreeValue(ctx, ds_val);
-            JS_FreeValue(ctx, new_argv[0]);
-            JS_FreeValue(ctx, new_argv[1]);
-            JS_FreeValue(ctx, ctor);
+            ctx->FreeValue(ds_val);
+            ctx->FreeValue(new_argv[0]);
+            ctx->FreeValue(new_argv[1]);
+            ctx->FreeValue(ctor);
             return JS_EXCEPTION;
         }
-        JSValue ts_val = JS_GetPropertyStr(ctx, new_argv[1], "timeStyle");
+        JSValue ts_val = ctx->GetPropertyStr(new_argv[1], "timeStyle");
         if (JS_IsException(ts_val)) {
-            JS_FreeValue(ctx, ds_val);
-            JS_FreeValue(ctx, ts_val);
-            JS_FreeValue(ctx, new_argv[0]);
-            JS_FreeValue(ctx, new_argv[1]);
-            JS_FreeValue(ctx, ctor);
+            ctx->FreeValue(ds_val);
+            ctx->FreeValue(ts_val);
+            ctx->FreeValue(new_argv[0]);
+            ctx->FreeValue(new_argv[1]);
+            ctx->FreeValue(ctor);
             return JS_EXCEPTION;
         }
         BOOL has_ds = !JS_IsUndefined(ds_val);
         BOOL has_ts = !JS_IsUndefined(ts_val);
-        JS_FreeValue(ctx, ds_val);
-        JS_FreeValue(ctx, ts_val);
+        ctx->FreeValue(ds_val);
+        ctx->FreeValue(ts_val);
 
         /* Reject incompatible style options based on Temporal type */
         if (default_mode == 1 && has_ts) { /* date types */
-            JS_FreeValue(ctx, new_argv[0]);
-            JS_FreeValue(ctx, new_argv[1]);
-            JS_FreeValue(ctx, ctor);
+            ctx->FreeValue(new_argv[0]);
+            ctx->FreeValue(new_argv[1]);
+            ctx->FreeValue(ctor);
             return ctx->ThrowTypeError("timeStyle option is not allowed for this Temporal type");
         }
         if (default_mode == 2 && has_ds) { /* time types */
-            JS_FreeValue(ctx, new_argv[0]);
-            JS_FreeValue(ctx, new_argv[1]);
-            JS_FreeValue(ctx, ctor);
+            ctx->FreeValue(new_argv[0]);
+            ctx->FreeValue(new_argv[1]);
+            ctx->FreeValue(ctor);
             return ctx->ThrowTypeError("dateStyle option is not allowed for this Temporal type");
         }
 
         if (!has_ds && !has_ts) {
             if (default_mode == 0) { /* any: Instant, PlainDateTime */
                 if (!has_date && !has_time) {
-                    JS_DefinePropertyValueStr(ctx, new_argv[1], "year",
-                                               JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
-                    JS_DefinePropertyValueStr(ctx, new_argv[1], "month",
-                                               JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
-                    JS_DefinePropertyValueStr(ctx, new_argv[1], "day",
-                                               JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
-                    JS_DefinePropertyValueStr(ctx, new_argv[1], "hour",
-                                               JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
-                    JS_DefinePropertyValueStr(ctx, new_argv[1], "minute",
-                                               JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
-                    JS_DefinePropertyValueStr(ctx, new_argv[1], "second",
-                                               JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], "year",
+                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], "month",
+                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], "day",
+                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], "hour",
+                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], "minute",
+                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], "second",
+                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
                 }
             } else if (default_mode == 1) { /* date: PlainDate, PlainYearMonth, PlainMonthDay */
                 if (!has_date) {
-                    JS_DefinePropertyValueStr(ctx, new_argv[1], "year",
-                                               JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
-                    JS_DefinePropertyValueStr(ctx, new_argv[1], "month",
-                                               JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
-                    JS_DefinePropertyValueStr(ctx, new_argv[1], "day",
-                                               JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], "year",
+                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], "month",
+                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], "day",
+                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
                 }
             } else if (default_mode == 2) { /* time: PlainTime */
                 if (!has_time) {
-                    JS_DefinePropertyValueStr(ctx, new_argv[1], "hour",
-                                               JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
-                    JS_DefinePropertyValueStr(ctx, new_argv[1], "minute",
-                                               JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
-                    JS_DefinePropertyValueStr(ctx, new_argv[1], "second",
-                                               JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], "hour",
+                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], "minute",
+                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], "second",
+                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
                 }
             }
         }
     }
 
-    dtf = JS_CallConstructor(ctx, ctor, 2, new_argv);
-    JS_FreeValue(ctx, ctor);
+    dtf = ctx->CallConstructor(ctor, 2, new_argv);
+    ctx->FreeValue(ctor);
     if (JS_IsException(dtf)) {
-        JS_FreeValue(ctx, new_argv[0]);
-        JS_FreeValue(ctx, new_argv[1]);
+        ctx->FreeValue(new_argv[0]);
+        ctx->FreeValue(new_argv[1]);
         return dtf;
     }
 
@@ -3418,17 +3418,17 @@ JSValue ti_temporal_toLocaleString(JSContext *ctx, JSValueConst this_val,
         JS_GetOpaque(this_val, js_plaindatetime_class_id) ||
         JS_GetOpaque(this_val, js_plainyearmonth_class_id) ||
         JS_GetOpaque(this_val, js_plainmonthday_class_id)) {
-        JSValue resolved = JS_GetPropertyStr(ctx, dtf, "resolvedOptions");
+        JSValue resolved = ctx->GetPropertyStr(dtf, "resolvedOptions");
         if (!JS_IsException(resolved)) {
-            JSValue opts = JS_Call(ctx, resolved, dtf, 0, NULL);
-            JS_FreeValue(ctx, resolved);
+            JSValue opts = ctx->Call(resolved, dtf, 0, NULL);
+            ctx->FreeValue(resolved);
             if (!JS_IsException(opts)) {
-                JSValue dtf_cal_val = JS_GetPropertyStr(ctx, opts, "calendar");
-                JSValue obj_cal_val = JS_GetPropertyStr(ctx, this_val, "calendarId");
-                JS_FreeValue(ctx, opts);
+                JSValue dtf_cal_val = ctx->GetPropertyStr(opts, "calendar");
+                JSValue obj_cal_val = ctx->GetPropertyStr(this_val, "calendarId");
+                ctx->FreeValue(opts);
                 if (!JS_IsException(dtf_cal_val) && !JS_IsException(obj_cal_val)) {
-                    const char *dtf_cal = JS_ToCString(ctx, dtf_cal_val);
-                    const char *obj_cal = JS_ToCString(ctx, obj_cal_val);
+                    const char *dtf_cal = ctx->ToCString(dtf_cal_val);
+                    const char *obj_cal = ctx->ToCString(obj_cal_val);
                     int mismatch;
                     if (JS_GetOpaque(this_val, js_plainyearmonth_class_id) ||
                         JS_GetOpaque(this_val, js_plainmonthday_class_id)) {
@@ -3440,36 +3440,36 @@ JSValue ti_temporal_toLocaleString(JSContext *ctx, JSValueConst this_val,
                                     strcmp(dtf_cal, "iso8601") != 0 && strcmp(obj_cal, dtf_cal) != 0);
                     }
                     if (mismatch) {
-                        JS_FreeCString(ctx, dtf_cal);
-                        JS_FreeCString(ctx, obj_cal);
-                        JS_FreeValue(ctx, dtf_cal_val);
-                        JS_FreeValue(ctx, obj_cal_val);
-                        JS_FreeValue(ctx, dtf);
-                        JS_FreeValue(ctx, new_argv[0]);
-                        JS_FreeValue(ctx, new_argv[1]);
+                        ctx->FreeCString(dtf_cal);
+                        ctx->FreeCString(obj_cal);
+                        ctx->FreeValue(dtf_cal_val);
+                        ctx->FreeValue(obj_cal_val);
+                        ctx->FreeValue(dtf);
+                        ctx->FreeValue(new_argv[0]);
+                        ctx->FreeValue(new_argv[1]);
                         return ctx->ThrowRangeError("calendar mismatch");
                     }
-                    JS_FreeCString(ctx, dtf_cal);
-                    JS_FreeCString(ctx, obj_cal);
+                    ctx->FreeCString(dtf_cal);
+                    ctx->FreeCString(obj_cal);
                 }
-                JS_FreeValue(ctx, dtf_cal_val);
-                JS_FreeValue(ctx, obj_cal_val);
+                ctx->FreeValue(dtf_cal_val);
+                ctx->FreeValue(obj_cal_val);
             }
         }
     }
 
-    JS_FreeValue(ctx, new_argv[0]);
-    JS_FreeValue(ctx, new_argv[1]);
+    ctx->FreeValue(new_argv[0]);
+    ctx->FreeValue(new_argv[1]);
 
-    method = JS_GetPropertyStr(ctx, dtf, "format");
+    method = ctx->GetPropertyStr(dtf, "format");
     if (JS_IsException(method)) {
-        JS_FreeValue(ctx, dtf);
+        ctx->FreeValue(dtf);
         return method;
     }
 
-    ret = JS_Call(ctx, method, dtf, 1, &this_val);
-    JS_FreeValue(ctx, method);
-    JS_FreeValue(ctx, dtf);
+    ret = ctx->Call(method, dtf, 1, &this_val);
+    ctx->FreeValue(method);
+    ctx->FreeValue(dtf);
     return ret;
 }
 
@@ -3479,7 +3479,7 @@ int JS_AddIntrinsicTemporal(JSContext *ctx)
     int ret;
     
     global_obj = JS_GetGlobalObject(ctx);
-    temporal_obj = JS_NewObject(ctx);
+    temporal_obj = ctx->NewObject();
     if (JS_IsException(temporal_obj))
         goto fail;
     
@@ -3524,37 +3524,37 @@ int JS_AddIntrinsicTemporal(JSContext *ctx)
     if (ret < 0)
         goto fail;
     
-    ret = JS_DefinePropertyValueStr(ctx, global_obj, "Temporal", temporal_obj,
+    ret = ctx->DefinePropertyValueStr(global_obj, "Temporal", temporal_obj,
                                     JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
     if (ret < 0)
         goto fail;
     
     {
-        JSValue date_ctor = JS_GetPropertyStr(ctx, global_obj, "Date");
+        JSValue date_ctor = ctx->GetPropertyStr(global_obj, "Date");
         if (JS_IsException(date_ctor))
             goto fail;
         if (!JS_IsUndefined(date_ctor)) {
-            JSValue date_proto = JS_GetPropertyStr(ctx, date_ctor, "prototype");
+            JSValue date_proto = ctx->GetPropertyStr(date_ctor, "prototype");
             if (JS_IsException(date_proto)) {
-                JS_FreeValue(ctx, date_ctor);
+                ctx->FreeValue(date_ctor);
                 goto fail;
             }
             if (!JS_IsUndefined(date_proto)) {
                 JSValue func = JS_NewCFunction(ctx, js_date_toTemporalInstant, "toTemporalInstant", 0);
-                JS_DefinePropertyValueStr(ctx, date_proto, "toTemporalInstant", func,
+                ctx->DefinePropertyValueStr(date_proto, "toTemporalInstant", func,
                                           JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
-                JS_FreeValue(ctx, date_proto);
+                ctx->FreeValue(date_proto);
             }
-            JS_FreeValue(ctx, date_ctor);
+            ctx->FreeValue(date_ctor);
         }
     }
     
-    JS_FreeValue(ctx, global_obj);
+    ctx->FreeValue(global_obj);
     return 0;
     
 fail:
-    JS_FreeValue(ctx, temporal_obj);
-    JS_FreeValue(ctx, global_obj);
+    ctx->FreeValue(temporal_obj);
+    ctx->FreeValue(global_obj);
     return -1;
 }
 int ti_is_minus_zero_year(const char *str)
@@ -3763,18 +3763,18 @@ int ti_validate_constructor_calendar(JSContext *ctx, JSValueConst v, CalendarTyp
         return -1;
     }
 
-    cal = JS_ToCString(ctx, v);
+    cal = ctx->ToCString(v);
     if (!cal)
         return -1;
     len = strlen(cal);
     if (len == 0) {
-        JS_FreeCString(ctx, cal);
+        ctx->FreeCString(cal);
         return ctx->ThrowRangeError("invalid calendar ID"), -1;
     }
 
     lower = (char*)js_malloc(ctx, len + 1);
     if (!lower) {
-        JS_FreeCString(ctx, cal);
+        ctx->FreeCString(cal);
         return -1;
     }
     for (i = 0; i < (int)len; i++) {
@@ -3791,7 +3791,7 @@ int ti_validate_constructor_calendar(JSContext *ctx, JSValueConst v, CalendarTyp
         *out = ti_calendar_string_to_enum(lower);
 
     js_free(ctx, lower);
-    JS_FreeCString(ctx, cal);
+    ctx->FreeCString(cal);
 
     if (*out == CAL_UNKNOWN)
         return ctx->ThrowRangeError("invalid calendar ID"), -1;
@@ -3810,12 +3810,12 @@ int ti_validate_timezone_identifier(JSContext *ctx, JSValueConst v, const char *
         ctx->ThrowTypeError("timeZone must be a string");
         return -1;
     }
-    str = JS_ToCString(ctx, v);
+    str = ctx->ToCString(v);
     if (!str)
         return -1;
     len = strlen(str);
     if (len == 0) {
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         return ctx->ThrowRangeError("invalid time zone"), -1;
     }
     /* Canonicalize UTC */
@@ -3823,11 +3823,11 @@ int ti_validate_timezone_identifier(JSContext *ctx, JSValueConst v, const char *
         (str[0] == 'U' || str[0] == 'u') &&
         (str[1] == 'T' || str[1] == 't') &&
         (str[2] == 'C' || str[2] == 'c')) {
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         {
-            JSValue utc_val = JS_NewString(ctx, "UTC");
-            *out_str = JS_ToCString(ctx, utc_val);
-            JS_FreeValue(ctx, utc_val);
+            JSValue utc_val = ctx->NewString("UTC");
+            *out_str = ctx->ToCString(utc_val);
+            ctx->FreeValue(utc_val);
         }
         return 1;
     }
@@ -3848,7 +3848,7 @@ int ti_validate_timezone_identifier(JSContext *ctx, JSValueConst v, const char *
                     }
                 }
                 if (has_digit_or_colon) {
-                    JS_FreeCString(ctx, str);
+                    ctx->FreeCString(str);
                     return ctx->ThrowRangeError("invalid time zone"), -1;
                 }
                 break;
@@ -3873,7 +3873,7 @@ int ti_validate_timezone_identifier(JSContext *ctx, JSValueConst v, const char *
             }
         }
         if (is_legacy) {
-            JS_FreeCString(ctx, str);
+            ctx->FreeCString(str);
             return ctx->ThrowRangeError("invalid time zone"), -1;
         }
     }
@@ -3882,7 +3882,7 @@ int ti_validate_timezone_identifier(JSContext *ctx, JSValueConst v, const char *
     if (str[0] == '+' || str[0] == '-') {
         int64_t offset_ns;
         if (ti_parse_temporal_timezone_string(str, &offset_ns) < 0) {
-            JS_FreeCString(ctx, str);
+            ctx->FreeCString(str);
             return ctx->ThrowRangeError("invalid time zone"), -1;
         }
     }
@@ -3902,7 +3902,7 @@ int is_valid_epoch_timespec(const JSTimeSpec *ts)
 JSValue ti_timespec_to_bigint(JSContext *ctx, const JSTimeSpec *ts)
 {
     js_int128_t total_ns = ti_timespec_to_ns(ts);
-    return JS_NewBigInt128(ctx, (uint64_t)total_ns, (uint64_t)(total_ns >> 64));
+    return ctx->NewBigInt128((uint64_t)total_ns, (uint64_t)(total_ns >> 64));
 }
 
 int ti_bigint_to_timespec(JSContext *ctx, JSValueConst val, JSTimeSpec *ts)
@@ -3911,7 +3911,7 @@ int ti_bigint_to_timespec(JSContext *ctx, JSValueConst val, JSTimeSpec *ts)
     int ret;
     js_int128_t total_ns;
 
-    ret = JS_ToBigInt128(ctx, &low, &high, val);
+    ret = ctx->ToBigInt128(&low, &high, val);
     if (ret < 0)
         return -1;
     if (ret > 0) {

@@ -153,9 +153,9 @@ static JSValue js_segmenter_constructor(JSContext *ctx,
     }
 
     if (argc > 1 && !JS_IsUndefined(argv[1]))
-        options = JS_ToObject(ctx, argv[1]);
+        options = ctx->ToObject(argv[1]);
     else
-        options = JS_NewObjectProto(ctx, JS_NULL);
+        options = ctx->NewObjectProto(JS_NULL);
     if (JS_IsException(options))
         goto fail;
 
@@ -176,7 +176,7 @@ static JSValue js_segmenter_constructor(JSContext *ctx,
     if (granularity_idx < 0)
         goto fail;
 
-    JS_FreeValue(ctx, options);
+    ctx->FreeValue(options);
     options = JS_UNDEFINED;
 
     s->granularity = granularity_idx;
@@ -187,10 +187,10 @@ static JSValue js_segmenter_constructor(JSContext *ctx,
     JS_SetOpaque(obj, s);
     return obj;
  fail:
-    JS_FreeValue(ctx, options);
+    ctx->FreeValue(options);
     if (s->locale) js_free(ctx, s->locale);
     js_free(ctx, s);
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -202,26 +202,26 @@ static JSValue create_segment_data(JSContext *ctx, JSValueConst str_val,
                                     int index, int segment_len, int is_word_like,
                                     int include_is_word_like)
 {
-    JSValue obj = JS_NewObject(ctx);
+    JSValue obj = ctx->NewObject();
     JSValue seg_str;
     if (JS_IsException(obj))
         return JS_EXCEPTION;
 
     seg_str = js_sub_string_val(ctx, str_val, index, index + segment_len);
     if (JS_IsException(seg_str)) {
-        JS_FreeValue(ctx, obj);
+        ctx->FreeValue(obj);
         return JS_EXCEPTION;
     }
-    JS_DefinePropertyValueStr(ctx, obj, "segment", seg_str, JS_PROP_C_W_E);
-    JS_DefinePropertyValueStr(ctx, obj, "index",
-                               JS_NewInt32(ctx, index), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "segment", seg_str, JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "index",
+                               ctx->NewInt32(index), JS_PROP_C_W_E);
     {
-        JSValue input_str = JS_DupValue(ctx, str_val);
-        JS_DefinePropertyValueStr(ctx, obj, "input", input_str, JS_PROP_C_W_E);
+        JSValue input_str = ctx->DupValue(str_val);
+        ctx->DefinePropertyValueStr(obj, "input", input_str, JS_PROP_C_W_E);
     }
     if (include_is_word_like) {
-        JS_DefinePropertyValueStr(ctx, obj, "isWordLike",
-                                   JS_NewBool(ctx, is_word_like), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, "isWordLike",
+                                   ctx->NewBool(is_word_like), JS_PROP_C_W_E);
     }
     return obj;
 }
@@ -317,22 +317,22 @@ static JSValue js_segments_containing(JSContext *ctx, JSValueConst this_val,
     if (!s)
         return JS_EXCEPTION;
 
-    str_val = JS_DupValue(ctx, seg->string);
+    str_val = ctx->DupValue(seg->string);
     len = js_string_get_len(str_val);
 
     /* ToInteger(index) */
-    if (JS_ToInt32Sat(ctx, &pos, argv[0]) < 0) {
-        JS_FreeValue(ctx, str_val);
+    if (ctx->ToInt32Sat(&pos, argv[0]) < 0) {
+        ctx->FreeValue(str_val);
         return JS_EXCEPTION;
     }
 
     if (pos < 0 || pos >= len) {
-        JS_FreeValue(ctx, str_val);
+        ctx->FreeValue(str_val);
         return JS_UNDEFINED;
     }
 
     if (s->granularity == GRANULARITY_SENTENCE) {
-        JS_FreeValue(ctx, str_val);
+        ctx->FreeValue(str_val);
         return create_segment_data(ctx, str_val, 0, len, 0, 0);
     }
 
@@ -403,7 +403,7 @@ static JSValue js_segments_containing(JSContext *ctx, JSValueConst this_val,
             JSValue res = create_segment_data(ctx, str_val, start, segment_len,
                                                is_word_like,
                                                s->granularity == GRANULARITY_WORD);
-            JS_FreeValue(ctx, str_val);
+            ctx->FreeValue(str_val);
             return res;
         }
     }
@@ -424,22 +424,22 @@ static JSValue js_segments_iterator(JSContext *ctx, JSValueConst this_val,
     if (!it)
         return JS_EXCEPTION;
 
-    it->segmenter = JS_DupValue(ctx, seg->segmenter);
-    it->string = JS_DupValue(ctx, seg->string);
+    it->segmenter = ctx->DupValue(seg->segmenter);
+    it->string = ctx->DupValue(seg->string);
     it->next_index = 0;
 
     proto = JS_GetClassProto(ctx, js_segment_iterator_class_id);
-    obj = JS_NewObjectProtoClass(ctx, proto, js_segment_iterator_class_id);
-    JS_FreeValue(ctx, proto);
+    obj = ctx->NewObjectProtoClass(proto, js_segment_iterator_class_id);
+    ctx->FreeValue(proto);
     if (JS_IsException(obj))
         goto fail;
     JS_SetOpaque(obj, it);
     return obj;
  fail:
-    JS_FreeValue(ctx, it->segmenter);
-    JS_FreeValue(ctx, it->string);
+    ctx->FreeValue(it->segmenter);
+    ctx->FreeValue(it->string);
     js_free(ctx, it);
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -469,11 +469,11 @@ static JSValue js_segment_iterator_next(JSContext *ctx, JSValueConst this_val,
     if (!s)
         return JS_EXCEPTION;
 
-    str_val = JS_DupValue(ctx, it->string);
+    str_val = ctx->DupValue(it->string);
     len = js_string_get_len(str_val);
 
     if (it->next_index >= len) {
-        JS_FreeValue(ctx, str_val);
+        ctx->FreeValue(str_val);
         *pdone = 1;
         return JS_UNDEFINED;
     }
@@ -524,7 +524,7 @@ static JSValue js_segment_iterator_next(JSContext *ctx, JSValueConst this_val,
 
     value = create_segment_data(ctx, str_val, start, segment_len, is_word_like,
                                  s->granularity == GRANULARITY_WORD);
-    JS_FreeValue(ctx, str_val);
+    ctx->FreeValue(str_val);
 
     if (JS_IsException(value))
         return JS_EXCEPTION;
@@ -552,31 +552,31 @@ static JSValue js_segmenter_segment(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     /* 3. Let string be ? ToString(string). */
-    str_val = JS_ToString(ctx, argc > 0 ? argv[0] : JS_UNDEFINED);
+    str_val = ctx->ToString(argc > 0 ? argv[0] : JS_UNDEFINED);
     if (JS_IsException(str_val))
         return JS_EXCEPTION;
 
     seg = (JSSegmentsData*)js_mallocz(ctx, sizeof(*seg));
     if (!seg) {
-        JS_FreeValue(ctx, str_val);
+        ctx->FreeValue(str_val);
         return JS_EXCEPTION;
     }
 
-    seg->segmenter = JS_DupValue(ctx, this_val);
+    seg->segmenter = ctx->DupValue(this_val);
     seg->string = str_val;
 
     proto = JS_GetClassProto(ctx, js_segments_class_id);
-    obj = JS_NewObjectProtoClass(ctx, proto, js_segments_class_id);
-    JS_FreeValue(ctx, proto);
+    obj = ctx->NewObjectProtoClass(proto, js_segments_class_id);
+    ctx->FreeValue(proto);
     if (JS_IsException(obj))
         goto fail;
     JS_SetOpaque(obj, seg);
     return obj;
  fail:
-    JS_FreeValue(ctx, seg->segmenter);
-    JS_FreeValue(ctx, seg->string);
+    ctx->FreeValue(seg->segmenter);
+    ctx->FreeValue(seg->string);
     js_free(ctx, seg);
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -588,14 +588,14 @@ static JSValue js_segmenter_resolvedOptions(JSContext *ctx, JSValueConst this_va
     if (!s)
         return JS_EXCEPTION;
 
-    obj = JS_NewObject(ctx);
+    obj = ctx->NewObject();
     if (JS_IsException(obj))
         return JS_EXCEPTION;
 
-    JS_DefinePropertyValueStr(ctx, obj, "locale",
-                               JS_NewString(ctx, s->locale), JS_PROP_C_W_E);
-    JS_DefinePropertyValueStr(ctx, obj, "granularity",
-                               JS_NewString(ctx, granularity_names[s->granularity]), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "locale",
+                               ctx->NewString(s->locale), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "granularity",
+                               ctx->NewString(granularity_names[s->granularity]), JS_PROP_C_W_E);
 
     return obj;
 }
@@ -629,7 +629,7 @@ int js_add_segmenter(JSContext *ctx, JSValue intl_obj)
     JS_NewClass(JS_GetRuntime(ctx), js_segment_iterator_class_id, &js_segment_iterator_class);
 
     /* Segments prototype */
-    segments_proto = JS_NewObject(ctx);
+    segments_proto = ctx->NewObject();
     if (JS_IsException(segments_proto))
         return -1;
     JS_SetPropertyFunctionList(ctx, segments_proto, js_segments_proto_funcs,
@@ -637,9 +637,9 @@ int js_add_segmenter(JSContext *ctx, JSValue intl_obj)
     JS_SetClassProto(ctx, js_segments_class_id, segments_proto);
 
     /* SegmentIterator prototype */
-    segiter_proto = JS_NewObject(ctx);
+    segiter_proto = ctx->NewObject();
     if (JS_IsException(segiter_proto)) {
-        JS_FreeValue(ctx, segments_proto);
+        ctx->FreeValue(segments_proto);
         return -1;
     }
     JS_SetPropertyFunctionList(ctx, segiter_proto, js_segment_iterator_proto_funcs,

@@ -74,7 +74,7 @@ static int js_string_define_own_property(JSContext *ctx,
         return TRUE;
     } else {
     def:
-        return JS_DefineProperty(ctx, this_obj, prop, val, getter, setter,
+        return ctx->DefineProperty(this_obj, prop, val, getter, setter,
                                  flags | JS_PROP_NO_EXOTIC);
     }
 }
@@ -110,7 +110,7 @@ JSValue js_string_constructor(JSContext *ctx, JSValueConst new_target,
             JSAtomStruct *p = (JSAtomStruct *)argv[0].as_ptr();
             val = JS_ConcatString3(ctx, "Symbol(", JS_AtomToString(ctx, js_get_atom_index(ctx->rt, p)), ")");
         } else {
-            val = JS_ToString(ctx, argv[0]);
+            val = ctx->ToString(argv[0]);
         }
         if (JS_IsException(val))
             return val;
@@ -120,11 +120,11 @@ JSValue js_string_constructor(JSContext *ctx, JSValueConst new_target,
 
         obj = JS_CreateFromConstructor(ctx, new_target, JS_CLASS_STRING);
         if (JS_IsException(obj)) {
-            JS_FreeValue(ctx, val);
+            ctx->FreeValue(val);
         } else {
             JS_SetObjectData(ctx, obj, val);
-            if (JS_DefinePropertyValue(ctx, obj, JS_ATOM_length, JS_NewInt32(ctx, p1->len), 0) < 0) {
-                JS_FreeValue(ctx, obj);
+            if (ctx->DefinePropertyValue(obj, JS_ATOM_length, ctx->NewInt32(p1->len), 0) < 0) {
+                ctx->FreeValue(obj);
                 return JS_EXCEPTION;
             }
         }
@@ -138,13 +138,13 @@ static JSValue js_thisStringValue(JSContext *ctx, JSValueConst this_val)
 {
     if (this_val.tag() == JS_TAG_STRING ||
         this_val.tag() == JS_TAG_STRING_ROPE)
-        return JS_DupValue(ctx, this_val);
+        return ctx->DupValue(this_val);
 
     if (this_val.tag() == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(this_val);
         if (p->class_id == JS_CLASS_STRING) {
             if (p->u.object_data.tag() == JS_TAG_STRING)
-                return JS_DupValue(ctx, p->u.object_data);
+                return ctx->DupValue(p->u.object_data);
         }
     }
     return ctx->ThrowTypeError("not a string");
@@ -160,7 +160,7 @@ static JSValue js_string_fromCharCode(JSContext *ctx, JSValueConst this_val,
 
     for(i = 0; i < argc; i++) {
         int32_t c;
-        if (JS_ToInt32(ctx, &c, argv[i]) || string_buffer_putc16(b, c & 0xffff)) {
+        if (ctx->ToInt32(&c, argv[i]) || string_buffer_putc16(b, c & 0xffff)) {
             string_buffer_free(b);
             return JS_EXCEPTION;
         }
@@ -185,7 +185,7 @@ static JSValue js_string_fromCodePoint(JSContext *ctx, JSValueConst this_val,
             if (c < 0 || c > 0x10ffff)
                 goto range_error;
         } else {
-            if (JS_ToFloat64(ctx, &d, argv[i]))
+            if (ctx->ToFloat64(&d, argv[i]))
                 goto fail;
             if (isnan(d) || d < 0 || d > 0x10ffff || (c = (int)d) != d)
                 goto range_error;
@@ -212,10 +212,10 @@ static JSValue js_string_raw(JSContext *ctx, JSValueConst this_val,
 
     string_buffer_init(ctx, b, 0);
     raw = JS_UNDEFINED;
-    cooked = JS_ToObject(ctx, argv[0]);
+    cooked = ctx->ToObject(argv[0]);
     if (JS_IsException(cooked))
         goto exception;
-    raw = JS_ToObjectFree(ctx, JS_GetProperty(ctx, cooked, JS_ATOM_raw));
+    raw = JS_ToObjectFree(ctx, ctx->GetProperty(cooked, JS_ATOM_raw));
     if (JS_IsException(raw))
         goto exception;
     if (js_get_length64(ctx, &n, raw) < 0)
@@ -231,13 +231,13 @@ static JSValue js_string_raw(JSContext *ctx, JSValueConst this_val,
                 goto exception;
         }
     }
-    JS_FreeValue(ctx, cooked);
-    JS_FreeValue(ctx, raw);
+    ctx->FreeValue(cooked);
+    ctx->FreeValue(raw);
     return string_buffer_end(b);
 
 exception:
-    JS_FreeValue(ctx, cooked);
-    JS_FreeValue(ctx, raw);
+    ctx->FreeValue(cooked);
+    ctx->FreeValue(raw);
     string_buffer_free(b);
     return JS_EXCEPTION;
 }
@@ -249,8 +249,8 @@ JSValue js_string_codePointRange(JSContext *ctx, JSValueConst this_val,
     uint32_t start, end, i, n;
     StringBuffer b_s, *b = &b_s;
 
-    if (JS_ToUint32(ctx, &start, argv[0]) ||
-        JS_ToUint32(ctx, &end, argv[1]))
+    if (ctx->ToUint32(&start, argv[0]) ||
+        ctx->ToUint32(&end, argv[1]))
         return JS_EXCEPTION;
     end = min_uint32(end, 0x10ffff + 1);
 
@@ -274,9 +274,9 @@ static JSValue js_string___isSpace(JSContext *ctx, JSValueConst this_val,
                                    int argc, JSValueConst *argv)
 {
     int c;
-    if (JS_ToInt32(ctx, &c, argv[0]))
+    if (ctx->ToInt32(&c, argv[0]))
         return JS_EXCEPTION;
-    return JS_NewBool(ctx, lre_is_space(c));
+    return ctx->NewBool(lre_is_space(c));
 }
 #endif
 
@@ -291,17 +291,17 @@ static JSValue js_string_charCodeAt(JSContext *ctx, JSValueConst this_val,
     if (JS_IsException(val))
         return val;
     p = JS_VALUE_GET_STRING(val);
-    if (JS_ToInt32Sat(ctx, &idx, argv[0])) {
-        JS_FreeValue(ctx, val);
+    if (ctx->ToInt32Sat(&idx, argv[0])) {
+        ctx->FreeValue(val);
         return JS_EXCEPTION;
     }
     if (idx < 0 || idx >= p->len) {
         ret = JS_NAN;
     } else {
         c = string_get(p, idx);
-        ret = JS_NewInt32(ctx, c);
+        ret = ctx->NewInt32(c);
     }
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     return ret;
 }
 
@@ -316,8 +316,8 @@ static JSValue js_string_charAt(JSContext *ctx, JSValueConst this_val,
     if (JS_IsException(val))
         return val;
     p = JS_VALUE_GET_STRING(val);
-    if (JS_ToInt32Sat(ctx, &idx, argv[0])) {
-        JS_FreeValue(ctx, val);
+    if (ctx->ToInt32Sat(&idx, argv[0])) {
+        ctx->FreeValue(val);
         return JS_EXCEPTION;
     }
     if (idx < 0 && is_at)
@@ -331,7 +331,7 @@ static JSValue js_string_charAt(JSContext *ctx, JSValueConst this_val,
         c = string_get(p, idx);
         ret = js_new_string_char(ctx, c);
     }
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     return ret;
 }
 
@@ -346,17 +346,17 @@ static JSValue js_string_codePointAt(JSContext *ctx, JSValueConst this_val,
     if (JS_IsException(val))
         return val;
     p = JS_VALUE_GET_STRING(val);
-    if (JS_ToInt32Sat(ctx, &idx, argv[0])) {
-        JS_FreeValue(ctx, val);
+    if (ctx->ToInt32Sat(&idx, argv[0])) {
+        ctx->FreeValue(val);
         return JS_EXCEPTION;
     }
     if (idx < 0 || idx >= p->len) {
         ret = JS_UNDEFINED;
     } else {
         c = string_getc(p, &idx);
-        ret = JS_NewInt32(ctx, c);
+        ret = ctx->NewInt32(c);
     }
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     return ret;
 }
 
@@ -472,8 +472,8 @@ static JSValue js_string_isWellFormed(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     p = JS_VALUE_GET_STRING(str);
     ret = (js_string_find_invalid_codepoint(p) < 0);
-    JS_FreeValue(ctx, str);
-    return JS_NewBool(ctx, ret);
+    ctx->FreeValue(str);
+    return ctx->NewBool(ret);
 }
 
 static JSValue js_string_toWellFormed(JSContext *ctx, JSValueConst this_val,
@@ -494,7 +494,7 @@ static JSValue js_string_toWellFormed(JSContext *ctx, JSValueConst this_val,
         return str;
 
     ret = js_new_string16_len(ctx, p->u.str16, p->len);
-    JS_FreeValue(ctx, str);
+    ctx->FreeValue(str);
     if (JS_IsException(ret))
         return JS_EXCEPTION;
 
@@ -524,7 +524,7 @@ static JSValue js_string_indexOf(JSContext *ctx, JSValueConst this_val,
     str = JS_ToStringCheckObject(ctx, this_val);
     if (JS_IsException(str))
         return str;
-    v = JS_ToString(ctx, argv[0]);
+    v = ctx->ToString(argv[0]);
     if (JS_IsException(v))
         goto fail;
     p = JS_VALUE_GET_STRING(str);
@@ -535,7 +535,7 @@ static JSValue js_string_indexOf(JSContext *ctx, JSValueConst this_val,
         pos = len - v_len;
         if (argc > 1) {
             double d;
-            if (JS_ToFloat64(ctx, &d, argv[1]))
+            if (ctx->ToFloat64(&d, argv[1]))
                 goto fail;
             if (!isnan(d)) {
                 if (d <= 0)
@@ -568,13 +568,13 @@ static JSValue js_string_indexOf(JSContext *ctx, JSValueConst this_val,
                 break;
         }
     }
-    JS_FreeValue(ctx, str);
-    JS_FreeValue(ctx, v);
-    return JS_NewInt32(ctx, ret);
+    ctx->FreeValue(str);
+    ctx->FreeValue(v);
+    return ctx->NewInt32(ret);
 
 fail:
-    JS_FreeValue(ctx, str);
-    JS_FreeValue(ctx, v);
+    ctx->FreeValue(str);
+    ctx->FreeValue(v);
     return JS_EXCEPTION;
 }
 
@@ -597,7 +597,7 @@ static JSValue js_string_includes(JSContext *ctx, JSValueConst this_val,
             ctx->ThrowTypeError("regexp not supported");
         goto fail;
     }
-    v = JS_ToString(ctx, argv[0]);
+    v = ctx->ToString(argv[0]);
     if (JS_IsException(v))
         goto fail;
     p = JS_VALUE_GET_STRING(str);
@@ -634,13 +634,13 @@ static JSValue js_string_includes(JSContext *ctx, JSValueConst this_val,
         }
     }
  done:
-    JS_FreeValue(ctx, str);
-    JS_FreeValue(ctx, v);
-    return JS_NewBool(ctx, ret);
+    ctx->FreeValue(str);
+    ctx->FreeValue(v);
+    return ctx->NewBool(ret);
 
 fail:
-    JS_FreeValue(ctx, str);
-    JS_FreeValue(ctx, v);
+    ctx->FreeValue(str);
+    ctx->FreeValue(v);
     return JS_EXCEPTION;
 }
 
@@ -653,7 +653,7 @@ static int check_regexp_g_flag(JSContext *ctx, JSValueConst regexp)
     if (ret < 0)
         return -1;
     if (ret) {
-        flags = JS_GetProperty(ctx, regexp, JS_ATOM_flags);
+        flags = ctx->GetProperty(regexp, JS_ATOM_flags);
         if (JS_IsException(flags))
             return -1;
         if (JS_IsUndefined(flags) || JS_IsNull(flags)) {
@@ -664,7 +664,7 @@ static int check_regexp_g_flag(JSContext *ctx, JSValueConst regexp)
         if (JS_IsException(flags))
             return -1;
         ret = string_indexof_char(JS_VALUE_GET_STRING(flags), 'g', 0);
-        JS_FreeValue(ctx, flags);
+        ctx->FreeValue(flags);
         if (ret < 0) {
             ctx->ThrowTypeError("regexp must have the 'g' flag");
             return -1;
@@ -686,12 +686,12 @@ static JSValue js_string_match(JSContext *ctx, JSValueConst this_val,
         return ctx->ThrowTypeError("cannot convert to object");
 
     if (JS_IsObject(regexp)) {
-        matcher = JS_GetProperty(ctx, regexp, atom);
+        matcher = ctx->GetProperty(regexp, atom);
         if (JS_IsException(matcher))
             return JS_EXCEPTION;
         if (atom == JS_ATOM_Symbol_matchAll) {
             if (check_regexp_g_flag(ctx, regexp) < 0) {
-                JS_FreeValue(ctx, matcher);
+                ctx->FreeValue(matcher);
                 return JS_EXCEPTION;
             }
         }
@@ -699,7 +699,7 @@ static JSValue js_string_match(JSContext *ctx, JSValueConst this_val,
             return JS_CallFree(ctx, matcher, regexp, 1, &O);
         }
     }
-    S = JS_ToString(ctx, O);
+    S = ctx->ToString(O);
     if (JS_IsException(S))
         return JS_EXCEPTION;
     args_len = 1;
@@ -711,15 +711,15 @@ static JSValue js_string_match(JSContext *ctx, JSValueConst this_val,
             goto fail;
         args[args_len++] = (JSValueConst)str;
     }
-    rx = JS_CallConstructor(ctx, ctx->regexp_ctor, args_len, args);
-    JS_FreeValue(ctx, str);
+    rx = ctx->CallConstructor(ctx->regexp_ctor, args_len, args);
+    ctx->FreeValue(str);
     if (JS_IsException(rx)) {
     fail:
-        JS_FreeValue(ctx, S);
+        ctx->FreeValue(S);
         return JS_EXCEPTION;
     }
     result = JS_InvokeFree(ctx, rx, atom, 1, (JSValueConst *)&S);
-    JS_FreeValue(ctx, S);
+    ctx->FreeValue(S);
     return result;
 }
 
@@ -875,7 +875,7 @@ static JSValue js_string_replace(JSContext *ctx, JSValueConst this_val,
             if (check_regexp_g_flag(ctx, searchValue) < 0)
                 return JS_EXCEPTION;
         }
-        replacer = JS_GetProperty(ctx, searchValue, JS_ATOM_Symbol_replace);
+        replacer = ctx->GetProperty(searchValue, JS_ATOM_Symbol_replace);
         if (JS_IsException(replacer))
             return JS_EXCEPTION;
         if (!JS_IsUndefined(replacer) && !JS_IsNull(replacer)) {
@@ -886,15 +886,15 @@ static JSValue js_string_replace(JSContext *ctx, JSValueConst this_val,
     }
     string_buffer_init(ctx, b, 0);
 
-    str = JS_ToString(ctx, O);
+    str = ctx->ToString(O);
     if (JS_IsException(str))
         goto exception;
-    search_str = JS_ToString(ctx, searchValue);
+    search_str = ctx->ToString(searchValue);
     if (JS_IsException(search_str))
         goto exception;
     functionalReplace = JS_IsFunction(ctx, replaceValue);
     if (!functionalReplace) {
-        replaceValue_str = JS_ToString(ctx, replaceValue);
+        replaceValue_str = ctx->ToString(replaceValue);
         if (JS_IsException(replaceValue_str))
             goto exception;
     }
@@ -917,8 +917,8 @@ static JSValue js_string_replace(JSContext *ctx, JSValueConst this_val,
         if (pos < 0) {
             if (is_first) {
                 string_buffer_free(b);
-                JS_FreeValue(ctx, search_str);
-                JS_FreeValue(ctx, replaceValue_str);
+                ctx->FreeValue(search_str);
+                ctx->FreeValue(replaceValue_str);
                 return str;
             } else {
                 break;
@@ -929,9 +929,9 @@ static JSValue js_string_replace(JSContext *ctx, JSValueConst this_val,
 
         if (functionalReplace) {
             args[0] = search_str;
-            args[1] = JS_NewInt32(ctx, pos);
+            args[1] = ctx->NewInt32(pos);
             args[2] = str;
-            repl_str = JS_ToStringFree(ctx, JS_Call(ctx, replaceValue, JS_UNDEFINED, 3, args));
+            repl_str = JS_ToStringFree(ctx, ctx->Call(replaceValue, JS_UNDEFINED, 3, args));
             if (JS_IsException(repl_str))
                 goto exception;
             string_buffer_concat_value_free(b, repl_str);
@@ -949,16 +949,16 @@ static JSValue js_string_replace(JSContext *ctx, JSValueConst this_val,
             break;
     }
     string_buffer_concat(b, sp, endOfLastMatch, sp->len);
-    JS_FreeValue(ctx, search_str);
-    JS_FreeValue(ctx, replaceValue_str);
-    JS_FreeValue(ctx, str);
+    ctx->FreeValue(search_str);
+    ctx->FreeValue(replaceValue_str);
+    ctx->FreeValue(str);
     return string_buffer_end(b);
 
 exception:
     string_buffer_free(b);
-    JS_FreeValue(ctx, search_str);
-    JS_FreeValue(ctx, replaceValue_str);
-    JS_FreeValue(ctx, str);
+    ctx->FreeValue(search_str);
+    ctx->FreeValue(replaceValue_str);
+    ctx->FreeValue(str);
     return JS_EXCEPTION;
 }
 
@@ -982,7 +982,7 @@ static JSValue js_string_split(JSContext *ctx, JSValueConst this_val,
 
     if (JS_IsObject(separator)) {
         JSValue splitter;
-        splitter = JS_GetProperty(ctx, separator, JS_ATOM_Symbol_split);
+        splitter = ctx->GetProperty(separator, JS_ATOM_Symbol_split);
         if (JS_IsException(splitter))
             return JS_EXCEPTION;
         if (!JS_IsUndefined(splitter) && !JS_IsNull(splitter)) {
@@ -991,22 +991,22 @@ static JSValue js_string_split(JSContext *ctx, JSValueConst this_val,
             return JS_CallFree(ctx, splitter, separator, 2, args);
         }
     }
-    S = JS_ToString(ctx, O);
+    S = ctx->ToString(O);
     if (JS_IsException(S))
         goto exception;
-    A = JS_NewArray(ctx);
+    A = ctx->NewArray();
     if (JS_IsException(A))
         goto exception;
     lengthA = 0;
     if (JS_IsUndefined(limit)) {
         lim = 0xffffffff;
     } else {
-        if (JS_ToUint32(ctx, &lim, limit) < 0)
+        if (ctx->ToUint32(&lim, limit) < 0)
             goto exception;
     }
     sp = JS_VALUE_GET_STRING(S);
     s = sp->len;
-    R = JS_ToString(ctx, separator);
+    R = ctx->ToString(separator);
     if (JS_IsException(R))
         goto exception;
     rp = JS_VALUE_GET_STRING(R);
@@ -1040,14 +1040,14 @@ add_tail:
     if (JS_CreateDataPropertyUint32(ctx, A, lengthA++, T,0 ) < 0)
         goto exception;
 done:
-    JS_FreeValue(ctx, S);
-    JS_FreeValue(ctx, R);
+    ctx->FreeValue(S);
+    ctx->FreeValue(R);
     return A;
 
 exception:
-    JS_FreeValue(ctx, A);
-    JS_FreeValue(ctx, S);
-    JS_FreeValue(ctx, R);
+    ctx->FreeValue(A);
+    ctx->FreeValue(S);
+    ctx->FreeValue(R);
     return JS_EXCEPTION;
 }
 
@@ -1063,13 +1063,13 @@ static JSValue js_string_substring(JSContext *ctx, JSValueConst this_val,
         return str;
     p = JS_VALUE_GET_STRING(str);
     if (JS_ToInt32Clamp(ctx, &a, argv[0], 0, p->len, 0)) {
-        JS_FreeValue(ctx, str);
+        ctx->FreeValue(str);
         return JS_EXCEPTION;
     }
     b = p->len;
     if (!JS_IsUndefined(argv[1])) {
         if (JS_ToInt32Clamp(ctx, &b, argv[1], 0, p->len, 0)) {
-            JS_FreeValue(ctx, str);
+            ctx->FreeValue(str);
             return JS_EXCEPTION;
         }
     }
@@ -1081,7 +1081,7 @@ static JSValue js_string_substring(JSContext *ctx, JSValueConst this_val,
         end = a;
     }
     ret = js_sub_string(ctx, p, start, end);
-    JS_FreeValue(ctx, str);
+    ctx->FreeValue(str);
     return ret;
 }
 
@@ -1098,18 +1098,18 @@ static JSValue js_string_substr(JSContext *ctx, JSValueConst this_val,
     p = JS_VALUE_GET_STRING(str);
     len = p->len;
     if (JS_ToInt32Clamp(ctx, &a, argv[0], 0, len, len)) {
-        JS_FreeValue(ctx, str);
+        ctx->FreeValue(str);
         return JS_EXCEPTION;
     }
     n = len - a;
     if (!JS_IsUndefined(argv[1])) {
         if (JS_ToInt32Clamp(ctx, &n, argv[1], 0, len - a, 0)) {
-            JS_FreeValue(ctx, str);
+            ctx->FreeValue(str);
             return JS_EXCEPTION;
         }
     }
     ret = js_sub_string(ctx, p, a, a + n);
-    JS_FreeValue(ctx, str);
+    ctx->FreeValue(str);
     return ret;
 }
 
@@ -1126,18 +1126,18 @@ static JSValue js_string_slice(JSContext *ctx, JSValueConst this_val,
     p = JS_VALUE_GET_STRING(str);
     len = p->len;
     if (JS_ToInt32Clamp(ctx, &start, argv[0], 0, len, len)) {
-        JS_FreeValue(ctx, str);
+        ctx->FreeValue(str);
         return JS_EXCEPTION;
     }
     end = len;
     if (!JS_IsUndefined(argv[1])) {
         if (JS_ToInt32Clamp(ctx, &end, argv[1], 0, len, len)) {
-            JS_FreeValue(ctx, str);
+            ctx->FreeValue(str);
             return JS_EXCEPTION;
         }
     }
     ret = js_sub_string(ctx, p, start, max_int(end, start));
-    JS_FreeValue(ctx, str);
+    ctx->FreeValue(str);
     return ret;
 }
 
@@ -1152,19 +1152,19 @@ static JSValue js_string_pad(JSContext *ctx, JSValueConst this_val,
     str = JS_ToStringCheckObject(ctx, this_val);
     if (JS_IsException(str))
         goto fail1;
-    if (JS_ToInt32Sat(ctx, &n, argv[0]))
+    if (ctx->ToInt32Sat(&n, argv[0]))
         goto fail2;
     p = JS_VALUE_GET_STRING(str);
     len = p->len;
     if (len >= n)
         return str;
     if (argc > 1 && !JS_IsUndefined(argv[1])) {
-        v = JS_ToString(ctx, argv[1]);
+        v = ctx->ToString(argv[1]);
         if (JS_IsException(v))
             goto fail2;
         p1 = JS_VALUE_GET_STRING(v);
         if (p1->len == 0) {
-            JS_FreeValue(ctx, v);
+            ctx->FreeValue(v);
             return str;
         }
         if (p1->len == 1) {
@@ -1198,16 +1198,16 @@ static JSValue js_string_pad(JSContext *ctx, JSValueConst this_val,
         if (string_buffer_concat(b, p, 0, len))
             goto fail;
     }
-    JS_FreeValue(ctx, v);
-    JS_FreeValue(ctx, str);
+    ctx->FreeValue(v);
+    ctx->FreeValue(str);
     return string_buffer_end(b);
 
 fail:
     string_buffer_free(b);
 fail3:
-    JS_FreeValue(ctx, v);
+    ctx->FreeValue(v);
 fail2:
-    JS_FreeValue(ctx, str);
+    ctx->FreeValue(str);
 fail1:
     return JS_EXCEPTION;
 }
@@ -1252,11 +1252,11 @@ static JSValue js_string_repeat(JSContext *ctx, JSValueConst this_val,
             string_buffer_concat(b, p, 0, len);
         }
     }
-    JS_FreeValue(ctx, str);
+    ctx->FreeValue(str);
     return string_buffer_end(b);
 
 fail:
-    JS_FreeValue(ctx, str);
+    ctx->FreeValue(str);
     return JS_EXCEPTION;
 }
 
@@ -1282,7 +1282,7 @@ static JSValue js_string_trim(JSContext *ctx, JSValueConst this_val,
             b--;
     }
     ret = js_sub_string(ctx, p, a, b);
-    JS_FreeValue(ctx, str);
+    ctx->FreeValue(str);
     return ret;
 }
 
@@ -1509,10 +1509,10 @@ static JSValue js_string_toLowerCase(JSContext *ctx, JSValueConst this_val,
                 goto fail;
         }
     }
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     return string_buffer_end(b);
  fail:
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     string_buffer_free(b);
     return JS_EXCEPTION;
 }
@@ -1520,14 +1520,15 @@ static JSValue js_string_toLowerCase(JSContext *ctx, JSValueConst this_val,
 #ifdef CONFIG_ALL_UNICODE
 
 /* return (-1, NULL) if exception, otherwise (len, buf) */
-int JS_ToUTF32String(JSContext *ctx, uint32_t **pbuf, JSValueConst val1)
+int JSContext::ToUTF32String(uint32_t **pbuf, JSValueConst val1)
 {
+    JSContext *ctx = this;
     JSValue val;
     JSString *p;
     uint32_t *buf;
     int i, j, len;
 
-    val = JS_ToString(ctx, val1);
+    val = ctx->ToString(val1);
     if (JS_IsException(val))
         return -1;
     p = JS_VALUE_GET_STRING(val);
@@ -1535,12 +1536,12 @@ int JS_ToUTF32String(JSContext *ctx, uint32_t **pbuf, JSValueConst val1)
     /* UTF32 buffer length is len minus the number of correct surrogates pairs */
     buf = (uint32_t *)ctx->MallocArray(max_int(len, 1), sizeof(buf[0]));
     if (!buf) {
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
         goto fail;
     }
     for(i = j = 0; i < len;)
         buf[j++] = string_getc(p, &i);
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     *pbuf = buf;
     return j;
  fail:
@@ -1571,7 +1572,7 @@ static int js_string_normalize1(JSContext *ctx, uint32_t **pout_buf,
     int buf_len, out_len;
     uint32_t *buf, *out_buf;
 
-    buf_len = JS_ToUTF32String(ctx, &buf, val);
+    buf_len = ctx->ToUTF32String(&buf, val);
     if (buf_len < 0)
         return -1;
     out_len = unicode_normalize(&out_buf, buf, buf_len, n_type,
@@ -1600,7 +1601,7 @@ static JSValue js_string_normalize(JSContext *ctx, JSValueConst this_val,
     if (argc == 0 || JS_IsUndefined(argv[0])) {
         n_type = UNICODE_NFC;
     } else {
-        form = JS_ToCStringLen(ctx, &form_len, argv[0]);
+        form = ctx->ToCStringLen(&form_len, argv[0]);
         if (!form)
             goto fail1;
         p = form;
@@ -1618,17 +1619,17 @@ static JSValue js_string_normalize(JSContext *ctx, JSValueConst this_val,
                 goto bad_form;
         } else {
         bad_form:
-            JS_FreeCString(ctx, form);
+            ctx->FreeCString(form);
             ctx->ThrowRangeError("bad normalization form");
         fail1:
-            JS_FreeValue(ctx, val);
+            ctx->FreeValue(val);
             return JS_EXCEPTION;
         }
-        JS_FreeCString(ctx, form);
+        ctx->FreeCString(form);
     }
 
     out_len = js_string_normalize1(ctx, &out_buf, val, n_type);
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     if (out_len < 0)
         return JS_EXCEPTION;
     val = JS_NewUTF32String(ctx, out_buf, out_len);
@@ -1670,20 +1671,20 @@ static JSValue js_string_localeCompare(JSContext *ctx, JSValueConst this_val,
     a = JS_ToStringCheckObject(ctx, this_val);
     if (JS_IsException(a))
         return JS_EXCEPTION;
-    b = JS_ToString(ctx, argv[0]);
+    b = ctx->ToString(argv[0]);
     if (JS_IsException(b)) {
-        JS_FreeValue(ctx, a);
+        ctx->FreeValue(a);
         return JS_EXCEPTION;
     }
     a_len = js_string_normalize1(ctx, &a_buf, a, UNICODE_NFC);
-    JS_FreeValue(ctx, a);
+    ctx->FreeValue(a);
     if (a_len < 0) {
-        JS_FreeValue(ctx, b);
+        ctx->FreeValue(b);
         return JS_EXCEPTION;
     }
 
     b_len = js_string_normalize1(ctx, &b_buf, b, UNICODE_NFC);
-    JS_FreeValue(ctx, b);
+    ctx->FreeValue(b);
     if (b_len < 0) {
         ctx->Free(a_buf);
         return JS_EXCEPTION;
@@ -1691,7 +1692,7 @@ static JSValue js_string_localeCompare(JSContext *ctx, JSValueConst this_val,
     cmp = js_UTF32_compare(a_buf, a_len, b_buf, b_len);
     ctx->Free(a_buf);
     ctx->Free(b_buf);
-    return JS_NewInt32(ctx, cmp);
+    return ctx->NewInt32(cmp);
 }
 #else /* CONFIG_ALL_UNICODE */
 static JSValue js_string_localeCompare(JSContext *ctx, JSValueConst this_val,
@@ -1706,15 +1707,15 @@ static JSValue js_string_localeCompare(JSContext *ctx, JSValueConst this_val,
     a = JS_ToStringCheckObject(ctx, this_val);
     if (JS_IsException(a))
         return JS_EXCEPTION;
-    b = JS_ToString(ctx, argv[0]);
+    b = ctx->ToString(argv[0]);
     if (JS_IsException(b)) {
-        JS_FreeValue(ctx, a);
+        ctx->FreeValue(a);
         return JS_EXCEPTION;
     }
     cmp = js_string_compare(ctx, JS_VALUE_GET_STRING(a), JS_VALUE_GET_STRING(b));
-    JS_FreeValue(ctx, a);
-    JS_FreeValue(ctx, b);
-    return JS_NewInt32(ctx, cmp);
+    ctx->FreeValue(a);
+    ctx->FreeValue(b);
+    return ctx->NewInt32(cmp);
 }
 #endif /* !CONFIG_ALL_UNICODE */
 
@@ -1745,7 +1746,7 @@ static JSValue js_string_iterator_next(JSContext *ctx, JSValueConst this_val,
     p = JS_VALUE_GET_STRING(it->obj);
     idx = it->idx;
     if (idx >= p->len) {
-        JS_FreeValue(ctx, it->obj);
+        ctx->FreeValue(it->obj);
         it->obj = JS_UNDEFINED;
     done:
         *pdone = TRUE;
@@ -1809,7 +1810,7 @@ static JSValue js_string_CreateHTML(JSContext *ctx, JSValueConst this_val,
         string_buffer_puts8(b, "=\"");
         value = JS_ToStringCheckObject(ctx, argv[0]);
         if (JS_IsException(value)) {
-            JS_FreeValue(ctx, str);
+            ctx->FreeValue(str);
             string_buffer_free(b);
             return JS_EXCEPTION;
         }
@@ -1822,7 +1823,7 @@ static JSValue js_string_CreateHTML(JSContext *ctx, JSValueConst this_val,
                 string_buffer_putc16(b, c);
             }
         }
-        JS_FreeValue(ctx, value);
+        ctx->FreeValue(value);
         string_buffer_putc8(b, '\"');
     }
     // return r + ">" + str + "</" + tag + ">";

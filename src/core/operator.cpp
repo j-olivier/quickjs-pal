@@ -9,8 +9,9 @@
 
 /* return -1 if exception (proxy case) or TRUE/FALSE */
 // TODO: should take flags to make proxy resolution and exceptions optional
-int JS_IsArray(JSContext *ctx, JSValueConst val)
+int JSContext::IsArray(JSValueConst val)
 {
+    JSContext *ctx = this;
     if (js_resolve_proxy(ctx, &val, TRUE))
         return -1;
     if (val.tag() == JS_TAG_OBJECT) {
@@ -31,8 +32,9 @@ double js_pow(double a, double b)
     }
 }
 
-JSValue JS_NewBigInt64(JSContext *ctx, int64_t v)
+JSValue JSContext::NewBigInt64(int64_t v)
 {
+    JSContext *ctx = this;
     if (v >= JS_SHORT_BIG_INT_MIN && v <= JS_SHORT_BIG_INT_MAX) {
         return __JS_NewShortBigInt(ctx, v);
     } else {
@@ -44,8 +46,9 @@ JSValue JS_NewBigInt64(JSContext *ctx, int64_t v)
     }
 }
 
-JSValue JS_NewBigUint64(JSContext *ctx, uint64_t v)
+JSValue JSContext::NewBigUint64(uint64_t v)
 {
+    JSContext *ctx = this;
     if (v <= JS_SHORT_BIG_INT_MAX) {
         return __JS_NewShortBigInt(ctx, v);
     } else {
@@ -64,26 +67,26 @@ static JSValue JS_StringToBigInt(JSContext *ctx, JSValue val)
     size_t len;
     int flags;
 
-    str = JS_ToCStringLen(ctx, &len, val);
-    JS_FreeValue(ctx, val);
+    str = ctx->ToCStringLen(&len, val);
+    ctx->FreeValue(val);
     if (!str)
         return JS_EXCEPTION;
     p = str;
     p += skip_spaces(p);
     if ((p - str) == len) {
-        val = JS_NewBigInt64(ctx, 0);
+        val = ctx->NewBigInt64(0);
     } else {
         flags = ATOD_INT_ONLY | ATOD_ACCEPT_BIN_OCT | ATOD_TYPE_BIG_INT;
         val = js_atof(ctx, p, &p, 0, flags);
         p += skip_spaces(p);
         if (!JS_IsException(val)) {
             if ((p - str) != len) {
-                JS_FreeValue(ctx, val);
+                ctx->FreeValue(val);
                 val = JS_NAN;
             }
         }
     }
-    JS_FreeCString(ctx, str);
+    ctx->FreeCString(str);
     return val;
 }
 
@@ -127,7 +130,7 @@ JSValue JS_ToBigIntFree(JSContext *ctx, JSValue val)
         goto redo;
     default:
     fail:
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
         return ctx->ThrowTypeError("cannot convert to bigint");
     }
     return val;
@@ -135,7 +138,7 @@ JSValue JS_ToBigIntFree(JSContext *ctx, JSValue val)
 
 JSValue JS_ToBigInt(JSContext *ctx, JSValueConst val)
 {
-    return JS_ToBigIntFree(ctx, JS_DupValue(ctx, val));
+    return JS_ToBigIntFree(ctx, ctx->DupValue(val));
 }
 
 /* XXX: merge with JS_ToInt64Free with a specific flag ? */
@@ -161,15 +164,16 @@ static int JS_ToBigInt64Free(JSContext *ctx, int64_t *pres, JSValue val)
             res = (js_slimb_t)res;
         }
 #endif
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
     }
     *pres = res;
     return 0;
 }
 
-int JS_ToBigInt64(JSContext *ctx, int64_t *pres, JSValueConst val)
+int JSContext::ToBigInt64(int64_t *pres, JSValueConst val)
 {
-    return JS_ToBigInt64Free(ctx, pres, JS_DupValue(ctx, val));
+    JSContext *ctx = this;
+    return JS_ToBigInt64Free(ctx, pres, ctx->DupValue(val));
 }
 
 static int JS_ToBigInt128SatFree(JSContext *ctx, uint64_t *plow, uint64_t *phigh, JSValue val)
@@ -222,7 +226,7 @@ static int JS_ToBigInt128SatFree(JSContext *ctx, uint64_t *plow, uint64_t *phigh
 #endif
             ret = 0;
         }
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
     }
     *plow = r0;
     *phigh = r1;
@@ -230,10 +234,11 @@ static int JS_ToBigInt128SatFree(JSContext *ctx, uint64_t *plow, uint64_t *phigh
 }
 
 /* return an exception if the result does not fit in 128 bits */
-int JS_ToBigInt128(JSContext *ctx, uint64_t *plow, uint64_t *phigh, JSValueConst val)
+int JSContext::ToBigInt128(uint64_t *plow, uint64_t *phigh, JSValueConst val)
 {
+    JSContext *ctx = this;
     int ret;
-    ret = JS_ToBigInt128SatFree(ctx, plow, phigh, JS_DupValue(ctx, val));
+    ret = JS_ToBigInt128SatFree(ctx, plow, phigh, ctx->DupValue(val));
     if (ret == 1) {
         ctx->ThrowRangeError("BigInt does not fit in 128 bits");
         return -1;
@@ -244,16 +249,18 @@ int JS_ToBigInt128(JSContext *ctx, uint64_t *plow, uint64_t *phigh, JSValueConst
 /* Convert a bigint to a 128 bit signed integer with
    saturation. Return -1 if exception, 0 if OK, 1 if the value was
    clamped to 128 bits. */
-int JS_ToBigInt128Sat(JSContext *ctx, uint64_t *plow, uint64_t *phigh, JSValueConst val)
+int JSContext::ToBigInt128Sat(uint64_t *plow, uint64_t *phigh, JSValueConst val)
 {
-    return JS_ToBigInt128SatFree(ctx, plow, phigh, JS_DupValue(ctx, val));
+    JSContext *ctx = this;
+    return JS_ToBigInt128SatFree(ctx, plow, phigh, ctx->DupValue(val));
 }
 
-JSValue JS_NewBigInt128(JSContext *ctx, uint64_t low, uint64_t high)
+JSValue JSContext::NewBigInt128(uint64_t low, uint64_t high)
 {
+    JSContext *ctx = this;
     if (high == -(low >> 63)) {
         /* fits on 64 bits */
-        return JS_NewBigInt64(ctx, low);
+        return ctx->NewBigInt64(low);
     } else {
         JSBigInt *r;
         r = js_bigint_new(ctx, 128 / JS_LIMB_BITS);
@@ -316,7 +323,7 @@ static no_inline __exception int js_unary_arith_slow(JSContext *ctx,
                 ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_unary_arith_slow: unhandled op (int)");
                 goto exception;
             }
-            sp[-1] = JS_NewInt64(ctx, v64);
+            sp[-1] = ctx->NewInt64(v64);
         }
         break;
     case JS_TAG_SHORT_BIG_INT:
@@ -360,7 +367,7 @@ static no_inline __exception int js_unary_arith_slow(JSContext *ctx,
             switch(op) {
             case OP_plus:
                 ctx->ThrowTypeError("bigint argument with unary +");
-                JS_FreeValue(ctx, op1);
+                ctx->FreeValue(op1);
                 goto exception;
             case OP_inc:
             case OP_dec:
@@ -380,10 +387,10 @@ static no_inline __exception int js_unary_arith_slow(JSContext *ctx,
                 break;
             default:
                 ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_unary_arith_slow: unhandled op (bigint)");
-                JS_FreeValue(ctx, op1);
+                ctx->FreeValue(op1);
                 goto exception;
             }
-            JS_FreeValue(ctx, op1);
+            ctx->FreeValue(op1);
             if (!r)
                 goto exception;
             sp[-1] = JS_CompactBigInt(ctx, r);
@@ -432,7 +439,7 @@ static __exception int js_post_inc_slow(JSContext *ctx,
         return -1;
     }
     sp[-1] = op1;
-    sp[0] = JS_DupValue(ctx, op1);
+    sp[0] = ctx->DupValue(op1);
     return js_unary_arith_slow(ctx, sp + 1, (OPCodeEnum)(op - OP_post_dec + OP_dec));
 }
 
@@ -449,7 +456,7 @@ static no_inline int js_not_slow(JSContext *ctx, JSValue *sp)
     } else if (op1.tag() == JS_TAG_BIG_INT) {
         JSBigInt *r;
         r = js_bigint_not(ctx, (const JSBigInt *)op1.as_ptr());
-        JS_FreeValue(ctx, op1);
+        ctx->FreeValue(op1);
         if (!r)
             goto exception;
         sp[-1] = JS_CompactBigInt(ctx, r);
@@ -457,7 +464,7 @@ static no_inline int js_not_slow(JSContext *ctx, JSValue *sp)
         int32_t v1;
         if (unlikely(JS_ToInt32Free(ctx, &v1, op1)))
             goto exception;
-        sp[-1] = JS_NewInt32(ctx, ~v1);
+        sp[-1] = ctx->NewInt32(~v1);
     }
     return 0;
  exception:
@@ -529,12 +536,12 @@ static no_inline __exception int js_binary_arith_slow(JSContext *ctx, JSValue *s
     }
     op1 = JS_ToNumericFree(ctx, op1);
     if (JS_IsException(op1)) {
-        JS_FreeValue(ctx, op2);
+        ctx->FreeValue(op2);
         goto exception;
     }
     op2 = JS_ToNumericFree(ctx, op2);
     if (JS_IsException(op2)) {
-        JS_FreeValue(ctx, op1);
+        ctx->FreeValue(op1);
         goto exception;
     }
     tag1 = op1.norm_tag();
@@ -557,24 +564,24 @@ static no_inline __exception int js_binary_arith_slow(JSContext *ctx, JSValue *s
             }
             break;
         case OP_div:
-            sp[-2] = JS_NewFloat64(ctx, (double)v1 / (double)v2);
+            sp[-2] = ctx->NewFloat64((double)v1 / (double)v2);
             return 0;
         case OP_mod:
             if (v1 < 0 || v2 <= 0) {
-                sp[-2] = JS_NewFloat64(ctx, fmod(v1, v2));
+                sp[-2] = ctx->NewFloat64(fmod(v1, v2));
                 return 0;
             } else {
                 v = (int64_t)v1 % (int64_t)v2;
             }
             break;
         case OP_pow:
-            sp[-2] = JS_NewFloat64(ctx, js_pow(v1, v2));
+            sp[-2] = ctx->NewFloat64(js_pow(v1, v2));
             return 0;
         default:
             ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_binary_arith_slow: unhandled op (int)");
             goto exception;
         }
-        sp[-2] = JS_NewInt64(ctx, v);
+        sp[-2] = ctx->NewInt64(v);
     } else if ((tag1 == JS_TAG_SHORT_BIG_INT || tag1 == JS_TAG_BIG_INT) &&
                (tag2 == JS_TAG_SHORT_BIG_INT || tag2 == JS_TAG_BIG_INT)) {
         JSBigInt *p1, *p2, *r;
@@ -613,8 +620,8 @@ static no_inline __exception int js_binary_arith_slow(JSContext *ctx, JSValue *s
             r = NULL;
             break;
         }
-        JS_FreeValue(ctx, op1);
-        JS_FreeValue(ctx, op2);
+        ctx->FreeValue(op1);
+        ctx->FreeValue(op2);
         if (!r)
             goto exception;
         sp[-2] = JS_CompactBigInt(ctx, r);
@@ -622,7 +629,7 @@ static no_inline __exception int js_binary_arith_slow(JSContext *ctx, JSValue *s
         double dr;
         /* float64 result */
         if (JS_ToFloat64Free(ctx, &d1, op1)) {
-            JS_FreeValue(ctx, op2);
+            ctx->FreeValue(op2);
             goto exception;
         }
         if (JS_ToFloat64Free(ctx, &d2, op2))
@@ -701,13 +708,13 @@ static no_inline __exception int js_add_slow(JSContext *ctx, JSValue *sp)
     if (tag1 == JS_TAG_OBJECT || tag2 == JS_TAG_OBJECT) {
         op1 = JS_ToPrimitiveFree(ctx, op1, JS_HINT_NONE);
         if (JS_IsException(op1)) {
-            JS_FreeValue(ctx, op2);
+            ctx->FreeValue(op2);
             goto exception;
         }
 
         op2 = JS_ToPrimitiveFree(ctx, op2, JS_HINT_NONE);
         if (JS_IsException(op2)) {
-            JS_FreeValue(ctx, op1);
+            ctx->FreeValue(op1);
             goto exception;
         }
         tag1 = op1.norm_tag();
@@ -723,12 +730,12 @@ static no_inline __exception int js_add_slow(JSContext *ctx, JSValue *sp)
 
     op1 = JS_ToNumericFree(ctx, op1);
     if (JS_IsException(op1)) {
-        JS_FreeValue(ctx, op2);
+        ctx->FreeValue(op2);
         goto exception;
     }
     op2 = JS_ToNumericFree(ctx, op2);
     if (JS_IsException(op2)) {
-        JS_FreeValue(ctx, op1);
+        ctx->FreeValue(op1);
         goto exception;
     }
     tag1 = op1.norm_tag();
@@ -740,7 +747,7 @@ static no_inline __exception int js_add_slow(JSContext *ctx, JSValue *sp)
         v1 = op1.as_int();
         v2 = op2.as_int();
         v = (int64_t)v1 + (int64_t)v2;
-        sp[-2] = JS_NewInt64(ctx, v);
+        sp[-2] = ctx->NewInt64(v);
     } else if ((tag1 == JS_TAG_BIG_INT || tag1 == JS_TAG_SHORT_BIG_INT) &&
                (tag2 == JS_TAG_BIG_INT || tag2 == JS_TAG_SHORT_BIG_INT)) {
         JSBigInt *p1, *p2, *r;
@@ -755,8 +762,8 @@ static no_inline __exception int js_add_slow(JSContext *ctx, JSValue *sp)
         else
             p2 = (JSBigInt *)op2.as_ptr();
         r = js_bigint_add(ctx, p1, p2, 0);
-        JS_FreeValue(ctx, op1);
-        JS_FreeValue(ctx, op2);
+        ctx->FreeValue(op1);
+        ctx->FreeValue(op2);
         if (!r)
             goto exception;
         sp[-2] = JS_CompactBigInt(ctx, r);
@@ -764,7 +771,7 @@ static no_inline __exception int js_add_slow(JSContext *ctx, JSValue *sp)
         double d1, d2;
         /* float64 result */
         if (JS_ToFloat64Free(ctx, &d1, op1)) {
-            JS_FreeValue(ctx, op2);
+            ctx->FreeValue(op2);
             goto exception;
         }
         if (JS_ToFloat64Free(ctx, &d2, op2))
@@ -850,12 +857,12 @@ static no_inline __exception int js_binary_logic_slow(JSContext *ctx,
     }
     op1 = JS_ToNumericFree(ctx, op1);
     if (JS_IsException(op1)) {
-        JS_FreeValue(ctx, op2);
+        ctx->FreeValue(op2);
         goto exception;
     }
     op2 = JS_ToNumericFree(ctx, op2);
     if (JS_IsException(op2)) {
-        JS_FreeValue(ctx, op1);
+        ctx->FreeValue(op1);
         goto exception;
     }
 
@@ -902,14 +909,14 @@ static no_inline __exception int js_binary_logic_slow(JSContext *ctx,
             r = NULL;
             break;
         }
-        JS_FreeValue(ctx, op1);
-        JS_FreeValue(ctx, op2);
+        ctx->FreeValue(op1);
+        ctx->FreeValue(op2);
         if (!r)
             goto exception;
         sp[-2] = JS_CompactBigInt(ctx, r);
     } else {
         if (unlikely(JS_ToInt32Free(ctx, (int32_t *)&v1, op1))) {
-            JS_FreeValue(ctx, op2);
+            ctx->FreeValue(op2);
             goto exception;
         }
         if (unlikely(JS_ToInt32Free(ctx, (int32_t *)&v2, op2)))
@@ -934,7 +941,7 @@ static no_inline __exception int js_binary_logic_slow(JSContext *ctx,
             ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_binary_logic_slow: unhandled op (int32)");
             goto exception;
         }
-        sp[-2] = JS_NewInt32(ctx, r);
+        sp[-2] = ctx->NewInt32(r);
     }
     return 0;
  exception:
@@ -1006,8 +1013,8 @@ static int js_compare_bigint(JSContext *ctx, OPCodeEnum op,
             val = js_bigint_float64_cmp(ctx, p1, op2.as_float64());
             if (val == 2) {
             unordered:
-                JS_FreeValue(ctx, op1);
-                JS_FreeValue(ctx, op2);
+                ctx->FreeValue(op1);
+                ctx->FreeValue(op2);
                 return FALSE;
             }
         } else {
@@ -1017,8 +1024,8 @@ static int js_compare_bigint(JSContext *ctx, OPCodeEnum op,
                 goto unordered;
             val = js_bigint_cmp(ctx, p1, p2);
         }
-        JS_FreeValue(ctx, op1);
-        JS_FreeValue(ctx, op2);
+        ctx->FreeValue(op1);
+        ctx->FreeValue(op2);
     }
 
     switch(op) {
@@ -1057,12 +1064,12 @@ static no_inline int js_relational_slow(JSContext *ctx, JSValue *sp,
     tag2 = op2.norm_tag();
     op1 = JS_ToPrimitiveFree(ctx, op1, JS_HINT_NUMBER);
     if (JS_IsException(op1)) {
-        JS_FreeValue(ctx, op2);
+        ctx->FreeValue(op2);
         goto exception;
     }
     op2 = JS_ToPrimitiveFree(ctx, op2, JS_HINT_NUMBER);
     if (JS_IsException(op2)) {
-        JS_FreeValue(ctx, op1);
+        ctx->FreeValue(op1);
         goto exception;
     }
     tag1 = op1.norm_tag();
@@ -1090,8 +1097,8 @@ static no_inline int js_relational_slow(JSContext *ctx, JSValue *sp,
             res = (res >= 0);
             break;
         }
-        JS_FreeValue(ctx, op1);
-        JS_FreeValue(ctx, op2);
+        ctx->FreeValue(op1);
+        ctx->FreeValue(op2);
     } else if ((tag1 <= JS_TAG_NULL || tag1 == JS_TAG_FLOAT64) &&
                (tag2 <= JS_TAG_NULL || tag2 == JS_TAG_FLOAT64)) {
         /* fast path for float64/int */
@@ -1112,8 +1119,8 @@ static no_inline int js_relational_slow(JSContext *ctx, JSValue *sp,
                 if (op2.tag() != JS_TAG_BIG_INT &&
                     op2.tag() != JS_TAG_SHORT_BIG_INT) {
                 invalid_bigint_string:
-                    JS_FreeValue(ctx, op1);
-                    JS_FreeValue(ctx, op2);
+                    ctx->FreeValue(op1);
+                    ctx->FreeValue(op2);
                     res = FALSE;
                     goto done;
                 }
@@ -1121,12 +1128,12 @@ static no_inline int js_relational_slow(JSContext *ctx, JSValue *sp,
         } else {
             op1 = JS_ToNumericFree(ctx, op1);
             if (JS_IsException(op1)) {
-                JS_FreeValue(ctx, op2);
+                ctx->FreeValue(op2);
                 goto exception;
             }
             op2 = JS_ToNumericFree(ctx, op2);
             if (JS_IsException(op2)) {
-                JS_FreeValue(ctx, op1);
+                ctx->FreeValue(op1);
                 goto exception;
             }
         }
@@ -1172,7 +1179,7 @@ static no_inline int js_relational_slow(JSContext *ctx, JSValue *sp,
         }
     }
  done:
-    sp[-2] = JS_NewBool(ctx, res);
+    sp[-2] = ctx->NewBool(res);
     return 0;
  exception:
     sp[-2] = JS_UNDEFINED;
@@ -1225,16 +1232,16 @@ static no_inline __exception int js_eq_slow(JSContext *ctx, JSValue *sp,
         }
     } else if (tag1 == tag2) {
         res = js_strict_eq2(ctx, op1, op2, JSStrictEqModeEnum::JS_EQ_STRICT);
-        JS_FreeValue(ctx, op1);
-        JS_FreeValue(ctx, op2);
+        ctx->FreeValue(op1);
+        ctx->FreeValue(op2);
     } else if ((tag1 == JS_TAG_NULL && tag2 == JS_TAG_UNDEFINED) ||
                (tag2 == JS_TAG_NULL && tag1 == JS_TAG_UNDEFINED)) {
         res = TRUE;
     } else if (tag_is_string(tag1) && tag_is_string(tag2)) {
         /* needed when comparing strings and ropes */
         res = js_strict_eq2(ctx, op1, op2, JSStrictEqModeEnum::JS_EQ_STRICT);
-        JS_FreeValue(ctx, op1);
-        JS_FreeValue(ctx, op2);
+        ctx->FreeValue(op1);
+        ctx->FreeValue(op2);
     } else if ((tag_is_string(tag1) && tag_is_number(tag2)) ||
                (tag_is_string(tag2) && tag_is_number(tag1))) {
 
@@ -1251,8 +1258,8 @@ static no_inline __exception int js_eq_slow(JSContext *ctx, JSValue *sp,
                 if (op2.tag() != JS_TAG_BIG_INT &&
                     op2.tag() != JS_TAG_SHORT_BIG_INT ) {
                 invalid_bigint_string:
-                    JS_FreeValue(ctx, op1);
-                    JS_FreeValue(ctx, op2);
+                    ctx->FreeValue(op1);
+                    ctx->FreeValue(op2);
                     res = FALSE;
                     goto done;
                 }
@@ -1260,23 +1267,23 @@ static no_inline __exception int js_eq_slow(JSContext *ctx, JSValue *sp,
         } else {
             op1 = JS_ToNumericFree(ctx, op1);
             if (JS_IsException(op1)) {
-                JS_FreeValue(ctx, op2);
+                ctx->FreeValue(op2);
                 goto exception;
             }
             op2 = JS_ToNumericFree(ctx, op2);
             if (JS_IsException(op2)) {
-                JS_FreeValue(ctx, op1);
+                ctx->FreeValue(op1);
                 goto exception;
             }
         }
         res = js_strict_eq2(ctx, op1, op2, JSStrictEqModeEnum::JS_EQ_STRICT);
-        JS_FreeValue(ctx, op1);
-        JS_FreeValue(ctx, op2);
+        ctx->FreeValue(op1);
+        ctx->FreeValue(op2);
     } else if (tag1 == JS_TAG_BOOL) {
-        op1 = JS_NewInt32(ctx, op1.as_int());
+        op1 = ctx->NewInt32(op1.as_int());
         goto redo;
     } else if (tag2 == JS_TAG_BOOL) {
-        op2 = JS_NewInt32(ctx, op2.as_int());
+        op2 = ctx->NewInt32(op2.as_int());
         goto redo;
     } else if ((tag1 == JS_TAG_OBJECT &&
                 (tag_is_number(tag2) || tag_is_string(tag2) || tag2 == JS_TAG_SYMBOL)) ||
@@ -1284,12 +1291,12 @@ static no_inline __exception int js_eq_slow(JSContext *ctx, JSValue *sp,
                 (tag_is_number(tag1) || tag_is_string(tag1) || tag1 == JS_TAG_SYMBOL))) {
         op1 = JS_ToPrimitiveFree(ctx, op1, JS_HINT_NONE);
         if (JS_IsException(op1)) {
-            JS_FreeValue(ctx, op2);
+            ctx->FreeValue(op2);
             goto exception;
         }
         op2 = JS_ToPrimitiveFree(ctx, op2, JS_HINT_NONE);
         if (JS_IsException(op2)) {
-            JS_FreeValue(ctx, op1);
+            ctx->FreeValue(op1);
             goto exception;
         }
         goto redo;
@@ -1303,11 +1310,11 @@ static no_inline __exception int js_eq_slow(JSContext *ctx, JSValue *sp,
         } else {
             res = FALSE;
         }
-        JS_FreeValue(ctx, op1);
-        JS_FreeValue(ctx, op2);
+        ctx->FreeValue(op1);
+        ctx->FreeValue(op2);
     }
  done:
-    sp[-2] = JS_NewBool(ctx, res ^ is_neq);
+    sp[-2] = ctx->NewBool(res ^ is_neq);
     return 0;
  exception:
     sp[-2] = JS_UNDEFINED;
@@ -1324,12 +1331,12 @@ static no_inline int js_shr_slow(JSContext *ctx, JSValue *sp)
     op2 = sp[-1];
     op1 = JS_ToNumericFree(ctx, op1);
     if (JS_IsException(op1)) {
-        JS_FreeValue(ctx, op2);
+        ctx->FreeValue(op2);
         goto exception;
     }
     op2 = JS_ToNumericFree(ctx, op2);
     if (JS_IsException(op2)) {
-        JS_FreeValue(ctx, op1);
+        ctx->FreeValue(op1);
         goto exception;
     }
     if (op1.tag() == JS_TAG_BIG_INT ||
@@ -1337,15 +1344,15 @@ static no_inline int js_shr_slow(JSContext *ctx, JSValue *sp)
         op2.tag() == JS_TAG_BIG_INT ||
         op2.tag() == JS_TAG_SHORT_BIG_INT) {
         ctx->ThrowTypeError("bigint operands are forbidden for >>>");
-        JS_FreeValue(ctx, op1);
-        JS_FreeValue(ctx, op2);
+        ctx->FreeValue(op1);
+        ctx->FreeValue(op2);
         goto exception;
     }
     /* cannot give an exception */
     JS_ToUint32Free(ctx, &v1, op1);
     JS_ToUint32Free(ctx, &v2, op2);
     r = v1 >> (v2 & 0x1f);
-    sp[-2] = JS_NewUint32(ctx, r);
+    sp[-2] = ctx->NewUint32(r);
     return 0;
  exception:
     sp[-2] = JS_UNDEFINED;
@@ -1479,8 +1486,9 @@ static BOOL js_strict_eq(JSContext *ctx, JSValueConst op1, JSValueConst op2)
     return js_strict_eq2(ctx, op1, op2, JSStrictEqModeEnum::JS_EQ_STRICT);
 }
 
-BOOL JS_StrictEq(JSContext *ctx, JSValueConst op1, JSValueConst op2)
+BOOL JSContext::StrictEq(JSValueConst op1, JSValueConst op2)
 {
+    JSContext *ctx = this;
     return js_strict_eq(ctx, op1, op2);
 }
 
@@ -1489,8 +1497,9 @@ BOOL js_same_value(JSContext *ctx, JSValueConst op1, JSValueConst op2)
     return js_strict_eq2(ctx, op1, op2, JSStrictEqModeEnum::JS_EQ_SAME_VALUE);
 }
 
-BOOL JS_SameValue(JSContext *ctx, JSValueConst op1, JSValueConst op2)
+BOOL JSContext::SameValue(JSValueConst op1, JSValueConst op2)
 {
+    JSContext *ctx = this;
     return js_same_value(ctx, op1, op2);
 }
 
@@ -1499,8 +1508,9 @@ BOOL js_same_value_zero(JSContext *ctx, JSValueConst op1, JSValueConst op2)
     return js_strict_eq2(ctx, op1, op2, JSStrictEqModeEnum::JS_EQ_SAME_VALUE_ZERO);
 }
 
-BOOL JS_SameValueZero(JSContext *ctx, JSValueConst op1, JSValueConst op2)
+BOOL JSContext::SameValueZero(JSValueConst op1, JSValueConst op2)
 {
+    JSContext *ctx = this;
     return js_same_value_zero(ctx, op1, op2);
 }
 
@@ -1520,13 +1530,13 @@ static __exception int js_operator_in(JSContext *ctx, JSValue *sp)
     atom = JS_ValueToAtom(ctx, op1);
     if (unlikely(atom == JS_ATOM_NULL))
         return -1;
-    ret = JS_HasProperty(ctx, op2, atom);
+    ret = ctx->HasProperty(op2, atom);
     JS_FreeAtom(ctx, atom);
     if (ret < 0)
         return -1;
-    JS_FreeValue(ctx, op1);
-    JS_FreeValue(ctx, op2);
-    sp[-2] = JS_NewBool(ctx, ret);
+    ctx->FreeValue(op1);
+    ctx->FreeValue(op2);
+    sp[-2] = ctx->NewBool(ret);
     return 0;
 }
 
@@ -1561,9 +1571,9 @@ static __exception int js_operator_private_in(JSContext *ctx, JSValue *sp)
         JS_FreeAtom(ctx, atom);
         ret = (prs != NULL);
     }
-    JS_FreeValue(ctx, op1);
-    JS_FreeValue(ctx, op2);
-    sp[-2] = JS_NewBool(ctx, ret);
+    ctx->FreeValue(op1);
+    ctx->FreeValue(op2);
+    sp[-2] = ctx->NewBool(ret);
     return 0;
 }
 
@@ -1573,15 +1583,15 @@ static __exception int js_has_unscopable(JSContext *ctx, JSValueConst obj,
     JSValue arr, val;
     int ret;
 
-    arr = JS_GetProperty(ctx, obj, JS_ATOM_Symbol_unscopables);
+    arr = ctx->GetProperty(obj, JS_ATOM_Symbol_unscopables);
     if (JS_IsException(arr))
         return -1;
     ret = 0;
     if (JS_IsObject(arr)) {
-        val = JS_GetProperty(ctx, arr, atom);
+        val = ctx->GetProperty(arr, atom);
         ret = JS_ToBoolFree(ctx, val);
     }
-    JS_FreeValue(ctx, arr);
+    ctx->FreeValue(arr);
     return ret;
 }
 
@@ -1592,12 +1602,12 @@ static __exception int js_operator_instanceof(JSContext *ctx, JSValue *sp)
 
     op1 = sp[-2];
     op2 = sp[-1];
-    ret = JS_IsInstanceOf(ctx, op1, op2);
+    ret = ctx->IsInstanceOf(op1, op2);
     if (ret < 0)
         return ret;
-    JS_FreeValue(ctx, op1);
-    JS_FreeValue(ctx, op2);
-    sp[-2] = JS_NewBool(ctx, ret);
+    ctx->FreeValue(op1);
+    ctx->FreeValue(op2);
+    sp[-2] = ctx->NewBool(ret);
     return 0;
 }
 
@@ -1663,12 +1673,12 @@ static __exception int js_operator_delete(JSContext *ctx, JSValue *sp)
     atom = JS_ValueToAtom(ctx, op2);
     if (unlikely(atom == JS_ATOM_NULL))
         return -1;
-    ret = JS_DeleteProperty(ctx, op1, atom, JS_PROP_THROW_STRICT);
+    ret = ctx->DeleteProperty(op1, atom, JS_PROP_THROW_STRICT);
     JS_FreeAtom(ctx, atom);
     if (unlikely(ret < 0))
         return -1;
-    JS_FreeValue(ctx, op1);
-    JS_FreeValue(ctx, op2);
-    sp[-2] = JS_NewBool(ctx, ret);
+    ctx->FreeValue(op1);
+    ctx->FreeValue(op2);
+    sp[-2] = ctx->NewBool(ret);
     return 0;
 }

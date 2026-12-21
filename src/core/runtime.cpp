@@ -592,17 +592,17 @@ void JS_SetLocaleCallbacks(JSContext *ctx, const JSLocaleCallbacks *callbacks)
 void JS_SetContextValue(JSContext *ctx, int idx, JSValue val)
 {
     if (idx >= 0 && idx < JS_CONTEXT_VALUE_COUNT) {
-        JS_FreeValue(ctx, ctx->user_values[idx]);
+        ctx->FreeValue(ctx->user_values[idx]);
         ctx->user_values[idx] = val;
     } else {
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
     }
 }
 
 JSValue JS_GetContextValue(JSContext *ctx, int idx)
 {
     if (idx >= 0 && idx < JS_CONTEXT_VALUE_COUNT)
-        return JS_DupValue(ctx, ctx->user_values[idx]);
+        return ctx->DupValue(ctx->user_values[idx]);
     return JS_UNDEFINED;
 }
 
@@ -644,7 +644,7 @@ int JS_EnqueueJob2(JSContext *ctx, JSJobFunc *job_func,
     e->job_func = job_func;
     e->argc = argc;
     for(i = 0; i < argc; i++) {
-        e->argv[i] = JS_DupValue(ctx, argv[i]);
+        e->argv[i] = ctx->DupValue(argv[i]);
     }
     list_add_tail(&e->link, &rt->job_list);
     return 0;
@@ -686,12 +686,12 @@ int JS_ExecutePendingJob(JSRuntime *rt, JSContext **pctx)
     ctx = e->realm;
     res = e->job_func(ctx, e->argc, (JSValueConst *)e->argv);
     for(i = 0; i < e->argc; i++)
-        JS_FreeValue(ctx, e->argv[i]);
+        ctx->FreeValue(e->argv[i]);
     if (JS_IsException(res))
         ret = -1;
     else
         ret = 1;
-    JS_FreeValue(ctx, res);
+    ctx->FreeValue(res);
     ctx->Free(e);
     if (pctx) {
         if (js_rc(ctx)->ref_count > 1)
@@ -1038,7 +1038,7 @@ JSValue JS_GetClassProto(JSContext *ctx, JSClassID class_id)
 {
     JSRuntime *rt = ctx->rt;
     assert(class_id < rt->class_count);
-    return JS_DupValue(ctx, ctx->class_proto[class_id]);
+    return ctx->DupValue(ctx->class_proto[class_id]);
 }
 
 enum class JSFreeModuleEnum {
@@ -1060,7 +1060,7 @@ static void js_free_modules(JSContext *ctx, JSFreeModuleEnum flag)
             list_del(&m->link);
             m->link.prev = NULL;
             m->link.next = NULL;
-            JS_FreeValue(ctx, JS_MKPTR(JS_TAG_MODULE, m));
+            ctx->FreeValue(JS_MKPTR(JS_TAG_MODULE, m));
         }
     }
 }
@@ -1161,30 +1161,30 @@ void JS_FreeContext(JSContext *ctx)
 
     js_free_modules(ctx, JSFreeModuleEnum::JS_FREE_MODULE_ALL);
 
-    JS_FreeValue(ctx, ctx->global_obj);
-    JS_FreeValue(ctx, ctx->global_var_obj);
+    ctx->FreeValue(ctx->global_obj);
+    ctx->FreeValue(ctx->global_var_obj);
 
-    JS_FreeValue(ctx, ctx->throw_type_error);
-    JS_FreeValue(ctx, ctx->eval_obj);
+    ctx->FreeValue(ctx->throw_type_error);
+    ctx->FreeValue(ctx->eval_obj);
 
-    JS_FreeValue(ctx, ctx->array_proto_values);
+    ctx->FreeValue(ctx->array_proto_values);
     for(i = 0; i < JS_CONTEXT_VALUE_COUNT; i++) {
-        JS_FreeValue(ctx, ctx->user_values[i]);
+        ctx->FreeValue(ctx->user_values[i]);
     }
     for(i = 0; i < JS_NATIVE_ERROR_COUNT; i++) {
-        JS_FreeValue(ctx, ctx->native_error_proto[i]);
+        ctx->FreeValue(ctx->native_error_proto[i]);
     }
     for(i = 0; i < rt->class_count; i++) {
-        JS_FreeValue(ctx, ctx->class_proto[i]);
+        ctx->FreeValue(ctx->class_proto[i]);
     }
     rt->Free(ctx->class_proto);
-    JS_FreeValue(ctx, ctx->iterator_ctor);
-    JS_FreeValue(ctx, ctx->async_iterator_proto);
-    JS_FreeValue(ctx, ctx->promise_ctor);
-    JS_FreeValue(ctx, ctx->array_ctor);
-    JS_FreeValue(ctx, ctx->regexp_ctor);
-    JS_FreeValue(ctx, ctx->function_ctor);
-    JS_FreeValue(ctx, ctx->function_proto);
+    ctx->FreeValue(ctx->iterator_ctor);
+    ctx->FreeValue(ctx->async_iterator_proto);
+    ctx->FreeValue(ctx->promise_ctor);
+    ctx->FreeValue(ctx->array_ctor);
+    ctx->FreeValue(ctx->regexp_ctor);
+    ctx->FreeValue(ctx->function_ctor);
+    ctx->FreeValue(ctx->function_proto);
 
     js_free_shape_null(ctx->rt, ctx->array_shape);
     js_free_shape_null(ctx->rt, ctx->arguments_shape);

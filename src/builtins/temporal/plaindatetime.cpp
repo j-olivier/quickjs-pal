@@ -208,7 +208,7 @@ static int pdt_to_integer_with_truncation(JSContext *ctx, JSValueConst val, int 
         *pres = 0;
         return 0;
     }
-    if (JS_ToFloat64(ctx, &d, val))
+    if (ctx->ToFloat64(&d, val))
         return -1;
     if (!isfinite(d)) {
         ctx->ThrowRangeError("value must be an integer");
@@ -293,15 +293,15 @@ static JSValue js_plaindatetime_get_field(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     pdt_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
     switch (magic) {
-    case PLAINDATETIME_YEAR: return JS_NewInt32(ctx, cal_y);
-    case PLAINDATETIME_MONTH: return JS_NewInt32(ctx, cal_m);
-    case PLAINDATETIME_DAY: return JS_NewInt32(ctx, cal_d);
-    case PLAINDATETIME_HOUR: return JS_NewInt32(ctx, s->hour);
-    case PLAINDATETIME_MINUTE: return JS_NewInt32(ctx, s->minute);
-    case PLAINDATETIME_SECOND: return JS_NewInt32(ctx, s->second);
-    case PLAINDATETIME_MILLISECOND: return JS_NewInt32(ctx, s->millisecond);
-    case PLAINDATETIME_MICROSECOND: return JS_NewInt32(ctx, s->microsecond);
-    case PLAINDATETIME_NANOSECOND: return JS_NewInt32(ctx, s->nanosecond);
+    case PLAINDATETIME_YEAR: return ctx->NewInt32(cal_y);
+    case PLAINDATETIME_MONTH: return ctx->NewInt32(cal_m);
+    case PLAINDATETIME_DAY: return ctx->NewInt32(cal_d);
+    case PLAINDATETIME_HOUR: return ctx->NewInt32(s->hour);
+    case PLAINDATETIME_MINUTE: return ctx->NewInt32(s->minute);
+    case PLAINDATETIME_SECOND: return ctx->NewInt32(s->second);
+    case PLAINDATETIME_MILLISECOND: return ctx->NewInt32(s->millisecond);
+    case PLAINDATETIME_MICROSECOND: return ctx->NewInt32(s->microsecond);
+    case PLAINDATETIME_NANOSECOND: return ctx->NewInt32(s->nanosecond);
     default: return JS_UNDEFINED;
     }
 }
@@ -321,7 +321,7 @@ static JSValue js_plaindatetime_get_calendarId(JSContext *ctx, JSValueConst this
     JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     if (!s)
         return JS_EXCEPTION;
-    return JS_NewString(ctx, ti_calendar_enum_to_string(s->calendar));
+    return ctx->NewString(ti_calendar_enum_to_string(s->calendar));
 }
 
 static int pdt_day_of_week(int year, int month, int day)
@@ -365,7 +365,7 @@ static JSValue js_plaindatetime_get_era(JSContext *ctx, JSValueConst this_val)
     pdt_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
     ti_calendar_era_and_era_year(s->calendar, s->year, s->month, s->day, cal_y, &era, &dummy_era_year);
     if (era != TI_ERA_UNKNOWN)
-        return JS_NewString(ctx, ti_era_to_string(era));
+        return ctx->NewString(ti_era_to_string(era));
     return JS_UNDEFINED;
 }
 
@@ -382,7 +382,7 @@ static JSValue js_plaindatetime_get_eraYear(JSContext *ctx, JSValueConst this_va
     pdt_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
     ti_calendar_era_and_era_year(s->calendar, s->year, s->month, s->day, cal_y, &era, &era_year);
     if (era != TI_ERA_UNKNOWN)
-        return JS_NewInt32(ctx, era_year);
+        return ctx->NewInt32(era_year);
     return JS_UNDEFINED;
 }
 
@@ -393,7 +393,7 @@ static JSValue js_plaindatetime_get_inLeapYear(JSContext *ctx, JSValueConst this
     if (!s)
         return JS_EXCEPTION;
     pdt_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    return JS_NewBool(ctx, ti_calendar_is_leap_year(s->calendar, cal_y));
+    return ctx->NewBool(ti_calendar_is_leap_year(s->calendar, cal_y));
 }
 
 static JSValue js_plaindatetime_get_daysInMonth(JSContext *ctx, JSValueConst this_val)
@@ -403,7 +403,7 @@ static JSValue js_plaindatetime_get_daysInMonth(JSContext *ctx, JSValueConst thi
     if (!s)
         return JS_EXCEPTION;
     pdt_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    return JS_NewInt32(ctx, ti_calendar_days_in_month(s->calendar, cal_y, cal_m));
+    return ctx->NewInt32(ti_calendar_days_in_month(s->calendar, cal_y, cal_m));
 }
 
 static JSValue js_plaindatetime_get_daysInYear(JSContext *ctx, JSValueConst this_val)
@@ -413,7 +413,7 @@ static JSValue js_plaindatetime_get_daysInYear(JSContext *ctx, JSValueConst this
     if (!s)
         return JS_EXCEPTION;
     pdt_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    return JS_NewInt32(ctx, ti_calendar_days_in_year(s->calendar, cal_y));
+    return ctx->NewInt32(ti_calendar_days_in_year(s->calendar, cal_y));
 }
 
 static JSValue js_plaindatetime_get_daysInWeek(JSContext *ctx, JSValueConst this_val)
@@ -421,7 +421,7 @@ static JSValue js_plaindatetime_get_daysInWeek(JSContext *ctx, JSValueConst this
     JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     if (!s)
         return JS_EXCEPTION;
-    return JS_NewInt32(ctx, 7);
+    return ctx->NewInt32(7);
 }
 
 static JSValue js_plaindatetime_get_monthsInYear(JSContext *ctx, JSValueConst this_val)
@@ -431,7 +431,7 @@ static JSValue js_plaindatetime_get_monthsInYear(JSContext *ctx, JSValueConst th
     if (!s)
         return JS_EXCEPTION;
     pdt_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    return JS_NewInt32(ctx, ti_calendar_months_in_year(s->calendar, cal_y));
+    return ctx->NewInt32(ti_calendar_months_in_year(s->calendar, cal_y));
 }
 
 static JSValue js_plaindatetime_get_dayOfYear(JSContext *ctx, JSValueConst this_val)
@@ -441,7 +441,7 @@ static JSValue js_plaindatetime_get_dayOfYear(JSContext *ctx, JSValueConst this_
     if (!s)
         return JS_EXCEPTION;
     pdt_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    return JS_NewInt32(ctx, ti_calendar_day_of_year(s->calendar, cal_y, cal_m, cal_d));
+    return ctx->NewInt32(ti_calendar_day_of_year(s->calendar, cal_y, cal_m, cal_d));
 }
 
 static JSValue js_plaindatetime_get_dayOfWeek(JSContext *ctx, JSValueConst this_val)
@@ -449,7 +449,7 @@ static JSValue js_plaindatetime_get_dayOfWeek(JSContext *ctx, JSValueConst this_
     JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque2(ctx, this_val, js_plaindatetime_class_id);
     if (!s)
         return JS_EXCEPTION;
-    return JS_NewInt32(ctx, pdt_day_of_week(s->year, s->month, s->day));
+    return ctx->NewInt32(pdt_day_of_week(s->year, s->month, s->day));
 }
 
 static JSValue js_plaindatetime_get_weekOfYear(JSContext *ctx, JSValueConst this_val)
@@ -461,7 +461,7 @@ static JSValue js_plaindatetime_get_weekOfYear(JSContext *ctx, JSValueConst this
     if (s->calendar != CAL_ISO8601)
         return JS_UNDEFINED;
     pdt_iso_week(s->year, s->month, s->day, &weekYear, &weekNumber);
-    return JS_NewInt32(ctx, weekNumber);
+    return ctx->NewInt32(weekNumber);
 }
 
 static JSValue js_plaindatetime_get_yearOfWeek(JSContext *ctx, JSValueConst this_val)
@@ -473,7 +473,7 @@ static JSValue js_plaindatetime_get_yearOfWeek(JSContext *ctx, JSValueConst this
     if (s->calendar != CAL_ISO8601)
         return JS_UNDEFINED;
     pdt_iso_week(s->year, s->month, s->day, &weekYear, &weekNumber);
-    return JS_NewInt64(ctx, weekYear);
+    return ctx->NewInt64(weekYear);
 }
 
 /* Temporal.PlainDateTime.prototype.equals */
@@ -491,15 +491,15 @@ static JSValue js_plaindatetime_equals(JSContext *ctx, JSValueConst this_val,
     if (!s)
         return JS_EXCEPTION;
     if (JS_IsNumber(argv[0]) || JS_IsUndefined(argv[0]) || JS_IsNull(argv[0]) ||
-        JS_IsBool(argv[0]) || JS_IsBigInt(ctx, argv[0]))
+        JS_IsBool(argv[0]) || ctx->IsBigInt(argv[0]))
         return ctx->ThrowTypeError("invalid PlainDateTime");
     other_val = js_plaindatetime_from(ctx, JS_UNDEFINED, 1, argv);
     if (JS_IsException(other_val))
         return JS_EXCEPTION;
     other = (JSPlainDateTimeData*)JS_GetOpaque(other_val, js_plaindatetime_class_id);
     if (!other) {
-        JS_FreeValue(ctx, other_val);
-        return JS_NewBool(ctx, 0);
+        ctx->FreeValue(other_val);
+        return ctx->NewBool(0);
     }
     {
         int res = s->year == other->year && s->month == other->month &&
@@ -509,8 +509,8 @@ static JSValue js_plaindatetime_equals(JSContext *ctx, JSValueConst this_val,
                   s->microsecond == other->microsecond &&
                   s->nanosecond == other->nanosecond &&
                   s->calendar == other->calendar;
-        JS_FreeValue(ctx, other_val);
-        return JS_NewBool(ctx, res);
+        ctx->FreeValue(other_val);
+        return ctx->NewBool(res);
     }
 }
 
@@ -528,14 +528,14 @@ static JSValue js_plaindatetime_compare(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     v2 = js_plaindatetime_from(ctx, JS_UNDEFINED, 1, argv + 1);
     if (JS_IsException(v2)) {
-        JS_FreeValue(ctx, v1);
+        ctx->FreeValue(v1);
         return JS_EXCEPTION;
     }
     s1 = (JSPlainDateTimeData*)JS_GetOpaque(v1, js_plaindatetime_class_id);
     s2 = (JSPlainDateTimeData*)JS_GetOpaque(v2, js_plaindatetime_class_id);
     if (!s1 || !s2) {
-        JS_FreeValue(ctx, v1);
-        JS_FreeValue(ctx, v2);
+        ctx->FreeValue(v1);
+        ctx->FreeValue(v2);
         return ctx->ThrowTypeError("compare arguments must be PlainDateTime objects");
     }
     if (s1->year != s2->year)
@@ -558,9 +558,9 @@ static JSValue js_plaindatetime_compare(JSContext *ctx, JSValueConst this_val,
         cmp = s1->nanosecond < s2->nanosecond ? -1 : 1;
     else
         cmp = 0;
-    JS_FreeValue(ctx, v1);
-    JS_FreeValue(ctx, v2);
-    return JS_NewInt32(ctx, cmp);
+    ctx->FreeValue(v1);
+    ctx->FreeValue(v2);
+    return ctx->NewInt32(cmp);
 }
 
 /* Format PlainDateTime as ISO string */
@@ -725,7 +725,7 @@ static JSValue js_plaindatetime_toString(JSContext *ctx, JSValueConst this_val,
         }
     }
     ti_append_calendar_annotation(buf, sizeof(buf), s->calendar, calendarName);
-    return JS_NewString(ctx, buf);
+    return ctx->NewString(buf);
 }
 
 static JSValue js_plaindatetime_toJSON(JSContext *ctx, JSValueConst this_val,
@@ -1095,7 +1095,7 @@ static JSValue js_plaindatetime_withPlainTime(JSContext *ctx, JSValueConst this_
         return pt_val;
     pt = (JSPlainTimeData*)JS_GetOpaque(pt_val, js_plaintime_class_id);
     if (!pt) {
-        JS_FreeValue(ctx, pt_val);
+        ctx->FreeValue(pt_val);
         return ctx->ThrowTypeError("invalid PlainTime");
     }
     {
@@ -1105,7 +1105,7 @@ static JSValue js_plaindatetime_withPlainTime(JSContext *ctx, JSValueConst this_
         JSPlainDateTimeData *res = (JSPlainDateTimeData*)JS_GetOpaque(result, js_plaindatetime_class_id);
         if (res)
             res->calendar = s->calendar;
-        JS_FreeValue(ctx, pt_val);
+        ctx->FreeValue(pt_val);
         return result;
     }
 }
@@ -1133,11 +1133,11 @@ static JSValue plaindatetime_difference(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     other = (JSPlainDateTimeData*)JS_GetOpaque(other_val, js_plaindatetime_class_id);
     if (!other) {
-        JS_FreeValue(ctx, other_val);
+        ctx->FreeValue(other_val);
         return ctx->ThrowTypeError("invalid PlainDateTime");
     }
     if (s->calendar != other->calendar) {
-        JS_FreeValue(ctx, other_val);
+        ctx->FreeValue(other_val);
         return ctx->ThrowRangeError("calendars must be the same");
     }
 
@@ -1152,29 +1152,29 @@ static JSValue plaindatetime_difference(JSContext *ctx, JSValueConst this_val,
     other_ns = other->nanosecond;
 
     if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0) {
-        JS_FreeValue(ctx, other_val);
+        ctx->FreeValue(other_val);
         return JS_EXCEPTION;
     }
 
     if (argc >= 2 && !JS_IsUndefined(argv[1])) {
         if (ti_parse_unit_option(ctx, argv[1], "largestUnit", &largestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED | TI_UNIT_OPT_ALLOW_AUTO, TI_UNIT_INVALID) < 0) {
-            JS_FreeValue(ctx, other_val);
+            ctx->FreeValue(other_val);
             return JS_EXCEPTION;
         }
 
         if (ti_get_rounding_increment_option(ctx, argv[1], &roundingIncrement) < 0) {
-            JS_FreeValue(ctx, other_val);
+            ctx->FreeValue(other_val);
             return JS_EXCEPTION;
         }
 
         if (ti_get_rounding_mode_option_default(ctx, argv[1], &roundingMode, ROUND_TRUNC) < 0) {
-            JS_FreeValue(ctx, other_val);
+            ctx->FreeValue(other_val);
             return JS_EXCEPTION;
         }
 
         TIUnit su = TI_UNIT_INVALID;
         if (ti_parse_unit_option(ctx, argv[1], "smallestUnit", &su, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
-            JS_FreeValue(ctx, other_val);
+            ctx->FreeValue(other_val);
             return JS_EXCEPTION;
         }
 
@@ -1183,7 +1183,7 @@ static JSValue plaindatetime_difference(JSContext *ctx, JSValueConst this_val,
         }
     }
 
-    JS_FreeValue(ctx, other_val);
+    ctx->FreeValue(other_val);
 
     if (smallestUnit == TI_UNIT_INVALID)
         smallestUnit = TI_UNIT_NANOSECOND;
@@ -1320,46 +1320,46 @@ static JSValue js_plaindatetime_round(JSContext *ctx, JSValueConst this_val,
         return ctx->ThrowTypeError("roundTo must be an object or string");
     if (JS_IsString(argv[0])) {
         size_t su_len;
-        smallestUnit = JS_ToCStringLen(ctx, &su_len, argv[0]);
+        smallestUnit = ctx->ToCStringLen(&su_len, argv[0]);
         if (!smallestUnit)
             return JS_EXCEPTION;
         unit = ti_string_to_unit(smallestUnit, su_len);
-        JS_FreeCString(ctx, smallestUnit);
+        ctx->FreeCString(smallestUnit);
         if (unit == TI_UNIT_INVALID)
             return ctx->ThrowRangeError("invalid smallestUnit");
-        options = JS_NewObjectProto(ctx, JS_NULL);
+        options = ctx->NewObjectProto(JS_NULL);
         if (JS_IsException(options))
             return JS_EXCEPTION;
     } else {
-        options = JS_ToObject(ctx, argv[0]);
+        options = ctx->ToObject(argv[0]);
         if (JS_IsException(options))
             return JS_EXCEPTION;
     }
     if (ti_get_rounding_increment_option(ctx, options, &roundingIncrement) < 0) {
-        JS_FreeValue(ctx, options);
+        ctx->FreeValue(options);
         return JS_EXCEPTION;
     }
     if (ti_get_rounding_mode_option_default(ctx, options, &mode, ROUND_HALF_EXPAND) < 0) {
-        JS_FreeValue(ctx, options);
+        ctx->FreeValue(options);
         return JS_EXCEPTION;
     }
     /* Read smallestUnit last */
     if (!JS_IsString(argv[0])) {
         if (ti_parse_unit_option(ctx, options, "smallestUnit", &unit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
-            JS_FreeValue(ctx, options);
+            ctx->FreeValue(options);
             return JS_EXCEPTION;
         }
     }
     if (unit == TI_UNIT_INVALID) {
-        JS_FreeValue(ctx, options);
+        ctx->FreeValue(options);
         return ctx->ThrowRangeError("smallestUnit is required");
     }
     /* PlainDateTime.round only supports day and time units */
     if (unit < TI_UNIT_DAY || unit > TI_UNIT_NANOSECOND) {
-        JS_FreeValue(ctx, options);
+        ctx->FreeValue(options);
         return ctx->ThrowRangeError("invalid smallestUnit");
     }
-    JS_FreeValue(ctx, options);
+    ctx->FreeValue(options);
     /* Validate roundingIncrement against per-unit maximum */
     {
         int64_t maximum;
@@ -1430,7 +1430,7 @@ static JSValue js_plaindatetime_withCalendar(JSContext *ctx, JSValueConst this_v
         return JS_EXCEPTION;
     *t = *s;
     t->calendar = cal;
-    obj = JS_NewObjectClass(ctx, (int)js_plaindatetime_class_id);
+    obj = ctx->NewObjectClass((int)js_plaindatetime_class_id);
     if (JS_IsException(obj)) {
         js_free(ctx, t);
         return JS_EXCEPTION;
@@ -1452,14 +1452,14 @@ static JSValue js_plaindatetime_toZonedDateTime(JSContext *ctx, JSValueConst thi
     if (!s)
         return JS_EXCEPTION;
     if (JS_IsString(argv[0])) {
-        const char *str = JS_ToCString(ctx, argv[0]);
+        const char *str = ctx->ToCString(argv[0]);
         if (!str)
             return JS_EXCEPTION;
         {
             int64_t offset_ns = 0;
             int ret = ti_parse_temporal_timezone_string(str, &offset_ns);
             if (ret < 0) {
-                JS_FreeCString(ctx, str);
+                ctx->FreeCString(str);
                 return ctx->ThrowRangeError("invalid time zone");
             }
             if (ti_canonicalize_timezone_identifier(str, offset_ns, tz_buf, sizeof(tz_buf)) < 0) {
@@ -1469,30 +1469,30 @@ static JSValue js_plaindatetime_toZonedDateTime(JSContext *ctx, JSValueConst thi
                 timeZone = tz_buf;
             }
         }
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         has_tz = 1;
     } else if (JS_IsObject(argv[0])) {
-        JSValue v = JS_GetPropertyStr(ctx, argv[0], "timeZone");
+        JSValue v = ctx->GetPropertyStr(argv[0], "timeZone");
         if (JS_IsException(v)) {
-            JS_FreeValue(ctx, v);
+            ctx->FreeValue(v);
             return JS_EXCEPTION;
         }
         if (JS_IsUndefined(v)) {
-            JS_FreeValue(ctx, v);
+            ctx->FreeValue(v);
             return ctx->ThrowTypeError("unsupported time zone argument");
         }
         if (JS_IsString(v)) {
-            const char *str = JS_ToCString(ctx, v);
+            const char *str = ctx->ToCString(v);
             if (!str) {
-                JS_FreeValue(ctx, v);
+                ctx->FreeValue(v);
                 return JS_EXCEPTION;
             }
             {
                 int64_t offset_ns = 0;
                 int ret = ti_parse_temporal_timezone_string(str, &offset_ns);
                 if (ret < 0) {
-                    JS_FreeCString(ctx, str);
-                    JS_FreeValue(ctx, v);
+                    ctx->FreeCString(str);
+                    ctx->FreeValue(v);
                     return ctx->ThrowRangeError("invalid time zone");
                 }
                 if (ti_canonicalize_timezone_identifier(str, offset_ns, tz_buf, sizeof(tz_buf)) < 0) {
@@ -1502,10 +1502,10 @@ static JSValue js_plaindatetime_toZonedDateTime(JSContext *ctx, JSValueConst thi
                     timeZone = tz_buf;
                 }
             }
-            JS_FreeCString(ctx, str);
+            ctx->FreeCString(str);
             has_tz = 1;
         }
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
         if (!has_tz)
             return ctx->ThrowTypeError("unsupported time zone argument");
     } else {
@@ -1648,15 +1648,15 @@ static JSValue js_plaindatetime_from(JSContext *ctx, JSValueConst this_val,
         }
     }
     if (JS_IsString(val)) {
-        const char *str = JS_ToCString(ctx, val);
+        const char *str = ctx->ToCString(val);
         TISODateTimeParseResult r;
         if (!str)
             return JS_EXCEPTION;
         if (ti_parse_iso_datetime_string(ctx, str, &r, TI_PARSE_DEFAULT) < 0) {
-            JS_FreeCString(ctx, str);
+            ctx->FreeCString(str);
             return ctx->ThrowRangeError("invalid PlainDateTime string");
         }
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         if (!r.has_date)
             return ctx->ThrowRangeError("invalid PlainDateTime string");
         if (r.has_utc)
@@ -1755,7 +1755,7 @@ int js_add_plaindatetime(JSContext *ctx, JSValue temporal_obj)
                                JS_NEW_CTOR_NO_GLOBAL);
     if (JS_IsException(ctor))
         return -1;
-    if (JS_DefinePropertyValueStr(ctx, temporal_obj, "PlainDateTime", ctor,
+    if (ctx->DefinePropertyValueStr(temporal_obj, "PlainDateTime", ctor,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
         return -1;
     return 0;

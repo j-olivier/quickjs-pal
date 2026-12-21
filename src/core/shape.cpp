@@ -103,7 +103,7 @@ static inline JSShape *js_new_shape_nohash(JSContext *ctx, JSObject *proto,
     js_rc(sh)->ref_count = 1;
     add_gc_object(rt, &sh->header, JS_GC_OBJ_TYPE_SHAPE);
     if (proto)
-        JS_DupValue(ctx, JS_MKPTR(JS_TAG_OBJECT, proto));
+        ctx->DupValue(JS_MKPTR(JS_TAG_OBJECT, proto));
     sh->proto = proto;
     memset(sh->hash_table, 0, sizeof(sh->hash_table[0]) * hash_size);
     sh->prop_hash_mask = hash_size - 1;
@@ -163,7 +163,7 @@ static JSShape *js_clone_shape(JSContext *ctx, JSShape *sh1)
     add_gc_object(ctx->rt, &sh->header, JS_GC_OBJ_TYPE_SHAPE);
     sh->is_hashed = FALSE;
     if (sh->proto) {
-        JS_DupValue(ctx, JS_MKPTR(JS_TAG_OBJECT, sh->proto));
+        ctx->DupValue(JS_MKPTR(JS_TAG_OBJECT, sh->proto));
     }
     for(i = 0, pr = get_shape_prop(sh); i < sh->prop_count; i++, pr++) {
         JS_DupAtom(ctx, pr->atom);
@@ -505,7 +505,7 @@ JSValue JS_NewObjectFromShape(JSContext *ctx, JSShape *sh, JSClassID class_id,
                     pr = add_property(ctx, p, JS_ATOM_length,
                                       JS_PROP_WRITABLE | JS_PROP_LENGTH);
                 }
-                pr->u.value = JS_NewInt32(ctx, 0);
+                pr->u.value = ctx->NewInt32(0);
             }
         }
         break;
@@ -576,9 +576,9 @@ JSObject *get_proto_obj(JSValueConst proto_val)
 }
 
 /* WARNING: proto must be an object or JS_NULL */
-JSValue JS_NewObjectProtoClass(JSContext *ctx, JSValueConst proto_val,
-                               JSClassID class_id)
+JSValue JSContext::NewObjectProtoClass(JSValueConst proto_val, JSClassID class_id)
 {
+    JSContext *ctx = this;
     JSShape *sh;
     JSObject *proto;
 
@@ -631,7 +631,7 @@ static JSValue JS_GetObjectData(JSContext *ctx, JSValueConst obj)
         case JS_CLASS_SYMBOL:
         case JS_CLASS_DATE:
         case JS_CLASS_BIG_INT:
-            return JS_DupValue(ctx, p->u.object_data);
+            return ctx->DupValue(p->u.object_data);
         }
     }
     return JS_UNDEFINED;
@@ -651,48 +651,52 @@ int JS_SetObjectData(JSContext *ctx, JSValueConst obj, JSValue val)
         case JS_CLASS_SYMBOL:
         case JS_CLASS_DATE:
         case JS_CLASS_BIG_INT:
-            JS_FreeValue(ctx, p->u.object_data);
+            ctx->FreeValue(p->u.object_data);
             p->u.object_data = val; /* for JS_CLASS_STRING, 'val' must
                                        be JS_TAG_STRING (and not a
                                        rope) */
             return 0;
         }
     }
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     if (!JS_IsException(obj))
         ctx->ThrowTypeError("invalid object type");
     return -1;
 }
 
-JSValue JS_NewObjectClass(JSContext *ctx, int class_id)
+JSValue JSContext::NewObjectClass(int class_id)
 {
-    return JS_NewObjectProtoClass(ctx, ctx->class_proto[class_id], class_id);
+    JSContext *ctx = this;
+    return ctx->NewObjectProtoClass(ctx->class_proto[class_id], class_id);
 }
 
-JSValue JS_NewObjectProto(JSContext *ctx, JSValueConst proto)
+JSValue JSContext::NewObjectProto(JSValueConst proto)
 {
-    return JS_NewObjectProtoClass(ctx, proto, JS_CLASS_OBJECT);
+    JSContext *ctx = this;
+    return ctx->NewObjectProtoClass(proto, JS_CLASS_OBJECT);
 }
 
-JSValue JS_NewArray(JSContext *ctx)
+JSValue JSContext::NewArray()
 {
+    JSContext *ctx = this;
     return JS_NewObjectFromShape(ctx, js_dup_shape(ctx->array_shape),
                                  JS_CLASS_ARRAY, NULL);
 }
 
-JSValue JS_NewObject(JSContext *ctx)
+JSValue JSContext::NewObject()
 {
-    /* inline JS_NewObjectClass(ctx, JS_CLASS_OBJECT); */
-    return JS_NewObjectProtoClass(ctx, ctx->class_proto[JS_CLASS_OBJECT], JS_CLASS_OBJECT);
+    JSContext *ctx = this;
+    /* inline ctx->NewObjectClass(JS_CLASS_OBJECT); */
+    return ctx->NewObjectProtoClass(ctx->class_proto[JS_CLASS_OBJECT], JS_CLASS_OBJECT);
 }
 
 void js_function_set_properties(JSContext *ctx, JSValueConst func_obj,
                                        JSAtom name, int len)
 {
     /* ES6 feature non compatible with ES5.1: length is configurable */
-    JS_DefinePropertyValue(ctx, func_obj, JS_ATOM_length, JS_NewInt32(ctx, len),
+    ctx->DefinePropertyValue(func_obj, JS_ATOM_length, ctx->NewInt32(len),
                            JS_PROP_CONFIGURABLE);
-    JS_DefinePropertyValue(ctx, func_obj, JS_ATOM_name,
+    ctx->DefinePropertyValue(func_obj, JS_ATOM_name,
                            JS_AtomToString(ctx, name), JS_PROP_CONFIGURABLE);
 }
 
@@ -731,10 +735,10 @@ static void js_method_set_home_object(JSContext *ctx, JSValueConst func_obj,
     if (b->need_home_object) {
         p1 = p->u.func.home_object;
         if (p1) {
-            JS_FreeValue(ctx, JS_MKPTR(JS_TAG_OBJECT, p1));
+            ctx->FreeValue(JS_MKPTR(JS_TAG_OBJECT, p1));
         }
         if (home_obj.tag() == JS_TAG_OBJECT)
-            p1 = JS_VALUE_GET_OBJ(JS_DupValue(ctx, home_obj));
+            p1 = JS_VALUE_GET_OBJ(ctx->DupValue(home_obj));
         else
             p1 = NULL;
         p->u.func.home_object = p1;
@@ -769,7 +773,7 @@ static int js_method_set_properties(JSContext *ctx, JSValueConst func_obj,
     }
     if (JS_IsException(name_str))
         return -1;
-    if (JS_DefinePropertyValue(ctx, func_obj, JS_ATOM_name, name_str,
+    if (ctx->DefinePropertyValue(func_obj, JS_ATOM_name, name_str,
                                JS_PROP_CONFIGURABLE) < 0)
         return -1;
     js_method_set_home_object(ctx, func_obj, home_obj);
@@ -789,7 +793,7 @@ JSValue JS_NewCFunction3(JSContext *ctx, JSCFunction *func,
     if (n_fields > 0) {
         func_obj = JS_NewObjectProtoClassAlloc(ctx, proto_val, JS_CLASS_C_FUNCTION, n_fields);
     } else {
-        func_obj = JS_NewObjectProtoClass(ctx, proto_val, JS_CLASS_C_FUNCTION);
+        func_obj = ctx->NewObjectProtoClass(proto_val, JS_CLASS_C_FUNCTION);
     }
     if (JS_IsException(func_obj))
         return func_obj;
@@ -808,7 +812,7 @@ JSValue JS_NewCFunction3(JSContext *ctx, JSCFunction *func,
         name = "";
     name_atom = JS_NewAtom(ctx, name);
     if (name_atom == JS_ATOM_NULL) {
-        JS_FreeValue(ctx, func_obj);
+        ctx->FreeValue(func_obj);
         return JS_EXCEPTION;
     }
     js_function_set_properties(ctx, func_obj, name_atom, length);
@@ -888,13 +892,13 @@ JSValue JS_NewCFunctionData(JSContext *ctx, JSCFunctionData *func,
     JSValue func_obj;
     int i;
 
-    func_obj = JS_NewObjectProtoClass(ctx, ctx->function_proto,
+    func_obj = ctx->NewObjectProtoClass(ctx->function_proto,
                                       JS_CLASS_C_FUNCTION_DATA);
     if (JS_IsException(func_obj))
         return func_obj;
     s = (JSCFunctionDataRecord *)ctx->Malloc(sizeof(*s) + data_len * sizeof(JSValue));
     if (!s) {
-        JS_FreeValue(ctx, func_obj);
+        ctx->FreeValue(func_obj);
         return JS_EXCEPTION;
     }
     s->func = func;
@@ -902,7 +906,7 @@ JSValue JS_NewCFunctionData(JSContext *ctx, JSCFunctionData *func,
     s->data_len = data_len;
     s->magic = magic;
     for(i = 0; i < data_len; i++)
-        s->data[i] = JS_DupValue(ctx, data[i]);
+        s->data[i] = ctx->DupValue(data[i]);
     JS_SetOpaque(func_obj, s);
     js_function_set_properties(ctx, func_obj,
                                JS_ATOM_empty_string, length);

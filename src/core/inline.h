@@ -65,7 +65,7 @@ static inline void set_value(JSContext *ctx, JSValue *pval, JSValue new_val)
     JSValue old_val;
     old_val = *pval;
     *pval = new_val;
-    JS_FreeValue(ctx, old_val);
+    ctx->FreeValue(old_val);
 }
 
 static inline BOOL is_strict_mode(JSContext *ctx)
@@ -249,5 +249,127 @@ static inline BOOL js_check_stack_overflow(JSRuntime *rt, size_t alloca_size)
     return unlikely(sp < rt->stack_limit);
 }
 #endif
+
+/* JSContext value helpers */
+force_inline JSValue JSContext::NewBool(JS_BOOL val)
+{
+    return JS_MKVAL(JS_TAG_BOOL, (val != 0));
+}
+
+force_inline JSValue JSContext::NewInt32(int32_t val)
+{
+    return JS_MKVAL(JS_TAG_INT, val);
+}
+
+force_inline JSValue JSContext::NewCatchOffset(int32_t val)
+{
+    return JS_MKVAL(JS_TAG_CATCH_OFFSET, val);
+}
+
+force_inline JSValue JSContext::NewInt64(int64_t val)
+{
+    JSContext *ctx = this;
+    JSValue v;
+    if (val == (int32_t)val) {
+        v = ctx->NewInt32(val);
+    } else {
+        v = __JS_NewFloat64(ctx, val);
+    }
+    return v;
+}
+
+force_inline JSValue JSContext::NewUint32(uint32_t val)
+{
+    JSContext *ctx = this;
+    JSValue v;
+    if (val <= 0x7fffffff) {
+        v = ctx->NewInt32(val);
+    } else {
+        v = __JS_NewFloat64(ctx, val);
+    }
+    return v;
+}
+
+force_inline JSValue JSContext::NewFloat64(double d)
+{
+    JSContext *ctx = this;
+    int32_t val;
+    union {
+        double d;
+        uint64_t u;
+    } u, t;
+    if (d >= INT32_MIN && d <= INT32_MAX) {
+        u.d = d;
+        val = (int32_t)d;
+        t.d = val;
+        /* -0 cannot be represented as integer, so we compare the bit
+           representation */
+        if (u.u == t.u)
+            return JS_MKVAL(JS_TAG_INT, val);
+    }
+    return __JS_NewFloat64(ctx, d);
+}
+
+inline JSValue JSContext::NewString(const char *str)
+{
+    JSContext *ctx = this;
+    return ctx->NewStringLen(str, strlen(str));
+}
+
+inline JS_BOOL JSContext::IsBigInt(JSValueConst v)
+{
+    int tag = JS_VALUE_GET_TAG(v);
+    return tag == JS_TAG_BIG_INT || tag == JS_TAG_SHORT_BIG_INT;
+}
+
+inline void JSContext::FreeValue(JSValue v)
+{
+    JSContext *ctx = this;
+    if (JS_VALUE_HAS_REF_COUNT(v)) {
+        JSRefCountHeader *p = __js_rc(JS_VALUE_GET_PTR(v));
+        if (--p->ref_count <= 0) {
+            __JS_FreeValue(ctx, v);
+        }
+    }
+}
+
+inline JSValue JSContext::DupValue(JSValueConst v)
+{
+    if (JS_VALUE_HAS_REF_COUNT(v)) {
+        JSRefCountHeader *p = __js_rc(JS_VALUE_GET_PTR(v));
+        p->ref_count++;
+    }
+    return (JSValue)v;
+}
+
+inline int JSContext::ToUint32(uint32_t *pres, JSValueConst val)
+{
+    JSContext *ctx = this;
+    return ctx->ToInt32((int32_t*)pres, val);
+}
+
+inline const char * JSContext::ToCStringLen(size_t *plen, JSValueConst val1)
+{
+    JSContext *ctx = this;
+    return ctx->ToCStringLen2(plen, val1, 0);
+}
+
+inline const char * JSContext::ToCString(JSValueConst val1)
+{
+    JSContext *ctx = this;
+    return ctx->ToCStringLen2(NULL, val1, 0);
+}
+
+force_inline JSValue JSContext::GetProperty(JSValueConst this_obj, JSAtom prop)
+{
+    JSContext *ctx = this;
+    return ctx->GetPropertyInternal(this_obj, prop, this_obj, 0);
+}
+
+inline int JSContext::SetProperty(JSValueConst this_obj, JSAtom prop, JSValue val)
+{
+    JSContext *ctx = this;
+    return ctx->SetPropertyInternal(this_obj, prop, val, this_obj, JS_PROP_THROW);
+}
 
 #endif /* QUICKJS_INLINE_H */

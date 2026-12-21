@@ -533,7 +533,7 @@ JSAtom JS_NewAtomLen(JSContext *ctx, const char *str, size_t len)
         if (atom)
             return atom;
     }
-    val = JS_NewStringLen(ctx, str, len);
+    val = ctx->NewStringLen(str, len);
     if (JS_IsException(val))
         return JS_ATOM_NULL;
     return JS_NewAtomStr(ctx, JS_VALUE_GET_STRING(val));
@@ -590,8 +590,9 @@ JSValue JS_NewSymbolInternal(JSContext *ctx, JSString *p, int atom_type)
 }
 
 /* description is UTF-8 encoded or NULL */
-JSValue JS_NewSymbol(JSContext *ctx, const char *description, BOOL is_global)
+JSValue JSContext::NewSymbol(const char *description, BOOL is_global)
 {
+    JSContext *ctx = this;
     JSValue str;
     int atom_type;
     
@@ -604,7 +605,7 @@ JSValue JS_NewSymbol(JSContext *ctx, const char *description, BOOL is_global)
            Per ES spec, ToString(undefined) becomes "undefined" */
         description = "undefined";    
     }
-    str = JS_NewString(ctx, description);
+    str = ctx->NewString(description);
     if (JS_IsException(str))
         return JS_EXCEPTION;
     atom_type = is_global ? JS_ATOM_TYPE_GLOBAL_SYMBOL : JS_ATOM_TYPE_SYMBOL;
@@ -621,7 +622,7 @@ static JSValue JS_NewSymbolFromAtom(JSContext *ctx, JSAtom descr,
     assert(!__JS_AtomIsTaggedInt(descr));
     assert(descr < rt->atom_size);
     p = rt->atom_array[descr];
-    JS_DupValue(ctx, JS_MKPTR(JS_TAG_STRING, p));
+    ctx->DupValue(JS_MKPTR(JS_TAG_STRING, p));
     return JS_NewSymbolInternal(ctx, p, atom_type);
 }
 
@@ -698,9 +699,9 @@ static JSValue __JS_AtomToValue(JSContext *ctx, JSAtom atom, BOOL force_string)
                 p = rt->atom_array[JS_ATOM_empty_string];
             }
         ret_string:
-            return JS_DupValue(ctx, JS_MKPTR(JS_TAG_STRING, p));
+            return ctx->DupValue(JS_MKPTR(JS_TAG_STRING, p));
         } else {
-            return JS_DupValue(ctx, JS_MKPTR(JS_TAG_SYMBOL, p));
+            return ctx->DupValue(JS_MKPTR(JS_TAG_SYMBOL, p));
         }
     }
 }
@@ -752,7 +753,7 @@ static JSValue JS_AtomIsNumericIndex1(JSContext *ctx, JSAtom atom)
     JSValue num, str;
 
     if (__JS_AtomIsTaggedInt(atom))
-        return JS_NewInt32(ctx, __JS_AtomToUInt32(atom));
+        return ctx->NewInt32(__JS_AtomToUInt32(atom));
     assert(atom < rt->atom_size);
     p1 = rt->atom_array[atom];
     if (p1->atom_type != JS_ATOM_TYPE_STRING)
@@ -779,17 +780,17 @@ static JSValue JS_AtomIsNumericIndex1(JSContext *ctx, JSAtom atom)
     num = JS_ToNumber(ctx, JS_MKPTR(JS_TAG_STRING, p));
     if (JS_IsException(num))
         return num;
-    str = JS_ToString(ctx, num);
+    str = ctx->ToString(num);
     if (JS_IsException(str)) {
-        JS_FreeValue(ctx, num);
+        ctx->FreeValue(num);
         return str;
     }
     ret = js_string_eq(ctx, p, JS_VALUE_GET_STRING(str));
-    JS_FreeValue(ctx, str);
+    ctx->FreeValue(str);
     if (ret) {
         return num;
     } else {
-        JS_FreeValue(ctx, num);
+        ctx->FreeValue(num);
         return JS_UNDEFINED;
     }
 }
@@ -803,7 +804,7 @@ static int JS_AtomIsNumericIndex(JSContext *ctx, JSAtom atom)
         return FALSE;
     if (JS_IsException(num))
         return -1;
-    JS_FreeValue(ctx, num);
+    ctx->FreeValue(num);
     return TRUE;
 }
 
@@ -847,8 +848,8 @@ const char *JS_AtomToCStringLen(JSContext *ctx, size_t *plen, JSAtom atom)
             *plen = 0;
         return NULL;
     }
-    cstr = JS_ToCStringLen(ctx, plen, str);
-    JS_FreeValue(ctx, str);
+    cstr = ctx->ToCStringLen(plen, str);
+    ctx->FreeValue(str);
     return cstr;
 }
 
@@ -864,7 +865,7 @@ static JSAtom js_atom_concat_str(JSContext *ctx, JSAtom name, const char *str1)
     str = JS_AtomToString(ctx, name);
     if (JS_IsException(str))
         return JS_ATOM_NULL;
-    cstr = JS_ToCStringLen(ctx, &len, str);
+    cstr = ctx->ToCStringLen(&len, str);
     if (!cstr)
         goto fail;
     len1 = strlen(str1);
@@ -876,12 +877,12 @@ static JSAtom js_atom_concat_str(JSContext *ctx, JSAtom name, const char *str1)
     cstr2[len + len1] = '\0';
     atom = JS_NewAtomLen(ctx, cstr2, len + len1);
     ctx->Free(cstr2);
-    JS_FreeCString(ctx, cstr);
-    JS_FreeValue(ctx, str);
+    ctx->FreeCString(cstr);
+    ctx->FreeValue(str);
     return atom;
  fail:
-    JS_FreeCString(ctx, cstr);
-    JS_FreeValue(ctx, str);
+    ctx->FreeCString(cstr);
+    ctx->FreeValue(str);
     return JS_ATOM_NULL;
 }
 

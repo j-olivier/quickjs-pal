@@ -51,7 +51,7 @@ static JSValue js_weakref_constructor(JSContext *ctx, JSValueConst new_target,
         return JS_EXCEPTION;
     JSWeakRefData *wrd = (JSWeakRefData *)ctx->Mallocz(sizeof(*wrd));
     if (!wrd) {
-        JS_FreeValue(ctx, obj);
+        ctx->FreeValue(obj);
         return JS_EXCEPTION;
     }
     wrd->target = js_weakref_new(ctx, arg);
@@ -67,7 +67,7 @@ static JSValue js_weakref_deref(JSContext *ctx, JSValueConst this_val, int argc,
     if (!wrd)
         return JS_EXCEPTION;
     if (js_weakref_is_live(wrd->target)) 
-        return JS_DupValue(ctx, wrd->target);
+        return ctx->DupValue(wrd->target);
     else
         return JS_UNDEFINED;
 }
@@ -131,7 +131,7 @@ static void js_finrec_mark(JSRuntime *rt, JSValueConst val,
 
 static JSValue js_finrec_job(JSContext *ctx, int argc, JSValueConst *argv)
 {
-    return JS_Call(ctx, argv[0], JS_UNDEFINED, 1, &argv[1]);
+    return ctx->Call(argv[0], JS_UNDEFINED, 1, &argv[1]);
 }
 
 void finrec_delete_weakref(JSRuntime *rt, JSWeakRefHeader *wh)
@@ -181,14 +181,14 @@ static JSValue js_finrec_constructor(JSContext *ctx, JSValueConst new_target,
         return JS_EXCEPTION;
     frd = (JSFinalizationRegistryData *)ctx->Mallocz(sizeof(*frd));
     if (!frd) {
-        JS_FreeValue(ctx, obj);
+        ctx->FreeValue(obj);
         return JS_EXCEPTION;
     }
     frd->weakref_header.weakref_type = JSWeakRefHeaderTypeEnum::JS_WEAKREF_TYPE_FINREC;
     list_add_tail(&frd->weakref_header.link, &ctx->rt->weakref_list);
     init_list_head(&frd->entries);
     frd->realm = JS_DupContext(ctx);
-    frd->cb = JS_DupValue(ctx, cb);
+    frd->cb = ctx->DupValue(cb);
     JS_SetOpaque(obj, frd);
     return obj;
 }
@@ -217,7 +217,7 @@ static JSValue js_finrec_register(JSContext *ctx, JSValueConst this_val,
     if (!fre)
         return JS_EXCEPTION;
     fre->target = js_weakref_new(ctx, target);
-    fre->held_val = JS_DupValue(ctx, held_val);
+    fre->held_val = ctx->DupValue(held_val);
     fre->token = js_weakref_new(ctx, token);
     list_add_tail(&fre->link, &frd->entries);
     return JS_UNDEFINED;
@@ -242,13 +242,13 @@ static JSValue js_finrec_unregister(JSContext *ctx, JSValueConst this_val, int a
         if (js_weakref_is_live(fre->token) && js_same_value(ctx, fre->token, token)) {
             js_weakref_free(ctx->rt, fre->target);
             js_weakref_free(ctx->rt, fre->token);
-            JS_FreeValue(ctx, fre->held_val);
+            ctx->FreeValue(fre->held_val);
             list_del(&fre->link);
             ctx->Free(fre);
             removed = TRUE;
         }
     }
-    return JS_NewBool(ctx, removed);
+    return ctx->NewBool(removed);
 }
 
 static const JSCFunctionListEntry js_finrec_proto_funcs[] = {
@@ -280,7 +280,7 @@ int JS_AddIntrinsicWeakRef(JSContext *ctx)
                              0);
     if (JS_IsException(obj))
         return -1;
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
 
     /* FinalizationRegistry */
     if (!JS_IsRegisteredClass(rt, JS_CLASS_FINALIZATION_REGISTRY)) {
@@ -297,6 +297,6 @@ int JS_AddIntrinsicWeakRef(JSContext *ctx)
                              0);
     if (JS_IsException(obj))
         return -1;
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     return 0;
 }

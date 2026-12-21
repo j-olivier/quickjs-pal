@@ -85,7 +85,7 @@ static int to_integer_if_integral(JSContext *ctx, JSValueConst val, int64_t *pre
         *pres = 0;
         return 0;
     }
-    if (JS_ToFloat64(ctx, &d, val))
+    if (ctx->ToFloat64(&d, val))
         return -1;
     if (!isfinite(d) || floor(d) != d) {
         ctx->ThrowRangeError("value must be an integer");
@@ -106,7 +106,7 @@ static int to_integer_if_integral128(JSContext *ctx, JSValueConst val, js_int128
         *pres = 0;
         return 0;
     }
-    if (JS_ToFloat64(ctx, &d, val))
+    if (ctx->ToFloat64(&d, val))
         return -1;
     if (!isfinite(d) || floor(d) != d) {
         ctx->ThrowRangeError("value must be an integer");
@@ -537,21 +537,21 @@ int js_parse_duration_string(JSContext *ctx, const char *str, JSDurationData *ou
 static int read_duration_property(JSContext *ctx, JSValueConst obj, const char *name,
                                    int use_128, int64_t *out_i64, js_int128_t *out_i128)
 {
-    JSValue v = JS_GetPropertyStr(ctx, obj, name);
+    JSValue v = ctx->GetPropertyStr(obj, name);
     if (JS_IsUndefined(v))
         return 0;
     if (use_128) {
         if (to_integer_if_integral128(ctx, v, out_i128) < 0) {
-            JS_FreeValue(ctx, v);
+            ctx->FreeValue(v);
             return -1;
         }
     } else {
         if (to_integer_if_integral(ctx, v, out_i64) < 0) {
-            JS_FreeValue(ctx, v);
+            ctx->FreeValue(v);
             return -1;
         }
     }
-    JS_FreeValue(ctx, v);
+    ctx->FreeValue(v);
     return 1;
 }
 
@@ -613,11 +613,11 @@ int js_to_temporal_duration(JSContext *ctx, JSValueConst item, JSDurationData *o
         return 0;
     }
     if (JS_IsString(item)) {
-        const char *str = JS_ToCString(ctx, item);
+        const char *str = ctx->ToCString(item);
         if (!str)
             return -1;
         ret = js_parse_duration_string(ctx, str, out);
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         return ret;
     }
     ctx->ThrowTypeError("cannot convert argument to Temporal.Duration");
@@ -679,12 +679,12 @@ static JSValue js_duration_from(JSContext *ctx, JSValueConst this_val,
         return js_create_duration(ctx, &d);
     }
     if (JS_IsString(val)) {
-        const char *str = JS_ToCString(ctx, val);
+        const char *str = ctx->ToCString(val);
         int ret;
         if (!str)
             return JS_EXCEPTION;
         ret = js_parse_duration_string(ctx, str, &d);
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         if (ret < 0)
             return JS_EXCEPTION;
         if (duration_has_mixed_signs(&d))
@@ -702,7 +702,7 @@ static JSValue js_duration_get_##name(JSContext *ctx, JSValueConst this_val) \
     JSDurationData *s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id); \
     if (!s) \
         return JS_EXCEPTION; \
-    return JS_NewFloat64(ctx, (double)s->name); \
+    return ctx->NewFloat64((double)s->name); \
 }
 
 DURATION_GETTER(years)
@@ -719,7 +719,7 @@ static JSValue js_duration_get_microseconds(JSContext *ctx, JSValueConst this_va
     JSDurationData *s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
     if (!s)
         return JS_EXCEPTION;
-    return JS_NewFloat64(ctx, (double)s->microseconds.int128_value);
+    return ctx->NewFloat64((double)s->microseconds.int128_value);
 }
 
 static JSValue js_duration_get_nanoseconds(JSContext *ctx, JSValueConst this_val)
@@ -727,7 +727,7 @@ static JSValue js_duration_get_nanoseconds(JSContext *ctx, JSValueConst this_val
     JSDurationData *s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
     if (!s)
         return JS_EXCEPTION;
-    return JS_NewFloat64(ctx, (double)s->nanoseconds.int128_value);
+    return ctx->NewFloat64((double)s->nanoseconds.int128_value);
 }
 
 static JSValue js_duration_get_blank(JSContext *ctx, JSValueConst this_val)
@@ -735,7 +735,7 @@ static JSValue js_duration_get_blank(JSContext *ctx, JSValueConst this_val)
     JSDurationData *s = (JSDurationData*)JS_GetOpaque2(ctx, this_val, js_duration_class_id);
     if (!s)
         return JS_EXCEPTION;
-    return JS_NewBool(ctx, s->years == 0 && s->months == 0 && s->weeks == 0 &&
+    return ctx->NewBool(s->years == 0 && s->months == 0 && s->weeks == 0 &&
                            s->days == 0 && s->hours == 0 && s->minutes == 0 &&
                            s->seconds == 0 && s->milliseconds == 0 &&
                            s->microseconds.int128_value == 0 && s->nanoseconds.int128_value == 0);
@@ -799,7 +799,7 @@ static JSValue js_duration_get_sign(JSContext *ctx, JSValueConst this_val)
              s->minutes < 0 || s->seconds < 0 || s->milliseconds < 0 || s->microseconds.int128_value < 0 ||
              s->nanoseconds.int128_value < 0)
         sign = -1;
-    return JS_NewInt32(ctx, sign);
+    return ctx->NewInt32(sign);
 }
 
 static JSValue js_duration_with(JSContext *ctx, JSValueConst this_val,
@@ -1031,7 +1031,7 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     /* Read relativeTo from options (spec step 4: GetTemporalRelativeToOption) */
     if (argc >= 3 && !JS_IsUndefined(argv[2])) {
-        relativeTo = JS_GetPropertyStr(ctx, argv[2], "relativeTo");
+        relativeTo = ctx->GetPropertyStr(argv[2], "relativeTo");
         if (JS_IsException(relativeTo))
             return JS_EXCEPTION;
         if (!JS_IsUndefined(relativeTo)) {
@@ -1039,7 +1039,7 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
                 JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(relativeTo, js_plaindatetime_class_id);
                 if (pdt && (pdt->calendar == CAL_ISO8601 || pdt->calendar == CAL_GREGORY)) {
                     JSValue plainDate = js_create_plaindate(ctx, pdt->year, pdt->month, pdt->day);
-                    JS_FreeValue(ctx, relativeTo);
+                    ctx->FreeValue(relativeTo);
                     relativeTo = plainDate;
                     if (JS_IsException(relativeTo))
                         return JS_EXCEPTION;
@@ -1048,20 +1048,20 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
                     !JS_GetOpaque(relativeTo, js_plaindatetime_class_id) &&
                     !JS_GetOpaque(relativeTo, js_zoneddatetime_class_id)) {
                     JSValue converted = ti_convert_relative_to_property_bag(ctx, relativeTo);
-                    JS_FreeValue(ctx, relativeTo);
+                    ctx->FreeValue(relativeTo);
                     relativeTo = converted;
                     if (JS_IsException(relativeTo))
                         return JS_EXCEPTION;
                 }
             } else if (JS_IsString(relativeTo)) {
-                const char *rt_str = JS_ToCString(ctx, relativeTo);
+                const char *rt_str = ctx->ToCString(relativeTo);
                 if (!rt_str) {
-                    JS_FreeValue(ctx, relativeTo);
+                    ctx->FreeValue(relativeTo);
                     return JS_EXCEPTION;
                 }
-                JS_FreeValue(ctx, relativeTo);
+                ctx->FreeValue(relativeTo);
                 relativeTo = ti_to_temporal_relative_to_string(ctx, rt_str);
-                JS_FreeCString(ctx, rt_str);
+                ctx->FreeCString(rt_str);
                 if (JS_IsException(relativeTo))
                     return JS_EXCEPTION;
             }
@@ -1072,8 +1072,8 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
         d1.days == d2.days && d1.hours == d2.hours && d1.minutes == d2.minutes &&
         d1.seconds == d2.seconds && d1.milliseconds == d2.milliseconds &&
         d1.microseconds.int128_value == d2.microseconds.int128_value && d1.nanoseconds.int128_value == d2.nanoseconds.int128_value) {
-        JS_FreeValue(ctx, relativeTo);
-        return JS_NewInt32(ctx, 0);
+        ctx->FreeValue(relativeTo);
+        return ctx->NewInt32(0);
     }
     /* If calendar units are present, relativeTo is required */
     if (d1.years != 0 || d1.months != 0 || d1.weeks != 0 ||
@@ -1090,7 +1090,7 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
             /* For time-only durations, skip calendar arithmetic and compare directly */
             if (d1.years == 0 && d1.months == 0 && d1.weeks == 0 && d1.days == 0 &&
                 d2.years == 0 && d2.months == 0 && d2.weeks == 0 && d2.days == 0) {
-                JS_FreeValue(ctx, relativeTo);
+                ctx->FreeValue(relativeTo);
                 goto compare_total_ns;
             }
             int y1, m1, d1d, h1, min1, s1, ms1, us1, ns1;
@@ -1102,11 +1102,11 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
                 d1.years, d1.months, d1.weeks, d1.days,
                 d1.hours, d1.minutes, d1.seconds, d1.milliseconds, us_val, ns_val,
                 &y1, &m1, &d1d, &h1, &min1, &s1, &ms1, &us1, &ns1) < 0) {
-                JS_FreeValue(ctx, relativeTo);
+                ctx->FreeValue(relativeTo);
                 return ctx->ThrowRangeError("duration out of range");
             }
             if (!ti_is_date_within_iso_limits(y1, m1, d1d)) {
-                JS_FreeValue(ctx, relativeTo);
+                ctx->FreeValue(relativeTo);
                 return ctx->ThrowRangeError("duration out of range");
             }
             us_val = d2.microseconds.int128_value;
@@ -1116,11 +1116,11 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
                 d2.years, d2.months, d2.weeks, d2.days,
                 d2.hours, d2.minutes, d2.seconds, d2.milliseconds, us_val, ns_val,
                 &y2, &m2, &d2d, &h2, &min2, &s2, &ms2, &us2, &ns2) < 0) {
-                JS_FreeValue(ctx, relativeTo);
+                ctx->FreeValue(relativeTo);
                 return ctx->ThrowRangeError("duration out of range");
             }
             if (!ti_is_date_within_iso_limits(y2, m2, d2d)) {
-                JS_FreeValue(ctx, relativeTo);
+                ctx->FreeValue(relativeTo);
                 return ctx->ThrowRangeError("duration out of range");
             }
             {
@@ -1128,16 +1128,16 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
                 int64_t sec2 = pdt_to_ordinal_days(y2, m2, d2d) * 86400LL + h2 * 3600LL + min2 * 60LL + s2;
                 js_int128_t epoch1 = (js_int128_t)sec1 * 1000000000LL + (js_int128_t)ms1 * 1000000LL + (js_int128_t)us1 * 1000LL + (js_int128_t)ns1;
                 js_int128_t epoch2 = (js_int128_t)sec2 * 1000000000LL + (js_int128_t)ms2 * 1000000LL + (js_int128_t)us2 * 1000LL + (js_int128_t)ns2;
-                JS_FreeValue(ctx, relativeTo);
-                if (epoch1 < epoch2) return JS_NewInt32(ctx, -1);
-                if (epoch1 > epoch2) return JS_NewInt32(ctx, 1);
-                return JS_NewInt32(ctx, 0);
+                ctx->FreeValue(relativeTo);
+                if (epoch1 < epoch2) return ctx->NewInt32(-1);
+                if (epoch1 > epoch2) return ctx->NewInt32(1);
+                return ctx->NewInt32(0);
             }
         } else if (pdt && (pdt->calendar == CAL_ISO8601 || pdt->calendar == CAL_GREGORY)) {
             /* For time-only durations, skip calendar arithmetic and compare directly */
             if (d1.years == 0 && d1.months == 0 && d1.weeks == 0 && d1.days == 0 &&
                 d2.years == 0 && d2.months == 0 && d2.weeks == 0 && d2.days == 0) {
-                JS_FreeValue(ctx, relativeTo);
+                ctx->FreeValue(relativeTo);
                 goto compare_total_ns;
             }
             int y1, m1, d1d, h1, min1, s1, ms1, us1, ns1;
@@ -1150,11 +1150,11 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
                 d1.years, d1.months, d1.weeks, d1.days,
                 d1.hours, d1.minutes, d1.seconds, d1.milliseconds, us_val, ns_val,
                 &y1, &m1, &d1d, &h1, &min1, &s1, &ms1, &us1, &ns1) < 0) {
-                JS_FreeValue(ctx, relativeTo);
+                ctx->FreeValue(relativeTo);
                 return ctx->ThrowRangeError("duration out of range");
             }
             if (!ti_is_date_within_iso_limits(y1, m1, d1d)) {
-                JS_FreeValue(ctx, relativeTo);
+                ctx->FreeValue(relativeTo);
                 return ctx->ThrowRangeError("duration out of range");
             }
             us_val = d2.microseconds.int128_value;
@@ -1165,11 +1165,11 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
                 d2.years, d2.months, d2.weeks, d2.days,
                 d2.hours, d2.minutes, d2.seconds, d2.milliseconds, us_val, ns_val,
                 &y2, &m2, &d2d, &h2, &min2, &s2, &ms2, &us2, &ns2) < 0) {
-                JS_FreeValue(ctx, relativeTo);
+                ctx->FreeValue(relativeTo);
                 return ctx->ThrowRangeError("duration out of range");
             }
             if (!ti_is_date_within_iso_limits(y2, m2, d2d)) {
-                JS_FreeValue(ctx, relativeTo);
+                ctx->FreeValue(relativeTo);
                 return ctx->ThrowRangeError("duration out of range");
             }
             {
@@ -1177,10 +1177,10 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
                 int64_t sec2 = pdt_to_ordinal_days(y2, m2, d2d) * 86400LL + h2 * 3600LL + min2 * 60LL + s2;
                 js_int128_t epoch1 = (js_int128_t)sec1 * 1000000000LL + (js_int128_t)ms1 * 1000000LL + (js_int128_t)us1 * 1000LL + (js_int128_t)ns1;
                 js_int128_t epoch2 = (js_int128_t)sec2 * 1000000000LL + (js_int128_t)ms2 * 1000000LL + (js_int128_t)us2 * 1000LL + (js_int128_t)ns2;
-                JS_FreeValue(ctx, relativeTo);
-                if (epoch1 < epoch2) return JS_NewInt32(ctx, -1);
-                if (epoch1 > epoch2) return JS_NewInt32(ctx, 1);
-                return JS_NewInt32(ctx, 0);
+                ctx->FreeValue(relativeTo);
+                if (epoch1 < epoch2) return ctx->NewInt32(-1);
+                if (epoch1 > epoch2) return ctx->NewInt32(1);
+                return ctx->NewInt32(0);
             }
         } else {
             JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo, js_zoneddatetime_class_id);
@@ -1190,56 +1190,56 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
                    to avoid spurious out-of-range errors from adding to boundary instants. */
                 if (d1.years == 0 && d1.months == 0 && d1.weeks == 0 && d1.days == 0 &&
                     d2.years == 0 && d2.months == 0 && d2.weeks == 0 && d2.days == 0) {
-                    JS_FreeValue(ctx, relativeTo);
+                    ctx->FreeValue(relativeTo);
                     goto compare_total_ns;
                 }
                 JSValue d1_obj = js_create_duration(ctx, &d1);
                 if (JS_IsException(d1_obj)) {
-                    JS_FreeValue(ctx, relativeTo);
+                    ctx->FreeValue(relativeTo);
                     return JS_EXCEPTION;
                 }
                 JSValue after1 = js_zoneddatetime_add(ctx, relativeTo, 1, &d1_obj);
-                JS_FreeValue(ctx, d1_obj);
+                ctx->FreeValue(d1_obj);
                 if (JS_IsException(after1)) {
-                    JS_FreeValue(ctx, relativeTo);
+                    ctx->FreeValue(relativeTo);
                     return JS_EXCEPTION;
                 }
                 JSValue d2_obj = js_create_duration(ctx, &d2);
                 if (JS_IsException(d2_obj)) {
-                    JS_FreeValue(ctx, after1);
-                    JS_FreeValue(ctx, relativeTo);
+                    ctx->FreeValue(after1);
+                    ctx->FreeValue(relativeTo);
                     return JS_EXCEPTION;
                 }
                 JSValue after2 = js_zoneddatetime_add(ctx, relativeTo, 1, &d2_obj);
-                JS_FreeValue(ctx, d2_obj);
-                JS_FreeValue(ctx, relativeTo);
+                ctx->FreeValue(d2_obj);
+                ctx->FreeValue(relativeTo);
                 if (JS_IsException(after2)) {
-                    JS_FreeValue(ctx, after1);
+                    ctx->FreeValue(after1);
                     return JS_EXCEPTION;
                 }
                 JSZonedDateTimeData *a1 = (JSZonedDateTimeData*)JS_GetOpaque(after1, js_zoneddatetime_class_id);
                 JSZonedDateTimeData *a2 = (JSZonedDateTimeData*)JS_GetOpaque(after2, js_zoneddatetime_class_id);
                 js_int128_t ns1 = ti_timespec_to_ns(&a1->ts);
                 js_int128_t ns2 = ti_timespec_to_ns(&a2->ts);
-                JS_FreeValue(ctx, after1);
-                JS_FreeValue(ctx, after2);
-                if (ns1 < ns2) return JS_NewInt32(ctx, -1);
-                if (ns1 > ns2) return JS_NewInt32(ctx, 1);
-                return JS_NewInt32(ctx, 0);
+                ctx->FreeValue(after1);
+                ctx->FreeValue(after2);
+                if (ns1 < ns2) return ctx->NewInt32(-1);
+                if (ns1 > ns2) return ctx->NewInt32(1);
+                return ctx->NewInt32(0);
             }
         }
     }
-    JS_FreeValue(ctx, relativeTo);
+    ctx->FreeValue(relativeTo);
 compare_total_ns:
     /* Compare using exact js_int128_t arithmetic */
     {
         js_int128_t total1 = duration_to_total_ns(&d1);
         js_int128_t total2 = duration_to_total_ns(&d2);
         if (total1 < total2)
-            return JS_NewInt32(ctx, -1);
+            return ctx->NewInt32(-1);
         if (total1 > total2)
-            return JS_NewInt32(ctx, 1);
-        return JS_NewInt32(ctx, 0);
+            return ctx->NewInt32(1);
+        return ctx->NewInt32(0);
     }
 }
 
@@ -1555,9 +1555,9 @@ static JSValue ti_to_temporal_relative_to_string(JSContext *ctx, const char *str
     if (r.has_tz_annotation) {
         /* ZonedDateTime: call ZonedDateTime.from directly for proper
            offset/timezone validation */
-        JSValue str_val = JS_NewString(ctx, str);
+        JSValue str_val = ctx->NewString(str);
         JSValue result = js_zoneddatetime_from(ctx, JS_UNDEFINED, 1, &str_val);
-        JS_FreeValue(ctx, str_val);
+        ctx->FreeValue(str_val);
         return result;
     } else {
         /* GetTemporalRelativeToOption returns PlainDate for all strings
@@ -1708,28 +1708,28 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
 
     if (JS_IsString(argv[0])) {
         /* String shorthand: unit is the argument, relativeTo is undefined */
-        const char *unit_str = JS_ToCString(ctx, argv[0]);
+        const char *unit_str = ctx->ToCString(argv[0]);
         if (!unit_str)
             return JS_EXCEPTION;
         unit_enum = ti_string_to_unit(unit_str, strlen(unit_str));
-        JS_FreeCString(ctx, unit_str);
+        ctx->FreeCString(unit_str);
         if (unit_enum == TI_UNIT_INVALID)
             return ctx->ThrowRangeError("invalid unit");
     } else {
         /* Object argument: read relativeTo first, then unit */
-        JSValue options = JS_ToObject(ctx, argv[0]);
+        JSValue options = ctx->ToObject(argv[0]);
         if (JS_IsException(options))
             return JS_EXCEPTION;
 
-        relativeTo_val = JS_GetPropertyStr(ctx, options, "relativeTo");
+        relativeTo_val = ctx->GetPropertyStr(options, "relativeTo");
         if (JS_IsException(relativeTo_val)) {
-            JS_FreeValue(ctx, options);
+            ctx->FreeValue(options);
             return JS_EXCEPTION;
         }
         if (!JS_IsUndefined(relativeTo_val)) {
             if (!JS_IsString(relativeTo_val) && !JS_IsObject(relativeTo_val)) {
-                JS_FreeValue(ctx, options);
-                JS_FreeValue(ctx, relativeTo_val);
+                ctx->FreeValue(options);
+                ctx->FreeValue(relativeTo_val);
                 return ctx->ThrowTypeError("invalid relativeTo");
             }
             has_relativeTo = 1;
@@ -1737,16 +1737,16 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
 
         /* Convert relativeTo string to Temporal object */
         if (has_relativeTo && JS_IsString(relativeTo_val)) {
-            const char *rt_str = JS_ToCString(ctx, relativeTo_val);
+            const char *rt_str = ctx->ToCString(relativeTo_val);
             if (!rt_str) {
-                JS_FreeValue(ctx, options);
+                ctx->FreeValue(options);
                 goto fail;
             }
-            JS_FreeValue(ctx, relativeTo_val);
+            ctx->FreeValue(relativeTo_val);
             relativeTo_val = ti_to_temporal_relative_to_string(ctx, rt_str);
-            JS_FreeCString(ctx, rt_str);
+            ctx->FreeCString(rt_str);
             if (JS_IsException(relativeTo_val)) {
-                JS_FreeValue(ctx, options);
+                ctx->FreeValue(options);
                 goto fail;
             }
         }
@@ -1755,10 +1755,10 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
             JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(relativeTo_val, js_plaindatetime_class_id);
             if (pdt && (pdt->calendar == CAL_ISO8601 || pdt->calendar == CAL_GREGORY)) {
                 JSValue plainDate = js_create_plaindate(ctx, pdt->year, pdt->month, pdt->day);
-                JS_FreeValue(ctx, relativeTo_val);
+                ctx->FreeValue(relativeTo_val);
                 relativeTo_val = plainDate;
                 if (JS_IsException(relativeTo_val)) {
-                    JS_FreeValue(ctx, options);
+                    ctx->FreeValue(options);
                     goto fail;
                 }
             }
@@ -1769,20 +1769,20 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
                 !JS_GetOpaque(relativeTo_val, js_plaindate_class_id) &&
                 !JS_GetOpaque(relativeTo_val, js_plaindatetime_class_id)) {
                 JSValue converted = ti_convert_relative_to_property_bag(ctx, relativeTo_val);
-                JS_FreeValue(ctx, relativeTo_val);
+                ctx->FreeValue(relativeTo_val);
                 relativeTo_val = converted;
                 if (JS_IsException(relativeTo_val)) {
-                    JS_FreeValue(ctx, options);
+                    ctx->FreeValue(options);
                     goto fail;
                 }
             }
         }
 
         if (ti_parse_unit_option(ctx, options, "unit", &unit_enum, 0, (TIUnit)0) < 0) {
-            JS_FreeValue(ctx, options);
+            ctx->FreeValue(options);
             goto fail;
         }
-        JS_FreeValue(ctx, options);
+        ctx->FreeValue(options);
     }
 
     is_calendar_unit = (unit_enum >= TI_UNIT_YEAR && unit_enum <= TI_UNIT_WEEK);
@@ -1839,7 +1839,7 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
 
     /* If no relativeTo and either the duration or the unit involves calendar units, throw */
     if (!has_relativeTo && (has_calendar_units || is_calendar_unit)) {
-        JS_FreeValue(ctx, relativeTo_val);
+        ctx->FreeValue(relativeTo_val);
         return ctx->ThrowRangeError("a starting point is required for durations with calendar units");
     }
 
@@ -1854,12 +1854,12 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
         JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
         if (zdt && unit_enum == TI_UNIT_DAY) {
             if (!ti_zoneddatetime_day_boundary_in_range(zdt, 1)) {
-                JS_FreeValue(ctx, relativeTo_val);
+                ctx->FreeValue(relativeTo_val);
                 return ctx->ThrowRangeError("relativeTo outside valid instant range");
             }
         }
-        JS_FreeValue(ctx, relativeTo_val);
-        return JS_NewFloat64(ctx, 0);
+        ctx->FreeValue(relativeTo_val);
+        return ctx->NewFloat64(0);
     }
 
     /* ZonedDateTime relativeTo with ISO-like calendar: use AddZonedDateTime
@@ -1873,7 +1873,7 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
             JSTimeSpec target;
             JSDurationData add_d = *s;
             if (ti_zoneddatetime_add_duration_iso(zdt->timeZone, zdt->calendar, origin, &add_d, 1, &target) < 0) {
-                JS_FreeValue(ctx, relativeTo_val);
+                ctx->FreeValue(relativeTo_val);
                 return ctx->ThrowRangeError("total result outside valid ISO range");
             }
             js_int128_t zdt_total_ns = ti_timespec_to_ns(&target)
@@ -1882,51 +1882,51 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
             if (unit_enum == TI_UNIT_DAY) {
                 JSDurationData diff;
                 if (ti_zoneddatetime_difference_iso(zdt->timeZone, zdt->calendar, origin, target, TI_UNIT_DAY, &diff) < 0) {
-                    JS_FreeValue(ctx, relativeTo_val);
+                    ctx->FreeValue(relativeTo_val);
                     return ctx->ThrowRangeError("total result outside valid ISO range");
                 }
                 if (duration_total_nudge(zdt->timeZone, zdt->calendar, origin, target, &diff, TI_UNIT_DAY, &total) < 0) {
-                    JS_FreeValue(ctx, relativeTo_val);
+                    ctx->FreeValue(relativeTo_val);
                     return ctx->ThrowRangeError("total result outside valid ISO range");
                 }
-                JS_FreeValue(ctx, relativeTo_val);
-                return JS_NewFloat64(ctx, total);
+                ctx->FreeValue(relativeTo_val);
+                return ctx->NewFloat64(total);
             } else if (unit_enum == TI_UNIT_YEAR) {
                 JSDurationData diff;
                 if (ti_zoneddatetime_difference_iso(zdt->timeZone, zdt->calendar, origin, target, TI_UNIT_YEAR, &diff) < 0) {
-                    JS_FreeValue(ctx, relativeTo_val);
+                    ctx->FreeValue(relativeTo_val);
                     return ctx->ThrowRangeError("total result outside valid ISO range");
                 }
                 if (duration_total_nudge(zdt->timeZone, zdt->calendar, origin, target, &diff, TI_UNIT_YEAR, &total) < 0) {
-                    JS_FreeValue(ctx, relativeTo_val);
+                    ctx->FreeValue(relativeTo_val);
                     return ctx->ThrowRangeError("total result outside valid ISO range");
                 }
-                JS_FreeValue(ctx, relativeTo_val);
-                return JS_NewFloat64(ctx, total);
+                ctx->FreeValue(relativeTo_val);
+                return ctx->NewFloat64(total);
             } else if (unit_enum == TI_UNIT_MONTH) {
                 JSDurationData diff;
                 if (ti_zoneddatetime_difference_iso(zdt->timeZone, zdt->calendar, origin, target, TI_UNIT_MONTH, &diff) < 0) {
-                    JS_FreeValue(ctx, relativeTo_val);
+                    ctx->FreeValue(relativeTo_val);
                     return ctx->ThrowRangeError("total result outside valid ISO range");
                 }
                 if (duration_total_nudge(zdt->timeZone, zdt->calendar, origin, target, &diff, TI_UNIT_MONTH, &total) < 0) {
-                    JS_FreeValue(ctx, relativeTo_val);
+                    ctx->FreeValue(relativeTo_val);
                     return ctx->ThrowRangeError("total result outside valid ISO range");
                 }
-                JS_FreeValue(ctx, relativeTo_val);
-                return JS_NewFloat64(ctx, total);
+                ctx->FreeValue(relativeTo_val);
+                return ctx->NewFloat64(total);
             } else if (unit_enum == TI_UNIT_WEEK) {
                 JSDurationData diff;
                 if (ti_zoneddatetime_difference_iso(zdt->timeZone, zdt->calendar, origin, target, TI_UNIT_WEEK, &diff) < 0) {
-                    JS_FreeValue(ctx, relativeTo_val);
+                    ctx->FreeValue(relativeTo_val);
                     return ctx->ThrowRangeError("total result outside valid ISO range");
                 }
                 if (duration_total_nudge(zdt->timeZone, zdt->calendar, origin, target, &diff, TI_UNIT_WEEK, &total) < 0) {
-                    JS_FreeValue(ctx, relativeTo_val);
+                    ctx->FreeValue(relativeTo_val);
                     return ctx->ThrowRangeError("total result outside valid ISO range");
                 }
-                JS_FreeValue(ctx, relativeTo_val);
-                return JS_NewFloat64(ctx, total);
+                ctx->FreeValue(relativeTo_val);
+                return ctx->NewFloat64(total);
             } else if (unit_enum == TI_UNIT_HOUR) {
                 total = duration_total_div(zdt_total_ns, 3600000000000ULL);
             } else if (unit_enum == TI_UNIT_MINUTE) {
@@ -1940,11 +1940,11 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
             } else if (unit_enum == TI_UNIT_NANOSECOND) {
                 total = (double)zdt_total_ns;
             } else {
-                JS_FreeValue(ctx, relativeTo_val);
+                ctx->FreeValue(relativeTo_val);
                 return ctx->ThrowRangeError("unit out of range");
             }
-            JS_FreeValue(ctx, relativeTo_val);
-            return JS_NewFloat64(ctx, total);
+            ctx->FreeValue(relativeTo_val);
+            return ctx->NewFloat64(total);
         }
     }
 
@@ -1960,17 +1960,17 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
             s->years, s->months, s->weeks, s->days,
             s->hours, s->minutes, s->seconds, s->milliseconds, us_val, ns_val,
             &ty, &tm, &td, &th, &tmin, &ts, &tms, &tus, &tns) < 0) {
-                JS_FreeValue(ctx, relativeTo_val);
+                ctx->FreeValue(relativeTo_val);
                 return ctx->ThrowRangeError("total result outside valid ISO range");
             }
             if (!ti_is_date_within_iso_limits(ty, tm, td)) {
-                JS_FreeValue(ctx, relativeTo_val);
+                ctx->FreeValue(relativeTo_val);
                 return ctx->ThrowRangeError("total result outside valid ISO range");
             }
             if (JS_GetOpaque(relativeTo_val, js_plaindate_class_id)) {
                 if (!pdt_is_within_limits(rel_year, rel_month, rel_day, rel_hour, rel_minute, rel_second, rel_ms, rel_us, rel_ns) ||
                     !pdt_is_within_limits(ty, tm, td, th, tmin, ts, tms, tus, tns)) {
-                    JS_FreeValue(ctx, relativeTo_val);
+                    ctx->FreeValue(relativeTo_val);
                     return ctx->ThrowRangeError("relativeTo outside valid ISO range");
                 }
             }
@@ -1995,7 +1995,7 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
                     else if (unit_enum == TI_UNIT_DAY) add_d = sign;
                     if (ti_iso_calendar_date_add(rel_year, rel_month, rel_day, add_y, add_m, add_w, add_d, &ny, &nm, &nd) < 0 ||
                         !ti_is_date_within_iso_limits(ny, nm, nd)) {
-                        JS_FreeValue(ctx, relativeTo_val);
+                        ctx->FreeValue(relativeTo_val);
                         return ctx->ThrowRangeError("total result outside valid ISO range");
                     }
                 }
@@ -2009,12 +2009,12 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
                     s->hours, s->minutes, s->seconds, s->milliseconds,
                     s->microseconds.int128_value, s->nanoseconds.int128_value,
                     &ety, &etm, &etd, &eth, &etmin, &ets, &etms, &etus, &etns) < 0) {
-                    JS_FreeValue(ctx, relativeTo_val);
+                    ctx->FreeValue(relativeTo_val);
                     return ctx->ThrowRangeError("relativeTo outside valid ISO range");
                 }
                 if (!pdt_is_within_limits(rel_year, rel_month, rel_day, rel_hour, rel_minute, rel_second, rel_ms, rel_us, rel_ns) ||
                     !pdt_is_within_limits(ety, etm, etd, eth, etmin, ets, etms, etus, etns)) {
-                    JS_FreeValue(ctx, relativeTo_val);
+                    ctx->FreeValue(relativeTo_val);
                     return ctx->ThrowRangeError("relativeTo outside valid ISO range");
                 }
             }
@@ -2039,7 +2039,7 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
                 js_int128_t target_epoch_ns = zdt_epoch_ns + total_ns;
                 js_int128_t limit = (js_int128_t)INSTANT_MAX_SECS * 1000000000LL;
                 if (target_epoch_ns < -limit || target_epoch_ns > limit) {
-                    JS_FreeValue(ctx, relativeTo_val);
+                    ctx->FreeValue(relativeTo_val);
                     return ctx->ThrowRangeError("epoch nanoseconds outside valid limits");
                 }
             }
@@ -2064,8 +2064,8 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
             goto calendar_units;
         }
 
-    JS_FreeValue(ctx, relativeTo_val);
-    return JS_NewFloat64(ctx, total);
+    ctx->FreeValue(relativeTo_val);
+    return ctx->NewFloat64(total);
 
 calendar_units:
     if (has_relativeTo && use_iso) {
@@ -2082,17 +2082,17 @@ calendar_units:
                                + (int64_t)tus * 1000LL
                                + (int64_t)tns;
         total = ti_iso_total_in_unit(rel_year, rel_month, rel_day, ty, tm, td, unit_enum, rel_time_ns, target_time_ns);
-        JS_FreeValue(ctx, relativeTo_val);
-        return JS_NewFloat64(ctx, total);
+        ctx->FreeValue(relativeTo_val);
+        return ctx->NewFloat64(total);
     }
 
     goto fail_range;
 
 fail_range:
-    JS_FreeValue(ctx, relativeTo_val);
+    ctx->FreeValue(relativeTo_val);
     return ctx->ThrowRangeError("unit out of range");
 fail:
-    JS_FreeValue(ctx, relativeTo_val);
+    ctx->FreeValue(relativeTo_val);
     return JS_EXCEPTION;
 }
 
@@ -2228,13 +2228,13 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
     if (argc >= 1 && !JS_IsUndefined(argv[0])) {
         if (!JS_IsObject(argv[0]))
             return ctx->ThrowTypeError("options must be an object");
-        options = JS_DupValue(ctx, argv[0]);
+        options = ctx->DupValue(argv[0]);
     }
 
     /* Read fractionalSecondDigits */
     if (!JS_IsUndefined(options)) {
         if (ti_get_fractional_second_digits_option(ctx, options, &precision) < 0) {
-            JS_FreeValue(ctx, options);
+            ctx->FreeValue(options);
             return JS_EXCEPTION;
         }
     }
@@ -2242,7 +2242,7 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
     /* Read roundingMode */
     if (!JS_IsUndefined(options)) {
         if (ti_get_rounding_mode_option_default(ctx, options, &roundingMode, ROUND_TRUNC) < 0) {
-            JS_FreeValue(ctx, options);
+            ctx->FreeValue(options);
             return JS_EXCEPTION;
         }
     }
@@ -2251,7 +2251,7 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
     if (!JS_IsUndefined(options)) {
         TIUnit unit;
         if (ti_parse_unit_option(ctx, options, "smallestUnit", &unit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
-            JS_FreeValue(ctx, options);
+            ctx->FreeValue(options);
             return JS_EXCEPTION;
         }
         if (unit != TI_UNIT_INVALID) {
@@ -2260,7 +2260,7 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
         }
     }
 
-    JS_FreeValue(ctx, options);
+    ctx->FreeValue(options);
 
     /* Validate smallestUnit */
     if (has_smallestUnit) {
@@ -2461,7 +2461,7 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
         return ctx->ThrowOutOfMemory();
     }
     {
-        JSValue ret = JS_NewString(ctx, (const char *)dbuf.buf);
+        JSValue ret = ctx->NewString((const char *)dbuf.buf);
         dbuf_free(&dbuf);
         return ret;
     }
@@ -2493,24 +2493,24 @@ static JSValue js_duration_toLocaleString(JSContext *ctx, JSValueConst this_val,
     for (; i < 2; i++)
         args[i] = JS_UNDEFINED;
 
-    df_obj = JS_CallConstructor(ctx, df_ctor, argc, args);
-    JS_FreeValue(ctx, df_ctor);
+    df_obj = ctx->CallConstructor(df_ctor, argc, args);
+    ctx->FreeValue(df_ctor);
     if (JS_IsException(df_obj))
         return JS_EXCEPTION;
 
     {
-        JSValue format_fn = JS_GetPropertyStr(ctx, df_obj, "format");
+        JSValue format_fn = ctx->GetPropertyStr(df_obj, "format");
         if (JS_IsException(format_fn)) {
-            JS_FreeValue(ctx, format_fn);
-            JS_FreeValue(ctx, df_obj);
+            ctx->FreeValue(format_fn);
+            ctx->FreeValue(df_obj);
             return JS_EXCEPTION;
         }
-        JSValue dur = JS_DupValue(ctx, this_val);
-        result = JS_Call(ctx, format_fn, df_obj, 1, &dur);
-        JS_FreeValue(ctx, format_fn);
-        JS_FreeValue(ctx, dur);
+        JSValue dur = ctx->DupValue(this_val);
+        result = ctx->Call(format_fn, df_obj, 1, &dur);
+        ctx->FreeValue(format_fn);
+        ctx->FreeValue(dur);
     }
-    JS_FreeValue(ctx, df_obj);
+    ctx->FreeValue(df_obj);
     return result;
 }
 
@@ -2554,28 +2554,28 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
     if (JS_IsString(argv[0])) {
         /* If argument is a string, use it as smallestUnit */
         size_t su_len;
-        smallestUnit = JS_ToCStringLen(ctx, &su_len, argv[0]);
+        smallestUnit = ctx->ToCStringLen(&su_len, argv[0]);
         if (!smallestUnit)
             return JS_EXCEPTION;
-        options = JS_NewObjectProto(ctx, JS_NULL);
+        options = ctx->NewObjectProto(JS_NULL);
         if (JS_IsException(options)) {
-            JS_FreeCString(ctx, smallestUnit);
+            ctx->FreeCString(smallestUnit);
             return JS_EXCEPTION;
         }
         {
-            JSValue su_str = JS_NewStringLen(ctx, smallestUnit, su_len);
-            JS_FreeCString(ctx, smallestUnit);
+            JSValue su_str = ctx->NewStringLen(smallestUnit, su_len);
+            ctx->FreeCString(smallestUnit);
             if (JS_IsException(su_str)) {
-                JS_FreeValue(ctx, options);
+                ctx->FreeValue(options);
                 return JS_EXCEPTION;
             }
-            if (JS_SetPropertyStr(ctx, options, "smallestUnit", su_str) < 0) {
-                JS_FreeValue(ctx, options);
+            if (ctx->SetPropertyStr(options, "smallestUnit", su_str) < 0) {
+                ctx->FreeValue(options);
                 return JS_EXCEPTION;
             }
         }
     } else if (JS_IsObject(argv[0])) {
-        options = JS_ToObject(ctx, argv[0]);
+        options = ctx->ToObject(argv[0]);
         if (JS_IsException(options))
             return JS_EXCEPTION;
     } else {
@@ -2585,43 +2585,43 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
     {
         int has_smallest_unit = 0, has_largest_unit = 0;
         if (ti_parse_unit_option(ctx, options, "largestUnit", &largestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED | TI_UNIT_OPT_ALLOW_AUTO, TI_UNIT_INVALID) < 0) {
-            JS_FreeValue(ctx, options);
-            JS_FreeValue(ctx, relativeTo_val);
+            ctx->FreeValue(options);
+            ctx->FreeValue(relativeTo_val);
             return JS_EXCEPTION;
         }
         has_largest_unit = (largestUnit != TI_UNIT_INVALID);
 
         /* Read and validate relativeTo */
         {
-            JSValue rt = JS_GetPropertyStr(ctx, options, "relativeTo");
+            JSValue rt = ctx->GetPropertyStr(options, "relativeTo");
             if (JS_IsException(rt)) {
-                JS_FreeValue(ctx, options);
-                JS_FreeValue(ctx, relativeTo_val);
+                ctx->FreeValue(options);
+                ctx->FreeValue(relativeTo_val);
                 return JS_EXCEPTION;
             }
             if (!JS_IsUndefined(rt)) {
                 has_relativeTo = 1;
                 if (JS_IsString(rt)) {
-                    const char *rt_str = JS_ToCString(ctx, rt);
+                    const char *rt_str = ctx->ToCString(rt);
                     if (!rt_str) {
-                        JS_FreeValue(ctx, rt);
-                        JS_FreeValue(ctx, options);
-                        JS_FreeValue(ctx, relativeTo_val);
+                        ctx->FreeValue(rt);
+                        ctx->FreeValue(options);
+                        ctx->FreeValue(relativeTo_val);
                         return JS_EXCEPTION;
                     }
                     if (ti_is_minus_zero_year(rt_str)) {
-                        JS_FreeCString(ctx, rt_str);
-                        JS_FreeValue(ctx, rt);
-                        JS_FreeValue(ctx, options);
-                        JS_FreeValue(ctx, relativeTo_val);
+                        ctx->FreeCString(rt_str);
+                        ctx->FreeValue(rt);
+                        ctx->FreeValue(options);
+                        ctx->FreeValue(relativeTo_val);
                         return ctx->ThrowRangeError("minus zero year is not allowed");
                     }
-                    JS_FreeValue(ctx, rt);
+                    ctx->FreeValue(rt);
                     rt = ti_to_temporal_relative_to_string(ctx, rt_str);
-                    JS_FreeCString(ctx, rt_str);
+                    ctx->FreeCString(rt_str);
                     if (JS_IsException(rt)) {
-                        JS_FreeValue(ctx, options);
-                        JS_FreeValue(ctx, relativeTo_val);
+                        ctx->FreeValue(options);
+                        ctx->FreeValue(relativeTo_val);
                         return JS_EXCEPTION;
                     }
                     relativeTo_val = rt;
@@ -2629,11 +2629,11 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                     JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(rt, js_plaindatetime_class_id);
                     if (pdt && (pdt->calendar == CAL_ISO8601 || pdt->calendar == CAL_GREGORY)) {
                         JSValue plainDate = js_create_plaindate(ctx, pdt->year, pdt->month, pdt->day);
-                        JS_FreeValue(ctx, rt);
+                        ctx->FreeValue(rt);
                         rt = plainDate;
                         if (JS_IsException(rt)) {
-                            JS_FreeValue(ctx, options);
-                            JS_FreeValue(ctx, relativeTo_val);
+                            ctx->FreeValue(options);
+                            ctx->FreeValue(relativeTo_val);
                             return JS_EXCEPTION;
                         }
                     }
@@ -2641,50 +2641,50 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                         !JS_GetOpaque(rt, js_plaindate_class_id) &&
                         !JS_GetOpaque(rt, js_plaindatetime_class_id)) {
                         JSValue converted = ti_convert_relative_to_property_bag(ctx, rt);
-                        JS_FreeValue(ctx, rt);
+                        ctx->FreeValue(rt);
                         rt = converted;
                         if (JS_IsException(rt)) {
-                            JS_FreeValue(ctx, options);
-                            JS_FreeValue(ctx, relativeTo_val);
+                            ctx->FreeValue(options);
+                            ctx->FreeValue(relativeTo_val);
                             return JS_EXCEPTION;
                         }
                     }
                     relativeTo_val = rt;
                 } else {
-                    JS_FreeValue(ctx, rt);
-                    JS_FreeValue(ctx, options);
-                    JS_FreeValue(ctx, relativeTo_val);
+                    ctx->FreeValue(rt);
+                    ctx->FreeValue(options);
+                    ctx->FreeValue(relativeTo_val);
                     return ctx->ThrowTypeError("invalid relativeTo");
                 }
             } else {
-                JS_FreeValue(ctx, rt);
+                ctx->FreeValue(rt);
             }
         }
 
         if (ti_get_rounding_increment_option(ctx, options, &roundingIncrement) < 0) {
-            JS_FreeValue(ctx, options);
-            JS_FreeValue(ctx, relativeTo_val);
+            ctx->FreeValue(options);
+            ctx->FreeValue(relativeTo_val);
             return JS_EXCEPTION;
         }
 
         /* Read roundingMode */
         if (ti_get_rounding_mode_option(ctx, options, &mode) < 0) {
-            JS_FreeValue(ctx, options);
-            JS_FreeValue(ctx, relativeTo_val);
+            ctx->FreeValue(options);
+            ctx->FreeValue(relativeTo_val);
             return JS_EXCEPTION;
         }
 
         if (ti_parse_unit_option(ctx, options, "smallestUnit", &unit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
-            JS_FreeValue(ctx, options);
-            JS_FreeValue(ctx, relativeTo_val);
+            ctx->FreeValue(options);
+            ctx->FreeValue(relativeTo_val);
             return JS_EXCEPTION;
         }
         if (unit != TI_UNIT_INVALID)
             has_smallest_unit = 1;
 
         if (!has_smallest_unit && !has_largest_unit) {
-            JS_FreeValue(ctx, options);
-            JS_FreeValue(ctx, relativeTo_val);
+            ctx->FreeValue(options);
+            ctx->FreeValue(relativeTo_val);
             return ctx->ThrowRangeError("smallestUnit or largestUnit is required");
         }
         if (!has_smallest_unit) {
@@ -2692,7 +2692,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
         }
     }
 
-    JS_FreeValue(ctx, options);
+    ctx->FreeValue(options);
 
     /* Compute existing largest unit and default largestUnit if not provided */
     {
@@ -2702,14 +2702,14 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
         }
         if (!has_relativeTo) {
             if (existingLargestUnit <= TI_UNIT_WEEK || largestUnit <= TI_UNIT_WEEK) {
-                JS_FreeValue(ctx, relativeTo_val);
+                ctx->FreeValue(relativeTo_val);
                 return ctx->ThrowRangeError("a starting point is required for durations with calendar units");
             }
         }
     }
     /* Validate largestUnit >= smallestUnit (smallestUnit must not be larger than largestUnit) */
     if (unit < largestUnit) {
-        JS_FreeValue(ctx, relativeTo_val);
+        ctx->FreeValue(relativeTo_val);
         return ctx->ThrowRangeError("smallestUnit must not be larger than largestUnit");
     }
     /* Validate roundingIncrement */
@@ -2723,12 +2723,12 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
             maximum = 1000;
         }
         if (maximum > 0 && (roundingIncrement >= maximum || maximum % roundingIncrement != 0)) {
-            JS_FreeValue(ctx, relativeTo_val);
+            ctx->FreeValue(relativeTo_val);
             return ctx->ThrowRangeError("invalid roundingIncrement");
         }
         /* Calendar units with roundingIncrement > 1 require largestUnit == smallestUnit */
         if (roundingIncrement > 1 && unit <= TI_UNIT_DAY && unit != largestUnit) {
-            JS_FreeValue(ctx, relativeTo_val);
+            ctx->FreeValue(relativeTo_val);
             return ctx->ThrowRangeError("invalid roundingIncrement");
         }
     }
@@ -2814,11 +2814,11 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                 if (has_timeZone && is_calendar_unit && (unit != TI_UNIT_NANOSECOND || roundingIncrement != 1)) {
                     JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
                     if (zdt && !ti_zoneddatetime_day_boundary_in_range(zdt, 1)) {
-                        JS_FreeValue(ctx, relativeTo_val);
+                        ctx->FreeValue(relativeTo_val);
                         return ctx->ThrowRangeError("relativeTo outside valid instant range");
                     }
                 }
-                JS_FreeValue(ctx, relativeTo_val);
+                ctx->FreeValue(relativeTo_val);
                 return js_create_duration(ctx, s);
             }
 
@@ -2830,7 +2830,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                     JSTimeSpec target;
                     JSDurationData add_d = *s;
                     if (ti_zoneddatetime_add_duration_iso(zdt->timeZone, zdt->calendar, origin, &add_d, 1, &target) < 0) {
-                        JS_FreeValue(ctx, relativeTo_val);
+                        ctx->FreeValue(relativeTo_val);
                         return ctx->ThrowRangeError("round result outside valid range");
                     }
 
@@ -2853,17 +2853,17 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                         if (effective_largest >= TI_UNIT_YEAR && effective_largest <= TI_UNIT_DAY) {
                             JSDurationData diff;
                             if (ti_zoneddatetime_difference_iso(zdt->timeZone, zdt->calendar, origin, target, effective_largest, &diff) < 0) {
-                                JS_FreeValue(ctx, relativeTo_val);
+                                ctx->FreeValue(relativeTo_val);
                                 return ctx->ThrowRangeError("round result outside valid range");
                             }
-                            JS_FreeValue(ctx, relativeTo_val);
+                            ctx->FreeValue(relativeTo_val);
                             return js_create_duration(ctx, &diff);
                         } else {
                             js_int128_t pdt_total_ns = ti_timespec_to_ns(&target)
                                               - (ti_timespec_to_ns(&origin));
                             JSDurationData pdt_diff;
                             duration_format_time_ns(pdt_total_ns, effective_largest, &pdt_diff);
-                            JS_FreeValue(ctx, relativeTo_val);
+                            ctx->FreeValue(relativeTo_val);
                             return js_create_duration(ctx, &pdt_diff);
                         }
                     }
@@ -2872,14 +2872,14 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                         /* Date largestUnit */
                         JSDurationData diff;
                         if (ti_zoneddatetime_difference_iso(zdt->timeZone, zdt->calendar, origin, target, effective_largest, &diff) < 0) {
-                            JS_FreeValue(ctx, relativeTo_val);
+                            ctx->FreeValue(relativeTo_val);
                             return ctx->ThrowRangeError("round result outside valid range");
                         }
                         if (unit >= TI_UNIT_YEAR && unit <= TI_UNIT_DAY) {
                             /* Calendar unit rounding using NudgeToCalendarUnit */
                             double total;
                             if (duration_total_nudge(zdt->timeZone, zdt->calendar, origin, target, &diff, unit, &total) < 0) {
-                                JS_FreeValue(ctx, relativeTo_val);
+                                ctx->FreeValue(relativeTo_val);
                                 return ctx->ThrowRangeError("round result outside valid range");
                             }
                             double q = total / (double)roundingIncrement;
@@ -2924,13 +2924,13 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                             new_d.milliseconds = 0;
                             new_d.microseconds.int128_value = 0;
                             new_d.nanoseconds.int128_value = 0;
-                            JS_FreeValue(ctx, relativeTo_val);
+                            ctx->FreeValue(relativeTo_val);
                             return js_create_duration(ctx, &new_d);
                         } else {
                             /* Time unit rounding using NudgeToZonedTime */
                             JSDurationData zdt_time_diff;
                             if (ti_zoneddatetime_difference_iso(zdt->timeZone, zdt->calendar, origin, target, effective_largest, &zdt_time_diff) < 0) {
-                                JS_FreeValue(ctx, relativeTo_val);
+                                ctx->FreeValue(relativeTo_val);
                                 return ctx->ThrowRangeError("round result outside valid range");
                             }
                             {
@@ -2941,7 +2941,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                                         + (int64_t)diff.nanoseconds.int128_value;
                             }
                             if (time_ns == 0) {
-                                JS_FreeValue(ctx, relativeTo_val);
+                                ctx->FreeValue(relativeTo_val);
                                 return js_create_duration(ctx, &diff);
                             }
                             int sign = duration_sign(&diff);
@@ -3028,7 +3028,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                                 round_result.microseconds.int128_value = rsign * (ns / 1000LL);
                                 round_result.nanoseconds.int128_value = rsign * (ns % 1000LL);
                             }
-                            JS_FreeValue(ctx, relativeTo_val);
+                            ctx->FreeValue(relativeTo_val);
                             return js_create_duration(ctx, &round_result);
                         }
                     } else {
@@ -3040,7 +3040,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                         js_int128_t inst_rounded_ns = ti_round_to_increment128(inst_total_ns, inst_inc_ns, mode);
                         JSDurationData inst_diff;
                         duration_format_time_ns(inst_rounded_ns, effective_largest, &inst_diff);
-                        JS_FreeValue(ctx, relativeTo_val);
+                        ctx->FreeValue(relativeTo_val);
                         return js_create_duration(ctx, &inst_diff);
                     }
                 }
@@ -3058,17 +3058,17 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                     s->years, s->months, s->weeks, s->days,
                     s->hours, s->minutes, s->seconds, s->milliseconds, us_val, ns_val,
                     &ty, &tm, &td, &th, &tmin, &ts, &tms, &tus, &tns) < 0) {
-                    JS_FreeValue(ctx, relativeTo_val);
+                    ctx->FreeValue(relativeTo_val);
                     return ctx->ThrowRangeError("rounded date outside valid ISO range");
                 }
                 if (!ti_is_date_within_iso_limits(ty, tm, td)) {
-                    JS_FreeValue(ctx, relativeTo_val);
+                    ctx->FreeValue(relativeTo_val);
                     return ctx->ThrowRangeError("rounded date outside valid ISO range");
                 }
                 if (!has_timeZone) {
                     if (!pdt_is_within_limits(rel_year, rel_month, rel_day, rel_hour, rel_minute, rel_second, rel_ms, rel_us, rel_ns) ||
                         !pdt_is_within_limits(ty, tm, td, th, tmin, ts, tms, tus, tns)) {
-                        JS_FreeValue(ctx, relativeTo_val);
+                        ctx->FreeValue(relativeTo_val);
                         return ctx->ThrowRangeError("relativeTo outside valid ISO range");
                     }
                 }
@@ -3080,7 +3080,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                         ty, tm, td, th, tmin, ts, tms, tus, tns,
                         largestUnit,
                         &diff) < 0) {
-                    JS_FreeValue(ctx, relativeTo_val);
+                    ctx->FreeValue(relativeTo_val);
                     return JS_EXCEPTION;
                 }
 
@@ -3092,7 +3092,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                                                     &diff, largestUnit, unit,
                                                     roundingIncrement, mode,
                                                     has_timeZone, &out) < 0) {
-                    JS_FreeValue(ctx, relativeTo_val);
+                    ctx->FreeValue(relativeTo_val);
                     return JS_EXCEPTION;
                 }
                 memset(&result, 0, sizeof(result));
@@ -3115,12 +3115,12 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                         s->hours, s->minutes, s->seconds, s->milliseconds,
                         s->microseconds.int128_value, s->nanoseconds.int128_value,
                         &ty, &tm, &td, &th, &tmin, &ts, &tms, &tus, &tns) < 0) {
-                        JS_FreeValue(ctx, relativeTo_val);
+                        ctx->FreeValue(relativeTo_val);
                         return ctx->ThrowRangeError("relativeTo outside valid ISO range");
                     }
                     if (!pdt_is_within_limits(rel_year, rel_month, rel_day, rel_hour, rel_minute, rel_second, rel_ms, rel_us, rel_ns) ||
                         !pdt_is_within_limits(ty, tm, td, th, tmin, ts, tms, tus, tns)) {
-                        JS_FreeValue(ctx, relativeTo_val);
+                        ctx->FreeValue(relativeTo_val);
                         return ctx->ThrowRangeError("relativeTo outside valid ISO range");
                     }
                 } else {
@@ -3139,8 +3139,8 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                             js_int128_t target_epoch_ns = zdt_epoch_ns + duration_ns;
                             js_int128_t limit = (js_int128_t)INSTANT_MAX_SECS * 1000000000LL;
                             if (target_epoch_ns < -limit || target_epoch_ns > limit) {
-                            JS_FreeValue(ctx, relativeTo_val);
-                                JS_FreeValue(ctx, relativeTo_val);
+                            ctx->FreeValue(relativeTo_val);
+                                ctx->FreeValue(relativeTo_val);
                                 return ctx->ThrowRangeError("relativeTo outside valid instant range");
                             }
                         }
@@ -3266,19 +3266,19 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
             total_ns = duration_to_total_ns(s);
             unit_ns = ti_unit_to_nanoseconds(unit);
             if (unit_ns <= 0) {
-                JS_FreeValue(ctx, relativeTo_val);
+                ctx->FreeValue(relativeTo_val);
                 return ctx->ThrowRangeError("invalid unit");
             }
             inc_ns = unit_ns * roundingIncrement;
             rounded_ns = ti_round_to_increment128(total_ns, inc_ns, mode);
             if (duration_from_total_ns(rounded_ns, largestUnit, &result) < 0) {
-                JS_FreeValue(ctx, relativeTo_val);
+                ctx->FreeValue(relativeTo_val);
                 return ctx->ThrowRangeError("result out of range");
             }
         }
     }
 
-    JS_FreeValue(ctx, relativeTo_val);
+    ctx->FreeValue(relativeTo_val);
     duration_round_fields_to_float64(&result);
     if (duration_is_out_of_range(&result))
         return ctx->ThrowRangeError("duration out of range");
@@ -3342,7 +3342,7 @@ int js_add_duration(JSContext *ctx, JSValue temporal_obj)
                                JS_NEW_CTOR_NO_GLOBAL);
     if (JS_IsException(ctor))
         return -1;
-    if (JS_DefinePropertyValueStr(ctx, temporal_obj, "Duration", ctor,
+    if (ctx->DefinePropertyValueStr(temporal_obj, "Duration", ctor,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
         return -1;
     return 0;

@@ -27,7 +27,7 @@ static JSValue JS_ToBigIntCtorFree(JSContext *ctx, JSValue val)
     switch((int)(tag)) {
     case JS_TAG_INT:
     case JS_TAG_BOOL:
-        val = JS_NewBigInt64(ctx, val.as_int());
+        val = ctx->NewBigInt64(val.as_int());
         break;
     case JS_TAG_SHORT_BIG_INT:
     case JS_TAG_BIG_INT:
@@ -62,7 +62,7 @@ static JSValue JS_ToBigIntCtorFree(JSContext *ctx, JSValue val)
     case JS_TAG_NULL:
     case JS_TAG_UNDEFINED:
     default:
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
         return ctx->ThrowTypeError("cannot convert to BigInt");
     }
     return val;
@@ -74,19 +74,19 @@ static JSValue js_bigint_constructor(JSContext *ctx,
 {
     if (!JS_IsUndefined(new_target))
         return ctx->ThrowTypeErrorNotAConstructor(new_target);
-    return JS_ToBigIntCtorFree(ctx, JS_DupValue(ctx, argv[0]));
+    return JS_ToBigIntCtorFree(ctx, ctx->DupValue(argv[0]));
 }
 
 static JSValue js_thisBigIntValue(JSContext *ctx, JSValueConst this_val)
 {
-    if (JS_IsBigInt(ctx, this_val))
-        return JS_DupValue(ctx, this_val);
+    if (ctx->IsBigInt(this_val))
+        return ctx->DupValue(this_val);
 
     if (this_val.tag() == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(this_val);
         if (p->class_id == JS_CLASS_BIG_INT) {
-            if (JS_IsBigInt(ctx, p->u.object_data))
-                return JS_DupValue(ctx, p->u.object_data);
+            if (ctx->IsBigInt(p->u.object_data))
+                return ctx->DupValue(p->u.object_data);
         }
     }
     return ctx->ThrowTypeError("not a BigInt");
@@ -110,10 +110,10 @@ static JSValue js_bigint_toString(JSContext *ctx, JSValueConst this_val,
             goto fail;
     }
     ret = js_bigint_to_string1(ctx, val, base);
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     return ret;
  fail:
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     return JS_EXCEPTION;
 }
 
@@ -127,7 +127,7 @@ static JSValue js_bigint_toLocaleString(JSContext *ctx, JSValueConst this_val,
         if (JS_IsException(val))
             return val;
         ret = ctx->locale_callbacks->bigint_toLocaleString(ctx, val, argc, argv);
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
         return ret;
     }
     
@@ -149,13 +149,13 @@ static JSValue js_bigint_asUintN(JSContext *ctx,
     JSBigInt *p;
     JSBigIntBuf buf;
     
-    if (JS_ToIndex(ctx, &bits, argv[0]))
+    if (ctx->ToIndex(&bits, argv[0]))
         return JS_EXCEPTION;
     a = JS_ToBigInt(ctx, argv[1]);
     if (JS_IsException(a))
         return JS_EXCEPTION;
     if (bits == 0) {
-        JS_FreeValue(ctx, a);
+        ctx->FreeValue(a);
         res = __JS_NewShortBigInt(ctx, 0);
     } else if (a.tag() == JS_TAG_SHORT_BIG_INT) {
         /* fast case */
@@ -193,7 +193,7 @@ static JSValue js_bigint_asUintN(JSContext *ctx,
             len = min_int64(len64, INT32_MAX);
             r = js_bigint_new(ctx, len);
             if (!r) {
-                JS_FreeValue(ctx, a);
+                ctx->FreeValue(a);
                 return JS_EXCEPTION;
             }
             /* sign extend */
@@ -216,13 +216,13 @@ static JSValue js_bigint_asUintN(JSContext *ctx,
             if (!asIntN) {
                 r = js_bigint_extend(ctx, r, 0);
                 if (!r) {
-                    JS_FreeValue(ctx, a);
+                    ctx->FreeValue(a);
                     return JS_EXCEPTION;
                 }
             } else {
                 r = js_bigint_normalize(ctx, r);
             }
-            JS_FreeValue(ctx, a);
+            ctx->FreeValue(a);
             res = JS_CompactBigInt(ctx, r);
         }
     }
@@ -253,7 +253,7 @@ static int JS_AddIntrinsicBigInt(JSContext *ctx)
                                      0);
     if (JS_IsException(obj1))
         return -1;
-    JS_FreeValue(ctx, obj1);
+    ctx->FreeValue(obj1);
     return 0;
 }
 
@@ -280,7 +280,7 @@ int JS_AddIntrinsicBasicObjects(JSContext *ctx)
                                            countof(js_function_proto_funcs) + 3 + 2);
     if (JS_IsException(ctx->function_proto))
         return -1;
-    ctx->class_proto[JS_CLASS_BYTECODE_FUNCTION] = JS_DupValue(ctx, ctx->function_proto);
+    ctx->class_proto[JS_CLASS_BYTECODE_FUNCTION] = ctx->DupValue(ctx->function_proto);
 
     ctx->global_obj = JS_NewObjectProtoClassAlloc(ctx, ctx->class_proto[JS_CLASS_OBJECT],
                                                   JS_CLASS_GLOBAL_OBJECT, 64);
@@ -334,17 +334,17 @@ int JS_AddIntrinsicBasicObjects(JSContext *ctx)
                                       funcs, 2,
                                       0);
         if (JS_IsException(func_obj)) {
-            JS_FreeValue(ctx, obj);
+            ctx->FreeValue(obj);
             return -1;
         }
-        ctx->native_error_proto[i] = JS_GetProperty(ctx, func_obj, JS_ATOM_prototype);
-        JS_FreeValue(ctx, func_obj);
+        ctx->native_error_proto[i] = ctx->GetProperty(func_obj, JS_ATOM_prototype);
+        ctx->FreeValue(func_obj);
         if (JS_IsException(ctx->native_error_proto[i])) {
-            JS_FreeValue(ctx, obj);
+            ctx->FreeValue(obj);
             return -1;
         }
     }
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
 
     /* Array */
     obj = JS_NewCConstructor(ctx, JS_CLASS_ARRAY, "Array",
@@ -410,17 +410,17 @@ int JS_AddIntrinsicBaseObjects(JSContext *ctx)
     if (JS_IsException(ctx->throw_type_error))
         return -1;
     /* add caller and arguments properties to throw a TypeError */
-    if (JS_DefineProperty(ctx, ctx->function_proto, JS_ATOM_caller, JS_UNDEFINED,
+    if (ctx->DefineProperty(ctx->function_proto, JS_ATOM_caller, JS_UNDEFINED,
                           ctx->throw_type_error, ctx->throw_type_error,
                           JS_PROP_HAS_GET | JS_PROP_HAS_SET |
                           JS_PROP_HAS_CONFIGURABLE | JS_PROP_CONFIGURABLE) < 0)
         return -1;
-    if (JS_DefineProperty(ctx, ctx->function_proto, JS_ATOM_arguments, JS_UNDEFINED,
+    if (ctx->DefineProperty(ctx->function_proto, JS_ATOM_arguments, JS_UNDEFINED,
                           ctx->throw_type_error, ctx->throw_type_error,
                           JS_PROP_HAS_GET | JS_PROP_HAS_SET |
                           JS_PROP_HAS_CONFIGURABLE | JS_PROP_CONFIGURABLE) < 0)
         return -1;
-    JS_FreeValue(ctx, js_object_seal(ctx, JS_UNDEFINED, 1, (JSValueConst *)&ctx->throw_type_error, 1));
+    ctx->FreeValue(js_object_seal(ctx, JS_UNDEFINED, 1, (JSValueConst *)&ctx->throw_type_error, 1));
 
     /* Object */
     obj1 = JS_NewCConstructor(ctx, JS_CLASS_OBJECT, "Object",
@@ -431,7 +431,7 @@ int JS_AddIntrinsicBaseObjects(JSContext *ctx)
                               JS_NEW_CTOR_PROTO_EXIST);
     if (JS_IsException(obj1))
         return -1;
-    JS_FreeValue(ctx, obj1);
+    ctx->FreeValue(obj1);
     
     /* Function */
     ft.generic_magic = js_function_constructor;
@@ -461,18 +461,18 @@ int JS_AddIntrinsicBaseObjects(JSContext *ctx)
     obj1 = JS_NewCFunctionData(ctx, js_iterator_constructor_getset,
                                0, 0, 1, (JSValueConst *)&obj2);
     if (JS_IsException(obj1)) {
-        JS_FreeValue(ctx, obj2);
+        ctx->FreeValue(obj2);
         return -1;
     }
-    if (JS_DefineProperty(ctx, ctx->class_proto[JS_CLASS_ITERATOR],
+    if (ctx->DefineProperty(ctx->class_proto[JS_CLASS_ITERATOR],
                           JS_ATOM_constructor, JS_UNDEFINED,
                           obj1, obj1,
                           JS_PROP_HAS_GET | JS_PROP_HAS_SET | JS_PROP_CONFIGURABLE) < 0) {
-        JS_FreeValue(ctx, obj2);
-        JS_FreeValue(ctx, obj1);
+        ctx->FreeValue(obj2);
+        ctx->FreeValue(obj1);
         return -1;
     }
-    JS_FreeValue(ctx, obj1);
+    ctx->FreeValue(obj1);
     ctx->iterator_ctor = obj2;
     
     ctx->class_proto[JS_CLASS_ITERATOR_HELPER] =
@@ -482,10 +482,10 @@ int JS_AddIntrinsicBaseObjects(JSContext *ctx)
     if (JS_IsException(ctx->class_proto[JS_CLASS_ITERATOR_HELPER]))
         return -1;
     ctx->class_proto[JS_CLASS_ITERATOR_CONCAT] =
-        JS_DupValue(ctx, ctx->class_proto[JS_CLASS_ITERATOR_HELPER]);
+        ctx->DupValue(ctx->class_proto[JS_CLASS_ITERATOR_HELPER]);
     /* the zip iterators share the iterator helper prototype */
     ctx->class_proto[JS_CLASS_ITERATOR_ZIP] =
-        JS_DupValue(ctx, ctx->class_proto[JS_CLASS_ITERATOR_HELPER]);
+        ctx->DupValue(ctx->class_proto[JS_CLASS_ITERATOR_HELPER]);
                        
     ctx->class_proto[JS_CLASS_ITERATOR_WRAP] =
         JS_NewObjectProtoList(ctx, ctx->class_proto[JS_CLASS_ITERATOR], 
@@ -496,7 +496,7 @@ int JS_AddIntrinsicBaseObjects(JSContext *ctx)
 
     /* needed to initialize arguments[Symbol.iterator] */
     ctx->array_proto_values =
-        JS_GetProperty(ctx, ctx->class_proto[JS_CLASS_ARRAY], JS_ATOM_values);
+        ctx->GetProperty(ctx->class_proto[JS_CLASS_ARRAY], JS_ATOM_values);
     if (JS_IsException(ctx->array_proto_values))
         return -1;
 
@@ -523,8 +523,8 @@ int JS_AddIntrinsicBaseObjects(JSContext *ctx)
                                      JS_NEW_CTOR_PROTO_CLASS);
     if (JS_IsException(obj1))
         return -1;
-    JS_FreeValue(ctx, obj1);
-    if (JS_SetObjectData(ctx, ctx->class_proto[JS_CLASS_NUMBER], JS_NewInt32(ctx, 0)))
+    ctx->FreeValue(obj1);
+    if (JS_SetObjectData(ctx, ctx->class_proto[JS_CLASS_NUMBER], ctx->NewInt32(0)))
         return -1;
     
     /* Boolean */
@@ -536,8 +536,8 @@ int JS_AddIntrinsicBaseObjects(JSContext *ctx)
                                      JS_NEW_CTOR_PROTO_CLASS);
     if (JS_IsException(obj1))
         return -1;
-    JS_FreeValue(ctx, obj1);
-    if (JS_SetObjectData(ctx, ctx->class_proto[JS_CLASS_BOOLEAN], JS_NewBool(ctx, FALSE)))
+    ctx->FreeValue(obj1);
+    if (JS_SetObjectData(ctx, ctx->class_proto[JS_CLASS_BOOLEAN], ctx->NewBool(FALSE)))
         return -1;
 
     /* String */
@@ -549,7 +549,7 @@ int JS_AddIntrinsicBaseObjects(JSContext *ctx)
                                      JS_NEW_CTOR_PROTO_CLASS);
     if (JS_IsException(obj1))
         return -1;
-    JS_FreeValue(ctx, obj1);
+    ctx->FreeValue(obj1);
     if (JS_SetObjectData(ctx, ctx->class_proto[JS_CLASS_STRING], JS_AtomToString(ctx, JS_ATOM_empty_string)))
         return -1;
 
@@ -578,7 +578,7 @@ int JS_AddIntrinsicBaseObjects(JSContext *ctx)
                                      0);
     if (JS_IsException(obj1))
         return -1;
-    JS_FreeValue(ctx, obj1);
+    ctx->FreeValue(obj1);
     
     /* ES6 Generator */
     ctx->class_proto[JS_CLASS_GENERATOR] =
@@ -598,7 +598,7 @@ int JS_AddIntrinsicBaseObjects(JSContext *ctx)
                                      JS_NEW_CTOR_NO_GLOBAL | JS_NEW_CTOR_READONLY);
     if (JS_IsException(obj1))
         return -1;
-    JS_FreeValue(ctx, obj1);
+    ctx->FreeValue(obj1);
     if (JS_SetConstructor2(ctx, ctx->class_proto[JS_CLASS_GENERATOR_FUNCTION],
                            ctx->class_proto[JS_CLASS_GENERATOR],
                            JS_PROP_CONFIGURABLE, JS_PROP_CONFIGURABLE))
@@ -614,10 +614,10 @@ int JS_AddIntrinsicBaseObjects(JSContext *ctx)
                               0);
     if (JS_IsException(obj1))
         return -1;
-    JS_FreeValue(ctx, obj1);
+    ctx->FreeValue(obj1);
 
     /* global properties */
-    ctx->eval_obj = JS_GetProperty(ctx, ctx->global_obj, JS_ATOM_eval);
+    ctx->eval_obj = ctx->GetProperty(ctx->global_obj, JS_ATOM_eval);
     if (JS_IsException(ctx->eval_obj))
         return -1;
     

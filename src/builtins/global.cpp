@@ -53,7 +53,7 @@ static JSValue js_global_decodeURI(JSContext *ctx, JSValueConst this_val,
     JSString *p;
     int k, c, c1, n, c_min;
 
-    str = JS_ToString(ctx, argv[0]);
+    str = ctx->ToString(argv[0]);
     if (JS_IsException(str))
         return str;
 
@@ -112,11 +112,11 @@ static JSValue js_global_decodeURI(JSContext *ctx, JSValueConst this_val,
         }
         string_buffer_putc(b, c);
     }
-    JS_FreeValue(ctx, str);
+    ctx->FreeValue(str);
     return string_buffer_end(b);
 
 fail:
-    JS_FreeValue(ctx, str);
+    ctx->FreeValue(str);
     string_buffer_free(b);
     return JS_EXCEPTION;
 }
@@ -165,7 +165,7 @@ static JSValue js_global_encodeURI(JSContext *ctx, JSValueConst this_val,
     JSString *p;
     int k, c, c1;
 
-    str = JS_ToString(ctx, argv[0]);
+    str = ctx->ToString(argv[0]);
     if (JS_IsException(str))
         return str;
 
@@ -212,11 +212,11 @@ static JSValue js_global_encodeURI(JSContext *ctx, JSValueConst this_val,
             }
         }
     }
-    JS_FreeValue(ctx, str);
+    ctx->FreeValue(str);
     return string_buffer_end(b);
 
 fail:
-    JS_FreeValue(ctx, str);
+    ctx->FreeValue(str);
     string_buffer_free(b);
     return JS_EXCEPTION;
 }
@@ -229,7 +229,7 @@ static JSValue js_global_escape(JSContext *ctx, JSValueConst this_val,
     JSString *p;
     int i, len, c;
 
-    str = JS_ToString(ctx, argv[0]);
+    str = ctx->ToString(argv[0]);
     if (JS_IsException(str))
         return str;
 
@@ -243,7 +243,7 @@ static JSValue js_global_escape(JSContext *ctx, JSValueConst this_val,
             encodeURI_hex(b, c);
         }
     }
-    JS_FreeValue(ctx, str);
+    ctx->FreeValue(str);
     return string_buffer_end(b);
 }
 
@@ -255,7 +255,7 @@ static JSValue js_global_unescape(JSContext *ctx, JSValueConst this_val,
     JSString *p;
     int i, len, c, n;
 
-    str = JS_ToString(ctx, argv[0]);
+    str = ctx->ToString(argv[0]);
     if (JS_IsException(str))
         return str;
 
@@ -278,7 +278,7 @@ static JSValue js_global_unescape(JSContext *ctx, JSValueConst this_val,
         }
         string_buffer_putc16(b, c);
     }
-    JS_FreeValue(ctx, str);
+    ctx->FreeValue(str);
     return string_buffer_end(b);
 }
 

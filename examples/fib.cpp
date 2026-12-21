@@ -22,6 +22,8 @@
  * THE SOFTWARE.
  */
 #include "quickjs.h"
+#define JS_HOST_BUILD
+#include "internal.h"
 
 #define countof(x) (sizeof(x) / sizeof((x)[0]))
 
@@ -39,10 +41,10 @@ static JSValue js_fib(JSContext *ctx, JSValueConst this_val,
                       int argc, JSValueConst *argv)
 {
     int n, res;
-    if (JS_ToInt32(ctx, &n, argv[0]))
+    if (ctx->ToInt32(&n, argv[0]))
         return JS_EXCEPTION;
     res = fib(n);
-    return JS_NewInt32(ctx, res);
+    return ctx->NewInt32(res);
 }
 
 static const JSCFunctionListEntry js_fib_funcs[] = {
@@ -61,7 +63,7 @@ static int js_fib_init(JSContext *ctx, JSModuleDef *m)
 #define JS_INIT_MODULE js_init_module_fib
 #endif
 
-JSModuleDef *JS_INIT_MODULE(JSContext *ctx, const char *module_name)
+extern "C" JSModuleDef *JS_INIT_MODULE(JSContext *ctx, const char *module_name)
 {
     JSModuleDef *m;
     m = JS_NewCModule(ctx, module_name, js_fib_init);

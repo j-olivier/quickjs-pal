@@ -157,7 +157,7 @@ static int cpool_add(JSParseState *s, JSValue val)
 
     if (js_expand_array(s->ctx, &fd->cpool,
                         &fd->cpool_size, fd->cpool_count + 1)) {
-        JS_FreeValue(s->ctx, val);
+        s->ctx->FreeValue(val);
         return -1;
     }
     fd->cpool[fd->cpool_count++] = val;
@@ -172,7 +172,7 @@ static __exception int emit_push_const(JSParseState *s, JSValueConst val,
     if (val.tag() == JS_TAG_STRING && as_atom) {
         JSAtom atom;
         /* warning: JS_NewAtomStr frees the string value */
-        JS_DupValue(s->ctx, val);
+        s->ctx->DupValue(val);
         atom = JS_NewAtomStr(s->ctx, JS_VALUE_GET_STRING(val));
         if (atom != JS_ATOM_NULL && !__JS_AtomIsTaggedInt(atom)) {
             emit_op(s, OP_push_atom_value);
@@ -181,7 +181,7 @@ static __exception int emit_push_const(JSParseState *s, JSValueConst val,
         }
     }
 
-    idx = cpool_add(s, JS_DupValue(s->ctx, val));
+    idx = cpool_add(s, s->ctx->DupValue(val));
     if (idx < 0)
         return -1;
     emit_op(s, OP_push_const);

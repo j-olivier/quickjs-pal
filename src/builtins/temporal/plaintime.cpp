@@ -56,7 +56,7 @@ static int pt_to_integer_with_truncation(JSContext *ctx, JSValueConst val, int *
         *pres = 0;
         return 0;
     }
-    if (JS_ToFloat64(ctx, &d, val))
+    if (ctx->ToFloat64(&d, val))
         return -1;
     if (!isfinite(d)) {
         ctx->ThrowRangeError("value must be an integer");
@@ -127,12 +127,12 @@ static JSValue js_plaintime_get_field(JSContext *ctx, JSValueConst this_val, int
     if (!s)
         return JS_EXCEPTION;
     switch (magic) {
-    case PLAINTIME_HOUR: return JS_NewInt32(ctx, s->hour);
-    case PLAINTIME_MINUTE: return JS_NewInt32(ctx, s->minute);
-    case PLAINTIME_SECOND: return JS_NewInt32(ctx, s->second);
-    case PLAINTIME_MILLISECOND: return JS_NewInt32(ctx, s->millisecond);
-    case PLAINTIME_MICROSECOND: return JS_NewInt32(ctx, s->microsecond);
-    case PLAINTIME_NANOSECOND: return JS_NewInt32(ctx, s->nanosecond);
+    case PLAINTIME_HOUR: return ctx->NewInt32(s->hour);
+    case PLAINTIME_MINUTE: return ctx->NewInt32(s->minute);
+    case PLAINTIME_SECOND: return ctx->NewInt32(s->second);
+    case PLAINTIME_MILLISECOND: return ctx->NewInt32(s->millisecond);
+    case PLAINTIME_MICROSECOND: return ctx->NewInt32(s->microsecond);
+    case PLAINTIME_NANOSECOND: return ctx->NewInt32(s->nanosecond);
     default: return JS_UNDEFINED;
     }
 }
@@ -153,14 +153,14 @@ static JSValue js_plaintime_equals(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     other = (JSPlainTimeData*)JS_GetOpaque(other_val, js_plaintime_class_id);
     if (!other) {
-        JS_FreeValue(ctx, other_val);
-        return JS_NewBool(ctx, 0);
+        ctx->FreeValue(other_val);
+        return ctx->NewBool(0);
     }
     ret = s->hour == other->hour && s->minute == other->minute &&
           s->second == other->second && s->millisecond == other->millisecond &&
           s->microsecond == other->microsecond && s->nanosecond == other->nanosecond;
-    JS_FreeValue(ctx, other_val);
-    return JS_NewBool(ctx, ret);
+    ctx->FreeValue(other_val);
+    return ctx->NewBool(ret);
 }
 
 /* Format PlainTime as ISO string */
@@ -308,7 +308,7 @@ static JSValue js_plaintime_toString(JSContext *ctx, JSValueConst this_val,
         }
     }
 
-    return JS_NewString(ctx, buf);
+    return ctx->NewString(buf);
 }
 
 
@@ -352,14 +352,14 @@ static JSValue js_plaintime_compare(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     b = js_plaintime_from(ctx, JS_UNDEFINED, 1, &argv[1]);
     if (JS_IsException(b)) {
-        JS_FreeValue(ctx, a);
+        ctx->FreeValue(a);
         return JS_EXCEPTION;
     }
     s1 = (JSPlainTimeData*)JS_GetOpaque(a, js_plaintime_class_id);
     s2 = (JSPlainTimeData*)JS_GetOpaque(b, js_plaintime_class_id);
     if (!s1 || !s2) {
-        JS_FreeValue(ctx, a);
-        JS_FreeValue(ctx, b);
+        ctx->FreeValue(a);
+        ctx->FreeValue(b);
         return ctx->ThrowTypeError("compare arguments must be PlainTime objects");
     }
     if (s1->hour != s2->hour) {
@@ -377,9 +377,9 @@ static JSValue js_plaintime_compare(JSContext *ctx, JSValueConst this_val,
     } else {
         cmp = 0;
     }
-    JS_FreeValue(ctx, a);
-    JS_FreeValue(ctx, b);
-    return JS_NewInt32(ctx, cmp);
+    ctx->FreeValue(a);
+    ctx->FreeValue(b);
+    return ctx->NewInt32(cmp);
 }
 
 /* Helper: convert PlainTime to total nanoseconds from midnight */
@@ -463,33 +463,33 @@ static JSValue js_plaintime_round(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     if (JS_IsString(argv[0])) {
         size_t len;
-        const char *str = JS_ToCStringLen(ctx, &len, argv[0]);
+        const char *str = ctx->ToCStringLen(&len, argv[0]);
         if (!str)
             return JS_EXCEPTION;
-        options = JS_NewObjectProto(ctx, JS_NULL);
-        JS_SetPropertyStr(ctx, options, "smallestUnit", JS_NewStringLen(ctx, str, len));
-        JS_FreeCString(ctx, str);
+        options = ctx->NewObjectProto(JS_NULL);
+        ctx->SetPropertyStr(options, "smallestUnit", ctx->NewStringLen(str, len));
+        ctx->FreeCString(str);
     } else if (!JS_IsObject(argv[0])) {
         return ctx->ThrowTypeError("round options must be an object or string");
     } else {
-        options = JS_DupValue(ctx, argv[0]);
+        options = ctx->DupValue(argv[0]);
     }
 
     if (ti_get_rounding_increment_option(ctx, options, &increment) < 0) {
-        JS_FreeValue(ctx, options);
+        ctx->FreeValue(options);
         return JS_EXCEPTION;
     }
     if (ti_get_rounding_mode_option(ctx, options, &mode) < 0) {
-        JS_FreeValue(ctx, options);
+        ctx->FreeValue(options);
         return JS_EXCEPTION;
     }
     if (ti_parse_unit_option(ctx, options, "smallestUnit", &smallestUnit, 0, (TIUnit)0) < 0) {
-        JS_FreeValue(ctx, options);
+        ctx->FreeValue(options);
         return JS_EXCEPTION;
     }
     if (smallestUnit < TI_UNIT_HOUR || smallestUnit > TI_UNIT_NANOSECOND) {
         ctx->ThrowRangeError("invalid smallestUnit");
-        JS_FreeValue(ctx, options);
+        ctx->FreeValue(options);
         return JS_EXCEPTION;
     }
     /* Validate roundingIncrement against per-unit maximum (inclusive = false) */
@@ -530,12 +530,12 @@ static JSValue js_plaintime_round(JSContext *ctx, JSValueConst this_val,
     if (rounded_ns < 0)
         rounded_ns += 86400000000000LL;
     pt_from_nanoseconds(rounded_ns, &result);
-    JS_FreeValue(ctx, options);
+    ctx->FreeValue(options);
     return js_create_plaintime(ctx, &result);
 
 round_fail:
-    JS_FreeValue(ctx, v);
-    JS_FreeValue(ctx, options);
+    ctx->FreeValue(v);
+    ctx->FreeValue(options);
     return JS_EXCEPTION;
 }
 
@@ -626,16 +626,16 @@ static JSValue js_plaintime_difference(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     other = (JSPlainTimeData*)JS_GetOpaque(other_val, js_plaintime_class_id);
     if (!other) {
-        JS_FreeValue(ctx, other_val);
+        ctx->FreeValue(other_val);
         return JS_EXCEPTION;
     }
 
     if (argc >= 2 && !JS_IsUndefined(argv[1])) {
         if (!JS_IsObject(argv[1])) {
-            JS_FreeValue(ctx, other_val);
+            ctx->FreeValue(other_val);
             return ctx->ThrowTypeError("options must be an object");
         }
-        options = JS_DupValue(ctx, argv[1]);
+        options = ctx->DupValue(argv[1]);
 
         if (ti_parse_unit_option(ctx, options, "largestUnit", &largestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED | TI_UNIT_OPT_ALLOW_AUTO, TI_UNIT_INVALID) < 0)
             goto fail;
@@ -682,7 +682,7 @@ static JSValue js_plaintime_difference(JSContext *ctx, JSValueConst this_val,
                 goto fail;
             }
         }
-        JS_FreeValue(ctx, options);
+        ctx->FreeValue(options);
         options = JS_UNDEFINED;
     }
 
@@ -710,12 +710,12 @@ static JSValue js_plaintime_difference(JSContext *ctx, JSValueConst this_val,
     if (largestUnit == TI_UNIT_INVALID || largestUnit == TI_UNIT_AUTO)
         largestUnit = TI_UNIT_HOUR;
     pt_ns_to_duration(diff_ns, largestUnit, &d);
-    JS_FreeValue(ctx, other_val);
+    ctx->FreeValue(other_val);
     return js_create_duration(ctx, &d);
 
 fail:
-    JS_FreeValue(ctx, options);
-    JS_FreeValue(ctx, other_val);
+    ctx->FreeValue(options);
+    ctx->FreeValue(other_val);
     return JS_EXCEPTION;
 }
 
@@ -771,18 +771,18 @@ JSValue js_plaintime_from(JSContext *ctx, JSValueConst this_val,
             /* Read options for PlainTime/PlainDateTime/ZonedDateTime instances */
             if (argc >= 2) {
                 if (JS_IsNull(argv[1])) {
-                    JS_FreeValue(ctx, result);
+                    ctx->FreeValue(result);
                     return ctx->ThrowTypeError("options must be an object");
                 }
                 if (!JS_IsUndefined(argv[1])) {
                     if (!JS_IsObject(argv[1])) {
-                        JS_FreeValue(ctx, result);
+                        ctx->FreeValue(result);
                         return ctx->ThrowTypeError("options must be an object");
                     }
                     {
                         int oc = 1;
                         if (ti_get_overflow_option(ctx, argv[1], &oc) < 0) {
-                            JS_FreeValue(ctx, result);
+                            ctx->FreeValue(result);
                             return JS_EXCEPTION;
                         }
                     }
@@ -851,15 +851,15 @@ JSValue js_plaintime_from(JSContext *ctx, JSValueConst this_val,
         return js_create_plaintime(ctx, &t);
     }
     if (JS_IsString(val)) {
-        const char *str = JS_ToCString(ctx, val);
+        const char *str = ctx->ToCString(val);
         TISODateTimeParseResult r = {0};
         if (!str)
             return JS_EXCEPTION;
         if (ti_parse_iso_datetime_string(ctx, str, &r, TI_PARSE_PLAIN_TIME) < 0) {
-            JS_FreeCString(ctx, str);
+            ctx->FreeCString(str);
             return ctx->ThrowRangeError("invalid PlainTime string");
         }
-        JS_FreeCString(ctx, str);
+        ctx->FreeCString(str);
         if (r.second == 60) r.second = 59;
         if (!pt_is_valid_time(r.hour, r.minute, r.second, r.millisecond, r.microsecond, r.nanosecond))
             return ctx->ThrowRangeError("invalid PlainTime");
@@ -994,7 +994,7 @@ int js_add_plaintime(JSContext *ctx, JSValue temporal_obj)
                                JS_NEW_CTOR_NO_GLOBAL);
     if (JS_IsException(ctor))
         return -1;
-    if (JS_DefinePropertyValueStr(ctx, temporal_obj, "PlainTime", ctor,
+    if (ctx->DefinePropertyValueStr(temporal_obj, "PlainTime", ctor,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
         return -1;
     return 0;

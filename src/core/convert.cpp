@@ -81,7 +81,7 @@ JSValue js_atof(JSContext *ctx, const char *str, const char **pp,
             double d = 1.0 / 0.0;
             if (is_neg)
                 d = -d;
-            val = JS_NewFloat64(ctx, d);
+            val = ctx->NewFloat64(d);
             goto done;
         }
     }
@@ -154,7 +154,7 @@ JSValue js_atof(JSContext *ctx, const char *str, const char **pp,
             d = js_atod(buf, NULL, radix, is_float ? 0 : JS_ATOD_INT_ONLY,
                         &atod_mem);
             /* return int or float64 */
-            val = JS_NewFloat64(ctx, d);
+            val = ctx->NewFloat64(d);
         }
         break;
     case ATOD_TYPE_BIG_INT:
@@ -206,7 +206,7 @@ static JSValue JS_ToNumberHintFree(JSContext *ctx, JSValue val,
     case JS_TAG_BIG_INT:
     case JS_TAG_SHORT_BIG_INT:
         if (flag != JSToNumberHintEnum::TON_FLAG_NUMERIC) {
-            JS_FreeValue(ctx, val);
+            ctx->FreeValue(val);
             return ctx->ThrowTypeError("cannot convert bigint to number");
         }
         ret = val;
@@ -218,7 +218,7 @@ static JSValue JS_ToNumberHintFree(JSContext *ctx, JSValue val,
         break;
     case JS_TAG_BOOL:
     case JS_TAG_NULL:
-        ret = JS_NewInt32(ctx, val.as_int());
+        ret = ctx->NewInt32(val.as_int());
         break;
     case JS_TAG_UNDEFINED:
         ret = JS_NAN;
@@ -235,33 +235,33 @@ static JSValue JS_ToNumberHintFree(JSContext *ctx, JSValue val,
             const char *p;
             size_t len;
 
-            str = JS_ToCStringLen(ctx, &len, val);
-            JS_FreeValue(ctx, val);
+            str = ctx->ToCStringLen(&len, val);
+            ctx->FreeValue(val);
             if (!str)
                 return JS_EXCEPTION;
             p = str;
             p += skip_spaces(p);
             if ((p - str) == len) {
-                ret = JS_NewInt32(ctx, 0);
+                ret = ctx->NewInt32(0);
             } else {
                 int flags = ATOD_ACCEPT_BIN_OCT;
                 ret = js_atof(ctx, p, &p, 0, flags);
                 if (!JS_IsException(ret)) {
                     p += skip_spaces(p);
                     if ((p - str) != len) {
-                        JS_FreeValue(ctx, ret);
+                        ctx->FreeValue(ret);
                         ret = JS_NAN;
                     }
                 }
             }
-            JS_FreeCString(ctx, str);
+            ctx->FreeCString(str);
         }
         break;
     case JS_TAG_SYMBOL:
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
         return ctx->ThrowTypeError("cannot convert symbol to number");
     default:
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
         ret = JS_NAN;
         break;
     }
@@ -280,7 +280,7 @@ static JSValue JS_ToNumericFree(JSContext *ctx, JSValue val)
 
 JSValue JS_ToNumeric(JSContext *ctx, JSValueConst val)
 {
-    return JS_ToNumericFree(ctx, JS_DupValue(ctx, val));
+    return JS_ToNumericFree(ctx, ctx->DupValue(val));
 }
 
 __exception int __JS_ToFloat64Free(JSContext *ctx, double *pres,
@@ -312,14 +312,15 @@ __exception int __JS_ToFloat64Free(JSContext *ctx, double *pres,
 }
 
 
-int JS_ToFloat64(JSContext *ctx, double *pres, JSValueConst val)
+int JSContext::ToFloat64(double *pres, JSValueConst val)
 {
-    return JS_ToFloat64Free(ctx, pres, JS_DupValue(ctx, val));
+    JSContext *ctx = this;
+    return JS_ToFloat64Free(ctx, pres, ctx->DupValue(val));
 }
 
 JSValue JS_ToNumber(JSContext *ctx, JSValueConst val)
 {
-    return JS_ToNumberFree(ctx, JS_DupValue(ctx, val));
+    return JS_ToNumberFree(ctx, ctx->DupValue(val));
 }
 
 /* same as JS_ToNumber() but return 0 in case of NaN/Undefined */
@@ -335,17 +336,17 @@ __maybe_unused JSValue JS_ToIntegerFree(JSContext *ctx, JSValue val)
     case JS_TAG_BOOL:
     case JS_TAG_NULL:
     case JS_TAG_UNDEFINED:
-        ret = JS_NewInt32(ctx, val.as_int());
+        ret = ctx->NewInt32(val.as_int());
         break;
     case JS_TAG_FLOAT64:
         {
             double d = val.as_float64();
             if (isnan(d)) {
-                ret = JS_NewInt32(ctx, 0);
+                ret = ctx->NewInt32(0);
             } else {
                 /* convert -0 to +0 */
                 d = trunc(d) + 0.0;
-                ret = JS_NewFloat64(ctx, d);
+                ret = ctx->NewFloat64(d);
             }
         }
         break;
@@ -403,15 +404,16 @@ static int JS_ToInt32SatFree(JSContext *ctx, int *pres, JSValue val)
     return 0;
 }
 
-int JS_ToInt32Sat(JSContext *ctx, int *pres, JSValueConst val)
+int JSContext::ToInt32Sat(int *pres, JSValueConst val)
 {
-    return JS_ToInt32SatFree(ctx, pres, JS_DupValue(ctx, val));
+    JSContext *ctx = this;
+    return JS_ToInt32SatFree(ctx, pres, ctx->DupValue(val));
 }
 
 int JS_ToInt32Clamp(JSContext *ctx, int *pres, JSValueConst val,
                            int min, int max, int min_offset)
 {
-    int res = JS_ToInt32SatFree(ctx, pres, JS_DupValue(ctx, val));
+    int res = JS_ToInt32SatFree(ctx, pres, ctx->DupValue(val));
     if (res == 0) {
         if (*pres < min) {
             *pres += min_offset;
@@ -486,20 +488,20 @@ static int JS_ToInt64SatFree(JSContext *ctx, int64_t *pres, JSValue val,
 
 int JS_ToInt64Sat(JSContext *ctx, int64_t *pres, JSValueConst val)
 {
-    return JS_ToInt64SatFree(ctx, pres, JS_DupValue(ctx, val), FALSE);
+    return JS_ToInt64SatFree(ctx, pres, ctx->DupValue(val), FALSE);
 }
 
 /* same as JS_ToInt64Sat, but return additional flags */
 int JS_ToInt64SatF(JSContext *ctx, int64_t *pres, JSValueConst val)
 {
-    return JS_ToInt64SatFree(ctx, pres, JS_DupValue(ctx, val), TRUE);
+    return JS_ToInt64SatFree(ctx, pres, ctx->DupValue(val), TRUE);
 }
 
 
 int JS_ToInt64Clamp(JSContext *ctx, int64_t *pres, JSValueConst val,
                     int64_t min, int64_t max, int64_t neg_offset)
 {
-    int res = JS_ToInt64SatFree(ctx, pres, JS_DupValue(ctx, val), FALSE);
+    int res = JS_ToInt64SatFree(ctx, pres, ctx->DupValue(val), FALSE);
     if (res == 0) {
         if (*pres < 0)
             *pres += neg_offset;
@@ -564,17 +566,19 @@ static int JS_ToInt64Free(JSContext *ctx, int64_t *pres, JSValue val)
     return 0;
 }
 
-int JS_ToInt64(JSContext *ctx, int64_t *pres, JSValueConst val)
+int JSContext::ToInt64(int64_t *pres, JSValueConst val)
 {
-    return JS_ToInt64Free(ctx, pres, JS_DupValue(ctx, val));
+    JSContext *ctx = this;
+    return JS_ToInt64Free(ctx, pres, ctx->DupValue(val));
 }
 
-int JS_ToInt64Ext(JSContext *ctx, int64_t *pres, JSValueConst val)
+int JSContext::ToInt64Ext(int64_t *pres, JSValueConst val)
 {
-    if (JS_IsBigInt(ctx, val))
-        return JS_ToBigInt64(ctx, pres, val);
+    JSContext *ctx = this;
+    if (ctx->IsBigInt(val))
+        return ctx->ToBigInt64(pres, val);
     else
-        return JS_ToInt64(ctx, pres, val);
+        return ctx->ToInt64(pres, val);
 }
 
 /* return (<0, 0) in case of exception */
@@ -630,9 +634,10 @@ int JS_ToInt32Free(JSContext *ctx, int32_t *pres, JSValue val)
     return 0;
 }
 
-int JS_ToInt32(JSContext *ctx, int32_t *pres, JSValueConst val)
+int JSContext::ToInt32(int32_t *pres, JSValueConst val)
 {
-    return JS_ToInt32Free(ctx, pres, JS_DupValue(ctx, val));
+    JSContext *ctx = this;
+    return JS_ToInt32Free(ctx, pres, ctx->DupValue(val));
 }
 
 
@@ -717,8 +722,8 @@ __exception int JS_ToArrayLengthFree(JSContext *ctx, uint32_t *plen,
                     return -1;
             } else {
                 /* legacy behavior: must do the conversion twice and compare */
-                if (JS_ToUint32(ctx, &len, val)) {
-                    JS_FreeValue(ctx, val);
+                if (ctx->ToUint32(&len, val)) {
+                    ctx->FreeValue(val);
                     return -1;
                 }
                 val = JS_ToNumberFree(ctx, val);
@@ -747,8 +752,9 @@ BOOL is_safe_integer(double d)
         fabs(d) <= (double)MAX_SAFE_INTEGER;
 }
 
-int JS_ToIndex(JSContext *ctx, uint64_t *plen, JSValueConst val)
+int JSContext::ToIndex(uint64_t *plen, JSValueConst val)
 {
+    JSContext *ctx = this;
     int64_t v;
     if (JS_ToInt64Sat(ctx, &v, val))
         return -1;
@@ -767,7 +773,7 @@ __exception int JS_ToLengthFree(JSContext *ctx, int64_t *plen,
                                        JSValue val)
 {
     int res = JS_ToInt64Clamp(ctx, plen, val, 0, MAX_SAFE_INTEGER, 0);
-    JS_FreeValue(ctx, val);
+    ctx->FreeValue(val);
     return res;
 }
 
@@ -777,7 +783,7 @@ int JS_NumberIsInteger(JSContext *ctx, JSValueConst val)
     double d;
     if (!JS_IsNumber(val))
         return FALSE;
-    if (unlikely(JS_ToFloat64(ctx, &d, val)))
+    if (unlikely(ctx->ToFloat64(&d, val)))
         return -1;
     return isfinite(d) && floor(d) == d;
 }
@@ -850,9 +856,9 @@ static JSValue JS_ToStringInternal(JSContext *ctx, JSValueConst val, BOOL is_ToP
     tag = val.norm_tag();
     switch((int)(tag)) {
     case JS_TAG_STRING:
-        return JS_DupValue(ctx, val);
+        return ctx->DupValue(val);
     case JS_TAG_STRING_ROPE:
-        return js_linearize_string_rope(ctx, JS_DupValue(ctx, val));
+        return js_linearize_string_rope(ctx, ctx->DupValue(val));
     case JS_TAG_INT:
         {
             size_t len;
@@ -872,11 +878,11 @@ static JSValue JS_ToStringInternal(JSContext *ctx, JSValueConst val, BOOL is_ToP
     case JS_TAG_OBJECT:
         {
             JSValue val1, ret;
-            val1 = JS_ToPrimitive(ctx, val, JS_HINT_STRING);
+            val1 = ctx->ToPrimitive(val, JS_HINT_STRING);
             if (JS_IsException(val1))
                 return val1;
             ret = JS_ToStringInternal(ctx, val1, is_ToPropertyKey);
-            JS_FreeValue(ctx, val1);
+            ctx->FreeValue(val1);
             return ret;
         }
         break;
@@ -884,7 +890,7 @@ static JSValue JS_ToStringInternal(JSContext *ctx, JSValueConst val, BOOL is_ToP
         return js_new_string8(ctx, "[function bytecode]");
     case JS_TAG_SYMBOL:
         if (is_ToPropertyKey) {
-            return JS_DupValue(ctx, val);
+            return ctx->DupValue(val);
         } else {
             return ctx->ThrowTypeError("cannot convert symbol to string");
         }
@@ -899,16 +905,17 @@ static JSValue JS_ToStringInternal(JSContext *ctx, JSValueConst val, BOOL is_ToP
     }
 }
 
-JSValue JS_ToString(JSContext *ctx, JSValueConst val)
+JSValue JSContext::ToString(JSValueConst val)
 {
+    JSContext *ctx = this;
     return JS_ToStringInternal(ctx, val, FALSE);
 }
 
 JSValue JS_ToStringFree(JSContext *ctx, JSValue val)
 {
     JSValue ret;
-    ret = JS_ToString(ctx, val);
-    JS_FreeValue(ctx, val);
+    ret = ctx->ToString(val);
+    ctx->FreeValue(val);
     return ret;
 }
 
@@ -927,8 +934,9 @@ JSValue JS_ToLocaleStringFree(JSContext *ctx, JSValue val,
     }
 }
 
-JSValue JS_ToPropertyKey(JSContext *ctx, JSValueConst val)
+JSValue JSContext::ToPropertyKey(JSValueConst val)
 {
+    JSContext *ctx = this;
     return JS_ToStringInternal(ctx, val, TRUE);
 }
 
@@ -937,7 +945,7 @@ JSValue JS_ToStringCheckObject(JSContext *ctx, JSValueConst val)
     uint32_t tag = val.tag();
     if (tag == JS_TAG_NULL || tag == JS_TAG_UNDEFINED)
         return ctx->ThrowTypeError("null or undefined are forbidden");
-    return JS_ToString(ctx, val);
+    return ctx->ToString(val);
 }
 
 static void js_print_value(JSPrintValueState *s, JSValueConst val);

@@ -36,18 +36,18 @@ static __exception int js_parse_template(JSParseState *s, int call, int *argc)
     if (call) {
         /* Create a template object: an array of cooked strings */
         /* Create an array of raw strings and store it to the raw property */
-        template_object = JS_NewArray(ctx);
+        template_object = ctx->NewArray();
         if (JS_IsException(template_object))
             return -1;
         //        pool_idx = s->cur_func->cpool_count;
         ret = emit_push_const(s, template_object, 0);
-        JS_FreeValue(ctx, template_object);
+        ctx->FreeValue(template_object);
         if (ret)
             return -1;
-        raw_array = JS_NewArray(ctx);
+        raw_array = ctx->NewArray();
         if (JS_IsException(raw_array))
             return -1;
-        if (JS_DefinePropertyValue(ctx, template_object, JS_ATOM_raw,
+        if (ctx->DefinePropertyValue(template_object, JS_ATOM_raw,
                                    raw_array, JS_PROP_THROW) < 0) {
             return -1;
         }
@@ -58,8 +58,8 @@ static __exception int js_parse_template(JSParseState *s, int call, int *argc)
         const uint8_t *p = s->token.ptr + 1;
         cooked = s->token;
         if (call) {
-            if (JS_DefinePropertyValueUint32(ctx, raw_array, depth,
-                                             JS_DupValue(ctx, s->token.u.str.str),
+            if (ctx->DefinePropertyValueUint32(raw_array, depth,
+                                             ctx->DupValue(s->token.u.str.str),
                                              JS_PROP_ENUMERABLE | JS_PROP_THROW) < 0) {
                 return -1;
             }
@@ -69,7 +69,7 @@ static __exception int js_parse_template(JSParseState *s, int call, int *argc)
             if (js_parse_string(s, '`', FALSE, p, &cooked, &p)) {
                 cooked.u.str.str = JS_UNDEFINED;
             }
-            if (JS_DefinePropertyValueUint32(ctx, template_object, depth,
+            if (ctx->DefinePropertyValueUint32(template_object, depth,
                                              cooked.u.str.str,
                                              JS_PROP_ENUMERABLE | JS_PROP_THROW) < 0) {
                 return -1;
@@ -79,14 +79,14 @@ static __exception int js_parse_template(JSParseState *s, int call, int *argc)
             /* re-parse the string with escape sequences and throw a
                syntax error if it contains invalid sequences
              */
-            JS_FreeValue(ctx, s->token.u.str.str);
+            ctx->FreeValue(s->token.u.str.str);
             s->token.u.str.str = JS_UNDEFINED;
             if (js_parse_string(s, '`', TRUE, p, &cooked, &p))
                 return -1;
             str = JS_VALUE_GET_STRING(cooked.u.str.str);
             if (str->len != 0 || depth == 0) {
                 ret = emit_push_const(s, cooked.u.str.str, 1);
-                JS_FreeValue(s->ctx, cooked.u.str.str);
+                s->ctx->FreeValue(cooked.u.str.str);
                 if (ret)
                     return -1;
                 if (depth == 0) {
@@ -97,7 +97,7 @@ static __exception int js_parse_template(JSParseState *s, int call, int *argc)
                 }
                 depth++;
             } else {
-                JS_FreeValue(s->ctx, cooked.u.str.str);
+                s->ctx->FreeValue(cooked.u.str.str);
             }
         }
         if (s->token.u.str.sep == '`')
@@ -2496,7 +2496,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                 return -1;
             }
             ret = emit_push_const(s, str, 0);
-            JS_FreeValue(s->ctx, str);
+            s->ctx->FreeValue(str);
             if (ret)
                 return -1;
             /* we use a specific opcode to be sure the correct
@@ -3041,7 +3041,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                     int ret;
                     val = JS_AtomToValue(s->ctx, s->token.u.ident.atom);
                     ret = emit_push_const(s, val, 1);
-                    JS_FreeValue(s->ctx, val);
+                    s->ctx->FreeValue(val);
                     if (ret)
                         return -1;
                     emit_op(s, OP_get_super_value);
@@ -3125,7 +3125,7 @@ static __exception int js_parse_delete(JSParseState *s)
             fd->byte_code.size = fd->last_opcode_pos;
             val = JS_AtomToValue(s->ctx, name);
             ret = emit_push_const(s, val, 1);
-            JS_FreeValue(s->ctx, val);
+            s->ctx->FreeValue(val);
             JS_FreeAtom(s->ctx, name);
             if (ret)
                 return ret;

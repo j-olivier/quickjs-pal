@@ -66,14 +66,14 @@ static JSValue js_math_min_max(JSContext *ctx, JSValueConst this_val,
                 r1 = min_int(r1, a1);
 
         }
-        return JS_NewInt32(ctx, r1);
+        return ctx->NewInt32(r1);
     } else {
-        if (JS_ToFloat64(ctx, &r, argv[0]))
+        if (ctx->ToFloat64(&r, argv[0]))
             return JS_EXCEPTION;
         i = 1;
     generic_case:
         while (i < argc) {
-            if (JS_ToFloat64(ctx, &a, argv[i]))
+            if (ctx->ToFloat64(&a, argv[i]))
                 return JS_EXCEPTION;
             if (!isnan(r)) {
                 if (isnan(a)) {
@@ -87,7 +87,7 @@ static JSValue js_math_min_max(JSContext *ctx, JSValueConst this_val,
             }
             i++;
         }
-        return JS_NewFloat64(ctx, r);
+        return ctx->NewFloat64(r);
     }
 }
 
@@ -137,20 +137,20 @@ static JSValue js_math_hypot(JSContext *ctx, JSValueConst this_val,
 
     r = 0;
     if (argc > 0) {
-        if (JS_ToFloat64(ctx, &r, argv[0]))
+        if (ctx->ToFloat64(&r, argv[0]))
             return JS_EXCEPTION;
         if (argc == 1) {
             r = fabs(r);
         } else {
             /* use the built-in function to minimize precision loss */
             for (i = 1; i < argc; i++) {
-                if (JS_ToFloat64(ctx, &a, argv[i]))
+                if (ctx->ToFloat64(&a, argv[i]))
                     return JS_EXCEPTION;
                 r = hypot(r, a);
             }
         }
     }
-    return JS_NewFloat64(ctx, r);
+    return ctx->NewFloat64(r);
 }
 
 static double js_math_f16round(double a)
@@ -169,13 +169,13 @@ static JSValue js_math_imul(JSContext *ctx, JSValueConst this_val,
     uint32_t a, b, c;
     int32_t d;
 
-    if (JS_ToUint32(ctx, &a, argv[0]))
+    if (ctx->ToUint32(&a, argv[0]))
         return JS_EXCEPTION;
-    if (JS_ToUint32(ctx, &b, argv[1]))
+    if (ctx->ToUint32(&b, argv[1]))
         return JS_EXCEPTION;
     c = a * b;
     memcpy(&d, &c, sizeof(d));
-    return JS_NewInt32(ctx, d);
+    return ctx->NewInt32(d);
 }
 
 static JSValue js_math_clz32(JSContext *ctx, JSValueConst this_val,
@@ -183,13 +183,13 @@ static JSValue js_math_clz32(JSContext *ctx, JSValueConst this_val,
 {
     uint32_t a, r;
 
-    if (JS_ToUint32(ctx, &a, argv[0]))
+    if (ctx->ToUint32(&a, argv[0]))
         return JS_EXCEPTION;
     if (a == 0)
         r = 32;
     else
         r = clz32(a);
-    return JS_NewInt32(ctx, r);
+    return ctx->NewInt32(r);
 }
 
 enum class SumPreciseStateEnum {
@@ -417,7 +417,7 @@ static JSValue js_math_sumPrecise(JSContext *ctx, JSValueConst this_val,
     if (JS_IsException(iter))
         return JS_EXCEPTION;
     ret = JS_EXCEPTION;
-    next = JS_GetProperty(ctx, iter, JS_ATOM_next);
+    next = ctx->GetProperty(iter, JS_ATOM_next);
     if (JS_IsException(next))
         goto fail;
     sum_precise_init(s);
@@ -433,7 +433,7 @@ static JSValue js_math_sumPrecise(JSContext *ctx, JSValueConst this_val,
         } else if (tag == JS_TAG_INT) {
             d = item.as_int();
         } else {
-            JS_FreeValue(ctx, item);
+            ctx->FreeValue(item);
             ctx->ThrowTypeError("not a number");
             JS_IteratorClose(ctx, iter, TRUE);
             goto fail;
@@ -442,8 +442,8 @@ static JSValue js_math_sumPrecise(JSContext *ctx, JSValueConst this_val,
     }
     ret = __JS_NewFloat64(ctx, sum_precise_get_result(s));
 fail:
-    JS_FreeValue(ctx, iter);
-    JS_FreeValue(ctx, next);
+    ctx->FreeValue(iter);
+    ctx->FreeValue(next);
     return ret;
 }
 
@@ -551,24 +551,24 @@ static JSValue js___date_getTimezoneOffset(JSContext *ctx, JSValueConst this_val
 {
     double dd;
 
-    if (JS_ToFloat64(ctx, &dd, argv[0]))
+    if (ctx->ToFloat64(&dd, argv[0]))
         return JS_EXCEPTION;
     if (isnan(dd))
         return __JS_NewFloat64(ctx, dd);
     else
-        return JS_NewInt32(ctx, getTimezoneOffset((int64_t)dd, ctx->rt->pal));
+        return ctx->NewInt32(getTimezoneOffset((int64_t)dd, ctx->rt->pal));
 }
 
 static JSValue js_get_prototype_from_ctor(JSContext *ctx, JSValueConst ctor,
                                           JSValueConst def_proto)
 {
     JSValue proto;
-    proto = JS_GetProperty(ctx, ctor, JS_ATOM_prototype);
+    proto = ctx->GetProperty(ctor, JS_ATOM_prototype);
     if (JS_IsException(proto))
         return proto;
     if (!JS_IsObject(proto)) {
-        JS_FreeValue(ctx, proto);
-        proto = JS_DupValue(ctx, def_proto);
+        ctx->FreeValue(proto);
+        proto = ctx->DupValue(def_proto);
     }
     return proto;
 }
@@ -581,10 +581,10 @@ JSValue js___date_create(JSContext *ctx, JSValueConst this_val,
     proto = js_get_prototype_from_ctor(ctx, argv[0], argv[1]);
     if (JS_IsException(proto))
         return proto;
-    obj = JS_NewObjectProtoClass(ctx, proto, JS_CLASS_DATE);
-    JS_FreeValue(ctx, proto);
+    obj = ctx->NewObjectProtoClass(proto, JS_CLASS_DATE);
+    ctx->FreeValue(proto);
     if (!JS_IsException(obj))
-        JS_SetObjectData(ctx, obj, JS_DupValue(ctx, argv[2]));
+        JS_SetObjectData(ctx, obj, ctx->DupValue(argv[2]));
     return obj;
 }
 #endif

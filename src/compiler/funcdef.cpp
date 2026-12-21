@@ -128,7 +128,7 @@ static void js_free_function_def(JSContext *ctx, JSFunctionDef *fd)
     ctx->Free(fd->line_number_slots);
 
     for(i = 0; i < fd->cpool_count; i++) {
-        JS_FreeValue(ctx, fd->cpool[i]);
+        ctx->FreeValue(fd->cpool[i]);
     }
     ctx->Free(fd->cpool);
 

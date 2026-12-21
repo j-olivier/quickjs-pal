@@ -427,15 +427,15 @@ static void free_token(JSParseState *s, JSToken *token)
 {
     switch(token->val) {
     case TOK_NUMBER:
-        JS_FreeValue(s->ctx, token->u.num.val);
+        s->ctx->FreeValue(token->u.num.val);
         break;
     case TOK_STRING:
     case TOK_TEMPLATE:
-        JS_FreeValue(s->ctx, token->u.str.str);
+        s->ctx->FreeValue(token->u.str.str);
         break;
     case TOK_REGEXP:
-        JS_FreeValue(s->ctx, token->u.regexp.body);
-        JS_FreeValue(s->ctx, token->u.regexp.flags);
+        s->ctx->FreeValue(token->u.regexp.body);
+        s->ctx->FreeValue(token->u.regexp.flags);
         break;
     case TOK_IDENT:
     case TOK_PRIVATE_NAME:
@@ -868,8 +868,8 @@ static __exception int js_parse_regexp(JSParseState *s)
     flags_str = string_buffer_end(b2);
     if (JS_IsException(body_str) ||
         JS_IsException(flags_str)) {
-        JS_FreeValue(s->ctx, body_str);
-        JS_FreeValue(s->ctx, flags_str);
+        s->ctx->FreeValue(body_str);
+        s->ctx->FreeValue(flags_str);
         return -1;
     }
     s->token.val = TOK_REGEXP;
@@ -1228,7 +1228,7 @@ static __exception int next_token(JSParseState *s)
             /* reject `10instanceof Number` */
             if (ret.is_nan() ||
                 lre_js_is_ident_next(unicode_from_utf8(p, UTF8_CHAR_LEN_MAX, &p1))) {
-                JS_FreeValue(s->ctx, ret);
+                s->ctx->FreeValue(ret);
                 js_parse_error(s, "invalid number literal");
                 goto fail;
             }
@@ -1656,7 +1656,7 @@ static int json_parse_number(JSParseState *s, const uint8_t **pp)
     d = js_atod((const char *)p_start, NULL, 10, 0, &atod_mem);
  done:
     s->token.val = TOK_NUMBER;
-    s->token.u.num.val = JS_NewFloat64(s->ctx, d);
+    s->token.u.num.val = s->ctx->NewFloat64(d);
     *pp = p;
     return 0;
 }

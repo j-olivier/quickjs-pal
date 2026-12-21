@@ -25,16 +25,16 @@ static void js_intl_set_locale_callbacks(JSContext *ctx);
 JSValue js_intl_get_options_object(JSContext *ctx, JSValueConst options)
 {
     if (JS_IsUndefined(options))
-        return JS_NewObjectProto(ctx, JS_NULL);
+        return ctx->NewObjectProto(JS_NULL);
     if (!JS_IsObject(options))
         return ctx->ThrowTypeError("options must be an object");
-    return JS_DupValue(ctx, options);
+    return ctx->DupValue(options);
 }
 
 int js_intl_get_string_option(JSContext *ctx, JSValueConst options, const char *prop,
                                const char **valid_values, int num_values, int default_index)
 {
-    JSValue val = JS_GetPropertyStr(ctx, options, prop);
+    JSValue val = ctx->GetPropertyStr(options, prop);
     size_t slen;
     const char *str;
     int i;
@@ -44,40 +44,40 @@ int js_intl_get_string_option(JSContext *ctx, JSValueConst options, const char *
     if (JS_IsUndefined(val))
         return default_index;
 
-    str = JS_ToCStringLen(ctx, &slen, val);
-    JS_FreeValue(ctx, val);
+    str = ctx->ToCStringLen(&slen, val);
+    ctx->FreeValue(val);
     if (!str)
         return -1;
 
     for (i = 0; i < num_values; i++) {
         size_t vlen = strlen(valid_values[i]);
         if (slen == vlen && memcmp(str, valid_values[i], vlen) == 0) {
-            JS_FreeCString(ctx, str);
+            ctx->FreeCString(str);
             return i;
         }
     }
 
     ctx->ThrowRangeError("invalid %s", prop);
-    JS_FreeCString(ctx, str);
+    ctx->FreeCString(str);
     return -1;
 }
 
 int js_intl_get_number_option(JSContext *ctx, JSValueConst options, const char *prop,
                                int *pval, int val_min, int val_max)
 {
-    JSValue val = JS_GetPropertyStr(ctx, options, prop);
+    JSValue val = ctx->GetPropertyStr(options, prop);
     double d;
     int ret;
 
     if (JS_IsException(val))
         return -1;
     if (JS_IsUndefined(val)) {
-        JS_FreeValue(ctx, val);
+        ctx->FreeValue(val);
         return 0;
     }
 
-    ret = JS_ToFloat64(ctx, &d, val);
-    JS_FreeValue(ctx, val);
+    ret = ctx->ToFloat64(&d, val);
+    ctx->FreeValue(val);
     if (ret < 0)
         return -1;
 
@@ -300,12 +300,12 @@ JSValue js_intl_supportedLocalesOf(JSContext *ctx, JSValueConst this_val,
     }
 
     if (argc == 0 || JS_IsUndefined(argv[0])) {
-        return JS_NewArray(ctx);
+        return ctx->NewArray();
     }
 
     /* SupportedLocales: if options is not undefined, let options be ? ToObject(options) */
     if (argc > 1 && !JS_IsUndefined(argv[1])) {
-        JSValue options = JS_ToObject(ctx, argv[1]);
+        JSValue options = ctx->ToObject(argv[1]);
         if (JS_IsException(options))
             return JS_EXCEPTION;
         {
@@ -313,11 +313,11 @@ JSValue js_intl_supportedLocalesOf(JSContext *ctx, JSValueConst this_val,
                                                 intl_localeMatcher_names, 2,
                                                 INTL_LOCALEMATCHER_BESTFIT);
             if (lm < 0) {
-                JS_FreeValue(ctx, options);
+                ctx->FreeValue(options);
                 return JS_EXCEPTION;
             }
         }
-        JS_FreeValue(ctx, options);
+        ctx->FreeValue(options);
     }
 
     {
@@ -326,7 +326,7 @@ JSValue js_intl_supportedLocalesOf(JSContext *ctx, JSValueConst this_val,
         if (js_canonicalizeLocaleList_c(ctx, argv[0], &clocales, &clen) < 0)
             return JS_EXCEPTION;
 
-        arr = JS_NewArray(ctx);
+        arr = ctx->NewArray();
         if (JS_IsException(arr)) {
             js_canonicalizeLocaleList_free_c(ctx, clocales, clen);
             return JS_EXCEPTION;
@@ -340,28 +340,28 @@ JSValue js_intl_supportedLocalesOf(JSContext *ctx, JSValueConst this_val,
                     uint32_t j;
                     int dup = 0;
                     for (j = 0; j < out_idx; j++) {
-                        JSValue existing = JS_GetPropertyUint32(ctx, arr, j);
+                        JSValue existing = ctx->GetPropertyUint32(arr, j);
                         if (!JS_IsUndefined(existing)) {
-                            const char *estr = JS_ToCString(ctx, existing);
+                            const char *estr = ctx->ToCString(existing);
                             if (estr) {
                                 if (!strcmp(estr, str))
                                     dup = 1;
-                                JS_FreeCString(ctx, estr);
+                                ctx->FreeCString(estr);
                             }
                         }
-                        JS_FreeValue(ctx, existing);
+                        ctx->FreeValue(existing);
                     }
                     if (!dup) {
-                        JSValue str_val = JS_NewString(ctx, str);
+                        JSValue str_val = ctx->NewString(str);
                         if (JS_IsException(str_val)) {
                             js_canonicalizeLocaleList_free_c(ctx, clocales, clen);
-                            JS_FreeValue(ctx, arr);
+                            ctx->FreeValue(arr);
                             return JS_EXCEPTION;
                         }
-                        if (JS_DefinePropertyValueUint32(ctx, arr, (uint32_t)out_idx++,
+                        if (ctx->DefinePropertyValueUint32(arr, (uint32_t)out_idx++,
                                                           str_val, JS_PROP_C_W_E) < 0) {
                             js_canonicalizeLocaleList_free_c(ctx, clocales, clen);
-                            JS_FreeValue(ctx, arr);
+                            ctx->FreeValue(arr);
                             return JS_EXCEPTION;
                         }
                     }
@@ -1307,8 +1307,8 @@ JSValue js_intl_new_constructor(JSContext *ctx, JSValue intl_obj,
     if (JS_IsException(ctor))
         return JS_EXCEPTION;
     if (intl_idx >= 0)
-        JS_SetContextValue(ctx, intl_idx, JS_DupValue(ctx, ctor));
-    if (JS_DefinePropertyValueStr(ctx, intl_obj, name, ctor,
+        JS_SetContextValue(ctx, intl_idx, ctx->DupValue(ctor));
+    if (ctx->DefinePropertyValueStr(intl_obj, name, ctor,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
         return JS_EXCEPTION;
     return JS_UNDEFINED;
@@ -1348,35 +1348,35 @@ static int js_canonicalizeLocaleList_core(JSContext *ctx, JSValueConst locales,
                 goto fail;
             is_locale = !JS_IsUndefined(locale_str);
             if (!is_locale)
-                JS_FreeValue(ctx, locale_str);
+                ctx->FreeValue(locale_str);
         }
         if (JS_IsString(locales) || is_locale) {
-            O = JS_NewArray(ctx);
+            O = ctx->NewArray();
             if (JS_IsException(O))
                 goto fail;
-            ret = JS_DefinePropertyValueUint32(ctx, O, 0, JS_DupValue(ctx, locales),
+            ret = ctx->DefinePropertyValueUint32(O, 0, ctx->DupValue(locales),
                                                JS_PROP_C_W_E);
             if (ret < 0)
                 goto fail;
-            ret = JS_DefinePropertyValueStr(ctx, O, "length", JS_NewInt32(ctx, 1),
+            ret = ctx->DefinePropertyValueStr(O, "length", ctx->NewInt32(1),
                                             JS_PROP_C_W_E);
             if (ret < 0)
                 goto fail;
             if (is_locale)
-                JS_FreeValue(ctx, locale_str);
+                ctx->FreeValue(locale_str);
         } else {
-            O = JS_ToObject(ctx, locales);
+            O = ctx->ToObject(locales);
             if (JS_IsException(O))
                 goto fail;
         }
     }
 
     {
-        JSValue len_val = JS_GetPropertyStr(ctx, O, "length");
+        JSValue len_val = ctx->GetPropertyStr(O, "length");
         if (JS_IsException(len_val))
             goto fail;
-        ret = JS_ToInt64(ctx, &len, len_val);
-        JS_FreeValue(ctx, len_val);
+        ret = ctx->ToInt64(&len, len_val);
+        ctx->FreeValue(len_val);
         if (ret < 0)
             goto fail;
     }
@@ -1390,7 +1390,7 @@ static int js_canonicalizeLocaleList_core(JSContext *ctx, JSValueConst locales,
 
         {
             JSAtom prop = JS_NewAtomUInt32(ctx, (uint32_t)k);
-            has_prop = JS_HasProperty(ctx, O, prop);
+            has_prop = ctx->HasProperty(O, prop);
             JS_FreeAtom(ctx, prop);
         }
         if (has_prop < 0)
@@ -1398,12 +1398,12 @@ static int js_canonicalizeLocaleList_core(JSContext *ctx, JSValueConst locales,
         if (!has_prop)
             continue;
 
-        val = JS_GetPropertyUint32(ctx, O, (uint32_t)k);
+        val = ctx->GetPropertyUint32(O, (uint32_t)k);
         if (JS_IsException(val))
             goto fail;
 
         if (!JS_IsString(val) && !JS_IsObject(val)) {
-            JS_FreeValue(ctx, val);
+            ctx->FreeValue(val);
             ctx->ThrowTypeError("locale must be a string or object");
             goto fail;
         }
@@ -1411,39 +1411,39 @@ static int js_canonicalizeLocaleList_core(JSContext *ctx, JSValueConst locales,
         if (JS_IsObject(val)) {
             JSValue loc_str = js_locale_get_locale_string(ctx, val);
             if (JS_IsException(loc_str)) {
-                JS_FreeValue(ctx, val);
+                ctx->FreeValue(val);
                 goto fail;
             }
             if (!JS_IsUndefined(loc_str)) {
-                tag = JS_ToCStringNZ(ctx, loc_str);
-                JS_FreeValue(ctx, loc_str);
+                tag = ctx->ToCStringNZ(loc_str);
+                ctx->FreeValue(loc_str);
                 if (!tag) {
-                    JS_FreeValue(ctx, val);
+                    ctx->FreeValue(val);
                     goto fail;
                 }
             } else {
-                tag = JS_ToCStringNZ(ctx, val);
+                tag = ctx->ToCStringNZ(val);
                 if (!tag) {
-                    JS_FreeValue(ctx, val);
+                    ctx->FreeValue(val);
                     goto fail;
                 }
             }
-            JS_FreeValue(ctx, val);
+            ctx->FreeValue(val);
         } else {
-            tag = JS_ToCStringNZ(ctx, val);
-            JS_FreeValue(ctx, val);
+            tag = ctx->ToCStringNZ(val);
+            ctx->FreeValue(val);
             if (!tag)
                 goto fail;
         }
 
         if (!is_wellformed_language_tag(tag)) {
-            JS_FreeCString(ctx, tag);
+            ctx->FreeCString(tag);
             ctx->ThrowRangeError("invalid language tag");
             goto fail;
         }
 
         canonical = canonicalize_locale(ctx, tag);
-        JS_FreeCString(ctx, tag);
+        ctx->FreeCString(tag);
 
         if (!canonical)
             goto fail;
@@ -1472,13 +1472,13 @@ static int js_canonicalizeLocaleList_core(JSContext *ctx, JSValueConst locales,
         arr[arr_count++] = canonical;
     }
 
-    JS_FreeValue(ctx, O);
+    ctx->FreeValue(O);
     *plocales = arr;
     *pcount = arr_count;
     return 0;
 
 fail:
-    JS_FreeValue(ctx, O);
+    ctx->FreeValue(O);
     if (arr) {
         for (k = 0; k < arr_count; k++)
             js_free(ctx, arr[k]);
@@ -1537,15 +1537,15 @@ JSValue js_canonicalizeLocaleList(JSContext *ctx, JSValueConst locales)
     if (js_canonicalizeLocaleList_core(ctx, locales, &arr, &count) < 0)
         return JS_EXCEPTION;
 
-    result = JS_NewArray(ctx);
+    result = ctx->NewArray();
     if (JS_IsException(result))
         goto fail;
 
     for (i = 0; i < count; i++) {
-        JSValue str = JS_NewString(ctx, arr[i]);
+        JSValue str = ctx->NewString(arr[i]);
         if (JS_IsException(str))
             goto fail;
-        if (JS_DefinePropertyValueUint32(ctx, result, (uint32_t)i, str,
+        if (ctx->DefinePropertyValueUint32(result, (uint32_t)i, str,
                                           JS_PROP_C_W_E) < 0)
             goto fail;
     }
@@ -1554,7 +1554,7 @@ JSValue js_canonicalizeLocaleList(JSContext *ctx, JSValueConst locales)
     return result;
  fail:
     js_canonicalizeLocaleList_free_c(ctx, arr, count);
-    JS_FreeValue(ctx, result);
+    ctx->FreeValue(result);
     return JS_EXCEPTION;
 }
 
@@ -1578,61 +1578,61 @@ static JSValue js_intl_supportedValuesOf(JSContext *ctx, JSValueConst this_val,
     const char *key;
     JSValue result;
 
-    key = JS_ToCStringNZ(ctx, argc > 0 ? argv[0] : JS_UNDEFINED);
+    key = ctx->ToCStringNZ(argc > 0 ? argv[0] : JS_UNDEFINED);
     if (!key)
         return JS_EXCEPTION;
 
-    result = JS_NewArray(ctx);
+    result = ctx->NewArray();
     if (!strcmp(key, "calendar")) {
         int i;
         for (i = 0; i < CAL_COUNT; i++) {
-            JS_DefinePropertyValueUint32(ctx, result, (uint32_t)i,
-                                         JS_NewString(ctx, ti_calendar_enum_to_string((CalendarType)i)),
+            ctx->DefinePropertyValueUint32(result, (uint32_t)i,
+                                         ctx->NewString(ti_calendar_enum_to_string((CalendarType)i)),
                                          JS_PROP_C_W_E);
         }
     } else if (!strcmp(key, "collation")) {
         int i;
         for (i = 0; i < intl_supported_collations_count; i++) {
-            JS_DefinePropertyValueUint32(ctx, result, (uint32_t)i,
-                                         JS_NewString(ctx, intl_supported_collations[i]),
+            ctx->DefinePropertyValueUint32(result, (uint32_t)i,
+                                         ctx->NewString(intl_supported_collations[i]),
                                          JS_PROP_C_W_E);
         }
     } else if (!strcmp(key, "currency")) {
         int i;
         for (i = 0; i < intl_supported_currencies_count; i++) {
-            JS_DefinePropertyValueUint32(ctx, result, (uint32_t)i,
-                                         JS_NewString(ctx, intl_supported_currencies[i]),
+            ctx->DefinePropertyValueUint32(result, (uint32_t)i,
+                                         ctx->NewString(intl_supported_currencies[i]),
                                          JS_PROP_C_W_E);
         }
     } else if (!strcmp(key, "numberingSystem")) {
         int i;
         for (i = 0; i < intl_all_numbering_systems_count; i++) {
-            JS_DefinePropertyValueUint32(ctx, result, (uint32_t)i,
-                                         JS_NewString(ctx, intl_all_numbering_systems[i]),
+            ctx->DefinePropertyValueUint32(result, (uint32_t)i,
+                                         ctx->NewString(intl_all_numbering_systems[i]),
                                          JS_PROP_C_W_E);
         }
     } else if (!strcmp(key, "timeZone")) {
         int i;
         for (i = 0; i < ti_tz_zone_count; i++) {
-            JS_DefinePropertyValueUint32(ctx, result, (uint32_t)i,
-                                         JS_NewString(ctx, ti_tz_zone_data[i].canonical_name),
+            ctx->DefinePropertyValueUint32(result, (uint32_t)i,
+                                         ctx->NewString(ti_tz_zone_data[i].canonical_name),
                                          JS_PROP_C_W_E);
         }
     } else if (!strcmp(key, "unit")) {
         int i;
         for (i = 0; i < sanctioned_simple_units_count; i++) {
-            JS_DefinePropertyValueUint32(ctx, result, (uint32_t)i,
-                                         JS_NewString(ctx, sanctioned_simple_units[i]),
+            ctx->DefinePropertyValueUint32(result, (uint32_t)i,
+                                         ctx->NewString(sanctioned_simple_units[i]),
                                          JS_PROP_C_W_E);
         }
     } else {
-        JS_FreeValue(ctx, result);
+        ctx->FreeValue(result);
         ctx->ThrowRangeError("invalid key: %s", key);
-        JS_FreeCString(ctx, key);
+        ctx->FreeCString(key);
         return JS_EXCEPTION;
     }
 
-    JS_FreeCString(ctx, key);
+    ctx->FreeCString(key);
     return result;
 }
 
@@ -1652,7 +1652,7 @@ int JS_AddIntrinsicIntl(JSContext *ctx)
     int ret;
 
     global_obj = JS_GetGlobalObject(ctx);
-    intl_obj = JS_NewObject(ctx);
+    intl_obj = ctx->NewObject();
     if (JS_IsException(intl_obj))
         goto fail;
 
@@ -1714,15 +1714,15 @@ int JS_AddIntrinsicIntl(JSContext *ctx)
 
     /* Create [[FallbackSymbol]] for legacy constructor chaining */
     {
-        JSValue sym = JS_NewSymbol(ctx, "IntlLegacyConstructedSymbol", FALSE);
+        JSValue sym = ctx->NewSymbol("IntlLegacyConstructedSymbol", FALSE);
         if (JS_IsException(sym))
             goto fail;
         JS_SetContextValue(ctx, JS_INTL_FALLBACK_SYMBOL, sym);
     }
 
     /* set Intl on global object */
-    ret = JS_SetPropertyStr(ctx, global_obj, "Intl", intl_obj);
-    JS_FreeValue(ctx, global_obj);
+    ret = ctx->SetPropertyStr(global_obj, "Intl", intl_obj);
+    ctx->FreeValue(global_obj);
     if (ret < 0)
         return -1;
 
@@ -1730,8 +1730,8 @@ int JS_AddIntrinsicIntl(JSContext *ctx)
 
     return 0;
 fail:
-    JS_FreeValue(ctx, intl_obj);
-    JS_FreeValue(ctx, global_obj);
+    ctx->FreeValue(intl_obj);
+    ctx->FreeValue(global_obj);
     return -1;
 }
 
@@ -1746,16 +1746,16 @@ int js_intl_options_has_date_fields(JSContext *ctx, JSValueConst options)
     if (JS_IsUndefined(options) || JS_IsNull(options))
         return 0;
     for (i = 0; i < 5; i++) {
-        JSValue v = JS_GetPropertyStr(ctx, options, date_fields[i]);
+        JSValue v = ctx->GetPropertyStr(options, date_fields[i]);
         if (JS_IsException(v)) {
-            JS_FreeValue(ctx, v);
+            ctx->FreeValue(v);
             return -1;
         }
         if (!JS_IsUndefined(v)) {
-            JS_FreeValue(ctx, v);
+            ctx->FreeValue(v);
             return 1;
         }
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
     }
     return 0;
 }
@@ -1767,16 +1767,16 @@ int js_intl_options_has_time_fields(JSContext *ctx, JSValueConst options)
     if (JS_IsUndefined(options) || JS_IsNull(options))
         return 0;
     for (i = 0; i < 4; i++) {
-        JSValue v = JS_GetPropertyStr(ctx, options, time_fields[i]);
+        JSValue v = ctx->GetPropertyStr(options, time_fields[i]);
         if (JS_IsException(v)) {
-            JS_FreeValue(ctx, v);
+            ctx->FreeValue(v);
             return -1;
         }
         if (!JS_IsUndefined(v)) {
-            JS_FreeValue(ctx, v);
+            ctx->FreeValue(v);
             return 1;
         }
-        JS_FreeValue(ctx, v);
+        ctx->FreeValue(v);
     }
     return 0;
 }
@@ -1792,20 +1792,20 @@ static JSValue js_intl_date_toLocaleString(JSContext *ctx, JSValueConst this_val
     if (JS_ThisDateValue(ctx, &dval, this_val) < 0)
         return JS_EXCEPTION;
     if (isnan(dval))
-        return JS_NewString(ctx, "Invalid Date");
+        return ctx->NewString("Invalid Date");
 
     ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_DATETIMEFORMAT);
     if (JS_IsUndefined(ctor))
         return JS_UNDEFINED;
 
-    new_argv[0] = argc > 0 ? JS_DupValue(ctx, argv[0]) : JS_UNDEFINED;
+    new_argv[0] = argc > 0 ? ctx->DupValue(argv[0]) : JS_UNDEFINED;
     if (has_options) {
-        new_argv[1] = JS_DupValue(ctx, argv[1]);
+        new_argv[1] = ctx->DupValue(argv[1]);
     } else {
-        new_argv[1] = JS_NewObject(ctx);
+        new_argv[1] = ctx->NewObject();
         if (JS_IsException(new_argv[1])) {
-            JS_FreeValue(ctx, ctor);
-            JS_FreeValue(ctx, new_argv[0]);
+            ctx->FreeValue(ctor);
+            ctx->FreeValue(new_argv[0]);
             return JS_EXCEPTION;
         }
     }
@@ -1815,54 +1815,54 @@ static JSValue js_intl_date_toLocaleString(JSContext *ctx, JSValueConst this_val
             if (!has_options ||
                 (!js_intl_options_has_date_fields(ctx, new_argv[1]) &&
                  !js_intl_options_has_time_fields(ctx, new_argv[1]))) {
-                JS_DefinePropertyValueStr(ctx, new_argv[1], "year",
-                                           JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
-                JS_DefinePropertyValueStr(ctx, new_argv[1], "month",
-                                           JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
-                JS_DefinePropertyValueStr(ctx, new_argv[1], "day",
-                                           JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
-                JS_DefinePropertyValueStr(ctx, new_argv[1], "hour",
-                                           JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
-                JS_DefinePropertyValueStr(ctx, new_argv[1], "minute",
-                                           JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
-                JS_DefinePropertyValueStr(ctx, new_argv[1], "second",
-                                           JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
+                ctx->DefinePropertyValueStr(new_argv[1], "year",
+                                           ctx->NewString("numeric"), JS_PROP_C_W_E);
+                ctx->DefinePropertyValueStr(new_argv[1], "month",
+                                           ctx->NewString("numeric"), JS_PROP_C_W_E);
+                ctx->DefinePropertyValueStr(new_argv[1], "day",
+                                           ctx->NewString("numeric"), JS_PROP_C_W_E);
+                ctx->DefinePropertyValueStr(new_argv[1], "hour",
+                                           ctx->NewString("numeric"), JS_PROP_C_W_E);
+                ctx->DefinePropertyValueStr(new_argv[1], "minute",
+                                           ctx->NewString("numeric"), JS_PROP_C_W_E);
+                ctx->DefinePropertyValueStr(new_argv[1], "second",
+                                           ctx->NewString("numeric"), JS_PROP_C_W_E);
             }
         } else if (part == 1) { /* toLocaleDateString */
             if (!has_options || !js_intl_options_has_date_fields(ctx, new_argv[1])) {
-                JS_DefinePropertyValueStr(ctx, new_argv[1], "year",
-                                           JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
-                JS_DefinePropertyValueStr(ctx, new_argv[1], "month",
-                                           JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
-                JS_DefinePropertyValueStr(ctx, new_argv[1], "day",
-                                           JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
+                ctx->DefinePropertyValueStr(new_argv[1], "year",
+                                           ctx->NewString("numeric"), JS_PROP_C_W_E);
+                ctx->DefinePropertyValueStr(new_argv[1], "month",
+                                           ctx->NewString("numeric"), JS_PROP_C_W_E);
+                ctx->DefinePropertyValueStr(new_argv[1], "day",
+                                           ctx->NewString("numeric"), JS_PROP_C_W_E);
             }
         } else if (part == 2) { /* toLocaleTimeString */
             if (!has_options || !js_intl_options_has_time_fields(ctx, new_argv[1])) {
-                JS_DefinePropertyValueStr(ctx, new_argv[1], "hour",
-                                           JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
-                JS_DefinePropertyValueStr(ctx, new_argv[1], "minute",
-                                           JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
-                JS_DefinePropertyValueStr(ctx, new_argv[1], "second",
-                                           JS_NewString(ctx, "numeric"), JS_PROP_C_W_E);
+                ctx->DefinePropertyValueStr(new_argv[1], "hour",
+                                           ctx->NewString("numeric"), JS_PROP_C_W_E);
+                ctx->DefinePropertyValueStr(new_argv[1], "minute",
+                                           ctx->NewString("numeric"), JS_PROP_C_W_E);
+                ctx->DefinePropertyValueStr(new_argv[1], "second",
+                                           ctx->NewString("numeric"), JS_PROP_C_W_E);
             }
         }
     }
 
-    obj = JS_CallConstructor(ctx, ctor, 2, new_argv);
-    JS_FreeValue(ctx, ctor);
-    JS_FreeValue(ctx, new_argv[0]);
-    JS_FreeValue(ctx, new_argv[1]);
+    obj = ctx->CallConstructor(ctor, 2, new_argv);
+    ctx->FreeValue(ctor);
+    ctx->FreeValue(new_argv[0]);
+    ctx->FreeValue(new_argv[1]);
     if (JS_IsException(obj))
         return JS_EXCEPTION;
-    format_func = JS_GetPropertyStr(ctx, obj, "format");
+    format_func = ctx->GetPropertyStr(obj, "format");
     if (JS_IsException(format_func)) {
-        JS_FreeValue(ctx, obj);
+        ctx->FreeValue(obj);
         return JS_EXCEPTION;
     }
-    result = JS_Call(ctx, format_func, obj, 1, &this_val);
-    JS_FreeValue(ctx, format_func);
-    JS_FreeValue(ctx, obj);
+    result = ctx->Call(format_func, obj, 1, &this_val);
+    ctx->FreeValue(format_func);
+    ctx->FreeValue(obj);
     return result;
 }
 
@@ -1882,47 +1882,47 @@ static JSValue js_intl_string_localeCompare(JSContext *ctx, JSValueConst this_va
     if (argc > 2)
         collator_argv[collator_argc++] = argv[2];
 
-    collator = JS_CallConstructor(ctx, ctor, collator_argc, collator_argv);
-    JS_FreeValue(ctx, ctor);
+    collator = ctx->CallConstructor(ctor, collator_argc, collator_argv);
+    ctx->FreeValue(ctor);
     if (JS_IsException(collator))
         return JS_EXCEPTION;
 
-    compare = JS_GetPropertyStr(ctx, collator, "compare");
+    compare = ctx->GetPropertyStr(collator, "compare");
     if (JS_IsException(compare)) {
-        JS_FreeValue(ctx, collator);
+        ctx->FreeValue(collator);
         return JS_EXCEPTION;
     }
 
     if (JS_IsNull(this_val) || JS_IsUndefined(this_val)) {
-        JS_FreeValue(ctx, compare);
-        JS_FreeValue(ctx, collator);
+        ctx->FreeValue(compare);
+        ctx->FreeValue(collator);
         return ctx->ThrowTypeError("null or undefined are forbidden");
     }
 
-    str_a = JS_ToString(ctx, this_val);
+    str_a = ctx->ToString(this_val);
     if (JS_IsException(str_a)) {
-        JS_FreeValue(ctx, compare);
-        JS_FreeValue(ctx, collator);
+        ctx->FreeValue(compare);
+        ctx->FreeValue(collator);
         return JS_EXCEPTION;
     }
 
-    str_b = JS_ToString(ctx, argc > 0 ? argv[0] : JS_UNDEFINED);
+    str_b = ctx->ToString(argc > 0 ? argv[0] : JS_UNDEFINED);
     if (JS_IsException(str_b)) {
-        JS_FreeValue(ctx, str_a);
-        JS_FreeValue(ctx, compare);
-        JS_FreeValue(ctx, collator);
+        ctx->FreeValue(str_a);
+        ctx->FreeValue(compare);
+        ctx->FreeValue(collator);
         return JS_EXCEPTION;
     }
 
     {
         JSValueConst compare_argv[2] = { str_a, str_b };
-        ret = JS_Call(ctx, compare, JS_UNDEFINED, 2, compare_argv);
+        ret = ctx->Call(compare, JS_UNDEFINED, 2, compare_argv);
     }
 
-    JS_FreeValue(ctx, str_a);
-    JS_FreeValue(ctx, str_b);
-    JS_FreeValue(ctx, compare);
-    JS_FreeValue(ctx, collator);
+    ctx->FreeValue(str_a);
+    ctx->FreeValue(str_b);
+    ctx->FreeValue(compare);
+    ctx->FreeValue(collator);
     return ret;
 }
 

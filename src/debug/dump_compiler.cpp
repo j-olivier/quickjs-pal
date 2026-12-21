@@ -15,7 +15,7 @@ static void __attribute((unused)) dump_token(JSParseState *s,
     case TOK_NUMBER:
         {
             double d;
-            JS_ToFloat64(s->ctx, &d, token->u.num.val);  /* no exception possible */
+            s->ctx->ToFloat64(&d, token->u.num.val);  /* no exception possible */
             printf("number: %.14g\n", d);
         }
         break;
@@ -31,27 +31,27 @@ static void __attribute((unused)) dump_token(JSParseState *s,
         {
             const char *str;
             /* XXX: quote the string */
-            str = JS_ToCString(s->ctx, token->u.str.str);
+            str = s->ctx->ToCString(token->u.str.str);
             printf("string: '%s'\n", str);
-            JS_FreeCString(s->ctx, str);
+            s->ctx->FreeCString(str);
         }
         break;
     case TOK_TEMPLATE:
         {
             const char *str;
-            str = JS_ToCString(s->ctx, token->u.str.str);
+            str = s->ctx->ToCString(token->u.str.str);
             printf("template: `%s`\n", str);
-            JS_FreeCString(s->ctx, str);
+            s->ctx->FreeCString(str);
         }
         break;
     case TOK_REGEXP:
         {
             const char *str, *str2;
-            str = JS_ToCString(s->ctx, token->u.regexp.body);
-            str2 = JS_ToCString(s->ctx, token->u.regexp.flags);
+            str = s->ctx->ToCString(token->u.regexp.body);
+            str2 = s->ctx->ToCString(token->u.regexp.flags);
             printf("regexp: '%s' '%s'\n", str, str2);
-            JS_FreeCString(s->ctx, str);
-            JS_FreeCString(s->ctx, str2);
+            s->ctx->FreeCString(str);
+            s->ctx->FreeCString(str2);
         }
         break;
     case TOK_EOF:

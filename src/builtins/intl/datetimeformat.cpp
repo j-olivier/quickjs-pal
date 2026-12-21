@@ -864,7 +864,7 @@ static int dtf_to_datetimeformattable(JSContext *ctx, JSValueConst arg, double *
         }
     }
     *needs_clip = TRUE;
-    return JS_ToFloat64(ctx, pd, arg);
+    return ctx->ToFloat64(pd, arg);
 }
 
 static BOOL dtf_same_temporal_type(JSContext *ctx, JSValueConst a, JSValueConst b)
@@ -1099,38 +1099,38 @@ static JSValue dtf_format_result(JSContext *ctx, DynBuf *db, DTFPartInfo *parts,
         return JS_EXCEPTION;
     }
     if (want_parts) {
-        JSValue arr = JS_NewArray(ctx);
+        JSValue arr = ctx->NewArray();
         int i;
         if (JS_IsException(arr))
             goto fail;
         for (i = 0; i < n_parts; i++) {
-            JSValue obj = JS_NewObject(ctx);
+            JSValue obj = ctx->NewObject();
             if (JS_IsException(obj))
                 goto fail;
-            if (JS_DefinePropertyValueStr(ctx, obj, "type",
-                                           JS_NewString(ctx, parts[i].type), JS_PROP_C_W_E) < 0) {
-                JS_FreeValue(ctx, obj);
+            if (ctx->DefinePropertyValueStr(obj, "type",
+                                           ctx->NewString(parts[i].type), JS_PROP_C_W_E) < 0) {
+                ctx->FreeValue(obj);
                 goto fail;
             }
-            if (JS_DefinePropertyValueStr(ctx, obj, "value",
-                                           JS_NewStringLen(ctx, (char *)db->buf + parts[i].off,
+            if (ctx->DefinePropertyValueStr(obj, "value",
+                                           ctx->NewStringLen((char *)db->buf + parts[i].off,
                                                            (size_t)parts[i].len), JS_PROP_C_W_E) < 0) {
-                JS_FreeValue(ctx, obj);
+                ctx->FreeValue(obj);
                 goto fail;
             }
-            if (JS_DefinePropertyValueUint32(ctx, arr, (uint32_t)i, obj, JS_PROP_C_W_E) < 0)
+            if (ctx->DefinePropertyValueUint32(arr, (uint32_t)i, obj, JS_PROP_C_W_E) < 0)
                 goto fail;
         }
         dbuf_free(db);
         js_free(ctx, parts);
         return arr;
     fail:
-        JS_FreeValue(ctx, arr);
+        ctx->FreeValue(arr);
         dbuf_free(db);
         js_free(ctx, parts);
         return JS_EXCEPTION;
     } else {
-        JSValue ret = JS_NewStringLen(ctx, (char *)db->buf, db->size);
+        JSValue ret = ctx->NewStringLen((char *)db->buf, db->size);
         dbuf_free(db);
         js_free(ctx, parts);
         return ret;
@@ -2193,12 +2193,12 @@ static JSValue js_datetimeformat_unwrap(JSContext *ctx, JSValueConst this_val)
 
     s = (JSDateTimeFormatData*)JS_GetOpaque(this_val, js_datetimeformat_class_id);
     if (s)
-        return JS_DupValue(ctx, this_val);
+        return ctx->DupValue(this_val);
 
     /* No internal slot; check if it's an instance of DateTimeFormat */
     ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_DATETIMEFORMAT);
-    is_instance = JS_OrdinaryIsInstanceOf(ctx, this_val, ctor);
-    JS_FreeValue(ctx, ctor);
+    is_instance = ctx->OrdinaryIsInstanceOf(this_val, ctor);
+    ctx->FreeValue(ctor);
     if (is_instance < 0)
         return JS_EXCEPTION;
     if (!is_instance)
@@ -2210,10 +2210,10 @@ static JSValue js_datetimeformat_unwrap(JSContext *ctx, JSValueConst this_val)
         return sym;
     {
         JSAtom sym_atom = JS_ValueToAtom(ctx, sym);
-        unwrapped = JS_GetProperty(ctx, this_val, sym_atom);
+        unwrapped = ctx->GetProperty(this_val, sym_atom);
         JS_FreeAtom(ctx, sym_atom);
     }
-    JS_FreeValue(ctx, sym);
+    ctx->FreeValue(sym);
     return unwrapped;
 }
 
@@ -2324,17 +2324,17 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
         if (argc > 0 && !JS_IsUndefined(argv[0])) {
             const char *raw = NULL;
             if (JS_IsString(argv[0])) {
-                raw = JS_ToCString(ctx, argv[0]);
+                raw = ctx->ToCString(argv[0]);
             } else {
-                JSValue arr = JS_ToObject(ctx, argv[0]);
+                JSValue arr = ctx->ToObject(argv[0]);
                 if (!JS_IsException(arr)) {
-                    JSValue item = JS_GetPropertyUint32(ctx, arr, (uint32_t)0);
+                    JSValue item = ctx->GetPropertyUint32(arr, (uint32_t)0);
                     if (!JS_IsException(item) && JS_IsString(item)) {
-                        raw = JS_ToCString(ctx, item);
+                        raw = ctx->ToCString(item);
                     }
-                    JS_FreeValue(ctx, item);
+                    ctx->FreeValue(item);
                 }
-                JS_FreeValue(ctx, arr);
+                ctx->FreeValue(arr);
             }
             if (raw) {
                 const char *hc_ext = strstr(raw, "-u-hc-");
@@ -2349,7 +2349,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
                     else if (!strncmp(hc_ext, "h24", 3) && (hc_ext[3] == '-' || hc_ext[3] == '\0'))
                         hc_from_ext = 3;
                 }
-                JS_FreeCString(ctx, raw);
+                ctx->FreeCString(raw);
             }
         }
         s->hourCycle = hc_from_ext >= 0 ? hc_from_ext : 1;
@@ -2358,7 +2358,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
 
     /* parse options */
     if (argc > 1 && !JS_IsUndefined(argv[1])) {
-        options = JS_ToObject(ctx, argv[1]);
+        options = ctx->ToObject(argv[1]);
         if (JS_IsException(options))
             goto fail;
 
@@ -2373,17 +2373,17 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
 
         /* Step 8: calendar */
         {
-            JSValue v = JS_GetPropertyStr(ctx, options, "calendar");
+            JSValue v = ctx->GetPropertyStr(options, "calendar");
             if (JS_IsException(v))
                 goto fail;
             if (!JS_IsUndefined(v)) {
-                const char *str = JS_ToCString(ctx, v);
-                JS_FreeValue(ctx, v);
+                const char *str = ctx->ToCString(v);
+                ctx->FreeValue(v);
                 if (!str)
                     goto fail;
                 if (!is_valid_locale_type(str)) {
                     ctx->ThrowRangeError("invalid calendar option");
-                    JS_FreeCString(ctx, str);
+                    ctx->FreeCString(str);
                     goto fail;
                 }
                 {
@@ -2406,25 +2406,25 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
                         }
                     }
                 }
-                JS_FreeCString(ctx, str);
+                ctx->FreeCString(str);
             } else {
-                JS_FreeValue(ctx, v);
+                ctx->FreeValue(v);
             }
         }
 
         /* Step 9: numberingSystem */
         {
-            JSValue v = JS_GetPropertyStr(ctx, options, "numberingSystem");
+            JSValue v = ctx->GetPropertyStr(options, "numberingSystem");
             if (JS_IsException(v))
                 goto fail;
             if (!JS_IsUndefined(v)) {
-                const char *str = JS_ToCString(ctx, v);
-                JS_FreeValue(ctx, v);
+                const char *str = ctx->ToCString(v);
+                ctx->FreeValue(v);
                 if (!str)
                     goto fail;
                 if (!is_valid_locale_type(str)) {
                     ctx->ThrowRangeError("invalid numberingSystem option");
-                    JS_FreeCString(ctx, str);
+                    ctx->FreeCString(str);
                     goto fail;
                 }
                 {
@@ -2434,22 +2434,22 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
                         s->numberingSystem = ns;
                     }
                 }
-                JS_FreeCString(ctx, str);
+                ctx->FreeCString(str);
             } else {
-                JS_FreeValue(ctx, v);
+                ctx->FreeValue(v);
             }
         }
 
         /* Step 12: hour12 */
         {
-            JSValue v = JS_GetPropertyStr(ctx, options, "hour12");
+            JSValue v = ctx->GetPropertyStr(options, "hour12");
             if (JS_IsException(v))
                 goto fail;
             if (!JS_IsUndefined(v)) {
                 const char *p;
                 int is_ja;
                 s->has_hour12 = 1;
-                s->hour12 = JS_ToBool(ctx, v);
+                s->hour12 = ctx->ToBool(v);
                 is_ja = strstart(s->locale, "ja", &p) && (*p == '-' || *p == '\0');
                 /* hour12 overrides hourCycle */
                 if (s->hour12) {
@@ -2460,7 +2460,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
                     s->has_hourCycle = 1;
                 }
             }
-            JS_FreeValue(ctx, v);
+            ctx->FreeValue(v);
         }
 
         /* Step 13: hourCycle */
@@ -2485,18 +2485,18 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
 
         /* Step 29: timeZone */
         {
-            JSValue v = JS_GetPropertyStr(ctx, options, "timeZone");
+            JSValue v = ctx->GetPropertyStr(options, "timeZone");
             if (JS_IsException(v))
                 goto fail;
             if (!JS_IsUndefined(v)) {
                 size_t slen;
-                const char *str = JS_ToCStringLen(ctx, &slen, v);
-                JS_FreeValue(ctx, v);
+                const char *str = ctx->ToCStringLen(&slen, v);
+                ctx->FreeValue(v);
                 if (!str)
                     goto fail;
                 if (strlen(str) != slen || !is_valid_time_zone(str)) {
                     ctx->ThrowRangeError("invalid timeZone option");
-                    JS_FreeCString(ctx, str);
+                    ctx->FreeCString(str);
                     goto fail;
                 }
                 {
@@ -2511,11 +2511,11 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
                     js_free(ctx, s->timeZone);
                     s->timeZone = tz;
                 }
-                JS_FreeCString(ctx, str);
+                ctx->FreeCString(str);
                 if (!s->timeZone)
                     goto fail;
             } else {
-                JS_FreeValue(ctx, v);
+                ctx->FreeValue(v);
             }
         }
 
@@ -2607,11 +2607,11 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
                 };
                 int i;
                 for (i = 0; i < 11; i++) {
-                    JSValue v = JS_GetPropertyStr(ctx, options, conflicting[i]);
+                    JSValue v = ctx->GetPropertyStr(options, conflicting[i]);
                     if (JS_IsException(v))
                         goto fail;
                     int is_undef = JS_IsUndefined(v);
-                    JS_FreeValue(ctx, v);
+                    ctx->FreeValue(v);
                     if (!is_undef) {
                         ctx->ThrowTypeError("conflicting formatting option");
                         goto fail;
@@ -2663,7 +2663,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
             }
         }
 
-        JS_FreeValue(ctx, options);
+        ctx->FreeValue(options);
         options = JS_UNDEFINED;
     }
 
@@ -2779,36 +2779,36 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
     if (!is_new) {
         /* ChainDateTimeFormat: if this is a DateTimeFormat instance, define fallback symbol */
         JSValue ctor = JS_GetContextValue(ctx, JS_INTL_CTOR_DATETIMEFORMAT);
-        int is_instance = JS_OrdinaryIsInstanceOf(ctx, this_val, ctor);
-        JS_FreeValue(ctx, ctor);
+        int is_instance = ctx->OrdinaryIsInstanceOf(this_val, ctor);
+        ctx->FreeValue(ctor);
         if (is_instance < 0) {
-            JS_FreeValue(ctx, obj);
+            ctx->FreeValue(obj);
             return JS_EXCEPTION;
         }
         if (is_instance) {
             JSValue sym = JS_GetContextValue(ctx, JS_INTL_FALLBACK_SYMBOL);
             if (JS_IsException(sym)) {
-                JS_FreeValue(ctx, obj);
+                ctx->FreeValue(obj);
                 return JS_EXCEPTION;
             }
             if (!JS_IsUndefined(sym)) {
                 JSAtom sym_atom = JS_ValueToAtom(ctx, sym);
-                JS_DefinePropertyValue(ctx, this_val, sym_atom, JS_DupValue(ctx, obj), 0);
+                ctx->DefinePropertyValue(this_val, sym_atom, ctx->DupValue(obj), 0);
                 JS_FreeAtom(ctx, sym_atom);
             }
-            JS_FreeValue(ctx, sym);
-            JS_FreeValue(ctx, obj);
-            return JS_DupValue(ctx, this_val);
+            ctx->FreeValue(sym);
+            ctx->FreeValue(obj);
+            return ctx->DupValue(this_val);
         }
     }
     return obj;
  fail:
-    JS_FreeValue(ctx, options);
+    ctx->FreeValue(options);
     js_free(ctx, s->locale);
     js_free(ctx, s->locale_canonical);
     js_free(ctx, s->timeZone);
     js_free(ctx, s);
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     return JS_EXCEPTION;
 }
 
@@ -2922,7 +2922,7 @@ static int datetimeformat_validate_date(JSContext *ctx, JSValueConst arg, double
     }
 
     {
-        int ret = JS_ToFloat64(ctx, pd, arg);
+        int ret = ctx->ToFloat64(pd, arg);
         if (ret < 0)
             return -1;
     }
@@ -2982,14 +2982,14 @@ static JSValue js_datetimeformat_get_format(JSContext *ctx, JSValueConst this_va
         return unwrapped;
     JSDateTimeFormatData *s = (JSDateTimeFormatData*)JS_GetOpaque2(ctx, unwrapped, js_datetimeformat_class_id);
     if (!s) {
-        JS_FreeValue(ctx, unwrapped);
+        ctx->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
 
     func_data[0] = unwrapped;
     JSValue ret = JS_NewCFunctionData(ctx, (JSCFunctionData *)js_datetimeformat_bound_format,
                                 1, 0, 1, func_data);
-    JS_FreeValue(ctx, unwrapped);
+    ctx->FreeValue(unwrapped);
     return ret;
 }
 
@@ -3003,7 +3003,7 @@ static JSValue js_datetimeformat_formatToParts(JSContext *ctx, JSValueConst this
     double d;
     int is_plain = 0;
     if (!s) {
-        JS_FreeValue(ctx, unwrapped);
+        ctx->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
     if (argc == 0 || JS_IsUndefined(argv[0])) {
@@ -3011,12 +3011,12 @@ static JSValue js_datetimeformat_formatToParts(JSContext *ctx, JSValueConst this
     } else {
         if (JS_IsObject(argv[0])) {
             if (dtf_check_temporal_overlap(ctx, s, argv[0]) < 0) {
-                JS_FreeValue(ctx, unwrapped);
+                ctx->FreeValue(unwrapped);
                 return JS_EXCEPTION;
             }
         }
         if (datetimeformat_validate_date(ctx, argv[0], &d, &is_plain) < 0) {
-            JS_FreeValue(ctx, unwrapped);
+            ctx->FreeValue(unwrapped);
             return JS_EXCEPTION;
         }
     }
@@ -3032,45 +3032,45 @@ static JSValue js_datetimeformat_formatToParts(JSContext *ctx, JSValueConst this
         }
         dtf_resolve_style_for_temporal(&s_copy, argv[0]);
         JSValue ret = dtf_format_date(ctx, &s_copy, d, 1);
-        JS_FreeValue(ctx, unwrapped);
+        ctx->FreeValue(unwrapped);
         return ret;
     }
     JSValue ret = dtf_format_date(ctx, s, d, 1);
-    JS_FreeValue(ctx, unwrapped);
+    ctx->FreeValue(unwrapped);
     return ret;
 }
 
 /* Compare two part objects by type and value */
 static int dtf_part_equal(JSContext *ctx, JSValue a, JSValue b)
 {
-    JSValue ta = JS_GetPropertyStr(ctx, a, "type");
-    JSValue tb = JS_GetPropertyStr(ctx, b, "type");
-    JSValue va = JS_GetPropertyStr(ctx, a, "value");
-    JSValue vb = JS_GetPropertyStr(ctx, b, "value");
+    JSValue ta = ctx->GetPropertyStr(a, "type");
+    JSValue tb = ctx->GetPropertyStr(b, "type");
+    JSValue va = ctx->GetPropertyStr(a, "value");
+    JSValue vb = ctx->GetPropertyStr(b, "value");
     int res = 0;
     const char *ca, *cb, *cva, *cvb;
 
     if (JS_IsException(ta) || JS_IsException(tb) || JS_IsException(va) || JS_IsException(vb))
         goto done;
 
-    ca = JS_ToCString(ctx, ta);
-    cb = JS_ToCString(ctx, tb);
-    cva = JS_ToCString(ctx, va);
-    cvb = JS_ToCString(ctx, vb);
+    ca = ctx->ToCString(ta);
+    cb = ctx->ToCString(tb);
+    cva = ctx->ToCString(va);
+    cvb = ctx->ToCString(vb);
 
     if (ca && cb && cva && cvb)
         res = !strcmp(ca, cb) && !strcmp(cva, cvb);
 
-    JS_FreeCString(ctx, ca);
-    JS_FreeCString(ctx, cb);
-    JS_FreeCString(ctx, cva);
-    JS_FreeCString(ctx, cvb);
+    ctx->FreeCString(ca);
+    ctx->FreeCString(cb);
+    ctx->FreeCString(cva);
+    ctx->FreeCString(cvb);
 
 done:
-    JS_FreeValue(ctx, ta);
-    JS_FreeValue(ctx, tb);
-    JS_FreeValue(ctx, va);
-    JS_FreeValue(ctx, vb);
+    ctx->FreeValue(ta);
+    ctx->FreeValue(tb);
+    ctx->FreeValue(va);
+    ctx->FreeValue(vb);
     return res;
 }
 
@@ -3079,18 +3079,18 @@ static int dtf_append_parts_string(JSContext *ctx, JSValue arr, int start, int e
 {
     int i;
     for (i = start; i < end; i++) {
-        JSValue item = JS_GetPropertyUint32(ctx, arr, (uint32_t)i);
+        JSValue item = ctx->GetPropertyUint32(arr, (uint32_t)i);
         if (JS_IsException(item))
             return -1;
         {
-            JSValue val = JS_GetPropertyStr(ctx, item, "value");
-            const char *str = JS_ToCString(ctx, val);
+            JSValue val = ctx->GetPropertyStr(item, "value");
+            const char *str = ctx->ToCString(val);
             if (str)
                 dbuf_putstr(db, str);
-            JS_FreeCString(ctx, str);
-            JS_FreeValue(ctx, val);
+            ctx->FreeCString(str);
+            ctx->FreeValue(val);
         }
-        JS_FreeValue(ctx, item);
+        ctx->FreeValue(item);
     }
     return 0;
 }
@@ -3108,40 +3108,40 @@ static JSValue js_datetimeformat_formatRange(JSContext *ctx, JSValueConst this_v
     DynBuf db;
     double x, y;
     if (!s) {
-        JS_FreeValue(ctx, unwrapped);
+        ctx->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
     if (JS_IsUndefined(argv[0]) || JS_IsUndefined(argv[1])) {
-        JS_FreeValue(ctx, unwrapped);
+        ctx->FreeValue(unwrapped);
         return ctx->ThrowTypeError("date argument is undefined");
     }
     {
         BOOL t0, t1, c0, c1;
         if (dtf_to_datetimeformattable(ctx, argv[0], &x, &t0, &c0) < 0) {
-            JS_FreeValue(ctx, unwrapped);
+            ctx->FreeValue(unwrapped);
             return JS_EXCEPTION;
         }
         if (dtf_to_datetimeformattable(ctx, argv[1], &y, &t1, &c1) < 0) {
-            JS_FreeValue(ctx, unwrapped);
+            ctx->FreeValue(unwrapped);
             return JS_EXCEPTION;
         }
         if (t0 != t1 || (t0 && !dtf_same_temporal_type(ctx, argv[0], argv[1]))) {
-            JS_FreeValue(ctx, unwrapped);
+            ctx->FreeValue(unwrapped);
             return ctx->ThrowTypeError("cannot format range between different types");
         }
         if (t0) {
             int cal0 = dtf_get_temporal_calendar(ctx, argv[0]);
             int cal1 = dtf_get_temporal_calendar(ctx, argv[1]);
             if (cal0 != cal1) {
-                JS_FreeValue(ctx, unwrapped);
+                ctx->FreeValue(unwrapped);
                 return ctx->ThrowRangeError("cannot format range between different calendars");
             }
             if (dtf_check_temporal_overlap(ctx, s, argv[0]) < 0) {
-                JS_FreeValue(ctx, unwrapped);
+                ctx->FreeValue(unwrapped);
                 return JS_EXCEPTION;
             }
             if (dtf_check_temporal_overlap(ctx, s, argv[1]) < 0) {
-                JS_FreeValue(ctx, unwrapped);
+                ctx->FreeValue(unwrapped);
                 return JS_EXCEPTION;
             }
             if (JS_GetOpaque(argv[0], js_plaindate_class_id) ||
@@ -3158,7 +3158,7 @@ static JSValue js_datetimeformat_formatRange(JSContext *ctx, JSValueConst this_v
         if (c0) {
             x = time_clip(x);
             if (isnan(x)) {
-                JS_FreeValue(ctx, unwrapped);
+                ctx->FreeValue(unwrapped);
                 ctx->ThrowRangeError("Invalid time value");
                 return JS_EXCEPTION;
             }
@@ -3166,7 +3166,7 @@ static JSValue js_datetimeformat_formatRange(JSContext *ctx, JSValueConst this_v
         if (c1) {
             y = time_clip(y);
             if (isnan(y)) {
-                JS_FreeValue(ctx, unwrapped);
+                ctx->FreeValue(unwrapped);
                 ctx->ThrowRangeError("Invalid time value");
                 return JS_EXCEPTION;
             }
@@ -3177,25 +3177,25 @@ static JSValue js_datetimeformat_formatRange(JSContext *ctx, JSValueConst this_v
 
     start = dtf_format_date(ctx, s_use, x, 0);
     if (JS_IsException(start)) {
-        JS_FreeValue(ctx, unwrapped);
+        ctx->FreeValue(unwrapped);
         return start;
     }
     end = dtf_format_date(ctx, s_use, y, 0);
     if (JS_IsException(end)) {
-        JS_FreeValue(ctx, unwrapped);
-        JS_FreeValue(ctx, start);
+        ctx->FreeValue(unwrapped);
+        ctx->FreeValue(start);
         return end;
     }
 
     {
-        const char *start_c = JS_ToCString(ctx, start);
-        const char *end_c = JS_ToCString(ctx, end);
+        const char *start_c = ctx->ToCString(start);
+        const char *end_c = ctx->ToCString(end);
         int same = start_c && end_c && strcmp(start_c, end_c) == 0;
-        JS_FreeCString(ctx, start_c);
-        JS_FreeCString(ctx, end_c);
+        ctx->FreeCString(start_c);
+        ctx->FreeCString(end_c);
         if (same) {
-            JS_FreeValue(ctx, end);
-            JS_FreeValue(ctx, unwrapped);
+            ctx->FreeValue(end);
+            ctx->FreeValue(unwrapped);
             return start;
         }
     }
@@ -3230,32 +3230,32 @@ static JSValue js_datetimeformat_formatRange(JSContext *ctx, JSValueConst this_v
                 goto range_fail;
             end_arr = dtf_format_date(ctx, s_use, y, 1);
             if (JS_IsException(end_arr)) {
-                JS_FreeValue(ctx, start_arr);
+                ctx->FreeValue(start_arr);
                 goto range_fail;
             }
 
             {
-                JSValue len_val = JS_GetPropertyStr(ctx, start_arr, "length");
+                JSValue len_val = ctx->GetPropertyStr(start_arr, "length");
                 if (!JS_IsException(len_val)) {
-                    JS_ToInt32(ctx, &start_len, len_val);
-                    JS_FreeValue(ctx, len_val);
+                    ctx->ToInt32(&start_len, len_val);
+                    ctx->FreeValue(len_val);
                 }
             }
             {
-                JSValue len_val = JS_GetPropertyStr(ctx, end_arr, "length");
+                JSValue len_val = ctx->GetPropertyStr(end_arr, "length");
                 if (!JS_IsException(len_val)) {
-                    JS_ToInt32(ctx, &end_len, len_val);
-                    JS_FreeValue(ctx, len_val);
+                    ctx->ToInt32(&end_len, len_val);
+                    ctx->FreeValue(len_val);
                 }
             }
 
             /* find first and last differing part */
                 for (i = 0; i < start_len && i < end_len; i++) {
-                    JSValue a = JS_GetPropertyUint32(ctx, start_arr, (uint32_t)i);
-                    JSValue b = JS_GetPropertyUint32(ctx, end_arr, (uint32_t)i);
+                    JSValue a = ctx->GetPropertyUint32(start_arr, (uint32_t)i);
+                    JSValue b = ctx->GetPropertyUint32(end_arr, (uint32_t)i);
                     int eq = dtf_part_equal(ctx, a, b);
-                    JS_FreeValue(ctx, a);
-                    JS_FreeValue(ctx, b);
+                    ctx->FreeValue(a);
+                    ctx->FreeValue(b);
                     if (!eq) {
                         if (last_diff == -1)
                             first_diff = i;
@@ -3264,14 +3264,14 @@ static JSValue js_datetimeformat_formatRange(JSContext *ctx, JSValueConst this_v
                 }
                 if (last_diff == -1) {
                     /* no differences found, check if index 0 differs */
-                    JSValue a = JS_GetPropertyUint32(ctx, start_arr, (uint32_t)0);
-                    JSValue b = JS_GetPropertyUint32(ctx, end_arr, (uint32_t)0);
+                    JSValue a = ctx->GetPropertyUint32(start_arr, (uint32_t)0);
+                    JSValue b = ctx->GetPropertyUint32(end_arr, (uint32_t)0);
                     if (!dtf_part_equal(ctx, a, b)) {
                         first_diff = 0;
                         last_diff = 0;
                     }
-                    JS_FreeValue(ctx, a);
-                    JS_FreeValue(ctx, b);
+                    ctx->FreeValue(a);
+                    ctx->FreeValue(b);
                 }
 
                 if (fx.year != fy.year)
@@ -3290,11 +3290,11 @@ static JSValue js_datetimeformat_formatRange(JSContext *ctx, JSValueConst this_v
                     /* suffix = matching parts after last_diff */
                     suffix_len = 0;
                     for (i = last_diff + 1; i < start_len && i < end_len; i++) {
-                        JSValue a = JS_GetPropertyUint32(ctx, start_arr, (uint32_t)i);
-                        JSValue b = JS_GetPropertyUint32(ctx, end_arr, (uint32_t)i);
+                        JSValue a = ctx->GetPropertyUint32(start_arr, (uint32_t)i);
+                        JSValue b = ctx->GetPropertyUint32(end_arr, (uint32_t)i);
                         int eq = dtf_part_equal(ctx, a, b);
-                        JS_FreeValue(ctx, a);
-                        JS_FreeValue(ctx, b);
+                        ctx->FreeValue(a);
+                        ctx->FreeValue(b);
                         if (eq)
                             suffix_len++;
                         else
@@ -3305,11 +3305,11 @@ static JSValue js_datetimeformat_formatRange(JSContext *ctx, JSValueConst this_v
                     prefix_len = first_diff;
                     suffix_len = 0;
                     for (i = last_diff + 1; i < start_len && i < end_len; i++) {
-                        JSValue a = JS_GetPropertyUint32(ctx, start_arr, (uint32_t)i);
-                        JSValue b = JS_GetPropertyUint32(ctx, end_arr, (uint32_t)i);
+                        JSValue a = ctx->GetPropertyUint32(start_arr, (uint32_t)i);
+                        JSValue b = ctx->GetPropertyUint32(end_arr, (uint32_t)i);
                         int eq = dtf_part_equal(ctx, a, b);
-                        JS_FreeValue(ctx, a);
-                        JS_FreeValue(ctx, b);
+                        ctx->FreeValue(a);
+                        ctx->FreeValue(b);
                         if (eq)
                             suffix_len++;
                         else
@@ -3330,53 +3330,53 @@ static JSValue js_datetimeformat_formatRange(JSContext *ctx, JSValueConst this_v
 
             if (dbuf_error(&db))
                 goto parts_fail;
-            ret = JS_NewStringLen(ctx, (char *)db.buf, db.size);
+            ret = ctx->NewStringLen((char *)db.buf, db.size);
             dbuf_free(&db);
-            JS_FreeValue(ctx, start_arr);
-            JS_FreeValue(ctx, end_arr);
-            JS_FreeValue(ctx, start);
-            JS_FreeValue(ctx, end);
-            JS_FreeValue(ctx, unwrapped);
+            ctx->FreeValue(start_arr);
+            ctx->FreeValue(end_arr);
+            ctx->FreeValue(start);
+            ctx->FreeValue(end);
+            ctx->FreeValue(unwrapped);
             return ret;
 
         parts_fail:
             dbuf_free(&db);
-            JS_FreeValue(ctx, start_arr);
-            JS_FreeValue(ctx, end_arr);
+            ctx->FreeValue(start_arr);
+            ctx->FreeValue(end_arr);
         range_fail:
-            JS_FreeValue(ctx, start);
-            JS_FreeValue(ctx, end);
-            JS_FreeValue(ctx, unwrapped);
+            ctx->FreeValue(start);
+            ctx->FreeValue(end);
+            ctx->FreeValue(unwrapped);
             return JS_EXCEPTION;
         }
     }
 
     js_intl_dbuf_init(ctx, &db);
     {
-        const char *p = JS_ToCString(ctx, start);
+        const char *p = ctx->ToCString(start);
         if (p)
             dbuf_putstr(&db, p);
-        JS_FreeCString(ctx, p);
+        ctx->FreeCString(p);
     }
     dbuf_put(&db, (uint8_t *)" \xE2\x80\x93 ", (size_t)5); /* " – " */
     {
-        const char *p = JS_ToCString(ctx, end);
+        const char *p = ctx->ToCString(end);
         if (p)
             dbuf_putstr(&db, p);
-        JS_FreeCString(ctx, p);
+        ctx->FreeCString(p);
     }
     if (dbuf_error(&db)) {
         dbuf_free(&db);
-        JS_FreeValue(ctx, start);
-        JS_FreeValue(ctx, end);
-        JS_FreeValue(ctx, unwrapped);
+        ctx->FreeValue(start);
+        ctx->FreeValue(end);
+        ctx->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
-    ret = JS_NewStringLen(ctx, (char *)db.buf, db.size);
+    ret = ctx->NewStringLen((char *)db.buf, db.size);
     dbuf_free(&db);
-    JS_FreeValue(ctx, start);
-    JS_FreeValue(ctx, end);
-    JS_FreeValue(ctx, unwrapped);
+    ctx->FreeValue(start);
+    ctx->FreeValue(end);
+    ctx->FreeValue(unwrapped);
     return ret;
 }
 
@@ -3394,40 +3394,40 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
     int i, start_len, end_len;
     uint32_t idx;
     if (!s) {
-        JS_FreeValue(ctx, unwrapped);
+        ctx->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
     if (JS_IsUndefined(argv[0]) || JS_IsUndefined(argv[1])) {
-        JS_FreeValue(ctx, unwrapped);
+        ctx->FreeValue(unwrapped);
         return ctx->ThrowTypeError("date argument is undefined");
     }
     {
         BOOL t0, t1, c0, c1;
         if (dtf_to_datetimeformattable(ctx, argv[0], &x, &t0, &c0) < 0) {
-            JS_FreeValue(ctx, unwrapped);
+            ctx->FreeValue(unwrapped);
             return JS_EXCEPTION;
         }
         if (dtf_to_datetimeformattable(ctx, argv[1], &y, &t1, &c1) < 0) {
-            JS_FreeValue(ctx, unwrapped);
+            ctx->FreeValue(unwrapped);
             return JS_EXCEPTION;
         }
         if (t0 != t1 || (t0 && !dtf_same_temporal_type(ctx, argv[0], argv[1]))) {
-            JS_FreeValue(ctx, unwrapped);
+            ctx->FreeValue(unwrapped);
             return ctx->ThrowTypeError("cannot format range between different types");
         }
         if (t0) {
             int cal0 = dtf_get_temporal_calendar(ctx, argv[0]);
             int cal1 = dtf_get_temporal_calendar(ctx, argv[1]);
             if (cal0 != cal1) {
-                JS_FreeValue(ctx, unwrapped);
+                ctx->FreeValue(unwrapped);
                 return ctx->ThrowRangeError("cannot format range between different calendars");
             }
             if (dtf_check_temporal_overlap(ctx, s, argv[0]) < 0) {
-                JS_FreeValue(ctx, unwrapped);
+                ctx->FreeValue(unwrapped);
                 return JS_EXCEPTION;
             }
             if (dtf_check_temporal_overlap(ctx, s, argv[1]) < 0) {
-                JS_FreeValue(ctx, unwrapped);
+                ctx->FreeValue(unwrapped);
                 return JS_EXCEPTION;
             }
             if (JS_GetOpaque(argv[0], js_plaindate_class_id) ||
@@ -3444,7 +3444,7 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
         if (c0) {
             x = time_clip(x);
             if (isnan(x)) {
-                JS_FreeValue(ctx, unwrapped);
+                ctx->FreeValue(unwrapped);
                 ctx->ThrowRangeError("Invalid time value");
                 return JS_EXCEPTION;
             }
@@ -3452,7 +3452,7 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
         if (c1) {
             y = time_clip(y);
             if (isnan(y)) {
-                JS_FreeValue(ctx, unwrapped);
+                ctx->FreeValue(unwrapped);
                 ctx->ThrowRangeError("Invalid time value");
                 return JS_EXCEPTION;
             }
@@ -3468,46 +3468,46 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
             return start_arr;
         end_arr = dtf_format_date(ctx, s_use, y, 1);
         if (JS_IsException(end_arr)) {
-            JS_FreeValue(ctx, start_arr);
+            ctx->FreeValue(start_arr);
             return end_arr;
         }
         start_str = dtf_format_date(ctx, s_use, x, 0);
         if (JS_IsException(start_str)) {
-            JS_FreeValue(ctx, start_arr);
-            JS_FreeValue(ctx, end_arr);
+            ctx->FreeValue(start_arr);
+            ctx->FreeValue(end_arr);
             return start_str;
         }
         end_str = dtf_format_date(ctx, s_use, y, 0);
         if (JS_IsException(end_str)) {
-            JS_FreeValue(ctx, start_str);
-            JS_FreeValue(ctx, start_arr);
-            JS_FreeValue(ctx, end_arr);
+            ctx->FreeValue(start_str);
+            ctx->FreeValue(start_arr);
+            ctx->FreeValue(end_arr);
             return end_str;
         }
         {
-            const char *start_c = JS_ToCString(ctx, start_str);
-            const char *end_c = JS_ToCString(ctx, end_str);
+            const char *start_c = ctx->ToCString(start_str);
+            const char *end_c = ctx->ToCString(end_str);
             int same = start_c && end_c && strcmp(start_c, end_c) == 0;
-            JS_FreeCString(ctx, start_c);
-            JS_FreeCString(ctx, end_c);
-            JS_FreeValue(ctx, start_str);
-            JS_FreeValue(ctx, end_str);
+            ctx->FreeCString(start_c);
+            ctx->FreeCString(end_c);
+            ctx->FreeValue(start_str);
+            ctx->FreeValue(end_str);
             if (same) {
-                JSValue len_val = JS_GetPropertyStr(ctx, start_arr, "length");
+                JSValue len_val = ctx->GetPropertyStr(start_arr, "length");
                 int j, n = 0;
-                if (!JS_IsException(len_val) && JS_ToInt32(ctx, &n, len_val) >= 0) {
+                if (!JS_IsException(len_val) && ctx->ToInt32(&n, len_val) >= 0) {
                     for (j = 0; j < n; j++) {
-                        JSValue item = JS_GetPropertyUint32(ctx, start_arr, (uint32_t)j);
+                        JSValue item = ctx->GetPropertyUint32(start_arr, (uint32_t)j);
                         if (!JS_IsException(item)) {
-                            JS_DefinePropertyValueStr(ctx, item, "source",
-                                                      JS_NewString(ctx, "shared"), JS_PROP_C_W_E);
+                            ctx->DefinePropertyValueStr(item, "source",
+                                                      ctx->NewString("shared"), JS_PROP_C_W_E);
                         }
-                        JS_FreeValue(ctx, item);
+                        ctx->FreeValue(item);
                     }
                 }
-                JS_FreeValue(ctx, len_val);
-                JS_FreeValue(ctx, end_arr);
-                JS_FreeValue(ctx, unwrapped);
+                ctx->FreeValue(len_val);
+                ctx->FreeValue(end_arr);
+                ctx->FreeValue(unwrapped);
                 return start_arr;
             }
         }
@@ -3546,26 +3546,26 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
                 largest_diff = -1;
 
             {
-                JSValue len_val = JS_GetPropertyStr(ctx, start_arr, "length");
+                JSValue len_val = ctx->GetPropertyStr(start_arr, "length");
                 if (JS_IsException(len_val))
                     goto fail;
-                JS_ToInt32(ctx, &start_len, len_val);
-                JS_FreeValue(ctx, len_val);
+                ctx->ToInt32(&start_len, len_val);
+                ctx->FreeValue(len_val);
             }
             {
-                JSValue len_val = JS_GetPropertyStr(ctx, end_arr, "length");
+                JSValue len_val = ctx->GetPropertyStr(end_arr, "length");
                 if (JS_IsException(len_val))
                     goto fail;
-                JS_ToInt32(ctx, &end_len, len_val);
-                JS_FreeValue(ctx, len_val);
+                ctx->ToInt32(&end_len, len_val);
+                ctx->FreeValue(len_val);
             }
 
             for (j = 0; j < start_len && j < end_len; j++) {
-                JSValue a = JS_GetPropertyUint32(ctx, start_arr, (uint32_t)j);
-                JSValue b = JS_GetPropertyUint32(ctx, end_arr, (uint32_t)j);
+                JSValue a = ctx->GetPropertyUint32(start_arr, (uint32_t)j);
+                JSValue b = ctx->GetPropertyUint32(end_arr, (uint32_t)j);
                 int eq = dtf_part_equal(ctx, a, b);
-                JS_FreeValue(ctx, a);
-                JS_FreeValue(ctx, b);
+                ctx->FreeValue(a);
+                ctx->FreeValue(b);
                 if (!eq) {
                     if (last_diff == -1)
                         first_diff = j;
@@ -3573,14 +3573,14 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
                 }
             }
             if (last_diff == -1) {
-                JSValue a = JS_GetPropertyUint32(ctx, start_arr, (uint32_t)0);
-                JSValue b = JS_GetPropertyUint32(ctx, end_arr, (uint32_t)0);
+                JSValue a = ctx->GetPropertyUint32(start_arr, (uint32_t)0);
+                JSValue b = ctx->GetPropertyUint32(end_arr, (uint32_t)0);
                 if (!dtf_part_equal(ctx, a, b)) {
                     first_diff = 0;
                     last_diff = 0;
                 }
-                JS_FreeValue(ctx, a);
-                JS_FreeValue(ctx, b);
+                ctx->FreeValue(a);
+                ctx->FreeValue(b);
             }
 
             if (largest_diff == 2) {
@@ -3589,11 +3589,11 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
             } else if (largest_diff == 1) {
                 prefix_len = 0;
                 for (j = last_diff + 1; j < start_len && j < end_len; j++) {
-                    JSValue a = JS_GetPropertyUint32(ctx, start_arr, (uint32_t)j);
-                    JSValue b = JS_GetPropertyUint32(ctx, end_arr, (uint32_t)j);
+                    JSValue a = ctx->GetPropertyUint32(start_arr, (uint32_t)j);
+                    JSValue b = ctx->GetPropertyUint32(end_arr, (uint32_t)j);
                     int eq = dtf_part_equal(ctx, a, b);
-                    JS_FreeValue(ctx, a);
-                    JS_FreeValue(ctx, b);
+                    ctx->FreeValue(a);
+                    ctx->FreeValue(b);
                     if (eq)
                         suffix_len++;
                     else
@@ -3602,11 +3602,11 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
             } else {
                 prefix_len = first_diff;
                 for (j = last_diff + 1; j < start_len && j < end_len; j++) {
-                    JSValue a = JS_GetPropertyUint32(ctx, start_arr, (uint32_t)j);
-                    JSValue b = JS_GetPropertyUint32(ctx, end_arr, (uint32_t)j);
+                    JSValue a = ctx->GetPropertyUint32(start_arr, (uint32_t)j);
+                    JSValue b = ctx->GetPropertyUint32(end_arr, (uint32_t)j);
                     int eq = dtf_part_equal(ctx, a, b);
-                    JS_FreeValue(ctx, a);
-                    JS_FreeValue(ctx, b);
+                    ctx->FreeValue(a);
+                    ctx->FreeValue(b);
                     if (eq)
                         suffix_len++;
                     else
@@ -3614,183 +3614,183 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
                 }
             }
 
-            ret = JS_NewArray(ctx);
+            ret = ctx->NewArray();
             if (JS_IsException(ret))
                 goto fail;
             idx = 0;
 
             /* shared prefix from start */
             for (j = 0; j < prefix_len; j++) {
-                JSValue item = JS_GetPropertyUint32(ctx, start_arr, (uint32_t)j);
+                JSValue item = ctx->GetPropertyUint32(start_arr, (uint32_t)j);
                 if (JS_IsException(item))
                     goto fail;
-                if (JS_DefinePropertyValueStr(ctx, item, "source",
-                                               JS_NewString(ctx, "shared"), JS_PROP_C_W_E) < 0) {
-                    JS_FreeValue(ctx, item);
+                if (ctx->DefinePropertyValueStr(item, "source",
+                                               ctx->NewString("shared"), JS_PROP_C_W_E) < 0) {
+                    ctx->FreeValue(item);
                     goto fail;
                 }
-                if (JS_DefinePropertyValueUint32(ctx, ret, idx++, item, JS_PROP_C_W_E) < 0)
+                if (ctx->DefinePropertyValueUint32(ret, idx++, item, JS_PROP_C_W_E) < 0)
                     goto fail;
             }
 
             /* startRange non-shared */
             for (j = prefix_len; j < start_len - suffix_len; j++) {
-                JSValue item = JS_GetPropertyUint32(ctx, start_arr, (uint32_t)j);
+                JSValue item = ctx->GetPropertyUint32(start_arr, (uint32_t)j);
                 if (JS_IsException(item))
                     goto fail;
-                if (JS_DefinePropertyValueStr(ctx, item, "source",
-                                               JS_NewString(ctx, "startRange"), JS_PROP_C_W_E) < 0) {
-                    JS_FreeValue(ctx, item);
+                if (ctx->DefinePropertyValueStr(item, "source",
+                                               ctx->NewString("startRange"), JS_PROP_C_W_E) < 0) {
+                    ctx->FreeValue(item);
                     goto fail;
                 }
-                if (JS_DefinePropertyValueUint32(ctx, ret, idx++, item, JS_PROP_C_W_E) < 0)
+                if (ctx->DefinePropertyValueUint32(ret, idx++, item, JS_PROP_C_W_E) < 0)
                     goto fail;
             }
 
             /* separator */
             {
-                JSValue sep = JS_NewObject(ctx);
+                JSValue sep = ctx->NewObject();
                 if (JS_IsException(sep))
                     goto fail;
-                if (JS_DefinePropertyValueStr(ctx, sep, "type",
-                                               JS_NewString(ctx, "literal"), JS_PROP_C_W_E) < 0) {
-                    JS_FreeValue(ctx, sep);
+                if (ctx->DefinePropertyValueStr(sep, "type",
+                                               ctx->NewString("literal"), JS_PROP_C_W_E) < 0) {
+                    ctx->FreeValue(sep);
                     goto fail;
                 }
-                if (JS_DefinePropertyValueStr(ctx, sep, "value",
-                                               JS_NewString(ctx, " \xE2\x80\x93 "), JS_PROP_C_W_E) < 0) {
-                    JS_FreeValue(ctx, sep);
+                if (ctx->DefinePropertyValueStr(sep, "value",
+                                               ctx->NewString(" \xE2\x80\x93 "), JS_PROP_C_W_E) < 0) {
+                    ctx->FreeValue(sep);
                     goto fail;
                 }
-                if (JS_DefinePropertyValueStr(ctx, sep, "source",
-                                               JS_NewString(ctx, "shared"), JS_PROP_C_W_E) < 0) {
-                    JS_FreeValue(ctx, sep);
+                if (ctx->DefinePropertyValueStr(sep, "source",
+                                               ctx->NewString("shared"), JS_PROP_C_W_E) < 0) {
+                    ctx->FreeValue(sep);
                     goto fail;
                 }
-                if (JS_DefinePropertyValueUint32(ctx, ret, idx++, sep, JS_PROP_C_W_E) < 0)
+                if (ctx->DefinePropertyValueUint32(ret, idx++, sep, JS_PROP_C_W_E) < 0)
                     goto fail;
             }
 
             /* endRange non-shared */
             for (j = prefix_len; j < end_len - suffix_len; j++) {
-                JSValue item = JS_GetPropertyUint32(ctx, end_arr, (uint32_t)j);
+                JSValue item = ctx->GetPropertyUint32(end_arr, (uint32_t)j);
                 if (JS_IsException(item))
                     goto fail;
-                if (JS_DefinePropertyValueStr(ctx, item, "source",
-                                               JS_NewString(ctx, "endRange"), JS_PROP_C_W_E) < 0) {
-                    JS_FreeValue(ctx, item);
+                if (ctx->DefinePropertyValueStr(item, "source",
+                                               ctx->NewString("endRange"), JS_PROP_C_W_E) < 0) {
+                    ctx->FreeValue(item);
                     goto fail;
                 }
-                if (JS_DefinePropertyValueUint32(ctx, ret, idx++, item, JS_PROP_C_W_E) < 0)
+                if (ctx->DefinePropertyValueUint32(ret, idx++, item, JS_PROP_C_W_E) < 0)
                     goto fail;
             }
 
             /* shared suffix from end */
             for (j = end_len - suffix_len; j < end_len; j++) {
-                JSValue item = JS_GetPropertyUint32(ctx, end_arr, (uint32_t)j);
+                JSValue item = ctx->GetPropertyUint32(end_arr, (uint32_t)j);
                 if (JS_IsException(item))
                     goto fail;
-                if (JS_DefinePropertyValueStr(ctx, item, "source",
-                                               JS_NewString(ctx, "shared"), JS_PROP_C_W_E) < 0) {
-                    JS_FreeValue(ctx, item);
+                if (ctx->DefinePropertyValueStr(item, "source",
+                                               ctx->NewString("shared"), JS_PROP_C_W_E) < 0) {
+                    ctx->FreeValue(item);
                     goto fail;
                 }
-                if (JS_DefinePropertyValueUint32(ctx, ret, idx++, item, JS_PROP_C_W_E) < 0)
+                if (ctx->DefinePropertyValueUint32(ret, idx++, item, JS_PROP_C_W_E) < 0)
                     goto fail;
             }
 
-            JS_FreeValue(ctx, start_arr);
-            JS_FreeValue(ctx, end_arr);
-            JS_FreeValue(ctx, unwrapped);
+            ctx->FreeValue(start_arr);
+            ctx->FreeValue(end_arr);
+            ctx->FreeValue(unwrapped);
             return ret;
         }
     }
 
-    ret = JS_NewArray(ctx);
+    ret = ctx->NewArray();
     if (JS_IsException(ret))
         goto fail;
 
     {
-        JSValue len_val = JS_GetPropertyStr(ctx, start_arr, "length");
+        JSValue len_val = ctx->GetPropertyStr(start_arr, "length");
         if (JS_IsException(len_val))
             goto fail;
-        if (JS_ToInt32(ctx, &start_len, len_val) < 0) {
-            JS_FreeValue(ctx, len_val);
+        if (ctx->ToInt32(&start_len, len_val) < 0) {
+            ctx->FreeValue(len_val);
             goto fail;
         }
-        JS_FreeValue(ctx, len_val);
+        ctx->FreeValue(len_val);
     }
     {
-        JSValue len_val = JS_GetPropertyStr(ctx, end_arr, "length");
+        JSValue len_val = ctx->GetPropertyStr(end_arr, "length");
         if (JS_IsException(len_val))
             goto fail;
-        if (JS_ToInt32(ctx, &end_len, len_val) < 0) {
-            JS_FreeValue(ctx, len_val);
+        if (ctx->ToInt32(&end_len, len_val) < 0) {
+            ctx->FreeValue(len_val);
             goto fail;
         }
-        JS_FreeValue(ctx, len_val);
+        ctx->FreeValue(len_val);
     }
     idx = 0;
 
     for (i = 0; i < start_len; i++) {
-        JSValue item = JS_GetPropertyUint32(ctx, start_arr, (uint32_t)i);
+        JSValue item = ctx->GetPropertyUint32(start_arr, (uint32_t)i);
         if (JS_IsException(item))
             goto fail;
-        if (JS_DefinePropertyValueStr(ctx, item, "source",
-                                       JS_NewString(ctx, "startRange"), JS_PROP_C_W_E) < 0) {
-            JS_FreeValue(ctx, item);
+        if (ctx->DefinePropertyValueStr(item, "source",
+                                       ctx->NewString("startRange"), JS_PROP_C_W_E) < 0) {
+            ctx->FreeValue(item);
             goto fail;
         }
-        if (JS_DefinePropertyValueUint32(ctx, ret, idx++, item, JS_PROP_C_W_E) < 0)
+        if (ctx->DefinePropertyValueUint32(ret, idx++, item, JS_PROP_C_W_E) < 0)
             goto fail;
     }
 
     {
-        JSValue sep = JS_NewObject(ctx);
+        JSValue sep = ctx->NewObject();
         if (JS_IsException(sep))
             goto fail;
-        if (JS_DefinePropertyValueStr(ctx, sep, "type",
-                                       JS_NewString(ctx, "literal"), JS_PROP_C_W_E) < 0) {
-            JS_FreeValue(ctx, sep);
+        if (ctx->DefinePropertyValueStr(sep, "type",
+                                       ctx->NewString("literal"), JS_PROP_C_W_E) < 0) {
+            ctx->FreeValue(sep);
             goto fail;
         }
-        if (JS_DefinePropertyValueStr(ctx, sep, "value",
-                                       JS_NewString(ctx, " \xE2\x80\x93 "), JS_PROP_C_W_E) < 0) {
-            JS_FreeValue(ctx, sep);
+        if (ctx->DefinePropertyValueStr(sep, "value",
+                                       ctx->NewString(" \xE2\x80\x93 "), JS_PROP_C_W_E) < 0) {
+            ctx->FreeValue(sep);
             goto fail;
         }
-        if (JS_DefinePropertyValueStr(ctx, sep, "source",
-                                       JS_NewString(ctx, "shared"), JS_PROP_C_W_E) < 0) {
-            JS_FreeValue(ctx, sep);
+        if (ctx->DefinePropertyValueStr(sep, "source",
+                                       ctx->NewString("shared"), JS_PROP_C_W_E) < 0) {
+            ctx->FreeValue(sep);
             goto fail;
         }
-        if (JS_DefinePropertyValueUint32(ctx, ret, idx++, sep, JS_PROP_C_W_E) < 0)
+        if (ctx->DefinePropertyValueUint32(ret, idx++, sep, JS_PROP_C_W_E) < 0)
             goto fail;
     }
 
     for (i = 0; i < end_len; i++) {
-        JSValue item = JS_GetPropertyUint32(ctx, end_arr, (uint32_t)i);
+        JSValue item = ctx->GetPropertyUint32(end_arr, (uint32_t)i);
         if (JS_IsException(item))
             goto fail;
-        if (JS_DefinePropertyValueStr(ctx, item, "source",
-                                       JS_NewString(ctx, "endRange"), JS_PROP_C_W_E) < 0) {
-            JS_FreeValue(ctx, item);
+        if (ctx->DefinePropertyValueStr(item, "source",
+                                       ctx->NewString("endRange"), JS_PROP_C_W_E) < 0) {
+            ctx->FreeValue(item);
             goto fail;
         }
-        if (JS_DefinePropertyValueUint32(ctx, ret, idx++, item, JS_PROP_C_W_E) < 0)
+        if (ctx->DefinePropertyValueUint32(ret, idx++, item, JS_PROP_C_W_E) < 0)
             goto fail;
     }
 
-    JS_FreeValue(ctx, start_arr);
-    JS_FreeValue(ctx, end_arr);
-    JS_FreeValue(ctx, unwrapped);
+    ctx->FreeValue(start_arr);
+    ctx->FreeValue(end_arr);
+    ctx->FreeValue(unwrapped);
     return ret;
 
  fail:
-    JS_FreeValue(ctx, ret);
-    JS_FreeValue(ctx, start_arr);
-    JS_FreeValue(ctx, end_arr);
-    JS_FreeValue(ctx, unwrapped);
+    ctx->FreeValue(ret);
+    ctx->FreeValue(start_arr);
+    ctx->FreeValue(end_arr);
+    ctx->FreeValue(unwrapped);
     return JS_EXCEPTION;
 }
 
@@ -3803,78 +3803,78 @@ static JSValue js_datetimeformat_resolvedOptions(JSContext *ctx, JSValueConst th
         return unwrapped;
     JSDateTimeFormatData *s = (JSDateTimeFormatData*)JS_GetOpaque2(ctx, unwrapped, js_datetimeformat_class_id);
     if (!s) {
-        JS_FreeValue(ctx, unwrapped);
+        ctx->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
 
-    obj = JS_NewObject(ctx);
+    obj = ctx->NewObject();
     if (JS_IsException(obj)) {
-        JS_FreeValue(ctx, unwrapped);
+        ctx->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
 
     /* XXX: handle JS_DefineProperty errors */
-    JS_DefinePropertyValueStr(ctx, obj, "locale",
-                               JS_NewString(ctx, s->locale), JS_PROP_C_W_E);
-    JS_DefinePropertyValueStr(ctx, obj, "calendar",
-                               JS_NewString(ctx, ti_calendar_enum_to_string((CalendarType)s->calendar)), JS_PROP_C_W_E);
-    JS_DefinePropertyValueStr(ctx, obj, "numberingSystem",
-                               JS_NewString(ctx, js_intl_numbering_system_to_string(s->numberingSystem)), JS_PROP_C_W_E);
-    JS_DefinePropertyValueStr(ctx, obj, "timeZone",
-                               JS_NewString(ctx, s->timeZone), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "locale",
+                               ctx->NewString(s->locale), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "calendar",
+                               ctx->NewString(ti_calendar_enum_to_string((CalendarType)s->calendar)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "numberingSystem",
+                               ctx->NewString(js_intl_numbering_system_to_string(s->numberingSystem)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, "timeZone",
+                               ctx->NewString(s->timeZone), JS_PROP_C_W_E);
     /* hourCycle only if hour-related formatting is used */
     if (s->has_hourCycle && (s->hour != DTF_HOUR_UNSET || s->timeStyle != DTF_STYLE_UNSET)) {
-        JS_DefinePropertyValueStr(ctx, obj, "hourCycle",
-                                   JS_NewString(ctx, dtf_hourcycle_names[s->hourCycle]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, "hourCycle",
+                                   ctx->NewString(dtf_hourcycle_names[s->hourCycle]), JS_PROP_C_W_E);
     }
     /* hour12 if hour-related formatting is used */
     if (s->hour != DTF_HOUR_UNSET || s->timeStyle != DTF_STYLE_UNSET) {
         int hour12_val = (s->hourCycle == 0 || s->hourCycle == 1);
-        JS_DefinePropertyValueStr(ctx, obj, "hour12",
-                                   JS_NewBool(ctx, hour12_val), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, "hour12",
+                                   ctx->NewBool(hour12_val), JS_PROP_C_W_E);
     }
     if (s->weekday != DTF_WEEKDAY_UNSET)
-        JS_DefinePropertyValueStr(ctx, obj, "weekday",
-                                   JS_NewString(ctx, dtf_weekday_names[s->weekday]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, "weekday",
+                                   ctx->NewString(dtf_weekday_names[s->weekday]), JS_PROP_C_W_E);
     if (s->era != DTF_ERA_UNSET)
-        JS_DefinePropertyValueStr(ctx, obj, "era",
-                                   JS_NewString(ctx, dtf_era_names[s->era]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, "era",
+                                   ctx->NewString(dtf_era_names[s->era]), JS_PROP_C_W_E);
     if (s->year != DTF_YEAR_UNSET)
-        JS_DefinePropertyValueStr(ctx, obj, "year",
-                                   JS_NewString(ctx, dtf_year_names[s->year]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, "year",
+                                   ctx->NewString(dtf_year_names[s->year]), JS_PROP_C_W_E);
     if (s->month != DTF_MONTH_UNSET)
-        JS_DefinePropertyValueStr(ctx, obj, "month",
-                                   JS_NewString(ctx, dtf_month_names[s->month]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, "month",
+                                   ctx->NewString(dtf_month_names[s->month]), JS_PROP_C_W_E);
     if (s->day != DTF_DAY_UNSET)
-        JS_DefinePropertyValueStr(ctx, obj, "day",
-                                   JS_NewString(ctx, dtf_day_names[s->day]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, "day",
+                                   ctx->NewString(dtf_day_names[s->day]), JS_PROP_C_W_E);
     if (s->dayPeriod != DTF_DAYPERIOD_UNSET)
-        JS_DefinePropertyValueStr(ctx, obj, "dayPeriod",
-                                   JS_NewString(ctx, dtf_dayperiod_names[s->dayPeriod]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, "dayPeriod",
+                                   ctx->NewString(dtf_dayperiod_names[s->dayPeriod]), JS_PROP_C_W_E);
     if (s->hour != DTF_HOUR_UNSET)
-        JS_DefinePropertyValueStr(ctx, obj, "hour",
-                                   JS_NewString(ctx, dtf_hour_names[s->hour]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, "hour",
+                                   ctx->NewString(dtf_hour_names[s->hour]), JS_PROP_C_W_E);
     if (s->minute != DTF_MINUTE_UNSET)
-        JS_DefinePropertyValueStr(ctx, obj, "minute",
-                                   JS_NewString(ctx, dtf_minute_names[s->minute]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, "minute",
+                                   ctx->NewString(dtf_minute_names[s->minute]), JS_PROP_C_W_E);
     if (s->second != DTF_SECOND_UNSET)
-        JS_DefinePropertyValueStr(ctx, obj, "second",
-                                   JS_NewString(ctx, dtf_second_names[s->second]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, "second",
+                                   ctx->NewString(dtf_second_names[s->second]), JS_PROP_C_W_E);
     if (s->has_fractionalSecondDigits) {
-        JS_DefinePropertyValueStr(ctx, obj, "fractionalSecondDigits",
-                                   JS_NewInt32(ctx, s->fractionalSecondDigits), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, "fractionalSecondDigits",
+                                   ctx->NewInt32(s->fractionalSecondDigits), JS_PROP_C_W_E);
     }
     if (s->timeZoneName != DTF_TIMEZONE_UNSET)
-        JS_DefinePropertyValueStr(ctx, obj, "timeZoneName",
-                                   JS_NewString(ctx, dtf_timezonename_names[s->timeZoneName]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, "timeZoneName",
+                                   ctx->NewString(dtf_timezonename_names[s->timeZoneName]), JS_PROP_C_W_E);
     if (s->dateStyle != DTF_STYLE_UNSET)
-        JS_DefinePropertyValueStr(ctx, obj, "dateStyle",
-                                   JS_NewString(ctx, dtf_style_names[s->dateStyle]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, "dateStyle",
+                                   ctx->NewString(dtf_style_names[s->dateStyle]), JS_PROP_C_W_E);
     if (s->timeStyle != DTF_STYLE_UNSET)
-        JS_DefinePropertyValueStr(ctx, obj, "timeStyle",
-                                   JS_NewString(ctx, dtf_style_names[s->timeStyle]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, "timeStyle",
+                                   ctx->NewString(dtf_style_names[s->timeStyle]), JS_PROP_C_W_E);
 
-    JS_FreeValue(ctx, unwrapped);
+    ctx->FreeValue(unwrapped);
     return obj;
 }
 
@@ -3926,19 +3926,19 @@ JSValue js_datetimeformat_format_date(JSContext *ctx, JSValueConst date_val,
         return ctx->ThrowTypeError("DateTimeFormat not available");
 
     obj = js_datetimeformat_constructor(ctx, ctor, ctor, argc, argv, JS_CALL_FLAG_CONSTRUCTOR);
-    JS_FreeValue(ctx, ctor);
+    ctx->FreeValue(ctor);
     if (JS_IsException(obj))
         return obj;
 
-    func = JS_GetPropertyStr(ctx, obj, "format");
+    func = ctx->GetPropertyStr(obj, "format");
     if (JS_IsException(func)) {
-        JS_FreeValue(ctx, obj);
+        ctx->FreeValue(obj);
         return func;
     }
 
-    ret = JS_Call(ctx, func, obj, 1, &date_val);
-    JS_FreeValue(ctx, func);
-    JS_FreeValue(ctx, obj);
+    ret = ctx->Call(func, obj, 1, &date_val);
+    ctx->FreeValue(func);
+    ctx->FreeValue(obj);
     return ret;
 }
 

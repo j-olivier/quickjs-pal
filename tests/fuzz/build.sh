@@ -45,10 +45,10 @@ echo "built $OUT/qjs-san.exe"
 echo "built $OUT/run-test262-san.exe"
 
 if [ "$MODE" = fuzz ]; then
-  "$CC" $CFLAGS -c tests/fuzz/mkseeds.c -o "$OUT/obj/mkseeds.o"
+  "$CC" $CFLAGS -std=gnu++17 -fno-exceptions -fno-rtti -c tests/fuzz/mkseeds.cpp -o "$OUT/obj/mkseeds.o"
   "$CC" $SAN -o "$OUT/mkseeds.exe" "$OUT/obj/mkseeds.o" $LIB_OBJS "$RT"
   for t in eval bytecode regexp json; do
-    "$CC" $CFLAGS -DFUZZ_TARGET_$t -c tests/fuzz/fuzz.c -o "$OUT/obj/fuzz-$t.o"
+    "$CC" $CFLAGS -std=gnu++17 -fno-exceptions -fno-rtti -DFUZZ_TARGET_$t -c tests/fuzz/fuzz.cpp -o "$OUT/obj/fuzz-$t.o"
     "$CC" $SAN -fsanitize=fuzzer -o "$OUT/fuzz-$t.exe" "$OUT/obj/fuzz-$t.o" $LIB_OBJS "$RT"
     echo "built $OUT/fuzz-$t.exe"
   done

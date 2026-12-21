@@ -32,8 +32,8 @@ static JSAsyncFunctionState *async_func_init(JSContext *ctx,
     sf->js_mode = b->js_mode | JS_MODE_ASYNC;
     sf->cur_pc = b->byte_code_buf;
     sf->arg_buf = (JSValue *)(s + 1);
-    sf->cur_func = JS_DupValue(ctx, func_obj);
-    s->this_val = JS_DupValue(ctx, this_obj);
+    sf->cur_func = ctx->DupValue(func_obj);
+    s->this_val = ctx->DupValue(this_obj);
     s->argc = argc;
     sf->arg_count = arg_buf_len;
     sf->var_buf = sf->arg_buf + arg_buf_len;
@@ -42,7 +42,7 @@ static JSAsyncFunctionState *async_func_init(JSContext *ctx,
     for(i = 0; i < b->var_ref_count; i++)
         sf->var_refs[i] = NULL;
     for(i = 0; i < argc; i++)
-        sf->arg_buf[i] = JS_DupValue(ctx, argv[i]);
+        sf->arg_buf[i] = ctx->DupValue(argv[i]);
     n = arg_buf_len + b->var_count;
     for(i = argc; i < n; i++)
         sf->arg_buf[i] = JS_UNDEFINED;
@@ -201,14 +201,14 @@ JSValue js_generator_next(JSContext *ctx, JSValueConst this_val,
     case JSGeneratorStateEnum::JS_GENERATOR_STATE_SUSPENDED_YIELD:
         sf = &s->func_state->frame;
         /* cur_sp[-1] was set to JS_UNDEFINED in the previous call */
-        ret = JS_DupValue(ctx, argv[0]);
+        ret = ctx->DupValue(argv[0]);
         if (magic == GEN_MAGIC_THROW &&
             s->state == JSGeneratorStateEnum::JS_GENERATOR_STATE_SUSPENDED_YIELD) {
             ctx->Throw(ret);
             s->func_state->throw_flag = TRUE;
         } else {
             sf->cur_sp[-1] = ret;
-            sf->cur_sp[0] = JS_NewInt32(ctx, magic);
+            sf->cur_sp[0] = ctx->NewInt32(magic);
             sf->cur_sp++;
         exec_no_arg:
             s->func_state->throw_flag = FALSE;
@@ -243,10 +243,10 @@ JSValue js_generator_next(JSContext *ctx, JSValueConst this_val,
             ret = JS_UNDEFINED;
             break;
         case GEN_MAGIC_RETURN:
-            ret = JS_DupValue(ctx, argv[0]);
+            ret = ctx->DupValue(argv[0]);
             break;
         case GEN_MAGIC_THROW:
-            ret = ctx->Throw(JS_DupValue(ctx, argv[0]));
+            ret = ctx->Throw(ctx->DupValue(argv[0]));
             break;
         }
         break;
@@ -279,7 +279,7 @@ static JSValue js_generator_function_call(JSContext *ctx, JSValueConst func_obj,
     func_ret = async_func_resume(ctx, s->func_state);
     if (JS_IsException(func_ret))
         goto fail;
-    JS_FreeValue(ctx, func_ret);
+    ctx->FreeValue(func_ret);
 
     obj = JS_CreateFromConstructor(ctx, func_obj, JS_CLASS_GENERATOR);
     if (JS_IsException(obj))
@@ -322,11 +322,11 @@ static int js_async_function_resolve_create(JSContext *ctx,
 
     for(i = 0; i < 2; i++) {
         resolving_funcs[i] =
-            JS_NewObjectProtoClass(ctx, ctx->function_proto,
+            ctx->NewObjectProtoClass(ctx->function_proto,
                                    JS_CLASS_ASYNC_FUNCTION_RESOLVE + i);
         if (JS_IsException(resolving_funcs[i])) {
             if (i == 1)
-                JS_FreeValue(ctx, resolving_funcs[0]);
+                ctx->FreeValue(resolving_funcs[0]);
             return -1;
         }
         p = JS_VALUE_GET_OBJ(resolving_funcs[i]);
@@ -346,16 +346,16 @@ static void js_async_function_resume(JSContext *ctx, JSAsyncFunctionState *s)
             JSValue error;
         fail:
             error = ctx->GetException();
-            ret2 = JS_Call(ctx, s->resolving_funcs[1], JS_UNDEFINED,
+            ret2 = ctx->Call(s->resolving_funcs[1], JS_UNDEFINED,
                            1, (JSValueConst *)&error);
-            JS_FreeValue(ctx, error);
-            JS_FreeValue(ctx, ret2); /* XXX: what to do if exception ? */
+            ctx->FreeValue(error);
+            ctx->FreeValue(ret2); /* XXX: what to do if exception ? */
         } else {
             /* normal return */
-            ret2 = JS_Call(ctx, s->resolving_funcs[0], JS_UNDEFINED,
+            ret2 = ctx->Call(s->resolving_funcs[0], JS_UNDEFINED,
                            1, (JSValueConst *)&func_ret);
-            JS_FreeValue(ctx, func_ret);
-            JS_FreeValue(ctx, ret2); /* XXX: what to do if exception ? */
+            ctx->FreeValue(func_ret);
+            ctx->FreeValue(ret2); /* XXX: what to do if exception ? */
         }
     } else {
         JSValue value, promise, resolving_funcs[2], resolving_funcs1[2];
@@ -365,14 +365,14 @@ static void js_async_function_resume(JSContext *ctx, JSAsyncFunctionState *s)
         s->frame.cur_sp[-1] = JS_UNDEFINED;
 
         /* await */
-        JS_FreeValue(ctx, func_ret); /* not used */
+        ctx->FreeValue(func_ret); /* not used */
         promise = js_promise_resolve(ctx, ctx->promise_ctor,
                                      1, (JSValueConst *)&value, 0);
-        JS_FreeValue(ctx, value);
+        ctx->FreeValue(value);
         if (JS_IsException(promise))
             goto fail;
         if (js_async_function_resolve_create(ctx, s, resolving_funcs)) {
-            JS_FreeValue(ctx, promise);
+            ctx->FreeValue(promise);
             goto fail;
         }
 
@@ -383,9 +383,9 @@ static void js_async_function_resume(JSContext *ctx, JSAsyncFunctionState *s)
         res = perform_promise_then(ctx, promise,
                                    (JSValueConst *)resolving_funcs,
                                    (JSValueConst *)resolving_funcs1);
-        JS_FreeValue(ctx, promise);
+        ctx->FreeValue(promise);
         for(i = 0; i < 2; i++)
-            JS_FreeValue(ctx, resolving_funcs[i]);
+            ctx->FreeValue(resolving_funcs[i]);
         if (res)
             goto fail;
     }
@@ -408,10 +408,10 @@ JSValue js_async_function_resolve_call(JSContext *ctx,
         arg = JS_UNDEFINED;
     s->throw_flag = is_reject;
     if (is_reject) {
-        ctx->Throw(JS_DupValue(ctx, arg));
+        ctx->Throw(ctx->DupValue(arg));
     } else {
         /* return value of await */
-        s->frame.cur_sp[-1] = JS_DupValue(ctx, arg);
+        s->frame.cur_sp[-1] = ctx->DupValue(arg);
     }
     js_async_function_resume(ctx, s);
     return JS_UNDEFINED;
@@ -519,7 +519,7 @@ static int js_async_generator_resolve_function_create(JSContext *ctx,
                                    i + is_resume_next * 2, 1, &generator);
         if (JS_IsException(func)) {
             if (i == 1)
-                JS_FreeValue(ctx, resolving_funcs[0]);
+                ctx->FreeValue(resolving_funcs[0]);
             return -1;
         }
         resolving_funcs[i] = func;
@@ -541,7 +541,7 @@ static int js_async_generator_await(JSContext *ctx,
 
     if (js_async_generator_resolve_function_create(ctx, JS_MKPTR(JS_TAG_OBJECT, s->generator),
                                                    resolving_funcs, FALSE)) {
-        JS_FreeValue(ctx, promise);
+        ctx->FreeValue(promise);
         goto fail;
     }
 
@@ -552,9 +552,9 @@ static int js_async_generator_await(JSContext *ctx,
     res = perform_promise_then(ctx, promise,
                                (JSValueConst *)resolving_funcs,
                                (JSValueConst *)resolving_funcs1);
-    JS_FreeValue(ctx, promise);
+    ctx->FreeValue(promise);
     for(i = 0; i < 2; i++)
-        JS_FreeValue(ctx, resolving_funcs[i]);
+        ctx->FreeValue(resolving_funcs[i]);
     if (res)
         goto fail;
     return 0;
@@ -572,13 +572,13 @@ static void js_async_generator_resolve_or_reject(JSContext *ctx,
 
     next = list_entry(s->queue.next, JSAsyncGeneratorRequest, link);
     list_del(&next->link);
-    ret = JS_Call(ctx, next->resolving_funcs[is_reject], JS_UNDEFINED, 1,
+    ret = ctx->Call(next->resolving_funcs[is_reject], JS_UNDEFINED, 1,
                   &result);
-    JS_FreeValue(ctx, ret);
-    JS_FreeValue(ctx, next->result);
-    JS_FreeValue(ctx, next->promise);
-    JS_FreeValue(ctx, next->resolving_funcs[0]);
-    JS_FreeValue(ctx, next->resolving_funcs[1]);
+    ctx->FreeValue(ret);
+    ctx->FreeValue(next->result);
+    ctx->FreeValue(next->promise);
+    ctx->FreeValue(next->resolving_funcs[0]);
+    ctx->FreeValue(next->resolving_funcs[1]);
     ctx->Free(next);
 }
 
@@ -588,10 +588,10 @@ static void js_async_generator_resolve(JSContext *ctx,
                                        BOOL done)
 {
     JSValue result;
-    result = js_create_iterator_result(ctx, JS_DupValue(ctx, value), done);
+    result = js_create_iterator_result(ctx, ctx->DupValue(value), done);
     /* XXX: better exception handling ? */
     js_async_generator_resolve_or_reject(ctx, s, result, 0);
-    JS_FreeValue(ctx, result);
+    ctx->FreeValue(result);
  }
 
 static void js_async_generator_reject(JSContext *ctx,
@@ -627,7 +627,7 @@ static int js_async_generator_completed_return(JSContext *ctx,
         JSValue err = ctx->GetException();
         promise = js_promise_resolve(ctx, ctx->promise_ctor, 1, (JSValueConst *)&err,
                                      /*is_reject*/1);
-        JS_FreeValue(ctx, err);
+        ctx->FreeValue(err);
         if (JS_IsException(promise))
             return -1;
     }
@@ -635,7 +635,7 @@ static int js_async_generator_completed_return(JSContext *ctx,
                                                    JS_MKPTR(JS_TAG_OBJECT, s->generator),
                                                    resolving_funcs1,
                                                    TRUE)) {
-        JS_FreeValue(ctx, promise);
+        ctx->FreeValue(promise);
         return -1;
     }
     resolving_funcs[0] = JS_UNDEFINED;
@@ -643,9 +643,9 @@ static int js_async_generator_completed_return(JSContext *ctx,
     res = perform_promise_then(ctx, promise,
                                (JSValueConst *)resolving_funcs1,
                                (JSValueConst *)resolving_funcs);
-    JS_FreeValue(ctx, resolving_funcs1[0]);
-    JS_FreeValue(ctx, resolving_funcs1[1]);
-    JS_FreeValue(ctx, promise);
+    ctx->FreeValue(resolving_funcs1[0]);
+    ctx->FreeValue(resolving_funcs1[1]);
+    ctx->FreeValue(promise);
     return res;
 }
 
@@ -684,7 +684,7 @@ static void js_async_generator_resume_next(JSContext *ctx,
             goto done;
         case JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_SUSPENDED_YIELD:
         case JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_SUSPENDED_YIELD_STAR:
-            value = JS_DupValue(ctx, next->result);
+            value = ctx->DupValue(next->result);
             if (next->completion_type == GEN_MAGIC_THROW &&
                 s->state == JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_SUSPENDED_YIELD) {
                 ctx->Throw(value);
@@ -694,7 +694,7 @@ static void js_async_generator_resume_next(JSContext *ctx,
                    in case the 'throw' method is called */
                 s->func_state->frame.cur_sp[-1] = value;
                 s->func_state->frame.cur_sp[0] =
-                    JS_NewInt32(ctx, next->completion_type);
+                    ctx->NewInt32(next->completion_type);
                 s->func_state->frame.cur_sp++;
             exec_no_arg:
                 s->func_state->throw_flag = FALSE;
@@ -707,12 +707,12 @@ static void js_async_generator_resume_next(JSContext *ctx,
                     value = ctx->GetException();
                     js_async_generator_complete(ctx, s);
                     js_async_generator_reject(ctx, s, value);
-                    JS_FreeValue(ctx, value);
+                    ctx->FreeValue(value);
                 } else {
                     /* end of function */
                     js_async_generator_complete(ctx, s);
                     js_async_generator_resolve(ctx, s, func_ret, TRUE);
-                    JS_FreeValue(ctx, func_ret);
+                    ctx->FreeValue(func_ret);
                 }
             } else {
                 int func_ret_code, ret;
@@ -728,11 +728,11 @@ static void js_async_generator_resume_next(JSContext *ctx,
                     else
                         s->state = JSAsyncGeneratorStateEnum::JS_ASYNC_GENERATOR_STATE_SUSPENDED_YIELD;
                     js_async_generator_resolve(ctx, s, value, FALSE);
-                    JS_FreeValue(ctx, value);
+                    ctx->FreeValue(value);
                     break;
                 case FUNC_RET_AWAIT:
                     ret = js_async_generator_await(ctx, s, value);
-                    JS_FreeValue(ctx, value);
+                    ctx->FreeValue(value);
                     if (ret < 0) {
                         /* exception: throw it */
                         s->func_state->throw_flag = TRUE;
@@ -741,7 +741,7 @@ static void js_async_generator_resume_next(JSContext *ctx,
                     goto done;
                 default:
                     ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_async_generator_resume_next: unhandled func_ret_code");
-                    JS_FreeValue(ctx, value);
+                    ctx->FreeValue(value);
                     goto done;
                 }
             }
@@ -779,10 +779,10 @@ static JSValue js_async_generator_resolve_function(JSContext *ctx,
         /* restart function execution after await() */
         s->func_state->throw_flag = is_reject;
         if (is_reject) {
-            ctx->Throw(JS_DupValue(ctx, arg));
+            ctx->Throw(ctx->DupValue(arg));
         } else {
             /* return value of await */
-            s->func_state->frame.cur_sp[-1] = JS_DupValue(ctx, arg);
+            s->func_state->frame.cur_sp[-1] = ctx->DupValue(arg);
         }
         js_async_generator_resume_next(ctx, s);
     }
@@ -805,20 +805,20 @@ JSValue js_async_generator_next(JSContext *ctx, JSValueConst this_val,
         JSValue err, res2;
         ctx->ThrowTypeError("not an AsyncGenerator object");
         err = ctx->GetException();
-        res2 = JS_Call(ctx, resolving_funcs[1], JS_UNDEFINED,
+        res2 = ctx->Call(resolving_funcs[1], JS_UNDEFINED,
                        1, (JSValueConst *)&err);
-        JS_FreeValue(ctx, err);
-        JS_FreeValue(ctx, res2);
-        JS_FreeValue(ctx, resolving_funcs[0]);
-        JS_FreeValue(ctx, resolving_funcs[1]);
+        ctx->FreeValue(err);
+        ctx->FreeValue(res2);
+        ctx->FreeValue(resolving_funcs[0]);
+        ctx->FreeValue(resolving_funcs[1]);
         return promise;
     }
     req = (JSAsyncGeneratorRequest *)ctx->Mallocz(sizeof(*req));
     if (!req)
         goto fail;
     req->completion_type = magic;
-    req->result = JS_DupValue(ctx, argv[0]);
-    req->promise = JS_DupValue(ctx, promise);
+    req->result = ctx->DupValue(argv[0]);
+    req->promise = ctx->DupValue(promise);
     req->resolving_funcs[0] = resolving_funcs[0];
     req->resolving_funcs[1] = resolving_funcs[1];
     list_add_tail(&req->link, &s->queue);
@@ -827,9 +827,9 @@ JSValue js_async_generator_next(JSContext *ctx, JSValueConst this_val,
     }
     return promise;
  fail:
-    JS_FreeValue(ctx, resolving_funcs[0]);
-    JS_FreeValue(ctx, resolving_funcs[1]);
-    JS_FreeValue(ctx, promise);
+    ctx->FreeValue(resolving_funcs[0]);
+    ctx->FreeValue(resolving_funcs[1]);
+    ctx->FreeValue(promise);
     return JS_EXCEPTION;
 }
 
@@ -854,7 +854,7 @@ JSValue js_async_generator_function_call(JSContext *ctx, JSValueConst func_obj,
     func_ret = async_func_resume(ctx, s->func_state);
     if (JS_IsException(func_ret))
         goto fail;
-    JS_FreeValue(ctx, func_ret);
+    ctx->FreeValue(func_ret);
 
     obj = JS_CreateFromConstructor(ctx, func_obj, JS_CLASS_ASYNC_GENERATOR);
     if (JS_IsException(obj))

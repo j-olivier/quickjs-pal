@@ -9,7 +9,7 @@
 
 JSValue JS_GetGlobalObject(JSContext *ctx)
 {
-    return JS_DupValue(ctx, ctx->global_obj);
+    return ctx->DupValue(ctx->global_obj);
 }
 
 /* WARNING: obj is freed */
@@ -17,7 +17,7 @@ JSValue JSContext::Throw(JSValue obj)
 {
     JSContext *ctx = this;
     JSRuntime *rt = ctx->rt;
-    JS_FreeValue(ctx, rt->current_exception);
+    ctx->FreeValue(rt->current_exception);
     rt->current_exception = obj;
     rt->current_exception_is_uncatchable = FALSE;
     return JS_EXCEPTION;
@@ -192,7 +192,7 @@ static const char *get_prop_string(JSContext *ctx, JSValueConst obj, JSAtom prop
     val = pr->u.value;
     if (val.tag() != JS_TAG_STRING)
         return NULL;
-    return JS_ToCString(ctx, val);
+    return ctx->ToCString(val);
 }
 
 
@@ -215,7 +215,7 @@ void build_backtrace(JSContext *ctx, JSValueConst error_val,
     /* hold a reference: the allocations below can raise an out of memory,
        which frees the current exception, aliased by error_obj in the call
        sites passing rt->current_exception */
-    error_obj = JS_DupValue(ctx, error_val);
+    error_obj = ctx->DupValue(error_val);
     
     js_dbuf_init(ctx, &dbuf);
     if (filename) {
@@ -223,15 +223,15 @@ void build_backtrace(JSContext *ctx, JSValueConst error_val,
         if (line_num != -1)
             dbuf_printf(&dbuf, ":%d:%d", line_num, col_num);
         dbuf_putc(&dbuf, '\n');
-        str = JS_NewString(ctx, filename);
+        str = ctx->NewString(filename);
         if (JS_IsException(str))
             goto done;
         /* Note: SpiderMonkey does that, could update once there is a standard */
-        if (JS_DefinePropertyValue(ctx, error_obj, JS_ATOM_fileName, str,
+        if (ctx->DefinePropertyValue(error_obj, JS_ATOM_fileName, str,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0 ||
-            JS_DefinePropertyValue(ctx, error_obj, JS_ATOM_lineNumber, JS_NewInt32(ctx, line_num),
+            ctx->DefinePropertyValue(error_obj, JS_ATOM_lineNumber, ctx->NewInt32(line_num),
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0 ||
-            JS_DefinePropertyValue(ctx, error_obj, JS_ATOM_columnNumber, JS_NewInt32(ctx, col_num),
+            ctx->DefinePropertyValue(error_obj, JS_ATOM_columnNumber, ctx->NewInt32(col_num),
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0) {
             goto done;
         }
@@ -249,7 +249,7 @@ void build_backtrace(JSContext *ctx, JSValueConst error_val,
         else
             str1 = func_name_str;
         dbuf_printf(&dbuf, "    at %s", str1);
-        JS_FreeCString(ctx, func_name_str);
+        ctx->FreeCString(func_name_str);
 
         p = JS_VALUE_GET_OBJ(sf->cur_func);
         if (js_class_has_bytecode(p->class_id)) {
@@ -264,7 +264,7 @@ void build_backtrace(JSContext *ctx, JSValueConst error_val,
                 atom_str = JS_AtomToCString(ctx, b->debug.filename);
                 dbuf_printf(&dbuf, " (%s",
                             atom_str ? atom_str : "<null>");
-                JS_FreeCString(ctx, atom_str);
+                ctx->FreeCString(atom_str);
                 if (line_num1 != 0)
                     dbuf_printf(&dbuf, ":%d:%d", line_num1, col_num1);
                 dbuf_putc(&dbuf, ')');
@@ -278,18 +278,18 @@ void build_backtrace(JSContext *ctx, JSValueConst error_val,
     if (dbuf_error(&dbuf))
         str = JS_NULL;
     else
-        str = JS_NewString(ctx, (char *)dbuf.buf);
+        str = ctx->NewString((char *)dbuf.buf);
     dbuf_free(&dbuf);
     if (ctx->IsError(error_obj)) {
         p = JS_VALUE_GET_OBJ(error_obj);
-        JS_FreeValue(ctx, p->u.object_data);
+        ctx->FreeValue(p->u.object_data);
         p->u.object_data = str;
     } else {
-        JS_DefinePropertyValue(ctx, error_obj, JS_ATOM_stack, str,
+        ctx->DefinePropertyValue(error_obj, JS_ATOM_stack, str,
                                JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
     }
  done:
-    JS_FreeValue(ctx, error_obj);
+    ctx->FreeValue(error_obj);
 }
 
 /* Note: it is important that no exception is returned by this function */
@@ -309,7 +309,7 @@ static BOOL is_backtrace_needed(JSContext *ctx, JSValueConst obj)
 JSValue JSContext::NewError()
 {
     JSContext *ctx = this;
-    return JS_NewObjectClass(ctx, JS_CLASS_ERROR);
+    return ctx->NewObjectClass(JS_CLASS_ERROR);
 }
 
 JSValue JSContext::ThrowError2(JSErrorEnum error_num, const char *fmt, va_list ap, BOOL add_backtrace)
@@ -319,14 +319,14 @@ JSValue JSContext::ThrowError2(JSErrorEnum error_num, const char *fmt, va_list a
     JSValue obj, ret;
 
     vsnprintf(buf, sizeof(buf), fmt, ap);
-    obj = JS_NewObjectProtoClass(ctx, ctx->native_error_proto[error_num],
+    obj = ctx->NewObjectProtoClass(ctx->native_error_proto[error_num],
                                  JS_CLASS_ERROR);
     if (unlikely(JS_IsException(obj))) {
         /* out of memory: throw JS_NULL to avoid recursing */
         obj = JS_NULL;
     } else {
-        JS_DefinePropertyValue(ctx, obj, JS_ATOM_message,
-                               JS_NewString(ctx, buf),
+        ctx->DefinePropertyValue(obj, JS_ATOM_message,
+                               ctx->NewString(buf),
                                JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
         if (add_backtrace) {
             build_backtrace(ctx, obj, NULL, 0, 0, 0);
@@ -487,7 +487,7 @@ JSValue JSContext::ThrowTypeErrorNotAConstructor(JSValueConst func_obj)
         return ctx->ThrowTypeError("not a constructor");
     }
     ctx->ThrowTypeError("%s is not a constructor", name);
-    JS_FreeCString(ctx, name);
+    ctx->FreeCString(name);
     return JS_EXCEPTION;
 }
 

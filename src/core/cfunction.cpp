@@ -21,7 +21,7 @@ int check_function(JSContext *ctx, JSValueConst obj)
 
 int check_exception_free(JSContext *ctx, JSValue obj)
 {
-    JS_FreeValue(ctx, obj);
+    ctx->FreeValue(obj);
     return JS_IsException(obj);
 }
 
@@ -57,7 +57,7 @@ JSValue JS_NewObjectProtoList(JSContext *ctx, JSValueConst proto,
     if (JS_IsException(obj))
         return obj;
     if (JS_SetPropertyFunctionList(ctx, obj, fields, n_fields)) {
-        JS_FreeValue(ctx, obj);
+        ctx->FreeValue(obj);
         return JS_EXCEPTION;
     }
     return obj;
@@ -75,7 +75,7 @@ static JSValue JS_InstantiateFunctionListItem2(JSContext *ctx, JSObject *p,
                                e->name, e->u.func.length, (JSCFunctionEnum)e->u.func.cproto, e->magic);
         break;
     case JS_DEF_PROP_STRING:
-        val = JS_NewAtomString(ctx, e->u.str);
+        val = ctx->NewAtomString(e->u.str);
         break;
     case JS_DEF_OBJECT:
         /* XXX: could add a flag */
@@ -105,13 +105,13 @@ static int JS_InstantiateFunctionListItem(JSContext *ctx, JSValueConst obj,
             JSAtom atom1 = find_atom(ctx, e->u.alias.name);
             switch (e->u.alias.base) {
             case -1:
-                val = JS_GetProperty(ctx, obj, atom1);
+                val = ctx->GetProperty(obj, atom1);
                 break;
             case 0:
-                val = JS_GetProperty(ctx, ctx->global_obj, atom1);
+                val = ctx->GetProperty(ctx->global_obj, atom1);
                 break;
             case 1:
-                val = JS_GetProperty(ctx, ctx->class_proto[JS_CLASS_ARRAY], atom1);
+                val = ctx->GetProperty(ctx->class_proto[JS_CLASS_ARRAY], atom1);
                 break;
             default:
                 ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "JS_InstantiateFunctionListItem: unhandled u.alias.base");
@@ -164,20 +164,20 @@ static int JS_InstantiateFunctionListItem(JSContext *ctx, JSValueConst obj,
                                           buf, 1, e->def_type == JS_DEF_CGETSET_MAGIC ? JS_CFUNC_setter_magic : JS_CFUNC_setter,
                                           e->magic);
                 if (JS_IsException(setter)) {
-                    JS_FreeValue(ctx, getter);
+                    ctx->FreeValue(getter);
                     return -1;
                 }
             }
-            if (JS_DefinePropertyGetSet(ctx, obj, atom, getter, setter, prop_flags) < 0)
+            if (ctx->DefinePropertyGetSet(obj, atom, getter, setter, prop_flags) < 0)
                 return -1;
             return 0;
         }
         break;
     case JS_DEF_PROP_INT32:
-        val = JS_NewInt32(ctx, e->u.i32);
+        val = ctx->NewInt32(e->u.i32);
         break;
     case JS_DEF_PROP_INT64:
-        val = JS_NewInt64(ctx, e->u.i64);
+        val = ctx->NewInt64(e->u.i64);
         break;
     case JS_DEF_PROP_DOUBLE:
         val = __JS_NewFloat64(ctx, e->u.f64);
@@ -189,7 +189,7 @@ static int JS_InstantiateFunctionListItem(JSContext *ctx, JSValueConst obj,
         val = JS_AtomToValue(ctx, e->u.i32);
         break;
     case JS_DEF_PROP_BOOL:
-        val = JS_NewBool(ctx, e->u.i32);
+        val = ctx->NewBool(e->u.i32);
         break;
     case JS_DEF_PROP_STRING:
     case JS_DEF_OBJECT:
@@ -201,7 +201,7 @@ static int JS_InstantiateFunctionListItem(JSContext *ctx, JSValueConst obj,
         ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "JS_InstantiateFunctionListItem: unhandled def_type");
         return -1;
     }
-    if (JS_DefinePropertyValue(ctx, obj, atom, val, prop_flags) < 0)
+    if (ctx->DefinePropertyValue(obj, atom, val, prop_flags) < 0)
         return -1;
     return 0;
 }
@@ -249,13 +249,13 @@ int JS_SetModuleExportList(JSContext *ctx, JSModuleDef *m,
                                    e->name, e->u.func.length, (JSCFunctionEnum)e->u.func.cproto, e->magic);
             break;
         case JS_DEF_PROP_STRING:
-            val = JS_NewString(ctx, e->u.str);
+            val = ctx->NewString(e->u.str);
             break;
         case JS_DEF_PROP_INT32:
-            val = JS_NewInt32(ctx, e->u.i32);
+            val = ctx->NewInt32(e->u.i32);
             break;
         case JS_DEF_PROP_INT64:
-            val = JS_NewInt64(ctx, e->u.i64);
+            val = ctx->NewInt64(e->u.i64);
             break;
         case JS_DEF_PROP_DOUBLE:
             val = __JS_NewFloat64(ctx, e->u.f64);
@@ -322,16 +322,16 @@ JSValue JS_NewCConstructor(JSContext *ctx, int class_id, const char *name,
     }
     
     if (JS_IsUndefined(parent_ctor)) {
-        parent_proto = JS_DupValue(ctx, ctx->class_proto[JS_CLASS_OBJECT]);
+        parent_proto = ctx->DupValue(ctx->class_proto[JS_CLASS_OBJECT]);
         parent_ctor = ctx->function_proto;
     } else {
-        parent_proto = JS_GetProperty(ctx, parent_ctor, JS_ATOM_prototype);
+        parent_proto = ctx->GetProperty(parent_ctor, JS_ATOM_prototype);
         if (JS_IsException(parent_proto))
             return JS_EXCEPTION;
     }
     
     if (flags & JS_NEW_CTOR_PROTO_EXIST) {
-        proto = JS_DupValue(ctx, ctx->class_proto[class_id]);
+        proto = ctx->DupValue(ctx->class_proto[class_id]);
     } else {
         if (flags & JS_NEW_CTOR_PROTO_CLASS)
             proto_class_id = class_id;
@@ -343,7 +343,7 @@ JSValue JS_NewCConstructor(JSContext *ctx, int class_id, const char *name,
         if (JS_IsException(proto))
             goto fail;
         if (class_id >= 0)
-            ctx->class_proto[class_id] = JS_DupValue(ctx, proto);
+            ctx->class_proto[class_id] = ctx->DupValue(proto);
     }
     if (JS_SetPropertyFunctionList(ctx, proto, proto_fields, n_proto_fields))
         goto fail;
@@ -356,20 +356,20 @@ JSValue JS_NewCConstructor(JSContext *ctx, int class_id, const char *name,
     if (JS_SetPropertyFunctionList(ctx, ctor, ctor_fields, n_ctor_fields))
         goto fail;
     if (!(flags & JS_NEW_CTOR_NO_GLOBAL)) {
-        if (JS_DefinePropertyValueStr(ctx, ctx->global_obj, name,
-                                      JS_DupValue(ctx, ctor),
+        if (ctx->DefinePropertyValueStr(ctx->global_obj, name,
+                                      ctx->DupValue(ctor),
                                       JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
             goto fail;
     }
     JS_SetConstructor2(ctx, ctor, proto, proto_flags, ctor_flags);
 
-    JS_FreeValue(ctx, proto);
-    JS_FreeValue(ctx, parent_proto);
+    ctx->FreeValue(proto);
+    ctx->FreeValue(parent_proto);
     return ctor;
  fail:
-    JS_FreeValue(ctx, proto);
-    JS_FreeValue(ctx, parent_proto);
-    JS_FreeValue(ctx, ctor);
+    ctx->FreeValue(proto);
+    ctx->FreeValue(parent_proto);
+    ctx->FreeValue(ctor);
     return JS_EXCEPTION;
 }
 
@@ -384,16 +384,16 @@ JSValue js_global_isNaN(JSContext *ctx, JSValueConst this_val,
 {
     double d;
 
-    if (unlikely(JS_ToFloat64(ctx, &d, argv[0])))
+    if (unlikely(ctx->ToFloat64(&d, argv[0])))
         return JS_EXCEPTION;
-    return JS_NewBool(ctx, isnan(d));
+    return ctx->NewBool(isnan(d));
 }
 
 JSValue js_global_isFinite(JSContext *ctx, JSValueConst this_val,
                                   int argc, JSValueConst *argv)
 {
     double d;
-    if (unlikely(JS_ToFloat64(ctx, &d, argv[0])))
+    if (unlikely(ctx->ToFloat64(&d, argv[0])))
         return JS_EXCEPTION;
-    return JS_NewBool(ctx, isfinite(d));
+    return ctx->NewBool(isfinite(d));
 }
