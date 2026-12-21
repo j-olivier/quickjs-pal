@@ -2404,10 +2404,10 @@ static JSValue js_make_read_written(JSContext *ctx, size_t read, size_t written)
     JSValue obj = ctx->NewObject();
     if (JS_IsException(obj))
         return JS_EXCEPTION;
-    if (ctx->DefinePropertyValueStr(obj, "read",
+    if (ctx->DefinePropertyValueStr(obj, CSTR("read"),
                                   ctx->NewUint32(read), JS_PROP_C_W_E) < 0)
         goto fail;
-    if (ctx->DefinePropertyValueStr(obj, "written",
+    if (ctx->DefinePropertyValueStr(obj, CSTR("written"),
                                   ctx->NewUint32(written), JS_PROP_C_W_E) < 0)
         goto fail;
     return obj;
@@ -4086,7 +4086,7 @@ int JSContext::AddIntrinsicTypedArrays()
     JSValue typed_array_base_func, typed_array_base_proto, obj;
     int i, ret;
 
-    obj = ctx->NewCConstructor(JS_CLASS_ARRAY_BUFFER, "ArrayBuffer",
+    obj = ctx->NewCConstructor(JS_CLASS_ARRAY_BUFFER, CSTR("ArrayBuffer"),
                                     js_array_buffer_constructor, 1, JS_CFUNC_constructor, 0,
                                     JS_UNDEFINED,
                                     js_array_buffer_funcs, countof(js_array_buffer_funcs),
@@ -4096,7 +4096,7 @@ int JSContext::AddIntrinsicTypedArrays()
         return -1;
     ctx->FreeValue(obj);
 
-    obj = ctx->NewCConstructor(JS_CLASS_SHARED_ARRAY_BUFFER, "SharedArrayBuffer",
+    obj = ctx->NewCConstructor(JS_CLASS_SHARED_ARRAY_BUFFER, CSTR("SharedArrayBuffer"),
                                     js_shared_array_buffer_constructor, 1, JS_CFUNC_constructor, 0,
                                     JS_UNDEFINED,
                                     js_shared_array_buffer_funcs, countof(js_shared_array_buffer_funcs),
@@ -4108,7 +4108,7 @@ int JSContext::AddIntrinsicTypedArrays()
 
 
     typed_array_base_func =
-        ctx->NewCConstructor(-1, "TypedArray",
+        ctx->NewCConstructor(-1, CSTR("TypedArray"),
                                   js_typed_array_base_constructor, 0, JS_CFUNC_constructor_or_func, 0,
                                   JS_UNDEFINED,
                                   js_typed_array_base_funcs, countof(js_typed_array_base_funcs),
@@ -4143,7 +4143,7 @@ int JSContext::AddIntrinsicTypedArrays()
         name = JS_AtomGetStr(ctx, buf, sizeof(buf),
                              JS_ATOM_Uint8ClampedArray + i - JS_CLASS_UINT8C_ARRAY);
         if (i == JS_CLASS_UINT8_ARRAY) {
-            obj = ctx->NewCConstructor(i, name,
+            obj = ctx->NewCConstructor(i, CString::FromNul(name, CSTRING_MAX_LEN),
                                      ft.generic, 3, JS_CFUNC_constructor_magic, i,
                                      typed_array_base_func,
                                      js_uint8array_funcs, countof(js_uint8array_funcs),
@@ -4151,7 +4151,7 @@ int JSContext::AddIntrinsicTypedArrays()
                                      0);
         } else {
             const JSCFunctionListEntry *bpe = js_typed_array_funcs + typed_array_size_log2(i);
-            obj = ctx->NewCConstructor(i, name,
+            obj = ctx->NewCConstructor(i, CString::FromNul(name, CSTRING_MAX_LEN),
                                      ft.generic, 3, JS_CFUNC_constructor_magic, i,
                                      typed_array_base_func,
                                      bpe, 1,
@@ -4168,7 +4168,7 @@ int JSContext::AddIntrinsicTypedArrays()
     ctx->FreeValue(typed_array_base_func);
 
     /* DataView */
-    obj = ctx->NewCConstructor(JS_CLASS_DATAVIEW, "DataView",
+    obj = ctx->NewCConstructor(JS_CLASS_DATAVIEW, CSTR("DataView"),
                                     js_dataview_constructor, 1, JS_CFUNC_constructor, 0,
                                     JS_UNDEFINED,
                                     NULL, 0,

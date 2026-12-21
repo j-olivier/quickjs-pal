@@ -1301,7 +1301,7 @@ int ti_get_string_option(JSContext *ctx, JSValueConst options, const char *prop,
     if (JS_IsUndefined(options))
         return default_index;
 
-    val = ctx->GetPropertyStr(options, prop);
+    val = ctx->GetPropertyStr(options, CString::FromNul(prop, CSTRING_MAX_LEN));
 
     if (JS_IsException(val))
         return -1;
@@ -1366,7 +1366,7 @@ TIUnit ti_string_to_unit(const char *str, size_t len)
 int ti_parse_unit_option(JSContext *ctx, JSValueConst options, const char *prop,
                           TIUnit *out, int flags, TIUnit default_unit)
 {
-    JSValue val = ctx->GetPropertyStr(options, prop);
+    JSValue val = ctx->GetPropertyStr(options, CString::FromNul(prop, CSTRING_MAX_LEN));
     size_t len;
     const char *str;
     TIUnit unit;
@@ -1423,7 +1423,7 @@ int64_t ti_unit_to_ns(TIUnit unit)
    If the property is undefined, *out is left unchanged. */
 int ti_get_rounding_increment_option(JSContext *ctx, JSValueConst options, int64_t *out)
 {
-    JSValue val = ctx->GetPropertyStr(options, "roundingIncrement");
+    JSValue val = ctx->GetPropertyStr(options, CSTR("roundingIncrement"));
     double d;
     int64_t ri;
 
@@ -1454,7 +1454,7 @@ int ti_get_rounding_increment_option(JSContext *ctx, JSValueConst options, int64
    If default_mode is -1, uses ROUND_HALF_EXPAND as default. */
 int ti_get_rounding_mode_option_default(JSContext *ctx, JSValueConst options, TIRoundingMode *out, int default_mode)
 {
-    JSValue val = ctx->GetPropertyStr(options, "roundingMode");
+    JSValue val = ctx->GetPropertyStr(options, CSTR("roundingMode"));
     int ret;
 
     if (JS_IsException(val))
@@ -1482,7 +1482,7 @@ int ti_get_rounding_mode_option(JSContext *ctx, JSValueConst options, TIRounding
    Leaves *out unchanged if property is undefined. */
 int ti_get_calendar_name_option(JSContext *ctx, JSValueConst options, int *out)
 {
-    JSValue v = ctx->GetPropertyStr(options, "calendarName");
+    JSValue v = ctx->GetPropertyStr(options, CSTR("calendarName"));
     size_t len;
     const char *str;
     if (JS_IsException(v))
@@ -1518,7 +1518,7 @@ int ti_get_calendar_name_option(JSContext *ctx, JSValueConst options, int *out)
    Leaves *out unchanged if property is undefined. */
 int ti_get_fractional_second_digits_option(JSContext *ctx, JSValueConst options, int *out)
 {
-    JSValue v = ctx->GetPropertyStr(options, "fractionalSecondDigits");
+    JSValue v = ctx->GetPropertyStr(options, CSTR("fractionalSecondDigits"));
     if (JS_IsException(v))
         return -1;
     if (JS_IsUndefined(v)) {
@@ -1678,7 +1678,7 @@ int ti_resolve_calendar_value(JSContext *ctx, JSValue cal_v, CalendarType *out)
    Returns 0 on success, -1 on exception. Default is CAL_ISO8601. */
 int ti_resolve_calendar_from_object(JSContext *ctx, JSValueConst obj, CalendarType *out)
 {
-    JSValue cal_v = ctx->GetPropertyStr(obj, "calendar");
+    JSValue cal_v = ctx->GetPropertyStr(obj, CSTR("calendar"));
     if (JS_IsException(cal_v))
         return -1;
     if (JS_IsUndefined(cal_v)) {
@@ -1706,7 +1706,7 @@ int ti_is_partial_temporal_object(JSContext *ctx, JSValueConst obj)
         JS_GetOpaque(obj, js_plainyearmonth_class_id) ||
         JS_GetOpaque(obj, js_zoneddatetime_class_id))
         return ctx->ThrowTypeError("object must not be a Temporal instance"), -1;
-    v = ctx->GetPropertyStr(obj, "calendar");
+    v = ctx->GetPropertyStr(obj, CSTR("calendar"));
     if (JS_IsException(v)) {
         ctx->FreeValue(v);
         return -1;
@@ -1716,7 +1716,7 @@ int ti_is_partial_temporal_object(JSContext *ctx, JSValueConst obj)
         return ctx->ThrowTypeError("object must not have a calendar property"), -1;
     }
     ctx->FreeValue(v);
-    v = ctx->GetPropertyStr(obj, "timeZone");
+    v = ctx->GetPropertyStr(obj, CSTR("timeZone"));
     if (JS_IsException(v)) {
         ctx->FreeValue(v);
         return -1;
@@ -1736,7 +1736,7 @@ JSValue ti_get_month_code(JSContext *ctx, CalendarType cal, int year, int month)
     int mc, has_l;
     ti_calendar_month_to_month_code(cal, year, month, &mc, &has_l);
     snprintf(buf, sizeof(buf), "M%02d%s", mc, has_l ? "L" : "");
-    return ctx->NewString(buf);
+    return ctx->NewString(CString::FromArray(buf));
 }
 
 /* Read fields from a property bag according to field_mask.
@@ -1765,7 +1765,7 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
 
     /* day */
     if (field_mask & TI_FIELD_DAY) {
-        v = ctx->GetPropertyStr(obj, "day");
+        v = ctx->GetPropertyStr(obj, CSTR("day"));
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -1780,7 +1780,7 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
 
     /* era */
     if (field_mask & TI_FIELD_ERA) {
-        v = ctx->GetPropertyStr(obj, "era");
+        v = ctx->GetPropertyStr(obj, CSTR("era"));
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -1797,7 +1797,7 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
 
     /* eraYear */
     if (field_mask & TI_FIELD_ERA_YEAR) {
-        v = ctx->GetPropertyStr(obj, "eraYear");
+        v = ctx->GetPropertyStr(obj, CSTR("eraYear"));
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -1812,7 +1812,7 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
 
     /* hour */
     if (field_mask & TI_FIELD_HOUR) {
-        v = ctx->GetPropertyStr(obj, "hour");
+        v = ctx->GetPropertyStr(obj, CSTR("hour"));
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -1829,7 +1829,7 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
 
     /* microsecond */
     if (field_mask & TI_FIELD_MICROSECOND) {
-        v = ctx->GetPropertyStr(obj, "microsecond");
+        v = ctx->GetPropertyStr(obj, CSTR("microsecond"));
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -1846,7 +1846,7 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
 
     /* millisecond */
     if (field_mask & TI_FIELD_MILLISECOND) {
-        v = ctx->GetPropertyStr(obj, "millisecond");
+        v = ctx->GetPropertyStr(obj, CSTR("millisecond"));
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -1863,7 +1863,7 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
 
     /* minute */
     if (field_mask & TI_FIELD_MINUTE) {
-        v = ctx->GetPropertyStr(obj, "minute");
+        v = ctx->GetPropertyStr(obj, CSTR("minute"));
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -1880,7 +1880,7 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
 
     /* month */
     if (field_mask & TI_FIELD_MONTH) {
-        v = ctx->GetPropertyStr(obj, "month");
+        v = ctx->GetPropertyStr(obj, CSTR("month"));
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -1895,7 +1895,7 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
 
     /* monthCode */
     if (field_mask & TI_FIELD_MONTH_CODE) {
-        v = ctx->GetPropertyStr(obj, "monthCode");
+        v = ctx->GetPropertyStr(obj, CSTR("monthCode"));
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -1946,7 +1946,7 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
 
     /* nanosecond */
     if (field_mask & TI_FIELD_NANOSECOND) {
-        v = ctx->GetPropertyStr(obj, "nanosecond");
+        v = ctx->GetPropertyStr(obj, CSTR("nanosecond"));
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -1963,7 +1963,7 @@ int ti_prepare_calendar_fields(JSContext *ctx, JSValueConst obj,
 
     /* offset */
     if (field_mask & TI_FIELD_OFFSET) {
-        v = ctx->GetPropertyStr(obj, "offset");
+        v = ctx->GetPropertyStr(obj, CSTR("offset"));
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -2040,7 +2040,7 @@ offset_done:
 
     /* second */
     if (field_mask & TI_FIELD_SECOND) {
-        v = ctx->GetPropertyStr(obj, "second");
+        v = ctx->GetPropertyStr(obj, CSTR("second"));
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -2057,7 +2057,7 @@ offset_done:
 
     /* timeZone */
     if (field_mask & TI_FIELD_TIMEZONE) {
-        v = ctx->GetPropertyStr(obj, "timeZone");
+        v = ctx->GetPropertyStr(obj, CSTR("timeZone"));
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -2101,7 +2101,7 @@ offset_done:
 
     /* year */
     if (field_mask & TI_FIELD_YEAR) {
-        v = ctx->GetPropertyStr(obj, "year");
+        v = ctx->GetPropertyStr(obj, CSTR("year"));
         if (JS_IsException(v))
             goto fail;
         if (!JS_IsUndefined(v)) {
@@ -3331,7 +3331,7 @@ JSValue ti_temporal_toLocaleString(JSContext *ctx, JSValueConst this_val,
             ctx->FreeValue(ctor);
             return JS_EXCEPTION;
         }
-        JSValue ds_val = ctx->GetPropertyStr(new_argv[1], "dateStyle");
+        JSValue ds_val = ctx->GetPropertyStr(new_argv[1], CSTR("dateStyle"));
         if (JS_IsException(ds_val)) {
             ctx->FreeValue(ds_val);
             ctx->FreeValue(new_argv[0]);
@@ -3339,7 +3339,7 @@ JSValue ti_temporal_toLocaleString(JSContext *ctx, JSValueConst this_val,
             ctx->FreeValue(ctor);
             return JS_EXCEPTION;
         }
-        JSValue ts_val = ctx->GetPropertyStr(new_argv[1], "timeStyle");
+        JSValue ts_val = ctx->GetPropertyStr(new_argv[1], CSTR("timeStyle"));
         if (JS_IsException(ts_val)) {
             ctx->FreeValue(ds_val);
             ctx->FreeValue(ts_val);
@@ -3370,36 +3370,36 @@ JSValue ti_temporal_toLocaleString(JSContext *ctx, JSValueConst this_val,
         if (!has_ds && !has_ts) {
             if (default_mode == 0) { /* any: Instant, PlainDateTime */
                 if (!has_date && !has_time) {
-                    ctx->DefinePropertyValueStr(new_argv[1], "year",
-                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
-                    ctx->DefinePropertyValueStr(new_argv[1], "month",
-                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
-                    ctx->DefinePropertyValueStr(new_argv[1], "day",
-                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
-                    ctx->DefinePropertyValueStr(new_argv[1], "hour",
-                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
-                    ctx->DefinePropertyValueStr(new_argv[1], "minute",
-                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
-                    ctx->DefinePropertyValueStr(new_argv[1], "second",
-                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], CSTR("year"),
+                                               ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], CSTR("month"),
+                                               ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], CSTR("day"),
+                                               ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], CSTR("hour"),
+                                               ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], CSTR("minute"),
+                                               ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], CSTR("second"),
+                                               ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
                 }
             } else if (default_mode == 1) { /* date: PlainDate, PlainYearMonth, PlainMonthDay */
                 if (!has_date) {
-                    ctx->DefinePropertyValueStr(new_argv[1], "year",
-                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
-                    ctx->DefinePropertyValueStr(new_argv[1], "month",
-                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
-                    ctx->DefinePropertyValueStr(new_argv[1], "day",
-                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], CSTR("year"),
+                                               ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], CSTR("month"),
+                                               ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], CSTR("day"),
+                                               ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
                 }
             } else if (default_mode == 2) { /* time: PlainTime */
                 if (!has_time) {
-                    ctx->DefinePropertyValueStr(new_argv[1], "hour",
-                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
-                    ctx->DefinePropertyValueStr(new_argv[1], "minute",
-                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
-                    ctx->DefinePropertyValueStr(new_argv[1], "second",
-                                               ctx->NewString("numeric"), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], CSTR("hour"),
+                                               ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], CSTR("minute"),
+                                               ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], CSTR("second"),
+                                               ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
                 }
             }
         }
@@ -3418,13 +3418,13 @@ JSValue ti_temporal_toLocaleString(JSContext *ctx, JSValueConst this_val,
         JS_GetOpaque(this_val, js_plaindatetime_class_id) ||
         JS_GetOpaque(this_val, js_plainyearmonth_class_id) ||
         JS_GetOpaque(this_val, js_plainmonthday_class_id)) {
-        JSValue resolved = ctx->GetPropertyStr(dtf, "resolvedOptions");
+        JSValue resolved = ctx->GetPropertyStr(dtf, CSTR("resolvedOptions"));
         if (!JS_IsException(resolved)) {
             JSValue opts = ctx->Call(resolved, dtf, 0, NULL);
             ctx->FreeValue(resolved);
             if (!JS_IsException(opts)) {
-                JSValue dtf_cal_val = ctx->GetPropertyStr(opts, "calendar");
-                JSValue obj_cal_val = ctx->GetPropertyStr(this_val, "calendarId");
+                JSValue dtf_cal_val = ctx->GetPropertyStr(opts, CSTR("calendar"));
+                JSValue obj_cal_val = ctx->GetPropertyStr(this_val, CSTR("calendarId"));
                 ctx->FreeValue(opts);
                 if (!JS_IsException(dtf_cal_val) && !JS_IsException(obj_cal_val)) {
                     const char *dtf_cal = ctx->ToCString(dtf_cal_val);
@@ -3461,7 +3461,7 @@ JSValue ti_temporal_toLocaleString(JSContext *ctx, JSValueConst this_val,
     ctx->FreeValue(new_argv[0]);
     ctx->FreeValue(new_argv[1]);
 
-    method = ctx->GetPropertyStr(dtf, "format");
+    method = ctx->GetPropertyStr(dtf, CSTR("format"));
     if (JS_IsException(method)) {
         ctx->FreeValue(dtf);
         return method;
@@ -3525,24 +3525,24 @@ int JSContext::AddIntrinsicTemporal()
     if (ret < 0)
         goto fail;
     
-    ret = ctx->DefinePropertyValueStr(global_obj, "Temporal", temporal_obj,
+    ret = ctx->DefinePropertyValueStr(global_obj, CSTR("Temporal"), temporal_obj,
                                     JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
     if (ret < 0)
         goto fail;
     
     {
-        JSValue date_ctor = ctx->GetPropertyStr(global_obj, "Date");
+        JSValue date_ctor = ctx->GetPropertyStr(global_obj, CSTR("Date"));
         if (JS_IsException(date_ctor))
             goto fail;
         if (!JS_IsUndefined(date_ctor)) {
-            JSValue date_proto = ctx->GetPropertyStr(date_ctor, "prototype");
+            JSValue date_proto = ctx->GetPropertyStr(date_ctor, CSTR("prototype"));
             if (JS_IsException(date_proto)) {
                 ctx->FreeValue(date_ctor);
                 goto fail;
             }
             if (!JS_IsUndefined(date_proto)) {
-                JSValue func = ctx->NewCFunction(js_date_toTemporalInstant, "toTemporalInstant", 0);
-                ctx->DefinePropertyValueStr(date_proto, "toTemporalInstant", func,
+                JSValue func = ctx->NewCFunction(js_date_toTemporalInstant, CSTR("toTemporalInstant"), 0);
+                ctx->DefinePropertyValueStr(date_proto, CSTR("toTemporalInstant"), func,
                                           JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
                 ctx->FreeValue(date_proto);
             }
@@ -3826,7 +3826,7 @@ int ti_validate_timezone_identifier(JSContext *ctx, JSValueConst v, const char *
         (str[2] == 'C' || str[2] == 'c')) {
         ctx->FreeCString(str);
         {
-            JSValue utc_val = ctx->NewString("UTC");
+            JSValue utc_val = ctx->NewString(CSTR("UTC"));
             *out_str = ctx->ToCString(utc_val);
             ctx->FreeValue(utc_val);
         }

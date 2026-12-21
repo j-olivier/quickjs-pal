@@ -66,7 +66,7 @@ static int js_fib_init(JSContext *ctx, JSModuleDef *m)
 extern "C" JSModuleDef *JS_INIT_MODULE(JSContext *ctx, const char *module_name)
 {
     JSModuleDef *m;
-    m = ctx->NewCModule(module_name, js_fib_init);
+    m = ctx->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), js_fib_init);
     if (!m)
         return NULL;
     ctx->AddModuleExportList(m, js_fib_funcs, countof(js_fib_funcs));

@@ -12,9 +12,9 @@ static void js_putc(JSPrintValueState *s, char c)
     s->write_func(s->write_opaque, &c, 1);
 }
 
-static void js_puts(JSPrintValueState *s, const char *str)
+static void js_puts(JSPrintValueState *s, CString str)
 {
-    s->write_func(s->write_opaque, str, strlen(str));
+    s->write_func(s->write_opaque, str.p, str.len);
 }
 
 static void __attribute__((format(printf, 2, 3))) js_printf(JSPrintValueState *s, const char *fmt, ...)
@@ -178,7 +178,7 @@ static void js_print_atom2(JSPrintValueState *s, JSAtom atom, BOOL is_property_n
     if (__JS_AtomIsTaggedInt(atom)) {
         js_printf(s, "%u", __JS_AtomToUInt32(atom));
     } else if (atom == JS_ATOM_NULL) {
-        js_puts(s, "<null>");
+        js_puts(s, CSTR("<null>"));
     } else {
         assert(atom < s->rt->atom_size);
         JSString *p;
@@ -187,9 +187,9 @@ static void js_print_atom2(JSPrintValueState *s, JSAtom atom, BOOL is_property_n
             p->atom_type == JS_ATOM_TYPE_SYMBOL) {
             if (is_property_name)
                 js_putc(s, '[');
-            js_puts(s, "Symbol(\"");
+            js_puts(s, CSTR("Symbol(\""));
             js_print_string1(s, p, p->len, '\"');
-            js_puts(s, "\")");
+            js_puts(s, CSTR("\")"));
             if (is_property_name)
                 js_putc(s, ']');
         } else if (is_ascii_ident(p)) {
@@ -264,13 +264,13 @@ static void js_print_regexp(JSPrintValueState *s, JSObject *p1)
 
     if (!re->pattern || !re->bytecode) {
         /* the regexp fields are zeroed at init */
-        js_puts(s, "[uninitialized_regexp]");
+        js_puts(s, CSTR("[uninitialized_regexp]"));
         return;
     }
     p = re->pattern;
     js_putc(s, '/');
     if (p->len == 0) {
-        js_puts(s, "(?:)");
+        js_puts(s, CSTR("(?:)"));
     } else {
         bra = 0;
         for (i = 0, n = p->len; i < n;) {
@@ -329,16 +329,16 @@ static void js_print_error(JSPrintValueState *s, JSObject *p)
     
     str = get_prop_string(s->ctx, JS_MKPTR(JS_TAG_OBJECT, p), JS_ATOM_name);
     if (!str) {
-        js_puts(s, "Error");
+        js_puts(s, CSTR("Error"));
     } else {
-        js_puts(s, str);
+        js_puts(s, CString::FromNul(str, CSTRING_MAX_LEN));
         s->ctx->FreeCString(str);
     }
     
     str = get_prop_string(s->ctx, JS_MKPTR(JS_TAG_OBJECT, p), JS_ATOM_message);
     if (str && str[0] != '\0') {
-        js_puts(s, ": ");
-        js_puts(s, str);
+        js_puts(s, CSTR(": "));
+        js_puts(s, CString::FromNul(str, CSTRING_MAX_LEN));
     }
     s->ctx->FreeCString(str);
 
@@ -463,9 +463,9 @@ static void js_print_object(JSPrintValueState *s, JSObject *p)
             js_putc(s, ' ');
             func_name_str = get_prop_string(s->ctx, JS_MKPTR(JS_TAG_OBJECT, p), JS_ATOM_name);
             if (!func_name_str || func_name_str[0] == '\0')
-                js_puts(s, "(anonymous)");
+                js_puts(s, CSTR("(anonymous)"));
             else
-                js_puts(s, func_name_str);
+                js_puts(s, CString::FromNul(func_name_str, CSTRING_MAX_LEN));
             s->ctx->FreeCString(func_name_str);
         }
         js_printf(s, "]");
@@ -644,7 +644,7 @@ static void js_print_value(JSPrintValueState *s, JSValueConst val)
     case JS_TAG_UNDEFINED:
         str = "undefined";
     print_str:
-        js_puts(s, str);
+        js_puts(s, CString::FromNul(str, CSTRING_MAX_LEN));
         break;
     case JS_TAG_FLOAT64:
         js_print_float64(s, val.as_float64());
@@ -696,7 +696,7 @@ static void js_print_value(JSPrintValueState *s, JSValueConst val)
     case JS_TAG_FUNCTION_BYTECODE:
         {
             JSFunctionBytecode *b = (JSFunctionBytecode *)val.as_ptr();
-            js_puts(s, "[bytecode ");
+            js_puts(s, CSTR("[bytecode "));
             js_print_atom(s, b->func_name);
             js_putc(s, ']');
         }
@@ -730,7 +730,7 @@ static void js_print_value(JSPrintValueState *s, JSValueConst val)
         }
         break;
     case JS_TAG_MODULE:
-        js_puts(s, "[module]");
+        js_puts(s, CSTR("[module]"));
         break;
     default:
         js_printf(s, "[unknown tag %d]", tag);

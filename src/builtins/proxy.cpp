@@ -1218,7 +1218,7 @@ int JSContext::AddIntrinsicProxy()
     }
 
     /* additional fields: name, length */
-    obj1 = JS_NewCFunction3(ctx, js_proxy_constructor, "Proxy", 2,
+    obj1 = JS_NewCFunction3(ctx, js_proxy_constructor, CSTR("Proxy"), 2,
                             JS_CFUNC_constructor, 0,
                             ctx->function_proto, countof(js_proxy_funcs) + 2);
     if (JS_IsException(obj1))
@@ -1227,7 +1227,7 @@ int JSContext::AddIntrinsicProxy()
     if (ctx->SetPropertyFunctionList(obj1, js_proxy_funcs,
                                    countof(js_proxy_funcs)))
         goto fail;
-    if (ctx->DefinePropertyValueStr(ctx->global_obj, "Proxy",
+    if (ctx->DefinePropertyValueStr(ctx->global_obj, CSTR("Proxy"),
                                   obj1, JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
         goto fail;
     return 0;

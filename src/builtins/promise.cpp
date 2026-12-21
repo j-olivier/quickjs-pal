@@ -588,7 +588,7 @@ static JSValue js_promise_all_resolve_element(JSContext *ctx,
         obj = ctx->NewObject();
         if (JS_IsException(obj))
             return JS_EXCEPTION;
-        str = js_new_string8(ctx, is_reject ? "rejected" : "fulfilled");
+        str = is_reject ? js_new_string8(ctx, CSTR("rejected")) : js_new_string8(ctx, CSTR("fulfilled"));
         if (JS_IsException(str))
             goto fail1;
         if (ctx->DefinePropertyValue(obj, JS_ATOM_status,
@@ -871,7 +871,7 @@ static JSValue js_promise_allKeyed_resolve_element(JSContext *ctx,
         obj = ctx->NewObject();
         if (JS_IsException(obj))
             return JS_EXCEPTION;
-        str = js_new_string8(ctx, is_reject ? "rejected" : "fulfilled");
+        str = is_reject ? js_new_string8(ctx, CSTR("rejected")) : js_new_string8(ctx, CSTR("fulfilled"));
         if (JS_IsException(str))
             goto fail_obj;
         if (ctx->DefinePropertyValue(obj, JS_ATOM_status, str,
@@ -1627,7 +1627,7 @@ int JSContext::AddIntrinsicPromise()
     }
 
     /* Promise */
-    obj1 = ctx->NewCConstructor(JS_CLASS_PROMISE, "Promise",
+    obj1 = ctx->NewCConstructor(JS_CLASS_PROMISE, CSTR("Promise"),
                                      js_promise_constructor, 1, JS_CFUNC_constructor, 0,
                                      JS_UNDEFINED,
                                      js_promise_funcs, countof(js_promise_funcs),
@@ -1639,7 +1639,7 @@ int JSContext::AddIntrinsicPromise()
     
     /* AsyncFunction */
     ft.generic_magic = js_function_constructor;
-    obj1 = ctx->NewCConstructor(JS_CLASS_ASYNC_FUNCTION, "AsyncFunction",
+    obj1 = ctx->NewCConstructor(JS_CLASS_ASYNC_FUNCTION, CSTR("AsyncFunction"),
                                      ft.generic, 1, JS_CFUNC_constructor_or_func_magic, JS_FUNC_ASYNC,
                                      ctx->function_ctor,
                                      NULL, 0,
@@ -1675,7 +1675,7 @@ int JSContext::AddIntrinsicPromise()
 
     /* AsyncGeneratorFunction */
     ft.generic_magic = js_function_constructor;
-    obj1 = ctx->NewCConstructor(JS_CLASS_ASYNC_GENERATOR_FUNCTION, "AsyncGeneratorFunction",
+    obj1 = ctx->NewCConstructor(JS_CLASS_ASYNC_GENERATOR_FUNCTION, CSTR("AsyncGeneratorFunction"),
                                      ft.generic, 1, JS_CFUNC_constructor_or_func_magic, JS_FUNC_ASYNC_GENERATOR,
                                      ctx->function_ctor,
                                      NULL, 0,
@@ -1691,7 +1691,7 @@ int JSContext::AddIntrinsicPromise()
         return -1;
 
     ft.generic_magic = js_disposable_stack_constructor;
-    obj1 = ctx->NewCConstructor(JS_CLASS_ASYNC_DISPOSABLE_STACK, "AsyncDisposableStack",
+    obj1 = ctx->NewCConstructor(JS_CLASS_ASYNC_DISPOSABLE_STACK, CSTR("AsyncDisposableStack"),
                               ft.generic, 0, JS_CFUNC_constructor_or_func_magic, JS_CLASS_ASYNC_DISPOSABLE_STACK,
                               JS_UNDEFINED,
                               NULL, 0,

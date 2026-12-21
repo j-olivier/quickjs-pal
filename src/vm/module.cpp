@@ -197,7 +197,7 @@ static int add_star_export_entry(JSContext *ctx, JSModuleDef *m,
 }
 
 /* create a C module */
-JSModuleDef *JSContext::NewCModule(const char *name_str, JSModuleInitFunc *func)
+JSModuleDef *JSContext::NewCModule(CString name_str, JSModuleInitFunc *func)
 {
     JSContext *ctx = this;
     JSModuleDef *m;
@@ -212,7 +212,7 @@ JSModuleDef *JSContext::NewCModule(const char *name_str, JSModuleInitFunc *func)
     return m;
 }
 
-int JSContext::AddModuleExport(JSModuleDef *m, const char *export_name)
+int JSContext::AddModuleExport(JSModuleDef *m, CString export_name)
 {
     JSContext *ctx = this;
     JSExportEntry *me;
@@ -229,7 +229,7 @@ int JSContext::AddModuleExport(JSModuleDef *m, const char *export_name)
         return 0;
 }
 
-int JSContext::SetModuleExport(JSModuleDef *m, const char *export_name, JSValue val)
+int JSContext::SetModuleExport(JSModuleDef *m, CString export_name, JSValue val)
 {
     JSContext *ctx = this;
     JSExportEntry *me;
@@ -436,7 +436,7 @@ static JSModuleDef *js_host_resolve_imported_module(JSContext *ctx,
     if (!cname)
         return NULL;
 
-    module_name = ctx->NewAtom(cname);
+    module_name = ctx->NewAtom(CString::FromNul(cname, CSTRING_MAX_LEN));
     if (module_name == JS_ATOM_NULL) {
         ctx->Free(cname);
         return NULL;

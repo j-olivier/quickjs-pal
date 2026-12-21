@@ -273,7 +273,7 @@ int JSContext::AddIntrinsicWeakRef()
                              countof(js_weakref_class_def)))
             return -1;
     }
-    obj = ctx->NewCConstructor(JS_CLASS_WEAK_REF, "WeakRef",
+    obj = ctx->NewCConstructor(JS_CLASS_WEAK_REF, CSTR("WeakRef"),
                              js_weakref_constructor, 1, JS_CFUNC_constructor_or_func, 0,
                              JS_UNDEFINED,
                              NULL, 0,
@@ -290,7 +290,7 @@ int JSContext::AddIntrinsicWeakRef()
             return -1;
     }
 
-    obj = ctx->NewCConstructor(JS_CLASS_FINALIZATION_REGISTRY, "FinalizationRegistry",
+    obj = ctx->NewCConstructor(JS_CLASS_FINALIZATION_REGISTRY, CSTR("FinalizationRegistry"),
                              js_finrec_constructor, 1, JS_CFUNC_constructor_or_func, 0,
                              JS_UNDEFINED,
                              NULL, 0,

@@ -299,6 +299,7 @@ typedef struct {
 
 /* end JS Malloc */
 
+
 struct JSProperty;
 struct JSMapIteratorData;
 struct JSDisposableStack;
@@ -673,9 +674,9 @@ struct JSContext {
     JSValue NewFloat64(double d);
     JSValue NewBigInt128(uint64_t low, uint64_t high);
     JSValue NewStringLen(const char *buf, size_t buf_len);
-    JSValue NewString(const char *str);
-    JSValue NewAtomString(const char *str);
-    JSValue NewSymbol(const char *description, BOOL is_global);
+    JSValue NewString(CString str);
+    JSValue NewAtomString(CString str);
+    JSValue NewSymbol(CString description, BOOL is_global);
     JSValue NewObjectProtoClass(JSValueConst proto_val, JSClassID class_id);
     JSValue NewObjectClass(int class_id);
     JSValue NewObjectProto(JSValueConst proto);
@@ -714,13 +715,13 @@ struct JSContext {
     int ToUTF32String(uint32_t **pbuf, JSValueConst val1);
     JSValue GetPropertyInternal(JSValueConst obj, JSAtom prop, JSValueConst this_obj, BOOL throw_ref_error);
     JSValue GetProperty(JSValueConst this_obj, JSAtom prop);
-    JSValue GetPropertyStr(JSValueConst this_obj, const char *prop);
+    JSValue GetPropertyStr(JSValueConst this_obj, CString prop);
     JSValue GetPropertyUint32(JSValueConst this_obj, uint32_t idx);
     int SetPropertyInternal(JSValueConst obj, JSAtom prop, JSValue val, JSValueConst this_obj, int flags);
     int SetProperty(JSValueConst this_obj, JSAtom prop, JSValue val);
     int SetPropertyUint32(JSValueConst this_obj, uint32_t idx, JSValue val);
     int SetPropertyInt64(JSValueConst this_obj, int64_t idx, JSValue val);
-    int SetPropertyStr(JSValueConst this_obj, const char *prop, JSValue val);
+    int SetPropertyStr(JSValueConst this_obj, CString prop, JSValue val);
     int HasProperty(JSValueConst obj, JSAtom prop);
     int IsExtensible(JSValueConst obj);
     int PreventExtensions(JSValueConst obj);
@@ -733,7 +734,7 @@ struct JSContext {
     int DefineProperty(JSValueConst this_obj, JSAtom prop, JSValueConst val, JSValueConst getter, JSValueConst setter, int flags);
     int DefinePropertyValue(JSValueConst this_obj, JSAtom prop, JSValue val, int flags);
     int DefinePropertyValueUint32(JSValueConst this_obj, uint32_t idx, JSValue val, int flags);
-    int DefinePropertyValueStr(JSValueConst this_obj, const char *prop, JSValue val, int flags);
+    int DefinePropertyValueStr(JSValueConst this_obj, CString prop, JSValue val, int flags);
     int DefinePropertyGetSet(JSValueConst this_obj, JSAtom prop, JSValue getter, JSValue setter, int flags);
     JSValue Call(JSValueConst func_obj, JSValueConst this_obj, int argc, JSValueConst *argv);
     JSValue Invoke(JSValueConst this_val, JSAtom atom, int argc, JSValueConst *argv);
@@ -741,7 +742,7 @@ struct JSContext {
     JSValue CallConstructor2(JSValueConst func_obj, JSValueConst new_target, int argc, JSValueConst *argv);
     /* values */
     JSAtom NewAtomLen(const char *str, size_t len);
-    JSAtom NewAtom(const char *str);
+    JSAtom NewAtom(CString str);
     JSAtom NewAtomUInt32(uint32_t n);
     JSAtom DupAtom(JSAtom v);
     void FreeAtom(JSAtom v);
@@ -756,10 +757,10 @@ struct JSContext {
     int ResolveModule(JSValueConst obj);
     JSAtom GetScriptOrModuleName(int n_stack_levels);
     JSValue LoadModule(const char *basename, const char *filename);
-    JSModuleDef * NewCModule(const char *name_str, JSModuleInitFunc *func);
-    int AddModuleExport(JSModuleDef *m, const char *name_str);
+    JSModuleDef * NewCModule(CString name_str, JSModuleInitFunc *func);
+    int AddModuleExport(JSModuleDef *m, CString name_str);
     int AddModuleExportList(JSModuleDef *m, const JSCFunctionListEntry *tab, int len);
-    int SetModuleExport(JSModuleDef *m, const char *export_name, JSValue val);
+    int SetModuleExport(JSModuleDef *m, CString export_name, JSValue val);
     int SetModuleExportList(JSModuleDef *m, const JSCFunctionListEntry *tab, int len);
     int SetModulePrivateValue(JSModuleDef *m, JSValue val);
     JSValue GetModulePrivateValue(JSModuleDef *m);
@@ -800,13 +801,13 @@ struct JSContext {
     JSValue ParseJSON(const char *buf, size_t buf_len, const char *filename);
     JSValue ParseJSON2(const char *buf, size_t buf_len, const char *filename, int flags);
     JSValue JSONStringify(JSValueConst obj, JSValueConst replacer, JSValueConst space0);
-    JSValue NewCFunction2(JSCFunction *func, const char *name, int length, JSCFunctionEnum cproto, int magic);
+    JSValue NewCFunction2(JSCFunction *func, CString name, int length, JSCFunctionEnum cproto, int magic);
     JSValue NewCFunctionData(JSCFunctionData *func, int length, int magic, int data_len, JSValueConst *data);
-    JSValue NewCFunction(JSCFunction *func, const char *name, int length);
-    JSValue NewCFunctionMagic(JSCFunctionMagic *func, const char *name, int length, JSCFunctionEnum cproto, int magic);
+    JSValue NewCFunction(JSCFunction *func, CString name, int length);
+    JSValue NewCFunctionMagic(JSCFunctionMagic *func, CString name, int length, JSCFunctionEnum cproto, int magic);
     int SetConstructor(JSValueConst func_obj, JSValueConst proto);
     int SetPropertyFunctionList(JSValueConst obj, const JSCFunctionListEntry *tab, int len);
-    JSValue NewCConstructor(int class_id, const char *name, JSCFunction *func, int length, JSCFunctionEnum cproto, int magic, JSValueConst parent_ctor, const JSCFunctionListEntry *ctor_fields, int n_ctor_fields, const JSCFunctionListEntry *proto_fields, int n_proto_fields, int flags);
+    JSValue NewCConstructor(int class_id, CString name, JSCFunction *func, int length, JSCFunctionEnum cproto, int magic, JSValueConst parent_ctor, const JSCFunctionListEntry *ctor_fields, int n_ctor_fields, const JSCFunctionListEntry *proto_fields, int n_proto_fields, int flags);
     /* values */
     JSValue GetIterator(JSValueConst obj, JS_BOOL is_async);
     JSValue IteratorNext(JSValueConst enum_obj, JSValueConst method, JS_BOOL *pdone);

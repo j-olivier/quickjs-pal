@@ -308,7 +308,7 @@ static JSValue js_plaintime_toString(JSContext *ctx, JSValueConst this_val,
         }
     }
 
-    return ctx->NewString(buf);
+    return ctx->NewString(CString::FromArray(buf));
 }
 
 
@@ -467,7 +467,7 @@ static JSValue js_plaintime_round(JSContext *ctx, JSValueConst this_val,
         if (!str)
             return JS_EXCEPTION;
         options = ctx->NewObjectProto(JS_NULL);
-        ctx->SetPropertyStr(options, "smallestUnit", ctx->NewStringLen(str, len));
+        ctx->SetPropertyStr(options, CSTR("smallestUnit"), ctx->NewStringLen(str, len));
         ctx->FreeCString(str);
     } else if (!JS_IsObject(argv[0])) {
         return ctx->ThrowTypeError("round options must be an object or string");
@@ -985,7 +985,7 @@ int js_add_plaintime(JSContext *ctx, JSValue temporal_obj)
     JS_NewClassID(&js_plaintime_class_id, ctx->GetRuntime()->GetRuntimePal());
     ctx->GetRuntime()->NewClass(js_plaintime_class_id, &js_plaintime_class);
     
-    ctor = ctx->NewCConstructor((int)js_plaintime_class_id, "PlainTime",
+    ctor = ctx->NewCConstructor((int)js_plaintime_class_id, CSTR("PlainTime"),
                                (JSCFunction *)js_plaintime_constructor, 0,
                                JS_CFUNC_constructor, 0,
                                JS_UNDEFINED,
@@ -994,7 +994,7 @@ int js_add_plaintime(JSContext *ctx, JSValue temporal_obj)
                                JS_NEW_CTOR_NO_GLOBAL);
     if (JS_IsException(ctor))
         return -1;
-    if (ctx->DefinePropertyValueStr(temporal_obj, "PlainTime", ctor,
+    if (ctx->DefinePropertyValueStr(temporal_obj, CSTR("PlainTime"), ctor,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
         return -1;
     return 0;

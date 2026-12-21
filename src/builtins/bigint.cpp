@@ -246,7 +246,7 @@ static int JS_AddIntrinsicBigInt(JSContext *ctx)
 {
     JSValue obj1;
 
-    obj1 = ctx->NewCConstructor(JS_CLASS_BIG_INT, "BigInt",
+    obj1 = ctx->NewCConstructor(JS_CLASS_BIG_INT, CSTR("BigInt"),
                                      js_bigint_constructor, 1, JS_CFUNC_constructor_or_func, 0,
                                      JS_UNDEFINED,
                                      js_bigint_funcs, countof(js_bigint_funcs),
@@ -275,7 +275,7 @@ int JS_AddIntrinsicBasicObjects(JSContext *ctx)
     JS_SetImmutablePrototype(ctx, ctx->class_proto[JS_CLASS_OBJECT]);
 
     /* 2 more properties: caller and arguments */
-    ctx->function_proto = JS_NewCFunction3(ctx, js_function_proto, "", 0,
+    ctx->function_proto = JS_NewCFunction3(ctx, js_function_proto, CSTR(""), 0,
                                            JS_CFUNC_generic, 0,
                                            ctx->class_proto[JS_CLASS_OBJECT],
                                            countof(js_function_proto_funcs) + 3 + 2);
@@ -300,7 +300,7 @@ int JS_AddIntrinsicBasicObjects(JSContext *ctx)
 
     /* Error */
     ft.generic_magic = js_error_constructor;
-    obj = ctx->NewCConstructor(JS_CLASS_ERROR, "Error",
+    obj = ctx->NewCConstructor(JS_CLASS_ERROR, CSTR("Error"),
                                     ft.generic, 1, JS_CFUNC_constructor_or_func_magic, -1,
                                     JS_UNDEFINED,
                                     js_error_funcs, countof(js_error_funcs),
@@ -328,7 +328,7 @@ int JS_AddIntrinsicBasicObjects(JSContext *ctx)
             break;
         }
         funcs = js_native_error_proto_funcs + 2 * i;
-        func_obj = ctx->NewCConstructor(-1, name,
+        func_obj = ctx->NewCConstructor(-1, CString::FromNul(name, CSTRING_MAX_LEN),
                                       ft.generic, n_args, JS_CFUNC_constructor_or_func_magic, i,
                                       obj,
                                       NULL, 0,
@@ -348,7 +348,7 @@ int JS_AddIntrinsicBasicObjects(JSContext *ctx)
     ctx->FreeValue(obj);
 
     /* Array */
-    obj = ctx->NewCConstructor(JS_CLASS_ARRAY, "Array",
+    obj = ctx->NewCConstructor(JS_CLASS_ARRAY, CSTR("Array"),
                                     js_array_constructor, 1, JS_CFUNC_constructor_or_func, 0,
                                     JS_UNDEFINED,
                                     js_array_funcs, countof(js_array_funcs),
@@ -408,7 +408,7 @@ int JSContext::AddIntrinsicBaseObjects()
     JSValue obj1, obj2;
     JSCFunctionType ft;
 
-    ctx->throw_type_error = ctx->NewCFunction(js_throw_type_error, NULL, 0);
+    ctx->throw_type_error = ctx->NewCFunction(js_throw_type_error, CString(), 0);
     if (JS_IsException(ctx->throw_type_error))
         return -1;
     /* add caller and arguments properties to throw a TypeError */
@@ -425,7 +425,7 @@ int JSContext::AddIntrinsicBaseObjects()
     ctx->FreeValue(js_object_seal(ctx, JS_UNDEFINED, 1, (JSValueConst *)&ctx->throw_type_error, 1));
 
     /* Object */
-    obj1 = ctx->NewCConstructor(JS_CLASS_OBJECT, "Object",
+    obj1 = ctx->NewCConstructor(JS_CLASS_OBJECT, CSTR("Object"),
                               js_object_constructor, 1, JS_CFUNC_constructor_or_func, 0,
                               JS_UNDEFINED,
                               js_object_funcs, countof(js_object_funcs),
@@ -437,7 +437,7 @@ int JSContext::AddIntrinsicBaseObjects()
     
     /* Function */
     ft.generic_magic = js_function_constructor;
-    obj1 = ctx->NewCConstructor(JS_CLASS_BYTECODE_FUNCTION, "Function",
+    obj1 = ctx->NewCConstructor(JS_CLASS_BYTECODE_FUNCTION, CSTR("Function"),
                               ft.generic, 1, JS_CFUNC_constructor_or_func_magic, JS_FUNC_NORMAL,
                               JS_UNDEFINED,
                               NULL, 0,
@@ -448,7 +448,7 @@ int JSContext::AddIntrinsicBaseObjects()
     ctx->function_ctor = obj1;
 
     /* Iterator */
-    obj2 = ctx->NewCConstructor(JS_CLASS_ITERATOR, "Iterator",
+    obj2 = ctx->NewCConstructor(JS_CLASS_ITERATOR, CSTR("Iterator"),
                                      js_iterator_constructor, 0, JS_CFUNC_constructor_or_func, 0,
                                      JS_UNDEFINED,
                                      js_iterator_funcs, countof(js_iterator_funcs),
@@ -517,7 +517,7 @@ int JSContext::AddIntrinsicBaseObjects()
         return -1;
 
     /* Number */
-    obj1 = ctx->NewCConstructor(JS_CLASS_NUMBER, "Number",
+    obj1 = ctx->NewCConstructor(JS_CLASS_NUMBER, CSTR("Number"),
                                      js_number_constructor, 1, JS_CFUNC_constructor_or_func, 0,
                                      JS_UNDEFINED,
                                      js_number_funcs, countof(js_number_funcs),
@@ -530,7 +530,7 @@ int JSContext::AddIntrinsicBaseObjects()
         return -1;
     
     /* Boolean */
-    obj1 = ctx->NewCConstructor(JS_CLASS_BOOLEAN, "Boolean",
+    obj1 = ctx->NewCConstructor(JS_CLASS_BOOLEAN, CSTR("Boolean"),
                                      js_boolean_constructor, 1, JS_CFUNC_constructor_or_func, 0,
                                      JS_UNDEFINED,
                                      NULL, 0,
@@ -543,7 +543,7 @@ int JSContext::AddIntrinsicBaseObjects()
         return -1;
 
     /* String */
-    obj1 = ctx->NewCConstructor(JS_CLASS_STRING, "String",
+    obj1 = ctx->NewCConstructor(JS_CLASS_STRING, CSTR("String"),
                                      js_string_constructor, 1, JS_CFUNC_constructor_or_func, 0,
                                      JS_UNDEFINED,
                                      js_string_funcs, countof(js_string_funcs),
@@ -572,7 +572,7 @@ int JSContext::AddIntrinsicBaseObjects()
         return -1;
 
     /* ES6 Symbol */
-    obj1 = ctx->NewCConstructor(JS_CLASS_SYMBOL, "Symbol",
+    obj1 = ctx->NewCConstructor(JS_CLASS_SYMBOL, CSTR("Symbol"),
                                      js_symbol_constructor, 0, JS_CFUNC_constructor_or_func, 0,
                                      JS_UNDEFINED,
                                      js_symbol_funcs, countof(js_symbol_funcs),
@@ -591,7 +591,7 @@ int JSContext::AddIntrinsicBaseObjects()
         return -1;
 
     ft.generic_magic = js_function_constructor;
-    obj1 = ctx->NewCConstructor(JS_CLASS_GENERATOR_FUNCTION, "GeneratorFunction",
+    obj1 = ctx->NewCConstructor(JS_CLASS_GENERATOR_FUNCTION, CSTR("GeneratorFunction"),
                                      ft.generic, 1, JS_CFUNC_constructor_or_func_magic, JS_FUNC_GENERATOR,
                                      ctx->function_ctor,
                                      NULL, 0,
@@ -607,7 +607,7 @@ int JSContext::AddIntrinsicBaseObjects()
         return -1;
     
     ft.generic_magic = js_disposable_stack_constructor;
-    obj1 = ctx->NewCConstructor(JS_CLASS_DISPOSABLE_STACK, "DisposableStack",
+    obj1 = ctx->NewCConstructor(JS_CLASS_DISPOSABLE_STACK, CSTR("DisposableStack"),
                               ft.generic, 0, JS_CFUNC_constructor_or_func_magic, JS_CLASS_DISPOSABLE_STACK,
                               JS_UNDEFINED,
                               NULL, 0,

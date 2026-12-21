@@ -232,7 +232,7 @@ static JSValue js_collator_constructor(JSContext *ctx,
     }
 
     {
-        JSValue val = ctx->GetPropertyStr(options, "ignorePunctuation");
+        JSValue val = ctx->GetPropertyStr(options, CSTR("ignorePunctuation"));
         if (JS_IsException(val))
             goto fail;
         if (!JS_IsUndefined(val)) {
@@ -242,7 +242,7 @@ static JSValue js_collator_constructor(JSContext *ctx,
     }
 
     {
-        JSValue val = ctx->GetPropertyStr(options, "collation");
+        JSValue val = ctx->GetPropertyStr(options, CSTR("collation"));
         if (JS_IsException(val))
             goto fail;
         if (!JS_IsUndefined(val)) {
@@ -283,7 +283,7 @@ static JSValue js_collator_constructor(JSContext *ctx,
     }
 
     {
-        JSValue val = ctx->GetPropertyStr(options, "numeric");
+        JSValue val = ctx->GetPropertyStr(options, CSTR("numeric"));
         if (JS_IsException(val))
             goto fail;
         if (!JS_IsUndefined(val)) {
@@ -294,7 +294,7 @@ static JSValue js_collator_constructor(JSContext *ctx,
     }
 
     {
-        JSValue val = ctx->GetPropertyStr(options, "caseFirst");
+        JSValue val = ctx->GetPropertyStr(options, CSTR("caseFirst"));
         if (JS_IsException(val))
             goto fail;
         if (!JS_IsUndefined(val)) {
@@ -770,22 +770,22 @@ static JSValue js_collator_resolvedOptions(JSContext *ctx, JSValueConst this_val
     if (JS_IsException(obj))
         return JS_EXCEPTION;
 
-    ctx->DefinePropertyValueStr(obj, "locale",
-                               ctx->NewString(s->locale), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "usage",
-                               ctx->NewString(collator_usage_names[s->usage]), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "sensitivity",
-                               ctx->NewString(collator_sensitivity_names[s->sensitivity]), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "ignorePunctuation",
+    ctx->DefinePropertyValueStr(obj, CSTR("locale"),
+                               ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("usage"),
+                               ctx->NewString(CString::FromNul(collator_usage_names[s->usage], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("sensitivity"),
+                               ctx->NewString(CString::FromNul(collator_sensitivity_names[s->sensitivity], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("ignorePunctuation"),
                                ctx->NewBool(s->ignorePunctuation), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "collation",
-                               ctx->NewString(s->collation), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("collation"),
+                               ctx->NewString(CString::FromNul(s->collation, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     if (s->hasNumeric)
-        ctx->DefinePropertyValueStr(obj, "numeric",
+        ctx->DefinePropertyValueStr(obj, CSTR("numeric"),
                                    ctx->NewBool(s->numeric), JS_PROP_C_W_E);
     if (s->hasCaseFirst)
-        ctx->DefinePropertyValueStr(obj, "caseFirst",
-                                   ctx->NewString(collator_casefirst_names[s->caseFirst]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("caseFirst"),
+                                   ctx->NewString(CString::FromNul(collator_casefirst_names[s->caseFirst], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     return obj;
 }
 

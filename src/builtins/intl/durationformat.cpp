@@ -149,7 +149,7 @@ static int read_duration_unit(JSContext *ctx, JSValueConst options, const UnitDe
                                int two_digit_hours,
                                JSDurationFormatData *s)
 {
-    JSValue val = ctx->GetPropertyStr(options, def->unit);
+    JSValue val = ctx->GetPropertyStr(options, CString::FromNul(def->unit, CSTRING_MAX_LEN));
     const char *style_cstr = NULL;
     const char *display_cstr = NULL;
     int style_enum = -1;
@@ -201,7 +201,7 @@ static int read_duration_unit(JSContext *ctx, JSValueConst options, const UnitDe
     }
     /* Step 5: GetOption(options, unitDisplay, "string", ["auto", "always"], displayDefault) */
     {
-        JSValue dval = ctx->GetPropertyStr(options, def->displaySlot);
+        JSValue dval = ctx->GetPropertyStr(options, CString::FromNul(def->displaySlot, CSTRING_MAX_LEN));
         if (JS_IsException(dval))
             goto done;
         if (!JS_IsUndefined(dval)) {
@@ -311,7 +311,7 @@ static JSValue js_durationformat_constructor(JSContext *ctx,
     }
     /* numberingSystem */
     {
-        JSValue v = ctx->GetPropertyStr(options, "numberingSystem");
+        JSValue v = ctx->GetPropertyStr(options, CSTR("numberingSystem"));
         const char *str;
         if (JS_IsException(v))
             goto fail_options;
@@ -699,7 +699,7 @@ static JSValue df_nf_format(JSContext *ctx, const char *locale,
     if (JS_IsUndefined(ctor))
         return ctx->ThrowTypeError("NumberFormat not available");
 
-    argv[0] = ctx->NewString(locale);
+    argv[0] = ctx->NewString(CString::FromNul(locale, CSTRING_MAX_LEN));
     if (JS_IsException(argv[0])) {
         ctx->FreeValue(ctor);
         return argv[0];
@@ -713,7 +713,7 @@ static JSValue df_nf_format(JSContext *ctx, const char *locale,
     if (JS_IsException(nf))
         return nf;
 
-    method = ctx->GetPropertyStr(nf, "format");
+    method = ctx->GetPropertyStr(nf, CSTR("format"));
     if (JS_IsException(method)) {
         ctx->FreeValue(nf);
         return method;
@@ -739,7 +739,7 @@ static JSValue df_nf_formatToParts(JSContext *ctx, const char *locale,
     if (JS_IsUndefined(ctor))
         return ctx->ThrowTypeError("NumberFormat not available");
 
-    argv[0] = ctx->NewString(locale);
+    argv[0] = ctx->NewString(CString::FromNul(locale, CSTRING_MAX_LEN));
     if (JS_IsException(argv[0])) {
         ctx->FreeValue(ctor);
         return argv[0];
@@ -753,7 +753,7 @@ static JSValue df_nf_formatToParts(JSContext *ctx, const char *locale,
     if (JS_IsException(nf))
         return nf;
 
-    method = ctx->GetPropertyStr(nf, "formatToParts");
+    method = ctx->GetPropertyStr(nf, CSTR("formatToParts"));
     if (JS_IsException(method)) {
         ctx->FreeValue(nf);
         return method;
@@ -772,14 +772,14 @@ static JSValue df_nf_formatToParts(JSContext *ctx, const char *locale,
 
     arr = ret;
     {
-        JSValue lv = ctx->GetPropertyStr(arr, "length");
+        JSValue lv = ctx->GetPropertyStr(arr, CSTR("length"));
         if (!JS_IsException(lv)) {
             if (!ctx->ToInt32(&len, lv)) {
                 for (i = 0; i < len; i++) {
                     JSValue part = ctx->GetPropertyUint32(arr, (uint32_t)i);
                     if (!JS_IsException(part)) {
-                        ctx->SetPropertyStr(part, "unit",
-                                          ctx->NewString(unit_name));
+                        ctx->SetPropertyStr(part, CSTR("unit"),
+                                          ctx->NewString(CString::FromNul(unit_name, CSTRING_MAX_LEN)));
                         ctx->FreeValue(part);
                     }
                 }
@@ -801,7 +801,7 @@ static JSValue df_lf_format(JSContext *ctx, const char *locale,
     if (JS_IsUndefined(ctor))
         return ctx->ThrowTypeError("ListFormat not available");
 
-    argv[0] = ctx->NewString(locale);
+    argv[0] = ctx->NewString(CString::FromNul(locale, CSTRING_MAX_LEN));
     if (JS_IsException(argv[0])) {
         ctx->FreeValue(ctor);
         return argv[0];
@@ -813,8 +813,8 @@ static JSValue df_lf_format(JSContext *ctx, const char *locale,
         ctx->FreeValue(argv[0]);
         return options;
     }
-    ctx->SetPropertyStr(options, "type", ctx->NewString(type));
-    ctx->SetPropertyStr(options, "style", ctx->NewString(style));
+    ctx->SetPropertyStr(options, CSTR("type"), ctx->NewString(CString::FromNul(type, CSTRING_MAX_LEN)));
+    ctx->SetPropertyStr(options, CSTR("style"), ctx->NewString(CString::FromNul(style, CSTRING_MAX_LEN)));
     argv[1] = options;
 
     lf = ctx->CallConstructor(ctor, 2, argv);
@@ -824,7 +824,7 @@ static JSValue df_lf_format(JSContext *ctx, const char *locale,
     if (JS_IsException(lf))
         return lf;
 
-    method = ctx->GetPropertyStr(lf, "format");
+    method = ctx->GetPropertyStr(lf, CSTR("format"));
     if (JS_IsException(method)) {
         ctx->FreeValue(lf);
         return method;
@@ -852,7 +852,7 @@ static JSValue df_lf_formatToParts(JSContext *ctx, const char *locale,
     if (JS_IsUndefined(ctor))
         return ctx->ThrowTypeError("ListFormat not available");
 
-    argv[0] = ctx->NewString(locale);
+    argv[0] = ctx->NewString(CString::FromNul(locale, CSTRING_MAX_LEN));
     if (JS_IsException(argv[0])) {
         ctx->FreeValue(ctor);
         return argv[0];
@@ -864,8 +864,8 @@ static JSValue df_lf_formatToParts(JSContext *ctx, const char *locale,
         ctx->FreeValue(argv[0]);
         return options;
     }
-    ctx->SetPropertyStr(options, "type", ctx->NewString(type));
-    ctx->SetPropertyStr(options, "style", ctx->NewString(style));
+    ctx->SetPropertyStr(options, CSTR("type"), ctx->NewString(CString::FromNul(type, CSTRING_MAX_LEN)));
+    ctx->SetPropertyStr(options, CSTR("style"), ctx->NewString(CString::FromNul(style, CSTRING_MAX_LEN)));
     argv[1] = options;
 
     lf = ctx->CallConstructor(ctor, 2, argv);
@@ -875,7 +875,7 @@ static JSValue df_lf_formatToParts(JSContext *ctx, const char *locale,
     if (JS_IsException(lf))
         return lf;
 
-    method = ctx->GetPropertyStr(lf, "formatToParts");
+    method = ctx->GetPropertyStr(lf, CSTR("formatToParts"));
     if (JS_IsException(method)) {
         ctx->FreeValue(lf);
         return method;
@@ -989,7 +989,7 @@ static int df_build_groups(JSContext *ctx, JSDurationFormatData *s,
                 if (dbuf_error(&cur_str))
                     goto loop_fail;
                 {
-                    JSValue str = ctx->NewString((char *)cur_str.buf);
+                    JSValue str = ctx->NewString(CString::FromNul((const char *)cur_str.buf, cur_str.size));
                     if (JS_IsException(str))
                         goto loop_fail;
                     ctx->DefinePropertyValueUint32(strings, (uint32_t)group_idx,
@@ -1009,13 +1009,13 @@ static int df_build_groups(JSContext *ctx, JSDurationFormatData *s,
                 JSValue sep = ctx->NewObject();
                 if (JS_IsException(sep))
                     goto loop_fail;
-                ctx->SetPropertyStr(sep, "type",
-                                  ctx->NewString("literal"));
-                ctx->SetPropertyStr(sep, "value",
-                                  ctx->NewString(":"));
+                ctx->SetPropertyStr(sep, CSTR("type"),
+                                  ctx->NewString(CSTR("literal")));
+                ctx->SetPropertyStr(sep, CSTR("value"),
+                                  ctx->NewString(CSTR(":")));
                 {
                     int32_t plen = 0;
-                    JSValue lv = ctx->GetPropertyStr(cur_parts, "length");
+                    JSValue lv = ctx->GetPropertyStr(cur_parts, CSTR("length"));
                     if (!JS_IsException(lv)) {
                         ctx->ToInt32(&plen, lv);
                         ctx->FreeValue(lv);
@@ -1030,8 +1030,8 @@ static int df_build_groups(JSContext *ctx, JSDurationFormatData *s,
         if (JS_IsException(nfOpts))
             goto loop_fail;
 
-        ctx->SetPropertyStr(nfOpts, "numberingSystem",
-                          ctx->NewString(js_intl_numbering_system_to_string(s->numberingSystem)));
+        ctx->SetPropertyStr(nfOpts, CSTR("numberingSystem"),
+                          ctx->NewString(CString::FromNul(js_intl_numbering_system_to_string(s->numberingSystem), CSTRING_MAX_LEN)));
 
         if (displayNegativeSign) {
             displayNegativeSign = 0;
@@ -1044,8 +1044,8 @@ static int df_build_groups(JSContext *ctx, JSDurationFormatData *s,
                 value = __JS_NewFloat64(ctx, values[i]);
             }
         } else {
-            ctx->SetPropertyStr(nfOpts, "signDisplay",
-                              ctx->NewString("never"));
+            ctx->SetPropertyStr(nfOpts, CSTR("signDisplay"),
+                              ctx->NewString(CSTR("never")));
             value = __JS_NewFloat64(ctx, values[i]);
         }
         if (JS_IsException(value))
@@ -1056,40 +1056,40 @@ static int df_build_groups(JSContext *ctx, JSDurationFormatData *s,
             frac_str = df_duration_to_fractional(ctx, values, i, exponent);
             if (!frac_str)
                 goto loop_fail;
-            value = ctx->NewString(frac_str);
+            value = ctx->NewString(CString::FromNul(frac_str, CSTRING_MAX_LEN));
             js_free(ctx, frac_str);
             if (JS_IsException(value))
                 goto loop_fail;
             if (!s->has_fractionalDigits) {
-                ctx->SetPropertyStr(nfOpts, "maximumFractionDigits",
+                ctx->SetPropertyStr(nfOpts, CSTR("maximumFractionDigits"),
                                   ctx->NewInt32(9));
-                ctx->SetPropertyStr(nfOpts, "minimumFractionDigits",
+                ctx->SetPropertyStr(nfOpts, CSTR("minimumFractionDigits"),
                                   ctx->NewInt32(0));
             } else {
-                ctx->SetPropertyStr(nfOpts, "maximumFractionDigits",
+                ctx->SetPropertyStr(nfOpts, CSTR("maximumFractionDigits"),
                                   ctx->NewInt32(s->fractionalDigits_val));
-                ctx->SetPropertyStr(nfOpts, "minimumFractionDigits",
+                ctx->SetPropertyStr(nfOpts, CSTR("minimumFractionDigits"),
                                   ctx->NewInt32(s->fractionalDigits_val));
             }
-            ctx->SetPropertyStr(nfOpts, "roundingMode",
-                              ctx->NewString("trunc"));
+            ctx->SetPropertyStr(nfOpts, CSTR("roundingMode"),
+                              ctx->NewString(CSTR("trunc")));
         }
 
         if (style == DF_STYLE_2DIGIT) {
-            ctx->SetPropertyStr(nfOpts, "minimumIntegerDigits",
+            ctx->SetPropertyStr(nfOpts, CSTR("minimumIntegerDigits"),
                               ctx->NewInt32(2));
         }
 
         if (style != DF_STYLE_NUMERIC && style != DF_STYLE_2DIGIT &&
             style != DF_STYLE_FRACTIONAL) {
-            ctx->SetPropertyStr(nfOpts, "style",
-                              ctx->NewString("unit"));
-            ctx->SetPropertyStr(nfOpts, "unit",
-                              ctx->NewString(unit_names[i]));
-            ctx->SetPropertyStr(nfOpts, "unitDisplay",
-                              ctx->NewString(df_style_names[style]));
+            ctx->SetPropertyStr(nfOpts, CSTR("style"),
+                              ctx->NewString(CSTR("unit")));
+            ctx->SetPropertyStr(nfOpts, CSTR("unit"),
+                              ctx->NewString(CString::FromNul(unit_names[i], CSTRING_MAX_LEN)));
+            ctx->SetPropertyStr(nfOpts, CSTR("unitDisplay"),
+                              ctx->NewString(CString::FromNul(df_style_names[style], CSTRING_MAX_LEN)));
         } else {
-            ctx->SetPropertyStr(nfOpts, "useGrouping",
+            ctx->SetPropertyStr(nfOpts, CSTR("useGrouping"),
                               ctx->NewBool(0));
         }
 
@@ -1113,7 +1113,7 @@ static int df_build_groups(JSContext *ctx, JSDurationFormatData *s,
         {
             int32_t fp_len = 0;
             int j;
-            JSValue lv = ctx->GetPropertyStr(formatted_parts, "length");
+            JSValue lv = ctx->GetPropertyStr(formatted_parts, CSTR("length"));
             if (!JS_IsException(lv)) {
                 ctx->ToInt32(&fp_len, lv);
                 ctx->FreeValue(lv);
@@ -1121,7 +1121,7 @@ static int df_build_groups(JSContext *ctx, JSDurationFormatData *s,
             for (j = 0; j < fp_len; j++) {
                 JSValue part = ctx->GetPropertyUint32(formatted_parts, (uint32_t)j);
                 int32_t cp_len = 0;
-                JSValue lv2 = ctx->GetPropertyStr(cur_parts, "length");
+                JSValue lv2 = ctx->GetPropertyStr(cur_parts, CSTR("length"));
                 if (!JS_IsException(lv2)) {
                     ctx->ToInt32(&cp_len, lv2);
                     ctx->FreeValue(lv2);
@@ -1159,7 +1159,7 @@ static int df_build_groups(JSContext *ctx, JSDurationFormatData *s,
         if (dbuf_error(&cur_str))
             goto fail;
         {
-            JSValue str = ctx->NewString((char *)cur_str.buf);
+            JSValue str = ctx->NewString(CString::FromNul((const char *)cur_str.buf, cur_str.size));
             if (JS_IsException(str))
                 goto fail;
             ctx->DefinePropertyValueUint32(strings, (uint32_t)group_idx,
@@ -1299,7 +1299,7 @@ static JSValue js_durationformat_formatToParts(JSContext *ctx, JSValueConst this
         goto fail;
 
     {
-        JSValue lv = ctx->GetPropertyStr(lf_parts, "length");
+        JSValue lv = ctx->GetPropertyStr(lf_parts, CSTR("length"));
         lf_len = 0;
         if (!JS_IsException(lv)) {
             ctx->ToInt32(&lf_len, lv);
@@ -1314,7 +1314,7 @@ static JSValue js_durationformat_formatToParts(JSContext *ctx, JSValueConst this
             if (JS_IsException(item))
                 goto fail;
             {
-                JSValue type_val = ctx->GetPropertyStr(item, "type");
+                JSValue type_val = ctx->GetPropertyStr(item, CSTR("type"));
                 if (!JS_IsException(type_val)) {
                     const char *type_str = ctx->ToCString(type_val);
                     if (type_str) {
@@ -1324,7 +1324,7 @@ static JSValue js_durationformat_formatToParts(JSContext *ctx, JSValueConst this
                             if (!JS_IsException(group)) {
                                 int32_t g_len = 0;
                                 int j;
-                                JSValue glv = ctx->GetPropertyStr(group, "length");
+                                JSValue glv = ctx->GetPropertyStr(group, CSTR("length"));
                                 if (!JS_IsException(glv)) {
                                     ctx->ToInt32(&g_len, glv);
                                     ctx->FreeValue(glv);
@@ -1332,7 +1332,7 @@ static JSValue js_durationformat_formatToParts(JSContext *ctx, JSValueConst this
                                 for (j = 0; j < g_len; j++) {
                                     JSValue p = ctx->GetPropertyUint32(group, (uint32_t)j);
                                     int32_t rlen = 0;
-                                    JSValue rlv = ctx->GetPropertyStr(result, "length");
+                                    JSValue rlv = ctx->GetPropertyStr(result, CSTR("length"));
                                     if (!JS_IsException(rlv)) {
                                         ctx->ToInt32(&rlen, rlv);
                                         ctx->FreeValue(rlv);
@@ -1343,7 +1343,7 @@ static JSValue js_durationformat_formatToParts(JSContext *ctx, JSValueConst this
                                 ctx->FreeValue(group);
                             }
                         } else {
-                            JSValue rlv = ctx->GetPropertyStr(result, "length");
+                            JSValue rlv = ctx->GetPropertyStr(result, CSTR("length"));
                             int32_t rlen = 0;
                             if (!JS_IsException(rlv)) {
                                 ctx->ToInt32(&rlen, rlv);
@@ -1389,12 +1389,12 @@ static JSValue js_durationformat_resolvedOptions(JSContext *ctx, JSValueConst th
     if (JS_IsException(obj))
         return JS_EXCEPTION;
 
-    ctx->DefinePropertyValueStr(obj, "locale",
-                               ctx->NewString(s->locale), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "numberingSystem",
-                               ctx->NewString(js_intl_numbering_system_to_string(s->numberingSystem)), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "style",
-                               ctx->NewString(df_style_names[s->style]), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("locale"),
+                               ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("numberingSystem"),
+                               ctx->NewString(CString::FromNul(js_intl_numbering_system_to_string(s->numberingSystem), CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("style"),
+                               ctx->NewString(CString::FromNul(df_style_names[s->style], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     {
         int i;
         for (i = 0; i < (int)countof(df_units); i++) {
@@ -1405,16 +1405,16 @@ static JSValue js_durationformat_resolvedOptions(JSContext *ctx, JSValueConst th
                 const char *out_style = df_style_names[style_val];
                 if (style_val == DF_STYLE_FRACTIONAL)
                     out_style = "numeric";
-                ctx->DefinePropertyValueStr(obj, def->unit,
-                                           ctx->NewString(out_style), JS_PROP_C_W_E);
+                ctx->DefinePropertyValueStr(obj, CString::FromNul(def->unit, CSTRING_MAX_LEN),
+                                           ctx->NewString(CString::FromNul(out_style, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
             }
             if (display_val >= 0)
-                ctx->DefinePropertyValueStr(obj, def->displaySlot,
-                                           ctx->NewString(df_display_names[display_val]), JS_PROP_C_W_E);
+                ctx->DefinePropertyValueStr(obj, CString::FromNul(def->displaySlot, CSTRING_MAX_LEN),
+                                           ctx->NewString(CString::FromNul(df_display_names[display_val], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
         }
     }
     if (s->has_fractionalDigits)
-        ctx->DefinePropertyValueStr(obj, "fractionalDigits",
+        ctx->DefinePropertyValueStr(obj, CSTR("fractionalDigits"),
                                    ctx->NewInt32(s->fractionalDigits_val), JS_PROP_C_W_E);
     return obj;
 }

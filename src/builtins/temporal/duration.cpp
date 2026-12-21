@@ -537,7 +537,7 @@ int js_parse_duration_string(JSContext *ctx, const char *str, JSDurationData *ou
 static int read_duration_property(JSContext *ctx, JSValueConst obj, const char *name,
                                    int use_128, int64_t *out_i64, js_int128_t *out_i128)
 {
-    JSValue v = ctx->GetPropertyStr(obj, name);
+    JSValue v = ctx->GetPropertyStr(obj, CString::FromNul(name, CSTRING_MAX_LEN));
     if (JS_IsUndefined(v))
         return 0;
     if (use_128) {
@@ -1031,7 +1031,7 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     /* Read relativeTo from options (spec step 4: GetTemporalRelativeToOption) */
     if (argc >= 3 && !JS_IsUndefined(argv[2])) {
-        relativeTo = ctx->GetPropertyStr(argv[2], "relativeTo");
+        relativeTo = ctx->GetPropertyStr(argv[2], CSTR("relativeTo"));
         if (JS_IsException(relativeTo))
             return JS_EXCEPTION;
         if (!JS_IsUndefined(relativeTo)) {
@@ -1555,7 +1555,7 @@ static JSValue ti_to_temporal_relative_to_string(JSContext *ctx, const char *str
     if (r.has_tz_annotation) {
         /* ZonedDateTime: call ZonedDateTime.from directly for proper
            offset/timezone validation */
-        JSValue str_val = ctx->NewString(str);
+        JSValue str_val = ctx->NewString(CString::FromNul(str, CSTRING_MAX_LEN));
         JSValue result = js_zoneddatetime_from(ctx, JS_UNDEFINED, 1, &str_val);
         ctx->FreeValue(str_val);
         return result;
@@ -1721,7 +1721,7 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
         if (JS_IsException(options))
             return JS_EXCEPTION;
 
-        relativeTo_val = ctx->GetPropertyStr(options, "relativeTo");
+        relativeTo_val = ctx->GetPropertyStr(options, CSTR("relativeTo"));
         if (JS_IsException(relativeTo_val)) {
             ctx->FreeValue(options);
             return JS_EXCEPTION;
@@ -2461,7 +2461,7 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
         return ctx->ThrowOutOfMemory();
     }
     {
-        JSValue ret = ctx->NewString((const char *)dbuf.buf);
+        JSValue ret = ctx->NewString(CString::FromNul((const char *)dbuf.buf, dbuf.size));
         dbuf_free(&dbuf);
         return ret;
     }
@@ -2499,7 +2499,7 @@ static JSValue js_duration_toLocaleString(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     {
-        JSValue format_fn = ctx->GetPropertyStr(df_obj, "format");
+        JSValue format_fn = ctx->GetPropertyStr(df_obj, CSTR("format"));
         if (JS_IsException(format_fn)) {
             ctx->FreeValue(format_fn);
             ctx->FreeValue(df_obj);
@@ -2569,7 +2569,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                 ctx->FreeValue(options);
                 return JS_EXCEPTION;
             }
-            if (ctx->SetPropertyStr(options, "smallestUnit", su_str) < 0) {
+            if (ctx->SetPropertyStr(options, CSTR("smallestUnit"), su_str) < 0) {
                 ctx->FreeValue(options);
                 return JS_EXCEPTION;
             }
@@ -2593,7 +2593,7 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
 
         /* Read and validate relativeTo */
         {
-            JSValue rt = ctx->GetPropertyStr(options, "relativeTo");
+            JSValue rt = ctx->GetPropertyStr(options, CSTR("relativeTo"));
             if (JS_IsException(rt)) {
                 ctx->FreeValue(options);
                 ctx->FreeValue(relativeTo_val);
@@ -3333,7 +3333,7 @@ int js_add_duration(JSContext *ctx, JSValue temporal_obj)
     JS_NewClassID(&js_duration_class_id, ctx->GetRuntime()->GetRuntimePal());
     ctx->GetRuntime()->NewClass(js_duration_class_id, &js_duration_class);
     
-    ctor = ctx->NewCConstructor((int)js_duration_class_id, "Duration",
+    ctor = ctx->NewCConstructor((int)js_duration_class_id, CSTR("Duration"),
                                (JSCFunction *)js_duration_constructor, 0,
                                JS_CFUNC_constructor, 0,
                                JS_UNDEFINED,
@@ -3342,7 +3342,7 @@ int js_add_duration(JSContext *ctx, JSValue temporal_obj)
                                JS_NEW_CTOR_NO_GLOBAL);
     if (JS_IsException(ctor))
         return -1;
-    if (ctx->DefinePropertyValueStr(temporal_obj, "Duration", ctor,
+    if (ctx->DefinePropertyValueStr(temporal_obj, CSTR("Duration"), ctor,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
         return -1;
     return 0;

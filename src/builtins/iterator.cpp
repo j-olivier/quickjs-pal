@@ -647,7 +647,7 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
 
     /* mode */
     if (!JS_IsUndefined(options)) {
-        mode_val = ctx->GetPropertyStr(options, "mode");
+        mode_val = ctx->GetPropertyStr(options, CSTR("mode"));
         if (JS_IsException(mode_val))
             return JS_EXCEPTION;
     }
@@ -676,7 +676,7 @@ static JSValue js_iterator_zip(JSContext *ctx, JSValueConst this_val,
 
     /* padding option */
     if (mode == ZIP_MODE_LONGEST && !JS_IsUndefined(options)) {
-        paddingOption = ctx->GetPropertyStr(options, "padding");
+        paddingOption = ctx->GetPropertyStr(options, CSTR("padding"));
         if (JS_IsException(paddingOption))
             return JS_EXCEPTION;
         if (!JS_IsUndefined(paddingOption) && !JS_IsObject(paddingOption)) {

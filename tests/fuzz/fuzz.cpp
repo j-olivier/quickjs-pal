@@ -81,12 +81,12 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     const uint8_t *subj = pat + plen + (q ? 1 : 0);
     size_t slen = rest - plen - (q ? 1 : 0);
     JSValue global = JS_GetGlobalObject(ctx);
-    JSValue ctor = ctx->GetPropertyStr(global, "RegExp");
+    JSValue ctor = ctx->GetPropertyStr(global, CSTR("RegExp"));
     JSValue args[2] = { ctx->NewStringLen((const char *)pat, plen),
-                        ctx->NewString(flags) };
+                        ctx->NewStringLen(flags, flen) };
     JSValue re = ctx->CallConstructor(ctor, 2, args);
     if (!JS_IsException(re)) {
-        JSValue exec = ctx->GetPropertyStr(re, "exec");
+        JSValue exec = ctx->GetPropertyStr(re, CSTR("exec"));
         JSValue arg = ctx->NewStringLen((const char *)subj, slen);
         v = ctx->Call(exec, re, 1, &arg);
         ctx->FreeValue(v);

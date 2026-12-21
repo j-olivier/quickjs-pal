@@ -201,12 +201,12 @@ static JSValue ti_canonicalize_timezone_string(JSContext *ctx, JSValue val)
             if (inner_len == 3 && (bracket[1] == 'U' || bracket[1] == 'u') &&
                 (bracket[2] == 'T' || bracket[2] == 't') &&
                 (bracket[3] == 'C' || bracket[3] == 'c')) {
-                result = ctx->NewString("UTC");
+                result = ctx->NewString(CSTR("UTC"));
             } else if (inner_len == 6 && (bracket[1] == '+' || bracket[1] == '-')) {
                 char buf[8];
                 memcpy(buf, bracket + 1, 6);
                 buf[6] = '\0';
-                result = ctx->NewString(buf);
+                result = ctx->NewString(CString::FromArray(buf));
             } else if (inner_len > 0) {
                 /* IANA name */
                 result = ctx->NewStringLen(bracket + 1, (size_t)inner_len);
@@ -215,9 +215,9 @@ static JSValue ti_canonicalize_timezone_string(JSContext *ctx, JSValue val)
     } else if (len == 3 && (str[0] == 'U' || str[0] == 'u') &&
                (str[1] == 'T' || str[1] == 't') &&
                (str[2] == 'C' || str[2] == 'c')) {
-        result = ctx->NewString("UTC");
+        result = ctx->NewString(CSTR("UTC"));
     } else if (len == 6 && (str[0] == '+' || str[0] == '-')) {
-        result = ctx->NewString(str);
+        result = ctx->NewString(CString::FromNul(str, CSTRING_MAX_LEN));
     } else if (len == 5 && (str[0] == '+' || str[0] == '-')) {
         /* ±HHMM format - convert to ±HH:MM */
         char buf[7];
@@ -228,9 +228,9 @@ static JSValue ti_canonicalize_timezone_string(JSContext *ctx, JSValue val)
         buf[4] = str[3];
         buf[5] = str[4];
         buf[6] = '\0';
-        result = ctx->NewString(buf);
+        result = ctx->NewString(CString::FromArray(buf));
     } else if (len > 1 && str[len - 1] == 'Z') {
-        result = ctx->NewString("UTC");
+        result = ctx->NewString(CSTR("UTC"));
     } else {
         /* Plain IANA name */
         int valid_iana = 1;
@@ -244,7 +244,7 @@ static JSValue ti_canonicalize_timezone_string(JSContext *ctx, JSValue val)
             }
         }
         if (valid_iana && len > 0) {
-            result = ctx->NewString(str);
+            result = ctx->NewString(CString::FromNul(str, CSTRING_MAX_LEN));
         } else {
             /* Find offset at end: ±HH:MM */
             int j;
@@ -259,7 +259,7 @@ static JSValue ti_canonicalize_timezone_string(JSContext *ctx, JSValue val)
                         char buf[7];
                         memcpy(buf, str + j, 6);
                         buf[6] = '\0';
-                        result = ctx->NewString(buf);
+                        result = ctx->NewString(CString::FromArray(buf));
                         break;
                     }
                 }
@@ -283,7 +283,7 @@ static JSValue ti_canonicalize_timezone_string(JSContext *ctx, JSValue val)
                             buf[4] = str[k + 3];
                             buf[5] = str[k + 4];
                             buf[6] = '\0';
-                            result = ctx->NewString(buf);
+                            result = ctx->NewString(CString::FromArray(buf));
                             break;
                         }
                     }
@@ -1140,7 +1140,7 @@ static int ti_read_instant_duration_ns(JSContext *ctx, JSValueConst item, js_int
     }
 
     /* days */
-    val = ctx->GetPropertyStr(item, "days");
+    val = ctx->GetPropertyStr(item, CSTR("days"));
     if (!JS_IsUndefined(val)) {
         js_int128_t v;
         if (js_value_to_int128(ctx, val, &v) < 0) {
@@ -1155,7 +1155,7 @@ static int ti_read_instant_duration_ns(JSContext *ctx, JSValueConst item, js_int
         ctx->FreeValue(val);
     }
     /* hours */
-    val = ctx->GetPropertyStr(item, "hours");
+    val = ctx->GetPropertyStr(item, CSTR("hours"));
     if (!JS_IsUndefined(val)) {
         js_int128_t v;
         if (js_value_to_int128(ctx, val, &v) < 0) {
@@ -1169,7 +1169,7 @@ static int ti_read_instant_duration_ns(JSContext *ctx, JSValueConst item, js_int
         ctx->FreeValue(val);
     }
     /* microseconds */
-    val = ctx->GetPropertyStr(item, "microseconds");
+    val = ctx->GetPropertyStr(item, CSTR("microseconds"));
     if (!JS_IsUndefined(val)) {
         js_int128_t v;
         if (js_value_to_int128(ctx, val, &v) < 0) {
@@ -1183,7 +1183,7 @@ static int ti_read_instant_duration_ns(JSContext *ctx, JSValueConst item, js_int
         ctx->FreeValue(val);
     }
     /* milliseconds */
-    val = ctx->GetPropertyStr(item, "milliseconds");
+    val = ctx->GetPropertyStr(item, CSTR("milliseconds"));
     if (!JS_IsUndefined(val)) {
         js_int128_t v;
         if (js_value_to_int128(ctx, val, &v) < 0) {
@@ -1197,7 +1197,7 @@ static int ti_read_instant_duration_ns(JSContext *ctx, JSValueConst item, js_int
         ctx->FreeValue(val);
     }
     /* minutes */
-    val = ctx->GetPropertyStr(item, "minutes");
+    val = ctx->GetPropertyStr(item, CSTR("minutes"));
     if (!JS_IsUndefined(val)) {
         js_int128_t v;
         if (js_value_to_int128(ctx, val, &v) < 0) {
@@ -1211,7 +1211,7 @@ static int ti_read_instant_duration_ns(JSContext *ctx, JSValueConst item, js_int
         ctx->FreeValue(val);
     }
     /* months */
-    val = ctx->GetPropertyStr(item, "months");
+    val = ctx->GetPropertyStr(item, CSTR("months"));
     if (!JS_IsUndefined(val)) {
         js_int128_t v;
         if (js_value_to_int128(ctx, val, &v) < 0) {
@@ -1226,7 +1226,7 @@ static int ti_read_instant_duration_ns(JSContext *ctx, JSValueConst item, js_int
         ctx->FreeValue(val);
     }
     /* nanoseconds */
-    val = ctx->GetPropertyStr(item, "nanoseconds");
+    val = ctx->GetPropertyStr(item, CSTR("nanoseconds"));
     if (!JS_IsUndefined(val)) {
         js_int128_t v;
         if (js_value_to_int128(ctx, val, &v) < 0) {
@@ -1240,7 +1240,7 @@ static int ti_read_instant_duration_ns(JSContext *ctx, JSValueConst item, js_int
         ctx->FreeValue(val);
     }
     /* seconds */
-    val = ctx->GetPropertyStr(item, "seconds");
+    val = ctx->GetPropertyStr(item, CSTR("seconds"));
     if (!JS_IsUndefined(val)) {
         js_int128_t v;
         if (js_value_to_int128(ctx, val, &v) < 0) {
@@ -1254,7 +1254,7 @@ static int ti_read_instant_duration_ns(JSContext *ctx, JSValueConst item, js_int
         ctx->FreeValue(val);
     }
     /* weeks */
-    val = ctx->GetPropertyStr(item, "weeks");
+    val = ctx->GetPropertyStr(item, CSTR("weeks"));
     if (!JS_IsUndefined(val)) {
         js_int128_t v;
         if (js_value_to_int128(ctx, val, &v) < 0) {
@@ -1269,7 +1269,7 @@ static int ti_read_instant_duration_ns(JSContext *ctx, JSValueConst item, js_int
         ctx->FreeValue(val);
     }
     /* years */
-    val = ctx->GetPropertyStr(item, "years");
+    val = ctx->GetPropertyStr(item, CSTR("years"));
     if (!JS_IsUndefined(val)) {
         js_int128_t v;
         if (js_value_to_int128(ctx, val, &v) < 0) {
@@ -1631,7 +1631,7 @@ static JSValue js_instant_toString(JSContext *ctx, JSValueConst this_val,
         }
         
         /* timeZone */
-        v_tz = ctx->GetPropertyStr(options, "timeZone");
+        v_tz = ctx->GetPropertyStr(options, CSTR("timeZone"));
         if (JS_IsException(v_tz)) {
             ctx->FreeValue(options);
             return JS_EXCEPTION;
@@ -1810,7 +1810,7 @@ static JSValue js_instant_toString(JSContext *ctx, JSValueConst this_val,
         }
     }
     
-    return ctx->NewString(buf);
+    return ctx->NewString(CString::FromArray(buf));
 }
 
 static const JSCFunctionListEntry js_instant_proto_funcs[] = {
@@ -1844,7 +1844,7 @@ int js_add_instant(JSContext *ctx, JSValue temporal_obj)
     JS_NewClassID(&js_instant_class_id, ctx->GetRuntime()->GetRuntimePal());
     ctx->GetRuntime()->NewClass(js_instant_class_id, &js_instant_class);
     
-    ctor = ctx->NewCConstructor((int)js_instant_class_id, "Instant",
+    ctor = ctx->NewCConstructor((int)js_instant_class_id, CSTR("Instant"),
                                (JSCFunction *)js_instant_constructor, 1,
                                JS_CFUNC_constructor, 0,
                                JS_UNDEFINED,
@@ -1853,7 +1853,7 @@ int js_add_instant(JSContext *ctx, JSValue temporal_obj)
                                JS_NEW_CTOR_NO_GLOBAL);
     if (JS_IsException(ctor))
         return -1;
-    if (ctx->DefinePropertyValueStr(temporal_obj, "Instant", ctor,
+    if (ctx->DefinePropertyValueStr(temporal_obj, CSTR("Instant"), ctor,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
         return -1;
     return 0;

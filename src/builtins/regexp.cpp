@@ -338,7 +338,7 @@ static JSValue js_regexp_get_source(JSContext *ctx, JSValueConst this_val)
 
     if (p->len == 0) {
     empty_regex:
-        return js_new_string8(ctx, "(?:)");
+        return js_new_string8(ctx, CSTR("(?:)"));
     }
     string_buffer_init2(ctx, b, p->len, p->is_wide_char);
 
@@ -524,11 +524,9 @@ static JSValue js_regexp_escape(JSContext *ctx, JSValueConst this_val,
             string_buffer_putc8(b, c);
         } else if (c < 256) {
         hex2:
-            snprintf(s, sizeof(s), "\\x%02x", c);
-            string_buffer_puts8(b, s);
+            string_buffer_puts8(b, CString(s, snprintf(s, sizeof(s), "\\x%02x", c)));
         } else if (is_surrogate(c) || lre_is_space(c)) {
-            snprintf(s, sizeof(s), "\\u%04x", c);
-            string_buffer_puts8(b, s);
+            string_buffer_puts8(b, CString(s, snprintf(s, sizeof(s), "\\u%04x", c)));
         } else {
             string_buffer_putc(b, c);
         }
@@ -693,7 +691,7 @@ static JSValue js_regexp_exec(JSContext *ctx, JSValueConst this_val,
                 if (*group_name_ptr) {
                     /* XXX: slow, should create a shape when the regexp is
                        compiled */
-                    group_name = ctx->NewAtom(group_name_ptr);
+                    group_name = ctx->NewAtom(CString::FromNul(group_name_ptr, CSTRING_MAX_LEN));
                     if (group_name == JS_ATOM_NULL)
                         goto fail;
                 }
@@ -1574,7 +1572,7 @@ static JSValue js_regexp_Symbol_split(JSContext *ctx, JSValueConst this_val,
     unicodeMatching = (string_indexof_char(strp, 'u', 0) >= 0 ||
                        string_indexof_char(strp, 'v', 0) >= 0);
     if (string_indexof_char(strp, 'y', 0) < 0) {
-        flags = JS_ConcatString3(ctx, "", flags, "y");
+        flags = JS_ConcatString3(ctx, CSTR(""), flags, CSTR("y"));
         if (JS_IsException(flags))
             goto exception;
     }
@@ -1713,7 +1711,7 @@ int JSContext::AddIntrinsicRegExp()
 
     ctx->AddIntrinsicRegExpCompiler();
 
-    obj = ctx->NewCConstructor(JS_CLASS_REGEXP, "RegExp",
+    obj = ctx->NewCConstructor(JS_CLASS_REGEXP, CSTR("RegExp"),
                                     js_regexp_constructor, 2, JS_CFUNC_constructor_or_func, 0,
                                     JS_UNDEFINED,
                                     js_regexp_funcs, countof(js_regexp_funcs),

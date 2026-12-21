@@ -212,15 +212,15 @@ static JSValue create_segment_data(JSContext *ctx, JSValueConst str_val,
         ctx->FreeValue(obj);
         return JS_EXCEPTION;
     }
-    ctx->DefinePropertyValueStr(obj, "segment", seg_str, JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "index",
+    ctx->DefinePropertyValueStr(obj, CSTR("segment"), seg_str, JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("index"),
                                ctx->NewInt32(index), JS_PROP_C_W_E);
     {
         JSValue input_str = ctx->DupValue(str_val);
-        ctx->DefinePropertyValueStr(obj, "input", input_str, JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("input"), input_str, JS_PROP_C_W_E);
     }
     if (include_is_word_like) {
-        ctx->DefinePropertyValueStr(obj, "isWordLike",
+        ctx->DefinePropertyValueStr(obj, CSTR("isWordLike"),
                                    ctx->NewBool(is_word_like), JS_PROP_C_W_E);
     }
     return obj;
@@ -592,10 +592,10 @@ static JSValue js_segmenter_resolvedOptions(JSContext *ctx, JSValueConst this_va
     if (JS_IsException(obj))
         return JS_EXCEPTION;
 
-    ctx->DefinePropertyValueStr(obj, "locale",
-                               ctx->NewString(s->locale), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "granularity",
-                               ctx->NewString(granularity_names[s->granularity]), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("locale"),
+                               ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("granularity"),
+                               ctx->NewString(CString::FromNul(granularity_names[s->granularity], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
 
     return obj;
 }

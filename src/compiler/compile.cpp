@@ -1261,7 +1261,7 @@ JSValue __JS_EvalInternal(JSContext *ctx, JSValueConst this_obj,
         if (flags & JS_EVAL_FLAG_STRICT)
             js_mode |= JS_MODE_STRICT;
         if (eval_type == JS_EVAL_TYPE_MODULE) {
-            JSAtom module_name = ctx->NewAtom(filename);
+            JSAtom module_name = ctx->NewAtom(CString::FromNul(filename, CSTRING_MAX_LEN));
             if (module_name == JS_ATOM_NULL)
                 return JS_EXCEPTION;
             m = js_new_module_def(ctx, module_name);

@@ -167,7 +167,7 @@ static int string_list_from_iterable(JSContext *ctx, StringList *list, JSValueCo
     iter = ctx->GetIterator(iterable, FALSE);
     if (JS_IsException(iter))
         goto exception;
-    next_method = ctx->GetPropertyStr(iter, "next");
+    next_method = ctx->GetPropertyStr(iter, CSTR("next"));
     if (JS_IsException(next_method))
         goto exception;
 
@@ -386,8 +386,8 @@ static JSValue js_listformat_format_to_parts(JSContext *ctx, JSListFormatData *s
     if (list->count == 1) {
         JSValue part = ctx->NewObject();
         if (JS_IsException(part)) goto fail;
-        ctx->SetPropertyStr(part, "type", ctx->NewString("element"));
-        ctx->SetPropertyStr(part, "value", ctx->NewString(list->items[0]));
+        ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("element")));
+        ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromNul(list->items[0], CSTRING_MAX_LEN)));
         ctx->DefinePropertyValueUint32(arr, idx++, part, JS_PROP_C_W_E);
         return arr;
     }
@@ -395,20 +395,20 @@ static JSValue js_listformat_format_to_parts(JSContext *ctx, JSListFormatData *s
         JSValue part;
         part = ctx->NewObject();
         if (JS_IsException(part)) goto fail;
-        ctx->SetPropertyStr(part, "type", ctx->NewString("element"));
-        ctx->SetPropertyStr(part, "value", ctx->NewString(list->items[0]));
+        ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("element")));
+        ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromNul(list->items[0], CSTRING_MAX_LEN)));
         ctx->DefinePropertyValueUint32(arr, idx++, part, JS_PROP_C_W_E);
 
         part = ctx->NewObject();
         if (JS_IsException(part)) goto fail;
-        ctx->SetPropertyStr(part, "type", ctx->NewString("literal"));
-        ctx->SetPropertyStr(part, "value", ctx->NewString(pair_sep));
+        ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("literal")));
+        ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromNul(pair_sep, CSTRING_MAX_LEN)));
         ctx->DefinePropertyValueUint32(arr, idx++, part, JS_PROP_C_W_E);
 
         part = ctx->NewObject();
         if (JS_IsException(part)) goto fail;
-        ctx->SetPropertyStr(part, "type", ctx->NewString("element"));
-        ctx->SetPropertyStr(part, "value", ctx->NewString(list->items[1]));
+        ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("element")));
+        ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromNul(list->items[1], CSTRING_MAX_LEN)));
         ctx->DefinePropertyValueUint32(arr, idx++, part, JS_PROP_C_W_E);
         return arr;
     }
@@ -417,16 +417,16 @@ static JSValue js_listformat_format_to_parts(JSContext *ctx, JSListFormatData *s
         JSValue part;
         part = ctx->NewObject();
         if (JS_IsException(part)) goto fail;
-        ctx->SetPropertyStr(part, "type", ctx->NewString("element"));
-        ctx->SetPropertyStr(part, "value", ctx->NewString(list->items[i]));
+        ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("element")));
+        ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromNul(list->items[i], CSTRING_MAX_LEN)));
         ctx->DefinePropertyValueUint32(arr, idx++, part, JS_PROP_C_W_E);
 
         if (i < list->count - 1) {
             const char *sep = (i == list->count - 2) ? end_sep : middle_sep;
             part = ctx->NewObject();
             if (JS_IsException(part)) goto fail;
-            ctx->SetPropertyStr(part, "type", ctx->NewString("literal"));
-            ctx->SetPropertyStr(part, "value", ctx->NewString(sep));
+            ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("literal")));
+            ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromNul(sep, CSTRING_MAX_LEN)));
             ctx->DefinePropertyValueUint32(arr, idx++, part, JS_PROP_C_W_E);
         }
     }
@@ -459,7 +459,7 @@ static JSValue js_listformat_format(JSContext *ctx, JSValueConst this_val,
         ret = JS_EXCEPTION;
         goto fail;
     }
-    ret = ctx->NewString((char *)db.buf);
+    ret = ctx->NewString(CString::FromNul((const char *)db.buf, db.size));
     dbuf_free(&db);
 
  fail:
@@ -498,12 +498,12 @@ static JSValue js_listformat_resolvedOptions(JSContext *ctx, JSValueConst this_v
     if (JS_IsException(obj))
         return JS_EXCEPTION;
 
-    ctx->DefinePropertyValueStr(obj, "locale",
-                               ctx->NewString(s->locale), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "type",
-                               ctx->NewString(s->type), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "style",
-                               ctx->NewString(s->style), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("locale"),
+                               ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("type"),
+                               ctx->NewString(CString::FromNul(s->type, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("style"),
+                               ctx->NewString(CString::FromNul(s->style, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
 
     return obj;
 }

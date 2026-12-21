@@ -109,7 +109,7 @@ static JSValue js_relativetimeformat_constructor(JSContext *ctx,
             goto fail;
         /* localeMatcher (read for spec order) */
         {
-            JSValue v = ctx->GetPropertyStr(options, "localeMatcher");
+            JSValue v = ctx->GetPropertyStr(options, CSTR("localeMatcher"));
             if (JS_IsException(v)) {
                 ctx->FreeValue(options);
                 goto fail;
@@ -134,7 +134,7 @@ static JSValue js_relativetimeformat_constructor(JSContext *ctx,
         }
         /* numberingSystem (read for spec order) */
         {
-            JSValue v = ctx->GetPropertyStr(options, "numberingSystem");
+            JSValue v = ctx->GetPropertyStr(options, CSTR("numberingSystem"));
             if (JS_IsException(v)) {
                 ctx->FreeValue(options);
                 goto fail;
@@ -165,7 +165,7 @@ static JSValue js_relativetimeformat_constructor(JSContext *ctx,
             }
         }
         {
-            JSValue v = ctx->GetPropertyStr(options, "style");
+            JSValue v = ctx->GetPropertyStr(options, CSTR("style"));
             if (JS_IsException(v)) {
                 ctx->FreeValue(options);
                 goto fail;
@@ -195,7 +195,7 @@ static JSValue js_relativetimeformat_constructor(JSContext *ctx,
             }
         }
         {
-            JSValue v = ctx->GetPropertyStr(options, "numeric");
+            JSValue v = ctx->GetPropertyStr(options, CSTR("numeric"));
             if (JS_IsException(v)) {
                 ctx->FreeValue(options);
                 goto fail;
@@ -702,7 +702,7 @@ static JSValue rtf_format_number_value(JSContext *ctx, JSRelativeTimeFormatData 
     JSValue argv[2];
     JSValue ret;
 
-    argv[0] = ctx->NewString(s->locale);
+    argv[0] = ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN));
     if (JS_IsException(argv[0]))
         return argv[0];
 
@@ -712,10 +712,10 @@ static JSValue rtf_format_number_value(JSContext *ctx, JSRelativeTimeFormatData 
         return argv[1];
     }
 
-    ctx->SetPropertyStr(argv[1], "numberingSystem", ctx->NewString(js_intl_numbering_system_to_string(s->numberingSystem)));
+    ctx->SetPropertyStr(argv[1], CSTR("numberingSystem"), ctx->NewString(CString::FromNul(js_intl_numbering_system_to_string(s->numberingSystem), CSTRING_MAX_LEN)));
     /* Some locales use min2 grouping by default (e.g. Polish) */
     if (strstart(s->locale, "pl", NULL)) {
-        ctx->SetPropertyStr(argv[1], "useGrouping", ctx->NewString("min2"));
+        ctx->SetPropertyStr(argv[1], CSTR("useGrouping"), ctx->NewString(CSTR("min2")));
     }
 
     ret = js_numberformat_format_number(ctx, value, 2, argv);
@@ -736,17 +736,17 @@ static int rtf_add_number_parts(JSContext *ctx, JSValue arr, int *pidx, const ch
         if (group_len > 0 && !memcmp(p, group_sep, (size_t)group_len)) {
             JSValue part = ctx->NewObject();
             if (JS_IsException(part)) return -1;
-            ctx->SetPropertyStr(part, "type", ctx->NewString("group"));
-            ctx->SetPropertyStr(part, "value", ctx->NewStringLen(p, (size_t)group_len));
-            ctx->SetPropertyStr(part, "unit", ctx->NewString(unit_name));
+            ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("group")));
+            ctx->SetPropertyStr(part, CSTR("value"), ctx->NewStringLen(p, (size_t)group_len));
+            ctx->SetPropertyStr(part, CSTR("unit"), ctx->NewString(CString::FromNul(unit_name, CSTRING_MAX_LEN)));
             ctx->DefinePropertyValueUint32(arr, (uint32_t)(*pidx)++, part, JS_PROP_C_W_E);
             p += group_len;
         } else if (decimal_len > 0 && !memcmp(p, decimal_sep, (size_t)decimal_len)) {
             JSValue part = ctx->NewObject();
             if (JS_IsException(part)) return -1;
-            ctx->SetPropertyStr(part, "type", ctx->NewString("decimal"));
-            ctx->SetPropertyStr(part, "value", ctx->NewStringLen(p, (size_t)decimal_len));
-            ctx->SetPropertyStr(part, "unit", ctx->NewString(unit_name));
+            ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("decimal")));
+            ctx->SetPropertyStr(part, CSTR("value"), ctx->NewStringLen(p, (size_t)decimal_len));
+            ctx->SetPropertyStr(part, CSTR("unit"), ctx->NewString(CString::FromNul(unit_name, CSTRING_MAX_LEN)));
             ctx->DefinePropertyValueUint32(arr, (uint32_t)(*pidx)++, part, JS_PROP_C_W_E);
             p += decimal_len;
             in_fraction = 1;
@@ -756,9 +756,9 @@ static int rtf_add_number_parts(JSContext *ctx, JSValue arr, int *pidx, const ch
             {
                 JSValue part = ctx->NewObject();
                 if (JS_IsException(part)) return -1;
-                ctx->SetPropertyStr(part, "type", ctx->NewString(in_fraction ? "fraction" : "integer"));
-                ctx->SetPropertyStr(part, "value", ctx->NewStringLen(start, (size_t)(p - start)));
-                ctx->SetPropertyStr(part, "unit", ctx->NewString(unit_name));
+                ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(in_fraction ? CSTR("fraction") : CSTR("integer")));
+                ctx->SetPropertyStr(part, CSTR("value"), ctx->NewStringLen(start, (size_t)(p - start)));
+                ctx->SetPropertyStr(part, CSTR("unit"), ctx->NewString(CString::FromNul(unit_name, CSTRING_MAX_LEN)));
                 ctx->DefinePropertyValueUint32(arr, (uint32_t)(*pidx)++, part, JS_PROP_C_W_E);
             }
         } else {
@@ -802,7 +802,7 @@ static JSValue js_relativetimeformat_format(JSContext *ctx, JSValueConst this_va
     if (!strcmp(s->numeric, "auto") && (ivalue == -1 || ivalue == 0 || ivalue == 1)) {
         auto_exc = rtf_auto_exception(s->locale, unit_idx, ivalue);
         if (auto_exc)
-            return ctx->NewString(auto_exc);
+            return ctx->NewString(CString::FromNul(auto_exc, CSTRING_MAX_LEN));
     }
 
     /* Determine plural */
@@ -862,7 +862,7 @@ static JSValue js_relativetimeformat_format(JSContext *ctx, JSValueConst this_va
     ctx->FreeValue(num_val);
 
     {
-        JSValue ret = ctx->NewString((char *)db.buf);
+        JSValue ret = ctx->NewString(CString::FromNul((const char *)db.buf, db.size));
         dbuf_free(&db);
         return ret;
     }
@@ -914,8 +914,8 @@ static JSValue js_relativetimeformat_formatToParts(JSContext *ctx, JSValueConst 
                 ctx->FreeValue(arr);
                 return part;
             }
-            ctx->SetPropertyStr(part, "type", ctx->NewString("literal"));
-            ctx->SetPropertyStr(part, "value", ctx->NewString(auto_exc));
+            ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("literal")));
+            ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromNul(auto_exc, CSTRING_MAX_LEN)));
             ctx->DefinePropertyValueUint32(arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
             return arr;
         }
@@ -960,8 +960,8 @@ static JSValue js_relativetimeformat_formatToParts(JSContext *ctx, JSValueConst 
         if (fut_pre[0]) {
             JSValue part = ctx->NewObject();
             if (!JS_IsException(part)) {
-                ctx->SetPropertyStr(part, "type", ctx->NewString("literal"));
-                ctx->SetPropertyStr(part, "value", ctx->NewString(fut_pre));
+                ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("literal")));
+                ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromNul(fut_pre, CSTRING_MAX_LEN)));
                 ctx->DefinePropertyValueUint32(arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
             }
         }
@@ -978,8 +978,8 @@ static JSValue js_relativetimeformat_formatToParts(JSContext *ctx, JSValueConst 
             {
                 JSValue part = ctx->NewObject();
                 if (!JS_IsException(part)) {
-                    ctx->SetPropertyStr(part, "type", ctx->NewString("literal"));
-                    ctx->SetPropertyStr(part, "value", ctx->NewString(lit_buf));
+                    ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("literal")));
+                    ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromArray(lit_buf)));
                     ctx->DefinePropertyValueUint32(arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
                 }
             }
@@ -988,8 +988,8 @@ static JSValue js_relativetimeformat_formatToParts(JSContext *ctx, JSValueConst 
         if (past_pre[0]) {
             JSValue part = ctx->NewObject();
             if (!JS_IsException(part)) {
-                ctx->SetPropertyStr(part, "type", ctx->NewString("literal"));
-                ctx->SetPropertyStr(part, "value", ctx->NewString(past_pre));
+                ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("literal")));
+                ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromNul(past_pre, CSTRING_MAX_LEN)));
                 ctx->DefinePropertyValueUint32(arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
             }
         }
@@ -1006,8 +1006,8 @@ static JSValue js_relativetimeformat_formatToParts(JSContext *ctx, JSValueConst 
             {
                 JSValue part = ctx->NewObject();
                 if (!JS_IsException(part)) {
-                    ctx->SetPropertyStr(part, "type", ctx->NewString("literal"));
-                    ctx->SetPropertyStr(part, "value", ctx->NewString(lit_buf));
+                    ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("literal")));
+                    ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromArray(lit_buf)));
                     ctx->DefinePropertyValueUint32(arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
                 }
             }
@@ -1031,14 +1031,14 @@ static JSValue js_relativetimeformat_resolvedOptions(JSContext *ctx, JSValueCons
     if (JS_IsException(obj))
         return JS_EXCEPTION;
 
-    ctx->DefinePropertyValueStr(obj, "locale",
-                               ctx->NewString(s->locale), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "style",
-                               ctx->NewString(s->style), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "numeric",
-                               ctx->NewString(s->numeric), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "numberingSystem",
-                               ctx->NewString(js_intl_numbering_system_to_string(s->numberingSystem)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("locale"),
+                               ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("style"),
+                               ctx->NewString(CString::FromNul(s->style, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("numeric"),
+                               ctx->NewString(CString::FromNul(s->numeric, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("numberingSystem"),
+                               ctx->NewString(CString::FromNul(js_intl_numbering_system_to_string(s->numberingSystem), CSTRING_MAX_LEN)), JS_PROP_C_W_E);
 
     return obj;
 }

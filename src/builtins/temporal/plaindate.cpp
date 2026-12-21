@@ -188,7 +188,7 @@ static JSValue js_plaindate_get_calendarId(JSContext *ctx, JSValueConst this_val
     JSPlainDateData *s = (JSPlainDateData*)ctx->GetOpaque2(this_val, js_plaindate_class_id);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewString(ti_calendar_enum_to_string(s->calendar));
+    return ctx->NewString(CString::FromNul(ti_calendar_enum_to_string(s->calendar), CSTRING_MAX_LEN));
 }
 
 static JSValue js_plaindate_get_era(JSContext *ctx, JSValueConst this_val)
@@ -202,7 +202,7 @@ static JSValue js_plaindate_get_era(JSContext *ctx, JSValueConst this_val)
     pd_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
     ti_calendar_era_and_era_year(s->calendar, s->year, s->month, s->day, cal_y, &era, &era_year);
     if (era != TI_ERA_UNKNOWN)
-        return ctx->NewString(ti_era_to_string(era));
+        return ctx->NewString(CString::FromNul(ti_era_to_string(era), CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
@@ -448,7 +448,7 @@ static JSValue js_plaindate_toString(JSContext *ctx, JSValueConst this_val,
             snprintf(buf, sizeof(buf), "%04d-%02d-%02d", fy, fm, fd);
     }
     ti_append_calendar_annotation(buf, sizeof(buf), s->calendar, calendarName);
-    return ctx->NewString(buf);
+    return ctx->NewString(CString::FromArray(buf));
 }
 
 static JSValue js_plaindate_toJSON(JSContext *ctx, JSValueConst this_val,
@@ -918,7 +918,7 @@ static JSValue js_plaindate_toZonedDateTime(JSContext *ctx, JSValueConst this_va
         timeZone = tz_buf;
         ctx->FreeCString(str);
     } else if (JS_IsObject(argv[0])) {
-        JSValue v = ctx->GetPropertyStr(argv[0], "timeZone");
+        JSValue v = ctx->GetPropertyStr(argv[0], CSTR("timeZone"));
         if (JS_IsException(v))
             return JS_EXCEPTION;
         if (JS_IsUndefined(v)) {
@@ -958,7 +958,7 @@ static JSValue js_plaindate_toZonedDateTime(JSContext *ctx, JSValueConst this_va
             return ctx->ThrowTypeError("unsupported time zone argument");
         }
         ctx->FreeValue(v);
-        v = ctx->GetPropertyStr(argv[0], "plainTime");
+        v = ctx->GetPropertyStr(argv[0], CSTR("plainTime"));
         if (JS_IsException(v))
             return JS_EXCEPTION;
         if (!JS_IsUndefined(v)) {
@@ -1318,7 +1318,7 @@ int js_add_plaindate(JSContext *ctx, JSValue temporal_obj)
     JS_NewClassID(&js_plaindate_class_id, ctx->GetRuntime()->GetRuntimePal());
     ctx->GetRuntime()->NewClass(js_plaindate_class_id, &js_plaindate_class);
     
-    ctor = ctx->NewCConstructor((int)js_plaindate_class_id, "PlainDate",
+    ctor = ctx->NewCConstructor((int)js_plaindate_class_id, CSTR("PlainDate"),
                                (JSCFunction *)js_plaindate_constructor, 3,
                                JS_CFUNC_constructor, 0,
                                JS_UNDEFINED,
@@ -1327,7 +1327,7 @@ int js_add_plaindate(JSContext *ctx, JSValue temporal_obj)
                                JS_NEW_CTOR_NO_GLOBAL);
     if (JS_IsException(ctor))
         return -1;
-    if (ctx->DefinePropertyValueStr(temporal_obj, "PlainDate", ctor,
+    if (ctx->DefinePropertyValueStr(temporal_obj, CSTR("PlainDate"), ctor,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
         return -1;
     return 0;

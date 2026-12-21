@@ -133,7 +133,7 @@ static JSValue js_pluralrules_get_categories(JSContext *ctx, const char *locale,
     idx = 0;
     for (i = 0; i < PLURAL_COUNT; i++) {
         if (bitmap & (1 << i)) {
-            JSValue val = ctx->NewString(plural_category_names[i]);
+            JSValue val = ctx->NewString(CString::FromNul(plural_category_names[i], CSTRING_MAX_LEN));
             if (JS_IsException(val)) {
                 ctx->FreeValue(arr);
                 return JS_EXCEPTION;
@@ -343,23 +343,23 @@ static JSValue js_pluralrules_select(JSContext *ctx, JSValueConst this_val,
     if (ret < 0)
         return JS_EXCEPTION;
     if (isnan(n) || isinf(n))
-        return ctx->NewString("other");
+        return ctx->NewString(CSTR("other"));
 
     abs_n = fabs(n);
 
     if (!strcmp(s->locale, "ko") || !strcmp(s->locale, "ja") ||
         strstart(s->locale, "zh", NULL)) {
-        return ctx->NewString(plural_category_names[PLURAL_OTHER]);
+        return ctx->NewString(CString::FromNul(plural_category_names[PLURAL_OTHER], CSTRING_MAX_LEN));
     }
 
     if (strstart(s->locale, "fr", NULL)) {
         if (abs_n < 2.0)
-            return ctx->NewString(plural_category_names[PLURAL_ONE]);
+            return ctx->NewString(CString::FromNul(plural_category_names[PLURAL_ONE], CSTRING_MAX_LEN));
         if (s->notation == PR_NOTATION_COMPACT && abs_n >= 1000000.0)
-            return ctx->NewString(plural_category_names[PLURAL_MANY]);
+            return ctx->NewString(CString::FromNul(plural_category_names[PLURAL_MANY], CSTRING_MAX_LEN));
         if (is_power_of_10(abs_n))
-            return ctx->NewString(plural_category_names[PLURAL_MANY]);
-        return ctx->NewString(plural_category_names[PLURAL_OTHER]);
+            return ctx->NewString(CString::FromNul(plural_category_names[PLURAL_MANY], CSTRING_MAX_LEN));
+        return ctx->NewString(CString::FromNul(plural_category_names[PLURAL_OTHER], CSTRING_MAX_LEN));
     }
 
     if (strstart(s->locale, "ru", NULL)) {
@@ -367,16 +367,16 @@ static JSValue js_pluralrules_select(JSContext *ctx, JSValueConst this_val,
         int mod10 = iv % 10;
         int mod100 = iv % 100;
         if (mod10 == 1 && mod100 != 11)
-            return ctx->NewString(plural_category_names[PLURAL_ONE]);
+            return ctx->NewString(CString::FromNul(plural_category_names[PLURAL_ONE], CSTRING_MAX_LEN));
         if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20))
-            return ctx->NewString(plural_category_names[PLURAL_FEW]);
-        return ctx->NewString(plural_category_names[PLURAL_MANY]);
+            return ctx->NewString(CString::FromNul(plural_category_names[PLURAL_FEW], CSTRING_MAX_LEN));
+        return ctx->NewString(CString::FromNul(plural_category_names[PLURAL_MANY], CSTRING_MAX_LEN));
     }
 
     /* Default English-like rule */
     if (abs_n == 1.0)
-        return ctx->NewString(plural_category_names[PLURAL_ONE]);
-    return ctx->NewString(plural_category_names[PLURAL_OTHER]);
+        return ctx->NewString(CString::FromNul(plural_category_names[PLURAL_ONE], CSTRING_MAX_LEN));
+    return ctx->NewString(CString::FromNul(plural_category_names[PLURAL_OTHER], CSTRING_MAX_LEN));
 }
 
 static JSValue js_pluralrules_selectRange(JSContext *ctx, JSValueConst this_val,
@@ -397,20 +397,20 @@ static JSValue js_pluralrules_selectRange(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     if (isnan(start) || isnan(end))
         return ctx->ThrowRangeError("selectRange argument is NaN");
-    return ctx->NewString("other");
+    return ctx->NewString(CSTR("other"));
 }
 
 static int js_add_prop_str(JSContext *ctx, JSValue obj, const char *name, const char *val)
 {
-    JSValue v = ctx->NewString(val);
+    JSValue v = ctx->NewString(CString::FromNul(val, CSTRING_MAX_LEN));
     if (JS_IsException(v))
         return -1;
-    return ctx->DefinePropertyValueStr(obj, name, v, JS_PROP_C_W_E);
+    return ctx->DefinePropertyValueStr(obj, CString::FromNul(name, CSTRING_MAX_LEN), v, JS_PROP_C_W_E);
 }
 
 static int js_add_prop_int32(JSContext *ctx, JSValue obj, const char *name, int32_t val)
 {
-    return ctx->DefinePropertyValueStr(obj, name, ctx->NewInt32(val), JS_PROP_C_W_E);
+    return ctx->DefinePropertyValueStr(obj, CString::FromNul(name, CSTRING_MAX_LEN), ctx->NewInt32(val), JS_PROP_C_W_E);
 }
 
 static JSValue js_pluralrules_resolvedOptions(JSContext *ctx, JSValueConst this_val,
@@ -448,7 +448,7 @@ static JSValue js_pluralrules_resolvedOptions(JSContext *ctx, JSValueConst this_
             ctx->FreeValue(obj);
             return JS_EXCEPTION;
         }
-        if (ctx->DefinePropertyValueStr(obj, "pluralCategories", cats, JS_PROP_C_W_E) < 0)
+        if (ctx->DefinePropertyValueStr(obj, CSTR("pluralCategories"), cats, JS_PROP_C_W_E) < 0)
             goto fail;
     }
     if (js_add_prop_int32(ctx, obj, "roundingIncrement", s->roundingIncrement) < 0 ||

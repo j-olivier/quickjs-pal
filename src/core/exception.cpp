@@ -223,7 +223,7 @@ void build_backtrace(JSContext *ctx, JSValueConst error_val,
         if (line_num != -1)
             dbuf_printf(&dbuf, ":%d:%d", line_num, col_num);
         dbuf_putc(&dbuf, '\n');
-        str = ctx->NewString(filename);
+        str = ctx->NewString(CString::FromNul(filename, CSTRING_MAX_LEN));
         if (JS_IsException(str))
             goto done;
         /* Note: SpiderMonkey does that, could update once there is a standard */
@@ -278,7 +278,7 @@ void build_backtrace(JSContext *ctx, JSValueConst error_val,
     if (dbuf_error(&dbuf))
         str = JS_NULL;
     else
-        str = ctx->NewString((char *)dbuf.buf);
+        str = ctx->NewString(CString::FromNul((const char *)dbuf.buf, dbuf.size));
     dbuf_free(&dbuf);
     if (ctx->IsError(error_obj)) {
         p = JS_VALUE_GET_OBJ(error_obj);
@@ -326,7 +326,7 @@ JSValue JSContext::ThrowError2(JSErrorEnum error_num, const char *fmt, va_list a
         obj = JS_NULL;
     } else {
         ctx->DefinePropertyValue(obj, JS_ATOM_message,
-                               ctx->NewString(buf),
+                               ctx->NewString(CString::FromArray(buf)),
                                JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
         if (add_backtrace) {
             build_backtrace(ctx, obj, NULL, 0, 0, 0);

@@ -666,8 +666,8 @@ static int JS_ToQuotedString(JSContext *ctx, StringBuffer *b, JSValueConst val1)
             break;
         default:
             if (c < 32 || is_surrogate(c)) {
-                snprintf(buf, sizeof(buf), "\\u%04x", c);
-                if (string_buffer_puts8(b, buf))
+                int n = snprintf(buf, sizeof(buf), "\\u%04x", c);
+                if (string_buffer_puts8(b, CString(buf, n)))
                     goto fail;
             } else {
                 if (string_buffer_putc(b, c))
@@ -807,10 +807,10 @@ static int js_json_to_str(JSContext *ctx, JSONStringifyContext *jsc,
         if (JS_IsException(indent1))
             goto exception;
         if (!JS_IsEmptyString(jsc->gap)) {
-            sep = JS_ConcatString3(ctx, "\n", ctx->DupValue(indent1), "");
+            sep = JS_ConcatString3(ctx, CSTR("\n"), ctx->DupValue(indent1), CSTR(""));
             if (JS_IsException(sep))
                 goto exception;
-            sep1 = js_new_string8(ctx, " ");
+            sep1 = js_new_string8(ctx, CSTR(" "));
             if (JS_IsException(sep1))
                 goto exception;
         } else {

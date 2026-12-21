@@ -887,7 +887,7 @@ static JSValue JS_ToStringInternal(JSContext *ctx, JSValueConst val, BOOL is_ToP
         }
         break;
     case JS_TAG_FUNCTION_BYTECODE:
-        return js_new_string8(ctx, "[function bytecode]");
+        return js_new_string8(ctx, CSTR("[function bytecode]"));
     case JS_TAG_SYMBOL:
         if (is_ToPropertyKey) {
             return ctx->DupValue(val);
@@ -901,7 +901,7 @@ static JSValue JS_ToStringInternal(JSContext *ctx, JSValueConst val, BOOL is_ToP
     case JS_TAG_BIG_INT:
         return js_bigint_to_string(ctx, val);
     default:
-        return js_new_string8(ctx, "[unsupported type]");
+        return js_new_string8(ctx, CSTR("[unsupported type]"));
     }
 }
 

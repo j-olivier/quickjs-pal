@@ -61,7 +61,7 @@ static JSValue js_point_ctor(JSContext *ctx,
         goto fail;
     /* using new_target to get the prototype is necessary when the
        class is extended. */
-    proto = ctx->GetPropertyStr(new_target, "prototype");
+    proto = ctx->GetPropertyStr(new_target, CSTR("prototype"));
     if (JS_IsException(proto))
         goto fail;
     obj = ctx->NewObjectProtoClass(proto, js_point_class_id);
@@ -133,21 +133,21 @@ static int js_point_init(JSContext *ctx, JSModuleDef *m)
     point_proto = ctx->NewObject();
     ctx->SetPropertyFunctionList(point_proto, js_point_proto_funcs, countof(js_point_proto_funcs));
 
-    point_class = ctx->NewCFunction2(js_point_ctor, "Point", 2, JS_CFUNC_constructor, 0);
+    point_class = ctx->NewCFunction2(js_point_ctor, CSTR("Point"), 2, JS_CFUNC_constructor, 0);
     /* set proto.constructor and ctor.prototype */
     ctx->SetConstructor(point_class, point_proto);
     ctx->SetClassProto(js_point_class_id, point_proto);
 
-    ctx->SetModuleExport(m, "Point", point_class);
+    ctx->SetModuleExport(m, CSTR("Point"), point_class);
     return 0;
 }
 
 extern "C" JSModuleDef *js_init_module(JSContext *ctx, const char *module_name)
 {
     JSModuleDef *m;
-    m = ctx->NewCModule(module_name, js_point_init);
+    m = ctx->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), js_point_init);
     if (!m)
         return NULL;
-    ctx->AddModuleExport(m, "Point");
+    ctx->AddModuleExport(m, CSTR("Point"));
     return m;
 }

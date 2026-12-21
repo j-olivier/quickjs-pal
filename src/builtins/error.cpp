@@ -173,7 +173,7 @@ static JSValue js_error_toString(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     }
     if (!JS_IsEmptyString(name) && !JS_IsEmptyString(msg))
-        name = JS_ConcatString3(ctx, "", name, ": ");
+        name = JS_ConcatString3(ctx, CSTR(""), name, CSTR(": "));
     return JS_ConcatString(ctx, name, msg);
 }
 

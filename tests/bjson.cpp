@@ -90,7 +90,7 @@ static int js_bjson_init(JSContext *ctx, JSModuleDef *m)
 extern "C" JSModuleDef *JS_INIT_MODULE(JSContext *ctx, const char *module_name)
 {
     JSModuleDef *m;
-    m = ctx->NewCModule(module_name, js_bjson_init);
+    m = ctx->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), js_bjson_init);
     if (!m)
         return NULL;
     ctx->AddModuleExportList(m, js_bjson_funcs, countof(js_bjson_funcs));

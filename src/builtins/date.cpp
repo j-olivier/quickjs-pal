@@ -311,7 +311,7 @@ JSValue get_date_string(JSContext *ctx, JSValueConst this_val,
         if (fmt == 2)
             return ctx->ThrowRangeError("Date value is NaN");
         else
-            return js_new_string8(ctx, "Invalid Date");
+            return js_new_string8(ctx, CSTR("Invalid Date"));
     }
 
     y = fields[0];
@@ -1164,7 +1164,7 @@ int JSContext::AddIntrinsicDate()
     JSValue obj;
 
     /* Date */
-    obj = ctx->NewCConstructor(JS_CLASS_DATE, "Date",
+    obj = ctx->NewCConstructor(JS_CLASS_DATE, CSTR("Date"),
                                     js_date_constructor, 7, JS_CFUNC_constructor_or_func, 0,
                                     JS_UNDEFINED,
                                     js_date_funcs, countof(js_date_funcs),

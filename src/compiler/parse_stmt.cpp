@@ -320,7 +320,7 @@ static JSAtom js_get_using_method_name(JSContext *ctx, JSAtom name)
 {
     JSValue v = ctx->AtomToString(name);
     JSAtom ret;
-    v = JS_ConcatString(ctx, ctx->NewString("<dispose>"), v);
+    v = JS_ConcatString(ctx, ctx->NewString(CSTR("<dispose>")), v);
     if (JS_IsException(v))
         return JS_ATOM_NULL;
     ret = ctx->ValueToAtom(v);

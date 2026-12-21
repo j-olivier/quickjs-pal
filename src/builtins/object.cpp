@@ -718,9 +718,9 @@ JSValue js_object_toString(JSContext *ctx, JSValueConst this_val,
     JSObject *p;
 
     if (JS_IsNull(this_val)) {
-        tag = js_new_string8(ctx, "Null");
+        tag = js_new_string8(ctx, CSTR("Null"));
     } else if (JS_IsUndefined(this_val)) {
-        tag = js_new_string8(ctx, "Undefined");
+        tag = js_new_string8(ctx, CSTR("Undefined"));
     } else {
         obj = ctx->ToObject(this_val);
         if (JS_IsException(obj))
@@ -761,7 +761,7 @@ JSValue js_object_toString(JSContext *ctx, JSValueConst this_val,
             tag = ctx->AtomToString(atom);
         }
     }
-    return JS_ConcatString3(ctx, "[object ", tag, "]");
+    return JS_ConcatString3(ctx, CSTR("[object "), tag, CSTR("]"));
 }
 
 static JSValue js_object_toLocaleString(JSContext *ctx, JSValueConst this_val,

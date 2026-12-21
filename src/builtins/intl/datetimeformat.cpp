@@ -1107,12 +1107,12 @@ static JSValue dtf_format_result(JSContext *ctx, DynBuf *db, DTFPartInfo *parts,
             JSValue obj = ctx->NewObject();
             if (JS_IsException(obj))
                 goto fail;
-            if (ctx->DefinePropertyValueStr(obj, "type",
-                                           ctx->NewString(parts[i].type), JS_PROP_C_W_E) < 0) {
+            if (ctx->DefinePropertyValueStr(obj, CSTR("type"),
+                                           ctx->NewString(CString::FromNul(parts[i].type, CSTRING_MAX_LEN)), JS_PROP_C_W_E) < 0) {
                 ctx->FreeValue(obj);
                 goto fail;
             }
-            if (ctx->DefinePropertyValueStr(obj, "value",
+            if (ctx->DefinePropertyValueStr(obj, CSTR("value"),
                                            ctx->NewStringLen((char *)db->buf + parts[i].off,
                                                            (size_t)parts[i].len), JS_PROP_C_W_E) < 0) {
                 ctx->FreeValue(obj);
@@ -2373,7 +2373,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
 
         /* Step 8: calendar */
         {
-            JSValue v = ctx->GetPropertyStr(options, "calendar");
+            JSValue v = ctx->GetPropertyStr(options, CSTR("calendar"));
             if (JS_IsException(v))
                 goto fail;
             if (!JS_IsUndefined(v)) {
@@ -2414,7 +2414,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
 
         /* Step 9: numberingSystem */
         {
-            JSValue v = ctx->GetPropertyStr(options, "numberingSystem");
+            JSValue v = ctx->GetPropertyStr(options, CSTR("numberingSystem"));
             if (JS_IsException(v))
                 goto fail;
             if (!JS_IsUndefined(v)) {
@@ -2442,7 +2442,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
 
         /* Step 12: hour12 */
         {
-            JSValue v = ctx->GetPropertyStr(options, "hour12");
+            JSValue v = ctx->GetPropertyStr(options, CSTR("hour12"));
             if (JS_IsException(v))
                 goto fail;
             if (!JS_IsUndefined(v)) {
@@ -2485,7 +2485,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
 
         /* Step 29: timeZone */
         {
-            JSValue v = ctx->GetPropertyStr(options, "timeZone");
+            JSValue v = ctx->GetPropertyStr(options, CSTR("timeZone"));
             if (JS_IsException(v))
                 goto fail;
             if (!JS_IsUndefined(v)) {
@@ -2607,7 +2607,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
                 };
                 int i;
                 for (i = 0; i < 11; i++) {
-                    JSValue v = ctx->GetPropertyStr(options, conflicting[i]);
+                    JSValue v = ctx->GetPropertyStr(options, CString::FromNul(conflicting[i], CSTRING_MAX_LEN));
                     if (JS_IsException(v))
                         goto fail;
                     int is_undef = JS_IsUndefined(v);
@@ -3043,10 +3043,10 @@ static JSValue js_datetimeformat_formatToParts(JSContext *ctx, JSValueConst this
 /* Compare two part objects by type and value */
 static int dtf_part_equal(JSContext *ctx, JSValue a, JSValue b)
 {
-    JSValue ta = ctx->GetPropertyStr(a, "type");
-    JSValue tb = ctx->GetPropertyStr(b, "type");
-    JSValue va = ctx->GetPropertyStr(a, "value");
-    JSValue vb = ctx->GetPropertyStr(b, "value");
+    JSValue ta = ctx->GetPropertyStr(a, CSTR("type"));
+    JSValue tb = ctx->GetPropertyStr(b, CSTR("type"));
+    JSValue va = ctx->GetPropertyStr(a, CSTR("value"));
+    JSValue vb = ctx->GetPropertyStr(b, CSTR("value"));
     int res = 0;
     const char *ca, *cb, *cva, *cvb;
 
@@ -3083,7 +3083,7 @@ static int dtf_append_parts_string(JSContext *ctx, JSValue arr, int start, int e
         if (JS_IsException(item))
             return -1;
         {
-            JSValue val = ctx->GetPropertyStr(item, "value");
+            JSValue val = ctx->GetPropertyStr(item, CSTR("value"));
             const char *str = ctx->ToCString(val);
             if (str)
                 dbuf_putstr(db, str);
@@ -3235,14 +3235,14 @@ static JSValue js_datetimeformat_formatRange(JSContext *ctx, JSValueConst this_v
             }
 
             {
-                JSValue len_val = ctx->GetPropertyStr(start_arr, "length");
+                JSValue len_val = ctx->GetPropertyStr(start_arr, CSTR("length"));
                 if (!JS_IsException(len_val)) {
                     ctx->ToInt32(&start_len, len_val);
                     ctx->FreeValue(len_val);
                 }
             }
             {
-                JSValue len_val = ctx->GetPropertyStr(end_arr, "length");
+                JSValue len_val = ctx->GetPropertyStr(end_arr, CSTR("length"));
                 if (!JS_IsException(len_val)) {
                     ctx->ToInt32(&end_len, len_val);
                     ctx->FreeValue(len_val);
@@ -3493,14 +3493,14 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
             ctx->FreeValue(start_str);
             ctx->FreeValue(end_str);
             if (same) {
-                JSValue len_val = ctx->GetPropertyStr(start_arr, "length");
+                JSValue len_val = ctx->GetPropertyStr(start_arr, CSTR("length"));
                 int j, n = 0;
                 if (!JS_IsException(len_val) && ctx->ToInt32(&n, len_val) >= 0) {
                     for (j = 0; j < n; j++) {
                         JSValue item = ctx->GetPropertyUint32(start_arr, (uint32_t)j);
                         if (!JS_IsException(item)) {
-                            ctx->DefinePropertyValueStr(item, "source",
-                                                      ctx->NewString("shared"), JS_PROP_C_W_E);
+                            ctx->DefinePropertyValueStr(item, CSTR("source"),
+                                                      ctx->NewString(CSTR("shared")), JS_PROP_C_W_E);
                         }
                         ctx->FreeValue(item);
                     }
@@ -3546,14 +3546,14 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
                 largest_diff = -1;
 
             {
-                JSValue len_val = ctx->GetPropertyStr(start_arr, "length");
+                JSValue len_val = ctx->GetPropertyStr(start_arr, CSTR("length"));
                 if (JS_IsException(len_val))
                     goto fail;
                 ctx->ToInt32(&start_len, len_val);
                 ctx->FreeValue(len_val);
             }
             {
-                JSValue len_val = ctx->GetPropertyStr(end_arr, "length");
+                JSValue len_val = ctx->GetPropertyStr(end_arr, CSTR("length"));
                 if (JS_IsException(len_val))
                     goto fail;
                 ctx->ToInt32(&end_len, len_val);
@@ -3624,8 +3624,8 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
                 JSValue item = ctx->GetPropertyUint32(start_arr, (uint32_t)j);
                 if (JS_IsException(item))
                     goto fail;
-                if (ctx->DefinePropertyValueStr(item, "source",
-                                               ctx->NewString("shared"), JS_PROP_C_W_E) < 0) {
+                if (ctx->DefinePropertyValueStr(item, CSTR("source"),
+                                               ctx->NewString(CSTR("shared")), JS_PROP_C_W_E) < 0) {
                     ctx->FreeValue(item);
                     goto fail;
                 }
@@ -3638,8 +3638,8 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
                 JSValue item = ctx->GetPropertyUint32(start_arr, (uint32_t)j);
                 if (JS_IsException(item))
                     goto fail;
-                if (ctx->DefinePropertyValueStr(item, "source",
-                                               ctx->NewString("startRange"), JS_PROP_C_W_E) < 0) {
+                if (ctx->DefinePropertyValueStr(item, CSTR("source"),
+                                               ctx->NewString(CSTR("startRange")), JS_PROP_C_W_E) < 0) {
                     ctx->FreeValue(item);
                     goto fail;
                 }
@@ -3652,18 +3652,18 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
                 JSValue sep = ctx->NewObject();
                 if (JS_IsException(sep))
                     goto fail;
-                if (ctx->DefinePropertyValueStr(sep, "type",
-                                               ctx->NewString("literal"), JS_PROP_C_W_E) < 0) {
+                if (ctx->DefinePropertyValueStr(sep, CSTR("type"),
+                                               ctx->NewString(CSTR("literal")), JS_PROP_C_W_E) < 0) {
                     ctx->FreeValue(sep);
                     goto fail;
                 }
-                if (ctx->DefinePropertyValueStr(sep, "value",
-                                               ctx->NewString(" \xE2\x80\x93 "), JS_PROP_C_W_E) < 0) {
+                if (ctx->DefinePropertyValueStr(sep, CSTR("value"),
+                                               ctx->NewString(CSTR(" \xE2\x80\x93 ")), JS_PROP_C_W_E) < 0) {
                     ctx->FreeValue(sep);
                     goto fail;
                 }
-                if (ctx->DefinePropertyValueStr(sep, "source",
-                                               ctx->NewString("shared"), JS_PROP_C_W_E) < 0) {
+                if (ctx->DefinePropertyValueStr(sep, CSTR("source"),
+                                               ctx->NewString(CSTR("shared")), JS_PROP_C_W_E) < 0) {
                     ctx->FreeValue(sep);
                     goto fail;
                 }
@@ -3676,8 +3676,8 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
                 JSValue item = ctx->GetPropertyUint32(end_arr, (uint32_t)j);
                 if (JS_IsException(item))
                     goto fail;
-                if (ctx->DefinePropertyValueStr(item, "source",
-                                               ctx->NewString("endRange"), JS_PROP_C_W_E) < 0) {
+                if (ctx->DefinePropertyValueStr(item, CSTR("source"),
+                                               ctx->NewString(CSTR("endRange")), JS_PROP_C_W_E) < 0) {
                     ctx->FreeValue(item);
                     goto fail;
                 }
@@ -3690,8 +3690,8 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
                 JSValue item = ctx->GetPropertyUint32(end_arr, (uint32_t)j);
                 if (JS_IsException(item))
                     goto fail;
-                if (ctx->DefinePropertyValueStr(item, "source",
-                                               ctx->NewString("shared"), JS_PROP_C_W_E) < 0) {
+                if (ctx->DefinePropertyValueStr(item, CSTR("source"),
+                                               ctx->NewString(CSTR("shared")), JS_PROP_C_W_E) < 0) {
                     ctx->FreeValue(item);
                     goto fail;
                 }
@@ -3711,7 +3711,7 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
         goto fail;
 
     {
-        JSValue len_val = ctx->GetPropertyStr(start_arr, "length");
+        JSValue len_val = ctx->GetPropertyStr(start_arr, CSTR("length"));
         if (JS_IsException(len_val))
             goto fail;
         if (ctx->ToInt32(&start_len, len_val) < 0) {
@@ -3721,7 +3721,7 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
         ctx->FreeValue(len_val);
     }
     {
-        JSValue len_val = ctx->GetPropertyStr(end_arr, "length");
+        JSValue len_val = ctx->GetPropertyStr(end_arr, CSTR("length"));
         if (JS_IsException(len_val))
             goto fail;
         if (ctx->ToInt32(&end_len, len_val) < 0) {
@@ -3736,8 +3736,8 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
         JSValue item = ctx->GetPropertyUint32(start_arr, (uint32_t)i);
         if (JS_IsException(item))
             goto fail;
-        if (ctx->DefinePropertyValueStr(item, "source",
-                                       ctx->NewString("startRange"), JS_PROP_C_W_E) < 0) {
+        if (ctx->DefinePropertyValueStr(item, CSTR("source"),
+                                       ctx->NewString(CSTR("startRange")), JS_PROP_C_W_E) < 0) {
             ctx->FreeValue(item);
             goto fail;
         }
@@ -3749,18 +3749,18 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
         JSValue sep = ctx->NewObject();
         if (JS_IsException(sep))
             goto fail;
-        if (ctx->DefinePropertyValueStr(sep, "type",
-                                       ctx->NewString("literal"), JS_PROP_C_W_E) < 0) {
+        if (ctx->DefinePropertyValueStr(sep, CSTR("type"),
+                                       ctx->NewString(CSTR("literal")), JS_PROP_C_W_E) < 0) {
             ctx->FreeValue(sep);
             goto fail;
         }
-        if (ctx->DefinePropertyValueStr(sep, "value",
-                                       ctx->NewString(" \xE2\x80\x93 "), JS_PROP_C_W_E) < 0) {
+        if (ctx->DefinePropertyValueStr(sep, CSTR("value"),
+                                       ctx->NewString(CSTR(" \xE2\x80\x93 ")), JS_PROP_C_W_E) < 0) {
             ctx->FreeValue(sep);
             goto fail;
         }
-        if (ctx->DefinePropertyValueStr(sep, "source",
-                                       ctx->NewString("shared"), JS_PROP_C_W_E) < 0) {
+        if (ctx->DefinePropertyValueStr(sep, CSTR("source"),
+                                       ctx->NewString(CSTR("shared")), JS_PROP_C_W_E) < 0) {
             ctx->FreeValue(sep);
             goto fail;
         }
@@ -3772,8 +3772,8 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
         JSValue item = ctx->GetPropertyUint32(end_arr, (uint32_t)i);
         if (JS_IsException(item))
             goto fail;
-        if (ctx->DefinePropertyValueStr(item, "source",
-                                       ctx->NewString("endRange"), JS_PROP_C_W_E) < 0) {
+        if (ctx->DefinePropertyValueStr(item, CSTR("source"),
+                                       ctx->NewString(CSTR("endRange")), JS_PROP_C_W_E) < 0) {
             ctx->FreeValue(item);
             goto fail;
         }
@@ -3814,65 +3814,65 @@ static JSValue js_datetimeformat_resolvedOptions(JSContext *ctx, JSValueConst th
     }
 
     /* XXX: handle JS_DefineProperty errors */
-    ctx->DefinePropertyValueStr(obj, "locale",
-                               ctx->NewString(s->locale), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "calendar",
-                               ctx->NewString(ti_calendar_enum_to_string((CalendarType)s->calendar)), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "numberingSystem",
-                               ctx->NewString(js_intl_numbering_system_to_string(s->numberingSystem)), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "timeZone",
-                               ctx->NewString(s->timeZone), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("locale"),
+                               ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("calendar"),
+                               ctx->NewString(CString::FromNul(ti_calendar_enum_to_string((CalendarType)s->calendar), CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("numberingSystem"),
+                               ctx->NewString(CString::FromNul(js_intl_numbering_system_to_string(s->numberingSystem), CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("timeZone"),
+                               ctx->NewString(CString::FromNul(s->timeZone, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     /* hourCycle only if hour-related formatting is used */
     if (s->has_hourCycle && (s->hour != DTF_HOUR_UNSET || s->timeStyle != DTF_STYLE_UNSET)) {
-        ctx->DefinePropertyValueStr(obj, "hourCycle",
-                                   ctx->NewString(dtf_hourcycle_names[s->hourCycle]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("hourCycle"),
+                                   ctx->NewString(CString::FromNul(dtf_hourcycle_names[s->hourCycle], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     }
     /* hour12 if hour-related formatting is used */
     if (s->hour != DTF_HOUR_UNSET || s->timeStyle != DTF_STYLE_UNSET) {
         int hour12_val = (s->hourCycle == 0 || s->hourCycle == 1);
-        ctx->DefinePropertyValueStr(obj, "hour12",
+        ctx->DefinePropertyValueStr(obj, CSTR("hour12"),
                                    ctx->NewBool(hour12_val), JS_PROP_C_W_E);
     }
     if (s->weekday != DTF_WEEKDAY_UNSET)
-        ctx->DefinePropertyValueStr(obj, "weekday",
-                                   ctx->NewString(dtf_weekday_names[s->weekday]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("weekday"),
+                                   ctx->NewString(CString::FromNul(dtf_weekday_names[s->weekday], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     if (s->era != DTF_ERA_UNSET)
-        ctx->DefinePropertyValueStr(obj, "era",
-                                   ctx->NewString(dtf_era_names[s->era]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("era"),
+                                   ctx->NewString(CString::FromNul(dtf_era_names[s->era], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     if (s->year != DTF_YEAR_UNSET)
-        ctx->DefinePropertyValueStr(obj, "year",
-                                   ctx->NewString(dtf_year_names[s->year]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("year"),
+                                   ctx->NewString(CString::FromNul(dtf_year_names[s->year], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     if (s->month != DTF_MONTH_UNSET)
-        ctx->DefinePropertyValueStr(obj, "month",
-                                   ctx->NewString(dtf_month_names[s->month]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("month"),
+                                   ctx->NewString(CString::FromNul(dtf_month_names[s->month], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     if (s->day != DTF_DAY_UNSET)
-        ctx->DefinePropertyValueStr(obj, "day",
-                                   ctx->NewString(dtf_day_names[s->day]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("day"),
+                                   ctx->NewString(CString::FromNul(dtf_day_names[s->day], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     if (s->dayPeriod != DTF_DAYPERIOD_UNSET)
-        ctx->DefinePropertyValueStr(obj, "dayPeriod",
-                                   ctx->NewString(dtf_dayperiod_names[s->dayPeriod]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("dayPeriod"),
+                                   ctx->NewString(CString::FromNul(dtf_dayperiod_names[s->dayPeriod], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     if (s->hour != DTF_HOUR_UNSET)
-        ctx->DefinePropertyValueStr(obj, "hour",
-                                   ctx->NewString(dtf_hour_names[s->hour]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("hour"),
+                                   ctx->NewString(CString::FromNul(dtf_hour_names[s->hour], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     if (s->minute != DTF_MINUTE_UNSET)
-        ctx->DefinePropertyValueStr(obj, "minute",
-                                   ctx->NewString(dtf_minute_names[s->minute]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("minute"),
+                                   ctx->NewString(CString::FromNul(dtf_minute_names[s->minute], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     if (s->second != DTF_SECOND_UNSET)
-        ctx->DefinePropertyValueStr(obj, "second",
-                                   ctx->NewString(dtf_second_names[s->second]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("second"),
+                                   ctx->NewString(CString::FromNul(dtf_second_names[s->second], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     if (s->has_fractionalSecondDigits) {
-        ctx->DefinePropertyValueStr(obj, "fractionalSecondDigits",
+        ctx->DefinePropertyValueStr(obj, CSTR("fractionalSecondDigits"),
                                    ctx->NewInt32(s->fractionalSecondDigits), JS_PROP_C_W_E);
     }
     if (s->timeZoneName != DTF_TIMEZONE_UNSET)
-        ctx->DefinePropertyValueStr(obj, "timeZoneName",
-                                   ctx->NewString(dtf_timezonename_names[s->timeZoneName]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("timeZoneName"),
+                                   ctx->NewString(CString::FromNul(dtf_timezonename_names[s->timeZoneName], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     if (s->dateStyle != DTF_STYLE_UNSET)
-        ctx->DefinePropertyValueStr(obj, "dateStyle",
-                                   ctx->NewString(dtf_style_names[s->dateStyle]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("dateStyle"),
+                                   ctx->NewString(CString::FromNul(dtf_style_names[s->dateStyle], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     if (s->timeStyle != DTF_STYLE_UNSET)
-        ctx->DefinePropertyValueStr(obj, "timeStyle",
-                                   ctx->NewString(dtf_style_names[s->timeStyle]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("timeStyle"),
+                                   ctx->NewString(CString::FromNul(dtf_style_names[s->timeStyle], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
 
     ctx->FreeValue(unwrapped);
     return obj;
@@ -3930,7 +3930,7 @@ JSValue js_datetimeformat_format_date(JSContext *ctx, JSValueConst date_val,
     if (JS_IsException(obj))
         return obj;
 
-    func = ctx->GetPropertyStr(obj, "format");
+    func = ctx->GetPropertyStr(obj, CSTR("format"));
     if (JS_IsException(func)) {
         ctx->FreeValue(obj);
         return func;

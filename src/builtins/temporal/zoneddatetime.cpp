@@ -202,7 +202,7 @@ JSValue ti_create_zoneddatetime_from_fields(JSContext *ctx, TIPreparedFields *fi
             /* If options say "use", use property offset; otherwise validate */
             int use_prop_offset = 0;
             if (!JS_IsUndefined(options) && !JS_IsNull(options)) {
-                JSValue opt_offset = ctx->GetPropertyStr(options, "offset");
+                JSValue opt_offset = ctx->GetPropertyStr(options, CSTR("offset"));
                 if (JS_IsException(opt_offset))
                     return JS_EXCEPTION;
                 if (!JS_IsUndefined(opt_offset)) {
@@ -332,7 +332,7 @@ static JSValue js_zoneddatetime_get_timeZoneId(JSContext *ctx, JSValueConst this
     JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewString(s->timeZone);
+    return ctx->NewString(CString::FromArray(s->timeZone));
 }
 
 static JSValue js_zoneddatetime_get_calendarId(JSContext *ctx, JSValueConst this_val)
@@ -340,7 +340,7 @@ static JSValue js_zoneddatetime_get_calendarId(JSContext *ctx, JSValueConst this
     JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewString(ti_calendar_enum_to_string(s->calendar));
+    return ctx->NewString(CString::FromNul(ti_calendar_enum_to_string(s->calendar), CSTRING_MAX_LEN));
 }
 
 /* Getters for date/time components (apply timezone offset for local wall-clock time) */
@@ -492,7 +492,7 @@ static JSValue js_zoneddatetime_get_offset(JSContext *ctx, JSValueConst this_val
         else
             snprintf(buf, sizeof(buf), "%c%02d:%02d",
                      off_sec >= 0 ? '+' : '-', hours, mins);
-        return ctx->NewString(buf);
+        return ctx->NewString(CString::FromArray(buf));
     }
 }
 
@@ -531,7 +531,7 @@ static JSValue js_zoneddatetime_get_era(JSContext *ctx, JSValueConst this_val)
     ti_iso_to_calendar_date(s->calendar, (int)year, month, day, &cal_year, &cal_m, &cal_d);
     ti_calendar_era_and_era_year(s->calendar, (int)year, month, day, cal_year, &era, &dummy_era_year);
     if (era != TI_ERA_UNKNOWN)
-        return ctx->NewString(ti_era_to_string(era));
+        return ctx->NewString(CString::FromNul(ti_era_to_string(era), CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
@@ -921,7 +921,7 @@ static JSValue js_zoneddatetime_getTimeZoneTransition(JSContext *ctx, JSValueCon
         if (is_next < 0)
             return ctx->ThrowRangeError("invalid direction");
     } else if (JS_IsObject(argv[0])) {
-        direction_val = ctx->GetPropertyStr(argv[0], "direction");
+        direction_val = ctx->GetPropertyStr(argv[0], CSTR("direction"));
         if (JS_IsException(direction_val))
             return JS_EXCEPTION;
         if (JS_IsUndefined(direction_val))
@@ -2182,7 +2182,7 @@ static JSValue js_zoneddatetime_toString(JSContext *ctx, JSValueConst this_val,
         }
         /* Step 3: offset */
         {
-            JSValue v = ctx->GetPropertyStr(argv[0], "offset");
+            JSValue v = ctx->GetPropertyStr(argv[0], CSTR("offset"));
             if (!JS_IsUndefined(v)) {
                 size_t len;
                 const char *str = ctx->ToCStringLen(&len, v);
@@ -2222,7 +2222,7 @@ static JSValue js_zoneddatetime_toString(JSContext *ctx, JSValueConst this_val,
         }
         /* Step 6: timeZoneName */
         {
-            JSValue v = ctx->GetPropertyStr(argv[0], "timeZoneName");
+            JSValue v = ctx->GetPropertyStr(argv[0], CSTR("timeZoneName"));
             if (!JS_IsUndefined(v)) {
                 size_t len;
                 const char *str = ctx->ToCStringLen(&len, v);
@@ -2403,7 +2403,7 @@ static JSValue js_zoneddatetime_toString(JSContext *ctx, JSValueConst this_val,
                 pos += snprintf(buf + pos, sizeof(buf) - (size_t)pos, "[u-ca=%s]", cal_str);
         }
     }
-    return ctx->NewString(buf);
+    return ctx->NewString(CString::FromArray(buf));
 }
 
 static JSValue js_zoneddatetime_toJSON(JSContext *ctx, JSValueConst this_val,
@@ -2426,7 +2426,7 @@ static JSValue js_zoneddatetime_toLocaleString(JSContext *ctx, JSValueConst this
 
     /* timeZone option is not allowed in toLocaleString for ZonedDateTime */
     if (argc > 1 && JS_IsObject(argv[1])) {
-        JSAtom tz_atom = ctx->NewAtom("timeZone");
+        JSAtom tz_atom = ctx->NewAtom(CSTR("timeZone"));
         int has_tz = ctx->HasProperty(argv[1], tz_atom);
         ctx->FreeAtom(tz_atom);
         if (has_tz > 0)
@@ -2460,7 +2460,7 @@ static JSValue js_zoneddatetime_toLocaleString(JSContext *ctx, JSValueConst this
 
     if (JS_IsObject(new_argv[1])) {
         const char *canon_tz = ti_canonicalize_timezone_alias(s->timeZone);
-        JSValue tz_val = ctx->NewString(canon_tz);
+        JSValue tz_val = ctx->NewString(CString::FromNul(canon_tz, CSTRING_MAX_LEN));
         int has_date, has_time;
         if (JS_IsException(tz_val)) {
             ctx->FreeValue(new_argv[0]);
@@ -2468,9 +2468,9 @@ static JSValue js_zoneddatetime_toLocaleString(JSContext *ctx, JSValueConst this
             ctx->FreeValue(ctor);
             return tz_val;
         }
-        ctx->SetPropertyStr(new_argv[1], "timeZone", tz_val);
+        ctx->SetPropertyStr(new_argv[1], CSTR("timeZone"), tz_val);
         {
-            JSValue ds_val = ctx->GetPropertyStr(new_argv[1], "dateStyle");
+            JSValue ds_val = ctx->GetPropertyStr(new_argv[1], CSTR("dateStyle"));
             if (JS_IsException(ds_val)) {
                 ctx->FreeValue(ds_val);
                 ctx->FreeValue(new_argv[0]);
@@ -2478,7 +2478,7 @@ static JSValue js_zoneddatetime_toLocaleString(JSContext *ctx, JSValueConst this
                 ctx->FreeValue(ctor);
                 return JS_EXCEPTION;
             }
-            JSValue ts_val = ctx->GetPropertyStr(new_argv[1], "timeStyle");
+            JSValue ts_val = ctx->GetPropertyStr(new_argv[1], CSTR("timeStyle"));
             if (JS_IsException(ts_val)) {
                 ctx->FreeValue(ds_val);
                 ctx->FreeValue(ts_val);
@@ -2500,26 +2500,26 @@ static JSValue js_zoneddatetime_toLocaleString(JSContext *ctx, JSValueConst this
                 return JS_EXCEPTION;
             }
             if (!has_ds && !has_ts && !has_date && !has_time) {
-                ctx->DefinePropertyValueStr(new_argv[1], "year",
-                                           ctx->NewString("numeric"), JS_PROP_C_W_E);
-                ctx->DefinePropertyValueStr(new_argv[1], "month",
-                                           ctx->NewString("numeric"), JS_PROP_C_W_E);
-                ctx->DefinePropertyValueStr(new_argv[1], "day",
-                                           ctx->NewString("numeric"), JS_PROP_C_W_E);
-                ctx->DefinePropertyValueStr(new_argv[1], "hour",
-                                           ctx->NewString("numeric"), JS_PROP_C_W_E);
-                ctx->DefinePropertyValueStr(new_argv[1], "minute",
-                                           ctx->NewString("numeric"), JS_PROP_C_W_E);
-                ctx->DefinePropertyValueStr(new_argv[1], "second",
-                                           ctx->NewString("numeric"), JS_PROP_C_W_E);
+                ctx->DefinePropertyValueStr(new_argv[1], CSTR("year"),
+                                           ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
+                ctx->DefinePropertyValueStr(new_argv[1], CSTR("month"),
+                                           ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
+                ctx->DefinePropertyValueStr(new_argv[1], CSTR("day"),
+                                           ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
+                ctx->DefinePropertyValueStr(new_argv[1], CSTR("hour"),
+                                           ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
+                ctx->DefinePropertyValueStr(new_argv[1], CSTR("minute"),
+                                           ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
+                ctx->DefinePropertyValueStr(new_argv[1], CSTR("second"),
+                                           ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
             }
             if (!has_ds && !has_ts) {
-                JSAtom tzn_atom = ctx->NewAtom("timeZoneName");
+                JSAtom tzn_atom = ctx->NewAtom(CSTR("timeZoneName"));
                 int has_tzn = ctx->HasProperty(new_argv[1], tzn_atom);
                 ctx->FreeAtom(tzn_atom);
                 if (has_tzn <= 0) {
-                    ctx->DefinePropertyValueStr(new_argv[1], "timeZoneName",
-                                               ctx->NewString("short"), JS_PROP_C_W_E);
+                    ctx->DefinePropertyValueStr(new_argv[1], CSTR("timeZoneName"),
+                                               ctx->NewString(CSTR("short")), JS_PROP_C_W_E);
                 }
             }
         }
@@ -2534,13 +2534,13 @@ static JSValue js_zoneddatetime_toLocaleString(JSContext *ctx, JSValueConst this
 
     /* Calendar mismatch check */
     {
-        JSValue resolved = ctx->GetPropertyStr(dtf, "resolvedOptions");
+        JSValue resolved = ctx->GetPropertyStr(dtf, CSTR("resolvedOptions"));
         if (!JS_IsException(resolved)) {
             JSValue opts = ctx->Call(resolved, dtf, 0, NULL);
             ctx->FreeValue(resolved);
             if (!JS_IsException(opts)) {
-                JSValue dtf_cal_val = ctx->GetPropertyStr(opts, "calendar");
-                JSValue obj_cal_val = ctx->GetPropertyStr(this_val, "calendarId");
+                JSValue dtf_cal_val = ctx->GetPropertyStr(opts, CSTR("calendar"));
+                JSValue obj_cal_val = ctx->GetPropertyStr(this_val, CSTR("calendarId"));
                 ctx->FreeValue(opts);
                 if (!JS_IsException(dtf_cal_val) && !JS_IsException(obj_cal_val)) {
                     const char *dtf_cal = ctx->ToCString(dtf_cal_val);
@@ -2570,7 +2570,7 @@ static JSValue js_zoneddatetime_toLocaleString(JSContext *ctx, JSValueConst this
         return date_val;
     }
 
-    method = ctx->GetPropertyStr(dtf, "format");
+    method = ctx->GetPropertyStr(dtf, CSTR("format"));
     if (JS_IsException(method)) {
         ctx->FreeValue(dtf);
         ctx->FreeValue(date_val);
@@ -2936,7 +2936,7 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
                     }
                     has_time_zone = 1;
                 } else {
-                    JSValue tz_v = ctx->GetPropertyStr(argv[0], "timeZone");
+                    JSValue tz_v = ctx->GetPropertyStr(argv[0], CSTR("timeZone"));
                     if (JS_IsException(tz_v)) {
                         ctx->FreeValue(tz_v);
                         return JS_EXCEPTION;
@@ -3441,7 +3441,7 @@ int js_add_zoneddatetime(JSContext *ctx, JSValue temporal_obj)
     JS_NewClassID(&js_zoneddatetime_class_id, ctx->GetRuntime()->GetRuntimePal());
     ctx->GetRuntime()->NewClass(js_zoneddatetime_class_id, &js_zoneddatetime_class);
     
-    ctor = ctx->NewCConstructor((int)js_zoneddatetime_class_id, "ZonedDateTime",
+    ctor = ctx->NewCConstructor((int)js_zoneddatetime_class_id, CSTR("ZonedDateTime"),
                                (JSCFunction *)js_zoneddatetime_constructor, 2,
                                JS_CFUNC_constructor, 0,
                                JS_UNDEFINED,
@@ -3450,7 +3450,7 @@ int js_add_zoneddatetime(JSContext *ctx, JSValue temporal_obj)
                                JS_NEW_CTOR_NO_GLOBAL);
     if (JS_IsException(ctor))
         return -1;
-    if (ctx->DefinePropertyValueStr(temporal_obj, "ZonedDateTime", ctor,
+    if (ctx->DefinePropertyValueStr(temporal_obj, CSTR("ZonedDateTime"), ctor,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
         return -1;
     return 0;

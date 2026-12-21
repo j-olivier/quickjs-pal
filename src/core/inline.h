@@ -311,10 +311,10 @@ force_inline JSValue JSContext::NewFloat64(double d)
     return __JS_NewFloat64(ctx, d);
 }
 
-inline JSValue JSContext::NewString(const char *str)
+inline JSValue JSContext::NewString(CString str)
 {
     JSContext *ctx = this;
-    return ctx->NewStringLen(str, strlen(str));
+    return ctx->NewStringLen(str.p, str.len);
 }
 
 inline JS_BOOL JSContext::IsBigInt(JSValueConst v)
@@ -380,13 +380,13 @@ inline const char * JSContext::AtomToCString(JSAtom atom)
 }
 
 
-inline JSValue JSContext::NewCFunction(JSCFunction *func, const char *name, int length)
+inline JSValue JSContext::NewCFunction(JSCFunction *func, CString name, int length)
 {
     JSContext *ctx = this;
     return ctx->NewCFunction2(func, name, length, JS_CFUNC_generic, 0);
 }
 
-inline JSValue JSContext::NewCFunctionMagic(JSCFunctionMagic *func, const char *name, int length, JSCFunctionEnum cproto, int magic)
+inline JSValue JSContext::NewCFunctionMagic(JSCFunctionMagic *func, CString name, int length, JSCFunctionEnum cproto, int magic)
 {
     JSContext *ctx = this;
     /* Used to squelch a -Wcast-function-type warning. */

@@ -41,7 +41,7 @@ void js_pal_mutex_lazy_init(JSPal *pal, pthread_mutex_t *mutex, uint32_t *state)
 
 /* core/string.c */
 JSValue js_new_string8_len(JSContext *ctx, const char *buf, int len);
-JSValue js_new_string8(JSContext *ctx, const char *buf);
+JSValue js_new_string8(JSContext *ctx, CString str);
 JSValue js_new_string16_len(JSContext *ctx, const uint16_t *buf, int len);
 JSValue js_new_string_char(JSContext *ctx, uint16_t c);
 JSValue js_sub_string(JSContext *ctx, JSString *p, int start, int end);
@@ -53,15 +53,15 @@ int string_buffer_putc16(StringBuffer *s, uint32_t c);
 int string_buffer_putc_slow(StringBuffer *s, uint32_t c);
 int string_getc(const JSString *p, int *pidx);
 int string_buffer_write8(StringBuffer *s, const uint8_t *p, int len);
-int string_buffer_puts8(StringBuffer *s, const char *str);
+int string_buffer_puts8(StringBuffer *s, CString str);
 int string_buffer_concat(StringBuffer *s, const JSString *p,
                                 uint32_t from, uint32_t to);
 int string_buffer_concat_value(StringBuffer *s, JSValueConst v);
 int string_buffer_concat_value_free(StringBuffer *s, JSValue v);
 int string_buffer_fill(StringBuffer *s, int c, int count);
 JSValue string_buffer_end(StringBuffer *s);
-JSValue JS_ConcatString3(JSContext *ctx, const char *str1,
-                                JSValue str2, const char *str3);
+JSValue JS_ConcatString3(JSContext *ctx, CString str1,
+                                JSValue str2, CString str3);
 int js_string_compare(JSContext *ctx,
                              const JSString *p1, const JSString *p2);
 JSValue JS_ConcatString(JSContext *ctx, JSValue op1, JSValue op2);
@@ -83,7 +83,7 @@ void js_function_set_properties(JSContext *ctx, JSValueConst func_obj,
                                        JSAtom name, int len);
 BOOL js_class_has_bytecode(JSClassID class_id);
 JSValue JS_NewCFunction3(JSContext *ctx, JSCFunction *func,
-                                const char *name,
+                                CString name,
                                 int length, JSCFunctionEnum cproto, int magic,
                                 JSValueConst proto_val, int n_fields);
 void js_bytecode_function_finalizer(JSRuntime *rt, JSValue val);

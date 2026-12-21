@@ -935,7 +935,7 @@ static JSValue js_agent_getReport(JSContext *ctx, JSValue this_val,
     }
     pthread_mutex_unlock(&tls->report_mutex);
     if (rep) {
-        ret = ctx->NewString(rep->str);
+        ret = ctx->NewString(CString::FromNul(rep->str, CSTRING_MAX_LEN));
         free(rep->str);
         free(rep);
     } else {
@@ -1022,34 +1022,34 @@ static JSValue add_helpers1(JSContext *ctx)
 
     global_obj = JS_GetGlobalObject(ctx);
 
-    ctx->SetPropertyStr(global_obj, "print",
-                      ctx->NewCFunction(js_print, "print", 1));
+    ctx->SetPropertyStr(global_obj, CSTR("print"),
+                      ctx->NewCFunction(js_print, CSTR("print"), 1));
 
     /* $262 special object used by the tests */
     obj262 = ctx->NewObject();
-    ctx->SetPropertyStr(obj262, "detachArrayBuffer",
+    ctx->SetPropertyStr(obj262, CSTR("detachArrayBuffer"),
                       ctx->NewCFunction(js_detachArrayBuffer,
-                                      "detachArrayBuffer", 1));
-    ctx->SetPropertyStr(obj262, "evalScript",
+                                      CSTR("detachArrayBuffer"), 1));
+    ctx->SetPropertyStr(obj262, CSTR("evalScript"),
                       ctx->NewCFunction(js_evalScript,
-                                      "evalScript", 1));
-    ctx->SetPropertyStr(obj262, "codePointRange",
+                                      CSTR("evalScript"), 1));
+    ctx->SetPropertyStr(obj262, CSTR("codePointRange"),
                       ctx->NewCFunction(js_string_codePointRange,
-                                      "codePointRange", 2));
-    ctx->SetPropertyStr(obj262, "agent", js_new_agent(ctx));
+                                      CSTR("codePointRange"), 2));
+    ctx->SetPropertyStr(obj262, CSTR("agent"), js_new_agent(ctx));
 
-    ctx->SetPropertyStr(obj262, "global",
+    ctx->SetPropertyStr(obj262, CSTR("global"),
                       ctx->DupValue(global_obj));
-    ctx->SetPropertyStr(obj262, "createRealm",
+    ctx->SetPropertyStr(obj262, CSTR("createRealm"),
                       ctx->NewCFunction(js_createRealm,
-                                      "createRealm", 0));
-    obj = ctx->NewCFunction(js_IsHTMLDDA, "IsHTMLDDA", 0);
+                                      CSTR("createRealm"), 0));
+    obj = ctx->NewCFunction(js_IsHTMLDDA, CSTR("IsHTMLDDA"), 0);
     ctx->SetIsHTMLDDA(obj);
-    ctx->SetPropertyStr(obj262, "IsHTMLDDA", obj);
-    ctx->SetPropertyStr(obj262, "gc",
-                      ctx->NewCFunction(js_gc, "gc", 0));
+    ctx->SetPropertyStr(obj262, CSTR("IsHTMLDDA"), obj);
+    ctx->SetPropertyStr(obj262, CSTR("gc"),
+                      ctx->NewCFunction(js_gc, CSTR("gc"), 0));
 
-    ctx->SetPropertyStr(global_obj, "$262", ctx->DupValue(obj262));
+    ctx->SetPropertyStr(global_obj, CSTR("$262"), ctx->DupValue(obj262));
 
 #ifdef CONFIG_TEMPORAL_INTL
     ctx->AddIntrinsicTemporal();
@@ -1084,7 +1084,7 @@ static int json_module_init_test(JSContext *ctx, JSModuleDef *m)
 {
     JSValue val;
     val = ctx->GetModulePrivateValue(m);
-    ctx->SetModuleExport(m, "default", val);
+    ctx->SetModuleExport(m, CSTR("default"), val);
     return 0;
 }
 
@@ -1154,13 +1154,13 @@ static JSModuleDef *js_module_loader_test(JSContext *ctx,
         m = (JSModuleDef *)val.as_ptr();
         ctx->FreeValue(val);
     } else {
-        m = ctx->NewCModule(module_name, json_module_init_test);
+        m = ctx->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), json_module_init_test);
         if (!m) {
             ctx->FreeValue(val);
             return NULL;
         }
         /* only export the "default" symbol which will contain the JSON object */
-        ctx->AddModuleExport(m, "default");
+        ctx->AddModuleExport(m, CSTR("default"));
         ctx->SetModulePrivateValue(m, val);
     }
     return m;
@@ -1618,9 +1618,9 @@ static int eval_buf(JSContext *ctx, const char *buf, size_t buf_len,
             JSValue name, stack;
             const char *stack_str;
 
-            name = ctx->GetPropertyStr(exception_val, "name");
+            name = ctx->GetPropertyStr(exception_val, CSTR("name"));
             error_name = ctx->ToCString(name);
-            stack = ctx->GetPropertyStr(exception_val, "stack");
+            stack = ctx->GetPropertyStr(exception_val, CSTR("stack"));
             if (!JS_IsUndefined(stack)) {
                 stack_str = ctx->ToCString(stack);
                 if (stack_str) {

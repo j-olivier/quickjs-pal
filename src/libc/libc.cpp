@@ -602,10 +602,10 @@ int js_module_set_import_meta(JSContext *ctx, JSValueConst func_val,
     meta_obj = ctx->GetImportMeta(m);
     if (JS_IsException(meta_obj))
         return -1;
-    ctx->DefinePropertyValueStr(meta_obj, "url",
-                              ctx->NewString(buf),
+    ctx->DefinePropertyValueStr(meta_obj, CSTR("url"),
+                              ctx->NewString(CString::FromArray(buf)),
                               JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(meta_obj, "main",
+    ctx->DefinePropertyValueStr(meta_obj, CSTR("main"),
                               ctx->NewBool(is_main),
                               JS_PROP_C_W_E);
     ctx->FreeValue(meta_obj);
@@ -616,20 +616,20 @@ static int json_module_init(JSContext *ctx, JSModuleDef *m)
 {
     JSValue val;
     val = ctx->GetModulePrivateValue(m);
-    ctx->SetModuleExport(m, "default", val);
+    ctx->SetModuleExport(m, CSTR("default"), val);
     return 0;
 }
 
 static JSModuleDef *create_data_module(JSContext *ctx, const char *module_name, JSValue val)
 {
     JSModuleDef *m;
-    m = ctx->NewCModule(module_name, json_module_init);
+    m = ctx->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), json_module_init);
     if (!m) {
         ctx->FreeValue(val);
         return NULL;
     }
     /* only export the "default" symbol which will contain the JSON object */
-    ctx->AddModuleExport(m, "default");
+    ctx->AddModuleExport(m, CSTR("default"));
     ctx->SetModulePrivateValue(m, val);
     return m;
 }
@@ -676,7 +676,7 @@ int js_module_import_type(JSContext *ctx, JSValueConst attributes)
 
     if (JS_IsUndefined(attributes))
         return JS_IMPORT_TYPE_JS;
-    str = ctx->GetPropertyStr(attributes, "type");
+    str = ctx->GetPropertyStr(attributes, CSTR("type"));
     if (JS_IsException(str))
         return -1;
     if (!JS_IsString(str))
@@ -801,7 +801,7 @@ static JSValue js_std_getenv(JSContext *ctx, JSValueConst this_val,
     if (!str)
         return JS_UNDEFINED;
     else
-        return ctx->NewString(str);
+        return ctx->NewString(CString::FromNul(str, CSTRING_MAX_LEN));
 }
 
 #if defined(_WIN32)
@@ -883,7 +883,7 @@ static JSValue js_std_getenviron(JSContext *ctx, JSValueConst this_val,
         atom = ctx->NewAtomLen(name, name_len);
         if (atom == JS_ATOM_NULL)
             goto fail;
-        ret = ctx->DefinePropertyValue(obj, atom, ctx->NewString(value),
+        ret = ctx->DefinePropertyValue(obj, atom, ctx->NewString(CString::FromNul(value, CSTRING_MAX_LEN)),
                                      JS_PROP_C_W_E);
         ctx->FreeAtom(atom);
         if (ret < 0)
@@ -912,7 +912,7 @@ static int get_bool_option(JSContext *ctx, BOOL *pbool,
                            const char *option)
 {
     JSValue val;
-    val = ctx->GetPropertyStr(obj, option);
+    val = ctx->GetPropertyStr(obj, CString::FromNul(option, CSTRING_MAX_LEN));
     if (JS_IsException(val))
         return -1;
     if (!JS_IsUndefined(val)) {
@@ -1006,7 +1006,7 @@ static JSValue js_std_strerror(JSContext *ctx, JSValueConst this_val,
     int err;
     if (ctx->ToInt32(&err, argv[0]))
         return JS_EXCEPTION;
-    return ctx->NewString(strerror(err));
+    return ctx->NewString(CString::FromNul(strerror(err), CSTRING_MAX_LEN));
 }
 
 static JSValue js_std_parseExtJSON(JSContext *ctx, JSValueConst this_val,
@@ -1048,7 +1048,7 @@ static JSValue js_new_std_file(JSContext *ctx, FILE *f,
 static void js_set_error_object(JSContext *ctx, JSValue obj, int err)
 {
     if (!JS_IsUndefined(obj)) {
-        ctx->SetPropertyStr(obj, "errno", ctx->NewInt32(err));
+        ctx->SetPropertyStr(obj, CSTR("errno"), ctx->NewInt32(err));
     }
 }
 
@@ -1662,15 +1662,15 @@ static JSValue js_std_urlGet(JSContext *ctx, JSValueConst this_val,
         ret_obj = ctx->NewObject();
         if (JS_IsException(ret_obj))
             goto fail;
-        ctx->DefinePropertyValueStr(ret_obj, "response",
+        ctx->DefinePropertyValueStr(ret_obj, CSTR("response"),
                                   response,
                                   JS_PROP_C_W_E);
         if (!JS_IsNull(response)) {
-            ctx->DefinePropertyValueStr(ret_obj, "responseHeaders",
+            ctx->DefinePropertyValueStr(ret_obj, CSTR("responseHeaders"),
                                       ctx->NewStringLen((char *)header_buf->buf,
                                                       header_buf->size),
                                       JS_PROP_C_W_E);
-            ctx->DefinePropertyValueStr(ret_obj, "status",
+            ctx->DefinePropertyValueStr(ret_obj, CSTR("status"),
                                       ctx->NewInt32(status),
                                       JS_PROP_C_W_E);
         }
@@ -1780,22 +1780,22 @@ static int js_std_init(JSContext *ctx, JSModuleDef *m)
 
     ctx->SetModuleExportList(m, js_std_funcs,
                            countof(js_std_funcs));
-    ctx->SetModuleExport(m, "in", js_new_std_file(ctx, stdin, FALSE, FALSE));
-    ctx->SetModuleExport(m, "out", js_new_std_file(ctx, stdout, FALSE, FALSE));
-    ctx->SetModuleExport(m, "err", js_new_std_file(ctx, stderr, FALSE, FALSE));
+    ctx->SetModuleExport(m, CSTR("in"), js_new_std_file(ctx, stdin, FALSE, FALSE));
+    ctx->SetModuleExport(m, CSTR("out"), js_new_std_file(ctx, stdout, FALSE, FALSE));
+    ctx->SetModuleExport(m, CSTR("err"), js_new_std_file(ctx, stderr, FALSE, FALSE));
     return 0;
 }
 
 JSModuleDef *js_init_module_std(JSContext *ctx, const char *module_name)
 {
     JSModuleDef *m;
-    m = ctx->NewCModule(module_name, js_std_init);
+    m = ctx->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), js_std_init);
     if (!m)
         return NULL;
     ctx->AddModuleExportList(m, js_std_funcs, countof(js_std_funcs));
-    ctx->AddModuleExport(m, "in");
-    ctx->AddModuleExport(m, "out");
-    ctx->AddModuleExport(m, "err");
+    ctx->AddModuleExport(m, CSTR("in"));
+    ctx->AddModuleExport(m, CSTR("out"));
+    ctx->AddModuleExport(m, CSTR("err"));
     return m;
 }
 
@@ -2451,7 +2451,7 @@ static int handle_posted_message(JSRuntime *rt, JSContext *ctx,
             ctx->FreeValue(data_obj);
             goto fail;
         }
-        ctx->DefinePropertyValueStr(obj, "data", data_obj, JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("data"), data_obj, JS_PROP_C_W_E);
 
         retval = ctx->Call(func, JS_UNDEFINED, 1, (JSValueConst *)&obj);
         ctx->FreeValue(obj);
@@ -2759,7 +2759,7 @@ static JSValue make_string_error(JSContext *ctx,
                                  const char *buf,
                                  int err)
 {
-    return make_obj_error(ctx, ctx->NewString(buf), err);
+    return make_obj_error(ctx, ctx->NewString(CString::FromNul(buf, CSTRING_MAX_LEN)), err);
 }
 
 /* return [cwd, errorcode] */
@@ -2853,7 +2853,7 @@ static JSValue js_os_readdir(JSContext *ctx, JSValueConst this_val,
             break;
         }
         ctx->DefinePropertyValueUint32(obj, len++,
-                                     ctx->NewString(d->d_name),
+                                     ctx->NewString(CString::FromArray(d->d_name)),
                                      JS_PROP_C_W_E);
     }
     closedir(f);
@@ -2899,63 +2899,63 @@ static JSValue js_os_stat(JSContext *ctx, JSValueConst this_val,
         obj = ctx->NewObject();
         if (JS_IsException(obj))
             return JS_EXCEPTION;
-        ctx->DefinePropertyValueStr(obj, "dev",
+        ctx->DefinePropertyValueStr(obj, CSTR("dev"),
                                   ctx->NewInt64(st.st_dev),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, "ino",
+        ctx->DefinePropertyValueStr(obj, CSTR("ino"),
                                   ctx->NewInt64(st.st_ino),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, "mode",
+        ctx->DefinePropertyValueStr(obj, CSTR("mode"),
                                   ctx->NewInt32(st.st_mode),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, "nlink",
+        ctx->DefinePropertyValueStr(obj, CSTR("nlink"),
                                   ctx->NewInt64(st.st_nlink),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, "uid",
+        ctx->DefinePropertyValueStr(obj, CSTR("uid"),
                                   ctx->NewInt64(st.st_uid),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, "gid",
+        ctx->DefinePropertyValueStr(obj, CSTR("gid"),
                                   ctx->NewInt64(st.st_gid),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, "rdev",
+        ctx->DefinePropertyValueStr(obj, CSTR("rdev"),
                                   ctx->NewInt64(st.st_rdev),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, "size",
+        ctx->DefinePropertyValueStr(obj, CSTR("size"),
                                   ctx->NewInt64(st.st_size),
                                   JS_PROP_C_W_E);
 #if !defined(_WIN32)
-        ctx->DefinePropertyValueStr(obj, "blocks",
+        ctx->DefinePropertyValueStr(obj, CSTR("blocks"),
                                   ctx->NewInt64(st.st_blocks),
                                   JS_PROP_C_W_E);
 #endif
 #if defined(_WIN32)
-        ctx->DefinePropertyValueStr(obj, "atime",
+        ctx->DefinePropertyValueStr(obj, CSTR("atime"),
                                   ctx->NewInt64((int64_t)st.st_atime * 1000),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, "mtime",
+        ctx->DefinePropertyValueStr(obj, CSTR("mtime"),
                                   ctx->NewInt64((int64_t)st.st_mtime * 1000),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, "ctime",
+        ctx->DefinePropertyValueStr(obj, CSTR("ctime"),
                                   ctx->NewInt64((int64_t)st.st_ctime * 1000),
                                   JS_PROP_C_W_E);
 #elif defined(__APPLE__)
-        ctx->DefinePropertyValueStr(obj, "atime",
+        ctx->DefinePropertyValueStr(obj, CSTR("atime"),
                                   ctx->NewInt64(timespec_to_ms(&st.st_atimespec)),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, "mtime",
+        ctx->DefinePropertyValueStr(obj, CSTR("mtime"),
                                   ctx->NewInt64(timespec_to_ms(&st.st_mtimespec)),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, "ctime",
+        ctx->DefinePropertyValueStr(obj, CSTR("ctime"),
                                   ctx->NewInt64(timespec_to_ms(&st.st_ctimespec)),
                                   JS_PROP_C_W_E);
 #else
-        ctx->DefinePropertyValueStr(obj, "atime",
+        ctx->DefinePropertyValueStr(obj, CSTR("atime"),
                                   ctx->NewInt64(timespec_to_ms(&st.st_atim)),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, "mtime",
+        ctx->DefinePropertyValueStr(obj, CSTR("mtime"),
                                   ctx->NewInt64(timespec_to_ms(&st.st_mtim)),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, "ctime",
+        ctx->DefinePropertyValueStr(obj, CSTR("ctime"),
                                   ctx->NewInt64(timespec_to_ms(&st.st_ctim)),
                                   JS_PROP_C_W_E);
 #endif
@@ -3245,7 +3245,7 @@ static JSValue js_os_exec(JSContext *ctx, JSValueConst this_val,
     uint32_t uid = -1, gid = -1;
     JSPal *pal = ctx->GetRuntime()->GetRuntimePal();
 
-    val = ctx->GetPropertyStr(args, "length");
+    val = ctx->GetPropertyStr(args, CSTR("length"));
     if (JS_IsException(val))
         return JS_EXCEPTION;
     ret = ctx->ToUint32(&exec_argc, val);
@@ -3283,7 +3283,7 @@ static JSValue js_os_exec(JSContext *ctx, JSValueConst this_val,
         if (get_bool_option(ctx, &use_path, options, "usePath"))
             goto exception;
 
-        val = ctx->GetPropertyStr(options, "file");
+        val = ctx->GetPropertyStr(options, CSTR("file"));
         if (JS_IsException(val))
             goto exception;
         if (!JS_IsUndefined(val)) {
@@ -3293,7 +3293,7 @@ static JSValue js_os_exec(JSContext *ctx, JSValueConst this_val,
                 goto exception;
         }
 
-        val = ctx->GetPropertyStr(options, "cwd");
+        val = ctx->GetPropertyStr(options, CSTR("cwd"));
         if (JS_IsException(val))
             goto exception;
         if (!JS_IsUndefined(val)) {
@@ -3305,7 +3305,7 @@ static JSValue js_os_exec(JSContext *ctx, JSValueConst this_val,
 
         /* stdin/stdout/stderr handles */
         for(i = 0; i < 3; i++) {
-            val = ctx->GetPropertyStr(options, std_name[i]);
+            val = ctx->GetPropertyStr(options, CString::FromNul(std_name[i], CSTRING_MAX_LEN));
             if (JS_IsException(val))
                 goto exception;
             if (!JS_IsUndefined(val)) {
@@ -3318,7 +3318,7 @@ static JSValue js_os_exec(JSContext *ctx, JSValueConst this_val,
             }
         }
 
-        val = ctx->GetPropertyStr(options, "env");
+        val = ctx->GetPropertyStr(options, CSTR("env"));
         if (JS_IsException(val))
             goto exception;
         if (!JS_IsUndefined(val)) {
@@ -3328,7 +3328,7 @@ static JSValue js_os_exec(JSContext *ctx, JSValueConst this_val,
                 goto exception;
         }
 
-        val = ctx->GetPropertyStr(options, "uid");
+        val = ctx->GetPropertyStr(options, CSTR("uid"));
         if (JS_IsException(val))
             goto exception;
         if (!JS_IsUndefined(val)) {
@@ -3338,7 +3338,7 @@ static JSValue js_os_exec(JSContext *ctx, JSValueConst this_val,
                 goto exception;
         }
 
-        val = ctx->GetPropertyStr(options, "gid");
+        val = ctx->GetPropertyStr(options, CSTR("gid"));
         if (JS_IsException(val))
             goto exception;
         if (!JS_IsUndefined(val)) {
@@ -3716,7 +3716,7 @@ static JSValue js_worker_ctor_internal(JSContext *ctx, JSValueConst new_target,
     if (JS_IsUndefined(new_target)) {
         proto = ctx->GetClassProto(js_worker_class_id);
     } else {
-        proto = ctx->GetPropertyStr(new_target, "prototype");
+        proto = ctx->GetPropertyStr(new_target, CSTR("prototype"));
         if (JS_IsException(proto))
             goto fail;
     }
@@ -4071,7 +4071,7 @@ static int js_os_init(JSContext *ctx, JSModuleDef *m)
         proto = ctx->NewObject();
         ctx->SetPropertyFunctionList(proto, js_worker_proto_funcs, countof(js_worker_proto_funcs));
 
-        obj = ctx->NewCFunction2(js_worker_ctor, "Worker", 1,
+        obj = ctx->NewCFunction2(js_worker_ctor, CSTR("Worker"), 1,
                                JS_CFUNC_constructor, 0);
         ctx->SetConstructor(obj, proto);
 
@@ -4079,12 +4079,12 @@ static int js_os_init(JSContext *ctx, JSModuleDef *m)
 
         /* set 'Worker.parent' if necessary */
         if (ts->recv_pipe && ts->send_pipe) {
-            ctx->DefinePropertyValueStr(obj, "parent",
+            ctx->DefinePropertyValueStr(obj, CSTR("parent"),
                                       js_worker_ctor_internal(ctx, JS_UNDEFINED, ts->recv_pipe, ts->send_pipe),
                                       JS_PROP_C_W_E);
         }
 
-        ctx->SetModuleExport(m, "Worker", obj);
+        ctx->SetModuleExport(m, CSTR("Worker"), obj);
     }
 #endif /* USE_WORKER */
 
@@ -4095,12 +4095,12 @@ static int js_os_init(JSContext *ctx, JSModuleDef *m)
 JSModuleDef *js_init_module_os(JSContext *ctx, const char *module_name)
 {
     JSModuleDef *m;
-    m = ctx->NewCModule(module_name, js_os_init);
+    m = ctx->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), js_os_init);
     if (!m)
         return NULL;
     ctx->AddModuleExportList(m, js_os_funcs, countof(js_os_funcs));
 #ifdef USE_WORKER
-    ctx->AddModuleExport(m, "Worker");
+    ctx->AddModuleExport(m, CSTR("Worker"));
 #endif
     return m;
 }
@@ -4151,28 +4151,28 @@ void js_std_add_helpers(JSContext *ctx, int argc, char **argv)
     global_obj = JS_GetGlobalObject(ctx);
 
     console = ctx->NewObject();
-    ctx->SetPropertyStr(console, "log",
-                      ctx->NewCFunction(js_console_log, "log", 1));
-    ctx->SetPropertyStr(global_obj, "console", console);
+    ctx->SetPropertyStr(console, CSTR("log"),
+                      ctx->NewCFunction(js_console_log, CSTR("log"), 1));
+    ctx->SetPropertyStr(global_obj, CSTR("console"), console);
 
     performance = ctx->NewObject();
-    ctx->SetPropertyStr(performance, "now",
-                      ctx->NewCFunction(js_os_now, "now", 0));
-    ctx->SetPropertyStr(global_obj, "performance", performance);
+    ctx->SetPropertyStr(performance, CSTR("now"),
+                      ctx->NewCFunction(js_os_now, CSTR("now"), 0));
+    ctx->SetPropertyStr(global_obj, CSTR("performance"), performance);
 
     /* same methods as the mozilla JS shell */
     if (argc >= 0) {
         args = ctx->NewArray();
         for(i = 0; i < argc; i++) {
-            ctx->SetPropertyUint32(args, i, ctx->NewString(argv[i]));
+            ctx->SetPropertyUint32(args, i, ctx->NewString(CString::FromNul(argv[i], CSTRING_MAX_LEN)));
         }
-        ctx->SetPropertyStr(global_obj, "scriptArgs", args);
+        ctx->SetPropertyStr(global_obj, CSTR("scriptArgs"), args);
     }
 
-    ctx->SetPropertyStr(global_obj, "print",
-                      ctx->NewCFunction(js_print, "print", 1));
-    ctx->SetPropertyStr(global_obj, "__loadScript",
-                      ctx->NewCFunction(js_loadScript, "__loadScript", 1));
+    ctx->SetPropertyStr(global_obj, CSTR("print"),
+                      ctx->NewCFunction(js_print, CSTR("print"), 1));
+    ctx->SetPropertyStr(global_obj, CSTR("__loadScript"),
+                      ctx->NewCFunction(js_loadScript, CSTR("__loadScript"), 1));
 
     ctx->FreeValue(global_obj);
 }

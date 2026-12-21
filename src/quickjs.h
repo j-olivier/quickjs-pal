@@ -32,6 +32,35 @@
 #include "pal/pal.h"
 
 #ifdef __cplusplus
+/* Bounded, non-owning view of 8-bit character data. It is built either from
+   a string literal with CSTR() (the length is known at compile time, and a
+   non-literal is rejected by the compiler) or from an explicit pointer and
+   length. A bare const char * is deliberately not convertible, so that no
+   unbounded nul-terminated read can be introduced by accident. */
+struct CString {
+    const char *p;
+    size_t len;
+    constexpr CString() : p(nullptr), len(0) {}
+    constexpr CString(const char *p1, size_t len1) : p(p1), len(len1) {}
+    CString(const char *) = delete;
+
+    /* Bounded conversions of nul-terminated data that is not a source
+       literal (OS or host data, tables, fixed size buffers). The length is
+       never read past the given limit. */
+    static CString FromNul(const char *s, size_t max_len) {
+        size_t n = 0;
+        while (n < max_len && s[n] != 0)
+            n++;
+        return CString(s, n);
+    }
+    template <size_t N> static CString FromArray(const char (&a)[N]) {
+        return FromNul(a, N);
+    }
+};
+#define CSTR(s) CString("" s, sizeof(s) - 1)
+/* upper bound used when converting nul-terminated pointers of unknown size */
+#define CSTRING_MAX_LEN 4096
+
 extern "C" {
 #endif
 
@@ -699,10 +728,12 @@ typedef union JSCFunctionType {
 
 
 
+
+
 /* C property definition */
 
 typedef struct JSCFunctionListEntry {
-    const char *name;
+    CString name;
     uint8_t prop_flags;
     uint8_t def_type;
     int16_t magic;
@@ -717,14 +748,14 @@ typedef struct JSCFunctionListEntry {
             JSCFunctionType set;
         } getset;
         struct {
-            const char *name;
+            CString name;
             int base;
         } alias;
         struct {
             const struct JSCFunctionListEntry *tab;
             int len;
         } prop_list;
-        const char *str;
+        CString str;
         int32_t i32;
         int64_t i64;
         double f64;
@@ -745,22 +776,22 @@ typedef struct JSCFunctionListEntry {
 #define JS_DEF_PROP_BOOL     11
 
 /* Note: c++ does not like nested designators */
-#define JS_CFUNC_DEF(name, length, func1) { name, JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE, JS_DEF_CFUNC, 0, .u = { .func = { length, JS_CFUNC_generic, { .generic = func1 } } } }
-#define JS_CFUNC_MAGIC_DEF(name, length, func1, magic) { name, JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE, JS_DEF_CFUNC, magic, .u = { .func = { length, JS_CFUNC_generic_magic, { .generic_magic = func1 } } } }
-#define JS_CFUNC_SPECIAL_DEF(name, length, cproto, func1) { name, JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE, JS_DEF_CFUNC, 0, .u = { .func = { length, JS_CFUNC_ ## cproto, { .cproto = func1 } } } }
-#define JS_ITERATOR_NEXT_DEF(name, length, func1, magic) { name, JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE, JS_DEF_CFUNC, magic, .u = { .func = { length, JS_CFUNC_iterator_next, { .iterator_next = func1 } } } }
-#define JS_CGETSET_DEF(name, fgetter, fsetter) { name, JS_PROP_CONFIGURABLE, JS_DEF_CGETSET, 0, .u = { .getset = { .get = { .getter = fgetter }, .set = { .setter = fsetter } } } }
-#define JS_CGETSET_MAGIC_DEF(name, fgetter, fsetter, magic) { name, JS_PROP_CONFIGURABLE, JS_DEF_CGETSET_MAGIC, magic, .u = { .getset = { .get = { .getter_magic = fgetter }, .set = { .setter_magic = fsetter } } } }
-#define JS_PROP_STRING_DEF(name, cstr, prop_flags) { name, prop_flags, JS_DEF_PROP_STRING, 0, .u = { .str = cstr } }
-#define JS_PROP_INT32_DEF(name, val, prop_flags) { name, prop_flags, JS_DEF_PROP_INT32, 0, .u = { .i32 = val } }
-#define JS_PROP_INT64_DEF(name, val, prop_flags) { name, prop_flags, JS_DEF_PROP_INT64, 0, .u = { .i64 = val } }
-#define JS_PROP_DOUBLE_DEF(name, val, prop_flags) { name, prop_flags, JS_DEF_PROP_DOUBLE, 0, .u = { .f64 = val } }
-#define JS_PROP_UNDEFINED_DEF(name, prop_flags) { name, prop_flags, JS_DEF_PROP_UNDEFINED, 0, .u = { .i32 = 0 } }
-#define JS_PROP_ATOM_DEF(name, val, prop_flags) { name, prop_flags, JS_DEF_PROP_ATOM, 0, .u = { .i32 = val } }
-#define JS_PROP_BOOL_DEF(name, val, prop_flags) { name, prop_flags, JS_DEF_PROP_BOOL, 0, .u = { .i32 = val } }
-#define JS_OBJECT_DEF(name, tab, len, prop_flags) { name, prop_flags, JS_DEF_OBJECT, 0, .u = { .prop_list = { tab, len } } }
-#define JS_ALIAS_DEF(name, from) { name, JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE, JS_DEF_ALIAS, 0, .u = { .alias = { from, -1 } } }
-#define JS_ALIAS_BASE_DEF(name, from, base) { name, JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE, JS_DEF_ALIAS, 0, .u = { .alias = { from, base } } }
+#define JS_CFUNC_DEF(name, length, func1) { CSTR(name), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE, JS_DEF_CFUNC, 0, .u = { .func = { length, JS_CFUNC_generic, { .generic = func1 } } } }
+#define JS_CFUNC_MAGIC_DEF(name, length, func1, magic) { CSTR(name), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE, JS_DEF_CFUNC, magic, .u = { .func = { length, JS_CFUNC_generic_magic, { .generic_magic = func1 } } } }
+#define JS_CFUNC_SPECIAL_DEF(name, length, cproto, func1) { CSTR(name), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE, JS_DEF_CFUNC, 0, .u = { .func = { length, JS_CFUNC_ ## cproto, { .cproto = func1 } } } }
+#define JS_ITERATOR_NEXT_DEF(name, length, func1, magic) { CSTR(name), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE, JS_DEF_CFUNC, magic, .u = { .func = { length, JS_CFUNC_iterator_next, { .iterator_next = func1 } } } }
+#define JS_CGETSET_DEF(name, fgetter, fsetter) { CSTR(name), JS_PROP_CONFIGURABLE, JS_DEF_CGETSET, 0, .u = { .getset = { .get = { .getter = fgetter }, .set = { .setter = fsetter } } } }
+#define JS_CGETSET_MAGIC_DEF(name, fgetter, fsetter, magic) { CSTR(name), JS_PROP_CONFIGURABLE, JS_DEF_CGETSET_MAGIC, magic, .u = { .getset = { .get = { .getter_magic = fgetter }, .set = { .setter_magic = fsetter } } } }
+#define JS_PROP_STRING_DEF(name, cstr, prop_flags) { CSTR(name), prop_flags, JS_DEF_PROP_STRING, 0, .u = { .str = CSTR(cstr) } }
+#define JS_PROP_INT32_DEF(name, val, prop_flags) { CSTR(name), prop_flags, JS_DEF_PROP_INT32, 0, .u = { .i32 = val } }
+#define JS_PROP_INT64_DEF(name, val, prop_flags) { CSTR(name), prop_flags, JS_DEF_PROP_INT64, 0, .u = { .i64 = val } }
+#define JS_PROP_DOUBLE_DEF(name, val, prop_flags) { CSTR(name), prop_flags, JS_DEF_PROP_DOUBLE, 0, .u = { .f64 = val } }
+#define JS_PROP_UNDEFINED_DEF(name, prop_flags) { CSTR(name), prop_flags, JS_DEF_PROP_UNDEFINED, 0, .u = { .i32 = 0 } }
+#define JS_PROP_ATOM_DEF(name, val, prop_flags) { CSTR(name), prop_flags, JS_DEF_PROP_ATOM, 0, .u = { .i32 = val } }
+#define JS_PROP_BOOL_DEF(name, val, prop_flags) { CSTR(name), prop_flags, JS_DEF_PROP_BOOL, 0, .u = { .i32 = val } }
+#define JS_OBJECT_DEF(name, tab, len, prop_flags) { CSTR(name), prop_flags, JS_DEF_OBJECT, 0, .u = { .prop_list = { tab, len } } }
+#define JS_ALIAS_DEF(name, from) { CSTR(name), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE, JS_DEF_ALIAS, 0, .u = { .alias = { CSTR(from), -1 } } }
+#define JS_ALIAS_BASE_DEF(name, from, base) { CSTR(name), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE, JS_DEF_ALIAS, 0, .u = { .alias = { CSTR(from), base } } }
 
 
 #define JS_NEW_CTOR_NO_GLOBAL   (1 << 0) /* don't create a global binding */

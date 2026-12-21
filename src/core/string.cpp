@@ -22,9 +22,9 @@ JSValue js_new_string8_len(JSContext *ctx, const char *buf, int len)
     return JS_MKPTR(JS_TAG_STRING, str);
 }
 
-JSValue js_new_string8(JSContext *ctx, const char *buf)
+JSValue js_new_string8(JSContext *ctx, CString str)
 {
-    return js_new_string8_len(ctx, buf, strlen(buf));
+    return js_new_string8_len(ctx, str.p, str.len);
 }
 
 JSValue js_new_string16_len(JSContext *ctx, const uint16_t *buf, int len)
@@ -309,9 +309,9 @@ static int string_buffer_write16(StringBuffer *s, const uint16_t *p, int len)
 }
 
 /* appending an ASCII string */
-int string_buffer_puts8(StringBuffer *s, const char *str)
+int string_buffer_puts8(StringBuffer *s, CString str)
 {
-    return string_buffer_write8(s, (const uint8_t *)str, strlen(str));
+    return string_buffer_write8(s, (const uint8_t *)str.p, str.len);
 }
 
 int string_buffer_concat(StringBuffer *s, const JSString *p,
@@ -481,8 +481,8 @@ JSValue JSContext::NewStringLen(const char *buf, size_t buf_len)
     return JS_EXCEPTION;
 }
 
-JSValue JS_ConcatString3(JSContext *ctx, const char *str1,
-                                JSValue str2, const char *str3)
+JSValue JS_ConcatString3(JSContext *ctx, CString str1,
+                                JSValue str2, CString str3)
 {
     StringBuffer b_s, *b = &b_s;
     int len1, len3;
@@ -494,15 +494,15 @@ JSValue JS_ConcatString3(JSContext *ctx, const char *str1,
             goto fail;
     }
     p = JS_VALUE_GET_STRING(str2);
-    len1 = strlen(str1);
-    len3 = strlen(str3);
+    len1 = str1.len;
+    len3 = str3.len;
 
     if (string_buffer_init2(ctx, b, len1 + p->len + len3, p->is_wide_char))
         goto fail;
 
-    string_buffer_write8(b, (const uint8_t *)str1, len1);
+    string_buffer_write8(b, (const uint8_t *)str1.p, len1);
     string_buffer_concat(b, p, 0, p->len);
-    string_buffer_write8(b, (const uint8_t *)str3, len3);
+    string_buffer_write8(b, (const uint8_t *)str3.p, len3);
 
     ctx->FreeValue(str2);
     return string_buffer_end(b);
@@ -512,7 +512,7 @@ JSValue JS_ConcatString3(JSContext *ctx, const char *str1,
     return JS_EXCEPTION;
 }
 
-JSValue JSContext::NewAtomString(const char *str)
+JSValue JSContext::NewAtomString(CString str)
 {
     JSContext *ctx = this;
     JSAtom atom = ctx->NewAtom(str);

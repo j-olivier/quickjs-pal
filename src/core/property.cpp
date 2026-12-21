@@ -1357,7 +1357,7 @@ JSValue JS_GetPropertyInt64(JSContext *ctx, JSValueConst obj, int64_t idx)
     return val;
 }
 
-JSValue JSContext::GetPropertyStr(JSValueConst this_obj, const char *prop)
+JSValue JSContext::GetPropertyStr(JSValueConst this_obj, CString prop)
 {
     JSContext *ctx = this;
     JSAtom atom;
@@ -2377,7 +2377,7 @@ int JSContext::SetPropertyInt64(JSValueConst this_obj, int64_t idx, JSValue val)
     return res;
 }
 
-int JSContext::SetPropertyStr(JSValueConst this_obj, const char *prop, JSValue val)
+int JSContext::SetPropertyStr(JSValueConst this_obj, CString prop, JSValue val)
 {
     JSContext *ctx = this;
     JSAtom atom;
@@ -3052,7 +3052,7 @@ int JS_DefinePropertyValueInt64(JSContext *ctx, JSValueConst this_obj,
                                        val, flags);
 }
 
-int JSContext::DefinePropertyValueStr(JSValueConst this_obj, const char *prop, JSValue val, int flags)
+int JSContext::DefinePropertyValueStr(JSValueConst this_obj, CString prop, JSValue val, int flags)
 {
     JSContext *ctx = this;
     JSAtom atom;

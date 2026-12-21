@@ -510,7 +510,7 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
     }
 
     /* 3. Read language option */
-    val = ctx->GetPropertyStr(options, "language");
+    val = ctx->GetPropertyStr(options, CSTR("language"));
     if (JS_IsException(val)) goto fail;
     if (!JS_IsUndefined(val)) {
         str = ctx->ToCStringNZ(val);
@@ -527,7 +527,7 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
     }
 
     /* 4. Read script option */
-    val = ctx->GetPropertyStr(options, "script");
+    val = ctx->GetPropertyStr(options, CSTR("script"));
     if (JS_IsException(val)) goto fail;
     if (!JS_IsUndefined(val)) {
         str = ctx->ToCStringNZ(val);
@@ -545,7 +545,7 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
     }
 
     /* 5. Read region option */
-    val = ctx->GetPropertyStr(options, "region");
+    val = ctx->GetPropertyStr(options, CSTR("region"));
     if (JS_IsException(val)) goto fail;
     if (!JS_IsUndefined(val)) {
         str = ctx->ToCStringNZ(val);
@@ -563,7 +563,7 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
     }
 
     /* 6. Read variants option */
-    val = ctx->GetPropertyStr(options, "variants");
+    val = ctx->GetPropertyStr(options, CSTR("variants"));
     if (JS_IsException(val)) goto fail;
     if (!JS_IsUndefined(val)) {
         str = ctx->ToCStringNZ(val);
@@ -652,7 +652,7 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
     /* 8. Read and validate unicode extension options */
     {
         /* calendar */
-        val = ctx->GetPropertyStr(options, "calendar");
+        val = ctx->GetPropertyStr(options, CSTR("calendar"));
         if (JS_IsException(val)) goto fail;
         if (!JS_IsUndefined(val)) {
             str = ctx->ToCStringNZ(val);
@@ -691,7 +691,7 @@ if (!str) goto fail;
         }
 
         /* collation */
-        val = ctx->GetPropertyStr(options, "collation");
+        val = ctx->GetPropertyStr(options, CSTR("collation"));
         if (JS_IsException(val)) goto fail;
         if (!JS_IsUndefined(val)) {
             str = ctx->ToCStringNZ(val);
@@ -733,7 +733,7 @@ if (!str) goto fail;
         }
 
         /* firstDayOfWeek */
-        val = ctx->GetPropertyStr(options, "firstDayOfWeek");
+        val = ctx->GetPropertyStr(options, CSTR("firstDayOfWeek"));
         if (JS_IsException(val)) goto fail;
         if (!JS_IsUndefined(val)) {
             str = ctx->ToCStringNZ(val);
@@ -776,7 +776,7 @@ if (!str) goto fail;
         }
 
         /* hourCycle */
-        val = ctx->GetPropertyStr(options, "hourCycle");
+        val = ctx->GetPropertyStr(options, CSTR("hourCycle"));
         if (JS_IsException(val)) goto fail;
         if (!JS_IsUndefined(val)) {
             str = ctx->ToCStringNZ(val);
@@ -804,7 +804,7 @@ if (!str) goto fail;
         }
 
         /* caseFirst */
-        val = ctx->GetPropertyStr(options, "caseFirst");
+        val = ctx->GetPropertyStr(options, CSTR("caseFirst"));
         if (JS_IsException(val)) goto fail;
         if (!JS_IsUndefined(val)) {
             str = ctx->ToCStringNZ(val);
@@ -832,7 +832,7 @@ if (!str) goto fail;
         }
 
         /* numeric */
-        val = ctx->GetPropertyStr(options, "numeric");
+        val = ctx->GetPropertyStr(options, CSTR("numeric"));
         if (JS_IsException(val)) goto fail;
         if (!JS_IsUndefined(val)) {
             int bool_val = ctx->ToBool(val);
@@ -856,7 +856,7 @@ if (!str) goto fail;
         }
 
         /* numberingSystem */
-        val = ctx->GetPropertyStr(options, "numberingSystem");
+        val = ctx->GetPropertyStr(options, CSTR("numberingSystem"));
         if (JS_IsException(val)) goto fail;
         if (!JS_IsUndefined(val)) {
             str = ctx->ToCStringNZ(val);
@@ -1140,7 +1140,7 @@ JSValue js_locale_get_locale_string(JSContext *ctx, JSValueConst val)
 {
     JSLocaleData *s = (JSLocaleData*)JS_GetOpaque(val, js_locale_class_id);
     if (s)
-        return ctx->NewString(s->locale);
+        return ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
@@ -1265,7 +1265,7 @@ static JSValue js_locale_get_language(JSContext *ctx, JSValueConst this_val)
     if (!s)
         return JS_EXCEPTION;
     if (s->language)
-        return ctx->NewString(s->language);
+        return ctx->NewString(CString::FromNul(s->language, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
@@ -1275,7 +1275,7 @@ static JSValue js_locale_get_script(JSContext *ctx, JSValueConst this_val)
     if (!s)
         return JS_EXCEPTION;
     if (s->script)
-        return ctx->NewString(s->script);
+        return ctx->NewString(CString::FromNul(s->script, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
@@ -1285,7 +1285,7 @@ static JSValue js_locale_get_region(JSContext *ctx, JSValueConst this_val)
     if (!s)
         return JS_EXCEPTION;
     if (s->region)
-        return ctx->NewString(s->region);
+        return ctx->NewString(CString::FromNul(s->region, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
@@ -1295,7 +1295,7 @@ static JSValue js_locale_get_baseName(JSContext *ctx, JSValueConst this_val)
     if (!s)
         return JS_EXCEPTION;
     if (s->baseName)
-        return ctx->NewString(s->baseName);
+        return ctx->NewString(CString::FromNul(s->baseName, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
@@ -1305,7 +1305,7 @@ static JSValue js_locale_get_variants(JSContext *ctx, JSValueConst this_val)
     if (!s)
         return JS_EXCEPTION;
     if (s->variants)
-        return ctx->NewString(s->variants);
+        return ctx->NewString(CString::FromNul(s->variants, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
@@ -1315,7 +1315,7 @@ static JSValue js_locale_get_calendar(JSContext *ctx, JSValueConst this_val)
     if (!s)
         return JS_EXCEPTION;
     if (s->calendar)
-        return ctx->NewString(s->calendar);
+        return ctx->NewString(CString::FromNul(s->calendar, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
@@ -1325,7 +1325,7 @@ static JSValue js_locale_get_collation(JSContext *ctx, JSValueConst this_val)
     if (!s)
         return JS_EXCEPTION;
     if (s->collation)
-        return ctx->NewString(s->collation);
+        return ctx->NewString(CString::FromNul(s->collation, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
@@ -1335,7 +1335,7 @@ static JSValue js_locale_get_hourCycle(JSContext *ctx, JSValueConst this_val)
     if (!s)
         return JS_EXCEPTION;
     if (s->hourCycle)
-        return ctx->NewString(s->hourCycle);
+        return ctx->NewString(CString::FromNul(s->hourCycle, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
@@ -1345,7 +1345,7 @@ static JSValue js_locale_get_numberingSystem(JSContext *ctx, JSValueConst this_v
     if (!s)
         return JS_EXCEPTION;
     if (s->numberingSystem)
-        return ctx->NewString(s->numberingSystem);
+        return ctx->NewString(CString::FromNul(s->numberingSystem, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
@@ -1355,7 +1355,7 @@ static JSValue js_locale_get_caseFirst(JSContext *ctx, JSValueConst this_val)
     if (!s)
         return JS_EXCEPTION;
     if (s->caseFirst)
-        return ctx->NewString(s->caseFirst);
+        return ctx->NewString(CString::FromNul(s->caseFirst, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
@@ -1375,7 +1375,7 @@ static JSValue js_locale_get_firstDayOfWeek(JSContext *ctx, JSValueConst this_va
     if (!s)
         return JS_EXCEPTION;
     if (s->firstDayOfWeek)
-        return ctx->NewString(s->firstDayOfWeek);
+        return ctx->NewString(CString::FromNul(s->firstDayOfWeek, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
@@ -1647,7 +1647,7 @@ static JSValue js_locale_maximize(JSContext *ctx, JSValueConst this_val,
             return JS_EXCEPTION;
         }
         ctor = ctx->GetContextValue(JS_INTL_CTOR_LOCALE);
-        args[0] = ctx->NewString((const char *)db.buf);
+        args[0] = ctx->NewString(CString::FromNul((const char *)db.buf, db.size));
         result = ctx->CallConstructor(ctor, 1, args);
         ctx->FreeValue(args[0]);
         ctx->FreeValue(ctor);
@@ -1723,7 +1723,7 @@ static JSValue js_locale_minimize(JSContext *ctx, JSValueConst this_val,
             return JS_EXCEPTION;
         }
         ctor = ctx->GetContextValue(JS_INTL_CTOR_LOCALE);
-        args[0] = ctx->NewString((const char *)db.buf);
+        args[0] = ctx->NewString(CString::FromNul((const char *)db.buf, db.size));
         result = ctx->CallConstructor(ctor, 1, args);
         ctx->FreeValue(args[0]);
         ctx->FreeValue(ctor);
@@ -1747,7 +1747,7 @@ static JSValue locale_new_string_array(JSContext *ctx, const char *const *items,
         return arr;
     for (i = 0; i < n; i++) {
         if (ctx->DefinePropertyValueUint32(arr, (uint32_t)i,
-                                          ctx->NewString(items[i]),
+                                          ctx->NewString(CString::FromNul(items[i], CSTRING_MAX_LEN)),
                                           JS_PROP_C_W_E) < 0) {
             ctx->FreeValue(arr);
             return JS_EXCEPTION;
@@ -2062,14 +2062,14 @@ static JSValue js_locale_getTextInfo(JSContext *ctx, JSValueConst this_val,
     }
     for (i = 0; script && i < script_dir_count; i++) {
         if (!strcmp(script_dir_tab[i].script, script)) {
-            ctx->DefinePropertyValueStr(obj, "direction",
-                                      ctx->NewString(script_dir_tab[i].dir ? "rtl" : "ltr"),
+            ctx->DefinePropertyValueStr(obj, CSTR("direction"),
+                                      ctx->NewString(script_dir_tab[i].dir ? CSTR("rtl") : CSTR("ltr")),
                                       JS_PROP_C_W_E);
             return obj;
         }
     }
     /* the direction of an unknown script cannot be determined */
-    ctx->DefinePropertyValueStr(obj, "direction", JS_UNDEFINED, JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("direction"), JS_UNDEFINED, JS_PROP_C_W_E);
     return obj;
 }
 
@@ -2201,7 +2201,7 @@ static JSValue js_locale_getWeekInfo(JSContext *ctx, JSValueConst this_val,
     obj = ctx->NewObject();
     if (JS_IsException(obj))
         return JS_EXCEPTION;
-    ctx->DefinePropertyValueStr(obj, "firstDay", ctx->NewInt32(firstDay),
+    ctx->DefinePropertyValueStr(obj, CSTR("firstDay"), ctx->NewInt32(firstDay),
                               JS_PROP_C_W_E);
     /* the weekend runs from weekendStart to weekendEnd, wrapping around */
     ndays = 0;
@@ -2227,7 +2227,7 @@ static JSValue js_locale_getWeekInfo(JSContext *ctx, JSValueConst this_val,
         ctx->DefinePropertyValueUint32(weekend, (uint32_t)i,
                                      ctx->NewInt32(days[i]), JS_PROP_C_W_E);
     }
-    ctx->DefinePropertyValueStr(obj, "weekend", weekend, JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("weekend"), weekend, JS_PROP_C_W_E);
     return obj;
 }
 
@@ -2237,7 +2237,7 @@ static JSValue js_locale_toString(JSContext *ctx, JSValueConst this_val,
     JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewString(s->locale);
+    return ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN));
 }
 
 static const JSCFunctionListEntry js_locale_proto_funcs[] = {

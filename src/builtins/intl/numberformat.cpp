@@ -1344,7 +1344,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
         }
 
         {
-            JSValue ns_val = ctx->GetPropertyStr(options, "numberingSystem");
+            JSValue ns_val = ctx->GetPropertyStr(options, CSTR("numberingSystem"));
             if (JS_IsException(ns_val))
                 goto fail;
             if (!JS_IsUndefined(ns_val)) {
@@ -1400,7 +1400,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
         }
 
         {
-            JSValue currency_val = ctx->GetPropertyStr(options, "currency");
+            JSValue currency_val = ctx->GetPropertyStr(options, CSTR("currency"));
             if (JS_IsException(currency_val))
                 goto fail;
             if (!JS_IsUndefined(currency_val)) {
@@ -1462,7 +1462,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
         }
 
         {
-            JSValue unit_val = ctx->GetPropertyStr(options, "unit");
+            JSValue unit_val = ctx->GetPropertyStr(options, CSTR("unit"));
             if (JS_IsException(unit_val))
                 goto fail;
             if (!JS_IsUndefined(unit_val)) {
@@ -1669,7 +1669,7 @@ JSValue js_numberformat_constructor(JSContext *ctx,
         /* useGrouping: GetBooleanOrStringNumberFormatOption */
         {
             static const char *ug_string_values[] = {"min2", "auto", "always", "true", "false"};
-            JSValue v = ctx->GetPropertyStr(options, "useGrouping");
+            JSValue v = ctx->GetPropertyStr(options, CSTR("useGrouping"));
             if (JS_IsException(v))
                 goto fail;
             if (JS_IsUndefined(v)) {
@@ -1924,7 +1924,7 @@ static JSValue nf_finish_with_digits(JSContext *ctx, DynBuf *db, int numberingSy
     }
 
     if (numberingSystem == NS_LATN) {
-        ret = ctx->NewString((char *)db->buf);
+        ret = ctx->NewString(CString::FromNul((const char *)db->buf, db->size));
         dbuf_free(db);
         return ret;
     }
@@ -1952,7 +1952,7 @@ static JSValue nf_finish_with_digits(JSContext *ctx, DynBuf *db, int numberingSy
     }
     new_buf[j] = '\0';
     dbuf_free(db);
-    ret = ctx->NewString(new_buf);
+    ret = ctx->NewString(CString::FromNul(new_buf, CSTRING_MAX_LEN));
     js_free(ctx, new_buf);
     return ret;
 }
@@ -2019,10 +2019,10 @@ static void nf_add_part(JSContext *ctx, JSValue parts, const char *type, const c
     part = ctx->NewObject();
     if (JS_IsException(part))
         return;
-    ctx->SetPropertyStr(part, "type", ctx->NewString(type));
-    ctx->SetPropertyStr(part, "value", ctx->NewString(value));
+    ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CString::FromNul(type, CSTRING_MAX_LEN)));
+    ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromNul(value, CSTRING_MAX_LEN)));
 
-    lv = ctx->GetPropertyStr(parts, "length");
+    lv = ctx->GetPropertyStr(parts, CSTR("length"));
     if (!JS_IsException(lv)) {
         ctx->ToInt32(&len, lv);
         ctx->FreeValue(lv);
@@ -2700,7 +2700,7 @@ static JSValue intl_mv_format_unit(JSContext *ctx, IntlMV *mv, JSNumberFormatDat
             ctx->FreeValue(num_str);
             return JS_EXCEPTION;
         }
-        ret = ctx->NewString((char *)db.buf);
+        ret = ctx->NewString(CString::FromNul((const char *)db.buf, db.size));
         dbuf_free(&db);
         ctx->FreeValue(num_str);
 
@@ -2720,7 +2720,7 @@ static JSValue intl_mv_format_unit(JSContext *ctx, IntlMV *mv, JSNumberFormatDat
 
     prefix = unit_pattern;
     prefix_len = (int)(num_pos - unit_pattern);
-    suffix = num_pos + strlen("{number}");
+    suffix = num_pos + (sizeof("{number}") - 1);
 
     js_intl_dbuf_init(ctx, &db);
 
@@ -2775,7 +2775,7 @@ static JSValue intl_mv_format_unit(JSContext *ctx, IntlMV *mv, JSNumberFormatDat
         dbuf_free(&db);
         return JS_EXCEPTION;
     }
-    ret = ctx->NewString((char *)db.buf);
+    ret = ctx->NewString(CString::FromNul((const char *)db.buf, db.size));
     dbuf_free(&db);
 
     if (has_parts && *suffix) {
@@ -3063,7 +3063,7 @@ static JSValue js_numberformat_get_format(JSContext *ctx, JSValueConst this_val)
     }
 
     /* Check cached bound function */
-    bound = ctx->GetPropertyStr(unwrapped, "__boundFormat__");
+    bound = ctx->GetPropertyStr(unwrapped, CSTR("__boundFormat__"));
     if (!JS_IsUndefined(bound) && JS_IsFunction(ctx, bound)) {
         ctx->FreeValue(unwrapped);
         return bound;
@@ -3081,7 +3081,7 @@ static JSValue js_numberformat_get_format(JSContext *ctx, JSValueConst this_val)
             return bound;
         }
         /* Cache it */
-        ctx->SetPropertyStr(unwrapped, "__boundFormat__",
+        ctx->SetPropertyStr(unwrapped, CSTR("__boundFormat__"),
                           ctx->DupValue(bound));
         ret = ctx->DupValue(bound);
         ctx->FreeValue(bound);
@@ -3213,7 +3213,7 @@ static JSValue js_numberformat_formatRange(JSContext *ctx, JSValueConst this_val
         if (dbuf_error(&db))
             goto fail_range;
         {
-            JSValue ret = ctx->NewString((char *)db.buf);
+            JSValue ret = ctx->NewString(CString::FromNul((const char *)db.buf, db.size));
             dbuf_free(&db);
             ctx->FreeCString(start_cstr);
             ctx->FreeCString(end_cstr);
@@ -3227,7 +3227,7 @@ static JSValue js_numberformat_formatRange(JSContext *ctx, JSValueConst this_val
     }
 
     {
-        JSValue len_val = ctx->GetPropertyStr(start_parts, "length");
+        JSValue len_val = ctx->GetPropertyStr(start_parts, CSTR("length"));
         if (!JS_IsException(len_val)) {
             int64_t v;
             if (ctx->ToInt64(&v, len_val) == 0)
@@ -3236,7 +3236,7 @@ static JSValue js_numberformat_formatRange(JSContext *ctx, JSValueConst this_val
         }
     }
     {
-        JSValue len_val = ctx->GetPropertyStr(end_parts, "length");
+        JSValue len_val = ctx->GetPropertyStr(end_parts, CSTR("length"));
         if (!JS_IsException(len_val)) {
             int64_t v;
             if (ctx->ToInt64(&v, len_val) == 0)
@@ -3250,10 +3250,10 @@ static JSValue js_numberformat_formatRange(JSContext *ctx, JSValueConst this_val
         JSValue ep = ctx->GetPropertyUint32(end_parts, (uint32_t)i);
         int eq = 0;
         if (!JS_IsException(sp) && !JS_IsException(ep)) {
-            JSValue st = ctx->GetPropertyStr(sp, "type");
-            JSValue et = ctx->GetPropertyStr(ep, "type");
-            JSValue sv = ctx->GetPropertyStr(sp, "value");
-            JSValue ev = ctx->GetPropertyStr(ep, "value");
+            JSValue st = ctx->GetPropertyStr(sp, CSTR("type"));
+            JSValue et = ctx->GetPropertyStr(ep, CSTR("type"));
+            JSValue sv = ctx->GetPropertyStr(sp, CSTR("value"));
+            JSValue ev = ctx->GetPropertyStr(ep, CSTR("value"));
             if (!JS_IsException(st) && !JS_IsException(et) &&
                 !JS_IsException(sv) && !JS_IsException(ev)) {
                 const char *sct = ctx->ToCString(st);
@@ -3286,10 +3286,10 @@ static JSValue js_numberformat_formatRange(JSContext *ctx, JSValueConst this_val
         JSValue ep = ctx->GetPropertyUint32(end_parts, (uint32_t)(end_len - 1 - i));
         int eq = 0;
         if (!JS_IsException(sp) && !JS_IsException(ep)) {
-            JSValue st = ctx->GetPropertyStr(sp, "type");
-            JSValue et = ctx->GetPropertyStr(ep, "type");
-            JSValue sv = ctx->GetPropertyStr(sp, "value");
-            JSValue ev = ctx->GetPropertyStr(ep, "value");
+            JSValue st = ctx->GetPropertyStr(sp, CSTR("type"));
+            JSValue et = ctx->GetPropertyStr(ep, CSTR("type"));
+            JSValue sv = ctx->GetPropertyStr(sp, CSTR("value"));
+            JSValue ev = ctx->GetPropertyStr(ep, CSTR("value"));
             if (!JS_IsException(st) && !JS_IsException(et) &&
                 !JS_IsException(sv) && !JS_IsException(ev)) {
                 const char *sct = ctx->ToCString(st);
@@ -3320,7 +3320,7 @@ static JSValue js_numberformat_formatRange(JSContext *ctx, JSValueConst this_val
     for (i = 0; i < prefix_len; i++) {
         JSValue sp = ctx->GetPropertyUint32(start_parts, (uint32_t)i);
         if (!JS_IsException(sp)) {
-            JSValue st = ctx->GetPropertyStr(sp, "type");
+            JSValue st = ctx->GetPropertyStr(sp, CSTR("type"));
             if (!JS_IsException(st)) {
                 const char *sct = ctx->ToCString(st);
                 if (sct) {
@@ -3337,7 +3337,7 @@ static JSValue js_numberformat_formatRange(JSContext *ctx, JSValueConst this_val
     for (i = 0; i < suffix_len; i++) {
         JSValue sp = ctx->GetPropertyUint32(start_parts, (uint32_t)(start_len - suffix_len + i));
         if (!JS_IsException(sp)) {
-            JSValue st = ctx->GetPropertyStr(sp, "type");
+            JSValue st = ctx->GetPropertyStr(sp, CSTR("type"));
             if (!JS_IsException(st)) {
                 const char *sct = ctx->ToCString(st);
                 if (sct) {
@@ -3371,7 +3371,7 @@ static JSValue js_numberformat_formatRange(JSContext *ctx, JSValueConst this_val
         if (share_prefix) {
             JSValue sp = ctx->GetPropertyUint32(start_parts, (uint32_t)i);
             if (!JS_IsException(sp)) {
-                JSValue sv = ctx->GetPropertyStr(sp, "value");
+                JSValue sv = ctx->GetPropertyStr(sp, CSTR("value"));
                 if (!JS_IsException(sv)) {
                     const char *scv = ctx->ToCString(sv);
                     if (scv)
@@ -3387,7 +3387,7 @@ static JSValue js_numberformat_formatRange(JSContext *ctx, JSValueConst this_val
     for (i = share_prefix ? prefix_len : 0; i < start_len - (share_suffix ? suffix_len : 0); i++) {
         JSValue sp = ctx->GetPropertyUint32(start_parts, (uint32_t)i);
         if (!JS_IsException(sp)) {
-            JSValue sv = ctx->GetPropertyStr(sp, "value");
+            JSValue sv = ctx->GetPropertyStr(sp, CSTR("value"));
             if (!JS_IsException(sv)) {
                 const char *scv = ctx->ToCString(sv);
                 if (scv)
@@ -3404,7 +3404,7 @@ static JSValue js_numberformat_formatRange(JSContext *ctx, JSValueConst this_val
     for (i = share_prefix ? prefix_len : 0; i < end_len - (share_suffix ? suffix_len : 0); i++) {
         JSValue ep = ctx->GetPropertyUint32(end_parts, (uint32_t)i);
         if (!JS_IsException(ep)) {
-            JSValue ev = ctx->GetPropertyStr(ep, "value");
+            JSValue ev = ctx->GetPropertyStr(ep, CSTR("value"));
             if (!JS_IsException(ev)) {
                 const char *ecv = ctx->ToCString(ev);
                 if (ecv)
@@ -3420,7 +3420,7 @@ static JSValue js_numberformat_formatRange(JSContext *ctx, JSValueConst this_val
         if (share_suffix) {
             JSValue sp = ctx->GetPropertyUint32(start_parts, (uint32_t)(start_len - suffix_len + i));
             if (!JS_IsException(sp)) {
-                JSValue sv = ctx->GetPropertyStr(sp, "value");
+                JSValue sv = ctx->GetPropertyStr(sp, CSTR("value"));
                 if (!JS_IsException(sv)) {
                     const char *scv = ctx->ToCString(sv);
                     if (scv)
@@ -3439,7 +3439,7 @@ static JSValue js_numberformat_formatRange(JSContext *ctx, JSValueConst this_val
         goto fail_range;
     }
     {
-        JSValue ret = ctx->NewString((char *)db.buf);
+        JSValue ret = ctx->NewString(CString::FromNul((const char *)db.buf, db.size));
         dbuf_free(&db);
         ctx->FreeCString(start_cstr);
         ctx->FreeCString(end_cstr);
@@ -3506,7 +3506,7 @@ static JSValue js_numberformat_formatRangeToParts(JSContext *ctx, JSValueConst t
     }
 
     {
-        JSValue len_val = ctx->GetPropertyStr(start_parts, "length");
+        JSValue len_val = ctx->GetPropertyStr(start_parts, CSTR("length"));
         if (!JS_IsException(len_val)) {
             int64_t v;
             if (ctx->ToInt64(&v, len_val) == 0)
@@ -3515,7 +3515,7 @@ static JSValue js_numberformat_formatRangeToParts(JSContext *ctx, JSValueConst t
         }
     }
     {
-        JSValue len_val = ctx->GetPropertyStr(end_parts, "length");
+        JSValue len_val = ctx->GetPropertyStr(end_parts, CSTR("length"));
         if (!JS_IsException(len_val)) {
             int64_t v;
             if (ctx->ToInt64(&v, len_val) == 0)
@@ -3532,10 +3532,10 @@ static JSValue js_numberformat_formatRangeToParts(JSContext *ctx, JSValueConst t
             JSValue ep = ctx->GetPropertyUint32(end_parts, (uint32_t)i);
             int eq = 0;
             if (!JS_IsException(sp) && !JS_IsException(ep)) {
-                JSValue st = ctx->GetPropertyStr(sp, "type");
-                JSValue et = ctx->GetPropertyStr(ep, "type");
-                JSValue sv = ctx->GetPropertyStr(sp, "value");
-                JSValue ev = ctx->GetPropertyStr(ep, "value");
+                JSValue st = ctx->GetPropertyStr(sp, CSTR("type"));
+                JSValue et = ctx->GetPropertyStr(ep, CSTR("type"));
+                JSValue sv = ctx->GetPropertyStr(sp, CSTR("value"));
+                JSValue ev = ctx->GetPropertyStr(ep, CSTR("value"));
                 if (!JS_IsException(st) && !JS_IsException(et) &&
                     !JS_IsException(sv) && !JS_IsException(ev)) {
                     const char *sct = ctx->ToCString(st);
@@ -3573,15 +3573,15 @@ static JSValue js_numberformat_formatRangeToParts(JSContext *ctx, JSValueConst t
         JSValue part = ctx->NewObject();
         if (JS_IsException(part))
             goto fail_parts;
-        ctx->DefinePropertyValueStr(part, "type", ctx->NewString("approximatelySign"), JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(part, "value", ctx->NewString("~"), JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(part, "source", ctx->NewString("shared"), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(part, CSTR("type"), ctx->NewString(CSTR("approximatelySign")), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(part, CSTR("value"), ctx->NewString(CSTR("~")), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(part, CSTR("source"), ctx->NewString(CSTR("shared")), JS_PROP_C_W_E);
         ctx->DefinePropertyValueUint32(result, (uint32_t)0, part, JS_PROP_C_W_E);
 
         for (i = 0; i < start_len; i++) {
             JSValue sp = ctx->GetPropertyUint32(start_parts, (uint32_t)i);
-            JSValue type_val = ctx->GetPropertyStr(sp, "type");
-            JSValue value_val = ctx->GetPropertyStr(sp, "value");
+            JSValue type_val = ctx->GetPropertyStr(sp, CSTR("type"));
+            JSValue value_val = ctx->GetPropertyStr(sp, CSTR("value"));
             JSValue part2 = ctx->NewObject();
             if (JS_IsException(part2)) {
                 ctx->FreeValue(type_val);
@@ -3589,17 +3589,17 @@ static JSValue js_numberformat_formatRangeToParts(JSContext *ctx, JSValueConst t
                 ctx->FreeValue(sp);
                 goto fail_parts;
             }
-            ctx->DefinePropertyValueStr(part2, "type", type_val, JS_PROP_C_W_E);
-            ctx->DefinePropertyValueStr(part2, "value", value_val, JS_PROP_C_W_E);
-            ctx->DefinePropertyValueStr(part2, "source", ctx->NewString("shared"), JS_PROP_C_W_E);
+            ctx->DefinePropertyValueStr(part2, CSTR("type"), type_val, JS_PROP_C_W_E);
+            ctx->DefinePropertyValueStr(part2, CSTR("value"), value_val, JS_PROP_C_W_E);
+            ctx->DefinePropertyValueStr(part2, CSTR("source"), ctx->NewString(CSTR("shared")), JS_PROP_C_W_E);
             ctx->DefinePropertyValueUint32(result, (uint32_t)(i + 1), part2, JS_PROP_C_W_E);
             ctx->FreeValue(sp);
         }
     } else {
         for (i = 0; i < start_len; i++) {
             JSValue sp = ctx->GetPropertyUint32(start_parts, (uint32_t)i);
-            JSValue type_val = ctx->GetPropertyStr(sp, "type");
-            JSValue value_val = ctx->GetPropertyStr(sp, "value");
+            JSValue type_val = ctx->GetPropertyStr(sp, CSTR("type"));
+            JSValue value_val = ctx->GetPropertyStr(sp, CSTR("value"));
             JSValue part2 = ctx->NewObject();
             if (JS_IsException(part2)) {
                 ctx->FreeValue(type_val);
@@ -3607,9 +3607,9 @@ static JSValue js_numberformat_formatRangeToParts(JSContext *ctx, JSValueConst t
                 ctx->FreeValue(sp);
                 goto fail_parts;
             }
-            ctx->DefinePropertyValueStr(part2, "type", type_val, JS_PROP_C_W_E);
-            ctx->DefinePropertyValueStr(part2, "value", value_val, JS_PROP_C_W_E);
-            ctx->DefinePropertyValueStr(part2, "source", ctx->NewString("startRange"), JS_PROP_C_W_E);
+            ctx->DefinePropertyValueStr(part2, CSTR("type"), type_val, JS_PROP_C_W_E);
+            ctx->DefinePropertyValueStr(part2, CSTR("value"), value_val, JS_PROP_C_W_E);
+            ctx->DefinePropertyValueStr(part2, CSTR("source"), ctx->NewString(CSTR("startRange")), JS_PROP_C_W_E);
             ctx->DefinePropertyValueUint32(result, (uint32_t)i, part2, JS_PROP_C_W_E);
             ctx->FreeValue(sp);
         }
@@ -3619,16 +3619,16 @@ static JSValue js_numberformat_formatRangeToParts(JSContext *ctx, JSValueConst t
             const char *sep = (strstart(s->locale, "pt", NULL) || strstart(s->locale, "pt-", NULL)) ? " - " : " \u2013 ";
             if (JS_IsException(sep_part))
                 goto fail_parts;
-            ctx->DefinePropertyValueStr(sep_part, "type", ctx->NewString("literal"), JS_PROP_C_W_E);
-            ctx->DefinePropertyValueStr(sep_part, "value", ctx->NewString(sep), JS_PROP_C_W_E);
-            ctx->DefinePropertyValueStr(sep_part, "source", ctx->NewString("shared"), JS_PROP_C_W_E);
+            ctx->DefinePropertyValueStr(sep_part, CSTR("type"), ctx->NewString(CSTR("literal")), JS_PROP_C_W_E);
+            ctx->DefinePropertyValueStr(sep_part, CSTR("value"), ctx->NewString(CString::FromNul(sep, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+            ctx->DefinePropertyValueStr(sep_part, CSTR("source"), ctx->NewString(CSTR("shared")), JS_PROP_C_W_E);
             ctx->DefinePropertyValueUint32(result, (uint32_t)start_len, sep_part, JS_PROP_C_W_E);
         }
 
         for (i = 0; i < end_len; i++) {
             JSValue ep = ctx->GetPropertyUint32(end_parts, (uint32_t)i);
-            JSValue type_val = ctx->GetPropertyStr(ep, "type");
-            JSValue value_val = ctx->GetPropertyStr(ep, "value");
+            JSValue type_val = ctx->GetPropertyStr(ep, CSTR("type"));
+            JSValue value_val = ctx->GetPropertyStr(ep, CSTR("value"));
             JSValue part2 = ctx->NewObject();
             if (JS_IsException(part2)) {
                 ctx->FreeValue(type_val);
@@ -3636,9 +3636,9 @@ static JSValue js_numberformat_formatRangeToParts(JSContext *ctx, JSValueConst t
                 ctx->FreeValue(ep);
                 goto fail_parts;
             }
-            ctx->DefinePropertyValueStr(part2, "type", type_val, JS_PROP_C_W_E);
-            ctx->DefinePropertyValueStr(part2, "value", value_val, JS_PROP_C_W_E);
-            ctx->DefinePropertyValueStr(part2, "source", ctx->NewString("endRange"), JS_PROP_C_W_E);
+            ctx->DefinePropertyValueStr(part2, CSTR("type"), type_val, JS_PROP_C_W_E);
+            ctx->DefinePropertyValueStr(part2, CSTR("value"), value_val, JS_PROP_C_W_E);
+            ctx->DefinePropertyValueStr(part2, CSTR("source"), ctx->NewString(CSTR("endRange")), JS_PROP_C_W_E);
             ctx->DefinePropertyValueUint32(result, (uint32_t)(start_len + 1 + i), part2, JS_PROP_C_W_E);
             ctx->FreeValue(ep);
         }
@@ -3678,67 +3678,67 @@ static JSValue js_numberformat_resolvedOptions(JSContext *ctx, JSValueConst this
         return JS_EXCEPTION;
     }
 
-    ctx->DefinePropertyValueStr(obj, "locale",
-                               ctx->NewString(s->locale), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "numberingSystem",
-                               ctx->NewString(js_intl_numbering_system_to_string(s->numberingSystem)), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "style",
-                               ctx->NewString(nf_style_names[s->style]), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("locale"),
+                               ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("numberingSystem"),
+                               ctx->NewString(CString::FromNul(js_intl_numbering_system_to_string(s->numberingSystem), CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("style"),
+                               ctx->NewString(CString::FromNul(nf_style_names[s->style], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
 
     if (s->style == NF_STYLE_CURRENCY && s->currency) {
-        ctx->DefinePropertyValueStr(obj, "currency",
-                                   ctx->NewString(s->currency), JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, "currencyDisplay",
-                                   ctx->NewString(nf_currencydisplay_names[s->currencyDisplay]), JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, "currencySign",
-                                   ctx->NewString(nf_currencysign_names[s->currencySign]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("currency"),
+                                   ctx->NewString(CString::FromNul(s->currency, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("currencyDisplay"),
+                                   ctx->NewString(CString::FromNul(nf_currencydisplay_names[s->currencyDisplay], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("currencySign"),
+                                   ctx->NewString(CString::FromNul(nf_currencysign_names[s->currencySign], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     }
     if (s->style == NF_STYLE_UNIT && s->unit) {
-        ctx->DefinePropertyValueStr(obj, "unit",
-                                   ctx->NewString(s->unit), JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, "unitDisplay",
-                                   ctx->NewString(nf_unitdisplay_names[s->unitDisplay]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("unit"),
+                                   ctx->NewString(CString::FromNul(s->unit, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("unitDisplay"),
+                                   ctx->NewString(CString::FromNul(nf_unitdisplay_names[s->unitDisplay], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     }
 
-    ctx->DefinePropertyValueStr(obj, "minimumIntegerDigits",
+    ctx->DefinePropertyValueStr(obj, CSTR("minimumIntegerDigits"),
                                ctx->NewInt32(s->minimumIntegerDigits), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "minimumFractionDigits",
+    ctx->DefinePropertyValueStr(obj, CSTR("minimumFractionDigits"),
                                ctx->NewInt32(s->minimumFractionDigits), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "maximumFractionDigits",
+    ctx->DefinePropertyValueStr(obj, CSTR("maximumFractionDigits"),
                                ctx->NewInt32(s->maximumFractionDigits), JS_PROP_C_W_E);
 
     if (s->hasMinimumSignificantDigits || s->hasMaximumSignificantDigits) {
-        ctx->DefinePropertyValueStr(obj, "minimumSignificantDigits",
+        ctx->DefinePropertyValueStr(obj, CSTR("minimumSignificantDigits"),
                                    ctx->NewInt32(s->minimumSignificantDigits), JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, "maximumSignificantDigits",
+        ctx->DefinePropertyValueStr(obj, CSTR("maximumSignificantDigits"),
                                    ctx->NewInt32(s->maximumSignificantDigits), JS_PROP_C_W_E);
     }
 
     if (s->useGrouping == NF_GROUPING_FALSE_BOOL) {
-        ctx->DefinePropertyValueStr(obj, "useGrouping",
+        ctx->DefinePropertyValueStr(obj, CSTR("useGrouping"),
                                    ctx->NewBool(0), JS_PROP_C_W_E);
     } else {
-        ctx->DefinePropertyValueStr(obj, "useGrouping",
-                                   ctx->NewString(nf_grouping_names[s->useGrouping]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("useGrouping"),
+                                   ctx->NewString(CString::FromNul(nf_grouping_names[s->useGrouping], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     }
-    ctx->DefinePropertyValueStr(obj, "notation",
-                               ctx->NewString(nf_notation_names[s->notation]), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("notation"),
+                               ctx->NewString(CString::FromNul(nf_notation_names[s->notation], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
 
     if (s->notation == NF_NOTATION_COMPACT) {
-        ctx->DefinePropertyValueStr(obj, "compactDisplay",
-                                   ctx->NewString(nf_compact_names[s->compactDisplay]), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("compactDisplay"),
+                                   ctx->NewString(CString::FromNul(nf_compact_names[s->compactDisplay], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     }
 
-    ctx->DefinePropertyValueStr(obj, "signDisplay",
-                               ctx->NewString(nf_signdisplay_names[s->signDisplay]), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "roundingIncrement",
+    ctx->DefinePropertyValueStr(obj, CSTR("signDisplay"),
+                               ctx->NewString(CString::FromNul(nf_signdisplay_names[s->signDisplay], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("roundingIncrement"),
                                ctx->NewInt32(s->roundingIncrement), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "roundingMode",
-                               ctx->NewString(nf_roundingmode_names[s->roundingMode]), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "roundingPriority",
-                               ctx->NewString(nf_roundingpriority_names[s->roundingPriority]), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "trailingZeroDisplay",
-                               ctx->NewString(nf_trailingzero_names[s->trailingZeroDisplay]), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("roundingMode"),
+                               ctx->NewString(CString::FromNul(nf_roundingmode_names[s->roundingMode], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("roundingPriority"),
+                               ctx->NewString(CString::FromNul(nf_roundingpriority_names[s->roundingPriority], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("trailingZeroDisplay"),
+                               ctx->NewString(CString::FromNul(nf_trailingzero_names[s->trailingZeroDisplay], CSTRING_MAX_LEN)), JS_PROP_C_W_E);
 
     ctx->FreeValue(unwrapped);
     return obj;
@@ -3833,7 +3833,7 @@ JSValue js_intl_bigint_toLocaleString(JSContext *ctx, JSValueConst this_val,
     if (JS_IsException(obj))
         return obj;
 
-    func = ctx->GetPropertyStr(obj, "format");
+    func = ctx->GetPropertyStr(obj, CSTR("format"));
     if (JS_IsException(func)) {
         ctx->FreeValue(obj);
         return func;

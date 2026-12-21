@@ -25,20 +25,20 @@ int check_exception_free(JSContext *ctx, JSValue obj)
     return JS_IsException(obj);
 }
 
-static JSAtom find_atom(JSContext *ctx, const char *name)
+static JSAtom find_atom(JSContext *ctx, CString name)
 {
     JSAtom atom;
     int len;
 
-    if (*name == '[') {
-        name++;
-        len = strlen(name) - 1;
+    if (name.len > 0 && name.p[0] == '[') {
+        const char *np = name.p + 1;
+        len = name.len - 2;
         /* We assume 8 bit non null strings, which is the case for these
            symbols */
         for(atom = JS_ATOM_Symbol_toPrimitive; atom < JS_ATOM_END; atom++) {
             JSAtomStruct *p = ctx->rt->atom_array[atom];
             JSString *str = p;
-            if (str->len == len && !memcmp(str->u.str8, name, len))
+            if (str->len == len && !memcmp(str->u.str8, np, len))
                 return ctx->DupAtom(atom);
         }
         ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "find_atom: symbol name not found");
@@ -150,18 +150,20 @@ static int JS_InstantiateFunctionListItem(JSContext *ctx, JSValueConst obj,
 
             getter = JS_UNDEFINED;
             if (e->u.getset.get.generic) {
-                snprintf(buf, sizeof(buf), "get %s", e->name);
+                int n = snprintf(buf, sizeof(buf), "get %.*s", (int)e->name.len, e->name.p);
+                if (n >= (int)sizeof(buf)) n = sizeof(buf) - 1;
                 getter = ctx->NewCFunction2(e->u.getset.get.generic,
-                                          buf, 0, e->def_type == JS_DEF_CGETSET_MAGIC ? JS_CFUNC_getter_magic : JS_CFUNC_getter,
+                                          CString(buf, n), 0, e->def_type == JS_DEF_CGETSET_MAGIC ? JS_CFUNC_getter_magic : JS_CFUNC_getter,
                                           e->magic);
                 if (JS_IsException(getter))
                     return -1;
             }
             setter = JS_UNDEFINED;
             if (e->u.getset.set.generic) {
-                snprintf(buf, sizeof(buf), "set %s", e->name);
+                int n = snprintf(buf, sizeof(buf), "set %.*s", (int)e->name.len, e->name.p);
+                if (n >= (int)sizeof(buf)) n = sizeof(buf) - 1;
                 setter = ctx->NewCFunction2(e->u.getset.set.generic,
-                                          buf, 1, e->def_type == JS_DEF_CGETSET_MAGIC ? JS_CFUNC_setter_magic : JS_CFUNC_setter,
+                                          CString(buf, n), 1, e->def_type == JS_DEF_CGETSET_MAGIC ? JS_CFUNC_setter_magic : JS_CFUNC_setter,
                                           e->magic);
                 if (JS_IsException(setter)) {
                     ctx->FreeValue(getter);
@@ -304,7 +306,7 @@ int JSContext::SetConstructor(JSValueConst func_obj, JSValueConst proto)
    JS_NEW_CTOR_NO_GLOBAL is set. The new class inherit from
    parent_ctor if it is not JS_UNDEFINED. if class_id is != -1,
    class_proto[class_id] is set. */
-JSValue JSContext::NewCConstructor(int class_id, const char *name, JSCFunction *func, int length, JSCFunctionEnum cproto, int magic, JSValueConst parent_ctor, const JSCFunctionListEntry *ctor_fields, int n_ctor_fields, const JSCFunctionListEntry *proto_fields, int n_proto_fields, int flags)
+JSValue JSContext::NewCConstructor(int class_id, CString name, JSCFunction *func, int length, JSCFunctionEnum cproto, int magic, JSValueConst parent_ctor, const JSCFunctionListEntry *ctor_fields, int n_ctor_fields, const JSCFunctionListEntry *proto_fields, int n_proto_fields, int flags)
 {
     JSContext *ctx = this;
     JSValue ctor = JS_UNDEFINED, proto, parent_proto;

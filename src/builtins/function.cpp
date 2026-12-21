@@ -29,14 +29,14 @@ JSValue js_function_constructor(JSContext *ctx, JSValueConst new_target,
     string_buffer_putc8(b, '(');
 
     if (func_kind == JS_FUNC_ASYNC || func_kind == JS_FUNC_ASYNC_GENERATOR) {
-        string_buffer_puts8(b, "async ");
+        string_buffer_puts8(b, CSTR("async "));
     }
-    string_buffer_puts8(b, "function");
+    string_buffer_puts8(b, CSTR("function"));
 
     if (func_kind == JS_FUNC_GENERATOR || func_kind == JS_FUNC_ASYNC_GENERATOR) {
         string_buffer_putc8(b, '*');
     }
-    string_buffer_puts8(b, " anonymous(");
+    string_buffer_puts8(b, CSTR(" anonymous("));
 
     n = argc - 1;
     for(i = 0; i < n; i++) {
@@ -46,12 +46,12 @@ JSValue js_function_constructor(JSContext *ctx, JSValueConst new_target,
         if (string_buffer_concat_value(b, argv[i]))
             goto fail;
     }
-    string_buffer_puts8(b, "\n) {\n");
+    string_buffer_puts8(b, CSTR("\n) {\n"));
     if (n >= 0) {
         if (string_buffer_concat_value(b, argv[n]))
             goto fail;
     }
-    string_buffer_puts8(b, "\n})");
+    string_buffer_puts8(b, CSTR("\n})"));
     s = string_buffer_end(b);
     if (JS_IsException(s))
         goto fail1;
@@ -292,7 +292,7 @@ static JSValue js_function_bind(JSContext *ctx, JSValueConst this_val,
         ctx->FreeValue(name1);
         name1 = ctx->AtomToString(JS_ATOM_empty_string);
     }
-    name1 = JS_ConcatString3(ctx, "bound ", name1, "");
+    name1 = JS_ConcatString3(ctx, CSTR("bound "), name1, CSTR(""));
     if (JS_IsException(name1))
         goto exception;
     if (ctx->DefinePropertyValue(func_obj, JS_ATOM_name, name1,
@@ -323,24 +323,24 @@ static JSValue js_function_toString(JSContext *ctx, JSValueConst this_val,
     }
     {
         JSValue name;
-        const char *pref, *suff;
+        CString pref, suff;
 
         switch(func_kind) {
         default:
         case JS_FUNC_NORMAL:
-            pref = "function ";
+            pref = CSTR("function ");
             break;
         case JS_FUNC_GENERATOR:
-            pref = "function *";
+            pref = CSTR("function *");
             break;
         case JS_FUNC_ASYNC:
-            pref = "async function ";
+            pref = CSTR("async function ");
             break;
         case JS_FUNC_ASYNC_GENERATOR:
-            pref = "async function *";
+            pref = CSTR("async function *");
             break;
         }
-        suff = "() {\n    [native code]\n}";
+        suff = CSTR("() {\n    [native code]\n}");
         if (p->class_id == JS_CLASS_PROXY)
             name = JS_UNDEFINED;
         else

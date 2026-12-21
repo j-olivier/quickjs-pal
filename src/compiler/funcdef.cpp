@@ -61,7 +61,7 @@ static JSFunctionDef *js_new_function_def(JSContext *ctx,
     fd->scope_first = -1;
     fd->body_scope = -1;
 
-    fd->filename = ctx->NewAtom(filename);
+    fd->filename = ctx->NewAtom(CString::FromNul(filename, CSTRING_MAX_LEN));
     fd->source_pos = source_ptr - get_line_col_cache->buf_start;
     fd->get_line_col_cache = get_line_col_cache;
     

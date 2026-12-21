@@ -108,7 +108,7 @@ JSValue js_string_constructor(JSContext *ctx, JSValueConst new_target,
     } else {
         if (JS_IsUndefined(new_target) && JS_IsSymbol(argv[0])) {
             JSAtomStruct *p = (JSAtomStruct *)argv[0].as_ptr();
-            val = JS_ConcatString3(ctx, "Symbol(", ctx->AtomToString(ctx->rt->GetAtomIndex(p)), ")");
+            val = JS_ConcatString3(ctx, CSTR("Symbol("), ctx->AtomToString(ctx->rt->GetAtomIndex(p)), CSTR(")"));
         } else {
             val = ctx->ToString(argv[0]);
         }
@@ -706,7 +706,7 @@ static JSValue js_string_match(JSContext *ctx, JSValueConst this_val,
     args[0] = regexp;
     str = JS_UNDEFINED;
     if (atom == JS_ATOM_Symbol_matchAll) {
-        str = js_new_string8(ctx, "g");
+        str = js_new_string8(ctx, CSTR("g"));
         if (JS_IsException(str))
             goto fail;
         args[args_len++] = (JSValueConst)str;
@@ -1787,11 +1787,11 @@ static JSValue js_string_CreateHTML(JSContext *ctx, JSValueConst this_val,
     JSValue str;
     const JSString *p;
     StringBuffer b_s, *b = &b_s;
-    static struct { const char *tag, *attr; } const defs[] = {
-        { "a", "name" }, { "big", NULL }, { "blink", NULL }, { "b", NULL },
-        { "tt", NULL }, { "font", "color" }, { "font", "size" }, { "i", NULL },
-        { "a", "href" }, { "small", NULL }, { "strike", NULL },
-        { "sub", NULL }, { "sup", NULL },
+    static struct { CString tag, attr; } const defs[] = {
+        { CSTR("a"), CSTR("name") }, { CSTR("big"), {} }, { CSTR("blink"), {} }, { CSTR("b"), {} },
+        { CSTR("tt"), {} }, { CSTR("font"), CSTR("color") }, { CSTR("font"), CSTR("size") }, { CSTR("i"), {} },
+        { CSTR("a"), CSTR("href") }, { CSTR("small"), {} }, { CSTR("strike"), {} },
+        { CSTR("sub"), {} }, { CSTR("sup"), {} },
     };
 
     str = JS_ToStringCheckObject(ctx, this_val);
@@ -1800,14 +1800,14 @@ static JSValue js_string_CreateHTML(JSContext *ctx, JSValueConst this_val,
     string_buffer_init(ctx, b, 7);
     string_buffer_putc8(b, '<');
     string_buffer_puts8(b, defs[magic].tag);
-    if (defs[magic].attr) {
+    if (defs[magic].attr.p) {
         // r += " " + attr + "=\"" + value + "\"";
         JSValue value;
         int i;
 
         string_buffer_putc8(b, ' ');
         string_buffer_puts8(b, defs[magic].attr);
-        string_buffer_puts8(b, "=\"");
+        string_buffer_puts8(b, CSTR("=\""));
         value = JS_ToStringCheckObject(ctx, argv[0]);
         if (JS_IsException(value)) {
             ctx->FreeValue(str);
@@ -1818,7 +1818,7 @@ static JSValue js_string_CreateHTML(JSContext *ctx, JSValueConst this_val,
         for (i = 0; i < p->len; i++) {
             int c = string_get(p, i);
             if (c == '"') {
-                string_buffer_puts8(b, "&quot;");
+                string_buffer_puts8(b, CSTR("&quot;"));
             } else {
                 string_buffer_putc16(b, c);
             }
@@ -1829,7 +1829,7 @@ static JSValue js_string_CreateHTML(JSContext *ctx, JSValueConst this_val,
     // return r + ">" + str + "</" + tag + ">";
     string_buffer_putc8(b, '>');
     string_buffer_concat_value_free(b, str);
-    string_buffer_puts8(b, "</");
+    string_buffer_puts8(b, CSTR("</"));
     string_buffer_puts8(b, defs[magic].tag);
     string_buffer_putc8(b, '>');
     return string_buffer_end(b);

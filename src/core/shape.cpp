@@ -756,7 +756,7 @@ static JSValue js_get_function_name(JSContext *ctx, JSAtom name)
 
     name_str = ctx->AtomToString(name);
     if (JS_AtomSymbolHasDescription(ctx, name)) {
-        name_str = JS_ConcatString3(ctx, "[", name_str, "]");
+        name_str = JS_ConcatString3(ctx, CSTR("["), name_str, CSTR("]"));
     }
     return name_str;
 }
@@ -772,9 +772,9 @@ static int js_method_set_properties(JSContext *ctx, JSValueConst func_obj,
 
     name_str = js_get_function_name(ctx, name);
     if (flags & JS_PROP_HAS_GET) {
-        name_str = JS_ConcatString3(ctx, "get ", name_str, "");
+        name_str = JS_ConcatString3(ctx, CSTR("get "), name_str, CSTR(""));
     } else if (flags & JS_PROP_HAS_SET) {
-        name_str = JS_ConcatString3(ctx, "set ", name_str, "");
+        name_str = JS_ConcatString3(ctx, CSTR("set "), name_str, CSTR(""));
     }
     if (JS_IsException(name_str))
         return -1;
@@ -787,7 +787,7 @@ static int js_method_set_properties(JSContext *ctx, JSValueConst func_obj,
 
 /* Note: at least 'length' arguments will be readable in 'argv' */
 JSValue JS_NewCFunction3(JSContext *ctx, JSCFunction *func,
-                                const char *name,
+                                CString name,
                                 int length, JSCFunctionEnum cproto, int magic,
                                 JSValueConst proto_val, int n_fields)
 {
@@ -813,8 +813,8 @@ JSValue JS_NewCFunction3(JSContext *ctx, JSCFunction *func,
                          cproto == JS_CFUNC_constructor_or_func ||
                          cproto == JS_CFUNC_constructor_or_func_magic ||
                          cproto == JS_CFUNC_constructor_or_func_flags);
-    if (!name)
-        name = "";
+    if (!name.p)
+        name = CSTR("");
     name_atom = ctx->NewAtom(name);
     if (name_atom == JS_ATOM_NULL) {
         ctx->FreeValue(func_obj);
@@ -826,7 +826,7 @@ JSValue JS_NewCFunction3(JSContext *ctx, JSCFunction *func,
 }
 
 /* Note: at least 'length' arguments will be readable in 'argv' */
-JSValue JSContext::NewCFunction2(JSCFunction *func, const char *name, int length, JSCFunctionEnum cproto, int magic)
+JSValue JSContext::NewCFunction2(JSCFunction *func, CString name, int length, JSCFunctionEnum cproto, int magic)
 {
     JSContext *ctx = this;
     return JS_NewCFunction3(ctx, func, name, length, cproto, magic,

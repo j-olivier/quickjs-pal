@@ -1718,7 +1718,7 @@ int JSContext::AddIntrinsicMapSet()
         const char *name = JS_AtomGetStr(ctx, buf, sizeof(buf),
                                          JS_ATOM_Map + i);
         ft.constructor_magic = js_map_constructor;
-        obj1 = ctx->NewCConstructor(JS_CLASS_MAP + i, name,
+        obj1 = ctx->NewCConstructor(JS_CLASS_MAP + i, CString::FromNul(name, CSTRING_MAX_LEN),
                                   ft.generic, 0, JS_CFUNC_constructor_magic, i,
                                   JS_UNDEFINED,
                                   js_map_funcs, i < 2 ? countof(js_map_funcs) : 0,

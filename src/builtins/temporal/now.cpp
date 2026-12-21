@@ -183,7 +183,7 @@ static JSValue js_now_timeZoneId(JSContext *ctx, JSValueConst this_val,
     char tz[TI_TIMEZONE_BUF_SIZE];
     (void)argc; (void)argv;
     ti_get_default_timezone(tz, sizeof(tz));
-    r = ctx->NewString(tz);
+    r = ctx->NewString(CString::FromArray(tz));
     return r;
 }
 
@@ -208,7 +208,7 @@ int js_add_now(JSContext *ctx, JSValue temporal_obj)
         ctx->FreeValue(now_obj);
         return -1;
     }
-    if (ctx->DefinePropertyValueStr(temporal_obj, "Now", now_obj,
+    if (ctx->DefinePropertyValueStr(temporal_obj, CSTR("Now"), now_obj,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0) {
         ctx->FreeValue(now_obj);
         return -1;

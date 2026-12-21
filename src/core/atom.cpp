@@ -546,10 +546,10 @@ JSAtom JSContext::NewAtomLen(const char *str, size_t len)
     return JS_NewAtomStr(ctx, JS_VALUE_GET_STRING(val));
 }
 
-JSAtom JSContext::NewAtom(const char *str)
+JSAtom JSContext::NewAtom(CString str)
 {
     JSContext *ctx = this;
-    return ctx->NewAtomLen(str, strlen(str));
+    return ctx->NewAtomLen(str.p, str.len);
 }
 
 JSAtom JSContext::NewAtomUInt32(uint32_t n)
@@ -599,20 +599,20 @@ JSValue JS_NewSymbolInternal(JSContext *ctx, JSString *p, int atom_type)
 }
 
 /* description is UTF-8 encoded or NULL */
-JSValue JSContext::NewSymbol(const char *description, BOOL is_global)
+JSValue JSContext::NewSymbol(CString description, BOOL is_global)
 {
     JSContext *ctx = this;
     JSValue str;
     int atom_type;
     
-    if (description == NULL) {
+    if (description.p == NULL) {
         if (!is_global) {
             /* Local symbol without description: Symbol() */
             return JS_NewSymbolInternal(ctx, NULL, JS_ATOM_TYPE_SYMBOL);
         }
         /* Global symbol without description: Symbol.for() 
            Per ES spec, ToString(undefined) becomes "undefined" */
-        description = "undefined";    
+        description = CSTR("undefined");    
     }
     str = ctx->NewString(description);
     if (JS_IsException(str))

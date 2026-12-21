@@ -134,7 +134,7 @@ static JSValue js_plainmonthday_get_calendarId(JSContext *ctx, JSValueConst this
     JSPlainMonthDayData *s = (JSPlainMonthDayData*)ctx->GetOpaque2(this_val, js_plainmonthday_class_id);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewString(ti_calendar_enum_to_string(s->calendar));
+    return ctx->NewString(CString::FromNul(ti_calendar_enum_to_string(s->calendar), CSTRING_MAX_LEN));
 }
 
 static int pmd_day_of_week(int year, int month, int day)
@@ -179,7 +179,7 @@ static JSValue js_plainmonthday_get_era(JSContext *ctx, JSValueConst this_val)
     ti_calendar_era_and_era_year(s->calendar, s->iso_year, s->iso_month, s->iso_day,
                                   cal_y, &era, &dummy_era_year);
     if (era != TI_ERA_UNKNOWN)
-        return ctx->NewString(ti_era_to_string(era));
+        return ctx->NewString(CString::FromNul(ti_era_to_string(era), CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
@@ -447,7 +447,7 @@ static JSValue js_plainmonthday_toString(JSContext *ctx, JSValueConst this_val,
         snprintf(buf, sizeof(buf), "%02d-%02d", s->iso_month, s->iso_day);
     }
     ti_append_calendar_annotation(buf, sizeof(buf), s->calendar, calendar_name);
-    return ctx->NewString(buf);
+    return ctx->NewString(CString::FromArray(buf));
 }
 
 static JSValue js_plainmonthday_toJSON(JSContext *ctx, JSValueConst this_val,
@@ -507,7 +507,7 @@ static JSValue js_plainmonthday_from(JSContext *ctx, JSValueConst this_val,
             int has_numeric_month = 0;
             int has_day = 0;
             int has_any = 0;
-            JSValue cal_v = ctx->GetPropertyStr(val, "calendar");
+            JSValue cal_v = ctx->GetPropertyStr(val, CSTR("calendar"));
             if (JS_IsException(cal_v))
                 return JS_EXCEPTION;
             if (!JS_IsUndefined(cal_v)) {
@@ -705,7 +705,7 @@ static JSValue js_plainmonthday_toPlainDate(JSContext *ctx, JSValueConst this_va
     if (!JS_IsObject(val))
         return ctx->ThrowTypeError("toPlainDate argument must be an object");
     {
-        JSValue v = ctx->GetPropertyStr(val, "year");
+        JSValue v = ctx->GetPropertyStr(val, CSTR("year"));
         double d;
         int has_year = 0;
         if (!JS_IsUndefined(v)) {
@@ -733,8 +733,8 @@ static JSValue js_plainmonthday_toPlainDate(JSContext *ctx, JSValueConst this_va
         }
         /* era/eraYear fallback for calendars that support eras */
         if (!has_year && ti_calendar_requires_era(s->calendar)) {
-            JSValue era_v = ctx->GetPropertyStr(val, "era");
-            JSValue eraYear_v = ctx->GetPropertyStr(val, "eraYear");
+            JSValue era_v = ctx->GetPropertyStr(val, CSTR("era"));
+            JSValue eraYear_v = ctx->GetPropertyStr(val, CSTR("eraYear"));
             if (!JS_IsUndefined(era_v) || !JS_IsUndefined(eraYear_v)) {
                 if (JS_IsUndefined(era_v) || JS_IsUndefined(eraYear_v)) {
                     ctx->FreeValue(era_v);
@@ -842,7 +842,7 @@ int js_add_plainmonthday(JSContext *ctx, JSValue temporal_obj)
     JS_NewClassID(&js_plainmonthday_class_id, ctx->GetRuntime()->GetRuntimePal());
     ctx->GetRuntime()->NewClass(js_plainmonthday_class_id, &js_plainmonthday_class);
     
-    ctor = ctx->NewCConstructor((int)js_plainmonthday_class_id, "PlainMonthDay",
+    ctor = ctx->NewCConstructor((int)js_plainmonthday_class_id, CSTR("PlainMonthDay"),
                                (JSCFunction *)js_plainmonthday_constructor, 2,
                                JS_CFUNC_constructor, 0,
                                JS_UNDEFINED,
@@ -851,7 +851,7 @@ int js_add_plainmonthday(JSContext *ctx, JSValue temporal_obj)
                                JS_NEW_CTOR_NO_GLOBAL);
     if (JS_IsException(ctor))
         return -1;
-    if (ctx->DefinePropertyValueStr(temporal_obj, "PlainMonthDay", ctor,
+    if (ctx->DefinePropertyValueStr(temporal_obj, CSTR("PlainMonthDay"), ctor,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
         return -1;
     return 0;

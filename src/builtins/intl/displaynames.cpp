@@ -101,7 +101,7 @@ static JSValue js_displaynames_constructor(JSContext *ctx,
     }
     /* type (required) */
     {
-        JSValue v = ctx->GetPropertyStr(options, "type");
+        JSValue v = ctx->GetPropertyStr(options, CSTR("type"));
         const char *str;
         int found = 0;
         size_t i;
@@ -370,13 +370,13 @@ static JSValue js_displaynames_of(JSContext *ctx, JSValueConst this_val,
             return JS_UNDEFINED;
         }
         /* fallback "code": return the code itself */
-        v = ctx->NewString(code);
+        v = ctx->NewString(CString::FromNul(code, CSTRING_MAX_LEN));
         ctx->FreeCString(code);
         return v;
     }
 
     ctx->FreeCString(code);
-    return ctx->NewString(name);
+    return ctx->NewString(CString::FromNul(name, CSTRING_MAX_LEN));
 }
 
 static JSValue js_displaynames_resolvedOptions(JSContext *ctx, JSValueConst this_val,
@@ -391,17 +391,17 @@ static JSValue js_displaynames_resolvedOptions(JSContext *ctx, JSValueConst this
     if (JS_IsException(obj))
         return JS_EXCEPTION;
 
-    ctx->DefinePropertyValueStr(obj, "locale",
-                               ctx->NewString(s->locale), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "style",
-                               ctx->NewString(s->style), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "type",
-                               ctx->NewString(s->type), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, "fallback",
-                               ctx->NewString(s->fallback), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("locale"),
+                               ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("style"),
+                               ctx->NewString(CString::FromNul(s->style, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("type"),
+                               ctx->NewString(CString::FromNul(s->type, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(obj, CSTR("fallback"),
+                               ctx->NewString(CString::FromNul(s->fallback, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     if (s->type && !strcmp(s->type, "language"))
-        ctx->DefinePropertyValueStr(obj, "languageDisplay",
-                                   ctx->NewString(s->languageDisplay), JS_PROP_C_W_E);
+        ctx->DefinePropertyValueStr(obj, CSTR("languageDisplay"),
+                                   ctx->NewString(CString::FromNul(s->languageDisplay, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
 
     return obj;
 }
