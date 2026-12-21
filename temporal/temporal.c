@@ -1438,11 +1438,12 @@ int ti_get_rounding_increment_option(JSContext *ctx, JSValueConst options, int64
         return -1;
     }
     JS_FreeValue(ctx, val);
-    ri = (int64_t)d;
-    if (!isfinite(d) || ri < 1 || ri > 1000000000LL) {
+    /* check the range before the cast: NaN and out of range doubles are UB */
+    if (!(d >= 1 && d <= 1000000000.0)) {
         JS_ThrowRangeError(ctx, "invalid roundingIncrement");
         return -1;
     }
+    ri = (int64_t)d;
     *out = ri;
     return 0;
 }
