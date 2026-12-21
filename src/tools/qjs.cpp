@@ -121,7 +121,7 @@ static int eval_file(JSContext *ctx, const char *filename, int module, int stric
 static JSContext *JS_NewCustomContext(JSRuntime *rt)
 {
     JSContext *ctx;
-    ctx = JS_NewContext(rt);
+    ctx = rt->NewContext();
     if (!ctx)
         return NULL;
     /* system modules */
@@ -492,10 +492,10 @@ int main(int argc, char **argv)
         exit(2);
     }
     if (memory_limit != 0)
-        JS_SetMemoryLimit(rt, memory_limit);
+        rt->SetMemoryLimit(memory_limit);
     if (stack_size != 0)
-        JS_SetMaxStackSize(rt, stack_size);
-    JS_SetStripInfo(rt, strip_flags);
+        rt->SetMaxStackSize(stack_size);
+    rt->SetStripInfo(strip_flags);
     js_std_set_worker_new_context_func(JS_NewCustomContext);
     js_std_init_handlers(rt);
     ctx = JS_NewCustomContext(rt);
@@ -505,10 +505,10 @@ int main(int argc, char **argv)
     }
 
     /* loader for ES6 modules */
-    JS_SetModuleLoaderFunc2(rt, NULL, js_module_loader, js_module_check_attributes, NULL);
+    rt->SetModuleLoaderFunc2(NULL, js_module_loader, js_module_check_attributes, NULL);
 
     if (dump_unhandled_promise_rejection) {
-        JS_SetHostPromiseRejectionTracker(rt, js_std_promise_rejection_tracker,
+        rt->SetHostPromiseRejectionTracker(js_std_promise_rejection_tracker,
                                           NULL);
     }
 
@@ -551,22 +551,22 @@ int main(int argc, char **argv)
                 goto fail;
         }
         if (interactive) {
-            JS_SetHostPromiseRejectionTracker(rt, NULL, NULL);
+            rt->SetHostPromiseRejectionTracker(NULL, NULL);
             js_std_eval_binary(ctx, qjsc_repl, qjsc_repl_size, 0);
         }
         js_std_loop(ctx);
-        if (JS_HasFatalError(rt))
+        if (rt->HasFatalError())
             goto fail;
     }
 
     if (dump_memory) {
         JSMemoryUsage stats;
-        JS_ComputeMemoryUsage(rt, &stats);
-        JS_DumpMemoryUsage(JS_GetRuntimePal(rt), &stats, rt);
+        rt->ComputeMemoryUsage(&stats);
+        JS_DumpMemoryUsage(rt->GetRuntimePal(), &stats, rt);
     }
     js_std_free_handlers(rt);
     JS_FreeContext(ctx);
-    JS_FreeRuntime(rt);
+    rt->FreeRuntime();
 
     if (empty_run && dump_memory) {
         clock_t t[5];
@@ -576,11 +576,11 @@ int main(int argc, char **argv)
             t[0] = clock();
             rt = JS_NewRuntime();
             t[1] = clock();
-            ctx = JS_NewContext(rt);
+            ctx = rt->NewContext();
             t[2] = clock();
             JS_FreeContext(ctx);
             t[3] = clock();
-            JS_FreeRuntime(rt);
+            rt->FreeRuntime();
             t[4] = clock();
             for (j = 4; j > 0; j--) {
                 double ms = 1000.0 * (t[j] - t[j - 1]) / CLOCKS_PER_SEC;
@@ -594,9 +594,9 @@ int main(int argc, char **argv)
     }
     return 0;
  fail:
-    code = JS_HasFatalError(rt) ? JS_GetFatalErrorCode(rt) : 1;
+    code = rt->HasFatalError() ? rt->GetFatalErrorCode() : 1;
     js_std_free_handlers(rt);
     JS_FreeContext(ctx);
-    JS_FreeRuntime(rt);
+    rt->FreeRuntime();
     return code;
 }

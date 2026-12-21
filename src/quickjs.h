@@ -306,49 +306,24 @@ typedef struct JSGCObjectHeader JSGCObjectHeader;
 
 JSRuntime *JS_NewRuntime(void);
 /* info lifetime must exceed that of rt */
-void JS_SetRuntimeInfo(JSRuntime *rt, const char *info);
-void JS_SetMemoryLimit(JSRuntime *rt, size_t limit);
-void JS_SetGCThreshold(JSRuntime *rt, size_t gc_threshold);
 /* use 0 to disable maximum stack size check */
-void JS_SetMaxStackSize(JSRuntime *rt, size_t stack_size);
 /* should be called when changing thread to update the stack top value
    used to check stack overflow. */
-void JS_UpdateStackTop(JSRuntime *rt);
 /* Set the fixed-size buffer used for JS call frames (arguments,
    local variables, operand stack). 'buf' must stay valid and unused
    by anything else while 'rt' is alive.
    If 'buf' is NULL, the runtime allocates and owns its own buffer:
    'size' bytes, or JS_DEFAULT_VM_STACK_SIZE bytes if 'size' is 0.
    Do not call this while JS code is running on 'rt'. */
-void JS_SetRuntimeStack(JSRuntime *rt, void *buf, size_t size);
 JSRuntime *JS_NewRuntime2(const JSMallocFunctions *mf, void *opaque, JSPal *pal);
-void JS_FreeRuntime(JSRuntime *rt);
-void *JS_GetRuntimeOpaque(JSRuntime *rt);
-void JS_SetRuntimeOpaque(JSRuntime *rt, void *opaque);
-JSPal *JS_GetRuntimePal(JSRuntime *rt);
 typedef void JS_MarkFunc(JSRuntime *rt, JSGCObjectHeader *gp);
-void JS_MarkValue(JSRuntime *rt, JSValueConst val, JS_MarkFunc *mark_func);
-void JS_RunGC(JSRuntime *rt);
-JS_BOOL JS_IsLiveObject(JSRuntime *rt, JSValueConst obj);
 
-JSContext *JS_NewContext(JSRuntime *rt);
 void JS_FreeContext(JSContext *s);
 
-enum {
-    JS_INTL_CTOR_NUMBERFORMAT = 0,
-    JS_INTL_CTOR_DATETIMEFORMAT,
-    JS_INTL_CTOR_COLLATOR,
-    JS_INTL_CTOR_LISTFORMAT,
-    JS_INTL_CTOR_LOCALE,
-    JS_INTL_CTOR_DURATIONFORMAT,
-    JS_INTL_FALLBACK_SYMBOL,
-    JS_CONTEXT_VALUE_COUNT,
-};
 
 
 /* the following functions are used to select the intrinsic object to
    save memory */
-JSContext *JS_NewContextRaw(JSRuntime *rt);
 #ifdef CONFIG_TEMPORAL_INTL
 #endif
 
@@ -386,13 +361,11 @@ typedef struct JSMemoryUsage {
     int64_t binary_object_count, binary_object_size;
 } JSMemoryUsage;
 
-void JS_ComputeMemoryUsage(JSRuntime *rt, JSMemoryUsage *s);
 void JS_DumpMemoryUsage(JSPal *pal, const JSMemoryUsage *s, JSRuntime *rt);
 
 /* atom support */
 #define JS_ATOM_NULL 0
 
-void JS_FreeAtomRT(JSRuntime *rt, JSAtom v);
 
 /* object class support */
 
@@ -476,8 +449,6 @@ typedef struct JSClassDef {
 JSClassID JS_NewClassID(JSClassID *pclass_id, JSPal *pal);
 /* Returns the class ID if `v` is an object, otherwise returns JS_INVALID_CLASS_ID. */
 JSClassID JS_GetClassID(JSValueConst v);
-int JS_NewClass(JSRuntime *rt, JSClassID class_id, const JSClassDef *class_def);
-int JS_IsRegisteredClass(JSRuntime *rt, JSClassID class_id);
 
 /* value handling */
 
@@ -543,9 +514,6 @@ enum {
     JS_FATAL_ERROR_NONE     = 0,
     JS_FATAL_ERROR_INTERNAL = 1,
 };
-JS_BOOL JS_HasFatalError(JSRuntime *rt);
-int32_t JS_GetFatalErrorCode(JSRuntime *rt);
-const char *JS_GetFatalErrorMessage(JSRuntime *rt);
 
 void __JS_FreeValue(JSContext *ctx, JSValue v);
 
@@ -555,25 +523,8 @@ static inline JSRefCountHeader *__js_rc(void *ptr)
 }
 
 void __JS_FreeValueRT(JSRuntime *rt, JSValue v);
-static inline void JS_FreeValueRT(JSRuntime *rt, JSValue v)
-{
-    if (JS_VALUE_HAS_REF_COUNT(v)) {
-        JSRefCountHeader *p = __js_rc(JS_VALUE_GET_PTR(v));
-        if (--p->ref_count <= 0) {
-            __JS_FreeValueRT(rt, v);
-        }
-    }
-}
 
 
-static inline JSValue JS_DupValueRT(JSRuntime *rt, JSValueConst v)
-{
-    if (JS_VALUE_HAS_REF_COUNT(v)) {
-        JSRefCountHeader *p = __js_rc(JS_VALUE_GET_PTR(v));
-        p->ref_count++;
-    }
-    return (JSValue)v;
-}
 
 
 #define JS_HINT_STRING  0
@@ -643,10 +594,7 @@ typedef struct {
     void (*sab_dup)(void *opaque, void *ptr);
     void *sab_opaque;
 } JSSharedArrayBufferFunctions;
-void JS_SetSharedArrayBufferFunctions(JSRuntime *rt,
-                                      const JSSharedArrayBufferFunctions *sf);
 typedef void JS_AtomicsAsyncWaker(JSRuntime *rt, void *opaque);
-void JS_AtomicsSetAsyncWaker(JSRuntime *rt, JS_AtomicsAsyncWaker *cb, void *opaque);
                              
 typedef enum JSPromiseStateEnum {
     JS_PROMISE_PENDING,
@@ -659,18 +607,13 @@ typedef enum JSPromiseStateEnum {
 typedef void JSHostPromiseRejectionTracker(JSContext *ctx, JSValueConst promise,
                                            JSValueConst reason,
                                            JS_BOOL is_handled, void *opaque);
-void JS_SetHostPromiseRejectionTracker(JSRuntime *rt, JSHostPromiseRejectionTracker *cb, void *opaque);
 
 /* return != 0 if the JS code needs to be interrupted */
 typedef int JSInterruptHandler(JSRuntime *rt, void *opaque);
-void JS_SetInterruptHandler(JSRuntime *rt, JSInterruptHandler *cb, void *opaque);
 /* if can_block is TRUE, Atomics.wait() can be used */
-void JS_SetCanBlock(JSRuntime *rt, JS_BOOL can_block);
 /* select which debug info is stripped from the compiled code */
 #define JS_STRIP_SOURCE (1 << 0) /* strip source code */
 #define JS_STRIP_DEBUG  (1 << 1) /* strip all debug info including source code */
-void JS_SetStripInfo(JSRuntime *rt, int flags);
-int JS_GetStripInfo(JSRuntime *rt);
 
 /* set the [IsHTMLDDA] internal slot */
 
@@ -692,16 +635,8 @@ typedef int JSModuleCheckSupportedImportAttributes(JSContext *ctx, void *opaque,
                                                    
 /* module_normalize = NULL is allowed and invokes the default module
    filename normalizer */
-void JS_SetModuleLoaderFunc(JSRuntime *rt,
-                            JSModuleNormalizeFunc *module_normalize,
-                            JSModuleLoaderFunc *module_loader, void *opaque);
 /* same as JS_SetModuleLoaderFunc but with attributes. if
    module_check_attrs = NULL, no attribute checking is done. */
-void JS_SetModuleLoaderFunc2(JSRuntime *rt,
-                             JSModuleNormalizeFunc *module_normalize,
-                             JSModuleLoaderFunc2 *module_loader,
-                             JSModuleCheckSupportedImportAttributes *module_check_attrs,
-                             void *opaque);
 /* return the import.meta object of a module */
 
 /* JS Job support */
@@ -709,8 +644,6 @@ void JS_SetModuleLoaderFunc2(JSRuntime *rt,
 typedef JSValue JSJobFunc(JSContext *ctx, int argc, JSValueConst *argv);
 int JS_EnqueueJob(JSContext *ctx, JSJobFunc *job_func, int argc, JSValueConst *argv);
 
-JS_BOOL JS_IsJobPending(JSRuntime *rt);
-int JS_ExecutePendingJob(JSRuntime *rt, JSContext **pctx);
 
 /* Object Writer/Reader (currently only used to handle precompiled code) */
 #define JS_WRITE_OBJ_BYTECODE  (1 << 0) /* allow function/module */
@@ -891,8 +824,6 @@ typedef struct {
 typedef void JSPrintValueWrite(void *opaque, const char *buf, size_t len);
 
 void JS_PrintValueSetDefaultOptions(JSPrintValueOptions *options);
-void JS_PrintValueRT(JSRuntime *rt, JSPrintValueWrite *write_func, void *write_opaque,
-                     JSValueConst val, const JSPrintValueOptions *options);
 
 #undef js_unlikely
 #undef js_force_inline

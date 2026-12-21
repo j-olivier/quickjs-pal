@@ -308,6 +308,61 @@ struct JSRuntime {
     size_t UsableSize(const void *ptr);
     void ThrowFatalError(int32_t code, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 
+    /* runtime */
+    void SetRuntimeInfo(const char *s);
+    void SetMemoryLimit(size_t limit);
+    void SetGCThreshold(size_t gc_threshold);
+    void SetMaxStackSize(size_t stack_size);
+    void UpdateStackTop();
+    void SetRuntimeStack(void *buf, size_t size);
+    void FreeRuntime();
+    void * GetRuntimeOpaque();
+    void SetRuntimeOpaque(void *opaque);
+    JSPal * GetRuntimePal();
+    void MarkValue(JSValueConst val, JS_MarkFunc *mark_func);
+    void RunGC();
+    BOOL IsLiveObject(JSValueConst obj);
+    JSContext * NewContext();
+    JSContext * NewContextRaw();
+    void ComputeMemoryUsage(JSMemoryUsage *s);
+    void FreeAtom(JSAtom v);
+    int NewClass(JSClassID class_id, const JSClassDef *class_def);
+    BOOL IsRegisteredClass(JSClassID class_id);
+    JS_BOOL HasFatalError();
+    int32_t GetFatalErrorCode();
+    const char * GetFatalErrorMessage();
+    void FreeValue(JSValue v);
+    JSValue DupValue(JSValueConst v);
+    void SetSharedArrayBufferFunctions(const JSSharedArrayBufferFunctions *sf);
+    void AtomicsSetAsyncWaker(JS_AtomicsAsyncWaker *cb, void *opaque);
+    void SetHostPromiseRejectionTracker(JSHostPromiseRejectionTracker *cb, void *opaque);
+    void SetInterruptHandler(JSInterruptHandler *cb, void *opaque);
+    void SetCanBlock(BOOL can_block);
+    void SetStripInfo(int flags);
+    int GetStripInfo();
+    void SetModuleLoaderFunc(JSModuleNormalizeFunc *module_normalize, JSModuleLoaderFunc *module_loader, void *opaque);
+    void SetModuleLoaderFunc2(JSModuleNormalizeFunc *module_normalize, JSModuleLoaderFunc2 *module_loader, JSModuleCheckSupportedImportAttributes *module_check_attrs, void *opaque);
+    BOOL IsJobPending();
+    int ExecutePendingJob(JSContext **pctx);
+    void PrintValue(JSPrintValueWrite *write_func, void *write_opaque, JSValueConst val, const JSPrintValueOptions *options);
+    const char * AtomGetStr(char *buf, int buf_size, JSAtom atom);
+    JSAtom DupAtom(JSAtom v);
+    __maybe_unused void DumpValue(const char *str, JSValueConst val);
+    void FreeAtomStruct(JSAtomStruct *p);
+    int InitAtoms();
+    void MarkContext(JSContext *ctx, JS_MarkFunc *mark_func);
+    int NewClass1(JSClassID class_id, const JSClassDef *class_def, JSAtom name);
+    int ResizeAtomHash(int new_hash_size);
+    void RunGCInternal(BOOL remove_weak_objects);
+    void PrintValueInternal(JSContext *ctx, JSPrintValueWrite *write_func, void *write_opaque, JSValueConst val, const JSPrintValueOptions *options);
+    __maybe_unused void DumpAtoms();
+    __maybe_unused void DumpGCObject(JSGCObjectHeader *p);
+    __maybe_unused void DumpObject(JSObject *p);
+    __maybe_unused void DumpObjectHeader();
+    __maybe_unused void DumpShape(int i, JSShape *sh);
+    __maybe_unused void DumpShapes();
+    __maybe_unused void DumpString(const JSString *p);
+
     JSMallocContext malloc_ctx;
     JSPal* pal; /* opaque data for jspal OS primitives */
     const char *rt_info;
@@ -523,6 +578,8 @@ enum class JSAutoInitIDEnum {
 /* must be large enough to have a negligible runtime cost and small
    enough to call the interrupt callback often. */
 #define JS_INTERRUPT_COUNTER_INIT 10000
+
+#include "builtins/intl/intl.h"
 
 struct JSFunctionBytecode;
 struct JSContext {

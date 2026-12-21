@@ -21,9 +21,9 @@ void js_regexp_finalizer(JSRuntime *rt, JSValue val)
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSRegExp *re = &p->u.regexp;
     if (re->bytecode != NULL)
-        JS_FreeValueRT(rt, JS_MKPTR(JS_TAG_STRING, re->bytecode));
+        rt->FreeValue(JS_MKPTR(JS_TAG_STRING, re->bytecode));
     if (re->pattern != NULL)
-        JS_FreeValueRT(rt, JS_MKPTR(JS_TAG_STRING, re->pattern));
+        rt->FreeValue(JS_MKPTR(JS_TAG_STRING, re->pattern));
 }
 
 /* create a string containing the RegExp bytecode */
@@ -1032,8 +1032,8 @@ void js_regexp_string_iterator_finalizer(JSRuntime *rt, JSValue val)
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSRegExpStringIteratorData *it = p->u.regexp_string_iterator_data;
     if (it) {
-        JS_FreeValueRT(rt, it->iterating_regexp);
-        JS_FreeValueRT(rt, it->iterated_string);
+        rt->FreeValue(it->iterating_regexp);
+        rt->FreeValue(it->iterated_string);
         rt->Free(it);
     }
 }
@@ -1044,8 +1044,8 @@ void js_regexp_string_iterator_mark(JSRuntime *rt, JSValueConst val,
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSRegExpStringIteratorData *it = p->u.regexp_string_iterator_data;
     if (it) {
-        JS_MarkValue(rt, it->iterating_regexp, mark_func);
-        JS_MarkValue(rt, it->iterated_string, mark_func);
+        rt->MarkValue(it->iterating_regexp, mark_func);
+        rt->MarkValue(it->iterated_string, mark_func);
     }
 }
 

@@ -53,8 +53,8 @@ static void js_segments_finalizer(JSRuntime *rt, JSValue val)
 {
     JSSegmentsData *s = (JSSegmentsData*)JS_GetOpaque(val, js_segments_class_id);
     if (s) {
-        JS_FreeValueRT(rt, s->segmenter);
-        JS_FreeValueRT(rt, s->string);
+        rt->FreeValue(s->segmenter);
+        rt->FreeValue(s->string);
         js_free_rt(rt, s);
     }
 }
@@ -64,8 +64,8 @@ static void js_segments_mark(JSRuntime *rt, JSValueConst val,
 {
     JSSegmentsData *s = (JSSegmentsData*)JS_GetOpaque(val, js_segments_class_id);
     if (s) {
-        JS_MarkValue(rt, s->segmenter, mark_func);
-        JS_MarkValue(rt, s->string, mark_func);
+        rt->MarkValue(s->segmenter, mark_func);
+        rt->MarkValue(s->string, mark_func);
     }
 }
 
@@ -73,8 +73,8 @@ static void js_segment_iterator_finalizer(JSRuntime *rt, JSValue val)
 {
     JSSegmentIteratorData *s = (JSSegmentIteratorData*)JS_GetOpaque(val, js_segment_iterator_class_id);
     if (s) {
-        JS_FreeValueRT(rt, s->segmenter);
-        JS_FreeValueRT(rt, s->string);
+        rt->FreeValue(s->segmenter);
+        rt->FreeValue(s->string);
         js_free_rt(rt, s);
     }
 }
@@ -84,8 +84,8 @@ static void js_segment_iterator_mark(JSRuntime *rt, JSValueConst val,
 {
     JSSegmentIteratorData *s = (JSSegmentIteratorData*)JS_GetOpaque(val, js_segment_iterator_class_id);
     if (s) {
-        JS_MarkValue(rt, s->segmenter, mark_func);
-        JS_MarkValue(rt, s->string, mark_func);
+        rt->MarkValue(s->segmenter, mark_func);
+        rt->MarkValue(s->string, mark_func);
     }
 }
 
@@ -620,13 +620,13 @@ int js_add_segmenter(JSContext *ctx, JSValue intl_obj)
 {
     JSValue segments_proto, segiter_proto;
 
-    JS_NewClassID(&js_segmenter_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
-    JS_NewClassID(&js_segments_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
-    JS_NewClassID(&js_segment_iterator_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
+    JS_NewClassID(&js_segmenter_class_id, ctx->GetRuntime()->GetRuntimePal());
+    JS_NewClassID(&js_segments_class_id, ctx->GetRuntime()->GetRuntimePal());
+    JS_NewClassID(&js_segment_iterator_class_id, ctx->GetRuntime()->GetRuntimePal());
 
-    JS_NewClass(ctx->GetRuntime(), js_segmenter_class_id, &js_segmenter_class);
-    JS_NewClass(ctx->GetRuntime(), js_segments_class_id, &js_segments_class);
-    JS_NewClass(ctx->GetRuntime(), js_segment_iterator_class_id, &js_segment_iterator_class);
+    ctx->GetRuntime()->NewClass(js_segmenter_class_id, &js_segmenter_class);
+    ctx->GetRuntime()->NewClass(js_segments_class_id, &js_segments_class);
+    ctx->GetRuntime()->NewClass(js_segment_iterator_class_id, &js_segment_iterator_class);
 
     /* Segments prototype */
     segments_proto = ctx->NewObject();

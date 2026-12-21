@@ -1144,7 +1144,7 @@ static no_inline int js_relational_slow(JSContext *ctx, JSValue *sp,
         if (tag1 == JS_TAG_BIG_INT || tag1 == JS_TAG_SHORT_BIG_INT ||
             tag2 == JS_TAG_BIG_INT || tag2 == JS_TAG_SHORT_BIG_INT) {
             res = js_compare_bigint(ctx, op, op1, op2);
-            if (JS_HasFatalError(ctx->rt))
+            if (ctx->rt->HasFatalError())
                 goto exception;
         } else {
             double d1, d2;
@@ -1227,7 +1227,7 @@ static no_inline __exception int js_eq_slow(JSContext *ctx, JSValue *sp,
             res = (d1 == d2);
         } else {
             res = js_compare_bigint(ctx, OP_eq, op1, op2);
-            if (JS_HasFatalError(ctx->rt))
+            if (ctx->rt->HasFatalError())
                 goto exception;
         }
     } else if (tag1 == tag2) {

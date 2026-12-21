@@ -1059,14 +1059,14 @@ static JSVarRef *get_var_ref(JSContext *ctx, JSStackFrame *sf, int var_idx,
 static void js_global_object_finalizer(JSRuntime *rt, JSValue obj)
 {
     JSObject *p = JS_VALUE_GET_OBJ(obj);
-    JS_FreeValueRT(rt, p->u.global_object.uninitialized_vars);
+    rt->FreeValue(p->u.global_object.uninitialized_vars);
 }
 
 static void js_global_object_mark(JSRuntime *rt, JSValueConst val,
                                   JS_MarkFunc *mark_func)
 {
     JSObject *p = JS_VALUE_GET_OBJ(val);
-    JS_MarkValue(rt, p->u.global_object.uninitialized_vars, mark_func);
+    rt->MarkValue(p->u.global_object.uninitialized_vars, mark_func);
 }
 
 static JSVarRef *js_global_object_get_uninitialized_var(JSContext *ctx, JSObject *p1, 
@@ -1529,7 +1529,7 @@ static void close_var_ref(JSRuntime *rt, JSStackFrame *sf, JSVarRef *var_ref)
         JSAsyncFunctionState *async_func = container_of(sf, JSAsyncFunctionState, frame);
         async_func_free(rt, async_func);
     }
-    var_ref->value = JS_DupValueRT(rt, *var_ref->pvalue);
+    var_ref->value = rt->DupValue(*var_ref->pvalue);
     var_ref->pvalue = &var_ref->value;
     /* the reference is no longer to a local variable */
     var_ref->is_detached = TRUE;

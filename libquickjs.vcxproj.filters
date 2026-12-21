@@ -287,6 +287,9 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\builtins\intl\intl.h">
+      <Filter>src\builtins\intl</Filter>
+    </ClInclude>
     <ClInclude Include="src\builtins\intl\intl_private.h">
       <Filter>src\builtins\intl</Filter>
     </ClInclude>

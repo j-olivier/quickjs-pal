@@ -414,7 +414,7 @@ static const char main_c_template2[] =
     "  js_std_loop(ctx);\n"
     "  js_std_free_handlers(rt);\n"
     "  JS_FreeContext(ctx);\n"
-    "  JS_FreeRuntime(rt);\n"
+    "  rt->FreeRuntime();\n"
     "  return 0;\n"
     "}\n";
 
@@ -806,12 +806,12 @@ int main(int argc, char **argv)
     outfile = fo;
 
     rt = JS_NewRuntime();
-    ctx = JS_NewContext(rt);
+    ctx = rt->NewContext();
 
-    JS_SetStripInfo(rt, strip_flags);
+    rt->SetStripInfo(strip_flags);
 
     /* loader for ES6 modules */
-    JS_SetModuleLoaderFunc2(rt, NULL, jsc_module_loader, NULL, NULL);
+    rt->SetModuleLoaderFunc2(NULL, jsc_module_loader, NULL, NULL);
 
     fprintf(fo, "/* File generated automatically by the QuickJS compiler. */\n"
             "\n"
@@ -851,7 +851,7 @@ int main(int argc, char **argv)
         fprintf(fo,
                 "static JSContext *JS_NewCustomContext(JSRuntime *rt)\n"
                 "{\n"
-                "  JSContext *ctx = JS_NewContextRaw(rt);\n"
+                "  JSContext *ctx = rt->NewContextRaw();\n"
                 "  if (!ctx)\n"
                 "    return NULL;\n");
         /* add the basic objects */
@@ -899,13 +899,13 @@ int main(int argc, char **argv)
         fputs(main_c_template1, fo);
 
         if (stack_size != 0) {
-            fprintf(fo, "  JS_SetMaxStackSize(rt, %u);\n",
+            fprintf(fo, "  rt->SetMaxStackSize(%u);\n",
                     (unsigned int)stack_size);
         }
 
         /* add the module loader if necessary */
         if (feature_bitmap & (1 << FE_MODULE_LOADER)) {
-            fprintf(fo, "  JS_SetModuleLoaderFunc2(rt, NULL, js_module_loader, js_module_check_attributes, NULL);\n");
+            fprintf(fo, "  rt->SetModuleLoaderFunc2(NULL, js_module_loader, js_module_check_attributes, NULL);\n");
         }
 
         fprintf(fo,
@@ -923,7 +923,7 @@ int main(int argc, char **argv)
     }
 
     JS_FreeContext(ctx);
-    JS_FreeRuntime(rt);
+    rt->FreeRuntime();
 
     fclose(fo);
 

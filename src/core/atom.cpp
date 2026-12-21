@@ -111,8 +111,9 @@ uint32_t hash_string_rope(JSValueConst val, uint32_t h)
     }
 }
 
-static int JS_ResizeAtomHash(JSRuntime *rt, int new_hash_size)
+int JSRuntime::ResizeAtomHash(int new_hash_size)
 {
+    JSRuntime *rt = this;
     JSAtomStruct *p;
     uint32_t new_hash_mask, h, i, hash_next1, j, *new_hash;
 
@@ -137,12 +138,13 @@ static int JS_ResizeAtomHash(JSRuntime *rt, int new_hash_size)
     rt->atom_hash = new_hash;
     rt->atom_hash_size = new_hash_size;
     rt->atom_count_resize = JS_ATOM_COUNT_RESIZE(new_hash_size);
-    //    JS_DumpAtoms(rt);
+    //    rt->DumpAtoms();
     return 0;
 }
 
-static int JS_InitAtoms(JSRuntime *rt)
+int JSRuntime::InitAtoms()
 {
+    JSRuntime *rt = this;
     int i, len, atom_type;
     const char *p;
 
@@ -151,7 +153,7 @@ static int JS_InitAtoms(JSRuntime *rt)
     rt->atom_count = 0;
     rt->atom_size = 0;
     rt->atom_free_index = 0;
-    if (JS_ResizeAtomHash(rt, 512))     /* there are at least 504 predefined atoms */
+    if (rt->ResizeAtomHash(512))     /* there are at least 504 predefined atoms */
         return -1;
 
     p = js_atom_init;
@@ -170,8 +172,9 @@ static int JS_InitAtoms(JSRuntime *rt)
     return 0;
 }
 
-static JSAtom JS_DupAtomRT(JSRuntime *rt, JSAtom v)
+JSAtom JSRuntime::DupAtom(JSAtom v)
 {
+    JSRuntime *rt = this;
     JSAtomStruct *p;
 
     if (!__JS_AtomIsConst(v)) {
@@ -251,7 +254,7 @@ static JSAtom __JS_NewAtom(JSRuntime *rt, JSString *str, int atom_type)
     int len;
 
 #if 0
-    printf("__JS_NewAtom: ");  JS_DumpString(rt, str); printf("\n");
+    printf("__JS_NewAtom: ");  rt->DumpString(str); printf("\n");
 #endif
     if (atom_type < JS_ATOM_TYPE_SYMBOL) {
         /* str is not NULL */
@@ -383,10 +386,10 @@ static JSAtom __JS_NewAtom(JSRuntime *rt, JSString *str, int atom_type)
         p->hash_next = rt->atom_hash[h1];
         rt->atom_hash[h1] = i;
         if (unlikely(rt->atom_count >= rt->atom_count_resize))
-            JS_ResizeAtomHash(rt, rt->atom_hash_size * 2);
+            rt->ResizeAtomHash(rt->atom_hash_size * 2);
     }
 
-    //    JS_DumpAtoms(rt);
+    //    rt->DumpAtoms();
     return i;
 
  fail:
@@ -437,8 +440,9 @@ static JSAtom __JS_FindAtom(JSRuntime *rt, const char *str, size_t len,
     return JS_ATOM_NULL;
 }
 
-static void JS_FreeAtomStruct(JSRuntime *rt, JSAtomStruct *p)
+void JSRuntime::FreeAtomStruct(JSAtomStruct *p)
 {
+    JSRuntime *rt = this;
 #if 0   /* JS_ATOM_NULL is not refcounted: __JS_AtomIsConst() includes 0 */
     if (unlikely(i == JS_ATOM_NULL)) {
         js_rc(p)->ref_count = INT32_MAX / 2;
@@ -493,7 +497,7 @@ static void __JS_FreeAtom(JSRuntime *rt, uint32_t i)
     p = rt->atom_array[i];
     if (--js_rc(p)->ref_count > 0)
         return;
-    JS_FreeAtomStruct(rt, p);
+    rt->FreeAtomStruct(p);
 }
 
 /* Warning: 'p' is freed */
@@ -632,9 +636,9 @@ static JSValue JS_NewSymbolFromAtom(JSContext *ctx, JSAtom descr,
 
 
 /* Should only be used for debug. */
-const char *JS_AtomGetStrRT(JSRuntime *rt, char *buf, int buf_size,
-                                   JSAtom atom)
+const char *JSRuntime::AtomGetStr(char *buf, int buf_size, JSAtom atom)
 {
+    JSRuntime *rt = this;
     if (__JS_AtomIsTaggedInt(atom)) {
         snprintf(buf, buf_size, "%u", __JS_AtomToUInt32(atom));
     } else {
@@ -680,7 +684,7 @@ const char *JS_AtomGetStrRT(JSRuntime *rt, char *buf, int buf_size,
 
 const char *JS_AtomGetStr(JSContext *ctx, char *buf, int buf_size, JSAtom atom)
 {
-    return JS_AtomGetStrRT(ctx->rt, buf, buf_size, atom);
+    return ctx->rt->AtomGetStr(buf, buf_size, atom);
 }
 
 static JSValue __JS_AtomToValue(JSContext *ctx, JSAtom atom, BOOL force_string)
@@ -821,8 +825,9 @@ void JSContext::FreeAtom(JSAtom v)
         __JS_FreeAtom(ctx->rt, v);
 }
 
-void JS_FreeAtomRT(JSRuntime *rt, JSAtom v)
+void JSRuntime::FreeAtom(JSAtom v)
 {
+    JSRuntime *rt = this;
     if (!__JS_AtomIsConst(v))
         __JS_FreeAtom(rt, v);
 }

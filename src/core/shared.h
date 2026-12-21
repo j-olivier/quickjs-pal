@@ -35,8 +35,6 @@ uint32_t hash_string(const JSString *str, uint32_t h);
 uint32_t hash_string_rope(JSValueConst val, uint32_t h);
 JSAtom js_get_atom_index(JSRuntime *rt, JSAtomStruct *p);
 JSValue JS_NewSymbolInternal(JSContext *ctx, JSString *p, int atom_type);
-const char *JS_AtomGetStrRT(JSRuntime *rt, char *buf, int buf_size,
-                                   JSAtom atom);
 const char *JS_AtomGetStr(JSContext *ctx, char *buf, int buf_size, JSAtom atom);
 
 /* core/class.c */
@@ -189,12 +187,6 @@ uint32_t map_get_size(JSMapState *s);
 void js_dump_value_write(void *opaque, const char *buf, size_t len);
 __maybe_unused void print_atom(JSContext *ctx, JSAtom atom);
 __maybe_unused void JS_DumpValue(JSContext *ctx, const char *str, JSValueConst val);
-__maybe_unused void JS_DumpObjectHeader(JSRuntime *rt);
-__maybe_unused void JS_DumpObject(JSRuntime *rt, JSObject *p);
-__maybe_unused void JS_DumpGCObject(JSRuntime *rt, JSGCObjectHeader *p);
-__maybe_unused void JS_DumpString(JSRuntime *rt, const JSString *p);
-__maybe_unused void JS_DumpAtoms(JSRuntime *rt);
-__maybe_unused void JS_DumpShapes(JSRuntime *rt);
 
 /* core/operator.c */
 double js_pow(double a, double b);

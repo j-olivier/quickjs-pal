@@ -505,7 +505,7 @@ static void js_print_object(JSPrintValueState *s, JSObject *p)
         if (JS_IsException(str))
             goto default_obj;
         js_print_raw_string(s, str);
-        JS_FreeValueRT(s->rt, str);
+        s->rt->FreeValue(str);
         comma_state = 2;
     } else if (p->class_id == JS_CLASS_ERROR && s->ctx) {
         js_print_error(s, p);
@@ -659,7 +659,7 @@ static void js_print_value(JSPrintValueState *s, JSValueConst val)
                 goto raw_bigint;
             js_print_raw_string(s, str);
             js_putc(s, 'n');
-            JS_FreeValueRT(s->rt, str);
+            s->rt->FreeValue(str);
         } else {
             JSBigInt *p;
             int sgn, i;
@@ -748,10 +748,9 @@ void JS_PrintValueSetDefaultOptions(JSPrintValueOptions *options)
 
 /* Note: the 'write_func' callback shall not modify the values which
    are being printed */
-static void JS_PrintValueInternal(JSRuntime *rt, JSContext *ctx, 
-                                  JSPrintValueWrite *write_func, void *write_opaque,
-                                  JSValueConst val, const JSPrintValueOptions *options)
+void JSRuntime::PrintValueInternal(JSContext *ctx, JSPrintValueWrite *write_func, void *write_opaque, JSValueConst val, const JSPrintValueOptions *options)
 {
+    JSRuntime *rt = this;
     JSPrintValueState ss, *s = &ss;
     if (options)
         s->options = *options;
@@ -773,14 +772,14 @@ static void JS_PrintValueInternal(JSRuntime *rt, JSContext *ctx,
     js_print_value(s, val);
 }
 
-void JS_PrintValueRT(JSRuntime *rt, JSPrintValueWrite *write_func, void *write_opaque,
-                     JSValueConst val, const JSPrintValueOptions *options)
+void JSRuntime::PrintValue(JSPrintValueWrite *write_func, void *write_opaque, JSValueConst val, const JSPrintValueOptions *options)
 {
-    JS_PrintValueInternal(rt, NULL, write_func, write_opaque, val, options);
+    JSRuntime *rt = this;
+    rt->PrintValueInternal(NULL, write_func, write_opaque, val, options);
 }
 
 void JSContext::PrintValue(JSPrintValueWrite *write_func, void *write_opaque, JSValueConst val, const JSPrintValueOptions *options)
 {
     JSContext *ctx = this;
-    JS_PrintValueInternal(ctx->rt, ctx, write_func, write_opaque, val, options);
+    ctx->rt->PrintValueInternal(ctx, write_func, write_opaque, val, options);
 }

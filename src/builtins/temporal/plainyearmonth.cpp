@@ -958,8 +958,8 @@ int js_add_plainyearmonth(JSContext *ctx, JSValue temporal_obj)
 {
     JSValue ctor;
     
-    JS_NewClassID(&js_plainyearmonth_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
-    JS_NewClass(ctx->GetRuntime(), js_plainyearmonth_class_id, &js_plainyearmonth_class);
+    JS_NewClassID(&js_plainyearmonth_class_id, ctx->GetRuntime()->GetRuntimePal());
+    ctx->GetRuntime()->NewClass(js_plainyearmonth_class_id, &js_plainyearmonth_class);
     
     ctor = ctx->NewCConstructor((int)js_plainyearmonth_class_id, "PlainYearMonth",
                                (JSCFunction *)js_plainyearmonth_constructor, 2,

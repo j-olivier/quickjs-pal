@@ -839,8 +839,8 @@ int js_add_plainmonthday(JSContext *ctx, JSValue temporal_obj)
 {
     JSValue ctor;
     
-    JS_NewClassID(&js_plainmonthday_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
-    JS_NewClass(ctx->GetRuntime(), js_plainmonthday_class_id, &js_plainmonthday_class);
+    JS_NewClassID(&js_plainmonthday_class_id, ctx->GetRuntime()->GetRuntimePal());
+    ctx->GetRuntime()->NewClass(js_plainmonthday_class_id, &js_plainmonthday_class);
     
     ctor = ctx->NewCConstructor((int)js_plainmonthday_class_id, "PlainMonthDay",
                                (JSCFunction *)js_plainmonthday_constructor, 2,

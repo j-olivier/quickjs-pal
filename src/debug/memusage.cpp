@@ -84,8 +84,9 @@ static void compute_value_size(JSValueConst val, JSMemoryUsage_helper *hp)
     }
 }
 
-void JS_ComputeMemoryUsage(JSRuntime *rt, JSMemoryUsage *s)
+void JSRuntime::ComputeMemoryUsage(JSMemoryUsage *s)
 {
+    JSRuntime *rt = this;
     struct list_head *el, *el1;
     int i;
     JSMemoryUsage_helper mem = { 0 }, *hp = &mem;
@@ -433,7 +434,7 @@ void JS_DumpMemoryUsage(JSPal *fp, const JSMemoryUsage *s, JSRuntime *rt)
                 if (obj_classes[class_id] && class_id < rt->class_count) {
                     char buf[ATOM_GET_STR_BUF_SIZE];
                     fprintf(fp, "  %5d  %2.0d %s\n", obj_classes[class_id], class_id,
-                            JS_AtomGetStrRT(rt, buf, sizeof(buf), rt->class_array[class_id].class_name));
+                            rt->AtomGetStr(buf, sizeof(buf), rt->class_array[class_id].class_name));
                 }
             }
             if (obj_classes[JS_CLASS_INIT_COUNT])

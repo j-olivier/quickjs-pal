@@ -898,7 +898,7 @@ static JSValue js_std_getenviron(JSContext *ctx, JSValueConst this_val,
 static JSValue js_std_gc(JSContext *ctx, JSValueConst this_val,
                          int argc, JSValueConst *argv)
 {
-    JS_RunGC(ctx->GetRuntime());
+    ctx->GetRuntime()->RunGC();
     return JS_UNDEFINED;
 }
 
@@ -926,7 +926,7 @@ static JSValue js_evalScript(JSContext *ctx, JSValueConst this_val,
                              int argc, JSValueConst *argv)
 {
     JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
+    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
     const char *str;
     size_t len;
     JSValue ret;
@@ -950,7 +950,7 @@ static JSValue js_evalScript(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     if (!ts->recv_pipe && ++ts->eval_script_recurse == 1) {
         /* install the interrupt handler */
-        JS_SetInterruptHandler(ctx->GetRuntime(), interrupt_handler, NULL);
+        ctx->GetRuntime()->SetInterruptHandler(interrupt_handler, NULL);
     }
     flags = JS_EVAL_TYPE_GLOBAL;
     if (backtrace_barrier)
@@ -961,7 +961,7 @@ static JSValue js_evalScript(JSContext *ctx, JSValueConst this_val,
     ctx->FreeCString(str);
     if (!ts->recv_pipe && --ts->eval_script_recurse == 0) {
         /* remove the interrupt handler */
-        JS_SetInterruptHandler(ctx->GetRuntime(), NULL, NULL);
+        ctx->GetRuntime()->SetInterruptHandler(NULL, NULL);
         os_pending_signals &= ~((uint64_t)1 << SIGINT);
         /* convert the uncatchable "interrupted" error into a normal error
            so that it can be caught by the REPL */
@@ -1770,9 +1770,9 @@ static int js_std_init(JSContext *ctx, JSModuleDef *m)
 
     /* FILE class */
     /* the class ID is created once */
-    JS_NewClassID(&js_std_file_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
+    JS_NewClassID(&js_std_file_class_id, ctx->GetRuntime()->GetRuntimePal());
     /* the class is created once per runtime */
-    JS_NewClass(ctx->GetRuntime(), js_std_file_class_id, &js_std_file_class);
+    ctx->GetRuntime()->NewClass(js_std_file_class_id, &js_std_file_class);
     proto = ctx->NewObject();
     ctx->SetPropertyFunctionList(proto, js_std_file_proto_funcs,
                                countof(js_std_file_proto_funcs));
@@ -2054,7 +2054,7 @@ static JSValue js_os_rename(JSContext *ctx, JSValueConst this_val,
 
 static BOOL is_main_thread(JSRuntime *rt)
 {
-    JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
+    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
     return !ts->recv_pipe;
 }
 
@@ -2076,7 +2076,7 @@ static void free_rw_handler(JSRuntime *rt, JSOSRWHandler *rh)
     int i;
     list_del(&rh->link);
     for(i = 0; i < 2; i++) {
-        JS_FreeValueRT(rt, rh->rw_func[i]);
+        rt->FreeValue(rh->rw_func[i]);
     }
     js_free_rt(rt, rh);
 }
@@ -2085,7 +2085,7 @@ static JSValue js_os_setReadHandler(JSContext *ctx, JSValueConst this_val,
                                     int argc, JSValueConst *argv, int magic)
 {
     JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
+    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
     JSOSRWHandler *rh;
     int fd;
     JSValueConst func;
@@ -2138,7 +2138,7 @@ static JSOSSignalHandler *find_sh(JSThreadState *ts, int sig_num)
 static void free_sh(JSRuntime *rt, JSOSSignalHandler *sh)
 {
     list_del(&sh->link);
-    JS_FreeValueRT(rt, sh->func);
+    rt->FreeValue(sh->func);
     js_free_rt(rt, sh);
 }
 
@@ -2155,7 +2155,7 @@ static JSValue js_os_signal(JSContext *ctx, JSValueConst this_val,
                             int argc, JSValueConst *argv)
 {
     JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
+    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
     JSOSSignalHandler *sh;
     uint32_t sig_num;
     JSValueConst func;
@@ -2201,14 +2201,14 @@ static JSValue js_os_signal(JSContext *ctx, JSValueConst this_val,
 static int64_t get_time_ms(JSRuntime *rt)
 {
     JSPalTime tv;
-    jspal_get_time_monotonic(JS_GetRuntimePal(rt), &tv);
+    jspal_get_time_monotonic(rt->GetRuntimePal(), &tv);
     return (int64_t)tv.tv_sec * 1000 + (tv.tv_usec / 1000);
 }
 
 static int64_t get_time_ns(JSRuntime *rt)
 {
     JSPalTime tv;
-    jspal_get_time_monotonic(JS_GetRuntimePal(rt), &tv);
+    jspal_get_time_monotonic(rt->GetRuntimePal(), &tv);
     return (int64_t)tv.tv_sec * 1000000000 + (tv.tv_usec * 1000);
 }
 
@@ -2221,7 +2221,7 @@ static JSValue js_os_now(JSContext *ctx, JSValue this_val,
 static void free_timer(JSRuntime *rt, JSOSTimer *th)
 {
     list_del(&th->link);
-    JS_FreeValueRT(rt, th->func);
+    rt->FreeValue(th->func);
     js_free_rt(rt, th);
 }
 
@@ -2229,7 +2229,7 @@ static JSValue js_os_setTimeout(JSContext *ctx, JSValueConst this_val,
                                 int argc, JSValueConst *argv)
 {
     JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
+    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
     int64_t delay;
     JSValueConst func;
     JSOSTimer *th;
@@ -2270,7 +2270,7 @@ static JSValue js_os_clearTimeout(JSContext *ctx, JSValueConst this_val,
                                   int argc, JSValueConst *argv)
 {
     JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
+    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
     JSOSTimer *th;
     int timer_id;
 
@@ -2288,7 +2288,7 @@ static JSValue js_os_sleepAsync(JSContext *ctx, JSValueConst this_val,
                                 int argc, JSValueConst *argv)
 {
     JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
+    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
     int64_t delay;
     JSOSTimer *th;
     JSValue promise, resolving_funcs[2];
@@ -2415,7 +2415,7 @@ static void js_free_message(JSWorkerMessage *msg);
 static int handle_posted_message(JSRuntime *rt, JSContext *ctx,
                                  JSWorkerMessageHandler *port)
 {
-    JSPal *pal = JS_GetRuntimePal(rt);
+    JSPal *pal = rt->GetRuntimePal();
     JSWorkerMessagePipe *ps = port->recv_pipe;
     int ret;
     struct list_head *el;
@@ -2482,7 +2482,7 @@ static int handle_posted_message(JSRuntime *rt, JSContext *ctx,
 static int js_os_poll(JSContext *ctx)
 {
     JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
+    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
     int min_delay, count;
     int64_t cur_time, delay;
     JSOSRWHandler *rh;
@@ -2618,7 +2618,7 @@ static int js_poll_add_poll_fd(JSThreadState *ts, int *pnfds, int fd, int events
 static int js_os_poll(JSContext *ctx)
 {
     JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = JS_GetRuntimeOpaque(rt);
+    JSThreadState *ts = rt->GetRuntimeOpaque();
     int min_delay, nfds, atomics_async_waker_fd_index;
     int64_t cur_time, delay;
     JSOSRWHandler *rh;
@@ -3243,7 +3243,7 @@ static JSValue js_os_exec(JSContext *ctx, JSValueConst this_val,
     static const char *std_name[3] = { "stdin", "stdout", "stderr" };
     int std_fds[3];
     uint32_t uid = -1, gid = -1;
-    JSPal *pal = JS_GetRuntimePal(ctx->GetRuntime());
+    JSPal *pal = ctx->GetRuntime()->GetRuntimePal();
 
     val = ctx->GetPropertyStr(args, "length");
     if (JS_IsException(val))
@@ -3415,7 +3415,7 @@ static JSValue js_os_waitpid(JSContext *ctx, JSValueConst this_val,
     if (ctx->ToInt32(&options, argv[1]))
         return JS_EXCEPTION;
 
-    ret = jspal_process_wait(JS_GetRuntimePal(ctx->GetRuntime()),
+    ret = jspal_process_wait(ctx->GetRuntime()->GetRuntimePal(),
                                    pid, options, &status);
     if (ret < 0) {
         status = 0;
@@ -3463,7 +3463,7 @@ static JSValue js_os_kill(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     if (ctx->ToInt32(&sig, argv[1]))
         return JS_EXCEPTION;
-    ret = jspal_process_kill(JS_GetRuntimePal(ctx->GetRuntime()), pid, sig);
+    ret = jspal_process_kill(ctx->GetRuntime()->GetRuntimePal(), pid, sig);
     return ctx->NewInt32(ret);
 }
 
@@ -3557,7 +3557,7 @@ static void js_sab_dup(void *opaque, void *ptr)
 
 static JSWorkerMessagePipe *js_new_message_pipe(JSRuntime *rt)
 {
-    JSPal *pal = JS_GetRuntimePal(rt);
+    JSPal *pal = rt->GetRuntimePal();
     JSWorkerMessagePipe *ps;
 
     ps = (JSWorkerMessagePipe*)malloc(sizeof(*ps));
@@ -3595,7 +3595,7 @@ static void js_free_message_pipe(JSRuntime *rt, JSWorkerMessagePipe *ps)
 {
     struct list_head *el, *el1;
     JSWorkerMessage *msg;
-    JSPal* pal = JS_GetRuntimePal(rt);
+    JSPal* pal = rt->GetRuntimePal();
     int ref_count;
 
     if (!ps)
@@ -3618,7 +3618,7 @@ static void js_free_port(JSRuntime *rt, JSWorkerMessageHandler *port)
 {
     if (port) {
         js_free_message_pipe(rt, port->recv_pipe);
-        JS_FreeValueRT(rt, port->on_message_func);
+        rt->FreeValue(port->on_message_func);
         if (port->link.prev)
             list_del(&port->link);
         js_free_rt(rt, port);
@@ -3643,7 +3643,7 @@ static void js_worker_mark(JSRuntime *rt, JSValueConst val,
     if (worker) {
         JSWorkerMessageHandler *port = worker->msg_handler;
         if (port) {
-            JS_MarkValue(rt, port->on_message_func, mark_func);
+            rt->MarkValue(port->on_message_func, mark_func);
         }
     }
 }
@@ -3667,13 +3667,13 @@ static void *worker_func(void *opaque)
         fprintf(stderr, "JS_NewRuntime failure");
         exit(1);
     }
-    JS_SetStripInfo(rt, args->strip_flags);
+    rt->SetStripInfo(args->strip_flags);
     js_std_init_handlers(rt);
 
-    JS_SetModuleLoaderFunc2(rt, NULL, js_module_loader, js_module_check_attributes, NULL);
+    rt->SetModuleLoaderFunc2(NULL, js_module_loader, js_module_check_attributes, NULL);
 
     /* set the pipe to communicate with the parent */
-    ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
+    ts = (JSThreadState*)rt->GetRuntimeOpaque();
     ts->recv_pipe = args->recv_pipe;
     ts->send_pipe = args->send_pipe;
 
@@ -3684,7 +3684,7 @@ static void *worker_func(void *opaque)
         fprintf(stderr, "JS_NewContext failure");
     }
 
-    JS_SetCanBlock(rt, TRUE);
+    rt->SetCanBlock(TRUE);
 
     js_std_add_helpers(ctx, -1, NULL);
 
@@ -3701,7 +3701,7 @@ static void *worker_func(void *opaque)
 
     JS_FreeContext(ctx);
     js_std_free_handlers(rt);
-    JS_FreeRuntime(rt);
+    rt->FreeRuntime();
     return NULL;
 }
 
@@ -3741,7 +3741,7 @@ static JSValue js_worker_ctor(JSContext *ctx, JSValueConst new_target,
                               int argc, JSValueConst *argv)
 {
     JSRuntime *rt = ctx->GetRuntime();
-    JSPal *pal = JS_GetRuntimePal(rt);
+    JSPal *pal = rt->GetRuntimePal();
     WorkerFuncArgs *args = NULL;
     pthread_t tid;
     pthread_attr_t attr;
@@ -3786,7 +3786,7 @@ static JSValue js_worker_ctor(JSContext *ctx, JSValueConst new_target,
     if (!args->send_pipe)
         goto oom_fail;
 
-    args->strip_flags = JS_GetStripInfo(rt);
+    args->strip_flags = rt->GetStripInfo();
     
     obj = js_worker_ctor_internal(ctx, new_target,
                                   args->send_pipe, args->recv_pipe);
@@ -3825,7 +3825,7 @@ static JSValue js_worker_postMessage(JSContext *ctx, JSValueConst this_val,
                                      int argc, JSValueConst *argv)
 {
     JSWorkerData *worker = (JSWorkerData*)ctx->GetOpaque2(this_val, js_worker_class_id);
-    JSPal *pal = JS_GetRuntimePal(ctx->GetRuntime());
+    JSPal *pal = ctx->GetRuntime()->GetRuntimePal();
     JSWorkerMessagePipe *ps;
     size_t data_len, sab_tab_len, i;
     uint8_t *data;
@@ -3894,7 +3894,7 @@ static JSValue js_worker_set_onmessage(JSContext *ctx, JSValueConst this_val,
                                    JSValueConst func)
 {
     JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
+    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
     JSWorkerData *worker = (JSWorkerData*)ctx->GetOpaque2(this_val, js_worker_class_id);
     JSWorkerMessageHandler *port;
 
@@ -4063,11 +4063,11 @@ static int js_os_init(JSContext *ctx, JSModuleDef *m)
 #ifdef USE_WORKER
     {
         JSRuntime *rt = ctx->GetRuntime();
-        JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
+        JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
         JSValue proto, obj;
         /* Worker class */
-        JS_NewClassID(&js_worker_class_id, JS_GetRuntimePal(rt));
-        JS_NewClass(ctx->GetRuntime(), js_worker_class_id, &js_worker_class);
+        JS_NewClassID(&js_worker_class_id, rt->GetRuntimePal());
+        ctx->GetRuntime()->NewClass(js_worker_class_id, &js_worker_class);
         proto = ctx->NewObject();
         ctx->SetPropertyFunctionList(proto, js_worker_proto_funcs, countof(js_worker_proto_funcs));
 
@@ -4179,7 +4179,7 @@ void js_std_add_helpers(JSContext *ctx, int argc, char **argv)
 
 static void js_std_atomics_waker(JSRuntime *rt, void *opaque)
 {
-    JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
+    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
     if (ts) {
         js_waker_signal(&ts->atomics_async_waker);
     }
@@ -4207,9 +4207,9 @@ void js_std_init_handlers(JSRuntime *rt)
         exit(1);
     }
     /* Note: could be done once */
-    JS_AtomicsSetAsyncWaker(rt, js_std_atomics_waker, NULL);
+    rt->AtomicsSetAsyncWaker(js_std_atomics_waker, NULL);
     
-    JS_SetRuntimeOpaque(rt, ts);
+    rt->SetRuntimeOpaque(ts);
 
 #ifdef USE_WORKER
     /* set the SharedArrayBuffer memory handlers */
@@ -4219,14 +4219,14 @@ void js_std_init_handlers(JSRuntime *rt)
         sf.sab_alloc = js_sab_alloc;
         sf.sab_free = js_sab_free;
         sf.sab_dup = js_sab_dup;
-        JS_SetSharedArrayBufferFunctions(rt, &sf);
+        rt->SetSharedArrayBufferFunctions(&sf);
     }
 #endif
 }
 
 void js_std_free_handlers(JSRuntime *rt)
 {
-    JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
+    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
     struct list_head *el, *el1;
 
     list_for_each_safe(el, el1, &ts->os_rw_handlers) {
@@ -4246,8 +4246,8 @@ void js_std_free_handlers(JSRuntime *rt)
 
     list_for_each_safe(el, el1, &ts->rejected_promise_list) {
         JSRejectedPromiseEntry *rp = list_entry(el, JSRejectedPromiseEntry, link);
-        JS_FreeValueRT(rt, rp->promise);
-        JS_FreeValueRT(rt, rp->reason);
+        rt->FreeValue(rp->promise);
+        rt->FreeValue(rp->reason);
         free(rp);
     }
 
@@ -4270,7 +4270,7 @@ void js_std_free_handlers(JSRuntime *rt)
 #endif
 
     free(ts);
-    JS_SetRuntimeOpaque(rt, NULL); /* fail safe */
+    rt->SetRuntimeOpaque(NULL); /* fail safe */
 }
 
 static void js_std_dump_error1(JSContext *ctx, JSValueConst exception_val)
@@ -4306,7 +4306,7 @@ void js_std_promise_rejection_tracker(JSContext *ctx, JSValueConst promise,
                                       BOOL is_handled, void *opaque)
 {
     JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
+    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
     JSRejectedPromiseEntry *rp;
 
     if (!is_handled) {
@@ -4339,7 +4339,7 @@ void js_std_promise_rejection_tracker(JSContext *ctx, JSValueConst promise,
 static void js_std_promise_rejection_check(JSContext *ctx)
 {
     JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = (JSThreadState*)JS_GetRuntimeOpaque(rt);
+    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
     struct list_head *el;
 
     if (unlikely(!list_empty(&ts->rejected_promise_list))) {
@@ -4360,7 +4360,7 @@ void js_std_loop(JSContext *ctx)
     for(;;) {
         /* execute the pending jobs */
         for(;;) {
-            err = JS_ExecutePendingJob(ctx->GetRuntime(), NULL);
+            err = ctx->GetRuntime()->ExecutePendingJob(NULL);
             if (err <= 0) {
                 if (err < 0)
                     js_std_dump_error(ctx);
@@ -4395,7 +4395,7 @@ JSValue js_std_await(JSContext *ctx, JSValue obj)
             break;
         } else if (state == JS_PROMISE_PENDING) {
             int err;
-            err = JS_ExecutePendingJob(ctx->GetRuntime(), NULL);
+            err = ctx->GetRuntime()->ExecutePendingJob(NULL);
             if (err < 0) {
                 js_std_dump_error(ctx);
             }

@@ -154,6 +154,7 @@
     <ClCompile Include="src\builtins\temporal\zoneddatetime.cpp" />
   </ItemGroup>
   <ItemGroup Condition="'$(Platform)'=='x64'">
+    <ClInclude Include="src\builtins\intl\intl.h" />
     <ClInclude Include="src\builtins\intl\intl_private.h" />
     <ClInclude Include="src\builtins\temporal\calendar.h" />
     <ClInclude Include="src\builtins\temporal\temporal_private.h" />

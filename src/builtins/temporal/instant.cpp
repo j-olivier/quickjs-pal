@@ -1841,8 +1841,8 @@ int js_add_instant(JSContext *ctx, JSValue temporal_obj)
 {
     JSValue ctor;
     
-    JS_NewClassID(&js_instant_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
-    JS_NewClass(ctx->GetRuntime(), js_instant_class_id, &js_instant_class);
+    JS_NewClassID(&js_instant_class_id, ctx->GetRuntime()->GetRuntimePal());
+    ctx->GetRuntime()->NewClass(js_instant_class_id, &js_instant_class);
     
     ctor = ctx->NewCConstructor((int)js_instant_class_id, "Instant",
                                (JSCFunction *)js_instant_constructor, 1,

@@ -60,10 +60,10 @@ static void async_func_free_frame(JSRuntime *rt, JSAsyncFunctionState *s)
     /* cannot free the function if it is running */
     assert(sf->cur_sp != NULL);
     for(sp = sf->arg_buf; sp < sf->cur_sp; sp++) {
-        JS_FreeValueRT(rt, *sp);
+        rt->FreeValue(*sp);
     }
-    JS_FreeValueRT(rt, sf->cur_func);
-    JS_FreeValueRT(rt, s->this_val);
+    rt->FreeValue(sf->cur_func);
+    rt->FreeValue(s->this_val);
 }
 
 static JSValue async_func_resume(JSContext *ctx, JSAsyncFunctionState *s)
@@ -111,8 +111,8 @@ static void __async_func_free(JSRuntime *rt, JSAsyncFunctionState *s)
         async_func_free_frame(rt, s);
     }
 
-    JS_FreeValueRT(rt, s->resolving_funcs[0]);
-    JS_FreeValueRT(rt, s->resolving_funcs[1]);
+    rt->FreeValue(s->resolving_funcs[0]);
+    rt->FreeValue(s->resolving_funcs[1]);
 
     remove_gc_object(&s->header);
     if (rt->gc_phase == JSGCPhaseEnum::JS_GC_PHASE_REMOVE_CYCLES && js_rc(s)->ref_count != 0) {
@@ -461,10 +461,10 @@ static void js_async_generator_free(JSRuntime *rt,
 
     list_for_each_safe(el, el1, &s->queue) {
         req = list_entry(el, JSAsyncGeneratorRequest, link);
-        JS_FreeValueRT(rt, req->result);
-        JS_FreeValueRT(rt, req->promise);
-        JS_FreeValueRT(rt, req->resolving_funcs[0]);
-        JS_FreeValueRT(rt, req->resolving_funcs[1]);
+        rt->FreeValue(req->result);
+        rt->FreeValue(req->promise);
+        rt->FreeValue(req->resolving_funcs[0]);
+        rt->FreeValue(req->resolving_funcs[1]);
         rt->Free(req);
     }
     if (s->func_state)
@@ -490,10 +490,10 @@ void js_async_generator_mark(JSRuntime *rt, JSValueConst val,
     if (s) {
         list_for_each(el, &s->queue) {
             req = list_entry(el, JSAsyncGeneratorRequest, link);
-            JS_MarkValue(rt, req->result, mark_func);
-            JS_MarkValue(rt, req->promise, mark_func);
-            JS_MarkValue(rt, req->resolving_funcs[0], mark_func);
-            JS_MarkValue(rt, req->resolving_funcs[1], mark_func);
+            rt->MarkValue(req->result, mark_func);
+            rt->MarkValue(req->promise, mark_func);
+            rt->MarkValue(req->resolving_funcs[0], mark_func);
+            rt->MarkValue(req->resolving_funcs[1], mark_func);
         }
         if (s->func_state) {
             mark_func(rt, &s->func_state->header);

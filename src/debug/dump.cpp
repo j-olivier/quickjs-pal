@@ -10,7 +10,6 @@
 
 /* forward declarations */
 static __maybe_unused void JS_DumpAtom(JSContext *ctx, const char *str, JSAtom atom);
-static __maybe_unused void JS_DumpValueRT(JSRuntime *rt, const char *str, JSValueConst val);
 
 void js_dump_value_write(void *opaque, const char *buf, size_t len)
 {
@@ -45,22 +44,25 @@ __maybe_unused void JS_DumpValue(JSContext *ctx, const char *str, JSValueConst v
     printf("\n");
 }
 
-static __maybe_unused void JS_DumpValueRT(JSRuntime *rt, const char *str, JSValueConst val)
+__maybe_unused void JSRuntime::DumpValue(const char *str, JSValueConst val)
 {
+    JSRuntime *rt = this;
     printf("%s=", str);
-    JS_PrintValueRT(rt, js_dump_value_write, rt, val, NULL);
+    rt->PrintValue(js_dump_value_write, rt, val, NULL);
     printf("\n");
 }
 
-__maybe_unused void JS_DumpObjectHeader(JSRuntime *rt)
+__maybe_unused void JSRuntime::DumpObjectHeader()
 {
+    JSRuntime *rt = this;
     printf("%14s %4s %4s %14s %s\n",
            "ADDRESS", "REFS", "SHRF", "PROTO", "CONTENT");
 }
 
 /* for debug only: dump an object without side effect */
-__maybe_unused void JS_DumpObject(JSRuntime *rt, JSObject *p)
+__maybe_unused void JSRuntime::DumpObject(JSObject *p)
 {
+    JSRuntime *rt = this;
     JSShape *sh;
     JSPrintValueOptions options;
     
@@ -82,15 +84,16 @@ __maybe_unused void JS_DumpObject(JSRuntime *rt, JSObject *p)
     options.max_depth = 1;
     options.show_hidden = TRUE;
     options.raw_dump = TRUE;
-    JS_PrintValueRT(rt, js_dump_value_write, rt, JS_MKPTR(JS_TAG_OBJECT, p), &options);
+    rt->PrintValue(js_dump_value_write, rt, JS_MKPTR(JS_TAG_OBJECT, p), &options);
 
     printf("\n");
 }
 
-__maybe_unused void JS_DumpGCObject(JSRuntime *rt, JSGCObjectHeader *p)
+__maybe_unused void JSRuntime::DumpGCObject(JSGCObjectHeader *p)
 {
+    JSRuntime *rt = this;
     if (js_rc(p)->gc_obj_type == JS_GC_OBJ_TYPE_JS_OBJECT) {
-        JS_DumpObject(rt, (JSObject *)p);
+        rt->DumpObject((JSObject *)p);
     } else {
         printf("%14p %4d ",
                (void *)p,
@@ -138,8 +141,9 @@ static __maybe_unused void JS_DumpChar(JSRuntime* rt, int c, int sep)
     }
 }
 
-__maybe_unused void JS_DumpString(JSRuntime *rt, const JSString *p)
+__maybe_unused void JSRuntime::DumpString(const JSString *p)
 {
+    JSRuntime *rt = this;
     int i, sep;
 
     if (p == NULL) {
@@ -155,8 +159,9 @@ __maybe_unused void JS_DumpString(JSRuntime *rt, const JSString *p)
     putchar(sep);
 }
 
-__maybe_unused void JS_DumpAtoms(JSRuntime *rt)
+__maybe_unused void JSRuntime::DumpAtoms()
 {
+    JSRuntime *rt = this;
     JSAtomStruct *p;
     int h, i;
     /* This only dumps hashed atoms, not JS_ATOM_TYPE_SYMBOL atoms */
@@ -170,7 +175,7 @@ __maybe_unused void JS_DumpAtoms(JSRuntime *rt)
             while (h) {
                 p = rt->atom_array[h];
                 printf(" ");
-                JS_DumpString(rt, p);
+                rt->DumpString(p);
                 h = p->hash_next;
             }
             printf("\n");
@@ -183,7 +188,7 @@ __maybe_unused void JS_DumpAtoms(JSRuntime *rt)
         if (!atom_is_free(p)) {
             printf("  %d: { %d %08x ", i, p->atom_type, p->hash);
             if (!(p->len == 0 && p->is_wide_char != 0))
-                JS_DumpString(rt, p);
+                rt->DumpString(p);
             printf(" %d }\n", p->hash_next);
         }
     }
@@ -230,8 +235,9 @@ static __maybe_unused void js_malloc_dump_arenas(JSRuntime *rt)
     }
 }
 
-static __maybe_unused void JS_DumpShape(JSRuntime *rt, int i, JSShape *sh)
+__maybe_unused void JSRuntime::DumpShape(int i, JSShape *sh)
 {
+    JSRuntime *rt = this;
     char atom_buf[ATOM_GET_STR_BUF_SIZE];
     int j;
 
@@ -240,14 +246,15 @@ static __maybe_unused void JS_DumpShape(JSRuntime *rt, int i, JSShape *sh)
            js_rc(sh)->ref_count, " *"[sh->is_hashed],
            (void *)sh->proto, sh->prop_size, sh->prop_count);
     for(j = 0; j < sh->prop_count; j++) {
-        printf(" %s", JS_AtomGetStrRT(rt, atom_buf, sizeof(atom_buf),
+        printf(" %s", rt->AtomGetStr(atom_buf, sizeof(atom_buf),
                                       get_shape_prop(sh)[j].atom));
     }
     printf("\n");
 }
 
-__maybe_unused void JS_DumpShapes(JSRuntime *rt)
+__maybe_unused void JSRuntime::DumpShapes()
 {
+    JSRuntime *rt = this;
     int i;
     JSShape *sh;
     struct list_head *el;
@@ -258,7 +265,7 @@ __maybe_unused void JS_DumpShapes(JSRuntime *rt)
     printf("%5s %4s %14s %5s %5s %s\n", "SLOT", "REFS", "PROTO", "SIZE", "COUNT", "PROPS");
     for(i = 0; i < rt->shape_hash_size; i++) {
         for(sh = rt->shape_hash[i]; sh != NULL; sh = sh->shape_hash_next) {
-            JS_DumpShape(rt, i, sh);
+            rt->DumpShape(i, sh);
             assert(sh->is_hashed);
         }
     }
@@ -268,7 +275,7 @@ __maybe_unused void JS_DumpShapes(JSRuntime *rt)
         if (js_rc(gp)->gc_obj_type == JS_GC_OBJ_TYPE_JS_OBJECT) {
             p = (JSObject *)gp;
             if (!p->shape->is_hashed) {
-                JS_DumpShape(rt, -1, p->shape);
+                rt->DumpShape(-1, p->shape);
             }
         }
     }

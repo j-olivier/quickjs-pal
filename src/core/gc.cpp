@@ -53,8 +53,9 @@ static void remove_gc_object(JSGCObjectHeader *h)
     list_del(&h->link);
 }
 
-void JS_MarkValue(JSRuntime *rt, JSValueConst val, JS_MarkFunc *mark_func)
+void JSRuntime::MarkValue(JSValueConst val, JS_MarkFunc *mark_func)
 {
+    JSRuntime *rt = this;
     if (val.has_ref_count()) {
         switch(val.tag()) {
         case JS_TAG_OBJECT:
@@ -99,7 +100,7 @@ static void mark_children(JSRuntime *rt, JSGCObjectHeader *gp,
                             js_autoinit_mark(rt, pr, mark_func);
                         }
                     } else {
-                        JS_MarkValue(rt, pr->u.value, mark_func);
+                        rt->MarkValue(pr->u.value, mark_func);
                     }
                 }
                 prs++;
@@ -119,7 +120,7 @@ static void mark_children(JSRuntime *rt, JSGCObjectHeader *gp,
             JSFunctionBytecode *b = (JSFunctionBytecode *)gp;
             int i;
             for(i = 0; i < b->cpool_count; i++) {
-                JS_MarkValue(rt, b->cpool[i], mark_func);
+                rt->MarkValue(b->cpool[i], mark_func);
             }
             if (b->realm)
                 mark_func(rt, &b->realm->header);
@@ -129,7 +130,7 @@ static void mark_children(JSRuntime *rt, JSGCObjectHeader *gp,
         {
             JSVarRef *var_ref = (JSVarRef *)gp;
             if (var_ref->is_detached) {
-                JS_MarkValue(rt, *var_ref->pvalue, mark_func);
+                rt->MarkValue(*var_ref->pvalue, mark_func);
             } else {
                 JSStackFrame *sf = var_ref->stack_frame;
                 if (sf->js_mode & JS_MODE_ASYNC) {
@@ -146,8 +147,8 @@ static void mark_children(JSRuntime *rt, JSGCObjectHeader *gp,
             JSValue *sp;
 
             if (!s->is_completed) {
-                JS_MarkValue(rt, sf->cur_func, mark_func);
-                JS_MarkValue(rt, s->this_val, mark_func);
+                rt->MarkValue(sf->cur_func, mark_func);
+                rt->MarkValue(s->this_val, mark_func);
                 /* sf->cur_sp = NULL if the function is running */
                 if (sf->cur_sp) {
                     /* if the function is running, cur_sp is not known so we
@@ -155,11 +156,11 @@ static void mark_children(JSRuntime *rt, JSGCObjectHeader *gp,
                        because a running function cannot be part of a removable
                        cycle */
                     for(sp = sf->arg_buf; sp < sf->cur_sp; sp++)
-                        JS_MarkValue(rt, *sp, mark_func);
+                        rt->MarkValue(*sp, mark_func);
                 }
             }
-            JS_MarkValue(rt, s->resolving_funcs[0], mark_func);
-            JS_MarkValue(rt, s->resolving_funcs[1], mark_func);
+            rt->MarkValue(s->resolving_funcs[0], mark_func);
+            rt->MarkValue(s->resolving_funcs[1], mark_func);
         }
         break;
     case JS_GC_OBJ_TYPE_SHAPE:
@@ -173,7 +174,7 @@ static void mark_children(JSRuntime *rt, JSGCObjectHeader *gp,
     case JS_GC_OBJ_TYPE_JS_CONTEXT:
         {
             JSContext *ctx = (JSContext *)gp;
-            JS_MarkContext(rt, ctx, mark_func);
+            rt->MarkContext(ctx, mark_func);
         }
         break;
     case JS_GC_OBJ_TYPE_MODULE:
@@ -283,10 +284,10 @@ static void gc_free_cycles(JSRuntime *rt)
 #ifdef DUMP_GC_FREE
             if (!header_done) {
                 printf("Freeing cycles:\n");
-                JS_DumpObjectHeader(rt);
+                rt->DumpObjectHeader();
                 header_done = TRUE;
             }
-            JS_DumpGCObject(rt, p);
+            rt->DumpGCObject(p);
 #endif
             free_gc_object(rt, p);
             break;
@@ -316,8 +317,9 @@ static void gc_free_cycles(JSRuntime *rt)
     init_list_head(&rt->gc_zero_ref_count_list);
 }
 
-static void JS_RunGCInternal(JSRuntime *rt, BOOL remove_weak_objects)
+void JSRuntime::RunGCInternal(BOOL remove_weak_objects)
 {
+    JSRuntime *rt = this;
     if (remove_weak_objects) {
         /* free the weakly referenced object or symbol structures, delete
            the associated Map/Set entries and queue the finalization
@@ -336,15 +338,16 @@ static void JS_RunGCInternal(JSRuntime *rt, BOOL remove_weak_objects)
     gc_free_cycles(rt);
 }
 
-void JS_RunGC(JSRuntime *rt)
+void JSRuntime::RunGC()
 {
-    JS_RunGCInternal(rt, TRUE);
+    JSRuntime *rt = this;
+    rt->RunGCInternal(TRUE);
 }
 
 /* Return false if not an object or if the object has already been
    freed (zombie objects are visible in finalizers when freeing
    cycles). */
-BOOL JS_IsLiveObject(JSRuntime *rt, JSValueConst obj)
+BOOL JSRuntime::IsLiveObject(JSValueConst obj)
 {
     JSObject *p;
     if (!JS_IsObject(obj))

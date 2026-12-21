@@ -188,8 +188,8 @@ static void js_proxy_finalizer(JSRuntime *rt, JSValue val)
 {
     JSProxyData *s = (JSProxyData *)JS_GetOpaque(val, JS_CLASS_PROXY);
     if (s) {
-        JS_FreeValueRT(rt, s->target);
-        JS_FreeValueRT(rt, s->handler);
+        rt->FreeValue(s->target);
+        rt->FreeValue(s->handler);
         rt->Free(s);
     }
 }
@@ -199,8 +199,8 @@ static void js_proxy_mark(JSRuntime *rt, JSValueConst val,
 {
     JSProxyData *s = (JSProxyData *)JS_GetOpaque(val, JS_CLASS_PROXY);
     if (s) {
-        JS_MarkValue(rt, s->target, mark_func);
-        JS_MarkValue(rt, s->handler, mark_func);
+        rt->MarkValue(s->target, mark_func);
+        rt->MarkValue(s->handler, mark_func);
     }
 }
 
@@ -1209,7 +1209,7 @@ int JSContext::AddIntrinsicProxy()
     JSRuntime *rt = ctx->rt;
     JSValue obj1;
 
-    if (!JS_IsRegisteredClass(rt, JS_CLASS_PROXY)) {
+    if (!rt->IsRegisteredClass(JS_CLASS_PROXY)) {
         if (init_class_range(rt, js_proxy_class_def, JS_CLASS_PROXY,
                              countof(js_proxy_class_def)))
             return -1;

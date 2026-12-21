@@ -128,7 +128,7 @@ static int js_point_init(JSContext *ctx, JSModuleDef *m)
 
     /* create the Point class */
     JS_NewClassID(&js_point_class_id);
-    JS_NewClass(ctx->GetRuntime(), js_point_class_id, &js_point_class);
+    ctx->GetRuntime()->NewClass(js_point_class_id, &js_point_class);
 
     point_proto = ctx->NewObject();
     ctx->SetPropertyFunctionList(point_proto, js_point_proto_funcs, countof(js_point_proto_funcs));

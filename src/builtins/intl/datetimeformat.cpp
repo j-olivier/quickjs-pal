@@ -2825,7 +2825,7 @@ static double time_clip(double x)
 static int64_t datetime_now(JSContext *ctx)
 {
     JSPalTime tv;
-    jspal_get_time(JS_GetRuntimePal(ctx->GetRuntime()), &tv);
+    jspal_get_time(ctx->GetRuntime()->GetRuntimePal(), &tv);
     return tv.tv_sec * 1000 + (tv.tv_usec / 1000);
 }
 
@@ -3899,8 +3899,8 @@ static const JSCFunctionListEntry js_datetimeformat_static_funcs[] = {
 
 int js_add_datetimeformat(JSContext *ctx, JSValue intl_obj)
 {
-    JS_NewClassID(&js_datetimeformat_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
-    JS_NewClass(ctx->GetRuntime(), js_datetimeformat_class_id, &js_datetimeformat_class);
+    JS_NewClassID(&js_datetimeformat_class_id, ctx->GetRuntime()->GetRuntimePal());
+    ctx->GetRuntime()->NewClass(js_datetimeformat_class_id, &js_datetimeformat_class);
 
     JSCFunctionType ft = { .constructor_or_func_flags = js_datetimeformat_constructor };
 

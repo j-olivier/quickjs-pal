@@ -2272,8 +2272,8 @@ static const JSCFunctionListEntry js_locale_proto_funcs[] = {
 
 int js_add_locale(JSContext *ctx, JSValue intl_obj)
 {
-    JS_NewClassID(&js_locale_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
-    JS_NewClass(ctx->GetRuntime(), js_locale_class_id, &js_locale_class);
+    JS_NewClassID(&js_locale_class_id, ctx->GetRuntime()->GetRuntimePal());
+    ctx->GetRuntime()->NewClass(js_locale_class_id, &js_locale_class);
 
     if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
                                                 JS_INTL_CTOR_LOCALE,

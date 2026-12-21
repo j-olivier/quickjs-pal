@@ -2862,7 +2862,7 @@ void js_typed_array_finalizer(JSRuntime *rt, JSValue val)
         if (ta->link.next) {
             list_del(&ta->link);
         }
-        JS_FreeValueRT(rt, JS_MKPTR(JS_TAG_OBJECT, ta->buffer));
+        rt->FreeValue(JS_MKPTR(JS_TAG_OBJECT, ta->buffer));
         rt->Free(ta);
     }
 }
@@ -2873,7 +2873,7 @@ void js_typed_array_mark(JSRuntime *rt, JSValueConst val,
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSTypedArray *ta = p->u.typed_array;
     if (ta) {
-        JS_MarkValue(rt, JS_MKPTR(JS_TAG_OBJECT, ta->buffer), mark_func);
+        rt->MarkValue(JS_MKPTR(JS_TAG_OBJECT, ta->buffer), mark_func);
     }
 }
 
@@ -3937,8 +3937,9 @@ int64_t JSContext::AtomicsPollWaiters()
 
 /* Set the waker function which is used by Atomics.notify() to wake
    another runtime in the Atomics.waitAsync() case. */
-void JS_AtomicsSetAsyncWaker(JSRuntime *rt, JS_AtomicsAsyncWaker *cb, void *opaque)
+void JSRuntime::AtomicsSetAsyncWaker(JS_AtomicsAsyncWaker *cb, void *opaque)
 {
+    JSRuntime *rt = this;
     JSPal *pal = rt->pal;
     js_pal_mutex_lazy_init(pal, &js_atomics_mutex, &js_atomics_mutex_state);
     pthread_mutex_lock(&js_atomics_mutex);
@@ -3962,8 +3963,8 @@ void js_atomics_free_waiters(JSRuntime *rt)
             continue;
         list_del(&waiter->link);
         waiter->linked = FALSE;
-        JS_FreeValueRT(rt, waiter->resolving_funcs[0]);
-        JS_FreeValueRT(rt, waiter->resolving_funcs[1]);
+        rt->FreeValue(waiter->resolving_funcs[0]);
+        rt->FreeValue(waiter->resolving_funcs[1]);
         rt->Free(waiter);
     }
     pthread_mutex_unlock(&js_atomics_mutex);

@@ -282,7 +282,7 @@ static void free_function_bytecode(JSRuntime *rt, JSFunctionBytecode *b)
     {
         char buf[ATOM_GET_STR_BUF_SIZE];
         printf("freeing %s\n",
-               JS_AtomGetStrRT(rt, buf, sizeof(buf), b->func_name));
+               rt->AtomGetStr(buf, sizeof(buf), b->func_name));
     }
 #endif
     if (b->byte_code_buf)
@@ -290,22 +290,22 @@ static void free_function_bytecode(JSRuntime *rt, JSFunctionBytecode *b)
 
     if (b->vardefs) {
         for(i = 0; i < b->arg_count + b->var_count; i++) {
-            JS_FreeAtomRT(rt, b->vardefs[i].var_name);
+            rt->FreeAtom(b->vardefs[i].var_name);
         }
     }
     for(i = 0; i < b->cpool_count; i++)
-        JS_FreeValueRT(rt, b->cpool[i]);
+        rt->FreeValue(b->cpool[i]);
 
     for(i = 0; i < b->closure_var_count; i++) {
         JSClosureVar *cv = &b->closure_var[i];
-        JS_FreeAtomRT(rt, cv->var_name);
+        rt->FreeAtom(cv->var_name);
     }
     if (b->realm)
         JS_FreeContext(b->realm);
 
-    JS_FreeAtomRT(rt, b->func_name);
+    rt->FreeAtom(b->func_name);
     if (b->has_debug) {
-        JS_FreeAtomRT(rt, b->debug.filename);
+        rt->FreeAtom(b->debug.filename);
         rt->Free(b->debug.pc2line_buf);
         rt->Free(b->debug.source);
     }

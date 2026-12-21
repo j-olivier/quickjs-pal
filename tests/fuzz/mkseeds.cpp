@@ -10,7 +10,7 @@ int main(int argc, char **argv)
 {
     int i, n = 0;
     JSRuntime *rt = JS_NewRuntime();
-    JSContext *ctx = JS_NewContext(rt);
+    JSContext *ctx = rt->NewContext();
     for (i = 2; i < argc; i++) {
         FILE *f = fopen(argv[i], "rb");
         if (!f)
@@ -45,6 +45,6 @@ int main(int argc, char **argv)
     }
     printf("%d seeds\n", n);
     JS_FreeContext(ctx);
-    JS_FreeRuntime(rt);
+    rt->FreeRuntime();
     return 0;
 }

@@ -557,7 +557,7 @@ static void js_print_value_write(void *opaque, const char *buf, size_t len)
 static JSValue js_print(JSContext *ctx, JSValueConst this_val,
                         int argc, JSValueConst *argv)
 {
-    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(ctx->GetRuntime());
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)ctx->GetRuntime()->GetRuntimeOpaque();
     int i;
     JSValueConst v;
     
@@ -658,17 +658,17 @@ static void *agent_start(void *arg)
     if (rt == NULL) {
         fatal(1, "JS_NewRuntime failure");
     }
-    JS_SetMemoryLimit(rt, TEST262_MEMORY_LIMIT);
-    JS_SetRuntimeStack(rt, NULL, TEST262_STACK_SIZE);
-    JS_SetRuntimeOpaque(rt, tls);
-    ctx = JS_NewContext(rt);
+    rt->SetMemoryLimit(TEST262_MEMORY_LIMIT);
+    rt->SetRuntimeStack(NULL, TEST262_STACK_SIZE);
+    rt->SetRuntimeOpaque(tls);
+    ctx = rt->NewContext();
     if (ctx == NULL) {
-        JS_FreeRuntime(rt);
+        rt->FreeRuntime();
         fatal(1, "JS_NewContext failure");
     }
     ctx->SetContextOpaque(agent);
-    JS_SetRuntimeInfo(rt, "agent");
-    JS_SetCanBlock(rt, TRUE);
+    rt->SetRuntimeInfo("agent");
+    rt->SetCanBlock(TRUE);
 
     add_helpers(ctx);
     ret_val = ctx->Eval(agent->script, strlen(agent->script),
@@ -680,7 +680,7 @@ static void *agent_start(void *arg)
     ctx->FreeValue(ret_val);
 
     for(;;) {
-        ret = JS_ExecutePendingJob(ctx->GetRuntime(), NULL);
+        ret = ctx->GetRuntime()->ExecutePendingJob(NULL);
         if (ret < 0) {
             test262_dump_error(ctx);
             break;
@@ -725,14 +725,14 @@ static void *agent_start(void *arg)
     ctx->FreeValue(agent->broadcast_func);
 
     JS_FreeContext(ctx);
-    JS_FreeRuntime(rt);
+    rt->FreeRuntime();
     return NULL;
 }
 
 static JSValue js_agent_start(JSContext *ctx, JSValue this_val,
                               int argc, JSValue *argv)
 {
-    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(ctx->GetRuntime());
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)ctx->GetRuntime()->GetRuntimeOpaque();
     const char *script;
     Test262Agent *agent;
     pthread_attr_t attr;
@@ -762,7 +762,7 @@ static JSValue js_agent_start(JSContext *ctx, JSValue this_val,
 
 static void js_agent_free(JSContext *ctx)
 {
-    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(ctx->GetRuntime());
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)ctx->GetRuntime()->GetRuntimeOpaque();
     struct list_head *el, *el1;
     Test262Agent *agent;
     AgentReport *rep;
@@ -821,7 +821,7 @@ static BOOL is_broadcast_pending(ThreadLocalStorage *tls)
 static JSValue js_agent_broadcast(JSContext *ctx, JSValue this_val,
                                   int argc, JSValue *argv)
 {
-    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(ctx->GetRuntime());
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)ctx->GetRuntime()->GetRuntimeOpaque();
     JSValueConst sab = argv[0];
     struct list_head *el;
     Test262Agent *agent;
@@ -922,7 +922,7 @@ static JSValue js_agent_monotonicNow(JSContext *ctx, JSValue this_val,
 static JSValue js_agent_getReport(JSContext *ctx, JSValue this_val,
                                   int argc, JSValue *argv)
 {
-    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(ctx->GetRuntime());
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)ctx->GetRuntime()->GetRuntimeOpaque();
     AgentReport *rep;
     JSValue ret;
 
@@ -947,7 +947,7 @@ static JSValue js_agent_getReport(JSContext *ctx, JSValue this_val,
 static JSValue js_agent_report(JSContext *ctx, JSValue this_val,
                                int argc, JSValue *argv)
 {
-    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(ctx->GetRuntime());
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)ctx->GetRuntime()->GetRuntimeOpaque();
     const char *str;
     AgentReport *rep;
 
@@ -993,7 +993,7 @@ static JSValue js_createRealm(JSContext *ctx, JSValue this_val,
     JSContext *ctx1;
     JSValue ret;
 
-    ctx1 = JS_NewContext(ctx->GetRuntime());
+    ctx1 = ctx->GetRuntime()->NewContext();
     if (!ctx1)
         return ctx->ThrowOutOfMemory();
     ret = add_helpers1(ctx1);
@@ -1011,7 +1011,7 @@ static JSValue js_IsHTMLDDA(JSContext *ctx, JSValue this_val,
 static JSValue js_gc(JSContext *ctx, JSValueConst this_val,
                      int argc, JSValueConst *argv)
 {
-    JS_RunGC(ctx->GetRuntime());
+    ctx->GetRuntime()->RunGC();
     return JS_UNDEFINED;
 }
 
@@ -1540,7 +1540,7 @@ static int eval_buf(JSContext *ctx, const char *buf, size_t buf_len,
                     const char *error_type, FILE *outfile, int eval_flags,
                     int is_async)
 {
-    ThreadLocalStorage *tls = (ThreadLocalStorage*)JS_GetRuntimeOpaque(ctx->GetRuntime());
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)ctx->GetRuntime()->GetRuntimeOpaque();
     JSValue res_val, exception_val;
     int ret, error_line, pos, pos_line;
     BOOL is_error, has_error_line, ret_promise;
@@ -1567,7 +1567,7 @@ static int eval_buf(JSContext *ctx, const char *buf, size_t buf_len,
             ctx->FreeValue(res_val);
         }
         for(;;) {
-            ret = JS_ExecutePendingJob(ctx->GetRuntime(), NULL);
+            ret = ctx->GetRuntime()->ExecutePendingJob(NULL);
             if (ret < 0) {
                 res_val = JS_EXCEPTION;
                 break;
@@ -1855,7 +1855,7 @@ static char *get_option(char **pp, int *state)
 
 void update_stats(JSRuntime *rt, const char *filename) {
     JSMemoryUsage stats;
-    JS_ComputeMemoryUsage(rt, &stats);
+    rt->ComputeMemoryUsage(&stats);
 
     pthread_mutex_lock(&stats_mutex);
     if (stats_count++ == 0) {
@@ -1917,20 +1917,20 @@ int run_test_buf(ThreadLocalStorage *tls,
     if (rt == NULL) {
         fatal(1, "JS_NewRuntime failure");
     }
-    JS_SetMemoryLimit(rt, TEST262_MEMORY_LIMIT);
-    JS_SetRuntimeStack(rt, NULL, TEST262_STACK_SIZE);
-    JS_SetRuntimeOpaque(rt, tls);
-    ctx = JS_NewContext(rt);
+    rt->SetMemoryLimit(TEST262_MEMORY_LIMIT);
+    rt->SetRuntimeStack(NULL, TEST262_STACK_SIZE);
+    rt->SetRuntimeOpaque(tls);
+    ctx = rt->NewContext();
     if (ctx == NULL) {
-        JS_FreeRuntime(rt);
+        rt->FreeRuntime();
         fatal(1, "JS_NewContext failure");
     }
-    JS_SetRuntimeInfo(rt, filename);
+    rt->SetRuntimeInfo(filename);
 
-    JS_SetCanBlock(rt, can_block);
+    rt->SetCanBlock(can_block);
 
     /* loader for ES6 modules */
-    JS_SetModuleLoaderFunc2(rt, NULL, js_module_loader_test, NULL, (void *)filename);
+    rt->SetModuleLoaderFunc2(NULL, js_module_loader_test, NULL, (void *)filename);
 
     add_helpers(ctx);
 
@@ -1950,7 +1950,7 @@ int run_test_buf(ThreadLocalStorage *tls,
     }
     js_agent_free(ctx);
     JS_FreeContext(ctx);
-    JS_FreeRuntime(rt);
+    rt->FreeRuntime();
     return ret;
 }
 
@@ -2227,20 +2227,20 @@ int run_test262_harness_test(ThreadLocalStorage *tls,
     if (rt == NULL) {
         fatal(1, "JS_NewRuntime failure");
     }
-    JS_SetMemoryLimit(rt, TEST262_MEMORY_LIMIT);
-    JS_SetRuntimeStack(rt, NULL, TEST262_STACK_SIZE);
-    JS_SetRuntimeOpaque(rt, tls);
-    ctx = JS_NewContext(rt);
+    rt->SetMemoryLimit(TEST262_MEMORY_LIMIT);
+    rt->SetRuntimeStack(NULL, TEST262_STACK_SIZE);
+    rt->SetRuntimeOpaque(tls);
+    ctx = rt->NewContext();
     if (ctx == NULL) {
-        JS_FreeRuntime(rt);
+        rt->FreeRuntime();
         fatal(1, "JS_NewContext failure");
     }
-    JS_SetRuntimeInfo(rt, filename);
+    rt->SetRuntimeInfo(filename);
 
-    JS_SetCanBlock(rt, can_block);
+    rt->SetCanBlock(can_block);
 
     /* loader for ES6 modules */
-    JS_SetModuleLoaderFunc2(rt, NULL, js_module_loader_test, NULL, (void *)filename);
+    rt->SetModuleLoaderFunc2(NULL, js_module_loader_test, NULL, (void *)filename);
 
     add_helpers(ctx);
 
@@ -2264,7 +2264,7 @@ int run_test262_harness_test(ThreadLocalStorage *tls,
             ctx->FreeValue(res_val);
         }
         for(;;) {
-            ret = JS_ExecutePendingJob(ctx->GetRuntime(), NULL);
+            ret = ctx->GetRuntime()->ExecutePendingJob(NULL);
             if (ret < 0) {
                 test262_dump_error(ctx);
                 ret_code = 1;
@@ -2290,7 +2290,7 @@ int run_test262_harness_test(ThreadLocalStorage *tls,
         free(buf);
     js_agent_free(ctx);
     JS_FreeContext(ctx);
-    JS_FreeRuntime(rt);
+    rt->FreeRuntime();
     return ret_code;
 }
 
@@ -2534,7 +2534,7 @@ int main(int argc, char **argv)
     pal_rt = JS_NewRuntime();
     if (!pal_rt)
         fatal(1, "JS_NewRuntime failure");
-    pal = JS_GetRuntimePal(pal_rt);
+    pal = pal_rt->GetRuntimePal();
 
     init_thread_local_storage(tls);
     pthread_mutex_init(&stats_mutex, NULL);
@@ -2875,7 +2875,7 @@ int main(int argc, char **argv)
     zip_close(&harness_zip);
     zip_close(&test_zip);
 
-    JS_FreeRuntime(pal_rt);
+    pal_rt->FreeRuntime();
 
     /* Signal that the error file is out of date. */
     if (update_errors) {

@@ -982,8 +982,8 @@ int js_add_plaintime(JSContext *ctx, JSValue temporal_obj)
 {
     JSValue ctor;
     
-    JS_NewClassID(&js_plaintime_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
-    JS_NewClass(ctx->GetRuntime(), js_plaintime_class_id, &js_plaintime_class);
+    JS_NewClassID(&js_plaintime_class_id, ctx->GetRuntime()->GetRuntimePal());
+    ctx->GetRuntime()->NewClass(js_plaintime_class_id, &js_plaintime_class);
     
     ctor = ctx->NewCConstructor((int)js_plaintime_class_id, "PlainTime",
                                (JSCFunction *)js_plaintime_constructor, 0,

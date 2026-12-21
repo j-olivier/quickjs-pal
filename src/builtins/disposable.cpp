@@ -119,8 +119,8 @@ static void js_disposable_stack_clear(JSRuntime *rt, JSDisposableStack *ds)
 {
     int i;
     for (i = 0; i < ds->resource_count; i++) {
-        JS_FreeValueRT(rt, ds->resources[i].value);
-        JS_FreeValueRT(rt, ds->resources[i].method);
+        rt->FreeValue(ds->resources[i].value);
+        rt->FreeValue(ds->resources[i].method);
     }
     rt->Free(ds->resources);
 }
@@ -250,8 +250,8 @@ void js_disposable_stack_mark(JSRuntime *rt, JSValueConst val,
     s = (JSDisposableStack *)p->u.opaque;
     if (s) {
         for (i = 0; i < s->resource_count; i++) {
-            JS_MarkValue(rt, s->resources[i].value, mark_func);
-            JS_MarkValue(rt, s->resources[i].method, mark_func);
+            rt->MarkValue(s->resources[i].value, mark_func);
+            rt->MarkValue(s->resources[i].method, mark_func);
         }
     }
 }

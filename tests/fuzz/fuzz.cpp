@@ -29,10 +29,10 @@ static JSContext *new_ctx(void)
     poll_count = 0;
     if (!rt)
         abort();
-    JS_SetMemoryLimit(rt, 256 << 20);
-    JS_SetMaxStackSize(rt, 512 << 10);
-    JS_SetInterruptHandler(rt, interrupt_cb, NULL);
-    JSContext *ctx = JS_NewContext(rt);
+    rt->SetMemoryLimit(256 << 20);
+    rt->SetMaxStackSize(512 << 10);
+    rt->SetInterruptHandler(interrupt_cb, NULL);
+    JSContext *ctx = rt->NewContext();
     if (!ctx)
         abort();
     return ctx;
@@ -42,7 +42,7 @@ static void free_ctx(JSContext *ctx)
 {
     JSRuntime *rt = ctx->GetRuntime();
     JS_FreeContext(ctx);
-    JS_FreeRuntime(rt);
+    rt->FreeRuntime();
 }
 
 /* the source must be NUL terminated */

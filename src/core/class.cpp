@@ -58,17 +58,18 @@ JSClassID JS_GetClassID(JSValueConst v)
     return p->class_id;
 }
 
-BOOL JS_IsRegisteredClass(JSRuntime *rt, JSClassID class_id)
+BOOL JSRuntime::IsRegisteredClass(JSClassID class_id)
 {
+    JSRuntime *rt = this;
     return (class_id < rt->class_count &&
             rt->class_array[class_id].class_id != 0);
 }
 
 /* create a new object internal class. Return -1 if error, 0 if
    OK. The finalizer can be NULL if none is needed. */
-static int JS_NewClass1(JSRuntime *rt, JSClassID class_id,
-                        const JSClassDef *class_def, JSAtom name)
+int JSRuntime::NewClass1(JSClassID class_id, const JSClassDef *class_def, JSAtom name)
 {
+    JSRuntime *rt = this;
     int new_size, i;
     JSClass *cl, *new_class_array;
     struct list_head *el;
@@ -107,7 +108,7 @@ static int JS_NewClass1(JSRuntime *rt, JSClassID class_id,
     }
     cl = &rt->class_array[class_id];
     cl->class_id = class_id;
-    cl->class_name = JS_DupAtomRT(rt, name);
+    cl->class_name = rt->DupAtom(name);
     cl->finalizer = class_def->finalizer;
     cl->gc_mark = class_def->gc_mark;
     cl->call = class_def->call;
@@ -115,8 +116,9 @@ static int JS_NewClass1(JSRuntime *rt, JSClassID class_id,
     return 0;
 }
 
-int JS_NewClass(JSRuntime *rt, JSClassID class_id, const JSClassDef *class_def)
+int JSRuntime::NewClass(JSClassID class_id, const JSClassDef *class_def)
 {
+    JSRuntime *rt = this;
     int ret, len;
     JSAtom name;
 
@@ -127,7 +129,7 @@ int JS_NewClass(JSRuntime *rt, JSClassID class_id, const JSClassDef *class_def)
         if (name == JS_ATOM_NULL)
             return -1;
     }
-    ret = JS_NewClass1(rt, class_id, class_def, name);
-    JS_FreeAtomRT(rt, name);
+    ret = rt->NewClass1(class_id, class_def, name);
+    rt->FreeAtom(name);
     return ret;
 }

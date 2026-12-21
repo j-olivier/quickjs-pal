@@ -3766,8 +3766,8 @@ static const JSCFunctionListEntry js_numberformat_static_funcs[] = {
 
 int js_add_numberformat(JSContext *ctx, JSValue intl_obj)
 {
-    JS_NewClassID(&js_numberformat_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
-    JS_NewClass(ctx->GetRuntime(), js_numberformat_class_id, &js_numberformat_class);
+    JS_NewClassID(&js_numberformat_class_id, ctx->GetRuntime()->GetRuntimePal());
+    ctx->GetRuntime()->NewClass(js_numberformat_class_id, &js_numberformat_class);
 
     JSCFunctionType ft = { .constructor_or_func_flags = js_numberformat_constructor };
     

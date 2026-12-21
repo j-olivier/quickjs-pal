@@ -15,8 +15,8 @@ void js_iterator_wrap_finalizer(JSRuntime *rt, JSValue val)
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSIteratorWrapData *it = p->u.iterator_wrap_data;
     if (it) {
-        JS_FreeValueRT(rt, it->wrapped_iter);
-        JS_FreeValueRT(rt, it->wrapped_next);
+        rt->FreeValue(it->wrapped_iter);
+        rt->FreeValue(it->wrapped_next);
         rt->Free(it);
     }
 }
@@ -27,8 +27,8 @@ void js_iterator_wrap_mark(JSRuntime *rt, JSValueConst val,
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSIteratorWrapData *it = p->u.iterator_wrap_data;
     if (it) {
-        JS_MarkValue(rt, it->wrapped_iter, mark_func);
-        JS_MarkValue(rt, it->wrapped_next, mark_func);
+        rt->MarkValue(it->wrapped_iter, mark_func);
+        rt->MarkValue(it->wrapped_next, mark_func);
     }
 }
 
@@ -108,10 +108,10 @@ void js_iterator_concat_finalizer(JSRuntime *rt, JSValue val)
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSIteratorConcatData *it = p->u.iterator_concat_data;
     if (it) {
-        JS_FreeValueRT(rt, it->iter);
-        JS_FreeValueRT(rt, it->next);
+        rt->FreeValue(it->iter);
+        rt->FreeValue(it->next);
         for (uint32_t i = it->index; i < it->count; i++)
-            JS_FreeValueRT(rt, it->values[i]);
+            rt->FreeValue(it->values[i]);
         rt->Free(it);
     }
 }
@@ -122,10 +122,10 @@ void js_iterator_concat_mark(JSRuntime *rt, JSValueConst val,
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSIteratorConcatData *it = p->u.iterator_concat_data;
     if (it) {
-        JS_MarkValue(rt, it->iter, mark_func);
-        JS_MarkValue(rt, it->next, mark_func);
+        rt->MarkValue(it->iter, mark_func);
+        rt->MarkValue(it->next, mark_func);
         for (uint32_t i = it->index; i < it->count; i++)
-            JS_MarkValue(rt, it->values[i], mark_func);
+            rt->MarkValue(it->values[i], mark_func);
     }
 }
 
@@ -373,11 +373,11 @@ void js_iterator_zip_finalizer(JSRuntime *rt, JSValue val)
     if (!it)
         return;
     for (i = 0; i < it->count; i++) {
-        JS_FreeValueRT(rt, it->iters[i]);
-        JS_FreeValueRT(rt, it->nexts[i]);
-        JS_FreeValueRT(rt, it->padding[i]);
+        rt->FreeValue(it->iters[i]);
+        rt->FreeValue(it->nexts[i]);
+        rt->FreeValue(it->padding[i]);
         if (it->keys)
-            JS_FreeAtomRT(rt, it->keys[i]);
+            rt->FreeAtom(it->keys[i]);
     }
     rt->Free(it->iters);
     rt->Free(it->nexts);
@@ -396,9 +396,9 @@ void js_iterator_zip_mark(JSRuntime *rt, JSValueConst val,
     if (!it)
         return;
     for (i = 0; i < it->count; i++) {
-        JS_MarkValue(rt, it->iters[i], mark_func);
-        JS_MarkValue(rt, it->nexts[i], mark_func);
-        JS_MarkValue(rt, it->padding[i], mark_func);
+        rt->MarkValue(it->iters[i], mark_func);
+        rt->MarkValue(it->nexts[i], mark_func);
+        rt->MarkValue(it->padding[i], mark_func);
     }
 }
 
@@ -1514,13 +1514,13 @@ void js_iterator_helper_finalizer(JSRuntime *rt, JSValue val)
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSIteratorHelperData *it = p->u.iterator_helper_data;
     if (it) {
-        JS_FreeValueRT(rt, it->obj);
-        JS_FreeValueRT(rt, it->func);
-        JS_FreeValueRT(rt, it->next);
-        JS_FreeValueRT(rt, it->inner);
-        JS_FreeValueRT(rt, it->inner_next);
+        rt->FreeValue(it->obj);
+        rt->FreeValue(it->func);
+        rt->FreeValue(it->next);
+        rt->FreeValue(it->inner);
+        rt->FreeValue(it->inner_next);
         while (it->buf_count > 0)
-            JS_FreeValueRT(rt, it->buf[--it->buf_count]);
+            rt->FreeValue(it->buf[--it->buf_count]);
         rt->Free(it->buf);
         rt->Free(it);
     }
@@ -1532,13 +1532,13 @@ void js_iterator_helper_mark(JSRuntime *rt, JSValueConst val,
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSIteratorHelperData *it = p->u.iterator_helper_data;
     if (it) {
-        JS_MarkValue(rt, it->obj, mark_func);
-        JS_MarkValue(rt, it->func, mark_func);
-        JS_MarkValue(rt, it->next, mark_func);
-        JS_MarkValue(rt, it->inner, mark_func);
-        JS_MarkValue(rt, it->inner_next, mark_func);
+        rt->MarkValue(it->obj, mark_func);
+        rt->MarkValue(it->func, mark_func);
+        rt->MarkValue(it->next, mark_func);
+        rt->MarkValue(it->inner, mark_func);
+        rt->MarkValue(it->inner_next, mark_func);
         for (int i = 0; i < it->buf_count; i++)
-            JS_MarkValue(rt, it->buf[i], mark_func);
+            rt->MarkValue(it->buf[i], mark_func);
     }
 }
 

@@ -50,9 +50,9 @@ static int js_create_resolving_functions(JSContext *ctx, JSValue *args,
 static void promise_reaction_data_free(JSRuntime *rt,
                                        JSPromiseReactionData *rd)
 {
-    JS_FreeValueRT(rt, rd->resolving_funcs[0]);
-    JS_FreeValueRT(rt, rd->resolving_funcs[1]);
-    JS_FreeValueRT(rt, rd->handler);
+    rt->FreeValue(rd->resolving_funcs[0]);
+    rt->FreeValue(rd->resolving_funcs[1]);
+    rt->FreeValue(rd->handler);
     rt->Free(rd);
 }
 
@@ -98,10 +98,9 @@ static JSValue promise_reaction_job(JSContext *ctx, int argc,
     return res2;
 }
 
-void JS_SetHostPromiseRejectionTracker(JSRuntime *rt,
-                                       JSHostPromiseRejectionTracker *cb,
-                                       void *opaque)
+void JSRuntime::SetHostPromiseRejectionTracker(JSHostPromiseRejectionTracker *cb, void *opaque)
 {
+    JSRuntime *rt = this;
     rt->host_promise_rejection_tracker = cb;
     rt->host_promise_rejection_tracker_opaque = opaque;
 }
@@ -235,7 +234,7 @@ static void js_promise_resolve_function_finalizer(JSRuntime *rt, JSValue val)
     JSPromiseFunctionData *s = JS_VALUE_GET_OBJ(val)->u.promise_function_data;
     if (s) {
         js_promise_resolve_function_free_resolved(rt, s->presolved);
-        JS_FreeValueRT(rt, s->promise);
+        rt->FreeValue(s->promise);
         rt->Free(s);
     }
 }
@@ -245,7 +244,7 @@ static void js_promise_resolve_function_mark(JSRuntime *rt, JSValueConst val,
 {
     JSPromiseFunctionData *s = JS_VALUE_GET_OBJ(val)->u.promise_function_data;
     if (s) {
-        JS_MarkValue(rt, s->promise, mark_func);
+        rt->MarkValue(s->promise, mark_func);
     }
 }
 
@@ -317,7 +316,7 @@ static void js_promise_finalizer(JSRuntime *rt, JSValue val)
             promise_reaction_data_free(rt, rd);
         }
     }
-    JS_FreeValueRT(rt, s->promise_result);
+    rt->FreeValue(s->promise_result);
     rt->Free(s);
 }
 
@@ -334,12 +333,12 @@ static void js_promise_mark(JSRuntime *rt, JSValueConst val,
         list_for_each(el, &s->promise_reactions[i]) {
             JSPromiseReactionData *rd =
                 list_entry(el, JSPromiseReactionData, link);
-            JS_MarkValue(rt, rd->resolving_funcs[0], mark_func);
-            JS_MarkValue(rt, rd->resolving_funcs[1], mark_func);
-            JS_MarkValue(rt, rd->handler, mark_func);
+            rt->MarkValue(rd->resolving_funcs[0], mark_func);
+            rt->MarkValue(rd->resolving_funcs[1], mark_func);
+            rt->MarkValue(rd->handler, mark_func);
         }
     }
-    JS_MarkValue(rt, s->promise_result, mark_func);
+    rt->MarkValue(s->promise_result, mark_func);
 }
 
 static JSValue js_promise_constructor(JSContext *ctx, JSValueConst new_target,
@@ -1378,8 +1377,8 @@ static void js_async_from_sync_iterator_finalizer(JSRuntime *rt, JSValue val)
     JSAsyncFromSyncIteratorData *s =
 (JSAsyncFromSyncIteratorData *)        JS_GetOpaque(val, JS_CLASS_ASYNC_FROM_SYNC_ITERATOR);
     if (s) {
-        JS_FreeValueRT(rt, s->sync_iter);
-        JS_FreeValueRT(rt, s->next_method);
+        rt->FreeValue(s->sync_iter);
+        rt->FreeValue(s->next_method);
         rt->Free(s);
     }
 }
@@ -1390,8 +1389,8 @@ static void js_async_from_sync_iterator_mark(JSRuntime *rt, JSValueConst val,
     JSAsyncFromSyncIteratorData *s =
 (JSAsyncFromSyncIteratorData *)        JS_GetOpaque(val, JS_CLASS_ASYNC_FROM_SYNC_ITERATOR);
     if (s) {
-        JS_MarkValue(rt, s->sync_iter, mark_func);
-        JS_MarkValue(rt, s->next_method, mark_func);
+        rt->MarkValue(s->sync_iter, mark_func);
+        rt->MarkValue(s->next_method, mark_func);
     }
 }
 
@@ -1615,7 +1614,7 @@ int JSContext::AddIntrinsicPromise()
     JSValue obj1;
     JSCFunctionType ft;
 
-    if (!JS_IsRegisteredClass(rt, JS_CLASS_PROMISE)) {
+    if (!rt->IsRegisteredClass(JS_CLASS_PROMISE)) {
         if (init_class_range(rt, js_async_class_def, JS_CLASS_PROMISE,
                              countof(js_async_class_def)))
             return -1;

@@ -39,7 +39,7 @@ static void js_mark_module_def(JSRuntime *rt, JSModuleDef *m,
 
     for(i = 0; i < m->req_module_entries_count; i++) {
         JSReqModuleEntry *rme = &m->req_module_entries[i];
-        JS_MarkValue(rt, rme->attributes, mark_func);
+        rt->MarkValue(rme->attributes, mark_func);
     }
     
     for(i = 0; i < m->export_entries_count; i++) {
@@ -50,27 +50,27 @@ static void js_mark_module_def(JSRuntime *rt, JSModuleDef *m,
         }
     }
 
-    JS_MarkValue(rt, m->module_ns, mark_func);
-    JS_MarkValue(rt, m->func_obj, mark_func);
-    JS_MarkValue(rt, m->eval_exception, mark_func);
-    JS_MarkValue(rt, m->meta_obj, mark_func);
-    JS_MarkValue(rt, m->promise, mark_func);
-    JS_MarkValue(rt, m->resolving_funcs[0], mark_func);
-    JS_MarkValue(rt, m->resolving_funcs[1], mark_func);
-    JS_MarkValue(rt, m->private_value, mark_func);
-    JS_MarkValue(rt, m->attributes, mark_func);
+    rt->MarkValue(m->module_ns, mark_func);
+    rt->MarkValue(m->func_obj, mark_func);
+    rt->MarkValue(m->eval_exception, mark_func);
+    rt->MarkValue(m->meta_obj, mark_func);
+    rt->MarkValue(m->promise, mark_func);
+    rt->MarkValue(m->resolving_funcs[0], mark_func);
+    rt->MarkValue(m->resolving_funcs[1], mark_func);
+    rt->MarkValue(m->private_value, mark_func);
+    rt->MarkValue(m->attributes, mark_func);
 }
 
 static void js_free_module_def(JSRuntime *rt, JSModuleDef *m)
 {
     int i;
 
-    JS_FreeAtomRT(rt, m->module_name);
+    rt->FreeAtom(m->module_name);
 
     for(i = 0; i < m->req_module_entries_count; i++) {
         JSReqModuleEntry *rme = &m->req_module_entries[i];
-        JS_FreeAtomRT(rt, rme->module_name);
-        JS_FreeValueRT(rt, rme->attributes);
+        rt->FreeAtom(rme->module_name);
+        rt->FreeValue(rme->attributes);
     }
     rt->Free(m->req_module_entries);
 
@@ -78,8 +78,8 @@ static void js_free_module_def(JSRuntime *rt, JSModuleDef *m)
         JSExportEntry *me = &m->export_entries[i];
         if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL)
             free_var_ref(rt, me->u.local.var_ref);
-        JS_FreeAtomRT(rt, me->export_name);
-        JS_FreeAtomRT(rt, me->local_name);
+        rt->FreeAtom(me->export_name);
+        rt->FreeAtom(me->local_name);
     }
     rt->Free(m->export_entries);
 
@@ -87,20 +87,20 @@ static void js_free_module_def(JSRuntime *rt, JSModuleDef *m)
 
     for(i = 0; i < m->import_entries_count; i++) {
         JSImportEntry *mi = &m->import_entries[i];
-        JS_FreeAtomRT(rt, mi->import_name);
+        rt->FreeAtom(mi->import_name);
     }
     rt->Free(m->import_entries);
     rt->Free(m->async_parent_modules);
 
-    JS_FreeValueRT(rt, m->module_ns);
-    JS_FreeValueRT(rt, m->func_obj);
-    JS_FreeValueRT(rt, m->eval_exception);
-    JS_FreeValueRT(rt, m->meta_obj);
-    JS_FreeValueRT(rt, m->promise);
-    JS_FreeValueRT(rt, m->resolving_funcs[0]);
-    JS_FreeValueRT(rt, m->resolving_funcs[1]);
-    JS_FreeValueRT(rt, m->private_value);
-    JS_FreeValueRT(rt, m->attributes);
+    rt->FreeValue(m->module_ns);
+    rt->FreeValue(m->func_obj);
+    rt->FreeValue(m->eval_exception);
+    rt->FreeValue(m->meta_obj);
+    rt->FreeValue(m->promise);
+    rt->FreeValue(m->resolving_funcs[0]);
+    rt->FreeValue(m->resolving_funcs[1]);
+    rt->FreeValue(m->private_value);
+    rt->FreeValue(m->attributes);
     /* during the GC the finalizers are called in an arbitrary
        order so the module may no longer be referenced by the JSContext list */
     if (m->link.next) {
@@ -260,10 +260,9 @@ JSValue JSContext::GetModulePrivateValue(JSModuleDef *m)
     return ctx->DupValue(m->private_value);
 }
 
-void JS_SetModuleLoaderFunc(JSRuntime *rt,
-                            JSModuleNormalizeFunc *module_normalize,
-                            JSModuleLoaderFunc *module_loader, void *opaque)
+void JSRuntime::SetModuleLoaderFunc(JSModuleNormalizeFunc *module_normalize, JSModuleLoaderFunc *module_loader, void *opaque)
 {
+    JSRuntime *rt = this;
     rt->module_normalize_func = module_normalize;
     rt->module_loader_has_attr = FALSE;
     rt->u.module_loader_func = module_loader;
@@ -271,12 +270,9 @@ void JS_SetModuleLoaderFunc(JSRuntime *rt,
     rt->module_loader_opaque = opaque;
 }
 
-void JS_SetModuleLoaderFunc2(JSRuntime *rt,
-                             JSModuleNormalizeFunc *module_normalize,
-                             JSModuleLoaderFunc2 *module_loader,
-                             JSModuleCheckSupportedImportAttributes *module_check_attrs,
-                             void *opaque)
+void JSRuntime::SetModuleLoaderFunc2(JSModuleNormalizeFunc *module_normalize, JSModuleLoaderFunc2 *module_loader, JSModuleCheckSupportedImportAttributes *module_check_attrs, void *opaque)
 {
+    JSRuntime *rt = this;
     rt->module_normalize_func = module_normalize;
     rt->module_loader_has_attr = TRUE;
     rt->u.module_loader_func2 = module_loader;

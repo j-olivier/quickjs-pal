@@ -186,11 +186,11 @@ static void js_free_shape0(JSRuntime *rt, JSShape *sh)
     if (sh->is_hashed)
         js_shape_hash_unlink(rt, sh);
     if (sh->proto != NULL) {
-        JS_FreeValueRT(rt, JS_MKPTR(JS_TAG_OBJECT, sh->proto));
+        rt->FreeValue(JS_MKPTR(JS_TAG_OBJECT, sh->proto));
     }
     pr = get_shape_prop(sh);
     for(i = 0; i < sh->prop_count; i++) {
-        JS_FreeAtomRT(rt, pr->atom);
+        rt->FreeAtom(pr->atom);
         pr++;
     }
     remove_gc_object(&sh->header);
@@ -835,7 +835,7 @@ static void js_c_function_data_finalizer(JSRuntime *rt, JSValue val)
 
     if (s) {
         for(i = 0; i < s->data_len; i++) {
-            JS_FreeValueRT(rt, s->data[i]);
+            rt->FreeValue(s->data[i]);
         }
         rt->Free(s);
     }
@@ -849,7 +849,7 @@ static void js_c_function_data_mark(JSRuntime *rt, JSValueConst val,
 
     if (s) {
         for(i = 0; i < s->data_len; i++) {
-            JS_MarkValue(rt, s->data[i], mark_func);
+            rt->MarkValue(s->data[i], mark_func);
         }
     }
 }
@@ -939,9 +939,9 @@ static void free_property(JSRuntime *rt, JSProperty *pr, int prop_flags)
         if ((prop_flags & JS_PROP_TMASK) == JS_PROP_GETSET) {
             JSPropertyGetSet *getset = pr->u.getset;
             if (getset->getter)
-                JS_FreeValueRT(rt, JS_MKPTR(JS_TAG_OBJECT, pr->u.getset->getter));
+                rt->FreeValue(JS_MKPTR(JS_TAG_OBJECT, pr->u.getset->getter));
             if (getset->setter)
-                JS_FreeValueRT(rt, JS_MKPTR(JS_TAG_OBJECT, pr->u.getset->setter));
+                rt->FreeValue(JS_MKPTR(JS_TAG_OBJECT, pr->u.getset->setter));
             rt->Free(getset);
         } else if ((prop_flags & JS_PROP_TMASK) == JS_PROP_VARREF) {
             free_var_ref(rt, pr->u.var_ref);
@@ -949,7 +949,7 @@ static void free_property(JSRuntime *rt, JSProperty *pr, int prop_flags)
             js_autoinit_free(rt, pr);
         }
     } else {
-        JS_FreeValueRT(rt, pr->u.value);
+        rt->FreeValue(pr->u.value);
     }
 }
 
@@ -985,7 +985,7 @@ static void free_var_ref(JSRuntime *rt, JSVarRef *var_ref)
         assert(js_rc(var_ref)->ref_count > 0);
         if (--js_rc(var_ref)->ref_count == 0) {
             if (var_ref->is_detached) {
-                JS_FreeValueRT(rt, var_ref->value);
+                rt->FreeValue(var_ref->value);
             } else {
                 JSStackFrame *sf = var_ref->stack_frame;
                 assert(sf->var_refs[var_ref->var_ref_idx] == var_ref);
@@ -1007,7 +1007,7 @@ static void js_array_finalizer(JSRuntime *rt, JSValue val)
     int i;
 
     for(i = 0; i < p->u.array.count; i++) {
-        JS_FreeValueRT(rt, p->u.array.u.values[i]);
+        rt->FreeValue(p->u.array.u.values[i]);
     }
     rt->Free(p->u.array.u.values);
 }
@@ -1019,14 +1019,14 @@ static void js_array_mark(JSRuntime *rt, JSValueConst val,
     int i;
 
     for(i = 0; i < p->u.array.count; i++) {
-        JS_MarkValue(rt, p->u.array.u.values[i], mark_func);
+        rt->MarkValue(p->u.array.u.values[i], mark_func);
     }
 }
 
 static void js_object_data_finalizer(JSRuntime *rt, JSValue val)
 {
     JSObject *p = JS_VALUE_GET_OBJ(val);
-    JS_FreeValueRT(rt, p->u.object_data);
+    rt->FreeValue(p->u.object_data);
     p->u.object_data = JS_UNDEFINED;
 }
 
@@ -1034,7 +1034,7 @@ static void js_object_data_mark(JSRuntime *rt, JSValueConst val,
                                 JS_MarkFunc *mark_func)
 {
     JSObject *p = JS_VALUE_GET_OBJ(val);
-    JS_MarkValue(rt, p->u.object_data, mark_func);
+    rt->MarkValue(p->u.object_data, mark_func);
 }
 
 static void js_c_function_finalizer(JSRuntime *rt, JSValue val)
@@ -1063,7 +1063,7 @@ void js_bytecode_function_finalizer(JSRuntime *rt, JSValue val)
 
     p1 = p->u.func.home_object;
     if (p1) {
-        JS_FreeValueRT(rt, JS_MKPTR(JS_TAG_OBJECT, p1));
+        rt->FreeValue(JS_MKPTR(JS_TAG_OBJECT, p1));
     }
     b = p->u.func.function_bytecode;
     if (b) {
@@ -1073,7 +1073,7 @@ void js_bytecode_function_finalizer(JSRuntime *rt, JSValue val)
                 free_var_ref(rt, var_refs[i]);
             rt->Free(var_refs);
         }
-        JS_FreeValueRT(rt, JS_MKPTR(JS_TAG_FUNCTION_BYTECODE, b));
+        rt->FreeValue(JS_MKPTR(JS_TAG_FUNCTION_BYTECODE, b));
     }
 }
 
@@ -1086,7 +1086,7 @@ void js_bytecode_function_mark(JSRuntime *rt, JSValueConst val,
     int i;
 
     if (p->u.func.home_object) {
-        JS_MarkValue(rt, JS_MKPTR(JS_TAG_OBJECT, p->u.func.home_object),
+        rt->MarkValue(JS_MKPTR(JS_TAG_OBJECT, p->u.func.home_object),
                      mark_func);
     }
     if (b) {
@@ -1100,7 +1100,7 @@ void js_bytecode_function_mark(JSRuntime *rt, JSValueConst val,
         }
         /* must mark the function bytecode because template objects may be
            part of a cycle */
-        JS_MarkValue(rt, JS_MKPTR(JS_TAG_FUNCTION_BYTECODE, b), mark_func);
+        rt->MarkValue(JS_MKPTR(JS_TAG_FUNCTION_BYTECODE, b), mark_func);
     }
 }
 
@@ -1110,10 +1110,10 @@ static void js_bound_function_finalizer(JSRuntime *rt, JSValue val)
     JSBoundFunction *bf = p->u.bound_function;
     int i;
 
-    JS_FreeValueRT(rt, bf->func_obj);
-    JS_FreeValueRT(rt, bf->this_val);
+    rt->FreeValue(bf->func_obj);
+    rt->FreeValue(bf->this_val);
     for(i = 0; i < bf->argc; i++) {
-        JS_FreeValueRT(rt, bf->argv[i]);
+        rt->FreeValue(bf->argv[i]);
     }
     rt->Free(bf);
 }
@@ -1125,10 +1125,10 @@ static void js_bound_function_mark(JSRuntime *rt, JSValueConst val,
     JSBoundFunction *bf = p->u.bound_function;
     int i;
 
-    JS_MarkValue(rt, bf->func_obj, mark_func);
-    JS_MarkValue(rt, bf->this_val, mark_func);
+    rt->MarkValue(bf->func_obj, mark_func);
+    rt->MarkValue(bf->this_val, mark_func);
     for(i = 0; i < bf->argc; i++)
-        JS_MarkValue(rt, bf->argv[i], mark_func);
+        rt->MarkValue(bf->argv[i], mark_func);
 }
 
 static void js_for_in_iterator_finalizer(JSRuntime *rt, JSValue val)
@@ -1137,10 +1137,10 @@ static void js_for_in_iterator_finalizer(JSRuntime *rt, JSValue val)
     JSForInIterator *it = p->u.for_in_iterator;
     int i;
 
-    JS_FreeValueRT(rt, it->obj);
+    rt->FreeValue(it->obj);
     if (!it->is_array) {
         for(i = 0; i < it->atom_count; i++) {
-            JS_FreeAtomRT(rt, it->tab_atom[i].atom);
+            rt->FreeAtom(it->tab_atom[i].atom);
         }
         rt->Free(it->tab_atom);
     }
@@ -1152,7 +1152,7 @@ static void js_for_in_iterator_mark(JSRuntime *rt, JSValueConst val,
 {
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSForInIterator *it = p->u.for_in_iterator;
-    JS_MarkValue(rt, it->obj, mark_func);
+    rt->MarkValue(it->obj, mark_func);
 }
 
 static void free_object(JSRuntime *rt, JSObject *p)
@@ -1256,7 +1256,7 @@ void __JS_FreeValueRT(JSRuntime *rt, JSValue v)
     {
         printf("Freeing ");
         if (tag == JS_TAG_OBJECT) {
-            JS_DumpObject(rt, JS_VALUE_GET_OBJ(v));
+            rt->DumpObject(JS_VALUE_GET_OBJ(v));
         } else {
             JS_DumpValueShort(rt, v);
             printf("\n");
@@ -1269,7 +1269,7 @@ void __JS_FreeValueRT(JSRuntime *rt, JSValue v)
         {
             JSString *p = JS_VALUE_GET_STRING(v);
             if (p->atom_type) {
-                JS_FreeAtomStruct(rt, p);
+                rt->FreeAtomStruct(p);
             } else {
 #ifdef DUMP_LEAKS
                 list_del(&p->link);
@@ -1282,8 +1282,8 @@ void __JS_FreeValueRT(JSRuntime *rt, JSValue v)
         /* Note: recursion is acceptable because the rope depth is bounded */
         {
             JSStringRope *p = JS_VALUE_GET_STRING_ROPE(v);
-            JS_FreeValueRT(rt, p->left);
-            JS_FreeValueRT(rt, p->right);
+            rt->FreeValue(p->left);
+            rt->FreeValue(p->right);
             rt->Free(p);
         }
         break;
@@ -1311,7 +1311,7 @@ void __JS_FreeValueRT(JSRuntime *rt, JSValue v)
     case JS_TAG_SYMBOL:
         {
             JSAtomStruct *p = (JSAtomStruct *)v.as_ptr();
-            JS_FreeAtomStruct(rt, p);
+            rt->FreeAtomStruct(p);
         }
         break;
     default:

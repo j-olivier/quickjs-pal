@@ -577,18 +577,21 @@ JSValue JSContext::ThrowFatalError(int32_t code, const char *fmt, ...)
     return JS_EXCEPTION;
 }
 
-JS_BOOL JS_HasFatalError(JSRuntime *rt)
+JS_BOOL JSRuntime::HasFatalError()
 {
+    JSRuntime *rt = this;
     return rt->fatal_error;
 }
 
-int32_t JS_GetFatalErrorCode(JSRuntime *rt)
+int32_t JSRuntime::GetFatalErrorCode()
 {
+    JSRuntime *rt = this;
     return rt->fatal_error_code;
 }
 
-const char *JS_GetFatalErrorMessage(JSRuntime *rt)
+const char *JSRuntime::GetFatalErrorMessage()
 {
+    JSRuntime *rt = this;
     return rt->fatal_error_msg;
 }
 

@@ -249,19 +249,19 @@ void js_array_from_async_finalizer(JSRuntime *rt, JSValue val)
 
     if (!s)
         return;
-    JS_FreeValueRT(rt, s->promise);
+    rt->FreeValue(s->promise);
     for (i = 0; i < 2; i++)
-        JS_FreeValueRT(rt, s->resolving_funcs[i]);
-    JS_FreeValueRT(rt, s->items);
-    JS_FreeValueRT(rt, s->ctor);
-    JS_FreeValueRT(rt, s->mapper);
-    JS_FreeValueRT(rt, s->this_arg);
-    JS_FreeValueRT(rt, s->iterator);
-    JS_FreeValueRT(rt, s->next_method);
-    JS_FreeValueRT(rt, s->array);
-    JS_FreeValueRT(rt, s->array_like);
-    JS_FreeValueRT(rt, s->value);
-    JS_FreeValueRT(rt, s->error);
+        rt->FreeValue(s->resolving_funcs[i]);
+    rt->FreeValue(s->items);
+    rt->FreeValue(s->ctor);
+    rt->FreeValue(s->mapper);
+    rt->FreeValue(s->this_arg);
+    rt->FreeValue(s->iterator);
+    rt->FreeValue(s->next_method);
+    rt->FreeValue(s->array);
+    rt->FreeValue(s->array_like);
+    rt->FreeValue(s->value);
+    rt->FreeValue(s->error);
     rt->Free(s);
 }
 
@@ -273,19 +273,19 @@ void js_array_from_async_mark(JSRuntime *rt, JSValueConst val,
 
     if (!s)
         return;
-    JS_MarkValue(rt, s->promise, mark_func);
+    rt->MarkValue(s->promise, mark_func);
     for (i = 0; i < 2; i++)
-        JS_MarkValue(rt, s->resolving_funcs[i], mark_func);
-    JS_MarkValue(rt, s->items, mark_func);
-    JS_MarkValue(rt, s->ctor, mark_func);
-    JS_MarkValue(rt, s->mapper, mark_func);
-    JS_MarkValue(rt, s->this_arg, mark_func);
-    JS_MarkValue(rt, s->iterator, mark_func);
-    JS_MarkValue(rt, s->next_method, mark_func);
-    JS_MarkValue(rt, s->array, mark_func);
-    JS_MarkValue(rt, s->array_like, mark_func);
-    JS_MarkValue(rt, s->value, mark_func);
-    JS_MarkValue(rt, s->error, mark_func);
+        rt->MarkValue(s->resolving_funcs[i], mark_func);
+    rt->MarkValue(s->items, mark_func);
+    rt->MarkValue(s->ctor, mark_func);
+    rt->MarkValue(s->mapper, mark_func);
+    rt->MarkValue(s->this_arg, mark_func);
+    rt->MarkValue(s->iterator, mark_func);
+    rt->MarkValue(s->next_method, mark_func);
+    rt->MarkValue(s->array, mark_func);
+    rt->MarkValue(s->array_like, mark_func);
+    rt->MarkValue(s->value, mark_func);
+    rt->MarkValue(s->error, mark_func);
 }
 
 static void array_from_async_resolve(JSContext *ctx, JSArrayFromAsyncData *s,
@@ -2479,7 +2479,7 @@ void js_array_iterator_finalizer(JSRuntime *rt, JSValue val)
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSArrayIteratorData *it = p->u.array_iterator_data;
     if (it) {
-        JS_FreeValueRT(rt, it->obj);
+        rt->FreeValue(it->obj);
         rt->Free(it);
     }
 }
@@ -2490,7 +2490,7 @@ void js_array_iterator_mark(JSRuntime *rt, JSValueConst val,
     JSObject *p = JS_VALUE_GET_OBJ(val);
     JSArrayIteratorData *it = p->u.array_iterator_data;
     if (it) {
-        JS_MarkValue(rt, it->obj, mark_func);
+        rt->MarkValue(it->obj, mark_func);
     }
 }
 

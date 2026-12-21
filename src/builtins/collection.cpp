@@ -492,9 +492,9 @@ static void map_delete_record_internal(JSRuntime *rt, JSMapState *s, JSMapRecord
     if (s->is_weak) {
         js_weakref_free(rt, mr->key);
     } else {
-        JS_FreeValueRT(rt, mr->key);
+        rt->FreeValue(mr->key);
     }
-    JS_FreeValueRT(rt, mr->value);
+    rt->FreeValue(mr->value);
     mr->key = JS_UNINITIALIZED;
     mr->value = JS_UNDEFINED;
     s->deleted_record_count++;
@@ -725,7 +725,7 @@ static void js_free_map_iterator_internal(JSRuntime *rt, JSMapIteratorData *it)
        called before the Map iterator finalizer */
     if (it->link.next)
         list_del(&it->link);
-    JS_FreeValueRT(rt, it->obj);
+    rt->FreeValue(it->obj);
     rt->Free(it);
 }
 
@@ -922,8 +922,8 @@ void js_map_finalizer(JSRuntime *rt, JSValue val)
             if (s->is_weak)
                 js_weakref_free(rt, mr->key);
             else
-                JS_FreeValueRT(rt, mr->key);
-            JS_FreeValueRT(rt, mr->value);
+                rt->FreeValue(mr->key);
+            rt->FreeValue(mr->value);
         }
         rt->Free(s->records);
         rt->Free(s->hash_table);
@@ -948,8 +948,8 @@ void js_map_mark(JSRuntime *rt, JSValueConst val, JS_MarkFunc *mark_func)
             if (JS_IsUninitialized(mr->key))
                 continue;
             if (!s->is_weak)
-                JS_MarkValue(rt, mr->key, mark_func);
-            JS_MarkValue(rt, mr->value, mark_func);
+                rt->MarkValue(mr->key, mark_func);
+            rt->MarkValue(mr->value, mark_func);
         }
     }
 }
@@ -974,7 +974,7 @@ void js_map_iterator_mark(JSRuntime *rt, JSValueConst val,
     JSMapIteratorData *it;
     it = p->u.map_iterator_data;
     if (it) {
-        JS_MarkValue(rt, it->obj, mark_func);
+        rt->MarkValue(it->obj, mark_func);
     }
 }
 

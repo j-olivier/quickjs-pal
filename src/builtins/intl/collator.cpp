@@ -807,8 +807,8 @@ static const JSCFunctionListEntry js_collator_static_funcs[] = {
 
 int js_add_collator(JSContext *ctx, JSValue intl_obj)
 {
-    JS_NewClassID(&js_collator_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
-    JS_NewClass(ctx->GetRuntime(), js_collator_class_id, &js_collator_class);
+    JS_NewClassID(&js_collator_class_id, ctx->GetRuntime()->GetRuntimePal());
+    ctx->GetRuntime()->NewClass(js_collator_class_id, &js_collator_class);
 
     JSCFunctionType ft = { .constructor_or_func_flags = js_collator_constructor };
     

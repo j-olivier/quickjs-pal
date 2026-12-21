@@ -21,7 +21,7 @@ static void js_trigger_gc(JSRuntime *rt, size_t size)
         printf("GC: size=%" PRIu64 "\n",
                (uint64_t)rt->malloc_ctx.malloc_state.malloc_size);
 #endif
-        JS_RunGC(rt);
+        rt->RunGC();
         rt->malloc_gc_threshold = rt->malloc_ctx.malloc_state.malloc_size +
             (rt->malloc_ctx.malloc_state.malloc_size >> 1);
     }
@@ -361,7 +361,7 @@ int init_class_range(JSRuntime *rt, JSClassShortDef const *tab,
         memset(cm, 0, sizeof(*cm));
         cm->finalizer = tab[i].finalizer;
         cm->gc_mark = tab[i].gc_mark;
-        if (JS_NewClass1(rt, class_id, cm, tab[i].class_name) < 0)
+        if (rt->NewClass1(class_id, cm, tab[i].class_name) < 0)
             return -1;
     }
     return 0;
@@ -418,7 +418,7 @@ JSRuntime *JS_NewRuntime2(const JSMallocFunctions *mf, void *opaque, JSPal *pal)
 #endif
     init_list_head(&rt->job_list);
 
-    if (JS_InitAtoms(rt))
+    if (rt->InitAtoms())
         goto fail;
 
     /* create the object, array and function classes */
@@ -438,11 +438,11 @@ JSRuntime *JS_NewRuntime2(const JSMallocFunctions *mf, void *opaque, JSPal *pal)
         goto fail;
 
     rt->stack_size = JS_DEFAULT_STACK_SIZE;
-    JS_UpdateStackTop(rt);
+    rt->UpdateStackTop();
 
     /* set up the default call stack buffer; can be changed later
        with JS_SetRuntimeStack() */
-    JS_SetRuntimeStack(rt, NULL, 0);
+    rt->SetRuntimeStack(NULL, 0);
     if (!rt->call_stack_buf)
         goto fail;
 
@@ -450,22 +450,25 @@ JSRuntime *JS_NewRuntime2(const JSMallocFunctions *mf, void *opaque, JSPal *pal)
 
     return rt;
  fail:
-    JS_FreeRuntime(rt);
+    rt->FreeRuntime();
     return NULL;
 }
 
-JSPal *JS_GetRuntimePal(JSRuntime *rt)
+JSPal *JSRuntime::GetRuntimePal()
 {
+    JSRuntime *rt = this;
     return rt->pal;
 }
 
-void *JS_GetRuntimeOpaque(JSRuntime *rt)
+void *JSRuntime::GetRuntimeOpaque()
 {
+    JSRuntime *rt = this;
     return rt->user_opaque;
 }
 
-void JS_SetRuntimeOpaque(JSRuntime *rt, void *opaque)
+void JSRuntime::SetRuntimeOpaque(void *opaque)
 {
+    JSRuntime *rt = this;
     rt->user_opaque = opaque;
 }
 
@@ -567,19 +570,22 @@ JSRuntime *JS_NewRuntime(void)
     return JS_NewRuntime2(&def_malloc_funcs, NULL, NULL);
 }
 
-void JS_SetMemoryLimit(JSRuntime *rt, size_t limit)
+void JSRuntime::SetMemoryLimit(size_t limit)
 {
+    JSRuntime *rt = this;
     rt->malloc_ctx.malloc_state.malloc_limit = limit;
 }
 
 /* use -1 to disable automatic GC */
-void JS_SetGCThreshold(JSRuntime *rt, size_t gc_threshold)
+void JSRuntime::SetGCThreshold(size_t gc_threshold)
 {
+    JSRuntime *rt = this;
     rt->malloc_gc_threshold = gc_threshold;
 }
 
-void JS_SetInterruptHandler(JSRuntime *rt, JSInterruptHandler *cb, void *opaque)
+void JSRuntime::SetInterruptHandler(JSInterruptHandler *cb, void *opaque)
 {
+    JSRuntime *rt = this;
     rt->interrupt_handler = cb;
     rt->interrupt_opaque = opaque;
 }
@@ -609,24 +615,27 @@ JSValue JSContext::GetContextValue(int idx)
     return JS_UNDEFINED;
 }
 
-void JS_SetCanBlock(JSRuntime *rt, BOOL can_block)
+void JSRuntime::SetCanBlock(BOOL can_block)
 {
+    JSRuntime *rt = this;
     rt->can_block = can_block;
 }
 
-void JS_SetSharedArrayBufferFunctions(JSRuntime *rt,
-                                      const JSSharedArrayBufferFunctions *sf)
+void JSRuntime::SetSharedArrayBufferFunctions(const JSSharedArrayBufferFunctions *sf)
 {
+    JSRuntime *rt = this;
     rt->sab_funcs = *sf;
 }
 
-void JS_SetStripInfo(JSRuntime *rt, int flags)
+void JSRuntime::SetStripInfo(int flags)
 {
+    JSRuntime *rt = this;
     rt->strip_flags = flags;
 }
 
-int JS_GetStripInfo(JSRuntime *rt)
+int JSRuntime::GetStripInfo()
 {
+    JSRuntime *rt = this;
     return rt->strip_flags;
 }
 
@@ -660,8 +669,9 @@ int JS_EnqueueJob(JSContext *ctx, JSJobFunc *job_func,
     return JS_EnqueueJob2(ctx, job_func, argc, argv, FALSE);
 }
 
-BOOL JS_IsJobPending(JSRuntime *rt)
+BOOL JSRuntime::IsJobPending()
 {
+    JSRuntime *rt = this;
     return !list_empty(&rt->job_list);
 }
 
@@ -670,8 +680,9 @@ BOOL JS_IsJobPending(JSRuntime *rt)
    if pctx != NULL. It may be NULL if the context was already
    destroyed or if no job was pending. The 'pctx' parameter is now
    absolete. */
-int JS_ExecutePendingJob(JSRuntime *rt, JSContext **pctx)
+int JSRuntime::ExecutePendingJob(JSContext **pctx)
 {
+    JSRuntime *rt = this;
     JSContext *ctx;
     JSJobEntry *e;
     JSValue res;
@@ -752,7 +763,7 @@ static inline void js_free_string(JSRuntime *rt, JSString *str)
 {
     if (--js_rc(str)->ref_count <= 0) {
         if (str->atom_type) {
-            JS_FreeAtomStruct(rt, str);
+            rt->FreeAtomStruct(str);
         } else {
 #ifdef DUMP_LEAKS
             list_del(&str->link);
@@ -762,23 +773,25 @@ static inline void js_free_string(JSRuntime *rt, JSString *str)
     }
 }
 
-void JS_SetRuntimeInfo(JSRuntime *rt, const char *s)
+void JSRuntime::SetRuntimeInfo(const char *s)
 {
+    JSRuntime *rt = this;
     if (rt)
         rt->rt_info = s;
 }
 
-void JS_FreeRuntime(JSRuntime *rt)
+void JSRuntime::FreeRuntime()
 {
+    JSRuntime *rt = this;
     struct list_head *el, *el1;
     int i;
 
-    JS_FreeValueRT(rt, rt->current_exception);
+    rt->FreeValue(rt->current_exception);
 
     list_for_each_safe(el, el1, &rt->job_list) {
         JSJobEntry *e = list_entry(el, JSJobEntry, link);
         for(i = 0; i < e->argc; i++)
-            JS_FreeValueRT(rt, e->argv[i]);
+            rt->FreeValue(e->argv[i]);
         JS_FreeContext(e->realm);
         rt->Free(e);
     }
@@ -787,7 +800,7 @@ void JS_FreeRuntime(JSRuntime *rt)
 
     /* don't remove the weak objects to avoid create new jobs with
        FinalizationRegistry */
-    JS_RunGCInternal(rt, FALSE);
+    rt->RunGCInternal(FALSE);
 
 #ifdef DUMP_LEAKS
     /* leaking objects */
@@ -810,10 +823,10 @@ void JS_FreeRuntime(JSRuntime *rt)
             if (js_rc(p)->ref_count != 0) {
                 if (!header_done) {
                     printf("Object leaks:\n");
-                    JS_DumpObjectHeader(rt);
+                    rt->DumpObjectHeader();
                     header_done = TRUE;
                 }
-                JS_DumpGCObject(rt, p);
+                rt->DumpGCObject(p);
             }
         }
 
@@ -835,7 +848,7 @@ void JS_FreeRuntime(JSRuntime *rt)
     for(i = 0; i < rt->class_count; i++) {
         JSClass *cl = &rt->class_array[i];
         if (cl->class_id != 0) {
-            JS_FreeAtomRT(rt, cl->class_name);
+            rt->FreeAtom(cl->class_name);
         }
     }
     rt->Free(rt->class_array);
@@ -866,21 +879,21 @@ void JS_FreeRuntime(JSRuntime *rt)
                     }
                     switch (p->atom_type) {
                     case JS_ATOM_TYPE_STRING:
-                        JS_DumpString(rt, p);
+                        rt->DumpString(p);
                         break;
                     case JS_ATOM_TYPE_GLOBAL_SYMBOL:
                         printf("Symbol.for(");
-                        JS_DumpString(rt, p);
+                        rt->DumpString(p);
                         printf(")");
                         break;
                     case JS_ATOM_TYPE_SYMBOL:
                         if (p->hash != JS_ATOM_HASH_PRIVATE) {
                             printf("Symbol(");
-                            JS_DumpString(rt, p);
+                            rt->DumpString(p);
                             printf(")");
                         } else {
                             printf("Private(");
-                            JS_DumpString(rt, p);
+                            rt->DumpString(p);
                             printf(")");
                         }
                         break;
@@ -929,7 +942,7 @@ void JS_FreeRuntime(JSRuntime *rt)
             } else {
                 printf("    %6u ", js_rc(str)->ref_count);
             }
-            JS_DumpString(rt, str);
+            rt->DumpString(str);
             if (rt->rt_info) {
                 printf(":%u", js_rc(str)->ref_count);
             } else {
@@ -959,8 +972,9 @@ void JS_FreeRuntime(JSRuntime *rt)
     }
 }
 
-JSContext *JS_NewContextRaw(JSRuntime *rt)
+JSContext *JSRuntime::NewContextRaw()
 {
+    JSRuntime *rt = this;
     JSContext *ctx;
     int i;
 
@@ -994,11 +1008,12 @@ JSContext *JS_NewContextRaw(JSRuntime *rt)
     return ctx;
 }
 
-JSContext *JS_NewContext(JSRuntime *rt)
+JSContext *JSRuntime::NewContext()
 {
+    JSRuntime *rt = this;
     JSContext *ctx;
 
-    ctx = JS_NewContextRaw(rt);
+    ctx = rt->NewContextRaw();
     if (!ctx)
         return NULL;
 
@@ -1080,40 +1095,40 @@ JSContext *JSContext::DupContext()
 }
 
 /* used by the GC */
-static void JS_MarkContext(JSRuntime *rt, JSContext *ctx,
-                           JS_MarkFunc *mark_func)
+void JSRuntime::MarkContext(JSContext *ctx, JS_MarkFunc *mark_func)
 {
+    JSRuntime *rt = this;
     int i;
     struct list_head *el;
 
     list_for_each(el, &ctx->loaded_modules) {
         JSModuleDef *m = list_entry(el, JSModuleDef, link);
-        JS_MarkValue(rt, JS_MKPTR(JS_TAG_MODULE, m), mark_func);
+        rt->MarkValue(JS_MKPTR(JS_TAG_MODULE, m), mark_func);
     }
 
-    JS_MarkValue(rt, ctx->global_obj, mark_func);
-    JS_MarkValue(rt, ctx->global_var_obj, mark_func);
+    rt->MarkValue(ctx->global_obj, mark_func);
+    rt->MarkValue(ctx->global_var_obj, mark_func);
 
-    JS_MarkValue(rt, ctx->throw_type_error, mark_func);
-    JS_MarkValue(rt, ctx->eval_obj, mark_func);
+    rt->MarkValue(ctx->throw_type_error, mark_func);
+    rt->MarkValue(ctx->eval_obj, mark_func);
 
-    JS_MarkValue(rt, ctx->array_proto_values, mark_func);
+    rt->MarkValue(ctx->array_proto_values, mark_func);
     for(i = 0; i < JS_CONTEXT_VALUE_COUNT; i++) {
-        JS_MarkValue(rt, ctx->user_values[i], mark_func);
+        rt->MarkValue(ctx->user_values[i], mark_func);
     }
     for(i = 0; i < JS_NATIVE_ERROR_COUNT; i++) {
-        JS_MarkValue(rt, ctx->native_error_proto[i], mark_func);
+        rt->MarkValue(ctx->native_error_proto[i], mark_func);
     }
     for(i = 0; i < rt->class_count; i++) {
-        JS_MarkValue(rt, ctx->class_proto[i], mark_func);
+        rt->MarkValue(ctx->class_proto[i], mark_func);
     }
-    JS_MarkValue(rt, ctx->iterator_ctor, mark_func);
-    JS_MarkValue(rt, ctx->async_iterator_proto, mark_func);
-    JS_MarkValue(rt, ctx->promise_ctor, mark_func);
-    JS_MarkValue(rt, ctx->array_ctor, mark_func);
-    JS_MarkValue(rt, ctx->regexp_ctor, mark_func);
-    JS_MarkValue(rt, ctx->function_ctor, mark_func);
-    JS_MarkValue(rt, ctx->function_proto, mark_func);
+    rt->MarkValue(ctx->iterator_ctor, mark_func);
+    rt->MarkValue(ctx->async_iterator_proto, mark_func);
+    rt->MarkValue(ctx->promise_ctor, mark_func);
+    rt->MarkValue(ctx->array_ctor, mark_func);
+    rt->MarkValue(ctx->regexp_ctor, mark_func);
+    rt->MarkValue(ctx->function_ctor, mark_func);
+    rt->MarkValue(ctx->function_proto, mark_func);
 
     if (ctx->array_shape)
         mark_func(rt, &ctx->array_shape->header);
@@ -1141,20 +1156,20 @@ void JS_FreeContext(JSContext *ctx)
     assert(js_rc(ctx)->ref_count == 0);
 
 #ifdef DUMP_ATOMS
-    JS_DumpAtoms(ctx->rt);
+    ctx->rt->DumpAtoms();
 #endif
 #ifdef DUMP_SHAPES
-    JS_DumpShapes(ctx->rt);
+    ctx->rt->DumpShapes();
 #endif
 #ifdef DUMP_OBJECTS
     {
         struct list_head *el;
         JSGCObjectHeader *p;
         printf("JSObjects: {\n");
-        JS_DumpObjectHeader(ctx->rt);
+        ctx->rt->DumpObjectHeader();
         list_for_each(el, &rt->gc_obj_list) {
             p = list_entry(el, JSGCObjectHeader, link);
-            JS_DumpGCObject(rt, p);
+            rt->DumpGCObject(p);
         }
         printf("}\n");
     }
@@ -1162,7 +1177,7 @@ void JS_FreeContext(JSContext *ctx)
 #ifdef DUMP_MEM
     {
         JSMemoryUsage stats;
-        JS_ComputeMemoryUsage(rt, &stats);
+        rt->ComputeMemoryUsage(&stats);
         JS_DumpMemoryUsage(&rt->pal, &stats, rt);
     }
 #endif
@@ -1220,20 +1235,23 @@ static void update_stack_limit(JSRuntime *rt)
     }
 }
 
-void JS_SetMaxStackSize(JSRuntime *rt, size_t stack_size)
+void JSRuntime::SetMaxStackSize(size_t stack_size)
 {
+    JSRuntime *rt = this;
     rt->stack_size = stack_size;
     update_stack_limit(rt);
 }
 
-void JS_UpdateStackTop(JSRuntime *rt)
+void JSRuntime::UpdateStackTop()
 {
+    JSRuntime *rt = this;
     rt->stack_top = js_get_stack_pointer();
     update_stack_limit(rt);
 }
 
-void JS_SetRuntimeStack(JSRuntime *rt, void *buf, size_t size)
+void JSRuntime::SetRuntimeStack(void *buf, size_t size)
 {
+    JSRuntime *rt = this;
     if (rt->call_stack_buf_owned)
         rt->Free(rt->call_stack_buf);
     if (!buf) {

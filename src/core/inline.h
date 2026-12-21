@@ -372,18 +372,13 @@ inline int JSContext::SetProperty(JSValueConst this_obj, JSAtom prop, JSValue va
     return ctx->SetPropertyInternal(this_obj, prop, val, this_obj, JS_PROP_THROW);
 }
 
-#endif /* QUICKJS_INLINE_H */
-
-/* JSContext value helpers */
 inline const char * JSContext::AtomToCString(JSAtom atom)
 {
     JSContext *ctx = this;
     return ctx->AtomToCStringLen(NULL, atom);
 }
 
-/* JSContext value helpers */
 
-/* JSContext value helpers */
 inline JSValue JSContext::NewCFunction(JSCFunction *func, const char *name, int length)
 {
     JSContext *ctx = this;
@@ -398,4 +393,25 @@ inline JSValue JSContext::NewCFunctionMagic(JSCFunctionMagic *func, const char *
     return ctx->NewCFunction2(ft.generic, name, length, cproto, magic);
 }
 
-/* JSContext value helpers */
+/* JSRuntime helpers */
+inline void JSRuntime::FreeValue(JSValue v)
+{
+    JSRuntime *rt = this;
+    if (JS_VALUE_HAS_REF_COUNT(v)) {
+        JSRefCountHeader *p = __js_rc(JS_VALUE_GET_PTR(v));
+        if (--p->ref_count <= 0) {
+            __JS_FreeValueRT(rt, v);
+        }
+    }
+}
+
+inline JSValue JSRuntime::DupValue(JSValueConst v)
+{
+    if (JS_VALUE_HAS_REF_COUNT(v)) {
+        JSRefCountHeader *p = __js_rc(JS_VALUE_GET_PTR(v));
+        p->ref_count++;
+    }
+    return (JSValue)v;
+}
+
+#endif /* QUICKJS_INLINE_H */

@@ -527,8 +527,8 @@ static const JSCFunctionListEntry js_listformat_static_funcs[] = {
 
 int js_add_listformat(JSContext *ctx, JSValue intl_obj)
 {
-    JS_NewClassID(&js_listformat_class_id, JS_GetRuntimePal(ctx->GetRuntime()));
-    JS_NewClass(ctx->GetRuntime(), js_listformat_class_id, &js_listformat_class);
+    JS_NewClassID(&js_listformat_class_id, ctx->GetRuntime()->GetRuntimePal());
+    ctx->GetRuntime()->NewClass(js_listformat_class_id, &js_listformat_class);
 
     if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
                                                 JS_INTL_CTOR_LISTFORMAT,

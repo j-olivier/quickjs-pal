@@ -99,7 +99,7 @@ static void free_bytecode_atoms(JSRuntime *rt,
             if ((pos + 1 + 4) > bc.size())
                 break; /* may happen if there is not enough memory when emiting bytecode */
             atom = span_get_u32(bc, pos + 1);
-            JS_FreeAtomRT(rt, atom);
+            rt->FreeAtom(atom);
             break;
         default:
             break;

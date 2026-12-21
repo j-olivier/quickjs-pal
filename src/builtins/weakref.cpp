@@ -104,10 +104,10 @@ static void js_finrec_finalizer(JSRuntime *rt, JSValue val)
             JSFinRecEntry *fre = list_entry(el, JSFinRecEntry, link);
             js_weakref_free(rt, fre->target);
             js_weakref_free(rt, fre->token);
-            JS_FreeValueRT(rt, fre->held_val);
+            rt->FreeValue(fre->held_val);
             rt->Free(fre);
         }
-        JS_FreeValueRT(rt, frd->cb);
+        rt->FreeValue(frd->cb);
         JS_FreeContext(frd->realm);
         list_del(&frd->weakref_header.link);
         rt->Free(frd);
@@ -122,9 +122,9 @@ static void js_finrec_mark(JSRuntime *rt, JSValueConst val,
     if (frd) {
         list_for_each(el, &frd->entries) {
             JSFinRecEntry *fre = list_entry(el, JSFinRecEntry, link);
-            JS_MarkValue(rt, fre->held_val, mark_func);
+            rt->MarkValue(fre->held_val, mark_func);
         }
-        JS_MarkValue(rt, frd->cb, mark_func);
+        rt->MarkValue(frd->cb, mark_func);
         mark_func(rt, &frd->realm->header);
     }
 }
@@ -156,7 +156,7 @@ void finrec_delete_weakref(JSRuntime *rt, JSWeakRefHeader *wh)
                 
             js_weakref_free(rt, fre->target);
             js_weakref_free(rt, fre->token);
-            JS_FreeValueRT(rt, fre->held_val);
+            rt->FreeValue(fre->held_val);
             list_del(&fre->link);
             rt->Free(fre);
         }
@@ -268,7 +268,7 @@ int JSContext::AddIntrinsicWeakRef()
     JSValue obj;
     
     /* WeakRef */
-    if (!JS_IsRegisteredClass(rt, JS_CLASS_WEAK_REF)) {
+    if (!rt->IsRegisteredClass(JS_CLASS_WEAK_REF)) {
         if (init_class_range(rt, js_weakref_class_def, JS_CLASS_WEAK_REF,
                              countof(js_weakref_class_def)))
             return -1;
@@ -284,7 +284,7 @@ int JSContext::AddIntrinsicWeakRef()
     ctx->FreeValue(obj);
 
     /* FinalizationRegistry */
-    if (!JS_IsRegisteredClass(rt, JS_CLASS_FINALIZATION_REGISTRY)) {
+    if (!rt->IsRegisteredClass(JS_CLASS_FINALIZATION_REGISTRY)) {
         if (init_class_range(rt, js_finrec_class_def, JS_CLASS_FINALIZATION_REGISTRY,
                              countof(js_finrec_class_def)))
             return -1;
