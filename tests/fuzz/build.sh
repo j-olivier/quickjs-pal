@@ -6,7 +6,7 @@
 #
 # <outdir> gets: qjs-san.exe (qjs with ASan+UBSan) and, in 'fuzz' mode, one
 # libFuzzer executable per target (fuzz-eval, fuzz-bytecode, fuzz-regexp,
-# fuzz-json, fuzz-regverify). Includes Intl/Temporal.
+# fuzz-json, fuzz-regverify, fuzz-stack2reg). Includes Intl/Temporal.
 set -e
 OUT=${1:?usage: build.sh <outdir> [san|fuzz]}
 MODE=${2:-san}
@@ -62,4 +62,14 @@ if [ "$MODE" = fuzz ]; then
   "$CC" $CFLAGS -std=gnu++17 -fno-exceptions -fno-rtti -c tests/fuzz/fuzz_regverify.cpp -o "$OUT/obj/fuzz-regverify.o"
   "$CC" $SAN -fsanitize=fuzzer -o "$OUT/fuzz-regverify.exe" "$OUT/obj/fuzz-regverify.o" $VOBJS "$RT"
   echo "built $OUT/fuzz-regverify.exe"
+  # the converter fuzzer: converter, IR builder and verifier, no engine
+  CSRC="src/compiler/stack2reg.cpp src/compiler/ir.cpp"
+  COBJS="$VOBJS"
+  for f in $CSRC; do
+    o="$OUT/obj/$(basename ${f%.cpp}).s2r.o"
+    "$CC" $CFLAGS -std=gnu++17 -fno-exceptions -fno-rtti -c $f -o "$o"; COBJS="$COBJS $o"
+  done
+  "$CC" $CFLAGS -std=gnu++17 -fno-exceptions -fno-rtti -c tests/fuzz/fuzz_stack2reg.cpp -o "$OUT/obj/fuzz-stack2reg.o"
+  "$CC" $SAN -fsanitize=fuzzer -o "$OUT/fuzz-stack2reg.exe" "$OUT/obj/fuzz-stack2reg.o" $COBJS "$RT"
+  echo "built $OUT/fuzz-stack2reg.exe"
 fi

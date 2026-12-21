@@ -243,11 +243,11 @@ bool IRFunc::emit_call(RegOp op, uint32_t dst, uint32_t callee, uint32_t thisreg
        (calld) take their arguments in any register type */
     if (callee == IR_NO_REG || callee >= nregs || reg_types[callee] != RegType::any)
         return fail("emit_call: callee must be an any register");
-    if (op == RegOp::callm) {
+    if (reg_op_has_this((uint16_t)op)) {
         if (thisreg == IR_NO_REG || thisreg >= nregs || reg_types[thisreg] != RegType::any)
             return fail("emit_call: this must be an any register");
     } else if (thisreg != IR_NO_REG) {
-        return fail("emit_call: this is only valid for callm");
+        return fail("emit_call: this is only valid for callm and callnewt");
     }
     if (argc > IR_MAX_REGS || (argc && !argv))
         return fail("emit_call: bad argument list");

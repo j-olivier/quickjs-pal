@@ -95,6 +95,7 @@ REGOP(tobool_any, R2, 0, none, RD(boolean), RU(any), RNO)
 REGOP(lnot_any,   R2, 0, none, RD(boolean), RU(any), RNO)
 REGOP_CMP_ANY(lt) REGOP_CMP_ANY(le) REGOP_CMP_ANY(gt) REGOP_CMP_ANY(ge)
 REGOP_CMP_ANY(eq) REGOP_CMP_ANY(ne)
+REGOP_CMP_ANY(instanceof) REGOP_CMP_ANY(in)
 REGOP_CMP_ANYN(seq) REGOP_CMP_ANYN(sne)
 
 /* ---- conversions between typed registers and any ---- */
@@ -118,12 +119,24 @@ REGOP(getidx_any, R3, RF_THROWS, none, RD(any), RU(any), RU(any))
 REGOP(setidx_any, R3, RF_THROWS | RF_SIDE, none, RU(any), RU(any), RU(any))
 REGOP_GETARR(i32) REGOP_GETARR(f64)
 REGOP_SETARR(i32) REGOP_SETARR(f64)
+REGOP(deff_any, RRK, RF_THROWS | RF_SIDE, atom, RU(any), RU(any), RNO) /* define an own data property */
+REGOP(setname_any, RK, RF_THROWS | RF_SIDE, atom, RU(any), RNO, RNO) /* name an anonymous function */
+REGOP(ldthis, R1, 0, none, RD(any), RNO, RNO)
+REGOP(getcv_any, RI, 0, none, RD(any), RNO, RNO) /* closure variable, imm = index */
+REGOP(setcv_any, RI, RF_SIDE, none, RU(any), RNO, RNO)
+REGOP(regexp_any, R3, RF_THROWS, none, RD(any), RU(any), RU(any))
+REGOP(delete_any, R3, RF_THROWS | RF_SIDE, none, RD(boolean), RU(any), RU(any))
+REGOP(tonum_any, R2, RF_THROWS, none, RD(any), RU(any), RNO) /* ToNumeric */
+REGOP(isundef_any, R2, 0, none, RD(boolean), RU(any), RNO)
+REGOP(isnull_any, R2, 0, none, RD(boolean), RU(any), RNO)
+REGOP(isundefnull_any, R2, 0, none, RD(boolean), RU(any), RNO)
 REGOP(ldglobal, RK, RF_THROWS | RF_IC, atom, RD(any), RNO, RNO)
 REGOP(stglobal, RK, RF_THROWS | RF_IC | RF_SIDE, atom, RU(any), RNO, RNO)
 
 /* ---- calls (callee, this and argument registers follow word 0) ---- */
 REGOP(call,     CALL, RF_THROWS | RF_CALL | RF_SIDE, none, RD(any), RNO, RNO)
 REGOP(callm,    CALL, RF_THROWS | RF_CALL | RF_SIDE, none, RD(any), RNO, RNO)
+REGOP(callnewt, CALL, RF_THROWS | RF_CALL | RF_SIDE, none, RD(any), RNO, RNO) /* construct with an explicit new.target in the this register */
 REGOP(callnew,  CALL, RF_THROWS | RF_CALL | RF_SIDE, none, RD(any), RNO, RNO)
 REGOP(tailcall, CALL, RF_THROWS | RF_CALL | RF_SIDE | RF_TERM, none, RNO, RNO, RNO)
 REGOP(calld,    CALL, RF_THROWS | RF_CALL | RF_SIDE, func, RD(any), RNO, RNO) /* direct, typed target */

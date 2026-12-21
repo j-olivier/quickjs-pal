@@ -134,7 +134,7 @@ bool Verifier::check_inst(const RegInst &in, size_t pc)
             return err(RegVerifyError::call_operand, pc);
         if (in.callee > maxreg)
             maxreg = in.callee;
-        if (in.op == (uint16_t)RegOp::callm) {
+        if (reg_op_has_this(in.op)) {
             if (in.thisreg >= d.nregs)
                 return err(RegVerifyError::operand_range, pc);
             if (d.reg_types[in.thisreg] != RegType::any)

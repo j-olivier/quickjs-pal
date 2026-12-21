@@ -122,6 +122,7 @@
     <ClCompile Include="src\pal\pal.cpp" />
     <ClCompile Include="src\quickjs.cpp" />
     <ClCompile Include="src\compiler\ir.cpp" />
+    <ClCompile Include="src\compiler\stack2reg.cpp" />
     <ClCompile Include="src\vm\regcode.cpp" />
     <ClCompile Include="src\vm\reginst.cpp" />
     <ClCompile Include="src\vm\regverify.cpp" />
@@ -184,6 +185,7 @@
     <ClInclude Include="src\util\list.h" />
     <ClInclude Include="src\vm\quickjs-opcode.h" />
     <ClInclude Include="src\compiler\ir.h" />
+    <ClInclude Include="src\compiler\stack2reg.h" />
     <ClInclude Include="src\vm\regcode.h" />
     <ClInclude Include="src\vm\reginst.h" />
     <ClInclude Include="src\vm\regverify.h" />

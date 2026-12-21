@@ -101,7 +101,7 @@ uint32_t reg_decode(const uint32_t *words, size_t avail, RegInst *out)
             r.callee = cw & 0xff;
             r.thisreg = (cw >> 8) & 0xff;
         }
-        if (r.thisreg != 0 && r.op != (uint16_t)RegOp::callm)
+        if (r.thisreg != 0 && !reg_op_has_this(r.op))
             return 0;
         if (oi.kconst != ConstKind::none)
             r.k = words[idx++];
@@ -203,7 +203,7 @@ void reg_disasm(const RegInst &in, size_t pc, char *buf, size_t size)
         if (oi.a.present())
             PUT(" r%u,", in.a);
         PUT(" r%u", in.callee);
-        if (in.op == (uint16_t)RegOp::callm)
+        if (reg_op_has_this(in.op))
             PUT(" this=r%u", in.thisreg);
         if (oi.kconst != ConstKind::none)
             PUT(" k%u", in.k);

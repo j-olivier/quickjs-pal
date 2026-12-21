@@ -41,3 +41,5 @@ libwinpthread*.dll
 bin/
 obj/
 *.vcxproj.user
+test_stack2reg
+test_stack2reg.exe

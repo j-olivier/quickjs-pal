@@ -141,6 +141,13 @@ enum class RegOp : uint16_t {
 /* table, index is the RegOp value */
 extern const RegOpInfo reg_op_table[(size_t)RegOp::count];
 
+/* calls that carry a second register word: callm (this) and callnewt (new.target) */
+inline bool reg_op_has_this(uint16_t op)
+{
+    uint16_t o = op & ~REG_OP_WIDE;
+    return o == (uint16_t)RegOp::callm || o == (uint16_t)RegOp::callnewt;
+}
+
 inline bool reg_op_valid(uint16_t op)
 {
     return (op & ~REG_OP_WIDE) < (uint16_t)RegOp::count;
