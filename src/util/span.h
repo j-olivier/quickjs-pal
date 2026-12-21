@@ -14,6 +14,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <type_traits>
 
 #ifdef __cplusplus
 
@@ -26,6 +27,9 @@ class Span {
 public:
     constexpr Span() : p_(nullptr), n_(0) {}
     constexpr Span(T *p, size_t n) : p_(p), n_(n) {}
+    /* Span<U> converts to Span<const U> */
+    template <class U, class = typename std::enable_if<std::is_same<const U, T>::value>::type>
+    constexpr Span(const Span<U> &o) : p_(o.data()), n_(o.size()) {}
 
     constexpr T *data() const { return p_; }
     constexpr size_t size() const { return n_; }
@@ -127,6 +131,25 @@ private:
     ByteSpan buf_;
     size_t pos_;
 };
+
+/* Native endian accessors for in-memory bytecode: the access at pos must lie
+   inside the span, otherwise the program traps. */
+static inline uint16_t span_get_u16(ByteSpan b, size_t pos) {
+    if (pos > b.size() || b.size() - pos < 2) span_detail::trap();
+    uint16_t v; memcpy(&v, b.data() + pos, 2); return v;
+}
+static inline uint32_t span_get_u32(ByteSpan b, size_t pos) {
+    if (pos > b.size() || b.size() - pos < 4) span_detail::trap();
+    uint32_t v; memcpy(&v, b.data() + pos, 4); return v;
+}
+static inline void span_put_u16(Span<uint8_t> b, size_t pos, uint16_t v) {
+    if (pos > b.size() || b.size() - pos < 2) span_detail::trap();
+    memcpy(b.data() + pos, &v, 2);
+}
+static inline void span_put_u32(Span<uint8_t> b, size_t pos, uint32_t v) {
+    if (pos > b.size() || b.size() - pos < 4) span_detail::trap();
+    memcpy(b.data() + pos, &v, 4);
+}
 
 #endif /* __cplusplus */
 

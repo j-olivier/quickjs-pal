@@ -710,6 +710,22 @@ typedef struct JSFunctionBytecode {
     /* XXX: 10 bits available */
     uint8_t *byte_code_buf; /* (self pointer) */
     int byte_code_len;
+#ifdef __cplusplus
+    Span<uint8_t> code() const { return Span<uint8_t>(byte_code_buf, (size_t)byte_code_len); }
+    /* offset of pc in the bytecode; traps if pc is outside of it */
+    int pc_offset(const uint8_t *pc) const {
+        if (pc < byte_code_buf || pc > byte_code_buf + byte_code_len)
+            abort();
+        return (int)(pc - byte_code_buf);
+    }
+    /* address of the offset pos; false if pos is outside of the bytecode */
+    bool pc_at(int pos, const uint8_t **ppc) const {
+        if (pos < 0 || pos >= byte_code_len)
+            return false;
+        *ppc = byte_code_buf + pos;
+        return true;
+    }
+#endif
     JSAtom func_name;
     JSBytecodeVarDef *vardefs; /* arguments + local variables (arg_count + var_count) (self pointer) */
     JSClosureVar *closure_var; /* list of variables in the closure (self pointer) */

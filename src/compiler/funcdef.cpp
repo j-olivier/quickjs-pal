@@ -73,16 +73,17 @@ static JSFunctionDef *js_new_function_def(JSContext *ctx,
 }
 
 static void free_bytecode_atoms(JSRuntime *rt,
-                                const uint8_t *bc_buf, int bc_len,
+                                ByteSpan bc,
                                 BOOL use_short_opcodes)
 {
-    int pos, len, op;
+    size_t pos, len;
+    int op;
     JSAtom atom;
     const JSOpCode *oi;
 
     pos = 0;
-    while (pos < bc_len) {
-        op = bc_buf[pos];
+    while (pos < bc.size()) {
+        op = bc[pos];
         if (use_short_opcodes)
             oi = &short_opcode_info(op);
         else
@@ -95,9 +96,9 @@ static void free_bytecode_atoms(JSRuntime *rt,
         case OP_FMT_atom_u16:
         case OP_FMT_atom_label_u8:
         case OP_FMT_atom_label_u16:
-            if ((pos + 1 + 4) > bc_len)
+            if ((pos + 1 + 4) > bc.size())
                 break; /* may happen if there is not enough memory when emiting bytecode */
-            atom = get_u32(bc_buf + pos + 1);
+            atom = span_get_u32(bc, pos + 1);
             JS_FreeAtomRT(rt, atom);
             break;
         default:
@@ -119,7 +120,7 @@ static void js_free_function_def(JSContext *ctx, JSFunctionDef *fd)
         js_free_function_def(ctx, fd1);
     }
 
-    free_bytecode_atoms(ctx->rt, fd->byte_code.buf, fd->byte_code.size,
+    free_bytecode_atoms(ctx->rt, ByteSpan(fd->byte_code.buf, fd->byte_code.size),
                         fd->use_short_opcodes);
     dbuf_free(&fd->byte_code);
     js_free(ctx, fd->jump_slots);

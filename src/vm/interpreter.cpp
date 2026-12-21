@@ -1419,7 +1419,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             {
                 int32_t diff;
                 diff = get_u32(pc);
-                sp[0] = JS_NewCatchOffset(ctx, pc + diff - b->byte_code_buf);
+                sp[0] = JS_NewCatchOffset(ctx, b->pc_offset(pc + diff));
                 sp++;
                 pc += 4;
             }
@@ -1429,7 +1429,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 int32_t diff;
                 diff = get_u32(pc);
                 /* XXX: should have a different tag to avoid security flaw */
-                sp[0] = JS_NewInt32(ctx, pc + 4 - b->byte_code_buf);
+                sp[0] = JS_NewInt32(ctx, b->pc_offset(pc + 4));
                 sp++;
                 pc += diff;
             }
@@ -1438,17 +1438,18 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             {
                 JSValue op1;
                 uint32_t pos;
+                const uint8_t *pc1;
                 op1 = sp[-1];
                 if (unlikely(op1.tag() != JS_TAG_INT))
                     goto ret_fail;
                 pos = op1.as_int();
-                if (unlikely(pos >= b->byte_code_len)) {
+                if (unlikely(!b->pc_at((int)pos, &pc1))) {
                 ret_fail:
                     JS_ThrowInternalError(ctx, "invalid ret value");
                     goto exception;
                 }
                 sp--;
-                pc = b->byte_code_buf + pos;
+                pc = pc1;
             }
             BREAK;
 
@@ -3340,7 +3341,10 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 } else {
                     *sp++ = rt->current_exception;
                     rt->current_exception = JS_UNINITIALIZED;
-                    pc = b->byte_code_buf + pos;
+                    if (!b->pc_at(pos, &pc)) {
+                        JS_ThrowInternalError(ctx, "invalid catch offset");
+                        goto exception;
+                    }
                     goto restart;
                 }
             }
