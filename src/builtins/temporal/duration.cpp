@@ -2377,12 +2377,12 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
         if (d.hours != 0) {
             has_time = 1;
             time_len += snprintf(time_buf + time_len, sizeof(time_buf) - (size_t)time_len,
-                                 "%"PRIi64"H", d.hours < 0 ? -d.hours : d.hours);
+                                 "%" PRIi64 "H", d.hours < 0 ? -d.hours : d.hours);
         }
         if (d.minutes != 0) {
             has_time = 1;
             time_len += snprintf(time_buf + time_len, sizeof(time_buf) - (size_t)time_len,
-                                 "%"PRIi64"M", d.minutes < 0 ? -d.minutes : d.minutes);
+                                 "%" PRIi64 "M", d.minutes < 0 ? -d.minutes : d.minutes);
         }
 
         /* Determine zeroMinutesAndHigher */
@@ -2410,14 +2410,14 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
             int64_t subsec_ns = (int64_t)subsec128;
 
             time_len += snprintf(time_buf + time_len, sizeof(time_buf) - (size_t)time_len,
-                                 "%"PRIi64, sec);
+                                 "%" PRIi64, sec);
 
             /* FormatFractionalSeconds */
             if (precision == -1) {
                 /* auto */
                 if (subsec_ns != 0) {
                     char frac[16];
-                    snprintf(frac, sizeof(frac), "%09"PRIi64, subsec_ns);
+                    snprintf(frac, sizeof(frac), "%09" PRIi64, subsec_ns);
                     int frac_len = 9;
                     while (frac_len > 0 && frac[frac_len - 1] == '0')
                         frac_len--;
@@ -2427,7 +2427,7 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
                 }
             } else if (precision > 0) {
                 char frac[16];
-                snprintf(frac, sizeof(frac), "%09"PRIi64, subsec_ns);
+                snprintf(frac, sizeof(frac), "%09" PRIi64, subsec_ns);
                 frac[precision] = '\0';
                 time_len += snprintf(time_buf + time_len, sizeof(time_buf) - (size_t)time_len,
                                      ".%s", frac);
@@ -2441,13 +2441,13 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
         dbuf_putstr(&dbuf, "P");
 
         if (d.years != 0)
-            dbuf_printf(&dbuf, "%"PRIi64"Y", d.years < 0 ? -d.years : d.years);
+            dbuf_printf(&dbuf, "%" PRIi64 "Y", d.years < 0 ? -d.years : d.years);
         if (d.months != 0)
-            dbuf_printf(&dbuf, "%"PRIi64"M", d.months < 0 ? -d.months : d.months);
+            dbuf_printf(&dbuf, "%" PRIi64 "M", d.months < 0 ? -d.months : d.months);
         if (d.weeks != 0)
-            dbuf_printf(&dbuf, "%"PRIi64"W", d.weeks < 0 ? -d.weeks : d.weeks);
+            dbuf_printf(&dbuf, "%" PRIi64 "W", d.weeks < 0 ? -d.weeks : d.weeks);
         if (d.days != 0)
-            dbuf_printf(&dbuf, "%"PRIi64"D", d.days < 0 ? -d.days : d.days);
+            dbuf_printf(&dbuf, "%" PRIi64 "D", d.days < 0 ? -d.days : d.days);
 
         if (has_time) {
             dbuf_putstr(&dbuf, "T");
