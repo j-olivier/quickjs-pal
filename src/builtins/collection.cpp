@@ -432,7 +432,7 @@ static void map_compact(JSContext *ctx, JSMapState *s)
     s->deleted_record_count = 0;
 
     /* reduce the size of the records */
-    new_records = (JSMapRecord *)js_realloc(ctx, s->records, (size_t)s->record_total * sizeof(s->records[0]));
+    new_records = (JSMapRecord *)js_realloc(ctx, s->records, js_array_size(s->record_total, sizeof(s->records[0])));
     if (new_records || s->record_total == 0) {
         s->records = new_records;
         s->record_size = s->record_total;

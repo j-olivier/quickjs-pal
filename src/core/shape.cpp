@@ -16,8 +16,7 @@ static int init_shape_hash(JSRuntime *rt)
     rt->shape_hash_bits = 4;   /* 16 shapes */
     rt->shape_hash_size = 1 << rt->shape_hash_bits;
     rt->shape_hash_count = 0;
-    rt->shape_hash = (JSShape **)js_mallocz_rt(rt, sizeof(rt->shape_hash[0]) *
-                                   rt->shape_hash_size);
+    rt->shape_hash = (JSShape **)js_mallocz_rt(rt, js_array_size(rt->shape_hash_size, sizeof(rt->shape_hash[0])));
     if (!rt->shape_hash)
         return -1;
     return 0;
@@ -51,8 +50,7 @@ static int resize_shape_hash(JSRuntime *rt, int new_shape_hash_bits)
     JSShape **new_shape_hash, *sh, *sh_next;
 
     new_shape_hash_size = 1 << new_shape_hash_bits;
-    new_shape_hash = (JSShape **)js_mallocz_rt(rt, sizeof(rt->shape_hash[0]) *
-                                   new_shape_hash_size);
+    new_shape_hash = (JSShape **)js_mallocz_rt(rt, js_array_size(new_shape_hash_size, sizeof(rt->shape_hash[0])));
     if (!new_shape_hash)
         return -1;
     for(i = 0; i < rt->shape_hash_size; i++) {
@@ -228,7 +226,7 @@ static no_inline int resize_properties(JSContext *ctx, JSShape **psh,
        in case of memory allocation failure */
     if (p) {
         JSProperty *new_prop;
-        new_prop = (JSProperty *)js_realloc(ctx, p->prop, sizeof(new_prop[0]) * new_size);
+        new_prop = (JSProperty *)js_realloc(ctx, p->prop, js_array_size(new_size, sizeof(new_prop[0])));
         if (unlikely(!new_prop))
             return -1;
         p->prop = new_prop;

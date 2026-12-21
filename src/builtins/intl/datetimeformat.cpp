@@ -781,7 +781,7 @@ static int dtf_record_part(JSContext *ctx, DynBuf *db, DTFPartInfo **parts, int 
         return 0;
     if (*n_parts >= *max_parts) {
         int new_max = *max_parts ? *max_parts * 2 : 8;
-        DTFPartInfo *new_parts = (DTFPartInfo*)js_realloc(ctx, *parts, (size_t)new_max * sizeof(DTFPartInfo));
+        DTFPartInfo *new_parts = (DTFPartInfo*)js_realloc(ctx, *parts, js_array_size(new_max, sizeof(DTFPartInfo)));
         if (!new_parts)
             return -1;
         *parts = new_parts;

@@ -1461,7 +1461,7 @@ static int js_canonicalizeLocaleList_core(JSContext *ctx, JSValueConst locales,
 
         if (arr_count >= arr_size) {
             int new_size = arr_size ? arr_size * 2 : 4;
-            char **new_arr = (char**)js_realloc(ctx, arr, (size_t)new_size * sizeof(*arr));
+            char **new_arr = (char**)js_realloc(ctx, arr, js_array_size(new_size, sizeof(*arr)));
             if (!new_arr) {
                 js_free(ctx, canonical);
                 goto fail;

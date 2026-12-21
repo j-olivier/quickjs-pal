@@ -126,7 +126,7 @@ static no_inline int string_buffer_widen(StringBuffer *s, int size)
     if (s->error_status)
         return -1;
 
-    str = (JSString *)js_realloc2(s->ctx, s->str, sizeof(JSString) + ((size_t)size << 1), &slack);
+    str = (JSString *)js_realloc2(s->ctx, s->str, js_flex_size(sizeof(JSString), size, 2), &slack);
     if (!str)
         return string_buffer_set_error(s);
     size += slack >> 1;
@@ -156,7 +156,7 @@ static no_inline int string_buffer_realloc(StringBuffer *s, int new_len, int c)
     if (!s->is_wide_char && c >= 0x100) {
         return string_buffer_widen(s, new_size);
     }
-    new_size_bytes = sizeof(JSString) + (new_size << s->is_wide_char) + 1 - s->is_wide_char;
+    new_size_bytes = js_flex_size(sizeof(JSString) + 1 - s->is_wide_char, new_size, s->is_wide_char ? 2 : 1);
     new_str = (JSString *)js_realloc2(s->ctx, s->str, new_size_bytes, &slack);
     if (!new_str)
         return string_buffer_set_error(s);
@@ -406,8 +406,7 @@ JSValue string_buffer_end(StringBuffer *s)
         /* smaller size so js_realloc should not fail, but OK if it does */
         /* XXX: should add some slack to avoid unnecessary calls */
         /* XXX: might need to use malloc+free to ensure smaller size */
-        str = (JSString *)js_realloc_rt(s->ctx->rt, str, sizeof(JSString) +
-                            (s->len << s->is_wide_char) + 1 - s->is_wide_char);
+        str = (JSString *)js_realloc_rt(s->ctx->rt, str, js_flex_size(sizeof(JSString) + 1 - s->is_wide_char, s->len, s->is_wide_char ? 2 : 1));
         if (str == NULL)
             str = s->str;
         s->str = str;

@@ -498,7 +498,7 @@ static uint32_t *transform_string(JSContext *ctx, JSCollatorData *s,
     if (nfd_len < 0) return NULL;
 
     result_cap = nfd_len * 4 + 4;
-    result = (uint32_t*)js_malloc(ctx, sizeof(uint32_t) * (size_t)result_cap);
+    result = (uint32_t*)js_malloc(ctx, js_array_size(result_cap, sizeof(uint32_t)));
     if (!result) {
         js_free(ctx, nfd);
         return NULL;
@@ -570,7 +570,7 @@ static uint32_t *transform_string(JSContext *ctx, JSCollatorData *s,
             if (turkish && flen == 1 && folded[0] == 0x0131) {
                 if (result_len + 2 > result_cap) {
                     int new_cap = result_cap * 2;
-                    uint32_t *new_result = (uint32_t*)js_realloc(ctx, result, sizeof(uint32_t) * (size_t)new_cap);
+                    uint32_t *new_result = (uint32_t*)js_realloc(ctx, result, js_array_size(new_cap, sizeof(uint32_t)));
                     if (!new_result) {
                         js_free(ctx, nfd);
                         js_free(ctx, result);
@@ -585,7 +585,7 @@ static uint32_t *transform_string(JSContext *ctx, JSCollatorData *s,
             }
             if (result_len + flen > result_cap) {
                 int new_cap = result_cap * 2;
-                uint32_t *new_result = (uint32_t*)js_realloc(ctx, result, sizeof(uint32_t) * (size_t)new_cap);
+                uint32_t *new_result = (uint32_t*)js_realloc(ctx, result, js_array_size(new_cap, sizeof(uint32_t)));
                 if (!new_result) {
                     js_free(ctx, nfd);
                     js_free(ctx, result);
@@ -600,7 +600,7 @@ static uint32_t *transform_string(JSContext *ctx, JSCollatorData *s,
             /* Preserve case for case and tertiary */
             if (result_len >= result_cap) {
                 int new_cap = result_cap * 2;
-                uint32_t *new_result = (uint32_t*)js_realloc(ctx, result, sizeof(uint32_t) * (size_t)new_cap);
+                uint32_t *new_result = (uint32_t*)js_realloc(ctx, result, js_array_size(new_cap, sizeof(uint32_t)));
                 if (!new_result) {
                     js_free(ctx, nfd);
                     js_free(ctx, result);

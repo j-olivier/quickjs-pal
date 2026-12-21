@@ -195,7 +195,7 @@ static int string_list_from_iterable(JSContext *ctx, StringList *list, JSValueCo
                 JS_ThrowOutOfMemory(ctx);
                 goto exception_close;
             }
-            new_items = (const char**)js_realloc(ctx, list->items, sizeof(new_items[0]) * list_size);
+            new_items = (const char**)js_realloc(ctx, list->items, js_array_size(list_size, sizeof(new_items[0])));
             if (!new_items) {
                 JS_FreeValue(ctx, v);
                 goto exception_close;

@@ -123,8 +123,7 @@ static inline int string_buffer_putc(StringBuffer *s, uint32_t c)
 /* from core/shape.c */
 static inline size_t get_shape_size(size_t hash_size, size_t prop_size)
 {
-    return sizeof(JSShape) + hash_size * sizeof(uint32_t) +
-        prop_size * sizeof(JSShapeProperty);
+    return js_flex_size(sizeof(JSShape) + js_array_size(hash_size, sizeof(uint32_t)), prop_size, sizeof(JSShapeProperty));
 }
 
 static inline JSShapeProperty *get_shape_prop(JSShape *sh)

@@ -118,7 +118,7 @@ static int JS_ResizeAtomHash(JSRuntime *rt, int new_hash_size)
 
     assert((new_hash_size & (new_hash_size - 1)) == 0); /* power of two */
     new_hash_mask = new_hash_size - 1;
-    new_hash = (uint32_t *)js_mallocz_rt(rt, sizeof(rt->atom_hash[0]) * new_hash_size);
+    new_hash = (uint32_t *)js_mallocz_rt(rt, js_array_size(new_hash_size, sizeof(rt->atom_hash[0])));
     if (!new_hash)
         return -1;
     for(i = 0; i < rt->atom_hash_size; i++) {
@@ -303,7 +303,7 @@ static JSAtom __JS_NewAtom(JSRuntime *rt, JSString *str, int atom_type)
         if (new_size > JS_ATOM_MAX)
             goto fail;
         /* XXX: should use realloc2 to use slack space */
-        new_array = (JSAtomStruct **)js_realloc_rt(rt, rt->atom_array, sizeof(*new_array) * new_size);
+        new_array = (JSAtomStruct **)js_realloc_rt(rt, rt->atom_array, js_array_size(new_size, sizeof(*new_array)));
         if (!new_array)
             goto fail;
         /* Note: the atom 0 is not used */
@@ -342,9 +342,7 @@ static JSAtom __JS_NewAtom(JSRuntime *rt, JSString *str, int atom_type)
             p = str;
             p->atom_type = atom_type;
         } else {
-            p = (JSAtomStruct *)js_malloc_rt(rt, sizeof(JSString) +
-                             (str->len << str->is_wide_char) +
-                             1 - str->is_wide_char);
+            p = (JSAtomStruct *)js_malloc_rt(rt, js_flex_size(sizeof(JSString) + 1 - str->is_wide_char, str->len, str->is_wide_char ? 2 : 1));
             if (unlikely(!p))
                 goto fail;
             js_rc(p)->ref_count = 1;

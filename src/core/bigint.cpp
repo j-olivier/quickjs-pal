@@ -462,7 +462,7 @@ static JSBigInt *js_bigint_normalize1(JSContext *ctx, JSBigInt *a, int l)
         JSBigInt *a1;
         /* realloc to reduce the size */
         a->len = l;
-        a1 = (JSBigInt *)js_realloc(ctx, a, sizeof(JSBigInt) + l * sizeof(js_limb_t));
+        a1 = (JSBigInt *)js_realloc(ctx, a, js_flex_size(sizeof(JSBigInt), l, sizeof(js_limb_t)));
         if (a1)
             a = a1;
     }
@@ -503,7 +503,7 @@ JSBigInt *js_bigint_extend(JSContext *ctx, JSBigInt *r,
         (op1 & 1) != r->tab[n2 - 1] >> (JS_LIMB_BITS - 1)) {
         JSBigInt *r1;
         r1 = (JSBigInt *)js_realloc(ctx, r,
-                        sizeof(JSBigInt) + (n2 + 1) * sizeof(js_limb_t));
+                        js_flex_size(sizeof(JSBigInt), n2 + 1, sizeof(js_limb_t)));
         if (!r1) {
             js_free(ctx, r);
             return NULL;
@@ -619,7 +619,7 @@ static JSBigInt *js_bigint_divrem(JSContext *ctx, const JSBigInt *a,
     while (na > 1 && r->tab[na - 1] == 0)
         na--;
 
-    tabb = (js_limb_t *)js_malloc(ctx, nb * sizeof(tabb[0]));
+    tabb = (js_limb_t *)js_malloc(ctx, js_array_size(nb, sizeof(tabb[0])));
     if (!tabb) {
         js_free(ctx, r);
         return NULL;

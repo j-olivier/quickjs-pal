@@ -29,6 +29,8 @@ static void js_trigger_gc(JSRuntime *rt, size_t size)
 
 void *js_malloc_rt(JSRuntime *rt, size_t size)
 {
+    if (unlikely(size > JS_MALLOC_MAX_SIZE))
+        return NULL;
     return __js_malloc(&rt->malloc_ctx, size);
 }
 
@@ -39,6 +41,8 @@ void js_free_rt(JSRuntime *rt, void *ptr)
 
 void *js_realloc_rt(JSRuntime *rt, void *ptr, size_t size)
 {
+    if (unlikely(size > JS_MALLOC_MAX_SIZE))
+        return NULL;
     return __js_realloc(&rt->malloc_ctx, ptr, size);
 }
 
@@ -457,7 +461,7 @@ static void *js_def_malloc(JSMallocState *s, size_t size)
     /* Do not allocate zero bytes: behavior is platform dependent */
     assert(size != 0);
 
-    if (unlikely(s->malloc_size + size > s->malloc_limit))
+    if (unlikely(size > s->malloc_limit || s->malloc_size > s->malloc_limit - size))
         return NULL;
 
     ptr = jspal_malloc((JSPal *)s->opaque, size);
@@ -499,7 +503,8 @@ static void *js_def_realloc(JSMallocState *s, void *ptr, size_t size)
         jspal_free((JSPal *)s->opaque, ptr);
         return NULL;
     }
-    if (s->malloc_size + size - old_size > s->malloc_limit)
+    if (size > old_size && (size - old_size > s->malloc_limit ||
+                            s->malloc_size > s->malloc_limit - (size - old_size)))
         return NULL;
 
     ptr = jspal_realloc((JSPal *)s->opaque, ptr, size);
@@ -682,7 +687,7 @@ static inline JSAtomStruct *atom_set_free(uint32_t v)
 static JSString *js_alloc_string_rt(JSRuntime *rt, int max_len, int is_wide_char)
 {
     JSString *str;
-    str = (JSString *)js_malloc_rt(rt, sizeof(JSString) + (max_len << is_wide_char) + 1 - is_wide_char);
+    str = (JSString *)js_malloc_rt(rt, js_flex_size(sizeof(JSString) + 1 - is_wide_char, max_len, is_wide_char ? 2 : 1));
     if (unlikely(!str))
         return NULL;
     js_rc(str)->ref_count = 1;
@@ -931,8 +936,7 @@ JSContext *JS_NewContextRaw(JSRuntime *rt)
     js_rc(ctx)->ref_count = 1;
     add_gc_object(rt, &ctx->header, JS_GC_OBJ_TYPE_JS_CONTEXT);
 
-    ctx->class_proto = (JSValue *)js_malloc_rt(rt, sizeof(ctx->class_proto[0]) *
-                                    rt->class_count);
+    ctx->class_proto = (JSValue *)js_malloc_rt(rt, js_array_size(rt->class_count, sizeof(ctx->class_proto[0])));
     if (!ctx->class_proto) {
         js_free_rt(rt, ctx);
         return NULL;

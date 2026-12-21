@@ -233,7 +233,7 @@ static JSValue js_iterator_concat(JSContext *ctx, JSValueConst this_val,
     JSIteratorConcatData *it;
     JSValue obj, method;
 
-    it = (JSIteratorConcatData *)js_malloc(ctx, sizeof(*it) + 2*argc * sizeof(it->values[0]));
+    it = (JSIteratorConcatData *)js_malloc(ctx, js_flex_size(sizeof(*it), 2 * (size_t)argc, sizeof(it->values[0])));
     if (!it)
         return JS_EXCEPTION;
     it->running = FALSE;

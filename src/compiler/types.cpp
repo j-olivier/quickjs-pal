@@ -457,7 +457,7 @@ static int js_resolve_types_body(TypePass *p, int stack_size)
 
     p->cap = stack_size + 2;
 
-    p->leader_of_pc = (int32_t *)js_malloc(ctx, sizeof(p->leader_of_pc[0]) * p->bc_len);
+    p->leader_of_pc = (int32_t *)js_malloc(ctx, js_array_size(p->bc_len, sizeof(p->leader_of_pc[0])));
     if (!p->leader_of_pc)
         return -1;
     for (pc = 0; pc < p->bc_len; pc++)
@@ -494,11 +494,11 @@ static int js_resolve_types_body(TypePass *p, int stack_size)
         return 0;
 
     nleaders = p->leader_count;
-    p->leader_pc = (int *)js_malloc(ctx, sizeof(int) * nleaders);
-    p->leader_depth = (int *)js_malloc(ctx, sizeof(int) * nleaders);
-    p->leader_types = (uint8_t *)js_malloc(ctx, (size_t)nleaders * p->cap);
+    p->leader_pc = (int *)js_malloc(ctx, js_array_size(nleaders, sizeof(int)));
+    p->leader_depth = (int *)js_malloc(ctx, js_array_size(nleaders, sizeof(int)));
+    p->leader_types = (uint8_t *)js_malloc(ctx, js_array_size(nleaders, p->cap));
     p->queued = (uint8_t *)js_mallocz(ctx, nleaders);
-    p->work = (int *)js_malloc(ctx, sizeof(int) * nleaders);
+    p->work = (int *)js_malloc(ctx, js_array_size(nleaders, sizeof(int)));
     st = (uint8_t *)js_malloc(ctx, p->cap);
     if (!p->leader_pc || !p->leader_depth || !p->leader_types ||
         !p->queued || !p->work || !st) {

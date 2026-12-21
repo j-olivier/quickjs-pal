@@ -462,4 +462,27 @@ static inline int isfp16zero(uint16_t v)
 } /* extern "C" { */
 #endif
 
+
+/* Largest block the allocator accepts: anything bigger fails like an
+   out of memory condition, so a size computation that saturates cannot
+   wrap around into a small allocation. */
+#define JS_MALLOC_MAX_SIZE ((size_t)PTRDIFF_MAX)
+
+/* nmemb * elem_size, or SIZE_MAX (an allocation that always fails) on overflow */
+static inline size_t js_array_size(size_t nmemb, size_t elem_size)
+{
+    if (elem_size != 0 && nmemb > SIZE_MAX / elem_size)
+        return SIZE_MAX;
+    return nmemb * elem_size;
+}
+
+/* header + nmemb * elem_size, or SIZE_MAX on overflow */
+static inline size_t js_flex_size(size_t header, size_t nmemb, size_t elem_size)
+{
+    size_t n = js_array_size(nmemb, elem_size);
+    if (n > SIZE_MAX - header)
+        return SIZE_MAX;
+    return header + n;
+}
+
 #endif  /* CUTILS_H */

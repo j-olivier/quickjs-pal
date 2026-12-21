@@ -235,7 +235,7 @@ static JSValue js_function_bind(JSContext *ctx, JSValueConst this_val,
     p = JS_VALUE_GET_OBJ(func_obj);
     p->is_constructor = JS_IsConstructor(ctx, this_val);
     arg_count = max_int(0, argc - 1);
-    bf = (JSBoundFunction *)js_malloc(ctx, sizeof(*bf) + arg_count * sizeof(JSValue));
+    bf = (JSBoundFunction *)js_malloc(ctx, js_flex_size(sizeof(*bf), arg_count, sizeof(JSValue)));
     if (!bf)
         goto exception;
     bf->func_obj = JS_DupValue(ctx, this_val);

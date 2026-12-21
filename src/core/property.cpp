@@ -1399,8 +1399,7 @@ static JSProperty *add_property(JSContext *ctx,
             /*  the property array may need to be resized */
             if (new_sh->prop_size != sh->prop_size) {
                 JSProperty *new_prop;
-                new_prop = (JSProperty *)js_realloc(ctx, p->prop, sizeof(p->prop[0]) *
-                                      new_sh->prop_size);
+                new_prop = (JSProperty *)js_realloc(ctx, p->prop, js_array_size(new_sh->prop_size, sizeof(p->prop[0])));
                 if (!new_prop)
                     return NULL;
                 p->prop = new_prop;
