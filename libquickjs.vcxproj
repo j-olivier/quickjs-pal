@@ -121,6 +121,7 @@
     <ClCompile Include="src\debug\memusage.cpp" />
     <ClCompile Include="src\pal\pal.cpp" />
     <ClCompile Include="src\quickjs.cpp" />
+    <ClCompile Include="src\vm\regcode.cpp" />
     <ClCompile Include="src\regexp\libregexp.cpp" />
     <ClCompile Include="src\unicode\libunicode.cpp" />
     <ClCompile Include="src\util\cutils.cpp" />
@@ -179,6 +180,8 @@
     <ClInclude Include="src\util\dtoa.h" />
     <ClInclude Include="src\util\list.h" />
     <ClInclude Include="src\vm\quickjs-opcode.h" />
+    <ClInclude Include="src\vm\regcode.h" />
+    <ClInclude Include="src\vm\regcode-table.h" />
   </ItemGroup>
   <!-- Fragments included by src\quickjs.cpp (unity build): not compiled on their own. -->
   <ItemGroup>

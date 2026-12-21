@@ -279,6 +279,9 @@
     <ClCompile Include="src\vm\module.cpp">
       <Filter>src\vm</Filter>
     </ClCompile>
+    <ClCompile Include="src\vm\regcode.cpp">
+      <Filter>src\vm</Filter>
+    </ClCompile>
     <ClCompile Include="src\vm\serialize.cpp">
       <Filter>src\vm</Filter>
     </ClCompile>
@@ -354,6 +357,12 @@
       <Filter>src\util</Filter>
     </ClInclude>
     <ClInclude Include="src\vm\quickjs-opcode.h">
+      <Filter>src\vm</Filter>
+    </ClInclude>
+    <ClInclude Include="src\vm\regcode.h">
+      <Filter>src\vm</Filter>
+    </ClInclude>
+    <ClInclude Include="src\vm\regcode-table.h">
       <Filter>src\vm</Filter>
     </ClInclude>
   </ItemGroup>

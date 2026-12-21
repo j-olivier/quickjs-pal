@@ -1,0 +1,150 @@
+/*
+ * Register VM opcode list. Included more than once with REGOP defined:
+ *   REGOP(id, class, flags, const kind, A, B, C)
+ *
+ * Operand shorthands (defined by the includer that needs them):
+ *   RD(t) written register   RU(t) read register   RT(t) taken (moved-from)
+ *   RNO   operand not used
+ * Types: i32 u32 i64 u64 f32 f64 boolean any ref.
+ * Class, flags and const kind are written without their enum prefix.
+ *
+ * Initial set: any, i32, f64, boolean and ref. The u32, i64, u64 and f32
+ * families are added with the typed-family step.
+ */
+
+/* ---- families (macro only to avoid repeating the typed rows) ---- */
+#define REGOP_INT_BIN(op)  REGOP(op##_i32, R3, 0, none, RD(i32), RU(i32), RU(i32))
+#define REGOP_INT_BINT(op) REGOP(op##_i32, R3, RF_THROWS, none, RD(i32), RU(i32), RU(i32))
+#define REGOP_F64_BIN(op)  REGOP(op##_f64, R3, 0, none, RD(f64), RU(f64), RU(f64))
+#define REGOP_ANY_BIN(op)  REGOP(op##_any, R3, RF_THROWS, none, RD(any), RU(any), RU(any))
+#define REGOP_ANY_UN(op)   REGOP(op##_any, R2, RF_THROWS, none, RD(any), RU(any), RNO)
+#define REGOP_CMP_I32(op)  REGOP(op##_i32, R3, 0, none, RD(boolean), RU(i32), RU(i32))
+#define REGOP_CMP_F64(op)  REGOP(op##_f64, R3, 0, none, RD(boolean), RU(f64), RU(f64))
+#define REGOP_CMP_ANY(op)  REGOP(op##_any, R3, RF_THROWS, none, RD(boolean), RU(any), RU(any))
+#define REGOP_CMP_ANYN(op) REGOP(op##_any, R3, 0, none, RD(boolean), RU(any), RU(any))
+#define REGOP_JCMP_I32(op) REGOP(j##op##_i32, RRJ, RF_BRANCH, none, RU(i32), RU(i32), RNO)
+#define REGOP_JCMP_F64(op) REGOP(j##op##_f64, RRJ, RF_BRANCH, none, RU(f64), RU(f64), RNO)
+#define REGOP_MOV(t)       REGOP(mov_##t, R2, 0, none, RD(t), RU(t), RNO)
+#define REGOP_GETF(t)      REGOP(getf_##t, RRK, 0, field, RD(t), RU(ref), RNO)
+#define REGOP_SETF(t)      REGOP(setf_##t, RRK, RF_SIDE, field, RU(ref), RU(t), RNO)
+#define REGOP_GETARR(t)    REGOP(getarr_##t, R3, RF_THROWS, none, RD(t), RU(ref), RU(i32))
+#define REGOP_SETARR(t)    REGOP(setarr_##t, R3, RF_THROWS | RF_SIDE, none, RU(ref), RU(i32), RU(t))
+#define REGOP_BOX(t)       REGOP(box_##t, R2, 0, none, RD(any), RU(t), RNO)
+#define REGOP_UNBOX(t)     REGOP(unbox_##t, R2, RF_THROWS, none, RD(t), RU(any), RNO)
+#define REGOP_RET(t)       REGOP(ret_##t, R1, RF_TERM, none, RU(t), RNO, RNO)
+
+/* ---- control ---- */
+REGOP(nop,     N, 0, none, RNO, RNO, RNO)
+REGOP(opx,     RK, RF_THROWS | RF_SIDE, value, RD(any), RNO, RNO) /* rare operation, sub-op in the constant */
+REGOP(jmp,     J, RF_BRANCH | RF_TERM, none, RNO, RNO, RNO)
+REGOP(jtrue_boolean,  RJ, RF_BRANCH, none, RU(boolean), RNO, RNO)
+REGOP(jfalse_boolean, RJ, RF_BRANCH, none, RU(boolean), RNO, RNO)
+REGOP(jtrue_any,      RJ, RF_BRANCH, none, RU(any), RNO, RNO)
+REGOP(jfalse_any,     RJ, RF_BRANCH, none, RU(any), RNO, RNO)
+REGOP(jnull_ref,      RJ, RF_BRANCH, none, RU(ref), RNO, RNO)
+REGOP(jnotnull_ref,   RJ, RF_BRANCH, none, RU(ref), RNO, RNO)
+REGOP_JCMP_I32(lt) REGOP_JCMP_I32(le) REGOP_JCMP_I32(gt) REGOP_JCMP_I32(ge)
+REGOP_JCMP_I32(eq) REGOP_JCMP_I32(ne)
+REGOP_JCMP_F64(lt) REGOP_JCMP_F64(le) REGOP_JCMP_F64(gt) REGOP_JCMP_F64(ge)
+REGOP_JCMP_F64(eq) REGOP_JCMP_F64(ne)
+
+REGOP(retvoid, N, RF_TERM, none, RNO, RNO, RNO)
+REGOP_RET(any) REGOP_RET(i32) REGOP_RET(f64) REGOP_RET(boolean) REGOP_RET(ref)
+REGOP(throw_any, R1, RF_TERM | RF_THROWS, none, RU(any), RNO, RNO)
+
+/* ---- moves and constants ---- */
+REGOP_MOV(i32) REGOP_MOV(f64) REGOP_MOV(boolean)
+REGOP(mov_any,  R2, 0, none, RD(any), RU(any), RNO)  /* copy: retains */
+REGOP(mov_ref,  R2, 0, none, RD(ref), RU(ref), RNO)
+REGOP(take_any, R2, 0, none, RD(any), RT(any), RNO)  /* move: source left empty */
+REGOP(take_ref, R2, 0, none, RD(ref), RT(ref), RNO)
+REGOP(ldi_i32,     RI, 0, none, RD(i32), RNO, RNO)
+REGOP(ldi_boolean, RI, 0, none, RD(boolean), RNO, RNO)
+REGOP(ldk_f64, RK, 0, f64, RD(f64), RNO, RNO)
+REGOP(ldk_i64, RK, 0, i64, RD(i64), RNO, RNO)
+REGOP(ldk_any, RK, 0, value, RD(any), RNO, RNO)
+REGOP(ld_undef,    R1, 0, none, RD(any), RNO, RNO)
+REGOP(ld_null_any, R1, 0, none, RD(any), RNO, RNO)
+REGOP(ld_null_ref, R1, 0, none, RD(ref), RNO, RNO)
+
+/* ---- typed integer and float arithmetic ---- */
+REGOP_INT_BIN(add) REGOP_INT_BIN(sub) REGOP_INT_BIN(mul)
+REGOP_INT_BINT(div) REGOP_INT_BINT(mod)
+REGOP_INT_BIN(band) REGOP_INT_BIN(bor) REGOP_INT_BIN(bxor)
+REGOP_INT_BIN(shl) REGOP_INT_BIN(shr) REGOP_INT_BIN(ushr)
+REGOP(neg_i32,  R2, 0, none, RD(i32), RU(i32), RNO)
+REGOP(not_i32,  R2, 0, none, RD(i32), RU(i32), RNO)
+REGOP(addi_i32, RRI, 0, none, RD(i32), RU(i32), RNO)
+REGOP_F64_BIN(add) REGOP_F64_BIN(sub) REGOP_F64_BIN(mul)
+REGOP_F64_BIN(div) REGOP_F64_BIN(mod)
+REGOP(neg_f64, R2, 0, none, RD(f64), RU(f64), RNO)
+REGOP_CMP_I32(lt) REGOP_CMP_I32(le) REGOP_CMP_I32(gt) REGOP_CMP_I32(ge)
+REGOP_CMP_I32(eq) REGOP_CMP_I32(ne)
+REGOP_CMP_F64(lt) REGOP_CMP_F64(le) REGOP_CMP_F64(gt) REGOP_CMP_F64(ge)
+REGOP_CMP_F64(eq) REGOP_CMP_F64(ne)
+REGOP(lnot_boolean, R2, 0, none, RD(boolean), RU(boolean), RNO)
+
+/* ---- generic JavaScript arithmetic ---- */
+REGOP_ANY_BIN(add) REGOP_ANY_BIN(sub) REGOP_ANY_BIN(mul) REGOP_ANY_BIN(div)
+REGOP_ANY_BIN(mod) REGOP_ANY_BIN(pow) REGOP_ANY_BIN(band) REGOP_ANY_BIN(bor)
+REGOP_ANY_BIN(bxor) REGOP_ANY_BIN(shl) REGOP_ANY_BIN(sar) REGOP_ANY_BIN(shr)
+REGOP_ANY_UN(neg) REGOP_ANY_UN(plus) REGOP_ANY_UN(bnot) REGOP_ANY_UN(inc)
+REGOP_ANY_UN(dec)
+REGOP(typeof_any, R2, 0, none, RD(any), RU(any), RNO)
+REGOP(tobool_any, R2, 0, none, RD(boolean), RU(any), RNO)
+REGOP(lnot_any,   R2, 0, none, RD(boolean), RU(any), RNO)
+REGOP_CMP_ANY(lt) REGOP_CMP_ANY(le) REGOP_CMP_ANY(gt) REGOP_CMP_ANY(ge)
+REGOP_CMP_ANY(eq) REGOP_CMP_ANY(ne)
+REGOP_CMP_ANYN(seq) REGOP_CMP_ANYN(sne)
+
+/* ---- conversions between typed registers and any ---- */
+REGOP(i32_to_f64, R2, 0, none, RD(f64), RU(i32), RNO)
+REGOP(f64_to_i32, R2, 0, none, RD(i32), RU(f64), RNO) /* ToInt32 */
+REGOP_BOX(i32) REGOP_BOX(f64) REGOP_BOX(boolean)
+REGOP(box_ref, R2, 0, none, RD(any), RU(ref), RNO)
+REGOP_UNBOX(i32) REGOP_UNBOX(f64) REGOP_UNBOX(boolean)
+REGOP(unbox_ref, RRK, RF_THROWS, cls, RD(ref), RU(any), RNO) /* checked class */
+
+/* ---- objects and properties ---- */
+REGOP(new_object, R1, RF_THROWS, none, RD(any), RNO, RNO)
+REGOP(new_array,  R1, RF_THROWS, none, RD(any), RNO, RNO)
+REGOP(new_inst,   RK, RF_THROWS, cls, RD(ref), RNO, RNO)
+REGOP(closure,    RK, RF_THROWS, func, RD(any), RNO, RNO)
+REGOP(getf_any, RRK, RF_THROWS | RF_IC, atom, RD(any), RU(any), RNO)
+REGOP(setf_any, RRK, RF_THROWS | RF_IC | RF_SIDE, atom, RU(any), RU(any), RNO)
+REGOP_GETF(i32) REGOP_GETF(f64) REGOP_GETF(boolean) REGOP_GETF(ref)
+REGOP_SETF(i32) REGOP_SETF(f64) REGOP_SETF(boolean) REGOP_SETF(ref)
+REGOP(getidx_any, R3, RF_THROWS, none, RD(any), RU(any), RU(any))
+REGOP(setidx_any, R3, RF_THROWS | RF_SIDE, none, RU(any), RU(any), RU(any))
+REGOP_GETARR(i32) REGOP_GETARR(f64)
+REGOP_SETARR(i32) REGOP_SETARR(f64)
+REGOP(ldglobal, RK, RF_THROWS | RF_IC, atom, RD(any), RNO, RNO)
+REGOP(stglobal, RK, RF_THROWS | RF_IC | RF_SIDE, atom, RU(any), RNO, RNO)
+
+/* ---- calls (callee, this and argument registers follow word 0) ---- */
+REGOP(call,     CALL, RF_THROWS | RF_CALL | RF_SIDE, none, RD(any), RNO, RNO)
+REGOP(callm,    CALL, RF_THROWS | RF_CALL | RF_SIDE, none, RD(any), RNO, RNO)
+REGOP(callnew,  CALL, RF_THROWS | RF_CALL | RF_SIDE, none, RD(any), RNO, RNO)
+REGOP(tailcall, CALL, RF_THROWS | RF_CALL | RF_SIDE | RF_TERM, none, RNO, RNO, RNO)
+REGOP(calld,    CALL, RF_THROWS | RF_CALL | RF_SIDE, func, RD(any), RNO, RNO) /* direct, typed target */
+
+/* family helpers are local to this list */
+#undef REGOP_INT_BIN
+#undef REGOP_INT_BINT
+#undef REGOP_F64_BIN
+#undef REGOP_ANY_BIN
+#undef REGOP_ANY_UN
+#undef REGOP_CMP_I32
+#undef REGOP_CMP_F64
+#undef REGOP_CMP_ANY
+#undef REGOP_CMP_ANYN
+#undef REGOP_JCMP_I32
+#undef REGOP_JCMP_F64
+#undef REGOP_MOV
+#undef REGOP_GETF
+#undef REGOP_SETF
+#undef REGOP_GETARR
+#undef REGOP_SETARR
+#undef REGOP_BOX
+#undef REGOP_UNBOX
+#undef REGOP_RET

@@ -20,6 +20,8 @@ qjscalc.c
 repl.c
 run-test262
 run-test262.exe
+test_regcode
+test_regcode.exe
 test262
 test262_*.txt
 test262o
