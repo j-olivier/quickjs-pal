@@ -890,14 +890,30 @@ static __exception int js_parse_enum_decl(JSParseState *s, BOOL export_flag)
     if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
         return js_parse_error(s, "enum name expected");
     name = ctx->DupAtom(s->token.u.ident.atom);
-    if (next_token(s) || js_define_var(s, name, TOK_CONST))
+    /* a 'var' like in TypeScript: a later declaration of the same name adds members to the
+       same object */
+    if (next_token(s) || js_define_var(s, name, TOK_VAR))
         goto fail;
     if (export_flag &&
         !add_export_entry(s, fd->module, name, name, JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL))
         goto fail;
     if (js_parse_expect(s, '{'))
         goto fail;
-    emit_op(s, OP_object);
+    {
+        int label_have = new_label(s);
+        emit_op(s, OP_scope_get_var);
+        emit_atom(s, name);
+        emit_u16(s, fd->scope_level);
+        emit_op(s, OP_dup);
+        emit_goto(s, OP_if_true, label_have);
+        emit_op(s, OP_drop);
+        emit_op(s, OP_object);
+        emit_op(s, OP_dup);
+        emit_op(s, OP_scope_put_var);
+        emit_atom(s, name);
+        emit_u16(s, fd->scope_level);
+        emit_label(s, label_have);
+    }
     while (s->token.val != '}') {
         if (s->token.val == TOK_IDENT) {
             member = ctx->DupAtom(s->token.u.ident.atom);
@@ -981,9 +997,7 @@ static __exception int js_parse_enum_decl(JSParseState *s, BOOL export_flag)
     }
     if (js_parse_expect(s, '}'))
         goto fail;
-    emit_op(s, OP_scope_put_var_init);
-    emit_atom(s, name);
-    emit_u16(s, fd->scope_level);
+    emit_op(s, OP_drop);
     ctx->FreeAtom(name);
     return 0;
  fail:

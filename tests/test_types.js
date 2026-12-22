@@ -219,4 +219,8 @@ syntax_error(`"use types"; function f(a: i32) { return () => { a = 2; }; }`, "cl
 syntax_error(`"use types"; function f() { let x: i32 = 1; eval("x"); }`, "eval");
 syntax_error(`"use types"; function f() { with ({}) { } }`, "with is strict");
 
+/* enum declarations of the same name merge, and a destructured parameter can be annotated */
+assert(run('"use types"; (function() { enum E { A = 1 } enum E { B = 2 } return E.A + E.B + E[2]; })()'), "3B");
+assert(run('"use types"; (function() { function f({ a, b }: { a: number; b: string }, [c]: number[] = [4]): number { return a + c; } return f({ a: 1, b: "x" }); })()'), 5);
+
 console.log("types OK");

@@ -2610,6 +2610,12 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
     } else {
         return js_parse_error(s, "invalid assignment syntax");
     }
+    if (is_arg && s->token.val == ':' && (s->cur_func->js_mode & JS_MODE_TYPES)) {
+        /* type annotation of a destructured parameter: erased */
+        JSStaticType t;
+        if (js_parse_type(s, &t))
+            return -1;
+    }
     if (s->token.val == '=' && allow_initializer) {
         label_done = emit_goto(s, OP_goto, -1);
         if (next_token(s))
