@@ -26,6 +26,7 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
                            int argc, JSValue *argv, int steal);
 static BOOL js_reg_ready(JSContext *ctx, JSFunctionBytecode *b);
 static void js_reg_free(JSRuntime *rt, JSFunctionBytecode *b);
+static void js_reg_mark(JSRuntime *rt, JSFunctionBytecode *b, JS_MarkFunc *mark_func);
 static JSValue JS_CallConstructorInternal(JSContext *ctx,
                                           JSValueConst func_obj,
                                           JSValueConst new_target,

@@ -51,7 +51,22 @@ enum {
     RX_LDK_EMPTY,
 };
 
+/* inline cache of a getf/setf site. The cache holds a reference on the shapes
+   it names: a shared (hashed) shape that has more than one reference is never
+   modified in place, so a hit on the shape pointer proves the property layout.
+   The collector sees these references through js_reg_mark(). */
+enum { JS_REG_IC_EMPTY = 0, JS_REG_IC_OWN, JS_REG_IC_PROTO, JS_REG_IC_OFF };
+struct RegIC {
+    JSShape *sh;       /* receiver shape, NULL when empty or off */
+    JSShape *hsh;      /* shape of the prototype that holds the property */
+    uint32_t idx;      /* property index in the holder */
+    uint8_t kind;
+    uint8_t misses;
+};
+
 struct JSRegCode {
+    RegIC *ics;
+    uint32_t nics;
     RXInst *insts;
     uint32_t ninsts;
     uint16_t *args;      /* argument registers of all calls */
@@ -79,10 +94,29 @@ static void js_reg_free_code(JSRuntime *rt, JSRegCode *rc)
 {
     if (!rc)
         return;
+    for (uint32_t i = 0; i < rc->nics; i++) {
+        rt->FreeShapeNull(rc->ics[i].sh);
+        rt->FreeShapeNull(rc->ics[i].hsh);
+    }
+    rt->Free(rc->ics);
     rt->Free(rc->insts);
     rt->Free(rc->args);
     rt->Free(rc->src_pc);
     rt->Free(rc);
+}
+
+/* the collector: the shapes named by the inline caches are children of the bytecode */
+static void js_reg_mark(JSRuntime *rt, JSFunctionBytecode *b, JS_MarkFunc *mark_func)
+{
+    JSRegCode *rc = b->reg_code;
+    if (!rc)
+        return;
+    for (uint32_t i = 0; i < rc->nics; i++) {
+        if (rc->ics[i].sh)
+            mark_func(rt, &rc->ics[i].sh->header);
+        if (rc->ics[i].hsh)
+            mark_func(rt, &rc->ics[i].hsh->header);
+    }
 }
 
 static void js_reg_free(JSRuntime *rt, JSFunctionBytecode *b)
@@ -136,6 +170,7 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
     JSRegCode *rc = NULL;
     uint32_t *wordidx = NULL;
     uint32_t pos, n, ninsts = 0, nargs_total = 0, max_argc = 0;
+    uint32_t nics = 0;
     RegInst in;
     bool ok = false;
 
@@ -150,6 +185,8 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
         if (!n)
             goto done;
         wordidx[pos] = ninsts++;
+        if (in.op == RO(getf_any) || in.op == RO(setf_any))
+            nics++;
         if (reg_op_info(in.op).cls == InstClass::CALL) {
             nargs_total += in.argc;
             if (in.argc > max_argc)
@@ -163,6 +200,11 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
     rc->insts = (RXInst *)rt->Mallocz((size_t)ninsts * sizeof(RXInst));
     rc->src_pc = (uint32_t *)rt->Malloc((size_t)ninsts * sizeof(uint32_t));
     rc->args = (uint16_t *)rt->Malloc(((size_t)nargs_total + 1) * sizeof(uint16_t));
+    rc->ics = (RegIC *)rt->Mallocz(((size_t)nics + 1) * sizeof(RegIC));
+    if (!rc->ics)
+        goto done;
+    rc->nics = nics;
+    nics = 0;
     if (!rc->insts || !rc->src_pc || !rc->args)
         goto done;
     rc->ninsts = ninsts;
@@ -242,9 +284,12 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
                 }
                 break;
             }
-            case RegOp::closure:
             case RegOp::getf_any:
             case RegOp::setf_any:
+                x->x = (int32_t)(uint32_t)payload;
+                x->y = (int32_t)nics++;
+                break;
+            case RegOp::closure:
             case RegOp::deff_any:
             case RegOp::setname_any:
                 x->x = (int32_t)(uint32_t)payload;
@@ -466,6 +511,93 @@ static force_inline JSValue js_reg_get_field(JSContext *ctx, JSValueConst obj,
         }
     }
     return ctx->GetPropertyInternal(obj, atom, obj, 0);
+}
+
+static void js_reg_ic_reset(JSRuntime *rt, RegIC *ic)
+{
+    rt->FreeShapeNull(ic->sh);
+    rt->FreeShapeNull(ic->hsh);
+    ic->sh = ic->hsh = NULL;
+    ic->kind = JS_REG_IC_EMPTY;
+}
+
+/* a site that keeps missing is not worth caching */
+static bool js_reg_ic_retire(JSRuntime *rt, RegIC *ic)
+{
+    js_reg_ic_reset(rt, ic);
+    if (++ic->misses >= 16) {
+        ic->kind = JS_REG_IC_OFF;
+        return false;
+    }
+    return true;
+}
+
+/* nothing to cache here: count it like a miss */
+static void js_reg_ic_giveup(RegIC *ic)
+{
+    if (++ic->misses >= 16)
+        ic->kind = JS_REG_IC_OFF;
+}
+
+/* Record where a property read found its value. Only plain data properties of
+   shared shapes are cached. */
+static void js_reg_ic_fill_get(JSRuntime *rt, RegIC *ic, JSObject *p, JSAtom atom)
+{
+    JSProperty *pr;
+    JSShapeProperty *prs;
+    JSShape *sh = p->shape;
+    if (ic->kind == JS_REG_IC_OFF)
+        return;
+    if (ic->kind != JS_REG_IC_EMPTY && !js_reg_ic_retire(rt, ic))
+        return;
+    if (!sh->is_hashed) {
+        js_reg_ic_giveup(ic);
+        return;
+    }
+    prs = find_own_property(&pr, p, atom);
+    if (prs) {
+        if (prs->flags & JS_PROP_TMASK) {
+            js_reg_ic_giveup(ic);
+            return;
+        }
+        ic->sh = js_dup_shape(sh);
+        ic->idx = (uint32_t)(pr - p->prop);
+        ic->kind = JS_REG_IC_OWN;
+        return;
+    }
+    JSObject *h = sh->proto;
+    if (p->is_exotic || !h || !h->shape->is_hashed) {
+        js_reg_ic_giveup(ic);
+        return;
+    }
+    prs = find_own_property(&pr, h, atom);
+    if (!prs || (prs->flags & JS_PROP_TMASK)) {
+        js_reg_ic_giveup(ic);
+        return;
+    }
+    ic->sh = js_dup_shape(sh);
+    ic->hsh = js_dup_shape(h->shape);
+    ic->idx = (uint32_t)(pr - h->prop);
+    ic->kind = JS_REG_IC_PROTO;
+}
+
+static void js_reg_ic_fill_set(JSRuntime *rt, RegIC *ic, JSObject *p, JSAtom atom)
+{
+    JSProperty *pr;
+    JSShapeProperty *prs;
+    JSShape *sh = p->shape;
+    if (ic->kind == JS_REG_IC_OFF)
+        return;
+    if (ic->kind != JS_REG_IC_EMPTY && !js_reg_ic_retire(rt, ic))
+        return;
+    prs = sh->is_hashed ? find_own_property(&pr, p, atom) : NULL;
+    if (!prs || (prs->flags & (JS_PROP_TMASK | JS_PROP_WRITABLE | JS_PROP_LENGTH)) != JS_PROP_WRITABLE) {
+        js_reg_ic_giveup(ic);
+        return;
+    }
+    ic->sh = js_dup_shape(sh);
+    ic->idx = (uint32_t)(pr - p->prop);
+    ic->kind = JS_REG_IC_OWN;
 }
 
 static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
@@ -726,9 +858,27 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
 
         /* ---- properties ---- */
         case RO(getf_any): {
-            JSValue v;
+            JSValue v, o = RB;
+            if (likely(o.tag() == JS_TAG_OBJECT)) {
+                JSObject *po = JS_VALUE_GET_OBJ(o);
+                RegIC *ic = &rc->ics[in->y];
+                if (likely(po->shape == ic->sh)) {
+                    if (ic->kind == JS_REG_IC_OWN) {
+                        set_value(ctx, &RA, ctx->DupValue(po->prop[ic->idx].u.value));
+                        break;
+                    }
+                    JSObject *h = po->shape->proto;
+                    if (likely(ic->kind == JS_REG_IC_PROTO && h && h->shape == ic->hsh &&
+                               !po->is_exotic)) {
+                        set_value(ctx, &RA, ctx->DupValue(h->prop[ic->idx].u.value));
+                        break;
+                    }
+                }
+                if (ic->kind != JS_REG_IC_OFF)
+                    js_reg_ic_fill_get(rt, ic, po, (JSAtom)in->x);
+            }
             SETPC();
-            v = js_reg_get_field(ctx, RB, (JSAtom)in->x);
+            v = js_reg_get_field(ctx, o, (JSAtom)in->x);
             if (unlikely(JS_IsException(v)))
                 goto exception;
             set_value(ctx, &RA, v);
@@ -738,11 +888,19 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
             JSValue obj = RA;
             if (likely(obj.tag() == JS_TAG_OBJECT)) {
                 JSProperty *pr;
+                RegIC *ic = &rc->ics[in->y];
+                JSObject *po = JS_VALUE_GET_OBJ(obj);
+                if (likely(po->shape == ic->sh)) {
+                    set_value(ctx, &po->prop[ic->idx].u.value, ctx->DupValue(RB));
+                    break;
+                }
                 JSShapeProperty *prs = find_own_property(&pr, JS_VALUE_GET_OBJ(obj),
                                                          (JSAtom)in->x);
                 if (prs && (prs->flags & (JS_PROP_TMASK | JS_PROP_WRITABLE |
                                           JS_PROP_LENGTH)) == JS_PROP_WRITABLE) {
                     set_value(ctx, &pr->u.value, ctx->DupValue(RB));
+                    if (ic->kind != JS_REG_IC_OFF)
+                        js_reg_ic_fill_set(rt, ic, po, (JSAtom)in->x);
                     break;
                 }
             }

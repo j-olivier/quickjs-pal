@@ -119,6 +119,7 @@ static void mark_children(JSRuntime *rt, JSGCObjectHeader *gp,
         {
             JSFunctionBytecode *b = (JSFunctionBytecode *)gp;
             int i;
+            js_reg_mark(rt, b, mark_func);
             for(i = 0; i < b->cpool_count; i++) {
                 rt->MarkValue(b->cpool[i], mark_func);
             }
