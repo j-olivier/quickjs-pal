@@ -104,6 +104,37 @@ rejects("enum E { A }", /unsupported keyword: enum/);
 accepts(W("function id<T>(x: T): T { return x; }\nfunction p<A, B extends Array<A> = A[]>(a: A, b: B): A { return a; }\nlet x = 1, y = 2, z = 3;\nreturn id<i32>(4) + id<Array<Array<i32>>>([[1]])[0][0] + p<i32, i32[]>(7, [1]) + ((x < y) > (z) ? 100 : 0) + (x < y ? 10 : 0);"), 22);
 accepts(W("declare const V: string;\ndeclare function ext(a: i32): i32;\ndeclare class Foo { x: i32; m(): void }\ndeclare type Q = i32\nreturn typeof ext;"), "undefined");
 rejects("function f<T>(x) { return x; }", /expecting|unexpected/);
+/* the rest of the TypeScript type grammar is parsed and erased */
+accepts(W([
+  "type K = keyof { a: 1 };",
+  "type RO = readonly string[];",
+  "type RO2 = ReadonlyArray<readonly [number, string]>;",
+  "type Idx = { a: number[] }['a'][number];",
+  "type Cond<T> = T extends string ? 'S' : T extends number ? 'N' : never;",
+  "type Inf<T> = T extends (infer U)[] ? U : never;",
+  "type Fn = <T>(x: T, ...rest: any[]) => T;",
+  "type Ctor = new (a: number) => object;",
+  "type ACtor = abstract new () => object;",
+  "type Neg = -1 | 0 | 1n;",
+  "type Tpl = `a${string}b${number}`;",
+  "type Mapped = { [K in 'a' | 'b' as `get${K}`]: K };",
+  "type Ty = typeof Math.PI;",
+  "type Imp = import('x').T<string>;",
+  "type Par = (string | number)[];",
+  "type U = unique symbol;",
+  "function isS(x: any): x is string { return typeof x === 'string'; }",
+  "function asrt(x: any): asserts x is string { }",
+  "function asrt2(x: any): asserts x { }",
+  "class Cc { m(): this is Cc { return true; } }",
+  "const x = ({ a: 1 }) satisfies { a: number };",
+  "const y = 5 satisfies number as number;",
+  "return isS('a') + ':' + x.a + y + typeof asrt + typeof asrt2;"
+].join('\n')), "true:15functionfunction");
+accepts(W("type readonly = number; type keyof = string; let a: readonly = 1; let b: keyof = 's'; return a + b;"), "1s");
+accepts(W("type G<in out T, const U> = T | U; function f<in T, out U>(x: T): U { return x as any; } return f(3);"), 3);
+rejects(W("type A = ;"), /type name expected/);
+rejects(W("type A = T extends U ? V;"), /':' expected/);
+rejects(W("type A = `a${string;"), /expected '}'/);
 /* boolean, string and object are checked at run time */
 const CHK = "function s(a: string): string { return a + '!'; }\nfunction b(a: boolean): boolean { return !a; }\nfunction o(a: object): object { return a; }\nfunction bad(): string { return 1 as any; }\n";
 const chk = (call) => W(CHK + "try { " + call + "; return 'no'; } catch (e) { return e.message; }");

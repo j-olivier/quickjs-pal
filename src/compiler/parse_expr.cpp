@@ -3416,9 +3416,10 @@ static __exception int js_parse_expr_binary(JSParseState *s, int level,
         op = s->token.val;
         op_token_ptr = s->token.ptr;
         if (level == 4 && op == TOK_IDENT && !s->got_lf &&
-            s->token.u.ident.atom == JS_ATOM_as && (s->cur_func->js_mode & JS_MODE_TYPES)) {
+            (s->token.u.ident.atom == JS_ATOM_as || s->token.u.ident.atom == JS_ATOM_satisfies) &&
+            (s->cur_func->js_mode & JS_MODE_TYPES)) {
             /* type assertion ("use types" mode) */
-            if (js_parse_as_cast(s))
+            if (js_parse_as_cast(s, s->token.u.ident.atom == JS_ATOM_as))
                 return -1;
             continue;
         }
