@@ -21,6 +21,8 @@
  */
 
 #define D_BT 0x20000000u /* the boolean temporary */
+#define D_TI(n) (0x10000000u + (n)) /* typed scratch registers: i32 */
+#define D_TF(n) (0x18000000u + (n)) /* and f64 */
 
 enum { DK_PLAIN, DK_BIND, DK_VGET, DK_VPUT, DK_SCOPE };
 
@@ -89,6 +91,10 @@ struct DCtx {
     int depth;
     uint32_t pos;
     DInst dummy;
+    bool types;               /* "use types" function: expression types are tracked */
+    uint32_t lit_k;           /* constant index of the last integer literal */
+    JSStaticType lv_obj, lv_idx; /* types of the object and the index of the last element read */
+    JSStaticType ety[256];    /* static type of the value in each temporary */
 };
 
 static void d_here(DCtx *c)
@@ -123,6 +129,17 @@ static uint32_t d_temp(DCtx *c, int d)
     if (d + 2 > c->D->maxtemp)
         c->D->maxtemp = d + 2;
     return (uint32_t)d;
+}
+
+static inline JSStaticType d_ty(DCtx *c, int d)
+{
+    return (d >= 0 && d < 256) ? c->ety[d] : JSStaticType::JS_TYPE_NONE;
+}
+
+static inline void d_setty(DCtx *c, int d, JSStaticType t)
+{
+    if (d >= 0 && d < 256)
+        c->ety[d] = c->types ? t : JSStaticType::JS_TYPE_NONE;
 }
 
 static DInst *d_new(DCtx *c, uint16_t op, uint8_t kind)
@@ -243,6 +260,92 @@ static void d_ldk_cpool(DCtx *c, uint32_t dst, int idx)
     d_k(c, RegOp::ldk_any, dst, IR_NO_REG, d_const(c, ConstKind::value, s2r_val(S2R_VAL_CPOOL, (uint32_t)idx)));
 }
 
+/* the run-time check of a value stored into a typed variable or returned
+   from a typed function (same operations as the converter emits) */
+static void d_check(DCtx *c, uint32_t r, JSStaticType t)
+{
+    switch (t) {
+    case JSStaticType::JS_TYPE_I32:
+        d_op(c, RegOp::unbox_i32, D_TI(0), r);
+        d_op(c, RegOp::box_i32, r, D_TI(0));
+        break;
+    case JSStaticType::JS_TYPE_F64:
+        d_op(c, RegOp::unbox_f64, D_TF(0), r);
+        d_op(c, RegOp::box_f64, r, D_TF(0));
+        break;
+    case JSStaticType::JS_TYPE_F64ARR: d_op(c, RegOp::chk_f64arr, r); break;
+    case JSStaticType::JS_TYPE_I32ARR: d_op(c, RegOp::chk_i32arr, r); break;
+    case JSStaticType::JS_TYPE_BOOL: d_op(c, RegOp::chk_bool, r); break;
+    case JSStaticType::JS_TYPE_STRING: d_op(c, RegOp::chk_str, r); break;
+    default: d_op(c, RegOp::chk_obj, r); break;
+    }
+}
+
+/* result type of a binary operator on typed operands (the rules of the
+   stack path analysis in types.cpp) */
+static JSStaticType d_binres(RegOp op, JSStaticType a, JSStaticType b)
+{
+    switch (op) {
+    case RegOp::add_any: case RegOp::sub_any: case RegOp::mul_any:
+        if (a == JSStaticType::JS_TYPE_I32 && b == JSStaticType::JS_TYPE_I32) return JSStaticType::JS_TYPE_I32;
+        /* fall through */
+    case RegOp::mod_any:
+        if (tp_is_int(a) && tp_is_int(b)) return JSStaticType::JS_TYPE_INT;
+        return (tp_is_num(a) && tp_is_num(b)) ? JSStaticType::JS_TYPE_F64 : JSStaticType::JS_TYPE_NONE;
+    case RegOp::div_any: case RegOp::pow_any: case RegOp::shr_any:
+        return (tp_is_num(a) && tp_is_num(b)) ? JSStaticType::JS_TYPE_F64 : JSStaticType::JS_TYPE_NONE;
+    case RegOp::band_any: case RegOp::bor_any: case RegOp::bxor_any:
+    case RegOp::shl_any: case RegOp::sar_any:
+        return (tp_is_num(a) && tp_is_num(b)) ? JSStaticType::JS_TYPE_I32 : JSStaticType::JS_TYPE_NONE;
+    default:
+        return JSStaticType::JS_TYPE_NONE;
+    }
+}
+
+/* l = l op r. i32 + i32, i32 - i32 and i32 * i32 wrap around */
+static JSStaticType d_binval(DCtx *c, RegOp op, uint32_t l, uint32_t r, JSStaticType tl, JSStaticType tr)
+{
+    JSStaticType res = c->types ? d_binres(op, tl, tr) : JSStaticType::JS_TYPE_NONE;
+    if (res == JSStaticType::JS_TYPE_I32 && (op == RegOp::add_any || op == RegOp::sub_any || op == RegOp::mul_any)) {
+        d_op(c, RegOp::unbox_i32, D_TI(0), l);
+        d_op(c, RegOp::unbox_i32, D_TI(1), r);
+        d_op(c, op == RegOp::add_any ? RegOp::add_i32 : op == RegOp::sub_any ? RegOp::sub_i32 : RegOp::mul_i32,
+             D_TI(2), D_TI(0), D_TI(1));
+        d_op(c, RegOp::box_i32, l, D_TI(2));
+    } else {
+        d_op(c, op, l, l, r);
+    }
+    return res;
+}
+
+/* declared type of a name as the resolver will find it, from the variables
+   known at the end of the function body */
+static JSStaticType d_var_type(DCtx *c, JSAtom atom, int scope, const JSVarDef **pvd)
+{
+    JSFunctionDef *fd = c->fd;
+    int idx;
+    *pvd = NULL;
+    if (!c->types || scope < 0 || scope >= fd->scope_count)
+        return JSStaticType::JS_TYPE_NONE;
+    for (idx = fd->scopes[scope].first; idx >= 0;) {
+        const JSVarDef *vd = &fd->vars[idx];
+        if (vd->var_name == atom) {
+            *pvd = vd;
+            return vd->var_type;
+        }
+        idx = vd->scope_next;
+    }
+    if (idx != ARG_SCOPE_END) {
+        int v = find_var(c->ctx, fd, atom);
+        if (v >= 0) {
+            const JSVarDef *vd = (v & ARGUMENT_VAR_OFFSET) ? &fd->args[v - ARGUMENT_VAR_OFFSET] : &fd->vars[v];
+            *pvd = vd;
+            return vd->var_type;
+        }
+    }
+    return JSStaticType::JS_TYPE_NONE;
+}
+
 static void d_vget(DCtx *c, uint32_t dst, JSAtom atom, int mode)
 {
     DInst *in = d_new(c, 0, DK_VGET);
@@ -322,12 +425,16 @@ static bool d_primary(DCtx *c, int d)
     c->lv.kind = 0;
     c->last_kind = 0;
     d_here(c);
+    d_setty(c, d, JSStaticType::JS_TYPE_NONE);
     switch (s->token.val) {
     case TOK_NUMBER: {
         JSValue v = s->token.u.num.val;
         if (v.tag() == JS_TAG_INT) {
             d_ldk_int(c, t, v.as_int());
+            c->lit_k = c->D->insts[c->D->ninsts - 1].k;
+            d_setty(c, d, JSStaticType::JS_TYPE_I32);
         } else if (JS_TAG_IS_FLOAT64(v.tag())) {
+            d_setty(c, d, JSStaticType::JS_TYPE_F64);
             int idx = cpool_add(s, v);
             if (idx < 0) {
                 c->hard = true;
@@ -366,7 +473,13 @@ static bool d_primary(DCtx *c, int d)
             return false;
         if (s->token.val == TOK_ARROW)
             return d_bail(c, "arrow function");
-        d_vget(c, t, atom, 0);
+        {
+            const JSVarDef *vd;
+            JSStaticType vt = d_var_type(c, atom, c->cur_scope, &vd);
+            d_vget(c, t, atom, 0);
+            c->D->insts[c->D->ninsts - 1].argc = (uint32_t)vt; /* the type the resolver must confirm */
+            d_setty(c, d, vt);
+        }
         d_set_lv(c, 1, d);
         return true;
     }
@@ -428,6 +541,7 @@ static bool d_postfix(DCtx *c, int d)
             if (!d_next(c))
                 return false;
             d_k(c, RegOp::getf_any, t, t, d_const(c, ConstKind::atom, atom));
+            d_setty(c, d, JSStaticType::JS_TYPE_NONE);
             d_set_lv(c, 2, d);
             c->last_kind = 1;
         } else if (tok == '[') {
@@ -435,7 +549,25 @@ static bool d_postfix(DCtx *c, int d)
                 return false;
             D_TRY(d_expr(c, d + 1));
             D_TRY(d_expect(c, ']'));
-            d_op(c, RegOp::getidx_any, t, t, d_temp(c, d + 1));
+            {
+                JSStaticType ta = d_ty(c, d), ti = d_ty(c, d + 1);
+                c->lv_obj = ta;
+                c->lv_idx = ti;
+                if (ti == JSStaticType::JS_TYPE_I32 && ta == JSStaticType::JS_TYPE_F64ARR) {
+                    d_op(c, RegOp::unbox_i32, D_TI(0), d_temp(c, d + 1));
+                    d_op(c, RegOp::getel_f64, D_TF(0), t, D_TI(0));
+                    d_op(c, RegOp::box_f64, t, D_TF(0));
+                    d_setty(c, d, JSStaticType::JS_TYPE_F64);
+                } else if (ti == JSStaticType::JS_TYPE_I32 && ta == JSStaticType::JS_TYPE_I32ARR) {
+                    d_op(c, RegOp::unbox_i32, D_TI(0), d_temp(c, d + 1));
+                    d_op(c, RegOp::getel_i32, D_TI(1), t, D_TI(0));
+                    d_op(c, RegOp::box_i32, t, D_TI(1));
+                    d_setty(c, d, JSStaticType::JS_TYPE_I32);
+                } else {
+                    d_op(c, RegOp::getidx_any, t, t, d_temp(c, d + 1));
+                    d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+                }
+            }
             d_set_lv(c, 3, d);
             c->last_kind = 2;
         } else if (tok == '(') {
@@ -444,6 +576,9 @@ static bool d_postfix(DCtx *c, int d)
             DInst *last = c->D->ninsts > 0 ? &c->D->insts[c->D->ninsts - 1] : NULL;
             if (!d_next(c))
                 return false;
+            if (last && last->kind == DK_VGET && last->a == t)
+                last->thisreg = 1; /* a call target: phase 2 rejects typed function declarations */
+            d_setty(c, d, JSStaticType::JS_TYPE_NONE);
             if (c->last_kind != 0 && last && c->D->ninsts == c->last_end && last->kind == DK_PLAIN &&
                 last->a == t) {
                 /* the callee is a property: keep the object as the this value */
@@ -465,6 +600,8 @@ static bool d_postfix(DCtx *c, int d)
             RegOp op = tok == TOK_INC ? RegOp::inc_any : RegOp::dec_any;
             if (!d_lv_valid(c, d))
                 return d_bail(c, "bad postfix operand");
+            if (!tp_is_num(d_ty(c, d)))
+                d_setty(c, d, JSStaticType::JS_TYPE_NONE);
             if (c->lv.kind == 1) {
                 /* VGET t; t = ToNumeric(t); u = t + 1; store u */
                 JSDirect *D = c->D;
@@ -513,7 +650,28 @@ static bool d_unary(DCtx *c, int d)
     case '-': case '+': case '~': {
         if (!d_next(c)) { ok = false; break; }
         if (!d_unary(c, d)) { ok = false; break; }
-        d_op(c, tok == '-' ? RegOp::neg_any : tok == '+' ? RegOp::plus_any : RegOp::bnot_any, t, t);
+        {
+            JSDirect *D = c->D;
+            DInst *last = D->ninsts > 0 ? &D->insts[D->ninsts - 1] : NULL;
+            JSStaticType ot = d_ty(c, d);
+            if (tok == '-' && last && last->kind == DK_PLAIN && last->op == (uint16_t)RegOp::ldk_any &&
+                last->a == t && last->k == c->lit_k && ot == JSStaticType::JS_TYPE_I32 &&
+                D->consts[last->k].kind == ConstKind::value) {
+                /* -literal is a literal (like the constant folding of the stack path) */
+                int32_t v = (int32_t)(uint32_t)D->consts[last->k].payload;
+                if (v != 0 && v != INT32_MIN) {
+                    D->ninsts--;
+                    d_ldk_int(c, t, -v);
+                    c->lit_k = D->insts[D->ninsts - 1].k;
+                    c->lv.kind = 0; c->last_kind = 0;
+                    break;
+                }
+            }
+            d_op(c, tok == '-' ? RegOp::neg_any : tok == '+' ? RegOp::plus_any : RegOp::bnot_any, t, t);
+            d_setty(c, d, tok == '+' ? (ot == JSStaticType::JS_TYPE_I32 ? JSStaticType::JS_TYPE_I32 : JSStaticType::JS_TYPE_F64) :
+                    tok == '~' ? (tp_is_num(ot) ? JSStaticType::JS_TYPE_I32 : JSStaticType::JS_TYPE_NONE) :
+                    tp_is_int(ot) ? JSStaticType::JS_TYPE_INT : tp_is_num(ot) ? JSStaticType::JS_TYPE_F64 : JSStaticType::JS_TYPE_NONE);
+        }
         c->lv.kind = 0; c->last_kind = 0;
         break;
     }
@@ -521,11 +679,13 @@ static bool d_unary(DCtx *c, int d)
         if (!d_next(c) || !d_unary(c, d)) { ok = false; break; }
         d_op(c, RegOp::lnot_any, D_BT, t);
         d_op(c, RegOp::box_boolean, t, D_BT);
+        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
         c->lv.kind = 0; c->last_kind = 0;
         break;
     case TOK_VOID:
         if (!d_next(c) || !d_unary(c, d)) { ok = false; break; }
         d_op(c, RegOp::ld_undef, t);
+        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
         c->lv.kind = 0; c->last_kind = 0;
         break;
     case TOK_TYPEOF: {
@@ -536,6 +696,7 @@ static bool d_unary(DCtx *c, int d)
             D->insts[D->ninsts - 1].c = 1; /* typeof of an unresolvable name does not throw */
         }
         d_op(c, RegOp::typeof_any, t, t);
+        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
         c->lv.kind = 0; c->last_kind = 0;
         break;
     }
@@ -543,6 +704,13 @@ static bool d_unary(DCtx *c, int d)
         RegOp op = tok == TOK_INC ? RegOp::inc_any : RegOp::dec_any;
         if (!d_next(c) || !d_unary(c, d)) { ok = false; break; }
         if (!d_lv_valid(c, d)) { ok = d_bail(c, "bad prefix operand"); break; }
+        {
+            JSStaticType ot = d_ty(c, d);
+            d_setty(c, d, tp_is_int(ot) ? JSStaticType::JS_TYPE_INT : tp_is_num(ot) ? JSStaticType::JS_TYPE_F64 : JSStaticType::JS_TYPE_NONE);
+            if (c->lv.kind == 1 && c->D->ninsts > 0 && c->D->insts[c->D->ninsts - 1].kind == DK_VGET &&
+                (JSStaticType)c->D->insts[c->D->ninsts - 1].argc == JSStaticType::JS_TYPE_I32)
+                d_setty(c, d, JSStaticType::JS_TYPE_I32); /* the checked value of an i32 variable */
+        }
         if (c->lv.kind == 1) {
             JSDirect *D = c->D;
             JSAtom atom = (JSAtom)D->insts[D->ninsts - 1].imm;
@@ -639,15 +807,20 @@ static bool d_binary(DCtx *c, int d, int minprec)
             } else {
                 d_cond_jump(c, d, b.kind == 3, lend, false);
             }
-            if (!d_binary(c, d, b.prec + 1)) { ok = false; break; }
+            {
+                JSStaticType tl = d_ty(c, d);
+                if (!d_binary(c, d, b.prec + 1)) { ok = false; break; }
+                d_setty(c, d, type_join(tl, d_ty(c, d)));
+            }
             d_bind(c, lend);
         } else {
             if (!d_binary(c, d + 1, b.prec == 12 ? b.prec : b.prec + 1)) { ok = false; break; }
             if (b.kind == 1) {
                 d_op(c, b.op, D_BT, t, d_temp(c, d + 1));
                 d_op(c, RegOp::box_boolean, t, D_BT);
+                d_setty(c, d, JSStaticType::JS_TYPE_NONE);
             } else {
-                d_op(c, b.op, t, t, d_temp(c, d + 1));
+                d_setty(c, d, d_binval(c, b.op, t, d_temp(c, d + 1), d_ty(c, d), d_ty(c, d + 1)));
             }
         }
         c->lv.kind = 0; c->last_kind = 0;
@@ -666,10 +839,14 @@ static bool d_cond(DCtx *c, int d)
             return false;
         d_cond_jump(c, d, false, lelse);
         D_TRY(d_assign(c, d));
-        D_TRY(d_expect(c, ':'));
-        d_jump(c, RegOp::jmp, IR_NO_REG, lend);
-        d_bind(c, lelse);
-        D_TRY(d_assign(c, d));
+        {
+            JSStaticType tthen = d_ty(c, d);
+            D_TRY(d_expect(c, ':'));
+            d_jump(c, RegOp::jmp, IR_NO_REG, lend);
+            d_bind(c, lelse);
+            D_TRY(d_assign(c, d));
+            d_setty(c, d, type_join(tthen, d_ty(c, d)));
+        }
         d_bind(c, lend);
         c->lv.kind = 0; c->last_kind = 0;
     }
@@ -721,14 +898,17 @@ static bool d_assign(DCtx *c, int d)
             DInst *g = &D->insts[D->ninsts - 1];
             JSAtom atom = (JSAtom)g->imm;
             int scope = (int)g->b;
+            JSStaticType tt = (JSStaticType)g->argc;
             if (tok == '=') {
                 D->ninsts--; /* no read of the old value */
                 ok = d_assign(c, d);
             } else {
                 ok = d_assign(c, d + 1);
                 if (ok)
-                    d_op(c, cop, t, t, d_temp(c, d + 1));
+                    d_setty(c, d, d_binval(c, cop, t, d_temp(c, d + 1), d_ty(c, d), d_ty(c, d + 1)));
             }
+            if (ok && tt == JSStaticType::JS_TYPE_I32)
+                d_setty(c, d, JSStaticType::JS_TYPE_I32); /* the checked value of an i32 variable */
             if (ok) {
                 DInst *p = d_new(c, 0, DK_VPUT);
                 p->a = t; p->imm = (int32_t)atom; p->b = (uint32_t)scope; p->c = 0;
@@ -742,22 +922,39 @@ static bool d_assign(DCtx *c, int d)
                 if (ok) {
                     d_k(c, RegOp::setf_any, t, d_temp(c, d + 1), k);
                     d_op(c, RegOp::mov_any, t, d_temp(c, d + 1));
+                    d_setty(c, d, d_ty(c, d + 1));
                 }
             } else {
                 g->a = d_temp(c, d + 1);
+                d_setty(c, d + 1, JSStaticType::JS_TYPE_NONE);
                 ok = d_assign(c, d + 2);
                 if (ok) {
-                    d_op(c, cop, d_temp(c, d + 1), d_temp(c, d + 1), d_temp(c, d + 2));
+                    d_setty(c, d + 1, d_binval(c, cop, d_temp(c, d + 1), d_temp(c, d + 2),
+                                               d_ty(c, d + 1), d_ty(c, d + 2)));
                     d_k(c, RegOp::setf_any, t, d_temp(c, d + 1), k);
                     d_op(c, RegOp::mov_any, t, d_temp(c, d + 1));
+                    d_setty(c, d, d_ty(c, d + 1));
                 }
             }
         } else if (c->lv.kind == 3 && tok == '=') {
+            JSStaticType lo = c->lv_obj, li = c->lv_idx;
             D->ninsts--;
             ok = d_assign(c, d + 2);
             if (ok) {
-                d_op(c, RegOp::setidx_any, t, d_temp(c, d + 1), d_temp(c, d + 2));
+                JSStaticType tv = d_ty(c, d + 2);
+                if (c->types && li == JSStaticType::JS_TYPE_I32 && lo == JSStaticType::JS_TYPE_F64ARR && tp_is_num(tv)) {
+                    d_op(c, RegOp::unbox_i32, D_TI(0), d_temp(c, d + 1));
+                    d_op(c, RegOp::unbox_f64, D_TF(0), d_temp(c, d + 2));
+                    d_op(c, RegOp::setel_f64, t, D_TI(0), D_TF(0));
+                } else if (c->types && li == JSStaticType::JS_TYPE_I32 && lo == JSStaticType::JS_TYPE_I32ARR && tv == JSStaticType::JS_TYPE_I32) {
+                    d_op(c, RegOp::unbox_i32, D_TI(0), d_temp(c, d + 1));
+                    d_op(c, RegOp::unbox_i32, D_TI(1), d_temp(c, d + 2));
+                    d_op(c, RegOp::setel_i32, t, D_TI(0), D_TI(1));
+                } else {
+                    d_op(c, RegOp::setidx_any, t, d_temp(c, d + 1), d_temp(c, d + 2));
+                }
                 d_op(c, RegOp::mov_any, t, d_temp(c, d + 2));
+                d_setty(c, d, d_ty(c, d + 2));
             }
         } else {
             ok = d_bail(c, "compound assignment to an index");
@@ -810,6 +1007,15 @@ static bool d_var(DCtx *c, int tok)
             return d_bail(c, "arguments or eval");
         d_atom(c, atom);
         D_TRY(d_next(c));
+        if (s->token.val == ':') {
+            /* the annotation was parsed by the stack path, which gave the variable its type */
+            if (!c->types)
+                return d_bail(c, "type annotation");
+            if (js_skip_colon_type(s)) {
+                c->hard = true;
+                return d_bail(c, "bad type");
+            }
+        }
         if (s->token.val == '=') {
             uint32_t t = d_temp(c, 0);
             D_TRY(d_next(c));
@@ -832,6 +1038,18 @@ static bool d_var(DCtx *c, int tok)
         break;
     }
     return true;
+}
+
+/* return without a value: a typed function reports it at run time */
+static void d_ret_void(DCtx *c)
+{
+    if (c->fd->ret_type != JSStaticType::JS_TYPE_NONE) {
+        d_op(c, RegOp::ld_undef, d_temp(c, 0));
+        d_check(c, d_temp(c, 0), c->fd->ret_type);
+        d_op(c, RegOp::ret_any, d_temp(c, 0));
+    } else {
+        d_op(c, RegOp::retvoid, IR_NO_REG);
+    }
 }
 
 static bool d_block_rest(DCtx *c)
@@ -875,12 +1093,14 @@ static bool d_stmt(DCtx *c)
     case TOK_RETURN:
         if (!d_next(c)) { ok = false; break; }
         if (s->token.val == ';' || s->token.val == '}' || s->got_lf) {
-            d_op(c, RegOp::retvoid, IR_NO_REG);
+            d_ret_void(c);
             if (s->token.val == ';')
                 ok = d_next(c);
         } else {
             ok = d_expr(c, 0);
             if (ok) {
+                if (c->fd->ret_type != JSStaticType::JS_TYPE_NONE)
+                    d_check(c, d_temp(c, 0), c->fd->ret_type);
                 d_op(c, RegOp::ret_any, d_temp(c, 0));
                 ok = d_semi(c);
             }
@@ -1048,7 +1268,7 @@ static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
         return false;
     if (!fd->has_simple_parameter_list || fd->has_parameter_expressions)
         return false;
-    if (fd->has_typed_args || fd->has_param_props || fd->ret_type != JSStaticType::JS_TYPE_NONE)
+    if (fd->has_param_props || (uint8_t)fd->ret_type > (uint8_t)JSStaticType::JS_TYPE_OBJECT)
         return false;
     if (fd->var_object_idx >= 0 || fd->arg_var_object_idx >= 0)
         return false;
@@ -1074,21 +1294,12 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
         js_reg_note_direct(NULL, "nested function");
         return 0;
     }
-    for (int i = 0; i < fd->arg_count; i++)
-        if (fd->args[i].var_type != JSStaticType::JS_TYPE_NONE) {
-            js_reg_note_direct(NULL, "typed argument");
-            return 0;
-        }
-    for (int i = 0; i < fd->var_count; i++)
-        if (fd->vars[i].var_type != JSStaticType::JS_TYPE_NONE) {
-            js_reg_note_direct(NULL, "typed variable");
-            return 0;
-        }
     D = (JSDirect *)ctx->Mallocz(sizeof(*D));
     if (!D)
         return -1;
     memset(&c, 0, sizeof(c));
     c.s = s; c.ctx = ctx; c.fd = fd; c.D = D;
+    c.types = (fd->js_mode & JS_MODE_TYPES) != 0;
     c.cur_scope = fd->body_scope;
     c.next_scope = scope_count0;
     c.bound_at = -1;
@@ -1109,7 +1320,7 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
         d_stmt(&c);
     }
     if (!c.why && !c.hard)
-        d_op(&c, RegOp::retvoid, IR_NO_REG);
+        d_ret_void(&c);
     if (js_parse_seek_token(s, &endpos))
         c.hard = true;
     s->last_ptr = last_ptr;
@@ -1128,12 +1339,16 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
 
 /* ---- phase 2 ---- */
 
-static uint32_t d_map(uint32_t v, uint32_t ntemp0, uint32_t bt)
+static uint32_t d_map(uint32_t v, uint32_t ntemp0, uint32_t bt, uint32_t ti0, uint32_t tf0)
 {
     if (v == IR_NO_REG)
         return v;
     if (v == D_BT)
         return bt;
+    if (v >= D_TI(0) && v < D_TI(0) + 8)
+        return ti0 + (v - D_TI(0));
+    if (v >= D_TF(0) && v < D_TF(0) + 8)
+        return tf0 + (v - D_TF(0));
     return ntemp0 + v;
 }
 
@@ -1141,10 +1356,21 @@ static uint32_t d_map(uint32_t v, uint32_t ntemp0, uint32_t bt)
    form the direct code cannot express. */
 enum { DR_NONE, DR_LOC, DR_LOC_CHECK, DR_ARG, DR_CV, DR_GLOBAL };
 
-static int d_decode(const uint8_t *buf, int len, int *idx, int *op)
+static int d_decode(const uint8_t *buf, int len, int *idx, int *op, int *chk)
 {
-    if (len != 3)
+    int off = 0;
+    *chk = 0;
+    /* a store into a typed variable starts with a check of the value */
+    if (len == 4 && buf[0] == OP_check_i32) {
+        *chk = (int)JSStaticType::JS_TYPE_I32; off = 1;
+    } else if (len == 4 && buf[0] == OP_check_f64) {
+        *chk = (int)JSStaticType::JS_TYPE_F64; off = 1;
+    } else if (len == 5 && buf[0] == OP_check_type) {
+        *chk = buf[1]; off = 2;
+    }
+    if (len - off != 3)
         return DR_NONE;
+    buf += off;
     *op = buf[0];
     *idx = buf[1] | (buf[2] << 8);
     switch (buf[0]) {
@@ -1157,6 +1383,25 @@ static int d_decode(const uint8_t *buf, int len, int *idx, int *op)
     }
 }
 
+static void d_emit_check(IRFunc *f, uint32_t r, JSStaticType t, uint32_t ti0, uint32_t tf0)
+{
+    switch (t) {
+    case JSStaticType::JS_TYPE_I32:
+        f->emit(RegOp::unbox_i32, ti0, r);
+        f->emit(RegOp::box_i32, r, ti0);
+        break;
+    case JSStaticType::JS_TYPE_F64:
+        f->emit(RegOp::unbox_f64, tf0, r);
+        f->emit(RegOp::box_f64, r, tf0);
+        break;
+    case JSStaticType::JS_TYPE_F64ARR: f->emit(RegOp::chk_f64arr, r); break;
+    case JSStaticType::JS_TYPE_I32ARR: f->emit(RegOp::chk_i32arr, r); break;
+    case JSStaticType::JS_TYPE_BOOL: f->emit(RegOp::chk_bool, r); break;
+    case JSStaticType::JS_TYPE_STRING: f->emit(RegOp::chk_str, r); break;
+    default: f->emit(RegOp::chk_obj, r); break;
+    }
+}
+
 /* Builds the IR of the function. Returns -1 on a hard error, else 0; the IR
    is left in fd->direct->ir or the direct form is dropped. */
 static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
@@ -1166,7 +1411,7 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
     RegAllocator al = { rt, js_reg_alloc_cb };
     IRFunc *f = NULL;
     uint32_t *labels = NULL;
-    uint32_t nfixed, ntemp0, bt;
+    uint32_t nfixed, ntemp0, bt, ti0 = 0, tf0 = 0;
     const char *why = NULL;
     int ret = 0;
 
@@ -1176,11 +1421,6 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
         why = "variables changed";
         goto drop;
     }
-    for (int i = 0; i < fd->arg_count; i++)
-        if (fd->args[i].var_type != JSStaticType::JS_TYPE_NONE) { why = "typed argument"; goto drop; }
-    for (int i = 0; i < fd->var_count; i++)
-        if (fd->vars[i].var_type != JSStaticType::JS_TYPE_NONE) { why = "typed variable"; goto drop; }
-
     f = (IRFunc *)ctx->Mallocz(sizeof(*f));
     if (!f)
         return -1;
@@ -1193,6 +1433,12 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
     for (int i = 0; i < D->maxtemp; i++)
         f->new_reg(RegType::any);
     bt = f->new_reg(RegType::boolean);
+    if (fd->js_mode & JS_MODE_TYPES) {
+        ti0 = f->new_reg(RegType::i32);
+        f->new_reg(RegType::i32);
+        f->new_reg(RegType::i32);
+        tf0 = f->new_reg(RegType::f64);
+    }
     for (int i = 0; i < D->nconsts; i++)
         f->add_const(D->consts[i].kind, D->consts[i].payload);
     labels = (uint32_t *)ctx->Malloc(((size_t)D->nlabels + 1) * sizeof(uint32_t));
@@ -1205,6 +1451,14 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
 
 #define LBL(id) ((id) == IR_NO_LABEL ? IR_NO_LABEL : \
                  (labels[id] != IR_NO_LABEL ? labels[id] : (labels[id] = f->new_label())))
+
+    /* the entry check of the typed arguments */
+    f->cur_src_pc = 0;
+    for (int i = 0; i < fd->arg_count && f->ok(); i++) {
+        JSStaticType at = fd->args[i].var_type;
+        if (at != JSStaticType::JS_TYPE_NONE)
+            d_emit_check(f, (uint32_t)i, at, ti0, tf0);
+    }
 
     for (int n = 0; n < D->ninsts && f->ok(); n++) {
         DInst *in = &D->insts[n];
@@ -1234,10 +1488,10 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
         case DK_VGET: case DK_VPUT: {
             DynBuf bc;
             LabelSlot ls;
-            int idx = 0, op = 0, kind, scope_op;
+            int idx = 0, op = 0, kind, scope_op, chk = 0;
             bool is_put = in->kind == DK_VPUT;
             JSAtom atom = (JSAtom)in->imm;
-            uint32_t reg = d_map(in->a, ntemp0, bt);
+            uint32_t reg = d_map(in->a, ntemp0, bt, ti0, tf0);
             int nvars_before = fd->var_count;
             int r;
 
@@ -1248,7 +1502,7 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
             memset(&ls, 0, sizeof(ls));
             js_dbuf_init(ctx, &bc);
             r = resolve_scope_var(ctx, fd, atom, (int)in->b, scope_op, &bc, Span<uint8_t>(), &ls, 0);
-            kind = r < 0 ? DR_NONE : d_decode(bc.buf, (int)bc.size, &idx, &op);
+            kind = r < 0 ? DR_NONE : d_decode(bc.buf, (int)bc.size, &idx, &op, &chk);
             free_bytecode_atoms(rt, ByteSpan(bc.buf, bc.size), TRUE);
             dbuf_free(&bc);
             if (r < 0) {
@@ -1259,6 +1513,43 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
                 why = "unsupported variable form";
                 goto drop;
             }
+            if (chk && (!is_put || (kind != DR_LOC && kind != DR_LOC_CHECK && kind != DR_ARG))) {
+                why = "check of a store";
+                goto drop;
+            }
+            if (!is_put && (kind == DR_LOC || kind == DR_LOC_CHECK || kind == DR_ARG)) {
+                /* the resolver must find the variable the types were computed for */
+                JSStaticType vt = kind == DR_ARG ? (idx < fd->arg_count ? fd->args[idx].var_type : JSStaticType::JS_TYPE_NONE)
+                                                 : (idx < fd->var_count ? fd->vars[idx].var_type : JSStaticType::JS_TYPE_NONE);
+                if ((uint32_t)vt != in->argc) {
+                    why = "variable type";
+                    goto drop;
+                }
+            } else if (!is_put && (uint32_t)in->argc != (uint32_t)JSStaticType::JS_TYPE_NONE) {
+                why = "variable type";
+                goto drop;
+            }
+            if (in->kind == DK_VGET && in->thisreg == 1 && (fd->js_mode & JS_MODE_TYPES)) {
+                /* a call target: the result type of a typed function declaration is
+                   not tracked, so such a call is left to the stack path */
+                bool typed = false;
+                if (kind == DR_LOC || kind == DR_LOC_CHECK)
+                    typed = idx < fd->var_count && fd->vars[idx].sig != 0;
+                else if (kind == DR_CV || kind == DR_GLOBAL) {
+                    for (JSFunctionDef *pf = fd; pf && !typed; pf = pf->parent) {
+                        if (pf->gsig_count > 0)
+                            typed = true;
+                        for (int vi = 0; vi < pf->var_count && !typed; vi++)
+                            typed = pf->vars[vi].sig != 0;
+                    }
+                }
+                if (typed) {
+                    why = "typed callee";
+                    goto drop;
+                }
+            }
+            if (chk)
+                d_emit_check(f, reg, (JSStaticType)chk, ti0, tf0);
             if (kind == DR_LOC || kind == DR_LOC_CHECK) {
                 if (idx >= D->nlocals) { why = "variable index"; goto drop; }
                 uint32_t var = (uint32_t)D->nargs + (uint32_t)idx;
@@ -1289,8 +1580,8 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
         }
         default: {
             RegOp rop = (RegOp)in->op;
-            uint32_t a = d_map(in->a, ntemp0, bt), b = d_map(in->b, ntemp0, bt),
-                     cc = d_map(in->c, ntemp0, bt);
+            uint32_t a = d_map(in->a, ntemp0, bt, ti0, tf0), b = d_map(in->b, ntemp0, bt, ti0, tf0),
+                     cc = d_map(in->c, ntemp0, bt, ti0, tf0);
             switch (reg_op_info(in->op).cls) {
             case InstClass::RI: case InstClass::RRI:
                 f->emit_imm(rop, a, b, in->imm);
@@ -1306,7 +1597,7 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
                 if (in->argc > 64) { why = "too many arguments"; goto drop; }
                 for (uint32_t i = 0; i < in->argc; i++)
                     argv[i] = ntemp0 + D->args[in->args_off + i];
-                f->emit_call(rop, a, d_map(in->callee, ntemp0, bt), d_map(in->thisreg, ntemp0, bt),
+                f->emit_call(rop, a, d_map(in->callee, ntemp0, bt, ti0, tf0), d_map(in->thisreg, ntemp0, bt, ti0, tf0),
                              argv, in->argc);
                 break;
             }
