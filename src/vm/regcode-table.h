@@ -47,6 +47,10 @@ REGOP(iterclose,   R1, RF_THROWS | RF_SIDE, none, RU(any), RNO, RNO)       /* cl
 REGOP(iterclose_throw, R2, RF_TERM | RF_THROWS | RF_SIDE, none, RU(any), RU(any), RNO) /* close the iterator A, then rethrow the exception B */
 REGOP(forin_start, R2, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO)
 REGOP(forin_next,  RRJ, RF_BRANCH | RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO)
+/* spread: the array is in register A and the next index, an int, in A+1 */
+REGOP(arrpush,   R2, RF_THROWS | RF_SIDE, none, RU(any), RU(any), RNO)   /* A[A+1++] = B */
+REGOP(arrappend, R2, RF_THROWS | RF_SIDE, none, RU(any), RU(any), RNO)   /* append the elements of the iterable B */
+REGOP(applyfn,   RRI, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO)   /* A = apply(B, B+1, B+2) with this B+1 (imm 1: new with new.target B+1) */
 REGOP(jtrue_boolean,  RJ, RF_BRANCH, none, RU(boolean), RNO, RNO)
 REGOP(jfalse_boolean, RJ, RF_BRANCH, none, RU(boolean), RNO, RNO)
 REGOP(jtrue_any,      RJ, RF_BRANCH, none, RU(any), RNO, RNO)

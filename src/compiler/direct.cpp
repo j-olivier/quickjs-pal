@@ -376,6 +376,7 @@ static void d_scope_enter(DCtx *c, int scope)
 }
 
 static bool d_expr(DCtx *c, int d);
+static bool d_spread_rest(DCtx *c, int d0, int first, uint32_t n, int close);
 static bool d_assign(DCtx *c, int d);
 
 static void d_push_loop(DCtx *c, uint32_t brk, uint32_t cont)
@@ -502,7 +503,7 @@ static void d_cond_jump(DCtx *c, int d, bool if_true, uint32_t label, bool fuse 
     d_jump(c, if_true ? RegOp::jtrue_any : RegOp::jfalse_any, t, label);
 }
 
-static bool d_args(DCtx *c, int d0, uint32_t *pargc);
+static bool d_args(DCtx *c, int d0, uint32_t *pargc, bool *spread = NULL);
 
 /* a property name taken from a string token */
 static bool d_string_atom(DCtx *c, JSAtom *patom)
@@ -724,8 +725,15 @@ static bool d_primary(DCtx *c, int d)
         uint32_t n = 0;
         D_TRY(d_next(c));
         while (s->token.val != ']') {
-            if (s->token.val == ',' || s->token.val == TOK_ELLIPSIS)
-                return d_bail(c, "array hole or spread");
+            if (s->token.val == TOK_ELLIPSIS) {
+                D_TRY(d_spread_rest(c, d, d + 1, n, ']'));
+                D_TRY(d_next(c));
+                c->lv.kind = 0;
+                c->last_kind = 0;
+                return !c->why && !c->hard;
+            }
+            if (s->token.val == ',')
+                return d_bail(c, "array hole");
             D_TRY(d_assign(c, d + 1 + (int)n));
             n++;
             if (s->token.val == ',') {
@@ -789,14 +797,47 @@ static bool d_primary(DCtx *c, int d)
     }
 }
 
-static bool d_args(DCtx *c, int d0, uint32_t *pargc)
+/* the elements of a list that has spread: the first n are in temporaries from d0. The
+   array is built in d0 with the next index in d0+1; the elements go through d0+2. */
+static bool d_spread_rest(DCtx *c, int d0, int first, uint32_t n, int close)
+{
+    JSParseState *s = c->s;
+    d_call(c, RegOp::arrayfrom, d_temp(c, d0), d_temp(c, d0), IR_NO_REG, d_temp(c, first), n);
+    d_ldk_int(c, d_temp(c, d0 + 1), (int32_t)n);
+    d_temp(c, d0 + 2);
+    while (s->token.val != close) {
+        if (s->token.val == TOK_ELLIPSIS) {
+            D_TRY(d_next(c));
+            D_TRY(d_assign(c, d0 + 2));
+            d_op(c, RegOp::arrappend, d_temp(c, d0), d_temp(c, d0 + 2));
+        } else if (s->token.val == ',') {
+            return d_bail(c, "array hole");
+        } else {
+            D_TRY(d_assign(c, d0 + 2));
+            d_op(c, RegOp::arrpush, d_temp(c, d0), d_temp(c, d0 + 2));
+        }
+        if (s->token.val == ',') {
+            D_TRY(d_next(c));
+        } else if (s->token.val != close) {
+            return d_bail(c, "bad list");
+        }
+    }
+    return true;
+}
+
+static bool d_args(DCtx *c, int d0, uint32_t *pargc, bool *spread)
 {
     /* the current token is after '(' */
     JSParseState *s = c->s;
     uint32_t n = 0;
     while (s->token.val != ')') {
-        if (s->token.val == TOK_ELLIPSIS)
-            return d_bail(c, "spread argument");
+        if (s->token.val == TOK_ELLIPSIS) {
+            if (!spread)
+                return d_bail(c, "spread argument");
+            *spread = true;
+            D_TRY(d_spread_rest(c, d0, d0, n, ')'));
+            break;
+        }
         D_TRY(d_assign(c, d0 + (int)n));
         n++;
         if (s->token.val == ',') {
@@ -875,13 +916,28 @@ static bool d_postfix(DCtx *c, int d)
                     last->c = d_temp(c, d + 1);
                 method = true;
             }
+            bool spread = false;
             if (method) {
-                D_TRY(d_args(c, d + 2, &argc));
-                d_call(c, RegOp::callm, t, d_temp(c, d + 1), t, d_temp(c, d + 2), argc);
+                D_TRY(d_args(c, d + 2, &argc, &spread));
+                if (spread) {
+                    /* func, this, array */
+                    d_op(c, RegOp::mov_any, d_temp(c, d + 3), t);
+                    d_op(c, RegOp::mov_any, t, d_temp(c, d + 1));
+                    d_op(c, RegOp::mov_any, d_temp(c, d + 1), d_temp(c, d + 3));
+                } else {
+                    d_call(c, RegOp::callm, t, d_temp(c, d + 1), t, d_temp(c, d + 2), argc);
+                }
             } else {
-                D_TRY(d_args(c, d + 1, &argc));
-                d_call(c, RegOp::call, t, t, IR_NO_REG, d_temp(c, d + 1), argc);
+                D_TRY(d_args(c, d + 1, &argc, &spread));
+                if (spread) {
+                    d_op(c, RegOp::mov_any, d_temp(c, d + 2), d_temp(c, d + 1));
+                    d_op(c, RegOp::ld_undef, d_temp(c, d + 1));
+                } else {
+                    d_call(c, RegOp::call, t, t, IR_NO_REG, d_temp(c, d + 1), argc);
+                }
             }
+            if (spread)
+                d_imm(c, RegOp::applyfn, t, t, 0);
             c->lv.kind = 0;
             c->last_kind = 0;
         } else if ((tok == TOK_INC || tok == TOK_DEC) && !s->got_lf) {

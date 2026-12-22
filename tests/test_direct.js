@@ -374,4 +374,30 @@ assert(re5(), 4);
 function re6() { return [/a/, /b/g].map(function (r) { return r.source + r.flags; }).join(); }
 assert(re6(), "a,bg");
 
+/* spread in arrays and calls */
+function sp1(a, b) { return [1, ...a, 2, ...b, 3].join(); }
+assert(sp1([5, 6], "xy"), "1,5,6,2,x,y,3");
+function sp2(a) { return [...a].length; }
+assert(sp2(new Set([1, 2, 3])), 3);
+function sp3(a) { return Math.max(...a); }
+assert(sp3([3, 9, 4]), 9);
+function sp4(a) { return Math.max(1, 20, ...a, 7); }
+assert(sp4([3, 9, 40]), 40);
+function sp5(o, a) { return o.sum(...a); }
+assert(sp5({ k: 10, sum(x, y) { return this.k + x + y; } }, [1, 2]), 13);
+function sp6(f, a) { return f(...a, ...a); }
+assert(sp6(function () { return arguments.length; }, [1, 2]), 4);
+function sp7() { try { return [...5]; } catch (e) { return e instanceof TypeError; } }
+assert(sp7(), true);
+function sp8(a) { function* g() { yield* a; } return [...g(), 0].join(); }
+assert(sp8([1, 2]), "1,2,0");
+function sp9(a) { return [...a, ...a].length; }
+assert(sp9([1, 2, 3]), 6);
+function sp10(a) { return [...a.map(x => x * 2)].join("-"); }
+assert(sp10([1, 2]), "2-4");
+function sp11(o, a) { return o.v.sum(...a); }
+assert(sp11({ v: { sum(x) { return x + 1; } } }, [4]), 5);
+function sp12(s) { return String.fromCharCode(...[72, 105].concat(s)); }
+assert(sp12([33]), "Hi!");
+
 print("direct OK");

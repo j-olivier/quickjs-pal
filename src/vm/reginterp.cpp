@@ -99,7 +99,10 @@ static bool js_reg_has_try(const IRFunc &f)
     for (uint32_t i = 0; i < f.ninsts; i++)
         if (f.insts[i].op == (uint16_t)RegOp::settry ||
             f.insts[i].op == (uint16_t)RegOp::forof_start ||
-            f.insts[i].op == (uint16_t)RegOp::forof_next)
+            f.insts[i].op == (uint16_t)RegOp::forof_next ||
+            f.insts[i].op == (uint16_t)RegOp::arrpush ||
+            f.insts[i].op == (uint16_t)RegOp::arrappend ||
+            f.insts[i].op == (uint16_t)RegOp::applyfn)
             return true;
     return false;
 }
@@ -371,6 +374,17 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
                     break;
                 }
                 goto branch_target;
+            case RegOp::arrpush:
+            case RegOp::arrappend:
+                if (in.a + 1u >= f.nregs)
+                    goto done;
+                x->x = 0;
+                break;
+            case RegOp::applyfn:
+                if (in.b + 2u >= f.nregs)
+                    goto done;
+                x->x = in.imm;
+                break;
             case RegOp::tostr_any:
             case RegOp::iterclose:
             case RegOp::iterclose_throw:
@@ -1926,6 +1940,38 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
                     goto exception;
             }
             set_value(ctx, &RA, v);
+            break;
+        }
+        case RO(arrpush): {
+            JSValue iv = regs[in->a + 1];
+            if (unlikely(iv.tag() != JS_TAG_INT)) {
+                SETPC();
+                ctx->ThrowInternalError("invalid index for append");
+                goto exception;
+            }
+            if (ctx->DefinePropertyValueUint32(RA, (uint32_t)iv.as_int(), ctx->DupValue(RB), JS_PROP_C_W_E) < 0) {
+                SETPC();
+                goto exception;
+            }
+            regs[in->a + 1] = ctx->NewInt32(iv.as_int() + 1);
+            break;
+        }
+        case RO(arrappend): {
+            JSValue tmp[3];
+            tmp[0] = RA; tmp[1] = regs[in->a + 1]; tmp[2] = RB;
+            SETPC();
+            if (js_append_enumerate(ctx, tmp + 3))
+                goto exception;
+            regs[in->a + 1] = tmp[1];
+            break;
+        }
+        case RO(applyfn): {
+            JSValue r;
+            SETPC();
+            r = js_function_apply(ctx, regs[in->b], 2, (JSValueConst *)&regs[in->b + 1], in->x);
+            if (unlikely(JS_IsException(r)))
+                goto exception;
+            set_value(ctx, &RA, r);
             break;
         }
         case RO(tostr_any): {
