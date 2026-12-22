@@ -202,7 +202,7 @@ static void emit_return(JSParseState *s, BOOL hasval)
             emit_op(s, OP_undefined);
             hasval = TRUE;
         }
-        emit_op(s, tp_check_op(s->cur_func->ret_type));
+        tp_put_check(&s->cur_func->byte_code, s->cur_func->ret_type);
     }
 
     if (s->cur_func->func_kind != JS_FUNC_NORMAL) {

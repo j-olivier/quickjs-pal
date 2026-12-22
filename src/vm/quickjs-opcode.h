@@ -268,8 +268,7 @@ DEF(    check_f64, 1, 1, 1, none) /* throw a TypeError unless the top is a numbe
 DEF(      add_i32, 1, 2, 1, none) /* wrapping int32 addition */
 DEF(      sub_i32, 1, 2, 1, none)
 DEF(      mul_i32, 1, 2, 1, none)
-DEF(check_f64array, 1, 1, 1, none) /* throw a TypeError unless the top is a Float64Array */
-DEF(check_i32array, 1, 1, 1, none) /* throw a TypeError unless the top is an Int32Array */
+DEF(  check_type, 2, 1, 1, u8) /* throw a TypeError unless the top has the JSStaticType in the operand (arrays, boolean, string, object) */
 DEF(    get_el_f64, 1, 2, 1, none) /* Float64Array, i32 index -> f64, RangeError if out of bounds */
 DEF(    get_el_i32, 1, 2, 1, none) /* Int32Array, i32 index -> i32, RangeError if out of bounds */
 DEF(    put_el_f64, 1, 3, 0, none) /* Float64Array, i32 index, number -> , RangeError if out of bounds */

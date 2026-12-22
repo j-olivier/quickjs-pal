@@ -267,6 +267,7 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
             case RegOp::tokey_any:
             case RegOp::setidx_any:
             case RegOp::chk_f64arr: case RegOp::chk_i32arr:
+            case RegOp::chk_bool: case RegOp::chk_str: case RegOp::chk_obj:
             case RegOp::getel_f64: case RegOp::getel_i32:
             case RegOp::setel_f64: case RegOp::setel_i32:
             case RegOp::regexp_any:
@@ -1356,12 +1357,18 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
             break;
         }
         case RO(chk_f64arr):
-        case RO(chk_i32arr): {
-            int cls = in->op == RO(chk_f64arr) ? JS_CLASS_FLOAT64_ARRAY : JS_CLASS_INT32_ARRAY;
-            if (unlikely(RA.tag() != JS_TAG_OBJECT || JS_VALUE_GET_OBJ(RA)->class_id != cls)) {
+        case RO(chk_i32arr):
+        case RO(chk_bool):
+        case RO(chk_str):
+        case RO(chk_obj): {
+            JSStaticType st = in->op == RO(chk_f64arr) ? JSStaticType::JS_TYPE_F64ARR :
+                in->op == RO(chk_i32arr) ? JSStaticType::JS_TYPE_I32ARR :
+                in->op == RO(chk_bool) ? JSStaticType::JS_TYPE_BOOL :
+                in->op == RO(chk_str) ? JSStaticType::JS_TYPE_STRING : JSStaticType::JS_TYPE_OBJECT;
+            const char *msg = js_check_static_type(RA, st);
+            if (unlikely(msg)) {
                 SETPC();
-                ctx->ThrowTypeError(cls == JS_CLASS_FLOAT64_ARRAY ?
-                                    "Float64Array expected" : "Int32Array expected");
+                ctx->ThrowTypeError("%s", msg);
                 goto exception;
             }
             break;

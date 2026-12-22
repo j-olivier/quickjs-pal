@@ -169,6 +169,12 @@ static int js_parse_type_primary(JSParseState *s, JSStaticType *ptype, int depth
             type = JSStaticType::JS_TYPE_I32;
         else if (atom == JS_ATOM_f64 || atom == JS_ATOM_number)
             type = JSStaticType::JS_TYPE_F64;
+        else if (atom == JS_ATOM_boolean || atom == JS_ATOM_bool)
+            type = JSStaticType::JS_TYPE_BOOL;
+        else if (atom == JS_ATOM_string)
+            type = JSStaticType::JS_TYPE_STRING;
+        else if (atom == JS_ATOM_object)
+            type = JSStaticType::JS_TYPE_OBJECT;
         else if (atom == JS_ATOM_Float64Array)
             type = JSStaticType::JS_TYPE_F64ARR;
         else if (atom == JS_ATOM_Int32Array)
@@ -380,14 +386,16 @@ static int js_parse_as_cast(JSParseState *s)
     return 0;
 }
 
-/* opcode checking that a value has the given static type */
-static inline uint8_t tp_check_op(JSStaticType t)
+/* append the opcode(s) checking that a value has the given static type */
+static inline void tp_put_check(DynBuf *bc, JSStaticType t)
 {
     switch (t) {
-    case JSStaticType::JS_TYPE_I32: return OP_check_i32;
-    case JSStaticType::JS_TYPE_F64ARR: return OP_check_f64array;
-    case JSStaticType::JS_TYPE_I32ARR: return OP_check_i32array;
-    default: return OP_check_f64;
+    case JSStaticType::JS_TYPE_I32: dbuf_putc(bc, OP_check_i32); break;
+    case JSStaticType::JS_TYPE_F64: dbuf_putc(bc, OP_check_f64); break;
+    default:
+        dbuf_putc(bc, OP_check_type);
+        dbuf_putc(bc, (uint8_t)t);
+        break;
     }
 }
 
@@ -430,7 +438,7 @@ static int js_parse_typed_prologue(JSParseState *s, JSFunctionDef *fd)
             continue;
         emit_op(s, OP_get_arg);
         emit_u16(s, i);
-        emit_op(s, tp_check_op(type));
+        tp_put_check(&fd->byte_code, type);
         emit_op(s, OP_put_arg);
         emit_u16(s, i);
     }
@@ -456,7 +464,7 @@ static inline bool tp_is_num(JSStaticType t)
    signature is known: TP_FUNC_BASE + index in TypePass.callee. A signature
    is packed in 32 bits: bit 31 set, the return type in bits 0-2, the number
    of parameters in bits 3-6 and the type of parameter i in bits 7+3i. */
-#define TP_FUNC_BASE 8
+#define TP_FUNC_BASE 16
 #define TP_MAX_CALLEES 32
 #define TP_SIG_MAX_ARGS 8
 
@@ -466,18 +474,19 @@ static inline bool tp_is_func(JSStaticType t)
 }
 
 /* signature of a typed function declaration, 0 if it has none */
-static uint32_t tp_pack_sig(const JSFunctionDef *fd)
+static uint64_t tp_pack_sig(const JSFunctionDef *fd)
 {
-    uint32_t sig;
+    uint64_t sig;
     int i;
     if (!(fd->js_mode & JS_MODE_TYPES) || fd->func_kind != JS_FUNC_NORMAL ||
         !fd->has_simple_parameter_list || fd->arg_count > TP_SIG_MAX_ARGS)
         return 0;
     if (!fd->has_typed_args && fd->ret_type == JSStaticType::JS_TYPE_NONE)
         return 0;
-    sig = 0x80000000u | (uint32_t)fd->ret_type | ((uint32_t)fd->arg_count << 3);
+    /* flag, 4 bits of return type, 4 bits of argument count, 4 bits per argument type */
+    sig = (1ULL << 63) | (uint64_t)fd->ret_type | ((uint64_t)fd->arg_count << 4);
     for (i = 0; i < fd->arg_count; i++)
-        sig |= (uint32_t)fd->args[i].var_type << (7 + 3 * i);
+        sig |= (uint64_t)fd->args[i].var_type << (8 + 4 * i);
     return sig;
 }
 
@@ -512,7 +521,7 @@ typedef struct TypePass {
     int err_missing;        /* the argument err_arg is missing, not mistyped */
     int err_arg;            /* >= 0: argument of a call to err_callee, else a store */
     JSAtom err_callee;
-    uint32_t callee_sig[TP_MAX_CALLEES];
+    uint64_t callee_sig[TP_MAX_CALLEES];
     JSAtom callee_name[TP_MAX_CALLEES];
     int ncallees;
 } TypePass;
@@ -681,14 +690,14 @@ static JSStaticType tp_global_value(TypePass *p, int idx)
 static JSStaticType tp_call_result(TypePass *p, JSStaticType callee, const JSStaticType *args, int argc, int pc)
 {
     int k = (int)(uint8_t)callee - TP_FUNC_BASE, i, n;
-    uint32_t sig;
+    uint64_t sig;
     if (k < 0 || k >= p->ncallees)
         return JSStaticType::JS_TYPE_NONE;
     sig = p->callee_sig[k];
-    n = (sig >> 3) & 15;
+    n = (sig >> 4) & 15;
     if (p->rewrite && p->err_pc < 0) {
         for (i = 0; i < n; i++) {
-            JSStaticType pt = (JSStaticType)((sig >> (7 + 3 * i)) & 7);
+            JSStaticType pt = (JSStaticType)((sig >> (8 + 4 * i)) & 15);
             JSStaticType at = i < argc ? args[i] : JSStaticType::JS_TYPE_NONE;
             if ((pt == JSStaticType::JS_TYPE_I32 && at == JSStaticType::JS_TYPE_F64) ||
                 (pt != JSStaticType::JS_TYPE_NONE && i >= argc)) {
@@ -700,7 +709,7 @@ static JSStaticType tp_call_result(TypePass *p, JSStaticType callee, const JSSta
             }
         }
     }
-    return (JSStaticType)(sig & 7);
+    return (JSStaticType)(sig & 15);
 }
 
 /* return TRUE if the instruction at 'pc' stores into the argument 'idx' */
@@ -921,11 +930,13 @@ static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
                 TOP(0) = JSStaticType::JS_TYPE_F64;
             }
             break;
-        case OP_check_f64array: case OP_check_i32array: {
-            JSStaticType at = op == OP_check_f64array ? JSStaticType::JS_TYPE_F64ARR
-                                                       : JSStaticType::JS_TYPE_I32ARR;
-            if (TOP(0) == at && !(prev_arg >= 0 && tp_is_store_arg(p, pc + 1, prev_arg)))
+        case OP_check_type: {
+            JSStaticType at = (JSStaticType)bc[pc + 1];
+            if (TOP(0) == at && !(prev_arg >= 0 && tp_is_store_arg(p, pc + 2, prev_arg))) {
                 SET_OP(OP_nop);
+                if (p->rewrite)
+                    p->bc[pc + 1] = OP_nop;
+            }
             TOP(0) = at;
             break;
         }

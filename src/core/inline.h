@@ -394,6 +394,29 @@ inline JSValue JSContext::NewCFunctionMagic(JSCFunctionMagic *func, CString name
     return ctx->NewCFunction2(ft.generic, name, length, cproto, magic);
 }
 
+/* "use types": returns NULL if the value has the static type, else the
+   message of the TypeError. Used by the check_type opcode and the chk_*
+   register opcodes. */
+static inline const char *js_check_static_type(JSValueConst v, JSStaticType t)
+{
+    switch (t) {
+    case JSStaticType::JS_TYPE_F64ARR:
+        return (v.tag() == JS_TAG_OBJECT && JS_VALUE_GET_OBJ(v)->class_id == JS_CLASS_FLOAT64_ARRAY) ?
+            NULL : "Float64Array expected";
+    case JSStaticType::JS_TYPE_I32ARR:
+        return (v.tag() == JS_TAG_OBJECT && JS_VALUE_GET_OBJ(v)->class_id == JS_CLASS_INT32_ARRAY) ?
+            NULL : "Int32Array expected";
+    case JSStaticType::JS_TYPE_BOOL:
+        return v.tag() == JS_TAG_BOOL ? NULL : "boolean expected";
+    case JSStaticType::JS_TYPE_STRING:
+        return v.tag() == JS_TAG_STRING ? NULL : "string expected";
+    case JSStaticType::JS_TYPE_OBJECT:
+        return v.tag() == JS_TAG_OBJECT ? NULL : "object expected";
+    default:
+        return "unsupported static type";
+    }
+}
+
 /* JSRuntime helpers */
 inline void JSRuntime::FreeValue(JSValue v)
 {

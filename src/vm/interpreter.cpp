@@ -3273,16 +3273,14 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                                                 (uint32_t)(sp[-1]).as_int()));
             sp--;
             BREAK;
-        CASE(OP_check_f64array):
-        CASE(OP_check_i32array):
+        CASE(OP_check_type):
             {
                 JSValue v = sp[-1];
-                int cls = opcode == OP_check_f64array ? JS_CLASS_FLOAT64_ARRAY : JS_CLASS_INT32_ARRAY;
-                if (unlikely(v.tag() != JS_TAG_OBJECT ||
-                             JS_VALUE_GET_OBJ(v)->class_id != cls)) {
+                const char *msg = js_check_static_type(v, (JSStaticType)pc[0]);
+                pc++;
+                if (unlikely(msg)) {
                     sf->cur_pc = pc;
-                    ctx->ThrowTypeError(opcode == OP_check_f64array ?
-                                        "Float64Array expected" : "Int32Array expected");
+                    ctx->ThrowTypeError("%s", msg);
                     goto exception;
                 }
             }

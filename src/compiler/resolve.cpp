@@ -407,7 +407,7 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
                     s->args[var_idx - ARGUMENT_VAR_OFFSET].var_type :
                     s->vars[var_idx].var_type;
                 if (vtype != JSStaticType::JS_TYPE_NONE)
-                    dbuf_putc(bc, tp_check_op(vtype));
+                    tp_put_check(bc, vtype);
             }
             if (var_idx & ARGUMENT_VAR_OFFSET) {
                 dbuf_putc(bc, OP_get_arg + is_put);

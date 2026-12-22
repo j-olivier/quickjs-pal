@@ -507,6 +507,9 @@ enum class JSStaticType : uint8_t {
     JS_TYPE_INT = 3,  /* analysis only: an integer valued number whose int32 range is checked when it is stored */
     JS_TYPE_F64ARR = 4, /* a Float64Array */
     JS_TYPE_I32ARR = 5, /* an Int32Array */
+    JS_TYPE_BOOL = 6,   /* a boolean, checked at run time only */
+    JS_TYPE_STRING = 7, /* a string, checked at run time only */
+    JS_TYPE_OBJECT = 8, /* a non null object, checked at run time only */
 };
 
 typedef struct JSStackFrame {

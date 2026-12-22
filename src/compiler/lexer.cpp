@@ -225,7 +225,7 @@ typedef struct JSVarDef {
        the definition of the 'var' variables (they have scope_level =
        0) */
     int func_pool_idx;
-    uint32_t sig; /* packed signature of a typed function declaration (see types.cpp), 0 if none */
+    uint64_t sig; /* packed signature of a typed function declaration (see types.cpp), 0 if none */
 } JSVarDef;
 
 typedef struct JSFunctionDef {
@@ -303,7 +303,7 @@ typedef struct JSFunctionDef {
        global variables are instantiated so the calls can be checked */
     int gsig_count;
     JSAtom *gsig_name;
-    uint32_t *gsig;
+    uint64_t *gsig;
 
     DynBuf byte_code;
     int last_opcode_pos; /* -1 if no last opcode */

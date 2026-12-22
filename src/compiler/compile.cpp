@@ -1110,14 +1110,14 @@ static __exception int js_parse_function_decl2(JSParseState *s,
                     /* A typed global function is a lexical constant of the
                        script, so it cannot be reassigned nor replaced and its
                        signature is known where it is called. */
-                    uint32_t sig = tp_pack_sig(fd);
+                    uint64_t sig = tp_pack_sig(fd);
                     if (sig) {
                         JSFunctionDef *sf = s->cur_func;
                         JSAtom *names = (JSAtom *)ctx->Realloc(sf->gsig_name, (sf->gsig_count + 1) * sizeof(names[0]));
                         if (!names)
                             goto fail;
                         sf->gsig_name = names;
-                        uint32_t *sigs = (uint32_t *)ctx->Realloc(sf->gsig, (sf->gsig_count + 1) * sizeof(sigs[0]));
+                        uint64_t *sigs = (uint64_t *)ctx->Realloc(sf->gsig, (sf->gsig_count + 1) * sizeof(sigs[0]));
                         if (!sigs)
                             goto fail;
                         sf->gsig = sigs;

@@ -190,7 +190,7 @@ static Kind kind_of(unsigned op)
     case OPS_put_loc_check: return K_PUT_LOC_CHECK;
     case OPS_check_i32: return K_CHECK_I32;
     case OPS_check_f64: return K_CHECK_F64;
-    case OPS_check_f64array: case OPS_check_i32array: return K_CHECK_ARR;
+    case OPS_check_type: return K_CHECK_ARR;
     case OPS_get_el_f64: case OPS_get_el_i32: return K_GET_EL;
     case OPS_put_el_f64: case OPS_put_el_i32: return K_PUT_EL;
     case OPS_add_i32: case OPS_sub_i32: case OPS_mul_i32: return K_BIN_I32;
@@ -722,7 +722,8 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
         f->emit(RegOp::box_f64, S(d - 1), tmp_f64);
         break;
     case K_CHECK_ARR:
-        f->emit(op == OPS_check_f64array ? RegOp::chk_f64arr : RegOp::chk_i32arr, S(d - 1));
+        f->emit(p[1] == 4 ? RegOp::chk_f64arr : p[1] == 5 ? RegOp::chk_i32arr :
+                p[1] == 6 ? RegOp::chk_bool : p[1] == 7 ? RegOp::chk_str : RegOp::chk_obj, S(d - 1));
         break;
     case K_GET_EL:
         f->emit(RegOp::unbox_i32, tmp_i32[0], S(d - 1));

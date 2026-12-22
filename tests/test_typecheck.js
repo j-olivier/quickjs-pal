@@ -100,4 +100,15 @@ rejects("enum E { A }", /unsupported keyword: enum/);
 accepts(W("function id<T>(x: T): T { return x; }\nfunction p<A, B extends Array<A> = A[]>(a: A, b: B): A { return a; }\nlet x = 1, y = 2, z = 3;\nreturn id<i32>(4) + id<Array<Array<i32>>>([[1]])[0][0] + p<i32, i32[]>(7, [1]) + ((x < y) > (z) ? 100 : 0) + (x < y ? 10 : 0);"), 22);
 accepts(W("declare const V: string;\ndeclare function ext(a: i32): i32;\ndeclare class Foo { x: i32; m(): void }\ndeclare type Q = i32\nreturn typeof ext;"), "undefined");
 rejects("function f<T>(x) { return x; }", /expecting|unexpected/);
+/* boolean, string and object are checked at run time */
+const CHK = "function s(a: string): string { return a + '!'; }\nfunction b(a: boolean): boolean { return !a; }\nfunction o(a: object): object { return a; }\nfunction bad(): string { return 1 as any; }\n";
+const chk = (call) => W(CHK + "try { " + call + "; return 'no'; } catch (e) { return e.message; }");
+accepts(W(CHK + "let x: string = 'q'; return s('a') + b(true) + typeof o({}) + x;"), "a!falseobjectq");
+accepts(chk("s(1)"), "string expected");
+accepts(chk("b(0)"), "boolean expected");
+accepts(chk("o(null)"), "object expected");
+accepts(chk("o(1)"), "object expected");
+accepts(chk("bad()"), "string expected");
+accepts(W("function f(a: string | null, b?: boolean): i32 { return a === null ? 0 : 1; }\nreturn f(null) + f('x', 1);"), 1);
+accepts(W("function f(a: string, b: boolean, c: object, d: f64, e: i32, g: Float64Array, h: Int32Array): i32 { return e; }\nreturn f('', true, {}, 1, 2, new Float64Array(1), new Int32Array(1));"), 2);
 console.log("typecheck typescript OK");
