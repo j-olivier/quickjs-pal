@@ -182,4 +182,50 @@ function swnested(a, b) {
 }
 assert(swnested(1, 1), "11"); assert(swnested(1, 2), "1x"); assert(swnested(2, 0), "2"); assert(swnested(3, 0), "none");
 
+/* try, catch, finally */
+function tc1(x) { try { if (x) throw new Error("boom"); return "ok"; } catch (e) { return e.message; } }
+assert(tc1(0), "ok"); assert(tc1(1), "boom");
+function tc2(f) { var r = ""; try { r += "a"; f(); r += "b"; } catch (e) { r += "c" + e; } r += "d"; return r; }
+assert(tc2(function () {}), "abd"); assert(tc2(function () { throw 5; }), "ac5d");
+function tc3() { try { null.x; } catch { return "caught"; } }
+assert(tc3(), "caught");
+function tf1(f) { var r = ""; try { r += "t"; f(); } finally { r += "f"; } return r; }
+assert(tf1(function () {}), "tf");
+var tfthrown = false;
+try { tf1(function () { throw 1; }); } catch (e) { tfthrown = e; }
+assert(tfthrown, 1);
+function tf2(x) {
+    var log = [];
+    try {
+        try { log.push("a"); if (x) throw "e1"; log.push("b"); }
+        catch (e) { log.push("c" + e); throw "e2"; }
+        finally { log.push("f1"); }
+    } catch (e) { log.push("o" + e); }
+    finally { log.push("f2"); }
+    return log.join(",");
+}
+assert(tf2(0), "a,b,f1,f2"); assert(tf2(1), "a,c" + "e1,f1,o" + "e2,f2");
+function tl() {
+    var n = 0;
+    for (var i = 0; i < 6; i++) {
+        try {
+            if (i == 1) continue;
+            if (i == 4) break;
+            if (i == 2) throw i;
+            n += 10;
+        } catch (e) { n += 100; if (e == 2) continue; }
+        n += 1;
+    }
+    return n;
+}
+assert(tl(), 10 + 1 + 100 + 10 + 1 + 0);
+function tfu() { var n = 0; for (var i = 0; i < 3; i++) { try { n += 1; } finally { n += 10; } } return n; }
+assert(tfu(), 33);
+function trethrow() { try { try { throw 7; } finally { } } catch (e) { return e; } }
+assert(trethrow(), 7);
+function tcatchscope() { var e = "outer"; try { throw "inner"; } catch (e) { var g = e; } return e + g; }
+assert(tcatchscope(), "outerinner");
+function tdeep(n) { if (n == 0) throw "bottom"; try { return tdeep(n - 1); } catch (e) { return e + n; } }
+assert(tdeep(3), "bottom1");
+
 print("direct OK");

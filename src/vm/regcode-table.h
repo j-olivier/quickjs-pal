@@ -37,6 +37,8 @@
 REGOP(nop,     N, 0, none, RNO, RNO, RNO)
 REGOP(opx,     RK, RF_THROWS | RF_SIDE, value, RD(any), RNO, RNO) /* rare operation, sub-op in the constant */
 REGOP(jmp,     J, RF_BRANCH | RF_TERM, none, RNO, RNO, RNO)
+REGOP(settry,  RJ, RF_BRANCH, none, RD(any), RNO, RNO) /* push an exception handler: the exception goes to A, then jump */
+REGOP(endtry,  N, 0, none, RNO, RNO, RNO)              /* pop the innermost exception handler */
 REGOP(jtrue_boolean,  RJ, RF_BRANCH, none, RU(boolean), RNO, RNO)
 REGOP(jfalse_boolean, RJ, RF_BRANCH, none, RU(boolean), RNO, RNO)
 REGOP(jtrue_any,      RJ, RF_BRANCH, none, RU(any), RNO, RNO)

@@ -72,7 +72,7 @@ static void js_direct_free(JSContext *ctx, JSDirect *D, bool keep_atoms)
     ctx->Free(D);
 }
 
-struct DLoop { uint32_t brk, cont; JSAtom name; bool block; }; /* cont == IR_NO_LABEL: a switch or a labeled block */
+struct DLoop { uint32_t brk, cont; JSAtom name; bool block; int tdepth, fin; }; /* cont == IR_NO_LABEL: a switch or a labeled block */
 struct DLv { int kind; int end; int d; }; /* 1 identifier, 2 member, 3 index */
 
 struct DCtx {
@@ -85,6 +85,8 @@ struct DCtx {
     int cur_scope, next_scope;
     DLoop loops[16];
     int nloops;
+    int tdepth;               /* active exception handlers */
+    int fin;                  /* of which belong to a try with a finally block */
     int base;                 /* first free temporary of the statements (a switch keeps its value below) */
     JSAtom pending_label;     /* label of the loop that is about to start */
     int bound_at;
@@ -376,6 +378,7 @@ static void d_push_loop(DCtx *c, uint32_t brk, uint32_t cont)
     l->brk = brk; l->cont = cont;
     l->name = c->pending_label;
     l->block = false;
+    l->tdepth = c->tdepth; l->fin = c->fin;
     c->pending_label = JS_ATOM_NULL;
 }
 static bool d_stmt(DCtx *c);
@@ -1185,6 +1188,44 @@ static void d_ret_void(DCtx *c)
     }
 }
 
+/* at the '{' after try: does a catch or a finally clause follow the block?
+   The token position is restored. */
+static bool d_try_scan(DCtx *c, bool *has_catch, bool *has_finally)
+{
+    JSParseState *s = c->s;
+    JSParsePos pos, e1, e2;
+    int tok;
+    bool ok = false;
+    *has_catch = *has_finally = false;
+    if (s->token.val != TOK_TRY)
+        return false;
+    js_parse_get_pos(s, &pos);
+    if (next_token(s) || s->token.val != '{')
+        goto done;
+    tok = js_parse_skip_group(s, NULL, FALSE, &e1);
+    if (tok == TOK_CATCH) {
+        *has_catch = true;
+        if (js_parse_seek_token(s, &e1) || next_token(s))
+            goto done;
+        if (s->token.val == '(') {
+            if (js_parse_skip_group(s, NULL, FALSE, &e2) < 0 || js_parse_seek_token(s, &e2))
+                goto done;
+        }
+        if (s->token.val != '{')
+            goto done;
+        tok = js_parse_skip_group(s, NULL, FALSE, &e2);
+    }
+    if (tok == TOK_FINALLY)
+        *has_finally = true;
+    else if (!*has_catch)
+        goto done;
+    ok = true;
+ done:
+    if (js_parse_seek_token(s, &pos))
+        c->hard = true;
+    return ok;
+}
+
 static bool d_block_rest(DCtx *c)
 {
     /* the current token is after '{' */
@@ -1224,6 +1265,7 @@ static bool d_stmt(DCtx *c)
         break;
     }
     case TOK_RETURN:
+        if (c->fin > 0) { ok = d_bail(c, "return in try-finally"); break; }
         if (!d_next(c)) { ok = false; break; }
         if (s->token.val == ';' || s->token.val == '}' || s->got_lf) {
             d_ret_void(c);
@@ -1378,8 +1420,80 @@ static bool d_stmt(DCtx *c)
             }
             if (!target) { ok = d_bail(c, "jump outside a loop"); break; }
         }
+        if (c->fin > target->fin) { ok = d_bail(c, "jump out of try-finally"); break; }
+        for (int i = c->tdepth; i > target->tdepth; i--)
+            d_op(c, RegOp::endtry, IR_NO_REG);
         d_jump(c, RegOp::jmp, IR_NO_REG, is_break ? target->brk : target->cont);
         ok = d_semi(c);
+        break;
+    }
+    case TOK_TRY: {
+        uint32_t lend = d_label(c), lcatch = IR_NO_LABEL, lcend, lfin = IR_NO_LABEL, lc = IR_NO_LABEL;
+        bool hc = false, hf = false;
+        int savebase = c->base, X = 0, F = 0;
+        if (c->tdepth > 12 || c->base > 140) { ok = d_bail(c, "try too deep"); break; }
+        if (!d_try_scan(c, &hc, &hf)) { ok = d_bail(c, "try shape"); break; }
+        if (!d_next(c)) { ok = false; break; }
+        if (hf) {
+            X = c->base; F = c->base + 1; c->base += 2;
+            lfin = d_label(c); lc = d_label(c);
+            d_jump(c, RegOp::settry, d_temp(c, X), lfin);
+            c->tdepth++; c->fin++;
+        }
+        lcend = hf ? d_label(c) : lend;
+        uint32_t E = d_temp(c, c->base);
+        if (hc) {
+            lcatch = d_label(c);
+            d_jump(c, RegOp::settry, E, lcatch);
+            c->tdepth++;
+        }
+        if (!d_expect(c, '{') || !d_block_rest(c)) { ok = false; break; }
+        if (hc) {
+            int prev, prev2;
+            JSAtom name = JS_ATOM_NULL;
+            d_op(c, RegOp::endtry, IR_NO_REG);
+            c->tdepth--;
+            d_jump(c, RegOp::jmp, IR_NO_REG, lcend);
+            if (!d_next(c)) { ok = false; break; }  /* catch */
+            prev = d_push_scope(c);
+            d_bind(c, lcatch);
+            if (s->token.val != '{') {
+                if (!d_expect(c, '(')) { ok = false; break; }
+                if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved) {
+                    ok = d_bail(c, "catch destructuring"); break;
+                }
+                name = s->token.u.ident.atom;
+                d_atom(c, name);
+                if (!d_next(c)) { ok = false; break; }
+                if (s->token.val == ':') {
+                    if (!c->types || js_skip_colon_type(s)) { ok = d_bail(c, "catch annotation"); break; }
+                }
+                if (!d_expect(c, ')')) { ok = false; break; }
+                d_vput(c, E, name, 1);
+            }
+            prev2 = d_push_scope(c);
+            (void)prev2;
+            if (!d_expect(c, '{') || !d_block_rest(c)) { ok = false; break; }
+            c->cur_scope = prev;
+        }
+        if (hf) {
+            d_bind(c, lcend);
+            d_op(c, RegOp::endtry, IR_NO_REG);
+            c->tdepth--; c->fin--;
+            d_k(c, RegOp::ldk_any, d_temp(c, F), IR_NO_REG,
+                d_const(c, ConstKind::value, s2r_val(S2R_VAL_BOOL, 0)));
+            d_jump(c, RegOp::jmp, IR_NO_REG, lc);
+            d_bind(c, lfin);
+            d_k(c, RegOp::ldk_any, d_temp(c, F), IR_NO_REG,
+                d_const(c, ConstKind::value, s2r_val(S2R_VAL_BOOL, 1)));
+            d_bind(c, lc);
+            if (!d_next(c)) { ok = false; break; }  /* finally */
+            if (!d_expect(c, '{') || !d_block_rest(c)) { ok = false; break; }
+            d_jump(c, RegOp::jfalse_any, d_temp(c, F), lend);
+            d_op(c, RegOp::throw_any, d_temp(c, X));
+        }
+        d_bind(c, lend);
+        c->base = savebase;
         break;
     }
     case TOK_SWITCH: {
@@ -1467,7 +1581,7 @@ static bool d_stmt(DCtx *c)
                 DLoop *l;
                 lbrk = d_label(c);
                 l = &c->loops[c->nloops++];
-                l->brk = lbrk; l->cont = IR_NO_LABEL; l->name = name; l->block = true;
+                l->brk = lbrk; l->cont = IR_NO_LABEL; l->name = name; l->block = true; l->tdepth = c->tdepth; l->fin = c->fin;
                 ok = d_stmt(c);
                 c->nloops--;
                 if (ok)

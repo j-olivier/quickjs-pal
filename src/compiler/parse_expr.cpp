@@ -458,7 +458,17 @@ static BOOL has_lf_in_range(const uint8_t *p1, const uint8_t *p2)
 /* XXX: improve speed with early bailout */
 /* XXX: no longer works if regexps are present. Could use previous
    regexp parsing heuristics to handle most cases */
+static int js_parse_skip_group(JSParseState *s, int *pbits, BOOL no_line_terminator,
+                               JSParsePos *endpos);
+
 static int js_parse_skip_parens_token(JSParseState *s, int *pbits, BOOL no_line_terminator)
+{
+    return js_parse_skip_group(s, pbits, no_line_terminator, NULL);
+}
+
+/* same, and report the position of the token that follows the group */
+static int js_parse_skip_group(JSParseState *s, int *pbits, BOOL no_line_terminator,
+                               JSParsePos *endpos)
 {
     char state[256];
     size_t level = 0;
@@ -572,6 +582,8 @@ static int js_parse_skip_parens_token(JSParseState *s, int *pbits, BOOL no_line_
     if (pbits) {
         *pbits = bits;
     }
+    if (endpos)
+        js_parse_get_pos(s, endpos);
     if (js_parse_seek_token(s, &pos))
         return -1;
     return tok;

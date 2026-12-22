@@ -371,6 +371,8 @@ bool Verifier::dataflow(uint32_t nleaders)
             if (oi.flags & RF_BRANCH) {
                 uint32_t target = (uint32_t)((int64_t)pc + (int64_t)n + (int64_t)in.imm);
                 memcpy(tmp, cur, W * 4);
+                if (in.op == (uint16_t)RegOp::settry)
+                    memset(tmp, 0, W * 4);            /* the handler runs after any partial execution */
                 if (in.op == (uint16_t)RegOp::jnull_ref) {
                     clrbit(tmp, refidx[in.a]);        /* taken: null */
                     setbit(cur, refidx[in.a]);        /* not taken: non-null */

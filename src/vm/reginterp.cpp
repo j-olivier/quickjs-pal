@@ -92,6 +92,16 @@ static void *js_reg_alloc_cb(void *opaque, void *ptr, size_t size)
     return rt->Realloc(ptr, size);
 }
 
+/* handlers make every instruction of a try region an edge to the handler: the
+   optimisation passes do not model it, so such functions are left unoptimised */
+static bool js_reg_has_try(const IRFunc &f)
+{
+    for (uint32_t i = 0; i < f.ninsts; i++)
+        if (f.insts[i].op == (uint16_t)RegOp::settry)
+            return true;
+    return false;
+}
+
 static void js_reg_free_code(JSRuntime *rt, JSRegCode *rc)
 {
     if (!rc)
@@ -256,6 +266,7 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
             RegOp op = (RegOp)in.op;
             switch (op) {
             case RegOp::nop:
+            case RegOp::endtry:
             case RegOp::retvoid:
             case RegOp::ret_any:
             case RegOp::throw_any:
@@ -364,6 +375,7 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
                     rc->keep_argv = true;
                 break;
             case RegOp::jmp:
+            case RegOp::settry:
             case RegOp::jtrue_boolean:
             case RegOp::jfalse_boolean:
             case RegOp::jlt_i32: case RegOp::jle_i32: case RegOp::jgt_i32: case RegOp::jge_i32:
@@ -477,7 +489,7 @@ static void js_reg_prepare2(JSContext *ctx, JSFunctionBytecode *b, IRFunc *pre)
     have_ir:
     if (f.nregs > 60000)
         goto done;
-    if (rt->reg_vm != 2) {
+    if (rt->reg_vm != 2 && !js_reg_has_try(f)) {
         OptStats os;
         OptInput oi = {};
         uint8_t *captured = NULL;
@@ -503,7 +515,7 @@ static void js_reg_prepare2(JSContext *ctx, JSFunctionBytecode *b, IRFunc *pre)
         js_reg_stats.opt_removed += os.removed;
         js_reg_stats.opt_skipped += os.skipped_liveness;
     }
-    if (rt->reg_vm != 2) {
+    if (rt->reg_vm != 2 && !js_reg_has_try(f)) {
         TypeInput ti = {};
         TypeStats ts;
         uint32_t nfixed2 = (uint32_t)b->arg_count + (uint32_t)b->var_count;
@@ -912,6 +924,8 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
     uint32_t nregs = rc->nregs;
     uint32_t nargs = b->arg_count;
     uint32_t i;
+    const RXInst *handlers[16]; /* active exception handlers (settry), innermost last */
+    uint32_t nhandlers = 0;
 
     frame_size = sizeof(JSValue) * ((size_t)nregs + rc->max_argc) +
         sizeof(JSVarRef *) * b->var_ref_count;
@@ -963,10 +977,23 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
         else goto slow;                                                 \
     } while (0)
 
+  resume:
     for (;;) {
         in = ip++;
         switch (in->op) {
         case RO(nop):
+            break;
+        case RO(settry):
+            if (unlikely(nhandlers >= 16)) {
+                SETPC();
+                ctx->ThrowInternalError("too many nested try blocks");
+                goto exception;
+            }
+            handlers[nhandlers++] = in;
+            break;
+        case RO(endtry):
+            if (nhandlers > 0)
+                nhandlers--;
             break;
         case RO(mov_any): {
             JSValue v = ctx->DupValue(RB);
@@ -1934,6 +1961,14 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
     if (is_backtrace_needed(ctx, rt->current_exception)) {
         sf->cur_pc = b->byte_code_buf + rc->src_pc[ip - 1 - insts] + 1;
         build_backtrace(ctx, rt->current_exception, NULL, 0, 0, 0);
+    }
+    if (nhandlers > 0 && !rt->current_exception_is_uncatchable) {
+        const RXInst *h = handlers[--nhandlers];
+        JSValue e = rt->current_exception;
+        rt->current_exception = JS_UNINITIALIZED;
+        set_value(ctx, &regs[h->a], e);
+        ip = insts + h->x;
+        goto resume;
     }
     ret_val = JS_EXCEPTION;
  done:
