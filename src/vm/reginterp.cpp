@@ -541,7 +541,7 @@ static void js_reg_ic_giveup(RegIC *ic)
 
 /* Record where a property read found its value. Only plain data properties of
    shared shapes are cached. */
-static void js_reg_ic_fill_get(JSRuntime *rt, RegIC *ic, JSObject *p, JSAtom atom)
+static no_inline void js_reg_ic_fill_get(JSRuntime *rt, RegIC *ic, JSObject *p, JSAtom atom)
 {
     JSProperty *pr;
     JSShapeProperty *prs;
@@ -581,7 +581,7 @@ static void js_reg_ic_fill_get(JSRuntime *rt, RegIC *ic, JSObject *p, JSAtom ato
     ic->kind = JS_REG_IC_PROTO;
 }
 
-static void js_reg_ic_fill_set(JSRuntime *rt, RegIC *ic, JSObject *p, JSAtom atom)
+static no_inline void js_reg_ic_fill_set(JSRuntime *rt, RegIC *ic, JSObject *p, JSAtom atom)
 {
     JSProperty *pr;
     JSShapeProperty *prs;
@@ -598,6 +598,30 @@ static void js_reg_ic_fill_set(JSRuntime *rt, RegIC *ic, JSObject *p, JSAtom ato
     ic->sh = js_dup_shape(sh);
     ic->idx = (uint32_t)(pr - p->prop);
     ic->kind = JS_REG_IC_OWN;
+}
+
+/* misses stay out of the interpreter loop so its hot paths keep their registers */
+static no_inline JSValue js_reg_getf_slow(JSContext *ctx, RegIC *ic, JSValueConst o, JSAtom atom)
+{
+    if (o.tag() == JS_TAG_OBJECT && ic->kind != JS_REG_IC_OFF)
+        js_reg_ic_fill_get(ctx->rt, ic, JS_VALUE_GET_OBJ(o), atom);
+    return js_reg_get_field(ctx, o, atom);
+}
+
+static no_inline int js_reg_setf_slow(JSContext *ctx, RegIC *ic, JSValueConst obj, JSAtom atom, JSValueConst val)
+{
+    if (obj.tag() == JS_TAG_OBJECT) {
+        JSProperty *pr;
+        JSObject *po = JS_VALUE_GET_OBJ(obj);
+        JSShapeProperty *prs = find_own_property(&pr, po, atom);
+        if (prs && (prs->flags & (JS_PROP_TMASK | JS_PROP_WRITABLE | JS_PROP_LENGTH)) == JS_PROP_WRITABLE) {
+            set_value(ctx, &pr->u.value, ctx->DupValue(val));
+            if (ic->kind != JS_REG_IC_OFF)
+                js_reg_ic_fill_set(ctx->rt, ic, po, atom);
+            return 0;
+        }
+    }
+    return ctx->SetPropertyInternal(obj, atom, ctx->DupValue(val), obj, JS_PROP_THROW_STRICT) < 0 ? -1 : 0;
 }
 
 static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
@@ -859,9 +883,9 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
         /* ---- properties ---- */
         case RO(getf_any): {
             JSValue v, o = RB;
+            RegIC *ic = &rc->ics[in->y];
             if (likely(o.tag() == JS_TAG_OBJECT)) {
                 JSObject *po = JS_VALUE_GET_OBJ(o);
-                RegIC *ic = &rc->ics[in->y];
                 if (likely(po->shape == ic->sh)) {
                     if (ic->kind == JS_REG_IC_OWN) {
                         set_value(ctx, &RA, ctx->DupValue(po->prop[ic->idx].u.value));
@@ -874,11 +898,9 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
                         break;
                     }
                 }
-                if (ic->kind != JS_REG_IC_OFF)
-                    js_reg_ic_fill_get(rt, ic, po, (JSAtom)in->x);
             }
             SETPC();
-            v = js_reg_get_field(ctx, o, (JSAtom)in->x);
+            v = js_reg_getf_slow(ctx, ic, o, (JSAtom)in->x);
             if (unlikely(JS_IsException(v)))
                 goto exception;
             set_value(ctx, &RA, v);
@@ -886,27 +908,16 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
         }
         case RO(setf_any): {
             JSValue obj = RA;
+            RegIC *ic = &rc->ics[in->y];
             if (likely(obj.tag() == JS_TAG_OBJECT)) {
-                JSProperty *pr;
-                RegIC *ic = &rc->ics[in->y];
                 JSObject *po = JS_VALUE_GET_OBJ(obj);
                 if (likely(po->shape == ic->sh)) {
                     set_value(ctx, &po->prop[ic->idx].u.value, ctx->DupValue(RB));
                     break;
                 }
-                JSShapeProperty *prs = find_own_property(&pr, JS_VALUE_GET_OBJ(obj),
-                                                         (JSAtom)in->x);
-                if (prs && (prs->flags & (JS_PROP_TMASK | JS_PROP_WRITABLE |
-                                          JS_PROP_LENGTH)) == JS_PROP_WRITABLE) {
-                    set_value(ctx, &pr->u.value, ctx->DupValue(RB));
-                    if (ic->kind != JS_REG_IC_OFF)
-                        js_reg_ic_fill_set(rt, ic, po, (JSAtom)in->x);
-                    break;
-                }
             }
             SETPC();
-            if (ctx->SetPropertyInternal(obj, (JSAtom)in->x, ctx->DupValue(RB), obj,
-                                         JS_PROP_THROW_STRICT) < 0)
+            if (js_reg_setf_slow(ctx, ic, obj, (JSAtom)in->x, RB) < 0)
                 goto exception;
             break;
         }

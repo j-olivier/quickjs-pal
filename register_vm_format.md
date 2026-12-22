@@ -177,3 +177,43 @@ code or a state register plus jump, which the verifier sees as plain jumps.
    `fuzz-bytecode` harness before the interpreter exists.
 4. Interpreter for the `any` family only, run test262.
 5. Typed families, then the link pass, then PS5 Octane comparison.
+
+## 11. Inline cache measurements (PS5 devkit, clang -O2, no LTO)
+
+Inline caches for `getf`/`setf` (own and depth-1 prototype hits keyed on
+hashed shapes) were measured against the register VM without them, 5
+interleaved Octane runs, medians:
+
+| | before caches | with caches |
+|---|---|---|
+| Richards | 732 | 788 |
+| RayTrace | 1341 | 1406 |
+| Crypto | 802 | 763 |
+| NavierStokes | 1835 | 1712 |
+| Splay | 2963 | 2854 |
+| Score | 1283 | 1289 |
+
+Findings to build on later:
+
+- The cost is code generation, not the cache logic. NavierStokes reads almost
+  no properties in its hot loops, yet it lost 14% when the cache hit path and
+  the miss handling (fill, `js_reg_get_field` inlined) lived in the
+  interpreter function. Making only the fill functions `noinline` changed
+  nothing. Compiling the hit paths out recovered about half. Moving the whole
+  miss path into `js_reg_getf_slow` / `js_reg_setf_slow` recovered most of
+  the rest (1580 -> 1730). About 6% is still unexplained, probably layout or
+  register pressure in the dispatch function.
+- Any code added to a case of the big dispatch function can slow unrelated
+  opcodes. Keep case bodies to the hit path and call out of line for the rest.
+  Re-measure arithmetic-only benchmarks (NavierStokes, Crypto) after each
+  interpreter change, not just the benchmark the change targets.
+- DeltaBlue and EarleyBoyer did not move: they are limited by something other
+  than property lookup (functions still falling back to the stack VM, call
+  overhead, generic dispatch).
+- Ideas not tried: a per-site cache of the shape only (no kind byte, separate
+  opcodes `getf_own` / `getf_proto` chosen when the cache fills), threaded
+  dispatch, PGO or LTO to see if the layout effect goes away, an add-property
+  transition cache for `setf`, depth-2 prototype hits.
+- One Splay run in five scored 605 (latency 282) in the first measurement and
+  was not reproduced in 16 further isolated runs or in the next full run, so
+  it is treated as devkit interference.
