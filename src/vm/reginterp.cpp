@@ -374,6 +374,11 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
                     break;
                 }
                 goto branch_target;
+            case RegOp::chkcoerce_any:
+            case RegOp::defidx_any:
+            case RegOp::copyrest_any:
+                x->x = 0;
+                break;
             case RegOp::arrpush:
             case RegOp::arrappend:
                 if (in.a + 1u >= f.nregs)
@@ -1625,6 +1630,40 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
                 p2->u.array.u.double_ptr[idx] = RC.as_float64();
             else
                 p2->u.array.u.int32_ptr[idx] = RC.as_int();
+            break;
+        }
+        case RO(chkcoerce_any):
+            if (unlikely(RA.tag() == JS_TAG_UNDEFINED || RA.tag() == JS_TAG_NULL)) {
+                SETPC();
+                ctx->ThrowTypeError("cannot destructure '%s' as it is %s.",
+                                    "value", RA.tag() == JS_TAG_NULL ? "null" : "undefined");
+                goto exception;
+            }
+            break;
+        case RO(defidx_any): {
+            JSAtom atom;
+            SETPC();
+            atom = ctx->ValueToAtom(RB);
+            if (atom == JS_ATOM_NULL)
+                goto exception;
+            if (ctx->DefinePropertyValue(RA, atom, ctx->DupValue(RC), JS_PROP_C_W_E | JS_PROP_THROW) < 0) {
+                ctx->FreeAtom(atom);
+                goto exception;
+            }
+            ctx->FreeAtom(atom);
+            break;
+        }
+        case RO(copyrest_any): {
+            JSValue o;
+            SETPC();
+            o = ctx->NewObject();
+            if (JS_IsException(o))
+                goto exception;
+            if (JS_CopyDataProperties(ctx, o, RB, RC, 0)) {
+                ctx->FreeValue(o);
+                goto exception;
+            }
+            set_value(ctx, &RA, o);
             break;
         }
         case RO(deff_any):

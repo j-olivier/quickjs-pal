@@ -431,4 +431,46 @@ assert(oc13(null), NaN); assert(oc13({ a: 1 }), 2);
 function oc14(o) { return (o?.a).b; }
 try { oc14(null); assert(false, true); } catch (e) { assert(e instanceof TypeError, true); }
 
+/* destructuring */
+function ds1(o) { var { a, b } = o; return a + b; }
+assert(ds1({ a: 1, b: 2 }), 3);
+function ds2(o) { const { a: x, b: y = 5, c = 7 } = o; return [x, y, c].join(); }
+assert(ds2({ a: 1 }), "1,5,7"); assert(ds2({ a: 1, b: 2, c: null }), "1,2,");
+function ds3(o) { let { a: { b: [p, q] } } = o; return p * q; }
+assert(ds3({ a: { b: [3, 4] } }), 12);
+function ds4(a) { let [x, , y = 9, ...r] = a; return [x, y, r.length].join(); }
+assert(ds4([1, 2, undefined, 4, 5]), "1,9,2"); assert(ds4([1]), "1,9,0");
+function ds5(a) { let [x, y] = a; return x + y; }
+assert(ds5("hi"), "hi"); assert(ds5(new Set([1, 2])), 3);
+function ds6(o) { const { a, ...rest } = o; return a + ":" + Object.keys(rest).join(); }
+assert(ds6({ a: 1, b: 2, c: 3 }), "1:b,c");
+function ds7(o, k) { const { [k]: v, ...rest } = o; return v + ":" + Object.keys(rest).join(); }
+assert(ds7({ x: 1, y: 2 }, "x"), "1:y");
+function ds8() { var a = 1, b = 2; [a, b] = [b, a]; return a + "," + b; }
+assert(ds8(), "2,1");
+function ds9() { var a, b; ({ a, b = 3 } = { a: 1 }); return a + b; }
+assert(ds9(), 4);
+function ds10(o) { try { var { a } = o; } catch (e) { return e instanceof TypeError; } }
+assert(ds10(null), true); assert(ds10(undefined), true);
+function ds11(it) { var [a] = it; return a; }
+var dsclosed = 0;
+var dsit = { [Symbol.iterator]() { return { next() { return { value: 1, done: false }; }, return() { dsclosed++; return {}; } }; } };
+assert(ds11(dsit), 1); assert(dsclosed, 1);
+function ds12(o) { var { f = () => 1 } = o; return f.name; }
+assert(ds12({}), "f");
+function ds13() { var a, b; var r = ([a, b] = [1, 2]); return r.length + a + b; }
+assert(ds13(), 5);
+function ds14() { let x = 1; let [y = x + 1] = []; return y; }
+assert(ds14(), 2);
+function ds15(o) { var { "a-b": v, 0: z } = o; return v + z; }
+assert(ds15({ "a-b": 1, 0: 2 }), 3);
+function ds16() { var fs = []; const [a, b] = [1, 2]; fs.push(() => a + b); return fs[0](); }
+assert(ds16(), 3);
+function ds17(m) { var r = []; for (const [k, v] of m) r.push(k + v); return r.join(); }
+assert(ds17(new Map([[1, 2], [3, 4]])), "3,7");
+function ds18() { var [a, [b, c], { d }] = [1, [2, 3], { d: 4 }]; return a + b + c + d; }
+assert(ds18(), 10);
+function ds19() { var [a = 1, b = a + 1] = [undefined, undefined]; return a + b; }
+assert(ds19(), 3);
+
 print("direct OK");

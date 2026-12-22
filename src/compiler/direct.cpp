@@ -378,6 +378,9 @@ static void d_scope_enter(DCtx *c, int scope)
 static bool d_expr(DCtx *c, int d);
 static bool d_spread_rest(DCtx *c, int d0, int first, uint32_t n, int close);
 static bool d_assign(DCtx *c, int d);
+static bool d_pat(DCtx *c, int d, int mode);
+static DInst *d_cut(DCtx *c, int i0, int *pn);
+static bool d_paste(DCtx *c, DInst *block, int n);
 
 static void d_push_loop(DCtx *c, uint32_t brk, uint32_t cont)
 {
@@ -1271,6 +1274,24 @@ static bool d_assign(DCtx *c, int d)
         c->depth--;
         return ok && !c->why && !c->hard;
     }
+    if (s->token.val == '[' || s->token.val == '{') {
+        int bits;
+        if (js_parse_skip_parens_token(s, &bits, FALSE) == '=') {
+            /* an assignment pattern: the value stays in temp d as the result */
+            int i0 = c->D->ninsts, n;
+            DInst *block;
+            if (!d_pat(c, d + 1, 0)) { c->depth--; return false; }
+            block = d_cut(c, i0, &n);
+            if (c->hard || c->why) { c->ctx->Free(block); c->depth--; return false; }
+            if (!d_next(c) || !d_assign(c, d)) { c->ctx->Free(block); c->depth--; return false; }
+            d_op(c, RegOp::mov_any, d_temp(c, d + 1), t);
+            ok = d_paste(c, block, n);
+            d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+            c->lv.kind = 0; c->last_kind = 0;
+            c->depth--;
+            return ok;
+        }
+    }
     ok = d_cond(c, d);
     tok = s->token.val;
     if (ok && (tok == '=' || (tok >= TOK_MUL_ASSIGN && tok <= TOK_DOUBLE_QUESTION_MARK_ASSIGN))) {
@@ -1397,12 +1418,250 @@ static int d_push_scope(DCtx *c)
     return prev;
 }
 
+/* the code emitted since instruction i0 is taken out so that it can be put back after the code
+   of an expression that comes later in the source but runs first */
+static DInst *d_cut(DCtx *c, int i0, int *pn)
+{
+    int n = c->D->ninsts - i0;
+    DInst *block = NULL;
+    *pn = n;
+    if (n > 0) {
+        block = (DInst *)c->ctx->Malloc((size_t)n * sizeof(DInst));
+        if (!block) {
+            c->hard = true;
+            d_bail(c, "out of memory");
+            *pn = 0;
+            return NULL;
+        }
+        memcpy(block, c->D->insts + i0, (size_t)n * sizeof(DInst));
+        c->D->ninsts = i0;
+    }
+    return block;
+}
+
+static bool d_paste(DCtx *c, DInst *block, int n)
+{
+    for (int i = 0; i < n && !c->hard && !c->why; i++) {
+        DInst *in = d_new(c, 0, DK_PLAIN);
+        *in = block[i];
+    }
+    c->ctx->Free(block);
+    c->bound_at = -1;
+    c->anon_at = -1;
+    return !c->hard && !c->why;
+}
+
+/* the target of a destructuring element whose value is in temp V: a variable, or a nested
+   pattern, followed by an optional default value. `name` is a shorthand property name
+   that was already read. */
+static bool d_pat_target(DCtx *c, int V, int mode, JSAtom name)
+{
+    JSParseState *s = c->s;
+    if (name == JS_ATOM_NULL && (s->token.val == '[' || s->token.val == '{')) {
+        int i0 = c->D->ninsts, n;
+        DInst *block;
+        int after = js_parse_skip_parens_token(s, NULL, FALSE);
+        if (after != ',' && after != '=' && after != '}' && after != ']')
+            return d_bail(c, "destructuring target");
+        D_TRY(d_pat(c, V, mode));
+        block = d_cut(c, i0, &n);
+        if (c->hard || c->why) { c->ctx->Free(block); return false; }
+        if (s->token.val == '=') {
+            uint32_t lskip = d_label(c);
+            d_op(c, RegOp::isundef_any, D_BT, d_temp(c, V));
+            d_jump(c, RegOp::jfalse_boolean, D_BT, lskip);
+            if (!d_next(c) || !d_assign(c, V)) { c->ctx->Free(block); return false; }
+            d_bind(c, lskip);
+        }
+        return d_paste(c, block, n);
+    }
+    if (name == JS_ATOM_NULL) {
+        if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
+            return d_bail(c, "destructuring target");
+        name = s->token.u.ident.atom;
+        {
+            int nt = peek_token(s, FALSE);
+            if (nt != ',' && nt != '=' && nt != '}' && nt != ']')
+                return d_bail(c, "destructuring target");
+        }
+        d_atom(c, name);
+        D_TRY(d_next(c));
+    }
+    if (name == JS_ATOM_arguments || name == JS_ATOM_eval)
+        return d_bail(c, "arguments or eval");
+    if (s->token.val == '=') {
+        uint32_t lhas = d_label(c);
+        d_op(c, RegOp::isundef_any, D_BT, d_temp(c, V));
+        d_jump(c, RegOp::jfalse_boolean, D_BT, lhas);
+        D_TRY(d_next(c));
+        D_TRY(d_assign(c, V));
+        d_name_anon(c, V, name);
+        d_bind(c, lhas);
+    }
+    d_vput(c, d_temp(c, V), name, mode);
+    return true;
+}
+
+/* a destructuring pattern at the current token ('[' or '{'); the value is in temp d and the
+   temps above d are used. mode: 0 assigns (var and plain assignment), 1 initialises (let, const) */
+static bool d_pat(DCtx *c, int d, int mode)
+{
+    JSParseState *s = c->s;
+    if (d > 110 || c->tdepth > 12)
+        return d_bail(c, "destructuring too deep");
+    if (s->token.val == '{') {
+        int bits = 0, X = -1, b = d + 1;
+        js_parse_skip_parens_token(s, &bits, FALSE);
+        if (bits & SKIP_HAS_ELLIPSIS) {
+            X = d + 1; b = d + 2;
+            d_op(c, RegOp::new_object, d_temp(c, X));
+        }
+        D_TRY(d_next(c));
+        d_op(c, RegOp::chkcoerce_any, d_temp(c, d));
+        while (s->token.val != '}') {
+            JSAtom atom = JS_ATOM_NULL, shorthand = JS_ATOM_NULL;
+            bool computed = false;
+            if (s->token.val == TOK_ELLIPSIS) {
+                JSAtom name;
+                if (X < 0)
+                    return d_bail(c, "object rest");
+                D_TRY(d_next(c));
+                if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
+                    return d_bail(c, "rest target");
+                name = s->token.u.ident.atom;
+                if (name == JS_ATOM_arguments || name == JS_ATOM_eval)
+                    return d_bail(c, "arguments or eval");
+                d_atom(c, name);
+                D_TRY(d_next(c));
+                if (s->token.val != '}')
+                    return d_bail(c, "rest must be last");
+                d_op(c, RegOp::copyrest_any, d_temp(c, b), d_temp(c, d), d_temp(c, X));
+                d_vput(c, d_temp(c, b), name, mode);
+                break;
+            }
+            if (s->token.val == TOK_IDENT) {
+                atom = d_atom(c, s->token.u.ident.atom);
+                if (!s->token.u.ident.is_reserved)
+                    shorthand = atom;
+                D_TRY(d_next(c));
+            } else if (s->token.val == TOK_STRING) {
+                D_TRY(d_string_atom(c, &atom));
+                D_TRY(d_next(c));
+            } else if (s->token.val == '[') {
+                computed = true;
+                D_TRY(d_next(c));
+                D_TRY(d_assign(c, b));
+                D_TRY(d_expect(c, ']'));
+                d_op(c, RegOp::tokey_any, d_temp(c, b), d_temp(c, b), d_temp(c, d));
+            } else {
+                return d_bail(c, "pattern property name");
+            }
+            if (s->token.val == ':') {
+                shorthand = JS_ATOM_NULL;
+                D_TRY(d_next(c));
+            } else if (shorthand == JS_ATOM_NULL) {
+                return d_bail(c, "pattern property");
+            } else if (shorthand == JS_ATOM_arguments || shorthand == JS_ATOM_eval) {
+                return d_bail(c, "arguments or eval");
+            }
+            if (computed) {
+                if (X >= 0) {
+                    d_op(c, RegOp::ld_null_any, d_temp(c, b + 1));
+                    d_op(c, RegOp::defidx_any, d_temp(c, X), d_temp(c, b), d_temp(c, b + 1));
+                }
+                d_op(c, RegOp::getidx_any, d_temp(c, b), d_temp(c, d), d_temp(c, b));
+            } else {
+                if (X >= 0) {
+                    d_op(c, RegOp::ld_null_any, d_temp(c, b));
+                    d_k(c, RegOp::deff_any, d_temp(c, X), d_temp(c, b), d_const(c, ConstKind::atom, atom));
+                }
+                d_k(c, RegOp::getf_any, d_temp(c, b), d_temp(c, d), d_const(c, ConstKind::atom, atom));
+            }
+            D_TRY(d_pat_target(c, b, mode, shorthand));
+            if (s->token.val == '}')
+                break;
+            D_TRY(d_expect(c, ','));
+        }
+        return d_expect(c, '}');
+    }
+    if (s->token.val == '[') {
+        int I = d + 1, E = d + 3, V = d + 4;
+        uint32_t lexc = d_label(c), lend = d_label(c);
+        D_TRY(d_next(c));
+        d_op(c, RegOp::forof_start, d_temp(c, I), d_temp(c, d));
+        d_temp(c, I + 1);
+        d_temp(c, V + 2);
+        d_jump(c, RegOp::settry, d_temp(c, E), lexc);
+        c->tdepth++;
+        while (s->token.val != ']') {
+            uint32_t ln = d_label(c);
+            DInst *nx;
+            if (s->token.val == ',') {
+                nx = d_new(c, (uint16_t)RegOp::forof_next, DK_PLAIN);
+                nx->a = d_temp(c, V); nx->b = d_temp(c, I); nx->label = ln;
+                d_bind(c, ln);
+                D_TRY(d_next(c));
+                continue;
+            }
+            if (s->token.val == TOK_ELLIPSIS) {
+                uint32_t lloop = d_label(c), ldn = d_label(c);
+                D_TRY(d_next(c));
+                d_call(c, RegOp::arrayfrom, d_temp(c, V), d_temp(c, V), IR_NO_REG, d_temp(c, V), 0);
+                d_ldk_int(c, d_temp(c, V + 1), 0);
+                d_bind(c, lloop);
+                nx = d_new(c, (uint16_t)RegOp::forof_next, DK_PLAIN);
+                nx->a = d_temp(c, V + 2); nx->b = d_temp(c, I); nx->label = ldn;
+                d_op(c, RegOp::arrpush, d_temp(c, V), d_temp(c, V + 2));
+                d_jump(c, RegOp::jmp, IR_NO_REG, lloop);
+                d_bind(c, ldn);
+                D_TRY(d_pat_target(c, V, mode, JS_ATOM_NULL));
+                if (s->token.val != ']')
+                    return d_bail(c, "rest must be last");
+                break;
+            }
+            nx = d_new(c, (uint16_t)RegOp::forof_next, DK_PLAIN);
+            nx->a = d_temp(c, V); nx->b = d_temp(c, I); nx->label = ln;
+            d_bind(c, ln);
+            D_TRY(d_pat_target(c, V, mode, JS_ATOM_NULL));
+            if (s->token.val == ']')
+                break;
+            D_TRY(d_expect(c, ','));
+        }
+        D_TRY(d_next(c));
+        d_op(c, RegOp::endtry, IR_NO_REG);
+        c->tdepth--;
+        d_op(c, RegOp::iterclose, d_temp(c, I));
+        d_jump(c, RegOp::jmp, IR_NO_REG, lend);
+        d_bind(c, lexc);
+        d_op(c, RegOp::iterclose_throw, d_temp(c, I), d_temp(c, E));
+        d_bind(c, lend);
+        return true;
+    }
+    return d_bail(c, "pattern");
+}
+
 /* var, let and const declarations; the keyword token has been consumed */
 static bool d_var(DCtx *c, int tok)
 {
     JSParseState *s = c->s;
     for (;;) {
         JSAtom atom;
+        if (s->token.val == '[' || s->token.val == '{') {
+            /* a pattern: its code is made first, as the stack path does, and runs after the value */
+            int i0 = c->D->ninsts, n;
+            DInst *block;
+            D_TRY(d_pat(c, c->base, tok == TOK_VAR ? 0 : 1));
+            block = d_cut(c, i0, &n);
+            if (c->hard || c->why) { c->ctx->Free(block); return false; }
+            if (s->token.val != '=') { c->ctx->Free(block); return d_bail(c, "pattern without value"); }
+            if (!d_next(c) || !d_assign(c, c->base)) { c->ctx->Free(block); return false; }
+            D_TRY(d_paste(c, block, n));
+            if (s->token.val == ',') {
+                D_TRY(d_next(c));
+                continue;
+            }
+            break;
+        }
         if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
             return d_bail(c, "unsupported declaration");
         atom = s->token.u.ident.atom;
