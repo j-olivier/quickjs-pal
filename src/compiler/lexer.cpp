@@ -225,6 +225,7 @@ typedef struct JSVarDef {
        the definition of the 'var' variables (they have scope_level =
        0) */
     int func_pool_idx;
+    uint32_t sig; /* packed signature of a typed function declaration (see types.cpp), 0 if none */
 } JSVarDef;
 
 typedef struct JSFunctionDef {

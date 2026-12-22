@@ -1069,6 +1069,13 @@ static __exception int js_parse_function_decl2(JSParseState *s,
                     s->cur_func->args[var_idx - ARGUMENT_VAR_OFFSET].func_pool_idx = idx;
                 } else {
                     s->cur_func->vars[var_idx].func_pool_idx = idx;
+                    if (s->cur_func->js_mode & JS_MODE_TYPES) {
+                        /* a typed function declaration cannot be reassigned, so
+                           its signature is known where it is called */
+                        s->cur_func->vars[var_idx].sig = tp_pack_sig(fd);
+                        if (s->cur_func->vars[var_idx].sig)
+                            s->cur_func->vars[var_idx].is_const = 1;
+                    }
                 }
             } else {
                 JSAtom func_var_name;

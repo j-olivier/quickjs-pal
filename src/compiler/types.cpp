@@ -114,13 +114,48 @@ static inline bool tp_is_int(JSStaticType t)
     return t == JSStaticType::JS_TYPE_I32 || t == JSStaticType::JS_TYPE_INT;
 }
 
+static inline bool tp_is_num(JSStaticType t)
+{
+    return t == JSStaticType::JS_TYPE_I32 || t == JSStaticType::JS_TYPE_INT ||
+           t == JSStaticType::JS_TYPE_F64;
+}
+
+/* Stack values at or above TP_FUNC_BASE stand for a call target whose typed
+   signature is known: TP_FUNC_BASE + index in TypePass.callee. A signature
+   is packed in 32 bits: bit 31 set, the return type in bits 0-1, the number
+   of parameters in bits 2-5 and the type of parameter i in bits 6+2i. */
+#define TP_FUNC_BASE 8
+#define TP_MAX_CALLEES 32
+#define TP_SIG_MAX_ARGS 12
+
+static inline bool tp_is_func(JSStaticType t)
+{
+    return (uint8_t)t >= TP_FUNC_BASE;
+}
+
+/* signature of a typed function declaration, 0 if it has none */
+static uint32_t tp_pack_sig(const JSFunctionDef *fd)
+{
+    uint32_t sig;
+    int i;
+    if (!(fd->js_mode & JS_MODE_TYPES) || fd->func_kind != JS_FUNC_NORMAL ||
+        !fd->has_simple_parameter_list || fd->arg_count > TP_SIG_MAX_ARGS)
+        return 0;
+    if (!fd->has_typed_args && fd->ret_type == JSStaticType::JS_TYPE_NONE)
+        return 0;
+    sig = 0x80000000u | (uint32_t)fd->ret_type | ((uint32_t)fd->arg_count << 2);
+    for (i = 0; i < fd->arg_count; i++)
+        sig |= (uint32_t)fd->args[i].var_type << (6 + 2 * i);
+    return sig;
+}
+
 static inline JSStaticType type_join(JSStaticType a, JSStaticType b)
 {
     if (a == b)
         return a;
     if (tp_is_int(a) && tp_is_int(b))
         return JSStaticType::JS_TYPE_INT;
-    if (a != JSStaticType::JS_TYPE_NONE && b != JSStaticType::JS_TYPE_NONE)
+    if (tp_is_num(a) && tp_is_num(b))
         return JSStaticType::JS_TYPE_F64;
     return JSStaticType::JS_TYPE_NONE;
 }
@@ -141,7 +176,12 @@ typedef struct TypePass {
     int work_len;
     BOOL bail;              /* the analysis gave up: do not rewrite anything */
     BOOL rewrite;
-    int err_pc;             /* first proven type error (check_i32 of an f64), or -1 */
+    int err_pc;             /* first proven type error, or -1 */
+    int err_arg;            /* >= 0: argument of a call to err_callee, else a store */
+    JSAtom err_callee;
+    uint32_t callee_sig[TP_MAX_CALLEES];
+    JSAtom callee_name[TP_MAX_CALLEES];
+    int ncallees;
 } TypePass;
 
 static void tp_enqueue(TypePass *p, int li)
@@ -205,6 +245,86 @@ static JSStaticType tp_const_type(TypePass *p, int idx)
     if (JS_TAG_IS_FLOAT64(v.tag()))
         return JSStaticType::JS_TYPE_F64;
     return JSStaticType::JS_TYPE_NONE;
+}
+
+/* stack type of a call target that is the typed function declaration vd */
+static JSStaticType tp_callee_type(TypePass *p, const JSVarDef *vd)
+{
+    int i;
+    if (!vd->sig || !vd->is_const)
+        return JSStaticType::JS_TYPE_NONE;
+    for (i = 0; i < p->ncallees; i++)
+        if (p->callee_sig[i] == vd->sig && p->callee_name[i] == vd->var_name)
+            return (JSStaticType)(TP_FUNC_BASE + i);
+    if (p->ncallees >= TP_MAX_CALLEES)
+        return JSStaticType::JS_TYPE_NONE;
+    p->callee_sig[p->ncallees] = vd->sig;
+    p->callee_name[p->ncallees] = vd->var_name;
+    return (JSStaticType)(TP_FUNC_BASE + p->ncallees++);
+}
+
+/* local variable 'idx' of the function being analysed */
+static JSStaticType tp_loc_value(TypePass *p, int idx)
+{
+    JSFunctionDef *fd = p->fd;
+    if (idx < 0 || idx >= fd->var_count || !(fd->js_mode & JS_MODE_TYPES))
+        return JSStaticType::JS_TYPE_NONE;
+    if (fd->vars[idx].var_type != JSStaticType::JS_TYPE_NONE)
+        return fd->vars[idx].var_type;
+    return tp_callee_type(p, &fd->vars[idx]);
+}
+
+/* closure variable 'idx': follow it up to the function declaring it */
+static JSStaticType tp_ref_value(TypePass *p, int idx)
+{
+    JSFunctionDef *fd = p->fd;
+    int depth;
+    if (!(fd->js_mode & JS_MODE_TYPES))
+        return JSStaticType::JS_TYPE_NONE;
+    for (depth = 0; depth < 64; depth++) {
+        const JSClosureVar *cv;
+        if (idx < 0 || idx >= fd->closure_var_count || !fd->parent)
+            return JSStaticType::JS_TYPE_NONE;
+        cv = &fd->closure_var[idx];
+        if (cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_REF) {
+            idx = cv->var_idx;
+            fd = fd->parent;
+            continue;
+        }
+        if (cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_LOCAL)
+            return JSStaticType::JS_TYPE_NONE;
+        fd = fd->parent;
+        if (cv->var_idx >= fd->var_count || !(fd->js_mode & JS_MODE_TYPES))
+            return JSStaticType::JS_TYPE_NONE;
+        return tp_callee_type(p, &fd->vars[cv->var_idx]);
+    }
+    return JSStaticType::JS_TYPE_NONE;
+}
+
+/* the result of the call of a target of the given type with 'argc' arguments
+   at st[depth - argc .. depth - 1]; reports the first argument type error */
+static JSStaticType tp_call_result(TypePass *p, JSStaticType callee, const JSStaticType *args, int argc, int pc)
+{
+    int k = (int)(uint8_t)callee - TP_FUNC_BASE, i, n;
+    uint32_t sig;
+    if (k < 0 || k >= p->ncallees)
+        return JSStaticType::JS_TYPE_NONE;
+    sig = p->callee_sig[k];
+    n = (sig >> 2) & 15;
+    if (p->rewrite && p->err_pc < 0) {
+        for (i = 0; i < n; i++) {
+            JSStaticType pt = (JSStaticType)((sig >> (6 + 2 * i)) & 3);
+            JSStaticType at = i < argc ? args[i] : JSStaticType::JS_TYPE_NONE;
+            if ((pt == JSStaticType::JS_TYPE_I32 && at == JSStaticType::JS_TYPE_F64) ||
+                (pt != JSStaticType::JS_TYPE_NONE && i >= argc)) {
+                p->err_pc = pc;
+                p->err_arg = i;
+                p->err_callee = p->callee_name[k];
+                break;
+            }
+        }
+    }
+    return (JSStaticType)(sig & 3);
 }
 
 /* return TRUE if the instruction at 'pc' stores into the argument 'idx' */
@@ -283,14 +403,29 @@ static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
             break;
         /* variables */
         case OP_get_loc: case OP_get_loc_check:
-            st[depth++] = tp_var_type(p, FALSE, get_u16(bc + pc + 1));
+            st[depth++] = tp_loc_value(p, get_u16(bc + pc + 1));
             break;
         case OP_get_loc8:
-            st[depth++] = tp_var_type(p, FALSE, bc[pc + 1]);
+            st[depth++] = tp_loc_value(p, bc[pc + 1]);
             break;
         case OP_get_loc0: case OP_get_loc1: case OP_get_loc2: case OP_get_loc3:
-            st[depth++] = tp_var_type(p, FALSE, op - OP_get_loc0);
+            st[depth++] = tp_loc_value(p, op - OP_get_loc0);
             break;
+        case OP_get_var_ref: case OP_get_var_ref_check:
+            st[depth++] = tp_ref_value(p, get_u16(bc + pc + 1));
+            break;
+        case OP_get_var_ref0: case OP_get_var_ref1: case OP_get_var_ref2: case OP_get_var_ref3:
+            st[depth++] = tp_ref_value(p, op - OP_get_var_ref0);
+            break;
+        case OP_call: case OP_call0: case OP_call1: case OP_call2: case OP_call3: {
+            int argc = op == OP_call ? get_u16(bc + pc + 1) : op - OP_call0;
+            JSStaticType rt0 = JSStaticType::JS_TYPE_NONE;
+            if (depth > argc && tp_is_func(st[depth - 1 - argc]))
+                rt0 = tp_call_result(p, st[depth - 1 - argc], st + depth - argc, argc, pc);
+            depth -= argc + 1;
+            st[depth++] = rt0;
+            break;
+        }
         case OP_get_arg:
             this_arg = get_u16(bc + pc + 1);
             st[depth++] = tp_var_type(p, TRUE, this_arg);
@@ -318,8 +453,17 @@ static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
             break;
         case OP_nop:
             break;
-        case OP_set_loc: case OP_set_loc_check: case OP_set_loc8:
-        case OP_set_loc0: case OP_set_loc1: case OP_set_loc2: case OP_set_loc3:
+        case OP_set_loc: case OP_set_loc8:
+        case OP_set_loc0: case OP_set_loc1: case OP_set_loc2: case OP_set_loc3: {
+            /* a hoisted function declaration (fclosure; set_loc) keeps the signature of its variable */
+            int li = op == OP_set_loc ? get_u16(bc + pc + 1) :
+                op == OP_set_loc8 ? bc[pc + 1] : op - OP_set_loc0;
+            if (TOP(0) == JSStaticType::JS_TYPE_NONE && li >= 0 && li < p->fd->var_count &&
+                p->fd->vars[li].sig && p->fd->vars[li].func_pool_idx >= 0)
+                TOP(0) = tp_loc_value(p, li);
+            break;
+        }
+        case OP_set_loc_check:
         case OP_set_arg: case OP_set_arg0: case OP_set_arg1: case OP_set_arg2:
         case OP_set_arg3:
             /* the value stays on the stack */
@@ -337,7 +481,7 @@ static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
             TOP(0) = JSStaticType::JS_TYPE_I32;
             break;
         case OP_check_f64:
-            if (TOP(0) != JSStaticType::JS_TYPE_NONE) {
+            if (tp_is_num(TOP(0))) {
                 if (!(prev_arg >= 0 && tp_is_store_arg(p, pc + 1, prev_arg)))
                     SET_OP(OP_nop);
             } else {
@@ -355,7 +499,7 @@ static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
                 rt = JSStaticType::JS_TYPE_I32;
             } else if (tp_is_int(t0) && tp_is_int(t1)) {
                 rt = JSStaticType::JS_TYPE_INT;
-            } else if (t0 != JSStaticType::JS_TYPE_NONE && t1 != JSStaticType::JS_TYPE_NONE) {
+            } else if (tp_is_num(t0) && tp_is_num(t1)) {
                 rt = JSStaticType::JS_TYPE_F64;
             } else {
                 rt = JSStaticType::JS_TYPE_NONE;
@@ -367,25 +511,25 @@ static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
             t1 = TOP(1);
             depth--;
             TOP(0) = (tp_is_int(t0) && tp_is_int(t1)) ? JSStaticType::JS_TYPE_INT :
-                (t0 != JSStaticType::JS_TYPE_NONE && t1 != JSStaticType::JS_TYPE_NONE) ?
+                (tp_is_num(t0) && tp_is_num(t1)) ?
                 JSStaticType::JS_TYPE_F64 : JSStaticType::JS_TYPE_NONE;
             break;
         case OP_div: case OP_pow: case OP_shr:
             t0 = TOP(0);
             t1 = TOP(1);
             depth--;
-            TOP(0) = (t0 != JSStaticType::JS_TYPE_NONE && t1 != JSStaticType::JS_TYPE_NONE) ?
+            TOP(0) = (tp_is_num(t0) && tp_is_num(t1)) ?
                 JSStaticType::JS_TYPE_F64 : JSStaticType::JS_TYPE_NONE;
             break;
         case OP_and: case OP_or: case OP_xor: case OP_shl: case OP_sar:
             t0 = TOP(0);
             t1 = TOP(1);
             depth--;
-            TOP(0) = (t0 != JSStaticType::JS_TYPE_NONE && t1 != JSStaticType::JS_TYPE_NONE) ?
+            TOP(0) = (tp_is_num(t0) && tp_is_num(t1)) ?
                 JSStaticType::JS_TYPE_I32 : JSStaticType::JS_TYPE_NONE;
             break;
         case OP_not:
-            TOP(0) = (TOP(0) != JSStaticType::JS_TYPE_NONE) ? JSStaticType::JS_TYPE_I32 : JSStaticType::JS_TYPE_NONE;
+            TOP(0) = tp_is_num(TOP(0)) ? JSStaticType::JS_TYPE_I32 : JSStaticType::JS_TYPE_NONE;
             break;
         case OP_plus:
             /* the result is always a number (or an exception) */
@@ -396,13 +540,13 @@ static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
             /* i32 operands can overflow to a float64, e.g. -0 or INT32_MAX + 1 */
             if (tp_is_int(TOP(0)))
                 TOP(0) = JSStaticType::JS_TYPE_INT;
-            else if (TOP(0) != JSStaticType::JS_TYPE_NONE)
+            else if (tp_is_num(TOP(0)))
                 TOP(0) = JSStaticType::JS_TYPE_F64;
             break;
         case OP_post_inc: case OP_post_dec:
             /* a -> a(numeric) a+1 */
             t0 = TOP(0);
-            if (t0 == JSStaticType::JS_TYPE_NONE) {
+            if (!tp_is_num(t0)) {
                 st[depth++] = JSStaticType::JS_TYPE_NONE;
             } else {
                 st[depth++] = tp_is_int(t0) ? JSStaticType::JS_TYPE_INT : JSStaticType::JS_TYPE_F64;
@@ -436,9 +580,15 @@ static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
             st[depth] = JSStaticType::JS_TYPE_NONE;
             tp_merge(p, pc + 1 + (int32_t)get_u32(bc + pc + 1), depth + 1, st);
             break;
+        case OP_tail_call: {
+            int argc = get_u16(bc + pc + 1);
+            if (depth > argc && tp_is_func(st[depth - 1 - argc]))
+                tp_call_result(p, st[depth - 1 - argc], st + depth - argc, argc, pc);
+            return;
+        }
         case OP_return: case OP_return_undef: case OP_return_async:
         case OP_throw: case OP_throw_error: case OP_ret:
-        case OP_tail_call: case OP_tail_call_method:
+        case OP_tail_call_method:
             return;
         case OP_with_get_var: case OP_with_put_var: case OP_with_delete_var:
         case OP_with_make_ref: case OP_with_get_ref:
@@ -574,6 +724,14 @@ static int tp_report_error(TypePass *p)
     const char *fname, *vname = "";
     const char *what = "value";
 
+    if (p->err_arg >= 0) {
+        fname = fd->func_name == JS_ATOM_NULL ? "<anonymous>" : JS_AtomGetStr(ctx, fbuf, sizeof(fbuf), fd->func_name);
+        vname = JS_AtomGetStr(ctx, vbuf, sizeof(vbuf), p->err_callee);
+        ctx->ThrowSyntaxError("type error in '%s': bad argument %d in the call of '%s' (an f64 for an i32 parameter, or a missing argument)",
+                              fname, p->err_arg + 1, vname);
+        return -1;
+    }
+
     if (op == OP_put_loc || op == OP_set_loc || op == OP_put_loc_check || op == OP_put_loc_check_init)
         idx = get_u16(bc + pc + 1);
     else if (op == OP_put_loc8 || op == OP_set_loc8)
@@ -588,7 +746,7 @@ static int tp_report_error(TypePass *p)
     } else if (op == OP_return) {
         what = "return value";
     }
-    fname = JS_AtomGetStr(ctx, fbuf, sizeof(fbuf), fd->func_name);
+    fname = fd->func_name == JS_ATOM_NULL ? "<anonymous>" : JS_AtomGetStr(ctx, fbuf, sizeof(fbuf), fd->func_name);
     ctx->ThrowSyntaxError("type error in '%s': cannot assign an f64 to the i32 %s%s%s (use | 0 to convert)",
                           fname, what, vname[0] ? " " : "", vname);
     return -1;
@@ -606,6 +764,7 @@ static int js_resolve_types(JSContext *ctx, JSFunctionDef *fd, int stack_size)
         return 0;
     memset(p, 0, sizeof(*p));
     p->err_pc = -1;
+    p->err_arg = -1;
     p->ctx = ctx;
     p->fd = fd;
     p->bc = fd->byte_code.buf;
