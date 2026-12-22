@@ -20,6 +20,16 @@ static __exception int js_parse_export(JSParseState *s)
         return -1;
 
     tok = s->token.val;
+    if ((s->cur_func->js_mode & JS_MODE_TYPES) &&
+        (tok == TOK_INTERFACE ||
+         (tok == TOK_IDENT && peek_token(s, TRUE) == TOK_IDENT &&
+          (s->token.u.ident.atom == JS_ATOM_type ||
+           s->token.u.ident.atom == JS_ATOM_interface)))) {
+        /* 'export type' and 'export interface' only exist for the type system */
+        if (tok == TOK_INTERFACE || s->token.u.ident.atom == JS_ATOM_interface)
+            return js_parse_interface_decl(s);
+        return js_parse_type_alias_decl(s);
+    }
     if (tok == TOK_CLASS) {
         return js_parse_class(s, FALSE, JSParseExportEnum::JS_PARSE_EXPORT_NAMED);
     } else if (tok == TOK_FUNCTION ||

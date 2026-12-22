@@ -91,4 +91,6 @@ accepts(W("function f(a: i32 | string, b: Array<Array<i32>>, c: { x: i32 }): i32
 accepts(W("function f(a: f64): f64 { return (a as f64) * 2; }\nreturn f(1.5);"), 3);
 accepts(W("const type = 5; let as = 2; return type + as;"), 7);
 rejects(W("type N = i32;\nfunction f(a: f64): N { let x: N = a; return x; }\nreturn f(1);"), /i32 variable x/);
+accepts(W("function f(a: i32 | null): i32 { const b = a!; return b! + 1; }\nreturn f(4) + (1 !== 2 ? 1 : 0) + (!false ? 1 : 0);"), 7);
+rejects("(function(){ let a = 1; return a!; })()", /expecting/);
 console.log("typecheck typescript OK");

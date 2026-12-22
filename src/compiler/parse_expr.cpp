@@ -3292,6 +3292,12 @@ static __exception int js_parse_unary(JSParseState *s, int parse_flags)
     default:
         if (js_parse_postfix_expr(s, PF_POSTFIX_CALL))
             return -1;
+        /* non-null assertion 'e!' ("use types" mode): erased */
+        while (s->token.val == '!' && !s->got_lf &&
+               (s->cur_func->js_mode & JS_MODE_TYPES)) {
+            if (next_token(s))
+                return -1;
+        }
         if (!s->got_lf &&
             (s->token.val == TOK_DEC || s->token.val == TOK_INC)) {
             int opcode, op, scope, label;
