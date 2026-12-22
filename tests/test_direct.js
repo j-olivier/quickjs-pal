@@ -277,4 +277,73 @@ assert(trycap()(), 3);
 function reassign() { var f = function () { return 1; }; f = function () { return 2; }; return f(); }
 assert(reassign(), 2);
 
+/* for-in and for-of */
+function fo1(a) { var s = 0; for (var x of a) s += x; return s; }
+assert(fo1([1, 2, 3, 4]), 10);
+function fo2(a) { var s = ""; for (let x of a) s += x; return s; }
+assert(fo2("héllo"), "héllo");
+function fo3() { function* g() { yield 1; yield 2; yield 3; } var r = []; for (const v of g()) r.push(v * 2); return r.join(); }
+assert(fo3(), "2,4,6");
+var forlog = [];
+function mkit(n) {
+    var i = 0;
+    return { [Symbol.iterator]() { return this; },
+        next() { return i < n ? { value: i++, done: false } : { value: undefined, done: true }; },
+        return() { forlog.push("ret"); return {}; } };
+}
+function fo4() { var s = 0; for (var v of mkit(10)) { if (v == 3) break; s += v; } return s; }
+assert(fo4(), 3); assert(forlog.join(), "ret");
+forlog = [];
+function fo5() { var s = 0; for (var v of mkit(5)) { if (v % 2) continue; s += v; } return s; }
+assert(fo5(), 6); assert(forlog.length, 0);
+function fo6() { for (var v of mkit(5)) { if (v == 2) return v * 10; } return -1; }
+assert(fo6(), 20); assert(forlog.join(), "ret");
+forlog = [];
+function fo7() {
+    var r = [];
+    outer: for (var a of mkit(3)) { for (var b of mkit(3)) { if (b == 1) continue outer; r.push(a + ":" + b); } }
+    return r.join();
+}
+assert(fo7(), "0:0,1:0,2:0"); assert(forlog.length, 3);
+forlog = [];
+function fo8() { try { for (var v of mkit(5)) { if (v == 1) throw new Error("boom"); } } catch (e) { return e.message; } }
+assert(fo8(), "boom"); assert(forlog.join(), "ret");
+forlog = [];
+function fo9() {
+    var it = { [Symbol.iterator]() { return this; }, next() { throw new Error("nx"); }, return() { forlog.push("bad"); return {}; } };
+    try { for (var v of it) { } } catch (e) { return e.message; }
+}
+assert(fo9(), "nx"); assert(forlog.length, 0);
+function fo10() { var fs = []; for (let x of [1, 2, 3]) fs.push(() => x); return fs.map(f => f()).join(); }
+assert(fo10(), "1,2,3");
+function fo11() { var r = []; for (var i of [1, 2]) for (var j of [10, 20]) r.push(i + j); return r.join(); }
+assert(fo11(), "11,21,12,22");
+function fo12() { var r = []; var o = { a: 1, b: 2 }; for (var k in o) r.push(k); return r.join(); }
+assert(fo12(), "a,b");
+function fo13() { var P = function () { this.own = 1; }; P.prototype.inh = 2; var r = []; for (var k in new P()) r.push(k); return r.join(); }
+assert(fo13(), "own,inh");
+function fo14() { var o = { a: 1, b: 2, c: 3 }, r = []; for (var k in o) { delete o.b; r.push(k); } return r.join(); }
+assert(fo14(), "a,c");
+function fo15(o) { var n = 0; for (let k in o) { if (k == "x") break; n++; } return n; }
+assert(fo15({ p: 1, q: 2, x: 3, y: 4 }), 2); assert(fo15(null), 0); assert(fo15("abc"), 3);
+function fo16() { var k; var r = []; for (k in { u: 1, v: 2 }) r.push(k); return r.join() + k; }
+assert(fo16(), "u,vv");
+function fo17() { var r = []; for (var a of [1, 2, 3]) { try { if (a == 2) continue; r.push(a); } catch (e) { } } return r.join(); }
+assert(fo17(), "1,3");
+function fo18() { var r = []; for (var a of [1, 2, 3]) { try { if (a == 2) break; r.push(a); } catch (e) { } } return r.join(); }
+assert(fo18(), "1");
+function fo19() { for (var x of [1]) { try { return x; } catch (e) { } } }
+assert(fo19(), 1);
+function fo20() { try { for (var x of undefined) { } } catch (e) { return e instanceof TypeError; } }
+assert(fo20(), true);
+function fo21() { var r = []; for (const x of new Set([1, 2])) r.push(x); for (const [k, v] of new Map([[1, 2]])) r.push(k); return r.join(); }
+assert(fo21(), "1,2,1");
+forlog = [];
+function fo22() { var it = { [Symbol.iterator]() { return this; }, next() { return { value: 1, done: false }; }, return() { throw new Error("close"); } };
+    try { for (var v of it) { break; } } catch (e) { return e.message; } }
+assert(fo22(), "close");
+function fo23() { var it = { [Symbol.iterator]() { return this; }, next() { return { value: 1, done: false }; }, return() { throw new Error("close"); } };
+    try { for (var v of it) { throw new Error("body"); } } catch (e) { return e.message; } }
+assert(fo23(), "body");
+
 print("direct OK");

@@ -72,7 +72,8 @@ static void js_direct_free(JSContext *ctx, JSDirect *D, bool keep_atoms)
     ctx->Free(D);
 }
 
-struct DLoop { uint32_t brk, cont; JSAtom name; bool block; int tdepth, fin, scope; }; /* cont == IR_NO_LABEL: a switch or a labeled block */
+struct DLoop { uint32_t brk, cont; JSAtom name; bool block; int tdepth, ctdepth, fin, scope; }; /* cont == IR_NO_LABEL: a switch or a labeled block */
+struct DIter { int level, reg; }; /* a for-of loop: the handler depth inside it and its iterator temp */
 struct DLv { int kind; int end; int d; }; /* 1 identifier, 2 member, 3 index */
 
 struct DCtx {
@@ -90,6 +91,8 @@ struct DCtx {
     int anon_k;               /* index of the instruction to name it */
     int tdepth;               /* active exception handlers */
     int fin;                  /* of which belong to a try with a finally block */
+    DIter its[16];            /* the for-of loops being compiled, innermost last */
+    int nits;
     int base;                 /* first free temporary of the statements (a switch keeps its value below) */
     JSAtom pending_label;     /* label of the loop that is about to start */
     int bound_at;
@@ -381,8 +384,19 @@ static void d_push_loop(DCtx *c, uint32_t brk, uint32_t cont)
     l->brk = brk; l->cont = cont;
     l->name = c->pending_label;
     l->block = false;
-    l->tdepth = c->tdepth; l->fin = c->fin; l->scope = c->cur_scope;
+    l->tdepth = l->ctdepth = c->tdepth; l->fin = c->fin; l->scope = c->cur_scope;
     c->pending_label = JS_ATOM_NULL;
+}
+
+/* leave the exception handlers down to the given depth, closing the iterators of the for-of loops left */
+static void d_unwind(DCtx *c, int depth)
+{
+    for (int lvl = c->tdepth; lvl > depth; lvl--) {
+        d_op(c, RegOp::endtry, IR_NO_REG);
+        for (int i = c->nits - 1; i >= 0; i--)
+            if (c->its[i].level == lvl)
+                d_op(c, RegOp::iterclose, d_temp(c, c->its[i].reg));
+    }
 }
 static bool d_stmt(DCtx *c);
 
@@ -1349,6 +1363,8 @@ static bool d_stmt(DCtx *c)
         if (c->fin > 0) { ok = d_bail(c, "return in try-finally"); break; }
         if (!d_next(c)) { ok = false; break; }
         if (s->token.val == ';' || s->token.val == '}' || s->got_lf) {
+            if (c->nits > 0)
+                d_unwind(c, 0);
             d_ret_void(c);
             if (s->token.val == ';')
                 ok = d_next(c);
@@ -1357,6 +1373,8 @@ static bool d_stmt(DCtx *c)
             if (ok) {
                 if (c->fd->ret_type != JSStaticType::JS_TYPE_NONE)
                     d_check(c, d_temp(c, c->base), c->fd->ret_type);
+                if (c->nits > 0)
+                    d_unwind(c, 0);
                 d_op(c, RegOp::ret_any, d_temp(c, c->base));
                 ok = d_semi(c);
             }
@@ -1432,6 +1450,84 @@ static bool d_stmt(DCtx *c)
         if (s->token.val != '(') { ok = d_bail(c, "for await"); break; }
         if (!d_next(c)) { ok = false; break; }
         prev = d_push_scope(c);
+        {
+            /* for (var|let|const x of|in e) and for (x of|in e) */
+            JSParsePos hp;
+            JSAtom hname = JS_ATOM_NULL;
+            int htok = 0;
+            bool inof = false;
+            js_parse_get_pos(s, &hp);
+            if (s->token.val == TOK_VAR || s->token.val == TOK_LET || s->token.val == TOK_CONST) {
+                htok = s->token.val;
+                if (!d_next(c)) { ok = false; break; }
+            }
+            if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) {
+                hname = s->token.u.ident.atom;
+                if (!d_next(c)) { ok = false; break; }
+                inof = token_is_pseudo_keyword(s, JS_ATOM_of) || s->token.val == TOK_IN;
+            }
+            if (!inof) {
+                if (js_parse_seek_token(s, &hp)) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
+            } else {
+                bool is_of = s->token.val != TOK_IN;
+                int base0 = c->base, I = base0, E, V;
+                uint32_t lcont = d_label(c), lbrk = d_label(c), ldone = d_label(c), lexc = IR_NO_LABEL;
+                DLoop *l;
+                DInst *nx;
+                if (hname == JS_ATOM_arguments || hname == JS_ATOM_eval || hname == JS_ATOM_async || hname == JS_ATOM_using) {
+                    ok = d_bail(c, "for head name"); break;
+                }
+                if (base0 > 130 || c->tdepth > 12 || c->nits >= 15) { ok = d_bail(c, "for-of too deep"); break; }
+                d_atom(c, hname);
+                if (!d_next(c)) { ok = false; break; }
+                if (is_of ? !d_assign(c, base0) : !d_expr(c, base0)) { ok = false; break; }
+                d_leave(c, c->cur_scope);  /* close the scope after the expression: the closures see the TDZ values */
+                if (is_of) {
+                    d_op(c, RegOp::forof_start, d_temp(c, I), d_temp(c, I));
+                    d_temp(c, I + 1);
+                    E = I + 2; V = I + 3;
+                } else {
+                    d_op(c, RegOp::forin_start, d_temp(c, I), d_temp(c, I));
+                    V = I + 1; E = 0;
+                }
+                if (!d_expect(c, ')')) { ok = false; break; }
+                d_push_loop(c, lbrk, lcont);
+                l = &c->loops[c->nloops - 1];
+                l->scope = prev;
+                if (is_of) {
+                    lexc = d_label(c);
+                    d_jump(c, RegOp::settry, d_temp(c, E), lexc);
+                    c->tdepth++;
+                    l->ctdepth = c->tdepth;
+                    c->its[c->nits].level = c->tdepth;
+                    c->its[c->nits++].reg = I;
+                    c->base = base0 + 4;
+                } else {
+                    c->base = base0 + 2;
+                }
+                d_bind(c, lcont);
+                nx = d_new(c, (uint16_t)(is_of ? RegOp::forof_next : RegOp::forin_next), DK_PLAIN);
+                nx->a = d_temp(c, V); nx->b = d_temp(c, I); nx->label = ldone;
+                d_vput(c, d_temp(c, V), hname, htok == TOK_LET || htok == TOK_CONST ? 1 : 0);
+                ok = d_stmt(c);
+                c->nloops--;
+                if (!ok) break;
+                d_leave(c, c->cur_scope);  /* the closures of the iteration */
+                d_jump(c, RegOp::jmp, IR_NO_REG, lcont);
+                d_bind(c, ldone);
+                if (is_of) {
+                    d_op(c, RegOp::endtry, IR_NO_REG);
+                    c->tdepth--; c->nits--;
+                    d_jump(c, RegOp::jmp, IR_NO_REG, lbrk);
+                    d_bind(c, lexc);
+                    d_op(c, RegOp::iterclose_throw, d_temp(c, I), d_temp(c, E));
+                }
+                d_bind(c, lbrk);
+                c->base = base0;
+                d_pop_scope(c, prev);
+                break;
+            }
+        }
         if (s->token.val != ';') {
             int tok = s->token.val;
             if (tok == TOK_VAR || tok == TOK_LET || tok == TOK_CONST) {
@@ -1506,8 +1602,7 @@ static bool d_stmt(DCtx *c)
         if (c->fin > target->fin) { ok = d_bail(c, "jump out of try-finally"); break; }
         for (int sc = c->cur_scope; sc > target->scope; sc = c->fd->scopes[sc].parent)
             d_leave(c, sc);
-        for (int i = c->tdepth; i > target->tdepth; i--)
-            d_op(c, RegOp::endtry, IR_NO_REG);
+        d_unwind(c, is_break ? target->tdepth : target->ctdepth);
         d_jump(c, RegOp::jmp, IR_NO_REG, is_break ? target->brk : target->cont);
         ok = d_semi(c);
         break;
@@ -1679,7 +1774,7 @@ static bool d_stmt(DCtx *c)
                 DLoop *l;
                 lbrk = d_label(c);
                 l = &c->loops[c->nloops++];
-                l->brk = lbrk; l->cont = IR_NO_LABEL; l->name = name; l->block = true; l->tdepth = c->tdepth; l->fin = c->fin; l->scope = c->cur_scope;
+                l->brk = lbrk; l->cont = IR_NO_LABEL; l->name = name; l->block = true; l->tdepth = l->ctdepth = c->tdepth; l->fin = c->fin; l->scope = c->cur_scope;
                 ok = d_stmt(c);
                 c->nloops--;
                 if (ok)

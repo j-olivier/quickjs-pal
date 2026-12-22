@@ -97,7 +97,9 @@ static void *js_reg_alloc_cb(void *opaque, void *ptr, size_t size)
 static bool js_reg_has_try(const IRFunc &f)
 {
     for (uint32_t i = 0; i < f.ninsts; i++)
-        if (f.insts[i].op == (uint16_t)RegOp::settry)
+        if (f.insts[i].op == (uint16_t)RegOp::settry ||
+            f.insts[i].op == (uint16_t)RegOp::forof_start ||
+            f.insts[i].op == (uint16_t)RegOp::forof_next)
             return true;
     return false;
 }
@@ -360,6 +362,20 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
                 x->x = (int32_t)(uint32_t)payload;
                 x->y = (int32_t)(uint32_t)(payload >> 32);
                 break;
+            case RegOp::forof_start:
+            case RegOp::forof_next:
+                if (in.a + 1u >= f.nregs || in.b + 1u >= f.nregs)
+                    goto done;
+                if (op == RegOp::forof_start) {
+                    x->x = 0;
+                    break;
+                }
+                goto branch_target;
+            case RegOp::iterclose:
+            case RegOp::iterclose_throw:
+            case RegOp::forin_start:
+                x->x = 0;
+                break;
             case RegOp::closeloc:
             case RegOp::chkinit_any:
             case RegOp::chkinit_i32:
@@ -376,6 +392,7 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
                     rc->keep_argv = true;
                 break;
             case RegOp::jmp:
+            case RegOp::forin_next:
             case RegOp::settry:
             case RegOp::jtrue_boolean:
             case RegOp::jfalse_boolean:
@@ -385,7 +402,8 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
             case RegOp::jeq_f64: case RegOp::jne_f64:
             case RegOp::jnlt_f64: case RegOp::jnle_f64: case RegOp::jngt_f64: case RegOp::jnge_f64:
             case RegOp::jtrue_any:
-            case RegOp::jfalse_any: {
+            case RegOp::jfalse_any:
+            branch_target: {
                 int64_t tw = (int64_t)pos + n + in.imm;
                 if (tw < 0 || tw >= (int64_t)nwords || wordidx[tw] == 0xffffffffu)
                     goto done;
@@ -995,6 +1013,87 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
         case RO(closeloc):
             close_lexical_var(ctx, b, sf, in->x);
             break;
+        case RO(forof_start): {
+            JSValue it, method;
+            SETPC();
+            it = ctx->GetIterator(RB, FALSE);
+            if (JS_IsException(it))
+                goto exception;
+            set_value(ctx, &RA, it);
+            method = ctx->GetProperty(regs[in->a], JS_ATOM_next);
+            if (JS_IsException(method))
+                goto exception;
+            set_value(ctx, &regs[in->a + 1], method);
+            break;
+        }
+        case RO(forof_next): {
+            JSValue value = JS_UNDEFINED;
+            int done = 1;
+            if (likely(!JS_IsUndefined(regs[in->b]))) {
+                SETPC();
+                value = ctx->IteratorNext(regs[in->b], regs[in->b + 1], &done);
+                if (JS_IsException(value))
+                    done = -1;
+                if (done) {
+                    /* finished or failed: the iterator is not closed any more */
+                    set_value(ctx, &regs[in->b], JS_UNDEFINED);
+                    if (done < 0)
+                        goto exception;
+                    ctx->FreeValue(value);
+                    value = JS_UNDEFINED;
+                }
+            }
+            set_value(ctx, &RA, value);
+            if (done)
+                ip = insts + in->x;
+            break;
+        }
+        case RO(iterclose):
+            if (!JS_IsUndefined(RA)) {
+                JSValue it = RA;
+                int r;
+                RA = JS_UNDEFINED;
+                SETPC();
+                r = ctx->IteratorClose(it, FALSE);
+                ctx->FreeValue(it);
+                if (r)
+                    goto exception;
+            }
+            break;
+        case RO(iterclose_throw):
+            SETPC();
+            ctx->Throw(ctx->DupValue(RB));
+            if (!JS_IsUndefined(RA)) {
+                JSValue it = RA;
+                RA = JS_UNDEFINED;
+                ctx->IteratorClose(it, TRUE);
+                ctx->FreeValue(it);
+            }
+            goto exception;
+        case RO(forin_start): {
+            JSValue it;
+            SETPC();
+            it = build_for_in_iterator(ctx, ctx->DupValue(RB));
+            if (JS_IsException(it))
+                goto exception;
+            set_value(ctx, &RA, it);
+            break;
+        }
+        case RO(forin_next): {
+            JSValue tmp[3];
+            tmp[0] = RB;
+            SETPC();
+            if (js_for_in_next(ctx, tmp + 1))
+                goto exception;
+            if (tmp[2].as_int()) {
+                ctx->FreeValue(tmp[1]);
+                set_value(ctx, &RA, JS_UNDEFINED);
+                ip = insts + in->x;
+            } else {
+                set_value(ctx, &RA, tmp[1]);
+            }
+            break;
+        }
         case RO(endtry):
             if (nhandlers > 0)
                 nhandlers--;

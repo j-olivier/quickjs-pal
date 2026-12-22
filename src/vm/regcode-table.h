@@ -40,6 +40,13 @@ REGOP(jmp,     J, RF_BRANCH | RF_TERM, none, RNO, RNO, RNO)
 REGOP(settry,  RJ, RF_BRANCH, none, RD(any), RNO, RNO) /* push an exception handler: the exception goes to A, then jump */
 REGOP(endtry,  N, 0, none, RNO, RNO, RNO)
 REGOP(closeloc, RI, RF_SIDE, none, RU(any), RNO, RNO)  /* detach the closures of local variable imm (end of a scope) */              /* pop the innermost exception handler */
+/* iteration: the iterator is in register A (for-of: A+1 holds its next method) */
+REGOP(forof_start, R2, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO)   /* A, A+1 = iterator and next of the iterable B */
+REGOP(forof_next,  RRJ, RF_BRANCH | RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO) /* A = next value of the iterator B, B+1; jump when done */
+REGOP(iterclose,   R1, RF_THROWS | RF_SIDE, none, RU(any), RNO, RNO)       /* close the iterator A unless it is finished */
+REGOP(iterclose_throw, R2, RF_TERM | RF_THROWS | RF_SIDE, none, RU(any), RU(any), RNO) /* close the iterator A, then rethrow the exception B */
+REGOP(forin_start, R2, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO)
+REGOP(forin_next,  RRJ, RF_BRANCH | RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO)
 REGOP(jtrue_boolean,  RJ, RF_BRANCH, none, RU(boolean), RNO, RNO)
 REGOP(jfalse_boolean, RJ, RF_BRANCH, none, RU(boolean), RNO, RNO)
 REGOP(jtrue_any,      RJ, RF_BRANCH, none, RU(any), RNO, RNO)
