@@ -407,7 +407,7 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
                     s->args[var_idx - ARGUMENT_VAR_OFFSET].var_type :
                     s->vars[var_idx].var_type;
                 if (vtype != JSStaticType::JS_TYPE_NONE)
-                    dbuf_putc(bc, vtype == JSStaticType::JS_TYPE_I32 ? OP_check_i32 : OP_check_f64);
+                    dbuf_putc(bc, tp_check_op(vtype));
             }
             if (var_idx & ARGUMENT_VAR_OFFSET) {
                 dbuf_putc(bc, OP_get_arg + is_put);
@@ -2169,7 +2169,7 @@ static int find_jump_target(JSFunctionDef *s, int label0, int *pop, int *pline)
 static void push_short_int(DynBuf *bc_out, int val)
 {
 #if SHORT_OPCODES
-    if (val >= -1 && val <= 7) {
+    if (val >= -1 && val <= 4) {
         dbuf_putc(bc_out, OP_push_0 + val);
         return;
     }

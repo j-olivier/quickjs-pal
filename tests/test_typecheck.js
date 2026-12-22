@@ -56,3 +56,17 @@ accepts(H + "function ga6(a: i32): i32 { return a; }\ntry { ga6 = null; } catch 
 assert(typeof globalThis.ga6, "undefined");
 accepts("function ga7() { return 1; }\nga7();", 1);
 console.log("typecheck globals OK");
+/* Float64Array and Int32Array annotations */
+accepts(W("function sum(a: Float64Array, n: i32): f64 { let s: f64 = 0; for (let i: i32 = 0; i < n; i++) s = s + a[i]; return s; }\nreturn sum(new Float64Array([1, 2, 3.5]), 3);"), 6.5);
+accepts(W("function fill(a: Int32Array, n: i32): i32 { for (let i: i32 = 0; i < n; i++) a[i] = i * 2; return a[n - 1]; }\nreturn fill(new Int32Array(4), 4);"), 6);
+/* typed accesses are bounds checked: a read past the end is a RangeError, not undefined */
+accepts(W("function rd(a: Float64Array, i: i32): f64 { return a[i]; }\ntry { rd(new Float64Array(2), 2); } catch (e) { return e instanceof RangeError ? 1 : 0; }"), 1);
+accepts(W("function wr(a: Int32Array, i: i32): i32 { a[i] = 1; return 0; }\ntry { wr(new Int32Array(2), -1); } catch (e) { return e instanceof RangeError ? 1 : 0; }"), 1);
+/* the class is checked at the function entry */
+accepts(W("function rd(a: Float64Array): f64 { return a[0]; }\ntry { rd(new Int32Array(2)); } catch (e) { return e instanceof TypeError ? 1 : 0; }"), 1);
+accepts(W("function rd(a: Float64Array): f64 { return a[0]; }\ntry { rd([1]); } catch (e) { return e instanceof TypeError ? 1 : 0; }"), 1);
+/* the element type is known: an f64 element cannot go to an i32 variable */
+rejects(W("function f(a: Float64Array): i32 { let x: i32 = a[0]; return x; }"), /i32 variable x/);
+accepts(W("function f(a: Int32Array): i32 { let x: i32 = a[1]; return x; }\nreturn f(new Int32Array([5, 7]));"), 7);
+accepts(W("function f(a: Float64Array): f64 { a[1] = 2; a[0] = a[1] * 1.5; return a[0]; }\nreturn f(new Float64Array(2));"), 3);
+console.log("typecheck arrays OK");

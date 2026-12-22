@@ -90,8 +90,8 @@ static Kind kind_of(unsigned op)
     switch (op) {
     case OPS_nop: return K_NOP;
     case OPS_push_i32: case OPS_push_minus1: case OPS_push_0: case OPS_push_1:
-    case OPS_push_2: case OPS_push_3: case OPS_push_4: case OPS_push_5:
-    case OPS_push_6: case OPS_push_7: case OPS_push_i8: case OPS_push_i16:
+    case OPS_push_2: case OPS_push_3: case OPS_push_4:
+    case OPS_push_i8: case OPS_push_i16:
         return K_PUSH_INT;
     case OPS_push_const: case OPS_push_const8: return K_PUSH_CONST;
     case OPS_push_atom_value: return K_PUSH_ATOM;

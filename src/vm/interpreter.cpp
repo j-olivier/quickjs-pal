@@ -391,9 +391,6 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
         CASE(OP_push_2):
         CASE(OP_push_3):
         CASE(OP_push_4):
-        CASE(OP_push_5):
-        CASE(OP_push_6):
-        CASE(OP_push_7):
             *sp++ = ctx->NewInt32(opcode - OP_push_0);
             BREAK;
         CASE(OP_push_i8):
@@ -3277,6 +3274,86 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             sp[-2] = ctx->NewInt32((int32_t)((uint32_t)(sp[-2]).as_int() *
                                                 (uint32_t)(sp[-1]).as_int()));
             sp--;
+            BREAK;
+        CASE(OP_check_f64array):
+        CASE(OP_check_i32array):
+            {
+                JSValue v = sp[-1];
+                int cls = opcode == OP_check_f64array ? JS_CLASS_FLOAT64_ARRAY : JS_CLASS_INT32_ARRAY;
+                if (unlikely(v.tag() != JS_TAG_OBJECT ||
+                             JS_VALUE_GET_OBJ(v)->class_id != cls)) {
+                    sf->cur_pc = pc;
+                    ctx->ThrowTypeError(opcode == OP_check_f64array ?
+                                        "Float64Array expected" : "Int32Array expected");
+                    goto exception;
+                }
+            }
+            BREAK;
+        CASE(OP_get_el_ta):
+            {
+                JSObject *p;
+                uint32_t idx;
+                JSValue v;
+                if (unlikely(sp[-2].tag() != JS_TAG_OBJECT || sp[-1].tag() != JS_TAG_INT ||
+                             (JS_VALUE_GET_OBJ(sp[-2])->class_id != JS_CLASS_FLOAT64_ARRAY &&
+                              JS_VALUE_GET_OBJ(sp[-2])->class_id != JS_CLASS_INT32_ARRAY))) {
+                    sf->cur_pc = pc;
+                    ctx->ThrowTypeError("typed array access on a wrong type");
+                    goto exception;
+                }
+                p = JS_VALUE_GET_OBJ(sp[-2]);
+                idx = sp[-1].as_int();
+                if (unlikely(idx >= (uint32_t)p->u.array.count)) {
+                    sf->cur_pc = pc;
+                    ctx->ThrowRangeError("array index out of bounds");
+                    goto exception;
+                }
+                if (p->class_id == JS_CLASS_FLOAT64_ARRAY)
+                    v = __JS_NewFloat64(ctx, p->u.array.u.double_ptr[idx]);
+                else
+                    v = ctx->NewInt32(p->u.array.u.int32_ptr[idx]);
+                ctx->FreeValue(sp[-2]);
+                sp--;
+                sp[-1] = v;
+            }
+            BREAK;
+        CASE(OP_put_el_ta):
+            {
+                JSObject *p;
+                uint32_t idx;
+                int vtag = sp[-1].tag();
+                BOOL is_f64;
+                if (unlikely(sp[-3].tag() != JS_TAG_OBJECT || sp[-2].tag() != JS_TAG_INT))
+                    goto put_el_ta_type_error;
+                p = JS_VALUE_GET_OBJ(sp[-3]);
+                is_f64 = p->class_id == JS_CLASS_FLOAT64_ARRAY;
+                if (unlikely(!is_f64 && p->class_id != JS_CLASS_INT32_ARRAY))
+                    goto put_el_ta_type_error;
+                if (unlikely(is_f64 ? (vtag != JS_TAG_INT && !JS_TAG_IS_FLOAT64(vtag)) :
+                             vtag != JS_TAG_INT)) {
+                put_el_ta_type_error:
+                    sf->cur_pc = pc;
+                    ctx->ThrowTypeError("typed array store on a wrong type");
+                    goto exception;
+                }
+                idx = sp[-2].as_int();
+                if (unlikely(idx >= (uint32_t)p->u.array.count)) {
+                    sf->cur_pc = pc;
+                    ctx->ThrowRangeError("array index out of bounds");
+                    goto exception;
+                }
+                if (unlikely(p->u.typed_array->immutable)) {
+                    sf->cur_pc = pc;
+                    ctx->ThrowTypeError("ArrayBuffer is immutable");
+                    goto exception;
+                }
+                if (is_f64)
+                    p->u.array.u.double_ptr[idx] = vtag == JS_TAG_INT ? (double)sp[-1].as_int() : sp[-1].as_float64();
+                else
+                    p->u.array.u.int32_ptr[idx] = sp[-1].as_int();
+                ctx->FreeValue(sp[-3]);
+                sp -= 3;
+            }
             BREAK;
         CASE(OP_is_undefined_or_null):
             if ((sp[-1]).tag() == JS_TAG_UNDEFINED ||
