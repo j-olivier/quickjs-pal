@@ -450,7 +450,7 @@ static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
         switch (op) {
         /* constants */
         case OP_push_minus1: case OP_push_0: case OP_push_1: case OP_push_2:
-        case OP_push_3: case OP_push_4:
+
         case OP_push_i8: case OP_push_i16: case OP_push_i32:
             st[depth++] = JSStaticType::JS_TYPE_I32;
             break;
@@ -563,10 +563,10 @@ static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
             t1 = TOP(1);
             depth--;
             if (t1 == JSStaticType::JS_TYPE_F64ARR && t0 == JSStaticType::JS_TYPE_I32) {
-                SET_OP(OP_get_el_ta);
+                SET_OP(OP_get_el_f64);
                 TOP(0) = JSStaticType::JS_TYPE_F64;
             } else if (t1 == JSStaticType::JS_TYPE_I32ARR && t0 == JSStaticType::JS_TYPE_I32) {
-                SET_OP(OP_get_el_ta);
+                SET_OP(OP_get_el_i32);
                 TOP(0) = JSStaticType::JS_TYPE_I32;
             } else {
                 TOP(0) = JSStaticType::JS_TYPE_NONE;
@@ -577,10 +577,10 @@ static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
             t1 = TOP(1);
             if (TOP(2) == JSStaticType::JS_TYPE_F64ARR && t1 == JSStaticType::JS_TYPE_I32 &&
                 tp_is_num(t0))
-                SET_OP(OP_put_el_ta);
+                SET_OP(OP_put_el_f64);
             else if (TOP(2) == JSStaticType::JS_TYPE_I32ARR && t1 == JSStaticType::JS_TYPE_I32 &&
                      t0 == JSStaticType::JS_TYPE_I32)
-                SET_OP(OP_put_el_ta);
+                SET_OP(OP_put_el_i32);
             depth -= 3;
             break;
         /* arithmetic */

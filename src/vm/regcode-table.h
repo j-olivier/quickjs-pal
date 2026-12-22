@@ -131,6 +131,13 @@ REGOP(tokey_any, R3, RF_THROWS, none, RD(any), RU(any), RU(any)) /* a = ToProper
 REGOP(setidx_any, R3, RF_THROWS | RF_SIDE, none, RU(any), RU(any), RU(any))
 REGOP_GETARR(i32) REGOP_GETARR(f64)
 REGOP_SETARR(i32) REGOP_SETARR(f64)
+/* Float64Array / Int32Array element access: the object is checked at run time, bounds failures throw a RangeError */
+REGOP(chk_f64arr, R1, RF_THROWS, none, RU(any), RNO, RNO)
+REGOP(chk_i32arr, R1, RF_THROWS, none, RU(any), RNO, RNO)
+REGOP(getel_f64, R3, RF_THROWS | RF_SIDE, none, RD(f64), RU(any), RU(i32))
+REGOP(getel_i32, R3, RF_THROWS | RF_SIDE, none, RD(i32), RU(any), RU(i32))
+REGOP(setel_f64, R3, RF_THROWS | RF_SIDE, none, RU(any), RU(i32), RU(f64))
+REGOP(setel_i32, R3, RF_THROWS | RF_SIDE, none, RU(any), RU(i32), RU(i32))
 REGOP(deff_any, RRK, RF_THROWS | RF_SIDE, atom, RU(any), RU(any), RNO) /* define an own data property */
 REGOP(setname_any, RK, RF_THROWS | RF_SIDE, atom, RU(any), RNO, RNO) /* name an anonymous function */
 REGOP(ldthis, R1, 0, none, RD(any), RNO, RNO)

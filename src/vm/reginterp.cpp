@@ -266,6 +266,9 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
             case RegOp::getidx_any:
             case RegOp::tokey_any:
             case RegOp::setidx_any:
+            case RegOp::chk_f64arr: case RegOp::chk_i32arr:
+            case RegOp::getel_f64: case RegOp::getel_i32:
+            case RegOp::setel_f64: case RegOp::setel_i32:
             case RegOp::regexp_any:
             case RegOp::delete_any:
             case RegOp::tonum_any:
@@ -1300,6 +1303,72 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
             if (JS_SetPropertyValue(ctx, obj, ctx->DupValue(prop), ctx->DupValue(val),
                                     JS_PROP_THROW_STRICT) < 0)
                 goto exception;
+            break;
+        }
+        case RO(chk_f64arr):
+        case RO(chk_i32arr): {
+            int cls = in->op == RO(chk_f64arr) ? JS_CLASS_FLOAT64_ARRAY : JS_CLASS_INT32_ARRAY;
+            if (unlikely(RA.tag() != JS_TAG_OBJECT || JS_VALUE_GET_OBJ(RA)->class_id != cls)) {
+                SETPC();
+                ctx->ThrowTypeError(cls == JS_CLASS_FLOAT64_ARRAY ?
+                                    "Float64Array expected" : "Int32Array expected");
+                goto exception;
+            }
+            break;
+        }
+        case RO(getel_f64):
+        case RO(getel_i32): {
+            JSValue obj = RB;
+            int cls = in->op == RO(getel_f64) ? JS_CLASS_FLOAT64_ARRAY : JS_CLASS_INT32_ARRAY;
+            JSObject *p2;
+            uint32_t idx;
+            if (unlikely(obj.tag() != JS_TAG_OBJECT ||
+                         JS_VALUE_GET_OBJ(obj)->class_id != cls)) {
+                SETPC();
+                ctx->ThrowTypeError("typed array access on a wrong type");
+                goto exception;
+            }
+            p2 = JS_VALUE_GET_OBJ(obj);
+            idx = RC.as_int();
+            if (unlikely(idx >= (uint32_t)p2->u.array.count)) {
+                SETPC();
+                ctx->ThrowRangeError("array index out of bounds");
+                goto exception;
+            }
+            if (cls == JS_CLASS_FLOAT64_ARRAY)
+                RA = __JS_NewFloat64(ctx, p2->u.array.u.double_ptr[idx]);
+            else
+                RA = ctx->NewInt32(p2->u.array.u.int32_ptr[idx]);
+            break;
+        }
+        case RO(setel_f64):
+        case RO(setel_i32): {
+            JSValue obj = RA;
+            int cls = in->op == RO(setel_f64) ? JS_CLASS_FLOAT64_ARRAY : JS_CLASS_INT32_ARRAY;
+            JSObject *p2;
+            uint32_t idx;
+            if (unlikely(obj.tag() != JS_TAG_OBJECT ||
+                         JS_VALUE_GET_OBJ(obj)->class_id != cls)) {
+                SETPC();
+                ctx->ThrowTypeError("typed array store on a wrong type");
+                goto exception;
+            }
+            p2 = JS_VALUE_GET_OBJ(obj);
+            idx = RB.as_int();
+            if (unlikely(idx >= (uint32_t)p2->u.array.count)) {
+                SETPC();
+                ctx->ThrowRangeError("array index out of bounds");
+                goto exception;
+            }
+            if (unlikely(p2->u.typed_array->immutable)) {
+                SETPC();
+                ctx->ThrowTypeError("ArrayBuffer is immutable");
+                goto exception;
+            }
+            if (cls == JS_CLASS_FLOAT64_ARRAY)
+                p2->u.array.u.double_ptr[idx] = RC.as_float64();
+            else
+                p2->u.array.u.int32_ptr[idx] = RC.as_int();
             break;
         }
         case RO(deff_any):

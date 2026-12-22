@@ -270,8 +270,10 @@ DEF(      sub_i32, 1, 2, 1, none)
 DEF(      mul_i32, 1, 2, 1, none)
 DEF(check_f64array, 1, 1, 1, none) /* throw a TypeError unless the top is a Float64Array */
 DEF(check_i32array, 1, 1, 1, none) /* throw a TypeError unless the top is an Int32Array */
-DEF(     get_el_ta, 1, 2, 1, none) /* Float64Array or Int32Array, i32 index -> number, RangeError if out of bounds */
-DEF(     put_el_ta, 1, 3, 0, none) /* Float64Array or Int32Array, i32 index, number -> , RangeError if out of bounds */
+DEF(    get_el_f64, 1, 2, 1, none) /* Float64Array, i32 index -> f64, RangeError if out of bounds */
+DEF(    get_el_i32, 1, 2, 1, none) /* Int32Array, i32 index -> i32, RangeError if out of bounds */
+DEF(    put_el_f64, 1, 3, 0, none) /* Float64Array, i32 index, number -> , RangeError if out of bounds */
+DEF(    put_el_i32, 1, 3, 0, none) /* Int32Array, i32 index, i32 -> , RangeError if out of bounds */
 /* must be the last non short and non temporary opcode */
 DEF(            nop, 1, 0, 0, none)
 
@@ -307,8 +309,6 @@ DEF(    push_minus1, 1, 0, 1, none_int)
 DEF(         push_0, 1, 0, 1, none_int)
 DEF(         push_1, 1, 0, 1, none_int)
 DEF(         push_2, 1, 0, 1, none_int)
-DEF(         push_3, 1, 0, 1, none_int)
-DEF(         push_4, 1, 0, 1, none_int)
 DEF(        push_i8, 2, 0, 1, i8)
 DEF(       push_i16, 3, 0, 1, i16)
 DEF(    push_const8, 2, 0, 1, const8)

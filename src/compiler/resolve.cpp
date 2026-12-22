@@ -2169,7 +2169,7 @@ static int find_jump_target(JSFunctionDef *s, int label0, int *pop, int *pline)
 static void push_short_int(DynBuf *bc_out, int val)
 {
 #if SHORT_OPCODES
-    if (val >= -1 && val <= 4) {
+    if (val >= -1 && val <= 2) {
         dbuf_putc(bc_out, OP_push_0 + val);
         return;
     }

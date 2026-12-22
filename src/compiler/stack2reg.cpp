@@ -81,7 +81,7 @@ enum Kind : uint8_t {
     K_GET_VAR_REF, K_PUT_VAR_REF, K_SET_VAR_REF, K_PUSH_THIS,
     K_DEFINE_FIELD, K_SET_NAME, K_REGEXP, K_DELETE, K_TEST1,
     K_POST_INC, K_POST_DEC, K_CALL_CONSTRUCTOR,
-    K_CHECK_I32, K_CHECK_F64, K_BIN_I32,
+    K_CHECK_I32, K_CHECK_F64, K_BIN_I32, K_CHECK_ARR, K_GET_EL, K_PUT_EL,
     K_SET_LOC_UNINIT, K_GET_LOC_CHECK, K_PUT_LOC_CHECK,
 };
 
@@ -90,7 +90,7 @@ static Kind kind_of(unsigned op)
     switch (op) {
     case OPS_nop: return K_NOP;
     case OPS_push_i32: case OPS_push_minus1: case OPS_push_0: case OPS_push_1:
-    case OPS_push_2: case OPS_push_3: case OPS_push_4:
+    case OPS_push_2:
     case OPS_push_i8: case OPS_push_i16:
         return K_PUSH_INT;
     case OPS_push_const: case OPS_push_const8: return K_PUSH_CONST;
@@ -190,6 +190,9 @@ static Kind kind_of(unsigned op)
     case OPS_put_loc_check: return K_PUT_LOC_CHECK;
     case OPS_check_i32: return K_CHECK_I32;
     case OPS_check_f64: return K_CHECK_F64;
+    case OPS_check_f64array: case OPS_check_i32array: return K_CHECK_ARR;
+    case OPS_get_el_f64: case OPS_get_el_i32: return K_GET_EL;
+    case OPS_put_el_f64: case OPS_put_el_i32: return K_PUT_EL;
     case OPS_add_i32: case OPS_sub_i32: case OPS_mul_i32: return K_BIN_I32;
     case OPS_get_var: return K_GET_VAR;
     case OPS_get_var_undef: return K_GET_VAR;
@@ -716,6 +719,29 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
         break;
     case K_CHECK_F64:
         f->emit(RegOp::unbox_f64, tmp_f64, S(d - 1));
+        break;
+    case K_CHECK_ARR:
+        f->emit(op == OPS_check_f64array ? RegOp::chk_f64arr : RegOp::chk_i32arr, S(d - 1));
+        break;
+    case K_GET_EL:
+        f->emit(RegOp::unbox_i32, tmp_i32[0], S(d - 1));
+        if (op == OPS_get_el_f64) {
+            f->emit(RegOp::getel_f64, tmp_f64, S(d - 2), tmp_i32[0]);
+            f->emit(RegOp::box_f64, S(d - 2), tmp_f64);
+        } else {
+            f->emit(RegOp::getel_i32, tmp_i32[1], S(d - 2), tmp_i32[0]);
+            f->emit(RegOp::box_i32, S(d - 2), tmp_i32[1]);
+        }
+        break;
+    case K_PUT_EL:
+        f->emit(RegOp::unbox_i32, tmp_i32[0], S(d - 2));
+        if (op == OPS_put_el_f64) {
+            f->emit(RegOp::unbox_f64, tmp_f64, S(d - 1));
+            f->emit(RegOp::setel_f64, S(d - 3), tmp_i32[0], tmp_f64);
+        } else {
+            f->emit(RegOp::unbox_i32, tmp_i32[1], S(d - 1));
+            f->emit(RegOp::setel_i32, S(d - 3), tmp_i32[0], tmp_i32[1]);
+        }
         break;
     case K_BIN_I32: {
         RegOp r = op == OPS_add_i32 ? RegOp::add_i32
