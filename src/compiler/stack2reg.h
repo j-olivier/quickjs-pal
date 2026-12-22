@@ -58,6 +58,7 @@ struct S2RResult {
     uint32_t pc;
     uint32_t nparams;   /* = nargs */
     uint32_t max_stack;
+    bool uses_mapped_args; /* the function builds a mapped arguments object */
 };
 
 /* Converts into `out` (initialised by the caller). On failure returns false

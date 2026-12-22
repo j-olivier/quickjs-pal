@@ -1,0 +1,114 @@
+/* conversions added to the register VM: arguments objects, new.target, home
+   object, array literals, compound element assignment, typeof tests
+   (run with QJS_REGVM=1; also valid on the stack VM) */
+function assert(actual, expected, message) {
+    if (actual !== expected)
+        throw Error("assertion failed: got |" + actual + "|, expected |" + expected + "|" +
+                    (message ? " (" + message + ")" : ""));
+}
+function warm(f) { for (var i = 0; i < 3; i++) f(); }
+
+/* mapped arguments alias the parameters */
+function mapped(a, b) {
+    arguments[0] = 10;
+    b = 20;
+    return [a, arguments[1], arguments.length];
+}
+for (var i = 0; i < 5; i++) {
+    var r = mapped(1, 2, 3);
+    assert(r[0], 10, "param follows arguments[0]");
+    assert(r[1], 20, "arguments[1] follows param");
+    assert(r[2], 3, "extra argument counted");
+}
+assert(mapped(1)[2], 1, "fewer arguments than parameters");
+
+/* the arguments object outlives the frame */
+function keep(a) { return arguments; }
+var saved = keep(7, 8, 9);
+for (var i = 0; i < 5; i++) keep(i);
+assert(saved[0] + saved[1] + saved[2], 24, "kept arguments");
+assert(saved.length, 3);
+
+/* arguments beyond the declared parameters, called through apply and a
+   direct call with more values than parameters */
+function sum() { var s = 0; for (var i = 0; i < arguments.length; i++) s += arguments[i]; return s; }
+for (var i = 0; i < 5; i++) {
+    assert(sum(1, 2, 3, 4, 5), 15);
+    assert(sum.apply(null, [1, 2, 3]), 6);
+    assert(sum(), 0);
+}
+
+/* strict mode: unmapped arguments */
+function strict(a) { "use strict"; a = 5; return arguments[0]; }
+for (var i = 0; i < 5; i++) assert(strict(1), 1, "unmapped");
+
+/* a closure sees the parameter changed through arguments */
+function cl(a) {
+    var f = function () { return a; };
+    arguments[0] = 99;
+    return f();
+}
+for (var i = 0; i < 5; i++) assert(cl(1), 99, "closure and arguments");
+
+/* new.target, this function, home object */
+function NT() { return new.target; }
+for (var i = 0; i < 5; i++) {
+    assert(NT(), undefined, "plain call");
+    assert(new NT() instanceof Object, true);
+}
+function NT2() { this.t = new.target === NT2; }
+assert(new NT2().t, true);
+var fact = function me(n) { return n <= 1 ? 1 : n * me(n - 1); };
+for (var i = 0; i < 5; i++) assert(fact(5), 120, "named function expression");
+class A { m() { return 1; } }
+class B extends A { m() { return super.m() + 1; } }
+for (var i = 0; i < 5; i++) assert(new B().m(), 2, "super call");
+var o = { __proto__: { v: 3 }, get() { return super.v; } };
+for (var i = 0; i < 5; i++) assert(o.get(), 3, "super property");
+
+/* array literals */
+function lit(a, b) { return [a, b, a + b, "x"]; }
+for (var i = 0; i < 5; i++) {
+    var l = lit(i, 2);
+    assert(l.length, 4);
+    assert(l[2], i + 2);
+}
+assert([].length, 0);
+assert([1, , 3].length, 3);
+function spread(a) { return [0, ...a, 4]; }
+assert(spread([1, 2, 3]).join(), "0,1,2,3,4");
+
+/* compound assignment on an element and element calls */
+function bump(a, i) { a[i] += 5; a[i]++; return a[i]; }
+function calls(o, k) { return o[k](); }
+var arr = [1, 2, 3];
+for (var i = 0; i < 5; i++) assert(bump([1, 2, 3], 1), 8);
+var obj = { f: function () { return "f"; } };
+for (var i = 0; i < 5; i++) assert(calls(obj, "f"), "f");
+var s = "abc";
+function cs(x, i) { x[i] += "!"; return x[i]; }
+var ob2 = { p: "q" };
+for (var i = 0; i < 5; i++) assert(cs(ob2, "p"), "q" + "!".repeat(i + 1));
+
+/* typeof comparisons, including an undeclared name */
+function t1(x) { return typeof x === "undefined"; }
+function t2(x) { return typeof x === "function"; }
+function t3() { return typeof neverDeclared === "undefined"; }
+function t4() { return typeof neverDeclared; }
+for (var i = 0; i < 5; i++) {
+    assert(t1(undefined), true);
+    assert(t1(0), false);
+    assert(t2(function () {}), true);
+    assert(t2(class {}), true);
+    assert(t2({}), false);
+    assert(t3(), true, "undeclared name");
+    assert(t4(), "undefined");
+}
+function bad() { return neverDeclared2; }
+for (var i = 0; i < 3; i++) {
+    var threw = false;
+    try { bad(); } catch (e) { threw = e instanceof ReferenceError; }
+    assert(threw, true, "reference error still thrown");
+}
+
+print("regconv OK");

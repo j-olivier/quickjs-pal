@@ -116,6 +116,7 @@ REGOP(setf_any, RRK, RF_THROWS | RF_IC | RF_SIDE, atom, RU(any), RU(any), RNO)
 REGOP_GETF(i32) REGOP_GETF(f64) REGOP_GETF(boolean) REGOP_GETF(ref)
 REGOP_SETF(i32) REGOP_SETF(f64) REGOP_SETF(boolean) REGOP_SETF(ref)
 REGOP(getidx_any, R3, RF_THROWS, none, RD(any), RU(any), RU(any))
+REGOP(tokey_any, R3, RF_THROWS, none, RD(any), RU(any), RU(any)) /* a = ToPropertyKey(b) of object c, for get_array_el3 */
 REGOP(setidx_any, R3, RF_THROWS | RF_SIDE, none, RU(any), RU(any), RU(any))
 REGOP_GETARR(i32) REGOP_GETARR(f64)
 REGOP_SETARR(i32) REGOP_SETARR(f64)
@@ -130,7 +131,11 @@ REGOP(tonum_any, R2, RF_THROWS, none, RD(any), RU(any), RNO) /* ToNumeric */
 REGOP(isundef_any, R2, 0, none, RD(boolean), RU(any), RNO)
 REGOP(isnull_any, R2, 0, none, RD(boolean), RU(any), RNO)
 REGOP(isundefnull_any, R2, 0, none, RD(boolean), RU(any), RNO)
+REGOP(typeofundef_any, R2, 0, none, RD(boolean), RU(any), RNO) /* typeof x === "undefined" */
+REGOP(typeoffunc_any, R2, 0, none, RD(boolean), RU(any), RNO) /* typeof x === "function" */
+REGOP(special_any, RI, RF_THROWS, none, RD(any), RNO, RNO) /* arguments, this function, new.target, ... imm = kind */
 REGOP(ldglobal, RK, RF_THROWS | RF_IC, atom, RD(any), RNO, RNO)
+REGOP(ldglobal_undef, RK, RF_THROWS | RF_IC, atom, RD(any), RNO, RNO) /* typeof of an unresolved name gives undefined */
 REGOP(stglobal, RK, RF_THROWS | RF_IC | RF_SIDE, atom, RU(any), RNO, RNO)
 
 /* ---- calls (callee, this and argument registers follow word 0) ---- */
@@ -138,6 +143,7 @@ REGOP(call,     CALL, RF_THROWS | RF_CALL | RF_SIDE, none, RD(any), RNO, RNO)
 REGOP(callm,    CALL, RF_THROWS | RF_CALL | RF_SIDE, none, RD(any), RNO, RNO)
 REGOP(callnewt, CALL, RF_THROWS | RF_CALL | RF_SIDE, none, RD(any), RNO, RNO) /* construct with an explicit new.target in the this register */
 REGOP(callnew,  CALL, RF_THROWS | RF_CALL | RF_SIDE, none, RD(any), RNO, RNO)
+REGOP(arrayfrom, CALL, RF_THROWS | RF_CALL, none, RD(any), RNO, RNO) /* array literal from the argument registers, the callee slot is unused */
 REGOP(tailcall, CALL, RF_THROWS | RF_CALL | RF_SIDE | RF_TERM, none, RNO, RNO, RNO)
 REGOP(calld,    CALL, RF_THROWS | RF_CALL | RF_SIDE, func, RD(any), RNO, RNO) /* direct, typed target */
 

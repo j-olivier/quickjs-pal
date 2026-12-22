@@ -73,6 +73,7 @@ struct JSRegCode {
     uint32_t *src_pc;    /* stack bytecode offset of each instruction */
     uint32_t nregs;
     uint32_t max_argc;
+    bool keep_argv;      /* builds an arguments object: the caller keeps its argument array */
 };
 
 #define RO(name) ((uint16_t)RegOp::name)
@@ -243,6 +244,7 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
             case RegOp::box_boolean:
             case RegOp::new_object:
             case RegOp::getidx_any:
+            case RegOp::tokey_any:
             case RegOp::setidx_any:
             case RegOp::regexp_any:
             case RegOp::delete_any:
@@ -250,6 +252,8 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
             case RegOp::isundef_any:
             case RegOp::isnull_any:
             case RegOp::isundefnull_any:
+            case RegOp::typeofundef_any:
+            case RegOp::typeoffunc_any:
             case RegOp::ldthis:
             case RegOp::typeof_any:
             case RegOp::lnot_any:
@@ -295,6 +299,7 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
                 x->x = (int32_t)(uint32_t)payload;
                 break;
             case RegOp::ldglobal:
+            case RegOp::ldglobal_undef:
             case RegOp::stglobal:
                 x->x = (int32_t)(uint32_t)payload;
                 x->y = (int32_t)(uint32_t)(payload >> 32);
@@ -302,6 +307,11 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
             case RegOp::getcv_any:
             case RegOp::setcv_any:
                 x->x = in.imm;
+                break;
+            case RegOp::special_any:
+                x->x = in.imm;
+                if (in.imm == 0 || in.imm == 1)
+                    rc->keep_argv = true;
                 break;
             case RegOp::jmp:
             case RegOp::jtrue_boolean:
@@ -318,6 +328,7 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
             case RegOp::callm:
             case RegOp::callnew:
             case RegOp::callnewt:
+            case RegOp::arrayfrom:
             case RegOp::tailcall: {
                 x->a = (uint16_t)(op == RegOp::tailcall ? 0 : in.a);
                 x->b = (uint16_t)in.callee;
@@ -400,6 +411,9 @@ static void js_reg_prepare(JSContext *ctx, JSFunctionBytecode *b)
                 goto done;
             for (uint32_t v = 0; v < nfixed; v++)
                 captured[v] = b->vardefs[v].is_captured;
+            if (res.uses_mapped_args)
+                for (uint32_t v = 0; v < (uint32_t)b->arg_count; v++)
+                    captured[v] = 1;
         }
         oi.nfixed = nfixed;
         oi.captured = captured;
@@ -624,6 +638,75 @@ static no_inline int js_reg_setf_slow(JSContext *ctx, RegIC *ic, JSValueConst ob
     return ctx->SetPropertyInternal(obj, atom, ctx->DupValue(val), obj, JS_PROP_THROW_STRICT) < 0 ? -1 : 0;
 }
 
+/* rare operations stay out of the interpreter loop */
+static no_inline JSValue js_reg_tokey(JSContext *ctx, JSValue key, JSValue obj)
+{
+    switch (key.tag()) {
+    case JS_TAG_INT:
+    case JS_TAG_STRING:
+    case JS_TAG_SYMBOL:
+        return ctx->DupValue(key);
+    default:
+        if (JS_IsUndefined(obj) || JS_IsNull(obj))
+            return ctx->ThrowTypeError("value has no property");
+        return ctx->ToPropertyKey(key);
+    }
+}
+
+static no_inline JSValue js_reg_typeof_is(JSContext *ctx, JSValue v, JSAtom atom)
+{
+    return ctx->NewBool(js_operator_typeof(ctx, v) == atom);
+}
+
+static no_inline JSValue js_reg_array_from(JSContext *ctx, JSValue *regs, const uint16_t *ap,
+                                           int n, JSValue *argbuf)
+{
+    for (int j = 0; j < n; j++)
+        argbuf[j] = ctx->DupValue(regs[ap[j]]);
+    return js_create_array_free(ctx, n, argbuf); /* takes the values */
+}
+
+static no_inline JSValue js_reg_special(JSContext *ctx, int kind, int argc, JSValue *argv,
+                                        JSStackFrame *sf, JSFunctionBytecode *b, JSObject *p,
+                                        JSValueConst new_target)
+{
+    switch ((OPSpecialObjectEnum)kind) {
+    case OPSpecialObjectEnum::OP_SPECIAL_OBJECT_ARGUMENTS:
+        return js_build_arguments(ctx, argc, (JSValueConst *)argv);
+    case OPSpecialObjectEnum::OP_SPECIAL_OBJECT_MAPPED_ARGUMENTS:
+        return js_build_mapped_arguments(ctx, argc, (JSValueConst *)argv, sf,
+                                         min_int(argc, b->arg_count));
+    case OPSpecialObjectEnum::OP_SPECIAL_OBJECT_THIS_FUNC:
+        return ctx->DupValue(sf->cur_func);
+    case OPSpecialObjectEnum::OP_SPECIAL_OBJECT_NEW_TARGET:
+        return ctx->DupValue(new_target);
+    case OPSpecialObjectEnum::OP_SPECIAL_OBJECT_HOME_OBJECT:
+        return p->u.func.home_object
+            ? ctx->DupValue(JS_MKPTR(JS_TAG_OBJECT, p->u.func.home_object))
+            : JS_UNDEFINED;
+    case OPSpecialObjectEnum::OP_SPECIAL_OBJECT_VAR_OBJECT:
+        return ctx->NewObjectProto(JS_NULL);
+    case OPSpecialObjectEnum::OP_SPECIAL_OBJECT_IMPORT_META:
+        return js_import_meta(ctx);
+    default:
+        return ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "special object");
+    }
+}
+
+/* typeof on a name that may not exist: no ReferenceError */
+static no_inline JSValue js_reg_ldglobal_undef(JSContext *ctx, JSFunctionBytecode *b,
+                                               JSVarRef *var_ref, int idx)
+{
+    JSValue v = *var_ref->pvalue;
+    if (unlikely(JS_IsUninitialized(v))) {
+        JSClosureVar *cv = &b->closure_var[idx];
+        if (cv->is_lexical)
+            return ctx->ThrowReferenceErrorUninitialized(cv->var_name);
+        return ctx->GetPropertyInternal(ctx->global_obj, cv->var_name, ctx->global_obj, 0);
+    }
+    return ctx->DupValue(v);
+}
+
 static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
                            JSObject *p, JSFunctionBytecode *b,
                            JSValueConst this_obj, JSValueConst new_target,
@@ -642,7 +725,6 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
     uint32_t nregs = rc->nregs;
     uint32_t nargs = b->arg_count;
     uint32_t i;
-    (void)new_target;
 
     frame_size = sizeof(JSValue) * ((size_t)nregs + rc->max_argc) +
         sizeof(JSVarRef *) * b->var_ref_count;
@@ -653,7 +735,7 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
         return caller_ctx->ThrowStackOverflow();
     argbuf = regs + nregs;
 
-    if (steal) {
+    if (steal && !rc->keep_argv) {
         /* the caller passed owned values and frees what is left in argv */
         for (i = 0; i < nargs; i++) {
             if ((int)i < argc) {
@@ -751,6 +833,28 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
             set_value(ctx, &RA, v);
             break;
         }
+        case RO(typeofundef_any):
+            RA = js_reg_typeof_is(ctx, RB, JS_ATOM_undefined);
+            break;
+        case RO(typeoffunc_any):
+            RA = js_reg_typeof_is(ctx, RB, JS_ATOM_function);
+            break;
+        case RO(arrayfrom): {
+            SETPC();
+            JSValue v = js_reg_array_from(ctx, regs, rc->args + in->x, in->y, argbuf);
+            if (unlikely(JS_IsException(v)))
+                goto exception;
+            set_value(ctx, &RA, v);
+            break;
+        }
+        case RO(special_any): {
+            SETPC();
+            JSValue v = js_reg_special(ctx, in->x, argc, argv, sf, b, p, new_target);
+            if (unlikely(JS_IsException(v)))
+                goto exception;
+            set_value(ctx, &RA, v);
+            break;
+        }
         case RO(ldthis): {
             JSValue v;
             uint32_t tag = this_obj.tag();
@@ -830,6 +934,13 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
         case RO(setcv_any):
             set_value(ctx, var_refs[in->x]->pvalue, ctx->DupValue(RA));
             break;
+        case RO(ldglobal_undef): {
+            JSValue v = js_reg_ldglobal_undef(ctx, b, var_refs[in->y], in->y);
+            if (unlikely(JS_IsException(v)))
+                goto exception;
+            set_value(ctx, &RA, v);
+            break;
+        }
         case RO(ldglobal): {
             JSValue v = *var_refs[in->y]->pvalue;
             if (unlikely(JS_IsUninitialized(v))) {
@@ -919,6 +1030,14 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
             SETPC();
             if (js_reg_setf_slow(ctx, ic, obj, (JSAtom)in->x, RB) < 0)
                 goto exception;
+            break;
+        }
+        case RO(tokey_any): {
+            SETPC();
+            JSValue v = js_reg_tokey(ctx, RB, RC);
+            if (unlikely(JS_IsException(v)))
+                goto exception;
+            set_value(ctx, &RA, v);
             break;
         }
         case RO(getidx_any): {

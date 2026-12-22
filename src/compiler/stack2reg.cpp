@@ -73,7 +73,8 @@ enum Kind : uint8_t {
     K_BIN, K_UN, K_CMP, K_LNOT, K_TYPEOF,
     K_IF_FALSE, K_IF_TRUE, K_GOTO,
     K_GET_FIELD, K_GET_FIELD2, K_PUT_FIELD, K_GET_LENGTH,
-    K_GET_ARRAY_EL, K_PUT_ARRAY_EL,
+    K_GET_ARRAY_EL, K_GET_ARRAY_EL2, K_GET_ARRAY_EL3, K_PUT_ARRAY_EL,
+    K_SPECIAL, K_ARRAY_FROM,
     K_CALL, K_CALL_METHOD, K_TAIL_CALL, K_TAIL_CALL_METHOD,
     K_RETURN, K_RETURN_UNDEF, K_THROW,
     K_GET_VAR, K_PUT_VAR,
@@ -147,6 +148,10 @@ static Kind kind_of(unsigned op)
     case OPS_put_field: return K_PUT_FIELD;
     case OPS_get_length: return K_GET_LENGTH;
     case OPS_get_array_el: return K_GET_ARRAY_EL;
+    case OPS_get_array_el2: return K_GET_ARRAY_EL2;
+    case OPS_get_array_el3: return K_GET_ARRAY_EL3;
+    case OPS_special_object: return K_SPECIAL;
+    case OPS_array_from: return K_ARRAY_FROM;
     case OPS_put_array_el: return K_PUT_ARRAY_EL;
     case OPS_call: case OPS_call0: case OPS_call1: case OPS_call2:
     case OPS_call3:
@@ -171,6 +176,7 @@ static Kind kind_of(unsigned op)
     case OPS_set_name: return K_SET_NAME;
     case OPS_regexp: return K_REGEXP;
     case OPS_delete: return K_DELETE;
+    case OPS_typeof_is_undefined: case OPS_typeof_is_function:
     case OPS_is_undefined: case OPS_is_null:
     case OPS_is_undefined_or_null:
         return K_TEST1;
@@ -178,6 +184,7 @@ static Kind kind_of(unsigned op)
     case OPS_post_dec: return K_POST_DEC;
     case OPS_call_constructor: return K_CALL_CONSTRUCTOR;
     case OPS_get_var: return K_GET_VAR;
+    case OPS_get_var_undef: return K_GET_VAR;
     case OPS_put_var: return K_PUT_VAR;
     default: return K_NONE;
     }
@@ -690,7 +697,9 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
         else if (k == K_LNOT)
             f->emit(RegOp::lnot_any, tmp_bool, S(d - 1));
         else
-            f->emit(op == OPS_is_null ? RegOp::isnull_any
+            f->emit(op == OPS_typeof_is_undefined ? RegOp::typeofundef_any
+                    : op == OPS_typeof_is_function ? RegOp::typeoffunc_any
+                    : op == OPS_is_null ? RegOp::isnull_any
                     : op == OPS_is_undefined_or_null ? RegOp::isundefnull_any
                     : RegOp::isundef_any, tmp_bool, S(d - 1));
         /* fuse with a following conditional jump that nobody else targets */
@@ -743,6 +752,39 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
     case K_GET_ARRAY_EL:
         f->emit(RegOp::getidx_any, S(d - 2), S(d - 2), S(d - 1));
         break;
+    case K_GET_ARRAY_EL2:
+        f->emit(RegOp::getidx_any, S(d - 1), S(d - 2), S(d - 1));
+        break;
+    case K_GET_ARRAY_EL3:
+        f->emit(RegOp::tokey_any, S(d - 1), S(d - 1), S(d - 2));
+        f->emit(RegOp::getidx_any, S(d), S(d - 2), S(d - 1));
+        break;
+    case K_SPECIAL:
+        idx = p[1];
+        if (idx > 6)
+            return fail("unknown special object", pc, (int)op);
+        if (idx == 1)
+            res->uses_mapped_args = true; /* aliases the argument registers */
+        f->emit_imm(RegOp::special_any, S(d), IR_NO_REG, (int32_t)idx);
+        break;
+    case K_ARRAY_FROM: {
+        uint32_t n = rd_u16(p + 1);
+        uint32_t fslot = d - n;
+        if (n > argv_cap) {
+            release(argv);
+            argv = (uint32_t *)alloc((size_t)n * sizeof(uint32_t));
+            if (!argv) {
+                argv_cap = 0;
+                f->fail("out of memory");
+                break;
+            }
+            argv_cap = n;
+        }
+        for (uint32_t i = 0; i < n; i++)
+            argv[i] = S(fslot + i);
+        f->emit_call(RegOp::arrayfrom, S(fslot), S(fslot), IR_NO_REG, argv, n);
+        break;
+    }
     case K_PUT_ARRAY_EL:
         f->emit(RegOp::setidx_any, S(d - 3), S(d - 2), S(d - 1));
         break;
@@ -845,7 +887,7 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
         /* low 32 bits: atom, high bits: closure variable index */
         kc = konst(ConstKind::atom, (uint64_t)in->var_ref_atoms[idx] | ((uint64_t)idx << 32));
         if (k == K_GET_VAR)
-            f->emit_k(RegOp::ldglobal, S(d), IR_NO_REG, kc);
+            f->emit_k(op == OPS_get_var_undef ? RegOp::ldglobal_undef : RegOp::ldglobal, S(d), IR_NO_REG, kc);
         else
             f->emit_k(RegOp::stglobal, S(d - 1), IR_NO_REG, kc);
         break;
@@ -888,6 +930,7 @@ bool stack2reg(const S2RInput &in, IRFunc *out, S2RResult *res)
     memset(res, 0, sizeof(*res));
     res->op = -1;
     res->nparams = in.nargs;
+    res->uses_mapped_args = false;
     if (!in.code || in.len == 0)
         return res->error = "empty function", false;
     if (in.len > S2R_MAX_CODE)
