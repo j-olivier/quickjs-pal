@@ -4,6 +4,27 @@ Status: proposal. It refines sections 4, 7 and 8 of `type_model.md` for what
 the engine can do next, given what already exists on the `type_experiment`
 branch. Read `type_model.md` first.
 
+**Superseded in part by `ts_compliance.md`** (decision: full TypeScript
+compliance, speed-ups optional). Read these sections of this note with the
+following corrections, which win over the text below:
+
+- Sealed classes (section 3) are an **opt-in layout**, not the meaning of
+  `class`. A class is structural for the checker; `check_class` and the unchecked
+  `getf_cls`/`setf_cls` apply only to classes declared or proven sealed.
+- Fields have **no zero default** (3.4): they are `undefined` until assigned, and
+  `strictPropertyInitialization` is the definite assignment rule. Optional fields
+  are `T | undefined`.
+- The boundary checks and the exotic write hook (3.3, 4) belong to **sound
+  mode**, which is opt in. Outside it, a typed annotation never makes a valid
+  TypeScript program throw.
+- `T[]` is a real `Array` (5). The `TypedList` of section 5.2 is the engine
+  extension for `f64[]`/`i32[]`, and `number[]` gets element kind speculation
+  instead (`ts_compliance.md` section 4).
+- Open questions 1, 2 and 4 are answered: `Array` compatible, no zero defaults,
+  `undefined` for absent optional fields.
+- New composite operations are register ops emitted by direct emission only
+  (section 7 here, `ts_compliance.md` section 5.2).
+
 ## 1. Where we are
 
 Checked today, in `"use types"` code:

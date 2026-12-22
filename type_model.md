@@ -4,6 +4,16 @@ Status: proposal, nothing implemented. Branch `type_experiment`.
 Companion to `register_vm_format.md`: this note is the contract between the
 typed front end and the register VM. The VM only needs the parts marked **[VM]**.
 
+**Superseded in part by `ts_compliance.md`.** The project must be fully
+TypeScript compliant, with `i32`/`f64` as optional speed-ups. Corrections that
+win over the text below: `undefined` exists and `T?` is `T | undefined` (section
+2); classes are structural, nominal only through `private`/`protected`/`#x`, and
+sealed layout is opt in (section 4); fields have no zero default (section 4);
+`as T` is **erased**, never a checked cast (sections 7, 11); boundary checks are
+an opt in sound mode (section 7); `T[]` is a real `Array` (sections 2, 8);
+"full TypeScript compatibility" is no longer a non-goal (section 1), though the
+exotic type features (conditional and mapped types) are checked leniently.
+
 ## 1. Goals and non-goals
 
 Goals
