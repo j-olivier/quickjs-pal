@@ -76,3 +76,10 @@ accepts(W("function acc(n: i32): f64 { let s: f64 = 0; for (let i: i32 = 0; i < 
 accepts("(function(n){ let x = 0; for (let i = 0; i < n; i++) x = x + 0.25; return x; })(8)", 2);
 accepts("(function(n){ let x = 0; for (let i = 0; i < n; i++) x = x + 0.25; return 1 / x; })(0)", Infinity);
 console.log("typecheck f64 accumulator OK");
+/* pre-increment indexes, chained and compound element assignments */
+accepts(W("function f(x: Float64Array, n: i32): f64 { let c: i32 = 0; let s: f64 = 0; for (let i: i32 = 0; i < n; i++) s = s + x[++c]; return s; }\nreturn f(new Float64Array([0, 1, 2, 3.5]), 3);"), 6.5);
+accepts(W("function f(x: Float64Array, n: i32): f64 { let c: i32 = 0; let l: f64 = 0; for (let i: i32 = 0; i < n; i++) l = x[c] = l + 1.5; return x[2] + l; }\nreturn f(new Float64Array(4), 3);"), 4.5);
+accepts(W("function f(x: Float64Array, a: f64): f64 { x[1] += a * 2; x[1] *= 2; return x[1]; }\nreturn f(new Float64Array([0, 1]), 1.5);"), 8);
+accepts(W("function f(x: Int32Array): i32 { let c: i32 = 0; x[c++] = x[c] = 7; return x[0] + x[1]; }\nreturn f(new Int32Array(2));"), 14);
+accepts(W("function f(x: Float64Array): f64 { let c: i32 = 3; try { return x[++c]; } catch (e) { return e instanceof RangeError ? -1 : -2; } }\nreturn f(new Float64Array(4));"), -1);
+console.log("typecheck array forms OK");

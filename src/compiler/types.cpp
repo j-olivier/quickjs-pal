@@ -410,12 +410,14 @@ static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
     const uint8_t *bc = p->bc;
     int pc = start;
     int prev_arg = -1; /* argument read by the previous instruction */
+    BOOL prev_dup = FALSE; /* the previous instruction was OP_dup */
 
     for (;;) {
         const JSOpCode *oi;
         int op, n_pop, n_push, size, i;
         JSStaticType t0, t1, rt;
         int this_arg = -1; /* argument read by this instruction */
+        BOOL this_dup = FALSE;
 
         if (p->bail)
             return;
@@ -500,6 +502,55 @@ static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
         case OP_dup:
             st[depth] = st[depth - 1];
             depth++;
+            this_dup = TRUE;
+            break;
+        case OP_dup1: /* a b -> a a b */
+            st[depth] = TOP(0);
+            st[depth - 1] = TOP(1);
+            depth++;
+            break;
+        case OP_dup2: /* a b -> a b a b */
+            st[depth] = TOP(1);
+            st[depth + 1] = TOP(0);
+            depth += 2;
+            break;
+        case OP_dup3: /* a b c -> a b c a b c */
+            st[depth] = TOP(2);
+            st[depth + 1] = TOP(1);
+            st[depth + 2] = TOP(0);
+            depth += 3;
+            break;
+        case OP_insert2: /* a b -> b a b */
+            st[depth] = TOP(0);
+            st[depth - 1] = TOP(1);
+            st[depth - 2] = st[depth];
+            depth++;
+            break;
+        case OP_insert3: /* a b c -> c a b c */
+            st[depth] = TOP(0);
+            st[depth - 1] = TOP(1);
+            st[depth - 2] = TOP(2);
+            st[depth - 3] = st[depth];
+            depth++;
+            break;
+        case OP_insert4: /* a b c d -> d a b c d */
+            st[depth] = TOP(0);
+            st[depth - 1] = TOP(1);
+            st[depth - 2] = TOP(2);
+            st[depth - 3] = TOP(3);
+            st[depth - 4] = st[depth];
+            depth++;
+            break;
+        case OP_perm3: /* a b c -> b a c */
+            t0 = TOP(1);
+            TOP(1) = TOP(2);
+            TOP(2) = t0;
+            break;
+        case OP_perm4: /* a b c d -> c a b d */
+            t0 = TOP(1);
+            TOP(1) = TOP(2);
+            TOP(2) = TOP(3);
+            TOP(3) = t0;
             break;
         case OP_drop:
             depth--;
@@ -541,6 +592,9 @@ static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
             else if (TOP(0) == JSStaticType::JS_TYPE_F64 && p->rewrite && p->err_pc < 0)
                 p->err_pc = pc;
             TOP(0) = JSStaticType::JS_TYPE_I32;
+            /* the copy made by the previous OP_dup holds the same, now checked, value */
+            if (prev_dup && depth >= 2)
+                TOP(1) = JSStaticType::JS_TYPE_I32;
             break;
         case OP_check_f64:
             if (tp_is_num(TOP(0))) {
@@ -703,6 +757,7 @@ static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
             return;
         }
         prev_arg = this_arg;
+        prev_dup = this_dup;
         pc += size;
     }
 }

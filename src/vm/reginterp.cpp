@@ -1311,6 +1311,14 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
                     set_value(ctx, &RA, v);
                     break;
                 }
+                if (p2->class_id == JS_CLASS_FLOAT64_ARRAY && idx < (uint32_t)p2->u.array.count) {
+                    set_value(ctx, &RA, __JS_NewFloat64(ctx, p2->u.array.u.double_ptr[idx]));
+                    break;
+                }
+                if (p2->class_id == JS_CLASS_INT32_ARRAY && idx < (uint32_t)p2->u.array.count) {
+                    set_value(ctx, &RA, ctx->NewInt32(p2->u.array.u.int32_ptr[idx]));
+                    break;
+                }
             }
             SETPC();
             v = JS_GetPropertyValue(ctx, obj, ctx->DupValue(prop));
@@ -1326,6 +1334,18 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
                 uint32_t idx = prop.as_int();
                 if (likely(p2->class_id == JS_CLASS_ARRAY && idx < (uint32_t)p2->u.array.count)) {
                     set_value(ctx, &p2->u.array.u.values[idx], ctx->DupValue(val));
+                    break;
+                }
+                if (p2->class_id == JS_CLASS_FLOAT64_ARRAY && idx < (uint32_t)p2->u.array.count &&
+                    (val.tag() == JS_TAG_INT || JS_TAG_IS_FLOAT64(val.tag())) &&
+                    !p2->u.typed_array->immutable) {
+                    p2->u.array.u.double_ptr[idx] = val.tag() == JS_TAG_INT ? (double)val.as_int()
+                                                                           : val.as_float64();
+                    break;
+                }
+                if (p2->class_id == JS_CLASS_INT32_ARRAY && idx < (uint32_t)p2->u.array.count &&
+                    val.tag() == JS_TAG_INT && !p2->u.typed_array->immutable) {
+                    p2->u.array.u.int32_ptr[idx] = val.as_int();
                     break;
                 }
             }
