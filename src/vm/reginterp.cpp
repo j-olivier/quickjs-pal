@@ -25,6 +25,7 @@
 #include "vm/regverify.h"
 #include "compiler/ir.h"
 #include "compiler/stack2reg.h"
+#include "compiler/regopt.h"
 
 enum JSRegState {
     JS_REG_UNTRIED = 0,
@@ -120,6 +121,7 @@ static int js_reg_slow_opcode(RegOp op)
 
 struct JSRegStats {
     uint32_t ready, s2r_fail, verify_fail, predecode_fail, other_fail;
+    uint32_t opt_replaced, opt_removed, opt_skipped;
     uint64_t calls_reg, calls_stack;
     uint32_t s2r_ops[512];
     uint32_t pd_ops[512];
@@ -342,6 +344,29 @@ static void js_reg_prepare(JSContext *ctx, JSFunctionBytecode *b)
         }
     if (f.nregs > 60000)
         goto done;
+    if (rt->reg_vm != 2) {
+        OptStats os;
+        OptInput oi;
+        uint8_t *captured = NULL;
+        uint32_t nfixed = (uint32_t)b->arg_count + (uint32_t)b->var_count;
+        if (b->vardefs && nfixed) {
+            captured = (uint8_t *)rt->Mallocz(nfixed);
+            if (!captured)
+                goto done;
+            for (uint32_t v = 0; v < nfixed; v++)
+                captured[v] = b->vardefs[v].is_captured;
+        }
+        oi.nfixed = nfixed;
+        oi.captured = captured;
+        bool ok_opt = ir_copy_propagate(&f, oi, &os);
+        if (captured)
+            rt->Free(captured);
+        if (!ok_opt)
+            goto done;
+        js_reg_stats.opt_replaced += os.replaced;
+        js_reg_stats.opt_removed += os.removed;
+        js_reg_stats.opt_skipped += os.skipped_liveness;
+    }
     if (!f.encode(&words, &nwords))
         goto done;
 
@@ -402,6 +427,8 @@ void JS_RegDumpStats(JSRuntime *rt)
     const JSRegStats &s = js_reg_stats;
     jspal_printf(pal, "regvm: functions ready=%u s2r_fail=%u verify_fail=%u predecode_fail=%u\n",
                  s.ready, s.s2r_fail, s.verify_fail, s.predecode_fail);
+    jspal_printf(pal, "regvm: copy propagation replaced=%u removed=%u skipped=%u\n",
+                 s.opt_replaced, s.opt_removed, s.opt_skipped);
     jspal_printf(pal, "regvm: calls on register VM=%llu on stack VM=%llu\n",
                  (unsigned long long)s.calls_reg, (unsigned long long)s.calls_stack);
     for (unsigned i = 0; i < 512; i++) {

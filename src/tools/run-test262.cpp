@@ -655,7 +655,7 @@ static void *agent_start(void *arg)
     int64_t delay;
     
     rt = JS_NewRuntime();
-    if (rt && getenv("QJS_REGVM")) rt->reg_vm = 1;
+    if (rt && getenv("QJS_REGVM")) rt->reg_vm = atoi(getenv("QJS_REGVM"));
     if (rt == NULL) {
         fatal(1, "JS_NewRuntime failure");
     }
@@ -1915,7 +1915,7 @@ int run_test_buf(ThreadLocalStorage *tls,
     int i, ret;
 
     rt = JS_NewRuntime();
-    if (rt && getenv("QJS_REGVM")) rt->reg_vm = 1;
+    if (rt && getenv("QJS_REGVM")) rt->reg_vm = atoi(getenv("QJS_REGVM"));
     if (rt == NULL) {
         fatal(1, "JS_NewRuntime failure");
     }
@@ -2226,7 +2226,7 @@ int run_test262_harness_test(ThreadLocalStorage *tls,
     outfile = stdout; /* for js_print */
 
     rt = JS_NewRuntime();
-    if (rt && getenv("QJS_REGVM")) rt->reg_vm = 1;
+    if (rt && getenv("QJS_REGVM")) rt->reg_vm = atoi(getenv("QJS_REGVM"));
     if (rt == NULL) {
         fatal(1, "JS_NewRuntime failure");
     }
