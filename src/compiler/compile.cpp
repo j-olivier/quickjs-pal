@@ -88,6 +88,9 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
     }
 #endif
 
+    if (js_direct_build(ctx, fd) < 0)
+        goto fail;
+
     if (resolve_variables(ctx, fd))
         goto fail;
 
@@ -241,6 +244,20 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
     ctx->Free(fd->closure_var);
     fd->closure_var = NULL;
 
+    if (fd->direct) {
+        JSDirect *D = fd->direct;
+        if (D->ir && D->nlocals == fd->var_count && D->nargs == fd->arg_count) {
+            b->direct_ir = D->ir;
+            D->ir = NULL;
+            b->direct_atoms = (uint32_t *)D->atoms;
+            b->direct_natoms = (uint32_t)D->natoms;
+            D->atoms = NULL;
+            D->natoms = 0;
+        }
+        js_direct_free(ctx, D, false);
+        fd->direct = NULL;
+    }
+
     b->has_prototype = fd->has_prototype;
     b->has_simple_parameter_list = fd->has_simple_parameter_list;
     b->js_mode = fd->js_mode;
@@ -288,6 +305,13 @@ static void free_function_bytecode(JSRuntime *rt, JSFunctionBytecode *b)
     }
 #endif
     js_reg_free(rt, b);
+    if (b->direct_ir) {
+        b->direct_ir->destroy();
+        rt->Free(b->direct_ir);
+    }
+    for (i = 0; i < (int)b->direct_natoms; i++)
+        rt->FreeAtom(b->direct_atoms[i]);
+    rt->Free(b->direct_atoms);
     if (b->byte_code_buf)
         free_bytecode_atoms(rt, ByteSpan(b->byte_code_buf, b->byte_code_len), TRUE);
 
@@ -511,6 +535,8 @@ static __exception int js_parse_function_decl2(JSParseState *s,
     BOOL is_expr;
     int func_idx, lexical_func_idx = -1;
     BOOL has_opt_arg;
+    JSParsePos direct_start = {};
+    int direct_scope0 = 0;
     BOOL create_func_var = FALSE;
 
     is_expr = (func_type != JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT &&
@@ -1037,6 +1063,8 @@ static __exception int js_parse_function_decl2(JSParseState *s,
     {
         BlockEnv using_be;
         
+        js_parse_get_pos(s, &direct_start);
+        direct_scope0 = fd->scope_count;
         /* new BlockEnv for potential 'using' declarations */
         push_break_entry(s->cur_func, &using_be,
                          JS_ATOM_NULL, -1, -1, 0);
@@ -1054,6 +1082,9 @@ static __exception int js_parse_function_decl2(JSParseState *s,
         if (!fd->source)
             goto fail;
     }
+
+    if (js_direct_function(s, fd, &direct_start, direct_scope0) < 0)
+        goto fail;
 
     if (next_token(s)) {
         /* consume the '}' */

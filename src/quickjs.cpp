@@ -52,6 +52,7 @@
 #include "compiler/funcdef.cpp"
 #include "debug/dump_compiler.cpp"
 #include "compiler/resolve.cpp"
+#include "compiler/direct.cpp"
 #include "compiler/compile.cpp"
 #include "vm/serialize.cpp"
 #include "core/cfunction.cpp"

@@ -108,10 +108,15 @@ static void free_bytecode_atoms(JSRuntime *rt,
     }
 }
 
+static void js_direct_free(JSContext *ctx, struct JSDirect *D, bool keep_atoms);
+
 static void js_free_function_def(JSContext *ctx, JSFunctionDef *fd)
 {
     int i;
     struct list_head *el, *el1;
+
+    js_direct_free(ctx, fd->direct, false);
+    fd->direct = NULL;
 
     /* free the child functions */
     list_for_each_safe(el, el1, &fd->child_list) {

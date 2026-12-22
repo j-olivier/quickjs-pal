@@ -224,6 +224,9 @@
     <ClCompile Include="src\compiler\resolve.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
+    <ClCompile Include="src\compiler\direct.cpp">
+      <ExcludedFromBuild>true</ExcludedFromBuild>
+    </ClCompile>
     <ClCompile Include="src\compiler\types.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>

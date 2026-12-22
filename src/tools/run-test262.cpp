@@ -656,6 +656,7 @@ static void *agent_start(void *arg)
     
     rt = JS_NewRuntime();
     if (rt && getenv("QJS_REGVM")) rt->reg_vm = atoi(getenv("QJS_REGVM"));
+    if (rt && getenv("QJS_DIRECT")) rt->direct = atoi(getenv("QJS_DIRECT"));
     if (rt == NULL) {
         fatal(1, "JS_NewRuntime failure");
     }
@@ -1916,6 +1917,7 @@ int run_test_buf(ThreadLocalStorage *tls,
 
     rt = JS_NewRuntime();
     if (rt && getenv("QJS_REGVM")) rt->reg_vm = atoi(getenv("QJS_REGVM"));
+    if (rt && getenv("QJS_DIRECT")) rt->direct = atoi(getenv("QJS_DIRECT"));
     if (rt == NULL) {
         fatal(1, "JS_NewRuntime failure");
     }
@@ -2227,6 +2229,7 @@ int run_test262_harness_test(ThreadLocalStorage *tls,
 
     rt = JS_NewRuntime();
     if (rt && getenv("QJS_REGVM")) rt->reg_vm = atoi(getenv("QJS_REGVM"));
+    if (rt && getenv("QJS_DIRECT")) rt->direct = atoi(getenv("QJS_DIRECT"));
     if (rt == NULL) {
         fatal(1, "JS_NewRuntime failure");
     }

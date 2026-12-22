@@ -198,6 +198,9 @@
     <ClCompile Include="src\compiler\resolve.cpp">
       <Filter>src\compiler</Filter>
     </ClCompile>
+    <ClCompile Include="src\compiler\direct.cpp">
+      <Filter>src\compiler</Filter>
+    </ClCompile>
     <ClCompile Include="src\compiler\types.cpp">
       <Filter>src\compiler</Filter>
     </ClCompile>

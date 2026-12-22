@@ -161,8 +161,29 @@ struct JSRegStats {
     uint64_t calls_reg, calls_stack;
     uint32_t s2r_ops[512];
     uint32_t pd_ops[512];
+    uint32_t direct_ready, direct_fallback, direct_dropped;
+    struct { const char *why; uint32_t n; } direct_why[48];
+    int ndirect_why;
 };
 static JSRegStats js_reg_stats;
+
+/* a function the direct emitter gave up on, with the reason */
+static void js_reg_note_direct(void *, const char *why)
+{
+    JSRegStats &st = js_reg_stats;
+    st.direct_dropped++;
+    for (int i = 0; i < st.ndirect_why; i++) {
+        if (st.direct_why[i].why == why || !strcmp(st.direct_why[i].why, why)) {
+            st.direct_why[i].n++;
+            return;
+        }
+    }
+    if (st.ndirect_why < 48) {
+        st.direct_why[st.ndirect_why].why = why;
+        st.direct_why[st.ndirect_why].n = 1;
+        st.ndirect_why++;
+    }
+}
 
 /* Predecode verified register code. Returns NULL if an operation is not
    implemented by this interpreter or the code is malformed. */
@@ -403,8 +424,9 @@ static no_inline void js_reg_dump_ir(JSRuntime *rt, const IRFunc &f, uint32_t na
     }
 }
 
-/* Convert, verify and predecode the function. Sets b->reg_state. */
-static void js_reg_prepare(JSContext *ctx, JSFunctionBytecode *b)
+/* Convert (or take the IR emitted by the compiler), verify and predecode the
+   function. Sets b->reg_state. */
+static void js_reg_prepare2(JSContext *ctx, JSFunctionBytecode *b, IRFunc *pre)
 {
     JSRuntime *rt = ctx->rt;
     RegAllocator al = { rt, js_reg_alloc_cb };
@@ -418,10 +440,19 @@ static void js_reg_prepare(JSContext *ctx, JSFunctionBytecode *b)
 
     b->reg_state = JS_REG_UNSUPPORTED;
     if (b->func_kind != JS_FUNC_NORMAL || b->is_direct_or_indirect_eval ||
-        b->byte_code_len <= 0)
+        b->byte_code_len <= 0) {
+        if (pre)
+            pre->destroy();
         return;
+    }
 
     f.init(al);
+    if (pre) {
+        f = *pre; /* ownership moves here */
+        memset(&res, 0, sizeof(res));
+        res.nparams = b->arg_count;
+        goto have_ir;
+    }
     atoms = (uint32_t *)rt->Malloc(((size_t)b->closure_var_count + 1) * sizeof(uint32_t));
     if (!atoms)
         goto done;
@@ -443,6 +474,7 @@ static void js_reg_prepare(JSContext *ctx, JSFunctionBytecode *b)
             js_reg_stats.s2r_fail++;
             goto done;
         }
+    have_ir:
     if (f.nregs > 60000)
         goto done;
     if (rt->reg_vm != 2) {
@@ -582,6 +614,23 @@ static void js_reg_prepare(JSContext *ctx, JSFunctionBytecode *b)
     f.destroy();
 }
 
+static void js_reg_prepare(JSContext *ctx, JSFunctionBytecode *b)
+{
+    IRFunc *pre = b->direct_ir;
+    if (pre) {
+        b->direct_ir = NULL;
+        js_reg_prepare2(ctx, b, pre);
+        ctx->rt->Free(pre);
+        if (b->reg_state == JS_REG_READY) {
+            js_reg_stats.direct_ready++;
+            return;
+        }
+        /* rejected: use the stack bytecode */
+        js_reg_stats.direct_fallback++;
+    }
+    js_reg_prepare2(ctx, b, NULL);
+}
+
 static force_inline BOOL js_reg_ready(JSContext *ctx, JSFunctionBytecode *b)
 {
     if (unlikely(b->reg_state == JS_REG_UNTRIED))
@@ -602,6 +651,11 @@ void JS_RegDumpStats(JSRuntime *rt)
                  s.ready, s.s2r_fail, s.verify_fail, s.predecode_fail);
     jspal_printf(pal, "regvm: copy propagation replaced=%u removed=%u skipped=%u\n",
                  s.opt_replaced, s.opt_removed, s.opt_skipped);
+    if (s.direct_ready || s.direct_fallback || s.direct_dropped)
+        jspal_printf(pal, "regvm: direct emission ready=%u rejected=%u dropped at compile time=%u\n",
+                     s.direct_ready, s.direct_fallback, s.direct_dropped);
+    for (int i = 0; i < s.ndirect_why; i++)
+        jspal_printf(pal, "regvm: direct dropped: %-32s %u\n", s.direct_why[i].why, s.direct_why[i].n);
     jspal_printf(pal, "regvm: calls that fell back to the stack VM=%llu\n",
                  (unsigned long long)s.calls_stack);
     for (unsigned i = 0; i < 512; i++) {

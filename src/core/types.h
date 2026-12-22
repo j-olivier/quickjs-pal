@@ -449,6 +449,7 @@ struct JSRuntime {
 
     struct JSStackFrame *current_stack_frame;
     int reg_vm; /* nonzero: run converted functions on the register VM */
+    int direct; /* QJS_DIRECT: 1 = emit register code directly for "use types" functions, 2 = every strict function */
     int reg_dump_ir; /* nonzero: print the final register IR of each converted function */
 
     JSInterruptHandler *interrupt_handler;
@@ -1071,6 +1072,10 @@ typedef struct JSFunctionBytecode {
     /* register VM translation, created on the first call (see vm/reginterp.cpp) */
     struct JSRegCode *reg_code;
     uint8_t reg_state; /* JSRegState */
+    /* register IR emitted by the compiler (compiler/direct.cpp), consumed by the first call */
+    struct IRFunc *direct_ir;
+    uint32_t *direct_atoms; /* atoms the direct code names, owned */
+    uint32_t direct_natoms;
     struct {
         /* debug info, move to separate structure to save memory? */
         JSAtom filename;
