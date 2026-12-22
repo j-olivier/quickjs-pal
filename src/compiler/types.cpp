@@ -519,6 +519,7 @@ typedef struct TypePass {
     BOOL rewrite;
     int err_pc;             /* first proven type error, or -1 */
     int err_missing;        /* the argument err_arg is missing, not mistyped */
+    JSStaticType err_ptype, err_atype; /* parameter and argument types of a mistyped argument */
     int err_arg;            /* >= 0: argument of a call to err_callee, else a store */
     JSAtom err_callee;
     uint64_t callee_sig[TP_MAX_CALLEES];
@@ -685,6 +686,34 @@ static JSStaticType tp_global_value(TypePass *p, int idx)
     return JSStaticType::JS_TYPE_NONE;
 }
 
+static const char *tp_type_name(JSStaticType t)
+{
+    switch (t) {
+    case JSStaticType::JS_TYPE_I32: return "an i32";
+    case JSStaticType::JS_TYPE_F64: case JSStaticType::JS_TYPE_INT: return "an f64";
+    case JSStaticType::JS_TYPE_F64ARR: return "a Float64Array";
+    case JSStaticType::JS_TYPE_I32ARR: return "an Int32Array";
+    case JSStaticType::JS_TYPE_BOOL: return "a boolean";
+    case JSStaticType::JS_TYPE_STRING: return "a string";
+    case JSStaticType::JS_TYPE_OBJECT: return "an object";
+    default: return "a value";
+    }
+}
+
+/* TRUE if an argument of the known type 'at' can never be accepted by a
+   parameter of type 'pt' (unknown argument types are checked at run time) */
+static BOOL tp_arg_mismatch(JSStaticType pt, JSStaticType at)
+{
+    if (pt == JSStaticType::JS_TYPE_NONE || at == JSStaticType::JS_TYPE_NONE ||
+        (uint8_t)at >= TP_FUNC_BASE)
+        return FALSE;
+    if (pt == JSStaticType::JS_TYPE_I32)
+        return at == JSStaticType::JS_TYPE_F64 || !(tp_is_num(at));
+    if (pt == JSStaticType::JS_TYPE_F64)
+        return !tp_is_num(at);
+    return pt != at;   /* arrays, boolean, string, object */
+}
+
 /* the result of the call of a target of the given type with 'argc' arguments
    at st[depth - argc .. depth - 1]; reports the first argument type error */
 static JSStaticType tp_call_result(TypePass *p, JSStaticType callee, const JSStaticType *args, int argc, int pc)
@@ -699,8 +728,10 @@ static JSStaticType tp_call_result(TypePass *p, JSStaticType callee, const JSSta
         for (i = 0; i < n; i++) {
             JSStaticType pt = (JSStaticType)((sig >> (8 + 4 * i)) & 15);
             JSStaticType at = i < argc ? args[i] : JSStaticType::JS_TYPE_NONE;
-            if ((pt == JSStaticType::JS_TYPE_I32 && at == JSStaticType::JS_TYPE_F64) ||
+            if (tp_arg_mismatch(pt, at) ||
                 (pt != JSStaticType::JS_TYPE_NONE && i >= argc)) {
+                p->err_ptype = pt;
+                p->err_atype = at;
                 p->err_pc = pc;
                 p->err_arg = i;
                 p->err_missing = i >= argc;
@@ -1226,8 +1257,11 @@ static int tp_report_error(TypePass *p)
             ctx->ThrowSyntaxError("type error in '%s': missing argument %d in the call of '%s'",
                                   fname, p->err_arg + 1, vname);
         else
-            ctx->ThrowSyntaxError("type error in '%s': cannot pass an f64 as argument %d of '%s' (an i32 parameter, use | 0 to convert)",
-                                  fname, p->err_arg + 1, vname);
+            ctx->ThrowSyntaxError("type error in '%s': cannot pass %s as argument %d of '%s' (%s parameter%s)",
+                                  fname, tp_type_name(p->err_atype), p->err_arg + 1, vname,
+                                  tp_type_name(p->err_ptype),
+                                  p->err_ptype == JSStaticType::JS_TYPE_I32 && p->err_atype == JSStaticType::JS_TYPE_F64 ?
+                                  ", use | 0 to convert" : "");
         tp_add_position(p);
         return -1;
     }
