@@ -346,4 +346,32 @@ function fo23() { var it = { [Symbol.iterator]() { return this; }, next() { retu
     try { for (var v of it) { throw new Error("body"); } } catch (e) { return e.message; } }
 assert(fo23(), "body");
 
+/* template literals and regexps */
+function tp1(a, b) { return `x${a}y${b}z`; }
+assert(tp1(1, "q"), "x1yqz");
+function tp2() { return ``; }
+assert(tp2(), "");
+function tp3(o) { return `${o}`; }
+assert(tp3({ toString() { return "ts"; }, valueOf() { return 1; } }), "ts");
+function tp4(a) { return `${a}${a}`; }
+assert(tp4(2), "22");
+function tp5(a) { return `a\n${a}\u0041${`in${a}ner`}`; }
+assert(tp5(3), "a\n3Ain3ner");
+function tp6() { try { return `${Symbol()}`; } catch (e) { return e instanceof TypeError; } }
+assert(tp6(), true);
+function tp7(a) { return `${a + 1}` + `${a * 2}`; }
+assert(tp7(4), "58");
+function re1(s) { return /a(b+)c/.exec(s)[1]; }
+assert(re1("xabbbc"), "bbb");
+function re2(s) { return s.replace(/o/g, "0"); }
+assert(re2("foo boo"), "f00 b00");
+function re3(a, b) { return a / b / 2; }
+assert(re3(8, 2), 2);
+function re4() { var r = /x/i; return r.test("X") && r.flags == "i"; }
+assert(re4(), true);
+function re5() { var a = 8; a /= 2; return a; }
+assert(re5(), 4);
+function re6() { return [/a/, /b/g].map(function (r) { return r.source + r.flags; }).join(); }
+assert(re6(), "a,bg");
+
 print("direct OK");

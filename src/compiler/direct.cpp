@@ -556,6 +556,85 @@ static bool d_primary(DCtx *c, int d)
         d_ldk_cpool(c, t, idx);
         return d_next(c);
     }
+    case TOK_TEMPLATE: {
+        /* an untagged template literal: the parts are added up as strings */
+        int n = 0;
+        while (s->token.val == TOK_TEMPLATE) {
+            const uint8_t *p = s->token.ptr + 1;
+            JSToken cooked = s->token;
+            bool last;
+            c->ctx->FreeValue(s->token.u.str.str);
+            s->token.u.str.str = JS_UNDEFINED;
+            if (js_parse_string(s, '`', TRUE, p, &cooked, &p)) {
+                c->hard = true;
+                return d_bail(c, "template string");
+            }
+            last = s->token.u.str.sep == '`';
+            if (JS_VALUE_GET_STRING(cooked.u.str.str)->len != 0 || n == 0) {
+                int idx = cpool_add(s, c->ctx->DupValue(cooked.u.str.str));
+                if (idx < 0) {
+                    c->ctx->FreeValue(cooked.u.str.str);
+                    c->hard = true;
+                    return d_bail(c, "out of memory");
+                }
+                if (n == 0) {
+                    d_ldk_cpool(c, t, idx);
+                } else {
+                    d_ldk_cpool(c, d_temp(c, d + 1), idx);
+                    d_op(c, RegOp::add_any, t, t, d_temp(c, d + 1));
+                }
+                n++;
+            }
+            c->ctx->FreeValue(cooked.u.str.str);
+            if (last)
+                break;
+            if (!d_next(c) || !d_expr(c, d + 1))
+                return false;
+            d_op(c, RegOp::tostr_any, d_temp(c, d + 1), d_temp(c, d + 1));
+            d_op(c, RegOp::add_any, t, t, d_temp(c, d + 1));
+            n++;
+            if (s->token.val != '}')
+                return d_bail(c, "template expression");
+            free_token(s, &s->token);
+            s->got_lf = FALSE;
+            if (js_parse_template_part(s, s->buf_ptr)) {
+                c->hard = true;
+                return d_bail(c, "template part");
+            }
+        }
+        if (s->token.val != TOK_TEMPLATE)
+            return d_bail(c, "template end");
+        return d_next(c);
+    }
+    case TOK_DIV_ASSIGN: case '/': {
+        int ib, ic;
+        JSValue re;
+        if (!c->ctx->compile_regexp)
+            return d_bail(c, "regexp unsupported");
+        if (s->token.val == TOK_DIV_ASSIGN)
+            s->buf_ptr -= 2;
+        else
+            s->buf_ptr--;
+        if (js_parse_regexp(s)) {
+            c->hard = true;
+            return d_bail(c, "regexp token");
+        }
+        re = c->ctx->compile_regexp(c->ctx, s->token.u.regexp.body, s->token.u.regexp.flags);
+        if (JS_IsException(re)) {
+            c->hard = true;
+            return d_bail(c, "regexp compile");
+        }
+        ib = cpool_add(s, c->ctx->DupValue(s->token.u.regexp.body));
+        ic = cpool_add(s, re);
+        if (ib < 0 || ic < 0) {
+            c->hard = true;
+            return d_bail(c, "out of memory");
+        }
+        d_ldk_cpool(c, t, ib);
+        d_ldk_cpool(c, d_temp(c, d + 1), ic);
+        d_op(c, RegOp::regexp_any, t, t, d_temp(c, d + 1));
+        return d_next(c);
+    }
     case TOK_FUNCTION:
         return d_closure(c, d) && !c->why && !c->hard;
     case TOK_TRUE: case TOK_FALSE:
@@ -1784,7 +1863,7 @@ static bool d_stmt(DCtx *c)
         }
         ok = d_expr(c, c->base) && d_semi(c);
         break;
-    case TOK_NUMBER: case TOK_STRING: case '(': case '[': case TOK_NEW: case '-': case '+': case '!':
+    case TOK_NUMBER: case TOK_STRING: case TOK_TEMPLATE: case '(': case '[': case TOK_NEW: case '-': case '+': case '!':
     case '~': case TOK_INC: case TOK_DEC: case TOK_TYPEOF: case TOK_VOID: case TOK_NULL:
     case TOK_TRUE: case TOK_FALSE: case TOK_THIS:
         ok = d_expr(c, c->base) && d_semi(c);

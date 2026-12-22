@@ -371,6 +371,7 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
                     break;
                 }
                 goto branch_target;
+            case RegOp::tostr_any:
             case RegOp::iterclose:
             case RegOp::iterclose_throw:
             case RegOp::forin_start:
@@ -1924,6 +1925,15 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
                 if (JS_IsException(v))
                     goto exception;
             }
+            set_value(ctx, &RA, v);
+            break;
+        }
+        case RO(tostr_any): {
+            JSValue v;
+            SETPC();
+            v = ctx->ToString(RB);
+            if (JS_IsException(v))
+                goto exception;
             set_value(ctx, &RA, v);
             break;
         }

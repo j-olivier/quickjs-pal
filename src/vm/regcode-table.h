@@ -111,6 +111,7 @@ REGOP_ANY_BIN(mod) REGOP_ANY_BIN(pow) REGOP_ANY_BIN(band) REGOP_ANY_BIN(bor)
 REGOP_ANY_BIN(bxor) REGOP_ANY_BIN(shl) REGOP_ANY_BIN(sar) REGOP_ANY_BIN(shr)
 REGOP_ANY_UN(neg) REGOP_ANY_UN(plus) REGOP_ANY_UN(bnot) REGOP_ANY_UN(inc)
 REGOP_ANY_UN(dec)
+REGOP(tostr_any, R2, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO) /* ToString, for template substitutions */
 REGOP(typeof_any, R2, 0, none, RD(any), RU(any), RNO)
 REGOP(tobool_any, R2, 0, none, RD(boolean), RU(any), RNO)
 REGOP(lnot_any,   R2, 0, none, RD(boolean), RU(any), RNO)
