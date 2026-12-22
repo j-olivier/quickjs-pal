@@ -41,26 +41,282 @@
 
 /* ---- parsing ---- */
 
-/* parse ': i32' or ': f64'. The current token is ':'. */
-static int js_parse_type(JSParseState *s, JSStaticType *ptype)
+/* ---- TypeScript style type syntax ----
+   Only i32, f64 (number), Float64Array and Int32Array have a static type.
+   Every other type (boolean, string, any, T[], unions, interfaces, generics,
+   object and function types) is parsed and ignored: the value stays untyped. */
+
+static void js_free_type_aliases(JSParseState *s)
 {
-    JSAtom atom;
+    int i;
+    for (i = 0; i < s->alias_count; i++)
+        s->ctx->FreeAtom(s->alias_name[i]);
+    s->alias_count = 0;
+}
+
+static int js_add_type_alias(JSParseState *s, JSAtom name, JSStaticType type)
+{
+    int i;
+    for (i = 0; i < s->alias_count; i++) {
+        if (s->alias_name[i] == name) {
+            s->alias_type[i] = type;
+            return 0;
+        }
+    }
+    if (s->alias_count >= 32)
+        return js_parse_error(s, "too many type aliases");
+    s->alias_name[s->alias_count] = s->ctx->DupAtom(name);
+    s->alias_type[s->alias_count] = type;
+    s->alias_count++;
+    return 0;
+}
+
+static int js_parse_type_inner(JSParseState *s, JSStaticType *ptype, int depth);
+
+/* skip a balanced group starting at the current token ('(', '[' or '{'),
+   which is consumed with its closing token */
+static int js_skip_type_group(JSParseState *s)
+{
+    int depth = 0;
+    for (;;) {
+        int tok = s->token.val;
+        if (tok == TOK_EOF)
+            return js_parse_error(s, "unterminated type");
+        if (tok == '(' || tok == '[' || tok == '{')
+            depth++;
+        else if (tok == ')' || tok == ']' || tok == '}')
+            depth--;
+        if (next_token(s))
+            return -1;
+        if (depth == 0)
+            return 0;
+    }
+}
+
+/* the closing '>' of a type argument list; '>>' and '>>>' close several lists */
+static int js_expect_type_gt(JSParseState *s)
+{
+    if (s->token.val == '>')
+        return next_token(s);
+    if (s->token.val == TOK_SAR) {
+        s->token.val = '>';
+        return 0;
+    }
+    if (s->token.val == TOK_SHR) {
+        s->token.val = TOK_SAR;
+        return 0;
+    }
+    return js_parse_error(s, "'>' expected in the type");
+}
+
+static int js_skip_type_args(JSParseState *s, int depth)
+{
+    JSStaticType t;
     if (next_token(s))
         return -1;
-    if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
+    for (;;) {
+        if (js_parse_type_inner(s, &t, depth + 1))
+            return -1;
+        if (s->token.val == ',') {
+            if (next_token(s))
+                return -1;
+            continue;
+        }
+        return js_expect_type_gt(s);
+    }
+}
+
+static int js_parse_type_primary(JSParseState *s, JSStaticType *ptype, int depth)
+{
+    JSStaticType type = JSStaticType::JS_TYPE_NONE;
+    int tok = s->token.val;
+
+    if (tok == TOK_IDENT) {
+        JSAtom atom = s->token.u.ident.atom;
+        int i;
+        if (atom == JS_ATOM_i32)
+            type = JSStaticType::JS_TYPE_I32;
+        else if (atom == JS_ATOM_f64 || atom == JS_ATOM_number)
+            type = JSStaticType::JS_TYPE_F64;
+        else if (atom == JS_ATOM_Float64Array)
+            type = JSStaticType::JS_TYPE_F64ARR;
+        else if (atom == JS_ATOM_Int32Array)
+            type = JSStaticType::JS_TYPE_I32ARR;
+        else {
+            for (i = 0; i < s->alias_count; i++)
+                if (s->alias_name[i] == atom)
+                    type = s->alias_type[i];
+        }
+        if (next_token(s))
+            return -1;
+        /* qualified names and type arguments: the type is ignored */
+        while (s->token.val == '.' && !s->got_lf) {
+            if (next_token(s))
+                return -1;
+            if (s->token.val != TOK_IDENT)
+                return js_parse_error(s, "type name expected");
+            type = JSStaticType::JS_TYPE_NONE;
+            if (next_token(s))
+                return -1;
+        }
+        if (s->token.val == '<' && !s->got_lf) {
+            type = JSStaticType::JS_TYPE_NONE;
+            if (js_skip_type_args(s, depth))
+                return -1;
+        }
+    } else if (tok == '(') {
+        /* function type: (a: T) => U */
+        if (js_skip_type_group(s))
+            return -1;
+        if (s->token.val != TOK_ARROW)
+            return js_parse_error(s, "'=>' expected in the function type");
+        if (next_token(s) || js_parse_type_inner(s, &type, depth + 1))
+            return -1;
+        type = JSStaticType::JS_TYPE_NONE;
+    } else if (tok == '{' || tok == '[') {
+        if (js_skip_type_group(s))
+            return -1;
+    } else if (tok == TOK_NULL || tok == TOK_VOID || tok == TOK_THIS || tok == TOK_TRUE ||
+               tok == TOK_FALSE || tok == TOK_STRING || tok == TOK_NUMBER || tok == TOK_CONST) {
+        if (next_token(s))
+            return -1;
+    } else if (tok == TOK_TYPEOF) {
+        if (next_token(s))
+            return -1;
+        if (s->token.val != TOK_IDENT)
+            return js_parse_error(s, "name expected after typeof");
+        if (next_token(s))
+            return -1;
+    } else {
         return js_parse_error(s, "type name expected");
-    atom = s->token.u.ident.atom;
-    if (atom == JS_ATOM_i32)
-        *ptype = JSStaticType::JS_TYPE_I32;
-    else if (atom == JS_ATOM_f64)
-        *ptype = JSStaticType::JS_TYPE_F64;
-    else if (atom == JS_ATOM_Float64Array)
-        *ptype = JSStaticType::JS_TYPE_F64ARR;
-    else if (atom == JS_ATOM_Int32Array)
-        *ptype = JSStaticType::JS_TYPE_I32ARR;
-    else
-        return js_parse_error(s, "unknown type (expecting i32, f64, Float64Array or Int32Array)");
-    return next_token(s);
+    }
+    *ptype = type;
+    return 0;
+}
+
+/* parse a type; the current token is its first token */
+static int js_parse_type_inner(JSParseState *s, JSStaticType *ptype, int depth)
+{
+    JSStaticType type;
+    BOOL more = FALSE;
+
+    if (depth > 32)
+        return js_parse_error(s, "type too deeply nested");
+    if (s->token.val == '|' || s->token.val == '&') {
+        more = TRUE;
+        if (next_token(s))
+            return -1;
+    }
+    for (;;) {
+        if (js_parse_type_primary(s, &type, depth))
+            return -1;
+        while (s->token.val == '[' && !s->got_lf) {
+            if (next_token(s))
+                return -1;
+            if (s->token.val != ']' && js_parse_error(s, "']' expected in the array type"))
+                return -1;
+            if (next_token(s))
+                return -1;
+            type = JSStaticType::JS_TYPE_NONE;
+        }
+        if (s->token.val == '|' || s->token.val == '&') {
+            more = TRUE;
+            if (next_token(s))
+                return -1;
+            continue;
+        }
+        break;
+    }
+    *ptype = more ? JSStaticType::JS_TYPE_NONE : type;
+    return 0;
+}
+
+/* parse the type after ':' or 'as'. The current token is that introducer. */
+static int js_parse_type(JSParseState *s, JSStaticType *ptype)
+{
+    if (next_token(s))
+        return -1;
+    return js_parse_type_inner(s, ptype, 0);
+}
+
+/* 'type Name = T;' ("use types" mode). The current token is 'type'. */
+static int js_parse_type_alias_decl(JSParseState *s)
+{
+    JSAtom name;
+    JSStaticType type;
+    BOOL generic = FALSE;
+
+    if (next_token(s))
+        return -1;
+    name = s->ctx->DupAtom(s->token.u.ident.atom);
+    if (next_token(s))
+        goto fail;
+    if (s->token.val == '<') {
+        generic = TRUE;
+        if (js_skip_type_args(s, 0))
+            goto fail;
+    }
+    if (s->token.val != '=') {
+        js_parse_error(s, "'=' expected in the type alias");
+        goto fail;
+    }
+    if (js_parse_type(s, &type))
+        goto fail;
+    if (generic)
+        type = JSStaticType::JS_TYPE_NONE;
+    if (js_add_type_alias(s, name, type))
+        goto fail;
+    s->ctx->FreeAtom(name);
+    if (s->token.val == ';')
+        return next_token(s);
+    return 0;
+ fail:
+    s->ctx->FreeAtom(name);
+    return -1;
+}
+
+/* 'interface Name<T> extends A, B { ... }' ("use types" mode). The current token is 'interface'. */
+static int js_parse_interface_decl(JSParseState *s)
+{
+    if (next_token(s) || next_token(s))
+        return -1;
+    if (s->token.val == '<' && js_skip_type_args(s, 0))
+        return -1;
+    if (s->token.val == TOK_EXTENDS) {
+        JSStaticType t;
+        if (next_token(s))
+            return -1;
+        for (;;) {
+            if (js_parse_type_primary(s, &t, 0))
+                return -1;
+            if (s->token.val != ',')
+                break;
+            if (next_token(s))
+                return -1;
+        }
+    }
+    if (s->token.val != '{')
+        return js_parse_error(s, "'{' expected in the interface");
+    return js_skip_type_group(s);
+}
+
+/* 'e as T': the current token is 'as'. i32 and f64 convert the value, the
+   other types are only checked by the programmer. */
+static int js_parse_as_cast(JSParseState *s)
+{
+    JSStaticType type;
+    const uint8_t *as_ptr = s->token.ptr;
+    if (js_parse_type(s, &type))
+        return -1;
+    if (type == JSStaticType::JS_TYPE_I32) {
+        emit_op(s, OP_push_i32);
+        emit_u32(s, 0);
+        emit_source_pos(s, as_ptr);
+        emit_op(s, OP_or);
+    } else if (type == JSStaticType::JS_TYPE_F64) {
+        emit_op(s, OP_plus);
+    }
+    return 0;
 }
 
 /* opcode checking that a value has the given static type */

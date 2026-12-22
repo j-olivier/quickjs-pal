@@ -272,6 +272,10 @@ DEF(AggregateError, "AggregateError")
 DEF(SuppressedError, "SuppressedError")
 DEF(i32, "i32")
 DEF(f64, "f64")
+DEF(type, "type")
+DEF(any, "any")
+DEF(bool, "bool")
+DEF(never, "never")
 /* private symbols */
 DEF(Private_brand, "<brand>")
 /* symbols */

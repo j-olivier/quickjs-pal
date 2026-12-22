@@ -83,3 +83,12 @@ accepts(W("function f(x: Float64Array, a: f64): f64 { x[1] += a * 2; x[1] *= 2; 
 accepts(W("function f(x: Int32Array): i32 { let c: i32 = 0; x[c++] = x[c] = 7; return x[0] + x[1]; }\nreturn f(new Int32Array(2));"), 14);
 accepts(W("function f(x: Float64Array): f64 { let c: i32 = 3; try { return x[++c]; } catch (e) { return e instanceof RangeError ? -1 : -2; } }\nreturn f(new Float64Array(4));"), -1);
 console.log("typecheck array forms OK");
+/* TypeScript surface: aliases, interfaces, ignored types, optional parameters, assertions */
+accepts(W("type Vec = Float64Array;\nfunction f(a: Vec): f64 { return a[1]; }\nreturn f(new Float64Array([1, 2]));"), 2);
+accepts(W("type N = i32;\ntype Pair<T> = [T, T];\nfunction f(a: N, b?: string): N { let x: N = a + 1; return x; }\nreturn f(4);"), 5);
+accepts(W("interface P<T> extends Q, R { x: T; y?: number }\ninterface Q { a: i32 }\nreturn 3;"), 3);
+accepts(W("function f(a: i32 | string, b: Array<Array<i32>>, c: { x: i32 }): i32 { return (a as i32) + 1; }\nreturn f(2, [], { x: 1 });"), 3);
+accepts(W("function f(a: f64): f64 { return (a as f64) * 2; }\nreturn f(1.5);"), 3);
+accepts(W("const type = 5; let as = 2; return type + as;"), 7);
+rejects(W("type N = i32;\nfunction f(a: f64): N { let x: N = a; return x; }\nreturn f(1);"), /i32 variable x/);
+console.log("typecheck typescript OK");

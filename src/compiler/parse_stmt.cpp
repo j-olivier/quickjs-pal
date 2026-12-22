@@ -1596,7 +1596,29 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
         if (!(decl_mask & DECL_MASK_OTHER) && peek_token(s, FALSE) == '*')
             goto func_decl_error;
         goto parse_func_var;
+    case TOK_INTERFACE:
+        /* a strict mode reserved word: only 'interface Name' in "use types" mode */
+        if (!(s->cur_func->js_mode & JS_MODE_TYPES) || peek_token(s, TRUE) != TOK_IDENT) {
+            js_parse_error(s, "unexpected token in expression: 'interface'");
+            goto fail;
+        }
+        if (js_parse_interface_decl(s))
+            goto fail;
+        break;
     case TOK_IDENT:
+        if ((s->cur_func->js_mode & JS_MODE_TYPES) && peek_token(s, TRUE) == TOK_IDENT) {
+            /* declarations that only exist for the type system */
+            if (s->token.u.ident.atom == JS_ATOM_type) {
+                if (js_parse_type_alias_decl(s))
+                    goto fail;
+                break;
+            }
+            if (s->token.u.ident.atom == JS_ATOM_interface) {
+                if (js_parse_interface_decl(s))
+                    goto fail;
+                break;
+            }
+        }
         if (s->token.u.ident.is_reserved) {
             js_parse_error_reserved_identifier(s);
             goto fail;

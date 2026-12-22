@@ -389,6 +389,10 @@ typedef struct JSParseState {
     BOOL allow_html_comments;
     BOOL ext_json; /* JSON parsing: true if accepting JSON superset */
     GetLineColCache get_line_col_cache;
+    /* type aliases declared with 'type' ("use types" mode) */
+    int alias_count;
+    JSAtom alias_name[32];
+    JSStaticType alias_type[32];
 } JSParseState;
 
 typedef struct JSOpCode {

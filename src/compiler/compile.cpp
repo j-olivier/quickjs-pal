@@ -746,6 +746,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
                     js_parse_error_reserved_identifier(s);
                     goto fail;
                 }
+                BOOL optional_arg = FALSE;
                 name = s->token.u.ident.atom;
                 if (fd->has_parameter_expressions) {
                     if (js_parse_check_duplicate_parameter(s, name))
@@ -759,6 +760,14 @@ static __exception int js_parse_function_decl2(JSParseState *s,
                     goto fail;
                 if (next_token(s))
                     goto fail;
+                if (s->token.val == '?' && !rest) {
+                    /* optional parameter ("use types" is checked later): it can be
+                       undefined, so its type is not checked */
+                    optional_arg = TRUE;
+                    fd->has_typed_args = TRUE;
+                    if (next_token(s))
+                        goto fail;
+                }
                 if (s->token.val == ':') {
                     /* type annotation (checked later: needs "use types") */
                     JSStaticType arg_type;
@@ -768,7 +777,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
                     }
                     if (js_parse_type(s, &arg_type))
                         goto fail;
-                    fd->args[idx].var_type = arg_type;
+                    fd->args[idx].var_type = optional_arg ? JSStaticType::JS_TYPE_NONE : arg_type;
                     fd->has_typed_args = TRUE;
                 }
                 if (rest) {
@@ -1339,6 +1348,7 @@ JSValue __JS_EvalInternal(JSContext *ctx, JSValueConst this_obj,
     fd->body_scope = fd->scope_level;
 
     err = js_parse_program(s);
+    js_free_type_aliases(s);
     if (err) {
     fail:
         free_token(s, &s->token);

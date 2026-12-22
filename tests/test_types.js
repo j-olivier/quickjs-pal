@@ -204,7 +204,11 @@ syntax_error(`function f(): i32 { return 1; }`, "return type without directive")
 syntax_error(`function f() { let x: i32 = 1; }`, "variable without directive");
 syntax_error(`"use types"; function f() { var x: i32 = 1; }`, "var");
 syntax_error(`"use types"; function f() { let x: i32; }`, "no initializer");
-syntax_error(`"use types"; function f() { let x: string = 1; }`, "unknown type");
+syntax_error(`"use types"; function f() { let x: = 1; }`, "type name expected");
+syntax_error(`"use types"; function f() { let x: Array<i32 = 1; }`, "expected in the type");
+syntax_error(`"use types"; type A = ; function f() {}`, "type name expected");
+syntax_error(`function f(x: string) {}`, "require the \"use types\"");
+syntax_error(`function f(x?: string) {}`, "require the \"use types\"");
 syntax_error(`"use types"; function f(a: i32 = 1) { }`, "default value");
 syntax_error(`"use types"; function f(...a: i32) { }`, "rest");
 syntax_error(`"use types"; function* f(): i32 { }`, "typed generator result");
