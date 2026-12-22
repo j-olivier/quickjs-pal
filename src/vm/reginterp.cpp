@@ -406,6 +406,10 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
             case RegOp::setcv_any:
                 x->x = in.imm;
                 break;
+            case RegOp::rest_any:
+                x->x = in.imm;
+                rc->keep_argv = true;
+                break;
             case RegOp::special_any:
                 x->x = in.imm;
                 if (in.imm == 0 || in.imm == 1)
@@ -1308,6 +1312,15 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
         case RO(arrayfrom): {
             SETPC();
             JSValue v = js_reg_array_from(ctx, regs, rc->args + in->x, in->y, argbuf);
+            if (unlikely(JS_IsException(v)))
+                goto exception;
+            set_value(ctx, &RA, v);
+            break;
+        }
+        case RO(rest_any): {
+            int first = min_int(in->x, argc);
+            SETPC();
+            JSValue v = js_create_array(ctx, argc - first, (JSValueConst *)(argv + first));
             if (unlikely(JS_IsException(v)))
                 goto exception;
             set_value(ctx, &RA, v);

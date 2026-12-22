@@ -491,4 +491,34 @@ assert(fh7([{}, { v: 1 }]), 6);
 function fh8() { try { for (const [a] of [null]) ; } catch (e) { return e instanceof TypeError; } }
 assert(fh8(), true);
 
+/* default, rest and pattern parameters */
+function pr1(a, b = 2) { return a + b; }
+assert(pr1(1), 3); assert(pr1(1, 5), 6); assert(pr1(1, undefined), 3);
+function pr2(a, ...r) { return a + ":" + r.length + ":" + r.join(); }
+assert(pr2(1), "1:0:"); assert(pr2(1, 2, 3), "1:2:2,3");
+function pr3({ x, y = 2 }, [p, q] = [7, 8]) { return x + y + p + q; }
+assert(pr3({ x: 1 }), 18); assert(pr3({ x: 1, y: 1 }, [1, 1]), 4);
+function pr4(a, b = a * 2, c = a + b) { return [a, b, c].join(); }
+assert(pr4(1), "1,2,3"); assert(pr4(1, 5), "1,5,6");
+function pr5(a = () => 1) { return a.name + a(); }
+assert(pr5(), "a1");
+function pr6(a = 1) { var b = a + 1; return () => a + b; }
+assert(pr6()(), 3);
+function pr8(...[x, y]) { return x + y; }
+assert(pr8(1, 2, 3), 3);
+function pr9([a, b], { c }) { return a + b + c; }
+assert(pr9([1, 2], { c: 3 }), 6);
+function pr10(x = (() => { throw new Error("no"); })()) { return x; }
+assert(pr10(3), 3);
+var pr11 = (a, b = 2, ...c) => a + b + c.length;
+assert(pr11(1), 3); assert(pr11(1, 1, 1, 1), 4);
+function pr12(a = b, b = 1) { return a; }
+try { pr12(); assert(false); } catch (e) { assert(e instanceof ReferenceError, true); }
+function pr13(a = 1) { return arguments.length; }
+assert(pr13(), 0);
+function pr14({ a, b } = { a: 1, b: 2 }) { var f = () => a + b; return f(); }
+assert(pr14(), 3);
+function pr15(a, b = 1) { var a; return a; }
+assert(pr15(4), 4);
+
 print("direct OK");

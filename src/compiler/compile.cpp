@@ -536,6 +536,9 @@ static __exception int js_parse_function_decl2(JSParseState *s,
     int func_idx, lexical_func_idx = -1;
     BOOL has_opt_arg;
     JSParsePos direct_start = {};
+    JSParsePos direct_pstart = {};
+    BOOL direct_has_pstart = FALSE;
+    int direct_arg_scope = 0;
     int direct_scope0 = 0;
     BOOL create_func_var = FALSE;
 
@@ -755,11 +758,14 @@ static __exception int js_parse_function_decl2(JSParseState *s,
             if (js_parse_expect(s, '('))
                 goto fail;
         }
+        js_parse_get_pos(s, &direct_pstart);
+        direct_has_pstart = TRUE;
 
         if (fd->has_parameter_expressions) {
             fd->scope_level = -1; /* force no parent scope */
             if (push_scope(s) < 0)
                 return -1;
+            direct_arg_scope = fd->scope_level;
         }
 
         while (s->token.val != ')') {
@@ -1083,7 +1089,8 @@ static __exception int js_parse_function_decl2(JSParseState *s,
             goto fail;
     }
 
-    if (js_direct_function(s, fd, &direct_start, direct_scope0) < 0)
+    if (js_direct_function(s, fd, &direct_start, direct_scope0,
+                           direct_has_pstart ? &direct_pstart : NULL, direct_arg_scope) < 0)
         goto fail;
 
     if (next_token(s)) {

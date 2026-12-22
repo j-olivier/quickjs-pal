@@ -172,6 +172,7 @@ REGOP(isnull_any, R2, 0, none, RD(boolean), RU(any), RNO)
 REGOP(isundefnull_any, R2, 0, none, RD(boolean), RU(any), RNO)
 REGOP(typeofundef_any, R2, 0, none, RD(boolean), RU(any), RNO) /* typeof x === "undefined" */
 REGOP(typeoffunc_any, R2, 0, none, RD(boolean), RU(any), RNO) /* typeof x === "function" */
+REGOP(rest_any, RI, RF_THROWS | RF_SIDE, none, RD(any), RNO, RNO) /* A = array of the arguments from index imm */
 REGOP(special_any, RI, RF_THROWS, none, RD(any), RNO, RNO) /* arguments, this function, new.target, ... imm = kind */
 REGOP(ldglobal, RK, RF_THROWS | RF_IC, atom, RD(any), RNO, RNO)
 REGOP(ldglobal_undef, RK, RF_THROWS | RF_IC, atom, RD(any), RNO, RNO) /* typeof of an unresolved name gives undefined */

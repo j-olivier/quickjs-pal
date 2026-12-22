@@ -21,6 +21,7 @@
  */
 
 #define D_BT 0x20000000u /* the boolean temporary */
+#define D_ARG(n) (0x28000000u + (n)) /* an argument register */
 #define D_TI(n) (0x10000000u + (n)) /* typed scratch registers: i32 */
 #define D_TF(n) (0x18000000u + (n)) /* and f64 */
 
@@ -2254,6 +2255,125 @@ static bool d_stmt(DCtx *c)
 
 /* ---- phase 1 driver ---- */
 
+/* the parameter list of a function with default values, patterns or a rest parameter: the code
+   that the stack parser emitted before the body. The arguments are the first registers. */
+static bool d_params(DCtx *c, const JSParsePos *pstart, int arg_scope)
+{
+    JSParseState *s = c->s;
+    JSFunctionDef *fd = c->fd;
+    bool pe = fd->has_parameter_expressions;
+    int argi = 0, mode = pe ? 1 : 0;
+    uint32_t t = d_temp(c, 0);
+
+    if (js_parse_seek_token(s, pstart)) { c->hard = true; return d_bail(c, "lexer error"); }
+    if (pe) {
+        c->cur_scope = arg_scope;
+        d_scope_enter(c, arg_scope);
+    }
+    while (s->token.val != ')') {
+        bool rest = false;
+        if (s->token.val == TOK_EOF) return d_bail(c, "unexpected end");
+        if (c->types) {
+            const uint8_t *p0 = s->token.ptr;
+            int mflags = 0;
+            if (s->token.val == TOK_THIS) return d_bail(c, "this parameter");
+            if (js_skip_member_modifiers(s, &mflags)) { c->hard = true; return d_bail(c, "lexer error"); }
+            if (s->token.ptr != p0) return d_bail(c, "parameter property");
+        }
+        if (s->token.val == TOK_ELLIPSIS) {
+            rest = true;
+            D_TRY(d_next(c));
+        }
+        if (s->token.val == '[' || s->token.val == '{') {
+            int i0, n;
+            DInst *block;
+            if (rest) {
+                d_imm(c, RegOp::rest_any, t, IR_NO_REG, argi);
+            } else {
+                d_op(c, RegOp::mov_any, t, D_ARG(argi));
+                argi++;
+            }
+            i0 = c->D->ninsts;
+            D_TRY(d_pat(c, 0, mode));
+            block = d_cut(c, i0, &n);
+            if (c->hard || c->why) { c->ctx->Free(block); return false; }
+            if (s->token.val == ':' && c->types) {
+                JSStaticType ty;
+                if (js_parse_type(s, &ty)) { c->ctx->Free(block); c->hard = true; return d_bail(c, "lexer error"); }
+            }
+            if (!rest && s->token.val == '=') {
+                uint32_t lskip = d_label(c);
+                d_op(c, RegOp::isundef_any, D_BT, t);
+                d_jump(c, RegOp::jfalse_boolean, D_BT, lskip);
+                if (!d_next(c) || !d_assign(c, 0)) { c->ctx->Free(block); return false; }
+                d_bind(c, lskip);
+            }
+            D_TRY(d_paste(c, block, n));
+        } else if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) {
+            JSAtom name = s->token.u.ident.atom;
+            int idx = argi++;
+            bool optional = false;
+            if (name == JS_ATOM_arguments || name == JS_ATOM_eval) return d_bail(c, "arguments or eval");
+            d_atom(c, name);
+            D_TRY(d_next(c));
+            if (s->token.val == '?' && !rest && c->types) {
+                optional = true;
+                D_TRY(d_next(c));
+            }
+            (void)optional;
+            if (s->token.val == ':' && c->types) {
+                JSStaticType ty;
+                if (js_parse_type(s, &ty)) { c->hard = true; return d_bail(c, "lexer error"); }
+            }
+            if (rest) {
+                d_imm(c, RegOp::rest_any, t, IR_NO_REG, idx);
+                d_op(c, RegOp::mov_any, D_ARG(idx), t);
+                if (pe)
+                    d_vput(c, t, name, 1);
+            } else if (s->token.val == '=') {
+                uint32_t lhas = d_label(c);
+                d_op(c, RegOp::mov_any, t, D_ARG(idx));
+                d_op(c, RegOp::isundef_any, D_BT, t);
+                d_jump(c, RegOp::jfalse_boolean, D_BT, lhas);
+                D_TRY(d_next(c));
+                D_TRY(d_assign(c, 0));
+                d_name_anon(c, 0, name);
+                d_op(c, RegOp::mov_any, D_ARG(idx), t);
+                d_bind(c, lhas);
+                d_vput(c, t, name, 1);
+            } else if (pe) {
+                d_op(c, RegOp::mov_any, t, D_ARG(idx));
+                d_vput(c, t, name, 1);
+            }
+        } else {
+            return d_bail(c, "parameter form");
+        }
+        if (rest && s->token.val != ')') return d_bail(c, "rest parameter");
+        if (s->token.val == ')') break;
+        if (s->token.val != ',') return d_bail(c, "parameter list");
+        D_TRY(d_next(c));
+    }
+    if (pe) {
+        /* the variables of the argument scope that are not arguments are copied to the variable scope */
+        for (int vi = fd->scopes[arg_scope].first; vi >= 0;) {
+            JSVarDef *vd = &fd->vars[vi];
+            if (vd->scope_level != arg_scope)
+                break;
+            if (find_arg(c->ctx, fd, vd->var_name) < 0) {
+                d_atom(c, vd->var_name);
+                d_vget(c, t, vd->var_name, 0);
+                c->cur_scope = 0;
+                d_vput(c, t, vd->var_name, 0);
+                c->cur_scope = arg_scope;
+            }
+            vi = vd->scope_next;
+        }
+        d_leave(c, arg_scope);
+        c->cur_scope = fd->body_scope;
+    }
+    return true;
+}
+
 /* which functions go through the direct pass (QJS_DIRECT: 1 = "use types"
    functions, 2 = every strict function) */
 static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
@@ -2271,8 +2391,6 @@ static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_VAR &&
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_EXPR)
         return false;
-    if (!fd->has_simple_parameter_list || fd->has_parameter_expressions)
-        return false;
     if (fd->has_param_props || (uint8_t)fd->ret_type > (uint8_t)JSStaticType::JS_TYPE_OBJECT)
         return false;
     if (fd->var_object_idx >= 0 || fd->arg_var_object_idx >= 0)
@@ -2284,7 +2402,8 @@ static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
    `start` is the position of the first token of the body. Returns -1 only on
    a hard error (the exception is set). */
 static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
-                              const JSParsePos *start, int scope_count0)
+                              const JSParsePos *start, int scope_count0,
+                              const JSParsePos *pstart, int arg_scope)
 {
     JSContext *ctx = s->ctx;
     DCtx c;
@@ -2314,7 +2433,18 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
         js_direct_free(ctx, D, false);
         return -1;
     }
-    d_scope_enter(&c, fd->body_scope);
+    if (!fd->has_simple_parameter_list || fd->has_parameter_expressions) {
+        if (!pstart) {
+            d_bail(&c, "parameter list");
+        } else if (!d_params(&c, pstart, arg_scope) && !c.why && !c.hard) {
+            d_bail(&c, "parameter list");
+        }
+        if (!c.why && !c.hard && js_parse_seek_token(s, start))
+            c.hard = true;
+        c.base = 0;
+    }
+    if (!c.why && !c.hard)
+        d_scope_enter(&c, fd->body_scope);
     while (!c.why && !c.hard && s->token.val != '}') {
         if (s->token.val == TOK_EOF) {
             d_bail(&c, "unexpected end");
@@ -2350,6 +2480,8 @@ static uint32_t d_map(uint32_t v, uint32_t ntemp0, uint32_t bt, uint32_t ti0, ui
         return v;
     if (v == D_BT)
         return bt;
+    if (v >= D_ARG(0) && v < D_ARG(0) + 0x1000)
+        return v - D_ARG(0);
     if (v >= D_TI(0) && v < D_TI(0) + 8)
         return ti0 + (v - D_TI(0));
     if (v >= D_TF(0) && v < D_TF(0) + 8)
