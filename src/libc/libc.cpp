@@ -27,7 +27,7 @@
 #include <stdarg.h>
 #include <inttypes.h>
 #include <string.h>
-#include <assert.h>
+#include "util/jsassert.h"
 #if !defined(_MSC_VER)
 #include <unistd.h>
 #endif

@@ -1659,7 +1659,8 @@ static void delete_property_no_move(JSContext *ctx, JSObject *p, JSShapeProperty
         lpr = pr;
         h = pr->hash_next;
     }
-    abort();
+    /* the property is not in its hash chain: the shape is corrupted */
+    ctx->rt->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "corrupted property hash");
 }
 
 /* set the array length and remove the array elements if necessary. */

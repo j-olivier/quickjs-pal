@@ -2,7 +2,10 @@
  * Bounds checked views over memory.
  *
  * Span<T> is a pointer and a length that always travel together: an
- * out of range access traps instead of reading or writing past the end.
+ * out of range access never touches memory past the end and never aborts.
+ * It is counted (span_violation_count()) and answered with a harmless value:
+ * a scratch element for operator[], an empty span for subspan, 0 for a read
+ * and nothing for a write.
  * ByteReader is a cursor over a read-only byte span, used to decode
  * untrusted data (serialized bytecode); every read returns an error
  * instead of running off the end of the buffer.
@@ -14,12 +17,19 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <type_traits>
 
 #ifdef __cplusplus
 
 namespace span_detail {
-[[noreturn]] inline void trap() { abort(); }
+inline unsigned long &violations() { static unsigned long n; return n; }
+inline void violation() { violations()++; }
+/* where an out of range element access lands */
+template <class T> T &sink() { static typename std::remove_const<T>::type s = {}; s = {}; return s; }
 }
+
+/* number of out of range accesses answered so far (a host may poll it) */
+inline unsigned long span_violation_count() { return span_detail::violations(); }
 
 template <class T>
 class Span {
@@ -37,21 +47,27 @@ public:
     constexpr T *end() const { return p_ + n_; }
 
     T &operator[](size_t i) const {
-        if (i >= n_)
-            span_detail::trap();
+        if (i >= n_) {
+            span_detail::violation();
+            return span_detail::sink<T>();
+        }
         return p_[i];
     }
 
     /* the sub range [off, off + count) */
     Span subspan(size_t off, size_t count) const {
-        if (off > n_ || count > n_ - off)
-            span_detail::trap();
+        if (off > n_ || count > n_ - off) {
+            span_detail::violation();
+            return Span();
+        }
         return Span(p_ + off, count);
     }
     /* everything from off to the end */
     Span subspan(size_t off) const {
-        if (off > n_)
-            span_detail::trap();
+        if (off > n_) {
+            span_detail::violation();
+            return Span();
+        }
         return Span(p_ + off, n_ - off);
     }
 
@@ -132,22 +148,22 @@ private:
 };
 
 /* Native endian accessors for in-memory bytecode: the access at pos must lie
-   inside the span, otherwise the program traps. */
+   inside the span, otherwise the access is counted and reads give 0. */
 static inline uint16_t span_get_u16(ByteSpan b, size_t pos) {
-    if (pos > b.size() || b.size() - pos < 2) span_detail::trap();
+    if (pos > b.size() || b.size() - pos < 2) { span_detail::violation(); return 0; }
     uint16_t v; memcpy(&v, b.data() + pos, 2); return v;
 }
 static inline uint32_t span_get_u32(ByteSpan b, size_t pos) {
-    if (pos > b.size() || b.size() - pos < 4) span_detail::trap();
+    if (pos > b.size() || b.size() - pos < 4) { span_detail::violation(); return 0; }
     uint32_t v; memcpy(&v, b.data() + pos, 4); return v;
 }
 static inline int32_t span_get_i32(ByteSpan b, size_t pos) { return (int32_t)span_get_u32(b, pos); }
 static inline void span_put_u16(Span<uint8_t> b, size_t pos, uint16_t v) {
-    if (pos > b.size() || b.size() - pos < 2) span_detail::trap();
+    if (pos > b.size() || b.size() - pos < 2) { span_detail::violation(); return; }
     memcpy(b.data() + pos, &v, 2);
 }
 static inline void span_put_u32(Span<uint8_t> b, size_t pos, uint32_t v) {
-    if (pos > b.size() || b.size() - pos < 4) span_detail::trap();
+    if (pos > b.size() || b.size() - pos < 4) { span_detail::violation(); return; }
     memcpy(b.data() + pos, &v, 4);
 }
 

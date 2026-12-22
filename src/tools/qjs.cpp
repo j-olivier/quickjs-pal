@@ -335,8 +335,20 @@ void help(void)
     exit(1);
 }
 
+/* the engine records a broken invariant instead of aborting: fail the run on exit */
+static void report_assert_failures(void)
+{
+    if (js_assert_failure_count() != 0) {
+        fprintf(stderr, "%lu assertion(s) failed, first: %s\n",
+                js_assert_failure_count(), js_assert_first_failure());
+        fflush(NULL);
+        _Exit(1);
+    }
+}
+
 int main(int argc, char **argv)
 {
+    atexit(report_assert_failures);
     JSRuntime *rt;
     JSContext *ctx;
     struct trace_malloc_data trace_data = { NULL };

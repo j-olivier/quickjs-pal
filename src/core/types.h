@@ -1034,10 +1034,10 @@ typedef struct JSFunctionBytecode {
     int byte_code_len;
 #ifdef __cplusplus
     Span<uint8_t> code() const { return Span<uint8_t>(byte_code_buf, (size_t)byte_code_len); }
-    /* offset of pc in the bytecode; traps if pc is outside of it */
+    /* offset of pc in the bytecode, -1 if pc is outside of it */
     int pc_offset(const uint8_t *pc) const {
         if (pc < byte_code_buf || pc > byte_code_buf + byte_code_len)
-            abort();
+            return -1;
         return (int)(pc - byte_code_buf);
     }
     /* address of the offset pos; false if pos is outside of the bytecode */

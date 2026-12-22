@@ -259,8 +259,8 @@ void build_backtrace(JSContext *ctx, JSValueConst error_val,
 
             b = p->u.func.function_bytecode;
             if (b->has_debug) {
-                line_num1 = find_line_num(ctx, b,
-                                          b->pc_offset(sf->cur_pc) - 1, &col_num1);
+                int off = b->pc_offset(sf->cur_pc);
+                line_num1 = off > 0 ? find_line_num(ctx, b, off - 1, &col_num1) : 0;
                 atom_str = ctx->AtomToCString(b->debug.filename);
                 dbuf_printf(&dbuf, " (%s",
                             atom_str ? atom_str : "<null>");

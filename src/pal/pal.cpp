@@ -24,7 +24,7 @@
  * THE SOFTWARE.
  */
 
-#include <assert.h>
+#include "util/jsassert.h"
 #include <errno.h>
 #include <stdarg.h>
 #include <stdio.h>

@@ -310,6 +310,9 @@ test_regverify$(EXE): $(OBJDIR)/tests/test_regverify.o $(OBJDIR)/src/vm/regverif
 test_stack2reg$(EXE): $(OBJDIR)/tests/test_stack2reg.o $(QJS_LIB_OBJS)
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
 
+test_failsafe$(EXE): $(OBJDIR)/tests/test_failsafe.o $(QJS_LIB_OBJS)
+	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
+
 qjsc$(EXE): $(OBJDIR)/src/tools/qjsc.o $(QJS_LIB_OBJS)
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
 
@@ -519,10 +522,11 @@ ifdef CONFIG_SHARED_LIBS
 test: tests/bjson.so examples/point.so
 endif
 
-test: qjs$(EXE) test_regcode$(EXE) test_ir$(EXE) test_regverify$(EXE) test_stack2reg$(EXE) test_regopt$(EXE)
+test: qjs$(EXE) test_regcode$(EXE) test_ir$(EXE) test_regverify$(EXE) test_stack2reg$(EXE) test_regopt$(EXE) test_failsafe$(EXE)
 	$(WINE) ./test_regcode$(EXE)
 	$(WINE) ./test_ir$(EXE)
 	$(WINE) ./test_regopt$(EXE)
+	$(WINE) ./test_failsafe$(EXE)
 	$(WINE) ./test_regverify$(EXE)
 	$(WINE) ./test_stack2reg$(EXE)
 	$(WINE) ./qjs$(EXE) tests/test_closure.js

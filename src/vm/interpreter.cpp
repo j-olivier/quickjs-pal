@@ -1424,7 +1424,12 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             {
                 int32_t diff;
                 diff = get_u32(pc);
-                sp[0] = ctx->NewCatchOffset(b->pc_offset(pc + diff));
+                int off = b->pc_offset(pc + diff);
+                if (unlikely(off < 0)) {
+                    ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "catch target outside of the bytecode");
+                    goto exception;
+                }
+                sp[0] = ctx->NewCatchOffset(off);
                 sp++;
                 pc += 4;
             }
@@ -1434,7 +1439,12 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                 int32_t diff;
                 diff = get_u32(pc);
                 /* XXX: should have a different tag to avoid security flaw */
-                sp[0] = ctx->NewInt32(b->pc_offset(pc + 4));
+                int off = b->pc_offset(pc + 4);
+                if (unlikely(off < 0)) {
+                    ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "gosub return outside of the bytecode");
+                    goto exception;
+                }
+                sp[0] = ctx->NewInt32(off);
                 sp++;
                 pc += diff;
             }

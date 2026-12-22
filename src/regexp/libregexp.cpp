@@ -26,7 +26,7 @@
 #include <stdarg.h>
 #include <inttypes.h>
 #include <string.h>
-#include <assert.h>
+#include "util/jsassert.h"
 
 #include "util/cutils.h"
 #include "util/span.h"
@@ -344,7 +344,7 @@ static int re_string_list_op(REStringList *a, REStringList *b, int op)
         }
         break;
     default:
-        abort();
+        return -1; /* unknown operation */
     }
     return 0;
 }
@@ -3496,7 +3496,7 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
 #ifdef DUMP_EXEC
             printf("unknown opcode pc=%ld\n", pc - 1 - pc_start);
 #endif            
-            abort();
+            return LRE_RET_BAD_ARGS; /* corrupted bytecode */
         }
     }
 }

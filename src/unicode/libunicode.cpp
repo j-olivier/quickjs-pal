@@ -25,7 +25,7 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
-#include <assert.h>
+#include "util/jsassert.h"
 
 #include "util/cutils.h"
 #include "unicode/libunicode.h"
@@ -510,7 +510,7 @@ int cr_op(CharRange *cr, const uint32_t *a_pt, int a_len,
             is_in = (a_idx & 1) & ((b_idx & 1) ^ 1);
             break;
         default:
-            abort();
+            return -1; /* unknown operation */
         }
         if (is_in != (cr->len & 1)) {
             if (cr_add_point(cr, v))
@@ -1585,7 +1585,7 @@ static int unicode_prop_ops(CharRange *cr, ...)
         case POP_END:
             goto done;
         default:
-            abort();
+            goto fail; /* unknown program opcode */
         }
     }
  done:

@@ -626,7 +626,8 @@ static void js_array_from_async_resume(JSContext *ctx, JSValueConst obj,
             return;
 
         default:
-            abort();
+            ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "invalid Array.fromAsync state");
+            goto throw_plain;
         }
 
     throw_close:

@@ -16,7 +16,7 @@
 #include <stdarg.h>
 #include <inttypes.h>
 #include <string.h>
-#include <assert.h>
+#include "util/jsassert.h"
 #include <math.h>
 
 #include "util/cutils.h"
