@@ -672,6 +672,8 @@ static __exception int js_parse_function_decl2(JSParseState *s,
         *pfd = fd;
     s->cur_func = fd;
     fd->func_name = func_name;
+    fd->is_namespace = s->ns_pending;
+    s->ns_pending = FALSE;
     /* XXX: test !fd->is_generator is always false */
     fd->has_prototype = (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT ||
                          func_type == JSParseFunctionEnum::JS_PARSE_FUNC_VAR ||
@@ -1052,6 +1054,12 @@ static __exception int js_parse_function_decl2(JSParseState *s,
         }
     }
 
+    if (fd->is_namespace && s->token.val == '.') {
+        /* 'namespace A.B { }': B is an exported namespace inside A */
+        if (next_token(s) || js_parse_namespace_decl(s, TRUE))
+            goto fail;
+        goto namespace_dotted;
+    }
     if (func_type != JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_STATIC_INIT) {
         if (js_parse_expect(s, '{'))
             goto fail;
@@ -1097,6 +1105,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
         /* consume the '}' */
         goto fail;
     }
+ namespace_dotted:
 
     /* in case there is no return, add one */
     if (js_is_live_code(s)) {

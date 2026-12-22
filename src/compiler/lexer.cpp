@@ -248,6 +248,7 @@ typedef struct JSFunctionDef {
     BOOL has_home_object; /* TRUE if the home object is available */
     BOOL has_prototype; /* true if a prototype field is necessary */
     BOOL has_simple_parameter_list;
+    BOOL is_namespace; /* body of a TypeScript namespace */
     BOOL has_parameter_expressions; /* if true, an argument scope is created */
     BOOL has_use_strict; /* to reject directive in special cases */
     BOOL has_eval_call; /* true if the function contains a call to eval() */
@@ -396,6 +397,7 @@ typedef struct JSParseState {
     BOOL ext_json; /* JSON parsing: true if accepting JSON superset */
     GetLineColCache get_line_col_cache;
     /* type aliases declared with 'type' ("use types" mode) */
+    BOOL ns_pending; /* the next function parsed is a namespace body */
     int alias_count;
     JSAtom alias_name[32];
     JSStaticType alias_type[32];

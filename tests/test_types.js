@@ -223,4 +223,7 @@ syntax_error(`"use types"; function f() { with ({}) { } }`, "with is strict");
 assert(run('"use types"; (function() { enum E { A = 1 } enum E { B = 2 } return E.A + E.B + E[2]; })()'), "3B");
 assert(run('"use types"; (function() { function f({ a, b }: { a: number; b: string }, [c]: number[] = [4]): number { return a + c; } return f({ a: 1, b: "x" }); })()'), 5);
 
+/* namespaces: exports are copied onto the merged namespace object */
+assert(run('"use types"; (function() { namespace N { export const a = 1; export function f(x: number): number { return x + a; } const h = 7; export namespace I { export const z = 9; } } namespace N { export const b = 2; } namespace A.B { export const d = 4; } return [N.a, N.f(10), N.b, N.I.z, typeof N.h, A.B.d].join(); })()'), "1,11,2,9,undefined,4");
+
 console.log("types OK");

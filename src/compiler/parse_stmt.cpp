@@ -870,6 +870,99 @@ static void set_eval_ret_undefined(JSParseState *s)
     }
 }
 
+/* after the declaration of exported names inside a namespace body: copy the
+   variables created since 'first' onto the namespace object (argument 0) */
+static __exception int js_namespace_export_sync(JSParseState *s, int first)
+{
+    JSFunctionDef *fd = s->cur_func;
+    int i;
+    for (i = first; i < fd->var_count; i++) {
+        JSAtom a = fd->vars[i].var_name;
+        int j;
+        BOOL dup = FALSE;
+        if (a == JS_ATOM_NULL || a == JS_ATOM__default_ || a == JS_ATOM_this ||
+            a == JS_ATOM_new_target || a == JS_ATOM_arguments)
+            continue;
+        {
+            char buf[8];
+            const char *nm = JS_AtomGetStr(s->ctx, buf, sizeof(buf), a);
+            /* hidden compiler variables: <class_fields_init>, <brand>, #private, *default* */
+            if (nm[0] == '<' || nm[0] == '#' || nm[0] == '*')
+                continue;
+        }
+        for (j = first; j < i; j++)
+            if (fd->vars[j].var_name == a)
+                dup = TRUE;
+        if (dup)
+            continue;
+        emit_op(s, OP_get_arg);
+        emit_u16(s, 0);
+        emit_op(s, OP_scope_get_var);
+        emit_atom(s, a);
+        emit_u16(s, fd->scope_level);
+        emit_op(s, OP_define_field);
+        emit_atom(s, a);
+        emit_op(s, OP_drop);
+    }
+    return 0;
+}
+
+/* 'namespace N { ... }' ("use types" mode): lowered to a var N and a call of an
+   arrow function taking N || (N = {}). The current token is the name N. Dotted
+   names are handled by the function parser. Exported declarations of the body
+   are copied onto the namespace object. */
+static __exception int js_parse_namespace_decl(JSParseState *s, BOOL export_flag)
+{
+    JSContext *ctx = s->ctx;
+    JSFunctionDef *fd = s->cur_func;
+    JSAtom name;
+    int label_have;
+
+    if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
+        return js_parse_error(s, "namespace name expected");
+    name = ctx->DupAtom(s->token.u.ident.atom);
+    if (js_define_var(s, name, TOK_VAR)) {
+        ctx->FreeAtom(name);
+        return -1;
+    }
+    s->ns_pending = TRUE;
+    if (js_parse_function_decl2(s, JSParseFunctionEnum::JS_PARSE_FUNC_ARROW, JS_FUNC_NORMAL,
+                                JS_ATOM_NULL, s->token.ptr,
+                                JSParseExportEnum::JS_PARSE_EXPORT_NONE, NULL)) {
+        s->ns_pending = FALSE;
+        ctx->FreeAtom(name);
+        return -1;
+    }
+    label_have = new_label(s);
+    emit_op(s, OP_scope_get_var);
+    emit_atom(s, name);
+    emit_u16(s, fd->scope_level);
+    emit_op(s, OP_dup);
+    emit_goto(s, OP_if_true, label_have);
+    emit_op(s, OP_drop);
+    emit_op(s, OP_object);
+    emit_op(s, OP_dup);
+    emit_op(s, OP_scope_put_var);
+    emit_atom(s, name);
+    emit_u16(s, fd->scope_level);
+    emit_label(s, label_have);
+    emit_op(s, OP_call);
+    emit_u16(s, 1);
+    emit_op(s, OP_drop);
+    if (export_flag) {
+        emit_op(s, OP_get_arg);
+        emit_u16(s, 0);
+        emit_op(s, OP_scope_get_var);
+        emit_atom(s, name);
+        emit_u16(s, fd->scope_level);
+        emit_op(s, OP_define_field);
+        emit_atom(s, name);
+        emit_op(s, OP_drop);
+    }
+    ctx->FreeAtom(name);
+    return 0;
+}
+
 /* 'enum Name { A, B = 5, C }' ("use types" mode): lowered to a const holding
    an object with one property per member. Members without initializer count
    up from the previous integer literal. Numeric members also get the TypeScript
@@ -1786,6 +1879,13 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
             }
         }
         if ((s->cur_func->js_mode & JS_MODE_TYPES) &&
+            s->token.u.ident.atom == JS_ATOM_namespace &&
+            peek_token(s, TRUE) == TOK_IDENT) {
+            if (next_token(s) || js_parse_namespace_decl(s, FALSE))
+                goto fail;
+            break;
+        }
+        if ((s->cur_func->js_mode & JS_MODE_TYPES) &&
             s->token.u.ident.atom == JS_ATOM_declare) {
             int t = peek_token(s, TRUE);
             if (t == TOK_IDENT || t == TOK_FUNCTION || t == TOK_CONST ||
@@ -1877,6 +1977,23 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
         js_unsupported_keyword(s, s->token.u.ident.atom);
         goto fail;
     case TOK_EXPORT:
+        if ((s->cur_func->js_mode & JS_MODE_TYPES) && s->cur_func->is_namespace) {
+            int first = s->cur_func->var_count;
+            if (next_token(s))
+                goto fail;
+            if (s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_namespace &&
+                peek_token(s, TRUE) == TOK_IDENT) {
+                if (next_token(s) || js_parse_namespace_decl(s, TRUE))
+                    goto fail;
+                break;
+            }
+            if (js_parse_statement_or_decl(s, DECL_MASK_ALL))
+                goto fail;
+            if (js_namespace_export_sync(s, first))
+                goto fail;
+            break;
+        }
+        return js_parse_error(s, "export is only valid at the top level of a module");
     case TOK_EXTENDS:
         js_unsupported_keyword(s, s->token.u.ident.atom);
         goto fail;
