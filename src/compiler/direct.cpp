@@ -49,6 +49,7 @@ struct JSDirect {
     JSAtom *atoms; int natoms, atoms_size;
     int nlabels, maxtemp;
     int nargs, nlocals;
+    bool uses_this;
     IRFunc *ir;
 };
 
@@ -71,7 +72,7 @@ static void js_direct_free(JSContext *ctx, JSDirect *D, bool keep_atoms)
     ctx->Free(D);
 }
 
-struct DLoop { uint32_t brk, cont; };
+struct DLoop { uint32_t brk, cont; JSAtom name; bool block; }; /* cont == IR_NO_LABEL: a switch or a labeled block */
 struct DLv { int kind; int end; int d; }; /* 1 identifier, 2 member, 3 index */
 
 struct DCtx {
@@ -84,6 +85,8 @@ struct DCtx {
     int cur_scope, next_scope;
     DLoop loops[16];
     int nloops;
+    int base;                 /* first free temporary of the statements (a switch keeps its value below) */
+    JSAtom pending_label;     /* label of the loop that is about to start */
     int bound_at;
     DLv lv;
     int last_kind; /* 1 member, 2 index: the call below becomes a method call */
@@ -366,6 +369,15 @@ static void d_scope_enter(DCtx *c, int scope)
 
 static bool d_expr(DCtx *c, int d);
 static bool d_assign(DCtx *c, int d);
+
+static void d_push_loop(DCtx *c, uint32_t brk, uint32_t cont)
+{
+    DLoop *l = &c->loops[c->nloops++];
+    l->brk = brk; l->cont = cont;
+    l->name = c->pending_label;
+    l->block = false;
+    c->pending_label = JS_ATOM_NULL;
+}
 static bool d_stmt(DCtx *c);
 
 #define D_TRY(x) do { if (!(x) || c->hard || c->why) return false; } while (0)
@@ -511,6 +523,12 @@ static bool d_primary(DCtx *c, int d)
             if (lk && s->token.val == '(')
                 return d_bail(c, "parenthesized callee");
         }
+        return true;
+    case TOK_THIS:
+        if (!d_next(c))
+            return false;
+        d_op(c, RegOp::ldthis, t);
+        c->D->uses_this = true;
         return true;
     case TOK_NEW: {
         uint32_t argc = 0;
@@ -846,7 +864,7 @@ static bool d_unary(DCtx *c, int d)
         break;
     }
     case TOK_DELETE: case TOK_AWAIT: case TOK_FUNCTION: case TOK_CLASS:
-    case TOK_THIS: case TOK_SUPER:
+    case TOK_SUPER:
         ok = d_bail(c, "unsupported unary");
         break;
     default:
@@ -1132,16 +1150,16 @@ static bool d_var(DCtx *c, int tok)
             }
         }
         if (s->token.val == '=') {
-            uint32_t t = d_temp(c, 0);
+            uint32_t t = d_temp(c, c->base);
             D_TRY(d_next(c));
-            D_TRY(d_assign(c, 0));
+            D_TRY(d_assign(c, c->base));
             d_vput(c, t, atom, tok == TOK_VAR ? 0 : 1);
         } else if (s->token.val == ',' || s->token.val == ';' || s->token.val == '}' || s->got_lf) {
             if (tok == TOK_CONST)
                 return d_bail(c, "const without value");
             if (tok == TOK_LET) {
-                d_op(c, RegOp::ld_undef, d_temp(c, 0));
-                d_vput(c, d_temp(c, 0), atom, 1);
+                d_op(c, RegOp::ld_undef, d_temp(c, c->base));
+                d_vput(c, d_temp(c, c->base), atom, 1);
             }
         } else {
             return d_bail(c, "unsupported declaration");
@@ -1159,9 +1177,9 @@ static bool d_var(DCtx *c, int tok)
 static void d_ret_void(DCtx *c)
 {
     if (c->fd->ret_type != JSStaticType::JS_TYPE_NONE) {
-        d_op(c, RegOp::ld_undef, d_temp(c, 0));
-        d_check(c, d_temp(c, 0), c->fd->ret_type);
-        d_op(c, RegOp::ret_any, d_temp(c, 0));
+        d_op(c, RegOp::ld_undef, d_temp(c, c->base));
+        d_check(c, d_temp(c, c->base), c->fd->ret_type);
+        d_op(c, RegOp::ret_any, d_temp(c, c->base));
     } else {
         d_op(c, RegOp::retvoid, IR_NO_REG);
     }
@@ -1212,19 +1230,19 @@ static bool d_stmt(DCtx *c)
             if (s->token.val == ';')
                 ok = d_next(c);
         } else {
-            ok = d_expr(c, 0);
+            ok = d_expr(c, c->base);
             if (ok) {
                 if (c->fd->ret_type != JSStaticType::JS_TYPE_NONE)
-                    d_check(c, d_temp(c, 0), c->fd->ret_type);
-                d_op(c, RegOp::ret_any, d_temp(c, 0));
+                    d_check(c, d_temp(c, c->base), c->fd->ret_type);
+                d_op(c, RegOp::ret_any, d_temp(c, c->base));
                 ok = d_semi(c);
             }
         }
         break;
     case TOK_THROW:
-        ok = d_next(c) && d_expr(c, 0);
+        ok = d_next(c) && d_expr(c, c->base);
         if (ok) {
-            d_op(c, RegOp::throw_any, d_temp(c, 0));
+            d_op(c, RegOp::throw_any, d_temp(c, c->base));
             ok = d_semi(c);
         }
         break;
@@ -1233,8 +1251,8 @@ static bool d_stmt(DCtx *c)
         int prev;
         if (!d_next(c)) { ok = false; break; }
         prev = d_push_scope(c);
-        if (!d_paren_expr(c, 0)) { ok = false; break; }
-        d_cond_jump(c, 0, false, lelse);
+        if (!d_paren_expr(c, c->base)) { ok = false; break; }
+        d_cond_jump(c, c->base, false, lelse);
         if (!d_stmt(c)) { ok = false; break; }
         if (s->token.val == TOK_ELSE) {
             d_jump(c, RegOp::jmp, IR_NO_REG, lend);
@@ -1252,9 +1270,9 @@ static bool d_stmt(DCtx *c)
         if (c->nloops >= 16) { ok = d_bail(c, "loops too deep"); break; }
         if (!d_next(c)) { ok = false; break; }
         d_bind(c, ltop);
-        if (!d_paren_expr(c, 0)) { ok = false; break; }
-        d_cond_jump(c, 0, false, lbrk);
-        c->loops[c->nloops++] = { lbrk, ltop };
+        if (!d_paren_expr(c, c->base)) { ok = false; break; }
+        d_cond_jump(c, c->base, false, lbrk);
+        d_push_loop(c, lbrk, ltop);
         ok = d_stmt(c);
         c->nloops--;
         if (!ok) break;
@@ -1267,15 +1285,15 @@ static bool d_stmt(DCtx *c)
         if (c->nloops >= 16) { ok = d_bail(c, "loops too deep"); break; }
         if (!d_next(c)) { ok = false; break; }
         d_bind(c, ltop);
-        c->loops[c->nloops++] = { lbrk, lcont };
+        d_push_loop(c, lbrk, lcont);
         ok = d_stmt(c);
         c->nloops--;
         if (!ok) break;
         if (s->token.val != TOK_WHILE) { ok = d_bail(c, "do without while"); break; }
         if (!d_next(c)) { ok = false; break; }
         d_bind(c, lcont);
-        if (!d_paren_expr(c, 0)) { ok = false; break; }
-        d_cond_jump(c, 0, true, ltop);
+        if (!d_paren_expr(c, c->base)) { ok = false; break; }
+        d_cond_jump(c, c->base, true, ltop);
         d_bind(c, lbrk);
         if (s->token.val == ';')
             ok = d_next(c);
@@ -1296,22 +1314,22 @@ static bool d_stmt(DCtx *c)
             if (tok == TOK_VAR || tok == TOK_LET || tok == TOK_CONST) {
                 if (!d_next(c) || !d_var(c, tok)) { ok = false; break; }
             } else {
-                if (!d_expr(c, 0)) { ok = false; break; }
+                if (!d_expr(c, c->base)) { ok = false; break; }
             }
         }
         if (s->token.val != ';') { ok = d_bail(c, "for in or of"); break; }
         if (!d_next(c)) { ok = false; break; }
         d_bind(c, ltest);
         if (s->token.val != ';') {
-            if (!d_expr(c, 0)) { ok = false; break; }
-            d_cond_jump(c, 0, false, lbrk);
+            if (!d_expr(c, c->base)) { ok = false; break; }
+            d_cond_jump(c, c->base, false, lbrk);
         }
         if (!d_expect(c, ';')) { ok = false; break; }
         /* the increment is parsed first and emitted after the body */
         i0 = c->D->ninsts;
         if (s->token.val != ')') {
             has_incr = true;
-            if (!d_expr(c, 0)) { ok = false; break; }
+            if (!d_expr(c, c->base)) { ok = false; break; }
         }
         if (!d_expect(c, ')')) { ok = false; break; }
         if (has_incr) {
@@ -1323,7 +1341,7 @@ static bool d_stmt(DCtx *c)
                 c->D->ninsts = i0;
             }
         }
-        c->loops[c->nloops++] = { lbrk, lcont };
+        d_push_loop(c, lbrk, lcont);
         ok = d_stmt(c);
         c->nloops--;
         if (ok) {
@@ -1343,16 +1361,126 @@ static bool d_stmt(DCtx *c)
     case TOK_BREAK: case TOK_CONTINUE: {
         bool is_break = s->token.val == TOK_BREAK;
         if (!d_next(c)) { ok = false; break; }
-        if (s->token.val == TOK_IDENT && !s->got_lf) { ok = d_bail(c, "labeled jump"); break; }
-        if (c->nloops == 0) { ok = d_bail(c, "jump outside a loop"); break; }
-        d_jump(c, RegOp::jmp, IR_NO_REG, is_break ? c->loops[c->nloops - 1].brk : c->loops[c->nloops - 1].cont);
+        DLoop *target = NULL;
+        if (s->token.val == TOK_IDENT && !s->got_lf && !s->token.u.ident.is_reserved) {
+            JSAtom name = s->token.u.ident.atom;
+            for (int i = c->nloops - 1; i >= 0 && !target; i--)
+                if (c->loops[i].name == name)
+                    target = &c->loops[i];
+            if (!target || (!is_break && target->cont == IR_NO_LABEL)) { ok = d_bail(c, "unknown jump label"); break; }
+            if (!d_next(c)) { ok = false; break; }
+        } else {
+            for (int i = c->nloops - 1; i >= 0 && !target; i--) {
+                if (c->loops[i].block)
+                    continue;
+                if (is_break || c->loops[i].cont != IR_NO_LABEL)
+                    target = &c->loops[i];
+            }
+            if (!target) { ok = d_bail(c, "jump outside a loop"); break; }
+        }
+        d_jump(c, RegOp::jmp, IR_NO_REG, is_break ? target->brk : target->cont);
         ok = d_semi(c);
         break;
     }
-    case TOK_IDENT: case TOK_NUMBER: case TOK_STRING: case '(': case '[': case TOK_NEW: case '-': case '+': case '!':
+    case TOK_SWITCH: {
+        uint32_t lbrk = d_label(c), lcase = IR_NO_LABEL, ldef = IR_NO_LABEL, lbody = IR_NO_LABEL;
+        int prev;
+        bool seen_default = false;
+        if (c->nloops >= 16 || c->base > 150) { ok = d_bail(c, "switch too deep"); break; }
+        if (!d_next(c)) { ok = false; break; }
+        if (!d_paren_expr(c, c->base)) { ok = false; break; }
+        prev = d_push_scope(c);
+        if (!d_expect(c, '{')) { ok = false; break; }
+        c->base++;
+        d_push_loop(c, lbrk, IR_NO_LABEL);
+        c->loops[c->nloops - 1].block = false;
+        while (ok && s->token.val != '}') {
+            if (s->token.val == TOK_CASE) {
+                lbody = IR_NO_LABEL;
+                if (lcase != IR_NO_LABEL) {
+                    lbody = d_label(c);
+                    d_jump(c, RegOp::jmp, IR_NO_REG, lbody); /* the previous body falls into this one */
+                    d_bind(c, lcase);
+                    lcase = IR_NO_LABEL;
+                }
+                for (;;) {
+                    if (!d_next(c)) { ok = false; break; }
+                    if (!d_expr(c, c->base)) { ok = false; break; }
+                    if (!d_expect(c, ':')) { ok = false; break; }
+                    d_op(c, RegOp::seq_any, D_BT, d_temp(c, c->base - 1), d_temp(c, c->base));
+                    if (s->token.val == TOK_CASE) {
+                        if (lbody == IR_NO_LABEL)
+                            lbody = d_label(c);
+                        d_jump(c, RegOp::jtrue_boolean, D_BT, lbody);
+                    } else {
+                        lcase = d_label(c);
+                        d_jump(c, RegOp::jfalse_boolean, D_BT, lcase);
+                        if (lbody != IR_NO_LABEL)
+                            d_bind(c, lbody);
+                        break;
+                    }
+                }
+            } else if (s->token.val == TOK_DEFAULT) {
+                if (seen_default) { ok = d_bail(c, "duplicate default"); break; }
+                if (!d_next(c) || !d_expect(c, ':')) { ok = false; break; }
+                seen_default = true;
+                if (lcase == IR_NO_LABEL) {
+                    lcase = d_label(c);
+                    d_jump(c, RegOp::jmp, IR_NO_REG, lcase);
+                }
+                ldef = d_label(c);
+                d_bind(c, ldef);
+            } else {
+                if (lcase == IR_NO_LABEL && !seen_default) { ok = d_bail(c, "statement before case"); break; }
+                if (!d_stmt(c)) { ok = false; break; }
+            }
+            if (c->why || c->hard) ok = false;
+        }
+        c->nloops--;
+        c->base--;
+        if (!ok) break;
+        if (seen_default) {
+            d_jump(c, RegOp::jmp, IR_NO_REG, lbrk);
+            if (lcase != IR_NO_LABEL) {
+                d_bind(c, lcase);
+                d_jump(c, RegOp::jmp, IR_NO_REG, ldef);
+            }
+        } else if (lcase != IR_NO_LABEL) {
+            d_bind(c, lcase);
+        }
+        d_bind(c, lbrk);
+        c->cur_scope = prev;
+        ok = d_next(c); /* '}' */
+        break;
+    }
+    case TOK_IDENT:
+        if (!s->token.u.ident.is_reserved && peek_token(s, FALSE) == ':') {
+            JSAtom name = d_atom(c, s->token.u.ident.atom);
+            uint32_t lbrk;
+            if (c->nloops >= 16 || c->pending_label != JS_ATOM_NULL) { ok = d_bail(c, "labels too deep"); break; }
+            if (!d_next(c) || !d_next(c)) { ok = false; break; }
+            if (s->token.val == TOK_FOR || s->token.val == TOK_WHILE || s->token.val == TOK_DO) {
+                c->pending_label = name;
+                ok = d_stmt(c);
+                c->pending_label = JS_ATOM_NULL;
+            } else {
+                DLoop *l;
+                lbrk = d_label(c);
+                l = &c->loops[c->nloops++];
+                l->brk = lbrk; l->cont = IR_NO_LABEL; l->name = name; l->block = true;
+                ok = d_stmt(c);
+                c->nloops--;
+                if (ok)
+                    d_bind(c, lbrk);
+            }
+            break;
+        }
+        ok = d_expr(c, c->base) && d_semi(c);
+        break;
+    case TOK_NUMBER: case TOK_STRING: case '(': case '[': case TOK_NEW: case '-': case '+': case '!':
     case '~': case TOK_INC: case TOK_DEC: case TOK_TYPEOF: case TOK_VOID: case TOK_NULL:
-    case TOK_TRUE: case TOK_FALSE:
-        ok = d_expr(c, 0) && d_semi(c);
+    case TOK_TRUE: case TOK_FALSE: case TOK_THIS:
+        ok = d_expr(c, c->base) && d_semi(c);
         break;
     default:
         ok = d_bail(c, "unsupported statement");
@@ -1532,6 +1660,14 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
 
     if (!D)
         return 0;
+    if (D->uses_this && fd->this_var_idx < 0) {
+        /* the stack path creates the variable of 'this' when it resolves the names:
+           make it now so the frame layout does not change afterwards */
+        fd->this_var_idx = add_var_this(ctx, fd);
+        if (fd->this_var_idx < 0)
+            return -1;
+        D->nlocals = fd->var_count;
+    }
     if (fd->var_count != D->nlocals || fd->arg_count != D->nargs) {
         why = "variables changed";
         goto drop;

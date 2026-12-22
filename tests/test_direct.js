@@ -130,4 +130,56 @@ function protokey() { var o = { __proto__: null, a: 1 }; return Object.getProtot
 assert(protokey(), true);
 function dupkeys() { var o = { a: 1, a: 2 }; return o.a; }
 assert(dupkeys(), 2);
+/* this, switch, labels */
+function usethis() { return this === undefined ? "u" : this.v; }
+assert(usethis(), "u");
+assert(usethis.call({ v: 7 }), 7);
+function sw(x) {
+    var r = "";
+    switch (x) {
+    case 1: r += "a";
+    case 2: r += "b"; break;
+    case 3: case 4: r += "c"; break;
+    default: r += "d";
+    case 5: r += "e";
+    }
+    return r;
+}
+assert(sw(1), "ab"); assert(sw(2), "b"); assert(sw(3), "c"); assert(sw(4), "c");
+assert(sw(5), "e"); assert(sw(9), "de");
+function sw2(x) { switch (x) { default: return "d"; case 1: return "one"; } }
+assert(sw2(1), "one"); assert(sw2(2), "d");
+function sw3(x) { switch (x) { case 1: return 1; } return 0; }
+assert(sw3(1), 1); assert(sw3(2), 0);
+function swloop() {
+    var n = 0;
+    for (var i = 0; i < 6; i++) {
+        switch (i % 3) { case 0: continue; case 1: n += 10; break; default: n += 1; }
+        n += 100;
+    }
+    return n;
+}
+assert(swloop(), 4 * 100 + 2 * 10 + 2 * 1);
+function swlet(x) { switch (x) { case 1: let y = 5; return y; case 2: return 2; } }
+assert(swlet(1), 5);
+function labels() {
+    var n = 0;
+    outer: for (var i = 0; i < 4; i++) {
+        for (var j = 0; j < 4; j++) {
+            if (j == 2) continue outer;
+            if (i == 3) break outer;
+            n += 1;
+        }
+    }
+    blk: { n += 100; if (n) break blk; n += 1000; }
+    w: while (true) { do { break w; } while (true); }
+    return n;
+}
+assert(labels(), 6 + 100);
+function swnested(a, b) {
+    switch (a) { case 1: switch (b) { case 1: return "11"; default: return "1x"; } case 2: return "2"; }
+    return "none";
+}
+assert(swnested(1, 1), "11"); assert(swnested(1, 2), "1x"); assert(swnested(2, 0), "2"); assert(swnested(3, 0), "none");
+
 print("direct OK");
