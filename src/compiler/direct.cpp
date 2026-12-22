@@ -417,6 +417,22 @@ static void d_cond_jump(DCtx *c, int d, bool if_true, uint32_t label, bool fuse 
     d_jump(c, if_true ? RegOp::jtrue_any : RegOp::jfalse_any, t, label);
 }
 
+static bool d_args(DCtx *c, int d0, uint32_t *pargc);
+
+/* a property name taken from a string token */
+static bool d_string_atom(DCtx *c, JSAtom *patom)
+{
+    JSAtom a = c->ctx->ValueToAtom(c->s->token.u.str.str);
+    if (a == JS_ATOM_NULL) {
+        c->hard = true;
+        return d_bail(c, "out of memory");
+    }
+    d_atom(c, a);
+    c->ctx->FreeAtom(a);
+    *patom = a;
+    return true;
+}
+
 static bool d_primary(DCtx *c, int d)
 {
     JSParseState *s = c->s;
@@ -496,6 +512,105 @@ static bool d_primary(DCtx *c, int d)
                 return d_bail(c, "parenthesized callee");
         }
         return true;
+    case TOK_NEW: {
+        uint32_t argc = 0;
+        if (!d_next(c))
+            return false;
+        if (s->token.val != TOK_IDENT && s->token.val != '(')
+            return d_bail(c, "unsupported new");
+        D_TRY(d_primary(c, d));
+        for (;;) {
+            if (s->token.val == '.') {
+                JSAtom atom;
+                D_TRY(d_next(c));
+                if (s->token.val != TOK_IDENT)
+                    return d_bail(c, "unsupported member name");
+                atom = d_atom(c, s->token.u.ident.atom);
+                D_TRY(d_next(c));
+                d_k(c, RegOp::getf_any, t, t, d_const(c, ConstKind::atom, atom));
+            } else if (s->token.val == '[') {
+                D_TRY(d_next(c));
+                D_TRY(d_expr(c, d + 1));
+                D_TRY(d_expect(c, ']'));
+                d_op(c, RegOp::getidx_any, t, t, d_temp(c, d + 1));
+            } else {
+                break;
+            }
+        }
+        if (s->token.val == '(') {
+            D_TRY(d_next(c));
+            D_TRY(d_args(c, d + 2, &argc));
+        }
+        d_op(c, RegOp::mov_any, d_temp(c, d + 1), t); /* new.target */
+        d_call(c, RegOp::callnewt, t, t, d_temp(c, d + 1), d_temp(c, d + 2), argc);
+        c->lv.kind = 0;
+        c->last_kind = 0;
+        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+        return !c->why && !c->hard;
+    }
+    case '[': {
+        uint32_t n = 0;
+        D_TRY(d_next(c));
+        while (s->token.val != ']') {
+            if (s->token.val == ',' || s->token.val == TOK_ELLIPSIS)
+                return d_bail(c, "array hole or spread");
+            D_TRY(d_assign(c, d + 1 + (int)n));
+            n++;
+            if (s->token.val == ',') {
+                D_TRY(d_next(c));
+            } else if (s->token.val != ']') {
+                return d_bail(c, "bad array literal");
+            }
+        }
+        D_TRY(d_next(c));
+        d_call(c, RegOp::arrayfrom, t, t, IR_NO_REG, d_temp(c, d + 1), n);
+        c->lv.kind = 0;
+        c->last_kind = 0;
+        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+        return !c->why && !c->hard;
+    }
+    case '{': {
+        D_TRY(d_next(c));
+        d_op(c, RegOp::new_object, t);
+        while (s->token.val != '}') {
+            JSAtom key;
+            bool shorthand_ok = false;
+            if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) {
+                key = d_atom(c, s->token.u.ident.atom);
+                shorthand_ok = true;
+            } else if (s->token.val == TOK_STRING) {
+                if (!d_string_atom(c, &key))
+                    return false;
+            } else {
+                return d_bail(c, "unsupported property name");
+            }
+            if (key == JS_ATOM___proto__)
+                return d_bail(c, "__proto__ property");
+            D_TRY(d_next(c));
+            if (s->token.val == ':') {
+                D_TRY(d_next(c));
+                D_TRY(d_assign(c, d + 1));
+            } else if (shorthand_ok && (s->token.val == ',' || s->token.val == '}')) {
+                if (key == JS_ATOM_arguments || key == JS_ATOM_eval)
+                    return d_bail(c, "arguments or eval");
+                d_vget(c, d_temp(c, d + 1), key, 0);
+                d_setty(c, d + 1, JSStaticType::JS_TYPE_NONE);
+            } else {
+                return d_bail(c, "unsupported property");
+            }
+            d_k(c, RegOp::deff_any, t, d_temp(c, d + 1), d_const(c, ConstKind::atom, key));
+            if (s->token.val == ',') {
+                D_TRY(d_next(c));
+            } else if (s->token.val != '}') {
+                return d_bail(c, "bad object literal");
+            }
+        }
+        D_TRY(d_next(c));
+        c->lv.kind = 0;
+        c->last_kind = 0;
+        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+        return !c->why && !c->hard;
+    }
     default:
         return d_bail(c, "unsupported expression");
     }
@@ -730,7 +845,7 @@ static bool d_unary(DCtx *c, int d)
         c->lv.kind = 0; c->last_kind = 0;
         break;
     }
-    case TOK_DELETE: case TOK_NEW: case TOK_AWAIT: case TOK_FUNCTION: case TOK_CLASS:
+    case TOK_DELETE: case TOK_AWAIT: case TOK_FUNCTION: case TOK_CLASS:
     case TOK_THIS: case TOK_SUPER:
         ok = d_bail(c, "unsupported unary");
         break;
@@ -1234,7 +1349,7 @@ static bool d_stmt(DCtx *c)
         ok = d_semi(c);
         break;
     }
-    case TOK_IDENT: case TOK_NUMBER: case TOK_STRING: case '(': case '-': case '+': case '!':
+    case TOK_IDENT: case TOK_NUMBER: case TOK_STRING: case '(': case '[': case TOK_NEW: case '-': case '+': case '!':
     case '~': case TOK_INC: case TOK_DEC: case TOK_TYPEOF: case TOK_VOID: case TOK_NULL:
     case TOK_TRUE: case TOK_FALSE:
         ok = d_expr(c, 0) && d_semi(c);

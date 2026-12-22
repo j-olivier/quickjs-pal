@@ -112,4 +112,22 @@ assert(varhoist(0), 100, "var undefined");
 
 function ret0() { return 0; }
 assert(ret0(), 0, "ret0");
+/* new, array and object literals */
+function Pt(x, y) { this.x = x; this.y = y; }
+function lits(a, b) {
+    var p = new Pt(a, b);
+    var q = new Pt;
+    var arr = [a, b, a + b, "s", [1, 2]];
+    var o = { a: a, b, "c d": 3, e: { f: arr } };
+    return p.x + p.y + (q.x === undefined ? 100 : 0) + arr.length + arr[2] + arr[4][1] + o.a + o.b + o["c d"] + o.e.f[3].length;
+}
+assert(lits(1, 2), 1 + 2 + 100 + 5 + 3 + 2 + 1 + 2 + 3 + 1);
+function newchain() { return new Date(5).getTime() + new Array(3).length + [].length + [1,].length; }
+assert(newchain(), 5 + 3 + 0 + 1);
+function newmember() { var o = { C: Pt }; return new o.C(4, 5).y + new (o.C)(6, 7).x; }
+assert(newmember(), 5 + 6);
+function protokey() { var o = { __proto__: null, a: 1 }; return Object.getPrototypeOf(o) === null; }
+assert(protokey(), true);
+function dupkeys() { var o = { a: 1, a: 2 }; return o.a; }
+assert(dupkeys(), 2);
 print("direct OK");
