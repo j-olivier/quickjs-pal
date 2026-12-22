@@ -235,6 +235,8 @@ typedef struct JSFunctionDef {
     int parent_cpool_idx; /* index in the constant pool of the parent
                              or -1 if none */
     int parent_scope_level; /* scope level in parent at point of definition */
+    const uint8_t *end_ptr; /* first token after the function, in the parent (direct pass) */
+    BOOL end_got_lf;
     struct list_head child_list; /* list of JSFunctionDef.link */
     struct list_head link;
 

@@ -360,6 +360,7 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
                 x->x = (int32_t)(uint32_t)payload;
                 x->y = (int32_t)(uint32_t)(payload >> 32);
                 break;
+            case RegOp::closeloc:
             case RegOp::chkinit_any:
             case RegOp::chkinit_i32:
             case RegOp::chkinit_f64:
@@ -990,6 +991,9 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
                 goto exception;
             }
             handlers[nhandlers++] = in;
+            break;
+        case RO(closeloc):
+            close_lexical_var(ctx, b, sf, in->x);
             break;
         case RO(endtry):
             if (nhandlers > 0)

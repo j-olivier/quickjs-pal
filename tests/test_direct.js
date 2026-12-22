@@ -228,4 +228,53 @@ assert(tcatchscope(), "outerinner");
 function tdeep(n) { if (n == 0) throw "bottom"; try { return tdeep(n - 1); } catch (e) { return e + n; } }
 assert(tdeep(3), "bottom1");
 
+/* closures and nested functions */
+function counter() { var n = 0; return function () { n++; return n; }; }
+var c1 = counter(), c2 = counter();
+assert(c1(), 1); assert(c1(), 2); assert(c2(), 1);
+function hoisted(x) { return twice(x) + 1; function twice(y) { return y * 2; } }
+assert(hoisted(5), 11);
+function arrows(a) { var f = (x) => x + a, g = x => x * a; return f(1) + g(2); }
+assert(arrows(3), 4 + 6);
+function arrowthis() { var f = () => this.v; return f(); }
+assert(arrowthis.call({ v: 9 }), 9);
+function loopcap() {
+    var fs = [];
+    for (let i = 0; i < 3; i++) fs.push(function () { return i; });
+    return fs[0]() + "," + fs[1]() + "," + fs[2]();
+}
+assert(loopcap(), "0,1,2");
+function blockcap(n) {
+    var fs = [];
+    for (var k = 0; k < n; k++) { let j = k * 10; fs.push(() => j); }
+    return fs.map(function (f) { return f(); }).join();
+}
+assert(blockcap(3), "0,10,20");
+function breakcap() {
+    var fs = [];
+    for (let i = 0; i < 5; i++) { let q = i; fs.push(() => q); if (i == 2) break; }
+    return fs.map(f => f()).join();
+}
+assert(breakcap(), "0,1,2");
+function names() {
+    var a = function () {}, b = () => 1, o = { m: function () {}, n: () => 2 }, c;
+    c = function () {};
+    return a.name + "|" + b.name + "|" + o.m.name + "|" + o.n.name + "|" + c.name + "|" + (function () {}).name;
+}
+assert(names(), "a|b|m|n|c|");
+function namedexpr() { var f = function g() { return typeof g; }; return f(); }
+assert(namedexpr(), "function");
+function shared() { var x = 1; var inc = () => ++x, get = () => x; inc(); inc(); return get(); }
+assert(shared(), 3);
+function nested3(a) { return function (b) { return function (c) { return a + b + c; }; }; }
+assert(nested3(1)(2)(3), 6);
+function blockfn(x) { { function inner() { return x; } return inner(); } }
+assert(blockfn(4), 4);
+function swcap(x) { switch (x) { case 1: let z = 5; return () => z; } }
+assert(swcap(1)(), 5);
+function trycap() { try { let e = 3; return () => e; } catch (e) { } }
+assert(trycap()(), 3);
+function reassign() { var f = function () { return 1; }; f = function () { return 2; }; return f(); }
+assert(reassign(), 2);
+
 print("direct OK");

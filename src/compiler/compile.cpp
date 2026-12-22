@@ -1103,6 +1103,8 @@ static __exception int js_parse_function_decl2(JSParseState *s,
        by just using next_token() here for normal functions, but it is
        necessary for arrow functions with an expression body. */
     reparse_ident_token(s, -1);
+    fd->end_ptr = s->token.ptr;
+    fd->end_got_lf = s->got_lf;
 
     /* create the function object */
     {
