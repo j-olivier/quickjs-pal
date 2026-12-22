@@ -22,7 +22,7 @@ RT="$LLVM/../lib/clang/19/lib/windows/clang_rt.builtins-x86_64.lib"
 [ "$MODE" = fuzz ] && COV="-fsanitize=fuzzer-no-link"
 CFLAGS="$COV -g -O1 -fno-omit-frame-pointer -fwrapv -w -Isrc $SAN \
   -include tests/fuzz/shim.h -DCONFIG_TEMPORAL_INTL -D_GNU_SOURCE -DCONFIG_VERSION=\"\\\"san\\\"\" \
-  -D_CRT_SECURE_NO_WARNINGS -D_CRT_NONSTDC_NO_WARNINGS"
+  -D_CRT_SECURE_NO_WARNINGS -D_CRT_NONSTDC_NO_WARNINGS -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"
 
 LIB_SRCS="src/quickjs.cpp src/pal/pal.cpp src/util/dtoa.cpp src/regexp/libregexp.cpp src/unicode/libunicode.cpp src/util/cutils.cpp
   $(ls src/builtins/*.cpp | grep -v json.cpp) src/debug/dump.cpp src/debug/memusage.cpp
