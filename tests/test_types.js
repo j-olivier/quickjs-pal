@@ -202,16 +202,18 @@ function syntax_error(src, message) {
 syntax_error(`function f(a: i32) { return a; }`, "annotation without directive");
 syntax_error(`function f(): i32 { return 1; }`, "return type without directive");
 syntax_error(`function f() { let x: i32 = 1; }`, "variable without directive");
-syntax_error(`"use types"; function f() { var x: i32 = 1; }`, "var");
-syntax_error(`"use types"; function f() { let x: i32; }`, "no initializer");
+/* a var annotation is erased (TypeScript compatible), not checked */
+assert(run(`"use types"; (function() { var x: i32 = 1; return x + 1; })()`), 2);
+/* without an initializer the annotation is erased */
+assert(run(`"use types"; (function() { let x: i32; x = 3; return x; })()`), 3);
 syntax_error(`"use types"; function f() { let x: = 1; }`, "type name expected");
 syntax_error(`"use types"; function f() { let x: Array<i32 = 1; }`, "expected in the type");
 syntax_error(`"use types"; type A = ; function f() {}`, "type name expected");
 syntax_error(`function f(x: string) {}`, "require the \"use types\"");
 syntax_error(`function f(x?: string) {}`, "require the \"use types\"");
-syntax_error(`"use types"; function f(a: i32 = 1) { }`, "default value");
-syntax_error(`"use types"; function f(...a: i32) { }`, "rest");
-syntax_error(`"use types"; function* f(): i32 { }`, "typed generator result");
+assert(run(`"use types"; (function() { function f(a: i32 = 1) { return a + 1; } return f() + f(5); })()`), 8);
+assert(run(`"use types"; (function() { function f(...a: number[]) { return a.length; } return f(1, 2); })()`), 2);
+assert(run(`"use types"; (function() { function* f(): Generator<number> { yield 1; yield 2; } return [...f()].length; })()`), 2);
 syntax_error(`"use types"; function f() { let x: i32 = 1; return () => { x = 2; }; }`, "closure assignment");
 syntax_error(`"use types"; function f(a: i32) { return () => { a = 2; }; }`, "closure assignment of an argument");
 syntax_error(`"use types"; function f() { let x: i32 = 1; eval("x"); }`, "eval");

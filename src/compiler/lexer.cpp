@@ -226,6 +226,7 @@ typedef struct JSVarDef {
        0) */
     int func_pool_idx;
     uint64_t sig; /* packed signature of a typed function declaration (see types.cpp), 0 if none */
+    uint8_t is_param_prop; /* constructor parameter property (TypeScript 'public x') */
 } JSVarDef;
 
 typedef struct JSFunctionDef {
@@ -263,6 +264,7 @@ typedef struct JSFunctionDef {
     JSParseFunctionEnum func_type : 8;
     JSStaticType ret_type; /* of the return value */
     BOOL has_typed_args; /* true if an argument has a type annotation */
+    BOOL has_param_props; /* true if a constructor parameter is a parameter property */
     uint8_t js_mode; /* bitmap of JS_MODE_x */
     JSAtom func_name; /* JS_ATOM_NULL if no name */
 

@@ -1589,6 +1589,8 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
                     } else {
                         name = ctx->DupAtom(s->token.u.ident.atom);
                         if (next_token(s)
+                        ||  ((s->cur_func->js_mode & JS_MODE_TYPES) && s->token.val == ':' &&
+                             js_skip_colon_type(s))
                         ||  js_define_var(s, name, TOK_CATCH) < 0) {
                             ctx->FreeAtom(name);
                             goto fail;
@@ -1748,6 +1750,24 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
             if (s->token.u.ident.atom == JS_ATOM_interface) {
                 if (js_parse_interface_decl(s))
                     goto fail;
+                break;
+            }
+            if (s->token.u.ident.atom == JS_ATOM_abstract) {
+                /* abstract class: the modifier is erased */
+                const uint8_t *save_ptr = s->token.ptr;
+                (void)save_ptr;
+                if (!(decl_mask & DECL_MASK_OTHER)) {
+                    js_parse_error(s, "class declarations can't appear in single-statement context");
+                    goto fail;
+                }
+                if (next_token(s))
+                    goto fail;
+                if (s->token.val != TOK_CLASS) {
+                    js_parse_error(s, "'class' expected after 'abstract'");
+                    goto fail;
+                }
+                if (js_parse_class(s, FALSE, JSParseExportEnum::JS_PARSE_EXPORT_NONE))
+                    return -1;
                 break;
             }
         }

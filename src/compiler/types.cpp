@@ -188,6 +188,8 @@ static int js_skip_type_params(JSParseState *s)
         if (s->token.val == ',') {
             if (next_token(s))
                 return -1;
+            if (s->token.val == '>')
+                return js_expect_type_gt(s);
             continue;
         }
         return js_expect_type_gt(s);
@@ -531,6 +533,44 @@ static int js_parse_declare(JSParseState *s)
     }
 }
 
+/* class member and parameter property modifiers ("use types" mode): public,
+   private, protected, readonly, override, abstract and declare. They are
+   consumed and erased; abstract and declare are reported in *pflags. A word
+   followed by one of ; } ( = : ? ! < , ) is the member name, not a modifier. */
+#define CM_ABSTRACT (1 << 0)
+#define CM_DECLARE  (1 << 1)
+
+static int js_skip_member_modifiers(JSParseState *s, int *pflags)
+{
+    for (;;) {
+        int tok = s->token.val, nt;
+        BOOL is_mod = FALSE, is_abs = FALSE, is_decl = FALSE;
+        if (tok == TOK_PUBLIC || tok == TOK_PRIVATE || tok == TOK_PROTECTED) {
+            is_mod = TRUE;
+        } else if (tok == TOK_IDENT) {
+            JSAtom a = s->token.u.ident.atom;
+            if (a == JS_ATOM_readonly || a == JS_ATOM_override)
+                is_mod = TRUE;
+            else if (a == JS_ATOM_abstract)
+                is_mod = is_abs = TRUE;
+            else if (a == JS_ATOM_declare)
+                is_mod = is_decl = TRUE;
+        }
+        if (!is_mod)
+            return 0;
+        nt = peek_token(s, FALSE);
+        if (nt == ';' || nt == '}' || nt == '(' || nt == '=' || nt == ':' || nt == '?' ||
+            nt == '!' || nt == '<' || nt == ',' || nt == ')' || nt == 0)
+            return 0;
+        if (is_abs)
+            *pflags |= CM_ABSTRACT;
+        if (is_decl)
+            *pflags |= CM_DECLARE;
+        if (next_token(s))
+            return -1;
+    }
+}
+
 /* 'e as T' and 'e satisfies T': the current token is 'as' or 'satisfies'.
    'as i32' and 'as f64' convert the value (convert is TRUE), every other cast
    and every 'satisfies' is erased. */
@@ -566,6 +606,14 @@ static inline void tp_put_check(DynBuf *bc, JSStaticType t)
     }
 }
 
+/* the current token is ':' : skip the type annotation (js_parse_type
+   consumes the ':') */
+static int js_skip_colon_type(JSParseState *s)
+{
+    JSStaticType t;
+    return js_parse_type(s, &t);
+}
+
 /* parse the type annotation of a let/const declaration. The current token
    is ':'. */
 static int js_parse_var_type(JSParseState *s, int tok, JSAtom name)
@@ -576,16 +624,18 @@ static int js_parse_var_type(JSParseState *s, int tok, JSAtom name)
 
     if (!(fd->js_mode & JS_MODE_TYPES))
         return js_parse_error(s, "type annotations require the \"use types\" directive");
-    if (tok != TOK_LET && tok != TOK_CONST)
-        return js_parse_error(s, "only let and const declarations can have a type");
     if (js_parse_type(s, &type))
         return -1;
+    /* the annotation is erased (not checked) for var, for global scope
+       variables and for declarations without an initializer */
+    if (tok != TOK_LET && tok != TOK_CONST)
+        return 0;
     idx = find_lexical_decl(s->ctx, fd, name, fd->scope_first, FALSE);
     if (idx < 0 || idx >= GLOBAL_VAR_OFFSET)
-        return js_parse_error(s, "a typed variable must be declared inside a function or a module");
-    fd->vars[idx].var_type = type;
+        return 0;
     if (s->token.val != '=')
-        return js_parse_error(s, "a typed variable needs an initializer");
+        return 0;
+    fd->vars[idx].var_type = type;
     return 0;
 }
 

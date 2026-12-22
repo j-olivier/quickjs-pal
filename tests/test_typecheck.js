@@ -152,4 +152,21 @@ rejects(W("function g(a: i32): i32 { return 1; }\nfunction f(x: string): i32 { r
 rejects(W("function g(a: Float64Array): i32 { return 1; }\nfunction f(x: Int32Array): i32 { return g(x); }\nreturn 0;"), /an Int32Array as argument 1/);
 rejects(W("function g(a: f64): i32 { return 1; }\nfunction f(x: boolean): i32 { return g(x); }\nreturn 0;"), /a boolean as argument 1/);
 accepts(W("function g(a: object): i32 { return 1; }\nfunction f(): i32 { return g(f); }\nreturn f();"), 1);
+/* TypeScript class and function syntax: all the annotations are erased */
+accepts(W([
+  "interface I { x: number }",
+  "abstract class Base<T> implements I { abstract m(): number; protected constructor(public x: number, private readonly y: T, z?: string) { } n(): number { return this.m() + this.x; } }",
+  "class D extends Base<string> { static s: number = 4; declare q: number; r?: number; t!: string; [k: string]: any;",
+  "  constructor(a: number, public b: number = 2) { super(a, 'y'); }",
+  "  override m(): number { return this.b; }",
+  "  id<U>(v: U): U; id(v: any): any { return v; }",
+  "  get g(): number { return 1; } set g(v: number) { } }",
+  "const d = new D(10);",
+  "return d.n() + ':' + d.x + d.b + D.s + d.id<number>(7) + ('r' in d);"
+].join('\n')), "12:1024" + "7true");
+accepts(W("function f(this: Object, a: number): number; function f(this: Object, a: any): any { return a; } return f.call({}, 7);"), 7);
+accepts(W("const f = <T,>(x: T): T => x; const g = async <T,>(x: T) => x; const h = (x: number): number => x * 2; return f(3) + h(4) + typeof g;"), "11function");
+accepts(W("class A<T> { constructor(public v: T) {} } return new A<number>(4).v;"), 4);
+accepts(W("var a: number = 1, b: string = 'x'; let c: number; c = 2; try { throw 3 } catch (e: unknown) { return a + b + c + e; }"), "1x23");
+accepts(W("const o = { m<T>(x: T): T { return x; } }; const p: any = { a: { b: 5 } }; return o.m(5) + p?.a!.b;"), 10);
 console.log("typecheck typescript OK");

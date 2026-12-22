@@ -558,6 +558,29 @@ static __exception int js_parse_function_decl2(JSParseState *s,
         func_name = ctx->DupAtom(func_name);
     }
 
+    if (!is_expr && (fd->js_mode & JS_MODE_TYPES) &&
+        (s->token.val == '(' || s->token.val == '<')) {
+        /* TypeScript overload signature 'function f(a: T): U;': erased */
+        int r = js_signature_without_body(s);
+        if (r > 0) {
+            JSStaticType t;
+            if (s->token.val == '<' && js_skip_type_params(s))
+                r = -1;
+            else if (js_skip_type_group(s, 0) ||
+                     (s->token.val == ':' && js_parse_type(s, &t)) ||
+                     js_parse_expect_semi(s))
+                r = -1;
+            ctx->FreeAtom(func_name);
+            if (pfd)
+                *pfd = NULL;
+            return r < 0 ? -1 : 0;
+        }
+        if (r < 0) {
+            ctx->FreeAtom(func_name);
+            return -1;
+        }
+    }
+
     if (fd->is_eval && fd->eval_type == JS_EVAL_TYPE_MODULE &&
         (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT || func_type == JSParseFunctionEnum::JS_PARSE_FUNC_VAR)) {
         JSGlobalVar *hf;
@@ -715,9 +738,38 @@ static __exception int js_parse_function_decl2(JSParseState *s,
 
         while (s->token.val != ')') {
             JSAtom name;
-            BOOL rest = FALSE;
+            BOOL rest = FALSE, is_param_prop = FALSE;
             int idx, has_initializer;
 
+            if (fd->js_mode & JS_MODE_TYPES) {
+                if (s->token.val == TOK_THIS) {
+                    /* TypeScript 'this' parameter: erased */
+                    JSStaticType t;
+                    if (next_token(s))
+                        goto fail;
+                    if (s->token.val == ':' && js_parse_type(s, &t))
+                        goto fail;
+                    if (s->token.val == ')')
+                        break;
+                    if (js_parse_expect(s, ','))
+                        goto fail;
+                    continue;
+                } else {
+                    /* parameter property modifiers of a constructor */
+                    const uint8_t *p0 = s->token.ptr;
+                    int mflags = 0;
+                    if (js_skip_member_modifiers(s, &mflags))
+                        goto fail;
+                    if (s->token.ptr != p0) {
+                        if (func_type != JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR &&
+                            func_type != JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR) {
+                            js_parse_error(s, "a parameter property is only allowed in a constructor");
+                            goto fail;
+                        }
+                        is_param_prop = TRUE;
+                    }
+                }
+            }
             if (s->token.val == TOK_ELLIPSIS) {
                 if (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_SETTER)
                     goto fail_accessor;
@@ -727,6 +779,10 @@ static __exception int js_parse_function_decl2(JSParseState *s,
                     goto fail;
             }
             if (s->token.val == '[' || s->token.val == '{') {
+                if (is_param_prop) {
+                    js_parse_error(s, "a parameter property cannot be a binding pattern");
+                    goto fail;
+                }
                 fd->has_simple_parameter_list = FALSE;
                 if (rest) {
                     emit_op(s, OP_rest);
@@ -763,6 +819,14 @@ static __exception int js_parse_function_decl2(JSParseState *s,
                 idx = add_arg(ctx, fd, name);
                 if (idx < 0)
                     goto fail;
+                if (is_param_prop) {
+                    if (rest) {
+                        js_parse_error(s, "a parameter property cannot be a rest parameter");
+                        goto fail;
+                    }
+                    fd->args[idx].is_param_prop = TRUE;
+                    fd->has_param_props = TRUE;
+                }
                 if (next_token(s))
                     goto fail;
                 if (s->token.val == '?' && !rest) {
@@ -776,13 +840,13 @@ static __exception int js_parse_function_decl2(JSParseState *s,
                 if (s->token.val == ':') {
                     /* type annotation (checked later: needs "use types") */
                     JSStaticType arg_type;
-                    if (rest || fd->has_parameter_expressions) {
-                        js_parse_error(s, "typed parameters cannot be rest parameters or be used with parameter expressions");
-                        goto fail;
-                    }
                     if (js_parse_type(s, &arg_type))
                         goto fail;
-                    fd->args[idx].var_type = optional_arg ? JSStaticType::JS_TYPE_NONE : arg_type;
+                    /* rest parameters and parameters after a default value keep
+                       their annotation erased: it is not checked */
+                    if (rest || fd->has_parameter_expressions || optional_arg)
+                        arg_type = JSStaticType::JS_TYPE_NONE;
+                    fd->args[idx].var_type = arg_type;
                     fd->has_typed_args = TRUE;
                 }
                 if (rest) {
@@ -894,19 +958,21 @@ static __exception int js_parse_function_decl2(JSParseState *s,
         fd->scope_first = fd->scopes[fd->scope_level].first;
     }
 
+    if (fd->has_param_props && func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR)
+        emit_param_props(s);
+
     if (next_token(s))
         goto fail;
 
-    if (s->token.val == ':' && func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW) {
-        /* return type annotation (checked later: needs "use types") */
+    if (s->token.val == ':' &&
+        (func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW || (fd->js_mode & JS_MODE_TYPES))) {
+        /* return type annotation (checked later: needs "use types"). The
+           return type of generator and async functions is not checked. */
         JSStaticType ret_type;
-        if (func_kind != JS_FUNC_NORMAL) {
-            js_parse_error(s, "return types are not supported for generator and async functions");
-            goto fail;
-        }
         if (js_parse_type(s, &ret_type))
             goto fail;
-        fd->ret_type = ret_type;
+        if (func_kind == JS_FUNC_NORMAL)
+            fd->ret_type = ret_type;
     }
 
     /* generator function: yield after the parameters are evaluated */
@@ -934,6 +1000,8 @@ static __exception int js_parse_function_decl2(JSParseState *s,
             if (js_parse_assign_expr(s))
                 goto fail;
 
+            if (fd->ret_type != JSStaticType::JS_TYPE_NONE)
+                tp_put_check(&fd->byte_code, fd->ret_type);
             if (func_kind != JS_FUNC_NORMAL)
                 emit_op(s, OP_return_async);
             else

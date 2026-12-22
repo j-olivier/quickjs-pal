@@ -228,7 +228,9 @@ static int __exception js_parse_property_name(JSParseState *s,
         if (is_non_reserved_ident &&
             prop_type == PROP_TYPE_IDENT && allow_var) {
             if (!(s->token.val == ':' ||
-                  (s->token.val == '(' && allow_method))) {
+                  (s->token.val == '(' && allow_method) ||
+                  (s->token.val == '<' && allow_method &&
+                   (s->cur_func->js_mode & JS_MODE_TYPES)))) {
                 prop_type = PROP_TYPE_VAR;
             }
         }
@@ -326,6 +328,90 @@ static int js_is_type_call(JSParseState *s)
  done:
     if (js_parse_seek_token(s, &pos))
         return -1;
+    return ret;
+}
+
+static int js_parse_skip_parens_token(JSParseState *s, int *pbits, BOOL no_line_terminator);
+
+/* "use types" mode: the current token is '[' in a class body. Return 1 for an
+   index signature '[key: T]: U', 0 for a computed member name. */
+static int js_is_index_signature(JSParseState *s)
+{
+    JSParsePos pos;
+    int ret = 0;
+
+    js_parse_get_pos(s, &pos);
+    if (next_token(s))
+        return -1;
+    if (s->token.val == TOK_IDENT) {
+        if (next_token(s))
+            return -1;
+        ret = (s->token.val == ':');
+    }
+    if (js_parse_seek_token(s, &pos))
+        return -1;
+    return ret;
+}
+
+/* "use types" mode: the current token is the '<' or '(' that starts the
+   signature of a method or function. Return 1 if no body follows (overload,
+   abstract or ambient signature), 0 if there is one, -1 on error. The position
+   is restored. */
+static int js_signature_without_body(JSParseState *s)
+{
+    JSParsePos pos;
+    JSStaticType t;
+    int ret;
+
+    js_parse_get_pos(s, &pos);
+    if (s->token.val == '<' && js_skip_type_params(s))
+        return -1;
+    if (s->token.val != '(' || js_skip_type_group(s, 0))
+        return -1;
+    if (s->token.val == ':' && js_parse_type(s, &t))
+        return -1;
+    ret = (s->token.val != '{');
+    if (js_parse_seek_token(s, &pos))
+        return -1;
+    return ret;
+}
+
+/* The current token is '(' or '<', at the start of a possible arrow function.
+   Return TRUE if it is an arrow function: '(...) =>' and, in "use types"
+   mode, '<T>(...) =>' and '(...): R =>'. The position is restored. */
+static BOOL js_is_arrow_params(JSParseState *s)
+{
+    JSContext *ctx = s->ctx;
+    JSParsePos pos;
+    JSStaticType t;
+    BOOL ret = FALSE;
+
+    if (s->token.val == '(') {
+        int tk = js_parse_skip_parens_token(s, NULL, TRUE);
+        if (tk == TOK_ARROW)
+            return TRUE;
+        if (tk != ':' || !(s->cur_func->js_mode & JS_MODE_TYPES))
+            return FALSE;
+    } else if (!(s->cur_func->js_mode & JS_MODE_TYPES)) {
+        return FALSE;
+    }
+    js_parse_get_pos(s, &pos);
+    if (s->token.val == '<' && js_skip_type_params(s))
+        goto fail;
+    if (s->token.val != '(')
+        goto restore;
+    if (js_skip_type_group(s, 0))
+        goto fail;
+    if (s->token.val == ':' && js_parse_type(s, &t))
+        goto fail;
+    ret = (s->token.val == TOK_ARROW);
+    goto restore;
+ fail:
+    /* not a type: the text is an expression, drop the speculative error */
+    ctx->FreeValue(ctx->GetException());
+ restore:
+    if (js_parse_seek_token(s, &pos))
+        return FALSE;
     return ret;
 }
 
@@ -573,6 +659,9 @@ static __exception int js_parse_object_literal(JSParseState *s)
         if (prop_type < 0)
             goto fail;
 
+        if (s->token.val == '<' && (s->cur_func->js_mode & JS_MODE_TYPES) &&
+            prop_type != PROP_TYPE_VAR && js_skip_type_params(s))
+            goto fail;
         if (prop_type == PROP_TYPE_VAR) {
             /* shortcut for x: x */
             emit_op(s, OP_scope_get_var);
@@ -788,6 +877,33 @@ static void emit_class_field_init(JSParseState *s)
     emit_op(s, OP_drop);
 }
 
+/* TypeScript parameter properties: 'constructor(public x: T)' assigns
+   this.x = x. Called at the start of a base class constructor body and after
+   each super() call of a derived one (possibly inside an arrow function). */
+static void emit_param_props(JSParseState *s)
+{
+    JSFunctionDef *ctor = s->cur_func;
+    int i;
+
+    while (ctor->parent && ctor->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_ARROW)
+        ctor = ctor->parent;
+    if (!ctor->has_param_props)
+        return;
+    for (i = 0; i < ctor->arg_count; i++) {
+        JSAtom name = ctor->args[i].var_name;
+        if (!ctor->args[i].is_param_prop)
+            continue;
+        emit_op(s, OP_scope_get_var);
+        emit_atom(s, JS_ATOM_this);
+        emit_u16(s, 0);
+        emit_op(s, OP_scope_get_var);
+        emit_atom(s, name);
+        emit_u16(s, s->cur_func->scope_level);
+        emit_op(s, OP_put_field);
+        emit_atom(s, name);
+    }
+}
+
 /* build a private setter function name from the private getter name */
 static JSAtom get_private_setter_name(JSContext *ctx, JSAtom name)
 {
@@ -864,6 +980,8 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
     int saved_js_mode, class_name_var_idx, prop_type, ctor_cpool_offset;
     int class_flags = 0, i, define_class_offset;
     BOOL is_static, is_private;
+    BOOL types = (fd->js_mode & JS_MODE_TYPES) != 0;
+    int member_flags;
     const uint8_t *class_start_ptr = s->token.ptr;
     const uint8_t *start_ptr;
     ClassFieldsDef class_fields[2];
@@ -885,6 +1003,8 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
         js_parse_error(s, "class statement requires a name");
         goto fail;
     }
+    if (types && s->token.val == '<' && js_skip_type_params(s))
+        goto fail;
     if (!is_class_expr) {
         if (class_name == JS_ATOM_NULL)
             class_var_name = JS_ATOM__default_; /* export default */
@@ -902,8 +1022,24 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             goto fail;
         if (js_parse_left_hand_side_expr(s))
             goto fail;
+        if (types && s->token.val == '<' && !s->got_lf && js_skip_type_args(s, 0))
+            goto fail;
     } else {
         emit_op(s, OP_undefined);
+    }
+    if (types && (s->token.val == TOK_IMPLEMENTS ||
+                  (s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_implements))) {
+        JSStaticType t;
+        if (next_token(s))
+            goto fail;
+        for (;;) {
+            if (js_parse_type_primary(s, &t, 0))
+                goto fail;
+            if (s->token.val != ',')
+                break;
+            if (next_token(s))
+                goto fail;
+        }
     }
 
     /* add a 'const' definition for the class name */
@@ -953,6 +1089,9 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 goto fail;
             continue;
         }
+        member_flags = 0;
+        if (types && js_skip_member_modifiers(s, &member_flags))
+            goto fail;
         is_static = FALSE;
         if (s->token.val == TOK_STATIC) {
             int next = peek_token(s, FALSE);
@@ -1006,6 +1145,26 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 prop_type = PROP_TYPE_IDENT;
             }
         }
+        if (types) {
+            if (js_skip_member_modifiers(s, &member_flags))
+                goto fail;
+            if (s->token.val == '[') {
+                int r = js_is_index_signature(s);
+                if (r < 0)
+                    goto fail;
+                if (r) {
+                    /* index signature: erased */
+                    JSStaticType t;
+                    if (js_skip_type_group(s, 0))
+                        goto fail;
+                    if (s->token.val != ':' || js_parse_type(s, &t))
+                        goto fail;
+                    if (js_parse_expect_semi(s))
+                        goto fail;
+                    continue;
+                }
+            }
+        }
         if (is_static)
             emit_op(s, OP_swap);
         start_ptr = s->token.ptr;
@@ -1023,6 +1182,15 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             name == JS_ATOM_hash_constructor) {
             js_parse_error(s, "invalid method name");
             goto fail;
+        }
+        if (types && prop_type != PROP_TYPE_GET && prop_type != PROP_TYPE_SET) {
+            /* optional member 'x?', definite assignment 'x!', generic method */
+            if (s->token.val == '?' || s->token.val == '!') {
+                if (next_token(s))
+                    goto fail;
+            }
+            if (s->token.val == '<' && js_skip_type_params(s))
+                goto fail;
         }
         if (prop_type == PROP_TYPE_GET || prop_type == PROP_TYPE_SET) {
             BOOL is_set = prop_type - PROP_TYPE_GET;
@@ -1093,6 +1261,19 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             JSAtom field_var_name = JS_ATOM_NULL;
 
             /* class field */
+            if (types) {
+                if (s->token.val == ':') {
+                    JSStaticType t;
+                    if (js_parse_type(s, &t))
+                        goto fail;
+                }
+                if ((member_flags & (CM_DECLARE | CM_ABSTRACT)) && name != JS_ATOM_NULL) {
+                    /* declared or abstract field: no code */
+                    if (js_parse_expect_semi(s))
+                        goto fail;
+                    goto next_member;
+                }
+            }
 
             /* XXX: spec: not consistent with method name checks */
             if (name == JS_ATOM_constructor || name == JS_ATOM_prototype) {
@@ -1177,6 +1358,26 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             JSParseFunctionEnum func_type;
             JSFunctionKindEnum func_kind;
 
+            if (types) {
+                int r = js_signature_without_body(s);
+                if (r < 0)
+                    goto fail;
+                if (r) {
+                    /* overload, abstract or ambient method signature */
+                    JSStaticType t;
+                    if (s->token.val == '<' && js_skip_type_params(s))
+                        goto fail;
+                    if (js_skip_type_group(s, 0))
+                        goto fail;
+                    if (s->token.val == ':' && js_parse_type(s, &t))
+                        goto fail;
+                    if (js_parse_expect_semi(s))
+                        goto fail;
+                    if (name == JS_ATOM_NULL)
+                        emit_op(s, OP_drop); /* computed key */
+                    goto next_member;
+                }
+            }
             func_type = JSParseFunctionEnum::JS_PARSE_FUNC_METHOD;
             func_kind = JS_FUNC_NORMAL;
             if (prop_type == PROP_TYPE_STAR) {
@@ -1230,6 +1431,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 emit_u8(s, OP_DEFINE_METHOD_METHOD);
             }
         }
+    next_member:
         if (is_static)
             emit_op(s, OP_swap);
         ctx->FreeAtom(name);
@@ -2644,6 +2846,14 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
             if (js_parse_postfix_expr(s, 0))
                 return -1;
             accept_lparen = TRUE;
+            if (s->token.val == '<' && (s->cur_func->js_mode & JS_MODE_TYPES) && !s->got_lf) {
+                /* explicit type arguments of new: erased */
+                int r = js_is_type_call(s);
+                if (r < 0)
+                    return -1;
+                if (r && js_skip_type_args(s, 0))
+                    return -1;
+            }
             if (s->token.val != '(') {
                 /* new operator on an object */
                 emit_source_pos(s, s->token.ptr);
@@ -2729,6 +2939,12 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
         JSFunctionDef *fd = s->cur_func;
         BOOL has_optional_chain = FALSE;
 
+        if (s->token.val == '!' && !s->got_lf && (fd->js_mode & JS_MODE_TYPES)) {
+            /* non-null assertion inside a chain: erased */
+            if (next_token(s))
+                return -1;
+            continue;
+        }
         if (s->token.val == '<' && accept_lparen &&
             (fd->js_mode & JS_MODE_TYPES) && !s->got_lf) {
             /* explicit type arguments of a call: erased */
@@ -2996,6 +3212,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                         emit_u16(s, 0);
 
                         emit_class_field_init(s);
+                        emit_param_props(s);
                     } else if (call_type == FuncCallType::FUNC_CALL_NEW) {
                         /* obj func array -> func obj array */
                         emit_op(s, OP_perm3);
@@ -3041,6 +3258,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                         emit_u16(s, 0);
 
                         emit_class_field_init(s);
+                        emit_param_props(s);
                     } else if (call_type == FuncCallType::FUNC_CALL_NEW) {
                         emit_op(s, OP_call_constructor);
                         emit_u16(s, arg_count);
@@ -3796,8 +4014,9 @@ static __exception int js_parse_assign_expr2(JSParseState *s, int parse_flags)
             emit_label(s, label_next);
         }
         return 0;
-    } else if (s->token.val == '(' &&
-               js_parse_skip_parens_token(s, NULL, TRUE) == TOK_ARROW) {
+    } else if ((s->token.val == '(' ||
+                (s->token.val == '<' && (s->cur_func->js_mode & JS_MODE_TYPES))) &&
+               js_is_arrow_params(s)) {
         return js_parse_function_decl(s, JSParseFunctionEnum::JS_PARSE_FUNC_ARROW,
                                       JS_FUNC_NORMAL, JS_ATOM_NULL,
                                       s->token.ptr);
@@ -3815,8 +4034,9 @@ static __exception int js_parse_assign_expr2(JSParseState *s, int parse_flags)
         js_parse_get_pos(s, &pos);
         if (next_token(s))
             return -1;
-        if ((s->token.val == '(' &&
-             js_parse_skip_parens_token(s, NULL, TRUE) == TOK_ARROW) ||
+        if (((s->token.val == '(' ||
+              (s->token.val == '<' && (s->cur_func->js_mode & JS_MODE_TYPES))) &&
+             js_is_arrow_params(s)) ||
             (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved &&
              peek_token(s, TRUE) == TOK_ARROW)) {
             return js_parse_function_decl(s, JSParseFunctionEnum::JS_PARSE_FUNC_ARROW,
