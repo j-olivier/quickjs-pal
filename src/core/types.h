@@ -1001,6 +1001,7 @@ typedef struct JSBytecodeVarDef {
        JSVarRef on stack. It would be more compact to have a separate
        table with the corresponding inverted table but it requires
        more modifications in the code. */
+    JSStaticType var_type; /* declared type, JSStaticType::JS_TYPE_NONE if untyped */
     uint16_t var_ref_idx;
 } JSBytecodeVarDef;
 

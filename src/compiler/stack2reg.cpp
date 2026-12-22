@@ -719,6 +719,7 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
         break;
     case K_CHECK_F64:
         f->emit(RegOp::unbox_f64, tmp_f64, S(d - 1));
+        f->emit(RegOp::box_f64, S(d - 1), tmp_f64);
         break;
     case K_CHECK_ARR:
         f->emit(op == OPS_check_f64array ? RegOp::chk_f64arr : RegOp::chk_i32arr, S(d - 1));

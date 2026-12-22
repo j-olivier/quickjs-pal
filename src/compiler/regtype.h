@@ -27,6 +27,9 @@ struct TypeInput {
     uint32_t nfixed;          /* registers [0, nfixed) are arguments and locals */
     const uint8_t *captured;  /* nfixed flags, NULL when nothing is captured */
     bool typed_locals;        /* second run, after ir_type_locals(): typed registers are variables */
+    const uint8_t *cpool_f64; /* per constant pool entry: holds a float64, or NULL */
+    uint32_t ncpool;
+    const uint8_t *var_type;  /* nfixed declared types (JSStaticType: 1 = i32, 2 = f64), or NULL */
 };
 
 struct TypeStats {

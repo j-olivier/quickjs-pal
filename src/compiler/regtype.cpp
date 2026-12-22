@@ -169,6 +169,41 @@ struct Fw {
         return nu;
     }
 
+    /* a variable declared i32 or f64 always holds such a number */
+    uint8_t declared(uint32_t r) const
+    {
+        if (r >= in->nfixed || !in->var_type || !stable(r))
+            return KN_NONE;
+        uint8_t t = in->var_type[r];
+        return t == 1 ? KN_I32 :
+               t == 2 ? KN_F64 : KN_NONE;
+    }
+
+    /* gives a declared variable a typed copy, valid until the variable is written */
+    void use_declared(uint32_t r)
+    {
+        uint8_t d = declared(r);
+        if (r >= n0 || known[r] != KN_NONE || d == KN_NONE)
+            return;
+        uint32_t nu = fresh(d == KN_I32 ? RegType::i32 : RegType::f64);
+        if (nu == IR_NO_REG)
+            return;
+        g.emit(d == KN_I32 ? RegOp::unbox_i32 : RegOp::unbox_f64, nu, r);
+        record(r, d, nu, 0);
+    }
+
+    /* typed arithmetic needs two numbers known by value flow or declaration,
+       one of them an f64 */
+    void use_declared_pair(const IRInst &y, bool need_f64)
+    {
+        uint8_t kb = known[y.b] != KN_NONE ? known[y.b] : declared(y.b);
+        uint8_t kc = known[y.c] != KN_NONE ? known[y.c] : declared(y.c);
+        if (kb == KN_NONE || kc == KN_NONE || (need_f64 && kb != KN_F64 && kc != KN_F64))
+            return;
+        use_declared(y.b);
+        use_declared(y.c);
+    }
+
     bool both_known(const IRInst &y) const
     {
         return y.b < n0 && y.c < n0 && known[y.b] != KN_NONE && known[y.c] != KN_NONE;
@@ -291,9 +326,20 @@ void Fw::step(const IRInst &x)
         uint64_t p = f->consts[y.k].payload;
         if ((uint32_t)(p >> 32) == S2R_VAL_INT)
             record(y.a, KN_I32, IR_NO_REG, (int32_t)(uint32_t)p);
+        else if ((uint32_t)(p >> 32) == S2R_VAL_CPOOL && in->cpool_f64 && (uint32_t)p < in->ncpool &&
+                 in->cpool_f64[(uint32_t)p] && stable(y.a)) {
+            /* a float64 constant: a typed copy is loaded once */
+            uint32_t nu = fresh(RegType::f64);
+            if (nu == IR_NO_REG)
+                return;
+            g.emit(RegOp::unbox_f64, nu, y.a);
+            record(y.a, KN_F64, nu, 0);
+        }
         return;
     }
     case RegOp::add_any: case RegOp::sub_any: case RegOp::mul_any: case RegOp::div_any: {
+        if (y.b < n0 && y.c < n0)
+            use_declared_pair(y, true);
         if (!both_known(y) || (known[y.b] != KN_F64 && known[y.c] != KN_F64))
             break;
         RegOp fo = op == RegOp::add_any ? RegOp::add_f64 : op == RegOp::sub_any ? RegOp::sub_f64 :
@@ -309,6 +355,8 @@ void Fw::step(const IRInst &x)
         return;
     }
     case RegOp::lt_any: case RegOp::le_any: case RegOp::gt_any: case RegOp::ge_any: {
+        if (y.b < n0 && y.c < n0)
+            use_declared_pair(y, false);
         if (!both_known(y))
             break;
         bool f64 = known[y.b] == KN_F64 || known[y.c] == KN_F64;
@@ -766,8 +814,9 @@ void Lo::scan()
                     bad[r] = 1;
                 } else if (op == RegOp::box_i32 || op == RegOp::box_f64) {
                     uint8_t k = op == RegOp::box_i32 ? KN_I32 : KN_F64;
+                    /* integers and doubles written to one variable: it is an f64 */
                     if (kind[r] != KN_NONE && kind[r] != k)
-                        bad[r] = 1;
+                        kind[r] = KN_F64;
                     else
                         kind[r] = k;
                 } else if (op != RegOp::ld_uninit) {
@@ -833,7 +882,8 @@ void Lo::step(const IRInst &x)
             if (src != t) {
                 before_def(t);
                 IRInst m = {};
-                m.op = (uint16_t)(op == RegOp::box_i32 ? RegOp::mov_i32 : RegOp::mov_f64);
+                m.op = (uint16_t)(op == RegOp::box_f64 ? RegOp::mov_f64 :
+                                  kind[y.a] == KN_F64 ? RegOp::i32_to_f64 : RegOp::mov_i32);
                 m.a = t; m.b = src;
                 m.c = IR_NO_REG; m.k = IR_NO_REG; m.label = IR_NO_LABEL;
                 m.callee = m.thisreg = IR_NO_REG;

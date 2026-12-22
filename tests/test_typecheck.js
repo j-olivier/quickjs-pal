@@ -70,3 +70,9 @@ rejects(W("function f(a: Float64Array): i32 { let x: i32 = a[0]; return x; }"), 
 accepts(W("function f(a: Int32Array): i32 { let x: i32 = a[1]; return x; }\nreturn f(new Int32Array([5, 7]));"), 7);
 accepts(W("function f(a: Float64Array): f64 { a[1] = 2; a[0] = a[1] * 1.5; return a[0]; }\nreturn f(new Float64Array(2));"), 3);
 console.log("typecheck arrays OK");
+/* f64 accumulators and mixed integer/double variables */
+accepts(W("function acc(n: i32): f64 { let s: f64 = 0; for (let i: i32 = 0; i < n; i++) s = s + i * 0.5; return s; }\nreturn acc(10);"), 22.5);
+accepts(W("function acc(n: i32): f64 { let s: f64 = 0; for (let i: i32 = 0; i < n; i++) s = s + i * 0.5; return s; }\nreturn acc(0);"), 0);
+accepts("(function(n){ let x = 0; for (let i = 0; i < n; i++) x = x + 0.25; return x; })(8)", 2);
+accepts("(function(n){ let x = 0; for (let i = 0; i < n; i++) x = x + 0.25; return 1 / x; })(0)", Infinity);
+console.log("typecheck f64 accumulator OK");

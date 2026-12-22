@@ -157,6 +157,7 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
             vd1->is_lexical = vd->is_lexical;
             vd1->is_captured = vd->is_captured;
             vd1->var_kind = vd->var_kind;
+            vd1->var_type = vd->var_type;
             vd1->var_ref_idx = vd->var_ref_idx;
         }
         
@@ -175,6 +176,7 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
             vd1->is_lexical = vd->is_lexical;
             vd1->is_captured = vd->is_captured;
             vd1->var_kind = vd->var_kind;
+            vd1->var_type = vd->var_type;
             vd1->var_ref_idx = vd->var_ref_idx;
         }
         b->var_count = fd->var_count;

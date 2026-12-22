@@ -488,6 +488,32 @@ static void js_reg_prepare(JSContext *ctx, JSFunctionBytecode *b)
         ti.nargs = (uint32_t)b->arg_count;
         ti.nfixed = nfixed2;
         ti.captured = cap2;
+        uint8_t *cpf = NULL, *vtp = NULL;
+        if (b->vardefs && nfixed2) {
+            vtp = (uint8_t *)rt->Mallocz(nfixed2);
+            if (!vtp) {
+                if (cap2)
+                    rt->Free(cap2);
+                goto done;
+            }
+            for (uint32_t v = 0; v < nfixed2; v++)
+                vtp[v] = (uint8_t)b->vardefs[v].var_type;
+            ti.var_type = vtp;
+        }
+        if (b->cpool_count > 0) {
+            cpf = (uint8_t *)rt->Mallocz((size_t)b->cpool_count);
+            if (!cpf) {
+                if (cap2)
+                    rt->Free(cap2);
+                if (vtp)
+                    rt->Free(vtp);
+                goto done;
+            }
+            for (int c = 0; c < b->cpool_count; c++)
+                cpf[c] = JS_TAG_IS_FLOAT64(b->cpool[c].tag());
+            ti.cpool_f64 = cpf;
+            ti.ncpool = (uint32_t)b->cpool_count;
+        }
         bool ok_ty = ir_forward_types(&f, ti, &ts);
         if (ok_ty)
             ok_ty = ir_type_locals(&f, ti, &ts);
@@ -503,6 +529,10 @@ static void js_reg_prepare(JSContext *ctx, JSFunctionBytecode *b)
             oi2.captured = cap2;
             ok_ty = ir_copy_propagate(&f, oi2, &os2);
         }
+        if (cpf)
+            rt->Free(cpf);
+        if (vtp)
+            rt->Free(vtp);
         if (cap2)
             rt->Free(cap2);
         if (!ok_ty)
