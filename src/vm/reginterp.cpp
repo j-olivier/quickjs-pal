@@ -327,6 +327,7 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
             case RegOp::chkinit_any:
             case RegOp::chkinit_i32:
             case RegOp::chkinit_f64:
+            case RegOp::addi_i32:
             case RegOp::ldi_i32:
             case RegOp::getcv_any:
             case RegOp::setcv_any:
@@ -504,7 +505,7 @@ static void js_reg_prepare(JSContext *ctx, JSFunctionBytecode *b)
         if (!ok_ty)
             goto done;
     }
-    if (getenv("QJS_IRDUMP"))
+    if (rt->reg_dump_ir)
         js_reg_dump_ir(rt, f, (uint32_t)b->arg_count);
     if (!f.encode(&words, &nwords))
         goto done;
@@ -983,6 +984,9 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
             break;
         case RO(mul_i32):
             RA = ctx->NewInt32((int32_t)((uint32_t)RB.as_int() * (uint32_t)RC.as_int()));
+            break;
+        case RO(addi_i32):
+            RA = ctx->NewInt32((int32_t)((uint32_t)RB.as_int() + (uint32_t)in->x));
             break;
         case RO(inc_i32): {
             int32_t v = RB.as_int();

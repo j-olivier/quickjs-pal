@@ -499,6 +499,7 @@ int main(int argc, char **argv)
     } else {
         rt = JS_NewRuntime();
         if (rt && getenv("QJS_REGVM")) rt->reg_vm = atoi(getenv("QJS_REGVM"));
+        if (rt && getenv("QJS_IRDUMP")) rt->reg_dump_ir = 1;
     }
     if (!rt) {
         fprintf(stderr, "qjs: cannot allocate JS runtime\n");
@@ -590,6 +591,7 @@ int main(int argc, char **argv)
             t[0] = clock();
             rt = JS_NewRuntime();
             if (rt && getenv("QJS_REGVM")) rt->reg_vm = atoi(getenv("QJS_REGVM"));
+        if (rt && getenv("QJS_IRDUMP")) rt->reg_dump_ir = 1;
             t[1] = clock();
             ctx = rt->NewContext();
             t[2] = clock();

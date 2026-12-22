@@ -212,6 +212,27 @@ void Opt::fuse_defs()
                 defs[*o.reg]++;
         });
     }
+    /* ldi_i32 c, #k; add_i32 d, x, c  ->  addi_i32 d, x, #k */
+    for (uint32_t i = 1; i < n; i++) {
+        IRInst *a = &fn->insts[i], *l = &fn->insts[i - 1];
+        if (a->op != (uint16_t)RegOp::add_i32 || l->op != (uint16_t)RegOp::ldi_i32 ||
+            is_target[i] || removed[i] || removed[i - 1])
+            continue;
+        uint32_t c = l->a;
+        if (c < in->nfixed || uses[c] != 1 || defs[c] != 1)
+            continue;
+        if (a->c == c && a->b != c) {
+        } else if (a->b == c && a->c != c) {
+            a->b = a->c;
+        } else {
+            continue;
+        }
+        a->c = IR_NO_REG;
+        a->op = (uint16_t)RegOp::addi_i32;
+        a->imm = l->imm;
+        removed[i - 1] = 1;
+        stats->removed++;
+    }
     for (uint32_t i = 1; i < n; i++) {
         IRInst *m = &fn->insts[i];
         if ((m->op != (uint16_t)RegOp::mov_i32 && m->op != (uint16_t)RegOp::mov_f64) ||
@@ -222,8 +243,53 @@ void Opt::fuse_defs()
         uint32_t t = m->b;
         if (pi.cls == InstClass::CALL || !pi.a.present() || pi.a.role != OperandRole::def ||
             (pi.flags & (RF_TERM | RF_BRANCH)) || p->a != t || t < in->nfixed ||
-            uses[t] != 1 || defs[t] != 1 || !stable(m->a) || pi.a.type != fn->reg_types[m->a])
+            defs[t] != 1 || uses[t] == 0 || !stable(m->a) || pi.a.type != fn->reg_types[m->a])
             continue;
+        if (uses[t] > 1) {
+            /* the other reads of t must follow in this block, before d is written */
+            uint32_t d = m->a, seen = 0, j = i + 1;
+            bool clean = true;
+            for (; j < n && seen < (uint32_t)uses[t] - 1; j++) {
+                if (removed[j])
+                    continue;
+                if (is_target[j]) {
+                    clean = false;
+                    break;
+                }
+                bool wr = false;
+                for_each_operand(fn, &fn->insts[j], [&](OperandRef o) {
+                    if (*o.reg == t && (o.role == OperandRole::use || o.role == OperandRole::take))
+                        seen++;
+                    else if (*o.reg == t)
+                        wr = true;
+                });
+                if (wr) {
+                    clean = false;
+                    break;
+                }
+                if (seen < (uint32_t)uses[t] - 1) {
+                    bool wd = false;
+                    for_each_operand(fn, &fn->insts[j], [&](OperandRef o) {
+                        if (*o.reg == d && (o.role == OperandRole::def || o.role == OperandRole::take))
+                            wd = true;
+                    });
+                    if (wd || (reg_op_info(fn->insts[j].op).flags & (RF_TERM | RF_BRANCH))) {
+                        clean = false;
+                        break;
+                    }
+                }
+            }
+            if (!clean || seen != (uint32_t)uses[t] - 1)
+                continue;
+            for (uint32_t k = i + 1; k < j; k++) {
+                if (removed[k])
+                    continue;
+                for_each_operand(fn, &fn->insts[k], [&](OperandRef o) {
+                    if (*o.reg == t)
+                        *o.reg = d;
+                });
+            }
+        }
         p->a = m->a;
         removed[i] = 1;
         stats->removed++;
