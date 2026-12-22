@@ -32,6 +32,7 @@ struct DInst {
     uint32_t k;
     uint32_t label;
     uint32_t callee, thisreg, args_off, argc;
+    uint32_t pos; /* source offset + 1, 0 if unknown */
 };
 
 struct DConst {
@@ -86,8 +87,14 @@ struct DCtx {
     int last_kind; /* 1 member, 2 index: the call below becomes a method call */
     int last_end;
     int depth;
+    uint32_t pos;
     DInst dummy;
 };
+
+static void d_here(DCtx *c)
+{
+    c->pos = (uint32_t)(c->s->token.ptr - c->s->buf_start) + 1;
+}
 
 static bool d_bail(DCtx *c, const char *why)
 {
@@ -136,6 +143,7 @@ static DInst *d_new(DCtx *c, uint16_t op, uint8_t kind)
     in->a = in->b = in->c = in->callee = in->thisreg = IR_NO_REG;
     in->k = IR_NO_REG;
     in->label = IR_NO_LABEL;
+    in->pos = c->pos;
     in->op = op;
     in->kind = kind;
     return in;
@@ -313,6 +321,7 @@ static bool d_primary(DCtx *c, int d)
 
     c->lv.kind = 0;
     c->last_kind = 0;
+    d_here(c);
     switch (s->token.val) {
     case TOK_NUMBER: {
         JSValue v = s->token.u.num.val;
@@ -408,6 +417,7 @@ static bool d_postfix(DCtx *c, int d)
     D_TRY(d_primary(c, d));
     for (;;) {
         int tok = s->token.val;
+        d_here(c);
         if (tok == '.') {
             JSAtom atom;
             if (!d_next(c))
@@ -845,6 +855,7 @@ static bool d_stmt(DCtx *c)
     JSParseState *s = c->s;
     bool ok = true;
 
+    d_here(c);
     if (++c->depth > 100) {
         c->depth--;
         return d_bail(c, "nesting too deep");
@@ -1197,6 +1208,7 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
 
     for (int n = 0; n < D->ninsts && f->ok(); n++) {
         DInst *in = &D->insts[n];
+        f->cur_src_pc = in->pos;
         switch (in->kind) {
         case DK_BIND:
             f->bind(LBL(in->label));
@@ -1330,4 +1342,44 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
     js_direct_free(ctx, D, false);
     fd->direct = NULL;
     return ret;
+}
+
+/* Called while the line table slots of the stack bytecode are alive: the
+   source offsets recorded in the IR become stack bytecode offsets so the
+   backtrace and the line lookups work like they do for converted code. */
+static void js_direct_map_lines(JSFunctionDef *s)
+{
+    JSDirect *D = s->direct;
+    IRFunc *f;
+    if (!D || !D->ir)
+        return;
+    f = D->ir;
+    if (!s->line_number_slots || s->line_number_count <= 0) {
+        for (uint32_t i = 0; i < f->ninsts; i++)
+            f->insts[i].src_pc = 0;
+        return;
+    }
+    if ((uint64_t)f->ninsts * (uint64_t)s->line_number_count > 4000000u) {
+        for (uint32_t i = 0; i < f->ninsts; i++)
+            f->insts[i].src_pc = 0;
+        return;
+    }
+    for (uint32_t i = 0; i < f->ninsts; i++) {
+        uint32_t pos = f->insts[i].src_pc, best_pc = 0;
+        int64_t best = -1;
+        if (pos == 0)
+            continue;
+        pos--;
+        for (int j = 0; j < s->line_number_count; j++) {
+            uint32_t sp = s->line_number_slots[j].source_pos;
+            if (sp == (uint32_t)-1 || sp > pos)
+                continue;
+            if ((int64_t)sp >= best) {
+                best = sp;
+                best_pc = s->line_number_slots[j].pc;
+            }
+        }
+        /* the interpreter adds one to the offset */
+        f->insts[i].src_pc = best_pc > 0 ? best_pc - 1 : 0;
+    }
 }

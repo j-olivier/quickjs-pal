@@ -1998,6 +1998,8 @@ static __exception int resolve_variables(JSContext *ctx, JSFunctionDef *s)
 }
 
 /* the pc2line table gives a source position for each PC value */
+static void js_direct_map_lines(JSFunctionDef *s);
+
 static void add_pc2line_info(JSFunctionDef *s, uint32_t pc, uint32_t source_pos)
 {
     if (s->line_number_slots != NULL
@@ -3137,6 +3139,7 @@ static __exception int resolve_labels(JSContext *ctx, JSFunctionDef *s)
     s->label_slots = NULL;
     /* XXX: should delay until copying to runtime bytecode function */
     compute_pc2line_info(s);
+    js_direct_map_lines(s);
     ctx->Free(s->line_number_slots);
     s->line_number_slots = NULL;
     /* set the new byte code */
