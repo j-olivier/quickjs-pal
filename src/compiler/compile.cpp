@@ -1089,6 +1089,28 @@ static __exception int js_parse_function_decl2(JSParseState *s,
                 if (!hf)
                     goto fail;
                 hf->cpool_idx = idx;
+                if ((s->cur_func->js_mode & JS_MODE_TYPES) && !s->cur_func->module &&
+                    func_name != JS_ATOM_NULL) {
+                    /* A typed global function is a lexical constant of the
+                       script, so it cannot be reassigned nor replaced and its
+                       signature is known where it is called. */
+                    uint32_t sig = tp_pack_sig(fd);
+                    if (sig) {
+                        JSFunctionDef *sf = s->cur_func;
+                        JSAtom *names = (JSAtom *)ctx->Realloc(sf->gsig_name, (sf->gsig_count + 1) * sizeof(names[0]));
+                        if (!names)
+                            goto fail;
+                        sf->gsig_name = names;
+                        uint32_t *sigs = (uint32_t *)ctx->Realloc(sf->gsig, (sf->gsig_count + 1) * sizeof(sigs[0]));
+                        if (!sigs)
+                            goto fail;
+                        sf->gsig = sigs;
+                        sf->gsig_name[sf->gsig_count] = ctx->DupAtom(func_name);
+                        sf->gsig[sf->gsig_count++] = sig;
+                        hf->is_lexical = 1;
+                        hf->is_const = 1;
+                    }
+                }
                 if (export_flag != JSParseExportEnum::JS_PARSE_EXPORT_NONE) {
                     if (!add_export_entry(s, s->cur_func->module, func_var_name,
                                           export_flag == JSParseExportEnum::JS_PARSE_EXPORT_NAMED ? func_var_name : JS_ATOM_default, JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL))

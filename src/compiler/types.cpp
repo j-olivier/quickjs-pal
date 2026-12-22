@@ -302,6 +302,48 @@ static JSStaticType tp_ref_value(TypePass *p, int idx)
     return JSStaticType::JS_TYPE_NONE;
 }
 
+/* global variable (closure variable 'idx'): a typed function declared at the
+   top level of the script being compiled has a known signature */
+static JSStaticType tp_global_value(TypePass *p, int idx)
+{
+    JSFunctionDef *fd = p->fd;
+    JSAtom name;
+    int depth, i;
+    if (!(fd->js_mode & JS_MODE_TYPES))
+        return JSStaticType::JS_TYPE_NONE;
+    if (idx < 0 || idx >= fd->closure_var_count)
+        return JSStaticType::JS_TYPE_NONE;
+    name = fd->closure_var[idx].var_name;
+    for (depth = 0; depth < 64; depth++) {
+        const JSClosureVar *cv;
+        if (idx < 0 || idx >= fd->closure_var_count)
+            return JSStaticType::JS_TYPE_NONE;
+        cv = &fd->closure_var[idx];
+        if (cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF && fd->parent) {
+            idx = cv->var_idx;
+            fd = fd->parent;
+            continue;
+        }
+        if (cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_GLOBAL &&
+            cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL)
+            return JSStaticType::JS_TYPE_NONE;
+        break;
+    }
+    if (fd->parent || !(fd->js_mode & JS_MODE_TYPES))
+        return JSStaticType::JS_TYPE_NONE;
+    for (i = 0; i < fd->gsig_count; i++) {
+        if (fd->gsig_name[i] == name) {
+            JSVarDef tmp;
+            memset(&tmp, 0, sizeof(tmp));
+            tmp.sig = fd->gsig[i];
+            tmp.is_const = 1;
+            tmp.var_name = name;
+            return tp_callee_type(p, &tmp);
+        }
+    }
+    return JSStaticType::JS_TYPE_NONE;
+}
+
 /* the result of the call of a target of the given type with 'argc' arguments
    at st[depth - argc .. depth - 1]; reports the first argument type error */
 static JSStaticType tp_call_result(TypePass *p, JSStaticType callee, const JSStaticType *args, int argc, int pc)
@@ -412,6 +454,9 @@ static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
             break;
         case OP_get_loc0: case OP_get_loc1: case OP_get_loc2: case OP_get_loc3:
             st[depth++] = tp_loc_value(p, op - OP_get_loc0);
+            break;
+        case OP_get_var: case OP_get_var_undef:
+            st[depth++] = tp_global_value(p, get_u16(bc + pc + 1));
             break;
         case OP_get_var_ref: case OP_get_var_ref_check:
             st[depth++] = tp_ref_value(p, get_u16(bc + pc + 1));

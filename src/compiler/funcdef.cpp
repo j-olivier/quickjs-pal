@@ -147,6 +147,10 @@ static void js_free_function_def(JSContext *ctx, JSFunctionDef *fd)
         ctx->FreeAtom(fd->global_vars[i].var_name);
     }
     ctx->Free(fd->global_vars);
+    for(i = 0; i < fd->gsig_count; i++)
+        ctx->FreeAtom(fd->gsig_name[i]);
+    ctx->Free(fd->gsig_name);
+    ctx->Free(fd->gsig);
 
     for(i = 0; i < fd->closure_var_count; i++) {
         JSClosureVar *cv = &fd->closure_var[i];

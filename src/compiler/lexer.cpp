@@ -299,6 +299,11 @@ typedef struct JSFunctionDef {
     int global_var_count;
     int global_var_size;
     JSGlobalVar *global_vars;
+    /* signatures of the typed global function declarations, kept after the
+       global variables are instantiated so the calls can be checked */
+    int gsig_count;
+    JSAtom *gsig_name;
+    uint32_t *gsig;
 
     DynBuf byte_code;
     int last_opcode_pos; /* -1 if no last opcode */

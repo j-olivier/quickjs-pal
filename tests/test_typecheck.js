@@ -44,3 +44,15 @@ let e2 = errorOf(W("function g(a: i32): i32 { return a; }\nfunction f(x: f64): i
 assert(/cannot pass an f64 as argument 1/.test(e2.message), true, e2.message);
 assert(/<input>:6:/.test(e2.stack), true, e2.stack);
 console.log("typecheck calls OK");
+/* typed function declarations at the top level of a script (each name is a
+   global lexical constant, so every test uses its own) */
+rejects(H + "function ga1(a: i32): i32 { return a; }\nfunction fa1(x: f64): i32 { return ga1(x); }", /argument 1.*'ga1'/);
+rejects(H + "function ga2(a: i32): i32 { return a; }\nga2(1.5);", /argument 1.*'ga2'/);
+rejects(H + "function ga3(a: i32, b: i32): i32 { return a; }\nga3(1);", /missing argument 2.*'ga3'/);
+rejects(H + "function ga4(a: i32): f64 { return a / 2; }\nfunction fa4(): i32 { let x: i32 = ga4(1); return x; }", /i32 variable x/);
+accepts(H + "function ga5(a: i32): i32 { return a + 1; }\nfunction fa5(x: i32): i32 { let y: i32 = ga5(x); return y; }\nfa5(4);", 5);
+/* a typed global function cannot be reassigned or replaced */
+accepts(H + "function ga6(a: i32): i32 { return a; }\ntry { ga6 = null; } catch (e) { e instanceof TypeError ? 1 : 0; }", 1);
+assert(typeof globalThis.ga6, "undefined");
+accepts("function ga7() { return 1; }\nga7();", 1);
+console.log("typecheck globals OK");
