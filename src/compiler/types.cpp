@@ -177,6 +177,7 @@ typedef struct TypePass {
     BOOL bail;              /* the analysis gave up: do not rewrite anything */
     BOOL rewrite;
     int err_pc;             /* first proven type error, or -1 */
+    int err_missing;        /* the argument err_arg is missing, not mistyped */
     int err_arg;            /* >= 0: argument of a call to err_callee, else a store */
     JSAtom err_callee;
     uint32_t callee_sig[TP_MAX_CALLEES];
@@ -319,6 +320,7 @@ static JSStaticType tp_call_result(TypePass *p, JSStaticType callee, const JSSta
                 (pt != JSStaticType::JS_TYPE_NONE && i >= argc)) {
                 p->err_pc = pc;
                 p->err_arg = i;
+                p->err_missing = i >= argc;
                 p->err_callee = p->callee_name[k];
                 break;
             }
@@ -714,6 +716,23 @@ static int js_resolve_types_body(TypePass *p, int stack_size)
 
 /* a value proven to be an f64 is stored into an i32: report it, naming what
    receives the value */
+/* attach the source position of the instruction at err_pc to the pending exception */
+static void tp_add_position(TypePass *p)
+{
+    JSFunctionDef *fd = p->fd;
+    char fnbuf[ATOM_GET_STR_BUF_SIZE];
+    int line, col;
+
+    if (fd->strip_debug || !fd->pc2line.buf)
+        return;
+    line = find_line_num_buf(fd->pc2line.buf, fd->pc2line.size, p->err_pc, &col);
+    if (line <= 0)
+        return;
+    build_backtrace(p->ctx, p->ctx->rt->current_exception,
+                    JS_AtomGetStr(p->ctx, fnbuf, sizeof(fnbuf), fd->filename),
+                    line, col, 0);
+}
+
 static int tp_report_error(TypePass *p)
 {
     JSContext *ctx = p->ctx;
@@ -727,8 +746,13 @@ static int tp_report_error(TypePass *p)
     if (p->err_arg >= 0) {
         fname = fd->func_name == JS_ATOM_NULL ? "<anonymous>" : JS_AtomGetStr(ctx, fbuf, sizeof(fbuf), fd->func_name);
         vname = JS_AtomGetStr(ctx, vbuf, sizeof(vbuf), p->err_callee);
-        ctx->ThrowSyntaxError("type error in '%s': bad argument %d in the call of '%s' (an f64 for an i32 parameter, or a missing argument)",
-                              fname, p->err_arg + 1, vname);
+        if (p->err_missing)
+            ctx->ThrowSyntaxError("type error in '%s': missing argument %d in the call of '%s'",
+                                  fname, p->err_arg + 1, vname);
+        else
+            ctx->ThrowSyntaxError("type error in '%s': cannot pass an f64 as argument %d of '%s' (an i32 parameter, use | 0 to convert)",
+                                  fname, p->err_arg + 1, vname);
+        tp_add_position(p);
         return -1;
     }
 
@@ -749,6 +773,7 @@ static int tp_report_error(TypePass *p)
     fname = fd->func_name == JS_ATOM_NULL ? "<anonymous>" : JS_AtomGetStr(ctx, fbuf, sizeof(fbuf), fd->func_name);
     ctx->ThrowSyntaxError("type error in '%s': cannot assign an f64 to the i32 %s%s%s (use | 0 to convert)",
                           fname, what, vname[0] ? " " : "", vname);
+    tp_add_position(p);
     return -1;
 }
 

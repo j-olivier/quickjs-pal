@@ -96,19 +96,19 @@ static int get_sleb128(int32_t *pval, const uint8_t *buf,
 }
 
 /* use pc_value = -1 to get the position of the function definition */
-static int find_line_num(JSContext *ctx, JSFunctionBytecode *b,
-                         uint32_t pc_value, int *pcol_num)
+static int find_line_num_buf(const uint8_t *buf, size_t len,
+                             uint32_t pc_value, int *pcol_num)
 {
     const uint8_t *p_end, *p;
     int new_line_num, line_num, pc, v, ret, new_col_num, col_num;
     uint32_t val;
     unsigned int op;
 
-    if (!b->has_debug || !b->debug.pc2line_buf)
+    if (!buf)
         goto fail; /* function was stripped */
 
-    p = b->debug.pc2line_buf;
-    p_end = p + b->debug.pc2line_len;
+    p = buf;
+    p_end = p + len;
 
     /* get the function line and column numbers */
     ret = get_leb128(&val, p, p_end);
@@ -161,6 +161,16 @@ static int find_line_num(JSContext *ctx, JSFunctionBytecode *b,
  fail:
     *pcol_num = 0;
     return 0;
+}
+
+static int find_line_num(JSContext *ctx, JSFunctionBytecode *b,
+                         uint32_t pc_value, int *pcol_num)
+{
+    if (!b->has_debug) {
+        *pcol_num = 0;
+        return 0;
+    }
+    return find_line_num_buf(b->debug.pc2line_buf, b->debug.pc2line_len, pc_value, pcol_num);
 }
 
 /* return a string property without executing arbitrary JS code (used

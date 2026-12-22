@@ -36,4 +36,11 @@ accepts(W("function g(a: i32): i32 { return a + 1; }\nconst h = g;\nreturn h(4);
 accepts(W("function g(a: i32): i32 { return a + 1; }\ntry { g('x'); } catch (e) { return e instanceof TypeError ? 1 : 0; }"), 1);
 /* a typed function declaration cannot be reassigned */
 accepts(W("function g(a: i32): i32 { return a; }\ntry { g = null; } catch (e) { return e instanceof TypeError ? 1 : 0; }"), 1);
+/* messages tell a missing argument from a mistyped one, and carry the line */
+function errorOf(src) { try { (0, eval)(src); } catch (e) { return e; } throw Error("accepted: " + src); }
+let e1 = errorOf(W("function g(a: i32, b: i32): i32 { return a + b; }\nfunction f(): i32 { return g(1); }\nreturn f();"));
+assert(/missing argument 2/.test(e1.message), true, e1.message);
+let e2 = errorOf(W("function g(a: i32): i32 { return a; }\nfunction f(x: f64): i32 {\n\n  return g(x);\n}\nreturn f(1);"));
+assert(/cannot pass an f64 as argument 1/.test(e2.message), true, e2.message);
+assert(/<input>:6:/.test(e2.stack), true, e2.stack);
 console.log("typecheck calls OK");
