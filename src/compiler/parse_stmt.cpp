@@ -870,6 +870,98 @@ static void set_eval_ret_undefined(JSParseState *s)
     }
 }
 
+/* 'enum Name { A, B = 5, C }' ("use types" mode): lowered to a const holding
+   an object with one property per member. Members without initializer count
+   up from the previous integer literal. There is no reverse mapping. The
+   current token is 'enum'. */
+static __exception int js_parse_enum_decl(JSParseState *s, BOOL export_flag)
+{
+    JSContext *ctx = s->ctx;
+    JSFunctionDef *fd = s->cur_func;
+    JSAtom name = JS_ATOM_NULL, member;
+    BOOL known = TRUE;
+    int32_t next_val = 0;
+
+    if (next_token(s))
+        return -1;
+    if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
+        return js_parse_error(s, "enum name expected");
+    name = ctx->DupAtom(s->token.u.ident.atom);
+    if (next_token(s) || js_define_var(s, name, TOK_CONST))
+        goto fail;
+    if (export_flag &&
+        !add_export_entry(s, fd->module, name, name, JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL))
+        goto fail;
+    if (js_parse_expect(s, '{'))
+        goto fail;
+    emit_op(s, OP_object);
+    while (s->token.val != '}') {
+        if (s->token.val == TOK_IDENT) {
+            member = ctx->DupAtom(s->token.u.ident.atom);
+        } else if (s->token.val == TOK_STRING) {
+            member = ctx->ValueToAtom(s->token.u.str.str);
+            if (member == JS_ATOM_NULL)
+                goto fail;
+        } else {
+            js_parse_error(s, "enum member name expected");
+            goto fail;
+        }
+        if (next_token(s)) {
+            ctx->FreeAtom(member);
+            goto fail;
+        }
+        if (s->token.val == '=') {
+            if (next_token(s)) {
+                ctx->FreeAtom(member);
+                goto fail;
+            }
+            known = FALSE;
+            if (s->token.val == TOK_NUMBER && s->token.u.num.val.tag() == JS_TAG_INT) {
+                int t = peek_token(s, FALSE);
+                if (t == ',' || t == '}') {
+                    known = TRUE;
+                    next_val = s->token.u.num.val.as_int();
+                }
+            }
+            if (js_parse_assign_expr(s)) {
+                ctx->FreeAtom(member);
+                goto fail;
+            }
+        } else {
+            if (!known) {
+                ctx->FreeAtom(member);
+                js_parse_error(s, "an enum member after a computed value needs an initializer");
+                goto fail;
+            }
+            emit_op(s, OP_push_i32);
+            emit_u32(s, next_val);
+        }
+        if (known) {
+            if (next_val == INT32_MAX)
+                known = FALSE;
+            else
+                next_val++;
+        }
+        emit_op(s, OP_define_field);
+        emit_atom(s, member);
+        ctx->FreeAtom(member);
+        if (s->token.val != ',')
+            break;
+        if (next_token(s))
+            goto fail;
+    }
+    if (js_parse_expect(s, '}'))
+        goto fail;
+    emit_op(s, OP_scope_put_var_init);
+    emit_atom(s, name);
+    emit_u16(s, fd->scope_level);
+    ctx->FreeAtom(name);
+    return 0;
+ fail:
+    ctx->FreeAtom(name);
+    return -1;
+}
+
 static __exception int js_parse_statement_or_decl(JSParseState *s,
                                                   int decl_mask)
 {
@@ -995,6 +1087,17 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
         goto hasexpr;
     case TOK_LET:
     case TOK_CONST:
+        if (tok == TOK_CONST && (s->cur_func->js_mode & JS_MODE_TYPES) &&
+            peek_token(s, FALSE) == TOK_ENUM) {
+            /* 'const enum' is treated as a plain enum */
+            if (!(decl_mask & DECL_MASK_OTHER)) {
+                js_parse_error(s, "lexical declarations can't appear in single-statement context");
+                goto fail;
+            }
+            if (next_token(s) || js_parse_enum_decl(s, FALSE))
+                goto fail;
+            break;
+        }
     haslet:
         if (!(decl_mask & DECL_MASK_OTHER)) {
             js_parse_error(s, "lexical declarations can't appear in single-statement context");
@@ -1688,6 +1791,17 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
         break;
 
     case TOK_ENUM:
+        if (s->cur_func->js_mode & JS_MODE_TYPES) {
+            if (!(decl_mask & DECL_MASK_OTHER)) {
+                js_parse_error(s, "lexical declarations can't appear in single-statement context");
+                goto fail;
+            }
+            if (js_parse_enum_decl(s, FALSE))
+                goto fail;
+            break;
+        }
+        js_unsupported_keyword(s, s->token.u.ident.atom);
+        goto fail;
     case TOK_EXPORT:
     case TOK_EXTENDS:
         js_unsupported_keyword(s, s->token.u.ident.atom);

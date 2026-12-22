@@ -93,4 +93,8 @@ accepts(W("const type = 5; let as = 2; return type + as;"), 7);
 rejects(W("type N = i32;\nfunction f(a: f64): N { let x: N = a; return x; }\nreturn f(1);"), /i32 variable x/);
 accepts(W("function f(a: i32 | null): i32 { const b = a!; return b! + 1; }\nreturn f(4) + (1 !== 2 ? 1 : 0) + (!false ? 1 : 0);"), 7);
 rejects("(function(){ let a = 1; return a!; })()", /expecting/);
+accepts(W("enum Dir { Up = 10, Down, Left, S = 'x' }\nconst enum K { A = 1, B }\nlet d: i32 = Dir.Down;\nreturn d + Dir.Left + K.B + Dir.S.length;"), 11 + 12 + 2 + 1);
+accepts(W("enum E { A = -1 + 3, B = 7 }\nreturn E.A * 100 + E.B;"), 207);
+rejects(W("function g() { return 1; }\nenum E { A = g(), B }"), /needs an initializer/);
+rejects("enum E { A }", /unsupported keyword: enum/);
 console.log("typecheck typescript OK");

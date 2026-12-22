@@ -30,6 +30,13 @@ static __exception int js_parse_export(JSParseState *s)
             return js_parse_interface_decl(s);
         return js_parse_type_alias_decl(s);
     }
+    if ((s->cur_func->js_mode & JS_MODE_TYPES) &&
+        (tok == TOK_ENUM ||
+         (tok == TOK_CONST && peek_token(s, FALSE) == TOK_ENUM))) {
+        if (tok == TOK_CONST && next_token(s))
+            return -1;
+        return js_parse_enum_decl(s, TRUE);
+    }
     if (tok == TOK_CLASS) {
         return js_parse_class(s, FALSE, JSParseExportEnum::JS_PARSE_EXPORT_NAMED);
     } else if (tok == TOK_FUNCTION ||

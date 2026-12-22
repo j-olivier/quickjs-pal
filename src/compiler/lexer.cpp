@@ -1922,6 +1922,8 @@ static int simple_next_token(const uint8_t **pp, BOOL no_line_terminator)
         case 'e':
             if (match_identifier(p, "xport"))
                 return TOK_EXPORT;
+            if (match_identifier(p, "num"))
+                return TOK_ENUM;
             return TOK_IDENT;
         case 'f':
             if (match_identifier(p, "unction"))
