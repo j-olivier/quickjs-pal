@@ -107,11 +107,19 @@ static int js_parse_typed_prologue(JSParseState *s, JSFunctionDef *fd)
 
 /* ---- data flow analysis ---- */
 
-/* lattice: NONE (unknown) > F64 (number) > I32 */
+/* lattice: NONE (unknown) > F64 (number) > INT (integer valued number, range
+   checked when stored) > I32 */
+static inline bool tp_is_int(JSStaticType t)
+{
+    return t == JSStaticType::JS_TYPE_I32 || t == JSStaticType::JS_TYPE_INT;
+}
+
 static inline JSStaticType type_join(JSStaticType a, JSStaticType b)
 {
     if (a == b)
         return a;
+    if (tp_is_int(a) && tp_is_int(b))
+        return JSStaticType::JS_TYPE_INT;
     if (a != JSStaticType::JS_TYPE_NONE && b != JSStaticType::JS_TYPE_NONE)
         return JSStaticType::JS_TYPE_F64;
     return JSStaticType::JS_TYPE_NONE;
@@ -133,6 +141,7 @@ typedef struct TypePass {
     int work_len;
     BOOL bail;              /* the analysis gave up: do not rewrite anything */
     BOOL rewrite;
+    int err_pc;             /* first proven type error (check_i32 of an f64), or -1 */
 } TypePass;
 
 static void tp_enqueue(TypePass *p, int li)
@@ -323,6 +332,8 @@ static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
             if (TOP(0) == JSStaticType::JS_TYPE_I32 &&
                 !(prev_arg >= 0 && tp_is_store_arg(p, pc + 1, prev_arg)))
                 SET_OP(OP_nop);
+            else if (TOP(0) == JSStaticType::JS_TYPE_F64 && p->rewrite && p->err_pc < 0)
+                p->err_pc = pc;
             TOP(0) = JSStaticType::JS_TYPE_I32;
             break;
         case OP_check_f64:
@@ -342,6 +353,8 @@ static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
                 SET_OP(op == OP_add ? OP_add_i32 :
                        op == OP_sub ? OP_sub_i32 : OP_mul_i32);
                 rt = JSStaticType::JS_TYPE_I32;
+            } else if (tp_is_int(t0) && tp_is_int(t1)) {
+                rt = JSStaticType::JS_TYPE_INT;
             } else if (t0 != JSStaticType::JS_TYPE_NONE && t1 != JSStaticType::JS_TYPE_NONE) {
                 rt = JSStaticType::JS_TYPE_F64;
             } else {
@@ -349,7 +362,15 @@ static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
             }
             TOP(0) = rt;
             break;
-        case OP_div: case OP_mod: case OP_pow: case OP_shr:
+        case OP_mod:
+            t0 = TOP(0);
+            t1 = TOP(1);
+            depth--;
+            TOP(0) = (tp_is_int(t0) && tp_is_int(t1)) ? JSStaticType::JS_TYPE_INT :
+                (t0 != JSStaticType::JS_TYPE_NONE && t1 != JSStaticType::JS_TYPE_NONE) ?
+                JSStaticType::JS_TYPE_F64 : JSStaticType::JS_TYPE_NONE;
+            break;
+        case OP_div: case OP_pow: case OP_shr:
             t0 = TOP(0);
             t1 = TOP(1);
             depth--;
@@ -373,7 +394,9 @@ static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
             break;
         case OP_neg: case OP_inc: case OP_dec:
             /* i32 operands can overflow to a float64, e.g. -0 or INT32_MAX + 1 */
-            if (TOP(0) != JSStaticType::JS_TYPE_NONE)
+            if (tp_is_int(TOP(0)))
+                TOP(0) = JSStaticType::JS_TYPE_INT;
+            else if (TOP(0) != JSStaticType::JS_TYPE_NONE)
                 TOP(0) = JSStaticType::JS_TYPE_F64;
             break;
         case OP_post_inc: case OP_post_dec:
@@ -382,7 +405,7 @@ static void tp_run_block(TypePass *p, int start, int depth, JSStaticType *st)
             if (t0 == JSStaticType::JS_TYPE_NONE) {
                 st[depth++] = JSStaticType::JS_TYPE_NONE;
             } else {
-                st[depth++] = JSStaticType::JS_TYPE_F64;
+                st[depth++] = tp_is_int(t0) ? JSStaticType::JS_TYPE_INT : JSStaticType::JS_TYPE_F64;
             }
             break;
         /* control flow */
@@ -539,6 +562,38 @@ static int js_resolve_types_body(TypePass *p, int stack_size)
     return 0;
 }
 
+/* a value proven to be an f64 is stored into an i32: report it, naming what
+   receives the value */
+static int tp_report_error(TypePass *p)
+{
+    JSContext *ctx = p->ctx;
+    JSFunctionDef *fd = p->fd;
+    const uint8_t *bc = p->bc;
+    int pc = p->err_pc + 1, op = pc < p->bc_len ? bc[pc] : 0, idx = -1;
+    char fbuf[ATOM_GET_STR_BUF_SIZE], vbuf[ATOM_GET_STR_BUF_SIZE];
+    const char *fname, *vname = "";
+    const char *what = "value";
+
+    if (op == OP_put_loc || op == OP_set_loc || op == OP_put_loc_check || op == OP_put_loc_check_init)
+        idx = get_u16(bc + pc + 1);
+    else if (op == OP_put_loc8 || op == OP_set_loc8)
+        idx = bc[pc + 1];
+    else if (op >= OP_put_loc0 && op <= OP_put_loc3)
+        idx = op - OP_put_loc0;
+    else if (op >= OP_set_loc0 && op <= OP_set_loc3)
+        idx = op - OP_set_loc0;
+    if (idx >= 0 && idx < fd->var_count) {
+        what = "variable";
+        vname = JS_AtomGetStr(ctx, vbuf, sizeof(vbuf), fd->vars[idx].var_name);
+    } else if (op == OP_return) {
+        what = "return value";
+    }
+    fname = JS_AtomGetStr(ctx, fbuf, sizeof(fbuf), fd->func_name);
+    ctx->ThrowSyntaxError("type error in '%s': cannot assign an f64 to the i32 %s%s%s (use | 0 to convert)",
+                          fname, what, vname[0] ? " " : "", vname);
+    return -1;
+}
+
 /* Specialize the final bytecode of 'fd' using the static types. If the
    analysis gives up, the bytecode is left unchanged except for the opcodes
    already rewritten, which are always valid. */
@@ -550,11 +605,14 @@ static int js_resolve_types(JSContext *ctx, JSFunctionDef *fd, int stack_size)
     if (!(fd->js_mode & JS_MODE_TYPES) || fd->byte_code.size == 0)
         return 0;
     memset(p, 0, sizeof(*p));
+    p->err_pc = -1;
     p->ctx = ctx;
     p->fd = fd;
     p->bc = fd->byte_code.buf;
     p->bc_len = fd->byte_code.size;
     ret = js_resolve_types_body(p, stack_size);
+    if (ret == 0 && p->err_pc >= 0)
+        ret = tp_report_error(p);
     ctx->Free(p->leader_of_pc);
     ctx->Free(p->leader_pc);
     ctx->Free(p->leader_depth);
