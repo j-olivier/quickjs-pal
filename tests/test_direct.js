@@ -400,4 +400,35 @@ assert(sp11({ v: { sum(x) { return x + 1; } } }, [4]), 5);
 function sp12(s) { return String.fromCharCode(...[72, 105].concat(s)); }
 assert(sp12([33]), "Hi!");
 
+/* optional chaining and nullish coalescing */
+function oc1(o) { return o?.a; }
+assert(oc1({ a: 1 }), 1); assert(oc1(null), undefined); assert(oc1(undefined), undefined);
+function oc2(o) { return o?.a.b.c; }
+assert(oc2({ a: { b: { c: 7 } } }), 7); assert(oc2(null), undefined);
+function oc3(o) { return o?.a?.b; }
+assert(oc3({ a: { b: 3 } }), 3); assert(oc3({}), undefined); assert(oc3(null), undefined);
+function oc4(o) { return o.f?.(5); }
+assert(oc4({ f(x) { return x + 1; } }), 6); assert(oc4({}), undefined);
+function oc5(o) { return o.f?.(); }
+assert(oc5({ k: 4, f() { return this.k; } }), 4);
+function oc6(o) { return o?.["x" + "y"]; }
+assert(oc6({ xy: 9 }), 9); assert(oc6(null), undefined);
+function oc7(o) { return o?.m(1).toString(); }
+assert(oc7({ m(x) { return x + 1; } }), "2"); assert(oc7(null), undefined);
+function oc8(f) { return f?.(1, 2); }
+assert(oc8(function (a, b) { return a + b; }), 3); assert(oc8(undefined), undefined);
+function oc9(o) { return (o?.a ?? "d") + "!"; }
+assert(oc9(null), "d!"); assert(oc9({ a: 0 }), "0!"); assert(oc9({ a: null }), "d!");
+function oc10(o, i) { return o?.[i]?.x; }
+assert(oc10([{ x: 2 }], 0), 2); assert(oc10([], 0), undefined);
+var ocside = 0;
+function oc11(o) { return o?.a(ocside++); }
+oc11(null); assert(ocside, 0);
+function oc12(o) { return o?.a ? "y" : "n"; }
+assert(oc12(null), "n"); assert(oc12({ a: 1 }), "y");
+function oc13(o) { return o?.a + 1; }
+assert(oc13(null), NaN); assert(oc13({ a: 1 }), 2);
+function oc14(o) { return (o?.a).b; }
+try { oc14(null); assert(false, true); } catch (e) { assert(e instanceof TypeError, true); }
+
 print("direct OK");

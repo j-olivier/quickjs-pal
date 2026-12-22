@@ -856,10 +856,36 @@ static bool d_postfix(DCtx *c, int d)
     JSParseState *s = c->s;
     uint32_t t = d_temp(c, d);
 
+    uint32_t lchain = IR_NO_LABEL; /* where an optional chain that meets null or undefined ends */
+    bool opt_call;
+    auto chain_test = [&](uint32_t reg) {
+        if (lchain == IR_NO_LABEL)
+            lchain = d_label(c);
+        d_op(c, RegOp::isundefnull_any, D_BT, reg);
+        d_jump(c, RegOp::jtrue_boolean, D_BT, lchain);
+    };
     D_TRY(d_primary(c, d));
     for (;;) {
         int tok = s->token.val;
+        opt_call = false;
         d_here(c);
+        if (tok == TOK_QUESTION_MARK_DOT) {
+            int nt = peek_token(s, FALSE);
+            if (nt == '(') {
+                if (!d_next(c))
+                    return false;
+                tok = '(';
+                opt_call = true;
+            } else if (nt == '[') {
+                chain_test(t);
+                if (!d_next(c))
+                    return false;
+                tok = '[';
+            } else if (nt == TOK_IDENT) {
+                chain_test(t);
+                tok = '.';
+            }
+        }
         if (tok == '.') {
             JSAtom atom;
             if (!d_next(c))
@@ -917,6 +943,8 @@ static bool d_postfix(DCtx *c, int d)
                 method = true;
             }
             bool spread = false;
+            if (opt_call)
+                chain_test(method ? d_temp(c, d + 1) : t);
             if (method) {
                 D_TRY(d_args(c, d + 2, &argc, &spread));
                 if (spread) {
@@ -975,6 +1003,16 @@ static bool d_postfix(DCtx *c, int d)
         c->last_end = c->D->ninsts;
         if (c->why || c->hard)
             return false;
+    }
+    if (lchain != IR_NO_LABEL) {
+        uint32_t lend = d_label(c);
+        d_jump(c, RegOp::jmp, IR_NO_REG, lend);
+        d_bind(c, lchain);
+        d_op(c, RegOp::ld_undef, t);
+        d_bind(c, lend);
+        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+        c->lv.kind = 0;
+        c->last_kind = 0;
     }
     return true;
 }
