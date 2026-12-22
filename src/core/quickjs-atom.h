@@ -276,6 +276,7 @@ DEF(type, "type")
 DEF(any, "any")
 DEF(bool, "bool")
 DEF(never, "never")
+DEF(declare, "declare")
 /* private symbols */
 DEF(Private_brand, "<brand>")
 /* symbols */

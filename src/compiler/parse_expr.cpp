@@ -297,6 +297,38 @@ static __exception int js_parse_seek_token(JSParseState *s, const JSParsePos *sp
     return next_token(s);
 }
 
+/* "use types" mode: the current token is '<' after a callee. Return 1 if it
+   starts explicit type arguments (f<i32>(x)), that is a balanced <...> made
+   of type tokens and followed by '(', else 0. The position is restored. */
+static int js_is_type_call(JSParseState *s)
+{
+    JSParsePos pos;
+    int depth = 1, ret = 0;
+
+    js_parse_get_pos(s, &pos);
+    while (depth > 0) {
+        if (next_token(s))
+            goto done;
+        switch (s->token.val) {
+        case '<': depth++; break;
+        case '>': depth--; break;
+        case TOK_SAR: depth -= 2; break;
+        case TOK_SHR: depth -= 3; break;
+        case TOK_IDENT: case TOK_NUMBER: case TOK_STRING: case TOK_NULL:
+        case TOK_VOID: case '.': case ',': case '[': case ']': case '|': case '&':
+            break;
+        default:
+            goto done;
+        }
+    }
+    if (depth == 0 && next_token(s) == 0 && s->token.val == '(')
+        ret = 1;
+ done:
+    if (js_parse_seek_token(s, &pos))
+        return -1;
+    return ret;
+}
+
 /* return TRUE if a regexp literal is allowed after this token */
 static BOOL is_regexp_allowed(int tok)
 {
@@ -2697,6 +2729,15 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
         JSFunctionDef *fd = s->cur_func;
         BOOL has_optional_chain = FALSE;
 
+        if (s->token.val == '<' && accept_lparen &&
+            (fd->js_mode & JS_MODE_TYPES) && !s->got_lf) {
+            /* explicit type arguments of a call: erased */
+            int r = js_is_type_call(s);
+            if (r < 0)
+                return -1;
+            if (r && js_skip_type_args(s, 0))
+                return -1;
+        }
         if (s->token.val == TOK_QUESTION_MARK_DOT) {
             if ((parse_flags & PF_POSTFIX_CALL) == 0)
                 return js_parse_error(s, "new keyword cannot be used with an optional chain");

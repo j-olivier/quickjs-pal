@@ -688,6 +688,11 @@ static __exception int js_parse_function_decl2(JSParseState *s,
             goto fail;
         fd->defined_arg_count = 1;
     } else if (func_type != JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_STATIC_INIT) {
+        if (s->token.val == '<' && (fd->js_mode & JS_MODE_TYPES)) {
+            /* type parameters of a generic function: erased */
+            if (js_skip_type_params(s))
+                goto fail;
+        }
         if (s->token.val == '(') {
             int skip_bits;
             /* if there is an '=' inside the parameter list, we

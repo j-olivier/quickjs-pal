@@ -126,6 +126,37 @@ static int js_skip_type_args(JSParseState *s, int depth)
     }
 }
 
+/* type parameters of a declaration: '<' T [extends C] [= D], ... '>'. The
+   current token is '<'. */
+static int js_skip_type_params(JSParseState *s)
+{
+    JSStaticType t;
+    if (next_token(s))
+        return -1;
+    for (;;) {
+        if (s->token.val == TOK_CONST && next_token(s))
+            return -1;
+        if (s->token.val != TOK_IDENT)
+            return js_parse_error(s, "type parameter name expected");
+        if (next_token(s))
+            return -1;
+        if (s->token.val == TOK_EXTENDS) {
+            if (next_token(s) || js_parse_type_inner(s, &t, 1))
+                return -1;
+        }
+        if (s->token.val == '=') {
+            if (next_token(s) || js_parse_type_inner(s, &t, 1))
+                return -1;
+        }
+        if (s->token.val == ',') {
+            if (next_token(s))
+                return -1;
+            continue;
+        }
+        return js_expect_type_gt(s);
+    }
+}
+
 static int js_parse_type_primary(JSParseState *s, JSStaticType *ptype, int depth)
 {
     JSStaticType type = JSStaticType::JS_TYPE_NONE;
@@ -253,7 +284,7 @@ static int js_parse_type_alias_decl(JSParseState *s)
         goto fail;
     if (s->token.val == '<') {
         generic = TRUE;
-        if (js_skip_type_args(s, 0))
+        if (js_skip_type_params(s))
             goto fail;
     }
     if (s->token.val != '=') {
@@ -280,7 +311,7 @@ static int js_parse_interface_decl(JSParseState *s)
 {
     if (next_token(s) || next_token(s))
         return -1;
-    if (s->token.val == '<' && js_skip_type_args(s, 0))
+    if (s->token.val == '<' && js_skip_type_params(s))
         return -1;
     if (s->token.val == TOK_EXTENDS) {
         JSStaticType t;
@@ -298,6 +329,36 @@ static int js_parse_interface_decl(JSParseState *s)
     if (s->token.val != '{')
         return js_parse_error(s, "'{' expected in the interface");
     return js_skip_type_group(s);
+}
+
+/* 'declare ...' ("use types" mode): an ambient declaration, skipped up to
+   the closing ';', the closing '}' of its body, or the end of the line. The
+   current token is 'declare'. */
+static int js_parse_declare(JSParseState *s)
+{
+    int depth = 0, tok;
+    BOOL first = TRUE;
+
+    if (next_token(s))
+        return -1;
+    for (;;) {
+        tok = s->token.val;
+        if (tok == TOK_EOF)
+            return 0;
+        if (tok == ';' && depth == 0)
+            return next_token(s);
+        if (tok == '(' || tok == '[' || tok == '{')
+            depth++;
+        else if (tok == ')' || tok == ']' || tok == '}')
+            depth--;
+        if (next_token(s))
+            return -1;
+        if (depth == 0 && tok == '}')
+            return 0;
+        if (depth == 0 && !first && s->got_lf && s->token.val != '{')
+            return 0;
+        first = FALSE;
+    }
 }
 
 /* 'e as T': the current token is 'as'. i32 and f64 convert the value, the

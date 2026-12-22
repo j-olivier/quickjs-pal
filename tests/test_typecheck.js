@@ -97,4 +97,7 @@ accepts(W("enum Dir { Up = 10, Down, Left, S = 'x' }\nconst enum K { A = 1, B }\
 accepts(W("enum E { A = -1 + 3, B = 7 }\nreturn E.A * 100 + E.B;"), 207);
 rejects(W("function g() { return 1; }\nenum E { A = g(), B }"), /needs an initializer/);
 rejects("enum E { A }", /unsupported keyword: enum/);
+accepts(W("function id<T>(x: T): T { return x; }\nfunction p<A, B extends Array<A> = A[]>(a: A, b: B): A { return a; }\nlet x = 1, y = 2, z = 3;\nreturn id<i32>(4) + id<Array<Array<i32>>>([[1]])[0][0] + p<i32, i32[]>(7, [1]) + ((x < y) > (z) ? 100 : 0) + (x < y ? 10 : 0);"), 22);
+accepts(W("declare const V: string;\ndeclare function ext(a: i32): i32;\ndeclare class Foo { x: i32; m(): void }\ndeclare type Q = i32\nreturn typeof ext;"), "undefined");
+rejects("function f<T>(x) { return x; }", /expecting|unexpected/);
 console.log("typecheck typescript OK");

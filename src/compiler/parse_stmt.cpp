@@ -1722,6 +1722,17 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
                 break;
             }
         }
+        if ((s->cur_func->js_mode & JS_MODE_TYPES) &&
+            s->token.u.ident.atom == JS_ATOM_declare) {
+            int t = peek_token(s, TRUE);
+            if (t == TOK_IDENT || t == TOK_FUNCTION || t == TOK_CONST ||
+                t == TOK_VAR || t == TOK_CLASS || t == TOK_ENUM ||
+                t == TOK_INTERFACE) {
+                if (js_parse_declare(s))
+                    goto fail;
+                break;
+            }
+        }
         if (s->token.u.ident.is_reserved) {
             js_parse_error_reserved_identifier(s);
             goto fail;
