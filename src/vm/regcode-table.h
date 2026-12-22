@@ -47,6 +47,9 @@ REGOP_JCMP_I32(lt) REGOP_JCMP_I32(le) REGOP_JCMP_I32(gt) REGOP_JCMP_I32(ge)
 REGOP_JCMP_I32(eq) REGOP_JCMP_I32(ne)
 REGOP_JCMP_F64(lt) REGOP_JCMP_F64(le) REGOP_JCMP_F64(gt) REGOP_JCMP_F64(ge)
 REGOP_JCMP_F64(eq) REGOP_JCMP_F64(ne)
+/* jump when the comparison is false (differs from the inverse comparison for NaN) */
+#define REGOP_JNCMP_F64(op) REGOP(jn##op##_f64, RRJ, RF_BRANCH, none, RU(f64), RU(f64), RNO)
+REGOP_JNCMP_F64(lt) REGOP_JNCMP_F64(le) REGOP_JNCMP_F64(gt) REGOP_JNCMP_F64(ge)
 
 REGOP(retvoid, N, RF_TERM, none, RNO, RNO, RNO)
 REGOP_RET(any) REGOP_RET(i32) REGOP_RET(f64) REGOP_RET(boolean) REGOP_RET(ref)
@@ -64,6 +67,12 @@ REGOP(ldk_f64, RK, 0, f64, RD(f64), RNO, RNO)
 REGOP(ldk_i64, RK, 0, i64, RD(i64), RNO, RNO)
 REGOP(ldk_any, RK, 0, value, RD(any), RNO, RNO)
 REGOP(ld_undef,    R1, 0, none, RD(any), RNO, RNO)
+REGOP(ld_uninit, R1, 0, none, RD(any), RNO, RNO) /* start of a let or const: reads throw until initialised */
+REGOP(chkinit_any, RI, RF_THROWS, none, RU(any), RNO, RNO) /* ReferenceError if uninitialised, imm = local index */
+REGOP(ld_uninit_i32, R1, 0, none, RD(i32), RNO, RNO)
+REGOP(ld_uninit_f64, R1, 0, none, RD(f64), RNO, RNO)
+REGOP(chkinit_i32, RI, RF_THROWS, none, RU(i32), RNO, RNO)
+REGOP(chkinit_f64, RI, RF_THROWS, none, RU(f64), RNO, RNO)
 REGOP(ld_null_any, R1, 0, none, RD(any), RNO, RNO)
 REGOP(ld_null_ref, R1, 0, none, RD(ref), RNO, RNO)
 
@@ -75,6 +84,8 @@ REGOP_INT_BIN(shl) REGOP_INT_BIN(shr) REGOP_INT_BIN(ushr)
 REGOP(neg_i32,  R2, 0, none, RD(i32), RU(i32), RNO)
 REGOP(not_i32,  R2, 0, none, RD(i32), RU(i32), RNO)
 REGOP(addi_i32, RRI, 0, none, RD(i32), RU(i32), RNO)
+REGOP(inc_i32, R2, RF_THROWS, none, RD(i32), RU(i32), RNO) /* TypeError on overflow */
+REGOP(dec_i32, R2, RF_THROWS, none, RD(i32), RU(i32), RNO)
 REGOP_F64_BIN(add) REGOP_F64_BIN(sub) REGOP_F64_BIN(mul)
 REGOP_F64_BIN(div) REGOP_F64_BIN(mod)
 REGOP(neg_f64, R2, 0, none, RD(f64), RU(f64), RNO)
@@ -159,6 +170,7 @@ REGOP(calld,    CALL, RF_THROWS | RF_CALL | RF_SIDE, func, RD(any), RNO, RNO) /*
 #undef REGOP_CMP_ANYN
 #undef REGOP_JCMP_I32
 #undef REGOP_JCMP_F64
+#undef REGOP_JNCMP_F64
 #undef REGOP_MOV
 #undef REGOP_GETF
 #undef REGOP_SETF

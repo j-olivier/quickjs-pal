@@ -26,6 +26,7 @@
 #include "compiler/ir.h"
 #include "compiler/stack2reg.h"
 #include "compiler/regopt.h"
+#include "compiler/regtype.h"
 
 enum JSRegState {
     JS_REG_UNTRIED = 0,
@@ -240,6 +241,12 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
             case RegOp::mov_any:
             case RegOp::take_any:
             case RegOp::ld_undef:
+            case RegOp::ld_uninit:
+            case RegOp::ld_uninit_i32:
+            case RegOp::ld_uninit_f64:
+            case RegOp::mov_i32:
+            case RegOp::mov_f64:
+            case RegOp::i32_to_f64:
             case RegOp::ld_null_any:
             case RegOp::box_boolean:
             case RegOp::box_i32:
@@ -249,6 +256,12 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
             case RegOp::add_i32:
             case RegOp::sub_i32:
             case RegOp::mul_i32:
+            case RegOp::inc_i32: case RegOp::dec_i32:
+            case RegOp::add_f64: case RegOp::sub_f64: case RegOp::mul_f64: case RegOp::div_f64:
+            case RegOp::lt_i32: case RegOp::le_i32: case RegOp::gt_i32: case RegOp::ge_i32:
+            case RegOp::eq_i32: case RegOp::ne_i32:
+            case RegOp::lt_f64: case RegOp::le_f64: case RegOp::gt_f64: case RegOp::ge_f64:
+            case RegOp::eq_f64: case RegOp::ne_f64:
             case RegOp::new_object:
             case RegOp::getidx_any:
             case RegOp::tokey_any:
@@ -311,6 +324,10 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
                 x->x = (int32_t)(uint32_t)payload;
                 x->y = (int32_t)(uint32_t)(payload >> 32);
                 break;
+            case RegOp::chkinit_any:
+            case RegOp::chkinit_i32:
+            case RegOp::chkinit_f64:
+            case RegOp::ldi_i32:
             case RegOp::getcv_any:
             case RegOp::setcv_any:
                 x->x = in.imm;
@@ -323,6 +340,11 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
             case RegOp::jmp:
             case RegOp::jtrue_boolean:
             case RegOp::jfalse_boolean:
+            case RegOp::jlt_i32: case RegOp::jle_i32: case RegOp::jgt_i32: case RegOp::jge_i32:
+            case RegOp::jeq_i32: case RegOp::jne_i32:
+            case RegOp::jlt_f64: case RegOp::jle_f64: case RegOp::jgt_f64: case RegOp::jge_f64:
+            case RegOp::jeq_f64: case RegOp::jne_f64:
+            case RegOp::jnlt_f64: case RegOp::jnle_f64: case RegOp::jngt_f64: case RegOp::jnge_f64:
             case RegOp::jtrue_any:
             case RegOp::jfalse_any: {
                 int64_t tw = (int64_t)pos + n + in.imm;
@@ -363,6 +385,17 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
         return NULL;
     }
     return rc;
+}
+
+/* debug: print the register IR of each converted function (QJS_IRDUMP) */
+static no_inline void js_reg_dump_ir(JSRuntime *rt, const IRFunc &f, uint32_t nargs)
+{
+    char line[200];
+    jspal_printf(rt->pal, "--- func nregs=%u nargs=%u\n", f.nregs, nargs);
+    for (uint32_t q = 0; q < f.ninsts; q++) {
+        ir_dump_inst(f, q, line, sizeof line);
+        jspal_printf(rt->pal, "%3u %s\n", q, line);
+    }
 }
 
 /* Convert, verify and predecode the function. Sets b->reg_state. */
@@ -433,6 +466,45 @@ static void js_reg_prepare(JSContext *ctx, JSFunctionBytecode *b)
         js_reg_stats.opt_removed += os.removed;
         js_reg_stats.opt_skipped += os.skipped_liveness;
     }
+    if (rt->reg_vm != 2) {
+        TypeInput ti = {};
+        TypeStats ts;
+        uint32_t nfixed2 = (uint32_t)b->arg_count + (uint32_t)b->var_count;
+        uint8_t *cap2 = NULL;
+        if (b->vardefs && nfixed2) {
+            cap2 = (uint8_t *)rt->Mallocz(nfixed2);
+            if (!cap2)
+                goto done;
+            for (uint32_t v = 0; v < nfixed2; v++)
+                cap2[v] = b->vardefs[v].is_captured;
+            if (res.uses_mapped_args)
+                for (uint32_t v = 0; v < (uint32_t)b->arg_count; v++)
+                    cap2[v] = 1;
+        }
+        ti.nargs = (uint32_t)b->arg_count;
+        ti.nfixed = nfixed2;
+        ti.captured = cap2;
+        bool ok_ty = ir_forward_types(&f, ti, &ts);
+        if (ok_ty)
+            ok_ty = ir_type_locals(&f, ti, &ts);
+        if (ok_ty) {
+            ti.typed_locals = true;
+            ok_ty = ir_forward_types(&f, ti, &ts);
+        }
+        if (ok_ty) {
+            OptInput oi2;
+            OptStats os2;
+            oi2.nfixed = nfixed2;
+            oi2.captured = cap2;
+            ok_ty = ir_copy_propagate(&f, oi2, &os2);
+        }
+        if (cap2)
+            rt->Free(cap2);
+        if (!ok_ty)
+            goto done;
+    }
+    if (getenv("QJS_IRDUMP"))
+        js_reg_dump_ir(rt, f, (uint32_t)b->arg_count);
     if (!f.encode(&words, &nwords))
         goto done;
 
@@ -833,6 +905,32 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
         case RX_LDK_EMPTY:
             set_value(ctx, &RA, ctx->AtomToString(JS_ATOM_empty_string));
             break;
+        case RO(ld_uninit_i32):
+        case RO(ld_uninit_f64):
+            RA = JS_UNINITIALIZED;
+            break;
+        case RO(mov_i32):
+        case RO(mov_f64):
+            RA = RB;
+            break;
+        case RO(chkinit_i32):
+        case RO(chkinit_f64):
+            if (unlikely(JS_IsUninitialized(RA))) {
+                SETPC();
+                ctx->ThrowReferenceErrorUninitialized2(b, in->x, FALSE);
+                goto exception;
+            }
+            break;
+        case RO(ld_uninit):
+            set_value(ctx, &RA, JS_UNINITIALIZED);
+            break;
+        case RO(chkinit_any):
+            if (unlikely(JS_IsUninitialized(RA))) {
+                SETPC();
+                ctx->ThrowReferenceErrorUninitialized2(b, in->x, FALSE);
+                goto exception;
+            }
+            break;
         case RO(ld_undef):
             set_value(ctx, &RA, JS_UNDEFINED);
             break;
@@ -870,6 +968,12 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
             RA = v;
             break;
         }
+        case RO(i32_to_f64):
+            RA = __JS_NewFloat64(ctx, (double)RB.as_int());
+            break;
+        case RO(ldi_i32):
+            RA = ctx->NewInt32(in->x);
+            break;
         case RO(add_i32):
             RA = ctx->NewInt32((int32_t)((uint32_t)RB.as_int() + (uint32_t)RC.as_int()));
             break;
@@ -879,6 +983,63 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
         case RO(mul_i32):
             RA = ctx->NewInt32((int32_t)((uint32_t)RB.as_int() * (uint32_t)RC.as_int()));
             break;
+        case RO(inc_i32): {
+            int32_t v = RB.as_int();
+            if (unlikely(v == INT32_MAX)) {
+                SETPC();
+                js_reg_unbox_i32_slow(ctx, __JS_NewFloat64(ctx, 2147483648.0), &RA);
+                goto exception;
+            }
+            RA = ctx->NewInt32(v + 1);
+            break;
+        }
+        case RO(dec_i32): {
+            int32_t v = RB.as_int();
+            if (unlikely(v == INT32_MIN)) {
+                SETPC();
+                js_reg_unbox_i32_slow(ctx, __JS_NewFloat64(ctx, -2147483649.0), &RA);
+                goto exception;
+            }
+            RA = ctx->NewInt32(v - 1);
+            break;
+        }
+#define REG_F64_BIN(name, expr) \
+        case RO(name): { double fb = RB.as_float64(), fc = RC.as_float64(); \
+            RA = __JS_NewFloat64(ctx, expr); break; }
+        REG_F64_BIN(add_f64, fb + fc)
+        REG_F64_BIN(sub_f64, fb - fc)
+        REG_F64_BIN(mul_f64, fb * fc)
+        REG_F64_BIN(div_f64, fb / fc)
+#undef REG_F64_BIN
+#define REG_CMP(name, ty, op) \
+        case RO(name): RA = ctx->NewBool(RB.ty() op RC.ty()); break;
+        REG_CMP(lt_i32, as_int, <) REG_CMP(le_i32, as_int, <=) REG_CMP(gt_i32, as_int, >)
+        REG_CMP(ge_i32, as_int, >=) REG_CMP(eq_i32, as_int, ==) REG_CMP(ne_i32, as_int, !=)
+        REG_CMP(lt_f64, as_float64, <) REG_CMP(le_f64, as_float64, <=)
+        REG_CMP(gt_f64, as_float64, >) REG_CMP(ge_f64, as_float64, >=)
+        REG_CMP(eq_f64, as_float64, ==) REG_CMP(ne_f64, as_float64, !=)
+#undef REG_CMP
+#define REG_JCMP(name, cond) \
+        case RO(name): \
+            if (cond) { \
+                ip = insts + in->x; \
+                if (unlikely(js_poll_interrupts(ctx))) { SETPC(); goto exception; } \
+            } \
+            break;
+        REG_JCMP(jlt_i32, RA.as_int() < RB.as_int()) REG_JCMP(jle_i32, RA.as_int() <= RB.as_int())
+        REG_JCMP(jgt_i32, RA.as_int() > RB.as_int()) REG_JCMP(jge_i32, RA.as_int() >= RB.as_int())
+        REG_JCMP(jeq_i32, RA.as_int() == RB.as_int()) REG_JCMP(jne_i32, RA.as_int() != RB.as_int())
+        REG_JCMP(jlt_f64, RA.as_float64() < RB.as_float64())
+        REG_JCMP(jle_f64, RA.as_float64() <= RB.as_float64())
+        REG_JCMP(jgt_f64, RA.as_float64() > RB.as_float64())
+        REG_JCMP(jge_f64, RA.as_float64() >= RB.as_float64())
+        REG_JCMP(jeq_f64, RA.as_float64() == RB.as_float64())
+        REG_JCMP(jne_f64, RA.as_float64() != RB.as_float64())
+        REG_JCMP(jnlt_f64, !(RA.as_float64() < RB.as_float64()))
+        REG_JCMP(jnle_f64, !(RA.as_float64() <= RB.as_float64()))
+        REG_JCMP(jngt_f64, !(RA.as_float64() > RB.as_float64()))
+        REG_JCMP(jnge_f64, !(RA.as_float64() >= RB.as_float64()))
+#undef REG_JCMP
         case RO(new_object): {
             JSValue v = ctx->NewObject();
             if (unlikely(JS_IsException(v)))

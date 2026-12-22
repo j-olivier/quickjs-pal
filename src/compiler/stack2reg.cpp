@@ -82,6 +82,7 @@ enum Kind : uint8_t {
     K_DEFINE_FIELD, K_SET_NAME, K_REGEXP, K_DELETE, K_TEST1,
     K_POST_INC, K_POST_DEC, K_CALL_CONSTRUCTOR,
     K_CHECK_I32, K_CHECK_F64, K_BIN_I32,
+    K_SET_LOC_UNINIT, K_GET_LOC_CHECK, K_PUT_LOC_CHECK,
 };
 
 static Kind kind_of(unsigned op)
@@ -184,6 +185,9 @@ static Kind kind_of(unsigned op)
     case OPS_post_inc: return K_POST_INC;
     case OPS_post_dec: return K_POST_DEC;
     case OPS_call_constructor: return K_CALL_CONSTRUCTOR;
+    case OPS_set_loc_uninitialized: return K_SET_LOC_UNINIT;
+    case OPS_get_loc_check: return K_GET_LOC_CHECK;
+    case OPS_put_loc_check: return K_PUT_LOC_CHECK;
     case OPS_check_i32: return K_CHECK_I32;
     case OPS_check_f64: return K_CHECK_F64;
     case OPS_add_i32: case OPS_sub_i32: case OPS_mul_i32: return K_BIN_I32;
@@ -497,6 +501,7 @@ bool Conv::local_index(unsigned op, uint32_t pc, uint32_t *idx)
     const uint8_t *p = in->code + pc;
     uint32_t i;
     switch (op) {
+    case OPS_set_loc_uninitialized: case OPS_get_loc_check: case OPS_put_loc_check:
     case OPS_get_loc: case OPS_put_loc: case OPS_set_loc:
     case OPS_get_arg: case OPS_put_arg: case OPS_set_arg:
         i = rd_u16(p + 1); break;
@@ -657,6 +662,23 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
     case K_SHUFFLE:
         return emit_shuffle(shuffle_of(op), d) && ir_ok(pc, (int)op);
 
+    case K_SET_LOC_UNINIT: case K_GET_LOC_CHECK: case K_PUT_LOC_CHECK: {
+        if (!local_index(op, pc, &idx))
+            return false;
+        if (idx >= in->nlocals)
+            return fail("variable index out of range", pc, (int)op);
+        uint32_t var = in->nargs + idx;
+        if (k == K_SET_LOC_UNINIT) {
+            f->emit(RegOp::ld_uninit, var);
+        } else {
+            f->emit_imm(RegOp::chkinit_any, var, IR_NO_REG, (int32_t)idx);
+            if (k == K_GET_LOC_CHECK)
+                f->emit(RegOp::mov_any, S(d), var);
+            else
+                f->emit(RegOp::take_any, var, S(d - 1));
+        }
+        break;
+    }
     case K_GET_LOC: case K_PUT_LOC: case K_SET_LOC:
     case K_GET_ARG: case K_PUT_ARG: case K_SET_ARG: {
         if (!local_index(op, pc, &idx))

@@ -266,7 +266,7 @@ all: $(OBJDIR) $(PROGS)
 # files of src/ compiled as separate translation units; the other fragments are
 # still included by quickjs.c
 GENDIR=$(OBJDIR)/gen
-QJS_SPLIT_SRCS=$(filter-out src/builtins/json.cpp,$(wildcard src/builtins/*.cpp)) src/debug/dump.cpp src/debug/memusage.cpp src/vm/regcode.cpp src/vm/reginst.cpp src/vm/regverify.cpp src/compiler/ir.cpp src/compiler/stack2reg.cpp src/compiler/regopt.cpp
+QJS_SPLIT_SRCS=$(filter-out src/builtins/json.cpp,$(wildcard src/builtins/*.cpp)) src/debug/dump.cpp src/debug/memusage.cpp src/vm/regcode.cpp src/vm/reginst.cpp src/vm/regverify.cpp src/compiler/ir.cpp src/compiler/stack2reg.cpp src/compiler/regopt.cpp src/compiler/regtype.cpp
 QJS_SPLIT_OBJS=$(patsubst %.cpp,$(OBJDIR)/%.o,$(QJS_SPLIT_SRCS))
 
 QJS_LIB_OBJS=$(OBJDIR)/src/quickjs.o $(OBJDIR)/src/pal/pal.o $(OBJDIR)/src/util/dtoa.o $(OBJDIR)/src/regexp/libregexp.o $(OBJDIR)/src/unicode/libunicode.o $(OBJDIR)/src/util/cutils.o $(OBJDIR)/src/libc/libc.o $(OBJDIR)/src/libc/libc-pal.o

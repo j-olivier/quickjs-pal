@@ -154,6 +154,19 @@ struct Blocks {
     uint32_t *succ0, *succ1; /* successor blocks or ~0 */
 };
 
+/* an instruction that only writes an any register with a plain value */
+static bool is_pure_any_def(uint16_t op)
+{
+    switch ((RegOp)op) {
+    case RegOp::mov_any: case RegOp::box_i32: case RegOp::box_f64:
+    case RegOp::box_boolean: case RegOp::ld_undef: case RegOp::ld_null_any:
+    case RegOp::ldk_any:
+        return true;
+    default:
+        return false;
+    }
+}
+
 bool Opt::remove_dead()
 {
     IRFunc *fn = f;
@@ -252,7 +265,7 @@ bool Opt::remove_dead()
                 if (removed[i])
                     continue;
                 IRInst *x = &fn->insts[i];
-                if (x->op == (uint16_t)RegOp::mov_any && stable(x->a) &&
+                if (is_pure_any_def(x->op) && stable(x->a) &&
                     !(cur[x->a >> 6] & ((uint64_t)1 << (x->a & 63)))) {
                     removed[i] = 1;
                     stats->removed++;

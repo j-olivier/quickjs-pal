@@ -26,7 +26,7 @@ CFLAGS="$COV -g -O1 -fno-omit-frame-pointer -fwrapv -w -Isrc $SAN \
 
 LIB_SRCS="src/quickjs.cpp src/pal/pal.cpp src/util/dtoa.cpp src/regexp/libregexp.cpp src/unicode/libunicode.cpp src/util/cutils.cpp
   $(ls src/builtins/*.cpp | grep -v json.cpp) src/debug/dump.cpp src/debug/memusage.cpp
-  src/vm/regcode.cpp src/vm/reginst.cpp src/vm/regverify.cpp src/compiler/ir.cpp src/compiler/stack2reg.cpp src/compiler/regopt.cpp
+  src/vm/regcode.cpp src/vm/reginst.cpp src/vm/regverify.cpp src/compiler/ir.cpp src/compiler/stack2reg.cpp src/compiler/regopt.cpp src/compiler/regtype.cpp
   $(ls src/builtins/intl/*.cpp src/builtins/temporal/*.cpp)"
 QJS_SRCS="src/tools/qjs.cpp $OUT/gen/repl.c src/libc/libc.cpp src/libc/libc-pal.cpp src/tools/run-test262.cpp src/tools/zip.cpp"
 
