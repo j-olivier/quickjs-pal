@@ -316,7 +316,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
     if (unlikely(rt->reg_vm) && b->func_kind == JS_FUNC_NORMAL &&
         js_reg_ready(caller_ctx, b))
         return js_reg_call(caller_ctx, func_obj, p, b, this_obj, new_target,
-                           argc, argv);
+                           argc, argv, 0);
 
     if (unlikely(argc < b->arg_count || (flags & JS_CALL_FLAG_COPY_ARGV))) {
         arg_allocated_size = b->arg_count;

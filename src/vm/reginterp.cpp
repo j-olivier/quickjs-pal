@@ -413,7 +413,6 @@ static force_inline BOOL js_reg_ready(JSContext *ctx, JSFunctionBytecode *b)
     if (unlikely(b->reg_state == JS_REG_UNTRIED))
         js_reg_prepare(ctx, b);
     if (likely(b->reg_state == JS_REG_READY)) {
-        js_reg_stats.calls_reg++;
         return TRUE;
     }
     js_reg_stats.calls_stack++;
@@ -429,8 +428,8 @@ void JS_RegDumpStats(JSRuntime *rt)
                  s.ready, s.s2r_fail, s.verify_fail, s.predecode_fail);
     jspal_printf(pal, "regvm: copy propagation replaced=%u removed=%u skipped=%u\n",
                  s.opt_replaced, s.opt_removed, s.opt_skipped);
-    jspal_printf(pal, "regvm: calls on register VM=%llu on stack VM=%llu\n",
-                 (unsigned long long)s.calls_reg, (unsigned long long)s.calls_stack);
+    jspal_printf(pal, "regvm: calls that fell back to the stack VM=%llu\n",
+                 (unsigned long long)s.calls_stack);
     for (unsigned i = 0; i < 512; i++) {
         const char *name = "?";
         unsigned size;
@@ -472,7 +471,7 @@ static force_inline JSValue js_reg_get_field(JSContext *ctx, JSValueConst obj,
 static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
                            JSObject *p, JSFunctionBytecode *b,
                            JSValueConst this_obj, JSValueConst new_target,
-                           int argc, JSValue *argv)
+                           int argc, JSValue *argv, int steal)
 {
     JSRuntime *rt = caller_ctx->rt;
     JSContext *ctx = b->realm;
@@ -498,8 +497,20 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
         return caller_ctx->ThrowStackOverflow();
     argbuf = regs + nregs;
 
-    for (i = 0; i < nargs; i++)
-        regs[i] = (int)i < argc ? caller_ctx->DupValue(argv[i]) : JS_UNDEFINED;
+    if (steal) {
+        /* the caller passed owned values and frees what is left in argv */
+        for (i = 0; i < nargs; i++) {
+            if ((int)i < argc) {
+                regs[i] = argv[i];
+                argv[i] = JS_UNDEFINED;
+            } else {
+                regs[i] = JS_UNDEFINED;
+            }
+        }
+    } else {
+        for (i = 0; i < nargs; i++)
+            regs[i] = (int)i < argc ? caller_ctx->DupValue(argv[i]) : JS_UNDEFINED;
+    }
     for (; i < nregs; i++)
         regs[i] = JS_UNDEFINED;
 
@@ -646,7 +657,8 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
             ret_val = JS_UNDEFINED;
             goto done;
         case RO(ret_any):
-            ret_val = ctx->DupValue(RA);
+            ret_val = RA; /* the frame is torn down next */
+            RA = JS_UNDEFINED;
             goto done;
         case RO(throw_any):
             SETPC();
@@ -807,6 +819,25 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
             for (int j = 0; j < call_argc; j++)
                 argbuf[j] = ctx->DupValue(regs[ap[j]]);
             SETPC();
+            if (in->op == RO(call) || in->op == RO(callm) || in->op == RO(tailcall)) {
+                JSValue fv = RB;
+                if (likely(fv.tag() == JS_TAG_OBJECT)) {
+                    JSObject *fp = JS_VALUE_GET_OBJ(fv);
+                    if (likely(fp->class_id == JS_CLASS_BYTECODE_FUNCTION)) {
+                        JSFunctionBytecode *fb = fp->u.func.function_bytecode;
+                        if (likely(fb->reg_state == JS_REG_READY && fb->func_kind == JS_FUNC_NORMAL)) {
+                            if (js_poll_interrupts(ctx)) {
+                                r = JS_EXCEPTION;
+                            } else {
+                                r = js_reg_call(ctx, fv, fp, fb,
+                                                in->op == RO(callm) ? RC : JS_UNDEFINED,
+                                                JS_UNDEFINED, call_argc, argbuf, 1);
+                            }
+                            goto call_done;
+                        }
+                    }
+                }
+            }
             switch ((RegOp)in->op) {
             case RegOp::callm:
                 r = JS_CallInternal(ctx, RB, RC, JS_UNDEFINED, call_argc, argbuf, 0);
@@ -822,6 +853,7 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
                                     call_argc, argbuf, 0);
                 break;
             }
+            call_done:
             for (int j = 0; j < call_argc; j++)
                 ctx->FreeValue(argbuf[j]);
             if (unlikely(JS_IsException(r)))
