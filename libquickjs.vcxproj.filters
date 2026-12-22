@@ -276,6 +276,9 @@
     <ClCompile Include="src\vm\interpreter.cpp">
       <Filter>src\vm</Filter>
     </ClCompile>
+    <ClCompile Include="src\vm\reginterp.cpp">
+      <Filter>src\vm</Filter>
+    </ClCompile>
     <ClCompile Include="src\vm\module.cpp">
       <Filter>src\vm</Filter>
     </ClCompile>
@@ -283,6 +286,12 @@
       <Filter>src\compiler</Filter>
     </ClCompile>
     <ClCompile Include="src\compiler\stack2reg.cpp">
+      <Filter>src\compiler</Filter>
+    </ClCompile>
+    <ClCompile Include="src\compiler\regopt.cpp">
+      <Filter>src\compiler</Filter>
+    </ClCompile>
+    <ClCompile Include="src\compiler\regtype.cpp">
       <Filter>src\compiler</Filter>
     </ClCompile>
     <ClCompile Include="src\vm\regcode.cpp">
@@ -375,6 +384,12 @@
       <Filter>src\compiler</Filter>
     </ClInclude>
     <ClInclude Include="src\compiler\stack2reg.h">
+      <Filter>src\compiler</Filter>
+    </ClInclude>
+    <ClInclude Include="src\compiler\regopt.h">
+      <Filter>src\compiler</Filter>
+    </ClInclude>
+    <ClInclude Include="src\compiler\regtype.h">
       <Filter>src\compiler</Filter>
     </ClInclude>
     <ClInclude Include="src\vm\regcode.h">
