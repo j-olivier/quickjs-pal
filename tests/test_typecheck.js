@@ -96,6 +96,10 @@ rejects("(function(){ let a = 1; return a!; })()", /expecting/);
 accepts(W("enum Dir { Up = 10, Down, Left, S = 'x' }\nconst enum K { A = 1, B }\nlet d: i32 = Dir.Down;\nreturn d + Dir.Left + K.B + Dir.S.length;"), 11 + 12 + 2 + 1);
 accepts(W("enum E { A = -1 + 3, B = 7 }\nreturn E.A * 100 + E.B;"), 207);
 rejects(W("function g() { return 1; }\nenum E { A = g(), B }"), /needs an initializer/);
+/* numeric members have the TypeScript reverse mapping, string members do not */
+accepts(W("enum D { Up = 10, Down, S = 'x' }\nreturn D[10] + D[11] + (D['x'] === undefined ? 'n' : 'y') + D[D.Up];"), "UpDownnUp");
+accepts(W("enum E { A = -1 + 3, B = 7 }\nreturn E[2] + E[7] + Object.keys(E).length;"), "AB4");
+accepts(W("enum F { A = 'a', B = 1 + 1 }\nreturn (F['a'] === undefined ? 'n' : 'y') + F[2];"), "nB");
 rejects("enum E { A }", /unsupported keyword: enum/);
 accepts(W("function id<T>(x: T): T { return x; }\nfunction p<A, B extends Array<A> = A[]>(a: A, b: B): A { return a; }\nlet x = 1, y = 2, z = 3;\nreturn id<i32>(4) + id<Array<Array<i32>>>([[1]])[0][0] + p<i32, i32[]>(7, [1]) + ((x < y) > (z) ? 100 : 0) + (x < y ? 10 : 0);"), 22);
 accepts(W("declare const V: string;\ndeclare function ext(a: i32): i32;\ndeclare class Foo { x: i32; m(): void }\ndeclare type Q = i32\nreturn typeof ext;"), "undefined");

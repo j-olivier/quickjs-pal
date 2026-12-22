@@ -872,14 +872,17 @@ static void set_eval_ret_undefined(JSParseState *s)
 
 /* 'enum Name { A, B = 5, C }' ("use types" mode): lowered to a const holding
    an object with one property per member. Members without initializer count
-   up from the previous integer literal. There is no reverse mapping. The
-   current token is 'enum'. */
+   up from the previous integer literal. Numeric members also get the TypeScript
+   reverse mapping (E[E["A"] = 0] = "A"): always for a literal or implicit
+   value, decided at run time with typeof for a computed value, never for a
+   string literal. The current token is 'enum'. */
 static __exception int js_parse_enum_decl(JSParseState *s, BOOL export_flag)
 {
     JSContext *ctx = s->ctx;
     JSFunctionDef *fd = s->cur_func;
     JSAtom name = JS_ATOM_NULL, member;
     BOOL known = TRUE;
+    int rev;
     int32_t next_val = 0;
 
     if (next_token(s))
@@ -910,16 +913,24 @@ static __exception int js_parse_enum_decl(JSParseState *s, BOOL export_flag)
             ctx->FreeAtom(member);
             goto fail;
         }
+        rev = 1;
         if (s->token.val == '=') {
             if (next_token(s)) {
                 ctx->FreeAtom(member);
                 goto fail;
             }
             known = FALSE;
+            rev = 2;
+            if (s->token.val == TOK_STRING) {
+                int t2 = peek_token(s, FALSE);
+                if (t2 == ',' || t2 == '}')
+                    rev = 0;
+            }
             if (s->token.val == TOK_NUMBER && s->token.u.num.val.tag() == JS_TAG_INT) {
                 int t = peek_token(s, FALSE);
                 if (t == ',' || t == '}') {
                     known = TRUE;
+                    rev = 1;
                     next_val = s->token.u.num.val.as_int();
                 }
             }
@@ -941,6 +952,24 @@ static __exception int js_parse_enum_decl(JSParseState *s, BOOL export_flag)
                 known = FALSE;
             else
                 next_val++;
+        }
+        if (rev == 1) {
+            /* obj val -> obj val ; obj[val] = "member" */
+            emit_op(s, OP_push_atom_value);
+            emit_atom(s, member);
+            emit_op(s, OP_define_array_el);
+        } else if (rev == 2) {
+            int label_skip = new_label(s);
+            emit_op(s, OP_dup);
+            emit_op(s, OP_typeof);
+            emit_op(s, OP_push_atom_value);
+            emit_atom(s, JS_ATOM_number);
+            emit_op(s, OP_strict_eq);
+            emit_goto(s, OP_if_false, label_skip);
+            emit_op(s, OP_push_atom_value);
+            emit_atom(s, member);
+            emit_op(s, OP_define_array_el);
+            emit_label(s, label_skip);
         }
         emit_op(s, OP_define_field);
         emit_atom(s, member);
