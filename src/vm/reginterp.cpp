@@ -442,7 +442,7 @@ static void js_reg_prepare(JSContext *ctx, JSFunctionBytecode *b)
         goto done;
     if (rt->reg_vm != 2) {
         OptStats os;
-        OptInput oi;
+        OptInput oi = {};
         uint8_t *captured = NULL;
         uint32_t nfixed = (uint32_t)b->arg_count + (uint32_t)b->var_count;
         if (b->vardefs && nfixed) {
@@ -492,7 +492,8 @@ static void js_reg_prepare(JSContext *ctx, JSFunctionBytecode *b)
             ok_ty = ir_forward_types(&f, ti, &ts);
         }
         if (ok_ty) {
-            OptInput oi2;
+            OptInput oi2 = {};
+            oi2.typed_ok = true;
             OptStats os2;
             oi2.nfixed = nfixed2;
             oi2.captured = cap2;

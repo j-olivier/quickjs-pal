@@ -115,7 +115,7 @@ bool Verifier::check_inst(const RegInst &in, size_t pc)
                 continue;
             if (regs[i] >= d.nregs)
                 return err(RegVerifyError::operand_range, pc);
-            if (d.reg_types[regs[i]] != ops[i].type)
+            if (!reg_type_accepts(ops[i], d.reg_types[regs[i]]))
                 return err(RegVerifyError::operand_type, pc);
             if (regs[i] > maxreg)
                 maxreg = regs[i];

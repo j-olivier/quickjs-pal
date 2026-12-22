@@ -108,6 +108,8 @@ struct Fw {
     /* a typed register is about to be written: values remembered in it are stale */
     void invalidate_shadow(uint32_t r)
     {
+        if (r < n0 && known[r] != KN_NONE)
+            known[r] = KN_NONE;
         for (uint32_t i = 0; i < ndirty; i++) {
             uint32_t d = dirty[i];
             if (known[d] != KN_NONE && shadow[d] == r)

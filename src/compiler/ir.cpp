@@ -130,7 +130,7 @@ static bool check_operand(IRFunc *f, const Operand &want, uint32_t reg)
     }
     if (reg == IR_NO_REG || reg >= f->nregs)
         return f->fail("register operand out of range");
-    if (f->reg_types[reg] != want.type)
+    if (!reg_type_accepts(want, f->reg_types[reg]))
         return f->fail("register operand type mismatch");
     return true;
 }

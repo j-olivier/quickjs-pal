@@ -105,6 +105,8 @@ struct Opt {
 
     void propagate();
     bool remove_dead();
+    void fuse_defs();
+    bool elide_checks();
     void compact();
 };
 
@@ -117,9 +119,15 @@ void Opt::propagate()
             clear_map();
 
         /* reads */
+        bool is_call = reg_op_info(in_->op).cls == InstClass::CALL;
         for_each_operand(fn, in_, [&](OperandRef o) {
             if (o.role == OperandRole::use && copy_of[*o.reg] != IR_NO_REG) {
-                *o.reg = copy_of[*o.reg];
+                uint32_t src = copy_of[*o.reg];
+                /* an any register copied from a typed one may be read as the typed
+                   register, except by calls (their operands stay any) */
+                if (fn->reg_types[src] != fn->reg_types[*o.reg] && is_call)
+                    return;
+                *o.reg = src;
                 stats->replaced++;
             }
         });
@@ -136,8 +144,11 @@ void Opt::propagate()
                 kill(*o.reg);
         });
 
-        if (in_->op == (uint16_t)RegOp::mov_any && in_->a != in_->b &&
-            stable(in_->a) && stable(in_->b))
+        RegOp pop = (RegOp)in_->op;
+        if ((pop == RegOp::mov_any || pop == RegOp::mov_i32 || pop == RegOp::mov_f64 ||
+             pop == RegOp::box_i32 || pop == RegOp::box_f64 || pop == RegOp::box_boolean) &&
+            in_->a != in_->b && stable(in_->a) && stable(in_->b) &&
+            (in->typed_ok || (fn->reg_types[in_->a] == RegType::any && fn->reg_types[in_->b] == RegType::any)))
             record(in_->a, in_->b);
 
         if (reg_op_info(in_->op).flags & RF_TERM)
@@ -161,10 +172,172 @@ static bool is_pure_any_def(uint16_t op)
     case RegOp::mov_any: case RegOp::box_i32: case RegOp::box_f64:
     case RegOp::box_boolean: case RegOp::ld_undef: case RegOp::ld_null_any:
     case RegOp::ldk_any:
+    /* typed instructions that only compute a value and cannot throw */
+    case RegOp::mov_i32: case RegOp::mov_f64: case RegOp::ldi_i32:
+    case RegOp::ld_uninit: case RegOp::ld_uninit_i32: case RegOp::ld_uninit_f64:
+    case RegOp::i32_to_f64:
+    case RegOp::add_i32: case RegOp::sub_i32: case RegOp::mul_i32:
+    case RegOp::add_f64: case RegOp::sub_f64: case RegOp::mul_f64: case RegOp::div_f64:
+    case RegOp::lt_i32: case RegOp::le_i32: case RegOp::gt_i32: case RegOp::ge_i32:
+    case RegOp::eq_i32: case RegOp::ne_i32:
+    case RegOp::lt_f64: case RegOp::le_f64: case RegOp::gt_f64: case RegOp::ge_f64:
+    case RegOp::eq_f64: case RegOp::ne_f64:
         return true;
     default:
         return false;
     }
+}
+
+/* ---- def forwarding and initialisation checks ------------------------ */
+
+/* `p: t = op ...; m: d = t` where t has no other use: p writes d directly */
+void Opt::fuse_defs()
+{
+    IRFunc *fn = f;
+    uint32_t n = fn->ninsts, nr = fn->nregs;
+    uint16_t *uses = alloc_array<uint16_t>(fn, nr);
+    uint16_t *defs = alloc_array<uint16_t>(fn, nr);
+    if (!uses || !defs) {
+        free_array(fn, uses);
+        free_array(fn, defs);
+        return;
+    }
+    for (uint32_t i = 0; i < n; i++) {
+        if (removed[i])
+            continue;
+        for_each_operand(fn, &fn->insts[i], [&](OperandRef o) {
+            if ((o.role == OperandRole::use || o.role == OperandRole::take) && uses[*o.reg] < 65535)
+                uses[*o.reg]++;
+            if ((o.role == OperandRole::def || o.role == OperandRole::take) && defs[*o.reg] < 65535)
+                defs[*o.reg]++;
+        });
+    }
+    for (uint32_t i = 1; i < n; i++) {
+        IRInst *m = &fn->insts[i];
+        if ((m->op != (uint16_t)RegOp::mov_i32 && m->op != (uint16_t)RegOp::mov_f64) ||
+            is_target[i] || removed[i] || removed[i - 1])
+            continue;
+        IRInst *p = &fn->insts[i - 1];
+        const RegOpInfo &pi = reg_op_info(p->op);
+        uint32_t t = m->b;
+        if (pi.cls == InstClass::CALL || !pi.a.present() || pi.a.role != OperandRole::def ||
+            (pi.flags & (RF_TERM | RF_BRANCH)) || p->a != t || t < in->nfixed ||
+            uses[t] != 1 || defs[t] != 1 || !stable(m->a) || pi.a.type != fn->reg_types[m->a])
+            continue;
+        p->a = m->a;
+        removed[i] = 1;
+        stats->removed++;
+    }
+    free_array(fn, uses);
+    free_array(fn, defs);
+}
+
+/* A let or const is checked for its temporal dead zone on every read. Where
+   it is initialised on every path to the check, the check is removed. */
+bool Opt::elide_checks()
+{
+    IRFunc *fn = f;
+    uint32_t n = fn->ninsts, nf = in->nfixed;
+    if (nf == 0 || n == 0)
+        return true;
+    bool any_chk = false;
+    for (uint32_t i = 0; i < n && !any_chk; i++) {
+        RegOp op = (RegOp)fn->insts[i].op;
+        any_chk = op == RegOp::chkinit_any || op == RegOp::chkinit_i32 || op == RegOp::chkinit_f64;
+    }
+    if (!any_chk)
+        return true;
+    uint32_t nb = 0;
+    for (uint32_t i = 0; i < n; i++)
+        if (i == 0 || is_target[i] || (reg_op_info(fn->insts[i - 1].op).flags & (RF_TERM | RF_BRANCH)))
+            nb++;
+    uint32_t words = (nf + 63) / 64;
+    if ((uint64_t)nb * words > (1u << 20))
+        return true;
+    uint32_t *start = alloc_array<uint32_t>(fn, (size_t)nb + 1);
+    uint32_t *of_inst = alloc_array<uint32_t>(fn, n);
+    uint64_t *bin = alloc_array<uint64_t>(fn, (size_t)nb * words);
+    uint64_t *cur = alloc_array<uint64_t>(fn, words);
+    bool ok = start && of_inst && bin && cur;
+    if (ok) {
+        uint32_t b = 0;
+        for (uint32_t i = 0; i < n; i++) {
+            if (i == 0 || is_target[i] || (reg_op_info(fn->insts[i - 1].op).flags & (RF_TERM | RF_BRANCH)))
+                start[b++] = i;
+            of_inst[i] = b - 1;
+        }
+        start[nb] = n;
+        for (uint32_t b2 = 1; b2 < nb; b2++)
+            for (uint32_t w = 0; w < words; w++)
+                bin[(size_t)b2 * words + w] = ~(uint64_t)0;
+        auto step = [&](const IRInst *x, uint64_t *st, bool final_pass, uint32_t idx) {
+            RegOp op = (RegOp)x->op;
+            bool is_chk = op == RegOp::chkinit_any || op == RegOp::chkinit_i32 || op == RegOp::chkinit_f64;
+            bool is_uninit = op == RegOp::ld_uninit || op == RegOp::ld_uninit_i32 ||
+                             op == RegOp::ld_uninit_f64;
+            if (is_chk) {
+                uint32_t r = x->a;
+                if (r < nf && stable(r)) {
+                    if (final_pass && (st[r >> 6] >> (r & 63) & 1)) {
+                        removed[idx] = 1;
+                        stats->removed++;
+                    }
+                    st[r >> 6] |= (uint64_t)1 << (r & 63);
+                }
+                return;
+            }
+            for_each_operand(fn, const_cast<IRInst *>(x), [&](OperandRef o) {
+                if ((o.role == OperandRole::def || o.role == OperandRole::take) && *o.reg < nf) {
+                    uint32_t r = *o.reg;
+                    if (is_uninit)
+                        st[r >> 6] &= ~((uint64_t)1 << (r & 63));
+                    else
+                        st[r >> 6] |= (uint64_t)1 << (r & 63);
+                }
+            });
+        };
+        bool changed = true;
+        while (changed) {
+            changed = false;
+            for (uint32_t b2 = 0; b2 < nb; b2++) {
+                memcpy(cur, &bin[(size_t)b2 * words], words * sizeof(uint64_t));
+                for (uint32_t i = start[b2]; i < start[b2 + 1]; i++)
+                    step(&fn->insts[i], cur, false, i);
+                IRInst *last = &fn->insts[start[b2 + 1] - 1];
+                uint16_t flags = reg_op_info(last->op).flags;
+                uint32_t succ[2] = { 0xffffffffu, 0xffffffffu };
+                if (flags & RF_BRANCH) {
+                    int64_t t = fn->label_pos[last->label];
+                    if (t >= 0 && (uint32_t)t < n)
+                        succ[0] = of_inst[t];
+                }
+                if (!(flags & RF_TERM) && b2 + 1 < nb)
+                    succ[1] = b2 + 1;
+                for (int s = 0; s < 2; s++) {
+                    if (succ[s] == 0xffffffffu || succ[s] == 0)
+                        continue;
+                    uint64_t *sb = &bin[(size_t)succ[s] * words];
+                    for (uint32_t w = 0; w < words; w++) {
+                        uint64_t nv = sb[w] & cur[w];
+                        if (nv != sb[w]) {
+                            sb[w] = nv;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+        }
+        for (uint32_t b2 = 0; b2 < nb; b2++) {
+            memcpy(cur, &bin[(size_t)b2 * words], words * sizeof(uint64_t));
+            for (uint32_t i = start[b2]; i < start[b2 + 1]; i++)
+                step(&fn->insts[i], cur, true, i);
+        }
+    }
+    free_array(fn, start);
+    free_array(fn, of_inst);
+    free_array(fn, bin);
+    free_array(fn, cur);
+    return ok;
 }
 
 bool Opt::remove_dead()
@@ -349,7 +522,8 @@ bool ir_copy_propagate(IRFunc *f, const OptInput &in, OptStats *stats)
             if (f->label_pos[l] >= 0 && (uint64_t)f->label_pos[l] <= f->ninsts)
                 o.is_target[f->label_pos[l]] = 1;
         o.propagate();
-        ok = o.remove_dead();
+        o.fuse_defs();
+        ok = o.elide_checks() && o.remove_dead();
         if (ok && stats->removed)
             o.compact();
     }

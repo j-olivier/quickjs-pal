@@ -20,6 +20,7 @@
 struct OptInput {
     uint32_t nfixed;          /* registers [0, nfixed) are arguments and locals */
     const uint8_t *captured;  /* nfixed flags, NULL when nothing is captured */
+    bool typed_ok;            /* typed registers are variables: copies of them may be propagated */
 };
 
 struct OptStats {

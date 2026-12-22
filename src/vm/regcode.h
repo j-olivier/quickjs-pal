@@ -44,6 +44,15 @@ struct Operand {
     constexpr bool present() const { return role != OperandRole::none; }
 };
 
+/* A read of an `any` operand accepts a register that holds a plain number: an
+   i32, f64 or boolean register holds a NaN-boxed value with no reference. */
+constexpr bool reg_type_accepts(const Operand &want, RegType have)
+{
+    return have == want.type ||
+           (want.type == RegType::any && want.role == OperandRole::use &&
+            (have == RegType::i32 || have == RegType::f64 || have == RegType::boolean));
+}
+
 template <RegType T> constexpr Operand reg_def() { return Operand(OperandRole::def, T); }
 template <RegType T> constexpr Operand reg_use() { return Operand(OperandRole::use, T); }
 template <RegType T> constexpr Operand reg_take() { return Operand(OperandRole::take, T); }
