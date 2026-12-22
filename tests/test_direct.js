@@ -473,4 +473,22 @@ assert(ds18(), 10);
 function ds19() { var [a = 1, b = a + 1] = [undefined, undefined]; return a + b; }
 assert(ds19(), 3);
 
+/* destructuring in for heads */
+function fh1(m) { var r = []; for (const [k, v] of m) r.push(k + v); return r.join(); }
+assert(fh1(new Map([[1, 2], [3, 4]])), "3,7");
+function fh2(a) { var r = 0; for (var { x, y = 1 } of a) r += x * y; return r; }
+assert(fh2([{ x: 2 }, { x: 3, y: 2 }]), 8);
+function fh3(a) { var p, q, r = []; for ([p, q] of a) r.push(p - q); return r.join(); }
+assert(fh3([[5, 1], [9, 4]]), "4,5");
+function fh4(o) { var r = []; for (let [c, d] in o) r.push(c + d); return r.join(); }
+assert(fh4({ ab: 1, cd: 2 }), "ab,cd");
+function fh5(a) { var fs = []; for (let [i, j] of a) fs.push(() => i + j); return fs.map(f => f()).join(); }
+assert(fh5([[1, 2], [3, 4]]), "3,7");
+function fh6(a) { for (const [x] of a) { if (x > 1) return x; } return 0; }
+assert(fh6([[1], [2], [3]]), 2);
+function fh7(a) { var n = 0; for (const { v = (() => 5)() } of a) n += v; return n; }
+assert(fh7([{}, { v: 1 }]), 6);
+function fh8() { try { for (const [a] of [null]) ; } catch (e) { return e instanceof TypeError; } }
+assert(fh8(), true);
+
 print("direct OK");

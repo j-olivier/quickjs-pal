@@ -1888,6 +1888,8 @@ static bool d_stmt(DCtx *c)
             JSAtom hname = JS_ATOM_NULL;
             int htok = 0;
             bool inof = false;
+            DInst *hblock = NULL;
+            int hn = 0;
             js_parse_get_pos(s, &hp);
             if (s->token.val == TOK_VAR || s->token.val == TOK_LET || s->token.val == TOK_CONST) {
                 htok = s->token.val;
@@ -1897,6 +1899,25 @@ static bool d_stmt(DCtx *c)
                 hname = s->token.u.ident.atom;
                 if (!d_next(c)) { ok = false; break; }
                 inof = token_is_pseudo_keyword(s, JS_ATOM_of) || s->token.val == TOK_IN;
+            } else if (s->token.val == '[' || s->token.val == '{') {
+                /* a destructuring head: the pattern is emitted now to keep the source order of
+                   the functions it contains, and pasted after the next value is read */
+                int after = js_parse_skip_parens_token(s, NULL, FALSE);
+                if (after == TOK_IN || after == TOK_OF) {
+                    bool of_ = after == TOK_OF;
+                    int b0 = c->base;
+                    int V0 = of_ ? b0 + 3 : b0 + 1;
+                    int i0h;
+                    if (b0 > 130 || c->tdepth > 12 || c->nits >= 15) { ok = d_bail(c, "for-of too deep"); break; }
+                    c->base = of_ ? b0 + 4 : b0 + 2;
+                    i0h = c->D->ninsts;
+                    if (!d_pat(c, V0, htok == TOK_LET || htok == TOK_CONST ? 1 : 0)) { ok = false; break; }
+                    hblock = d_cut(c, i0h, &hn);
+                    c->base = b0;
+                    if (c->hard || c->why) { c->ctx->Free(hblock); ok = false; break; }
+                    inof = token_is_pseudo_keyword(s, JS_ATOM_of) || s->token.val == TOK_IN;
+                    if (!inof) { c->ctx->Free(hblock); ok = d_bail(c, "for head pattern"); break; }
+                }
             }
             if (!inof) {
                 if (js_parse_seek_token(s, &hp)) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
@@ -1907,12 +1928,12 @@ static bool d_stmt(DCtx *c)
                 DLoop *l;
                 DInst *nx;
                 if (hname == JS_ATOM_arguments || hname == JS_ATOM_eval || hname == JS_ATOM_async || hname == JS_ATOM_using) {
-                    ok = d_bail(c, "for head name"); break;
+                    c->ctx->Free(hblock); ok = d_bail(c, "for head name"); break;
                 }
                 if (base0 > 130 || c->tdepth > 12 || c->nits >= 15) { ok = d_bail(c, "for-of too deep"); break; }
-                d_atom(c, hname);
-                if (!d_next(c)) { ok = false; break; }
-                if (is_of ? !d_assign(c, base0) : !d_expr(c, base0)) { ok = false; break; }
+                if (hname != JS_ATOM_NULL) d_atom(c, hname);
+                if (!d_next(c)) { c->ctx->Free(hblock); ok = false; break; }
+                if (is_of ? !d_assign(c, base0) : !d_expr(c, base0)) { c->ctx->Free(hblock); ok = false; break; }
                 d_leave(c, c->cur_scope);  /* close the scope after the expression: the closures see the TDZ values */
                 if (is_of) {
                     d_op(c, RegOp::forof_start, d_temp(c, I), d_temp(c, I));
@@ -1922,7 +1943,7 @@ static bool d_stmt(DCtx *c)
                     d_op(c, RegOp::forin_start, d_temp(c, I), d_temp(c, I));
                     V = I + 1; E = 0;
                 }
-                if (!d_expect(c, ')')) { ok = false; break; }
+                if (!d_expect(c, ')')) { c->ctx->Free(hblock); ok = false; break; }
                 d_push_loop(c, lbrk, lcont);
                 l = &c->loops[c->nloops - 1];
                 l->scope = prev;
@@ -1940,7 +1961,9 @@ static bool d_stmt(DCtx *c)
                 d_bind(c, lcont);
                 nx = d_new(c, (uint16_t)(is_of ? RegOp::forof_next : RegOp::forin_next), DK_PLAIN);
                 nx->a = d_temp(c, V); nx->b = d_temp(c, I); nx->label = ldone;
-                d_vput(c, d_temp(c, V), hname, htok == TOK_LET || htok == TOK_CONST ? 1 : 0);
+                if (hname != JS_ATOM_NULL)
+                    d_vput(c, d_temp(c, V), hname, htok == TOK_LET || htok == TOK_CONST ? 1 : 0);
+                else if (!d_paste(c, hblock, hn)) { hblock = NULL; ok = false; break; }
                 ok = d_stmt(c);
                 c->nloops--;
                 if (!ok) break;
