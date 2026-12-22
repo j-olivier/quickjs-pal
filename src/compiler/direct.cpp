@@ -382,6 +382,7 @@ static bool d_assign(DCtx *c, int d);
 static bool d_pat(DCtx *c, int d, int mode);
 static DInst *d_cut(DCtx *c, int i0, int *pn);
 static bool d_paste(DCtx *c, DInst *block, int n);
+static DInst *d_last_getidx(DCtx *c, int d);
 
 static void d_push_loop(DCtx *c, uint32_t brk, uint32_t cont)
 {
@@ -994,6 +995,12 @@ static bool d_postfix(DCtx *c, int d)
                 d_op(c, op, d_temp(c, d + 2), d_temp(c, d + 1));
                 d_k(c, RegOp::setf_any, t, d_temp(c, d + 2), k);
                 d_op(c, RegOp::mov_any, t, d_temp(c, d + 1));
+            } else if (c->lv.kind == 3 && d_last_getidx(c, d)) {
+                c->D->insts[c->D->ninsts - 1].a = d_temp(c, d + 2);
+                d_op(c, RegOp::tonum_any, d_temp(c, d + 2), d_temp(c, d + 2));
+                d_op(c, op, d_temp(c, d + 3), d_temp(c, d + 2));
+                d_op(c, RegOp::setidx_any, t, d_temp(c, d + 1), d_temp(c, d + 3));
+                d_op(c, RegOp::mov_any, t, d_temp(c, d + 2));
             } else {
                 return d_bail(c, "postfix on an index");
             }
@@ -1109,6 +1116,11 @@ static bool d_unary(DCtx *c, int d)
             d_op(c, op, d_temp(c, d + 1), d_temp(c, d + 1));
             d_k(c, RegOp::setf_any, t, d_temp(c, d + 1), k);
             d_op(c, RegOp::mov_any, t, d_temp(c, d + 1));
+        } else if (c->lv.kind == 3 && d_last_getidx(c, d)) {
+            c->D->insts[c->D->ninsts - 1].a = d_temp(c, d + 2);
+            d_op(c, op, d_temp(c, d + 2), d_temp(c, d + 2));
+            d_op(c, RegOp::setidx_any, t, d_temp(c, d + 1), d_temp(c, d + 2));
+            d_op(c, RegOp::mov_any, t, d_temp(c, d + 2));
         } else {
             ok = d_bail(c, "prefix on an index");
             break;
@@ -1258,6 +1270,30 @@ static RegOp d_compound_op(int tok)
     }
 }
 
+/* the last instruction reads an element with the generic path: the object and the index stay in place */
+static DInst *d_last_getidx(DCtx *c, int d)
+{
+    JSDirect *D = c->D;
+    DInst *g = D->ninsts > 0 ? &D->insts[D->ninsts - 1] : NULL;
+    if (g && g->kind == DK_PLAIN && g->op == (uint16_t)RegOp::getidx_any && g->a == d_temp(c, d) &&
+        g->b == g->a && g->c == d_temp(c, d + 1))
+        return g;
+    return NULL;
+}
+
+/* jump to label if the value in the register keeps a logical assignment from storing */
+static void d_logic_skip(DCtx *c, int tok, uint32_t reg, uint32_t label)
+{
+    if (tok == TOK_LAND_ASSIGN) {
+        d_jump(c, RegOp::jfalse_any, reg, label);
+    } else if (tok == TOK_LOR_ASSIGN) {
+        d_jump(c, RegOp::jtrue_any, reg, label);
+    } else {
+        d_op(c, RegOp::isundefnull_any, D_BT, reg);
+        d_jump(c, RegOp::jfalse_boolean, D_BT, label);
+    }
+}
+
 static bool d_assign(DCtx *c, int d)
 {
     JSParseState *s = c->s;
@@ -1301,7 +1337,47 @@ static bool d_assign(DCtx *c, int d)
         if (!d_lv_valid(c, d)) {
             ok = d_bail(c, "bad assignment target");
         } else if (tok != '=' && cop == RegOp::nop) {
-            ok = d_bail(c, "logical assignment");
+            /* a &&= b, a ||= b and a ??= b store only if the left side does not decide */
+            DInst *g = &D->insts[D->ninsts - 1];
+            uint32_t lshort = d_label(c);
+            if (!d_next(c)) {
+                ok = false;
+            } else if (c->lv.kind == 1) {
+                JSAtom atom = (JSAtom)g->imm;
+                int scope = (int)g->b;
+                d_logic_skip(c, tok, t, lshort);
+                ok = d_assign(c, d);
+                if (ok) {
+                    d_name_anon(c, d, atom);
+                    DInst *p = d_new(c, 0, DK_VPUT);
+                    p->a = t; p->imm = (int32_t)atom; p->b = (uint32_t)scope; p->c = 0;
+                    d_bind(c, lshort);
+                    d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+                }
+            } else if (c->lv.kind == 2) {
+                uint32_t k = g->k;
+                g->a = d_temp(c, d + 1);
+                d_logic_skip(c, tok, d_temp(c, d + 1), lshort);
+                ok = d_assign(c, d + 1);
+                if (ok) {
+                    d_k(c, RegOp::setf_any, t, d_temp(c, d + 1), k);
+                    d_bind(c, lshort);
+                    d_op(c, RegOp::mov_any, t, d_temp(c, d + 1));
+                    d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+                }
+            } else if (c->lv.kind == 3 && d_last_getidx(c, d)) {
+                g->a = d_temp(c, d + 2);
+                d_logic_skip(c, tok, d_temp(c, d + 2), lshort);
+                ok = d_assign(c, d + 2);
+                if (ok) {
+                    d_op(c, RegOp::setidx_any, t, d_temp(c, d + 1), d_temp(c, d + 2));
+                    d_bind(c, lshort);
+                    d_op(c, RegOp::mov_any, t, d_temp(c, d + 2));
+                    d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+                }
+            } else {
+                ok = d_bail(c, "logical assignment to an index");
+            }
         } else if (!d_next(c)) {
             ok = false;
         } else if (c->lv.kind == 1) {
@@ -1367,6 +1443,18 @@ static bool d_assign(DCtx *c, int d)
                 }
                 d_op(c, RegOp::mov_any, t, d_temp(c, d + 2));
                 d_setty(c, d, d_ty(c, d + 2));
+            }
+        } else if (c->lv.kind == 3 && d_last_getidx(c, d)) {
+            DInst *g = &D->insts[D->ninsts - 1];
+            g->a = d_temp(c, d + 2);
+            d_setty(c, d + 2, JSStaticType::JS_TYPE_NONE);
+            ok = d_assign(c, d + 3);
+            if (ok) {
+                d_setty(c, d + 2, d_binval(c, cop, d_temp(c, d + 2), d_temp(c, d + 3),
+                                           JSStaticType::JS_TYPE_NONE, d_ty(c, d + 3)));
+                d_op(c, RegOp::setidx_any, t, d_temp(c, d + 1), d_temp(c, d + 2));
+                d_op(c, RegOp::mov_any, t, d_temp(c, d + 2));
+                d_setty(c, d, JSStaticType::JS_TYPE_NONE);
             }
         } else {
             ok = d_bail(c, "compound assignment to an index");

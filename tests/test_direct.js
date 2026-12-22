@@ -521,4 +521,24 @@ assert(pr14(), 3);
 function pr15(a, b = 1) { var a; return a; }
 assert(pr15(4), 4);
 
+/* compound assignment, increments and logical assignment on elements and fields */
+function ix1() { var a = [1, 2]; a[0] += 5; a[1]++; ++a[1]; a[0] <<= 1; return a.join(); }
+assert(ix1(), "12,4");
+function ix2() { var a = [5], r = a[0]++; return r + ":" + a[0]; }
+assert(ix2(), "5:6");
+function ix3() { var o = { n: null, z: 0, s: "x" }; o.n ??= 7; o.z ||= 8; o.s &&= "y"; return [o.n, o.z, o.s].join(); }
+assert(ix3(), "7,8,y");
+function ix4() { var a = [null, 0, 1], r = []; a[0] ??= 2; a[1] ||= 3; a[2] &&= 4; r.push(a[0] ??= 9, a[1] ||= 9, a[2] &&= 5); return a.join() + "|" + r.join(); }
+assert(ix4(), "2,3,5|2,3,5");
+function ix5() { var x = null, y = 1, z = 0; x ??= 5; y &&= 6; z ||= 7; return [x, y, z].join(); }
+assert(ix5(), "5,6,7");
+function ix6() { var c = 0; var o = { get v() { c++; return 1; }, set v(x) { c += 10; } }; o.v ||= 2; o.v &&= 3; return c; }
+assert(ix6(), 12);
+function ix7() { var f; f ??= function () {}; var g = null; g ??= () => 1; return f.name + g.name; }
+assert(ix7(), "fg");
+function ix8() { var i = 0, a = [1, 2, 3]; a[i++] += 10; return a.join() + i; }
+assert(ix8(), "11,2,31");
+function ix9() { var m = { k: [1] }; m.k[0] **= 2; m["k"][0] -= 1; return m.k[0]; }
+assert(ix9(), 0);
+
 print("direct OK");
