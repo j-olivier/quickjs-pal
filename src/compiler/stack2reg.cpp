@@ -81,6 +81,7 @@ enum Kind : uint8_t {
     K_GET_VAR_REF, K_PUT_VAR_REF, K_SET_VAR_REF, K_PUSH_THIS,
     K_DEFINE_FIELD, K_SET_NAME, K_REGEXP, K_DELETE, K_TEST1,
     K_POST_INC, K_POST_DEC, K_CALL_CONSTRUCTOR,
+    K_CHECK_I32, K_CHECK_F64, K_BIN_I32,
 };
 
 static Kind kind_of(unsigned op)
@@ -183,6 +184,9 @@ static Kind kind_of(unsigned op)
     case OPS_post_inc: return K_POST_INC;
     case OPS_post_dec: return K_POST_DEC;
     case OPS_call_constructor: return K_CALL_CONSTRUCTOR;
+    case OPS_check_i32: return K_CHECK_I32;
+    case OPS_check_f64: return K_CHECK_F64;
+    case OPS_add_i32: case OPS_sub_i32: case OPS_mul_i32: return K_BIN_I32;
     case OPS_get_var: return K_GET_VAR;
     case OPS_get_var_undef: return K_GET_VAR;
     case OPS_put_var: return K_PUT_VAR;
@@ -296,6 +300,8 @@ struct Conv {
     uint32_t stack_base; /* register of stack slot 0 */
     uint32_t max_depth;
     uint32_t tmp_bool;
+    uint32_t tmp_i32[3];  /* typed temporaries for the use-types operations */
+    uint32_t tmp_f64;
     uint32_t scratch[S2R_SCRATCH];
 
     void *alloc(size_t n) { return f->al.realloc_fn(f->al.opaque, NULL, n); }
@@ -682,6 +688,22 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
     case K_BIN:
         f->emit(bin_op(op), S(d - 2), S(d - 2), S(d - 1));
         break;
+    case K_CHECK_I32:
+        f->emit(RegOp::unbox_i32, tmp_i32[0], S(d - 1));
+        f->emit(RegOp::box_i32, S(d - 1), tmp_i32[0]);
+        break;
+    case K_CHECK_F64:
+        f->emit(RegOp::unbox_f64, tmp_f64, S(d - 1));
+        break;
+    case K_BIN_I32: {
+        RegOp r = op == OPS_add_i32 ? RegOp::add_i32
+                : op == OPS_sub_i32 ? RegOp::sub_i32 : RegOp::mul_i32;
+        f->emit(RegOp::unbox_i32, tmp_i32[0], S(d - 2));
+        f->emit(RegOp::unbox_i32, tmp_i32[1], S(d - 1));
+        f->emit(r, tmp_i32[2], tmp_i32[0], tmp_i32[1]);
+        f->emit(RegOp::box_i32, S(d - 2), tmp_i32[2]);
+        break;
+    }
     case K_UN:
         f->emit(un_op(op), S(d - 1), S(d - 1));
         break;
@@ -959,7 +981,7 @@ bool stack2reg(const S2RInput &in, IRFunc *out, S2RResult *res)
     if (ok) {
         res->max_stack = c.max_depth;
         /* registers: arguments, locals, stack slots, temporaries */
-        uint64_t total = (uint64_t)in.nargs + in.nlocals + c.max_depth + 1 + S2R_SCRATCH;
+        uint64_t total = (uint64_t)in.nargs + in.nlocals + c.max_depth + 1 + 4 + S2R_SCRATCH;
         if (total > IR_MAX_REGS) {
             ok = c.fail("too many registers", 0, -1);
         } else {
@@ -969,6 +991,9 @@ bool stack2reg(const S2RInput &in, IRFunc *out, S2RResult *res)
             for (uint32_t i = 0; i < c.max_depth; i++)
                 out->new_reg(RegType::any);
             c.tmp_bool = out->new_reg(RegType::boolean);
+            for (int i = 0; i < 3; i++)
+                c.tmp_i32[i] = out->new_reg(RegType::i32);
+            c.tmp_f64 = out->new_reg(RegType::f64);
             for (int i = 0; i < S2R_SCRATCH; i++)
                 c.scratch[i] = out->new_reg(RegType::any);
             ok = c.ir_ok(0, -1) && c.emit_all();

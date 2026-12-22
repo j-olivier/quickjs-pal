@@ -242,6 +242,13 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
             case RegOp::ld_undef:
             case RegOp::ld_null_any:
             case RegOp::box_boolean:
+            case RegOp::box_i32:
+            case RegOp::box_f64:
+            case RegOp::unbox_i32:
+            case RegOp::unbox_f64:
+            case RegOp::add_i32:
+            case RegOp::sub_i32:
+            case RegOp::mul_i32:
             case RegOp::new_object:
             case RegOp::getidx_any:
             case RegOp::tokey_any:
@@ -639,6 +646,24 @@ static no_inline int js_reg_setf_slow(JSContext *ctx, RegIC *ic, JSValueConst ob
 }
 
 /* rare operations stay out of the interpreter loop */
+static no_inline int js_reg_unbox_i32_slow(JSContext *ctx, JSValue v, JSValue *out)
+{
+    double d;
+    if (JS_TAG_IS_FLOAT64(v.tag()) && (d = v.as_float64()) >= -2147483648.0 &&
+        d <= 2147483647.0 && d == (double)(int32_t)d) {
+        *out = ctx->NewInt32((int32_t)d);
+        return 0;
+    }
+    ctx->ThrowTypeError("i32 expected");
+    return -1;
+}
+
+static no_inline int js_reg_unbox_f64_slow(JSContext *ctx)
+{
+    ctx->ThrowTypeError("f64 expected");
+    return -1;
+}
+
 static no_inline JSValue js_reg_tokey(JSContext *ctx, JSValue key, JSValue obj)
 {
     switch (key.tag()) {
@@ -816,6 +841,43 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
             break;
         case RO(box_boolean):
             set_value(ctx, &RA, RB); /* a boolean register holds a plain value */
+            break;
+        case RO(box_i32):
+        case RO(box_f64):
+            set_value(ctx, &RA, RB); /* typed registers hold plain values */
+            break;
+        case RO(unbox_i32): {
+            JSValue v = RB;
+            if (unlikely(v.tag() != JS_TAG_INT)) {
+                SETPC();
+                if (js_reg_unbox_i32_slow(ctx, v, &v))
+                    goto exception;
+            }
+            RA = v;
+            break;
+        }
+        case RO(unbox_f64): {
+            JSValue v = RB;
+            if (unlikely(!JS_TAG_IS_FLOAT64(v.tag()))) {
+                if (likely(v.tag() == JS_TAG_INT)) {
+                    v = __JS_NewFloat64(ctx, (double)v.as_int());
+                } else {
+                    SETPC();
+                    js_reg_unbox_f64_slow(ctx);
+                    goto exception;
+                }
+            }
+            RA = v;
+            break;
+        }
+        case RO(add_i32):
+            RA = ctx->NewInt32((int32_t)((uint32_t)RB.as_int() + (uint32_t)RC.as_int()));
+            break;
+        case RO(sub_i32):
+            RA = ctx->NewInt32((int32_t)((uint32_t)RB.as_int() - (uint32_t)RC.as_int()));
+            break;
+        case RO(mul_i32):
+            RA = ctx->NewInt32((int32_t)((uint32_t)RB.as_int() * (uint32_t)RC.as_int()));
             break;
         case RO(new_object): {
             JSValue v = ctx->NewObject();
