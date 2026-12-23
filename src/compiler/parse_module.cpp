@@ -274,6 +274,11 @@ static __exception int js_parse_export(JSParseState *s)
                 return -1;
         }
         break;
+    case '=':
+        /* 'export = expr' is the default export */
+        if (!MOD_TYPES(s))
+            return js_parse_error(s, "invalid export syntax");
+        /* fall through */
     case TOK_DEFAULT:
         if (MOD_TYPES(s) && s->token.val == TOK_IDENT &&
             s->token.u.ident.atom == JS_ATOM_abstract && peek_token(s, TRUE) == TOK_IDENT) {
@@ -399,8 +404,29 @@ static __exception int js_parse_import(JSParseState *s)
             goto alias_fail;
         if (s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_require &&
             peek_token(s, TRUE) == '(') {
-            js_parse_error(s, "import = require() is not supported");
-            goto alias_fail;
+            /* 'import A = require("m")' is a namespace import */
+            JSAtom module_name;
+            int ridx;
+            if (next_token(s) || js_parse_expect(s, '('))
+                goto alias_fail;
+            if (s->token.val != TOK_STRING) {
+                js_parse_error(s, "module name expected");
+                goto alias_fail;
+            }
+            module_name = ctx->ValueToAtom(s->token.u.str.str);
+            if (module_name == JS_ATOM_NULL)
+                goto alias_fail;
+            if (next_token(s) || js_parse_expect(s, ')')) {
+                ctx->FreeAtom(module_name);
+                goto alias_fail;
+            }
+            ridx = add_req_module_entry(ctx, m, module_name, JS_UNDEFINED);
+            ctx->FreeAtom(module_name);
+            if (ridx < 0 || add_import(s, m, alias, JS_ATOM__star_, TRUE))
+                goto alias_fail;
+            m->import_entries[m->import_entries_count - 1].req_module_idx = ridx;
+            ctx->FreeAtom(alias);
+            return js_parse_expect_semi(s);
         }
         if (js_define_var(s, alias, TOK_VAR) || js_parse_assign_expr(s))
             goto alias_fail;
