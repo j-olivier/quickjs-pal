@@ -82,7 +82,7 @@ enum Kind : uint8_t {
     K_DEFINE_FIELD, K_SET_NAME, K_REGEXP, K_DELETE, K_TEST1,
     K_POST_INC, K_POST_DEC, K_CALL_CONSTRUCTOR,
     K_CHECK_I32, K_CHECK_F64, K_BIN_I32, K_CHECK_ARR, K_GET_EL, K_PUT_EL,
-    K_SET_LOC_UNINIT, K_GET_LOC_CHECK, K_PUT_LOC_CHECK, K_PUT_LOC_INIT, K_PRIVATE_IN,
+    K_SET_LOC_UNINIT, K_GET_LOC_CHECK, K_PUT_LOC_CHECK, K_PUT_LOC_INIT, K_PRIVATE_IN, K_THROW_ERROR, K_USING_CHECK, K_DELETE_VAR,
     K_CATCH, K_GOSUB, K_RET, K_NIP_CATCH,
     K_REST, K_APPEND, K_DEFINE_ARRAY_EL, K_TO_OBJECT, K_TO_PROPKEY, K_COPY_DATA, K_CLOSE_LOC,
     K_SET_LOC_CHECK, K_GET_VAR_REF_CHECK, K_PUT_VAR_REF_CHECK, K_PUT_VAR_REF_INIT,
@@ -196,6 +196,9 @@ static Kind kind_of(unsigned op)
     case OPS_get_loc_check: case OPS_get_loc_checkthis: return K_GET_LOC_CHECK;
     case OPS_put_loc_check_init: return K_PUT_LOC_INIT;
     case OPS_private_in: return K_PRIVATE_IN;
+    case OPS_throw_error: return K_THROW_ERROR;
+    case OPS_using_check: return K_USING_CHECK;
+    case OPS_delete_var: return K_DELETE_VAR;
     case OPS_put_var_init: return K_PUT_VAR;
     case OPS_put_loc_check: return K_PUT_LOC_CHECK;
     case OPS_check_i32: return K_CHECK_I32;
@@ -1037,6 +1040,17 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
     case K_SHUFFLE:
         return emit_shuffle(shuffle_of(op), d) && ir_ok(pc, (int)op);
 
+    case K_THROW_ERROR:
+        kc = konst(ConstKind::atom, (uint64_t)rd_u32(p + 1) | ((uint64_t)p[5] << 32));
+        f->emit_k(RegOp::throwerr, scratch[0], IR_NO_REG, kc);
+        break;
+    case K_USING_CHECK:
+        f->emit_imm(RegOp::usingchk_any, S(d), S(d - 1), (int32_t)p[1]);
+        break;
+    case K_DELETE_VAR:
+        kc = konst(ConstKind::atom, rd_u32(p + 1));
+        f->emit_k(RegOp::delglobal, S(d), IR_NO_REG, kc);
+        break;
     case K_PRIVATE_IN:
         f->emit(RegOp::privin_any, S(d - 2), S(d - 2), S(d - 1));
         break;

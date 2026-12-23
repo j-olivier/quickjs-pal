@@ -202,6 +202,9 @@ REGOP(rest_any, RI, RF_THROWS | RF_SIDE, none, RD(any), RNO, RNO) /* A = array o
 REGOP(special_any, RI, RF_THROWS, none, RD(any), RNO, RNO) /* arguments, this function, new.target, ... imm = kind */
 REGOP(ldglobal, RK, RF_THROWS | RF_IC, atom, RD(any), RNO, RNO)
 REGOP(ldglobal_undef, RK, RF_THROWS | RF_IC, atom, RD(any), RNO, RNO) /* typeof of an unresolved name gives undefined */
+REGOP(throwerr, RK, RF_TERM | RF_THROWS, atom, RD(any), RNO, RNO) /* A is unused; throw the error of kind (payload high) about the atom */
+REGOP(usingchk_any, RRI, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO) /* A = disposal method of B for hint imm */
+REGOP(delglobal, RK, RF_THROWS | RF_SIDE, atom, RD(any), RNO, RNO)
 REGOP(stglobinit, RK, RF_THROWS | RF_IC | RF_SIDE, atom, RU(any), RNO, RNO) /* initialise a global lexical variable */
 REGOP(chkuninit_any, RI, RF_THROWS, none, RU(any), RNO, RNO) /* ReferenceError if already initialised (this in a derived constructor), imm = local index */
 REGOP(privin_any, R3, RF_THROWS, none, RD(any), RU(any), RU(any)) /* A = (private name C) in B */

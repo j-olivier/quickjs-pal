@@ -366,6 +366,8 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
             case RegOp::ldglobal_undef:
             case RegOp::stglobal:
             case RegOp::stglobinit:
+            case RegOp::throwerr:
+            case RegOp::delglobal:
                 x->x = (int32_t)(uint32_t)payload;
                 x->y = (int32_t)(uint32_t)(payload >> 32);
                 break;
@@ -441,6 +443,7 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
                 x->x = 0;
                 break;
             case RegOp::closeloc:
+            case RegOp::usingchk_any:
             case RegOp::chkuninit_any:
             case RegOp::chkinit_any:
             case RegOp::chkinit_i32:
@@ -1216,6 +1219,37 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
         case RO(ld_uninit):
             set_value(ctx, &RA, JS_UNINITIALIZED);
             break;
+        case RO(throwerr): {
+            JSAtom atom = (JSAtom)in->x;
+            SETPC();
+            switch (in->y) {
+            case 0: ctx->ThrowTypeErrorReadOnly(JS_PROP_THROW, atom); break;
+            case 1: ctx->ThrowSyntaxErrorVarRedeclaration(atom); break;
+            case 2: ctx->ThrowReferenceErrorUninitialized(atom); break;
+            case 3: ctx->ThrowReferenceError("unsupported reference to 'super'"); break;
+            case 4: ctx->ThrowTypeError("iterator does not have a throw method"); break;
+            case 5: ctx->ThrowReferenceError("invalid assignment left-hand side"); break;
+            default: ctx->ThrowInternalError("invalid throw var type %d", (int)in->y); break;
+            }
+            goto exception;
+        }
+        case RO(usingchk_any): {
+            JSValue method;
+            SETPC();
+            if (js_op_using_check(ctx, RB, in->x, &method))
+                goto exception;
+            set_value(ctx, &RA, method);
+            break;
+        }
+        case RO(delglobal): {
+            int ret;
+            SETPC();
+            ret = JS_DeleteGlobalVar(ctx, (JSAtom)in->x);
+            if (unlikely(ret < 0))
+                goto exception;
+            set_value(ctx, &RA, ctx->NewBool(ret));
+            break;
+        }
         case RO(chkuninit_any):
             if (unlikely(!JS_IsUninitialized(RA))) {
                 SETPC();

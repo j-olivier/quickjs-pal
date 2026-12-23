@@ -193,3 +193,16 @@ print("regconv OK");
     class C { #x; static has(o) { return #x in o; } static m() {} }
     assert(C.has(new C()) + '' + C.has({}), 'truefalse');
 })();
+
+/* using, delete of global vars, throw_error */
+(function () {
+    var log = [];
+    function u() { using a = { [Symbol.dispose]() { log.push('d'); } }; log.push('b'); }
+    u();
+    assert(log.join(), 'b,d');
+    globalThis.gdel = 1;
+    function dl() { return delete gdel; }
+    assert(dl() + '' + typeof gdel, 'trueundefined');
+    function ro() { const c = 1; try { c = 2; } catch (e) { return e.name; } }
+    assert(ro(), 'TypeError');
+})();
