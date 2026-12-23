@@ -1408,10 +1408,12 @@ static bool d_unary(DCtx *c, int d)
             if (idx < 0) { c->hard = true; ok = d_bail(c, "out of memory"); break; }
             D->ninsts--;
             d_ldk_cpool(c, d_temp(c, d + 1), idx);
-            d_op(c, RegOp::delete_any, t, t, d_temp(c, d + 1));
+            d_op(c, RegOp::delete_any, D_BT, t, d_temp(c, d + 1));
+            d_op(c, RegOp::box_boolean, t, D_BT);
         } else if (d_lv_valid(c, d) && c->lv.kind == 3 && d_last_getidx(c, d)) {
             D->ninsts--;
-            d_op(c, RegOp::delete_any, t, t, d_temp(c, d + 1));
+            d_op(c, RegOp::delete_any, D_BT, t, d_temp(c, d + 1));
+            d_op(c, RegOp::box_boolean, t, D_BT);
         } else if (d_lv_valid(c, d)) {
             ok = d_bail(c, "delete of a reference");
         } else if (c->chain_end_at && c->chain_end_at == D->ninsts) {
@@ -3507,7 +3509,7 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
     uint32_t *labels = NULL;
     uint32_t nfixed, ntemp0, bt, ti0 = 0, tf0 = 0;
     const char *why = NULL;
-    int ret = 0;
+    int ret = 0, fail_n = -1;
 
     if (!D)
         return 0;
@@ -3600,6 +3602,7 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
 
     for (int n = 0; n < D->ninsts && f->ok(); n++) {
         DInst *in = &D->insts[n];
+        fail_n = n;
         f->cur_src_pc = in->pos;
         switch (in->kind) {
         case DK_BIND:
@@ -3790,6 +3793,7 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
 #undef LBL
     ctx->Free(labels);
     if (!f->ok()) {
+        if (rt->reg_dump_ir) jspal_printf(rt->pal, "DIRERR %s kind=%d op=%s\n", f->error ? f->error : "?", fail_n >= 0 ? (int)D->insts[fail_n].kind : -1, fail_n >= 0 ? reg_op_info(D->insts[fail_n].op).name : "-");
         js_reg_note_direct(NULL, "ir error");
         D->ir->destroy();
         ctx->Free(D->ir);
