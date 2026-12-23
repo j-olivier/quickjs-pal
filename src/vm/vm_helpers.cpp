@@ -252,14 +252,6 @@ static JSValue build_for_in_iterator(JSContext *ctx, JSValue obj)
     return enum_obj;
 }
 
-/* obj -> enum_obj */
-static __exception int js_for_in_start(JSContext *ctx, JSValue *sp)
-{
-    sp[-1] = build_for_in_iterator(ctx, sp[-1]);
-    if (JS_IsException(sp[-1]))
-        return -1;
-    return 0;
-}
 
 /* return -1 if exception, 0 if slow case, 1 if the enumeration is finished */
 static __exception int js_for_in_prepare_prototype_chain_enum(JSContext *ctx,
@@ -597,69 +589,12 @@ int JSContext::IteratorClose(JSValueConst enum_obj, BOOL is_exception_pending)
     return res;
 }
 
-/* obj -> enum_rec (3 slots) */
-static __exception int js_for_of_start(JSContext *ctx, JSValue *sp,
-                                       BOOL is_async)
-{
-    JSValue op1, obj, method;
-    op1 = sp[-1];
-    obj = ctx->GetIterator(op1, is_async);
-    if (JS_IsException(obj))
-        return -1;
-    ctx->FreeValue(op1);
-    sp[-1] = obj;
-    method = ctx->GetProperty(obj, JS_ATOM_next);
-    if (JS_IsException(method))
-        return -1;
-    sp[0] = method;
-    return 0;
-}
 
 /* enum_rec [objs] -> enum_rec [objs] value done. There are 'offset'
    objs. If 'done' is true or in case of exception, 'enum_rec' is set
    to undefined. If 'done' is true, 'value' is always set to
    undefined. */
-static __exception int js_for_of_next(JSContext *ctx, JSValue *sp, int offset)
-{
-    JSValue value = JS_UNDEFINED;
-    int done = 1;
 
-    if (likely(!JS_IsUndefined(sp[offset]))) {
-        value = ctx->IteratorNext(sp[offset], sp[offset + 1], &done);
-        if (JS_IsException(value))
-            done = -1;
-        if (done) {
-            /* value is JS_UNDEFINED or JS_EXCEPTION */
-            /* replace the iteration object with undefined */
-            ctx->FreeValue(sp[offset]);
-            sp[offset] = JS_UNDEFINED;
-            if (done < 0) {
-                return -1;
-            } else {
-                ctx->FreeValue(value);
-                value = JS_UNDEFINED;
-            }
-        }
-    }
-    sp[0] = value;
-    sp[1] = ctx->NewBool(done);
-    return 0;
-}
-
-static __exception int js_for_await_of_next(JSContext *ctx, JSValue *sp)
-{
-    JSValue obj, iter, next;
-
-    sp[-1] = JS_UNDEFINED; /* disable the catch offset so that
-                              exceptions do not close the iterator */
-    iter = sp[-3];
-    next = sp[-2];
-    obj = ctx->Call(next, iter, 0, NULL);
-    if (JS_IsException(obj))
-        return -1;
-    sp[0] = obj;
-    return 0;
-}
 
 JSValue JS_IteratorGetCompleteValue(JSContext *ctx, JSValueConst obj,
                                            BOOL *pdone)
@@ -734,36 +669,6 @@ static __exception int js_op_using_check(JSContext *ctx, JSValueConst val,
     return 0;
 }
 
-static __exception int js_iterator_get_value_done(JSContext *ctx, JSValue *sp)
-{
-    JSValue obj, value;
-    BOOL done;
-    obj = sp[-1];
-    if (!JS_IsObject(obj)) {
-        ctx->ThrowTypeError("iterator must return an object");
-        return -1;
-    }
-    value = JS_IteratorGetCompleteValue(ctx, obj, &done);
-    if (JS_IsException(value))
-        return -1;
-    ctx->FreeValue(obj);
-    /* put again the catch offset so that exceptions close the
-       iterator */
-    sp[-2] = ctx->NewCatchOffset(0); 
-    sp[-1] = value;
-    sp[0] = ctx->NewBool(done);
-    if (done) {
-        /* Iterator exhausted via {done:true}: drop the iterator object (stack
-           layout at the for-await `next` call is iter_obj,next,catch_offset,result
-           so iter_obj is sp[-4]) so the trailing OP_iterator_close skips calling
-           return(). Mirrors js_for_of_next, which nulls the iterator on done.
-           Per spec AsyncIteratorClose must NOT run on normal completion. This op
-           is emitted only by the for-await-of loop, so the layout is fixed. */
-        ctx->FreeValue(sp[-4]);
-        sp[-4] = JS_UNDEFINED;
-    }
-    return 0;
-}
 
 JSValue js_create_iterator_result(JSContext *ctx,
                                          JSValue val,

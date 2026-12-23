@@ -426,22 +426,6 @@ static no_inline __exception int js_unary_arith_slow(JSContext *ctx,
     return -1;
 }
 
-static __exception int js_post_inc_slow(JSContext *ctx,
-                                        JSValue *sp, OPCodeEnum op)
-{
-    JSValue op1;
-
-    /* XXX: allow custom operators */
-    op1 = sp[-1];
-    op1 = JS_ToNumericFree(ctx, op1);
-    if (JS_IsException(op1)) {
-        sp[-1] = JS_UNDEFINED;
-        return -1;
-    }
-    sp[-1] = op1;
-    sp[0] = ctx->DupValue(op1);
-    return js_unary_arith_slow(ctx, sp + 1, (OPCodeEnum)(op - OP_post_dec + OP_dec));
-}
 
 static no_inline int js_not_slow(JSContext *ctx, JSValue *sp)
 {
