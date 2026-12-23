@@ -880,6 +880,11 @@ static bool d_primary(DCtx *c, int d)
                 break;
             }
         }
+        if (s->token.val == '<' && c->types && !s->got_lf) {
+            /* explicit type arguments of new: erased */
+            int r = js_is_type_call(s);
+            if (r < 0 || (r && js_skip_type_args(s, 0))) { c->hard = true; return d_bail(c, "lexer error"); }
+        }
         if (s->token.val == '(') {
             D_TRY(d_next(c));
             D_TRY(d_args(c, d + 2, &argc, &spread));
@@ -1221,6 +1226,12 @@ static bool d_postfix(DCtx *c, int d)
     for (;;) {
         int tok = s->token.val;
         opt_call = false;
+        if (tok == '<' && c->types && !s->got_lf) {
+            /* explicit type arguments of a call: erased */
+            int r = js_is_type_call(s);
+            if (r < 0 || (r && js_skip_type_args(s, 0))) { c->hard = true; return d_bail(c, "lexer error"); }
+            tok = s->token.val;
+        }
         d_here(c);
         if (tok == TOK_QUESTION_MARK_DOT) {
             int nt = peek_token(s, FALSE);
