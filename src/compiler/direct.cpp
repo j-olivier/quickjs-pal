@@ -1036,6 +1036,68 @@ static bool d_args(DCtx *c, int d0, uint32_t *pargc, bool *spread)
     return d_next(c);
 }
 
+/* the arguments of a tagged template: the template object (a constant of the function, one per
+   site) followed by the values of the substitutions. The current token is the first part. */
+static bool d_template_args(DCtx *c, int base, uint32_t *argc)
+{
+    JSParseState *s = c->s;
+    JSContext *ctx = c->ctx;
+    JSValue tobj = ctx->NewArray(), raw = JS_UNDEFINED;
+    int idx, n = 1, depth = 0;
+    if (JS_IsException(tobj)) { c->hard = true; return d_bail(c, "out of memory"); }
+    raw = ctx->NewArray();
+    if (JS_IsException(raw) || ctx->DefinePropertyValue(tobj, JS_ATOM_raw, ctx->DupValue(raw), JS_PROP_THROW) < 0) {
+        ctx->FreeValue(raw); ctx->FreeValue(tobj);
+        c->hard = true;
+        return d_bail(c, "out of memory");
+    }
+    idx = cpool_add(s, ctx->DupValue(tobj));
+    if (idx < 0) {
+        ctx->FreeValue(raw); ctx->FreeValue(tobj);
+        c->hard = true;
+        return d_bail(c, "out of memory");
+    }
+    d_ldk_cpool(c, d_temp(c, base), idx);
+    while (s->token.val == TOK_TEMPLATE) {
+        const uint8_t *p = s->token.ptr + 1;
+        JSToken cooked = s->token;
+        if (ctx->DefinePropertyValueUint32(raw, depth, ctx->DupValue(s->token.u.str.str),
+                                           JS_PROP_ENUMERABLE | JS_PROP_THROW) < 0 ||
+            (js_parse_string(s, '`', FALSE, p, &cooked, &p) ? (cooked.u.str.str = JS_UNDEFINED, 0) : 0,
+             ctx->DefinePropertyValueUint32(tobj, depth, cooked.u.str.str,
+                                            JS_PROP_ENUMERABLE | JS_PROP_THROW) < 0)) {
+            ctx->FreeValue(raw); ctx->FreeValue(tobj);
+            c->hard = true;
+            return d_bail(c, "template object");
+        }
+        depth++;
+        if (s->token.u.str.sep == '`')
+            break;
+        if (!d_next(c) || !d_expr(c, base + n)) {
+            ctx->FreeValue(raw); ctx->FreeValue(tobj);
+            return false;
+        }
+        n++;
+        if (s->token.val != '}') {
+            ctx->FreeValue(raw); ctx->FreeValue(tobj);
+            return d_bail(c, "template expression");
+        }
+        free_token(s, &s->token);
+        s->got_lf = FALSE;
+        if (js_parse_template_part(s, s->buf_ptr)) {
+            ctx->FreeValue(raw); ctx->FreeValue(tobj);
+            c->hard = true;
+            return d_bail(c, "template part");
+        }
+    }
+    seal_template_obj(ctx, raw);
+    seal_template_obj(ctx, tobj);
+    ctx->FreeValue(raw);
+    ctx->FreeValue(tobj);
+    *argc = (uint32_t)n;
+    return d_next(c);
+}
+
 static bool d_postfix(DCtx *c, int d)
 {
     JSParseState *s = c->s;
@@ -1110,11 +1172,18 @@ static bool d_postfix(DCtx *c, int d)
             }
             d_set_lv(c, 3, d);
             c->last_kind = 2;
-        } else if (tok == '(') {
+        } else if (tok == '(' || (tok == TOK_TEMPLATE && lchain == IR_NO_LABEL)) {
             uint32_t argc;
             bool method = false;
             DInst *last = c->D->ninsts > 0 ? &c->D->insts[c->D->ninsts - 1] : NULL;
-            if (!d_next(c))
+            auto args = [&](int base, bool *spread_out) {
+                if (tok == TOK_TEMPLATE) {
+                    *spread_out = false;
+                    return d_template_args(c, base, &argc);
+                }
+                return d_args(c, base, &argc, spread_out);
+            };
+            if (tok == '(' && !d_next(c))
                 return false;
             if (last && last->kind == DK_VGET && last->a == t)
                 last->thisreg = 1; /* a call target: phase 2 rejects typed function declarations */
@@ -1131,7 +1200,7 @@ static bool d_postfix(DCtx *c, int d)
             if (opt_call)
                 chain_test(method ? d_temp(c, d + 1) : t);
             if (method) {
-                D_TRY(d_args(c, d + 2, &argc, &spread));
+                D_TRY(args(d + 2, &spread));
                 if (spread) {
                     /* func, this, array */
                     d_op(c, RegOp::mov_any, d_temp(c, d + 3), t);
@@ -1141,7 +1210,7 @@ static bool d_postfix(DCtx *c, int d)
                     d_call(c, RegOp::callm, t, d_temp(c, d + 1), t, d_temp(c, d + 2), argc);
                 }
             } else {
-                D_TRY(d_args(c, d + 1, &argc, &spread));
+                D_TRY(args(d + 1, &spread));
                 if (spread) {
                     d_op(c, RegOp::mov_any, d_temp(c, d + 2), d_temp(c, d + 1));
                     d_op(c, RegOp::ld_undef, d_temp(c, d + 1));
@@ -2285,6 +2354,9 @@ static bool d_stmt(DCtx *c)
         break;
     case ';':
         ok = d_next(c);
+        break;
+    case TOK_DEBUGGER:
+        ok = d_next(c) && d_semi(c);
         break;
     case TOK_VAR: case TOK_LET: case TOK_CONST: {
         int tok = s->token.val;
