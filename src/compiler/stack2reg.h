@@ -23,6 +23,10 @@
 #ifndef STACK2REG_H
 #define STACK2REG_H
 
+#ifndef JS_REG_MAX_HANDLERS
+#define JS_REG_MAX_HANDLERS 64 /* active exception handlers of one register frame */
+#endif
+
 #include "compiler/ir.h"
 
 enum {

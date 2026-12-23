@@ -20,6 +20,9 @@
 #define realloc(p,s) realloc_is_forbidden(p,s)
 #endif
 
+#ifndef JS_REG_MAX_HANDLERS
+#define JS_REG_MAX_HANDLERS 64 /* active exception handlers of one register frame */
+#endif
 #define OPTIMIZE         1
 #define SHORT_OPCODES    1
 #if defined(__EMSCRIPTEN__)
@@ -1160,7 +1163,7 @@ typedef struct JSAsyncFunctionState {
     uint32_t reg_ip; /* index of the instruction to resume at */
     uint8_t is_reg;
     uint8_t reg_nhandlers;
-    uint32_t reg_handlers[16]; /* instruction index of the active handlers */
+    uint32_t reg_handlers[JS_REG_MAX_HANDLERS]; /* instruction index of the active handlers */
     JSStackFrame frame;
     /* arg_buf, var_buf, stack_buf and var_refs follow */
 } JSAsyncFunctionState;

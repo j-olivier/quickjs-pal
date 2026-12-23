@@ -380,7 +380,7 @@ struct SNode {
 };
 struct SSite { uint16_t node; uint32_t rp; uint32_t d; };
 struct SRet { uint16_t node; uint32_t pc; };
-const uint32_t MAX_TRY_NEST = 12;
+const uint32_t MAX_TRY_NEST = JS_REG_MAX_HANDLERS;
 
 struct Conv {
     const S2RInput *in;

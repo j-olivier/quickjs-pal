@@ -1113,7 +1113,7 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
     uint32_t nregs = rc->nregs;
     uint32_t nargs = b->arg_count;
     uint32_t i;
-    const RXInst *handlers[16]; /* active exception handlers (settry), innermost last */
+    const RXInst *handlers[JS_REG_MAX_HANDLERS]; /* active exception handlers (settry), innermost last */
     uint32_t nhandlers = 0;
 
     if (as) {
@@ -1194,7 +1194,7 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
         case RO(nop):
             break;
         case RO(settry):
-            if (unlikely(nhandlers >= 16)) {
+            if (unlikely(nhandlers >= JS_REG_MAX_HANDLERS)) {
                 SETPC();
                 ctx->ThrowInternalError("too many nested try blocks");
                 goto exception;
