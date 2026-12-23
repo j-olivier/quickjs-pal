@@ -94,6 +94,16 @@ static __exception int js_parse_export(JSParseState *s)
         int nt = peek_token(s, TRUE);
         if (a == JS_ATOM_declare && nt != '=')
             return js_parse_declare(s);
+        if (a == JS_ATOM_as && nt == TOK_IDENT) {
+            /* 'export as namespace Name;' declares a UMD global: type information only */
+            if (next_token(s))
+                return -1;
+            if (s->token.u.ident.atom != JS_ATOM_namespace || peek_token(s, TRUE) != TOK_IDENT)
+                return js_parse_error(s, "'namespace' expected");
+            if (next_token(s) || next_token(s))
+                return -1;
+            return js_parse_expect_semi(s);
+        }
         if (a == JS_ATOM_abstract && nt == TOK_IDENT) {
             if (next_token(s))
                 return -1;
