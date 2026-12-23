@@ -111,4 +111,18 @@ for (var i = 0; i < 3; i++) {
     assert(threw, true, "reference error still thrown");
 }
 
+/* try, catch and finally in converted code */
+function tf1(x) { var l = []; try { if (x == 1) throw 'e1'; if (x == 2) return 'ret'; l.push('body'); } catch (e) { l.push('catch ' + e); } finally { l.push('fin'); } return l.join(); }
+assert(tf1(0), 'body,fin'); assert(tf1(1), 'catch e1,fin'); assert(tf1(2), 'ret');
+function tf2() { var r = ''; for (var i = 0; i < 5; i++) { try { try { if (i == 1) continue; if (i == 3) break; r += i; } finally { r += 'a'; } } finally { r += 'b'; } } return r; }
+assert(tf2(), '0abab2abab');
+function tf3() { var log = []; try { try { throw 1; } catch (e) { log.push('c' + e); throw 2; } finally { log.push('f1'); } } catch (e2) { log.push('o' + e2); } return log.join(); }
+assert(tf3(), 'c1,f1,o2');
+function tf4() { try { return 'a'; } finally { try { throw 1; } catch (e) {} } }
+assert(tf4(), 'a');
+function tf5(n) { try { return n > 0 ? tf5(n - 1) + 1 : 0; } finally { n = 0; } }
+assert(tf5(20), 20);
+function tf6() { var s = 0; try { try { try { try { try { s = 1; throw 0; } catch (e) { s++; } } finally { s++; } } catch (e) {} } finally { s++; } } catch (e) {} return s; }
+assert(tf6(), 4);
+
 print("regconv OK");

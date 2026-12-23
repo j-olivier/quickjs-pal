@@ -83,6 +83,7 @@ enum Kind : uint8_t {
     K_POST_INC, K_POST_DEC, K_CALL_CONSTRUCTOR,
     K_CHECK_I32, K_CHECK_F64, K_BIN_I32, K_CHECK_ARR, K_GET_EL, K_PUT_EL,
     K_SET_LOC_UNINIT, K_GET_LOC_CHECK, K_PUT_LOC_CHECK,
+    K_CATCH, K_GOSUB, K_RET, K_NIP_CATCH,
 };
 
 static Kind kind_of(unsigned op)
@@ -194,6 +195,10 @@ static Kind kind_of(unsigned op)
     case OPS_get_el_f64: case OPS_get_el_i32: return K_GET_EL;
     case OPS_put_el_f64: case OPS_put_el_i32: return K_PUT_EL;
     case OPS_add_i32: case OPS_sub_i32: case OPS_mul_i32: return K_BIN_I32;
+    case OPS_catch: return K_CATCH;
+    case OPS_gosub: return K_GOSUB;
+    case OPS_ret: return K_RET;
+    case OPS_nip_catch: return K_NIP_CATCH;
     case OPS_get_var: return K_GET_VAR;
     case OPS_get_var_undef: return K_GET_VAR;
     case OPS_put_var: return K_PUT_VAR;
@@ -290,8 +295,25 @@ struct KEntry {
     uint32_t idx;
 };
 
+/* a stack slot that holds no value: the offset of an exception handler (catch) or the
+   return address of a finally block (gosub). They are tracked per instruction as a chain */
+struct SNode {
+    uint32_t key;      /* the target of the catch or gosub */
+    uint16_t slot;     /* stack index of the special slot */
+    uint16_t parent;   /* node id + 1, 0 if none */
+    uint8_t kind;      /* 1 catch, 2 gosub */
+    uint8_t level;     /* number of catch handlers in the chain */
+};
+struct SSite { uint16_t node; uint32_t rp; uint32_t d; };
+struct SRet { uint16_t node; uint32_t pc; };
+const uint32_t MAX_TRY_NEST = 12;
+
 struct Conv {
     const S2RInput *in;
+    uint16_t *state;     /* per pc: id + 1 of the innermost special slot, 0 if none */
+    SNode *nodes; uint32_t nnodes, node_cap;
+    SSite *sites; uint32_t nsites, site_cap;
+    SRet *rets; uint32_t nrets, ret_cap;
     IRFunc *f;
     S2RResult *res;
 
@@ -333,6 +355,13 @@ struct Conv {
     uint32_t S(uint32_t d) { return stack_base + d; }
 
     uint32_t konst(ConstKind kind, uint64_t payload);
+    uint32_t nodes_find(uint32_t target)
+    {
+        for (uint32_t i = 0; i < nnodes; i++)
+            if (nodes[i].kind == 2 && nodes[i].key == target)
+                return i + 1;
+        return 0;
+    }
     bool explore();
     bool emit_all();
     bool emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra);
@@ -391,6 +420,11 @@ uint32_t Conv::konst(ConstKind kind, uint64_t payload)
 void Conv::free_all()
 {
     release(depth);
+    release(state);
+    release(nodes);
+    release(sites);
+    release(rets);
+    state = NULL; nodes = NULL; sites = NULL; rets = NULL;
     release(label_of);
     release(work);
     release(argv);
@@ -404,7 +438,7 @@ bool Conv::jump_target(uint32_t pc, unsigned op, uint32_t *target)
     const uint8_t *p = in->code + pc;
     int64_t diff;
     switch (op) {
-    case OPS_goto: case OPS_if_true: case OPS_if_false:
+    case OPS_goto: case OPS_if_true: case OPS_if_false: case OPS_catch: case OPS_gosub:
         diff = (int32_t)rd_u32(p + 1);
         break;
     case OPS_goto16:
@@ -429,16 +463,21 @@ bool Conv::explore()
     uint32_t len = (uint32_t)in->len;
     nwork = 0;
 
-    auto visit = [&](uint32_t target, uint32_t d, uint32_t from, int op) -> bool {
+    uint32_t nst = 0; /* the special slot chain after the current instruction */
+    auto visit_st = [&](uint32_t target, uint32_t d, uint32_t st, uint32_t from, int op) -> bool {
         if (target >= len)
             return fail("control flow runs off the end of the code", from, op);
         if (depth[target] == NO_DEPTH) {
             depth[target] = (uint16_t)d;
+            state[target] = (uint16_t)st;
             work[nwork++] = target;
-        } else if (depth[target] != d) {
+        } else if (depth[target] != d || state[target] != st) {
             return fail("inconsistent stack depth at a join", target, op);
         }
         return true;
+    };
+    auto visit = [&](uint32_t target, uint32_t d, uint32_t from, int op) -> bool {
+        return visit_st(target, d, nst, from, op);
     };
     auto mark_label = [&](uint32_t target) -> bool {
         if (label_of[target] == IR_NO_LABEL) {
@@ -471,7 +510,102 @@ bool Conv::explore()
         if (d > max_depth)
             max_depth = d;
         uint32_t next = pc + oi.size, target;
+        uint32_t cst = state[pc];
+        nst = cst;
+        if (cst) {
+            const SNode &sn = nodes[cst - 1];
+            bool term = op == OPS_return || op == OPS_return_undef || op == OPS_return_async ||
+                        op == OPS_throw || op == OPS_throw_error || op == OPS_tail_call ||
+                        op == OPS_tail_call_method;
+            if (op == OPS_drop && d - 1 == sn.slot) {
+                if (sn.kind != 1)
+                    return fail("drop of a return address", pc, (int)op);
+                nst = sn.parent;
+            } else if (op == OPS_nip_catch) {
+                if (sn.kind != 1 || d - 2 != sn.slot)
+                    return fail("nip_catch without a handler", pc, (int)op);
+                nst = sn.parent;
+            } else if (op == OPS_ret) {
+                if (sn.kind != 2 || d - 1 != sn.slot)
+                    return fail("ret without a gosub", pc, (int)op);
+                nst = sn.parent;
+            } else if (!term && op != OPS_gosub && nd <= sn.slot) {
+                return fail("operation consumes a special stack slot", pc, (int)op);
+            }
+        } else if (op == OPS_nip_catch || op == OPS_ret) {
+            return fail("unbalanced handler", pc, (int)op);
+        }
         switch (op) {
+        case OPS_catch: {
+            if (!jump_target(pc, op, &target) || !mark_label(target))
+                return false;
+            uint32_t level = cst ? nodes[cst - 1].level : 0;
+            if (level >= MAX_TRY_NEST)
+                return fail("try nested too deeply", pc, (int)op);
+            if (nnodes >= node_cap)
+                return fail("too many handlers", pc, (int)op);
+            nodes[nnodes].key = pc;
+            nodes[nnodes].slot = (uint16_t)d;
+            nodes[nnodes].parent = (uint16_t)cst;
+            nodes[nnodes].kind = 1;
+            nodes[nnodes].level = (uint8_t)(level + 1);
+            nnodes++;
+            /* the handler runs with the exception in the slot of the offset */
+            if (!visit_st(target, d + 1, cst, pc, (int)op) ||
+                !visit_st(next, d + 1, nnodes, pc, (int)op))
+                return false;
+            break;
+        }
+        case OPS_gosub: {
+            uint32_t ni = 0;
+            if (!jump_target(pc, op, &target) || !mark_label(target) || !mark_label(next))
+                return false;
+            if (d + 1 > max_depth)
+                max_depth = d + 1;
+            for (ni = 0; ni < nnodes; ni++)
+                if (nodes[ni].kind == 2 && nodes[ni].key == target)
+                    break;
+            if (ni == nnodes) {
+                if (nnodes >= node_cap)
+                    return fail("too many handlers", pc, (int)op);
+                nodes[nnodes].key = target;
+                nodes[nnodes].slot = (uint16_t)d;
+                nodes[nnodes].parent = (uint16_t)cst;
+                nodes[nnodes].kind = 2;
+                nodes[nnodes].level = cst ? nodes[cst - 1].level : 0;
+                nnodes++;
+            } else if (nodes[ni].slot != d || nodes[ni].parent != cst) {
+                return fail("inconsistent finally block entry", pc, (int)op);
+            }
+            if (nsites >= site_cap)
+                return fail("too many gosub", pc, (int)op);
+            sites[nsites].node = (uint16_t)(ni + 1);
+            sites[nsites].rp = next;
+            sites[nsites].d = d;
+            nsites++;
+            if (!visit_st(target, d + 1, ni + 1, pc, (int)op))
+                return false;
+            for (uint32_t r = 0; r < nrets; r++)
+                if (rets[r].node == ni + 1 && !visit_st(next, d, cst, pc, (int)op))
+                    return false;
+            break;
+        }
+        case OPS_ret: {
+            if (nrets >= ret_cap)
+                return fail("too many ret", pc, (int)op);
+            rets[nrets].node = (uint16_t)cst;
+            rets[nrets].pc = pc;
+            nrets++;
+            for (uint32_t i = 0; i < nsites; i++) {
+                if (sites[i].node != cst)
+                    continue;
+                if (sites[i].d != nd)
+                    return fail("inconsistent finally block depth", pc, (int)op);
+                if (!visit_st(sites[i].rp, nd, nst, pc, (int)op))
+                    return false;
+            }
+            break;
+        }
         case OPS_return: case OPS_return_undef: case OPS_return_async:
         case OPS_throw: case OPS_throw_error: case OPS_tail_call:
         case OPS_tail_call_method:
@@ -486,7 +620,6 @@ bool Conv::explore()
                 !visit(target, nd, pc, (int)op) || !visit(next, nd, pc, (int)op))
                 return false;
             break;
-        case OPS_catch: case OPS_gosub: case OPS_ret: case OPS_nip_catch:
         case OPS_with_get_var: case OPS_with_put_var: case OPS_with_delete_var:
         case OPS_with_make_ref: case OPS_with_get_ref:
             return fail("unsupported control flow", pc, (int)op);
@@ -661,7 +794,56 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
         f->emit(RegOp::new_object, S(d));
         break;
     case K_DROP:
-        break; /* the slot keeps its value until overwritten or frame exit */
+        /* the slot keeps its value until overwritten or frame exit */
+        if (state[pc] && nodes[state[pc] - 1].kind == 1 && nodes[state[pc] - 1].slot == d - 1)
+            f->emit(RegOp::endtry, IR_NO_REG);
+        break;
+    case K_CATCH:
+        if (!jump_target(pc, op, &target))
+            return false;
+        f->emit_jump(RegOp::settry, S(d), IR_NO_REG, label_of[target]);
+        break;
+    case K_NIP_CATCH:
+        f->emit(RegOp::endtry, IR_NO_REG);
+        f->emit(RegOp::take_any, S(d - 2), S(d - 1));
+        break;
+    case K_GOSUB: {
+        uint32_t id = 0;
+        if (!jump_target(pc, op, &target))
+            return false;
+        for (uint32_t i = 0; i < nsites; i++)
+            if (sites[i].rp == pc + op_table[op].size && sites[i].node == nodes_find(target)) {
+                id = i;
+                break;
+            }
+        kc = konst(ConstKind::value, s2r_val(S2R_VAL_INT, id));
+        f->emit_k(RegOp::ldk_any, S(d), IR_NO_REG, kc);
+        f->emit_jump(RegOp::jmp, IR_NO_REG, IR_NO_REG, label_of[target]);
+        break;
+    }
+    case K_RET: {
+        /* the return address is the number of the gosub: test it against the sites of the finally block */
+        uint32_t node = state[pc], last = IR_NO_REG;
+        for (uint32_t i = 0; i < nsites; i++)
+            if (sites[i].node == node)
+                last = i;
+        if (last == IR_NO_REG) {
+            break;
+        }
+        for (uint32_t i = 0; i < nsites; i++) {
+            if (sites[i].node != node)
+                continue;
+            if (i == last) {
+                f->emit_jump(RegOp::jmp, IR_NO_REG, IR_NO_REG, label_of[sites[i].rp]);
+            } else {
+                kc = konst(ConstKind::value, s2r_val(S2R_VAL_INT, i));
+                f->emit_k(RegOp::ldk_any, scratch[0], IR_NO_REG, kc);
+                f->emit(RegOp::seq_any, tmp_bool, S(d - 1), scratch[0]);
+                f->emit_jump(RegOp::jtrue_boolean, tmp_bool, IR_NO_REG, label_of[sites[i].rp]);
+            }
+        }
+        break;
+    }
     case K_SHUFFLE:
         return emit_shuffle(shuffle_of(op), d) && ir_ok(pc, (int)op);
 
@@ -1015,6 +1197,31 @@ bool stack2reg(const S2RInput &in, IRFunc *out, S2RResult *res)
     c.res = res;
 
     uint32_t len = (uint32_t)in.len;
+    {
+        /* the numbers of handler instructions size the tables of the special stack slots */
+        uint32_t ncatch = 0, ngosub = 0, nret = 0;
+        for (size_t q = 0; q < len;) {
+            unsigned o = in.code[q];
+            if (o == 0 || o >= OPS_COUNT || q + op_table[o].size > len)
+                break;
+            if (o == OPS_catch) ncatch++;
+            else if (o == OPS_gosub) ngosub++;
+            else if (o == OPS_ret) nret++;
+            q += op_table[o].size;
+        }
+        c.node_cap = ncatch + ngosub;
+        c.site_cap = ngosub;
+        c.ret_cap = nret;
+        c.nodes = (SNode *)c.alloc((size_t)(c.node_cap + 1) * sizeof(SNode));
+        c.sites = (SSite *)c.alloc((size_t)(c.site_cap + 1) * sizeof(SSite));
+        c.rets = (SRet *)c.alloc((size_t)(c.ret_cap + 1) * sizeof(SRet));
+        c.state = (uint16_t *)c.alloc((size_t)len * sizeof(uint16_t));
+        if (!c.nodes || !c.sites || !c.rets || !c.state || c.node_cap >= 0xfff0) {
+            c.free_all();
+            return res->error = "out of memory", false;
+        }
+        memset(c.state, 0, (size_t)len * sizeof(uint16_t));
+    }
     c.depth = (uint16_t *)c.alloc((size_t)len * sizeof(uint16_t));
     c.label_of = (uint32_t *)c.alloc((size_t)len * sizeof(uint32_t));
     c.work = (uint32_t *)c.alloc((size_t)len * sizeof(uint32_t));
