@@ -290,6 +290,7 @@ static __exception int js_parse_statement(JSParseState *s)
     return js_parse_statement_or_decl(s, 0);
 }
 
+static __exception int js_parse_export(JSParseState *s);
 static __exception int js_parse_block(JSParseState *s)
 {
     if (js_parse_expect(s, '{'))
@@ -1952,6 +1953,11 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
             if (js_parse_decorators(s))
                 goto fail;
             if (s->token.val != TOK_CLASS) {
+                if (s->token.val == TOK_EXPORT && s->cur_func->module) {
+                    if (js_parse_export(s))
+                        goto fail;
+                    break;
+                }
                 js_parse_error(s, "a decorator must be followed by a class");
                 goto fail;
             }

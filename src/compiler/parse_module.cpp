@@ -7,6 +7,69 @@
  * compiled on its own (see quickjs.c for the license).
  */
 
+#define MOD_TYPES(s) (((s)->cur_func->js_mode & JS_MODE_TYPES) != 0)
+
+/* a type-only import or export ("use types" mode): skipped up to its module
+   specifier or its closing brace. The current token is the one after 'type'. */
+static __exception int js_skip_type_only_module_clause(JSParseState *s)
+{
+    for (;;) {
+        int tok = s->token.val;
+        if (tok == TOK_EOF)
+            return js_parse_error(s, "unexpected end of input");
+        if (tok == TOK_STRING) {
+            if (next_token(s))
+                return -1;
+            if (s->token.val == TOK_WITH) {
+                JSValue attributes = js_parse_with_clause(s);
+                if (JS_IsException(attributes))
+                    return -1;
+                s->ctx->FreeValue(attributes);
+            }
+            break;
+        }
+        if (tok == '{') {
+            int depth = 0;
+            do {
+                if (s->token.val == '{')
+                    depth++;
+                else if (s->token.val == '}')
+                    depth--;
+                else if (s->token.val == TOK_EOF)
+                    return js_parse_error(s, "unexpected end of input");
+                if (next_token(s))
+                    return -1;
+            } while (depth > 0);
+            if (!token_is_pseudo_keyword(s, JS_ATOM_from))
+                break;
+            continue;
+        }
+        if (tok == ';')
+            break;
+        if (next_token(s))
+            return -1;
+    }
+    return js_parse_expect_semi(s);
+}
+
+/* in an import or export list: skip a 'type' modifier before a specifier */
+static __exception int js_skip_specifier_type_modifier(JSParseState *s, BOOL *ptype_only)
+{
+    JSParsePos pos;
+    *ptype_only = FALSE;
+    if (!MOD_TYPES(s) || !token_is_pseudo_keyword(s, JS_ATOM_type))
+        return 0;
+    js_parse_get_pos(s, &pos);
+    if (next_token(s))
+        return -1;
+    if ((s->token.val == TOK_IDENT && !token_is_pseudo_keyword(s, JS_ATOM_as)) ||
+        s->token.val == TOK_STRING) {
+        *ptype_only = TRUE;
+        return 0;
+    }
+    return js_parse_seek_token(s, &pos);
+}
+
 static __exception int js_parse_export(JSParseState *s)
 {
     JSContext *ctx = s->ctx;
@@ -19,7 +82,44 @@ static __exception int js_parse_export(JSParseState *s)
     if (next_token(s))
         return -1;
 
+    if (MOD_TYPES(s) && s->token.val == '@') {
+        if (js_parse_decorators(s))
+            return -1;
+        if (s->token.val != TOK_CLASS)
+            return js_parse_error(s, "a decorator must be followed by a class");
+    }
     tok = s->token.val;
+    if (MOD_TYPES(s) && tok == TOK_IDENT) {
+        JSAtom a = s->token.u.ident.atom;
+        int nt = peek_token(s, TRUE);
+        if (a == JS_ATOM_declare && nt != '=')
+            return js_parse_declare(s);
+        if (a == JS_ATOM_abstract && nt == TOK_IDENT) {
+            if (next_token(s))
+                return -1;
+            if (s->token.val != TOK_CLASS)
+                return js_parse_error(s, "'class' expected after 'abstract'");
+            return js_parse_class(s, FALSE, JSParseExportEnum::JS_PARSE_EXPORT_NAMED);
+        }
+        if (a == JS_ATOM_type && (nt == '{' || nt == '*')) {
+            if (next_token(s))
+                return -1;
+            return js_skip_type_only_module_clause(s);
+        }
+        if (a == JS_ATOM_namespace && nt == TOK_IDENT) {
+            JSAtom nm;
+            if (next_token(s))
+                return -1;
+            nm = ctx->DupAtom(s->token.u.ident.atom);
+            if (js_parse_namespace_decl(s, FALSE)) {
+                ctx->FreeAtom(nm);
+                return -1;
+            }
+            me = add_export_entry(s, m, nm, nm, JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL);
+            ctx->FreeAtom(nm);
+            return me ? 0 : -1;
+        }
+    }
     if ((s->cur_func->js_mode & JS_MODE_TYPES) &&
         (tok == TOK_INTERFACE ||
          (tok == TOK_IDENT && peek_token(s, TRUE) == TOK_IDENT &&
@@ -56,6 +156,9 @@ static __exception int js_parse_export(JSParseState *s)
         first_export = m->export_entries_count;
         has_string_binding = FALSE;
         while (s->token.val != '}') {
+            BOOL type_only;
+            if (js_skip_specifier_type_modifier(s, &type_only))
+                return -1;
             if (s->token.val == TOK_STRING) {
                 if (js_string_find_invalid_codepoint(JS_VALUE_GET_STRING(s->token.u.str.str)) >= 0) {
                     return js_parse_error(s, "contains unpaired surrogate");
@@ -102,11 +205,15 @@ static __exception int js_parse_export(JSParseState *s)
             } else {
                 export_name = ctx->DupAtom(local_name);
             }
-            me = add_export_entry(s, m, local_name, export_name,
-                                  JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL);
+            if (type_only) {
+                me = NULL;
+            } else {
+                me = add_export_entry(s, m, local_name, export_name,
+                                      JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL);
+            }
             ctx->FreeAtom(local_name);
             ctx->FreeAtom(export_name);
-            if (!me)
+            if (!me && !type_only)
                 return -1;
             if (s->token.val != ',')
                 break;
@@ -168,6 +275,13 @@ static __exception int js_parse_export(JSParseState *s)
         }
         break;
     case TOK_DEFAULT:
+        if (MOD_TYPES(s) && s->token.val == TOK_IDENT &&
+            s->token.u.ident.atom == JS_ATOM_abstract && peek_token(s, TRUE) == TOK_IDENT) {
+            if (next_token(s))
+                return -1;
+            if (s->token.val != TOK_CLASS)
+                return js_parse_error(s, "'class' expected after 'abstract'");
+        }
         if (s->token.val == TOK_CLASS) {
             return js_parse_class(s, FALSE, JSParseExportEnum::JS_PARSE_EXPORT_DEFAULT);
         } else if (s->token.val == TOK_FUNCTION ||
@@ -257,6 +371,49 @@ static __exception int js_parse_import(JSParseState *s)
     if (next_token(s))
         return -1;
 
+    if (MOD_TYPES(s) && token_is_pseudo_keyword(s, JS_ATOM_type)) {
+        int nt = peek_token(s, TRUE);
+        BOOL type_only = (nt == '{' || nt == '*');
+        if (nt == TOK_IDENT) {
+            /* 'import type X from' but 'import type from "m"' imports 'type' */
+            JSParsePos pos;
+            js_parse_get_pos(s, &pos);
+            if (next_token(s))
+                return -1;
+            type_only = !(token_is_pseudo_keyword(s, JS_ATOM_from) &&
+                          peek_token(s, TRUE) == TOK_STRING);
+            if (js_parse_seek_token(s, &pos))
+                return -1;
+        }
+        if (type_only) {
+            if (next_token(s))
+                return -1;
+            return js_skip_type_only_module_clause(s);
+        }
+    }
+    if (MOD_TYPES(s) && s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved &&
+        peek_token(s, TRUE) == '=') {
+        /* 'import A = N.b': an alias, lowered to a var */
+        JSAtom alias = ctx->DupAtom(s->token.u.ident.atom);
+        if (next_token(s) || next_token(s))
+            goto alias_fail;
+        if (s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_require &&
+            peek_token(s, TRUE) == '(') {
+            js_parse_error(s, "import = require() is not supported");
+            goto alias_fail;
+        }
+        if (js_define_var(s, alias, TOK_VAR) || js_parse_assign_expr(s))
+            goto alias_fail;
+        emit_op(s, OP_scope_put_var);
+        emit_atom(s, alias);
+        emit_u16(s, s->cur_func->scope_level);
+        ctx->FreeAtom(alias);
+        return js_parse_expect_semi(s);
+    alias_fail:
+        ctx->FreeAtom(alias);
+        return -1;
+    }
+
     first_import = m->import_entries_count;
     if (s->token.val == TOK_STRING) {
         JSValue attributes;
@@ -324,7 +481,9 @@ static __exception int js_parse_import(JSParseState *s)
                 return -1;
 
             while (s->token.val != '}') {
-                BOOL is_string;
+                BOOL is_string, type_only;
+                if (js_skip_specifier_type_modifier(s, &type_only))
+                    return -1;
                 if (s->token.val == TOK_STRING) {
                     is_string = TRUE;
                     if (js_string_find_invalid_codepoint(JS_VALUE_GET_STRING(s->token.u.str.str)) >= 0) {
@@ -365,7 +524,7 @@ static __exception int js_parse_import(JSParseState *s)
                     }
                     local_name = ctx->DupAtom(import_name);
                 }
-                if (add_import(s, m, local_name, import_name, FALSE))
+                if (!type_only && add_import(s, m, local_name, import_name, FALSE))
                     goto fail;
                 ctx->FreeAtom(local_name);
                 ctx->FreeAtom(import_name);
