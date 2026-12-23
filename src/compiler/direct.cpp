@@ -3447,7 +3447,7 @@ static uint32_t d_map(uint32_t v, uint32_t ntemp0, uint32_t bt, uint32_t ti0, ui
 
 /* decode what the resolver produced for one name. Returns 0 if it is a
    form the direct code cannot express. */
-enum { DR_NONE, DR_LOC, DR_LOC_CHECK, DR_ARG, DR_CV, DR_GLOBAL };
+enum { DR_NONE, DR_LOC, DR_LOC_CHECK, DR_ARG, DR_CV, DR_GLOBAL, DR_CV_CHECK };
 
 static int d_decode(const uint8_t *buf, int len, int *idx, int *op, int *chk)
 {
@@ -3471,6 +3471,7 @@ static int d_decode(const uint8_t *buf, int len, int *idx, int *op, int *chk)
     case OP_get_loc_check: case OP_put_loc_check: return DR_LOC_CHECK;
     case OP_get_arg: case OP_put_arg: return DR_ARG;
     case OP_get_var_ref: case OP_put_var_ref: return DR_CV;
+    case OP_get_var_ref_check: case OP_put_var_ref_check: case OP_put_var_ref_check_init: return DR_CV_CHECK;
     case OP_get_var: case OP_get_var_undef: case OP_put_var: case OP_put_var_init: return DR_GLOBAL;
     default: return DR_NONE;
     }
@@ -3660,13 +3661,25 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
             js_dbuf_init(ctx, &bc);
             r = resolve_scope_var(ctx, fd, atom, (int)in->b, scope_op, &bc, Span<uint8_t>(), &ls, 0);
             kind = r < 0 ? DR_NONE : d_decode(bc.buf, (int)bc.size, &idx, &op, &chk);
+            int dbg_op = bc.size ? (int)bc.buf[0] : -1, dbg_len = (int)bc.size;
+            uint32_t terr_atom = 0; int terr_type = 0;
+            if (dbg_len == 6 && dbg_op == OP_throw_error) { terr_atom = get_u32(bc.buf + 1); terr_type = bc.buf[5]; }
             free_bytecode_atoms(rt, ByteSpan(bc.buf, bc.size), TRUE);
             dbuf_free(&bc);
             if (r < 0) {
                 ret = -1;
                 goto drop_silent;
             }
+            if (fd->var_count == nvars_before && kind == DR_NONE && is_put && dbg_len == 1 && dbg_op == OP_drop)
+                break;  /* a store which is silently ignored */
+            if (fd->var_count == nvars_before && kind == DR_NONE && dbg_len == 6 && dbg_op == OP_throw_error &&
+                terr_atom == (uint32_t)atom) {
+                uint32_t kc = f->add_const(ConstKind::atom, (uint64_t)atom | ((uint64_t)terr_type << 32));
+                f->emit_k(RegOp::throwerr, reg, IR_NO_REG, kc);
+                break;
+            }
             if (kind == DR_NONE || fd->var_count != nvars_before) {
+                if (rt->reg_dump_ir) jspal_printf(rt->pal, "DVAR op=%d len=%d nv=%d/%d\n", dbg_op, dbg_len, fd->var_count, nvars_before);
                 why = "unsupported variable form";
                 goto drop;
             }
@@ -3692,7 +3705,7 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
                 bool typed = false;
                 if (kind == DR_LOC || kind == DR_LOC_CHECK)
                     typed = idx < fd->var_count && fd->vars[idx].sig != 0;
-                else if (kind == DR_CV || kind == DR_GLOBAL) {
+                else if (kind == DR_CV || kind == DR_CV_CHECK || kind == DR_GLOBAL) {
                     for (JSFunctionDef *pf = fd; pf && !typed; pf = pf->parent) {
                         if (pf->gsig_count > 0)
                             typed = true;
@@ -3725,6 +3738,10 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
             } else if (kind == DR_CV) {
                 if (idx >= fd->closure_var_count) { why = "closure index"; goto drop; }
                 f->emit_imm(is_put ? RegOp::setcv_any : RegOp::getcv_any, reg, IR_NO_REG, idx);
+            } else if (kind == DR_CV_CHECK) {
+                if (idx >= fd->closure_var_count) { why = "closure index"; goto drop; }
+                f->emit_imm(!is_put ? RegOp::getcvchk_any : op == OP_put_var_ref_check ? RegOp::setcvchk_any : RegOp::setcvinit_any,
+                            reg, IR_NO_REG, idx);
             } else {
                 if (idx >= fd->closure_var_count) { why = "closure index"; goto drop; }
                 uint32_t kc = f->add_const(ConstKind::atom,
