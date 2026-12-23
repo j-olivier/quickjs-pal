@@ -3523,13 +3523,16 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
         if (fd->new_target_var_idx < 0)
             return -1;
     }
-    if (D->uses_arguments && !(fd->js_mode & JS_MODE_STRICT) && fd->has_simple_parameter_list) {
-        why = "mapped arguments";
-        goto drop;
-    }
+    bool mapped_args = D->uses_arguments && !(fd->js_mode & JS_MODE_STRICT) && fd->has_simple_parameter_list;
     if (D->uses_arguments && fd->has_arguments_binding && fd->arguments_var_idx < 0 &&
         add_arguments_var(ctx, fd) < 0)
         return -1;
+    if (mapped_args && fd->arguments_var_idx >= 0) {
+        /* the arguments are implicitly captured: the object holds references to them */
+        for (int i = 0; i < fd->arg_count; i++)
+            if (capture_var(fd, &fd->args[i]))
+                return -1;
+    }
     if (D->uses_funcname && fd->is_func_expr && fd->func_var_idx < 0 &&
         add_func_var(ctx, fd, fd->func_name) < 0)
         return -1;
@@ -3587,7 +3590,8 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
                     (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_NEW_TARGET);
     if (fd->arguments_var_idx >= 0)
         f->emit_imm(RegOp::special_any, (uint32_t)(D->nargs + fd->arguments_var_idx), IR_NO_REG,
-                    (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_ARGUMENTS);
+                    (int32_t)(mapped_args ? OPSpecialObjectEnum::OP_SPECIAL_OBJECT_MAPPED_ARGUMENTS
+                                          : OPSpecialObjectEnum::OP_SPECIAL_OBJECT_ARGUMENTS));
     if (fd->func_var_idx >= 0)
         f->emit_imm(RegOp::special_any, (uint32_t)(D->nargs + fd->func_var_idx), IR_NO_REG,
                     (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_THIS_FUNC);

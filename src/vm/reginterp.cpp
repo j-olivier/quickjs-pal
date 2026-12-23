@@ -641,6 +641,10 @@ static void js_reg_prepare2(JSContext *ctx, JSFunctionBytecode *b, IRFunc *pre)
         f = *pre; /* ownership moves here */
         memset(&res, 0, sizeof(res));
         res.nparams = b->arg_count;
+        for (uint32_t i = 0; i < f.ninsts; i++)
+            if (f.insts[i].op == (uint16_t)RegOp::special_any &&
+                f.insts[i].imm == (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_MAPPED_ARGUMENTS)
+                res.uses_mapped_args = true;
         goto have_ir;
     }
     atoms = (uint32_t *)rt->Malloc(((size_t)b->closure_var_count + 1) * sizeof(uint32_t));
