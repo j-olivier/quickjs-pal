@@ -83,7 +83,7 @@ struct DFin { /* a try with a finally block being compiled */
     struct { int kind, li; } pend[6]; /* jumps (kind 1 break, 2 continue) left through the block, code 3 + index */
     bool has_ret;             /* a return goes through the block, code 2 */
 };
-struct DIter { int level, reg; }; /* a for-of loop: the handler depth inside it and its iterator temp */
+struct DIter { int level, reg; bool is_async; }; /* a for-of loop: the handler depth inside it and its iterator temp */
 struct DLv { int kind; int end; int d; }; /* 1 identifier, 2 member, 3 index */
 
 struct DCtx {
@@ -412,14 +412,34 @@ static void d_push_loop(DCtx *c, uint32_t brk, uint32_t cont)
     c->pending_label = JS_ATOM_NULL;
 }
 
+/* close the async iterator in temp I: call return() unless the iterator is finished or has none, and
+   await the result. The temps I + 1 and I + 2 are free by then. */
+static void d_async_close(DCtx *c, int I)
+{
+    uint32_t it = d_temp(c, I), r = d_temp(c, I + 1), m = d_temp(c, I + 2);
+    uint32_t lskip = d_label(c);
+    d_op(c, RegOp::ld_undef, r);
+    d_op(c, RegOp::seq_any, D_BT, it, r);
+    d_jump(c, RegOp::jtrue_boolean, D_BT, lskip);
+    d_imm(c, RegOp::itercall_any, r, it, 2);
+    d_jump(c, RegOp::jtrue_any, m, lskip);
+    d_imm(c, RegOp::susp, r, IR_NO_REG, 0);
+    d_op(c, RegOp::recv_any, r);
+    d_bind(c, lskip);
+}
+
 /* leave the exception handlers down to the given depth, closing the iterators of the for-of loops left */
 static void d_unwind(DCtx *c, int depth)
 {
     for (int lvl = c->tdepth; lvl > depth; lvl--) {
         d_op(c, RegOp::endtry, IR_NO_REG);
         for (int i = c->nits - 1; i >= 0; i--)
-            if (c->its[i].level == lvl)
-                d_op(c, RegOp::iterclose, d_temp(c, c->its[i].reg));
+            if (c->its[i].level == lvl) {
+                if (c->its[i].is_async)
+                    d_async_close(c, c->its[i].reg);
+                else
+                    d_op(c, RegOp::iterclose, d_temp(c, c->its[i].reg));
+            }
     }
 }
 static bool d_stmt(DCtx *c);
@@ -2353,9 +2373,16 @@ static bool d_stmt(DCtx *c)
         uint32_t ltest = d_label(c), lcont = d_label(c), lbrk = d_label(c);
         int prev, i0 = 0, nblock = 0;
         DInst *block = NULL;
-        bool has_incr = false;
+        bool has_incr = false, is_await = false;
         if (c->nloops >= 16) { ok = d_bail(c, "loops too deep"); break; }
         if (!d_next(c)) { ok = false; break; }
+        if (s->token.val == TOK_AWAIT) {
+            if (c->fd->func_kind != JS_FUNC_ASYNC && c->fd->func_kind != JS_FUNC_ASYNC_GENERATOR) {
+                ok = d_bail(c, "for await outside an async function"); break;
+            }
+            is_await = true;
+            if (!d_next(c)) { ok = false; break; }
+        }
         if (s->token.val != '(') { ok = d_bail(c, "for await"); break; }
         if (!d_next(c)) { ok = false; break; }
         prev = d_push_scope(c);
@@ -2400,6 +2427,7 @@ static bool d_stmt(DCtx *c)
                 if (js_parse_seek_token(s, &hp)) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
             } else {
                 bool is_of = s->token.val != TOK_IN;
+                if (is_await && !is_of) { c->ctx->Free(hblock); ok = d_bail(c, "for await in"); break; }
                 int base0 = c->base, I = base0, E, V;
                 uint32_t lcont = d_label(c), lbrk = d_label(c), ldone = d_label(c), lexc = IR_NO_LABEL;
                 DLoop *l;
@@ -2413,9 +2441,11 @@ static bool d_stmt(DCtx *c)
                 if (is_of ? !d_assign(c, base0) : !d_expr(c, base0)) { c->ctx->Free(hblock); ok = false; break; }
                 d_leave(c, c->cur_scope);  /* close the scope after the expression: the closures see the TDZ values */
                 if (is_of) {
-                    d_op(c, RegOp::forof_start, d_temp(c, I), d_temp(c, I));
+                    d_op(c, is_await ? RegOp::forawait_start : RegOp::forof_start, d_temp(c, I), d_temp(c, I));
                     d_temp(c, I + 1);
                     E = I + 2; V = I + 3;
+                    if (is_await)
+                        d_temp(c, I + 4);
                 } else {
                     d_op(c, RegOp::forin_start, d_temp(c, I), d_temp(c, I));
                     V = I + 1; E = 0;
@@ -2430,14 +2460,26 @@ static bool d_stmt(DCtx *c)
                     c->tdepth++;
                     l->ctdepth = c->tdepth;
                     c->its[c->nits].level = c->tdepth;
+                    c->its[c->nits].is_async = is_await;
                     c->its[c->nits++].reg = I;
-                    c->base = base0 + 4;
+                    c->base = base0 + (is_await ? 5 : 4);
                 } else {
                     c->base = base0 + 2;
                 }
                 d_bind(c, lcont);
+                if (is_await) {
+                    /* exceptions of next() do not close the iterator */
+                    d_op(c, RegOp::endtry, IR_NO_REG);
+                    d_op(c, RegOp::forawait_next, d_temp(c, V), d_temp(c, I));
+                    d_imm(c, RegOp::susp, d_temp(c, V), IR_NO_REG, 0);
+                    d_op(c, RegOp::recv_any, d_temp(c, V));
+                    d_op(c, RegOp::getvaldone_any, d_temp(c, V), d_temp(c, I));
+                    d_jump(c, RegOp::settry, d_temp(c, E), lexc);
+                    d_jump(c, RegOp::jtrue_any, d_temp(c, V + 1), ldone);
+                } else {
                 nx = d_new(c, (uint16_t)(is_of ? RegOp::forof_next : RegOp::forin_next), DK_PLAIN);
                 nx->a = d_temp(c, V); nx->b = d_temp(c, I); nx->label = ldone;
+                }
                 if (hname != JS_ATOM_NULL)
                     d_vput(c, d_temp(c, V), hname, htok == TOK_LET || htok == TOK_CONST ? 1 : 0);
                 else if (!d_paste(c, hblock, hn)) { hblock = NULL; ok = false; break; }
