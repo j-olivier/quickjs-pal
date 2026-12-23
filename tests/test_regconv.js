@@ -228,3 +228,44 @@ print("regconv OK");
     async function ae() { throw new Error('boom'); }
     ae().catch(function (e) { assert(e.message, 'boom'); });
 })();
+
+/* yield* and for await */
+{
+    function* inner() { try { const a = yield 1; const b = yield a + 1; return b * 2; } finally { log.push('fin'); } }
+    function* outer() { const r = yield* inner(); yield r; yield* [7, 8]; return 'end'; }
+    var log = [];
+    var g = outer(), out = [];
+    out.push(g.next().value, g.next(10).value, g.next(5).value, g.next().value, g.next().value, g.next().value);
+    assert(out.join(), '1,11,10,7,8,end');
+    assert(log.join(), 'fin');
+    log = [];
+    g = outer(); g.next();
+    assert(g.return(42).value, 42);
+    assert(log.join(), 'fin');
+    log = [];
+    g = outer(); g.next();
+    var thrown = '';
+    try { g.throw(new Error('boom')); } catch (e) { thrown = e.message; }
+    assert(thrown, 'boom');
+    assert(log.join(), 'fin');
+    var r2 = 0;
+    try { (function*() { yield* 5; })().next(); } catch (e) { r2 = e instanceof TypeError; }
+    assert(r2, true);
+
+    async function* ag() { try { yield 1; yield 2; yield 3; } finally { log.push('agfin'); } }
+    async function* ag2() { yield 0; yield* ag(); yield 4; }
+    async function fa() {
+        var s = [];
+        for await (var x of ag2()) s.push(x);
+        for await (var y of ag()) { s.push(y); if (y == 2) break; }
+        for await (var z of [Promise.resolve(9), 10]) s.push(z);
+        try { for await (var w of ag()) { throw new Error('x'); } } catch (e) { s.push(e.message); }
+        return s.join();
+    }
+    log = [];
+    var res;
+    fa().then(function(v) { res = v; });
+    var spin = 0;
+    (function drain() { if (res === undefined && spin++ < 50) Promise.resolve().then(drain); else
+        assert(res, '0,1,2,3,4,1,2,9,10,x'); })();
+}

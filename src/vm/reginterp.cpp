@@ -99,6 +99,7 @@ static bool js_reg_has_try(const IRFunc &f)
     for (uint32_t i = 0; i < f.ninsts; i++)
         if (f.insts[i].op == (uint16_t)RegOp::settry ||
             f.insts[i].op == (uint16_t)RegOp::forof_start ||
+            f.insts[i].op == (uint16_t)RegOp::forawait_start ||
             f.insts[i].op == (uint16_t)RegOp::forof_next ||
             f.insts[i].op == (uint16_t)RegOp::arrpush ||
             f.insts[i].op == (uint16_t)RegOp::arrappend ||
@@ -373,11 +374,31 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
                 x->x = (int32_t)(uint32_t)payload;
                 x->y = (int32_t)(uint32_t)(payload >> 32);
                 break;
+            case RegOp::forawait_next:
+            case RegOp::iternext_any:
+                if (in.b + 1u >= f.nregs)
+                    goto done;
+                x->x = 0;
+                break;
+            case RegOp::itercall_any:
+                if (in.a + 1u >= f.nregs)
+                    goto done;
+                x->x = in.imm;
+                break;
+            case RegOp::getvaldone_any:
+                if (in.a + 1u >= f.nregs)
+                    goto done;
+                x->x = 0;
+                break;
+            case RegOp::chkiterobj:
+                x->x = 0;
+                break;
+            case RegOp::forawait_start:
             case RegOp::forof_start:
             case RegOp::forof_next:
                 if (in.a + 1u >= f.nregs || in.b + 1u >= f.nregs)
                     goto done;
-                if (op == RegOp::forof_start) {
+                if (op != RegOp::forof_next) {
                     x->x = 0;
                     break;
                 }
@@ -1126,10 +1147,77 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
         case RO(closeloc):
             close_lexical_var(ctx, b, sf, in->x);
             break;
-        case RO(forof_start): {
+        case RO(forawait_next): {
+            JSValue r;
+            SETPC();
+            r = ctx->Call(regs[in->b + 1], regs[in->b], 0, NULL);
+            if (JS_IsException(r))
+                goto exception;
+            set_value(ctx, &RA, r);
+            break;
+        }
+        case RO(iternext_any): {
+            JSValue r;
+            SETPC();
+            r = ctx->Call(regs[in->b + 1], RB, 1, (JSValueConst *)&RA);
+            if (JS_IsException(r))
+                goto exception;
+            set_value(ctx, &RA, r);
+            break;
+        }
+        case RO(chkiterobj):
+            if (unlikely(!JS_IsObject(RA))) {
+                SETPC();
+                ctx->ThrowTypeError("iterator must return an object");
+                goto exception;
+            }
+            break;
+        case RO(itercall_any): {
+            JSValue method, r;
+            int missing;
+            SETPC();
+            method = ctx->GetProperty(RB, (in->x & 1) ? JS_ATOM_throw : JS_ATOM_return);
+            if (JS_IsException(method))
+                goto exception;
+            if (JS_IsUndefined(method) || JS_IsNull(method)) {
+                ctx->FreeValue(method);
+                missing = 1;
+            } else {
+                if (in->x & 2)
+                    r = JS_CallFree(ctx, method, RB, 0, NULL);
+                else
+                    r = JS_CallFree(ctx, method, RB, 1, (JSValueConst *)&RA);
+                if (JS_IsException(r))
+                    goto exception;
+                set_value(ctx, &RA, r);
+                missing = 0;
+            }
+            set_value(ctx, &regs[in->a + 1], ctx->NewBool(missing));
+            break;
+        }
+        case RO(getvaldone_any): {
+            JSValue value;
+            BOOL done;
+            if (unlikely(!JS_IsObject(RA))) {
+                SETPC();
+                ctx->ThrowTypeError("iterator must return an object");
+                goto exception;
+            }
+            SETPC();
+            value = JS_IteratorGetCompleteValue(ctx, RA, &done);
+            if (JS_IsException(value))
+                goto exception;
+            set_value(ctx, &RA, value);
+            set_value(ctx, &regs[in->a + 1], ctx->NewBool(done));
+            if (done)
+                set_value(ctx, &RB, JS_UNDEFINED);
+            break;
+        }
+        case RO(forof_start):
+        case RO(forawait_start): {
             JSValue it, method;
             SETPC();
-            it = ctx->GetIterator(RB, FALSE);
+            it = ctx->GetIterator(RB, in->op == RO(forawait_start));
             if (JS_IsException(it))
                 goto exception;
             set_value(ctx, &RA, it);
@@ -1279,7 +1367,7 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
             sf->cur_sp = mb + 1;
             rt->call_stack_top = (uint8_t *)argbuf;
             rt->current_stack_frame = sf->prev_frame;
-            return ctx->NewInt32(in->op == RO(ginit) ? 3 : (in->x == 0 ? 0 : 1));
+            return ctx->NewInt32(in->op == RO(ginit) ? 3 : in->x);
         }
         case RO(recv_any):
         case RO(recv2_any): {

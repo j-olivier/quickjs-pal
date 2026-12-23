@@ -214,6 +214,12 @@ REGOP(delglobal, RK, RF_THROWS | RF_SIDE, atom, RD(any), RNO, RNO)
 REGOP(stglobinit, RK, RF_THROWS | RF_IC | RF_SIDE, atom, RU(any), RNO, RNO) /* initialise a global lexical variable */
 REGOP(chkuninit_any, RI, RF_THROWS, none, RU(any), RNO, RNO) /* ReferenceError if already initialised (this in a derived constructor), imm = local index */
 REGOP(privin_any, R3, RF_THROWS, none, RD(any), RU(any), RU(any)) /* A = (private name C) in B */
+REGOP(forawait_start, R2, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO) /* A, A+1 = async iterator and next of B */
+REGOP(forawait_next, R2, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO)  /* A = call next B+1 on iterator B */
+REGOP(iternext_any, R2, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO)   /* A = next(A) of iterator B, next method B+1 */
+REGOP(chkiterobj, R1, RF_THROWS, none, RU(any), RNO, RNO)                    /* TypeError unless A is an object */
+REGOP(itercall_any, RRI, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO)   /* A = B.throw/return(A), A+1 = method missing; imm bit0 throw, bit1 no argument */
+REGOP(getvaldone_any, R2, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO)  /* A = value of result A, A+1 = done; B (iterator) cleared when done */
 REGOP(stglobal, RK, RF_THROWS | RF_IC | RF_SIDE, atom, RU(any), RNO, RNO)
 
 /* ---- calls (callee, this and argument registers follow word 0) ---- */

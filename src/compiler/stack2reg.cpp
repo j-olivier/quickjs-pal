@@ -91,6 +91,7 @@ enum Kind : uint8_t {
     K_SET_PROTO, K_CHECK_BRAND, K_ADD_BRAND, K_GET_PRIV, K_PUT_PRIV, K_DEF_PRIV,
     K_GET_SUPER_VALUE, K_CHECK_CTOR_RET, K_PRIVATE_SYMBOL,
     K_FOR_OF_START, K_FOR_OF_NEXT, K_FOR_IN_START, K_FOR_IN_NEXT, K_ITER_CLOSE,
+    K_FOR_AWAIT_START, K_FOR_AWAIT_NEXT, K_ITER_NEXT, K_ITER_CALL, K_ITER_CHECK, K_ITER_GETVD, K_YIELD_STAR,
 };
 
 static Kind kind_of(unsigned op)
@@ -243,6 +244,13 @@ static Kind kind_of(unsigned op)
     case OPS_for_in_start: return K_FOR_IN_START;
     case OPS_for_in_next: return K_FOR_IN_NEXT;
     case OPS_iterator_close: return K_ITER_CLOSE;
+    case OPS_for_await_of_start: return K_FOR_AWAIT_START;
+    case OPS_for_await_of_next: return K_FOR_AWAIT_NEXT;
+    case OPS_iterator_next: return K_ITER_NEXT;
+    case OPS_iterator_call: return K_ITER_CALL;
+    case OPS_iterator_check_object: return K_ITER_CHECK;
+    case OPS_iterator_get_value_done: return K_ITER_GETVD;
+    case OPS_yield_star: case OPS_async_yield_star: return K_YIELD_STAR;
     case OPS_catch: return K_CATCH;
     case OPS_gosub: return K_GOSUB;
     case OPS_ret: return K_RET;
@@ -579,14 +587,16 @@ bool Conv::explore()
                 nst = sn.parent;
             } else if (op == OPS_iterator_close && d - 1 == sn.slot && sn.kind == 1) {
                 nst = sn.parent;
-            } else if (!term && op != OPS_gosub && op != OPS_for_of_next && d - npop <= sn.slot) {
+            } else if (!term && op != OPS_gosub && op != OPS_for_of_next &&
+                       op != OPS_for_await_of_next && op != OPS_iterator_get_value_done && d - npop <= sn.slot) {
                 return fail("operation consumes a special stack slot", pc, (int)op);
             }
         } else if (op == OPS_nip_catch || op == OPS_ret) {
             return fail("unbalanced handler", pc, (int)op);
         }
         switch (op) {
-        case OPS_for_of_start: {
+        case OPS_for_of_start:
+        case OPS_for_await_of_start: {
             /* the iterator, its next method and the marker of the implicit handler that closes it */
             uint32_t level = cst ? nodes[cst - 1].level : 0;
             if (level >= MAX_TRY_NEST)
@@ -925,11 +935,11 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
         kc = konst(ConstKind::atom, rd_u32(p + 1));
         f->emit_k(RegOp::privsym_any, S(d), IR_NO_REG, kc);
         break;
-    case K_FOR_OF_START: {
+    case K_FOR_OF_START: case K_FOR_AWAIT_START: {
         uint32_t over = f->new_label(), handler = f->new_label();
         if (d < 1)
             return fail("stack underflow", pc, (int)op);
-        f->emit(RegOp::forof_start, S(d - 1), S(d - 1));
+        f->emit(k == K_FOR_AWAIT_START ? RegOp::forawait_start : RegOp::forof_start, S(d - 1), S(d - 1));
         f->emit_jump(RegOp::settry, S(d + 1), IR_NO_REG, handler);
         f->emit_jump(RegOp::jmp, IR_NO_REG, IR_NO_REG, over);
         if (!f->bind(handler))
@@ -989,6 +999,45 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
         }
         break;
     }
+    case K_FOR_AWAIT_NEXT:
+        if (d < 3)
+            return fail("stack underflow", pc, (int)op);
+        /* exceptions of next() do not close the iterator */
+        f->emit(RegOp::endtry, IR_NO_REG);
+        f->emit(RegOp::forawait_next, S(d), S(d - 3));
+        break;
+    case K_ITER_NEXT:
+        if (d < 4)
+            return fail("stack underflow", pc, (int)op);
+        f->emit(RegOp::iternext_any, S(d - 1), S(d - 4));
+        break;
+    case K_ITER_CALL:
+        if (d < 4)
+            return fail("stack underflow", pc, (int)op);
+        f->emit_imm(RegOp::itercall_any, S(d - 1), S(d - 4), (int32_t)p[1]);
+        break;
+    case K_ITER_CHECK:
+        f->emit(RegOp::chkiterobj, S(d - 1));
+        break;
+    case K_ITER_GETVD: {
+        uint32_t over = f->new_label(), handler = f->new_label();
+        if (d < 4)
+            return fail("stack underflow", pc, (int)op);
+        f->emit(RegOp::getvaldone_any, S(d - 1), S(d - 4));
+        /* arm the handler that closes the iterator again */
+        f->emit_jump(RegOp::settry, S(d - 2), IR_NO_REG, handler);
+        f->emit_jump(RegOp::jmp, IR_NO_REG, IR_NO_REG, over);
+        if (!f->bind(handler))
+            break;
+        f->emit(RegOp::iterclose_throw, S(d - 4), S(d - 2));
+        if (!f->bind(over))
+            break;
+        break;
+    }
+    case K_YIELD_STAR:
+        f->emit_imm(RegOp::susp, S(d - 1), IR_NO_REG, 2);
+        f->emit(RegOp::recv2_any, S(d - 1), S(d));
+        break;
     case K_ITER_CLOSE:
         if (d < 3)
             return fail("stack underflow", pc, (int)op);
@@ -1480,7 +1529,7 @@ bool stack2reg(const S2RInput &in, IRFunc *out, S2RResult *res)
             unsigned o = in.code[q];
             if (o == 0 || o >= OPS_COUNT || q + op_table[o].size > len)
                 break;
-            if (o == OPS_catch || o == OPS_for_of_start) ncatch++;
+            if (o == OPS_catch || o == OPS_for_of_start || o == OPS_for_await_of_start) ncatch++;
             else if (o == OPS_gosub) ngosub++;
             else if (o == OPS_ret) nret++;
             q += op_table[o].size;
