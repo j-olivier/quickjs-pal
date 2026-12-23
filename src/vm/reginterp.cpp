@@ -103,6 +103,8 @@ static bool js_reg_has_try(const IRFunc &f)
             f.insts[i].op == (uint16_t)RegOp::arrpush ||
             f.insts[i].op == (uint16_t)RegOp::arrappend ||
             f.insts[i].op == (uint16_t)RegOp::applyfn ||
+            f.insts[i].op == (uint16_t)RegOp::susp ||
+            f.insts[i].op == (uint16_t)RegOp::ginit ||
             f.insts[i].op == (uint16_t)RegOp::defclass_any ||
             f.insts[i].op == (uint16_t)RegOp::defmethod_any ||
             f.insts[i].op == (uint16_t)RegOp::getsuperval_any)
@@ -392,6 +394,10 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
             case RegOp::topkey_any:
             case RegOp::copyx_any:
             case RegOp::chkctor:
+            case RegOp::ginit:
+            case RegOp::recv_any:
+            case RegOp::recv2_any:
+            case RegOp::retasync:
             case RegOp::privin_any:
             case RegOp::getsuper_any:
             case RegOp::sethome_any:
@@ -444,6 +450,7 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
                 break;
             case RegOp::closeloc:
             case RegOp::usingchk_any:
+            case RegOp::susp:
             case RegOp::chkuninit_any:
             case RegOp::chkinit_any:
             case RegOp::chkinit_i32:
@@ -545,8 +552,7 @@ static void js_reg_prepare2(JSContext *ctx, JSFunctionBytecode *b, IRFunc *pre)
     int i;
 
     b->reg_state = JS_REG_UNSUPPORTED;
-    if (b->func_kind != JS_FUNC_NORMAL || b->is_direct_or_indirect_eval ||
-        b->byte_code_len <= 0) {
+    if (b->is_direct_or_indirect_eval || b->byte_code_len <= 0) {
         if (pre)
             pre->destroy();
         return;
@@ -573,6 +579,7 @@ static void js_reg_prepare2(JSContext *ctx, JSFunctionBytecode *b, IRFunc *pre)
     in.var_ref_atoms = atoms;
     in.nvar_refs = (uint32_t)b->closure_var_count;
     in.atom_length = JS_ATOM_length;
+    in.suspendable = b->func_kind != JS_FUNC_NORMAL;
     if (!stack2reg(in, &f, &res))
     {
             if (res.op >= 0 && res.op < 512)
@@ -1000,10 +1007,20 @@ static no_inline JSValue js_reg_ldglobal_undef(JSContext *ctx, JSFunctionBytecod
     return ctx->DupValue(v);
 }
 
+static JSValue js_reg_resume(JSContext *ctx, JSAsyncFunctionState *s)
+{
+    JSStackFrame *sf = &s->frame;
+    JSObject *p = JS_VALUE_GET_OBJ(sf->cur_func);
+    JSFunctionBytecode *b = p->u.func.function_bytecode;
+    return js_reg_call(ctx, sf->cur_func, p, b, s->this_val, JS_UNDEFINED, s->argc,
+                       sf->arg_buf + b->reg_code->nregs, 0, s);
+}
+
 static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
                            JSObject *p, JSFunctionBytecode *b,
                            JSValueConst this_obj, JSValueConst new_target,
-                           int argc, JSValue *argv, int steal)
+                           int argc, JSValue *argv, int steal,
+                           JSAsyncFunctionState *as)
 {
     JSRuntime *rt = caller_ctx->rt;
     JSContext *ctx = b->realm;
@@ -1021,6 +1038,26 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
     const RXInst *handlers[16]; /* active exception handlers (settry), innermost last */
     uint32_t nhandlers = 0;
 
+    if (as) {
+        /* generator or async function: the registers live in the heap frame */
+        frame_size = sizeof(JSValue) * ((size_t)rc->max_argc + 1);
+        if (rt->CheckStackOverflow(JS_CALL_STACK_OVERHEAD))
+            return caller_ctx->ThrowStackOverflow();
+        argbuf = (JSValue *)rt->CallStackAlloc(frame_size);
+        if (!argbuf)
+            return caller_ctx->ThrowStackOverflow();
+        sf = &as->frame;
+        regs = sf->arg_buf;
+        sf->cur_sp = NULL; /* running */
+        sf->prev_frame = rt->current_stack_frame;
+        rt->current_stack_frame = sf;
+        ip = insts + as->reg_ip;
+        for (nhandlers = 0; nhandlers < as->reg_nhandlers; nhandlers++)
+            handlers[nhandlers] = insts + as->reg_handlers[nhandlers];
+        if (as->throw_flag)
+            goto exception;
+        goto have_frame;
+    }
     frame_size = sizeof(JSValue) * ((size_t)nregs + rc->max_argc) +
         sizeof(JSVarRef *) * b->var_ref_count;
     if (rt->CheckStackOverflow(JS_CALL_STACK_OVERHEAD))
@@ -1060,6 +1097,7 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
     sf->prev_frame = rt->current_stack_frame;
     rt->current_stack_frame = sf;
 
+  have_frame:
 #define RA regs[in->a]
 #define RB regs[in->b]
 #define RC regs[in->c]
@@ -1219,6 +1257,48 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
         case RO(ld_uninit):
             set_value(ctx, &RA, JS_UNINITIALIZED);
             break;
+        case RO(susp):
+        case RO(ginit): {
+            JSValue *mb;
+            uint32_t k;
+            if (unlikely(!as)) {
+                SETPC();
+                ctx->ThrowInternalError("suspension outside of a generator");
+                goto exception;
+            }
+            mb = regs + nregs + as->argc;
+            if (in->op == RO(susp)) {
+                mb[0] = RA;
+                RA = JS_UNDEFINED;
+            }
+            SETPC();
+            as->reg_ip = (uint32_t)(ip - insts);
+            as->reg_nhandlers = (uint8_t)nhandlers;
+            for (k = 0; k < nhandlers; k++)
+                as->reg_handlers[k] = (uint32_t)(handlers[k] - insts);
+            sf->cur_sp = mb + 1;
+            rt->call_stack_top = (uint8_t *)argbuf;
+            rt->current_stack_frame = sf->prev_frame;
+            return ctx->NewInt32(in->op == RO(ginit) ? 3 : (in->x == 0 ? 0 : 1));
+        }
+        case RO(recv_any):
+        case RO(recv2_any): {
+            JSValue *mb = regs + nregs + as->argc;
+            set_value(ctx, &RA, mb[0]);
+            mb[0] = JS_UNDEFINED;
+            if (in->op == RO(recv2_any)) {
+                set_value(ctx, &RB, mb[1]);
+                mb[1] = JS_UNDEFINED;
+            }
+            break;
+        }
+        case RO(retasync): {
+            JSValue *mb = regs + nregs + as->argc;
+            mb[0] = RA;
+            RA = JS_UNDEFINED;
+            ret_val = JS_UNDEFINED;
+            goto done;
+        }
         case RO(throwerr): {
             JSAtom atom = (JSAtom)in->x;
             SETPC();
@@ -2529,6 +2609,13 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
     }
     ret_val = JS_EXCEPTION;
  done:
+    if (as) {
+        /* the driver closes the variables and frees the frame */
+        sf->cur_sp = regs + nregs + as->argc + 1;
+        rt->call_stack_top = (uint8_t *)argbuf;
+        rt->current_stack_frame = sf->prev_frame;
+        return ret_val;
+    }
     if (unlikely(b->var_ref_count != 0))
         close_var_refs(rt, b, sf);
     for (i = 0; i < nregs; i++)

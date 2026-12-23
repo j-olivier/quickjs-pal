@@ -277,6 +277,8 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
     if (unlikely(func_obj.tag() != JS_TAG_OBJECT)) {
         if (flags & JS_CALL_FLAG_GENERATOR) {
             JSAsyncFunctionState *s = (JSAsyncFunctionState *)func_obj.as_ptr();
+            if (s->is_reg)
+                return js_reg_resume(caller_ctx, s);
             /* func_obj get contains a pointer to JSFuncAsyncState */
             /* the stack frame is already allocated */
             sf = &s->frame;

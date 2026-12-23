@@ -50,6 +50,7 @@ struct S2RInput {
     const uint32_t *var_ref_atoms;
     uint32_t nvar_refs;
     uint32_t atom_length; /* atom of "length", used by get_length */
+    bool suspendable;     /* generator or async function: returns are return_async */
 };
 
 struct S2RResult {

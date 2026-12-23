@@ -202,6 +202,12 @@ REGOP(rest_any, RI, RF_THROWS | RF_SIDE, none, RD(any), RNO, RNO) /* A = array o
 REGOP(special_any, RI, RF_THROWS, none, RD(any), RNO, RNO) /* arguments, this function, new.target, ... imm = kind */
 REGOP(ldglobal, RK, RF_THROWS | RF_IC, atom, RD(any), RNO, RNO)
 REGOP(ldglobal_undef, RK, RF_THROWS | RF_IC, atom, RD(any), RNO, RNO) /* typeof of an unresolved name gives undefined */
+/* suspension (generators and async functions): the value register A goes to the driver mailbox */
+REGOP(susp, RI, RF_SIDE, none, RU(any), RNO, RNO)       /* suspend; imm 0 await, 1 yield; resumes at the next instruction */
+REGOP(ginit, N, RF_SIDE, none, RNO, RNO, RNO)           /* initial yield of a generator */
+REGOP(recv_any, R1, RF_SIDE, none, RD(any), RNO, RNO)   /* A = value sent on resume */
+REGOP(recv2_any, R2, RF_SIDE, none, RD(any), RD(any), RNO) /* A = value sent on resume, B = completion kind */
+REGOP(retasync, R1, RF_TERM, none, RU(any), RNO, RNO)   /* return A from a generator or async function */
 REGOP(throwerr, RK, RF_TERM | RF_THROWS, atom, RD(any), RNO, RNO) /* A is unused; throw the error of kind (payload high) about the atom */
 REGOP(usingchk_any, RRI, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO) /* A = disposal method of B for hint imm */
 REGOP(delglobal, RK, RF_THROWS | RF_SIDE, atom, RD(any), RNO, RNO)

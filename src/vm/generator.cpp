@@ -8,6 +8,52 @@
  */
 
 /* JSAsyncFunctionState (used by generator and async functions) */
+static JSAsyncFunctionState *async_func_init_reg(JSContext *ctx,
+                                                 JSValueConst func_obj, JSValueConst this_obj,
+                                                 int argc, JSValueConst *argv)
+{
+    JSAsyncFunctionState *s;
+    JSObject *p = JS_VALUE_GET_OBJ(func_obj);
+    JSFunctionBytecode *b = p->u.func.function_bytecode;
+    JSRegCode *rc = b->reg_code;
+    JSStackFrame *sf;
+    size_t nvals = (size_t)rc->nregs + (size_t)argc + 2;
+    int i;
+
+    s = (JSAsyncFunctionState *)ctx->Malloc(sizeof(*s) + sizeof(JSValue) * nvals + sizeof(JSVarRef *) * b->var_ref_count);
+    if (!s)
+        return NULL;
+    memset(s, 0, sizeof(*s));
+    js_rc(s)->ref_count = 1;
+    add_gc_object(ctx->rt, &s->header, JS_GC_OBJ_TYPE_ASYNC_FUNCTION);
+
+    sf = &s->frame;
+    sf->js_mode = b->js_mode | JS_MODE_ASYNC;
+    sf->cur_pc = b->byte_code_buf;
+    sf->arg_buf = (JSValue *)(s + 1);
+    sf->cur_func = ctx->DupValue(func_obj);
+    s->this_val = ctx->DupValue(this_obj);
+    s->argc = argc;
+    s->is_reg = 1;
+    sf->arg_count = b->arg_count;
+    sf->var_buf = sf->arg_buf + b->arg_count;
+    sf->cur_sp = sf->arg_buf + nvals - 1; /* after the first mailbox value */
+    sf->var_refs = (JSVarRef **)(sf->arg_buf + nvals);
+    for (i = 0; i < b->var_ref_count; i++)
+        sf->var_refs[i] = NULL;
+    for (i = 0; i < (int)nvals; i++)
+        sf->arg_buf[i] = JS_UNDEFINED;
+    for (i = 0; i < argc; i++) {
+        sf->arg_buf[rc->nregs + i] = ctx->DupValue(argv[i]);
+        if (i < b->arg_count)
+            sf->arg_buf[i] = ctx->DupValue(argv[i]);
+    }
+    s->resolving_funcs[0] = JS_UNDEFINED;
+    s->resolving_funcs[1] = JS_UNDEFINED;
+    s->is_completed = FALSE;
+    return s;
+}
+
 static JSAsyncFunctionState *async_func_init(JSContext *ctx,
                                              JSValueConst func_obj, JSValueConst this_obj,
                                              int argc, JSValueConst *argv)
@@ -21,6 +67,8 @@ static JSAsyncFunctionState *async_func_init(JSContext *ctx,
     p = JS_VALUE_GET_OBJ(func_obj);
     b = p->u.func.function_bytecode;
     arg_buf_len = max_int(b->arg_count, argc);
+    if (ctx->rt->reg_vm && js_reg_ready(ctx, b))
+        return async_func_init_reg(ctx, func_obj, this_obj, argc, argv);
     s = (JSAsyncFunctionState *)ctx->Malloc(sizeof(*s) + sizeof(JSValue) * (arg_buf_len + b->var_count + b->stack_size) + sizeof(JSVarRef *) * b->var_ref_count);
     if (!s)
         return NULL;

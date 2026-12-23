@@ -1154,6 +1154,13 @@ typedef struct JSAsyncFunctionState {
     BOOL is_completed; /* TRUE if the function has returned. The stack
                           frame is no longer valid */
     JSValue resolving_funcs[2]; /* only used in JS async functions */
+    /* register VM frames: the frame holds nregs registers, a copy of the
+       arguments and a two value mailbox exchanged with the driver (cur_sp
+       points after the mailbox value while suspended) */
+    uint32_t reg_ip; /* index of the instruction to resume at */
+    uint8_t is_reg;
+    uint8_t reg_nhandlers;
+    uint32_t reg_handlers[16]; /* instruction index of the active handlers */
     JSStackFrame frame;
     /* arg_buf, var_buf, stack_buf and var_refs follow */
 } JSAsyncFunctionState;

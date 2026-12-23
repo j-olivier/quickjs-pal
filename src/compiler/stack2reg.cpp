@@ -83,6 +83,7 @@ enum Kind : uint8_t {
     K_POST_INC, K_POST_DEC, K_CALL_CONSTRUCTOR,
     K_CHECK_I32, K_CHECK_F64, K_BIN_I32, K_CHECK_ARR, K_GET_EL, K_PUT_EL,
     K_SET_LOC_UNINIT, K_GET_LOC_CHECK, K_PUT_LOC_CHECK, K_PUT_LOC_INIT, K_PRIVATE_IN, K_THROW_ERROR, K_USING_CHECK, K_DELETE_VAR,
+    K_AWAIT, K_YIELD, K_INITIAL_YIELD, K_RETURN_ASYNC,
     K_CATCH, K_GOSUB, K_RET, K_NIP_CATCH,
     K_REST, K_APPEND, K_DEFINE_ARRAY_EL, K_TO_OBJECT, K_TO_PROPKEY, K_COPY_DATA, K_CLOSE_LOC,
     K_SET_LOC_CHECK, K_GET_VAR_REF_CHECK, K_PUT_VAR_REF_CHECK, K_PUT_VAR_REF_INIT,
@@ -197,6 +198,10 @@ static Kind kind_of(unsigned op)
     case OPS_put_loc_check_init: return K_PUT_LOC_INIT;
     case OPS_private_in: return K_PRIVATE_IN;
     case OPS_throw_error: return K_THROW_ERROR;
+    case OPS_await: return K_AWAIT;
+    case OPS_yield: return K_YIELD;
+    case OPS_initial_yield: return K_INITIAL_YIELD;
+    case OPS_return_async: return K_RETURN_ASYNC;
     case OPS_using_check: return K_USING_CHECK;
     case OPS_delete_var: return K_DELETE_VAR;
     case OPS_put_var_init: return K_PUT_VAR;
@@ -1277,10 +1282,28 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
         }
         break;
     }
+    case K_AWAIT:
+        f->emit_imm(RegOp::susp, S(d - 1), IR_NO_REG, 0);
+        f->emit(RegOp::recv_any, S(d - 1));
+        break;
+    case K_YIELD:
+        f->emit_imm(RegOp::susp, S(d - 1), IR_NO_REG, 1);
+        f->emit(RegOp::recv2_any, S(d - 1), S(d));
+        break;
+    case K_INITIAL_YIELD:
+        f->emit(RegOp::ginit);
+        break;
+    case K_RETURN_ASYNC:
+        f->emit(RegOp::retasync, S(d - 1));
+        break;
     case K_RETURN:
+        if (in->suspendable)
+            return fail("plain return in a generator", pc, (int)op);
         f->emit(RegOp::ret_any, S(d - 1));
         break;
     case K_RETURN_UNDEF:
+        if (in->suspendable)
+            return fail("plain return in a generator", pc, (int)op);
         f->emit(RegOp::retvoid);
         break;
     case K_THROW:

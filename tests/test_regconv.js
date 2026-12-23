@@ -206,3 +206,25 @@ print("regconv OK");
     function ro() { const c = 1; try { c = 2; } catch (e) { return e.name; } }
     assert(ro(), 'TypeError');
 })();
+
+/* generators and async functions in the register VM (print the result: the checks run after the jobs) */
+(function () {
+    function* g(a) { var x = yield a; var y = yield x + 1; return x + y; }
+    var it = g(1), r = [];
+    r.push(it.next().value); r.push(it.next(10).value); var last = it.next(5); r.push(last.value, last.done);
+    assert(r.join(), '1,11,15,true');
+    function* g2() { try { yield 1; yield 2; } finally { yield 'f'; } }
+    var i2 = g2(); i2.next(); assert(i2.return(9).value, 'f'); assert(i2.next().value, 9);
+    function* g3() { try { yield 1; } catch (e) { yield 'c' + e; } }
+    var i3 = g3(); i3.next(); assert(i3.throw('x').value, 'cx');
+    function* g4() { for (var i = 0; i < 3; i++) yield i; }
+    assert([...g4()].join(), '0,1,2');
+    function* g5(a, b) { yield arguments.length; yield a + b; }
+    assert([...g5(1, 2, 3)].join(), '3,3');
+    var log = [];
+    async function af(x) { log.push('a'); var v = await x; log.push('b' + v); try { await Promise.reject('e'); } catch (e) { log.push(e); } return v * 2; }
+    af(4).then(function (v) { log.push('r' + v); assert(log.join(), 'a,s,b4,e,r8'); });
+    log.push('s');
+    async function ae() { throw new Error('boom'); }
+    ae().catch(function (e) { assert(e.message, 'boom'); });
+})();
