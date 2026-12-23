@@ -238,6 +238,9 @@ typedef struct JSFunctionDef {
     int parent_scope_level; /* scope level in parent at point of definition */
     const uint8_t *end_ptr; /* first token after the function, in the parent (direct pass) */
     BOOL end_got_lf;
+    /* the class fields parsed in this function, in source order (direct pass) */
+    struct JSFieldMark { const uint8_t *start, *end; BOOL end_got_lf; JSAtom var_name; } *field_marks;
+    int field_mark_count, field_mark_size;
     struct list_head child_list; /* list of JSFunctionDef.link */
     struct list_head link;
 

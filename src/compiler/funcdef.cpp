@@ -128,6 +128,9 @@ static void js_free_function_def(JSContext *ctx, JSFunctionDef *fd)
     free_bytecode_atoms(ctx->rt, ByteSpan(fd->byte_code.buf, fd->byte_code.size),
                         fd->use_short_opcodes);
     dbuf_free(&fd->byte_code);
+    for(i = 0; i < fd->field_mark_count; i++)
+        ctx->FreeAtom(fd->field_marks[i].var_name);
+    ctx->Free(fd->field_marks);
     ctx->Free(fd->jump_slots);
     ctx->Free(fd->label_slots);
     ctx->Free(fd->line_number_slots);

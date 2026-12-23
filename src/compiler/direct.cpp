@@ -104,6 +104,7 @@ struct DCtx {
     int fin;                  /* of which belong to a try with a finally block */
     DFin fins[8];             /* the try-finally statements being compiled, innermost last */
     int nfins;
+    int field_next; /* next class field mark of the function */
     DIter its[16];            /* the for-of loops being compiled, innermost last */
     int nits;
     int base;                 /* first free temporary of the statements (a switch keeps its value below) */
@@ -2354,6 +2355,7 @@ static bool d_class(DCtx *c)
     JSAtom cname = JS_ATOM_NULL;
     uint32_t flags = 0;
     bool have_ctor = false;
+    JSFunctionDef *finit[2] = { NULL, NULL };
     uint32_t dd = d_temp(c, d), dp = d_temp(c, d + 1);
 
     if (c->base > 140 || c->nfins >= 8)
@@ -2390,7 +2392,7 @@ static bool d_class(DCtx *c)
         bool is_static = false, computed = false, is_star = false, is_async = false;
         int kind = 0, mflags = 0;
         JSAtom key = JS_ATOM_NULL;
-        JSFunctionDef *ch;
+        JSFunctionDef *ch = NULL;
         const uint8_t *start;
         uint32_t T = d_temp(c, d + 2);
 
@@ -2411,6 +2413,37 @@ static bool d_class(DCtx *c)
             if (c->types && js_skip_member_modifiers(s, &mflags)) { c->hard = true; return d_bail(c, "lexer error"); }
         }
         start = s->token.ptr;
+        if (c->field_next < c->fd->field_mark_count && c->fd->field_marks[c->field_next].start == start) {
+            /* a field: its initializer is compiled in the fields function of the class */
+            JSFunctionDef::JSFieldMark *fm = &c->fd->field_marks[c->field_next++];
+            JSParsePos pos;
+            if (s->token.val == '[') {
+                D_TRY(d_next(c));
+                D_TRY(d_assign(c, d + 3));
+                if (s->token.val != ']')
+                    return d_bail(c, "bad computed key");
+                if (fm->var_name == JS_ATOM_NULL)
+                    return d_bail(c, "computed field name");
+                d_op(c, RegOp::topkey_any, d_temp(c, d + 3), d_temp(c, d + 3));
+                d_vput(c, d_temp(c, d + 3), fm->var_name, 1);
+                d_setty(c, d + 3, JSStaticType::JS_TYPE_NONE);
+            } else if (!((s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) || s->token.val == TOK_STRING)) {
+                return d_bail(c, "unsupported member");
+            }
+            if (!finit[is_static ? 1 : 0]) {
+                ch = d_take_child(c);
+                if (!ch || ch->parent_cpool_idx < 0 || ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD ||
+                    ch->func_name != JS_ATOM_NULL)
+                    return d_bail(c, "fields function");
+                finit[is_static ? 1 : 0] = ch;
+            }
+            pos.ptr = fm->end; pos.got_lf = fm->end_got_lf;
+            if (js_parse_seek_token(s, &pos)) {
+                c->hard = true;
+                return d_bail(c, "lexer error");
+            }
+            continue;
+        }
         if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved && s->token.u.ident.atom == JS_ATOM_async &&
             !d_class_next_is_name(c)) {
             is_async = true;
@@ -2492,9 +2525,24 @@ static bool d_class(DCtx *c)
         c->D->consts[c->D->insts[ctor_inst].k].payload = s2r_val(S2R_VAL_CPOOL, (uint32_t)ch->parent_cpool_idx);
     }
     D_TRY(d_next(c));
-    d_op(c, RegOp::ld_undef, d_temp(c, d + 2));
+    if (finit[0]) {
+        d_k(c, RegOp::closure, d_temp(c, d + 2), IR_NO_REG,
+            d_const(c, ConstKind::func, (uint64_t)finit[0]->parent_cpool_idx));
+        d_op(c, RegOp::sethome_any, d_temp(c, d + 2), dp);
+    } else {
+        d_op(c, RegOp::ld_undef, d_temp(c, d + 2));
+    }
     d_vput(c, d_temp(c, d + 2), JS_ATOM_class_fields_init, 1);
     d_vput(c, dd, cname, 1);
+    if (finit[1]) {
+        /* the static fields are defined by calling their function on the class */
+        d_op(c, RegOp::mov_any, d_temp(c, d + 2), dd);
+        d_k(c, RegOp::closure, d_temp(c, d + 3), IR_NO_REG,
+            d_const(c, ConstKind::func, (uint64_t)finit[1]->parent_cpool_idx));
+        d_op(c, RegOp::sethome_any, d_temp(c, d + 3), dd);
+        d_call(c, RegOp::callm, d_temp(c, d + 2), d_temp(c, d + 3), d_temp(c, d + 2), d_temp(c, d + 4), 0);
+        d_setty(c, d + 3, JSStaticType::JS_TYPE_NONE);
+    }
     d_pop_scope(c, prev1);
     d_pop_scope(c, prev0);
     d_vput(c, dd, cname, 1);

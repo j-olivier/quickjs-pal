@@ -1304,6 +1304,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
     int member_flags;
     const uint8_t *class_start_ptr = s->token.ptr;
     const uint8_t *start_ptr;
+    JSAtom mark_var = JS_ATOM_NULL;
     ClassFieldsDef class_fields[2];
     JSAtom cdec[8], mdec[8], finit[8];
     int cdec_count = 0, mdec_count = 0, finit_count = 0;
@@ -1710,6 +1711,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 if (emit_class_init_start(s, cf))
                     goto fail;
             }
+            mark_var = JS_ATOM_NULL;
             if (name == JS_ATOM_NULL ) {
                 /* save the computed field name into a variable */
                 field_var_name = js_atom_concat_num(ctx, JS_ATOM_computed_field + is_static, cf->computed_fields_count);
@@ -1723,6 +1725,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 emit_op(s, OP_scope_put_var_init);
                 emit_atom(s, field_var_name);
                 emit_u16(s, s->cur_func->scope_level);
+                mark_var = ctx->DupAtom(field_var_name);
             }
             s->cur_func = cf->fields_init_fd;
             emit_op(s, OP_scope_get_var);
@@ -1786,8 +1789,18 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 emit_atom(s, name);
             }
             s->cur_func = s->cur_func->parent;
-            if (js_parse_expect_semi(s))
+            if (js_parse_expect_semi(s)) {
+                ctx->FreeAtom(mark_var);
                 goto fail;
+            }
+            if (js_expand_array(ctx, &fd->field_marks, &fd->field_mark_size, fd->field_mark_count + 1)) {
+                ctx->FreeAtom(mark_var);
+                goto fail;
+            }
+            fd->field_marks[fd->field_mark_count].start = start_ptr;
+            fd->field_marks[fd->field_mark_count].end = s->token.ptr;
+            fd->field_marks[fd->field_mark_count].end_got_lf = s->got_lf;
+            fd->field_marks[fd->field_mark_count++].var_name = mark_var;
         } else {
             JSParseFunctionEnum func_type;
             JSFunctionKindEnum func_kind;
