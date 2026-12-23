@@ -280,3 +280,32 @@ print("regconv OK");
     async function uah() { const l = []; { await using a = { async [Symbol.asyncDispose]() { l.push('ad'); } }; using b = { [Symbol.dispose]() { l.push('sd'); } }; l.push('b'); } return l.join(); }
     uah().then(function(v) { assert(v, 'b,sd,ad'); });
 }
+
+/* with, references, direct eval, apply and short bigints */
+{
+    function w1(o) { var x = 1; with (o) { x = x + 1; y = x * 2; } return x + ',' + o.y; }
+    assert(w1({ x: 10 }) + '|' + w1({}), '1,undefined|2,undefined');
+    function w2(o) { var r; with (o) { r = typeof zz; r += (delete q); r += f(3); } return r; }
+    assert(w2({ q: 1, f(n) { return n * 2; } }), 'undefinedtrue6');
+    function w3(o) { var loc = 1; function g() { return loc; } with (o) { loc = loc + 5; loc++; } return loc + ',' + g(); }
+    assert(w3({}) + '|' + w3({ loc: 100 }), '7,7|1,1');
+    function w4(o, arg) { with (o) { arg += 2; } return arg; }
+    assert(w4({}, 1) + ',' + w4({ arg: 5 }, 1), '3,1');
+    function w5(o) { with (o) { return [wa].concat(typeof b); } }
+    var wa = 'g';
+    assert(w5({ a: 1, [Symbol.unscopables]: { a: true }, b: 2 }).join(), 'g,number');
+    function ev1(a) { var b = 2; return eval('a + b'); }
+    assert(ev1(1), 3);
+    function ev2() { var q = 5; eval('var z = q * 2'); return z; }
+    assert(ev2(), 10);
+    function ev3() { let l = 3; const f = () => eval('l + 1'); return f(); }
+    assert(ev3(), 4);
+    function ev4(a) { var ev = eval; return ev('typeof a'); }
+    assert(ev4(1), 'undefined');
+    function ev5(...r) { return eval(...r); }
+    assert(ev5('1+1'), 2);
+    function ap() { return Math.max.apply(null, [1, 5, 2]) + Reflect.apply(Math.min, null, [4, 3]); }
+    assert(ap(), 8);
+    function bg() { return String(5n + -7n) + typeof 3n + (2n ** 70n); }
+    assert(bg(), '-2bigint1180591620717411303424');
+}

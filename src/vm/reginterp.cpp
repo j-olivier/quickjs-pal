@@ -100,6 +100,9 @@ static bool js_reg_has_try(const IRFunc &f)
         if (f.insts[i].op == (uint16_t)RegOp::settry ||
             f.insts[i].op == (uint16_t)RegOp::forof_start ||
             f.insts[i].op == (uint16_t)RegOp::forawait_start ||
+            f.insts[i].op == (uint16_t)RegOp::evalcall_any ||
+            f.insts[i].op == (uint16_t)RegOp::evalapply_any ||
+            f.insts[i].op == (uint16_t)RegOp::makeref_any ||
             f.insts[i].op == (uint16_t)RegOp::forof_next ||
             f.insts[i].op == (uint16_t)RegOp::arrpush ||
             f.insts[i].op == (uint16_t)RegOp::arrappend ||
@@ -379,6 +382,38 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
                 if (in.b + 1u >= f.nregs)
                     goto done;
                 x->x = 0;
+                break;
+            case RegOp::withhas_any:
+            case RegOp::withget_any:
+            case RegOp::withput_any:
+            case RegOp::withdel_any:
+            case RegOp::withref_any:
+                x->x = (int32_t)(uint32_t)payload;
+                x->y = (int32_t)(uint32_t)(payload >> 32);
+                break;
+            case RegOp::evalcall_any:
+                if (in.a + 1u + (in.imm & 0xffffu) > f.nregs)
+                    goto done;
+                x->x = in.imm;
+                break;
+            case RegOp::evalapply_any:
+                if (in.a + 1u >= f.nregs)
+                    goto done;
+                x->x = in.imm;
+                break;
+            case RegOp::makeref_any:
+            case RegOp::makegref_any:
+                if (in.a + 1u >= f.nregs)
+                    goto done;
+                x->x = (int32_t)(uint32_t)payload;
+                x->y = (int32_t)(uint32_t)(payload >> 32);
+                break;
+            case RegOp::getrefv_any:
+            case RegOp::putrefv_any:
+                x->x = 0;
+                break;
+            case RegOp::ldbig_any:
+                x->x = in.imm;
                 break;
             case RegOp::usingmerge_any:
             case RegOp::usingend_any:
@@ -1156,6 +1191,210 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
             break;
         case RO(closeloc):
             close_lexical_var(ctx, b, sf, in->x);
+            break;
+        case RO(withhas_any): {
+            int ret;
+            SETPC();
+            ret = ctx->HasProperty(RB, (JSAtom)in->x);
+            if (unlikely(ret < 0))
+                goto exception;
+            if (ret && in->y) {
+                ret = js_has_unscopable(ctx, RB, (JSAtom)in->x);
+                if (unlikely(ret < 0))
+                    goto exception;
+                ret = !ret;
+            }
+            set_value(ctx, &RA, ctx->NewBool(ret));
+            break;
+        }
+        case RO(withget_any):
+        case RO(withref_any): {
+            JSValue val = JS_UNDEFINED;
+            int ret;
+            SETPC();
+            /* in Object Environment Records, GetBindingValue() calls HasProperty() */
+            ret = ctx->HasProperty(RB, (JSAtom)in->x);
+            if (unlikely(ret < 0))
+                goto exception;
+            if (!ret && in->op == RO(withget_any) && is_strict_mode(ctx)) {
+                ctx->ThrowReferenceErrorNotDefined((JSAtom)in->x);
+                goto exception;
+            }
+            if (ret) {
+                val = ctx->GetProperty(RB, (JSAtom)in->x);
+                if (unlikely(JS_IsException(val)))
+                    goto exception;
+            }
+            set_value(ctx, &RA, val);
+            break;
+        }
+        case RO(withput_any): {
+            int ret;
+            SETPC();
+            ret = ctx->HasProperty(RA, (JSAtom)in->x);
+            if (unlikely(ret < 0))
+                goto exception;
+            if (!ret && is_strict_mode(ctx)) {
+                ctx->ThrowReferenceErrorNotDefined((JSAtom)in->x);
+                goto exception;
+            }
+            ret = ctx->SetPropertyInternal(RA, (JSAtom)in->x, RB, RA, JS_PROP_THROW_STRICT);
+            if (unlikely(ret < 0))
+                goto exception;
+            break;
+        }
+        case RO(withdel_any): {
+            int ret;
+            SETPC();
+            ret = ctx->DeleteProperty(RB, (JSAtom)in->x, 0);
+            if (unlikely(ret < 0))
+                goto exception;
+            set_value(ctx, &RA, ctx->NewBool(ret));
+            break;
+        }
+        case RO(evalcall_any): {
+            int eargc = in->x & 0xffff;
+            JSValue r;
+            SETPC();
+            if (js_same_value(ctx, RA, ctx->eval_obj)) {
+                r = JS_EvalObject(ctx, JS_UNDEFINED, eargc >= 1 ? regs[in->a + 1] : JS_UNDEFINED,
+                                  JS_EVAL_TYPE_DIRECT, ((uint32_t)in->x >> 16) + ARG_SCOPE_END);
+            } else {
+                r = ctx->Call(RA, JS_UNDEFINED, eargc, (JSValueConst *)&regs[in->a + 1]);
+            }
+            if (unlikely(JS_IsException(r)))
+                goto exception;
+            for (int j = 1; j <= eargc; j++)
+                set_value(ctx, &regs[in->a + j], JS_UNDEFINED);
+            set_value(ctx, &RA, r);
+            break;
+        }
+        case RO(evalapply_any): {
+            uint32_t len;
+            JSValue *tab, r;
+            SETPC();
+            tab = build_arg_list(ctx, &len, regs[in->a + 1]);
+            if (!tab)
+                goto exception;
+            if (js_same_value(ctx, RA, ctx->eval_obj)) {
+                r = JS_EvalObject(ctx, JS_UNDEFINED, len >= 1 ? tab[0] : JS_UNDEFINED,
+                                  JS_EVAL_TYPE_DIRECT, in->x + ARG_SCOPE_END);
+            } else {
+                r = ctx->Call(RA, JS_UNDEFINED, len, (JSValueConst *)tab);
+            }
+            free_arg_list(ctx, tab, len);
+            if (unlikely(JS_IsException(r)))
+                goto exception;
+            set_value(ctx, &regs[in->a + 1], JS_UNDEFINED);
+            set_value(ctx, &RA, r);
+            break;
+        }
+        case RO(makeref_any): {
+            JSVarRef *var_ref;
+            JSProperty *pr;
+            JSAtom atom = (JSAtom)in->x;
+            uint32_t mode = (uint32_t)in->y >> 16, idx = (uint32_t)in->y & 0xffff;
+            JSValue o;
+            SETPC();
+            o = ctx->NewObjectProto(JS_NULL);
+            if (unlikely(JS_IsException(o)))
+                goto exception;
+            set_value(ctx, &RA, o);
+            if (mode == 2) {
+                var_ref = var_refs[idx];
+                js_rc(var_ref)->ref_count++;
+            } else {
+                var_ref = get_var_ref(ctx, sf, idx, mode == 1);
+                if (!var_ref)
+                    goto exception;
+            }
+            pr = add_property(ctx, JS_VALUE_GET_OBJ(o), atom, JS_PROP_WRITABLE | JS_PROP_VARREF);
+            if (!pr) {
+                free_var_ref(rt, var_ref);
+                goto exception;
+            }
+            pr->u.var_ref = var_ref;
+            set_value(ctx, &regs[in->a + 1], ctx->AtomToValue(atom));
+            break;
+        }
+        case RO(makegref_any): {
+            JSValue pair[2];
+            SETPC();
+            if (JS_GetGlobalVarRef(ctx, (JSAtom)in->x, pair))
+                goto exception;
+            set_value(ctx, &RA, pair[0]);
+            set_value(ctx, &regs[in->a + 1], pair[1]);
+            break;
+        }
+        case RO(getrefv_any): {
+            JSValue val;
+            JSAtom atom;
+            int ret;
+            SETPC();
+            atom = ctx->ValueToAtom(RC);
+            if (atom == JS_ATOM_NULL)
+                goto exception;
+            if (unlikely(JS_IsUndefined(RB))) {
+                ctx->ThrowReferenceErrorNotDefined(atom);
+                ctx->FreeAtom(atom);
+                goto exception;
+            }
+            ret = ctx->HasProperty(RB, atom);
+            if (unlikely(ret <= 0)) {
+                if (ret < 0) {
+                    ctx->FreeAtom(atom);
+                    goto exception;
+                }
+                if (is_strict_mode(ctx)) {
+                    ctx->ThrowReferenceErrorNotDefined(atom);
+                    ctx->FreeAtom(atom);
+                    goto exception;
+                }
+                val = JS_UNDEFINED;
+            } else {
+                val = ctx->GetProperty(RB, atom);
+            }
+            ctx->FreeAtom(atom);
+            if (unlikely(JS_IsException(val)))
+                goto exception;
+            set_value(ctx, &RA, val);
+            break;
+        }
+        case RO(putrefv_any): {
+            int ret;
+            JSAtom atom;
+            SETPC();
+            atom = ctx->ValueToAtom(RB);
+            if (unlikely(atom == JS_ATOM_NULL))
+                goto exception;
+            if (unlikely(JS_IsUndefined(RA))) {
+                if (is_strict_mode(ctx)) {
+                    ctx->ThrowReferenceErrorNotDefined(atom);
+                    ctx->FreeAtom(atom);
+                    goto exception;
+                }
+                set_value(ctx, &RA, ctx->DupValue(ctx->global_obj));
+            }
+            ret = ctx->HasProperty(RA, atom);
+            if (unlikely(ret <= 0)) {
+                if (unlikely(ret < 0)) {
+                    ctx->FreeAtom(atom);
+                    goto exception;
+                }
+                if (is_strict_mode(ctx)) {
+                    ctx->ThrowReferenceErrorNotDefined(atom);
+                    ctx->FreeAtom(atom);
+                    goto exception;
+                }
+            }
+            ret = ctx->SetPropertyInternal(RA, atom, ctx->DupValue(RC), RA, JS_PROP_THROW_STRICT);
+            ctx->FreeAtom(atom);
+            if (unlikely(ret < 0))
+                goto exception;
+            break;
+        }
+        case RO(ldbig_any):
+            set_value(ctx, &RA, __JS_NewShortBigInt(ctx, in->x));
             break;
         case RO(usingdisp_any): {
             JSValue val = RB;

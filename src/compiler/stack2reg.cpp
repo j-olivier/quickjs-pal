@@ -91,7 +91,7 @@ enum Kind : uint8_t {
     K_SET_PROTO, K_CHECK_BRAND, K_ADD_BRAND, K_GET_PRIV, K_PUT_PRIV, K_DEF_PRIV,
     K_GET_SUPER_VALUE, K_CHECK_CTOR_RET, K_PRIVATE_SYMBOL,
     K_FOR_OF_START, K_FOR_OF_NEXT, K_FOR_IN_START, K_FOR_IN_NEXT, K_ITER_CLOSE,
-    K_FOR_AWAIT_START, K_FOR_AWAIT_NEXT, K_ITER_NEXT, K_ITER_CALL, K_ITER_CHECK, K_ITER_GETVD, K_YIELD_STAR, K_USING_INIT, K_USING_DISPOSE, K_USING_DISPOSE_ASYNC, K_USING_MERGE, K_USING_END,
+    K_FOR_AWAIT_START, K_FOR_AWAIT_NEXT, K_ITER_NEXT, K_ITER_CALL, K_ITER_CHECK, K_ITER_GETVD, K_YIELD_STAR, K_USING_INIT, K_USING_DISPOSE, K_USING_DISPOSE_ASYNC, K_USING_MERGE, K_USING_END, K_APPLY, K_PUSH_BIGINT, K_WITH, K_MAKE_REF, K_MAKE_GREF, K_GET_REF_VALUE, K_PUT_REF_VALUE, K_EVAL, K_APPLY_EVAL,
 };
 
 static Kind kind_of(unsigned op)
@@ -245,6 +245,16 @@ static Kind kind_of(unsigned op)
     case OPS_for_in_next: return K_FOR_IN_NEXT;
     case OPS_iterator_close: return K_ITER_CLOSE;
     case OPS_using_dispose_init: return K_USING_INIT;
+    case OPS_apply: return K_APPLY;
+    case OPS_eval: return K_EVAL;
+    case OPS_apply_eval: return K_APPLY_EVAL;
+    case OPS_make_loc_ref: case OPS_make_arg_ref: case OPS_make_var_ref_ref: return K_MAKE_REF;
+    case OPS_make_var_ref: return K_MAKE_GREF;
+    case OPS_get_ref_value: return K_GET_REF_VALUE;
+    case OPS_put_ref_value: return K_PUT_REF_VALUE;
+    case OPS_with_get_var: case OPS_with_put_var: case OPS_with_delete_var:
+    case OPS_with_make_ref: case OPS_with_get_ref: return K_WITH;
+    case OPS_push_bigint_i32: return K_PUSH_BIGINT;
     case OPS_using_dispose: return K_USING_DISPOSE;
     case OPS_using_dispose_async: return K_USING_DISPOSE_ASYNC;
     case OPS_using_dispose_merge: return K_USING_MERGE;
@@ -499,6 +509,15 @@ bool Conv::jump_target(uint32_t pc, unsigned op, uint32_t *target)
     const uint8_t *p = in->code + pc;
     int64_t diff;
     switch (op) {
+    case OPS_with_get_var: case OPS_with_put_var: case OPS_with_delete_var:
+    case OPS_with_make_ref: case OPS_with_get_ref: {
+        /* the offset is relative to its own position */
+        int64_t t = (int64_t)pc + 5 + (int32_t)rd_u32(p + 5);
+        if (t < 0 || t >= (int64_t)in->len)
+            return fail("jump target outside of the code", pc, (int)op);
+        *target = (uint32_t)t;
+        return true;
+    }
     case OPS_goto: case OPS_if_true: case OPS_if_false: case OPS_catch: case OPS_gosub:
         diff = (int32_t)rd_u32(p + 1);
         break;
@@ -703,8 +722,17 @@ bool Conv::explore()
                 return false;
             break;
         case OPS_with_get_var: case OPS_with_put_var: case OPS_with_delete_var:
-        case OPS_with_make_ref: case OPS_with_get_ref:
-            return fail("unsupported control flow", pc, (int)op);
+        case OPS_with_make_ref: case OPS_with_get_ref: {
+            /* found: jump with the stack of the binding; missing: the object is dropped */
+            uint32_t td = op == OPS_with_put_var ? d - 2 :
+                          (op == OPS_with_make_ref || op == OPS_with_get_ref) ? d + 1 : d;
+            if (d < (op == OPS_with_put_var ? 2u : 1u))
+                return fail("stack underflow", pc, (int)op);
+            if (!jump_target(pc, op, &target) || !mark_label(target) ||
+                !visit(target, td, pc, (int)op) || !visit(next, nd, pc, (int)op))
+                return false;
+            break;
+        }
         default:
             if (!visit(next, nd, pc, (int)op))
                 return false;
@@ -1064,6 +1092,79 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
         if (d < 1)
             return fail("stack underflow", pc, (int)op);
         f->emit(RegOp::usingend_any, S(d - 1));
+        break;
+    case K_PUSH_BIGINT:
+        f->emit_imm(RegOp::ldbig_any, S(d), IR_NO_REG, (int32_t)rd_u32(p + 1));
+        break;
+    case K_WITH: {
+        uint32_t lnot = f->new_label();
+        uint64_t pay = (uint64_t)rd_u32(p + 1) | ((uint64_t)p[9] << 32);
+        if (!jump_target(pc, op, &target))
+            return false;
+        kc = konst(ConstKind::atom, pay);
+        f->emit_k(RegOp::withhas_any, tmp_bool, S(d - 1), kc);
+        f->emit_jump(RegOp::jfalse_boolean, tmp_bool, IR_NO_REG, lnot);
+        pay &= 0xffffffffu;
+        kc = konst(ConstKind::atom, pay);
+        switch (op) {
+        case OPS_with_get_var:
+            f->emit_k(RegOp::withget_any, S(d - 1), S(d - 1), kc);
+            break;
+        case OPS_with_put_var:
+            f->emit_k(RegOp::withput_any, S(d - 1), S(d - 2), kc);
+            break;
+        case OPS_with_delete_var:
+            f->emit_k(RegOp::withdel_any, S(d - 1), S(d - 1), kc);
+            break;
+        case OPS_with_make_ref:
+            f->emit_k(RegOp::ldk_any, S(d), IR_NO_REG,
+                      konst(ConstKind::value, s2r_val(S2R_VAL_ATOM, rd_u32(p + 1))));
+            break;
+        default:
+            f->emit_k(RegOp::withref_any, S(d), S(d - 1), kc);
+            break;
+        }
+        f->emit_jump(RegOp::jmp, IR_NO_REG, IR_NO_REG, label_of[target]);
+        if (!f->bind(lnot))
+            break;
+        break;
+    }
+    case K_EVAL: {
+        uint32_t n = rd_u16(p + 1);
+        if (d < n + 1)
+            return fail("stack underflow", pc, (int)op);
+        f->emit_imm(RegOp::evalcall_any, S(d - n - 1), IR_NO_REG, (int32_t)(n | (rd_u16(p + 3) << 16)));
+        break;
+    }
+    case K_APPLY_EVAL:
+        if (d < 2)
+            return fail("stack underflow", pc, (int)op);
+        f->emit_imm(RegOp::evalapply_any, S(d - 2), IR_NO_REG, (int32_t)rd_u16(p + 1));
+        break;
+    case K_MAKE_REF: {
+        uint32_t mode = op == OPS_make_loc_ref ? 0 : op == OPS_make_arg_ref ? 1 : 2;
+        kc = konst(ConstKind::atom, (uint64_t)rd_u32(p + 1) | ((uint64_t)((mode << 16) | rd_u16(p + 5)) << 32));
+        f->emit_k(RegOp::makeref_any, S(d), IR_NO_REG, kc);
+        break;
+    }
+    case K_MAKE_GREF:
+        kc = konst(ConstKind::atom, rd_u32(p + 1));
+        f->emit_k(RegOp::makegref_any, S(d), IR_NO_REG, kc);
+        break;
+    case K_GET_REF_VALUE:
+        if (d < 2)
+            return fail("stack underflow", pc, (int)op);
+        f->emit(RegOp::getrefv_any, S(d), S(d - 2), S(d - 1));
+        break;
+    case K_PUT_REF_VALUE:
+        if (d < 3)
+            return fail("stack underflow", pc, (int)op);
+        f->emit(RegOp::putrefv_any, S(d - 3), S(d - 2), S(d - 1));
+        break;
+    case K_APPLY:
+        if (d < 3)
+            return fail("stack underflow", pc, (int)op);
+        f->emit_imm(RegOp::applyfn, S(d - 3), S(d - 3), (int32_t)rd_u16(p + 1));
         break;
     case K_USING_INIT:
         f->emit(RegOp::ld_uninit, S(d));

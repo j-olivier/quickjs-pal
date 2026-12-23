@@ -224,6 +224,20 @@ REGOP(usingdisp_any, R2, RF_SIDE, none, RU(any), RU(any), RNO)   /* dispose B (m
 REGOP(usingdispa_any, R2, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO) /* A = result of the async disposal of B (method B+1), undefined if nothing to do */
 REGOP(usingmerge_any, R2, RF_SIDE, none, RD(any), RD(any), RNO)  /* A = error state A suppressed by the new error B */
 REGOP(usingend_any, R1, RF_THROWS | RF_SIDE, none, RU(any), RNO, RNO) /* throw the error state A unless uninitialised */
+REGOP(ldbig_any, RI, 0, none, RD(any), RNO, RNO)  /* A = short bigint of the immediate */
+/* with: the atom is the payload low word, the high word is 1 when the unscopables are checked */
+REGOP(withhas_any, RRK, RF_THROWS | RF_SIDE, atom, RD(boolean), RU(any), RNO) /* A = the object B has an accessible binding */
+REGOP(withget_any, RRK, RF_THROWS | RF_SIDE, atom, RD(any), RU(any), RNO)     /* A = value of the binding of B */
+REGOP(withput_any, RRK, RF_THROWS | RF_SIDE, atom, RU(any), RU(any), RNO)     /* store the value B in the binding of the object A */
+REGOP(withdel_any, RRK, RF_THROWS | RF_SIDE, atom, RD(any), RU(any), RNO)     /* A = delete the binding of B */
+REGOP(withref_any, RRK, RF_THROWS | RF_SIDE, atom, RD(any), RU(any), RNO)     /* A = value of the binding of B, undefined if gone */
+/* references of sloppy code: A holds the object and A+1 the key */
+REGOP(makeref_any, RK, RF_THROWS | RF_SIDE, atom, RD(any), RNO, RNO)   /* reference to a local, argument or closure variable (payload high: mode << 16 | index) */
+REGOP(makegref_any, RK, RF_THROWS | RF_SIDE, atom, RD(any), RNO, RNO)  /* reference to a global variable */
+REGOP(getrefv_any, R3, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RU(any)) /* A = value of the reference (B, C) */
+REGOP(putrefv_any, R3, RF_THROWS | RF_SIDE, none, RU(any), RU(any), RU(any)) /* store C in the reference (A, B) */
+REGOP(evalcall_any, RI, RF_THROWS | RF_SIDE, none, RD(any), RNO, RNO)  /* direct eval: A = function, A+1.. = arguments; imm = argc | scope << 16 */
+REGOP(evalapply_any, RI, RF_THROWS | RF_SIDE, none, RD(any), RNO, RNO) /* direct eval with an argument array: A = function, A+1 = array; imm = scope */
 REGOP(stglobal, RK, RF_THROWS | RF_IC | RF_SIDE, atom, RU(any), RNO, RNO)
 
 /* ---- calls (callee, this and argument registers follow word 0) ---- */
