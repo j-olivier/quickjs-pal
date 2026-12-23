@@ -504,7 +504,9 @@ bool Opt::remove_dead()
                 if (removed[i])
                     continue;
                 IRInst *x = &fn->insts[i];
-                if (is_pure_any_def(x->op) && stable(x->a) &&
+                /* a store to a named variable stays even when it is never read again: it
+                   releases the previous value, which a WeakRef or a finalizer can observe */
+                if (is_pure_any_def(x->op) && stable(x->a) && x->a >= in->nfixed &&
                     !(cur[x->a >> 6] & ((uint64_t)1 << (x->a & 63)))) {
                     removed[i] = 1;
                     stats->removed++;

@@ -85,6 +85,7 @@ struct DCtx {
     JSDirect *D;
     const char *why;
     bool hard;
+    uint32_t chain_end_at; /* instruction count where the last optional chain ended, 0 if none */
     int cur_scope, next_scope;
     DLoop loops[16];
     int nloops;
@@ -1172,6 +1173,7 @@ static bool d_postfix(DCtx *c, int d)
         d_setty(c, d, JSStaticType::JS_TYPE_NONE);
         c->lv.kind = 0;
         c->last_kind = 0;
+        c->chain_end_at = c->D->ninsts;
     }
     return true;
 }
@@ -1300,6 +1302,8 @@ static bool d_unary(DCtx *c, int d)
             d_op(c, RegOp::delete_any, t, t, d_temp(c, d + 1));
         } else if (d_lv_valid(c, d)) {
             ok = d_bail(c, "delete of a reference");
+        } else if (c->chain_end_at && c->chain_end_at == D->ninsts) {
+            ok = d_bail(c, "delete of an optional chain");
         } else {
             d_ldk_bool(c, t, true);
         }

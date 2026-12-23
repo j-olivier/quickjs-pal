@@ -1063,28 +1063,31 @@ function test_weak_map_cycles()
     std.gc();
 }
 
+/* The target is created in its own frame: the register VM keeps temporaries alive until
+   they are overwritten, so the weak references are checked once that frame is gone. */
+function make_weak_refs(i)
+{
+    /* a description built at run time: Symbol() reuses a unique string as the symbol itself,
+       and a string constant of the function would keep it alive */
+    var o = (i == 0) ? { } : Symbol("x" + i);
+    var w1 = new WeakRef(o);
+    var w2 = new WeakRef(o);
+    assert(w1.deref() === o, true);
+    assert(w2.deref() === o, true);
+    return [w1, w2];
+}
+
 function test_weak_ref()
 {
-    var w1, w2, o, i;
+    var r, i;
 
     for(i = 0; i < 2; i++) {
-        if (i == 0)
-            o = { };
-        else
-            o = Symbol("x");
-        w1 = new WeakRef(o);
-        // compare inside the expression: the register VM keeps call arguments in
-        // temporary registers until they are reused, which would keep o alive
-        assert(w1.deref() === o, true);
-        w2 = new WeakRef(o);
-        assert(w2.deref() === o, true);
-        
-        o = null;
-        assert(w1.deref(), undefined);
-        assert(w2.deref(), undefined);
+        r = make_weak_refs(i);
+        assert(r[0].deref(), undefined);
+        assert(r[1].deref(), undefined);
         std.gc();
-        assert(w1.deref(), undefined);
-        assert(w2.deref(), undefined);
+        assert(r[0].deref(), undefined);
+        assert(r[1].deref(), undefined);
     }
 }
 
