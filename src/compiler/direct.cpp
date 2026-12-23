@@ -423,6 +423,7 @@ static void d_unwind(DCtx *c, int depth)
     }
 }
 static bool d_stmt(DCtx *c);
+static bool d_yield_star(DCtx *c, int d);
 
 /* the next function defined in the source, in the order the stack parser created them */
 static JSFunctionDef *d_take_child(DCtx *c)
@@ -1519,8 +1520,11 @@ static bool d_assign(DCtx *c, int d)
         if (s->token.val != ';' && s->token.val != ')' && s->token.val != ']' &&
             s->token.val != '}' && s->token.val != ',' && s->token.val != ':' && !s->got_lf) {
             if (s->token.val == '*') {
+                bool r;
+                if (!d_next(c)) { c->depth--; return false; }
+                r = d_yield_star(c, d);
                 c->depth--;
-                return d_bail(c, "yield*");
+                return r && !c->why && !c->hard;
             }
             if (!d_assign(c, d)) { c->depth--; return false; }
         } else {
@@ -2086,6 +2090,77 @@ static bool d_emit_jump(DCtx *c, int li, bool is_break)
     d_unwind(c, is_break ? target->tdepth : target->ctdepth);
     d_jump(c, RegOp::jmp, IR_NO_REG, is_break ? target->brk : target->cont);
     return true;
+}
+
+/* yield* operand: the delegation loop of the generator protocol. The iterator is in temp d
+   (next method in d + 1), the received value in d + 2, the done/missing flag in d + 3 */
+static bool d_suspend_return(DCtx *c, uint32_t t);
+static bool d_yield_star(DCtx *c, int d)
+{
+    bool as = c->fd->func_kind == JS_FUNC_ASYNC_GENERATOR;
+    uint32_t I = d_temp(c, d), V = d_temp(c, d + 2), R = d_temp(c, d + 3), K = d_temp(c, d + 4);
+    uint32_t lloop = d_label(c), lyield = d_label(c), lnext = d_label(c), lthrow = d_label(c);
+    uint32_t lret1 = d_label(c), lthrow1 = d_label(c), lthrow2 = d_label(c);
+    JSAtom a_done = d_atom(c, JS_ATOM_done), a_value = d_atom(c, JS_ATOM_value);
+    auto await_v = [&]() {
+        if (as) {
+            d_imm(c, RegOp::susp, V, IR_NO_REG, 0);
+            d_op(c, RegOp::recv_any, V);
+        }
+    };
+    d_temp(c, d + 1);
+    if (!d_assign(c, d))
+        return false;
+    d_op(c, as ? RegOp::forawait_start : RegOp::forof_start, I, I);
+    d_op(c, RegOp::ld_undef, V);
+    d_bind(c, lloop);
+    d_op(c, RegOp::iternext_any, V, I);
+    await_v();
+    d_op(c, RegOp::chkiterobj, V);
+    d_k(c, RegOp::getf_any, R, V, d_const(c, ConstKind::atom, a_done));
+    d_jump(c, RegOp::jfalse_any, R, lyield);
+    d_jump(c, RegOp::jmp, IR_NO_REG, lnext);
+    d_bind(c, lyield);
+    if (as)
+        d_k(c, RegOp::getf_any, V, V, d_const(c, ConstKind::atom, a_value));
+    d_imm(c, RegOp::susp, V, IR_NO_REG, 2);
+    d_op(c, RegOp::recv2_any, V, R);
+    d_jump(c, RegOp::jfalse_any, R, lloop);
+    d_ldk_int(c, K, 2);
+    d_op(c, RegOp::seq_any, D_BT, R, K);
+    d_jump(c, RegOp::jtrue_boolean, D_BT, lthrow);
+    /* return */
+    await_v();
+    d_imm(c, RegOp::itercall_any, V, I, 0);
+    d_jump(c, RegOp::jtrue_any, R, lret1);
+    await_v();
+    d_op(c, RegOp::chkiterobj, V);
+    d_k(c, RegOp::getf_any, R, V, d_const(c, ConstKind::atom, a_done));
+    d_jump(c, RegOp::jfalse_any, R, lyield);
+    d_k(c, RegOp::getf_any, V, V, d_const(c, ConstKind::atom, a_value));
+    d_bind(c, lret1);
+    if (!d_suspend_return(c, V))
+        return false;
+    /* throw */
+    d_bind(c, lthrow);
+    d_imm(c, RegOp::itercall_any, V, I, 1);
+    d_jump(c, RegOp::jtrue_any, R, lthrow1);
+    await_v();
+    d_op(c, RegOp::chkiterobj, V);
+    d_k(c, RegOp::getf_any, R, V, d_const(c, ConstKind::atom, a_done));
+    d_jump(c, RegOp::jfalse_any, R, lyield);
+    d_jump(c, RegOp::jmp, IR_NO_REG, lnext);
+    d_bind(c, lthrow1);
+    d_imm(c, RegOp::itercall_any, V, I, 2);
+    d_jump(c, RegOp::jtrue_any, R, lthrow2);
+    await_v();
+    d_bind(c, lthrow2);
+    d_k(c, RegOp::throwerr, K, IR_NO_REG,
+        d_const(c, ConstKind::atom, (uint64_t)JS_ATOM_NULL | ((uint64_t)JS_THROW_ERROR_ITERATOR_THROW << 32)));
+    d_bind(c, lnext);
+    d_k(c, RegOp::getf_any, I, V, d_const(c, ConstKind::atom, a_value));
+    d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+    return !c->why && !c->hard;
 }
 
 /* return of the value in register t from a generator or an async function */
