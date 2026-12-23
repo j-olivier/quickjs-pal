@@ -268,6 +268,11 @@ static void d_ldk_int(DCtx *c, uint32_t dst, int32_t v)
     d_k(c, RegOp::ldk_any, dst, IR_NO_REG, d_const(c, ConstKind::value, s2r_val(S2R_VAL_INT, (uint32_t)v)));
 }
 
+static void d_ldk_bool(DCtx *c, uint32_t dst, bool v)
+{
+    d_k(c, RegOp::ldk_any, dst, IR_NO_REG, d_const(c, ConstKind::value, s2r_val(S2R_VAL_BOOL, v)));
+}
+
 static void d_ldk_cpool(DCtx *c, uint32_t dst, int idx)
 {
     d_k(c, RegOp::ldk_any, dst, IR_NO_REG, d_const(c, ConstKind::value, s2r_val(S2R_VAL_CPOOL, (uint32_t)idx)));
@@ -1235,7 +1240,38 @@ static bool d_unary(DCtx *c, int d)
         c->lv.kind = 0; c->last_kind = 0;
         break;
     }
-    case TOK_DELETE: case TOK_AWAIT: case TOK_CLASS:
+    case TOK_DELETE: {
+        JSDirect *D;
+        DInst *g;
+        if (!d_next(c) || !d_unary(c, d)) { ok = false; break; }
+        D = c->D;
+        g = D->ninsts > 0 ? &D->insts[D->ninsts - 1] : NULL;
+        if (d_lv_valid(c, d) && c->lv.kind == 1) {
+            ok = d_bail(c, "delete of a name");
+        } else if (d_lv_valid(c, d) && c->lv.kind == 2 && g && g->kind == DK_PLAIN &&
+                   g->op == (uint16_t)RegOp::getf_any && g->a == t && g->b == t) {
+            JSAtom atom = (JSAtom)D->consts[g->k].payload;
+            JSValue kv = c->ctx->AtomToString(atom);
+            int idx;
+            if (JS_IsException(kv)) { c->hard = true; ok = d_bail(c, "out of memory"); break; }
+            idx = cpool_add(s, kv);
+            if (idx < 0) { c->hard = true; ok = d_bail(c, "out of memory"); break; }
+            D->ninsts--;
+            d_ldk_cpool(c, d_temp(c, d + 1), idx);
+            d_op(c, RegOp::delete_any, t, t, d_temp(c, d + 1));
+        } else if (d_lv_valid(c, d) && c->lv.kind == 3 && d_last_getidx(c, d)) {
+            D->ninsts--;
+            d_op(c, RegOp::delete_any, t, t, d_temp(c, d + 1));
+        } else if (d_lv_valid(c, d)) {
+            ok = d_bail(c, "delete of a reference");
+        } else {
+            d_ldk_bool(c, t, true);
+        }
+        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+        c->lv.kind = 0; c->last_kind = 0;
+        break;
+    }
+    case TOK_AWAIT: case TOK_CLASS:
     case TOK_SUPER:
         ok = d_bail(c, "unsupported unary");
         break;

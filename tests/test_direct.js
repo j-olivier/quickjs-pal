@@ -563,4 +563,14 @@ assert(fe1(5), 120);
 var fe2 = function me() { 'use strict'; try { me = 1; } catch (e) { return e.name; } };
 assert(fe2(), 'TypeError');
 
+function de1(o, k) { var r = [delete o.a, delete o['b'], delete o[k], delete o.nope, delete 1, delete de1.zz]; return r.join() + ':' + Object.keys(o).join(); }
+assert(de1({ a: 1, b: 2, c: 3, d: 4 }, 'c'), 'true,true,true,true,true,true:d');
+function de2(o) { return delete o.x; }
+var tr = ''; try { de2(Object.freeze({ x: 1 })); } catch (e) { tr = e.name; }
+assert(tr, 'TypeError');
+function de3(o) { return delete o?.a; }
+assert(de3(null), true); assert(de3({ a: 1 }), true);
+function de4(a) { delete a[1]; return a.length + ',' + (1 in a); }
+assert(de4([1, 2, 3]), '3,false');
+
 print("direct OK");
