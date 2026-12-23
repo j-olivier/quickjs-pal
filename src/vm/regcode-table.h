@@ -202,6 +202,9 @@ REGOP(rest_any, RI, RF_THROWS | RF_SIDE, none, RD(any), RNO, RNO) /* A = array o
 REGOP(special_any, RI, RF_THROWS, none, RD(any), RNO, RNO) /* arguments, this function, new.target, ... imm = kind */
 REGOP(ldglobal, RK, RF_THROWS | RF_IC, atom, RD(any), RNO, RNO)
 REGOP(ldglobal_undef, RK, RF_THROWS | RF_IC, atom, RD(any), RNO, RNO) /* typeof of an unresolved name gives undefined */
+REGOP(stglobinit, RK, RF_THROWS | RF_IC | RF_SIDE, atom, RU(any), RNO, RNO) /* initialise a global lexical variable */
+REGOP(chkuninit_any, RI, RF_THROWS, none, RU(any), RNO, RNO) /* ReferenceError if already initialised (this in a derived constructor), imm = local index */
+REGOP(privin_any, R3, RF_THROWS, none, RD(any), RU(any), RU(any)) /* A = (private name C) in B */
 REGOP(stglobal, RK, RF_THROWS | RF_IC | RF_SIDE, atom, RU(any), RNO, RNO)
 
 /* ---- calls (callee, this and argument registers follow word 0) ---- */

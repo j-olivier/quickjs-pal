@@ -365,6 +365,7 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
             case RegOp::ldglobal:
             case RegOp::ldglobal_undef:
             case RegOp::stglobal:
+            case RegOp::stglobinit:
                 x->x = (int32_t)(uint32_t)payload;
                 x->y = (int32_t)(uint32_t)(payload >> 32);
                 break;
@@ -389,6 +390,7 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
             case RegOp::topkey_any:
             case RegOp::copyx_any:
             case RegOp::chkctor:
+            case RegOp::privin_any:
             case RegOp::getsuper_any:
             case RegOp::sethome_any:
             case RegOp::chkbrand_any:
@@ -439,6 +441,7 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
                 x->x = 0;
                 break;
             case RegOp::closeloc:
+            case RegOp::chkuninit_any:
             case RegOp::chkinit_any:
             case RegOp::chkinit_i32:
             case RegOp::chkinit_f64:
@@ -1213,6 +1216,24 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
         case RO(ld_uninit):
             set_value(ctx, &RA, JS_UNINITIALIZED);
             break;
+        case RO(chkuninit_any):
+            if (unlikely(!JS_IsUninitialized(RA))) {
+                SETPC();
+                ctx->ThrowReferenceError("'this' can be initialized only once");
+                goto exception;
+            }
+            break;
+        case RO(privin_any): {
+            JSValue ops[2] = { ctx->DupValue(RB), ctx->DupValue(RC) };
+            SETPC();
+            if (js_operator_private_in(ctx, ops + 2)) {
+                ctx->FreeValue(ops[0]);
+                ctx->FreeValue(ops[1]);
+                goto exception;
+            }
+            set_value(ctx, &RA, ops[0]);
+            break;
+        }
         case RO(chkinit_any):
             if (unlikely(JS_IsUninitialized(RA))) {
                 SETPC();
@@ -1684,12 +1705,17 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
             set_value(ctx, &RA, v);
             break;
         }
+        case RO(stglobinit):
         case RO(stglobal): {
             JSVarRef *var_ref = var_refs[in->y];
             if (unlikely(JS_IsUninitialized(*var_ref->pvalue) || var_ref->is_const)) {
                 JSClosureVar *cv = &b->closure_var[in->y];
                 int ret;
                 if (var_ref->is_lexical) {
+                    if (in->op == (uint16_t)RegOp::stglobinit) {
+                        set_value(ctx, var_ref->pvalue, ctx->DupValue(RA));
+                        break;
+                    }
                     if (JS_IsUninitialized(*var_ref->pvalue))
                         ctx->ThrowReferenceErrorUninitialized(cv->var_name);
                     else

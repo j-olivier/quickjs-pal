@@ -184,3 +184,12 @@ print("regconv OK");
     class G { static x = 5; y = G.x + 1; }
     assert(new G().y, 6);
 })();
+
+/* derived this, private in, global lexical init */
+(function () {
+    class A { constructor() { this.a = 1; } }
+    class B extends A { constructor() { super(); var r = ''; try { super(); } catch (e) { r = e.name; } this.r = r; } }
+    assert(new B().r, 'ReferenceError');
+    class C { #x; static has(o) { return #x in o; } static m() {} }
+    assert(C.has(new C()) + '' + C.has({}), 'truefalse');
+})();
