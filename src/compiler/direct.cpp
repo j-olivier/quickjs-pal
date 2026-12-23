@@ -130,8 +130,10 @@ static void d_here(DCtx *c)
 
 static bool d_bail(DCtx *c, const char *why)
 {
-    if (!c->why)
+    if (!c->why) {
         c->why = why;
+        if (c->ctx->rt->reg_dump_ir) { char b[48]; int n = 0; const uint8_t *q = c->s->token.ptr; while (n < 40 && q[n] && q[n] != 10) { b[n] = (char)q[n]; n++; } b[n] = 0; jspal_printf(c->ctx->rt->pal, "DWHY %s @ %s\n", why, b); }
+    }
     return false;
 }
 
@@ -770,7 +772,7 @@ static bool d_primary(DCtx *c, int d)
             if (s->token.val == '.') {
                 JSAtom atom;
                 D_TRY(d_next(c));
-                if (s->token.val != TOK_IDENT)
+                if (!token_is_ident(s->token.val))
                     return d_bail(c, "unsupported member name");
                 atom = d_atom(c, s->token.u.ident.atom);
                 D_TRY(d_next(c));
@@ -881,6 +883,8 @@ static bool d_primary(DCtx *c, int d)
             if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) {
                 key = d_atom(c, s->token.u.ident.atom);
                 shorthand_ok = mkind == 0;
+            } else if (token_is_ident(s->token.val)) {
+                key = d_atom(c, s->token.u.ident.atom); /* a keyword or reserved word */
             } else if (s->token.val == TOK_STRING) {
                 if (!d_string_atom(c, &key))
                     return false;
@@ -1145,7 +1149,7 @@ static bool d_postfix(DCtx *c, int d)
             JSAtom atom;
             if (!d_next(c))
                 return false;
-            if (s->token.val != TOK_IDENT)
+            if (!token_is_ident(s->token.val))
                 return d_bail(c, "unsupported member name");
             atom = d_atom(c, s->token.u.ident.atom);
             if (!d_next(c))
@@ -2356,7 +2360,7 @@ static bool d_class_next_is_name(DCtx *c)
     return nt == '(' || nt == ';' || nt == '}' || nt == '=' || nt == ':' || nt == '?' || nt == '!' || nt == '<';
 }
 
-static bool d_class(DCtx *c, int d, bool is_expr)
+static bool d_class_body(DCtx *c, int d, bool is_expr)
 {
     JSParseState *s = c->s;
     JSContext *ctx = c->ctx;
@@ -2501,7 +2505,7 @@ static bool d_class(DCtx *c, int d, bool is_expr)
             if (s->got_lf)
                 return d_bail(c, "accessor line break");
         }
-        if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) {
+        if (token_is_ident(s->token.val)) {
             key = d_atom(c, s->token.u.ident.atom);
             D_TRY(d_next(c));
         } else if (s->token.val == TOK_STRING) {
@@ -2632,6 +2636,17 @@ static bool d_class(DCtx *c, int d, bool is_expr)
     }
     (void)ctx;
     return true;
+}
+
+/* the class body is strict code */
+static bool d_class(DCtx *c, int d, bool is_expr)
+{
+    int saved = c->fd->js_mode;
+    bool ok;
+    c->fd->js_mode |= JS_MODE_STRICT;
+    ok = d_class_body(c, d, is_expr);
+    c->fd->js_mode = saved;
+    return ok;
 }
 
 static bool d_stmt(DCtx *c)
@@ -3163,7 +3178,7 @@ static bool d_stmt(DCtx *c)
         break;
     case TOK_AWAIT: case TOK_YIELD:
     case TOK_NUMBER: case TOK_STRING: case TOK_TEMPLATE: case '(': case '[': case TOK_NEW: case '-': case '+': case '!':
-    case '~': case TOK_INC: case TOK_DEC: case TOK_TYPEOF: case TOK_VOID: case TOK_NULL:
+    case '~': case TOK_INC: case TOK_DEC: case TOK_TYPEOF: case TOK_VOID: case TOK_NULL: case TOK_DELETE: case '/':
     case TOK_TRUE: case TOK_FALSE: case TOK_THIS:
         ok = d_expr(c, c->base) && d_semi(c);
         break;
