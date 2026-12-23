@@ -574,12 +574,8 @@ static int js_skip_member_modifiers(JSParseState *s, int *pflags)
 /* 'e as T' and 'e satisfies T': the current token is 'as' or 'satisfies'.
    'as i32' and 'as f64' convert the value (convert is TRUE), every other cast
    and every 'satisfies' is erased. */
-static int js_parse_as_cast(JSParseState *s, BOOL convert)
+static void js_emit_cast(JSParseState *s, JSStaticType type, BOOL convert, const uint8_t *as_ptr)
 {
-    JSStaticType type;
-    const uint8_t *as_ptr = s->token.ptr;
-    if (js_parse_type(s, &type))
-        return -1;
     if (!convert) {
         /* erased */
     } else if (type == JSStaticType::JS_TYPE_I32) {
@@ -590,6 +586,15 @@ static int js_parse_as_cast(JSParseState *s, BOOL convert)
     } else if (type == JSStaticType::JS_TYPE_F64) {
         emit_op(s, OP_plus);
     }
+}
+
+static int js_parse_as_cast(JSParseState *s, BOOL convert)
+{
+    JSStaticType type;
+    const uint8_t *as_ptr = s->token.ptr;
+    if (js_parse_type(s, &type))
+        return -1;
+    js_emit_cast(s, type, convert, as_ptr);
     return 0;
 }
 

@@ -226,4 +226,7 @@ assert(run('"use types"; (function() { function f({ a, b }: { a: number; b: stri
 /* namespaces: exports are copied onto the merged namespace object */
 assert(run('"use types"; (function() { namespace N { export const a = 1; export function f(x: number): number { return x + a; } const h = 7; export namespace I { export const z = 9; } } namespace N { export const b = 2; } namespace A.B { export const d = 4; } return [N.a, N.f(10), N.b, N.I.z, typeof N.h, A.B.d].join(); })()'), "1,11,2,9,undefined,4");
 
+/* angle-bracket type assertions */
+assert(run('"use types"; (function() { const id = <T>(x: T): T => x; return [<number>3, <string><unknown>"x", <i32>7.9, id(5), <number>1 + 2].join(); })()'), "3,x,7,5,3");
+
 console.log("types OK");

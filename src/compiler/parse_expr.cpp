@@ -3475,6 +3475,23 @@ static __exception int js_parse_unary(JSParseState *s, int parse_flags)
     const uint8_t *op_token_ptr;
 
     switch(s->token.val) {
+    case '<':
+        if (s->cur_func->js_mode & JS_MODE_TYPES) {
+            /* <T>expr: the same as 'expr as T' */
+            JSStaticType type;
+            op_token_ptr = s->token.ptr;
+            if (js_parse_type(s, &type))
+                return -1;
+            if (s->token.val != '>')
+                return js_parse_error(s, "'>' expected after the type assertion");
+            if (next_token(s))
+                return -1;
+            if (js_parse_unary(s, PF_POW_FORBIDDEN))
+                return -1;
+            js_emit_cast(s, type, TRUE, op_token_ptr);
+            return 0;
+        }
+        goto def_unary;
     case '+':
     case '-':
     case '!':
@@ -3567,6 +3584,7 @@ static __exception int js_parse_unary(JSParseState *s, int parse_flags)
         parse_flags = 0;
         break;
     default:
+    def_unary:
         if (js_parse_postfix_expr(s, PF_POSTFIX_CALL))
             return -1;
         /* non-null assertion 'e!' ("use types" mode): erased */
