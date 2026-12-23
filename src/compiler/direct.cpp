@@ -2723,7 +2723,7 @@ static bool d_params(DCtx *c, const JSParsePos *pstart, int arg_scope)
 static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
 {
     JSRuntime *rt = ctx->rt;
-    if (rt->direct == 0 || rt->reg_vm == 0)
+    if (rt->direct == 0)
         return false;
     if (rt->direct == 1 && !(fd->js_mode & JS_MODE_TYPES))
         return false;

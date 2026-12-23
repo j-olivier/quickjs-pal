@@ -451,7 +451,7 @@ struct JSRuntime {
     char fatal_error_msg[256]; /* fixed size: may be set when memory is low */
 
     struct JSStackFrame *current_stack_frame;
-    int reg_vm; /* nonzero: run converted functions on the register VM */
+    int reg_vm; /* 1: optimize the register code, 2: run it unoptimized */
     int direct; /* QJS_DIRECT: 1 = emit register code directly for "use types" functions, 2 = every strict function */
     int reg_dump_ir; /* nonzero: print the final register IR of each converted function */
 
