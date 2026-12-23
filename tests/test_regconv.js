@@ -367,3 +367,15 @@ print("regconv OK");
     function b() { try { return 1; } finally { return 4; } }
     assert(b(), 4);
 })();
+
+/* nip_catch below extra temporaries, and leaving a finally block with break */
+(function test_nip_catch_and_finally_break() {
+    var log = [];
+    function s4() { l1: try { try { return 1; } finally { log.push("a"); break l1; } } finally { log.push("b"); } return 2; }
+    assert(s4(), 2);
+    assert(log.join(), "a,b");
+    function* g1() { var obj = {}; try { obj.foo = yield; } finally { return 1; } }
+    var it = g1(); it.next();
+    var r = it.return(4);
+    assert(r.value === 1 && r.done === true, true);
+})();

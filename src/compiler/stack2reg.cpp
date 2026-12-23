@@ -601,13 +601,14 @@ bool Conv::explore()
                         op == OPS_throw || op == OPS_throw_error || op == OPS_tail_call ||
                         op == OPS_tail_call_method;
             if (op == OPS_drop && d - 1 == sn.slot) {
-                if (sn.kind != 1)
-                    return fail("drop of a return address", pc, (int)op);
+                /* a catch offset, or the return address of a finally block left by break/continue */
                 nst = sn.parent;
             } else if (op == OPS_nip_catch) {
-                if (sn.kind != 1 || d - 2 != sn.slot)
+                /* removes every slot from the catch offset up to the value, whatever the expression left below it */
+                if (sn.kind != 1 || d < (uint32_t)sn.slot + 2)
                     return fail("nip_catch without a handler", pc, (int)op);
                 nst = sn.parent;
+                nd = sn.slot + 1;
             } else if (op == OPS_ret) {
                 if (sn.kind != 2 || d - 1 != sn.slot)
                     return fail("ret without a gosub", pc, (int)op);
@@ -1199,7 +1200,7 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
         break;
     case K_NIP_CATCH:
         f->emit(RegOp::endtry, IR_NO_REG);
-        f->emit(RegOp::take_any, S(d - 2), S(d - 1));
+        f->emit(RegOp::take_any, S(nodes[state[pc] - 1].slot), S(d - 1));
         break;
     case K_GOSUB: {
         uint32_t id = 0;
