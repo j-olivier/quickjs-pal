@@ -238,6 +238,9 @@ REGOP(getrefv_any, R3, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RU(any)) /* 
 REGOP(putrefv_any, R3, RF_THROWS | RF_SIDE, none, RU(any), RU(any), RU(any)) /* store C in the reference (A, B) */
 REGOP(evalcall_any, RI, RF_THROWS | RF_SIDE, none, RD(any), RNO, RNO)  /* direct eval: A = function, A+1.. = arguments; imm = argc | scope << 16 */
 REGOP(evalapply_any, RI, RF_THROWS | RF_SIDE, none, RD(any), RNO, RNO) /* direct eval with an argument array: A = function, A+1 = array; imm = scope */
+REGOP(setnamec_any, R2, RF_THROWS | RF_SIDE, none, RU(any), RU(any), RNO) /* set the name of function A from key B */
+REGOP(import_any, R3, RF_THROWS, none, RD(any), RU(any), RU(any)) /* A = import(B, options C) */
+REGOP(putsuperval_any, R1, RF_THROWS | RF_SIDE, none, RU(any), RNO, RNO) /* this, home prototype, key, value in A..A+3 */
 REGOP(stglobal, RK, RF_THROWS | RF_IC | RF_SIDE, atom, RU(any), RNO, RNO)
 
 /* ---- calls (callee, this and argument registers follow word 0) ---- */

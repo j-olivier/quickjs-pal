@@ -89,7 +89,7 @@ enum Kind : uint8_t {
     K_SET_LOC_CHECK, K_GET_VAR_REF_CHECK, K_PUT_VAR_REF_CHECK, K_PUT_VAR_REF_INIT,
     K_DEFINE_CLASS, K_DEFINE_METHOD, K_CHECK_CTOR, K_INIT_CTOR, K_GET_SUPER, K_SET_HOME,
     K_SET_PROTO, K_CHECK_BRAND, K_ADD_BRAND, K_GET_PRIV, K_PUT_PRIV, K_DEF_PRIV,
-    K_GET_SUPER_VALUE, K_CHECK_CTOR_RET, K_PRIVATE_SYMBOL,
+    K_GET_SUPER_VALUE, K_PUT_SUPER_VALUE, K_SET_NAME_COMPUTED, K_IMPORT, K_CHECK_CTOR_RET, K_PRIVATE_SYMBOL,
     K_FOR_OF_START, K_FOR_OF_NEXT, K_FOR_IN_START, K_FOR_IN_NEXT, K_ITER_CLOSE,
     K_FOR_AWAIT_START, K_FOR_AWAIT_NEXT, K_ITER_NEXT, K_ITER_CALL, K_ITER_CHECK, K_ITER_GETVD, K_YIELD_STAR, K_USING_INIT, K_USING_DISPOSE, K_USING_DISPOSE_ASYNC, K_USING_MERGE, K_USING_END, K_APPLY, K_PUSH_BIGINT, K_WITH, K_MAKE_REF, K_MAKE_GREF, K_GET_REF_VALUE, K_PUT_REF_VALUE, K_EVAL, K_APPLY_EVAL,
 };
@@ -237,6 +237,9 @@ static Kind kind_of(unsigned op)
     case OPS_put_private_field: return K_PUT_PRIV;
     case OPS_define_private_field: return K_DEF_PRIV;
     case OPS_get_super_value: return K_GET_SUPER_VALUE;
+    case OPS_put_super_value: return K_PUT_SUPER_VALUE;
+    case OPS_set_name_computed: return K_SET_NAME_COMPUTED;
+    case OPS_import: return K_IMPORT;
     case OPS_check_ctor_return: return K_CHECK_CTOR_RET;
     case OPS_private_symbol: return K_PRIVATE_SYMBOL;
     case OPS_for_of_start: return K_FOR_OF_START;
@@ -962,6 +965,15 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
     case K_GET_SUPER_VALUE:
         f->emit(RegOp::getsuperval_any, S(d - 3), S(d - 3));
         break;
+    case K_PUT_SUPER_VALUE:
+        f->emit(RegOp::putsuperval_any, S(d - 4));
+        break;
+    case K_SET_NAME_COMPUTED:
+        f->emit(RegOp::setnamec_any, S(d - 1), S(d - 2));
+        break;
+    case K_IMPORT:
+        f->emit(RegOp::import_any, S(d - 2), S(d - 2), S(d - 1));
+        break;
     case K_CHECK_CTOR_RET:
         f->emit(RegOp::chkctorret_any, S(d), S(d - 1));
         break;
@@ -1482,13 +1494,17 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
         break;
     case K_RETURN:
         if (in->suspendable)
-            return fail("plain return in a generator", pc, (int)op);
-        f->emit(RegOp::ret_any, S(d - 1));
+            f->emit(RegOp::retasync, S(d - 1)); /* generator completion */
+        else
+            f->emit(RegOp::ret_any, S(d - 1));
         break;
     case K_RETURN_UNDEF:
-        if (in->suspendable)
-            return fail("plain return in a generator", pc, (int)op);
-        f->emit(RegOp::retvoid);
+        if (in->suspendable) {
+            f->emit(RegOp::ld_undef, scratch[0]);
+            f->emit(RegOp::retasync, scratch[0]);
+        } else {
+            f->emit(RegOp::retvoid);
+        }
         break;
     case K_THROW:
         f->emit(RegOp::throw_any, S(d - 1));
@@ -1631,7 +1647,8 @@ bool Conv::emit_all()
         pc += size;
     }
     for (uint32_t i = 0; i < len; i++) {
-        if (label_of[i] != IR_NO_LABEL && f->label_pos[label_of[i]] < 0)
+        /* the return point of a finally block that never returns is unreachable: its label stays unused */
+        if (label_of[i] != IR_NO_LABEL && f->label_pos[label_of[i]] < 0 && depth[i] != NO_DEPTH)
             return fail("jump into the middle of an instruction", i, -1);
     }
     return true;

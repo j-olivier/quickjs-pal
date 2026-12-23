@@ -111,6 +111,7 @@ static bool js_reg_has_try(const IRFunc &f)
             f.insts[i].op == (uint16_t)RegOp::ginit ||
             f.insts[i].op == (uint16_t)RegOp::defclass_any ||
             f.insts[i].op == (uint16_t)RegOp::defmethod_any ||
+            f.insts[i].op == (uint16_t)RegOp::putsuperval_any ||
             f.insts[i].op == (uint16_t)RegOp::getsuperval_any)
             return true;
     return false;
@@ -487,6 +488,15 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
                     goto done;
                 x->x = 0;
                 break;
+            case RegOp::putsuperval_any:
+                if (in.a + 3u >= f.nregs)
+                    goto done;
+                x->x = 0;
+                break;
+            case RegOp::setnamec_any:
+            case RegOp::import_any:
+                x->x = 0;
+                break;
             case RegOp::defclass_any:
             case RegOp::defmethod_any: {
                 /* the window below A holds 2 or 3 values (3 when computed) */
@@ -784,6 +794,8 @@ static void js_reg_prepare2(JSContext *ctx, JSFunctionBytecode *b, IRFunc *pre)
     b->reg_code = rc;
     b->reg_state = JS_REG_READY;
  done:
+    if (rt->reg_dump_ir && b->reg_state != JS_REG_READY)
+        jspal_printf(rt->pal, "--- conversion failed: %s (op %d, pc %u)\n", pre ? "direct IR rejected" : (res.error ? res.error : "?"), pre ? -1 : res.op, (unsigned)res.pc);
     if (words)
         ir_free_words(al, words);
     if (kinds)
@@ -2134,6 +2146,38 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
             if (unlikely(JS_IsException(val)))
                 goto exception;
             set_value(ctx, &RA, val);
+            break;
+        }
+        case RO(setnamec_any):
+            SETPC();
+            if (JS_DefineObjectNameComputed(ctx, RA, RB, JS_PROP_CONFIGURABLE) < 0)
+                goto exception;
+            break;
+        case RO(import_any): {
+            JSValue val;
+            SETPC();
+            val = js_dynamic_import(ctx, RB, RC);
+            if (JS_IsException(val))
+                goto exception;
+            set_value(ctx, &RA, val);
+            break;
+        }
+        case RO(putsuperval_any): {
+            int ret;
+            JSAtom atom;
+            SETPC();
+            if (regs[in->a + 1].tag() != JS_TAG_OBJECT) {
+                ctx->ThrowTypeErrorNotAnObject();
+                goto exception;
+            }
+            atom = ctx->ValueToAtom(regs[in->a + 2]);
+            if (unlikely(atom == JS_ATOM_NULL))
+                goto exception;
+            ret = ctx->SetPropertyInternal(regs[in->a + 1], atom, ctx->DupValue(regs[in->a + 3]),
+                                           RA, JS_PROP_THROW_STRICT);
+            ctx->FreeAtom(atom);
+            if (ret < 0)
+                goto exception;
             break;
         }
         case RO(chkctorret_any):

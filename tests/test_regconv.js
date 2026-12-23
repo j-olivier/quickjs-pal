@@ -337,3 +337,33 @@ print("regconv OK");
     assert(dn(1, o) === o, true);
     assert(dn(1, "x"), "x");
 })();
+
+/* plain returns in generators, computed function names, super assignment, a finally that never returns */
+(function test_generator_plain_return() {
+    function* g(a) { if (a) return 7; yield 1; return; }
+    var r = g(true).next();
+    assert(r.value === 7 && r.done === true, true);
+    var it = g(false); it.next();
+    r = it.next();
+    assert(r.value === undefined && r.done === true, true);
+    function* h() { try { yield 1; } finally { return 5; } }
+    var i2 = h(); i2.next();
+    r = i2.return(9);
+    assert(r.value === 5 && r.done === true, true);
+})();
+(function test_computed_name_and_super_put() {
+    var k = "nm";
+    var o = { [k]: function() {}, [Symbol.iterator]: () => 1 };
+    assert(o.nm.name, "nm");
+    var p = { set v(x) { this._v = x; } };
+    var q = { __proto__: p, m() { super.v = 3; return this._v; } };
+    assert(q.m(), 3);
+})();
+(function test_finally_never_returns() {
+    function a() { try { throw 1; } finally { throw 2; } }
+    var e;
+    try { a(); } catch (x) { e = x; }
+    assert(e, 2);
+    function b() { try { return 1; } finally { return 4; } }
+    assert(b(), 4);
+})();
