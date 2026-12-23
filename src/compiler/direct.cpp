@@ -2338,6 +2338,172 @@ static bool d_block_rest(DCtx *c)
     return d_next(c);
 }
 
+/* a class statement: constructor, methods, getters and setters, static members and extends.
+   Fields, private names, static blocks and decorators leave the function to the stack path. */
+static bool d_class_next_is_name(DCtx *c)
+{
+    int nt = peek_token(c->s, FALSE);
+    return nt == '(' || nt == ';' || nt == '}' || nt == '=' || nt == ':' || nt == '?' || nt == '!' || nt == '<';
+}
+
+static bool d_class(DCtx *c)
+{
+    JSParseState *s = c->s;
+    JSContext *ctx = c->ctx;
+    int d = c->base, prev0, prev1, ctor_inst = -1;
+    JSAtom cname = JS_ATOM_NULL;
+    uint32_t flags = 0;
+    bool have_ctor = false;
+    uint32_t dd = d_temp(c, d), dp = d_temp(c, d + 1);
+
+    if (c->base > 140 || c->nfins >= 8)
+        return d_bail(c, "class too deep");
+    D_TRY(d_next(c));
+    if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
+        return d_bail(c, "class name");
+    cname = s->token.u.ident.atom;
+    D_TRY(d_next(c));
+    if (c->types && s->token.val == '<' && js_skip_type_params(s)) { c->hard = true; return d_bail(c, "lexer error"); }
+    prev0 = d_push_scope(c);
+    if (s->token.val == TOK_EXTENDS) {
+        flags = JS_DEFINE_CLASS_HAS_HERITAGE;
+        D_TRY(d_next(c));
+        D_TRY(d_postfix(c, d));
+        if (c->types && s->token.val == '<' && !s->got_lf && js_skip_type_args(s, 0)) { c->hard = true; return d_bail(c, "lexer error"); }
+        c->lv.kind = 0; c->last_kind = 0;
+    } else {
+        d_op(c, RegOp::ld_undef, dd);
+    }
+    if (c->types && (s->token.val == TOK_IMPLEMENTS ||
+                     (s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_implements)))
+        return d_bail(c, "implements");
+    D_TRY(d_expect(c, '{'));
+    prev1 = d_push_scope(c);
+    d_ldk_cpool(c, dp, 0);
+    ctor_inst = c->D->ninsts - 1;
+    d_k(c, RegOp::defclass_any, d_temp(c, d + 2), IR_NO_REG,
+        d_const(c, ConstKind::atom, (uint64_t)d_atom(c, cname) | ((uint64_t)flags << 32)));
+    for (int i = d; i < d + 3; i++)
+        d_setty(c, i, JSStaticType::JS_TYPE_NONE);
+
+    while (s->token.val != '}') {
+        bool is_static = false, computed = false, is_star = false, is_async = false;
+        int kind = 0, mflags = 0;
+        JSAtom key = JS_ATOM_NULL;
+        JSFunctionDef *ch;
+        const uint8_t *start;
+        uint32_t T = d_temp(c, d + 2);
+
+        if (s->token.val == TOK_EOF)
+            return d_bail(c, "unexpected end");
+        if (s->token.val == ';') {
+            D_TRY(d_next(c));
+            continue;
+        }
+        if (s->token.val == '@')
+            return d_bail(c, "decorator");
+        if (c->types && js_skip_member_modifiers(s, &mflags)) { c->hard = true; return d_bail(c, "lexer error"); }
+        if (s->token.val == TOK_STATIC && !d_class_next_is_name(c)) {
+            is_static = true;
+            D_TRY(d_next(c));
+            if (s->token.val == '{')
+                return d_bail(c, "static block");
+            if (c->types && js_skip_member_modifiers(s, &mflags)) { c->hard = true; return d_bail(c, "lexer error"); }
+        }
+        start = s->token.ptr;
+        if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved && s->token.u.ident.atom == JS_ATOM_async &&
+            !d_class_next_is_name(c)) {
+            is_async = true;
+            D_TRY(d_next(c));
+            if (s->got_lf)
+                return d_bail(c, "async line break");
+        }
+        if (s->token.val == '*') {
+            is_star = true;
+            D_TRY(d_next(c));
+        }
+        if (!is_async && !is_star && s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved &&
+            (s->token.u.ident.atom == JS_ATOM_get || s->token.u.ident.atom == JS_ATOM_set) &&
+            !d_class_next_is_name(c)) {
+            kind = s->token.u.ident.atom == JS_ATOM_get ? 1 : 2;
+            D_TRY(d_next(c));
+            if (s->got_lf)
+                return d_bail(c, "accessor line break");
+        }
+        if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) {
+            key = d_atom(c, s->token.u.ident.atom);
+            D_TRY(d_next(c));
+        } else if (s->token.val == TOK_STRING) {
+            if (!d_string_atom(c, &key))
+                return false;
+            D_TRY(d_next(c));
+        } else if (s->token.val == '[') {
+            computed = true;
+            d_op(c, RegOp::mov_any, T, is_static ? dd : dp);
+            D_TRY(d_next(c));
+            D_TRY(d_assign(c, d + 3));
+            if (s->token.val != ']')
+                return d_bail(c, "bad computed key");
+            D_TRY(d_next(c));
+        } else {
+            return d_bail(c, "unsupported member");
+        }
+        if (s->token.val != '(' && !(c->types && s->token.val == '<'))
+            return d_bail(c, "field");
+        ch = d_take_child(c);
+        if (!ch || ch->parent_cpool_idx < 0)
+            return d_bail(c, "missing function");
+        if (ch->source_pos != (uint32_t)(start - s->get_line_col_cache.buf_start))
+            return d_bail(c, "member position");
+        if (!computed && key == JS_ATOM_constructor && !is_static) {
+            if (is_star || is_async || kind || have_ctor ||
+                (ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR &&
+                 ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR))
+                return d_bail(c, "constructor");
+            have_ctor = true;
+            c->D->consts[c->D->insts[ctor_inst].k].payload = s2r_val(S2R_VAL_CPOOL, (uint32_t)ch->parent_cpool_idx);
+            D_TRY(d_skip_child(c, ch));
+            continue;
+        }
+        if (ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD &&
+            ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_GETTER &&
+            ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_SETTER)
+            return d_bail(c, "unsupported function kind");
+        if (computed) {
+            d_k(c, RegOp::closure, d_temp(c, d + 4), IR_NO_REG, d_const(c, ConstKind::func, (uint64_t)ch->parent_cpool_idx));
+            d_k(c, RegOp::defmethod_any, d_temp(c, d + 5), IR_NO_REG,
+                d_const(c, ConstKind::atom, ((uint64_t)(kind | 256)) << 32));
+        } else {
+            d_op(c, RegOp::mov_any, T, is_static ? dd : dp);
+            d_k(c, RegOp::closure, d_temp(c, d + 3), IR_NO_REG, d_const(c, ConstKind::func, (uint64_t)ch->parent_cpool_idx));
+            d_k(c, RegOp::defmethod_any, d_temp(c, d + 4), IR_NO_REG,
+                d_const(c, ConstKind::atom, (uint64_t)key | ((uint64_t)kind << 32)));
+        }
+        for (int i = d + 2; i < d + 6; i++)
+            d_setty(c, i, JSStaticType::JS_TYPE_NONE);
+        D_TRY(d_skip_child(c, ch));
+    }
+    if (!have_ctor) {
+        JSFunctionDef *ch = d_take_child(c);
+        if (!ch || ch->parent_cpool_idx < 0 ||
+            (ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR &&
+             ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR))
+            return d_bail(c, "default constructor");
+        c->D->consts[c->D->insts[ctor_inst].k].payload = s2r_val(S2R_VAL_CPOOL, (uint32_t)ch->parent_cpool_idx);
+    }
+    D_TRY(d_next(c));
+    d_op(c, RegOp::ld_undef, d_temp(c, d + 2));
+    d_vput(c, d_temp(c, d + 2), JS_ATOM_class_fields_init, 1);
+    d_vput(c, dd, cname, 1);
+    d_pop_scope(c, prev1);
+    d_pop_scope(c, prev0);
+    d_vput(c, dd, cname, 1);
+    d_setty(c, d + 2, JSStaticType::JS_TYPE_NONE);
+    c->lv.kind = 0; c->last_kind = 0; c->anon_at = -1;
+    (void)ctx;
+    return true;
+}
+
 static bool d_stmt(DCtx *c)
 {
     JSParseState *s = c->s;
@@ -2648,6 +2814,9 @@ static bool d_stmt(DCtx *c)
         ok = d_emit_jump(c, (int)(target - c->loops), is_break) && d_semi(c);
         break;
     }
+    case TOK_CLASS:
+        ok = d_class(c);
+        break;
     case TOK_FUNCTION: {
         /* a declaration: the closure is created where the scope is entered */
         JSFunctionDef *ch;
