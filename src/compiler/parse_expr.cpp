@@ -1441,6 +1441,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                     if (emit_class_init_start(s, cf))
                         goto fail;
                 }
+                const uint8_t *block_ptr = s->token.ptr;
                 s->cur_func = cf->fields_init_fd;
                 /* XXX: could try to avoid creating a new function and
                    reuse 'fields_init_fd' with a specific 'var'
@@ -1453,6 +1454,12 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                     goto fail;
                 }
                 // stack is now: fclosure
+                if (js_expand_array(ctx, &fd->field_marks, &fd->field_mark_size, fd->field_mark_count + 1))
+                    goto fail;
+                fd->field_marks[fd->field_mark_count].start = block_ptr;
+                fd->field_marks[fd->field_mark_count].end = s->token.ptr;
+                fd->field_marks[fd->field_mark_count].end_got_lf = s->got_lf;
+                fd->field_marks[fd->field_mark_count++].var_name = JS_ATOM_NULL;
                 if (push_scope(s) < 0)
                     goto fail;
                 emit_op(s, OP_scope_get_var);

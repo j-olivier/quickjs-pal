@@ -2356,6 +2356,7 @@ static bool d_class(DCtx *c)
     uint32_t flags = 0;
     bool have_ctor = false;
     JSFunctionDef *finit[2] = { NULL, NULL };
+    bool brand[2] = { false, false };
     uint32_t dd = d_temp(c, d), dp = d_temp(c, d + 1);
 
     if (c->base > 140 || c->nfins >= 8)
@@ -2389,7 +2390,7 @@ static bool d_class(DCtx *c)
         d_setty(c, i, JSStaticType::JS_TYPE_NONE);
 
     while (s->token.val != '}') {
-        bool is_static = false, computed = false, is_star = false, is_async = false;
+        bool is_static = false, computed = false, is_star = false, is_async = false, is_priv = false;
         int kind = 0, mflags = 0;
         JSAtom key = JS_ATOM_NULL;
         JSFunctionDef *ch = NULL;
@@ -2408,8 +2409,28 @@ static bool d_class(DCtx *c)
         if (s->token.val == TOK_STATIC && !d_class_next_is_name(c)) {
             is_static = true;
             D_TRY(d_next(c));
-            if (s->token.val == '{')
-                return d_bail(c, "static block");
+            if (s->token.val == '{') {
+                /* the block is a function of the static fields function: skip it */
+                JSFunctionDef::JSFieldMark *fm;
+                JSParsePos pos;
+                if (c->field_next >= c->fd->field_mark_count ||
+                    c->fd->field_marks[c->field_next].start != s->token.ptr)
+                    return d_bail(c, "static block");
+                fm = &c->fd->field_marks[c->field_next++];
+                if (!finit[1]) {
+                    JSFunctionDef *sf = d_take_child(c);
+                    if (!sf || sf->parent_cpool_idx < 0 || sf->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD ||
+                        sf->func_name != JS_ATOM_NULL)
+                        return d_bail(c, "fields function");
+                    finit[1] = sf;
+                }
+                pos.ptr = fm->end; pos.got_lf = fm->end_got_lf;
+                if (js_parse_seek_token(s, &pos)) {
+                    c->hard = true;
+                    return d_bail(c, "lexer error");
+                }
+                continue;
+            }
             if (c->types && js_skip_member_modifiers(s, &mflags)) { c->hard = true; return d_bail(c, "lexer error"); }
         }
         start = s->token.ptr;
@@ -2426,6 +2447,11 @@ static bool d_class(DCtx *c)
                     return d_bail(c, "computed field name");
                 d_op(c, RegOp::topkey_any, d_temp(c, d + 3), d_temp(c, d + 3));
                 d_vput(c, d_temp(c, d + 3), fm->var_name, 1);
+                d_setty(c, d + 3, JSStaticType::JS_TYPE_NONE);
+            } else if (s->token.val == TOK_PRIVATE_NAME) {
+                JSAtom pn = d_atom(c, s->token.u.ident.atom);
+                d_k(c, RegOp::privsym_any, d_temp(c, d + 3), IR_NO_REG, d_const(c, ConstKind::atom, (uint64_t)pn));
+                d_vput(c, d_temp(c, d + 3), pn, 1);
                 d_setty(c, d + 3, JSStaticType::JS_TYPE_NONE);
             } else if (!((s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) || s->token.val == TOK_STRING)) {
                 return d_bail(c, "unsupported member");
@@ -2470,6 +2496,10 @@ static bool d_class(DCtx *c)
             if (!d_string_atom(c, &key))
                 return false;
             D_TRY(d_next(c));
+        } else if (s->token.val == TOK_PRIVATE_NAME) {
+            is_priv = true;
+            key = d_atom(c, s->token.u.ident.atom);
+            D_TRY(d_next(c));
         } else if (s->token.val == '[') {
             computed = true;
             d_op(c, RegOp::mov_any, T, is_static ? dd : dp);
@@ -2502,7 +2532,26 @@ static bool d_class(DCtx *c)
             ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_GETTER &&
             ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_SETTER)
             return d_bail(c, "unsupported function kind");
-        if (computed) {
+        if (is_priv) {
+            JSAtom var = key;
+            uint32_t F = d_temp(c, d + 3);
+            if (kind == 2) {
+                JSAtom sn = get_private_setter_name(ctx, key);
+                if (sn == JS_ATOM_NULL) {
+                    c->hard = true;
+                    return d_bail(c, "out of memory");
+                }
+                var = d_atom(c, sn);
+                ctx->FreeAtom(sn);
+            }
+            d_k(c, RegOp::closure, F, IR_NO_REG, d_const(c, ConstKind::func, (uint64_t)ch->parent_cpool_idx));
+            d_op(c, RegOp::sethome_any, F, is_static ? dd : dp);
+            if (kind == 0)
+                d_k(c, RegOp::setname_any, F, IR_NO_REG, d_const(c, ConstKind::atom, (uint64_t)key));
+            d_vput(c, F, var, 1);
+            brand[is_static ? 1 : 0] = true;
+            d_setty(c, d + 3, JSStaticType::JS_TYPE_NONE);
+        } else if (computed) {
             d_k(c, RegOp::closure, d_temp(c, d + 4), IR_NO_REG, d_const(c, ConstKind::func, (uint64_t)ch->parent_cpool_idx));
             d_k(c, RegOp::defmethod_any, d_temp(c, d + 5), IR_NO_REG,
                 d_const(c, ConstKind::atom, ((uint64_t)(kind | 256)) << 32));
@@ -2524,7 +2573,19 @@ static bool d_class(DCtx *c)
             return d_bail(c, "default constructor");
         c->D->consts[c->D->insts[ctor_inst].k].payload = s2r_val(S2R_VAL_CPOOL, (uint32_t)ch->parent_cpool_idx);
     }
+    if (brand[0] && !finit[0]) {
+        /* the brand is added to each instance by the fields function */
+        JSFunctionDef *ch = d_take_child(c);
+        if (!ch || ch->parent_cpool_idx < 0 || ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD ||
+            ch->func_name != JS_ATOM_NULL)
+            return d_bail(c, "fields function");
+        finit[0] = ch;
+    }
     D_TRY(d_next(c));
+    if (brand[0]) {
+        d_op(c, RegOp::ld_null_any, d_temp(c, d + 2));
+        d_op(c, RegOp::addbrand_any, d_temp(c, d + 2), dp);
+    }
     if (finit[0]) {
         d_k(c, RegOp::closure, d_temp(c, d + 2), IR_NO_REG,
             d_const(c, ConstKind::func, (uint64_t)finit[0]->parent_cpool_idx));
@@ -2533,6 +2594,8 @@ static bool d_class(DCtx *c)
         d_op(c, RegOp::ld_undef, d_temp(c, d + 2));
     }
     d_vput(c, d_temp(c, d + 2), JS_ATOM_class_fields_init, 1);
+    if (brand[1])
+        d_op(c, RegOp::addbrand_any, dd, dd);
     d_vput(c, dd, cname, 1);
     if (finit[1]) {
         /* the static fields are defined by calling their function on the class */

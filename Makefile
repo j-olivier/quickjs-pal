@@ -544,6 +544,8 @@ test: qjs$(EXE) test_regcode$(EXE) test_ir$(EXE) test_regverify$(EXE) test_stack
 	$(WINE) ./qjs$(EXE) tests/test_direct_tagged.js
 	$(WINE) ./qjs$(EXE) tests/test_direct_class.js
 	$(WINE) ./qjs$(EXE) tests/test_direct_fields.js
+	$(WINE) ./qjs$(EXE) tests/test_direct_private.js
+	$(WINE) ./qjs$(EXE) tests/test_direct_static.js
 	QJS_REGVM=1 QJS_DIRECT=1 $(WINE) ./qjs$(EXE) tests/test_direct_types.js
 	$(WINE) ./qjs$(EXE) --std tests/test_builtin.js
 	$(WINE) ./qjs$(EXE) tests/test_loop.js
