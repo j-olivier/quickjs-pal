@@ -25,7 +25,7 @@
 #define D_TI(n) (0x10000000u + (n)) /* typed scratch registers: i32 */
 #define D_TF(n) (0x18000000u + (n)) /* and f64 */
 
-enum { DK_PLAIN, DK_BIND, DK_VGET, DK_VPUT, DK_SCOPE, DK_LEAVE };
+enum { DK_PLAIN, DK_BIND, DK_VGET, DK_VPUT, DK_SCOPE, DK_LEAVE, DK_USING };
 
 struct DInst {
     uint16_t op;
@@ -84,6 +84,11 @@ struct DFin { /* a try with a finally block being compiled */
     struct { int kind, li; } pend[6]; /* jumps (kind 1 break, 2 continue) left through the block, code 3 + index */
     bool has_ret;             /* a return goes through the block, code 2 */
 };
+struct DUsing { /* the try-finally of a block that holds using declarations */
+    int scope, X, F, S, savebase;
+    uint32_t lfin, lc, lend;
+    bool async;
+};
 struct DIter { int level, reg; bool is_async; }; /* a for-of loop: the handler depth inside it and its iterator temp */
 struct DLv { int kind; int end; int d; }; /* 1 identifier, 2 member, 3 index */
 
@@ -106,6 +111,9 @@ struct DCtx {
     int fin;                  /* of which belong to a try with a finally block */
     DFin fins[8];             /* the try-finally statements being compiled, innermost last */
     int nfins;
+    DUsing usings[4];
+    int nusings;
+    int using_scope;          /* scope of the statement list that may hold using declarations, -1 if none */
     int field_next; /* next class field mark of the function */
     DIter its[16];            /* the for-of loops being compiled, innermost last */
     int nits;
@@ -2457,17 +2465,185 @@ static bool d_try_scan(DCtx *c, bool *has_catch, bool *has_finally)
     return ok;
 }
 
+/* after a finally block: continue with what was pending when it was entered (code F: 0 nothing, 1 rethrow X,
+   2 return X, 3 + k the pending jump k) */
+static bool d_fin_epilogue(DCtx *c, DFin *fep, int X, int F, uint32_t lend)
+{
+    DFin &fe = *fep;
+    bool ok = true;
+    d_jump(c, RegOp::jfalse_any, d_temp(c, F), lend);
+    {
+        uint32_t lret = IR_NO_LABEL, ljmp[6];
+        int k;
+        if (fe.has_ret) {
+            lret = d_label(c);
+            d_set_code(c, c->base, 2);
+            d_op(c, RegOp::seq_any, D_BT, d_temp(c, F), d_temp(c, c->base));
+            d_jump(c, RegOp::jtrue_boolean, D_BT, lret);
+        }
+        for (k = 0; k < fe.npend; k++) {
+            ljmp[k] = d_label(c);
+            d_set_code(c, c->base, 3 + k);
+            d_op(c, RegOp::seq_any, D_BT, d_temp(c, F), d_temp(c, c->base));
+            d_jump(c, RegOp::jtrue_boolean, D_BT, ljmp[k]);
+        }
+        d_op(c, RegOp::throw_any, d_temp(c, X));
+        if (fe.has_ret) {
+            d_bind(c, lret);
+            d_final_return(c, d_temp(c, X));
+        }
+        for (k = 0; k < fe.npend; k++) {
+            d_bind(c, ljmp[k]);
+            if (!d_emit_jump(c, fe.pend[k].li, fe.pend[k].kind == 1)) { ok = false; break; }
+        }
+    }
+    return ok;
+}
+
+/* using declarations: the rest of the block runs in a try-finally whose finally part disposes the resources */
+static bool d_using_open(DCtx *c, bool async)
+{
+    DUsing *u;
+    if (c->nusings > 0 && c->usings[c->nusings - 1].scope == c->cur_scope) {
+        if (async)
+            c->usings[c->nusings - 1].async = true;
+        return true;
+    }
+    if (c->nusings >= 4 || c->tdepth > 12 || c->base > 140 || c->nfins >= 8)
+        return d_bail(c, "using too deep");
+    u = &c->usings[c->nusings++];
+    memset(u, 0, sizeof(*u));
+    u->scope = c->cur_scope; u->savebase = c->base; u->async = async;
+    u->X = c->base; u->F = c->base + 1; u->S = c->base + 2;
+    c->base += 3;
+    u->lfin = d_label(c); u->lc = d_label(c); u->lend = d_label(c);
+    d_jump(c, RegOp::settry, d_temp(c, u->X), u->lfin);
+    {
+        DFin *f = &c->fins[c->nfins++];
+        memset(f, 0, sizeof(*f));
+        f->X = u->X; f->F = u->F; f->lc = u->lc;
+        f->tdepth0 = c->tdepth; f->scope = c->cur_scope;
+    }
+    c->tdepth++; c->fin++;
+    return true;
+}
+
+/* the end of the statement list of the block with the using declarations */
+static bool d_using_close(DCtx *c)
+{
+    DUsing u = c->usings[--c->nusings];
+    JSFunctionDef *fd = c->fd;
+    DFin fe;
+    uint32_t lskip = d_label(c);
+    d_op(c, RegOp::endtry, IR_NO_REG);
+    c->tdepth--; c->fin--;
+    fe = c->fins[--c->nfins];
+    d_set_code(c, u.F, 0);
+    d_jump(c, RegOp::jmp, IR_NO_REG, u.lc);
+    d_bind(c, u.lfin);
+    d_set_code(c, u.F, 1);
+    d_bind(c, u.lc);
+    /* the error state: the exception when leaving by one, else uninitialized */
+    d_op(c, RegOp::ld_uninit, d_temp(c, u.S));
+    d_set_code(c, c->base, 1);
+    d_op(c, RegOp::seq_any, D_BT, d_temp(c, u.F), d_temp(c, c->base));
+    d_jump(c, RegOp::jfalse_boolean, D_BT, lskip);
+    d_op(c, RegOp::mov_any, d_temp(c, u.S), d_temp(c, u.X));
+    d_bind(c, lskip);
+    for (int vi = fd->scopes[u.scope].first; vi >= 0;) {
+        JSVarDef *vd = &fd->vars[vi];
+        if (vd->scope_level != u.scope)
+            break;
+        if (vd->var_kind == JSVarKindEnum::JS_VAR_USING) {
+            if (u.async) {
+                uint32_t R = d_temp(c, c->base), E = d_temp(c, c->base + 1);
+                uint32_t lcatch = d_label(c), lnext = d_label(c);
+                d_jump(c, RegOp::settry, E, lcatch);
+                c->tdepth++;
+                DInst *in = d_new(c, 0, DK_USING);
+                in->imm = vi; in->a = R; in->c = 1;
+                d_imm(c, RegOp::susp, R, IR_NO_REG, 0);
+                d_op(c, RegOp::recv_any, R);
+                d_op(c, RegOp::endtry, IR_NO_REG);
+                c->tdepth--;
+                d_jump(c, RegOp::jmp, IR_NO_REG, lnext);
+                d_bind(c, lcatch);
+                d_op(c, RegOp::usingmerge_any, d_temp(c, u.S), E);
+                d_bind(c, lnext);
+            } else {
+                DInst *in = d_new(c, 0, DK_USING);
+                in->imm = vi; in->a = d_temp(c, u.S); in->c = 0;
+            }
+        }
+        vi = vd->scope_next;
+    }
+    d_op(c, RegOp::usingend_any, d_temp(c, u.S));
+    if (!d_fin_epilogue(c, &fe, u.X, u.F, u.lend))
+        return false;
+    d_bind(c, u.lend);
+    c->base = u.savebase;
+    return !c->why && !c->hard;
+}
+
+/* 'using a = x, b = y;' and 'await using a = x;' (the current token is the first name) */
+static bool d_using_decl(DCtx *c, bool async)
+{
+    JSParseState *s = c->s;
+    if (c->using_scope != c->cur_scope || c->cur_scope < 0)
+        return d_bail(c, "using context");
+    D_TRY(d_using_open(c, async));
+    for (;;) {
+        JSAtom name, mname;
+        JSValue nv;
+        uint32_t t, m;
+        if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
+            return d_bail(c, "using binding");
+        name = d_atom(c, s->token.u.ident.atom);
+        nv = c->ctx->AtomToString(name);
+        if (JS_IsException(nv)) { c->hard = true; return d_bail(c, "out of memory"); }
+        nv = JS_ConcatString(c->ctx, c->ctx->NewString(CSTR("<dispose>")), nv);
+        if (JS_IsException(nv)) { c->hard = true; return d_bail(c, "out of memory"); }
+        mname = c->ctx->ValueToAtom(nv);
+        c->ctx->FreeValue(nv);
+        if (mname == JS_ATOM_NULL) { c->hard = true; return d_bail(c, "out of memory"); }
+        d_atom(c, mname);
+        c->ctx->FreeAtom(mname);
+        D_TRY(d_next(c));
+        if (s->token.val == ':') {
+            if (!c->types || js_skip_colon_type(s)) { c->hard = true; return d_bail(c, "bad type"); }
+        }
+        if (s->token.val != '=')
+            return d_bail(c, "using initializer");
+        t = d_temp(c, c->base); m = d_temp(c, c->base + 1);
+        D_TRY(d_next(c));
+        D_TRY(d_assign(c, c->base));
+        d_name_anon(c, c->base, name);
+        d_imm(c, RegOp::usingchk_any, m, t, async ? 1 : 0);
+        d_vput(c, m, mname, 1);
+        d_vput(c, t, name, 1);
+        if (s->token.val != ',')
+            break;
+        D_TRY(d_next(c));
+    }
+    return d_semi(c);
+}
+
 static bool d_block_rest(DCtx *c)
 {
     /* the current token is after '{' */
     JSParseState *s = c->s;
     if (s->token.val != '}') {
         int prev = d_push_scope(c);
+        int saved_us = c->using_scope;
+        c->using_scope = c->cur_scope;
         while (s->token.val != '}') {
             if (s->token.val == TOK_EOF)
                 return d_bail(c, "unterminated block");
             D_TRY(d_stmt(c));
         }
+        if (c->nusings > 0 && c->usings[c->nusings - 1].scope == c->cur_scope)
+            D_TRY(d_using_close(c));
+        c->using_scope = saved_us;
         d_pop_scope(c, prev);
     }
     return d_next(c);
@@ -2887,6 +3063,27 @@ static bool d_stmt(DCtx *c)
         c->depth--;
         return d_bail(c, "nesting too deep");
     }
+    if (s->token.val == TOK_IDENT && token_is_pseudo_keyword(s, JS_ATOM_using)) {
+        int nt = peek_token(s, TRUE);
+        if (nt == TOK_IDENT || nt == TOK_OF) {
+            ok = d_next(c) && d_using_decl(c, false);
+            c->depth--;
+            return ok && !c->hard && !c->why;
+        }
+    } else if (s->token.val == TOK_AWAIT && (c->fd->func_kind & JS_FUNC_ASYNC)) {
+        JSParsePos pos;
+        js_parse_get_pos(s, &pos);
+        if (!d_next(c)) { c->depth--; return false; }
+        if (s->token.val == TOK_IDENT && token_is_pseudo_keyword(s, JS_ATOM_using)) {
+            int nt = peek_token(s, TRUE);
+            if (nt == TOK_IDENT || nt == TOK_OF) {
+                ok = d_next(c) && d_using_decl(c, true);
+                c->depth--;
+                return ok && !c->hard && !c->why;
+            }
+        }
+        if (js_parse_seek_token(s, &pos)) { c->hard = true; c->depth--; return d_bail(c, "lexer error"); }
+    }
     switch (s->token.val) {
     case '{':
         ok = d_next(c) && d_block_rest(c);
@@ -3280,33 +3477,7 @@ static bool d_stmt(DCtx *c)
             d_bind(c, lc);
             if (!d_next(c)) { ok = false; break; }  /* finally */
             if (!d_expect(c, '{') || !d_block_rest(c)) { ok = false; break; }
-            d_jump(c, RegOp::jfalse_any, d_temp(c, F), lend);
-            {
-                uint32_t lret = IR_NO_LABEL, ljmp[6];
-                int k;
-                if (fe.has_ret) {
-                    lret = d_label(c);
-                    d_set_code(c, c->base, 2);
-                    d_op(c, RegOp::seq_any, D_BT, d_temp(c, F), d_temp(c, c->base));
-                    d_jump(c, RegOp::jtrue_boolean, D_BT, lret);
-                }
-                for (k = 0; k < fe.npend; k++) {
-                    ljmp[k] = d_label(c);
-                    d_set_code(c, c->base, 3 + k);
-                    d_op(c, RegOp::seq_any, D_BT, d_temp(c, F), d_temp(c, c->base));
-                    d_jump(c, RegOp::jtrue_boolean, D_BT, ljmp[k]);
-                }
-                d_op(c, RegOp::throw_any, d_temp(c, X));
-                if (fe.has_ret) {
-                    d_bind(c, lret);
-                    d_final_return(c, d_temp(c, X));
-                }
-                for (k = 0; k < fe.npend; k++) {
-                    d_bind(c, ljmp[k]);
-                    if (!d_emit_jump(c, fe.pend[k].li, fe.pend[k].kind == 1)) { ok = false; break; }
-                }
-                if (!ok) break;
-            }
+            if (!d_fin_epilogue(c, &fe, X, F, lend)) { ok = false; break; }
         }
         d_bind(c, lend);
         c->base = savebase;
@@ -3583,7 +3754,7 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
     D = (JSDirect *)ctx->Mallocz(sizeof(*D));
     if (!D)
         return -1;
-    memset(&c, 0, sizeof(c));
+    memset(&c, 0, sizeof(c)); c.using_scope = -1;
     c.s = s; c.ctx = ctx; c.fd = fd; c.D = D;
     c.types = (fd->js_mode & JS_MODE_TYPES) != 0;
     c.cur_scope = fd->body_scope;
@@ -3613,6 +3784,7 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
         d_op(&c, RegOp::ginit, IR_NO_REG);
     if (!c.why && !c.hard)
         d_scope_enter(&c, fd->body_scope);
+    c.using_scope = fd->body_scope;
     while (!c.why && !c.hard && s->token.val != '}') {
         if (s->token.val == TOK_EOF) {
             d_bail(&c, "unexpected end");
@@ -3620,6 +3792,8 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
         }
         d_stmt(&c);
     }
+    if (!c.why && !c.hard && c.nusings > 0)
+        d_using_close(&c);
     if (!c.why && !c.hard && c.child_it != &fd->child_list)
         d_bail(&c, "unconsumed function");
     if (!c.why && !c.hard)
@@ -3817,6 +3991,12 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
         case DK_BIND:
             f->bind(LBL(in->label));
             break;
+        case DK_USING: {
+            uint32_t var = (uint32_t)D->nargs + (uint32_t)in->imm;
+            if (in->imm < 0 || in->imm + 1 >= D->nlocals) { why = "variable index"; goto drop; }
+            f->emit(in->c ? RegOp::usingdispa_any : RegOp::usingdisp_any, d_map(in->a, ntemp0, bt, ti0, tf0), var);
+            break;
+        }
         case DK_LEAVE: {
             int scope = in->imm;
             for (int vi = fd->scopes[scope].first; vi >= 0;) {
