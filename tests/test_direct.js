@@ -550,4 +550,17 @@ assert(ol3(), 'ab');
 function ol4(s) { return { ...s, ...null, ...'hi' }; }
 assert(JSON.stringify(ol4({ a: 1 })), '{"0":"h","1":"i","a":1}');
 
+function ar1() { 'use strict'; return arguments.length + ':' + Array.prototype.join.call(arguments, '-'); }
+assert(ar1(1, 2, 3), '3:1-2-3');
+function ar2(a, b) { 'use strict'; var f = () => arguments[0]; a = 9; return f() + ',' + arguments[0]; }
+assert(ar2(1, 2), '1,1');
+function nt1() { 'use strict'; return new.target === undefined ? 'call' : 'new'; }
+assert(nt1() + (new nt1() instanceof nt1 ? 'N' : 'n'), 'callN');
+function nt2() { 'use strict'; return typeof new.target; }
+assert(nt2(), 'undefined');
+var fe1 = function fact(n) { 'use strict'; return n <= 1 ? 1 : n * fact(n - 1); };
+assert(fe1(5), 120);
+var fe2 = function me() { 'use strict'; try { me = 1; } catch (e) { return e.name; } };
+assert(fe2(), 'TypeError');
+
 print("direct OK");

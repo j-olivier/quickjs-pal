@@ -51,6 +51,7 @@ struct JSDirect {
     int nlabels, maxtemp;
     int nargs, nlocals;
     bool uses_this;
+    bool uses_arguments, uses_newtarget, uses_funcname;
     IRFunc *ir;
 };
 
@@ -654,8 +655,12 @@ static bool d_primary(DCtx *c, int d)
         JSAtom atom = s->token.u.ident.atom;
         if (s->token.u.ident.is_reserved)
             return d_bail(c, "reserved identifier");
-        if (atom == JS_ATOM_arguments || atom == JS_ATOM_eval)
+        if (atom == JS_ATOM_eval)
             return d_bail(c, "arguments or eval");
+        if (atom == JS_ATOM_arguments)
+            c->D->uses_arguments = true;
+        else if (c->fd->is_func_expr && atom == c->fd->func_name)
+            c->D->uses_funcname = true;
         d_atom(c, atom);
         if (!d_next(c))
             return false;
@@ -694,6 +699,17 @@ static bool d_primary(DCtx *c, int d)
         uint32_t argc = 0;
         if (!d_next(c))
             return false;
+        if (s->token.val == '.') {
+            D_TRY(d_next(c));
+            if (s->token.val != TOK_IDENT || s->token.u.ident.atom != JS_ATOM_target)
+                return d_bail(c, "unsupported new");
+            D_TRY(d_next(c));
+            c->D->uses_newtarget = true;
+            d_vget(c, t, JS_ATOM_new_target, 0);
+            c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+            d_set_lv(c, 1, d);
+            return true;
+        }
         if (s->token.val != TOK_IDENT && s->token.val != '(')
             return d_bail(c, "unsupported new");
         D_TRY(d_primary(c, d));
@@ -2740,14 +2756,24 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
         if (fd->this_var_idx < 0)
             return -1;
     }
+    if (D->uses_newtarget && fd->new_target_var_idx < 0) {
+        fd->new_target_var_idx = add_var(ctx, fd, JS_ATOM_new_target);
+        if (fd->new_target_var_idx < 0)
+            return -1;
+    }
+    if (D->uses_arguments && fd->has_arguments_binding && fd->arguments_var_idx < 0 &&
+        add_arguments_var(ctx, fd) < 0)
+        return -1;
+    if (D->uses_funcname && fd->is_func_expr && fd->func_var_idx < 0 &&
+        add_func_var(ctx, fd, fd->func_name) < 0)
+        return -1;
     /* the child functions may have added variables (this) at the end */
     if (fd->var_count < D->nlocals || fd->arg_count != D->nargs) {
         why = "variables changed";
         goto drop;
     }
     D->nlocals = fd->var_count;
-    if (fd->arguments_var_idx >= 0 || fd->arguments_arg_idx >= 0 || fd->new_target_var_idx >= 0 ||
-        fd->home_object_var_idx >= 0 || fd->this_active_func_var_idx >= 0 || fd->func_var_idx >= 0) {
+    if (fd->arguments_arg_idx >= 0 || fd->home_object_var_idx >= 0 || fd->this_active_func_var_idx >= 0) {
         why = "implicit variable";
         goto drop;
     }
@@ -2790,6 +2816,15 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
             d_emit_check(f, (uint32_t)i, at, ti0, tf0);
     }
 
+    if (fd->new_target_var_idx >= 0)
+        f->emit_imm(RegOp::special_any, (uint32_t)(D->nargs + fd->new_target_var_idx), IR_NO_REG,
+                    (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_NEW_TARGET);
+    if (fd->arguments_var_idx >= 0)
+        f->emit_imm(RegOp::special_any, (uint32_t)(D->nargs + fd->arguments_var_idx), IR_NO_REG,
+                    (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_ARGUMENTS);
+    if (fd->func_var_idx >= 0)
+        f->emit_imm(RegOp::special_any, (uint32_t)(D->nargs + fd->func_var_idx), IR_NO_REG,
+                    (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_THIS_FUNC);
     if (fd->this_var_idx >= 0 && fd->vars[fd->this_var_idx].is_captured)
         f->emit(RegOp::ldthis, (uint32_t)(D->nargs + fd->this_var_idx)); /* the closures read it */
 
