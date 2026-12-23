@@ -75,6 +75,14 @@ static void js_direct_free(JSContext *ctx, JSDirect *D, bool keep_atoms)
 }
 
 struct DLoop { uint32_t brk, cont; JSAtom name; bool block; int tdepth, ctdepth, fin, scope; }; /* cont == IR_NO_LABEL: a switch or a labeled block */
+struct DFin { /* a try with a finally block being compiled */
+    int X, F;                 /* temps: the exception or return value, the completion code */
+    uint32_t lc;              /* entry of the finally block with F set */
+    int tdepth0, scope;       /* handler depth outside the try, scope of the statement */
+    int npend;
+    struct { int kind, li; } pend[6]; /* jumps (kind 1 break, 2 continue) left through the block, code 3 + index */
+    bool has_ret;             /* a return goes through the block, code 2 */
+};
 struct DIter { int level, reg; }; /* a for-of loop: the handler depth inside it and its iterator temp */
 struct DLv { int kind; int end; int d; }; /* 1 identifier, 2 member, 3 index */
 
@@ -94,6 +102,8 @@ struct DCtx {
     int anon_k;               /* index of the instruction to name it */
     int tdepth;               /* active exception handlers */
     int fin;                  /* of which belong to a try with a finally block */
+    DFin fins[8];             /* the try-finally statements being compiled, innermost last */
+    int nfins;
     DIter its[16];            /* the for-of loops being compiled, innermost last */
     int nits;
     int base;                 /* first free temporary of the statements (a switch keeps its value below) */
@@ -2018,19 +2028,74 @@ static bool d_var(DCtx *c, int tok)
     return true;
 }
 
+static void d_set_code(DCtx *c, int F, int code)
+{
+    d_k(c, RegOp::ldk_any, d_temp(c, F), IR_NO_REG,
+        d_const(c, ConstKind::value, s2r_val(S2R_VAL_INT, code)));
+}
+
+/* return of the value in register t from inside a try with a finally block: the
+   value is kept and the block runs first */
+static bool d_redirect_return(DCtx *c, uint32_t t)
+{
+    DFin *f = &c->fins[c->nfins - 1];
+    d_unwind(c, f->tdepth0);
+    d_op(c, RegOp::mov_any, d_temp(c, f->X), t);
+    d_set_code(c, f->F, 2);
+    d_jump(c, RegOp::jmp, IR_NO_REG, f->lc);
+    f->has_ret = true;
+    return true;
+}
+
+/* the final return of the value in register t, once every finally block has run */
+static bool d_final_return(DCtx *c, uint32_t t)
+{
+    if (c->fin > 0)
+        return d_redirect_return(c, t);
+    if (c->nits > 0)
+        d_unwind(c, 0);
+    d_op(c, c->fd->func_kind != JS_FUNC_NORMAL ? RegOp::retasync : RegOp::ret_any, t);
+    return true;
+}
+
+/* jump to the break or continue target of loop li, through the finally blocks left */
+static bool d_emit_jump(DCtx *c, int li, bool is_break)
+{
+    DLoop *target = &c->loops[li];
+    int kind = is_break ? 1 : 2;
+    if (c->fin > target->fin) {
+        DFin *f = &c->fins[c->nfins - 1];
+        int k;
+        for (k = 0; k < f->npend; k++)
+            if (f->pend[k].kind == kind && f->pend[k].li == li)
+                break;
+        if (k == f->npend) {
+            if (k >= 6)
+                return d_bail(c, "too many jumps out of try-finally");
+            f->pend[k].kind = kind; f->pend[k].li = li; f->npend++;
+        }
+        for (int sc = c->cur_scope; sc > f->scope; sc = c->fd->scopes[sc].parent)
+            d_leave(c, sc);
+        d_unwind(c, f->tdepth0);
+        d_set_code(c, f->F, 3 + k);
+        d_jump(c, RegOp::jmp, IR_NO_REG, f->lc);
+        return true;
+    }
+    for (int sc = c->cur_scope; sc > target->scope; sc = c->fd->scopes[sc].parent)
+        d_leave(c, sc);
+    d_unwind(c, is_break ? target->tdepth : target->ctdepth);
+    d_jump(c, RegOp::jmp, IR_NO_REG, is_break ? target->brk : target->cont);
+    return true;
+}
+
 /* return of the value in register t from a generator or an async function */
 static bool d_suspend_return(DCtx *c, uint32_t t)
 {
-    if (c->fin > 0)
-        return d_bail(c, "return in try-finally");
     if (c->fd->func_kind == JS_FUNC_ASYNC_GENERATOR) {
         d_imm(c, RegOp::susp, t, IR_NO_REG, 0);
         d_op(c, RegOp::recv_any, t);
     }
-    if (c->nits > 0)
-        d_unwind(c, 0);
-    d_op(c, RegOp::retasync, t);
-    return true;
+    return d_final_return(c, t);
 }
 
 /* return without a value: a typed function reports it at run time */
@@ -2038,16 +2103,19 @@ static void d_ret_void(DCtx *c)
 {
     if (c->fd->func_kind != JS_FUNC_NORMAL) {
         d_op(c, RegOp::ld_undef, d_temp(c, c->base));
-        if (c->nits > 0)
-            d_unwind(c, 0);
-        d_op(c, RegOp::retasync, d_temp(c, c->base));
+        d_final_return(c, d_temp(c, c->base));
         return;
     }
     if (c->fd->ret_type != JSStaticType::JS_TYPE_NONE) {
         d_op(c, RegOp::ld_undef, d_temp(c, c->base));
         d_check(c, d_temp(c, c->base), c->fd->ret_type);
-        d_op(c, RegOp::ret_any, d_temp(c, c->base));
+        d_final_return(c, d_temp(c, c->base));
+    } else if (c->fin > 0) {
+        d_op(c, RegOp::ld_undef, d_temp(c, c->base));
+        d_final_return(c, d_temp(c, c->base));
     } else {
+        if (c->nits > 0)
+            d_unwind(c, 0);
         d_op(c, RegOp::retvoid, IR_NO_REG);
     }
 }
@@ -2129,11 +2197,8 @@ static bool d_stmt(DCtx *c)
         break;
     }
     case TOK_RETURN:
-        if (c->fin > 0) { ok = d_bail(c, "return in try-finally"); break; }
         if (!d_next(c)) { ok = false; break; }
         if (s->token.val == ';' || s->token.val == '}' || s->got_lf) {
-            if (c->nits > 0)
-                d_unwind(c, 0);
             d_ret_void(c);
             if (s->token.val == ';')
                 ok = d_next(c);
@@ -2144,9 +2209,7 @@ static bool d_stmt(DCtx *c)
             } else if (ok) {
                 if (c->fd->ret_type != JSStaticType::JS_TYPE_NONE)
                     d_check(c, d_temp(c, c->base), c->fd->ret_type);
-                if (c->nits > 0)
-                    d_unwind(c, 0);
-                d_op(c, RegOp::ret_any, d_temp(c, c->base));
+                d_final_return(c, d_temp(c, c->base));
                 ok = d_semi(c);
             }
         }
@@ -2393,12 +2456,7 @@ static bool d_stmt(DCtx *c)
             }
             if (!target) { ok = d_bail(c, "jump outside a loop"); break; }
         }
-        if (c->fin > target->fin) { ok = d_bail(c, "jump out of try-finally"); break; }
-        for (int sc = c->cur_scope; sc > target->scope; sc = c->fd->scopes[sc].parent)
-            d_leave(c, sc);
-        d_unwind(c, is_break ? target->tdepth : target->ctdepth);
-        d_jump(c, RegOp::jmp, IR_NO_REG, is_break ? target->brk : target->cont);
-        ok = d_semi(c);
+        ok = d_emit_jump(c, (int)(target - c->loops), is_break) && d_semi(c);
         break;
     }
     case TOK_FUNCTION: {
@@ -2423,13 +2481,21 @@ static bool d_stmt(DCtx *c)
         uint32_t lend = d_label(c), lcatch = IR_NO_LABEL, lcend, lfin = IR_NO_LABEL, lc = IR_NO_LABEL;
         bool hc = false, hf = false;
         int savebase = c->base, X = 0, F = 0;
-        if (c->tdepth > 12 || c->base > 140) { ok = d_bail(c, "try too deep"); break; }
+        DFin fe;
+        memset(&fe, 0, sizeof(fe));
+        if (c->tdepth > 12 || c->base > 140 || c->nfins >= 8) { ok = d_bail(c, "try too deep"); break; }
         if (!d_try_scan(c, &hc, &hf)) { ok = d_bail(c, "try shape"); break; }
         if (!d_next(c)) { ok = false; break; }
         if (hf) {
             X = c->base; F = c->base + 1; c->base += 2;
             lfin = d_label(c); lc = d_label(c);
             d_jump(c, RegOp::settry, d_temp(c, X), lfin);
+            {
+                DFin *f = &c->fins[c->nfins++];
+                memset(f, 0, sizeof(*f));
+                f->X = X; f->F = F; f->lc = lc;
+                f->tdepth0 = c->tdepth; f->scope = c->cur_scope;
+            }
             c->tdepth++; c->fin++;
         }
         lcend = hf ? d_label(c) : lend;
@@ -2472,17 +2538,41 @@ static bool d_stmt(DCtx *c)
             d_bind(c, lcend);
             d_op(c, RegOp::endtry, IR_NO_REG);
             c->tdepth--; c->fin--;
-            d_k(c, RegOp::ldk_any, d_temp(c, F), IR_NO_REG,
-                d_const(c, ConstKind::value, s2r_val(S2R_VAL_BOOL, 0)));
+            fe = c->fins[--c->nfins];
+            d_set_code(c, F, 0);
             d_jump(c, RegOp::jmp, IR_NO_REG, lc);
             d_bind(c, lfin);
-            d_k(c, RegOp::ldk_any, d_temp(c, F), IR_NO_REG,
-                d_const(c, ConstKind::value, s2r_val(S2R_VAL_BOOL, 1)));
+            d_set_code(c, F, 1);
             d_bind(c, lc);
             if (!d_next(c)) { ok = false; break; }  /* finally */
             if (!d_expect(c, '{') || !d_block_rest(c)) { ok = false; break; }
             d_jump(c, RegOp::jfalse_any, d_temp(c, F), lend);
-            d_op(c, RegOp::throw_any, d_temp(c, X));
+            {
+                uint32_t lret = IR_NO_LABEL, ljmp[6];
+                int k;
+                if (fe.has_ret) {
+                    lret = d_label(c);
+                    d_set_code(c, c->base, 2);
+                    d_op(c, RegOp::seq_any, D_BT, d_temp(c, F), d_temp(c, c->base));
+                    d_jump(c, RegOp::jtrue_boolean, D_BT, lret);
+                }
+                for (k = 0; k < fe.npend; k++) {
+                    ljmp[k] = d_label(c);
+                    d_set_code(c, c->base, 3 + k);
+                    d_op(c, RegOp::seq_any, D_BT, d_temp(c, F), d_temp(c, c->base));
+                    d_jump(c, RegOp::jtrue_boolean, D_BT, ljmp[k]);
+                }
+                d_op(c, RegOp::throw_any, d_temp(c, X));
+                if (fe.has_ret) {
+                    d_bind(c, lret);
+                    d_final_return(c, d_temp(c, X));
+                }
+                for (k = 0; k < fe.npend; k++) {
+                    d_bind(c, ljmp[k]);
+                    if (!d_emit_jump(c, fe.pend[k].li, fe.pend[k].kind == 1)) { ok = false; break; }
+                }
+                if (!ok) break;
+            }
         }
         d_bind(c, lend);
         c->base = savebase;
