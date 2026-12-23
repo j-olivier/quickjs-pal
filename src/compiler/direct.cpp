@@ -2651,8 +2651,6 @@ static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
         return false;
     if (rt->direct == 1 && !(fd->js_mode & JS_MODE_TYPES))
         return false;
-    if (!(fd->js_mode & JS_MODE_STRICT))
-        return false;
     if (fd->func_kind != JS_FUNC_NORMAL || fd->is_eval || fd->has_eval_call)
         return false;
     if (fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT &&
@@ -2833,6 +2831,10 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
         fd->new_target_var_idx = add_var(ctx, fd, JS_ATOM_new_target);
         if (fd->new_target_var_idx < 0)
             return -1;
+    }
+    if (D->uses_arguments && !(fd->js_mode & JS_MODE_STRICT) && fd->has_simple_parameter_list) {
+        why = "mapped arguments";
+        goto drop;
     }
     if (D->uses_arguments && fd->has_arguments_binding && fd->arguments_var_idx < 0 &&
         add_arguments_var(ctx, fd) < 0)
