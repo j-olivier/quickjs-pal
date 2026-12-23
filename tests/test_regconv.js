@@ -143,3 +143,22 @@ var thr = ''; try { mo7(null); } catch (e) { thr = e.name; }
 assert(thr, 'TypeError');
 
 print("regconv OK");
+
+
+/* for-of / for-in */
+(function () {
+    function a(x) { var r = []; for (var v of x) { if (v == 3) continue; if (v == 5) break; r.push(v); } return r.join(); }
+    assert(a([1,2,3,4,5,6]), '1,2,4');
+    function b(x) { for (var v of x) { if (v == 2) return 'r' + v; } return 'none'; }
+    assert(b([1,2,3]) + b([1]), 'r2none');
+    function c(o) { var k = []; for (var p in o) k.push(p); return k.join(); }
+    assert(c({a:1,b:2}), 'a,b');
+    var closed = 0;
+    var it = {[Symbol.iterator]() { return {next() { return {value:1,done:false}; }, return() { closed++; return {}; }}; }};
+    function d(x) { try { for (var v of x) { throw 'boom'; } } catch (e) { return e; } }
+    assert(d(it) + closed, 'boom1');
+    function e(x) { for (var [p,q] of x) { if (p) return q; } }
+    assert(e([[0,1],[1,2]]), 2);
+    function g(x) { var n = 0; for (var i of x) for (var j of x) { if (j > i) break; n++; } return n; }
+    assert(g([1,2,3]), 6);
+})();

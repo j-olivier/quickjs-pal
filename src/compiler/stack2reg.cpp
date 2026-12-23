@@ -86,6 +86,7 @@ enum Kind : uint8_t {
     K_CATCH, K_GOSUB, K_RET, K_NIP_CATCH,
     K_REST, K_APPEND, K_DEFINE_ARRAY_EL, K_TO_OBJECT, K_TO_PROPKEY, K_COPY_DATA, K_CLOSE_LOC,
     K_SET_LOC_CHECK, K_GET_VAR_REF_CHECK, K_PUT_VAR_REF_CHECK, K_PUT_VAR_REF_INIT,
+    K_FOR_OF_START, K_FOR_OF_NEXT, K_FOR_IN_START, K_FOR_IN_NEXT, K_ITER_CLOSE,
 };
 
 static Kind kind_of(unsigned op)
@@ -208,6 +209,11 @@ static Kind kind_of(unsigned op)
     case OPS_get_var_ref_check: return K_GET_VAR_REF_CHECK;
     case OPS_put_var_ref_check: return K_PUT_VAR_REF_CHECK;
     case OPS_put_var_ref_check_init: return K_PUT_VAR_REF_INIT;
+    case OPS_for_of_start: return K_FOR_OF_START;
+    case OPS_for_of_next: return K_FOR_OF_NEXT;
+    case OPS_for_in_start: return K_FOR_IN_START;
+    case OPS_for_in_next: return K_FOR_IN_NEXT;
+    case OPS_iterator_close: return K_ITER_CLOSE;
     case OPS_catch: return K_CATCH;
     case OPS_gosub: return K_GOSUB;
     case OPS_ret: return K_RET;
@@ -542,13 +548,32 @@ bool Conv::explore()
                 if (sn.kind != 2 || d - 1 != sn.slot)
                     return fail("ret without a gosub", pc, (int)op);
                 nst = sn.parent;
-            } else if (!term && op != OPS_gosub && nd <= sn.slot) {
+            } else if (op == OPS_iterator_close && d - 1 == sn.slot && sn.kind == 1) {
+                nst = sn.parent;
+            } else if (!term && op != OPS_gosub && op != OPS_for_of_next && d - npop <= sn.slot) {
                 return fail("operation consumes a special stack slot", pc, (int)op);
             }
         } else if (op == OPS_nip_catch || op == OPS_ret) {
             return fail("unbalanced handler", pc, (int)op);
         }
         switch (op) {
+        case OPS_for_of_start: {
+            /* the iterator, its next method and the marker of the implicit handler that closes it */
+            uint32_t level = cst ? nodes[cst - 1].level : 0;
+            if (level >= MAX_TRY_NEST)
+                return fail("try nested too deeply", pc, (int)op);
+            if (nnodes >= node_cap)
+                return fail("too many handlers", pc, (int)op);
+            nodes[nnodes].key = pc;
+            nodes[nnodes].slot = (uint16_t)(d + 1);
+            nodes[nnodes].parent = (uint16_t)cst;
+            nodes[nnodes].kind = 1;
+            nodes[nnodes].level = (uint8_t)(level + 1);
+            nnodes++;
+            if (!visit_st(next, nd, nnodes, pc, (int)op))
+                return false;
+            break;
+        }
         case OPS_catch: {
             if (!jump_target(pc, op, &target) || !mark_label(target))
                 return false;
@@ -810,6 +835,77 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
         /* the slot keeps its value until overwritten or frame exit */
         if (state[pc] && nodes[state[pc] - 1].kind == 1 && nodes[state[pc] - 1].slot == d - 1)
             f->emit(RegOp::endtry, IR_NO_REG);
+        break;
+    case K_FOR_OF_START: {
+        uint32_t over = f->new_label(), handler = f->new_label();
+        if (d < 1)
+            return fail("stack underflow", pc, (int)op);
+        f->emit(RegOp::forof_start, S(d - 1), S(d - 1));
+        f->emit_jump(RegOp::settry, S(d + 1), IR_NO_REG, handler);
+        f->emit_jump(RegOp::jmp, IR_NO_REG, IR_NO_REG, over);
+        if (!f->bind(handler))
+            break;
+        f->emit(RegOp::iterclose_throw, S(d - 1), S(d + 1)); /* close the iterator and rethrow */
+        if (!f->bind(over))
+            break;
+        break;
+    }
+    case K_FOR_IN_START:
+        f->emit(RegOp::forin_start, S(d - 1), S(d - 1));
+        break;
+    case K_FOR_OF_NEXT: case K_FOR_IN_NEXT: {
+        uint32_t iter, a = S(d);
+        RegOp nop_ = k == K_FOR_OF_NEXT ? RegOp::forof_next : RegOp::forin_next;
+        uint32_t npc = pc + op_table[op].size, ldone;
+        if (k == K_FOR_OF_NEXT) {
+            if (d < 3 + (uint32_t)p[1])
+                return fail("stack underflow", pc, (int)op);
+            iter = S(d - 3 - p[1]);
+        } else {
+            if (d < 1)
+                return fail("stack underflow", pc, (int)op);
+            iter = S(d - 1);
+        }
+        if (npc < in->len && label_of[npc] == IR_NO_LABEL) {
+            unsigned nop = in->code[npc];
+            Kind nk = nop < OPS_COUNT ? kind_of(nop) : K_NONE;
+            if ((nk == K_IF_FALSE || nk == K_IF_TRUE) && npc + op_table[nop].size <= in->len &&
+                jump_target(npc, nop, &target)) {
+                /* the done flag is only tested by the jump that follows */
+                if (nk == K_IF_TRUE) {
+                    f->emit_jump(nop_, a, iter, label_of[target]);
+                } else {
+                    ldone = f->new_label();
+                    f->emit_jump(nop_, a, iter, ldone);
+                    f->emit_jump(RegOp::jmp, IR_NO_REG, IR_NO_REG, label_of[target]);
+                    if (!f->bind(ldone))
+                        break;
+                }
+                *extra = op_table[nop].size;
+                break;
+            }
+        }
+        {
+            uint32_t ltrue = f->new_label(), lend = f->new_label();
+            f->emit_jump(nop_, a, iter, ltrue);
+            f->emit_k(RegOp::ldk_any, S(d + 1), IR_NO_REG,
+                      konst(ConstKind::value, s2r_val(S2R_VAL_BOOL, 0)));
+            f->emit_jump(RegOp::jmp, IR_NO_REG, IR_NO_REG, lend);
+            if (!f->bind(ltrue))
+                break;
+            f->emit_k(RegOp::ldk_any, S(d + 1), IR_NO_REG,
+                      konst(ConstKind::value, s2r_val(S2R_VAL_BOOL, 1)));
+            if (!f->bind(lend))
+                break;
+        }
+        break;
+    }
+    case K_ITER_CLOSE:
+        if (d < 3)
+            return fail("stack underflow", pc, (int)op);
+        if (state[pc] && nodes[state[pc] - 1].kind == 1 && nodes[state[pc] - 1].slot == d - 1)
+            f->emit(RegOp::endtry, IR_NO_REG);
+        f->emit(RegOp::iterclose, S(d - 3));
         break;
     case K_CATCH:
         if (!jump_target(pc, op, &target))
@@ -1263,7 +1359,7 @@ bool stack2reg(const S2RInput &in, IRFunc *out, S2RResult *res)
             unsigned o = in.code[q];
             if (o == 0 || o >= OPS_COUNT || q + op_table[o].size > len)
                 break;
-            if (o == OPS_catch) ncatch++;
+            if (o == OPS_catch || o == OPS_for_of_start) ncatch++;
             else if (o == OPS_gosub) ngosub++;
             else if (o == OPS_ret) nret++;
             q += op_table[o].size;
