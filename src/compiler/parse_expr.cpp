@@ -845,6 +845,66 @@ static __exception int js_parse_class_default_ctor(JSParseState *s,
     return 0;
 }
 
+/* the getter or the setter of an auto-accessor ('accessor x = v' in "use types"
+   mode): a method reading or writing the private storage field 'priv' of this */
+static __exception int js_class_accessor_fd(JSParseState *s, BOOL is_set, JSAtom priv)
+{
+    JSContext *ctx = s->ctx;
+    JSFunctionDef *fd;
+    int idx;
+
+    fd = js_new_function_def(ctx, s->cur_func, FALSE, FALSE, s->filename,
+                             s->token.ptr, &s->get_line_col_cache);
+    if (!fd)
+        return -1;
+    s->cur_func = fd;
+    fd->has_home_object = TRUE;
+    fd->super_allowed = TRUE;
+    fd->has_prototype = FALSE;
+    fd->has_this_binding = TRUE;
+    fd->new_target_allowed = TRUE;
+    fd->func_kind = JS_FUNC_NORMAL;
+    fd->func_type = (JSParseFunctionEnum)((int)JSParseFunctionEnum::JS_PARSE_FUNC_GETTER + is_set);
+    if (is_set) {
+        JSAtom v = ctx->NewAtom(CSTR("value"));
+        if (v == JS_ATOM_NULL || add_arg(ctx, fd, v) < 0) {
+            ctx->FreeAtom(v);
+            goto fail;
+        }
+        ctx->FreeAtom(v);
+        fd->defined_arg_count = 1;
+    }
+    if (push_scope(s) < 0)
+        goto fail;
+    fd->body_scope = fd->scope_level;
+    emit_op(s, OP_scope_get_var);
+    emit_atom(s, JS_ATOM_this);
+    emit_u16(s, 0);
+    if (is_set) {
+        emit_op(s, OP_get_arg);
+        emit_u16(s, 0);
+        emit_op(s, OP_scope_put_private_field);
+        emit_atom(s, priv);
+        emit_u16(s, fd->scope_level);
+        emit_return(s, FALSE);
+    } else {
+        emit_op(s, OP_scope_get_private_field);
+        emit_atom(s, priv);
+        emit_u16(s, fd->scope_level);
+        emit_return(s, TRUE);
+    }
+    s->cur_func = fd->parent;
+    idx = cpool_add(s, JS_NULL);
+    fd->parent_cpool_idx = idx;
+    emit_op(s, OP_fclosure);
+    emit_u32(s, idx);
+    return 0;
+ fail:
+    s->cur_func = fd->parent;
+    js_free_function_def(ctx, fd);
+    return -1;
+}
+
 /* find field in the current scope */
 static int find_private_class_field(JSContext *ctx, JSFunctionDef *fd,
                                     JSAtom name, int scope_level)
@@ -991,7 +1051,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
     JSFunctionDef *method_fd, *ctor_fd;
     int saved_js_mode, class_name_var_idx, prop_type, ctor_cpool_offset;
     int class_flags = 0, i, define_class_offset;
-    BOOL is_static, is_private;
+    BOOL is_static, is_private, is_accessor;
     BOOL types = (fd->js_mode & JS_MODE_TYPES) != 0;
     int member_flags;
     const uint8_t *class_start_ptr = s->token.ptr;
@@ -1177,6 +1237,17 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 }
             }
         }
+        is_accessor = FALSE;
+        if (types && s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_accessor &&
+            !(member_flags & CM_DECLARE)) {
+            int nt = peek_token(s, TRUE);
+            if (!(nt == ';' || nt == '}' || nt == '(' || nt == '=' || nt == ':' || nt == '?' ||
+                  nt == '!' || nt == '<' || nt == '\n' || nt == '[' || nt == 0)) {
+                is_accessor = TRUE;
+                if (next_token(s))
+                    goto fail;
+            }
+        }
         if (is_static)
             emit_op(s, OP_swap);
         start_ptr = s->token.ptr;
@@ -1194,6 +1265,31 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             name == JS_ATOM_hash_constructor) {
             js_parse_error(s, "invalid method name");
             goto fail;
+        }
+        if (is_accessor) {
+            JSAtom priv;
+            char buf[32];
+            if (prop_type != PROP_TYPE_IDENT || name == JS_ATOM_NULL || is_private ||
+                s->token.val == '(') {
+                js_parse_error(s, "invalid auto-accessor");
+                goto fail;
+            }
+            snprintf(buf, sizeof(buf), "#$accessor%d", s->acc_count++);
+            priv = ctx->NewAtomLen(buf, strlen(buf));
+            if (priv == JS_ATOM_NULL)
+                goto fail;
+            for (int k = 0; k < 2; k++) {
+                if (js_class_accessor_fd(s, k, priv)) {
+                    ctx->FreeAtom(priv);
+                    goto fail;
+                }
+                emit_op(s, OP_define_method);
+                emit_atom(s, name);
+                emit_u8(s, OP_DEFINE_METHOD_GETTER + k);
+            }
+            ctx->FreeAtom(name);
+            name = priv;
+            is_private = TRUE;
         }
         if (types && prop_type != PROP_TYPE_GET && prop_type != PROP_TYPE_SET) {
             /* optional member 'x?', definite assignment 'x!', generic method */

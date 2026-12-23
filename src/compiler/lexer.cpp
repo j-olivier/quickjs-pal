@@ -397,6 +397,7 @@ typedef struct JSParseState {
     BOOL ext_json; /* JSON parsing: true if accepting JSON superset */
     GetLineColCache get_line_col_cache;
     /* type aliases declared with 'type' ("use types" mode) */
+    int acc_count; /* auto-accessor storage names */
     BOOL ns_pending; /* the next function parsed is a namespace body */
     int alias_count;
     JSAtom alias_name[32];

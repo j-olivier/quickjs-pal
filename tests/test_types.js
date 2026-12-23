@@ -229,4 +229,7 @@ assert(run('"use types"; (function() { namespace N { export const a = 1; export 
 /* angle-bracket type assertions */
 assert(run('"use types"; (function() { const id = <T>(x: T): T => x; return [<number>3, <string><unknown>"x", <i32>7.9, id(5), <number>1 + 2].join(); })()'), "3,x,7,5,3");
 
+/* auto-accessors: the getter and setter are on the prototype */
+assert(run('"use types"; (function() { class A { accessor x = 1; static accessor s = 10; accessor y: number; } const a = new A(); a.x = a.x + 4; a.y = 7; A.s = 11; return [a.x, A.s, a.y, Object.keys(a).length, typeof Object.getOwnPropertyDescriptor(A.prototype, "x").get].join(); })()'), "5,11,7,0,function");
+
 console.log("types OK");
