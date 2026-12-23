@@ -385,6 +385,7 @@ static void d_scope_enter(DCtx *c, int scope)
 static bool d_expr(DCtx *c, int d);
 static bool d_spread_rest(DCtx *c, int d0, int first, uint32_t n, int close);
 static bool d_assign(DCtx *c, int d);
+static bool d_suspend_return(DCtx *c, uint32_t t);
 static bool d_pat(DCtx *c, int d, int mode);
 static DInst *d_cut(DCtx *c, int i0, int *pn);
 static bool d_paste(DCtx *c, DInst *block, int n);
@@ -443,8 +444,7 @@ static bool d_closure(DCtx *c, int d)
     JSFunctionDef *ch = d_take_child(c);
     if (!ch || ch->parent_cpool_idx < 0)
         return d_bail(c, "missing function");
-    if (ch->func_kind != JS_FUNC_NORMAL ||
-        (ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_EXPR &&
+    if ((ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_EXPR &&
          ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW))
         return d_bail(c, "unsupported function kind");
     d_k(c, RegOp::closure, d_temp(c, d), IR_NO_REG, d_const(c, ConstKind::func, (uint64_t)ch->parent_cpool_idx));
@@ -895,8 +895,7 @@ static bool d_primary(DCtx *c, int d)
                 ch = d_take_child(c);
                 if (!ch || ch->parent_cpool_idx < 0)
                     return d_bail(c, "missing function");
-                if (ch->func_kind != JS_FUNC_NORMAL ||
-                    (ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD &&
+                if ((ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD &&
                      ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_GETTER &&
                      ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_SETTER))
                     return d_bail(c, "unsupported function kind");
@@ -1308,7 +1307,18 @@ static bool d_unary(DCtx *c, int d)
         c->lv.kind = 0; c->last_kind = 0;
         break;
     }
-    case TOK_AWAIT: case TOK_CLASS:
+    case TOK_AWAIT:
+        if (!(c->fd->func_kind & JS_FUNC_ASYNC)) {
+            ok = d_bail(c, "await outside an async function");
+            break;
+        }
+        if (!d_next(c) || !d_unary(c, d)) { ok = false; break; }
+        d_imm(c, RegOp::susp, t, IR_NO_REG, 0);
+        d_op(c, RegOp::recv_any, t);
+        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+        c->lv.kind = 0; c->last_kind = 0;
+        break;
+    case TOK_CLASS:
     case TOK_SUPER:
         ok = d_bail(c, "unsupported unary");
         break;
@@ -1484,6 +1494,38 @@ static bool d_assign(DCtx *c, int d)
     if (++c->depth > 150) {
         c->depth--;
         return d_bail(c, "nesting too deep");
+    }
+    if (s->token.val == TOK_YIELD) {
+        uint32_t t1 = d_temp(c, d + 1), lnext = d_label(c);
+        if (!(c->fd->func_kind & JS_FUNC_GENERATOR)) {
+            c->depth--;
+            return d_bail(c, "yield outside a generator");
+        }
+        if (!d_next(c)) { c->depth--; return false; }
+        if (s->token.val != ';' && s->token.val != ')' && s->token.val != ']' &&
+            s->token.val != '}' && s->token.val != ',' && s->token.val != ':' && !s->got_lf) {
+            if (s->token.val == '*') {
+                c->depth--;
+                return d_bail(c, "yield*");
+            }
+            if (!d_assign(c, d)) { c->depth--; return false; }
+        } else {
+            d_op(c, RegOp::ld_undef, t);
+        }
+        if (c->fd->func_kind == JS_FUNC_ASYNC_GENERATOR) {
+            d_imm(c, RegOp::susp, t, IR_NO_REG, 0);
+            d_op(c, RegOp::recv_any, t);
+        }
+        d_imm(c, RegOp::susp, t, IR_NO_REG, 1);
+        d_op(c, RegOp::recv2_any, t, t1);
+        d_jump(c, RegOp::jfalse_any, t1, lnext);
+        ok = d_suspend_return(c, t);
+        if (ok)
+            d_bind(c, lnext);
+        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+        c->lv.kind = 0; c->last_kind = 0;
+        c->depth--;
+        return ok && !c->why && !c->hard;
     }
     if ((s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved && peek_token(s, FALSE) == TOK_ARROW) ||
         (s->token.val == '(' && js_parse_skip_parens_token(s, NULL, FALSE) == TOK_ARROW)) {
@@ -1972,9 +2014,31 @@ static bool d_var(DCtx *c, int tok)
     return true;
 }
 
+/* return of the value in register t from a generator or an async function */
+static bool d_suspend_return(DCtx *c, uint32_t t)
+{
+    if (c->fin > 0)
+        return d_bail(c, "return in try-finally");
+    if (c->fd->func_kind == JS_FUNC_ASYNC_GENERATOR) {
+        d_imm(c, RegOp::susp, t, IR_NO_REG, 0);
+        d_op(c, RegOp::recv_any, t);
+    }
+    if (c->nits > 0)
+        d_unwind(c, 0);
+    d_op(c, RegOp::retasync, t);
+    return true;
+}
+
 /* return without a value: a typed function reports it at run time */
 static void d_ret_void(DCtx *c)
 {
+    if (c->fd->func_kind != JS_FUNC_NORMAL) {
+        d_op(c, RegOp::ld_undef, d_temp(c, c->base));
+        if (c->nits > 0)
+            d_unwind(c, 0);
+        d_op(c, RegOp::retasync, d_temp(c, c->base));
+        return;
+    }
     if (c->fd->ret_type != JSStaticType::JS_TYPE_NONE) {
         d_op(c, RegOp::ld_undef, d_temp(c, c->base));
         d_check(c, d_temp(c, c->base), c->fd->ret_type);
@@ -2071,7 +2135,9 @@ static bool d_stmt(DCtx *c)
                 ok = d_next(c);
         } else {
             ok = d_expr(c, c->base);
-            if (ok) {
+            if (ok && c->fd->func_kind != JS_FUNC_NORMAL) {
+                ok = d_suspend_return(c, d_temp(c, c->base)) && d_semi(c);
+            } else if (ok) {
                 if (c->fd->ret_type != JSStaticType::JS_TYPE_NONE)
                     d_check(c, d_temp(c, c->base), c->fd->ret_type);
                 if (c->nits > 0)
@@ -2340,7 +2406,7 @@ static bool d_stmt(DCtx *c)
             break;
         }
         ch = d_take_child(c);
-        if (!ch || ch->func_kind != JS_FUNC_NORMAL) { ok = d_bail(c, "unsupported function kind"); break; }
+        if (!ch) { ok = d_bail(c, "unsupported function kind"); break; }
         for (int i = 0; i < c->fd->arg_count && !found; i++)
             found = c->fd->args[i].func_pool_idx == ch->parent_cpool_idx;
         for (int i = 0; i < c->fd->var_count && !found; i++)
@@ -2513,6 +2579,7 @@ static bool d_stmt(DCtx *c)
         }
         ok = d_expr(c, c->base) && d_semi(c);
         break;
+    case TOK_AWAIT: case TOK_YIELD:
     case TOK_NUMBER: case TOK_STRING: case TOK_TEMPLATE: case '(': case '[': case TOK_NEW: case '-': case '+': case '!':
     case '~': case TOK_INC: case TOK_DEC: case TOK_TYPEOF: case TOK_VOID: case TOK_NULL:
     case TOK_TRUE: case TOK_FALSE: case TOK_THIS:
@@ -2656,7 +2723,7 @@ static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
         return false;
     if (rt->direct == 1 && !(fd->js_mode & JS_MODE_TYPES))
         return false;
-    if (fd->func_kind != JS_FUNC_NORMAL || fd->is_eval || fd->has_eval_call)
+    if (fd->is_eval || fd->has_eval_call)
         return false;
     if (fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT &&
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_VAR &&
@@ -2714,6 +2781,8 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
             c.hard = true;
         c.base = 0;
     }
+    if (!c.why && !c.hard && (fd->func_kind == JS_FUNC_GENERATOR || fd->func_kind == JS_FUNC_ASYNC_GENERATOR))
+        d_op(&c, RegOp::ginit, IR_NO_REG);
     if (!c.why && !c.hard)
         d_scope_enter(&c, fd->body_scope);
     while (!c.why && !c.hard && s->token.val != '}') {

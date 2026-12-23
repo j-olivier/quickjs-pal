@@ -309,3 +309,23 @@ print("regconv OK");
     function bg() { return String(5n + -7n) + typeof 3n + (2n ** 70n); }
     assert(bg(), '-2bigint1180591620717411303424');
 }
+
+/* generators and async functions */
+{
+    function* dg1(a) { var x = yield a; var y = yield x + 1; return y * 2; }
+    var dit = dg1(1);
+    assert([dit.next().value, dit.next(10).value, dit.next(5).value, dit.next().done].join(), '1,11,10,true');
+    function* dg2() { try { yield 1; yield 2; } catch (e) { yield 'c' + e; } return 9; }
+    dit = dg2();
+    assert([dit.next().value, dit.throw('E').value, dit.next().value, dit.return(3).value].join(), '1,cE,9,3');
+    function* dg3() { for (var i = 0; i < 3; i++) { if (i == 2) return 'r'; yield i; } }
+    assert([...dg3()].join(), '0,1');
+    var dob = { *m() { yield 1; }, async n() { return await 2; } };
+    assert(dob.m().next().value, 1);
+    async function da1(x) { var y = await x; var z = await new Promise(r => r(y + 1)); return z * 2; }
+    da1(3).then(function(v) { assert(v, 8); });
+    async function da2() { try { await Promise.reject(new Error('no')); } catch (e) { return e.message; } }
+    da2().then(function(v) { assert(v, 'no'); });
+    async function* dag() { yield 1; var r = await 5; yield r; return 'e'; }
+    (async function() { var o = []; for await (var v of dag()) o.push(v); assert(o.join(), '1,5'); })();
+}
