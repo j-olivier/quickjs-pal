@@ -116,6 +116,12 @@ REGOP_ANY_BIN(bxor) REGOP_ANY_BIN(shl) REGOP_ANY_BIN(sar) REGOP_ANY_BIN(shr)
 REGOP_ANY_UN(neg) REGOP_ANY_UN(plus) REGOP_ANY_UN(bnot) REGOP_ANY_UN(inc)
 REGOP_ANY_UN(dec)
 REGOP(tostr_any, R2, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO) /* ToString, for template substitutions */
+REGOP(toobj_any, R2, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO) /* ToObject */
+REGOP(topkey_any, R2, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO) /* ToPropertyKey */
+REGOP(copyx_any, R3, RF_THROWS | RF_SIDE, none, RU(any), RU(any), RU(any)) /* copy the own enumerable properties of B to A except the keys of C */
+REGOP(getcvchk_any, RI, RF_THROWS, none, RD(any), RNO, RNO) /* closure variable with a ReferenceError when uninitialised */
+REGOP(setcvchk_any, RI, RF_THROWS | RF_SIDE, none, RU(any), RNO, RNO) /* store into an initialised closure variable */
+REGOP(setcvinit_any, RI, RF_THROWS | RF_SIDE, none, RU(any), RNO, RNO) /* initialise a closure variable: error if already initialised */
 REGOP(typeof_any, R2, 0, none, RD(any), RU(any), RNO)
 REGOP(tobool_any, R2, 0, none, RD(boolean), RU(any), RNO)
 REGOP(lnot_any,   R2, 0, none, RD(boolean), RU(any), RNO)

@@ -125,4 +125,21 @@ assert(tf5(20), 20);
 function tf6() { var s = 0; try { try { try { try { try { s = 1; throw 0; } catch (e) { s++; } } finally { s++; } } catch (e) {} } finally { s++; } } catch (e) {} return s; }
 assert(tf6(), 4);
 
+/* small operations: rest, spread with holes, object rest, computed keys, closure TDZ */
+function mo1(a, ...r) { return a + ':' + r.length; }
+assert(mo1(1, 2, 3), '1:2');
+function mo2(x) { var a = [1, , 3, ...x, , 9]; return a.length + ',' + (1 in a) + ',' + a[3]; }
+assert(mo2([7, 8]), '7,false,7');
+function mo3(o) { var { a, ...rest } = o; return a + Object.keys(rest).join(); }
+assert(mo3({ a: 1, b: 2, c: 3 }), '1b,c');
+function mo4(k) { var o = { [k]: 1, [k + 1]: 2, ...{ z: 3 } }; return Object.keys(o).join(); }
+assert(mo4('p'), 'p,p1,z');
+function mo5() { var f = () => v; var r; try { f(); } catch (e) { r = e.name; } let v = 1; return r + f(); }
+assert(mo5(), 'ReferenceError1');
+function mo6() { try { null.x; } catch (e) { var { a } = { a: 5 }; return a; } }
+assert(mo6(), 5);
+function mo7(x) { var { p } = x; return p; }
+var thr = ''; try { mo7(null); } catch (e) { thr = e.name; }
+assert(thr, 'TypeError');
+
 print("regconv OK");

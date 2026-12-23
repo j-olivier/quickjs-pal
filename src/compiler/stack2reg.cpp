@@ -84,6 +84,8 @@ enum Kind : uint8_t {
     K_CHECK_I32, K_CHECK_F64, K_BIN_I32, K_CHECK_ARR, K_GET_EL, K_PUT_EL,
     K_SET_LOC_UNINIT, K_GET_LOC_CHECK, K_PUT_LOC_CHECK,
     K_CATCH, K_GOSUB, K_RET, K_NIP_CATCH,
+    K_REST, K_APPEND, K_DEFINE_ARRAY_EL, K_TO_OBJECT, K_TO_PROPKEY, K_COPY_DATA, K_CLOSE_LOC,
+    K_SET_LOC_CHECK, K_GET_VAR_REF_CHECK, K_PUT_VAR_REF_CHECK, K_PUT_VAR_REF_INIT,
 };
 
 static Kind kind_of(unsigned op)
@@ -195,6 +197,17 @@ static Kind kind_of(unsigned op)
     case OPS_get_el_f64: case OPS_get_el_i32: return K_GET_EL;
     case OPS_put_el_f64: case OPS_put_el_i32: return K_PUT_EL;
     case OPS_add_i32: case OPS_sub_i32: case OPS_mul_i32: return K_BIN_I32;
+    case OPS_rest: return K_REST;
+    case OPS_append: return K_APPEND;
+    case OPS_define_array_el: return K_DEFINE_ARRAY_EL;
+    case OPS_to_object: return K_TO_OBJECT;
+    case OPS_to_propkey: return K_TO_PROPKEY;
+    case OPS_copy_data_properties: return K_COPY_DATA;
+    case OPS_close_loc: return K_CLOSE_LOC;
+    case OPS_set_loc_check: return K_SET_LOC_CHECK;
+    case OPS_get_var_ref_check: return K_GET_VAR_REF_CHECK;
+    case OPS_put_var_ref_check: return K_PUT_VAR_REF_CHECK;
+    case OPS_put_var_ref_check_init: return K_PUT_VAR_REF_INIT;
     case OPS_catch: return K_CATCH;
     case OPS_gosub: return K_GOSUB;
     case OPS_ret: return K_RET;
@@ -1097,6 +1110,52 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
             f->emit_imm(RegOp::setcv_any, S(d - 1), IR_NO_REG, (int32_t)idx);
         break;
     }
+    case K_REST:
+        f->emit_imm(RegOp::rest_any, S(d), IR_NO_REG, (int32_t)rd_u16(p + 1));
+        break;
+    case K_APPEND:
+        f->emit(RegOp::arrappend, S(d - 3), S(d - 1)); /* the index is in the next slot */
+        break;
+    case K_DEFINE_ARRAY_EL:
+        f->emit(RegOp::defidx_any, S(d - 3), S(d - 2), S(d - 1));
+        break;
+    case K_TO_OBJECT:
+        f->emit(RegOp::toobj_any, S(d - 1), S(d - 1));
+        break;
+    case K_TO_PROPKEY:
+        f->emit(RegOp::topkey_any, S(d - 1), S(d - 1));
+        break;
+    case K_COPY_DATA: {
+        uint32_t mask = p[1];
+        uint32_t tg = mask & 3, sr = (mask >> 2) & 7, ex = (mask >> 5) & 7;
+        if (tg >= d || sr >= d || ex >= d)
+            return fail("bad copy_data_properties operands", pc, (int)op);
+        f->emit(RegOp::copyx_any, S(d - 1 - tg), S(d - 1 - sr), S(d - 1 - ex));
+        break;
+    }
+    case K_CLOSE_LOC:
+        idx = rd_u16(p + 1);
+        if (idx >= in->nlocals)
+            return fail("variable index out of range", pc, (int)op);
+        f->emit_imm(RegOp::closeloc, in->nargs + idx, IR_NO_REG, (int32_t)idx);
+        break;
+    case K_SET_LOC_CHECK:
+        idx = rd_u16(p + 1);
+        if (idx >= in->nlocals)
+            return fail("variable index out of range", pc, (int)op);
+        f->emit_imm(RegOp::chkinit_any, in->nargs + idx, IR_NO_REG, (int32_t)idx);
+        f->emit(RegOp::mov_any, in->nargs + idx, S(d - 1));
+        break;
+    case K_GET_VAR_REF_CHECK: case K_PUT_VAR_REF_CHECK: case K_PUT_VAR_REF_INIT:
+        idx = rd_u16(p + 1);
+        if (idx >= in->nvar_refs)
+            return fail("closure variable index out of range", pc, (int)op);
+        if (k == K_GET_VAR_REF_CHECK)
+            f->emit_imm(RegOp::getcvchk_any, S(d), IR_NO_REG, (int32_t)idx);
+        else
+            f->emit_imm(k == K_PUT_VAR_REF_CHECK ? RegOp::setcvchk_any : RegOp::setcvinit_any,
+                        S(d - 1), IR_NO_REG, (int32_t)idx);
+        break;
     case K_PUSH_THIS:
         f->emit(RegOp::ldthis, S(d));
         break;

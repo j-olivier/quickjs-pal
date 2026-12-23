@@ -382,6 +382,9 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
             case RegOp::copydata_any:
             case RegOp::defidx_any:
             case RegOp::copyrest_any:
+            case RegOp::toobj_any:
+            case RegOp::topkey_any:
+            case RegOp::copyx_any:
                 x->x = 0;
                 break;
             case RegOp::arrpush:
@@ -409,6 +412,9 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
             case RegOp::ldi_i32:
             case RegOp::getcv_any:
             case RegOp::setcv_any:
+            case RegOp::getcvchk_any:
+            case RegOp::setcvchk_any:
+            case RegOp::setcvinit_any:
                 x->x = in.imm;
                 break;
             case RegOp::rest_any:
@@ -1417,6 +1423,57 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
         }
         case RO(setcv_any):
             set_value(ctx, var_refs[in->x]->pvalue, ctx->DupValue(RA));
+            break;
+        case RO(getcvchk_any): {
+            JSValue v = *var_refs[in->x]->pvalue;
+            if (unlikely(JS_IsUninitialized(v))) {
+                SETPC();
+                ctx->ThrowReferenceErrorUninitialized2(b, in->x, TRUE);
+                goto exception;
+            }
+            set_value(ctx, &RA, ctx->DupValue(v));
+            break;
+        }
+        case RO(setcvchk_any):
+        case RO(setcvinit_any):
+            if (unlikely(JS_IsUninitialized(*var_refs[in->x]->pvalue) != (in->op == RO(setcvinit_any)))) {
+                SETPC();
+                ctx->ThrowReferenceErrorUninitialized2(b, in->x, TRUE);
+                goto exception;
+            }
+            set_value(ctx, var_refs[in->x]->pvalue, ctx->DupValue(RA));
+            break;
+        case RO(toobj_any): {
+            JSValue v;
+            if (RB.tag() == JS_TAG_OBJECT) {
+                v = ctx->DupValue(RB);
+            } else {
+                SETPC();
+                v = ctx->ToObject(RB);
+                if (JS_IsException(v))
+                    goto exception;
+            }
+            set_value(ctx, &RA, v);
+            break;
+        }
+        case RO(topkey_any): {
+            JSValue v;
+            uint32_t tg = RB.tag();
+            if (tg == JS_TAG_INT || tg == JS_TAG_STRING || tg == JS_TAG_SYMBOL) {
+                v = ctx->DupValue(RB);
+            } else {
+                SETPC();
+                v = ctx->ToPropertyKey(RB);
+                if (JS_IsException(v))
+                    goto exception;
+            }
+            set_value(ctx, &RA, v);
+            break;
+        }
+        case RO(copyx_any):
+            SETPC();
+            if (JS_CopyDataProperties(ctx, RA, RB, RC, 0))
+                goto exception;
             break;
         case RO(ldglobal_undef): {
             JSValue v = js_reg_ldglobal_undef(ctx, b, var_refs[in->y], in->y);
