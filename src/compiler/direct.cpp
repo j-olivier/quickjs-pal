@@ -554,8 +554,15 @@ static bool d_primary(DCtx *c, int d)
                 return d_bail(c, "out of memory");
             }
             d_ldk_cpool(c, t, idx);
+        } else if (v.tag() == JS_TAG_BIG_INT || v.tag() == JS_TAG_SHORT_BIG_INT) {
+            int idx = cpool_add(s, c->ctx->DupValue(v));
+            if (idx < 0) {
+                c->hard = true;
+                return d_bail(c, "out of memory");
+            }
+            d_ldk_cpool(c, t, idx);
         } else {
-            return d_bail(c, "bigint literal");
+            return d_bail(c, "unsupported number literal");
         }
         return d_next(c);
     }
@@ -748,20 +755,41 @@ static bool d_primary(DCtx *c, int d)
         return !c->why && !c->hard;
     }
     case '[': {
-        uint32_t n = 0;
+        uint32_t n = 0, hidx = 0;
+        bool tail = false, last_hole = false;
         D_TRY(d_next(c));
         while (s->token.val != ']') {
             if (s->token.val == TOK_ELLIPSIS) {
+                if (tail)
+                    return d_bail(c, "spread after an array hole");
                 D_TRY(d_spread_rest(c, d, d + 1, n, ']'));
                 D_TRY(d_next(c));
                 c->lv.kind = 0;
                 c->last_kind = 0;
                 return !c->why && !c->hard;
             }
-            if (s->token.val == ',')
-                return d_bail(c, "array hole");
-            D_TRY(d_assign(c, d + 1 + (int)n));
-            n++;
+            if (s->token.val == ',') {
+                if (!tail) {
+                    /* the elements before the first hole */
+                    d_call(c, RegOp::arrayfrom, t, t, IR_NO_REG, d_temp(c, d + 1), n);
+                    tail = true;
+                    hidx = n;
+                }
+                hidx++;
+                last_hole = true;
+                D_TRY(d_next(c));
+                continue;
+            }
+            if (tail) {
+                D_TRY(d_assign(c, d + 1));
+                d_ldk_int(c, d_temp(c, d + 2), (int32_t)hidx);
+                d_op(c, RegOp::defidx_any, t, d_temp(c, d + 2), d_temp(c, d + 1));
+                hidx++;
+                last_hole = false;
+            } else {
+                D_TRY(d_assign(c, d + 1 + (int)n));
+                n++;
+            }
             if (s->token.val == ',') {
                 D_TRY(d_next(c));
             } else if (s->token.val != ']') {
@@ -769,7 +797,12 @@ static bool d_primary(DCtx *c, int d)
             }
         }
         D_TRY(d_next(c));
-        d_call(c, RegOp::arrayfrom, t, t, IR_NO_REG, d_temp(c, d + 1), n);
+        if (!tail) {
+            d_call(c, RegOp::arrayfrom, t, t, IR_NO_REG, d_temp(c, d + 1), n);
+        } else if (last_hole) {
+            d_ldk_int(c, d_temp(c, d + 1), (int32_t)hidx);
+            d_k(c, RegOp::setf_any, t, d_temp(c, d + 1), d_const(c, ConstKind::atom, d_atom(c, JS_ATOM_length)));
+        }
         c->lv.kind = 0;
         c->last_kind = 0;
         d_setty(c, d, JSStaticType::JS_TYPE_NONE);

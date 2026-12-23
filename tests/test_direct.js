@@ -573,4 +573,12 @@ assert(de3(null), true); assert(de3({ a: 1 }), true);
 function de4(a) { delete a[1]; return a.length + ',' + (1 in a); }
 assert(de4([1, 2, 3]), '3,false');
 
+function ah1(x) { return [[,], [1,,2], [,,x], [x,,], [,x,,3,,]].map(a => a.length + ':' + Object.keys(a).join('/')).join(' '); }
+assert(ah1(5), '1: 3:0/2 3:2 2:0 5:1/3');
+function ah2() { var a = [1, , 3]; return (1 in a) + ',' + a.length; }
+assert(ah2(), 'false,3');
+function bg1(x) { return 12345678901234567890123n + x + 5n; }
+assert(bg1(1n), 12345678901234567890129n);
+assert(typeof bg1(0n), 'bigint');
+
 print("direct OK");
