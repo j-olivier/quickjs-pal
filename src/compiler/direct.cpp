@@ -2333,8 +2333,13 @@ static bool d_stmt(DCtx *c)
     }
     case TOK_FUNCTION: {
         /* a declaration: the closure is created where the scope is entered */
-        JSFunctionDef *ch = d_take_child(c);
+        JSFunctionDef *ch;
         bool found = false;
+        if (!(c->fd->js_mode & JS_MODE_STRICT) && c->cur_scope != c->fd->body_scope) {
+            ok = d_bail(c, "block function in sloppy mode"); /* annex B copies it to the function scope */
+            break;
+        }
+        ch = d_take_child(c);
         if (!ch || ch->func_kind != JS_FUNC_NORMAL) { ok = d_bail(c, "unsupported function kind"); break; }
         for (int i = 0; i < c->fd->arg_count && !found; i++)
             found = c->fd->args[i].func_pool_idx == ch->parent_cpool_idx;
