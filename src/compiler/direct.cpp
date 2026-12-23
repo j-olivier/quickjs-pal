@@ -98,6 +98,7 @@ struct DCtx {
     DLoop loops[16];
     int nloops;
     struct list_head *child_it; /* next child function in source order */
+    int anon_class = -1;      /* the defclass instruction of an anonymous class expression, or -1 */
     int anon_at, anon_d;      /* an anonymous function was just created in temp anon_d, ninsts == anon_at */
     int anon_k;               /* index of the instruction to name it */
     int tdepth;               /* active exception handlers */
@@ -445,6 +446,7 @@ static void d_unwind(DCtx *c, int depth)
 }
 static bool d_stmt(DCtx *c);
 static bool d_yield_star(DCtx *c, int d);
+static bool d_class(DCtx *c, int d, bool is_expr);
 
 /* the next function defined in the source, in the order the stack parser created them */
 static JSFunctionDef *d_take_child(DCtx *c)
@@ -486,6 +488,7 @@ static bool d_closure(DCtx *c, int d)
     d_setty(c, d, JSStaticType::JS_TYPE_NONE);
     c->lv.kind = 0;
     c->last_kind = 0;
+    c->anon_class = -1;
     c->anon_at = ch->func_name == JS_ATOM_NULL ? c->D->ninsts : -1;
     c->anon_d = d;
     return true;
@@ -494,7 +497,11 @@ static bool d_closure(DCtx *c, int d)
 /* an anonymous function that is the whole value of a named binding takes its name */
 static void d_name_anon(DCtx *c, int d, JSAtom name)
 {
-    if (c->anon_at == c->D->ninsts && c->anon_d == d)
+    if (c->anon_at == c->D->ninsts && c->anon_d == d && c->anon_class >= 0) {
+        /* the name is known to the class definition, before the static initializers run */
+        uint32_t k = c->D->insts[c->anon_class].k;
+        c->D->consts[k].payload = (c->D->consts[k].payload & ~(uint64_t)0xffffffffu) | (uint64_t)d_atom(c, name);
+    } else if (c->anon_at == c->D->ninsts && c->anon_d == d)
         d_k(c, RegOp::setname_any, d_temp(c, d), IR_NO_REG, d_const(c, ConstKind::atom, d_atom(c, name)));
 }
 
@@ -1424,6 +1431,8 @@ static bool d_unary(DCtx *c, int d)
         c->lv.kind = 0; c->last_kind = 0;
         break;
     case TOK_CLASS:
+        ok = d_class(c, d, true);
+        break;
     case TOK_SUPER:
         ok = d_bail(c, "unsupported unary");
         break;
@@ -2347,11 +2356,11 @@ static bool d_class_next_is_name(DCtx *c)
     return nt == '(' || nt == ';' || nt == '}' || nt == '=' || nt == ':' || nt == '?' || nt == '!' || nt == '<';
 }
 
-static bool d_class(DCtx *c)
+static bool d_class(DCtx *c, int d, bool is_expr)
 {
     JSParseState *s = c->s;
     JSContext *ctx = c->ctx;
-    int d = c->base, prev0, prev1, ctor_inst = -1;
+    int prev0, prev1, ctor_inst = -1, defclass_inst;
     JSAtom cname = JS_ATOM_NULL;
     uint32_t flags = 0;
     bool have_ctor = false;
@@ -2359,13 +2368,15 @@ static bool d_class(DCtx *c)
     bool brand[2] = { false, false };
     uint32_t dd = d_temp(c, d), dp = d_temp(c, d + 1);
 
-    if (c->base > 140 || c->nfins >= 8)
+    if (d > 140 || c->nfins >= 8)
         return d_bail(c, "class too deep");
     D_TRY(d_next(c));
-    if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
+    if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) {
+        cname = s->token.u.ident.atom;
+        D_TRY(d_next(c));
+    } else if (!is_expr || s->token.val == TOK_IDENT) {
         return d_bail(c, "class name");
-    cname = s->token.u.ident.atom;
-    D_TRY(d_next(c));
+    }
     if (c->types && s->token.val == '<' && js_skip_type_params(s)) { c->hard = true; return d_bail(c, "lexer error"); }
     prev0 = d_push_scope(c);
     if (s->token.val == TOK_EXTENDS) {
@@ -2385,7 +2396,8 @@ static bool d_class(DCtx *c)
     d_ldk_cpool(c, dp, 0);
     ctor_inst = c->D->ninsts - 1;
     d_k(c, RegOp::defclass_any, d_temp(c, d + 2), IR_NO_REG,
-        d_const(c, ConstKind::atom, (uint64_t)d_atom(c, cname) | ((uint64_t)flags << 32)));
+        d_const(c, ConstKind::atom, (uint64_t)d_atom(c, cname != JS_ATOM_NULL ? cname : JS_ATOM_empty_string) | ((uint64_t)flags << 32)));
+    defclass_inst = c->D->ninsts - 1;
     for (int i = d; i < d + 3; i++)
         d_setty(c, i, JSStaticType::JS_TYPE_NONE);
 
@@ -2596,7 +2608,8 @@ static bool d_class(DCtx *c)
     d_vput(c, d_temp(c, d + 2), JS_ATOM_class_fields_init, 1);
     if (brand[1])
         d_op(c, RegOp::addbrand_any, dd, dd);
-    d_vput(c, dd, cname, 1);
+    if (cname != JS_ATOM_NULL)
+        d_vput(c, dd, cname, 1);
     if (finit[1]) {
         /* the static fields are defined by calling their function on the class */
         d_op(c, RegOp::mov_any, d_temp(c, d + 2), dd);
@@ -2608,9 +2621,15 @@ static bool d_class(DCtx *c)
     }
     d_pop_scope(c, prev1);
     d_pop_scope(c, prev0);
-    d_vput(c, dd, cname, 1);
+    if (!is_expr)
+        d_vput(c, dd, cname, 1);
     d_setty(c, d + 2, JSStaticType::JS_TYPE_NONE);
-    c->lv.kind = 0; c->last_kind = 0; c->anon_at = -1;
+    c->lv.kind = 0; c->last_kind = 0;
+    if (is_expr && cname == JS_ATOM_NULL) {
+        c->anon_at = c->D->ninsts; c->anon_d = d; c->anon_class = defclass_inst;
+    } else {
+        c->anon_at = -1;
+    }
     (void)ctx;
     return true;
 }
@@ -2926,7 +2945,7 @@ static bool d_stmt(DCtx *c)
         break;
     }
     case TOK_CLASS:
-        ok = d_class(c);
+        ok = d_class(c, c->base, false);
         break;
     case TOK_FUNCTION: {
         /* a declaration: the closure is created where the scope is entered */
