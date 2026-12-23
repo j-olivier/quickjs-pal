@@ -2727,7 +2727,7 @@ static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
         return false;
     if (rt->direct == 1 && !(fd->js_mode & JS_MODE_TYPES))
         return false;
-    if (fd->is_eval || fd->has_eval_call)
+    if (fd->is_eval || fd->has_eval_call || fd->ns_sync)
         return false;
     if (fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT &&
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_VAR &&

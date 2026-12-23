@@ -896,6 +896,7 @@ static __exception int js_namespace_export_sync(JSParseState *s, int first)
                 dup = TRUE;
         if (dup)
             continue;
+        fd->vars[i].is_ns_export = 1;
         emit_op(s, OP_get_arg);
         emit_u16(s, 0);
         emit_op(s, OP_scope_get_var);

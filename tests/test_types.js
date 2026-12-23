@@ -232,6 +232,9 @@ assert(run('"use types"; (function() { const id = <T>(x: T): T => x; return [<nu
 /* auto-accessors: the getter and setter are on the prototype */
 assert(run('"use types"; (function() { class A { accessor x = 1; static accessor s = 10; accessor y: number; } const a = new A(); a.x = a.x + 4; a.y = 7; A.s = 11; return [a.x, A.s, a.y, Object.keys(a).length, typeof Object.getOwnPropertyDescriptor(A.prototype, "x").get].join(); })()'), "5,11,7,0,function");
 
+/* assignments to exported namespace variables are mirrored onto the namespace object */
+assert(run('"use types"; (function() { namespace N { export let n = 1; export var m = 2; export function inc() { n++; m += 10; } export function set(v) { n = v; } n = 5; } const r = [N.n, N.m]; N.inc(); r.push(N.n, N.m); N.set(42); r.push(N.n); namespace N { export function f() { let n = 7; n++; return n; } } r.push(N.f(), N.n); return r.join(); })()'), "5,2,6,12,42,8,42");
+
 /* decorators: class, method, getter and field */
 assert(run('"use types"; (function() { const log = []; function tr(fn, ctx) { log.push(ctx.kind + ":" + String(ctx.name)); return function (...a) { return "w" + fn.apply(this, a); }; } function keep(fn, ctx) { } function twice(_, ctx) { return (v) => v * 2; } function plus(n) { return (_, ctx) => (v) => v + n; } function seal(cls, ctx) { log.push(ctx.kind); return class extends cls { sealed = true; }; } @seal class A { @tr m() { return 1; } @keep @tr static s() { return 2; } @tr get g() { return 3; } @twice @plus(1) x = 5; } const a = new A(); return [a.m(), A.s(), a.g, a.x, a.sealed, log.join("|")].join(); })()'), "w1,w2,w3,12,true,method:m|method:s|getter:g|class");
 

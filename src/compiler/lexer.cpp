@@ -215,6 +215,7 @@ typedef struct JSVarDef {
     uint8_t is_lexical : 1;
     uint8_t is_captured : 1; /* XXX: could remove and use a var_ref_idx value */
     uint8_t is_static_private : 1; /* only used during private class field parsing */
+    uint8_t is_ns_export : 1; /* exported variable of a namespace body: writes are mirrored */
     JSVarKindEnum var_kind : 4;
     /* if is_captured = TRUE, provides, the index of the corresponding
        JSVarRef on stack */
@@ -249,6 +250,7 @@ typedef struct JSFunctionDef {
     BOOL has_prototype; /* true if a prototype field is necessary */
     BOOL has_simple_parameter_list;
     BOOL is_namespace; /* body of a TypeScript namespace */
+    BOOL ns_sync; /* assigns an exported namespace variable: not eligible for direct emission */
     BOOL has_parameter_expressions; /* if true, an argument scope is created */
     BOOL has_use_strict; /* to reject directive in special cases */
     BOOL has_eval_call; /* true if the function contains a call to eval() */
