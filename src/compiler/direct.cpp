@@ -36,6 +36,7 @@ struct DInst {
     uint32_t label;
     uint32_t callee, thisreg, args_off, argc;
     uint32_t pos; /* source offset + 1, 0 if unknown */
+    uint64_t sig; /* VGET of a call target: the typed signature the emitter assumed, 0 if none */
 };
 
 struct DConst {
@@ -377,6 +378,91 @@ static JSStaticType d_var_type(DCtx *c, JSAtom atom, int scope, const JSVarDef *
         }
     }
     return JSStaticType::JS_TYPE_NONE;
+}
+
+enum { DR_NONE, DR_LOC, DR_LOC_CHECK, DR_ARG, DR_CV, DR_GLOBAL, DR_CV_CHECK };
+
+/* the typed signature of the function declaration a call target names, as the resolver will find it */
+static uint64_t d_callee_sig(DCtx *c, JSAtom atom)
+{
+    JSFunctionDef *fd = c->fd, *pf, *root;
+    const JSVarDef *vd;
+    if (!c->types)
+        return 0;
+    d_var_type(c, atom, c->cur_scope, &vd);
+    if (vd)
+        return vd->sig && vd->is_const ? vd->sig : 0;
+    for (pf = fd->parent; pf; pf = pf->parent) {
+        int v = find_var(c->ctx, pf, atom);
+        if (v >= 0) {
+            if (v & ARGUMENT_VAR_OFFSET)
+                return 0;
+            return pf->vars[v].sig && pf->vars[v].is_const ? pf->vars[v].sig : 0;
+        }
+    }
+    root = fd;
+    while (root->parent)
+        root = root->parent;
+    for (int i = 0; i < root->gsig_count; i++)
+        if (root->gsig_name[i] == atom)
+            return root->gsig[i];
+    return 0;
+}
+
+/* the same signature from the variable the resolver chose: kind and idx as decoded */
+static uint64_t d_actual_sig(JSFunctionDef *fd, int kind, int idx)
+{
+    if (!(fd->js_mode & JS_MODE_TYPES))
+        return 0;
+    if (kind == DR_LOC || kind == DR_LOC_CHECK)
+        return idx < fd->var_count && fd->vars[idx].sig && fd->vars[idx].is_const ? fd->vars[idx].sig : 0;
+    if (kind == DR_CV || kind == DR_CV_CHECK) {
+        for (int depth = 0; depth < 64; depth++) {
+            const JSClosureVar *cv;
+            if (idx < 0 || idx >= fd->closure_var_count || !fd->parent)
+                return 0;
+            cv = &fd->closure_var[idx];
+            if (cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_REF) {
+                idx = cv->var_idx;
+                fd = fd->parent;
+                continue;
+            }
+            if (cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_LOCAL)
+                return 0;
+            fd = fd->parent;
+            if (cv->var_idx >= fd->var_count || !(fd->js_mode & JS_MODE_TYPES))
+                return 0;
+            return fd->vars[cv->var_idx].sig && fd->vars[cv->var_idx].is_const ? fd->vars[cv->var_idx].sig : 0;
+        }
+        return 0;
+    }
+    if (kind == DR_GLOBAL) {
+        JSAtom name;
+        if (idx < 0 || idx >= fd->closure_var_count)
+            return 0;
+        name = fd->closure_var[idx].var_name;
+        for (int depth = 0; depth < 64; depth++) {
+            const JSClosureVar *cv;
+            if (idx < 0 || idx >= fd->closure_var_count)
+                return 0;
+            cv = &fd->closure_var[idx];
+            if (cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF && fd->parent) {
+                idx = cv->var_idx;
+                fd = fd->parent;
+                continue;
+            }
+            if (cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_GLOBAL &&
+                cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL)
+                return 0;
+            break;
+        }
+        if (fd->parent || !(fd->js_mode & JS_MODE_TYPES))
+            return 0;
+        for (int i = 0; i < fd->gsig_count; i++)
+            if (fd->gsig_name[i] == name)
+                return fd->gsig[i];
+    }
+    return 0;
 }
 
 static void d_vget(DCtx *c, uint32_t dst, JSAtom atom, int mode)
@@ -1197,8 +1283,11 @@ static bool d_postfix(DCtx *c, int d)
             };
             if (tok == '(' && !d_next(c))
                 return false;
-            if (last && last->kind == DK_VGET && last->a == t)
-                last->thisreg = 1; /* a call target: phase 2 rejects typed function declarations */
+            uint64_t csig = 0;
+            if (last && last->kind == DK_VGET && last->a == t) {
+                last->thisreg = 1; /* a call target: phase 2 checks the signature */
+                last->sig = csig = d_callee_sig(c, (JSAtom)last->imm);
+            }
             d_setty(c, d, JSStaticType::JS_TYPE_NONE);
             if (c->last_kind != 0 && last && c->D->ninsts == c->last_end && last->kind == DK_PLAIN &&
                 last->a == t) {
@@ -1232,6 +1321,17 @@ static bool d_postfix(DCtx *c, int d)
             }
             if (spread)
                 d_imm(c, RegOp::applyfn, t, t, 0);
+            if (csig && !method) {
+                /* a proven argument error is reported by the stack path */
+                int np = (int)((csig >> 4) & 15);
+                for (int i = 0; i < np && !spread; i++) {
+                    JSStaticType pt = (JSStaticType)((csig >> (8 + 4 * i)) & 15);
+                    JSStaticType at = i < (int)argc ? d_ty(c, d + 1 + i) : JSStaticType::JS_TYPE_NONE;
+                    if (tp_arg_mismatch(pt, at) || (pt != JSStaticType::JS_TYPE_NONE && i >= (int)argc))
+                        return d_bail(c, "argument type error");
+                }
+                d_setty(c, d, (JSStaticType)(csig & 15));
+            }
             c->lv.kind = 0;
             c->last_kind = 0;
         } else if ((tok == TOK_INC || tok == TOK_DEC) && !s->got_lf) {
@@ -3559,7 +3659,6 @@ static uint32_t d_map(uint32_t v, uint32_t ntemp0, uint32_t bt, uint32_t ti0, ui
 
 /* decode what the resolver produced for one name. Returns 0 if it is a
    form the direct code cannot express. */
-enum { DR_NONE, DR_LOC, DR_LOC_CHECK, DR_ARG, DR_CV, DR_GLOBAL, DR_CV_CHECK };
 
 static int d_decode(const uint8_t *buf, int len, int *idx, int *op, int *chk)
 {
@@ -3817,20 +3916,9 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
                 goto drop;
             }
             if (in->kind == DK_VGET && in->thisreg == 1 && (fd->js_mode & JS_MODE_TYPES)) {
-                /* a call target: the result type of a typed function declaration is
-                   not tracked, so such a call is left to the stack path */
-                bool typed = false;
-                if (kind == DR_LOC || kind == DR_LOC_CHECK)
-                    typed = idx < fd->var_count && fd->vars[idx].sig != 0;
-                else if (kind == DR_CV || kind == DR_CV_CHECK || kind == DR_GLOBAL) {
-                    for (JSFunctionDef *pf = fd; pf && !typed; pf = pf->parent) {
-                        if (pf->gsig_count > 0)
-                            typed = true;
-                        for (int vi = 0; vi < pf->var_count && !typed; vi++)
-                            typed = pf->vars[vi].sig != 0;
-                    }
-                }
-                if (typed) {
+                /* a call target: the signature assumed when the call was emitted
+                   (its result type) must be the one of the variable found here */
+                if (d_actual_sig(fd, kind, idx) != in->sig) {
                     why = "typed callee";
                     goto drop;
                 }
