@@ -159,6 +159,11 @@ REGOP(setel_i32, R3, RF_THROWS | RF_SIDE, none, RU(any), RU(i32), RU(i32))
 REGOP(chkcoerce_any, R1, RF_THROWS | RF_SIDE, none, RU(any), RNO, RNO) /* TypeError for null and undefined (destructuring source) */
 REGOP(defidx_any, R3, RF_THROWS | RF_SIDE, none, RU(any), RU(any), RU(any)) /* define an own data property with a computed key */
 REGOP(copyrest_any, R3, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RU(any)) /* A = new object with the own properties of B except those of C */
+REGOP(defmeth_any, R3, RF_THROWS | RF_SIDE, none, RU(any), RU(any), RU(any)) /* object literal method: key B, function C of object A */
+REGOP(defget_any, R3, RF_THROWS | RF_SIDE, none, RU(any), RU(any), RU(any)) /* object literal getter */
+REGOP(defset_any, R3, RF_THROWS | RF_SIDE, none, RU(any), RU(any), RU(any)) /* object literal setter */
+REGOP(setproto_any, R2, RF_THROWS | RF_SIDE, none, RU(any), RU(any), RNO) /* __proto__: B in an object literal A */
+REGOP(copydata_any, R2, RF_THROWS | RF_SIDE, none, RU(any), RU(any), RNO) /* copy the own enumerable properties of B to A (object spread) */
 REGOP(deff_any, RRK, RF_THROWS | RF_SIDE, atom, RU(any), RU(any), RNO) /* define an own data property */
 REGOP(setname_any, RK, RF_THROWS | RF_SIDE, atom, RU(any), RNO, RNO) /* name an anonymous function */
 REGOP(ldthis, R1, 0, none, RD(any), RNO, RNO)

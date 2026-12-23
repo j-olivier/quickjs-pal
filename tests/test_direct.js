@@ -541,4 +541,13 @@ assert(ix8(), "11,2,31");
 function ix9() { var m = { k: [1] }; m.k[0] **= 2; m["k"][0] -= 1; return m.k[0]; }
 assert(ix9(), 0);
 
+function ol1(k, o) { var a = { m() { return 1; }, get g() { return 2; }, set g(v) { this._v = v; }, 7: 'seven', [k]: 5, ['x' + k]: 6, 'q r'() { return 3; }, ...o, __proto__: { inh: 9 }, z: 1 }; a.g = 4; return [a.m(), a.g, a._v, a[7], a.k1, a.xk1, a['q r'](), a.w, a.inh, Object.keys(a).join()].join(); }
+assert(ol1('k1', { w: 8 }), '1,2,4,seven,5,6,3,8,9,7,m,g,k1,xk1,q r,w,z,_v');
+function ol2() { var d = Object.getOwnPropertyDescriptor({ m() {} }, 'm'); return d.enumerable + ',' + d.writable + ',' + d.configurable; }
+assert(ol2(), 'true,true,true');
+function ol3() { var o = { 1.5: 'a', get 2() { return 'b'; } }; return o[1.5] + o[2]; }
+assert(ol3(), 'ab');
+function ol4(s) { return { ...s, ...null, ...'hi' }; }
+assert(JSON.stringify(ol4({ a: 1 })), '{"0":"h","1":"i","a":1}');
+
 print("direct OK");

@@ -758,23 +758,113 @@ static bool d_primary(DCtx *c, int d)
         D_TRY(d_next(c));
         d_op(c, RegOp::new_object, t);
         while (s->token.val != '}') {
-            JSAtom key;
-            bool shorthand_ok = false;
+            JSAtom key = JS_ATOM_NULL;
+            bool shorthand_ok = false, computed = false, keyed = false;
+            int mkind = 0; /* 1 method, 2 getter, 3 setter */
+            if (s->token.val == TOK_ELLIPSIS) {
+                D_TRY(d_next(c));
+                D_TRY(d_assign(c, d + 1));
+                d_op(c, RegOp::copydata_any, t, d_temp(c, d + 1));
+                goto next_member;
+            }
+            if (s->token.val == '*')
+                return d_bail(c, "unsupported property");
+            if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved &&
+                (s->token.u.ident.atom == JS_ATOM_get || s->token.u.ident.atom == JS_ATOM_set ||
+                 s->token.u.ident.atom == JS_ATOM_async)) {
+                int nt = peek_token(s, FALSE);
+                if (!(nt == '(' || nt == ',' || nt == ':' || nt == '}' || nt == '=')) {
+                    if (s->token.u.ident.atom == JS_ATOM_async)
+                        return d_bail(c, "unsupported property");
+                    mkind = s->token.u.ident.atom == JS_ATOM_get ? 2 : 3;
+                    D_TRY(d_next(c));
+                }
+            }
             if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) {
                 key = d_atom(c, s->token.u.ident.atom);
-                shorthand_ok = true;
+                shorthand_ok = mkind == 0;
             } else if (s->token.val == TOK_STRING) {
                 if (!d_string_atom(c, &key))
                     return false;
+            } else if (s->token.val == TOK_NUMBER) {
+                JSValue v = s->token.u.num.val;
+                keyed = true;
+                if (v.tag() == JS_TAG_INT) {
+                    d_ldk_int(c, d_temp(c, d + 1), v.as_int());
+                } else if (JS_TAG_IS_FLOAT64(v.tag())) {
+                    int idx = cpool_add(s, v);
+                    if (idx < 0) {
+                        c->hard = true;
+                        return d_bail(c, "out of memory");
+                    }
+                    d_ldk_cpool(c, d_temp(c, d + 1), idx);
+                } else {
+                    return d_bail(c, "unsupported property name");
+                }
+            } else if (s->token.val == '[') {
+                D_TRY(d_next(c));
+                D_TRY(d_assign(c, d + 1));
+                if (s->token.val != ']')
+                    return d_bail(c, "bad computed key");
+                computed = true;
+                keyed = true;
             } else {
                 return d_bail(c, "unsupported property name");
             }
-            if (key == JS_ATOM___proto__)
-                return d_bail(c, "__proto__ property");
             D_TRY(d_next(c));
+            if (mkind != 0 || s->token.val == '(') {
+                JSFunctionDef *ch;
+                if (s->token.val != '(')
+                    return d_bail(c, "unsupported property");
+                if (!keyed && key != JS_ATOM_NULL) {
+                    /* the key as a string value, for the operations taking a key register */
+                    JSValue kv = c->ctx->AtomToString(key);
+                    int idx;
+                    if (JS_IsException(kv)) {
+                        c->hard = true;
+                        return d_bail(c, "out of memory");
+                    }
+                    idx = cpool_add(s, kv);
+                    if (idx < 0) {
+                        c->hard = true;
+                        return d_bail(c, "out of memory");
+                    }
+                    d_ldk_cpool(c, d_temp(c, d + 1), idx);
+                }
+
+                if (mkind == 0)
+                    mkind = 1;
+                ch = d_take_child(c);
+                if (!ch || ch->parent_cpool_idx < 0)
+                    return d_bail(c, "missing function");
+                if (ch->func_kind != JS_FUNC_NORMAL ||
+                    (ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD &&
+                     ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_GETTER &&
+                     ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_SETTER))
+                    return d_bail(c, "unsupported function kind");
+                d_k(c, RegOp::closure, d_temp(c, d + 2), IR_NO_REG,
+                    d_const(c, ConstKind::func, (uint64_t)ch->parent_cpool_idx));
+                if (!d_skip_child(c, ch))
+                    return false;
+                d_op(c, mkind == 1 ? RegOp::defmeth_any : mkind == 2 ? RegOp::defget_any : RegOp::defset_any,
+                     t, d_temp(c, d + 1), d_temp(c, d + 2));
+                c->anon_at = -1;
+                goto next_member;
+            }
             if (s->token.val == ':') {
                 D_TRY(d_next(c));
+                if (keyed) {
+                    D_TRY(d_assign(c, d + 2));
+                    if (computed && c->anon_at == c->D->ninsts && c->anon_d == d + 2)
+                        return d_bail(c, "computed key naming an anonymous function");
+                    d_op(c, RegOp::defidx_any, t, d_temp(c, d + 1), d_temp(c, d + 2));
+                    goto next_member;
+                }
                 D_TRY(d_assign(c, d + 1));
+                if (key == JS_ATOM___proto__) {
+                    d_op(c, RegOp::setproto_any, t, d_temp(c, d + 1));
+                    goto next_member;
+                }
                 d_name_anon(c, d + 1, key);
             } else if (shorthand_ok && (s->token.val == ',' || s->token.val == '}')) {
                 if (key == JS_ATOM_arguments || key == JS_ATOM_eval)
@@ -785,6 +875,7 @@ static bool d_primary(DCtx *c, int d)
                 return d_bail(c, "unsupported property");
             }
             d_k(c, RegOp::deff_any, t, d_temp(c, d + 1), d_const(c, ConstKind::atom, key));
+        next_member:
             if (s->token.val == ',') {
                 D_TRY(d_next(c));
             } else if (s->token.val != '}') {

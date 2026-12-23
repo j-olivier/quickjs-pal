@@ -375,6 +375,11 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
                 }
                 goto branch_target;
             case RegOp::chkcoerce_any:
+            case RegOp::defmeth_any:
+            case RegOp::defget_any:
+            case RegOp::defset_any:
+            case RegOp::setproto_any:
+            case RegOp::copydata_any:
             case RegOp::defidx_any:
             case RegOp::copyrest_any:
                 x->x = 0;
@@ -1652,6 +1657,47 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
                                     "value", RA.tag() == JS_TAG_NULL ? "null" : "undefined");
                 goto exception;
             }
+            break;
+        case RO(defmeth_any):
+        case RO(defget_any):
+        case RO(defset_any): {
+            JSValue getter = JS_UNDEFINED, setter = JS_UNDEFINED, value = JS_UNDEFINED;
+            int flags = JS_PROP_HAS_CONFIGURABLE | JS_PROP_CONFIGURABLE |
+                JS_PROP_HAS_ENUMERABLE | JS_PROP_ENUMERABLE | JS_PROP_THROW, ret;
+            JSAtom atom;
+            SETPC();
+            atom = ctx->ValueToAtom(RB);
+            if (atom == JS_ATOM_NULL)
+                goto exception;
+            if (in->op == (uint16_t)RegOp::defmeth_any) {
+                value = RC;
+                flags |= JS_PROP_HAS_VALUE | JS_PROP_HAS_WRITABLE | JS_PROP_WRITABLE;
+            } else if (in->op == (uint16_t)RegOp::defget_any) {
+                getter = RC;
+                flags |= JS_PROP_HAS_GET;
+            } else {
+                setter = RC;
+                flags |= JS_PROP_HAS_SET;
+            }
+            ret = js_method_set_properties(ctx, RC, atom, flags, RA);
+            if (ret >= 0)
+                ret = ctx->DefineProperty(RA, atom, value, getter, setter, flags);
+            ctx->FreeAtom(atom);
+            if (ret < 0)
+                goto exception;
+            break;
+        }
+        case RO(setproto_any):
+            SETPC();
+            if (JS_IsObject(RB) || JS_IsNull(RB)) {
+                if (JS_SetPrototypeInternal(ctx, RA, RB, TRUE) < 0)
+                    goto exception;
+            }
+            break;
+        case RO(copydata_any):
+            SETPC();
+            if (JS_CopyDataProperties(ctx, RA, RB, JS_UNDEFINED, 0))
+                goto exception;
             break;
         case RO(defidx_any): {
             JSAtom atom;
