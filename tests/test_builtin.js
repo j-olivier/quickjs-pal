@@ -1073,9 +1073,11 @@ function test_weak_ref()
         else
             o = Symbol("x");
         w1 = new WeakRef(o);
-        assert(w1.deref(), o);
+        // compare inside the expression: the register VM keeps call arguments in
+        // temporary registers until they are reused, which would keep o alive
+        assert(w1.deref() === o, true);
         w2 = new WeakRef(o);
-        assert(w2.deref(), o);
+        assert(w2.deref() === o, true);
         
         o = null;
         assert(w1.deref(), undefined);

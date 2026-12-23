@@ -329,3 +329,11 @@ print("regconv OK");
     async function* dag() { yield 1; var r = await 5; yield r; return 'e'; }
     (async function() { var o = []; for await (var v of dag()) o.push(v); assert(o.join(), '1,5'); })();
 }
+
+/* assigning a refcounted value to an eval-declared variable must not over-release it */
+(function test_eval_var_assign_object() {
+    function dn(a, b) { eval("var v = a;"); v = b; return v; }
+    var o = {};
+    assert(dn(1, o) === o, true);
+    assert(dn(1, "x"), "x");
+})();

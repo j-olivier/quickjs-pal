@@ -1238,7 +1238,7 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
                 ctx->ThrowReferenceErrorNotDefined((JSAtom)in->x);
                 goto exception;
             }
-            ret = ctx->SetPropertyInternal(RA, (JSAtom)in->x, RB, RA, JS_PROP_THROW_STRICT);
+            ret = ctx->SetPropertyInternal(RA, (JSAtom)in->x, ctx->DupValue(RB), RA, JS_PROP_THROW_STRICT);
             if (unlikely(ret < 0))
                 goto exception;
             break;
@@ -1746,7 +1746,7 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
         case RO(chkinit_any):
             if (unlikely(JS_IsUninitialized(RA))) {
                 SETPC();
-                ctx->ThrowReferenceErrorUninitialized2(b, in->x, FALSE);
+                ((b->vardefs && b->vardefs[b->arg_count + in->x].var_name == JS_ATOM_this) ? caller_ctx : ctx)->ThrowReferenceErrorUninitialized2(b, in->x, FALSE);
                 goto exception;
             }
             break;
@@ -2140,7 +2140,7 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
             if (!JS_IsObject(RB)) {
                 if (!JS_IsUndefined(RB)) {
                     SETPC();
-                    ctx->ThrowTypeError("derived class constructor must return an object or undefined");
+                    caller_ctx->ThrowTypeError("derived class constructor must return an object or undefined");
                     goto exception;
                 }
                 set_value(ctx, &RA, JS_TRUE);
