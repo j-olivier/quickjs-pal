@@ -238,4 +238,7 @@ assert(run('"use types"; (function() { namespace N { export let n = 1; export va
 /* decorators: class, method, getter and field */
 assert(run('"use types"; (function() { const log = []; function tr(fn, ctx) { log.push(ctx.kind + ":" + String(ctx.name)); return function (...a) { return "w" + fn.apply(this, a); }; } function keep(fn, ctx) { } function twice(_, ctx) { return (v) => v * 2; } function plus(n) { return (_, ctx) => (v) => v + n; } function seal(cls, ctx) { log.push(ctx.kind); return class extends cls { sealed = true; }; } @seal class A { @tr m() { return 1; } @keep @tr static s() { return 2; } @tr get g() { return 3; } @twice @plus(1) x = 5; } const a = new A(); return [a.m(), A.s(), a.g, a.x, a.sealed, log.join("|")].join(); })()'), "w1,w2,w3,12,true,method:m|method:s|getter:g|class");
 
+/* decorator context: access and addInitializer (class) */
+assert(run('"use types"; (function() { const log = []; const o = { foo: 1 }; function d(c, ctx) { ctx.addInitializer(function () { log.push("init:" + this.name); }); return c; } function g(v, ctx) { log.push(ctx.access.has(o), ctx.access.get(o)); ctx.access.set(o, 9); return v; } @d class A { @g foo() {} } log.push(o.foo); return log.join(); })()'), "true,1,init:A,9");
+
 console.log("types OK");

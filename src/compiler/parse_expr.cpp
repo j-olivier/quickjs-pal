@@ -955,29 +955,149 @@ static void js_free_decorators(JSParseState *s, JSAtom *list, int n)
         s->ctx->FreeAtom(list[i]);
 }
 
+/* run time helpers of the decorator context object */
+static JSValue js_dec_access(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv,
+                             int magic, JSValue *func_data)
+{
+    JSAtom a;
+    JSValue r;
+    int ret;
+    if (argc < 1 || !JS_IsObject(argv[0]))
+        return ctx->ThrowTypeError("object expected");
+    a = ctx->ValueToAtom(func_data[0]);
+    if (a == JS_ATOM_NULL)
+        return JS_EXCEPTION;
+    if (magic == 0) {
+        ret = ctx->HasProperty(argv[0], a);
+        r = ret < 0 ? JS_EXCEPTION : ctx->NewBool(ret);
+    } else if (magic == 1) {
+        r = ctx->GetProperty(argv[0], a);
+    } else {
+        ret = ctx->SetProperty(argv[0], a, ctx->DupValue(argc > 1 ? argv[1] : JS_UNDEFINED));
+        r = ret < 0 ? JS_EXCEPTION : JS_UNDEFINED;
+    }
+    ctx->FreeAtom(a);
+    return r;
+}
+
+static JSValue js_dec_add_init(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv,
+                               int magic, JSValue *func_data)
+{
+    JSValue len;
+    uint32_t n = 0;
+    if (argc < 1 || !JS_IsFunction(ctx, argv[0]))
+        return ctx->ThrowTypeError("addInitializer expects a function");
+    len = ctx->GetPropertyStr(func_data[0], CSTR("length"));
+    if (JS_IsException(len))
+        return len;
+    ctx->ToUint32(&n, len);
+    ctx->FreeValue(len);
+    if (ctx->SetPropertyUint32(func_data[0], n, ctx->DupValue(argv[0])) < 0)
+        return JS_EXCEPTION;
+    return JS_UNDEFINED;
+}
+
+/* (kind, name, is_static) -> context object */
+static JSValue js_dec_context(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv)
+{
+    JSValue o = ctx->NewObject(), arr, acc, f;
+    int i;
+    if (JS_IsException(o))
+        return o;
+    arr = ctx->NewArray();
+    if (JS_IsException(arr))
+        goto fail;
+    ctx->DefinePropertyValueStr(o, CSTR("kind"), ctx->DupValue(argv[0]), JS_PROP_C_W_E);
+    if (!JS_IsUndefined(argv[1])) {
+        ctx->DefinePropertyValueStr(o, CSTR("name"), ctx->DupValue(argv[1]), JS_PROP_C_W_E);
+        acc = ctx->NewObject();
+        if (JS_IsException(acc))
+            goto fail;
+        for (i = 0; i < 3; i++) {
+            static const char *const names[3] = { "has", "get", "set" };
+            f = ctx->NewCFunctionData(js_dec_access, i == 2 ? 2 : 1, i, 1, &argv[1]);
+            if (JS_IsException(f)) {
+                ctx->FreeValue(acc);
+                goto fail;
+            }
+            ctx->DefinePropertyValueStr(acc, CString(names[i], strlen(names[i])), f, JS_PROP_C_W_E);
+        }
+        ctx->DefinePropertyValueStr(o, CSTR("access"), acc, JS_PROP_C_W_E);
+    }
+    ctx->DefinePropertyValueStr(o, CSTR("static"), ctx->DupValue(argv[2]), JS_PROP_C_W_E);
+    f = ctx->NewCFunctionData(js_dec_add_init, 1, 0, 1, &arr);
+    if (JS_IsException(f))
+        goto fail;
+    ctx->DefinePropertyValueStr(o, CSTR("addInitializer"), f, JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(o, CSTR("<inits>"), arr, 0);
+    return o;
+ fail:
+    ctx->FreeValue(arr);
+    ctx->FreeValue(o);
+    return JS_EXCEPTION;
+}
+
+/* (context, class) -> class: runs the initializers added through the context */
+static JSValue js_dec_run_inits(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv)
+{
+    JSValue arr = ctx->GetPropertyStr(argv[0], CSTR("<inits>")), len, f, r;
+    uint32_t n = 0, i;
+    if (JS_IsException(arr))
+        return arr;
+    len = ctx->GetPropertyStr(arr, CSTR("length"));
+    if (!JS_IsException(len))
+        ctx->ToUint32(&n, len);
+    ctx->FreeValue(len);
+    for (i = 0; i < n; i++) {
+        f = ctx->GetPropertyUint32(arr, i);
+        if (JS_IsException(f)) {
+            ctx->FreeValue(arr);
+            return f;
+        }
+        r = ctx->Call(f, argv[1], 0, NULL);
+        ctx->FreeValue(f);
+        if (JS_IsException(r)) {
+            ctx->FreeValue(arr);
+            return r;
+        }
+        ctx->FreeValue(r);
+    }
+    ctx->FreeValue(arr);
+    return ctx->DupValue(argv[1]);
+}
+
+/* push a native helper as a constant of the function being compiled */
+static void js_emit_dec_helper(JSParseState *s, JSCFunction *fn, int nargs)
+{
+    JSValue f = s->ctx->NewCFunction2(fn, CSTR(""), nargs, JS_CFUNC_generic, 0);
+    int idx = JS_IsException(f) ? -1 : cpool_add(s, f);
+    if (idx < 0)
+        return;
+    emit_op(s, OP_push_const);
+    emit_u32(s, idx);
+}
+
 /* push the context object given to a decorator */
 static void js_emit_decorator_context(JSParseState *s, const char *kind, JSAtom name,
                                       BOOL is_static)
 {
     JSContext *ctx = s->ctx;
     JSAtom a = ctx->NewAtomLen(kind, strlen(kind));
-    JSAtom k = ctx->NewAtomLen("kind", 4);
-    emit_op(s, OP_object);
+    char nbuf[8];
+    BOOL has_name = name != JS_ATOM_NULL && JS_AtomGetStr(ctx, nbuf, sizeof(nbuf), name)[0] != '#';
+    js_emit_dec_helper(s, js_dec_context, 3);
     emit_op(s, OP_push_atom_value);
     emit_atom(s, a);
-    emit_op(s, OP_define_field);
-    emit_atom(s, k);
     ctx->FreeAtom(a);
-    ctx->FreeAtom(k);
-    if (name != JS_ATOM_NULL) {
+    if (has_name) {
         emit_op(s, OP_push_atom_value);
         emit_atom(s, name);
-        emit_op(s, OP_define_field);
-        emit_atom(s, JS_ATOM_name);
+    } else {
+        emit_op(s, OP_undefined);
     }
     emit_op(s, is_static ? OP_push_true : OP_push_false);
-    emit_op(s, OP_define_field);
-    emit_atom(s, JS_ATOM_static);
+    emit_op(s, OP_call);
+    emit_u16(s, 3);
 }
 
 /* stack: value -> value'. Applies the decorators, last one first: a decorator
@@ -988,12 +1108,26 @@ static void js_emit_decorators_apply(JSParseState *s, JSAtom *list, int n, const
     int i;
     for (i = n - 1; i >= 0; i--) {
         int label_keep = new_label(s), label_end = new_label(s);
+        JSAtom cx = JS_ATOM_NULL;
+        BOOL is_class = strcmp(kind, "class") == 0;
         emit_op(s, OP_dup);
         emit_op(s, OP_scope_get_var);
         emit_atom(s, list[i]);
         emit_u16(s, s->cur_func->scope_level);
         emit_op(s, OP_swap);
         js_emit_decorator_context(s, kind, name, is_static);
+        if (is_class) {
+            /* keep the context for the initializers */
+            char buf[32];
+            snprintf(buf, sizeof(buf), "<decctx%d>", s->acc_count++);
+            cx = s->ctx->NewAtomLen(buf, strlen(buf));
+            if (cx != JS_ATOM_NULL && define_var(s, s->cur_func, cx, JSVarDefEnum::JS_VAR_DEF_CONST) >= 0) {
+                emit_op(s, OP_dup);
+                emit_op(s, OP_scope_put_var_init);
+                emit_atom(s, cx);
+                emit_u16(s, s->cur_func->scope_level);
+            }
+        }
         emit_op(s, OP_call);
         emit_u16(s, 2);
         emit_op(s, OP_dup);
@@ -1004,6 +1138,18 @@ static void js_emit_decorators_apply(JSParseState *s, JSAtom *list, int n, const
         emit_label(s, label_keep);
         emit_op(s, OP_drop);
         emit_label(s, label_end);
+        if (cx != JS_ATOM_NULL) {
+            /* run the initializers added by this decorator with the class as this */
+            js_emit_dec_helper(s, js_dec_run_inits, 2);
+            emit_op(s, OP_swap);
+            emit_op(s, OP_scope_get_var);
+            emit_atom(s, cx);
+            emit_u16(s, s->cur_func->scope_level);
+            emit_op(s, OP_swap);
+            emit_op(s, OP_call);
+            emit_u16(s, 2);
+            s->ctx->FreeAtom(cx);
+        }
     }
 }
 
