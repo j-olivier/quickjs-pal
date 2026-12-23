@@ -116,6 +116,21 @@ REGOP_ANY_BIN(bxor) REGOP_ANY_BIN(shl) REGOP_ANY_BIN(sar) REGOP_ANY_BIN(shr)
 REGOP_ANY_UN(neg) REGOP_ANY_UN(plus) REGOP_ANY_UN(bnot) REGOP_ANY_UN(inc)
 REGOP_ANY_UN(dec)
 REGOP(tostr_any, R2, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO) /* ToString, for template substitutions */
+/* class operations: the "window" ops address the stack-shaped registers below A */
+REGOP(defclass_any,  RK, RF_THROWS | RF_SIDE, atom, RU(any), RNO, RNO) /* class definition on the window below A: parent, bytecode -> ctor, proto; payload high: flags | 256 if the name is computed */
+REGOP(defmethod_any, RK, RF_THROWS | RF_SIDE, atom, RU(any), RNO, RNO) /* class method on the window below A: [key] function; payload high: flags | 256 if computed */
+REGOP(chkctor,       N, RF_THROWS, none, RNO, RNO, RNO)       /* TypeError unless called with new */
+REGOP(initctor_any,  R1, RF_THROWS | RF_SIDE, none, RD(any), RNO, RNO) /* A = result of calling the parent constructor with the arguments */
+REGOP(getsuper_any,  R2, RF_THROWS, none, RD(any), RU(any), RNO)
+REGOP(sethome_any,   R2, RF_SIDE, none, RU(any), RU(any), RNO)       /* home object B of method A */
+REGOP(chkbrand_any,  R2, RF_THROWS, none, RU(any), RU(any), RNO)
+REGOP(addbrand_any,  R2, RF_THROWS | RF_SIDE, none, RU(any), RU(any), RNO)
+REGOP(getpriv_any,   R3, RF_THROWS, none, RD(any), RU(any), RU(any))
+REGOP(putpriv_any,   R3, RF_THROWS | RF_SIDE, none, RU(any), RU(any), RU(any)) /* object A, value B, key C */
+REGOP(defpriv_any,   R3, RF_THROWS | RF_SIDE, none, RU(any), RU(any), RU(any)) /* object A, key B, value C */
+REGOP(getsuperval_any, R2, RF_THROWS, none, RD(any), RU(any), RNO) /* this, home prototype, key in B, B+1, B+2 */
+REGOP(chkctorret_any, R2, RF_THROWS, none, RD(any), RU(any), RNO)  /* A = true when this must be returned */
+REGOP(privsym_any,   RK, RF_THROWS, atom, RD(any), RNO, RNO)
 REGOP(toobj_any, R2, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO) /* ToObject */
 REGOP(topkey_any, R2, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO) /* ToPropertyKey */
 REGOP(copyx_any, R3, RF_THROWS | RF_SIDE, none, RU(any), RU(any), RU(any)) /* copy the own enumerable properties of B to A except the keys of C */

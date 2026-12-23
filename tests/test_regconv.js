@@ -162,3 +162,25 @@ print("regconv OK");
     function g(x) { var n = 0; for (var i of x) for (var j of x) { if (j > i) break; n++; } return n; }
     assert(g([1,2,3]), 6);
 })();
+
+
+/* classes */
+(function () {
+    class A { constructor(x) { this.x = x; } get dbl() { return this.x * 2; } static s() { return 's'; } m() { return 'A' + this.x; } }
+    class B extends A { constructor(x) { super(x + 1); } m() { return 'B' + super.m(); } }
+    assert(new B(1).m() + new B(2).dbl + A.s() + B.s(), 'BA2' + 6 + 'ss');
+    class C { #p = 3; static #q = 4; #m() { return this.#p; } get() { return this.#m() + C.#q; } set(v) { this.#p = v; return this; } has(o) { return #p in o; } }
+    assert(new C().set(10).get(), 14);
+    assert(new C().has(new C()) + '' + new C().has({}), 'truefalse');
+    var k = 'dyn';
+    class D { [k + '1']() { return 1; } static [k + '2']() { return 2; } }
+    assert(new D().dyn1() + D.dyn2(), 3);
+    var r = ''; try { A(); } catch (e) { r = e.name; }
+    assert(r, 'TypeError');
+    class E extends A { constructor() { var r; try { r = this; } catch (e) { r = 'tdz'; } super(1); this.r = r; } }
+    assert(new E().r, 'tdz');
+    class F extends A { constructor() { return {z: 1}; } }
+    assert(new F().z, 1);
+    class G { static x = 5; y = G.x + 1; }
+    assert(new G().y, 6);
+})();

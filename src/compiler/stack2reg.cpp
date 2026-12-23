@@ -86,6 +86,9 @@ enum Kind : uint8_t {
     K_CATCH, K_GOSUB, K_RET, K_NIP_CATCH,
     K_REST, K_APPEND, K_DEFINE_ARRAY_EL, K_TO_OBJECT, K_TO_PROPKEY, K_COPY_DATA, K_CLOSE_LOC,
     K_SET_LOC_CHECK, K_GET_VAR_REF_CHECK, K_PUT_VAR_REF_CHECK, K_PUT_VAR_REF_INIT,
+    K_DEFINE_CLASS, K_DEFINE_METHOD, K_CHECK_CTOR, K_INIT_CTOR, K_GET_SUPER, K_SET_HOME,
+    K_SET_PROTO, K_CHECK_BRAND, K_ADD_BRAND, K_GET_PRIV, K_PUT_PRIV, K_DEF_PRIV,
+    K_GET_SUPER_VALUE, K_CHECK_CTOR_RET, K_PRIVATE_SYMBOL,
     K_FOR_OF_START, K_FOR_OF_NEXT, K_FOR_IN_START, K_FOR_IN_NEXT, K_ITER_CLOSE,
 };
 
@@ -209,6 +212,21 @@ static Kind kind_of(unsigned op)
     case OPS_get_var_ref_check: return K_GET_VAR_REF_CHECK;
     case OPS_put_var_ref_check: return K_PUT_VAR_REF_CHECK;
     case OPS_put_var_ref_check_init: return K_PUT_VAR_REF_INIT;
+    case OPS_define_class: case OPS_define_class_computed: return K_DEFINE_CLASS;
+    case OPS_define_method: case OPS_define_method_computed: return K_DEFINE_METHOD;
+    case OPS_check_ctor: return K_CHECK_CTOR;
+    case OPS_init_ctor: return K_INIT_CTOR;
+    case OPS_get_super: return K_GET_SUPER;
+    case OPS_set_home_object: return K_SET_HOME;
+    case OPS_set_proto: return K_SET_PROTO;
+    case OPS_check_brand: return K_CHECK_BRAND;
+    case OPS_add_brand: return K_ADD_BRAND;
+    case OPS_get_private_field: return K_GET_PRIV;
+    case OPS_put_private_field: return K_PUT_PRIV;
+    case OPS_define_private_field: return K_DEF_PRIV;
+    case OPS_get_super_value: return K_GET_SUPER_VALUE;
+    case OPS_check_ctor_return: return K_CHECK_CTOR_RET;
+    case OPS_private_symbol: return K_PRIVATE_SYMBOL;
     case OPS_for_of_start: return K_FOR_OF_START;
     case OPS_for_of_next: return K_FOR_OF_NEXT;
     case OPS_for_in_start: return K_FOR_IN_START;
@@ -835,6 +853,65 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
         /* the slot keeps its value until overwritten or frame exit */
         if (state[pc] && nodes[state[pc] - 1].kind == 1 && nodes[state[pc] - 1].slot == d - 1)
             f->emit(RegOp::endtry, IR_NO_REG);
+        break;
+    case K_DEFINE_CLASS: {
+        bool comp = op == OPS_define_class_computed;
+        if (d < (comp ? 3u : 2u))
+            return fail("stack underflow", pc, (int)op);
+        kc = konst(ConstKind::atom, (uint64_t)rd_u32(p + 1) | ((uint64_t)(p[5] | (comp ? 256 : 0)) << 32));
+        f->emit_k(RegOp::defclass_any, S(d), IR_NO_REG, kc);
+        break;
+    }
+    case K_DEFINE_METHOD: {
+        bool comp = op == OPS_define_method_computed;
+        if (d < (comp ? 3u : 2u))
+            return fail("stack underflow", pc, (int)op);
+        if (comp)
+            kc = konst(ConstKind::atom, (uint64_t)p[1] << 32 | ((uint64_t)256 << 32));
+        else
+            kc = konst(ConstKind::atom, (uint64_t)rd_u32(p + 1) | ((uint64_t)p[5] << 32));
+        f->emit_k(RegOp::defmethod_any, S(d), IR_NO_REG, kc);
+        break;
+    }
+    case K_CHECK_CTOR:
+        f->emit(RegOp::chkctor);
+        break;
+    case K_INIT_CTOR:
+        f->emit(RegOp::initctor_any, S(d));
+        break;
+    case K_GET_SUPER:
+        f->emit(RegOp::getsuper_any, S(d - 1), S(d - 1));
+        break;
+    case K_SET_HOME:
+        f->emit(RegOp::sethome_any, S(d - 1), S(d - 2));
+        break;
+    case K_SET_PROTO:
+        f->emit(RegOp::setproto_any, S(d - 2), S(d - 1));
+        break;
+    case K_CHECK_BRAND:
+        f->emit(RegOp::chkbrand_any, S(d - 2), S(d - 1));
+        break;
+    case K_ADD_BRAND:
+        f->emit(RegOp::addbrand_any, S(d - 2), S(d - 1));
+        break;
+    case K_GET_PRIV:
+        f->emit(RegOp::getpriv_any, S(d - 2), S(d - 2), S(d - 1));
+        break;
+    case K_PUT_PRIV:
+        f->emit(RegOp::putpriv_any, S(d - 3), S(d - 2), S(d - 1));
+        break;
+    case K_DEF_PRIV:
+        f->emit(RegOp::defpriv_any, S(d - 3), S(d - 2), S(d - 1));
+        break;
+    case K_GET_SUPER_VALUE:
+        f->emit(RegOp::getsuperval_any, S(d - 3), S(d - 3));
+        break;
+    case K_CHECK_CTOR_RET:
+        f->emit(RegOp::chkctorret_any, S(d), S(d - 1));
+        break;
+    case K_PRIVATE_SYMBOL:
+        kc = konst(ConstKind::atom, rd_u32(p + 1));
+        f->emit_k(RegOp::privsym_any, S(d), IR_NO_REG, kc);
         break;
     case K_FOR_OF_START: {
         uint32_t over = f->new_label(), handler = f->new_label();

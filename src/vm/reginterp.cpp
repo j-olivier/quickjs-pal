@@ -102,7 +102,10 @@ static bool js_reg_has_try(const IRFunc &f)
             f.insts[i].op == (uint16_t)RegOp::forof_next ||
             f.insts[i].op == (uint16_t)RegOp::arrpush ||
             f.insts[i].op == (uint16_t)RegOp::arrappend ||
-            f.insts[i].op == (uint16_t)RegOp::applyfn)
+            f.insts[i].op == (uint16_t)RegOp::applyfn ||
+            f.insts[i].op == (uint16_t)RegOp::defclass_any ||
+            f.insts[i].op == (uint16_t)RegOp::defmethod_any ||
+            f.insts[i].op == (uint16_t)RegOp::getsuperval_any)
             return true;
     return false;
 }
@@ -385,8 +388,39 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
             case RegOp::toobj_any:
             case RegOp::topkey_any:
             case RegOp::copyx_any:
+            case RegOp::chkctor:
+            case RegOp::getsuper_any:
+            case RegOp::sethome_any:
+            case RegOp::chkbrand_any:
+            case RegOp::addbrand_any:
+            case RegOp::getpriv_any:
+            case RegOp::putpriv_any:
+            case RegOp::defpriv_any:
+            case RegOp::chkctorret_any:
                 x->x = 0;
                 break;
+            case RegOp::initctor_any:
+                x->x = 0;
+                rc->keep_argv = true;
+                break;
+            case RegOp::privsym_any:
+                x->x = (int32_t)(uint32_t)payload;
+                break;
+            case RegOp::getsuperval_any:
+                if (in.b + 2u >= f.nregs)
+                    goto done;
+                x->x = 0;
+                break;
+            case RegOp::defclass_any:
+            case RegOp::defmethod_any: {
+                /* the window below A holds 2 or 3 values (3 when computed) */
+                uint32_t need = (payload >> 40) & 1 ? 3 : 2;
+                if (in.a < need || in.a > f.nregs)
+                    goto done;
+                x->x = (int32_t)(uint32_t)payload;
+                x->y = (int32_t)(uint32_t)(payload >> 32);
+                break;
+            }
             case RegOp::arrpush:
             case RegOp::arrappend:
                 if (in.a + 1u >= f.nregs)
@@ -1443,6 +1477,155 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
             }
             set_value(ctx, var_refs[in->x]->pvalue, ctx->DupValue(RA));
             break;
+        case RO(defclass_any): {
+            JSValue *sp = &regs[in->a];
+            SETPC();
+            if (js_op_define_class(ctx, sp, (JSAtom)in->x, in->y & 255, var_refs, sf, (in->y >> 8) & 1) < 0)
+                goto exception;
+            break;
+        }
+        case RO(defmethod_any): {
+            JSValue *sp = &regs[in->a];
+            JSValue getter = JS_UNDEFINED, setter = JS_UNDEFINED, value = JS_UNDEFINED;
+            int is_computed = (in->y >> 8) & 1, op_flags = in->y & 255, flags, ret;
+            JSAtom atom;
+            SETPC();
+            if (is_computed) {
+                atom = ctx->ValueToAtom(sp[-2]);
+                if (unlikely(atom == JS_ATOM_NULL))
+                    goto exception;
+            } else {
+                atom = (JSAtom)in->x;
+            }
+            flags = JS_PROP_HAS_CONFIGURABLE | JS_PROP_CONFIGURABLE | JS_PROP_HAS_ENUMERABLE | JS_PROP_THROW;
+            if (op_flags & 4)
+                flags |= JS_PROP_ENUMERABLE;
+            op_flags &= 3;
+            if (op_flags == 0) {
+                value = sp[-1];
+                flags |= JS_PROP_HAS_VALUE | JS_PROP_HAS_WRITABLE | JS_PROP_WRITABLE;
+            } else if (op_flags == 1) {
+                getter = sp[-1];
+                flags |= JS_PROP_HAS_GET;
+            } else {
+                setter = sp[-1];
+                flags |= JS_PROP_HAS_SET;
+            }
+            ret = js_method_set_properties(ctx, sp[-1], atom, flags, sp[-2 - is_computed]);
+            if (ret >= 0)
+                ret = ctx->DefineProperty(sp[-2 - is_computed], atom, value, getter, setter, flags);
+            set_value(ctx, &sp[-1], JS_UNDEFINED);
+            if (is_computed) {
+                ctx->FreeAtom(atom);
+                set_value(ctx, &sp[-2], JS_UNDEFINED);
+            }
+            if (unlikely(ret < 0))
+                goto exception;
+            break;
+        }
+        case RO(chkctor):
+            if (JS_IsUndefined(new_target)) {
+                SETPC();
+                ctx->ThrowTypeError("class constructors must be invoked with 'new'");
+                goto exception;
+            }
+            break;
+        case RO(initctor_any): {
+            JSValue super, ret;
+            SETPC();
+            if (JS_IsUndefined(new_target)) {
+                ctx->ThrowTypeError("class constructors must be invoked with 'new'");
+                goto exception;
+            }
+            super = ctx->GetPrototype(func_obj);
+            if (JS_IsException(super))
+                goto exception;
+            ret = ctx->CallConstructor2(super, new_target, argc, (JSValueConst *)argv);
+            ctx->FreeValue(super);
+            if (JS_IsException(ret))
+                goto exception;
+            set_value(ctx, &RA, ret);
+            break;
+        }
+        case RO(getsuper_any): {
+            SETPC();
+            JSValue proto = ctx->GetPrototype(RB);
+            if (JS_IsException(proto))
+                goto exception;
+            set_value(ctx, &RA, proto);
+            break;
+        }
+        case RO(sethome_any):
+            js_method_set_home_object(ctx, RA, RB);
+            break;
+        case RO(chkbrand_any): {
+            SETPC();
+            int ret = JS_CheckBrand(ctx, RA, RB);
+            if (ret < 0)
+                goto exception;
+            if (!ret) {
+                ctx->ThrowTypeError("invalid brand on object");
+                goto exception;
+            }
+            break;
+        }
+        case RO(addbrand_any):
+            SETPC();
+            if (JS_AddBrand(ctx, RA, RB) < 0)
+                goto exception;
+            break;
+        case RO(getpriv_any): {
+            SETPC();
+            JSValue v = JS_GetPrivateField(ctx, RB, RC);
+            if (unlikely(JS_IsException(v)))
+                goto exception;
+            set_value(ctx, &RA, v);
+            break;
+        }
+        case RO(putpriv_any):
+            SETPC();
+            if (JS_SetPrivateField(ctx, RA, RC, ctx->DupValue(RB)) < 0)
+                goto exception;
+            break;
+        case RO(defpriv_any):
+            SETPC();
+            if (JS_DefinePrivateField(ctx, RA, RB, ctx->DupValue(RC)) < 0)
+                goto exception;
+            break;
+        case RO(getsuperval_any): {
+            JSValue val;
+            JSAtom atom;
+            SETPC();
+            atom = ctx->ValueToAtom(regs[in->b + 2]);
+            if (unlikely(atom == JS_ATOM_NULL))
+                goto exception;
+            val = ctx->GetPropertyInternal(regs[in->b + 1], atom, regs[in->b], FALSE);
+            ctx->FreeAtom(atom);
+            if (unlikely(JS_IsException(val)))
+                goto exception;
+            set_value(ctx, &RA, val);
+            break;
+        }
+        case RO(chkctorret_any):
+            if (!JS_IsObject(RB)) {
+                if (!JS_IsUndefined(RB)) {
+                    SETPC();
+                    ctx->ThrowTypeError("derived class constructor must return an object or undefined");
+                    goto exception;
+                }
+                set_value(ctx, &RA, JS_TRUE);
+            } else {
+                set_value(ctx, &RA, JS_FALSE);
+            }
+            break;
+        case RO(privsym_any): {
+            SETPC();
+            JSValue v = JS_NewSymbolFromAtom(ctx, (JSAtom)in->x, JS_ATOM_TYPE_PRIVATE);
+            if (JS_IsException(v))
+                goto exception;
+            set_value(ctx, &RA, v);
+            break;
+        }
         case RO(toobj_any): {
             JSValue v;
             if (RB.tag() == JS_TAG_OBJECT) {
