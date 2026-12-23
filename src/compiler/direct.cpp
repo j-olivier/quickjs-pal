@@ -2670,6 +2670,113 @@ static bool d_class(DCtx *c, int d, bool is_expr)
     return ok;
 }
 
+/* 'enum Name { A, B = 5, C }' in "use types" code: the same lowering as the stack parser (an object with one
+   property per member, numeric members also map the value back to the name). The variable is known already. */
+static bool d_enum(DCtx *c)
+{
+    JSParseState *s = c->s;
+    JSContext *ctx = c->ctx;
+    int d = c->base;
+    uint32_t t = d_temp(c, d), v = d_temp(c, d + 1), k = d_temp(c, d + 2), k2 = d_temp(c, d + 3);
+    bool known = true;
+    int32_t next_val = 0;
+    uint32_t lhave = d_label(c);
+
+    if (!(c->fd->js_mode & JS_MODE_TYPES))
+        return d_bail(c, "unsupported statement");
+    D_TRY(d_next(c));
+    if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
+        return d_bail(c, "enum name");
+    JSAtom name = d_atom(c, s->token.u.ident.atom);
+    D_TRY(d_next(c));
+    D_TRY(d_expect(c, '{'));
+    d_vget(c, t, name, 0);
+    d_jump(c, RegOp::jtrue_any, t, lhave);
+    d_op(c, RegOp::new_object, t);
+    d_vput(c, t, name, 0);
+    d_bind(c, lhave);
+    while (s->token.val != '}') {
+        JSAtom member;
+        JSValue kv;
+        int rev = 1, idx;
+        if (s->token.val == TOK_IDENT) {
+            member = ctx->DupAtom(s->token.u.ident.atom);
+            kv = ctx->AtomToString(member);
+        } else if (s->token.val == TOK_STRING) {
+            kv = ctx->DupValue(s->token.u.str.str);
+            member = ctx->ValueToAtom(kv);
+        } else {
+            return d_bail(c, "enum member name");
+        }
+        if (JS_IsException(kv) || member == JS_ATOM_NULL) {
+            if (member != JS_ATOM_NULL) ctx->FreeAtom(member);
+            if (!JS_IsException(kv)) ctx->FreeValue(kv);
+            c->hard = true;
+            return d_bail(c, "out of memory");
+        }
+        idx = cpool_add(s, kv);
+        if (idx < 0) {
+            ctx->FreeAtom(member);
+            c->hard = true;
+            return d_bail(c, "out of memory");
+        }
+        JSAtom katom = d_atom(c, member);
+        ctx->FreeAtom(member);
+        D_TRY(d_next(c));
+        if (s->token.val == '=') {
+            D_TRY(d_next(c));
+            known = false;
+            rev = 2;
+            if (s->token.val == TOK_STRING) {
+                int t2 = peek_token(s, FALSE);
+                if (t2 == ',' || t2 == '}')
+                    rev = 0;
+            }
+            if (s->token.val == TOK_NUMBER && s->token.u.num.val.tag() == JS_TAG_INT) {
+                int t2 = peek_token(s, FALSE);
+                if (t2 == ',' || t2 == '}') {
+                    known = true;
+                    rev = 1;
+                    next_val = s->token.u.num.val.as_int();
+                }
+            }
+            D_TRY(d_assign(c, d + 1));
+        } else {
+            if (!known)
+                return d_bail(c, "enum initializer");
+            d_ldk_int(c, v, next_val);
+        }
+        if (known) {
+            if (next_val == INT32_MAX)
+                known = false;
+            else
+                next_val++;
+        }
+        if (rev == 1) {
+            d_ldk_cpool(c, k, idx);
+            d_op(c, RegOp::defidx_any, t, v, k);
+        } else if (rev == 2) {
+            uint32_t lskip = d_label(c);
+            int nidx = cpool_add(s, ctx->NewString(CSTR("number")));
+            if (nidx < 0) { c->hard = true; return d_bail(c, "out of memory"); }
+            d_op(c, RegOp::typeof_any, k2, v);
+            d_ldk_cpool(c, k, nidx);
+            d_op(c, RegOp::seq_any, D_BT, k2, k);
+            d_jump(c, RegOp::jfalse_boolean, D_BT, lskip);
+            d_ldk_cpool(c, k, idx);
+            d_op(c, RegOp::defidx_any, t, v, k);
+            d_bind(c, lskip);
+        }
+        d_k(c, RegOp::deff_any, t, v, d_const(c, ConstKind::atom, (uint64_t)katom));
+        if (s->token.val != ',')
+            break;
+        D_TRY(d_next(c));
+    }
+    D_TRY(d_expect(c, '}'));
+    d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+    return true;
+}
+
 static bool d_stmt(DCtx *c)
 {
     JSParseState *s = c->s;
@@ -2982,6 +3089,9 @@ static bool d_stmt(DCtx *c)
     }
     case TOK_CLASS:
         ok = d_class(c, c->base, false);
+        break;
+    case TOK_ENUM:
+        ok = d_enum(c);
         break;
     case TOK_FUNCTION: {
         /* a declaration: the closure is created where the scope is entered */
