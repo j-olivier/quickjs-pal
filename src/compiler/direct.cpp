@@ -3554,7 +3554,30 @@ static bool d_stmt(DCtx *c)
         ok = d_next(c); /* '}' */
         break;
     }
+    case TOK_INTERFACE:
+        if (!(c->fd->js_mode & JS_MODE_TYPES) || peek_token(s, TRUE) != TOK_IDENT) {
+            ok = d_bail(c, "unsupported statement");
+            break;
+        }
+        if (js_parse_interface_decl(s)) { c->hard = true; ok = d_bail(c, "lexer error"); }
+        break;
     case TOK_IDENT:
+        if ((c->fd->js_mode & JS_MODE_TYPES) && !s->token.u.ident.is_reserved) {
+            /* declarations that only exist for the type system are erased */
+            JSAtom a = s->token.u.ident.atom;
+            int pk = peek_token(s, TRUE);
+            if (a == JS_ATOM_declare && (pk == TOK_IDENT || pk == TOK_FUNCTION || pk == TOK_CONST ||
+                pk == TOK_VAR || pk == TOK_CLASS || pk == TOK_ENUM || pk == TOK_INTERFACE)) {
+                if (js_parse_declare(s)) { c->hard = true; ok = d_bail(c, "lexer error"); }
+                break;
+            }
+            if (pk == TOK_IDENT && (a == JS_ATOM_type || a == JS_ATOM_interface)) {
+                if ((a == JS_ATOM_type ? js_parse_type_alias_decl(s) : js_parse_interface_decl(s))) {
+                    c->hard = true; ok = d_bail(c, "lexer error");
+                }
+                break;
+            }
+        }
         if (!s->token.u.ident.is_reserved && peek_token(s, FALSE) == ':') {
             JSAtom name = d_atom(c, s->token.u.ident.atom);
             uint32_t lbrk;
