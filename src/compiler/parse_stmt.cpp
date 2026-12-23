@@ -1947,6 +1947,16 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
         }
         goto hasexpr;
 
+    case '@':
+        if (s->cur_func->js_mode & JS_MODE_TYPES) {
+            if (js_parse_decorators(s))
+                goto fail;
+            if (s->token.val != TOK_CLASS) {
+                js_parse_error(s, "a decorator must be followed by a class");
+                goto fail;
+            }
+        }
+        /* fall through */
     case TOK_CLASS:
         if (!(decl_mask & DECL_MASK_OTHER)) {
             js_parse_error(s, "class declarations can't appear in single-statement context");

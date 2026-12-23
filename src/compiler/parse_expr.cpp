@@ -905,6 +905,108 @@ static __exception int js_class_accessor_fd(JSParseState *s, BOOL is_set, JSAtom
     return -1;
 }
 
+/* decorators ("use types" mode): '@expr' lists before a class or a class member.
+   Each expression is evaluated where it appears and kept in a hidden variable;
+   the variable names are left in s->dec_atoms. */
+static __exception int js_parse_decorators(JSParseState *s)
+{
+    JSContext *ctx = s->ctx;
+    JSFunctionDef *fd = s->cur_func;
+    char buf[32];
+    JSAtom a;
+
+    while (s->token.val == '@') {
+        if (s->dec_count >= 8)
+            return js_parse_error(s, "too many decorators");
+        if (next_token(s))
+            return -1;
+        if (js_parse_left_hand_side_expr(s))
+            return -1;
+        snprintf(buf, sizeof(buf), "<decorator%d>", s->acc_count++);
+        a = ctx->NewAtomLen(buf, strlen(buf));
+        if (a == JS_ATOM_NULL)
+            return -1;
+        if (define_var(s, fd, a, JSVarDefEnum::JS_VAR_DEF_CONST) < 0) {
+            ctx->FreeAtom(a);
+            return -1;
+        }
+        emit_op(s, OP_scope_put_var_init);
+        emit_atom(s, a);
+        emit_u16(s, fd->scope_level);
+        s->dec_atoms[s->dec_count++] = a;
+    }
+    return 0;
+}
+
+/* take the pending decorators */
+static int js_take_decorators(JSParseState *s, JSAtom *list)
+{
+    int n = s->dec_count, i;
+    for (i = 0; i < n; i++)
+        list[i] = s->dec_atoms[i];
+    s->dec_count = 0;
+    return n;
+}
+
+static void js_free_decorators(JSParseState *s, JSAtom *list, int n)
+{
+    int i;
+    for (i = 0; i < n; i++)
+        s->ctx->FreeAtom(list[i]);
+}
+
+/* push the context object given to a decorator */
+static void js_emit_decorator_context(JSParseState *s, const char *kind, JSAtom name,
+                                      BOOL is_static)
+{
+    JSContext *ctx = s->ctx;
+    JSAtom a = ctx->NewAtomLen(kind, strlen(kind));
+    JSAtom k = ctx->NewAtomLen("kind", 4);
+    emit_op(s, OP_object);
+    emit_op(s, OP_push_atom_value);
+    emit_atom(s, a);
+    emit_op(s, OP_define_field);
+    emit_atom(s, k);
+    ctx->FreeAtom(a);
+    ctx->FreeAtom(k);
+    if (name != JS_ATOM_NULL) {
+        emit_op(s, OP_push_atom_value);
+        emit_atom(s, name);
+        emit_op(s, OP_define_field);
+        emit_atom(s, JS_ATOM_name);
+    }
+    emit_op(s, is_static ? OP_push_true : OP_push_false);
+    emit_op(s, OP_define_field);
+    emit_atom(s, JS_ATOM_static);
+}
+
+/* stack: value -> value'. Applies the decorators, last one first: a decorator
+   returning undefined or null keeps the value */
+static void js_emit_decorators_apply(JSParseState *s, JSAtom *list, int n, const char *kind,
+                                     JSAtom name, BOOL is_static)
+{
+    int i;
+    for (i = n - 1; i >= 0; i--) {
+        int label_keep = new_label(s), label_end = new_label(s);
+        emit_op(s, OP_dup);
+        emit_op(s, OP_scope_get_var);
+        emit_atom(s, list[i]);
+        emit_u16(s, s->cur_func->scope_level);
+        emit_op(s, OP_swap);
+        js_emit_decorator_context(s, kind, name, is_static);
+        emit_op(s, OP_call);
+        emit_u16(s, 2);
+        emit_op(s, OP_dup);
+        emit_op(s, OP_is_undefined_or_null);
+        emit_goto(s, OP_if_true, label_keep);
+        emit_op(s, OP_nip);
+        emit_goto(s, OP_goto, label_end);
+        emit_label(s, label_keep);
+        emit_op(s, OP_drop);
+        emit_label(s, label_end);
+    }
+}
+
 /* find field in the current scope */
 static int find_private_class_field(JSContext *ctx, JSFunctionDef *fd,
                                     JSAtom name, int scope_level)
@@ -1057,6 +1159,10 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
     const uint8_t *class_start_ptr = s->token.ptr;
     const uint8_t *start_ptr;
     ClassFieldsDef class_fields[2];
+    JSAtom cdec[8], mdec[8], finit[8];
+    int cdec_count = 0, mdec_count = 0, finit_count = 0;
+
+    cdec_count = js_take_decorators(s, cdec);
 
     /* classes are parsed and executed in strict mode */
     saved_js_mode = fd->js_mode;
@@ -1162,6 +1268,13 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             continue;
         }
         member_flags = 0;
+        js_free_decorators(s, mdec, mdec_count);
+        mdec_count = 0;
+        if (types && s->token.val == '@') {
+            if (js_parse_decorators(s))
+                goto fail;
+            mdec_count = js_take_decorators(s, mdec);
+        }
         if (types && js_skip_member_modifiers(s, &member_flags))
             goto fail;
         is_static = FALSE;
@@ -1356,6 +1469,14 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 }
                 emit_u16(s, s->cur_func->scope_level);
             } else {
+                if (mdec_count) {
+                    if (name == JS_ATOM_NULL) {
+                        js_parse_error(s, "decorators on computed members are not supported");
+                        goto fail;
+                    }
+                    js_emit_decorators_apply(s, mdec, mdec_count, is_set ? "setter" : "getter",
+                                             name, is_static);
+                }
                 if (name == JS_ATOM_NULL) {
                     emit_op(s, OP_define_method_computed);
                 } else {
@@ -1404,6 +1525,41 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 emit_u16(s, s->cur_func->scope_level);
             }
 
+            if (mdec_count) {
+                int k;
+                if (name == JS_ATOM_NULL || is_private) {
+                    js_parse_error(s, "decorators on computed or private fields are not supported");
+                    goto fail;
+                }
+                /* the decorators run now, last first; the functions they return
+                   transform the initial value of each instance */
+                for (k = mdec_count - 1; k >= 0; k--) {
+                    char buf[32];
+                    JSAtom v;
+                    snprintf(buf, sizeof(buf), "<fieldinit%d>", s->acc_count++);
+                    v = ctx->NewAtomLen(buf, strlen(buf));
+                    if (v == JS_ATOM_NULL)
+                        goto fail;
+                    if (define_var(s, fd, v, JSVarDefEnum::JS_VAR_DEF_CONST) < 0) {
+                        ctx->FreeAtom(v);
+                        goto fail;
+                    }
+                    emit_op(s, OP_scope_get_var);
+                    emit_atom(s, mdec[k]);
+                    emit_u16(s, fd->scope_level);
+                    emit_op(s, OP_undefined);
+                    js_emit_decorator_context(s, "field", name, is_static);
+                    emit_op(s, OP_call);
+                    emit_u16(s, 2);
+                    emit_op(s, OP_scope_put_var_init);
+                    emit_atom(s, v);
+                    emit_u16(s, fd->scope_level);
+                    if (finit_count < 8)
+                        finit[finit_count++] = v;
+                    else
+                        ctx->FreeAtom(v);
+                }
+            }
             if (!cf->fields_init_fd) {
                 if (emit_class_init_start(s, cf))
                     goto fail;
@@ -1447,6 +1603,30 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             } else {
                 emit_op(s, OP_undefined);
             }
+            /* stack: this value -> this value' */
+            for (int fi = 0; fi < finit_count; fi++) {
+                int label_skip = new_label(s), label_end = new_label(s);
+                JSAtom v = finit[fi];
+                emit_op(s, OP_scope_get_var);
+                emit_atom(s, JS_ATOM_this);
+                emit_u16(s, 0);
+                emit_op(s, OP_scope_get_var);
+                emit_atom(s, v);
+                emit_u16(s, s->cur_func->scope_level);
+                ctx->FreeAtom(v);
+                emit_op(s, OP_dup);
+                emit_op(s, OP_is_undefined_or_null);
+                emit_goto(s, OP_if_true, label_skip);
+                emit_op(s, OP_rot3l);
+                emit_op(s, OP_call_method);
+                emit_u16(s, 1);
+                emit_goto(s, OP_goto, label_end);
+                emit_label(s, label_skip);
+                emit_op(s, OP_drop);
+                emit_op(s, OP_drop);
+                emit_label(s, label_end);
+            }
+            finit_count = 0;
             if (is_private) {
                 set_object_name_computed(s);
                 emit_op(s, OP_define_private_field);
@@ -1530,6 +1710,13 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 emit_atom(s, name);
                 emit_u16(s, s->cur_func->scope_level);
             } else {
+                if (mdec_count) {
+                    if (name == JS_ATOM_NULL) {
+                        js_parse_error(s, "decorators on computed members are not supported");
+                        goto fail;
+                    }
+                    js_emit_decorators_apply(s, mdec, mdec_count, "method", name, is_static);
+                }
                 if (name == JS_ATOM_NULL) {
                     emit_op(s, OP_define_method_computed);
                 } else {
@@ -1540,6 +1727,8 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             }
         }
     next_member:
+        js_free_decorators(s, mdec, mdec_count);
+        mdec_count = 0;
         if (is_static)
             emit_op(s, OP_swap);
         ctx->FreeAtom(name);
@@ -1642,6 +1831,12 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
     pop_scope(s);
     pop_scope(s);
 
+    if (cdec_count) {
+        js_emit_decorators_apply(s, cdec, cdec_count, "class", class_name, FALSE);
+        js_free_decorators(s, cdec, cdec_count);
+        cdec_count = 0;
+    }
+
     /* the class statements have a block level scope */
     if (class_var_name != JS_ATOM_NULL) {
         if (define_var(s, fd, class_var_name, JSVarDefEnum::JS_VAR_DEF_LET) < 0)
@@ -1672,6 +1867,9 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
     fd->js_mode = saved_js_mode;
     return 0;
  fail:
+    js_free_decorators(s, cdec, cdec_count);
+    js_free_decorators(s, mdec, mdec_count);
+    js_free_decorators(s, finit, finit_count);
     ctx->FreeAtom(name);
     ctx->FreeAtom(class_name);
     ctx->FreeAtom(class_var_name);
