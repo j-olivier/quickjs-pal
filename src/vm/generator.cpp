@@ -58,46 +58,12 @@ static JSAsyncFunctionState *async_func_init(JSContext *ctx,
                                              JSValueConst func_obj, JSValueConst this_obj,
                                              int argc, JSValueConst *argv)
 {
-    JSAsyncFunctionState *s;
-    JSObject *p;
-    JSFunctionBytecode *b;
-    JSStackFrame *sf;
-    int i, arg_buf_len, n;
+    JSFunctionBytecode *b = JS_VALUE_GET_OBJ(func_obj)->u.func.function_bytecode;
 
-    p = JS_VALUE_GET_OBJ(func_obj);
-    b = p->u.func.function_bytecode;
-    arg_buf_len = max_int(b->arg_count, argc);
-    if (ctx->rt->reg_vm && js_reg_ready(ctx, b))
+    if (js_reg_ready(ctx, b))
         return async_func_init_reg(ctx, func_obj, this_obj, argc, argv);
-    s = (JSAsyncFunctionState *)ctx->Malloc(sizeof(*s) + sizeof(JSValue) * (arg_buf_len + b->var_count + b->stack_size) + sizeof(JSVarRef *) * b->var_ref_count);
-    if (!s)
-        return NULL;
-    memset(s, 0, sizeof(*s));
-    js_rc(s)->ref_count = 1;
-    add_gc_object(ctx->rt, &s->header, JS_GC_OBJ_TYPE_ASYNC_FUNCTION);
-
-    sf = &s->frame;
-    sf->js_mode = b->js_mode | JS_MODE_ASYNC;
-    sf->cur_pc = b->byte_code_buf;
-    sf->arg_buf = (JSValue *)(s + 1);
-    sf->cur_func = ctx->DupValue(func_obj);
-    s->this_val = ctx->DupValue(this_obj);
-    s->argc = argc;
-    sf->arg_count = arg_buf_len;
-    sf->var_buf = sf->arg_buf + arg_buf_len;
-    sf->cur_sp = sf->var_buf + b->var_count;
-    sf->var_refs = (JSVarRef **)(sf->cur_sp + b->stack_size);
-    for(i = 0; i < b->var_ref_count; i++)
-        sf->var_refs[i] = NULL;
-    for(i = 0; i < argc; i++)
-        sf->arg_buf[i] = ctx->DupValue(argv[i]);
-    n = arg_buf_len + b->var_count;
-    for(i = argc; i < n; i++)
-        sf->arg_buf[i] = JS_UNDEFINED;
-    s->resolving_funcs[0] = JS_UNDEFINED;
-    s->resolving_funcs[1] = JS_UNDEFINED;
-    s->is_completed = FALSE;
-    return s;
+    ctx->ThrowInternalError("the function cannot run on the register VM");
+    return NULL;
 }
 
 static void async_func_free_frame(JSRuntime *rt, JSAsyncFunctionState *s)
@@ -463,6 +429,20 @@ JSValue js_async_function_resolve_call(JSContext *ctx,
     }
     js_async_function_resume(ctx, s);
     return JS_UNDEFINED;
+}
+
+/* Run the part of a module function that initializes its variables and hoisted functions
+   (it is called with this = true, and returns before the module body runs). */
+static JSValue js_module_init_call(JSContext *ctx, JSValueConst func_obj)
+{
+    JSAsyncFunctionState *s = async_func_init(ctx, func_obj, JS_TRUE, 0, NULL);
+    JSValue ret;
+
+    if (!s)
+        return JS_EXCEPTION;
+    ret = async_func_resume(ctx, s);
+    async_func_free(ctx->rt, s);
+    return JS_IsException(ret) ? ret : JS_UNDEFINED;
 }
 
 JSValue js_async_function_call(JSContext *ctx, JSValueConst func_obj,

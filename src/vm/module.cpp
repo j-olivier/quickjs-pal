@@ -1210,7 +1210,7 @@ static int js_inner_module_linking(JSContext *ctx, JSModuleDef *m,
         }
 
         /* initialize the global variables */
-        ret_val = ctx->Call(m->func_obj, JS_TRUE, 0, NULL);
+        ret_val = js_module_init_call(ctx, m->func_obj);
         if (JS_IsException(ret_val))
             goto fail;
         ctx->FreeValue(ret_val);

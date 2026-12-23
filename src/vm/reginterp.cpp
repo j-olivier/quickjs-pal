@@ -628,7 +628,9 @@ static void js_reg_prepare2(JSContext *ctx, JSFunctionBytecode *b, IRFunc *pre)
     int i;
 
     b->reg_state = JS_REG_UNSUPPORTED;
-    if (b->is_direct_or_indirect_eval || b->byte_code_len <= 0) {
+    if (b->byte_code_len <= 0) {
+        if (rt->reg_dump_ir)
+            jspal_printf(rt->pal, "--- conversion failed: no bytecode\n");
         if (pre)
             pre->destroy();
         return;
