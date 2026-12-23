@@ -581,4 +581,9 @@ function bg1(x) { return 12345678901234567890123n + x + 5n; }
 assert(bg1(1n), 12345678901234567890129n);
 assert(typeof bg1(0n), 'bigint');
 
+function ns1(a) { function P(x, y, z) { this.s = [x, y, z].join(); } return new P(...a).s + '|' + new P(0, ...a, 9).s + '|' + new Array(...a).length; }
+assert(ns1([1, 2]), '1,2,|0,1,2|2');
+function ns2() { class B { constructor(...r) { this.n = r.length; } } return new B(...[1, 2, 3]).n; }
+assert(ns2(), 3);
+
 print("direct OK");

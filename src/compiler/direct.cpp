@@ -709,6 +709,7 @@ static bool d_primary(DCtx *c, int d)
         return true;
     case TOK_NEW: {
         uint32_t argc = 0;
+        bool spread = false;
         if (!d_next(c))
             return false;
         if (s->token.val == '.') {
@@ -745,10 +746,13 @@ static bool d_primary(DCtx *c, int d)
         }
         if (s->token.val == '(') {
             D_TRY(d_next(c));
-            D_TRY(d_args(c, d + 2, &argc));
+            D_TRY(d_args(c, d + 2, &argc, &spread));
         }
         d_op(c, RegOp::mov_any, d_temp(c, d + 1), t); /* new.target */
-        d_call(c, RegOp::callnewt, t, t, d_temp(c, d + 1), d_temp(c, d + 2), argc);
+        if (spread)
+            d_imm(c, RegOp::applyfn, t, t, 1);
+        else
+            d_call(c, RegOp::callnewt, t, t, d_temp(c, d + 1), d_temp(c, d + 2), argc);
         c->lv.kind = 0;
         c->last_kind = 0;
         d_setty(c, d, JSStaticType::JS_TYPE_NONE);
