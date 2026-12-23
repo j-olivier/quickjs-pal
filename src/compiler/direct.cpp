@@ -1493,7 +1493,26 @@ static bool d_binary(DCtx *c, int d, int minprec)
         return d_bail(c, "nesting too deep");
     }
     bool ok = d_unary(c, d);
-    while (ok && d_binop(c, &b) && b.prec >= minprec) {
+    for (;;) {
+        if (!ok)
+            break;
+        if (s->token.val == TOK_IDENT && !s->got_lf && minprec <= 8 && (c->fd->js_mode & JS_MODE_TYPES) &&
+            (s->token.u.ident.atom == JS_ATOM_as || s->token.u.ident.atom == JS_ATOM_satisfies)) {
+            bool conv = s->token.u.ident.atom == JS_ATOM_as;
+            JSStaticType ty;
+            if (js_parse_type(s, &ty)) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
+            if (conv && ty == JSStaticType::JS_TYPE_I32) {
+                d_ldk_int(c, d_temp(c, d + 1), 0);
+                d_setty(c, d, d_binval(c, RegOp::bor_any, t, d_temp(c, d + 1), d_ty(c, d), JSStaticType::JS_TYPE_I32));
+            } else if (conv && ty == JSStaticType::JS_TYPE_F64) {
+                d_op(c, RegOp::plus_any, t, t);
+                d_setty(c, d, JSStaticType::JS_TYPE_F64);
+            }
+            c->lv.kind = 0; c->last_kind = 0;
+            continue;
+        }
+        if (!d_binop(c, &b) || b.prec < minprec)
+            break;
         /* in "use types" code '<' may open explicit type arguments */
         if (s->token.val == '<' && (c->fd->js_mode & JS_MODE_TYPES)) {
             int r = js_is_type_call(s);
