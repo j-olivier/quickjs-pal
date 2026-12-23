@@ -162,11 +162,25 @@ falling back, and the reason for each fallback.
 ## 6. TypeScript syntax coverage
 
 Done: type aliases, interfaces (including `extends`), generics on functions,
-aliases, interfaces and calls, optional parameters, `as`, `!`, `declare`,
-`export type`, `enum` / `const enum` (no reverse mapping yet).
+classes, aliases, interfaces and calls, optional parameters, `as`, `satisfies`,
+angle-bracket assertions (`<T>e`), `!`, `declare` (also `declare global` and
+`declare module`), `enum` / `const enum` with reverse mapping and merging of
+declarations of the same name, parameter properties, `abstract`, `readonly`,
+`unique symbol`, definite assignment, `this` parameters, annotated destructured
+parameters, auto-accessors (`accessor x = v`, lowered to a private field and a
+getter and setter on the class), `namespace` (merged blocks, nested and dotted
+names; exports are copied onto the namespace object), decorators (see below) and
+module syntax: `import type`, `export type`, `type` modifiers on specifiers,
+`export declare / abstract / namespace`, `import A = N.b` aliases.
 
-To do, in order: enum reverse mapping, parameter properties, `abstract`,
-`satisfies`, generic arrow functions and methods, generic classes, `namespace`,
-decorators, annotations on top level variables (needed for TypeScript sources;
-the current rule rejecting them stays only for the engine's typed extensions),
-`readonly`, `unique symbol`, definite assignment `x!: T`.
+Known gaps:
+- namespace: reassigning an exported `let` or `var` is not copied to the namespace
+  object, and code in one block cannot name an export of another merged block
+  without the `N.` prefix.
+- decorators: classes, methods, getters, setters and public fields, without
+  `addInitializer`, without `access` in the context object, no decorators on
+  accessors, private or computed members and class expressions; all decorator
+  expressions of a class run at the member position instead of before the class.
+- `import x = require()`, `export =` and `export as namespace` (CommonJS forms).
+- computed names in auto-accessors.
+- `@d [x]()` is parsed as an index expression on the decorator.
