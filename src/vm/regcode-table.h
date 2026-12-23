@@ -220,6 +220,10 @@ REGOP(iternext_any, R2, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO)   /* A
 REGOP(chkiterobj, R1, RF_THROWS, none, RU(any), RNO, RNO)                    /* TypeError unless A is an object */
 REGOP(itercall_any, RRI, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO)   /* A = B.throw/return(A), A+1 = method missing; imm bit0 throw, bit1 no argument */
 REGOP(getvaldone_any, R2, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO)  /* A = value of result A, A+1 = done; B (iterator) cleared when done */
+REGOP(usingdisp_any, R2, RF_SIDE, none, RU(any), RU(any), RNO)   /* dispose B (method B+1), folding a failure into the error state A */
+REGOP(usingdispa_any, R2, RF_THROWS | RF_SIDE, none, RD(any), RU(any), RNO) /* A = result of the async disposal of B (method B+1), undefined if nothing to do */
+REGOP(usingmerge_any, R2, RF_SIDE, none, RD(any), RD(any), RNO)  /* A = error state A suppressed by the new error B */
+REGOP(usingend_any, R1, RF_THROWS | RF_SIDE, none, RU(any), RNO, RNO) /* throw the error state A unless uninitialised */
 REGOP(stglobal, RK, RF_THROWS | RF_IC | RF_SIDE, atom, RU(any), RNO, RNO)
 
 /* ---- calls (callee, this and argument registers follow word 0) ---- */

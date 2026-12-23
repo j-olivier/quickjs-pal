@@ -269,3 +269,14 @@ print("regconv OK");
     (function drain() { if (res === undefined && spin++ < 50) Promise.resolve().then(drain); else
         assert(res, '0,1,2,3,4,1,2,9,10,x'); })();
 }
+
+/* using declarations */
+{
+    var ul = [];
+    function uf() { { using a = { [Symbol.dispose]() { ul.push('a'); } }; using b = { [Symbol.dispose]() { ul.push('b'); } }; ul.push('body'); } return ul.join(); }
+    assert(uf(), 'body,b,a');
+    function uh() { try { using a = { [Symbol.dispose]() { throw new Error('x'); } }; using b = { [Symbol.dispose]() { throw new Error('y'); } }; } catch (e) { return e.constructor.name + e.error.message + e.suppressed.message; } }
+    assert(uh(), 'SuppressedErrorxy');
+    async function uah() { const l = []; { await using a = { async [Symbol.asyncDispose]() { l.push('ad'); } }; using b = { [Symbol.dispose]() { l.push('sd'); } }; l.push('b'); } return l.join(); }
+    uah().then(function(v) { assert(v, 'b,sd,ad'); });
+}

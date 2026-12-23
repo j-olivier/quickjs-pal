@@ -91,7 +91,7 @@ enum Kind : uint8_t {
     K_SET_PROTO, K_CHECK_BRAND, K_ADD_BRAND, K_GET_PRIV, K_PUT_PRIV, K_DEF_PRIV,
     K_GET_SUPER_VALUE, K_CHECK_CTOR_RET, K_PRIVATE_SYMBOL,
     K_FOR_OF_START, K_FOR_OF_NEXT, K_FOR_IN_START, K_FOR_IN_NEXT, K_ITER_CLOSE,
-    K_FOR_AWAIT_START, K_FOR_AWAIT_NEXT, K_ITER_NEXT, K_ITER_CALL, K_ITER_CHECK, K_ITER_GETVD, K_YIELD_STAR,
+    K_FOR_AWAIT_START, K_FOR_AWAIT_NEXT, K_ITER_NEXT, K_ITER_CALL, K_ITER_CHECK, K_ITER_GETVD, K_YIELD_STAR, K_USING_INIT, K_USING_DISPOSE, K_USING_DISPOSE_ASYNC, K_USING_MERGE, K_USING_END,
 };
 
 static Kind kind_of(unsigned op)
@@ -244,6 +244,11 @@ static Kind kind_of(unsigned op)
     case OPS_for_in_start: return K_FOR_IN_START;
     case OPS_for_in_next: return K_FOR_IN_NEXT;
     case OPS_iterator_close: return K_ITER_CLOSE;
+    case OPS_using_dispose_init: return K_USING_INIT;
+    case OPS_using_dispose: return K_USING_DISPOSE;
+    case OPS_using_dispose_async: return K_USING_DISPOSE_ASYNC;
+    case OPS_using_dispose_merge: return K_USING_MERGE;
+    case OPS_using_dispose_end: return K_USING_END;
     case OPS_for_await_of_start: return K_FOR_AWAIT_START;
     case OPS_for_await_of_next: return K_FOR_AWAIT_NEXT;
     case OPS_iterator_next: return K_ITER_NEXT;
@@ -718,6 +723,7 @@ bool Conv::local_index(unsigned op, uint32_t pc, uint32_t *idx)
     case OPS_get_loc_checkthis: case OPS_put_loc_check_init:
     case OPS_get_loc: case OPS_put_loc: case OPS_set_loc:
     case OPS_get_arg: case OPS_put_arg: case OPS_set_arg:
+    case OPS_using_dispose: case OPS_using_dispose_async:
         i = rd_u16(p + 1); break;
     case OPS_get_loc8: case OPS_put_loc8: case OPS_set_loc8:
     case OPS_inc_loc: case OPS_dec_loc: case OPS_add_loc:
@@ -1034,6 +1040,34 @@ bool Conv::emit_insn(uint32_t pc, unsigned op, uint32_t d, uint32_t *extra)
             break;
         break;
     }
+    case K_USING_DISPOSE: case K_USING_DISPOSE_ASYNC: {
+        uint32_t idx;
+        if (!local_index(op, pc, &idx))
+            return false;
+        if (idx + 1 >= in->nlocals)
+            return fail("variable index out of range", pc, (int)op);
+        if (k == K_USING_DISPOSE) {
+            if (d < 1)
+                return fail("stack underflow", pc, (int)op);
+            f->emit(RegOp::usingdisp_any, S(d - 1), in->nargs + idx);
+        } else {
+            f->emit(RegOp::usingdispa_any, S(d), in->nargs + idx);
+        }
+        break;
+    }
+    case K_USING_MERGE:
+        if (d < 2)
+            return fail("stack underflow", pc, (int)op);
+        f->emit(RegOp::usingmerge_any, S(d - 2), S(d - 1));
+        break;
+    case K_USING_END:
+        if (d < 1)
+            return fail("stack underflow", pc, (int)op);
+        f->emit(RegOp::usingend_any, S(d - 1));
+        break;
+    case K_USING_INIT:
+        f->emit(RegOp::ld_uninit, S(d));
+        break;
     case K_YIELD_STAR:
         f->emit_imm(RegOp::susp, S(d - 1), IR_NO_REG, 2);
         f->emit(RegOp::recv2_any, S(d - 1), S(d));

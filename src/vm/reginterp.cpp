@@ -374,6 +374,16 @@ static JSRegCode *js_reg_predecode(JSRuntime *rt, const IRFunc &f,
                 x->x = (int32_t)(uint32_t)payload;
                 x->y = (int32_t)(uint32_t)(payload >> 32);
                 break;
+            case RegOp::usingdisp_any:
+            case RegOp::usingdispa_any:
+                if (in.b + 1u >= f.nregs)
+                    goto done;
+                x->x = 0;
+                break;
+            case RegOp::usingmerge_any:
+            case RegOp::usingend_any:
+                x->x = 0;
+                break;
             case RegOp::forawait_next:
             case RegOp::iternext_any:
                 if (in.b + 1u >= f.nregs)
@@ -1146,6 +1156,64 @@ static JSValue js_reg_call(JSContext *caller_ctx, JSValueConst func_obj,
             break;
         case RO(closeloc):
             close_lexical_var(ctx, b, sf, in->x);
+            break;
+        case RO(usingdisp_any): {
+            JSValue val = RB;
+            if (!(JS_IsNull(val) || JS_IsUndefined(val) || JS_IsUninitialized(val))) {
+                JSValue ret;
+                SETPC();
+                ret = ctx->Call(regs[in->b + 1], val, 0, NULL);
+                if (JS_IsException(ret)) {
+                    JSValue new_error = ctx->GetException();
+                    if (!JS_IsUninitialized(RA)) {
+                        JSValue se = js_new_suppressed_error(ctx, new_error, RA);
+                        ctx->FreeValue(new_error);
+                        ctx->FreeValue(RA);
+                        RA = JS_IsException(se) ? ctx->GetException() : se;
+                    } else {
+                        RA = new_error;
+                    }
+                } else {
+                    ctx->FreeValue(ret);
+                }
+            }
+            break;
+        }
+        case RO(usingdispa_any): {
+            JSValue val = RB;
+            if (JS_IsNull(val) || JS_IsUndefined(val) || JS_IsUninitialized(val)) {
+                set_value(ctx, &RA, JS_UNDEFINED);
+            } else {
+                JSValue ret;
+                SETPC();
+                ret = ctx->Call(regs[in->b + 1], val, 0, NULL);
+                if (JS_IsException(ret))
+                    goto exception;
+                set_value(ctx, &RA, ret);
+            }
+            break;
+        }
+        case RO(usingmerge_any): {
+            JSValue new_error = RB;
+            RB = JS_UNDEFINED;
+            if (!JS_IsUninitialized(RA)) {
+                JSValue se = js_new_suppressed_error(ctx, new_error, RA);
+                ctx->FreeValue(new_error);
+                ctx->FreeValue(RA);
+                RA = JS_IsException(se) ? ctx->GetException() : se;
+            } else {
+                RA = new_error;
+            }
+            break;
+        }
+        case RO(usingend_any):
+            if (!JS_IsUninitialized(RA)) {
+                JSValue e = RA;
+                RA = JS_UNDEFINED;
+                SETPC();
+                ctx->Throw(e);
+                goto exception;
+            }
             break;
         case RO(forawait_next): {
             JSValue r;
