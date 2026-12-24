@@ -4179,12 +4179,14 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
     return ret;
 }
 
-/* the implicit constructor of a class: no source to read, the code is emitted directly */
-static int js_direct_default_ctor(JSParseState *s, JSFunctionDef *fd, bool derived)
+/* a function without source: the implicit constructor of a class (kind 0 base, 1 derived)
+   or the getter (2) or setter (3) of an auto-accessor reading the private storage 'priv' */
+static int js_direct_synth(JSParseState *s, JSFunctionDef *fd, int kind, JSAtom priv)
 {
     JSContext *ctx = s->ctx;
     DCtx c;
     JSDirect *D;
+    bool derived = kind == 1;
 
     if (!js_direct_eligible(ctx, fd))
         return 0;
@@ -4202,7 +4204,21 @@ static int js_direct_default_ctor(JSParseState *s, JSFunctionDef *fd, bool deriv
     D->nargs = fd->arg_count;
     D->nlocals = fd->var_count;
     d_scope_enter(&c, fd->body_scope);
-    if (derived) {
+    if (kind >= 2) {
+        uint32_t t = d_temp(&c, 0);
+        uint32_t k = d_const(&c, ConstKind::atom, d_atom(&c, priv));
+        d_op(&c, RegOp::ldthis, t);
+        D->uses_this = true;
+        if (kind == 2) {
+            d_priv(&c, RegOp::getpriv_any, t, t, k);
+            if (!c.why && !c.hard)
+                d_final_return(&c, t);
+        } else {
+            d_priv(&c, RegOp::putpriv_any, t, D_ARG(0), k);
+        }
+        if (kind == 2)
+            goto done;
+    } else if (derived) {
         uint32_t t = d_temp(&c, 0);
         d_op(&c, RegOp::initctor_any, t);
         d_vput(&c, t, JS_ATOM_this, 1);
@@ -4215,6 +4231,7 @@ static int js_direct_default_ctor(JSParseState *s, JSFunctionDef *fd, bool deriv
     }
     if (!c.why && !c.hard)
         d_ret_void(&c);
+done:
     if (c.hard) {
         js_direct_free(ctx, D, false);
         return -1;

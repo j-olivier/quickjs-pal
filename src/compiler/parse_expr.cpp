@@ -789,7 +789,7 @@ static __exception int js_parse_left_hand_side_expr(JSParseState *s)
     return js_parse_postfix_expr(s, PF_POSTFIX_CALL);
 }
 
-static int js_direct_default_ctor(JSParseState *s, JSFunctionDef *fd, bool derived);
+static int js_direct_synth(JSParseState *s, JSFunctionDef *fd, int kind, JSAtom priv);
 
 static __exception int js_parse_class_default_ctor(JSParseState *s,
                                                    BOOL has_super,
@@ -842,7 +842,7 @@ static __exception int js_parse_class_default_ctor(JSParseState *s,
     emit_return(s, FALSE);
 
     s->cur_func = fd->parent;
-    if (js_direct_default_ctor(s, fd, has_super) < 0)
+    if (js_direct_synth(s, fd, has_super ? 1 : 0, JS_ATOM_NULL) < 0)
         return -1;
     if (pfd)
         *pfd = fd;
@@ -903,6 +903,8 @@ static __exception int js_class_accessor_fd(JSParseState *s, BOOL is_set, JSAtom
         emit_return(s, TRUE);
     }
     s->cur_func = fd->parent;
+    if (js_direct_synth(s, fd, 2 + (is_set ? 1 : 0), priv) < 0)
+        goto fail;
     idx = cpool_add(s, JS_NULL);
     fd->parent_cpool_idx = idx;
     emit_op(s, OP_fclosure);
