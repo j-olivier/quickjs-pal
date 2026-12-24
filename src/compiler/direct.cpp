@@ -51,7 +51,7 @@ struct JSDirect {
     JSAtom *atoms; int natoms, atoms_size;
     int nlabels, maxtemp;
     int nargs, nlocals;
-    bool uses_this, uses_priv, uses_home;
+    bool uses_this, uses_priv, uses_home, uses_superctor;
     bool uses_arguments, uses_newtarget, uses_funcname;
     IRFunc *ir;
 };
@@ -683,6 +683,24 @@ static bool d_string_atom(DCtx *c, JSAtom *patom)
     return true;
 }
 
+/* the function reads 'this' through a variable (arrow functions, derived constructors) */
+static bool d_this_var(DCtx *c)
+{
+    return c->fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_ARROW ||
+           c->fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR;
+}
+
+/* call the class field initializer (if any) with the object in register obj */
+static void d_field_init(DCtx *c, uint32_t obj, int d)
+{
+    uint32_t lskip = d_label(c);
+    d_vget(c, d_temp(c, d), JS_ATOM_class_fields_init, 0);
+    c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+    d_jump(c, RegOp::jfalse_any, d_temp(c, d), lskip);
+    d_call(c, RegOp::callm, d_temp(c, d), d_temp(c, d), obj, d_temp(c, d + 1), 0);
+    d_bind(c, lskip);
+}
+
 static bool d_primary(DCtx *c, int d)
 {
     JSParseState *s = c->s;
@@ -862,11 +880,33 @@ static bool d_primary(DCtx *c, int d)
     case TOK_SUPER: {
         if (!d_next(c))
             return false;
+        if (s->token.val == '(') {
+            uint32_t argc = 0;
+            bool spread = false;
+            if (!c->fd->super_call_allowed)
+                return d_bail(c, "super call outside a derived constructor");
+            D_TRY(d_next(c));
+            d_vget(c, t, JS_ATOM_this_active_func, 0);
+            c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+            d_op(c, RegOp::getsuper_any, t, t);
+            d_vget(c, d_temp(c, d + 1), JS_ATOM_new_target, 0);
+            c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+            D_TRY(d_args(c, d + 2, &argc, &spread));
+            if (spread)
+                return d_bail(c, "super call with spread");
+            d_call(c, RegOp::callnewt, t, t, d_temp(c, d + 1), d_temp(c, d + 2), argc);
+            d_vput(c, t, JS_ATOM_this, 1);
+            d_field_init(c, t, d + 1);
+            d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+            c->lv.kind = 0; c->last_kind = 0;
+            c->D->uses_superctor = true;
+            return true;
+        }
         if (s->token.val != '.' && s->token.val != '[')
-            return d_bail(c, "super call");
+            return d_bail(c, "invalid super");
         if (!c->fd->super_allowed)
             return d_bail(c, "super outside a method");
-        if (c->fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_ARROW) {
+        if (d_this_var(c)) {
             d_vget(c, t, JS_ATOM_this, 0);
             c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
         } else {
@@ -904,7 +944,7 @@ static bool d_primary(DCtx *c, int d)
     case TOK_THIS:
         if (!d_next(c))
             return false;
-        if (c->fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_ARROW) {
+        if (d_this_var(c)) {
             d_vget(c, t, JS_ATOM_this, 0);
             c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
             return true;
@@ -2424,6 +2464,15 @@ static bool d_final_return(DCtx *c, uint32_t t)
         return d_redirect_return(c, t);
     if (c->nits > 0)
         d_unwind(c, 0);
+    if (c->fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR) {
+        /* an object is returned as is, undefined returns this, anything else is an error */
+        uint32_t u = d_temp(c, (int)t + 1), lret = d_label(c);
+        d_op(c, RegOp::chkctorret_any, u, t);
+        d_jump(c, RegOp::jfalse_any, u, lret);
+        d_vget(c, t, JS_ATOM_this, 0);
+        c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+        d_bind(c, lret);
+    }
     d_op(c, c->fd->func_kind != JS_FUNC_NORMAL ? RegOp::retasync : RegOp::ret_any, t);
     return true;
 }
@@ -2551,7 +2600,7 @@ static void d_ret_void(DCtx *c)
         d_op(c, RegOp::ld_undef, d_temp(c, c->base));
         d_check(c, d_temp(c, c->base), c->fd->ret_type);
         d_final_return(c, d_temp(c, c->base));
-    } else if (c->fin > 0) {
+    } else if (c->fin > 0 || c->fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR) {
         d_op(c, RegOp::ld_undef, d_temp(c, c->base));
         d_final_return(c, d_temp(c, c->base));
     } else {
@@ -3959,6 +4008,8 @@ static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_VAR &&
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_EXPR &&
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW &&
+        fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR &&
+        fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR &&
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD &&
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_GETTER &&
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_SETTER)
@@ -4016,6 +4067,15 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
     if (js_parse_seek_token(s, start)) {
         js_direct_free(ctx, D, false);
         return -1;
+    }
+    if (fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR ||
+        fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR) {
+        d_op(&c, RegOp::chkctor, IR_NO_REG);
+        if (fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR) {
+            d_op(&c, RegOp::ldthis, d_temp(&c, 0));
+            D->uses_this = true;
+            d_field_init(&c, d_temp(&c, 0), 1);
+        }
     }
     if (!fd->has_simple_parameter_list || fd->has_parameter_expressions) {
         if (!pstart) {
@@ -4114,7 +4174,7 @@ static int d_decode(const uint8_t *buf, int len, int *idx, int *op, int *chk)
     *idx = buf[1] | (buf[2] << 8);
     switch (buf[0]) {
     case OP_get_loc: case OP_put_loc: return DR_LOC;
-    case OP_get_loc_check: case OP_put_loc_check: return DR_LOC_CHECK;
+    case OP_get_loc_check: case OP_put_loc_check: case OP_put_loc_check_init: return DR_LOC_CHECK;
     case OP_get_arg: case OP_put_arg: return DR_ARG;
     case OP_get_var_ref: case OP_put_var_ref: return DR_CV;
     case OP_get_var_ref_check: case OP_put_var_ref_check: case OP_put_var_ref_check_init: return DR_CV_CHECK;
@@ -4164,6 +4224,25 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
         if (fd->this_var_idx < 0)
             return -1;
     }
+    if (fd->is_derived_class_constructor) {
+        if (fd->this_var_idx < 0) {
+            fd->this_var_idx = add_var_this(ctx, fd);
+            if (fd->this_var_idx < 0)
+                return -1;
+        }
+        if (D->uses_superctor) {
+            if (fd->this_active_func_var_idx < 0) {
+                fd->this_active_func_var_idx = add_var(ctx, fd, JS_ATOM_this_active_func);
+                if (fd->this_active_func_var_idx < 0)
+                    return -1;
+            }
+            if (fd->new_target_var_idx < 0) {
+                fd->new_target_var_idx = add_var(ctx, fd, JS_ATOM_new_target);
+                if (fd->new_target_var_idx < 0)
+                    return -1;
+            }
+        }
+    }
     if (D->uses_home && fd->home_object_var_idx < 0) {
         fd->home_object_var_idx = add_var(ctx, fd, JS_ATOM_home_object);
         if (fd->home_object_var_idx < 0)
@@ -4193,7 +4272,7 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
         goto drop;
     }
     D->nlocals = fd->var_count;
-    if (fd->arguments_arg_idx >= 0 || fd->this_active_func_var_idx >= 0) {
+    if (fd->arguments_arg_idx >= 0 || (fd->this_active_func_var_idx >= 0 && !fd->is_derived_class_constructor)) {
         why = "implicit variable";
         goto drop;
     }
@@ -4250,10 +4329,15 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
     if (fd->home_object_var_idx >= 0)
         f->emit_imm(RegOp::special_any, (uint32_t)(D->nargs + fd->home_object_var_idx), IR_NO_REG,
                     (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_HOME_OBJECT);
+    if (fd->this_active_func_var_idx >= 0)
+        f->emit_imm(RegOp::special_any, (uint32_t)(D->nargs + fd->this_active_func_var_idx), IR_NO_REG,
+                    (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_THIS_FUNC);
     if (fd->func_var_idx >= 0)
         f->emit_imm(RegOp::special_any, (uint32_t)(D->nargs + fd->func_var_idx), IR_NO_REG,
                     (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_THIS_FUNC);
-    if (fd->this_var_idx >= 0 && fd->vars[fd->this_var_idx].is_captured)
+    if (fd->this_var_idx >= 0 && fd->is_derived_class_constructor)
+        f->emit(RegOp::ld_uninit, (uint32_t)(D->nargs + fd->this_var_idx));
+    else if (fd->this_var_idx >= 0 && fd->vars[fd->this_var_idx].is_captured)
         f->emit(RegOp::ldthis, (uint32_t)(D->nargs + fd->this_var_idx)); /* the closures read it */
 
     for (int n = 0; n < D->ninsts && f->ok(); n++) {
@@ -4439,7 +4523,7 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
                 if (idx >= D->nlocals) { why = "variable index"; goto drop; }
                 uint32_t var = (uint32_t)D->nargs + (uint32_t)idx;
                 if (kind == DR_LOC_CHECK)
-                    f->emit_imm(RegOp::chkinit_any, var, IR_NO_REG, idx);
+                    f->emit_imm(op == OP_put_loc_check_init ? RegOp::chkuninit_any : RegOp::chkinit_any, var, IR_NO_REG, idx);
                 if (is_put)
                     f->emit(RegOp::mov_any, var, reg);
                 else
