@@ -1,0 +1,12 @@
+import dflt, { counter, inc, Box, k as kk, shown } from "./test_direct_module_dep.mjs";
+import * as ns from "./test_direct_module_dep.mjs";
+export let local = 5;
+export const f = (x) => x + counter;
+export { local as renamed };
+export * from "./test_direct_module_dep.mjs";
+export default [1, 2, 3].map(x => x * kk);
+const before = counter;
+inc();
+const got = JSON.stringify([before, counter, ns.counter, dflt(), new Box(4).get(), kk, shown, ns.late, f(1), ns.k, typeof import.meta]);
+if (got !== '[1,2,2,"dflt",4,10,3,7,3,10,"object"]') throw Error("module mismatch: " + got);
+console.log("direct module OK");

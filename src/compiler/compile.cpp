@@ -1315,7 +1315,7 @@ static __exception int js_parse_program(JSParseState *s)
         if (js_parse_source_element(s))
             return -1;
     }
-    if (!s->is_module && js_direct_function(s, fd, &direct_start, direct_scope0, NULL, 0, false) < 0)
+    if (js_direct_function(s, fd, &direct_start, direct_scope0, NULL, 0, false) < 0)
         return -1;
 
     pop_break_entry(s);

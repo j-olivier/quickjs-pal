@@ -1017,6 +1017,35 @@ static bool d_primary(DCtx *c, int d)
         c->last_end = c->D->ninsts;
         return true;
     }
+    case TOK_IMPORT:
+        D_TRY(d_next(c));
+        if (s->token.val == '.') {
+            D_TRY(d_next(c));
+            if (!token_is_pseudo_keyword(s, JS_ATOM_meta) || !s->is_module)
+                return d_bail(c, "import.meta");
+            D_TRY(d_next(c));
+            d_imm(c, RegOp::special_any, t, IR_NO_REG, (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_IMPORT_META);
+        } else {
+            D_TRY(d_expect(c, '('));
+            D_TRY(d_assign(c, d));
+            if (s->token.val == ',') {
+                D_TRY(d_next(c));
+                if (s->token.val != ')') {
+                    D_TRY(d_assign(c, d + 1));
+                    if (s->token.val == ',')
+                        D_TRY(d_next(c));
+                } else {
+                    d_op(c, RegOp::ld_undef, d_temp(c, d + 1));
+                }
+            } else {
+                d_op(c, RegOp::ld_undef, d_temp(c, d + 1));
+            }
+            D_TRY(d_expect(c, ')'));
+            d_op(c, RegOp::import_any, t, t, d_temp(c, d + 1));
+        }
+        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+        c->lv.kind = 0; c->last_kind = 0;
+        return true;
     case TOK_THIS:
         if (!d_next(c))
             return false;
@@ -3434,12 +3463,82 @@ static bool d_func_decl(DCtx *c)
     return d_skip_child(c, ch);
 }
 
+/* skip the clauses of an import or export statement that define no code: the module
+   entries are recorded by the stack parser */
+static bool d_skip_module_clause(DCtx *c)
+{
+    JSParseState *s = c->s;
+    int braces = 0;
+    bool seen_str = false;
+    for (;;) {
+        int tok = s->token.val;
+        if (tok == TOK_EOF || tok == '=')
+            return d_bail(c, "module clause");
+        if (tok == '{') braces++;
+        if (tok == '}') braces--;
+        if (tok == TOK_STRING && braces == 0) {
+            D_TRY(d_next(c));
+            seen_str = true;
+            if (s->token.val == TOK_WITH && !s->got_lf) {
+                D_TRY(d_next(c));
+                if (s->token.val != '{')
+                    return d_bail(c, "module clause");
+                while (s->token.val != '}') {
+                    if (s->token.val == TOK_EOF)
+                        return d_bail(c, "module clause");
+                    D_TRY(d_next(c));
+                }
+                D_TRY(d_next(c));
+            }
+            break;
+        }
+        if (tok == '}' && braces == 0) {
+            D_TRY(d_next(c));
+            if (!(s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_from))
+                break;
+            continue;
+        }
+        D_TRY(d_next(c));
+    }
+    (void)seen_str;
+    return d_semi(c);
+}
+
 static bool d_stmt(DCtx *c)
 {
     JSParseState *s = c->s;
     bool ok = true;
 
     d_here(c);
+    if (c->fd->module && (s->token.val == TOK_IMPORT || s->token.val == TOK_EXPORT)) {
+        if (s->token.val == TOK_IMPORT) {
+            int nt = peek_token(s, FALSE);
+            if (nt == '(' || nt == '.')
+                return d_bail(c, "import expression");
+            D_TRY(d_next(c));
+            return d_skip_module_clause(c);
+        }
+        D_TRY(d_next(c));
+        if (s->token.val == '{' || s->token.val == '*')
+            return d_skip_module_clause(c);
+        if (s->token.val == TOK_DEFAULT) {
+            D_TRY(d_next(c));
+            if (s->token.val == '@' ||
+                (s->token.val == TOK_IDENT && (s->token.u.ident.atom == JS_ATOM_async || s->token.u.ident.atom == JS_ATOM_abstract)))
+                return d_bail(c, "export default declaration");
+            if (s->token.val != TOK_CLASS && s->token.val != TOK_FUNCTION) {
+                D_TRY(d_assign(c, c->base));
+                d_name_anon(c, c->base, JS_ATOM_default);
+                d_vput(c, d_temp(c, c->base), JS_ATOM__default_, 1);
+                return d_semi(c);
+            }
+        } else
+        if (s->token.val != TOK_VAR && s->token.val != TOK_LET && s->token.val != TOK_CONST &&
+            s->token.val != TOK_FUNCTION && s->token.val != TOK_CLASS &&
+            !(s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_async))
+            return d_bail(c, "export form");
+        /* an exported declaration: compiled as the declaration */
+    }
     if (++c->depth > 100) {
         c->depth--;
         return d_bail(c, "nesting too deep");
@@ -4178,7 +4277,7 @@ static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
         return false;
     if (rt->direct == 1 && !(fd->js_mode & JS_MODE_TYPES))
         return false;
-    if (fd->is_eval && (fd->module || false || fd->func_kind != JS_FUNC_NORMAL || fd->eval_ret_idx < 0))
+    if (fd->is_eval && ((fd->func_kind != JS_FUNC_NORMAL && !(fd->module && fd->func_kind == JS_FUNC_ASYNC)) || (fd->eval_ret_idx < 0 && !fd->module)))
         why = "ineligible: eval code";
     else if (fd->is_namespace)
         why = "ineligible: namespace body";
@@ -4221,7 +4320,7 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
     const uint8_t *last_ptr = s->last_ptr;
     JSDirect *D;
     int ret = 0;
-    bool top = fd->is_eval && fd->eval_ret_idx >= 0;
+    bool top = fd->is_eval && (fd->eval_ret_idx >= 0 || fd->module);
 
     if (!js_direct_eligible(ctx, fd))
         return 0;
@@ -4298,7 +4397,7 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
     if (!c.why && !c.hard && c.child_it != &fd->child_list)
         d_bail(&c, "unconsumed function");
     if (!c.why && !c.hard) {
-        if (top)
+        if (top && fd->eval_ret_idx >= 0)
             d_final_return(&c, D_ARG(D->nargs + fd->eval_ret_idx));
         else
             d_ret_void(&c);

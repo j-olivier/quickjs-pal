@@ -573,6 +573,8 @@ test: qjs$(EXE) test_regcode$(EXE) test_ir$(EXE) test_regverify$(EXE) test_stack
 	$(WINE) ./qjs$(EXE) tests/test_direct_delname.js
 	$(WINE) ./qjs$(EXE) tests/test_direct_namespace.js
 	$(WINE) ./qjs$(EXE) tests/test_direct_objmethods.js
+	$(WINE) ./qjs$(EXE) tests/test_direct_module.mjs
+	$(WINE) ./qjs$(EXE) tests/test_direct_module2.mjs
 	$(WINE) ./qjs$(EXE) tests/test_direct_static.js
 	QJS_REGVM=1 QJS_DIRECT=1 $(WINE) ./qjs$(EXE) tests/test_direct_types.js
 	$(WINE) ./qjs$(EXE) --std tests/test_builtin.js
