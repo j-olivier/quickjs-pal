@@ -4179,6 +4179,55 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
     return ret;
 }
 
+/* the implicit constructor of a class: no source to read, the code is emitted directly */
+static int js_direct_default_ctor(JSParseState *s, JSFunctionDef *fd, bool derived)
+{
+    JSContext *ctx = s->ctx;
+    DCtx c;
+    JSDirect *D;
+
+    if (!js_direct_eligible(ctx, fd))
+        return 0;
+    D = (JSDirect *)ctx->Mallocz(sizeof(*D));
+    if (!D)
+        return -1;
+    memset(&c, 0, sizeof(c)); c.using_scope = -1;
+    c.s = s; c.ctx = ctx; c.fd = fd; c.D = D;
+    c.types = (fd->js_mode & JS_MODE_TYPES) != 0;
+    c.cur_scope = fd->body_scope;
+    c.next_scope = fd->scope_count;
+    c.bound_at = -1;
+    c.child_it = fd->child_list.next;
+    c.anon_at = -1;
+    D->nargs = fd->arg_count;
+    D->nlocals = fd->var_count;
+    d_scope_enter(&c, fd->body_scope);
+    if (derived) {
+        uint32_t t = d_temp(&c, 0);
+        d_op(&c, RegOp::initctor_any, t);
+        d_vput(&c, t, JS_ATOM_this, 1);
+        d_field_init(&c, t, 1);
+    } else {
+        d_op(&c, RegOp::chkctor, IR_NO_REG);
+        d_op(&c, RegOp::ldthis, d_temp(&c, 0));
+        D->uses_this = true;
+        d_field_init(&c, d_temp(&c, 0), 1);
+    }
+    if (!c.why && !c.hard)
+        d_ret_void(&c);
+    if (c.hard) {
+        js_direct_free(ctx, D, false);
+        return -1;
+    }
+    if (c.why) {
+        js_reg_note_direct(NULL, c.why);
+        js_direct_free(ctx, D, false);
+        return 0;
+    }
+    fd->direct = D;
+    return 0;
+}
+
 /* ---- phase 2 ---- */
 
 static uint32_t d_map(uint32_t v, uint32_t ntemp0, uint32_t bt, uint32_t ti0, uint32_t tf0)

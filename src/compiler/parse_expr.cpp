@@ -789,6 +789,8 @@ static __exception int js_parse_left_hand_side_expr(JSParseState *s)
     return js_parse_postfix_expr(s, PF_POSTFIX_CALL);
 }
 
+static int js_direct_default_ctor(JSParseState *s, JSFunctionDef *fd, bool derived);
+
 static __exception int js_parse_class_default_ctor(JSParseState *s,
                                                    BOOL has_super,
                                                    JSFunctionDef **pfd)
@@ -840,6 +842,8 @@ static __exception int js_parse_class_default_ctor(JSParseState *s,
     emit_return(s, FALSE);
 
     s->cur_func = fd->parent;
+    if (js_direct_default_ctor(s, fd, has_super) < 0)
+        return -1;
     if (pfd)
         *pfd = fd;
 
