@@ -626,6 +626,34 @@ static void d_unwind(DCtx *c, int depth)
             }
     }
 }
+/* in a for head that starts with an expression: 1 if it is followed by 'in' and 2 by 'of' (at the top level),
+   0 otherwise. The position is restored to hp. */
+static int d_for_head_kind(DCtx *c, const JSParsePos *hp)
+{
+    JSParseState *s = c->s;
+    int depth = 0, res = 0;
+    for (int n = 0; n < 400; n++) {
+        int t = s->token.val;
+        if (t == TOK_EOF)
+            break;
+        if (t == '(' || t == '[' || t == '{') {
+            depth++;
+        } else if (t == ')' || t == ']' || t == '}') {
+            if (--depth < 0)
+                break;
+        } else if (depth == 0) {
+            if (t == ';')
+                break;
+            if (t == TOK_IN) { res = 1; break; }
+            if (token_is_pseudo_keyword(s, JS_ATOM_of)) { res = 2; break; }
+        }
+        if (next_token(s))
+            break;
+    }
+    if (js_parse_seek_token(s, hp))
+        c->hard = true;
+    return res;
+}
 static bool d_stmt(DCtx *c);
 static bool d_yield_star(DCtx *c, int d);
 static bool d_class(DCtx *c, int d, bool is_expr);
@@ -4019,7 +4047,46 @@ static bool d_stmt(DCtx *c)
                 htok = s->token.val;
                 if (!d_next(c)) { ok = false; break; }
             }
-            if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) {
+            int lvh = 0;
+            if (!htok && (s->token.val == TOK_THIS ||
+                          (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved &&
+                           (peek_token(s, FALSE) == '.' || peek_token(s, FALSE) == '[' ||
+                            peek_token(s, FALSE) == TOK_QUESTION_MARK_DOT)))) {
+                lvh = d_for_head_kind(c, &hp);
+                if (c->hard) { ok = d_bail(c, "lexer error"); break; }
+            }
+            if (lvh) {
+                /* an expression head 'o.p' or 'a[i]': stored after the next value is read */
+                bool of_ = lvh == 2;
+                int b0 = c->base, V0 = of_ ? b0 + 3 : b0 + 1, X, i0h;
+                uint32_t tt;
+                if (b0 > 130 || c->tdepth > 12 || c->nits >= 15) { ok = d_bail(c, "for-of too deep"); break; }
+                c->base = of_ ? b0 + 4 : b0 + 2;
+                X = c->base;
+                tt = d_temp(c, X);
+                i0h = c->D->ninsts;
+                if (!d_postfix(c, X)) { ok = false; break; }
+                if (!(token_is_pseudo_keyword(s, JS_ATOM_of) || s->token.val == TOK_IN) || !d_lv_valid(c, X)) {
+                    ok = d_bail(c, "for head target"); break;
+                }
+                if (c->lv.kind == 2) {
+                    DInst *g = &c->D->insts[c->D->ninsts - 1];
+                    uint32_t k = g->k; bool pv = g->op == (uint16_t)RegOp::getpriv_any;
+                    c->D->ninsts--;
+                    d_setm(c, pv, tt, d_temp(c, V0), k);
+                } else if (c->lv.kind == 3 && d_last_getidx(c, X)) {
+                    c->D->ninsts--;
+                    d_op(c, RegOp::setidx_any, tt, d_temp(c, X + 1), d_temp(c, V0));
+                } else {
+                    ok = d_bail(c, "for head target"); break;
+                }
+                c->lv.kind = 0; c->last_kind = 0;
+                for (int k = X; k < X + 3; k++) d_setty(c, k, JSStaticType::JS_TYPE_NONE);
+                hblock = d_cut(c, i0h, &hn);
+                c->base = b0;
+                if (c->hard || c->why) { c->ctx->Free(hblock); ok = false; break; }
+                inof = true;
+            } else if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) {
                 hname = s->token.u.ident.atom;
                 if (!d_next(c)) { ok = false; break; }
                 inof = token_is_pseudo_keyword(s, JS_ATOM_of) || s->token.val == TOK_IN;

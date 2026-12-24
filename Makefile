@@ -576,6 +576,7 @@ test: qjs$(EXE) test_regcode$(EXE) test_ir$(EXE) test_regverify$(EXE) test_stack
 	$(WINE) ./qjs$(EXE) tests/test_direct_decorators.js
 	$(WINE) ./qjs$(EXE) tests/test_direct_accessor.js
 	$(WINE) ./qjs$(EXE) tests/test_direct_dotted.js
+	$(WINE) ./qjs$(EXE) tests/test_direct_forhead.js
 	$(WINE) ./qjs$(EXE) tests/test_direct_module.mjs
 	$(WINE) ./qjs$(EXE) tests/test_direct_module2.mjs
 	$(WINE) ./qjs$(EXE) tests/test_direct_static.js
