@@ -51,7 +51,7 @@ struct JSDirect {
     JSAtom *atoms; int natoms, atoms_size;
     int nlabels, maxtemp;
     int nargs, nlocals;
-    bool uses_this;
+    bool uses_this, uses_priv;
     bool uses_arguments, uses_newtarget, uses_funcname;
     IRFunc *ir;
 };
@@ -219,6 +219,23 @@ static void d_k(DCtx *c, RegOp op, uint32_t a, uint32_t b, uint32_t k)
 {
     DInst *in = d_new(c, (uint16_t)op, DK_PLAIN);
     in->a = a; in->b = b; in->k = k;
+}
+
+/* private name access: a, b and k as for getf_any/setf_any; phase 2 resolves the name (scope in imm) */
+static void d_priv(DCtx *c, RegOp op, uint32_t a, uint32_t b, uint32_t k)
+{
+    DInst *in = d_new(c, (uint16_t)op, DK_PLAIN);
+    in->a = a; in->b = b; in->k = k;
+    in->imm = c->cur_scope;
+    c->D->uses_priv = true;
+}
+
+static void d_setm(DCtx *c, bool pv, uint32_t obj, uint32_t val, uint32_t k)
+{
+    if (pv)
+        d_priv(c, RegOp::putpriv_any, obj, val, k);
+    else
+        d_k(c, RegOp::setf_any, obj, val, k);
 }
 
 static void d_jump(DCtx *c, RegOp op, uint32_t a, uint32_t label)
@@ -1264,15 +1281,25 @@ static bool d_postfix(DCtx *c, int d)
             JSAtom atom;
             if (!d_next(c))
                 return false;
-            if (!token_is_ident(s->token.val))
-                return d_bail(c, "unsupported member name");
-            atom = d_atom(c, s->token.u.ident.atom);
-            if (!d_next(c))
-                return false;
-            d_k(c, RegOp::getf_any, t, t, d_const(c, ConstKind::atom, atom));
-            d_setty(c, d, JSStaticType::JS_TYPE_NONE);
-            d_set_lv(c, 2, d);
-            c->last_kind = 1;
+            if (s->token.val == TOK_PRIVATE_NAME) {
+                atom = d_atom(c, s->token.u.ident.atom);
+                if (!d_next(c))
+                    return false;
+                d_priv(c, RegOp::getpriv_any, t, t, d_const(c, ConstKind::atom, atom));
+                d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+                d_set_lv(c, 2, d);
+                c->last_kind = 1;
+            } else {
+                if (!token_is_ident(s->token.val))
+                    return d_bail(c, "unsupported member name");
+                atom = d_atom(c, s->token.u.ident.atom);
+                if (!d_next(c))
+                    return false;
+                d_k(c, RegOp::getf_any, t, t, d_const(c, ConstKind::atom, atom));
+                d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+                d_set_lv(c, 2, d);
+                c->last_kind = 1;
+            }
         } else if (tok == '[') {
             if (!d_next(c))
                 return false;
@@ -1390,11 +1417,11 @@ static bool d_postfix(DCtx *c, int d)
                 d_vput(c, d_temp(c, d + 1), atom, 0);
             } else if (c->lv.kind == 2) {
                 DInst *g = &c->D->insts[c->D->ninsts - 1];
-                uint32_t k = g->k;
+                uint32_t k = g->k; bool pv = g->op == (uint16_t)RegOp::getpriv_any;
                 g->a = d_temp(c, d + 1); /* keep the object in t */
                 d_op(c, RegOp::tonum_any, d_temp(c, d + 1), d_temp(c, d + 1));
                 d_op(c, op, d_temp(c, d + 2), d_temp(c, d + 1));
-                d_k(c, RegOp::setf_any, t, d_temp(c, d + 2), k);
+                d_setm(c, pv, t, d_temp(c, d + 2), k);
                 d_op(c, RegOp::mov_any, t, d_temp(c, d + 1));
             } else if (c->lv.kind == 3 && d_last_getidx(c, d)) {
                 c->D->insts[c->D->ninsts - 1].a = d_temp(c, d + 2);
@@ -1429,6 +1456,8 @@ static bool d_postfix(DCtx *c, int d)
     }
     return true;
 }
+
+static bool d_binary(DCtx *c, int d, int minprec);
 
 static bool d_unary(DCtx *c, int d)
 {
@@ -1513,10 +1542,10 @@ static bool d_unary(DCtx *c, int d)
             d_vput(c, t, atom, 0);
         } else if (c->lv.kind == 2) {
             DInst *g = &c->D->insts[c->D->ninsts - 1];
-            uint32_t k = g->k;
+            uint32_t k = g->k; bool pv = g->op == (uint16_t)RegOp::getpriv_any;
             g->a = d_temp(c, d + 1);
             d_op(c, op, d_temp(c, d + 1), d_temp(c, d + 1));
-            d_k(c, RegOp::setf_any, t, d_temp(c, d + 1), k);
+            d_setm(c, pv, t, d_temp(c, d + 1), k);
             d_op(c, RegOp::mov_any, t, d_temp(c, d + 1));
         } else if (c->lv.kind == 3 && d_last_getidx(c, d)) {
             c->D->insts[c->D->ninsts - 1].a = d_temp(c, d + 2);
@@ -1579,6 +1608,17 @@ static bool d_unary(DCtx *c, int d)
     case TOK_CLASS:
         ok = d_class(c, d, true);
         break;
+    case TOK_PRIVATE_NAME: {
+        /* #x in obj */
+        JSAtom pn = d_atom(c, s->token.u.ident.atom);
+        if (!d_next(c)) { ok = false; break; }
+        if (s->token.val != TOK_IN) { ok = d_bail(c, "unsupported expression"); break; }
+        if (!d_next(c) || !d_binary(c, d, 9)) { ok = false; break; }
+        d_priv(c, RegOp::privin_any, t, t, d_const(c, ConstKind::atom, pn));
+        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+        c->lv.kind = 0; c->last_kind = 0;
+        break;
+    }
     case TOK_SUPER:
         ok = d_bail(c, "unsupported unary");
         break;
@@ -1859,12 +1899,12 @@ static bool d_assign(DCtx *c, int d)
                     d_setty(c, d, JSStaticType::JS_TYPE_NONE);
                 }
             } else if (c->lv.kind == 2) {
-                uint32_t k = g->k;
+                uint32_t k = g->k; bool pv = g->op == (uint16_t)RegOp::getpriv_any;
                 g->a = d_temp(c, d + 1);
                 d_logic_skip(c, tok, d_temp(c, d + 1), lshort);
                 ok = d_assign(c, d + 1);
                 if (ok) {
-                    d_k(c, RegOp::setf_any, t, d_temp(c, d + 1), k);
+                    d_setm(c, pv, t, d_temp(c, d + 1), k);
                     d_bind(c, lshort);
                     d_op(c, RegOp::mov_any, t, d_temp(c, d + 1));
                     d_setty(c, d, JSStaticType::JS_TYPE_NONE);
@@ -1907,12 +1947,12 @@ static bool d_assign(DCtx *c, int d)
             }
         } else if (c->lv.kind == 2) {
             DInst *g = &D->insts[D->ninsts - 1];
-            uint32_t k = g->k;
+            uint32_t k = g->k; bool pv = g->op == (uint16_t)RegOp::getpriv_any;
             if (tok == '=') {
                 D->ninsts--;
                 ok = d_assign(c, d + 1);
                 if (ok) {
-                    d_k(c, RegOp::setf_any, t, d_temp(c, d + 1), k);
+                    d_setm(c, pv, t, d_temp(c, d + 1), k);
                     d_op(c, RegOp::mov_any, t, d_temp(c, d + 1));
                     d_setty(c, d, d_ty(c, d + 1));
                 }
@@ -1923,7 +1963,7 @@ static bool d_assign(DCtx *c, int d)
                 if (ok) {
                     d_setty(c, d + 1, d_binval(c, cop, d_temp(c, d + 1), d_temp(c, d + 2),
                                                d_ty(c, d + 1), d_ty(c, d + 2)));
-                    d_k(c, RegOp::setf_any, t, d_temp(c, d + 1), k);
+                    d_setm(c, pv, t, d_temp(c, d + 1), k);
                     d_op(c, RegOp::mov_any, t, d_temp(c, d + 1));
                     d_setty(c, d, d_ty(c, d + 1));
                 }
@@ -4034,7 +4074,7 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
     RegAllocator al = { rt, js_reg_alloc_cb };
     IRFunc *f = NULL;
     uint32_t *labels = NULL;
-    uint32_t nfixed, ntemp0, bt, ti0 = 0, tf0 = 0;
+    uint32_t nfixed, ntemp0, bt, ti0 = 0, tf0 = 0, privk = 0, privt = 0;
     const char *why = NULL;
     int ret = 0, fail_n = -1;
 
@@ -4092,6 +4132,10 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
         f->new_reg(RegType::i32);
         f->new_reg(RegType::i32);
         tf0 = f->new_reg(RegType::f64);
+    }
+    if (D->uses_priv) {
+        privk = f->new_reg(RegType::any);
+        privt = f->new_reg(RegType::any);
     }
     for (int i = 0; i < D->nconsts; i++)
         f->add_const(D->consts[i].kind, D->consts[i].payload);
@@ -4344,6 +4388,79 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
             RegOp rop = (RegOp)in->op;
             uint32_t a = d_map(in->a, ntemp0, bt, ti0, tf0), b = d_map(in->b, ntemp0, bt, ti0, tf0),
                      cc = d_map(in->c, ntemp0, bt, ti0, tf0);
+            if (in->kind == DK_PLAIN && in->k != IR_NO_REG &&
+                (rop == RegOp::getpriv_any || rop == RegOp::putpriv_any || rop == RegOp::privin_any)) {
+                BOOL is_ref;
+                JSVarKindEnum vk;
+                JSAtom atom = (JSAtom)D->consts[in->k].payload;
+                int pidx = resolve_scope_private_field1(ctx, &is_ref, &vk, fd, atom, in->imm);
+                if (pidx < 0) { ret = -1; goto drop_silent; }
+                if (is_ref ? pidx >= fd->closure_var_count : pidx >= D->nlocals) { why = "private name index"; goto drop; }
+                if (is_ref)
+                    f->emit_imm(RegOp::getcv_any, privk, IR_NO_REG, pidx);
+                else
+                    f->emit(RegOp::mov_any, privk, (uint32_t)D->nargs + (uint32_t)pidx);
+                if (rop == RegOp::privin_any) {
+                    f->emit(rop, a, b, privk);
+                } else if (rop == RegOp::getpriv_any) {
+                    uint32_t terr = f->add_const(ConstKind::atom, (uint64_t)atom | ((uint64_t)JS_THROW_VAR_RO << 32));
+                    switch (vk) {
+                    case JSVarKindEnum::JS_VAR_PRIVATE_FIELD:
+                        f->emit(RegOp::getpriv_any, a, b, privk);
+                        break;
+                    case JSVarKindEnum::JS_VAR_PRIVATE_METHOD:
+                        f->emit(RegOp::chkbrand_any, b, privk);
+                        f->emit(RegOp::mov_any, a, privk);
+                        break;
+                    case JSVarKindEnum::JS_VAR_PRIVATE_GETTER:
+                    case JSVarKindEnum::JS_VAR_PRIVATE_GETTER_SETTER:
+                        f->emit(RegOp::chkbrand_any, b, privk);
+                        f->emit_call(RegOp::callm, a, privk, b, NULL, 0);
+                        break;
+                    case JSVarKindEnum::JS_VAR_PRIVATE_SETTER:
+                        f->emit_k(RegOp::throwerr, a, IR_NO_REG, terr);
+                        break;
+                    default:
+                        why = "private kind"; goto drop;
+                    }
+                } else {
+                    uint32_t terr = f->add_const(ConstKind::atom, (uint64_t)atom | ((uint64_t)JS_THROW_VAR_RO << 32));
+                    switch (vk) {
+                    case JSVarKindEnum::JS_VAR_PRIVATE_FIELD:
+                        f->emit(RegOp::putpriv_any, a, b, privk);
+                        break;
+                    case JSVarKindEnum::JS_VAR_PRIVATE_METHOD:
+                    case JSVarKindEnum::JS_VAR_PRIVATE_GETTER:
+                        f->emit_k(RegOp::throwerr, a, IR_NO_REG, terr);
+                        break;
+                    case JSVarKindEnum::JS_VAR_PRIVATE_SETTER:
+                    case JSVarKindEnum::JS_VAR_PRIVATE_GETTER_SETTER: {
+                        JSAtom sn = get_private_setter_name(ctx, atom);
+                        BOOL ref2;
+                        JSVarKindEnum vk2;
+                        int sidx;
+                        if (sn == JS_ATOM_NULL) { ret = -1; goto drop_silent; }
+                        sidx = resolve_scope_private_field1(ctx, &ref2, &vk2, fd, sn, in->imm);
+                        ctx->FreeAtom(sn);
+                        if (sidx < 0) { ret = -1; goto drop_silent; }
+                        if (ref2 ? sidx >= fd->closure_var_count : sidx >= D->nlocals) { why = "private name index"; goto drop; }
+                        if (ref2)
+                            f->emit_imm(RegOp::getcv_any, privk, IR_NO_REG, sidx);
+                        else
+                            f->emit(RegOp::mov_any, privk, (uint32_t)D->nargs + (uint32_t)sidx);
+                        f->emit(RegOp::chkbrand_any, a, privk);
+                        {
+                            uint32_t av[1] = { b };
+                            f->emit_call(RegOp::callm, privt, privk, a, av, 1);
+                        }
+                        break;
+                    }
+                    default:
+                        why = "private kind"; goto drop;
+                    }
+                }
+                break;
+            }
             switch (reg_op_info(in->op).cls) {
             case InstClass::RI: case InstClass::RRI:
                 f->emit_imm(rop, a, b, in->imm);
