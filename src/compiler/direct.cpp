@@ -3842,20 +3842,40 @@ static bool d_params(DCtx *c, const JSParsePos *pstart, int arg_scope)
 static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
 {
     JSRuntime *rt = ctx->rt;
+    const char *why = NULL;
     if (rt->direct == 0)
         return false;
     if (rt->direct == 1 && !(fd->js_mode & JS_MODE_TYPES))
         return false;
-    if (fd->is_eval || fd->has_eval_call || fd->ns_sync)
-        return false;
-    if (fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT &&
+    if (fd->is_eval)
+        why = "ineligible: eval code";
+    else if (fd->has_eval_call)
+        why = "ineligible: direct eval call";
+    else if (fd->ns_sync)
+        why = "ineligible: namespace body";
+    else if (fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT &&
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_VAR &&
-        fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_EXPR)
+        fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_EXPR &&
+        fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD &&
+        fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_GETTER &&
+        fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_SETTER)
+    {
+        static const char *kn[] = { "stmt", "var", "expr", "arrow", "getter", "setter", "method", "static init", "constructor", "derived constructor" };
+        static char kb[10][48];
+        int k = (int)fd->func_type;
+        if (!kb[k][0]) snprintf(kb[k], sizeof(kb[k]), "ineligible kind: %s", kn[k]);
+        why = kb[k];
+    }
+    else if (fd->has_param_props)
+        why = "ineligible: parameter properties";
+    else if ((uint8_t)fd->ret_type > (uint8_t)JSStaticType::JS_TYPE_OBJECT)
+        why = "ineligible: return type";
+    else if (fd->var_object_idx >= 0 || fd->arg_var_object_idx >= 0)
+        why = "ineligible: var object";
+    if (why) {
+        js_reg_note_direct(NULL, why);
         return false;
-    if (fd->has_param_props || (uint8_t)fd->ret_type > (uint8_t)JSStaticType::JS_TYPE_OBJECT)
-        return false;
-    if (fd->var_object_idx >= 0 || fd->arg_var_object_idx >= 0)
-        return false;
+    }
     return true;
 }
 
