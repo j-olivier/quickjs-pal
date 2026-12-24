@@ -504,8 +504,28 @@ static void d_vget(DCtx *c, uint32_t dst, JSAtom atom, int mode)
     in->a = dst; in->imm = (int32_t)atom; in->b = (uint32_t)c->cur_scope; in->c = (uint32_t)mode;
 }
 
+/* a static type error: the same SyntaxError the stack checker reports */
+static bool d_type_error_assign(DCtx *c, JSAtom var, bool is_ret)
+{
+    JSFunctionDef *fd = c->fd;
+    char fbuf[ATOM_GET_STR_BUF_SIZE], vbuf[ATOM_GET_STR_BUF_SIZE];
+    const char *fname = fd->func_name == JS_ATOM_NULL ? "<anonymous>" : JS_AtomGetStr(c->ctx, fbuf, sizeof(fbuf), fd->func_name);
+    const char *vname = is_ret || var == JS_ATOM_NULL ? "" : JS_AtomGetStr(c->ctx, vbuf, sizeof(vbuf), var);
+    const uint8_t *p = c->pos > 0 ? c->s->buf_start + (c->pos - 1) : c->s->token.ptr;
+    c->hard = true;
+    return js_parse_error_pos(c->s, p, "type error in '%s': cannot assign an f64 to the i32 %s%s%s (use | 0 to convert)",
+                              fname, is_ret ? "return value" : "variable", vname[0] ? " " : "", vname) != 0 && false;
+}
+
 static void d_vput(DCtx *c, uint32_t src, JSAtom atom, int mode)
 {
+    if (c->types && !c->hard && src < 256 && c->ety[src] == JSStaticType::JS_TYPE_F64) {
+        const JSVarDef *vd;
+        if (d_var_type(c, atom, c->cur_scope, &vd) == JSStaticType::JS_TYPE_I32) {
+            d_type_error_assign(c, atom, false);
+            return;
+        }
+    }
     DInst *in = d_new(c, 0, DK_VPUT);
     in->a = src; in->imm = (int32_t)atom; in->b = (uint32_t)c->cur_scope; in->c = (uint32_t)mode;
 }
@@ -1570,6 +1590,7 @@ static bool d_postfix(DCtx *c, int d)
             if (tok == '(' && last && last->kind == DK_VGET && last->a == t && (JSAtom)last->imm == JS_ATOM_eval && !opt_call && c->paren_end != c->D->ninsts)
                 return d_bail(c, "direct eval form");
             uint64_t csig = 0;
+            JSAtom cname = JS_ATOM_NULL;
             bool wcall = false;
             if (last && last->kind == DK_VGET && last->a == t) {
                 if (has_with_scope(c->fd, c->cur_scope)) {
@@ -1578,7 +1599,7 @@ static bool d_postfix(DCtx *c, int d)
                     wcall = method = true;
                 } else {
                     last->thisreg = 1; /* a call target: phase 2 checks the signature */
-                    last->sig = csig = d_callee_sig(c, (JSAtom)last->imm);
+                    last->sig = csig = d_callee_sig(c, cname = (JSAtom)last->imm);
                 }
             }
             d_setty(c, d, JSStaticType::JS_TYPE_NONE);
@@ -1629,8 +1650,22 @@ static bool d_postfix(DCtx *c, int d)
                 for (int i = 0; i < np && !spread; i++) {
                     JSStaticType pt = (JSStaticType)((csig >> (8 + 4 * i)) & 15);
                     JSStaticType at = i < (int)argc ? d_ty(c, d + 1 + i) : JSStaticType::JS_TYPE_NONE;
-                    if (tp_arg_mismatch(pt, at) || (pt != JSStaticType::JS_TYPE_NONE && i >= (int)argc))
-                        return d_bail(c, "argument type error");
+                    if (tp_arg_mismatch(pt, at) || (pt != JSStaticType::JS_TYPE_NONE && i >= (int)argc)) {
+                        JSFunctionDef *fd = c->fd;
+                        char fbuf[ATOM_GET_STR_BUF_SIZE], vbuf[ATOM_GET_STR_BUF_SIZE];
+                        const char *fname = fd->func_name == JS_ATOM_NULL ? "<anonymous>" : JS_AtomGetStr(c->ctx, fbuf, sizeof(fbuf), fd->func_name);
+                        const char *vname = JS_AtomGetStr(c->ctx, vbuf, sizeof(vbuf), cname);
+                        const uint8_t *ep = callpos > 0 ? s->buf_start + (callpos - 1) : s->token.ptr;
+                        c->hard = true;
+                        if (i >= (int)argc)
+                            js_parse_error_pos(s, ep, "type error in '%s': missing argument %d in the call of '%s'",
+                                               fname, i + 1, vname);
+                        else
+                            js_parse_error_pos(s, ep, "type error in '%s': cannot pass %s as argument %d of '%s' (%s parameter%s)",
+                                               fname, tp_type_name(at), i + 1, vname, tp_type_name(pt),
+                                               pt == JSStaticType::JS_TYPE_I32 && at == JSStaticType::JS_TYPE_F64 ? ", use | 0 to convert" : "");
+                        return false;
+                    }
                 }
                 d_setty(c, d, (JSStaticType)(csig & 15));
             }
@@ -3685,8 +3720,15 @@ static bool d_stmt(DCtx *c)
             if (ok && c->fd->func_kind != JS_FUNC_NORMAL) {
                 ok = d_suspend_return(c, d_temp(c, c->base)) && d_semi(c);
             } else if (ok) {
-                if (c->fd->ret_type != JSStaticType::JS_TYPE_NONE)
+                if (c->fd->ret_type != JSStaticType::JS_TYPE_NONE) {
+                    if (c->types && c->fd->ret_type == JSStaticType::JS_TYPE_I32 &&
+                        d_ty(c, c->base) == JSStaticType::JS_TYPE_F64) {
+                        d_type_error_assign(c, JS_ATOM_NULL, true);
+                        ok = false;
+                        break;
+                    }
                     d_check(c, d_temp(c, c->base), c->fd->ret_type);
+                }
                 d_final_return(c, d_temp(c, c->base));
                 ok = d_semi(c);
             }
@@ -4470,8 +4512,13 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
             if (fd->func_kind != JS_FUNC_NORMAL) {
                 d_suspend_return(&c, d_temp(&c, c.base));
             } else {
-                if (fd->ret_type != JSStaticType::JS_TYPE_NONE)
-                    d_check(&c, d_temp(&c, c.base), fd->ret_type);
+                if (fd->ret_type != JSStaticType::JS_TYPE_NONE) {
+                    if (c.types && fd->ret_type == JSStaticType::JS_TYPE_I32 &&
+                        d_ty(&c, c.base) == JSStaticType::JS_TYPE_F64)
+                        d_type_error_assign(&c, JS_ATOM_NULL, true);
+                    else
+                        d_check(&c, d_temp(&c, c.base), fd->ret_type);
+                }
                 d_final_return(&c, d_temp(&c, c.base));
             }
         }

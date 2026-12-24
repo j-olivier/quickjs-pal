@@ -128,7 +128,7 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
     if (js_direct_build(ctx, fd) < 0)
         goto fail;
 
-    if (ctx->rt->direct == 3 && fd->direct && fd->direct->ir && !(fd->js_mode & JS_MODE_TYPES) &&
+    if (ctx->rt->direct == 3 && fd->direct && fd->direct->ir &&
         fd->var_count == fd->direct->nlocals && fd->arg_count == fd->direct->nargs) {
         if (js_direct_finish(ctx, fd))
             goto fail;
