@@ -505,6 +505,44 @@ static void d_vput(DCtx *c, uint32_t src, JSAtom atom, int mode)
     in->a = src; in->imm = (int32_t)atom; in->b = (uint32_t)c->cur_scope; in->c = (uint32_t)mode;
 }
 
+/* does a store to name have to be mirrored onto the namespace object (see js_namespace_mirror)? */
+static JSAtom d_ns_mirror_arg(DCtx *c, JSAtom name)
+{
+    if (!(c->fd->js_mode & JS_MODE_TYPES))
+        return JS_ATOM_NULL;
+    JSFunctionDef *f, *ns = NULL;
+    int i, n = 0;
+    for (f = c->fd; f; f = f->parent) {
+        if (f->is_namespace) { ns = f; break; }
+        for (i = 0; i < f->var_count; i++)
+            if (f->vars[i].var_name == name) return JS_ATOM_NULL;
+        for (i = 0; i < f->arg_count; i++)
+            if (f->args[i].var_name == name) return JS_ATOM_NULL;
+    }
+    if (!ns || ns->arg_count < 1)
+        return JS_ATOM_NULL;
+    for (i = 0; i < ns->var_count; i++)
+        if (ns->vars[i].var_name == name) {
+            n++;
+            if (!ns->vars[i].is_ns_export) return JS_ATOM_NULL;
+        }
+    return n == 1 ? ns->args[0].var_name : JS_ATOM_NULL;
+}
+
+static void d_ns_mirror(DCtx *c, JSAtom name, int d)
+{
+    JSAtom nsarg = d_ns_mirror_arg(c, name);
+    if (nsarg == JS_ATOM_NULL)
+        return;
+    d_atom(c, nsarg);
+    d_vget(c, d_temp(c, d), nsarg, 0);
+    c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+    d_vget(c, d_temp(c, d + 1), name, 0);
+    c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+    d_atom(c, name);
+    d_k(c, RegOp::setf_any, d_temp(c, d), d_temp(c, d + 1), d_const(c, ConstKind::atom, name));
+}
+
 static void d_scope_enter(DCtx *c, int scope)
 {
     DInst *in = d_new(c, 0, DK_SCOPE);
@@ -1564,6 +1602,7 @@ static bool d_postfix(DCtx *c, int d)
                 d_op(c, RegOp::tonum_any, t, t);
                 d_op(c, op, d_temp(c, d + 1), t);
                 d_vput(c, d_temp(c, d + 1), atom, 0);
+                d_ns_mirror(c, atom, d + 2);
             } else if (c->lv.kind == 2) {
                 DInst *g = &c->D->insts[c->D->ninsts - 1];
                 uint32_t k = g->k; bool pv = g->op == (uint16_t)RegOp::getpriv_any;
@@ -1693,6 +1732,7 @@ static bool d_unary(DCtx *c, int d)
             JSAtom atom = (JSAtom)D->insts[D->ninsts - 1].imm;
             d_op(c, op, t, t);
             d_vput(c, t, atom, 0);
+            d_ns_mirror(c, atom, d + 1);
         } else if (c->lv.kind == 2) {
             DInst *g = &c->D->insts[c->D->ninsts - 1];
             uint32_t k = g->k; bool pv = g->op == (uint16_t)RegOp::getpriv_any;
@@ -2057,6 +2097,7 @@ static bool d_assign(DCtx *c, int d)
                     d_name_anon(c, d, atom);
                     DInst *p = d_new(c, 0, DK_VPUT);
                     p->a = t; p->imm = (int32_t)atom; p->b = (uint32_t)scope; p->c = 0;
+                    d_ns_mirror(c, atom, d + 1);
                     d_bind(c, lshort);
                     d_setty(c, d, JSStaticType::JS_TYPE_NONE);
                 }
@@ -2106,6 +2147,7 @@ static bool d_assign(DCtx *c, int d)
             if (ok) {
                 DInst *p = d_new(c, 0, DK_VPUT);
                 p->a = t; p->imm = (int32_t)atom; p->b = (uint32_t)scope; p->c = 0;
+                d_ns_mirror(c, atom, d + 2);
             }
         } else if (c->lv.kind == 2) {
             DInst *g = &D->insts[D->ninsts - 1];
@@ -2311,6 +2353,8 @@ static bool d_pat_target(DCtx *c, int V, int mode, JSAtom name)
         d_name_anon(c, V, name);
         d_bind(c, lhas);
     }
+    if (mode == 0 && d_ns_mirror_arg(c, name) != JS_ATOM_NULL)
+        return d_bail(c, "namespace destructuring");
     d_vput(c, d_temp(c, V), name, mode);
     return true;
 }
@@ -4127,7 +4171,7 @@ static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
         return false;
     if (fd->is_eval && (fd->module || false || fd->func_kind != JS_FUNC_NORMAL || fd->eval_ret_idx < 0))
         why = "ineligible: eval code";
-    else if (fd->ns_sync)
+    else if (fd->is_namespace)
         why = "ineligible: namespace body";
     else if (fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT &&
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_VAR &&
