@@ -124,6 +124,7 @@ struct DCtx {
     DLv lv;
     int last_kind; /* 1 member, 2 index: the call below becomes a method call */
     int last_end;
+    int paren_n0;
     int paren_end; /* instruction count after the last parenthesized expression */
     int depth;
     uint32_t pos;
@@ -692,6 +693,36 @@ static bool d_this_var(DCtx *c)
            c->fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR;
 }
 
+/* TypeScript parameter properties: this.x = x for each one (after the fields are defined) */
+static void d_param_props(DCtx *c, int d)
+{
+    JSFunctionDef *ctor = c->fd;
+    while (ctor->parent && ctor->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_ARROW)
+        ctor = ctor->parent;
+    if (!ctor->has_param_props)
+        return;
+    for (int i = 0; i < ctor->arg_count; i++) {
+        if (!ctor->args[i].is_param_prop)
+            continue;
+        JSAtom name = ctor->args[i].var_name;
+        if (d_this_var(c)) {
+            d_vget(c, d_temp(c, d), JS_ATOM_this, 0);
+            c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+        } else {
+            d_op(c, RegOp::ldthis, d_temp(c, d));
+            c->D->uses_this = true;
+        }
+        {
+            const JSVarDef *vd;
+            JSStaticType vt = d_var_type(c, name, c->cur_scope, &vd);
+            d_vget(c, d_temp(c, d + 1), name, 0);
+            c->D->insts[c->D->ninsts - 1].argc = (uint32_t)vt;
+        }
+        d_atom(c, name);
+        d_k(c, RegOp::setf_any, d_temp(c, d), d_temp(c, d + 1), d_const(c, ConstKind::atom, name));
+    }
+}
+
 /* call the class field initializer (if any) with the object in register obj */
 static void d_field_init(DCtx *c, uint32_t obj, int d)
 {
@@ -867,12 +898,16 @@ static bool d_primary(DCtx *c, int d)
     case '(':
         if (!d_next(c))
             return false;
+        c->paren_n0 = c->D->ninsts;
         D_TRY(d_expr(c, d));
         {
             int lk = c->last_kind;
+            int lvk = c->lv.kind;
+            int n1 = c->D->ninsts;
             D_TRY(d_expect(c, ')'));
             c->last_kind = 0;
-            c->paren_end = c->D->ninsts;
+            if (lvk != 1 || n1 - c->paren_n0 != 1)
+                c->paren_end = c->D->ninsts; /* a value, not a reference: (0, eval)(x) is an indirect eval */
             /* (a.b)(x) keeps the this value but (a, b.c)(x) does not: not told apart here */
             if (lk && s->token.val == '(')
                 return d_bail(c, "parenthesized callee");
@@ -898,6 +933,7 @@ static bool d_primary(DCtx *c, int d)
             d_call(c, RegOp::callnewt, t, t, d_temp(c, d + 1), d_temp(c, d + 2), argc);
             d_vput(c, t, JS_ATOM_this, 1);
             d_field_init(c, t, d + 1);
+            d_param_props(c, d + 1);
             d_setty(c, d, JSStaticType::JS_TYPE_NONE);
             c->lv.kind = 0; c->last_kind = 0;
             c->D->uses_superctor = true;
@@ -1445,7 +1481,7 @@ static bool d_postfix(DCtx *c, int d)
                 c->last_end = c->D->ninsts;
                 continue;
             }
-            if (tok == '(' && last && last->kind == DK_VGET && last->a == t && (JSAtom)last->imm == JS_ATOM_eval && !opt_call)
+            if (tok == '(' && last && last->kind == DK_VGET && last->a == t && (JSAtom)last->imm == JS_ATOM_eval && !opt_call && c->paren_end != c->D->ninsts)
                 return d_bail(c, "direct eval form");
             uint64_t csig = 0;
             bool wcall = false;
@@ -3970,7 +4006,7 @@ static bool d_params(DCtx *c, const JSParsePos *pstart, int arg_scope)
             int mflags = 0;
             if (s->token.val == TOK_THIS) return d_bail(c, "this parameter");
             if (js_skip_member_modifiers(s, &mflags)) { c->hard = true; return d_bail(c, "lexer error"); }
-            if (s->token.ptr != p0) return d_bail(c, "parameter property");
+            if (s->token.ptr != p0 && !fd->has_param_props) return d_bail(c, "parameter property");
         }
         if (s->token.val == TOK_ELLIPSIS) {
             rest = true;
@@ -4097,8 +4133,6 @@ static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
         if (!kb[k][0]) snprintf(kb[k], sizeof(kb[k]), "ineligible kind: %s", kn[k]);
         why = kb[k];
     }
-    else if (fd->has_param_props)
-        why = "ineligible: parameter properties";
     else if ((uint8_t)fd->ret_type > (uint8_t)JSStaticType::JS_TYPE_OBJECT)
         why = "ineligible: return type";
     if (why) {
@@ -4169,6 +4203,8 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
         d_op(&c, RegOp::ginit, IR_NO_REG);
     if (!c.why && !c.hard)
         d_scope_enter(&c, fd->body_scope);
+    if (!c.why && !c.hard && fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR)
+        d_param_props(&c, 0);
     c.using_scope = fd->body_scope;
     if (expr_body && !c.why && !c.hard) {
         /* arrow function with an expression body */
@@ -4318,6 +4354,7 @@ static int js_direct_fields(JSParseState *s, JSFunctionDef *fd, bool brand)
     D->nlocals = fd->var_count;
     js_parse_get_pos(s, &endpos);
     s->cur_func = fd; /* constants go to the pool of the function */
+    D->uses_home = true; /* the stack code of the class keeps a home object variable even without a brand */
     if (brand) {
         d_op(&c, RegOp::ldthis, d_temp(&c, 0));
         D->uses_this = true;
@@ -4510,7 +4547,7 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
             }
         }
     }
-    if (fd->has_this_binding && D->uses_home && fd->home_object_var_idx < 0) {
+    if (D->uses_home && fd->home_object_var_idx < 0) {
         fd->home_object_var_idx = add_var(ctx, fd, JS_ATOM_home_object);
         if (fd->home_object_var_idx < 0)
             return -1;

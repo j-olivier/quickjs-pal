@@ -32,3 +32,9 @@ function g15() { return eval("new.target === undefined"); }
 class K { m() { return eval("super.toString === Object.prototype.toString"); } constructor() { this.z = eval("1+2"); } }
 for (var f of [g1,g2,g3,g4,g5,g6,g7,g8,g9,g10,g11,g12,g13,g14,g15, () => new K().z, () => new K().m()]) { try { outb.push(String(f(1, 2))); } catch (e) { outb.push('E:' + e.name); } }
 if (outb.join("|") !== "2|3|2|6|6|true|16|inner|8|undefined|undefined|7|fin|c5|7|true|3|true") throw Error("eval B: " + outb.join("|"));
+var x = 'g';
+function a() { var x = "l"; return (eval)("x"); }
+function b() { var x = "l"; return (0, eval)("x"); }
+function c() { var x = "l"; return (1 ? eval : 0)("x"); }
+function d() { var x = "l"; var e = eval; return e("x"); }
+{ let r = [a(), b(), c(), d()].join(); if (r !== 'l,g,g,g') throw Error('paren eval: ' + r); }
