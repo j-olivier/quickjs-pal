@@ -99,6 +99,8 @@ struct DCtx {
     JSDirect *D;
     const char *why;
     bool hard;
+    int chain_kind; /* last_kind when the last optional chain ended: a property access */
+    bool delete_next, delete_done; /* 'delete a?.b': the operand chain performs the deletion */
     uint32_t chain_end_at; /* instruction count where the last optional chain ended, 0 if none */
     int cur_scope, next_scope;
     DLoop loops[16];
@@ -1004,7 +1006,7 @@ static bool d_primary(DCtx *c, int d)
             if (lvk != 1 || n1 - c->paren_n0 != 1)
                 c->paren_end = c->D->ninsts; /* a value, not a reference: (0, eval)(x) is an indirect eval */
             /* (a.b)(x) keeps the this value but (a, b.c)(x) does not: not told apart here */
-            if (lk && s->token.val == '(')
+            if ((lk || (c->chain_end_at == (uint32_t)n1 && c->chain_kind)) && s->token.val == '(')
                 return d_bail(c, "parenthesized callee");
         }
         return true;
@@ -1495,6 +1497,8 @@ static bool d_postfix(DCtx *c, int d)
 
     uint32_t lchain = IR_NO_LABEL; /* where an optional chain that meets null or undefined ends */
     bool opt_call;
+    bool del = c->delete_next;
+    c->delete_next = false;
     auto chain_test = [&](uint32_t reg) {
         if (lchain == IR_NO_LABEL)
             lchain = d_label(c);
@@ -1747,12 +1751,45 @@ static bool d_postfix(DCtx *c, int d)
     }
     if (lchain != IR_NO_LABEL) {
         uint32_t lend = d_label(c);
+        if (del) {
+            /* 'delete a?.b': the last access is the deletion, true when the chain is cut short */
+            JSDirect *D = c->D;
+            DInst *g = D->ninsts > 0 ? &D->insts[D->ninsts - 1] : NULL;
+            if (d_lv_valid(c, d) && c->lv.kind == 2 && g && g->kind == DK_PLAIN &&
+                g->op == (uint16_t)RegOp::getf_any && g->a == t && g->b == t) {
+                JSAtom atom = (JSAtom)D->consts[g->k].payload;
+                JSValue kv = c->ctx->AtomToString(atom);
+                int idx;
+                if (JS_IsException(kv)) { c->hard = true; return d_bail(c, "out of memory"); }
+                idx = cpool_add(s, kv);
+                if (idx < 0) { c->hard = true; return d_bail(c, "out of memory"); }
+                D->ninsts--;
+                d_ldk_cpool(c, d_temp(c, d + 1), idx);
+                d_op(c, RegOp::delete_any, D_BT, t, d_temp(c, d + 1));
+            } else if (d_lv_valid(c, d) && c->lv.kind == 3 && d_last_getidx(c, d)) {
+                c->D->ninsts--;
+                d_op(c, RegOp::delete_any, D_BT, t, d_temp(c, d + 1));
+            } else {
+                return d_bail(c, "delete of an optional chain");
+            }
+            d_op(c, RegOp::box_boolean, t, D_BT);
+            d_jump(c, RegOp::jmp, IR_NO_REG, lend);
+            d_bind(c, lchain);
+            d_ldk_bool(c, t, true);
+            d_bind(c, lend);
+            d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+            c->lv.kind = 0;
+            c->last_kind = 0;
+            c->delete_done = true;
+            return true;
+        }
         d_jump(c, RegOp::jmp, IR_NO_REG, lend);
         d_bind(c, lchain);
         d_op(c, RegOp::ld_undef, t);
         d_bind(c, lend);
         d_setty(c, d, JSStaticType::JS_TYPE_NONE);
         c->lv.kind = 0;
+        c->chain_kind = c->last_kind;
         c->last_kind = 0;
         c->chain_end_at = c->D->ninsts;
     }
@@ -1869,7 +1906,15 @@ static bool d_unary(DCtx *c, int d)
     case TOK_DELETE: {
         JSDirect *D;
         DInst *g;
-        if (!d_next(c) || !d_unary(c, d)) { ok = false; break; }
+        if (!d_next(c)) { ok = false; break; }
+        c->delete_next = s->token.val == TOK_IDENT || s->token.val == TOK_THIS;
+        c->delete_done = false;
+        if (!d_unary(c, d)) { c->delete_next = false; ok = false; break; }
+        c->delete_next = false;
+        if (c->delete_done) {
+            c->delete_done = false;
+            break;
+        }
         D = c->D;
         g = D->ninsts > 0 ? &D->insts[D->ninsts - 1] : NULL;
         if (d_lv_valid(c, d) && c->lv.kind == 1) {
