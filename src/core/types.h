@@ -452,7 +452,7 @@ struct JSRuntime {
 
     struct JSStackFrame *current_stack_frame;
     int reg_vm; /* 1: optimize the register code, 2: run it unoptimized */
-    int direct; /* QJS_DIRECT: 1 = emit register code directly for "use types" functions, 2 = every strict function */
+    int direct; /* QJS_DIRECT: 0 = stack code only, 1 = direct for "use types" functions, 2 = every function, 3 = every function and no stack code passes when the direct pass succeeds (default) */
     int reg_dump_ir; /* nonzero: print the final register IR of each converted function */
 
     JSInterruptHandler *interrupt_handler;

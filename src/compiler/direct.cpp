@@ -90,7 +90,7 @@ struct DUsing { /* the try-finally of a block that holds using declarations */
     bool async;
 };
 struct DIter { int level, reg; bool is_async; }; /* a for-of loop: the handler depth inside it and its iterator temp */
-struct DLv { int kind; int end; int d; }; /* 1 identifier, 2 member, 3 index */
+struct DLv { int kind; int end; int d; uint32_t pos; }; /* 1 identifier, 2 member, 3 index */
 
 struct DCtx {
     JSParseState *s;
@@ -132,6 +132,7 @@ struct DCtx {
     DInst dummy;
     bool types;               /* "use types" function: expression types are tracked */
     uint32_t lit_k;           /* constant index of the last integer literal */
+    uint32_t store_pos;       /* position of the member store of the assignment being compiled */
     JSStaticType lv_obj, lv_idx; /* types of the object and the index of the last element read */
     JSStaticType ety[256];    /* static type of the value in each temporary */
 };
@@ -202,6 +203,9 @@ static DInst *d_new(DCtx *c, uint16_t op, uint8_t kind)
     in->k = IR_NO_REG;
     in->label = IR_NO_LABEL;
     in->pos = c->pos;
+    if (c->store_pos && (kind == DK_VPUT || op == (uint16_t)RegOp::setf_any || op == (uint16_t)RegOp::setidx_any ||
+                         op == (uint16_t)RegOp::putpriv_any || op == (uint16_t)RegOp::putsuperval_any))
+        in->pos = c->store_pos;
     in->op = op;
     in->kind = kind;
     return in;
@@ -667,6 +671,7 @@ static void d_set_lv(DCtx *c, int kind, int d)
     c->lv.kind = kind;
     c->lv.end = c->D->ninsts;
     c->lv.d = d;
+    c->lv.pos = c->pos;
 }
 
 static bool d_lv_valid(DCtx *c, int d)
@@ -1461,6 +1466,7 @@ static bool d_postfix(DCtx *c, int d)
             continue;
         }
         d_here(c);
+        uint32_t mpos = c->pos; /* an access is reported at its '.' or '[' */
         if (tok == TOK_QUESTION_MARK_DOT) {
             int nt = peek_token(s, FALSE);
             if (nt == '(') {
@@ -1486,6 +1492,7 @@ static bool d_postfix(DCtx *c, int d)
                 atom = d_atom(c, s->token.u.ident.atom);
                 if (!d_next(c))
                     return false;
+                c->pos = mpos;
                 d_priv(c, RegOp::getpriv_any, t, t, d_const(c, ConstKind::atom, atom));
                 d_setty(c, d, JSStaticType::JS_TYPE_NONE);
                 d_set_lv(c, 2, d);
@@ -1496,6 +1503,7 @@ static bool d_postfix(DCtx *c, int d)
                 atom = d_atom(c, s->token.u.ident.atom);
                 if (!d_next(c))
                     return false;
+                c->pos = mpos;
                 d_k(c, RegOp::getf_any, t, t, d_const(c, ConstKind::atom, atom));
                 d_setty(c, d, JSStaticType::JS_TYPE_NONE);
                 d_set_lv(c, 2, d);
@@ -1506,6 +1514,7 @@ static bool d_postfix(DCtx *c, int d)
                 return false;
             D_TRY(d_expr(c, d + 1));
             D_TRY(d_expect(c, ']'));
+            c->pos = mpos;
             {
                 JSStaticType ta = d_ty(c, d), ti = d_ty(c, d + 1);
                 c->lv_obj = ta;
@@ -2119,6 +2128,9 @@ static bool d_assign(DCtx *c, int d)
     if (ok && (tok == '=' || (tok >= TOK_MUL_ASSIGN && tok <= TOK_DOUBLE_QUESTION_MARK_ASSIGN))) {
         RegOp cop = d_compound_op(tok);
         JSDirect *D = c->D;
+        uint32_t saved_sp = c->store_pos;
+        c->store_pos = c->lv.kind >= 1 ? c->lv.pos : 0;
+        struct SpRestore { DCtx *c; uint32_t v; ~SpRestore() { c->store_pos = v; } } sp_restore = { c, saved_sp };
         if (!d_lv_valid(c, d)) {
             ok = d_bail(c, "bad assignment target");
         } else if (tok != '=' && cop == RegOp::nop) {
@@ -4935,7 +4947,13 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
                         f->emit_k(RegOp::closure, (uint32_t)(D->nargs + i), IR_NO_REG,
                                   f->add_const(ConstKind::func, (uint64_t)fd->vars[i].func_pool_idx));
             }
+            uint32_t lmodnext = 0;
             if (scope == fd->body_scope && fd->is_eval) {
+                if (fd->module) {
+                    /* called with this true, a module only initialises its global declarations */
+                    f->emit(RegOp::ldthis, ntemp0);
+                    f->emit_jump(RegOp::jfalse_any, ntemp0, IR_NO_REG, lmodnext = f->new_label());
+                }
                 /* the hoisted global variables and functions */
                 for (int gi = 0; gi < fd->global_var_count; gi++) {
                     JSGlobalVar *hf = &fd->global_vars[gi];
@@ -4967,6 +4985,11 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
                         f->emit_k(RegOp::deff_any, ntemp0, ntemp0 + 1,
                                   f->add_const(ConstKind::atom, (uint64_t)hf->var_name));
                     }
+                }
+                if (fd->module) {
+                    f->emit(RegOp::ld_undef, ntemp0);
+                    f->emit(RegOp::retasync, ntemp0);
+                    f->bind(lmodnext);
                 }
             }
             for (int vi = fd->scopes[scope].first; vi >= 0;) {

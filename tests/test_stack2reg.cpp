@@ -217,6 +217,7 @@ int main(int argc, char **argv)
     check_opcode_table();
 
     JSRuntime *rt = JS_NewRuntime();
+    rt->direct = 0; /* this test exercises the conversion of stack code */
     JSContext *ctx = rt->NewContext();
     Stats st;
     memset(&st, 0, sizeof(st));

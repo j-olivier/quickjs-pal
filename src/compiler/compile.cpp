@@ -7,6 +7,43 @@
  * compiled on its own (see quickjs.c for the license).
  */
 
+/* a function compiled by the direct pass needs none of the stack code passes: its line table
+   is built from the positions of the register instructions (the index is the pc) */
+static int js_direct_finish(JSContext *ctx, JSFunctionDef *fd)
+{
+    IRFunc *f = fd->direct->ir;
+    int n = 0;
+    LineNumberSlot *sl = (LineNumberSlot *)ctx->Malloc(js_array_size(f->ninsts + 1, sizeof(*sl)));
+    if (!sl)
+        return -1;
+    for (uint32_t i = 0; i < f->ninsts; i++) {
+        uint32_t pos = f->insts[i].src_pc;
+        if (pos == 0)
+            continue;
+        sl[n].pc = i;
+        sl[n].source_pos = pos - 1;
+        f->insts[i].src_pc = i;
+        n++;
+    }
+    ctx->Free(fd->line_number_slots);
+    fd->line_number_slots = sl;
+    fd->line_number_count = n;
+    ctx->Free(fd->label_slots);
+    fd->label_slots = NULL;
+    ctx->Free(fd->jump_slots);
+    fd->jump_slots = NULL;
+    compute_pc2line_info(fd);
+    ctx->Free(fd->line_number_slots);
+    fd->line_number_slots = NULL;
+    dbuf_free(&fd->byte_code);
+    js_dbuf_init(ctx, &fd->byte_code);
+    /* the pc of an instruction is its index: the buffer only has to cover the indexes */
+    for (uint32_t i = 0; i < f->ninsts + 2; i++)
+        dbuf_putc(&fd->byte_code, OP_return_undef);
+    fd->use_short_opcodes = TRUE;
+    return 0;
+}
+
 /* create a function object from a function definition. The function
    definition is freed. All the child functions are also created. It
    must be done this way to resolve all the variables. */
@@ -91,6 +128,12 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
     if (js_direct_build(ctx, fd) < 0)
         goto fail;
 
+    if (ctx->rt->direct == 3 && fd->direct && fd->direct->ir && !(fd->js_mode & JS_MODE_TYPES) &&
+        fd->var_count == fd->direct->nlocals && fd->arg_count == fd->direct->nargs) {
+        if (js_direct_finish(ctx, fd))
+            goto fail;
+        stack_size = 0;
+    } else {
     if (resolve_variables(ctx, fd))
         goto fail;
 
@@ -114,6 +157,7 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
 
     if (js_resolve_types(ctx, fd, stack_size) < 0)
         goto fail;
+    }
 
     if (fd->strip_debug) {
         function_size = offsetof(JSFunctionBytecode, debug);

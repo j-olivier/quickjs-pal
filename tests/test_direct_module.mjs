@@ -10,3 +10,5 @@ inc();
 const got = JSON.stringify([before, counter, ns.counter, dflt(), new Box(4).get(), kk, shown, ns.late, f(1), ns.k, typeof import.meta]);
 if (got !== '[1,2,2,"dflt",4,10,3,7,3,10,"object"]') throw Error("module mismatch: " + got);
 console.log("direct module OK");
+globalThis.__modruns = (globalThis.__modruns | 0) + 1;
+if (globalThis.__modruns !== 1) throw Error("module body ran " + globalThis.__modruns + " times");
