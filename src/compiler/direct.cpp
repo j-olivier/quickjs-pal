@@ -827,7 +827,7 @@ static bool d_primary(DCtx *c, int d)
             D_TRY(d_next(c));
             return d_closure(c, d) && !c->why && !c->hard;
         }
-        if (atom == JS_ATOM_arguments)
+        if (atom == JS_ATOM_arguments && c->fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW)
             c->D->uses_arguments = true;
         else if (c->fd->is_func_expr && atom == c->fd->func_name)
             c->D->uses_funcname = true;
@@ -866,11 +866,16 @@ static bool d_primary(DCtx *c, int d)
             return d_bail(c, "super call");
         if (!c->fd->super_allowed)
             return d_bail(c, "super outside a method");
-        d_op(c, RegOp::ldthis, t);
-        c->D->uses_this = true;
+        if (c->fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_ARROW) {
+            d_vget(c, t, JS_ATOM_this, 0);
+            c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+        } else {
+            d_op(c, RegOp::ldthis, t);
+            c->D->uses_this = true;
+            c->D->uses_home = true;
+        }
         d_vget(c, d_temp(c, d + 1), JS_ATOM_home_object, 0);
         c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
-        c->D->uses_home = true;
         d_op(c, RegOp::getsuper_any, d_temp(c, d + 1), d_temp(c, d + 1));
         if (s->token.val == '.') {
             JSValue kv;
@@ -899,6 +904,11 @@ static bool d_primary(DCtx *c, int d)
     case TOK_THIS:
         if (!d_next(c))
             return false;
+        if (c->fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_ARROW) {
+            d_vget(c, t, JS_ATOM_this, 0);
+            c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+            return true;
+        }
         d_op(c, RegOp::ldthis, t);
         c->D->uses_this = true;
         return true;
@@ -3948,6 +3958,7 @@ static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
     else if (fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT &&
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_VAR &&
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_EXPR &&
+        fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW &&
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD &&
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_GETTER &&
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_SETTER)
@@ -3976,7 +3987,7 @@ static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
    a hard error (the exception is set). */
 static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
                               const JSParsePos *start, int scope_count0,
-                              const JSParsePos *pstart, int arg_scope)
+                              const JSParsePos *pstart, int arg_scope, bool expr_body)
 {
     JSContext *ctx = s->ctx;
     DCtx c;
@@ -4021,7 +4032,21 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
     if (!c.why && !c.hard)
         d_scope_enter(&c, fd->body_scope);
     c.using_scope = fd->body_scope;
-    while (!c.why && !c.hard && s->token.val != '}') {
+    if (expr_body && !c.why && !c.hard) {
+        /* arrow function with an expression body */
+        if (d_assign(&c, c.base)) {
+            if (fd->func_kind != JS_FUNC_NORMAL) {
+                d_suspend_return(&c, d_temp(&c, c.base));
+            } else {
+                if (fd->ret_type != JSStaticType::JS_TYPE_NONE)
+                    d_check(&c, d_temp(&c, c.base), fd->ret_type);
+                d_final_return(&c, d_temp(&c, c.base));
+            }
+        }
+        if (!c.why && !c.hard && s->token.val == TOK_EOF)
+            d_bail(&c, "unexpected end");
+    }
+    while (!expr_body && !c.why && !c.hard && s->token.val != '}') {
         if (s->token.val == TOK_EOF) {
             d_bail(&c, "unexpected end");
             break;
@@ -4149,7 +4174,7 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
         if (fd->new_target_var_idx < 0)
             return -1;
     }
-    bool mapped_args = D->uses_arguments && !(fd->js_mode & JS_MODE_STRICT) && fd->has_simple_parameter_list;
+    bool mapped_args = (D->uses_arguments || fd->arguments_var_idx >= 0) && !(fd->js_mode & JS_MODE_STRICT) && fd->has_simple_parameter_list;
     if (D->uses_arguments && fd->has_arguments_binding && fd->arguments_var_idx < 0 &&
         add_arguments_var(ctx, fd) < 0)
         return -1;
@@ -4168,7 +4193,7 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
         goto drop;
     }
     D->nlocals = fd->var_count;
-    if (fd->arguments_arg_idx >= 0 || (fd->home_object_var_idx >= 0 && !D->uses_home) || fd->this_active_func_var_idx >= 0) {
+    if (fd->arguments_arg_idx >= 0 || fd->this_active_func_var_idx >= 0) {
         why = "implicit variable";
         goto drop;
     }

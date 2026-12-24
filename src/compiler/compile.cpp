@@ -1031,7 +1031,12 @@ static __exception int js_parse_function_decl2(JSParseState *s,
             if (js_parse_typed_prologue(s, fd))
                 goto fail;
 
+            js_parse_get_pos(s, &direct_start);
+            direct_scope0 = fd->scope_count;
             if (js_parse_assign_expr(s))
+                goto fail;
+            if (js_direct_function(s, fd, &direct_start, direct_scope0,
+                                   direct_has_pstart ? &direct_pstart : NULL, direct_arg_scope, TRUE) < 0)
                 goto fail;
 
             if (fd->ret_type != JSStaticType::JS_TYPE_NONE)
@@ -1098,7 +1103,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
     }
 
     if (js_direct_function(s, fd, &direct_start, direct_scope0,
-                           direct_has_pstart ? &direct_pstart : NULL, direct_arg_scope) < 0)
+                           direct_has_pstart ? &direct_pstart : NULL, direct_arg_scope, FALSE) < 0)
         goto fail;
 
     if (next_token(s)) {
