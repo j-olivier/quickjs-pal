@@ -3533,6 +3533,12 @@ static bool d_stmt(DCtx *c)
             DInst *hblock = NULL;
             int hn = 0;
             js_parse_get_pos(s, &hp);
+            if (token_is_pseudo_keyword(s, JS_ATOM_let)) {
+                /* sloppy mode: let is a declaration when a binding follows */
+                int r = is_let(s, DECL_MASK_OTHER);
+                if (r < 0) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
+                if (r) s->token.val = TOK_LET;
+            }
             if (s->token.val == TOK_VAR || s->token.val == TOK_LET || s->token.val == TOK_CONST) {
                 htok = s->token.val;
                 if (!d_next(c)) { ok = false; break; }
@@ -3642,6 +3648,11 @@ static bool d_stmt(DCtx *c)
         }
         if (s->token.val != ';') {
             int tok = s->token.val;
+            if (token_is_pseudo_keyword(s, JS_ATOM_let)) {
+                int r = is_let(s, DECL_MASK_OTHER);
+                if (r < 0) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
+                if (r) tok = TOK_LET;
+            }
             if (tok == TOK_VAR || tok == TOK_LET || tok == TOK_CONST) {
                 if (!d_next(c) || !d_var(c, tok)) { ok = false; break; }
             } else {
