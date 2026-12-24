@@ -967,8 +967,9 @@ static bool d_primary(DCtx *c, int d)
             c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
             D_TRY(d_args(c, d + 2, &argc, &spread));
             if (spread)
-                return d_bail(c, "super call with spread");
-            d_call(c, RegOp::callnewt, t, t, d_temp(c, d + 1), d_temp(c, d + 2), argc);
+                d_imm(c, RegOp::applyfn, t, t, 1);
+            else
+                d_call(c, RegOp::callnewt, t, t, d_temp(c, d + 1), d_temp(c, d + 2), argc);
             d_vput(c, t, JS_ATOM_this, 1);
             d_field_init(c, t, d + 1);
             d_param_props(c, d + 1);
