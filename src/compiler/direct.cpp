@@ -103,6 +103,7 @@ struct DCtx {
     int cur_scope, next_scope;
     DLoop loops[16];
     int nloops;
+    int nfinally; /* finally blocks seen (script completion value) */
     struct list_head *child_it; /* next child function in source order */
     int anon_class = -1;      /* the defclass instruction of an anonymous class expression, or -1 */
     int anon_at, anon_d;      /* an anonymous function was just created in temp anon_d, ninsts == anon_at */
@@ -3266,6 +3267,22 @@ static bool d_enum(DCtx *c)
     return true;
 }
 
+/* the completion value of a script is kept in a hidden local */
+static void d_evalret_undef(DCtx *c)
+{
+    if (c->fd->eval_ret_idx >= 0)
+        d_op(c, RegOp::ld_undef, D_ARG(c->D->nargs + c->fd->eval_ret_idx));
+}
+
+static bool d_expr_stmt(DCtx *c)
+{
+    if (!d_expr(c, c->base))
+        return false;
+    if (c->fd->eval_ret_idx >= 0)
+        d_op(c, RegOp::mov_any, D_ARG(c->D->nargs + c->fd->eval_ret_idx), d_temp(c, c->base));
+    return d_semi(c);
+}
+
 /* a function declaration statement: the closure is created where the scope is entered */
 static bool d_func_decl(DCtx *c)
 {
@@ -3280,6 +3297,8 @@ static bool d_func_decl(DCtx *c)
         found = c->fd->args[i].func_pool_idx == ch->parent_cpool_idx;
     for (int i = 0; i < c->fd->var_count && !found; i++)
         found = c->fd->vars[i].func_pool_idx == ch->parent_cpool_idx;
+    for (int i = 0; i < c->fd->global_var_count && !found; i++)
+        found = c->fd->global_vars[i].cpool_idx == ch->parent_cpool_idx;
     if (!found || ch->parent_cpool_idx < 0)
         return d_bail(c, "function declaration site");
     return d_skip_child(c, ch);
@@ -3361,6 +3380,7 @@ static bool d_stmt(DCtx *c)
         int prev;
         if (!d_next(c)) { ok = false; break; }
         prev = d_push_scope(c);
+        d_evalret_undef(c);
         if (!d_paren_expr(c, c->base)) { ok = false; break; }
         d_cond_jump(c, c->base, false, lelse);
         if (!d_stmt(c)) { ok = false; break; }
@@ -3379,6 +3399,7 @@ static bool d_stmt(DCtx *c)
         uint32_t ltop = d_label(c), lbrk = d_label(c);
         if (c->nloops >= 16) { ok = d_bail(c, "loops too deep"); break; }
         if (!d_next(c)) { ok = false; break; }
+        d_evalret_undef(c);
         d_bind(c, ltop);
         if (!d_paren_expr(c, c->base)) { ok = false; break; }
         d_cond_jump(c, c->base, false, lbrk);
@@ -3395,6 +3416,7 @@ static bool d_stmt(DCtx *c)
         if (c->nloops >= 16) { ok = d_bail(c, "loops too deep"); break; }
         if (!d_next(c)) { ok = false; break; }
         d_bind(c, ltop);
+        d_evalret_undef(c);
         d_push_loop(c, lbrk, lcont);
         ok = d_stmt(c);
         c->nloops--;
@@ -3416,6 +3438,7 @@ static bool d_stmt(DCtx *c)
         bool has_incr = false, is_await = false;
         if (c->nloops >= 16) { ok = d_bail(c, "loops too deep"); break; }
         if (!d_next(c)) { ok = false; break; }
+        d_evalret_undef(c);
         if (s->token.val == TOK_AWAIT) {
             if (c->fd->func_kind != JS_FUNC_ASYNC && c->fd->func_kind != JS_FUNC_ASYNC_GENERATOR) {
                 ok = d_bail(c, "for await outside an async function"); break;
@@ -3653,6 +3676,7 @@ static bool d_stmt(DCtx *c)
             d_jump(c, RegOp::settry, E, lcatch);
             c->tdepth++;
         }
+        d_evalret_undef(c);
         if (!d_expect(c, '{') || !d_block_rest(c)) { ok = false; break; }
         if (hc) {
             int prev, prev2;
@@ -3678,6 +3702,7 @@ static bool d_stmt(DCtx *c)
                 d_vput(c, E, name, 1);
             }
             prev2 = d_push_scope(c);
+            d_evalret_undef(c);
             if (!d_expect(c, '{') || !d_block_rest(c)) { ok = false; break; }
             d_pop_scope(c, prev2);
             d_pop_scope(c, prev);
@@ -3693,7 +3718,19 @@ static bool d_stmt(DCtx *c)
             d_set_code(c, F, 1);
             d_bind(c, lc);
             if (!d_next(c)) { ok = false; break; }  /* finally */
+            int saved_ret = -1;
+            if (c->fd->eval_ret_idx >= 0) {
+                /* the nth finally uses the (n+1)th hidden variable */
+                int n = c->nfinally++ + 1;
+                for (int vi = 0; vi < c->fd->var_count; vi++)
+                    if (c->fd->vars[vi].var_name == JS_ATOM__ret_ && n-- == 0) { saved_ret = vi; break; }
+                if (saved_ret < 0) { ok = d_bail(c, "completion variable"); break; }
+                d_op(c, RegOp::mov_any, D_ARG(c->D->nargs + saved_ret), D_ARG(c->D->nargs + c->fd->eval_ret_idx));
+                d_evalret_undef(c);
+            }
             if (!d_expect(c, '{') || !d_block_rest(c)) { ok = false; break; }
+            if (saved_ret >= 0)
+                d_op(c, RegOp::mov_any, D_ARG(c->D->nargs + c->fd->eval_ret_idx), D_ARG(c->D->nargs + saved_ret));
             if (!d_fin_epilogue(c, &fe, X, F, lend)) { ok = false; break; }
         }
         d_bind(c, lend);
@@ -3706,6 +3743,7 @@ static bool d_stmt(DCtx *c)
         bool seen_default = false;
         if (c->nloops >= 16 || c->base > 150) { ok = d_bail(c, "switch too deep"); break; }
         if (!d_next(c)) { ok = false; break; }
+        d_evalret_undef(c);
         if (!d_paren_expr(c, c->base)) { ok = false; break; }
         prev = d_push_scope(c);
         if (!d_expect(c, '{')) { ok = false; break; }
@@ -3779,6 +3817,7 @@ static bool d_stmt(DCtx *c)
         prev = d_push_scope(c);
         d_op(c, RegOp::toobj_any, d_temp(c, c->base), d_temp(c, c->base));
         d_vput(c, d_temp(c, c->base), JS_ATOM__with_, 1);
+        d_evalret_undef(c);
         if (!d_stmt(c)) { ok = false; break; }
         d_pop_scope(c, prev);
         break;
@@ -3851,13 +3890,13 @@ static bool d_stmt(DCtx *c)
             }
             break;
         }
-        ok = d_expr(c, c->base) && d_semi(c);
+        ok = d_expr_stmt(c);
         break;
     case TOK_AWAIT: case TOK_YIELD:
     case TOK_NUMBER: case TOK_STRING: case TOK_TEMPLATE: case '(': case '[': case TOK_NEW: case '-': case '+': case '!':
     case '~': case TOK_INC: case TOK_DEC: case TOK_TYPEOF: case TOK_VOID: case TOK_NULL: case TOK_DELETE: case '/':
     case TOK_TRUE: case TOK_FALSE: case TOK_THIS: case TOK_SUPER:
-        ok = d_expr(c, c->base) && d_semi(c);
+        ok = d_expr_stmt(c);
         break;
     default:
         ok = d_bail(c, "unsupported statement");
@@ -3998,7 +4037,7 @@ static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
         return false;
     if (rt->direct == 1 && !(fd->js_mode & JS_MODE_TYPES))
         return false;
-    if (fd->is_eval)
+    if (fd->is_eval && (fd->module || fd->eval_type != JS_EVAL_TYPE_GLOBAL || fd->func_kind != JS_FUNC_NORMAL || fd->eval_ret_idx < 0))
         why = "ineligible: eval code";
     else if (fd->has_eval_call)
         why = "ineligible: direct eval call";
@@ -4046,6 +4085,7 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
     const uint8_t *last_ptr = s->last_ptr;
     JSDirect *D;
     int ret = 0;
+    bool top = fd->is_eval && fd->eval_ret_idx >= 0;
 
     if (!js_direct_eligible(ctx, fd))
         return 0;
@@ -4077,7 +4117,7 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
             d_field_init(&c, d_temp(&c, 0), 1);
         }
     }
-    if (!fd->has_simple_parameter_list || fd->has_parameter_expressions) {
+    if (!top && (!fd->has_simple_parameter_list || fd->has_parameter_expressions)) {
         if (!pstart) {
             d_bail(&c, "parameter list");
         } else if (!d_params(&c, pstart, arg_scope) && !c.why && !c.hard) {
@@ -4106,7 +4146,7 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
         if (!c.why && !c.hard && s->token.val == TOK_EOF)
             d_bail(&c, "unexpected end");
     }
-    while (!expr_body && !c.why && !c.hard && s->token.val != '}') {
+    while (!expr_body && !c.why && !c.hard && s->token.val != (top ? TOK_EOF : '}')) {
         if (s->token.val == TOK_EOF) {
             d_bail(&c, "unexpected end");
             break;
@@ -4117,8 +4157,12 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
         d_using_close(&c);
     if (!c.why && !c.hard && c.child_it != &fd->child_list)
         d_bail(&c, "unconsumed function");
-    if (!c.why && !c.hard)
-        d_ret_void(&c);
+    if (!c.why && !c.hard) {
+        if (top)
+            d_final_return(&c, D_ARG(D->nargs + fd->eval_ret_idx));
+        else
+            d_ret_void(&c);
+    }
     if (js_parse_seek_token(s, &endpos))
         c.hard = true;
     s->last_ptr = last_ptr;
@@ -4379,6 +4423,26 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
                         f->emit_k(RegOp::closure, (uint32_t)(D->nargs + i), IR_NO_REG,
                                   f->add_const(ConstKind::func, (uint64_t)fd->vars[i].func_pool_idx));
             }
+            if (scope == fd->body_scope && fd->is_eval) {
+                /* the hoisted global variables and functions */
+                for (int gi = 0; gi < fd->global_var_count; gi++) {
+                    JSGlobalVar *hf = &fd->global_vars[gi];
+                    int cvi = -1;
+                    for (int k = 0; k < fd->closure_var_count && cvi < 0; k++)
+                        if (fd->closure_var[k].var_name == hf->var_name)
+                            cvi = k;
+                    if (cvi < 0) { why = "global variable closure"; break; }
+                    if (hf->cpool_idx >= 0) {
+                        f->emit_k(RegOp::closure, ntemp0, IR_NO_REG,
+                                  f->add_const(ConstKind::func, (uint64_t)hf->cpool_idx));
+                    } else if (hf->force_init) {
+                        f->emit(RegOp::ld_undef, ntemp0);
+                    } else {
+                        continue;
+                    }
+                    f->emit_imm(RegOp::setcv_any, ntemp0, IR_NO_REG, cvi);
+                }
+            }
             for (int vi = fd->scopes[scope].first; vi >= 0;) {
                 JSVarDef *vd = &fd->vars[vi];
                 if (vd->scope_level != scope)
@@ -4545,7 +4609,7 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
                 if (idx >= fd->closure_var_count) { why = "closure index"; goto drop; }
                 uint32_t kc = f->add_const(ConstKind::atom,
                                            (uint64_t)fd->closure_var[idx].var_name | ((uint64_t)idx << 32));
-                RegOp gop = is_put ? RegOp::stglobal :
+                RegOp gop = is_put ? (op == OP_put_var_init ? RegOp::stglobinit : RegOp::stglobal) :
                             op == OP_get_var_undef ? RegOp::ldglobal_undef : RegOp::ldglobal;
                 f->emit_k(gop, reg, IR_NO_REG, kc);
             }

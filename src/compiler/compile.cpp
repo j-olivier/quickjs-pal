@@ -1286,7 +1286,8 @@ static __exception int js_parse_program(JSParseState *s)
 {
     JSFunctionDef *fd = s->cur_func;
     BlockEnv using_be;
-    int idx;
+    JSParsePos direct_start = {};
+    int idx, direct_scope0;
 
     if (next_token(s))
         return -1;
@@ -1308,10 +1309,14 @@ static __exception int js_parse_program(JSParseState *s)
     /* new BlockEnv for potential 'using' declarations */
     push_break_entry(s->cur_func, &using_be,
                      JS_ATOM_NULL, -1, -1, 0);
+    js_parse_get_pos(s, &direct_start);
+    direct_scope0 = fd->scope_count;
     while (s->token.val != TOK_EOF) {
         if (js_parse_source_element(s))
             return -1;
     }
+    if (!s->is_module && js_direct_function(s, fd, &direct_start, direct_scope0, NULL, 0, false) < 0)
+        return -1;
 
     pop_break_entry(s);
     
