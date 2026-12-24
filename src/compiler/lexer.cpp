@@ -239,7 +239,11 @@ typedef struct JSFunctionDef {
     const uint8_t *end_ptr; /* first token after the function, in the parent (direct pass) */
     BOOL end_got_lf;
     /* the class fields parsed in this function, in source order (direct pass) */
-    struct JSFieldMark { const uint8_t *start, *end; BOOL end_got_lf; JSAtom var_name; } *field_marks;
+    struct JSFieldMark { const uint8_t *start, *end; BOOL end_got_lf; JSAtom var_name;
+        JSFunctionDef *finit; /* the function that defines the field */
+        JSAtom name; /* the name of a public or private field, JS_ATOM_NULL if computed */
+        const uint8_t *init_ptr; BOOL init_got_lf; /* the initializer, init_ptr is NULL if none */
+        BOOL is_private, is_block, has_dec; } *field_marks;
     int field_mark_count, field_mark_size;
     struct list_head child_list; /* list of JSFunctionDef.link */
     struct list_head link;

@@ -1284,19 +1284,25 @@ static __exception int emit_class_init_start(JSParseState *s,
     return 0;
 }
 
-static void emit_class_init_end(JSParseState *s, ClassFieldsDef *cf)
+static int js_direct_fields(JSParseState *s, JSFunctionDef *fd, bool brand);
+
+static int emit_class_init_end(JSParseState *s, ClassFieldsDef *cf)
 {
     int cpool_idx;
 
     s->cur_func = cf->fields_init_fd;
     emit_op(s, OP_return_undef);
     s->cur_func = s->cur_func->parent;
+    if (js_direct_fields(s, cf->fields_init_fd,
+                         !cf->is_static && cf->fields_init_fd->byte_code.buf[cf->brand_push_pos] == OP_push_true) < 0)
+        return -1;
 
     cpool_idx = cpool_add(s, JS_NULL);
     cf->fields_init_fd->parent_cpool_idx = cpool_idx;
     emit_op(s, OP_fclosure);
     emit_u32(s, cpool_idx);
     emit_op(s, OP_set_home_object);
+    return 0;
 }
 
 
@@ -1467,9 +1473,12 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 // stack is now: fclosure
                 if (js_expand_array(ctx, &fd->field_marks, &fd->field_mark_size, fd->field_mark_count + 1))
                     goto fail;
+                memset(&fd->field_marks[fd->field_mark_count], 0, sizeof(fd->field_marks[0]));
                 fd->field_marks[fd->field_mark_count].start = block_ptr;
                 fd->field_marks[fd->field_mark_count].end = s->token.ptr;
                 fd->field_marks[fd->field_mark_count].end_got_lf = s->got_lf;
+                fd->field_marks[fd->field_mark_count].finit = cf->fields_init_fd;
+                fd->field_marks[fd->field_mark_count].is_block = TRUE;
                 fd->field_marks[fd->field_mark_count++].var_name = JS_ATOM_NULL;
                 if (push_scope(s) < 0)
                     goto fail;
@@ -1653,6 +1662,8 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
         } else if (prop_type == PROP_TYPE_IDENT && s->token.val != '(') {
             ClassFieldsDef *cf = &class_fields[is_static];
             JSAtom field_var_name = JS_ATOM_NULL;
+            const uint8_t *init_ptr = NULL;
+            BOOL init_got_lf = FALSE, had_dec = mdec_count > 0;
 
             /* class field */
             if (types) {
@@ -1765,6 +1776,8 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             if (s->token.val == '=') {
                 if (next_token(s))
                     goto fail;
+                init_ptr = s->token.ptr;
+                init_got_lf = s->got_lf;
                 if (js_parse_assign_expr(s))
                     goto fail;
             } else {
@@ -1815,9 +1828,16 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 ctx->FreeAtom(mark_var);
                 goto fail;
             }
+            memset(&fd->field_marks[fd->field_mark_count], 0, sizeof(fd->field_marks[0]));
             fd->field_marks[fd->field_mark_count].start = start_ptr;
             fd->field_marks[fd->field_mark_count].end = s->token.ptr;
             fd->field_marks[fd->field_mark_count].end_got_lf = s->got_lf;
+            fd->field_marks[fd->field_mark_count].finit = cf->fields_init_fd;
+            fd->field_marks[fd->field_mark_count].name = ctx->DupAtom(name);
+            fd->field_marks[fd->field_mark_count].init_ptr = init_ptr;
+            fd->field_marks[fd->field_mark_count].init_got_lf = init_got_lf;
+            fd->field_marks[fd->field_mark_count].is_private = is_private;
+            fd->field_marks[fd->field_mark_count].has_dec = had_dec;
             fd->field_marks[fd->field_mark_count++].var_name = mark_var;
         } else {
             JSParseFunctionEnum func_type;
@@ -1966,7 +1986,8 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
         if (var_idx < 0)
             goto fail;
         if (cf->fields_init_fd) {
-            emit_class_init_end(s, cf);
+            if (emit_class_init_end(s, cf))
+                goto fail;
         } else {
             emit_op(s, OP_undefined);
         }
@@ -1999,7 +2020,8 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
     if (class_fields[1].fields_init_fd != NULL) {
         ClassFieldsDef *cf = &class_fields[1];
         emit_op(s, OP_dup);
-        emit_class_init_end(s, cf);
+        if (emit_class_init_end(s, cf))
+            goto fail;
         emit_op(s, OP_call_method);
         emit_u16(s, 0);
         emit_op(s, OP_drop);

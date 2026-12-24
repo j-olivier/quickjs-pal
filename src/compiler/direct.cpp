@@ -4245,6 +4245,101 @@ done:
     return 0;
 }
 
+/* the function that defines the fields of a class: no source of its own, each initializer is read
+   from where it appears in the class body (the marks that the parser recorded) */
+static int js_direct_fields(JSParseState *s, JSFunctionDef *fd, bool brand)
+{
+    JSContext *ctx = s->ctx;
+    JSFunctionDef *pf = fd->parent;
+    DCtx c;
+    JSDirect *D;
+    JSParsePos endpos;
+    const uint8_t *last_ptr = s->last_ptr;
+
+    if (!js_direct_eligible(ctx, fd))
+        return 0;
+    for (int i = 0; i < pf->field_mark_count; i++) {
+        JSFunctionDef::JSFieldMark *m = &pf->field_marks[i];
+        if (m->finit == fd && (m->is_block || m->has_dec)) {
+            js_reg_note_direct(NULL, m->is_block ? "static block" : "field decorator");
+            return 0;
+        }
+    }
+    D = (JSDirect *)ctx->Mallocz(sizeof(*D));
+    if (!D)
+        return -1;
+    memset(&c, 0, sizeof(c)); c.using_scope = -1;
+    c.s = s; c.ctx = ctx; c.fd = fd; c.D = D;
+    c.types = (fd->js_mode & JS_MODE_TYPES) != 0;
+    c.cur_scope = fd->scope_level;
+    c.next_scope = fd->scope_count;
+    c.bound_at = -1;
+    c.child_it = fd->child_list.next;
+    c.anon_at = -1;
+    D->nargs = fd->arg_count;
+    D->nlocals = fd->var_count;
+    js_parse_get_pos(s, &endpos);
+    s->cur_func = fd; /* constants go to the pool of the function */
+    if (brand) {
+        d_op(&c, RegOp::ldthis, d_temp(&c, 0));
+        D->uses_this = true;
+        d_vget(&c, d_temp(&c, 1), JS_ATOM_home_object, 0);
+        c.D->insts[c.D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+        D->uses_home = true;
+        d_op(&c, RegOp::addbrand_any, d_temp(&c, 0), d_temp(&c, 1));
+    }
+    for (int i = 0; i < pf->field_mark_count && !c.why && !c.hard; i++) {
+        JSFunctionDef::JSFieldMark *m = &pf->field_marks[i];
+        uint32_t t0 = d_temp(&c, 0), t1 = d_temp(&c, 1), t2 = d_temp(&c, 2);
+        if (m->finit != fd)
+            continue;
+        d_op(&c, RegOp::ldthis, t0);
+        D->uses_this = true;
+        if (m->name == JS_ATOM_NULL)
+            d_vget(&c, t1, m->var_name, 0);
+        else if (m->is_private)
+            d_vget(&c, t1, m->name, 0);
+        c.anon_at = -1;
+        if (m->init_ptr) {
+            JSParsePos pos;
+            pos.ptr = m->init_ptr; pos.got_lf = m->init_got_lf;
+            if (js_parse_seek_token(s, &pos)) { c.hard = true; break; }
+            if (!d_assign(&c, 2))
+                break;
+        } else {
+            d_op(&c, RegOp::ld_undef, t2);
+        }
+        if (m->name != JS_ATOM_NULL && !m->is_private) {
+            d_name_anon(&c, 2, m->name);
+            d_k(&c, RegOp::deff_any, t0, t2, d_const(&c, ConstKind::atom, d_atom(&c, m->name)));
+        } else {
+            if (c.anon_at == c.D->ninsts && c.anon_d == 2)
+                d_op(&c, RegOp::setnamec_any, t2, t1);
+            d_op(&c, m->is_private ? RegOp::defpriv_any : RegOp::defidx_any, t0, t1, t2);
+        }
+        c.anon_at = -1;
+    }
+    if (!c.why && !c.hard && c.child_it != &fd->child_list)
+        d_bail(&c, "unconsumed function");
+    if (!c.why && !c.hard)
+        d_ret_void(&c);
+    s->cur_func = pf;
+    if (js_parse_seek_token(s, &endpos))
+        c.hard = true;
+    s->last_ptr = last_ptr;
+    if (c.hard) {
+        js_direct_free(ctx, D, false);
+        return -1;
+    }
+    if (c.why) {
+        js_reg_note_direct(NULL, c.why);
+        js_direct_free(ctx, D, false);
+        return 0;
+    }
+    fd->direct = D;
+    return 0;
+}
+
 /* ---- phase 2 ---- */
 
 static uint32_t d_map(uint32_t v, uint32_t ntemp0, uint32_t bt, uint32_t ti0, uint32_t tf0)
