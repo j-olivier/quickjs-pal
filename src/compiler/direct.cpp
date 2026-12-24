@@ -3219,7 +3219,7 @@ static bool d_class_body(DCtx *c, int d, bool is_expr)
         d_setty(c, i, JSStaticType::JS_TYPE_NONE);
 
     while (s->token.val != '}') {
-        bool is_static = false, computed = false, is_star = false, is_async = false, is_priv = false;
+        bool is_static = false, computed = false, is_star = false, is_async = false, is_priv = false, is_acc = false;
         int kind = 0, mflags = 0;
         JSAtom key = JS_ATOM_NULL;
         JSFunctionDef *ch = NULL;
@@ -3263,6 +3263,32 @@ static bool d_class_body(DCtx *c, int d, bool is_expr)
             }
             if (c->types && js_skip_member_modifiers(s, &mflags)) { c->hard = true; return d_bail(c, "lexer error"); }
         }
+        if (c->types && !(mflags & CM_DECLARE) && s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved &&
+            s->token.u.ident.atom == JS_ATOM_accessor) {
+            int nt = peek_token(s, TRUE);
+            if (!(nt == ';' || nt == '}' || nt == '(' || nt == '=' || nt == ':' || nt == '?' || nt == '!' ||
+                  nt == '<' || nt == '\n' || nt == '[' || nt == 0)) {
+                /* auto-accessor: a getter and a setter on the class, then the private storage as a field */
+                JSAtom akey;
+                is_acc = true;
+                D_TRY(d_next(c));
+                if (nmdec || !token_is_ident(s->token.val))
+                    return d_bail(c, "accessor member");
+                akey = d_atom(c, s->token.u.ident.atom);
+                for (int k = 1; k <= 2; k++) {
+                    JSFunctionDef *af = d_take_child(c);
+                    if (!af || af->parent_cpool_idx < 0)
+                        return d_bail(c, "accessor function");
+                    d_op(c, RegOp::mov_any, T, is_static ? dd : dp);
+                    d_k(c, RegOp::closure, d_temp(c, d + 3), IR_NO_REG,
+                        d_const(c, ConstKind::func, (uint64_t)af->parent_cpool_idx));
+                    d_k(c, RegOp::defmethod_any, d_temp(c, d + 4), IR_NO_REG,
+                        d_const(c, ConstKind::atom, (uint64_t)akey | ((uint64_t)k << 32)));
+                }
+                for (int i = d + 2; i < d + 6; i++)
+                    d_setty(c, i, JSStaticType::JS_TYPE_NONE);
+            }
+        }
         start = s->token.ptr;
         if (c->field_next < c->fd->field_mark_count && c->fd->field_marks[c->field_next].start == start) {
             /* a field: its initializer is compiled in the fields function of the class */
@@ -3277,6 +3303,14 @@ static bool d_class_body(DCtx *c, int d, bool is_expr)
                     return d_bail(c, "computed field name");
                 d_op(c, RegOp::topkey_any, d_temp(c, d + 3), d_temp(c, d + 3));
                 d_vput(c, d_temp(c, d + 3), fm->var_name, 1);
+                d_setty(c, d + 3, JSStaticType::JS_TYPE_NONE);
+            } else if (is_acc) {
+                JSAtom pn;
+                if (fm->name == JS_ATOM_NULL || !fm->is_private)
+                    return d_bail(c, "accessor storage");
+                pn = d_atom(c, fm->name);
+                d_k(c, RegOp::privsym_any, d_temp(c, d + 3), IR_NO_REG, d_const(c, ConstKind::atom, (uint64_t)pn));
+                d_vput(c, d_temp(c, d + 3), pn, 1);
                 d_setty(c, d + 3, JSStaticType::JS_TYPE_NONE);
             } else if (s->token.val == TOK_PRIVATE_NAME) {
                 JSAtom pn = d_atom(c, s->token.u.ident.atom);
