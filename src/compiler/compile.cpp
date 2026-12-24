@@ -258,6 +258,12 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
         fd->direct = NULL;
     }
 
+    if (!b->direct_ir) {
+        /* census of the functions that run from converted stack code */
+        static const char *kn[] = { "stack: stmt", "stack: var", "stack: expr", "stack: arrow", "stack: getter", "stack: setter", "stack: method", "stack: static init", "stack: constructor", "stack: derived constructor" };
+        js_reg_note_direct(NULL, fd->is_eval ? "stack: eval code" : !fd->parent ? "stack: top level" : fd->parent_cpool_idx < 0 ? "stack: no parent slot" : kn[(int)fd->func_type]);
+    }
+
     b->has_prototype = fd->has_prototype;
     b->has_simple_parameter_list = fd->has_simple_parameter_list;
     b->js_mode = fd->js_mode;
