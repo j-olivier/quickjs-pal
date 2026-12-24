@@ -51,7 +51,7 @@ struct JSDirect {
     JSAtom *atoms; int natoms, atoms_size;
     int nlabels, maxtemp;
     int nargs, nlocals;
-    bool uses_this, uses_priv;
+    bool uses_this, uses_priv, uses_home;
     bool uses_arguments, uses_newtarget, uses_funcname;
     IRFunc *ir;
 };
@@ -859,6 +859,43 @@ static bool d_primary(DCtx *c, int d)
                 return d_bail(c, "parenthesized callee");
         }
         return true;
+    case TOK_SUPER: {
+        if (!d_next(c))
+            return false;
+        if (s->token.val != '.' && s->token.val != '[')
+            return d_bail(c, "super call");
+        if (!c->fd->super_allowed)
+            return d_bail(c, "super outside a method");
+        d_op(c, RegOp::ldthis, t);
+        c->D->uses_this = true;
+        d_vget(c, d_temp(c, d + 1), JS_ATOM_home_object, 0);
+        c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+        c->D->uses_home = true;
+        d_op(c, RegOp::getsuper_any, d_temp(c, d + 1), d_temp(c, d + 1));
+        if (s->token.val == '.') {
+            JSValue kv;
+            int idx;
+            D_TRY(d_next(c));
+            if (!token_is_ident(s->token.val))
+                return d_bail(c, "unsupported member name");
+            kv = c->ctx->AtomToString(s->token.u.ident.atom);
+            if (JS_IsException(kv)) { c->hard = true; return d_bail(c, "out of memory"); }
+            idx = cpool_add(s, kv);
+            if (idx < 0) { c->hard = true; return d_bail(c, "out of memory"); }
+            d_ldk_cpool(c, d_temp(c, d + 2), idx);
+            D_TRY(d_next(c));
+        } else {
+            D_TRY(d_next(c));
+            D_TRY(d_expr(c, d + 2));
+            D_TRY(d_expect(c, ']'));
+        }
+        d_op(c, RegOp::getsuperval_any, t, t);
+        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+        d_set_lv(c, 5, d);
+        c->last_kind = 1;
+        c->last_end = c->D->ninsts;
+        return true;
+    }
     case TOK_THIS:
         if (!d_next(c))
             return false;
@@ -1619,9 +1656,6 @@ static bool d_unary(DCtx *c, int d)
         c->lv.kind = 0; c->last_kind = 0;
         break;
     }
-    case TOK_SUPER:
-        ok = d_bail(c, "unsupported unary");
-        break;
     default:
         ok = d_postfix(c, d);
         break;
@@ -1967,6 +2001,24 @@ static bool d_assign(DCtx *c, int d)
                     d_op(c, RegOp::mov_any, t, d_temp(c, d + 1));
                     d_setty(c, d, d_ty(c, d + 1));
                 }
+            }
+        } else if (c->lv.kind == 5) {
+            DInst *g = &D->insts[D->ninsts - 1];
+            if (tok == '=') {
+                D->ninsts--;
+                ok = d_assign(c, d + 3);
+            } else {
+                g->a = d_temp(c, d + 3);
+                d_setty(c, d + 3, JSStaticType::JS_TYPE_NONE);
+                ok = d_assign(c, d + 4);
+                if (ok)
+                    d_setty(c, d + 3, d_binval(c, cop, d_temp(c, d + 3), d_temp(c, d + 4),
+                                               JSStaticType::JS_TYPE_NONE, d_ty(c, d + 4)));
+            }
+            if (ok) {
+                d_op(c, RegOp::putsuperval_any, t);
+                d_op(c, RegOp::mov_any, t, d_temp(c, d + 3));
+                d_setty(c, d, d_ty(c, d + 3));
             }
         } else if (c->lv.kind == 3 && tok == '=') {
             JSStaticType lo = c->lv_obj, li = c->lv_idx;
@@ -3745,7 +3797,7 @@ static bool d_stmt(DCtx *c)
     case TOK_AWAIT: case TOK_YIELD:
     case TOK_NUMBER: case TOK_STRING: case TOK_TEMPLATE: case '(': case '[': case TOK_NEW: case '-': case '+': case '!':
     case '~': case TOK_INC: case TOK_DEC: case TOK_TYPEOF: case TOK_VOID: case TOK_NULL: case TOK_DELETE: case '/':
-    case TOK_TRUE: case TOK_FALSE: case TOK_THIS:
+    case TOK_TRUE: case TOK_FALSE: case TOK_THIS: case TOK_SUPER:
         ok = d_expr(c, c->base) && d_semi(c);
         break;
     default:
@@ -4087,6 +4139,11 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
         if (fd->this_var_idx < 0)
             return -1;
     }
+    if (D->uses_home && fd->home_object_var_idx < 0) {
+        fd->home_object_var_idx = add_var(ctx, fd, JS_ATOM_home_object);
+        if (fd->home_object_var_idx < 0)
+            return -1;
+    }
     if (D->uses_newtarget && fd->new_target_var_idx < 0) {
         fd->new_target_var_idx = add_var(ctx, fd, JS_ATOM_new_target);
         if (fd->new_target_var_idx < 0)
@@ -4111,7 +4168,7 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
         goto drop;
     }
     D->nlocals = fd->var_count;
-    if (fd->arguments_arg_idx >= 0 || fd->home_object_var_idx >= 0 || fd->this_active_func_var_idx >= 0) {
+    if (fd->arguments_arg_idx >= 0 || (fd->home_object_var_idx >= 0 && !D->uses_home) || fd->this_active_func_var_idx >= 0) {
         why = "implicit variable";
         goto drop;
     }
@@ -4165,6 +4222,9 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
         f->emit_imm(RegOp::special_any, (uint32_t)(D->nargs + fd->arguments_var_idx), IR_NO_REG,
                     (int32_t)(mapped_args ? OPSpecialObjectEnum::OP_SPECIAL_OBJECT_MAPPED_ARGUMENTS
                                           : OPSpecialObjectEnum::OP_SPECIAL_OBJECT_ARGUMENTS));
+    if (fd->home_object_var_idx >= 0)
+        f->emit_imm(RegOp::special_any, (uint32_t)(D->nargs + fd->home_object_var_idx), IR_NO_REG,
+                    (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_HOME_OBJECT);
     if (fd->func_var_idx >= 0)
         f->emit_imm(RegOp::special_any, (uint32_t)(D->nargs + fd->func_var_idx), IR_NO_REG,
                     (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_THIS_FUNC);
