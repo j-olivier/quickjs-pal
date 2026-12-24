@@ -108,6 +108,7 @@ struct DCtx {
     int anon_class = -1;      /* the defclass instruction of an anonymous class expression, or -1 */
     int anon_at, anon_d;      /* an anonymous function was just created in temp anon_d, ninsts == anon_at */
     int anon_k;               /* index of the instruction to name it */
+    int ns_ri;                /* next exported statement of a namespace body */
     int tdepth;               /* active exception handlers */
     int fin;                  /* of which belong to a try with a finally block */
     DFin fins[8];             /* the try-finally statements being compiled, innermost last */
@@ -3504,12 +3505,94 @@ static bool d_skip_module_clause(DCtx *c)
     return d_semi(c);
 }
 
+/* copy a variable of the namespace body onto the namespace object (argument 0) */
+static void d_ns_define(DCtx *c, JSAtom a, int d)
+{
+    JSAtom nsarg = c->fd->args[0].var_name;
+    d_atom(c, nsarg);
+    d_vget(c, d_temp(c, d), nsarg, 0);
+    c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+    d_vget(c, d_temp(c, d + 1), a, 0);
+    c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+    d_atom(c, a);
+    d_k(c, RegOp::deff_any, d_temp(c, d), d_temp(c, d + 1), d_const(c, ConstKind::atom, a));
+}
+
+/* after the declaration of exported names: see js_namespace_export_sync */
+static void d_ns_sync(DCtx *c, int first, int end)
+{
+    JSFunctionDef *fd = c->fd;
+    for (int i = first; i < end; i++) {
+        JSAtom a = fd->vars[i].var_name;
+        bool dup = false;
+        char buf[8];
+        if (a == JS_ATOM_NULL || a == JS_ATOM__default_ || a == JS_ATOM_this ||
+            a == JS_ATOM_new_target || a == JS_ATOM_arguments)
+            continue;
+        const char *nm = JS_AtomGetStr(c->ctx, buf, sizeof(buf), a);
+        if (nm[0] == '<' || nm[0] == '#' || nm[0] == '*')
+            continue;
+        for (int j = first; j < i; j++)
+            if (fd->vars[j].var_name == a)
+                dup = true;
+        if (!dup)
+            d_ns_define(c, a, c->base);
+    }
+}
+
+/* namespace N { ... }: the body is a function called with the namespace object */
+static bool d_namespace(DCtx *c, bool exported)
+{
+    JSParseState *s = c->s;
+    int d = c->base;
+    uint32_t t = d_temp(c, d), v = d_temp(c, d + 1);
+    uint32_t lhave = d_label(c);
+    JSFunctionDef *ch;
+    D_TRY(d_next(c));
+    if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
+        return d_bail(c, "namespace name");
+    JSAtom name = d_atom(c, s->token.u.ident.atom);
+    D_TRY(d_next(c));
+    if (s->token.val != '{')
+        return d_bail(c, "dotted namespace");
+    ch = d_take_child(c);
+    if (!ch || !ch->is_namespace || ch->parent_cpool_idx < 0)
+        return d_bail(c, "namespace body");
+    d_k(c, RegOp::closure, t, IR_NO_REG, d_const(c, ConstKind::func, (uint64_t)ch->parent_cpool_idx));
+    D_TRY(d_skip_child(c, ch));
+    d_vget(c, v, name, 0);
+    d_jump(c, RegOp::jtrue_any, v, lhave);
+    d_op(c, RegOp::new_object, v);
+    d_vput(c, v, name, 0);
+    d_bind(c, lhave);
+    d_call(c, RegOp::call, t, t, IR_NO_REG, v, 1);
+    if (exported)
+        d_ns_define(c, name, d);
+    return true;
+}
+
 static bool d_stmt(DCtx *c)
 {
     JSParseState *s = c->s;
     bool ok = true;
 
     d_here(c);
+    if (c->types && c->fd->is_namespace && s->token.val == TOK_EXPORT) {
+        int ri;
+        D_TRY(d_next(c));
+        if (s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_namespace &&
+            peek_token(s, TRUE) == TOK_IDENT)
+            return d_namespace(c, true);
+        ri = c->ns_ri++;
+        D_TRY(d_stmt(c));
+        if (ri >= c->fd->ns_range_count)
+            return d_bail(c, "namespace export");
+        d_ns_sync(c, c->fd->ns_ranges[2 * ri], c->fd->ns_ranges[2 * ri + 1]);
+        return !c->why && !c->hard;
+    }
+    if (c->types && s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_namespace &&
+        peek_token(s, TRUE) == TOK_IDENT && !s->token.u.ident.is_reserved)
+        return d_namespace(c, false);
     if (c->fd->module && (s->token.val == TOK_IMPORT || s->token.val == TOK_EXPORT)) {
         if (s->token.val == TOK_IMPORT) {
             int nt = peek_token(s, FALSE);
@@ -4279,8 +4362,6 @@ static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
         return false;
     if (fd->is_eval && ((fd->func_kind != JS_FUNC_NORMAL && !(fd->module && fd->func_kind == JS_FUNC_ASYNC)) || (fd->eval_ret_idx < 0 && !fd->module)))
         why = "ineligible: eval code";
-    else if (fd->is_namespace)
-        why = "ineligible: namespace body";
     else if (fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT &&
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_VAR &&
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_EXPR &&

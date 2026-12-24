@@ -2008,6 +2008,12 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
                 goto fail;
             if (js_namespace_export_sync(s, first))
                 goto fail;
+            if (js_expand_array(s->ctx, &s->cur_func->ns_ranges, &s->cur_func->ns_range_size,
+                                2 * s->cur_func->ns_range_count + 2))
+                goto fail;
+            s->cur_func->ns_ranges[2 * s->cur_func->ns_range_count] = first;
+            s->cur_func->ns_ranges[2 * s->cur_func->ns_range_count + 1] = s->cur_func->var_count;
+            s->cur_func->ns_range_count++;
             break;
         }
         return js_parse_error(s, "export is only valid at the top level of a module");

@@ -257,7 +257,9 @@ typedef struct JSFunctionDef {
     BOOL has_prototype; /* true if a prototype field is necessary */
     BOOL has_simple_parameter_list;
     BOOL is_namespace; /* body of a TypeScript namespace */
-    BOOL ns_sync; /* assigns an exported namespace variable: not eligible for direct emission */
+    BOOL ns_sync; /* assigns an exported namespace variable */
+    int *ns_ranges; /* namespace body: (first, end) variable indexes of each exported statement */
+    int ns_range_count, ns_range_size;
     BOOL has_parameter_expressions; /* if true, an argument scope is created */
     BOOL has_use_strict; /* to reject directive in special cases */
     BOOL has_eval_call; /* true if the function contains a call to eval() */
