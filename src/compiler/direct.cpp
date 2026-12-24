@@ -1150,17 +1150,25 @@ static bool d_primary(DCtx *c, int d)
                 d_op(c, RegOp::copydata_any, t, d_temp(c, d + 1));
                 goto next_member;
             }
-            if (s->token.val == '*')
-                return d_bail(c, "unsupported property");
-            if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved &&
+            if (s->token.val == '*') {
+                D_TRY(d_next(c));
+                mkind = 1;
+            } else if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved &&
                 (s->token.u.ident.atom == JS_ATOM_get || s->token.u.ident.atom == JS_ATOM_set ||
                  s->token.u.ident.atom == JS_ATOM_async)) {
                 int nt = peek_token(s, FALSE);
                 if (!(nt == '(' || nt == ',' || nt == ':' || nt == '}' || nt == '=')) {
-                    if (s->token.u.ident.atom == JS_ATOM_async)
-                        return d_bail(c, "unsupported property");
-                    mkind = s->token.u.ident.atom == JS_ATOM_get ? 2 : 3;
-                    D_TRY(d_next(c));
+                    if (s->token.u.ident.atom == JS_ATOM_async) {
+                        D_TRY(d_next(c));
+                        if (s->got_lf)
+                            return d_bail(c, "async line break");
+                        mkind = 1;
+                        if (s->token.val == '*')
+                            D_TRY(d_next(c));
+                    } else {
+                        mkind = s->token.u.ident.atom == JS_ATOM_get ? 2 : 3;
+                        D_TRY(d_next(c));
+                    }
                 }
             }
             if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) {
