@@ -1111,7 +1111,14 @@ static __exception int js_parse_function_decl2(JSParseState *s,
 
     if (fd->is_namespace && s->token.val == '.') {
         /* 'namespace A.B { }': B is an exported namespace inside A */
-        if (next_token(s) || js_parse_namespace_decl(s, TRUE))
+        if (next_token(s))
+            goto fail;
+        js_parse_get_pos(s, &direct_start);
+        direct_scope0 = fd->scope_count;
+        if (js_parse_namespace_decl(s, TRUE))
+            goto fail;
+        fd->ns_dotted = TRUE;
+        if (js_direct_function(s, fd, &direct_start, direct_scope0, NULL, 0, FALSE) < 0)
             goto fail;
         goto namespace_dotted;
     }

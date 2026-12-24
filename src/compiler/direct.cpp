@@ -3762,20 +3762,21 @@ static void d_ns_sync(DCtx *c, int first, int end)
 }
 
 /* namespace N { ... }: the body is a function called with the namespace object */
-static bool d_namespace(DCtx *c, bool exported)
+static bool d_namespace(DCtx *c, bool exported, bool keyword = true)
 {
     JSParseState *s = c->s;
     int d = c->base;
     uint32_t t = d_temp(c, d), v = d_temp(c, d + 1);
     uint32_t lhave = d_label(c);
     JSFunctionDef *ch;
-    D_TRY(d_next(c));
+    if (keyword)
+        D_TRY(d_next(c));
     if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
         return d_bail(c, "namespace name");
     JSAtom name = d_atom(c, s->token.u.ident.atom);
     D_TRY(d_next(c));
-    if (s->token.val != '{')
-        return d_bail(c, "dotted namespace");
+    if (s->token.val != '{' && s->token.val != '.')
+        return d_bail(c, "namespace name");
     ch = d_take_child(c);
     if (!ch || !ch->is_namespace || ch->parent_cpool_idx < 0)
         return d_bail(c, "namespace body");
@@ -4709,7 +4710,9 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
         if (!c.why && !c.hard && s->token.val == TOK_EOF)
             d_bail(&c, "unexpected end");
     }
-    while (!expr_body && !c.why && !c.hard && s->token.val != (top ? TOK_EOF : '}')) {
+    if (fd->ns_dotted && !c.why && !c.hard)
+        d_namespace(&c, true, false);
+    while (!fd->ns_dotted && !expr_body && !c.why && !c.hard && s->token.val != (top ? TOK_EOF : '}')) {
         if (s->token.val == TOK_EOF) {
             d_bail(&c, "unexpected end");
             break;

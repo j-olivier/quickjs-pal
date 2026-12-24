@@ -259,6 +259,7 @@ typedef struct JSFunctionDef {
     BOOL has_prototype; /* true if a prototype field is necessary */
     BOOL has_simple_parameter_list;
     BOOL is_namespace; /* body of a TypeScript namespace */
+    BOOL ns_dotted;    /* 'namespace A.B': the body of A is the declaration of B */
     BOOL ns_sync; /* assigns an exported namespace variable */
     JSAtom *hid; int hid_count, hid_size; /* hidden decorator variables, in definition order (direct pass) */
     int *ns_ranges; /* namespace body: (first, end) variable indexes of each exported statement */
