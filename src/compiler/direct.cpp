@@ -4834,7 +4834,7 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
         goto drop;
     }
     D->nlocals = fd->var_count;
-    if (fd->arguments_arg_idx >= 0 || (fd->this_active_func_var_idx >= 0 && !fd->is_derived_class_constructor)) {
+    if (fd->arguments_arg_idx >= 0 && fd->arguments_var_idx < 0) {
         why = "implicit variable";
         goto drop;
     }
@@ -4888,6 +4888,8 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
         f->emit_imm(RegOp::special_any, (uint32_t)(D->nargs + fd->arguments_var_idx), IR_NO_REG,
                     (int32_t)(mapped_args ? OPSpecialObjectEnum::OP_SPECIAL_OBJECT_MAPPED_ARGUMENTS
                                           : OPSpecialObjectEnum::OP_SPECIAL_OBJECT_ARGUMENTS));
+    if (fd->arguments_var_idx >= 0 && fd->arguments_arg_idx >= 0)
+        f->emit(RegOp::mov_any, (uint32_t)(D->nargs + fd->arguments_arg_idx), (uint32_t)(D->nargs + fd->arguments_var_idx));
     if (fd->home_object_var_idx >= 0)
         f->emit_imm(RegOp::special_any, (uint32_t)(D->nargs + fd->home_object_var_idx), IR_NO_REG,
                     (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_HOME_OBJECT);
