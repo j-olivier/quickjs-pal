@@ -243,7 +243,9 @@ typedef struct JSFunctionDef {
         JSFunctionDef *finit; /* the function that defines the field */
         JSAtom name; /* the name of a public or private field, JS_ATOM_NULL if computed */
         const uint8_t *init_ptr; BOOL init_got_lf; /* the initializer, init_ptr is NULL if none */
-        BOOL is_private, is_block, has_dec; } *field_marks;
+        BOOL is_private, is_block, has_dec;
+        JSAtom fdec[8]; int fdec_count; /* the hidden variables holding the field decorator results */
+    } *field_marks;
     int field_mark_count, field_mark_size;
     struct list_head child_list; /* list of JSFunctionDef.link */
     struct list_head link;
@@ -258,6 +260,7 @@ typedef struct JSFunctionDef {
     BOOL has_simple_parameter_list;
     BOOL is_namespace; /* body of a TypeScript namespace */
     BOOL ns_sync; /* assigns an exported namespace variable */
+    JSAtom *hid; int hid_count, hid_size; /* hidden decorator variables, in definition order (direct pass) */
     int *ns_ranges; /* namespace body: (first, end) variable indexes of each exported statement */
     int ns_range_count, ns_range_size;
     BOOL has_parameter_expressions; /* if true, an argument scope is created */

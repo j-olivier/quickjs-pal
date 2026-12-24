@@ -919,6 +919,14 @@ static __exception int js_class_accessor_fd(JSParseState *s, BOOL is_set, JSAtom
 /* decorators ("use types" mode): '@expr' lists before a class or a class member.
    Each expression is evaluated where it appears and kept in a hidden variable;
    the variable names are left in s->dec_atoms. */
+static int js_note_hidden(JSFunctionDef *fd, JSAtom a)
+{
+    if (js_expand_array(fd->ctx, &fd->hid, &fd->hid_size, fd->hid_count + 1))
+        return -1;
+    fd->hid[fd->hid_count++] = fd->ctx->DupAtom(a);
+    return 0;
+}
+
 static __exception int js_parse_decorators(JSParseState *s)
 {
     JSContext *ctx = s->ctx;
@@ -937,7 +945,7 @@ static __exception int js_parse_decorators(JSParseState *s)
         a = ctx->NewAtomLen(buf, strlen(buf));
         if (a == JS_ATOM_NULL)
             return -1;
-        if (define_var(s, fd, a, JSVarDefEnum::JS_VAR_DEF_CONST) < 0) {
+        if (define_var(s, fd, a, JSVarDefEnum::JS_VAR_DEF_CONST) < 0 || js_note_hidden(fd, a)) {
             ctx->FreeAtom(a);
             return -1;
         }
@@ -1132,7 +1140,8 @@ static void js_emit_decorators_apply(JSParseState *s, JSAtom *list, int n, const
             char buf[32];
             snprintf(buf, sizeof(buf), "<decctx%d>", s->acc_count++);
             cx = s->ctx->NewAtomLen(buf, strlen(buf));
-            if (cx != JS_ATOM_NULL && define_var(s, s->cur_func, cx, JSVarDefEnum::JS_VAR_DEF_CONST) >= 0) {
+            if (cx != JS_ATOM_NULL && define_var(s, s->cur_func, cx, JSVarDefEnum::JS_VAR_DEF_CONST) >= 0 &&
+                js_note_hidden(s->cur_func, cx) >= 0) {
                 emit_op(s, OP_dup);
                 emit_op(s, OP_scope_put_var_init);
                 emit_atom(s, cx);
@@ -1664,6 +1673,8 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             JSAtom field_var_name = JS_ATOM_NULL;
             const uint8_t *init_ptr = NULL;
             BOOL init_got_lf = FALSE, had_dec = mdec_count > 0;
+            JSAtom mark_fdec[8];
+            int mark_fdec_count = 0;
 
             /* class field */
             if (types) {
@@ -1716,7 +1727,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                     v = ctx->NewAtomLen(buf, strlen(buf));
                     if (v == JS_ATOM_NULL)
                         goto fail;
-                    if (define_var(s, fd, v, JSVarDefEnum::JS_VAR_DEF_CONST) < 0) {
+                    if (define_var(s, fd, v, JSVarDefEnum::JS_VAR_DEF_CONST) < 0 || js_note_hidden(fd, v)) {
                         ctx->FreeAtom(v);
                         goto fail;
                     }
@@ -1784,6 +1795,9 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 emit_op(s, OP_undefined);
             }
             /* stack: this value -> this value' */
+            mark_fdec_count = finit_count;
+            for (int fi = 0; fi < finit_count; fi++)
+                mark_fdec[fi] = finit[fi];
             for (int fi = 0; fi < finit_count; fi++) {
                 int label_skip = new_label(s), label_end = new_label(s);
                 JSAtom v = finit[fi];
@@ -1838,6 +1852,9 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             fd->field_marks[fd->field_mark_count].init_got_lf = init_got_lf;
             fd->field_marks[fd->field_mark_count].is_private = is_private;
             fd->field_marks[fd->field_mark_count].has_dec = had_dec;
+            fd->field_marks[fd->field_mark_count].fdec_count = mark_fdec_count;
+            for (int fi = 0; fi < mark_fdec_count; fi++)
+                fd->field_marks[fd->field_mark_count].fdec[fi] = mark_fdec[fi];
             fd->field_marks[fd->field_mark_count++].var_name = mark_var;
         } else {
             JSParseFunctionEnum func_type;

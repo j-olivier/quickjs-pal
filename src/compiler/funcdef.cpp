@@ -134,6 +134,9 @@ static void js_free_function_def(JSContext *ctx, JSFunctionDef *fd)
         ctx->FreeAtom(fd->field_marks[i].name);
     }
     ctx->Free(fd->field_marks);
+    for (int i = 0; i < fd->hid_count; i++)
+        ctx->FreeAtom(fd->hid[i]);
+    ctx->Free(fd->hid);
     ctx->Free(fd->ns_ranges);
     ctx->Free(fd->jump_slots);
     ctx->Free(fd->label_slots);
