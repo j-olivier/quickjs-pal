@@ -1303,9 +1303,16 @@ static bool d_postfix(DCtx *c, int d)
             if (tok == '(' && !d_next(c))
                 return false;
             uint64_t csig = 0;
+            bool wcall = false;
             if (last && last->kind == DK_VGET && last->a == t) {
-                last->thisreg = 1; /* a call target: phase 2 checks the signature */
-                last->sig = csig = d_callee_sig(c, (JSAtom)last->imm);
+                if (has_with_scope(c->fd, c->cur_scope)) {
+                    /* a binding found in a with object is called with that object as this */
+                    last->thisreg = 2;
+                    wcall = method = true;
+                } else {
+                    last->thisreg = 1; /* a call target: phase 2 checks the signature */
+                    last->sig = csig = d_callee_sig(c, (JSAtom)last->imm);
+                }
             }
             d_setty(c, d, JSStaticType::JS_TYPE_NONE);
             if (c->last_kind != 0 && last && c->D->ninsts == c->last_end && last->kind == DK_PLAIN &&
@@ -1318,14 +1325,18 @@ static bool d_postfix(DCtx *c, int d)
             }
             bool spread = false;
             if (opt_call)
-                chain_test(method ? d_temp(c, d + 1) : t);
+                chain_test(method && !wcall ? d_temp(c, d + 1) : t);
             if (method) {
                 D_TRY(args(d + 2, &spread));
-                if (spread) {
+                if (spread && wcall) {
+                    /* func, this, array are in place */
+                } else if (spread) {
                     /* func, this, array */
                     d_op(c, RegOp::mov_any, d_temp(c, d + 3), t);
                     d_op(c, RegOp::mov_any, t, d_temp(c, d + 1));
                     d_op(c, RegOp::mov_any, d_temp(c, d + 1), d_temp(c, d + 3));
+                } else if (wcall) {
+                    d_call(c, RegOp::callm, t, t, d_temp(c, d + 1), d_temp(c, d + 2), argc);
                 } else {
                     d_call(c, RegOp::callm, t, d_temp(c, d + 1), t, d_temp(c, d + 2), argc);
                 }
@@ -3565,6 +3576,18 @@ static bool d_stmt(DCtx *c)
         ok = d_next(c); /* '}' */
         break;
     }
+    case TOK_WITH: {
+        int prev;
+        if (c->fd->js_mode & JS_MODE_STRICT) { ok = d_bail(c, "unsupported statement"); break; }
+        if (!d_next(c)) { ok = false; break; }
+        if (!d_paren_expr(c, c->base)) { ok = false; break; }
+        prev = d_push_scope(c);
+        d_op(c, RegOp::toobj_any, d_temp(c, c->base), d_temp(c, c->base));
+        d_vput(c, d_temp(c, c->base), JS_ATOM__with_, 1);
+        if (!d_stmt(c)) { ok = false; break; }
+        d_pop_scope(c, prev);
+        break;
+    }
     case TOK_INTERFACE:
         if (!(c->fd->js_mode & JS_MODE_TYPES) || peek_token(s, TRUE) != TOK_IDENT) {
             ok = d_bail(c, "unsupported statement");
@@ -4083,29 +4106,86 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
             int nvars_before = fd->var_count;
             int r;
 
+            bool get_ref = !is_put && in->thisreg == 2;
             if (is_put)
                 scope_op = in->c == 1 ? OP_scope_put_var_init : OP_scope_put_var;
             else
-                scope_op = in->c == 1 ? OP_scope_get_var_undef : OP_scope_get_var;
+                scope_op = get_ref ? OP_scope_get_ref : in->c == 1 ? OP_scope_get_var_undef : OP_scope_get_var;
             memset(&ls, 0, sizeof(ls));
             js_dbuf_init(ctx, &bc);
             r = resolve_scope_var(ctx, fd, atom, (int)in->b, scope_op, &bc, Span<uint8_t>(), &ls, 0);
-            kind = r < 0 ? DR_NONE : d_decode(bc.buf, (int)bc.size, &idx, &op, &chk);
-            int dbg_op = bc.size ? (int)bc.buf[0] : -1, dbg_len = (int)bc.size;
+            const uint8_t *tb = bc.buf;
+            int tl = (int)bc.size, wpos = 0;
+            uint32_t lend = IR_NO_LABEL;
+            if (r >= 0) {
+                /* tests of with objects: [get_loc|get_var_ref idx; with_xxx_var atom label flag]* then the access */
+                uint32_t sc = reg + 1;
+                while (wpos + 13 <= tl && (tb[wpos] == OP_get_loc || tb[wpos] == OP_get_var_ref) &&
+                       (tb[wpos + 3] == OP_with_get_var || tb[wpos + 3] == OP_with_put_var ||
+                        tb[wpos + 3] == OP_with_get_ref)) {
+                    int widx = tb[wpos + 1] | (tb[wpos + 2] << 8), wop = tb[wpos + 3];
+                    uint32_t obj = (is_put || get_ref) ? sc : reg;
+                    uint32_t lnot;
+                    if (in->a >= 0x100 || (is_put ? wop != OP_with_put_var : get_ref ? wop != OP_with_get_ref : wop != OP_with_get_var)) {
+                        why = "with access";
+                        goto drop;
+                    }
+                    if (tb[wpos] == OP_get_loc) {
+                        if (widx >= D->nlocals) { why = "variable index"; goto drop; }
+                        f->emit(RegOp::mov_any, obj, (uint32_t)D->nargs + (uint32_t)widx);
+                    } else {
+                        if (widx >= fd->closure_var_count) { why = "closure index"; goto drop; }
+                        f->emit_imm(RegOp::getcv_any, obj, IR_NO_REG, widx);
+                    }
+                    if (lend == IR_NO_LABEL)
+                        lend = f->new_label();
+                    lnot = f->new_label();
+                    f->emit_k(RegOp::withhas_any, bt, obj, f->add_const(ConstKind::atom, (uint64_t)atom | ((uint64_t)tb[wpos + 12] << 32)));
+                    f->emit_jump(RegOp::jfalse_boolean, bt, IR_NO_REG, lnot);
+                    {
+                        uint32_t kc = f->add_const(ConstKind::atom, (uint64_t)atom);
+                        if (is_put)
+                            f->emit_k(RegOp::withput_any, obj, reg, kc);
+                        else if (get_ref)
+                            f->emit_k(RegOp::withref_any, reg, obj, kc);
+                        else
+                            f->emit_k(RegOp::withget_any, reg, reg, kc);
+                    }
+                    f->emit_jump(RegOp::jmp, IR_NO_REG, IR_NO_REG, lend);
+                    f->bind(lnot);
+                    wpos += 13;
+                }
+                if (lend != IR_NO_LABEL) {
+                    if (tl - wpos < 5 || tb[tl - 5] != OP_label) { why = "with access"; goto drop; }
+                    tl -= 5;
+                }
+                if (get_ref) {
+                    if (wpos >= tl || tb[wpos] != OP_undefined) { why = "with access"; goto drop; }
+                    wpos++;
+                    f->emit(RegOp::ld_undef, reg + 1);
+                }
+            }
+            kind = r < 0 ? DR_NONE : d_decode(tb + wpos, tl - wpos, &idx, &op, &chk);
+            int dbg_op = tl > wpos ? (int)tb[wpos] : -1, dbg_len = tl - wpos;
             uint32_t terr_atom = 0; int terr_type = 0;
-            if (dbg_len == 6 && dbg_op == OP_throw_error) { terr_atom = get_u32(bc.buf + 1); terr_type = bc.buf[5]; }
+            if (dbg_len == 6 && dbg_op == OP_throw_error) { terr_atom = get_u32(tb + wpos + 1); terr_type = tb[wpos + 5]; }
             free_bytecode_atoms(rt, ByteSpan(bc.buf, bc.size), TRUE);
             dbuf_free(&bc);
             if (r < 0) {
                 ret = -1;
                 goto drop_silent;
             }
-            if (fd->var_count == nvars_before && kind == DR_NONE && is_put && dbg_len == 1 && dbg_op == OP_drop)
+            if (fd->var_count == nvars_before && kind == DR_NONE && is_put && dbg_len == 1 && dbg_op == OP_drop) {
+                if (lend != IR_NO_LABEL)
+                    f->bind(lend);
                 break;  /* a store which is silently ignored */
+            }
             if (fd->var_count == nvars_before && kind == DR_NONE && dbg_len == 6 && dbg_op == OP_throw_error &&
                 terr_atom == (uint32_t)atom) {
                 uint32_t kc = f->add_const(ConstKind::atom, (uint64_t)atom | ((uint64_t)terr_type << 32));
                 f->emit_k(RegOp::throwerr, reg, IR_NO_REG, kc);
+                if (lend != IR_NO_LABEL)
+                    f->bind(lend);
                 break;
             }
             if (kind == DR_NONE || fd->var_count != nvars_before) {
@@ -4169,6 +4249,8 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
                             op == OP_get_var_undef ? RegOp::ldglobal_undef : RegOp::ldglobal;
                 f->emit_k(gop, reg, IR_NO_REG, kc);
             }
+            if (lend != IR_NO_LABEL)
+                f->bind(lend);
             break;
         }
         default: {
