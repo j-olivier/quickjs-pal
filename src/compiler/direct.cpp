@@ -4037,7 +4037,7 @@ static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
         return false;
     if (rt->direct == 1 && !(fd->js_mode & JS_MODE_TYPES))
         return false;
-    if (fd->is_eval && (fd->module || fd->eval_type != JS_EVAL_TYPE_GLOBAL || fd->func_kind != JS_FUNC_NORMAL || fd->eval_ret_idx < 0))
+    if (fd->is_eval && (fd->module || (fd->eval_type != JS_EVAL_TYPE_GLOBAL && fd->eval_type != JS_EVAL_TYPE_INDIRECT) || fd->func_kind != JS_FUNC_NORMAL || fd->eval_ret_idx < 0))
         why = "ineligible: eval code";
     else if (fd->has_eval_call)
         why = "ineligible: direct eval call";
@@ -4051,7 +4051,8 @@ static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR &&
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD &&
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_GETTER &&
-        fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_SETTER)
+        fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_SETTER &&
+        fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_STATIC_INIT)
     {
         static const char *kn[] = { "stmt", "var", "expr", "arrow", "getter", "setter", "method", "static init", "constructor", "derived constructor" };
         static char kb[10][48];
@@ -4260,8 +4261,8 @@ static int js_direct_fields(JSParseState *s, JSFunctionDef *fd, bool brand)
         return 0;
     for (int i = 0; i < pf->field_mark_count; i++) {
         JSFunctionDef::JSFieldMark *m = &pf->field_marks[i];
-        if (m->finit == fd && (m->is_block || m->has_dec)) {
-            js_reg_note_direct(NULL, m->is_block ? "static block" : "field decorator");
+        if (m->finit == fd && m->has_dec) {
+            js_reg_note_direct(NULL, "field decorator");
             return 0;
         }
     }
@@ -4295,6 +4296,21 @@ static int js_direct_fields(JSParseState *s, JSFunctionDef *fd, bool brand)
             continue;
         d_op(&c, RegOp::ldthis, t0);
         D->uses_this = true;
+        if (m->is_block) {
+            /* a static block: call its function with the class as this */
+            JSFunctionDef *ch = d_take_child(&c);
+            int prev;
+            if (!ch || ch->parent_cpool_idx < 0 || ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_STATIC_INIT) {
+                d_bail(&c, "static block function");
+                break;
+            }
+            prev = d_push_scope(&c);
+            d_k(&c, RegOp::closure, t1, IR_NO_REG, d_const(&c, ConstKind::func, (uint64_t)ch->parent_cpool_idx));
+            d_skip_child(&c, ch);
+            d_call(&c, RegOp::callm, t1, t1, t0, t2, 0);
+            d_pop_scope(&c, prev);
+            continue;
+        }
         if (m->name == JS_ATOM_NULL)
             d_vget(&c, t1, m->var_name, 0);
         else if (m->is_private)
