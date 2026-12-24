@@ -1719,7 +1719,9 @@ static bool d_unary(DCtx *c, int d)
         D = c->D;
         g = D->ninsts > 0 ? &D->insts[D->ninsts - 1] : NULL;
         if (d_lv_valid(c, d) && c->lv.kind == 1) {
-            ok = d_bail(c, "delete of a name");
+            /* the read of the name becomes its deletion: false for a variable, true or the result of the
+               deletion for a global */
+            D->insts[D->ninsts - 1].c = 2;
         } else if (d_lv_valid(c, d) && c->lv.kind == 2 && g && g->kind == DK_PLAIN &&
                    g->op == (uint16_t)RegOp::getf_any && g->a == t && g->b == t) {
             JSAtom atom = (JSAtom)D->consts[g->k].payload;
@@ -4762,7 +4764,10 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
             int r;
 
             bool get_ref = !is_put && in->thisreg == 2;
-            if (is_put)
+            bool del = !is_put && in->c == 2;
+            if (del)
+                scope_op = OP_scope_delete_var;
+            else if (is_put)
                 scope_op = in->c == 1 ? OP_scope_put_var_init : OP_scope_put_var;
             else
                 scope_op = get_ref ? OP_scope_get_ref : in->c == 1 ? OP_scope_get_var_undef : OP_scope_get_var;
@@ -4777,7 +4782,8 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
                 uint32_t sc = reg + 1;
                 while (wpos + 13 <= tl && (tb[wpos] == OP_get_loc || tb[wpos] == OP_get_var_ref) &&
                        (tb[wpos + 3] == OP_with_get_var || tb[wpos + 3] == OP_with_put_var ||
-                        tb[wpos + 3] == OP_with_get_ref)) {
+                        tb[wpos + 3] == OP_with_get_ref || tb[wpos + 3] == OP_with_delete_var)) {
+                    if (del) { why = "delete in a with"; goto drop; }
                     int widx = tb[wpos + 1] | (tb[wpos + 2] << 8), wop = tb[wpos + 3];
                     uint32_t obj = (is_put || get_ref) ? sc : reg;
                     uint32_t lnot;
@@ -4818,6 +4824,20 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
                     if (wpos >= tl || tb[wpos] != OP_undefined) { why = "with access"; goto drop; }
                     wpos++;
                     f->emit(RegOp::ld_undef, reg + 1);
+                }
+            }
+            if (del && r >= 0 && fd->var_count == nvars_before) {
+                if (tl - wpos == 1 && tb[wpos] == OP_push_false) {
+                    f->emit_k(RegOp::ldk_any, reg, IR_NO_REG, f->add_const(ConstKind::value, s2r_val(S2R_VAL_BOOL, 0)));
+                    free_bytecode_atoms(rt, ByteSpan(bc.buf, bc.size), TRUE);
+                    dbuf_free(&bc);
+                    break;
+                }
+                if (tl - wpos == 5 && tb[wpos] == OP_delete_var) {
+                    f->emit_k(RegOp::delglobal, reg, IR_NO_REG, f->add_const(ConstKind::atom, (uint64_t)get_u32(tb + wpos + 1)));
+                    free_bytecode_atoms(rt, ByteSpan(bc.buf, bc.size), TRUE);
+                    dbuf_free(&bc);
+                    break;
                 }
             }
             kind = r < 0 ? DR_NONE : d_decode(tb + wpos, tl - wpos, &idx, &op, &chk);
