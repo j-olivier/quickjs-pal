@@ -803,8 +803,13 @@ static bool d_primary(DCtx *c, int d)
         JSAtom atom = s->token.u.ident.atom;
         if (s->token.u.ident.is_reserved)
             return d_bail(c, "reserved identifier");
-        if (atom == JS_ATOM_eval)
-            return d_bail(c, "arguments or eval");
+        if (atom == JS_ATOM_eval && peek_token(s, FALSE) == '(')
+            return d_bail(c, "direct eval");
+        if (atom == JS_ATOM_async && token_is_pseudo_keyword(s, JS_ATOM_async) && peek_token(s, FALSE) == TOK_FUNCTION) {
+            /* async function expression */
+            D_TRY(d_next(c));
+            return d_closure(c, d) && !c->why && !c->hard;
+        }
         if (atom == JS_ATOM_arguments)
             c->D->uses_arguments = true;
         else if (c->fd->is_func_expr && atom == c->fd->func_name)
@@ -1231,6 +1236,11 @@ static bool d_postfix(DCtx *c, int d)
             int r = js_is_type_call(s);
             if (r < 0 || (r && js_skip_type_args(s, 0))) { c->hard = true; return d_bail(c, "lexer error"); }
             tok = s->token.val;
+        }
+        if (tok == '!' && c->types && !s->got_lf) {
+            /* non-null assertion: erased */
+            D_TRY(d_next(c));
+            continue;
         }
         d_here(c);
         if (tok == TOK_QUESTION_MARK_DOT) {
@@ -2712,8 +2722,17 @@ static bool d_class_body(DCtx *c, int d, bool is_expr)
         d_op(c, RegOp::ld_undef, dd);
     }
     if (c->types && (s->token.val == TOK_IMPLEMENTS ||
-                     (s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_implements)))
-        return d_bail(c, "implements");
+                     (s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_implements))) {
+        /* the interfaces are erased */
+        JSStaticType it;
+        D_TRY(d_next(c));
+        for (;;) {
+            if (js_parse_type_primary(s, &it, 0)) { c->hard = true; return d_bail(c, "lexer error"); }
+            if (s->token.val != ',')
+                break;
+            D_TRY(d_next(c));
+        }
+    }
     D_TRY(d_expect(c, '{'));
     prev1 = d_push_scope(c);
     d_ldk_cpool(c, dp, 0);
@@ -2846,8 +2865,29 @@ static bool d_class_body(DCtx *c, int d, bool is_expr)
         } else {
             return d_bail(c, "unsupported member");
         }
+        if (c->types && s->token.val != '(' && s->token.val != '<' && (mflags & (CM_DECLARE | CM_ABSTRACT)) && key != JS_ATOM_NULL) {
+            /* declared or abstract field: no code */
+            JSStaticType ft;
+            if (s->token.val == '?' || s->token.val == '!')
+                D_TRY(d_next(c));
+            if (s->token.val == ':' && js_parse_type(s, &ft)) { c->hard = true; return d_bail(c, "lexer error"); }
+            D_TRY(d_semi(c));
+            continue;
+        }
         if (s->token.val != '(' && !(c->types && s->token.val == '<'))
             return d_bail(c, "field");
+        if (c->types && (s->token.val == '(' || s->token.val == '<')) {
+            int r = js_signature_without_body(s);
+            if (r < 0) { c->hard = true; return d_bail(c, "lexer error"); }
+            if (r) {
+                /* overload, abstract or ambient method signature: erased */
+                JSStaticType st;
+                if ((s->token.val == '<' && js_skip_type_params(s)) || js_skip_type_group(s, 0) ||
+                    (s->token.val == ':' && js_parse_type(s, &st))) { c->hard = true; return d_bail(c, "lexer error"); }
+                D_TRY(d_semi(c));
+                continue;
+            }
+        }
         ch = d_take_child(c);
         if (!ch || ch->parent_cpool_idx < 0)
             return d_bail(c, "missing function");
@@ -3073,6 +3113,25 @@ static bool d_enum(DCtx *c)
     D_TRY(d_expect(c, '}'));
     d_setty(c, d, JSStaticType::JS_TYPE_NONE);
     return true;
+}
+
+/* a function declaration statement: the closure is created where the scope is entered */
+static bool d_func_decl(DCtx *c)
+{
+    JSFunctionDef *ch;
+    bool found = false;
+    if (!(c->fd->js_mode & JS_MODE_STRICT) && c->cur_scope != c->fd->body_scope)
+        return d_bail(c, "block function in sloppy mode"); /* annex B copies it to the function scope */
+    ch = d_take_child(c);
+    if (!ch)
+        return d_bail(c, "unsupported function kind");
+    for (int i = 0; i < c->fd->arg_count && !found; i++)
+        found = c->fd->args[i].func_pool_idx == ch->parent_cpool_idx;
+    for (int i = 0; i < c->fd->var_count && !found; i++)
+        found = c->fd->vars[i].func_pool_idx == ch->parent_cpool_idx;
+    if (!found || ch->parent_cpool_idx < 0)
+        return d_bail(c, "function declaration site");
+    return d_skip_child(c, ch);
 }
 
 static bool d_stmt(DCtx *c)
@@ -3412,24 +3471,9 @@ static bool d_stmt(DCtx *c)
     case TOK_ENUM:
         ok = d_enum(c);
         break;
-    case TOK_FUNCTION: {
-        /* a declaration: the closure is created where the scope is entered */
-        JSFunctionDef *ch;
-        bool found = false;
-        if (!(c->fd->js_mode & JS_MODE_STRICT) && c->cur_scope != c->fd->body_scope) {
-            ok = d_bail(c, "block function in sloppy mode"); /* annex B copies it to the function scope */
-            break;
-        }
-        ch = d_take_child(c);
-        if (!ch) { ok = d_bail(c, "unsupported function kind"); break; }
-        for (int i = 0; i < c->fd->arg_count && !found; i++)
-            found = c->fd->args[i].func_pool_idx == ch->parent_cpool_idx;
-        for (int i = 0; i < c->fd->var_count && !found; i++)
-            found = c->fd->vars[i].func_pool_idx == ch->parent_cpool_idx;
-        if (!found || ch->parent_cpool_idx < 0) { ok = d_bail(c, "function declaration site"); break; }
-        ok = d_skip_child(c, ch);
+    case TOK_FUNCTION:
+        ok = d_func_decl(c);
         break;
-    }
     case TOK_TRY: {
         uint32_t lend = d_label(c), lcatch = IR_NO_LABEL, lcend, lfin = IR_NO_LABEL, lc = IR_NO_LABEL;
         bool hc = false, hf = false;
@@ -3596,6 +3640,19 @@ static bool d_stmt(DCtx *c)
         if (js_parse_interface_decl(s)) { c->hard = true; ok = d_bail(c, "lexer error"); }
         break;
     case TOK_IDENT:
+        if (token_is_pseudo_keyword(s, JS_ATOM_async) && peek_token(s, TRUE) == TOK_FUNCTION) {
+            ok = d_func_decl(c);
+            break;
+        }
+        if (token_is_pseudo_keyword(s, JS_ATOM_let)) {
+            /* sloppy mode: 'let' may be a declaration or an identifier */
+            int r = is_let(s, DECL_MASK_OTHER);
+            if (r < 0) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
+            if (r) {
+                ok = d_next(c) && d_var(c, TOK_LET) && d_semi(c);
+                break;
+            }
+        }
         if ((c->fd->js_mode & JS_MODE_TYPES) && !s->token.u.ident.is_reserved) {
             /* declarations that only exist for the type system are erased */
             JSAtom a = s->token.u.ident.atom;
@@ -3604,6 +3661,16 @@ static bool d_stmt(DCtx *c)
                 pk == TOK_VAR || pk == TOK_CLASS || pk == TOK_ENUM || pk == TOK_INTERFACE)) {
                 if (js_parse_declare(s)) { c->hard = true; ok = d_bail(c, "lexer error"); }
                 break;
+            }
+            if (a == JS_ATOM_abstract && pk == TOK_IDENT) {
+                JSParsePos pos;
+                js_parse_get_pos(s, &pos);
+                if (!d_next(c)) { ok = false; break; }
+                if (s->token.val == TOK_CLASS) {
+                    ok = d_stmt(c);
+                    break;
+                }
+                if (js_parse_seek_token(s, &pos)) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
             }
             if (pk == TOK_IDENT && (a == JS_ATOM_type || a == JS_ATOM_interface)) {
                 if ((a == JS_ATOM_type ? js_parse_type_alias_decl(s) : js_parse_interface_decl(s))) {

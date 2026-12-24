@@ -294,9 +294,14 @@ static int js_parse_get_pos(JSParseState *s, JSParsePos *sp)
 
 static __exception int js_parse_seek_token(JSParseState *s, const JSParsePos *sp)
 {
+    int ret;
     s->buf_ptr = sp->ptr;
     s->got_lf = sp->got_lf;
-    return next_token(s);
+    ret = next_token(s);
+    /* the line terminator before the token is not seen again: restore it */
+    if (sp->got_lf)
+        s->got_lf = TRUE;
+    return ret;
 }
 
 /* "use types" mode: the current token is '<' after a callee. Return 1 if it
