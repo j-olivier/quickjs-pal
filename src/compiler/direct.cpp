@@ -100,6 +100,7 @@ struct DCtx {
     const char *why;
     bool hard;
     int chain_kind; /* last_kind when the last optional chain ended: a property access */
+    bool expr_comma; /* the last expression was a comma list */
     bool delete_next, delete_done; /* 'delete a?.b': the operand chain performs the deletion */
     uint32_t chain_end_at; /* instruction count where the last optional chain ended, 0 if none */
     int cur_scope, next_scope;
@@ -1003,10 +1004,11 @@ static bool d_primary(DCtx *c, int d)
             int n1 = c->D->ninsts;
             D_TRY(d_expect(c, ')'));
             c->last_kind = 0;
+            if (lk && !c->expr_comma && (s->token.val == '(' || s->token.val == ')') && c->D->ninsts == c->last_end)
+                c->last_kind = lk; /* (a.b)(x) keeps the this value */
             if (lvk != 1 || n1 - c->paren_n0 != 1)
                 c->paren_end = c->D->ninsts; /* a value, not a reference: (0, eval)(x) is an indirect eval */
-            /* (a.b)(x) keeps the this value but (a, b.c)(x) does not: not told apart here */
-            if ((lk || (c->chain_end_at == (uint32_t)n1 && c->chain_kind)) && s->token.val == '(')
+            if (c->last_kind == 0 && ((lk && !c->expr_comma) || (c->chain_end_at == (uint32_t)n1 && c->chain_kind)) && s->token.val == '(')
                 return d_bail(c, "parenthesized callee");
         }
         return true;
@@ -2395,12 +2397,15 @@ static bool d_assign(DCtx *c, int d)
 
 static bool d_expr(DCtx *c, int d)
 {
+    bool comma = false;
     D_TRY(d_assign(c, d));
     while (c->s->token.val == ',') {
+        comma = true;
         if (!d_next(c))
             return false;
         D_TRY(d_assign(c, d));
     }
+    c->expr_comma = comma;
     return true;
 }
 
