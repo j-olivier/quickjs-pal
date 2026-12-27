@@ -323,8 +323,6 @@ static void free_function_bytecode(JSRuntime *rt, JSFunctionBytecode *b)
     for (i = 0; i < (int)b->ir_natoms; i++)
         rt->FreeAtom(b->ir_atoms[i]);
     rt->Free(b->ir_atoms);
-    if (b->byte_code_buf)
-        free_bytecode_atoms(rt, ByteSpan(b->byte_code_buf, b->byte_code_len), TRUE);
 
     if (b->vardefs) {
         for(i = 0; i < b->arg_count + b->var_count; i++) {

@@ -184,7 +184,6 @@
     <ClInclude Include="src\util\cutils.h" />
     <ClInclude Include="src\util\dtoa.h" />
     <ClInclude Include="src\util\list.h" />
-    <ClInclude Include="src\vm\quickjs-opcode.h" />
     <ClInclude Include="src\compiler\ir.h" />
     <ClInclude Include="src\compiler\regopt.h" />
     <ClInclude Include="src\compiler\regtype.h" />

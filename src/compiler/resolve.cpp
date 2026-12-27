@@ -82,70 +82,6 @@ static int get_with_scope_opcode(int op)
         return OP_with_get_var + (op - OP_scope_get_var);
 }
 
-static BOOL can_opt_put_ref_value(ByteSpan bc_buf, int pos)
-{
-    int opcode = bc_buf[pos];
-    return (bc_buf[pos + 1] == OP_put_ref_value &&
-            (opcode == OP_insert3 ||
-             opcode == OP_perm4 ||
-             opcode == OP_nop ||
-             opcode == OP_rot3l));
-}
-
-static BOOL can_opt_put_global_ref_value(ByteSpan bc_buf, int pos)
-{
-    int opcode = bc_buf[pos];
-    return (bc_buf[pos + 1] == OP_put_ref_value &&
-            (opcode == OP_insert3 ||
-             opcode == OP_perm4 ||
-             opcode == OP_nop ||
-             opcode == OP_rot3l));
-}
-
-static int optimize_scope_make_ref(JSContext *ctx, JSFunctionDef *s,
-                                   DynBuf *bc, Span<uint8_t> bc_buf,
-                                   LabelSlot *ls, int pos_next,
-                                   int get_op, int var_idx)
-{
-    int label_pos, end_pos, pos;
-
-    /* XXX: should optimize `loc(a) += expr` as `expr add_loc(a)`
-       but only if expr does not modify `a`.
-       should scan the code between pos_next and label_pos
-       for operations that can potentially change `a`:
-       OP_scope_make_ref(a), function calls, jumps and gosub.
-     */
-    /* replace the reference get/put with normal variable
-       accesses */
-    if (bc_buf[pos_next] == OP_get_ref_value) {
-        dbuf_putc(bc, get_op);
-        dbuf_put_u16(bc, var_idx);
-        pos_next++;
-    }
-    /* remove the OP_label to make room for replacement */
-    /* label should have a refcount of 0 anyway */
-    /* XXX: should avoid this patch by inserting nops in phase 1 */
-    label_pos = ls->pos;
-    pos = label_pos - 5;
-    assert(bc_buf[pos] == OP_label);
-    /* label points to an instruction pair:
-       - insert3 / put_ref_value
-       - perm4 / put_ref_value
-       - rot3l / put_ref_value
-       - nop / put_ref_value
-     */
-    end_pos = label_pos + 2;
-    if (bc_buf[label_pos] == OP_insert3)
-        bc_buf[pos++] = OP_dup;
-    bc_buf[pos] = get_op + 1;
-    span_put_u16(bc_buf, pos + 1, var_idx);
-    pos += 3;
-    /* pad with OP_nop */
-    while (pos < end_pos)
-        bc_buf[pos++] = OP_nop;
-    return pos_next;
-}
-
 static int add_var_this(JSContext *ctx, JSFunctionDef *fd)
 {
     int idx;
@@ -219,7 +155,7 @@ static void var_object_test(JSContext *ctx, JSFunctionDef *s,
                             int *plabel_done, BOOL is_with)
 {
     dbuf_putc(bc, get_with_scope_opcode(op));
-    dbuf_put_u32(bc, ctx->DupAtom(var_name));
+    dbuf_put_u32(bc, var_name);
     if (*plabel_done < 0) {
         *plabel_done = new_label_fd(s);
         if (*plabel_done < 0) {
@@ -276,7 +212,7 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
             if (op == OP_scope_put_var || op == OP_scope_make_ref) {
                 if (vd->is_const) {
                     dbuf_putc(bc, OP_throw_error);
-                    dbuf_put_u32(bc, ctx->DupAtom(var_name));
+                    dbuf_put_u32(bc, var_name);
                     dbuf_putc(bc, JS_THROW_VAR_RO);
                     goto done;
                 }
@@ -326,7 +262,7 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
             /* only happens when assigning a function expression name
                in strict mode */
             dbuf_putc(bc, OP_throw_error);
-            dbuf_put_u32(bc, ctx->DupAtom(var_name));
+            dbuf_put_u32(bc, var_name);
             dbuf_putc(bc, JS_THROW_VAR_RO);
             goto done;
         }
@@ -349,23 +285,9 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
                 dbuf_putc(bc, OP_get_loc);
                 dbuf_put_u16(bc, var_idx);
                 dbuf_putc(bc, OP_define_field);
-                dbuf_put_u32(bc, ctx->DupAtom(var_name));
+                dbuf_put_u32(bc, var_name);
                 dbuf_putc(bc, OP_push_atom_value);
-                dbuf_put_u32(bc, ctx->DupAtom(var_name));
-            } else
-            if (label_done == -1 && can_opt_put_ref_value(bc_buf, ls->pos)) {
-                int get_op;
-                if (var_idx & ARGUMENT_VAR_OFFSET) {
-                    get_op = OP_get_arg;
-                    var_idx -= ARGUMENT_VAR_OFFSET;
-                } else {
-                    if (s->vars[var_idx].is_lexical)
-                        get_op = OP_get_loc_check;
-                    else
-                        get_op = OP_get_loc;
-                }
-                pos_next = optimize_scope_make_ref(ctx, s, bc, bc_buf, ls,
-                                                   pos_next, get_op, var_idx);
+                dbuf_put_u32(bc, var_name);
             } else {
                 /* Create a dummy object with a named slot that is
                    a reference to the local variable */
@@ -373,13 +295,13 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
                     if (capture_var(s, &s->args[var_idx - ARGUMENT_VAR_OFFSET]))
                         return -1;
                     dbuf_putc(bc, OP_make_arg_ref);
-                    dbuf_put_u32(bc, ctx->DupAtom(var_name));
+                    dbuf_put_u32(bc, var_name);
                     dbuf_put_u16(bc, var_idx - ARGUMENT_VAR_OFFSET);
                 } else {
                     if (capture_var(s, &s->vars[var_idx]))
                         return -1;
                     dbuf_putc(bc, OP_make_loc_ref);
-                    dbuf_put_u32(bc, ctx->DupAtom(var_name));
+                    dbuf_put_u32(bc, var_name);
                     dbuf_put_u16(bc, var_idx);
                 }
             }
@@ -471,7 +393,7 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
                 if (op == OP_scope_put_var || op == OP_scope_make_ref) {
                     if (vd->is_const) {
                         dbuf_putc(bc, OP_throw_error);
-                        dbuf_put_u32(bc, ctx->DupAtom(var_name));
+                        dbuf_put_u32(bc, var_name);
                         dbuf_putc(bc, JS_THROW_VAR_RO);
                         goto done;
                     }
@@ -618,14 +540,8 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
         /* global variable access */
         switch (op) {
         case OP_scope_make_ref:
-            if (label_done == -1 && can_opt_put_global_ref_value(bc_buf, ls->pos)) {
-                pos_next = optimize_scope_make_ref(ctx, s, bc, bc_buf, ls,
-                                                   pos_next,
-                                                   OP_get_var, idx);
-            } else {
-                dbuf_putc(bc, OP_make_var_ref);
-                dbuf_put_u32(bc, ctx->DupAtom(var_name));
-            }
+            dbuf_putc(bc, OP_make_var_ref);
+            dbuf_put_u32(bc, var_name);
             break;
         case OP_scope_get_ref:
             /* XXX: should create a dummy object with a named slot that is
@@ -646,7 +562,7 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
             break;
         case OP_scope_delete_var:
             dbuf_putc(bc, OP_delete_var);
-            dbuf_put_u32(bc, ctx->DupAtom(var_name));
+            dbuf_put_u32(bc, var_name);
             break;
         }
     } else {
@@ -681,7 +597,7 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
             if ((op == OP_scope_put_var || op == OP_scope_make_ref) &&
                 s->closure_var[idx].is_const) {
                 dbuf_putc(bc, OP_throw_error);
-                dbuf_put_u32(bc, ctx->DupAtom(var_name));
+                dbuf_put_u32(bc, var_name);
                 dbuf_putc(bc, JS_THROW_VAR_RO);
                 goto done;
             }
@@ -693,25 +609,14 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
                     dbuf_putc(bc, OP_get_var_ref);
                     dbuf_put_u16(bc, idx);
                     dbuf_putc(bc, OP_define_field);
-                    dbuf_put_u32(bc, ctx->DupAtom(var_name));
+                    dbuf_put_u32(bc, var_name);
                     dbuf_putc(bc, OP_push_atom_value);
-                    dbuf_put_u32(bc, ctx->DupAtom(var_name));
-                } else
-                if (label_done == -1 &&
-                    can_opt_put_ref_value(bc_buf, ls->pos)) {
-                    int get_op;
-                    if (s->closure_var[idx].is_lexical)
-                        get_op = OP_get_var_ref_check;
-                    else
-                        get_op = OP_get_var_ref;
-                    pos_next = optimize_scope_make_ref(ctx, s, bc, bc_buf, ls,
-                                                       pos_next,
-                                                       get_op, idx);
+                    dbuf_put_u32(bc, var_name);
                 } else {
                     /* Create a dummy object with a named slot that is
                        a reference to the closure variable */
                     dbuf_putc(bc, OP_make_var_ref_ref);
-                    dbuf_put_u32(bc, ctx->DupAtom(var_name));
+                    dbuf_put_u32(bc, var_name);
                     dbuf_put_u16(bc, idx);
                 }
                 break;

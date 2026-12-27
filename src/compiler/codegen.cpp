@@ -6261,7 +6261,6 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
             if (del && r >= 0 && fd->var_count == nvars_before) {
                 if (tl - wpos == 1 && tb[wpos] == OP_push_false) {
                     f->emit_k(RegOp::ldk_any, reg, IR_NO_REG, f->add_const(ConstKind::value, s2r_val(S2R_VAL_BOOL, 0)));
-                    free_bytecode_atoms(rt, ByteSpan(bc.buf, bc.size), TRUE);
                     dbuf_free(&bc);
                     if (lend != IR_NO_LABEL)
                         f->bind(lend);
@@ -6269,7 +6268,6 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
                 }
                 if (tl - wpos == 5 && tb[wpos] == OP_delete_var) {
                     f->emit_k(RegOp::delglobal, reg, IR_NO_REG, f->add_const(ConstKind::atom, (uint64_t)get_u32(tb + wpos + 1)));
-                    free_bytecode_atoms(rt, ByteSpan(bc.buf, bc.size), TRUE);
                     dbuf_free(&bc);
                     if (lend != IR_NO_LABEL)
                         f->bind(lend);
@@ -6290,7 +6288,6 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
                 }
                 if (rk >= 0) {
                     f->emit_k(rk == 0 ? RegOp::makeref_any : RegOp::makegref_any, reg, IR_NO_REG, kc);
-                    free_bytecode_atoms(rt, ByteSpan(bc.buf, bc.size), TRUE);
                     dbuf_free(&bc);
                     if (lend != IR_NO_LABEL)
                         f->bind(lend);
@@ -6301,7 +6298,6 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
             int dbg_op = tl > wpos ? (int)tb[wpos] : -1, dbg_len = tl - wpos;
             uint32_t terr_atom = 0; int terr_type = 0;
             if (dbg_len == 6 && dbg_op == OP_throw_error) { terr_atom = get_u32(tb + wpos + 1); terr_type = tb[wpos + 5]; }
-            free_bytecode_atoms(rt, ByteSpan(bc.buf, bc.size), TRUE);
             dbuf_free(&bc);
             if (r < 0) {
                 ret = -1;
