@@ -77,7 +77,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
                 for (int i = 0; i < 3; i++)
                     if (ops[i].present()) {
                         REQUIRE(regs[i] < nregs);
-                        REQUIRE(types[regs[i]] == ops[i].type);
+                        REQUIRE(reg_type_accepts(ops[i], types[regs[i]]));
                     }
             } else {
                 REQUIRE(in.callee < nregs && types[in.callee] == IRType::any);
