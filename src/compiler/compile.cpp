@@ -723,6 +723,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
         *pfd = fd;
     s->cur_func = fd;
     fd->func_name = func_name;
+    fd->annexb_var = create_func_var;
     fd->is_namespace = s->ns_pending;
     s->ns_pending = FALSE;
     /* XXX: test !fd->is_generator is always false */

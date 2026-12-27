@@ -3845,8 +3845,6 @@ static bool d_func_decl(DCtx *c)
 {
     JSFunctionDef *ch;
     bool found = false;
-    if (!(c->fd->js_mode & JS_MODE_STRICT) && c->cur_scope != c->fd->body_scope)
-        return d_bail(c, "block function in sloppy mode"); /* annex B copies it to the function scope */
     ch = d_take_child(c);
     if (!ch)
         return d_bail(c, "unsupported function kind");
@@ -3858,6 +3856,14 @@ static bool d_func_decl(DCtx *c)
         found = c->fd->global_vars[i].cpool_idx == ch->parent_cpool_idx;
     if (!found || ch->parent_cpool_idx < 0)
         return d_bail(c, "function declaration site");
+    if (ch->annexb_var && !(c->fd->js_mode & JS_MODE_STRICT) && c->cur_scope != c->fd->body_scope) {
+        /* annex B.3.3: evaluating the declaration copies the block binding to the function scope */
+        int save = c->cur_scope;
+        d_vget(c, d_temp(c, c->base), ch->func_name, 0);
+        c->cur_scope = 0;
+        d_vput(c, d_temp(c, c->base), ch->func_name, 0);
+        c->cur_scope = save;
+    }
     return d_skip_child(c, ch);
 }
 
