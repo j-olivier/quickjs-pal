@@ -270,6 +270,10 @@ function test_array()
     a = [1, 2, 3];
     Object.freeze(a);
     (new Function("a", 'a.length = "s"'))(a);
+
+    /* DefineProperty inside Set */
+    a = new Proxy([""], { defineProperty() { return false; } });
+    assert_throws(TypeError, () => a.copyWithin(0, 0));
 }
 
 function test_array_extension()
@@ -902,6 +906,14 @@ function test_regexp()
 
     /* syntax check */
     assert(/-&&/v.test("-&&"), true);
+
+    /* legacy regexp properties */
+    /a(b)c/.test("abc");
+    assert(RegExp.$1, "b");
+    assert(RegExp.$_, "abc");
+    RegExp.$_ = "def";
+    assert(RegExp.$_, "def");
+    assert(RegExp.$1, "b");
 }
 
 function test_symbol()
