@@ -285,19 +285,19 @@
     <ClCompile Include="src\compiler\ir.cpp">
       <Filter>src\compiler</Filter>
     </ClCompile>
-    <ClCompile Include="src\compiler\regopt.cpp">
+    <ClCompile Include="src\compiler\optimize.cpp">
       <Filter>src\compiler</Filter>
     </ClCompile>
-    <ClCompile Include="src\compiler\regtype.cpp">
+    <ClCompile Include="src\compiler\typeprop.cpp">
       <Filter>src\compiler</Filter>
     </ClCompile>
-    <ClCompile Include="src\vm\regcode.cpp">
+    <ClCompile Include="src\vm\opcode.cpp">
       <Filter>src\vm</Filter>
     </ClCompile>
-    <ClCompile Include="src\vm\reginst.cpp">
+    <ClCompile Include="src\vm\inst.cpp">
       <Filter>src\vm</Filter>
     </ClCompile>
-    <ClCompile Include="src\vm\regverify.cpp">
+    <ClCompile Include="src\vm\verify.cpp">
       <Filter>src\vm</Filter>
     </ClCompile>
     <ClCompile Include="src\vm\serialize.cpp">
@@ -380,22 +380,22 @@
     <ClInclude Include="src\compiler\ir.h">
       <Filter>src\compiler</Filter>
     </ClInclude>
-    <ClInclude Include="src\compiler\regopt.h">
+    <ClInclude Include="src\compiler\optimize.h">
       <Filter>src\compiler</Filter>
     </ClInclude>
-    <ClInclude Include="src\compiler\regtype.h">
+    <ClInclude Include="src\compiler\typeprop.h">
       <Filter>src\compiler</Filter>
     </ClInclude>
-    <ClInclude Include="src\vm\regcode.h">
+    <ClInclude Include="src\vm\opcode.h">
       <Filter>src\vm</Filter>
     </ClInclude>
-    <ClInclude Include="src\vm\reginst.h">
+    <ClInclude Include="src\vm\inst.h">
       <Filter>src\vm</Filter>
     </ClInclude>
-    <ClInclude Include="src\vm\regverify.h">
+    <ClInclude Include="src\vm\verify.h">
       <Filter>src\vm</Filter>
     </ClInclude>
-    <ClInclude Include="src\vm\regcode-table.h">
+    <ClInclude Include="src\vm\opcode-table.h">
       <Filter>src\vm</Filter>
     </ClInclude>
   </ItemGroup>

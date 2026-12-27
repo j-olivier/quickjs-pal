@@ -1,21 +1,21 @@
 /*
- * Register VM instruction description tables (see regcode.h).
+ * Register VM instruction description tables (see opcode.h).
  */
-#include "vm/regcode.h"
+#include "vm/opcode.h"
 
-#define RD(t) reg_def<RegType::t>()
-#define RU(t) reg_use<RegType::t>()
-#define RT(t) reg_take<RegType::t>()
+#define RD(t) reg_def<IRType::t>()
+#define RU(t) reg_use<IRType::t>()
+#define RT(t) reg_take<IRType::t>()
 #define RNO   Operand()
 
-const RegOpInfo reg_op_table[(size_t)RegOp::count] = {
+const RegOpInfo reg_op_table[(size_t)IROp::count] = {
 #define REGOP(id, cls, flags, kconst, a, b, c) \
     { #id, InstClass::cls, (uint16_t)(flags), ConstKind::kconst, a, b, c },
-#include "regcode-table.h"
+#include "opcode-table.h"
 #undef REGOP
 };
 
-static_assert((size_t)RegOp::count < REG_OP_WIDE, "opcodes must leave bit 15 for the wide form");
+static_assert((size_t)IROp::count < REG_OP_WIDE, "opcodes must leave bit 15 for the wide form");
 
 /* returns 0 if the row is consistent, else a non-zero reason */
 static constexpr int row_check(const RegOpInfo &oi)
@@ -29,7 +29,7 @@ static constexpr int row_check(const RegOpInfo &oi)
             want = ops[i].present();
         if (ops[i].present() != want)
             return 1;
-        if (ops[i].present() && ops[i].type == RegType::none)
+        if (ops[i].present() && ops[i].type == IRType::none)
             return 2;
     }
     bool has_const = oi.cls == InstClass::RK || oi.cls == InstClass::RRK;
@@ -50,7 +50,7 @@ static constexpr int row_check(const RegOpInfo &oi)
 
 int reg_op_table_check(void)
 {
-    for (size_t i = 0; i < (size_t)RegOp::count; i++) {
+    for (size_t i = 0; i < (size_t)IROp::count; i++) {
         const RegOpInfo &oi = reg_op_table[i];
         if (!oi.name || row_check(oi))
             return (int)i + 1;

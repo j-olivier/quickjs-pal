@@ -122,11 +122,11 @@
     <ClCompile Include="src\pal\pal.cpp" />
     <ClCompile Include="src\quickjs.cpp" />
     <ClCompile Include="src\compiler\ir.cpp" />
-    <ClCompile Include="src\compiler\regopt.cpp" />
-    <ClCompile Include="src\compiler\regtype.cpp" />
-    <ClCompile Include="src\vm\regcode.cpp" />
-    <ClCompile Include="src\vm\reginst.cpp" />
-    <ClCompile Include="src\vm\regverify.cpp" />
+    <ClCompile Include="src\compiler\optimize.cpp" />
+    <ClCompile Include="src\compiler\typeprop.cpp" />
+    <ClCompile Include="src\vm\opcode.cpp" />
+    <ClCompile Include="src\vm\inst.cpp" />
+    <ClCompile Include="src\vm\verify.cpp" />
     <ClCompile Include="src\regexp\libregexp.cpp" />
     <ClCompile Include="src\unicode\libunicode.cpp" />
     <ClCompile Include="src\util\cutils.cpp" />
@@ -185,12 +185,12 @@
     <ClInclude Include="src\util\dtoa.h" />
     <ClInclude Include="src\util\list.h" />
     <ClInclude Include="src\compiler\ir.h" />
-    <ClInclude Include="src\compiler\regopt.h" />
-    <ClInclude Include="src\compiler\regtype.h" />
-    <ClInclude Include="src\vm\regcode.h" />
-    <ClInclude Include="src\vm\reginst.h" />
-    <ClInclude Include="src\vm\regverify.h" />
-    <ClInclude Include="src\vm\regcode-table.h" />
+    <ClInclude Include="src\compiler\optimize.h" />
+    <ClInclude Include="src\compiler\typeprop.h" />
+    <ClInclude Include="src\vm\opcode.h" />
+    <ClInclude Include="src\vm\inst.h" />
+    <ClInclude Include="src\vm\verify.h" />
+    <ClInclude Include="src\vm\opcode-table.h" />
   </ItemGroup>
   <!-- Fragments included by src\quickjs.cpp (unity build): not compiled on their own. -->
   <ItemGroup>

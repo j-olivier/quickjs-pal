@@ -1,4 +1,4 @@
-#include "compiler/regtype.h"
+#include "compiler/typeprop.h"
 #include "compiler/ir.h"
 #include <string.h>
 
@@ -45,7 +45,7 @@ struct Fw {
     uint32_t *dirty;
     uint32_t ndirty;
     uint16_t *uses;     /* per original register: number of reads */
-    struct { bool valid; RegOp op; uint32_t d, ta, tb; bool f64; } pc;
+    struct { bool valid; IROp op; uint32_t d, ta, tb; bool f64; } pc;
     static const uint32_t DIRTY_MAX = 256;
 
     bool stable(uint32_t r) const
@@ -57,8 +57,8 @@ struct Fw {
     {
         if (r >= n0)
             return false;
-        RegType t = f->reg_types[r];
-        return t == RegType::i32 || t == RegType::f64;
+        IRType t = f->reg_types[r];
+        return t == IRType::i32 || t == IRType::f64;
     }
 
     void reset_block()
@@ -92,7 +92,7 @@ struct Fw {
         cval[r] = cv;
     }
 
-    uint32_t fresh(RegType t)
+    uint32_t fresh(IRType t)
     {
         if (nfresh >= extra) {
             gave_up = true;
@@ -122,10 +122,10 @@ struct Fw {
     uint32_t shadow_of(uint32_t r)
     {
         if (shadow[r] == IR_NO_REG) {
-            uint32_t nu = fresh(RegType::i32);
+            uint32_t nu = fresh(IRType::i32);
             if (nu == IR_NO_REG)
                 return IR_NO_REG;
-            g.emit_imm(RegOp::ldi_i32, nu, IR_NO_REG, cval[r]);
+            g.emit_imm(IROp::ldi_i32, nu, IR_NO_REG, cval[r]);
             shadow[r] = nu;
         }
         return shadow[r];
@@ -133,7 +133,7 @@ struct Fw {
 
     bool emit_copy(const IRInst &y)
     {
-        RegOp op = (RegOp)y.op;
+        IROp op = (IROp)y.op;
         switch (reg_op_info(y.op).cls) {
         case InstClass::RI: case InstClass::RRI:
             return g.emit_imm(op, y.a, y.b, y.imm);
@@ -163,9 +163,9 @@ struct Fw {
         uint32_t sh = shadow_of(r);
         if (sh == IR_NO_REG || known[r] == KN_F64)
             return sh;
-        uint32_t nu = fresh(RegType::f64);
+        uint32_t nu = fresh(IRType::f64);
         if (nu != IR_NO_REG)
-            g.emit(RegOp::i32_to_f64, nu, sh);
+            g.emit(IROp::i32_to_f64, nu, sh);
         return nu;
     }
 
@@ -185,10 +185,10 @@ struct Fw {
         uint8_t d = declared(r);
         if (r >= n0 || known[r] != KN_NONE || d == KN_NONE)
             return;
-        uint32_t nu = fresh(d == KN_I32 ? RegType::i32 : RegType::f64);
+        uint32_t nu = fresh(d == KN_I32 ? IRType::i32 : IRType::f64);
         if (nu == IR_NO_REG)
             return;
-        g.emit(d == KN_I32 ? RegOp::unbox_i32 : RegOp::unbox_f64, nu, r);
+        g.emit(d == KN_I32 ? IROp::unbox_i32 : IROp::unbox_f64, nu, r);
         record(r, d, nu, 0);
     }
 
@@ -216,7 +216,7 @@ struct Fw {
 void Fw::step(const IRInst &x)
 {
     IRInst y = x;
-    RegOp op = (RegOp)y.op;
+    IROp op = (IROp)y.op;
     const RegOpInfo &oi = reg_op_info(y.op);
     bool call = oi.cls == InstClass::CALL;
     uint32_t *opr[3] = { &y.a, &y.b, &y.c };
@@ -241,9 +241,9 @@ void Fw::step(const IRInst &x)
     }
 
     switch (op) {
-    case RegOp::unbox_i32:
-    case RegOp::unbox_f64: {
-        uint8_t want = op == RegOp::unbox_i32 ? KN_I32 : KN_F64;
+    case IROp::unbox_i32:
+    case IROp::unbox_f64: {
+        uint8_t want = op == IROp::unbox_i32 ? KN_I32 : KN_F64;
         uint32_t src = y.b, alias;
         if (nr) {
             if (known[src] == want) {
@@ -252,7 +252,7 @@ void Fw::step(const IRInst &x)
                     return;
                 if (sh != y.a) {
                     invalidate_shadow(y.a);
-                    g.emit(op == RegOp::unbox_i32 ? RegOp::mov_i32 : RegOp::mov_f64, y.a, sh);
+                    g.emit(op == IROp::unbox_i32 ? IROp::mov_i32 : IROp::mov_f64, y.a, sh);
                 }
                 st->folded++;
             } else if (want == KN_F64 && known[src] == KN_I32) {
@@ -260,7 +260,7 @@ void Fw::step(const IRInst &x)
                 if (sh == IR_NO_REG)
                     return;
                 invalidate_shadow(y.a);
-                g.emit(RegOp::i32_to_f64, y.a, sh);
+                g.emit(IROp::i32_to_f64, y.a, sh);
                 st->folded++;
             } else {
                 invalidate_shadow(y.a);
@@ -274,14 +274,14 @@ void Fw::step(const IRInst &x)
             st->folded++;
         } else if (want == KN_F64 && known[src] == KN_I32) {
             uint32_t sh = shadow_of(src);
-            alias = fresh(RegType::f64);
+            alias = fresh(IRType::f64);
             if (sh == IR_NO_REG || alias == IR_NO_REG)
                 return;
-            g.emit(RegOp::i32_to_f64, alias, sh);
+            g.emit(IROp::i32_to_f64, alias, sh);
             record(src, KN_F64, alias, 0);
             st->folded++;
         } else {
-            alias = fresh(want == KN_I32 ? RegType::i32 : RegType::f64);
+            alias = fresh(want == KN_I32 ? IRType::i32 : IRType::f64);
             if (alias == IR_NO_REG)
                 return;
             g.emit(op, alias, src);
@@ -293,68 +293,68 @@ void Fw::step(const IRInst &x)
         rename_blk[y.a] = blk;
         return;
     }
-    case RegOp::box_i32:
-    case RegOp::box_f64:
+    case IROp::box_i32:
+    case IROp::box_f64:
         emit_copy(y);
         kill(y.a);
-        record(y.a, op == RegOp::box_i32 ? KN_I32 : KN_F64, y.b, 0);
+        record(y.a, op == IROp::box_i32 ? KN_I32 : KN_F64, y.b, 0);
         return;
-    case RegOp::mov_any:
-    case RegOp::take_any: {
+    case IROp::mov_any:
+    case IROp::take_any: {
         if (y.a != y.b && y.a < n0 && y.b < n0 && known[y.b] != KN_NONE && stable(y.a)) {
             uint8_t kn = known[y.b];
             uint32_t sh = shadow_of(y.b);
             if (sh == IR_NO_REG)
                 return;
-            g.emit(kn == KN_I32 ? RegOp::box_i32 : RegOp::box_f64, y.a, sh);
+            g.emit(kn == KN_I32 ? IROp::box_i32 : IROp::box_f64, y.a, sh);
             kill(y.a);
             record(y.a, kn, sh, 0);
-            if (op == RegOp::take_any)
+            if (op == IROp::take_any)
                 kill(y.b);
             st->boxed++;
             return;
         }
         emit_copy(y);
         kill(y.a);
-        if (op == RegOp::take_any)
+        if (op == IROp::take_any)
             kill(y.b);
         return;
     }
-    case RegOp::ldk_any: {
+    case IROp::ldk_any: {
         emit_copy(y);
         kill(y.a);
         uint64_t p = f->consts[y.k].payload;
-        if ((uint32_t)(p >> 32) == S2R_VAL_INT)
+        if ((uint32_t)(p >> 32) == IR_VAL_INT)
             record(y.a, KN_I32, IR_NO_REG, (int32_t)(uint32_t)p);
-        else if ((uint32_t)(p >> 32) == S2R_VAL_CPOOL && in->cpool_f64 && (uint32_t)p < in->ncpool &&
+        else if ((uint32_t)(p >> 32) == IR_VAL_CPOOL && in->cpool_f64 && (uint32_t)p < in->ncpool &&
                  in->cpool_f64[(uint32_t)p] && stable(y.a)) {
             /* a float64 constant: a typed copy is loaded once */
-            uint32_t nu = fresh(RegType::f64);
+            uint32_t nu = fresh(IRType::f64);
             if (nu == IR_NO_REG)
                 return;
-            g.emit(RegOp::unbox_f64, nu, y.a);
+            g.emit(IROp::unbox_f64, nu, y.a);
             record(y.a, KN_F64, nu, 0);
         }
         return;
     }
-    case RegOp::add_any: case RegOp::sub_any: case RegOp::mul_any: case RegOp::div_any: {
+    case IROp::add_any: case IROp::sub_any: case IROp::mul_any: case IROp::div_any: {
         if (y.b < n0 && y.c < n0)
             use_declared_pair(y, true);
         if (!both_known(y) || (known[y.b] != KN_F64 && known[y.c] != KN_F64))
             break;
-        RegOp fo = op == RegOp::add_any ? RegOp::add_f64 : op == RegOp::sub_any ? RegOp::sub_f64 :
-                   op == RegOp::mul_any ? RegOp::mul_f64 : RegOp::div_f64;
-        uint32_t ta = as_f64(y.b), tb = as_f64(y.c), t = fresh(RegType::f64);
+        IROp fo = op == IROp::add_any ? IROp::add_f64 : op == IROp::sub_any ? IROp::sub_f64 :
+                   op == IROp::mul_any ? IROp::mul_f64 : IROp::div_f64;
+        uint32_t ta = as_f64(y.b), tb = as_f64(y.c), t = fresh(IRType::f64);
         if (ta == IR_NO_REG || tb == IR_NO_REG || t == IR_NO_REG)
             return;
         g.emit(fo, t, ta, tb);
         kill(y.a);
-        g.emit(RegOp::box_f64, y.a, t);
+        g.emit(IROp::box_f64, y.a, t);
         record(y.a, KN_F64, t, 0);
         st->folded++;
         return;
     }
-    case RegOp::lt_any: case RegOp::le_any: case RegOp::gt_any: case RegOp::ge_any: {
+    case IROp::lt_any: case IROp::le_any: case IROp::gt_any: case IROp::ge_any: {
         if (y.b < n0 && y.c < n0)
             use_declared_pair(y, false);
         if (!both_known(y))
@@ -364,9 +364,9 @@ void Fw::step(const IRInst &x)
         uint32_t tb = f64 ? as_f64(y.c) : shadow_of(y.c);
         if (ta == IR_NO_REG || tb == IR_NO_REG)
             return;
-        int k = op == RegOp::lt_any ? 0 : op == RegOp::le_any ? 1 : op == RegOp::gt_any ? 2 : 3;
-        static const RegOp ci[4] = { RegOp::lt_i32, RegOp::le_i32, RegOp::gt_i32, RegOp::ge_i32 };
-        static const RegOp cf[4] = { RegOp::lt_f64, RegOp::le_f64, RegOp::gt_f64, RegOp::ge_f64 };
+        int k = op == IROp::lt_any ? 0 : op == IROp::le_any ? 1 : op == IROp::gt_any ? 2 : 3;
+        static const IROp ci[4] = { IROp::lt_i32, IROp::le_i32, IROp::gt_i32, IROp::ge_i32 };
+        static const IROp cf[4] = { IROp::lt_f64, IROp::le_f64, IROp::gt_f64, IROp::ge_f64 };
         kill(y.a);
         pc.valid = true;
         pc.op = f64 ? cf[k] : ci[k];
@@ -377,7 +377,7 @@ void Fw::step(const IRInst &x)
         st->folded++;
         return;
     }
-    case RegOp::jfalse_boolean: case RegOp::jtrue_boolean: {
+    case IROp::jfalse_boolean: case IROp::jtrue_boolean: {
         if (!pc.valid || pc.d != y.a || y.a >= n0 || uses[y.a] != 1) {
             flush_cmp();
             break;
@@ -385,41 +385,41 @@ void Fw::step(const IRInst &x)
         pc.valid = false;
         int k = 0;
         switch (pc.op) {
-        case RegOp::lt_i32: case RegOp::lt_f64: k = 0; break;
-        case RegOp::le_i32: case RegOp::le_f64: k = 1; break;
-        case RegOp::gt_i32: case RegOp::gt_f64: k = 2; break;
+        case IROp::lt_i32: case IROp::lt_f64: k = 0; break;
+        case IROp::le_i32: case IROp::le_f64: k = 1; break;
+        case IROp::gt_i32: case IROp::gt_f64: k = 2; break;
         default: k = 3; break;
         }
-        bool when_true = op == RegOp::jtrue_boolean;
-        RegOp jo;
+        bool when_true = op == IROp::jtrue_boolean;
+        IROp jo;
         if (pc.f64) {
-            static const RegOp jt[4] = { RegOp::jlt_f64, RegOp::jle_f64, RegOp::jgt_f64, RegOp::jge_f64 };
-            static const RegOp jf[4] = { RegOp::jnlt_f64, RegOp::jnle_f64, RegOp::jngt_f64, RegOp::jnge_f64 };
+            static const IROp jt[4] = { IROp::jlt_f64, IROp::jle_f64, IROp::jgt_f64, IROp::jge_f64 };
+            static const IROp jf[4] = { IROp::jnlt_f64, IROp::jnle_f64, IROp::jngt_f64, IROp::jnge_f64 };
             jo = when_true ? jt[k] : jf[k];
         } else {
-            static const RegOp jt[4] = { RegOp::jlt_i32, RegOp::jle_i32, RegOp::jgt_i32, RegOp::jge_i32 };
-            static const RegOp jf[4] = { RegOp::jge_i32, RegOp::jgt_i32, RegOp::jle_i32, RegOp::jlt_i32 };
+            static const IROp jt[4] = { IROp::jlt_i32, IROp::jle_i32, IROp::jgt_i32, IROp::jge_i32 };
+            static const IROp jf[4] = { IROp::jge_i32, IROp::jgt_i32, IROp::jle_i32, IROp::jlt_i32 };
             jo = when_true ? jt[k] : jf[k];
         }
         g.emit_jump(jo, pc.ta, pc.tb, y.label);
         st->folded++;
         return;
     }
-    case RegOp::tonum_any: case RegOp::inc_any: case RegOp::dec_any: {
+    case IROp::tonum_any: case IROp::inc_any: case IROp::dec_any: {
         if (y.b >= n0 || known[y.b] != KN_I32)
             break;
         uint32_t sh = shadow_of(y.b);
         if (sh == IR_NO_REG)
             return;
         uint32_t t = sh;
-        if (op != RegOp::tonum_any) {
-            t = fresh(RegType::i32);
+        if (op != IROp::tonum_any) {
+            t = fresh(IRType::i32);
             if (t == IR_NO_REG)
                 return;
-            g.emit(op == RegOp::inc_any ? RegOp::inc_i32 : RegOp::dec_i32, t, sh);
+            g.emit(op == IROp::inc_any ? IROp::inc_i32 : IROp::dec_i32, t, sh);
         }
         kill(y.a);
-        g.emit(RegOp::box_i32, y.a, t);
+        g.emit(IROp::box_i32, y.a, t);
         record(y.a, KN_I32, t, 0);
         st->folded++;
         return;
@@ -485,8 +485,8 @@ bool Fw::run()
                 (i > 0 && (reg_op_info(f->insts[i - 1].op).flags & (RF_TERM | RF_BRANCH)));
             if (pc.valid) {
                 const IRInst &nx = f->insts[i];
-                bool cand = !leader && (nx.op == (uint16_t)RegOp::jfalse_boolean ||
-                                        nx.op == (uint16_t)RegOp::jtrue_boolean) && nx.a == pc.d;
+                bool cand = !leader && (nx.op == (uint16_t)IROp::jfalse_boolean ||
+                                        nx.op == (uint16_t)IROp::jtrue_boolean) && nx.a == pc.d;
                 if (!cand)
                     flush_cmp();
             }
@@ -519,8 +519,8 @@ bool ir_forward_types(IRFunc *f, const TypeInput &in, TypeStats *stats)
     /* nothing to do without a typed operation */
     bool any_typed = false;
     for (uint32_t i = 0; i < f->ninsts && !any_typed; i++) {
-        RegOp op = (RegOp)f->insts[i].op;
-        any_typed = op == RegOp::unbox_i32 || op == RegOp::unbox_f64;
+        IROp op = (IROp)f->insts[i].op;
+        any_typed = op == IROp::unbox_i32 || op == IROp::unbox_f64;
     }
     if (!any_typed)
         return true;
@@ -633,13 +633,13 @@ struct Lo {
     {
         if (r >= n0)
             return false;
-        RegType t = f->reg_types[r];
-        return t == RegType::i32 || t == RegType::f64;
+        IRType t = f->reg_types[r];
+        return t == IRType::i32 || t == IRType::f64;
     }
 
     bool is_var(uint32_t r) const { return r < in->nfixed && kind[r] != KN_NONE; }
 
-    uint32_t fresh(RegType t)
+    uint32_t fresh(IRType t)
     {
         if (nfresh >= extra) {
             gave_up = true;
@@ -652,14 +652,14 @@ struct Lo {
         return r;
     }
 
-    RegType type_of_kind(uint8_t k) const
+    IRType type_of_kind(uint8_t k) const
     {
-        return k == KN_I32 ? RegType::i32 : RegType::f64;
+        return k == KN_I32 ? IRType::i32 : IRType::f64;
     }
 
     bool emit_copy(const IRInst &y, const uint32_t *args)
     {
-        RegOp op = (RegOp)y.op;
+        IROp op = (IROp)y.op;
         switch (reg_op_info(y.op).cls) {
         case InstClass::RI: case InstClass::RRI:
             return g.emit_imm(op, y.a, y.b, y.imm);
@@ -684,7 +684,7 @@ struct Lo {
 
     static bool is_typed_mov(uint16_t op)
     {
-        return op == (uint16_t)RegOp::mov_i32 || op == (uint16_t)RegOp::mov_f64;
+        return op == (uint16_t)IROp::mov_i32 || op == (uint16_t)IROp::mov_f64;
     }
 
     /* A typed operation whose result feeds only a move into a variable writes
@@ -760,7 +760,7 @@ struct Lo {
                     flush();
                     any = true;
                 }
-                g.emit(g.reg_types[t] == RegType::i32 ? RegOp::mov_i32 : RegOp::mov_f64, u, t);
+                g.emit(g.reg_types[t] == IRType::i32 ? IROp::mov_i32 : IROp::mov_f64, u, t);
                 alias[u] = IR_NO_REG;
             }
         }
@@ -797,7 +797,7 @@ void Lo::scan()
     for (uint32_t i = 0; i < ninsts; i++) {
         const IRInst &x = f->insts[i];
         const RegOpInfo &oi = reg_op_info(x.op);
-        RegOp op = (RegOp)x.op;
+        IROp op = (IROp)x.op;
         auto visit = [&](uint32_t r, OperandRole role, bool is_call_dst) {
             if (r == IR_NO_REG || r >= n0)
                 return;
@@ -812,17 +812,17 @@ void Lo::scan()
             if (role == OperandRole::def) {
                 if (is_call_dst) {
                     bad[r] = 1;
-                } else if (op == RegOp::box_i32 || op == RegOp::box_f64) {
-                    uint8_t k = op == RegOp::box_i32 ? KN_I32 : KN_F64;
+                } else if (op == IROp::box_i32 || op == IROp::box_f64) {
+                    uint8_t k = op == IROp::box_i32 ? KN_I32 : KN_F64;
                     /* integers and doubles written to one variable: it is an f64 */
                     if (kind[r] != KN_NONE && kind[r] != k)
                         kind[r] = KN_F64;
                     else
                         kind[r] = k;
-                } else if (op != RegOp::ld_uninit) {
+                } else if (op != IROp::ld_uninit) {
                     bad[r] = 1;
                 }
-            } else if (op == RegOp::unbox_i32) {
+            } else if (op == IROp::unbox_i32) {
                 need_i32[r] = 1;
             }
         };
@@ -843,17 +843,17 @@ void Lo::scan()
 void Lo::step(const IRInst &x)
 {
     IRInst y = x;
-    RegOp op = (RegOp)y.op;
+    IROp op = (IROp)y.op;
     const RegOpInfo &oi = reg_op_info(y.op);
     bool call = oi.cls == InstClass::CALL;
 
     g.cur_src_pc = x.src_pc;
 
     switch (op) {
-    case RegOp::unbox_i32:
-    case RegOp::unbox_f64:
+    case IROp::unbox_i32:
+    case IROp::unbox_f64:
         if (is_var(y.b)) {
-            uint8_t want = op == RegOp::unbox_i32 ? KN_I32 : KN_F64;
+            uint8_t want = op == IROp::unbox_i32 ? KN_I32 : KN_F64;
             uint32_t t = tv[y.b];
             if (y.b < in->nargs && cur == first_ref[y.b]) {
                 /* the entry check of an argument: the typed copy is its result */
@@ -864,26 +864,26 @@ void Lo::step(const IRInst &x)
                 add_alias(y.a, t);
             } else {
                 /* an i32 variable read as f64 */
-                uint32_t nu = fresh(RegType::f64);
+                uint32_t nu = fresh(IRType::f64);
                 if (nu == IR_NO_REG)
                     return;
                 flush();
-                g.emit(RegOp::i32_to_f64, nu, t);
+                g.emit(IROp::i32_to_f64, nu, t);
                 add_alias(y.a, nu);
             }
             return;
         }
         break;
-    case RegOp::box_i32:
-    case RegOp::box_f64:
+    case IROp::box_i32:
+    case IROp::box_f64:
         if (is_var(y.a)) {
             uint32_t t = tv[y.a];
             uint32_t src = resolve(y.b);
             if (src != t) {
                 before_def(t);
                 IRInst m = {};
-                m.op = (uint16_t)(op == RegOp::box_f64 ? RegOp::mov_f64 :
-                                  kind[y.a] == KN_F64 ? RegOp::i32_to_f64 : RegOp::mov_i32);
+                m.op = (uint16_t)(op == IROp::box_f64 ? IROp::mov_f64 :
+                                  kind[y.a] == KN_F64 ? IROp::i32_to_f64 : IROp::mov_i32);
                 m.a = t; m.b = src;
                 m.c = IR_NO_REG; m.k = IR_NO_REG; m.label = IR_NO_LABEL;
                 m.callee = m.thisreg = IR_NO_REG;
@@ -893,32 +893,32 @@ void Lo::step(const IRInst &x)
             return;
         }
         break;
-    case RegOp::ld_uninit:
+    case IROp::ld_uninit:
         if (is_var(y.a)) {
             uint32_t t = tv[y.a];
             before_def(t);
             flush();
-            g.emit(kind[y.a] == KN_I32 ? RegOp::ld_uninit_i32 : RegOp::ld_uninit_f64, t);
+            g.emit(kind[y.a] == KN_I32 ? IROp::ld_uninit_i32 : IROp::ld_uninit_f64, t);
             init_known[y.a] = 0;
             return;
         }
         break;
-    case RegOp::chkinit_any:
+    case IROp::chkinit_any:
         if (is_var(y.a)) {
             if (!init_known[y.a]) {
                 flush();
-                g.emit_imm(kind[y.a] == KN_I32 ? RegOp::chkinit_i32 : RegOp::chkinit_f64,
+                g.emit_imm(kind[y.a] == KN_I32 ? IROp::chkinit_i32 : IROp::chkinit_f64,
                            tv[y.a], IR_NO_REG, y.imm);
                 note_init(y.a);
             }
             return;
         }
         break;
-    case RegOp::mov_any:
-    case RegOp::take_any:
+    case IROp::mov_any:
+    case IROp::take_any:
         if (is_var(y.b)) {
             flush();
-            g.emit(kind[y.b] == KN_I32 ? RegOp::box_i32 : RegOp::box_f64, y.a, tv[y.b]);
+            g.emit(kind[y.b] == KN_I32 ? IROp::box_i32 : IROp::box_f64, y.a, tv[y.b]);
             return;
         }
         break;
@@ -941,11 +941,11 @@ void Lo::step(const IRInst &x)
             if (is_num_typed(r)) {
                 *opr[i] = resolve(r);
             } else if (is_var(r)) {
-                uint32_t tmp = fresh(RegType::any);
+                uint32_t tmp = fresh(IRType::any);
                 if (tmp == IR_NO_REG)
                     return;
                 flush();
-                g.emit(kind[r] == KN_I32 ? RegOp::box_i32 : RegOp::box_f64, tmp, tv[r]);
+                g.emit(kind[r] == KN_I32 ? IROp::box_i32 : IROp::box_f64, tmp, tv[r]);
                 *opr[i] = tmp;
             }
         }
@@ -961,22 +961,22 @@ void Lo::step(const IRInst &x)
         for (int i = 0; i < 2; i++) {
             uint32_t r = *regs[i];
             if (r != IR_NO_REG && is_var(r)) {
-                uint32_t tmp = fresh(RegType::any);
+                uint32_t tmp = fresh(IRType::any);
                 if (tmp == IR_NO_REG)
                     return;
                 flush();
-                g.emit(kind[r] == KN_I32 ? RegOp::box_i32 : RegOp::box_f64, tmp, tv[r]);
+                g.emit(kind[r] == KN_I32 ? IROp::box_i32 : IROp::box_f64, tmp, tv[r]);
                 *regs[i] = tmp;
             }
         }
         for (uint32_t k = 0; k < y.argc; k++) {
             uint32_t r = args[k];
             if (is_var(r)) {
-                uint32_t tmp = fresh(RegType::any);
+                uint32_t tmp = fresh(IRType::any);
                 if (tmp == IR_NO_REG)
                     return;
                 flush();
-                g.emit(kind[r] == KN_I32 ? RegOp::box_i32 : RegOp::box_f64, tmp, tv[r]);
+                g.emit(kind[r] == KN_I32 ? IROp::box_i32 : IROp::box_f64, tmp, tv[r]);
                 args[k] = tmp;
             }
         }
@@ -1025,8 +1025,8 @@ bool Lo::run()
         }
         if (r < in->nargs) {
             uint16_t fo = first_op[r];
-            uint8_t t = fo == (uint16_t)RegOp::unbox_i32 ? KN_I32 :
-                        fo == (uint16_t)RegOp::unbox_f64 ? KN_F64 : KN_NONE;
+            uint8_t t = fo == (uint16_t)IROp::unbox_i32 ? KN_I32 :
+                        fo == (uint16_t)IROp::unbox_f64 ? KN_F64 : KN_NONE;
             if (first_ref[r] == IR_NO_REG || first_ref[r] >= entry_end || t == KN_NONE ||
                 (kind[r] != KN_NONE && kind[r] != t) || (t == KN_F64 && need_i32[r])) {
                 kind[r] = KN_NONE;
@@ -1045,7 +1045,7 @@ bool Lo::run()
     g.init(f->al);
     inited = true;
     for (uint32_t r = 0; r < n0; r++) {
-        RegType t = f->reg_types[r];
+        IRType t = f->reg_types[r];
         if (r < in->nfixed && kind[r] != KN_NONE && r >= in->nargs)
             t = type_of_kind(kind[r]);
         g.new_reg(t);
@@ -1090,9 +1090,9 @@ bool ir_type_locals(IRFunc *f, const TypeInput &in, TypeStats *stats)
         return true;
     bool any_typed = false;
     for (uint32_t i = 0; i < f->ninsts && !any_typed; i++) {
-        RegOp op = (RegOp)f->insts[i].op;
-        any_typed = op == RegOp::box_i32 || op == RegOp::box_f64 ||
-                    op == RegOp::unbox_i32 || op == RegOp::unbox_f64;
+        IROp op = (IROp)f->insts[i].op;
+        any_typed = op == IROp::box_i32 || op == IROp::box_f64 ||
+                    op == IROp::unbox_i32 || op == IROp::unbox_f64;
     }
     if (!any_typed)
         return true;

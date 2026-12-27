@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "compiler/ir.h"
-#include "vm/reginst.h"
+#include "vm/inst.h"
 
 static void *default_realloc(void *opaque, void *ptr, size_t size)
 {
@@ -69,15 +69,15 @@ static bool grow(IRFunc *f, void **pp, uint32_t *cap, uint32_t need, size_t esz,
     return true;
 }
 
-uint32_t IRFunc::new_reg(RegType t)
+uint32_t IRFunc::new_reg(IRType t)
 {
     if (!ok())
         return IR_NO_REG;
-    if (t == RegType::none) {
+    if (t == IRType::none) {
         fail("register without a type");
         return IR_NO_REG;
     }
-    if (!grow(this, (void **)&reg_types, &regs_cap, nregs + 1, sizeof(RegType), IR_MAX_REGS))
+    if (!grow(this, (void **)&reg_types, &regs_cap, nregs + 1, sizeof(IRType), IR_MAX_REGS))
         return IR_NO_REG;
     reg_types[nregs] = t;
     return nregs++;
@@ -144,7 +144,7 @@ static bool push_inst(IRFunc *f, const IRInst &in)
     return true;
 }
 
-static void init_inst(IRInst *in, RegOp op)
+static void init_inst(IRInst *in, IROp op)
 {
     memset(in, 0, sizeof(*in));
     in->op = (uint16_t)op;
@@ -154,11 +154,11 @@ static void init_inst(IRInst *in, RegOp op)
     in->callee = in->thisreg = IR_NO_REG;
 }
 
-bool IRFunc::emit(RegOp op, uint32_t a, uint32_t b, uint32_t c)
+bool IRFunc::emit(IROp op, uint32_t a, uint32_t b, uint32_t c)
 {
     if (!ok())
         return false;
-    if ((uint16_t)op >= (uint16_t)RegOp::count)
+    if ((uint16_t)op >= (uint16_t)IROp::count)
         return fail("emit: undefined opcode");
     const RegOpInfo &oi = reg_op_table[(size_t)op];
     if (oi.cls != InstClass::N && oi.cls != InstClass::R1 &&
@@ -173,11 +173,11 @@ bool IRFunc::emit(RegOp op, uint32_t a, uint32_t b, uint32_t c)
     return push_inst(this, in);
 }
 
-bool IRFunc::emit_imm(RegOp op, uint32_t a, uint32_t b, int32_t imm)
+bool IRFunc::emit_imm(IROp op, uint32_t a, uint32_t b, int32_t imm)
 {
     if (!ok())
         return false;
-    if ((uint16_t)op >= (uint16_t)RegOp::count)
+    if ((uint16_t)op >= (uint16_t)IROp::count)
         return fail("emit_imm: undefined opcode");
     const RegOpInfo &oi = reg_op_table[(size_t)op];
     if (oi.cls != InstClass::RI && oi.cls != InstClass::RRI)
@@ -190,11 +190,11 @@ bool IRFunc::emit_imm(RegOp op, uint32_t a, uint32_t b, int32_t imm)
     return push_inst(this, in);
 }
 
-bool IRFunc::emit_k(RegOp op, uint32_t a, uint32_t b, uint32_t k)
+bool IRFunc::emit_k(IROp op, uint32_t a, uint32_t b, uint32_t k)
 {
     if (!ok())
         return false;
-    if ((uint16_t)op >= (uint16_t)RegOp::count)
+    if ((uint16_t)op >= (uint16_t)IROp::count)
         return fail("emit_k: undefined opcode");
     const RegOpInfo &oi = reg_op_table[(size_t)op];
     if (oi.cls != InstClass::RK && oi.cls != InstClass::RRK)
@@ -209,11 +209,11 @@ bool IRFunc::emit_k(RegOp op, uint32_t a, uint32_t b, uint32_t k)
     return push_inst(this, in);
 }
 
-bool IRFunc::emit_jump(RegOp op, uint32_t a, uint32_t b, uint32_t label)
+bool IRFunc::emit_jump(IROp op, uint32_t a, uint32_t b, uint32_t label)
 {
     if (!ok())
         return false;
-    if ((uint16_t)op >= (uint16_t)RegOp::count)
+    if ((uint16_t)op >= (uint16_t)IROp::count)
         return fail("emit_jump: undefined opcode");
     const RegOpInfo &oi = reg_op_table[(size_t)op];
     if (oi.cls != InstClass::J && oi.cls != InstClass::RJ && oi.cls != InstClass::RRJ)
@@ -228,12 +228,12 @@ bool IRFunc::emit_jump(RegOp op, uint32_t a, uint32_t b, uint32_t label)
     return push_inst(this, in);
 }
 
-bool IRFunc::emit_call(RegOp op, uint32_t dst, uint32_t callee, uint32_t thisreg,
+bool IRFunc::emit_call(IROp op, uint32_t dst, uint32_t callee, uint32_t thisreg,
                        const uint32_t *argv, uint32_t argc, uint32_t k)
 {
     if (!ok())
         return false;
-    if ((uint16_t)op >= (uint16_t)RegOp::count)
+    if ((uint16_t)op >= (uint16_t)IROp::count)
         return fail("emit_call: undefined opcode");
     const RegOpInfo &oi = reg_op_table[(size_t)op];
     if (oi.cls != InstClass::CALL)
@@ -242,10 +242,10 @@ bool IRFunc::emit_call(RegOp op, uint32_t dst, uint32_t callee, uint32_t thisreg
         return false;
     /* the callee and the this value are generic values; typed direct calls
        (calld) take their arguments in any register type */
-    if (callee == IR_NO_REG || callee >= nregs || reg_types[callee] != RegType::any)
+    if (callee == IR_NO_REG || callee >= nregs || reg_types[callee] != IRType::any)
         return fail("emit_call: callee must be an any register");
     if (reg_op_has_this((uint16_t)op)) {
-        if (thisreg == IR_NO_REG || thisreg >= nregs || reg_types[thisreg] != RegType::any)
+        if (thisreg == IR_NO_REG || thisreg >= nregs || reg_types[thisreg] != IRType::any)
             return fail("emit_call: this must be an any register");
     } else if (thisreg != IR_NO_REG) {
         return fail("emit_call: this is only valid for callm and callnewt");
@@ -256,7 +256,7 @@ bool IRFunc::emit_call(RegOp op, uint32_t dst, uint32_t callee, uint32_t thisreg
     for (uint32_t i = 0; i < argc; i++) {
         if (argv[i] >= nregs)
             return fail("emit_call: argument out of range");
-        if (!direct && reg_types[argv[i]] != RegType::any)
+        if (!direct && reg_types[argv[i]] != IRType::any)
             return fail("emit_call: argument must be an any register");
     }
     if (direct) {
@@ -355,7 +355,7 @@ bool IRFunc::encode(uint32_t **words_out, uint32_t *nwords_out)
             uint32_t next = pos[i + 1];
             off = (int32_t)((int64_t)pos[label_pos[in.label]] - (int64_t)next);
         }
-        uint32_t n = reg_encode(out + pos[i], (RegOp)in.op, wide[i] != 0,
+        uint32_t n = reg_encode(out + pos[i], (IROp)in.op, wide[i] != 0,
                                 reg_or_zero(in.a), reg_or_zero(in.b), reg_or_zero(in.c),
                                 oi.cls == InstClass::RI || oi.cls == InstClass::RRI ? in.imm : off,
                                 reg_or_zero(in.k), in.callee == IR_NO_REG ? 0 : in.callee,

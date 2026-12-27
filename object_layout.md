@@ -299,7 +299,7 @@ stack bytecode (`types.cpp`).
   descriptors on load (shape built from the field list, never read as a raw
   pointer).
 - **Fuzzing**: the descriptor reader and the type verifier get their own fuzz
-  target next to `fuzz-regverify`.
+  target next to `fuzz-verify`.
 
 ## 9. Implementation order
 

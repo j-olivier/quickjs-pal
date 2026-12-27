@@ -1,10 +1,10 @@
 /*
  * Register VM instruction description (see register_vm_format.md).
  *
- * One opcode list (regcode-table.h) generates the enum and the names; the
+ * One opcode list (opcode-table.h) generates the enum and the names; the
  * descriptors are constexpr values built from the small templates below, and
  * the whole table is validated at compile time. The verifier, the dumper and
- * the interpreter handlers are all keyed by RegOp through reg_op_info().
+ * the interpreter handlers are all keyed by IROp through reg_op_info().
  *
  * This header does not use the standard library.
  */
@@ -15,7 +15,7 @@
 #include <stdint.h>
 
 /* static type of a register (declared per register in the function header) */
-enum class RegType : uint8_t {
+enum class IRType : uint8_t {
     none,
     i32, u32, i64, u64, f32, f64,
     boolean,
@@ -23,9 +23,9 @@ enum class RegType : uint8_t {
     ref,   /* object pointer, reference counted */
 };
 
-constexpr bool reg_type_is_counted(RegType t)
+constexpr bool reg_type_is_counted(IRType t)
 {
-    return t == RegType::any || t == RegType::ref;
+    return t == IRType::any || t == IRType::ref;
 }
 
 /* what an instruction does with an operand register */
@@ -38,24 +38,24 @@ enum class OperandRole : uint8_t {
 
 struct Operand {
     OperandRole role;
-    RegType type;
-    constexpr Operand() : role(OperandRole::none), type(RegType::none) {}
-    constexpr Operand(OperandRole r, RegType t) : role(r), type(t) {}
+    IRType type;
+    constexpr Operand() : role(OperandRole::none), type(IRType::none) {}
+    constexpr Operand(OperandRole r, IRType t) : role(r), type(t) {}
     constexpr bool present() const { return role != OperandRole::none; }
 };
 
 /* A read of an `any` operand accepts a register that holds a plain number: an
    i32, f64 or boolean register holds a NaN-boxed value with no reference. */
-constexpr bool reg_type_accepts(const Operand &want, RegType have)
+constexpr bool reg_type_accepts(const Operand &want, IRType have)
 {
     return have == want.type ||
-           (want.type == RegType::any && want.role == OperandRole::use &&
-            (have == RegType::i32 || have == RegType::f64 || have == RegType::boolean));
+           (want.type == IRType::any && want.role == OperandRole::use &&
+            (have == IRType::i32 || have == IRType::f64 || have == IRType::boolean));
 }
 
-template <RegType T> constexpr Operand reg_def() { return Operand(OperandRole::def, T); }
-template <RegType T> constexpr Operand reg_use() { return Operand(OperandRole::use, T); }
-template <RegType T> constexpr Operand reg_take() { return Operand(OperandRole::take, T); }
+template <IRType T> constexpr Operand reg_def() { return Operand(OperandRole::def, T); }
+template <IRType T> constexpr Operand reg_use() { return Operand(OperandRole::use, T); }
+template <IRType T> constexpr Operand reg_take() { return Operand(OperandRole::take, T); }
 
 /* encoding class: fixes the layout and the length of the instruction.
    Word 0 is always [B:8][A:8][opcode:16] from the top bit down, i.e. the
@@ -140,26 +140,26 @@ constexpr int reg_class_words(InstClass c)
 
 constexpr uint16_t REG_OP_WIDE = 0x8000;
 
-enum class RegOp : uint16_t {
+enum class IROp : uint16_t {
 #define REGOP(id, cls, flags, kconst, a, b, c) id,
-#include "regcode-table.h"
+#include "opcode-table.h"
 #undef REGOP
     count,
 };
 
-/* table, index is the RegOp value */
-extern const RegOpInfo reg_op_table[(size_t)RegOp::count];
+/* table, index is the IROp value */
+extern const RegOpInfo reg_op_table[(size_t)IROp::count];
 
 /* calls that carry a second register word: callm (this) and callnewt (new.target) */
 inline bool reg_op_has_this(uint16_t op)
 {
     uint16_t o = op & ~REG_OP_WIDE;
-    return o == (uint16_t)RegOp::callm || o == (uint16_t)RegOp::callnewt;
+    return o == (uint16_t)IROp::callm || o == (uint16_t)IROp::callnewt;
 }
 
 inline bool reg_op_valid(uint16_t op)
 {
-    return (op & ~REG_OP_WIDE) < (uint16_t)RegOp::count;
+    return (op & ~REG_OP_WIDE) < (uint16_t)IROp::count;
 }
 
 inline const RegOpInfo &reg_op_info(uint16_t op)

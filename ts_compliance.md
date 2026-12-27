@@ -116,7 +116,7 @@ path. Nested functions are independent units.
 Expression emission follows an *expected destination* convention:
 
 ```
-int emit_expr(ExprCtx *c, Node-less parser state, uint32_t want, RegType hint)
+int emit_expr(ExprCtx *c, Node-less parser state, uint32_t want, IRType hint)
 // returns the register holding the value; allocates a temp when want == NONE
 ```
 

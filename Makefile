@@ -266,7 +266,7 @@ all: $(OBJDIR) $(PROGS)
 # files of src/ compiled as separate translation units; the other fragments are
 # still included by quickjs.c
 GENDIR=$(OBJDIR)/gen
-QJS_SPLIT_SRCS=$(filter-out src/builtins/json.cpp,$(wildcard src/builtins/*.cpp)) src/debug/dump.cpp src/debug/memusage.cpp src/vm/regcode.cpp src/vm/reginst.cpp src/vm/regverify.cpp src/compiler/ir.cpp src/compiler/regopt.cpp src/compiler/regtype.cpp
+QJS_SPLIT_SRCS=$(filter-out src/builtins/json.cpp,$(wildcard src/builtins/*.cpp)) src/debug/dump.cpp src/debug/memusage.cpp src/vm/opcode.cpp src/vm/inst.cpp src/vm/verify.cpp src/compiler/ir.cpp src/compiler/optimize.cpp src/compiler/typeprop.cpp
 QJS_SPLIT_OBJS=$(patsubst %.cpp,$(OBJDIR)/%.o,$(QJS_SPLIT_SRCS))
 
 QJS_LIB_OBJS=$(OBJDIR)/src/quickjs.o $(OBJDIR)/src/pal/pal.o $(OBJDIR)/src/util/dtoa.o $(OBJDIR)/src/regexp/libregexp.o $(OBJDIR)/src/unicode/libunicode.o $(OBJDIR)/src/util/cutils.o $(OBJDIR)/src/libc/libc.o $(OBJDIR)/src/libc/libc-pal.o
@@ -295,16 +295,16 @@ qjs$(EXE): $(QJS_OBJS)
 qjs-debug$(EXE): $(patsubst %.o, %.debug.o, $(QJS_OBJS))
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
 
-test_regcode$(EXE): $(OBJDIR)/tests/test_regcode.o $(OBJDIR)/src/vm/regcode.o
+test_opcode$(EXE): $(OBJDIR)/tests/test_opcode.o $(OBJDIR)/src/vm/opcode.o
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
 
-test_ir$(EXE): $(OBJDIR)/tests/test_ir.o $(OBJDIR)/src/compiler/ir.o $(OBJDIR)/src/vm/reginst.o $(OBJDIR)/src/vm/regcode.o
+test_ir$(EXE): $(OBJDIR)/tests/test_ir.o $(OBJDIR)/src/compiler/ir.o $(OBJDIR)/src/vm/inst.o $(OBJDIR)/src/vm/opcode.o
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
 
-test_regopt$(EXE): $(OBJDIR)/tests/test_regopt.o $(OBJDIR)/src/compiler/regopt.o $(OBJDIR)/src/compiler/ir.o $(OBJDIR)/src/vm/reginst.o $(OBJDIR)/src/vm/regcode.o
+test_optimize$(EXE): $(OBJDIR)/tests/test_optimize.o $(OBJDIR)/src/compiler/optimize.o $(OBJDIR)/src/compiler/ir.o $(OBJDIR)/src/vm/inst.o $(OBJDIR)/src/vm/opcode.o
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
 
-test_regverify$(EXE): $(OBJDIR)/tests/test_regverify.o $(OBJDIR)/src/vm/regverify.o $(OBJDIR)/src/compiler/ir.o $(OBJDIR)/src/vm/reginst.o $(OBJDIR)/src/vm/regcode.o
+test_verify$(EXE): $(OBJDIR)/tests/test_verify.o $(OBJDIR)/src/vm/verify.o $(OBJDIR)/src/compiler/ir.o $(OBJDIR)/src/vm/inst.o $(OBJDIR)/src/vm/opcode.o
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 
@@ -520,12 +520,12 @@ ifdef CONFIG_SHARED_LIBS
 test: tests/bjson.so examples/point.so
 endif
 
-test: qjs$(EXE) test_regcode$(EXE) test_ir$(EXE) test_regverify$(EXE) test_regopt$(EXE) test_failsafe$(EXE)
-	$(WINE) ./test_regcode$(EXE)
+test: qjs$(EXE) test_opcode$(EXE) test_ir$(EXE) test_verify$(EXE) test_optimize$(EXE) test_failsafe$(EXE)
+	$(WINE) ./test_opcode$(EXE)
 	$(WINE) ./test_ir$(EXE)
-	$(WINE) ./test_regopt$(EXE)
+	$(WINE) ./test_optimize$(EXE)
 	$(WINE) ./test_failsafe$(EXE)
-	$(WINE) ./test_regverify$(EXE)
+	$(WINE) ./test_verify$(EXE)
 	$(WINE) ./qjs$(EXE) tests/test_closure.js
 	$(WINE) ./qjs$(EXE) tests/test_language.js
 	$(WINE) ./qjs$(EXE) tests/test_types.js

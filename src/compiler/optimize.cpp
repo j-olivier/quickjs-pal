@@ -1,4 +1,4 @@
-#include "compiler/regopt.h"
+#include "compiler/optimize.h"
 #include <string.h>
 
 namespace {
@@ -132,8 +132,8 @@ void Opt::propagate()
             }
         });
         /* a move out of a copy becomes a copy from the original */
-        if (in_->op == (uint16_t)RegOp::take_any && copy_of[in_->b] != IR_NO_REG) {
-            in_->op = (uint16_t)RegOp::mov_any;
+        if (in_->op == (uint16_t)IROp::take_any && copy_of[in_->b] != IR_NO_REG) {
+            in_->op = (uint16_t)IROp::mov_any;
             in_->b = copy_of[in_->b];
             stats->replaced++;
         }
@@ -144,11 +144,11 @@ void Opt::propagate()
                 kill(*o.reg);
         });
 
-        RegOp pop = (RegOp)in_->op;
-        if ((pop == RegOp::mov_any || pop == RegOp::mov_i32 || pop == RegOp::mov_f64 ||
-             pop == RegOp::box_i32 || pop == RegOp::box_f64 || pop == RegOp::box_boolean) &&
+        IROp pop = (IROp)in_->op;
+        if ((pop == IROp::mov_any || pop == IROp::mov_i32 || pop == IROp::mov_f64 ||
+             pop == IROp::box_i32 || pop == IROp::box_f64 || pop == IROp::box_boolean) &&
             in_->a != in_->b && stable(in_->a) && stable(in_->b) &&
-            (in->typed_ok || (fn->reg_types[in_->a] == RegType::any && fn->reg_types[in_->b] == RegType::any)))
+            (in->typed_ok || (fn->reg_types[in_->a] == IRType::any && fn->reg_types[in_->b] == IRType::any)))
             record(in_->a, in_->b);
 
         if (reg_op_info(in_->op).flags & RF_TERM)
@@ -168,20 +168,20 @@ struct Blocks {
 /* an instruction that only writes an any register with a plain value */
 static bool is_pure_any_def(uint16_t op)
 {
-    switch ((RegOp)op) {
-    case RegOp::mov_any: case RegOp::box_i32: case RegOp::box_f64:
-    case RegOp::box_boolean: case RegOp::ld_undef: case RegOp::ld_null_any:
-    case RegOp::ldk_any:
+    switch ((IROp)op) {
+    case IROp::mov_any: case IROp::box_i32: case IROp::box_f64:
+    case IROp::box_boolean: case IROp::ld_undef: case IROp::ld_null_any:
+    case IROp::ldk_any:
     /* typed instructions that only compute a value and cannot throw */
-    case RegOp::mov_i32: case RegOp::mov_f64: case RegOp::ldi_i32:
-    case RegOp::ld_uninit: case RegOp::ld_uninit_i32: case RegOp::ld_uninit_f64:
-    case RegOp::i32_to_f64:
-    case RegOp::add_i32: case RegOp::sub_i32: case RegOp::mul_i32:
-    case RegOp::add_f64: case RegOp::sub_f64: case RegOp::mul_f64: case RegOp::div_f64:
-    case RegOp::lt_i32: case RegOp::le_i32: case RegOp::gt_i32: case RegOp::ge_i32:
-    case RegOp::eq_i32: case RegOp::ne_i32:
-    case RegOp::lt_f64: case RegOp::le_f64: case RegOp::gt_f64: case RegOp::ge_f64:
-    case RegOp::eq_f64: case RegOp::ne_f64:
+    case IROp::mov_i32: case IROp::mov_f64: case IROp::ldi_i32:
+    case IROp::ld_uninit: case IROp::ld_uninit_i32: case IROp::ld_uninit_f64:
+    case IROp::i32_to_f64:
+    case IROp::add_i32: case IROp::sub_i32: case IROp::mul_i32:
+    case IROp::add_f64: case IROp::sub_f64: case IROp::mul_f64: case IROp::div_f64:
+    case IROp::lt_i32: case IROp::le_i32: case IROp::gt_i32: case IROp::ge_i32:
+    case IROp::eq_i32: case IROp::ne_i32:
+    case IROp::lt_f64: case IROp::le_f64: case IROp::gt_f64: case IROp::ge_f64:
+    case IROp::eq_f64: case IROp::ne_f64:
         return true;
     default:
         return false;
@@ -215,7 +215,7 @@ void Opt::fuse_defs()
     /* ldi_i32 c, #k; add_i32 d, x, c  ->  addi_i32 d, x, #k */
     for (uint32_t i = 1; i < n; i++) {
         IRInst *a = &fn->insts[i], *l = &fn->insts[i - 1];
-        if (a->op != (uint16_t)RegOp::add_i32 || l->op != (uint16_t)RegOp::ldi_i32 ||
+        if (a->op != (uint16_t)IROp::add_i32 || l->op != (uint16_t)IROp::ldi_i32 ||
             is_target[i] || removed[i] || removed[i - 1])
             continue;
         uint32_t c = l->a;
@@ -228,14 +228,14 @@ void Opt::fuse_defs()
             continue;
         }
         a->c = IR_NO_REG;
-        a->op = (uint16_t)RegOp::addi_i32;
+        a->op = (uint16_t)IROp::addi_i32;
         a->imm = l->imm;
         removed[i - 1] = 1;
         stats->removed++;
     }
     for (uint32_t i = 1; i < n; i++) {
         IRInst *m = &fn->insts[i];
-        if ((m->op != (uint16_t)RegOp::mov_i32 && m->op != (uint16_t)RegOp::mov_f64) ||
+        if ((m->op != (uint16_t)IROp::mov_i32 && m->op != (uint16_t)IROp::mov_f64) ||
             is_target[i] || removed[i] || removed[i - 1])
             continue;
         IRInst *p = &fn->insts[i - 1];
@@ -308,8 +308,8 @@ bool Opt::elide_checks()
         return true;
     bool any_chk = false;
     for (uint32_t i = 0; i < n && !any_chk; i++) {
-        RegOp op = (RegOp)fn->insts[i].op;
-        any_chk = op == RegOp::chkinit_any || op == RegOp::chkinit_i32 || op == RegOp::chkinit_f64;
+        IROp op = (IROp)fn->insts[i].op;
+        any_chk = op == IROp::chkinit_any || op == IROp::chkinit_i32 || op == IROp::chkinit_f64;
     }
     if (!any_chk)
         return true;
@@ -337,10 +337,10 @@ bool Opt::elide_checks()
             for (uint32_t w = 0; w < words; w++)
                 bin[(size_t)b2 * words + w] = ~(uint64_t)0;
         auto step = [&](const IRInst *x, uint64_t *st, bool final_pass, uint32_t idx) {
-            RegOp op = (RegOp)x->op;
-            bool is_chk = op == RegOp::chkinit_any || op == RegOp::chkinit_i32 || op == RegOp::chkinit_f64;
-            bool is_uninit = op == RegOp::ld_uninit || op == RegOp::ld_uninit_i32 ||
-                             op == RegOp::ld_uninit_f64;
+            IROp op = (IROp)x->op;
+            bool is_chk = op == IROp::chkinit_any || op == IROp::chkinit_i32 || op == IROp::chkinit_f64;
+            bool is_uninit = op == IROp::ld_uninit || op == IROp::ld_uninit_i32 ||
+                             op == IROp::ld_uninit_f64;
             if (is_chk) {
                 uint32_t r = x->a;
                 if (r < nf && stable(r)) {

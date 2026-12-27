@@ -21,12 +21,12 @@
  *
  * This file is part of the quickjs.cpp unity build.
  */
-#include "vm/reginst.h"
-#include "vm/regverify.h"
+#include "vm/inst.h"
+#include "vm/verify.h"
 #include "compiler/ir.h"
 #include "compiler/ir.h"
-#include "compiler/regopt.h"
-#include "compiler/regtype.h"
+#include "compiler/optimize.h"
+#include "compiler/typeprop.h"
 
 enum JSRegState {
     JS_VM_UNTRIED = 0,
@@ -77,7 +77,7 @@ struct JSVMCode {
     bool keep_argv;      /* builds an arguments object: the caller keeps its argument array */
 };
 
-#define RO(name) ((uint16_t)RegOp::name)
+#define RO(name) ((uint16_t)IROp::name)
 
 static void *js_vm_alloc_cb(void *opaque, void *ptr, size_t size)
 {
@@ -97,22 +97,22 @@ static void *js_vm_alloc_cb(void *opaque, void *ptr, size_t size)
 static bool js_vm_has_try(const IRFunc &f)
 {
     for (uint32_t i = 0; i < f.ninsts; i++)
-        if (f.insts[i].op == (uint16_t)RegOp::settry ||
-            f.insts[i].op == (uint16_t)RegOp::forof_start ||
-            f.insts[i].op == (uint16_t)RegOp::forawait_start ||
-            f.insts[i].op == (uint16_t)RegOp::evalcall_any ||
-            f.insts[i].op == (uint16_t)RegOp::evalapply_any ||
-            f.insts[i].op == (uint16_t)RegOp::makeref_any ||
-            f.insts[i].op == (uint16_t)RegOp::forof_next ||
-            f.insts[i].op == (uint16_t)RegOp::arrpush ||
-            f.insts[i].op == (uint16_t)RegOp::arrappend ||
-            f.insts[i].op == (uint16_t)RegOp::applyfn ||
-            f.insts[i].op == (uint16_t)RegOp::susp ||
-            f.insts[i].op == (uint16_t)RegOp::ginit ||
-            f.insts[i].op == (uint16_t)RegOp::defclass_any ||
-            f.insts[i].op == (uint16_t)RegOp::defmethod_any ||
-            f.insts[i].op == (uint16_t)RegOp::putsuperval_any ||
-            f.insts[i].op == (uint16_t)RegOp::getsuperval_any)
+        if (f.insts[i].op == (uint16_t)IROp::settry ||
+            f.insts[i].op == (uint16_t)IROp::forof_start ||
+            f.insts[i].op == (uint16_t)IROp::forawait_start ||
+            f.insts[i].op == (uint16_t)IROp::evalcall_any ||
+            f.insts[i].op == (uint16_t)IROp::evalapply_any ||
+            f.insts[i].op == (uint16_t)IROp::makeref_any ||
+            f.insts[i].op == (uint16_t)IROp::forof_next ||
+            f.insts[i].op == (uint16_t)IROp::arrpush ||
+            f.insts[i].op == (uint16_t)IROp::arrappend ||
+            f.insts[i].op == (uint16_t)IROp::applyfn ||
+            f.insts[i].op == (uint16_t)IROp::susp ||
+            f.insts[i].op == (uint16_t)IROp::ginit ||
+            f.insts[i].op == (uint16_t)IROp::defclass_any ||
+            f.insts[i].op == (uint16_t)IROp::defmethod_any ||
+            f.insts[i].op == (uint16_t)IROp::putsuperval_any ||
+            f.insts[i].op == (uint16_t)IROp::getsuperval_any)
             return true;
     return false;
 }
@@ -154,28 +154,28 @@ static void js_vm_free(JSRuntime *rt, JSFunctionBytecode *b)
 }
 
 /* map the stack opcode used by the slow paths */
-static int js_vm_slow_opcode(RegOp op)
+static int js_vm_slow_opcode(IROp op)
 {
     switch (op) {
-    case RegOp::add_any: return OP_add;
-    case RegOp::sub_any: return OP_sub;
-    case RegOp::mul_any: return OP_mul;
-    case RegOp::div_any: return OP_div;
-    case RegOp::mod_any: return OP_mod;
-    case RegOp::pow_any: return OP_pow;
-    case RegOp::band_any: return OP_and;
-    case RegOp::bor_any: return OP_or;
-    case RegOp::bxor_any: return OP_xor;
-    case RegOp::shl_any: return OP_shl;
-    case RegOp::sar_any: return OP_sar;
-    case RegOp::neg_any: return OP_neg;
-    case RegOp::plus_any: return OP_plus;
-    case RegOp::inc_any: return OP_inc;
-    case RegOp::dec_any: return OP_dec;
-    case RegOp::lt_any: return OP_lt;
-    case RegOp::le_any: return OP_lte;
-    case RegOp::gt_any: return OP_gt;
-    case RegOp::ge_any: return OP_gte;
+    case IROp::add_any: return OP_add;
+    case IROp::sub_any: return OP_sub;
+    case IROp::mul_any: return OP_mul;
+    case IROp::div_any: return OP_div;
+    case IROp::mod_any: return OP_mod;
+    case IROp::pow_any: return OP_pow;
+    case IROp::band_any: return OP_and;
+    case IROp::bor_any: return OP_or;
+    case IROp::bxor_any: return OP_xor;
+    case IROp::shl_any: return OP_shl;
+    case IROp::sar_any: return OP_sar;
+    case IROp::neg_any: return OP_neg;
+    case IROp::plus_any: return OP_plus;
+    case IROp::inc_any: return OP_inc;
+    case IROp::dec_any: return OP_dec;
+    case IROp::lt_any: return OP_lt;
+    case IROp::le_any: return OP_lte;
+    case IROp::gt_any: return OP_gt;
+    case IROp::ge_any: return OP_gte;
     default: return 0;
     }
 }
@@ -280,227 +280,227 @@ static JSVMCode *js_vm_predecode(JSRuntime *rt, const IRFunc &f,
                     goto done;
                 payload = f.consts[in.k].payload;
             }
-            RegOp op = (RegOp)in.op;
+            IROp op = (IROp)in.op;
             switch (op) {
-            case RegOp::nop:
-            case RegOp::endtry:
-            case RegOp::retvoid:
-            case RegOp::ret_any:
-            case RegOp::throw_any:
-            case RegOp::mov_any:
-            case RegOp::take_any:
-            case RegOp::ld_undef:
-            case RegOp::ld_uninit:
-            case RegOp::ld_uninit_i32:
-            case RegOp::ld_uninit_f64:
-            case RegOp::mov_i32:
-            case RegOp::mov_f64:
-            case RegOp::i32_to_f64:
-            case RegOp::ld_null_any:
-            case RegOp::box_boolean:
-            case RegOp::box_i32:
-            case RegOp::box_f64:
-            case RegOp::unbox_i32:
-            case RegOp::unbox_f64:
-            case RegOp::add_i32:
-            case RegOp::sub_i32:
-            case RegOp::mul_i32:
-            case RegOp::inc_i32: case RegOp::dec_i32:
-            case RegOp::add_f64: case RegOp::sub_f64: case RegOp::mul_f64: case RegOp::div_f64:
-            case RegOp::lt_i32: case RegOp::le_i32: case RegOp::gt_i32: case RegOp::ge_i32:
-            case RegOp::eq_i32: case RegOp::ne_i32:
-            case RegOp::lt_f64: case RegOp::le_f64: case RegOp::gt_f64: case RegOp::ge_f64:
-            case RegOp::eq_f64: case RegOp::ne_f64:
-            case RegOp::new_object:
-            case RegOp::getidx_any:
-            case RegOp::tokey_any:
-            case RegOp::setidx_any:
-            case RegOp::chk_f64arr: case RegOp::chk_i32arr:
-            case RegOp::chk_bool: case RegOp::chk_str: case RegOp::chk_obj:
-            case RegOp::getel_f64: case RegOp::getel_i32:
-            case RegOp::setel_f64: case RegOp::setel_i32:
-            case RegOp::regexp_any:
-            case RegOp::delete_any:
-            case RegOp::tonum_any:
-            case RegOp::isundef_any:
-            case RegOp::isnull_any:
-            case RegOp::isundefnull_any:
-            case RegOp::typeofundef_any:
-            case RegOp::typeoffunc_any:
-            case RegOp::ldthis:
-            case RegOp::typeof_any:
-            case RegOp::lnot_any:
-            case RegOp::instanceof_any:
-            case RegOp::in_any:
-            case RegOp::eq_any:
-            case RegOp::ne_any:
-            case RegOp::seq_any:
-            case RegOp::sne_any:
-            case RegOp::shr_any:
-            case RegOp::bnot_any:
+            case IROp::nop:
+            case IROp::endtry:
+            case IROp::retvoid:
+            case IROp::ret_any:
+            case IROp::throw_any:
+            case IROp::mov_any:
+            case IROp::take_any:
+            case IROp::ld_undef:
+            case IROp::ld_uninit:
+            case IROp::ld_uninit_i32:
+            case IROp::ld_uninit_f64:
+            case IROp::mov_i32:
+            case IROp::mov_f64:
+            case IROp::i32_to_f64:
+            case IROp::ld_null_any:
+            case IROp::box_boolean:
+            case IROp::box_i32:
+            case IROp::box_f64:
+            case IROp::unbox_i32:
+            case IROp::unbox_f64:
+            case IROp::add_i32:
+            case IROp::sub_i32:
+            case IROp::mul_i32:
+            case IROp::inc_i32: case IROp::dec_i32:
+            case IROp::add_f64: case IROp::sub_f64: case IROp::mul_f64: case IROp::div_f64:
+            case IROp::lt_i32: case IROp::le_i32: case IROp::gt_i32: case IROp::ge_i32:
+            case IROp::eq_i32: case IROp::ne_i32:
+            case IROp::lt_f64: case IROp::le_f64: case IROp::gt_f64: case IROp::ge_f64:
+            case IROp::eq_f64: case IROp::ne_f64:
+            case IROp::new_object:
+            case IROp::getidx_any:
+            case IROp::tokey_any:
+            case IROp::setidx_any:
+            case IROp::chk_f64arr: case IROp::chk_i32arr:
+            case IROp::chk_bool: case IROp::chk_str: case IROp::chk_obj:
+            case IROp::getel_f64: case IROp::getel_i32:
+            case IROp::setel_f64: case IROp::setel_i32:
+            case IROp::regexp_any:
+            case IROp::delete_any:
+            case IROp::tonum_any:
+            case IROp::isundef_any:
+            case IROp::isnull_any:
+            case IROp::isundefnull_any:
+            case IROp::typeofundef_any:
+            case IROp::typeoffunc_any:
+            case IROp::ldthis:
+            case IROp::typeof_any:
+            case IROp::lnot_any:
+            case IROp::instanceof_any:
+            case IROp::in_any:
+            case IROp::eq_any:
+            case IROp::ne_any:
+            case IROp::seq_any:
+            case IROp::sne_any:
+            case IROp::shr_any:
+            case IROp::bnot_any:
                 break;
-            case RegOp::add_any: case RegOp::sub_any: case RegOp::mul_any:
-            case RegOp::div_any: case RegOp::mod_any: case RegOp::pow_any:
-            case RegOp::band_any: case RegOp::bor_any: case RegOp::bxor_any:
-            case RegOp::shl_any: case RegOp::sar_any: case RegOp::neg_any:
-            case RegOp::plus_any: case RegOp::inc_any: case RegOp::dec_any:
-            case RegOp::lt_any: case RegOp::le_any: case RegOp::gt_any:
-            case RegOp::ge_any:
+            case IROp::add_any: case IROp::sub_any: case IROp::mul_any:
+            case IROp::div_any: case IROp::mod_any: case IROp::pow_any:
+            case IROp::band_any: case IROp::bor_any: case IROp::bxor_any:
+            case IROp::shl_any: case IROp::sar_any: case IROp::neg_any:
+            case IROp::plus_any: case IROp::inc_any: case IROp::dec_any:
+            case IROp::lt_any: case IROp::le_any: case IROp::gt_any:
+            case IROp::ge_any:
                 x->y = js_vm_slow_opcode(op);
                 break;
-            case RegOp::ldk_any: {
+            case IROp::ldk_any: {
                 uint32_t tag = (uint32_t)(payload >> 32);
                 x->x = (int32_t)(uint32_t)payload;
                 switch (tag) {
-                case S2R_VAL_INT: x->op = RX_LDK_INT; break;
-                case S2R_VAL_CPOOL: x->op = RX_LDK_CPOOL; break;
-                case S2R_VAL_BOOL: x->op = RX_LDK_BOOL; break;
-                case S2R_VAL_ATOM: x->op = RX_LDK_ATOM; break;
-                case S2R_VAL_EMPTY_STRING: x->op = RX_LDK_EMPTY; break;
+                case IR_VAL_INT: x->op = RX_LDK_INT; break;
+                case IR_VAL_CPOOL: x->op = RX_LDK_CPOOL; break;
+                case IR_VAL_BOOL: x->op = RX_LDK_BOOL; break;
+                case IR_VAL_ATOM: x->op = RX_LDK_ATOM; break;
+                case IR_VAL_EMPTY_STRING: x->op = RX_LDK_EMPTY; break;
                 default: goto done;
                 }
                 break;
             }
-            case RegOp::getf_any:
-            case RegOp::setf_any:
+            case IROp::getf_any:
+            case IROp::setf_any:
                 x->x = (int32_t)(uint32_t)payload;
                 x->y = (int32_t)nics++;
                 break;
-            case RegOp::closure:
-            case RegOp::deff_any:
-            case RegOp::setname_any:
+            case IROp::closure:
+            case IROp::deff_any:
+            case IROp::setname_any:
                 x->x = (int32_t)(uint32_t)payload;
                 break;
-            case RegOp::ldglobal:
-            case RegOp::ldglobal_undef:
-            case RegOp::stglobal:
-            case RegOp::stglobinit:
-            case RegOp::throwerr:
-            case RegOp::delglobal:
+            case IROp::ldglobal:
+            case IROp::ldglobal_undef:
+            case IROp::stglobal:
+            case IROp::stglobinit:
+            case IROp::throwerr:
+            case IROp::delglobal:
                 x->x = (int32_t)(uint32_t)payload;
                 x->y = (int32_t)(uint32_t)(payload >> 32);
                 break;
-            case RegOp::usingdisp_any:
-            case RegOp::usingdispa_any:
+            case IROp::usingdisp_any:
+            case IROp::usingdispa_any:
                 if (in.b + 1u >= f.nregs)
                     goto done;
                 x->x = 0;
                 break;
-            case RegOp::withhas_any:
-            case RegOp::withget_any:
-            case RegOp::withput_any:
-            case RegOp::withdel_any:
-            case RegOp::withref_any:
+            case IROp::withhas_any:
+            case IROp::withget_any:
+            case IROp::withput_any:
+            case IROp::withdel_any:
+            case IROp::withref_any:
                 x->x = (int32_t)(uint32_t)payload;
                 x->y = (int32_t)(uint32_t)(payload >> 32);
                 break;
-            case RegOp::evalcall_any:
+            case IROp::evalcall_any:
                 if (in.a + 1u + (in.imm & 0xffffu) > f.nregs)
                     goto done;
                 x->x = in.imm;
                 break;
-            case RegOp::evalapply_any:
+            case IROp::evalapply_any:
                 if (in.a + 1u >= f.nregs)
                     goto done;
                 x->x = in.imm;
                 break;
-            case RegOp::makeref_any:
-            case RegOp::makegref_any:
+            case IROp::makeref_any:
+            case IROp::makegref_any:
                 if (in.a + 1u >= f.nregs)
                     goto done;
                 x->x = (int32_t)(uint32_t)payload;
                 x->y = (int32_t)(uint32_t)(payload >> 32);
                 break;
-            case RegOp::getrefv_any:
-            case RegOp::putrefv_any:
+            case IROp::getrefv_any:
+            case IROp::putrefv_any:
                 x->x = 0;
                 break;
-            case RegOp::ldbig_any:
+            case IROp::ldbig_any:
                 x->x = in.imm;
                 break;
-            case RegOp::usingmerge_any:
-            case RegOp::usingend_any:
+            case IROp::usingmerge_any:
+            case IROp::usingend_any:
                 x->x = 0;
                 break;
-            case RegOp::forawait_next:
-            case RegOp::iternext_any:
+            case IROp::forawait_next:
+            case IROp::iternext_any:
                 if (in.b + 1u >= f.nregs)
                     goto done;
                 x->x = 0;
                 break;
-            case RegOp::itercall_any:
+            case IROp::itercall_any:
                 if (in.a + 1u >= f.nregs)
                     goto done;
                 x->x = in.imm;
                 break;
-            case RegOp::getvaldone_any:
+            case IROp::getvaldone_any:
                 if (in.a + 1u >= f.nregs)
                     goto done;
                 x->x = 0;
                 break;
-            case RegOp::chkiterobj:
+            case IROp::chkiterobj:
                 x->x = 0;
                 break;
-            case RegOp::forawait_start:
-            case RegOp::forof_start:
-            case RegOp::forof_next:
+            case IROp::forawait_start:
+            case IROp::forof_start:
+            case IROp::forof_next:
                 if (in.a + 1u >= f.nregs || in.b + 1u >= f.nregs)
                     goto done;
-                if (op != RegOp::forof_next) {
+                if (op != IROp::forof_next) {
                     x->x = 0;
                     break;
                 }
                 goto branch_target;
-            case RegOp::chkcoerce_any:
-            case RegOp::defmeth_any:
-            case RegOp::defget_any:
-            case RegOp::defset_any:
-            case RegOp::setproto_any:
-            case RegOp::copydata_any:
-            case RegOp::defidx_any:
-            case RegOp::copyrest_any:
-            case RegOp::toobj_any:
-            case RegOp::topkey_any:
-            case RegOp::copyx_any:
-            case RegOp::chkctor:
-            case RegOp::ginit:
-            case RegOp::recv_any:
-            case RegOp::recv2_any:
-            case RegOp::retasync:
-            case RegOp::privin_any:
-            case RegOp::getsuper_any:
-            case RegOp::sethome_any:
-            case RegOp::chkbrand_any:
-            case RegOp::addbrand_any:
-            case RegOp::getpriv_any:
-            case RegOp::putpriv_any:
-            case RegOp::defpriv_any:
-            case RegOp::chkctorret_any:
+            case IROp::chkcoerce_any:
+            case IROp::defmeth_any:
+            case IROp::defget_any:
+            case IROp::defset_any:
+            case IROp::setproto_any:
+            case IROp::copydata_any:
+            case IROp::defidx_any:
+            case IROp::copyrest_any:
+            case IROp::toobj_any:
+            case IROp::topkey_any:
+            case IROp::copyx_any:
+            case IROp::chkctor:
+            case IROp::ginit:
+            case IROp::recv_any:
+            case IROp::recv2_any:
+            case IROp::retasync:
+            case IROp::privin_any:
+            case IROp::getsuper_any:
+            case IROp::sethome_any:
+            case IROp::chkbrand_any:
+            case IROp::addbrand_any:
+            case IROp::getpriv_any:
+            case IROp::putpriv_any:
+            case IROp::defpriv_any:
+            case IROp::chkctorret_any:
                 x->x = 0;
                 break;
-            case RegOp::initctor_any:
+            case IROp::initctor_any:
                 x->x = 0;
                 rc->keep_argv = true;
                 break;
-            case RegOp::privsym_any:
+            case IROp::privsym_any:
                 x->x = (int32_t)(uint32_t)payload;
                 break;
-            case RegOp::getsuperval_any:
+            case IROp::getsuperval_any:
                 if (in.b + 2u >= f.nregs)
                     goto done;
                 x->x = 0;
                 break;
-            case RegOp::putsuperval_any:
+            case IROp::putsuperval_any:
                 if (in.a + 3u >= f.nregs)
                     goto done;
                 x->x = 0;
                 break;
-            case RegOp::setnamec_any:
-            case RegOp::import_any:
+            case IROp::setnamec_any:
+            case IROp::import_any:
                 x->x = 0;
                 break;
-            case RegOp::defclass_any:
-            case RegOp::defmethod_any: {
+            case IROp::defclass_any:
+            case IROp::defmethod_any: {
                 /* the window below A holds 2 or 3 values (3 when computed) */
                 uint32_t need = (payload >> 40) & 1 ? 3 : 2;
                 if (in.a < need || in.a > f.nregs)
@@ -509,60 +509,60 @@ static JSVMCode *js_vm_predecode(JSRuntime *rt, const IRFunc &f,
                 x->y = (int32_t)(uint32_t)(payload >> 32);
                 break;
             }
-            case RegOp::arrpush:
-            case RegOp::arrappend:
+            case IROp::arrpush:
+            case IROp::arrappend:
                 if (in.a + 1u >= f.nregs)
                     goto done;
                 x->x = 0;
                 break;
-            case RegOp::applyfn:
+            case IROp::applyfn:
                 if (in.b + 2u >= f.nregs)
                     goto done;
                 x->x = in.imm;
                 break;
-            case RegOp::tostr_any:
-            case RegOp::iterclose:
-            case RegOp::iterclose_throw:
-            case RegOp::forin_start:
+            case IROp::tostr_any:
+            case IROp::iterclose:
+            case IROp::iterclose_throw:
+            case IROp::forin_start:
                 x->x = 0;
                 break;
-            case RegOp::closeloc:
-            case RegOp::usingchk_any:
-            case RegOp::susp:
-            case RegOp::chkuninit_any:
-            case RegOp::chkinit_any:
-            case RegOp::chkinit_i32:
-            case RegOp::chkinit_f64:
-            case RegOp::addi_i32:
-            case RegOp::ldi_i32:
-            case RegOp::getcv_any:
-            case RegOp::setcv_any:
-            case RegOp::getcvchk_any:
-            case RegOp::setcvchk_any:
-            case RegOp::setcvinit_any:
+            case IROp::closeloc:
+            case IROp::usingchk_any:
+            case IROp::susp:
+            case IROp::chkuninit_any:
+            case IROp::chkinit_any:
+            case IROp::chkinit_i32:
+            case IROp::chkinit_f64:
+            case IROp::addi_i32:
+            case IROp::ldi_i32:
+            case IROp::getcv_any:
+            case IROp::setcv_any:
+            case IROp::getcvchk_any:
+            case IROp::setcvchk_any:
+            case IROp::setcvinit_any:
                 x->x = in.imm;
                 break;
-            case RegOp::rest_any:
+            case IROp::rest_any:
                 x->x = in.imm;
                 rc->keep_argv = true;
                 break;
-            case RegOp::special_any:
+            case IROp::special_any:
                 x->x = in.imm;
                 if (in.imm == 0 || in.imm == 1)
                     rc->keep_argv = true;
                 break;
-            case RegOp::jmp:
-            case RegOp::forin_next:
-            case RegOp::settry:
-            case RegOp::jtrue_boolean:
-            case RegOp::jfalse_boolean:
-            case RegOp::jlt_i32: case RegOp::jle_i32: case RegOp::jgt_i32: case RegOp::jge_i32:
-            case RegOp::jeq_i32: case RegOp::jne_i32:
-            case RegOp::jlt_f64: case RegOp::jle_f64: case RegOp::jgt_f64: case RegOp::jge_f64:
-            case RegOp::jeq_f64: case RegOp::jne_f64:
-            case RegOp::jnlt_f64: case RegOp::jnle_f64: case RegOp::jngt_f64: case RegOp::jnge_f64:
-            case RegOp::jtrue_any:
-            case RegOp::jfalse_any:
+            case IROp::jmp:
+            case IROp::forin_next:
+            case IROp::settry:
+            case IROp::jtrue_boolean:
+            case IROp::jfalse_boolean:
+            case IROp::jlt_i32: case IROp::jle_i32: case IROp::jgt_i32: case IROp::jge_i32:
+            case IROp::jeq_i32: case IROp::jne_i32:
+            case IROp::jlt_f64: case IROp::jle_f64: case IROp::jgt_f64: case IROp::jge_f64:
+            case IROp::jeq_f64: case IROp::jne_f64:
+            case IROp::jnlt_f64: case IROp::jnle_f64: case IROp::jngt_f64: case IROp::jnge_f64:
+            case IROp::jtrue_any:
+            case IROp::jfalse_any:
             branch_target: {
                 int64_t tw = (int64_t)pos + n + in.imm;
                 if (tw < 0 || tw >= (int64_t)nwords || wordidx[tw] == 0xffffffffu)
@@ -570,13 +570,13 @@ static JSVMCode *js_vm_predecode(JSRuntime *rt, const IRFunc &f,
                 x->x = (int32_t)wordidx[tw];
                 break;
             }
-            case RegOp::call:
-            case RegOp::callm:
-            case RegOp::callnew:
-            case RegOp::callnewt:
-            case RegOp::arrayfrom:
-            case RegOp::tailcall: {
-                x->a = (uint16_t)(op == RegOp::tailcall ? 0 : in.a);
+            case IROp::call:
+            case IROp::callm:
+            case IROp::callnew:
+            case IROp::callnewt:
+            case IROp::arrayfrom:
+            case IROp::tailcall: {
+                x->a = (uint16_t)(op == IROp::tailcall ? 0 : in.a);
                 x->b = (uint16_t)in.callee;
                 x->c = (uint16_t)(reg_op_has_this(in.op) ? in.thisreg : 0);
                 x->x = (int32_t)argpos;
@@ -642,7 +642,7 @@ static void js_vm_prepare2(JSContext *ctx, JSFunctionBytecode *b, IRFunc *pre)
         memset(&res, 0, sizeof(res));
         res.nparams = b->arg_count;
         for (uint32_t i = 0; i < f.ninsts; i++)
-            if (f.insts[i].op == (uint16_t)RegOp::special_any &&
+            if (f.insts[i].op == (uint16_t)IROp::special_any &&
                 f.insts[i].imm == (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_MAPPED_ARGUMENTS)
                 res.uses_mapped_args = true;
         goto have_ir;
@@ -2246,7 +2246,7 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
                 JSClosureVar *cv = &b->closure_var[in->y];
                 int ret;
                 if (var_ref->is_lexical) {
-                    if (in->op == (uint16_t)RegOp::stglobinit) {
+                    if (in->op == (uint16_t)IROp::stglobinit) {
                         set_value(ctx, var_ref->pvalue, ctx->DupValue(RA));
                         break;
                     }
@@ -2469,10 +2469,10 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
             atom = ctx->ValueToAtom(RB);
             if (atom == JS_ATOM_NULL)
                 goto exception;
-            if (in->op == (uint16_t)RegOp::defmeth_any) {
+            if (in->op == (uint16_t)IROp::defmeth_any) {
                 value = RC;
                 flags |= JS_PROP_HAS_VALUE | JS_PROP_HAS_WRITABLE | JS_PROP_WRITABLE;
-            } else if (in->op == (uint16_t)RegOp::defget_any) {
+            } else if (in->op == (uint16_t)IROp::defget_any) {
                 getter = RC;
                 flags |= JS_PROP_HAS_GET;
             } else {
@@ -2577,14 +2577,14 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
                     }
                 }
             }
-            switch ((RegOp)in->op) {
-            case RegOp::callm:
+            switch ((IROp)in->op) {
+            case IROp::callm:
                 r = JS_CallInternal(ctx, RB, RC, JS_UNDEFINED, call_argc, argbuf, 0);
                 break;
-            case RegOp::callnew:
+            case IROp::callnew:
                 r = JS_CallConstructorInternal(ctx, RB, RB, call_argc, argbuf, 0);
                 break;
-            case RegOp::callnewt:
+            case IROp::callnewt:
                 r = JS_CallConstructorInternal(ctx, RB, RC, call_argc, argbuf, 0);
                 break;
             default:

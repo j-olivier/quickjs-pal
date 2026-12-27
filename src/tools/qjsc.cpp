@@ -806,6 +806,7 @@ int main(int argc, char **argv)
     outfile = fo;
 
     rt = JS_NewRuntime();
+    if (rt && getenv("QJS_IRDUMP")) rt->reg_dump_ir = 1;
     ctx = rt->NewContext();
 
     rt->SetStripInfo(strip_flags);

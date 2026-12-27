@@ -1,6 +1,6 @@
 /*
  * Register VM instruction words: encoding helpers, a bounds-checked decoder
- * and a disassembler (see register_vm_format.md and regcode.h).
+ * and a disassembler (see register_vm_format.md and opcode.h).
  *
  * Word 0:  bits 0-15 opcode (bit 15 = wide), 16-23 A, 24-31 B.
  * Wide:    word 0 has A = B = 0; word 1 holds A (bits 0-15) and B (16-31).
@@ -12,7 +12,7 @@
 #ifndef REGINST_H
 #define REGINST_H
 
-#include "vm/regcode.h"
+#include "vm/opcode.h"
 
 struct RegInst {
     uint16_t op;        /* opcode without the wide bit */
@@ -45,7 +45,7 @@ uint32_t reg_decode(const uint32_t *words, size_t avail, RegInst *out);
 /* Encoding. Each writes the instruction into out[] and returns the number of
    words. The caller must have room for reg_inst_words(). A register operand
    that does not fit the narrow form requires wide = true. */
-uint32_t reg_encode(uint32_t *out, RegOp op, bool wide, uint32_t a, uint32_t b,
+uint32_t reg_encode(uint32_t *out, IROp op, bool wide, uint32_t a, uint32_t b,
                     uint32_t c, int32_t imm_or_offset, uint32_t k,
                     uint32_t callee, uint32_t thisreg,
                     const uint32_t *args, uint32_t argc);

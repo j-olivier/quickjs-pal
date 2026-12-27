@@ -1,10 +1,10 @@
 /*
- * Load-time verifier for register VM code (see regverify.h).
+ * Load-time verifier for register VM code (see verify.h).
  */
 #include <stdlib.h>
 #include <string.h>
-#include "vm/regverify.h"
-#include "vm/reginst.h"
+#include "vm/verify.h"
+#include "vm/inst.h"
 
 const char *reg_verify_error_name(RegVerifyError e)
 {
@@ -97,7 +97,7 @@ bool Verifier::check_header()
     if ((d.nregs && !d.reg_types) || (d.nconsts && !d.const_kinds) || d.nparams > d.nregs)
         return err(RegVerifyError::bad_header, 0);
     for (uint32_t i = 0; i < d.nregs; i++)
-        if (d.reg_types[i] == RegType::none)
+        if (d.reg_types[i] == IRType::none)
             return err(RegVerifyError::bad_header, 0);
     return true;
 }
@@ -130,14 +130,14 @@ bool Verifier::check_inst(const RegInst &in, size_t pc)
         }
         if (in.callee >= d.nregs)
             return err(RegVerifyError::operand_range, pc);
-        if (d.reg_types[in.callee] != RegType::any)
+        if (d.reg_types[in.callee] != IRType::any)
             return err(RegVerifyError::call_operand, pc);
         if (in.callee > maxreg)
             maxreg = in.callee;
         if (reg_op_has_this(in.op)) {
             if (in.thisreg >= d.nregs)
                 return err(RegVerifyError::operand_range, pc);
-            if (d.reg_types[in.thisreg] != RegType::any)
+            if (d.reg_types[in.thisreg] != IRType::any)
                 return err(RegVerifyError::call_operand, pc);
             if (in.thisreg > maxreg)
                 maxreg = in.thisreg;
@@ -147,7 +147,7 @@ bool Verifier::check_inst(const RegInst &in, size_t pc)
             uint32_t r = reg_inst_arg(in, i);
             if (r >= d.nregs)
                 return err(RegVerifyError::operand_range, pc);
-            if (!direct && d.reg_types[r] != RegType::any)
+            if (!direct && d.reg_types[r] != IRType::any)
                 return err(RegVerifyError::call_operand, pc);
             if (r > maxreg)
                 maxreg = r;
@@ -239,27 +239,27 @@ void Verifier::transfer(const RegInst &in, uint32_t *st) const
     const uint32_t regs[3] = { in.a, in.b, in.c };
     /* source nullness is read before anything is cleared */
     bool src_nonnull = false;
-    if ((in.op == (uint16_t)RegOp::mov_ref || in.op == (uint16_t)RegOp::take_ref) &&
+    if ((in.op == (uint16_t)IROp::mov_ref || in.op == (uint16_t)IROp::take_ref) &&
         refidx[in.b] != ~0u)
         src_nonnull = bit(st, refidx[in.b]);
     for (int i = 0; i < 3; i++) {
         if (ops[i].present() && ops[i].role == OperandRole::take &&
-            ops[i].type == RegType::ref)
+            ops[i].type == IRType::ref)
             clrbit(st, refidx[regs[i]]);
     }
     for (int i = 0; i < 3; i++) {
         if (!ops[i].present() || ops[i].role != OperandRole::def ||
-            ops[i].type != RegType::ref)
+            ops[i].type != IRType::ref)
             continue;
         uint32_t ri = refidx[regs[i]];
         bool nn = false;
-        switch ((RegOp)in.op) {
-        case RegOp::new_inst:
-        case RegOp::unbox_ref:
+        switch ((IROp)in.op) {
+        case IROp::new_inst:
+        case IROp::unbox_ref:
             nn = true;       /* a fresh object, or a checked non-null cast */
             break;
-        case RegOp::mov_ref:
-        case RegOp::take_ref:
+        case IROp::mov_ref:
+        case IROp::take_ref:
             nn = src_nonnull;
             break;
         default:
@@ -279,7 +279,7 @@ bool Verifier::dataflow(uint32_t nleaders)
     if (d.nregs && !refidx)
         return err(RegVerifyError::memory, 0);
     for (uint32_t i = 0; i < d.nregs; i++) {
-        if (d.reg_types[i] == RegType::ref)
+        if (d.reg_types[i] == IRType::ref)
             refidx[i] = nref++;
         else
             refidx[i] = ~0u;
@@ -356,7 +356,7 @@ bool Verifier::dataflow(uint32_t nleaders)
                 const uint32_t regs[3] = { in.a, in.b, in.c };
                 /* the object is the first ref operand that is read */
                 for (int i = 0; i < 3; i++) {
-                    if (ops[i].present() && ops[i].type == RegType::ref &&
+                    if (ops[i].present() && ops[i].type == IRType::ref &&
                         ops[i].role != OperandRole::def) {
                         if (!bit(cur, refidx[regs[i]])) {
                             err(RegVerifyError::null_deref, pc);
@@ -371,12 +371,12 @@ bool Verifier::dataflow(uint32_t nleaders)
             if (oi.flags & RF_BRANCH) {
                 uint32_t target = (uint32_t)((int64_t)pc + (int64_t)n + (int64_t)in.imm);
                 memcpy(tmp, cur, W * 4);
-                if (in.op == (uint16_t)RegOp::settry)
+                if (in.op == (uint16_t)IROp::settry)
                     memset(tmp, 0, W * 4);            /* the handler runs after any partial execution */
-                if (in.op == (uint16_t)RegOp::jnull_ref) {
+                if (in.op == (uint16_t)IROp::jnull_ref) {
                     clrbit(tmp, refidx[in.a]);        /* taken: null */
                     setbit(cur, refidx[in.a]);        /* not taken: non-null */
-                } else if (in.op == (uint16_t)RegOp::jnotnull_ref) {
+                } else if (in.op == (uint16_t)IROp::jnotnull_ref) {
                     setbit(tmp, refidx[in.a]);
                     clrbit(cur, refidx[in.a]);
                 }

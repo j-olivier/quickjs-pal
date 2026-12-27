@@ -3,7 +3,7 @@
  *
  * A function is a flat list of instructions over virtual registers. Each
  * virtual register has one static type. Instructions are the register VM
- * opcodes themselves (vm/regcode.h) with virtual registers and labels as
+ * opcodes themselves (vm/opcode.h) with virtual registers and labels as
  * operands; every emit is checked against the opcode table, so an ill-typed
  * IR cannot be built. ir_encode() resolves labels, picks narrow or wide
  * forms and produces the instruction words.
@@ -15,7 +15,7 @@
 #ifndef IR_H
 #define IR_H
 
-#include "vm/regcode.h"
+#include "vm/opcode.h"
 
 typedef RegAllocator IRAllocator;
 
@@ -30,7 +30,7 @@ extern const IRAllocator ir_default_allocator; /* libc realloc */
 #define IR_MAX_WORDS (1u << 26)
 
 struct IRInst {
-    uint16_t op;        /* RegOp */
+    uint16_t op;        /* IROp */
     uint32_t a, b, c;   /* virtual registers, IR_NO_REG when unused */
     int32_t imm;        /* RI, RRI */
     uint32_t k;         /* constant index */
@@ -49,7 +49,7 @@ struct IRFunc {
     IRAllocator al;
     const char *error;  /* first error, NULL if none */
 
-    RegType *reg_types; uint32_t nregs, regs_cap;
+    IRType *reg_types; uint32_t nregs, regs_cap;
     IRConst *consts;    uint32_t nconsts, consts_cap;
     IRInst *insts;      uint32_t ninsts, insts_cap;
     uint32_t *args;     uint32_t nargs, args_cap;
@@ -61,19 +61,19 @@ struct IRFunc {
     bool ok() const { return error == NULL; }
 
     /* registers, labels, constants; return IR_NO_REG / IR_NO_LABEL / ~0 on error */
-    uint32_t new_reg(RegType t);
+    uint32_t new_reg(IRType t);
     uint32_t new_label();
     bool bind(uint32_t label);            /* the next instruction is the target */
     uint32_t add_const(ConstKind kind, uint64_t payload);
 
     /* instructions; unused operands are IR_NO_REG */
-    bool emit(RegOp op, uint32_t a = IR_NO_REG, uint32_t b = IR_NO_REG,
+    bool emit(IROp op, uint32_t a = IR_NO_REG, uint32_t b = IR_NO_REG,
               uint32_t c = IR_NO_REG);                         /* N R1 R2 R3 */
-    bool emit_imm(RegOp op, uint32_t a, uint32_t b, int32_t imm); /* RI RRI */
-    bool emit_k(RegOp op, uint32_t a, uint32_t b, uint32_t k);    /* RK RRK */
-    bool emit_jump(RegOp op, uint32_t a, uint32_t b, uint32_t label); /* J RJ RRJ */
+    bool emit_imm(IROp op, uint32_t a, uint32_t b, int32_t imm); /* RI RRI */
+    bool emit_k(IROp op, uint32_t a, uint32_t b, uint32_t k);    /* RK RRK */
+    bool emit_jump(IROp op, uint32_t a, uint32_t b, uint32_t label); /* J RJ RRJ */
     /* dst is IR_NO_REG for tailcall; thisreg only for callm; k only for calld */
-    bool emit_call(RegOp op, uint32_t dst, uint32_t callee, uint32_t thisreg,
+    bool emit_call(IROp op, uint32_t dst, uint32_t callee, uint32_t thisreg,
                    const uint32_t *argv, uint32_t argc, uint32_t k = IR_NO_REG);
 
     /* Encode into words (allocated with the function's allocator; free with
@@ -92,14 +92,14 @@ void ir_free_words(const IRAllocator &al, uint32_t *words);
 
 /* Value constants (ConstKind::value) carry a tag in bits 32..39 and data in the low 32 bits. */
 enum {
-    S2R_VAL_INT = 0,    /* data = int32 */
-    S2R_VAL_CPOOL = 1,  /* data = index in the function constant pool */
-    S2R_VAL_BOOL = 2,   /* data = 0 or 1 */
-    S2R_VAL_ATOM = 3,   /* data = atom */
-    S2R_VAL_EMPTY_STRING = 4,
+    IR_VAL_INT = 0,    /* data = int32 */
+    IR_VAL_CPOOL = 1,  /* data = index in the function constant pool */
+    IR_VAL_BOOL = 2,   /* data = 0 or 1 */
+    IR_VAL_ATOM = 3,   /* data = atom */
+    IR_VAL_EMPTY_STRING = 4,
 };
 
-inline uint64_t s2r_val(uint32_t tag, uint32_t data)
+inline uint64_t ir_val(uint32_t tag, uint32_t data)
 {
     return ((uint64_t)tag << 32) | data;
 }

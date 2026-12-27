@@ -1,4 +1,4 @@
-/* libFuzzer target for the register VM load-time verifier (src/vm/regverify.h).
+/* libFuzzer target for the register VM load-time verifier (src/vm/verify.h).
    The input is: nregs, nconsts, nparams, the register types, the constant
    kinds, one non-null flag per parameter, then the code words.
    If the verifier accepts the code, the properties the interpreter will rely
@@ -6,8 +6,8 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include "vm/reginst.h"
-#include "vm/regverify.h"
+#include "vm/inst.h"
+#include "vm/verify.h"
 
 static void *rt_realloc(void *opaque, void *ptr, size_t size)
 {
@@ -33,11 +33,11 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         nparams %= nregs + 1;
     if (size < (size_t)nregs + nconsts + nparams)
         return 0;
-    RegType types[70];
+    IRType types[70];
     ConstKind kinds[20];
     uint8_t nonnull[70];
     for (uint32_t i = 0; i < nregs; i++)
-        types[i] = (RegType)(1 + data[i] % 9);
+        types[i] = (IRType)(1 + data[i] % 9);
     data += nregs;
     for (uint32_t i = 0; i < nconsts; i++)
         kinds[i] = (ConstKind)(1 + data[i] % 7);
@@ -80,7 +80,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
                         REQUIRE(types[regs[i]] == ops[i].type);
                     }
             } else {
-                REQUIRE(in.callee < nregs && types[in.callee] == RegType::any);
+                REQUIRE(in.callee < nregs && types[in.callee] == IRType::any);
                 for (uint32_t i = 0; i < in.argc; i++)
                     REQUIRE(reg_inst_arg(in, i) < nregs);
             }

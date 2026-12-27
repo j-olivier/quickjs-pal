@@ -1,10 +1,10 @@
-/* Register VM load-time verifier (src/vm/regverify.h) */
+/* Register VM load-time verifier (src/vm/verify.h) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "compiler/ir.h"
-#include "vm/reginst.h"
-#include "vm/regverify.h"
+#include "vm/inst.h"
+#include "vm/verify.h"
 
 static int failures;
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); failures++; } } while (0)
@@ -25,7 +25,7 @@ struct Built {
             kinds[i] = f.consts[i].kind;
         return f.encode(&words, &nwords);
     }
-    /* write the function in the input format of tests/fuzz/fuzz_regverify.cpp */
+    /* write the function in the input format of tests/fuzz/fuzz_verify.cpp */
     void write_seed(const char *path)
     {
         FILE *fp = fopen(path, "wb");
@@ -70,18 +70,18 @@ static void seed(Built &b)
 static void test_valid_and_structure(void)
 {
     Built b;
-    uint32_t n = b.f.new_reg(RegType::i32), acc = b.f.new_reg(RegType::i32), i = b.f.new_reg(RegType::i32);
+    uint32_t n = b.f.new_reg(IRType::i32), acc = b.f.new_reg(IRType::i32), i = b.f.new_reg(IRType::i32);
     b.nparams = 1;
     uint32_t top = b.f.new_label(), done = b.f.new_label();
-    b.f.emit_imm(RegOp::ldi_i32, acc, IR_NO_REG, 0);
-    b.f.emit_imm(RegOp::ldi_i32, i, IR_NO_REG, 0);
+    b.f.emit_imm(IROp::ldi_i32, acc, IR_NO_REG, 0);
+    b.f.emit_imm(IROp::ldi_i32, i, IR_NO_REG, 0);
     b.f.bind(top);
-    b.f.emit_jump(RegOp::jge_i32, i, n, done);
-    b.f.emit(RegOp::add_i32, acc, acc, i);
-    b.f.emit_imm(RegOp::addi_i32, i, i, 1);
-    b.f.emit_jump(RegOp::jmp, IR_NO_REG, IR_NO_REG, top);
+    b.f.emit_jump(IROp::jge_i32, i, n, done);
+    b.f.emit(IROp::add_i32, acc, acc, i);
+    b.f.emit_imm(IROp::addi_i32, i, i, 1);
+    b.f.emit_jump(IROp::jmp, IR_NO_REG, IR_NO_REG, top);
     b.f.bind(done);
-    b.f.emit(RegOp::ret_i32, acc);
+    b.f.emit(IROp::ret_i32, acc);
     CHECK(b.build());
     CHECK(b.verify().ok());
 
@@ -110,7 +110,7 @@ static void test_valid_and_structure(void)
     /* code with no terminator falls off the end */
     CHECK(b.verify(b.words, b.nwords - 1).error == RegVerifyError::jump_target);
     uint32_t nop[2];
-    uint32_t k = reg_encode(nop, RegOp::nop, false, 0, 0, 0, 0, 0, 0, 0, NULL, 0);
+    uint32_t k = reg_encode(nop, IROp::nop, false, 0, 0, 0, 0, 0, 0, 0, NULL, 0);
     CHECK(k == 1);
     RegFuncDesc d;
     memset(&d, 0, sizeof(d));
@@ -123,9 +123,9 @@ static void test_types_consts_calls(void)
 {
     /* wrong register type in the encoded code (builder would refuse it) */
     Built b;
-    uint32_t a = b.f.new_reg(RegType::i32), c = b.f.new_reg(RegType::i32), x = b.f.new_reg(RegType::f64);
-    b.f.emit(RegOp::add_i32, a, a, c);
-    b.f.emit(RegOp::ret_i32, a);
+    uint32_t a = b.f.new_reg(IRType::i32), c = b.f.new_reg(IRType::i32), x = b.f.new_reg(IRType::f64);
+    b.f.emit(IROp::add_i32, a, a, c);
+    b.f.emit(IROp::ret_i32, a);
     CHECK(b.build());
     CHECK(b.verify().ok());
     uint32_t w[8];
@@ -135,10 +135,10 @@ static void test_types_consts_calls(void)
 
     /* constants: out of range and wrong kind */
     Built k;
-    uint32_t r = k.f.new_reg(RegType::any);
+    uint32_t r = k.f.new_reg(IRType::any);
     uint32_t kf = k.f.add_const(ConstKind::value, 1);
-    k.f.emit_k(RegOp::ldk_any, r, IR_NO_REG, kf);
-    k.f.emit(RegOp::ret_any, r);
+    k.f.emit_k(IROp::ldk_any, r, IR_NO_REG, kf);
+    k.f.emit(IROp::ret_any, r);
     CHECK(k.build() && k.verify().ok());
     uint32_t w2[8];
     memcpy(w2, k.words, k.nwords * 4);
@@ -149,31 +149,31 @@ static void test_types_consts_calls(void)
 
     /* inline cache word must be zero; wide forms must be needed */
     Built g;
-    uint32_t o = g.f.new_reg(RegType::any), p = g.f.new_reg(RegType::any);
+    uint32_t o = g.f.new_reg(IRType::any), p = g.f.new_reg(IRType::any);
     uint32_t at = g.f.add_const(ConstKind::atom, 3);
-    g.f.emit_k(RegOp::getf_any, o, p, at);
-    g.f.emit(RegOp::ret_any, o);
+    g.f.emit_k(IROp::getf_any, o, p, at);
+    g.f.emit(IROp::ret_any, o);
     CHECK(g.build() && g.verify().ok());
     uint32_t w3[8];
     memcpy(w3, g.words, g.nwords * 4);
     w3[2] = 1;
     CHECK(g.verify(w3, g.nwords).error == RegVerifyError::ic_nonzero);
     uint32_t wide[8];
-    uint32_t n = reg_encode(wide, RegOp::ret_any, true, 0, 0, 0, 0, 0, 0, 0, NULL, 0);
+    uint32_t n = reg_encode(wide, IROp::ret_any, true, 0, 0, 0, 0, 0, 0, 0, NULL, 0);
     RegFuncDesc d;
     memset(&d, 0, sizeof(d));
-    RegType t[1] = { RegType::any };
+    IRType t[1] = { IRType::any };
     d.code = wide; d.ncode = n; d.reg_types = t; d.nregs = 1;
     CHECK(reg_verify(d, ir_default_allocator).error == RegVerifyError::noncanonical);
 
     /* calls: any registers only, and a direct call takes any type */
     Built cl;
-    uint32_t callee = cl.f.new_reg(RegType::any), dst = cl.f.new_reg(RegType::any);
-    uint32_t arg = cl.f.new_reg(RegType::any), ty = cl.f.new_reg(RegType::i32);
+    uint32_t callee = cl.f.new_reg(IRType::any), dst = cl.f.new_reg(IRType::any);
+    uint32_t arg = cl.f.new_reg(IRType::any), ty = cl.f.new_reg(IRType::i32);
     uint32_t fk = cl.f.add_const(ConstKind::func, 1);
-    cl.f.emit_call(RegOp::call, dst, callee, IR_NO_REG, &arg, 1);
-    cl.f.emit_call(RegOp::calld, dst, callee, IR_NO_REG, &ty, 1, fk);
-    cl.f.emit(RegOp::ret_any, dst);
+    cl.f.emit_call(IROp::call, dst, callee, IR_NO_REG, &arg, 1);
+    cl.f.emit_call(IROp::calld, dst, callee, IR_NO_REG, &ty, 1, fk);
+    cl.f.emit(IROp::ret_any, dst);
     CHECK(cl.build() && cl.verify().ok());
     seed(cl);
     uint32_t cw[16];
@@ -187,11 +187,11 @@ static void test_null_flow(void)
     /* dereferencing a parameter that is not known non-null */
     {
         Built b;
-        uint32_t o = b.f.new_reg(RegType::ref), v = b.f.new_reg(RegType::i32);
+        uint32_t o = b.f.new_reg(IRType::ref), v = b.f.new_reg(IRType::i32);
         b.nparams = 1;
         uint32_t fk = b.f.add_const(ConstKind::field, 0);
-        b.f.emit_k(RegOp::getf_i32, v, o, fk);
-        b.f.emit(RegOp::ret_i32, v);
+        b.f.emit_k(IROp::getf_i32, v, o, fk);
+        b.f.emit(IROp::ret_i32, v);
         CHECK(b.build());
         CHECK(b.verify().error == RegVerifyError::null_deref);
         b.use_nonnull = true;
@@ -201,16 +201,16 @@ static void test_null_flow(void)
     /* guarded by jnull_ref */
     {
         Built b;
-        uint32_t o = b.f.new_reg(RegType::ref), v = b.f.new_reg(RegType::i32);
+        uint32_t o = b.f.new_reg(IRType::ref), v = b.f.new_reg(IRType::i32);
         b.nparams = 1;
         uint32_t fk = b.f.add_const(ConstKind::field, 0);
         uint32_t isnull = b.f.new_label();
-        b.f.emit_jump(RegOp::jnull_ref, o, IR_NO_REG, isnull);
-        b.f.emit_k(RegOp::getf_i32, v, o, fk);
-        b.f.emit(RegOp::ret_i32, v);
+        b.f.emit_jump(IROp::jnull_ref, o, IR_NO_REG, isnull);
+        b.f.emit_k(IROp::getf_i32, v, o, fk);
+        b.f.emit(IROp::ret_i32, v);
         b.f.bind(isnull);
-        b.f.emit_imm(RegOp::ldi_i32, v, IR_NO_REG, 0);
-        b.f.emit(RegOp::ret_i32, v);
+        b.f.emit_imm(IROp::ldi_i32, v, IR_NO_REG, 0);
+        b.f.emit(IROp::ret_i32, v);
         CHECK(b.build());
         CHECK(b.verify().ok());
         seed(b);
@@ -218,29 +218,29 @@ static void test_null_flow(void)
     /* dereferencing on the null branch is rejected */
     {
         Built b;
-        uint32_t o = b.f.new_reg(RegType::ref), v = b.f.new_reg(RegType::i32);
+        uint32_t o = b.f.new_reg(IRType::ref), v = b.f.new_reg(IRType::i32);
         b.nparams = 1;
         uint32_t fk = b.f.add_const(ConstKind::field, 0);
         uint32_t isnull = b.f.new_label();
-        b.f.emit_jump(RegOp::jnull_ref, o, IR_NO_REG, isnull);
-        b.f.emit_imm(RegOp::ldi_i32, v, IR_NO_REG, 0);
-        b.f.emit(RegOp::ret_i32, v);
+        b.f.emit_jump(IROp::jnull_ref, o, IR_NO_REG, isnull);
+        b.f.emit_imm(IROp::ldi_i32, v, IR_NO_REG, 0);
+        b.f.emit(IROp::ret_i32, v);
         b.f.bind(isnull);
-        b.f.emit_k(RegOp::getf_i32, v, o, fk);
-        b.f.emit(RegOp::ret_i32, v);
+        b.f.emit_k(IROp::getf_i32, v, o, fk);
+        b.f.emit(IROp::ret_i32, v);
         CHECK(b.build());
         CHECK(b.verify().error == RegVerifyError::null_deref);
     }
     /* new_inst is non-null; ld_null_ref and getf_ref results are not */
     {
         Built b;
-        uint32_t o = b.f.new_reg(RegType::ref), p = b.f.new_reg(RegType::ref), v = b.f.new_reg(RegType::i32);
+        uint32_t o = b.f.new_reg(IRType::ref), p = b.f.new_reg(IRType::ref), v = b.f.new_reg(IRType::i32);
         uint32_t ck = b.f.add_const(ConstKind::cls, 0), fk = b.f.add_const(ConstKind::field, 0);
-        b.f.emit_k(RegOp::new_inst, o, IR_NO_REG, ck);
-        b.f.emit_k(RegOp::getf_i32, v, o, fk);            /* fine */
-        b.f.emit_k(RegOp::getf_ref, p, o, fk);            /* p may be null */
-        b.f.emit_k(RegOp::getf_i32, v, p, fk);            /* rejected */
-        b.f.emit(RegOp::ret_i32, v);
+        b.f.emit_k(IROp::new_inst, o, IR_NO_REG, ck);
+        b.f.emit_k(IROp::getf_i32, v, o, fk);            /* fine */
+        b.f.emit_k(IROp::getf_ref, p, o, fk);            /* p may be null */
+        b.f.emit_k(IROp::getf_i32, v, p, fk);            /* rejected */
+        b.f.emit(IROp::ret_i32, v);
         CHECK(b.build());
         RegVerifyResult r = b.verify();
         CHECK(r.error == RegVerifyError::null_deref && r.pc == 6);
@@ -248,15 +248,15 @@ static void test_null_flow(void)
     /* take empties the source, mov copies the fact */
     {
         Built b;
-        uint32_t o = b.f.new_reg(RegType::ref), p = b.f.new_reg(RegType::ref), v = b.f.new_reg(RegType::i32);
+        uint32_t o = b.f.new_reg(IRType::ref), p = b.f.new_reg(IRType::ref), v = b.f.new_reg(IRType::i32);
         uint32_t ck = b.f.add_const(ConstKind::cls, 0), fk = b.f.add_const(ConstKind::field, 0);
-        b.f.emit_k(RegOp::new_inst, o, IR_NO_REG, ck);
-        b.f.emit(RegOp::mov_ref, p, o);
-        b.f.emit_k(RegOp::getf_i32, v, p, fk);            /* fine */
-        b.f.emit(RegOp::take_ref, p, o);
-        b.f.emit_k(RegOp::getf_i32, v, p, fk);            /* fine: moved from a non-null */
-        b.f.emit_k(RegOp::getf_i32, v, o, fk);            /* o was taken */
-        b.f.emit(RegOp::ret_i32, v);
+        b.f.emit_k(IROp::new_inst, o, IR_NO_REG, ck);
+        b.f.emit(IROp::mov_ref, p, o);
+        b.f.emit_k(IROp::getf_i32, v, p, fk);            /* fine */
+        b.f.emit(IROp::take_ref, p, o);
+        b.f.emit_k(IROp::getf_i32, v, p, fk);            /* fine: moved from a non-null */
+        b.f.emit_k(IROp::getf_i32, v, o, fk);            /* o was taken */
+        b.f.emit(IROp::ret_i32, v);
         CHECK(b.build());
         RegVerifyResult r = b.verify();
         CHECK(r.error == RegVerifyError::null_deref);
@@ -264,30 +264,30 @@ static void test_null_flow(void)
     /* a join where only one path proved non-null, and a loop */
     {
         Built b;
-        uint32_t o = b.f.new_reg(RegType::ref), c = b.f.new_reg(RegType::boolean), v = b.f.new_reg(RegType::i32);
+        uint32_t o = b.f.new_reg(IRType::ref), c = b.f.new_reg(IRType::boolean), v = b.f.new_reg(IRType::i32);
         b.nparams = 2;
         uint32_t ck = b.f.add_const(ConstKind::cls, 0), fk = b.f.add_const(ConstKind::field, 0);
         uint32_t join = b.f.new_label();
-        b.f.emit_jump(RegOp::jtrue_boolean, c, IR_NO_REG, join);    /* o stays unproven */
-        b.f.emit_k(RegOp::new_inst, o, IR_NO_REG, ck);
+        b.f.emit_jump(IROp::jtrue_boolean, c, IR_NO_REG, join);    /* o stays unproven */
+        b.f.emit_k(IROp::new_inst, o, IR_NO_REG, ck);
         b.f.bind(join);
-        b.f.emit_k(RegOp::getf_i32, v, o, fk);
-        b.f.emit(RegOp::ret_i32, v);
+        b.f.emit_k(IROp::getf_i32, v, o, fk);
+        b.f.emit(IROp::ret_i32, v);
         CHECK(b.build());
         CHECK(b.verify().error == RegVerifyError::null_deref);
     }
     {
         Built b;
-        uint32_t o = b.f.new_reg(RegType::ref), v = b.f.new_reg(RegType::i32);
+        uint32_t o = b.f.new_reg(IRType::ref), v = b.f.new_reg(IRType::i32);
         b.nparams = 1;
         b.use_nonnull = true;
         b.nonnull[0] = 1;
-        uint32_t cond = b.f.new_reg(RegType::boolean);
+        uint32_t cond = b.f.new_reg(IRType::boolean);
         uint32_t fk = b.f.add_const(ConstKind::field, 0), top = b.f.new_label();
         b.f.bind(top);
-        b.f.emit_k(RegOp::getf_i32, v, o, fk);
-        b.f.emit_jump(RegOp::jtrue_boolean, cond, IR_NO_REG, top);
-        b.f.emit(RegOp::ret_i32, v);
+        b.f.emit_k(IROp::getf_i32, v, o, fk);
+        b.f.emit_jump(IROp::jtrue_boolean, cond, IR_NO_REG, top);
+        b.f.emit(IROp::ret_i32, v);
         CHECK(b.build());
         CHECK(b.verify().ok());
     }
@@ -297,20 +297,20 @@ static void test_null_flow(void)
 static void test_mutation(void)
 {
     Built b;
-    uint32_t o = b.f.new_reg(RegType::ref), v = b.f.new_reg(RegType::i32), c = b.f.new_reg(RegType::any);
-    uint32_t d = b.f.new_reg(RegType::any);
+    uint32_t o = b.f.new_reg(IRType::ref), v = b.f.new_reg(IRType::i32), c = b.f.new_reg(IRType::any);
+    uint32_t d = b.f.new_reg(IRType::any);
     b.nparams = 2;
     uint32_t ck = b.f.add_const(ConstKind::cls, 0), fk = b.f.add_const(ConstKind::field, 0);
     uint32_t top = b.f.new_label(), out = b.f.new_label();
     uint32_t args[2] = { c, d };
     b.f.bind(top);
-    b.f.emit_jump(RegOp::jnull_ref, o, IR_NO_REG, out);
-    b.f.emit_k(RegOp::getf_i32, v, o, fk);
-    b.f.emit_call(RegOp::callm, d, c, d, args, 2);
-    b.f.emit_k(RegOp::new_inst, o, IR_NO_REG, ck);
-    b.f.emit_jump(RegOp::jmp, IR_NO_REG, IR_NO_REG, top);
+    b.f.emit_jump(IROp::jnull_ref, o, IR_NO_REG, out);
+    b.f.emit_k(IROp::getf_i32, v, o, fk);
+    b.f.emit_call(IROp::callm, d, c, d, args, 2);
+    b.f.emit_k(IROp::new_inst, o, IR_NO_REG, ck);
+    b.f.emit_jump(IROp::jmp, IR_NO_REG, IR_NO_REG, top);
     b.f.bind(out);
-    b.f.emit(RegOp::ret_i32, v);
+    b.f.emit(IROp::ret_i32, v);
     CHECK(b.build());
     CHECK(b.verify().ok());
     uint32_t w[64];
@@ -346,6 +346,6 @@ int main(int argc, char **argv)
     test_types_consts_calls();
     test_null_flow();
     test_mutation();
-    printf("%s\n", failures ? "VERIFY FAILED" : "regverify OK");
+    printf("%s\n", failures ? "VERIFY FAILED" : "verify OK");
     return failures != 0;
 }

@@ -1220,7 +1220,7 @@ static int JS_ReadFunctionIR(BCReaderState *s, JSFunctionBytecode *b,
     for (i = 0; i < n; i++) {
         if (bc_get_u8(s, &v8))
             goto fail;
-        if (v8 == 0 || v8 > (uint8_t)RegType::ref || f->new_reg((RegType)v8) == IR_NO_REG)
+        if (v8 == 0 || v8 > (uint8_t)IRType::ref || f->new_reg((IRType)v8) == IR_NO_REG)
             goto bad;
     }
     if (bc_get_leb128(s, &n) || n > IR_MAX_CONSTS)
@@ -1288,7 +1288,7 @@ static int JS_ReadFunctionIR(BCReaderState *s, JSFunctionBytecode *b,
                 rt->Free(lpos);
                 goto fail;
             }
-            if (op >= (uint32_t)RegOp::count || argc > IR_MAX_REGS) {
+            if (op >= (uint32_t)IROp::count || argc > IR_MAX_REGS) {
                 rt->Free(lpos);
                 goto bad;
             }
@@ -1310,19 +1310,19 @@ static int JS_ReadFunctionIR(BCReaderState *s, JSFunctionBytecode *b,
             f->cur_src_pc = src_pc;
             switch (reg_op_info((uint16_t)op).cls) {
             case InstClass::RI: case InstClass::RRI:
-                f->emit_imm((RegOp)op, a, bb, imm);
+                f->emit_imm((IROp)op, a, bb, imm);
                 break;
             case InstClass::RK: case InstClass::RRK:
-                f->emit_k((RegOp)op, a, bb, k);
+                f->emit_k((IROp)op, a, bb, k);
                 break;
             case InstClass::J: case InstClass::RJ: case InstClass::RRJ:
-                f->emit_jump((RegOp)op, a, bb, label);
+                f->emit_jump((IROp)op, a, bb, label);
                 break;
             case InstClass::CALL:
-                f->emit_call((RegOp)op, a, callee, thisreg, argv, argc, k);
+                f->emit_call((IROp)op, a, callee, thisreg, argv, argc, k);
                 break;
             default:
-                f->emit((RegOp)op, a, bb, c);
+                f->emit((IROp)op, a, bb, c);
                 break;
             }
             if (!f->ok()) {

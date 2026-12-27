@@ -3,7 +3,7 @@
  */
 #include <stdio.h>
 #include <string.h>
-#include "vm/reginst.h"
+#include "vm/inst.h"
 
 /* number of register fields carried by word 0 / the wide word */
 static int header_regs(InstClass c)
@@ -130,7 +130,7 @@ uint32_t reg_decode(const uint32_t *words, size_t avail, RegInst *out)
     return len;
 }
 
-uint32_t reg_encode(uint32_t *out, RegOp op, bool wide, uint32_t a, uint32_t b,
+uint32_t reg_encode(uint32_t *out, IROp op, bool wide, uint32_t a, uint32_t b,
                     uint32_t c, int32_t imm_or_offset, uint32_t k,
                     uint32_t callee, uint32_t thisreg,
                     const uint32_t *args, uint32_t argc)

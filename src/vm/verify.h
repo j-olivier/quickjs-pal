@@ -29,12 +29,12 @@
 #ifndef REGVERIFY_H
 #define REGVERIFY_H
 
-#include "vm/regcode.h"
+#include "vm/opcode.h"
 
 struct RegFuncDesc {
     const uint32_t *code;
     size_t ncode;                 /* words */
-    const RegType *reg_types;     /* declared type of each register */
+    const IRType *reg_types;     /* declared type of each register */
     uint32_t nregs;
     const ConstKind *const_kinds; /* kind of each constant pool entry */
     uint32_t nconsts;
