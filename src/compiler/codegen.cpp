@@ -5544,6 +5544,23 @@ static int js_codegen_function(JSParseState *s, JSFunctionDef *fd,
         d_op(&c, IROp::ginit, IR_NO_REG);
     if (!c.why && !c.hard)
         d_scope_enter(&c, fd->body_scope);
+    if (!c.why && !c.hard && fd->is_namespace && !fd->ns_dotted && fd->ns_name != JS_ATOM_NULL && fd->arg_count >= 1) {
+        for (int ni = 0; ni < fd->ns_pre; ni++) {
+            if (s->ns_owner[ni] != fd->ns_name) continue;
+            JSAtom a = s->ns_member[ni];
+            bool dup = false;
+            for (int nj = 0; nj < ni; nj++)
+                if (s->ns_owner[nj] == fd->ns_name && s->ns_member[nj] == a) dup = true;
+            if (dup) continue;
+            JSAtom nsarg = fd->args[0].var_name;
+            int t = c.base;
+            d_atom(&c, nsarg);
+            d_vget(&c, d_temp(&c, t), nsarg, 0);
+            c.D->insts[c.D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+            d_k(&c, IROp::getf_any, d_temp(&c, t), d_temp(&c, t), d_const(&c, ConstKind::atom, d_atom(&c, a)));
+            d_vput(&c, d_temp(&c, t), a, 0);
+        }
+    }
     if (!c.why && !c.hard && fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR)
         d_param_props(&c, 0);
     c.using_scope = fd->body_scope;

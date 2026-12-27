@@ -175,8 +175,8 @@ module syntax: `import type`, `export type`, `type` modifiers on specifiers,
 
 Known gaps:
 - namespace: reassigning an exported `let` or `var` is not copied to the namespace
-  object, and code in one block cannot name an export of another merged block
-  without the `N.` prefix.
+  object, and a later merged block sees earlier exports as read-only copies taken when
+  the block starts (at most 64 exported names per script).
 - decorators: classes, methods, getters, setters and public fields, without
   `addInitializer`, without `access` in the context object, no decorators on
   accessors, private or computed members and class expressions; all decorator

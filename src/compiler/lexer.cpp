@@ -261,6 +261,8 @@ typedef struct JSFunctionDef {
     BOOL is_namespace; /* body of a TypeScript namespace */
     int scope_count0;
     bool annexb_var; /* a sloppy block function also assigns the variable of the function scope */  /* class fields initializer: scope count before its first initializer was parsed */
+    JSAtom ns_name;    /* name of the namespace (non dotted bodies) */
+    int ns_pre;        /* registry entries known when the body started */
     BOOL ns_dotted;    /* 'namespace A.B': the body of A is the declaration of B */
     BOOL ns_sync; /* assigns an exported namespace variable */
     JSAtom *hid; int hid_count, hid_size; /* hidden decorator variables, in definition order (direct pass) */
@@ -424,6 +426,10 @@ typedef struct JSParseState {
     JSAtom dec_atoms[8];
     int acc_count; /* auto-accessor storage names */
     BOOL ns_pending; /* the next function parsed is a namespace body */
+    JSAtom ns_pending_name;
+    int ns_count; /* exported names of namespaces: (namespace, name) pairs, to re-open a namespace */
+    JSAtom ns_owner[64];
+    JSAtom ns_member[64];
     int alias_count;
     JSAtom alias_name[32];
     JSStaticType alias_type[32];

@@ -684,6 +684,10 @@ static __exception int js_parse_function_decl2(JSParseState *s,
     fd->func_name = func_name;
     fd->annexb_var = create_func_var;
     fd->is_namespace = s->ns_pending;
+    if (s->ns_pending) {
+        fd->ns_name = s->ns_pending_name;
+        fd->ns_pre = s->ns_count;
+    }
     s->ns_pending = FALSE;
     /* XXX: test !fd->is_generator is always false */
     fd->has_prototype = (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT ||
@@ -1094,6 +1098,12 @@ static __exception int js_parse_function_decl2(JSParseState *s,
         goto fail;
     if (js_parse_typed_prologue(s, fd))
         goto fail;
+    if (fd->is_namespace && fd->ns_name != JS_ATOM_NULL) {
+        /* re-opened namespace: the exports of earlier blocks are visible (read only copies) */
+        for (int ni = 0; ni < fd->ns_pre; ni++)
+            if (s->ns_owner[ni] == fd->ns_name && js_define_var(s, s->ns_member[ni], TOK_VAR))
+                goto fail;
+    }
 
     {
         BlockEnv using_be;
@@ -1497,6 +1507,11 @@ JSValue __JS_EvalInternal(JSContext *ctx, JSValueConst this_obj,
 
     err = js_parse_program(s);
     js_free_type_aliases(s);
+    for (int ni = 0; ni < s->ns_count; ni++) {
+        ctx->FreeAtom(s->ns_owner[ni]);
+        ctx->FreeAtom(s->ns_member[ni]);
+    }
+    s->ns_count = 0;
     if (err) {
     fail:
         free_token(s, &s->token);

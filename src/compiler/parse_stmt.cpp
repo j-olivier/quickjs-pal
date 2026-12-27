@@ -859,6 +859,10 @@ static __exception int js_namespace_export_sync(JSParseState *s, int first)
         if (dup)
             continue;
         fd->vars[i].is_ns_export = 1;
+        if (fd->ns_name != JS_ATOM_NULL && s->ns_count < 64) {
+            s->ns_owner[s->ns_count] = s->ctx->DupAtom(fd->ns_name);
+            s->ns_member[s->ns_count++] = s->ctx->DupAtom(a);
+        }
         emit_u16(s, 0);
         emit_op(s, OP_scope_get_var);
         emit_atom(s, a);
@@ -888,6 +892,7 @@ static __exception int js_parse_namespace_decl(JSParseState *s, BOOL export_flag
         return -1;
     }
     s->ns_pending = TRUE;
+    s->ns_pending_name = name;
     if (js_parse_function_decl2(s, JSParseFunctionEnum::JS_PARSE_FUNC_ARROW, JS_FUNC_NORMAL,
                                 JS_ATOM_NULL, s->token.ptr,
                                 JSParseExportEnum::JS_PARSE_EXPORT_NONE, NULL)) {
