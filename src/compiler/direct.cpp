@@ -2123,7 +2123,8 @@ static bool d_unary(DCtx *c, int d)
         DInst *g;
         if (!d_next(c)) { ok = false; break; }
         c->delete_next = s->token.val == TOK_IDENT || s->token.val == TOK_THIS || s->token.val == '(' || s->token.val == '[' ||
-                         s->token.val == '{' || s->token.val == TOK_STRING || s->token.val == TOK_NUMBER;
+                         s->token.val == '{' || s->token.val == TOK_STRING || s->token.val == TOK_NUMBER ||
+                         s->token.val == TOK_NULL || s->token.val == TOK_TRUE || s->token.val == TOK_FALSE;
         c->delete_done = false;
         if (!d_unary(c, d)) { c->delete_next = false; ok = false; break; }
         c->delete_next = false;
@@ -3001,6 +3002,13 @@ static bool d_pat(DCtx *c, int d, int mode)
                     d_ldk_int(c, d_temp(c, b), v.as_int());
                 } else if (JS_TAG_IS_FLOAT64(v.tag())) {
                     int idx = cpool_add(s, v);
+                    if (idx < 0) {
+                        c->hard = true;
+                        return d_bail(c, "out of memory");
+                    }
+                    d_ldk_cpool(c, d_temp(c, b), idx);
+                } else if (v.tag() == JS_TAG_BIG_INT || v.tag() == JS_TAG_SHORT_BIG_INT) {
+                    int idx = cpool_add(s, c->ctx->DupValue(v));
                     if (idx < 0) {
                         c->hard = true;
                         return d_bail(c, "out of memory");
