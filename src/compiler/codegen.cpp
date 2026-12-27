@@ -161,7 +161,7 @@ static bool d_bail(DCtx *c, const char *why)
 {
     if (!c->why) {
         c->why = why;
-        if (c->ctx->rt->reg_dump_ir) { char b[48]; int n = 0; const uint8_t *q = c->s->token.ptr; while (n < 40 && q[n] && q[n] != 10) { b[n] = (char)q[n]; n++; } b[n] = 0; jspal_printf(c->ctx->rt->pal, "DWHY %s @ %s \x01%s\n", why, b, c->s->filename ? c->s->filename : "?"); }
+        if (c->ctx->rt->dump_ir) { char b[48]; int n = 0; const uint8_t *q = c->s->token.ptr; while (n < 40 && q[n] && q[n] != 10) { b[n] = (char)q[n]; n++; } b[n] = 0; jspal_printf(c->ctx->rt->pal, "DWHY %s @ %s \x01%s\n", why, b, c->s->filename ? c->s->filename : "?"); }
     }
     return false;
 }
@@ -6332,7 +6332,7 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
                 break;
             }
             if (kind == DR_NONE || fd->var_count != nvars_before) {
-                if (rt->reg_dump_ir) { char ab[64]; jspal_printf(rt->pal, "DVAR op=%d len=%d nv=%d/%d atom=%s ft=%d\n", dbg_op, dbg_len, fd->var_count, nvars_before, JS_AtomGetStr(ctx, ab, (int)sizeof(ab), atom), (int)fd->func_type); }
+                if (rt->dump_ir) { char ab[64]; jspal_printf(rt->pal, "DVAR op=%d len=%d nv=%d/%d atom=%s ft=%d\n", dbg_op, dbg_len, fd->var_count, nvars_before, JS_AtomGetStr(ctx, ab, (int)sizeof(ab), atom), (int)fd->func_type); }
                 why = "unsupported variable form";
                 goto drop;
             }
@@ -6487,7 +6487,7 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
                 }
                 break;
             }
-            switch (reg_op_info(in->op).cls) {
+            switch (op_info(in->op).cls) {
             case InstClass::RI: case InstClass::RRI:
                 f->emit_imm(rop, a, b, in->imm);
                 break;
@@ -6517,7 +6517,7 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
 #undef LBL
     ctx->Free(labels);
     if (!f->ok()) {
-        if (rt->reg_dump_ir) jspal_printf(rt->pal, "DIRERR %s kind=%d op=%s\n", f->error ? f->error : "?", fail_n >= 0 ? (int)D->insts[fail_n].kind : -1, fail_n >= 0 ? reg_op_info(D->insts[fail_n].op).name : "-");
+        if (rt->dump_ir) jspal_printf(rt->pal, "DIRERR %s kind=%d op=%s\n", f->error ? f->error : "?", fail_n >= 0 ? (int)D->insts[fail_n].kind : -1, fail_n >= 0 ? op_info(D->insts[fail_n].op).name : "-");
         js_vm_note_codegen(NULL, "ir error");
         D->ir->destroy();
         ctx->Free(D->ir);

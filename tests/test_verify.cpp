@@ -43,7 +43,7 @@ struct Built {
     }
     RegVerifyResult verify(const uint32_t *w = NULL, size_t n = 0)
     {
-        RegFuncDesc d;
+        FuncDesc d;
         d.code = w ? w : words;
         d.ncode = w ? n : nwords;
         d.reg_types = f.reg_types;
@@ -112,7 +112,7 @@ static void test_valid_and_structure(void)
     uint32_t nop[2];
     uint32_t k = reg_encode(nop, IROp::nop, false, 0, 0, 0, 0, 0, 0, 0, NULL, 0);
     CHECK(k == 1);
-    RegFuncDesc d;
+    FuncDesc d;
     memset(&d, 0, sizeof(d));
     d.code = nop; d.ncode = 1;
     CHECK(reg_verify(d, ir_default_allocator).error == RegVerifyError::fall_off_end);
@@ -160,7 +160,7 @@ static void test_types_consts_calls(void)
     CHECK(g.verify(w3, g.nwords).error == RegVerifyError::ic_nonzero);
     uint32_t wide[8];
     uint32_t n = reg_encode(wide, IROp::ret_any, true, 0, 0, 0, 0, 0, 0, 0, NULL, 0);
-    RegFuncDesc d;
+    FuncDesc d;
     memset(&d, 0, sizeof(d));
     IRType t[1] = { IRType::any };
     d.code = wide; d.ncode = n; d.reg_types = t; d.nregs = 1;

@@ -452,7 +452,7 @@ struct JSRuntime {
 
     struct JSStackFrame *current_stack_frame;
     int vm_opt; /* 1: optimize the register code, 2: run it unoptimized */
-    int reg_dump_ir; /* nonzero: print the final register IR of each converted function */
+    int dump_ir; /* nonzero: print the final register IR of each converted function */
 
     JSInterruptHandler *interrupt_handler;
     void *interrupt_opaque;

@@ -14,7 +14,7 @@
 
 #include "vm/opcode.h"
 
-struct RegInst {
+struct Inst {
     uint16_t op;        /* opcode without the wide bit */
     bool wide;
     uint32_t words;     /* length of the instruction in 32-bit words */
@@ -30,7 +30,7 @@ struct RegInst {
 };
 
 /* register i of a decoded call */
-inline uint32_t reg_inst_arg(const RegInst &in, uint32_t i)
+inline uint32_t inst_arg(const Inst &in, uint32_t i)
 {
     if (in.wide)
         return (in.args_words[i >> 1] >> ((i & 1) * 16)) & 0xffff;
@@ -40,10 +40,10 @@ inline uint32_t reg_inst_arg(const RegInst &in, uint32_t i)
 /* Decode one instruction at words[0..avail). Returns its length in words, or 0
    if it is malformed: truncated, undefined opcode, nonzero reserved bit. It
    never reads outside words[0..avail). */
-uint32_t reg_decode(const uint32_t *words, size_t avail, RegInst *out);
+uint32_t reg_decode(const uint32_t *words, size_t avail, Inst *out);
 
 /* Encoding. Each writes the instruction into out[] and returns the number of
-   words. The caller must have room for reg_inst_words(). A register operand
+   words. The caller must have room for inst_words(). A register operand
    that does not fit the narrow form requires wide = true. */
 uint32_t reg_encode(uint32_t *out, IROp op, bool wide, uint32_t a, uint32_t b,
                     uint32_t c, int32_t imm_or_offset, uint32_t k,
@@ -52,6 +52,6 @@ uint32_t reg_encode(uint32_t *out, IROp op, bool wide, uint32_t a, uint32_t b,
 
 /* Disassemble one decoded instruction. pc is the word index of the
    instruction, used to print absolute jump targets. */
-void reg_disasm(const RegInst &in, size_t pc, char *buf, size_t size);
+void disasm(const Inst &in, size_t pc, char *buf, size_t size);
 
 #endif /* REGINST_H */

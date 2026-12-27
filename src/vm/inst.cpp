@@ -16,15 +16,15 @@ static int header_regs(InstClass c)
     }
 }
 
-uint32_t reg_decode(const uint32_t *words, size_t avail, RegInst *out)
+uint32_t reg_decode(const uint32_t *words, size_t avail, Inst *out)
 {
     if (avail == 0)
         return 0;
     uint32_t w = words[0];
     uint16_t op16 = (uint16_t)(w & 0xffff);
-    if (!reg_op_valid(op16))
+    if (!op_valid(op16))
         return 0;
-    const RegOpInfo &oi = reg_op_info(op16);
+    const RegOpInfo &oi = op_info(op16);
     InstClass cls = oi.cls;
     bool wide = (op16 & REG_OP_WIDE) != 0;
     if (wide && (cls == InstClass::N || cls == InstClass::J))
@@ -57,11 +57,11 @@ uint32_t reg_decode(const uint32_t *words, size_t avail, RegInst *out)
             return 0;
     }
 
-    uint32_t len = reg_inst_words(op16, argc);
+    uint32_t len = inst_words(op16, argc);
     if (len == 0 || len > avail)
         return 0;
 
-    RegInst r;
+    Inst r;
     memset(&r, 0, sizeof(r));
     r.op = (uint16_t)(op16 & ~REG_OP_WIDE);
     r.wide = wide;
@@ -101,7 +101,7 @@ uint32_t reg_decode(const uint32_t *words, size_t avail, RegInst *out)
             r.callee = cw & 0xff;
             r.thisreg = (cw >> 8) & 0xff;
         }
-        if (r.thisreg != 0 && !reg_op_has_this(r.op))
+        if (r.thisreg != 0 && !op_has_this(r.op))
             return 0;
         if (oi.kconst != ConstKind::none)
             r.k = words[idx++];
@@ -136,7 +136,7 @@ uint32_t reg_encode(uint32_t *out, IROp op, bool wide, uint32_t a, uint32_t b,
                     const uint32_t *args, uint32_t argc)
 {
     uint16_t op16 = (uint16_t)op | (wide ? REG_OP_WIDE : 0);
-    const RegOpInfo &oi = reg_op_info(op16);
+    const RegOpInfo &oi = op_info(op16);
     InstClass cls = oi.cls;
     uint32_t n = 0;
     if (cls == InstClass::CALL)
@@ -179,9 +179,9 @@ uint32_t reg_encode(uint32_t *out, IROp op, bool wide, uint32_t a, uint32_t b,
     return n;
 }
 
-void reg_disasm(const RegInst &in, size_t pc, char *buf, size_t size)
+void disasm(const Inst &in, size_t pc, char *buf, size_t size)
 {
-    const RegOpInfo &oi = reg_op_table[in.op];
+    const RegOpInfo &oi = op_table[in.op];
     char tmp[256];
     int n = 0;
     long target = (long)pc + (long)in.words + (long)in.imm;
@@ -203,13 +203,13 @@ void reg_disasm(const RegInst &in, size_t pc, char *buf, size_t size)
         if (oi.a.present())
             PUT(" r%u,", in.a);
         PUT(" r%u", in.callee);
-        if (reg_op_has_this(in.op))
+        if (op_has_this(in.op))
             PUT(" this=r%u", in.thisreg);
         if (oi.kconst != ConstKind::none)
             PUT(" k%u", in.k);
         PUT(" (");
         for (uint32_t i = 0; i < in.argc; i++)
-            PUT("%sr%u", i ? ", " : "", reg_inst_arg(in, i));
+            PUT("%sr%u", i ? ", " : "", inst_arg(in, i));
         PUT(")");
         break;
     }

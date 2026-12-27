@@ -13,12 +13,12 @@ static bool disasm_all(const uint32_t *w, uint32_t n, char *out, size_t size)
     size_t pc = 0, len = 0;
     out[0] = 0;
     while (pc < n) {
-        RegInst in;
+        Inst in;
         uint32_t k = reg_decode(w + pc, n - pc, &in);
         if (!k)
             return false;
         char line[256];
-        reg_disasm(in, pc, line, sizeof(line));
+        disasm(in, pc, line, sizeof(line));
         len += snprintf(out + len, size - len, "%s\n", line);
         pc += k;
     }
@@ -186,7 +186,7 @@ static void test_wide_and_call(void)
 
 static void test_decoder_hardening(void)
 {
-    RegInst in;
+    Inst in;
     uint32_t w[8];
 
     /* every prefix of a valid instruction is rejected, never over-read */
@@ -219,7 +219,7 @@ static void test_decoder_hardening(void)
     /* call: this register only for callm, padding of the last argument word */
     uint32_t args[2] = { 3, 4 };
     n = reg_encode(w, IROp::call, false, 1, 0, 0, 0, 0, 2, 0, args, 2);
-    CHECK(reg_decode(w, n, &in) == n && in.argc == 2 && reg_inst_arg(in, 1) == 4);
+    CHECK(reg_decode(w, n, &in) == n && in.argc == 2 && inst_arg(in, 1) == 4);
     w[1] |= 1u << 8;                           /* this register on a plain call */
     CHECK(reg_decode(w, n, &in) == 0);
     w[1] &= ~(1u << 8);

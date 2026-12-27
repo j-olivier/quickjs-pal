@@ -130,7 +130,7 @@ static bool check_operand(IRFunc *f, const Operand &want, uint32_t reg)
     }
     if (reg == IR_NO_REG || reg >= f->nregs)
         return f->fail("register operand out of range");
-    if (!reg_type_accepts(want, f->reg_types[reg]))
+    if (!type_accepts(want, f->reg_types[reg]))
         return f->fail("register operand type mismatch");
     return true;
 }
@@ -160,7 +160,7 @@ bool IRFunc::emit(IROp op, uint32_t a, uint32_t b, uint32_t c)
         return false;
     if ((uint16_t)op >= (uint16_t)IROp::count)
         return fail("emit: undefined opcode");
-    const RegOpInfo &oi = reg_op_table[(size_t)op];
+    const RegOpInfo &oi = op_table[(size_t)op];
     if (oi.cls != InstClass::N && oi.cls != InstClass::R1 &&
         oi.cls != InstClass::R2 && oi.cls != InstClass::R3)
         return fail("emit: opcode needs another emit function");
@@ -179,7 +179,7 @@ bool IRFunc::emit_imm(IROp op, uint32_t a, uint32_t b, int32_t imm)
         return false;
     if ((uint16_t)op >= (uint16_t)IROp::count)
         return fail("emit_imm: undefined opcode");
-    const RegOpInfo &oi = reg_op_table[(size_t)op];
+    const RegOpInfo &oi = op_table[(size_t)op];
     if (oi.cls != InstClass::RI && oi.cls != InstClass::RRI)
         return fail("emit_imm: opcode has no immediate");
     if (!check_operand(this, oi.a, a) || !check_operand(this, oi.b, b))
@@ -196,7 +196,7 @@ bool IRFunc::emit_k(IROp op, uint32_t a, uint32_t b, uint32_t k)
         return false;
     if ((uint16_t)op >= (uint16_t)IROp::count)
         return fail("emit_k: undefined opcode");
-    const RegOpInfo &oi = reg_op_table[(size_t)op];
+    const RegOpInfo &oi = op_table[(size_t)op];
     if (oi.cls != InstClass::RK && oi.cls != InstClass::RRK)
         return fail("emit_k: opcode has no constant");
     if (!check_operand(this, oi.a, a) || !check_operand(this, oi.b, b))
@@ -215,7 +215,7 @@ bool IRFunc::emit_jump(IROp op, uint32_t a, uint32_t b, uint32_t label)
         return false;
     if ((uint16_t)op >= (uint16_t)IROp::count)
         return fail("emit_jump: undefined opcode");
-    const RegOpInfo &oi = reg_op_table[(size_t)op];
+    const RegOpInfo &oi = op_table[(size_t)op];
     if (oi.cls != InstClass::J && oi.cls != InstClass::RJ && oi.cls != InstClass::RRJ)
         return fail("emit_jump: opcode is not a jump");
     if (!check_operand(this, oi.a, a) || !check_operand(this, oi.b, b))
@@ -235,7 +235,7 @@ bool IRFunc::emit_call(IROp op, uint32_t dst, uint32_t callee, uint32_t thisreg,
         return false;
     if ((uint16_t)op >= (uint16_t)IROp::count)
         return fail("emit_call: undefined opcode");
-    const RegOpInfo &oi = reg_op_table[(size_t)op];
+    const RegOpInfo &oi = op_table[(size_t)op];
     if (oi.cls != InstClass::CALL)
         return fail("emit_call: opcode is not a call");
     if (!check_operand(this, oi.a, dst))
@@ -244,7 +244,7 @@ bool IRFunc::emit_call(IROp op, uint32_t dst, uint32_t callee, uint32_t thisreg,
        (calld) take their arguments in any register type */
     if (callee == IR_NO_REG || callee >= nregs || reg_types[callee] != IRType::any)
         return fail("emit_call: callee must be an any register");
-    if (reg_op_has_this((uint16_t)op)) {
+    if (op_has_this((uint16_t)op)) {
         if (thisreg == IR_NO_REG || thisreg >= nregs || reg_types[thisreg] != IRType::any)
             return fail("emit_call: this must be an any register");
     } else if (thisreg != IR_NO_REG) {
@@ -290,14 +290,14 @@ bool IRFunc::encode(uint32_t **words_out, uint32_t *nwords_out)
         return false;
     if (ninsts == 0)
         return fail("encode: empty function");
-    if (!(reg_op_table[insts[ninsts - 1].op].flags & RF_TERM))
+    if (!(op_table[insts[ninsts - 1].op].flags & RF_TERM))
         return fail("encode: code can fall off the end");
     for (uint32_t i = 0; i < nlabels; i++) {
         if (label_pos[i] == (int64_t)ninsts)
             return fail("encode: label bound after the last instruction");
     }
     for (uint32_t i = 0; i < ninsts; i++) {
-        const RegOpInfo &oi = reg_op_table[insts[i].op];
+        const RegOpInfo &oi = op_table[insts[i].op];
         if ((oi.flags & RF_BRANCH) && label_pos[insts[i].label] < 0)
             return fail("encode: jump to an unbound label");
     }
@@ -314,7 +314,7 @@ bool IRFunc::encode(uint32_t **words_out, uint32_t *nwords_out)
     bool ok_ = true;
     for (uint32_t i = 0; i < ninsts && ok_; i++) {
         const IRInst &in = insts[i];
-        const RegOpInfo &oi = reg_op_table[in.op];
+        const RegOpInfo &oi = op_table[in.op];
         bool w = false;
         if (oi.cls != InstClass::N && oi.cls != InstClass::J) {
             uint32_t regs[3] = { in.a, in.b, in.c };
@@ -331,7 +331,7 @@ bool IRFunc::encode(uint32_t **words_out, uint32_t *nwords_out)
             }
         }
         wide[i] = w;
-        uint32_t n = reg_inst_words((uint16_t)(in.op | (w ? REG_OP_WIDE : 0)), in.argc);
+        uint32_t n = inst_words((uint16_t)(in.op | (w ? REG_OP_WIDE : 0)), in.argc);
         pos[i] = total;
         if (n == 0 || total + n > IR_MAX_WORDS)
             ok_ = false;
@@ -349,7 +349,7 @@ bool IRFunc::encode(uint32_t **words_out, uint32_t *nwords_out)
     }
     for (uint32_t i = 0; i < ninsts; i++) {
         const IRInst &in = insts[i];
-        const RegOpInfo &oi = reg_op_table[in.op];
+        const RegOpInfo &oi = op_table[in.op];
         int32_t off = 0;
         if (oi.flags & RF_BRANCH) {
             uint32_t next = pos[i + 1];
@@ -388,7 +388,7 @@ void ir_dump_inst(const IRFunc &f, uint32_t index, char *buf, size_t size)
         return;
     }
     const IRInst &in = f.insts[index];
-    const RegOpInfo &oi = reg_op_table[in.op];
+    const RegOpInfo &oi = op_table[in.op];
     char tmp[256];
     int n = 0;
     #define PUT(...) do { if (n < (int)sizeof(tmp)) n += snprintf(tmp + n, sizeof(tmp) - n, __VA_ARGS__); } while (0)

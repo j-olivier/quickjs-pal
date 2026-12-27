@@ -14,12 +14,12 @@ struct OperandRef {
 template <typename Fn>
 void for_each_operand(IRFunc *f, IRInst *in, Fn fn)
 {
-    const RegOpInfo &oi = reg_op_info(in->op);
+    const RegOpInfo &oi = op_info(in->op);
     if (oi.cls == InstClass::CALL) {
         if (in->a != IR_NO_REG)
             fn(OperandRef{&in->a, OperandRole::def});
         fn(OperandRef{&in->callee, OperandRole::use});
-        if (reg_op_has_this(in->op) && in->thisreg != IR_NO_REG)
+        if (op_has_this(in->op) && in->thisreg != IR_NO_REG)
             fn(OperandRef{&in->thisreg, OperandRole::use});
         for (uint32_t i = 0; i < in->argc; i++)
             fn(OperandRef{&f->args[in->args_off + i], OperandRole::use});
@@ -119,7 +119,7 @@ void Opt::propagate()
             clear_map();
 
         /* reads */
-        bool is_call = reg_op_info(in_->op).cls == InstClass::CALL;
+        bool is_call = op_info(in_->op).cls == InstClass::CALL;
         for_each_operand(fn, in_, [&](OperandRef o) {
             if (o.role == OperandRole::use && copy_of[*o.reg] != IR_NO_REG) {
                 uint32_t src = copy_of[*o.reg];
@@ -151,7 +151,7 @@ void Opt::propagate()
             (in->typed_ok || (fn->reg_types[in_->a] == IRType::any && fn->reg_types[in_->b] == IRType::any)))
             record(in_->a, in_->b);
 
-        if (reg_op_info(in_->op).flags & RF_TERM)
+        if (op_info(in_->op).flags & RF_TERM)
             clear_map();
     }
 }
@@ -239,7 +239,7 @@ void Opt::fuse_defs()
             is_target[i] || removed[i] || removed[i - 1])
             continue;
         IRInst *p = &fn->insts[i - 1];
-        const RegOpInfo &pi = reg_op_info(p->op);
+        const RegOpInfo &pi = op_info(p->op);
         uint32_t t = m->b;
         if (pi.cls == InstClass::CALL || !pi.a.present() || pi.a.role != OperandRole::def ||
             (pi.flags & (RF_TERM | RF_BRANCH)) || p->a != t || t < in->nfixed ||
@@ -273,7 +273,7 @@ void Opt::fuse_defs()
                         if (*o.reg == d && (o.role == OperandRole::def || o.role == OperandRole::take))
                             wd = true;
                     });
-                    if (wd || (reg_op_info(fn->insts[j].op).flags & (RF_TERM | RF_BRANCH))) {
+                    if (wd || (op_info(fn->insts[j].op).flags & (RF_TERM | RF_BRANCH))) {
                         clean = false;
                         break;
                     }
@@ -315,7 +315,7 @@ bool Opt::elide_checks()
         return true;
     uint32_t nb = 0;
     for (uint32_t i = 0; i < n; i++)
-        if (i == 0 || is_target[i] || (reg_op_info(fn->insts[i - 1].op).flags & (RF_TERM | RF_BRANCH)))
+        if (i == 0 || is_target[i] || (op_info(fn->insts[i - 1].op).flags & (RF_TERM | RF_BRANCH)))
             nb++;
     uint32_t words = (nf + 63) / 64;
     if ((uint64_t)nb * words > (1u << 20))
@@ -328,7 +328,7 @@ bool Opt::elide_checks()
     if (ok) {
         uint32_t b = 0;
         for (uint32_t i = 0; i < n; i++) {
-            if (i == 0 || is_target[i] || (reg_op_info(fn->insts[i - 1].op).flags & (RF_TERM | RF_BRANCH)))
+            if (i == 0 || is_target[i] || (op_info(fn->insts[i - 1].op).flags & (RF_TERM | RF_BRANCH)))
                 start[b++] = i;
             of_inst[i] = b - 1;
         }
@@ -370,7 +370,7 @@ bool Opt::elide_checks()
                 for (uint32_t i = start[b2]; i < start[b2 + 1]; i++)
                     step(&fn->insts[i], cur, false, i);
                 IRInst *last = &fn->insts[start[b2 + 1] - 1];
-                uint16_t flags = reg_op_info(last->op).flags;
+                uint16_t flags = op_info(last->op).flags;
                 uint32_t succ[2] = { 0xffffffffu, 0xffffffffu };
                 if (flags & RF_BRANCH) {
                     int64_t t = fn->label_pos[last->label];
@@ -418,7 +418,7 @@ bool Opt::remove_dead()
     /* block leaders */
     for (uint32_t i = 0; i < ninsts; i++)
         if (i == 0 || is_target[i] ||
-            (reg_op_info(fn->insts[i - 1].op).flags & (RF_TERM | RF_BRANCH)))
+            (op_info(fn->insts[i - 1].op).flags & (RF_TERM | RF_BRANCH)))
             nb++;
     uint32_t words = (nregs + 63) / 64;
     if ((uint64_t)nb * words > (1u << 22)) {
@@ -437,7 +437,7 @@ bool Opt::remove_dead()
         uint32_t b = 0;
         for (uint32_t i = 0; i < ninsts; i++) {
             if (i == 0 || is_target[i] ||
-                (reg_op_info(fn->insts[i - 1].op).flags & (RF_TERM | RF_BRANCH)))
+                (op_info(fn->insts[i - 1].op).flags & (RF_TERM | RF_BRANCH)))
                 bl.start[b++] = i;
             bl.of_inst[i] = b - 1;
         }
@@ -445,7 +445,7 @@ bool Opt::remove_dead()
         bl.n = nb;
         for (uint32_t b2 = 0; b2 < nb; b2++) {
             IRInst *last = &fn->insts[bl.start[b2 + 1] - 1];
-            uint16_t flags = reg_op_info(last->op).flags;
+            uint16_t flags = op_info(last->op).flags;
             bl.succ0[b2] = bl.succ1[b2] = 0xffffffffu;
             if (flags & RF_BRANCH) {
                 int64_t t = fn->label_pos[last->label];

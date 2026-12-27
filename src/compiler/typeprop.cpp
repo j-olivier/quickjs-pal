@@ -134,7 +134,7 @@ struct Fw {
     bool emit_copy(const IRInst &y)
     {
         IROp op = (IROp)y.op;
-        switch (reg_op_info(y.op).cls) {
+        switch (op_info(y.op).cls) {
         case InstClass::RI: case InstClass::RRI:
             return g.emit_imm(op, y.a, y.b, y.imm);
         case InstClass::RK: case InstClass::RRK:
@@ -217,7 +217,7 @@ void Fw::step(const IRInst &x)
 {
     IRInst y = x;
     IROp op = (IROp)y.op;
-    const RegOpInfo &oi = reg_op_info(y.op);
+    const RegOpInfo &oi = op_info(y.op);
     bool call = oi.cls == InstClass::CALL;
     uint32_t *opr[3] = { &y.a, &y.b, &y.c };
     const Operand *od[3] = { &oi.a, &oi.b, &oi.c };
@@ -482,7 +482,7 @@ bool Fw::run()
         blk = 1;
         for (uint32_t i = 0; i < ninsts && g.ok() && !gave_up; i++) {
             bool leader = lab_head[i] != IR_NO_LABEL ||
-                (i > 0 && (reg_op_info(f->insts[i - 1].op).flags & (RF_TERM | RF_BRANCH)));
+                (i > 0 && (op_info(f->insts[i - 1].op).flags & (RF_TERM | RF_BRANCH)));
             if (pc.valid) {
                 const IRInst &nx = f->insts[i];
                 bool cand = !leader && (nx.op == (uint16_t)IROp::jfalse_boolean ||
@@ -547,7 +547,7 @@ bool ir_forward_types(IRFunc *f, const TypeInput &in, TypeStats *stats)
     if (w.uses) {
         for (uint32_t i = 0; i < f->ninsts; i++) {
             const IRInst &q = f->insts[i];
-            const RegOpInfo &qi = reg_op_info(q.op);
+            const RegOpInfo &qi = op_info(q.op);
             if (qi.cls == InstClass::CALL) {
                 if (q.callee < w.n0 && w.uses[q.callee] < 65535) w.uses[q.callee]++;
                 if (q.thisreg < w.n0 && w.uses[q.thisreg] < 65535) w.uses[q.thisreg]++;
@@ -660,7 +660,7 @@ struct Lo {
     bool emit_copy(const IRInst &y, const uint32_t *args)
     {
         IROp op = (IROp)y.op;
-        switch (reg_op_info(y.op).cls) {
+        switch (op_info(y.op).cls) {
         case InstClass::RI: case InstClass::RRI:
             return g.emit_imm(op, y.a, y.b, y.imm);
         case InstClass::RK: case InstClass::RRK:
@@ -691,7 +691,7 @@ struct Lo {
        the variable directly. */
     static bool fusable(const IRInst &y)
     {
-        const RegOpInfo &oi = reg_op_info(y.op);
+        const RegOpInfo &oi = op_info(y.op);
         if (oi.cls == InstClass::CALL || oi.cls == InstClass::J ||
             oi.cls == InstClass::RJ || oi.cls == InstClass::RRJ)
             return false;
@@ -796,7 +796,7 @@ void Lo::scan()
         lastuse[r] = IR_NO_REG;
     for (uint32_t i = 0; i < ninsts; i++) {
         const IRInst &x = f->insts[i];
-        const RegOpInfo &oi = reg_op_info(x.op);
+        const RegOpInfo &oi = op_info(x.op);
         IROp op = (IROp)x.op;
         auto visit = [&](uint32_t r, OperandRole role, bool is_call_dst) {
             if (r == IR_NO_REG || r >= n0)
@@ -844,7 +844,7 @@ void Lo::step(const IRInst &x)
 {
     IRInst y = x;
     IROp op = (IROp)y.op;
-    const RegOpInfo &oi = reg_op_info(y.op);
+    const RegOpInfo &oi = op_info(y.op);
     bool call = oi.cls == InstClass::CALL;
 
     g.cur_src_pc = x.src_pc;
@@ -1011,7 +1011,7 @@ bool Lo::run()
     entry_end = ninsts;
     for (uint32_t i = 1; i < ninsts; i++) {
         if (lab_head[i] != IR_NO_LABEL ||
-            (reg_op_info(f->insts[i - 1].op).flags & (RF_TERM | RF_BRANCH))) {
+            (op_info(f->insts[i - 1].op).flags & (RF_TERM | RF_BRANCH))) {
             entry_end = i;
             break;
         }
@@ -1061,7 +1061,7 @@ bool Lo::run()
         g.new_label();
     for (cur = 0; cur < ninsts && g.ok() && !gave_up; cur++) {
         bool leader = lab_head[cur] != IR_NO_LABEL ||
-            (cur > 0 && (reg_op_info(f->insts[cur - 1].op).flags & (RF_TERM | RF_BRANCH)));
+            (cur > 0 && (op_info(f->insts[cur - 1].op).flags & (RF_TERM | RF_BRANCH)));
         if (leader) {
             flush();
             forget_aliases();

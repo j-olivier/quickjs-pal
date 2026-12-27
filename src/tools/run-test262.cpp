@@ -656,7 +656,7 @@ static void *agent_start(void *arg)
     
     rt = JS_NewRuntime();
     if (rt && getenv("QJS_VMOPT")) rt->vm_opt = atoi(getenv("QJS_VMOPT"));
-    if (rt && getenv("QJS_IRDUMP")) rt->reg_dump_ir = 1;
+    if (rt && getenv("QJS_IRDUMP")) rt->dump_ir = 1;
     if (rt == NULL) {
         fatal(1, "JS_NewRuntime failure");
     }
@@ -1917,7 +1917,7 @@ int run_test_buf(ThreadLocalStorage *tls,
 
     rt = JS_NewRuntime();
     if (rt && getenv("QJS_VMOPT")) rt->vm_opt = atoi(getenv("QJS_VMOPT"));
-    if (rt && getenv("QJS_IRDUMP")) rt->reg_dump_ir = 1;
+    if (rt && getenv("QJS_IRDUMP")) rt->dump_ir = 1;
     if (rt == NULL) {
         fatal(1, "JS_NewRuntime failure");
     }
@@ -2229,7 +2229,7 @@ int run_test262_harness_test(ThreadLocalStorage *tls,
 
     rt = JS_NewRuntime();
     if (rt && getenv("QJS_VMOPT")) rt->vm_opt = atoi(getenv("QJS_VMOPT"));
-    if (rt && getenv("QJS_IRDUMP")) rt->reg_dump_ir = 1;
+    if (rt && getenv("QJS_IRDUMP")) rt->dump_ir = 1;
     if (rt == NULL) {
         fatal(1, "JS_NewRuntime failure");
     }

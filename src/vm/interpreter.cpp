@@ -221,7 +221,7 @@ static JSVMCode *js_vm_predecode(JSRuntime *rt, const IRFunc &f,
     uint32_t *wordidx = NULL;
     uint32_t pos, n, ninsts = 0, nargs_total = 0, max_argc = 0;
     uint32_t nics = 0;
-    RegInst in;
+    Inst in;
     bool ok = false;
 
     wordidx = (uint32_t *)rt->Malloc(((size_t)nwords + 1) * sizeof(uint32_t));
@@ -237,7 +237,7 @@ static JSVMCode *js_vm_predecode(JSRuntime *rt, const IRFunc &f,
         wordidx[pos] = ninsts++;
         if (in.op == RO(getf_any) || in.op == RO(setf_any))
             nics++;
-        if (reg_op_info(in.op).cls == InstClass::CALL) {
+        if (op_info(in.op).cls == InstClass::CALL) {
             nargs_total += in.argc;
             if (in.argc > max_argc)
                 max_argc = in.argc;
@@ -274,8 +274,8 @@ static JSVMCode *js_vm_predecode(JSRuntime *rt, const IRFunc &f,
             x->b = (uint16_t)in.b;
             x->c = (uint16_t)in.c;
             rc->src_pc[idx] = f.insts[idx].src_pc;
-            if (reg_op_info(in.op).cls == InstClass::RK ||
-                reg_op_info(in.op).cls == InstClass::RRK) {
+            if (op_info(in.op).cls == InstClass::RK ||
+                op_info(in.op).cls == InstClass::RRK) {
                 if (in.k >= f.nconsts)
                     goto done;
                 payload = f.consts[in.k].payload;
@@ -578,11 +578,11 @@ static JSVMCode *js_vm_predecode(JSRuntime *rt, const IRFunc &f,
             case IROp::tailcall: {
                 x->a = (uint16_t)(op == IROp::tailcall ? 0 : in.a);
                 x->b = (uint16_t)in.callee;
-                x->c = (uint16_t)(reg_op_has_this(in.op) ? in.thisreg : 0);
+                x->c = (uint16_t)(op_has_this(in.op) ? in.thisreg : 0);
                 x->x = (int32_t)argpos;
                 x->y = (int32_t)in.argc;
                 for (uint32_t i = 0; i < in.argc; i++)
-                    rc->args[argpos++] = (uint16_t)reg_inst_arg(in, i);
+                    rc->args[argpos++] = (uint16_t)inst_arg(in, i);
                 break;
             }
             default:
@@ -629,7 +629,7 @@ static void js_vm_prepare2(JSContext *ctx, JSFunctionBytecode *b, IRFunc *pre)
 
     b->vm_state = JS_VM_UNSUPPORTED;
     if (b->byte_code_len <= 0) {
-        if (rt->reg_dump_ir)
+        if (rt->dump_ir)
             jspal_printf(rt->pal, "--- conversion failed: no bytecode\n");
         if (pre)
             pre->destroy();
@@ -746,7 +746,7 @@ static void js_vm_prepare2(JSContext *ctx, JSFunctionBytecode *b, IRFunc *pre)
         if (!ok_ty)
             goto done;
     }
-    if (rt->reg_dump_ir)
+    if (rt->dump_ir)
         js_vm_dump_ir(rt, f, (uint32_t)b->arg_count);
     if (!f.encode(&words, &nwords))
         goto done;
@@ -757,7 +757,7 @@ static void js_vm_prepare2(JSContext *ctx, JSFunctionBytecode *b, IRFunc *pre)
     for (uint32_t k = 0; k < f.nconsts; k++)
         kinds[k] = f.consts[k].kind;
     {
-        RegFuncDesc d;
+        FuncDesc d;
         memset(&d, 0, sizeof(d));
         d.code = words;
         d.ncode = nwords;
@@ -768,8 +768,8 @@ static void js_vm_prepare2(JSContext *ctx, JSFunctionBytecode *b, IRFunc *pre)
         d.nparams = res.nparams;
         RegVerifyResult vr = reg_verify(d, al);
         if (!vr.ok()) {
-                if (rt->reg_dump_ir)
-                    jspal_printf(rt->pal, "--- verify: %s at word %u\n", reg_verify_error_name(vr.error), (unsigned)vr.pc);
+                if (rt->dump_ir)
+                    jspal_printf(rt->pal, "--- verify: %s at word %u\n", verify_error_name(vr.error), (unsigned)vr.pc);
                 js_vm_stats.verify_fail++;
                 goto done;
             }
@@ -783,7 +783,7 @@ static void js_vm_prepare2(JSContext *ctx, JSFunctionBytecode *b, IRFunc *pre)
     b->vm_code = rc;
     b->vm_state = JS_VM_READY;
  done:
-    if (rt->reg_dump_ir && b->vm_state != JS_VM_READY)
+    if (rt->dump_ir && b->vm_state != JS_VM_READY)
         jspal_printf(rt->pal, "--- conversion failed: %s (op %d, pc %u)\n", f.error ? f.error : "direct IR rejected", -1, 0u);
     if (words)
         ir_free_words(al, words);
@@ -841,7 +841,7 @@ void JS_VMDumpStats(JSRuntime *rt)
     for (unsigned i = 0; i < 512; i++)
         if (s.pd_ops[i])
             jspal_printf(pal, "regvm: reg op not implemented %-24s %u\n",
-                         reg_op_info((uint16_t)i).name, s.pd_ops[i]);
+                         op_info((uint16_t)i).name, s.pd_ops[i]);
 }
 
 /* property read with the own-property fast path of the stack interpreter */

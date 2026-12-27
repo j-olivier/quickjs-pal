@@ -4,7 +4,7 @@
  * One opcode list (opcode-table.h) generates the enum and the names; the
  * descriptors are constexpr values built from the small templates below, and
  * the whole table is validated at compile time. The verifier, the dumper and
- * the interpreter handlers are all keyed by IROp through reg_op_info().
+ * the interpreter handlers are all keyed by IROp through op_info().
  *
  * This header does not use the standard library.
  */
@@ -23,7 +23,7 @@ enum class IRType : uint8_t {
     ref,   /* object pointer, reference counted */
 };
 
-constexpr bool reg_type_is_counted(IRType t)
+constexpr bool type_is_counted(IRType t)
 {
     return t == IRType::any || t == IRType::ref;
 }
@@ -46,7 +46,7 @@ struct Operand {
 
 /* A read of an `any` operand accepts a register that holds a plain number: an
    i32, f64 or boolean register holds a NaN-boxed value with no reference. */
-constexpr bool reg_type_accepts(const Operand &want, IRType have)
+constexpr bool type_accepts(const Operand &want, IRType have)
 {
     return have == want.type ||
            (want.type == IRType::any && want.role == OperandRole::use &&
@@ -112,7 +112,7 @@ struct RegOpInfo {
     Operand a, b, c;
 };
 
-constexpr int reg_class_reg_operands(InstClass c)
+constexpr int class_reg_operands(InstClass c)
 {
     switch (c) {
     case InstClass::N: case InstClass::J:                       return 0;
@@ -129,7 +129,7 @@ constexpr int reg_class_reg_operands(InstClass c)
 /* length in 32-bit words of the fixed part of a class. A wide instruction
    (opcode bit 15) carries A and B as 16-bit fields in one extra word, and C
    and the call arguments are 16-bit. */
-constexpr int reg_class_words(InstClass c)
+constexpr int class_words(InstClass c)
 {
     switch (c) {
     case InstClass::N: case InstClass::R1: case InstClass::R2: return 1;
@@ -148,34 +148,34 @@ enum class IROp : uint16_t {
 };
 
 /* table, index is the IROp value */
-extern const RegOpInfo reg_op_table[(size_t)IROp::count];
+extern const RegOpInfo op_table[(size_t)IROp::count];
 
 /* calls that carry a second register word: callm (this) and callnewt (new.target) */
-inline bool reg_op_has_this(uint16_t op)
+inline bool op_has_this(uint16_t op)
 {
     uint16_t o = op & ~REG_OP_WIDE;
     return o == (uint16_t)IROp::callm || o == (uint16_t)IROp::callnewt;
 }
 
-inline bool reg_op_valid(uint16_t op)
+inline bool op_valid(uint16_t op)
 {
     return (op & ~REG_OP_WIDE) < (uint16_t)IROp::count;
 }
 
-inline const RegOpInfo &reg_op_info(uint16_t op)
+inline const RegOpInfo &op_info(uint16_t op)
 {
-    return reg_op_table[op & ~REG_OP_WIDE];
+    return op_table[op & ~REG_OP_WIDE];
 }
 
 /* number of words of an instruction, argc is only used by CALL. Returns 0 for
    an undefined opcode, so a caller bounds-checks with one comparison. */
-inline uint32_t reg_inst_words(uint16_t op, uint32_t argc)
+inline uint32_t inst_words(uint16_t op, uint32_t argc)
 {
-    if (!reg_op_valid(op))
+    if (!op_valid(op))
         return 0;
-    const RegOpInfo &oi = reg_op_info(op);
+    const RegOpInfo &oi = op_info(op);
     bool wide = (op & REG_OP_WIDE) != 0;
-    uint32_t n = (uint32_t)reg_class_words(oi.cls);
+    uint32_t n = (uint32_t)class_words(oi.cls);
     if (wide)
         n += 1;
     if (oi.cls == InstClass::CALL) {
@@ -191,6 +191,6 @@ inline uint32_t reg_inst_words(uint16_t op, uint32_t argc)
 
 /* compile-time and run-time validation of the table, returns 0 if consistent
    or the index+1 of the first bad row */
-int reg_op_table_check(void);
+int op_table_check(void);
 
 #endif /* REGCODE_H */

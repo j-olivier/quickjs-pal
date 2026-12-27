@@ -1308,7 +1308,7 @@ static int JS_ReadFunctionIR(BCReaderState *s, JSFunctionBytecode *b,
                 }
             }
             f->cur_src_pc = src_pc;
-            switch (reg_op_info((uint16_t)op).cls) {
+            switch (op_info((uint16_t)op).cls) {
             case InstClass::RI: case InstClass::RRI:
                 f->emit_imm((IROp)op, a, bb, imm);
                 break;

@@ -8,7 +8,7 @@
 #define RT(t) reg_take<IRType::t>()
 #define RNO   Operand()
 
-const RegOpInfo reg_op_table[(size_t)IROp::count] = {
+const RegOpInfo op_table[(size_t)IROp::count] = {
 #define REGOP(id, cls, flags, kconst, a, b, c) \
     { #id, InstClass::cls, (uint16_t)(flags), ConstKind::kconst, a, b, c },
 #include "opcode-table.h"
@@ -20,7 +20,7 @@ static_assert((size_t)IROp::count < REG_OP_WIDE, "opcodes must leave bit 15 for 
 /* returns 0 if the row is consistent, else a non-zero reason */
 static constexpr int row_check(const RegOpInfo &oi)
 {
-    int n = reg_class_reg_operands(oi.cls);
+    int n = class_reg_operands(oi.cls);
     const Operand ops[3] = { oi.a, oi.b, oi.c };
     for (int i = 0; i < 3; i++) {
         bool want = i < n;
@@ -48,15 +48,15 @@ static constexpr int row_check(const RegOpInfo &oi)
     return 0;
 }
 
-int reg_op_table_check(void)
+int op_table_check(void)
 {
     for (size_t i = 0; i < (size_t)IROp::count; i++) {
-        const RegOpInfo &oi = reg_op_table[i];
+        const RegOpInfo &oi = op_table[i];
         if (!oi.name || row_check(oi))
             return (int)i + 1;
         /* names are unique */
         for (size_t j = 0; j < i; j++) {
-            const char *p = reg_op_table[j].name, *q = oi.name;
+            const char *p = op_table[j].name, *q = oi.name;
             while (*p && *p == *q) { p++; q++; }
             if (*p == *q)
                 return (int)i + 1;

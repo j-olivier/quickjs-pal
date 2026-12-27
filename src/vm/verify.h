@@ -31,7 +31,7 @@
 
 #include "vm/opcode.h"
 
-struct RegFuncDesc {
+struct FuncDesc {
     const uint32_t *code;
     size_t ncode;                 /* words */
     const IRType *reg_types;     /* declared type of each register */
@@ -66,12 +66,12 @@ struct RegVerifyResult {
     bool ok() const { return error == RegVerifyError::ok; }
 };
 
-const char *reg_verify_error_name(RegVerifyError e);
+const char *verify_error_name(RegVerifyError e);
 
 #define REG_VERIFY_MAX_WORDS (1u << 26)
 /* the dataflow state memory (jump targets x ref registers) is capped */
 #define REG_VERIFY_MAX_STATE_BYTES (64u << 20)
 
-RegVerifyResult reg_verify(const RegFuncDesc &d, const RegAllocator &al);
+RegVerifyResult reg_verify(const FuncDesc &d, const RegAllocator &al);
 
 #endif /* REGVERIFY_H */
