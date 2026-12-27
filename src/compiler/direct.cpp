@@ -158,7 +158,7 @@ static bool d_bail(DCtx *c, const char *why)
 {
     if (!c->why) {
         c->why = why;
-        if (c->ctx->rt->reg_dump_ir) { char b[48]; int n = 0; const uint8_t *q = c->s->token.ptr; while (n < 40 && q[n] && q[n] != 10) { b[n] = (char)q[n]; n++; } b[n] = 0; jspal_printf(c->ctx->rt->pal, "DWHY %s @ %s\n", why, b); }
+        if (c->ctx->rt->reg_dump_ir) { char b[48]; int n = 0; const uint8_t *q = c->s->token.ptr; while (n < 40 && q[n] && q[n] != 10) { b[n] = (char)q[n]; n++; } b[n] = 0; jspal_printf(c->ctx->rt->pal, "DWHY %s @ %s \x01%s\n", why, b, c->s->filename ? c->s->filename : "?"); }
     }
     return false;
 }
@@ -1604,7 +1604,7 @@ static bool d_postfix(DCtx *c, int d)
                 if (!d_next(c))
                     return false;
                 tok = '[';
-            } else if (nt == TOK_IDENT) {
+            } else {
                 chain_test(t);
                 tok = '.';
             }
@@ -2028,6 +2028,11 @@ static bool d_unary(DCtx *c, int d)
             D->ninsts--;
             d_op(c, RegOp::delete_any, D_BT, t, d_temp(c, d + 1));
             d_op(c, RegOp::box_boolean, t, D_BT);
+        } else if (d_lv_valid(c, d) && c->lv.kind == 5 && g && g->kind == DK_PLAIN && g->op == (uint16_t)RegOp::getsuperval_any) {
+            /* delete super.x: a reference error once the operands were evaluated */
+            D->ninsts--;
+            d_k(c, RegOp::throwerr, t, IR_NO_REG,
+                d_const(c, ConstKind::atom, (uint64_t)JS_ATOM_NULL | ((uint64_t)JS_THROW_ERROR_DELETE_SUPER << 32)));
         } else if (d_lv_valid(c, d)) {
             ok = d_bail(c, "delete of a reference");
         } else if (c->chain_end_at && c->chain_end_at == D->ninsts) {
@@ -2049,9 +2054,6 @@ static bool d_unary(DCtx *c, int d)
         d_op(c, RegOp::recv_any, t);
         d_setty(c, d, JSStaticType::JS_TYPE_NONE);
         c->lv.kind = 0; c->last_kind = 0;
-        break;
-    case TOK_CLASS:
-        ok = d_class(c, d, true);
         break;
     case TOK_PRIVATE_NAME: {
         /* #x in obj */
@@ -2669,6 +2671,13 @@ static void d_pat_preref(DCtx *c, int V, int mode, JSAtom name)
                 c->pt_ro = V + 1;
                 c->pt_kind = 2; c->pt_k = g->k; c->pt_pv = g->op == (uint16_t)RegOp::getpriv_any;
                 c->D->ninsts--;
+            } else if (d_lv_valid(c, V + 1) && c->lv.kind == 1 && g && g->kind == DK_VGET && g->c == 0 &&
+                       !has_with_scope(c->fd, (int)g->b)) {
+                /* a variable in parentheses */
+                c->pt_ro = V + 1;
+                c->pt_kind = 1;
+                c->pt_k = (uint32_t)g->imm;
+                c->D->ninsts--;
             } else if (d_lv_valid(c, V + 1) && c->lv.kind == 3 && d_last_getidx(c, V + 1)) {
                 c->pt_ro = V + 1;
                 c->pt_kind = 3;
@@ -2723,6 +2732,10 @@ static bool d_pat_target(DCtx *c, int V, int mode, JSAtom name)
             D_TRY(d_assign(c, V + 3));
             d_op(c, RegOp::mov_any, d_temp(c, V), d_temp(c, V + 3));
             d_bind(c, lhas);
+        }
+        if (kind == 1) {
+            d_vput(c, d_temp(c, V), (JSAtom)c->pt_k, 0);
+            return true;
         }
         if (kind == 2)
             d_setm(c, c->pt_pv, d_temp(c, c->pt_ro), d_temp(c, V), c->pt_k);
@@ -2907,7 +2920,7 @@ static bool d_pat(DCtx *c, int d, int mode)
                 uint32_t lloop = d_label(c), ldn = d_label(c);
                 D_TRY(d_next(c));
                 c->pt_kind = 0;
-                if (mode == 0 && s->token.val != '[' && s->token.val != '{') {
+                if (mode == 0) {
                     int nt = s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved ? peek_token(s, FALSE) : 0;
                     if (nt != ']') {
                         /* the property of an object is resolved first */
@@ -3689,7 +3702,7 @@ static bool d_class_body(DCtx *c, int d, bool is_expr)
                 d_k(c, RegOp::privsym_any, d_temp(c, d + 3), IR_NO_REG, d_const(c, ConstKind::atom, (uint64_t)pn));
                 d_vput(c, d_temp(c, d + 3), pn, 1);
                 d_setty(c, d + 3, JSStaticType::JS_TYPE_NONE);
-            } else if (!((s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) || s->token.val == TOK_STRING)) {
+            } else if (!(token_is_ident(s->token.val) || s->token.val == TOK_STRING || s->token.val == TOK_NUMBER)) {
                 return d_bail(c, "unsupported member");
             }
             if (nmdec) {
@@ -4957,7 +4970,7 @@ static bool d_stmt(DCtx *c)
     case TOK_AWAIT: case TOK_YIELD:
     case TOK_NUMBER: case TOK_STRING: case TOK_TEMPLATE: case '(': case '[': case TOK_NEW: case '-': case '+': case '!':
     case '~': case TOK_INC: case TOK_DEC: case TOK_TYPEOF: case TOK_VOID: case TOK_NULL: case TOK_DELETE: case '/':
-    case TOK_TRUE: case TOK_FALSE: case TOK_THIS: case TOK_SUPER: case TOK_DIV_ASSIGN:
+    case TOK_TRUE: case TOK_FALSE: case TOK_THIS: case TOK_SUPER: case TOK_DIV_ASSIGN: case TOK_PRIVATE_NAME:
         ok = d_expr_stmt(c);
         break;
     case TOK_IMPORT:
