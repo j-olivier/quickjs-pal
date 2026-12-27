@@ -131,6 +131,9 @@ struct DCtx {
     DLv lv;
     int last_kind; /* 1 member, 2 index: the call below becomes a method call */
     int last_end;
+    int pt_kind;              /* a member target of a pattern, made before its value: 2 named, 3 indexed */
+    uint32_t pt_k;
+    bool pt_pv;
     bool preref;              /* the reference of the next pattern target was made before its value was read */
     uint32_t paren_lv_end;    /* ninsts after a parenthesized name: (x) = function () {} does not name the function */
     int paren_n0;
@@ -278,7 +281,7 @@ static void d_call(DCtx *c, RegOp op, uint32_t dst, uint32_t callee, uint32_t th
 {
     JSDirect *D = c->D;
     uint32_t off = (uint32_t)D->nargs_used;
-    if (argc > 64) {
+    if (argc > 1024) {
         d_bail(c, "too many arguments");
         return;
     }
@@ -2634,17 +2637,40 @@ static void d_pat_preref(DCtx *c, int V, int mode, JSAtom name)
 {
     JSParseState *s = c->s;
     c->preref = false;
-    if (mode != 0 || !has_with_scope(c->fd, c->cur_scope))
+    c->pt_kind = 0;
+    if (mode != 0)
         return;
     if (name == JS_ATOM_NULL) {
         int nt;
-        if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
+        if (s->token.val == '[' || s->token.val == '{')
             return;
-        nt = peek_token(s, FALSE);
-        if (nt != ',' && nt != '=' && nt != '}' && nt != ']')
+        nt = s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved ? peek_token(s, FALSE) : 0;
+        if (nt == 0 || (nt != ',' && nt != '=' && nt != '}' && nt != ']')) {
+            /* a property of an object: its reference is made before the value is read */
+            DInst *g;
+            if (!d_postfix(c, V + 1))
+                return;
+            g = c->D->ninsts > 0 ? &c->D->insts[c->D->ninsts - 1] : NULL;
+            if (d_lv_valid(c, V + 1) && c->lv.kind == 2 && g && g->kind == DK_PLAIN &&
+                (g->op == (uint16_t)RegOp::getf_any || g->op == (uint16_t)RegOp::getpriv_any) &&
+                g->a == d_temp(c, V + 1) && g->b == g->a) {
+                c->pt_kind = 2; c->pt_k = g->k; c->pt_pv = g->op == (uint16_t)RegOp::getpriv_any;
+                c->D->ninsts--;
+            } else if (d_lv_valid(c, V + 1) && c->lv.kind == 3 && d_last_getidx(c, V + 1)) {
+                c->pt_kind = 3;
+                c->D->ninsts--;
+            } else {
+                d_bail(c, "destructuring target");
+            }
+            c->lv.kind = 0; c->last_kind = 0;
+            d_temp(c, V + 2);
+            return;
+        }
+        if (!has_with_scope(c->fd, c->cur_scope))
             return;
         name = s->token.u.ident.atom;
-    }
+    } else if (!has_with_scope(c->fd, c->cur_scope))
+        return;
     d_atom(c, name);
     d_vget(c, d_temp(c, V + 1), name, 3);
     d_temp(c, V + 2);
@@ -2671,6 +2697,24 @@ static bool d_pat_target(DCtx *c, int V, int mode, JSAtom name)
             d_bind(c, lskip);
         }
         return d_paste(c, block, n);
+    }
+    if (c->pt_kind) {
+        int kind = c->pt_kind;
+        c->pt_kind = 0;
+        if (s->token.val == '=') {
+            uint32_t lhas = d_label(c);
+            d_op(c, RegOp::isundef_any, D_BT, d_temp(c, V));
+            d_jump(c, RegOp::jfalse_boolean, D_BT, lhas);
+            D_TRY(d_next(c));
+            D_TRY(d_assign(c, V + 3));
+            d_op(c, RegOp::mov_any, d_temp(c, V), d_temp(c, V + 3));
+            d_bind(c, lhas);
+        }
+        if (kind == 2)
+            d_setm(c, c->pt_pv, d_temp(c, V + 1), d_temp(c, V), c->pt_k);
+        else
+            d_op(c, RegOp::setidx_any, d_temp(c, V + 1), d_temp(c, V + 2), d_temp(c, V));
+        return true;
     }
     if (name == JS_ATOM_NULL) {
         if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
@@ -2733,8 +2777,17 @@ static bool d_pat(DCtx *c, int d, int mode)
                 if (X < 0)
                     return d_bail(c, "object rest");
                 D_TRY(d_next(c));
-                if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
-                    return d_bail(c, "rest target");
+                if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved || peek_token(s, FALSE) != '}') {
+                    /* a property of an object */
+                    d_pat_preref(c, b, mode, JS_ATOM_NULL);
+                    D_TRY(!c->why && !c->hard);
+                    if (!c->pt_kind)
+                        return d_bail(c, "rest target");
+                    if (s->token.val != '}')
+                        return d_bail(c, "rest must be last");
+                    d_op(c, RegOp::copyrest_any, d_temp(c, b), d_temp(c, d), d_temp(c, X));
+                    return d_pat_target(c, b, mode, JS_ATOM_NULL) && d_expect(c, '}');
+                }
                 name = s->token.u.ident.atom;
                 d_note_name(c, name);
                 d_atom(c, name);
@@ -2753,6 +2806,26 @@ static bool d_pat(DCtx *c, int d, int mode)
             } else if (s->token.val == TOK_STRING) {
                 D_TRY(d_string_atom(c, &atom));
                 D_TRY(d_next(c));
+            } else if (token_is_ident(s->token.val)) {
+                atom = d_atom(c, s->token.u.ident.atom); /* a keyword */
+                D_TRY(d_next(c));
+            } else if (s->token.val == TOK_NUMBER) {
+                JSValue v = s->token.u.num.val;
+                computed = true;
+                if (v.tag() == JS_TAG_INT) {
+                    d_ldk_int(c, d_temp(c, b), v.as_int());
+                } else if (JS_TAG_IS_FLOAT64(v.tag())) {
+                    int idx = cpool_add(s, v);
+                    if (idx < 0) {
+                        c->hard = true;
+                        return d_bail(c, "out of memory");
+                    }
+                    d_ldk_cpool(c, d_temp(c, b), idx);
+                } else {
+                    return d_bail(c, "pattern property name");
+                }
+                D_TRY(d_next(c));
+                d_op(c, RegOp::tokey_any, d_temp(c, b), d_temp(c, b), d_temp(c, d));
             } else if (s->token.val == '[') {
                 computed = true;
                 D_TRY(d_next(c));
@@ -2906,7 +2979,7 @@ static bool d_var(DCtx *c, int tok)
                 d_name_anon(c, c->base, atom);
                 d_vput(c, t, atom, tok == TOK_VAR ? 0 : 1);
             }
-        } else if (s->token.val == ',' || s->token.val == ';' || s->token.val == '}' || s->got_lf) {
+        } else if (s->token.val == ',' || s->token.val == ';' || s->token.val == '}' || s->token.val == TOK_EOF || s->got_lf) {
             if (tok == TOK_CONST)
                 return d_bail(c, "const without value");
             if (tok == TOK_LET) {
@@ -3666,6 +3739,24 @@ static bool d_class_body(DCtx *c, int d, bool is_expr)
             D_TRY(d_assign(c, d + 3));
             if (s->token.val != ']')
                 return d_bail(c, "bad computed key");
+            D_TRY(d_next(c));
+        } else if (s->token.val == TOK_NUMBER) {
+            /* a numeric name is a computed key with a constant value */
+            JSValue v = s->token.u.num.val;
+            computed = true;
+            d_op(c, RegOp::mov_any, T, is_static ? dd : dp);
+            if (v.tag() == JS_TAG_INT) {
+                d_ldk_int(c, d_temp(c, d + 3), v.as_int());
+            } else if (JS_TAG_IS_FLOAT64(v.tag())) {
+                int idx = cpool_add(s, v);
+                if (idx < 0) {
+                    c->hard = true;
+                    return d_bail(c, "out of memory");
+                }
+                d_ldk_cpool(c, d_temp(c, d + 3), idx);
+            } else {
+                return d_bail(c, "unsupported member");
+            }
             D_TRY(d_next(c));
         } else {
             return d_bail(c, "unsupported member");
@@ -5111,8 +5202,6 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
                 d_final_return(&c, d_temp(&c, c.base));
             }
         }
-        if (!c.why && !c.hard && s->token.val == TOK_EOF)
-            d_bail(&c, "unexpected end");
     }
     if (fd->ns_dotted && !c.why && !c.hard)
         d_namespace(&c, true, false);
@@ -6021,8 +6110,8 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
                 f->emit_jump(rop, a, b, LBL(in->label));
                 break;
             case InstClass::CALL: {
-                uint32_t argv[64];
-                if (in->argc > 64) { why = "too many arguments"; goto drop; }
+                uint32_t argv[1024];
+                if (in->argc > 1024) { why = "too many arguments"; goto drop; }
                 for (uint32_t i = 0; i < in->argc; i++)
                     argv[i] = ntemp0 + D->args[in->args_off + i];
                 f->emit_call(rop, a, d_map(in->callee, ntemp0, bt, ti0, tf0), d_map(in->thisreg, ntemp0, bt, ti0, tf0),
