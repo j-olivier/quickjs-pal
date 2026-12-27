@@ -567,6 +567,7 @@ static JSFunctionDef *js_parse_function_class_fields_init(JSParseState *s)
 
     fd->func_kind = JS_FUNC_NORMAL;
     fd->func_type = JSParseFunctionEnum::JS_PARSE_FUNC_METHOD;
+    fd->scope_count0 = fd->scope_count;
     return fd;
 }
 
