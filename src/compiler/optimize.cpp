@@ -504,6 +504,13 @@ bool Opt::remove_dead()
                 if (removed[i])
                     continue;
                 IRInst *x = &fn->insts[i];
+                if (x->op == (uint16_t)IROp::mov_any && x->a == x->b) {
+                    /* a move of a register onto itself does nothing */
+                    removed[i] = 1;
+                    stats->removed++;
+                    any = true;
+                    continue;
+                }
                 if (i > bl.start[b2] && !removed[i - 1]) {
                     IRInst *p = &fn->insts[i - 1];
                     if (x->op == (uint16_t)IROp::mov_any && x->b >= in->nfixed && x->b != x->a && stable(x->a) &&
