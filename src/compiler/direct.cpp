@@ -134,6 +134,7 @@ struct DCtx {
     int pt_kind;              /* a member target of a pattern, made before its value: 2 named, 3 indexed */
     uint32_t pt_k;
     bool pt_pv;
+    int pt_ro;                /* the registers (temps) of the object and the key of that target */
     bool preref;              /* the reference of the next pattern target was made before its value was read */
     uint32_t paren_lv_end;    /* ninsts after a parenthesized name: (x) = function () {} does not name the function */
     int paren_n0;
@@ -1073,7 +1074,7 @@ static bool d_primary(DCtx *c, int d)
             d_op(c, RegOp::ldthis, t);
             c->D->uses_this = true;
         }
-        if (c->fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR)
+        if (c->fd->has_this_binding && c->fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW && !c->fd->is_eval)
             c->D->uses_home = true; /* an arrow function finds the home object through its closure */
         d_vget(c, d_temp(c, d + 1), JS_ATOM_home_object, 0);
         c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
@@ -1243,6 +1244,12 @@ static bool d_primary(DCtx *c, int d)
                 last_hole = true;
                 D_TRY(d_next(c));
                 continue;
+            }
+            if (!tail && n >= 32) {
+                /* a long list: the next elements are defined one at a time */
+                d_call(c, RegOp::arrayfrom, t, t, IR_NO_REG, d_temp(c, d + 1), n);
+                tail = true;
+                hidx = n;
             }
             if (tail) {
                 D_TRY(d_assign(c, d + 1));
@@ -2004,6 +2011,7 @@ static bool d_unary(DCtx *c, int d)
             /* the read of the name becomes its deletion: false for a variable, true or the result of the
                deletion for a global */
             D->insts[D->ninsts - 1].c = 2;
+            d_temp(c, d + 1);
         } else if (d_lv_valid(c, d) && c->lv.kind == 2 && g && g->kind == DK_PLAIN &&
                    g->op == (uint16_t)RegOp::getf_any && g->a == t && g->b == t) {
             JSAtom atom = (JSAtom)D->consts[g->k].payload;
@@ -2642,8 +2650,12 @@ static void d_pat_preref(DCtx *c, int V, int mode, JSAtom name)
         return;
     if (name == JS_ATOM_NULL) {
         int nt;
-        if (s->token.val == '[' || s->token.val == '{')
-            return;
+        if (s->token.val == '[' || s->token.val == '{') {
+            int after = js_parse_skip_parens_token(s, NULL, FALSE);
+            if (after == ',' || after == '=' || after == '}' || after == ']')
+                return;
+            nt = 0;
+        } else
         nt = s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved ? peek_token(s, FALSE) : 0;
         if (nt == 0 || (nt != ',' && nt != '=' && nt != '}' && nt != ']')) {
             /* a property of an object: its reference is made before the value is read */
@@ -2654,9 +2666,11 @@ static void d_pat_preref(DCtx *c, int V, int mode, JSAtom name)
             if (d_lv_valid(c, V + 1) && c->lv.kind == 2 && g && g->kind == DK_PLAIN &&
                 (g->op == (uint16_t)RegOp::getf_any || g->op == (uint16_t)RegOp::getpriv_any) &&
                 g->a == d_temp(c, V + 1) && g->b == g->a) {
+                c->pt_ro = V + 1;
                 c->pt_kind = 2; c->pt_k = g->k; c->pt_pv = g->op == (uint16_t)RegOp::getpriv_any;
                 c->D->ninsts--;
             } else if (d_lv_valid(c, V + 1) && c->lv.kind == 3 && d_last_getidx(c, V + 1)) {
+                c->pt_ro = V + 1;
                 c->pt_kind = 3;
                 c->D->ninsts--;
             } else {
@@ -2680,7 +2694,7 @@ static void d_pat_preref(DCtx *c, int V, int mode, JSAtom name)
 static bool d_pat_target(DCtx *c, int V, int mode, JSAtom name)
 {
     JSParseState *s = c->s;
-    if (name == JS_ATOM_NULL && (s->token.val == '[' || s->token.val == '{')) {
+    if (name == JS_ATOM_NULL && !c->pt_kind && (s->token.val == '[' || s->token.val == '{')) {
         int i0 = c->D->ninsts, n;
         DInst *block;
         int after = js_parse_skip_parens_token(s, NULL, FALSE);
@@ -2711,9 +2725,9 @@ static bool d_pat_target(DCtx *c, int V, int mode, JSAtom name)
             d_bind(c, lhas);
         }
         if (kind == 2)
-            d_setm(c, c->pt_pv, d_temp(c, V + 1), d_temp(c, V), c->pt_k);
+            d_setm(c, c->pt_pv, d_temp(c, c->pt_ro), d_temp(c, V), c->pt_k);
         else
-            d_op(c, RegOp::setidx_any, d_temp(c, V + 1), d_temp(c, V + 2), d_temp(c, V));
+            d_op(c, RegOp::setidx_any, d_temp(c, c->pt_ro), d_temp(c, c->pt_ro + 1), d_temp(c, V));
         return true;
     }
     if (name == JS_ATOM_NULL) {
@@ -2892,6 +2906,15 @@ static bool d_pat(DCtx *c, int d, int mode)
             if (s->token.val == TOK_ELLIPSIS) {
                 uint32_t lloop = d_label(c), ldn = d_label(c);
                 D_TRY(d_next(c));
+                c->pt_kind = 0;
+                if (mode == 0 && s->token.val != '[' && s->token.val != '{') {
+                    int nt = s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved ? peek_token(s, FALSE) : 0;
+                    if (nt != ']') {
+                        /* the property of an object is resolved first */
+                        d_pat_preref(c, V + 2, mode, JS_ATOM_NULL);
+                        D_TRY(!c->why && !c->hard);
+                    }
+                }
                 d_call(c, RegOp::arrayfrom, d_temp(c, V), d_temp(c, V), IR_NO_REG, d_temp(c, V), 0);
                 d_ldk_int(c, d_temp(c, V + 1), 0);
                 d_bind(c, lloop);
@@ -3531,7 +3554,7 @@ static bool d_class_body(DCtx *c, int d, bool is_expr)
     if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) {
         cname = s->token.u.ident.atom;
         D_TRY(d_next(c));
-    } else if (!is_expr || s->token.val == TOK_IDENT) {
+    } else if (s->token.val == TOK_IDENT) {
         return d_bail(c, "class name");
     }
     if (c->types && s->token.val == '<' && js_skip_type_params(s)) { c->hard = true; return d_bail(c, "lexer error"); }
@@ -3562,7 +3585,7 @@ static bool d_class_body(DCtx *c, int d, bool is_expr)
     d_ldk_cpool(c, dp, 0);
     ctor_inst = c->D->ninsts - 1;
     d_k(c, RegOp::defclass_any, d_temp(c, d + 2), IR_NO_REG,
-        d_const(c, ConstKind::atom, (uint64_t)d_atom(c, cname != JS_ATOM_NULL ? cname : JS_ATOM_empty_string) | ((uint64_t)flags << 32)));
+        d_const(c, ConstKind::atom, (uint64_t)d_atom(c, cname != JS_ATOM_NULL ? cname : is_expr ? JS_ATOM_empty_string : JS_ATOM_default) | ((uint64_t)flags << 32)));
     defclass_inst = c->D->ninsts - 1;
     for (int i = d; i < d + 3; i++)
         d_setty(c, i, JSStaticType::JS_TYPE_NONE);
@@ -3885,7 +3908,7 @@ static bool d_class_body(DCtx *c, int d, bool is_expr)
     if (ncdec)
         D_TRY(d_dec_apply(c, d + 2, dd, cdec, ncdec, "class", cname, false));
     if (!is_expr)
-        d_vput(c, dd, cname, 1);
+        d_vput(c, dd, cname != JS_ATOM_NULL ? cname : JS_ATOM__default_, 1); /* export default class {} */
     d_setty(c, d + 2, JSStaticType::JS_TYPE_NONE);
     c->lv.kind = 0; c->last_kind = 0;
     if (is_expr && cname == JS_ATOM_NULL) {
@@ -5820,9 +5843,8 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
                        (tb[wpos + 3] == OP_with_get_var || tb[wpos + 3] == OP_with_put_var ||
                         tb[wpos + 3] == OP_with_get_ref || tb[wpos + 3] == OP_with_delete_var ||
                         tb[wpos + 3] == OP_with_make_ref)) {
-                    if (del) { why = "delete in a with"; goto drop; }
                     int widx = tb[wpos + 1] | (tb[wpos + 2] << 8), wop = tb[wpos + 3];
-                    uint32_t obj = (is_put || get_ref) ? sc : reg;
+                    uint32_t obj = (is_put || get_ref || del) ? sc : reg;
                     uint32_t lnot;
                     if (mkref != (wop == OP_with_make_ref) || in->a >= 0x100) {
                         why = "with access";
@@ -5848,7 +5870,7 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
                         wpos += 13;
                         continue;
                     }
-                    if (in->a >= 0x100 || (is_put ? wop != OP_with_put_var : get_ref ? wop != OP_with_get_ref : wop != OP_with_get_var)) {
+                    if (in->a >= 0x100 || (is_put ? wop != OP_with_put_var : get_ref ? wop != OP_with_get_ref : del ? wop != OP_with_delete_var : wop != OP_with_get_var)) {
                         why = "with access";
                         goto drop;
                     }
@@ -5870,6 +5892,11 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
                             f->emit_k(RegOp::withput_any, obj, reg, kc);
                         else if (get_ref)
                             f->emit_k(RegOp::withref_any, reg, obj, kc);
+                        else if (del) {
+                            f->emit_k(RegOp::ldk_any, reg, IR_NO_REG, f->add_const(ConstKind::value, s2r_val(S2R_VAL_ATOM, (uint64_t)atom)));
+                            f->emit(RegOp::delete_any, bt, obj, reg);
+                            f->emit(RegOp::box_boolean, reg, bt);
+                        }
                         else
                             f->emit_k(RegOp::withget_any, reg, reg, kc);
                     }
@@ -5892,12 +5919,16 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
                     f->emit_k(RegOp::ldk_any, reg, IR_NO_REG, f->add_const(ConstKind::value, s2r_val(S2R_VAL_BOOL, 0)));
                     free_bytecode_atoms(rt, ByteSpan(bc.buf, bc.size), TRUE);
                     dbuf_free(&bc);
+                    if (lend != IR_NO_LABEL)
+                        f->bind(lend);
                     break;
                 }
                 if (tl - wpos == 5 && tb[wpos] == OP_delete_var) {
                     f->emit_k(RegOp::delglobal, reg, IR_NO_REG, f->add_const(ConstKind::atom, (uint64_t)get_u32(tb + wpos + 1)));
                     free_bytecode_atoms(rt, ByteSpan(bc.buf, bc.size), TRUE);
                     dbuf_free(&bc);
+                    if (lend != IR_NO_LABEL)
+                        f->bind(lend);
                     break;
                 }
             }
@@ -5946,7 +5977,7 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
                 break;
             }
             if (kind == DR_NONE || fd->var_count != nvars_before) {
-                if (rt->reg_dump_ir) jspal_printf(rt->pal, "DVAR op=%d len=%d nv=%d/%d\n", dbg_op, dbg_len, fd->var_count, nvars_before);
+                if (rt->reg_dump_ir) { char ab[64]; jspal_printf(rt->pal, "DVAR op=%d len=%d nv=%d/%d atom=%s ft=%d\n", dbg_op, dbg_len, fd->var_count, nvars_before, JS_AtomGetStr(ctx, ab, (int)sizeof(ab), atom), (int)fd->func_type); }
                 why = "unsupported variable form";
                 goto drop;
             }

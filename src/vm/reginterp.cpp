@@ -786,7 +786,10 @@ static void js_reg_prepare2(JSContext *ctx, JSFunctionBytecode *b, IRFunc *pre)
         d.const_kinds = kinds;
         d.nconsts = f.nconsts;
         d.nparams = res.nparams;
-        if (!reg_verify(d, al).ok()) {
+        RegVerifyResult vr = reg_verify(d, al);
+        if (!vr.ok()) {
+                if (rt->reg_dump_ir)
+                    jspal_printf(rt->pal, "--- verify: %s at word %u\n", reg_verify_error_name(vr.error), (unsigned)vr.pc);
                 js_reg_stats.verify_fail++;
                 goto done;
             }
@@ -801,7 +804,7 @@ static void js_reg_prepare2(JSContext *ctx, JSFunctionBytecode *b, IRFunc *pre)
     b->reg_state = JS_REG_READY;
  done:
     if (rt->reg_dump_ir && b->reg_state != JS_REG_READY)
-        jspal_printf(rt->pal, "--- conversion failed: %s (op %d, pc %u)\n", pre ? "direct IR rejected" : (res.error ? res.error : "?"), pre ? -1 : res.op, (unsigned)res.pc);
+        jspal_printf(rt->pal, "--- conversion failed: %s (op %d, pc %u)\n", pre ? (f.error ? f.error : "direct IR rejected") : (res.error ? res.error : "?"), pre ? -1 : res.op, (unsigned)res.pc);
     if (words)
         ir_free_words(al, words);
     if (kinds)
