@@ -215,7 +215,7 @@ static void js_vm_free_code(JSRuntime *rt, JSVMCode *rc)
 {
     if (!rc)
         return;
-    for (uint32_t i = 0; i < rc->nics; i++) {
+    for (uint32_t i = 0; i < 2 * rc->nics; i++) {
         rt->FreeShapeNull(rc->ics[i].sh);
         rt->FreeShapeNull(rc->ics[i].hsh);
     }
@@ -232,7 +232,7 @@ static void js_vm_mark(JSRuntime *rt, JSFunctionBytecode *b, JS_MarkFunc *mark_f
     JSVMCode *rc = b->vm_code;
     if (!rc)
         return;
-    for (uint32_t i = 0; i < rc->nics; i++) {
+    for (uint32_t i = 0; i < 2 * rc->nics; i++) {
         if (rc->ics[i].sh)
             mark_func(rt, &rc->ics[i].sh->header);
         if (rc->ics[i].hsh)
@@ -344,7 +344,7 @@ static JSVMCode *js_vm_predecode(JSRuntime *rt, const IRFunc &f,
     rc->insts = (RXInst *)rt->Mallocz((size_t)ninsts * sizeof(RXInst));
     rc->src_pc = (uint32_t *)rt->Malloc((size_t)ninsts * sizeof(uint32_t));
     rc->args = (uint16_t *)rt->Malloc(((size_t)nargs_total + 1) * sizeof(uint16_t));
-    rc->ics = (RegIC *)rt->Mallocz(((size_t)nics + 1) * sizeof(RegIC));
+    rc->ics = (RegIC *)rt->Mallocz(((size_t)nics * 2 + 1) * sizeof(RegIC));
     if (!rc->ics)
         goto done;
     rc->nics = nics;
@@ -973,43 +973,57 @@ static void js_vm_ic_reset(JSRuntime *rt, RegIC *ic)
     ic->kind = JS_VM_IC_EMPTY;
 }
 
-/* a site that keeps missing is not worth caching */
-static bool js_vm_ic_retire(JSRuntime *rt, RegIC *ic)
+/* A site has two entries: the first one in ics[site], the second in ics[nics + site]. The
+   miss counter and the OFF state live in the first. */
+static void js_vm_ic_off(JSRuntime *rt, RegIC *ic, RegIC *ic2)
 {
+    js_vm_ic_reset(rt, ic2);
     js_vm_ic_reset(rt, ic);
-    if (++ic->misses >= 16) {
-        ic->kind = JS_VM_IC_OFF;
-        return false;
-    }
-    return true;
+    ic->kind = JS_VM_IC_OFF;
 }
 
-/* nothing to cache here: count it like a miss */
-static void js_vm_ic_giveup(RegIC *ic)
+/* nothing to cache here: count it like a miss; a site that keeps missing is not worth caching */
+static void js_vm_ic_giveup(JSRuntime *rt, RegIC *ic, RegIC *ic2)
 {
-    if (++ic->misses >= 16)
-        ic->kind = JS_VM_IC_OFF;
+    if (ic->kind != JS_VM_IC_OFF && ++ic->misses >= 16)
+        js_vm_ic_off(rt, ic, ic2);
+}
+
+/* the entry to fill: the free one, else the second one is replaced; NULL when the site is off */
+static RegIC *js_vm_ic_target(JSRuntime *rt, RegIC *ic, RegIC *ic2)
+{
+    if (ic->kind == JS_VM_IC_OFF)
+        return NULL;
+    if (ic->kind == JS_VM_IC_EMPTY)
+        return ic;
+    if (ic2->kind == JS_VM_IC_EMPTY)
+        return ic2;
+    js_vm_ic_reset(rt, ic2);
+    if (++ic->misses >= 16) {
+        js_vm_ic_off(rt, ic, ic2);
+        return NULL;
+    }
+    return ic2;
 }
 
 /* Record where a property read found its value. Only plain data properties of
    shared shapes are cached. */
-static no_inline void js_vm_ic_fill_get(JSRuntime *rt, RegIC *ic, JSObject *p, JSAtom atom)
+static no_inline void js_vm_ic_fill_get(JSRuntime *rt, RegIC *ic0, RegIC *ic2, JSObject *p, JSAtom atom)
 {
     JSProperty *pr;
     JSShapeProperty *prs;
     JSShape *sh = p->shape;
-    if (ic->kind == JS_VM_IC_OFF)
-        return;
-    if (ic->kind != JS_VM_IC_EMPTY && !js_vm_ic_retire(rt, ic))
+    RegIC *ic = js_vm_ic_target(rt, ic0, ic2);
+    if (!ic)
         return;
     if (!sh->is_hashed) {
-        js_vm_ic_giveup(ic);
+        js_vm_ic_giveup(rt, ic0, ic2);
         return;
     }
     prs = find_own_property(&pr, p, atom);
     if (prs) {
         if (prs->flags & JS_PROP_TMASK) {
-            js_vm_ic_giveup(ic);
+            js_vm_ic_giveup(rt, ic0, ic2);
             return;
         }
         ic->sh = js_dup_shape(sh);
@@ -1019,12 +1033,12 @@ static no_inline void js_vm_ic_fill_get(JSRuntime *rt, RegIC *ic, JSObject *p, J
     }
     JSObject *h = sh->proto;
     if (p->is_exotic || !h || !h->shape->is_hashed) {
-        js_vm_ic_giveup(ic);
+        js_vm_ic_giveup(rt, ic0, ic2);
         return;
     }
     prs = find_own_property(&pr, h, atom);
     if (!prs || (prs->flags & JS_PROP_TMASK)) {
-        js_vm_ic_giveup(ic);
+        js_vm_ic_giveup(rt, ic0, ic2);
         return;
     }
     ic->sh = js_dup_shape(sh);
@@ -1033,18 +1047,17 @@ static no_inline void js_vm_ic_fill_get(JSRuntime *rt, RegIC *ic, JSObject *p, J
     ic->kind = JS_VM_IC_PROTO;
 }
 
-static no_inline void js_vm_ic_fill_set(JSRuntime *rt, RegIC *ic, JSObject *p, JSAtom atom)
+static no_inline void js_vm_ic_fill_set(JSRuntime *rt, RegIC *ic0, RegIC *ic2, JSObject *p, JSAtom atom)
 {
     JSProperty *pr;
     JSShapeProperty *prs;
     JSShape *sh = p->shape;
-    if (ic->kind == JS_VM_IC_OFF)
-        return;
-    if (ic->kind != JS_VM_IC_EMPTY && !js_vm_ic_retire(rt, ic))
+    RegIC *ic = js_vm_ic_target(rt, ic0, ic2);
+    if (!ic)
         return;
     prs = sh->is_hashed ? find_own_property(&pr, p, atom) : NULL;
     if (!prs || (prs->flags & (JS_PROP_TMASK | JS_PROP_WRITABLE | JS_PROP_LENGTH)) != JS_PROP_WRITABLE) {
-        js_vm_ic_giveup(ic);
+        js_vm_ic_giveup(rt, ic0, ic2);
         return;
     }
     ic->sh = js_dup_shape(sh);
@@ -1053,23 +1066,36 @@ static no_inline void js_vm_ic_fill_set(JSRuntime *rt, RegIC *ic, JSObject *p, J
 }
 
 /* misses stay out of the interpreter loop so its hot paths keep their registers */
-static no_inline JSValue js_vm_getf_slow(JSContext *ctx, RegIC *ic, JSValueConst o, JSAtom atom)
+static no_inline JSValue js_vm_getf_slow(JSContext *ctx, RegIC *ic, RegIC *ic2, JSValueConst o, JSAtom atom)
 {
-    if (o.tag() == JS_TAG_OBJECT && ic->kind != JS_VM_IC_OFF)
-        js_vm_ic_fill_get(ctx->rt, ic, JS_VALUE_GET_OBJ(o), atom);
+    if (o.tag() == JS_TAG_OBJECT && ic->kind != JS_VM_IC_OFF) {
+        JSObject *po = JS_VALUE_GET_OBJ(o);
+        if (po->shape == ic2->sh) {
+            if (ic2->kind == JS_VM_IC_OWN)
+                return ctx->DupValue(po->prop[ic2->idx].u.value);
+            JSObject *h = po->shape->proto;
+            if (ic2->kind == JS_VM_IC_PROTO && h && h->shape == ic2->hsh && !po->is_exotic)
+                return ctx->DupValue(h->prop[ic2->idx].u.value);
+        }
+        js_vm_ic_fill_get(ctx->rt, ic, ic2, po, atom);
+    }
     return js_vm_get_field(ctx, o, atom);
 }
 
-static no_inline int js_vm_setf_slow(JSContext *ctx, RegIC *ic, JSValueConst obj, JSAtom atom, JSValueConst val)
+static no_inline int js_vm_setf_slow(JSContext *ctx, RegIC *ic, RegIC *ic2, JSValueConst obj, JSAtom atom, JSValueConst val)
 {
     if (obj.tag() == JS_TAG_OBJECT) {
         JSProperty *pr;
         JSObject *po = JS_VALUE_GET_OBJ(obj);
+        if (po->shape == ic2->sh && ic2->kind == JS_VM_IC_OWN) {
+            set_value(ctx, &po->prop[ic2->idx].u.value, ctx->DupValue(val));
+            return 0;
+        }
         JSShapeProperty *prs = find_own_property(&pr, po, atom);
         if (prs && (prs->flags & (JS_PROP_TMASK | JS_PROP_WRITABLE | JS_PROP_LENGTH)) == JS_PROP_WRITABLE) {
             set_value(ctx, &pr->u.value, ctx->DupValue(val));
             if (ic->kind != JS_VM_IC_OFF)
-                js_vm_ic_fill_set(ctx->rt, ic, po, atom);
+                js_vm_ic_fill_set(ctx->rt, ic, ic2, po, atom);
             return 0;
         }
     }
@@ -2405,7 +2431,7 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
             }
             SETPC();
             PROF_SET(1002);
-            v = js_vm_getf_slow(ctx, ic, o, (JSAtom)in->x);
+            v = js_vm_getf_slow(ctx, ic, ic + rc->nics, o, (JSAtom)in->x);
             if (unlikely(JS_IsException(v)))
                 goto exception;
             set_value(ctx, &RA, v);
@@ -2423,7 +2449,7 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
             }
             SETPC();
             PROF_SET(1003);
-            if (js_vm_setf_slow(ctx, ic, obj, (JSAtom)in->x, RB) < 0)
+            if (js_vm_setf_slow(ctx, ic, ic + rc->nics, obj, (JSAtom)in->x, RB) < 0)
                 goto exception;
             break;
         }

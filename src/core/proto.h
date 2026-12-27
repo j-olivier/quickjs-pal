@@ -26,6 +26,7 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
                            int argc, JSValue *argv, int steal,
                            JSAsyncFunctionState *as = NULL,
                            const uint16_t *aidx = NULL, const JSValue *aregs = NULL);
+JSValue js_function_hasInstance(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv);
 static JSValue js_vm_resume(JSContext *ctx, JSAsyncFunctionState *s);
 static BOOL js_vm_ready(JSContext *ctx, JSFunctionBytecode *b);
 static JSValue js_module_init_call(JSContext *ctx, JSValueConst func_obj);

@@ -273,6 +273,12 @@ int JSContext::IsInstanceOf(JSValueConst val, JSValueConst obj)
     method = ctx->GetProperty(obj, JS_ATOM_Symbol_hasInstance);
     if (JS_IsException(method))
         return -1;
+    if (JS_IsObject(method) && JS_VALUE_GET_OBJ(method)->class_id == JS_CLASS_C_FUNCTION &&
+        JS_VALUE_GET_OBJ(method)->u.cfunc.c_function.generic == js_function_hasInstance) {
+        /* the intrinsic Function.prototype[@@hasInstance]: skip the call */
+        ctx->FreeValue(method);
+        goto legacy;
+    }
     if (!JS_IsNull(method) && !JS_IsUndefined(method)) {
         JSValue ret;
         ret = JS_CallFree(ctx, method, obj, 1, &val);
@@ -280,6 +286,7 @@ int JSContext::IsInstanceOf(JSValueConst val, JSValueConst obj)
     }
 
     /* legacy case */
+ legacy:
     if (!JS_IsFunction(ctx, obj)) {
     fail:
         ctx->ThrowTypeError("invalid 'instanceof' right operand");
