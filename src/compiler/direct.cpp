@@ -4631,7 +4631,12 @@ static bool d_stmt(DCtx *c)
                 if (token_is_pseudo_keyword(s, JS_ATOM_of)) { ok = d_bail(c, "for head name"); break; }
             }
             int lvh = 0;
-            if (!htok && (s->token.val == TOK_THIS ||
+            bool brk_expr = false;
+            if (!htok && (s->token.val == '[' || s->token.val == '{')) {
+                int after = js_parse_skip_parens_token(s, NULL, FALSE);
+                brk_expr = after != TOK_IN && after != TOK_OF && after != ';' && after != -1;
+            }
+            if (!htok && (s->token.val == TOK_THIS || s->token.val == TOK_SUPER || s->token.val == '(' || brk_expr ||
                           (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved &&
                            (peek_token(s, FALSE) == '.' || peek_token(s, FALSE) == '[' || peek_token(s, FALSE) == '(' ||
                             peek_token(s, FALSE) == TOK_QUESTION_MARK_DOT)))) {
@@ -4665,6 +4670,18 @@ static bool d_stmt(DCtx *c)
                 } else if (c->lv.kind == 3 && d_last_getidx(c, X)) {
                     c->D->ninsts--;
                     d_op(c, RegOp::setidx_any, tt, d_temp(c, X + 1), d_temp(c, V0));
+                } else if (c->lv.kind == 1 && c->D->insts[c->D->ninsts - 1].kind == DK_VGET &&
+                           c->D->insts[c->D->ninsts - 1].c == 0 &&
+                           !has_with_scope(c->fd, (int)c->D->insts[c->D->ninsts - 1].b)) {
+                    /* a variable in parentheses */
+                    JSAtom a = (JSAtom)c->D->insts[c->D->ninsts - 1].imm;
+                    c->D->ninsts--;
+                    d_vput(c, d_temp(c, V0), a, 0);
+                } else if (c->lv.kind == 5 && c->D->insts[c->D->ninsts - 1].op == (uint16_t)RegOp::getsuperval_any) {
+                    c->D->ninsts--;
+                    d_temp(c, X + 3);
+                    d_op(c, RegOp::mov_any, d_temp(c, X + 3), d_temp(c, V0));
+                    d_op(c, RegOp::putsuperval_any, tt);
                 } else {
                     ok = d_bail(c, "for head target"); break;
                 }
