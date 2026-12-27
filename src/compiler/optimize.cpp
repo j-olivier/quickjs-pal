@@ -510,7 +510,7 @@ bool Opt::remove_dead()
                         !(cur[x->b >> 6] & ((uint64_t)1 << (x->b & 63)))) {
                         /* p: t = op ...; d = t where t is dead afterwards: p writes d directly */
                         const RegOpInfo &pi = op_info(p->op);
-                        if (pi.cls != InstClass::CALL && pi.a.present() && pi.a.role == OperandRole::def &&
+                        if (pi.a.present() && pi.a.role == OperandRole::def &&
                             !(pi.flags & (RF_TERM | RF_BRANCH)) && p->a == x->b &&
                             pi.a.type == fn->reg_types[x->a]) {
                             p->a = x->a;
