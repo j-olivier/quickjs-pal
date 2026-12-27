@@ -598,6 +598,70 @@ void Opt::compact()
 
 } // namespace
 
+/* Opcodes that address registers other than their operands (A+1, B+1 ...): the registers
+   of a function that has one cannot be renumbered. */
+static bool uses_implicit_regs(uint16_t op)
+{
+    switch ((IROp)op) {
+    case IROp::evalcall_any: case IROp::evalapply_any: case IROp::makeref_any: case IROp::makegref_any:
+    case IROp::usingdisp_any: case IROp::usingdispa_any: case IROp::forawait_next: case IROp::iternext_any:
+    case IROp::itercall_any: case IROp::getvaldone_any: case IROp::forof_start: case IROp::forawait_start:
+    case IROp::forof_next: case IROp::susp: case IROp::ginit: case IROp::recv_any: case IROp::recv2_any:
+    case IROp::retasync: case IROp::arrayfrom: case IROp::defclass_any: case IROp::defmethod_any:
+    case IROp::getsuperval_any: case IROp::putsuperval_any: case IROp::arrpush: case IROp::arrappend:
+    case IROp::applyfn:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/* Number the temporaries that are still used densely: a frame initialises and frees every
+   register on each call, so unused numbers left by the earlier passes cost time. */
+static void compact_regs(IRFunc *f, uint32_t nfixed)
+{
+    uint32_t n = f->nregs, r, i;
+    if (n <= nfixed)
+        return;
+    for (i = 0; i < f->ninsts; i++)
+        if (uses_implicit_regs(f->insts[i].op))
+            return;
+    uint32_t *map = alloc_array<uint32_t>(f, n);
+    if (!map)
+        return;
+    for (r = 0; r < n; r++)
+        map[r] = r < nfixed ? r : IR_NO_REG;
+#define MARK(x) do { if ((x) < n && (x) >= nfixed) map[x] = 0; } while (0)
+    for (i = 0; i < f->ninsts; i++) {
+        const IRInst &x = f->insts[i];
+        MARK(x.a); MARK(x.b); MARK(x.c); MARK(x.callee); MARK(x.thisreg);
+    }
+    for (i = 0; i < f->nargs; i++)
+        MARK(f->args[i]);
+#undef MARK
+    uint32_t next = nfixed;
+    for (r = nfixed; r < n; r++)
+        if (map[r] == 0)
+            map[r] = next++;
+        else
+            map[r] = IR_NO_REG;
+    if (next < n) {
+#define REMAP(x) do { if ((x) < n) (x) = map[x]; } while (0)
+        for (i = 0; i < f->ninsts; i++) {
+            IRInst &x = f->insts[i];
+            REMAP(x.a); REMAP(x.b); REMAP(x.c); REMAP(x.callee); REMAP(x.thisreg);
+        }
+        for (i = 0; i < f->nargs; i++)
+            REMAP(f->args[i]);
+#undef REMAP
+        for (r = nfixed; r < n; r++)
+            if (map[r] != IR_NO_REG)
+                f->reg_types[map[r]] = f->reg_types[r];
+        f->nregs = next;
+    }
+    free_array(f, map);
+}
+
 bool ir_copy_propagate(IRFunc *f, const OptInput &in, OptStats *stats)
 {
     OptStats local;
@@ -627,6 +691,8 @@ bool ir_copy_propagate(IRFunc *f, const OptInput &in, OptStats *stats)
         ok = o.elide_checks() && o.remove_dead();
         if (ok && stats->removed)
             o.compact();
+        if (ok)
+            compact_regs(f, in.nfixed);
     }
     free_array(f, o.copy_of);
     free_array(f, o.dirty);

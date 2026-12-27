@@ -1263,7 +1263,10 @@ void JSRuntime::SetRuntimeStack(void *buf, size_t size)
         rt->call_stack_buf_owned = FALSE;
     }
     rt->call_stack_buf = (uint8_t *)buf;
-    rt->call_stack_top = (uint8_t *)buf;
-    rt->call_stack_buf_end = (uint8_t *)buf + size;
+    /* frames are 16-byte multiples: keep the whole region 16-byte aligned */
+    rt->call_stack_top = (uint8_t *)(((uintptr_t)buf + 15) & ~(uintptr_t)15);
+    rt->call_stack_buf_end = (uint8_t *)(((uintptr_t)buf + size) & ~(uintptr_t)15);
+    if (rt->call_stack_top > rt->call_stack_buf_end)
+        rt->call_stack_top = rt->call_stack_buf_end;
 }
 

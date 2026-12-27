@@ -1176,7 +1176,8 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
                            JSObject *p, JSFunctionBytecode *b,
                            JSValueConst this_obj, JSValueConst new_target,
                            int argc, JSValue *argv, int steal,
-                           JSAsyncFunctionState *as)
+                           JSAsyncFunctionState *as,
+                           const uint16_t *aidx, const JSValue *aregs)
 {
     JSRuntime *rt = caller_ctx->rt;
     JSContext *ctx = b->realm;
@@ -1217,6 +1218,7 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
     }
     frame_size = sizeof(JSValue) * ((size_t)nregs + rc->max_argc) +
         sizeof(JSVarRef *) * b->var_ref_count;
+    frame_size = (frame_size + 15) & ~(size_t)15; /* keep every frame 16-byte aligned */
     if (rt->CheckStackOverflow(JS_CALL_STACK_OVERHEAD))
         return caller_ctx->ThrowStackOverflow();
     regs = (JSValue *)rt->CallStackAlloc(frame_size);
@@ -1225,7 +1227,11 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
     argbuf = regs + nregs;
     PROF_SET(1006);
 
-    if (steal && !rc->keep_argv) {
+    if (aidx) {
+        /* the caller names its argument registers: duplicate them straight into the frame */
+        for (i = 0; i < nargs; i++)
+            regs[i] = (int)i < argc ? caller_ctx->DupValue(aregs[aidx[i]]) : JS_UNDEFINED;
+    } else if (steal && !rc->keep_argv) {
         /* the caller passed owned values and frees what is left in argv */
         for (i = 0; i < nargs; i++) {
             if ((int)i < argc) {
@@ -2660,8 +2666,6 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
             const uint16_t *ap = rc->args + in->x;
             int call_argc = in->y;
             JSValue r;
-            for (int j = 0; j < call_argc; j++)
-                argbuf[j] = ctx->DupValue(regs[ap[j]]);
             SETPC();
             if (in->op == RO(call) || in->op == RO(callm) || in->op == RO(tailcall)) {
                 JSValue fv = RB;
@@ -2669,19 +2673,23 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
                     JSObject *fp = JS_VALUE_GET_OBJ(fv);
                     if (likely(fp->class_id == JS_CLASS_BYTECODE_FUNCTION)) {
                         JSFunctionBytecode *fb = fp->u.func.function_bytecode;
-                        if (likely(fb->vm_state == JS_VM_READY && fb->func_kind == JS_FUNC_NORMAL)) {
+                        if (likely(fb->vm_state == JS_VM_READY && fb->func_kind == JS_FUNC_NORMAL &&
+                                   !fb->vm_code->keep_argv)) {
                             if (js_poll_interrupts(ctx)) {
                                 r = JS_EXCEPTION;
                             } else {
+                                /* the callee copies its arguments from our registers */
                                 r = js_vm_call(ctx, fv, fp, fb,
                                                 in->op == RO(callm) ? RC : JS_UNDEFINED,
-                                                JS_UNDEFINED, call_argc, argbuf, 1);
+                                                JS_UNDEFINED, call_argc, NULL, 0, NULL, ap, regs);
                             }
-                            goto call_done;
+                            goto call_ret;
                         }
                     }
                 }
             }
+            for (int j = 0; j < call_argc; j++)
+                argbuf[j] = ctx->DupValue(regs[ap[j]]);
             PROF_SET(1004);
             switch ((IROp)in->op) {
             case IROp::callm:
@@ -2698,9 +2706,9 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
                                     call_argc, argbuf, 0);
                 break;
             }
-            call_done:
             for (int j = 0; j < call_argc; j++)
                 ctx->FreeValue(argbuf[j]);
+            call_ret:
             if (unlikely(JS_IsException(r)))
                 goto exception;
             if (in->op == RO(tailcall)) {
