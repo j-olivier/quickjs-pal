@@ -1815,6 +1815,12 @@ static bool d_postfix(DCtx *c, int d)
                 d_op(c, op, d_temp(c, d + 3), d_temp(c, d + 2));
                 d_op(c, RegOp::setidx_any, t, d_temp(c, d + 1), d_temp(c, d + 3));
                 d_op(c, RegOp::mov_any, t, d_temp(c, d + 2));
+            } else if (c->lv.kind == 5 && c->D->insts[c->D->ninsts - 1].op == (uint16_t)RegOp::getsuperval_any) {
+                c->D->insts[c->D->ninsts - 1].a = d_temp(c, d + 4);
+                d_op(c, RegOp::tonum_any, d_temp(c, d + 4), d_temp(c, d + 4));
+                d_op(c, op, d_temp(c, d + 3), d_temp(c, d + 4));
+                d_op(c, RegOp::putsuperval_any, t);
+                d_op(c, RegOp::mov_any, t, d_temp(c, d + 4));
             } else {
                 return d_bail(c, "postfix on an index");
             }
@@ -1984,6 +1990,11 @@ static bool d_unary(DCtx *c, int d)
             d_op(c, op, d_temp(c, d + 2), d_temp(c, d + 2));
             d_op(c, RegOp::setidx_any, t, d_temp(c, d + 1), d_temp(c, d + 2));
             d_op(c, RegOp::mov_any, t, d_temp(c, d + 2));
+        } else if (c->lv.kind == 5 && c->D->insts[c->D->ninsts - 1].op == (uint16_t)RegOp::getsuperval_any) {
+            c->D->insts[c->D->ninsts - 1].a = d_temp(c, d + 3);
+            d_op(c, op, d_temp(c, d + 3), d_temp(c, d + 3));
+            d_op(c, RegOp::putsuperval_any, t);
+            d_op(c, RegOp::mov_any, t, d_temp(c, d + 3));
         } else {
             ok = d_bail(c, "prefix on an index");
             break;
@@ -2427,6 +2438,16 @@ static bool d_assign(DCtx *c, int d)
                     d_op(c, RegOp::setidx_any, t, d_temp(c, d + 1), d_temp(c, d + 2));
                     d_bind(c, lshort);
                     d_op(c, RegOp::mov_any, t, d_temp(c, d + 2));
+                    d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+                }
+            } else if (c->lv.kind == 5 && g->op == (uint16_t)RegOp::getsuperval_any) {
+                g->a = d_temp(c, d + 3);
+                d_logic_skip(c, tok, d_temp(c, d + 3), lshort);
+                ok = d_assign(c, d + 3);
+                if (ok) {
+                    d_op(c, RegOp::putsuperval_any, t);
+                    d_bind(c, lshort);
+                    d_op(c, RegOp::mov_any, t, d_temp(c, d + 3));
                     d_setty(c, d, JSStaticType::JS_TYPE_NONE);
                 }
             } else {
