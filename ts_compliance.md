@@ -181,6 +181,5 @@ Known gaps:
   decorators (initializers added by member decorators are dropped); no decorators on
   accessors, private or computed members and class expressions; all decorator
   expressions of a class run at the member position instead of before the class.
-- `import x = require()`, `export =` and `export as namespace` (CommonJS forms).
 - computed names in auto-accessors.
 - `@d [x]()` is parsed as an index expression on the decorator.

@@ -215,6 +215,7 @@ typedef struct JSVarDef {
     uint8_t is_lexical : 1;
     uint8_t is_captured : 1; /* XXX: could remove and use a var_ref_idx value */
     uint8_t is_static_private : 1; /* only used during private class field parsing */
+    uint8_t is_enum_member : 1; /* constant naming a member inside the initializers of an enum */
     uint8_t is_ns_export : 1; /* exported variable of a namespace body: writes are mirrored */
     JSVarKindEnum var_kind : 4;
     /* if is_captured = TRUE, provides, the index of the corresponding

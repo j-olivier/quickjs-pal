@@ -3190,6 +3190,8 @@ static bool d_var(DCtx *c, int tok)
         d_note_name(c, atom);
         d_atom(c, atom);
         D_TRY(d_next(c));
+        if (s->token.val == '!' && c->types && !s->got_lf && peek_token(s, FALSE) == ':')
+            D_TRY(d_next(c));
         if (s->token.val == ':') {
             /* the annotation was parsed by the stack path, which gave the variable its type */
             if (!c->types)
@@ -4188,11 +4190,15 @@ static bool d_enum(DCtx *c)
     d_op(c, IROp::new_object, t);
     d_vput(c, t, name, 0);
     d_bind(c, lhave);
+    int prev_scope = d_push_scope(c);
     while (s->token.val != '}') {
         JSAtom member;
         JSValue kv;
         int rev = 1, idx;
+        bool is_id = false;
         if (s->token.val == TOK_IDENT) {
+            is_id = !s->token.u.ident.is_reserved && s->token.u.ident.atom != JS_ATOM_eval &&
+                    s->token.u.ident.atom != JS_ATOM_arguments;
             member = ctx->DupAtom(s->token.u.ident.atom);
             kv = ctx->AtomToString(member);
         } else if (s->token.val == TOK_STRING) {
@@ -4239,6 +4245,10 @@ static bool d_enum(DCtx *c)
                 return d_bail(c, "enum initializer");
             d_ldk_int(c, v, next_val);
         }
+        if (is_id) {
+            d_atom(c, katom);
+            d_vput(c, v, katom, 1);
+        }
         if (known) {
             if (next_val == INT32_MAX)
                 known = false;
@@ -4265,6 +4275,7 @@ static bool d_enum(DCtx *c)
             break;
         D_TRY(d_next(c));
     }
+    d_pop_scope(c, prev_scope);
     D_TRY(d_expect(c, '}'));
     d_setty(c, d, JSStaticType::JS_TYPE_NONE);
     return true;
@@ -4393,7 +4404,7 @@ static void d_ns_sync(DCtx *c, int first, int end)
         bool dup = false;
         char buf[8];
         if (a == JS_ATOM_NULL || a == JS_ATOM__default_ || a == JS_ATOM_this ||
-            a == JS_ATOM_new_target || a == JS_ATOM_arguments)
+            a == JS_ATOM_new_target || a == JS_ATOM_arguments || fd->vars[i].is_enum_member)
             continue;
         const char *nm = JS_AtomGetStr(c->ctx, buf, sizeof(buf), a);
         if (nm[0] == '<' || nm[0] == '#' || nm[0] == '*')

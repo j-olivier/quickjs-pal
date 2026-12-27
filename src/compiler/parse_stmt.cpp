@@ -400,6 +400,9 @@ static __exception int js_parse_var(JSParseState *s, int parse_flags, int tok,
                     goto var_error;
             }
 
+            if (s->token.val == '!' && (s->cur_func->js_mode & JS_MODE_TYPES) && !s->got_lf &&
+                peek_token(s, FALSE) == ':' && next_token(s))
+                goto var_error; /* definite assignment 'let x!: T' */
             if (s->token.val == ':') {
                 /* type annotation ("use types" mode) */
                 if (js_parse_var_type(s, tok, name))
@@ -844,7 +847,8 @@ static __exception int js_namespace_export_sync(JSParseState *s, int first)
         int j;
         BOOL dup = FALSE;
         if (a == JS_ATOM_NULL || a == JS_ATOM__default_ || a == JS_ATOM_this ||
-            a == JS_ATOM_new_target || a == JS_ATOM_arguments)
+            a == JS_ATOM_new_target || a == JS_ATOM_arguments  ||
+            fd->vars[i].is_enum_member)
             continue;
         {
             char buf[8];
@@ -968,8 +972,14 @@ static __exception int js_parse_enum_decl(JSParseState *s, BOOL export_flag)
         emit_u16(s, fd->scope_level);
         emit_label(s, label_have);
     }
+    /* the members are constants of a scope around the initializers: a member names the earlier ones */
+    if (push_scope(s) < 0)
+        goto fail;
     while (s->token.val != '}') {
+        BOOL is_id = FALSE;
         if (s->token.val == TOK_IDENT) {
+            is_id = !s->token.u.ident.is_reserved && s->token.u.ident.atom != JS_ATOM_eval &&
+                    s->token.u.ident.atom != JS_ATOM_arguments;
             member = ctx->DupAtom(s->token.u.ident.atom);
         } else if (s->token.val == TOK_STRING) {
             member = ctx->ValueToAtom(s->token.u.str.str);
@@ -1016,6 +1026,16 @@ static __exception int js_parse_enum_decl(JSParseState *s, BOOL export_flag)
             }
             emit_u32(s, next_val);
         }
+        if (is_id) {
+            if (js_define_var(s, member, TOK_CONST)) {
+                ctx->FreeAtom(member);
+                goto fail;
+            }
+            fd->vars[fd->var_count - 1].is_enum_member = 1;
+            emit_op(s, OP_scope_put_var_init);
+            emit_atom(s, member);
+            emit_u16(s, fd->scope_level);
+        }
         if (known) {
             if (next_val == INT32_MAX)
                 known = FALSE;
@@ -1046,6 +1066,7 @@ static __exception int js_parse_enum_decl(JSParseState *s, BOOL export_flag)
     }
     if (js_parse_expect(s, '}'))
         goto fail;
+    pop_scope(s);
     emit_other(s);
     ctx->FreeAtom(name);
     return 0;

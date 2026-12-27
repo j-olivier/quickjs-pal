@@ -1559,6 +1559,27 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             BOOL is_set = prop_type - PROP_TYPE_GET;
             JSFunctionDef *method_fd;
 
+            if (types && !is_private && (s->token.val == '(' || s->token.val == '<')) {
+                int r = js_signature_without_body(s);
+                if (r < 0)
+                    goto fail;
+                if (r) {
+                    /* abstract or ambient accessor signature */
+                    JSStaticType t;
+                    if (s->token.val == '<' && js_skip_type_params(s))
+                        goto fail;
+                    if (js_skip_type_group(s, 0))
+                        goto fail;
+                    if (s->token.val == ':' && js_parse_type(s, &t))
+                        goto fail;
+                    if (js_parse_expect_semi(s))
+                        goto fail;
+                    if (name == JS_ATOM_NULL)
+                        emit_op(s, OP_drop);
+                    goto next_member;
+                }
+            }
+
             if (is_private) {
                 int idx, is_static1;
                 JSVarKindEnum var_kind;
