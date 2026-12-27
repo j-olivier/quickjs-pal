@@ -688,6 +688,38 @@ static const uint8_t *d_find_in(DCtx *c)
     if (js_parse_seek_token(s, &pos)) c->hard = true;
     return r;
 }
+/* 'using' starts a declaration in a for head: 'using x', or 'using of =' (but 'using of of' is an identifier) */
+static bool d_using_head(DCtx *c, bool await_)
+{
+    JSParseState *s = c->s;
+    JSParsePos pos;
+    int nt;
+    bool t2;
+    if (!token_is_pseudo_keyword(s, JS_ATOM_using))
+        return false;
+    nt = peek_token(s, FALSE);
+    if (nt == TOK_IDENT)
+        return true;
+    if (nt != TOK_OF)
+        return false;
+    if (await_)
+        return true;
+    js_parse_get_pos(s, &pos);
+    if (next_token(s) || next_token(s)) { js_parse_seek_token(s, &pos); c->hard = true; return false; }
+    t2 = s->token.val == '=';
+    if (js_parse_seek_token(s, &pos)) c->hard = true;
+    return t2;
+}
+/* after the current token: a call '(' or an optional call '?.(' */
+static bool d_call_follows(JSParseState *s)
+{
+    const uint8_t *p = s->buf_ptr;
+    while (p < s->buf_end && (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r'))
+        p++;
+    if (p >= s->buf_end)
+        return false;
+    return *p == '(' || (p + 2 < s->buf_end && p[0] == '?' && p[1] == '.' && !(p[2] >= '0' && p[2] <= '9'));
+}
 static bool d_stmt(DCtx *c);
 static bool d_sub(DCtx *c);
 static bool d_yield_star(DCtx *c, int d);
@@ -1056,13 +1088,18 @@ static bool d_primary(DCtx *c, int d)
             c->last_kind = 0;
             if (c->expr_comma)
                 c->anon_at = -1; /* (0, function () {}) is not an anonymous function definition */
-            if (lk && !c->expr_comma && (s->token.val == '(' || s->token.val == ')') && c->D->ninsts == c->last_end)
+            if (lk && !c->expr_comma && (s->token.val == '(' || s->token.val == ')' || s->token.val == TOK_QUESTION_MARK_DOT) &&
+                c->D->ninsts == c->last_end)
                 c->last_kind = lk; /* (a.b)(x) keeps the this value */
             if (lvk == 1 && n1 - c->paren_n0 == 1)
                 c->paren_lv_end = (uint32_t)c->D->ninsts;
             if (lvk != 1 || n1 - c->paren_n0 != 1)
                 c->paren_end = c->D->ninsts; /* a value, not a reference: (0, eval)(x) is an indirect eval */
-            if (c->last_kind == 0 && ((lk && !c->expr_comma) || (c->chain_end_at == (uint32_t)n1 && c->chain_kind)) && s->token.val == '(')
+            if (c->chain_end_at == (uint32_t)n1 && c->chain_kind == 4 && (s->token.val == '(' || s->token.val == TOK_QUESTION_MARK_DOT)) {
+                c->last_kind = 4;
+                c->last_end = c->D->ninsts;
+            }
+            if (c->last_kind == 0 && ((lk && !c->expr_comma) || (c->chain_end_at == (uint32_t)n1 && c->chain_kind)) && (s->token.val == '(' || s->token.val == TOK_QUESTION_MARK_DOT))
                 return d_bail(c, "parenthesized callee");
         }
         return true;
@@ -1745,7 +1782,9 @@ static bool d_postfix(DCtx *c, int d)
                 }
             }
             d_setty(c, d, JSStaticType::JS_TYPE_NONE);
-            if (c->last_kind != 0 && last && c->D->ninsts == c->last_end && last->kind == DK_PLAIN &&
+            if (c->last_kind == 4) {
+                method = true; /* a parenthesized optional chain: this and the function are in place */
+            } else if (c->last_kind != 0 && last && c->D->ninsts == c->last_end && last->kind == DK_PLAIN &&
                 last->a == t) {
                 /* the callee is a property: keep the object as the this value */
                 last->a = d_temp(c, d + 1);
@@ -1926,13 +1965,28 @@ static bool d_postfix(DCtx *c, int d)
             c->delete_done = true;
             return true;
         }
+        bool split = false;
+        {
+            /* '(a?.b)(x)': the callee is split in the this value (t) and the function (d + 1) */
+            DInst *g = c->D->ninsts > 0 ? &c->D->insts[c->D->ninsts - 1] : NULL;
+            if (c->last_kind != 0 && s->token.val == ')' && !c->expr_comma &&
+                d_call_follows(s) &&
+                c->D->ninsts == c->last_end && g && g->kind == DK_PLAIN && g->a == t) {
+                g->a = d_temp(c, d + 1);
+                if (c->last_kind == 2)
+                    g->c = d_temp(c, d + 1);
+                split = true;
+            }
+        }
         d_jump(c, RegOp::jmp, IR_NO_REG, lend);
         d_bind(c, lchain);
         d_op(c, RegOp::ld_undef, t);
+        if (split)
+            d_op(c, RegOp::ld_undef, d_temp(c, d + 1));
         d_bind(c, lend);
         d_setty(c, d, JSStaticType::JS_TYPE_NONE);
         c->lv.kind = 0;
-        c->chain_kind = c->last_kind;
+        c->chain_kind = split ? 4 : c->last_kind;
         c->last_kind = 0;
         c->chain_end_at = c->D->ninsts;
     }
@@ -3894,6 +3948,13 @@ static bool d_class_body(DCtx *c, int d, bool is_expr)
                     return d_bail(c, "out of memory");
                 }
                 d_ldk_cpool(c, d_temp(c, d + 3), idx);
+            } else if (v.tag() == JS_TAG_BIG_INT || v.tag() == JS_TAG_SHORT_BIG_INT) {
+                int idx = cpool_add(s, c->ctx->DupValue(v));
+                if (idx < 0) {
+                    c->hard = true;
+                    return d_bail(c, "out of memory");
+                }
+                d_ldk_cpool(c, d_temp(c, d + 3), idx);
             } else {
                 return d_bail(c, "unsupported member");
             }
@@ -4619,16 +4680,14 @@ static bool d_stmt(DCtx *c)
             if (!htok && !is_await && s->token.val == TOK_AWAIT && (c->fd->func_kind & JS_FUNC_ASYNC)) {
                 /* for (await using x of e) */
                 if (!d_next(c)) { ok = false; break; }
-                if (token_is_pseudo_keyword(s, JS_ATOM_using) && peek_token(s, FALSE) == TOK_IDENT) {
+                if (d_using_head(c, true)) {
                     husing = husing_async = true; htok = TOK_CONST;
                     if (!d_next(c)) { ok = false; break; }
-                    if (token_is_pseudo_keyword(s, JS_ATOM_of)) { ok = d_bail(c, "for head name"); break; }
                 } else if (js_parse_seek_token(s, &hp)) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
-            } else if (!htok && token_is_pseudo_keyword(s, JS_ATOM_using) && peek_token(s, FALSE) == TOK_IDENT) {
+            } else if (!htok && d_using_head(c, false)) {
                 /* for (using x of e): the resource is disposed at the end of each iteration */
                 husing = true; htok = TOK_CONST;
                 if (!d_next(c)) { ok = false; break; }
-                if (token_is_pseudo_keyword(s, JS_ATOM_of)) { ok = d_bail(c, "for head name"); break; }
             }
             int lvh = 0;
             bool brk_expr = false;
@@ -4824,13 +4883,13 @@ static bool d_stmt(DCtx *c)
             }
         }
         bool cusing = false, cusing_async = false;
-        if (token_is_pseudo_keyword(s, JS_ATOM_using) && peek_token(s, FALSE) == TOK_IDENT) {
+        if (d_using_head(c, false)) {
             cusing = true;
         } else if (s->token.val == TOK_AWAIT && (c->fd->func_kind & JS_FUNC_ASYNC)) {
             JSParsePos ap;
             js_parse_get_pos(s, &ap);
             if (!d_next(c)) { ok = false; break; }
-            if (token_is_pseudo_keyword(s, JS_ATOM_using) && peek_token(s, FALSE) == TOK_IDENT) cusing = cusing_async = true;
+            if (d_using_head(c, true)) cusing = cusing_async = true;
             else if (js_parse_seek_token(s, &ap)) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
         }
         if (cusing) {
