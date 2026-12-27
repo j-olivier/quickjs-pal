@@ -583,6 +583,7 @@ static void d_scope_enter(DCtx *c, int scope)
 
 static bool d_expr(DCtx *c, int d);
 static bool d_spread_rest(DCtx *c, int d0, int first, uint32_t n, int close);
+static bool d_spread_loop(DCtx *c, int d0, int close);
 static bool d_assign(DCtx *c, int d);
 static bool d_suspend_return(DCtx *c, uint32_t t);
 static bool d_pat(DCtx *c, int d, int mode);
@@ -1216,9 +1217,13 @@ static bool d_primary(DCtx *c, int d)
         D_TRY(d_next(c));
         while (s->token.val != ']') {
             if (s->token.val == TOK_ELLIPSIS) {
-                if (tail)
-                    return d_bail(c, "spread after an array hole");
-                D_TRY(d_spread_rest(c, d, d + 1, n, ']'));
+                if (tail) {
+                    /* the next element goes after the holes */
+                    d_ldk_int(c, d_temp(c, d + 1), (int32_t)hidx);
+                    D_TRY(d_spread_loop(c, d, ']'));
+                } else {
+                    D_TRY(d_spread_rest(c, d, d + 1, n, ']'));
+                }
                 D_TRY(d_next(c));
                 c->lv.kind = 0;
                 c->last_kind = 0;
@@ -1419,6 +1424,14 @@ static bool d_spread_rest(DCtx *c, int d0, int first, uint32_t n, int close)
     JSParseState *s = c->s;
     d_call(c, RegOp::arrayfrom, d_temp(c, d0), d_temp(c, d0), IR_NO_REG, d_temp(c, first), n);
     d_ldk_int(c, d_temp(c, d0 + 1), (int32_t)n);
+    return d_spread_loop(c, d0, close);
+}
+
+/* the elements from a spread on are appended to the array in d0 */
+static bool d_spread_loop(DCtx *c, int d0, int close)
+{
+    JSParseState *s = c->s;
+    bool last_hole = false;
     d_temp(c, d0 + 2);
     while (s->token.val != close) {
         if (s->token.val == TOK_ELLIPSIS) {
@@ -1426,8 +1439,13 @@ static bool d_spread_rest(DCtx *c, int d0, int first, uint32_t n, int close)
             D_TRY(d_assign(c, d0 + 2));
             d_op(c, RegOp::arrappend, d_temp(c, d0), d_temp(c, d0 + 2));
         } else if (s->token.val == ',') {
-            return d_bail(c, "array hole");
+            if (close != ']')
+                return d_bail(c, "array hole");
+            /* a hole: the next index moves on */
+            d_op(c, RegOp::inc_any, d_temp(c, d0 + 1), d_temp(c, d0 + 1));
+            last_hole = true;
         } else {
+            last_hole = false;
             D_TRY(d_assign(c, d0 + 2));
             d_op(c, RegOp::arrpush, d_temp(c, d0), d_temp(c, d0 + 2));
         }
@@ -1437,6 +1455,8 @@ static bool d_spread_rest(DCtx *c, int d0, int first, uint32_t n, int close)
             return d_bail(c, "bad list");
         }
     }
+    if (last_hole)
+        d_k(c, RegOp::setf_any, d_temp(c, d0), d_temp(c, d0 + 1), d_const(c, ConstKind::atom, d_atom(c, JS_ATOM_length)));
     return true;
 }
 
