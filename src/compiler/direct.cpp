@@ -4473,7 +4473,7 @@ static bool d_stmt(DCtx *c)
             JSParsePos hp;
             JSAtom hname = JS_ATOM_NULL;
             int htok = 0;
-            bool inof = false, husing = false;
+            bool inof = false, husing = false, husing_async = false;
             DInst *hblock = NULL;
             int hn = 0;
             js_parse_get_pos(s, &hp);
@@ -4486,10 +4486,18 @@ static bool d_stmt(DCtx *c)
             if (s->token.val == TOK_VAR || s->token.val == TOK_LET || s->token.val == TOK_CONST) {
                 htok = s->token.val;
                 if (!d_next(c)) { ok = false; break; }
-            } else if (token_is_pseudo_keyword(s, JS_ATOM_using) && peek_token(s, FALSE) == TOK_IDENT) {
+            }
+            if (!htok && !is_await && s->token.val == TOK_AWAIT && (c->fd->func_kind & JS_FUNC_ASYNC)) {
+                /* for (await using x of e) */
+                if (!d_next(c)) { ok = false; break; }
+                if (token_is_pseudo_keyword(s, JS_ATOM_using) && peek_token(s, FALSE) == TOK_IDENT) {
+                    husing = husing_async = true; htok = TOK_CONST;
+                    if (!d_next(c)) { ok = false; break; }
+                    if (token_is_pseudo_keyword(s, JS_ATOM_of)) { ok = d_bail(c, "for head name"); break; }
+                } else if (js_parse_seek_token(s, &hp)) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
+            } else if (!htok && token_is_pseudo_keyword(s, JS_ATOM_using) && peek_token(s, FALSE) == TOK_IDENT) {
                 /* for (using x of e): the resource is disposed at the end of each iteration */
-                husing = true;
-                htok = TOK_CONST;
+                husing = true; htok = TOK_CONST;
                 if (!d_next(c)) { ok = false; break; }
                 if (token_is_pseudo_keyword(s, JS_ATOM_of)) { ok = d_bail(c, "for head name"); break; }
             }
@@ -4625,10 +4633,10 @@ static bool d_stmt(DCtx *c)
                     if (mname == JS_ATOM_NULL) { c->hard = true; ok = d_bail(c, "out of memory"); break; }
                     d_atom(c, mname);
                     c->ctx->FreeAtom(mname);
-                    d_imm(c, RegOp::usingchk_any, m, d_temp(c, V), 0);
+                    d_imm(c, RegOp::usingchk_any, m, d_temp(c, V), husing_async ? 1 : 0);
                     d_vput(c, m, mname, 1);
                     d_vput(c, d_temp(c, V), hname, 1);
-                    if (!d_using_open(c, false)) { ok = false; break; }
+                    if (!d_using_open(c, husing_async)) { ok = false; break; }
                 } else if (hname != JS_ATOM_NULL)
                     d_vput(c, d_temp(c, V), hname, htok == TOK_LET || htok == TOK_CONST ? 1 : 0);
                 else if (!d_paste(c, hblock, hn)) { hblock = NULL; ok = false; break; }
@@ -4652,7 +4660,26 @@ static bool d_stmt(DCtx *c)
                 break;
             }
         }
-        if (s->token.val != ';') {
+        bool cusing = false, cusing_async = false;
+        if (token_is_pseudo_keyword(s, JS_ATOM_using) && peek_token(s, FALSE) == TOK_IDENT) {
+            cusing = true;
+        } else if (s->token.val == TOK_AWAIT && (c->fd->func_kind & JS_FUNC_ASYNC)) {
+            JSParsePos ap;
+            js_parse_get_pos(s, &ap);
+            if (!d_next(c)) { ok = false; break; }
+            if (token_is_pseudo_keyword(s, JS_ATOM_using) && peek_token(s, FALSE) == TOK_IDENT) cusing = cusing_async = true;
+            else if (js_parse_seek_token(s, &ap)) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
+        }
+        if (cusing) {
+            /* for (using x = e; ...): disposed when the loop ends */
+            int saved_us = c->using_scope;
+            bool as = cusing_async;
+            c->using_scope = c->cur_scope;
+            if (!d_next(c) || !d_using_decl(c, as)) { c->using_scope = saved_us; ok = false; break; }
+            c->using_scope = saved_us;
+            d_leave(c, c->cur_scope);
+        }
+        if (!cusing && s->token.val != ';') {
             int tok = s->token.val;
             if (token_is_pseudo_keyword(s, JS_ATOM_let)) {
                 int r = is_let(s, DECL_MASK_OTHER);
@@ -4665,9 +4692,11 @@ static bool d_stmt(DCtx *c)
                 if (!d_expr(c, c->base)) { ok = false; break; }
             }
         }
-        if (s->token.val != ';') { ok = d_bail(c, "for in or of"); break; }
-        d_leave(c, c->cur_scope);  /* the closures before the first iteration */
-        if (!d_next(c)) { ok = false; break; }
+        if (!cusing) {
+            if (s->token.val != ';') { ok = d_bail(c, "for in or of"); break; }
+            d_leave(c, c->cur_scope);  /* the closures before the first iteration */
+            if (!d_next(c)) { ok = false; break; }
+        }
         d_bind(c, ltest);
         if (s->token.val != ';') {
             if (!d_expr(c, c->base)) { ok = false; break; }
@@ -4703,6 +4732,7 @@ static bool d_stmt(DCtx *c)
             }
             d_jump(c, RegOp::jmp, IR_NO_REG, ltest);
             d_bind(c, lbrk);
+            if (cusing && !d_using_close(c)) ok = false;
             d_pop_scope(c, prev);
         }
         c->ctx->Free(block);
