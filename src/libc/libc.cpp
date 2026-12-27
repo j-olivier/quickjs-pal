@@ -97,40 +97,40 @@ typedef sig_t sighandler_t;
 */
 
 typedef struct {
-    struct list_head link;
-    int fd;
-    int poll_fd_index; /* temporary use in js_os_poll() */
-    JSValue rw_func[2];
+    struct listHead link;
+    int functionDefinition;
+    int pollFunctionDefinitionIndex; /* temporary use in js_os_poll() */
+    JSValue rwFunction[2];
 } JSOSRWHandler;
 
 typedef struct {
-    struct list_head link;
-    int sig_num;
+    struct listHead link;
+    int signatureNumber;
     JSValue func;
 } JSOSSignalHandler;
 
 typedef struct {
-    struct list_head link;
+    struct listHead link;
     int timer_id;
     int64_t timeout;
     JSValue func;
 } JSOSTimer;
 
 typedef struct {
-    struct list_head link;
+    struct listHead link;
     uint8_t *data;
     size_t data_len;
     /* list of SharedArrayBuffers, necessary to free the message */
-    uint8_t **sab_tab;
-    size_t sab_tab_len;
+    uint8_t **sharedArrayBufferTable;
+    size_t sharedArrayBufferTableLength;
 } JSWorkerMessage;
 
 typedef struct JSWaker {
 #ifdef _WIN32
     HANDLE handle;
 #else
-    int read_fd;
-    int write_fd;
+    int readFunctionDefinition;
+    int writeFunctionDefinition;
 #endif
 } JSWaker;
 
@@ -139,151 +139,151 @@ typedef struct {
 #ifdef USE_WORKER
     pthread_mutex_t mutex;
 #endif
-    struct list_head msg_queue; /* list of JSWorkerMessage.link */
+    struct listHead msgQueue; /* list of JSWorkerMessage.link */
     JSWaker waker;
 } JSWorkerMessagePipe;
 
 typedef struct {
-    struct list_head link;
-    JSWorkerMessagePipe *recv_pipe;
-    JSValue on_message_func;
-    int poll_fd_index; /* temporary use in js_os_poll() */
+    struct listHead link;
+    JSWorkerMessagePipe *recvPipe;
+    JSValue onMessageFunction;
+    int pollFunctionDefinitionIndex; /* temporary use in js_os_poll() */
 } JSWorkerMessageHandler;
 
 typedef struct {
-    struct list_head link;
+    struct listHead link;
     JSValue promise;
     JSValue reason;
 } JSRejectedPromiseEntry;
 
 typedef struct JSThreadState {
-    struct list_head os_rw_handlers; /* list of JSOSRWHandler.link */
-    struct list_head os_signal_handlers; /* list JSOSSignalHandler.link */
-    struct list_head os_timers; /* list of JSOSTimer.link */
-    struct list_head port_list; /* list of JSWorkerMessageHandler.link */
-    struct list_head rejected_promise_list; /* list of JSRejectedPromiseEntry.link */
-    int eval_script_recurse; /* only used in the main thread */
-    int next_timer_id; /* for setTimeout() */
+    struct listHead osRwHandlers; /* list of JSOSRWHandler.link */
+    struct listHead osSignalHandlers; /* list JSOSSignalHandler.link */
+    struct listHead osTimers; /* list of JSOSTimer.link */
+    struct listHead portList; /* list of JSWorkerMessageHandler.link */
+    struct listHead rejectedPromiseList; /* list of JSRejectedPromiseEntry.link */
+    int evalScriptRecurse; /* only used in the main thread */
+    int nextTimerId; /* for setTimeout() */
     /* not used in the main thread */
-    JSWorkerMessagePipe *recv_pipe, *send_pipe;
+    JSWorkerMessagePipe *recvPipe, *sendPipe;
     /* used by Atomics.notify to wake up other JSRuntimes for
        Atomics.waitAsync() */
-    JSWaker atomics_async_waker;
+    JSWaker atomicsAsyncWaker;
 #if !defined(_WIN32)
-    struct pollfd *poll_fds;
-    int poll_fds_size;
+    struct pollfd *pollFds;
+    int pollFdsSize;
 #endif    
 } JSThreadState;
 
-static uint64_t os_pending_signals;
-static int (*os_poll_func)(JSContext *ctx);
+static uint64_t osPendingSignals;
+static int (*osPollFunction)(JSContext *context);
 
-static void js_std_dbuf_init(JSContext *ctx, DynBuf *s)
+static void jsStdDynamicBufferInitialize(JSContext *context, DynBuf *s)
 {
-    dbuf_init2(s, ctx->GetRuntime(), (DynBufReallocFunc *)js_realloc_rt);
+    dynamicBufferInit2(s, context->GetRuntime(), (DynBufReallocFunc *)jsReallocateRuntime);
 }
 
-static BOOL my_isdigit(int c)
+static BOOL myIsdigit(int c)
 {
     return (c >= '0' && c <= '9');
 }
 
 /* XXX: use 'o' and 'O' for object using JS_PrintValue() ? */
-static JSValue js_printf_internal(JSContext *ctx,
-                                  int argc, JSValueConst *argv, FILE *fp)
+static JSValue jsPrintfInternal(JSContext *context,
+                                  int argumentCount, JSValueConst *argumentValues, FILE *fp)
 {
     char fmtbuf[32];
     uint8_t cbuf[UTF8_CHAR_LEN_MAX+1];
-    JSValue res;
-    DynBuf dbuf;
-    const char *fmt_str = NULL;
-    const uint8_t *fmt, *fmt_end;
+    JSValue result;
+    DynBuf dynamicBuffer;
+    const char *formatString = NULL;
+    const uint8_t *format, *formatEnd;
     const uint8_t *p;
     char *q;
-    int i, c, len, mod;
-    size_t fmt_len;
-    int32_t int32_arg;
-    int64_t int64_arg;
-    double double_arg;
-    const char *string_arg;
+    int i, c, length, mod;
+    size_t formatLength;
+    int32_t int32Argument;
+    int64_t int64Argument;
+    double doubleArgument;
+    const char *stringArgument;
     /* Use indirect call to dbuf_printf to prevent gcc warning */
-    int (*dbuf_printf_fun)(DynBuf *s, const char *fmt, ...) = (int (*)(DynBuf *s, const char *fmt, ...))(void *)dbuf_printf;
+    int (*dynamicBufferPrintfFun)(DynBuf *s, const char *format, ...) = (int (*)(DynBuf *s, const char *format, ...))(void *)dynamicBufferPrintf;
 
-    js_std_dbuf_init(ctx, &dbuf);
+    jsStdDynamicBufferInitialize(context, &dynamicBuffer);
 
-    if (argc > 0) {
-        fmt_str = ctx->ToCStringLen(&fmt_len, argv[0]);
-        if (!fmt_str)
+    if (argumentCount > 0) {
+        formatString = context->ToCStringLen(&formatLength, argumentValues[0]);
+        if (!formatString)
             goto fail;
 
         i = 1;
-        fmt = (const uint8_t *)fmt_str;
-        fmt_end = fmt + fmt_len;
-        while (fmt < fmt_end) {
-            for (p = fmt; fmt < fmt_end && *fmt != '%'; fmt++)
+        format = (const uint8_t *)formatString;
+        formatEnd = format + formatLength;
+        while (format < formatEnd) {
+            for (p = format; format < formatEnd && *format != '%'; format++)
                 continue;
-            dbuf_put(&dbuf, p, fmt - p);
-            if (fmt >= fmt_end)
+            dynamicBufferPut(&dynamicBuffer, p, format - p);
+            if (format >= formatEnd)
                 break;
             q = fmtbuf;
-            *q++ = *fmt++;  /* copy '%' */
+            *q++ = *format++;  /* copy '%' */
 
             /* flags */
             for(;;) {
-                c = *fmt;
+                c = *format;
                 if (c == '0' || c == '#' || c == '+' || c == '-' || c == ' ' ||
                     c == '\'') {
                     if (q >= fmtbuf + sizeof(fmtbuf) - 1)
                         goto invalid;
                     *q++ = c;
-                    fmt++;
+                    format++;
                 } else {
                     break;
                 }
             }
             /* width */
-            if (*fmt == '*') {
-                if (i >= argc)
+            if (*format == '*') {
+                if (i >= argumentCount)
                     goto missing;
-                if (ctx->ToInt32(&int32_arg, argv[i++]))
+                if (context->ToInt32(&int32Argument, argumentValues[i++]))
                     goto fail;
-                q += snprintf(q, fmtbuf + sizeof(fmtbuf) - q, "%d", int32_arg);
-                fmt++;
+                q += snprintf(q, fmtbuf + sizeof(fmtbuf) - q, "%d", int32Argument);
+                format++;
             } else {
-                while (my_isdigit(*fmt)) {
+                while (myIsdigit(*format)) {
                     if (q >= fmtbuf + sizeof(fmtbuf) - 1)
                         goto invalid;
-                    *q++ = *fmt++;
+                    *q++ = *format++;
                 }
             }
-            if (*fmt == '.') {
+            if (*format == '.') {
                 if (q >= fmtbuf + sizeof(fmtbuf) - 1)
                     goto invalid;
-                *q++ = *fmt++;
-                if (*fmt == '*') {
-                    if (i >= argc)
+                *q++ = *format++;
+                if (*format == '*') {
+                    if (i >= argumentCount)
                         goto missing;
-                    if (ctx->ToInt32(&int32_arg, argv[i++]))
+                    if (context->ToInt32(&int32Argument, argumentValues[i++]))
                         goto fail;
-                    q += snprintf(q, fmtbuf + sizeof(fmtbuf) - q, "%d", int32_arg);
-                    fmt++;
+                    q += snprintf(q, fmtbuf + sizeof(fmtbuf) - q, "%d", int32Argument);
+                    format++;
                 } else {
-                    while (my_isdigit(*fmt)) {
+                    while (myIsdigit(*format)) {
                         if (q >= fmtbuf + sizeof(fmtbuf) - 1)
                             goto invalid;
-                        *q++ = *fmt++;
+                        *q++ = *format++;
                     }
                 }
             }
 
             /* we only support the "l" modifier for 64 bit numbers */
             mod = ' ';
-            if (*fmt == 'l') {
-                mod = *fmt++;
+            if (*format == 'l') {
+                mod = *format++;
             }
 
             /* type */
-            c = *fmt++;
+            c = *format++;
             if (q >= fmtbuf + sizeof(fmtbuf) - 1)
                 goto invalid;
             *q++ = c;
@@ -291,24 +291,24 @@ static JSValue js_printf_internal(JSContext *ctx,
 
             switch (c) {
             case 'c':
-                if (i >= argc)
+                if (i >= argumentCount)
                     goto missing;
-                if (JS_IsString(argv[i])) {
-                    string_arg = ctx->ToCString(argv[i++]);
-                    if (!string_arg)
+                if (JS_IsString(argumentValues[i])) {
+                    stringArgument = context->ToCString(argumentValues[i++]);
+                    if (!stringArgument)
                         goto fail;
-                    int32_arg = unicode_from_utf8((const uint8_t *)string_arg, UTF8_CHAR_LEN_MAX, &p);
-                    ctx->FreeCString(string_arg);
+                    int32Argument = unicodeFromUtf8((const uint8_t *)stringArgument, UTF8_CHAR_LEN_MAX, &p);
+                    context->FreeCString(stringArgument);
                 } else {
-                    if (ctx->ToInt32(&int32_arg, argv[i++]))
+                    if (context->ToInt32(&int32Argument, argumentValues[i++]))
                         goto fail;
                 }
                 /* handle utf-8 encoding explicitly */
-                if ((unsigned)int32_arg > 0x10FFFF)
-                    int32_arg = 0xFFFD;
+                if ((unsigned)int32Argument > 0x10FFFF)
+                    int32Argument = 0xFFFD;
                 /* ignore conversion flags, width and precision */
-                len = unicode_to_utf8(cbuf, int32_arg);
-                dbuf_put(&dbuf, cbuf, len);
+                length = unicodeToUtf8(cbuf, int32Argument);
+                dynamicBufferPut(&dynamicBuffer, cbuf, length);
                 break;
 
             case 'd':
@@ -317,9 +317,9 @@ static JSValue js_printf_internal(JSContext *ctx,
             case 'u':
             case 'x':
             case 'X':
-                if (i >= argc)
+                if (i >= argumentCount)
                     goto missing;
-                if (ctx->ToInt64Ext(&int64_arg, argv[i++]))
+                if (context->ToInt64Ext(&int64Argument, argumentValues[i++]))
                     goto fail;
                 if (mod == 'l') {
                     /* 64 bit number */
@@ -331,29 +331,29 @@ static JSValue js_printf_internal(JSContext *ctx,
                     q[0] = '6';
                     q[1] = '4';
                     q[3] = '\0';
-                    dbuf_printf_fun(&dbuf, fmtbuf, (int64_t)int64_arg);
+                    dynamicBufferPrintfFun(&dynamicBuffer, fmtbuf, (int64_t)int64Argument);
 #else
                     if (q >= fmtbuf + sizeof(fmtbuf) - 2)
                         goto invalid;
                     q[1] = q[-1];
                     q[-1] = q[0] = 'l';
                     q[2] = '\0';
-                    dbuf_printf_fun(&dbuf, fmtbuf, (long long)int64_arg);
+                    dynamicBufferPrintfFun(&dynamicBuffer, fmtbuf, (long long)int64Argument);
 #endif
                 } else {
-                    dbuf_printf_fun(&dbuf, fmtbuf, (int)int64_arg);
+                    dynamicBufferPrintfFun(&dynamicBuffer, fmtbuf, (int)int64Argument);
                 }
                 break;
 
             case 's':
-                if (i >= argc)
+                if (i >= argumentCount)
                     goto missing;
                 /* XXX: handle strings containing null characters */
-                string_arg = ctx->ToCString(argv[i++]);
-                if (!string_arg)
+                stringArgument = context->ToCString(argumentValues[i++]);
+                if (!stringArgument)
                     goto fail;
-                dbuf_printf_fun(&dbuf, fmtbuf, string_arg);
-                ctx->FreeCString(string_arg);
+                dynamicBufferPrintfFun(&dynamicBuffer, fmtbuf, stringArgument);
+                context->FreeCString(stringArgument);
                 break;
 
             case 'e':
@@ -364,53 +364,53 @@ static JSValue js_printf_internal(JSContext *ctx,
             case 'F':
             case 'G':
             case 'A':
-                if (i >= argc)
+                if (i >= argumentCount)
                     goto missing;
-                if (ctx->ToFloat64(&double_arg, argv[i++]))
+                if (context->ToFloat64(&doubleArgument, argumentValues[i++]))
                     goto fail;
-                dbuf_printf_fun(&dbuf, fmtbuf, double_arg);
+                dynamicBufferPrintfFun(&dynamicBuffer, fmtbuf, doubleArgument);
                 break;
 
             case '%':
-                dbuf_putc(&dbuf, '%');
+                dynamicBufferPutc(&dynamicBuffer, '%');
                 break;
 
             default:
                 /* XXX: should support an extension mechanism */
             invalid:
-                ctx->ThrowTypeError("invalid conversion specifier in format string");
+                context->ThrowTypeError("invalid conversion specifier in format string");
                 goto fail;
             missing:
-                ctx->ThrowReferenceError("missing argument for conversion specifier");
+                context->ThrowReferenceError("missing argument for conversion specifier");
                 goto fail;
             }
         }
-        ctx->FreeCString(fmt_str);
+        context->FreeCString(formatString);
     }
-    if (dbuf.error) {
-        res = ctx->ThrowOutOfMemory();
+    if (dynamicBuffer.error) {
+        result = context->ThrowOutOfMemory();
     } else {
         if (fp) {
-            len = fwrite(dbuf.buf, 1, dbuf.size, fp);
-            res = ctx->NewInt32(len);
+            length = fwrite(dynamicBuffer.buffer, 1, dynamicBuffer.size, fp);
+            result = context->NewInt32(length);
         } else {
-            res = ctx->NewStringLen((char *)dbuf.buf, dbuf.size);
+            result = context->NewStringLen((char *)dynamicBuffer.buffer, dynamicBuffer.size);
         }
     }
-    dbuf_free(&dbuf);
-    return res;
+    dynamicBufferFree(&dynamicBuffer);
+    return result;
 
 fail:
-    ctx->FreeCString(fmt_str);
-    dbuf_free(&dbuf);
+    context->FreeCString(formatString);
+    dynamicBufferFree(&dynamicBuffer);
     return JS_EXCEPTION;
 }
 
-uint8_t *js_load_file(JSContext *ctx, size_t *pbuf_len, const char *filename)
+uint8_t *jsLoadFile(JSContext *context, size_t *pbufLength, const char *filename)
 {
     FILE *f;
-    uint8_t *buf;
-    size_t buf_len;
+    uint8_t *buffer;
+    size_t bufferLength;
     long lret;
 
     f = fopen(filename, "rb");
@@ -426,101 +426,101 @@ uint8_t *js_load_file(JSContext *ctx, size_t *pbuf_len, const char *filename)
         errno = EISDIR;
         goto fail;
     }
-    buf_len = lret;
+    bufferLength = lret;
     if (fseek(f, 0, SEEK_SET) < 0)
         goto fail;
-    if (ctx)
-        buf = (uint8_t*)js_malloc(ctx, buf_len + 1);
+    if (context)
+        buffer = (uint8_t*)jsMalloc(context, bufferLength + 1);
     else
-        buf = (uint8_t*)malloc(buf_len + 1);
-    if (!buf)
+        buffer = (uint8_t*)malloc(bufferLength + 1);
+    if (!buffer)
         goto fail;
-    if (fread(buf, 1, buf_len, f) != buf_len) {
+    if (fread(buffer, 1, bufferLength, f) != bufferLength) {
         errno = EIO;
-        if (ctx)
-            js_free(ctx, buf);
+        if (context)
+            jsFree(context, buffer);
         else
-            free(buf);
+            free(buffer);
     fail:
         fclose(f);
         return NULL;
     }
-    buf[buf_len] = '\0';
+    buffer[bufferLength] = '\0';
     fclose(f);
-    if (pbuf_len) *pbuf_len = buf_len;
-    return buf;
+    if (pbufLength) *pbufLength = bufferLength;
+    return buffer;
 }
 
 /* load and evaluate a file */
-static JSValue js_loadScript(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv)
+static JSValue js_loadScript(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues)
 {
-    uint8_t *buf;
+    uint8_t *buffer;
     const char *filename;
-    JSValue ret;
-    size_t buf_len;
+    JSValue returnValue;
+    size_t bufferLength;
 
-    filename = ctx->ToCString(argv[0]);
+    filename = context->ToCString(argumentValues[0]);
     if (!filename)
         return JS_EXCEPTION;
-    buf = js_load_file(ctx, &buf_len, filename);
-    if (!buf) {
-        ctx->ThrowReferenceError("could not load '%s'", filename);
-        ctx->FreeCString(filename);
+    buffer = jsLoadFile(context, &bufferLength, filename);
+    if (!buffer) {
+        context->ThrowReferenceError("could not load '%s'", filename);
+        context->FreeCString(filename);
         return JS_EXCEPTION;
     }
-    ret = ctx->Eval((char *)buf, buf_len, filename,
+    returnValue = context->Eval((char *)buffer, bufferLength, filename,
                   JS_EVAL_TYPE_GLOBAL);
-    js_free(ctx, buf);
-    ctx->FreeCString(filename);
-    return ret;
+    jsFree(context, buffer);
+    context->FreeCString(filename);
+    return returnValue;
 }
 
 /* load a file as a UTF-8 encoded string */
-static JSValue js_std_loadFile(JSContext *ctx, JSValueConst this_val,
-                               int argc, JSValueConst *argv)
+static JSValue js_std_loadFile(JSContext *context, JSValueConst thisValue,
+                               int argumentCount, JSValueConst *argumentValues)
 {
-    uint8_t *buf;
+    uint8_t *buffer;
     const char *filename;
-    JSValue ret;
-    size_t buf_len;
+    JSValue returnValue;
+    size_t bufferLength;
 
-    filename = ctx->ToCString(argv[0]);
+    filename = context->ToCString(argumentValues[0]);
     if (!filename)
         return JS_EXCEPTION;
-    buf = js_load_file(ctx, &buf_len, filename);
-    ctx->FreeCString(filename);
-    if (!buf)
+    buffer = jsLoadFile(context, &bufferLength, filename);
+    context->FreeCString(filename);
+    if (!buffer)
         return JS_NULL;
-    ret = ctx->NewStringLen((char *)buf, buf_len);
-    js_free(ctx, buf);
-    return ret;
+    returnValue = context->NewStringLen((char *)buffer, bufferLength);
+    jsFree(context, buffer);
+    return returnValue;
 }
 
-typedef JSModuleDef *(JSInitModuleFunc)(JSContext *ctx,
+typedef JSModuleDef *(JSInitModuleFunc)(JSContext *context,
                                         const char *module_name);
 
 
 #if defined(_WIN32)
-static JSModuleDef *js_module_loader_so(JSContext *ctx,
+static JSModuleDef *jsModuleLoaderSo(JSContext *context,
                                         const char *module_name)
 {
-    ctx->ThrowReferenceError("shared library modules are not supported yet");
+    context->ThrowReferenceError("shared library modules are not supported yet");
     return NULL;
 }
 #else
-static JSModuleDef *js_module_loader_so(JSContext *ctx,
+static JSModuleDef *jsModuleLoaderSo(JSContext *context,
                                         const char *module_name)
 {
     JSModuleDef *m;
     void *hd;
-    JSInitModuleFunc *init;
+    JSInitModuleFunc *initialize;
     char *filename;
 
     if (!strchr(module_name, '/')) {
         /* must add a '/' so that the DLL is not searched in the
            system library paths */
-        filename = js_malloc(ctx, strlen(module_name) + 2 + 1);
+        filename = jsMalloc(context, strlen(module_name) + 2 + 1);
         if (!filename)
             return NULL;
         strcpy(filename, "./");
@@ -532,23 +532,23 @@ static JSModuleDef *js_module_loader_so(JSContext *ctx,
     /* C module */
     hd = dlopen(filename, RTLD_NOW | RTLD_LOCAL);
     if (filename != module_name)
-        js_free(ctx, filename);
+        jsFree(context, filename);
     if (!hd) {
-        ctx->ThrowReferenceError("could not load module filename '%s' as shared library",
+        context->ThrowReferenceError("could not load module filename '%s' as shared library",
                                module_name);
         goto fail;
     }
 
-    init = dlsym(hd, "js_init_module");
-    if (!init) {
-        ctx->ThrowReferenceError("could not load module filename '%s': js_init_module not found",
+    initialize = dlsym(hd, "js_init_module");
+    if (!initialize) {
+        context->ThrowReferenceError("could not load module filename '%s': js_init_module not found",
                                module_name);
         goto fail;
     }
 
-    m = init(ctx, module_name);
+    m = initialize(context, module_name);
     if (!m) {
-        ctx->ThrowReferenceError("could not load module filename '%s': initialization error",
+        context->ThrowReferenceError("could not load module filename '%s': initialization error",
                                module_name);
     fail:
         if (hd)
@@ -559,171 +559,171 @@ static JSModuleDef *js_module_loader_so(JSContext *ctx,
 }
 #endif /* !_WIN32 */
 
-int js_module_set_import_meta(JSContext *ctx, JSValueConst func_val,
-                              JS_BOOL use_realpath, JS_BOOL is_main)
+int jsModuleSetImportMeta(JSContext *context, JSValueConst functionValue,
+                              JS_BOOL useRealpath, JS_BOOL isMain)
 {
     JSModuleDef *m;
-    char buf[PATH_MAX + 16];
-    JSValue meta_obj;
-    JSAtom module_name_atom;
+    char buffer[PATH_MAX + 16];
+    JSValue metaObject;
+    JSAtom moduleNameAtom;
     const char *module_name;
 
-    assert(func_val.tag() == JS_TAG_MODULE);
-    m = (JSModuleDef *)func_val.as_ptr();
+    assert(functionValue.tag() == JS_TAG_MODULE);
+    m = (JSModuleDef *)functionValue.asPointer();
 
-    module_name_atom = ctx->GetModuleName(m);
-    module_name = ctx->AtomToCString(module_name_atom);
-    ctx->FreeAtom(module_name_atom);
+    moduleNameAtom = context->GetModuleName(m);
+    module_name = context->AtomToCString(moduleNameAtom);
+    context->FreeAtom(moduleNameAtom);
     if (!module_name)
         return -1;
     if (!strchr(module_name, ':')) {
-        strcpy(buf, "file://");
+        strcpy(buffer, "file://");
 #if !defined(_WIN32)
         /* realpath() cannot be used with modules compiled with qjsc
            because the corresponding module source code is not
            necessarily present */
-        if (use_realpath) {
-            char *res = realpath(module_name, buf + strlen(buf));
-            if (!res) {
-                ctx->ThrowTypeError("realpath failure");
-                ctx->FreeCString(module_name);
+        if (useRealpath) {
+            char *result = realpath(module_name, buffer + strlen(buffer));
+            if (!result) {
+                context->ThrowTypeError("realpath failure");
+                context->FreeCString(module_name);
                 return -1;
             }
         } else
 #endif
         {
-            pstrcat(buf, sizeof(buf), module_name);
+            pstrcat(buffer, sizeof(buffer), module_name);
         }
     } else {
-        pstrcpy(buf, sizeof(buf), module_name);
+        pstrcpy(buffer, sizeof(buffer), module_name);
     }
-    ctx->FreeCString(module_name);
+    context->FreeCString(module_name);
 
-    meta_obj = ctx->GetImportMeta(m);
-    if (JS_IsException(meta_obj))
+    metaObject = context->GetImportMeta(m);
+    if (JS_IsException(metaObject))
         return -1;
-    ctx->DefinePropertyValueStr(meta_obj, CSTR("url"),
-                              ctx->NewString(CString::FromArray(buf)),
+    context->DefinePropertyValueStr(metaObject, CSTR("url"),
+                              context->NewString(CString::FromArray(buffer)),
                               JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(meta_obj, CSTR("main"),
-                              ctx->NewBool(is_main),
+    context->DefinePropertyValueStr(metaObject, CSTR("main"),
+                              context->NewBool(isMain),
                               JS_PROP_C_W_E);
-    ctx->FreeValue(meta_obj);
+    context->FreeValue(metaObject);
     return 0;
 }
 
-static int json_module_init(JSContext *ctx, JSModuleDef *m)
+static int jsonModuleInitialize(JSContext *context, JSModuleDef *m)
 {
-    JSValue val;
-    val = ctx->GetModulePrivateValue(m);
-    ctx->SetModuleExport(m, CSTR("default"), val);
+    JSValue value;
+    value = context->GetModulePrivateValue(m);
+    context->SetModuleExport(m, CSTR("default"), value);
     return 0;
 }
 
-static JSModuleDef *create_data_module(JSContext *ctx, const char *module_name, JSValue val)
+static JSModuleDef *createDataModule(JSContext *context, const char *module_name, JSValue value)
 {
     JSModuleDef *m;
-    m = ctx->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), json_module_init);
+    m = context->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), jsonModuleInitialize);
     if (!m) {
-        ctx->FreeValue(val);
+        context->FreeValue(value);
         return NULL;
     }
     /* only export the "default" symbol which will contain the JSON object */
-    ctx->AddModuleExport(m, CSTR("default"));
-    ctx->SetModulePrivateValue(m, val);
+    context->AddModuleExport(m, CSTR("default"));
+    context->SetModulePrivateValue(m, value);
     return m;
 }
 
 /* in order to conform with the specification, only the keys should be
    tested and not the associated values. */
-int js_module_check_attributes(JSContext *ctx, void *opaque,
+int jsModuleCheckAttributes(JSContext *context, void *opaque,
                                JSValueConst attributes)
 {
     JSPropertyEnum *tab;
-    uint32_t i, len;
-    int ret;
+    uint32_t i, length;
+    int returnValue;
     const char *cstr;
-    size_t cstr_len;
+    size_t cStringLength;
     
-    if (ctx->GetOwnPropertyNames(&tab, &len, attributes, JS_GPN_ENUM_ONLY | JS_GPN_STRING_MASK))
+    if (context->GetOwnPropertyNames(&tab, &length, attributes, JS_GPN_ENUM_ONLY | JS_GPN_STRING_MASK))
         return -1;
-    ret = 0;
-    for(i = 0; i < len; i++) {
-        cstr = ctx->AtomToCStringLen(&cstr_len, tab[i].atom);
+    returnValue = 0;
+    for(i = 0; i < length; i++) {
+        cstr = context->AtomToCStringLen(&cStringLength, tab[i].atom);
         if (!cstr) {
-            ret = -1;
+            returnValue = -1;
             break;
         }
-        if (!(cstr_len == 4 && !memcmp(cstr, "type", cstr_len))) {
-            ctx->ThrowTypeError("import attribute '%s' is not supported", cstr);
-            ret = -1;
+        if (!(cStringLength == 4 && !memcmp(cstr, "type", cStringLength))) {
+            context->ThrowTypeError("import attribute '%s' is not supported", cstr);
+            returnValue = -1;
         }
-        ctx->FreeCString(cstr);
-        if (ret)
+        context->FreeCString(cstr);
+        if (returnValue)
             break;
     }
-    ctx->FreePropertyEnum(tab, len);
-    return ret;
+    context->FreePropertyEnum(tab, length);
+    return returnValue;
 }
 
 /* return the module type according to 'attributes' or -1 if error */
-int js_module_import_type(JSContext *ctx, JSValueConst attributes)
+int jsModuleImportType(JSContext *context, JSValueConst attributes)
 {
     JSValue str;
     const char *cstr;
-    size_t len;
-    BOOL res;
+    size_t length;
+    BOOL result;
 
     if (JS_IsUndefined(attributes))
         return JS_IMPORT_TYPE_JS;
-    str = ctx->GetPropertyStr(attributes, CSTR("type"));
+    str = context->GetPropertyStr(attributes, CSTR("type"));
     if (JS_IsException(str))
         return -1;
     if (!JS_IsString(str))
         return JS_IMPORT_TYPE_JS;
-    cstr = ctx->ToCStringLen(&len, str);
-    ctx->FreeValue(str);
+    cstr = context->ToCStringLen(&length, str);
+    context->FreeValue(str);
     if (!cstr)
         return -1;
     /* XXX: raise an error if unknown type ? */
-    if (len == 4 && !memcmp(cstr, "json", len)) {
-        res = JS_IMPORT_TYPE_JSON;
-    } else if (len == 5 && !memcmp(cstr, "json5", len)) {
-        res = JS_IMPORT_TYPE_JSON5;
-    } else if (len == 4 && !memcmp(cstr, "text", len)) {
-        res = JS_IMPORT_TYPE_TEXT;
-    } else if (len == 5 && !memcmp(cstr, "bytes", len)) {
-        res = JS_IMPORT_TYPE_BYTES;
+    if (length == 4 && !memcmp(cstr, "json", length)) {
+        result = JS_IMPORT_TYPE_JSON;
+    } else if (length == 5 && !memcmp(cstr, "json5", length)) {
+        result = JS_IMPORT_TYPE_JSON5;
+    } else if (length == 4 && !memcmp(cstr, "text", length)) {
+        result = JS_IMPORT_TYPE_TEXT;
+    } else if (length == 5 && !memcmp(cstr, "bytes", length)) {
+        result = JS_IMPORT_TYPE_BYTES;
     } else {
         /* unknown type - throw error */
-        ctx->ThrowTypeError("unsupported module type: '%s'", cstr);
-        res = -1;
+        context->ThrowTypeError("unsupported module type: '%s'", cstr);
+        result = -1;
     }
-    ctx->FreeCString(cstr);
-    return res;
+    context->FreeCString(cstr);
+    return result;
 }
 
-JSModuleDef *js_module_loader(JSContext *ctx,
+JSModuleDef *jsModuleLoader(JSContext *context,
                               const char *module_name, void *opaque,
                               JSValueConst attributes)
 {
     JSModuleDef *m;
     
-    if (has_suffix(module_name, ".so")) {
-        m = js_module_loader_so(ctx, module_name);
+    if (hasSuffix(module_name, ".so")) {
+        m = jsModuleLoaderSo(context, module_name);
     } else {
-        size_t buf_len;
-        uint8_t *buf;
+        size_t bufferLength;
+        uint8_t *buffer;
         int type;
-        JSValue val;
+        JSValue value;
         
-        type = js_module_import_type(ctx, attributes);
+        type = jsModuleImportType(context, attributes);
         if (type < 0)
             return NULL;
 
-        buf = js_load_file(ctx, &buf_len, module_name);
-        if (!buf) {
-            ctx->ThrowReferenceError("could not load module filename '%s'",
+        buffer = jsLoadFile(context, &bufferLength, module_name);
+        if (!buffer) {
+            context->ThrowReferenceError("could not load module filename '%s'",
                                    module_name);
             return NULL;
         }
@@ -731,13 +731,13 @@ JSModuleDef *js_module_loader(JSContext *ctx,
         /* the .json suffix only selects the JSON type when no type attribute
            was given, so that e.g. 'with { type: "text" }' is honored */
         if (type == JS_IMPORT_TYPE_JS) {
-            if (has_suffix(module_name, ".json"))
+            if (hasSuffix(module_name, ".json"))
                 type = JS_IMPORT_TYPE_JSON;
         }
 
         switch(type) {
         case JS_IMPORT_TYPE_JS:
-            val = ctx->Eval((char *)buf, buf_len, module_name,
+            value = context->Eval((char *)buffer, bufferLength, module_name,
                           JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
             break;
         case JS_IMPORT_TYPE_JSON:
@@ -748,30 +748,30 @@ JSModuleDef *js_module_loader(JSContext *ctx,
                     flags = JS_PARSE_JSON_EXT;
                 else
                     flags = 0;
-                val = ctx->ParseJSON2((char *)buf, buf_len, module_name, flags);
+                value = context->ParseJSON2((char *)buffer, bufferLength, module_name, flags);
             }
             break;
         case JS_IMPORT_TYPE_TEXT:
-            val = ctx->NewStringLen((char *)buf, buf_len);
+            value = context->NewStringLen((char *)buffer, bufferLength);
             break;
         case JS_IMPORT_TYPE_BYTES:
-            val = ctx->NewUint8ArrayCopy2((uint8_t *)buf, buf_len, TRUE);
+            value = context->NewUint8ArrayCopy2((uint8_t *)buffer, bufferLength, TRUE);
             break;
         default:
-            val = ctx->ThrowInternalError("unhandled import type");
+            value = context->ThrowInternalError("unhandled import type");
             break;
         }
-        js_free(ctx, buf);
-        if (JS_IsException(val))
+        jsFree(context, buffer);
+        if (JS_IsException(value))
             return NULL;
         
         if (type == JS_IMPORT_TYPE_JS) {
-            js_module_set_import_meta(ctx, val, TRUE, FALSE);
+            jsModuleSetImportMeta(context, value, TRUE, FALSE);
             /* the module is already referenced, so we must free it */
-            m = (JSModuleDef *)val.as_ptr();
-            ctx->FreeValue(val);
+            m = (JSModuleDef *)value.asPointer();
+            context->FreeValue(value);
         } else {
-            m = create_data_module(ctx, module_name, val);
+            m = createDataModule(context, module_name, value);
             if (!m)
                 return NULL;
         }
@@ -779,43 +779,43 @@ JSModuleDef *js_module_loader(JSContext *ctx,
     return m;
 }
 
-static JSValue js_std_exit(JSContext *ctx, JSValueConst this_val,
-                           int argc, JSValueConst *argv)
+static JSValue jsStdExit(JSContext *context, JSValueConst thisValue,
+                           int argumentCount, JSValueConst *argumentValues)
 {
     int status;
-    if (ctx->ToInt32(&status, argv[0]))
+    if (context->ToInt32(&status, argumentValues[0]))
         status = -1;
     exit(status);
     return JS_UNDEFINED;
 }
 
-static JSValue js_std_getenv(JSContext *ctx, JSValueConst this_val,
-                           int argc, JSValueConst *argv)
+static JSValue jsStdGetenv(JSContext *context, JSValueConst thisValue,
+                           int argumentCount, JSValueConst *argumentValues)
 {
     const char *name, *str;
-    name = ctx->ToCString(argv[0]);
+    name = context->ToCString(argumentValues[0]);
     if (!name)
         return JS_EXCEPTION;
     str = getenv(name);
-    ctx->FreeCString(name);
+    context->FreeCString(name);
     if (!str)
         return JS_UNDEFINED;
     else
-        return ctx->NewString(CString::FromNul(str, CSTRING_MAX_LEN));
+        return context->NewString(CString::FromNul(str, CSTRING_MAX_LEN));
 }
 
 #if defined(_WIN32)
 static void setenv(const char *name, const char *value, int overwrite)
 {
     char *str;
-    size_t name_len, value_len;
+    size_t name_len, valueLength;
     name_len = strlen(name);
-    value_len = strlen(value);
-    str = (char*)malloc(name_len + 1 + value_len + 1);
+    valueLength = strlen(value);
+    str = (char*)malloc(name_len + 1 + valueLength + 1);
     memcpy(str, name, name_len);
     str[name_len] = '=';
-    memcpy(str + name_len + 1, value, value_len);
-    str[name_len + 1 + value_len] = '\0';
+    memcpy(str + name_len + 1, value, valueLength);
+    str[name_len + 1 + valueLength] = '\0';
     _putenv(str);
     free(str);
 }
@@ -826,595 +826,595 @@ static void unsetenv(const char *name)
 }
 #endif /* _WIN32 */
 
-static JSValue js_std_setenv(JSContext *ctx, JSValueConst this_val,
-                           int argc, JSValueConst *argv)
+static JSValue jsStdSetenv(JSContext *context, JSValueConst thisValue,
+                           int argumentCount, JSValueConst *argumentValues)
 {
     const char *name, *value;
-    name = ctx->ToCString(argv[0]);
+    name = context->ToCString(argumentValues[0]);
     if (!name)
         return JS_EXCEPTION;
-    value = ctx->ToCString(argv[1]);
+    value = context->ToCString(argumentValues[1]);
     if (!value) {
-        ctx->FreeCString(name);
+        context->FreeCString(name);
         return JS_EXCEPTION;
     }
     setenv(name, value, TRUE);
-    ctx->FreeCString(name);
-    ctx->FreeCString(value);
+    context->FreeCString(name);
+    context->FreeCString(value);
     return JS_UNDEFINED;
 }
 
-static JSValue js_std_unsetenv(JSContext *ctx, JSValueConst this_val,
-                               int argc, JSValueConst *argv)
+static JSValue jsStdUnsetenv(JSContext *context, JSValueConst thisValue,
+                               int argumentCount, JSValueConst *argumentValues)
 {
     const char *name;
-    name = ctx->ToCString(argv[0]);
+    name = context->ToCString(argumentValues[0]);
     if (!name)
         return JS_EXCEPTION;
     unsetenv(name);
-    ctx->FreeCString(name);
+    context->FreeCString(name);
     return JS_UNDEFINED;
 }
 
 /* return an object containing the list of the available environment
    variables. */
-static JSValue js_std_getenviron(JSContext *ctx, JSValueConst this_val,
-                                 int argc, JSValueConst *argv)
+static JSValue jsStdGetenviron(JSContext *context, JSValueConst thisValue,
+                                 int argumentCount, JSValueConst *argumentValues)
 {
     char **envp;
     const char *name, *p, *value;
-    JSValue obj;
-    uint32_t idx;
+    JSValue object;
+    uint32_t index;
     size_t name_len;
     JSAtom atom;
-    int ret;
+    int returnValue;
 
-    obj = ctx->NewObject();
-    if (JS_IsException(obj))
+    object = context->NewObject();
+    if (JS_IsException(object))
         return JS_EXCEPTION;
     envp = environ;
-    for(idx = 0; envp[idx] != NULL; idx++) {
-        name = envp[idx];
+    for(index = 0; envp[index] != NULL; index++) {
+        name = envp[index];
         p = strchr(name, '=');
         name_len = p - name;
         if (!p)
             continue;
         value = p + 1;
-        atom = ctx->NewAtomLen(name, name_len);
+        atom = context->NewAtomLen(name, name_len);
         if (atom == JS_ATOM_NULL)
             goto fail;
-        ret = ctx->DefinePropertyValue(obj, atom, ctx->NewString(CString::FromNul(value, CSTRING_MAX_LEN)),
+        returnValue = context->DefinePropertyValue(object, atom, context->NewString(CString::FromNul(value, CSTRING_MAX_LEN)),
                                      JS_PROP_C_W_E);
-        ctx->FreeAtom(atom);
-        if (ret < 0)
+        context->FreeAtom(atom);
+        if (returnValue < 0)
             goto fail;
     }
-    return obj;
+    return object;
  fail:
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-static JSValue js_std_gc(JSContext *ctx, JSValueConst this_val,
-                         int argc, JSValueConst *argv)
+static JSValue jsStdGc(JSContext *context, JSValueConst thisValue,
+                         int argumentCount, JSValueConst *argumentValues)
 {
-    ctx->GetRuntime()->RunGC();
+    context->GetRuntime()->RunGC();
     return JS_UNDEFINED;
 }
 
-static int interrupt_handler(JSRuntime *rt, void *opaque)
+static int interruptHandler(JSRuntime *runtime, void *opaque)
 {
-    return (os_pending_signals >> SIGINT) & 1;
+    return (osPendingSignals >> SIGINT) & 1;
 }
 
-static int get_bool_option(JSContext *ctx, BOOL *pbool,
-                           JSValueConst obj,
+static int getBoolOption(JSContext *context, BOOL *pbool,
+                           JSValueConst object,
                            const char *option)
 {
-    JSValue val;
-    val = ctx->GetPropertyStr(obj, CString::FromNul(option, CSTRING_MAX_LEN));
-    if (JS_IsException(val))
+    JSValue value;
+    value = context->GetPropertyStr(object, CString::FromNul(option, CSTRING_MAX_LEN));
+    if (JS_IsException(value))
         return -1;
-    if (!JS_IsUndefined(val)) {
-        *pbool = ctx->ToBool(val);
+    if (!JS_IsUndefined(value)) {
+        *pbool = context->ToBool(value);
     }
-    ctx->FreeValue(val);
+    context->FreeValue(value);
     return 0;
 }
 
-static JSValue js_evalScript(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv)
+static JSValue js_evalScript(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues)
 {
-    JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
+    JSRuntime *runtime = context->GetRuntime();
+    JSThreadState *ts = (JSThreadState*)runtime->GetRuntimeOpaque();
     const char *str;
-    size_t len;
-    JSValue ret;
-    JSValueConst options_obj;
-    BOOL backtrace_barrier = FALSE;
-    BOOL is_async = FALSE;
+    size_t length;
+    JSValue returnValue;
+    JSValueConst optionsObject;
+    BOOL backtraceBarrier = FALSE;
+    BOOL isAsync = FALSE;
     int flags;
 
-    if (argc >= 2) {
-        options_obj = argv[1];
-        if (get_bool_option(ctx, &backtrace_barrier, options_obj,
+    if (argumentCount >= 2) {
+        optionsObject = argumentValues[1];
+        if (getBoolOption(context, &backtraceBarrier, optionsObject,
                             "backtrace_barrier"))
             return JS_EXCEPTION;
-        if (get_bool_option(ctx, &is_async, options_obj,
+        if (getBoolOption(context, &isAsync, optionsObject,
                             "async"))
             return JS_EXCEPTION;
     }
 
-    str = ctx->ToCStringLen(&len, argv[0]);
+    str = context->ToCStringLen(&length, argumentValues[0]);
     if (!str)
         return JS_EXCEPTION;
-    if (!ts->recv_pipe && ++ts->eval_script_recurse == 1) {
+    if (!ts->recvPipe && ++ts->evalScriptRecurse == 1) {
         /* install the interrupt handler */
-        ctx->GetRuntime()->SetInterruptHandler(interrupt_handler, NULL);
+        context->GetRuntime()->SetInterruptHandler(interruptHandler, NULL);
     }
     flags = JS_EVAL_TYPE_GLOBAL;
-    if (backtrace_barrier)
+    if (backtraceBarrier)
         flags |= JS_EVAL_FLAG_BACKTRACE_BARRIER;
-    if (is_async)
+    if (isAsync)
         flags |= JS_EVAL_FLAG_ASYNC;
-    ret = ctx->Eval(str, len, "<evalScript>", flags);
-    ctx->FreeCString(str);
-    if (!ts->recv_pipe && --ts->eval_script_recurse == 0) {
+    returnValue = context->Eval(str, length, "<evalScript>", flags);
+    context->FreeCString(str);
+    if (!ts->recvPipe && --ts->evalScriptRecurse == 0) {
         /* remove the interrupt handler */
-        ctx->GetRuntime()->SetInterruptHandler(NULL, NULL);
-        os_pending_signals &= ~((uint64_t)1 << SIGINT);
+        context->GetRuntime()->SetInterruptHandler(NULL, NULL);
+        osPendingSignals &= ~((uint64_t)1 << SIGINT);
         /* convert the uncatchable "interrupted" error into a normal error
            so that it can be caught by the REPL */
-        if (JS_IsException(ret))
-            ctx->SetUncatchableException(FALSE);
+        if (JS_IsException(returnValue))
+            context->SetUncatchableException(FALSE);
     }
-    return ret;
+    return returnValue;
 }
 
-static JSClassID js_std_file_class_id;
+static JSClassID jsStdFileClassId;
 
 typedef struct {
     FILE *f;
-    BOOL close_in_finalizer;
-    BOOL is_popen;
+    BOOL closeInFinalizer;
+    BOOL isPopen;
 } JSSTDFile;
 
-static void js_std_file_finalizer(JSRuntime *rt, JSValue val)
+static void jsStdFileFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSSTDFile *s = (JSSTDFile*)JS_GetOpaque(val, js_std_file_class_id);
+    JSSTDFile *s = (JSSTDFile*)JS_GetOpaque(value, jsStdFileClassId);
     if (s) {
-        if (s->f && s->close_in_finalizer) {
-            if (s->is_popen)
+        if (s->f && s->closeInFinalizer) {
+            if (s->isPopen)
                 pclose(s->f);
             else
                 fclose(s->f);
         }
-        rt->Free(s);
+        runtime->Free(s);
     }
 }
 
-static ssize_t js_get_errno(ssize_t ret)
+static ssize_t jsGetErrno(ssize_t returnValue)
 {
-    if (ret == -1)
-        ret = -errno;
-    return ret;
+    if (returnValue == -1)
+        returnValue = -errno;
+    return returnValue;
 }
 
-static JSValue js_std_strerror(JSContext *ctx, JSValueConst this_val,
-                                     int argc, JSValueConst *argv)
+static JSValue jsStdStrerror(JSContext *context, JSValueConst thisValue,
+                                     int argumentCount, JSValueConst *argumentValues)
 {
-    int err;
-    if (ctx->ToInt32(&err, argv[0]))
+    int error;
+    if (context->ToInt32(&error, argumentValues[0]))
         return JS_EXCEPTION;
-    return ctx->NewString(CString::FromNul(strerror(err), CSTRING_MAX_LEN));
+    return context->NewString(CString::FromNul(strerror(error), CSTRING_MAX_LEN));
 }
 
-static JSValue js_std_parseExtJSON(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv)
+static JSValue js_std_parseExtJSON(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj;
+    JSValue object;
     const char *str;
-    size_t len;
+    size_t length;
 
-    str = ctx->ToCStringLen(&len, argv[0]);
+    str = context->ToCStringLen(&length, argumentValues[0]);
     if (!str)
         return JS_EXCEPTION;
-    obj = ctx->ParseJSON2(str, len, "<input>", JS_PARSE_JSON_EXT);
-    ctx->FreeCString(str);
-    return obj;
+    object = context->ParseJSON2(str, length, "<input>", JS_PARSE_JSON_EXT);
+    context->FreeCString(str);
+    return object;
 }
 
-static JSValue js_new_std_file(JSContext *ctx, FILE *f,
-                               BOOL close_in_finalizer,
-                               BOOL is_popen)
+static JSValue jsNewStdFile(JSContext *context, FILE *f,
+                               BOOL closeInFinalizer,
+                               BOOL isPopen)
 {
     JSSTDFile *s;
-    JSValue obj;
-    obj = ctx->NewObjectClass(js_std_file_class_id);
-    if (JS_IsException(obj))
-        return obj;
-    s = (JSSTDFile*)js_mallocz(ctx, sizeof(*s));
+    JSValue object;
+    object = context->NewObjectClass(jsStdFileClassId);
+    if (JS_IsException(object))
+        return object;
+    s = (JSSTDFile*)jsMallocz(context, sizeof(*s));
     if (!s) {
-        ctx->FreeValue(obj);
+        context->FreeValue(object);
         return JS_EXCEPTION;
     }
-    s->close_in_finalizer = close_in_finalizer;
-    s->is_popen = is_popen;
+    s->closeInFinalizer = closeInFinalizer;
+    s->isPopen = isPopen;
     s->f = f;
-    JS_SetOpaque(obj, s);
-    return obj;
+    JS_SetOpaque(object, s);
+    return object;
 }
 
-static void js_set_error_object(JSContext *ctx, JSValue obj, int err)
+static void jsSetErrorObject(JSContext *context, JSValue object, int error)
 {
-    if (!JS_IsUndefined(obj)) {
-        ctx->SetPropertyStr(obj, CSTR("errno"), ctx->NewInt32(err));
+    if (!JS_IsUndefined(object)) {
+        context->SetPropertyStr(object, CSTR("errno"), context->NewInt32(error));
     }
 }
 
-static JSValue js_std_open(JSContext *ctx, JSValueConst this_val,
-                           int argc, JSValueConst *argv)
+static JSValue jsStdOpen(JSContext *context, JSValueConst thisValue,
+                           int argumentCount, JSValueConst *argumentValues)
 {
     const char *filename, *mode = NULL;
     FILE *f;
-    int err;
+    int error;
 
-    filename = ctx->ToCString(argv[0]);
+    filename = context->ToCString(argumentValues[0]);
     if (!filename)
         goto fail;
-    mode = ctx->ToCString(argv[1]);
+    mode = context->ToCString(argumentValues[1]);
     if (!mode)
         goto fail;
     if (mode[strspn(mode, "rwa+b")] != '\0') {
-        ctx->ThrowTypeError("invalid file mode");
+        context->ThrowTypeError("invalid file mode");
         goto fail;
     }
 
     f = fopen(filename, mode);
     if (!f)
-        err = errno;
+        error = errno;
     else
-        err = 0;
-    if (argc >= 3)
-        js_set_error_object(ctx, argv[2], err);
-    ctx->FreeCString(filename);
-    ctx->FreeCString(mode);
+        error = 0;
+    if (argumentCount >= 3)
+        jsSetErrorObject(context, argumentValues[2], error);
+    context->FreeCString(filename);
+    context->FreeCString(mode);
     if (!f)
         return JS_NULL;
-    return js_new_std_file(ctx, f, TRUE, FALSE);
+    return jsNewStdFile(context, f, TRUE, FALSE);
  fail:
-    ctx->FreeCString(filename);
-    ctx->FreeCString(mode);
+    context->FreeCString(filename);
+    context->FreeCString(mode);
     return JS_EXCEPTION;
 }
 
-static JSValue js_std_popen(JSContext *ctx, JSValueConst this_val,
-                            int argc, JSValueConst *argv)
+static JSValue jsStdPopen(JSContext *context, JSValueConst thisValue,
+                            int argumentCount, JSValueConst *argumentValues)
 {
     const char *filename, *mode = NULL;
     FILE *f;
-    int err;
+    int error;
 
-    filename = ctx->ToCString(argv[0]);
+    filename = context->ToCString(argumentValues[0]);
     if (!filename)
         goto fail;
-    mode = ctx->ToCString(argv[1]);
+    mode = context->ToCString(argumentValues[1]);
     if (!mode)
         goto fail;
     if (mode[strspn(mode, "rw")] != '\0') {
-        ctx->ThrowTypeError("invalid file mode");
+        context->ThrowTypeError("invalid file mode");
         goto fail;
     }
 
     f = popen(filename, mode);
     if (!f)
-        err = errno;
+        error = errno;
     else
-        err = 0;
-    if (argc >= 3)
-        js_set_error_object(ctx, argv[2], err);
-    ctx->FreeCString(filename);
-    ctx->FreeCString(mode);
+        error = 0;
+    if (argumentCount >= 3)
+        jsSetErrorObject(context, argumentValues[2], error);
+    context->FreeCString(filename);
+    context->FreeCString(mode);
     if (!f)
         return JS_NULL;
-    return js_new_std_file(ctx, f, TRUE, TRUE);
+    return jsNewStdFile(context, f, TRUE, TRUE);
  fail:
-    ctx->FreeCString(filename);
-    ctx->FreeCString(mode);
+    context->FreeCString(filename);
+    context->FreeCString(mode);
     return JS_EXCEPTION;
 }
 
-static JSValue js_std_fdopen(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv)
+static JSValue jsStdFdopen(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues)
 {
     const char *mode;
     FILE *f;
-    int fd, err;
+    int functionDefinition, error;
 
-    if (ctx->ToInt32(&fd, argv[0]))
+    if (context->ToInt32(&functionDefinition, argumentValues[0]))
         return JS_EXCEPTION;
-    mode = ctx->ToCString(argv[1]);
+    mode = context->ToCString(argumentValues[1]);
     if (!mode)
         goto fail;
     if (mode[strspn(mode, "rwa+")] != '\0') {
-        ctx->ThrowTypeError("invalid file mode");
+        context->ThrowTypeError("invalid file mode");
         goto fail;
     }
 
-    f = fdopen(fd, mode);
+    f = fdopen(functionDefinition, mode);
     if (!f)
-        err = errno;
+        error = errno;
     else
-        err = 0;
-    if (argc >= 3)
-        js_set_error_object(ctx, argv[2], err);
-    ctx->FreeCString(mode);
+        error = 0;
+    if (argumentCount >= 3)
+        jsSetErrorObject(context, argumentValues[2], error);
+    context->FreeCString(mode);
     if (!f)
         return JS_NULL;
-    return js_new_std_file(ctx, f, TRUE, FALSE);
+    return jsNewStdFile(context, f, TRUE, FALSE);
  fail:
-    ctx->FreeCString(mode);
+    context->FreeCString(mode);
     return JS_EXCEPTION;
 }
 
-static JSValue js_std_tmpfile(JSContext *ctx, JSValueConst this_val,
-                              int argc, JSValueConst *argv)
+static JSValue jsStdTmpfile(JSContext *context, JSValueConst thisValue,
+                              int argumentCount, JSValueConst *argumentValues)
 {
     FILE *f;
     f = tmpfile();
-    if (argc >= 1)
-        js_set_error_object(ctx, argv[0], f ? 0 : errno);
+    if (argumentCount >= 1)
+        jsSetErrorObject(context, argumentValues[0], f ? 0 : errno);
     if (!f)
         return JS_NULL;
-    return js_new_std_file(ctx, f, TRUE, FALSE);
+    return jsNewStdFile(context, f, TRUE, FALSE);
 }
 
-static JSValue js_std_sprintf(JSContext *ctx, JSValueConst this_val,
-                          int argc, JSValueConst *argv)
+static JSValue jsStdSprintf(JSContext *context, JSValueConst thisValue,
+                          int argumentCount, JSValueConst *argumentValues)
 {
-    return js_printf_internal(ctx, argc, argv, NULL);
+    return jsPrintfInternal(context, argumentCount, argumentValues, NULL);
 }
 
-static JSValue js_std_printf(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv)
+static JSValue jsStdPrintf(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues)
 {
-    return js_printf_internal(ctx, argc, argv, stdout);
+    return jsPrintfInternal(context, argumentCount, argumentValues, stdout);
 }
 
-static FILE *js_std_file_get(JSContext *ctx, JSValueConst obj)
+static FILE *jsStdFileGet(JSContext *context, JSValueConst object)
 {
-    JSSTDFile *s = (JSSTDFile*)ctx->GetOpaque2(obj, js_std_file_class_id);
+    JSSTDFile *s = (JSSTDFile*)context->GetOpaque2(object, jsStdFileClassId);
     if (!s)
         return NULL;
     if (!s->f) {
-        ctx->ThrowTypeError("invalid file handle");
+        context->ThrowTypeError("invalid file handle");
         return NULL;
     }
     return s->f;
 }
 
-static JSValue js_std_file_puts(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv, int magic)
+static JSValue jsStdFilePuts(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues, int magic)
 {
     FILE *f;
     int i;
     const char *str;
-    size_t len;
+    size_t length;
 
     if (magic == 0) {
         f = stdout;
     } else {
-        f = js_std_file_get(ctx, this_val);
+        f = jsStdFileGet(context, thisValue);
         if (!f)
             return JS_EXCEPTION;
     }
 
-    for(i = 0; i < argc; i++) {
-        str = ctx->ToCStringLen(&len, argv[i]);
+    for(i = 0; i < argumentCount; i++) {
+        str = context->ToCStringLen(&length, argumentValues[i]);
         if (!str)
             return JS_EXCEPTION;
-        fwrite(str, 1, len, f);
-        ctx->FreeCString(str);
+        fwrite(str, 1, length, f);
+        context->FreeCString(str);
     }
     return JS_UNDEFINED;
 }
 
-static JSValue js_std_file_close(JSContext *ctx, JSValueConst this_val,
-                                 int argc, JSValueConst *argv)
+static JSValue jsStdFileClose(JSContext *context, JSValueConst thisValue,
+                                 int argumentCount, JSValueConst *argumentValues)
 {
-    JSSTDFile *s = (JSSTDFile*)ctx->GetOpaque2(this_val, js_std_file_class_id);
-    int err;
+    JSSTDFile *s = (JSSTDFile*)context->GetOpaque2(thisValue, jsStdFileClassId);
+    int error;
     if (!s)
         return JS_EXCEPTION;
     if (!s->f)
-        return ctx->ThrowTypeError("invalid file handle");
-    if (s->is_popen)
-        err = js_get_errno(pclose(s->f));
+        return context->ThrowTypeError("invalid file handle");
+    if (s->isPopen)
+        error = jsGetErrno(pclose(s->f));
     else
-        err = js_get_errno(fclose(s->f));
+        error = jsGetErrno(fclose(s->f));
     s->f = NULL;
-    return ctx->NewInt32(err);
+    return context->NewInt32(error);
 }
 
-static JSValue js_std_file_printf(JSContext *ctx, JSValueConst this_val,
-                                  int argc, JSValueConst *argv)
+static JSValue jsStdFilePrintf(JSContext *context, JSValueConst thisValue,
+                                  int argumentCount, JSValueConst *argumentValues)
 {
-    FILE *f = js_std_file_get(ctx, this_val);
+    FILE *f = jsStdFileGet(context, thisValue);
     if (!f)
         return JS_EXCEPTION;
-    return js_printf_internal(ctx, argc, argv, f);
+    return jsPrintfInternal(context, argumentCount, argumentValues, f);
 }
 
-static void js_print_value_write(void *opaque, const char *buf, size_t len)
+static void jsPrintValueWrite(void *opaque, const char *buffer, size_t length)
 {
     FILE *fo = (FILE*)opaque;
-    fwrite(buf, 1, len, fo);
+    fwrite(buffer, 1, length, fo);
 }
 
-static JSValue js_std_file_printObject(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv)
+static JSValue js_std_file_printObject(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues)
 {
-    ctx->PrintValue(js_print_value_write, stdout, argv[0], NULL);
+    context->PrintValue(jsPrintValueWrite, stdout, argumentValues[0], NULL);
     return JS_UNDEFINED;
 }
 
 /* for testing only */
 
-static void js_sprint_value_write(void *opaque, const char *buf, size_t len)
+static void jsSprintValueWrite(void *opaque, const char *buffer, size_t length)
 {
-    DynBuf *dbuf = (DynBuf*)opaque;
-    dbuf_put(dbuf, (const uint8_t *)buf, len);
+    DynBuf *dynamicBuffer = (DynBuf*)opaque;
+    dynamicBufferPut(dynamicBuffer, (const uint8_t *)buffer, length);
 }
 
-static JSValue js_std_file_sprintObject(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv)
+static JSValue js_std_file_sprintObject(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues)
 {
-    DynBuf dbuf;
-    JSValue res;
+    DynBuf dynamicBuffer;
+    JSValue result;
 
-    dbuf_init2(&dbuf, ctx->GetRuntime(), (DynBufReallocFunc *)js_realloc_rt);
-    ctx->PrintValue(js_sprint_value_write, &dbuf, argv[0], NULL);
-    if (dbuf_error(&dbuf)) {
-        res = ctx->ThrowOutOfMemory();
+    dynamicBufferInit2(&dynamicBuffer, context->GetRuntime(), (DynBufReallocFunc *)jsReallocateRuntime);
+    context->PrintValue(jsSprintValueWrite, &dynamicBuffer, argumentValues[0], NULL);
+    if (dynamicBufferError(&dynamicBuffer)) {
+        result = context->ThrowOutOfMemory();
     } else {
-        res = ctx->NewStringLen((const char *)dbuf.buf, dbuf.size);
+        result = context->NewStringLen((const char *)dynamicBuffer.buffer, dynamicBuffer.size);
     }
-    dbuf_free(&dbuf);
-    return res;
+    dynamicBufferFree(&dynamicBuffer);
+    return result;
 }
 
-static JSValue js_std_file_flush(JSContext *ctx, JSValueConst this_val,
-                                 int argc, JSValueConst *argv)
+static JSValue jsStdFileFlush(JSContext *context, JSValueConst thisValue,
+                                 int argumentCount, JSValueConst *argumentValues)
 {
-    FILE *f = js_std_file_get(ctx, this_val);
+    FILE *f = jsStdFileGet(context, thisValue);
     if (!f)
         return JS_EXCEPTION;
     fflush(f);
     return JS_UNDEFINED;
 }
 
-static JSValue js_std_file_tell(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv, int is_bigint)
+static JSValue jsStdFileTell(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues, int isBigint)
 {
-    FILE *f = js_std_file_get(ctx, this_val);
-    int64_t pos;
+    FILE *f = jsStdFileGet(context, thisValue);
+    int64_t position;
     if (!f)
         return JS_EXCEPTION;
 #if defined(__linux__) || defined(__GLIBC__)
-    pos = ftello(f);
+    position = ftello(f);
 #else
-    pos = ftell(f);
+    position = ftell(f);
 #endif
-    if (is_bigint)
-        return ctx->NewBigInt64(pos);
+    if (isBigint)
+        return context->NewBigInt64(position);
     else
-        return ctx->NewInt64(pos);
+        return context->NewInt64(position);
 }
 
-static JSValue js_std_file_seek(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv)
+static JSValue jsStdFileSeek(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues)
 {
-    FILE *f = js_std_file_get(ctx, this_val);
-    int64_t pos;
-    int whence, ret;
+    FILE *f = jsStdFileGet(context, thisValue);
+    int64_t position;
+    int whence, returnValue;
     if (!f)
         return JS_EXCEPTION;
-    if (ctx->ToInt64Ext(&pos, argv[0]))
+    if (context->ToInt64Ext(&position, argumentValues[0]))
         return JS_EXCEPTION;
-    if (ctx->ToInt32(&whence, argv[1]))
+    if (context->ToInt32(&whence, argumentValues[1]))
         return JS_EXCEPTION;
 #if defined(__linux__) || defined(__GLIBC__)
-    ret = fseeko(f, pos, whence);
+    returnValue = fseeko(f, position, whence);
 #else
-    ret = fseek(f, pos, whence);
+    returnValue = fseek(f, position, whence);
 #endif
-    if (ret < 0)
-        ret = -errno;
-    return ctx->NewInt32(ret);
+    if (returnValue < 0)
+        returnValue = -errno;
+    return context->NewInt32(returnValue);
 }
 
-static JSValue js_std_file_eof(JSContext *ctx, JSValueConst this_val,
-                               int argc, JSValueConst *argv)
+static JSValue jsStdFileEof(JSContext *context, JSValueConst thisValue,
+                               int argumentCount, JSValueConst *argumentValues)
 {
-    FILE *f = js_std_file_get(ctx, this_val);
+    FILE *f = jsStdFileGet(context, thisValue);
     if (!f)
         return JS_EXCEPTION;
-    return ctx->NewBool(feof(f));
+    return context->NewBool(feof(f));
 }
 
-static JSValue js_std_file_error(JSContext *ctx, JSValueConst this_val,
-                               int argc, JSValueConst *argv)
+static JSValue jsStdFileError(JSContext *context, JSValueConst thisValue,
+                               int argumentCount, JSValueConst *argumentValues)
 {
-    FILE *f = js_std_file_get(ctx, this_val);
+    FILE *f = jsStdFileGet(context, thisValue);
     if (!f)
         return JS_EXCEPTION;
-    return ctx->NewBool(ferror(f));
+    return context->NewBool(ferror(f));
 }
 
-static JSValue js_std_file_clearerr(JSContext *ctx, JSValueConst this_val,
-                                    int argc, JSValueConst *argv)
+static JSValue jsStdFileClearerr(JSContext *context, JSValueConst thisValue,
+                                    int argumentCount, JSValueConst *argumentValues)
 {
-    FILE *f = js_std_file_get(ctx, this_val);
+    FILE *f = jsStdFileGet(context, thisValue);
     if (!f)
         return JS_EXCEPTION;
     clearerr(f);
     return JS_UNDEFINED;
 }
 
-static JSValue js_std_file_fileno(JSContext *ctx, JSValueConst this_val,
-                                  int argc, JSValueConst *argv)
+static JSValue jsStdFileFileno(JSContext *context, JSValueConst thisValue,
+                                  int argumentCount, JSValueConst *argumentValues)
 {
-    FILE *f = js_std_file_get(ctx, this_val);
+    FILE *f = jsStdFileGet(context, thisValue);
     if (!f)
         return JS_EXCEPTION;
-    return ctx->NewInt32(fileno(f));
+    return context->NewInt32(fileno(f));
 }
 
-static JSValue js_std_file_read_write(JSContext *ctx, JSValueConst this_val,
-                                      int argc, JSValueConst *argv, int magic)
+static JSValue jsStdFileReadWrite(JSContext *context, JSValueConst thisValue,
+                                      int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    FILE *f = js_std_file_get(ctx, this_val);
-    uint64_t pos, len;
-    size_t size, ret;
-    uint8_t *buf;
+    FILE *f = jsStdFileGet(context, thisValue);
+    uint64_t position, length;
+    size_t size, returnValue;
+    uint8_t *buffer;
 
     if (!f)
         return JS_EXCEPTION;
-    if (ctx->ToIndex(&pos, argv[1]))
+    if (context->ToIndex(&position, argumentValues[1]))
         return JS_EXCEPTION;
-    if (ctx->ToIndex(&len, argv[2]))
+    if (context->ToIndex(&length, argumentValues[2]))
         return JS_EXCEPTION;
-    buf = ctx->GetArrayBuffer(&size, argv[0]);
-    if (!buf)
+    buffer = context->GetArrayBuffer(&size, argumentValues[0]);
+    if (!buffer)
         return JS_EXCEPTION;
-    if (pos + len > size)
-        return ctx->ThrowRangeError("read/write array buffer overflow");
+    if (position + length > size)
+        return context->ThrowRangeError("read/write array buffer overflow");
     if (magic)
-        ret = fwrite(buf + pos, 1, len, f);
+        returnValue = fwrite(buffer + position, 1, length, f);
     else
-        ret = fread(buf + pos, 1, len, f);
-    return ctx->NewInt64(ret);
+        returnValue = fread(buffer + position, 1, length, f);
+    return context->NewInt64(returnValue);
 }
 
 /* XXX: could use less memory and go faster */
-static JSValue js_std_file_getline(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv)
+static JSValue jsStdFileGetline(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues)
 {
-    FILE *f = js_std_file_get(ctx, this_val);
+    FILE *f = jsStdFileGet(context, thisValue);
     int c;
-    DynBuf dbuf;
-    JSValue obj;
+    DynBuf dynamicBuffer;
+    JSValue object;
 
     if (!f)
         return JS_EXCEPTION;
 
-    js_std_dbuf_init(ctx, &dbuf);
+    jsStdDynamicBufferInitialize(context, &dynamicBuffer);
     for(;;) {
         c = fgetc(f);
         if (c == EOF) {
-            if (dbuf.size == 0) {
+            if (dynamicBuffer.size == 0) {
                 /* EOF */
-                dbuf_free(&dbuf);
+                dynamicBufferFree(&dynamicBuffer);
                 return JS_NULL;
             } else {
                 break;
@@ -1422,79 +1422,79 @@ static JSValue js_std_file_getline(JSContext *ctx, JSValueConst this_val,
         }
         if (c == '\n')
             break;
-        if (dbuf_putc(&dbuf, c)) {
-            dbuf_free(&dbuf);
-            return ctx->ThrowOutOfMemory();
+        if (dynamicBufferPutc(&dynamicBuffer, c)) {
+            dynamicBufferFree(&dynamicBuffer);
+            return context->ThrowOutOfMemory();
         }
     }
-    obj = ctx->NewStringLen((const char *)dbuf.buf, dbuf.size);
-    dbuf_free(&dbuf);
-    return obj;
+    object = context->NewStringLen((const char *)dynamicBuffer.buffer, dynamicBuffer.size);
+    dynamicBufferFree(&dynamicBuffer);
+    return object;
 }
 
 /* XXX: could use less memory and go faster */
-static JSValue js_std_file_readAsString(JSContext *ctx, JSValueConst this_val,
-                                        int argc, JSValueConst *argv)
+static JSValue js_std_file_readAsString(JSContext *context, JSValueConst thisValue,
+                                        int argumentCount, JSValueConst *argumentValues)
 {
-    FILE *f = js_std_file_get(ctx, this_val);
+    FILE *f = jsStdFileGet(context, thisValue);
     int c;
-    DynBuf dbuf;
-    JSValue obj;
-    uint64_t max_size64;
+    DynBuf dynamicBuffer;
+    JSValue object;
+    uint64_t maximumSize64;
     size_t max_size;
-    JSValueConst max_size_val;
+    JSValueConst maximumSizeValue;
 
     if (!f)
         return JS_EXCEPTION;
 
-    if (argc >= 1)
-        max_size_val = argv[0];
+    if (argumentCount >= 1)
+        maximumSizeValue = argumentValues[0];
     else
-        max_size_val = JS_UNDEFINED;
+        maximumSizeValue = JS_UNDEFINED;
     max_size = (size_t)-1;
-    if (!JS_IsUndefined(max_size_val)) {
-        if (ctx->ToIndex(&max_size64, max_size_val))
+    if (!JS_IsUndefined(maximumSizeValue)) {
+        if (context->ToIndex(&maximumSize64, maximumSizeValue))
             return JS_EXCEPTION;
-        if (max_size64 < max_size)
-            max_size = max_size64;
+        if (maximumSize64 < max_size)
+            max_size = maximumSize64;
     }
 
-    js_std_dbuf_init(ctx, &dbuf);
+    jsStdDynamicBufferInitialize(context, &dynamicBuffer);
     while (max_size != 0) {
         c = fgetc(f);
         if (c == EOF)
             break;
-        if (dbuf_putc(&dbuf, c)) {
-            dbuf_free(&dbuf);
+        if (dynamicBufferPutc(&dynamicBuffer, c)) {
+            dynamicBufferFree(&dynamicBuffer);
             return JS_EXCEPTION;
         }
         max_size--;
     }
-    obj = ctx->NewStringLen((const char *)dbuf.buf, dbuf.size);
-    dbuf_free(&dbuf);
-    return obj;
+    object = context->NewStringLen((const char *)dynamicBuffer.buffer, dynamicBuffer.size);
+    dynamicBufferFree(&dynamicBuffer);
+    return object;
 }
 
-static JSValue js_std_file_getByte(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv)
+static JSValue js_std_file_getByte(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues)
 {
-    FILE *f = js_std_file_get(ctx, this_val);
+    FILE *f = jsStdFileGet(context, thisValue);
     if (!f)
         return JS_EXCEPTION;
-    return ctx->NewInt32(fgetc(f));
+    return context->NewInt32(fgetc(f));
 }
 
-static JSValue js_std_file_putByte(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv)
+static JSValue js_std_file_putByte(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues)
 {
-    FILE *f = js_std_file_get(ctx, this_val);
+    FILE *f = jsStdFileGet(context, thisValue);
     int c;
     if (!f)
         return JS_EXCEPTION;
-    if (ctx->ToInt32(&c, argv[0]))
+    if (context->ToInt32(&c, argumentValues[0]))
         return JS_EXCEPTION;
     c = fputc(c, f);
-    return ctx->NewInt32(c);
+    return context->NewInt32(c);
 }
 
 /* urlGet */
@@ -1502,21 +1502,21 @@ static JSValue js_std_file_putByte(JSContext *ctx, JSValueConst this_val,
 #define URL_GET_PROGRAM "curl -s -i --"
 #define URL_GET_BUF_SIZE 4096
 
-static int http_get_header_line(FILE *f, char *buf, size_t buf_size,
-                                DynBuf *dbuf)
+static int httpGetHeaderLine(FILE *f, char *buffer, size_t buf_size,
+                                DynBuf *dynamicBuffer)
 {
     int c;
     char *p;
 
-    p = buf;
+    p = buffer;
     for(;;) {
         c = fgetc(f);
         if (c < 0)
             return -1;
-        if ((p - buf) < buf_size - 1)
+        if ((p - buffer) < buf_size - 1)
             *p++ = c;
-        if (dbuf)
-            dbuf_putc(dbuf, c);
+        if (dynamicBuffer)
+            dynamicBufferPutc(dynamicBuffer, c);
         if (c == '\n')
             break;
     }
@@ -1524,9 +1524,9 @@ static int http_get_header_line(FILE *f, char *buf, size_t buf_size,
     return 0;
 }
 
-static int http_get_status(const char *buf)
+static int httpGetStatus(const char *buffer)
 {
-    const char *p = buf;
+    const char *p = buffer;
     while (*p != ' ' && *p != '\0')
         p++;
     if (*p != ' ')
@@ -1536,167 +1536,167 @@ static int http_get_status(const char *buf)
     return atoi(p);
 }
 
-static JSValue js_std_urlGet(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv)
+static JSValue js_std_urlGet(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues)
 {
     const char *url;
-    DynBuf cmd_buf;
-    DynBuf data_buf_s, *data_buf = &data_buf_s;
-    DynBuf header_buf_s, *header_buf = &header_buf_s;
-    char *buf;
-    size_t i, len;
+    DynBuf cmdBuffer;
+    DynBuf dataBufferS, *dataBuffer = &dataBufferS;
+    DynBuf headerBufferS, *headerBuffer = &headerBufferS;
+    char *buffer;
+    size_t i, length;
     int status;
-    JSValue response = JS_UNDEFINED, ret_obj;
-    JSValueConst options_obj;
+    JSValue response = JS_UNDEFINED, returnValueObject;
+    JSValueConst optionsObject;
     FILE *f;
-    BOOL binary_flag, full_flag;
+    BOOL binaryFlag, fullFlag;
 
-    url = ctx->ToCString(argv[0]);
+    url = context->ToCString(argumentValues[0]);
     if (!url)
         return JS_EXCEPTION;
 
-    binary_flag = FALSE;
-    full_flag = FALSE;
+    binaryFlag = FALSE;
+    fullFlag = FALSE;
 
-    if (argc >= 2) {
-        options_obj = argv[1];
+    if (argumentCount >= 2) {
+        optionsObject = argumentValues[1];
 
-        if (get_bool_option(ctx, &binary_flag, options_obj, "binary"))
-            goto fail_obj;
+        if (getBoolOption(context, &binaryFlag, optionsObject, "binary"))
+            goto failObject;
 
-        if (get_bool_option(ctx, &full_flag, options_obj, "full")) {
-        fail_obj:
-            ctx->FreeCString(url);
+        if (getBoolOption(context, &fullFlag, optionsObject, "full")) {
+        failObject:
+            context->FreeCString(url);
             return JS_EXCEPTION;
         }
     }
 
-    js_std_dbuf_init(ctx, &cmd_buf);
-    dbuf_printf(&cmd_buf, "%s '", URL_GET_PROGRAM);
+    jsStdDynamicBufferInitialize(context, &cmdBuffer);
+    dynamicBufferPrintf(&cmdBuffer, "%s '", URL_GET_PROGRAM);
     for(i = 0; url[i] != '\0'; i++) {
         unsigned char c = url[i];
         switch (c) {
         case '\'':
             /* shell single quoted string does not support \' */
-            dbuf_putstr(&cmd_buf, "'\\''");
+            dynamicBufferPutstr(&cmdBuffer, "'\\''");
             break;
         case '[': case ']': case '{': case '}': case '\\':
             /* prevent interpretation by curl as range or set specification */
-            dbuf_putc(&cmd_buf, '\\');
+            dynamicBufferPutc(&cmdBuffer, '\\');
             /* FALLTHROUGH */
         default:
-            dbuf_putc(&cmd_buf, c);
+            dynamicBufferPutc(&cmdBuffer, c);
             break;
         }
     }
-    ctx->FreeCString(url);
-    dbuf_putstr(&cmd_buf, "'");
-    dbuf_putc(&cmd_buf, '\0');
-    if (dbuf_error(&cmd_buf)) {
-        dbuf_free(&cmd_buf);
+    context->FreeCString(url);
+    dynamicBufferPutstr(&cmdBuffer, "'");
+    dynamicBufferPutc(&cmdBuffer, '\0');
+    if (dynamicBufferError(&cmdBuffer)) {
+        dynamicBufferFree(&cmdBuffer);
         return JS_EXCEPTION;
     }
     //    printf("%s\n", (char *)cmd_buf.buf);
-    f = popen((char *)cmd_buf.buf, "r");
-    dbuf_free(&cmd_buf);
+    f = popen((char *)cmdBuffer.buffer, "r");
+    dynamicBufferFree(&cmdBuffer);
     if (!f) {
-        return ctx->ThrowTypeError("could not start curl");
+        return context->ThrowTypeError("could not start curl");
     }
 
-    js_std_dbuf_init(ctx, data_buf);
-    js_std_dbuf_init(ctx, header_buf);
+    jsStdDynamicBufferInitialize(context, dataBuffer);
+    jsStdDynamicBufferInitialize(context, headerBuffer);
 
-    buf = (char*)js_malloc(ctx, URL_GET_BUF_SIZE);
-    if (!buf)
+    buffer = (char*)jsMalloc(context, URL_GET_BUF_SIZE);
+    if (!buffer)
         goto fail;
 
     /* get the HTTP status */
-    if (http_get_header_line(f, buf, URL_GET_BUF_SIZE, NULL) < 0) {
+    if (httpGetHeaderLine(f, buffer, URL_GET_BUF_SIZE, NULL) < 0) {
         status = 0;
-        goto bad_header;
+        goto badHeader;
     }
-    status = http_get_status(buf);
-    if (!full_flag && !(status >= 200 && status <= 299)) {
-        goto bad_header;
+    status = httpGetStatus(buffer);
+    if (!fullFlag && !(status >= 200 && status <= 299)) {
+        goto badHeader;
     }
 
     /* wait until there is an empty line */
     for(;;) {
-        if (http_get_header_line(f, buf, URL_GET_BUF_SIZE, header_buf) < 0) {
-        bad_header:
+        if (httpGetHeaderLine(f, buffer, URL_GET_BUF_SIZE, headerBuffer) < 0) {
+        badHeader:
             response = JS_NULL;
             goto done;
         }
-        if (!strcmp(buf, "\r\n"))
+        if (!strcmp(buffer, "\r\n"))
             break;
     }
-    if (dbuf_error(header_buf))
+    if (dynamicBufferError(headerBuffer))
         goto fail;
-    header_buf->size -= 2; /* remove the trailing CRLF */
+    headerBuffer->size -= 2; /* remove the trailing CRLF */
 
     /* download the data */
     for(;;) {
-        len = fread(buf, 1, URL_GET_BUF_SIZE, f);
-        if (len == 0)
+        length = fread(buffer, 1, URL_GET_BUF_SIZE, f);
+        if (length == 0)
             break;
-        dbuf_put(data_buf, (uint8_t *)buf, len);
+        dynamicBufferPut(dataBuffer, (uint8_t *)buffer, length);
     }
-    if (dbuf_error(data_buf))
+    if (dynamicBufferError(dataBuffer))
         goto fail;
-    if (binary_flag) {
-        response = ctx->NewArrayBufferCopy(data_buf->buf, data_buf->size);
+    if (binaryFlag) {
+        response = context->NewArrayBufferCopy(dataBuffer->buffer, dataBuffer->size);
     } else {
-        response = ctx->NewStringLen((char *)data_buf->buf, data_buf->size);
+        response = context->NewStringLen((char *)dataBuffer->buffer, dataBuffer->size);
     }
     if (JS_IsException(response))
         goto fail;
  done:
-    js_free(ctx, buf);
-    buf = NULL;
+    jsFree(context, buffer);
+    buffer = NULL;
     pclose(f);
     f = NULL;
-    dbuf_free(data_buf);
-    data_buf = NULL;
+    dynamicBufferFree(dataBuffer);
+    dataBuffer = NULL;
 
-    if (full_flag) {
-        ret_obj = ctx->NewObject();
-        if (JS_IsException(ret_obj))
+    if (fullFlag) {
+        returnValueObject = context->NewObject();
+        if (JS_IsException(returnValueObject))
             goto fail;
-        ctx->DefinePropertyValueStr(ret_obj, CSTR("response"),
+        context->DefinePropertyValueStr(returnValueObject, CSTR("response"),
                                   response,
                                   JS_PROP_C_W_E);
         if (!JS_IsNull(response)) {
-            ctx->DefinePropertyValueStr(ret_obj, CSTR("responseHeaders"),
-                                      ctx->NewStringLen((char *)header_buf->buf,
-                                                      header_buf->size),
+            context->DefinePropertyValueStr(returnValueObject, CSTR("responseHeaders"),
+                                      context->NewStringLen((char *)headerBuffer->buffer,
+                                                      headerBuffer->size),
                                       JS_PROP_C_W_E);
-            ctx->DefinePropertyValueStr(ret_obj, CSTR("status"),
-                                      ctx->NewInt32(status),
+            context->DefinePropertyValueStr(returnValueObject, CSTR("status"),
+                                      context->NewInt32(status),
                                       JS_PROP_C_W_E);
         }
     } else {
-        ret_obj = response;
+        returnValueObject = response;
     }
-    dbuf_free(header_buf);
-    return ret_obj;
+    dynamicBufferFree(headerBuffer);
+    return returnValueObject;
  fail:
     if (f)
         pclose(f);
-    js_free(ctx, buf);
-    if (data_buf)
-        dbuf_free(data_buf);
-    if (header_buf)
-        dbuf_free(header_buf);
-    ctx->FreeValue(response);
+    jsFree(context, buffer);
+    if (dataBuffer)
+        dynamicBufferFree(dataBuffer);
+    if (headerBuffer)
+        dynamicBufferFree(headerBuffer);
+    context->FreeValue(response);
     return JS_EXCEPTION;
 }
 
-static JSClassDef js_std_file_class = {
+static JSClassDef jsStdFileClass = {
     "FILE",
-    .finalizer = js_std_file_finalizer,
+    .finalizer = jsStdFileFinalizer,
 };
 
-static const JSCFunctionListEntry js_std_error_props[] = {
+static const JSCFunctionListEntry jsStdErrorProperties[] = {
     /* various errno values */
 #define DEF(x) JS_PROP_INT32_DEF(#x, x, JS_PROP_CONFIGURABLE )
     DEF(EINVAL),
@@ -1713,110 +1713,110 @@ static const JSCFunctionListEntry js_std_error_props[] = {
 #undef DEF
 };
 
-static const JSCFunctionListEntry js_std_funcs[] = {
-    JS_CFUNC_DEF("exit", 1, js_std_exit ),
-    JS_CFUNC_DEF("gc", 0, js_std_gc ),
+static const JSCFunctionListEntry jsStdFunctions[] = {
+    JS_CFUNC_DEF("exit", 1, jsStdExit ),
+    JS_CFUNC_DEF("gc", 0, jsStdGc ),
     JS_CFUNC_DEF("evalScript", 1, js_evalScript ),
     JS_CFUNC_DEF("loadScript", 1, js_loadScript ),
-    JS_CFUNC_DEF("getenv", 1, js_std_getenv ),
-    JS_CFUNC_DEF("setenv", 2, js_std_setenv ),
-    JS_CFUNC_DEF("unsetenv", 1, js_std_unsetenv ),
-    JS_CFUNC_DEF("getenviron", 1, js_std_getenviron ),
+    JS_CFUNC_DEF("getenv", 1, jsStdGetenv ),
+    JS_CFUNC_DEF("setenv", 2, jsStdSetenv ),
+    JS_CFUNC_DEF("unsetenv", 1, jsStdUnsetenv ),
+    JS_CFUNC_DEF("getenviron", 1, jsStdGetenviron ),
     JS_CFUNC_DEF("urlGet", 1, js_std_urlGet ),
     JS_CFUNC_DEF("loadFile", 1, js_std_loadFile ),
-    JS_CFUNC_DEF("strerror", 1, js_std_strerror ),
+    JS_CFUNC_DEF("strerror", 1, jsStdStrerror ),
     JS_CFUNC_DEF("parseExtJSON", 1, js_std_parseExtJSON ),
 
     /* FILE I/O */
-    JS_CFUNC_DEF("open", 2, js_std_open ),
-    JS_CFUNC_DEF("popen", 2, js_std_popen ),
-    JS_CFUNC_DEF("fdopen", 2, js_std_fdopen ),
-    JS_CFUNC_DEF("tmpfile", 0, js_std_tmpfile ),
-    JS_CFUNC_MAGIC_DEF("puts", 1, js_std_file_puts, 0 ),
-    JS_CFUNC_DEF("printf", 1, js_std_printf ),
-    JS_CFUNC_DEF("sprintf", 1, js_std_sprintf ),
+    JS_CFUNC_DEF("open", 2, jsStdOpen ),
+    JS_CFUNC_DEF("popen", 2, jsStdPopen ),
+    JS_CFUNC_DEF("fdopen", 2, jsStdFdopen ),
+    JS_CFUNC_DEF("tmpfile", 0, jsStdTmpfile ),
+    JS_CFUNC_MAGIC_DEF("puts", 1, jsStdFilePuts, 0 ),
+    JS_CFUNC_DEF("printf", 1, jsStdPrintf ),
+    JS_CFUNC_DEF("sprintf", 1, jsStdSprintf ),
     JS_PROP_INT32_DEF("SEEK_SET", SEEK_SET, JS_PROP_CONFIGURABLE ),
     JS_PROP_INT32_DEF("SEEK_CUR", SEEK_CUR, JS_PROP_CONFIGURABLE ),
     JS_PROP_INT32_DEF("SEEK_END", SEEK_END, JS_PROP_CONFIGURABLE ),
-    JS_OBJECT_DEF("Error", js_std_error_props, countof(js_std_error_props), JS_PROP_CONFIGURABLE),
+    JS_OBJECT_DEF("Error", jsStdErrorProperties, countof(jsStdErrorProperties), JS_PROP_CONFIGURABLE),
     JS_CFUNC_DEF("__printObject", 1, js_std_file_printObject ),
     JS_CFUNC_DEF("__sprintObject", 1, js_std_file_sprintObject ),
 };
 
-static const JSCFunctionListEntry js_std_file_proto_funcs[] = {
-    JS_CFUNC_DEF("close", 0, js_std_file_close ),
-    JS_CFUNC_MAGIC_DEF("puts", 1, js_std_file_puts, 1 ),
-    JS_CFUNC_DEF("printf", 1, js_std_file_printf ),
-    JS_CFUNC_DEF("flush", 0, js_std_file_flush ),
-    JS_CFUNC_MAGIC_DEF("tell", 0, js_std_file_tell, 0 ),
-    JS_CFUNC_MAGIC_DEF("tello", 0, js_std_file_tell, 1 ),
-    JS_CFUNC_DEF("seek", 2, js_std_file_seek ),
-    JS_CFUNC_DEF("eof", 0, js_std_file_eof ),
-    JS_CFUNC_DEF("fileno", 0, js_std_file_fileno ),
-    JS_CFUNC_DEF("error", 0, js_std_file_error ),
-    JS_CFUNC_DEF("clearerr", 0, js_std_file_clearerr ),
-    JS_CFUNC_MAGIC_DEF("read", 3, js_std_file_read_write, 0 ),
-    JS_CFUNC_MAGIC_DEF("write", 3, js_std_file_read_write, 1 ),
-    JS_CFUNC_DEF("getline", 0, js_std_file_getline ),
+static const JSCFunctionListEntry jsStdFilePrototypeFunctions[] = {
+    JS_CFUNC_DEF("close", 0, jsStdFileClose ),
+    JS_CFUNC_MAGIC_DEF("puts", 1, jsStdFilePuts, 1 ),
+    JS_CFUNC_DEF("printf", 1, jsStdFilePrintf ),
+    JS_CFUNC_DEF("flush", 0, jsStdFileFlush ),
+    JS_CFUNC_MAGIC_DEF("tell", 0, jsStdFileTell, 0 ),
+    JS_CFUNC_MAGIC_DEF("tello", 0, jsStdFileTell, 1 ),
+    JS_CFUNC_DEF("seek", 2, jsStdFileSeek ),
+    JS_CFUNC_DEF("eof", 0, jsStdFileEof ),
+    JS_CFUNC_DEF("fileno", 0, jsStdFileFileno ),
+    JS_CFUNC_DEF("error", 0, jsStdFileError ),
+    JS_CFUNC_DEF("clearerr", 0, jsStdFileClearerr ),
+    JS_CFUNC_MAGIC_DEF("read", 3, jsStdFileReadWrite, 0 ),
+    JS_CFUNC_MAGIC_DEF("write", 3, jsStdFileReadWrite, 1 ),
+    JS_CFUNC_DEF("getline", 0, jsStdFileGetline ),
     JS_CFUNC_DEF("readAsString", 0, js_std_file_readAsString ),
     JS_CFUNC_DEF("getByte", 0, js_std_file_getByte ),
     JS_CFUNC_DEF("putByte", 1, js_std_file_putByte ),
     /* setvbuf, ...  */
 };
 
-static int js_std_init(JSContext *ctx, JSModuleDef *m)
+static int jsStdInitialize(JSContext *context, JSModuleDef *m)
 {
-    JSValue proto;
+    JSValue prototype;
 
     /* FILE class */
     /* the class ID is created once */
-    JS_NewClassID(&js_std_file_class_id, ctx->GetRuntime()->GetRuntimePal());
+    JS_NewClassID(&jsStdFileClassId, context->GetRuntime()->GetRuntimePal());
     /* the class is created once per runtime */
-    ctx->GetRuntime()->NewClass(js_std_file_class_id, &js_std_file_class);
-    proto = ctx->NewObject();
-    ctx->SetPropertyFunctionList(proto, js_std_file_proto_funcs,
-                               countof(js_std_file_proto_funcs));
-    ctx->SetClassProto(js_std_file_class_id, proto);
+    context->GetRuntime()->NewClass(jsStdFileClassId, &jsStdFileClass);
+    prototype = context->NewObject();
+    context->SetPropertyFunctionList(prototype, jsStdFilePrototypeFunctions,
+                               countof(jsStdFilePrototypeFunctions));
+    context->SetClassProto(jsStdFileClassId, prototype);
 
-    ctx->SetModuleExportList(m, js_std_funcs,
-                           countof(js_std_funcs));
-    ctx->SetModuleExport(m, CSTR("in"), js_new_std_file(ctx, stdin, FALSE, FALSE));
-    ctx->SetModuleExport(m, CSTR("out"), js_new_std_file(ctx, stdout, FALSE, FALSE));
-    ctx->SetModuleExport(m, CSTR("err"), js_new_std_file(ctx, stderr, FALSE, FALSE));
+    context->SetModuleExportList(m, jsStdFunctions,
+                           countof(jsStdFunctions));
+    context->SetModuleExport(m, CSTR("in"), jsNewStdFile(context, stdin, FALSE, FALSE));
+    context->SetModuleExport(m, CSTR("out"), jsNewStdFile(context, stdout, FALSE, FALSE));
+    context->SetModuleExport(m, CSTR("err"), jsNewStdFile(context, stderr, FALSE, FALSE));
     return 0;
 }
 
-JSModuleDef *js_init_module_std(JSContext *ctx, const char *module_name)
+JSModuleDef *jsInitializeModuleStd(JSContext *context, const char *module_name)
 {
     JSModuleDef *m;
-    m = ctx->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), js_std_init);
+    m = context->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), jsStdInitialize);
     if (!m)
         return NULL;
-    ctx->AddModuleExportList(m, js_std_funcs, countof(js_std_funcs));
-    ctx->AddModuleExport(m, CSTR("in"));
-    ctx->AddModuleExport(m, CSTR("out"));
-    ctx->AddModuleExport(m, CSTR("err"));
+    context->AddModuleExportList(m, jsStdFunctions, countof(jsStdFunctions));
+    context->AddModuleExport(m, CSTR("in"));
+    context->AddModuleExport(m, CSTR("out"));
+    context->AddModuleExport(m, CSTR("err"));
     return m;
 }
 
 /**********************************************************/
 /* 'os' object */
 
-static JSValue js_os_open(JSContext *ctx, JSValueConst this_val,
-                          int argc, JSValueConst *argv)
+static JSValue jsOsOpen(JSContext *context, JSValueConst thisValue,
+                          int argumentCount, JSValueConst *argumentValues)
 {
     const char *filename;
-    int flags, mode, ret;
+    int flags, mode, returnValue;
 
-    filename = ctx->ToCString(argv[0]);
+    filename = context->ToCString(argumentValues[0]);
     if (!filename)
         return JS_EXCEPTION;
-    if (ctx->ToInt32(&flags, argv[1]))
+    if (context->ToInt32(&flags, argumentValues[1]))
         goto fail;
-    if (argc >= 3 && !JS_IsUndefined(argv[2])) {
-        if (ctx->ToInt32(&mode, argv[2])) {
+    if (argumentCount >= 3 && !JS_IsUndefined(argumentValues[2])) {
+        if (context->ToInt32(&mode, argumentValues[2])) {
         fail:
-            ctx->FreeCString(filename);
+            context->FreeCString(filename);
             return JS_EXCEPTION;
         }
     } else {
@@ -1827,142 +1827,142 @@ static JSValue js_os_open(JSContext *ctx, JSValueConst this_val,
     if (!(flags & O_TEXT))
         flags |= O_BINARY;
 #endif
-    ret = js_get_errno(open(filename, flags, mode));
-    ctx->FreeCString(filename);
-    return ctx->NewInt32(ret);
+    returnValue = jsGetErrno(open(filename, flags, mode));
+    context->FreeCString(filename);
+    return context->NewInt32(returnValue);
 }
 
-static JSValue js_os_close(JSContext *ctx, JSValueConst this_val,
-                           int argc, JSValueConst *argv)
+static JSValue jsOsClose(JSContext *context, JSValueConst thisValue,
+                           int argumentCount, JSValueConst *argumentValues)
 {
-    int fd, ret;
-    if (ctx->ToInt32(&fd, argv[0]))
+    int functionDefinition, returnValue;
+    if (context->ToInt32(&functionDefinition, argumentValues[0]))
         return JS_EXCEPTION;
-    ret = js_get_errno(close(fd));
-    return ctx->NewInt32(ret);
+    returnValue = jsGetErrno(close(functionDefinition));
+    return context->NewInt32(returnValue);
 }
 
-static JSValue js_os_seek(JSContext *ctx, JSValueConst this_val,
-                          int argc, JSValueConst *argv)
+static JSValue jsOsSeek(JSContext *context, JSValueConst thisValue,
+                          int argumentCount, JSValueConst *argumentValues)
 {
-    int fd, whence;
-    int64_t pos, ret;
-    BOOL is_bigint;
+    int functionDefinition, whence;
+    int64_t position, returnValue;
+    BOOL isBigint;
 
-    if (ctx->ToInt32(&fd, argv[0]))
+    if (context->ToInt32(&functionDefinition, argumentValues[0]))
         return JS_EXCEPTION;
-    is_bigint = ctx->IsBigInt(argv[1]);
-    if (ctx->ToInt64Ext(&pos, argv[1]))
+    isBigint = context->IsBigInt(argumentValues[1]);
+    if (context->ToInt64Ext(&position, argumentValues[1]))
         return JS_EXCEPTION;
-    if (ctx->ToInt32(&whence, argv[2]))
+    if (context->ToInt32(&whence, argumentValues[2]))
         return JS_EXCEPTION;
-    ret = lseek(fd, pos, whence);
-    if (ret == -1)
-        ret = -errno;
-    if (is_bigint)
-        return ctx->NewBigInt64(ret);
+    returnValue = lseek(functionDefinition, position, whence);
+    if (returnValue == -1)
+        returnValue = -errno;
+    if (isBigint)
+        return context->NewBigInt64(returnValue);
     else
-        return ctx->NewInt64(ret);
+        return context->NewInt64(returnValue);
 }
 
-static JSValue js_os_read_write(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv, int magic)
+static JSValue jsOsReadWrite(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    int fd;
-    uint64_t pos, len;
+    int functionDefinition;
+    uint64_t position, length;
     size_t size;
-    ssize_t ret;
-    uint8_t *buf;
+    ssize_t returnValue;
+    uint8_t *buffer;
 
-    if (ctx->ToInt32(&fd, argv[0]))
+    if (context->ToInt32(&functionDefinition, argumentValues[0]))
         return JS_EXCEPTION;
-    if (ctx->ToIndex(&pos, argv[2]))
+    if (context->ToIndex(&position, argumentValues[2]))
         return JS_EXCEPTION;
-    if (ctx->ToIndex(&len, argv[3]))
+    if (context->ToIndex(&length, argumentValues[3]))
         return JS_EXCEPTION;
-    buf = ctx->GetArrayBuffer(&size, argv[1]);
-    if (!buf)
+    buffer = context->GetArrayBuffer(&size, argumentValues[1]);
+    if (!buffer)
         return JS_EXCEPTION;
-    if (pos + len > size)
-        return ctx->ThrowRangeError("read/write array buffer overflow");
+    if (position + length > size)
+        return context->ThrowRangeError("read/write array buffer overflow");
     if (magic)
-        ret = js_get_errno(write(fd, buf + pos, len));
+        returnValue = jsGetErrno(write(functionDefinition, buffer + position, length));
     else
-        ret = js_get_errno(read(fd, buf + pos, len));
-    return ctx->NewInt64(ret);
+        returnValue = jsGetErrno(read(functionDefinition, buffer + position, length));
+    return context->NewInt64(returnValue);
 }
 
-static JSValue js_os_isatty(JSContext *ctx, JSValueConst this_val,
-                            int argc, JSValueConst *argv)
+static JSValue jsOsIsatty(JSContext *context, JSValueConst thisValue,
+                            int argumentCount, JSValueConst *argumentValues)
 {
-    int fd;
-    if (ctx->ToInt32(&fd, argv[0]))
+    int functionDefinition;
+    if (context->ToInt32(&functionDefinition, argumentValues[0]))
         return JS_EXCEPTION;
-    return ctx->NewBool(isatty(fd));
+    return context->NewBool(isatty(functionDefinition));
 }
 
 #if defined(_WIN32)
-static JSValue js_os_ttyGetWinSize(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv)
+static JSValue js_os_ttyGetWinSize(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues)
 {
-    int fd;
+    int functionDefinition;
     HANDLE handle;
     CONSOLE_SCREEN_BUFFER_INFO info;
-    JSValue obj;
+    JSValue object;
 
-    if (ctx->ToInt32(&fd, argv[0]))
+    if (context->ToInt32(&functionDefinition, argumentValues[0]))
         return JS_EXCEPTION;
-    handle = (HANDLE)_get_osfhandle(fd);
+    handle = (HANDLE)_get_osfhandle(functionDefinition);
 
     if (!GetConsoleScreenBufferInfo(handle, &info))
         return JS_NULL;
-    obj = ctx->NewArray();
-    if (JS_IsException(obj))
-        return obj;
-    ctx->DefinePropertyValueUint32(obj, 0, ctx->NewInt32(info.dwSize.X), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueUint32(obj, 1, ctx->NewInt32(info.dwSize.Y), JS_PROP_C_W_E);
-    return obj;
+    object = context->NewArray();
+    if (JS_IsException(object))
+        return object;
+    context->DefinePropertyValueUint32(object, 0, context->NewInt32(info.dwSize.X), JS_PROP_C_W_E);
+    context->DefinePropertyValueUint32(object, 1, context->NewInt32(info.dwSize.Y), JS_PROP_C_W_E);
+    return object;
 }
 
 /* Windows 10 built-in VT100 emulation */
 #define __ENABLE_VIRTUAL_TERMINAL_PROCESSING 0x0004
 #define __ENABLE_VIRTUAL_TERMINAL_INPUT 0x0200
 
-static JSValue js_os_ttySetRaw(JSContext *ctx, JSValueConst this_val,
-                               int argc, JSValueConst *argv)
+static JSValue js_os_ttySetRaw(JSContext *context, JSValueConst thisValue,
+                               int argumentCount, JSValueConst *argumentValues)
 {
-    int fd;
+    int functionDefinition;
     HANDLE handle;
 
-    if (ctx->ToInt32(&fd, argv[0]))
+    if (context->ToInt32(&functionDefinition, argumentValues[0]))
         return JS_EXCEPTION;
-    handle = (HANDLE)_get_osfhandle(fd);
+    handle = (HANDLE)_get_osfhandle(functionDefinition);
     SetConsoleMode(handle, ENABLE_WINDOW_INPUT | __ENABLE_VIRTUAL_TERMINAL_INPUT);
-    _setmode(fd, _O_BINARY);
-    if (fd == 0) {
+    _setmode(functionDefinition, _O_BINARY);
+    if (functionDefinition == 0) {
         handle = (HANDLE)_get_osfhandle(1); /* corresponding output */
         SetConsoleMode(handle, ENABLE_PROCESSED_OUTPUT | ENABLE_WRAP_AT_EOL_OUTPUT | __ENABLE_VIRTUAL_TERMINAL_PROCESSING);
     }
     return JS_UNDEFINED;
 }
 #else
-static JSValue js_os_ttyGetWinSize(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv)
+static JSValue js_os_ttyGetWinSize(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues)
 {
-    int fd;
+    int functionDefinition;
     struct winsize ws;
-    JSValue obj;
+    JSValue object;
 
-    if (ctx->ToInt32(&fd, argv[0]))
+    if (context->ToInt32(&functionDefinition, argumentValues[0]))
         return JS_EXCEPTION;
-    if (ioctl(fd, TIOCGWINSZ, &ws) == 0 &&
-        ws.ws_col >= 4 && ws.ws_row >= 4) {
-        obj = ctx->NewArray();
-        if (JS_IsException(obj))
-            return obj;
-        ctx->DefinePropertyValueUint32(obj, 0, ctx->NewInt32(ws.ws_col), JS_PROP_C_W_E);
-        ctx->DefinePropertyValueUint32(obj, 1, ctx->NewInt32(ws.ws_row), JS_PROP_C_W_E);
-        return obj;
+    if (ioctl(functionDefinition, TIOCGWINSZ, &ws) == 0 &&
+        ws.wsCol >= 4 && ws.wsRow >= 4) {
+        object = context->NewArray();
+        if (JS_IsException(object))
+            return object;
+        context->DefinePropertyValueUint32(object, 0, context->NewInt32(ws.wsCol), JS_PROP_C_W_E);
+        context->DefinePropertyValueUint32(object, 1, context->NewInt32(ws.wsRow), JS_PROP_C_W_E);
+        return object;
     } else {
         return JS_NULL;
     }
@@ -1970,385 +1970,385 @@ static JSValue js_os_ttyGetWinSize(JSContext *ctx, JSValueConst this_val,
 
 static struct termios oldtty;
 
-static void term_exit(void)
+static void termExit(void)
 {
     tcsetattr(0, TCSANOW, &oldtty);
 }
 
 /* XXX: should add a way to go back to normal mode */
-static JSValue js_os_ttySetRaw(JSContext *ctx, JSValueConst this_val,
-                               int argc, JSValueConst *argv)
+static JSValue js_os_ttySetRaw(JSContext *context, JSValueConst thisValue,
+                               int argumentCount, JSValueConst *argumentValues)
 {
     struct termios tty;
-    int fd;
+    int functionDefinition;
 
-    if (ctx->ToInt32(&fd, argv[0]))
+    if (context->ToInt32(&functionDefinition, argumentValues[0]))
         return JS_EXCEPTION;
 
     memset(&tty, 0, sizeof(tty));
-    tcgetattr(fd, &tty);
+    tcgetattr(functionDefinition, &tty);
     oldtty = tty;
 
-    tty.c_iflag &= ~(IGNBRK|BRKINT|PARMRK|ISTRIP
+    tty.cIflag &= ~(IGNBRK|BRKINT|PARMRK|ISTRIP
                           |INLCR|IGNCR|ICRNL|IXON);
-    tty.c_oflag |= OPOST;
-    tty.c_lflag &= ~(ECHO|ECHONL|ICANON|IEXTEN);
-    tty.c_cflag &= ~(CSIZE|PARENB);
-    tty.c_cflag |= CS8;
-    tty.c_cc[VMIN] = 1;
-    tty.c_cc[VTIME] = 0;
+    tty.cOflag |= OPOST;
+    tty.cLflag &= ~(ECHO|ECHONL|ICANON|IEXTEN);
+    tty.cCflag &= ~(CSIZE|PARENB);
+    tty.cCflag |= CS8;
+    tty.cCc[VMIN] = 1;
+    tty.cCc[VTIME] = 0;
 
-    tcsetattr(fd, TCSANOW, &tty);
+    tcsetattr(functionDefinition, TCSANOW, &tty);
 
-    atexit(term_exit);
+    atexit(termExit);
     return JS_UNDEFINED;
 }
 
 #endif /* !_WIN32 */
 
-static JSValue js_os_remove(JSContext *ctx, JSValueConst this_val,
-                            int argc, JSValueConst *argv)
+static JSValue jsOsRemove(JSContext *context, JSValueConst thisValue,
+                            int argumentCount, JSValueConst *argumentValues)
 {
     const char *filename;
-    int ret;
+    int returnValue;
 
-    filename = ctx->ToCString(argv[0]);
+    filename = context->ToCString(argumentValues[0]);
     if (!filename)
         return JS_EXCEPTION;
 #if defined(_WIN32)
     {
         struct stat st;
         if (stat(filename, &st) == 0 && S_ISDIR(st.st_mode)) {
-            ret = rmdir(filename);
+            returnValue = rmdir(filename);
         } else {
-            ret = unlink(filename);
+            returnValue = unlink(filename);
         }
     }
 #else
-    ret = remove(filename);
+    returnValue = remove(filename);
 #endif
-    ret = js_get_errno(ret);
-    ctx->FreeCString(filename);
-    return ctx->NewInt32(ret);
+    returnValue = jsGetErrno(returnValue);
+    context->FreeCString(filename);
+    return context->NewInt32(returnValue);
 }
 
-static JSValue js_os_rename(JSContext *ctx, JSValueConst this_val,
-                            int argc, JSValueConst *argv)
+static JSValue jsOsRename(JSContext *context, JSValueConst thisValue,
+                            int argumentCount, JSValueConst *argumentValues)
 {
     const char *oldpath, *newpath;
-    int ret;
+    int returnValue;
 
-    oldpath = ctx->ToCString(argv[0]);
+    oldpath = context->ToCString(argumentValues[0]);
     if (!oldpath)
         return JS_EXCEPTION;
-    newpath = ctx->ToCString(argv[1]);
+    newpath = context->ToCString(argumentValues[1]);
     if (!newpath) {
-        ctx->FreeCString(oldpath);
+        context->FreeCString(oldpath);
         return JS_EXCEPTION;
     }
-    ret = js_get_errno(rename(oldpath, newpath));
-    ctx->FreeCString(oldpath);
-    ctx->FreeCString(newpath);
-    return ctx->NewInt32(ret);
+    returnValue = jsGetErrno(rename(oldpath, newpath));
+    context->FreeCString(oldpath);
+    context->FreeCString(newpath);
+    return context->NewInt32(returnValue);
 }
 
-static BOOL is_main_thread(JSRuntime *rt)
+static BOOL isMainThread(JSRuntime *runtime)
 {
-    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
-    return !ts->recv_pipe;
+    JSThreadState *ts = (JSThreadState*)runtime->GetRuntimeOpaque();
+    return !ts->recvPipe;
 }
 
-static JSOSRWHandler *find_rh(JSThreadState *ts, int fd)
+static JSOSRWHandler *findRh(JSThreadState *ts, int functionDefinition)
 {
     JSOSRWHandler *rh;
-    struct list_head *el;
+    struct listHead *el;
 
-    list_for_each(el, &ts->os_rw_handlers) {
-        rh = list_entry(el, JSOSRWHandler, link);
-        if (rh->fd == fd)
+    listForEach(el, &ts->osRwHandlers) {
+        rh = listEntry(el, JSOSRWHandler, link);
+        if (rh->functionDefinition == functionDefinition)
             return rh;
     }
     return NULL;
 }
 
-static void free_rw_handler(JSRuntime *rt, JSOSRWHandler *rh)
+static void freeRwHandler(JSRuntime *runtime, JSOSRWHandler *rh)
 {
     int i;
-    list_del(&rh->link);
+    listDel(&rh->link);
     for(i = 0; i < 2; i++) {
-        rt->FreeValue(rh->rw_func[i]);
+        runtime->FreeValue(rh->rwFunction[i]);
     }
-    rt->Free(rh);
+    runtime->Free(rh);
 }
 
-static JSValue js_os_setReadHandler(JSContext *ctx, JSValueConst this_val,
-                                    int argc, JSValueConst *argv, int magic)
+static JSValue js_os_setReadHandler(JSContext *context, JSValueConst thisValue,
+                                    int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
+    JSRuntime *runtime = context->GetRuntime();
+    JSThreadState *ts = (JSThreadState*)runtime->GetRuntimeOpaque();
     JSOSRWHandler *rh;
-    int fd;
+    int functionDefinition;
     JSValueConst func;
 
-    if (ctx->ToInt32(&fd, argv[0]))
+    if (context->ToInt32(&functionDefinition, argumentValues[0]))
         return JS_EXCEPTION;
-    func = argv[1];
+    func = argumentValues[1];
     if (JS_IsNull(func)) {
-        rh = find_rh(ts, fd);
+        rh = findRh(ts, functionDefinition);
         if (rh) {
-            ctx->FreeValue(rh->rw_func[magic]);
-            rh->rw_func[magic] = JS_NULL;
-            if (JS_IsNull(rh->rw_func[0]) &&
-                JS_IsNull(rh->rw_func[1])) {
+            context->FreeValue(rh->rwFunction[magic]);
+            rh->rwFunction[magic] = JS_NULL;
+            if (JS_IsNull(rh->rwFunction[0]) &&
+                JS_IsNull(rh->rwFunction[1])) {
                 /* remove the entry */
-                free_rw_handler(ctx->GetRuntime(), rh);
+                freeRwHandler(context->GetRuntime(), rh);
             }
         }
     } else {
-        if (!JS_IsFunction(ctx, func))
-            return ctx->ThrowTypeError("not a function");
-        rh = find_rh(ts, fd);
+        if (!JS_IsFunction(context, func))
+            return context->ThrowTypeError("not a function");
+        rh = findRh(ts, functionDefinition);
         if (!rh) {
-            rh = (JSOSRWHandler*)js_mallocz(ctx, sizeof(*rh));
+            rh = (JSOSRWHandler*)jsMallocz(context, sizeof(*rh));
             if (!rh)
                 return JS_EXCEPTION;
-            rh->fd = fd;
-            rh->rw_func[0] = JS_NULL;
-            rh->rw_func[1] = JS_NULL;
-            list_add_tail(&rh->link, &ts->os_rw_handlers);
+            rh->functionDefinition = functionDefinition;
+            rh->rwFunction[0] = JS_NULL;
+            rh->rwFunction[1] = JS_NULL;
+            listAddTail(&rh->link, &ts->osRwHandlers);
         }
-        ctx->FreeValue(rh->rw_func[magic]);
-        rh->rw_func[magic] = ctx->DupValue(func);
+        context->FreeValue(rh->rwFunction[magic]);
+        rh->rwFunction[magic] = context->DupValue(func);
     }
     return JS_UNDEFINED;
 }
 
-static JSOSSignalHandler *find_sh(JSThreadState *ts, int sig_num)
+static JSOSSignalHandler *findShape(JSThreadState *ts, int signatureNumber)
 {
-    JSOSSignalHandler *sh;
-    struct list_head *el;
-    list_for_each(el, &ts->os_signal_handlers) {
-        sh = list_entry(el, JSOSSignalHandler, link);
-        if (sh->sig_num == sig_num)
-            return sh;
+    JSOSSignalHandler *shape;
+    struct listHead *el;
+    listForEach(el, &ts->osSignalHandlers) {
+        shape = listEntry(el, JSOSSignalHandler, link);
+        if (shape->signatureNumber == signatureNumber)
+            return shape;
     }
     return NULL;
 }
 
-static void free_sh(JSRuntime *rt, JSOSSignalHandler *sh)
+static void freeShape(JSRuntime *runtime, JSOSSignalHandler *shape)
 {
-    list_del(&sh->link);
-    rt->FreeValue(sh->func);
-    rt->Free(sh);
+    listDel(&shape->link);
+    runtime->FreeValue(shape->func);
+    runtime->Free(shape);
 }
 
-static void os_signal_handler(int sig_num)
+static void osSignalHandler(int signatureNumber)
 {
-    os_pending_signals |= ((uint64_t)1 << sig_num);
+    osPendingSignals |= ((uint64_t)1 << signatureNumber);
 }
 
 #if defined(_WIN32)
-typedef void (*sighandler_t)(int sig_num);
+typedef void (*sighandler_t)(int signatureNumber);
 #endif
 
-static JSValue js_os_signal(JSContext *ctx, JSValueConst this_val,
-                            int argc, JSValueConst *argv)
+static JSValue jsOsSignal(JSContext *context, JSValueConst thisValue,
+                            int argumentCount, JSValueConst *argumentValues)
 {
-    JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
-    JSOSSignalHandler *sh;
-    uint32_t sig_num;
+    JSRuntime *runtime = context->GetRuntime();
+    JSThreadState *ts = (JSThreadState*)runtime->GetRuntimeOpaque();
+    JSOSSignalHandler *shape;
+    uint32_t signatureNumber;
     JSValueConst func;
     sighandler_t handler;
 
-    if (!is_main_thread(rt))
-        return ctx->ThrowTypeError("signal handler can only be set in the main thread");
+    if (!isMainThread(runtime))
+        return context->ThrowTypeError("signal handler can only be set in the main thread");
 
-    if (ctx->ToUint32(&sig_num, argv[0]))
+    if (context->ToUint32(&signatureNumber, argumentValues[0]))
         return JS_EXCEPTION;
-    if (sig_num >= 64)
-        return ctx->ThrowRangeError("invalid signal number");
-    func = argv[1];
+    if (signatureNumber >= 64)
+        return context->ThrowRangeError("invalid signal number");
+    func = argumentValues[1];
     /* func = null: SIG_DFL, func = undefined, SIG_IGN */
     if (JS_IsNull(func) || JS_IsUndefined(func)) {
-        sh = find_sh(ts, sig_num);
-        if (sh) {
-            free_sh(ctx->GetRuntime(), sh);
+        shape = findShape(ts, signatureNumber);
+        if (shape) {
+            freeShape(context->GetRuntime(), shape);
         }
         if (JS_IsNull(func))
             handler = SIG_DFL;
         else
             handler = SIG_IGN;
-        signal(sig_num, handler);
+        signal(signatureNumber, handler);
     } else {
-        if (!JS_IsFunction(ctx, func))
-            return ctx->ThrowTypeError("not a function");
-        sh = find_sh(ts, sig_num);
-        if (!sh) {
-            sh = (JSOSSignalHandler*)js_mallocz(ctx, sizeof(*sh));
-            if (!sh)
+        if (!JS_IsFunction(context, func))
+            return context->ThrowTypeError("not a function");
+        shape = findShape(ts, signatureNumber);
+        if (!shape) {
+            shape = (JSOSSignalHandler*)jsMallocz(context, sizeof(*shape));
+            if (!shape)
                 return JS_EXCEPTION;
-            sh->sig_num = sig_num;
-            list_add_tail(&sh->link, &ts->os_signal_handlers);
+            shape->signatureNumber = signatureNumber;
+            listAddTail(&shape->link, &ts->osSignalHandlers);
         }
-        ctx->FreeValue(sh->func);
-        sh->func = ctx->DupValue(func);
-        signal(sig_num, os_signal_handler);
+        context->FreeValue(shape->func);
+        shape->func = context->DupValue(func);
+        signal(signatureNumber, osSignalHandler);
     }
     return JS_UNDEFINED;
 }
 
-static int64_t get_time_ms(JSRuntime *rt)
+static int64_t getTimeMilliseconds(JSRuntime *runtime)
 {
     JSPalTime tv;
-    jspal_get_time_monotonic(rt->GetRuntimePal(), &tv);
+    jspal_get_time_monotonic(runtime->GetRuntimePal(), &tv);
     return (int64_t)tv.tv_sec * 1000 + (tv.tv_usec / 1000);
 }
 
-static int64_t get_time_ns(JSRuntime *rt)
+static int64_t getTimeNanoseconds(JSRuntime *runtime)
 {
     JSPalTime tv;
-    jspal_get_time_monotonic(rt->GetRuntimePal(), &tv);
+    jspal_get_time_monotonic(runtime->GetRuntimePal(), &tv);
     return (int64_t)tv.tv_sec * 1000000000 + (tv.tv_usec * 1000);
 }
 
-static JSValue js_os_now(JSContext *ctx, JSValue this_val,
-                         int argc, JSValue *argv)
+static JSValue jsOsNow(JSContext *context, JSValue thisValue,
+                         int argumentCount, JSValue *argumentValues)
 {
-    return ctx->NewFloat64((double)get_time_ns(ctx->GetRuntime()) / 1e6);
+    return context->NewFloat64((double)getTimeNanoseconds(context->GetRuntime()) / 1e6);
 }
 
-static void free_timer(JSRuntime *rt, JSOSTimer *th)
+static void freeTimer(JSRuntime *runtime, JSOSTimer *th)
 {
-    list_del(&th->link);
-    rt->FreeValue(th->func);
-    rt->Free(th);
+    listDel(&th->link);
+    runtime->FreeValue(th->func);
+    runtime->Free(th);
 }
 
-static JSValue js_os_setTimeout(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv)
+static JSValue js_os_setTimeout(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues)
 {
-    JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
+    JSRuntime *runtime = context->GetRuntime();
+    JSThreadState *ts = (JSThreadState*)runtime->GetRuntimeOpaque();
     int64_t delay;
     JSValueConst func;
     JSOSTimer *th;
 
-    func = argv[0];
-    if (!JS_IsFunction(ctx, func))
-        return ctx->ThrowTypeError("not a function");
-    if (ctx->ToInt64(&delay, argv[1]))
+    func = argumentValues[0];
+    if (!JS_IsFunction(context, func))
+        return context->ThrowTypeError("not a function");
+    if (context->ToInt64(&delay, argumentValues[1]))
         return JS_EXCEPTION;
-    th = (JSOSTimer*)js_mallocz(ctx, sizeof(*th));
+    th = (JSOSTimer*)jsMallocz(context, sizeof(*th));
     if (!th)
         return JS_EXCEPTION;
-    th->timer_id = ts->next_timer_id;
-    if (ts->next_timer_id == INT32_MAX)
-        ts->next_timer_id = 1;
+    th->timer_id = ts->nextTimerId;
+    if (ts->nextTimerId == INT32_MAX)
+        ts->nextTimerId = 1;
     else
-        ts->next_timer_id++;
-    th->timeout = get_time_ms(rt) + delay;
-    th->func = ctx->DupValue(func);
-    list_add_tail(&th->link, &ts->os_timers);
-    return ctx->NewInt32(th->timer_id);
+        ts->nextTimerId++;
+    th->timeout = getTimeMilliseconds(runtime) + delay;
+    th->func = context->DupValue(func);
+    listAddTail(&th->link, &ts->osTimers);
+    return context->NewInt32(th->timer_id);
 }
 
-static JSOSTimer *find_timer_by_id(JSThreadState *ts, int timer_id)
+static JSOSTimer *findTimerById(JSThreadState *ts, int timer_id)
 {
-    struct list_head *el;
+    struct listHead *el;
     if (timer_id <= 0)
         return NULL;
-    list_for_each(el, &ts->os_timers) {
-        JSOSTimer *th = list_entry(el, JSOSTimer, link);
+    listForEach(el, &ts->osTimers) {
+        JSOSTimer *th = listEntry(el, JSOSTimer, link);
         if (th->timer_id == timer_id)
             return th;
     }
     return NULL;
 }
 
-static JSValue js_os_clearTimeout(JSContext *ctx, JSValueConst this_val,
-                                  int argc, JSValueConst *argv)
+static JSValue js_os_clearTimeout(JSContext *context, JSValueConst thisValue,
+                                  int argumentCount, JSValueConst *argumentValues)
 {
-    JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
+    JSRuntime *runtime = context->GetRuntime();
+    JSThreadState *ts = (JSThreadState*)runtime->GetRuntimeOpaque();
     JSOSTimer *th;
     int timer_id;
 
-    if (ctx->ToInt32(&timer_id, argv[0]))
+    if (context->ToInt32(&timer_id, argumentValues[0]))
         return JS_EXCEPTION;
-    th = find_timer_by_id(ts, timer_id);
+    th = findTimerById(ts, timer_id);
     if (!th)
         return JS_UNDEFINED;
-    free_timer(rt, th);
+    freeTimer(runtime, th);
     return JS_UNDEFINED;
 }
 
 /* return a promise */
-static JSValue js_os_sleepAsync(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv)
+static JSValue js_os_sleepAsync(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues)
 {
-    JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
+    JSRuntime *runtime = context->GetRuntime();
+    JSThreadState *ts = (JSThreadState*)runtime->GetRuntimeOpaque();
     int64_t delay;
     JSOSTimer *th;
-    JSValue promise, resolving_funcs[2];
+    JSValue promise, resolvingFunctions[2];
 
-    if (ctx->ToInt64(&delay, argv[0]))
+    if (context->ToInt64(&delay, argumentValues[0]))
         return JS_EXCEPTION;
-    promise = ctx->NewPromiseCapability(resolving_funcs);
+    promise = context->NewPromiseCapability(resolvingFunctions);
     if (JS_IsException(promise))
         return JS_EXCEPTION;
 
-    th = (JSOSTimer*)js_mallocz(ctx, sizeof(*th));
+    th = (JSOSTimer*)jsMallocz(context, sizeof(*th));
     if (!th) {
-        ctx->FreeValue(promise);
-        ctx->FreeValue(resolving_funcs[0]);
-        ctx->FreeValue(resolving_funcs[1]);
+        context->FreeValue(promise);
+        context->FreeValue(resolvingFunctions[0]);
+        context->FreeValue(resolvingFunctions[1]);
         return JS_EXCEPTION;
     }
     th->timer_id = -1;
-    th->timeout = get_time_ms(rt) + delay;
-    th->func = ctx->DupValue(resolving_funcs[0]);
-    list_add_tail(&th->link, &ts->os_timers);
-    ctx->FreeValue(resolving_funcs[0]);
-    ctx->FreeValue(resolving_funcs[1]);
+    th->timeout = getTimeMilliseconds(runtime) + delay;
+    th->func = context->DupValue(resolvingFunctions[0]);
+    listAddTail(&th->link, &ts->osTimers);
+    context->FreeValue(resolvingFunctions[0]);
+    context->FreeValue(resolvingFunctions[1]);
     return promise;
 }
 
-static void call_handler(JSContext *ctx, JSValueConst func)
+static void callHandler(JSContext *context, JSValueConst func)
 {
-    JSValue ret, func1;
+    JSValue returnValue, func1;
     /* 'func' might be destroyed when calling itself (if it frees the
        handler), so must take extra care */
-    func1 = ctx->DupValue(func);
-    ret = ctx->Call(func1, JS_UNDEFINED, 0, NULL);
-    ctx->FreeValue(func1);
-    if (JS_IsException(ret))
-        js_std_dump_error(ctx);
-    ctx->FreeValue(ret);
+    func1 = context->DupValue(func);
+    returnValue = context->Call(func1, JS_UNDEFINED, 0, NULL);
+    context->FreeValue(func1);
+    if (JS_IsException(returnValue))
+        jsStdDumpError(context);
+    context->FreeValue(returnValue);
 }
 
 #ifdef USE_WORKER
 
 #ifdef _WIN32
 
-static int js_waker_init(JSWaker *w)
+static int jsWakerInitialize(JSWaker *w)
 {
     w->handle = CreateEvent(NULL, TRUE, FALSE, NULL);
     return w->handle ? 0 : -1;
 }
 
-static void js_waker_signal(JSWaker *w)
+static void jsWakerSignal(JSWaker *w)
 {
     SetEvent(w->handle);
 }
 
-static void js_waker_clear(JSWaker *w)
+static void jsWakerClear(JSWaker *w)
 {
     ResetEvent(w->handle);
 }
 
-static void js_waker_close(JSWaker *w)
+static void jsWakerClose(JSWaker *w)
 {
     CloseHandle(w->handle);
     w->handle = INVALID_HANDLE_VALUE;
@@ -2356,7 +2356,7 @@ static void js_waker_close(JSWaker *w)
 
 #else // !_WIN32
 
-static int js_waker_init(JSWaker *w)
+static int jsWakerInitialize(JSWaker *w)
 {
     int fds[2];
 
@@ -2364,113 +2364,113 @@ static int js_waker_init(JSWaker *w)
         return -1;
     fcntl(fds[0], F_SETFL, fcntl(fds[0], F_GETFL) | O_NONBLOCK);
     fcntl(fds[1], F_SETFL, fcntl(fds[1], F_GETFL) | O_NONBLOCK);
-    w->read_fd = fds[0];
-    w->write_fd = fds[1];
+    w->readFunctionDefinition = fds[0];
+    w->writeFunctionDefinition = fds[1];
     return 0;
 }
 
-static void js_waker_signal(JSWaker *w)
+static void jsWakerSignal(JSWaker *w)
 {
-    int ret;
+    int returnValue;
 
     for(;;) {
-        ret = write(w->write_fd, "", 1);
-        if (ret == 1)
+        returnValue = write(w->writeFunctionDefinition, "", 1);
+        if (returnValue == 1)
             break;
         /* if errno = EAGAIN the pipe is full and we consider it is
            likely that the poll() will be waked anyway, so we don't
            need to block */
-        if (ret < 0 && errno != EINTR)
+        if (returnValue < 0 && errno != EINTR)
             break;
     }
 }
 
-static void js_waker_clear(JSWaker *w)
+static void jsWakerClear(JSWaker *w)
 {
-    uint8_t buf[16];
-    int ret;
+    uint8_t buffer[16];
+    int returnValue;
 
     for(;;) {
-        ret = read(w->read_fd, buf, sizeof(buf));
-        if (ret >= 0)
+        returnValue = read(w->readFunctionDefinition, buffer, sizeof(buffer));
+        if (returnValue >= 0)
             break;
         if (errno != EAGAIN && errno != EINTR)
             break;
     }
 }
 
-static void js_waker_close(JSWaker *w)
+static void jsWakerClose(JSWaker *w)
 {
-    close(w->read_fd);
-    close(w->write_fd);
-    w->read_fd = -1;
-    w->write_fd = -1;
+    close(w->readFunctionDefinition);
+    close(w->writeFunctionDefinition);
+    w->readFunctionDefinition = -1;
+    w->writeFunctionDefinition = -1;
 }
 
 #endif // _WIN32
 
-static void js_free_message(JSWorkerMessage *msg);
+static void jsFreeMessage(JSWorkerMessage *msg);
 
 /* return 1 if a message was handled, 0 if no message */
-static int handle_posted_message(JSRuntime *rt, JSContext *ctx,
+static int handlePostedMessage(JSRuntime *runtime, JSContext *context,
                                  JSWorkerMessageHandler *port)
 {
-    JSPal *pal = rt->GetRuntimePal();
-    JSWorkerMessagePipe *ps = port->recv_pipe;
-    int ret;
-    struct list_head *el;
+    JSPal *pal = runtime->GetRuntimePal();
+    JSWorkerMessagePipe *ps = port->recvPipe;
+    int returnValue;
+    struct listHead *el;
     JSWorkerMessage *msg;
-    JSValue obj, data_obj, func, retval;
+    JSValue object, dataObject, func, retval;
 
     pthread_mutex_lock(&ps->mutex);
-    if (!list_empty(&ps->msg_queue)) {
-        el = ps->msg_queue.next;
-        msg = list_entry(el, JSWorkerMessage, link);
+    if (!listEmpty(&ps->msgQueue)) {
+        el = ps->msgQueue.next;
+        msg = listEntry(el, JSWorkerMessage, link);
 
         /* remove the message from the queue */
-        list_del(&msg->link);
+        listDel(&msg->link);
 
-        if (list_empty(&ps->msg_queue))
-            js_waker_clear(&ps->waker);
+        if (listEmpty(&ps->msgQueue))
+            jsWakerClear(&ps->waker);
 
         pthread_mutex_unlock(&ps->mutex);
 
         /* 'func' might be destroyed when calling itself (if it frees the
            handler), so must take extra care */
-        func = ctx->DupValue(port->on_message_func);
+        func = context->DupValue(port->onMessageFunction);
 
-        data_obj = ctx->ReadObject(msg->data, msg->data_len,
+        dataObject = context->ReadObject(msg->data, msg->data_len,
                                  JS_READ_OBJ_SAB | JS_READ_OBJ_REFERENCE);
 
-        js_free_message(msg);
+        jsFreeMessage(msg);
 
-        if (JS_IsException(data_obj))
+        if (JS_IsException(dataObject))
             goto fail;
-        obj = ctx->NewObject();
-        if (JS_IsException(obj)) {
-            ctx->FreeValue(data_obj);
+        object = context->NewObject();
+        if (JS_IsException(object)) {
+            context->FreeValue(dataObject);
             goto fail;
         }
-        ctx->DefinePropertyValueStr(obj, CSTR("data"), data_obj, JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("data"), dataObject, JS_PROP_C_W_E);
 
-        retval = ctx->Call(func, JS_UNDEFINED, 1, (JSValueConst *)&obj);
-        ctx->FreeValue(obj);
+        retval = context->Call(func, JS_UNDEFINED, 1, (JSValueConst *)&object);
+        context->FreeValue(object);
         if (JS_IsException(retval)) {
         fail:
-            js_std_dump_error(ctx);
+            jsStdDumpError(context);
         } else {
-            ctx->FreeValue(retval);
+            context->FreeValue(retval);
         }
-        ctx->FreeValue(func);
-        ret = 1;
+        context->FreeValue(func);
+        returnValue = 1;
     } else {
         pthread_mutex_unlock(&ps->mutex);
-        ret = 0;
+        returnValue = 0;
     }
-    return ret;
+    return returnValue;
 }
 #else
-static int handle_posted_message(JSRuntime *rt, JSContext *ctx,
+static int handlePostedMessage(JSRuntime *runtime, JSContext *context,
                                  JSWorkerMessageHandler *port)
 {
     return 0;
@@ -2479,105 +2479,105 @@ static int handle_posted_message(JSRuntime *rt, JSContext *ctx,
 
 #if defined(_WIN32)
 
-static int js_os_poll(JSContext *ctx)
+static int jsOsPoll(JSContext *context)
 {
-    JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
-    int min_delay, count;
-    int64_t cur_time, delay;
+    JSRuntime *runtime = context->GetRuntime();
+    JSThreadState *ts = (JSThreadState*)runtime->GetRuntimeOpaque();
+    int minimumDelay, count;
+    int64_t currentTime, delay;
     JSOSRWHandler *rh;
-    struct list_head *el;
+    struct listHead *el;
     HANDLE handles[MAXIMUM_WAIT_OBJECTS]; // 64
 
     /* XXX: handle signals if useful */
 
-    delay = ctx->AtomicsPollWaiters();
+    delay = context->AtomicsPollWaiters();
 
-    if (list_empty(&ts->os_rw_handlers) && list_empty(&ts->os_timers) &&
-        list_empty(&ts->port_list) && delay < 0) {
+    if (listEmpty(&ts->osRwHandlers) && listEmpty(&ts->osTimers) &&
+        listEmpty(&ts->portList) && delay < 0) {
         return -1; /* no more events */
     }
     
-    min_delay = 10000;
-    if (delay >= 0 && delay < min_delay)
-        min_delay = delay;
+    minimumDelay = 10000;
+    if (delay >= 0 && delay < minimumDelay)
+        minimumDelay = delay;
 
-    if (!list_empty(&ts->os_timers)) {
-        cur_time = get_time_ms(rt);
-        list_for_each(el, &ts->os_timers) {
-            JSOSTimer *th = list_entry(el, JSOSTimer, link);
-            delay = th->timeout - cur_time;
+    if (!listEmpty(&ts->osTimers)) {
+        currentTime = getTimeMilliseconds(runtime);
+        listForEach(el, &ts->osTimers) {
+            JSOSTimer *th = listEntry(el, JSOSTimer, link);
+            delay = th->timeout - currentTime;
             if (delay <= 0) {
                 JSValue func;
                 /* the timer expired */
                 func = th->func;
                 th->func = JS_UNDEFINED;
-                free_timer(rt, th);
-                call_handler(ctx, func);
-                ctx->FreeValue(func);
+                freeTimer(runtime, th);
+                callHandler(context, func);
+                context->FreeValue(func);
                 return 0;
-            } else if (delay < min_delay) {
-                min_delay = delay;
+            } else if (delay < minimumDelay) {
+                minimumDelay = delay;
             }
         }
     }
 
     count = 0;
-    list_for_each(el, &ts->os_rw_handlers) {
-        rh = list_entry(el, JSOSRWHandler, link);
-        if (rh->fd == 0 && !JS_IsNull(rh->rw_func[0])) {
+    listForEach(el, &ts->osRwHandlers) {
+        rh = listEntry(el, JSOSRWHandler, link);
+        if (rh->functionDefinition == 0 && !JS_IsNull(rh->rwFunction[0])) {
             if (count == (int)countof(handles))
                 break;
-            handles[count++] = (HANDLE)_get_osfhandle(rh->fd); // stdin
+            handles[count++] = (HANDLE)_get_osfhandle(rh->functionDefinition); // stdin
         }
     }
 
-    list_for_each(el, &ts->port_list) {
-        JSWorkerMessageHandler *port = list_entry(el, JSWorkerMessageHandler, link);
-        if (JS_IsNull(port->on_message_func))
+    listForEach(el, &ts->portList) {
+        JSWorkerMessageHandler *port = listEntry(el, JSWorkerMessageHandler, link);
+        if (JS_IsNull(port->onMessageFunction))
             continue;
         if (count == (int)countof(handles))
             break;
-        handles[count++] = port->recv_pipe->waker.handle;
+        handles[count++] = port->recvPipe->waker.handle;
     }
 
     if (count < (int)countof(handles)) {
-        handles[count++] = ts->atomics_async_waker.handle;
+        handles[count++] = ts->atomicsAsyncWaker.handle;
     }
     
     if (count > 0) {
-        DWORD ret, timeout = INFINITE;
-        if (min_delay != -1)
-            timeout = min_delay;
-        ret = WaitForMultipleObjects(count, handles, FALSE, timeout);
+        DWORD returnValue, timeout = INFINITE;
+        if (minimumDelay != -1)
+            timeout = minimumDelay;
+        returnValue = WaitForMultipleObjects(count, handles, FALSE, timeout);
 
-        if (ret < count) {
-            list_for_each(el, &ts->os_rw_handlers) {
-                rh = list_entry(el, JSOSRWHandler, link);
-                if (rh->fd == 0 && !JS_IsNull(rh->rw_func[0])) {
-                    call_handler(ctx, rh->rw_func[0]);
+        if (returnValue < count) {
+            listForEach(el, &ts->osRwHandlers) {
+                rh = listEntry(el, JSOSRWHandler, link);
+                if (rh->functionDefinition == 0 && !JS_IsNull(rh->rwFunction[0])) {
+                    callHandler(context, rh->rwFunction[0]);
                     /* must stop because the list may have been modified */
                     goto done;
                 }
             }
 
-            list_for_each(el, &ts->port_list) {
-                JSWorkerMessageHandler *port = list_entry(el, JSWorkerMessageHandler, link);
-                if (!JS_IsNull(port->on_message_func)) {
-                    JSWorkerMessagePipe *ps = port->recv_pipe;
-                    if (ps->waker.handle == handles[ret]) {
-                        if (handle_posted_message(rt, ctx, port))
+            listForEach(el, &ts->portList) {
+                JSWorkerMessageHandler *port = listEntry(el, JSWorkerMessageHandler, link);
+                if (!JS_IsNull(port->onMessageFunction)) {
+                    JSWorkerMessagePipe *ps = port->recvPipe;
+                    if (ps->waker.handle == handles[returnValue]) {
+                        if (handlePostedMessage(runtime, context, port))
                             goto done;
                     }
                 }
             }
 
-            if (ts->atomics_async_waker.handle == handles[ret]) {
-                js_waker_clear(&ts->atomics_async_waker);
+            if (ts->atomicsAsyncWaker.handle == handles[returnValue]) {
+                jsWakerClear(&ts->atomicsAsyncWaker);
             }
         }
     } else {
-        Sleep(min_delay);
+        Sleep(minimumDelay);
     }
  done:
     return 0;
@@ -2585,152 +2585,152 @@ static int js_os_poll(JSContext *ctx)
 
 #else
 
-static no_inline int js_poll_expand(JSThreadState *ts)
+static noInline int jsPollExpand(JSThreadState *ts)
 {
-    struct pollfd *new_fds;
-    int new_size = max_int(ts->poll_fds_size +
-                           ts->poll_fds_size / 2, 16);
-    new_fds = realloc(ts->poll_fds, new_size * sizeof(struct pollfd));
-    if (!new_fds)
+    struct pollfd *newFds;
+    int new_size = maximumInt(ts->pollFdsSize +
+                           ts->pollFdsSize / 2, 16);
+    newFds = realloc(ts->pollFds, new_size * sizeof(struct pollfd));
+    if (!newFds)
         return -1;
-    ts->poll_fds = new_fds;
-    ts->poll_fds_size = new_size;
+    ts->pollFds = newFds;
+    ts->pollFdsSize = new_size;
     return 0;
 }
 
-static int js_poll_add_poll_fd(JSThreadState *ts, int *pnfds, int fd, int events)
+static int jsPollAddPollFunctionDefinition(JSThreadState *ts, int *pnfds, int functionDefinition, int events)
 {
     struct pollfd *fds;
     int nfds;
     nfds = *pnfds;
-    if (unlikely(nfds >= ts->poll_fds_size)) {
-        if (js_poll_expand(ts))
+    if (unlikely(nfds >= ts->pollFdsSize)) {
+        if (jsPollExpand(ts))
             return -1;
     }
-    fds = &ts->poll_fds[nfds++];
-    fds->fd = fd;
+    fds = &ts->pollFds[nfds++];
+    fds->functionDefinition = functionDefinition;
     fds->events = events;
     fds->revents = 0;
     *pnfds = nfds;
     return 0;
 }
 
-static int js_os_poll(JSContext *ctx)
+static int jsOsPoll(JSContext *context)
 {
-    JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = rt->GetRuntimeOpaque();
-    int min_delay, nfds, atomics_async_waker_fd_index;
-    int64_t cur_time, delay;
+    JSRuntime *runtime = context->GetRuntime();
+    JSThreadState *ts = runtime->GetRuntimeOpaque();
+    int minimumDelay, nfds, atomicsAsyncWakerFunctionDefinitionIndex;
+    int64_t currentTime, delay;
     JSOSRWHandler *rh;
-    struct list_head *el;
+    struct listHead *el;
 
     /* only check signals in the main thread */
-    if (!ts->recv_pipe &&
-        unlikely(os_pending_signals != 0)) {
-        JSOSSignalHandler *sh;
+    if (!ts->recvPipe &&
+        unlikely(osPendingSignals != 0)) {
+        JSOSSignalHandler *shape;
         uint64_t mask;
 
-        list_for_each(el, &ts->os_signal_handlers) {
-            sh = list_entry(el, JSOSSignalHandler, link);
-            mask = (uint64_t)1 << sh->sig_num;
-            if (os_pending_signals & mask) {
-                os_pending_signals &= ~mask;
-                call_handler(ctx, sh->func);
+        listForEach(el, &ts->osSignalHandlers) {
+            shape = listEntry(el, JSOSSignalHandler, link);
+            mask = (uint64_t)1 << shape->signatureNumber;
+            if (osPendingSignals & mask) {
+                osPendingSignals &= ~mask;
+                callHandler(context, shape->func);
                 return 0;
             }
         }
     }
 
-    delay = ctx->AtomicsPollWaiters();
+    delay = context->AtomicsPollWaiters();
 
-    if (list_empty(&ts->os_rw_handlers) && list_empty(&ts->os_timers) &&
-        list_empty(&ts->port_list) && delay < 0)
+    if (listEmpty(&ts->osRwHandlers) && listEmpty(&ts->osTimers) &&
+        listEmpty(&ts->portList) && delay < 0)
         return -1; /* no more events */
 
-    min_delay = 10000;
-    if (delay >= 0 && delay < min_delay)
-        min_delay = delay;
+    minimumDelay = 10000;
+    if (delay >= 0 && delay < minimumDelay)
+        minimumDelay = delay;
     
-    if (!list_empty(&ts->os_timers)) {
-        cur_time = get_time_ms(rt);
-        list_for_each(el, &ts->os_timers) {
-            JSOSTimer *th = list_entry(el, JSOSTimer, link);
-            delay = th->timeout - cur_time;
+    if (!listEmpty(&ts->osTimers)) {
+        currentTime = getTimeMilliseconds(runtime);
+        listForEach(el, &ts->osTimers) {
+            JSOSTimer *th = listEntry(el, JSOSTimer, link);
+            delay = th->timeout - currentTime;
             if (delay <= 0) {
                 JSValue func;
                 /* the timer expired */
                 func = th->func;
                 th->func = JS_UNDEFINED;
-                free_timer(rt, th);
-                call_handler(ctx, func);
-                ctx->FreeValue(func);
+                freeTimer(runtime, th);
+                callHandler(context, func);
+                context->FreeValue(func);
                 return 0;
-            } else if (delay < min_delay) {
-                min_delay = delay;
+            } else if (delay < minimumDelay) {
+                minimumDelay = delay;
             }
         }
     }
     
     nfds = 0;
-    list_for_each(el, &ts->os_rw_handlers) {
+    listForEach(el, &ts->osRwHandlers) {
         int events;
 
-        rh = list_entry(el, JSOSRWHandler, link);
+        rh = listEntry(el, JSOSRWHandler, link);
         events = 0;
-        if (!JS_IsNull(rh->rw_func[0]))
+        if (!JS_IsNull(rh->rwFunction[0]))
             events |= POLLIN;
-        if (!JS_IsNull(rh->rw_func[1]))
+        if (!JS_IsNull(rh->rwFunction[1]))
             events |= POLLOUT;
         if (events) {
-            rh->poll_fd_index = nfds;
-            if (js_poll_add_poll_fd(ts, &nfds, rh->fd, events))
+            rh->pollFunctionDefinitionIndex = nfds;
+            if (jsPollAddPollFunctionDefinition(ts, &nfds, rh->functionDefinition, events))
                 return -1;
         }
     }
 
-    list_for_each(el, &ts->port_list) {
-        JSWorkerMessageHandler *port = list_entry(el, JSWorkerMessageHandler, link);
-        if (!JS_IsNull(port->on_message_func)) {
-            JSWorkerMessagePipe *ps = port->recv_pipe;
-            port->poll_fd_index = nfds;
-            if (js_poll_add_poll_fd(ts, &nfds, ps->waker.read_fd, POLLIN))
+    listForEach(el, &ts->portList) {
+        JSWorkerMessageHandler *port = listEntry(el, JSWorkerMessageHandler, link);
+        if (!JS_IsNull(port->onMessageFunction)) {
+            JSWorkerMessagePipe *ps = port->recvPipe;
+            port->pollFunctionDefinitionIndex = nfds;
+            if (jsPollAddPollFunctionDefinition(ts, &nfds, ps->waker.readFunctionDefinition, POLLIN))
                 return -1;
         }
     }
 
-    atomics_async_waker_fd_index = nfds;
-    if (js_poll_add_poll_fd(ts, &nfds, ts->atomics_async_waker.read_fd, POLLIN))
+    atomicsAsyncWakerFunctionDefinitionIndex = nfds;
+    if (jsPollAddPollFunctionDefinition(ts, &nfds, ts->atomicsAsyncWaker.readFunctionDefinition, POLLIN))
         return -1;
 
-    nfds = poll(ts->poll_fds, nfds, min_delay);
+    nfds = poll(ts->pollFds, nfds, minimumDelay);
     if (nfds > 0) {
-        list_for_each(el, &ts->os_rw_handlers) {
-            rh = list_entry(el, JSOSRWHandler, link);
-            if (!JS_IsNull(rh->rw_func[0]) &&
-                (ts->poll_fds[rh->poll_fd_index].revents & (POLLERR | POLLHUP | POLLNVAL | POLLIN))) {
-                call_handler(ctx, rh->rw_func[0]);
+        listForEach(el, &ts->osRwHandlers) {
+            rh = listEntry(el, JSOSRWHandler, link);
+            if (!JS_IsNull(rh->rwFunction[0]) &&
+                (ts->pollFds[rh->pollFunctionDefinitionIndex].revents & (POLLERR | POLLHUP | POLLNVAL | POLLIN))) {
+                callHandler(context, rh->rwFunction[0]);
                 /* must stop because the list may have been modified */
                 goto done;
             }
-            if (!JS_IsNull(rh->rw_func[1]) &&
-                (ts->poll_fds[rh->poll_fd_index].revents & (POLLERR | POLLHUP | POLLNVAL | POLLOUT))) {
-                call_handler(ctx, rh->rw_func[1]);
+            if (!JS_IsNull(rh->rwFunction[1]) &&
+                (ts->pollFds[rh->pollFunctionDefinitionIndex].revents & (POLLERR | POLLHUP | POLLNVAL | POLLOUT))) {
+                callHandler(context, rh->rwFunction[1]);
                 /* must stop because the list may have been modified */
                 goto done;
             }
         }
 
-        list_for_each(el, &ts->port_list) {
-            JSWorkerMessageHandler *port = list_entry(el, JSWorkerMessageHandler, link);
-            if (!JS_IsNull(port->on_message_func)) {
-                if (ts->poll_fds[port->poll_fd_index].revents != 0) {
-                    if (handle_posted_message(rt, ctx, port))
+        listForEach(el, &ts->portList) {
+            JSWorkerMessageHandler *port = listEntry(el, JSWorkerMessageHandler, link);
+            if (!JS_IsNull(port->onMessageFunction)) {
+                if (ts->pollFds[port->pollFunctionDefinitionIndex].revents != 0) {
+                    if (handlePostedMessage(runtime, context, port))
                         goto done;
                 }
             }
         }
-        if (ts->poll_fds[atomics_async_waker_fd_index].revents != 0) {
-            js_waker_clear(&ts->atomics_async_waker);
+        if (ts->pollFds[atomicsAsyncWakerFunctionDefinitionIndex].revents != 0) {
+            jsWakerClear(&ts->atomicsAsyncWaker);
         }
     }
  done:
@@ -2738,251 +2738,251 @@ static int js_os_poll(JSContext *ctx)
 }
 #endif /* !_WIN32 */
 
-static JSValue make_obj_error(JSContext *ctx,
-                              JSValue obj,
-                              int err)
+static JSValue makeObjectError(JSContext *context,
+                              JSValue object,
+                              int error)
 {
-    JSValue arr;
-    if (JS_IsException(obj))
-        return obj;
-    arr = ctx->NewArray();
-    if (JS_IsException(arr))
+    JSValue array;
+    if (JS_IsException(object))
+        return object;
+    array = context->NewArray();
+    if (JS_IsException(array))
         return JS_EXCEPTION;
-    ctx->DefinePropertyValueUint32(arr, 0, obj,
+    context->DefinePropertyValueUint32(array, 0, object,
                                  JS_PROP_C_W_E);
-    ctx->DefinePropertyValueUint32(arr, 1, ctx->NewInt32(err),
+    context->DefinePropertyValueUint32(array, 1, context->NewInt32(error),
                                  JS_PROP_C_W_E);
-    return arr;
+    return array;
 }
 
-static JSValue make_string_error(JSContext *ctx,
-                                 const char *buf,
-                                 int err)
+static JSValue makeStringError(JSContext *context,
+                                 const char *buffer,
+                                 int error)
 {
-    return make_obj_error(ctx, ctx->NewString(CString::FromNul(buf, CSTRING_MAX_LEN)), err);
+    return makeObjectError(context, context->NewString(CString::FromNul(buffer, CSTRING_MAX_LEN)), error);
 }
 
 /* return [cwd, errorcode] */
-static JSValue js_os_getcwd(JSContext *ctx, JSValueConst this_val,
-                            int argc, JSValueConst *argv)
+static JSValue jsOsGetcwd(JSContext *context, JSValueConst thisValue,
+                            int argumentCount, JSValueConst *argumentValues)
 {
-    char buf[PATH_MAX];
-    int err;
+    char buffer[PATH_MAX];
+    int error;
 
-    if (!getcwd(buf, sizeof(buf))) {
-        buf[0] = '\0';
-        err = errno;
+    if (!getcwd(buffer, sizeof(buffer))) {
+        buffer[0] = '\0';
+        error = errno;
     } else {
-        err = 0;
+        error = 0;
     }
-    return make_string_error(ctx, buf, err);
+    return makeStringError(context, buffer, error);
 }
 
-static JSValue js_os_chdir(JSContext *ctx, JSValueConst this_val,
-                           int argc, JSValueConst *argv)
+static JSValue jsOsChdir(JSContext *context, JSValueConst thisValue,
+                           int argumentCount, JSValueConst *argumentValues)
 {
     const char *target;
-    int err;
+    int error;
 
-    target = ctx->ToCString(argv[0]);
+    target = context->ToCString(argumentValues[0]);
     if (!target)
         return JS_EXCEPTION;
-    err = js_get_errno(chdir(target));
-    ctx->FreeCString(target);
-    return ctx->NewInt32(err);
+    error = jsGetErrno(chdir(target));
+    context->FreeCString(target);
+    return context->NewInt32(error);
 }
 
-static JSValue js_os_mkdir(JSContext *ctx, JSValueConst this_val,
-                           int argc, JSValueConst *argv)
+static JSValue jsOsMkdir(JSContext *context, JSValueConst thisValue,
+                           int argumentCount, JSValueConst *argumentValues)
 {
-    int mode, ret;
+    int mode, returnValue;
     const char *path;
 
-    if (argc >= 2) {
-        if (ctx->ToInt32(&mode, argv[1]))
+    if (argumentCount >= 2) {
+        if (context->ToInt32(&mode, argumentValues[1]))
             return JS_EXCEPTION;
     } else {
         mode = 0777;
     }
-    path = ctx->ToCString(argv[0]);
+    path = context->ToCString(argumentValues[0]);
     if (!path)
         return JS_EXCEPTION;
 #if defined(_WIN32)
     (void)mode;
-    ret = js_get_errno(mkdir(path));
+    returnValue = jsGetErrno(mkdir(path));
 #else
-    ret = js_get_errno(mkdir(path, mode));
+    returnValue = jsGetErrno(mkdir(path, mode));
 #endif
-    ctx->FreeCString(path);
-    return ctx->NewInt32(ret);
+    context->FreeCString(path);
+    return context->NewInt32(returnValue);
 }
 
 /* return [array, errorcode] */
-static JSValue js_os_readdir(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv)
+static JSValue jsOsReaddir(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues)
 {
     const char *path;
     DIR *f;
     struct dirent *d;
-    JSValue obj;
-    int err;
-    uint32_t len;
+    JSValue object;
+    int error;
+    uint32_t length;
 
-    path = ctx->ToCString(argv[0]);
+    path = context->ToCString(argumentValues[0]);
     if (!path)
         return JS_EXCEPTION;
-    obj = ctx->NewArray();
-    if (JS_IsException(obj)) {
-        ctx->FreeCString(path);
+    object = context->NewArray();
+    if (JS_IsException(object)) {
+        context->FreeCString(path);
         return JS_EXCEPTION;
     }
     f = opendir(path);
     if (!f)
-        err = errno;
+        error = errno;
     else
-        err = 0;
-    ctx->FreeCString(path);
+        error = 0;
+    context->FreeCString(path);
     if (!f)
         goto done;
-    len = 0;
+    length = 0;
     for(;;) {
         errno = 0;
         d = readdir(f);
         if (!d) {
-            err = errno;
+            error = errno;
             break;
         }
-        ctx->DefinePropertyValueUint32(obj, len++,
-                                     ctx->NewString(CString::FromArray(d->d_name)),
+        context->DefinePropertyValueUint32(object, length++,
+                                     context->NewString(CString::FromArray(d->d_name)),
                                      JS_PROP_C_W_E);
     }
     closedir(f);
  done:
-    return make_obj_error(ctx, obj, err);
+    return makeObjectError(context, object, error);
 }
 
 #if !defined(_WIN32)
-static int64_t timespec_to_ms(const struct timespec *tv)
+static int64_t timespecToMilliseconds(const struct timespec *tv)
 {
     return (int64_t)tv->tv_sec * 1000 + (tv->tv_nsec / 1000000);
 }
 #endif
 
 /* return [obj, errcode] */
-static JSValue js_os_stat(JSContext *ctx, JSValueConst this_val,
-                          int argc, JSValueConst *argv, int is_lstat)
+static JSValue jsOsStat(JSContext *context, JSValueConst thisValue,
+                          int argumentCount, JSValueConst *argumentValues, int isLstat)
 {
     const char *path;
-    int err, res;
+    int error, result;
     struct stat st;
-    JSValue obj;
+    JSValue object;
 
-    path = ctx->ToCString(argv[0]);
+    path = context->ToCString(argumentValues[0]);
     if (!path)
         return JS_EXCEPTION;
 #if defined(_WIN32)
-    res = stat(path, &st);
+    result = stat(path, &st);
 #else
-    if (is_lstat)
-        res = lstat(path, &st);
+    if (isLstat)
+        result = lstat(path, &st);
     else
-        res = stat(path, &st);
+        result = stat(path, &st);
 #endif
-    if (res < 0)
-        err = errno;
+    if (result < 0)
+        error = errno;
     else
-        err = 0;
-    ctx->FreeCString(path);
-    if (res < 0) {
-        obj = JS_NULL;
+        error = 0;
+    context->FreeCString(path);
+    if (result < 0) {
+        object = JS_NULL;
     } else {
-        obj = ctx->NewObject();
-        if (JS_IsException(obj))
+        object = context->NewObject();
+        if (JS_IsException(object))
             return JS_EXCEPTION;
-        ctx->DefinePropertyValueStr(obj, CSTR("dev"),
-                                  ctx->NewInt64(st.st_dev),
+        context->DefinePropertyValueStr(object, CSTR("dev"),
+                                  context->NewInt64(st.st_dev),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, CSTR("ino"),
-                                  ctx->NewInt64(st.st_ino),
+        context->DefinePropertyValueStr(object, CSTR("ino"),
+                                  context->NewInt64(st.st_ino),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, CSTR("mode"),
-                                  ctx->NewInt32(st.st_mode),
+        context->DefinePropertyValueStr(object, CSTR("mode"),
+                                  context->NewInt32(st.st_mode),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, CSTR("nlink"),
-                                  ctx->NewInt64(st.st_nlink),
+        context->DefinePropertyValueStr(object, CSTR("nlink"),
+                                  context->NewInt64(st.st_nlink),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, CSTR("uid"),
-                                  ctx->NewInt64(st.st_uid),
+        context->DefinePropertyValueStr(object, CSTR("uid"),
+                                  context->NewInt64(st.st_uid),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, CSTR("gid"),
-                                  ctx->NewInt64(st.st_gid),
+        context->DefinePropertyValueStr(object, CSTR("gid"),
+                                  context->NewInt64(st.st_gid),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, CSTR("rdev"),
-                                  ctx->NewInt64(st.st_rdev),
+        context->DefinePropertyValueStr(object, CSTR("rdev"),
+                                  context->NewInt64(st.st_rdev),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, CSTR("size"),
-                                  ctx->NewInt64(st.st_size),
+        context->DefinePropertyValueStr(object, CSTR("size"),
+                                  context->NewInt64(st.st_size),
                                   JS_PROP_C_W_E);
 #if !defined(_WIN32)
-        ctx->DefinePropertyValueStr(obj, CSTR("blocks"),
-                                  ctx->NewInt64(st.st_blocks),
+        context->DefinePropertyValueStr(object, CSTR("blocks"),
+                                  context->NewInt64(st.st_blocks),
                                   JS_PROP_C_W_E);
 #endif
 #if defined(_WIN32)
-        ctx->DefinePropertyValueStr(obj, CSTR("atime"),
-                                  ctx->NewInt64((int64_t)st.st_atime * 1000),
+        context->DefinePropertyValueStr(object, CSTR("atime"),
+                                  context->NewInt64((int64_t)st.st_atime * 1000),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, CSTR("mtime"),
-                                  ctx->NewInt64((int64_t)st.st_mtime * 1000),
+        context->DefinePropertyValueStr(object, CSTR("mtime"),
+                                  context->NewInt64((int64_t)st.st_mtime * 1000),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, CSTR("ctime"),
-                                  ctx->NewInt64((int64_t)st.st_ctime * 1000),
+        context->DefinePropertyValueStr(object, CSTR("ctime"),
+                                  context->NewInt64((int64_t)st.st_ctime * 1000),
                                   JS_PROP_C_W_E);
 #elif defined(__APPLE__)
-        ctx->DefinePropertyValueStr(obj, CSTR("atime"),
-                                  ctx->NewInt64(timespec_to_ms(&st.st_atimespec)),
+        context->DefinePropertyValueStr(object, CSTR("atime"),
+                                  context->NewInt64(timespecToMilliseconds(&st.st_atimespec)),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, CSTR("mtime"),
-                                  ctx->NewInt64(timespec_to_ms(&st.st_mtimespec)),
+        context->DefinePropertyValueStr(object, CSTR("mtime"),
+                                  context->NewInt64(timespecToMilliseconds(&st.st_mtimespec)),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, CSTR("ctime"),
-                                  ctx->NewInt64(timespec_to_ms(&st.st_ctimespec)),
+        context->DefinePropertyValueStr(object, CSTR("ctime"),
+                                  context->NewInt64(timespecToMilliseconds(&st.st_ctimespec)),
                                   JS_PROP_C_W_E);
 #else
-        ctx->DefinePropertyValueStr(obj, CSTR("atime"),
-                                  ctx->NewInt64(timespec_to_ms(&st.st_atim)),
+        context->DefinePropertyValueStr(object, CSTR("atime"),
+                                  context->NewInt64(timespecToMilliseconds(&st.st_atim)),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, CSTR("mtime"),
-                                  ctx->NewInt64(timespec_to_ms(&st.st_mtim)),
+        context->DefinePropertyValueStr(object, CSTR("mtime"),
+                                  context->NewInt64(timespecToMilliseconds(&st.st_mtim)),
                                   JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, CSTR("ctime"),
-                                  ctx->NewInt64(timespec_to_ms(&st.st_ctim)),
+        context->DefinePropertyValueStr(object, CSTR("ctime"),
+                                  context->NewInt64(timespecToMilliseconds(&st.st_ctim)),
                                   JS_PROP_C_W_E);
 #endif
     }
-    return make_obj_error(ctx, obj, err);
+    return makeObjectError(context, object, error);
 }
 
 #if !defined(_WIN32)
-static void ms_to_timeval(struct timeval *tv, uint64_t v)
+static void millisecondsToTimeval(struct timeval *tv, uint64_t v)
 {
     tv->tv_sec = v / 1000;
     tv->tv_usec = (v % 1000) * 1000;
 }
 #endif
 
-static JSValue js_os_utimes(JSContext *ctx, JSValueConst this_val,
-                            int argc, JSValueConst *argv)
+static JSValue jsOsUtimes(JSContext *context, JSValueConst thisValue,
+                            int argumentCount, JSValueConst *argumentValues)
 {
     const char *path;
     int64_t atime, mtime;
-    int ret;
+    int returnValue;
 
-    if (ctx->ToInt64(&atime, argv[1]))
+    if (context->ToInt64(&atime, argumentValues[1]))
         return JS_EXCEPTION;
-    if (ctx->ToInt64(&mtime, argv[2]))
+    if (context->ToInt64(&mtime, argumentValues[2]))
         return JS_EXCEPTION;
-    path = ctx->ToCString(argv[0]);
+    path = context->ToCString(argumentValues[0]);
     if (!path)
         return JS_EXCEPTION;
 #if defined(_WIN32)
@@ -2990,28 +2990,28 @@ static JSValue js_os_utimes(JSContext *ctx, JSValueConst this_val,
         struct _utimbuf times;
         times.actime = atime / 1000;
         times.modtime = mtime / 1000;
-        ret = js_get_errno(_utime(path, &times));
+        returnValue = jsGetErrno(_utime(path, &times));
     }
 #else
     {
         struct timeval times[2];
-        ms_to_timeval(&times[0], atime);
-        ms_to_timeval(&times[1], mtime);
-        ret = js_get_errno(utimes(path, times));
+        millisecondsToTimeval(&times[0], atime);
+        millisecondsToTimeval(&times[1], mtime);
+        returnValue = jsGetErrno(utimes(path, times));
     }
 #endif
-    ctx->FreeCString(path);
-    return ctx->NewInt32(ret);
+    context->FreeCString(path);
+    return context->NewInt32(returnValue);
 }
 
 /* sleep(delay_ms) */
-static JSValue js_os_sleep(JSContext *ctx, JSValueConst this_val,
-                           int argc, JSValueConst *argv)
+static JSValue jsOsSleep(JSContext *context, JSValueConst thisValue,
+                           int argumentCount, JSValueConst *argumentValues)
 {
     int64_t delay;
-    int ret;
+    int returnValue;
 
-    if (ctx->ToInt64(&delay, argv[0]))
+    if (context->ToInt64(&delay, argumentValues[0]))
         return JS_EXCEPTION;
     if (delay < 0)
         delay = 0;
@@ -3020,7 +3020,7 @@ static JSValue js_os_sleep(JSContext *ctx, JSValueConst this_val,
         if (delay > INT32_MAX)
             delay = INT32_MAX;
         Sleep(delay);
-        ret = 0;
+        returnValue = 0;
     }
 #else
     {
@@ -3028,126 +3028,126 @@ static JSValue js_os_sleep(JSContext *ctx, JSValueConst this_val,
 
         ts.tv_sec = delay / 1000;
         ts.tv_nsec = (delay % 1000) * 1000000;
-        ret = js_get_errno(nanosleep(&ts, NULL));
+        returnValue = jsGetErrno(nanosleep(&ts, NULL));
     }
 #endif
-    return ctx->NewInt32(ret);
+    return context->NewInt32(returnValue);
 }
 
 #if defined(_WIN32)
-static char *realpath(const char *path, char *buf)
+static char *realpath(const char *path, char *buffer)
 {
-    if (!_fullpath(buf, path, PATH_MAX)) {
+    if (!_fullpath(buffer, path, PATH_MAX)) {
         errno = ENOENT;
         return NULL;
     } else {
-        return buf;
+        return buffer;
     }
 }
 #endif
 
 /* return [path, errorcode] */
-static JSValue js_os_realpath(JSContext *ctx, JSValueConst this_val,
-                              int argc, JSValueConst *argv)
+static JSValue jsOsRealpath(JSContext *context, JSValueConst thisValue,
+                              int argumentCount, JSValueConst *argumentValues)
 {
     const char *path;
-    char buf[PATH_MAX], *res;
-    int err;
+    char buffer[PATH_MAX], *result;
+    int error;
 
-    path = ctx->ToCString(argv[0]);
+    path = context->ToCString(argumentValues[0]);
     if (!path)
         return JS_EXCEPTION;
-    res = realpath(path, buf);
-    ctx->FreeCString(path);
-    if (!res) {
-        buf[0] = '\0';
-        err = errno;
+    result = realpath(path, buffer);
+    context->FreeCString(path);
+    if (!result) {
+        buffer[0] = '\0';
+        error = errno;
     } else {
-        err = 0;
+        error = 0;
     }
-    return make_string_error(ctx, buf, err);
+    return makeStringError(context, buffer, error);
 }
 
 #if !defined(_WIN32)
-static JSValue js_os_symlink(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv)
+static JSValue jsOsSymlink(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues)
 {
     const char *target, *linkpath;
-    int err;
+    int error;
 
-    target = ctx->ToCString(argv[0]);
+    target = context->ToCString(argumentValues[0]);
     if (!target)
         return JS_EXCEPTION;
-    linkpath = ctx->ToCString(argv[1]);
+    linkpath = context->ToCString(argumentValues[1]);
     if (!linkpath) {
-        ctx->FreeCString(target);
+        context->FreeCString(target);
         return JS_EXCEPTION;
     }
-    err = js_get_errno(symlink(target, linkpath));
-    ctx->FreeCString(target);
-    ctx->FreeCString(linkpath);
-    return ctx->NewInt32(err);
+    error = jsGetErrno(symlink(target, linkpath));
+    context->FreeCString(target);
+    context->FreeCString(linkpath);
+    return context->NewInt32(error);
 }
 
 /* return [path, errorcode] */
-static JSValue js_os_readlink(JSContext *ctx, JSValueConst this_val,
-                              int argc, JSValueConst *argv)
+static JSValue jsOsReadlink(JSContext *context, JSValueConst thisValue,
+                              int argumentCount, JSValueConst *argumentValues)
 {
     const char *path;
-    char buf[PATH_MAX];
-    int err;
-    ssize_t res;
+    char buffer[PATH_MAX];
+    int error;
+    ssize_t result;
 
-    path = ctx->ToCString(argv[0]);
+    path = context->ToCString(argumentValues[0]);
     if (!path)
         return JS_EXCEPTION;
-    res = readlink(path, buf, sizeof(buf) - 1);
-    if (res < 0) {
-        buf[0] = '\0';
-        err = errno;
+    result = readlink(path, buffer, sizeof(buffer) - 1);
+    if (result < 0) {
+        buffer[0] = '\0';
+        error = errno;
     } else {
-        buf[res] = '\0';
-        err = 0;
+        buffer[result] = '\0';
+        error = 0;
     }
-    ctx->FreeCString(path);
-    return make_string_error(ctx, buf, err);
+    context->FreeCString(path);
+    return makeStringError(context, buffer, error);
 }
 #endif /* !_WIN32 */
 
-static char **build_envp(JSContext *ctx, JSValueConst obj)
+static char **buildEnvp(JSContext *context, JSValueConst object)
 {
-    uint32_t len, i;
+    uint32_t length, i;
     JSPropertyEnum *tab;
     char **envp, *pair;
     const char *key, *str;
-    JSValue val;
+    JSValue value;
     size_t key_len, str_len;
 
-    if (ctx->GetOwnPropertyNames(&tab, &len, obj,
+    if (context->GetOwnPropertyNames(&tab, &length, object,
                                JS_GPN_STRING_MASK | JS_GPN_ENUM_ONLY) < 0)
         return NULL;
-    envp = (char**)js_mallocz(ctx, sizeof(envp[0]) * ((size_t)len + 1));
+    envp = (char**)jsMallocz(context, sizeof(envp[0]) * ((size_t)length + 1));
     if (!envp)
         goto fail;
-    for(i = 0; i < len; i++) {
-        val = ctx->GetProperty(obj, tab[i].atom);
-        if (JS_IsException(val))
+    for(i = 0; i < length; i++) {
+        value = context->GetProperty(object, tab[i].atom);
+        if (JS_IsException(value))
             goto fail;
-        str = ctx->ToCString(val);
-        ctx->FreeValue(val);
+        str = context->ToCString(value);
+        context->FreeValue(value);
         if (!str)
             goto fail;
-        key = ctx->AtomToCString(tab[i].atom);
+        key = context->AtomToCString(tab[i].atom);
         if (!key) {
-            ctx->FreeCString(str);
+            context->FreeCString(str);
             goto fail;
         }
         key_len = strlen(key);
         str_len = strlen(str);
-        pair = (char*)js_malloc(ctx, key_len + str_len + 2);
+        pair = (char*)jsMalloc(context, key_len + str_len + 2);
         if (!pair) {
-            ctx->FreeCString(key);
-            ctx->FreeCString(str);
+            context->FreeCString(key);
+            context->FreeCString(str);
             goto fail;
         }
         memcpy(pair, key, key_len);
@@ -3155,17 +3155,17 @@ static char **build_envp(JSContext *ctx, JSValueConst obj)
         memcpy(pair + key_len + 1, str, str_len);
         pair[key_len + 1 + str_len] = '\0';
         envp[i] = pair;
-        ctx->FreeCString(key);
-        ctx->FreeCString(str);
+        context->FreeCString(key);
+        context->FreeCString(str);
     }
  done:
-    ctx->FreePropertyEnum(tab, len);
+    context->FreePropertyEnum(tab, length);
     return envp;
  fail:
     if (envp) {
-        for(i = 0; i < len; i++)
-            js_free(ctx, envp[i]);
-        js_free(ctx, envp);
+        for(i = 0; i < length; i++)
+            jsFree(context, envp[i]);
+        jsFree(context, envp);
         envp = NULL;
     }
     goto done;
@@ -3173,48 +3173,48 @@ static char **build_envp(JSContext *ctx, JSValueConst obj)
 
 #if !defined(_WIN32)
 /* execvpe is not available on non GNU systems */
-static int my_execvpe(const char *filename, char **argv, char **envp)
+static int myExecvpe(const char *filename, char **argumentValues, char **envp)
 {
     char *path, *p, *p_next, *p1;
-    char buf[PATH_MAX];
-    size_t filename_len, path_len;
-    BOOL eacces_error;
+    char buffer[PATH_MAX];
+    size_t filenameLength, pathLength;
+    BOOL eaccesError;
 
-    filename_len = strlen(filename);
-    if (filename_len == 0) {
+    filenameLength = strlen(filename);
+    if (filenameLength == 0) {
         errno = ENOENT;
         return -1;
     }
     if (strchr(filename, '/'))
-        return execve(filename, argv, envp);
+        return execve(filename, argumentValues, envp);
 
     path = getenv("PATH");
     if (!path)
         path = (char *)"/bin:/usr/bin";
-    eacces_error = FALSE;
+    eaccesError = FALSE;
     p = path;
     for(p = path; p != NULL; p = p_next) {
         p1 = strchr(p, ':');
         if (!p1) {
             p_next = NULL;
-            path_len = strlen(p);
+            pathLength = strlen(p);
         } else {
             p_next = p1 + 1;
-            path_len = p1 - p;
+            pathLength = p1 - p;
         }
         /* path too long */
-        if ((path_len + 1 + filename_len + 1) > PATH_MAX)
+        if ((pathLength + 1 + filenameLength + 1) > PATH_MAX)
             continue;
-        memcpy(buf, p, path_len);
-        buf[path_len] = '/';
-        memcpy(buf + path_len + 1, filename, filename_len);
-        buf[path_len + 1 + filename_len] = '\0';
+        memcpy(buffer, p, pathLength);
+        buffer[pathLength] = '/';
+        memcpy(buffer + pathLength + 1, filename, filenameLength);
+        buffer[pathLength + 1 + filenameLength] = '\0';
 
-        execve(buf, argv, envp);
+        execve(buffer, argumentValues, envp);
 
         switch(errno) {
         case EACCES:
-            eacces_error = TRUE;
+            eaccesError = TRUE;
             break;
         case ENOENT:
         case ENOTDIR:
@@ -3223,170 +3223,170 @@ static int my_execvpe(const char *filename, char **argv, char **envp)
             return -1;
         }
     }
-    if (eacces_error)
+    if (eaccesError)
         errno = EACCES;
     return -1;
 }
 #endif
 
 /* exec(args[, options]) -> exitcode */
-static JSValue js_os_exec(JSContext *ctx, JSValueConst this_val,
-                          int argc, JSValueConst *argv)
+static JSValue jsOsExec(JSContext *context, JSValueConst thisValue,
+                          int argumentCount, JSValueConst *argumentValues)
 {
-    JSValueConst options, args = argv[0];
-    JSValue val, ret_val;
-    const char **exec_argv, *file = NULL, *str, *cwd = NULL;
+    JSValueConst options, arguments = argumentValues[0];
+    JSValue value, ret_val;
+    const char **execArgumentValues, *file = NULL, *str, *cwd = NULL;
     char **envp = environ;
-    uint32_t exec_argc, i;
-    int ret, pid, status;
-    BOOL block_flag = TRUE, use_path = TRUE;
-    static const char *std_name[3] = { "stdin", "stdout", "stderr" };
-    int std_fds[3];
+    uint32_t execArgumentCount, i;
+    int returnValue, pid, status;
+    BOOL blockFlag = TRUE, usePath = TRUE;
+    static const char *stdName[3] = { "stdin", "stdout", "stderr" };
+    int stdFds[3];
     uint32_t uid = -1, gid = -1;
-    JSPal *pal = ctx->GetRuntime()->GetRuntimePal();
+    JSPal *pal = context->GetRuntime()->GetRuntimePal();
 
-    val = ctx->GetPropertyStr(args, CSTR("length"));
-    if (JS_IsException(val))
+    value = context->GetPropertyStr(arguments, CSTR("length"));
+    if (JS_IsException(value))
         return JS_EXCEPTION;
-    ret = ctx->ToUint32(&exec_argc, val);
-    ctx->FreeValue(val);
-    if (ret)
+    returnValue = context->ToUint32(&execArgumentCount, value);
+    context->FreeValue(value);
+    if (returnValue)
         return JS_EXCEPTION;
     /* arbitrary limit to avoid overflow */
-    if (exec_argc < 1 || exec_argc > 65535) {
-        return ctx->ThrowTypeError("invalid number of arguments");
+    if (execArgumentCount < 1 || execArgumentCount > 65535) {
+        return context->ThrowTypeError("invalid number of arguments");
     }
-    exec_argv = (const char**)js_mallocz(ctx, sizeof(exec_argv[0]) * (exec_argc + 1));
-    if (!exec_argv)
+    execArgumentValues = (const char**)jsMallocz(context, sizeof(execArgumentValues[0]) * (execArgumentCount + 1));
+    if (!execArgumentValues)
         return JS_EXCEPTION;
-    for(i = 0; i < exec_argc; i++) {
-        val = ctx->GetPropertyUint32(args, i);
-        if (JS_IsException(val))
+    for(i = 0; i < execArgumentCount; i++) {
+        value = context->GetPropertyUint32(arguments, i);
+        if (JS_IsException(value))
             goto exception;
-        str = ctx->ToCString(val);
-        ctx->FreeValue(val);
+        str = context->ToCString(value);
+        context->FreeValue(value);
         if (!str)
             goto exception;
-        exec_argv[i] = str;
+        execArgumentValues[i] = str;
     }
-    exec_argv[exec_argc] = NULL;
+    execArgumentValues[execArgumentCount] = NULL;
 
     for(i = 0; i < 3; i++)
-        std_fds[i] = i;
+        stdFds[i] = i;
 
     /* get the options, if any */
-    if (argc >= 2) {
-        options = argv[1];
+    if (argumentCount >= 2) {
+        options = argumentValues[1];
 
-        if (get_bool_option(ctx, &block_flag, options, "block"))
+        if (getBoolOption(context, &blockFlag, options, "block"))
             goto exception;
-        if (get_bool_option(ctx, &use_path, options, "usePath"))
+        if (getBoolOption(context, &usePath, options, "usePath"))
             goto exception;
 
-        val = ctx->GetPropertyStr(options, CSTR("file"));
-        if (JS_IsException(val))
+        value = context->GetPropertyStr(options, CSTR("file"));
+        if (JS_IsException(value))
             goto exception;
-        if (!JS_IsUndefined(val)) {
-            file = ctx->ToCString(val);
-            ctx->FreeValue(val);
+        if (!JS_IsUndefined(value)) {
+            file = context->ToCString(value);
+            context->FreeValue(value);
             if (!file)
                 goto exception;
         }
 
-        val = ctx->GetPropertyStr(options, CSTR("cwd"));
-        if (JS_IsException(val))
+        value = context->GetPropertyStr(options, CSTR("cwd"));
+        if (JS_IsException(value))
             goto exception;
-        if (!JS_IsUndefined(val)) {
-            cwd = ctx->ToCString(val);
-            ctx->FreeValue(val);
+        if (!JS_IsUndefined(value)) {
+            cwd = context->ToCString(value);
+            context->FreeValue(value);
             if (!cwd)
                 goto exception;
         }
 
         /* stdin/stdout/stderr handles */
         for(i = 0; i < 3; i++) {
-            val = ctx->GetPropertyStr(options, CString::FromNul(std_name[i], CSTRING_MAX_LEN));
-            if (JS_IsException(val))
+            value = context->GetPropertyStr(options, CString::FromNul(stdName[i], CSTRING_MAX_LEN));
+            if (JS_IsException(value))
                 goto exception;
-            if (!JS_IsUndefined(val)) {
-                int fd;
-                ret = ctx->ToInt32(&fd, val);
-                ctx->FreeValue(val);
-                if (ret)
+            if (!JS_IsUndefined(value)) {
+                int functionDefinition;
+                returnValue = context->ToInt32(&functionDefinition, value);
+                context->FreeValue(value);
+                if (returnValue)
                     goto exception;
-                std_fds[i] = fd;
+                stdFds[i] = functionDefinition;
             }
         }
 
-        val = ctx->GetPropertyStr(options, CSTR("env"));
-        if (JS_IsException(val))
+        value = context->GetPropertyStr(options, CSTR("env"));
+        if (JS_IsException(value))
             goto exception;
-        if (!JS_IsUndefined(val)) {
-            envp = build_envp(ctx, val);
-            ctx->FreeValue(val);
+        if (!JS_IsUndefined(value)) {
+            envp = buildEnvp(context, value);
+            context->FreeValue(value);
             if (!envp)
                 goto exception;
         }
 
-        val = ctx->GetPropertyStr(options, CSTR("uid"));
-        if (JS_IsException(val))
+        value = context->GetPropertyStr(options, CSTR("uid"));
+        if (JS_IsException(value))
             goto exception;
-        if (!JS_IsUndefined(val)) {
-            ret = ctx->ToUint32(&uid, val);
-            ctx->FreeValue(val);
-            if (ret)
+        if (!JS_IsUndefined(value)) {
+            returnValue = context->ToUint32(&uid, value);
+            context->FreeValue(value);
+            if (returnValue)
                 goto exception;
         }
 
-        val = ctx->GetPropertyStr(options, CSTR("gid"));
-        if (JS_IsException(val))
+        value = context->GetPropertyStr(options, CSTR("gid"));
+        if (JS_IsException(value))
             goto exception;
-        if (!JS_IsUndefined(val)) {
-            ret = ctx->ToUint32(&gid, val);
-            ctx->FreeValue(val);
-            if (ret)
+        if (!JS_IsUndefined(value)) {
+            returnValue = context->ToUint32(&gid, value);
+            context->FreeValue(value);
+            if (returnValue)
                 goto exception;
         }
     }
 
-    ret = jspal_process_spawn(pal, file, (char *const *)exec_argv,
-                                     envp, cwd, std_fds, use_path, uid, gid, &pid);
-    if (ret < 0) {
-        ctx->ThrowTypeError("fork error");
+    returnValue = jspal_process_spawn(pal, file, (char *const *)execArgumentValues,
+                                     envp, cwd, stdFds, usePath, uid, gid, &pid);
+    if (returnValue < 0) {
+        context->ThrowTypeError("fork error");
         goto exception;
     }
     /* parent */
-    if (block_flag) {
+    if (blockFlag) {
         for(;;) {
-            ret = jspal_process_wait(pal, pid, 0, &status);
-            if (ret == pid) {
+            returnValue = jspal_process_wait(pal, pid, 0, &status);
+            if (returnValue == pid) {
                 if (JS_LIBC_WIFEXITED(status)) {
-                    ret = JS_LIBC_WEXITSTATUS(status);
+                    returnValue = JS_LIBC_WEXITSTATUS(status);
                     break;
                 } else if (JS_LIBC_WIFSIGNALED(status)) {
-                    ret = -JS_LIBC_WTERMSIG(status);
+                    returnValue = -JS_LIBC_WTERMSIG(status);
                     break;
                 }
             }
         }
     } else {
-        ret = pid;
+        returnValue = pid;
     }
-    ret_val = ctx->NewInt32(ret);
+    ret_val = context->NewInt32(returnValue);
  done:
-    ctx->FreeCString(file);
-    ctx->FreeCString(cwd);
-    for(i = 0; i < exec_argc; i++)
-        ctx->FreeCString(exec_argv[i]);
-    js_free(ctx, exec_argv);
+    context->FreeCString(file);
+    context->FreeCString(cwd);
+    for(i = 0; i < execArgumentCount; i++)
+        context->FreeCString(execArgumentValues[i]);
+    jsFree(context, execArgumentValues);
     if (envp && envp != environ) {
         char **p;
         p = envp;
         while (*p != NULL) {
-            js_free(ctx, *p);
+            jsFree(context, *p);
             p++;
         }
-        js_free(ctx, envp);
+        jsFree(context, envp);
     }
     return ret_val;
  exception:
@@ -3396,102 +3396,102 @@ static JSValue js_os_exec(JSContext *ctx, JSValueConst this_val,
 
 #if !defined(_WIN32)
 /* getpid() -> pid */
-static JSValue js_os_getpid(JSContext *ctx, JSValueConst this_val,
-                            int argc, JSValueConst *argv)
+static JSValue jsOsGetpid(JSContext *context, JSValueConst thisValue,
+                            int argumentCount, JSValueConst *argumentValues)
 {
-    return ctx->NewInt32(getpid());
+    return context->NewInt32(getpid());
 }
 #endif /* !_WIN32 */
 
 /* waitpid(pid, block) -> [pid, status] */
-static JSValue js_os_waitpid(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv)
+static JSValue jsOsWaitpid(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues)
 {
-    int pid, status, options, ret;
-    JSValue obj;
+    int pid, status, options, returnValue;
+    JSValue object;
 
-    if (ctx->ToInt32(&pid, argv[0]))
+    if (context->ToInt32(&pid, argumentValues[0]))
         return JS_EXCEPTION;
-    if (ctx->ToInt32(&options, argv[1]))
+    if (context->ToInt32(&options, argumentValues[1]))
         return JS_EXCEPTION;
 
-    ret = jspal_process_wait(ctx->GetRuntime()->GetRuntimePal(),
+    returnValue = jspal_process_wait(context->GetRuntime()->GetRuntimePal(),
                                    pid, options, &status);
-    if (ret < 0) {
+    if (returnValue < 0) {
         status = 0;
     }
 
-    obj = ctx->NewArray();
-    if (JS_IsException(obj))
-        return obj;
-    ctx->DefinePropertyValueUint32(obj, 0, ctx->NewInt32(ret),
+    object = context->NewArray();
+    if (JS_IsException(object))
+        return object;
+    context->DefinePropertyValueUint32(object, 0, context->NewInt32(returnValue),
                                  JS_PROP_C_W_E);
-    ctx->DefinePropertyValueUint32(obj, 1, ctx->NewInt32(status),
+    context->DefinePropertyValueUint32(object, 1, context->NewInt32(status),
                                  JS_PROP_C_W_E);
-    return obj;
+    return object;
 }
 
 #if !defined(_WIN32)
 /* pipe() -> [read_fd, write_fd] or null if error */
-static JSValue js_os_pipe(JSContext *ctx, JSValueConst this_val,
-                          int argc, JSValueConst *argv)
+static JSValue jsOsPipe(JSContext *context, JSValueConst thisValue,
+                          int argumentCount, JSValueConst *argumentValues)
 {
-    int pipe_fds[2], ret;
-    JSValue obj;
+    int pipeFds[2], returnValue;
+    JSValue object;
 
-    ret = pipe(pipe_fds);
-    if (ret < 0)
+    returnValue = pipe(pipeFds);
+    if (returnValue < 0)
         return JS_NULL;
-    obj = ctx->NewArray();
-    if (JS_IsException(obj))
-        return obj;
-    ctx->DefinePropertyValueUint32(obj, 0, ctx->NewInt32(pipe_fds[0]),
+    object = context->NewArray();
+    if (JS_IsException(object))
+        return object;
+    context->DefinePropertyValueUint32(object, 0, context->NewInt32(pipeFds[0]),
                                  JS_PROP_C_W_E);
-    ctx->DefinePropertyValueUint32(obj, 1, ctx->NewInt32(pipe_fds[1]),
+    context->DefinePropertyValueUint32(object, 1, context->NewInt32(pipeFds[1]),
                                  JS_PROP_C_W_E);
-    return obj;
+    return object;
 }
 #endif /* !_WIN32 */
 
 /* kill(pid, sig) */
-static JSValue js_os_kill(JSContext *ctx, JSValueConst this_val,
-                          int argc, JSValueConst *argv)
+static JSValue jsOsKill(JSContext *context, JSValueConst thisValue,
+                          int argumentCount, JSValueConst *argumentValues)
 {
-    int pid, sig, ret;
+    int pid, sig, returnValue;
 
-    if (ctx->ToInt32(&pid, argv[0]))
+    if (context->ToInt32(&pid, argumentValues[0]))
         return JS_EXCEPTION;
-    if (ctx->ToInt32(&sig, argv[1]))
+    if (context->ToInt32(&sig, argumentValues[1]))
         return JS_EXCEPTION;
-    ret = jspal_process_kill(ctx->GetRuntime()->GetRuntimePal(), pid, sig);
-    return ctx->NewInt32(ret);
+    returnValue = jspal_process_kill(context->GetRuntime()->GetRuntimePal(), pid, sig);
+    return context->NewInt32(returnValue);
 }
 
 #if !defined(_WIN32)
 /* dup(fd) */
-static JSValue js_os_dup(JSContext *ctx, JSValueConst this_val,
-                         int argc, JSValueConst *argv)
+static JSValue jsOsDuplicate(JSContext *context, JSValueConst thisValue,
+                         int argumentCount, JSValueConst *argumentValues)
 {
-    int fd, ret;
+    int functionDefinition, returnValue;
 
-    if (ctx->ToInt32(&fd, argv[0]))
+    if (context->ToInt32(&functionDefinition, argumentValues[0]))
         return JS_EXCEPTION;
-    ret = js_get_errno(dup(fd));
-    return ctx->NewInt32(ret);
+    returnValue = jsGetErrno(dup(functionDefinition));
+    return context->NewInt32(returnValue);
 }
 
 /* dup2(fd) */
-static JSValue js_os_dup2(JSContext *ctx, JSValueConst this_val,
-                         int argc, JSValueConst *argv)
+static JSValue jsOsDup2(JSContext *context, JSValueConst thisValue,
+                         int argumentCount, JSValueConst *argumentValues)
 {
-    int fd, fd2, ret;
+    int functionDefinition, fd2, returnValue;
 
-    if (ctx->ToInt32(&fd, argv[0]))
+    if (context->ToInt32(&functionDefinition, argumentValues[0]))
         return JS_EXCEPTION;
-    if (ctx->ToInt32(&fd2, argv[1]))
+    if (context->ToInt32(&fd2, argumentValues[1]))
         return JS_EXCEPTION;
-    ret = js_get_errno(dup2(fd, fd2));
-    return ctx->NewInt32(ret);
+    returnValue = jsGetErrno(dup2(functionDefinition, fd2));
+    return context->NewInt32(returnValue);
 }
 #endif /* !_WIN32 */
 
@@ -3500,344 +3500,344 @@ static JSValue js_os_dup2(JSContext *ctx, JSValueConst this_val,
 /* Worker */
 
 typedef struct {
-    JSWorkerMessagePipe *recv_pipe;
-    JSWorkerMessagePipe *send_pipe;
-    JSWorkerMessageHandler *msg_handler;
+    JSWorkerMessagePipe *recvPipe;
+    JSWorkerMessagePipe *sendPipe;
+    JSWorkerMessageHandler *msgHandler;
 } JSWorkerData;
 
 typedef struct {
     char *filename; /* module filename */
     char *basename; /* module base name */
-    JSWorkerMessagePipe *recv_pipe, *send_pipe;
-    int strip_flags;
+    JSWorkerMessagePipe *recvPipe, *sendPipe;
+    int stripFlags;
 } WorkerFuncArgs;
 
 typedef struct {
     int ref_count;
-    uint64_t buf[0];
+    uint64_t buffer[0];
 } JSSABHeader;
 
-static JSClassID js_worker_class_id;
-static JSContext *(*js_worker_new_context_func)(JSRuntime *rt);
+static JSClassID jsWorkerClassId;
+static JSContext *(*jsWorkerNewContextFunction)(JSRuntime *runtime);
 
-static int atomic_add_int(int *ptr, int v)
+static int atomicAddInt(int *pointer, int v)
 {
-    return jspal_atomic_fetch_add_32((uint32_t *)ptr, v) + v;
+    return jspal_atomic_fetch_add_32((uint32_t *)pointer, v) + v;
 }
 
 /* shared array buffer allocator */
-static void *js_sab_alloc(void *opaque, size_t size)
+static void *jsSharedArrayBufferAllocate(void *opaque, size_t size)
 {
     JSSABHeader *sab;
     sab = (JSSABHeader*)malloc(sizeof(JSSABHeader) + size);
     if (!sab)
         return NULL;
     sab->ref_count = 1;
-    return sab->buf;
+    return sab->buffer;
 }
 
-static void js_sab_free(void *opaque, void *ptr)
+static void jsSharedArrayBufferFree(void *opaque, void *pointer)
 {
     JSSABHeader *sab;
     int ref_count;
-    sab = (JSSABHeader *)((uint8_t *)ptr - sizeof(JSSABHeader));
-    ref_count = atomic_add_int(&sab->ref_count, -1);
+    sab = (JSSABHeader *)((uint8_t *)pointer - sizeof(JSSABHeader));
+    ref_count = atomicAddInt(&sab->ref_count, -1);
     assert(ref_count >= 0);
     if (ref_count == 0) {
         free(sab);
     }
 }
 
-static void js_sab_dup(void *opaque, void *ptr)
+static void jsSharedArrayBufferDuplicate(void *opaque, void *pointer)
 {
     JSSABHeader *sab;
-    sab = (JSSABHeader *)((uint8_t *)ptr - sizeof(JSSABHeader));
-    atomic_add_int(&sab->ref_count, 1);
+    sab = (JSSABHeader *)((uint8_t *)pointer - sizeof(JSSABHeader));
+    atomicAddInt(&sab->ref_count, 1);
 }
 
-static JSWorkerMessagePipe *js_new_message_pipe(JSRuntime *rt)
+static JSWorkerMessagePipe *jsNewMessagePipe(JSRuntime *runtime)
 {
-    JSPal *pal = rt->GetRuntimePal();
+    JSPal *pal = runtime->GetRuntimePal();
     JSWorkerMessagePipe *ps;
 
     ps = (JSWorkerMessagePipe*)malloc(sizeof(*ps));
     if (!ps)
         return NULL;
-    if (js_waker_init(&ps->waker)) {
+    if (jsWakerInitialize(&ps->waker)) {
         free(ps);
         return NULL;
     }
     ps->ref_count = 1;
-    init_list_head(&ps->msg_queue);
+    initializeListHead(&ps->msgQueue);
     pthread_mutex_init(&ps->mutex, NULL);
     return ps;
 }
 
-static JSWorkerMessagePipe *js_dup_message_pipe(JSWorkerMessagePipe *ps)
+static JSWorkerMessagePipe *jsDuplicateMessagePipe(JSWorkerMessagePipe *ps)
 {
-    atomic_add_int(&ps->ref_count, 1);
+    atomicAddInt(&ps->ref_count, 1);
     return ps;
 }
 
-static void js_free_message(JSWorkerMessage *msg)
+static void jsFreeMessage(JSWorkerMessage *msg)
 {
     size_t i;
     /* free the SAB */
-    for(i = 0; i < msg->sab_tab_len; i++) {
-        js_sab_free(NULL, msg->sab_tab[i]);
+    for(i = 0; i < msg->sharedArrayBufferTableLength; i++) {
+        jsSharedArrayBufferFree(NULL, msg->sharedArrayBufferTable[i]);
     }
-    free(msg->sab_tab);
+    free(msg->sharedArrayBufferTable);
     free(msg->data);
     free(msg);
 }
 
-static void js_free_message_pipe(JSRuntime *rt, JSWorkerMessagePipe *ps)
+static void jsFreeMessagePipe(JSRuntime *runtime, JSWorkerMessagePipe *ps)
 {
-    struct list_head *el, *el1;
+    struct listHead *el, *el1;
     JSWorkerMessage *msg;
-    JSPal* pal = rt->GetRuntimePal();
+    JSPal* pal = runtime->GetRuntimePal();
     int ref_count;
 
     if (!ps)
         return;
 
-    ref_count = atomic_add_int(&ps->ref_count, -1);
+    ref_count = atomicAddInt(&ps->ref_count, -1);
     assert(ref_count >= 0);
     if (ref_count == 0) {
-        list_for_each_safe(el, el1, &ps->msg_queue) {
-            msg = list_entry(el, JSWorkerMessage, link);
-            js_free_message(msg);
+        listForEachSafe(el, el1, &ps->msgQueue) {
+            msg = listEntry(el, JSWorkerMessage, link);
+            jsFreeMessage(msg);
         }
         pthread_mutex_destroy(&ps->mutex);
-        js_waker_close(&ps->waker);
+        jsWakerClose(&ps->waker);
         free(ps);
     }
 }
 
-static void js_free_port(JSRuntime *rt, JSWorkerMessageHandler *port)
+static void jsFreePort(JSRuntime *runtime, JSWorkerMessageHandler *port)
 {
     if (port) {
-        js_free_message_pipe(rt, port->recv_pipe);
-        rt->FreeValue(port->on_message_func);
+        jsFreeMessagePipe(runtime, port->recvPipe);
+        runtime->FreeValue(port->onMessageFunction);
         if (port->link.prev)
-            list_del(&port->link);
-        rt->Free(port);
+            listDel(&port->link);
+        runtime->Free(port);
     }
 }
 
-static void js_worker_finalizer(JSRuntime *rt, JSValue val)
+static void jsWorkerFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSWorkerData *worker = (JSWorkerData*)JS_GetOpaque(val, js_worker_class_id);
+    JSWorkerData *worker = (JSWorkerData*)JS_GetOpaque(value, jsWorkerClassId);
     if (worker) {
-        js_free_message_pipe(rt, worker->recv_pipe);
-        js_free_message_pipe(rt, worker->send_pipe);
-        js_free_port(rt, worker->msg_handler);
-        rt->Free(worker);
+        jsFreeMessagePipe(runtime, worker->recvPipe);
+        jsFreeMessagePipe(runtime, worker->sendPipe);
+        jsFreePort(runtime, worker->msgHandler);
+        runtime->Free(worker);
     }
 }
 
-static void js_worker_mark(JSRuntime *rt, JSValueConst val,
-                           JS_MarkFunc *mark_func)
+static void jsWorkerMark(JSRuntime *runtime, JSValueConst value,
+                           JS_MarkFunc *markFunction)
 {
-    JSWorkerData *worker = (JSWorkerData*)JS_GetOpaque(val, js_worker_class_id);
+    JSWorkerData *worker = (JSWorkerData*)JS_GetOpaque(value, jsWorkerClassId);
     if (worker) {
-        JSWorkerMessageHandler *port = worker->msg_handler;
+        JSWorkerMessageHandler *port = worker->msgHandler;
         if (port) {
-            rt->MarkValue(port->on_message_func, mark_func);
+            runtime->MarkValue(port->onMessageFunction, markFunction);
         }
     }
 }
 
-static JSClassDef js_worker_class = {
+static JSClassDef jsWorkerClass = {
     "Worker",
-    .finalizer = js_worker_finalizer,
-    .gc_mark = js_worker_mark,
+    .finalizer = jsWorkerFinalizer,
+    .gc_mark = jsWorkerMark,
 };
 
-static void *worker_func(void *opaque)
+static void *workerFunction(void *opaque)
 {
-    WorkerFuncArgs *args = (WorkerFuncArgs*)opaque;
-    JSRuntime *rt;
+    WorkerFuncArgs *arguments = (WorkerFuncArgs*)opaque;
+    JSRuntime *runtime;
     JSThreadState *ts;
-    JSContext *ctx;
-    JSValue val;
+    JSContext *context;
+    JSValue value;
 
-    rt = JS_NewRuntime();
-    if (rt == NULL) {
+    runtime = JS_NewRuntime();
+    if (runtime == NULL) {
         fprintf(stderr, "JS_NewRuntime failure");
         exit(1);
     }
-    rt->SetStripInfo(args->strip_flags);
-    js_std_init_handlers(rt);
+    runtime->SetStripInfo(arguments->stripFlags);
+    jsStdInitializeHandlers(runtime);
 
-    rt->SetModuleLoaderFunc2(NULL, js_module_loader, js_module_check_attributes, NULL);
+    runtime->SetModuleLoaderFunc2(NULL, jsModuleLoader, jsModuleCheckAttributes, NULL);
 
     /* set the pipe to communicate with the parent */
-    ts = (JSThreadState*)rt->GetRuntimeOpaque();
-    ts->recv_pipe = args->recv_pipe;
-    ts->send_pipe = args->send_pipe;
+    ts = (JSThreadState*)runtime->GetRuntimeOpaque();
+    ts->recvPipe = arguments->recvPipe;
+    ts->sendPipe = arguments->sendPipe;
 
     /* function pointer to avoid linking the whole JS_NewContext() if
        not needed */
-    ctx = js_worker_new_context_func(rt);
-    if (ctx == NULL) {
+    context = jsWorkerNewContextFunction(runtime);
+    if (context == NULL) {
         fprintf(stderr, "JS_NewContext failure");
     }
 
-    rt->SetCanBlock(TRUE);
+    runtime->SetCanBlock(TRUE);
 
-    js_std_add_helpers(ctx, -1, NULL);
+    jsStdAddHelpers(context, -1, NULL);
 
-    val = ctx->LoadModule(args->basename, args->filename);
-    free(args->filename);
-    free(args->basename);
-    free(args);
-    val = js_std_await(ctx, val);
-    if (JS_IsException(val))
-        js_std_dump_error(ctx);
-    ctx->FreeValue(val);
+    value = context->LoadModule(arguments->basename, arguments->filename);
+    free(arguments->filename);
+    free(arguments->basename);
+    free(arguments);
+    value = jsStdAwait(context, value);
+    if (JS_IsException(value))
+        jsStdDumpError(context);
+    context->FreeValue(value);
 
-    js_std_loop(ctx);
+    jsStdLoop(context);
 
-    JS_FreeContext(ctx);
-    js_std_free_handlers(rt);
-    rt->FreeRuntime();
+    JS_FreeContext(context);
+    jsStdFreeHandlers(runtime);
+    runtime->FreeRuntime();
     return NULL;
 }
 
-static JSValue js_worker_ctor_internal(JSContext *ctx, JSValueConst new_target,
-                                       JSWorkerMessagePipe *recv_pipe,
-                                       JSWorkerMessagePipe *send_pipe)
+static JSValue jsWorkerConstructorInternal(JSContext *context, JSValueConst new_target,
+                                       JSWorkerMessagePipe *recvPipe,
+                                       JSWorkerMessagePipe *sendPipe)
 {
-    JSValue obj = JS_UNDEFINED, proto;
+    JSValue object = JS_UNDEFINED, prototype;
     JSWorkerData *s;
 
     /* create the object */
     if (JS_IsUndefined(new_target)) {
-        proto = ctx->GetClassProto(js_worker_class_id);
+        prototype = context->GetClassProto(jsWorkerClassId);
     } else {
-        proto = ctx->GetPropertyStr(new_target, CSTR("prototype"));
-        if (JS_IsException(proto))
+        prototype = context->GetPropertyStr(new_target, CSTR("prototype"));
+        if (JS_IsException(prototype))
             goto fail;
     }
-    obj = ctx->NewObjectProtoClass(proto, js_worker_class_id);
-    ctx->FreeValue(proto);
-    if (JS_IsException(obj))
+    object = context->NewObjectProtoClass(prototype, jsWorkerClassId);
+    context->FreeValue(prototype);
+    if (JS_IsException(object))
         goto fail;
-    s = (JSWorkerData*)js_mallocz(ctx, sizeof(*s));
+    s = (JSWorkerData*)jsMallocz(context, sizeof(*s));
     if (!s)
         goto fail;
-    s->recv_pipe = js_dup_message_pipe(recv_pipe);
-    s->send_pipe = js_dup_message_pipe(send_pipe);
+    s->recvPipe = jsDuplicateMessagePipe(recvPipe);
+    s->sendPipe = jsDuplicateMessagePipe(sendPipe);
 
-    JS_SetOpaque(obj, s);
-    return obj;
+    JS_SetOpaque(object, s);
+    return object;
  fail:
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-static JSValue js_worker_ctor(JSContext *ctx, JSValueConst new_target,
-                              int argc, JSValueConst *argv)
+static JSValue jsWorkerConstructor(JSContext *context, JSValueConst new_target,
+                              int argumentCount, JSValueConst *argumentValues)
 {
-    JSRuntime *rt = ctx->GetRuntime();
-    JSPal *pal = rt->GetRuntimePal();
-    WorkerFuncArgs *args = NULL;
+    JSRuntime *runtime = context->GetRuntime();
+    JSPal *pal = runtime->GetRuntimePal();
+    WorkerFuncArgs *arguments = NULL;
     pthread_t tid;
-    pthread_attr_t attr;
-    JSValue obj = JS_UNDEFINED;
-    int ret;
+    pthread_attr_t attribute;
+    JSValue object = JS_UNDEFINED;
+    int returnValue;
     const char *filename = NULL, *basename;
-    JSAtom basename_atom;
+    JSAtom basenameAtom;
 
     /* XXX: in order to avoid problems with resource liberation, we
        don't support creating workers inside workers */
-    if (!is_main_thread(rt))
-        return ctx->ThrowTypeError("cannot create a worker inside a worker");
+    if (!isMainThread(runtime))
+        return context->ThrowTypeError("cannot create a worker inside a worker");
 
     /* base name, assuming the calling function is a normal JS
        function */
-    basename_atom = ctx->GetScriptOrModuleName(1);
-    if (basename_atom == JS_ATOM_NULL) {
-        return ctx->ThrowTypeError("could not determine calling script or module name");
+    basenameAtom = context->GetScriptOrModuleName(1);
+    if (basenameAtom == JS_ATOM_NULL) {
+        return context->ThrowTypeError("could not determine calling script or module name");
     }
-    basename = ctx->AtomToCString(basename_atom);
-    ctx->FreeAtom(basename_atom);
+    basename = context->AtomToCString(basenameAtom);
+    context->FreeAtom(basenameAtom);
     if (!basename)
         goto fail;
 
     /* module name */
-    filename = ctx->ToCString(argv[0]);
+    filename = context->ToCString(argumentValues[0]);
     if (!filename)
         goto fail;
 
-    args = (WorkerFuncArgs*)malloc(sizeof(*args));
-    if (!args)
-        goto oom_fail;
-    memset(args, 0, sizeof(*args));
-    args->filename = strdup(filename);
-    args->basename = strdup(basename);
+    arguments = (WorkerFuncArgs*)malloc(sizeof(*arguments));
+    if (!arguments)
+        goto oomFail;
+    memset(arguments, 0, sizeof(*arguments));
+    arguments->filename = strdup(filename);
+    arguments->basename = strdup(basename);
 
     /* ports */
-    args->recv_pipe = js_new_message_pipe(rt);
-    if (!args->recv_pipe)
-        goto oom_fail;
-    args->send_pipe = js_new_message_pipe(rt);
-    if (!args->send_pipe)
-        goto oom_fail;
+    arguments->recvPipe = jsNewMessagePipe(runtime);
+    if (!arguments->recvPipe)
+        goto oomFail;
+    arguments->sendPipe = jsNewMessagePipe(runtime);
+    if (!arguments->sendPipe)
+        goto oomFail;
 
-    args->strip_flags = rt->GetStripInfo();
+    arguments->stripFlags = runtime->GetStripInfo();
     
-    obj = js_worker_ctor_internal(ctx, new_target,
-                                  args->send_pipe, args->recv_pipe);
-    if (JS_IsException(obj))
+    object = jsWorkerConstructorInternal(context, new_target,
+                                  arguments->sendPipe, arguments->recvPipe);
+    if (JS_IsException(object))
         goto fail;
 
-    pthread_attr_init(&attr);
-    ret = pthread_create(&tid, &attr, worker_func, args);
-    if (ret != 0) {
-        ctx->ThrowTypeError("could not create worker");
+    pthread_attr_init(&attribute);
+    returnValue = pthread_create(&tid, &attribute, workerFunction, arguments);
+    if (returnValue != 0) {
+        context->ThrowTypeError("could not create worker");
         goto fail;
     }
     /* no join at the end */
     pthread_detach(&tid);
 
-    ctx->FreeCString(basename);
-    ctx->FreeCString(filename);
-    return obj;
- oom_fail:
-    ctx->ThrowOutOfMemory();
+    context->FreeCString(basename);
+    context->FreeCString(filename);
+    return object;
+ oomFail:
+    context->ThrowOutOfMemory();
  fail:
-    ctx->FreeCString(basename);
-    ctx->FreeCString(filename);
-    if (args) {
-        free(args->filename);
-        free(args->basename);
-        js_free_message_pipe(rt, args->recv_pipe);
-        js_free_message_pipe(rt, args->send_pipe);
-        free(args);
+    context->FreeCString(basename);
+    context->FreeCString(filename);
+    if (arguments) {
+        free(arguments->filename);
+        free(arguments->basename);
+        jsFreeMessagePipe(runtime, arguments->recvPipe);
+        jsFreeMessagePipe(runtime, arguments->sendPipe);
+        free(arguments);
     }
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-static JSValue js_worker_postMessage(JSContext *ctx, JSValueConst this_val,
-                                     int argc, JSValueConst *argv)
+static JSValue js_worker_postMessage(JSContext *context, JSValueConst thisValue,
+                                     int argumentCount, JSValueConst *argumentValues)
 {
-    JSWorkerData *worker = (JSWorkerData*)ctx->GetOpaque2(this_val, js_worker_class_id);
-    JSPal *pal = ctx->GetRuntime()->GetRuntimePal();
+    JSWorkerData *worker = (JSWorkerData*)context->GetOpaque2(thisValue, jsWorkerClassId);
+    JSPal *pal = context->GetRuntime()->GetRuntimePal();
     JSWorkerMessagePipe *ps;
-    size_t data_len, sab_tab_len, i;
+    size_t data_len, sharedArrayBufferTableLength, i;
     uint8_t *data;
     JSWorkerMessage *msg;
-    uint8_t **sab_tab;
+    uint8_t **sharedArrayBufferTable;
 
     if (!worker)
         return JS_EXCEPTION;
 
-    data = ctx->WriteObject2(&data_len, argv[0],
+    data = context->WriteObject2(&data_len, argumentValues[0],
                            JS_WRITE_OBJ_SAB | JS_WRITE_OBJ_REFERENCE,
-                           &sab_tab, &sab_tab_len);
+                           &sharedArrayBufferTable, &sharedArrayBufferTableLength);
     if (!data)
         return JS_EXCEPTION;
 
@@ -3845,7 +3845,7 @@ static JSValue js_worker_postMessage(JSContext *ctx, JSValueConst this_val,
     if (!msg)
         goto fail;
     msg->data = NULL;
-    msg->sab_tab = NULL;
+    msg->sharedArrayBufferTable = NULL;
 
     /* must reallocate because the allocator may be different */
     msg->data = (uint8_t*)malloc(data_len);
@@ -3854,102 +3854,102 @@ static JSValue js_worker_postMessage(JSContext *ctx, JSValueConst this_val,
     memcpy(msg->data, data, data_len);
     msg->data_len = data_len;
 
-    if (sab_tab_len > 0) {
-        msg->sab_tab = (uint8_t**)malloc(sizeof(msg->sab_tab[0]) * sab_tab_len);
-        if (!msg->sab_tab)
+    if (sharedArrayBufferTableLength > 0) {
+        msg->sharedArrayBufferTable = (uint8_t**)malloc(sizeof(msg->sharedArrayBufferTable[0]) * sharedArrayBufferTableLength);
+        if (!msg->sharedArrayBufferTable)
             goto fail;
-        memcpy(msg->sab_tab, sab_tab, sizeof(msg->sab_tab[0]) * sab_tab_len);
+        memcpy(msg->sharedArrayBufferTable, sharedArrayBufferTable, sizeof(msg->sharedArrayBufferTable[0]) * sharedArrayBufferTableLength);
     }
-    msg->sab_tab_len = sab_tab_len;
+    msg->sharedArrayBufferTableLength = sharedArrayBufferTableLength;
 
-    js_free(ctx, data);
-    js_free(ctx, sab_tab);
+    jsFree(context, data);
+    jsFree(context, sharedArrayBufferTable);
 
     /* increment the SAB reference counts */
-    for(i = 0; i < msg->sab_tab_len; i++) {
-        js_sab_dup(NULL, msg->sab_tab[i]);
+    for(i = 0; i < msg->sharedArrayBufferTableLength; i++) {
+        jsSharedArrayBufferDuplicate(NULL, msg->sharedArrayBufferTable[i]);
     }
 
-    ps = worker->send_pipe;
+    ps = worker->sendPipe;
     pthread_mutex_lock(&ps->mutex);
     /* indicate that data is present */
-    if (list_empty(&ps->msg_queue))
-        js_waker_signal(&ps->waker);
-    list_add_tail(&msg->link, &ps->msg_queue);
+    if (listEmpty(&ps->msgQueue))
+        jsWakerSignal(&ps->waker);
+    listAddTail(&msg->link, &ps->msgQueue);
     pthread_mutex_unlock(&ps->mutex);
     return JS_UNDEFINED;
  fail:
     if (msg) {
         free(msg->data);
-        free(msg->sab_tab);
+        free(msg->sharedArrayBufferTable);
         free(msg);
     }
-    js_free(ctx, data);
-    js_free(ctx, sab_tab);
+    jsFree(context, data);
+    jsFree(context, sharedArrayBufferTable);
     return JS_EXCEPTION;
 
 }
 
-static JSValue js_worker_set_onmessage(JSContext *ctx, JSValueConst this_val,
+static JSValue jsWorkerSetOnmessage(JSContext *context, JSValueConst thisValue,
                                    JSValueConst func)
 {
-    JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
-    JSWorkerData *worker = (JSWorkerData*)ctx->GetOpaque2(this_val, js_worker_class_id);
+    JSRuntime *runtime = context->GetRuntime();
+    JSThreadState *ts = (JSThreadState*)runtime->GetRuntimeOpaque();
+    JSWorkerData *worker = (JSWorkerData*)context->GetOpaque2(thisValue, jsWorkerClassId);
     JSWorkerMessageHandler *port;
 
     if (!worker)
         return JS_EXCEPTION;
 
-    port = worker->msg_handler;
+    port = worker->msgHandler;
     if (JS_IsNull(func)) {
         if (port) {
-            js_free_port(rt, port);
-            worker->msg_handler = NULL;
+            jsFreePort(runtime, port);
+            worker->msgHandler = NULL;
         }
     } else {
-        if (!JS_IsFunction(ctx, func))
-            return ctx->ThrowTypeError("not a function");
+        if (!JS_IsFunction(context, func))
+            return context->ThrowTypeError("not a function");
         if (!port) {
-            port = (JSWorkerMessageHandler*)js_mallocz(ctx, sizeof(*port));
+            port = (JSWorkerMessageHandler*)jsMallocz(context, sizeof(*port));
             if (!port)
                 return JS_EXCEPTION;
-            port->recv_pipe = js_dup_message_pipe(worker->recv_pipe);
-            port->on_message_func = JS_NULL;
-            list_add_tail(&port->link, &ts->port_list);
-            worker->msg_handler = port;
+            port->recvPipe = jsDuplicateMessagePipe(worker->recvPipe);
+            port->onMessageFunction = JS_NULL;
+            listAddTail(&port->link, &ts->portList);
+            worker->msgHandler = port;
         }
-        ctx->FreeValue(port->on_message_func);
-        port->on_message_func = ctx->DupValue(func);
+        context->FreeValue(port->onMessageFunction);
+        port->onMessageFunction = context->DupValue(func);
     }
     return JS_UNDEFINED;
 }
 
-static JSValue js_worker_get_onmessage(JSContext *ctx, JSValueConst this_val)
+static JSValue jsWorkerGetOnmessage(JSContext *context, JSValueConst thisValue)
 {
-    JSWorkerData *worker = (JSWorkerData*)ctx->GetOpaque2(this_val, js_worker_class_id);
+    JSWorkerData *worker = (JSWorkerData*)context->GetOpaque2(thisValue, jsWorkerClassId);
     JSWorkerMessageHandler *port;
     if (!worker)
         return JS_EXCEPTION;
-    port = worker->msg_handler;
+    port = worker->msgHandler;
     if (port) {
-        return ctx->DupValue(port->on_message_func);
+        return context->DupValue(port->onMessageFunction);
     } else {
         return JS_NULL;
     }
 }
 
-static const JSCFunctionListEntry js_worker_proto_funcs[] = {
+static const JSCFunctionListEntry jsWorkerPrototypeFunctions[] = {
     JS_CFUNC_DEF("postMessage", 1, js_worker_postMessage ),
-    JS_CGETSET_DEF("onmessage", js_worker_get_onmessage, js_worker_set_onmessage ),
+    JS_CGETSET_DEF("onmessage", jsWorkerGetOnmessage, jsWorkerSetOnmessage ),
 };
 
 #endif /* USE_WORKER */
 
-void js_std_set_worker_new_context_func(JSContext *(*func)(JSRuntime *rt))
+void jsStdSetWorkerNewContextFunction(JSContext *(*func)(JSRuntime *runtime))
 {
 #ifdef USE_WORKER
-    js_worker_new_context_func = func;
+    jsWorkerNewContextFunction = func;
 #endif
 }
 
@@ -3965,8 +3965,8 @@ void js_std_set_worker_new_context_func(JSContext *(*func)(JSRuntime *rt))
 
 #define OS_FLAG(x) JS_PROP_INT32_DEF(#x, x, JS_PROP_CONFIGURABLE )
 
-static const JSCFunctionListEntry js_os_funcs[] = {
-    JS_CFUNC_DEF("open", 2, js_os_open ),
+static const JSCFunctionListEntry jsOsFunctions[] = {
+    JS_CFUNC_DEF("open", 2, jsOsOpen ),
     OS_FLAG(O_RDONLY),
     OS_FLAG(O_WRONLY),
     OS_FLAG(O_RDWR),
@@ -3978,18 +3978,18 @@ static const JSCFunctionListEntry js_os_funcs[] = {
     OS_FLAG(O_BINARY),
     OS_FLAG(O_TEXT),
 #endif
-    JS_CFUNC_DEF("close", 1, js_os_close ),
-    JS_CFUNC_DEF("seek", 3, js_os_seek ),
-    JS_CFUNC_MAGIC_DEF("read", 4, js_os_read_write, 0 ),
-    JS_CFUNC_MAGIC_DEF("write", 4, js_os_read_write, 1 ),
-    JS_CFUNC_DEF("isatty", 1, js_os_isatty ),
+    JS_CFUNC_DEF("close", 1, jsOsClose ),
+    JS_CFUNC_DEF("seek", 3, jsOsSeek ),
+    JS_CFUNC_MAGIC_DEF("read", 4, jsOsReadWrite, 0 ),
+    JS_CFUNC_MAGIC_DEF("write", 4, jsOsReadWrite, 1 ),
+    JS_CFUNC_DEF("isatty", 1, jsOsIsatty ),
     JS_CFUNC_DEF("ttyGetWinSize", 1, js_os_ttyGetWinSize ),
     JS_CFUNC_DEF("ttySetRaw", 1, js_os_ttySetRaw ),
-    JS_CFUNC_DEF("remove", 1, js_os_remove ),
-    JS_CFUNC_DEF("rename", 2, js_os_rename ),
+    JS_CFUNC_DEF("remove", 1, jsOsRemove ),
+    JS_CFUNC_DEF("rename", 2, jsOsRename ),
     JS_CFUNC_MAGIC_DEF("setReadHandler", 2, js_os_setReadHandler, 0 ),
     JS_CFUNC_MAGIC_DEF("setWriteHandler", 2, js_os_setReadHandler, 1 ),
-    JS_CFUNC_DEF("signal", 2, js_os_signal ),
+    JS_CFUNC_DEF("signal", 2, jsOsSignal ),
     OS_FLAG(SIGINT),
     OS_FLAG(SIGABRT),
     OS_FLAG(SIGFPE),
@@ -4009,15 +4009,15 @@ static const JSCFunctionListEntry js_os_funcs[] = {
     OS_FLAG(SIGTTIN),
     OS_FLAG(SIGTTOU),
 #endif
-    JS_CFUNC_DEF("now", 0, js_os_now ),
+    JS_CFUNC_DEF("now", 0, jsOsNow ),
     JS_CFUNC_DEF("setTimeout", 2, js_os_setTimeout ),
     JS_CFUNC_DEF("clearTimeout", 1, js_os_clearTimeout ),
     JS_CFUNC_DEF("sleepAsync", 1, js_os_sleepAsync ),
     JS_PROP_STRING_DEF("platform", OS_PLATFORM, 0 ),
-    JS_CFUNC_DEF("getcwd", 0, js_os_getcwd ),
-    JS_CFUNC_DEF("chdir", 1, js_os_chdir ),
-    JS_CFUNC_DEF("mkdir", 1, js_os_mkdir ),
-    JS_CFUNC_DEF("readdir", 1, js_os_readdir ),
+    JS_CFUNC_DEF("getcwd", 0, jsOsGetcwd ),
+    JS_CFUNC_DEF("chdir", 1, jsOsChdir ),
+    JS_CFUNC_DEF("mkdir", 1, jsOsMkdir ),
+    JS_CFUNC_DEF("readdir", 1, jsOsReaddir ),
     /* st_mode constants */
     OS_FLAG(S_IFMT),
     OS_FLAG(S_IFIFO),
@@ -4031,161 +4031,161 @@ static const JSCFunctionListEntry js_os_funcs[] = {
     OS_FLAG(S_ISGID),
     OS_FLAG(S_ISUID),
 #endif
-    JS_CFUNC_MAGIC_DEF("stat", 1, js_os_stat, 0 ),
-    JS_CFUNC_DEF("utimes", 3, js_os_utimes ),
-    JS_CFUNC_DEF("sleep", 1, js_os_sleep ),
-    JS_CFUNC_DEF("realpath", 1, js_os_realpath ),
+    JS_CFUNC_MAGIC_DEF("stat", 1, jsOsStat, 0 ),
+    JS_CFUNC_DEF("utimes", 3, jsOsUtimes ),
+    JS_CFUNC_DEF("sleep", 1, jsOsSleep ),
+    JS_CFUNC_DEF("realpath", 1, jsOsRealpath ),
 #if !defined(_WIN32)
-    JS_CFUNC_MAGIC_DEF("lstat", 1, js_os_stat, 1 ),
-    JS_CFUNC_DEF("symlink", 2, js_os_symlink ),
-    JS_CFUNC_DEF("readlink", 1, js_os_readlink ),
+    JS_CFUNC_MAGIC_DEF("lstat", 1, jsOsStat, 1 ),
+    JS_CFUNC_DEF("symlink", 2, jsOsSymlink ),
+    JS_CFUNC_DEF("readlink", 1, jsOsReadlink ),
 #endif
-    JS_CFUNC_DEF("exec", 1, js_os_exec ),
+    JS_CFUNC_DEF("exec", 1, jsOsExec ),
 #if !defined(_WIN32)
-    JS_CFUNC_DEF("getpid", 0, js_os_getpid ),
+    JS_CFUNC_DEF("getpid", 0, jsOsGetpid ),
 #endif
-    JS_CFUNC_DEF("waitpid", 2, js_os_waitpid ),
+    JS_CFUNC_DEF("waitpid", 2, jsOsWaitpid ),
     JS_PROP_INT32_DEF("WNOHANG", JS_LIBC_WNOHANG, JS_PROP_CONFIGURABLE ),
 #if !defined(_WIN32)
-    JS_CFUNC_DEF("pipe", 0, js_os_pipe ),
+    JS_CFUNC_DEF("pipe", 0, jsOsPipe ),
 #endif
-    JS_CFUNC_DEF("kill", 2, js_os_kill ),
+    JS_CFUNC_DEF("kill", 2, jsOsKill ),
 #if !defined(_WIN32)
-    JS_CFUNC_DEF("dup", 1, js_os_dup ),
-    JS_CFUNC_DEF("dup2", 2, js_os_dup2 ),
+    JS_CFUNC_DEF("dup", 1, jsOsDuplicate ),
+    JS_CFUNC_DEF("dup2", 2, jsOsDup2 ),
 #endif
 };
 
-static int js_os_init(JSContext *ctx, JSModuleDef *m)
+static int jsOsInitialize(JSContext *context, JSModuleDef *m)
 {
-    os_poll_func = js_os_poll;
+    osPollFunction = jsOsPoll;
 
 #ifdef USE_WORKER
     {
-        JSRuntime *rt = ctx->GetRuntime();
-        JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
-        JSValue proto, obj;
+        JSRuntime *runtime = context->GetRuntime();
+        JSThreadState *ts = (JSThreadState*)runtime->GetRuntimeOpaque();
+        JSValue prototype, object;
         /* Worker class */
-        JS_NewClassID(&js_worker_class_id, rt->GetRuntimePal());
-        ctx->GetRuntime()->NewClass(js_worker_class_id, &js_worker_class);
-        proto = ctx->NewObject();
-        ctx->SetPropertyFunctionList(proto, js_worker_proto_funcs, countof(js_worker_proto_funcs));
+        JS_NewClassID(&jsWorkerClassId, runtime->GetRuntimePal());
+        context->GetRuntime()->NewClass(jsWorkerClassId, &jsWorkerClass);
+        prototype = context->NewObject();
+        context->SetPropertyFunctionList(prototype, jsWorkerPrototypeFunctions, countof(jsWorkerPrototypeFunctions));
 
-        obj = ctx->NewCFunction2(js_worker_ctor, CSTR("Worker"), 1,
+        object = context->NewCFunction2(jsWorkerConstructor, CSTR("Worker"), 1,
                                JS_CFUNC_constructor, 0);
-        ctx->SetConstructor(obj, proto);
+        context->SetConstructor(object, prototype);
 
-        ctx->SetClassProto(js_worker_class_id, proto);
+        context->SetClassProto(jsWorkerClassId, prototype);
 
         /* set 'Worker.parent' if necessary */
-        if (ts->recv_pipe && ts->send_pipe) {
-            ctx->DefinePropertyValueStr(obj, CSTR("parent"),
-                                      js_worker_ctor_internal(ctx, JS_UNDEFINED, ts->recv_pipe, ts->send_pipe),
+        if (ts->recvPipe && ts->sendPipe) {
+            context->DefinePropertyValueStr(object, CSTR("parent"),
+                                      jsWorkerConstructorInternal(context, JS_UNDEFINED, ts->recvPipe, ts->sendPipe),
                                       JS_PROP_C_W_E);
         }
 
-        ctx->SetModuleExport(m, CSTR("Worker"), obj);
+        context->SetModuleExport(m, CSTR("Worker"), object);
     }
 #endif /* USE_WORKER */
 
-    return ctx->SetModuleExportList(m, js_os_funcs,
-                                  countof(js_os_funcs));
+    return context->SetModuleExportList(m, jsOsFunctions,
+                                  countof(jsOsFunctions));
 }
 
-JSModuleDef *js_init_module_os(JSContext *ctx, const char *module_name)
+JSModuleDef *jsInitializeModuleOs(JSContext *context, const char *module_name)
 {
     JSModuleDef *m;
-    m = ctx->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), js_os_init);
+    m = context->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), jsOsInitialize);
     if (!m)
         return NULL;
-    ctx->AddModuleExportList(m, js_os_funcs, countof(js_os_funcs));
+    context->AddModuleExportList(m, jsOsFunctions, countof(jsOsFunctions));
 #ifdef USE_WORKER
-    ctx->AddModuleExport(m, CSTR("Worker"));
+    context->AddModuleExport(m, CSTR("Worker"));
 #endif
     return m;
 }
 
 /**********************************************************/
 
-static JSValue js_print(JSContext *ctx, JSValueConst this_val,
-                        int argc, JSValueConst *argv)
+static JSValue jsPrint(JSContext *context, JSValueConst thisValue,
+                        int argumentCount, JSValueConst *argumentValues)
 {
     int i;
     JSValueConst v;
     
-    for(i = 0; i < argc; i++) {
+    for(i = 0; i < argumentCount; i++) {
         if (i != 0)
             putchar(' ');
-        v = argv[i];
+        v = argumentValues[i];
         if (JS_IsString(v)) {
             const char *str;
-            size_t len;
-            str = ctx->ToCStringLen(&len, v);
+            size_t length;
+            str = context->ToCStringLen(&length, v);
             if (!str)
                 return JS_EXCEPTION;
-            fwrite(str, 1, len, stdout);
-            ctx->FreeCString(str);
+            fwrite(str, 1, length, stdout);
+            context->FreeCString(str);
         } else {
-            ctx->PrintValue(js_print_value_write, stdout, v, NULL);
+            context->PrintValue(jsPrintValueWrite, stdout, v, NULL);
         }
     }
     putchar('\n');
     return JS_UNDEFINED;
 }
 
-static JSValue js_console_log(JSContext *ctx, JSValueConst this_val,
-                              int argc, JSValueConst *argv)
+static JSValue jsConsoleLog(JSContext *context, JSValueConst thisValue,
+                              int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue ret;
-    ret = js_print(ctx, this_val, argc, argv);
+    JSValue returnValue;
+    returnValue = jsPrint(context, thisValue, argumentCount, argumentValues);
     fflush(stdout);
-    return ret;
+    return returnValue;
 }
 
-void js_std_add_helpers(JSContext *ctx, int argc, char **argv)
+void jsStdAddHelpers(JSContext *context, int argumentCount, char **argumentValues)
 {
-    JSValue global_obj, console, args, performance;
+    JSValue globalObject, console, arguments, performance;
     int i;
 
     /* XXX: should these global definitions be enumerable? */
-    global_obj = JS_GetGlobalObject(ctx);
+    globalObject = JS_GetGlobalObject(context);
 
-    console = ctx->NewObject();
-    ctx->SetPropertyStr(console, CSTR("log"),
-                      ctx->NewCFunction(js_console_log, CSTR("log"), 1));
-    ctx->SetPropertyStr(global_obj, CSTR("console"), console);
+    console = context->NewObject();
+    context->SetPropertyStr(console, CSTR("log"),
+                      context->NewCFunction(jsConsoleLog, CSTR("log"), 1));
+    context->SetPropertyStr(globalObject, CSTR("console"), console);
 
-    performance = ctx->NewObject();
-    ctx->SetPropertyStr(performance, CSTR("now"),
-                      ctx->NewCFunction(js_os_now, CSTR("now"), 0));
-    ctx->SetPropertyStr(global_obj, CSTR("performance"), performance);
+    performance = context->NewObject();
+    context->SetPropertyStr(performance, CSTR("now"),
+                      context->NewCFunction(jsOsNow, CSTR("now"), 0));
+    context->SetPropertyStr(globalObject, CSTR("performance"), performance);
 
     /* same methods as the mozilla JS shell */
-    if (argc >= 0) {
-        args = ctx->NewArray();
-        for(i = 0; i < argc; i++) {
-            ctx->SetPropertyUint32(args, i, ctx->NewString(CString::FromNul(argv[i], CSTRING_MAX_LEN)));
+    if (argumentCount >= 0) {
+        arguments = context->NewArray();
+        for(i = 0; i < argumentCount; i++) {
+            context->SetPropertyUint32(arguments, i, context->NewString(CString::FromNul(argumentValues[i], CSTRING_MAX_LEN)));
         }
-        ctx->SetPropertyStr(global_obj, CSTR("scriptArgs"), args);
+        context->SetPropertyStr(globalObject, CSTR("scriptArgs"), arguments);
     }
 
-    ctx->SetPropertyStr(global_obj, CSTR("print"),
-                      ctx->NewCFunction(js_print, CSTR("print"), 1));
-    ctx->SetPropertyStr(global_obj, CSTR("__loadScript"),
-                      ctx->NewCFunction(js_loadScript, CSTR("__loadScript"), 1));
+    context->SetPropertyStr(globalObject, CSTR("print"),
+                      context->NewCFunction(jsPrint, CSTR("print"), 1));
+    context->SetPropertyStr(globalObject, CSTR("__loadScript"),
+                      context->NewCFunction(js_loadScript, CSTR("__loadScript"), 1));
 
-    ctx->FreeValue(global_obj);
+    context->FreeValue(globalObject);
 }
 
-static void js_std_atomics_waker(JSRuntime *rt, void *opaque)
+static void jsStdAtomicsWaker(JSRuntime *runtime, void *opaque)
 {
-    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
+    JSThreadState *ts = (JSThreadState*)runtime->GetRuntimeOpaque();
     if (ts) {
-        js_waker_signal(&ts->atomics_async_waker);
+        jsWakerSignal(&ts->atomicsAsyncWaker);
     }
 }
 
-void js_std_init_handlers(JSRuntime *rt)
+void jsStdInitializeHandlers(JSRuntime *runtime)
 {
     JSThreadState *ts;
 
@@ -4195,138 +4195,138 @@ void js_std_init_handlers(JSRuntime *rt)
         exit(1);
     }
     memset(ts, 0, sizeof(*ts));
-    init_list_head(&ts->os_rw_handlers);
-    init_list_head(&ts->os_signal_handlers);
-    init_list_head(&ts->os_timers);
-    init_list_head(&ts->port_list);
-    init_list_head(&ts->rejected_promise_list);
-    ts->next_timer_id = 1;
+    initializeListHead(&ts->osRwHandlers);
+    initializeListHead(&ts->osSignalHandlers);
+    initializeListHead(&ts->osTimers);
+    initializeListHead(&ts->portList);
+    initializeListHead(&ts->rejectedPromiseList);
+    ts->nextTimerId = 1;
 
-    if (js_waker_init(&ts->atomics_async_waker)) {
+    if (jsWakerInitialize(&ts->atomicsAsyncWaker)) {
         fprintf(stderr, "Could not create atomics_async_waker\n");
         exit(1);
     }
     /* Note: could be done once */
-    rt->AtomicsSetAsyncWaker(js_std_atomics_waker, NULL);
+    runtime->AtomicsSetAsyncWaker(jsStdAtomicsWaker, NULL);
     
-    rt->SetRuntimeOpaque(ts);
+    runtime->SetRuntimeOpaque(ts);
 
 #ifdef USE_WORKER
     /* set the SharedArrayBuffer memory handlers */
     {
-        JSSharedArrayBufferFunctions sf;
-        memset(&sf, 0, sizeof(sf));
-        sf.sab_alloc = js_sab_alloc;
-        sf.sab_free = js_sab_free;
-        sf.sab_dup = js_sab_dup;
-        rt->SetSharedArrayBufferFunctions(&sf);
+        JSSharedArrayBufferFunctions frame;
+        memset(&frame, 0, sizeof(frame));
+        frame.sharedArrayBufferAllocate = jsSharedArrayBufferAllocate;
+        frame.sharedArrayBufferFree = jsSharedArrayBufferFree;
+        frame.sharedArrayBufferDuplicate = jsSharedArrayBufferDuplicate;
+        runtime->SetSharedArrayBufferFunctions(&frame);
     }
 #endif
 }
 
-void js_std_free_handlers(JSRuntime *rt)
+void jsStdFreeHandlers(JSRuntime *runtime)
 {
-    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
-    struct list_head *el, *el1;
+    JSThreadState *ts = (JSThreadState*)runtime->GetRuntimeOpaque();
+    struct listHead *el, *el1;
 
-    list_for_each_safe(el, el1, &ts->os_rw_handlers) {
-        JSOSRWHandler *rh = list_entry(el, JSOSRWHandler, link);
-        free_rw_handler(rt, rh);
+    listForEachSafe(el, el1, &ts->osRwHandlers) {
+        JSOSRWHandler *rh = listEntry(el, JSOSRWHandler, link);
+        freeRwHandler(runtime, rh);
     }
 
-    list_for_each_safe(el, el1, &ts->os_signal_handlers) {
-        JSOSSignalHandler *sh = list_entry(el, JSOSSignalHandler, link);
-        free_sh(rt, sh);
+    listForEachSafe(el, el1, &ts->osSignalHandlers) {
+        JSOSSignalHandler *shape = listEntry(el, JSOSSignalHandler, link);
+        freeShape(runtime, shape);
     }
 
-    list_for_each_safe(el, el1, &ts->os_timers) {
-        JSOSTimer *th = list_entry(el, JSOSTimer, link);
-        free_timer(rt, th);
+    listForEachSafe(el, el1, &ts->osTimers) {
+        JSOSTimer *th = listEntry(el, JSOSTimer, link);
+        freeTimer(runtime, th);
     }
 
-    list_for_each_safe(el, el1, &ts->rejected_promise_list) {
-        JSRejectedPromiseEntry *rp = list_entry(el, JSRejectedPromiseEntry, link);
-        rt->FreeValue(rp->promise);
-        rt->FreeValue(rp->reason);
+    listForEachSafe(el, el1, &ts->rejectedPromiseList) {
+        JSRejectedPromiseEntry *rp = listEntry(el, JSRejectedPromiseEntry, link);
+        runtime->FreeValue(rp->promise);
+        runtime->FreeValue(rp->reason);
         free(rp);
     }
 
 #ifdef USE_WORKER
-    js_free_message_pipe(rt, ts->recv_pipe);
-    js_free_message_pipe(rt, ts->send_pipe);
+    jsFreeMessagePipe(runtime, ts->recvPipe);
+    jsFreeMessagePipe(runtime, ts->sendPipe);
 
-    list_for_each_safe(el, el1, &ts->port_list) {
-        JSWorkerMessageHandler *port = list_entry(el, JSWorkerMessageHandler, link);
+    listForEachSafe(el, el1, &ts->portList) {
+        JSWorkerMessageHandler *port = listEntry(el, JSWorkerMessageHandler, link);
         /* unlink the message ports. They are freed by the Worker object */
         port->link.prev = NULL;
         port->link.next = NULL;
     }
 #endif
 
-    js_waker_close(&ts->atomics_async_waker);
+    jsWakerClose(&ts->atomicsAsyncWaker);
     
 #if !defined(_WIN32)
-    free(ts->poll_fds);
+    free(ts->pollFds);
 #endif
 
     free(ts);
-    rt->SetRuntimeOpaque(NULL); /* fail safe */
+    runtime->SetRuntimeOpaque(NULL); /* fail safe */
 }
 
-static void js_std_dump_error1(JSContext *ctx, JSValueConst exception_val)
+static void jsStdDumpError1(JSContext *context, JSValueConst exceptionValue)
 {
-    ctx->PrintValue(js_print_value_write, stderr, exception_val, NULL);
+    context->PrintValue(jsPrintValueWrite, stderr, exceptionValue, NULL);
     fputc('\n', stderr);
 }
 
-void js_std_dump_error(JSContext *ctx)
+void jsStdDumpError(JSContext *context)
 {
-    JSValue exception_val;
+    JSValue exceptionValue;
 
-    exception_val = ctx->GetException();
-    js_std_dump_error1(ctx, exception_val);
-    ctx->FreeValue(exception_val);
+    exceptionValue = context->GetException();
+    jsStdDumpError1(context, exceptionValue);
+    context->FreeValue(exceptionValue);
 }
 
-static JSRejectedPromiseEntry *find_rejected_promise(JSContext *ctx, JSThreadState *ts,
+static JSRejectedPromiseEntry *findRejectedPromise(JSContext *context, JSThreadState *ts,
                                                      JSValueConst promise)
 {
-    struct list_head *el;
+    struct listHead *el;
 
-    list_for_each(el, &ts->rejected_promise_list) {
-        JSRejectedPromiseEntry *rp = list_entry(el, JSRejectedPromiseEntry, link);
-        if (ctx->SameValue(rp->promise, promise))
+    listForEach(el, &ts->rejectedPromiseList) {
+        JSRejectedPromiseEntry *rp = listEntry(el, JSRejectedPromiseEntry, link);
+        if (context->SameValue(rp->promise, promise))
             return rp;
     }
     return NULL;
 }
 
-void js_std_promise_rejection_tracker(JSContext *ctx, JSValueConst promise,
+void jsStdPromiseRejectionTracker(JSContext *context, JSValueConst promise,
                                       JSValueConst reason,
-                                      BOOL is_handled, void *opaque)
+                                      BOOL isHandled, void *opaque)
 {
-    JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
+    JSRuntime *runtime = context->GetRuntime();
+    JSThreadState *ts = (JSThreadState*)runtime->GetRuntimeOpaque();
     JSRejectedPromiseEntry *rp;
 
-    if (!is_handled) {
+    if (!isHandled) {
         /* add a new entry if needed */
-        rp = find_rejected_promise(ctx, ts, promise);
+        rp = findRejectedPromise(context, ts, promise);
         if (!rp) {
             rp = (JSRejectedPromiseEntry*)malloc(sizeof(*rp));
             if (rp) {
-                rp->promise = ctx->DupValue(promise);
-                rp->reason = ctx->DupValue(reason);
-                list_add_tail(&rp->link, &ts->rejected_promise_list);
+                rp->promise = context->DupValue(promise);
+                rp->reason = context->DupValue(reason);
+                listAddTail(&rp->link, &ts->rejectedPromiseList);
             }
         }
     } else {
         /* the rejection is handled, so the entry can be removed if present */
-        rp = find_rejected_promise(ctx, ts, promise);
+        rp = findRejectedPromise(context, ts, promise);
         if (rp) {
-            ctx->FreeValue(rp->promise);
-            ctx->FreeValue(rp->reason);
-            list_del(&rp->link);
+            context->FreeValue(rp->promise);
+            context->FreeValue(rp->reason);
+            listDel(&rp->link);
             free(rp);
         }
     }
@@ -4336,41 +4336,41 @@ void js_std_promise_rejection_tracker(JSContext *ctx, JSValueConst promise,
    asynchrously in case a rejected promise is handled later. Currently
    we do it once the application is about to sleep. It could be done
    more often if needed. */
-static void js_std_promise_rejection_check(JSContext *ctx)
+static void jsStdPromiseRejectionCheck(JSContext *context)
 {
-    JSRuntime *rt = ctx->GetRuntime();
-    JSThreadState *ts = (JSThreadState*)rt->GetRuntimeOpaque();
-    struct list_head *el;
+    JSRuntime *runtime = context->GetRuntime();
+    JSThreadState *ts = (JSThreadState*)runtime->GetRuntimeOpaque();
+    struct listHead *el;
 
-    if (unlikely(!list_empty(&ts->rejected_promise_list))) {
-        list_for_each(el, &ts->rejected_promise_list) {
-            JSRejectedPromiseEntry *rp = list_entry(el, JSRejectedPromiseEntry, link);
+    if (unlikely(!listEmpty(&ts->rejectedPromiseList))) {
+        listForEach(el, &ts->rejectedPromiseList) {
+            JSRejectedPromiseEntry *rp = listEntry(el, JSRejectedPromiseEntry, link);
             fprintf(stderr, "Possibly unhandled promise rejection: ");
-            js_std_dump_error1(ctx, rp->reason);
+            jsStdDumpError1(context, rp->reason);
         }
         exit(1);
     }
 }
 
 /* main loop which calls the user JS callbacks */
-void js_std_loop(JSContext *ctx)
+void jsStdLoop(JSContext *context)
 {
-    int err;
+    int error;
 
     for(;;) {
         /* execute the pending jobs */
         for(;;) {
-            err = ctx->GetRuntime()->ExecutePendingJob(NULL);
-            if (err <= 0) {
-                if (err < 0)
-                    js_std_dump_error(ctx);
+            error = context->GetRuntime()->ExecutePendingJob(NULL);
+            if (error <= 0) {
+                if (error < 0)
+                    jsStdDumpError(context);
                 break;
             }
         }
 
-        js_std_promise_rejection_check(ctx);
+        jsStdPromiseRejectionCheck(context);
         
-        if (!os_poll_func || os_poll_func(ctx))
+        if (!osPollFunction || osPollFunction(context))
             break;
     }
 }
@@ -4378,89 +4378,89 @@ void js_std_loop(JSContext *ctx)
 /* Wait for a promise and execute pending jobs while waiting for
    it. Return the promise result or JS_EXCEPTION in case of promise
    rejection. */
-JSValue js_std_await(JSContext *ctx, JSValue obj)
+JSValue jsStdAwait(JSContext *context, JSValue object)
 {
-    JSValue ret;
+    JSValue returnValue;
     int state;
 
     for(;;) {
-        state = ctx->PromiseState(obj);
+        state = context->PromiseState(object);
         if (state == JS_PROMISE_FULFILLED) {
-            ret = ctx->PromiseResult(obj);
-            ctx->FreeValue(obj);
+            returnValue = context->PromiseResult(object);
+            context->FreeValue(object);
             break;
         } else if (state == JS_PROMISE_REJECTED) {
-            ret = ctx->Throw(ctx->PromiseResult(obj));
-            ctx->FreeValue(obj);
+            returnValue = context->Throw(context->PromiseResult(object));
+            context->FreeValue(object);
             break;
         } else if (state == JS_PROMISE_PENDING) {
-            int err;
-            err = ctx->GetRuntime()->ExecutePendingJob(NULL);
-            if (err < 0) {
-                js_std_dump_error(ctx);
+            int error;
+            error = context->GetRuntime()->ExecutePendingJob(NULL);
+            if (error < 0) {
+                jsStdDumpError(context);
             }
-            if (err == 0) {
-                js_std_promise_rejection_check(ctx);
+            if (error == 0) {
+                jsStdPromiseRejectionCheck(context);
 
-                if (os_poll_func)
-                    os_poll_func(ctx);
+                if (osPollFunction)
+                    osPollFunction(context);
             }
         } else {
             /* not a promise */
-            ret = obj;
+            returnValue = object;
             break;
         }
     }
-    return ret;
+    return returnValue;
 }
 
-void js_std_eval_binary(JSContext *ctx, const uint8_t *buf, size_t buf_len,
-                        int load_only)
+void jsStdEvalBinary(JSContext *context, const uint8_t *buffer, size_t bufferLength,
+                        int loadOnly)
 {
-    JSValue obj, val;
-    obj = ctx->ReadObject(buf, buf_len, JS_READ_OBJ_BYTECODE);
-    if (JS_IsException(obj))
+    JSValue object, value;
+    object = context->ReadObject(buffer, bufferLength, JS_READ_OBJ_BYTECODE);
+    if (JS_IsException(object))
         goto exception;
-    if (load_only) {
-        if (obj.tag() == JS_TAG_MODULE) {
-            js_module_set_import_meta(ctx, obj, FALSE, FALSE);
+    if (loadOnly) {
+        if (object.tag() == JS_TAG_MODULE) {
+            jsModuleSetImportMeta(context, object, FALSE, FALSE);
         }
-        ctx->FreeValue(obj);
+        context->FreeValue(object);
     } else {
-        if (obj.tag() == JS_TAG_MODULE) {
-            if (ctx->ResolveModule(obj) < 0) {
-                ctx->FreeValue(obj);
+        if (object.tag() == JS_TAG_MODULE) {
+            if (context->ResolveModule(object) < 0) {
+                context->FreeValue(object);
                 goto exception;
             }
-            js_module_set_import_meta(ctx, obj, FALSE, TRUE);
-            val = ctx->EvalFunction(obj);
-            val = js_std_await(ctx, val);
+            jsModuleSetImportMeta(context, object, FALSE, TRUE);
+            value = context->EvalFunction(object);
+            value = jsStdAwait(context, value);
         } else {
-            val = ctx->EvalFunction(obj);
+            value = context->EvalFunction(object);
         }
-        if (JS_IsException(val)) {
+        if (JS_IsException(value)) {
         exception:
-            js_std_dump_error(ctx);
+            jsStdDumpError(context);
             exit(1);
         }
-        ctx->FreeValue(val);
+        context->FreeValue(value);
     }
 }
 
-void js_std_eval_binary_data_module(JSContext *ctx,
-                                    const uint8_t *buf, size_t buf_len,
+void jsStdEvalBinaryDataModule(JSContext *context,
+                                    const uint8_t *buffer, size_t bufferLength,
                                     const char *module_name)
 {
-    JSValue obj;
+    JSValue object;
     JSModuleDef *m;
     
-    obj = ctx->ReadObject(buf, buf_len, 0);
-    if (JS_IsException(obj))
+    object = context->ReadObject(buffer, bufferLength, 0);
+    if (JS_IsException(object))
         goto exception;
-    m = create_data_module(ctx, module_name, obj);
+    m = createDataModule(context, module_name, object);
     if (!m) {
     exception:
-        js_std_dump_error(ctx);
+        jsStdDumpError(context);
         exit(1);
     }
 }

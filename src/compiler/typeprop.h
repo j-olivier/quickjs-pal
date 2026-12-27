@@ -23,11 +23,11 @@
 #include "compiler/ir.h"
 
 struct TypeInput {
-    uint32_t nargs;           /* registers [0, nargs) are arguments */
+    uint32_t parameterCount;           /* registers [0, nargs) are arguments */
     uint32_t nfixed;          /* registers [0, nfixed) are arguments and locals */
     const uint8_t *captured;  /* nfixed flags, NULL when nothing is captured */
-    bool typed_locals;        /* second run, after ir_type_locals(): typed registers are variables */
-    const uint8_t *cpool_f64; /* per constant pool entry: holds a float64, or NULL */
+    bool typedLocals;        /* second run, after ir_type_locals(): typed registers are variables */
+    const uint8_t *constantPoolF64; /* per constant pool entry: holds a float64, or NULL */
     uint32_t ncpool;
     const uint8_t *var_type;  /* nfixed declared types (JSStaticType: 1 = i32, 2 = f64), or NULL */
 };
@@ -39,7 +39,7 @@ struct TypeStats {
 };
 
 /* Returns false only if memory ran out; the function is then still valid. */
-bool ir_forward_types(IRFunc *f, const TypeInput &in, TypeStats *stats);
+bool irForwardTypes(IRFunc *f, const TypeInput &in, TypeStats *stats);
 
 /* Gives the arguments and locals that only ever hold an i32 or an f64 a typed
    register, so loop variables are not unboxed and boxed in every iteration.
@@ -47,6 +47,6 @@ bool ir_forward_types(IRFunc *f, const TypeInput &in, TypeStats *stats);
    one kind (or the start of its temporal dead zone) and it is not captured.
    An argument qualifies when its first use is the entry check that unboxes
    it. Run it after ir_forward_types(). */
-bool ir_type_locals(IRFunc *f, const TypeInput &in, TypeStats *stats);
+bool irTypeLocals(IRFunc *f, const TypeInput &in, TypeStats *stats);
 
 #endif /* REGTYPE_H */

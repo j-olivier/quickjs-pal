@@ -3,12 +3,12 @@
  */
 #include "vm/opcode.h"
 
-#define RD(t) reg_def<IRType::t>()
-#define RU(t) reg_use<IRType::t>()
-#define RT(t) reg_take<IRType::t>()
+#define RD(t) registerDefinition<IRType::t>()
+#define RU(t) registerUse<IRType::t>()
+#define RT(t) registerTake<IRType::t>()
 #define RNO   Operand()
 
-const RegOpInfo op_table[(size_t)IROp::count] = {
+const RegOpInfo operationTable[(size_t)IROp::count] = {
 #define REGOP(id, cls, flags, kconst, a, b, c) \
     { #id, InstClass::cls, (uint16_t)(flags), ConstKind::kconst, a, b, c },
 #include "opcode-table.h"
@@ -18,9 +18,9 @@ const RegOpInfo op_table[(size_t)IROp::count] = {
 static_assert((size_t)IROp::count < REG_OP_WIDE, "opcodes must leave bit 15 for the wide form");
 
 /* returns 0 if the row is consistent, else a non-zero reason */
-static constexpr int row_check(const RegOpInfo &oi)
+static constexpr int rowCheck(const RegOpInfo &oi)
 {
-    int n = class_reg_operands(oi.cls);
+    int n = classRegisterOperands(oi.cls);
     const Operand ops[3] = { oi.a, oi.b, oi.c };
     for (int i = 0; i < 3; i++) {
         bool want = i < n;
@@ -32,14 +32,14 @@ static constexpr int row_check(const RegOpInfo &oi)
         if (ops[i].present() && ops[i].type == IRType::none)
             return 2;
     }
-    bool has_const = oi.cls == InstClass::RK || oi.cls == InstClass::RRK;
-    if (has_const && oi.kconst == ConstKind::none)
+    bool hasConst = oi.cls == InstClass::RK || oi.cls == InstClass::RRK;
+    if (hasConst && oi.kconst == ConstKind::none)
         return 3;
-    if (!has_const && oi.cls != InstClass::CALL && oi.kconst != ConstKind::none)
+    if (!hasConst && oi.cls != InstClass::CALL && oi.kconst != ConstKind::none)
         return 4;
-    bool has_jump = oi.cls == InstClass::J || oi.cls == InstClass::RJ ||
+    bool hasJump = oi.cls == InstClass::J || oi.cls == InstClass::RJ ||
                     oi.cls == InstClass::RRJ;
-    if (has_jump != ((oi.flags & RF_BRANCH) != 0))
+    if (hasJump != ((oi.flags & RF_BRANCH) != 0))
         return 5;
     if (oi.cls == InstClass::CALL && !(oi.flags & RF_CALL))
         return 6;
@@ -48,15 +48,15 @@ static constexpr int row_check(const RegOpInfo &oi)
     return 0;
 }
 
-int op_table_check(void)
+int operationTableCheck(void)
 {
     for (size_t i = 0; i < (size_t)IROp::count; i++) {
-        const RegOpInfo &oi = op_table[i];
-        if (!oi.name || row_check(oi))
+        const RegOpInfo &oi = operationTable[i];
+        if (!oi.name || rowCheck(oi))
             return (int)i + 1;
         /* names are unique */
         for (size_t j = 0; j < i; j++) {
-            const char *p = op_table[j].name, *q = oi.name;
+            const char *p = operationTable[j].name, *q = oi.name;
             while (*p && *p == *q) { p++; q++; }
             if (*p == *q)
                 return (int)i + 1;

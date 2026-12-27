@@ -119,28 +119,28 @@ enum {
 
 typedef struct BlockEnv {
     struct BlockEnv *prev;
-    JSAtom label_name; /* JS_ATOM_NULL if none */
-    int label_break; /* -1 if none */
-    int label_cont; /* -1 if none */
-    int drop_count; /* number of stack elements to drop */
-    int label_finally; /* -1 if none */
-    int scope_level;
-    int using_label_catch;
-    int using_label_end;
-    uint8_t has_iterator : 1;
-    uint8_t is_async_iterator : 1;
-    uint8_t is_regular_stmt : 1; /* i.e. not a loop statement */
-    uint8_t has_using : 1; /* the block contains a using declaration */
-    uint8_t is_await_using : 1; /* the block has await using declarations */
+    JSAtom labelName; /* JS_ATOM_NULL if none */
+    int labelBreak; /* -1 if none */
+    int labelCont; /* -1 if none */
+    int dropCount; /* number of stack elements to drop */
+    int labelFinally; /* -1 if none */
+    int scopeLevel;
+    int usingLabelCatch;
+    int usingLabelEnd;
+    uint8_t hasIterator : 1;
+    uint8_t isAsyncIterator : 1;
+    uint8_t isRegularStatement : 1; /* i.e. not a loop statement */
+    uint8_t hasUsing : 1; /* the block contains a using declaration */
+    uint8_t isAwaitUsing : 1; /* the block has await using declarations */
 } BlockEnv;
 
 typedef struct JSGlobalVar {
-    int cpool_idx; /* if >= 0, index in the constant pool for hoisted
+    int constantPoolIndex; /* if >= 0, index in the constant pool for hoisted
                       function definition */
-    uint8_t force_init : 1; /* force initialization to undefined */
-    uint8_t is_lexical : 1; /* global let/const definition */
+    uint8_t forceInitialize : 1; /* force initialization to undefined */
+    uint8_t isLexical : 1; /* global let/const definition */
     uint8_t is_const   : 1; /* const definition */
-    int scope_level;    /* scope of definition */
+    int scopeLevel;    /* scope of definition */
     JSAtom var_name;  /* variable name */
 } JSGlobalVar;
 
@@ -153,28 +153,28 @@ typedef struct RelocEntry {
 typedef struct JumpSlot {
     int op;
     int size;
-    int pos;
+    int position;
     int label;
 } JumpSlot;
 
 typedef struct LabelSlot {
     int ref_count;
-    int pos;    /* phase 1 address, -1 means not resolved yet */
+    int position;    /* phase 1 address, -1 means not resolved yet */
     int pos2;   /* phase 2 address, -1 means not resolved yet */
     int addr;   /* phase 3 address, -1 means not resolved yet */
-    RelocEntry *first_reloc;
+    RelocEntry *firstReloc;
 } LabelSlot;
 
 typedef struct LineNumberSlot {
-    uint32_t pc;
-    uint32_t source_pos;
+    uint32_t programCounter;
+    uint32_t sourcePosition;
 } LineNumberSlot;
 
 typedef struct {
     /* last source position */
-    const uint8_t *ptr;
+    const uint8_t *pointer;
     int line_num;
-    int col_num;
+    int colNumber;
     const uint8_t *buf_start;
 } GetLineColCache;
 
@@ -205,203 +205,203 @@ typedef struct JSVarScope {
 typedef struct JSVarDef {
     JSAtom var_name;
     /* index into fd->scopes of this variable lexical scope */
-    int scope_level;
+    int scopeLevel;
     /* - if scope_level = 0: scope in which the variable is defined
        - if scope_level != 0: index into fd->vars of the next
        variable in the same or enclosing lexical scope
     */
-    int scope_next;
+    int scopeNext;
     uint8_t is_const : 1;
-    uint8_t is_lexical : 1;
-    uint8_t is_captured : 1; /* XXX: could remove and use a var_ref_idx value */
-    uint8_t is_static_private : 1; /* only used during private class field parsing */
-    uint8_t is_enum_member : 1; /* constant naming a member inside the initializers of an enum */
-    uint8_t is_ns_export : 1; /* exported variable of a namespace body: writes are mirrored */
-    JSVarKindEnum var_kind : 4;
+    uint8_t isLexical : 1;
+    uint8_t isCaptured : 1; /* XXX: could remove and use a var_ref_idx value */
+    uint8_t isStaticPrivate : 1; /* only used during private class field parsing */
+    uint8_t isEnumMember : 1; /* constant naming a member inside the initializers of an enum */
+    uint8_t isNanosecondsExport : 1; /* exported variable of a namespace body: writes are mirrored */
+    JSVarKindEnum variableKind : 4;
     /* if is_captured = TRUE, provides, the index of the corresponding
        JSVarRef on stack */
     JSStaticType var_type; /* JSStaticType::JS_TYPE_NONE if untyped */
-    uint16_t var_ref_idx;
+    uint16_t variableReferenceIndex;
     /* function pool index for lexical variables with var_kind =
        JSVarKindEnum::JS_VAR_FUNCTION_DECL/JSVarKindEnum::JS_VAR_NEW_FUNCTION_DECL or scope level of
        the definition of the 'var' variables (they have scope_level =
        0) */
-    int func_pool_idx;
+    int functionPoolIndex;
     uint64_t sig; /* packed signature of a typed function declaration (see types.cpp), 0 if none */
-    uint8_t is_param_prop; /* constructor parameter property (TypeScript 'public x') */
+    uint8_t isParamProperty; /* constructor parameter property (TypeScript 'public x') */
 } JSVarDef;
 
 typedef struct JSFunctionDef {
-    JSContext *ctx;
+    JSContext *context;
     struct JSFunctionDef *parent;
-    int parent_cpool_idx; /* index in the constant pool of the parent
+    int parentConstantPoolIndex; /* index in the constant pool of the parent
                              or -1 if none */
-    int parent_scope_level; /* scope level in parent at point of definition */
-    const uint8_t *end_ptr; /* first token after the function, in the parent (direct pass) */
-    BOOL end_got_lf;
+    int parentScopeLevel; /* scope level in parent at point of definition */
+    const uint8_t *endPointer; /* first token after the function, in the parent (direct pass) */
+    BOOL endGotLf;
     /* the class fields parsed in this function, in source order (direct pass) */
-    struct JSFieldMark { const uint8_t *start, *end; BOOL end_got_lf; JSAtom var_name;
+    struct JSFieldMark { const uint8_t *start, *end; BOOL endGotLf; JSAtom var_name;
         JSFunctionDef *finit; /* the function that defines the field */
         JSAtom name; /* the name of a public or private field, JS_ATOM_NULL if computed */
-        const uint8_t *init_ptr; BOOL init_got_lf; /* the initializer, init_ptr is NULL if none */
-        BOOL is_private, is_block, has_dec;
-        BOOL is_dec_init; JSAtom dec_ctx; /* no field: runs the initializers a decorator added through its context (kept in dec_ctx) */
-        JSAtom fdec[8]; int fdec_count; /* the hidden variables holding the field decorator results */
-    } *field_marks;
-    int field_mark_count, field_mark_size;
-    struct JSEnumReg { int ord; JSAtom name, member; } *enum_reg; /* the identifier members of the enum blocks so far */
-    int enum_reg_count, enum_reg_size, enum_blocks;
-    struct list_head child_list; /* list of JSFunctionDef.link */
-    struct list_head link;
+        const uint8_t *initializePointer; BOOL initializeGotLf; /* the initializer, init_ptr is NULL if none */
+        BOOL is_private, isBlock, hasDec;
+        BOOL isDecInitialize; JSAtom decContext; /* no field: runs the initializers a decorator added through its context (kept in dec_ctx) */
+        JSAtom fdec[8]; int fdecCount; /* the hidden variables holding the field decorator results */
+    } *fieldMarks;
+    int fieldMarkCount, fieldMarkSize;
+    struct JSEnumReg { int ord; JSAtom name, member; } *enumRegister; /* the identifier members of the enum blocks so far */
+    int enumRegisterCount, enumRegisterSize, enumBlocks;
+    struct listHead childList; /* list of JSFunctionDef.link */
+    struct listHead link;
 
-    BOOL is_eval; /* TRUE if eval code */
-    int eval_type; /* only valid if is_eval = TRUE */
+    BOOL isEval; /* TRUE if eval code */
+    int evalType; /* only valid if is_eval = TRUE */
     BOOL is_global_var; /* TRUE if variables are not defined locally:
                            eval global, eval module or non strict eval */
-    BOOL is_func_expr; /* TRUE if function expression */
-    BOOL has_home_object; /* TRUE if the home object is available */
-    BOOL has_prototype; /* true if a prototype field is necessary */
-    BOOL has_simple_parameter_list;
+    BOOL isFunctionExpression; /* TRUE if function expression */
+    BOOL hasHomeObject; /* TRUE if the home object is available */
+    BOOL hasPrototype; /* true if a prototype field is necessary */
+    BOOL hasSimpleParameterList;
     BOOL is_namespace; /* body of a TypeScript namespace */
-    int scope_count0;
-    bool annexb_var; /* a sloppy block function also assigns the variable of the function scope */  /* class fields initializer: scope count before its first initializer was parsed */
-    JSAtom ns_name;    /* name of the namespace (non dotted bodies) */
-    int ns_pre;        /* registry entries known when the body started */
-    BOOL ns_dotted;    /* 'namespace A.B': the body of A is the declaration of B */
-    BOOL ns_sync; /* assigns an exported namespace variable */
-    JSAtom *hid; int hid_count, hid_size; /* hidden decorator variables, in definition order (direct pass) */
-    int *ns_ranges; /* namespace body: (first, end) variable indexes of each exported statement */
-    int ns_range_count, ns_range_size;
-    BOOL has_parameter_expressions; /* if true, an argument scope is created */
-    BOOL has_use_strict; /* to reject directive in special cases */
-    BOOL has_eval_call; /* true if the function contains a call to eval() */
-    BOOL has_arguments_binding; /* true if the 'arguments' binding is
+    int scopeCount0;
+    bool annexbVariable; /* a sloppy block function also assigns the variable of the function scope */  /* class fields initializer: scope count before its first initializer was parsed */
+    JSAtom nanosecondsName;    /* name of the namespace (non dotted bodies) */
+    int nanosecondsPre;        /* registry entries known when the body started */
+    BOOL nanosecondsDotted;    /* 'namespace A.B': the body of A is the declaration of B */
+    BOOL nanosecondsSync; /* assigns an exported namespace variable */
+    JSAtom *hid; int hidCount, hidSize; /* hidden decorator variables, in definition order (direct pass) */
+    int *nanosecondsRanges; /* namespace body: (first, end) variable indexes of each exported statement */
+    int nanosecondsRangeCount, nanosecondsRangeSize;
+    BOOL hasParameterExpressions; /* if true, an argument scope is created */
+    BOOL hasUseStrict; /* to reject directive in special cases */
+    BOOL hasEvalCall; /* true if the function contains a call to eval() */
+    BOOL hasArgumentsBinding; /* true if the 'arguments' binding is
                                    available in the function */
-    BOOL has_this_binding; /* true if the 'this' and new.target binding are
+    BOOL hasThisBinding; /* true if the 'this' and new.target binding are
                               available in the function */
-    BOOL new_target_allowed; /* true if the 'new.target' does not
+    BOOL newTargetAllowed; /* true if the 'new.target' does not
                                 throw a syntax error */
-    BOOL super_call_allowed; /* true if super() is allowed */
-    BOOL super_allowed; /* true if super. or super[] is allowed */
-    BOOL arguments_allowed; /* true if the 'arguments' identifier is allowed */
-    BOOL is_derived_class_constructor;
-    BOOL in_function_body;
-    JSFunctionKindEnum func_kind : 8;
+    BOOL superCallAllowed; /* true if super() is allowed */
+    BOOL superAllowed; /* true if super. or super[] is allowed */
+    BOOL argumentsAllowed; /* true if the 'arguments' identifier is allowed */
+    BOOL isDerivedClassConstructor;
+    BOOL inFunctionBody;
+    JSFunctionKindEnum functionKind : 8;
     JSParseFunctionEnum func_type : 8;
-    JSStaticType ret_type; /* of the return value */
-    BOOL has_typed_args; /* true if an argument has a type annotation */
-    BOOL has_param_props; /* true if a constructor parameter is a parameter property */
-    uint8_t js_mode; /* bitmap of JS_MODE_x */
+    JSStaticType returnValueType; /* of the return value */
+    BOOL hasTypedArguments; /* true if an argument has a type annotation */
+    BOOL hasParamProperties; /* true if a constructor parameter is a parameter property */
+    uint8_t jsMode; /* bitmap of JS_MODE_x */
     JSAtom func_name; /* JS_ATOM_NULL if no name */
 
-    JSVarDef *vars;
+    JSVarDef *variables;
     int var_size; /* allocated size for vars[] */
-    int var_count;
-    JSVarDef *args;
+    int variableCount;
+    JSVarDef *arguments;
     int arg_size; /* allocated size for args[] */
     int arg_count; /* number of arguments */
-    int defined_arg_count;
-    int var_ref_count; /* number of local/arg variable references */
-    int var_object_idx; /* -1 if none */
-    int arg_var_object_idx; /* -1 if none (var object for the argument scope) */
-    int arguments_var_idx; /* -1 if none */
-    int arguments_arg_idx; /* argument variable definition in argument scope,
+    int definedArgumentCount;
+    int variableReferenceCount; /* number of local/arg variable references */
+    int variableObjectIndex; /* -1 if none */
+    int argumentVariableObjectIndex; /* -1 if none (var object for the argument scope) */
+    int argumentsVariableIndex; /* -1 if none */
+    int argumentsArgumentIndex; /* argument variable definition in argument scope,
                               -1 if none */
-    int func_var_idx; /* variable containing the current function (-1
+    int functionVariableIndex; /* variable containing the current function (-1
                          if none, only used if is_func_expr is true) */
-    int eval_ret_idx; /* variable containing the return value of the eval, -1 if none */
-    int this_var_idx; /* variable containg the 'this' value, -1 if none */
-    int new_target_var_idx; /* variable containg the 'new.target' value, -1 if none */
-    int this_active_func_var_idx; /* variable containg the 'this.active_func' value, -1 if none */
-    int home_object_var_idx;
-    BOOL need_home_object;
+    int evalReturnValueIndex; /* variable containing the return value of the eval, -1 if none */
+    int thisVariableIndex; /* variable containg the 'this' value, -1 if none */
+    int newTargetVariableIndex; /* variable containg the 'new.target' value, -1 if none */
+    int thisActiveFunctionVariableIndex; /* variable containg the 'this.active_func' value, -1 if none */
+    int homeObjectVariableIndex;
+    BOOL needHomeObject;
 
-    int scope_level;    /* index into fd->scopes if the current lexical scope */
-    int scope_first;    /* index into vd->vars of first lexically scoped variable */
-    int scope_size;     /* allocated size of fd->scopes array */
-    int scope_count;    /* number of entries used in the fd->scopes array */
+    int scopeLevel;    /* index into fd->scopes if the current lexical scope */
+    int scopeFirst;    /* index into vd->vars of first lexically scoped variable */
+    int scopeSize;     /* allocated size of fd->scopes array */
+    int scopeCount;    /* number of entries used in the fd->scopes array */
     JSVarScope *scopes;
-    JSVarScope def_scope_array[4];
-    int body_scope; /* scope of the body of the function or eval */
+    JSVarScope definitionScopeArray[4];
+    int bodyScope; /* scope of the body of the function or eval */
 
-    int global_var_count;
-    int global_var_size;
-    JSGlobalVar *global_vars;
+    int globalVariableCount;
+    int globalVariableSize;
+    JSGlobalVar *globalVariables;
     /* signatures of the typed global function declarations, kept after the
        global variables are instantiated so the calls can be checked */
-    int gsig_count;
-    JSAtom *gsig_name;
+    int gsigCount;
+    JSAtom *gsigName;
     uint64_t *gsig;
 
     DynBuf byte_code;
-    int last_op; /* last instruction emitted by the parser, -1 if none */
-    JSAtom last_atom; /* its operands, when the parser reads them back */
-    int last_scope;
-    int last_nu16, last_natoms; /* operands seen since the last instruction */
-    int last_label;
-    JSAtom scratch_atoms[8]; /* atoms referenced by the last instructions */
-    int scratch_natoms;
-    const uint8_t *last_opcode_source_ptr;
-    BOOL use_short_opcodes; /* true if short opcodes are used in byte_code */
+    int lastOperation; /* last instruction emitted by the parser, -1 if none */
+    JSAtom lastAtom; /* its operands, when the parser reads them back */
+    int lastScope;
+    int lastNu16, lastNatoms; /* operands seen since the last instruction */
+    int lastLabel;
+    JSAtom scratchAtoms[8]; /* atoms referenced by the last instructions */
+    int scratchNatoms;
+    const uint8_t *lastOpcodeSourcePointer;
+    BOOL useShortOpcodes; /* true if short opcodes are used in byte_code */
 
-    LabelSlot *label_slots;
-    int label_size; /* allocated size for label_slots[] */
-    int label_count;
-    BlockEnv *top_break; /* break/continue label stack */
+    LabelSlot *labelSlots;
+    int labelSize; /* allocated size for label_slots[] */
+    int labelCount;
+    BlockEnv *topBreak; /* break/continue label stack */
 
     /* constant pool (strings, functions, numbers) */
-    JSValue *cpool;
-    int cpool_count;
-    int cpool_size;
+    JSValue *constantPool;
+    int constantPoolCount;
+    int constantPoolSize;
 
     /* list of variables in the closure */
-    int closure_var_count;
-    int closure_var_size;
-    JSClosureVar *closure_var;
+    int closureVariableCount;
+    int closureVariableSize;
+    JSClosureVar *closureVariable;
 
-    JumpSlot *jump_slots;
-    int jump_size;
-    int jump_count;
+    JumpSlot *jumpSlots;
+    int jumpSize;
+    int jumpCount;
 
-    LineNumberSlot *line_number_slots;
-    int line_number_size;
-    int line_number_count;
-    int line_number_last;
-    int line_number_last_pc;
+    LineNumberSlot *lineNumberSlots;
+    int lineNumberSize;
+    int lineNumberCount;
+    int lineNumberLast;
+    int lineNumberLastProgramCounter;
 
     /* pc2line table */
-    BOOL strip_debug : 1; /* strip all debug info (implies strip_source = TRUE) */
-    BOOL strip_source : 1; /* strip only source code */
+    BOOL stripDebug : 1; /* strip all debug info (implies strip_source = TRUE) */
+    BOOL stripSource : 1; /* strip only source code */
     JSAtom filename;
-    uint32_t source_pos; /* pointer in the eval() source */
-    GetLineColCache *get_line_col_cache; /* XXX: could remove to save memory */
+    uint32_t sourcePosition; /* pointer in the eval() source */
+    GetLineColCache *getLineColCache; /* XXX: could remove to save memory */
     DynBuf pc2line;
 
     char *source;  /* raw source, utf-8 encoded */
-    int source_len;
+    int sourceLength;
 
     struct JSCodegen *codegen; /* register IR emitted directly (compiler/codegen.cpp) */
 
     JSModuleDef *module; /* != NULL when parsing a module */
-    BOOL has_await; /* TRUE if await is used (used in module eval) */
+    BOOL hasAwait; /* TRUE if await is used (used in module eval) */
 } JSFunctionDef;
 
 typedef struct JSToken {
-    int val;
-    const uint8_t *ptr; /* position in the source */
+    int value;
+    const uint8_t *pointer; /* position in the source */
     union {
         struct {
             JSValue str;
             int sep;
         } str;
         struct {
-            JSValue val;
-        } num;
+            JSValue value;
+        } number;
         struct {
             JSAtom atom;
-            BOOL has_escape;
-            BOOL is_reserved;
-        } ident;
+            BOOL hasEscape;
+            BOOL isReserved;
+        } identifier;
         struct {
             JSValue body;
             JSValue flags;
@@ -410,60 +410,60 @@ typedef struct JSToken {
 } JSToken;
 
 typedef struct JSParseState {
-    JSContext *ctx;
+    JSContext *context;
     const char *filename;
     JSToken token;
-    BOOL got_lf; /* true if got line feed before the current token */
-    const uint8_t *last_ptr;
+    BOOL gotLf; /* true if got line feed before the current token */
+    const uint8_t *lastPointer;
     const uint8_t *buf_start;
     const uint8_t *buf_ptr;
     const uint8_t *buf_end;
 
     /* current function code */
-    JSFunctionDef *cur_func;
-    BOOL is_module; /* parsing a module */
-    BOOL allow_html_comments;
-    BOOL ext_json; /* JSON parsing: true if accepting JSON superset */
-    GetLineColCache get_line_col_cache;
+    JSFunctionDef *currentFunction;
+    BOOL isModule; /* parsing a module */
+    BOOL allowHtmlComments;
+    BOOL extensionJson; /* JSON parsing: true if accepting JSON superset */
+    GetLineColCache getLineColCache;
     /* type aliases declared with 'type' ("use types" mode) */
-    int dec_count; /* decorators parsed and waiting for their target */
-    JSAtom dec_atoms[8];
-    int acc_count; /* auto-accessor storage names */
-    BOOL dec_expr; /* the next postfix expression is a decorator: no index access ('@d [x]() {}') */
-    BOOL ns_pending; /* the next function parsed is a namespace body */
-    JSAtom ns_pending_name;
-    int ns_count; /* exported names of namespaces: (namespace, name) pairs, to re-open a namespace */
-    JSAtom ns_owner[64];
-    JSAtom ns_member[64];
-    int alias_count;
-    JSAtom alias_name[32];
-    JSStaticType alias_type[32];
+    int decCount; /* decorators parsed and waiting for their target */
+    JSAtom decAtoms[8];
+    int accCount; /* auto-accessor storage names */
+    BOOL decExpression; /* the next postfix expression is a decorator: no index access ('@d [x]() {}') */
+    BOOL nanosecondsPending; /* the next function parsed is a namespace body */
+    JSAtom nanosecondsPendingName;
+    int nanosecondsCount; /* exported names of namespaces: (namespace, name) pairs, to re-open a namespace */
+    JSAtom nanosecondsOwner[64];
+    JSAtom nanosecondsMember[64];
+    int aliasCount;
+    JSAtom aliasName[32];
+    JSStaticType aliasType[32];
 } JSParseState;
 
-static __exception int next_token(JSParseState *s);
+static __exception int nextToken(JSParseState *s);
 
-static void free_token(JSParseState *s, JSToken *token)
+static void freeToken(JSParseState *s, JSToken *token)
 {
-    switch(token->val) {
+    switch(token->value) {
     case TOK_NUMBER:
-        s->ctx->FreeValue(token->u.num.val);
+        s->context->FreeValue(token->u.number.value);
         break;
     case TOK_STRING:
     case TOK_TEMPLATE:
-        s->ctx->FreeValue(token->u.str.str);
+        s->context->FreeValue(token->u.str.str);
         break;
     case TOK_REGEXP:
-        s->ctx->FreeValue(token->u.regexp.body);
-        s->ctx->FreeValue(token->u.regexp.flags);
+        s->context->FreeValue(token->u.regexp.body);
+        s->context->FreeValue(token->u.regexp.flags);
         break;
     case TOK_IDENT:
     case TOK_PRIVATE_NAME:
-        s->ctx->FreeAtom(token->u.ident.atom);
+        s->context->FreeAtom(token->u.identifier.atom);
         break;
     default:
-        if (token->val >= TOK_FIRST_KEYWORD &&
-            token->val <= TOK_LAST_KEYWORD) {
-            s->ctx->FreeAtom(token->u.ident.atom);
+        if (token->value >= TOK_FIRST_KEYWORD &&
+            token->value <= TOK_LAST_KEYWORD) {
+            s->context->FreeAtom(token->u.identifier.atom);
         }
         break;
     }
@@ -471,136 +471,136 @@ static void free_token(JSParseState *s, JSToken *token)
 
 /* return the zero based line and column number in the source. */
 /* Note: we no longer support '\r' as line terminator */
-static int get_line_col(int *pcol_num, const uint8_t *buf, size_t len)
+static int getLineCol(int *pcolNumber, const uint8_t *buffer, size_t length)
 {
-    int line_num, col_num, c;
+    int line_num, colNumber, c;
     size_t i;
     
     line_num = 0;
-    col_num = 0;
-    for(i = 0; i < len; i++) {
-        c = buf[i];
+    colNumber = 0;
+    for(i = 0; i < length; i++) {
+        c = buffer[i];
         if (c == '\n') {
             line_num++;
-            col_num = 0;
+            colNumber = 0;
         } else if (c < 0x80 || c >= 0xc0) {
-            col_num++;
+            colNumber++;
         }
     }
-    *pcol_num = col_num;
+    *pcolNumber = colNumber;
     return line_num;
 }
 
-static int get_line_col_cached(GetLineColCache *s, int *pcol_num, const uint8_t *ptr)
+static int getLineColCached(GetLineColCache *s, int *pcolNumber, const uint8_t *pointer)
 {
-    int line_num, col_num;
-    if (ptr >= s->ptr) {
-        line_num = get_line_col(&col_num, s->ptr, ptr - s->ptr);
+    int line_num, colNumber;
+    if (pointer >= s->pointer) {
+        line_num = getLineCol(&colNumber, s->pointer, pointer - s->pointer);
         if (line_num == 0) {
-            s->col_num += col_num;
+            s->colNumber += colNumber;
         } else {
             s->line_num += line_num;
-            s->col_num = col_num;
+            s->colNumber = colNumber;
         }
     } else {
-        line_num = get_line_col(&col_num, ptr, s->ptr - ptr);
+        line_num = getLineCol(&colNumber, pointer, s->pointer - pointer);
         if (line_num == 0) {
-            s->col_num -= col_num;
+            s->colNumber -= colNumber;
         } else {
             const uint8_t *p;
             s->line_num -= line_num;
             /* find the absolute column position */
-            col_num = 0;
-            for(p = ptr - 1; p >= s->buf_start; p--) {
+            colNumber = 0;
+            for(p = pointer - 1; p >= s->buf_start; p--) {
                 if (*p == '\n') {
                     break;
                 } else if (*p < 0x80 || *p >= 0xc0) {
-                    col_num++;
+                    colNumber++;
                 }
             }
-            s->col_num = col_num;
+            s->colNumber = colNumber;
         }
     }
-    s->ptr = ptr;
-    *pcol_num = s->col_num;
+    s->pointer = pointer;
+    *pcolNumber = s->colNumber;
     return s->line_num;
 }
 
 /* 'ptr' is the position of the error in the source */
-static int js_parse_error_v(JSParseState *s, const uint8_t *ptr, const char *fmt, va_list ap)
+static int jsParseErrorV(JSParseState *s, const uint8_t *pointer, const char *format, va_list ap)
 {
-    JSContext *ctx = s->ctx;
-    int line_num, col_num;
-    line_num = get_line_col(&col_num, s->buf_start, ptr - s->buf_start);
-    ctx->ThrowError2(JS_SYNTAX_ERROR, fmt, ap, FALSE);
-    build_backtrace(ctx, ctx->rt->current_exception, s->filename,
-                    line_num + 1, col_num + 1, 0);
+    JSContext *context = s->context;
+    int line_num, colNumber;
+    line_num = getLineCol(&colNumber, s->buf_start, pointer - s->buf_start);
+    context->ThrowError2(JS_SYNTAX_ERROR, format, ap, FALSE);
+    buildBacktrace(context, context->runtime->current_exception, s->filename,
+                    line_num + 1, colNumber + 1, 0);
     return -1;
 }
 
-static __attribute__((format(printf, 3, 4))) int js_parse_error_pos(JSParseState *s, const uint8_t *ptr, const char *fmt, ...)
+static __attribute__((format(printf, 3, 4))) int jsParseErrorPosition(JSParseState *s, const uint8_t *pointer, const char *format, ...)
 {
     va_list ap;
-    int ret;
+    int returnValue;
     
-    va_start(ap, fmt);
-    ret = js_parse_error_v(s, ptr, fmt, ap);
+    va_start(ap, format);
+    returnValue = jsParseErrorV(s, pointer, format, ap);
     va_end(ap);
-    return ret;
+    return returnValue;
 }
 
-static __attribute__((format(printf, 2, 3))) int js_parse_error(JSParseState *s, const char *fmt, ...)
+static __attribute__((format(printf, 2, 3))) int jsParseError(JSParseState *s, const char *format, ...)
 {
     va_list ap;
-    int ret;
+    int returnValue;
     
-    va_start(ap, fmt);
-    ret = js_parse_error_v(s, s->token.ptr, fmt, ap);
+    va_start(ap, format);
+    returnValue = jsParseErrorV(s, s->token.pointer, format, ap);
     va_end(ap);
-    return ret;
+    return returnValue;
 }
 
-static int js_parse_expect(JSParseState *s, int tok)
+static int jsParseExpect(JSParseState *s, int token)
 {
-    if (s->token.val != tok) {
+    if (s->token.value != token) {
         /* XXX: dump token correctly in all cases */
-        return js_parse_error(s, "expecting '%c'", tok);
+        return jsParseError(s, "expecting '%c'", token);
     }
-    return next_token(s);
+    return nextToken(s);
 }
 
-static int js_parse_expect_semi(JSParseState *s)
+static int jsParseExpectSemi(JSParseState *s)
 {
-    if (s->token.val != ';') {
+    if (s->token.value != ';') {
         /* automatic insertion of ';' */
-        if (s->token.val == TOK_EOF || s->token.val == '}' || s->got_lf) {
+        if (s->token.value == TOK_EOF || s->token.value == '}' || s->gotLf) {
             return 0;
         }
-        return js_parse_error(s, "expecting '%c'", ';');
+        return jsParseError(s, "expecting '%c'", ';');
     }
-    return next_token(s);
+    return nextToken(s);
 }
 
-static int js_parse_error_reserved_identifier(JSParseState *s)
+static int jsParseErrorReservedIdentifier(JSParseState *s)
 {
     char buf1[ATOM_GET_STR_BUF_SIZE];
-    return js_parse_error(s, "'%s' is a reserved identifier",
-                          JS_AtomGetStr(s->ctx, buf1, sizeof(buf1),
-                                        s->token.u.ident.atom));
+    return jsParseError(s, "'%s' is a reserved identifier",
+                          JS_AtomGetStr(s->context, buf1, sizeof(buf1),
+                                        s->token.u.identifier.atom));
 }
 
-static __exception int js_parse_template_part(JSParseState *s, const uint8_t *p)
+static __exception int jsParseTemplatePart(JSParseState *s, const uint8_t *p)
 {
     uint32_t c;
-    StringBuffer b_s, *b = &b_s;
+    StringBuffer bS, *b = &bS;
     JSValue str;
 
     /* p points to the first byte of the template part */
-    if (string_buffer_init(s->ctx, b, 32))
+    if (stringBufferInitialize(s->context, b, 32))
         goto fail;
     for(;;) {
         if (p >= s->buf_end)
-            goto unexpected_eof;
+            goto unexpectedEof;
         c = *p++;
         if (c == '`') {
             /* template end part */
@@ -612,10 +612,10 @@ static __exception int js_parse_template_part(JSParseState *s, const uint8_t *p)
             break;
         }
         if (c == '\\') {
-            if (string_buffer_putc8(b, c))
+            if (stringBufferPutc8(b, c))
                 goto fail;
             if (p >= s->buf_end)
-                goto unexpected_eof;
+                goto unexpectedEof;
             c = *p++;
         }
         /* newline sequences are normalized as single '\n' bytes */
@@ -626,48 +626,48 @@ static __exception int js_parse_template_part(JSParseState *s, const uint8_t *p)
         }
         if (c >= 0x80) {
             const uint8_t *p_next;
-            c = unicode_from_utf8(p - 1, UTF8_CHAR_LEN_MAX, &p_next);
+            c = unicodeFromUtf8(p - 1, UTF8_CHAR_LEN_MAX, &p_next);
             if (c > 0x10FFFF) {
-                js_parse_error_pos(s, p - 1, "invalid UTF-8 sequence");
+                jsParseErrorPosition(s, p - 1, "invalid UTF-8 sequence");
                 goto fail;
             }
             p = p_next;
         }
-        if (string_buffer_putc(b, c))
+        if (stringBufferPutc(b, c))
             goto fail;
     }
-    str = string_buffer_end(b);
+    str = stringBufferEnd(b);
     if (JS_IsException(str))
         return -1;
-    s->token.val = TOK_TEMPLATE;
+    s->token.value = TOK_TEMPLATE;
     s->token.u.str.sep = c;
     s->token.u.str.str = str;
     s->buf_ptr = p;
     return 0;
 
- unexpected_eof:
-    js_parse_error(s, "unexpected end of string");
+ unexpectedEof:
+    jsParseError(s, "unexpected end of string");
  fail:
-    string_buffer_free(b);
+    stringBufferFree(b);
     return -1;
 }
 
-static __exception int js_parse_string(JSParseState *s, int sep,
-                                       BOOL do_throw, const uint8_t *p,
+static __exception int jsParseString(JSParseState *s, int sep,
+                                       BOOL doThrow, const uint8_t *p,
                                        JSToken *token, const uint8_t **pp)
 {
-    int ret;
+    int returnValue;
     uint32_t c;
-    StringBuffer b_s, *b = &b_s;
-    const uint8_t *p_escape;
+    StringBuffer bS, *b = &bS;
+    const uint8_t *pEscape;
     JSValue str;
 
     /* string */
-    if (string_buffer_init(s->ctx, b, 32))
+    if (stringBufferInitialize(s->context, b, 32))
         goto fail;
     for(;;) {
         if (p >= s->buf_end)
-            goto invalid_char;
+            goto invalidChar;
         c = *p;
         if (c < 0x20) {
             if (sep == '`') {
@@ -678,7 +678,7 @@ static __exception int js_parse_string(JSParseState *s, int sep,
                 }
                 /* do not update s->line_num */
             } else if (c == '\n' || c == '\r')
-                goto invalid_char;
+                goto invalidChar;
         }
         p++;
         if (c == sep)
@@ -689,14 +689,14 @@ static __exception int js_parse_string(JSParseState *s, int sep,
             break;
         }
         if (c == '\\') {
-            p_escape = p - 1;
+            pEscape = p - 1;
             c = *p;
             /* XXX: need a specific JSON case to avoid
                accepting invalid escapes */
             switch(c) {
             case '\0':
                 if (p >= s->buf_end)
-                    goto invalid_char;
+                    goto invalidChar;
                 p++;
                 break;
             case '\'':
@@ -715,8 +715,8 @@ static __exception int js_parse_string(JSParseState *s, int sep,
                 continue;
             default:
                 if (c >= '0' && c <= '9') {
-                    if (!(s->cur_func->js_mode & JS_MODE_STRICT) && sep != '`')
-                        goto parse_escape;
+                    if (!(s->currentFunction->jsMode & JS_MODE_STRICT) && sep != '`')
+                        goto parseEscape;
                     if (c == '0' && !(p[1] >= '0' && p[1] <= '9')) {
                         p++;
                         c = '\0';
@@ -724,144 +724,144 @@ static __exception int js_parse_string(JSParseState *s, int sep,
                         if (c >= '8' || sep == '`') {
                             /* Note: according to ES2021, \8 and \9 are not
                                accepted in strict mode or in templates. */
-                            goto invalid_escape;
+                            goto invalidEscape;
                         } else {
-                            if (do_throw)
-                                js_parse_error_pos(s, p_escape, "octal escape sequences are not allowed in strict mode");
+                            if (doThrow)
+                                jsParseErrorPosition(s, pEscape, "octal escape sequences are not allowed in strict mode");
                         }
                         goto fail;
                     }
                 } else if (c >= 0x80) {
                     const uint8_t *p_next;
-                    c = unicode_from_utf8(p, UTF8_CHAR_LEN_MAX, &p_next);
+                    c = unicodeFromUtf8(p, UTF8_CHAR_LEN_MAX, &p_next);
                     if (c > 0x10FFFF) {
-                        goto invalid_utf8;
+                        goto invalidUtf8;
                     }
                     p = p_next;
                     /* LS or PS are skipped */
                     if (c == CP_LS || c == CP_PS)
                         continue;
                 } else {
-                parse_escape:
-                    ret = lre_parse_escape(&p, TRUE);
-                    if (ret == -1) {
-                    invalid_escape:
-                        if (do_throw)
-                            js_parse_error_pos(s, p_escape, "malformed escape sequence in string literal");
+                parseEscape:
+                    returnValue = lreParseEscape(&p, TRUE);
+                    if (returnValue == -1) {
+                    invalidEscape:
+                        if (doThrow)
+                            jsParseErrorPosition(s, pEscape, "malformed escape sequence in string literal");
                         goto fail;
-                    } else if (ret < 0) {
+                    } else if (returnValue < 0) {
                         /* ignore the '\' (could output a warning) */
                         p++;
                     } else {
-                        c = ret;
+                        c = returnValue;
                     }
                 }
                 break;
             }
         } else if (c >= 0x80) {
             const uint8_t *p_next;
-            c = unicode_from_utf8(p - 1, UTF8_CHAR_LEN_MAX, &p_next);
+            c = unicodeFromUtf8(p - 1, UTF8_CHAR_LEN_MAX, &p_next);
             if (c > 0x10FFFF)
-                goto invalid_utf8;
+                goto invalidUtf8;
             p = p_next;
         }
-        if (string_buffer_putc(b, c))
+        if (stringBufferPutc(b, c))
             goto fail;
     }
-    str = string_buffer_end(b);
+    str = stringBufferEnd(b);
     if (JS_IsException(str))
         return -1;
-    token->val = TOK_STRING;
+    token->value = TOK_STRING;
     token->u.str.sep = c;
     token->u.str.str = str;
     *pp = p;
     return 0;
 
- invalid_utf8:
-    if (do_throw)
-        js_parse_error(s, "invalid UTF-8 sequence");
+ invalidUtf8:
+    if (doThrow)
+        jsParseError(s, "invalid UTF-8 sequence");
     goto fail;
- invalid_char:
-    if (do_throw)
-        js_parse_error(s, "unexpected end of string");
+ invalidChar:
+    if (doThrow)
+        jsParseError(s, "unexpected end of string");
  fail:
-    string_buffer_free(b);
+    stringBufferFree(b);
     return -1;
 }
 
-static inline BOOL token_is_pseudo_keyword(JSParseState *s, JSAtom atom) {
-    return s->token.val == TOK_IDENT && s->token.u.ident.atom == atom &&
-        !s->token.u.ident.has_escape;
+static inline BOOL tokenIsPseudoKeyword(JSParseState *s, JSAtom atom) {
+    return s->token.value == TOK_IDENT && s->token.u.identifier.atom == atom &&
+        !s->token.u.identifier.hasEscape;
 }
 
-static __exception int js_parse_regexp(JSParseState *s)
+static __exception int jsParseRegexp(JSParseState *s)
 {
     const uint8_t *p;
-    BOOL in_class;
-    StringBuffer b_s, *b = &b_s;
-    StringBuffer b2_s, *b2 = &b2_s;
+    BOOL inClass;
+    StringBuffer bS, *b = &bS;
+    StringBuffer b2S, *b2 = &b2S;
     uint32_t c;
-    JSValue body_str, flags_str;
+    JSValue bodyString, flagsString;
 
     p = s->buf_ptr;
     p++;
-    in_class = FALSE;
-    if (string_buffer_init(s->ctx, b, 32))
+    inClass = FALSE;
+    if (stringBufferInitialize(s->context, b, 32))
         return -1;
-    if (string_buffer_init(s->ctx, b2, 1))
+    if (stringBufferInitialize(s->context, b2, 1))
         goto fail;
     for(;;) {
         if (p >= s->buf_end) {
-        eof_error:
-            js_parse_error(s, "unexpected end of regexp");
+        eofError:
+            jsParseError(s, "unexpected end of regexp");
             goto fail;
         }
         c = *p++;
         if (c == '\n' || c == '\r') {
-            goto eol_error;
+            goto eolError;
         } else if (c == '/') {
-            if (!in_class)
+            if (!inClass)
                 break;
         } else if (c == '[') {
-            in_class = TRUE;
+            inClass = TRUE;
         } else if (c == ']') {
             /* XXX: incorrect as the first character in a class */
-            in_class = FALSE;
+            inClass = FALSE;
         } else if (c == '\\') {
-            if (string_buffer_putc8(b, c))
+            if (stringBufferPutc8(b, c))
                 goto fail;
             c = *p++;
             if (c == '\n' || c == '\r')
-                goto eol_error;
+                goto eolError;
             else if (c == '\0' && p >= s->buf_end)
-                goto eof_error;
+                goto eofError;
             else if (c >= 0x80) {
                 const uint8_t *p_next;
-                c = unicode_from_utf8(p - 1, UTF8_CHAR_LEN_MAX, &p_next);
+                c = unicodeFromUtf8(p - 1, UTF8_CHAR_LEN_MAX, &p_next);
                 if (c > 0x10FFFF) {
-                    goto invalid_utf8;
+                    goto invalidUtf8;
                 }
                 p = p_next;
                 if (c == CP_LS || c == CP_PS)
-                    goto eol_error;
+                    goto eolError;
             }
         } else if (c >= 0x80) {
             const uint8_t *p_next;
-            c = unicode_from_utf8(p - 1, UTF8_CHAR_LEN_MAX, &p_next);
+            c = unicodeFromUtf8(p - 1, UTF8_CHAR_LEN_MAX, &p_next);
             if (c > 0x10FFFF) {
-            invalid_utf8:
-                js_parse_error_pos(s, p - 1, "invalid UTF-8 sequence");
+            invalidUtf8:
+                jsParseErrorPosition(s, p - 1, "invalid UTF-8 sequence");
                 goto fail;
             }
             /* LS or PS are considered as line terminator */
             if (c == CP_LS || c == CP_PS) {
-            eol_error:
-                js_parse_error_pos(s, p - 1, "unexpected line terminator in regexp");
+            eolError:
+                jsParseErrorPosition(s, p - 1, "unexpected line terminator in regexp");
                 goto fail;
             }
             p = p_next;
         }
-        if (string_buffer_putc(b, c))
+        if (stringBufferPutc(b, c))
             goto fail;
     }
 
@@ -870,79 +870,79 @@ static __exception int js_parse_regexp(JSParseState *s)
         const uint8_t *p_next = p;
         c = *p_next++;
         if (c >= 0x80) {
-            c = unicode_from_utf8(p, UTF8_CHAR_LEN_MAX, &p_next);
+            c = unicodeFromUtf8(p, UTF8_CHAR_LEN_MAX, &p_next);
             if (c > 0x10FFFF) {
                 p++;
-                goto invalid_utf8;
+                goto invalidUtf8;
             }
         }
-        if (!lre_js_is_ident_next(c))
+        if (!lreJsIsIdentifierNext(c))
             break;
-        if (string_buffer_putc(b2, c))
+        if (stringBufferPutc(b2, c))
             goto fail;
         p = p_next;
     }
 
-    body_str = string_buffer_end(b);
-    flags_str = string_buffer_end(b2);
-    if (JS_IsException(body_str) ||
-        JS_IsException(flags_str)) {
-        s->ctx->FreeValue(body_str);
-        s->ctx->FreeValue(flags_str);
+    bodyString = stringBufferEnd(b);
+    flagsString = stringBufferEnd(b2);
+    if (JS_IsException(bodyString) ||
+        JS_IsException(flagsString)) {
+        s->context->FreeValue(bodyString);
+        s->context->FreeValue(flagsString);
         return -1;
     }
-    s->token.val = TOK_REGEXP;
-    s->token.u.regexp.body = body_str;
-    s->token.u.regexp.flags = flags_str;
+    s->token.value = TOK_REGEXP;
+    s->token.u.regexp.body = bodyString;
+    s->token.u.regexp.flags = flagsString;
     s->buf_ptr = p;
     return 0;
  fail:
-    string_buffer_free(b);
-    string_buffer_free(b2);
+    stringBufferFree(b);
+    stringBufferFree(b2);
     return -1;
 }
 
-static __exception int ident_realloc(JSContext *ctx, char **pbuf, size_t *psize,
-                                     char *static_buf)
+static __exception int identifierReallocate(JSContext *context, char **pbuf, size_t *psize,
+                                     char *staticBuffer)
 {
-    char *buf, *new_buf;
+    char *buffer, *newBuffer;
     size_t size, new_size;
 
-    buf = *pbuf;
+    buffer = *pbuf;
     size = *psize;
     if (size >= (SIZE_MAX / 3) * 2)
         new_size = SIZE_MAX;
     else
         new_size = size + (size >> 1);
-    if (buf == static_buf) {
-        new_buf = (char *)ctx->Malloc(new_size);
-        if (!new_buf)
+    if (buffer == staticBuffer) {
+        newBuffer = (char *)context->Malloc(new_size);
+        if (!newBuffer)
             return -1;
-        memcpy(new_buf, buf, size);
+        memcpy(newBuffer, buffer, size);
     } else {
-        new_buf = (char *)ctx->Realloc(buf, new_size);
-        if (!new_buf)
+        newBuffer = (char *)context->Realloc(buffer, new_size);
+        if (!newBuffer)
             return -1;
     }
-    *pbuf = new_buf;
+    *pbuf = newBuffer;
     *psize = new_size;
     return 0;
 }
 
 /* Walk up through arrow parameter contexts to find an ancestor with
    the given func_kind flags (JS_FUNC_ASYNC or JS_FUNC_GENERATOR) */
-static BOOL func_has_ancestor_kind(JSFunctionDef *fd, int forced_func_kind, int kind_flags)
+static BOOL functionHasAncestorKind(JSFunctionDef *functionDefinition, int forcedFunctionKind, int kindFlags)
 {
-    if (forced_func_kind >= 0)
-        return (forced_func_kind & kind_flags) != 0;
+    if (forcedFunctionKind >= 0)
+        return (forcedFunctionKind & kindFlags) != 0;
     for(;;) {
-        if (fd->func_kind & kind_flags)
+        if (functionDefinition->functionKind & kindFlags)
             return TRUE;
-        if (fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_STATIC_INIT && kind_flags == JS_FUNC_ASYNC)
+        if (functionDefinition->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_STATIC_INIT && kindFlags == JS_FUNC_ASYNC)
             return TRUE;
         /* Arrow function parameters inherit binding from parent context */
-        if (fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_ARROW && !fd->in_function_body && fd->parent) 
-            fd = fd->parent;
+        if (functionDefinition->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_ARROW && !functionDefinition->inFunctionBody && functionDefinition->parent) 
+            functionDefinition = functionDefinition->parent;
         else
             break;
     }
@@ -950,122 +950,122 @@ static BOOL func_has_ancestor_kind(JSFunctionDef *fd, int forced_func_kind, int 
 }
 
 /* convert a TOK_IDENT to a keyword when needed */
-static void update_token_ident(JSParseState *s, int forced_func_kind)
+static void updateTokenIdentifier(JSParseState *s, int forcedFunctionKind)
 {
-    if (s->token.u.ident.atom <= JS_ATOM_LAST_KEYWORD ||
-        (s->token.u.ident.atom <= JS_ATOM_LAST_STRICT_KEYWORD &&
-         (s->cur_func->js_mode & JS_MODE_STRICT)) ||
-        (s->token.u.ident.atom == JS_ATOM_yield &&
-         (func_has_ancestor_kind(s->cur_func, forced_func_kind, JS_FUNC_GENERATOR))) ||
-        (s->token.u.ident.atom == JS_ATOM_await &&
-         (s->is_module ||
-          func_has_ancestor_kind(s->cur_func, forced_func_kind, JS_FUNC_ASYNC)))) {
-        if (s->token.u.ident.has_escape) {
-            s->token.u.ident.is_reserved = TRUE;
-            s->token.val = TOK_IDENT;
+    if (s->token.u.identifier.atom <= JS_ATOM_LAST_KEYWORD ||
+        (s->token.u.identifier.atom <= JS_ATOM_LAST_STRICT_KEYWORD &&
+         (s->currentFunction->jsMode & JS_MODE_STRICT)) ||
+        (s->token.u.identifier.atom == JS_ATOM_yield &&
+         (functionHasAncestorKind(s->currentFunction, forcedFunctionKind, JS_FUNC_GENERATOR))) ||
+        (s->token.u.identifier.atom == JS_ATOM_await &&
+         (s->isModule ||
+          functionHasAncestorKind(s->currentFunction, forcedFunctionKind, JS_FUNC_ASYNC)))) {
+        if (s->token.u.identifier.hasEscape) {
+            s->token.u.identifier.isReserved = TRUE;
+            s->token.value = TOK_IDENT;
         } else {
             /* The keywords atoms are pre allocated */
-            s->token.val = s->token.u.ident.atom - 1 + TOK_FIRST_KEYWORD;
+            s->token.value = s->token.u.identifier.atom - 1 + TOK_FIRST_KEYWORD;
         }
     }
 }
 
 /* if the current token is an identifier or keyword, reparse it
    according to the current function type */
-static void reparse_ident_token(JSParseState *s, int forced_func_kind)
+static void reparseIdentifierToken(JSParseState *s, int forcedFunctionKind)
 {
-    if (s->token.val == TOK_IDENT ||
-        (s->token.val >= TOK_FIRST_KEYWORD &&
-         s->token.val <= TOK_LAST_KEYWORD)) {
-        s->token.val = TOK_IDENT;
-        s->token.u.ident.is_reserved = FALSE;
-        update_token_ident(s, forced_func_kind);
+    if (s->token.value == TOK_IDENT ||
+        (s->token.value >= TOK_FIRST_KEYWORD &&
+         s->token.value <= TOK_LAST_KEYWORD)) {
+        s->token.value = TOK_IDENT;
+        s->token.u.identifier.isReserved = FALSE;
+        updateTokenIdentifier(s, forcedFunctionKind);
     }
 }
 
 /* 'c' is the first character. Return JS_ATOM_NULL in case of error */
-static JSAtom parse_ident(JSParseState *s, const uint8_t **pp,
-                          BOOL *pident_has_escape, int c, BOOL is_private)
+static JSAtom parseIdentifier(JSParseState *s, const uint8_t **pp,
+                          BOOL *pidentHasEscape, int c, BOOL is_private)
 {
     const uint8_t *p, *p1;
-    char ident_buf[128], *buf;
-    size_t ident_size, ident_pos;
+    char identifierBuffer[128], *buffer;
+    size_t identifierSize, identifierPosition;
     JSAtom atom;
 
     p = *pp;
-    buf = ident_buf;
-    ident_size = sizeof(ident_buf);
-    ident_pos = 0;
+    buffer = identifierBuffer;
+    identifierSize = sizeof(identifierBuffer);
+    identifierPosition = 0;
     if (is_private)
-        buf[ident_pos++] = '#';
+        buffer[identifierPosition++] = '#';
     for(;;) {
         p1 = p;
 
         if (c < 128) {
-            buf[ident_pos++] = c;
+            buffer[identifierPosition++] = c;
         } else {
-            ident_pos += unicode_to_utf8((uint8_t*)buf + ident_pos, c);
+            identifierPosition += unicodeToUtf8((uint8_t*)buffer + identifierPosition, c);
         }
         c = *p1++;
         if (c == '\\' && *p1 == 'u') {
-            c = lre_parse_escape(&p1, TRUE);
-            *pident_has_escape = TRUE;
+            c = lreParseEscape(&p1, TRUE);
+            *pidentHasEscape = TRUE;
         } else if (c >= 128) {
-            c = unicode_from_utf8(p, UTF8_CHAR_LEN_MAX, &p1);
+            c = unicodeFromUtf8(p, UTF8_CHAR_LEN_MAX, &p1);
         }
-        if (!lre_js_is_ident_next(c))
+        if (!lreJsIsIdentifierNext(c))
             break;
         p = p1;
-        if (unlikely(ident_pos >= ident_size - UTF8_CHAR_LEN_MAX)) {
-            if (ident_realloc(s->ctx, &buf, &ident_size, ident_buf)) {
+        if (unlikely(identifierPosition >= identifierSize - UTF8_CHAR_LEN_MAX)) {
+            if (identifierReallocate(s->context, &buffer, &identifierSize, identifierBuffer)) {
                 atom = JS_ATOM_NULL;
                 goto done;
             }
         }
     }
-    atom = s->ctx->NewAtomLen(buf, ident_pos);
+    atom = s->context->NewAtomLen(buffer, identifierPosition);
  done:
-    if (unlikely(buf != ident_buf))
-        s->ctx->Free(buf);
+    if (unlikely(buffer != identifierBuffer))
+        s->context->Free(buffer);
     *pp = p;
     return atom;
 }
 
 
-static __exception int next_token(JSParseState *s)
+static __exception int nextToken(JSParseState *s)
 {
     const uint8_t *p;
     int c;
-    BOOL ident_has_escape;
+    BOOL identifierHasEscape;
     JSAtom atom;
 
-    if (s->ctx->rt->CheckStackOverflow(0)) {
-        return js_parse_error(s, "stack overflow");
+    if (s->context->runtime->CheckStackOverflow(0)) {
+        return jsParseError(s, "stack overflow");
     }
 
-    free_token(s, &s->token);
+    freeToken(s, &s->token);
 
-    p = s->last_ptr = s->buf_ptr;
-    s->got_lf = FALSE;
+    p = s->lastPointer = s->buf_ptr;
+    s->gotLf = FALSE;
  redo:
-    s->token.ptr = p;
+    s->token.pointer = p;
     c = *p;
     switch(c) {
     case 0:
         if (p >= s->buf_end) {
-            s->token.val = TOK_EOF;
+            s->token.value = TOK_EOF;
         } else {
-            goto def_token;
+            goto definitionToken;
         }
         break;
     case '`':
-        if (js_parse_template_part(s, p + 1))
+        if (jsParseTemplatePart(s, p + 1))
             goto fail;
         p = s->buf_ptr;
         break;
     case '\'':
     case '\"':
-        if (js_parse_string(s, c, TRUE, p + 1, &s->token, &p))
+        if (jsParseString(s, c, TRUE, p + 1, &s->token, &p))
             goto fail;
         break;
     case '\r':  /* accept DOS and MAC newline sequences */
@@ -1075,8 +1075,8 @@ static __exception int next_token(JSParseState *s)
         /* fall thru */
     case '\n':
         p++;
-    line_terminator:
-        s->got_lf = TRUE;
+    lineTerminator:
+        s->gotLf = TRUE;
         goto redo;
     case '\f':
     case '\v':
@@ -1090,7 +1090,7 @@ static __exception int next_token(JSParseState *s)
             p += 2;
             for(;;) {
                 if (*p == '\0' && p >= s->buf_end) {
-                    js_parse_error(s, "unexpected end of comment");
+                    jsParseError(s, "unexpected end of comment");
                     goto fail;
                 }
                 if (p[0] == '*' && p[1] == '/') {
@@ -1098,12 +1098,12 @@ static __exception int next_token(JSParseState *s)
                     break;
                 }
                 if (*p == '\n' || *p == '\r') {
-                    s->got_lf = TRUE; /* considered as LF for ASI */
+                    s->gotLf = TRUE; /* considered as LF for ASI */
                     p++;
                 } else if (*p >= 0x80) {
-                    c = unicode_from_utf8(p, UTF8_CHAR_LEN_MAX, &p);
+                    c = unicodeFromUtf8(p, UTF8_CHAR_LEN_MAX, &p);
                     if (c == CP_LS || c == CP_PS) {
-                        s->got_lf = TRUE; /* considered as LF for ASI */
+                        s->gotLf = TRUE; /* considered as LF for ASI */
                     } else if (c == -1) {
                         p++; /* skip invalid UTF-8 */
                     }
@@ -1115,14 +1115,14 @@ static __exception int next_token(JSParseState *s)
         } else if (p[1] == '/') {
             /* line comment */
             p += 2;
-        skip_line_comment:
+        skipLineComment:
             for(;;) {
                 if (*p == '\0' && p >= s->buf_end)
                     break;
                 if (*p == '\r' || *p == '\n')
                     break;
                 if (*p >= 0x80) {
-                    c = unicode_from_utf8(p, UTF8_CHAR_LEN_MAX, &p);
+                    c = unicodeFromUtf8(p, UTF8_CHAR_LEN_MAX, &p);
                     /* LS or PS are considered as line terminator */
                     if (c == CP_LS || c == CP_PS) {
                         break;
@@ -1136,26 +1136,26 @@ static __exception int next_token(JSParseState *s)
             goto redo;
         } else if (p[1] == '=') {
             p += 2;
-            s->token.val = TOK_DIV_ASSIGN;
+            s->token.value = TOK_DIV_ASSIGN;
         } else {
             p++;
-            s->token.val = c;
+            s->token.value = c;
         }
         break;
     case '\\':
         if (p[1] == 'u') {
             const uint8_t *p1 = p + 1;
-            int c1 = lre_parse_escape(&p1, TRUE);
-            if (c1 >= 0 && lre_js_is_ident_first(c1)) {
+            int c1 = lreParseEscape(&p1, TRUE);
+            if (c1 >= 0 && lreJsIsIdentifierFirst(c1)) {
                 c = c1;
                 p = p1;
-                ident_has_escape = TRUE;
-                goto has_ident;
+                identifierHasEscape = TRUE;
+                goto hasIdentifier;
             } else {
                 /* XXX: syntax error? */
             }
         }
-        goto def_token;
+        goto definitionToken;
     case 'a': case 'b': case 'c': case 'd':
     case 'e': case 'f': case 'g': case 'h':
     case 'i': case 'j': case 'k': case 'l':
@@ -1174,16 +1174,16 @@ static __exception int next_token(JSParseState *s)
     case '$':
         /* identifier */
         p++;
-        ident_has_escape = FALSE;
-    has_ident:
-        atom = parse_ident(s, &p, &ident_has_escape, c, FALSE);
+        identifierHasEscape = FALSE;
+    hasIdentifier:
+        atom = parseIdentifier(s, &p, &identifierHasEscape, c, FALSE);
         if (atom == JS_ATOM_NULL)
             goto fail;
-        s->token.u.ident.atom = atom;
-        s->token.u.ident.has_escape = ident_has_escape;
-        s->token.u.ident.is_reserved = FALSE;
-        s->token.val = TOK_IDENT;
-        update_token_ident(s, -1);
+        s->token.u.identifier.atom = atom;
+        s->token.u.identifier.hasEscape = identifierHasEscape;
+        s->token.u.identifier.isReserved = FALSE;
+        s->token.value = TOK_IDENT;
+        updateTokenIdentifier(s, -1);
         break;
     case '#':
         /* private name */
@@ -1193,274 +1193,274 @@ static __exception int next_token(JSParseState *s)
             p1 = p;
             c = *p1++;
             if (c == '\\' && *p1 == 'u') {
-                c = lre_parse_escape(&p1, TRUE);
+                c = lreParseEscape(&p1, TRUE);
             } else if (c >= 128) {
-                c = unicode_from_utf8(p, UTF8_CHAR_LEN_MAX, &p1);
+                c = unicodeFromUtf8(p, UTF8_CHAR_LEN_MAX, &p1);
             }
-            if (!lre_js_is_ident_first(c)) {
-                js_parse_error(s, "invalid first character of private name");
+            if (!lreJsIsIdentifierFirst(c)) {
+                jsParseError(s, "invalid first character of private name");
                 goto fail;
             }
             p = p1;
-            ident_has_escape = FALSE; /* not used */
-            atom = parse_ident(s, &p, &ident_has_escape, c, TRUE);
+            identifierHasEscape = FALSE; /* not used */
+            atom = parseIdentifier(s, &p, &identifierHasEscape, c, TRUE);
             if (atom == JS_ATOM_NULL)
                 goto fail;
-            s->token.u.ident.atom = atom;
-            s->token.val = TOK_PRIVATE_NAME;
+            s->token.u.identifier.atom = atom;
+            s->token.value = TOK_PRIVATE_NAME;
         }
         break;
     case '.':
         if (p[1] == '.' && p[2] == '.') {
             p += 3;
-            s->token.val = TOK_ELLIPSIS;
+            s->token.value = TOK_ELLIPSIS;
             break;
         }
         if (p[1] >= '0' && p[1] <= '9') {
-            goto parse_number;
+            goto parseNumber;
         } else {
-            goto def_token;
+            goto definitionToken;
         }
         break;
     case '0':
         /* in strict mode, octal literals are not accepted */
-        if (is_digit(p[1]) && (s->cur_func->js_mode & JS_MODE_STRICT)) {
-            js_parse_error(s, "octal literals are deprecated in strict mode");
+        if (isDigit(p[1]) && (s->currentFunction->jsMode & JS_MODE_STRICT)) {
+            jsParseError(s, "octal literals are deprecated in strict mode");
             goto fail;
         }
-        goto parse_number;
+        goto parseNumber;
     case '1': case '2': case '3': case '4':
     case '5': case '6': case '7': case '8':
     case '9':
         /* number */
-    parse_number:
+    parseNumber:
         {
-            JSValue ret;
+            JSValue returnValue;
             const uint8_t *p1;
             int flags;
             flags = ATOD_ACCEPT_BIN_OCT | ATOD_ACCEPT_LEGACY_OCTAL |
                 ATOD_ACCEPT_UNDERSCORES | ATOD_ACCEPT_SUFFIX;
-            ret = js_atof(s->ctx, (const char *)p, (const char **)&p, 0,
+            returnValue = jsAtof(s->context, (const char *)p, (const char **)&p, 0,
                           flags);
-            if (JS_IsException(ret))
+            if (JS_IsException(returnValue))
                 goto fail;
             /* reject `10instanceof Number` */
-            if (ret.is_nan() ||
-                lre_js_is_ident_next(unicode_from_utf8(p, UTF8_CHAR_LEN_MAX, &p1))) {
-                s->ctx->FreeValue(ret);
-                js_parse_error(s, "invalid number literal");
+            if (returnValue.is_nan() ||
+                lreJsIsIdentifierNext(unicodeFromUtf8(p, UTF8_CHAR_LEN_MAX, &p1))) {
+                s->context->FreeValue(returnValue);
+                jsParseError(s, "invalid number literal");
                 goto fail;
             }
-            s->token.val = TOK_NUMBER;
-            s->token.u.num.val = ret;
+            s->token.value = TOK_NUMBER;
+            s->token.u.number.value = returnValue;
         }
         break;
     case '*':
         if (p[1] == '=') {
             p += 2;
-            s->token.val = TOK_MUL_ASSIGN;
+            s->token.value = TOK_MUL_ASSIGN;
         } else if (p[1] == '*') {
             if (p[2] == '=') {
                 p += 3;
-                s->token.val = TOK_POW_ASSIGN;
+                s->token.value = TOK_POW_ASSIGN;
             } else {
                 p += 2;
-                s->token.val = TOK_POW;
+                s->token.value = TOK_POW;
             }
         } else {
-            goto def_token;
+            goto definitionToken;
         }
         break;
     case '%':
         if (p[1] == '=') {
             p += 2;
-            s->token.val = TOK_MOD_ASSIGN;
+            s->token.value = TOK_MOD_ASSIGN;
         } else {
-            goto def_token;
+            goto definitionToken;
         }
         break;
     case '+':
         if (p[1] == '=') {
             p += 2;
-            s->token.val = TOK_PLUS_ASSIGN;
+            s->token.value = TOK_PLUS_ASSIGN;
         } else if (p[1] == '+') {
             p += 2;
-            s->token.val = TOK_INC;
+            s->token.value = TOK_INC;
         } else {
-            goto def_token;
+            goto definitionToken;
         }
         break;
     case '-':
         if (p[1] == '=') {
             p += 2;
-            s->token.val = TOK_MINUS_ASSIGN;
+            s->token.value = TOK_MINUS_ASSIGN;
         } else if (p[1] == '-') {
-            if (s->allow_html_comments && p[2] == '>' &&
-                (s->got_lf || s->last_ptr == s->buf_start)) {
+            if (s->allowHtmlComments && p[2] == '>' &&
+                (s->gotLf || s->lastPointer == s->buf_start)) {
                 /* Annex B: `-->` at beginning of line is an html comment end.
                    It extends to the end of the line.
                  */
-                goto skip_line_comment;
+                goto skipLineComment;
             }
             p += 2;
-            s->token.val = TOK_DEC;
+            s->token.value = TOK_DEC;
         } else {
-            goto def_token;
+            goto definitionToken;
         }
         break;
     case '<':
         if (p[1] == '=') {
             p += 2;
-            s->token.val = TOK_LTE;
+            s->token.value = TOK_LTE;
         } else if (p[1] == '<') {
             if (p[2] == '=') {
                 p += 3;
-                s->token.val = TOK_SHL_ASSIGN;
+                s->token.value = TOK_SHL_ASSIGN;
             } else {
                 p += 2;
-                s->token.val = TOK_SHL;
+                s->token.value = TOK_SHL;
             }
-        } else if (s->allow_html_comments &&
+        } else if (s->allowHtmlComments &&
                    p[1] == '!' && p[2] == '-' && p[3] == '-') {
             /* Annex B: handle `<!--` single line html comments */
-            goto skip_line_comment;
+            goto skipLineComment;
         } else {
-            goto def_token;
+            goto definitionToken;
         }
         break;
     case '>':
         if (p[1] == '=') {
             p += 2;
-            s->token.val = TOK_GTE;
+            s->token.value = TOK_GTE;
         } else if (p[1] == '>') {
             if (p[2] == '>') {
                 if (p[3] == '=') {
                     p += 4;
-                    s->token.val = TOK_SHR_ASSIGN;
+                    s->token.value = TOK_SHR_ASSIGN;
                 } else {
                     p += 3;
-                    s->token.val = TOK_SHR;
+                    s->token.value = TOK_SHR;
                 }
             } else if (p[2] == '=') {
                 p += 3;
-                s->token.val = TOK_SAR_ASSIGN;
+                s->token.value = TOK_SAR_ASSIGN;
             } else {
                 p += 2;
-                s->token.val = TOK_SAR;
+                s->token.value = TOK_SAR;
             }
         } else {
-            goto def_token;
+            goto definitionToken;
         }
         break;
     case '=':
         if (p[1] == '=') {
             if (p[2] == '=') {
                 p += 3;
-                s->token.val = TOK_STRICT_EQ;
+                s->token.value = TOK_STRICT_EQ;
             } else {
                 p += 2;
-                s->token.val = TOK_EQ;
+                s->token.value = TOK_EQ;
             }
         } else if (p[1] == '>') {
             p += 2;
-            s->token.val = TOK_ARROW;
+            s->token.value = TOK_ARROW;
         } else {
-            goto def_token;
+            goto definitionToken;
         }
         break;
     case '!':
         if (p[1] == '=') {
             if (p[2] == '=') {
                 p += 3;
-                s->token.val = TOK_STRICT_NEQ;
+                s->token.value = TOK_STRICT_NEQ;
             } else {
                 p += 2;
-                s->token.val = TOK_NEQ;
+                s->token.value = TOK_NEQ;
             }
         } else {
-            goto def_token;
+            goto definitionToken;
         }
         break;
     case '&':
         if (p[1] == '=') {
             p += 2;
-            s->token.val = TOK_AND_ASSIGN;
+            s->token.value = TOK_AND_ASSIGN;
         } else if (p[1] == '&') {
             if (p[2] == '=') {
                 p += 3;
-                s->token.val = TOK_LAND_ASSIGN;
+                s->token.value = TOK_LAND_ASSIGN;
             } else {
                 p += 2;
-                s->token.val = TOK_LAND;
+                s->token.value = TOK_LAND;
             }
         } else {
-            goto def_token;
+            goto definitionToken;
         }
         break;
     case '^':
         if (p[1] == '=') {
             p += 2;
-            s->token.val = TOK_XOR_ASSIGN;
+            s->token.value = TOK_XOR_ASSIGN;
         } else {
-            goto def_token;
+            goto definitionToken;
         }
         break;
     case '|':
         if (p[1] == '=') {
             p += 2;
-            s->token.val = TOK_OR_ASSIGN;
+            s->token.value = TOK_OR_ASSIGN;
         } else if (p[1] == '|') {
             if (p[2] == '=') {
                 p += 3;
-                s->token.val = TOK_LOR_ASSIGN;
+                s->token.value = TOK_LOR_ASSIGN;
             } else {
                 p += 2;
-                s->token.val = TOK_LOR;
+                s->token.value = TOK_LOR;
             }
         } else {
-            goto def_token;
+            goto definitionToken;
         }
         break;
     case '?':
         if (p[1] == '?') {
             if (p[2] == '=') {
                 p += 3;
-                s->token.val = TOK_DOUBLE_QUESTION_MARK_ASSIGN;
+                s->token.value = TOK_DOUBLE_QUESTION_MARK_ASSIGN;
             } else {
                 p += 2;
-                s->token.val = TOK_DOUBLE_QUESTION_MARK;
+                s->token.value = TOK_DOUBLE_QUESTION_MARK;
             }
         } else if (p[1] == '.' && !(p[2] >= '0' && p[2] <= '9')) {
             p += 2;
-            s->token.val = TOK_QUESTION_MARK_DOT;
+            s->token.value = TOK_QUESTION_MARK_DOT;
         } else {
-            goto def_token;
+            goto definitionToken;
         }
         break;
     default:
         if (c >= 128) {
             /* unicode value */
-            c = unicode_from_utf8(p, UTF8_CHAR_LEN_MAX, &p);
+            c = unicodeFromUtf8(p, UTF8_CHAR_LEN_MAX, &p);
             switch(c) {
             case CP_PS:
             case CP_LS:
                 /* XXX: should avoid incrementing line_number, but
                    needed to handle HTML comments */
-                goto line_terminator;
+                goto lineTerminator;
             default:
-                if (lre_is_space(c)) {
+                if (lreIsSpace(c)) {
                     goto redo;
-                } else if (lre_js_is_ident_first(c)) {
-                    ident_has_escape = FALSE;
-                    goto has_ident;
+                } else if (lreJsIsIdentifierFirst(c)) {
+                    identifierHasEscape = FALSE;
+                    goto hasIdentifier;
                 } else {
-                    js_parse_error(s, "unexpected character");
+                    jsParseError(s, "unexpected character");
                     goto fail;
                 }
             }
         }
-    def_token:
-        s->token.val = c;
+    definitionToken:
+        s->token.value = c;
         p++;
         break;
     }
@@ -1470,64 +1470,64 @@ static __exception int next_token(JSParseState *s)
     return 0;
 
  fail:
-    s->token.val = TOK_ERROR;
+    s->token.value = TOK_ERROR;
     return -1;
 }
 
 /* 'c' is the first character. Return JS_ATOM_NULL in case of error */
 /* XXX: accept unicode identifiers as JSON5 ? */
-static JSAtom json_parse_ident(JSParseState *s, const uint8_t **pp, int c)
+static JSAtom jsonParseIdentifier(JSParseState *s, const uint8_t **pp, int c)
 {
     const uint8_t *p;
-    char ident_buf[128], *buf;
-    size_t ident_size, ident_pos;
+    char identifierBuffer[128], *buffer;
+    size_t identifierSize, identifierPosition;
     JSAtom atom;
 
     p = *pp;
-    buf = ident_buf;
-    ident_size = sizeof(ident_buf);
-    ident_pos = 0;
+    buffer = identifierBuffer;
+    identifierSize = sizeof(identifierBuffer);
+    identifierPosition = 0;
     for(;;) {
-        buf[ident_pos++] = c;
+        buffer[identifierPosition++] = c;
         c = *p;
-        if (c >= 128 || !lre_is_id_continue_byte(c))
+        if (c >= 128 || !lreIsIdContinueByte(c))
             break;
         p++;
-        if (unlikely(ident_pos >= ident_size - UTF8_CHAR_LEN_MAX)) {
-            if (ident_realloc(s->ctx, &buf, &ident_size, ident_buf)) {
+        if (unlikely(identifierPosition >= identifierSize - UTF8_CHAR_LEN_MAX)) {
+            if (identifierReallocate(s->context, &buffer, &identifierSize, identifierBuffer)) {
                 atom = JS_ATOM_NULL;
                 goto done;
             }
         }
     }
-    atom = s->ctx->NewAtomLen(buf, ident_pos);
+    atom = s->context->NewAtomLen(buffer, identifierPosition);
  done:
-    if (unlikely(buf != ident_buf))
-        s->ctx->Free(buf);
+    if (unlikely(buffer != identifierBuffer))
+        s->context->Free(buffer);
     *pp = p;
     return atom;
 }
 
-static int json_parse_string(JSParseState *s, const uint8_t **pp, int sep)
+static int jsonParseString(JSParseState *s, const uint8_t **pp, int sep)
 {
     const uint8_t *p, *p_next;
     int i;
     uint32_t c;
-    StringBuffer b_s, *b = &b_s;
+    StringBuffer bS, *b = &bS;
 
-    if (string_buffer_init(s->ctx, b, 32))
+    if (stringBufferInitialize(s->context, b, 32))
         goto fail;
 
     p = *pp;
     for(;;) {
         if (p >= s->buf_end) {
-            goto end_of_input;
+            goto endOfInput;
         }
         c = *p++;
         if (c == sep)
             break;
         if (c < 0x20) {
-            js_parse_error_pos(s, p - 1, "Bad control character in string literal");
+            jsParseErrorPosition(s, p - 1, "Bad control character in string literal");
             goto fail;
         }
         if (c == '\\') {
@@ -1543,89 +1543,89 @@ static int json_parse_string(JSParseState *s, const uint8_t **pp, int sep)
             case 'u':
                 c = 0;
                 for(i = 0; i < 4; i++) {
-                    int h = from_hex(*p++);
+                    int h = fromHex(*p++);
                     if (h < 0) {
-                        js_parse_error_pos(s, p - 1, "Bad Unicode escape");
+                        jsParseErrorPosition(s, p - 1, "Bad Unicode escape");
                         goto fail;
                     }
                     c = (c << 4) | h;
                 }
                 break;
             case '\n':
-                if (s->ext_json)
+                if (s->extensionJson)
                     continue;
-                goto bad_escape;
+                goto badEscape;
             case 'v':
-                if (s->ext_json) {
+                if (s->extensionJson) {
                     c = '\v';
                     break;
                 }
-                goto bad_escape;
+                goto badEscape;
             default:
                 if (c == sep)
                     break;
                 if (p > s->buf_end)
-                    goto end_of_input;
-            bad_escape:
-                js_parse_error_pos(s, p - 1, "Bad escaped character");
+                    goto endOfInput;
+            badEscape:
+                jsParseErrorPosition(s, p - 1, "Bad escaped character");
                 goto fail;
             }
         } else
         if (c >= 0x80) {
-            c = unicode_from_utf8(p - 1, UTF8_CHAR_LEN_MAX, &p_next);
+            c = unicodeFromUtf8(p - 1, UTF8_CHAR_LEN_MAX, &p_next);
             if (c > 0x10FFFF) {
-                js_parse_error_pos(s, p - 1, "Bad UTF-8 sequence");
+                jsParseErrorPosition(s, p - 1, "Bad UTF-8 sequence");
                 goto fail;
             }
             p = p_next;
         }
-        if (string_buffer_putc(b, c))
+        if (stringBufferPutc(b, c))
             goto fail;
     }
-    s->token.val = TOK_STRING;
+    s->token.value = TOK_STRING;
     s->token.u.str.sep = sep;
-    s->token.u.str.str = string_buffer_end(b);
+    s->token.u.str.str = stringBufferEnd(b);
     *pp = p;
     return 0;
 
- end_of_input:
-    js_parse_error(s, "Unexpected end of JSON input");
+ endOfInput:
+    jsParseError(s, "Unexpected end of JSON input");
  fail:
-    string_buffer_free(b);
+    stringBufferFree(b);
     return -1;
 }
 
-static int json_parse_number(JSParseState *s, const uint8_t **pp)
+static int jsonParseNumber(JSParseState *s, const uint8_t **pp)
 {
     const uint8_t *p = *pp;
-    const uint8_t *p_start = p;
+    const uint8_t *pStart = p;
     int radix;
     double d;
-    JSATODTempMem atod_mem;
+    JSATODTempMem atodMemory;
     
     if (*p == '+' || *p == '-')
         p++;
 
-    if (!is_digit(*p)) {
-        if (s->ext_json) {
+    if (!isDigit(*p)) {
+        if (s->extensionJson) {
             if (strstart((const char *)p, "Infinity", (const char **)&p)) {
                 d = 1.0 / 0.0;
-                if (*p_start == '-')
+                if (*pStart == '-')
                     d = -d;
                 goto done;
             } else if (strstart((const char *)p, "NaN", (const char **)&p)) {
                 d = NAN;
                 goto done;
             } else if (*p != '.') {
-                goto unexpected_token;
+                goto unexpectedToken;
             }
         } else {
-            goto unexpected_token;
+            goto unexpectedToken;
         }
     }
 
     if (p[0] == '0') {
-        if (s->ext_json) {
+        if (s->extensionJson) {
             /* also accepts base 16, 8 and 2 prefix for integers */
             radix = 10;
             if (p[1] == 'x' || p[1] == 'X') {
@@ -1640,79 +1640,79 @@ static int json_parse_number(JSParseState *s, const uint8_t **pp)
             }
             if (radix != 10) {
                 /* prefix is present */
-                if (to_digit(*p) >= radix) {
-                unexpected_token:
-                    return js_parse_error_pos(s, p, "Unexpected token '%c'", *p);
+                if (toDigit(*p) >= radix) {
+                unexpectedToken:
+                    return jsParseErrorPosition(s, p, "Unexpected token '%c'", *p);
                 }
-                d = js_atod((const char *)p_start, (const char **)&p, 0,
-                            JS_ATOD_INT_ONLY | JS_ATOD_ACCEPT_BIN_OCT, &atod_mem);
+                d = jsAtod((const char *)pStart, (const char **)&p, 0,
+                            JS_ATOD_INT_ONLY | JS_ATOD_ACCEPT_BIN_OCT, &atodMemory);
                 goto done;
             }
         }
-        if (is_digit(p[1]))
-            return js_parse_error_pos(s, p, "Unexpected number");
+        if (isDigit(p[1]))
+            return jsParseErrorPosition(s, p, "Unexpected number");
     }
 
-    while (is_digit(*p))
+    while (isDigit(*p))
         p++;
 
     if (*p == '.') {
         p++;
-        if (!is_digit(*p))
-            return js_parse_error_pos(s, p, "Unterminated fractional number");
-        while (is_digit(*p))
+        if (!isDigit(*p))
+            return jsParseErrorPosition(s, p, "Unterminated fractional number");
+        while (isDigit(*p))
             p++;
     }
     if (*p == 'e' || *p == 'E') {
         p++;
         if (*p == '+' || *p == '-')
             p++;
-        if (!is_digit(*p))
-            return js_parse_error_pos(s, p, "Exponent part is missing a number");
-        while (is_digit(*p))
+        if (!isDigit(*p))
+            return jsParseErrorPosition(s, p, "Exponent part is missing a number");
+        while (isDigit(*p))
             p++;
     }
-    d = js_atod((const char *)p_start, NULL, 10, 0, &atod_mem);
+    d = jsAtod((const char *)pStart, NULL, 10, 0, &atodMemory);
  done:
-    s->token.val = TOK_NUMBER;
-    s->token.u.num.val = s->ctx->NewFloat64(d);
+    s->token.value = TOK_NUMBER;
+    s->token.u.number.value = s->context->NewFloat64(d);
     *pp = p;
     return 0;
 }
 
-static __exception int json_next_token(JSParseState *s)
+static __exception int jsonNextToken(JSParseState *s)
 {
     const uint8_t *p;
     int c;
     JSAtom atom;
 
-    if (s->ctx->rt->CheckStackOverflow(0)) {
-        return js_parse_error(s, "stack overflow");
+    if (s->context->runtime->CheckStackOverflow(0)) {
+        return jsParseError(s, "stack overflow");
     }
 
-    free_token(s, &s->token);
+    freeToken(s, &s->token);
 
-    p = s->last_ptr = s->buf_ptr;
+    p = s->lastPointer = s->buf_ptr;
  redo:
-    s->token.ptr = p;
+    s->token.pointer = p;
     c = *p;
     switch(c) {
     case 0:
         if (p >= s->buf_end) {
-            s->token.val = TOK_EOF;
+            s->token.value = TOK_EOF;
         } else {
-            goto def_token;
+            goto definitionToken;
         }
         break;
     case '\'':
-        if (!s->ext_json) {
+        if (!s->extensionJson) {
             /* JSON does not accept single quoted strings */
-            goto def_token;
+            goto definitionToken;
         }
         /* fall through */
     case '\"':
         p++;
-        if (json_parse_string(s, &p, c))
+        if (jsonParseString(s, &p, c))
             goto fail;
         break;
     case '\r':  /* accept DOS and MAC newline sequences */
@@ -1725,9 +1725,9 @@ static __exception int json_next_token(JSParseState *s)
         goto redo;
     case '\f':
     case '\v':
-        if (!s->ext_json) {
+        if (!s->extensionJson) {
             /* JSONWhitespace does not match <VT>, nor <FF> */
-            goto def_token;
+            goto definitionToken;
         }
         /* fall through */
     case ' ':
@@ -1735,16 +1735,16 @@ static __exception int json_next_token(JSParseState *s)
         p++;
         goto redo;
     case '/':
-        if (!s->ext_json) {
+        if (!s->extensionJson) {
             /* JSON does not accept comments */
-            goto def_token;
+            goto definitionToken;
         }
         if (p[1] == '*') {
             /* comment */
             p += 2;
             for(;;) {
                 if (*p == '\0' && p >= s->buf_end) {
-                    js_parse_error(s, "unexpected end of comment");
+                    jsParseError(s, "unexpected end of comment");
                     goto fail;
                 }
                 if (p[0] == '*' && p[1] == '/') {
@@ -1752,7 +1752,7 @@ static __exception int json_next_token(JSParseState *s)
                     break;
                 }
                 if (*p >= 0x80) {
-                    c = unicode_from_utf8(p, UTF8_CHAR_LEN_MAX, &p);
+                    c = unicodeFromUtf8(p, UTF8_CHAR_LEN_MAX, &p);
                     if (c == -1) {
                         p++; /* skip invalid UTF-8 */
                     }
@@ -1770,7 +1770,7 @@ static __exception int json_next_token(JSParseState *s)
                 if (*p == '\r' || *p == '\n')
                     break;
                 if (*p >= 0x80) {
-                    c = unicode_from_utf8(p, UTF8_CHAR_LEN_MAX, &p);
+                    c = unicodeFromUtf8(p, UTF8_CHAR_LEN_MAX, &p);
                     /* LS or PS are considered as line terminator */
                     if (c == CP_LS || c == CP_PS) {
                         break;
@@ -1783,7 +1783,7 @@ static __exception int json_next_token(JSParseState *s)
             }
             goto redo;
         } else {
-            goto def_token;
+            goto definitionToken;
         }
         break;
     case 'a': case 'b': case 'c': case 'd':
@@ -1803,40 +1803,40 @@ static __exception int json_next_token(JSParseState *s)
     case '_':
     case '$':
         p++;
-        atom = json_parse_ident(s, &p, c);
+        atom = jsonParseIdentifier(s, &p, c);
         if (atom == JS_ATOM_NULL)
             goto fail;
-        s->token.u.ident.atom = atom;
-        s->token.u.ident.has_escape = FALSE;
-        s->token.u.ident.is_reserved = FALSE;
-        s->token.val = TOK_IDENT;
+        s->token.u.identifier.atom = atom;
+        s->token.u.identifier.hasEscape = FALSE;
+        s->token.u.identifier.isReserved = FALSE;
+        s->token.value = TOK_IDENT;
         break;
     case '+':
-        if (!s->ext_json)
-            goto def_token;
-        goto parse_number;
+        if (!s->extensionJson)
+            goto definitionToken;
+        goto parseNumber;
     case '.':
-        if (s->ext_json && is_digit(p[1]))
-            goto parse_number;
+        if (s->extensionJson && isDigit(p[1]))
+            goto parseNumber;
         else
-            goto def_token;
+            goto definitionToken;
     case '-':
     case '0':
     case '1': case '2': case '3': case '4':
     case '5': case '6': case '7': case '8':
     case '9':
         /* number */
-    parse_number:
-        if (json_parse_number(s, &p))
+    parseNumber:
+        if (jsonParseNumber(s, &p))
             goto fail;
         break;
     default:
         if (c >= 128) {
-            js_parse_error(s, "unexpected character");
+            jsParseError(s, "unexpected character");
             goto fail;
         }
-    def_token:
-        s->token.val = c;
+    definitionToken:
+        s->token.value = c;
         p++;
         break;
     }
@@ -1846,11 +1846,11 @@ static __exception int json_next_token(JSParseState *s)
     return 0;
 
  fail:
-    s->token.val = TOK_ERROR;
+    s->token.value = TOK_ERROR;
     return -1;
 }
 
-static int match_identifier(const uint8_t *p, const char *s) {
+static int matchIdentifier(const uint8_t *p, const char *s) {
     uint32_t c;
     while (*s) {
         if ((uint8_t)*s++ != *p++)
@@ -1858,8 +1858,8 @@ static int match_identifier(const uint8_t *p, const char *s) {
     }
     c = *p;
     if (c >= 128)
-        c = unicode_from_utf8(p, UTF8_CHAR_LEN_MAX, &p);
-    return !lre_js_is_ident_next(c);
+        c = unicodeFromUtf8(p, UTF8_CHAR_LEN_MAX, &p);
+    return !lreJsIsIdentifierNext(c);
 }
 
 /* simple_next_token() is used to check for the next token in simple cases.
@@ -1873,7 +1873,7 @@ static int match_identifier(const uint8_t *p, const char *s) {
    - TOK_IDENT is returned for other identifiers and keywords
    - otherwise the next character or unicode codepoint is returned.
  */
-static int simple_next_token(const uint8_t **pp, BOOL no_line_terminator)
+static int simpleNextToken(const uint8_t **pp, BOOL noLineTerminator)
 {
     const uint8_t *p;
     uint32_t c;
@@ -1884,7 +1884,7 @@ static int simple_next_token(const uint8_t **pp, BOOL no_line_terminator)
         switch(c = *p++) {
         case '\r':
         case '\n':
-            if (no_line_terminator)
+            if (noLineTerminator)
                 return '\n';
             continue;
         case ' ':
@@ -1894,7 +1894,7 @@ static int simple_next_token(const uint8_t **pp, BOOL no_line_terminator)
             continue;
         case '/':
             if (*p == '/') {
-                if (no_line_terminator)
+                if (noLineTerminator)
                     return '\n';
                 while (*p && *p != '\r' && *p != '\n')
                     p++;
@@ -1902,7 +1902,7 @@ static int simple_next_token(const uint8_t **pp, BOOL no_line_terminator)
             }
             if (*p == '*') {
                 while (*++p) {
-                    if ((*p == '\r' || *p == '\n') && no_line_terminator)
+                    if ((*p == '\r' || *p == '\n') && noLineTerminator)
                         return '\n';
                     if (*p == '*' && p[1] == '/') {
                         p += 2;
@@ -1917,42 +1917,42 @@ static int simple_next_token(const uint8_t **pp, BOOL no_line_terminator)
                 return TOK_ARROW;
             break;
         case 'i':
-            if (match_identifier(p, "n"))
+            if (matchIdentifier(p, "n"))
                 return TOK_IN;
-            if (match_identifier(p, "mport")) {
+            if (matchIdentifier(p, "mport")) {
                 *pp = p + 5;
                 return TOK_IMPORT;
             }
             return TOK_IDENT;
         case 'o':
-            if (match_identifier(p, "f"))
+            if (matchIdentifier(p, "f"))
                 return TOK_OF;
             return TOK_IDENT;
         case 'e':
-            if (match_identifier(p, "xport"))
+            if (matchIdentifier(p, "xport"))
                 return TOK_EXPORT;
-            if (match_identifier(p, "num"))
+            if (matchIdentifier(p, "num"))
                 return TOK_ENUM;
             return TOK_IDENT;
         case 'f':
-            if (match_identifier(p, "unction"))
+            if (matchIdentifier(p, "unction"))
                 return TOK_FUNCTION;
             return TOK_IDENT;
         case '\\':
             if (*p == 'u') {
-                if (lre_js_is_ident_first(lre_parse_escape(&p, TRUE)))
+                if (lreJsIsIdentifierFirst(lreParseEscape(&p, TRUE)))
                     return TOK_IDENT;
             }
             break;
         default:
             if (c >= 128) {
-                c = unicode_from_utf8(p - 1, UTF8_CHAR_LEN_MAX, &p);
-                if (no_line_terminator && (c == CP_PS || c == CP_LS))
+                c = unicodeFromUtf8(p - 1, UTF8_CHAR_LEN_MAX, &p);
+                if (noLineTerminator && (c == CP_PS || c == CP_LS))
                     return '\n';
             }
-            if (lre_is_space(c))
+            if (lreIsSpace(c))
                 continue;
-            if (lre_js_is_ident_first(c))
+            if (lreJsIsIdentifierFirst(c))
                 return TOK_IDENT;
             break;
         }
@@ -1960,13 +1960,13 @@ static int simple_next_token(const uint8_t **pp, BOOL no_line_terminator)
     }
 }
 
-static int peek_token(JSParseState *s, BOOL no_line_terminator)
+static int peekToken(JSParseState *s, BOOL noLineTerminator)
 {
     const uint8_t *p = s->buf_ptr;
-    return simple_next_token(&p, no_line_terminator);
+    return simpleNextToken(&p, noLineTerminator);
 }
 
-static void skip_shebang(const uint8_t **pp, const uint8_t *buf_end)
+static void skipShebang(const uint8_t **pp, const uint8_t *buf_end)
 {
     const uint8_t *p = *pp;
     int c;
@@ -1977,7 +1977,7 @@ static void skip_shebang(const uint8_t **pp, const uint8_t *buf_end)
             if (*p == '\n' || *p == '\r') {
                 break;
             } else if (*p >= 0x80) {
-                c = unicode_from_utf8(p, UTF8_CHAR_LEN_MAX, &p);
+                c = unicodeFromUtf8(p, UTF8_CHAR_LEN_MAX, &p);
                 if (c == CP_LS || c == CP_PS) {
                     break;
                 } else if (c == -1) {
@@ -1997,16 +1997,16 @@ static void skip_shebang(const uint8_t **pp, const uint8_t *buf_end)
    Heuristic: skip comments and expect 'import' keyword not followed
    by '(' or '.' or export keyword.
 */
-BOOL JS_DetectModule(const char *input, size_t input_len)
+BOOL JS_DetectModule(const char *input, size_t inputLength)
 {
     const uint8_t *p = (const uint8_t *)input;
-    int tok;
+    int token;
 
-    skip_shebang(&p, p + input_len);
-    switch(simple_next_token(&p, FALSE)) {
+    skipShebang(&p, p + inputLength);
+    switch(simpleNextToken(&p, FALSE)) {
     case TOK_IMPORT:
-        tok = simple_next_token(&p, FALSE);
-        return (tok != '.' && tok != '(');
+        token = simpleNextToken(&p, FALSE);
+        return (token != '.' && token != '(');
     case TOK_EXPORT:
         return TRUE;
     default:
@@ -2014,6 +2014,6 @@ BOOL JS_DetectModule(const char *input, size_t input_len)
     }
 }
 
-static inline int get_prev_opcode(JSFunctionDef *fd) {
-    return fd->last_op < 0 ? OP_invalid : fd->last_op;
+static inline int getPreviousOpcode(JSFunctionDef *functionDefinition) {
+    return functionDefinition->lastOperation < 0 ? OP_invalid : functionDefinition->lastOperation;
 }

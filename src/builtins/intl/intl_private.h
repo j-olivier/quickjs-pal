@@ -8,59 +8,59 @@
 #include "quickjs.h"
 #include "util/cutils.h"
 
-JSValue js_canonicalizeLocaleList(JSContext *ctx, JSValueConst locales);
-int js_canonicalizeLocaleList_c(JSContext *ctx, JSValueConst locales,
+JSValue js_canonicalizeLocaleList(JSContext *context, JSValueConst locales);
+int js_canonicalizeLocaleList_c(JSContext *context, JSValueConst locales,
                                  char ***plocales, int *pcount);
-void js_canonicalizeLocaleList_free_c(JSContext *ctx, char **locales, int count);
-int js_canonicalizeLocaleList_first(JSContext *ctx, JSValueConst locales, char **plocale);
-int js_add_locale(JSContext *ctx, JSValue intl_obj);
-JSValue js_locale_get_locale_string(JSContext *ctx, JSValueConst val);
-extern JSClassID js_numberformat_class_id;
-JSValue js_numberformat_constructor(JSContext *ctx, JSValueConst func_obj,
-                                     JSValueConst this_val, int argc, JSValueConst *argv, int flags);
-JSValue js_numberformat_format_number(JSContext *ctx, double d, int argc, JSValueConst *argv);
-JSValue js_intl_number_toLocaleString(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv);
-JSValue js_intl_bigint_toLocaleString(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv);
-int js_add_numberformat(JSContext *ctx, JSValue intl_obj);
+void js_canonicalizeLocaleList_free_c(JSContext *context, char **locales, int count);
+int js_canonicalizeLocaleList_first(JSContext *context, JSValueConst locales, char **plocale);
+int jsAddLocale(JSContext *context, JSValue intlObject);
+JSValue jsLocaleGetLocaleString(JSContext *context, JSValueConst value);
+extern JSClassID jsNumberformatClassId;
+JSValue jsNumberformatConstructor(JSContext *context, JSValueConst functionObject,
+                                     JSValueConst thisValue, int argumentCount, JSValueConst *argumentValues, int flags);
+JSValue jsNumberformatFormatNumber(JSContext *context, double d, int argumentCount, JSValueConst *argumentValues);
+JSValue js_intl_number_toLocaleString(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues);
+JSValue js_intl_bigint_toLocaleString(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues);
+int jsAddNumberformat(JSContext *context, JSValue intlObject);
 
 
-int js_add_collator(JSContext *ctx, JSValue intl_obj);
-int js_add_datetimeformat(JSContext *ctx, JSValue intl_obj);
-int js_add_pluralrules(JSContext *ctx, JSValue intl_obj);
-int js_add_listformat(JSContext *ctx, JSValue intl_obj);
-int js_add_relativetimeformat(JSContext *ctx, JSValue intl_obj);
-int js_add_displaynames(JSContext *ctx, JSValue intl_obj);
-int js_add_segmenter(JSContext *ctx, JSValue intl_obj);
-int js_add_durationformat(JSContext *ctx, JSValue intl_obj);
+int jsAddCollator(JSContext *context, JSValue intlObject);
+int jsAddDatetimeformat(JSContext *context, JSValue intlObject);
+int jsAddPluralrules(JSContext *context, JSValue intlObject);
+int jsAddListformat(JSContext *context, JSValue intlObject);
+int jsAddRelativetimeformat(JSContext *context, JSValue intlObject);
+int jsAddDisplaynames(JSContext *context, JSValue intlObject);
+int jsAddSegmenter(JSContext *context, JSValue intlObject);
+int jsAddDurationformat(JSContext *context, JSValue intlObject);
 
 /* Read a string option. Returns index in valid_values[], or -1 on error.
    If property is undefined, returns default_index. */
-int js_intl_get_string_option(JSContext *ctx, JSValueConst options, CString prop,
-                               const CString *valid_values, int num_values, int default_index);
+int jsIntlGetStringOption(JSContext *context, JSValueConst options, CString property,
+                               const CString *validValues, int num_values, int defaultIndex);
 
 /* Read a numeric option. Returns 1 if present and valid, 0 if undefined, -1 on error.
    Value is stored in *pval. Throws RangeError if out of range or NaN. */
-int js_intl_get_number_option(JSContext *ctx, JSValueConst options, CString prop,
-                               int *pval, int val_min, int val_max);
+int jsIntlGetNumberOption(JSContext *context, JSValueConst options, CString property,
+                               int *pval, int valueMinimum, int valueMaximum);
 
-JSValue js_intl_get_options_object(JSContext *ctx, JSValueConst options);
-JSValue js_intl_supportedLocalesOf(JSContext *ctx, JSValueConst this_val,
-                                    int argc, JSValueConst *argv);
-int js_intl_options_has_date_fields(JSContext *ctx, JSValueConst options);
-int js_intl_options_has_time_fields(JSContext *ctx, JSValueConst options);
+JSValue jsIntlGetOptionsObject(JSContext *context, JSValueConst options);
+JSValue js_intl_supportedLocalesOf(JSContext *context, JSValueConst thisValue,
+                                    int argumentCount, JSValueConst *argumentValues);
+int jsIntlOptionsHasDateFields(JSContext *context, JSValueConst options);
+int jsIntlOptionsHasTimeFields(JSContext *context, JSValueConst options);
 
 
-char *js_intl_strip_unicode_extensions(JSContext *ctx, const char *locale);
-char *js_intl_locale_get_numbering_system(JSContext *ctx, const char *locale);
-char *js_intl_locale_get_unicode_key(JSContext *ctx, const char *locale, const char *key);
-const char *js_intl_find_u_extension(const char *locale);
-int js_intl_locale_has_key(const char *locale, const char *key);
-BOOL js_intl_collation_is_supported(const char *collation, const char *locale);
+char *jsIntlStripUnicodeExtensions(JSContext *context, const char *locale);
+char *jsIntlLocaleGetNumberingSystem(JSContext *context, const char *locale);
+char *jsIntlLocaleGetUnicodeKey(JSContext *context, const char *locale, const char *key);
+const char *jsIntlFindUExtension(const char *locale);
+int jsIntlLocaleHasKey(const char *locale, const char *key);
+BOOL jsIntlCollationIsSupported(const char *collation, const char *locale);
 
-extern const CString intl_all_numbering_systems[];
-extern const int intl_all_numbering_systems_count;
+extern const CString intlAllNumberingSystems[];
+extern const int intlAllNumberingSystemsCount;
 
 enum {
     NS_UNKNOWN = -1,
@@ -167,16 +167,16 @@ enum {
     NS_COUNT
 };
 
-int js_intl_string_to_numbering_system(const char *str);
-CString js_intl_numbering_system_to_string(int ns);
-uint32_t nf_get_digit(int ns, int d);
-void nf_put_digit(DynBuf *db, int ns, int d);
+int jsIntlStringToNumberingSystem(const char *str);
+CString jsIntlNumberingSystemToString(int ns);
+uint32_t numberFormatGetDigit(int ns, int d);
+void numberFormatPutDigit(DynBuf *db, int ns, int d);
 
 
-extern const CString intl_supported_collations[];
-extern const int intl_supported_collations_count;
-extern const CString sanctioned_simple_units[];
-extern const int sanctioned_simple_units_count;
+extern const CString intlSupportedCollations[];
+extern const int intlSupportedCollationsCount;
+extern const CString sanctionedSimpleUnits[];
+extern const int sanctionedSimpleUnitsCount;
 
 enum {
     PLURAL_ZERO = 0,
@@ -187,19 +187,19 @@ enum {
     PLURAL_OTHER,
     PLURAL_COUNT
 };
-extern const CString plural_category_names[PLURAL_COUNT];
-char *js_intl_extract_locale(JSContext *ctx, int argc, JSValueConst *argv);
-void js_intl_dbuf_init(JSContext *ctx, DynBuf *s);
-JSValue js_intl_new_constructor(JSContext *ctx, JSValue intl_obj,
-                                 int intl_idx,
+extern const CString pluralCategoryNames[PLURAL_COUNT];
+char *jsIntlExtractLocale(JSContext *context, int argumentCount, JSValueConst *argumentValues);
+void jsIntlDynamicBufferInitialize(JSContext *context, DynBuf *s);
+JSValue jsIntlNewConstructor(JSContext *context, JSValue intlObject,
+                                 int intlIndex,
                                  JSClassID class_id,
                                  CString name,
                                  JSCFunction *func, int length,
                                  JSCFunctionEnum cproto, int magic,
-                                 const JSCFunctionListEntry *static_funcs, int n_static,
-                                 const JSCFunctionListEntry *proto_funcs, int n_proto);
-int is_wellformed_language_tag(const char *tag);
-char *canonicalize_locale(JSContext *ctx, const char *locale);
+                                 const JSCFunctionListEntry *staticFunctions, int nStatic,
+                                 const JSCFunctionListEntry *prototypeFunctions, int nPrototype);
+int isWellformedLanguageTag(const char *tag);
+char *canonicalizeLocale(JSContext *context, const char *locale);
 
 enum {
     INTL_LOCALEMATCHER_LOOKUP = 0,
@@ -209,28 +209,28 @@ extern const CString intl_localeMatcher_names[2];
 
 /* Locale data structures */
 typedef struct {
-    unsigned decimal_idx : 2;
-    unsigned group_idx : 3;
+    unsigned decimalIndex : 2;
+    unsigned groupIndex : 3;
     unsigned plusSign_idx : 3;
     unsigned minusSign_idx : 3;
     unsigned percentSign_idx : 2;
-    unsigned infinity_idx : 1;
-    unsigned nan_idx : 5;
+    unsigned infinityIndex : 1;
+    unsigned nanIndex : 5;
 } NumberSymbols;
 
 typedef struct {
-    unsigned dec_pos : 6;
-    unsigned dec_neg : 6;
-    unsigned cur_pos : 6;
-    unsigned cur_neg : 6;
-    unsigned acc_pos : 6;
-    unsigned acc_neg : 6;
-    unsigned pct_pos : 6;
-    unsigned pct_neg : 6;
+    unsigned decPosition : 6;
+    unsigned decNegative : 6;
+    unsigned currentPosition : 6;
+    unsigned currentNegative : 6;
+    unsigned accPosition : 6;
+    unsigned accNegative : 6;
+    unsigned pctPosition : 6;
+    unsigned pctNegative : 6;
 } NumberPatterns;
 
 typedef struct {
-    int scale_exp; /* e.g. 3 for 10^3, 6 for 10^6, 4 for 10^4 */
+    int scaleExp; /* e.g. 3 for 10^3, 6 for 10^6, 4 for 10^4 */
     const char *shortPattern;
     const char *longPattern;
 } CompactDecimalPattern;
@@ -240,16 +240,16 @@ typedef struct {
     const CompactDecimalPattern *compactPatterns;
     NumberSymbols symbols;
     NumberPatterns patterns;
-    uint16_t month_long_idx;
-    uint16_t month_short_idx;
-    uint16_t month_narrow_idx;
-    uint16_t weekday_long_idx;
-    uint16_t weekday_short_idx;
-    uint16_t weekday_narrow_idx;
-    uint16_t era_idx;
-    uint16_t ampm_idx;
-    uint16_t dayperiod_idx;
-    uint16_t dayperiod_narrow_idx;
+    uint16_t monthLongIndex;
+    uint16_t monthShortIndex;
+    uint16_t monthNarrowIndex;
+    uint16_t weekdayLongIndex;
+    uint16_t weekdayShortIndex;
+    uint16_t weekdayNarrowIndex;
+    uint16_t eraIndex;
+    uint16_t ampmIndex;
+    uint16_t dayperiodIndex;
+    uint16_t dayperiodNarrowIndex;
     uint16_t datePatternShort_idx;
     uint16_t datePatternMedium_idx;
     uint16_t datePatternLong_idx;
@@ -265,57 +265,57 @@ typedef struct {
     unsigned numCompactPatterns : 4;
     unsigned groupSize1 : 2;
     unsigned groupSize2 : 2;
-    unsigned currency_offset : 16;
-    unsigned num_currencies : 8;
+    unsigned currencyOffset : 16;
+    unsigned numberCurrencies : 8;
 } LocaleData;
 
-extern const LocaleData locale_data_table[];
-extern const int locale_data_count;
-extern const char *currency_code_tab[];
-extern const char *currency_sym_tab[];
-extern const uint8_t locale_currency_data[];
+extern const LocaleData localeDataTable[];
+extern const int localeDataCount;
+extern const char *currencyCodeTable[];
+extern const char *currencySymbolTable[];
+extern const uint8_t localeCurrencyData[];
 
-extern const char *decimal_tab[];
-extern const char *group_tab[];
+extern const char *decimalTable[];
+extern const char *groupTable[];
 extern const char *plusSign_tab[];
 extern const char *minusSign_tab[];
 extern const char *percentSign_tab[];
-extern const char *infinity_tab[];
-extern const char *nan_tab[];
-extern const char *pattern_tab[];
+extern const char *infinityTable[];
+extern const char *nanTable[];
+extern const char *patternTable[];
 
-extern const char *month_long_tab[];
-extern const char *month_short_tab[];
-extern const char *month_narrow_tab[];
-extern const char *weekday_long_tab[];
-extern const char *weekday_short_tab[];
-extern const char *weekday_narrow_tab[];
-extern const char *era_tab[];
-extern const char *ampm_tab[];
-extern const char *dayperiod_tab[];
-extern const char *dayperiod_narrow_tab[];
-extern const char *date_pattern_tab[];
-extern const char *time_pattern_tab[];
-extern const char *combined_pattern_tab[];
+extern const char *monthLongTable[];
+extern const char *monthShortTable[];
+extern const char *monthNarrowTable[];
+extern const char *weekdayLongTable[];
+extern const char *weekdayShortTable[];
+extern const char *weekdayNarrowTable[];
+extern const char *eraTable[];
+extern const char *ampmTable[];
+extern const char *dayperiodTable[];
+extern const char *dayperiodNarrowTable[];
+extern const char *datePatternTable[];
+extern const char *timePatternTable[];
+extern const char *combinedPatternTable[];
 
-#define NS_DECIMAL(ns) decimal_tab[(ns).decimal_idx]
-#define NS_GROUP(ns) group_tab[(ns).group_idx]
+#define NS_DECIMAL(ns) decimalTable[(ns).decimalIndex]
+#define NS_GROUP(ns) groupTable[(ns).groupIndex]
 #define NS_PLUS(ns) plusSign_tab[(ns).plusSign_idx]
 #define NS_MINUS(ns) minusSign_tab[(ns).minusSign_idx]
 #define NS_PERCENT(ns) percentSign_tab[(ns).percentSign_idx]
-#define NS_INFINITY(ns) infinity_tab[(ns).infinity_idx]
-#define NS_NAN(ns) nan_tab[(ns).nan_idx]
+#define NS_INFINITY(ns) infinityTable[(ns).infinityIndex]
+#define NS_NAN(ns) nanTable[(ns).nanIndex]
 
-#define NP_DEC_POS(np) pattern_tab[(np).dec_pos]
-#define NP_DEC_NEG(np) pattern_tab[(np).dec_neg]
-#define NP_CUR_POS(np) pattern_tab[(np).cur_pos]
-#define NP_CUR_NEG(np) pattern_tab[(np).cur_neg]
-#define NP_ACC_POS(np) pattern_tab[(np).acc_pos]
-#define NP_ACC_NEG(np) pattern_tab[(np).acc_neg]
-#define NP_PCT_POS(np) pattern_tab[(np).pct_pos]
-#define NP_PCT_NEG(np) pattern_tab[(np).pct_neg]
+#define NP_DEC_POS(np) patternTable[(np).decPosition]
+#define NP_DEC_NEG(np) patternTable[(np).decNegative]
+#define NP_CUR_POS(np) patternTable[(np).currentPosition]
+#define NP_CUR_NEG(np) patternTable[(np).currentNegative]
+#define NP_ACC_POS(np) patternTable[(np).accPosition]
+#define NP_ACC_NEG(np) patternTable[(np).accNegative]
+#define NP_PCT_POS(np) patternTable[(np).pctPosition]
+#define NP_PCT_NEG(np) patternTable[(np).pctNegative]
 
-static inline const char *strpool_get(const char *pool, int n) {
+static inline const char *strpoolGet(const char *pool, int n) {
     const char *p = pool;
     while (n-- > 0) {
         while (*p) p++;
@@ -324,18 +324,18 @@ static inline const char *strpool_get(const char *pool, int n) {
     return p;
 }
 
-#define LD_MONTH_LONG(ld, i) strpool_get(month_long_tab[(ld)->month_long_idx], (i))
-#define LD_MONTH_SHORT(ld, i) strpool_get(month_short_tab[(ld)->month_short_idx], (i))
-#define LD_MONTH_NARROW(ld, i) strpool_get(month_narrow_tab[(ld)->month_narrow_idx], (i))
-#define LD_WEEKDAY_LONG(ld, i) strpool_get(weekday_long_tab[(ld)->weekday_long_idx], (i))
-#define LD_WEEKDAY_SHORT(ld, i) strpool_get(weekday_short_tab[(ld)->weekday_short_idx], (i))
-#define LD_WEEKDAY_NARROW(ld, i) strpool_get(weekday_narrow_tab[(ld)->weekday_narrow_idx], (i))
-#define LD_ERA(ld, style, era) strpool_get(era_tab[(ld)->era_idx], (style) * 2 + (era))
-#define LD_AMPM(ld, i) strpool_get(ampm_tab[(ld)->ampm_idx], (i))
-#define LD_DAYPERIOD(ld, i) strpool_get(dayperiod_tab[(ld)->dayperiod_idx], (i))
-#define LD_DAYPERIOD_NARROW(ld, i) strpool_get(dayperiod_narrow_tab[(ld)->dayperiod_narrow_idx], (i))
+#define LD_MONTH_LONG(ld, i) strpoolGet(monthLongTable[(ld)->monthLongIndex], (i))
+#define LD_MONTH_SHORT(ld, i) strpoolGet(monthShortTable[(ld)->monthShortIndex], (i))
+#define LD_MONTH_NARROW(ld, i) strpoolGet(monthNarrowTable[(ld)->monthNarrowIndex], (i))
+#define LD_WEEKDAY_LONG(ld, i) strpoolGet(weekdayLongTable[(ld)->weekdayLongIndex], (i))
+#define LD_WEEKDAY_SHORT(ld, i) strpoolGet(weekdayShortTable[(ld)->weekdayShortIndex], (i))
+#define LD_WEEKDAY_NARROW(ld, i) strpoolGet(weekdayNarrowTable[(ld)->weekdayNarrowIndex], (i))
+#define LD_ERA(ld, style, era) strpoolGet(eraTable[(ld)->eraIndex], (style) * 2 + (era))
+#define LD_AMPM(ld, i) strpoolGet(ampmTable[(ld)->ampmIndex], (i))
+#define LD_DAYPERIOD(ld, i) strpoolGet(dayperiodTable[(ld)->dayperiodIndex], (i))
+#define LD_DAYPERIOD_NARROW(ld, i) strpoolGet(dayperiodNarrowTable[(ld)->dayperiodNarrowIndex], (i))
 
-const LocaleData *js_intl_find_locale_data(const char *locale);
+const LocaleData *jsIntlFindLocaleData(const char *locale);
 
 /* UTS 35 supplemental data (see gen-locale-data.js) */
 
@@ -344,12 +344,12 @@ typedef struct {
     const char *value; /* space separated list, most preferred first */
 } IntlPrefData;
 
-extern const char *const likely_subtags_tab[]; /* "key\000value" entries, sorted */
-extern const int likely_subtags_count;
-extern const IntlPrefData cal_pref_tab[];
-extern const int cal_pref_count;
-extern const IntlPrefData time_data_tab[];
-extern const int time_data_count;
+extern const char *const likelySubtagsTable[]; /* "key\000value" entries, sorted */
+extern const int likelySubtagsCount;
+extern const IntlPrefData calendarPrefTable[];
+extern const int calendarPrefCount;
+extern const IntlPrefData timeDataTable[];
+extern const int timeDataCount;
 
 typedef struct {
     const char *region;
@@ -358,36 +358,36 @@ typedef struct {
     uint8_t weekendEnd;
 } IntlWeekData;
 
-extern const IntlWeekData week_data_tab[];
-extern const int week_data_count;
+extern const IntlWeekData weekDataTable[];
+extern const int weekDataCount;
 
 typedef struct {
     const char *script;
     uint8_t dir; /* 0 = left-to-right, 1 = right-to-left */
 } IntlScriptDir;
 
-extern const IntlScriptDir script_dir_tab[];
-extern const int script_dir_count;
-int js_intl_get_currency_digits(const char *currency);
-const char *js_intl_get_currency_symbol(const char *currency, const char *locale);
+extern const IntlScriptDir scriptDirectoryTable[];
+extern const int scriptDirectoryCount;
+int jsIntlGetCurrencyDigits(const char *currency);
+const char *jsIntlGetCurrencySymbol(const char *currency, const char *locale);
 
 /* DisplayNames data */
 typedef struct {
     const char *locale;
     const char *languages;
     const char *regions;
-    const char *regions_short;
+    const char *regionsShort;
     const char *scripts;
     const char *calendars;
     const char *dateTimeFields;
     const char *currencies;
 } DisplayNamesData;
 
-extern const DisplayNamesData display_names_data[];
-extern const int display_names_count;
-const char *js_intl_find_display_name(const char *pool, const char *code);
+extern const DisplayNamesData displayNamesData[];
+extern const int displayNamesCount;
+const char *jsIntlFindDisplayName(const char *pool, const char *code);
 
-extern const char *intl_supported_currencies[];
-extern const int intl_supported_currencies_count;
+extern const char *intlSupportedCurrencies[];
+extern const int intlSupportedCurrenciesCount;
 
 #endif /* QUICKJS_INTL_PRIVATE_H */

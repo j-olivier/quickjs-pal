@@ -10,7 +10,7 @@
 /* JSClass support */
 
 #ifdef CONFIG_ATOMICS
-void js_pal_mutex_lazy_init(JSPal *pal, pthread_mutex_t *mutex, uint32_t *state)
+void jsPalMutexLazyInitialize(JSPal *pal, pthread_mutex_t *mutex, uint32_t *state)
 {
     uint32_t expected;
     for (;;) {
@@ -26,25 +26,25 @@ void js_pal_mutex_lazy_init(JSPal *pal, pthread_mutex_t *mutex, uint32_t *state)
     }
 }
 
-static pthread_mutex_t js_class_id_mutex;
-static uint32_t js_class_id_mutex_state;
+static pthread_mutex_t jsClassIdMutex;
+static uint32_t jsClassIdMutexState;
 #endif
 
 /* a new class ID is allocated if *pclass_id != 0 */
-JSClassID JS_NewClassID(JSClassID *pclass_id, JSPal *pal)
+JSClassID JS_NewClassID(JSClassID *pclassId, JSPal *pal)
 {
     JSClassID class_id;
 #ifdef CONFIG_ATOMICS
-    js_pal_mutex_lazy_init(pal, &js_class_id_mutex, &js_class_id_mutex_state);
-    pthread_mutex_lock(&js_class_id_mutex);
+    jsPalMutexLazyInitialize(pal, &jsClassIdMutex, &jsClassIdMutexState);
+    pthread_mutex_lock(&jsClassIdMutex);
 #endif
-    class_id = *pclass_id;
+    class_id = *pclassId;
     if (class_id == 0) {
-        class_id = js_class_id_alloc++;
-        *pclass_id = class_id;
+        class_id = jsClassIdAllocate++;
+        *pclassId = class_id;
     }
 #ifdef CONFIG_ATOMICS
-    pthread_mutex_unlock(&js_class_id_mutex);
+    pthread_mutex_unlock(&jsClassIdMutex);
 #endif
     return class_id;
 }
@@ -60,76 +60,76 @@ JSClassID JS_GetClassID(JSValueConst v)
 
 BOOL JSRuntime::IsRegisteredClass(JSClassID class_id)
 {
-    JSRuntime *rt = this;
-    return (class_id < rt->class_count &&
-            rt->class_array[class_id].class_id != 0);
+    JSRuntime *runtime = this;
+    return (class_id < runtime->class_count &&
+            runtime->classArray[class_id].class_id != 0);
 }
 
 /* create a new object internal class. Return -1 if error, 0 if
    OK. The finalizer can be NULL if none is needed. */
-int JSRuntime::NewClass1(JSClassID class_id, const JSClassDef *class_def, JSAtom name)
+int JSRuntime::NewClass1(JSClassID class_id, const JSClassDef *classDefinition, JSAtom name)
 {
-    JSRuntime *rt = this;
+    JSRuntime *runtime = this;
     int new_size, i;
-    JSClass *cl, *new_class_array;
-    struct list_head *el;
+    JSClass *cl, *newClassArray;
+    struct listHead *el;
 
     if (class_id >= (1 << 16))
         return -1;
-    if (class_id < rt->class_count &&
-        rt->class_array[class_id].class_id != 0)
+    if (class_id < runtime->class_count &&
+        runtime->classArray[class_id].class_id != 0)
         return -1;
 
-    if (class_id >= rt->class_count) {
-        new_size = max_int(JS_CLASS_INIT_COUNT,
-                           max_int(class_id + 1, rt->class_count * 3 / 2));
+    if (class_id >= runtime->class_count) {
+        new_size = maximumInt(JS_CLASS_INIT_COUNT,
+                           maximumInt(class_id + 1, runtime->class_count * 3 / 2));
 
         /* reallocate the context class prototype array, if any */
-        list_for_each(el, &rt->context_list) {
-            JSContext *ctx = list_entry(el, JSContext, link);
-            JSValue *new_tab;
-            new_tab = (JSValue *)rt->Realloc(ctx->class_proto,
-                                    js_array_size(new_size, sizeof(ctx->class_proto[0])));
-            if (!new_tab)
+        listForEach(el, &runtime->contextList) {
+            JSContext *context = listEntry(el, JSContext, link);
+            JSValue *newTable;
+            newTable = (JSValue *)runtime->Realloc(context->classPrototype,
+                                    jsArraySize(new_size, sizeof(context->classPrototype[0])));
+            if (!newTable)
                 return -1;
-            for(i = rt->class_count; i < new_size; i++)
-                new_tab[i] = JS_NULL;
-            ctx->class_proto = new_tab;
+            for(i = runtime->class_count; i < new_size; i++)
+                newTable[i] = JS_NULL;
+            context->classPrototype = newTable;
         }
         /* reallocate the class array */
-        new_class_array = (JSClass *)rt->Realloc(rt->class_array,
-                                        js_array_size(new_size, sizeof(JSClass)));
-        if (!new_class_array)
+        newClassArray = (JSClass *)runtime->Realloc(runtime->classArray,
+                                        jsArraySize(new_size, sizeof(JSClass)));
+        if (!newClassArray)
             return -1;
-        memset(new_class_array + rt->class_count, 0,
-               (new_size - rt->class_count) * sizeof(JSClass));
-        rt->class_array = new_class_array;
-        rt->class_count = new_size;
+        memset(newClassArray + runtime->class_count, 0,
+               (new_size - runtime->class_count) * sizeof(JSClass));
+        runtime->classArray = newClassArray;
+        runtime->class_count = new_size;
     }
-    cl = &rt->class_array[class_id];
+    cl = &runtime->classArray[class_id];
     cl->class_id = class_id;
-    cl->class_name = rt->DupAtom(name);
-    cl->finalizer = class_def->finalizer;
-    cl->gc_mark = class_def->gc_mark;
-    cl->call = class_def->call;
-    cl->exotic = class_def->exotic;
+    cl->class_name = runtime->DupAtom(name);
+    cl->finalizer = classDefinition->finalizer;
+    cl->gc_mark = classDefinition->gc_mark;
+    cl->call = classDefinition->call;
+    cl->exotic = classDefinition->exotic;
     return 0;
 }
 
-int JSRuntime::NewClass(JSClassID class_id, const JSClassDef *class_def)
+int JSRuntime::NewClass(JSClassID class_id, const JSClassDef *classDefinition)
 {
-    JSRuntime *rt = this;
-    int ret, len;
+    JSRuntime *runtime = this;
+    int returnValue, length;
     JSAtom name;
 
-    len = strlen(class_def->class_name);
-    name = __JS_FindAtom(rt, class_def->class_name, len, JS_ATOM_TYPE_STRING);
+    length = strlen(classDefinition->class_name);
+    name = __JS_FindAtom(runtime, classDefinition->class_name, length, JS_ATOM_TYPE_STRING);
     if (name == JS_ATOM_NULL) {
-        name = __JS_NewAtomInit(rt, class_def->class_name, len, JS_ATOM_TYPE_STRING);
+        name = __JS_NewAtomInit(runtime, classDefinition->class_name, length, JS_ATOM_TYPE_STRING);
         if (name == JS_ATOM_NULL)
             return -1;
     }
-    ret = rt->NewClass1(class_id, class_def, name);
-    rt->FreeAtom(name);
-    return ret;
+    returnValue = runtime->NewClass1(class_id, classDefinition, name);
+    runtime->FreeAtom(name);
+    return returnValue;
 }

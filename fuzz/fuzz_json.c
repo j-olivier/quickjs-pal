@@ -11,79 +11,79 @@
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     if (size < 1) return 0;
     
-    JSRuntime* rt = JS_NewRuntime();
-    if (!rt) return 0;
+    JSRuntime* runtime = JS_NewRuntime();
+    if (!runtime) return 0;
     
-    JSContext* ctx = JS_NewContext(rt);
-    if (!ctx) {
-        JS_FreeRuntime(rt);
+    JSContext* context = JS_NewContext(runtime);
+    if (!context) {
+        JS_FreeRuntime(runtime);
         return 0;
     }
     
     char* input = malloc(size + 1);
     if (!input) {
-        JS_FreeContext(ctx);
-        JS_FreeRuntime(rt);
+        JS_FreeContext(context);
+        JS_FreeRuntime(runtime);
         return 0;
     }
     memcpy(input, data, size);
     input[size] = '\0';
     
-    char parse_script[8192];
-    snprintf(parse_script, sizeof(parse_script), 
+    char parseScript[8192];
+    snprintf(parseScript, sizeof(parseScript), 
              "JSON.parse(JSON.stringify(%s))", input);
     
-    JSValue parse_result = JS_Eval(ctx, parse_script, strlen(parse_script), 
+    JSValue parseResult = JS_Eval(context, parseScript, strlen(parseScript), 
                                     "<json-fuzz>", 0);
     
-    if (JS_IsException(parse_result)) {
-        JS_GetException(ctx);
+    if (JS_IsException(parseResult)) {
+        JS_GetException(context);
     } else {
-        JS_FreeValue(ctx, parse_result);
+        JS_FreeValue(context, parseResult);
     }
     
-    char direct_parse[16384];
-    snprintf(direct_parse, sizeof(direct_parse), "JSON.parse('");
+    char directParse[16384];
+    snprintf(directParse, sizeof(directParse), "JSON.parse('");
     
-    size_t script_len = strlen(direct_parse);
-    for (size_t i = 0; i < size && script_len < sizeof(direct_parse) - 20; i++) {
+    size_t scriptLength = strlen(directParse);
+    for (size_t i = 0; i < size && scriptLength < sizeof(directParse) - 20; i++) {
         char c = input[i];
         if (c == '\\' || c == '\'') {
-            direct_parse[script_len++] = '\\';
+            directParse[scriptLength++] = '\\';
         }
         if (c >= 32 && c < 127) {
-            direct_parse[script_len++] = c;
+            directParse[scriptLength++] = c;
         }
     }
-    strcat(direct_parse + script_len, "');");
+    strcat(directParse + scriptLength, "');");
     
-    JSValue direct_result = JS_Eval(ctx, direct_parse, strlen(direct_parse), 
+    JSValue directResult = JS_Eval(context, directParse, strlen(directParse), 
                                      "<json-direct>", 0);
-    if (JS_IsException(direct_result)) {
-        JS_GetException(ctx);
+    if (JS_IsException(directResult)) {
+        JS_GetException(context);
     } else {
-        JS_FreeValue(ctx, direct_result);
+        JS_FreeValue(context, directResult);
     }
     
-    char stringify_script[8192];
-    snprintf(stringify_script, sizeof(stringify_script),
+    char stringifyScript[8192];
+    snprintf(stringifyScript, sizeof(stringifyScript),
              "var obj = { data: %s, num: 123, str: 'test', bool: true, nullv: null, "
              "arr: [1,2,3], nested: { a: 1 } }; JSON.stringify(obj);",
              input);
     
-    JSValue stringify_result = JS_Eval(ctx, stringify_script, 
-                                        strlen(stringify_script), "<json-stringify>", 0);
-    if (JS_IsException(stringify_result)) {
-        JS_GetException(ctx);
+    JSValue stringifyResult = JS_Eval(context, stringifyScript, 
+                                        strlen(stringifyScript), "<json-stringify>", 0);
+    if (JS_IsException(stringifyResult)) {
+        JS_GetException(context);
     } else {
-        const char* str = JS_ToCString(ctx, stringify_result);
+        const char* str = JS_ToCString(context, stringifyResult);
         if (str) {
-            JS_FreeCString(ctx, str);
+            JS_FreeCString(context, str);
         }
-        JS_FreeValue(ctx, stringify_result);
+        JS_FreeValue(context, stringifyResult);
     }
     
-    const char* spacing_tests[] = {
+    const char* spacingTests[] = {
         "JSON.stringify({a:1,b:2})",
         "JSON.stringify({a:1,b:2}, null, 2)",
         "JSON.stringify({a:1,b:2}, null, '  ')",
@@ -95,37 +95,37 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         "JSON.stringify(true)",
     };
     
-    for (size_t i = 0; i < sizeof(spacing_tests) / sizeof(spacing_tests[0]); i++) {
-        JSValue r = JS_Eval(ctx, spacing_tests[i], strlen(spacing_tests[i]), 
+    for (size_t i = 0; i < sizeof(spacingTests) / sizeof(spacingTests[0]); i++) {
+        JSValue r = JS_Eval(context, spacingTests[i], strlen(spacingTests[i]), 
                             "<json-test>", 0);
         if (!JS_IsException(r)) {
-            JS_FreeValue(ctx, r);
+            JS_FreeValue(context, r);
         } else {
-            JS_GetException(ctx);
+            JS_GetException(context);
         }
     }
     
-    const char* reviver_test = "JSON.parse('{\"a\":1,\"b\":2}', function(k,v) { return v; })";
-    JSValue reviver_result = JS_Eval(ctx, reviver_test, strlen(reviver_test), 
+    const char* reviverTest = "JSON.parse('{\"a\":1,\"b\":2}', function(k,v) { return v; })";
+    JSValue reviverResult = JS_Eval(context, reviverTest, strlen(reviverTest), 
                                        "<json-reviver>", 0);
-    if (!JS_IsException(reviver_result)) {
-        JS_FreeValue(ctx, reviver_result);
+    if (!JS_IsException(reviverResult)) {
+        JS_FreeValue(context, reviverResult);
     } else {
-        JS_GetException(ctx);
+        JS_GetException(context);
     }
     
-    const char* replacer_test = "JSON.stringify({a:1,b:2}, function(k,v) { return v; })";
-    JSValue replacer_result = JS_Eval(ctx, replacer_test, strlen(replacer_test),
+    const char* replacerTest = "JSON.stringify({a:1,b:2}, function(k,v) { return v; })";
+    JSValue replacerResult = JS_Eval(context, replacerTest, strlen(replacerTest),
                                        "<json-replacer>", 0);
-    if (!JS_IsException(replacer_result)) {
-        JS_FreeValue(ctx, replacer_result);
+    if (!JS_IsException(replacerResult)) {
+        JS_FreeValue(context, replacerResult);
     } else {
-        JS_GetException(ctx);
+        JS_GetException(context);
     }
     
     free(input);
-    JS_FreeContext(ctx);
-    JS_FreeRuntime(rt);
+    JS_FreeContext(context);
+    JS_FreeRuntime(runtime);
     
     return 0;
 }

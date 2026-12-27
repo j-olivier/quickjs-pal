@@ -10,46 +10,46 @@ static int failures;
 int main()
 {
     /* spans */
-    uint8_t buf[4] = {1, 2, 3, 4};
-    Span<uint8_t> s(buf, 4);
-    unsigned long v0 = span_violation_count();
+    uint8_t buffer[4] = {1, 2, 3, 4};
+    Span<uint8_t> s(buffer, 4);
+    unsigned long v0 = spanViolationCount();
     CHECK(s[3] == 4);
-    CHECK(span_violation_count() == v0);
+    CHECK(spanViolationCount() == v0);
     s[7] = 9;                      /* write goes to a scratch element */
-    CHECK(buf[3] == 4);
+    CHECK(buffer[3] == 4);
     CHECK(s[100] == 0);
-    CHECK(span_violation_count() == v0 + 2);
+    CHECK(spanViolationCount() == v0 + 2);
     CHECK(s.subspan(5).size() == 0);
     CHECK(s.subspan(2, 5).size() == 0);
     CHECK(s.subspan(1, 3).size() == 3);
-    CHECK(span_violation_count() == v0 + 4);
+    CHECK(spanViolationCount() == v0 + 4);
 
-    ByteSpan b(buf, 4);
-    CHECK(span_get_u32(b, 0) != 0);
-    CHECK(span_get_u32(b, 1) == 0);
-    CHECK(span_get_u16(b, 3) == 0);
-    span_put_u32(Span<uint8_t>(buf, 4), 2, 0xffffffffu);
-    CHECK(buf[2] == 3 && buf[3] == 4);
-    CHECK(span_violation_count() == v0 + 7);
+    ByteSpan b(buffer, 4);
+    CHECK(spanGetU32(b, 0) != 0);
+    CHECK(spanGetU32(b, 1) == 0);
+    CHECK(spanGetU16(b, 3) == 0);
+    spanPutU32(Span<uint8_t>(buffer, 4), 2, 0xffffffffu);
+    CHECK(buffer[2] == 3 && buffer[3] == 4);
+    CHECK(spanViolationCount() == v0 + 7);
 
     /* pc_offset */
     JSFunctionBytecode fb;
     memset(&fb, 0, sizeof(fb));
     uint8_t code[8] = {0};
-    fb.byte_code_buf = code;
-    fb.byte_code_len = 8;
+    fb.byteCodeBuffer = code;
+    fb.byteCodeLength = 8;
     CHECK(fb.pc_offset(code) == 0);
     CHECK(fb.pc_offset(code + 8) == 8);
     CHECK(fb.pc_offset(code + 9) == -1);
     CHECK(fb.pc_offset(code - 1) == -1);
 
     /* assert */
-    unsigned long a0 = js_assert_failure_count();
+    unsigned long a0 = jsAssertFailureCount();
     assert(1 == 1);
-    CHECK(js_assert_failure_count() == a0);
+    CHECK(jsAssertFailureCount() == a0);
     assert(1 == 2);
-    CHECK(js_assert_failure_count() == a0 + 1);
-    CHECK(js_assert_first_failure()[0] != 0);
+    CHECK(jsAssertFailureCount() == a0 + 1);
+    CHECK(jsAssertFirstFailure()[0] != 0);
 
     printf("failsafe %s\n", failures ? "FAILED" : "OK");
     /* the counters are expected to be non zero here */

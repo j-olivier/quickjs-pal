@@ -35,8 +35,8 @@ extern "C" {
 
 #define likely(x)       __builtin_expect(!!(x), 1)
 #define unlikely(x)     __builtin_expect(!!(x), 0)
-#define force_inline inline __attribute__((always_inline))
-#define no_inline __attribute__((noinline))
+#define forceInline inline __attribute__((always_inline))
+#define noInline __attribute__((noinline))
 #define __maybe_unused __attribute__((unused))
 
 #define xglue(x, y) x ## y
@@ -50,15 +50,15 @@ extern "C" {
 #ifndef countof
 #define countof(x) (sizeof(x) / sizeof((x)[0]))
 #endif
-#ifndef container_of
+#ifndef containerOf
 /* return the pointer of type 'type *' containing 'ptr' as field 'member' */
-#define container_of(ptr, type, member) ((type *)((uint8_t *)(ptr) - offsetof(type, member)))
+#define containerOf(pointer, type, member) ((type *)((uint8_t *)(pointer) - offsetof(type, member)))
 #endif
 
 #if !defined(__cplusplus) && !defined(_MSC_VER) && defined(__STDC_VERSION__) && __STDC_VERSION__ >= 199901L
-#define minimum_length(n)  static n
+#define minimumLength(n)  static n
 #else
-#define minimum_length(n)  n
+#define minimumLength(n)  n
 #endif
 
 typedef int BOOL;
@@ -70,18 +70,18 @@ enum {
 };
 #endif
 
-void pstrcpy(char *buf, int buf_size, const char *str);
-char *pstrcat(char *buf, int buf_size, const char *s);
-int strstart(const char *str, const char *val, const char **ptr);
-int has_suffix(const char *str, const char *suffix);
+void pstrcpy(char *buffer, int buf_size, const char *str);
+char *pstrcat(char *buffer, int buf_size, const char *s);
+int strstart(const char *str, const char *value, const char **pointer);
+int hasSuffix(const char *str, const char *suffix);
 
 /* Prevent UB when n == 0 and (src == NULL or dest == NULL) */
-static inline void memcpy_no_ub(void *dest, const void *src, size_t n) {
+static inline void memcpyNoUb(void *destination, const void *source, size_t n) {
     if (n)
-        memcpy(dest, src, n);
+        memcpy(destination, source, n);
 }
 
-static inline int max_int(int a, int b)
+static inline int maximumInt(int a, int b)
 {
     if (a > b)
         return a;
@@ -89,7 +89,7 @@ static inline int max_int(int a, int b)
         return b;
 }
 
-static inline int min_int(int a, int b)
+static inline int minimumInt(int a, int b)
 {
     if (a < b)
         return a;
@@ -97,7 +97,7 @@ static inline int min_int(int a, int b)
         return b;
 }
 
-static inline uint32_t max_uint32(uint32_t a, uint32_t b)
+static inline uint32_t maximumUint32(uint32_t a, uint32_t b)
 {
     if (a > b)
         return a;
@@ -105,7 +105,7 @@ static inline uint32_t max_uint32(uint32_t a, uint32_t b)
         return b;
 }
 
-static inline uint32_t min_uint32(uint32_t a, uint32_t b)
+static inline uint32_t minimumUint32(uint32_t a, uint32_t b)
 {
     if (a < b)
         return a;
@@ -113,7 +113,7 @@ static inline uint32_t min_uint32(uint32_t a, uint32_t b)
         return b;
 }
 
-static inline int64_t max_int64(int64_t a, int64_t b)
+static inline int64_t maximumInt64(int64_t a, int64_t b)
 {
     if (a > b)
         return a;
@@ -121,7 +121,7 @@ static inline int64_t max_int64(int64_t a, int64_t b)
         return b;
 }
 
-static inline int64_t min_int64(int64_t a, int64_t b)
+static inline int64_t minimumInt64(int64_t a, int64_t b)
 {
     if (a < b)
         return a;
@@ -153,76 +153,76 @@ static inline int ctz64(uint64_t a)
     return __builtin_ctzll(a);
 }
 
-struct __attribute__((packed)) packed_u64 {
+struct __attribute__((packed)) packedU64 {
     uint64_t v;
 };
 
-struct __attribute__((packed)) packed_u32 {
+struct __attribute__((packed)) packedU32 {
     uint32_t v;
 };
 
-struct __attribute__((packed)) packed_u16 {
+struct __attribute__((packed)) packedU16 {
     uint16_t v;
 };
 
-static inline uint64_t get_u64(const uint8_t *tab)
+static inline uint64_t getU64(const uint8_t *tab)
 {
-    return ((const struct packed_u64 *)tab)->v;
+    return ((const struct packedU64 *)tab)->v;
 }
 
-static inline int64_t get_i64(const uint8_t *tab)
+static inline int64_t getI64(const uint8_t *tab)
 {
-    return (int64_t)((const struct packed_u64 *)tab)->v;
+    return (int64_t)((const struct packedU64 *)tab)->v;
 }
 
-static inline void put_u64(uint8_t *tab, uint64_t val)
+static inline void putU64(uint8_t *tab, uint64_t value)
 {
-    ((struct packed_u64 *)tab)->v = val;
+    ((struct packedU64 *)tab)->v = value;
 }
 
-static inline uint32_t get_u32(const uint8_t *tab)
+static inline uint32_t getU32(const uint8_t *tab)
 {
-    return ((const struct packed_u32 *)tab)->v;
+    return ((const struct packedU32 *)tab)->v;
 }
 
-static inline int32_t get_i32(const uint8_t *tab)
+static inline int32_t getI32(const uint8_t *tab)
 {
-    return (int32_t)((const struct packed_u32 *)tab)->v;
+    return (int32_t)((const struct packedU32 *)tab)->v;
 }
 
-static inline void put_u32(uint8_t *tab, uint32_t val)
+static inline void putU32(uint8_t *tab, uint32_t value)
 {
-    ((struct packed_u32 *)tab)->v = val;
+    ((struct packedU32 *)tab)->v = value;
 }
 
-static inline uint32_t get_u16(const uint8_t *tab)
+static inline uint32_t getU16(const uint8_t *tab)
 {
-    return ((const struct packed_u16 *)tab)->v;
+    return ((const struct packedU16 *)tab)->v;
 }
 
-static inline int32_t get_i16(const uint8_t *tab)
+static inline int32_t getI16(const uint8_t *tab)
 {
-    return (int16_t)((const struct packed_u16 *)tab)->v;
+    return (int16_t)((const struct packedU16 *)tab)->v;
 }
 
-static inline void put_u16(uint8_t *tab, uint16_t val)
+static inline void putU16(uint8_t *tab, uint16_t value)
 {
-    ((struct packed_u16 *)tab)->v = val;
+    ((struct packedU16 *)tab)->v = value;
 }
 
-static inline uint32_t get_u8(const uint8_t *tab)
+static inline uint32_t getU8(const uint8_t *tab)
 {
     return *tab;
 }
 
-static inline int32_t get_i8(const uint8_t *tab)
+static inline int32_t getI8(const uint8_t *tab)
 {
     return (int8_t)*tab;
 }
 
-static inline void put_u8(uint8_t *tab, uint8_t val)
+static inline void putU8(uint8_t *tab, uint8_t value)
 {
-    *tab = val;
+    *tab = value;
 }
 
 #ifndef bswap16
@@ -255,118 +255,118 @@ static inline uint64_t bswap64(uint64_t v)
 #endif
 
 /* XXX: should take an extra argument to pass slack information to the caller */
-typedef void *DynBufReallocFunc(void *opaque, void *ptr, size_t size);
+typedef void *DynBufReallocFunc(void *opaque, void *pointer, size_t size);
 
 typedef struct DynBuf {
-    uint8_t *buf;
+    uint8_t *buffer;
     size_t size;
-    size_t allocated_size;
+    size_t allocatedSize;
     BOOL error; /* true if a memory allocation error occurred */
-    DynBufReallocFunc *realloc_func;
+    DynBufReallocFunc *reallocateFunction;
     void *opaque; /* for realloc_func */
 } DynBuf;
 
-void dbuf_init(DynBuf *s);
-void dbuf_init2(DynBuf *s, void *opaque, DynBufReallocFunc *realloc_func);
-int dbuf_claim(DynBuf *s, size_t len);
-int dbuf_put(DynBuf *s, const uint8_t *data, size_t len);
-int dbuf_put_self(DynBuf *s, size_t offset, size_t len);
-int dbuf_putstr(DynBuf *s, const char *str);
+void dynamicBufferInitialize(DynBuf *s);
+void dynamicBufferInit2(DynBuf *s, void *opaque, DynBufReallocFunc *reallocateFunction);
+int dynamicBufferClaim(DynBuf *s, size_t length);
+int dynamicBufferPut(DynBuf *s, const uint8_t *data, size_t length);
+int dynamicBufferPutSelf(DynBuf *s, size_t offset, size_t length);
+int dynamicBufferPutstr(DynBuf *s, const char *str);
 int __dbuf_putc(DynBuf *s, uint8_t c);
-int __dbuf_put_u16(DynBuf *s, uint16_t val);
-int __dbuf_put_u32(DynBuf *s, uint32_t val);
-int __dbuf_put_u64(DynBuf *s, uint64_t val);
+int __dbuf_put_u16(DynBuf *s, uint16_t value);
+int __dbuf_put_u32(DynBuf *s, uint32_t value);
+int __dbuf_put_u64(DynBuf *s, uint64_t value);
 
-static inline int dbuf_putc(DynBuf *s, uint8_t val)
+static inline int dynamicBufferPutc(DynBuf *s, uint8_t value)
 {
-    if (unlikely((s->allocated_size - s->size) < 1)) {
-        return __dbuf_putc(s, val);
+    if (unlikely((s->allocatedSize - s->size) < 1)) {
+        return __dbuf_putc(s, value);
     } else {
-        s->buf[s->size++] = val;
+        s->buffer[s->size++] = value;
         return 0;
     }
 }
 
-static inline int dbuf_put_u16(DynBuf *s, uint16_t val)
+static inline int dynamicBufferPutU16(DynBuf *s, uint16_t value)
 {
-    if (unlikely((s->allocated_size - s->size) < 2)) {
-        return __dbuf_put_u16(s, val);
+    if (unlikely((s->allocatedSize - s->size) < 2)) {
+        return __dbuf_put_u16(s, value);
     } else {
-        put_u16(s->buf + s->size, val);
+        putU16(s->buffer + s->size, value);
         s->size += 2;
         return 0;
     }
 }
 
-static inline int dbuf_put_u32(DynBuf *s, uint32_t val)
+static inline int dynamicBufferPutU32(DynBuf *s, uint32_t value)
 {
-    if (unlikely((s->allocated_size - s->size) < 4)) {
-        return __dbuf_put_u32(s, val);
+    if (unlikely((s->allocatedSize - s->size) < 4)) {
+        return __dbuf_put_u32(s, value);
     } else {
-        put_u32(s->buf + s->size, val);
+        putU32(s->buffer + s->size, value);
         s->size += 4;
         return 0;
     }
 }
 
-static inline int dbuf_put_u64(DynBuf *s, uint64_t val)
+static inline int dynamicBufferPutU64(DynBuf *s, uint64_t value)
 {
-    if (unlikely((s->allocated_size - s->size) < 8)) {
-        return __dbuf_put_u64(s, val);
+    if (unlikely((s->allocatedSize - s->size) < 8)) {
+        return __dbuf_put_u64(s, value);
     } else {
-        put_u64(s->buf + s->size, val);
+        putU64(s->buffer + s->size, value);
         s->size += 8;
         return 0;
     }
 }
 
-int __attribute__((format(printf, 2, 3))) dbuf_printf(DynBuf *s,
-                                                      const char *fmt, ...);
-void dbuf_free(DynBuf *s);
-static inline BOOL dbuf_error(DynBuf *s) {
+int __attribute__((format(printf, 2, 3))) dynamicBufferPrintf(DynBuf *s,
+                                                      const char *format, ...);
+void dynamicBufferFree(DynBuf *s);
+static inline BOOL dynamicBufferError(DynBuf *s) {
     return s->error;
 }
-static inline void dbuf_set_error(DynBuf *s)
+static inline void dynamicBufferSetError(DynBuf *s)
 {
     s->error = TRUE;
 }
 
 #define UTF8_CHAR_LEN_MAX 6
 
-int unicode_to_utf8(uint8_t *buf, unsigned int c);
-int unicode_from_utf8(const uint8_t *p, int max_len, const uint8_t **pp);
+int unicodeToUtf8(uint8_t *buffer, unsigned int c);
+int unicodeFromUtf8(const uint8_t *p, int max_len, const uint8_t **pp);
 
-static inline BOOL is_surrogate(uint32_t c)
+static inline BOOL isSurrogate(uint32_t c)
 {
     return (c >> 11) == (0xD800 >> 11); // 0xD800-0xDFFF
 }
 
-static inline BOOL is_hi_surrogate(uint32_t c)
+static inline BOOL isHiSurrogate(uint32_t c)
 {
     return (c >> 10) == (0xD800 >> 10); // 0xD800-0xDBFF
 }
 
-static inline BOOL is_lo_surrogate(uint32_t c)
+static inline BOOL isLoSurrogate(uint32_t c)
 {
     return (c >> 10) == (0xDC00 >> 10); // 0xDC00-0xDFFF
 }
 
-static inline uint32_t get_hi_surrogate(uint32_t c)
+static inline uint32_t getHiSurrogate(uint32_t c)
 {
     return (c >> 10) - (0x10000 >> 10) + 0xD800;
 }
 
-static inline uint32_t get_lo_surrogate(uint32_t c)
+static inline uint32_t getLoSurrogate(uint32_t c)
 {
     return (c & 0x3FF) | 0xDC00;
 }
 
-static inline uint32_t from_surrogate(uint32_t hi, uint32_t lo)
+static inline uint32_t fromSurrogate(uint32_t hi, uint32_t lo)
 {
     return 0x10000 + 0x400 * (hi - 0xD800) + (lo - 0xDC00);
 }
 
-static inline int from_hex(int c)
+static inline int fromHex(int c)
 {
     if (c >= '0' && c <= '9')
         return c - '0';
@@ -380,9 +380,9 @@ static inline int from_hex(int c)
 
 void rqsort(void *base, size_t nmemb, size_t size,
             int (*cmp)(const void *, const void *, void *),
-            void *arg);
+            void *argument);
 
-static inline uint64_t float64_as_uint64(double d)
+static inline uint64_t float64AsUint64(double d)
 {
     union {
         double d;
@@ -392,7 +392,7 @@ static inline uint64_t float64_as_uint64(double d)
     return u.u64;
 }
 
-static inline double uint64_as_float64(uint64_t u64)
+static inline double uint64AsFloat64(uint64_t u64)
 {
     union {
         double d;
@@ -409,7 +409,7 @@ static inline double fromfp16(uint16_t v)
     v1 = v & 0x7fff;
     if (unlikely(v1 >= 0x7c00))
         v1 += 0x1f8000; /* NaN or infinity */
-    d = uint64_as_float64(((uint64_t)(v >> 15) << 63) | ((uint64_t)v1 << (52 - 10)));
+    d = uint64AsFloat64(((uint64_t)(v >> 15) << 63) | ((uint64_t)v1 << (52 - 10)));
     return d * 0x1p1008;
 }
 
@@ -419,7 +419,7 @@ static inline uint16_t tofp16(double d)
     uint32_t v, sgn;
     int shift;
     
-    a = float64_as_uint64(d);
+    a = float64AsUint64(d);
     sgn = a >> 63;
     a = a & 0x7fffffffffffffff;
     if (unlikely(a > 0x7ff0000000000000)) {
@@ -469,17 +469,17 @@ static inline int isfp16zero(uint16_t v)
 #define JS_MALLOC_MAX_SIZE ((size_t)PTRDIFF_MAX)
 
 /* nmemb * elem_size, or SIZE_MAX (an allocation that always fails) on overflow */
-static inline size_t js_array_size(size_t nmemb, size_t elem_size)
+static inline size_t jsArraySize(size_t nmemb, size_t elementSize)
 {
-    if (elem_size != 0 && nmemb > SIZE_MAX / elem_size)
+    if (elementSize != 0 && nmemb > SIZE_MAX / elementSize)
         return SIZE_MAX;
-    return nmemb * elem_size;
+    return nmemb * elementSize;
 }
 
 /* header + nmemb * elem_size, or SIZE_MAX on overflow */
-static inline size_t js_flex_size(size_t header, size_t nmemb, size_t elem_size)
+static inline size_t jsFlexSize(size_t header, size_t nmemb, size_t elementSize)
 {
-    size_t n = js_array_size(nmemb, elem_size);
+    size_t n = jsArraySize(nmemb, elementSize);
     if (n > SIZE_MAX - header)
         return SIZE_MAX;
     return header + n;

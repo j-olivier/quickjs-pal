@@ -106,21 +106,21 @@ static inline DIR *opendir(const char *name)
 {
     DIR *d;
     char pattern[260 + 2];
-    size_t len;
+    size_t length;
 
     d = (DIR *)malloc(sizeof(DIR));
     if (!d)
         return NULL;
-    len = strlen(name);
-    if (len + 3 > sizeof(pattern)) {
+    length = strlen(name);
+    if (length + 3 > sizeof(pattern)) {
         free(d);
         return NULL;
     }
-    memcpy(pattern, name, len);
-    if (len > 0 && pattern[len - 1] != '/' && pattern[len - 1] != '\\')
-        pattern[len++] = '/';
-    pattern[len++] = '*';
-    pattern[len] = '\0';
+    memcpy(pattern, name, length);
+    if (length > 0 && pattern[length - 1] != '/' && pattern[length - 1] != '\\')
+        pattern[length++] = '/';
+    pattern[length++] = '*';
+    pattern[length] = '\0';
     d->handle = _findfirst(pattern, &d->fdata);
     if (d->handle == -1) {
         free(d);
@@ -144,11 +144,11 @@ static inline struct dirent *readdir(DIR *d)
 
 static inline int closedir(DIR *d)
 {
-    int ret = 0;
+    int returnValue = 0;
     if (d->handle != -1)
-        ret = _findclose(d->handle);
+        returnValue = _findclose(d->handle);
     free(d);
-    return ret;
+    return returnValue;
 }
 
 /*----------------------------------------------------------------------*/
@@ -161,14 +161,14 @@ static inline int closedir(DIR *d)
 #define FTW_D 1
 #endif
 
-static inline int ftw(const char *dir, int (*fn)(const char *, const struct stat *, int),
+static inline int ftw(const char *dir, int (*function)(const char *, const struct stat *, int),
                        int nopenfd)
 {
     DIR *d;
     struct dirent *ent;
     char path[1024];
     struct stat st;
-    int ret;
+    int returnValue;
 
     d = opendir(dir);
     if (!d)
@@ -180,21 +180,21 @@ static inline int ftw(const char *dir, int (*fn)(const char *, const struct stat
         if (stat(path, &st) != 0)
             continue;
         if (S_ISDIR(st.st_mode)) {
-            ret = fn(path, &st, FTW_D);
-            if (ret) {
+            returnValue = function(path, &st, FTW_D);
+            if (returnValue) {
                 closedir(d);
-                return ret;
+                return returnValue;
             }
-            ret = ftw(path, fn, nopenfd);
-            if (ret) {
+            returnValue = ftw(path, function, nopenfd);
+            if (returnValue) {
                 closedir(d);
-                return ret;
+                return returnValue;
             }
         } else {
-            ret = fn(path, &st, FTW_F);
-            if (ret) {
+            returnValue = function(path, &st, FTW_F);
+            if (returnValue) {
                 closedir(d);
-                return ret;
+                return returnValue;
             }
         }
     }

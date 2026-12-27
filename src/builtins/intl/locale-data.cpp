@@ -3,7 +3,7 @@
 #include "util/cutils.h"
 #include "intl_private.h"
 
-const char *currency_code_tab[] = {
+const char *currencyCodeTable[] = {
     "XCG",
     "XPF",
     "EUR",
@@ -218,7 +218,7 @@ const char *currency_code_tab[] = {
 };
 #define CURRENCY_CODE_COUNT 211
 
-const char *currency_sym_tab[] = {
+const char *currencySymbolTable[] = {
     "Cg.",
     "€",
     "FCFA",
@@ -923,7 +923,7 @@ const char *currency_sym_tab[] = {
 };
 #define CURRENCY_SYM_COUNT 701
 
-const uint8_t locale_currency_data[] = {
+const uint8_t localeCurrencyData[] = {
     /* aa */
 0x0e, 0x14, 0x0b, 0x08, 0x0c, 0x12, 0x15, 0x0f, 0x4d, 0x57, 0x02, 0x01, 0x06, 0x11, 0x13, 0x0b, 
 0x07, 0x03, 0x09, 0x05, 0x11, 0x13, 0x10, 0x0a, 0x0d, 0x0e, 0x0f, 0x10, 0x16, 0x16, 0x14, 0x0c, 
@@ -4378,7 +4378,7 @@ const uint8_t locale_currency_data[] = {
 0x0a, 0x07, 0x04, 0x02, 0x12, 0x0d, 0x00, 0x00, 0x03, 0x04, 0x01, 0x09, 0x08, 0x06, 0x48, 0x53, 
 };
 
-static const CompactDecimalPattern locale_compact_arr_0[] = {
+static const CompactDecimalPattern localeCompactArray0[] = {
     { 3, "{0}K", "{0}K" },
     { 4, "{0}K", "{0}K" },
     { 5, "{0}K", "{0}K" },
@@ -4393,7 +4393,7 @@ static const CompactDecimalPattern locale_compact_arr_0[] = {
     { 14, "{0}T", "{0}T" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_1[] = {
+static const CompactDecimalPattern localeCompactArray1[] = {
     { 3, "{0} k", "{0} duisend" },
     { 4, "{0} k", "{0} duisend" },
     { 5, "{0} k", "{0} duisend" },
@@ -4408,7 +4408,7 @@ static const CompactDecimalPattern locale_compact_arr_1[] = {
     { 14, "{0} bn", "{0} biljoen" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_2[] = {
+static const CompactDecimalPattern localeCompactArray2[] = {
     { 3, "{0}K", "apem {0}" },
     { 4, "{0}K", "mpem {0}" },
     { 5, "{0}K", "mpem {0}" },
@@ -4423,7 +4423,7 @@ static const CompactDecimalPattern locale_compact_arr_2[] = {
     { 14, "{0}T", "ɔpepepepem {0}" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_3[] = {
+static const CompactDecimalPattern localeCompactArray3[] = {
     { 3, "{0} ሺ", "{0} ሺ" },
     { 4, "{0} ሺ", "{0} ሺ" },
     { 5, "{0} ሺ", "{0} ሺ" },
@@ -4438,7 +4438,7 @@ static const CompactDecimalPattern locale_compact_arr_3[] = {
     { 14, "{0} ት", "{0} ትሪሊዮን" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_4[] = {
+static const CompactDecimalPattern localeCompactArray4[] = {
     { 3, "{0} ألف", "{0} ألف" },
     { 4, "{0} ألف", "{0} ألف" },
     { 5, "{0} ألف", "{0} ألف" },
@@ -4453,7 +4453,7 @@ static const CompactDecimalPattern locale_compact_arr_4[] = {
     { 14, "{0} ترليون", "{0} ترليون" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_5[] = {
+static const CompactDecimalPattern localeCompactArray5[] = {
     { 3, "{0} হাজাৰ", "{0} হাজাৰ" },
     { 4, "{0} হাজাৰ", "{0} হাজাৰ" },
     { 5, "{0} লাখ", "{0} লাখ" },
@@ -4468,7 +4468,7 @@ static const CompactDecimalPattern locale_compact_arr_5[] = {
     { 14, "{0} শঃ পঃ", "{0} শত পৰাৰ্দ্ধ" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_6[] = {
+static const CompactDecimalPattern localeCompactArray6[] = {
     { 3, "{0}K", "{0} millares" },
     { 4, "{0}K", "{0} millares" },
     { 5, "{0}K", "{0} millares" },
@@ -4483,7 +4483,7 @@ static const CompactDecimalPattern locale_compact_arr_6[] = {
     { 14, "{0}T", "{0}T" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_7[] = {
+static const CompactDecimalPattern localeCompactArray7[] = {
     { 3, "{0}K", "{0} min" },
     { 4, "{0}K", "{0} min" },
     { 5, "{0}K", "{0} min" },
@@ -4498,7 +4498,7 @@ static const CompactDecimalPattern locale_compact_arr_7[] = {
     { 14, "{0} trln", "{0} trilyon" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_8[] = {
+static const CompactDecimalPattern localeCompactArray8[] = {
     { 3, "{0} мең", "{0} мең" },
     { 4, "{0} мең", "{0} мең" },
     { 5, "{0} мең", "{0} мең" },
@@ -4513,7 +4513,7 @@ static const CompactDecimalPattern locale_compact_arr_8[] = {
     { 14, "{0} трлн", "{0} триллион" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_9[] = {
+static const CompactDecimalPattern localeCompactArray9[] = {
     { 3, "{0}H", "{0}H" },
     { 4, "{0}H", "{0}H" },
     { 5, "{0}H", "{0}H" },
@@ -4528,7 +4528,7 @@ static const CompactDecimalPattern locale_compact_arr_9[] = {
     { 14, "{0}T", "{0}T" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_10[] = {
+static const CompactDecimalPattern localeCompactArray10[] = {
     { 3, "{0} тыс'.'", "{0} тысячы" },
     { 4, "{0} тыс'.'", "{0} тысячы" },
     { 5, "{0} тыс'.'", "{0} тысячы" },
@@ -4543,7 +4543,7 @@ static const CompactDecimalPattern locale_compact_arr_10[] = {
     { 14, "{0} трлн", "{0} трыльёна" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_11[] = {
+static const CompactDecimalPattern localeCompactArray11[] = {
     { 3, "{0} хил'.'", "{0} хиляди" },
     { 4, "{0} хил'.'", "{0} хиляди" },
     { 5, "{0} хил'.'", "{0} хиляди" },
@@ -4558,7 +4558,7 @@ static const CompactDecimalPattern locale_compact_arr_11[] = {
     { 14, "{0} трлн'.'", "{0} трилиона" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_12[] = {
+static const CompactDecimalPattern localeCompactArray12[] = {
     { 3, "ɩkt {0}", "ɩkotoku {0}" },
     { 4, "ɩkt {0}", "ɩkotoku {0}" },
     { 5, "ɩkt {0}", "ɩkotoku {0}" },
@@ -4573,7 +4573,7 @@ static const CompactDecimalPattern locale_compact_arr_12[] = {
     { 14, "akr {0}", "akrǝ {0}" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_13[] = {
+static const CompactDecimalPattern localeCompactArray13[] = {
     { 3, "{0} হা", "{0} হাজার" },
     { 4, "{0} হা", "{0} হাজার" },
     { 5, "{0} লা", "{0} লাখ" },
@@ -4588,7 +4588,7 @@ static const CompactDecimalPattern locale_compact_arr_13[] = {
     { 14, "{0} লা'.'কো'.'", "{0} লাখ কোটি" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_14[] = {
+static const CompactDecimalPattern localeCompactArray14[] = {
     { 3, "{0}k", "{0} miliad" },
     { 4, "{0}k", "{0} miliad" },
     { 5, "{0}k", "{0} miliad" },
@@ -4603,7 +4603,7 @@ static const CompactDecimalPattern locale_compact_arr_14[] = {
     { 14, "{0}T", "{0} bilion" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_15[] = {
+static const CompactDecimalPattern localeCompactArray15[] = {
     { 3, "{0}के", "{0} रोजा" },
     { 4, "{0}के", "{0} रोजा" },
     { 5, "{0}के", "{0} रोजा" },
@@ -4618,7 +4618,7 @@ static const CompactDecimalPattern locale_compact_arr_15[] = {
     { 14, "{0}ति", "{0} त्रिलियन" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_16[] = {
+static const CompactDecimalPattern localeCompactArray16[] = {
     { 3, "{0} hilj'.'", "{0} hiljada" },
     { 4, "{0} hilj'.'", "{0} hiljada" },
     { 5, "{0} hilj'.'", "{0} hiljada" },
@@ -4633,7 +4633,7 @@ static const CompactDecimalPattern locale_compact_arr_16[] = {
     { 14, "{0} bil'.'", "{0} biliona" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_17[] = {
+static const CompactDecimalPattern localeCompactArray17[] = {
     { 3, "{0}", "{0}" },
     { 4, "{0} хиљ", "{0} хиљ" },
     { 5, "{0} хиљ", "{0} хиљ" },
@@ -4648,7 +4648,7 @@ static const CompactDecimalPattern locale_compact_arr_17[] = {
     { 14, "{0} бил", "{0} бил" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_18[] = {
+static const CompactDecimalPattern localeCompactArray18[] = {
     { 3, "{0} k", "{0} milers" },
     { 4, "{0} k", "{0} milers" },
     { 5, "{0} k", "{0} milers" },
@@ -4663,7 +4663,7 @@ static const CompactDecimalPattern locale_compact_arr_18[] = {
     { 14, "{0} B", "{0} bilions" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_19[] = {
+static const CompactDecimalPattern localeCompactArray19[] = {
     { 3, "{0} эзар", "{0} эзар" },
     { 4, "{0} эзар", "{0} эзар" },
     { 5, "{0} эзар", "{0} эзар" },
@@ -4678,7 +4678,7 @@ static const CompactDecimalPattern locale_compact_arr_19[] = {
     { 14, "{0} трлн", "{0} триллион" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_20[] = {
+static const CompactDecimalPattern localeCompactArray20[] = {
     { 3, "{0}K", "{0} ka libo" },
     { 4, "{0}K", "{0} ka libo" },
     { 5, "{0}K", "{0} ka libo" },
@@ -4693,7 +4693,7 @@ static const CompactDecimalPattern locale_compact_arr_20[] = {
     { 14, "{0}T", "{0} ka trilyon" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_21[] = {
+static const CompactDecimalPattern localeCompactArray21[] = {
     { 3, "{0}K", "{0} ᎢᏯᎦᏴᎵ" },
     { 4, "{0}K", "{0} ᎢᏯᎦᏴᎵ" },
     { 5, "{0}K", "{0} ᎢᏯᎦᏴᎵ" },
@@ -4708,7 +4708,7 @@ static const CompactDecimalPattern locale_compact_arr_21[] = {
     { 14, "{0}T", "{0} ᎢᏯᏦᎠᏗᏅᏛ" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_22[] = {
+static const CompactDecimalPattern localeCompactArray22[] = {
     { 3, "{0} tis'.'", "{0} tisíc" },
     { 4, "{0} tis'.'", "{0} tisíc" },
     { 5, "{0} tis'.'", "{0} tisíc" },
@@ -4723,7 +4723,7 @@ static const CompactDecimalPattern locale_compact_arr_22[] = {
     { 14, "{0} bil'.'", "{0} bilionů" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_23[] = {
+static const CompactDecimalPattern localeCompactArray23[] = {
     { 3, "{0} пин", "{0} пин" },
     { 4, "{0} пин", "{0} пин" },
     { 5, "{0} пин", "{0} пин" },
@@ -4738,7 +4738,7 @@ static const CompactDecimalPattern locale_compact_arr_23[] = {
     { 14, "{0} трлн", "{0} трлн" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_24[] = {
+static const CompactDecimalPattern localeCompactArray24[] = {
     { 3, "{0}K", "{0} mil" },
     { 4, "{0}K", "{0} mil" },
     { 5, "{0}K", "{0} mil" },
@@ -4753,7 +4753,7 @@ static const CompactDecimalPattern locale_compact_arr_24[] = {
     { 14, "{0}T", "{0} triliwn" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_25[] = {
+static const CompactDecimalPattern localeCompactArray25[] = {
     { 3, "{0} t", "{0} tusind" },
     { 4, "{0} t", "{0} tusind" },
     { 5, "{0} t", "{0} tusind" },
@@ -4768,14 +4768,14 @@ static const CompactDecimalPattern locale_compact_arr_25[] = {
     { 14, "{0} bio'.'", "{0} billioner" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_26[] = {
+static const CompactDecimalPattern localeCompactArray26[] = {
     { 3, NULL, "{0} Tausend" },
     { 6, "{0} Mio.", "{0} Millionen" },
     { 9, "{0} Mrd.", "{0} Milliarden" },
     { 12, "{0} Bio.", "{0} Billionen" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_27[] = {
+static const CompactDecimalPattern localeCompactArray27[] = {
     { 3, "{0}", "{0} Tausend" },
     { 4, "{0}", "{0} Tausend" },
     { 5, "{0}", "{0} Tausend" },
@@ -4790,7 +4790,7 @@ static const CompactDecimalPattern locale_compact_arr_27[] = {
     { 14, "{0} Bio'.'", "{0} Billionen" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_28[] = {
+static const CompactDecimalPattern localeCompactArray28[] = {
     { 3, "{0} tys'.'", "{0} tysac" },
     { 4, "{0} tys'.'", "{0} tysac" },
     { 5, "{0} tys'.'", "{0} tysac" },
@@ -4805,7 +4805,7 @@ static const CompactDecimalPattern locale_compact_arr_28[] = {
     { 14, "{0} bil'.'", "{0} bilionow" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_29[] = {
+static const CompactDecimalPattern localeCompactArray29[] = {
     { 3, "{0}K", "སྟོང་ཕྲག {0}" },
     { 4, "{0}K", "ཁྲི་ཕྲག {0}" },
     { 5, "{0}K", "འབུམ་ཕྲག {0}" },
@@ -4820,7 +4820,7 @@ static const CompactDecimalPattern locale_compact_arr_29[] = {
     { 14, "{0}T", "དུང་ཕྱུར་ས་ཡ་ {0}" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_30[] = {
+static const CompactDecimalPattern localeCompactArray30[] = {
     { 3, "{0}K", "akpe {0}" },
     { 4, "{0}K", "akpe {0}" },
     { 5, "{0}K", "akpe {0}" },
@@ -4835,7 +4835,7 @@ static const CompactDecimalPattern locale_compact_arr_30[] = {
     { 14, "{0}T", "triliɔn {0}" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_31[] = {
+static const CompactDecimalPattern localeCompactArray31[] = {
     { 3, "{0} χιλ'.'", "{0} χιλιάδες" },
     { 4, "{0} χιλ'.'", "{0} χιλιάδες" },
     { 5, "{0} χιλ'.'", "{0} χιλιάδες" },
@@ -4850,14 +4850,14 @@ static const CompactDecimalPattern locale_compact_arr_31[] = {
     { 14, "{0} τρισ'.'", "{0} τρισεκατομμύρια" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_32[] = {
+static const CompactDecimalPattern localeCompactArray32[] = {
     { 3, "{0}K", "{0} thousand" },
     { 6, "{0}M", "{0} million" },
     { 9, "{0}B", "{0} billion" },
     { 12, "{0}T", "{0} trillion" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_33[] = {
+static const CompactDecimalPattern localeCompactArray33[] = {
     { 3, "{0}K", "{0} thousand" },
     { 4, "{0}K", "{0} thousand" },
     { 5, "{0}K", "{0} thousand" },
@@ -4872,7 +4872,7 @@ static const CompactDecimalPattern locale_compact_arr_33[] = {
     { 14, "{0}T", "{0} trillion" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_34[] = {
+static const CompactDecimalPattern localeCompactArray34[] = {
     { 3, "{0}k", "{0} thousand" },
     { 4, "{0}k", "{0} thousand" },
     { 5, "{0}k", "{0} thousand" },
@@ -4887,13 +4887,13 @@ static const CompactDecimalPattern locale_compact_arr_34[] = {
     { 14, "{0}tn", "{0} trillion" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_35[] = {
+static const CompactDecimalPattern localeCompactArray35[] = {
     { 3, "{0}K", NULL },
     { 5, "{0}L", NULL },
     { 7, "{0}Cr", NULL },
 };
 
-static const CompactDecimalPattern locale_compact_arr_36[] = {
+static const CompactDecimalPattern localeCompactArray36[] = {
     { 3, "{0}k", "{0} mil" },
     { 4, "{0}k", "{0} mil" },
     { 5, "{0}k", "{0} mil" },
@@ -4908,7 +4908,7 @@ static const CompactDecimalPattern locale_compact_arr_36[] = {
     { 14, "{0}T", "{0} duilionoj" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_37[] = {
+static const CompactDecimalPattern localeCompactArray37[] = {
     { 3, "{0} mil", "{0} mil" },
     { 4, "{0} mil", "{0} mil" },
     { 5, "{0} mil", "{0} mil" },
@@ -4923,7 +4923,7 @@ static const CompactDecimalPattern locale_compact_arr_37[] = {
     { 14, "{0} B", "{0} billones" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_38[] = {
+static const CompactDecimalPattern localeCompactArray38[] = {
     { 3, "{0} K", "{0} mil" },
     { 4, "{0} k", "{0} mil" },
     { 5, "{0} k", "{0} mil" },
@@ -4938,7 +4938,7 @@ static const CompactDecimalPattern locale_compact_arr_38[] = {
     { 14, "{0} B", "{0} billones" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_39[] = {
+static const CompactDecimalPattern localeCompactArray39[] = {
     { 3, "{0} k", "{0} mil" },
     { 4, "{0} k", "{0} mil" },
     { 5, "{0} k", "{0} mil" },
@@ -4953,7 +4953,7 @@ static const CompactDecimalPattern locale_compact_arr_39[] = {
     { 14, "{0} B", "{0} billones" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_40[] = {
+static const CompactDecimalPattern localeCompactArray40[] = {
     { 3, "{0} K", "{0} mil" },
     { 4, "{0} K", "{0} mil" },
     { 5, "{0} K", "{0} mil" },
@@ -4968,7 +4968,7 @@ static const CompactDecimalPattern locale_compact_arr_40[] = {
     { 14, "{0} B", "{0} billones" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_41[] = {
+static const CompactDecimalPattern localeCompactArray41[] = {
     { 3, "{0} tuh", "{0} tuhat" },
     { 4, "{0} tuh", "{0} tuhat" },
     { 5, "{0} tuh", "{0} tuhat" },
@@ -4983,7 +4983,7 @@ static const CompactDecimalPattern locale_compact_arr_41[] = {
     { 14, "{0} trln", "{0} triljonit" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_42[] = {
+static const CompactDecimalPattern localeCompactArray42[] = {
     { 3, "{0}", "{0}" },
     { 4, "{0}", "{0}" },
     { 5, "{0}", "{0}" },
@@ -4998,7 +4998,7 @@ static const CompactDecimalPattern locale_compact_arr_42[] = {
     { 14, "{0} B", "{0} bilioi" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_43[] = {
+static const CompactDecimalPattern localeCompactArray43[] = {
     { 3, "{0} هزار", "{0} هزار" },
     { 4, "{0} هزار", "{0} هزار" },
     { 5, "{0} هزار", "{0} هزار" },
@@ -5013,7 +5013,7 @@ static const CompactDecimalPattern locale_compact_arr_43[] = {
     { 14, "{0} تریلیون", "{0} هزارمیلیارد" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_44[] = {
+static const CompactDecimalPattern localeCompactArray44[] = {
     { 3, "{0}𞤓", "{0} 𞤵𞤶𞤵𞤲𞤫𞤪𞤫" },
     { 4, "{0}𞤓", "{0} 𞤵𞤶𞤵𞤲𞤫𞤪𞤫" },
     { 5, "{0}𞤓", "{0} 𞤵𞤶𞤵𞤲𞤫𞤪𞤫" },
@@ -5028,7 +5028,7 @@ static const CompactDecimalPattern locale_compact_arr_44[] = {
     { 14, "{0}𞤚", "{0} 𞤼𞤵𞤶𞤵𞤲𞤫𞤪𞤫" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_45[] = {
+static const CompactDecimalPattern localeCompactArray45[] = {
     { 3, "{0} t'.'", "{0} tuhatta" },
     { 4, "{0} t'.'", "{0} tuhatta" },
     { 5, "{0} t'.'", "{0} tuhatta" },
@@ -5043,7 +5043,7 @@ static const CompactDecimalPattern locale_compact_arr_45[] = {
     { 14, "{0} bilj'.'", "{0} biljoonaa" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_46[] = {
+static const CompactDecimalPattern localeCompactArray46[] = {
     { 3, "{0}K", "{0} na libo" },
     { 4, "{0}K", "{0} na libo" },
     { 5, "{0}K", "{0} na libo" },
@@ -5058,7 +5058,7 @@ static const CompactDecimalPattern locale_compact_arr_46[] = {
     { 14, "{0}T", "{0} na trilyon" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_47[] = {
+static const CompactDecimalPattern localeCompactArray47[] = {
     { 3, "{0} tús'.'", "{0} túsund" },
     { 4, "{0} tús'.'", "{0} túsund" },
     { 5, "{0} tús'.'", "{0} túsund" },
@@ -5073,14 +5073,14 @@ static const CompactDecimalPattern locale_compact_arr_47[] = {
     { 14, "{0} bió'.'", "{0} billiónir" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_48[] = {
+static const CompactDecimalPattern localeCompactArray48[] = {
     { 3, "{0} k", "{0} mille" },
     { 6, "{0} M", "{0} millions" },
     { 9, "{0} Md", "{0} milliards" },
     { 12, "{0} B", "{0} billions" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_49[] = {
+static const CompactDecimalPattern localeCompactArray49[] = {
     { 3, "{0} k", "{0} mille" },
     { 4, "{0} k", "{0} mille" },
     { 5, "{0} k", "{0} mille" },
@@ -5095,7 +5095,7 @@ static const CompactDecimalPattern locale_compact_arr_49[] = {
     { 14, "{0} Bn", "{0} billions" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_50[] = {
+static const CompactDecimalPattern localeCompactArray50[] = {
     { 3, "{0} k", "{0} mille" },
     { 4, "{0} k", "{0} mille" },
     { 5, "{0} k", "{0} mille" },
@@ -5110,7 +5110,7 @@ static const CompactDecimalPattern locale_compact_arr_50[] = {
     { 14, "{0} T", "{0} billions" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_51[] = {
+static const CompactDecimalPattern localeCompactArray51[] = {
     { 3, "{0}K", "{0} tûzen" },
     { 4, "{0}K", "{0} tûzen" },
     { 5, "{0}K", "{0} tûzen" },
@@ -5125,7 +5125,7 @@ static const CompactDecimalPattern locale_compact_arr_51[] = {
     { 14, "{0} bln'.'", "{0} biljoen" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_52[] = {
+static const CompactDecimalPattern localeCompactArray52[] = {
     { 3, "{0}k", "{0} míle" },
     { 4, "{0}k", "{0} míle" },
     { 5, "{0}k", "{0} míle" },
@@ -5140,7 +5140,7 @@ static const CompactDecimalPattern locale_compact_arr_52[] = {
     { 14, "{0}T", "{0} trilliún" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_53[] = {
+static const CompactDecimalPattern localeCompactArray53[] = {
     { 3, "{0}K", "{0} mìle" },
     { 4, "{0}K", "{0} mìle" },
     { 5, "{0}K", "{0} mìle" },
@@ -5155,7 +5155,7 @@ static const CompactDecimalPattern locale_compact_arr_53[] = {
     { 14, "{0}T", "{0} trillean" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_54[] = {
+static const CompactDecimalPattern localeCompactArray54[] = {
     { 3, "{0}", "{0}" },
     { 4, "{0}", "{0}" },
     { 5, "{0}", "{0}" },
@@ -5170,7 +5170,7 @@ static const CompactDecimalPattern locale_compact_arr_54[] = {
     { 14, "{0} B", "{0} billóns" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_55[] = {
+static const CompactDecimalPattern localeCompactArray55[] = {
     { 3, "{0} Tsg'.'", "{0} Tuusig" },
     { 4, "{0} Tsg'.'", "{0} Tuusig" },
     { 5, "{0} Tsg'.'", "{0} Tuusig" },
@@ -5185,7 +5185,7 @@ static const CompactDecimalPattern locale_compact_arr_55[] = {
     { 14, "{0} Bio'.'", "{0} Billioone" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_56[] = {
+static const CompactDecimalPattern localeCompactArray56[] = {
     { 3, "{0} હજાર", "{0} હજાર" },
     { 4, "{0} હજાર", "{0} હજાર" },
     { 5, "{0} લાખ", "{0} લાખ" },
@@ -5200,7 +5200,7 @@ static const CompactDecimalPattern locale_compact_arr_56[] = {
     { 14, "{0} જલધિ", "{0} જલધિ" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_57[] = {
+static const CompactDecimalPattern localeCompactArray57[] = {
     { 3, "{0}K", "Dubu {0}" },
     { 4, "{0}D", "Dubu {0}" },
     { 5, "{0}D", "Dubu {0}" },
@@ -5215,7 +5215,7 @@ static const CompactDecimalPattern locale_compact_arr_57[] = {
     { 14, "{0}T", "Triliyan {0}" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_58[] = {
+static const CompactDecimalPattern localeCompactArray58[] = {
     { 3, "{0}K‏", "‏{0} אלף" },
     { 4, "{0}K‏", "‏{0} אלף" },
     { 5, "{0}K‏", "‏{0} אלף" },
@@ -5230,7 +5230,7 @@ static const CompactDecimalPattern locale_compact_arr_58[] = {
     { 14, "{0}T‏", "‏{0} טריליון" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_59[] = {
+static const CompactDecimalPattern localeCompactArray59[] = {
     { 3, "{0} हज़ार", "{0} हज़ार" },
     { 4, "{0} हज़ार", "{0} हज़ार" },
     { 5, "{0} लाख", "{0} लाख" },
@@ -5245,7 +5245,7 @@ static const CompactDecimalPattern locale_compact_arr_59[] = {
     { 14, "{0} नील", "{0} खरब" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_60[] = {
+static const CompactDecimalPattern localeCompactArray60[] = {
     { 3, "{0}K", "{0} thousand" },
     { 4, "{0}K", "{0} thousand" },
     { 5, "{0}L", "{0} lakh" },
@@ -5260,7 +5260,7 @@ static const CompactDecimalPattern locale_compact_arr_60[] = {
     { 14, "{0}LCr", "{0} lakh crore" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_61[] = {
+static const CompactDecimalPattern localeCompactArray61[] = {
     { 3, "{0} tis'.'", "{0} tisuća" },
     { 4, "{0} tis'.'", "{0} tisuća" },
     { 5, "{0} tis'.'", "{0} tisuća" },
@@ -5275,7 +5275,7 @@ static const CompactDecimalPattern locale_compact_arr_61[] = {
     { 14, "{0} bil'.'", "{0} bilijuna" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_62[] = {
+static const CompactDecimalPattern localeCompactArray62[] = {
     { 3, "{0} E", "{0} ezer" },
     { 4, "{0} E", "{0} ezer" },
     { 5, "{0} E", "{0} ezer" },
@@ -5290,7 +5290,7 @@ static const CompactDecimalPattern locale_compact_arr_62[] = {
     { 14, "{0} B", "{0} billió" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_63[] = {
+static const CompactDecimalPattern localeCompactArray63[] = {
     { 3, "{0} հզր", "{0} հազար" },
     { 4, "{0} հզր", "{0} հազար" },
     { 5, "{0} հզր", "{0} հազար" },
@@ -5305,7 +5305,7 @@ static const CompactDecimalPattern locale_compact_arr_63[] = {
     { 14, "{0} տրլն", "{0} տրիլիոն" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_64[] = {
+static const CompactDecimalPattern localeCompactArray64[] = {
     { 3, "{0} mil", "{0} milles" },
     { 4, "{0} mil", "{0} milles" },
     { 5, "{0} mil", "{0} milles" },
@@ -5320,7 +5320,7 @@ static const CompactDecimalPattern locale_compact_arr_64[] = {
     { 14, "{0} bln", "{0} billiones" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_65[] = {
+static const CompactDecimalPattern localeCompactArray65[] = {
     { 3, "{0} rb", "{0} ribu" },
     { 4, "{0} rb", "{0} ribu" },
     { 5, "{0} rb", "{0} ribu" },
@@ -5335,7 +5335,7 @@ static const CompactDecimalPattern locale_compact_arr_65[] = {
     { 14, "{0} T", "{0} triliun" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_66[] = {
+static const CompactDecimalPattern localeCompactArray66[] = {
     { 3, "{0} þ'.'", "{0} þúsund" },
     { 4, "{0} þ'.'", "{0} þúsund" },
     { 5, "{0} þ'.'", "{0} þúsund" },
@@ -5350,7 +5350,7 @@ static const CompactDecimalPattern locale_compact_arr_66[] = {
     { 14, "{0} bn", "{0} billjónir" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_67[] = {
+static const CompactDecimalPattern localeCompactArray67[] = {
     { 3, "{0}K", "{0} mila" },
     { 4, "{0}K", "{0} mila" },
     { 5, "{0}K", "{0} mila" },
@@ -5365,13 +5365,13 @@ static const CompactDecimalPattern locale_compact_arr_67[] = {
     { 14, "{0} Bln", "{0} mila miliardi" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_68[] = {
+static const CompactDecimalPattern localeCompactArray68[] = {
     { 4, "{0}万", "{0}万" },
     { 8, "{0}億", "{0}億" },
     { 12, "{0}兆", "{0}兆" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_69[] = {
+static const CompactDecimalPattern localeCompactArray69[] = {
     { 3, "{0}È", "{0} èwu" },
     { 4, "{0}È", "{0} èwu" },
     { 5, "{0}È", "{0} èwu" },
@@ -5386,7 +5386,7 @@ static const CompactDecimalPattern locale_compact_arr_69[] = {
     { 14, "{0}T", "{0} trilyun" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_70[] = {
+static const CompactDecimalPattern localeCompactArray70[] = {
     { 3, "{0} ათ'.'", "{0} ათასი" },
     { 4, "{0} ათ'.'", "{0} ათასი" },
     { 5, "{0} ათ'.'", "{0} ათასი" },
@@ -5401,7 +5401,7 @@ static const CompactDecimalPattern locale_compact_arr_70[] = {
     { 14, "{0} ტრლ'.'", "{0} ტრილიონი" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_71[] = {
+static const CompactDecimalPattern localeCompactArray71[] = {
     { 3, "{0} mil", "{0} mil" },
     { 4, "{0} mil", "{0} mil" },
     { 5, "{0} mil", "{0} mil" },
@@ -5416,7 +5416,7 @@ static const CompactDecimalPattern locale_compact_arr_71[] = {
     { 14, "{0} Bi", "{0} bilhãu" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_72[] = {
+static const CompactDecimalPattern localeCompactArray72[] = {
     { 3, "{0} mil", "{0} mil" },
     { 4, "{0} mil", "{0} mil" },
     { 5, "{0} mil", "{0} mil" },
@@ -5431,7 +5431,7 @@ static const CompactDecimalPattern locale_compact_arr_72[] = {
     { 14, "{0} tri", "{0} trilhão ag" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_73[] = {
+static const CompactDecimalPattern localeCompactArray73[] = {
     { 3, "{0} мың", "{0} мың" },
     { 4, "{0} мың", "{0} мың" },
     { 5, "{0} м'.'", "{0} мың" },
@@ -5446,7 +5446,7 @@ static const CompactDecimalPattern locale_compact_arr_73[] = {
     { 14, "{0} трлн", "{0} триллион" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_74[] = {
+static const CompactDecimalPattern localeCompactArray74[] = {
     { 3, "{0} مىڭ", "{0} مىڭ" },
     { 4, "{0} مىڭ", "{0} مىڭ" },
     { 5, "{0} مىڭ", "{0} مىڭ" },
@@ -5461,7 +5461,7 @@ static const CompactDecimalPattern locale_compact_arr_74[] = {
     { 14, "{0} ترلن", "{0} تريلليون" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_75[] = {
+static const CompactDecimalPattern localeCompactArray75[] = {
     { 3, "{0}ពាន់", "{0} ពាន់" },
     { 4, "{0} ពាន់", "{0} ពាន់" },
     { 5, "{0} ពាន់", "{0}ពាន់" },
@@ -5476,7 +5476,7 @@ static const CompactDecimalPattern locale_compact_arr_75[] = {
     { 14, "{0} ទ្រីលាន", "{0} ទ្រីលាន" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_76[] = {
+static const CompactDecimalPattern localeCompactArray76[] = {
     { 3, "{0}ಸಾ", "{0} ಸಾವಿರ" },
     { 4, "{0}ಸಾ", "{0} ಸಾವಿರ" },
     { 5, "{0}ಸಾ", "{0} ಸಾವಿರ" },
@@ -5491,14 +5491,14 @@ static const CompactDecimalPattern locale_compact_arr_76[] = {
     { 14, "{0}ಟ್ರಿ", "{0} ಟ್ರಿಲಿಯನ್‌" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_77[] = {
+static const CompactDecimalPattern localeCompactArray77[] = {
     { 3, "{0}천", "{0}천" },
     { 4, "{0}만", "{0}만" },
     { 8, "{0}억", "{0}억" },
     { 12, "{0}조", "{0}조" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_78[] = {
+static const CompactDecimalPattern localeCompactArray78[] = {
     { 3, "{0}천", "{0}천" },
     { 4, "{0}만", "{0}만" },
     { 5, "{0}만", "{0}만" },
@@ -5513,7 +5513,7 @@ static const CompactDecimalPattern locale_compact_arr_78[] = {
     { 14, "{0}조", "{0}조" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_79[] = {
+static const CompactDecimalPattern localeCompactArray79[] = {
     { 3, "{0}हज", "{0} हजार" },
     { 4, "{0}हज", "{0} हजार" },
     { 5, "{0}लाख", "{0} लाख" },
@@ -5528,7 +5528,7 @@ static const CompactDecimalPattern locale_compact_arr_79[] = {
     { 14, "{0}हज'.'निख'.'", "{0} हजार निखर्व" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_80[] = {
+static const CompactDecimalPattern localeCompactArray80[] = {
     { 3, "{0}hoz", "{0} hozar" },
     { 4, "{0}hoz", "{0} hozar" },
     { 5, "{0}lak", "{0} lakh" },
@@ -5543,7 +5543,7 @@ static const CompactDecimalPattern locale_compact_arr_80[] = {
     { 14, "{0}hoz'.'nikh'.'", "{0} hozar nikhorv" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_81[] = {
+static const CompactDecimalPattern localeCompactArray81[] = {
     { 3, "{0} tsd", "{0} Dousend" },
     { 4, "{0} tsd", "{0} Dousend" },
     { 5, "{0} tsd", "{0} Dousend" },
@@ -5558,7 +5558,7 @@ static const CompactDecimalPattern locale_compact_arr_81[] = {
     { 14, "{0} Bio", "{0} Billionen" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_82[] = {
+static const CompactDecimalPattern localeCompactArray82[] = {
     { 3, "{0}H", "{0} hezar" },
     { 4, "{0}H", "{0} hezar" },
     { 5, "{0}H", "{0} hezar" },
@@ -5573,7 +5573,7 @@ static const CompactDecimalPattern locale_compact_arr_82[] = {
     { 14, "{0}TN", "{0} trilyon" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_83[] = {
+static const CompactDecimalPattern localeCompactArray83[] = {
     { 3, "{0} h", "{0} hjar" },
     { 4, "{0} h", "{0} hjar" },
     { 5, "{0} h", "{0} hjar" },
@@ -5588,7 +5588,7 @@ static const CompactDecimalPattern locale_compact_arr_83[] = {
     { 14, "{0} tri", "{0} trillion" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_84[] = {
+static const CompactDecimalPattern localeCompactArray84[] = {
     { 3, "{0} миң", "{0} миң" },
     { 4, "{0} миң", "{0} миң" },
     { 5, "{0} миң", "{0} миң" },
@@ -5603,7 +5603,7 @@ static const CompactDecimalPattern locale_compact_arr_84[] = {
     { 14, "{0} трлн", "{0} триллион" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_85[] = {
+static const CompactDecimalPattern localeCompactArray85[] = {
     { 3, "{0} Dsd'.'", "{0} Dausend" },
     { 4, "{0} Dsd'.'", "{0} Dausend" },
     { 5, "{0} Dsd'.'", "{0} Dausend" },
@@ -5618,7 +5618,7 @@ static const CompactDecimalPattern locale_compact_arr_85[] = {
     { 14, "{0} Bio'.'", "{0} Billiounen" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_86[] = {
+static const CompactDecimalPattern localeCompactArray86[] = {
     { 3, "{0}m", "{0} mile" },
     { 4, "{0}m", "{0} mile" },
     { 5, "{0}m", "{0} mile" },
@@ -5633,7 +5633,7 @@ static const CompactDecimalPattern locale_compact_arr_86[] = {
     { 14, "{0} Bln", "{0} biliuns" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_87[] = {
+static const CompactDecimalPattern localeCompactArray87[] = {
     { 3, "{0} ພັນ", "{0} ພັນ" },
     { 4, "{0} ພັນ", "{0} ພັນ" },
     { 5, "{0} ພັນ", "{0} ແສນ" },
@@ -5648,7 +5648,7 @@ static const CompactDecimalPattern locale_compact_arr_87[] = {
     { 14, "{0}ລລ", "{0} ລ້ານລ້ານ" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_88[] = {
+static const CompactDecimalPattern localeCompactArray88[] = {
     { 3, "{0} tūkst'.'", "{0} tūkstančių" },
     { 4, "{0} tūkst'.'", "{0} tūkstančių" },
     { 5, "{0} tūkst'.'", "{0} tūkstančių" },
@@ -5663,7 +5663,7 @@ static const CompactDecimalPattern locale_compact_arr_88[] = {
     { 14, "{0} trln'.'", "{0} trilijonų" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_89[] = {
+static const CompactDecimalPattern localeCompactArray89[] = {
     { 3, "{0} tūkst'.'", "{0} tūkstoši" },
     { 4, "{0} tūkst'.'", "{0} tūkstoši" },
     { 5, "{0} tūkst'.'", "{0} tūkstoši" },
@@ -5678,7 +5678,7 @@ static const CompactDecimalPattern locale_compact_arr_89[] = {
     { 14, "{0} trilj'.'", "{0} triljoni" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_90[] = {
+static const CompactDecimalPattern localeCompactArray90[] = {
     { 3, "{0} илј'.'", "{0} илјади" },
     { 4, "{0} илј'.'", "{0} илјади" },
     { 5, "{0} илј'.'", "{0} илјади" },
@@ -5693,7 +5693,7 @@ static const CompactDecimalPattern locale_compact_arr_90[] = {
     { 14, "{0} бил'.'", "{0} билиони" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_91[] = {
+static const CompactDecimalPattern localeCompactArray91[] = {
     { 3, "{0}K", "{0} ആയിരം" },
     { 4, "{0}K", "{0} ആയിരം" },
     { 5, "{0}K", "{0} ആയിരം" },
@@ -5708,7 +5708,7 @@ static const CompactDecimalPattern locale_compact_arr_91[] = {
     { 14, "{0}T", "{0} ട്രില്യൺ" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_92[] = {
+static const CompactDecimalPattern localeCompactArray92[] = {
     { 3, "{0} мян", "{0} мянга" },
     { 4, "{0} мян", "{0} мянга" },
     { 5, "{0} мян", "{0} мянга" },
@@ -5723,7 +5723,7 @@ static const CompactDecimalPattern locale_compact_arr_92[] = {
     { 14, "{0}ИН", "{0} их наяд" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_93[] = {
+static const CompactDecimalPattern localeCompactArray93[] = {
     { 3, "{0} ह", "{0} हजार" },
     { 4, "{0} ह", "{0} हजार" },
     { 5, "{0} लाख", "{0} लाख" },
@@ -5738,7 +5738,7 @@ static const CompactDecimalPattern locale_compact_arr_93[] = {
     { 14, "{0} पद्म", "{0} पद्म" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_94[] = {
+static const CompactDecimalPattern localeCompactArray94[] = {
     { 3, "{0}K", "{0} ribu" },
     { 4, "{0}K", "{0} ribu" },
     { 5, "{0}K", "{0} ribu" },
@@ -5753,7 +5753,7 @@ static const CompactDecimalPattern locale_compact_arr_94[] = {
     { 14, "{0}T", "{0} trilion" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_95[] = {
+static const CompactDecimalPattern localeCompactArray95[] = {
     { 3, "{0} ထောင်", "{0} ထောင်" },
     { 4, "{0} သောင်း", "{0} သောင်း" },
     { 5, "{0} သိန်း", "{0} သိန်း" },
@@ -5768,7 +5768,7 @@ static const CompactDecimalPattern locale_compact_arr_95[] = {
     { 14, "{0} ကောဋိ", "{0} ကောဋိ" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_96[] = {
+static const CompactDecimalPattern localeCompactArray96[] = {
     { 3, "{0}k", "{0} tusen" },
     { 4, "{0}k", "{0} tusen" },
     { 5, "{0}k", "{0} tusen" },
@@ -5783,7 +5783,7 @@ static const CompactDecimalPattern locale_compact_arr_96[] = {
     { 14, "{0} bill'.'", "{0} billioner" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_97[] = {
+static const CompactDecimalPattern localeCompactArray97[] = {
     { 3, "{0} हजार", "{0} हजार" },
     { 4, "{0} हजार", "{0} हजार" },
     { 5, "{0} लाख", "{0} लाख" },
@@ -5798,7 +5798,7 @@ static const CompactDecimalPattern locale_compact_arr_97[] = {
     { 14, "{0} शंख", "{0} शंख" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_98[] = {
+static const CompactDecimalPattern localeCompactArray98[] = {
     { 3, "{0}K", "{0} duizend" },
     { 4, "{0}K", "{0} duizend" },
     { 5, "{0}K", "{0} duizend" },
@@ -5813,7 +5813,7 @@ static const CompactDecimalPattern locale_compact_arr_98[] = {
     { 14, "{0} bln'.'", "{0} biljoen" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_99[] = {
+static const CompactDecimalPattern localeCompactArray99[] = {
     { 3, "{0}k", "{0} tusen" },
     { 4, "{0}k", "{0} tusen" },
     { 5, "{0}k", "{0} tusen" },
@@ -5828,7 +5828,7 @@ static const CompactDecimalPattern locale_compact_arr_99[] = {
     { 14, "{0} bill'.'", "{0} billionar" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_100[] = {
+static const CompactDecimalPattern localeCompactArray100[] = {
     { 3, "{0}K", "kuma {0}" },
     { 4, "{0}K", "kuma {0}" },
     { 5, "{0}K", "kuma {0}" },
@@ -5843,7 +5843,7 @@ static const CompactDecimalPattern locale_compact_arr_100[] = {
     { 14, "{0}T", "tiriiliyoona {0}" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_101[] = {
+static const CompactDecimalPattern localeCompactArray101[] = {
     { 3, "{0}ହ", "{0} ହଜାର" },
     { 4, "{0}ହ", "{0} ହଜାର" },
     { 5, "{0}ହ", "{0} ହଜାର" },
@@ -5858,7 +5858,7 @@ static const CompactDecimalPattern locale_compact_arr_101[] = {
     { 14, "{0}ଟ୍ରି", "{0} ଲକ୍ଷକୋଟି" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_102[] = {
+static const CompactDecimalPattern localeCompactArray102[] = {
     { 3, "{0} ਹਜ਼ਾਰ", "{0} ਹਜ਼ਾਰ" },
     { 4, "{0} ਹਜ਼ਾਰ", "{0} ਹਜ਼ਾਰ" },
     { 5, "{0} ਲੱਖ", "{0} ਲੱਖ" },
@@ -5873,7 +5873,7 @@ static const CompactDecimalPattern locale_compact_arr_102[] = {
     { 14, "{0} ਨੀਲ", "{0} ਨੀਲ" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_103[] = {
+static const CompactDecimalPattern localeCompactArray103[] = {
     { 3, "{0}K", "{0} Taúzan" },
     { 4, "{0}K", "{0} Taúzan" },
     { 5, "{0}K", "{0} Taúzan" },
@@ -5888,14 +5888,14 @@ static const CompactDecimalPattern locale_compact_arr_103[] = {
     { 14, "{0}T", "{0} Tríliọn" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_104[] = {
+static const CompactDecimalPattern localeCompactArray104[] = {
     { 3, "{0} tys.", "{0} tysiąca" },
     { 6, "{0} mln", "{0} miliony" },
     { 9, "{0} mld", "{0} miliardy" },
     { 12, "{0} bln", "{0} biliony" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_105[] = {
+static const CompactDecimalPattern localeCompactArray105[] = {
     { 3, "{0}K", "{0}K" },
     { 4, "{0}K", "{0}K" },
     { 5, "{0}K", "{0}K" },
@@ -5910,7 +5910,7 @@ static const CompactDecimalPattern locale_compact_arr_105[] = {
     { 14, "{0}T", "{0}T" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_106[] = {
+static const CompactDecimalPattern localeCompactArray106[] = {
     { 3, "{0} mil", "{0} mil" },
     { 4, "{0} mil", "{0} mil" },
     { 5, "{0} mil", "{0} mil" },
@@ -5925,7 +5925,7 @@ static const CompactDecimalPattern locale_compact_arr_106[] = {
     { 14, "{0} tri", "{0} trilhões" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_107[] = {
+static const CompactDecimalPattern localeCompactArray107[] = {
     { 3, "{0} mil", "{0} mil" },
     { 4, "{0} mil", "{0} mil" },
     { 5, "{0} mil", "{0} mil" },
@@ -5940,7 +5940,7 @@ static const CompactDecimalPattern locale_compact_arr_107[] = {
     { 14, "{0} Bi", "{0} biliões" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_108[] = {
+static const CompactDecimalPattern localeCompactArray108[] = {
     { 3, "{0}", "{0}" },
     { 4, "{0}", "{0}" },
     { 5, "{0}", "{0}" },
@@ -5955,7 +5955,7 @@ static const CompactDecimalPattern locale_compact_arr_108[] = {
     { 14, "{0} biu'.'", "{0} billiuns" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_109[] = {
+static const CompactDecimalPattern localeCompactArray109[] = {
     { 3, "{0} K", "{0} de mii" },
     { 4, "{0} K", "{0} de mii" },
     { 5, "{0} K", "{0} de mii" },
@@ -5970,7 +5970,7 @@ static const CompactDecimalPattern locale_compact_arr_109[] = {
     { 14, "{0} tril'.'", "{0} de trilioane" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_110[] = {
+static const CompactDecimalPattern localeCompactArray110[] = {
     { 3, "{0} тыс'.'", "{0} тысячи" },
     { 4, "{0} тыс'.'", "{0} тысячи" },
     { 5, "{0} тыс'.'", "{0} тысячи" },
@@ -5985,7 +5985,7 @@ static const CompactDecimalPattern locale_compact_arr_110[] = {
     { 14, "{0} трлн", "{0} триллиона" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_111[] = {
+static const CompactDecimalPattern localeCompactArray111[] = {
     { 3, "{0} тыһ'.'", "{0} тыһыынча" },
     { 4, "{0} тыһ'.'", "{0} тыһыынча" },
     { 5, "{0} тыһ'.'", "{0} тыһыынча" },
@@ -6000,7 +6000,7 @@ static const CompactDecimalPattern locale_compact_arr_111[] = {
     { 14, "{0} трлн", "{0} триллион" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_112[] = {
+static const CompactDecimalPattern localeCompactArray112[] = {
     { 3, "{0} mìg", "{0} mìgia" },
     { 4, "{0} mìg", "{0} mìgia" },
     { 5, "{0} mìg", "{0} mìgia" },
@@ -6015,7 +6015,7 @@ static const CompactDecimalPattern locale_compact_arr_112[] = {
     { 14, "{0} Bln", "{0} mìgia milliardos" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_113[] = {
+static const CompactDecimalPattern localeCompactArray113[] = {
     { 3, "{0}K", "{0} mila" },
     { 4, "{0}K", "{0} mila" },
     { 5, "{0}K", "{0} mila" },
@@ -6030,7 +6030,7 @@ static const CompactDecimalPattern locale_compact_arr_113[] = {
     { 14, "{0}T", "{0} biliuna" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_114[] = {
+static const CompactDecimalPattern localeCompactArray114[] = {
     { 3, "{0} هزار", "{0} ھزار" },
     { 4, "{0} هزار", "{0} هزار" },
     { 5, "{0} هزار", "{0} هزار" },
@@ -6045,7 +6045,7 @@ static const CompactDecimalPattern locale_compact_arr_114[] = {
     { 14, "{0} ٽرلين", "{0} ٽرلين" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_115[] = {
+static const CompactDecimalPattern localeCompactArray115[] = {
     { 3, "{0} dt", "{0} duháhat" },
     { 4, "{0} dt", "{0} duháhat" },
     { 5, "{0} dt", "{0} duháhat" },
@@ -6060,7 +6060,7 @@ static const CompactDecimalPattern locale_compact_arr_115[] = {
     { 14, "{0} bn", "{0} biljonat" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_116[] = {
+static const CompactDecimalPattern localeCompactArray116[] = {
     { 3, "{0} dt", "{0} duháhat" },
     { 4, "{0} dt", "{0} duháhat" },
     { 5, "{0} dt", "{0} duháhat" },
@@ -6075,7 +6075,7 @@ static const CompactDecimalPattern locale_compact_arr_116[] = {
     { 14, "{0} bn", "{0} biljovdnat" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_117[] = {
+static const CompactDecimalPattern localeCompactArray117[] = {
     { 3, "{0}K", "{0} ႁဵင်" },
     { 4, "{0}K", "{0} မိုၼ်ႇ" },
     { 5, "{0}K", "{0} သႅၼ်" },
@@ -6090,7 +6090,7 @@ static const CompactDecimalPattern locale_compact_arr_117[] = {
     { 14, "{0}T", "{0} လၢၼ်ႉလၢၼ်ႉ" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_118[] = {
+static const CompactDecimalPattern localeCompactArray118[] = {
     { 3, "ද{0}", "දහස {0}" },
     { 4, "ද{0}", "දහස {0}" },
     { 5, "ද{0}", "දහස {0}" },
@@ -6105,7 +6105,7 @@ static const CompactDecimalPattern locale_compact_arr_118[] = {
     { 14, "ට්‍රි{0}", "ට්‍රිලියන {0}" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_119[] = {
+static const CompactDecimalPattern localeCompactArray119[] = {
     { 3, "{0} tis'.'", "{0} tisíc" },
     { 4, "{0} tis'.'", "{0} tisíc" },
     { 5, "{0} tis'.'", "{0} tisíc" },
@@ -6120,7 +6120,7 @@ static const CompactDecimalPattern locale_compact_arr_119[] = {
     { 14, "{0} bil'.'", "{0} biliónov" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_120[] = {
+static const CompactDecimalPattern localeCompactArray120[] = {
     { 3, "{0} tis'.'", "{0} tisoč" },
     { 4, "{0} tis'.'", "{0} tisoč" },
     { 5, "{0} tis'.'", "{0} tisoč" },
@@ -6135,7 +6135,7 @@ static const CompactDecimalPattern locale_compact_arr_120[] = {
     { 14, "{0} bil'.'", "{0} bilijonov" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_121[] = {
+static const CompactDecimalPattern localeCompactArray121[] = {
     { 3, "{0}K", "{0} tuhháát" },
     { 4, "{0}K", "{0} tuhháát" },
     { 5, "{0}K", "{0} tuhháát" },
@@ -6150,7 +6150,7 @@ static const CompactDecimalPattern locale_compact_arr_121[] = {
     { 14, "{0}T", "{0} biljovn" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_122[] = {
+static const CompactDecimalPattern localeCompactArray122[] = {
     { 3, "{0}K", "{0} Kun" },
     { 4, "{0}K", "{0} Kun" },
     { 5, "{0}K", "{0} Kun" },
@@ -6165,7 +6165,7 @@ static const CompactDecimalPattern locale_compact_arr_122[] = {
     { 14, "{0}T", "{0} Tirilyan" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_123[] = {
+static const CompactDecimalPattern localeCompactArray123[] = {
     { 3, "{0} mijë", "{0} mijë" },
     { 4, "{0} mijë", "{0} mijë" },
     { 5, "{0} mijë", "{0} mijë" },
@@ -6180,7 +6180,7 @@ static const CompactDecimalPattern locale_compact_arr_123[] = {
     { 14, "{0} bln", "{0} bilion" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_124[] = {
+static const CompactDecimalPattern localeCompactArray124[] = {
     { 3, "{0} хиљ'.'", "{0} хиљада" },
     { 4, "{0} хиљ'.'", "{0} хиљада" },
     { 5, "{0} хиљ'.'", "{0} хиљада" },
@@ -6195,7 +6195,7 @@ static const CompactDecimalPattern locale_compact_arr_124[] = {
     { 14, "{0} бил'.'", "{0} билиона" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_125[] = {
+static const CompactDecimalPattern localeCompactArray125[] = {
     { 3, "{0} tn", "{0} tusen" },
     { 4, "{0} tn", "{0} tusen" },
     { 5, "{0} tn", "{0} tusen" },
@@ -6210,7 +6210,7 @@ static const CompactDecimalPattern locale_compact_arr_125[] = {
     { 14, "{0} bn", "{0} biljoner" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_126[] = {
+static const CompactDecimalPattern localeCompactArray126[] = {
     { 3, "elfu {0};elfu -{0}", "elfu {0};elfu -{0}" },
     { 4, "elfu {0};elfu -{0}", "elfu {0};elfu -{0}" },
     { 5, "elfu {0};elfu -{0}", "elfu {0};elfu -{0}" },
@@ -6225,7 +6225,7 @@ static const CompactDecimalPattern locale_compact_arr_126[] = {
     { 14, "{0}T", "trilioni {0};trilioni -{0}" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_127[] = {
+static const CompactDecimalPattern localeCompactArray127[] = {
     { 3, "elfu {0}", "elfu {0};elfu -{0}" },
     { 4, "elfu {0}", "elfu {0}" },
     { 5, "elfu {0}", "elfu {0}" },
@@ -6240,7 +6240,7 @@ static const CompactDecimalPattern locale_compact_arr_127[] = {
     { 14, "T{0}", "trilioni {0}" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_128[] = {
+static const CompactDecimalPattern localeCompactArray128[] = {
     { 3, "{0}ஆ", "{0} ஆயிரம்" },
     { 4, "{0}ஆ", "{0} ஆயிரம்" },
     { 5, "{0}ஆ", "{0} ஆயிரம்" },
@@ -6255,7 +6255,7 @@ static const CompactDecimalPattern locale_compact_arr_128[] = {
     { 14, "{0}டி", "{0} டிரில்லியன்" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_129[] = {
+static const CompactDecimalPattern localeCompactArray129[] = {
     { 3, "{0}వే", "{0} వేలు" },
     { 4, "{0}వే", "{0} వేలు" },
     { 5, "{0}వే", "{0} వేలు" },
@@ -6270,7 +6270,7 @@ static const CompactDecimalPattern locale_compact_arr_129[] = {
     { 14, "{0}ట్రి", "{0} ట్రిలియన్లు" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_130[] = {
+static const CompactDecimalPattern localeCompactArray130[] = {
     { 3, "{0} ҳзр'.'", "{0} ҳазор" },
     { 4, "{0} ҳзр'.'", "{0} ҳазор" },
     { 5, "{0} ҳзр'.'", "{0} ҳазор" },
@@ -6285,7 +6285,7 @@ static const CompactDecimalPattern locale_compact_arr_130[] = {
     { 14, "{0} трлн'.'", "{0} триллион" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_131[] = {
+static const CompactDecimalPattern localeCompactArray131[] = {
     { 3, "{0}K", "{0} พัน" },
     { 4, "{0}K", "{0} หมื่น" },
     { 5, "{0}K", "{0} แสน" },
@@ -6300,7 +6300,7 @@ static const CompactDecimalPattern locale_compact_arr_131[] = {
     { 14, "{0}T", "{0} ล้านล้าน" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_132[] = {
+static const CompactDecimalPattern localeCompactArray132[] = {
     { 3, "{0} ሽ", "{0} ሽሕ" },
     { 4, "{0} ሽ", "{0} ሽሕ" },
     { 5, "{0} ሽ", "{0} ሽሕ" },
@@ -6315,7 +6315,7 @@ static const CompactDecimalPattern locale_compact_arr_132[] = {
     { 14, "{0} ት", "{0} ትሪልዮን" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_133[] = {
+static const CompactDecimalPattern localeCompactArray133[] = {
     { 3, "{0} müň", "{0} müň" },
     { 4, "{0} müň", "{0} müň" },
     { 5, "{0} müň", "{0} müň" },
@@ -6330,7 +6330,7 @@ static const CompactDecimalPattern locale_compact_arr_133[] = {
     { 14, "{0} trln", "{0} trillion" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_134[] = {
+static const CompactDecimalPattern localeCompactArray134[] = {
     { 3, "{0}a", "{0} afe" },
     { 4, "{0}m", "{0} mano" },
     { 5, "{0}k", "{0} kilu" },
@@ -6345,7 +6345,7 @@ static const CompactDecimalPattern locale_compact_arr_134[] = {
     { 14, "{0}T", "{0} tiliona" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_135[] = {
+static const CompactDecimalPattern localeCompactArray135[] = {
     { 3, "{0} B", "{0} bin" },
     { 4, "{0} B", "{0} bin" },
     { 5, "{0} B", "{0} bin" },
@@ -6360,7 +6360,7 @@ static const CompactDecimalPattern locale_compact_arr_135[] = {
     { 14, "{0} Tn", "{0} trilyon" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_136[] = {
+static const CompactDecimalPattern localeCompactArray136[] = {
     { 3, "{0} мең", "{0} мең" },
     { 4, "{0} мең", "{0} мең" },
     { 5, "{0} мең", "{0} мең" },
@@ -6375,7 +6375,7 @@ static const CompactDecimalPattern locale_compact_arr_136[] = {
     { 14, "{0} трлн", "{0} триллион" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_137[] = {
+static const CompactDecimalPattern localeCompactArray137[] = {
     { 3, "{0}مىڭ", "{0} مىڭ" },
     { 4, "{0}مىڭ", "{0} مىڭ" },
     { 5, "{0}مىڭ", "{0} مىڭ" },
@@ -6390,7 +6390,7 @@ static const CompactDecimalPattern locale_compact_arr_137[] = {
     { 14, "{0}T", "{0} تىرىليون" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_138[] = {
+static const CompactDecimalPattern localeCompactArray138[] = {
     { 3, "{0} тис'.'", "{0} тисячі" },
     { 4, "{0} тис'.'", "{0} тисячі" },
     { 5, "{0} тис'.'", "{0} тисячі" },
@@ -6405,7 +6405,7 @@ static const CompactDecimalPattern locale_compact_arr_138[] = {
     { 14, "{0} трлн", "{0} трильйона" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_139[] = {
+static const CompactDecimalPattern localeCompactArray139[] = {
     { 3, "{0} ہزار", "{0} ہزار" },
     { 4, "{0} ہزار", "{0} ہزار" },
     { 5, "{0} لاکھ", "{0} لاکھ" },
@@ -6420,7 +6420,7 @@ static const CompactDecimalPattern locale_compact_arr_139[] = {
     { 14, "{0} ٹریلین", "{0} ٹریلین" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_140[] = {
+static const CompactDecimalPattern localeCompactArray140[] = {
     { 3, "{0} ming", "{0} ming" },
     { 4, "{0} ming", "{0} ming" },
     { 5, "{0} ming", "{0} ming" },
@@ -6435,7 +6435,7 @@ static const CompactDecimalPattern locale_compact_arr_140[] = {
     { 14, "{0} trln", "{0} trillion" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_141[] = {
+static const CompactDecimalPattern localeCompactArray141[] = {
     { 3, "{0}минг", "{0} минг" },
     { 4, "{0}минг", "{0} минг" },
     { 5, "{0}минг", "{0} минг" },
@@ -6450,7 +6450,7 @@ static const CompactDecimalPattern locale_compact_arr_141[] = {
     { 14, "{0}трлн", "{0} трилион" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_142[] = {
+static const CompactDecimalPattern localeCompactArray142[] = {
     { 3, "{0} mila", "{0} mila" },
     { 4, "{0} mila", "{0} mila" },
     { 5, "{0} mila", "{0} mila" },
@@ -6465,7 +6465,7 @@ static const CompactDecimalPattern locale_compact_arr_142[] = {
     { 14, "{0} bln", "{0} bilioni" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_143[] = {
+static const CompactDecimalPattern localeCompactArray143[] = {
     { 3, "{0} N", "{0} nghìn" },
     { 4, "{0} N", "{0} nghìn" },
     { 5, "{0} N", "{0} nghìn" },
@@ -6480,7 +6480,7 @@ static const CompactDecimalPattern locale_compact_arr_143[] = {
     { 14, "{0} NT", "{0} nghìn tỷ" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_144[] = {
+static const CompactDecimalPattern localeCompactArray144[] = {
     { 3, "{0}K", "{0} thousand" },
     { 4, "{0}K", "{0} thousand" },
     { 5, "{0}K", "{0} thousand" },
@@ -6495,7 +6495,7 @@ static const CompactDecimalPattern locale_compact_arr_144[] = {
     { 14, "{0}T", "{0}T" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_145[] = {
+static const CompactDecimalPattern localeCompactArray145[] = {
     { 3, "{0} हजार", "{0} हजार" },
     { 4, "{0} हजार", "{0} हजार" },
     { 5, "{0} लख", "{0} लख" },
@@ -6510,7 +6510,7 @@ static const CompactDecimalPattern locale_compact_arr_145[] = {
     { 14, "{0} नील", "{0} खरब" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_146[] = {
+static const CompactDecimalPattern localeCompactArray146[] = {
     { 3, "{0}K", "{0} ẹgbẹ̀rún" },
     { 4, "{0}K", "{0} ẹgbẹ̀rún" },
     { 5, "{0}K", "{0} ẹgbẹ̀rún" },
@@ -6525,7 +6525,7 @@ static const CompactDecimalPattern locale_compact_arr_146[] = {
     { 14, "{0}T", "{0} tiriliọ̀nù" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_147[] = {
+static const CompactDecimalPattern localeCompactArray147[] = {
     { 3, "{0}K", "{0} ɛgbɛ̀rún" },
     { 4, "{0}K", "{0} ɛgbɛ̀rún" },
     { 5, "{0}K", "{0} ɛgbɛ̀rún" },
@@ -6540,7 +6540,7 @@ static const CompactDecimalPattern locale_compact_arr_147[] = {
     { 14, "{0}T", "{0} tiriliɔ̀nù" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_148[] = {
+static const CompactDecimalPattern localeCompactArray148[] = {
     { 3, "{0} miu", "{0} miu" },
     { 4, "{0} miu", "{0} miu" },
     { 5, "{0} miu", "{0} miu" },
@@ -6555,7 +6555,7 @@ static const CompactDecimalPattern locale_compact_arr_148[] = {
     { 14, "{0} tiri", "{0} tiriliãu-ita" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_149[] = {
+static const CompactDecimalPattern localeCompactArray149[] = {
     { 3, "{0} miu", "{0} miu" },
     { 4, "{0} miu", "{0} miu" },
     { 5, "{0} miu", "{0} miu" },
@@ -6570,7 +6570,7 @@ static const CompactDecimalPattern locale_compact_arr_149[] = {
     { 14, "{0} tiri", "{0} tirillón-ita" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_150[] = {
+static const CompactDecimalPattern localeCompactArray150[] = {
     { 3, "{0}千", "{0}千" },
     { 4, "{0}萬", "{0}萬" },
     { 5, "{0}萬", "{0}萬" },
@@ -6585,7 +6585,7 @@ static const CompactDecimalPattern locale_compact_arr_150[] = {
     { 14, "{0}兆", "{0}兆" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_151[] = {
+static const CompactDecimalPattern localeCompactArray151[] = {
     { 3, "{0}千", "{0}千" },
     { 4, "{0}万", "{0}万" },
     { 5, "{0}万", "{0}万" },
@@ -6600,13 +6600,13 @@ static const CompactDecimalPattern locale_compact_arr_151[] = {
     { 14, "{0}兆", "{0}兆" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_152[] = {
+static const CompactDecimalPattern localeCompactArray152[] = {
     { 4, "{0}萬", "{0}萬" },
     { 8, "{0}億", "{0}億" },
     { 12, "{0}兆", "{0}兆" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_153[] = {
+static const CompactDecimalPattern localeCompactArray153[] = {
     { 3, "{0}", "{0}" },
     { 4, "{0}万", "{0}万" },
     { 5, "{0}万", "{0}万" },
@@ -6621,7 +6621,7 @@ static const CompactDecimalPattern locale_compact_arr_153[] = {
     { 14, "{0}万亿", "{0}万亿" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_154[] = {
+static const CompactDecimalPattern localeCompactArray154[] = {
     { 3, "{0}K", "{0}K" },
     { 4, "{0}K", "{0}K" },
     { 5, "{0}K", "{0}K" },
@@ -6636,7 +6636,7 @@ static const CompactDecimalPattern locale_compact_arr_154[] = {
     { 14, "{0}T", "{0}T" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_155[] = {
+static const CompactDecimalPattern localeCompactArray155[] = {
     { 3, "{0}", "{0}" },
     { 4, "{0}萬", "{0}萬" },
     { 5, "{0}萬", "{0}萬" },
@@ -6651,7 +6651,7 @@ static const CompactDecimalPattern locale_compact_arr_155[] = {
     { 14, "{0}兆", "{0}兆" },
 };
 
-static const CompactDecimalPattern locale_compact_arr_156[] = {
+static const CompactDecimalPattern localeCompactArray156[] = {
     { 3, "{0}K", "{0} inkulungwane" },
     { 4, "{0}K", "{0} inkulungwane" },
     { 5, "{0}K", "{0} inkulungwane" },
@@ -6666,13 +6666,13 @@ static const CompactDecimalPattern locale_compact_arr_156[] = {
     { 14, "{0}T", "{0} isigidintathu" },
 };
 
-const char *decimal_tab[] = {
+const char *decimalTable[] = {
     ".",
     ",",
     "٫",
 };
 
-const char *group_tab[] = {
+const char *groupTable[] = {
     ",",
     " ",
     "٬",
@@ -6708,12 +6708,12 @@ const char *percentSign_tab[] = {
     "٪",
 };
 
-const char *infinity_tab[] = {
+const char *infinityTable[] = {
     "∞",
     "གྲངས་མེད",
 };
 
-const char *nan_tab[] = {
+const char *nanTable[] = {
     "NaN",
     "በቁጥር ሊገለጽ የማይችል",
     "ليس رقمًا",
@@ -6747,7 +6747,7 @@ const char *nan_tab[] = {
     "非数值",
 };
 
-const char *pattern_tab[] = {
+const char *patternTable[] = {
     "{number}",
     "{minusSign}{number}",
     "{currency} {number}",
@@ -6793,7 +6793,7 @@ const char *pattern_tab[] = {
     "{minusSign}{number} {percentSign}",
 };
 
-const char *month_long_tab[] = {
+const char *monthLongTable[] = {
     "M01\000M02\000M03\000M04\000M05\000M06\000M07\000M08\000M09\000M10\000M11\000M12",
     "Januarie\000Februarie\000Maart\000April\000Mei\000Junie\000Julie\000Augustus\000September\000Oktober\000November\000Desember",
     "ndzɔ̀ŋɔ̀nùm\000ndzɔ̀ŋɔ̀kƗ̀zùʔ\000ndzɔ̀ŋɔ̀tƗ̀dʉ̀ghà\000ndzɔ̀ŋɔ̀tǎafʉ̄ghā\000ndzɔ̀ŋèsèe\000ndzɔ̀ŋɔ̀nzùghò\000ndzɔ̀ŋɔ̀dùmlo\000ndzɔ̀ŋɔ̀kwîfɔ̀e\000ndzɔ̀ŋɔ̀tƗ̀fʉ̀ghàdzughù\000ndzɔ̀ŋɔ̀ghǔuwelɔ̀m\000ndzɔ̀ŋɔ̀chwaʔàkaa wo\000ndzɔ̀ŋèfwòo",
@@ -7065,7 +7065,7 @@ const char *month_long_tab[] = {
     "Januwari\000Februwari\000Mashi\000Ephreli\000Meyi\000Juni\000Julayi\000Agasti\000Septhemba\000Okthoba\000Novemba\000Disemba",
 };
 
-const char *month_short_tab[] = {
+const char *monthShortTable[] = {
     "M01\000M02\000M03\000M04\000M05\000M06\000M07\000M08\000M09\000M10\000M11\000M12",
     "Jan.\000Feb.\000Mrt.\000Apr.\000Mei\000Jun.\000Jul.\000Aug.\000Sep.\000Okt.\000Nov.\000Des.",
     "nùm\000kɨz\000tɨd\000taa\000see\000nzu\000dum\000fɔe\000dzu\000lɔm\000kaa\000fwo",
@@ -7344,7 +7344,7 @@ const char *month_short_tab[] = {
     "Jan\000Feb\000Mas\000Eph\000Mey\000Jun\000Jul\000Aga\000Sep\000Okt\000Nov\000Dis",
 };
 
-const char *month_narrow_tab[] = {
+const char *monthNarrowTable[] = {
     "1\0002\0003\0004\0005\0006\0007\0008\0009\00010\00011\00012",
     "J\000F\000M\000A\000M\000J\000J\000A\000S\000O\000N\000D",
     "n\000k\000t\000t\000s\000z\000k\000f\000d\000l\000c\000f",
@@ -7500,7 +7500,7 @@ const char *month_narrow_tab[] = {
     "J\000F\000M\000E\000M\000J\000J\000A\000S\000O\000N\000D",
 };
 
-const char *weekday_long_tab[] = {
+const char *weekdayLongTable[] = {
     "Sun\000Mon\000Tue\000Wed\000Thu\000Fri\000Sat",
     "Sondag\000Maandag\000Dinsdag\000Woensdag\000Donderdag\000Vrydag\000Saterdag",
     "tsuʔntsɨ\000tsuʔukpà\000tsuʔughɔe\000tsuʔutɔ̀mlò\000tsuʔumè\000tsuʔughɨ̂m\000tsuʔndzɨkɔʔɔ",
@@ -7773,7 +7773,7 @@ const char *weekday_long_tab[] = {
     "ISonto\000UMsombuluko\000ULwesibili\000ULwesithathu\000ULwesine\000ULwesihlanu\000UMgqibelo",
 };
 
-const char *weekday_short_tab[] = {
+const char *weekdayShortTable[] = {
     "Sun\000Mon\000Tue\000Wed\000Thu\000Fri\000Sat",
     "So.\000Ma.\000Di.\000Wo.\000Do.\000Vr.\000Sa.",
     "nts\000kpa\000ghɔ\000tɔm\000ume\000ghɨ\000dzk",
@@ -8045,7 +8045,7 @@ const char *weekday_short_tab[] = {
     "Son\000Mso\000Bil\000Tha\000Sin\000Hla\000Mgq",
 };
 
-const char *weekday_narrow_tab[] = {
+const char *weekdayNarrowTable[] = {
     "S\000M\000T\000W\000T\000F\000S",
     "S\000M\000D\000W\000D\000V\000S",
     "n\000k\000g\000t\000u\000g\000d",
@@ -8253,7 +8253,7 @@ const char *weekday_narrow_tab[] = {
     "S\000M\000B\000T\000S\000H\000M",
 };
 
-const char *era_tab[] = {
+const char *eraTable[] = {
     "BCE\000CE\000BCE\000CE\000BCE\000CE",
     "voor Christus\000ná Christus\000v.C.\000n.C.\000v.C.\000n.C.",
     "Sěe Kɨ̀lesto\000Bǎa Kɨ̀lesto\000SK\000BK\000SK\000BK",
@@ -8486,7 +8486,7 @@ const char *era_tab[] = {
     "BC\000AD\000BC\000AD\000BC\000AD",
 };
 
-const char *ampm_tab[] = {
+const char *ampmTable[] = {
     "AM\000PM",
     "vm.\000nm.",
     "a.g\000a.k",
@@ -8633,7 +8633,7 @@ const char *ampm_tab[] = {
     "上午\000下午",
 };
 
-const char *dayperiod_tab[] = {
+const char *dayperiodTable[] = {
     "\000\000\000\000",
     "die oggend\000\000die middag\000die aand\000die nag",
     "ጥዋት\000ቀትር\000ከሰዓት\000በምሽት\000በሌሊት",
@@ -8739,7 +8739,7 @@ const char *dayperiod_tab[] = {
     "entathakusa\000\000emini\000ntambama\000ebusuku",
 };
 
-const char *dayperiod_narrow_tab[] = {
+const char *dayperiodNarrowTable[] = {
     "\000\000\000\000",
     "die oggend\000\000in die middag\000in die aand\000in die nag",
     "ጥዋት\000ቀ\000ከሰዓት\000በምሽት\000በሌሊት",
@@ -8846,7 +8846,7 @@ const char *dayperiod_narrow_tab[] = {
     "entathakusa\000\000emini\000ntambama\000ebusuku",
 };
 
-const char *date_pattern_tab[] = {
+const char *datePatternTable[] = {
     "y-MM-dd",
     "y MMM d",
     "y MMMM d",
@@ -9082,7 +9082,7 @@ const char *date_pattern_tab[] = {
     "y年M月d日 EEEE",
 };
 
-const char *time_pattern_tab[] = {
+const char *timePatternTable[] = {
     "h:mm a",
     "h:mm:ss a",
     "h:mm:ss a z",
@@ -9184,7 +9184,7 @@ const char *time_pattern_tab[] = {
     "Bh:mm:ss [zzzz]",
 };
 
-const char *combined_pattern_tab[] = {
+const char *combinedPatternTable[] = {
     "{1} {0}",
     "{1}, {0}",
     "{1}، {0}",
@@ -9202,10 +9202,10 @@ const char *combined_pattern_tab[] = {
     "{1} {0}",
 };
 
-const LocaleData locale_data_table[] = {
+const LocaleData localeDataTable[] = {
     {
         "aa",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -9225,7 +9225,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "aa-DJ",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -9245,7 +9245,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "aa-ER",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -9265,7 +9265,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ab",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -9285,7 +9285,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "af",
-        locale_compact_arr_1,
+        localeCompactArray1,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         1, 1,
@@ -9305,7 +9305,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "af-NA",
-        locale_compact_arr_1,
+        localeCompactArray1,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         1, 1,
@@ -9325,7 +9325,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "agq",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 10, 4, 5 },
         2, 2,
@@ -9345,7 +9345,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ak",
-        locale_compact_arr_2,
+        localeCompactArray2,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         3, 3,
@@ -9365,7 +9365,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "am",
-        locale_compact_arr_3,
+        localeCompactArray3,
                 { 0, 0, 0, 0, 0, 0, 1 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         4, 4,
@@ -9385,7 +9385,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "an",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -9405,7 +9405,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ann",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -9425,7 +9425,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "apc",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -9445,7 +9445,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 0, 0, 1, 1, 1, 0, 2 },
                 { 0, 1, 11, 12, 13, 14, 4, 5 },
         5, 5,
@@ -9465,7 +9465,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-AE",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 0, 0, 1, 1, 1, 0, 2 },
                 { 0, 1, 11, 12, 13, 14, 4, 5 },
         5, 5,
@@ -9485,7 +9485,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-BH",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 2, 2, 2, 2, 2, 0, 2 },
                 { 0, 1, 11, 15, 11, 15, 4, 5 },
         5, 5,
@@ -9505,7 +9505,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-DJ",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 2, 2, 2, 2, 2, 0, 2 },
                 { 0, 1, 11, 15, 11, 15, 4, 5 },
         5, 5,
@@ -9525,7 +9525,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-DZ",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 1, 3, 1, 1, 1, 0, 2 },
                 { 0, 1, 11, 12, 13, 14, 4, 5 },
         6, 6,
@@ -9545,7 +9545,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-EG",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 2, 2, 2, 2, 2, 0, 2 },
                 { 0, 1, 11, 15, 11, 15, 4, 5 },
         5, 5,
@@ -9565,7 +9565,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-EH",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 0, 0, 1, 1, 1, 0, 2 },
                 { 0, 1, 11, 12, 13, 14, 4, 5 },
         5, 5,
@@ -9585,7 +9585,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-ER",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 2, 2, 2, 2, 2, 0, 2 },
                 { 0, 1, 11, 15, 11, 15, 4, 5 },
         5, 5,
@@ -9605,7 +9605,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-IL",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 2, 2, 2, 2, 2, 0, 2 },
                 { 0, 1, 11, 15, 11, 15, 4, 5 },
         5, 5,
@@ -9625,7 +9625,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-IQ",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 2, 2, 2, 2, 2, 0, 2 },
                 { 0, 1, 11, 15, 11, 15, 4, 5 },
         7, 7,
@@ -9645,7 +9645,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-JO",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 2, 2, 2, 2, 2, 0, 2 },
                 { 0, 1, 11, 15, 11, 15, 4, 5 },
         7, 8,
@@ -9665,7 +9665,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-KM",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 2, 2, 2, 2, 2, 0, 2 },
                 { 0, 1, 11, 15, 11, 15, 4, 5 },
         5, 5,
@@ -9685,7 +9685,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-KW",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 2, 2, 2, 2, 2, 0, 2 },
                 { 0, 1, 11, 15, 11, 15, 4, 5 },
         5, 5,
@@ -9705,7 +9705,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-LB",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 2, 2, 2, 2, 2, 0, 2 },
                 { 0, 1, 11, 15, 11, 15, 4, 5 },
         7, 8,
@@ -9725,7 +9725,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-LY",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 1, 3, 1, 1, 1, 0, 2 },
                 { 0, 1, 11, 12, 13, 14, 4, 5 },
         5, 5,
@@ -9745,7 +9745,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-MA",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 1, 3, 1, 1, 1, 0, 2 },
                 { 0, 1, 11, 12, 13, 14, 4, 5 },
         8, 9,
@@ -9765,7 +9765,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-MR",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 2, 2, 2, 2, 2, 0, 2 },
                 { 0, 1, 11, 15, 11, 15, 4, 5 },
         9, 10,
@@ -9785,7 +9785,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-OM",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 2, 2, 2, 2, 2, 0, 2 },
                 { 0, 1, 11, 15, 11, 15, 4, 5 },
         5, 5,
@@ -9805,7 +9805,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-PS",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 2, 2, 2, 2, 2, 0, 2 },
                 { 0, 1, 11, 15, 11, 15, 4, 5 },
         7, 8,
@@ -9825,7 +9825,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-QA",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 2, 2, 2, 2, 2, 0, 2 },
                 { 0, 1, 11, 15, 11, 15, 4, 5 },
         5, 5,
@@ -9845,7 +9845,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-SA",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 2, 2, 2, 2, 2, 0, 2 },
                 { 0, 1, 11, 15, 11, 15, 4, 5 },
         5, 5,
@@ -9865,7 +9865,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-SD",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 2, 2, 2, 2, 2, 0, 2 },
                 { 0, 1, 11, 15, 11, 15, 4, 5 },
         5, 5,
@@ -9885,7 +9885,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-SO",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 2, 2, 2, 2, 2, 0, 2 },
                 { 0, 1, 11, 15, 11, 15, 4, 5 },
         5, 5,
@@ -9905,7 +9905,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-SS",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 2, 2, 2, 2, 2, 0, 2 },
                 { 0, 1, 11, 15, 11, 15, 4, 5 },
         5, 5,
@@ -9925,7 +9925,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-SY",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 2, 2, 2, 2, 2, 0, 2 },
                 { 0, 1, 11, 15, 11, 15, 4, 5 },
         7, 8,
@@ -9945,7 +9945,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-TD",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 2, 2, 2, 2, 2, 0, 2 },
                 { 0, 1, 11, 15, 11, 15, 4, 5 },
         5, 5,
@@ -9965,7 +9965,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-TN",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 1, 3, 1, 1, 1, 0, 2 },
                 { 0, 1, 11, 12, 13, 14, 4, 5 },
         6, 6,
@@ -9985,7 +9985,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ar-YE",
-        locale_compact_arr_4,
+        localeCompactArray4,
                 { 2, 2, 2, 2, 2, 0, 2 },
                 { 0, 1, 11, 15, 11, 15, 4, 5 },
         5, 5,
@@ -10005,7 +10005,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "arn",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -10025,7 +10025,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "as",
-        locale_compact_arr_5,
+        localeCompactArray5,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 6, 8, 4, 5 },
         10, 11,
@@ -10045,7 +10045,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "asa",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         11, 12,
@@ -10065,7 +10065,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ast",
-        locale_compact_arr_6,
+        localeCompactArray6,
                 { 1, 3, 0, 0, 0, 0, 3 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         12, 13,
@@ -10085,7 +10085,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "az",
-        locale_compact_arr_7,
+        localeCompactArray7,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         13, 14,
@@ -10105,7 +10105,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "az-Arab",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 2, 2, 3, 3, 3, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -10125,7 +10125,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "az-Arab-IQ",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 2, 2, 3, 3, 3, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -10145,7 +10145,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "az-Arab-TR",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 2, 2, 3, 3, 3, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -10165,7 +10165,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "az-Cyrl",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         14, 15,
@@ -10185,7 +10185,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "az-Latn",
-        locale_compact_arr_7,
+        localeCompactArray7,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         13, 14,
@@ -10205,7 +10205,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ba",
-        locale_compact_arr_8,
+        localeCompactArray8,
                 { 0, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         15, 16,
@@ -10225,7 +10225,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bal",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -10245,7 +10245,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bal-Arab",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -10265,7 +10265,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bal-Latn",
-        locale_compact_arr_9,
+        localeCompactArray9,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         16, 17,
@@ -10285,7 +10285,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bas",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         17, 18,
@@ -10305,7 +10305,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "be",
-        locale_compact_arr_10,
+        localeCompactArray10,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         18, 19,
@@ -10325,7 +10325,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "be-tarask",
-        locale_compact_arr_10,
+        localeCompactArray10,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         18, 19,
@@ -10345,7 +10345,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bem",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         19, 20,
@@ -10365,7 +10365,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bew",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -10385,7 +10385,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bez",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 10, 4, 5 },
         20, 21,
@@ -10405,7 +10405,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bg",
-        locale_compact_arr_11,
+        localeCompactArray11,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         21, 22,
@@ -10425,7 +10425,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bgc",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         22, 23,
@@ -10445,7 +10445,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bgn",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 2, 2, 3, 3, 3, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -10465,7 +10465,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bgn-AE",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 2, 2, 3, 3, 3, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -10485,7 +10485,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bgn-AF",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 2, 2, 3, 3, 3, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -10505,7 +10505,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bgn-IR",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 2, 2, 3, 3, 3, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -10525,7 +10525,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bgn-OM",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 2, 2, 3, 3, 3, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -10545,7 +10545,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bho",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         23, 24,
@@ -10565,7 +10565,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "blo",
-        locale_compact_arr_12,
+        localeCompactArray12,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 21, 2, 21, 22, 23 },
         24, 25,
@@ -10585,7 +10585,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "blt",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -10605,7 +10605,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bm",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         25, 26,
@@ -10625,7 +10625,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bm-Nkoo",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -10645,7 +10645,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bn",
-        locale_compact_arr_13,
+        localeCompactArray13,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 24, 4, 5 },
         26, 27,
@@ -10665,7 +10665,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bn-IN",
-        locale_compact_arr_13,
+        localeCompactArray13,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         26, 28,
@@ -10685,7 +10685,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bo",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         27, 29,
@@ -10705,7 +10705,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bo-IN",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         27, 29,
@@ -10725,7 +10725,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bqi",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -10745,7 +10745,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "br",
-        locale_compact_arr_14,
+        localeCompactArray14,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         28, 30,
@@ -10765,7 +10765,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "brx",
-        locale_compact_arr_15,
+        localeCompactArray15,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 6, 8, 4, 5 },
         29, 31,
@@ -10785,7 +10785,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bs",
-        locale_compact_arr_16,
+        localeCompactArray16,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         30, 32,
@@ -10805,7 +10805,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bs-Cyrl",
-        locale_compact_arr_17,
+        localeCompactArray17,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         31, 33,
@@ -10825,7 +10825,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bs-Latn",
-        locale_compact_arr_16,
+        localeCompactArray16,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         30, 32,
@@ -10845,7 +10845,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bss",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -10865,7 +10865,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "bua",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         32, 34,
@@ -10885,7 +10885,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "byn",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -10905,7 +10905,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ca",
-        locale_compact_arr_18,
+        localeCompactArray18,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         33, 35,
@@ -10925,7 +10925,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ca-AD",
-        locale_compact_arr_18,
+        localeCompactArray18,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         33, 35,
@@ -10945,7 +10945,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ca-ES-valencia",
-        locale_compact_arr_18,
+        localeCompactArray18,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         33, 35,
@@ -10965,7 +10965,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ca-FR",
-        locale_compact_arr_18,
+        localeCompactArray18,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         33, 35,
@@ -10985,7 +10985,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ca-IT",
-        locale_compact_arr_18,
+        localeCompactArray18,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         33, 35,
@@ -11005,7 +11005,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "cad",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         34, 36,
@@ -11025,7 +11025,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "cch",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -11045,7 +11045,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ccp",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 24, 4, 5 },
         35, 37,
@@ -11065,7 +11065,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ccp-IN",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 24, 4, 5 },
         35, 37,
@@ -11085,7 +11085,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ce",
-        locale_compact_arr_19,
+        localeCompactArray19,
                 { 0, 0, 0, 0, 0, 0, 4 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         36, 38,
@@ -11105,7 +11105,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ceb",
-        locale_compact_arr_20,
+        localeCompactArray20,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         37, 39,
@@ -11125,7 +11125,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "cgg",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         38, 40,
@@ -11145,7 +11145,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "cho",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -11165,7 +11165,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "chr",
-        locale_compact_arr_21,
+        localeCompactArray21,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         39, 41,
@@ -11185,7 +11185,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "cic",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         40, 42,
@@ -11205,7 +11205,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ckb",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 2, 2, 4, 4, 3, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         41, 43,
@@ -11225,7 +11225,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ckb-IR",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 2, 2, 4, 4, 3, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         41, 43,
@@ -11245,7 +11245,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "co",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -11265,7 +11265,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "cop",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -11285,7 +11285,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "cs",
-        locale_compact_arr_22,
+        localeCompactArray22,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         42, 44,
@@ -11305,7 +11305,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "csw",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         43, 45,
@@ -11325,7 +11325,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "cu",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -11345,7 +11345,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "cv",
-        locale_compact_arr_23,
+        localeCompactArray23,
                 { 1, 1, 0, 0, 0, 0, 5 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         44, 46,
@@ -11365,7 +11365,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "cy",
-        locale_compact_arr_24,
+        localeCompactArray24,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         45, 47,
@@ -11385,7 +11385,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "da",
-        locale_compact_arr_25,
+        localeCompactArray25,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         46, 48,
@@ -11405,7 +11405,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "da-GL",
-        locale_compact_arr_25,
+        localeCompactArray25,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         46, 48,
@@ -11425,7 +11425,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "dav",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         47, 49,
@@ -11445,7 +11445,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "de",
-        locale_compact_arr_26,
+        localeCompactArray26,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         48, 50,
@@ -11465,7 +11465,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "de-AT",
-        locale_compact_arr_27,
+        localeCompactArray27,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 18, 19 },
         49, 51,
@@ -11485,7 +11485,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "de-BE",
-        locale_compact_arr_27,
+        localeCompactArray27,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         48, 50,
@@ -11505,7 +11505,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "de-CH",
-        locale_compact_arr_27,
+        localeCompactArray27,
                 { 0, 4, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 25, 2, 25, 4, 5 },
         48, 50,
@@ -11525,7 +11525,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "de-IT",
-        locale_compact_arr_27,
+        localeCompactArray27,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         49, 51,
@@ -11545,7 +11545,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "de-LI",
-        locale_compact_arr_27,
+        localeCompactArray27,
                 { 0, 4, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         48, 50,
@@ -11565,7 +11565,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "de-LU",
-        locale_compact_arr_27,
+        localeCompactArray27,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         48, 50,
@@ -11585,7 +11585,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "dje",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 10, 4, 5 },
         50, 52,
@@ -11605,7 +11605,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "doi",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         51, 53,
@@ -11625,7 +11625,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "dsb",
-        locale_compact_arr_28,
+        localeCompactArray28,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         52, 54,
@@ -11645,7 +11645,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "dua",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         53, 55,
@@ -11665,7 +11665,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "dv",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -11685,7 +11685,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "dyo",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         54, 56,
@@ -11705,7 +11705,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "dz",
-        locale_compact_arr_29,
+        localeCompactArray29,
                 { 0, 0, 0, 0, 0, 1, 6 },
                 { 0, 1, 6, 7, 6, 7, 18, 19 },
         55, 57,
@@ -11725,7 +11725,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ebu",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         56, 58,
@@ -11745,7 +11745,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ee",
-        locale_compact_arr_30,
+        localeCompactArray30,
                 { 0, 0, 0, 0, 0, 0, 7 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         57, 59,
@@ -11765,7 +11765,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ee-TG",
-        locale_compact_arr_30,
+        localeCompactArray30,
                 { 0, 0, 0, 0, 0, 0, 7 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         57, 59,
@@ -11785,7 +11785,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "el",
-        locale_compact_arr_31,
+        localeCompactArray31,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         58, 60,
@@ -11805,7 +11805,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "el-CY",
-        locale_compact_arr_31,
+        localeCompactArray31,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         58, 60,
@@ -11825,7 +11825,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "el-polyton",
-        locale_compact_arr_31,
+        localeCompactArray31,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         59, 61,
@@ -11845,7 +11845,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en",
-        locale_compact_arr_32,
+        localeCompactArray32,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 62,
@@ -11865,7 +11865,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-001",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -11885,7 +11885,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-150",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         60, 63,
@@ -11905,7 +11905,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-AE",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 62,
@@ -11925,7 +11925,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-AG",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -11945,7 +11945,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-AI",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -11965,7 +11965,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-AS",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 62,
@@ -11985,7 +11985,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-AT",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 18, 19 },
         60, 63,
@@ -12005,7 +12005,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-AU",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 64,
@@ -12025,7 +12025,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-BB",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12045,7 +12045,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-BE",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         60, 63,
@@ -12065,7 +12065,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-BI",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 62,
@@ -12085,7 +12085,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-BM",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12105,7 +12105,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-BS",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12125,7 +12125,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-BW",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12145,7 +12145,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-BZ",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12165,7 +12165,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-CA",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 62,
@@ -12185,7 +12185,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-CC",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12205,7 +12205,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-CH",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 4, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 25, 2, 25, 4, 5 },
         60, 63,
@@ -12225,7 +12225,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-CK",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12245,7 +12245,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-CM",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12265,7 +12265,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-CX",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12285,7 +12285,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-CY",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12305,7 +12305,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-CZ",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         60, 63,
@@ -12325,7 +12325,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-DE",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         60, 63,
@@ -12345,7 +12345,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-DG",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12365,7 +12365,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-DK",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         60, 63,
@@ -12385,7 +12385,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-DM",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12405,7 +12405,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-Dsrt",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         61, 65,
@@ -12425,7 +12425,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-EE",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         60, 63,
@@ -12445,7 +12445,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-ER",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12465,7 +12465,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-ES",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         60, 63,
@@ -12485,7 +12485,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-FI",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         60, 63,
@@ -12505,7 +12505,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-FJ",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12525,7 +12525,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-FK",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12545,7 +12545,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-FM",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12565,7 +12565,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-FR",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         60, 63,
@@ -12585,7 +12585,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-GB",
-        locale_compact_arr_34,
+        localeCompactArray34,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12605,7 +12605,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-GD",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12625,7 +12625,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-GE",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         60, 63,
@@ -12645,7 +12645,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-GG",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12665,7 +12665,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-GH",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12685,7 +12685,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-GI",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12705,7 +12705,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-GM",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12725,7 +12725,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-GS",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12745,7 +12745,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-GU",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 62,
@@ -12765,7 +12765,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-GY",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12785,7 +12785,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-HK",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12805,7 +12805,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-HU",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         60, 63,
@@ -12825,7 +12825,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-ID",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12845,7 +12845,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-IE",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12865,7 +12865,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-IL",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12885,7 +12885,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-IM",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12905,7 +12905,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-IN",
-        locale_compact_arr_35,
+        localeCompactArray35,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12925,7 +12925,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-IO",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12945,7 +12945,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-IT",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         60, 63,
@@ -12965,7 +12965,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-JE",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -12985,7 +12985,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-JM",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13005,7 +13005,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-JP",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 62,
@@ -13025,7 +13025,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-KE",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13045,7 +13045,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-KI",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13065,7 +13065,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-KN",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13085,7 +13085,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-KY",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13105,7 +13105,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-LC",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13125,7 +13125,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-LR",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13145,7 +13145,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-LS",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13165,7 +13165,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-LT",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         60, 63,
@@ -13185,7 +13185,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-LV",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         60, 63,
@@ -13205,7 +13205,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-MG",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13225,7 +13225,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-MH",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 62,
@@ -13245,7 +13245,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-MO",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13265,7 +13265,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-MP",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 62,
@@ -13285,7 +13285,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-MS",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13305,7 +13305,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-MT",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13325,7 +13325,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-MU",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13345,7 +13345,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-MV",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         60, 63,
@@ -13365,7 +13365,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-MW",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13385,7 +13385,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-MY",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13405,7 +13405,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-NA",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13425,7 +13425,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-NF",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13445,7 +13445,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-NG",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13465,7 +13465,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-NL",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 21, 2, 26, 4, 5 },
         60, 63,
@@ -13485,7 +13485,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-NO",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         60, 63,
@@ -13505,7 +13505,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-NR",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13525,7 +13525,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-NU",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13545,7 +13545,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-NZ",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13565,7 +13565,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-PG",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13585,7 +13585,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-PH",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 62,
@@ -13605,7 +13605,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-PK",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13625,7 +13625,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-PL",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         60, 63,
@@ -13645,7 +13645,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-PN",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13665,7 +13665,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-PR",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 62,
@@ -13685,7 +13685,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-PT",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         60, 63,
@@ -13705,7 +13705,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-PW",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13725,7 +13725,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-RO",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         60, 63,
@@ -13745,7 +13745,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-RW",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13765,7 +13765,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-SB",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13785,7 +13785,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-SC",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13805,7 +13805,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-SD",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13825,7 +13825,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-SE",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         60, 63,
@@ -13845,7 +13845,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-SG",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13865,7 +13865,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-SH",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13885,7 +13885,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-Shaw",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         62, 66,
@@ -13905,7 +13905,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-SI",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         60, 63,
@@ -13925,7 +13925,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-SK",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         60, 63,
@@ -13945,7 +13945,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-SL",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13965,7 +13965,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-SS",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -13985,7 +13985,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-SX",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -14005,7 +14005,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-SZ",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -14025,7 +14025,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-TC",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -14045,7 +14045,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-TK",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -14065,7 +14065,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-TO",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -14085,7 +14085,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-TT",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -14105,7 +14105,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-TV",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -14125,7 +14125,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-TZ",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -14145,7 +14145,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-UA",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         60, 63,
@@ -14165,7 +14165,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-UG",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -14185,7 +14185,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-UM",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 62,
@@ -14205,7 +14205,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-VC",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -14225,7 +14225,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-VG",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -14245,7 +14245,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-VI",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 62,
@@ -14265,7 +14265,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-VU",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -14285,7 +14285,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-WS",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -14305,7 +14305,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-ZA",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -14325,7 +14325,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-ZM",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -14345,7 +14345,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "en-ZW",
-        locale_compact_arr_33,
+        localeCompactArray33,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         60, 63,
@@ -14365,7 +14365,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "eo",
-        locale_compact_arr_36,
+        localeCompactArray36,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 27, 28, 27, 29, 4, 5 },
         63, 67,
@@ -14385,7 +14385,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es",
-        locale_compact_arr_37,
+        localeCompactArray37,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         64, 68,
@@ -14405,7 +14405,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-419",
-        locale_compact_arr_38,
+        localeCompactArray38,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         64, 68,
@@ -14425,7 +14425,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-AR",
-        locale_compact_arr_38,
+        localeCompactArray38,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 26, 4, 5 },
         64, 68,
@@ -14445,7 +14445,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-BO",
-        locale_compact_arr_38,
+        localeCompactArray38,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         64, 68,
@@ -14465,7 +14465,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-BR",
-        locale_compact_arr_38,
+        localeCompactArray38,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         64, 68,
@@ -14485,7 +14485,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-BZ",
-        locale_compact_arr_38,
+        localeCompactArray38,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         64, 68,
@@ -14505,7 +14505,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-CL",
-        locale_compact_arr_38,
+        localeCompactArray38,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 25, 6, 25, 4, 5 },
         64, 68,
@@ -14525,7 +14525,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-CO",
-        locale_compact_arr_38,
+        localeCompactArray38,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         64, 68,
@@ -14545,7 +14545,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-CR",
-        locale_compact_arr_38,
+        localeCompactArray38,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         64, 68,
@@ -14565,7 +14565,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-CU",
-        locale_compact_arr_38,
+        localeCompactArray38,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         64, 68,
@@ -14585,7 +14585,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-DO",
-        locale_compact_arr_38,
+        localeCompactArray38,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         64, 68,
@@ -14605,7 +14605,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-EA",
-        locale_compact_arr_37,
+        localeCompactArray37,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         64, 68,
@@ -14625,7 +14625,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-EC",
-        locale_compact_arr_38,
+        localeCompactArray38,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 25, 6, 25, 4, 5 },
         64, 68,
@@ -14645,7 +14645,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-GQ",
-        locale_compact_arr_37,
+        localeCompactArray37,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 18, 19 },
         64, 68,
@@ -14665,7 +14665,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-GT",
-        locale_compact_arr_38,
+        localeCompactArray38,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         64, 68,
@@ -14685,7 +14685,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-HN",
-        locale_compact_arr_38,
+        localeCompactArray38,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         64, 68,
@@ -14705,7 +14705,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-IC",
-        locale_compact_arr_37,
+        localeCompactArray37,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         64, 68,
@@ -14725,7 +14725,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-MX",
-        locale_compact_arr_39,
+        localeCompactArray39,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         64, 69,
@@ -14745,7 +14745,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-NI",
-        locale_compact_arr_38,
+        localeCompactArray38,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         64, 68,
@@ -14765,7 +14765,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-PA",
-        locale_compact_arr_38,
+        localeCompactArray38,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         64, 68,
@@ -14785,7 +14785,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-PE",
-        locale_compact_arr_38,
+        localeCompactArray38,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         65, 70,
@@ -14805,7 +14805,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-PH",
-        locale_compact_arr_37,
+        localeCompactArray37,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         64, 68,
@@ -14825,7 +14825,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-PR",
-        locale_compact_arr_38,
+        localeCompactArray38,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         64, 68,
@@ -14845,7 +14845,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-PY",
-        locale_compact_arr_38,
+        localeCompactArray38,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 21, 2, 21, 4, 5 },
         64, 71,
@@ -14865,7 +14865,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-SV",
-        locale_compact_arr_38,
+        localeCompactArray38,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         64, 68,
@@ -14885,7 +14885,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-US",
-        locale_compact_arr_40,
+        localeCompactArray40,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         64, 68,
@@ -14905,7 +14905,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-UY",
-        locale_compact_arr_38,
+        localeCompactArray38,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 26, 4, 5 },
         65, 70,
@@ -14925,7 +14925,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "es-VE",
-        locale_compact_arr_38,
+        localeCompactArray38,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 25, 6, 25, 4, 5 },
         64, 71,
@@ -14945,7 +14945,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "et",
-        locale_compact_arr_41,
+        localeCompactArray41,
                 { 1, 1, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         66, 72,
@@ -14965,7 +14965,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "eu",
-        locale_compact_arr_42,
+        localeCompactArray42,
                 { 1, 3, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 22, 30 },
         67, 73,
@@ -14985,7 +14985,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ewo",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         68, 74,
@@ -15005,7 +15005,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fa",
-        locale_compact_arr_43,
+        localeCompactArray43,
                 { 2, 2, 1, 6, 3, 0, 8 },
                 { 0, 1, 31, 32, 33, 34, 4, 5 },
         69, 75,
@@ -15025,7 +15025,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fa-AF",
-        locale_compact_arr_43,
+        localeCompactArray43,
                 { 2, 2, 1, 6, 3, 0, 8 },
                 { 0, 1, 2, 3, 2, 34, 4, 5 },
         70, 76,
@@ -15045,7 +15045,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         71, 77,
@@ -15065,7 +15065,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Adlm",
-        locale_compact_arr_44,
+        localeCompactArray44,
                 { 0, 6, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         72, 78,
@@ -15085,7 +15085,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Adlm-BF",
-        locale_compact_arr_44,
+        localeCompactArray44,
                 { 0, 6, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         72, 78,
@@ -15105,7 +15105,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Adlm-CM",
-        locale_compact_arr_44,
+        localeCompactArray44,
                 { 0, 6, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         72, 78,
@@ -15125,7 +15125,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Adlm-GH",
-        locale_compact_arr_44,
+        localeCompactArray44,
                 { 0, 6, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         72, 78,
@@ -15145,7 +15145,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Adlm-GM",
-        locale_compact_arr_44,
+        localeCompactArray44,
                 { 0, 6, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         72, 78,
@@ -15165,7 +15165,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Adlm-GW",
-        locale_compact_arr_44,
+        localeCompactArray44,
                 { 0, 6, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         72, 78,
@@ -15185,7 +15185,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Adlm-LR",
-        locale_compact_arr_44,
+        localeCompactArray44,
                 { 0, 6, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         72, 78,
@@ -15205,7 +15205,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Adlm-MR",
-        locale_compact_arr_44,
+        localeCompactArray44,
                 { 0, 6, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         72, 78,
@@ -15225,7 +15225,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Adlm-NE",
-        locale_compact_arr_44,
+        localeCompactArray44,
                 { 0, 6, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         72, 78,
@@ -15245,7 +15245,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Adlm-NG",
-        locale_compact_arr_44,
+        localeCompactArray44,
                 { 0, 6, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         72, 78,
@@ -15265,7 +15265,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Adlm-SL",
-        locale_compact_arr_44,
+        localeCompactArray44,
                 { 0, 6, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         72, 78,
@@ -15285,7 +15285,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Adlm-SN",
-        locale_compact_arr_44,
+        localeCompactArray44,
                 { 0, 6, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         72, 78,
@@ -15305,7 +15305,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Latn",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         71, 77,
@@ -15325,7 +15325,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Latn-BF",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         71, 77,
@@ -15345,7 +15345,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Latn-CM",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         71, 77,
@@ -15365,7 +15365,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Latn-GH",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         71, 77,
@@ -15385,7 +15385,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Latn-GM",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         71, 77,
@@ -15405,7 +15405,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Latn-GN",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         71, 77,
@@ -15425,7 +15425,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Latn-GW",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         71, 77,
@@ -15445,7 +15445,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Latn-LR",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         71, 77,
@@ -15465,7 +15465,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Latn-MR",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         71, 77,
@@ -15485,7 +15485,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Latn-NE",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         71, 77,
@@ -15505,7 +15505,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Latn-NG",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         71, 77,
@@ -15525,7 +15525,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ff-Latn-SL",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         71, 77,
@@ -15545,7 +15545,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fi",
-        locale_compact_arr_45,
+        localeCompactArray45,
                 { 1, 1, 0, 5, 0, 0, 9 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         73, 79,
@@ -15565,7 +15565,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fil",
-        locale_compact_arr_46,
+        localeCompactArray46,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         74, 80,
@@ -15585,7 +15585,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fo",
-        locale_compact_arr_47,
+        localeCompactArray47,
                 { 1, 3, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         75, 81,
@@ -15605,7 +15605,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fo-DK",
-        locale_compact_arr_47,
+        localeCompactArray47,
                 { 1, 3, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         75, 81,
@@ -15625,7 +15625,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr",
-        locale_compact_arr_48,
+        localeCompactArray48,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -15645,7 +15645,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-BE",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -15665,7 +15665,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-BF",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -15685,7 +15685,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-BI",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -15705,7 +15705,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-BJ",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -15725,7 +15725,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-BL",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -15745,7 +15745,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-CA",
-        locale_compact_arr_50,
+        localeCompactArray50,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 83,
@@ -15765,7 +15765,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-CD",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -15785,7 +15785,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-CF",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -15805,7 +15805,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-CG",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -15825,7 +15825,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-CH",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 4, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         76, 82,
@@ -15845,7 +15845,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-CI",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -15865,7 +15865,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-CM",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -15885,7 +15885,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-DJ",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -15905,7 +15905,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-DZ",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -15925,7 +15925,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-GA",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -15945,7 +15945,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-GF",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -15965,7 +15965,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-GN",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -15985,7 +15985,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-GP",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16005,7 +16005,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-GQ",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16025,7 +16025,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-HT",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16045,7 +16045,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-KM",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16065,7 +16065,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-LU",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16085,7 +16085,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-MA",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 84,
@@ -16105,7 +16105,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-MC",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16125,7 +16125,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-MF",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16145,7 +16145,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-MG",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16165,7 +16165,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-ML",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16185,7 +16185,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-MQ",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16205,7 +16205,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-MR",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16225,7 +16225,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-MU",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16245,7 +16245,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-NC",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16265,7 +16265,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-NE",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16285,7 +16285,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-PF",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16305,7 +16305,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-PM",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16325,7 +16325,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-RE",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16345,7 +16345,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-RW",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16365,7 +16365,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-SC",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16385,7 +16385,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-SN",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16405,7 +16405,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-SY",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16425,7 +16425,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-TD",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16445,7 +16445,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-TG",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16465,7 +16465,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-TN",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16485,7 +16485,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-VU",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16505,7 +16505,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-WF",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16525,7 +16525,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fr-YT",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -16545,7 +16545,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "frr",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -16565,7 +16565,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fur",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         77, 85,
@@ -16585,7 +16585,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "fy",
-        locale_compact_arr_51,
+        localeCompactArray51,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 35, 2, 26, 4, 5 },
         78, 86,
@@ -16605,7 +16605,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ga",
-        locale_compact_arr_52,
+        localeCompactArray52,
                 { 0, 0, 0, 0, 0, 0, 10 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         79, 87,
@@ -16625,7 +16625,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ga-GB",
-        locale_compact_arr_52,
+        localeCompactArray52,
                 { 0, 0, 0, 0, 0, 0, 10 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         79, 87,
@@ -16645,7 +16645,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "gaa",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         80, 88,
@@ -16665,7 +16665,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "gd",
-        locale_compact_arr_53,
+        localeCompactArray53,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         81, 89,
@@ -16685,7 +16685,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "gez",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -16705,7 +16705,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "gez-ER",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -16725,7 +16725,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "gl",
-        locale_compact_arr_54,
+        localeCompactArray54,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         82, 90,
@@ -16745,7 +16745,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "gn",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         83, 91,
@@ -16765,7 +16765,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "gsw",
-        locale_compact_arr_55,
+        localeCompactArray55,
                 { 0, 4, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         84, 92,
@@ -16785,7 +16785,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "gsw-FR",
-        locale_compact_arr_55,
+        localeCompactArray55,
                 { 0, 4, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         84, 92,
@@ -16805,7 +16805,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "gsw-LI",
-        locale_compact_arr_55,
+        localeCompactArray55,
                 { 0, 4, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         84, 92,
@@ -16825,7 +16825,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "gu",
-        locale_compact_arr_56,
+        localeCompactArray56,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         85, 93,
@@ -16845,7 +16845,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "guz",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         86, 94,
@@ -16865,7 +16865,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "gv",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         87, 95,
@@ -16885,7 +16885,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ha",
-        locale_compact_arr_57,
+        localeCompactArray57,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         88, 96,
@@ -16905,7 +16905,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ha-Arab",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -16925,7 +16925,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ha-Arab-SD",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -16945,7 +16945,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ha-GH",
-        locale_compact_arr_57,
+        localeCompactArray57,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         88, 96,
@@ -16965,7 +16965,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ha-NE",
-        locale_compact_arr_57,
+        localeCompactArray57,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         88, 96,
@@ -16985,7 +16985,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "haw",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         89, 97,
@@ -17005,7 +17005,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "he",
-        locale_compact_arr_58,
+        localeCompactArray58,
                 { 0, 0, 1, 1, 0, 0, 0 },
                 { 0, 1, 36, 37, 36, 37, 4, 5 },
         90, 98,
@@ -17025,7 +17025,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "hi",
-        locale_compact_arr_59,
+        localeCompactArray59,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         91, 99,
@@ -17045,7 +17045,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "hi-Latn",
-        locale_compact_arr_60,
+        localeCompactArray60,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         60, 62,
@@ -17065,7 +17065,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "hnj",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         92, 100,
@@ -17085,7 +17085,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "hnj-Hmnp",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         92, 100,
@@ -17105,7 +17105,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "hr",
-        locale_compact_arr_61,
+        localeCompactArray61,
                 { 1, 3, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         93, 101,
@@ -17125,7 +17125,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "hr-BA",
-        locale_compact_arr_61,
+        localeCompactArray61,
                 { 1, 3, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         93, 101,
@@ -17145,7 +17145,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "hsb",
-        locale_compact_arr_28,
+        localeCompactArray28,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         94, 102,
@@ -17165,7 +17165,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ht",
-        locale_compact_arr_49,
+        localeCompactArray49,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         76, 82,
@@ -17185,7 +17185,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "hu",
-        locale_compact_arr_62,
+        localeCompactArray62,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         95, 103,
@@ -17205,7 +17205,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "hy",
-        locale_compact_arr_63,
+        localeCompactArray63,
                 { 1, 1, 0, 0, 0, 0, 11 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         96, 104,
@@ -17225,7 +17225,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ia",
-        locale_compact_arr_64,
+        localeCompactArray64,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 26, 4, 5 },
         97, 105,
@@ -17245,7 +17245,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "id",
-        locale_compact_arr_65,
+        localeCompactArray65,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         98, 106,
@@ -17265,7 +17265,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ie",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 21, 2, 21, 4, 5 },
         99, 107,
@@ -17285,7 +17285,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ig",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         100, 108,
@@ -17305,7 +17305,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ii",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         101, 109,
@@ -17325,7 +17325,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "io",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -17345,7 +17345,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "is",
-        locale_compact_arr_66,
+        localeCompactArray66,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         102, 110,
@@ -17365,7 +17365,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "it",
-        locale_compact_arr_67,
+        localeCompactArray67,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         103, 111,
@@ -17385,7 +17385,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "it-CH",
-        locale_compact_arr_67,
+        localeCompactArray67,
                 { 0, 4, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 25, 2, 25, 4, 5 },
         103, 111,
@@ -17405,7 +17405,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "it-SM",
-        locale_compact_arr_67,
+        localeCompactArray67,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         103, 111,
@@ -17425,7 +17425,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "it-VA",
-        locale_compact_arr_67,
+        localeCompactArray67,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         103, 111,
@@ -17445,7 +17445,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "iu",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -17465,7 +17465,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "iu-Latn",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -17485,7 +17485,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ja",
-        locale_compact_arr_68,
+        localeCompactArray68,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         104, 112,
@@ -17505,7 +17505,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ja-JP",
-        locale_compact_arr_68,
+        localeCompactArray68,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         104, 112,
@@ -17525,7 +17525,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "jbo",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -17545,7 +17545,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "jgo",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         105, 113,
@@ -17565,7 +17565,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "jmc",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         106, 114,
@@ -17585,7 +17585,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "jv",
-        locale_compact_arr_69,
+        localeCompactArray69,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         98, 115,
@@ -17605,7 +17605,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ka",
-        locale_compact_arr_70,
+        localeCompactArray70,
                 { 1, 1, 0, 0, 0, 0, 12 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         107, 116,
@@ -17625,7 +17625,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kaa",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         36, 38,
@@ -17645,7 +17645,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kaa-Cyrl",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         36, 38,
@@ -17665,7 +17665,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kaa-Latn",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -17685,7 +17685,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kab",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 10, 4, 5 },
         108, 117,
@@ -17705,7 +17705,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kaj",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -17725,7 +17725,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kam",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         109, 118,
@@ -17745,7 +17745,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kcg",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -17765,7 +17765,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kde",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         110, 114,
@@ -17785,7 +17785,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kea",
-        locale_compact_arr_71,
+        localeCompactArray71,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         111, 119,
@@ -17805,7 +17805,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kek",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         112, 120,
@@ -17825,7 +17825,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ken",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -17845,7 +17845,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kgp",
-        locale_compact_arr_72,
+        localeCompactArray72,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         113, 121,
@@ -17865,7 +17865,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "khq",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 10, 4, 5 },
         50, 52,
@@ -17885,7 +17885,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ki",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         114, 122,
@@ -17905,7 +17905,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kk",
-        locale_compact_arr_73,
+        localeCompactArray73,
                 { 1, 1, 0, 0, 0, 0, 13 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         115, 123,
@@ -17925,7 +17925,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kk-Arab",
-        locale_compact_arr_74,
+        localeCompactArray74,
                 { 0, 0, 0, 0, 0, 0, 14 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         116, 124,
@@ -17945,7 +17945,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kk-Cyrl",
-        locale_compact_arr_73,
+        localeCompactArray73,
                 { 1, 1, 0, 0, 0, 0, 13 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         115, 123,
@@ -17965,7 +17965,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kk-KZ",
-        locale_compact_arr_73,
+        localeCompactArray73,
                 { 1, 1, 0, 0, 0, 0, 13 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         115, 123,
@@ -17985,7 +17985,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kkj",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         117, 125,
@@ -18005,7 +18005,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kl",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 25, 6, 25, 18, 19 },
         118, 126,
@@ -18025,7 +18025,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kln",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         119, 127,
@@ -18045,7 +18045,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "km",
-        locale_compact_arr_75,
+        localeCompactArray75,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 24, 4, 5 },
         120, 128,
@@ -18065,7 +18065,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kn",
-        locale_compact_arr_76,
+        localeCompactArray76,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         121, 129,
@@ -18085,7 +18085,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ko",
-        locale_compact_arr_77,
+        localeCompactArray77,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         122, 130,
@@ -18105,7 +18105,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ko-CN",
-        locale_compact_arr_78,
+        localeCompactArray78,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         122, 130,
@@ -18125,7 +18125,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ko-KP",
-        locale_compact_arr_78,
+        localeCompactArray78,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         122, 130,
@@ -18145,7 +18145,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ko-KR",
-        locale_compact_arr_77,
+        localeCompactArray77,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         122, 130,
@@ -18165,7 +18165,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kok",
-        locale_compact_arr_79,
+        localeCompactArray79,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         123, 131,
@@ -18185,7 +18185,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kok-Deva",
-        locale_compact_arr_79,
+        localeCompactArray79,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         123, 131,
@@ -18205,7 +18205,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kok-Latn",
-        locale_compact_arr_80,
+        localeCompactArray80,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         124, 132,
@@ -18225,7 +18225,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kpe",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -18245,7 +18245,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kpe-GN",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -18265,7 +18265,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ks",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 2, 2, 3, 3, 3, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         125, 133,
@@ -18285,7 +18285,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ks-Arab",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 2, 2, 3, 3, 3, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         125, 133,
@@ -18305,7 +18305,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ks-Deva",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         126, 134,
@@ -18325,7 +18325,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ksb",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 10, 4, 5 },
         127, 114,
@@ -18345,7 +18345,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ksf",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         128, 135,
@@ -18365,7 +18365,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ksh",
-        locale_compact_arr_81,
+        localeCompactArray81,
                 { 1, 1, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         129, 136,
@@ -18385,7 +18385,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ku",
-        locale_compact_arr_82,
+        localeCompactArray82,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 38, 39 },
         130, 137,
@@ -18405,7 +18405,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ku-Arab",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -18425,7 +18425,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ku-Arab-IR",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -18445,7 +18445,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ku-Latn",
-        locale_compact_arr_82,
+        localeCompactArray82,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 38, 39 },
         130, 137,
@@ -18465,7 +18465,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ku-Latn-IQ",
-        locale_compact_arr_82,
+        localeCompactArray82,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 38, 39 },
         130, 137,
@@ -18485,7 +18485,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ku-Latn-SY",
-        locale_compact_arr_82,
+        localeCompactArray82,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 38, 39 },
         130, 137,
@@ -18505,7 +18505,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ku-TR",
-        locale_compact_arr_82,
+        localeCompactArray82,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 38, 39 },
         130, 137,
@@ -18525,7 +18525,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kw",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         131, 138,
@@ -18545,7 +18545,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kxv",
-        locale_compact_arr_83,
+        localeCompactArray83,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         132, 139,
@@ -18565,7 +18565,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kxv-Deva",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         133, 140,
@@ -18585,7 +18585,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kxv-Latn",
-        locale_compact_arr_83,
+        localeCompactArray83,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         132, 139,
@@ -18605,7 +18605,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kxv-Orya",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         134, 141,
@@ -18625,7 +18625,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "kxv-Telu",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         135, 142,
@@ -18645,7 +18645,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ky",
-        locale_compact_arr_84,
+        localeCompactArray84,
                 { 1, 1, 0, 0, 0, 0, 15 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         36, 143,
@@ -18665,7 +18665,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "la",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -18685,7 +18685,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "lag",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         136, 144,
@@ -18705,7 +18705,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "lb",
-        locale_compact_arr_85,
+        localeCompactArray85,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         137, 145,
@@ -18725,7 +18725,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "lg",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 10, 4, 5 },
         138, 146,
@@ -18745,7 +18745,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "lij",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         139, 147,
@@ -18765,7 +18765,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "lkt",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         140, 148,
@@ -18785,7 +18785,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "lld",
-        locale_compact_arr_86,
+        localeCompactArray86,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         141, 149,
@@ -18805,7 +18805,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "lmo",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 4, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         142, 150,
@@ -18825,7 +18825,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ln",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         143, 151,
@@ -18845,7 +18845,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ln-AO",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         143, 151,
@@ -18865,7 +18865,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ln-CF",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         143, 151,
@@ -18885,7 +18885,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ln-CG",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         143, 151,
@@ -18905,7 +18905,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "lo",
-        locale_compact_arr_87,
+        localeCompactArray87,
                 { 1, 3, 0, 0, 0, 0, 16 },
                 { 0, 1, 6, 25, 6, 25, 4, 5 },
         144, 152,
@@ -18925,7 +18925,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "lrc",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 2, 2, 3, 3, 3, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         145, 153,
@@ -18945,7 +18945,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "lrc-IQ",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 2, 2, 3, 3, 3, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         145, 153,
@@ -18965,7 +18965,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "lt",
-        locale_compact_arr_88,
+        localeCompactArray88,
                 { 1, 1, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         146, 154,
@@ -18985,7 +18985,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ltg",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -19005,7 +19005,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "lu",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 10, 4, 5 },
         147, 155,
@@ -19025,7 +19025,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "luo",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 10, 4, 5 },
         148, 156,
@@ -19045,7 +19045,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "luy",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 40, 6, 40, 4, 5 },
         11, 157,
@@ -19065,7 +19065,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "lv",
-        locale_compact_arr_89,
+        localeCompactArray89,
                 { 1, 1, 0, 0, 0, 0, 17 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         149, 158,
@@ -19085,7 +19085,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "lzz",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -19105,7 +19105,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mai",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         150, 159,
@@ -19125,7 +19125,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mas",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         151, 160,
@@ -19145,7 +19145,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mas-TZ",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         151, 160,
@@ -19165,7 +19165,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mdf",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -19185,7 +19185,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mer",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         152, 161,
@@ -19205,7 +19205,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mfe",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         153, 162,
@@ -19225,7 +19225,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mg",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 6, 7, 4, 5 },
         154, 163,
@@ -19245,7 +19245,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mgh",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         155, 164,
@@ -19265,7 +19265,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mgo",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         156, 165,
@@ -19285,7 +19285,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mhn",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -19305,7 +19305,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mi",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         157, 166,
@@ -19325,7 +19325,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mic",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -19345,7 +19345,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mk",
-        locale_compact_arr_90,
+        localeCompactArray90,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         158, 167,
@@ -19365,7 +19365,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ml",
-        locale_compact_arr_91,
+        localeCompactArray91,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         159, 168,
@@ -19385,7 +19385,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mn",
-        locale_compact_arr_92,
+        localeCompactArray92,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         160, 169,
@@ -19405,7 +19405,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mn-Mong",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -19425,7 +19425,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mn-Mong-MN",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         161, 170,
@@ -19445,7 +19445,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mni",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         162, 171,
@@ -19465,7 +19465,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mni-Beng",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         162, 171,
@@ -19485,7 +19485,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mni-Mtei",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -19505,7 +19505,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "moh",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -19525,7 +19525,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mr",
-        locale_compact_arr_93,
+        localeCompactArray93,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         163, 172,
@@ -19545,7 +19545,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ms",
-        locale_compact_arr_94,
+        localeCompactArray94,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         164, 173,
@@ -19565,7 +19565,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ms-Arab",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         0, 0,
@@ -19585,7 +19585,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ms-Arab-BN",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 6, 8, 4, 5 },
         0, 0,
@@ -19605,7 +19605,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ms-BN",
-        locale_compact_arr_94,
+        localeCompactArray94,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 6, 8, 4, 5 },
         164, 173,
@@ -19625,7 +19625,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ms-ID",
-        locale_compact_arr_94,
+        localeCompactArray94,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         164, 173,
@@ -19645,7 +19645,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ms-SG",
-        locale_compact_arr_94,
+        localeCompactArray94,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         164, 173,
@@ -19665,7 +19665,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mt",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         165, 174,
@@ -19685,7 +19685,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mua",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         166, 175,
@@ -19705,7 +19705,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mus",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         167, 176,
@@ -19725,7 +19725,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mww",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -19745,7 +19745,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mww-Hmnp",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -19765,7 +19765,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "my",
-        locale_compact_arr_95,
+        localeCompactArray95,
                 { 0, 0, 0, 0, 0, 0, 18 },
                 { 0, 1, 16, 17, 2, 3, 4, 5 },
         168, 177,
@@ -19785,7 +19785,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "myv",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -19805,7 +19805,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "mzn",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 2, 2, 3, 3, 3, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         169, 75,
@@ -19825,7 +19825,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "naq",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         170, 62,
@@ -19845,7 +19845,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "nb",
-        locale_compact_arr_96,
+        localeCompactArray96,
                 { 1, 1, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 2, 26, 18, 19 },
         171, 178,
@@ -19865,7 +19865,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "nb-SJ",
-        locale_compact_arr_96,
+        localeCompactArray96,
                 { 1, 1, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 2, 26, 18, 19 },
         171, 178,
@@ -19885,7 +19885,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "nd",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         172, 179,
@@ -19905,7 +19905,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "nds",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         173, 180,
@@ -19925,7 +19925,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "nds-NL",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         173, 180,
@@ -19945,7 +19945,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ne",
-        locale_compact_arr_97,
+        localeCompactArray97,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         174, 181,
@@ -19965,7 +19965,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ne-IN",
-        locale_compact_arr_97,
+        localeCompactArray97,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         174, 181,
@@ -19985,7 +19985,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "nl",
-        locale_compact_arr_98,
+        localeCompactArray98,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 21, 2, 26, 4, 5 },
         175, 182,
@@ -20005,7 +20005,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "nl-AW",
-        locale_compact_arr_98,
+        localeCompactArray98,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 21, 2, 26, 4, 5 },
         175, 182,
@@ -20025,7 +20025,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "nl-BE",
-        locale_compact_arr_98,
+        localeCompactArray98,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 21, 2, 26, 4, 5 },
         175, 182,
@@ -20045,7 +20045,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "nl-BQ",
-        locale_compact_arr_98,
+        localeCompactArray98,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 21, 2, 26, 4, 5 },
         175, 182,
@@ -20065,7 +20065,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "nl-CW",
-        locale_compact_arr_98,
+        localeCompactArray98,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 21, 2, 26, 4, 5 },
         175, 182,
@@ -20085,7 +20085,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "nl-SR",
-        locale_compact_arr_98,
+        localeCompactArray98,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 21, 2, 26, 4, 5 },
         175, 182,
@@ -20105,7 +20105,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "nl-SX",
-        locale_compact_arr_98,
+        localeCompactArray98,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 21, 2, 26, 4, 5 },
         175, 182,
@@ -20125,7 +20125,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "nmg",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         176, 183,
@@ -20145,7 +20145,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "nn",
-        locale_compact_arr_99,
+        localeCompactArray99,
                 { 1, 1, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 2, 26, 18, 19 },
         171, 178,
@@ -20165,7 +20165,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "nnh",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         177, 184,
@@ -20185,7 +20185,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "no",
-        locale_compact_arr_96,
+        localeCompactArray96,
                 { 1, 1, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 2, 26, 18, 19 },
         171, 178,
@@ -20205,7 +20205,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "nqo",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 7, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         178, 185,
@@ -20225,7 +20225,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "nr",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         0, 0,
@@ -20245,7 +20245,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "nso",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 6, 7, 4, 5 },
         179, 186,
@@ -20265,7 +20265,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "nus",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         180, 187,
@@ -20285,7 +20285,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "nv",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -20305,7 +20305,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ny",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -20325,7 +20325,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "nyn",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         38, 40,
@@ -20345,7 +20345,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "oc",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 10, 41, 42 },
         181, 188,
@@ -20365,7 +20365,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "oc-ES",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 10, 41, 42 },
         181, 188,
@@ -20385,7 +20385,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "oka",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -20405,7 +20405,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "oka-US",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -20425,7 +20425,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "om",
-        locale_compact_arr_100,
+        localeCompactArray100,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         182, 189,
@@ -20445,7 +20445,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "om-KE",
-        locale_compact_arr_100,
+        localeCompactArray100,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         182, 189,
@@ -20465,7 +20465,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "or",
-        locale_compact_arr_101,
+        localeCompactArray101,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         183, 190,
@@ -20485,7 +20485,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "os",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 19 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         184, 191,
@@ -20505,7 +20505,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "os-RU",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 19 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         184, 191,
@@ -20525,7 +20525,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "osa",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         185, 192,
@@ -20545,7 +20545,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pa",
-        locale_compact_arr_102,
+        localeCompactArray102,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 2, 3, 4, 5 },
         186, 193,
@@ -20565,7 +20565,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pa-Arab",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 2, 2, 3, 3, 3, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         187, 194,
@@ -20585,7 +20585,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pa-Guru",
-        locale_compact_arr_102,
+        localeCompactArray102,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 2, 3, 4, 5 },
         186, 193,
@@ -20605,7 +20605,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pap",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         188, 195,
@@ -20625,7 +20625,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pap-AW",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         188, 195,
@@ -20645,7 +20645,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pcm",
-        locale_compact_arr_103,
+        localeCompactArray103,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         189, 196,
@@ -20665,7 +20665,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pi",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -20685,7 +20685,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pi-Latn",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -20705,7 +20705,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pis",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         190, 197,
@@ -20725,7 +20725,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pl",
-        locale_compact_arr_104,
+        localeCompactArray104,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         191, 198,
@@ -20745,7 +20745,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pms",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         192, 199,
@@ -20765,7 +20765,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "prg",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         193, 200,
@@ -20785,7 +20785,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ps",
-        locale_compact_arr_105,
+        localeCompactArray105,
                 { 2, 2, 3, 3, 3, 0, 0 },
                 { 0, 1, 2, 3, 6, 8, 4, 5 },
         194, 201,
@@ -20805,7 +20805,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ps-PK",
-        locale_compact_arr_105,
+        localeCompactArray105,
                 { 2, 2, 3, 3, 3, 0, 0 },
                 { 0, 1, 2, 3, 6, 8, 4, 5 },
         194, 201,
@@ -20825,7 +20825,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pt",
-        locale_compact_arr_106,
+        localeCompactArray106,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         195, 202,
@@ -20845,7 +20845,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pt-AO",
-        locale_compact_arr_107,
+        localeCompactArray107,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         195, 202,
@@ -20865,7 +20865,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pt-CH",
-        locale_compact_arr_107,
+        localeCompactArray107,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         195, 202,
@@ -20885,7 +20885,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pt-CV",
-        locale_compact_arr_107,
+        localeCompactArray107,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         195, 202,
@@ -20905,7 +20905,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pt-GQ",
-        locale_compact_arr_107,
+        localeCompactArray107,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         195, 202,
@@ -20925,7 +20925,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pt-GW",
-        locale_compact_arr_107,
+        localeCompactArray107,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         195, 202,
@@ -20945,7 +20945,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pt-LU",
-        locale_compact_arr_107,
+        localeCompactArray107,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         195, 202,
@@ -20965,7 +20965,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pt-MO",
-        locale_compact_arr_107,
+        localeCompactArray107,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         195, 202,
@@ -20985,7 +20985,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pt-MZ",
-        locale_compact_arr_107,
+        localeCompactArray107,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         195, 202,
@@ -21005,7 +21005,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pt-PT",
-        locale_compact_arr_107,
+        localeCompactArray107,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         195, 202,
@@ -21025,7 +21025,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pt-ST",
-        locale_compact_arr_107,
+        localeCompactArray107,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         195, 202,
@@ -21045,7 +21045,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "pt-TL",
-        locale_compact_arr_107,
+        localeCompactArray107,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         195, 202,
@@ -21065,7 +21065,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "qu",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 18, 19 },
         196, 203,
@@ -21085,7 +21085,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "qu-BO",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 18, 19 },
         196, 203,
@@ -21105,7 +21105,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "qu-EC",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 18, 19 },
         196, 203,
@@ -21125,7 +21125,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "quc",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -21145,7 +21145,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "raj",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         23, 24,
@@ -21165,7 +21165,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "rhg",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -21185,7 +21185,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "rhg-Rohg",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -21205,7 +21205,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "rhg-Rohg-BD",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -21225,7 +21225,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "rif",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -21245,7 +21245,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "rm",
-        locale_compact_arr_108,
+        localeCompactArray108,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         197, 204,
@@ -21265,7 +21265,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "rn",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 10, 18, 19 },
         198, 205,
@@ -21285,7 +21285,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ro",
-        locale_compact_arr_109,
+        localeCompactArray109,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         199, 206,
@@ -21305,7 +21305,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ro-MD",
-        locale_compact_arr_109,
+        localeCompactArray109,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         199, 206,
@@ -21325,7 +21325,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "rof",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         200, 207,
@@ -21345,7 +21345,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ru",
-        locale_compact_arr_110,
+        localeCompactArray110,
                 { 1, 1, 0, 0, 0, 0, 20 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         201, 208,
@@ -21365,7 +21365,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ru-BY",
-        locale_compact_arr_110,
+        localeCompactArray110,
                 { 1, 1, 0, 0, 0, 0, 20 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         201, 208,
@@ -21385,7 +21385,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ru-KG",
-        locale_compact_arr_110,
+        localeCompactArray110,
                 { 1, 1, 0, 0, 0, 0, 20 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         201, 208,
@@ -21405,7 +21405,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ru-KZ",
-        locale_compact_arr_110,
+        localeCompactArray110,
                 { 1, 1, 0, 0, 0, 0, 20 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         201, 208,
@@ -21425,7 +21425,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ru-MD",
-        locale_compact_arr_110,
+        localeCompactArray110,
                 { 1, 1, 0, 0, 0, 0, 20 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         201, 208,
@@ -21445,7 +21445,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ru-UA",
-        locale_compact_arr_110,
+        localeCompactArray110,
                 { 1, 1, 0, 0, 0, 0, 20 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         201, 208,
@@ -21465,7 +21465,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "rw",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         202, 205,
@@ -21485,7 +21485,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "rwk",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 10, 4, 5 },
         106, 114,
@@ -21505,7 +21505,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sa",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 2, 3, 4, 5 },
         203, 209,
@@ -21525,7 +21525,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sah",
-        locale_compact_arr_111,
+        localeCompactArray111,
                 { 1, 1, 0, 0, 0, 0, 21 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         204, 210,
@@ -21545,7 +21545,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "saq",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         205, 211,
@@ -21565,7 +21565,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sat",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         206, 212,
@@ -21585,7 +21585,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sat-Deva",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -21605,7 +21605,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sat-Olck",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         206, 212,
@@ -21625,7 +21625,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sbp",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 10, 4, 5 },
         207, 213,
@@ -21645,7 +21645,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sc",
-        locale_compact_arr_112,
+        localeCompactArray112,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         208, 214,
@@ -21665,7 +21665,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "scn",
-        locale_compact_arr_113,
+        localeCompactArray113,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         209, 215,
@@ -21685,7 +21685,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sd",
-        locale_compact_arr_114,
+        localeCompactArray114,
                 { 0, 2, 2, 2, 2, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         210, 216,
@@ -21705,7 +21705,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sd-Arab",
-        locale_compact_arr_114,
+        localeCompactArray114,
                 { 0, 2, 2, 2, 2, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         210, 216,
@@ -21725,7 +21725,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sd-Deva",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         211, 217,
@@ -21745,7 +21745,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sdh",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 2, 2, 2, 2, 2, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         0, 0,
@@ -21765,7 +21765,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sdh-IQ",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 2, 2, 2, 2, 2, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         0, 0,
@@ -21785,7 +21785,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "se",
-        locale_compact_arr_115,
+        localeCompactArray115,
                 { 1, 1, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         212, 218,
@@ -21805,7 +21805,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "se-FI",
-        locale_compact_arr_116,
+        localeCompactArray116,
                 { 1, 1, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         212, 219,
@@ -21825,7 +21825,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "se-SE",
-        locale_compact_arr_115,
+        localeCompactArray115,
                 { 1, 1, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         212, 218,
@@ -21845,7 +21845,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "seh",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 10, 4, 5 },
         213, 220,
@@ -21865,7 +21865,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ses",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 10, 4, 5 },
         50, 52,
@@ -21885,7 +21885,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sg",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 25, 6, 25, 4, 5 },
         214, 221,
@@ -21905,7 +21905,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sgs",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -21925,7 +21925,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "shi",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 10, 4, 5 },
         215, 222,
@@ -21945,7 +21945,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "shi-Latn",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 10, 4, 5 },
         216, 223,
@@ -21965,7 +21965,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "shi-Tfng",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 10, 4, 5 },
         215, 222,
@@ -21985,7 +21985,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "shn",
-        locale_compact_arr_117,
+        localeCompactArray117,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         217, 224,
@@ -22005,7 +22005,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "shn-TH",
-        locale_compact_arr_117,
+        localeCompactArray117,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         217, 224,
@@ -22025,7 +22025,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "si",
-        locale_compact_arr_118,
+        localeCompactArray118,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         218, 225,
@@ -22045,7 +22045,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sid",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -22065,7 +22065,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sk",
-        locale_compact_arr_119,
+        localeCompactArray119,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         219, 226,
@@ -22085,7 +22085,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "skr",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -22105,7 +22105,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sl",
-        locale_compact_arr_120,
+        localeCompactArray120,
                 { 1, 3, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 18, 19 },
         220, 227,
@@ -22125,7 +22125,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sma",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -22145,7 +22145,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sma-NO",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -22165,7 +22165,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "smj",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -22185,7 +22185,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "smj-NO",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -22205,7 +22205,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "smn",
-        locale_compact_arr_121,
+        localeCompactArray121,
                 { 1, 1, 0, 0, 0, 0, 22 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         221, 228,
@@ -22225,7 +22225,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sms",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -22245,7 +22245,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sn",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         222, 229,
@@ -22265,7 +22265,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "so",
-        locale_compact_arr_122,
+        localeCompactArray122,
                 { 0, 0, 0, 0, 0, 0, 23 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         223, 230,
@@ -22285,7 +22285,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "so-DJ",
-        locale_compact_arr_122,
+        localeCompactArray122,
                 { 0, 0, 0, 0, 0, 0, 23 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         223, 230,
@@ -22305,7 +22305,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "so-ET",
-        locale_compact_arr_122,
+        localeCompactArray122,
                 { 0, 0, 0, 0, 0, 0, 23 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         223, 230,
@@ -22325,7 +22325,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "so-KE",
-        locale_compact_arr_122,
+        localeCompactArray122,
                 { 0, 0, 0, 0, 0, 0, 23 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         223, 230,
@@ -22345,7 +22345,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sq",
-        locale_compact_arr_123,
+        localeCompactArray123,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         224, 231,
@@ -22365,7 +22365,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sq-MK",
-        locale_compact_arr_123,
+        localeCompactArray123,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         224, 231,
@@ -22385,7 +22385,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sq-XK",
-        locale_compact_arr_123,
+        localeCompactArray123,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         224, 231,
@@ -22405,7 +22405,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sr",
-        locale_compact_arr_124,
+        localeCompactArray124,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         225, 232,
@@ -22425,7 +22425,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sr-Cyrl",
-        locale_compact_arr_124,
+        localeCompactArray124,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         225, 232,
@@ -22445,7 +22445,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sr-Cyrl-BA",
-        locale_compact_arr_124,
+        localeCompactArray124,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         225, 232,
@@ -22465,7 +22465,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sr-Cyrl-ME",
-        locale_compact_arr_124,
+        localeCompactArray124,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         225, 233,
@@ -22485,7 +22485,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sr-Cyrl-XK",
-        locale_compact_arr_124,
+        localeCompactArray124,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         225, 233,
@@ -22505,7 +22505,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sr-Latn",
-        locale_compact_arr_16,
+        localeCompactArray16,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         226, 234,
@@ -22525,7 +22525,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sr-Latn-BA",
-        locale_compact_arr_16,
+        localeCompactArray16,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         226, 234,
@@ -22545,7 +22545,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sr-Latn-ME",
-        locale_compact_arr_16,
+        localeCompactArray16,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         226, 235,
@@ -22565,7 +22565,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sr-Latn-XK",
-        locale_compact_arr_16,
+        localeCompactArray16,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         226, 235,
@@ -22585,7 +22585,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ss",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         0, 0,
@@ -22605,7 +22605,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ss-SZ",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         0, 0,
@@ -22625,7 +22625,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ssy",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -22645,7 +22645,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "st",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         227, 236,
@@ -22665,7 +22665,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "st-LS",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         227, 236,
@@ -22685,7 +22685,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "su",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         228, 237,
@@ -22705,7 +22705,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "su-Latn",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         228, 237,
@@ -22725,7 +22725,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "suz",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -22745,7 +22745,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "suz-Deva",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -22765,7 +22765,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "suz-Sunu",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -22785,7 +22785,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sv",
-        locale_compact_arr_125,
+        localeCompactArray125,
                 { 1, 1, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         229, 238,
@@ -22805,7 +22805,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sv-AX",
-        locale_compact_arr_125,
+        localeCompactArray125,
                 { 1, 1, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         229, 238,
@@ -22825,7 +22825,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sv-FI",
-        locale_compact_arr_125,
+        localeCompactArray125,
                 { 1, 1, 0, 5, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         229, 238,
@@ -22845,7 +22845,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sw",
-        locale_compact_arr_126,
+        localeCompactArray126,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         11, 114,
@@ -22865,7 +22865,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sw-CD",
-        locale_compact_arr_126,
+        localeCompactArray126,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         11, 114,
@@ -22885,7 +22885,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sw-KE",
-        locale_compact_arr_127,
+        localeCompactArray127,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         11, 114,
@@ -22905,7 +22905,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "sw-UG",
-        locale_compact_arr_126,
+        localeCompactArray126,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         11, 114,
@@ -22925,7 +22925,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "syr",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 24 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         230, 239,
@@ -22945,7 +22945,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "syr-SY",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 24 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         230, 239,
@@ -22965,7 +22965,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "szl",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         231, 240,
@@ -22985,7 +22985,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ta",
-        locale_compact_arr_128,
+        localeCompactArray128,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         232, 241,
@@ -23005,7 +23005,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ta-LK",
-        locale_compact_arr_128,
+        localeCompactArray128,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         232, 241,
@@ -23025,7 +23025,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ta-MY",
-        locale_compact_arr_128,
+        localeCompactArray128,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 6, 8, 4, 5 },
         232, 241,
@@ -23045,7 +23045,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ta-SG",
-        locale_compact_arr_128,
+        localeCompactArray128,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 6, 8, 4, 5 },
         232, 241,
@@ -23065,7 +23065,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "te",
-        locale_compact_arr_129,
+        localeCompactArray129,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         233, 242,
@@ -23085,7 +23085,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "teo",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         234, 243,
@@ -23105,7 +23105,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "teo-KE",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         234, 243,
@@ -23125,7 +23125,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "tg",
-        locale_compact_arr_130,
+        localeCompactArray130,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         235, 244,
@@ -23145,7 +23145,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "th",
-        locale_compact_arr_131,
+        localeCompactArray131,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         236, 245,
@@ -23165,7 +23165,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ti",
-        locale_compact_arr_132,
+        localeCompactArray132,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         237, 246,
@@ -23185,7 +23185,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ti-ER",
-        locale_compact_arr_132,
+        localeCompactArray132,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         237, 246,
@@ -23205,7 +23205,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "tig",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -23225,7 +23225,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "tk",
-        locale_compact_arr_133,
+        localeCompactArray133,
                 { 1, 1, 0, 0, 0, 0, 25 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         238, 247,
@@ -23245,7 +23245,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "tn",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 4, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         239, 248,
@@ -23265,7 +23265,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "tn-BW",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 4, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         239, 248,
@@ -23285,7 +23285,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "to",
-        locale_compact_arr_134,
+        localeCompactArray134,
                 { 0, 0, 0, 0, 0, 0, 26 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         240, 249,
@@ -23305,7 +23305,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "tok",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         241, 250,
@@ -23325,7 +23325,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "tpi",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         242, 251,
@@ -23345,7 +23345,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "tr",
-        locale_compact_arr_135,
+        localeCompactArray135,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 38, 39 },
         243, 252,
@@ -23365,7 +23365,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "tr-CY",
-        locale_compact_arr_135,
+        localeCompactArray135,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 38, 39 },
         243, 252,
@@ -23385,7 +23385,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "trv",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -23405,7 +23405,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "trw",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -23425,7 +23425,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ts",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         244, 253,
@@ -23445,7 +23445,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "tt",
-        locale_compact_arr_136,
+        localeCompactArray136,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 18, 19 },
         245, 254,
@@ -23465,7 +23465,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "twq",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 10, 4, 5 },
         50, 52,
@@ -23485,7 +23485,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "tyv",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         246, 255,
@@ -23505,7 +23505,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "tzm",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         247, 256,
@@ -23525,7 +23525,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ug",
-        locale_compact_arr_137,
+        localeCompactArray137,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         248, 257,
@@ -23545,7 +23545,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "uk",
-        locale_compact_arr_138,
+        localeCompactArray138,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         249, 258,
@@ -23565,7 +23565,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "und",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -23585,7 +23585,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ur",
-        locale_compact_arr_139,
+        localeCompactArray139,
                 { 0, 0, 1, 1, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         250, 259,
@@ -23605,7 +23605,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ur-IN",
-        locale_compact_arr_139,
+        localeCompactArray139,
                 { 2, 2, 3, 3, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         250, 259,
@@ -23625,7 +23625,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "uz",
-        locale_compact_arr_140,
+        localeCompactArray140,
                 { 1, 1, 0, 0, 0, 0, 27 },
                 { 0, 1, 16, 17, 6, 8, 4, 5 },
         251, 260,
@@ -23645,7 +23645,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "uz-Arab",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 2, 2, 3, 3, 3, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         70, 261,
@@ -23665,7 +23665,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "uz-Cyrl",
-        locale_compact_arr_141,
+        localeCompactArray141,
                 { 1, 1, 0, 0, 0, 0, 28 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         252, 38,
@@ -23685,7 +23685,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "uz-Latn",
-        locale_compact_arr_140,
+        localeCompactArray140,
                 { 1, 1, 0, 0, 0, 0, 27 },
                 { 0, 1, 16, 17, 6, 8, 4, 5 },
         251, 260,
@@ -23705,7 +23705,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "vai",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         253, 262,
@@ -23725,7 +23725,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "vai-Latn",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         0, 0,
@@ -23745,7 +23745,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "vai-Vaii",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         253, 262,
@@ -23765,7 +23765,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "ve",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         0, 0,
@@ -23785,7 +23785,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "vec",
-        locale_compact_arr_142,
+        localeCompactArray142,
                 { 1, 5, 0, 0, 0, 0, 0 },
                 { 0, 1, 27, 28, 27, 28, 4, 5 },
         254, 263,
@@ -23805,7 +23805,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "vi",
-        locale_compact_arr_143,
+        localeCompactArray143,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         255, 264,
@@ -23825,7 +23825,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "vmw",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         256, 265,
@@ -23845,7 +23845,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "vo",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -23865,7 +23865,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "vun",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         106, 114,
@@ -23885,7 +23885,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "wa",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -23905,7 +23905,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "wae",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 4, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         257, 266,
@@ -23925,7 +23925,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "wal",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -23945,7 +23945,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "wbp",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -23965,7 +23965,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "wo",
-        locale_compact_arr_144,
+        localeCompactArray144,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         258, 267,
@@ -23985,7 +23985,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "xh",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         259, 268,
@@ -24005,7 +24005,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "xnr",
-        locale_compact_arr_145,
+        localeCompactArray145,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 7, 4, 5 },
         260, 159,
@@ -24025,7 +24025,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "xog",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 17, 4, 5 },
         138, 146,
@@ -24045,7 +24045,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "yav",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 16, 17, 16, 20, 4, 5 },
         261, 269,
@@ -24065,7 +24065,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "yi",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         262, 270,
@@ -24085,7 +24085,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "yo",
-        locale_compact_arr_146,
+        localeCompactArray146,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         263, 271,
@@ -24105,7 +24105,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "yo-BJ",
-        locale_compact_arr_147,
+        localeCompactArray147,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         264, 272,
@@ -24125,7 +24125,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "yrl",
-        locale_compact_arr_148,
+        localeCompactArray148,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         265, 273,
@@ -24145,7 +24145,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "yrl-CO",
-        locale_compact_arr_149,
+        localeCompactArray149,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         265, 273,
@@ -24165,7 +24165,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "yrl-VE",
-        locale_compact_arr_149,
+        localeCompactArray149,
                 { 1, 3, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         265, 273,
@@ -24185,7 +24185,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "yue",
-        locale_compact_arr_150,
+        localeCompactArray150,
                 { 0, 0, 0, 0, 0, 0, 29 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         104, 112,
@@ -24205,7 +24205,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "yue-Hans",
-        locale_compact_arr_151,
+        localeCompactArray151,
                 { 0, 0, 0, 0, 0, 0, 30 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         104, 112,
@@ -24225,7 +24225,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "yue-Hant",
-        locale_compact_arr_150,
+        localeCompactArray150,
                 { 0, 0, 0, 0, 0, 0, 29 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         104, 112,
@@ -24245,7 +24245,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "yue-Hant-CN",
-        locale_compact_arr_150,
+        localeCompactArray150,
                 { 0, 0, 0, 0, 0, 0, 29 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         104, 112,
@@ -24265,7 +24265,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "yue-Hant-MO",
-        locale_compact_arr_150,
+        localeCompactArray150,
                 { 0, 0, 0, 0, 0, 0, 29 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         104, 112,
@@ -24285,7 +24285,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "za",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         266, 274,
@@ -24305,7 +24305,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "zgh",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 1, 1, 0, 0, 0, 0, 0 },
                 { 0, 1, 9, 10, 9, 10, 18, 19 },
         215, 222,
@@ -24325,7 +24325,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "zh",
-        locale_compact_arr_152,
+        localeCompactArray152,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         267, 112,
@@ -24345,7 +24345,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "zh-Hans",
-        locale_compact_arr_153,
+        localeCompactArray153,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         267, 112,
@@ -24365,7 +24365,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "zh-Hans-HK",
-        locale_compact_arr_153,
+        localeCompactArray153,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         267, 112,
@@ -24385,7 +24385,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "zh-Hans-MO",
-        locale_compact_arr_153,
+        localeCompactArray153,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         267, 112,
@@ -24405,7 +24405,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "zh-Hans-MY",
-        locale_compact_arr_153,
+        localeCompactArray153,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         267, 112,
@@ -24425,7 +24425,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "zh-Hans-SG",
-        locale_compact_arr_153,
+        localeCompactArray153,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         267, 112,
@@ -24445,7 +24445,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "zh-Hant",
-        locale_compact_arr_152,
+        localeCompactArray152,
                 { 0, 0, 0, 0, 0, 0, 29 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         104, 112,
@@ -24465,7 +24465,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "zh-Hant-HK",
-        locale_compact_arr_154,
+        localeCompactArray154,
                 { 0, 0, 0, 0, 0, 0, 29 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         104, 112,
@@ -24485,7 +24485,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "zh-Hant-MO",
-        locale_compact_arr_154,
+        localeCompactArray154,
                 { 0, 0, 0, 0, 0, 0, 29 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         104, 112,
@@ -24505,7 +24505,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "zh-Hant-MY",
-        locale_compact_arr_155,
+        localeCompactArray155,
                 { 0, 0, 0, 0, 0, 0, 29 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         104, 112,
@@ -24525,7 +24525,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "zh-Latn",
-        locale_compact_arr_0,
+        localeCompactArray0,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 2, 3, 2, 3, 4, 5 },
         0, 0,
@@ -24545,7 +24545,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "zh-TW",
-        locale_compact_arr_152,
+        localeCompactArray152,
                 { 0, 0, 0, 0, 0, 0, 29 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         104, 112,
@@ -24565,7 +24565,7 @@ const LocaleData locale_data_table[] = {
     },
     {
         "zu",
-        locale_compact_arr_156,
+        localeCompactArray156,
                 { 0, 0, 0, 0, 0, 0, 0 },
                 { 0, 1, 6, 7, 6, 8, 4, 5 },
         268, 275,
@@ -24585,35 +24585,35 @@ const LocaleData locale_data_table[] = {
     },
 };
 
-const int locale_data_count = sizeof(locale_data_table) / sizeof(locale_data_table[0]);
+const int localeDataCount = sizeof(localeDataTable) / sizeof(localeDataTable[0]);
 
 /* DisplayNames data for en */
-static const char dn_en_languages[] = "aa\000Afar\000ab\000Abkhazian\000ace\000Acehnese\000ach\000Acoli\000ada\000Adangme\000ady\000Adyghe\000ae\000Avestan\000aeb\000Tunisian Arabic\000af\000Afrikaans\000afh\000Afrihili\000agq\000Aghem\000ain\000Ainu\000ak\000Akan\000akk\000Akkadian\000akz\000Alabama\000ale\000Aleut\000aln\000Gheg Albanian\000alt\000Southern Altai\000am\000Amharic\000an\000Aragonese\000ang\000Old English\000ann\000Obolo\000anp\000Angika\000ar\000Arabic\000ar-001\000Modern Standard Arabic\000arc\000Aramaic\000arn\000Mapuche\000aro\000Araona\000arp\000Arapaho\000arq\000Algerian Arabic\000ars\000Najdi Arabic\000ars-alt-menu\000Arabic, Najdi\000arw\000Arawak\000ary\000Moroccan Arabic\000arz\000Egyptian Arabic\000as\000Assamese\000asa\000Asu\000ase\000American Sign Language\000ast\000Asturian\000atj\000Atikamekw\000av\000Avaric\000avk\000Kotava\000awa\000Awadhi\000ay\000Aymara\000az\000Azerbaijani\000az-alt-short\000Azeri\000ba\000Bashkir\000bal\000Baluchi\000ban\000Balinese\000bar\000Bavarian\000bas\000Basaa\000bax\000Bamun\000bbc\000Batak Toba\000bbj\000Ghomala\000be\000Belarusian\000bej\000Beja\000bem\000Bemba\000bew\000Betawi\000bez\000Bena\000bfd\000Bafut\000bfq\000Badaga\000bg\000Bulgarian\000bgc\000Haryanvi\000bgn\000Western Balochi\000bho\000Bhojpuri\000bi\000Bislama\000bik\000Bikol\000bin\000Bini\000bjn\000Banjar\000bkm\000Kom\000bla\000Siksiká\000blo\000Anii\000blt\000Tai Dam\000bm\000Bambara\000bn\000Bangla\000bo\000Tibetan\000bpy\000Bishnupriya\000bqi\000Bakhtiari\000bqi-alt-variant\000Luri Bakhtiari\000br\000Breton\000bra\000Braj\000brh\000Brahui\000brx\000Bodo\000bs\000Bosnian\000bss\000Akoose\000bua\000Buriat\000bug\000Buginese\000bum\000Bulu\000byn\000Blin\000byv\000Medumba\000ca\000Catalan\000cad\000Caddo\000car\000Carib\000cay\000Cayuga\000cch\000Atsam\000ccp\000Chakma\000ce\000Chechen\000ceb\000Cebuano\000cgg\000Chiga\000ch\000Chamorro\000chb\000Chibcha\000chg\000Chagatai\000chk\000Chuukese\000chm\000Mari\000chn\000Chinook Jargon\000cho\000Choctaw\000chp\000Chipewyan\000chr\000Cherokee\000chy\000Cheyenne\000cic\000Chickasaw\000ckb\000Central Kurdish\000ckb-alt-menu\000Kurdish, Central\000ckb-alt-variant\000Kurdish, Sorani\000ckb-menu-core\000Kurdish\000ckb-menu-extension\000Central\000clc\000Chilcotin\000co\000Corsican\000cop\000Coptic\000cps\000Capiznon\000cr\000Cree\000cr-alt-long\000Woods Cree\000crg\000Michif\000crh\000Crimean Tatar\000crj\000Southern East Cree\000crk\000Plains Cree\000crl\000Northern East Cree\000crm\000Moose Cree\000crr\000Carolina Algonquian\000crs\000Seselwa Creole French\000cs\000Czech\000csb\000Kashubian\000csw\000Swampy Cree\000cu\000Church Slavic\000cv\000Chuvash\000cy\000Welsh\000da\000Danish\000dak\000Dakota\000dar\000Dargwa\000dav\000Taita\000de\000German\000de-AT\000Austrian German\000de-CH\000Swiss High German\000del\000Delaware\000den\000Slave\000dgr\000Dogrib\000din\000Dinka\000dje\000Zarma\000doi\000Dogri\000dsb\000Lower Sorbian\000dtp\000Central Dusun\000dua\000Duala\000dum\000Middle Dutch\000dv\000Divehi\000dyo\000Jola-Fonyi\000dyu\000Dyula\000dz\000Dzongkha\000dzg\000Dazaga\000ebu\000Embu\000ee\000Ewe\000efi\000Efik\000egl\000Emilian\000egy\000Ancient Egyptian\000eka\000Ekajuk\000el\000Greek\000elx\000Elamite\000en\000English\000en-AU\000Australian English\000en-CA\000Canadian English\000en-GB\000British English\000en-GB-alt-short\000UK English\000en-US\000American English\000en-US-alt-short\000US English\000enm\000Middle English\000eo\000Esperanto\000es\000Spanish\000es-419\000Latin American Spanish\000es-ES\000European Spanish\000es-MX\000Mexican Spanish\000esu\000Central Yupik\000et\000Estonian\000eu\000Basque\000ewo\000Ewondo\000ext\000Extremaduran\000fa\000Persian\000fa-AF\000Dari\000fan\000Fang\000fat\000Fanti\000ff\000Fula\000fi\000Finnish\000fil\000Filipino\000fit\000Tornedalen Finnish\000fj\000Fijian\000fo\000Faroese\000fon\000Fon\000fr\000French\000fr-CA\000Canadian French\000fr-CH\000Swiss French\000frc\000Cajun French\000frm\000Middle French\000fro\000Old French\000frp\000Arpitan\000frr\000Northern Frisian\000frs\000Eastern Frisian\000fur\000Friulian\000fy\000Western Frisian\000ga\000Irish\000gaa\000Ga\000gag\000Gagauz\000gan\000Gan Chinese\000gay\000Gayo\000gba\000Gbaya\000gbz\000Zoroastrian Dari\000gd\000Scottish Gaelic\000gez\000Geez\000gil\000Gilbertese\000gl\000Galician\000glk\000Gilaki\000gmh\000Middle High German\000gn\000Guarani\000goh\000Old High German\000gon\000Gondi\000gor\000Gorontalo\000got\000Gothic\000grb\000Grebo\000grc\000Ancient Greek\000gsw\000Swiss German\000gu\000Gujarati\000guc\000Wayuu\000gur\000Frafra\000guz\000Gusii\000gv\000Manx\000gwi\000Gwichʼin\000ha\000Hausa\000hai\000Haida\000hak\000Hakka Chinese\000haw\000Hawaiian\000hax\000Southern Haida\000he\000Hebrew\000hi\000Hindi\000hi-Latn\000Hindi (Latin)\000hi-Latn-alt-variant\000Hinglish\000hif\000Fiji Hindi\000hil\000Hiligaynon\000hit\000Hittite\000hmn\000Hmong\000hnj\000Hmong Njua\000ho\000Hiri Motu\000hr\000Croatian\000hsb\000Upper Sorbian\000hsn\000Xiang Chinese\000ht\000Haitian Creole\000hu\000Hungarian\000hup\000Hupa\000hur\000Halkomelem\000hy\000Armenian\000hz\000Herero\000ia\000Interlingua\000iba\000Iban\000ibb\000Ibibio\000id\000Indonesian\000ie\000Interlingue\000ig\000Igbo\000ii\000Sichuan Yi\000ik\000Inupiaq\000ikt\000Western Canadian Inuktitut\000ilo\000Iloko\000inh\000Ingush\000io\000Ido\000is\000Icelandic\000it\000Italian\000iu\000Inuktitut\000izh\000Ingrian\000ja\000Japanese\000jam\000Jamaican Creole English\000jbo\000Lojban\000jgo\000Ngomba\000jmc\000Machame\000jpr\000Judeo-Persian\000jrb\000Judeo-Arabic\000jut\000Jutish\000jv\000Javanese\000ka\000Georgian\000kaa\000Kara-Kalpak\000kab\000Kabyle\000kac\000Kachin\000kaj\000Jju\000kam\000Kamba\000kaw\000Kawi\000kbd\000Kabardian\000kbl\000Kanembu\000kcg\000Tyap\000kde\000Makonde\000kea\000Kabuverdianu\000kek\000Qʼeqchiʼ\000ken\000Kenyang\000kfo\000Koro\000kg\000Kongo\000kgp\000Kaingang\000kha\000Khasi\000kho\000Khotanese\000khq\000Koyra Chiini\000khw\000Khowar\000ki\000Kikuyu\000kiu\000Kirmanjki\000kj\000Kuanyama\000kk\000Kazakh\000kkj\000Kako\000kl\000Kalaallisut\000kln\000Kalenjin\000km\000Khmer\000kmb\000Kimbundu\000kn\000Kannada\000ko\000Korean\000koi\000Komi-Permyak\000kok\000Konkani\000kos\000Kosraean\000kpe\000Kpelle\000kr\000Kanuri\000krc\000Karachay-Balkar\000kri\000Krio\000krj\000Kinaray-a\000krl\000Karelian\000kru\000Kurukh\000ks\000Kashmiri\000ksb\000Shambala\000ksf\000Bafia\000ksh\000Colognian\000ku\000Kurdish\000ku-menu-core\000Kurdish\000ku-menu-extension\000Kurmanji\000kum\000Kumyk\000kut\000Kutenai\000kv\000Komi\000kw\000Cornish\000kwk\000Kwakʼwala\000kxv\000Kuvi\000ky\000Kyrgyz\000ky-alt-variant\000Kirghiz\000la\000Latin\000lad\000Ladino\000lag\000Langi\000lah\000Western Panjabi\000lam\000Lamba\000lb\000Luxembourgish\000lez\000Lezghian\000lfn\000Lingua Franca Nova\000lg\000Ganda\000li\000Limburgish\000lij\000Ligurian\000lil\000Lillooet\000liv\000Livonian\000lkt\000Lakota\000lmo\000Lombard\000ln\000Lingala\000lo\000Lao\000lol\000Mongo\000lou\000Louisiana Creole\000loz\000Lozi\000lrc\000Northern Luri\000lsm\000Saamia\000lt\000Lithuanian\000ltg\000Latgalian\000lu\000Luba-Katanga\000lua\000Luba-Lulua\000lui\000Luiseno\000lun\000Lunda\000luo\000Luo\000lus\000Mizo\000luy\000Luyia\000lv\000Latvian\000lzh\000Literary Chinese\000lzz\000Laz\000mad\000Madurese\000maf\000Mafa\000mag\000Magahi\000mai\000Maithili\000mak\000Makasar\000man\000Mandingo\000mas\000Masai\000mde\000Maba\000mdf\000Moksha\000mdr\000Mandar\000men\000Mende\000mer\000Meru\000mfe\000Morisyen\000mg\000Malagasy\000mga\000Middle Irish\000mgh\000Makhuwa-Meetto\000mgo\000Metaʼ\000mh\000Marshallese\000mi\000Māori\000mic\000Mi'kmaw\000min\000Minangkabau\000mk\000Macedonian\000ml\000Malayalam\000mn\000Mongolian\000mnc\000Manchu\000mni\000Manipuri\000moe\000Innu-aimun\000moh\000Mohawk\000mos\000Mossi\000mr\000Marathi\000mrj\000Western Mari\000ms\000Malay\000mt\000Maltese\000mua\000Mundang\000mul\000Multiple languages\000mus\000Muscogee\000mus-alt-official\000Mvskoke\000mwl\000Mirandese\000mwr\000Marwari\000mwv\000Mentawai\000my\000Burmese\000my-alt-variant\000Myanmar Language\000mye\000Myene\000myv\000Erzya\000mzn\000Mazanderani\000na\000Nauru\000nan\000Min Nan Chinese\000nap\000Neapolitan\000naq\000Nama\000nb\000Norwegian Bokmål\000nd\000North Ndebele\000nds\000Low German\000nds-NL\000Low Saxon\000ne\000Nepali\000new\000Newari\000ng\000Ndonga\000nia\000Nias\000niu\000Niuean\000njo\000Ao Naga\000nl\000Dutch\000nl-BE\000Flemish\000nmg\000Kwasio\000nn\000Norwegian Nynorsk\000nnh\000Ngiemboon\000no\000Norwegian\000nog\000Nogai\000non\000Old Norse\000nov\000Novial\000nqo\000N’Ko\000nr\000South Ndebele\000nso\000Northern Sotho\000nus\000Nuer\000nv\000Navajo\000nwc\000Classical Newari\000ny\000Nyanja\000nym\000Nyamwezi\000nyn\000Nyankole\000nyo\000Nyoro\000nzi\000Nzima\000oc\000Occitan\000oj\000Ojibwa\000ojb\000Northwestern Ojibwa\000ojc\000Central Ojibwa\000ojs\000Oji-Cree\000ojw\000Western Ojibwa\000oka\000Okanagan\000oka-alt-variant\000Colville Salish\000om\000Oromo\000or\000Odia\000os\000Ossetic\000osa\000Osage\000ota\000Ottoman Turkish\000pa\000Punjabi\000pag\000Pangasinan\000pal\000Pahlavi\000pam\000Pampanga\000pap\000Papiamento\000pau\000Palauan\000pcd\000Picard\000pcm\000Nigerian Pidgin\000pdc\000Pennsylvania German\000pdt\000Plautdietsch\000peo\000Old Persian\000pfl\000Palatine German\000phn\000Phoenician\000pi\000Pali\000pi-alt-variant\000Pāli\000pis\000Pijin\000pl\000Polish\000pms\000Piedmontese\000pnt\000Pontic\000pon\000Pohnpeian\000pqm\000Maliseet-Passamaquoddy\000prg\000Prussian\000pro\000Old Provençal\000ps\000Pashto\000ps-alt-variant\000Pushto\000pt\000Portuguese\000pt-BR\000Brazilian Portuguese\000pt-PT\000European Portuguese\000qu\000Quechua\000quc\000Kʼicheʼ\000qug\000Chimborazo Highland Quichua\000raj\000Rajasthani\000rap\000Rapanui\000rar\000Rarotongan\000rgn\000Romagnol\000rhg\000Rohingya\000rif\000Riffian\000rm\000Romansh\000rn\000Rundi\000ro\000Romanian\000ro-MD\000Moldavian\000rof\000Rombo\000rom\000Romany\000rtm\000Rotuman\000ru\000Russian\000rue\000Rusyn\000rug\000Roviana\000rup\000Aromanian\000rw\000Kinyarwanda\000rwk\000Rwa\000sa\000Sanskrit\000sad\000Sandawe\000sah\000Yakut\000sam\000Samaritan Aramaic\000saq\000Samburu\000sas\000Sasak\000sat\000Santali\000saz\000Sourashtra\000saz-alt-variant\000Saurashtra\000sba\000Ngambay\000sbp\000Sangu\000sc\000Sardinian\000scn\000Sicilian\000sco\000Scots\000sd\000Sindhi\000sdc\000Sassarese Sardinian\000sdh\000Southern Kurdish\000sdh-menu-core\000Kurdish\000sdh-menu-extension\000Southern\000se\000Northern Sami\000se-alt-menu\000Sami, Northern\000see\000Seneca\000seh\000Sena\000sei\000Seri\000sel\000Selkup\000ses\000Koyraboro Senni\000sg\000Sango\000sga\000Old Irish\000sgs\000Samogitian\000sh\000Serbo-Croatian\000shi\000Tachelhit\000shn\000Shan\000shu\000Chadian Arabic\000si\000Sinhala\000sid\000Sidamo\000sk\000Slovak\000sl\000Slovenian\000slh\000Southern Lushootseed\000sli\000Lower Silesian\000sly\000Selayar\000sm\000Samoan\000sma\000Southern Sami\000sma-alt-menu\000Sami, Southern\000smj\000Lule Sami\000smj-alt-menu\000Sami, Lule\000smn\000Inari Sami\000smn-alt-menu\000Sami, Inari\000sms\000Skolt Sami\000sms-alt-menu\000Sami, Skolt\000sn\000Shona\000snk\000Soninke\000so\000Somali\000sog\000Sogdien\000sq\000Albanian\000sr\000Serbian\000sr-ME\000Montenegrin\000srn\000Sranan Tongo\000srr\000Serer\000ss\000Swati\000ssy\000Saho\000st\000Southern Sotho\000stq\000Saterland Frisian\000str\000Straits Salish\000su\000Sundanese\000suk\000Sukuma\000sus\000Susu\000sux\000Sumerian\000sv\000Swedish\000sw\000Swahili\000sw-CD\000Congo Swahili\000swb\000Comorian\000syc\000Classical Syriac\000syr\000Syriac\000szl\000Silesian\000ta\000Tamil\000tce\000Southern Tutchone\000tcy\000Tulu\000te\000Telugu\000tem\000Timne\000teo\000Teso\000ter\000Tereno\000tet\000Tetum\000tg\000Tajik\000tgx\000Tagish\000th\000Thai\000tht\000Tahltan\000ti\000Tigrinya\000tig\000Tigre\000tiv\000Tiv\000tk\000Turkmen\000tkl\000Tokelauan\000tkr\000Tsakhur\000tl\000Tagalog\000tlh\000Klingon\000tli\000Tlingit\000tly\000Talysh\000tmh\000Tamashek\000tn\000Tswana\000to\000Tongan\000tog\000Nyasa Tonga\000tok\000Toki Pona\000tpi\000Tok Pisin\000tr\000Turkish\000tru\000Turoyo\000trv\000Taroko\000trw\000Torwali\000ts\000Tsonga\000tsd\000Tsakonian\000tsi\000Tsimshian\000tt\000Tatar\000ttm\000Northern Tutchone\000ttt\000Muslim Tat\000tum\000Tumbuka\000tvl\000Tuvalu\000tw\000Twi\000twq\000Tasawaq\000ty\000Tahitian\000tyv\000Tuvinian\000tzm\000Central Atlas Tamazight\000udm\000Udmurt\000ug\000Uyghur\000ug-alt-variant\000Uighur\000uga\000Ugaritic\000uk\000Ukrainian\000umb\000Umbundu\000und\000Unknown language\000ur\000Urdu\000uz\000Uzbek\000vai\000Vai\000ve\000Venda\000vec\000Venetian\000vep\000Veps\000vi\000Vietnamese\000vls\000West Flemish\000vmf\000Main-Franconian\000vmw\000Makhuwa\000vo\000Volapük\000vot\000Votic\000vro\000Võro\000vun\000Vunjo\000wa\000Walloon\000wae\000Walser\000wal\000Wolaytta\000war\000Waray\000was\000Washo\000wbp\000Warlpiri\000wo\000Wolof\000wuu\000Wu Chinese\000xal\000Kalmyk\000xh\000Xhosa\000xmf\000Mingrelian\000xnr\000Kangri\000xog\000Soga\000yao\000Yao\000yap\000Yapese\000yav\000Yangben\000ybb\000Yemba\000yi\000Yiddish\000yo\000Yoruba\000yrl\000Nheengatu\000yue\000Cantonese\000yue-alt-menu\000Chinese, Cantonese\000za\000Zhuang\000zap\000Zapotec\000zbl\000Blissymbols\000zea\000Zeelandic\000zen\000Zenaga\000zgh\000Standard Moroccan Tamazight\000zh\000Chinese\000zh-Hans\000Simplified Chinese\000zh-Hans-alt-long\000Simplified Mandarin Chinese\000zh-Hant\000Traditional Chinese\000zh-Hant-alt-long\000Traditional Mandarin Chinese\000zh-alt-long\000Mandarin Chinese\000zh-alt-menu\000Chinese, Mandarin\000zu\000Zulu\000zun\000Zuni\000zxx\000No linguistic content\000zza\000Zaza\000";
-static const char dn_en_regions[] = "001\000world\000002\000Africa\000003\000North America\000005\000South America\000009\000Oceania\000011\000Western Africa\000013\000Central America\000014\000Eastern Africa\000015\000Northern Africa\000017\000Middle Africa\000018\000Southern Africa\000019\000Americas\000021\000Northern America\000029\000Caribbean\000030\000Eastern Asia\000034\000Southern Asia\000035\000Southeast Asia\000039\000Southern Europe\000053\000Australasia\000054\000Melanesia\000057\000Micronesian Region\000061\000Polynesia\000142\000Asia\000143\000Central Asia\000145\000Western Asia\000150\000Europe\000151\000Eastern Europe\000154\000Northern Europe\000155\000Western Europe\000202\000Sub-Saharan Africa\000419\000Latin America\000AC\000Ascension Island\000AD\000Andorra\000AE\000United Arab Emirates\000AF\000Afghanistan\000AG\000Antigua & Barbuda\000AI\000Anguilla\000AL\000Albania\000AM\000Armenia\000AO\000Angola\000AQ\000Antarctica\000AR\000Argentina\000AS\000American Samoa\000AT\000Austria\000AU\000Australia\000AW\000Aruba\000AX\000Åland Islands\000AZ\000Azerbaijan\000BA\000Bosnia & Herzegovina\000BB\000Barbados\000BD\000Bangladesh\000BE\000Belgium\000BF\000Burkina Faso\000BG\000Bulgaria\000BH\000Bahrain\000BI\000Burundi\000BJ\000Benin\000BL\000St. Barthélemy\000BM\000Bermuda\000BN\000Brunei\000BO\000Bolivia\000BQ\000Caribbean Netherlands\000BR\000Brazil\000BS\000Bahamas\000BT\000Bhutan\000BV\000Bouvet Island\000BW\000Botswana\000BY\000Belarus\000BZ\000Belize\000CA\000Canada\000CC\000Cocos (Keeling) Islands\000CD\000Congo - Kinshasa\000CF\000Central African Republic\000CG\000Congo - Brazzaville\000CH\000Switzerland\000CI\000Côte d’Ivoire\000CK\000Cook Islands\000CL\000Chile\000CM\000Cameroon\000CN\000China\000CO\000Colombia\000CP\000Clipperton Island\000CQ\000Sark\000CR\000Costa Rica\000CU\000Cuba\000CV\000Cape Verde\000CW\000Curaçao\000CX\000Christmas Island\000CY\000Cyprus\000CZ\000Czechia\000DE\000Germany\000DG\000Diego Garcia\000DJ\000Djibouti\000DK\000Denmark\000DM\000Dominica\000DO\000Dominican Republic\000DZ\000Algeria\000EA\000Ceuta & Melilla\000EC\000Ecuador\000EE\000Estonia\000EG\000Egypt\000EH\000Western Sahara\000ER\000Eritrea\000ES\000Spain\000ET\000Ethiopia\000EU\000European Union\000EZ\000Eurozone\000FI\000Finland\000FJ\000Fiji\000FK\000Falkland Islands\000FM\000Micronesia\000FO\000Faroe Islands\000FR\000France\000GA\000Gabon\000GB\000United Kingdom\000GD\000Grenada\000GE\000Georgia\000GF\000French Guiana\000GG\000Guernsey\000GH\000Ghana\000GI\000Gibraltar\000GL\000Greenland\000GM\000Gambia\000GN\000Guinea\000GP\000Guadeloupe\000GQ\000Equatorial Guinea\000GR\000Greece\000GS\000South Georgia & South Sandwich Islands\000GT\000Guatemala\000GU\000Guam\000GW\000Guinea-Bissau\000GY\000Guyana\000HK\000Hong Kong SAR China\000HM\000Heard & McDonald Islands\000HN\000Honduras\000HR\000Croatia\000HT\000Haiti\000HU\000Hungary\000IC\000Canary Islands\000ID\000Indonesia\000IE\000Ireland\000IL\000Israel\000IM\000Isle of Man\000IN\000India\000IO\000British Indian Ocean Territory\000IQ\000Iraq\000IR\000Iran\000IS\000Iceland\000IT\000Italy\000JE\000Jersey\000JM\000Jamaica\000JO\000Jordan\000JP\000Japan\000KE\000Kenya\000KG\000Kyrgyzstan\000KH\000Cambodia\000KI\000Kiribati\000KM\000Comoros\000KN\000St. Kitts & Nevis\000KP\000North Korea\000KR\000South Korea\000KW\000Kuwait\000KY\000Cayman Islands\000KZ\000Kazakhstan\000LA\000Laos\000LB\000Lebanon\000LC\000St. Lucia\000LI\000Liechtenstein\000LK\000Sri Lanka\000LR\000Liberia\000LS\000Lesotho\000LT\000Lithuania\000LU\000Luxembourg\000LV\000Latvia\000LY\000Libya\000MA\000Morocco\000MC\000Monaco\000MD\000Moldova\000ME\000Montenegro\000MF\000St. Martin\000MG\000Madagascar\000MH\000Marshall Islands\000MK\000North Macedonia\000ML\000Mali\000MM\000Myanmar (Burma)\000MN\000Mongolia\000MO\000Macao SAR China\000MP\000Northern Mariana Islands\000MQ\000Martinique\000MR\000Mauritania\000MS\000Montserrat\000MT\000Malta\000MU\000Mauritius\000MV\000Maldives\000MW\000Malawi\000MX\000Mexico\000MY\000Malaysia\000MZ\000Mozambique\000NA\000Namibia\000NC\000New Caledonia\000NE\000Niger\000NF\000Norfolk Island\000NG\000Nigeria\000NI\000Nicaragua\000NL\000Netherlands\000NO\000Norway\000NP\000Nepal\000NR\000Nauru\000NU\000Niue\000NZ\000New Zealand\000OM\000Oman\000PA\000Panama\000PE\000Peru\000PF\000French Polynesia\000PG\000Papua New Guinea\000PH\000Philippines\000PK\000Pakistan\000PL\000Poland\000PM\000St. Pierre & Miquelon\000PN\000Pitcairn Islands\000PR\000Puerto Rico\000PS\000Palestinian Territories\000PT\000Portugal\000PW\000Palau\000PY\000Paraguay\000QA\000Qatar\000QO\000Outlying Oceania\000RE\000Réunion\000RO\000Romania\000RS\000Serbia\000RU\000Russia\000RW\000Rwanda\000SA\000Saudi Arabia\000SB\000Solomon Islands\000SC\000Seychelles\000SD\000Sudan\000SE\000Sweden\000SG\000Singapore\000SH\000St. Helena\000SI\000Slovenia\000SJ\000Svalbard & Jan Mayen\000SK\000Slovakia\000SL\000Sierra Leone\000SM\000San Marino\000SN\000Senegal\000SO\000Somalia\000SR\000Suriname\000SS\000South Sudan\000ST\000São Tomé & Príncipe\000SV\000El Salvador\000SX\000Sint Maarten\000SY\000Syria\000SZ\000Eswatini\000TA\000Tristan da Cunha\000TC\000Turks & Caicos Islands\000TD\000Chad\000TF\000French Southern Territories\000TG\000Togo\000TH\000Thailand\000TJ\000Tajikistan\000TK\000Tokelau\000TL\000Timor-Leste\000TM\000Turkmenistan\000TN\000Tunisia\000TO\000Tonga\000TR\000Türkiye\000TT\000Trinidad & Tobago\000TV\000Tuvalu\000TW\000Taiwan\000TZ\000Tanzania\000UA\000Ukraine\000UG\000Uganda\000UM\000U.S. Outlying Islands\000UN\000United Nations\000US\000United States\000UY\000Uruguay\000UZ\000Uzbekistan\000VA\000Vatican City\000VC\000St. Vincent & Grenadines\000VE\000Venezuela\000VG\000British Virgin Islands\000VI\000U.S. Virgin Islands\000VN\000Vietnam\000VU\000Vanuatu\000WF\000Wallis & Futuna\000WS\000Samoa\000XA\000Pseudo-Accents\000XB\000Pseudo-Bidi\000XK\000Kosovo\000YE\000Yemen\000YT\000Mayotte\000ZA\000South Africa\000ZM\000Zambia\000ZW\000Zimbabwe\000ZZ\000Unknown Region\000";
-static const char dn_en_regions_short[] = "BA\000Bosnia\000CC\000Cocos Islands\000GB\000UK\000HK\000Hong Kong\000MM\000Myanmar\000MO\000Macao\000PN\000Pitcairn\000PS\000Palestine\000UN\000UN\000US\000US\000";
-static const char dn_en_scripts[] = "Adlm\000Adlam\000Afak\000Afaka\000Aghb\000Caucasian Albanian\000Ahom\000Ahom\000Arab\000Arabic\000Arab-alt-variant\000Perso-Arabic\000Aran\000Nastaliq\000Armi\000Imperial Aramaic\000Armn\000Armenian\000Avst\000Avestan\000Bali\000Balinese\000Bamu\000Bamum\000Bass\000Bassa Vah\000Batk\000Batak\000Beng\000Bangla\000Berf\000Beria Erfe\000Bhks\000Bhaiksuki\000Blis\000Blissymbols\000Bopo\000Bopomofo\000Brah\000Brahmi\000Brai\000Braille\000Bugi\000Buginese\000Buhd\000Buhid\000Cakm\000Chakma\000Cans\000Unified Canadian Aboriginal Syllabics\000Cans-alt-short\000UCAS\000Cari\000Carian\000Cham\000Cham\000Cher\000Cherokee\000Chrs\000Chorasmian\000Cirt\000Cirth\000Copt\000Coptic\000Cpmn\000Cypro-Minoan\000Cprt\000Cypriot\000Cyrl\000Cyrillic\000Cyrs\000Old Church Slavonic Cyrillic\000Deva\000Devanagari\000Diak\000Dives Akuru\000Dogr\000Dogra\000Dsrt\000Deseret\000Dupl\000Duployan shorthand\000Egyd\000Egyptian demotic\000Egyh\000Egyptian hieratic\000Egyp\000Egyptian hieroglyphs\000Elba\000Elbasan\000Elym\000Elymaic\000Ethi\000Ethiopic\000Gara\000Garay\000Geok\000Georgian Khutsuri\000Geor\000Georgian\000Glag\000Glagolitic\000Gong\000Gunjala Gondi\000Gonm\000Masaram Gondi\000Goth\000Gothic\000Gran\000Grantha\000Grek\000Greek\000Gujr\000Gujarati\000Gukh\000Gurung Khema\000Guru\000Gurmukhi\000Hanb\000Han with Bopomofo\000Hang\000Hangul\000Hani\000Han\000Hano\000Hanunoo\000Hans\000Simplified\000Hans-alt-stand-alone\000Simplified Han\000Hant\000Traditional\000Hant-alt-stand-alone\000Traditional Han\000Hatr\000Hatran\000Hebr\000Hebrew\000Hira\000Hiragana\000Hluw\000Anatolian Hieroglyphs\000Hmng\000Pahawh Hmong\000Hmnp\000Nyiakeng Puachue Hmong\000Hrkt\000Japanese syllabaries\000Hung\000Old Hungarian\000Inds\000Indus\000Ital\000Old Italic\000Jamo\000Jamo\000Java\000Javanese\000Jpan\000Japanese\000Jurc\000Jurchen\000Kali\000Kayah Li\000Kana\000Katakana\000Kawi\000Kawi\000Khar\000Kharoshthi\000Khmr\000Khmer\000Khoj\000Khojki\000Kits\000Khitan small script\000Knda\000Kannada\000Kore\000Korean\000Kpel\000Kpelle\000Krai\000Kirat Rai\000Kthi\000Kaithi\000Lana\000Lanna\000Laoo\000Lao\000Latf\000Fraktur Latin\000Latg\000Gaelic Latin\000Latn\000Latin\000Lepc\000Lepcha\000Limb\000Limbu\000Lina\000Linear A\000Linb\000Linear B\000Lisu\000Fraser\000Loma\000Loma\000Lyci\000Lycian\000Lydi\000Lydian\000Mahj\000Mahajani\000Maka\000Makasar\000Mand\000Mandaean\000Mani\000Manichaean\000Marc\000Marchen\000Maya\000Mayan hieroglyphs\000Medf\000Medefaidrin\000Mend\000Mende\000Merc\000Meroitic Cursive\000Mero\000Meroitic\000Mlym\000Malayalam\000Modi\000Modi\000Mong\000Mongolian\000Moon\000Moon\000Mroo\000Mro\000Mtei\000Meitei Mayek\000Mult\000Multani\000Mymr\000Myanmar\000Nagm\000Nag Mundari\000Nand\000Nandinagari\000Narb\000Old North Arabian\000Nbat\000Nabataean\000Newa\000Newa\000Nkgb\000Naxi Geba\000Nkoo\000N’Ko\000Nshu\000Nüshu\000Ogam\000Ogham\000Olck\000Ol Chiki\000Onao\000Ol Onal\000Orkh\000Orkhon\000Orya\000Odia\000Osge\000Osage\000Osma\000Osmanya\000Ougr\000Old Uyghur\000Palm\000Palmyrene\000Pauc\000Pau Cin Hau\000Perm\000Old Permic\000Phag\000Phags-pa\000Phli\000Inscriptional Pahlavi\000Phlp\000Psalter Pahlavi\000Phlv\000Book Pahlavi\000Phnx\000Phoenician\000Plrd\000Pollard Phonetic\000Prti\000Inscriptional Parthian\000Qaag\000Zawgyi\000Rjng\000Rejang\000Rohg\000Hanifi\000Rohg-alt-stand-alone\000Hanifi Rohingya\000Roro\000Rongorongo\000Runr\000Runic\000Samr\000Samaritan\000Sara\000Sarati\000Sarb\000Old South Arabian\000Saur\000Sourashtra\000Saur-alt-variant\000Saurashtra\000Sgnw\000SignWriting\000Shaw\000Shavian\000Shrd\000Sharada\000Sidd\000Siddham\000Sidt\000Sidetic\000Sind\000Khudawadi\000Sinh\000Sinhala\000Sogd\000Sogdian\000Sogo\000Old Sogdian\000Sora\000Sora Sompeng\000Soyo\000Soyombo\000Sund\000Sundanese\000Sunu\000Sunuwar\000Sylo\000Syloti Nagri\000Syrc\000Syriac\000Syre\000Estrangelo Syriac\000Syrj\000Western Syriac\000Syrn\000Eastern Syriac\000Tagb\000Tagbanwa\000Takr\000Takri\000Tale\000Tai Le\000Talu\000New Tai Lue\000Taml\000Tamil\000Tang\000Tangut\000Tavt\000Tai Viet\000Tayo\000Tai Yo\000Telu\000Telugu\000Teng\000Tengwar\000Tfng\000Tifinagh\000Tglg\000Tagalog\000Thaa\000Thaana\000Thai\000Thai\000Tibt\000Tibetan\000Tirh\000Tirhuta\000Tnsa\000Tangsa\000Todr\000Todhri\000Tols\000Tolong Siki\000Toto\000Toto\000Tutg\000Tulu-Tigalari\000Ugar\000Ugaritic\000Vaii\000Vai\000Visp\000Visible Speech\000Vith\000Vithkuqi\000Wara\000Varang Kshiti\000Wcho\000Wancho\000Wole\000Woleai\000Xpeo\000Old Persian\000Xsux\000Sumero-Akkadian Cuneiform\000Xsux-alt-short\000S-A Cuneiform\000Yezi\000Yezidi\000Yiii\000Yi\000Zanb\000Zanabazar Square\000Zinh\000Inherited\000Zmth\000Mathematical Notation\000Zsye\000Emoji\000Zsym\000Symbols\000Zxxx\000Unwritten\000Zyyy\000Common\000Zzzz\000Unknown Script\000";
-static const char dn_en_calendars[] = "buddhist\000Buddhist Calendar\000chinese\000Chinese Calendar\000coptic\000Coptic Calendar\000core\000Minguo\000dangi\000Dangi Calendar\000ethiopic\000Ethiopic Calendar\000ethiopic-amete-alem\000Ethiopic Amete Alem Calendar\000gregorian\000Gregorian Calendar\000hebrew\000Hebrew Calendar\000indian\000Indian National Calendar\000islamic\000Hijri Calendar\000islamic-civil\000Hijri Calendar (tabular, civil epoch)\000islamic-rgsa\000Hijri Calendar (Saudi Arabia, sighting)\000islamic-tbla\000Hijri Calendar (tabular, astronomical epoch)\000islamic-umalqura\000Hijri Calendar (Umm al-Qura)\000iso8601\000Gregorian Calendar (ISO 8601 Weeks)\000japanese\000Japanese Calendar\000persian\000Persian Calendar\000roc\000Minguo Calendar\000";
+static const char dnEnLanguages[] = "aa\000Afar\000ab\000Abkhazian\000ace\000Acehnese\000ach\000Acoli\000ada\000Adangme\000ady\000Adyghe\000ae\000Avestan\000aeb\000Tunisian Arabic\000af\000Afrikaans\000afh\000Afrihili\000agq\000Aghem\000ain\000Ainu\000ak\000Akan\000akk\000Akkadian\000akz\000Alabama\000ale\000Aleut\000aln\000Gheg Albanian\000alt\000Southern Altai\000am\000Amharic\000an\000Aragonese\000ang\000Old English\000ann\000Obolo\000anp\000Angika\000ar\000Arabic\000ar-001\000Modern Standard Arabic\000arc\000Aramaic\000arn\000Mapuche\000aro\000Araona\000arp\000Arapaho\000arq\000Algerian Arabic\000ars\000Najdi Arabic\000ars-alt-menu\000Arabic, Najdi\000arw\000Arawak\000ary\000Moroccan Arabic\000arz\000Egyptian Arabic\000as\000Assamese\000asa\000Asu\000ase\000American Sign Language\000ast\000Asturian\000atj\000Atikamekw\000av\000Avaric\000avk\000Kotava\000awa\000Awadhi\000ay\000Aymara\000az\000Azerbaijani\000az-alt-short\000Azeri\000ba\000Bashkir\000bal\000Baluchi\000ban\000Balinese\000bar\000Bavarian\000bas\000Basaa\000bax\000Bamun\000bbc\000Batak Toba\000bbj\000Ghomala\000be\000Belarusian\000bej\000Beja\000bem\000Bemba\000bew\000Betawi\000bez\000Bena\000bfd\000Bafut\000bfq\000Badaga\000bg\000Bulgarian\000bgc\000Haryanvi\000bgn\000Western Balochi\000bho\000Bhojpuri\000bi\000Bislama\000bik\000Bikol\000bin\000Bini\000bjn\000Banjar\000bkm\000Kom\000bla\000Siksiká\000blo\000Anii\000blt\000Tai Dam\000bm\000Bambara\000bn\000Bangla\000bo\000Tibetan\000bpy\000Bishnupriya\000bqi\000Bakhtiari\000bqi-alt-variant\000Luri Bakhtiari\000br\000Breton\000bra\000Braj\000brh\000Brahui\000brx\000Bodo\000bs\000Bosnian\000bss\000Akoose\000bua\000Buriat\000bug\000Buginese\000bum\000Bulu\000byn\000Blin\000byv\000Medumba\000ca\000Catalan\000cad\000Caddo\000car\000Carib\000cay\000Cayuga\000cch\000Atsam\000ccp\000Chakma\000ce\000Chechen\000ceb\000Cebuano\000cgg\000Chiga\000ch\000Chamorro\000chb\000Chibcha\000chg\000Chagatai\000chk\000Chuukese\000chm\000Mari\000chn\000Chinook Jargon\000cho\000Choctaw\000chp\000Chipewyan\000chr\000Cherokee\000chy\000Cheyenne\000cic\000Chickasaw\000ckb\000Central Kurdish\000ckb-alt-menu\000Kurdish, Central\000ckb-alt-variant\000Kurdish, Sorani\000ckb-menu-core\000Kurdish\000ckb-menu-extension\000Central\000clc\000Chilcotin\000co\000Corsican\000cop\000Coptic\000cps\000Capiznon\000cr\000Cree\000cr-alt-long\000Woods Cree\000crg\000Michif\000crh\000Crimean Tatar\000crj\000Southern East Cree\000crk\000Plains Cree\000crl\000Northern East Cree\000crm\000Moose Cree\000crr\000Carolina Algonquian\000crs\000Seselwa Creole French\000cs\000Czech\000csb\000Kashubian\000csw\000Swampy Cree\000cu\000Church Slavic\000cv\000Chuvash\000cy\000Welsh\000da\000Danish\000dak\000Dakota\000dar\000Dargwa\000dav\000Taita\000de\000German\000de-AT\000Austrian German\000de-CH\000Swiss High German\000del\000Delaware\000den\000Slave\000dgr\000Dogrib\000din\000Dinka\000dje\000Zarma\000doi\000Dogri\000dsb\000Lower Sorbian\000dtp\000Central Dusun\000dua\000Duala\000dum\000Middle Dutch\000dv\000Divehi\000dyo\000Jola-Fonyi\000dyu\000Dyula\000dz\000Dzongkha\000dzg\000Dazaga\000ebu\000Embu\000ee\000Ewe\000efi\000Efik\000egl\000Emilian\000egy\000Ancient Egyptian\000eka\000Ekajuk\000el\000Greek\000elx\000Elamite\000en\000English\000en-AU\000Australian English\000en-CA\000Canadian English\000en-GB\000British English\000en-GB-alt-short\000UK English\000en-US\000American English\000en-US-alt-short\000US English\000enm\000Middle English\000eo\000Esperanto\000es\000Spanish\000es-419\000Latin American Spanish\000es-ES\000European Spanish\000es-MX\000Mexican Spanish\000esu\000Central Yupik\000et\000Estonian\000eu\000Basque\000ewo\000Ewondo\000ext\000Extremaduran\000fa\000Persian\000fa-AF\000Dari\000fan\000Fang\000fat\000Fanti\000ff\000Fula\000fi\000Finnish\000fil\000Filipino\000fit\000Tornedalen Finnish\000fj\000Fijian\000fo\000Faroese\000fon\000Fon\000fr\000French\000fr-CA\000Canadian French\000fr-CH\000Swiss French\000frc\000Cajun French\000frm\000Middle French\000fro\000Old French\000frp\000Arpitan\000frr\000Northern Frisian\000frs\000Eastern Frisian\000fur\000Friulian\000fy\000Western Frisian\000ga\000Irish\000gaa\000Ga\000gag\000Gagauz\000gan\000Gan Chinese\000gay\000Gayo\000gba\000Gbaya\000gbz\000Zoroastrian Dari\000gd\000Scottish Gaelic\000gez\000Geez\000gil\000Gilbertese\000gl\000Galician\000glk\000Gilaki\000gmh\000Middle High German\000gn\000Guarani\000goh\000Old High German\000gon\000Gondi\000gor\000Gorontalo\000got\000Gothic\000grb\000Grebo\000grc\000Ancient Greek\000gsw\000Swiss German\000gu\000Gujarati\000guc\000Wayuu\000gur\000Frafra\000guz\000Gusii\000gv\000Manx\000gwi\000Gwichʼin\000ha\000Hausa\000hai\000Haida\000hak\000Hakka Chinese\000haw\000Hawaiian\000hax\000Southern Haida\000he\000Hebrew\000hi\000Hindi\000hi-Latn\000Hindi (Latin)\000hi-Latn-alt-variant\000Hinglish\000hif\000Fiji Hindi\000hil\000Hiligaynon\000hit\000Hittite\000hmn\000Hmong\000hnj\000Hmong Njua\000ho\000Hiri Motu\000hr\000Croatian\000hsb\000Upper Sorbian\000hsn\000Xiang Chinese\000ht\000Haitian Creole\000hu\000Hungarian\000hup\000Hupa\000hur\000Halkomelem\000hy\000Armenian\000hz\000Herero\000ia\000Interlingua\000iba\000Iban\000ibb\000Ibibio\000id\000Indonesian\000ie\000Interlingue\000ig\000Igbo\000ii\000Sichuan Yi\000ik\000Inupiaq\000ikt\000Western Canadian Inuktitut\000ilo\000Iloko\000inh\000Ingush\000io\000Ido\000is\000Icelandic\000it\000Italian\000iu\000Inuktitut\000izh\000Ingrian\000ja\000Japanese\000jam\000Jamaican Creole English\000jbo\000Lojban\000jgo\000Ngomba\000jmc\000Machame\000jpr\000Judeo-Persian\000jrb\000Judeo-Arabic\000jut\000Jutish\000jv\000Javanese\000ka\000Georgian\000kaa\000Kara-Kalpak\000kab\000Kabyle\000kac\000Kachin\000kaj\000Jju\000kam\000Kamba\000kaw\000Kawi\000kbd\000Kabardian\000kbl\000Kanembu\000kcg\000Tyap\000kde\000Makonde\000kea\000Kabuverdianu\000kek\000Qʼeqchiʼ\000ken\000Kenyang\000kfo\000Koro\000kg\000Kongo\000kgp\000Kaingang\000kha\000Khasi\000kho\000Khotanese\000khq\000Koyra Chiini\000khw\000Khowar\000ki\000Kikuyu\000kiu\000Kirmanjki\000kj\000Kuanyama\000kk\000Kazakh\000kkj\000Kako\000kl\000Kalaallisut\000kln\000Kalenjin\000km\000Khmer\000kmb\000Kimbundu\000kn\000Kannada\000ko\000Korean\000koi\000Komi-Permyak\000kok\000Konkani\000kos\000Kosraean\000kpe\000Kpelle\000kr\000Kanuri\000krc\000Karachay-Balkar\000kri\000Krio\000krj\000Kinaray-a\000krl\000Karelian\000kru\000Kurukh\000ks\000Kashmiri\000ksb\000Shambala\000ksf\000Bafia\000ksh\000Colognian\000ku\000Kurdish\000ku-menu-core\000Kurdish\000ku-menu-extension\000Kurmanji\000kum\000Kumyk\000kut\000Kutenai\000kv\000Komi\000kw\000Cornish\000kwk\000Kwakʼwala\000kxv\000Kuvi\000ky\000Kyrgyz\000ky-alt-variant\000Kirghiz\000la\000Latin\000lad\000Ladino\000lag\000Langi\000lah\000Western Panjabi\000lam\000Lamba\000lb\000Luxembourgish\000lez\000Lezghian\000lfn\000Lingua Franca Nova\000lg\000Ganda\000li\000Limburgish\000lij\000Ligurian\000lil\000Lillooet\000liv\000Livonian\000lkt\000Lakota\000lmo\000Lombard\000ln\000Lingala\000lo\000Lao\000lol\000Mongo\000lou\000Louisiana Creole\000loz\000Lozi\000lrc\000Northern Luri\000lsm\000Saamia\000lt\000Lithuanian\000ltg\000Latgalian\000lu\000Luba-Katanga\000lua\000Luba-Lulua\000lui\000Luiseno\000lun\000Lunda\000luo\000Luo\000lus\000Mizo\000luy\000Luyia\000lv\000Latvian\000lzh\000Literary Chinese\000lzz\000Laz\000mad\000Madurese\000maf\000Mafa\000mag\000Magahi\000mai\000Maithili\000mak\000Makasar\000man\000Mandingo\000mas\000Masai\000mde\000Maba\000mdf\000Moksha\000mdr\000Mandar\000men\000Mende\000mer\000Meru\000mfe\000Morisyen\000mg\000Malagasy\000mga\000Middle Irish\000mgh\000Makhuwa-Meetto\000mgo\000Metaʼ\000mh\000Marshallese\000mi\000Māori\000mic\000Mi'kmaw\000min\000Minangkabau\000mk\000Macedonian\000ml\000Malayalam\000mn\000Mongolian\000mnc\000Manchu\000mni\000Manipuri\000moe\000Innu-aimun\000moh\000Mohawk\000mos\000Mossi\000mr\000Marathi\000mrj\000Western Mari\000ms\000Malay\000mt\000Maltese\000mua\000Mundang\000mul\000Multiple languages\000mus\000Muscogee\000mus-alt-official\000Mvskoke\000mwl\000Mirandese\000mwr\000Marwari\000mwv\000Mentawai\000my\000Burmese\000my-alt-variant\000Myanmar Language\000mye\000Myene\000myv\000Erzya\000mzn\000Mazanderani\000na\000Nauru\000nan\000Min Nan Chinese\000nap\000Neapolitan\000naq\000Nama\000nb\000Norwegian Bokmål\000nd\000North Ndebele\000nds\000Low German\000nds-NL\000Low Saxon\000ne\000Nepali\000new\000Newari\000ng\000Ndonga\000nia\000Nias\000niu\000Niuean\000njo\000Ao Naga\000nl\000Dutch\000nl-BE\000Flemish\000nmg\000Kwasio\000nn\000Norwegian Nynorsk\000nnh\000Ngiemboon\000no\000Norwegian\000nog\000Nogai\000non\000Old Norse\000nov\000Novial\000nqo\000N’Ko\000nr\000South Ndebele\000nso\000Northern Sotho\000nus\000Nuer\000nv\000Navajo\000nwc\000Classical Newari\000ny\000Nyanja\000nym\000Nyamwezi\000nyn\000Nyankole\000nyo\000Nyoro\000nzi\000Nzima\000oc\000Occitan\000oj\000Ojibwa\000ojb\000Northwestern Ojibwa\000ojc\000Central Ojibwa\000ojs\000Oji-Cree\000ojw\000Western Ojibwa\000oka\000Okanagan\000oka-alt-variant\000Colville Salish\000om\000Oromo\000or\000Odia\000os\000Ossetic\000osa\000Osage\000ota\000Ottoman Turkish\000pa\000Punjabi\000pag\000Pangasinan\000pal\000Pahlavi\000pam\000Pampanga\000pap\000Papiamento\000pau\000Palauan\000pcd\000Picard\000pcm\000Nigerian Pidgin\000pdc\000Pennsylvania German\000pdt\000Plautdietsch\000peo\000Old Persian\000pfl\000Palatine German\000phn\000Phoenician\000pi\000Pali\000pi-alt-variant\000Pāli\000pis\000Pijin\000pl\000Polish\000pms\000Piedmontese\000pnt\000Pontic\000pon\000Pohnpeian\000pqm\000Maliseet-Passamaquoddy\000prg\000Prussian\000pro\000Old Provençal\000ps\000Pashto\000ps-alt-variant\000Pushto\000pt\000Portuguese\000pt-BR\000Brazilian Portuguese\000pt-PT\000European Portuguese\000qu\000Quechua\000quc\000Kʼicheʼ\000qug\000Chimborazo Highland Quichua\000raj\000Rajasthani\000rap\000Rapanui\000rar\000Rarotongan\000rgn\000Romagnol\000rhg\000Rohingya\000rif\000Riffian\000rm\000Romansh\000rn\000Rundi\000ro\000Romanian\000ro-MD\000Moldavian\000rof\000Rombo\000rom\000Romany\000rtm\000Rotuman\000ru\000Russian\000rue\000Rusyn\000rug\000Roviana\000rup\000Aromanian\000rw\000Kinyarwanda\000rwk\000Rwa\000sa\000Sanskrit\000sad\000Sandawe\000sah\000Yakut\000sam\000Samaritan Aramaic\000saq\000Samburu\000sas\000Sasak\000sat\000Santali\000saz\000Sourashtra\000saz-alt-variant\000Saurashtra\000sba\000Ngambay\000sbp\000Sangu\000sc\000Sardinian\000scn\000Sicilian\000sco\000Scots\000sd\000Sindhi\000sdc\000Sassarese Sardinian\000sdh\000Southern Kurdish\000sdh-menu-core\000Kurdish\000sdh-menu-extension\000Southern\000se\000Northern Sami\000se-alt-menu\000Sami, Northern\000see\000Seneca\000seh\000Sena\000sei\000Seri\000sel\000Selkup\000ses\000Koyraboro Senni\000sg\000Sango\000sga\000Old Irish\000sgs\000Samogitian\000sh\000Serbo-Croatian\000shi\000Tachelhit\000shn\000Shan\000shu\000Chadian Arabic\000si\000Sinhala\000sid\000Sidamo\000sk\000Slovak\000sl\000Slovenian\000slh\000Southern Lushootseed\000sli\000Lower Silesian\000sly\000Selayar\000sm\000Samoan\000sma\000Southern Sami\000sma-alt-menu\000Sami, Southern\000smj\000Lule Sami\000smj-alt-menu\000Sami, Lule\000smn\000Inari Sami\000smn-alt-menu\000Sami, Inari\000sms\000Skolt Sami\000sms-alt-menu\000Sami, Skolt\000sn\000Shona\000snk\000Soninke\000so\000Somali\000sog\000Sogdien\000sq\000Albanian\000sr\000Serbian\000sr-ME\000Montenegrin\000srn\000Sranan Tongo\000srr\000Serer\000ss\000Swati\000ssy\000Saho\000st\000Southern Sotho\000stq\000Saterland Frisian\000str\000Straits Salish\000su\000Sundanese\000suk\000Sukuma\000sus\000Susu\000sux\000Sumerian\000sv\000Swedish\000sw\000Swahili\000sw-CD\000Congo Swahili\000swb\000Comorian\000syc\000Classical Syriac\000syr\000Syriac\000szl\000Silesian\000ta\000Tamil\000tce\000Southern Tutchone\000tcy\000Tulu\000te\000Telugu\000tem\000Timne\000teo\000Teso\000ter\000Tereno\000tet\000Tetum\000tg\000Tajik\000tgx\000Tagish\000th\000Thai\000tht\000Tahltan\000ti\000Tigrinya\000tig\000Tigre\000tiv\000Tiv\000tk\000Turkmen\000tkl\000Tokelauan\000tkr\000Tsakhur\000tl\000Tagalog\000tlh\000Klingon\000tli\000Tlingit\000tly\000Talysh\000tmh\000Tamashek\000tn\000Tswana\000to\000Tongan\000tog\000Nyasa Tonga\000tok\000Toki Pona\000tpi\000Tok Pisin\000tr\000Turkish\000tru\000Turoyo\000trv\000Taroko\000trw\000Torwali\000ts\000Tsonga\000tsd\000Tsakonian\000tsi\000Tsimshian\000tt\000Tatar\000ttm\000Northern Tutchone\000ttt\000Muslim Tat\000tum\000Tumbuka\000tvl\000Tuvalu\000tw\000Twi\000twq\000Tasawaq\000ty\000Tahitian\000tyv\000Tuvinian\000tzm\000Central Atlas Tamazight\000udm\000Udmurt\000ug\000Uyghur\000ug-alt-variant\000Uighur\000uga\000Ugaritic\000uk\000Ukrainian\000umb\000Umbundu\000und\000Unknown language\000ur\000Urdu\000uz\000Uzbek\000vai\000Vai\000ve\000Venda\000vec\000Venetian\000vep\000Veps\000vi\000Vietnamese\000vls\000West Flemish\000vmf\000Main-Franconian\000vmw\000Makhuwa\000vo\000Volapük\000vot\000Votic\000vro\000Võro\000vun\000Vunjo\000wa\000Walloon\000wae\000Walser\000wal\000Wolaytta\000war\000Waray\000was\000Washo\000wbp\000Warlpiri\000wo\000Wolof\000wuu\000Wu Chinese\000xal\000Kalmyk\000xh\000Xhosa\000xmf\000Mingrelian\000xnr\000Kangri\000xog\000Soga\000yao\000Yao\000yap\000Yapese\000yav\000Yangben\000ybb\000Yemba\000yi\000Yiddish\000yo\000Yoruba\000yrl\000Nheengatu\000yue\000Cantonese\000yue-alt-menu\000Chinese, Cantonese\000za\000Zhuang\000zap\000Zapotec\000zbl\000Blissymbols\000zea\000Zeelandic\000zen\000Zenaga\000zgh\000Standard Moroccan Tamazight\000zh\000Chinese\000zh-Hans\000Simplified Chinese\000zh-Hans-alt-long\000Simplified Mandarin Chinese\000zh-Hant\000Traditional Chinese\000zh-Hant-alt-long\000Traditional Mandarin Chinese\000zh-alt-long\000Mandarin Chinese\000zh-alt-menu\000Chinese, Mandarin\000zu\000Zulu\000zun\000Zuni\000zxx\000No linguistic content\000zza\000Zaza\000";
+static const char dnEnRegions[] = "001\000world\000002\000Africa\000003\000North America\000005\000South America\000009\000Oceania\000011\000Western Africa\000013\000Central America\000014\000Eastern Africa\000015\000Northern Africa\000017\000Middle Africa\000018\000Southern Africa\000019\000Americas\000021\000Northern America\000029\000Caribbean\000030\000Eastern Asia\000034\000Southern Asia\000035\000Southeast Asia\000039\000Southern Europe\000053\000Australasia\000054\000Melanesia\000057\000Micronesian Region\000061\000Polynesia\000142\000Asia\000143\000Central Asia\000145\000Western Asia\000150\000Europe\000151\000Eastern Europe\000154\000Northern Europe\000155\000Western Europe\000202\000Sub-Saharan Africa\000419\000Latin America\000AC\000Ascension Island\000AD\000Andorra\000AE\000United Arab Emirates\000AF\000Afghanistan\000AG\000Antigua & Barbuda\000AI\000Anguilla\000AL\000Albania\000AM\000Armenia\000AO\000Angola\000AQ\000Antarctica\000AR\000Argentina\000AS\000American Samoa\000AT\000Austria\000AU\000Australia\000AW\000Aruba\000AX\000Åland Islands\000AZ\000Azerbaijan\000BA\000Bosnia & Herzegovina\000BB\000Barbados\000BD\000Bangladesh\000BE\000Belgium\000BF\000Burkina Faso\000BG\000Bulgaria\000BH\000Bahrain\000BI\000Burundi\000BJ\000Benin\000BL\000St. Barthélemy\000BM\000Bermuda\000BN\000Brunei\000BO\000Bolivia\000BQ\000Caribbean Netherlands\000BR\000Brazil\000BS\000Bahamas\000BT\000Bhutan\000BV\000Bouvet Island\000BW\000Botswana\000BY\000Belarus\000BZ\000Belize\000CA\000Canada\000CC\000Cocos (Keeling) Islands\000CD\000Congo - Kinshasa\000CF\000Central African Republic\000CG\000Congo - Brazzaville\000CH\000Switzerland\000CI\000Côte d’Ivoire\000CK\000Cook Islands\000CL\000Chile\000CM\000Cameroon\000CN\000China\000CO\000Colombia\000CP\000Clipperton Island\000CQ\000Sark\000CR\000Costa Rica\000CU\000Cuba\000CV\000Cape Verde\000CW\000Curaçao\000CX\000Christmas Island\000CY\000Cyprus\000CZ\000Czechia\000DE\000Germany\000DG\000Diego Garcia\000DJ\000Djibouti\000DK\000Denmark\000DM\000Dominica\000DO\000Dominican Republic\000DZ\000Algeria\000EA\000Ceuta & Melilla\000EC\000Ecuador\000EE\000Estonia\000EG\000Egypt\000EH\000Western Sahara\000ER\000Eritrea\000ES\000Spain\000ET\000Ethiopia\000EU\000European Union\000EZ\000Eurozone\000FI\000Finland\000FJ\000Fiji\000FK\000Falkland Islands\000FM\000Micronesia\000FO\000Faroe Islands\000FR\000France\000GA\000Gabon\000GB\000United Kingdom\000GD\000Grenada\000GE\000Georgia\000GF\000French Guiana\000GG\000Guernsey\000GH\000Ghana\000GI\000Gibraltar\000GL\000Greenland\000GM\000Gambia\000GN\000Guinea\000GP\000Guadeloupe\000GQ\000Equatorial Guinea\000GR\000Greece\000GS\000South Georgia & South Sandwich Islands\000GT\000Guatemala\000GU\000Guam\000GW\000Guinea-Bissau\000GY\000Guyana\000HK\000Hong Kong SAR China\000HM\000Heard & McDonald Islands\000HN\000Honduras\000HR\000Croatia\000HT\000Haiti\000HU\000Hungary\000IC\000Canary Islands\000ID\000Indonesia\000IE\000Ireland\000IL\000Israel\000IM\000Isle of Man\000IN\000India\000IO\000British Indian Ocean Territory\000IQ\000Iraq\000IR\000Iran\000IS\000Iceland\000IT\000Italy\000JE\000Jersey\000JM\000Jamaica\000JO\000Jordan\000JP\000Japan\000KE\000Kenya\000KG\000Kyrgyzstan\000KH\000Cambodia\000KI\000Kiribati\000KM\000Comoros\000KN\000St. Kitts & Nevis\000KP\000North Korea\000KR\000South Korea\000KW\000Kuwait\000KY\000Cayman Islands\000KZ\000Kazakhstan\000LA\000Laos\000LB\000Lebanon\000LC\000St. Lucia\000LI\000Liechtenstein\000LK\000Sri Lanka\000LR\000Liberia\000LS\000Lesotho\000LT\000Lithuania\000LU\000Luxembourg\000LV\000Latvia\000LY\000Libya\000MA\000Morocco\000MC\000Monaco\000MD\000Moldova\000ME\000Montenegro\000MF\000St. Martin\000MG\000Madagascar\000MH\000Marshall Islands\000MK\000North Macedonia\000ML\000Mali\000MM\000Myanmar (Burma)\000MN\000Mongolia\000MO\000Macao SAR China\000MP\000Northern Mariana Islands\000MQ\000Martinique\000MR\000Mauritania\000MS\000Montserrat\000MT\000Malta\000MU\000Mauritius\000MV\000Maldives\000MW\000Malawi\000MX\000Mexico\000MY\000Malaysia\000MZ\000Mozambique\000NA\000Namibia\000NC\000New Caledonia\000NE\000Niger\000NF\000Norfolk Island\000NG\000Nigeria\000NI\000Nicaragua\000NL\000Netherlands\000NO\000Norway\000NP\000Nepal\000NR\000Nauru\000NU\000Niue\000NZ\000New Zealand\000OM\000Oman\000PA\000Panama\000PE\000Peru\000PF\000French Polynesia\000PG\000Papua New Guinea\000PH\000Philippines\000PK\000Pakistan\000PL\000Poland\000PM\000St. Pierre & Miquelon\000PN\000Pitcairn Islands\000PR\000Puerto Rico\000PS\000Palestinian Territories\000PT\000Portugal\000PW\000Palau\000PY\000Paraguay\000QA\000Qatar\000QO\000Outlying Oceania\000RE\000Réunion\000RO\000Romania\000RS\000Serbia\000RU\000Russia\000RW\000Rwanda\000SA\000Saudi Arabia\000SB\000Solomon Islands\000SC\000Seychelles\000SD\000Sudan\000SE\000Sweden\000SG\000Singapore\000SH\000St. Helena\000SI\000Slovenia\000SJ\000Svalbard & Jan Mayen\000SK\000Slovakia\000SL\000Sierra Leone\000SM\000San Marino\000SN\000Senegal\000SO\000Somalia\000SR\000Suriname\000SS\000South Sudan\000ST\000São Tomé & Príncipe\000SV\000El Salvador\000SX\000Sint Maarten\000SY\000Syria\000SZ\000Eswatini\000TA\000Tristan da Cunha\000TC\000Turks & Caicos Islands\000TD\000Chad\000TF\000French Southern Territories\000TG\000Togo\000TH\000Thailand\000TJ\000Tajikistan\000TK\000Tokelau\000TL\000Timor-Leste\000TM\000Turkmenistan\000TN\000Tunisia\000TO\000Tonga\000TR\000Türkiye\000TT\000Trinidad & Tobago\000TV\000Tuvalu\000TW\000Taiwan\000TZ\000Tanzania\000UA\000Ukraine\000UG\000Uganda\000UM\000U.S. Outlying Islands\000UN\000United Nations\000US\000United States\000UY\000Uruguay\000UZ\000Uzbekistan\000VA\000Vatican City\000VC\000St. Vincent & Grenadines\000VE\000Venezuela\000VG\000British Virgin Islands\000VI\000U.S. Virgin Islands\000VN\000Vietnam\000VU\000Vanuatu\000WF\000Wallis & Futuna\000WS\000Samoa\000XA\000Pseudo-Accents\000XB\000Pseudo-Bidi\000XK\000Kosovo\000YE\000Yemen\000YT\000Mayotte\000ZA\000South Africa\000ZM\000Zambia\000ZW\000Zimbabwe\000ZZ\000Unknown Region\000";
+static const char dnEnRegionsShort[] = "BA\000Bosnia\000CC\000Cocos Islands\000GB\000UK\000HK\000Hong Kong\000MM\000Myanmar\000MO\000Macao\000PN\000Pitcairn\000PS\000Palestine\000UN\000UN\000US\000US\000";
+static const char dnEnScripts[] = "Adlm\000Adlam\000Afak\000Afaka\000Aghb\000Caucasian Albanian\000Ahom\000Ahom\000Arab\000Arabic\000Arab-alt-variant\000Perso-Arabic\000Aran\000Nastaliq\000Armi\000Imperial Aramaic\000Armn\000Armenian\000Avst\000Avestan\000Bali\000Balinese\000Bamu\000Bamum\000Bass\000Bassa Vah\000Batk\000Batak\000Beng\000Bangla\000Berf\000Beria Erfe\000Bhks\000Bhaiksuki\000Blis\000Blissymbols\000Bopo\000Bopomofo\000Brah\000Brahmi\000Brai\000Braille\000Bugi\000Buginese\000Buhd\000Buhid\000Cakm\000Chakma\000Cans\000Unified Canadian Aboriginal Syllabics\000Cans-alt-short\000UCAS\000Cari\000Carian\000Cham\000Cham\000Cher\000Cherokee\000Chrs\000Chorasmian\000Cirt\000Cirth\000Copt\000Coptic\000Cpmn\000Cypro-Minoan\000Cprt\000Cypriot\000Cyrl\000Cyrillic\000Cyrs\000Old Church Slavonic Cyrillic\000Deva\000Devanagari\000Diak\000Dives Akuru\000Dogr\000Dogra\000Dsrt\000Deseret\000Dupl\000Duployan shorthand\000Egyd\000Egyptian demotic\000Egyh\000Egyptian hieratic\000Egyp\000Egyptian hieroglyphs\000Elba\000Elbasan\000Elym\000Elymaic\000Ethi\000Ethiopic\000Gara\000Garay\000Geok\000Georgian Khutsuri\000Geor\000Georgian\000Glag\000Glagolitic\000Gong\000Gunjala Gondi\000Gonm\000Masaram Gondi\000Goth\000Gothic\000Gran\000Grantha\000Grek\000Greek\000Gujr\000Gujarati\000Gukh\000Gurung Khema\000Guru\000Gurmukhi\000Hanb\000Han with Bopomofo\000Hang\000Hangul\000Hani\000Han\000Hano\000Hanunoo\000Hans\000Simplified\000Hans-alt-stand-alone\000Simplified Han\000Hant\000Traditional\000Hant-alt-stand-alone\000Traditional Han\000Hatr\000Hatran\000Hebr\000Hebrew\000Hira\000Hiragana\000Hluw\000Anatolian Hieroglyphs\000Hmng\000Pahawh Hmong\000Hmnp\000Nyiakeng Puachue Hmong\000Hrkt\000Japanese syllabaries\000Hung\000Old Hungarian\000Inds\000Indus\000Ital\000Old Italic\000Jamo\000Jamo\000Java\000Javanese\000Jpan\000Japanese\000Jurc\000Jurchen\000Kali\000Kayah Li\000Kana\000Katakana\000Kawi\000Kawi\000Khar\000Kharoshthi\000Khmr\000Khmer\000Khoj\000Khojki\000Kits\000Khitan small script\000Knda\000Kannada\000Kore\000Korean\000Kpel\000Kpelle\000Krai\000Kirat Rai\000Kthi\000Kaithi\000Lana\000Lanna\000Laoo\000Lao\000Latf\000Fraktur Latin\000Latg\000Gaelic Latin\000Latn\000Latin\000Lepc\000Lepcha\000Limb\000Limbu\000Lina\000Linear A\000Linb\000Linear B\000Lisu\000Fraser\000Loma\000Loma\000Lyci\000Lycian\000Lydi\000Lydian\000Mahj\000Mahajani\000Maka\000Makasar\000Mand\000Mandaean\000Mani\000Manichaean\000Marc\000Marchen\000Maya\000Mayan hieroglyphs\000Medf\000Medefaidrin\000Mend\000Mende\000Merc\000Meroitic Cursive\000Mero\000Meroitic\000Mlym\000Malayalam\000Modi\000Modi\000Mong\000Mongolian\000Moon\000Moon\000Mroo\000Mro\000Mtei\000Meitei Mayek\000Mult\000Multani\000Mymr\000Myanmar\000Nagm\000Nag Mundari\000Nand\000Nandinagari\000Narb\000Old North Arabian\000Nbat\000Nabataean\000Newa\000Newa\000Nkgb\000Naxi Geba\000Nkoo\000N’Ko\000Nshu\000Nüshu\000Ogam\000Ogham\000Olck\000Ol Chiki\000Onao\000Ol Onal\000Orkh\000Orkhon\000Orya\000Odia\000Osge\000Osage\000Osma\000Osmanya\000Ougr\000Old Uyghur\000Palm\000Palmyrene\000Pauc\000Pau Cin Hau\000Perm\000Old Permic\000Phag\000Phags-pa\000Phli\000Inscriptional Pahlavi\000Phlp\000Psalter Pahlavi\000Phlv\000Book Pahlavi\000Phnx\000Phoenician\000Plrd\000Pollard Phonetic\000Prti\000Inscriptional Parthian\000Qaag\000Zawgyi\000Rjng\000Rejang\000Rohg\000Hanifi\000Rohg-alt-stand-alone\000Hanifi Rohingya\000Roro\000Rongorongo\000Runr\000Runic\000Samr\000Samaritan\000Sara\000Sarati\000Sarb\000Old South Arabian\000Saur\000Sourashtra\000Saur-alt-variant\000Saurashtra\000Sgnw\000SignWriting\000Shaw\000Shavian\000Shrd\000Sharada\000Sidd\000Siddham\000Sidt\000Sidetic\000Sind\000Khudawadi\000Sinh\000Sinhala\000Sogd\000Sogdian\000Sogo\000Old Sogdian\000Sora\000Sora Sompeng\000Soyo\000Soyombo\000Sund\000Sundanese\000Sunu\000Sunuwar\000Sylo\000Syloti Nagri\000Syrc\000Syriac\000Syre\000Estrangelo Syriac\000Syrj\000Western Syriac\000Syrn\000Eastern Syriac\000Tagb\000Tagbanwa\000Takr\000Takri\000Tale\000Tai Le\000Talu\000New Tai Lue\000Taml\000Tamil\000Tang\000Tangut\000Tavt\000Tai Viet\000Tayo\000Tai Yo\000Telu\000Telugu\000Teng\000Tengwar\000Tfng\000Tifinagh\000Tglg\000Tagalog\000Thaa\000Thaana\000Thai\000Thai\000Tibt\000Tibetan\000Tirh\000Tirhuta\000Tnsa\000Tangsa\000Todr\000Todhri\000Tols\000Tolong Siki\000Toto\000Toto\000Tutg\000Tulu-Tigalari\000Ugar\000Ugaritic\000Vaii\000Vai\000Visp\000Visible Speech\000Vith\000Vithkuqi\000Wara\000Varang Kshiti\000Wcho\000Wancho\000Wole\000Woleai\000Xpeo\000Old Persian\000Xsux\000Sumero-Akkadian Cuneiform\000Xsux-alt-short\000S-A Cuneiform\000Yezi\000Yezidi\000Yiii\000Yi\000Zanb\000Zanabazar Square\000Zinh\000Inherited\000Zmth\000Mathematical Notation\000Zsye\000Emoji\000Zsym\000Symbols\000Zxxx\000Unwritten\000Zyyy\000Common\000Zzzz\000Unknown Script\000";
+static const char dnEnCalendars[] = "buddhist\000Buddhist Calendar\000chinese\000Chinese Calendar\000coptic\000Coptic Calendar\000core\000Minguo\000dangi\000Dangi Calendar\000ethiopic\000Ethiopic Calendar\000ethiopic-amete-alem\000Ethiopic Amete Alem Calendar\000gregorian\000Gregorian Calendar\000hebrew\000Hebrew Calendar\000indian\000Indian National Calendar\000islamic\000Hijri Calendar\000islamic-civil\000Hijri Calendar (tabular, civil epoch)\000islamic-rgsa\000Hijri Calendar (Saudi Arabia, sighting)\000islamic-tbla\000Hijri Calendar (tabular, astronomical epoch)\000islamic-umalqura\000Hijri Calendar (Umm al-Qura)\000iso8601\000Gregorian Calendar (ISO 8601 Weeks)\000japanese\000Japanese Calendar\000persian\000Persian Calendar\000roc\000Minguo Calendar\000";
 static const char dn_en_dateTimeFields[] = "day\000day\000dayPeriod\000AM/PM\000era\000era\000hour\000hour\000minute\000minute\000month\000month\000quarter\000quarter\000second\000second\000timeZoneName\000time zone\000weekOfYear\000week\000weekday\000day of the week\000year\000year\000";
-static const char dn_en_currencies[] = "ADP\000Andorran Peseta\000AED\000United Arab Emirates Dirham\000AFA\000Afghan Afghani (1927–2002)\000AFN\000Afghan Afghani\000ALK\000Albanian Lek (1946–1965)\000ALL\000Albanian Lek\000AMD\000Armenian Dram\000ANG\000Netherlands Antillean Guilder\000AOA\000Angolan Kwanza\000AOK\000Angolan Kwanza (1977–1991)\000AON\000Angolan New Kwanza (1990–2000)\000AOR\000Angolan Readjusted Kwanza (1995–1999)\000ARA\000Argentine Austral\000ARL\000Argentine Peso Ley (1970–1983)\000ARM\000Argentine Peso (1881–1970)\000ARP\000Argentine Peso (1983–1985)\000ARS\000Argentine Peso\000ATS\000Austrian Schilling\000AUD\000Australian Dollar\000AWG\000Aruban Florin\000AZM\000Azerbaijani Manat (1993–2006)\000AZN\000Azerbaijani Manat\000BAD\000Bosnia-Herzegovina Dinar (1992–1994)\000BAM\000Bosnia-Herzegovina Convertible Mark\000BAN\000Bosnia-Herzegovina New Dinar (1994–1997)\000BBD\000Barbadian Dollar\000BDT\000Bangladeshi Taka\000BEC\000Belgian Franc (convertible)\000BEF\000Belgian Franc\000BEL\000Belgian Franc (financial)\000BGL\000Bulgarian Hard Lev\000BGM\000Bulgarian Socialist Lev\000BGN\000Bulgarian Lev\000BGO\000Bulgarian Lev (1879–1952)\000BHD\000Bahraini Dinar\000BIF\000Burundian Franc\000BMD\000Bermudan Dollar\000BND\000Brunei Dollar\000BOB\000Bolivian Boliviano\000BOL\000Bolivian Boliviano (1863–1963)\000BOP\000Bolivian Peso\000BOV\000Bolivian Mvdol\000BRB\000Brazilian New Cruzeiro (1967–1986)\000BRC\000Brazilian Cruzado (1986–1989)\000BRE\000Brazilian Cruzeiro (1990–1993)\000BRL\000Brazilian Real\000BRN\000Brazilian New Cruzado (1989–1990)\000BRR\000Brazilian Cruzeiro (1993–1994)\000BRZ\000Brazilian Cruzeiro (1942–1967)\000BSD\000Bahamian Dollar\000BTN\000Bhutanese Ngultrum\000BUK\000Burmese Kyat\000BWP\000Botswanan Pula\000BYB\000Belarusian Ruble (1994–1999)\000BYN\000Belarusian Ruble\000BYR\000Belarusian Ruble (2000–2016)\000BZD\000Belize Dollar\000CAD\000Canadian Dollar\000CDF\000Congolese Franc\000CHE\000WIR Euro\000CHF\000Swiss Franc\000CHW\000WIR Franc\000CLE\000Chilean Escudo\000CLF\000Chilean Unit of Account (UF)\000CLP\000Chilean Peso\000CNH\000Chinese Yuan (offshore)\000CNX\000Chinese People’s Bank Dollar\000CNY\000Chinese Yuan\000COP\000Colombian Peso\000COU\000Colombian Real Value Unit\000CRC\000Costa Rican Colón\000CSD\000Serbian Dinar (2002–2006)\000CSK\000Czechoslovak Hard Koruna\000CUC\000Cuban Convertible Peso\000CUP\000Cuban Peso\000CVE\000Cape Verdean Escudo\000CYP\000Cypriot Pound\000CZK\000Czech Koruna\000DDM\000East German Mark\000DEM\000German Mark\000DJF\000Djiboutian Franc\000DKK\000Danish Krone\000DOP\000Dominican Peso\000DZD\000Algerian Dinar\000ECS\000Ecuadorian Sucre\000ECV\000Ecuadorian Unit of Constant Value\000EEK\000Estonian Kroon\000EGP\000Egyptian Pound\000ERN\000Eritrean Nakfa\000ESA\000Spanish Peseta (A account)\000ESB\000Spanish Peseta (convertible account)\000ESP\000Spanish Peseta\000ETB\000Ethiopian Birr\000EUR\000Euro\000FIM\000Finnish Markka\000FJD\000Fijian Dollar\000FKP\000Falkland Islands Pound\000FRF\000French Franc\000GBP\000British Pound\000GEK\000Georgian Kupon Larit\000GEL\000Georgian Lari\000GHC\000Ghanaian Cedi (1979–2007)\000GHS\000Ghanaian Cedi\000GIP\000Gibraltar Pound\000GMD\000Gambian Dalasi\000GNF\000Guinean Franc\000GNS\000Guinean Syli\000GQE\000Equatorial Guinean Ekwele\000GRD\000Greek Drachma\000GTQ\000Guatemalan Quetzal\000GWE\000Portuguese Guinea Escudo\000GWP\000Guinea-Bissau Peso\000GYD\000Guyanaese Dollar\000HKD\000Hong Kong Dollar\000HNL\000Honduran Lempira\000HRD\000Croatian Dinar\000HRK\000Croatian Kuna\000HTG\000Haitian Gourde\000HUF\000Hungarian Forint\000IDR\000Indonesian Rupiah\000IEP\000Irish Pound\000ILP\000Israeli Pound\000ILR\000Israeli Shekel (1980–1985)\000ILS\000Israeli New Shekel\000INR\000Indian Rupee\000IQD\000Iraqi Dinar\000IRR\000Iranian Rial\000ISJ\000Icelandic Króna (1918–1981)\000ISK\000Icelandic Króna\000ITL\000Italian Lira\000JMD\000Jamaican Dollar\000JOD\000Jordanian Dinar\000JPY\000Japanese Yen\000KES\000Kenyan Shilling\000KGS\000Kyrgyz Som\000KHR\000Cambodian Riel\000KMF\000Comorian Franc\000KPW\000North Korean Won\000KRH\000South Korean Hwan (1953–1962)\000KRO\000South Korean Won (1945–1953)\000KRW\000South Korean Won\000KWD\000Kuwaiti Dinar\000KYD\000Cayman Islands Dollar\000KZT\000Kazakhstani Tenge\000LAK\000Laotian Kip\000LBP\000Lebanese Pound\000LKR\000Sri Lankan Rupee\000LRD\000Liberian Dollar\000LSL\000Lesotho Loti\000LTL\000Lithuanian Litas\000LTT\000Lithuanian Talonas\000LUC\000Luxembourgian Convertible Franc\000LUF\000Luxembourgian Franc\000LUL\000Luxembourg Financial Franc\000LVL\000Latvian Lats\000LVR\000Latvian Ruble\000LYD\000Libyan Dinar\000MAD\000Moroccan Dirham\000MAF\000Moroccan Franc\000MCF\000Monegasque Franc\000MDC\000Moldovan Cupon\000MDL\000Moldovan Leu\000MGA\000Malagasy Ariary\000MGF\000Malagasy Franc\000MKD\000Macedonian Denar\000MKN\000Macedonian Denar (1992–1993)\000MLF\000Malian Franc\000MMK\000Myanmar Kyat\000MNT\000Mongolian Tugrik\000MOP\000Macanese Pataca\000MRO\000Mauritanian Ouguiya (1973–2017)\000MRU\000Mauritanian Ouguiya\000MTL\000Maltese Lira\000MTP\000Maltese Pound\000MUR\000Mauritian Rupee\000MVP\000Maldivian Rupee (1947–1981)\000MVR\000Maldivian Rufiyaa\000MWK\000Malawian Kwacha\000MXN\000Mexican Peso\000MXP\000Mexican Silver Peso (1861–1992)\000MXV\000Mexican Investment Unit\000MYR\000Malaysian Ringgit\000MZE\000Mozambican Escudo\000MZM\000Mozambican Metical (1980–2006)\000MZN\000Mozambican Metical\000NAD\000Namibian Dollar\000NGN\000Nigerian Naira\000NIC\000Nicaraguan Córdoba (1988–1991)\000NIO\000Nicaraguan Córdoba\000NLG\000Dutch Guilder\000NOK\000Norwegian Krone\000NPR\000Nepalese Rupee\000NZD\000New Zealand Dollar\000OMR\000Omani Rial\000PAB\000Panamanian Balboa\000PEI\000Peruvian Inti\000PEN\000Peruvian Sol\000PES\000Peruvian Sol (1863–1965)\000PGK\000Papua New Guinean Kina\000PHP\000Philippine Peso\000PKR\000Pakistani Rupee\000PLN\000Polish Zloty\000PLZ\000Polish Zloty (1950–1995)\000PTE\000Portuguese Escudo\000PYG\000Paraguayan Guarani\000QAR\000Qatari Riyal\000RHD\000Rhodesian Dollar\000ROL\000Romanian Leu (1952–2006)\000RON\000Romanian Leu\000RSD\000Serbian Dinar\000RUB\000Russian Ruble\000RUR\000Russian Ruble (1991–1998)\000RWF\000Rwandan Franc\000SAR\000Saudi Riyal\000SBD\000Solomon Islands Dollar\000SCR\000Seychellois Rupee\000SDD\000Sudanese Dinar (1992–2007)\000SDG\000Sudanese Pound\000SDP\000Sudanese Pound (1957–1998)\000SEK\000Swedish Krona\000SGD\000Singapore Dollar\000SHP\000St. Helena Pound\000SIT\000Slovenian Tolar\000SKK\000Slovak Koruna\000SLE\000Sierra Leonean Leone\000SLL\000Sierra Leonean Leone (1964—2022)\000SOS\000Somali Shilling\000SRD\000Surinamese Dollar\000SRG\000Surinamese Guilder\000SSP\000South Sudanese Pound\000STD\000São Tomé & Príncipe Dobra (1977–2017)\000STN\000São Tomé & Príncipe Dobra\000SUR\000Soviet Rouble\000SVC\000Salvadoran Colón\000SYP\000Syrian Pound\000SZL\000Swazi Lilangeni\000THB\000Thai Baht\000TJR\000Tajikistani Ruble\000TJS\000Tajikistani Somoni\000TMM\000Turkmenistani Manat (1993–2009)\000TMT\000Turkmenistani Manat\000TND\000Tunisian Dinar\000TOP\000Tongan Paʻanga\000TPE\000Timorese Escudo\000TRL\000Turkish Lira (1922–2005)\000TRY\000Turkish Lira\000TTD\000Trinidad & Tobago Dollar\000TWD\000New Taiwan Dollar\000TZS\000Tanzanian Shilling\000UAH\000Ukrainian Hryvnia\000UAK\000Ukrainian Karbovanets\000UGS\000Ugandan Shilling (1966–1987)\000UGX\000Ugandan Shilling\000USD\000US Dollar\000USN\000US Dollar (Next day)\000USS\000US Dollar (Same day)\000UYI\000Uruguayan Peso (Indexed Units)\000UYP\000Uruguayan Peso (1975–1993)\000UYU\000Uruguayan Peso\000UYW\000Uruguayan Nominal Wage Index Unit\000UZS\000Uzbekistani Som\000VEB\000Venezuelan Bolívar (1871–2008)\000VED\000Bolívar Soberano\000VEF\000Venezuelan Bolívar (2008–2018)\000VES\000Venezuelan Bolívar\000VND\000Vietnamese Dong\000VNN\000Vietnamese Dong (1978–1985)\000VUV\000Vanuatu Vatu\000WST\000Samoan Tala\000XAF\000Central African CFA Franc\000XAG\000Silver\000XAU\000Gold\000XBA\000European Composite Unit\000XBB\000European Monetary Unit\000XBC\000European Unit of Account (XBC)\000XBD\000European Unit of Account (XBD)\000XCD\000East Caribbean Dollar\000XCG\000Caribbean guilder\000XDR\000Special Drawing Rights\000XEU\000European Currency Unit\000XFO\000French Gold Franc\000XFU\000French UIC-Franc\000XOF\000West African CFA Franc\000XPD\000Palladium\000XPF\000CFP Franc\000XPT\000Platinum\000XRE\000RINET Funds\000XSU\000Sucre\000XTS\000Testing Currency Code\000XUA\000ADB Unit of Account\000XXX\000Unknown Currency\000YDD\000Yemeni Dinar\000YER\000Yemeni Rial\000YUD\000Yugoslavian Hard Dinar (1966–1990)\000YUM\000Yugoslavian New Dinar (1994–2002)\000YUN\000Yugoslavian Convertible Dinar (1990–1992)\000YUR\000Yugoslavian Reformed Dinar (1992–1993)\000ZAL\000South African Rand (financial)\000ZAR\000South African Rand\000ZMK\000Zambian Kwacha (1968–2012)\000ZMW\000Zambian Kwacha\000ZRN\000Zairean New Zaire (1993–1998)\000ZRZ\000Zairean Zaire (1971–1993)\000ZWD\000Zimbabwean Dollar (1980–2008)\000ZWG\000Zimbabwean Gold\000ZWL\000Zimbabwean Dollar (2009–2024)\000ZWR\000Zimbabwean Dollar (2008)\000";
+static const char dnEnCurrencies[] = "ADP\000Andorran Peseta\000AED\000United Arab Emirates Dirham\000AFA\000Afghan Afghani (1927–2002)\000AFN\000Afghan Afghani\000ALK\000Albanian Lek (1946–1965)\000ALL\000Albanian Lek\000AMD\000Armenian Dram\000ANG\000Netherlands Antillean Guilder\000AOA\000Angolan Kwanza\000AOK\000Angolan Kwanza (1977–1991)\000AON\000Angolan New Kwanza (1990–2000)\000AOR\000Angolan Readjusted Kwanza (1995–1999)\000ARA\000Argentine Austral\000ARL\000Argentine Peso Ley (1970–1983)\000ARM\000Argentine Peso (1881–1970)\000ARP\000Argentine Peso (1983–1985)\000ARS\000Argentine Peso\000ATS\000Austrian Schilling\000AUD\000Australian Dollar\000AWG\000Aruban Florin\000AZM\000Azerbaijani Manat (1993–2006)\000AZN\000Azerbaijani Manat\000BAD\000Bosnia-Herzegovina Dinar (1992–1994)\000BAM\000Bosnia-Herzegovina Convertible Mark\000BAN\000Bosnia-Herzegovina New Dinar (1994–1997)\000BBD\000Barbadian Dollar\000BDT\000Bangladeshi Taka\000BEC\000Belgian Franc (convertible)\000BEF\000Belgian Franc\000BEL\000Belgian Franc (financial)\000BGL\000Bulgarian Hard Lev\000BGM\000Bulgarian Socialist Lev\000BGN\000Bulgarian Lev\000BGO\000Bulgarian Lev (1879–1952)\000BHD\000Bahraini Dinar\000BIF\000Burundian Franc\000BMD\000Bermudan Dollar\000BND\000Brunei Dollar\000BOB\000Bolivian Boliviano\000BOL\000Bolivian Boliviano (1863–1963)\000BOP\000Bolivian Peso\000BOV\000Bolivian Mvdol\000BRB\000Brazilian New Cruzeiro (1967–1986)\000BRC\000Brazilian Cruzado (1986–1989)\000BRE\000Brazilian Cruzeiro (1990–1993)\000BRL\000Brazilian Real\000BRN\000Brazilian New Cruzado (1989–1990)\000BRR\000Brazilian Cruzeiro (1993–1994)\000BRZ\000Brazilian Cruzeiro (1942–1967)\000BSD\000Bahamian Dollar\000BTN\000Bhutanese Ngultrum\000BUK\000Burmese Kyat\000BWP\000Botswanan Pula\000BYB\000Belarusian Ruble (1994–1999)\000BYN\000Belarusian Ruble\000BYR\000Belarusian Ruble (2000–2016)\000BZD\000Belize Dollar\000CAD\000Canadian Dollar\000CDF\000Congolese Franc\000CHE\000WIR Euro\000CHF\000Swiss Franc\000CHW\000WIR Franc\000CLE\000Chilean Escudo\000CLF\000Chilean Unit of Account (UF)\000CLP\000Chilean Peso\000CNH\000Chinese Yuan (offshore)\000CNX\000Chinese People’s Bank Dollar\000CNY\000Chinese Yuan\000COP\000Colombian Peso\000COU\000Colombian Real Value Unit\000CRC\000Costa Rican Colón\000CSD\000Serbian Dinar (2002–2006)\000CSK\000Czechoslovak Hard Koruna\000CUC\000Cuban Convertible Peso\000CUP\000Cuban Peso\000CVE\000Cape Verdean Escudo\000CYP\000Cypriot Pound\000CZK\000Czech Koruna\000DDM\000East German Mark\000DEM\000German Mark\000DJF\000Djiboutian Franc\000DKK\000Danish Krone\000DOP\000Dominican Peso\000DZD\000Algerian Dinar\000ECS\000Ecuadorian Sucre\000ECV\000Ecuadorian Unit of Constant Value\000EEK\000Estonian Kroon\000EGP\000Egyptian Pound\000ERN\000Eritrean Nakfa\000ESA\000Spanish Peseta (A account)\000ESB\000Spanish Peseta (convertible account)\000ESP\000Spanish Peseta\000ETB\000Ethiopian Birr\000EUR\000Euro\000FIM\000Finnish Markka\000FJD\000Fijian Dollar\000FKP\000Falkland Islands Pound\000FRF\000French Franc\000GBP\000British Pound\000GEK\000Georgian Kupon Larit\000GEL\000Georgian Lari\000GHC\000Ghanaian Cedi (1979–2007)\000GHS\000Ghanaian Cedi\000GIP\000Gibraltar Pound\000GMD\000Gambian Dalasi\000GNF\000Guinean Franc\000GNS\000Guinean Syli\000GQE\000Equatorial Guinean Ekwele\000GRD\000Greek Drachma\000GTQ\000Guatemalan Quetzal\000GWE\000Portuguese Guinea Escudo\000GWP\000Guinea-Bissau Peso\000GYD\000Guyanaese Dollar\000HKD\000Hong Kong Dollar\000HNL\000Honduran Lempira\000HRD\000Croatian Dinar\000HRK\000Croatian Kuna\000HTG\000Haitian Gourde\000HUF\000Hungarian Forint\000IDR\000Indonesian Rupiah\000IEP\000Irish Pound\000ILP\000Israeli Pound\000ILR\000Israeli Shekel (1980–1985)\000ILS\000Israeli New Shekel\000INR\000Indian Rupee\000IQD\000Iraqi Dinar\000IRR\000Iranian Rial\000ISJ\000Icelandic Króna (1918–1981)\000ISK\000Icelandic Króna\000ITL\000Italian Lira\000JMD\000Jamaican Dollar\000JOD\000Jordanian Dinar\000JPY\000Japanese Yen\000KES\000Kenyan Shilling\000KGS\000Kyrgyz Som\000KHR\000Cambodian Riel\000KMF\000Comorian Franc\000KPW\000North Korean Won\000KRH\000South Korean Hwan (1953–1962)\000KRO\000South Korean Won (1945–1953)\000KRW\000South Korean Won\000KWD\000Kuwaiti Dinar\000KYD\000Cayman Islands Dollar\000KZT\000Kazakhstani Tenge\000LAK\000Laotian Kip\000LBP\000Lebanese Pound\000LKR\000Sri Lankan Rupee\000LRD\000Liberian Dollar\000LSL\000Lesotho Loti\000LTL\000Lithuanian Litas\000LTT\000Lithuanian Talonas\000LUC\000Luxembourgian Convertible Franc\000LUF\000Luxembourgian Franc\000LUL\000Luxembourg Financial Franc\000LVL\000Latvian Lats\000LVR\000Latvian Ruble\000LYD\000Libyan Dinar\000MAD\000Moroccan Dirham\000MAF\000Moroccan Franc\000MCF\000Monegasque Franc\000MDC\000Moldovan Cupon\000MDL\000Moldovan Leu\000MGA\000Malagasy Ariary\000MGF\000Malagasy Franc\000MKD\000Macedonian Denar\000MKN\000Macedonian Denar (1992–1993)\000MLF\000Malian Franc\000MMK\000Myanmar Kyat\000MNT\000Mongolian Tugrik\000MOP\000Macanese Pataca\000MRO\000Mauritanian Ouguiya (1973–2017)\000MRU\000Mauritanian Ouguiya\000MTL\000Maltese Lira\000MTP\000Maltese Pound\000MUR\000Mauritian Rupee\000MVP\000Maldivian Rupee (1947–1981)\000MVR\000Maldivian Rufiyaa\000MWK\000Malawian Kwacha\000MXN\000Mexican Peso\000MXP\000Mexican Silver Peso (1861–1992)\000MXV\000Mexican Investment Unit\000MYR\000Malaysian Ringgit\000MZE\000Mozambican Escudo\000MZM\000Mozambican Metical (1980–2006)\000MZN\000Mozambican Metical\000NAD\000Namibian Dollar\000NGN\000Nigerian Naira\000NIC\000Nicaraguan Córdoba (1988–1991)\000NIO\000Nicaraguan Córdoba\000NLG\000Dutch Guilder\000NOK\000Norwegian Krone\000NPR\000Nepalese Rupee\000NZD\000New Zealand Dollar\000OMR\000Omani Rial\000PAB\000Panamanian Balboa\000PEI\000Peruvian Inti\000PEN\000Peruvian Sol\000PES\000Peruvian Sol (1863–1965)\000PGK\000Papua New Guinean Kina\000PHP\000Philippine Peso\000PKR\000Pakistani Rupee\000PLN\000Polish Zloty\000PLZ\000Polish Zloty (1950–1995)\000PTE\000Portuguese Escudo\000PYG\000Paraguayan Guarani\000QAR\000Qatari Riyal\000RHD\000Rhodesian Dollar\000ROL\000Romanian Leu (1952–2006)\000RON\000Romanian Leu\000RSD\000Serbian Dinar\000RUB\000Russian Ruble\000RUR\000Russian Ruble (1991–1998)\000RWF\000Rwandan Franc\000SAR\000Saudi Riyal\000SBD\000Solomon Islands Dollar\000SCR\000Seychellois Rupee\000SDD\000Sudanese Dinar (1992–2007)\000SDG\000Sudanese Pound\000SDP\000Sudanese Pound (1957–1998)\000SEK\000Swedish Krona\000SGD\000Singapore Dollar\000SHP\000St. Helena Pound\000SIT\000Slovenian Tolar\000SKK\000Slovak Koruna\000SLE\000Sierra Leonean Leone\000SLL\000Sierra Leonean Leone (1964—2022)\000SOS\000Somali Shilling\000SRD\000Surinamese Dollar\000SRG\000Surinamese Guilder\000SSP\000South Sudanese Pound\000STD\000São Tomé & Príncipe Dobra (1977–2017)\000STN\000São Tomé & Príncipe Dobra\000SUR\000Soviet Rouble\000SVC\000Salvadoran Colón\000SYP\000Syrian Pound\000SZL\000Swazi Lilangeni\000THB\000Thai Baht\000TJR\000Tajikistani Ruble\000TJS\000Tajikistani Somoni\000TMM\000Turkmenistani Manat (1993–2009)\000TMT\000Turkmenistani Manat\000TND\000Tunisian Dinar\000TOP\000Tongan Paʻanga\000TPE\000Timorese Escudo\000TRL\000Turkish Lira (1922–2005)\000TRY\000Turkish Lira\000TTD\000Trinidad & Tobago Dollar\000TWD\000New Taiwan Dollar\000TZS\000Tanzanian Shilling\000UAH\000Ukrainian Hryvnia\000UAK\000Ukrainian Karbovanets\000UGS\000Ugandan Shilling (1966–1987)\000UGX\000Ugandan Shilling\000USD\000US Dollar\000USN\000US Dollar (Next day)\000USS\000US Dollar (Same day)\000UYI\000Uruguayan Peso (Indexed Units)\000UYP\000Uruguayan Peso (1975–1993)\000UYU\000Uruguayan Peso\000UYW\000Uruguayan Nominal Wage Index Unit\000UZS\000Uzbekistani Som\000VEB\000Venezuelan Bolívar (1871–2008)\000VED\000Bolívar Soberano\000VEF\000Venezuelan Bolívar (2008–2018)\000VES\000Venezuelan Bolívar\000VND\000Vietnamese Dong\000VNN\000Vietnamese Dong (1978–1985)\000VUV\000Vanuatu Vatu\000WST\000Samoan Tala\000XAF\000Central African CFA Franc\000XAG\000Silver\000XAU\000Gold\000XBA\000European Composite Unit\000XBB\000European Monetary Unit\000XBC\000European Unit of Account (XBC)\000XBD\000European Unit of Account (XBD)\000XCD\000East Caribbean Dollar\000XCG\000Caribbean guilder\000XDR\000Special Drawing Rights\000XEU\000European Currency Unit\000XFO\000French Gold Franc\000XFU\000French UIC-Franc\000XOF\000West African CFA Franc\000XPD\000Palladium\000XPF\000CFP Franc\000XPT\000Platinum\000XRE\000RINET Funds\000XSU\000Sucre\000XTS\000Testing Currency Code\000XUA\000ADB Unit of Account\000XXX\000Unknown Currency\000YDD\000Yemeni Dinar\000YER\000Yemeni Rial\000YUD\000Yugoslavian Hard Dinar (1966–1990)\000YUM\000Yugoslavian New Dinar (1994–2002)\000YUN\000Yugoslavian Convertible Dinar (1990–1992)\000YUR\000Yugoslavian Reformed Dinar (1992–1993)\000ZAL\000South African Rand (financial)\000ZAR\000South African Rand\000ZMK\000Zambian Kwacha (1968–2012)\000ZMW\000Zambian Kwacha\000ZRN\000Zairean New Zaire (1993–1998)\000ZRZ\000Zairean Zaire (1971–1993)\000ZWD\000Zimbabwean Dollar (1980–2008)\000ZWG\000Zimbabwean Gold\000ZWL\000Zimbabwean Dollar (2009–2024)\000ZWR\000Zimbabwean Dollar (2008)\000";
 
 /* DisplayNames data for fr */
-static const char dn_fr_languages[] = "aa\000afar\000ab\000abkhaze\000ace\000aceh\000ach\000acoli\000ada\000adangme\000ady\000adyguéen\000ae\000avestique\000aeb\000arabe tunisien\000af\000afrikaans\000afh\000afrihili\000agq\000aghem\000ain\000aïnou\000ak\000akan\000akk\000akkadien\000akz\000alabama\000ale\000aléoute\000aln\000guègue\000alt\000altaï du Sud\000am\000amharique\000an\000aragonais\000ang\000ancien anglais\000ann\000obolo\000anp\000angika\000ar\000arabe\000ar-001\000arabe standard moderne\000arc\000araméen\000arn\000mapuche\000aro\000araona\000arp\000arapaho\000arq\000arabe algérien\000ars\000arabe najdi\000arw\000arawak\000ary\000arabe marocain\000arz\000arabe égyptien\000as\000assamais\000asa\000asu\000ase\000langue des signes américaine\000ast\000asturien\000atj\000atikamekw\000av\000avar\000avk\000kotava\000awa\000awadhi\000ay\000aymara\000az\000azerbaïdjanais\000az-alt-short\000azéri\000ba\000bachkir\000bal\000baloutchi\000ban\000balinais\000bar\000bavarois\000bas\000bassa\000bax\000bamoun\000bbc\000batak toba\000bbj\000ghomalaʼ\000be\000biélorusse\000bej\000bedja\000bem\000bemba\000bew\000betawi\000bez\000bena\000bfd\000bafut\000bfq\000badaga\000bg\000bulgare\000bgc\000haryanvi\000bgn\000baloutchi occidental\000bho\000bhodjpouri\000bi\000bichelamar\000bik\000bikol\000bin\000bini\000bjn\000banjar\000bkm\000kom\000bla\000siksika\000blo\000anii\000bm\000bambara\000bn\000bengali\000bo\000tibétain\000bpy\000bishnupriya\000bqi\000bakhtiari\000br\000breton\000bra\000braj\000brh\000brahoui\000brx\000bodo\000bs\000bosniaque\000bss\000akoose\000bua\000bouriate\000bug\000bugi\000bum\000boulou\000byn\000blin\000byv\000médumba\000ca\000catalan\000cad\000caddo\000car\000caribe\000cay\000cayuga\000cch\000atsam\000ccp\000changma kodha\000ce\000tchétchène\000ceb\000cebuano\000cgg\000kiga\000ch\000chamorro\000chb\000chibcha\000chg\000tchaghataï\000chk\000chuuk\000chm\000mari\000chn\000jargon chinook\000cho\000choctaw\000chp\000chipewyan\000chr\000cherokee\000chy\000cheyenne\000ckb\000sorani\000ckb-alt-menu\000kurde sorani\000clc\000chilcotin\000co\000corse\000cop\000copte\000cps\000capiznon\000cr\000cree\000crg\000mitchif\000crh\000tatar de Crimée\000crj\000cri de l’Est (dialecte du Sud)\000crk\000cri des plaines\000crl\000cri de l’Est (dialecte du Nord)\000crm\000cri de Moose\000crr\000algonquin de Caroline\000crs\000créole seychellois\000cs\000tchèque\000csb\000kachoube\000csw\000cri des marais\000cu\000slavon d’église\000cv\000tchouvache\000cy\000gallois\000da\000danois\000dak\000dakota\000dar\000dargwa\000dav\000taita\000de\000allemand\000de-AT\000allemand autrichien\000de-CH\000allemand suisse\000del\000delaware\000den\000esclave\000dgr\000dogrib\000din\000dinka\000dje\000zarma\000doi\000dogri\000dsb\000bas-sorabe\000dtp\000dusun central\000dua\000douala\000dum\000moyen néerlandais\000dv\000maldivien\000dyo\000diola-fogny\000dyu\000dioula\000dz\000dzongkha\000dzg\000dazaga\000ebu\000embu\000ee\000éwé\000efi\000éfik\000egl\000émilien\000egy\000égyptien ancien\000eka\000ékadjouk\000el\000grec\000elx\000élamite\000en\000anglais\000en-AU\000anglais australien\000en-CA\000anglais canadien\000en-GB\000anglais britannique\000en-US\000anglais américain\000enm\000moyen anglais\000eo\000espéranto\000es\000espagnol\000es-419\000espagnol d’Amérique latine\000es-ES\000espagnol d’Espagne\000es-MX\000espagnol du Mexique\000esu\000youpik central\000et\000estonien\000eu\000basque\000ewo\000éwondo\000ext\000estrémègne\000fa\000persan\000fa-AF\000dari\000fan\000fang\000fat\000fanti\000ff\000peul\000fi\000finnois\000fil\000filipino\000fit\000finnois tornédalien\000fj\000fidjien\000fo\000féroïen\000fon\000fon\000fr\000français\000fr-CA\000français canadien\000fr-CH\000français suisse\000frc\000français cadien\000frm\000moyen français\000fro\000ancien français\000frp\000francoprovençal\000frr\000frison septentrional\000frs\000frison oriental\000fur\000frioulan\000fy\000frison occidental\000ga\000irlandais\000gaa\000ga\000gag\000gagaouze\000gan\000gan\000gay\000gayo\000gba\000gbaya\000gbz\000dari zoroastrien\000gd\000gaélique écossais\000gez\000guèze\000gil\000gilbertin\000gl\000galicien\000glk\000gilaki\000gmh\000moyen haut-allemand\000gn\000guarani\000goh\000ancien haut allemand\000gon\000gondi\000gor\000gorontalo\000got\000gotique\000grb\000grebo\000grc\000grec ancien\000gsw\000suisse allemand\000gu\000goudjarati\000guc\000wayuu\000gur\000gurenne\000guz\000gusii\000gv\000mannois\000gwi\000gwichʼin\000ha\000haoussa\000hai\000haïda\000hak\000hakka\000haw\000hawaïen\000hax\000haïda du Sud\000he\000hébreu\000hi\000hindi\000hi-Latn-alt-variant\000hinglish\000hif\000hindi fidjien\000hil\000hiligaynon\000hit\000hittite\000hmn\000hmong\000ho\000hiri motu\000hr\000croate\000hsb\000haut-sorabe\000hsn\000xiang\000ht\000créole haïtien\000hu\000hongrois\000hup\000hupa\000hur\000halkomelem\000hy\000arménien\000hz\000héréro\000ia\000interlingua\000iba\000iban\000ibb\000ibibio\000id\000indonésien\000ie\000interlingue\000ig\000igbo\000ii\000yi du Sichuan\000ik\000inupiaq\000ikt\000inuktitut de l’Ouest canadien\000ilo\000ilocano\000inh\000ingouche\000io\000ido\000is\000islandais\000it\000italien\000iu\000inuktitut\000izh\000ingrien\000ja\000japonais\000jam\000créole jamaïcain\000jbo\000lojban\000jgo\000ngomba\000jmc\000matchamé\000jpr\000judéo-persan\000jrb\000judéo-arabe\000jut\000jute\000jv\000javanais\000ka\000géorgien\000kaa\000karakalpak\000kab\000kabyle\000kac\000kachin\000kaj\000jju\000kam\000kamba\000kaw\000kawi\000kbd\000kabarde\000kbl\000kanembou\000kcg\000tyap\000kde\000makondé\000kea\000capverdien\000ken\000kényang\000kfo\000koro\000kg\000kikongo\000kgp\000caingangue\000kha\000khasi\000kho\000khotanais\000khq\000koyra chiini\000khw\000khowar\000ki\000kikuyu\000kiu\000kirmanjki\000kj\000kuanyama\000kk\000kazakh\000kkj\000kako\000kl\000groenlandais\000kln\000kalendjin\000km\000khmer\000kmb\000kimboundou\000kn\000kannada\000ko\000coréen\000koi\000komi-permiak\000kok\000konkani\000kos\000kosraéen\000kpe\000kpellé\000kr\000kanouri\000krc\000karatchaï balkar\000kri\000krio\000krj\000kinaray-a\000krl\000carélien\000kru\000kouroukh\000ks\000cachemiri\000ksb\000shambala\000ksf\000bafia\000ksh\000kölsch\000ku\000kurde\000ku-menu-core\000kurde\000ku-menu-extension\000kurmandji\000kum\000koumyk\000kut\000kutenai\000kv\000komi\000kw\000cornique\000kwk\000kwak’wala\000kxv\000kuvi\000ky\000kirghize\000la\000latin\000lad\000ladino\000lag\000langi\000lah\000lahnda\000lam\000lamba\000lb\000luxembourgeois\000lez\000lezghien\000lfn\000lingua franca nova\000lg\000ganda\000li\000limbourgeois\000lij\000ligure\000lil\000lillooet\000liv\000livonien\000lkt\000lakota\000lmo\000lombard\000ln\000lingala\000lo\000lao\000lol\000mongo\000lou\000créole louisianais\000loz\000lozi\000lrc\000lori du Nord\000lsm\000samia\000lt\000lituanien\000ltg\000latgalien\000lu\000luba-katanga (kiluba)\000lua\000luba-kasaï (ciluba)\000lui\000luiseño\000lun\000lunda\000lus\000lushaï\000luy\000luyia\000lv\000letton\000lzh\000chinois littéraire\000lzz\000laze\000mad\000madurais\000maf\000mafa\000mag\000magahi\000mai\000maïthili\000mak\000makassar\000man\000mandingue\000mas\000maasaï\000mde\000maba\000mdf\000mokcha\000mdr\000mandar\000men\000mendé\000mer\000meru\000mfe\000créole mauricien\000mg\000malgache\000mga\000moyen irlandais\000mgh\000makua\000mgo\000metaʼ\000mh\000marshallais\000mi\000maori\000mic\000micmac\000min\000minangkabau\000mk\000macédonien\000ml\000malayalam\000mn\000mongol\000mnc\000mandchou\000mni\000manipuri\000moe\000innu-aimun\000moh\000mohawk\000mos\000moré\000mr\000marathi\000mrj\000mari occidental\000ms\000malais\000mt\000maltais\000mua\000moundang\000mul\000multilingue\000mus\000creek\000mwl\000mirandais\000mwr\000marwarî\000mwv\000mentawaï\000my\000birman\000mye\000myènè\000myv\000erzya\000mzn\000mazandérani\000na\000nauruan\000nan\000minnan\000nap\000napolitain\000naq\000nama\000nb\000norvégien bokmål\000nd\000ndébélé du Nord\000nds\000bas-allemand\000nds-NL\000bas-saxon néerlandais\000ne\000népalais\000new\000newari\000ng\000ndonga\000nia\000niha\000niu\000niuéen\000njo\000ao\000nl\000néerlandais\000nl-BE\000flamand\000nmg\000ngoumba\000nn\000norvégien nynorsk\000nnh\000ngiemboon\000no\000norvégien\000nog\000nogaï\000non\000vieux norrois\000nov\000novial\000nqo\000n’ko\000nr\000ndébélé du Sud\000nso\000sotho du Nord\000nus\000nuer\000nv\000navajo\000nwc\000newarî classique\000ny\000chewa\000nym\000nyamwezi\000nyn\000nyankolé\000nyo\000nyoro\000nzi\000nzema\000oc\000occitan\000oj\000ojibwa\000ojb\000ojibwé du Nord-Ouest\000ojc\000ojibwé central\000ojs\000oji-cri\000ojw\000ojibwé occidental\000oka\000colville-okanagan\000om\000oromo\000or\000odia\000os\000ossète\000osa\000osage\000ota\000turc ottoman\000pa\000pendjabi\000pag\000pangasinan\000pal\000pahlavi\000pam\000pampangan\000pap\000papiamento\000pau\000palau\000pcd\000picard\000pcm\000pidgin nigérian\000pdc\000pennsilfaanisch\000pdt\000bas-prussien\000peo\000persan ancien\000pfl\000allemand palatin\000phn\000phénicien\000pi\000pali\000pis\000pijin\000pl\000polonais\000pms\000piémontais\000pnt\000pontique\000pon\000pohnpei\000pqm\000malécite-passamaquoddy\000prg\000prussien\000pro\000provençal ancien\000ps\000pachto\000ps-alt-variant\000pashto\000pt\000portugais\000pt-BR\000portugais brésilien\000pt-PT\000portugais européen\000qu\000quechua\000quc\000quiché\000qug\000quichua du Haut-Chimborazo\000raj\000rajasthani\000rap\000rapanui\000rar\000rarotongien\000rgn\000romagnol\000rhg\000rohingya\000rif\000rifain\000rm\000romanche\000rn\000roundi\000ro\000roumain\000ro-MD\000moldave\000rof\000rombo\000rom\000romani\000rtm\000rotuman\000ru\000russe\000rue\000ruthène\000rug\000roviana\000rup\000aroumain\000rw\000kinyarwanda\000rwk\000rwa\000sa\000sanskrit\000sad\000sandawe\000sah\000iakoute\000sam\000araméen samaritain\000saq\000samburu\000sas\000sasak\000sat\000santali\000saz\000saurashtra\000sba\000ngambay\000sbp\000isangu\000sc\000sarde\000scn\000sicilien\000sco\000écossais\000sd\000sindhi\000sdc\000sarde sassarais\000sdh\000kurde du Sud\000se\000same du Nord\000see\000seneca\000seh\000cisena\000sei\000séri\000sel\000selkoupe\000ses\000koyraboro senni\000sg\000sango\000sga\000ancien irlandais\000sgs\000samogitien\000sh\000serbo-croate\000shi\000chleuh\000shn\000shan\000shu\000arabe tchadien\000si\000cingalais\000sid\000sidamo\000sk\000slovaque\000sl\000slovène\000slh\000lushootseed du Sud\000sli\000bas-silésien\000sly\000sélayar\000sm\000samoan\000sma\000same du Sud\000smj\000same de Lule\000smn\000same d’Inari\000sms\000same skolt\000sn\000shona\000snk\000soninké\000so\000somali\000sog\000sogdien\000sq\000albanais\000sr\000serbe\000srn\000sranan tongo\000srr\000sérère\000ss\000swati\000ssy\000saho\000st\000sotho du Sud\000stq\000saterlandais\000str\000salish des détroits\000su\000soundanais\000suk\000soukouma\000sus\000soussou\000sux\000sumérien\000sv\000suédois\000sw\000swahili\000sw-CD\000swahili du Congo\000swb\000comorien\000syc\000syriaque classique\000syr\000syriaque\000szl\000silésien\000ta\000tamoul\000tce\000tutchone du Sud\000tcy\000toulou\000te\000télougou\000tem\000timné\000teo\000teso\000ter\000tereno\000tet\000tétoum\000tg\000tadjik\000tgx\000tagish\000th\000thaï\000tht\000tahltan\000ti\000tigrigna\000tig\000tigré\000tiv\000tiv\000tk\000turkmène\000tkl\000tokelau\000tkr\000tsakhour\000tl\000tagalog\000tlh\000klingon\000tli\000tlingit\000tly\000talysh\000tmh\000tamacheq\000tn\000tswana\000to\000tongien\000tog\000tonga nyasa\000tok\000toki pona\000tpi\000tok pisin\000tr\000turc\000tru\000touroyo\000trv\000taroko\000ts\000tsonga\000tsd\000tsakonien\000tsi\000tsimshian\000tt\000tatar\000ttm\000tutchone du Nord\000ttt\000tati caucasien\000tum\000tumbuka\000tvl\000tuvalu\000tw\000twi\000twq\000tasawaq\000ty\000tahitien\000tyv\000touvain\000tzm\000amazighe de l’Atlas central\000udm\000oudmourte\000ug\000ouïghour\000ug-alt-variant\000ouïgour\000uga\000ougaritique\000uk\000ukrainien\000umb\000umbundu\000und\000langue indéterminée\000ur\000ourdou\000uz\000ouzbek\000vai\000vaï\000ve\000venda\000vec\000vénitien\000vep\000vepse\000vi\000vietnamien\000vls\000flamand occidental\000vmf\000franconien du Main\000vmw\000macua\000vo\000volapük\000vot\000vote\000vro\000võro\000vun\000vunjo\000wa\000wallon\000wae\000walser\000wal\000walamo\000war\000waray\000was\000washo\000wbp\000warlpiri\000wo\000wolof\000wuu\000wu\000xal\000kalmouk\000xh\000xhosa\000xmf\000mingrélien\000xnr\000kangri\000xog\000soga\000yao\000yao\000yap\000yapois\000yav\000yangben\000ybb\000yemba\000yi\000yiddish\000yo\000yoruba\000yrl\000nheengatou\000yue\000cantonais\000yue-alt-menu\000chinois cantonais\000za\000zhuang\000zap\000zapotèque\000zbl\000symboles Bliss\000zea\000zélandais\000zen\000zenaga\000zgh\000amazighe standard marocain\000zh\000chinois\000zh-Hans\000chinois simplifié\000zh-Hans-alt-long\000mandarin simplifié\000zh-Hant\000chinois traditionnel\000zh-Hant-alt-long\000mandarin traditionnel\000zh-alt-menu\000chinois mandarin\000zu\000zoulou\000zun\000zuñi\000zxx\000sans contenu linguistique\000zza\000zazaki\000";
-static const char dn_fr_regions[] = "001\000Monde\000002\000Afrique\000003\000Amérique du Nord\000005\000Amérique du Sud\000009\000Océanie\000011\000Afrique occidentale\000013\000Amérique centrale\000014\000Afrique orientale\000015\000Afrique septentrionale\000017\000Afrique centrale\000018\000Afrique australe\000019\000Amériques\000021\000Amérique septentrionale\000029\000Caraïbes\000030\000Asie de l’Est\000034\000Asie du Sud\000035\000Asie du Sud-Est\000039\000Europe du Sud\000053\000Australasie\000054\000Mélanésie\000057\000région micronésienne\000061\000Polynésie\000142\000Asie\000143\000Asie centrale\000145\000Asie de l’Ouest\000150\000Europe\000151\000Europe de l’Est\000154\000Europe du Nord\000155\000Europe de l’Ouest\000202\000Afrique subsaharienne\000419\000Amérique latine\000AC\000Île de l’Ascension\000AD\000Andorre\000AE\000Émirats arabes unis\000AF\000Afghanistan\000AG\000Antigua-et-Barbuda\000AI\000Anguilla\000AL\000Albanie\000AM\000Arménie\000AO\000Angola\000AQ\000Antarctique\000AR\000Argentine\000AS\000Samoa américaines\000AT\000Autriche\000AU\000Australie\000AW\000Aruba\000AX\000Îles Åland\000AZ\000Azerbaïdjan\000BA\000Bosnie-Herzégovine\000BB\000Barbade\000BD\000Bangladesh\000BE\000Belgique\000BF\000Burkina Faso\000BG\000Bulgarie\000BH\000Bahreïn\000BI\000Burundi\000BJ\000Bénin\000BL\000Saint-Barthélemy\000BM\000Bermudes\000BN\000Brunei\000BO\000Bolivie\000BQ\000Pays-Bas caribéens\000BR\000Brésil\000BS\000Bahamas\000BT\000Bhoutan\000BV\000Île Bouvet\000BW\000Botswana\000BY\000Biélorussie\000BZ\000Belize\000CA\000Canada\000CC\000Îles Cocos\000CD\000Congo-Kinshasa\000CF\000République centrafricaine\000CG\000Congo-Brazzaville\000CH\000Suisse\000CI\000Côte d’Ivoire\000CK\000Îles Cook\000CL\000Chili\000CM\000Cameroun\000CN\000Chine\000CO\000Colombie\000CP\000Île Clipperton\000CQ\000Sercq\000CR\000Costa Rica\000CU\000Cuba\000CV\000Cap-Vert\000CW\000Curaçao\000CX\000Île Christmas\000CY\000Chypre\000CZ\000Tchéquie\000DE\000Allemagne\000DG\000Diego Garcia\000DJ\000Djibouti\000DK\000Danemark\000DM\000Dominique\000DO\000République dominicaine\000DZ\000Algérie\000EA\000Ceuta et Melilla\000EC\000Équateur\000EE\000Estonie\000EG\000Égypte\000EH\000Sahara occidental\000ER\000Érythrée\000ES\000Espagne\000ET\000Éthiopie\000EU\000Union européenne\000EZ\000zone euro\000FI\000Finlande\000FJ\000Fidji\000FK\000Îles Malouines\000FM\000Micronésie\000FO\000Îles Féroé\000FR\000France\000GA\000Gabon\000GB\000Royaume-Uni\000GD\000Grenade\000GE\000Géorgie\000GF\000Guyane française\000GG\000Guernesey\000GH\000Ghana\000GI\000Gibraltar\000GL\000Groenland\000GM\000Gambie\000GN\000Guinée\000GP\000Guadeloupe\000GQ\000Guinée équatoriale\000GR\000Grèce\000GS\000Géorgie du Sud-et-les Îles Sandwich du Sud\000GT\000Guatemala\000GU\000Guam\000GW\000Guinée-Bissau\000GY\000Guyana\000HK\000R.A.S. chinoise de Hong Kong\000HM\000Îles Heard-et-MacDonald\000HN\000Honduras\000HR\000Croatie\000HT\000Haïti\000HU\000Hongrie\000IC\000Îles Canaries\000ID\000Indonésie\000IE\000Irlande\000IL\000Israël\000IM\000Île de Man\000IN\000Inde\000IO\000Territoire britannique de l’océan Indien\000IQ\000Irak\000IR\000Iran\000IS\000Islande\000IT\000Italie\000JE\000Jersey\000JM\000Jamaïque\000JO\000Jordanie\000JP\000Japon\000KE\000Kenya\000KG\000Kirghizstan\000KH\000Cambodge\000KI\000Kiribati\000KM\000Comores\000KN\000Saint-Christophe-et-Niévès\000KP\000Corée du Nord\000KR\000Corée du Sud\000KW\000Koweït\000KY\000Îles Caïmans\000KZ\000Kazakhstan\000LA\000Laos\000LB\000Liban\000LC\000Sainte-Lucie\000LI\000Liechtenstein\000LK\000Sri Lanka\000LR\000Liberia\000LS\000Lesotho\000LT\000Lituanie\000LU\000Luxembourg\000LV\000Lettonie\000LY\000Libye\000MA\000Maroc\000MC\000Monaco\000MD\000Moldavie\000ME\000Monténégro\000MF\000Saint-Martin\000MG\000Madagascar\000MH\000Îles Marshall\000MK\000Macédoine du Nord\000ML\000Mali\000MM\000Myanmar (Birmanie)\000MN\000Mongolie\000MO\000R.A.S. chinoise de Macao\000MP\000Îles Mariannes du Nord\000MQ\000Martinique\000MR\000Mauritanie\000MS\000Montserrat\000MT\000Malte\000MU\000Maurice\000MV\000Maldives\000MW\000Malawi\000MX\000Mexique\000MY\000Malaisie\000MZ\000Mozambique\000NA\000Namibie\000NC\000Nouvelle-Calédonie\000NE\000Niger\000NF\000Île Norfolk\000NG\000Nigeria\000NI\000Nicaragua\000NL\000Pays-Bas\000NO\000Norvège\000NP\000Népal\000NR\000Nauru\000NU\000Niue\000NZ\000Nouvelle-Zélande\000OM\000Oman\000PA\000Panama\000PE\000Pérou\000PF\000Polynésie française\000PG\000Papouasie-Nouvelle-Guinée\000PH\000Philippines\000PK\000Pakistan\000PL\000Pologne\000PM\000Saint-Pierre-et-Miquelon\000PN\000Îles Pitcairn\000PR\000Porto Rico\000PS\000Territoires palestiniens\000PT\000Portugal\000PW\000Palaos\000PY\000Paraguay\000QA\000Qatar\000QO\000régions éloignées de l’Océanie\000RE\000La Réunion\000RO\000Roumanie\000RS\000Serbie\000RU\000Russie\000RW\000Rwanda\000SA\000Arabie saoudite\000SB\000Îles Salomon\000SC\000Seychelles\000SD\000Soudan\000SE\000Suède\000SG\000Singapour\000SH\000Sainte-Hélène\000SI\000Slovénie\000SJ\000Svalbard et Jan Mayen\000SK\000Slovaquie\000SL\000Sierra Leone\000SM\000Saint-Marin\000SN\000Sénégal\000SO\000Somalie\000SR\000Suriname\000SS\000Soudan du Sud\000ST\000Sao Tomé-et-Principe\000SV\000Salvador\000SX\000Saint-Martin (partie néerlandaise)\000SY\000Syrie\000SZ\000Eswatini\000TA\000Tristan da Cunha\000TC\000Îles Turques-et-Caïques\000TD\000Tchad\000TF\000Terres australes françaises\000TG\000Togo\000TH\000Thaïlande\000TJ\000Tadjikistan\000TK\000Tokelau\000TL\000Timor oriental\000TM\000Turkménistan\000TN\000Tunisie\000TO\000Tonga\000TR\000Turquie\000TT\000Trinité-et-Tobago\000TV\000Tuvalu\000TW\000Taïwan\000TZ\000Tanzanie\000UA\000Ukraine\000UG\000Ouganda\000UM\000Îles mineures éloignées des États-Unis\000UN\000Nations Unies\000US\000États-Unis\000UY\000Uruguay\000UZ\000Ouzbékistan\000VA\000État de la Cité du Vatican\000VC\000Saint-Vincent-et-les Grenadines\000VE\000Venezuela\000VG\000Îles Vierges britanniques\000VI\000Îles Vierges des États-Unis\000VN\000Viêt Nam\000VU\000Vanuatu\000WF\000Wallis-et-Futuna\000WS\000Samoa\000XA\000pseudo-accents\000XB\000pseudo-bidi\000XK\000Kosovo\000YE\000Yémen\000YT\000Mayotte\000ZA\000Afrique du Sud\000ZM\000Zambie\000ZW\000Zimbabwe\000ZZ\000région inconnue\000";
-static const char dn_fr_regions_short[] = "GB\000R.-U.\000HK\000Hong Kong\000MO\000Macao\000PS\000Palestine\000UN\000ONU\000US\000É.-U.\000";
-static const char dn_fr_scripts[] = "Adlm\000adlam\000Arab\000arabe\000Arab-alt-variant\000arabo-persan\000Aran\000nastaliq\000Armi\000araméen impérial\000Armn\000arménien\000Avst\000avestique\000Bali\000balinais\000Batk\000batak\000Beng\000bengali\000Blis\000symboles Bliss\000Bopo\000bopomofo\000Brah\000brâhmî\000Brai\000braille\000Bugi\000bouguis\000Buhd\000bouhide\000Cakm\000chakma\000Cans\000syllabaire autochtone canadien unifié\000Cari\000carien\000Cham\000cham\000Cher\000cherokee\000Cirt\000cirth\000Copt\000copte\000Cprt\000syllabaire chypriote\000Cyrl\000cyrillique\000Cyrs\000cyrillique (variante slavonne)\000Deva\000dévanagari\000Dsrt\000déséret\000Egyd\000démotique égyptien\000Egyh\000hiératique égyptien\000Egyp\000hiéroglyphes égyptiens\000Elym\000élymaïque\000Ethi\000éthiopique\000Geok\000géorgien khoutsouri\000Geor\000géorgien\000Glag\000glagolitique\000Goth\000gotique\000Grek\000grec\000Gujr\000goudjarâtî\000Guru\000gourmoukhî\000Hanb\000han avec bopomofo\000Hang\000hangûl\000Hani\000sinogrammes\000Hano\000hanounóo\000Hans\000simplifié\000Hans-alt-stand-alone\000sinogrammes simplifiés\000Hant\000traditionnel\000Hant-alt-stand-alone\000sinogrammes traditionnels\000Hebr\000hébreu\000Hira\000hiragana\000Hmng\000pahawh hmong\000Hmnp\000nyiakeng puachue hmong\000Hrkt\000katakana ou hiragana\000Hung\000ancien hongrois\000Inds\000indus\000Ital\000ancien italique\000Jamo\000jamo\000Java\000javanais\000Jpan\000japonais\000Kali\000kayah li\000Kana\000katakana\000Khar\000kharochthî\000Khmr\000khmer\000Knda\000kannara\000Kore\000coréen\000Kthi\000kaithî\000Lana\000lanna\000Laoo\000lao\000Latf\000latin (variante brisée)\000Latg\000latin (variante gaélique)\000Latn\000latin\000Lepc\000lepcha\000Limb\000limbou\000Lina\000linéaire A\000Linb\000linéaire B\000Lyci\000lycien\000Lydi\000lydien\000Mand\000mandéen\000Mani\000manichéen\000Maya\000hiéroglyphes mayas\000Mero\000méroïtique\000Mlym\000malayalam\000Mong\000mongol\000Moon\000moon\000Mtei\000meitei mayek\000Mymr\000birman\000Nand\000nandinagari\000Nkoo\000n’ko\000Ogam\000ogam\000Olck\000ol-chiki\000Orkh\000orkhon\000Orya\000odia\000Osma\000osmanais\000Perm\000ancien permien\000Phag\000phags pa\000Phli\000pehlevi des inscriptions\000Phlp\000pehlevi des psautiers\000Phlv\000pehlevi des livres\000Phnx\000phénicien\000Plrd\000phonétique de Pollard\000Prti\000parthe des inscriptions\000Qaag\000zawgyi\000Rjng\000rejang\000Rohg\000hanifi\000Roro\000rongorongo\000Runr\000runique\000Samr\000samaritain\000Sara\000sarati\000Saur\000saurashtra\000Sgnw\000écriture des signes\000Shaw\000shavien\000Sinh\000cingalais\000Sund\000sundanais\000Sylo\000sylotî nâgrî\000Syrc\000syriaque\000Syre\000syriaque estranghélo\000Syrj\000syriaque occidental\000Syrn\000syriaque oriental\000Tagb\000tagbanoua\000Tale\000taï-le\000Talu\000nouveau taï-lue\000Taml\000tamoul\000Tavt\000taï viêt\000Telu\000télougou\000Teng\000tengwar\000Tfng\000tifinagh\000Tglg\000tagal\000Thaa\000thâna\000Thai\000thaï\000Tibt\000tibétain\000Ugar\000ougaritique\000Vaii\000vaï\000Visp\000parole visible\000Wcho\000wantcho\000Xpeo\000cunéiforme persépolitain\000Xsux\000cunéiforme suméro-akkadien\000Yiii\000yi\000Zinh\000hérité\000Zmth\000notation mathématique\000Zsye\000emoji\000Zsym\000symboles\000Zxxx\000non écrit\000Zyyy\000commun\000Zzzz\000écriture inconnue\000";
-static const char dn_fr_calendars[] = "buddhist\000calendrier bouddhiste\000chinese\000calendrier chinois\000coptic\000calendrier copte\000core\000républicain chinois\000dangi\000calendrier dangi\000ethiopic\000calendrier éthiopien\000ethiopic-amete-alem\000calendrier éthiopien Amete Alem\000gregorian\000calendrier grégorien\000hebrew\000calendrier hébraïque\000indian\000calendrier indien\000islamic\000calendrier hégirien\000islamic-civil\000calendrier hégirien (tabulaire, époque civile)\000islamic-tbla\000calendrier hégirien (tabulaire, époque astronomique)\000islamic-umalqura\000calendrier hégirien (Umm al-Qura)\000iso8601\000calendrier ISO 8601\000japanese\000calendrier japonais\000persian\000calendrier persan\000roc\000calendrier républicain chinois\000";
+static const char dnFrLanguages[] = "aa\000afar\000ab\000abkhaze\000ace\000aceh\000ach\000acoli\000ada\000adangme\000ady\000adyguéen\000ae\000avestique\000aeb\000arabe tunisien\000af\000afrikaans\000afh\000afrihili\000agq\000aghem\000ain\000aïnou\000ak\000akan\000akk\000akkadien\000akz\000alabama\000ale\000aléoute\000aln\000guègue\000alt\000altaï du Sud\000am\000amharique\000an\000aragonais\000ang\000ancien anglais\000ann\000obolo\000anp\000angika\000ar\000arabe\000ar-001\000arabe standard moderne\000arc\000araméen\000arn\000mapuche\000aro\000araona\000arp\000arapaho\000arq\000arabe algérien\000ars\000arabe najdi\000arw\000arawak\000ary\000arabe marocain\000arz\000arabe égyptien\000as\000assamais\000asa\000asu\000ase\000langue des signes américaine\000ast\000asturien\000atj\000atikamekw\000av\000avar\000avk\000kotava\000awa\000awadhi\000ay\000aymara\000az\000azerbaïdjanais\000az-alt-short\000azéri\000ba\000bachkir\000bal\000baloutchi\000ban\000balinais\000bar\000bavarois\000bas\000bassa\000bax\000bamoun\000bbc\000batak toba\000bbj\000ghomalaʼ\000be\000biélorusse\000bej\000bedja\000bem\000bemba\000bew\000betawi\000bez\000bena\000bfd\000bafut\000bfq\000badaga\000bg\000bulgare\000bgc\000haryanvi\000bgn\000baloutchi occidental\000bho\000bhodjpouri\000bi\000bichelamar\000bik\000bikol\000bin\000bini\000bjn\000banjar\000bkm\000kom\000bla\000siksika\000blo\000anii\000bm\000bambara\000bn\000bengali\000bo\000tibétain\000bpy\000bishnupriya\000bqi\000bakhtiari\000br\000breton\000bra\000braj\000brh\000brahoui\000brx\000bodo\000bs\000bosniaque\000bss\000akoose\000bua\000bouriate\000bug\000bugi\000bum\000boulou\000byn\000blin\000byv\000médumba\000ca\000catalan\000cad\000caddo\000car\000caribe\000cay\000cayuga\000cch\000atsam\000ccp\000changma kodha\000ce\000tchétchène\000ceb\000cebuano\000cgg\000kiga\000ch\000chamorro\000chb\000chibcha\000chg\000tchaghataï\000chk\000chuuk\000chm\000mari\000chn\000jargon chinook\000cho\000choctaw\000chp\000chipewyan\000chr\000cherokee\000chy\000cheyenne\000ckb\000sorani\000ckb-alt-menu\000kurde sorani\000clc\000chilcotin\000co\000corse\000cop\000copte\000cps\000capiznon\000cr\000cree\000crg\000mitchif\000crh\000tatar de Crimée\000crj\000cri de l’Est (dialecte du Sud)\000crk\000cri des plaines\000crl\000cri de l’Est (dialecte du Nord)\000crm\000cri de Moose\000crr\000algonquin de Caroline\000crs\000créole seychellois\000cs\000tchèque\000csb\000kachoube\000csw\000cri des marais\000cu\000slavon d’église\000cv\000tchouvache\000cy\000gallois\000da\000danois\000dak\000dakota\000dar\000dargwa\000dav\000taita\000de\000allemand\000de-AT\000allemand autrichien\000de-CH\000allemand suisse\000del\000delaware\000den\000esclave\000dgr\000dogrib\000din\000dinka\000dje\000zarma\000doi\000dogri\000dsb\000bas-sorabe\000dtp\000dusun central\000dua\000douala\000dum\000moyen néerlandais\000dv\000maldivien\000dyo\000diola-fogny\000dyu\000dioula\000dz\000dzongkha\000dzg\000dazaga\000ebu\000embu\000ee\000éwé\000efi\000éfik\000egl\000émilien\000egy\000égyptien ancien\000eka\000ékadjouk\000el\000grec\000elx\000élamite\000en\000anglais\000en-AU\000anglais australien\000en-CA\000anglais canadien\000en-GB\000anglais britannique\000en-US\000anglais américain\000enm\000moyen anglais\000eo\000espéranto\000es\000espagnol\000es-419\000espagnol d’Amérique latine\000es-ES\000espagnol d’Espagne\000es-MX\000espagnol du Mexique\000esu\000youpik central\000et\000estonien\000eu\000basque\000ewo\000éwondo\000ext\000estrémègne\000fa\000persan\000fa-AF\000dari\000fan\000fang\000fat\000fanti\000ff\000peul\000fi\000finnois\000fil\000filipino\000fit\000finnois tornédalien\000fj\000fidjien\000fo\000féroïen\000fon\000fon\000fr\000français\000fr-CA\000français canadien\000fr-CH\000français suisse\000frc\000français cadien\000frm\000moyen français\000fro\000ancien français\000frp\000francoprovençal\000frr\000frison septentrional\000frs\000frison oriental\000fur\000frioulan\000fy\000frison occidental\000ga\000irlandais\000gaa\000ga\000gag\000gagaouze\000gan\000gan\000gay\000gayo\000gba\000gbaya\000gbz\000dari zoroastrien\000gd\000gaélique écossais\000gez\000guèze\000gil\000gilbertin\000gl\000galicien\000glk\000gilaki\000gmh\000moyen haut-allemand\000gn\000guarani\000goh\000ancien haut allemand\000gon\000gondi\000gor\000gorontalo\000got\000gotique\000grb\000grebo\000grc\000grec ancien\000gsw\000suisse allemand\000gu\000goudjarati\000guc\000wayuu\000gur\000gurenne\000guz\000gusii\000gv\000mannois\000gwi\000gwichʼin\000ha\000haoussa\000hai\000haïda\000hak\000hakka\000haw\000hawaïen\000hax\000haïda du Sud\000he\000hébreu\000hi\000hindi\000hi-Latn-alt-variant\000hinglish\000hif\000hindi fidjien\000hil\000hiligaynon\000hit\000hittite\000hmn\000hmong\000ho\000hiri motu\000hr\000croate\000hsb\000haut-sorabe\000hsn\000xiang\000ht\000créole haïtien\000hu\000hongrois\000hup\000hupa\000hur\000halkomelem\000hy\000arménien\000hz\000héréro\000ia\000interlingua\000iba\000iban\000ibb\000ibibio\000id\000indonésien\000ie\000interlingue\000ig\000igbo\000ii\000yi du Sichuan\000ik\000inupiaq\000ikt\000inuktitut de l’Ouest canadien\000ilo\000ilocano\000inh\000ingouche\000io\000ido\000is\000islandais\000it\000italien\000iu\000inuktitut\000izh\000ingrien\000ja\000japonais\000jam\000créole jamaïcain\000jbo\000lojban\000jgo\000ngomba\000jmc\000matchamé\000jpr\000judéo-persan\000jrb\000judéo-arabe\000jut\000jute\000jv\000javanais\000ka\000géorgien\000kaa\000karakalpak\000kab\000kabyle\000kac\000kachin\000kaj\000jju\000kam\000kamba\000kaw\000kawi\000kbd\000kabarde\000kbl\000kanembou\000kcg\000tyap\000kde\000makondé\000kea\000capverdien\000ken\000kényang\000kfo\000koro\000kg\000kikongo\000kgp\000caingangue\000kha\000khasi\000kho\000khotanais\000khq\000koyra chiini\000khw\000khowar\000ki\000kikuyu\000kiu\000kirmanjki\000kj\000kuanyama\000kk\000kazakh\000kkj\000kako\000kl\000groenlandais\000kln\000kalendjin\000km\000khmer\000kmb\000kimboundou\000kn\000kannada\000ko\000coréen\000koi\000komi-permiak\000kok\000konkani\000kos\000kosraéen\000kpe\000kpellé\000kr\000kanouri\000krc\000karatchaï balkar\000kri\000krio\000krj\000kinaray-a\000krl\000carélien\000kru\000kouroukh\000ks\000cachemiri\000ksb\000shambala\000ksf\000bafia\000ksh\000kölsch\000ku\000kurde\000ku-menu-core\000kurde\000ku-menu-extension\000kurmandji\000kum\000koumyk\000kut\000kutenai\000kv\000komi\000kw\000cornique\000kwk\000kwak’wala\000kxv\000kuvi\000ky\000kirghize\000la\000latin\000lad\000ladino\000lag\000langi\000lah\000lahnda\000lam\000lamba\000lb\000luxembourgeois\000lez\000lezghien\000lfn\000lingua franca nova\000lg\000ganda\000li\000limbourgeois\000lij\000ligure\000lil\000lillooet\000liv\000livonien\000lkt\000lakota\000lmo\000lombard\000ln\000lingala\000lo\000lao\000lol\000mongo\000lou\000créole louisianais\000loz\000lozi\000lrc\000lori du Nord\000lsm\000samia\000lt\000lituanien\000ltg\000latgalien\000lu\000luba-katanga (kiluba)\000lua\000luba-kasaï (ciluba)\000lui\000luiseño\000lun\000lunda\000lus\000lushaï\000luy\000luyia\000lv\000letton\000lzh\000chinois littéraire\000lzz\000laze\000mad\000madurais\000maf\000mafa\000mag\000magahi\000mai\000maïthili\000mak\000makassar\000man\000mandingue\000mas\000maasaï\000mde\000maba\000mdf\000mokcha\000mdr\000mandar\000men\000mendé\000mer\000meru\000mfe\000créole mauricien\000mg\000malgache\000mga\000moyen irlandais\000mgh\000makua\000mgo\000metaʼ\000mh\000marshallais\000mi\000maori\000mic\000micmac\000min\000minangkabau\000mk\000macédonien\000ml\000malayalam\000mn\000mongol\000mnc\000mandchou\000mni\000manipuri\000moe\000innu-aimun\000moh\000mohawk\000mos\000moré\000mr\000marathi\000mrj\000mari occidental\000ms\000malais\000mt\000maltais\000mua\000moundang\000mul\000multilingue\000mus\000creek\000mwl\000mirandais\000mwr\000marwarî\000mwv\000mentawaï\000my\000birman\000mye\000myènè\000myv\000erzya\000mzn\000mazandérani\000na\000nauruan\000nan\000minnan\000nap\000napolitain\000naq\000nama\000nb\000norvégien bokmål\000nd\000ndébélé du Nord\000nds\000bas-allemand\000nds-NL\000bas-saxon néerlandais\000ne\000népalais\000new\000newari\000ng\000ndonga\000nia\000niha\000niu\000niuéen\000njo\000ao\000nl\000néerlandais\000nl-BE\000flamand\000nmg\000ngoumba\000nn\000norvégien nynorsk\000nnh\000ngiemboon\000no\000norvégien\000nog\000nogaï\000non\000vieux norrois\000nov\000novial\000nqo\000n’ko\000nr\000ndébélé du Sud\000nso\000sotho du Nord\000nus\000nuer\000nv\000navajo\000nwc\000newarî classique\000ny\000chewa\000nym\000nyamwezi\000nyn\000nyankolé\000nyo\000nyoro\000nzi\000nzema\000oc\000occitan\000oj\000ojibwa\000ojb\000ojibwé du Nord-Ouest\000ojc\000ojibwé central\000ojs\000oji-cri\000ojw\000ojibwé occidental\000oka\000colville-okanagan\000om\000oromo\000or\000odia\000os\000ossète\000osa\000osage\000ota\000turc ottoman\000pa\000pendjabi\000pag\000pangasinan\000pal\000pahlavi\000pam\000pampangan\000pap\000papiamento\000pau\000palau\000pcd\000picard\000pcm\000pidgin nigérian\000pdc\000pennsilfaanisch\000pdt\000bas-prussien\000peo\000persan ancien\000pfl\000allemand palatin\000phn\000phénicien\000pi\000pali\000pis\000pijin\000pl\000polonais\000pms\000piémontais\000pnt\000pontique\000pon\000pohnpei\000pqm\000malécite-passamaquoddy\000prg\000prussien\000pro\000provençal ancien\000ps\000pachto\000ps-alt-variant\000pashto\000pt\000portugais\000pt-BR\000portugais brésilien\000pt-PT\000portugais européen\000qu\000quechua\000quc\000quiché\000qug\000quichua du Haut-Chimborazo\000raj\000rajasthani\000rap\000rapanui\000rar\000rarotongien\000rgn\000romagnol\000rhg\000rohingya\000rif\000rifain\000rm\000romanche\000rn\000roundi\000ro\000roumain\000ro-MD\000moldave\000rof\000rombo\000rom\000romani\000rtm\000rotuman\000ru\000russe\000rue\000ruthène\000rug\000roviana\000rup\000aroumain\000rw\000kinyarwanda\000rwk\000rwa\000sa\000sanskrit\000sad\000sandawe\000sah\000iakoute\000sam\000araméen samaritain\000saq\000samburu\000sas\000sasak\000sat\000santali\000saz\000saurashtra\000sba\000ngambay\000sbp\000isangu\000sc\000sarde\000scn\000sicilien\000sco\000écossais\000sd\000sindhi\000sdc\000sarde sassarais\000sdh\000kurde du Sud\000se\000same du Nord\000see\000seneca\000seh\000cisena\000sei\000séri\000sel\000selkoupe\000ses\000koyraboro senni\000sg\000sango\000sga\000ancien irlandais\000sgs\000samogitien\000sh\000serbo-croate\000shi\000chleuh\000shn\000shan\000shu\000arabe tchadien\000si\000cingalais\000sid\000sidamo\000sk\000slovaque\000sl\000slovène\000slh\000lushootseed du Sud\000sli\000bas-silésien\000sly\000sélayar\000sm\000samoan\000sma\000same du Sud\000smj\000same de Lule\000smn\000same d’Inari\000sms\000same skolt\000sn\000shona\000snk\000soninké\000so\000somali\000sog\000sogdien\000sq\000albanais\000sr\000serbe\000srn\000sranan tongo\000srr\000sérère\000ss\000swati\000ssy\000saho\000st\000sotho du Sud\000stq\000saterlandais\000str\000salish des détroits\000su\000soundanais\000suk\000soukouma\000sus\000soussou\000sux\000sumérien\000sv\000suédois\000sw\000swahili\000sw-CD\000swahili du Congo\000swb\000comorien\000syc\000syriaque classique\000syr\000syriaque\000szl\000silésien\000ta\000tamoul\000tce\000tutchone du Sud\000tcy\000toulou\000te\000télougou\000tem\000timné\000teo\000teso\000ter\000tereno\000tet\000tétoum\000tg\000tadjik\000tgx\000tagish\000th\000thaï\000tht\000tahltan\000ti\000tigrigna\000tig\000tigré\000tiv\000tiv\000tk\000turkmène\000tkl\000tokelau\000tkr\000tsakhour\000tl\000tagalog\000tlh\000klingon\000tli\000tlingit\000tly\000talysh\000tmh\000tamacheq\000tn\000tswana\000to\000tongien\000tog\000tonga nyasa\000tok\000toki pona\000tpi\000tok pisin\000tr\000turc\000tru\000touroyo\000trv\000taroko\000ts\000tsonga\000tsd\000tsakonien\000tsi\000tsimshian\000tt\000tatar\000ttm\000tutchone du Nord\000ttt\000tati caucasien\000tum\000tumbuka\000tvl\000tuvalu\000tw\000twi\000twq\000tasawaq\000ty\000tahitien\000tyv\000touvain\000tzm\000amazighe de l’Atlas central\000udm\000oudmourte\000ug\000ouïghour\000ug-alt-variant\000ouïgour\000uga\000ougaritique\000uk\000ukrainien\000umb\000umbundu\000und\000langue indéterminée\000ur\000ourdou\000uz\000ouzbek\000vai\000vaï\000ve\000venda\000vec\000vénitien\000vep\000vepse\000vi\000vietnamien\000vls\000flamand occidental\000vmf\000franconien du Main\000vmw\000macua\000vo\000volapük\000vot\000vote\000vro\000võro\000vun\000vunjo\000wa\000wallon\000wae\000walser\000wal\000walamo\000war\000waray\000was\000washo\000wbp\000warlpiri\000wo\000wolof\000wuu\000wu\000xal\000kalmouk\000xh\000xhosa\000xmf\000mingrélien\000xnr\000kangri\000xog\000soga\000yao\000yao\000yap\000yapois\000yav\000yangben\000ybb\000yemba\000yi\000yiddish\000yo\000yoruba\000yrl\000nheengatou\000yue\000cantonais\000yue-alt-menu\000chinois cantonais\000za\000zhuang\000zap\000zapotèque\000zbl\000symboles Bliss\000zea\000zélandais\000zen\000zenaga\000zgh\000amazighe standard marocain\000zh\000chinois\000zh-Hans\000chinois simplifié\000zh-Hans-alt-long\000mandarin simplifié\000zh-Hant\000chinois traditionnel\000zh-Hant-alt-long\000mandarin traditionnel\000zh-alt-menu\000chinois mandarin\000zu\000zoulou\000zun\000zuñi\000zxx\000sans contenu linguistique\000zza\000zazaki\000";
+static const char dnFrRegions[] = "001\000Monde\000002\000Afrique\000003\000Amérique du Nord\000005\000Amérique du Sud\000009\000Océanie\000011\000Afrique occidentale\000013\000Amérique centrale\000014\000Afrique orientale\000015\000Afrique septentrionale\000017\000Afrique centrale\000018\000Afrique australe\000019\000Amériques\000021\000Amérique septentrionale\000029\000Caraïbes\000030\000Asie de l’Est\000034\000Asie du Sud\000035\000Asie du Sud-Est\000039\000Europe du Sud\000053\000Australasie\000054\000Mélanésie\000057\000région micronésienne\000061\000Polynésie\000142\000Asie\000143\000Asie centrale\000145\000Asie de l’Ouest\000150\000Europe\000151\000Europe de l’Est\000154\000Europe du Nord\000155\000Europe de l’Ouest\000202\000Afrique subsaharienne\000419\000Amérique latine\000AC\000Île de l’Ascension\000AD\000Andorre\000AE\000Émirats arabes unis\000AF\000Afghanistan\000AG\000Antigua-et-Barbuda\000AI\000Anguilla\000AL\000Albanie\000AM\000Arménie\000AO\000Angola\000AQ\000Antarctique\000AR\000Argentine\000AS\000Samoa américaines\000AT\000Autriche\000AU\000Australie\000AW\000Aruba\000AX\000Îles Åland\000AZ\000Azerbaïdjan\000BA\000Bosnie-Herzégovine\000BB\000Barbade\000BD\000Bangladesh\000BE\000Belgique\000BF\000Burkina Faso\000BG\000Bulgarie\000BH\000Bahreïn\000BI\000Burundi\000BJ\000Bénin\000BL\000Saint-Barthélemy\000BM\000Bermudes\000BN\000Brunei\000BO\000Bolivie\000BQ\000Pays-Bas caribéens\000BR\000Brésil\000BS\000Bahamas\000BT\000Bhoutan\000BV\000Île Bouvet\000BW\000Botswana\000BY\000Biélorussie\000BZ\000Belize\000CA\000Canada\000CC\000Îles Cocos\000CD\000Congo-Kinshasa\000CF\000République centrafricaine\000CG\000Congo-Brazzaville\000CH\000Suisse\000CI\000Côte d’Ivoire\000CK\000Îles Cook\000CL\000Chili\000CM\000Cameroun\000CN\000Chine\000CO\000Colombie\000CP\000Île Clipperton\000CQ\000Sercq\000CR\000Costa Rica\000CU\000Cuba\000CV\000Cap-Vert\000CW\000Curaçao\000CX\000Île Christmas\000CY\000Chypre\000CZ\000Tchéquie\000DE\000Allemagne\000DG\000Diego Garcia\000DJ\000Djibouti\000DK\000Danemark\000DM\000Dominique\000DO\000République dominicaine\000DZ\000Algérie\000EA\000Ceuta et Melilla\000EC\000Équateur\000EE\000Estonie\000EG\000Égypte\000EH\000Sahara occidental\000ER\000Érythrée\000ES\000Espagne\000ET\000Éthiopie\000EU\000Union européenne\000EZ\000zone euro\000FI\000Finlande\000FJ\000Fidji\000FK\000Îles Malouines\000FM\000Micronésie\000FO\000Îles Féroé\000FR\000France\000GA\000Gabon\000GB\000Royaume-Uni\000GD\000Grenade\000GE\000Géorgie\000GF\000Guyane française\000GG\000Guernesey\000GH\000Ghana\000GI\000Gibraltar\000GL\000Groenland\000GM\000Gambie\000GN\000Guinée\000GP\000Guadeloupe\000GQ\000Guinée équatoriale\000GR\000Grèce\000GS\000Géorgie du Sud-et-les Îles Sandwich du Sud\000GT\000Guatemala\000GU\000Guam\000GW\000Guinée-Bissau\000GY\000Guyana\000HK\000R.A.S. chinoise de Hong Kong\000HM\000Îles Heard-et-MacDonald\000HN\000Honduras\000HR\000Croatie\000HT\000Haïti\000HU\000Hongrie\000IC\000Îles Canaries\000ID\000Indonésie\000IE\000Irlande\000IL\000Israël\000IM\000Île de Man\000IN\000Inde\000IO\000Territoire britannique de l’océan Indien\000IQ\000Irak\000IR\000Iran\000IS\000Islande\000IT\000Italie\000JE\000Jersey\000JM\000Jamaïque\000JO\000Jordanie\000JP\000Japon\000KE\000Kenya\000KG\000Kirghizstan\000KH\000Cambodge\000KI\000Kiribati\000KM\000Comores\000KN\000Saint-Christophe-et-Niévès\000KP\000Corée du Nord\000KR\000Corée du Sud\000KW\000Koweït\000KY\000Îles Caïmans\000KZ\000Kazakhstan\000LA\000Laos\000LB\000Liban\000LC\000Sainte-Lucie\000LI\000Liechtenstein\000LK\000Sri Lanka\000LR\000Liberia\000LS\000Lesotho\000LT\000Lituanie\000LU\000Luxembourg\000LV\000Lettonie\000LY\000Libye\000MA\000Maroc\000MC\000Monaco\000MD\000Moldavie\000ME\000Monténégro\000MF\000Saint-Martin\000MG\000Madagascar\000MH\000Îles Marshall\000MK\000Macédoine du Nord\000ML\000Mali\000MM\000Myanmar (Birmanie)\000MN\000Mongolie\000MO\000R.A.S. chinoise de Macao\000MP\000Îles Mariannes du Nord\000MQ\000Martinique\000MR\000Mauritanie\000MS\000Montserrat\000MT\000Malte\000MU\000Maurice\000MV\000Maldives\000MW\000Malawi\000MX\000Mexique\000MY\000Malaisie\000MZ\000Mozambique\000NA\000Namibie\000NC\000Nouvelle-Calédonie\000NE\000Niger\000NF\000Île Norfolk\000NG\000Nigeria\000NI\000Nicaragua\000NL\000Pays-Bas\000NO\000Norvège\000NP\000Népal\000NR\000Nauru\000NU\000Niue\000NZ\000Nouvelle-Zélande\000OM\000Oman\000PA\000Panama\000PE\000Pérou\000PF\000Polynésie française\000PG\000Papouasie-Nouvelle-Guinée\000PH\000Philippines\000PK\000Pakistan\000PL\000Pologne\000PM\000Saint-Pierre-et-Miquelon\000PN\000Îles Pitcairn\000PR\000Porto Rico\000PS\000Territoires palestiniens\000PT\000Portugal\000PW\000Palaos\000PY\000Paraguay\000QA\000Qatar\000QO\000régions éloignées de l’Océanie\000RE\000La Réunion\000RO\000Roumanie\000RS\000Serbie\000RU\000Russie\000RW\000Rwanda\000SA\000Arabie saoudite\000SB\000Îles Salomon\000SC\000Seychelles\000SD\000Soudan\000SE\000Suède\000SG\000Singapour\000SH\000Sainte-Hélène\000SI\000Slovénie\000SJ\000Svalbard et Jan Mayen\000SK\000Slovaquie\000SL\000Sierra Leone\000SM\000Saint-Marin\000SN\000Sénégal\000SO\000Somalie\000SR\000Suriname\000SS\000Soudan du Sud\000ST\000Sao Tomé-et-Principe\000SV\000Salvador\000SX\000Saint-Martin (partie néerlandaise)\000SY\000Syrie\000SZ\000Eswatini\000TA\000Tristan da Cunha\000TC\000Îles Turques-et-Caïques\000TD\000Tchad\000TF\000Terres australes françaises\000TG\000Togo\000TH\000Thaïlande\000TJ\000Tadjikistan\000TK\000Tokelau\000TL\000Timor oriental\000TM\000Turkménistan\000TN\000Tunisie\000TO\000Tonga\000TR\000Turquie\000TT\000Trinité-et-Tobago\000TV\000Tuvalu\000TW\000Taïwan\000TZ\000Tanzanie\000UA\000Ukraine\000UG\000Ouganda\000UM\000Îles mineures éloignées des États-Unis\000UN\000Nations Unies\000US\000États-Unis\000UY\000Uruguay\000UZ\000Ouzbékistan\000VA\000État de la Cité du Vatican\000VC\000Saint-Vincent-et-les Grenadines\000VE\000Venezuela\000VG\000Îles Vierges britanniques\000VI\000Îles Vierges des États-Unis\000VN\000Viêt Nam\000VU\000Vanuatu\000WF\000Wallis-et-Futuna\000WS\000Samoa\000XA\000pseudo-accents\000XB\000pseudo-bidi\000XK\000Kosovo\000YE\000Yémen\000YT\000Mayotte\000ZA\000Afrique du Sud\000ZM\000Zambie\000ZW\000Zimbabwe\000ZZ\000région inconnue\000";
+static const char dnFrRegionsShort[] = "GB\000R.-U.\000HK\000Hong Kong\000MO\000Macao\000PS\000Palestine\000UN\000ONU\000US\000É.-U.\000";
+static const char dnFrScripts[] = "Adlm\000adlam\000Arab\000arabe\000Arab-alt-variant\000arabo-persan\000Aran\000nastaliq\000Armi\000araméen impérial\000Armn\000arménien\000Avst\000avestique\000Bali\000balinais\000Batk\000batak\000Beng\000bengali\000Blis\000symboles Bliss\000Bopo\000bopomofo\000Brah\000brâhmî\000Brai\000braille\000Bugi\000bouguis\000Buhd\000bouhide\000Cakm\000chakma\000Cans\000syllabaire autochtone canadien unifié\000Cari\000carien\000Cham\000cham\000Cher\000cherokee\000Cirt\000cirth\000Copt\000copte\000Cprt\000syllabaire chypriote\000Cyrl\000cyrillique\000Cyrs\000cyrillique (variante slavonne)\000Deva\000dévanagari\000Dsrt\000déséret\000Egyd\000démotique égyptien\000Egyh\000hiératique égyptien\000Egyp\000hiéroglyphes égyptiens\000Elym\000élymaïque\000Ethi\000éthiopique\000Geok\000géorgien khoutsouri\000Geor\000géorgien\000Glag\000glagolitique\000Goth\000gotique\000Grek\000grec\000Gujr\000goudjarâtî\000Guru\000gourmoukhî\000Hanb\000han avec bopomofo\000Hang\000hangûl\000Hani\000sinogrammes\000Hano\000hanounóo\000Hans\000simplifié\000Hans-alt-stand-alone\000sinogrammes simplifiés\000Hant\000traditionnel\000Hant-alt-stand-alone\000sinogrammes traditionnels\000Hebr\000hébreu\000Hira\000hiragana\000Hmng\000pahawh hmong\000Hmnp\000nyiakeng puachue hmong\000Hrkt\000katakana ou hiragana\000Hung\000ancien hongrois\000Inds\000indus\000Ital\000ancien italique\000Jamo\000jamo\000Java\000javanais\000Jpan\000japonais\000Kali\000kayah li\000Kana\000katakana\000Khar\000kharochthî\000Khmr\000khmer\000Knda\000kannara\000Kore\000coréen\000Kthi\000kaithî\000Lana\000lanna\000Laoo\000lao\000Latf\000latin (variante brisée)\000Latg\000latin (variante gaélique)\000Latn\000latin\000Lepc\000lepcha\000Limb\000limbou\000Lina\000linéaire A\000Linb\000linéaire B\000Lyci\000lycien\000Lydi\000lydien\000Mand\000mandéen\000Mani\000manichéen\000Maya\000hiéroglyphes mayas\000Mero\000méroïtique\000Mlym\000malayalam\000Mong\000mongol\000Moon\000moon\000Mtei\000meitei mayek\000Mymr\000birman\000Nand\000nandinagari\000Nkoo\000n’ko\000Ogam\000ogam\000Olck\000ol-chiki\000Orkh\000orkhon\000Orya\000odia\000Osma\000osmanais\000Perm\000ancien permien\000Phag\000phags pa\000Phli\000pehlevi des inscriptions\000Phlp\000pehlevi des psautiers\000Phlv\000pehlevi des livres\000Phnx\000phénicien\000Plrd\000phonétique de Pollard\000Prti\000parthe des inscriptions\000Qaag\000zawgyi\000Rjng\000rejang\000Rohg\000hanifi\000Roro\000rongorongo\000Runr\000runique\000Samr\000samaritain\000Sara\000sarati\000Saur\000saurashtra\000Sgnw\000écriture des signes\000Shaw\000shavien\000Sinh\000cingalais\000Sund\000sundanais\000Sylo\000sylotî nâgrî\000Syrc\000syriaque\000Syre\000syriaque estranghélo\000Syrj\000syriaque occidental\000Syrn\000syriaque oriental\000Tagb\000tagbanoua\000Tale\000taï-le\000Talu\000nouveau taï-lue\000Taml\000tamoul\000Tavt\000taï viêt\000Telu\000télougou\000Teng\000tengwar\000Tfng\000tifinagh\000Tglg\000tagal\000Thaa\000thâna\000Thai\000thaï\000Tibt\000tibétain\000Ugar\000ougaritique\000Vaii\000vaï\000Visp\000parole visible\000Wcho\000wantcho\000Xpeo\000cunéiforme persépolitain\000Xsux\000cunéiforme suméro-akkadien\000Yiii\000yi\000Zinh\000hérité\000Zmth\000notation mathématique\000Zsye\000emoji\000Zsym\000symboles\000Zxxx\000non écrit\000Zyyy\000commun\000Zzzz\000écriture inconnue\000";
+static const char dnFrCalendars[] = "buddhist\000calendrier bouddhiste\000chinese\000calendrier chinois\000coptic\000calendrier copte\000core\000républicain chinois\000dangi\000calendrier dangi\000ethiopic\000calendrier éthiopien\000ethiopic-amete-alem\000calendrier éthiopien Amete Alem\000gregorian\000calendrier grégorien\000hebrew\000calendrier hébraïque\000indian\000calendrier indien\000islamic\000calendrier hégirien\000islamic-civil\000calendrier hégirien (tabulaire, époque civile)\000islamic-tbla\000calendrier hégirien (tabulaire, époque astronomique)\000islamic-umalqura\000calendrier hégirien (Umm al-Qura)\000iso8601\000calendrier ISO 8601\000japanese\000calendrier japonais\000persian\000calendrier persan\000roc\000calendrier républicain chinois\000";
 static const char dn_fr_dateTimeFields[] = "day\000jour\000dayPeriod\000cadran\000era\000ère\000hour\000heure\000minute\000minute\000month\000mois\000quarter\000trimestre\000second\000seconde\000timeZoneName\000fuseau horaire\000weekOfYear\000semaine\000weekday\000jour de la semaine\000year\000année\000";
-static const char dn_fr_currencies[] = "ADP\000peseta andorrane\000AED\000dirham des Émirats arabes unis\000AFA\000afghani (1927–2002)\000AFN\000afghani afghan\000ALK\000lek albanais (1947–1961)\000ALL\000lek albanais\000AMD\000dram arménien\000ANG\000florin antillais\000AOA\000kwanza angolais\000AOK\000kwanza angolais (1977–1990)\000AON\000nouveau kwanza angolais (1990–2000)\000AOR\000kwanza angolais réajusté (1995–1999)\000ARA\000austral argentin\000ARP\000peso argentin (1983–1985)\000ARS\000peso argentin\000ATS\000schilling autrichien\000AUD\000dollar australien\000AWG\000florin arubais\000AZM\000manat azéri (1993–2006)\000AZN\000manat azéri\000BAD\000dinar bosniaque\000BAM\000mark convertible bosniaque\000BBD\000dollar barbadien\000BDT\000taka bangladeshi\000BEC\000franc belge (convertible)\000BEF\000franc belge\000BEL\000franc belge (financier)\000BGL\000lev bulgare (1962–1999)\000BGN\000lev bulgare\000BHD\000dinar bahreïni\000BIF\000franc burundais\000BMD\000dollar bermudien\000BND\000dollar brunéien\000BOB\000boliviano bolivien\000BOP\000peso bolivien\000BOV\000mvdol bolivien\000BRB\000nouveau cruzeiro brésilien (1967–1986)\000BRC\000cruzado brésilien (1986–1989)\000BRE\000cruzeiro brésilien (1990–1993)\000BRL\000réal brésilien\000BRN\000nouveau cruzado\000BRR\000cruzeiro\000BSD\000dollar bahaméen\000BTN\000ngultrum bouthanais\000BUK\000kyat birman\000BWP\000pula botswanais\000BYB\000nouveau rouble biélorusse (1994–1999)\000BYN\000rouble biélorusse\000BYR\000rouble biélorusse (2000–2016)\000BZD\000dollar bélizéen\000CAD\000dollar canadien\000CDF\000franc congolais\000CHE\000euro WIR\000CHF\000franc suisse\000CHW\000franc WIR\000CLF\000unité d’investissement chilienne\000CLP\000peso chilien\000CNH\000yuan chinois (zone extracôtière)\000CNY\000yuan renminbi chinois\000COP\000peso colombien\000COU\000unité de valeur réelle colombienne\000CRC\000colón costaricain\000CSD\000dinar serbo-monténégrin\000CSK\000couronne forte tchécoslovaque\000CUC\000peso cubain convertible\000CUP\000peso cubain\000CVE\000escudo capverdien\000CYP\000livre chypriote\000CZK\000couronne tchèque\000DDM\000mark est-allemand\000DEM\000mark allemand\000DJF\000franc djiboutien\000DKK\000couronne danoise\000DOP\000peso dominicain\000DZD\000dinar algérien\000ECS\000sucre équatorien\000ECV\000unité de valeur constante équatoriale (UVC)\000EEK\000couronne estonienne\000EGP\000livre égyptienne\000ERN\000nafka érythréen\000ESA\000peseta espagnole (compte A)\000ESB\000peseta espagnole (compte convertible)\000ESP\000peseta espagnole\000ETB\000birr éthiopien\000EUR\000euro\000FIM\000mark finlandais\000FJD\000dollar fidjien\000FKP\000livre des îles Malouines\000FRF\000franc français\000GBP\000livre sterling\000GEK\000coupon de lari géorgien\000GEL\000lari géorgien\000GHC\000cédi\000GHS\000cédi ghanéen\000GIP\000livre de Gibraltar\000GMD\000dalasi gambien\000GNF\000franc guinéen\000GNS\000syli guinéen\000GQE\000ekwélé équatoguinéen\000GRD\000drachme grecque\000GTQ\000quetzal guatémaltèque\000GWE\000escudo de Guinée portugaise\000GWP\000peso bissau-guinéen\000GYD\000dollar du Guyana\000HKD\000dollar de Hong Kong\000HNL\000lempira hondurien\000HRD\000dinar croate\000HRK\000kuna croate\000HTG\000gourde haïtienne\000HUF\000forint hongrois\000IDR\000roupie indonésienne\000IEP\000livre irlandaise\000ILP\000livre israélienne\000ILS\000nouveau shekel israélien\000INR\000roupie indienne\000IQD\000dinar irakien\000IRR\000riyal iranien\000ISK\000couronne islandaise\000ITL\000lire italienne\000JMD\000dollar jamaïcain\000JOD\000dinar jordanien\000JPY\000yen japonais\000KES\000shilling kényan\000KGS\000som kirghize\000KHR\000riel cambodgien\000KMF\000franc comorien\000KPW\000won nord-coréen\000KRW\000won sud-coréen\000KWD\000dinar koweïtien\000KYD\000dollar des îles Caïmans\000KZT\000tenge kazakh\000LAK\000kip laotien\000LBP\000livre libanaise\000LKR\000roupie srilankaise\000LRD\000dollar libérien\000LSL\000loti lesothan\000LTL\000litas lituanien\000LTT\000talonas lituanien\000LUC\000franc convertible luxembourgeois\000LUF\000franc luxembourgeois\000LUL\000franc financier luxembourgeois\000LVL\000lats letton\000LVR\000rouble letton\000LYD\000dinar libyen\000MAD\000dirham marocain\000MAF\000franc marocain\000MDL\000leu moldave\000MGA\000ariary malgache\000MGF\000franc malgache\000MKD\000denar macédonien\000MLF\000franc malien\000MMK\000kyat myanmarais\000MNT\000tugrik mongol\000MOP\000pataca macanaise\000MRO\000ouguiya mauritanien (1973–2017)\000MRU\000ouguiya mauritanien\000MTL\000lire maltaise\000MTP\000livre maltaise\000MUR\000roupie mauricienne\000MVR\000rufiyaa maldivienne\000MWK\000kwacha malawite\000MXN\000peso mexicain\000MXP\000peso d’argent mexicain (1861–1992)\000MXV\000unité de conversion mexicaine (UDI)\000MYR\000ringgit malais\000MZE\000escudo mozambicain\000MZM\000métical\000MZN\000metical mozambicain\000NAD\000dollar namibien\000NGN\000naira nigérian\000NIC\000cordoba\000NIO\000córdoba oro nicaraguayen\000NLG\000florin néerlandais\000NOK\000couronne norvégienne\000NPR\000roupie népalaise\000NZD\000dollar néo-zélandais\000OMR\000riyal omanais\000PAB\000balboa panaméen\000PEI\000inti péruvien\000PEN\000sol péruvien\000PES\000sol péruvien (1863–1985)\000PGK\000kina papouan-néo-guinéen\000PHP\000peso philippin\000PKR\000roupie pakistanaise\000PLN\000zloty polonais\000PLZ\000zloty (1950–1995)\000PTE\000escudo portugais\000PYG\000guaraní paraguayen\000QAR\000riyal qatari\000RHD\000dollar rhodésien\000ROL\000ancien leu roumain\000RON\000leu roumain\000RSD\000dinar serbe\000RUB\000rouble russe\000RUR\000rouble russe (1991–1998)\000RWF\000franc rwandais\000SAR\000riyal saoudien\000SBD\000dollar des îles Salomon\000SCR\000roupie des Seychelles\000SDD\000dinar soudanais\000SDG\000livre soudanaise\000SDP\000livre soudanaise (1956–2007)\000SEK\000couronne suédoise\000SGD\000dollar de Singapour\000SHP\000livre de Sainte-Hélène\000SIT\000tolar slovène\000SKK\000couronne slovaque\000SLE\000leone sierra-léonais\000SLL\000leone sierra-léonais (1964—2022)\000SOS\000shilling somalien\000SRD\000dollar surinamais\000SRG\000florin surinamais\000SSP\000livre sud-soudanaise\000STD\000dobra santoméen (1977–2017)\000STN\000dobra santoméen\000SUR\000rouble soviétique\000SVC\000colón salvadorien\000SYP\000livre syrienne\000SZL\000lilangeni swazi\000THB\000baht thaïlandais\000TJR\000rouble tadjik\000TJS\000somoni tadjik\000TMM\000manat turkmène\000TMT\000nouveau manat turkmène\000TND\000dinar tunisien\000TOP\000pa’anga tongan\000TPE\000escudo timorais\000TRL\000livre turque (1844–2005)\000TRY\000livre turque\000TTD\000dollar de Trinité-et-Tobago\000TWD\000nouveau dollar taïwanais\000TZS\000shilling tanzanien\000UAH\000hryvnia ukrainienne\000UAK\000karbovanetz\000UGS\000shilling ougandais (1966–1987)\000UGX\000shilling ougandais\000USD\000dollar des États-Unis\000USN\000dollar des Etats-Unis (jour suivant)\000USS\000dollar des Etats-Unis (jour même)\000UYI\000peso uruguayen (unités indexées)\000UYP\000peso uruguayen (1975–1993)\000UYU\000peso uruguayen\000UZS\000sum ouzbek\000VEB\000bolivar vénézuélien (1871–2008)\000VEF\000bolivar vénézuélien (2008–2018)\000VES\000bolivar vénézuélien\000VND\000dông vietnamien\000VUV\000vatu vanuatuan\000WST\000tala samoan\000XAF\000franc CFA (BEAC)\000XAG\000argent\000XAU\000or\000XBA\000unité européenne composée\000XBB\000unité monétaire européenne\000XBC\000unité de compte européenne (XBC)\000XBD\000unité de compte européenne (XBD)\000XCD\000dollar des Caraïbes orientales\000XCG\000florin caribéen\000XDR\000droit de tirage spécial\000XEU\000unité de compte européenne (ECU)\000XFO\000franc or\000XFU\000franc UIC\000XOF\000franc CFA (BCEAO)\000XPD\000palladium\000XPF\000franc CFP\000XPT\000platine\000XRE\000type de fonds RINET\000XTS\000(devise de test)\000XXX\000devise inconnue ou non valide\000YDD\000dinar du Yémen\000YER\000riyal yéménite\000YUD\000nouveau dinar yougoslave\000YUM\000dinar yougoslave Noviy\000YUN\000dinar yougoslave convertible\000ZAL\000rand sud-africain (financier)\000ZAR\000rand sud-africain\000ZMK\000kwacha zambien (1968–2012)\000ZMW\000kwacha zambien\000ZRN\000nouveau zaïre zaïrien\000ZRZ\000zaïre zaïrois\000ZWD\000dollar zimbabwéen\000ZWG\000or du Zimbabwe\000ZWL\000dollar zimbabwéen (2009)\000ZWR\000dollar zimbabwéen (2008)\000";
+static const char dnFrCurrencies[] = "ADP\000peseta andorrane\000AED\000dirham des Émirats arabes unis\000AFA\000afghani (1927–2002)\000AFN\000afghani afghan\000ALK\000lek albanais (1947–1961)\000ALL\000lek albanais\000AMD\000dram arménien\000ANG\000florin antillais\000AOA\000kwanza angolais\000AOK\000kwanza angolais (1977–1990)\000AON\000nouveau kwanza angolais (1990–2000)\000AOR\000kwanza angolais réajusté (1995–1999)\000ARA\000austral argentin\000ARP\000peso argentin (1983–1985)\000ARS\000peso argentin\000ATS\000schilling autrichien\000AUD\000dollar australien\000AWG\000florin arubais\000AZM\000manat azéri (1993–2006)\000AZN\000manat azéri\000BAD\000dinar bosniaque\000BAM\000mark convertible bosniaque\000BBD\000dollar barbadien\000BDT\000taka bangladeshi\000BEC\000franc belge (convertible)\000BEF\000franc belge\000BEL\000franc belge (financier)\000BGL\000lev bulgare (1962–1999)\000BGN\000lev bulgare\000BHD\000dinar bahreïni\000BIF\000franc burundais\000BMD\000dollar bermudien\000BND\000dollar brunéien\000BOB\000boliviano bolivien\000BOP\000peso bolivien\000BOV\000mvdol bolivien\000BRB\000nouveau cruzeiro brésilien (1967–1986)\000BRC\000cruzado brésilien (1986–1989)\000BRE\000cruzeiro brésilien (1990–1993)\000BRL\000réal brésilien\000BRN\000nouveau cruzado\000BRR\000cruzeiro\000BSD\000dollar bahaméen\000BTN\000ngultrum bouthanais\000BUK\000kyat birman\000BWP\000pula botswanais\000BYB\000nouveau rouble biélorusse (1994–1999)\000BYN\000rouble biélorusse\000BYR\000rouble biélorusse (2000–2016)\000BZD\000dollar bélizéen\000CAD\000dollar canadien\000CDF\000franc congolais\000CHE\000euro WIR\000CHF\000franc suisse\000CHW\000franc WIR\000CLF\000unité d’investissement chilienne\000CLP\000peso chilien\000CNH\000yuan chinois (zone extracôtière)\000CNY\000yuan renminbi chinois\000COP\000peso colombien\000COU\000unité de valeur réelle colombienne\000CRC\000colón costaricain\000CSD\000dinar serbo-monténégrin\000CSK\000couronne forte tchécoslovaque\000CUC\000peso cubain convertible\000CUP\000peso cubain\000CVE\000escudo capverdien\000CYP\000livre chypriote\000CZK\000couronne tchèque\000DDM\000mark est-allemand\000DEM\000mark allemand\000DJF\000franc djiboutien\000DKK\000couronne danoise\000DOP\000peso dominicain\000DZD\000dinar algérien\000ECS\000sucre équatorien\000ECV\000unité de valeur constante équatoriale (UVC)\000EEK\000couronne estonienne\000EGP\000livre égyptienne\000ERN\000nafka érythréen\000ESA\000peseta espagnole (compte A)\000ESB\000peseta espagnole (compte convertible)\000ESP\000peseta espagnole\000ETB\000birr éthiopien\000EUR\000euro\000FIM\000mark finlandais\000FJD\000dollar fidjien\000FKP\000livre des îles Malouines\000FRF\000franc français\000GBP\000livre sterling\000GEK\000coupon de lari géorgien\000GEL\000lari géorgien\000GHC\000cédi\000GHS\000cédi ghanéen\000GIP\000livre de Gibraltar\000GMD\000dalasi gambien\000GNF\000franc guinéen\000GNS\000syli guinéen\000GQE\000ekwélé équatoguinéen\000GRD\000drachme grecque\000GTQ\000quetzal guatémaltèque\000GWE\000escudo de Guinée portugaise\000GWP\000peso bissau-guinéen\000GYD\000dollar du Guyana\000HKD\000dollar de Hong Kong\000HNL\000lempira hondurien\000HRD\000dinar croate\000HRK\000kuna croate\000HTG\000gourde haïtienne\000HUF\000forint hongrois\000IDR\000roupie indonésienne\000IEP\000livre irlandaise\000ILP\000livre israélienne\000ILS\000nouveau shekel israélien\000INR\000roupie indienne\000IQD\000dinar irakien\000IRR\000riyal iranien\000ISK\000couronne islandaise\000ITL\000lire italienne\000JMD\000dollar jamaïcain\000JOD\000dinar jordanien\000JPY\000yen japonais\000KES\000shilling kényan\000KGS\000som kirghize\000KHR\000riel cambodgien\000KMF\000franc comorien\000KPW\000won nord-coréen\000KRW\000won sud-coréen\000KWD\000dinar koweïtien\000KYD\000dollar des îles Caïmans\000KZT\000tenge kazakh\000LAK\000kip laotien\000LBP\000livre libanaise\000LKR\000roupie srilankaise\000LRD\000dollar libérien\000LSL\000loti lesothan\000LTL\000litas lituanien\000LTT\000talonas lituanien\000LUC\000franc convertible luxembourgeois\000LUF\000franc luxembourgeois\000LUL\000franc financier luxembourgeois\000LVL\000lats letton\000LVR\000rouble letton\000LYD\000dinar libyen\000MAD\000dirham marocain\000MAF\000franc marocain\000MDL\000leu moldave\000MGA\000ariary malgache\000MGF\000franc malgache\000MKD\000denar macédonien\000MLF\000franc malien\000MMK\000kyat myanmarais\000MNT\000tugrik mongol\000MOP\000pataca macanaise\000MRO\000ouguiya mauritanien (1973–2017)\000MRU\000ouguiya mauritanien\000MTL\000lire maltaise\000MTP\000livre maltaise\000MUR\000roupie mauricienne\000MVR\000rufiyaa maldivienne\000MWK\000kwacha malawite\000MXN\000peso mexicain\000MXP\000peso d’argent mexicain (1861–1992)\000MXV\000unité de conversion mexicaine (UDI)\000MYR\000ringgit malais\000MZE\000escudo mozambicain\000MZM\000métical\000MZN\000metical mozambicain\000NAD\000dollar namibien\000NGN\000naira nigérian\000NIC\000cordoba\000NIO\000córdoba oro nicaraguayen\000NLG\000florin néerlandais\000NOK\000couronne norvégienne\000NPR\000roupie népalaise\000NZD\000dollar néo-zélandais\000OMR\000riyal omanais\000PAB\000balboa panaméen\000PEI\000inti péruvien\000PEN\000sol péruvien\000PES\000sol péruvien (1863–1985)\000PGK\000kina papouan-néo-guinéen\000PHP\000peso philippin\000PKR\000roupie pakistanaise\000PLN\000zloty polonais\000PLZ\000zloty (1950–1995)\000PTE\000escudo portugais\000PYG\000guaraní paraguayen\000QAR\000riyal qatari\000RHD\000dollar rhodésien\000ROL\000ancien leu roumain\000RON\000leu roumain\000RSD\000dinar serbe\000RUB\000rouble russe\000RUR\000rouble russe (1991–1998)\000RWF\000franc rwandais\000SAR\000riyal saoudien\000SBD\000dollar des îles Salomon\000SCR\000roupie des Seychelles\000SDD\000dinar soudanais\000SDG\000livre soudanaise\000SDP\000livre soudanaise (1956–2007)\000SEK\000couronne suédoise\000SGD\000dollar de Singapour\000SHP\000livre de Sainte-Hélène\000SIT\000tolar slovène\000SKK\000couronne slovaque\000SLE\000leone sierra-léonais\000SLL\000leone sierra-léonais (1964—2022)\000SOS\000shilling somalien\000SRD\000dollar surinamais\000SRG\000florin surinamais\000SSP\000livre sud-soudanaise\000STD\000dobra santoméen (1977–2017)\000STN\000dobra santoméen\000SUR\000rouble soviétique\000SVC\000colón salvadorien\000SYP\000livre syrienne\000SZL\000lilangeni swazi\000THB\000baht thaïlandais\000TJR\000rouble tadjik\000TJS\000somoni tadjik\000TMM\000manat turkmène\000TMT\000nouveau manat turkmène\000TND\000dinar tunisien\000TOP\000pa’anga tongan\000TPE\000escudo timorais\000TRL\000livre turque (1844–2005)\000TRY\000livre turque\000TTD\000dollar de Trinité-et-Tobago\000TWD\000nouveau dollar taïwanais\000TZS\000shilling tanzanien\000UAH\000hryvnia ukrainienne\000UAK\000karbovanetz\000UGS\000shilling ougandais (1966–1987)\000UGX\000shilling ougandais\000USD\000dollar des États-Unis\000USN\000dollar des Etats-Unis (jour suivant)\000USS\000dollar des Etats-Unis (jour même)\000UYI\000peso uruguayen (unités indexées)\000UYP\000peso uruguayen (1975–1993)\000UYU\000peso uruguayen\000UZS\000sum ouzbek\000VEB\000bolivar vénézuélien (1871–2008)\000VEF\000bolivar vénézuélien (2008–2018)\000VES\000bolivar vénézuélien\000VND\000dông vietnamien\000VUV\000vatu vanuatuan\000WST\000tala samoan\000XAF\000franc CFA (BEAC)\000XAG\000argent\000XAU\000or\000XBA\000unité européenne composée\000XBB\000unité monétaire européenne\000XBC\000unité de compte européenne (XBC)\000XBD\000unité de compte européenne (XBD)\000XCD\000dollar des Caraïbes orientales\000XCG\000florin caribéen\000XDR\000droit de tirage spécial\000XEU\000unité de compte européenne (ECU)\000XFO\000franc or\000XFU\000franc UIC\000XOF\000franc CFA (BCEAO)\000XPD\000palladium\000XPF\000franc CFP\000XPT\000platine\000XRE\000type de fonds RINET\000XTS\000(devise de test)\000XXX\000devise inconnue ou non valide\000YDD\000dinar du Yémen\000YER\000riyal yéménite\000YUD\000nouveau dinar yougoslave\000YUM\000dinar yougoslave Noviy\000YUN\000dinar yougoslave convertible\000ZAL\000rand sud-africain (financier)\000ZAR\000rand sud-africain\000ZMK\000kwacha zambien (1968–2012)\000ZMW\000kwacha zambien\000ZRN\000nouveau zaïre zaïrien\000ZRZ\000zaïre zaïrois\000ZWD\000dollar zimbabwéen\000ZWG\000or du Zimbabwe\000ZWL\000dollar zimbabwéen (2009)\000ZWR\000dollar zimbabwéen (2008)\000";
 
-const DisplayNamesData display_names_data[] = {
-    { "en", dn_en_languages, dn_en_regions, dn_en_regions_short, dn_en_scripts, dn_en_calendars, dn_en_dateTimeFields, dn_en_currencies },
-    { "fr", dn_fr_languages, dn_fr_regions, dn_fr_regions_short, dn_fr_scripts, dn_fr_calendars, dn_fr_dateTimeFields, dn_fr_currencies },
+const DisplayNamesData displayNamesData[] = {
+    { "en", dnEnLanguages, dnEnRegions, dnEnRegionsShort, dnEnScripts, dnEnCalendars, dn_en_dateTimeFields, dnEnCurrencies },
+    { "fr", dnFrLanguages, dnFrRegions, dnFrRegionsShort, dnFrScripts, dnFrCalendars, dn_fr_dateTimeFields, dnFrCurrencies },
 };
-const int display_names_count = sizeof(display_names_data) / sizeof(display_names_data[0]);
+const int displayNamesCount = sizeof(displayNamesData) / sizeof(displayNamesData[0]);
 
 /* Add Likely Subtags data (UTS 35). Each entry is "key\000value" where the
    key is language[-script][-region] and the value is language-script-region. */
-const char *const likely_subtags_tab[] = {
+const char *const likelySubtagsTable[] = {
     "aa\000aa-Latn-ET",
     "aaa\000aaa-Latn-NG",
     "aab\000aab-Latn-NG",
@@ -32403,10 +32403,10 @@ const char *const likely_subtags_tab[] = {
     "zza\000zza-Latn-TR",
     "zzj\000zzj-Hani-CN",
 };
-const int likely_subtags_count = sizeof(likely_subtags_tab) / sizeof(likely_subtags_tab[0]);
+const int likelySubtagsCount = sizeof(likelySubtagsTable) / sizeof(likelySubtagsTable[0]);
 
 /* Calendar preference data: locale or region -> calendars by descending preference */
-const IntlPrefData cal_pref_tab[] = {
+const IntlPrefData calendarPrefTable[] = {
     { "001", "gregorian" },
     { "AE", "gregorian islamic-umalqura islamic islamic-civil islamic-tbla" },
     { "AF", "persian gregorian islamic islamic-civil islamic-tbla" },
@@ -32460,10 +32460,10 @@ const IntlPrefData cal_pref_tab[] = {
     { "XK", "gregorian islamic-civil islamic-tbla" },
     { "YE", "gregorian islamic islamic-civil islamic-tbla" },
 };
-const int cal_pref_count = sizeof(cal_pref_tab) / sizeof(cal_pref_tab[0]);
+const int calendarPrefCount = sizeof(calendarPrefTable) / sizeof(calendarPrefTable[0]);
 
 /* Time data: locale or region -> hour cycles by descending preference */
-const IntlPrefData time_data_tab[] = {
+const IntlPrefData timeDataTable[] = {
     { "001", "h23 h12" },
     { "419", "h12 h23" },
     { "AC", "h23 h12" },
@@ -32741,10 +32741,10 @@ const IntlPrefData time_data_tab[] = {
     { "te-IN", "h12 h23" },
     { "zu-ZA", "h23 h12" },
 };
-const int time_data_count = sizeof(time_data_tab) / sizeof(time_data_tab[0]);
+const int timeDataCount = sizeof(timeDataTable) / sizeof(timeDataTable[0]);
 
 /* Week data: region -> first day of week and weekend range (ISO 8601 days) */
-const IntlWeekData week_data_tab[] = {
+const IntlWeekData weekDataTable[] = {
     { "001", 1, 6, 7 },
     { "AD", 1, 6, 7 },
     { "AE", 1, 6, 7 },
@@ -32897,10 +32897,10 @@ const IntlWeekData week_data_tab[] = {
     { "ZA", 7, 6, 7 },
     { "ZW", 7, 6, 7 },
 };
-const int week_data_count = sizeof(week_data_tab) / sizeof(week_data_tab[0]);
+const int weekDataCount = sizeof(weekDataTable) / sizeof(weekDataTable[0]);
 
 /* Script direction: script -> 0 for left-to-right, 1 for right-to-left */
-const IntlScriptDir script_dir_tab[] = {
+const IntlScriptDir scriptDirectoryTable[] = {
     { "Adlm", 1 },
     { "Aghb", 0 },
     { "Ahom", 0 },
@@ -33079,9 +33079,9 @@ const IntlScriptDir script_dir_tab[] = {
     { "Yiii", 0 },
     { "Zanb", 0 },
 };
-const int script_dir_count = sizeof(script_dir_tab) / sizeof(script_dir_tab[0]);
+const int scriptDirectoryCount = sizeof(scriptDirectoryTable) / sizeof(scriptDirectoryTable[0]);
 
-const char *intl_supported_currencies[] = {
+const char *intlSupportedCurrencies[] = {
     "ADP",
     "AED",
     "AFA",
@@ -33390,4 +33390,4 @@ const char *intl_supported_currencies[] = {
     "ZWL",
     "ZWR",
 };
-const int intl_supported_currencies_count = sizeof(intl_supported_currencies) / sizeof(intl_supported_currencies[0]);
+const int intlSupportedCurrenciesCount = sizeof(intlSupportedCurrencies) / sizeof(intlSupportedCurrencies[0]);

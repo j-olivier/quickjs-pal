@@ -13,7 +13,7 @@
 #include "../temporal/temporal_private.h"
 #include "intl_private.h"
 
-static JSClassID js_datetimeformat_class_id;
+static JSClassID jsDatetimeformatClassId;
 
 enum {
     DTF_STYLE_FULL = 0,
@@ -22,7 +22,7 @@ enum {
     DTF_STYLE_SHORT,
     DTF_STYLE_UNSET,
 };
-static const CString dtf_style_names[] = {CSTR("full"), CSTR("long"), CSTR("medium"), CSTR("short")};
+static const CString dateTimeFormatStyleNames[] = {CSTR("full"), CSTR("long"), CSTR("medium"), CSTR("short")};
 
 enum {
     DTF_HOURCYCLE_H11 = 0,
@@ -32,7 +32,7 @@ enum {
     DTF_HOURCYCLE_UNSET,
 };
 
-static const CString dtf_hourcycle_names[] = {CSTR("h11"), CSTR("h12"), CSTR("h23"), CSTR("h24")};
+static const CString dateTimeFormatHourcycleNames[] = {CSTR("h11"), CSTR("h12"), CSTR("h23"), CSTR("h24")};
 
 enum {
     DTF_WEEKDAY_NARROW = 0,
@@ -40,7 +40,7 @@ enum {
     DTF_WEEKDAY_LONG,
     DTF_WEEKDAY_UNSET,
 };
-static const CString dtf_weekday_names[] = {CSTR("narrow"), CSTR("short"), CSTR("long")};
+static const CString dateTimeFormatWeekdayNames[] = {CSTR("narrow"), CSTR("short"), CSTR("long")};
 
 enum {
     DTF_ERA_NARROW = 0,
@@ -48,14 +48,14 @@ enum {
     DTF_ERA_LONG,
     DTF_ERA_UNSET,
 };
-static const CString dtf_era_names[] = {CSTR("narrow"), CSTR("short"), CSTR("long")};
+static const CString dateTimeFormatEraNames[] = {CSTR("narrow"), CSTR("short"), CSTR("long")};
 
 enum {
     DTF_YEAR_2DIGIT = 0,
     DTF_YEAR_NUMERIC,
     DTF_YEAR_UNSET,
 };
-static const CString dtf_year_names[] = {CSTR("2-digit"), CSTR("numeric")};
+static const CString dateTimeFormatYearNames[] = {CSTR("2-digit"), CSTR("numeric")};
 
 enum {
     DTF_MONTH_2DIGIT = 0,
@@ -65,14 +65,14 @@ enum {
     DTF_MONTH_LONG,
     DTF_MONTH_UNSET,
 };
-static const CString dtf_month_names[] = {CSTR("2-digit"), CSTR("numeric"), CSTR("narrow"), CSTR("short"), CSTR("long")};
+static const CString dateTimeFormatMonthNames[] = {CSTR("2-digit"), CSTR("numeric"), CSTR("narrow"), CSTR("short"), CSTR("long")};
 
 enum {
     DTF_DAY_2DIGIT = 0,
     DTF_DAY_NUMERIC,
     DTF_DAY_UNSET,
 };
-static const CString dtf_day_names[] = {CSTR("2-digit"), CSTR("numeric")};
+static const CString dateTimeFormatDayNames[] = {CSTR("2-digit"), CSTR("numeric")};
 
 enum {
     DTF_DAYPERIOD_NARROW = 0,
@@ -80,28 +80,28 @@ enum {
     DTF_DAYPERIOD_LONG,
     DTF_DAYPERIOD_UNSET,
 };
-static const CString dtf_dayperiod_names[] = {CSTR("narrow"), CSTR("short"), CSTR("long")};
+static const CString dateTimeFormatDayperiodNames[] = {CSTR("narrow"), CSTR("short"), CSTR("long")};
 
 enum {
     DTF_HOUR_2DIGIT = 0,
     DTF_HOUR_NUMERIC,
     DTF_HOUR_UNSET,
 };
-static const CString dtf_hour_names[] = {CSTR("2-digit"), CSTR("numeric")};
+static const CString dateTimeFormatHourNames[] = {CSTR("2-digit"), CSTR("numeric")};
 
 enum {
     DTF_MINUTE_2DIGIT = 0,
     DTF_MINUTE_NUMERIC,
     DTF_MINUTE_UNSET,
 };
-static const CString dtf_minute_names[] = {CSTR("2-digit"), CSTR("numeric")};
+static const CString dateTimeFormatMinuteNames[] = {CSTR("2-digit"), CSTR("numeric")};
 
 enum {
     DTF_SECOND_2DIGIT = 0,
     DTF_SECOND_NUMERIC,
     DTF_SECOND_UNSET,
 };
-static const CString dtf_second_names[] = {CSTR("2-digit"), CSTR("numeric")};
+static const CString dateTimeFormatSecondNames[] = {CSTR("2-digit"), CSTR("numeric")};
 
 enum {
     DTF_TIMEZONE_SHORT = 0,
@@ -112,17 +112,17 @@ enum {
     DTF_TIMEZONE_LONGGENERIC,
     DTF_TIMEZONE_UNSET,
 };
-static const CString dtf_timezonename_names[] = {CSTR("short"), CSTR("long"), CSTR("shortOffset"), CSTR("longOffset"), CSTR("shortGeneric"), CSTR("longGeneric")};
+static const CString dateTimeFormatTimezonenameNames[] = {CSTR("short"), CSTR("long"), CSTR("shortOffset"), CSTR("longOffset"), CSTR("shortGeneric"), CSTR("longGeneric")};
 
 enum {
     DTF_FORMATMATCHER_BASIC = 0,
     DTF_FORMATMATCHER_BESTFIT,
     DTF_FORMATMATCHER_UNSET,
 };
-static const CString dtf_formatmatcher_names[] = {CSTR("basic"), CSTR("best fit")};
+static const CString dateTimeFormatFormatmatcherNames[] = {CSTR("basic"), CSTR("best fit")};
 
 /* Validate Unicode Locale Identifier type: alphanum{3,8} (- alphanum{3,8})* */
-static int is_valid_locale_type(const char *str)
+static int isValidLocaleType(const char *str)
 {
     int seg_len = 0;
     const char *p = str;
@@ -144,28 +144,28 @@ static int is_valid_locale_type(const char *str)
     return seg_len >= 3 && seg_len <= 8;
 }
 
-static int is_valid_time_zone(const char *str)
+static int isValidTimeZone(const char *str)
 {
-    int len = (int)strlen(str);
+    int length = (int)strlen(str);
     int i;
-    int has_slash = 0;
-    if (len == 0)
+    int hasSlash = 0;
+    if (length == 0)
         return 0;
     if (str[0] == '+' || str[0] == '-') {
         int hh, mm;
-        if (len == 6 && str[3] == ':') {
+        if (length == 6 && str[3] == ':') {
             if (!isdigit((unsigned char)str[1]) || !isdigit((unsigned char)str[2]) ||
                 !isdigit((unsigned char)str[4]) || !isdigit((unsigned char)str[5]))
                 return 0;
             hh = (str[1] - '0') * 10 + (str[2] - '0');
             mm = (str[4] - '0') * 10 + (str[5] - '0');
-        } else if (len == 5) {
+        } else if (length == 5) {
             if (!isdigit((unsigned char)str[1]) || !isdigit((unsigned char)str[2]) ||
                 !isdigit((unsigned char)str[3]) || !isdigit((unsigned char)str[4]))
                 return 0;
             hh = (str[1] - '0') * 10 + (str[2] - '0');
             mm = (str[3] - '0') * 10 + (str[4] - '0');
-        } else if (len == 3) {
+        } else if (length == 3) {
             if (!isdigit((unsigned char)str[1]) || !isdigit((unsigned char)str[2]))
                 return 0;
             hh = (str[1] - '0') * 10 + (str[2] - '0');
@@ -179,40 +179,40 @@ static int is_valid_time_zone(const char *str)
     if (!strcasecmp(str, "UTC") || !strcasecmp(str, "GMT"))
         return 1;
     /* IANA time zone names must contain a slash, except UTC/GMT/Etc zones */
-    for (i = 0; i < len; i++) {
+    for (i = 0; i < length; i++) {
         char c = str[i];
         if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
               (c >= '0' && c <= '9') || c == '/' || c == '_' || c == '-' || c == '+'))
             return 0;
         if (c == '/')
-            has_slash = 1;
+            hasSlash = 1;
     }
-    return has_slash;
+    return hasSlash;
 }
 
-static int is_supported_calendar(const char *str)
+static int isSupportedCalendar(const char *str)
 {
-    return ti_calendar_string_to_enum(str) != CAL_UNKNOWN;
+    return tiCalendarStringToEnum(str) != CAL_UNKNOWN;
 }
 
 /* Canonicalize an offset time zone string to ±HH:MM format.
    Returns a newly allocated string, or NULL on error.  */
-static char *canonicalize_offset_time_zone(JSContext *ctx, const char *str)
+static char *canonicalizeOffsetTimeZone(JSContext *context, const char *str)
 {
-    int len = (int)strlen(str);
+    int length = (int)strlen(str);
     char sign;
     int hh, mm;
-    char *buf;
-    if (len == 0 || (str[0] != '+' && str[0] != '-'))
+    char *buffer;
+    if (length == 0 || (str[0] != '+' && str[0] != '-'))
         return NULL;
     sign = str[0];
-    if (len == 3) {
+    if (length == 3) {
         hh = (str[1] - '0') * 10 + (str[2] - '0');
         mm = 0;
-    } else if (len == 5) {
+    } else if (length == 5) {
         hh = (str[1] - '0') * 10 + (str[2] - '0');
         mm = (str[3] - '0') * 10 + (str[4] - '0');
-    } else if (len == 6 && str[3] == ':') {
+    } else if (length == 6 && str[3] == ':') {
         hh = (str[1] - '0') * 10 + (str[2] - '0');
         mm = (str[4] - '0') * 10 + (str[5] - '0');
     } else {
@@ -220,21 +220,21 @@ static char *canonicalize_offset_time_zone(JSContext *ctx, const char *str)
     }
     if (sign == '-' && hh == 0 && mm == 0)
         sign = '+';
-    buf = (char*)js_malloc(ctx, 7);
-    if (!buf)
+    buffer = (char*)jsMalloc(context, 7);
+    if (!buffer)
         return NULL;
-    snprintf(buf, 7, "%c%02d:%02d", sign, hh, mm);
-    return buf;
+    snprintf(buffer, 7, "%c%02d:%02d", sign, hh, mm);
+    return buffer;
 }
 
 typedef struct {
     char *locale;
-    char *locale_canonical;
+    char *localeCanonical;
     int calendar;
     int numberingSystem;
     char *timeZone;
     int hour12;
-    int has_hour12;
+    int hasHour12;
     int weekday;
     int era;
     int year;
@@ -251,35 +251,35 @@ typedef struct {
     int dayPeriod;
     int hourCycle;
     int has_hourCycle;
-    int has_calendar_option;
+    int hasCalendarOption;
     int has_numberingSystem_option;
     int has_hourCycle_option;
-    int has_year_option;
-    int has_month_option;
-    int has_day_option;
+    int hasYearOption;
+    int hasMonthOption;
+    int hasDayOption;
     int formatMatcher;
     int required;
     int defaults;
 } JSDateTimeFormatData;
 
-static const char *en_tz_utc_long = "Coordinated Universal Time";
+static const char *enTimeZoneUtcLong = "Coordinated Universal Time";
 
-static const char *islamic_month_long_en[12] = {
+static const char *islamicMonthLongEn[12] = {
     "Muharram", "Safar", "Rabiʻ I", "Rabiʻ II", "Jumada I", "Jumada II",
     "Rajab", "Shaʻban", "Ramadan", "Shawwal", "Dhuʻl-Qiʻdah", "Dhuʻl-Hijjah"
 };
 
-static const char *islamic_month_short_en[12] = {
+static const char *islamicMonthShortEn[12] = {
     "Muh.", "Saf.", "Rab. I", "Rab. II", "Jum. I", "Jum. II",
     "Raj.", "Sha.", "Ram.", "Shaw.", "Dhuʻl-Q.", "Dhuʻl-H."
 };
 
-static const char *hebrew_month_long_en[13] = {
+static const char *hebrewMonthLongEn[13] = {
     "Tishri", "Heshvan", "Kislev", "Tevet", "Shevat", "Adar I",
     "Adar II", "Nisan", "Iyar", "Sivan", "Tamuz", "Av", "Elul"
 };
 
-static const char *hebrew_month_short_en[13] = {
+static const char *hebrewMonthShortEn[13] = {
     "Tishri", "Heshvan", "Kislev", "Tevet", "Shevat", "Adar I",
     "Adar II", "Nisan", "Iyar", "Sivan", "Tammuz", "Av", "Elul"
 };
@@ -291,57 +291,57 @@ static const char *hebrew_month_short_en[13] = {
    cal_month: 1-based calendar month.
    width: 4=long, 3=short, 5=narrow (narrow falls back to short).
    Returns the name string or NULL if no special name applies. */
-static const char *get_calendar_month_name(int calendar, const char *locale,
-                                           int cal_year, int cal_month,
+static const char *getCalendarMonthName(int calendar, const char *locale,
+                                           int calendarYear, int calendarMonth,
                                            int width)
 {
-    int is_long, is_short;
+    int isLong, isShort;
 
     if (!locale || !strstart(locale, "en", NULL))
         return NULL;
-    if (cal_month < 1)
+    if (calendarMonth < 1)
         return NULL;
-    is_long = (width >= 4);
-    is_short = (width == 3);
+    isLong = (width >= 4);
+    isShort = (width == 3);
     if (calendar == CAL_ISLAMIC_CIVIL || calendar == CAL_ISLAMIC_TBLA ||
         calendar == CAL_ISLAMIC_UMALQURA) {
-        if (cal_month > 12)
+        if (calendarMonth > 12)
             return NULL;
-        if (is_long)
-            return islamic_month_long_en[cal_month - 1];
-        if (is_short)
-            return islamic_month_short_en[cal_month - 1];
+        if (isLong)
+            return islamicMonthLongEn[calendarMonth - 1];
+        if (isShort)
+            return islamicMonthShortEn[calendarMonth - 1];
         return NULL;
     }
     if (calendar == CAL_HEBREW) {
-        int is_leap = ti_calendar_is_leap_year(CAL_HEBREW, cal_year);
-        int idx = cal_month - 1;
+        int is_leap = tiCalendarIsLeapYear(CAL_HEBREW, calendarYear);
+        int index = calendarMonth - 1;
         if (!is_leap) {
             /* Non-leap year: Adar is month 6, skip Adar I slot */
-            static const char *nonleap_long[12] = {
+            static const char *nonleapLong[12] = {
                 "Tishri", "Heshvan", "Kislev", "Tevet", "Shevat", "Adar",
                 "Nisan", "Iyar", "Sivan", "Tamuz", "Av", "Elul"
             };
-            static const char *nonleap_short[12] = {
+            static const char *nonleapShort[12] = {
                 "Tishri", "Heshvan", "Kislev", "Tevet", "Shevat", "Adar",
                 "Nisan", "Iyar", "Sivan", "Tamuz", "Av", "Elul"
             };
-            if (idx >= 12)
+            if (index >= 12)
                 return NULL;
-            if (is_long)
-                return nonleap_long[idx];
-            if (is_short)
-                return nonleap_short[idx];
+            if (isLong)
+                return nonleapLong[index];
+            if (isShort)
+                return nonleapShort[index];
             /* For narrow / numeric fallback, return long name */
-            return nonleap_long[idx];
+            return nonleapLong[index];
         } else {
-            if (idx >= 13)
+            if (index >= 13)
                 return NULL;
-            if (is_long)
-                return hebrew_month_long_en[idx];
-            if (is_short)
-                return hebrew_month_short_en[idx];
-            return hebrew_month_long_en[idx];
+            if (isLong)
+                return hebrewMonthLongEn[index];
+            if (isShort)
+                return hebrewMonthShortEn[index];
+            return hebrewMonthLongEn[index];
         }
     }
     return NULL;
@@ -350,103 +350,103 @@ static const char *get_calendar_month_name(int calendar, const char *locale,
 /* Return era string for a given calendar and year.
    style: 0=long, 1=short, 2=narrow.
    Returns 1 if the calendar should have an era, 0 otherwise. */
-static int get_calendar_era(int calendar, TIEra era, int style,
-                             const LocaleData *ld, const char **era_str)
+static int getCalendarEra(int calendar, TIEra era, int style,
+                             const LocaleData *ld, const char **eraString)
 {
     if (era == TI_ERA_UNKNOWN)
         return 0;
 
     switch (calendar) {
     case CAL_GREGORY:
-        *era_str = LD_ERA(ld, style, era == TI_ERA_BCE ? 0 : 1);
+        *eraString = LD_ERA(ld, style, era == TI_ERA_BCE ? 0 : 1);
         return 1;
     case CAL_ISLAMIC_CIVIL:
     case CAL_ISLAMIC_TBLA:
     case CAL_ISLAMIC_UMALQURA:
         if (era == TI_ERA_BH) {
-            *era_str = (style == 0) ? "Before Hijra" :
+            *eraString = (style == 0) ? "Before Hijra" :
                        (style == 1) ? "BH" : "B";
         } else {
-            *era_str = (style == 0) ? "AH" :
+            *eraString = (style == 0) ? "AH" :
                        (style == 1) ? "AH" : "A";
         }
         return 1;
     case CAL_JAPANESE:
         switch (era) {
         case TI_ERA_BCE:
-            *era_str = (style == 0) ? "Before Christ" :
+            *eraString = (style == 0) ? "Before Christ" :
                        (style == 1) ? "BC" : "B";
             break;
         case TI_ERA_CE:
-            *era_str = (style == 0) ? "Anno Domini" :
+            *eraString = (style == 0) ? "Anno Domini" :
                        (style == 1) ? "AD" : "A";
             break;
         case TI_ERA_MEIJI:
-            *era_str = (style == 0) ? "Meiji" :
+            *eraString = (style == 0) ? "Meiji" :
                        (style == 1) ? "Meiji" : "M";
             break;
         case TI_ERA_TAISHO:
-            *era_str = (style == 0) ? "Taisho" :
+            *eraString = (style == 0) ? "Taisho" :
                        (style == 1) ? "Taisho" : "T";
             break;
         case TI_ERA_SHOWA:
-            *era_str = (style == 0) ? "Showa" :
+            *eraString = (style == 0) ? "Showa" :
                        (style == 1) ? "Showa" : "S";
             break;
         case TI_ERA_HEISEI:
-            *era_str = (style == 0) ? "Heisei" :
+            *eraString = (style == 0) ? "Heisei" :
                        (style == 1) ? "Heisei" : "H";
             break;
         case TI_ERA_REIWA:
-            *era_str = (style == 0) ? "Reiwa" :
+            *eraString = (style == 0) ? "Reiwa" :
                        (style == 1) ? "Reiwa" : "R";
             break;
         default:
-            *era_str = (style == 0) ? "Anno Domini" :
+            *eraString = (style == 0) ? "Anno Domini" :
                        (style == 1) ? "AD" : "A";
             break;
         }
         return 1;
     case CAL_ROC:
         if (era == TI_ERA_BROC) {
-            *era_str = (style == 0) ? "Before ROC" :
+            *eraString = (style == 0) ? "Before ROC" :
                        (style == 1) ? "B.R.O.C." : "B";
         } else {
-            *era_str = (style == 0) ? "ROC" :
+            *eraString = (style == 0) ? "ROC" :
                        (style == 1) ? "R.O.C." : "R";
         }
         return 1;
     case CAL_ETHIOPIC:
         if (era == TI_ERA_AA) {
-            *era_str = (style == 0) ? "AA" :
+            *eraString = (style == 0) ? "AA" :
                        (style == 1) ? "AA" : "A";
         } else {
-            *era_str = (style == 0) ? "AM" :
+            *eraString = (style == 0) ? "AM" :
                        (style == 1) ? "AM" : "A";
         }
         return 1;
     case CAL_ETHIOAA:
-        *era_str = (style == 0) ? "AA" :
+        *eraString = (style == 0) ? "AA" :
                    (style == 1) ? "AA" : "A";
         return 1;
     case CAL_BUDDHIST:
-        *era_str = (style == 0) ? "BE" :
+        *eraString = (style == 0) ? "BE" :
                    (style == 1) ? "BE" : "B";
         return 1;
     case CAL_COPTIC:
-        *era_str = (style == 0) ? "AM" :
+        *eraString = (style == 0) ? "AM" :
                    (style == 1) ? "AM" : "A";
         return 1;
     case CAL_HEBREW:
-        *era_str = (style == 0) ? "AM" :
+        *eraString = (style == 0) ? "AM" :
                    (style == 1) ? "AM" : "A";
         return 1;
     case CAL_INDIAN:
-        *era_str = (style == 0) ? "Saka" :
+        *eraString = (style == 0) ? "Saka" :
                    (style == 1) ? "Saka" : "S";
         return 1;
     case CAL_PERSIAN:
-        *era_str = (style == 0) ? "AP" :
+        *eraString = (style == 0) ? "AP" :
                    (style == 1) ? "AP" : "A";
         return 1;
     case CAL_CHINESE:
@@ -455,14 +455,14 @@ static int get_calendar_era(int calendar, TIEra era, int style,
     }
 
     /* Default fallback */
-    *era_str = LD_ERA(ld, style, era == TI_ERA_BCE ? 0 : 1);
+    *eraString = LD_ERA(ld, style, era == TI_ERA_BCE ? 0 : 1);
     return 1;
 }
-static const char *en_tz_utc_short = "UTC";
+static const char *enTimeZoneUtcShort = "UTC";
 
 /* Return day period index (0-4) for English locale based on hour (0-23).
    0=morning, 1=noon, 2=afternoon, 3=evening, 4=night */
-static int get_en_dayperiod_idx(int hour)
+static int getEnDayperiodIndex(int hour)
 {
     if (hour >= 6 && hour <= 11)
         return 0;  /* morning */
@@ -484,69 +484,69 @@ typedef struct {
     int second;
     int ms;
     int weekday;
-    int64_t epoch_sec;
+    int64_t epochSecond;
 } DTFDateFields;
 
 typedef struct {
     const char *type;
     int off;
-    int len;
+    int length;
 } DTFPartInfo;
 
-static int dtf_parse_offset_timezone(const char *tz, int *offset_min)
+static int dateTimeFormatParseOffsetTimezone(const char *tz, int *offsetMinimum)
 {
     int hh, mm;
     int sign = 1;
-    int len = (int)strlen(tz);
-    if (len < 3 || (tz[0] != '+' && tz[0] != '-'))
+    int length = (int)strlen(tz);
+    if (length < 3 || (tz[0] != '+' && tz[0] != '-'))
         return -1;
     if (tz[0] == '-')
         sign = -1;
-    if (len == 3) {
+    if (length == 3) {
         hh = (tz[1] - '0') * 10 + (tz[2] - '0');
         mm = 0;
-    } else if (len == 6 && tz[3] == ':') {
+    } else if (length == 6 && tz[3] == ':') {
         hh = (tz[1] - '0') * 10 + (tz[2] - '0');
         mm = (tz[4] - '0') * 10 + (tz[5] - '0');
-    } else if (len == 5) {
+    } else if (length == 5) {
         hh = (tz[1] - '0') * 10 + (tz[2] - '0');
         mm = (tz[3] - '0') * 10 + (tz[4] - '0');
     } else {
         return -1;
     }
-    *offset_min = sign * (hh * 60 + mm);
+    *offsetMinimum = sign * (hh * 60 + mm);
     return 0;
 }
 
-static void dtf_extract_fields(double ms, const char *timeZone, DTFDateFields *out)
+static void dateTimeFormatExtractFields(double ms, const char *timeZone, DTFDateFields *out)
 {
-    int64_t ms_i = (int64_t)ms;
-    int64_t sec = ms_i / 1000;
-    int ms_val = (int)(ms_i % 1000);
+    int64_t millisecondsI = (int64_t)ms;
+    int64_t sec = millisecondsI / 1000;
+    int millisecondsValue = (int)(millisecondsI % 1000);
     int64_t offset_sec = 0;
     int64_t year;
     int month, day, hour, minute, second;
     int64_t days;
 
-    if (ms_val < 0) {
-        ms_val += 1000;
+    if (millisecondsValue < 0) {
+        millisecondsValue += 1000;
         sec -= 1;
     }
 
     {
-        int tz_id = ti_tz_find_id(timeZone);
-        if (tz_id >= 0) {
-            offset_sec = ti_tz_offset_at_sec(tz_id, sec);
+        int timeZoneId = tiTimeZoneFindId(timeZone);
+        if (timeZoneId >= 0) {
+            offset_sec = tiTimeZoneOffsetAtSecond(timeZoneId, sec);
         } else if (timeZone[0] == '+' || timeZone[0] == '-') {
-            int offset_min;
-            if (dtf_parse_offset_timezone(timeZone, &offset_min) == 0)
-                offset_sec = offset_min * 60;
+            int offsetMinimum;
+            if (dateTimeFormatParseOffsetTimezone(timeZone, &offsetMinimum) == 0)
+                offset_sec = offsetMinimum * 60;
         }
     }
 
     sec += offset_sec;
-    ti_epoch_sec_to_date(sec, &year, &month, &day, &hour, &minute, &second);
-    days = floor_div64(sec, 86400ULL);
+    tiEpochSecondToDate(sec, &year, &month, &day, &hour, &minute, &second);
+    days = floorDiv64(sec, 86400ULL);
 
     out->year = (int)year;
     out->month = month - 1;
@@ -554,19 +554,19 @@ static void dtf_extract_fields(double ms, const char *timeZone, DTFDateFields *o
     out->hour = hour;
     out->minute = minute;
     out->second = second;
-    out->ms = ms_val;
+    out->ms = millisecondsValue;
     {
         int wday = (int)((days + 4) % 7);
         if (wday < 0)
             wday += 7;
         out->weekday = wday;
     }
-    out->epoch_sec = sec;
+    out->epochSecond = sec;
 }
 
 /* Return the default numbering system for a locale based on language tag.
    This is a pragmatic mapping for common locales. */
-static int dtf_default_numbering_system(const char *locale)
+static int dateTimeFormatDefaultNumberingSystem(const char *locale)
 {
     if (strstart(locale, "ar", NULL))
         return NS_ARAB;
@@ -605,14 +605,14 @@ static int dtf_default_numbering_system(const char *locale)
 /* Return the separator used before dayPeriod for a given locale.
    en-US uses narrow no-break space (U+202F) per CLDR to match
    the timeStyle patterns used by temporal-objects-resolved-time-zone. */
-static const char *dtf_get_dayperiod_separator(const char *locale)
+static const char *dateTimeFormatGetDayperiodSeparator(const char *locale)
 {
     if (!strcmp(locale, "en-US"))
         return "\u202F";
     return " ";
 }
 
-static void dtf_expand_styles(JSDateTimeFormatData *s, int *weekday, int *year, int *month, int *day,
+static void dateTimeFormatExpandStyles(JSDateTimeFormatData *s, int *weekday, int *year, int *month, int *day,
                               int *hour, int *minute, int *second, int *timeZoneName)
 {
     *weekday = s->weekday;
@@ -683,273 +683,273 @@ static void dtf_expand_styles(JSDateTimeFormatData *s, int *weekday, int *year, 
     }
 }
 
-static int dtf_check_temporal_overlap(JSContext *ctx, JSDateTimeFormatData *s,
-                                       JSValueConst val)
+static int dateTimeFormatCheckTemporalOverlap(JSContext *context, JSDateTimeFormatData *s,
+                                       JSValueConst value)
 {
-    void *p_inst = JS_GetOpaque(val, js_instant_class_id);
-    void *p_zdt = JS_GetOpaque(val, js_zoneddatetime_class_id);
-    void *p_pdt = JS_GetOpaque(val, js_plaindatetime_class_id);
-    void *p_pd = JS_GetOpaque(val, js_plaindate_class_id);
-    void *p_pt = JS_GetOpaque(val, js_plaintime_class_id);
-    void *p_pym = JS_GetOpaque(val, js_plainyearmonth_class_id);
-    void *p_pmd = JS_GetOpaque(val, js_plainmonthday_class_id);
-    if (!p_inst && !p_zdt && !p_pdt && !p_pd && !p_pt && !p_pym && !p_pmd)
+    void *pInstruction = JS_GetOpaque(value, jsInstantClassId);
+    void *pZonedDateTime = JS_GetOpaque(value, jsZoneddatetimeClassId);
+    void *pPlainDateTime = JS_GetOpaque(value, jsPlaindatetimeClassId);
+    void *pPlainDate = JS_GetOpaque(value, jsPlaindateClassId);
+    void *pPlainTime = JS_GetOpaque(value, jsPlaintimeClassId);
+    void *pPlainYearMonth = JS_GetOpaque(value, jsPlainyearmonthClassId);
+    void *pPlainMonthDay = JS_GetOpaque(value, jsPlainmonthdayClassId);
+    if (!pInstruction && !pZonedDateTime && !pPlainDateTime && !pPlainDate && !pPlainTime && !pPlainYearMonth && !pPlainMonthDay)
         return 0;
     /* ZonedDateTime is not supported directly by DateTimeFormat */
-    if (p_zdt) {
-        ctx->ThrowTypeError("format() does not support Temporal.ZonedDateTime");
+    if (pZonedDateTime) {
+        context->ThrowTypeError("format() does not support Temporal.ZonedDateTime");
         return -1;
     }
     /* Style branch: dateStyle/timeStyle */
     if (s->dateStyle != DTF_STYLE_UNSET || s->timeStyle != DTF_STYLE_UNSET) {
-        if (p_pt && s->timeStyle == DTF_STYLE_UNSET) {
-            ctx->ThrowTypeError("no overlap between dateTimeFormat options and Temporal object fields");
+        if (pPlainTime && s->timeStyle == DTF_STYLE_UNSET) {
+            context->ThrowTypeError("no overlap between dateTimeFormat options and Temporal object fields");
             return -1;
         }
-        if ((p_pd || p_pym || p_pmd) && s->dateStyle == DTF_STYLE_UNSET) {
-            ctx->ThrowTypeError("no overlap between dateTimeFormat options and Temporal object fields");
+        if ((pPlainDate || pPlainYearMonth || pPlainMonthDay) && s->dateStyle == DTF_STYLE_UNSET) {
+            context->ThrowTypeError("no overlap between dateTimeFormat options and Temporal object fields");
             return -1;
         }
         return 0;
     }
     /* Explicit options branch: GetDateTimeFormat logic */
     {
-        int any_present = 0;
-        int req_weekday = 0, req_year = 0, req_month = 0, req_day = 0;
-        int req_hour = 0, req_minute = 0, req_second = 0, req_frac = 0, req_dp = 0;
-        int required_present = 0;
-        if (s->weekday != DTF_WEEKDAY_UNSET) { any_present = 1; req_weekday = 1; }
-        if (s->has_year_option) { any_present = 1; req_year = 1; }
-        if (s->has_month_option) { any_present = 1; req_month = 1; }
-        if (s->has_day_option) { any_present = 1; req_day = 1; }
-        if (s->dayPeriod != DTF_DAYPERIOD_UNSET) { any_present = 1; req_dp = 1; }
-        if (s->hour != DTF_HOUR_UNSET) { any_present = 1; req_hour = 1; }
-        if (s->minute != DTF_MINUTE_UNSET) { any_present = 1; req_minute = 1; }
-        if (s->second != DTF_SECOND_UNSET) { any_present = 1; req_second = 1; }
-        if (s->has_fractionalSecondDigits) { any_present = 1; req_frac = 1; }
+        int anyPresent = 0;
+        int reqWeekday = 0, reqYear = 0, reqMonth = 0, reqDay = 0;
+        int reqHour = 0, reqMinute = 0, reqSecond = 0, reqFrac = 0, reqDp = 0;
+        int requiredPresent = 0;
+        if (s->weekday != DTF_WEEKDAY_UNSET) { anyPresent = 1; reqWeekday = 1; }
+        if (s->hasYearOption) { anyPresent = 1; reqYear = 1; }
+        if (s->hasMonthOption) { anyPresent = 1; reqMonth = 1; }
+        if (s->hasDayOption) { anyPresent = 1; reqDay = 1; }
+        if (s->dayPeriod != DTF_DAYPERIOD_UNSET) { anyPresent = 1; reqDp = 1; }
+        if (s->hour != DTF_HOUR_UNSET) { anyPresent = 1; reqHour = 1; }
+        if (s->minute != DTF_MINUTE_UNSET) { anyPresent = 1; reqMinute = 1; }
+        if (s->second != DTF_SECOND_UNSET) { anyPresent = 1; reqSecond = 1; }
+        if (s->has_fractionalSecondDigits) { anyPresent = 1; reqFrac = 1; }
         /* era and timeZoneName do not count towards any_present or required */
-        if (p_pt) {
+        if (pPlainTime) {
             /* PlainTime: required = {dayPeriod, hour, minute, second, fractionalSecondDigits} */
-            if (req_dp || req_hour || req_minute || req_second || req_frac) required_present = 1;
-        } else if (p_pd) {
+            if (reqDp || reqHour || reqMinute || reqSecond || reqFrac) requiredPresent = 1;
+        } else if (pPlainDate) {
             /* PlainDate: required = {weekday, year, month, day} */
-            if (req_weekday || req_year || req_month || req_day) required_present = 1;
-        } else if (p_pym) {
+            if (reqWeekday || reqYear || reqMonth || reqDay) requiredPresent = 1;
+        } else if (pPlainYearMonth) {
             /* PlainYearMonth: required = {year, month} */
-            if (req_year || req_month) required_present = 1;
-        } else if (p_pmd) {
+            if (reqYear || reqMonth) requiredPresent = 1;
+        } else if (pPlainMonthDay) {
             /* PlainMonthDay: required = {month, day} */
-            if (req_month || req_day) required_present = 1;
+            if (reqMonth || reqDay) requiredPresent = 1;
         } else {
             /* PlainDateTime, Instant, ZonedDateTime: required = all */
-            required_present = 1; /* always has overlap since any_present field is required */
+            requiredPresent = 1; /* always has overlap since any_present field is required */
         }
-        if (!required_present && any_present) {
-            ctx->ThrowTypeError("no overlap between dateTimeFormat options and Temporal object fields");
+        if (!requiredPresent && anyPresent) {
+            context->ThrowTypeError("no overlap between dateTimeFormat options and Temporal object fields");
             return -1;
         }
     }
     return 0;
 }
 
-static void dtf_append_number(DynBuf *db, int n, int width, int numberingSystem)
+static void dateTimeFormatAppendNumber(DynBuf *db, int n, int width, int numberingSystem)
 {
-    char buf[32];
-    int len, i;
+    char buffer[32];
+    int length, i;
 
     if (width > 1)
-        len = snprintf(buf, sizeof(buf), "%0*d", width, n);
+        length = snprintf(buffer, sizeof(buffer), "%0*d", width, n);
     else
-        len = snprintf(buf, sizeof(buf), "%d", n);
+        length = snprintf(buffer, sizeof(buffer), "%d", n);
 
     if (numberingSystem == NS_LATN) {
-        dbuf_put(db, (uint8_t *)buf, (size_t)len);
+        dynamicBufferPut(db, (uint8_t *)buffer, (size_t)length);
     } else {
-        for (i = 0; i < len; i++) {
-            if (buf[i] >= '0' && buf[i] <= '9')
-                nf_put_digit(db, numberingSystem, buf[i] - '0');
+        for (i = 0; i < length; i++) {
+            if (buffer[i] >= '0' && buffer[i] <= '9')
+                numberFormatPutDigit(db, numberingSystem, buffer[i] - '0');
             else
-                dbuf_putc(db, (uint8_t)buf[i]);
+                dynamicBufferPutc(db, (uint8_t)buffer[i]);
         }
     }
 }
 
-static int dtf_record_part(JSContext *ctx, DynBuf *db, DTFPartInfo **parts, int *n_parts, int *max_parts,
-                           const char *type, int off, int len)
+static int dateTimeFormatRecordPart(JSContext *context, DynBuf *db, DTFPartInfo **parts, int *nParts, int *maximumParts,
+                           const char *type, int off, int length)
 {
     if (!parts)
         return 0;
-    if (*n_parts >= *max_parts) {
-        int new_max = *max_parts ? *max_parts * 2 : 8;
-        DTFPartInfo *new_parts = (DTFPartInfo*)js_realloc(ctx, *parts, js_array_size(new_max, sizeof(DTFPartInfo)));
-        if (!new_parts)
+    if (*nParts >= *maximumParts) {
+        int newMaximum = *maximumParts ? *maximumParts * 2 : 8;
+        DTFPartInfo *newParts = (DTFPartInfo*)jsReallocate(context, *parts, jsArraySize(newMaximum, sizeof(DTFPartInfo)));
+        if (!newParts)
             return -1;
-        *parts = new_parts;
-        *max_parts = new_max;
+        *parts = newParts;
+        *maximumParts = newMaximum;
     }
-    (*parts)[*n_parts].type = type;
-    (*parts)[*n_parts].off = off;
-    (*parts)[*n_parts].len = len;
-    (*n_parts)++;
+    (*parts)[*nParts].type = type;
+    (*parts)[*nParts].off = off;
+    (*parts)[*nParts].length = length;
+    (*nParts)++;
     return 0;
 }
 
-static int dtf_add_literal(JSContext *ctx, DynBuf *db, DTFPartInfo **parts, int *n_parts, int *max_parts,
+static int dateTimeFormatAddLiteral(JSContext *context, DynBuf *db, DTFPartInfo **parts, int *nParts, int *maximumParts,
                            const char *str)
 {
     int off = (int)db->size;
-    int len = (int)strlen(str);
-    dbuf_put(db, (uint8_t *)str, (size_t)len);
+    int length = (int)strlen(str);
+    dynamicBufferPut(db, (uint8_t *)str, (size_t)length);
     if (parts)
-        return dtf_record_part(ctx, db, parts, n_parts, max_parts, "literal", off, len);
+        return dateTimeFormatRecordPart(context, db, parts, nParts, maximumParts, "literal", off, length);
     return 0;
 }
 
-static double dtf_iso_to_epoch_ms(int year, int month, int day,
+static double dateTimeFormatIsoToEpochMilliseconds(int year, int month, int day,
                                    int hour, int minute, int second, int millisecond);
 
-static int dtf_to_datetimeformattable(JSContext *ctx, JSValueConst arg, double *pd, BOOL *is_temporal, BOOL *needs_clip)
+static int dateTimeFormatToDatetimeformattable(JSContext *context, JSValueConst argument, double *pd, BOOL *isTemporal, BOOL *needsClip)
 {
-    *is_temporal = FALSE;
-    *needs_clip = FALSE;
-    if (JS_IsUndefined(arg)) {
-        ctx->ThrowTypeError("date argument is undefined");
+    *isTemporal = FALSE;
+    *needsClip = FALSE;
+    if (JS_IsUndefined(argument)) {
+        context->ThrowTypeError("date argument is undefined");
         return -1;
     }
-    if (JS_IsObject(arg)) {
-        JSInstantData *instant = (JSInstantData*)JS_GetOpaque(arg, js_instant_class_id);
+    if (JS_IsObject(argument)) {
+        JSInstantData *instant = (JSInstantData*)JS_GetOpaque(argument, jsInstantClassId);
         if (instant) {
-            *pd = timespec_to_ms(&instant->ts);
-            *is_temporal = TRUE;
-            *needs_clip = TRUE;
+            *pd = timespecToMilliseconds(&instant->ts);
+            *isTemporal = TRUE;
+            *needsClip = TRUE;
             return 0;
         }
-        JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(arg, js_zoneddatetime_class_id);
+        JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(argument, jsZoneddatetimeClassId);
         if (zdt) {
-            *pd = timespec_to_ms(&zdt->ts);
-            *is_temporal = TRUE;
-            *needs_clip = TRUE;
+            *pd = timespecToMilliseconds(&zdt->ts);
+            *isTemporal = TRUE;
+            *needsClip = TRUE;
             return 0;
         }
-        JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(arg, js_plaindatetime_class_id);
+        JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(argument, jsPlaindatetimeClassId);
         if (pdt) {
-            *pd = dtf_iso_to_epoch_ms(pdt->year, pdt->month, pdt->day,
+            *pd = dateTimeFormatIsoToEpochMilliseconds(pdt->year, pdt->month, pdt->day,
                                        pdt->hour, pdt->minute, pdt->second, pdt->millisecond);
-            *is_temporal = TRUE;
+            *isTemporal = TRUE;
             return 0;
         }
-        JSPlainDateData *pdate = (JSPlainDateData*)JS_GetOpaque(arg, js_plaindate_class_id);
+        JSPlainDateData *pdate = (JSPlainDateData*)JS_GetOpaque(argument, jsPlaindateClassId);
         if (pdate) {
-            *pd = dtf_iso_to_epoch_ms(pdate->year, pdate->month, pdate->day, 12, 0, 0, 0);
-            *is_temporal = TRUE;
+            *pd = dateTimeFormatIsoToEpochMilliseconds(pdate->year, pdate->month, pdate->day, 12, 0, 0, 0);
+            *isTemporal = TRUE;
             return 0;
         }
-        JSPlainTimeData *pt = (JSPlainTimeData*)JS_GetOpaque(arg, js_plaintime_class_id);
+        JSPlainTimeData *pt = (JSPlainTimeData*)JS_GetOpaque(argument, jsPlaintimeClassId);
         if (pt) {
-            *pd = dtf_iso_to_epoch_ms(1970, 1, 1, pt->hour, pt->minute, pt->second, pt->millisecond);
-            *is_temporal = TRUE;
+            *pd = dateTimeFormatIsoToEpochMilliseconds(1970, 1, 1, pt->hour, pt->minute, pt->second, pt->millisecond);
+            *isTemporal = TRUE;
             return 0;
         }
-        JSPlainYearMonthData *pym = (JSPlainYearMonthData*)JS_GetOpaque(arg, js_plainyearmonth_class_id);
+        JSPlainYearMonthData *pym = (JSPlainYearMonthData*)JS_GetOpaque(argument, jsPlainyearmonthClassId);
         if (pym) {
-            *pd = dtf_iso_to_epoch_ms(pym->iso_year, pym->iso_month, pym->iso_day, 12, 0, 0, 0);
-            *is_temporal = TRUE;
+            *pd = dateTimeFormatIsoToEpochMilliseconds(pym->isoYear, pym->isoMonth, pym->isoDay, 12, 0, 0, 0);
+            *isTemporal = TRUE;
             return 0;
         }
-        JSPlainMonthDayData *pmd = (JSPlainMonthDayData*)JS_GetOpaque(arg, js_plainmonthday_class_id);
+        JSPlainMonthDayData *pmd = (JSPlainMonthDayData*)JS_GetOpaque(argument, jsPlainmonthdayClassId);
         if (pmd) {
-            *pd = dtf_iso_to_epoch_ms(pmd->iso_year, pmd->iso_month, pmd->iso_day, 12, 0, 0, 0);
-            *is_temporal = TRUE;
+            *pd = dateTimeFormatIsoToEpochMilliseconds(pmd->isoYear, pmd->isoMonth, pmd->isoDay, 12, 0, 0, 0);
+            *isTemporal = TRUE;
             return 0;
         }
     }
-    *needs_clip = TRUE;
-    return ctx->ToFloat64(pd, arg);
+    *needsClip = TRUE;
+    return context->ToFloat64(pd, argument);
 }
 
-static BOOL dtf_same_temporal_type(JSContext *ctx, JSValueConst a, JSValueConst b)
+static BOOL dateTimeFormatSameTemporalType(JSContext *context, JSValueConst a, JSValueConst b)
 {
-    if (JS_GetOpaque(a, js_instant_class_id) || JS_GetOpaque(b, js_instant_class_id))
-        return JS_GetOpaque(a, js_instant_class_id) && JS_GetOpaque(b, js_instant_class_id);
-    if (JS_GetOpaque(a, js_zoneddatetime_class_id) || JS_GetOpaque(b, js_zoneddatetime_class_id))
-        return JS_GetOpaque(a, js_zoneddatetime_class_id) && JS_GetOpaque(b, js_zoneddatetime_class_id);
-    if (JS_GetOpaque(a, js_plaindatetime_class_id) || JS_GetOpaque(b, js_plaindatetime_class_id))
-        return JS_GetOpaque(a, js_plaindatetime_class_id) && JS_GetOpaque(b, js_plaindatetime_class_id);
-    if (JS_GetOpaque(a, js_plaindate_class_id) || JS_GetOpaque(b, js_plaindate_class_id))
-        return JS_GetOpaque(a, js_plaindate_class_id) && JS_GetOpaque(b, js_plaindate_class_id);
-    if (JS_GetOpaque(a, js_plaintime_class_id) || JS_GetOpaque(b, js_plaintime_class_id))
-        return JS_GetOpaque(a, js_plaintime_class_id) && JS_GetOpaque(b, js_plaintime_class_id);
-    if (JS_GetOpaque(a, js_plainyearmonth_class_id) || JS_GetOpaque(b, js_plainyearmonth_class_id))
-        return JS_GetOpaque(a, js_plainyearmonth_class_id) && JS_GetOpaque(b, js_plainyearmonth_class_id);
-    if (JS_GetOpaque(a, js_plainmonthday_class_id) || JS_GetOpaque(b, js_plainmonthday_class_id))
-        return JS_GetOpaque(a, js_plainmonthday_class_id) && JS_GetOpaque(b, js_plainmonthday_class_id);
+    if (JS_GetOpaque(a, jsInstantClassId) || JS_GetOpaque(b, jsInstantClassId))
+        return JS_GetOpaque(a, jsInstantClassId) && JS_GetOpaque(b, jsInstantClassId);
+    if (JS_GetOpaque(a, jsZoneddatetimeClassId) || JS_GetOpaque(b, jsZoneddatetimeClassId))
+        return JS_GetOpaque(a, jsZoneddatetimeClassId) && JS_GetOpaque(b, jsZoneddatetimeClassId);
+    if (JS_GetOpaque(a, jsPlaindatetimeClassId) || JS_GetOpaque(b, jsPlaindatetimeClassId))
+        return JS_GetOpaque(a, jsPlaindatetimeClassId) && JS_GetOpaque(b, jsPlaindatetimeClassId);
+    if (JS_GetOpaque(a, jsPlaindateClassId) || JS_GetOpaque(b, jsPlaindateClassId))
+        return JS_GetOpaque(a, jsPlaindateClassId) && JS_GetOpaque(b, jsPlaindateClassId);
+    if (JS_GetOpaque(a, jsPlaintimeClassId) || JS_GetOpaque(b, jsPlaintimeClassId))
+        return JS_GetOpaque(a, jsPlaintimeClassId) && JS_GetOpaque(b, jsPlaintimeClassId);
+    if (JS_GetOpaque(a, jsPlainyearmonthClassId) || JS_GetOpaque(b, jsPlainyearmonthClassId))
+        return JS_GetOpaque(a, jsPlainyearmonthClassId) && JS_GetOpaque(b, jsPlainyearmonthClassId);
+    if (JS_GetOpaque(a, jsPlainmonthdayClassId) || JS_GetOpaque(b, jsPlainmonthdayClassId))
+        return JS_GetOpaque(a, jsPlainmonthdayClassId) && JS_GetOpaque(b, jsPlainmonthdayClassId);
     return TRUE;
 }
 
-static int dtf_get_temporal_calendar(JSContext *ctx, JSValueConst obj)
+static int dateTimeFormatGetTemporalCalendar(JSContext *context, JSValueConst object)
 {
-    JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(obj, js_plaindatetime_class_id);
+    JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(object, jsPlaindatetimeClassId);
     if (pdt)
         return pdt->calendar;
-    JSPlainDateData *pd = (JSPlainDateData*)JS_GetOpaque(obj, js_plaindate_class_id);
+    JSPlainDateData *pd = (JSPlainDateData*)JS_GetOpaque(object, jsPlaindateClassId);
     if (pd)
         return pd->calendar;
-    JSPlainTimeData *pt = (JSPlainTimeData*)JS_GetOpaque(obj, js_plaintime_class_id);
+    JSPlainTimeData *pt = (JSPlainTimeData*)JS_GetOpaque(object, jsPlaintimeClassId);
     if (pt)
         return CAL_ISO8601;
-    JSPlainYearMonthData *pym = (JSPlainYearMonthData*)JS_GetOpaque(obj, js_plainyearmonth_class_id);
+    JSPlainYearMonthData *pym = (JSPlainYearMonthData*)JS_GetOpaque(object, jsPlainyearmonthClassId);
     if (pym)
         return pym->calendar;
-    JSPlainMonthDayData *pmd = (JSPlainMonthDayData*)JS_GetOpaque(obj, js_plainmonthday_class_id);
+    JSPlainMonthDayData *pmd = (JSPlainMonthDayData*)JS_GetOpaque(object, jsPlainmonthdayClassId);
     if (pmd)
         return pmd->calendar;
-    JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(obj, js_zoneddatetime_class_id);
+    JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(object, jsZoneddatetimeClassId);
     if (zdt)
         return zdt->calendar;
-    JSInstantData *instant = (JSInstantData*)JS_GetOpaque(obj, js_instant_class_id);
+    JSInstantData *instant = (JSInstantData*)JS_GetOpaque(object, jsInstantClassId);
     if (instant)
         return CAL_ISO8601;
     return -1;
 }
 
-static void dtf_clear_non_overlapping_fields(JSDateTimeFormatData *s, JSValueConst val)
+static void dateTimeFormatClearNonOverlappingFields(JSDateTimeFormatData *s, JSValueConst value)
 {
-    void *p_pd = JS_GetOpaque(val, js_plaindate_class_id);
-    void *p_pt = JS_GetOpaque(val, js_plaintime_class_id);
-    void *p_pym = JS_GetOpaque(val, js_plainyearmonth_class_id);
-    void *p_pmd = JS_GetOpaque(val, js_plainmonthday_class_id);
+    void *pPlainDate = JS_GetOpaque(value, jsPlaindateClassId);
+    void *pPlainTime = JS_GetOpaque(value, jsPlaintimeClassId);
+    void *pPlainYearMonth = JS_GetOpaque(value, jsPlainyearmonthClassId);
+    void *pPlainMonthDay = JS_GetOpaque(value, jsPlainmonthdayClassId);
 
-    if (p_pd) {
+    if (pPlainDate) {
         s->hour = DTF_HOUR_UNSET;
         s->minute = DTF_MINUTE_UNSET;
         s->second = DTF_SECOND_UNSET;
         s->dayPeriod = DTF_DAYPERIOD_UNSET;
         s->has_fractionalSecondDigits = 0;
         s->timeStyle = DTF_STYLE_UNSET;
-    } else if (p_pt) {
+    } else if (pPlainTime) {
         s->weekday = DTF_WEEKDAY_UNSET;
         s->year = DTF_YEAR_UNSET;
-        s->has_year_option = 0;
+        s->hasYearOption = 0;
         s->month = DTF_MONTH_UNSET;
-        s->has_month_option = 0;
+        s->hasMonthOption = 0;
         s->day = DTF_DAY_UNSET;
-        s->has_day_option = 0;
+        s->hasDayOption = 0;
         s->era = DTF_ERA_UNSET;
         s->dateStyle = DTF_STYLE_UNSET;
-    } else if (p_pym) {
+    } else if (pPlainYearMonth) {
         s->weekday = DTF_WEEKDAY_UNSET;
         s->day = DTF_DAY_UNSET;
-        s->has_day_option = 0;
+        s->hasDayOption = 0;
         s->hour = DTF_HOUR_UNSET;
         s->minute = DTF_MINUTE_UNSET;
         s->second = DTF_SECOND_UNSET;
         s->dayPeriod = DTF_DAYPERIOD_UNSET;
         s->has_fractionalSecondDigits = 0;
         s->timeStyle = DTF_STYLE_UNSET;
-    } else if (p_pmd) {
+    } else if (pPlainMonthDay) {
         s->weekday = DTF_WEEKDAY_UNSET;
         s->year = DTF_YEAR_UNSET;
-        s->has_year_option = 0;
+        s->hasYearOption = 0;
         s->hour = DTF_HOUR_UNSET;
         s->minute = DTF_MINUTE_UNSET;
         s->second = DTF_SECOND_UNSET;
@@ -962,16 +962,16 @@ static void dtf_clear_non_overlapping_fields(JSDateTimeFormatData *s, JSValueCon
 /* Convert dateStyle/timeStyle to explicit fields when formatting Temporal
    objects, so that non-overlapping fields can be suppressed. This emulates
    ECMA-402 AdjustDateTimeStyleFormat for Temporal types. */
-static void dtf_resolve_style_for_temporal(JSDateTimeFormatData *s, JSValueConst val)
+static void dateTimeFormatResolveStyleForTemporal(JSDateTimeFormatData *s, JSValueConst value)
 {
-    void *p_pd = JS_GetOpaque(val, js_plaindate_class_id);
-    void *p_pt = JS_GetOpaque(val, js_plaintime_class_id);
-    void *p_pdt = JS_GetOpaque(val, js_plaindatetime_class_id);
-    void *p_pym = JS_GetOpaque(val, js_plainyearmonth_class_id);
-    void *p_pmd = JS_GetOpaque(val, js_plainmonthday_class_id);
-    void *p_inst = JS_GetOpaque(val, js_instant_class_id);
+    void *pPlainDate = JS_GetOpaque(value, jsPlaindateClassId);
+    void *pPlainTime = JS_GetOpaque(value, jsPlaintimeClassId);
+    void *pPlainDateTime = JS_GetOpaque(value, jsPlaindatetimeClassId);
+    void *pPlainYearMonth = JS_GetOpaque(value, jsPlainyearmonthClassId);
+    void *pPlainMonthDay = JS_GetOpaque(value, jsPlainmonthdayClassId);
+    void *pInstruction = JS_GetOpaque(value, jsInstantClassId);
 
-    if (s->dateStyle != DTF_STYLE_UNSET && (p_pt || p_pym || p_pmd)) {
+    if (s->dateStyle != DTF_STYLE_UNSET && (pPlainTime || pPlainYearMonth || pPlainMonthDay)) {
         switch (s->dateStyle) {
         case DTF_STYLE_FULL:
             s->weekday = DTF_WEEKDAY_LONG;
@@ -1001,7 +1001,7 @@ static void dtf_resolve_style_for_temporal(JSDateTimeFormatData *s, JSValueConst
         s->dateStyle = DTF_STYLE_UNSET;
     }
 
-    if (s->timeStyle != DTF_STYLE_UNSET && (p_pd || p_pym || p_pmd)) {
+    if (s->timeStyle != DTF_STYLE_UNSET && (pPlainDate || pPlainYearMonth || pPlainMonthDay)) {
         switch (s->timeStyle) {
         case DTF_STYLE_FULL:
             s->hour = DTF_HOUR_NUMERIC;
@@ -1027,40 +1027,40 @@ static void dtf_resolve_style_for_temporal(JSDateTimeFormatData *s, JSValueConst
         s->timeStyle = DTF_STYLE_UNSET;
     }
 
-    dtf_clear_non_overlapping_fields(s, val);
+    dateTimeFormatClearNonOverlappingFields(s, value);
 
     /* Inject defaults after clearing non-overlapping fields, so that options
        like era on PlainTime don't block time defaults. */
     if (s->dateStyle == DTF_STYLE_UNSET && s->timeStyle == DTF_STYLE_UNSET) {
-        int has_date = (s->weekday != DTF_WEEKDAY_UNSET || s->year != DTF_YEAR_UNSET ||
+        int hasDate = (s->weekday != DTF_WEEKDAY_UNSET || s->year != DTF_YEAR_UNSET ||
                         s->month != DTF_MONTH_UNSET || s->day != DTF_DAY_UNSET);
-        int has_time = (s->dayPeriod != DTF_DAYPERIOD_UNSET || s->hour != DTF_HOUR_UNSET ||
+        int hasTime = (s->dayPeriod != DTF_DAYPERIOD_UNSET || s->hour != DTF_HOUR_UNSET ||
                         s->minute != DTF_MINUTE_UNSET || s->second != DTF_SECOND_UNSET ||
                         s->has_fractionalSecondDigits);
 
-        if (p_pd && !has_date) {
+        if (pPlainDate && !hasDate) {
             s->year = DTF_YEAR_NUMERIC;
             s->month = DTF_MONTH_NUMERIC;
             s->day = DTF_DAY_NUMERIC;
-        } else if (p_pym && !has_date) {
+        } else if (pPlainYearMonth && !hasDate) {
             s->year = DTF_YEAR_NUMERIC;
             s->month = DTF_MONTH_NUMERIC;
-        } else if (p_pmd && !has_date) {
+        } else if (pPlainMonthDay && !hasDate) {
             s->month = DTF_MONTH_NUMERIC;
             s->day = DTF_DAY_NUMERIC;
-        } else if (p_pt && !has_time) {
+        } else if (pPlainTime && !hasTime) {
             s->hour = DTF_HOUR_NUMERIC;
             s->minute = DTF_MINUTE_NUMERIC;
             s->second = DTF_SECOND_NUMERIC;
-        } else if ((p_pdt || p_inst) && !has_time) {
-            if (!has_date ||
+        } else if ((pPlainDateTime || pInstruction) && !hasTime) {
+            if (!hasDate ||
                 (s->weekday == DTF_WEEKDAY_UNSET && s->dateStyle == DTF_STYLE_UNSET &&
-                 !s->has_year_option && !s->has_month_option && !s->has_day_option)) {
+                 !s->hasYearOption && !s->hasMonthOption && !s->hasDayOption)) {
                 s->hour = DTF_HOUR_NUMERIC;
                 s->minute = DTF_MINUTE_NUMERIC;
                 s->second = DTF_SECOND_NUMERIC;
             }
-            if (!has_date) {
+            if (!hasDate) {
                 s->year = DTF_YEAR_NUMERIC;
                 s->month = DTF_MONTH_NUMERIC;
                 s->day = DTF_DAY_NUMERIC;
@@ -1080,67 +1080,67 @@ static void dtf_resolve_style_for_temporal(JSDateTimeFormatData *s, JSValueConst
     }
 }
 
-static int dtf_append_number_part(JSContext *ctx, DynBuf *db, DTFPartInfo **parts, int *n_parts, int *max_parts,
+static int dateTimeFormatAppendNumberPart(JSContext *context, DynBuf *db, DTFPartInfo **parts, int *nParts, int *maximumParts,
                                   const char *type, int n, int width, int numberingSystem)
 {
     int off = (int)db->size;
-    dtf_append_number(db, n, width, numberingSystem);
+    dateTimeFormatAppendNumber(db, n, width, numberingSystem);
     if (parts)
-        return dtf_record_part(ctx, db, parts, n_parts, max_parts, type, off, (int)db->size - off);
+        return dateTimeFormatRecordPart(context, db, parts, nParts, maximumParts, type, off, (int)db->size - off);
     return 0;
 }
 
-static JSValue dtf_format_result(JSContext *ctx, DynBuf *db, DTFPartInfo *parts, int n_parts,
-                                  int want_parts)
+static JSValue dateTimeFormatFormatResult(JSContext *context, DynBuf *db, DTFPartInfo *parts, int nParts,
+                                  int wantParts)
 {
-    if (dbuf_error(db)) {
-        dbuf_free(db);
-        js_free(ctx, parts);
+    if (dynamicBufferError(db)) {
+        dynamicBufferFree(db);
+        jsFree(context, parts);
         return JS_EXCEPTION;
     }
-    if (want_parts) {
-        JSValue arr = ctx->NewArray();
+    if (wantParts) {
+        JSValue array = context->NewArray();
         int i;
-        if (JS_IsException(arr))
+        if (JS_IsException(array))
             goto fail;
-        for (i = 0; i < n_parts; i++) {
-            JSValue obj = ctx->NewObject();
-            if (JS_IsException(obj))
+        for (i = 0; i < nParts; i++) {
+            JSValue object = context->NewObject();
+            if (JS_IsException(object))
                 goto fail;
-            if (ctx->DefinePropertyValueStr(obj, CSTR("type"),
-                                           ctx->NewString(CString::FromNul(parts[i].type, CSTRING_MAX_LEN)), JS_PROP_C_W_E) < 0) {
-                ctx->FreeValue(obj);
-                goto fail;
-            }
-            if (ctx->DefinePropertyValueStr(obj, CSTR("value"),
-                                           ctx->NewStringLen((char *)db->buf + parts[i].off,
-                                                           (size_t)parts[i].len), JS_PROP_C_W_E) < 0) {
-                ctx->FreeValue(obj);
+            if (context->DefinePropertyValueStr(object, CSTR("type"),
+                                           context->NewString(CString::FromNul(parts[i].type, CSTRING_MAX_LEN)), JS_PROP_C_W_E) < 0) {
+                context->FreeValue(object);
                 goto fail;
             }
-            if (ctx->DefinePropertyValueUint32(arr, (uint32_t)i, obj, JS_PROP_C_W_E) < 0)
+            if (context->DefinePropertyValueStr(object, CSTR("value"),
+                                           context->NewStringLen((char *)db->buffer + parts[i].off,
+                                                           (size_t)parts[i].length), JS_PROP_C_W_E) < 0) {
+                context->FreeValue(object);
+                goto fail;
+            }
+            if (context->DefinePropertyValueUint32(array, (uint32_t)i, object, JS_PROP_C_W_E) < 0)
                 goto fail;
         }
-        dbuf_free(db);
-        js_free(ctx, parts);
-        return arr;
+        dynamicBufferFree(db);
+        jsFree(context, parts);
+        return array;
     fail:
-        ctx->FreeValue(arr);
-        dbuf_free(db);
-        js_free(ctx, parts);
+        context->FreeValue(array);
+        dynamicBufferFree(db);
+        jsFree(context, parts);
         return JS_EXCEPTION;
     } else {
-        JSValue ret = ctx->NewStringLen((char *)db->buf, db->size);
-        dbuf_free(db);
-        js_free(ctx, parts);
-        return ret;
+        JSValue returnValue = context->NewStringLen((char *)db->buffer, db->size);
+        dynamicBufferFree(db);
+        jsFree(context, parts);
+        return returnValue;
     }
 }
 
 /* Format a date/time using a CLDR pattern string.
    Handles: y, M, d, E, G, h, H, m, s, a, z and quoted literals.
    Returns 0 on success, -1 on error. */
-static int dtf_display_hour(int hour, int hourCycle)
+static int dateTimeFormatDisplayHour(int hour, int hourCycle)
 {
     switch (hourCycle) {
     case DTF_HOURCYCLE_H11:
@@ -1159,11 +1159,11 @@ static int dtf_display_hour(int hour, int hourCycle)
     }
 }
 
-static const char *dtf_sec_to_offset_str(int offset_sec);
-static const char *dtf_format_offset_timezone(const char *tz, int is_long);
+static const char *dateTimeFormatSecondToOffsetString(int offset_sec);
+static const char *dateTimeFormatFormatOffsetTimezone(const char *tz, int isLong);
 
 /* Hardcoded long timezone names for embedded zones used by tests */
-static const char *dtf_get_embedded_tz_long_name(const char *tz, int offset_sec)
+static const char *dateTimeFormatGetEmbeddedTimeZoneLongName(const char *tz, int offset_sec)
 {
     if (!strcmp(tz, "Europe/Vienna")) {
         if (offset_sec == 3600)
@@ -1174,29 +1174,29 @@ static const char *dtf_get_embedded_tz_long_name(const char *tz, int offset_sec)
     return NULL;
 }
 
-static int dtf_format_from_pattern(JSContext *ctx, DynBuf *db,
+static int dateTimeFormatFormatFromPattern(JSContext *context, DynBuf *db,
                                     const char *pattern, JSDateTimeFormatData *s,
                                     const LocaleData *ldata, DTFDateFields *fields,
-                                    int want_parts, DTFPartInfo **parts, int *n_parts, int *max_parts)
+                                    int wantParts, DTFPartInfo **parts, int *nParts, int *maximumParts)
 {
     const char *p = pattern;
-    int cal_year = fields->year;
-    int cal_month = fields->month + 1;
-    int cal_day = fields->day;
-    ti_iso_to_calendar_date((CalendarType)s->calendar, fields->year, fields->month + 1, fields->day, &cal_year, &cal_month, &cal_day);
+    int calendarYear = fields->year;
+    int calendarMonth = fields->month + 1;
+    int calendarDay = fields->day;
+    tiIsoToCalendarDate((CalendarType)s->calendar, fields->year, fields->month + 1, fields->day, &calendarYear, &calendarMonth, &calendarDay);
 
     TIEra era = TI_ERA_UNKNOWN;
-    int era_year = cal_year;
-    ti_calendar_era_and_era_year((CalendarType)s->calendar, fields->year, fields->month + 1, fields->day, cal_year, &era, &era_year);
+    int eraYear = calendarYear;
+    tiCalendarEraAndEraYear((CalendarType)s->calendar, fields->year, fields->month + 1, fields->day, calendarYear, &era, &eraYear);
 
     int relatedYear = fields->year;
-    int lmonth = cal_month;
-    int lday = cal_day;
-    int is_leap_month = 0;
+    int lmonth = calendarMonth;
+    int lday = calendarDay;
+    int isLeapMonth = 0;
     if (s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) {
-        relatedYear = ti_chinese_related_year((CalendarType)s->calendar, fields->year, fields->month + 1, fields->day);
-        ti_calendar_month_to_month_code((CalendarType)s->calendar, cal_year, cal_month, &lmonth, &is_leap_month);
-        lday = cal_day;
+        relatedYear = tiChineseRelatedYear((CalendarType)s->calendar, fields->year, fields->month + 1, fields->day);
+        tiCalendarMonthToMonthCode((CalendarType)s->calendar, calendarYear, calendarMonth, &lmonth, &isLeapMonth);
+        lday = calendarDay;
     }
 
     while (*p) {
@@ -1205,16 +1205,16 @@ static int dtf_format_from_pattern(JSContext *ctx, DynBuf *db,
             p++;
             if (*p == '\'') {
                 /* '' → single ' */
-                if (dtf_add_literal(ctx, db, want_parts ? parts : NULL, n_parts, max_parts, "'") < 0)
+                if (dateTimeFormatAddLiteral(context, db, wantParts ? parts : NULL, nParts, maximumParts, "'") < 0)
                     return -1;
                 p++;
             } else {
                 int off = (int)db->size;
                 while (*p && *p != '\'') {
-                    dbuf_putc(db, (uint8_t)*p++);
+                    dynamicBufferPutc(db, (uint8_t)*p++);
                 }
-                if (want_parts && parts)
-                    if (dtf_record_part(ctx, db, parts, n_parts, max_parts, "literal", off, (int)db->size - off) < 0)
+                if (wantParts && parts)
+                    if (dateTimeFormatRecordPart(context, db, parts, nParts, maximumParts, "literal", off, (int)db->size - off) < 0)
                         return -1;
                 if (*p == '\'') p++;
             }
@@ -1227,66 +1227,66 @@ static int dtf_format_from_pattern(JSContext *ctx, DynBuf *db,
             }
             switch (c) {
             case 'y': {
-                int yr = (s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) ? relatedYear : era_year;
-                int has_era = 0;
-                const char *era_str = NULL;
+                int yr = (s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) ? relatedYear : eraYear;
+                int hasEra = 0;
+                const char *eraString = NULL;
                 if (width == 2)
                     yr = yr % 100;
-                if (dtf_append_number_part(ctx, db, want_parts ? parts : NULL, n_parts, max_parts,
+                if (dateTimeFormatAppendNumberPart(context, db, wantParts ? parts : NULL, nParts, maximumParts,
                                            "year", yr, width == 2 ? 2 : 0, s->numberingSystem) < 0)
                     return -1;
                 if (s->era != DTF_ERA_UNSET && s->calendar != CAL_CHINESE && s->calendar != CAL_DANGI) {
-                    has_era = get_calendar_era(s->calendar, era,
+                    hasEra = getCalendarEra(s->calendar, era,
                                                 s->era == DTF_ERA_LONG ? 0 :
                                                 s->era == DTF_ERA_SHORT ? 1 : 2,
-                                                ldata, &era_str);
-                    if (has_era && era_str) {
-                        if (dtf_add_literal(ctx, db, want_parts ? parts : NULL, n_parts, max_parts, " ") < 0)
+                                                ldata, &eraString);
+                    if (hasEra && eraString) {
+                        if (dateTimeFormatAddLiteral(context, db, wantParts ? parts : NULL, nParts, maximumParts, " ") < 0)
                             return -1;
-                        if (dtf_record_part(ctx, db, want_parts ? parts : NULL, n_parts, max_parts,
-                                            "era", (int)db->size, (int)strlen(era_str)) < 0)
+                        if (dateTimeFormatRecordPart(context, db, wantParts ? parts : NULL, nParts, maximumParts,
+                                            "era", (int)db->size, (int)strlen(eraString)) < 0)
                             return -1;
-                        dbuf_putstr(db, era_str);
+                        dynamicBufferPutstr(db, eraString);
                     }
                 }
                 break;
             }
             case 'M': {
-                int month_val = (s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) ? lmonth : cal_month;
-                const char *cal_name = get_calendar_month_name(s->calendar, s->locale, cal_year, cal_month, width);
-                if (cal_name) {
-                    if (dtf_record_part(ctx, db, want_parts ? parts : NULL, n_parts, max_parts,
-                                        "month", (int)db->size, (int)strlen(cal_name)) < 0)
+                int monthValue = (s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) ? lmonth : calendarMonth;
+                const char *calendarName = getCalendarMonthName(s->calendar, s->locale, calendarYear, calendarMonth, width);
+                if (calendarName) {
+                    if (dateTimeFormatRecordPart(context, db, wantParts ? parts : NULL, nParts, maximumParts,
+                                        "month", (int)db->size, (int)strlen(calendarName)) < 0)
                         return -1;
-                    dbuf_putstr(db, cal_name);
+                    dynamicBufferPutstr(db, calendarName);
                 } else if (width <= 2) {
-                    if (dtf_append_number_part(ctx, db, want_parts ? parts : NULL, n_parts, max_parts,
-                                               "month", month_val, width == 2 ? 2 : 0, s->numberingSystem) < 0)
+                    if (dateTimeFormatAppendNumberPart(context, db, wantParts ? parts : NULL, nParts, maximumParts,
+                                               "month", monthValue, width == 2 ? 2 : 0, s->numberingSystem) < 0)
                         return -1;
-                    if ((s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) && is_leap_month) {
-                        dbuf_putc(db, 'L');
-                        if (want_parts && parts && *n_parts > 0)
-                            (*parts)[*n_parts - 1].len++;
+                    if ((s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) && isLeapMonth) {
+                        dynamicBufferPutc(db, 'L');
+                        if (wantParts && parts && *nParts > 0)
+                            (*parts)[*nParts - 1].length++;
                     }
                 } else if (width == 3) {
                     const char *name = LD_MONTH_SHORT(ldata, fields->month);
-                    if (dtf_record_part(ctx, db, want_parts ? parts : NULL, n_parts, max_parts,
+                    if (dateTimeFormatRecordPart(context, db, wantParts ? parts : NULL, nParts, maximumParts,
                                         "month", (int)db->size, (int)strlen(name)) < 0)
                         return -1;
-                    dbuf_putstr(db, name);
+                    dynamicBufferPutstr(db, name);
                 } else {
                     const char *name = LD_MONTH_LONG(ldata, fields->month);
-                    if (dtf_record_part(ctx, db, want_parts ? parts : NULL, n_parts, max_parts,
+                    if (dateTimeFormatRecordPart(context, db, wantParts ? parts : NULL, nParts, maximumParts,
                                         "month", (int)db->size, (int)strlen(name)) < 0)
                         return -1;
-                    dbuf_putstr(db, name);
+                    dynamicBufferPutstr(db, name);
                 }
                 break;
             }
             case 'd': {
-                int day_val = (s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) ? lday : cal_day;
-                if (dtf_append_number_part(ctx, db, want_parts ? parts : NULL, n_parts, max_parts,
-                                           "day", day_val, width == 2 ? 2 : 0, s->numberingSystem) < 0)
+                int dayValue = (s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) ? lday : calendarDay;
+                if (dateTimeFormatAppendNumberPart(context, db, wantParts ? parts : NULL, nParts, maximumParts,
+                                           "day", dayValue, width == 2 ? 2 : 0, s->numberingSystem) < 0)
                     return -1;
                 break;
             }
@@ -1299,23 +1299,23 @@ static int dtf_format_from_pattern(JSContext *ctx, DynBuf *db,
                 } else {
                     name = LD_WEEKDAY_NARROW(ldata, fields->weekday);
                 }
-                if (dtf_record_part(ctx, db, want_parts ? parts : NULL, n_parts, max_parts,
+                if (dateTimeFormatRecordPart(context, db, wantParts ? parts : NULL, nParts, maximumParts,
                                     "weekday", (int)db->size, (int)strlen(name)) < 0)
                     return -1;
-                dbuf_putstr(db, name);
+                dynamicBufferPutstr(db, name);
                 break;
             }
             case 'G': {
-                const char *era_str = NULL;
-                int has_era = get_calendar_era(s->calendar, era,
+                const char *eraString = NULL;
+                int hasEra = getCalendarEra(s->calendar, era,
                                                 width <= 3 ? 1 :
                                                 width == 4 ? 0 : 2,
-                                                ldata, &era_str);
-                if (has_era && era_str) {
-                    if (dtf_record_part(ctx, db, want_parts ? parts : NULL, n_parts, max_parts,
-                                        "era", (int)db->size, (int)strlen(era_str)) < 0)
+                                                ldata, &eraString);
+                if (hasEra && eraString) {
+                    if (dateTimeFormatRecordPart(context, db, wantParts ? parts : NULL, nParts, maximumParts,
+                                        "era", (int)db->size, (int)strlen(eraString)) < 0)
                         return -1;
-                    dbuf_putstr(db, era_str);
+                    dynamicBufferPutstr(db, eraString);
                 }
                 break;
             }
@@ -1323,20 +1323,20 @@ static int dtf_format_from_pattern(JSContext *ctx, DynBuf *db,
             case 'K':
             case 'H':
             case 'k': {
-                int dh = dtf_display_hour(fields->hour, s->hourCycle);
-                if (dtf_append_number_part(ctx, db, want_parts ? parts : NULL, n_parts, max_parts,
+                int dh = dateTimeFormatDisplayHour(fields->hour, s->hourCycle);
+                if (dateTimeFormatAppendNumberPart(context, db, wantParts ? parts : NULL, nParts, maximumParts,
                                            "hour", dh, width == 2 ? 2 : 0, s->numberingSystem) < 0)
                     return -1;
                 break;
             }
             case 'm': {
-                if (dtf_append_number_part(ctx, db, want_parts ? parts : NULL, n_parts, max_parts,
+                if (dateTimeFormatAppendNumberPart(context, db, wantParts ? parts : NULL, nParts, maximumParts,
                                            "minute", fields->minute, width == 2 ? 2 : 0, s->numberingSystem) < 0)
                     return -1;
                 break;
             }
             case 's': {
-                if (dtf_append_number_part(ctx, db, want_parts ? parts : NULL, n_parts, max_parts,
+                if (dateTimeFormatAppendNumberPart(context, db, wantParts ? parts : NULL, nParts, maximumParts,
                                            "second", fields->second, width == 2 ? 2 : 0, s->numberingSystem) < 0)
                     return -1;
                 break;
@@ -1344,35 +1344,35 @@ static int dtf_format_from_pattern(JSContext *ctx, DynBuf *db,
             case 'a':
             case 'b':
             case 'B': {
-                int is_12h = (s->hourCycle == DTF_HOURCYCLE_H11 || s->hourCycle == DTF_HOURCYCLE_H12);
-                if (is_12h) {
+                int is12h = (s->hourCycle == DTF_HOURCYCLE_H11 || s->hourCycle == DTF_HOURCYCLE_H12);
+                if (is12h) {
                     const char *dp;
                     if (c == 'B') {
-                        int dp_idx = get_en_dayperiod_idx(fields->hour);
-                        dp = LD_DAYPERIOD(ldata, dp_idx);
+                        int dpIndex = getEnDayperiodIndex(fields->hour);
+                        dp = LD_DAYPERIOD(ldata, dpIndex);
                     } else {
                         dp = LD_AMPM(ldata, fields->hour < 12 ? 0 : 1);
                     }
-                    if (dtf_record_part(ctx, db, want_parts ? parts : NULL, n_parts, max_parts,
+                    if (dateTimeFormatRecordPart(context, db, wantParts ? parts : NULL, nParts, maximumParts,
                                         "dayPeriod", (int)db->size, (int)strlen(dp)) < 0)
                         return -1;
-                    dbuf_putstr(db, dp);
+                    dynamicBufferPutstr(db, dp);
                 } else {
                     /* Suppress dayPeriod and remove preceding space/U+202F if present */
-                    if (db->size >= 1 && db->buf[db->size - 1] == ' ') {
+                    if (db->size >= 1 && db->buffer[db->size - 1] == ' ') {
                         db->size -= 1;
-                        if (want_parts && parts && *n_parts > 0) {
-                            if ((size_t)((*parts)[*n_parts - 1].off + (*parts)[*n_parts - 1].len) == db->size + 1)
-                                (*n_parts)--;
+                        if (wantParts && parts && *nParts > 0) {
+                            if ((size_t)((*parts)[*nParts - 1].off + (*parts)[*nParts - 1].length) == db->size + 1)
+                                (*nParts)--;
                         }
                     } else if (db->size >= 3 &&
-                               db->buf[db->size - 3] == 0xE2 &&
-                               db->buf[db->size - 2] == 0x80 &&
-                               db->buf[db->size - 1] == 0xAF) {
+                               db->buffer[db->size - 3] == 0xE2 &&
+                               db->buffer[db->size - 2] == 0x80 &&
+                               db->buffer[db->size - 1] == 0xAF) {
                         db->size -= 3;
-                        if (want_parts && parts && *n_parts > 0) {
-                            if ((size_t)((*parts)[*n_parts - 1].off + (*parts)[*n_parts - 1].len) == db->size + 3)
-                                (*n_parts)--;
+                        if (wantParts && parts && *nParts > 0) {
+                            if ((size_t)((*parts)[*nParts - 1].off + (*parts)[*nParts - 1].length) == db->size + 3)
+                                (*nParts)--;
                         }
                     }
                 }
@@ -1383,39 +1383,39 @@ static int dtf_format_from_pattern(JSContext *ctx, DynBuf *db,
             case 'v':
             case 'V': {
                 /* Timezone formatting */
-                const char *tz_name = NULL;
-                const char *tz_type = "timeZoneName";
+                const char *timeZoneName = NULL;
+                const char *timeZoneType = "timeZoneName";
                 if (!strcmp(s->timeZone, "UTC") || !strcmp(s->timeZone, "GMT") ||
                     !strcmp(s->timeZone, "Etc/UTC") || !strcmp(s->timeZone, "Etc/GMT")) {
                     if (width >= 4)
-                        tz_name = "Coordinated Universal Time";
+                        timeZoneName = "Coordinated Universal Time";
                     else
-                        tz_name = "UTC";
+                        timeZoneName = "UTC";
                 } else if (s->timeZone[0] == '+' || s->timeZone[0] == '-') {
-                    tz_name = s->timeZone;
+                    timeZoneName = s->timeZone;
                 } else {
-                    int tz_id = ti_tz_find_id(s->timeZone);
-                    if (tz_id >= 0) {
-                        int offset_sec = ti_tz_offset_at_sec(tz_id, fields->epoch_sec);
+                    int timeZoneId = tiTimeZoneFindId(s->timeZone);
+                    if (timeZoneId >= 0) {
+                        int offset_sec = tiTimeZoneOffsetAtSecond(timeZoneId, fields->epochSecond);
                         if (width >= 4) {
-                            tz_name = dtf_get_embedded_tz_long_name(s->timeZone, offset_sec);
-                            if (!tz_name) {
-                                const char *offset_str = dtf_sec_to_offset_str(offset_sec);
-                                tz_name = dtf_format_offset_timezone(offset_str, 1);
+                            timeZoneName = dateTimeFormatGetEmbeddedTimeZoneLongName(s->timeZone, offset_sec);
+                            if (!timeZoneName) {
+                                const char *offsetString = dateTimeFormatSecondToOffsetString(offset_sec);
+                                timeZoneName = dateTimeFormatFormatOffsetTimezone(offsetString, 1);
                             }
                         } else {
-                            const char *offset_str = dtf_sec_to_offset_str(offset_sec);
-                            tz_name = dtf_format_offset_timezone(offset_str, 0);
+                            const char *offsetString = dateTimeFormatSecondToOffsetString(offset_sec);
+                            timeZoneName = dateTimeFormatFormatOffsetTimezone(offsetString, 0);
                         }
                     } else {
-                        tz_name = s->timeZone;
+                        timeZoneName = s->timeZone;
                     }
                 }
-                if (tz_name) {
-                    if (dtf_record_part(ctx, db, want_parts ? parts : NULL, n_parts, max_parts,
-                                        tz_type, (int)db->size, (int)strlen(tz_name)) < 0)
+                if (timeZoneName) {
+                    if (dateTimeFormatRecordPart(context, db, wantParts ? parts : NULL, nParts, maximumParts,
+                                        timeZoneType, (int)db->size, (int)strlen(timeZoneName)) < 0)
                         return -1;
-                    dbuf_putstr(db, tz_name);
+                    dynamicBufferPutstr(db, timeZoneName);
                 }
                 break;
             }
@@ -1425,9 +1425,9 @@ static int dtf_format_from_pattern(JSContext *ctx, DynBuf *db,
                     int off = (int)db->size;
                     int i;
                     for (i = 0; i < width; i++)
-                        dbuf_putc(db, (uint8_t)c);
-                    if (want_parts && parts)
-                        if (dtf_record_part(ctx, db, parts, n_parts, max_parts, "literal", off, (int)db->size - off) < 0)
+                        dynamicBufferPutc(db, (uint8_t)c);
+                    if (wantParts && parts)
+                        if (dateTimeFormatRecordPart(context, db, parts, nParts, maximumParts, "literal", off, (int)db->size - off) < 0)
                             return -1;
                 }
                 break;
@@ -1451,10 +1451,10 @@ static int dtf_format_from_pattern(JSContext *ctx, DynBuf *db,
             }
             {
                 int off = (int)db->size;
-                int len = (int)(p - start);
-                dbuf_put(db, (uint8_t *)start, (size_t)len);
-                if (want_parts && parts)
-                    if (dtf_record_part(ctx, db, parts, n_parts, max_parts, "literal", off, len) < 0)
+                int length = (int)(p - start);
+                dynamicBufferPut(db, (uint8_t *)start, (size_t)length);
+                if (wantParts && parts)
+                    if (dateTimeFormatRecordPart(context, db, parts, nParts, maximumParts, "literal", off, length) < 0)
                         return -1;
             }
         }
@@ -1466,34 +1466,34 @@ static int dtf_format_from_pattern(JSContext *ctx, DynBuf *db,
 typedef struct {
     DynBuf db;
     DTFPartInfo *parts;
-    int n_parts;
-    int max_parts;
+    int nParts;
+    int maximumParts;
 } DTFSubFormat;
 
-static void dtf_subformat_init(JSContext *ctx, DTFSubFormat *sub)
+static void dateTimeFormatSubformatInitialize(JSContext *context, DTFSubFormat *sub)
 {
-    js_intl_dbuf_init(ctx, &sub->db);
+    jsIntlDynamicBufferInitialize(context, &sub->db);
     sub->parts = NULL;
-    sub->n_parts = 0;
-    sub->max_parts = 0;
+    sub->nParts = 0;
+    sub->maximumParts = 0;
 }
 
-static void dtf_subformat_free(JSContext *ctx, DTFSubFormat *sub)
+static void dateTimeFormatSubformatFree(JSContext *context, DTFSubFormat *sub)
 {
-    dbuf_free(&sub->db);
-    js_free(ctx, sub->parts);
+    dynamicBufferFree(&sub->db);
+    jsFree(context, sub->parts);
 }
 
-static int dtf_merge_subformat(JSContext *ctx, DynBuf *db, DTFPartInfo **parts, int *n_parts, int *max_parts,
+static int dateTimeFormatMergeSubformat(JSContext *context, DynBuf *db, DTFPartInfo **parts, int *nParts, int *maximumParts,
                                 DTFSubFormat *sub)
 {
-    int base_off = (int)db->size;
+    int baseOff = (int)db->size;
     int i;
-    dbuf_put(db, sub->db.buf, sub->db.size);
-    if (dbuf_error(db)) return -1;
-    for (i = 0; i < sub->n_parts; i++) {
-        if (dtf_record_part(ctx, db, parts, n_parts, max_parts,
-                            sub->parts[i].type, base_off + sub->parts[i].off, sub->parts[i].len) < 0)
+    dynamicBufferPut(db, sub->db.buffer, sub->db.size);
+    if (dynamicBufferError(db)) return -1;
+    for (i = 0; i < sub->nParts; i++) {
+        if (dateTimeFormatRecordPart(context, db, parts, nParts, maximumParts,
+                            sub->parts[i].type, baseOff + sub->parts[i].off, sub->parts[i].length) < 0)
             return -1;
     }
     return 0;
@@ -1501,36 +1501,36 @@ static int dtf_merge_subformat(JSContext *ctx, DynBuf *db, DTFPartInfo **parts, 
 
 /* Format date and time using a combined CLDR pattern like "{1}, {0}".
    {1} is replaced by the date sub-format, {0} by the time sub-format. */
-static int dtf_format_combined(JSContext *ctx, DynBuf *db,
+static int dateTimeFormatFormatCombined(JSContext *context, DynBuf *db,
                                 const char *pattern, JSDateTimeFormatData *s,
                                 const LocaleData *ldata, DTFDateFields *fields,
-                                int want_parts, DTFPartInfo **parts, int *n_parts, int *max_parts,
-                                DTFSubFormat *date_sub, DTFSubFormat *time_sub)
+                                int wantParts, DTFPartInfo **parts, int *nParts, int *maximumParts,
+                                DTFSubFormat *dateSubtract, DTFSubFormat *timeSubtract)
 {
     const char *p = pattern;
     while (*p) {
         if (*p == '\'') {
             p++;
             if (*p == '\'') {
-                if (dtf_add_literal(ctx, db, want_parts ? parts : NULL, n_parts, max_parts, "'") < 0)
+                if (dateTimeFormatAddLiteral(context, db, wantParts ? parts : NULL, nParts, maximumParts, "'") < 0)
                     return -1;
                 p++;
             } else {
                 int off = (int)db->size;
                 while (*p && *p != '\'') {
-                    dbuf_putc(db, (uint8_t)*p++);
+                    dynamicBufferPutc(db, (uint8_t)*p++);
                 }
-                if (want_parts && parts)
-                    if (dtf_record_part(ctx, db, parts, n_parts, max_parts, "literal", off, (int)db->size - off) < 0)
+                if (wantParts && parts)
+                    if (dateTimeFormatRecordPart(context, db, parts, nParts, maximumParts, "literal", off, (int)db->size - off) < 0)
                         return -1;
                 if (*p == '\'') p++;
             }
         } else if (p[0] == '{' && (p[1] == '0' || p[1] == '1') && p[2] == '}') {
             if (p[1] == '0') {
-                if (dtf_merge_subformat(ctx, db, want_parts ? parts : NULL, n_parts, max_parts, time_sub) < 0)
+                if (dateTimeFormatMergeSubformat(context, db, wantParts ? parts : NULL, nParts, maximumParts, timeSubtract) < 0)
                     return -1;
             } else {
-                if (dtf_merge_subformat(ctx, db, want_parts ? parts : NULL, n_parts, max_parts, date_sub) < 0)
+                if (dateTimeFormatMergeSubformat(context, db, wantParts ? parts : NULL, nParts, maximumParts, dateSubtract) < 0)
                     return -1;
             }
             p += 3;
@@ -1553,10 +1553,10 @@ static int dtf_format_combined(JSContext *ctx, DynBuf *db,
             }
             {
                 int off = (int)db->size;
-                int len = (int)(p - start);
-                dbuf_put(db, (uint8_t *)start, (size_t)len);
-                if (want_parts && parts)
-                    if (dtf_record_part(ctx, db, parts, n_parts, max_parts, "literal", off, len) < 0)
+                int length = (int)(p - start);
+                dynamicBufferPut(db, (uint8_t *)start, (size_t)length);
+                if (wantParts && parts)
+                    if (dateTimeFormatRecordPart(context, db, parts, nParts, maximumParts, "literal", off, length) < 0)
                         return -1;
             }
         }
@@ -1565,23 +1565,23 @@ static int dtf_format_combined(JSContext *ctx, DynBuf *db,
 }
 
 /* Convert an offset in seconds to a string like +HH:MM */
-static const char *dtf_sec_to_offset_str(int offset_sec)
+static const char *dateTimeFormatSecondToOffsetString(int offset_sec)
 {
-    static char buf[16];
-    int abs_sec = offset_sec < 0 ? -offset_sec : offset_sec;
-    int hour = abs_sec / 3600;
-    int minute = (abs_sec % 3600) / 60;
+    static char buffer[16];
+    int absSecond = offset_sec < 0 ? -offset_sec : offset_sec;
+    int hour = absSecond / 3600;
+    int minute = (absSecond % 3600) / 60;
     char sign = offset_sec < 0 ? '-' : '+';
-    snprintf(buf, sizeof(buf), "%c%02d:%02d", sign, hour, minute);
-    return buf;
+    snprintf(buffer, sizeof(buffer), "%c%02d:%02d", sign, hour, minute);
+    return buffer;
 }
 
 /* Format an offset time zone (e.g. +01:00) into a display string.
    For short names, zero offset becomes "GMT", non-zero becomes "GMT±H" or "GMT±H:MM".
    Returns a pointer to a static buffer. */
-static const char *dtf_format_offset_timezone(const char *tz, int is_long)
+static const char *dateTimeFormatFormatOffsetTimezone(const char *tz, int isLong)
 {
-    static char buf[32];
+    static char buffer[32];
     int hour, minute;
     char sign;
     if (tz[0] != '+' && tz[0] != '-')
@@ -1593,366 +1593,366 @@ static const char *dtf_format_offset_timezone(const char *tz, int is_long)
     hour = (tz[1] - '0') * 10 + (tz[2] - '0');
     minute = (tz[4] - '0') * 10 + (tz[5] - '0');
     if (hour == 0 && minute == 0) {
-        snprintf(buf, sizeof(buf), "GMT");
-    } else if (is_long) {
-        snprintf(buf, sizeof(buf), "GMT%c%02d:%02d", sign, hour, minute);
+        snprintf(buffer, sizeof(buffer), "GMT");
+    } else if (isLong) {
+        snprintf(buffer, sizeof(buffer), "GMT%c%02d:%02d", sign, hour, minute);
     } else if (minute == 0) {
-        snprintf(buf, sizeof(buf), "GMT%c%d", sign, hour);
+        snprintf(buffer, sizeof(buffer), "GMT%c%d", sign, hour);
     } else {
-        snprintf(buf, sizeof(buf), "GMT%c%d:%02d", sign, hour, minute);
+        snprintf(buffer, sizeof(buffer), "GMT%c%d:%02d", sign, hour, minute);
     }
-    return buf;
+    return buffer;
 }
 
-static JSValue dtf_format_date(JSContext *ctx, JSDateTimeFormatData *s, double ms, int want_parts)
+static JSValue dateTimeFormatFormatDate(JSContext *context, JSDateTimeFormatData *s, double ms, int wantParts)
 {
     DTFDateFields fields;
     DynBuf db;
     DTFPartInfo *parts = NULL;
-    int n_parts = 0, max_parts = 0;
-    int has_date, has_time;
-    int weekday_opt, year_opt, month_opt, day_opt;
-    int hour_opt, minute_opt, second_opt, tzname_opt;
-    int display_hour, dayperiod_idx;
-    int hour_width, minute_width, second_width;
-    int has_hour, has_minute, has_second;
-    int has_dayperiod;
-    int time_field_count;
-    const char *dayperiod_str = NULL;
+    int nParts = 0, maximumParts = 0;
+    int hasDate, hasTime;
+    int weekdayOpt, yearOpt, monthOpt, dayOpt;
+    int hourOpt, minuteOpt, secondOpt, tznameOpt;
+    int displayHour, dayperiodIndex;
+    int hourWidth, minuteWidth, secondWidth;
+    int hasHour, hasMinute, hasSecond;
+    int hasDayperiod;
+    int timeFieldCount;
+    const char *dayperiodString = NULL;
 
-    const LocaleData *ldata = js_intl_find_locale_data(s->locale);
+    const LocaleData *ldata = jsIntlFindLocaleData(s->locale);
 
-    js_intl_dbuf_init(ctx, &db);
+    jsIntlDynamicBufferInitialize(context, &db);
 
-    dtf_extract_fields(ms, s->timeZone, &fields);
+    dateTimeFormatExtractFields(ms, s->timeZone, &fields);
 
-    dtf_expand_styles(s, &weekday_opt, &year_opt, &month_opt, &day_opt,
-                      &hour_opt, &minute_opt, &second_opt, &tzname_opt);
+    dateTimeFormatExpandStyles(s, &weekdayOpt, &yearOpt, &monthOpt, &dayOpt,
+                      &hourOpt, &minuteOpt, &secondOpt, &tznameOpt);
 
-    has_date = (weekday_opt != DTF_WEEKDAY_UNSET || year_opt != DTF_YEAR_UNSET ||
-                month_opt != DTF_MONTH_UNSET || day_opt != DTF_DAY_UNSET);
-    has_time = (hour_opt != DTF_HOUR_UNSET || minute_opt != DTF_MINUTE_UNSET ||
-                second_opt != DTF_SECOND_UNSET);
-    has_hour = (hour_opt != DTF_HOUR_UNSET);
-    has_minute = (minute_opt != DTF_MINUTE_UNSET);
-    has_second = (second_opt != DTF_SECOND_UNSET);
-    has_dayperiod = (s->dayPeriod != DTF_DAYPERIOD_UNSET);
+    hasDate = (weekdayOpt != DTF_WEEKDAY_UNSET || yearOpt != DTF_YEAR_UNSET ||
+                monthOpt != DTF_MONTH_UNSET || dayOpt != DTF_DAY_UNSET);
+    hasTime = (hourOpt != DTF_HOUR_UNSET || minuteOpt != DTF_MINUTE_UNSET ||
+                secondOpt != DTF_SECOND_UNSET);
+    hasHour = (hourOpt != DTF_HOUR_UNSET);
+    hasMinute = (minuteOpt != DTF_MINUTE_UNSET);
+    hasSecond = (secondOpt != DTF_SECOND_UNSET);
+    hasDayperiod = (s->dayPeriod != DTF_DAYPERIOD_UNSET);
 
     {
-        int is_24h = (s->hourCycle == DTF_HOURCYCLE_H23 || s->hourCycle == DTF_HOURCYCLE_H24);
-        hour_width = (hour_opt == DTF_HOUR_2DIGIT || (is_24h && (has_minute || has_second))) ? 2 : 0;
+        int is24h = (s->hourCycle == DTF_HOURCYCLE_H23 || s->hourCycle == DTF_HOURCYCLE_H24);
+        hourWidth = (hourOpt == DTF_HOUR_2DIGIT || (is24h && (hasMinute || hasSecond))) ? 2 : 0;
     }
-    minute_width = (has_minute && (has_hour || has_second)) ? 2 : ((minute_opt == DTF_MINUTE_2DIGIT) ? 2 : 0);
-    second_width = (has_second && has_minute) ? 2 : ((second_opt == DTF_SECOND_2DIGIT) ? 2 : 0);
+    minuteWidth = (hasMinute && (hasHour || hasSecond)) ? 2 : ((minuteOpt == DTF_MINUTE_2DIGIT) ? 2 : 0);
+    secondWidth = (hasSecond && hasMinute) ? 2 : ((secondOpt == DTF_SECOND_2DIGIT) ? 2 : 0);
 
-    display_hour = fields.hour;
-    dayperiod_idx = -1;
-    if (has_hour && (s->hourCycle == DTF_HOURCYCLE_H11 || s->hourCycle == DTF_HOURCYCLE_H12)) {
+    displayHour = fields.hour;
+    dayperiodIndex = -1;
+    if (hasHour && (s->hourCycle == DTF_HOURCYCLE_H11 || s->hourCycle == DTF_HOURCYCLE_H12)) {
         if (fields.hour < 12)
-            dayperiod_idx = 0;
+            dayperiodIndex = 0;
         else
-            dayperiod_idx = 1;
+            dayperiodIndex = 1;
         if (s->hourCycle == DTF_HOURCYCLE_H11) {
-            display_hour = fields.hour % 12;
+            displayHour = fields.hour % 12;
         } else {
-            display_hour = fields.hour % 12;
-            if (display_hour == 0)
-                display_hour = 12;
+            displayHour = fields.hour % 12;
+            if (displayHour == 0)
+                displayHour = 12;
         }
     } else if (s->hourCycle == DTF_HOURCYCLE_H24) {
-        if (display_hour == 0)
-            display_hour = 24;
+        if (displayHour == 0)
+            displayHour = 24;
     }
 
-    int cal_year2 = fields.year;
-    int cal_month2 = fields.month + 1;
-    int cal_day2 = fields.day;
-    ti_iso_to_calendar_date((CalendarType)s->calendar, fields.year, fields.month + 1, fields.day, &cal_year2, &cal_month2, &cal_day2);
+    int calendarYear2 = fields.year;
+    int calendarMonth2 = fields.month + 1;
+    int calendarDay2 = fields.day;
+    tiIsoToCalendarDate((CalendarType)s->calendar, fields.year, fields.month + 1, fields.day, &calendarYear2, &calendarMonth2, &calendarDay2);
 
     TIEra era2 = TI_ERA_UNKNOWN;
-    int era_year2 = cal_year2;
-    ti_calendar_era_and_era_year((CalendarType)s->calendar, fields.year, fields.month + 1, fields.day, cal_year2, &era2, &era_year2);
+    int eraYear2 = calendarYear2;
+    tiCalendarEraAndEraYear((CalendarType)s->calendar, fields.year, fields.month + 1, fields.day, calendarYear2, &era2, &eraYear2);
 
-    if (has_dayperiod) {
-        int dp_idx = get_en_dayperiod_idx(fields.hour);
+    if (hasDayperiod) {
+        int dpIndex = getEnDayperiodIndex(fields.hour);
         if (s->dayPeriod == DTF_DAYPERIOD_NARROW)
-            dayperiod_str = LD_DAYPERIOD_NARROW(ldata, dp_idx);
+            dayperiodString = LD_DAYPERIOD_NARROW(ldata, dpIndex);
         else
-            dayperiod_str = LD_DAYPERIOD(ldata, dp_idx);
+            dayperiodString = LD_DAYPERIOD(ldata, dpIndex);
     }
 
     /* Date part */
-    if (has_date) {
+    if (hasDate) {
         int relatedYear2 = fields.year;
-        int lmonth2 = cal_month2;
-        int lday2 = cal_day2;
-        int is_leap_month2 = 0;
+        int lmonth2 = calendarMonth2;
+        int lday2 = calendarDay2;
+        int isLeapMonth2 = 0;
         if (s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) {
-            relatedYear2 = ti_chinese_related_year((CalendarType)s->calendar, fields.year, fields.month + 1, fields.day);
-            ti_calendar_month_to_month_code((CalendarType)s->calendar, cal_year2, cal_month2, &lmonth2, &is_leap_month2);
-            lday2 = cal_day2;
+            relatedYear2 = tiChineseRelatedYear((CalendarType)s->calendar, fields.year, fields.month + 1, fields.day);
+            tiCalendarMonthToMonthCode((CalendarType)s->calendar, calendarYear2, calendarMonth2, &lmonth2, &isLeapMonth2);
+            lday2 = calendarDay2;
         }
 
         /* Use locale-specific date pattern when dateStyle is set */
         if (s->dateStyle != DTF_STYLE_UNSET && s->timeStyle != DTF_STYLE_UNSET) {
             /* Combined date+time formatting */
-            DTFSubFormat date_sub, time_sub;
-            const char *date_pattern = NULL;
-            const char *time_pattern = NULL;
-            const char *combined_pattern = NULL;
+            DTFSubFormat dateSubtract, timeSubtract;
+            const char *datePattern = NULL;
+            const char *timePattern = NULL;
+            const char *combinedPattern = NULL;
             switch (s->dateStyle) {
             case DTF_STYLE_SHORT:
-                date_pattern = date_pattern_tab[ldata->datePatternShort_idx];
-                combined_pattern = combined_pattern_tab[ldata->combinedPatternShort_idx];
+                datePattern = datePatternTable[ldata->datePatternShort_idx];
+                combinedPattern = combinedPatternTable[ldata->combinedPatternShort_idx];
                 break;
             case DTF_STYLE_MEDIUM:
-                date_pattern = date_pattern_tab[ldata->datePatternMedium_idx];
-                combined_pattern = combined_pattern_tab[ldata->combinedPatternMedium_idx];
+                datePattern = datePatternTable[ldata->datePatternMedium_idx];
+                combinedPattern = combinedPatternTable[ldata->combinedPatternMedium_idx];
                 break;
             case DTF_STYLE_LONG:
-                date_pattern = date_pattern_tab[ldata->datePatternLong_idx];
-                combined_pattern = combined_pattern_tab[ldata->combinedPatternLong_idx];
+                datePattern = datePatternTable[ldata->datePatternLong_idx];
+                combinedPattern = combinedPatternTable[ldata->combinedPatternLong_idx];
                 break;
             case DTF_STYLE_FULL:
-                date_pattern = date_pattern_tab[ldata->datePatternFull_idx];
-                combined_pattern = combined_pattern_tab[ldata->combinedPatternFull_idx];
+                datePattern = datePatternTable[ldata->datePatternFull_idx];
+                combinedPattern = combinedPatternTable[ldata->combinedPatternFull_idx];
                 break;
             }
             switch (s->timeStyle) {
             case DTF_STYLE_SHORT:
-                time_pattern = time_pattern_tab[ldata->timePatternShort_idx];
+                timePattern = timePatternTable[ldata->timePatternShort_idx];
                 break;
             case DTF_STYLE_MEDIUM:
-                time_pattern = time_pattern_tab[ldata->timePatternMedium_idx];
+                timePattern = timePatternTable[ldata->timePatternMedium_idx];
                 break;
             case DTF_STYLE_LONG:
-                time_pattern = time_pattern_tab[ldata->timePatternLong_idx];
+                timePattern = timePatternTable[ldata->timePatternLong_idx];
                 break;
             case DTF_STYLE_FULL:
-                time_pattern = time_pattern_tab[ldata->timePatternFull_idx];
+                timePattern = timePatternTable[ldata->timePatternFull_idx];
                 break;
             }
-            dtf_subformat_init(ctx, &date_sub);
-            if (date_pattern && *date_pattern) {
-                if (dtf_format_from_pattern(ctx, &date_sub.db, date_pattern, s, ldata, &fields,
-                                            want_parts, want_parts ? &date_sub.parts : NULL, &date_sub.n_parts, &date_sub.max_parts) < 0) {
-                    dtf_subformat_free(ctx, &date_sub);
+            dateTimeFormatSubformatInitialize(context, &dateSubtract);
+            if (datePattern && *datePattern) {
+                if (dateTimeFormatFormatFromPattern(context, &dateSubtract.db, datePattern, s, ldata, &fields,
+                                            wantParts, wantParts ? &dateSubtract.parts : NULL, &dateSubtract.nParts, &dateSubtract.maximumParts) < 0) {
+                    dateTimeFormatSubformatFree(context, &dateSubtract);
                     goto fail;
                 }
             }
-            dtf_subformat_init(ctx, &time_sub);
-            if (time_pattern && *time_pattern) {
-                if (dtf_format_from_pattern(ctx, &time_sub.db, time_pattern, s, ldata, &fields,
-                                            want_parts, want_parts ? &time_sub.parts : NULL, &time_sub.n_parts, &time_sub.max_parts) < 0) {
-                    dtf_subformat_free(ctx, &date_sub);
-                    dtf_subformat_free(ctx, &time_sub);
+            dateTimeFormatSubformatInitialize(context, &timeSubtract);
+            if (timePattern && *timePattern) {
+                if (dateTimeFormatFormatFromPattern(context, &timeSubtract.db, timePattern, s, ldata, &fields,
+                                            wantParts, wantParts ? &timeSubtract.parts : NULL, &timeSubtract.nParts, &timeSubtract.maximumParts) < 0) {
+                    dateTimeFormatSubformatFree(context, &dateSubtract);
+                    dateTimeFormatSubformatFree(context, &timeSubtract);
                     goto fail;
                 }
             }
-            if (combined_pattern && *combined_pattern) {
-                if (dtf_format_combined(ctx, &db, combined_pattern, s, ldata, &fields,
-                                        want_parts, want_parts ? &parts : NULL, &n_parts, &max_parts,
-                                        &date_sub, &time_sub) < 0) {
-                    dtf_subformat_free(ctx, &date_sub);
-                    dtf_subformat_free(ctx, &time_sub);
+            if (combinedPattern && *combinedPattern) {
+                if (dateTimeFormatFormatCombined(context, &db, combinedPattern, s, ldata, &fields,
+                                        wantParts, wantParts ? &parts : NULL, &nParts, &maximumParts,
+                                        &dateSubtract, &timeSubtract) < 0) {
+                    dateTimeFormatSubformatFree(context, &dateSubtract);
+                    dateTimeFormatSubformatFree(context, &timeSubtract);
                     goto fail;
                 }
             }
-            dtf_subformat_free(ctx, &date_sub);
-            dtf_subformat_free(ctx, &time_sub);
+            dateTimeFormatSubformatFree(context, &dateSubtract);
+            dateTimeFormatSubformatFree(context, &timeSubtract);
         } else if (s->dateStyle != DTF_STYLE_UNSET) {
             const char *pattern = NULL;
             switch (s->dateStyle) {
             case DTF_STYLE_SHORT:
-                pattern = date_pattern_tab[ldata->datePatternShort_idx];
+                pattern = datePatternTable[ldata->datePatternShort_idx];
                 break;
             case DTF_STYLE_MEDIUM:
-                pattern = date_pattern_tab[ldata->datePatternMedium_idx];
+                pattern = datePatternTable[ldata->datePatternMedium_idx];
                 break;
             case DTF_STYLE_LONG:
-                pattern = date_pattern_tab[ldata->datePatternLong_idx];
+                pattern = datePatternTable[ldata->datePatternLong_idx];
                 break;
             case DTF_STYLE_FULL:
-                pattern = date_pattern_tab[ldata->datePatternFull_idx];
+                pattern = datePatternTable[ldata->datePatternFull_idx];
                 break;
             }
             if (pattern && *pattern) {
-                if (dtf_format_from_pattern(ctx, &db, pattern, s, ldata, &fields,
-                                            want_parts, want_parts ? &parts : NULL, &n_parts, &max_parts) < 0)
+                if (dateTimeFormatFormatFromPattern(context, &db, pattern, s, ldata, &fields,
+                                            wantParts, wantParts ? &parts : NULL, &nParts, &maximumParts) < 0)
                     goto fail;
             }
         } else {
-            if (weekday_opt == DTF_WEEKDAY_LONG) {
+            if (weekdayOpt == DTF_WEEKDAY_LONG) {
                 const char *name = LD_WEEKDAY_LONG(ldata, fields.weekday);
-                if (dtf_record_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
+                if (dateTimeFormatRecordPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
                                     "weekday", (int)db.size, (int)strlen(name)) < 0)
                     goto fail;
-                dbuf_putstr(&db, name);
-                if (month_opt != DTF_MONTH_UNSET || day_opt != DTF_DAY_UNSET || year_opt != DTF_YEAR_UNSET) {
-                    if (dtf_add_literal(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts, ", ") < 0)
+                dynamicBufferPutstr(&db, name);
+                if (monthOpt != DTF_MONTH_UNSET || dayOpt != DTF_DAY_UNSET || yearOpt != DTF_YEAR_UNSET) {
+                    if (dateTimeFormatAddLiteral(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts, ", ") < 0)
                         goto fail;
                 }
-            } else if (weekday_opt == DTF_WEEKDAY_SHORT) {
+            } else if (weekdayOpt == DTF_WEEKDAY_SHORT) {
                 const char *name = LD_WEEKDAY_SHORT(ldata, fields.weekday);
-                if (dtf_record_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
+                if (dateTimeFormatRecordPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
                                     "weekday", (int)db.size, (int)strlen(name)) < 0)
                     goto fail;
-                dbuf_putstr(&db, name);
-                if (month_opt != DTF_MONTH_UNSET || day_opt != DTF_DAY_UNSET || year_opt != DTF_YEAR_UNSET) {
-                    if (dtf_add_literal(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts, ", ") < 0)
+                dynamicBufferPutstr(&db, name);
+                if (monthOpt != DTF_MONTH_UNSET || dayOpt != DTF_DAY_UNSET || yearOpt != DTF_YEAR_UNSET) {
+                    if (dateTimeFormatAddLiteral(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts, ", ") < 0)
                         goto fail;
                 }
-            } else if (weekday_opt == DTF_WEEKDAY_NARROW) {
+            } else if (weekdayOpt == DTF_WEEKDAY_NARROW) {
                 const char *name = LD_WEEKDAY_NARROW(ldata, fields.weekday);
-                if (dtf_record_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
+                if (dateTimeFormatRecordPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
                                     "weekday", (int)db.size, (int)strlen(name)) < 0)
                     goto fail;
-                dbuf_putstr(&db, name);
-                if (month_opt != DTF_MONTH_UNSET || day_opt != DTF_DAY_UNSET || year_opt != DTF_YEAR_UNSET) {
-                    if (dtf_add_literal(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts, ", ") < 0)
+                dynamicBufferPutstr(&db, name);
+                if (monthOpt != DTF_MONTH_UNSET || dayOpt != DTF_DAY_UNSET || yearOpt != DTF_YEAR_UNSET) {
+                    if (dateTimeFormatAddLiteral(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts, ", ") < 0)
                         goto fail;
                 }
             }
 
-            if (month_opt != DTF_MONTH_UNSET) {
-            int month_width = (month_opt == DTF_MONTH_LONG) ? 4 :
-                              (month_opt == DTF_MONTH_SHORT) ? 3 :
-                              (month_opt == DTF_MONTH_NARROW) ? 5 : 1;
-            const char *cal_name = get_calendar_month_name(s->calendar, s->locale, cal_year2, cal_month2, month_width);
-            if (cal_name) {
-                if (dtf_record_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
-                                    "month", (int)db.size, (int)strlen(cal_name)) < 0)
+            if (monthOpt != DTF_MONTH_UNSET) {
+            int monthWidth = (monthOpt == DTF_MONTH_LONG) ? 4 :
+                              (monthOpt == DTF_MONTH_SHORT) ? 3 :
+                              (monthOpt == DTF_MONTH_NARROW) ? 5 : 1;
+            const char *calendarName = getCalendarMonthName(s->calendar, s->locale, calendarYear2, calendarMonth2, monthWidth);
+            if (calendarName) {
+                if (dateTimeFormatRecordPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
+                                    "month", (int)db.size, (int)strlen(calendarName)) < 0)
                     goto fail;
-                dbuf_putstr(&db, cal_name);
-            } else if (month_opt == DTF_MONTH_LONG) {
+                dynamicBufferPutstr(&db, calendarName);
+            } else if (monthOpt == DTF_MONTH_LONG) {
                 const char *name = LD_MONTH_LONG(ldata, fields.month);
-                if (dtf_record_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
+                if (dateTimeFormatRecordPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
                                     "month", (int)db.size, (int)strlen(name)) < 0)
                     goto fail;
-                dbuf_putstr(&db, name);
-            } else if (month_opt == DTF_MONTH_SHORT) {
+                dynamicBufferPutstr(&db, name);
+            } else if (monthOpt == DTF_MONTH_SHORT) {
                 const char *name = LD_MONTH_SHORT(ldata, fields.month);
-                if (dtf_record_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
+                if (dateTimeFormatRecordPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
                                     "month", (int)db.size, (int)strlen(name)) < 0)
                     goto fail;
-                dbuf_putstr(&db, name);
-            } else if (month_opt == DTF_MONTH_NARROW) {
+                dynamicBufferPutstr(&db, name);
+            } else if (monthOpt == DTF_MONTH_NARROW) {
                 const char *name = LD_MONTH_NARROW(ldata, fields.month);
-                if (dtf_record_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
+                if (dateTimeFormatRecordPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
                                     "month", (int)db.size, (int)strlen(name)) < 0)
                     goto fail;
-                dbuf_putstr(&db, name);
+                dynamicBufferPutstr(&db, name);
             } else {
-                int width = (month_opt == DTF_MONTH_2DIGIT) ? 2 : 0;
-                int month_val = (s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) ? lmonth2 : cal_month2;
-                if (dtf_append_number_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
-                                           "month", month_val, width, s->numberingSystem) < 0)
+                int width = (monthOpt == DTF_MONTH_2DIGIT) ? 2 : 0;
+                int monthValue = (s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) ? lmonth2 : calendarMonth2;
+                if (dateTimeFormatAppendNumberPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
+                                           "month", monthValue, width, s->numberingSystem) < 0)
                     goto fail;
-                if ((s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) && is_leap_month2) {
-                    dbuf_putc(&db, 'L');
-                    if (want_parts && parts && n_parts > 0)
-                        parts[n_parts - 1].len++;
+                if ((s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) && isLeapMonth2) {
+                    dynamicBufferPutc(&db, 'L');
+                    if (wantParts && parts && nParts > 0)
+                        parts[nParts - 1].length++;
                 }
             }
 
-            int is_en_numeric_month = (strstart(s->locale, "en", NULL) &&
-                                       month_opt != DTF_MONTH_UNSET &&
-                                       month_opt != DTF_MONTH_LONG &&
-                                       month_opt != DTF_MONTH_SHORT);
-            if (day_opt != DTF_DAY_UNSET) {
-                if (s->dateStyle == DTF_STYLE_SHORT || is_en_numeric_month) {
-                    if (dtf_add_literal(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts, "/") < 0)
+            int isEnNumericMonth = (strstart(s->locale, "en", NULL) &&
+                                       monthOpt != DTF_MONTH_UNSET &&
+                                       monthOpt != DTF_MONTH_LONG &&
+                                       monthOpt != DTF_MONTH_SHORT);
+            if (dayOpt != DTF_DAY_UNSET) {
+                if (s->dateStyle == DTF_STYLE_SHORT || isEnNumericMonth) {
+                    if (dateTimeFormatAddLiteral(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts, "/") < 0)
                         goto fail;
                 } else {
-                    if (dtf_add_literal(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts, " ") < 0)
+                    if (dateTimeFormatAddLiteral(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts, " ") < 0)
                         goto fail;
                 }
-            } else if (year_opt != DTF_YEAR_UNSET) {
-                if (is_en_numeric_month) {
-                    if (dtf_add_literal(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts, "/") < 0)
+            } else if (yearOpt != DTF_YEAR_UNSET) {
+                if (isEnNumericMonth) {
+                    if (dateTimeFormatAddLiteral(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts, "/") < 0)
                         goto fail;
                 } else {
-                    if (dtf_add_literal(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts, " ") < 0)
+                    if (dateTimeFormatAddLiteral(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts, " ") < 0)
                         goto fail;
                 }
             }
         }
 
-        if (day_opt != DTF_DAY_UNSET) {
-            int width = (day_opt == DTF_DAY_2DIGIT) ? 2 : 0;
-            int day_val = (s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) ? lday2 : cal_day2;
-            if (dtf_append_number_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
-                                       "day", day_val, width, s->numberingSystem) < 0)
+        if (dayOpt != DTF_DAY_UNSET) {
+            int width = (dayOpt == DTF_DAY_2DIGIT) ? 2 : 0;
+            int dayValue = (s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) ? lday2 : calendarDay2;
+            if (dateTimeFormatAppendNumberPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
+                                       "day", dayValue, width, s->numberingSystem) < 0)
                 goto fail;
 
-            if (year_opt != DTF_YEAR_UNSET) {
-                int is_en_slashed_date = (strstart(s->locale, "en", NULL) &&
-                                          month_opt != DTF_MONTH_UNSET &&
-                                          month_opt != DTF_MONTH_LONG &&
-                                          month_opt != DTF_MONTH_SHORT &&
-                                          day_opt != DTF_DAY_UNSET);
-                const char *day_year_sep = (s->dateStyle == DTF_STYLE_SHORT || is_en_slashed_date) ? "/" : ", ";
-                if (dtf_add_literal(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts, day_year_sep) < 0)
+            if (yearOpt != DTF_YEAR_UNSET) {
+                int isEnSlashedDate = (strstart(s->locale, "en", NULL) &&
+                                          monthOpt != DTF_MONTH_UNSET &&
+                                          monthOpt != DTF_MONTH_LONG &&
+                                          monthOpt != DTF_MONTH_SHORT &&
+                                          dayOpt != DTF_DAY_UNSET);
+                const char *dayYearSep = (s->dateStyle == DTF_STYLE_SHORT || isEnSlashedDate) ? "/" : ", ";
+                if (dateTimeFormatAddLiteral(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts, dayYearSep) < 0)
                     goto fail;
             }
         }
 
-        if (year_opt != DTF_YEAR_UNSET) {
-            int width = (year_opt == DTF_YEAR_2DIGIT) ? 2 : 0;
-            int yr = (s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) ? relatedYear2 : era_year2;
-            int has_era = 0;
-            const char *era_str = NULL;
+        if (yearOpt != DTF_YEAR_UNSET) {
+            int width = (yearOpt == DTF_YEAR_2DIGIT) ? 2 : 0;
+            int yr = (s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) ? relatedYear2 : eraYear2;
+            int hasEra = 0;
+            const char *eraString = NULL;
 
             if (s->era != DTF_ERA_UNSET && s->calendar != CAL_CHINESE && s->calendar != CAL_DANGI) {
-                has_era = get_calendar_era(s->calendar, era2,
+                hasEra = getCalendarEra(s->calendar, era2,
                                             s->era == DTF_ERA_LONG ? 0 :
                                             s->era == DTF_ERA_SHORT ? 1 : 2,
-                                            ldata, &era_str);
+                                            ldata, &eraString);
             }
             if (width == 2)
                 yr = yr % 100;
 
             if (s->calendar != CAL_CHINESE && s->calendar != CAL_DANGI) {
-                if (dtf_append_number_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
+                if (dateTimeFormatAppendNumberPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
                                            "year", yr, width, s->numberingSystem) < 0)
                     goto fail;
 
-                if (has_era && era_str) {
-                    if (dtf_add_literal(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts, " ") < 0)
+                if (hasEra && eraString) {
+                    if (dateTimeFormatAddLiteral(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts, " ") < 0)
                         goto fail;
-                    if (dtf_record_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
-                                        "era", (int)db.size, (int)strlen(era_str)) < 0)
+                    if (dateTimeFormatRecordPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
+                                        "era", (int)db.size, (int)strlen(eraString)) < 0)
                         goto fail;
-                    dbuf_putstr(&db, era_str);
+                    dynamicBufferPutstr(&db, eraString);
                 }
             }
         }
 
         /* Chinese and Dangi calendar stubs: add relatedYear and yearName */
-        if ((s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) && year_opt != DTF_YEAR_UNSET) {
+        if ((s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI) && yearOpt != DTF_YEAR_UNSET) {
             if (strstart(s->locale, "zh", NULL)) {
                 /* zh locale: yearName + literal("年") */
-                const char *year_name = NULL;
+                const char *yearName = NULL;
                 if (relatedYear2 == 2019)
-                    year_name = "\u5df1\u4ea5"; /* 己亥 */
+                    yearName = "\u5df1\u4ea5"; /* 己亥 */
                 else
-                    year_name = "Year";
-                if (dtf_record_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
-                                    "yearName", (int)db.size, (int)strlen(year_name)) < 0)
+                    yearName = "Year";
+                if (dateTimeFormatRecordPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
+                                    "yearName", (int)db.size, (int)strlen(yearName)) < 0)
                     goto fail;
-                dbuf_putstr(&db, year_name);
-                if (dtf_add_literal(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts, "\u5e74") < 0)
+                dynamicBufferPutstr(&db, yearName);
+                if (dateTimeFormatAddLiteral(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts, "\u5e74") < 0)
                     goto fail;
             } else {
-                if (dtf_append_number_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
+                if (dateTimeFormatAppendNumberPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
                                            "relatedYear", relatedYear2, 0, s->numberingSystem) < 0)
                     goto fail;
                 {
-                    const char *year_name = "Year";
-                    if (dtf_record_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
-                                        "yearName", (int)db.size, (int)strlen(year_name)) < 0)
+                    const char *yearName = "Year";
+                    if (dateTimeFormatRecordPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
+                                        "yearName", (int)db.size, (int)strlen(yearName)) < 0)
                         goto fail;
-                    dbuf_putstr(&db, year_name);
+                    dynamicBufferPutstr(&db, yearName);
                 }
             }
         }
@@ -1960,147 +1960,147 @@ static JSValue dtf_format_date(JSContext *ctx, JSDateTimeFormatData *s, double m
     }
 
     /* Connector between date and time */
-    if (has_date && has_time) {
+    if (hasDate && hasTime) {
         if (s->dateStyle == DTF_STYLE_UNSET || s->timeStyle == DTF_STYLE_UNSET) {
-            if (dtf_add_literal(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts, ", ") < 0)
+            if (dateTimeFormatAddLiteral(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts, ", ") < 0)
                 goto fail;
         }
     }
 
     /* Time part */
-    if (has_time && (s->dateStyle == DTF_STYLE_UNSET || s->timeStyle == DTF_STYLE_UNSET)) {
+    if (hasTime && (s->dateStyle == DTF_STYLE_UNSET || s->timeStyle == DTF_STYLE_UNSET)) {
         if (s->timeStyle != DTF_STYLE_UNSET) {
             const char *pattern = NULL;
             switch (s->timeStyle) {
             case DTF_STYLE_SHORT:
-                pattern = time_pattern_tab[ldata->timePatternShort_idx];
+                pattern = timePatternTable[ldata->timePatternShort_idx];
                 break;
             case DTF_STYLE_MEDIUM:
-                pattern = time_pattern_tab[ldata->timePatternMedium_idx];
+                pattern = timePatternTable[ldata->timePatternMedium_idx];
                 break;
             case DTF_STYLE_LONG:
-                pattern = time_pattern_tab[ldata->timePatternLong_idx];
+                pattern = timePatternTable[ldata->timePatternLong_idx];
                 break;
             case DTF_STYLE_FULL:
-                pattern = time_pattern_tab[ldata->timePatternFull_idx];
+                pattern = timePatternTable[ldata->timePatternFull_idx];
                 break;
             }
             if (pattern && *pattern) {
-                if (dtf_format_from_pattern(ctx, &db, pattern, s, ldata, &fields,
-                                            want_parts, want_parts ? &parts : NULL, &n_parts, &max_parts) < 0)
+                if (dateTimeFormatFormatFromPattern(context, &db, pattern, s, ldata, &fields,
+                                            wantParts, wantParts ? &parts : NULL, &nParts, &maximumParts) < 0)
                     goto fail;
             }
         } else {
-            time_field_count = 0;
+            timeFieldCount = 0;
 
-            if (has_hour) {
-                if (dtf_append_number_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
-                                           "hour", display_hour, hour_width, s->numberingSystem) < 0)
+            if (hasHour) {
+                if (dateTimeFormatAppendNumberPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
+                                           "hour", displayHour, hourWidth, s->numberingSystem) < 0)
                     goto fail;
-                time_field_count++;
+                timeFieldCount++;
             }
 
-            if (has_minute) {
-                if (time_field_count > 0) {
-                    if (dtf_add_literal(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts, ":") < 0)
+            if (hasMinute) {
+                if (timeFieldCount > 0) {
+                    if (dateTimeFormatAddLiteral(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts, ":") < 0)
                         goto fail;
                 }
-                if (dtf_append_number_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
-                                           "minute", fields.minute, minute_width, s->numberingSystem) < 0)
+                if (dateTimeFormatAppendNumberPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
+                                           "minute", fields.minute, minuteWidth, s->numberingSystem) < 0)
                     goto fail;
-                time_field_count++;
+                timeFieldCount++;
             }
 
-            if (has_second) {
-                if (time_field_count > 0) {
-                    if (dtf_add_literal(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts, ":") < 0)
+            if (hasSecond) {
+                if (timeFieldCount > 0) {
+                    if (dateTimeFormatAddLiteral(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts, ":") < 0)
                         goto fail;
                 }
-                if (dtf_append_number_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
-                                           "second", fields.second, second_width, s->numberingSystem) < 0)
+                if (dateTimeFormatAppendNumberPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
+                                           "second", fields.second, secondWidth, s->numberingSystem) < 0)
                     goto fail;
-                time_field_count++;
+                timeFieldCount++;
 
                 if (s->has_fractionalSecondDigits && s->fractionalSecondDigits > 0) {
                     const char *sep = ".";
                     if (s->numberingSystem == NS_ARAB)
                         sep = "\xD9\xAB";
-                    if (dtf_add_literal(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts, sep) < 0)
+                    if (dateTimeFormatAddLiteral(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts, sep) < 0)
                         goto fail;
                     {
                         int fsd = s->fractionalSecondDigits;
-                        int frac_val = fields.ms;
+                        int fracValue = fields.ms;
                         if (fsd == 1)
-                            frac_val = frac_val / 100;
+                            fracValue = fracValue / 100;
                         else if (fsd == 2)
-                            frac_val = frac_val / 10;
-                        if (dtf_append_number_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
-                                                   "fractionalSecond", frac_val, fsd, s->numberingSystem) < 0)
+                            fracValue = fracValue / 10;
+                        if (dateTimeFormatAppendNumberPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
+                                                   "fractionalSecond", fracValue, fsd, s->numberingSystem) < 0)
                             goto fail;
                     }
                 }
             }
 
-            if (has_dayperiod) {
-                if (time_field_count > 0) {
-                    const char *dp_sep = dtf_get_dayperiod_separator(s->locale);
-                    if (dtf_add_literal(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts, dp_sep) < 0)
+            if (hasDayperiod) {
+                if (timeFieldCount > 0) {
+                    const char *dpSep = dateTimeFormatGetDayperiodSeparator(s->locale);
+                    if (dateTimeFormatAddLiteral(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts, dpSep) < 0)
                         goto fail;
                 }
-                if (dtf_record_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
-                                    "dayPeriod", (int)db.size, (int)strlen(dayperiod_str)) < 0)
+                if (dateTimeFormatRecordPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
+                                    "dayPeriod", (int)db.size, (int)strlen(dayperiodString)) < 0)
                     goto fail;
-                dbuf_putstr(&db, dayperiod_str);
-            } else if (dayperiod_idx >= 0) {
-                const char *dp_sep = dtf_get_dayperiod_separator(s->locale);
-                if (dtf_add_literal(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts, dp_sep) < 0)
+                dynamicBufferPutstr(&db, dayperiodString);
+            } else if (dayperiodIndex >= 0) {
+                const char *dpSep = dateTimeFormatGetDayperiodSeparator(s->locale);
+                if (dateTimeFormatAddLiteral(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts, dpSep) < 0)
                     goto fail;
                 {
-                    const char *dp = LD_AMPM(ldata, dayperiod_idx);
-                    if (dtf_record_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
+                    const char *dp = LD_AMPM(ldata, dayperiodIndex);
+                    if (dateTimeFormatRecordPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
                                         "dayPeriod", (int)db.size, (int)strlen(dp)) < 0)
                         goto fail;
-                    dbuf_putstr(&db, dp);
+                    dynamicBufferPutstr(&db, dp);
                 }
             }
 
-            if (tzname_opt != DTF_TIMEZONE_UNSET) {
-                if (time_field_count > 0 || dayperiod_idx >= 0 || has_dayperiod) {
-                    if (dtf_add_literal(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts, " ") < 0)
+            if (tznameOpt != DTF_TIMEZONE_UNSET) {
+                if (timeFieldCount > 0 || dayperiodIndex >= 0 || hasDayperiod) {
+                    if (dateTimeFormatAddLiteral(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts, " ") < 0)
                         goto fail;
                 }
                 {
-                    const char *tz_name = NULL;
-                    const char *tz_type = "timeZoneName";
+                    const char *timeZoneName = NULL;
+                    const char *timeZoneType = "timeZoneName";
                     if (!strcmp(s->timeZone, "UTC") || !strcmp(s->timeZone, "GMT") ||
                         !strcmp(s->timeZone, "Etc/UTC") || !strcmp(s->timeZone, "Etc/GMT")) {
-                        if (tzname_opt == DTF_TIMEZONE_LONG)
-                            tz_name = en_tz_utc_long;
+                        if (tznameOpt == DTF_TIMEZONE_LONG)
+                            timeZoneName = enTimeZoneUtcLong;
                         else
-                            tz_name = en_tz_utc_short;
+                            timeZoneName = enTimeZoneUtcShort;
                     } else {
-                        int tz_id = ti_tz_find_id(s->timeZone);
-                        if (tz_id >= 0) {
-                            int offset_sec = ti_tz_offset_at_sec(tz_id, fields.epoch_sec);
-                            if (tzname_opt == DTF_TIMEZONE_LONG) {
-                                tz_name = dtf_get_embedded_tz_long_name(s->timeZone, offset_sec);
-                                if (!tz_name) {
-                                    const char *offset_str = dtf_sec_to_offset_str(offset_sec);
-                                    tz_name = dtf_format_offset_timezone(offset_str, 1);
+                        int timeZoneId = tiTimeZoneFindId(s->timeZone);
+                        if (timeZoneId >= 0) {
+                            int offset_sec = tiTimeZoneOffsetAtSecond(timeZoneId, fields.epochSecond);
+                            if (tznameOpt == DTF_TIMEZONE_LONG) {
+                                timeZoneName = dateTimeFormatGetEmbeddedTimeZoneLongName(s->timeZone, offset_sec);
+                                if (!timeZoneName) {
+                                    const char *offsetString = dateTimeFormatSecondToOffsetString(offset_sec);
+                                    timeZoneName = dateTimeFormatFormatOffsetTimezone(offsetString, 1);
                                 }
                             } else {
-                                const char *offset_str = dtf_sec_to_offset_str(offset_sec);
-                                tz_name = dtf_format_offset_timezone(offset_str, 0);
+                                const char *offsetString = dateTimeFormatSecondToOffsetString(offset_sec);
+                                timeZoneName = dateTimeFormatFormatOffsetTimezone(offsetString, 0);
                             }
                         } else {
-                            tz_name = dtf_format_offset_timezone(s->timeZone, tzname_opt == DTF_TIMEZONE_LONG);
+                            timeZoneName = dateTimeFormatFormatOffsetTimezone(s->timeZone, tznameOpt == DTF_TIMEZONE_LONG);
                         }
                     }
-                    if (tz_name) {
-                        if (dtf_record_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
-                                            tz_type, (int)db.size, (int)strlen(tz_name)) < 0)
+                    if (timeZoneName) {
+                        if (dateTimeFormatRecordPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
+                                            timeZoneType, (int)db.size, (int)strlen(timeZoneName)) < 0)
                             goto fail;
-                        dbuf_putstr(&db, tz_name);
+                        dynamicBufferPutstr(&db, timeZoneName);
                     }
                 }
             }
@@ -2108,137 +2108,137 @@ static JSValue dtf_format_date(JSContext *ctx, JSDateTimeFormatData *s, double m
     }
 
     /* Time zone name for date-only or standalone */
-    if (!has_time && tzname_opt != DTF_TIMEZONE_UNSET) {
-        if (has_date) {
-            if (dtf_add_literal(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts, ", ") < 0)
+    if (!hasTime && tznameOpt != DTF_TIMEZONE_UNSET) {
+        if (hasDate) {
+            if (dateTimeFormatAddLiteral(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts, ", ") < 0)
                 goto fail;
         }
         {
-            const char *tz_name = NULL;
-            const char *tz_type = "timeZoneName";
+            const char *timeZoneName = NULL;
+            const char *timeZoneType = "timeZoneName";
             if (!strcmp(s->timeZone, "UTC") || !strcmp(s->timeZone, "GMT") ||
                 !strcmp(s->timeZone, "Etc/UTC") || !strcmp(s->timeZone, "Etc/GMT")) {
-                if (tzname_opt == DTF_TIMEZONE_LONG)
-                    tz_name = en_tz_utc_long;
+                if (tznameOpt == DTF_TIMEZONE_LONG)
+                    timeZoneName = enTimeZoneUtcLong;
                 else
-                    tz_name = en_tz_utc_short;
+                    timeZoneName = enTimeZoneUtcShort;
             } else {
-                int tz_id = ti_tz_find_id(s->timeZone);
-                if (tz_id >= 0) {
-                    int offset_sec = ti_tz_offset_at_sec(tz_id, fields.epoch_sec);
-                    if (tzname_opt == DTF_TIMEZONE_LONG) {
-                        tz_name = dtf_get_embedded_tz_long_name(s->timeZone, offset_sec);
-                        if (!tz_name) {
-                            const char *offset_str = dtf_sec_to_offset_str(offset_sec);
-                            tz_name = dtf_format_offset_timezone(offset_str, 1);
+                int timeZoneId = tiTimeZoneFindId(s->timeZone);
+                if (timeZoneId >= 0) {
+                    int offset_sec = tiTimeZoneOffsetAtSecond(timeZoneId, fields.epochSecond);
+                    if (tznameOpt == DTF_TIMEZONE_LONG) {
+                        timeZoneName = dateTimeFormatGetEmbeddedTimeZoneLongName(s->timeZone, offset_sec);
+                        if (!timeZoneName) {
+                            const char *offsetString = dateTimeFormatSecondToOffsetString(offset_sec);
+                            timeZoneName = dateTimeFormatFormatOffsetTimezone(offsetString, 1);
                         }
                     } else {
-                        const char *offset_str = dtf_sec_to_offset_str(offset_sec);
-                        tz_name = dtf_format_offset_timezone(offset_str, 0);
+                        const char *offsetString = dateTimeFormatSecondToOffsetString(offset_sec);
+                        timeZoneName = dateTimeFormatFormatOffsetTimezone(offsetString, 0);
                     }
                 } else {
-                    tz_name = dtf_format_offset_timezone(s->timeZone, tzname_opt == DTF_TIMEZONE_LONG);
+                    timeZoneName = dateTimeFormatFormatOffsetTimezone(s->timeZone, tznameOpt == DTF_TIMEZONE_LONG);
                 }
             }
-            if (tz_name) {
-                if (dtf_record_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
-                                    tz_type, (int)db.size, (int)strlen(tz_name)) < 0)
+            if (timeZoneName) {
+                if (dateTimeFormatRecordPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
+                                    timeZoneType, (int)db.size, (int)strlen(timeZoneName)) < 0)
                     goto fail;
-                dbuf_putstr(&db, tz_name);
+                dynamicBufferPutstr(&db, timeZoneName);
             }
         }
     }
 
     /* Day period only formatting (no date or time fields) */
-    if (has_dayperiod && !has_date && !has_time) {
-        if (dtf_record_part(ctx, &db, want_parts ? &parts : NULL, &n_parts, &max_parts,
-                            "dayPeriod", (int)db.size, (int)strlen(dayperiod_str)) < 0)
+    if (hasDayperiod && !hasDate && !hasTime) {
+        if (dateTimeFormatRecordPart(context, &db, wantParts ? &parts : NULL, &nParts, &maximumParts,
+                            "dayPeriod", (int)db.size, (int)strlen(dayperiodString)) < 0)
             goto fail;
-        dbuf_putstr(&db, dayperiod_str);
+        dynamicBufferPutstr(&db, dayperiodString);
     }
 
-    return dtf_format_result(ctx, &db, parts, n_parts, want_parts);
+    return dateTimeFormatFormatResult(context, &db, parts, nParts, wantParts);
 
  fail:
-    dbuf_free(&db);
-    js_free(ctx, parts);
+    dynamicBufferFree(&db);
+    jsFree(context, parts);
     return JS_EXCEPTION;
 }
 
-static void js_datetimeformat_finalizer(JSRuntime *rt, JSValue val)
+static void jsDatetimeformatFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSDateTimeFormatData *s = (JSDateTimeFormatData*)JS_GetOpaque(val, js_datetimeformat_class_id);
+    JSDateTimeFormatData *s = (JSDateTimeFormatData*)JS_GetOpaque(value, jsDatetimeformatClassId);
     if (s) {
-        rt->Free(s->locale);
-        rt->Free(s->locale_canonical);
-        rt->Free(s->timeZone);
-        rt->Free(s);
+        runtime->Free(s->locale);
+        runtime->Free(s->localeCanonical);
+        runtime->Free(s->timeZone);
+        runtime->Free(s);
     }
 }
 
-static JSClassDef js_datetimeformat_class = {
+static JSClassDef jsDatetimeformatClass = {
     "DateTimeFormat",
-    .finalizer = js_datetimeformat_finalizer,
+    .finalizer = jsDatetimeformatFinalizer,
 };
 
 /* UnwrapDateTimeFormat: handle fallback symbol for cross-realm objects */
-static JSValue js_datetimeformat_unwrap(JSContext *ctx, JSValueConst this_val)
+static JSValue jsDatetimeformatUnwrap(JSContext *context, JSValueConst thisValue)
 {
     JSDateTimeFormatData *s;
-    JSValue ctor, sym, unwrapped;
-    int is_instance;
+    JSValue constructor, symbol, unwrapped;
+    int isInstance;
 
-    if (!JS_IsObject(this_val))
-        return ctx->ThrowTypeError("DateTimeFormat object expected");
+    if (!JS_IsObject(thisValue))
+        return context->ThrowTypeError("DateTimeFormat object expected");
 
-    s = (JSDateTimeFormatData*)JS_GetOpaque(this_val, js_datetimeformat_class_id);
+    s = (JSDateTimeFormatData*)JS_GetOpaque(thisValue, jsDatetimeformatClassId);
     if (s)
-        return ctx->DupValue(this_val);
+        return context->DupValue(thisValue);
 
     /* No internal slot; check if it's an instance of DateTimeFormat */
-    ctor = ctx->GetContextValue(JS_INTL_CTOR_DATETIMEFORMAT);
-    is_instance = ctx->OrdinaryIsInstanceOf(this_val, ctor);
-    ctx->FreeValue(ctor);
-    if (is_instance < 0)
+    constructor = context->GetContextValue(JS_INTL_CTOR_DATETIMEFORMAT);
+    isInstance = context->OrdinaryIsInstanceOf(thisValue, constructor);
+    context->FreeValue(constructor);
+    if (isInstance < 0)
         return JS_EXCEPTION;
-    if (!is_instance)
-        return ctx->ThrowTypeError("DateTimeFormat object expected");
+    if (!isInstance)
+        return context->ThrowTypeError("DateTimeFormat object expected");
 
     /* Return the fallback symbol value */
-    sym = ctx->GetContextValue(JS_INTL_FALLBACK_SYMBOL);
-    if (JS_IsException(sym))
-        return sym;
+    symbol = context->GetContextValue(JS_INTL_FALLBACK_SYMBOL);
+    if (JS_IsException(symbol))
+        return symbol;
     {
-        JSAtom sym_atom = ctx->ValueToAtom(sym);
-        unwrapped = ctx->GetProperty(this_val, sym_atom);
-        ctx->FreeAtom(sym_atom);
+        JSAtom symbolAtom = context->ValueToAtom(symbol);
+        unwrapped = context->GetProperty(thisValue, symbolAtom);
+        context->FreeAtom(symbolAtom);
     }
-    ctx->FreeValue(sym);
+    context->FreeValue(symbol);
     return unwrapped;
 }
 
-static JSValue js_datetimeformat_constructor(JSContext *ctx,
-                                                JSValueConst func_obj,
-                                                JSValueConst this_val,
-                                                int argc, JSValueConst *argv,
+static JSValue jsDatetimeformatConstructor(JSContext *context,
+                                                JSValueConst functionObject,
+                                                JSValueConst thisValue,
+                                                int argumentCount, JSValueConst *argumentValues,
                                                 int flags)
 {
     JSDateTimeFormatData *s;
-    JSValue obj = JS_UNDEFINED;
+    JSValue object = JS_UNDEFINED;
     JSValue options = JS_UNDEFINED;
     JSValueConst new_target;
-    int ret;
-    int is_new;
+    int returnValue;
+    int isNew;
 
-    is_new = (flags & JS_CALL_FLAG_CONSTRUCTOR) != 0;
+    isNew = (flags & JS_CALL_FLAG_CONSTRUCTOR) != 0;
 
-    if (is_new) {
-        new_target = this_val;
+    if (isNew) {
+        new_target = thisValue;
     } else {
-        new_target = func_obj;
+        new_target = functionObject;
     }
 
-    s = (JSDateTimeFormatData*)js_mallocz(ctx, sizeof(*s));
+    s = (JSDateTimeFormatData*)jsMallocz(context, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
 
@@ -2246,19 +2246,19 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
     s->numberingSystem = NS_LATN;
     {
         char tz[TI_TIMEZONE_BUF_SIZE];
-        ti_get_default_timezone(tz, sizeof(tz));
-        s->timeZone = ctx->Strdup(CString::FromNul(tz, CSTRING_MAX_LEN));
+        tiGetDefaultTimezone(tz, sizeof(tz));
+        s->timeZone = context->Strdup(CString::FromNul(tz, CSTRING_MAX_LEN));
     }
     s->dateStyle = DTF_STYLE_UNSET;
     s->timeStyle = DTF_STYLE_UNSET;
     s->weekday = DTF_WEEKDAY_UNSET;
     s->era = DTF_ERA_UNSET;
     s->year = DTF_YEAR_UNSET;
-    s->has_year_option = 0;
+    s->hasYearOption = 0;
     s->month = DTF_MONTH_UNSET;
-    s->has_month_option = 0;
+    s->hasMonthOption = 0;
     s->day = DTF_DAY_UNSET;
-    s->has_day_option = 0;
+    s->hasDayOption = 0;
     s->dayPeriod = DTF_DAYPERIOD_UNSET;
     s->hour = DTF_HOUR_UNSET;
     s->minute = DTF_MINUTE_UNSET;
@@ -2269,10 +2269,10 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
     s->defaults = 0;
 
     {
-        char *loc = js_intl_extract_locale(ctx, argc, argv);
+        char *loc = jsIntlExtractLocale(context, argumentCount, argumentValues);
         if (!loc)
             goto fail;
-        js_free(ctx, s->locale);
+        jsFree(context, s->locale);
         s->locale = loc;
     }
 
@@ -2280,37 +2280,37 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
        numberingSystem and calendar from the Unicode extension. */
     {
         char *canonical = NULL;
-        if (js_canonicalizeLocaleList_first(ctx, argc > 0 ? argv[0] : JS_UNDEFINED, &canonical) < 0)
+        if (js_canonicalizeLocaleList_first(context, argumentCount > 0 ? argumentValues[0] : JS_UNDEFINED, &canonical) < 0)
             goto fail;
-        s->locale_canonical = canonical;
+        s->localeCanonical = canonical;
         if (canonical) {
-            char *ns_str = js_intl_locale_get_numbering_system(ctx, canonical);
-            if (ns_str) {
-                int ns = js_intl_string_to_numbering_system(ns_str);
+            char *nanosecondsString = jsIntlLocaleGetNumberingSystem(context, canonical);
+            if (nanosecondsString) {
+                int ns = jsIntlStringToNumberingSystem(nanosecondsString);
                 if (ns != NS_UNKNOWN)
                     s->numberingSystem = ns;
-                js_free(ctx, ns_str);
+                jsFree(context, nanosecondsString);
             } else {
-                s->numberingSystem = dtf_default_numbering_system(s->locale);
+                s->numberingSystem = dateTimeFormatDefaultNumberingSystem(s->locale);
             }
             {
-                char *cal = js_intl_locale_get_unicode_key(ctx, canonical, "ca");
+                char *cal = jsIntlLocaleGetUnicodeKey(context, canonical, "ca");
                 if (cal) {
                     if (!strcasecmp(cal, "islamicc")) {
-                        js_free(ctx, cal);
-                        cal = ctx->Strdup(CSTR("islamic-civil"));
+                        jsFree(context, cal);
+                        cal = context->Strdup(CSTR("islamic-civil"));
                     } else if (!strcasecmp(cal, "ethiopic-amete-alem")) {
-                        js_free(ctx, cal);
-                        cal = ctx->Strdup(CSTR("ethioaa"));
+                        jsFree(context, cal);
+                        cal = context->Strdup(CSTR("ethioaa"));
                     }
                     if (cal) {
-                        int cal_enum = ti_calendar_string_to_enum(cal);
-                        if (cal_enum == CAL_UNKNOWN) {
-                            js_free(ctx, cal);
+                        int calendarEnum = tiCalendarStringToEnum(cal);
+                        if (calendarEnum == CAL_UNKNOWN) {
+                            jsFree(context, cal);
                             s->calendar = CAL_GREGORY;
                         } else {
-                            js_free(ctx, cal);
-                            s->calendar = cal_enum;
+                            jsFree(context, cal);
+                            s->calendar = calendarEnum;
                         }
                     }
                 }
@@ -2320,51 +2320,51 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
 
     /* Extract hourCycle from unicode extension if present in raw input */
     {
-        int hc_from_ext = -1;
-        if (argc > 0 && !JS_IsUndefined(argv[0])) {
+        int hourCycleFromExtension = -1;
+        if (argumentCount > 0 && !JS_IsUndefined(argumentValues[0])) {
             const char *raw = NULL;
-            if (JS_IsString(argv[0])) {
-                raw = ctx->ToCString(argv[0]);
+            if (JS_IsString(argumentValues[0])) {
+                raw = context->ToCString(argumentValues[0]);
             } else {
-                JSValue arr = ctx->ToObject(argv[0]);
-                if (!JS_IsException(arr)) {
-                    JSValue item = ctx->GetPropertyUint32(arr, (uint32_t)0);
+                JSValue array = context->ToObject(argumentValues[0]);
+                if (!JS_IsException(array)) {
+                    JSValue item = context->GetPropertyUint32(array, (uint32_t)0);
                     if (!JS_IsException(item) && JS_IsString(item)) {
-                        raw = ctx->ToCString(item);
+                        raw = context->ToCString(item);
                     }
-                    ctx->FreeValue(item);
+                    context->FreeValue(item);
                 }
-                ctx->FreeValue(arr);
+                context->FreeValue(array);
             }
             if (raw) {
-                const char *hc_ext = strstr(raw, "-u-hc-");
-                if (hc_ext) {
-                    hc_ext += 6;
-                    if (!strncmp(hc_ext, "h11", 3) && (hc_ext[3] == '-' || hc_ext[3] == '\0'))
-                        hc_from_ext = 0;
-                    else if (!strncmp(hc_ext, "h12", 3) && (hc_ext[3] == '-' || hc_ext[3] == '\0'))
-                        hc_from_ext = 1;
-                    else if (!strncmp(hc_ext, "h23", 3) && (hc_ext[3] == '-' || hc_ext[3] == '\0'))
-                        hc_from_ext = 2;
-                    else if (!strncmp(hc_ext, "h24", 3) && (hc_ext[3] == '-' || hc_ext[3] == '\0'))
-                        hc_from_ext = 3;
+                const char *hourCycleExtension = strstr(raw, "-u-hc-");
+                if (hourCycleExtension) {
+                    hourCycleExtension += 6;
+                    if (!strncmp(hourCycleExtension, "h11", 3) && (hourCycleExtension[3] == '-' || hourCycleExtension[3] == '\0'))
+                        hourCycleFromExtension = 0;
+                    else if (!strncmp(hourCycleExtension, "h12", 3) && (hourCycleExtension[3] == '-' || hourCycleExtension[3] == '\0'))
+                        hourCycleFromExtension = 1;
+                    else if (!strncmp(hourCycleExtension, "h23", 3) && (hourCycleExtension[3] == '-' || hourCycleExtension[3] == '\0'))
+                        hourCycleFromExtension = 2;
+                    else if (!strncmp(hourCycleExtension, "h24", 3) && (hourCycleExtension[3] == '-' || hourCycleExtension[3] == '\0'))
+                        hourCycleFromExtension = 3;
                 }
-                ctx->FreeCString(raw);
+                context->FreeCString(raw);
             }
         }
-        s->hourCycle = hc_from_ext >= 0 ? hc_from_ext : 1;
-        s->has_hourCycle = hc_from_ext >= 0;
+        s->hourCycle = hourCycleFromExtension >= 0 ? hourCycleFromExtension : 1;
+        s->has_hourCycle = hourCycleFromExtension >= 0;
     }
 
     /* parse options */
-    if (argc > 1 && !JS_IsUndefined(argv[1])) {
-        options = ctx->ToObject(argv[1]);
+    if (argumentCount > 1 && !JS_IsUndefined(argumentValues[1])) {
+        options = context->ToObject(argumentValues[1]);
         if (JS_IsException(options))
             goto fail;
 
         /* Step 5: localeMatcher (read for spec order, ignore value) */
         {
-            int lm = js_intl_get_string_option(ctx, options, CSTR("localeMatcher"),
+            int lm = jsIntlGetStringOption(context, options, CSTR("localeMatcher"),
                                                 intl_localeMatcher_names, 2,
                                                 INTL_LOCALEMATCHER_BESTFIT);
             if (lm < 0)
@@ -2373,100 +2373,100 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
 
         /* Step 8: calendar */
         {
-            JSValue v = ctx->GetPropertyStr(options, CSTR("calendar"));
+            JSValue v = context->GetPropertyStr(options, CSTR("calendar"));
             if (JS_IsException(v))
                 goto fail;
             if (!JS_IsUndefined(v)) {
-                const char *str = ctx->ToCString(v);
-                ctx->FreeValue(v);
+                const char *str = context->ToCString(v);
+                context->FreeValue(v);
                 if (!str)
                     goto fail;
-                if (!is_valid_locale_type(str)) {
-                    ctx->ThrowRangeError("invalid calendar option");
-                    ctx->FreeCString(str);
+                if (!isValidLocaleType(str)) {
+                    context->ThrowRangeError("invalid calendar option");
+                    context->FreeCString(str);
                     goto fail;
                 }
                 {
-                    char cal_buf[64];
-                    const char *cal_str = str;
-                    if (!strcasecmp(str, "islamicc")) cal_str = "islamic-civil";
-                    else if (!strcasecmp(str, "ethiopic-amete-alem")) cal_str = "ethioaa";
+                    char calendarBuffer[64];
+                    const char *calendarString = str;
+                    if (!strcasecmp(str, "islamicc")) calendarString = "islamic-civil";
+                    else if (!strcasecmp(str, "ethiopic-amete-alem")) calendarString = "ethioaa";
                     else {
                         int i;
-                        pstrcpy(cal_buf, sizeof(cal_buf), str);
-                        for (i = 0; cal_buf[i]; i++)
-                            cal_buf[i] = (char)tolower((unsigned char)cal_buf[i]);
-                        cal_str = cal_buf;
+                        pstrcpy(calendarBuffer, sizeof(calendarBuffer), str);
+                        for (i = 0; calendarBuffer[i]; i++)
+                            calendarBuffer[i] = (char)tolower((unsigned char)calendarBuffer[i]);
+                        calendarString = calendarBuffer;
                     }
                     {
-                        int cal_enum = ti_calendar_string_to_enum(cal_str);
-                        if (cal_enum != CAL_UNKNOWN) {
-                            s->has_calendar_option = 1;
-                            s->calendar = cal_enum;
+                        int calendarEnum = tiCalendarStringToEnum(calendarString);
+                        if (calendarEnum != CAL_UNKNOWN) {
+                            s->hasCalendarOption = 1;
+                            s->calendar = calendarEnum;
                         }
                     }
                 }
-                ctx->FreeCString(str);
+                context->FreeCString(str);
             } else {
-                ctx->FreeValue(v);
+                context->FreeValue(v);
             }
         }
 
         /* Step 9: numberingSystem */
         {
-            JSValue v = ctx->GetPropertyStr(options, CSTR("numberingSystem"));
+            JSValue v = context->GetPropertyStr(options, CSTR("numberingSystem"));
             if (JS_IsException(v))
                 goto fail;
             if (!JS_IsUndefined(v)) {
-                const char *str = ctx->ToCString(v);
-                ctx->FreeValue(v);
+                const char *str = context->ToCString(v);
+                context->FreeValue(v);
                 if (!str)
                     goto fail;
-                if (!is_valid_locale_type(str)) {
-                    ctx->ThrowRangeError("invalid numberingSystem option");
-                    ctx->FreeCString(str);
+                if (!isValidLocaleType(str)) {
+                    context->ThrowRangeError("invalid numberingSystem option");
+                    context->FreeCString(str);
                     goto fail;
                 }
                 {
-                    int ns = js_intl_string_to_numbering_system(str);
+                    int ns = jsIntlStringToNumberingSystem(str);
                     if (ns != NS_UNKNOWN) {
                         s->has_numberingSystem_option = 1;
                         s->numberingSystem = ns;
                     }
                 }
-                ctx->FreeCString(str);
+                context->FreeCString(str);
             } else {
-                ctx->FreeValue(v);
+                context->FreeValue(v);
             }
         }
 
         /* Step 12: hour12 */
         {
-            JSValue v = ctx->GetPropertyStr(options, CSTR("hour12"));
+            JSValue v = context->GetPropertyStr(options, CSTR("hour12"));
             if (JS_IsException(v))
                 goto fail;
             if (!JS_IsUndefined(v)) {
                 const char *p;
-                int is_ja;
-                s->has_hour12 = 1;
-                s->hour12 = ctx->ToBool(v);
-                is_ja = strstart(s->locale, "ja", &p) && (*p == '-' || *p == '\0');
+                int isJa;
+                s->hasHour12 = 1;
+                s->hour12 = context->ToBool(v);
+                isJa = strstart(s->locale, "ja", &p) && (*p == '-' || *p == '\0');
                 /* hour12 overrides hourCycle */
                 if (s->hour12) {
-                    s->hourCycle = is_ja ? 0 : 1; /* h11 for ja, h12 otherwise */
+                    s->hourCycle = isJa ? 0 : 1; /* h11 for ja, h12 otherwise */
                     s->has_hourCycle = 1;
                 } else {
                     s->hourCycle = 2; /* h23 */
                     s->has_hourCycle = 1;
                 }
             }
-            ctx->FreeValue(v);
+            context->FreeValue(v);
         }
 
         /* Step 13: hourCycle */
         {
-            int hc = js_intl_get_string_option(ctx, options, CSTR("hourCycle"),
-                                                dtf_hourcycle_names, 4, 4);
+            int hc = jsIntlGetStringOption(context, options, CSTR("hourCycle"),
+                                                dateTimeFormatHourcycleNames, 4, 4);
             if (hc < 0)
                 goto fail;
             if (hc < 4) {
@@ -2474,7 +2474,7 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
                 s->hourCycle = hc;
                 s->has_hourCycle = 1;
                 /* hour12 takes precedence if both are present */
-                if (s->has_hour12) {
+                if (s->hasHour12) {
                     if (s->hour12)
                         s->hourCycle = 1; /* h12 */
                     else
@@ -2485,121 +2485,121 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
 
         /* Step 29: timeZone */
         {
-            JSValue v = ctx->GetPropertyStr(options, CSTR("timeZone"));
+            JSValue v = context->GetPropertyStr(options, CSTR("timeZone"));
             if (JS_IsException(v))
                 goto fail;
             if (!JS_IsUndefined(v)) {
                 size_t slen;
-                const char *str = ctx->ToCStringLen(&slen, v);
-                ctx->FreeValue(v);
+                const char *str = context->ToCStringLen(&slen, v);
+                context->FreeValue(v);
                 if (!str)
                     goto fail;
-                if (strlen(str) != slen || !is_valid_time_zone(str)) {
-                    ctx->ThrowRangeError("invalid timeZone option");
-                    ctx->FreeCString(str);
+                if (strlen(str) != slen || !isValidTimeZone(str)) {
+                    context->ThrowRangeError("invalid timeZone option");
+                    context->FreeCString(str);
                     goto fail;
                 }
                 {
                     char *tz;
                     if (str[0] == '+' || str[0] == '-') {
-                        tz = canonicalize_offset_time_zone(ctx, str);
+                        tz = canonicalizeOffsetTimeZone(context, str);
                     } else if (!strcasecmp(str, "UTC")) {
-                        tz = ctx->Strdup(CSTR("UTC"));
+                        tz = context->Strdup(CSTR("UTC"));
                     } else {
-                        tz = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
+                        tz = context->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
                     }
-                    js_free(ctx, s->timeZone);
+                    jsFree(context, s->timeZone);
                     s->timeZone = tz;
                 }
-                ctx->FreeCString(str);
+                context->FreeCString(str);
                 if (!s->timeZone)
                     goto fail;
             } else {
-                ctx->FreeValue(v);
+                context->FreeValue(v);
             }
         }
 
         /* Step 37: Table 7 options in table order */
-        s->weekday = js_intl_get_string_option(ctx, options, CSTR("weekday"),
-                                                  dtf_weekday_names, 3,
+        s->weekday = jsIntlGetStringOption(context, options, CSTR("weekday"),
+                                                  dateTimeFormatWeekdayNames, 3,
                                                   DTF_WEEKDAY_UNSET);
         if (s->weekday < 0) goto fail;
-        s->era = js_intl_get_string_option(ctx, options, CSTR("era"),
-                                              dtf_era_names, 3,
+        s->era = jsIntlGetStringOption(context, options, CSTR("era"),
+                                              dateTimeFormatEraNames, 3,
                                               DTF_ERA_UNSET);
         if (s->era < 0) goto fail;
-        s->year = js_intl_get_string_option(ctx, options, CSTR("year"),
-                                             dtf_year_names, 2,
+        s->year = jsIntlGetStringOption(context, options, CSTR("year"),
+                                             dateTimeFormatYearNames, 2,
                                              DTF_YEAR_UNSET);
         if (s->year < 0) goto fail;
-        s->has_year_option = (s->year != DTF_YEAR_UNSET);
-        s->month = js_intl_get_string_option(ctx, options, CSTR("month"),
-                                              dtf_month_names, 5,
+        s->hasYearOption = (s->year != DTF_YEAR_UNSET);
+        s->month = jsIntlGetStringOption(context, options, CSTR("month"),
+                                              dateTimeFormatMonthNames, 5,
                                               DTF_MONTH_UNSET);
         if (s->month < 0) goto fail;
-        s->has_month_option = (s->month != DTF_MONTH_UNSET);
-        s->day = js_intl_get_string_option(ctx, options, CSTR("day"),
-                                            dtf_day_names, 2,
+        s->hasMonthOption = (s->month != DTF_MONTH_UNSET);
+        s->day = jsIntlGetStringOption(context, options, CSTR("day"),
+                                            dateTimeFormatDayNames, 2,
                                             DTF_DAY_UNSET);
         if (s->day < 0) goto fail;
-        s->has_day_option = (s->day != DTF_DAY_UNSET);
-        s->dayPeriod = js_intl_get_string_option(ctx, options, CSTR("dayPeriod"),
-                                                  dtf_dayperiod_names, 3,
+        s->hasDayOption = (s->day != DTF_DAY_UNSET);
+        s->dayPeriod = jsIntlGetStringOption(context, options, CSTR("dayPeriod"),
+                                                  dateTimeFormatDayperiodNames, 3,
                                                   DTF_DAYPERIOD_UNSET);
         if (s->dayPeriod < 0) goto fail;
-        s->hour = js_intl_get_string_option(ctx, options, CSTR("hour"),
-                                             dtf_hour_names, 2,
+        s->hour = jsIntlGetStringOption(context, options, CSTR("hour"),
+                                             dateTimeFormatHourNames, 2,
                                              DTF_HOUR_UNSET);
         if (s->hour < 0) goto fail;
-        s->minute = js_intl_get_string_option(ctx, options, CSTR("minute"),
-                                               dtf_minute_names, 2,
+        s->minute = jsIntlGetStringOption(context, options, CSTR("minute"),
+                                               dateTimeFormatMinuteNames, 2,
                                                DTF_MINUTE_UNSET);
         if (s->minute < 0) goto fail;
-        s->second = js_intl_get_string_option(ctx, options, CSTR("second"),
-                                               dtf_second_names, 2,
+        s->second = jsIntlGetStringOption(context, options, CSTR("second"),
+                                               dateTimeFormatSecondNames, 2,
                                                DTF_SECOND_UNSET);
         if (s->second < 0) goto fail;
 
         /* fractionalSecondDigits: GetNumberOption(options, prop, 1, 3, undefined) */
         {
             int fsd;
-            ret = js_intl_get_number_option(ctx, options, CSTR("fractionalSecondDigits"), &fsd, 1, 3);
-            if (ret < 0) goto fail;
-            if (ret > 0) {
+            returnValue = jsIntlGetNumberOption(context, options, CSTR("fractionalSecondDigits"), &fsd, 1, 3);
+            if (returnValue < 0) goto fail;
+            if (returnValue > 0) {
                 s->fractionalSecondDigits = fsd;
                 s->has_fractionalSecondDigits = 1;
             }
         }
 
-        s->timeZoneName = js_intl_get_string_option(ctx, options, CSTR("timeZoneName"),
-                                                      dtf_timezonename_names, 6,
+        s->timeZoneName = jsIntlGetStringOption(context, options, CSTR("timeZoneName"),
+                                                      dateTimeFormatTimezonenameNames, 6,
                                                       DTF_TIMEZONE_UNSET);
         if (s->timeZoneName < 0) goto fail;
 
         /* Step 37 (continued): formatMatcher */
-        s->formatMatcher = js_intl_get_string_option(ctx, options, CSTR("formatMatcher"),
-                                                      dtf_formatmatcher_names, 2,
+        s->formatMatcher = jsIntlGetStringOption(context, options, CSTR("formatMatcher"),
+                                                      dateTimeFormatFormatmatcherNames, 2,
                                                       DTF_FORMATMATCHER_UNSET);
         if (s->formatMatcher < 0) goto fail;
 
         /* Step 38: dateStyle */
         {
-            int ds_idx = js_intl_get_string_option(ctx, options, CSTR("dateStyle"),
-                                                    dtf_style_names, 4,
+            int dsIndex = jsIntlGetStringOption(context, options, CSTR("dateStyle"),
+                                                    dateTimeFormatStyleNames, 4,
                                                     DTF_STYLE_UNSET);
-            if (ds_idx < 0)
+            if (dsIndex < 0)
                 goto fail;
 
             /* Step 40: timeStyle */
-            int ts_idx = js_intl_get_string_option(ctx, options, CSTR("timeStyle"),
-                                                    dtf_style_names, 4,
+            int tsIndex = jsIntlGetStringOption(context, options, CSTR("timeStyle"),
+                                                    dateTimeFormatStyleNames, 4,
                                                     DTF_STYLE_UNSET);
-            if (ts_idx < 0)
+            if (tsIndex < 0)
                 goto fail;
 
-            int has_style = (ds_idx != DTF_STYLE_UNSET || ts_idx != DTF_STYLE_UNSET);
+            int hasStyle = (dsIndex != DTF_STYLE_UNSET || tsIndex != DTF_STYLE_UNSET);
 
-            if (has_style) {
+            if (hasStyle) {
                 static const CString conflicting[] = {
                     CSTR("weekday"), CSTR("era"), CSTR("year"), CSTR("month"), CSTR("day"),
                     CSTR("dayPeriod"), CSTR("hour"), CSTR("minute"), CSTR("second"),
@@ -2607,27 +2607,27 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
                 };
                 int i;
                 for (i = 0; i < 11; i++) {
-                    JSValue v = ctx->GetPropertyStr(options, conflicting[i]);
+                    JSValue v = context->GetPropertyStr(options, conflicting[i]);
                     if (JS_IsException(v))
                         goto fail;
-                    int is_undef = JS_IsUndefined(v);
-                    ctx->FreeValue(v);
-                    if (!is_undef) {
-                        ctx->ThrowTypeError("conflicting formatting option");
+                    int isUndef = JS_IsUndefined(v);
+                    context->FreeValue(v);
+                    if (!isUndef) {
+                        context->ThrowTypeError("conflicting formatting option");
                         goto fail;
                     }
                 }
-                if (ds_idx != DTF_STYLE_UNSET) {
+                if (dsIndex != DTF_STYLE_UNSET) {
                     s->year = DTF_YEAR_UNSET;
                     s->month = DTF_MONTH_UNSET;
                     s->day = DTF_DAY_UNSET;
-                    s->dateStyle = ds_idx;
+                    s->dateStyle = dsIndex;
                 }
-                if (ts_idx != DTF_STYLE_UNSET) {
+                if (tsIndex != DTF_STYLE_UNSET) {
                     s->hour = DTF_HOUR_UNSET;
                     s->minute = DTF_MINUTE_UNSET;
                     s->second = DTF_SECOND_UNSET;
-                    s->timeStyle = ts_idx;
+                    s->timeStyle = tsIndex;
                 }
             }
         }
@@ -2637,22 +2637,22 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
         if (!s->has_hourCycle && (s->hour != DTF_HOUR_UNSET || s->timeStyle != DTF_STYLE_UNSET)) {
             const char *p;
             /* Check for -u-hc- extension in the original locale string */
-            const char *hc_ext = strstr(s->locale, "-u-hc-");
-            if (hc_ext) {
-                hc_ext += 6;
-                if (!strncmp(hc_ext, "h11", 3) && (hc_ext[3] == '-' || hc_ext[3] == '\0'))
+            const char *hourCycleExtension = strstr(s->locale, "-u-hc-");
+            if (hourCycleExtension) {
+                hourCycleExtension += 6;
+                if (!strncmp(hourCycleExtension, "h11", 3) && (hourCycleExtension[3] == '-' || hourCycleExtension[3] == '\0'))
                     s->hourCycle = 0;
-                else if (!strncmp(hc_ext, "h12", 3) && (hc_ext[3] == '-' || hc_ext[3] == '\0'))
+                else if (!strncmp(hourCycleExtension, "h12", 3) && (hourCycleExtension[3] == '-' || hourCycleExtension[3] == '\0'))
                     s->hourCycle = 1;
-                else if (!strncmp(hc_ext, "h23", 3) && (hc_ext[3] == '-' || hc_ext[3] == '\0'))
+                else if (!strncmp(hourCycleExtension, "h23", 3) && (hourCycleExtension[3] == '-' || hourCycleExtension[3] == '\0'))
                     s->hourCycle = 2;
-                else if (!strncmp(hc_ext, "h24", 3) && (hc_ext[3] == '-' || hc_ext[3] == '\0'))
+                else if (!strncmp(hourCycleExtension, "h24", 3) && (hourCycleExtension[3] == '-' || hourCycleExtension[3] == '\0'))
                     s->hourCycle = 3;
                 else
-                    goto default_hc;
+                    goto defaultHourCycle;
                 s->has_hourCycle = 1;
             } else {
-            default_hc:
+            defaultHourCycle:
                 if (strstart(s->locale, "ja", &p) && (*p == '-' || *p == '\0'))
                     s->hourCycle = 2; /* h23 */
                 else if (strstart(s->locale, "de", &p) && (*p == '-' || *p == '\0'))
@@ -2663,83 +2663,83 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
             }
         }
 
-        ctx->FreeValue(options);
+        context->FreeValue(options);
         options = JS_UNDEFINED;
     }
 
     /* Rebuild locale with preserved Unicode extensions */
-    if (s->locale_canonical) {
-        int preserve_ca = 0, preserve_nu = 0, preserve_hc = 0;
+    if (s->localeCanonical) {
+        int preserveCa = 0, preserveNu = 0, preserveHourCycle = 0;
 
-        if (js_intl_locale_has_key(s->locale_canonical, "ca")) {
-            char *ext_val = js_intl_locale_get_unicode_key(ctx, s->locale_canonical, "ca");
-            if (ext_val && is_supported_calendar(ext_val)) {
-                int ext_cal = ti_calendar_string_to_enum(ext_val);
-                if (!s->has_calendar_option || ext_cal == s->calendar)
-                    preserve_ca = 1;
+        if (jsIntlLocaleHasKey(s->localeCanonical, "ca")) {
+            char *extensionValue = jsIntlLocaleGetUnicodeKey(context, s->localeCanonical, "ca");
+            if (extensionValue && isSupportedCalendar(extensionValue)) {
+                int extensionCalendar = tiCalendarStringToEnum(extensionValue);
+                if (!s->hasCalendarOption || extensionCalendar == s->calendar)
+                    preserveCa = 1;
             }
-            js_free(ctx, ext_val);
+            jsFree(context, extensionValue);
         }
-        if (js_intl_locale_has_key(s->locale_canonical, "nu")) {
-            char *ext_val = js_intl_locale_get_unicode_key(ctx, s->locale_canonical, "nu");
-            if (ext_val) {
-                int ext_ns = js_intl_string_to_numbering_system(ext_val);
-                if (!s->has_numberingSystem_option || ext_ns == s->numberingSystem)
-                    preserve_nu = 1;
-                js_free(ctx, ext_val);
+        if (jsIntlLocaleHasKey(s->localeCanonical, "nu")) {
+            char *extensionValue = jsIntlLocaleGetUnicodeKey(context, s->localeCanonical, "nu");
+            if (extensionValue) {
+                int extensionNanoseconds = jsIntlStringToNumberingSystem(extensionValue);
+                if (!s->has_numberingSystem_option || extensionNanoseconds == s->numberingSystem)
+                    preserveNu = 1;
+                jsFree(context, extensionValue);
             }
         }
-        if (js_intl_locale_has_key(s->locale_canonical, "hc")) {
-            char *ext_val = js_intl_locale_get_unicode_key(ctx, s->locale_canonical, "hc");
-            if (ext_val) {
-                int hc_valid = 0;
-                if (!strcmp(ext_val, "h11") || !strcmp(ext_val, "h12") ||
-                    !strcmp(ext_val, "h23") || !strcmp(ext_val, "h24"))
-                    hc_valid = 1;
-                if (hc_valid && !s->has_hour12 &&
-                    (!s->has_hourCycle_option || dtf_hourcycle_names[s->hourCycle].EqualsNul(ext_val)))
-                    preserve_hc = 1;
-                js_free(ctx, ext_val);
+        if (jsIntlLocaleHasKey(s->localeCanonical, "hc")) {
+            char *extensionValue = jsIntlLocaleGetUnicodeKey(context, s->localeCanonical, "hc");
+            if (extensionValue) {
+                int hourCycleValid = 0;
+                if (!strcmp(extensionValue, "h11") || !strcmp(extensionValue, "h12") ||
+                    !strcmp(extensionValue, "h23") || !strcmp(extensionValue, "h24"))
+                    hourCycleValid = 1;
+                if (hourCycleValid && !s->hasHour12 &&
+                    (!s->has_hourCycle_option || dateTimeFormatHourcycleNames[s->hourCycle].EqualsNul(extensionValue)))
+                    preserveHourCycle = 1;
+                jsFree(context, extensionValue);
             }
         }
 
-        if (preserve_ca || preserve_nu || preserve_hc) {
+        if (preserveCa || preserveNu || preserveHourCycle) {
             DynBuf db;
-            js_intl_dbuf_init(ctx, &db);
-            dbuf_putstr(&db, s->locale);
-            dbuf_put(&db, (uint8_t *)"-u", (size_t)2);
-            if (preserve_ca) {
-                char *v = js_intl_locale_get_unicode_key(ctx, s->locale_canonical, "ca");
+            jsIntlDynamicBufferInitialize(context, &db);
+            dynamicBufferPutstr(&db, s->locale);
+            dynamicBufferPut(&db, (uint8_t *)"-u", (size_t)2);
+            if (preserveCa) {
+                char *v = jsIntlLocaleGetUnicodeKey(context, s->localeCanonical, "ca");
                 if (v) {
-                    dbuf_put(&db, (uint8_t *)"-ca-", (size_t)4);
-                    dbuf_putstr(&db, v);
-                    js_free(ctx, v);
+                    dynamicBufferPut(&db, (uint8_t *)"-ca-", (size_t)4);
+                    dynamicBufferPutstr(&db, v);
+                    jsFree(context, v);
                 }
             }
-            if (preserve_nu) {
-                char *v = js_intl_locale_get_unicode_key(ctx, s->locale_canonical, "nu");
+            if (preserveNu) {
+                char *v = jsIntlLocaleGetUnicodeKey(context, s->localeCanonical, "nu");
                 if (v) {
-                    dbuf_put(&db, (uint8_t *)"-nu-", (size_t)4);
-                    dbuf_putstr(&db, v);
-                    js_free(ctx, v);
+                    dynamicBufferPut(&db, (uint8_t *)"-nu-", (size_t)4);
+                    dynamicBufferPutstr(&db, v);
+                    jsFree(context, v);
                 }
             }
-            if (preserve_hc) {
-                char *v = js_intl_locale_get_unicode_key(ctx, s->locale_canonical, "hc");
+            if (preserveHourCycle) {
+                char *v = jsIntlLocaleGetUnicodeKey(context, s->localeCanonical, "hc");
                 if (v) {
-                    dbuf_put(&db, (uint8_t *)"-hc-", (size_t)4);
-                    dbuf_putstr(&db, v);
-                    js_free(ctx, v);
+                    dynamicBufferPut(&db, (uint8_t *)"-hc-", (size_t)4);
+                    dynamicBufferPutstr(&db, v);
+                    jsFree(context, v);
                 }
             }
-            dbuf_put(&db, (uint8_t *)"", (size_t)1);
-            if (dbuf_error(&db)) {
-                dbuf_free(&db);
+            dynamicBufferPut(&db, (uint8_t *)"", (size_t)1);
+            if (dynamicBufferError(&db)) {
+                dynamicBufferFree(&db);
                 goto fail;
             }
-            js_free(ctx, s->locale);
-            s->locale = ctx->Strdup(CString::FromNul((char *)db.buf, CSTRING_MAX_LEN));
-            dbuf_free(&db);
+            jsFree(context, s->locale);
+            s->locale = context->Strdup(CString::FromNul((char *)db.buffer, CSTRING_MAX_LEN));
+            dynamicBufferFree(&db);
         }
     }
 
@@ -2771,49 +2771,49 @@ static JSValue js_datetimeformat_constructor(JSContext *ctx,
         }
     }
 
-    obj = ctx->CreateFromConstructor(new_target, js_datetimeformat_class_id);
-    if (JS_IsException(obj))
+    object = context->CreateFromConstructor(new_target, jsDatetimeformatClassId);
+    if (JS_IsException(object))
         goto fail;
-    JS_SetOpaque(obj, s);
+    JS_SetOpaque(object, s);
 
-    if (!is_new) {
+    if (!isNew) {
         /* ChainDateTimeFormat: if this is a DateTimeFormat instance, define fallback symbol */
-        JSValue ctor = ctx->GetContextValue(JS_INTL_CTOR_DATETIMEFORMAT);
-        int is_instance = ctx->OrdinaryIsInstanceOf(this_val, ctor);
-        ctx->FreeValue(ctor);
-        if (is_instance < 0) {
-            ctx->FreeValue(obj);
+        JSValue constructor = context->GetContextValue(JS_INTL_CTOR_DATETIMEFORMAT);
+        int isInstance = context->OrdinaryIsInstanceOf(thisValue, constructor);
+        context->FreeValue(constructor);
+        if (isInstance < 0) {
+            context->FreeValue(object);
             return JS_EXCEPTION;
         }
-        if (is_instance) {
-            JSValue sym = ctx->GetContextValue(JS_INTL_FALLBACK_SYMBOL);
-            if (JS_IsException(sym)) {
-                ctx->FreeValue(obj);
+        if (isInstance) {
+            JSValue symbol = context->GetContextValue(JS_INTL_FALLBACK_SYMBOL);
+            if (JS_IsException(symbol)) {
+                context->FreeValue(object);
                 return JS_EXCEPTION;
             }
-            if (!JS_IsUndefined(sym)) {
-                JSAtom sym_atom = ctx->ValueToAtom(sym);
-                ctx->DefinePropertyValue(this_val, sym_atom, ctx->DupValue(obj), 0);
-                ctx->FreeAtom(sym_atom);
+            if (!JS_IsUndefined(symbol)) {
+                JSAtom symbolAtom = context->ValueToAtom(symbol);
+                context->DefinePropertyValue(thisValue, symbolAtom, context->DupValue(object), 0);
+                context->FreeAtom(symbolAtom);
             }
-            ctx->FreeValue(sym);
-            ctx->FreeValue(obj);
-            return ctx->DupValue(this_val);
+            context->FreeValue(symbol);
+            context->FreeValue(object);
+            return context->DupValue(thisValue);
         }
     }
-    return obj;
+    return object;
  fail:
-    ctx->FreeValue(options);
-    js_free(ctx, s->locale);
-    js_free(ctx, s->locale_canonical);
-    js_free(ctx, s->timeZone);
-    js_free(ctx, s);
-    ctx->FreeValue(obj);
+    context->FreeValue(options);
+    jsFree(context, s->locale);
+    jsFree(context, s->localeCanonical);
+    jsFree(context, s->timeZone);
+    jsFree(context, s);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
 /* TimeClip as defined in ECMA-262 */
-static double time_clip(double x)
+static double timeClip(double x)
 {
     if (!isfinite(x))
         return NAN;
@@ -2822,14 +2822,14 @@ static double time_clip(double x)
     return trunc(x);
 }
 
-static int64_t datetime_now(JSContext *ctx)
+static int64_t datetimeNow(JSContext *context)
 {
     JSPalTime tv;
-    jspal_get_time(ctx->GetRuntime()->GetRuntimePal(), &tv);
+    jspal_get_time(context->GetRuntime()->GetRuntimePal(), &tv);
     return tv.tv_sec * 1000 + (tv.tv_usec / 1000);
 }
 
-static double dtf_iso_to_epoch_ms(int year, int month, int day,
+static double dateTimeFormatIsoToEpochMilliseconds(int year, int month, int day,
                                      int hour, int minute, int second, int ms)
 {
     static const int mdays[] = {0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
@@ -2853,448 +2853,448 @@ static double dtf_iso_to_epoch_ms(int year, int month, int day,
     return (double)((days - 719162) * 86400000LL + hour * 3600000LL + minute * 60000LL + second * 1000LL + ms);
 }
 
-static int datetimeformat_validate_date(JSContext *ctx, JSValueConst arg, double *pd, int *is_plain)
+static int datetimeformatValidateDate(JSContext *context, JSValueConst argument, double *pd, int *isPlain)
 {
-    if (is_plain)
-        *is_plain = 0;
+    if (isPlain)
+        *isPlain = 0;
 
-    if (JS_IsUndefined(arg)) {
-        ctx->ThrowTypeError("date argument is undefined");
+    if (JS_IsUndefined(argument)) {
+        context->ThrowTypeError("date argument is undefined");
         return -1;
     }
 
     /* Handle Temporal objects */
-    if (JS_IsObject(arg)) {
-        JSInstantData *instant = (JSInstantData*)JS_GetOpaque(arg, js_instant_class_id);
+    if (JS_IsObject(argument)) {
+        JSInstantData *instant = (JSInstantData*)JS_GetOpaque(argument, jsInstantClassId);
         if (instant) {
-            *pd = timespec_to_ms(&instant->ts);
-            if (is_plain)
-                *is_plain = 1;
-            goto do_clip;
+            *pd = timespecToMilliseconds(&instant->ts);
+            if (isPlain)
+                *isPlain = 1;
+            goto doClip;
         }
 
-        JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(arg, js_zoneddatetime_class_id);
+        JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(argument, jsZoneddatetimeClassId);
         if (zdt) {
-            *pd = timespec_to_ms(&zdt->ts);
-            goto do_clip;
+            *pd = timespecToMilliseconds(&zdt->ts);
+            goto doClip;
         }
 
-        JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(arg, js_plaindatetime_class_id);
+        JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(argument, jsPlaindatetimeClassId);
         if (pdt) {
-            *pd = dtf_iso_to_epoch_ms(pdt->year, pdt->month, pdt->day,
+            *pd = dateTimeFormatIsoToEpochMilliseconds(pdt->year, pdt->month, pdt->day,
                                        pdt->hour, pdt->minute, pdt->second, pdt->millisecond);
-            if (is_plain)
-                *is_plain = 1;
+            if (isPlain)
+                *isPlain = 1;
             return 0;
         }
 
-        JSPlainDateData *pdate = (JSPlainDateData*)JS_GetOpaque(arg, js_plaindate_class_id);
+        JSPlainDateData *pdate = (JSPlainDateData*)JS_GetOpaque(argument, jsPlaindateClassId);
         if (pdate) {
-            *pd = dtf_iso_to_epoch_ms(pdate->year, pdate->month, pdate->day, 12, 0, 0, 0);
-            if (is_plain)
-                *is_plain = 1;
+            *pd = dateTimeFormatIsoToEpochMilliseconds(pdate->year, pdate->month, pdate->day, 12, 0, 0, 0);
+            if (isPlain)
+                *isPlain = 1;
             return 0;
         }
 
-        JSPlainTimeData *pt = (JSPlainTimeData*)JS_GetOpaque(arg, js_plaintime_class_id);
+        JSPlainTimeData *pt = (JSPlainTimeData*)JS_GetOpaque(argument, jsPlaintimeClassId);
         if (pt) {
-            *pd = dtf_iso_to_epoch_ms(1970, 1, 1, pt->hour, pt->minute, pt->second, pt->millisecond);
-            if (is_plain)
-                *is_plain = 1;
+            *pd = dateTimeFormatIsoToEpochMilliseconds(1970, 1, 1, pt->hour, pt->minute, pt->second, pt->millisecond);
+            if (isPlain)
+                *isPlain = 1;
             return 0;
         }
 
-        JSPlainYearMonthData *pym = (JSPlainYearMonthData*)JS_GetOpaque(arg, js_plainyearmonth_class_id);
+        JSPlainYearMonthData *pym = (JSPlainYearMonthData*)JS_GetOpaque(argument, jsPlainyearmonthClassId);
         if (pym) {
-            *pd = dtf_iso_to_epoch_ms(pym->iso_year, pym->iso_month, pym->iso_day, 12, 0, 0, 0);
-            if (is_plain)
-                *is_plain = 1;
+            *pd = dateTimeFormatIsoToEpochMilliseconds(pym->isoYear, pym->isoMonth, pym->isoDay, 12, 0, 0, 0);
+            if (isPlain)
+                *isPlain = 1;
             return 0;
         }
 
-        JSPlainMonthDayData *pmd = (JSPlainMonthDayData*)JS_GetOpaque(arg, js_plainmonthday_class_id);
+        JSPlainMonthDayData *pmd = (JSPlainMonthDayData*)JS_GetOpaque(argument, jsPlainmonthdayClassId);
         if (pmd) {
-            *pd = dtf_iso_to_epoch_ms(pmd->iso_year, pmd->iso_month, pmd->iso_day, 12, 0, 0, 0);
-            if (is_plain)
-                *is_plain = 1;
+            *pd = dateTimeFormatIsoToEpochMilliseconds(pmd->isoYear, pmd->isoMonth, pmd->isoDay, 12, 0, 0, 0);
+            if (isPlain)
+                *isPlain = 1;
             return 0;
         }
     }
 
     {
-        int ret = ctx->ToFloat64(pd, arg);
-        if (ret < 0)
+        int returnValue = context->ToFloat64(pd, argument);
+        if (returnValue < 0)
             return -1;
     }
-do_clip:
-    *pd = time_clip(*pd);
+doClip:
+    *pd = timeClip(*pd);
     if (isnan(*pd)) {
-        ctx->ThrowRangeError("Invalid time value");
+        context->ThrowRangeError("Invalid time value");
         return -1;
     }
     return 0;
 }
 
 /* bound format function */
-static JSValue js_datetimeformat_bound_format(JSContext *ctx, JSValueConst this_val,
-                                               int argc, JSValueConst *argv,
-                                               int magic, JSValue *func_data)
+static JSValue jsDatetimeformatBoundFormat(JSContext *context, JSValueConst thisValue,
+                                               int argumentCount, JSValueConst *argumentValues,
+                                               int magic, JSValue *functionData)
 {
-    JSDateTimeFormatData *s = (JSDateTimeFormatData*)JS_GetOpaque(func_data[0], js_datetimeformat_class_id);
+    JSDateTimeFormatData *s = (JSDateTimeFormatData*)JS_GetOpaque(functionData[0], jsDatetimeformatClassId);
     double d;
-    int is_plain = 0;
+    int isPlain = 0;
 
     if (!s)
-        return ctx->ThrowTypeError("DateTimeFormat object expected");
+        return context->ThrowTypeError("DateTimeFormat object expected");
 
-    if (argc == 0 || JS_IsUndefined(argv[0])) {
-        d = time_clip((double)datetime_now(ctx));
+    if (argumentCount == 0 || JS_IsUndefined(argumentValues[0])) {
+        d = timeClip((double)datetimeNow(context));
     } else {
-        if (JS_IsObject(argv[0])) {
-            if (dtf_check_temporal_overlap(ctx, s, argv[0]) < 0)
+        if (JS_IsObject(argumentValues[0])) {
+            if (dateTimeFormatCheckTemporalOverlap(context, s, argumentValues[0]) < 0)
                 return JS_EXCEPTION;
         }
-        if (datetimeformat_validate_date(ctx, argv[0], &d, &is_plain) < 0)
+        if (datetimeformatValidateDate(context, argumentValues[0], &d, &isPlain) < 0)
             return JS_EXCEPTION;
     }
-    if (is_plain) {
-        JSDateTimeFormatData s_copy = *s;
-        if (JS_GetOpaque(argv[0], js_plaindate_class_id) ||
-            JS_GetOpaque(argv[0], js_plaintime_class_id) ||
-            JS_GetOpaque(argv[0], js_plainyearmonth_class_id) ||
-            JS_GetOpaque(argv[0], js_plainmonthday_class_id) ||
-            JS_GetOpaque(argv[0], js_plaindatetime_class_id)) {
-            s_copy.timeZone = (char *)"+00:00";
-            s_copy.timeZoneName = DTF_TIMEZONE_UNSET;
+    if (isPlain) {
+        JSDateTimeFormatData sCopy = *s;
+        if (JS_GetOpaque(argumentValues[0], jsPlaindateClassId) ||
+            JS_GetOpaque(argumentValues[0], jsPlaintimeClassId) ||
+            JS_GetOpaque(argumentValues[0], jsPlainyearmonthClassId) ||
+            JS_GetOpaque(argumentValues[0], jsPlainmonthdayClassId) ||
+            JS_GetOpaque(argumentValues[0], jsPlaindatetimeClassId)) {
+            sCopy.timeZone = (char *)"+00:00";
+            sCopy.timeZoneName = DTF_TIMEZONE_UNSET;
         }
-        dtf_resolve_style_for_temporal(&s_copy, argv[0]);
-        return dtf_format_date(ctx, &s_copy, d, 0);
+        dateTimeFormatResolveStyleForTemporal(&sCopy, argumentValues[0]);
+        return dateTimeFormatFormatDate(context, &sCopy, d, 0);
     }
-    return dtf_format_date(ctx, s, d, 0);
+    return dateTimeFormatFormatDate(context, s, d, 0);
 }
 
 /* getter for Intl.DateTimeFormat.prototype.format */
-static JSValue js_datetimeformat_get_format(JSContext *ctx, JSValueConst this_val)
+static JSValue jsDatetimeformatGetFormat(JSContext *context, JSValueConst thisValue)
 {
-    JSValue func_data[1];
-    JSValue unwrapped = js_datetimeformat_unwrap(ctx, this_val);
+    JSValue functionData[1];
+    JSValue unwrapped = jsDatetimeformatUnwrap(context, thisValue);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    JSDateTimeFormatData *s = (JSDateTimeFormatData*)ctx->GetOpaque2(unwrapped, js_datetimeformat_class_id);
+    JSDateTimeFormatData *s = (JSDateTimeFormatData*)context->GetOpaque2(unwrapped, jsDatetimeformatClassId);
     if (!s) {
-        ctx->FreeValue(unwrapped);
+        context->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
 
-    func_data[0] = unwrapped;
-    JSValue ret = ctx->NewCFunctionData((JSCFunctionData *)js_datetimeformat_bound_format,
-                                1, 0, 1, func_data);
-    ctx->FreeValue(unwrapped);
-    return ret;
+    functionData[0] = unwrapped;
+    JSValue returnValue = context->NewCFunctionData((JSCFunctionData *)jsDatetimeformatBoundFormat,
+                                1, 0, 1, functionData);
+    context->FreeValue(unwrapped);
+    return returnValue;
 }
 
-static JSValue js_datetimeformat_formatToParts(JSContext *ctx, JSValueConst this_val,
-                                                  int argc, JSValueConst *argv)
+static JSValue js_datetimeformat_formatToParts(JSContext *context, JSValueConst thisValue,
+                                                  int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue unwrapped = js_datetimeformat_unwrap(ctx, this_val);
+    JSValue unwrapped = jsDatetimeformatUnwrap(context, thisValue);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    JSDateTimeFormatData *s = (JSDateTimeFormatData*)ctx->GetOpaque2(unwrapped, js_datetimeformat_class_id);
+    JSDateTimeFormatData *s = (JSDateTimeFormatData*)context->GetOpaque2(unwrapped, jsDatetimeformatClassId);
     double d;
-    int is_plain = 0;
+    int isPlain = 0;
     if (!s) {
-        ctx->FreeValue(unwrapped);
+        context->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
-    if (argc == 0 || JS_IsUndefined(argv[0])) {
-        d = time_clip((double)datetime_now(ctx));
+    if (argumentCount == 0 || JS_IsUndefined(argumentValues[0])) {
+        d = timeClip((double)datetimeNow(context));
     } else {
-        if (JS_IsObject(argv[0])) {
-            if (dtf_check_temporal_overlap(ctx, s, argv[0]) < 0) {
-                ctx->FreeValue(unwrapped);
+        if (JS_IsObject(argumentValues[0])) {
+            if (dateTimeFormatCheckTemporalOverlap(context, s, argumentValues[0]) < 0) {
+                context->FreeValue(unwrapped);
                 return JS_EXCEPTION;
             }
         }
-        if (datetimeformat_validate_date(ctx, argv[0], &d, &is_plain) < 0) {
-            ctx->FreeValue(unwrapped);
+        if (datetimeformatValidateDate(context, argumentValues[0], &d, &isPlain) < 0) {
+            context->FreeValue(unwrapped);
             return JS_EXCEPTION;
         }
     }
-    if (is_plain) {
-        JSDateTimeFormatData s_copy = *s;
-        if (JS_GetOpaque(argv[0], js_plaindate_class_id) ||
-            JS_GetOpaque(argv[0], js_plaintime_class_id) ||
-            JS_GetOpaque(argv[0], js_plainyearmonth_class_id) ||
-            JS_GetOpaque(argv[0], js_plainmonthday_class_id) ||
-            JS_GetOpaque(argv[0], js_plaindatetime_class_id)) {
-            s_copy.timeZone = (char *)"+00:00";
-            s_copy.timeZoneName = DTF_TIMEZONE_UNSET;
+    if (isPlain) {
+        JSDateTimeFormatData sCopy = *s;
+        if (JS_GetOpaque(argumentValues[0], jsPlaindateClassId) ||
+            JS_GetOpaque(argumentValues[0], jsPlaintimeClassId) ||
+            JS_GetOpaque(argumentValues[0], jsPlainyearmonthClassId) ||
+            JS_GetOpaque(argumentValues[0], jsPlainmonthdayClassId) ||
+            JS_GetOpaque(argumentValues[0], jsPlaindatetimeClassId)) {
+            sCopy.timeZone = (char *)"+00:00";
+            sCopy.timeZoneName = DTF_TIMEZONE_UNSET;
         }
-        dtf_resolve_style_for_temporal(&s_copy, argv[0]);
-        JSValue ret = dtf_format_date(ctx, &s_copy, d, 1);
-        ctx->FreeValue(unwrapped);
-        return ret;
+        dateTimeFormatResolveStyleForTemporal(&sCopy, argumentValues[0]);
+        JSValue returnValue = dateTimeFormatFormatDate(context, &sCopy, d, 1);
+        context->FreeValue(unwrapped);
+        return returnValue;
     }
-    JSValue ret = dtf_format_date(ctx, s, d, 1);
-    ctx->FreeValue(unwrapped);
-    return ret;
+    JSValue returnValue = dateTimeFormatFormatDate(context, s, d, 1);
+    context->FreeValue(unwrapped);
+    return returnValue;
 }
 
 /* Compare two part objects by type and value */
-static int dtf_part_equal(JSContext *ctx, JSValue a, JSValue b)
+static int dateTimeFormatPartEqual(JSContext *context, JSValue a, JSValue b)
 {
-    JSValue ta = ctx->GetPropertyStr(a, CSTR("type"));
-    JSValue tb = ctx->GetPropertyStr(b, CSTR("type"));
-    JSValue va = ctx->GetPropertyStr(a, CSTR("value"));
-    JSValue vb = ctx->GetPropertyStr(b, CSTR("value"));
-    int res = 0;
+    JSValue ta = context->GetPropertyStr(a, CSTR("type"));
+    JSValue tb = context->GetPropertyStr(b, CSTR("type"));
+    JSValue va = context->GetPropertyStr(a, CSTR("value"));
+    JSValue vb = context->GetPropertyStr(b, CSTR("value"));
+    int result = 0;
     const char *ca, *cb, *cva, *cvb;
 
     if (JS_IsException(ta) || JS_IsException(tb) || JS_IsException(va) || JS_IsException(vb))
         goto done;
 
-    ca = ctx->ToCString(ta);
-    cb = ctx->ToCString(tb);
-    cva = ctx->ToCString(va);
-    cvb = ctx->ToCString(vb);
+    ca = context->ToCString(ta);
+    cb = context->ToCString(tb);
+    cva = context->ToCString(va);
+    cvb = context->ToCString(vb);
 
     if (ca && cb && cva && cvb)
-        res = !strcmp(ca, cb) && !strcmp(cva, cvb);
+        result = !strcmp(ca, cb) && !strcmp(cva, cvb);
 
-    ctx->FreeCString(ca);
-    ctx->FreeCString(cb);
-    ctx->FreeCString(cva);
-    ctx->FreeCString(cvb);
+    context->FreeCString(ca);
+    context->FreeCString(cb);
+    context->FreeCString(cva);
+    context->FreeCString(cvb);
 
 done:
-    ctx->FreeValue(ta);
-    ctx->FreeValue(tb);
-    ctx->FreeValue(va);
-    ctx->FreeValue(vb);
-    return res;
+    context->FreeValue(ta);
+    context->FreeValue(tb);
+    context->FreeValue(va);
+    context->FreeValue(vb);
+    return result;
 }
 
 /* Append string values of parts[start] to parts[end-1] into db */
-static int dtf_append_parts_string(JSContext *ctx, JSValue arr, int start, int end, DynBuf *db)
+static int dateTimeFormatAppendPartsString(JSContext *context, JSValue array, int start, int end, DynBuf *db)
 {
     int i;
     for (i = start; i < end; i++) {
-        JSValue item = ctx->GetPropertyUint32(arr, (uint32_t)i);
+        JSValue item = context->GetPropertyUint32(array, (uint32_t)i);
         if (JS_IsException(item))
             return -1;
         {
-            JSValue val = ctx->GetPropertyStr(item, CSTR("value"));
-            const char *str = ctx->ToCString(val);
+            JSValue value = context->GetPropertyStr(item, CSTR("value"));
+            const char *str = context->ToCString(value);
             if (str)
-                dbuf_putstr(db, str);
-            ctx->FreeCString(str);
-            ctx->FreeValue(val);
+                dynamicBufferPutstr(db, str);
+            context->FreeCString(str);
+            context->FreeValue(value);
         }
-        ctx->FreeValue(item);
+        context->FreeValue(item);
     }
     return 0;
 }
 
-static JSValue js_datetimeformat_formatRange(JSContext *ctx, JSValueConst this_val,
-                                              int argc, JSValueConst *argv)
+static JSValue js_datetimeformat_formatRange(JSContext *context, JSValueConst thisValue,
+                                              int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue unwrapped = js_datetimeformat_unwrap(ctx, this_val);
+    JSValue unwrapped = jsDatetimeformatUnwrap(context, thisValue);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    JSDateTimeFormatData *s = (JSDateTimeFormatData*)ctx->GetOpaque2(unwrapped, js_datetimeformat_class_id);
-    JSDateTimeFormatData *s_use = s;
-    JSDateTimeFormatData s_copy;
-    JSValue start, end, ret;
+    JSDateTimeFormatData *s = (JSDateTimeFormatData*)context->GetOpaque2(unwrapped, jsDatetimeformatClassId);
+    JSDateTimeFormatData *sUse = s;
+    JSDateTimeFormatData sCopy;
+    JSValue start, end, returnValue;
     DynBuf db;
     double x, y;
     if (!s) {
-        ctx->FreeValue(unwrapped);
+        context->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
-    if (JS_IsUndefined(argv[0]) || JS_IsUndefined(argv[1])) {
-        ctx->FreeValue(unwrapped);
-        return ctx->ThrowTypeError("date argument is undefined");
+    if (JS_IsUndefined(argumentValues[0]) || JS_IsUndefined(argumentValues[1])) {
+        context->FreeValue(unwrapped);
+        return context->ThrowTypeError("date argument is undefined");
     }
     {
         BOOL t0, t1, c0, c1;
-        if (dtf_to_datetimeformattable(ctx, argv[0], &x, &t0, &c0) < 0) {
-            ctx->FreeValue(unwrapped);
+        if (dateTimeFormatToDatetimeformattable(context, argumentValues[0], &x, &t0, &c0) < 0) {
+            context->FreeValue(unwrapped);
             return JS_EXCEPTION;
         }
-        if (dtf_to_datetimeformattable(ctx, argv[1], &y, &t1, &c1) < 0) {
-            ctx->FreeValue(unwrapped);
+        if (dateTimeFormatToDatetimeformattable(context, argumentValues[1], &y, &t1, &c1) < 0) {
+            context->FreeValue(unwrapped);
             return JS_EXCEPTION;
         }
-        if (t0 != t1 || (t0 && !dtf_same_temporal_type(ctx, argv[0], argv[1]))) {
-            ctx->FreeValue(unwrapped);
-            return ctx->ThrowTypeError("cannot format range between different types");
+        if (t0 != t1 || (t0 && !dateTimeFormatSameTemporalType(context, argumentValues[0], argumentValues[1]))) {
+            context->FreeValue(unwrapped);
+            return context->ThrowTypeError("cannot format range between different types");
         }
         if (t0) {
-            int cal0 = dtf_get_temporal_calendar(ctx, argv[0]);
-            int cal1 = dtf_get_temporal_calendar(ctx, argv[1]);
+            int cal0 = dateTimeFormatGetTemporalCalendar(context, argumentValues[0]);
+            int cal1 = dateTimeFormatGetTemporalCalendar(context, argumentValues[1]);
             if (cal0 != cal1) {
-                ctx->FreeValue(unwrapped);
-                return ctx->ThrowRangeError("cannot format range between different calendars");
+                context->FreeValue(unwrapped);
+                return context->ThrowRangeError("cannot format range between different calendars");
             }
-            if (dtf_check_temporal_overlap(ctx, s, argv[0]) < 0) {
-                ctx->FreeValue(unwrapped);
+            if (dateTimeFormatCheckTemporalOverlap(context, s, argumentValues[0]) < 0) {
+                context->FreeValue(unwrapped);
                 return JS_EXCEPTION;
             }
-            if (dtf_check_temporal_overlap(ctx, s, argv[1]) < 0) {
-                ctx->FreeValue(unwrapped);
+            if (dateTimeFormatCheckTemporalOverlap(context, s, argumentValues[1]) < 0) {
+                context->FreeValue(unwrapped);
                 return JS_EXCEPTION;
             }
-            if (JS_GetOpaque(argv[0], js_plaindate_class_id) ||
-                JS_GetOpaque(argv[0], js_plaintime_class_id) ||
-                JS_GetOpaque(argv[0], js_plainyearmonth_class_id) ||
-                JS_GetOpaque(argv[0], js_plainmonthday_class_id) ||
-                JS_GetOpaque(argv[0], js_plaindatetime_class_id)) {
-                s_copy = *s;
-                s_copy.timeZone = (char *)"+00:00";
-                s_copy.timeZoneName = DTF_TIMEZONE_UNSET;
-                s_use = &s_copy;
+            if (JS_GetOpaque(argumentValues[0], jsPlaindateClassId) ||
+                JS_GetOpaque(argumentValues[0], jsPlaintimeClassId) ||
+                JS_GetOpaque(argumentValues[0], jsPlainyearmonthClassId) ||
+                JS_GetOpaque(argumentValues[0], jsPlainmonthdayClassId) ||
+                JS_GetOpaque(argumentValues[0], jsPlaindatetimeClassId)) {
+                sCopy = *s;
+                sCopy.timeZone = (char *)"+00:00";
+                sCopy.timeZoneName = DTF_TIMEZONE_UNSET;
+                sUse = &sCopy;
             }
         }
         if (c0) {
-            x = time_clip(x);
+            x = timeClip(x);
             if (isnan(x)) {
-                ctx->FreeValue(unwrapped);
-                ctx->ThrowRangeError("Invalid time value");
+                context->FreeValue(unwrapped);
+                context->ThrowRangeError("Invalid time value");
                 return JS_EXCEPTION;
             }
         }
         if (c1) {
-            y = time_clip(y);
+            y = timeClip(y);
             if (isnan(y)) {
-                ctx->FreeValue(unwrapped);
-                ctx->ThrowRangeError("Invalid time value");
+                context->FreeValue(unwrapped);
+                context->ThrowRangeError("Invalid time value");
                 return JS_EXCEPTION;
             }
         }
     }
 
-    dtf_resolve_style_for_temporal(s_use, argv[0]);
+    dateTimeFormatResolveStyleForTemporal(sUse, argumentValues[0]);
 
-    start = dtf_format_date(ctx, s_use, x, 0);
+    start = dateTimeFormatFormatDate(context, sUse, x, 0);
     if (JS_IsException(start)) {
-        ctx->FreeValue(unwrapped);
+        context->FreeValue(unwrapped);
         return start;
     }
-    end = dtf_format_date(ctx, s_use, y, 0);
+    end = dateTimeFormatFormatDate(context, sUse, y, 0);
     if (JS_IsException(end)) {
-        ctx->FreeValue(unwrapped);
-        ctx->FreeValue(start);
+        context->FreeValue(unwrapped);
+        context->FreeValue(start);
         return end;
     }
 
     {
-        const char *start_c = ctx->ToCString(start);
-        const char *end_c = ctx->ToCString(end);
-        int same = start_c && end_c && strcmp(start_c, end_c) == 0;
-        ctx->FreeCString(start_c);
-        ctx->FreeCString(end_c);
+        const char *startC = context->ToCString(start);
+        const char *endC = context->ToCString(end);
+        int same = startC && endC && strcmp(startC, endC) == 0;
+        context->FreeCString(startC);
+        context->FreeCString(endC);
         if (same) {
-            ctx->FreeValue(end);
-            ctx->FreeValue(unwrapped);
+            context->FreeValue(end);
+            context->FreeValue(unwrapped);
             return start;
         }
     }
 
     {
-        int weekday_opt, year_opt, month_opt, day_opt;
-        int hour_opt, minute_opt, second_opt, tzname_opt;
-        int can_share = 0;
+        int weekdayOpt, yearOpt, monthOpt, dayOpt;
+        int hourOpt, minuteOpt, secondOpt, tznameOpt;
+        int canShare = 0;
         DTFDateFields fx, fy;
-        dtf_expand_styles(s_use, &weekday_opt, &year_opt, &month_opt, &day_opt,
-                          &hour_opt, &minute_opt, &second_opt, &tzname_opt);
-        dtf_extract_fields(x, s_use->timeZone, &fx);
-        dtf_extract_fields(y, s_use->timeZone, &fy);
+        dateTimeFormatExpandStyles(sUse, &weekdayOpt, &yearOpt, &monthOpt, &dayOpt,
+                          &hourOpt, &minuteOpt, &secondOpt, &tznameOpt);
+        dateTimeFormatExtractFields(x, sUse->timeZone, &fx);
+        dateTimeFormatExtractFields(y, sUse->timeZone, &fy);
         {
-            int has_date = (year_opt != DTF_YEAR_UNSET || month_opt != DTF_MONTH_UNSET || day_opt != DTF_DAY_UNSET);
-            if (fx.year == fy.year && fx.month == fy.month && fx.day == fy.day && has_date) {
-                can_share = 1;
-            } else if (month_opt == DTF_MONTH_SHORT || month_opt == DTF_MONTH_LONG) {
-                can_share = 1;
+            int hasDate = (yearOpt != DTF_YEAR_UNSET || monthOpt != DTF_MONTH_UNSET || dayOpt != DTF_DAY_UNSET);
+            if (fx.year == fy.year && fx.month == fy.month && fx.day == fy.day && hasDate) {
+                canShare = 1;
+            } else if (monthOpt == DTF_MONTH_SHORT || monthOpt == DTF_MONTH_LONG) {
+                canShare = 1;
             }
         }
 
-        if (can_share) {
-            JSValue start_arr, end_arr;
-            int start_len = 0, end_len = 0;
+        if (canShare) {
+            JSValue startArray, endArray;
+            int startLength = 0, endLength = 0;
             int prefix_len = 0, suffix_len = 0;
-            int first_diff = 0, last_diff = -1, i;
-            int largest_diff = -1; /* 0=day, 1=month, 2=year */
+            int firstDiff = 0, lastDiff = -1, i;
+            int largestDiff = -1; /* 0=day, 1=month, 2=year */
 
-            start_arr = dtf_format_date(ctx, s_use, x, 1);
-            if (JS_IsException(start_arr))
-                goto range_fail;
-            end_arr = dtf_format_date(ctx, s_use, y, 1);
-            if (JS_IsException(end_arr)) {
-                ctx->FreeValue(start_arr);
-                goto range_fail;
+            startArray = dateTimeFormatFormatDate(context, sUse, x, 1);
+            if (JS_IsException(startArray))
+                goto rangeFail;
+            endArray = dateTimeFormatFormatDate(context, sUse, y, 1);
+            if (JS_IsException(endArray)) {
+                context->FreeValue(startArray);
+                goto rangeFail;
             }
 
             {
-                JSValue len_val = ctx->GetPropertyStr(start_arr, CSTR("length"));
-                if (!JS_IsException(len_val)) {
-                    ctx->ToInt32(&start_len, len_val);
-                    ctx->FreeValue(len_val);
+                JSValue lengthValue = context->GetPropertyStr(startArray, CSTR("length"));
+                if (!JS_IsException(lengthValue)) {
+                    context->ToInt32(&startLength, lengthValue);
+                    context->FreeValue(lengthValue);
                 }
             }
             {
-                JSValue len_val = ctx->GetPropertyStr(end_arr, CSTR("length"));
-                if (!JS_IsException(len_val)) {
-                    ctx->ToInt32(&end_len, len_val);
-                    ctx->FreeValue(len_val);
+                JSValue lengthValue = context->GetPropertyStr(endArray, CSTR("length"));
+                if (!JS_IsException(lengthValue)) {
+                    context->ToInt32(&endLength, lengthValue);
+                    context->FreeValue(lengthValue);
                 }
             }
 
             /* find first and last differing part */
-                for (i = 0; i < start_len && i < end_len; i++) {
-                    JSValue a = ctx->GetPropertyUint32(start_arr, (uint32_t)i);
-                    JSValue b = ctx->GetPropertyUint32(end_arr, (uint32_t)i);
-                    int eq = dtf_part_equal(ctx, a, b);
-                    ctx->FreeValue(a);
-                    ctx->FreeValue(b);
+                for (i = 0; i < startLength && i < endLength; i++) {
+                    JSValue a = context->GetPropertyUint32(startArray, (uint32_t)i);
+                    JSValue b = context->GetPropertyUint32(endArray, (uint32_t)i);
+                    int eq = dateTimeFormatPartEqual(context, a, b);
+                    context->FreeValue(a);
+                    context->FreeValue(b);
                     if (!eq) {
-                        if (last_diff == -1)
-                            first_diff = i;
-                        last_diff = i;
+                        if (lastDiff == -1)
+                            firstDiff = i;
+                        lastDiff = i;
                     }
                 }
-                if (last_diff == -1) {
+                if (lastDiff == -1) {
                     /* no differences found, check if index 0 differs */
-                    JSValue a = ctx->GetPropertyUint32(start_arr, (uint32_t)0);
-                    JSValue b = ctx->GetPropertyUint32(end_arr, (uint32_t)0);
-                    if (!dtf_part_equal(ctx, a, b)) {
-                        first_diff = 0;
-                        last_diff = 0;
+                    JSValue a = context->GetPropertyUint32(startArray, (uint32_t)0);
+                    JSValue b = context->GetPropertyUint32(endArray, (uint32_t)0);
+                    if (!dateTimeFormatPartEqual(context, a, b)) {
+                        firstDiff = 0;
+                        lastDiff = 0;
                     }
-                    ctx->FreeValue(a);
-                    ctx->FreeValue(b);
+                    context->FreeValue(a);
+                    context->FreeValue(b);
                 }
 
                 if (fx.year != fy.year)
-                    largest_diff = 2;
+                    largestDiff = 2;
                 else if (fx.month != fy.month)
-                    largest_diff = 1;
+                    largestDiff = 1;
                 else if (fx.day != fy.day)
-                    largest_diff = 0;
+                    largestDiff = 0;
                 else
-                    largest_diff = -1;
-                if (largest_diff == 2) {
+                    largestDiff = -1;
+                if (largestDiff == 2) {
                     prefix_len = 0;
                     suffix_len = 0;
-                } else if (largest_diff == 1) {
+                } else if (largestDiff == 1) {
                     prefix_len = 0;
                     /* suffix = matching parts after last_diff */
                     suffix_len = 0;
-                    for (i = last_diff + 1; i < start_len && i < end_len; i++) {
-                        JSValue a = ctx->GetPropertyUint32(start_arr, (uint32_t)i);
-                        JSValue b = ctx->GetPropertyUint32(end_arr, (uint32_t)i);
-                        int eq = dtf_part_equal(ctx, a, b);
-                        ctx->FreeValue(a);
-                        ctx->FreeValue(b);
+                    for (i = lastDiff + 1; i < startLength && i < endLength; i++) {
+                        JSValue a = context->GetPropertyUint32(startArray, (uint32_t)i);
+                        JSValue b = context->GetPropertyUint32(endArray, (uint32_t)i);
+                        int eq = dateTimeFormatPartEqual(context, a, b);
+                        context->FreeValue(a);
+                        context->FreeValue(b);
                         if (eq)
                             suffix_len++;
                         else
@@ -3302,14 +3302,14 @@ static JSValue js_datetimeformat_formatRange(JSContext *ctx, JSValueConst this_v
                     }
                 } else {
                     /* day differs: prefix up to first_diff, suffix after last_diff */
-                    prefix_len = first_diff;
+                    prefix_len = firstDiff;
                     suffix_len = 0;
-                    for (i = last_diff + 1; i < start_len && i < end_len; i++) {
-                        JSValue a = ctx->GetPropertyUint32(start_arr, (uint32_t)i);
-                        JSValue b = ctx->GetPropertyUint32(end_arr, (uint32_t)i);
-                        int eq = dtf_part_equal(ctx, a, b);
-                        ctx->FreeValue(a);
-                        ctx->FreeValue(b);
+                    for (i = lastDiff + 1; i < startLength && i < endLength; i++) {
+                        JSValue a = context->GetPropertyUint32(startArray, (uint32_t)i);
+                        JSValue b = context->GetPropertyUint32(endArray, (uint32_t)i);
+                        int eq = dateTimeFormatPartEqual(context, a, b);
+                        context->FreeValue(a);
+                        context->FreeValue(b);
                         if (eq)
                             suffix_len++;
                         else
@@ -3317,296 +3317,296 @@ static JSValue js_datetimeformat_formatRange(JSContext *ctx, JSValueConst this_v
                     }
                 }
 
-            js_intl_dbuf_init(ctx, &db);
-            if (dtf_append_parts_string(ctx, start_arr, 0, prefix_len, &db) < 0)
-                goto parts_fail;
-            if (dtf_append_parts_string(ctx, start_arr, prefix_len, start_len - suffix_len, &db) < 0)
-                goto parts_fail;
-            dbuf_put(&db, (uint8_t *)" \xE2\x80\x93 ", (size_t)5); /* " – " */
-            if (dtf_append_parts_string(ctx, end_arr, prefix_len, end_len - suffix_len, &db) < 0)
-                goto parts_fail;
-            if (dtf_append_parts_string(ctx, end_arr, end_len - suffix_len, end_len, &db) < 0)
-                goto parts_fail;
+            jsIntlDynamicBufferInitialize(context, &db);
+            if (dateTimeFormatAppendPartsString(context, startArray, 0, prefix_len, &db) < 0)
+                goto partsFail;
+            if (dateTimeFormatAppendPartsString(context, startArray, prefix_len, startLength - suffix_len, &db) < 0)
+                goto partsFail;
+            dynamicBufferPut(&db, (uint8_t *)" \xE2\x80\x93 ", (size_t)5); /* " – " */
+            if (dateTimeFormatAppendPartsString(context, endArray, prefix_len, endLength - suffix_len, &db) < 0)
+                goto partsFail;
+            if (dateTimeFormatAppendPartsString(context, endArray, endLength - suffix_len, endLength, &db) < 0)
+                goto partsFail;
 
-            if (dbuf_error(&db))
-                goto parts_fail;
-            ret = ctx->NewStringLen((char *)db.buf, db.size);
-            dbuf_free(&db);
-            ctx->FreeValue(start_arr);
-            ctx->FreeValue(end_arr);
-            ctx->FreeValue(start);
-            ctx->FreeValue(end);
-            ctx->FreeValue(unwrapped);
-            return ret;
+            if (dynamicBufferError(&db))
+                goto partsFail;
+            returnValue = context->NewStringLen((char *)db.buffer, db.size);
+            dynamicBufferFree(&db);
+            context->FreeValue(startArray);
+            context->FreeValue(endArray);
+            context->FreeValue(start);
+            context->FreeValue(end);
+            context->FreeValue(unwrapped);
+            return returnValue;
 
-        parts_fail:
-            dbuf_free(&db);
-            ctx->FreeValue(start_arr);
-            ctx->FreeValue(end_arr);
-        range_fail:
-            ctx->FreeValue(start);
-            ctx->FreeValue(end);
-            ctx->FreeValue(unwrapped);
+        partsFail:
+            dynamicBufferFree(&db);
+            context->FreeValue(startArray);
+            context->FreeValue(endArray);
+        rangeFail:
+            context->FreeValue(start);
+            context->FreeValue(end);
+            context->FreeValue(unwrapped);
             return JS_EXCEPTION;
         }
     }
 
-    js_intl_dbuf_init(ctx, &db);
+    jsIntlDynamicBufferInitialize(context, &db);
     {
-        const char *p = ctx->ToCString(start);
+        const char *p = context->ToCString(start);
         if (p)
-            dbuf_putstr(&db, p);
-        ctx->FreeCString(p);
+            dynamicBufferPutstr(&db, p);
+        context->FreeCString(p);
     }
-    dbuf_put(&db, (uint8_t *)" \xE2\x80\x93 ", (size_t)5); /* " – " */
+    dynamicBufferPut(&db, (uint8_t *)" \xE2\x80\x93 ", (size_t)5); /* " – " */
     {
-        const char *p = ctx->ToCString(end);
+        const char *p = context->ToCString(end);
         if (p)
-            dbuf_putstr(&db, p);
-        ctx->FreeCString(p);
+            dynamicBufferPutstr(&db, p);
+        context->FreeCString(p);
     }
-    if (dbuf_error(&db)) {
-        dbuf_free(&db);
-        ctx->FreeValue(start);
-        ctx->FreeValue(end);
-        ctx->FreeValue(unwrapped);
+    if (dynamicBufferError(&db)) {
+        dynamicBufferFree(&db);
+        context->FreeValue(start);
+        context->FreeValue(end);
+        context->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
-    ret = ctx->NewStringLen((char *)db.buf, db.size);
-    dbuf_free(&db);
-    ctx->FreeValue(start);
-    ctx->FreeValue(end);
-    ctx->FreeValue(unwrapped);
-    return ret;
+    returnValue = context->NewStringLen((char *)db.buffer, db.size);
+    dynamicBufferFree(&db);
+    context->FreeValue(start);
+    context->FreeValue(end);
+    context->FreeValue(unwrapped);
+    return returnValue;
 }
 
-static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst this_val,
-                                                     int argc, JSValueConst *argv)
+static JSValue js_datetimeformat_formatRangeToParts(JSContext *context, JSValueConst thisValue,
+                                                     int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue unwrapped = js_datetimeformat_unwrap(ctx, this_val);
+    JSValue unwrapped = jsDatetimeformatUnwrap(context, thisValue);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    JSDateTimeFormatData *s = (JSDateTimeFormatData*)ctx->GetOpaque2(unwrapped, js_datetimeformat_class_id);
-    JSDateTimeFormatData *s_use = s;
-    JSDateTimeFormatData s_copy;
-    JSValue start_arr, end_arr, ret = JS_UNDEFINED;
+    JSDateTimeFormatData *s = (JSDateTimeFormatData*)context->GetOpaque2(unwrapped, jsDatetimeformatClassId);
+    JSDateTimeFormatData *sUse = s;
+    JSDateTimeFormatData sCopy;
+    JSValue startArray, endArray, returnValue = JS_UNDEFINED;
     double x, y;
-    int i, start_len, end_len;
-    uint32_t idx;
+    int i, startLength, endLength;
+    uint32_t index;
     if (!s) {
-        ctx->FreeValue(unwrapped);
+        context->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
-    if (JS_IsUndefined(argv[0]) || JS_IsUndefined(argv[1])) {
-        ctx->FreeValue(unwrapped);
-        return ctx->ThrowTypeError("date argument is undefined");
+    if (JS_IsUndefined(argumentValues[0]) || JS_IsUndefined(argumentValues[1])) {
+        context->FreeValue(unwrapped);
+        return context->ThrowTypeError("date argument is undefined");
     }
     {
         BOOL t0, t1, c0, c1;
-        if (dtf_to_datetimeformattable(ctx, argv[0], &x, &t0, &c0) < 0) {
-            ctx->FreeValue(unwrapped);
+        if (dateTimeFormatToDatetimeformattable(context, argumentValues[0], &x, &t0, &c0) < 0) {
+            context->FreeValue(unwrapped);
             return JS_EXCEPTION;
         }
-        if (dtf_to_datetimeformattable(ctx, argv[1], &y, &t1, &c1) < 0) {
-            ctx->FreeValue(unwrapped);
+        if (dateTimeFormatToDatetimeformattable(context, argumentValues[1], &y, &t1, &c1) < 0) {
+            context->FreeValue(unwrapped);
             return JS_EXCEPTION;
         }
-        if (t0 != t1 || (t0 && !dtf_same_temporal_type(ctx, argv[0], argv[1]))) {
-            ctx->FreeValue(unwrapped);
-            return ctx->ThrowTypeError("cannot format range between different types");
+        if (t0 != t1 || (t0 && !dateTimeFormatSameTemporalType(context, argumentValues[0], argumentValues[1]))) {
+            context->FreeValue(unwrapped);
+            return context->ThrowTypeError("cannot format range between different types");
         }
         if (t0) {
-            int cal0 = dtf_get_temporal_calendar(ctx, argv[0]);
-            int cal1 = dtf_get_temporal_calendar(ctx, argv[1]);
+            int cal0 = dateTimeFormatGetTemporalCalendar(context, argumentValues[0]);
+            int cal1 = dateTimeFormatGetTemporalCalendar(context, argumentValues[1]);
             if (cal0 != cal1) {
-                ctx->FreeValue(unwrapped);
-                return ctx->ThrowRangeError("cannot format range between different calendars");
+                context->FreeValue(unwrapped);
+                return context->ThrowRangeError("cannot format range between different calendars");
             }
-            if (dtf_check_temporal_overlap(ctx, s, argv[0]) < 0) {
-                ctx->FreeValue(unwrapped);
+            if (dateTimeFormatCheckTemporalOverlap(context, s, argumentValues[0]) < 0) {
+                context->FreeValue(unwrapped);
                 return JS_EXCEPTION;
             }
-            if (dtf_check_temporal_overlap(ctx, s, argv[1]) < 0) {
-                ctx->FreeValue(unwrapped);
+            if (dateTimeFormatCheckTemporalOverlap(context, s, argumentValues[1]) < 0) {
+                context->FreeValue(unwrapped);
                 return JS_EXCEPTION;
             }
-            if (JS_GetOpaque(argv[0], js_plaindate_class_id) ||
-                JS_GetOpaque(argv[0], js_plaintime_class_id) ||
-                JS_GetOpaque(argv[0], js_plainyearmonth_class_id) ||
-                JS_GetOpaque(argv[0], js_plainmonthday_class_id) ||
-                JS_GetOpaque(argv[0], js_plaindatetime_class_id)) {
-                s_copy = *s;
-                s_copy.timeZone = (char *)"+00:00";
-                s_copy.timeZoneName = DTF_TIMEZONE_UNSET;
-                s_use = &s_copy;
+            if (JS_GetOpaque(argumentValues[0], jsPlaindateClassId) ||
+                JS_GetOpaque(argumentValues[0], jsPlaintimeClassId) ||
+                JS_GetOpaque(argumentValues[0], jsPlainyearmonthClassId) ||
+                JS_GetOpaque(argumentValues[0], jsPlainmonthdayClassId) ||
+                JS_GetOpaque(argumentValues[0], jsPlaindatetimeClassId)) {
+                sCopy = *s;
+                sCopy.timeZone = (char *)"+00:00";
+                sCopy.timeZoneName = DTF_TIMEZONE_UNSET;
+                sUse = &sCopy;
             }
         }
         if (c0) {
-            x = time_clip(x);
+            x = timeClip(x);
             if (isnan(x)) {
-                ctx->FreeValue(unwrapped);
-                ctx->ThrowRangeError("Invalid time value");
+                context->FreeValue(unwrapped);
+                context->ThrowRangeError("Invalid time value");
                 return JS_EXCEPTION;
             }
         }
         if (c1) {
-            y = time_clip(y);
+            y = timeClip(y);
             if (isnan(y)) {
-                ctx->FreeValue(unwrapped);
-                ctx->ThrowRangeError("Invalid time value");
+                context->FreeValue(unwrapped);
+                context->ThrowRangeError("Invalid time value");
                 return JS_EXCEPTION;
             }
         }
     }
 
-    dtf_resolve_style_for_temporal(s_use, argv[0]);
+    dateTimeFormatResolveStyleForTemporal(sUse, argumentValues[0]);
 
     {
-        JSValue start_str, end_str;
-        start_arr = dtf_format_date(ctx, s_use, x, 1);
-        if (JS_IsException(start_arr))
-            return start_arr;
-        end_arr = dtf_format_date(ctx, s_use, y, 1);
-        if (JS_IsException(end_arr)) {
-            ctx->FreeValue(start_arr);
-            return end_arr;
+        JSValue startString, endString;
+        startArray = dateTimeFormatFormatDate(context, sUse, x, 1);
+        if (JS_IsException(startArray))
+            return startArray;
+        endArray = dateTimeFormatFormatDate(context, sUse, y, 1);
+        if (JS_IsException(endArray)) {
+            context->FreeValue(startArray);
+            return endArray;
         }
-        start_str = dtf_format_date(ctx, s_use, x, 0);
-        if (JS_IsException(start_str)) {
-            ctx->FreeValue(start_arr);
-            ctx->FreeValue(end_arr);
-            return start_str;
+        startString = dateTimeFormatFormatDate(context, sUse, x, 0);
+        if (JS_IsException(startString)) {
+            context->FreeValue(startArray);
+            context->FreeValue(endArray);
+            return startString;
         }
-        end_str = dtf_format_date(ctx, s_use, y, 0);
-        if (JS_IsException(end_str)) {
-            ctx->FreeValue(start_str);
-            ctx->FreeValue(start_arr);
-            ctx->FreeValue(end_arr);
-            return end_str;
+        endString = dateTimeFormatFormatDate(context, sUse, y, 0);
+        if (JS_IsException(endString)) {
+            context->FreeValue(startString);
+            context->FreeValue(startArray);
+            context->FreeValue(endArray);
+            return endString;
         }
         {
-            const char *start_c = ctx->ToCString(start_str);
-            const char *end_c = ctx->ToCString(end_str);
-            int same = start_c && end_c && strcmp(start_c, end_c) == 0;
-            ctx->FreeCString(start_c);
-            ctx->FreeCString(end_c);
-            ctx->FreeValue(start_str);
-            ctx->FreeValue(end_str);
+            const char *startC = context->ToCString(startString);
+            const char *endC = context->ToCString(endString);
+            int same = startC && endC && strcmp(startC, endC) == 0;
+            context->FreeCString(startC);
+            context->FreeCString(endC);
+            context->FreeValue(startString);
+            context->FreeValue(endString);
             if (same) {
-                JSValue len_val = ctx->GetPropertyStr(start_arr, CSTR("length"));
+                JSValue lengthValue = context->GetPropertyStr(startArray, CSTR("length"));
                 int j, n = 0;
-                if (!JS_IsException(len_val) && ctx->ToInt32(&n, len_val) >= 0) {
+                if (!JS_IsException(lengthValue) && context->ToInt32(&n, lengthValue) >= 0) {
                     for (j = 0; j < n; j++) {
-                        JSValue item = ctx->GetPropertyUint32(start_arr, (uint32_t)j);
+                        JSValue item = context->GetPropertyUint32(startArray, (uint32_t)j);
                         if (!JS_IsException(item)) {
-                            ctx->DefinePropertyValueStr(item, CSTR("source"),
-                                                      ctx->NewString(CSTR("shared")), JS_PROP_C_W_E);
+                            context->DefinePropertyValueStr(item, CSTR("source"),
+                                                      context->NewString(CSTR("shared")), JS_PROP_C_W_E);
                         }
-                        ctx->FreeValue(item);
+                        context->FreeValue(item);
                     }
                 }
-                ctx->FreeValue(len_val);
-                ctx->FreeValue(end_arr);
-                ctx->FreeValue(unwrapped);
-                return start_arr;
+                context->FreeValue(lengthValue);
+                context->FreeValue(endArray);
+                context->FreeValue(unwrapped);
+                return startArray;
             }
         }
     }
 
     {
-        int weekday_opt, year_opt, month_opt, day_opt;
-        int hour_opt, minute_opt, second_opt, tzname_opt;
-        int can_share = 0;
+        int weekdayOpt, yearOpt, monthOpt, dayOpt;
+        int hourOpt, minuteOpt, secondOpt, tznameOpt;
+        int canShare = 0;
         DTFDateFields fx, fy;
-        dtf_expand_styles(s_use, &weekday_opt, &year_opt, &month_opt, &day_opt,
-                          &hour_opt, &minute_opt, &second_opt, &tzname_opt);
-        dtf_extract_fields(x, s_use->timeZone, &fx);
-        dtf_extract_fields(y, s_use->timeZone, &fy);
+        dateTimeFormatExpandStyles(sUse, &weekdayOpt, &yearOpt, &monthOpt, &dayOpt,
+                          &hourOpt, &minuteOpt, &secondOpt, &tznameOpt);
+        dateTimeFormatExtractFields(x, sUse->timeZone, &fx);
+        dateTimeFormatExtractFields(y, sUse->timeZone, &fy);
         {
-            int has_date = (year_opt != DTF_YEAR_UNSET || month_opt != DTF_MONTH_UNSET || day_opt != DTF_DAY_UNSET);
-            if (fx.year == fy.year && fx.month == fy.month && fx.day == fy.day && has_date) {
-                can_share = 1;
-            } else if (month_opt == DTF_MONTH_SHORT || month_opt == DTF_MONTH_LONG) {
-                can_share = 1;
+            int hasDate = (yearOpt != DTF_YEAR_UNSET || monthOpt != DTF_MONTH_UNSET || dayOpt != DTF_DAY_UNSET);
+            if (fx.year == fy.year && fx.month == fy.month && fx.day == fy.day && hasDate) {
+                canShare = 1;
+            } else if (monthOpt == DTF_MONTH_SHORT || monthOpt == DTF_MONTH_LONG) {
+                canShare = 1;
             }
         }
 
-        if (can_share) {
-            int largest_diff = -1;
-            int first_diff = 0, last_diff = -1, j;
+        if (canShare) {
+            int largestDiff = -1;
+            int firstDiff = 0, lastDiff = -1, j;
             int prefix_len = 0, suffix_len = 0;
 
             if (fx.year != fy.year)
-                largest_diff = 2;
+                largestDiff = 2;
             else if (fx.month != fy.month)
-                largest_diff = 1;
+                largestDiff = 1;
             else if (fx.day != fy.day)
-                largest_diff = 0;
+                largestDiff = 0;
             else
-                largest_diff = -1;
+                largestDiff = -1;
 
             {
-                JSValue len_val = ctx->GetPropertyStr(start_arr, CSTR("length"));
-                if (JS_IsException(len_val))
+                JSValue lengthValue = context->GetPropertyStr(startArray, CSTR("length"));
+                if (JS_IsException(lengthValue))
                     goto fail;
-                ctx->ToInt32(&start_len, len_val);
-                ctx->FreeValue(len_val);
+                context->ToInt32(&startLength, lengthValue);
+                context->FreeValue(lengthValue);
             }
             {
-                JSValue len_val = ctx->GetPropertyStr(end_arr, CSTR("length"));
-                if (JS_IsException(len_val))
+                JSValue lengthValue = context->GetPropertyStr(endArray, CSTR("length"));
+                if (JS_IsException(lengthValue))
                     goto fail;
-                ctx->ToInt32(&end_len, len_val);
-                ctx->FreeValue(len_val);
+                context->ToInt32(&endLength, lengthValue);
+                context->FreeValue(lengthValue);
             }
 
-            for (j = 0; j < start_len && j < end_len; j++) {
-                JSValue a = ctx->GetPropertyUint32(start_arr, (uint32_t)j);
-                JSValue b = ctx->GetPropertyUint32(end_arr, (uint32_t)j);
-                int eq = dtf_part_equal(ctx, a, b);
-                ctx->FreeValue(a);
-                ctx->FreeValue(b);
+            for (j = 0; j < startLength && j < endLength; j++) {
+                JSValue a = context->GetPropertyUint32(startArray, (uint32_t)j);
+                JSValue b = context->GetPropertyUint32(endArray, (uint32_t)j);
+                int eq = dateTimeFormatPartEqual(context, a, b);
+                context->FreeValue(a);
+                context->FreeValue(b);
                 if (!eq) {
-                    if (last_diff == -1)
-                        first_diff = j;
-                    last_diff = j;
+                    if (lastDiff == -1)
+                        firstDiff = j;
+                    lastDiff = j;
                 }
             }
-            if (last_diff == -1) {
-                JSValue a = ctx->GetPropertyUint32(start_arr, (uint32_t)0);
-                JSValue b = ctx->GetPropertyUint32(end_arr, (uint32_t)0);
-                if (!dtf_part_equal(ctx, a, b)) {
-                    first_diff = 0;
-                    last_diff = 0;
+            if (lastDiff == -1) {
+                JSValue a = context->GetPropertyUint32(startArray, (uint32_t)0);
+                JSValue b = context->GetPropertyUint32(endArray, (uint32_t)0);
+                if (!dateTimeFormatPartEqual(context, a, b)) {
+                    firstDiff = 0;
+                    lastDiff = 0;
                 }
-                ctx->FreeValue(a);
-                ctx->FreeValue(b);
+                context->FreeValue(a);
+                context->FreeValue(b);
             }
 
-            if (largest_diff == 2) {
+            if (largestDiff == 2) {
                 prefix_len = 0;
                 suffix_len = 0;
-            } else if (largest_diff == 1) {
+            } else if (largestDiff == 1) {
                 prefix_len = 0;
-                for (j = last_diff + 1; j < start_len && j < end_len; j++) {
-                    JSValue a = ctx->GetPropertyUint32(start_arr, (uint32_t)j);
-                    JSValue b = ctx->GetPropertyUint32(end_arr, (uint32_t)j);
-                    int eq = dtf_part_equal(ctx, a, b);
-                    ctx->FreeValue(a);
-                    ctx->FreeValue(b);
+                for (j = lastDiff + 1; j < startLength && j < endLength; j++) {
+                    JSValue a = context->GetPropertyUint32(startArray, (uint32_t)j);
+                    JSValue b = context->GetPropertyUint32(endArray, (uint32_t)j);
+                    int eq = dateTimeFormatPartEqual(context, a, b);
+                    context->FreeValue(a);
+                    context->FreeValue(b);
                     if (eq)
                         suffix_len++;
                     else
                         break;
                 }
             } else {
-                prefix_len = first_diff;
-                for (j = last_diff + 1; j < start_len && j < end_len; j++) {
-                    JSValue a = ctx->GetPropertyUint32(start_arr, (uint32_t)j);
-                    JSValue b = ctx->GetPropertyUint32(end_arr, (uint32_t)j);
-                    int eq = dtf_part_equal(ctx, a, b);
-                    ctx->FreeValue(a);
-                    ctx->FreeValue(b);
+                prefix_len = firstDiff;
+                for (j = lastDiff + 1; j < startLength && j < endLength; j++) {
+                    JSValue a = context->GetPropertyUint32(startArray, (uint32_t)j);
+                    JSValue b = context->GetPropertyUint32(endArray, (uint32_t)j);
+                    int eq = dateTimeFormatPartEqual(context, a, b);
+                    context->FreeValue(a);
+                    context->FreeValue(b);
                     if (eq)
                         suffix_len++;
                     else
@@ -3614,332 +3614,332 @@ static JSValue js_datetimeformat_formatRangeToParts(JSContext *ctx, JSValueConst
                 }
             }
 
-            ret = ctx->NewArray();
-            if (JS_IsException(ret))
+            returnValue = context->NewArray();
+            if (JS_IsException(returnValue))
                 goto fail;
-            idx = 0;
+            index = 0;
 
             /* shared prefix from start */
             for (j = 0; j < prefix_len; j++) {
-                JSValue item = ctx->GetPropertyUint32(start_arr, (uint32_t)j);
+                JSValue item = context->GetPropertyUint32(startArray, (uint32_t)j);
                 if (JS_IsException(item))
                     goto fail;
-                if (ctx->DefinePropertyValueStr(item, CSTR("source"),
-                                               ctx->NewString(CSTR("shared")), JS_PROP_C_W_E) < 0) {
-                    ctx->FreeValue(item);
+                if (context->DefinePropertyValueStr(item, CSTR("source"),
+                                               context->NewString(CSTR("shared")), JS_PROP_C_W_E) < 0) {
+                    context->FreeValue(item);
                     goto fail;
                 }
-                if (ctx->DefinePropertyValueUint32(ret, idx++, item, JS_PROP_C_W_E) < 0)
+                if (context->DefinePropertyValueUint32(returnValue, index++, item, JS_PROP_C_W_E) < 0)
                     goto fail;
             }
 
             /* startRange non-shared */
-            for (j = prefix_len; j < start_len - suffix_len; j++) {
-                JSValue item = ctx->GetPropertyUint32(start_arr, (uint32_t)j);
+            for (j = prefix_len; j < startLength - suffix_len; j++) {
+                JSValue item = context->GetPropertyUint32(startArray, (uint32_t)j);
                 if (JS_IsException(item))
                     goto fail;
-                if (ctx->DefinePropertyValueStr(item, CSTR("source"),
-                                               ctx->NewString(CSTR("startRange")), JS_PROP_C_W_E) < 0) {
-                    ctx->FreeValue(item);
+                if (context->DefinePropertyValueStr(item, CSTR("source"),
+                                               context->NewString(CSTR("startRange")), JS_PROP_C_W_E) < 0) {
+                    context->FreeValue(item);
                     goto fail;
                 }
-                if (ctx->DefinePropertyValueUint32(ret, idx++, item, JS_PROP_C_W_E) < 0)
+                if (context->DefinePropertyValueUint32(returnValue, index++, item, JS_PROP_C_W_E) < 0)
                     goto fail;
             }
 
             /* separator */
             {
-                JSValue sep = ctx->NewObject();
+                JSValue sep = context->NewObject();
                 if (JS_IsException(sep))
                     goto fail;
-                if (ctx->DefinePropertyValueStr(sep, CSTR("type"),
-                                               ctx->NewString(CSTR("literal")), JS_PROP_C_W_E) < 0) {
-                    ctx->FreeValue(sep);
+                if (context->DefinePropertyValueStr(sep, CSTR("type"),
+                                               context->NewString(CSTR("literal")), JS_PROP_C_W_E) < 0) {
+                    context->FreeValue(sep);
                     goto fail;
                 }
-                if (ctx->DefinePropertyValueStr(sep, CSTR("value"),
-                                               ctx->NewString(CSTR(" \xE2\x80\x93 ")), JS_PROP_C_W_E) < 0) {
-                    ctx->FreeValue(sep);
+                if (context->DefinePropertyValueStr(sep, CSTR("value"),
+                                               context->NewString(CSTR(" \xE2\x80\x93 ")), JS_PROP_C_W_E) < 0) {
+                    context->FreeValue(sep);
                     goto fail;
                 }
-                if (ctx->DefinePropertyValueStr(sep, CSTR("source"),
-                                               ctx->NewString(CSTR("shared")), JS_PROP_C_W_E) < 0) {
-                    ctx->FreeValue(sep);
+                if (context->DefinePropertyValueStr(sep, CSTR("source"),
+                                               context->NewString(CSTR("shared")), JS_PROP_C_W_E) < 0) {
+                    context->FreeValue(sep);
                     goto fail;
                 }
-                if (ctx->DefinePropertyValueUint32(ret, idx++, sep, JS_PROP_C_W_E) < 0)
+                if (context->DefinePropertyValueUint32(returnValue, index++, sep, JS_PROP_C_W_E) < 0)
                     goto fail;
             }
 
             /* endRange non-shared */
-            for (j = prefix_len; j < end_len - suffix_len; j++) {
-                JSValue item = ctx->GetPropertyUint32(end_arr, (uint32_t)j);
+            for (j = prefix_len; j < endLength - suffix_len; j++) {
+                JSValue item = context->GetPropertyUint32(endArray, (uint32_t)j);
                 if (JS_IsException(item))
                     goto fail;
-                if (ctx->DefinePropertyValueStr(item, CSTR("source"),
-                                               ctx->NewString(CSTR("endRange")), JS_PROP_C_W_E) < 0) {
-                    ctx->FreeValue(item);
+                if (context->DefinePropertyValueStr(item, CSTR("source"),
+                                               context->NewString(CSTR("endRange")), JS_PROP_C_W_E) < 0) {
+                    context->FreeValue(item);
                     goto fail;
                 }
-                if (ctx->DefinePropertyValueUint32(ret, idx++, item, JS_PROP_C_W_E) < 0)
+                if (context->DefinePropertyValueUint32(returnValue, index++, item, JS_PROP_C_W_E) < 0)
                     goto fail;
             }
 
             /* shared suffix from end */
-            for (j = end_len - suffix_len; j < end_len; j++) {
-                JSValue item = ctx->GetPropertyUint32(end_arr, (uint32_t)j);
+            for (j = endLength - suffix_len; j < endLength; j++) {
+                JSValue item = context->GetPropertyUint32(endArray, (uint32_t)j);
                 if (JS_IsException(item))
                     goto fail;
-                if (ctx->DefinePropertyValueStr(item, CSTR("source"),
-                                               ctx->NewString(CSTR("shared")), JS_PROP_C_W_E) < 0) {
-                    ctx->FreeValue(item);
+                if (context->DefinePropertyValueStr(item, CSTR("source"),
+                                               context->NewString(CSTR("shared")), JS_PROP_C_W_E) < 0) {
+                    context->FreeValue(item);
                     goto fail;
                 }
-                if (ctx->DefinePropertyValueUint32(ret, idx++, item, JS_PROP_C_W_E) < 0)
+                if (context->DefinePropertyValueUint32(returnValue, index++, item, JS_PROP_C_W_E) < 0)
                     goto fail;
             }
 
-            ctx->FreeValue(start_arr);
-            ctx->FreeValue(end_arr);
-            ctx->FreeValue(unwrapped);
-            return ret;
+            context->FreeValue(startArray);
+            context->FreeValue(endArray);
+            context->FreeValue(unwrapped);
+            return returnValue;
         }
     }
 
-    ret = ctx->NewArray();
-    if (JS_IsException(ret))
+    returnValue = context->NewArray();
+    if (JS_IsException(returnValue))
         goto fail;
 
     {
-        JSValue len_val = ctx->GetPropertyStr(start_arr, CSTR("length"));
-        if (JS_IsException(len_val))
+        JSValue lengthValue = context->GetPropertyStr(startArray, CSTR("length"));
+        if (JS_IsException(lengthValue))
             goto fail;
-        if (ctx->ToInt32(&start_len, len_val) < 0) {
-            ctx->FreeValue(len_val);
+        if (context->ToInt32(&startLength, lengthValue) < 0) {
+            context->FreeValue(lengthValue);
             goto fail;
         }
-        ctx->FreeValue(len_val);
+        context->FreeValue(lengthValue);
     }
     {
-        JSValue len_val = ctx->GetPropertyStr(end_arr, CSTR("length"));
-        if (JS_IsException(len_val))
+        JSValue lengthValue = context->GetPropertyStr(endArray, CSTR("length"));
+        if (JS_IsException(lengthValue))
             goto fail;
-        if (ctx->ToInt32(&end_len, len_val) < 0) {
-            ctx->FreeValue(len_val);
+        if (context->ToInt32(&endLength, lengthValue) < 0) {
+            context->FreeValue(lengthValue);
             goto fail;
         }
-        ctx->FreeValue(len_val);
+        context->FreeValue(lengthValue);
     }
-    idx = 0;
+    index = 0;
 
-    for (i = 0; i < start_len; i++) {
-        JSValue item = ctx->GetPropertyUint32(start_arr, (uint32_t)i);
+    for (i = 0; i < startLength; i++) {
+        JSValue item = context->GetPropertyUint32(startArray, (uint32_t)i);
         if (JS_IsException(item))
             goto fail;
-        if (ctx->DefinePropertyValueStr(item, CSTR("source"),
-                                       ctx->NewString(CSTR("startRange")), JS_PROP_C_W_E) < 0) {
-            ctx->FreeValue(item);
+        if (context->DefinePropertyValueStr(item, CSTR("source"),
+                                       context->NewString(CSTR("startRange")), JS_PROP_C_W_E) < 0) {
+            context->FreeValue(item);
             goto fail;
         }
-        if (ctx->DefinePropertyValueUint32(ret, idx++, item, JS_PROP_C_W_E) < 0)
+        if (context->DefinePropertyValueUint32(returnValue, index++, item, JS_PROP_C_W_E) < 0)
             goto fail;
     }
 
     {
-        JSValue sep = ctx->NewObject();
+        JSValue sep = context->NewObject();
         if (JS_IsException(sep))
             goto fail;
-        if (ctx->DefinePropertyValueStr(sep, CSTR("type"),
-                                       ctx->NewString(CSTR("literal")), JS_PROP_C_W_E) < 0) {
-            ctx->FreeValue(sep);
+        if (context->DefinePropertyValueStr(sep, CSTR("type"),
+                                       context->NewString(CSTR("literal")), JS_PROP_C_W_E) < 0) {
+            context->FreeValue(sep);
             goto fail;
         }
-        if (ctx->DefinePropertyValueStr(sep, CSTR("value"),
-                                       ctx->NewString(CSTR(" \xE2\x80\x93 ")), JS_PROP_C_W_E) < 0) {
-            ctx->FreeValue(sep);
+        if (context->DefinePropertyValueStr(sep, CSTR("value"),
+                                       context->NewString(CSTR(" \xE2\x80\x93 ")), JS_PROP_C_W_E) < 0) {
+            context->FreeValue(sep);
             goto fail;
         }
-        if (ctx->DefinePropertyValueStr(sep, CSTR("source"),
-                                       ctx->NewString(CSTR("shared")), JS_PROP_C_W_E) < 0) {
-            ctx->FreeValue(sep);
+        if (context->DefinePropertyValueStr(sep, CSTR("source"),
+                                       context->NewString(CSTR("shared")), JS_PROP_C_W_E) < 0) {
+            context->FreeValue(sep);
             goto fail;
         }
-        if (ctx->DefinePropertyValueUint32(ret, idx++, sep, JS_PROP_C_W_E) < 0)
+        if (context->DefinePropertyValueUint32(returnValue, index++, sep, JS_PROP_C_W_E) < 0)
             goto fail;
     }
 
-    for (i = 0; i < end_len; i++) {
-        JSValue item = ctx->GetPropertyUint32(end_arr, (uint32_t)i);
+    for (i = 0; i < endLength; i++) {
+        JSValue item = context->GetPropertyUint32(endArray, (uint32_t)i);
         if (JS_IsException(item))
             goto fail;
-        if (ctx->DefinePropertyValueStr(item, CSTR("source"),
-                                       ctx->NewString(CSTR("endRange")), JS_PROP_C_W_E) < 0) {
-            ctx->FreeValue(item);
+        if (context->DefinePropertyValueStr(item, CSTR("source"),
+                                       context->NewString(CSTR("endRange")), JS_PROP_C_W_E) < 0) {
+            context->FreeValue(item);
             goto fail;
         }
-        if (ctx->DefinePropertyValueUint32(ret, idx++, item, JS_PROP_C_W_E) < 0)
+        if (context->DefinePropertyValueUint32(returnValue, index++, item, JS_PROP_C_W_E) < 0)
             goto fail;
     }
 
-    ctx->FreeValue(start_arr);
-    ctx->FreeValue(end_arr);
-    ctx->FreeValue(unwrapped);
-    return ret;
+    context->FreeValue(startArray);
+    context->FreeValue(endArray);
+    context->FreeValue(unwrapped);
+    return returnValue;
 
  fail:
-    ctx->FreeValue(ret);
-    ctx->FreeValue(start_arr);
-    ctx->FreeValue(end_arr);
-    ctx->FreeValue(unwrapped);
+    context->FreeValue(returnValue);
+    context->FreeValue(startArray);
+    context->FreeValue(endArray);
+    context->FreeValue(unwrapped);
     return JS_EXCEPTION;
 }
 
-static JSValue js_datetimeformat_resolvedOptions(JSContext *ctx, JSValueConst this_val,
-                                                    int argc, JSValueConst *argv)
+static JSValue js_datetimeformat_resolvedOptions(JSContext *context, JSValueConst thisValue,
+                                                    int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj;
-    JSValue unwrapped = js_datetimeformat_unwrap(ctx, this_val);
+    JSValue object;
+    JSValue unwrapped = jsDatetimeformatUnwrap(context, thisValue);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    JSDateTimeFormatData *s = (JSDateTimeFormatData*)ctx->GetOpaque2(unwrapped, js_datetimeformat_class_id);
+    JSDateTimeFormatData *s = (JSDateTimeFormatData*)context->GetOpaque2(unwrapped, jsDatetimeformatClassId);
     if (!s) {
-        ctx->FreeValue(unwrapped);
+        context->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
 
-    obj = ctx->NewObject();
-    if (JS_IsException(obj)) {
-        ctx->FreeValue(unwrapped);
+    object = context->NewObject();
+    if (JS_IsException(object)) {
+        context->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
 
     /* XXX: handle JS_DefineProperty errors */
-    ctx->DefinePropertyValueStr(obj, CSTR("locale"),
-                               ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, CSTR("calendar"),
-                               ctx->NewString(ti_calendar_name((CalendarType)s->calendar)), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, CSTR("numberingSystem"),
-                               ctx->NewString(js_intl_numbering_system_to_string(s->numberingSystem)), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, CSTR("timeZone"),
-                               ctx->NewString(CString::FromNul(s->timeZone, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("locale"),
+                               context->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("calendar"),
+                               context->NewString(tiCalendarName((CalendarType)s->calendar)), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("numberingSystem"),
+                               context->NewString(jsIntlNumberingSystemToString(s->numberingSystem)), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("timeZone"),
+                               context->NewString(CString::FromNul(s->timeZone, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
     /* hourCycle only if hour-related formatting is used */
     if (s->has_hourCycle && (s->hour != DTF_HOUR_UNSET || s->timeStyle != DTF_STYLE_UNSET)) {
-        ctx->DefinePropertyValueStr(obj, CSTR("hourCycle"),
-                                   ctx->NewString(dtf_hourcycle_names[s->hourCycle]), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("hourCycle"),
+                                   context->NewString(dateTimeFormatHourcycleNames[s->hourCycle]), JS_PROP_C_W_E);
     }
     /* hour12 if hour-related formatting is used */
     if (s->hour != DTF_HOUR_UNSET || s->timeStyle != DTF_STYLE_UNSET) {
-        int hour12_val = (s->hourCycle == 0 || s->hourCycle == 1);
-        ctx->DefinePropertyValueStr(obj, CSTR("hour12"),
-                                   ctx->NewBool(hour12_val), JS_PROP_C_W_E);
+        int hour12Value = (s->hourCycle == 0 || s->hourCycle == 1);
+        context->DefinePropertyValueStr(object, CSTR("hour12"),
+                                   context->NewBool(hour12Value), JS_PROP_C_W_E);
     }
     if (s->weekday != DTF_WEEKDAY_UNSET)
-        ctx->DefinePropertyValueStr(obj, CSTR("weekday"),
-                                   ctx->NewString(dtf_weekday_names[s->weekday]), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("weekday"),
+                                   context->NewString(dateTimeFormatWeekdayNames[s->weekday]), JS_PROP_C_W_E);
     if (s->era != DTF_ERA_UNSET)
-        ctx->DefinePropertyValueStr(obj, CSTR("era"),
-                                   ctx->NewString(dtf_era_names[s->era]), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("era"),
+                                   context->NewString(dateTimeFormatEraNames[s->era]), JS_PROP_C_W_E);
     if (s->year != DTF_YEAR_UNSET)
-        ctx->DefinePropertyValueStr(obj, CSTR("year"),
-                                   ctx->NewString(dtf_year_names[s->year]), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("year"),
+                                   context->NewString(dateTimeFormatYearNames[s->year]), JS_PROP_C_W_E);
     if (s->month != DTF_MONTH_UNSET)
-        ctx->DefinePropertyValueStr(obj, CSTR("month"),
-                                   ctx->NewString(dtf_month_names[s->month]), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("month"),
+                                   context->NewString(dateTimeFormatMonthNames[s->month]), JS_PROP_C_W_E);
     if (s->day != DTF_DAY_UNSET)
-        ctx->DefinePropertyValueStr(obj, CSTR("day"),
-                                   ctx->NewString(dtf_day_names[s->day]), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("day"),
+                                   context->NewString(dateTimeFormatDayNames[s->day]), JS_PROP_C_W_E);
     if (s->dayPeriod != DTF_DAYPERIOD_UNSET)
-        ctx->DefinePropertyValueStr(obj, CSTR("dayPeriod"),
-                                   ctx->NewString(dtf_dayperiod_names[s->dayPeriod]), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("dayPeriod"),
+                                   context->NewString(dateTimeFormatDayperiodNames[s->dayPeriod]), JS_PROP_C_W_E);
     if (s->hour != DTF_HOUR_UNSET)
-        ctx->DefinePropertyValueStr(obj, CSTR("hour"),
-                                   ctx->NewString(dtf_hour_names[s->hour]), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("hour"),
+                                   context->NewString(dateTimeFormatHourNames[s->hour]), JS_PROP_C_W_E);
     if (s->minute != DTF_MINUTE_UNSET)
-        ctx->DefinePropertyValueStr(obj, CSTR("minute"),
-                                   ctx->NewString(dtf_minute_names[s->minute]), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("minute"),
+                                   context->NewString(dateTimeFormatMinuteNames[s->minute]), JS_PROP_C_W_E);
     if (s->second != DTF_SECOND_UNSET)
-        ctx->DefinePropertyValueStr(obj, CSTR("second"),
-                                   ctx->NewString(dtf_second_names[s->second]), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("second"),
+                                   context->NewString(dateTimeFormatSecondNames[s->second]), JS_PROP_C_W_E);
     if (s->has_fractionalSecondDigits) {
-        ctx->DefinePropertyValueStr(obj, CSTR("fractionalSecondDigits"),
-                                   ctx->NewInt32(s->fractionalSecondDigits), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("fractionalSecondDigits"),
+                                   context->NewInt32(s->fractionalSecondDigits), JS_PROP_C_W_E);
     }
     if (s->timeZoneName != DTF_TIMEZONE_UNSET)
-        ctx->DefinePropertyValueStr(obj, CSTR("timeZoneName"),
-                                   ctx->NewString(dtf_timezonename_names[s->timeZoneName]), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("timeZoneName"),
+                                   context->NewString(dateTimeFormatTimezonenameNames[s->timeZoneName]), JS_PROP_C_W_E);
     if (s->dateStyle != DTF_STYLE_UNSET)
-        ctx->DefinePropertyValueStr(obj, CSTR("dateStyle"),
-                                   ctx->NewString(dtf_style_names[s->dateStyle]), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("dateStyle"),
+                                   context->NewString(dateTimeFormatStyleNames[s->dateStyle]), JS_PROP_C_W_E);
     if (s->timeStyle != DTF_STYLE_UNSET)
-        ctx->DefinePropertyValueStr(obj, CSTR("timeStyle"),
-                                   ctx->NewString(dtf_style_names[s->timeStyle]), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("timeStyle"),
+                                   context->NewString(dateTimeFormatStyleNames[s->timeStyle]), JS_PROP_C_W_E);
 
-    ctx->FreeValue(unwrapped);
-    return obj;
+    context->FreeValue(unwrapped);
+    return object;
 }
 
-static JSValue js_datetimeformat_supportedLocalesOf(JSContext *ctx, JSValueConst this_val,
-                                                       int argc, JSValueConst *argv)
+static JSValue js_datetimeformat_supportedLocalesOf(JSContext *context, JSValueConst thisValue,
+                                                       int argumentCount, JSValueConst *argumentValues)
 {
-    return js_intl_supportedLocalesOf(ctx, this_val, argc, argv);
+    return js_intl_supportedLocalesOf(context, thisValue, argumentCount, argumentValues);
 }
 
-static const JSCFunctionListEntry js_datetimeformat_proto_funcs[] = {
+static const JSCFunctionListEntry jsDatetimeformatPrototypeFunctions[] = {
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Intl.DateTimeFormat", JS_PROP_CONFIGURABLE),
-    JS_CGETSET_DEF("format", js_datetimeformat_get_format, NULL),
+    JS_CGETSET_DEF("format", jsDatetimeformatGetFormat, NULL),
     JS_CFUNC_DEF("formatToParts", 1, js_datetimeformat_formatToParts),
     JS_CFUNC_DEF("formatRange", 2, js_datetimeformat_formatRange),
     JS_CFUNC_DEF("formatRangeToParts", 2, js_datetimeformat_formatRangeToParts),
     JS_CFUNC_DEF("resolvedOptions", 0, js_datetimeformat_resolvedOptions),
 };
 
-static const JSCFunctionListEntry js_datetimeformat_static_funcs[] = {
+static const JSCFunctionListEntry jsDatetimeformatStaticFunctions[] = {
     JS_CFUNC_DEF("supportedLocalesOf", 1, js_datetimeformat_supportedLocalesOf),
 };
 
-int js_add_datetimeformat(JSContext *ctx, JSValue intl_obj)
+int jsAddDatetimeformat(JSContext *context, JSValue intlObject)
 {
-    JS_NewClassID(&js_datetimeformat_class_id, ctx->GetRuntime()->GetRuntimePal());
-    ctx->GetRuntime()->NewClass(js_datetimeformat_class_id, &js_datetimeformat_class);
+    JS_NewClassID(&jsDatetimeformatClassId, context->GetRuntime()->GetRuntimePal());
+    context->GetRuntime()->NewClass(jsDatetimeformatClassId, &jsDatetimeformatClass);
 
-    JSCFunctionType ft = { .constructor_or_func_flags = js_datetimeformat_constructor };
+    JSCFunctionType ft = { .constructor_or_func_flags = jsDatetimeformatConstructor };
 
-    if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
+    if (JS_IsException(jsIntlNewConstructor(context, intlObject,
                                                 JS_INTL_CTOR_DATETIMEFORMAT,
-                                                js_datetimeformat_class_id, CSTR("DateTimeFormat"),
+                                                jsDatetimeformatClassId, CSTR("DateTimeFormat"),
                                                 ft.generic, 0,
                                                 JS_CFUNC_constructor_or_func_flags, 0,
-                                                js_datetimeformat_static_funcs, countof(js_datetimeformat_static_funcs),
-                                                js_datetimeformat_proto_funcs, countof(js_datetimeformat_proto_funcs))))
+                                                jsDatetimeformatStaticFunctions, countof(jsDatetimeformatStaticFunctions),
+                                                jsDatetimeformatPrototypeFunctions, countof(jsDatetimeformatPrototypeFunctions))))
         return -1;
 
     return 0;
 }
 
-JSValue js_datetimeformat_format_date(JSContext *ctx, JSValueConst date_val,
-                                       int argc, JSValueConst *argv)
+JSValue jsDatetimeformatFormatDate(JSContext *context, JSValueConst dateValue,
+                                       int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue ctor, obj, func, ret;
+    JSValue constructor, object, func, returnValue;
 
-    ctor = ctx->GetContextValue(JS_INTL_CTOR_DATETIMEFORMAT);
-    if (JS_IsUndefined(ctor))
-        return ctx->ThrowTypeError("DateTimeFormat not available");
+    constructor = context->GetContextValue(JS_INTL_CTOR_DATETIMEFORMAT);
+    if (JS_IsUndefined(constructor))
+        return context->ThrowTypeError("DateTimeFormat not available");
 
-    obj = js_datetimeformat_constructor(ctx, ctor, ctor, argc, argv, JS_CALL_FLAG_CONSTRUCTOR);
-    ctx->FreeValue(ctor);
-    if (JS_IsException(obj))
-        return obj;
+    object = jsDatetimeformatConstructor(context, constructor, constructor, argumentCount, argumentValues, JS_CALL_FLAG_CONSTRUCTOR);
+    context->FreeValue(constructor);
+    if (JS_IsException(object))
+        return object;
 
-    func = ctx->GetPropertyStr(obj, CSTR("format"));
+    func = context->GetPropertyStr(object, CSTR("format"));
     if (JS_IsException(func)) {
-        ctx->FreeValue(obj);
+        context->FreeValue(object);
         return func;
     }
 
-    ret = ctx->Call(func, obj, 1, &date_val);
-    ctx->FreeValue(func);
-    ctx->FreeValue(obj);
-    return ret;
+    returnValue = context->Call(func, object, 1, &dateValue);
+    context->FreeValue(func);
+    context->FreeValue(object);
+    return returnValue;
 }
 
 

@@ -33,17 +33,17 @@
 extern "C" {
 #endif
 
-JSModuleDef *js_init_module_std(JSContext *ctx, const char *module_name);
-JSModuleDef *js_init_module_os(JSContext *ctx, const char *module_name);
-void js_std_add_helpers(JSContext *ctx, int argc, char **argv);
-void js_std_loop(JSContext *ctx);
-JSValue js_std_await(JSContext *ctx, JSValue obj);
-void js_std_init_handlers(JSRuntime *rt);
-void js_std_free_handlers(JSRuntime *rt);
-void js_std_dump_error(JSContext *ctx);
-uint8_t *js_load_file(JSContext *ctx, size_t *pbuf_len, const char *filename);
-int js_module_set_import_meta(JSContext *ctx, JSValueConst func_val,
-                              JS_BOOL use_realpath, JS_BOOL is_main);
+JSModuleDef *jsInitializeModuleStd(JSContext *context, const char *module_name);
+JSModuleDef *jsInitializeModuleOs(JSContext *context, const char *module_name);
+void jsStdAddHelpers(JSContext *context, int argumentCount, char **argumentValues);
+void jsStdLoop(JSContext *context);
+JSValue jsStdAwait(JSContext *context, JSValue object);
+void jsStdInitializeHandlers(JSRuntime *runtime);
+void jsStdFreeHandlers(JSRuntime *runtime);
+void jsStdDumpError(JSContext *context);
+uint8_t *jsLoadFile(JSContext *context, size_t *pbufLength, const char *filename);
+int jsModuleSetImportMeta(JSContext *context, JSValueConst functionValue,
+                              JS_BOOL useRealpath, JS_BOOL isMain);
 enum {
     JS_IMPORT_TYPE_JS,
     JS_IMPORT_TYPE_JSON,
@@ -51,21 +51,21 @@ enum {
     JS_IMPORT_TYPE_TEXT,
     JS_IMPORT_TYPE_BYTES,
 };
-int js_module_import_type(JSContext *ctx, JSValueConst attributes);
+int jsModuleImportType(JSContext *context, JSValueConst attributes);
 
-int js_module_check_attributes(JSContext *ctx, void *opaque, JSValueConst attributes);
-JSModuleDef *js_module_loader(JSContext *ctx,
+int jsModuleCheckAttributes(JSContext *context, void *opaque, JSValueConst attributes);
+JSModuleDef *jsModuleLoader(JSContext *context,
                               const char *module_name, void *opaque,
                               JSValueConst attributes);
-void js_std_eval_binary(JSContext *ctx, const uint8_t *buf, size_t buf_len,
+void jsStdEvalBinary(JSContext *context, const uint8_t *buffer, size_t bufferLength,
                         int flags);
-void js_std_eval_binary_data_module(JSContext *ctx,
-                                    const uint8_t *buf, size_t buf_len,
+void jsStdEvalBinaryDataModule(JSContext *context,
+                                    const uint8_t *buffer, size_t bufferLength,
                                     const char *module_name);
-void js_std_promise_rejection_tracker(JSContext *ctx, JSValueConst promise,
+void jsStdPromiseRejectionTracker(JSContext *context, JSValueConst promise,
                                       JSValueConst reason,
-                                      JS_BOOL is_handled, void *opaque);
-void js_std_set_worker_new_context_func(JSContext *(*func)(JSRuntime *rt));
+                                      JS_BOOL isHandled, void *opaque);
+void jsStdSetWorkerNewContextFunction(JSContext *(*func)(JSRuntime *runtime));
 
 #ifdef __cplusplus
 } /* extern "C" { */

@@ -35,65 +35,65 @@ typedef struct {
     int y;
 } JSPointData;
 
-static JSClassID js_point_class_id;
+static JSClassID jsPointClassId;
 
-static void js_point_finalizer(JSRuntime *rt, JSValue val)
+static void jsPointFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSPointData *s = JS_GetOpaque(val, js_point_class_id);
+    JSPointData *s = JS_GetOpaque(value, jsPointClassId);
     /* Note: 's' can be NULL in case JS_SetOpaque() was not called */
-    rt->Free(s);
+    runtime->Free(s);
 }
 
-static JSValue js_point_ctor(JSContext *ctx,
+static JSValue jsPointConstructor(JSContext *context,
                              JSValueConst new_target,
-                             int argc, JSValueConst *argv)
+                             int argumentCount, JSValueConst *argumentValues)
 {
     JSPointData *s;
-    JSValue obj = JS_UNDEFINED;
-    JSValue proto;
+    JSValue object = JS_UNDEFINED;
+    JSValue prototype;
 
-    s = js_mallocz(ctx, sizeof(*s));
+    s = jsMallocz(context, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
-    if (ctx->ToInt32(&s->x, argv[0]))
+    if (context->ToInt32(&s->x, argumentValues[0]))
         goto fail;
-    if (ctx->ToInt32(&s->y, argv[1]))
+    if (context->ToInt32(&s->y, argumentValues[1]))
         goto fail;
     /* using new_target to get the prototype is necessary when the
        class is extended. */
-    proto = ctx->GetPropertyStr(new_target, CSTR("prototype"));
-    if (JS_IsException(proto))
+    prototype = context->GetPropertyStr(new_target, CSTR("prototype"));
+    if (JS_IsException(prototype))
         goto fail;
-    obj = ctx->NewObjectProtoClass(proto, js_point_class_id);
-    ctx->FreeValue(proto);
-    if (JS_IsException(obj))
+    object = context->NewObjectProtoClass(prototype, jsPointClassId);
+    context->FreeValue(prototype);
+    if (JS_IsException(object))
         goto fail;
-    JS_SetOpaque(obj, s);
-    return obj;
+    JS_SetOpaque(object, s);
+    return object;
  fail:
-    js_free(ctx, s);
-    ctx->FreeValue(obj);
+    jsFree(context, s);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-static JSValue js_point_get_xy(JSContext *ctx, JSValueConst this_val, int magic)
+static JSValue jsPointGetXy(JSContext *context, JSValueConst thisValue, int magic)
 {
-    JSPointData *s = ctx->GetOpaque2(this_val, js_point_class_id);
+    JSPointData *s = context->GetOpaque2(thisValue, jsPointClassId);
     if (!s)
         return JS_EXCEPTION;
     if (magic == 0)
-        return ctx->NewInt32(s->x);
+        return context->NewInt32(s->x);
     else
-        return ctx->NewInt32(s->y);
+        return context->NewInt32(s->y);
 }
 
-static JSValue js_point_set_xy(JSContext *ctx, JSValueConst this_val, JSValue val, int magic)
+static JSValue jsPointSetXy(JSContext *context, JSValueConst thisValue, JSValue value, int magic)
 {
-    JSPointData *s = ctx->GetOpaque2(this_val, js_point_class_id);
+    JSPointData *s = context->GetOpaque2(thisValue, jsPointClassId);
     int v;
     if (!s)
         return JS_EXCEPTION;
-    if (ctx->ToInt32(&v, val))
+    if (context->ToInt32(&v, value))
         return JS_EXCEPTION;
     if (magic == 0)
         s->x = v;
@@ -102,52 +102,52 @@ static JSValue js_point_set_xy(JSContext *ctx, JSValueConst this_val, JSValue va
     return JS_UNDEFINED;
 }
 
-static JSValue js_point_norm(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv)
+static JSValue jsPointNorm(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues)
 {
-    JSPointData *s = ctx->GetOpaque2(this_val, js_point_class_id);
+    JSPointData *s = context->GetOpaque2(thisValue, jsPointClassId);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewFloat64(sqrt((double)s->x * s->x + (double)s->y * s->y));
+    return context->NewFloat64(sqrt((double)s->x * s->x + (double)s->y * s->y));
 }
 
-static JSClassDef js_point_class = {
+static JSClassDef jsPointClass = {
     "Point",
-    .finalizer = js_point_finalizer,
+    .finalizer = jsPointFinalizer,
 };
 
-static const JSCFunctionListEntry js_point_proto_funcs[] = {
-    JS_CGETSET_MAGIC_DEF("x", js_point_get_xy, js_point_set_xy, 0),
-    JS_CGETSET_MAGIC_DEF("y", js_point_get_xy, js_point_set_xy, 1),
-    JS_CFUNC_DEF("norm", 0, js_point_norm),
+static const JSCFunctionListEntry jsPointPrototypeFunctions[] = {
+    JS_CGETSET_MAGIC_DEF("x", jsPointGetXy, jsPointSetXy, 0),
+    JS_CGETSET_MAGIC_DEF("y", jsPointGetXy, jsPointSetXy, 1),
+    JS_CFUNC_DEF("norm", 0, jsPointNorm),
 };
 
-static int js_point_init(JSContext *ctx, JSModuleDef *m)
+static int jsPointInitialize(JSContext *context, JSModuleDef *m)
 {
-    JSValue point_proto, point_class;
+    JSValue pointPrototype, pointClass;
 
     /* create the Point class */
-    JS_NewClassID(&js_point_class_id);
-    ctx->GetRuntime()->NewClass(js_point_class_id, &js_point_class);
+    JS_NewClassID(&jsPointClassId);
+    context->GetRuntime()->NewClass(jsPointClassId, &jsPointClass);
 
-    point_proto = ctx->NewObject();
-    ctx->SetPropertyFunctionList(point_proto, js_point_proto_funcs, countof(js_point_proto_funcs));
+    pointPrototype = context->NewObject();
+    context->SetPropertyFunctionList(pointPrototype, jsPointPrototypeFunctions, countof(jsPointPrototypeFunctions));
 
-    point_class = ctx->NewCFunction2(js_point_ctor, CSTR("Point"), 2, JS_CFUNC_constructor, 0);
+    pointClass = context->NewCFunction2(jsPointConstructor, CSTR("Point"), 2, JS_CFUNC_constructor, 0);
     /* set proto.constructor and ctor.prototype */
-    ctx->SetConstructor(point_class, point_proto);
-    ctx->SetClassProto(js_point_class_id, point_proto);
+    context->SetConstructor(pointClass, pointPrototype);
+    context->SetClassProto(jsPointClassId, pointPrototype);
 
-    ctx->SetModuleExport(m, CSTR("Point"), point_class);
+    context->SetModuleExport(m, CSTR("Point"), pointClass);
     return 0;
 }
 
-extern "C" JSModuleDef *js_init_module(JSContext *ctx, const char *module_name)
+extern "C" JSModuleDef *jsInitializeModule(JSContext *context, const char *module_name)
 {
     JSModuleDef *m;
-    m = ctx->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), js_point_init);
+    m = context->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), jsPointInitialize);
     if (!m)
         return NULL;
-    ctx->AddModuleExport(m, CSTR("Point"));
+    context->AddModuleExport(m, CSTR("Point"));
     return m;
 }

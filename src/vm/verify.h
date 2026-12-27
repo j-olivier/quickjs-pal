@@ -34,44 +34,44 @@
 struct FuncDesc {
     const uint32_t *code;
     size_t ncode;                 /* words */
-    const IRType *reg_types;     /* declared type of each register */
-    uint32_t nregs;
-    const ConstKind *const_kinds; /* kind of each constant pool entry */
+    const IRType *registerTypes;     /* declared type of each register */
+    uint32_t registerCount;
+    const ConstKind *constKinds; /* kind of each constant pool entry */
     uint32_t nconsts;
     uint32_t nparams;             /* registers 0..nparams-1 hold the arguments */
-    const uint8_t *param_nonnull; /* optional: per parameter, a ref known non-null */
+    const uint8_t *paramNonnull; /* optional: per parameter, a ref known non-null */
 };
 
 enum class VerifyError : uint8_t {
     ok,
-    bad_header,       /* inconsistent descriptor (null arrays, untyped register, ...) */
+    badHeader,       /* inconsistent descriptor (null arrays, untyped register, ...) */
     limits,           /* function too large to verify within the budget */
     memory,
     decode,           /* truncated, undefined opcode or nonzero reserved bits */
     noncanonical,     /* wide form used where the narrow form fits */
-    operand_range,    /* register operand >= nregs */
+    operandRange,    /* register operand >= nregs */
     operand_type,     /* register type does not match the opcode */
-    const_range,
-    const_kind,
-    call_operand,
-    ic_nonzero,
+    constRange,
+    constKind,
+    callOperand,
+    inlineCacheNonzero,
     jump_target,
-    fall_off_end,
-    null_deref,       /* a ref used as an object is not proven non-null */
+    fallOffEnd,
+    nullDeref,       /* a ref used as an object is not proven non-null */
 };
 
 struct VerifyResult {
     VerifyError error;
-    size_t pc;        /* word index of the offending instruction */
+    size_t programCounter;        /* word index of the offending instruction */
     bool ok() const { return error == VerifyError::ok; }
 };
 
-const char *verify_error_name(VerifyError e);
+const char *verifyErrorName(VerifyError e);
 
 #define REG_VERIFY_MAX_WORDS (1u << 26)
 /* the dataflow state memory (jump targets x ref registers) is capped */
 #define REG_VERIFY_MAX_STATE_BYTES (64u << 20)
 
-VerifyResult verify_function(const FuncDesc &d, const RegAllocator &al);
+VerifyResult verifyFunction(const FuncDesc &d, const RegAllocator &al);
 
 #endif /* REGVERIFY_H */

@@ -25,91 +25,91 @@ typedef struct JSDisposableResource {
 typedef struct JSDisposableStack {
     BOOL disposed;
     int resource_count;
-    int resource_capacity;
+    int resourceCapacity;
     JSDisposableResource *resources;
 } JSDisposableStack;
 
-JSValue js_new_suppressed_error(JSContext *ctx, JSValueConst error,
+JSValue jsNewSuppressedError(JSContext *context, JSValueConst error,
                                        JSValueConst suppressed)
 {
-    JSValue obj;
+    JSValue object;
 
     /* Construct via the intrinsic prototype rather than going through
        SuppressedError.prototype.constructor, which is user-writable. */
-    obj = ctx->NewObjectProtoClass(ctx->native_error_proto[JS_SUPPRESSED_ERROR],
+    object = context->NewObjectProtoClass(context->nativeErrorPrototype[JS_SUPPRESSED_ERROR],
                                  JS_CLASS_ERROR);
-    if (JS_IsException(obj))
+    if (JS_IsException(object))
         return JS_EXCEPTION;
-    if (JS_DefinePropertyValueC(ctx, obj, JS_ATOM_error, error,
+    if (JS_DefinePropertyValueC(context, object, JS_ATOM_error, error,
                                JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0 ||
-        JS_DefinePropertyValueC(ctx, obj, JS_ATOM_suppressed, suppressed,
+        JS_DefinePropertyValueC(context, object, JS_ATOM_suppressed, suppressed,
                                JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0) {
-        ctx->FreeValue(obj);
+        context->FreeValue(object);
         return JS_EXCEPTION;
     }
-    build_backtrace(ctx, obj, NULL, 0, 0,
+    buildBacktrace(context, object, NULL, 0, 0,
                     JS_BACKTRACE_FLAG_SKIP_FIRST_LEVEL);
-    return obj;
+    return object;
 }
 
 /* Perform DisposeResources. Returns 0 on success, -1 on exception.
    completion_error is the pending error (JS_UNDEFINED if none).
    It is consumed (freed) by this function. */
-static int js_dispose_resources(JSContext *ctx, JSDisposableStack *ds,
-                                JSValue completion_error)
+static int jsDisposeResources(JSContext *context, JSDisposableStack *ds,
+                                JSValue completionError)
 {
-    JSValue error = completion_error;
-    BOOL has_error = !JS_IsUndefined(error);
+    JSValue error = completionError;
+    BOOL hasError = !JS_IsUndefined(error);
     int i;
 
     ds->disposed = TRUE;
     /* dispose in LIFO order */
     for (i = ds->resource_count - 1; i >= 0; i--) {
-        JSDisposableResource *res = &ds->resources[i];
-        JSValue ret;
-        if (JS_IsUndefined(res->method)) {
+        JSDisposableResource *result = &ds->resources[i];
+        JSValue returnValue;
+        if (JS_IsUndefined(result->method)) {
             /* null/undefined resource, skip */
-            ctx->FreeValue(res->value);
-            res->value = JS_UNDEFINED;
+            context->FreeValue(result->value);
+            result->value = JS_UNDEFINED;
             continue;
         }
-        switch (res->hint) {
+        switch (result->hint) {
         case JS_DISPOSE_HINT_ADOPT:
-            ret = ctx->Call(res->method, JS_UNDEFINED, 1, vc(&res->value));
+            returnValue = context->Call(result->method, JS_UNDEFINED, 1, vc(&result->value));
             break;
         case JS_DISPOSE_HINT_DEFER:
-            ret = ctx->Call(res->method, JS_UNDEFINED, 0, NULL);
+            returnValue = context->Call(result->method, JS_UNDEFINED, 0, NULL);
             break;
         default: /* JS_DISPOSE_HINT_SYNC */
-            ret = ctx->Call(res->method, res->value, 0, NULL);
+            returnValue = context->Call(result->method, result->value, 0, NULL);
             break;
         }
-        ctx->FreeValue(res->value);
-        ctx->FreeValue(res->method);
-        res->value = JS_UNDEFINED;
-        res->method = JS_UNDEFINED;
-        if (JS_IsException(ret)) {
-            JSValue new_error = ctx->GetException();
-            if (has_error) {
-                JSValue suppressed = js_new_suppressed_error(ctx, new_error, error);
-                ctx->FreeValue(new_error);
-                ctx->FreeValue(error);
+        context->FreeValue(result->value);
+        context->FreeValue(result->method);
+        result->value = JS_UNDEFINED;
+        result->method = JS_UNDEFINED;
+        if (JS_IsException(returnValue)) {
+            JSValue newError = context->GetException();
+            if (hasError) {
+                JSValue suppressed = jsNewSuppressedError(context, newError, error);
+                context->FreeValue(newError);
+                context->FreeValue(error);
                 if (JS_IsException(suppressed)) {
-                    error = ctx->GetException();
+                    error = context->GetException();
                 } else {
                     error = suppressed;
                 }
             } else {
-                error = new_error;
-                has_error = TRUE;
+                error = newError;
+                hasError = TRUE;
             }
         } else {
-            ctx->FreeValue(ret);
+            context->FreeValue(returnValue);
         }
     }
     ds->resource_count = 0;
-    if (has_error) {
-        ctx->Throw(error);
+    if (hasError) {
+        context->Throw(error);
         return -1;
     }
     return 0;
@@ -117,339 +117,339 @@ static int js_dispose_resources(JSContext *ctx, JSDisposableStack *ds,
 
 void JSRuntime::DisposableStackClear(JSDisposableStack *ds)
 {
-    JSRuntime *rt = this;
+    JSRuntime *runtime = this;
     int i;
     for (i = 0; i < ds->resource_count; i++) {
-        rt->FreeValue(ds->resources[i].value);
-        rt->FreeValue(ds->resources[i].method);
+        runtime->FreeValue(ds->resources[i].value);
+        runtime->FreeValue(ds->resources[i].method);
     }
-    rt->Free(ds->resources);
+    runtime->Free(ds->resources);
 }
 
-static int js_disposable_stack_add(JSContext *ctx, JSDisposableStack *ds,
+static int jsDisposableStackAdd(JSContext *context, JSDisposableStack *ds,
                                    JSValueConst value, JSValueConst method,
                                    int hint)
 {
-    if (js_expand_array_min(ctx, &ds->resources, &ds->resource_capacity,
+    if (jsExpandArrayMinimum(context, &ds->resources, &ds->resourceCapacity,
                             ds->resource_count + 1, 4)) {
             return -1;
     }
-    ds->resources[ds->resource_count].value = ctx->DupValue(value);
-    ds->resources[ds->resource_count].method = ctx->DupValue(method);
+    ds->resources[ds->resource_count].value = context->DupValue(value);
+    ds->resources[ds->resource_count].method = context->DupValue(method);
     ds->resources[ds->resource_count].hint = hint;
     ds->resource_count++;
     return 0;
 }
 
-JSValue js_sync_dispose_wrapper(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv,
-                                       int magic, JSValue *func_data)
+JSValue jsSyncDisposeWrapper(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues,
+                                       int magic, JSValue *functionData)
 {
-    JSValueConst method = func_data[0];
-    JSValue ret = ctx->Call(method, this_val, 0, NULL);
-    if (JS_IsException(ret))
+    JSValueConst method = functionData[0];
+    JSValue returnValue = context->Call(method, thisValue, 0, NULL);
+    if (JS_IsException(returnValue))
         return JS_EXCEPTION;
-    ctx->FreeValue(ret);
+    context->FreeValue(returnValue);
     return JS_UNDEFINED;
 }
 
-static JSValue js_get_dispose_method(JSContext *ctx, JSValueConst value, int hint)
+static JSValue jsGetDisposeMethod(JSContext *context, JSValueConst value, int hint)
 {
     JSValue method;
 
     if (hint == 1) {
         /* async: try Symbol.asyncDispose first */
-        method = ctx->GetProperty(value, JS_ATOM_Symbol_asyncDispose);
+        method = context->GetProperty(value, JS_ATOM_Symbol_asyncDispose);
         if (JS_IsException(method))
             return JS_EXCEPTION;
         if (!JS_IsUndefined(method) && !JS_IsNull(method)) {
-            if (!JS_IsFunction(ctx, method)) {
-                ctx->FreeValue(method);
-                return ctx->ThrowTypeError("property is not a function");
+            if (!JS_IsFunction(context, method)) {
+                context->FreeValue(method);
+                return context->ThrowTypeError("property is not a function");
             }
             return method;
         }
-        ctx->FreeValue(method);
+        context->FreeValue(method);
         /* Fall back to Symbol.dispose, but wrap it so its return value is
            NOT awaited (per spec GetDisposeMethod). */
-        method = ctx->GetProperty(value, JS_ATOM_Symbol_dispose);
+        method = context->GetProperty(value, JS_ATOM_Symbol_dispose);
         if (JS_IsException(method))
             return JS_EXCEPTION;
         if (JS_IsUndefined(method) || JS_IsNull(method))
-            return ctx->ThrowTypeError("property is not a function");
-        if (!JS_IsFunction(ctx, method)) {
-            ctx->FreeValue(method);
-            return ctx->ThrowTypeError("property is not a function");
+            return context->ThrowTypeError("property is not a function");
+        if (!JS_IsFunction(context, method)) {
+            context->FreeValue(method);
+            return context->ThrowTypeError("property is not a function");
         }
 
         {
             JSValue data[1], wrapped;
             data[0] = method;
-            wrapped = ctx->NewCFunctionData(js_sync_dispose_wrapper, 0, 0,
+            wrapped = context->NewCFunctionData(jsSyncDisposeWrapper, 0, 0,
                                           1, vc(data));
-            ctx->FreeValue(method);
+            context->FreeValue(method);
             return wrapped;
         }
     }
 
     /* sync dispose */
-    method = ctx->GetProperty(value, JS_ATOM_Symbol_dispose);
+    method = context->GetProperty(value, JS_ATOM_Symbol_dispose);
     if (JS_IsException(method))
         return JS_EXCEPTION;
     if (JS_IsUndefined(method) || JS_IsNull(method))
-        return ctx->ThrowTypeError("property is not a function");
-    if (!JS_IsFunction(ctx, method)) {
-        ctx->FreeValue(method);
-        return ctx->ThrowTypeError("property is not a function");
+        return context->ThrowTypeError("property is not a function");
+    if (!JS_IsFunction(context, method)) {
+        context->FreeValue(method);
+        return context->ThrowTypeError("property is not a function");
     }
     return method;
 }
 
-JSValue js_disposable_stack_constructor(JSContext *ctx,
+JSValue jsDisposableStackConstructor(JSContext *context,
                                                JSValueConst new_target,
-                                               int argc, JSValueConst *argv,
+                                               int argumentCount, JSValueConst *argumentValues,
                                                int class_id)
 {
     JSDisposableStack *s;
-    JSValue obj;
+    JSValue object;
 
     if (JS_IsUndefined(new_target))
-        return ctx->ThrowTypeError("Constructor requires 'new'");
-    obj = ctx->CreateFromConstructor(new_target, class_id);
-    if (JS_IsException(obj))
+        return context->ThrowTypeError("Constructor requires 'new'");
+    object = context->CreateFromConstructor(new_target, class_id);
+    if (JS_IsException(object))
         return JS_EXCEPTION;
-    s = (JSDisposableStack *)ctx->Mallocz(sizeof(*s));
+    s = (JSDisposableStack *)context->Mallocz(sizeof(*s));
     if (!s) {
-        ctx->FreeValue(obj);
+        context->FreeValue(object);
         return JS_EXCEPTION;
     }
-    JS_SetOpaque(obj, s);
-    return obj;
+    JS_SetOpaque(object, s);
+    return object;
 }
 
-void js_disposable_stack_finalizer(JSRuntime *rt, JSValue val)
+void jsDisposableStackFinalizer(JSRuntime *runtime, JSValue value)
 {
     JSObject *p;
     JSDisposableStack *s;
 
-    p = JS_VALUE_GET_OBJ(val);
+    p = JS_VALUE_GET_OBJ(value);
     s = (JSDisposableStack *)p->u.opaque;
     if (s) {
-        rt->DisposableStackClear(s);
-        rt->Free(s);
+        runtime->DisposableStackClear(s);
+        runtime->Free(s);
     }
 }
 
-void js_disposable_stack_mark(JSRuntime *rt, JSValueConst val,
-                                     JS_MarkFunc *mark_func)
+void jsDisposableStackMark(JSRuntime *runtime, JSValueConst value,
+                                     JS_MarkFunc *markFunction)
 {
     JSObject *p;
     JSDisposableStack *s;
     int i;
 
-    p = JS_VALUE_GET_OBJ(val);
+    p = JS_VALUE_GET_OBJ(value);
     s = (JSDisposableStack *)p->u.opaque;
     if (s) {
         for (i = 0; i < s->resource_count; i++) {
-            rt->MarkValue(s->resources[i].value, mark_func);
-            rt->MarkValue(s->resources[i].method, mark_func);
+            runtime->MarkValue(s->resources[i].value, markFunction);
+            runtime->MarkValue(s->resources[i].method, markFunction);
         }
     }
 }
 
-static JSDisposableStack *js_disposable_stack_get(JSContext *ctx,
-                                                  JSValueConst this_val,
+static JSDisposableStack *jsDisposableStackGet(JSContext *context,
+                                                  JSValueConst thisValue,
                                                   int class_id)
 {
     JSDisposableStack *s;
-    s = (JSDisposableStack *)ctx->GetOpaque2(this_val, class_id);
+    s = (JSDisposableStack *)context->GetOpaque2(thisValue, class_id);
     if (!s)
         return NULL;
     if (s->disposed) {
-        ctx->ThrowReferenceError("DisposableStack has been disposed");
+        context->ThrowReferenceError("DisposableStack has been disposed");
         return NULL;
     }
     return s;
 }
 
-static JSValue js_disposable_stack_use(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv, int class_id)
+static JSValue jsDisposableStackUse(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues, int class_id)
 {
     JSDisposableStack *s;
     JSValueConst value;
     JSValue method;
     int hint = (class_id == JS_CLASS_ASYNC_DISPOSABLE_STACK) ? 1 : 0;
 
-    s = js_disposable_stack_get(ctx, this_val, class_id);
+    s = jsDisposableStackGet(context, thisValue, class_id);
     if (!s)
         return JS_EXCEPTION;
-    value = argv[0];
+    value = argumentValues[0];
     if (JS_IsNull(value) || JS_IsUndefined(value)) {
         /* For async stacks, a null/undefined resource still needs a record
            so disposeAsync performs the required Await(undefined). */
         if (class_id == JS_CLASS_ASYNC_DISPOSABLE_STACK) {
-            if (js_disposable_stack_add(ctx, s, JS_UNDEFINED, JS_UNDEFINED,
+            if (jsDisposableStackAdd(context, s, JS_UNDEFINED, JS_UNDEFINED,
                                         JS_DISPOSE_HINT_SYNC) < 0)
                 return JS_EXCEPTION;
         }
-        return ctx->DupValue(value);
+        return context->DupValue(value);
     }
     if (!JS_IsObject(value))
-        return ctx->ThrowTypeError("not an object");
-    method = js_get_dispose_method(ctx, value, hint);
+        return context->ThrowTypeError("not an object");
+    method = jsGetDisposeMethod(context, value, hint);
     if (JS_IsException(method))
         return JS_EXCEPTION;
-    if (js_disposable_stack_add(ctx, s, value, method, JS_DISPOSE_HINT_SYNC) < 0) {
-        ctx->FreeValue(method);
+    if (jsDisposableStackAdd(context, s, value, method, JS_DISPOSE_HINT_SYNC) < 0) {
+        context->FreeValue(method);
         return JS_EXCEPTION;
     }
-    ctx->FreeValue(method);
-    return ctx->DupValue(value);
+    context->FreeValue(method);
+    return context->DupValue(value);
 }
 
-static JSValue js_disposable_stack_adopt(JSContext *ctx, JSValueConst this_val,
-                                         int argc, JSValueConst *argv, int class_id)
+static JSValue jsDisposableStackAdopt(JSContext *context, JSValueConst thisValue,
+                                         int argumentCount, JSValueConst *argumentValues, int class_id)
 {
     JSDisposableStack *s;
-    JSValueConst value, on_dispose;
+    JSValueConst value, onDispose;
 
-    s = js_disposable_stack_get(ctx, this_val, class_id);
+    s = jsDisposableStackGet(context, thisValue, class_id);
     if (!s)
         return JS_EXCEPTION;
-    value = argv[0];
-    on_dispose = argv[1];
-    if (!JS_IsFunction(ctx, on_dispose))
-        return ctx->ThrowTypeError("not a function");
-    if (js_disposable_stack_add(ctx, s, value, on_dispose, JS_DISPOSE_HINT_ADOPT) < 0)
+    value = argumentValues[0];
+    onDispose = argumentValues[1];
+    if (!JS_IsFunction(context, onDispose))
+        return context->ThrowTypeError("not a function");
+    if (jsDisposableStackAdd(context, s, value, onDispose, JS_DISPOSE_HINT_ADOPT) < 0)
         return JS_EXCEPTION;
-    return ctx->DupValue(value);
+    return context->DupValue(value);
 }
 
-static JSValue js_disposable_stack_defer(JSContext *ctx, JSValueConst this_val,
-                                         int argc, JSValueConst *argv, int class_id)
+static JSValue jsDisposableStackDefer(JSContext *context, JSValueConst thisValue,
+                                         int argumentCount, JSValueConst *argumentValues, int class_id)
 {
     JSDisposableStack *s;
-    JSValueConst on_dispose;
+    JSValueConst onDispose;
 
-    s = js_disposable_stack_get(ctx, this_val, class_id);
+    s = jsDisposableStackGet(context, thisValue, class_id);
     if (!s)
         return JS_EXCEPTION;
-    on_dispose = argv[0];
-    if (!JS_IsFunction(ctx, on_dispose))
-        return ctx->ThrowTypeError("not a function");
-    if (js_disposable_stack_add(ctx, s, JS_UNDEFINED, on_dispose, JS_DISPOSE_HINT_DEFER) < 0)
+    onDispose = argumentValues[0];
+    if (!JS_IsFunction(context, onDispose))
+        return context->ThrowTypeError("not a function");
+    if (jsDisposableStackAdd(context, s, JS_UNDEFINED, onDispose, JS_DISPOSE_HINT_DEFER) < 0)
         return JS_EXCEPTION;
     return JS_UNDEFINED;
 }
 
 /* Simple .then handler that discards its argument and returns undefined;
    used to normalize the chain's resolved value after all disposals. */
-JSValue js_async_dispose_to_undef(JSContext *ctx, JSValueConst this_val,
-                                         int argc, JSValueConst *argv,
-                                         int magic, JSValue *func_data)
+JSValue jsAsyncDisposeToUndef(JSContext *context, JSValueConst thisValue,
+                                         int argumentCount, JSValueConst *argumentValues,
+                                         int magic, JSValue *functionData)
 {
     return JS_UNDEFINED;
 }
 
-static JSValue js_async_dispose_rethrow(JSContext *ctx, JSValueConst this_val,
-                                        int argc, JSValueConst *argv,
-                                        int magic, JSValue *func_data)
+static JSValue jsAsyncDisposeRethrow(JSContext *context, JSValueConst thisValue,
+                                        int argumentCount, JSValueConst *argumentValues,
+                                        int magic, JSValue *functionData)
 {
-    JSValue prev_err = ctx->DupValue(func_data[0]);
+    JSValue previousError = context->DupValue(functionData[0]);
     if (magic == 0) {
-        return ctx->Throw(prev_err);
+        return context->Throw(previousError);
     } else {
-        JSValue se = js_new_suppressed_error(ctx, argv[0], prev_err);
-        ctx->FreeValue(prev_err);
+        JSValue se = jsNewSuppressedError(context, argumentValues[0], previousError);
+        context->FreeValue(previousError);
         if (JS_IsException(se))
             return JS_EXCEPTION;
-        return ctx->Throw(se);
+        return context->Throw(se);
     }
 }
 
-static JSValue js_async_dispose_step(JSContext *ctx, JSValueConst this_val,
-                                     int argc, JSValueConst *argv,
-                                     int magic, JSValue *func_data)
+static JSValue jsAsyncDisposeStep(JSContext *context, JSValueConst thisValue,
+                                     int argumentCount, JSValueConst *argumentValues,
+                                     int magic, JSValue *functionData)
 {
-    JSValueConst value = func_data[0];
-    JSValueConst method = func_data[1];
-    int hint = func_data[2].as_int();
-    BOOL has_prev_err = (magic == 1);
-    JSValue ret;
+    JSValueConst value = functionData[0];
+    JSValueConst method = functionData[1];
+    int hint = functionData[2].as_int();
+    BOOL hasPreviousError = (magic == 1);
+    JSValue returnValue;
 
     if (JS_IsUndefined(method)) {
         /* null/undefined resource on async stack: Await(undefined) */
-        if (has_prev_err)
-            return ctx->Throw(ctx->DupValue(argv[0]));
+        if (hasPreviousError)
+            return context->Throw(context->DupValue(argumentValues[0]));
         return JS_UNDEFINED;
     }
 
     switch (hint) {
     case JS_DISPOSE_HINT_ADOPT:
-        ret = ctx->Call(method, JS_UNDEFINED, 1, &value);
+        returnValue = context->Call(method, JS_UNDEFINED, 1, &value);
         break;
     case JS_DISPOSE_HINT_DEFER:
-        ret = ctx->Call(method, JS_UNDEFINED, 0, NULL);
+        returnValue = context->Call(method, JS_UNDEFINED, 0, NULL);
         break;
     default:
-        ret = ctx->Call(method, value, 0, NULL);
+        returnValue = context->Call(method, value, 0, NULL);
         break;
     }
 
-    if (JS_IsException(ret)) {
-        JSValue new_err = ctx->GetException();
-        if (has_prev_err) {
-            JSValue se = js_new_suppressed_error(ctx, new_err, argv[0]);
-            ctx->FreeValue(new_err);
+    if (JS_IsException(returnValue)) {
+        JSValue newError = context->GetException();
+        if (hasPreviousError) {
+            JSValue se = jsNewSuppressedError(context, newError, argumentValues[0]);
+            context->FreeValue(newError);
             if (JS_IsException(se))
                 return JS_EXCEPTION;
-            return ctx->Throw(se);
+            return context->Throw(se);
         }
-        return ctx->Throw(new_err);
+        return context->Throw(newError);
     }
 
-    if (!has_prev_err) {
+    if (!hasPreviousError) {
         /* Propagate method result; next .then awaits it */
-        return ret;
+        return returnValue;
     }
 
     /* Await ret, then rethrow the stored error (possibly wrapped) */
     {
-        JSValueConst prev_err = argv[0];
-        JSValue ret_promise, resolve_fn, reject_fn, then_args[2], result;
-        ret_promise = js_promise_resolve(ctx, ctx->promise_ctor, 1, vc(&ret), 0);
-        ctx->FreeValue(ret);
-        if (JS_IsException(ret_promise))
+        JSValueConst previousError = argumentValues[0];
+        JSValue returnValuePromise, resolveFunction, rejectFunction, thenArguments[2], result;
+        returnValuePromise = jsPromiseResolve(context, context->promiseConstructor, 1, vc(&returnValue), 0);
+        context->FreeValue(returnValue);
+        if (JS_IsException(returnValuePromise))
             return JS_EXCEPTION;
-        resolve_fn = ctx->NewCFunctionData(js_async_dispose_rethrow, 0, 0,
-                                         1, &prev_err);
-        reject_fn = ctx->NewCFunctionData(js_async_dispose_rethrow, 1, 1,
-                                        1, &prev_err);
-        then_args[0] = resolve_fn;
-        then_args[1] = reject_fn;
-        result = ctx->Invoke(ret_promise, JS_ATOM_then, 2, vc(then_args));
-        ctx->FreeValue(resolve_fn);
-        ctx->FreeValue(reject_fn);
-        ctx->FreeValue(ret_promise);
+        resolveFunction = context->NewCFunctionData(jsAsyncDisposeRethrow, 0, 0,
+                                         1, &previousError);
+        rejectFunction = context->NewCFunctionData(jsAsyncDisposeRethrow, 1, 1,
+                                        1, &previousError);
+        thenArguments[0] = resolveFunction;
+        thenArguments[1] = rejectFunction;
+        result = context->Invoke(returnValuePromise, JS_ATOM_then, 2, vc(thenArguments));
+        context->FreeValue(resolveFunction);
+        context->FreeValue(rejectFunction);
+        context->FreeValue(returnValuePromise);
         return result;
     }
 }
 
-static JSValue js_disposable_stack_dispose(JSContext *ctx,
-                                           JSValueConst this_val,
-                                           int argc,
-                                           JSValueConst *argv,
+static JSValue jsDisposableStackDispose(JSContext *context,
+                                           JSValueConst thisValue,
+                                           int argumentCount,
+                                           JSValueConst *argumentValues,
                                            int class_id)
 {
     JSDisposableStack *s;
 
-    s = (JSDisposableStack *)ctx->GetOpaque2(this_val, class_id);
+    s = (JSDisposableStack *)context->GetOpaque2(thisValue, class_id);
     if (!s) {
         if (class_id == JS_CLASS_ASYNC_DISPOSABLE_STACK) {
-            JSValue exc = ctx->GetException();
-            JSValue p = js_promise_resolve(ctx, ctx->promise_ctor, 1, vc(&exc),
+            JSValue exc = context->GetException();
+            JSValue p = jsPromiseResolve(context, context->promiseConstructor, 1, vc(&exc),
                                            /*is_reject*/1);
-            ctx->FreeValue(exc);
+            context->FreeValue(exc);
             return p;
         }
         return JS_EXCEPTION;
@@ -457,7 +457,7 @@ static JSValue js_disposable_stack_dispose(JSContext *ctx,
     if (s->disposed) {
         if (class_id == JS_CLASS_ASYNC_DISPOSABLE_STACK) {
             JSValue undef = JS_UNDEFINED;
-            return js_promise_resolve(ctx, ctx->promise_ctor, 1, vc(&undef),
+            return jsPromiseResolve(context, context->promiseConstructor, 1, vc(&undef),
                                       /*is_reject*/0);
         }
         return JS_UNDEFINED;
@@ -469,7 +469,7 @@ static JSValue js_disposable_stack_dispose(JSContext *ctx,
            Promise.then() chain so that each call sees the previous
            dispose's promise already settled. */
         int i, count = s->resource_count;
-        JSValue chain, undef, ret;
+        JSValue chain, undef, returnValue;
 
         s->disposed = TRUE;
 
@@ -477,185 +477,185 @@ static JSValue js_disposable_stack_dispose(JSContext *ctx,
         undef = JS_UNDEFINED;
         i = count - 1;
         if (i < 0) {
-            chain = js_promise_resolve(ctx, ctx->promise_ctor, 1, vc(&undef),
+            chain = jsPromiseResolve(context, context->promiseConstructor, 1, vc(&undef),
                                        /*is_reject*/0);
             if (JS_IsException(chain))
-                goto async_dispose_fail;
+                goto asyncDisposeFail;
         } else {
-            JSDisposableResource *res = &s->resources[i];
-            if (JS_IsUndefined(res->method)) {
+            JSDisposableResource *result = &s->resources[i];
+            if (JS_IsUndefined(result->method)) {
                 /* null/undefined resource: Await(undefined) */
-                chain = js_promise_resolve(ctx, ctx->promise_ctor, 1,
+                chain = jsPromiseResolve(context, context->promiseConstructor, 1,
                                            vc(&undef), /*is_reject*/0);
             } else {
-                switch (res->hint) {
+                switch (result->hint) {
                 case JS_DISPOSE_HINT_ADOPT:
-                    ret = ctx->Call(res->method, JS_UNDEFINED, 1,
-                                  vc(&res->value));
+                    returnValue = context->Call(result->method, JS_UNDEFINED, 1,
+                                  vc(&result->value));
                     break;
                 case JS_DISPOSE_HINT_DEFER:
-                    ret = ctx->Call(res->method, JS_UNDEFINED, 0, NULL);
+                    returnValue = context->Call(result->method, JS_UNDEFINED, 0, NULL);
                     break;
                 default:
-                    ret = ctx->Call(res->method, res->value, 0, NULL);
+                    returnValue = context->Call(result->method, result->value, 0, NULL);
                     break;
                 }
-                if (JS_IsException(ret)) {
-                    JSValue err = ctx->GetException();
-                    chain = js_promise_resolve(ctx, ctx->promise_ctor, 1,
-                                               vc(&err), /*is_reject*/1);
-                    ctx->FreeValue(err);
+                if (JS_IsException(returnValue)) {
+                    JSValue error = context->GetException();
+                    chain = jsPromiseResolve(context, context->promiseConstructor, 1,
+                                               vc(&error), /*is_reject*/1);
+                    context->FreeValue(error);
                 } else {
-                    chain = js_promise_resolve(ctx, ctx->promise_ctor, 1,
-                                               vc(&ret), /*is_reject*/0);
-                    ctx->FreeValue(ret);
+                    chain = jsPromiseResolve(context, context->promiseConstructor, 1,
+                                               vc(&returnValue), /*is_reject*/0);
+                    context->FreeValue(returnValue);
                 }
             }
-            ctx->FreeValue(res->value);
-            ctx->FreeValue(res->method);
-            res->value = JS_UNDEFINED;
-            res->method = JS_UNDEFINED;
+            context->FreeValue(result->value);
+            context->FreeValue(result->method);
+            result->value = JS_UNDEFINED;
+            result->method = JS_UNDEFINED;
             if (JS_IsException(chain)) {
                 i--;
-                goto async_dispose_fail;
+                goto asyncDisposeFail;
             }
             i--;
         }
 
         /* Remaining resources: chain lazy steps. */
         for (; i >= 0; i--) {
-            JSDisposableResource *res = &s->resources[i];
+            JSDisposableResource *result = &s->resources[i];
             JSValueConst data[3];
-            JSValue hint_val, resolve_fn, reject_fn, then_args[2], new_chain;
+            JSValue hintValue, resolveFunction, rejectFunction, thenArguments[2], newChain;
 
-            hint_val = ctx->NewInt32(res->hint);
-            data[0] = res->value;
-            data[1] = res->method;
-            data[2] = hint_val;
-            resolve_fn = ctx->NewCFunctionData(js_async_dispose_step, 0, 0,
+            hintValue = context->NewInt32(result->hint);
+            data[0] = result->value;
+            data[1] = result->method;
+            data[2] = hintValue;
+            resolveFunction = context->NewCFunctionData(jsAsyncDisposeStep, 0, 0,
                                              3, data);
-            reject_fn = ctx->NewCFunctionData(js_async_dispose_step, 1, 1,
+            rejectFunction = context->NewCFunctionData(jsAsyncDisposeStep, 1, 1,
                                             3, data);
-            ctx->FreeValue(hint_val);
-            ctx->FreeValue(res->value);
-            ctx->FreeValue(res->method);
-            res->value = JS_UNDEFINED;
-            res->method = JS_UNDEFINED;
-            if (JS_IsException(resolve_fn) || JS_IsException(reject_fn)) {
-                ctx->FreeValue(resolve_fn);
-                ctx->FreeValue(reject_fn);
-                ctx->FreeValue(chain);
+            context->FreeValue(hintValue);
+            context->FreeValue(result->value);
+            context->FreeValue(result->method);
+            result->value = JS_UNDEFINED;
+            result->method = JS_UNDEFINED;
+            if (JS_IsException(resolveFunction) || JS_IsException(rejectFunction)) {
+                context->FreeValue(resolveFunction);
+                context->FreeValue(rejectFunction);
+                context->FreeValue(chain);
                 chain = JS_EXCEPTION;
-                goto async_dispose_fail;
+                goto asyncDisposeFail;
             }
-            then_args[0] = resolve_fn;
-            then_args[1] = reject_fn;
-            new_chain = ctx->Invoke(chain, JS_ATOM_then, 2, vc(then_args));
-            ctx->FreeValue(resolve_fn);
-            ctx->FreeValue(reject_fn);
-            ctx->FreeValue(chain);
-            if (JS_IsException(new_chain)) {
+            thenArguments[0] = resolveFunction;
+            thenArguments[1] = rejectFunction;
+            newChain = context->Invoke(chain, JS_ATOM_then, 2, vc(thenArguments));
+            context->FreeValue(resolveFunction);
+            context->FreeValue(rejectFunction);
+            context->FreeValue(chain);
+            if (JS_IsException(newChain)) {
                 chain = JS_EXCEPTION;
-                goto async_dispose_fail;
+                goto asyncDisposeFail;
             }
-            chain = new_chain;
+            chain = newChain;
         }
         s->resource_count = 0;
 
         if (count > 0) {
-            JSValue undef_fn, then_args[1], new_chain;
-            undef_fn = ctx->NewCFunctionData(js_async_dispose_to_undef,
+            JSValue undefFunction, thenArguments[1], newChain;
+            undefFunction = context->NewCFunctionData(jsAsyncDisposeToUndef,
                                            0, 0, 0, NULL);
-            if (JS_IsException(undef_fn)) {
-                ctx->FreeValue(chain);
+            if (JS_IsException(undefFunction)) {
+                context->FreeValue(chain);
                 return JS_EXCEPTION;
             }
-            then_args[0] = undef_fn;
-            new_chain = ctx->Invoke(chain, JS_ATOM_then, 1, vc(then_args));
-            ctx->FreeValue(undef_fn);
-            ctx->FreeValue(chain);
-            return new_chain;
+            thenArguments[0] = undefFunction;
+            newChain = context->Invoke(chain, JS_ATOM_then, 1, vc(thenArguments));
+            context->FreeValue(undefFunction);
+            context->FreeValue(chain);
+            return newChain;
         }
         return chain;
 
-    async_dispose_fail:
+    asyncDisposeFail:
         for (; i >= 0; i--) {
-            JSDisposableResource *res = &s->resources[i];
-            ctx->FreeValue(res->value);
-            ctx->FreeValue(res->method);
-            res->value = JS_UNDEFINED;
-            res->method = JS_UNDEFINED;
+            JSDisposableResource *result = &s->resources[i];
+            context->FreeValue(result->value);
+            context->FreeValue(result->method);
+            result->value = JS_UNDEFINED;
+            result->method = JS_UNDEFINED;
         }
         s->resource_count = 0;
         return JS_EXCEPTION;
     }
-    if (js_dispose_resources(ctx, s, JS_UNDEFINED) < 0)
+    if (jsDisposeResources(context, s, JS_UNDEFINED) < 0)
         return JS_EXCEPTION;
     return JS_UNDEFINED;
 }
 
-static JSValue js_disposable_stack_move(JSContext *ctx, JSValueConst this_val,
-                                        int argc, JSValueConst *argv, int class_id)
+static JSValue jsDisposableStackMove(JSContext *context, JSValueConst thisValue,
+                                        int argumentCount, JSValueConst *argumentValues, int class_id)
 {
     JSDisposableStack *s, *ns;
-    JSValue new_obj;
+    JSValue newObject;
 
-    s = js_disposable_stack_get(ctx, this_val, class_id);
+    s = jsDisposableStackGet(context, thisValue, class_id);
     if (!s)
         return JS_EXCEPTION;
     /* Use the intrinsic prototype directly so tampering with the global
        binding or subclassing cannot redirect move(). */
-    new_obj = ctx->NewObjectProtoClass(ctx->class_proto[class_id],
+    newObject = context->NewObjectProtoClass(context->classPrototype[class_id],
                                      class_id);
-    if (JS_IsException(new_obj))
+    if (JS_IsException(newObject))
         return JS_EXCEPTION;
-    ns = (JSDisposableStack *)ctx->Mallocz(sizeof(*ns));
+    ns = (JSDisposableStack *)context->Mallocz(sizeof(*ns));
     if (!ns) {
-        ctx->FreeValue(new_obj);
+        context->FreeValue(newObject);
         return JS_EXCEPTION;
     }
-    JS_SetOpaque(new_obj, ns);
+    JS_SetOpaque(newObject, ns);
     /* Transfer resources to new stack */
     ns->resources = s->resources;
     ns->resource_count = s->resource_count;
-    ns->resource_capacity = s->resource_capacity;
+    ns->resourceCapacity = s->resourceCapacity;
     /* Reset original stack */
     s->resources = NULL;
     s->resource_count = 0;
-    s->resource_capacity = 0;
+    s->resourceCapacity = 0;
     s->disposed = TRUE;
-    return new_obj;
+    return newObject;
 }
 
-static JSValue js_disposable_stack_get_disposed(JSContext *ctx,
-                                                JSValueConst this_val, int class_id)
+static JSValue jsDisposableStackGetDisposed(JSContext *context,
+                                                JSValueConst thisValue, int class_id)
 {
     JSDisposableStack *s;
 
-    s = (JSDisposableStack *)ctx->GetOpaque2(this_val, class_id);
+    s = (JSDisposableStack *)context->GetOpaque2(thisValue, class_id);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewBool(s->disposed);
+    return context->NewBool(s->disposed);
 }
 
-const JSCFunctionListEntry js_disposable_stack_proto_funcs[] = {
-    JS_CFUNC_MAGIC_DEF("adopt", 2, js_disposable_stack_adopt, JS_CLASS_DISPOSABLE_STACK ),
-    JS_CFUNC_MAGIC_DEF("defer", 1, js_disposable_stack_defer, JS_CLASS_DISPOSABLE_STACK ),
-    JS_CFUNC_MAGIC_DEF("dispose", 0, js_disposable_stack_dispose, JS_CLASS_DISPOSABLE_STACK ),
-    JS_CFUNC_MAGIC_DEF("move", 0, js_disposable_stack_move, JS_CLASS_DISPOSABLE_STACK ),
-    JS_CFUNC_MAGIC_DEF("use", 1, js_disposable_stack_use, JS_CLASS_DISPOSABLE_STACK ),
-    JS_CGETSET_MAGIC_DEF("disposed", js_disposable_stack_get_disposed, NULL, JS_CLASS_DISPOSABLE_STACK ),
+const JSCFunctionListEntry jsDisposableStackPrototypeFunctions[] = {
+    JS_CFUNC_MAGIC_DEF("adopt", 2, jsDisposableStackAdopt, JS_CLASS_DISPOSABLE_STACK ),
+    JS_CFUNC_MAGIC_DEF("defer", 1, jsDisposableStackDefer, JS_CLASS_DISPOSABLE_STACK ),
+    JS_CFUNC_MAGIC_DEF("dispose", 0, jsDisposableStackDispose, JS_CLASS_DISPOSABLE_STACK ),
+    JS_CFUNC_MAGIC_DEF("move", 0, jsDisposableStackMove, JS_CLASS_DISPOSABLE_STACK ),
+    JS_CFUNC_MAGIC_DEF("use", 1, jsDisposableStackUse, JS_CLASS_DISPOSABLE_STACK ),
+    JS_CGETSET_MAGIC_DEF("disposed", jsDisposableStackGetDisposed, NULL, JS_CLASS_DISPOSABLE_STACK ),
     JS_ALIAS_DEF("[Symbol.dispose]", "dispose" ),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "DisposableStack", JS_PROP_CONFIGURABLE ),
 };
 
-const JSCFunctionListEntry js_async_disposable_stack_proto_funcs[] = {
-    JS_CFUNC_MAGIC_DEF("adopt", 2, js_disposable_stack_adopt, JS_CLASS_ASYNC_DISPOSABLE_STACK ),
-    JS_CFUNC_MAGIC_DEF("defer", 1, js_disposable_stack_defer, JS_CLASS_ASYNC_DISPOSABLE_STACK ),
-    JS_CFUNC_MAGIC_DEF("disposeAsync", 0, js_disposable_stack_dispose, JS_CLASS_ASYNC_DISPOSABLE_STACK ),
-    JS_CFUNC_MAGIC_DEF("move", 0, js_disposable_stack_move, JS_CLASS_ASYNC_DISPOSABLE_STACK ),
-    JS_CFUNC_MAGIC_DEF("use", 1, js_disposable_stack_use, JS_CLASS_ASYNC_DISPOSABLE_STACK ),
-    JS_CGETSET_MAGIC_DEF("disposed", js_disposable_stack_get_disposed, NULL, JS_CLASS_ASYNC_DISPOSABLE_STACK ),
+const JSCFunctionListEntry jsAsyncDisposableStackPrototypeFunctions[] = {
+    JS_CFUNC_MAGIC_DEF("adopt", 2, jsDisposableStackAdopt, JS_CLASS_ASYNC_DISPOSABLE_STACK ),
+    JS_CFUNC_MAGIC_DEF("defer", 1, jsDisposableStackDefer, JS_CLASS_ASYNC_DISPOSABLE_STACK ),
+    JS_CFUNC_MAGIC_DEF("disposeAsync", 0, jsDisposableStackDispose, JS_CLASS_ASYNC_DISPOSABLE_STACK ),
+    JS_CFUNC_MAGIC_DEF("move", 0, jsDisposableStackMove, JS_CLASS_ASYNC_DISPOSABLE_STACK ),
+    JS_CFUNC_MAGIC_DEF("use", 1, jsDisposableStackUse, JS_CLASS_ASYNC_DISPOSABLE_STACK ),
+    JS_CGETSET_MAGIC_DEF("disposed", jsDisposableStackGetDisposed, NULL, JS_CLASS_ASYNC_DISPOSABLE_STACK ),
     JS_ALIAS_DEF("[Symbol.asyncDispose]", "disposeAsync" ),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "AsyncDisposableStack", JS_PROP_CONFIGURABLE),
 };

@@ -10,9 +10,9 @@
 #include "unicode/libunicode.h"
 #include "intl_private.h"
 
-static JSClassID js_segmenter_class_id;
-static JSClassID js_segments_class_id;
-static JSClassID js_segment_iterator_class_id;
+static JSClassID jsSegmenterClassId;
+static JSClassID jsSegmentsClassId;
+static JSClassID jsSegmentIteratorClassId;
 
 enum {
     GRANULARITY_GRAPHEME = 0,
@@ -20,7 +20,7 @@ enum {
     GRANULARITY_SENTENCE,
 };
 
-static const CString granularity_names[] = {
+static const CString granularityNames[] = {
     CSTR("grapheme"), CSTR("word"), CSTR("sentence")
 };
 
@@ -37,92 +37,92 @@ typedef struct {
 typedef struct {
     JSValue segmenter;   /* strong ref */
     JSValue string;      /* strong ref */
-    int next_index;      /* next code unit index */
+    int nextIndex;      /* next code unit index */
 } JSSegmentIteratorData;
 
-static void js_segmenter_finalizer(JSRuntime *rt, JSValue val)
+static void jsSegmenterFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSSegmenterData *s = (JSSegmenterData*)JS_GetOpaque(val, js_segmenter_class_id);
+    JSSegmenterData *s = (JSSegmenterData*)JS_GetOpaque(value, jsSegmenterClassId);
     if (s) {
-        rt->Free(s->locale);
-        rt->Free(s);
+        runtime->Free(s->locale);
+        runtime->Free(s);
     }
 }
 
-static void js_segments_finalizer(JSRuntime *rt, JSValue val)
+static void jsSegmentsFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSSegmentsData *s = (JSSegmentsData*)JS_GetOpaque(val, js_segments_class_id);
+    JSSegmentsData *s = (JSSegmentsData*)JS_GetOpaque(value, jsSegmentsClassId);
     if (s) {
-        rt->FreeValue(s->segmenter);
-        rt->FreeValue(s->string);
-        rt->Free(s);
+        runtime->FreeValue(s->segmenter);
+        runtime->FreeValue(s->string);
+        runtime->Free(s);
     }
 }
 
-static void js_segments_mark(JSRuntime *rt, JSValueConst val,
-                              JS_MarkFunc *mark_func)
+static void jsSegmentsMark(JSRuntime *runtime, JSValueConst value,
+                              JS_MarkFunc *markFunction)
 {
-    JSSegmentsData *s = (JSSegmentsData*)JS_GetOpaque(val, js_segments_class_id);
+    JSSegmentsData *s = (JSSegmentsData*)JS_GetOpaque(value, jsSegmentsClassId);
     if (s) {
-        rt->MarkValue(s->segmenter, mark_func);
-        rt->MarkValue(s->string, mark_func);
+        runtime->MarkValue(s->segmenter, markFunction);
+        runtime->MarkValue(s->string, markFunction);
     }
 }
 
-static void js_segment_iterator_finalizer(JSRuntime *rt, JSValue val)
+static void jsSegmentIteratorFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSSegmentIteratorData *s = (JSSegmentIteratorData*)JS_GetOpaque(val, js_segment_iterator_class_id);
+    JSSegmentIteratorData *s = (JSSegmentIteratorData*)JS_GetOpaque(value, jsSegmentIteratorClassId);
     if (s) {
-        rt->FreeValue(s->segmenter);
-        rt->FreeValue(s->string);
-        rt->Free(s);
+        runtime->FreeValue(s->segmenter);
+        runtime->FreeValue(s->string);
+        runtime->Free(s);
     }
 }
 
-static void js_segment_iterator_mark(JSRuntime *rt, JSValueConst val,
-                                      JS_MarkFunc *mark_func)
+static void jsSegmentIteratorMark(JSRuntime *runtime, JSValueConst value,
+                                      JS_MarkFunc *markFunction)
 {
-    JSSegmentIteratorData *s = (JSSegmentIteratorData*)JS_GetOpaque(val, js_segment_iterator_class_id);
+    JSSegmentIteratorData *s = (JSSegmentIteratorData*)JS_GetOpaque(value, jsSegmentIteratorClassId);
     if (s) {
-        rt->MarkValue(s->segmenter, mark_func);
-        rt->MarkValue(s->string, mark_func);
+        runtime->MarkValue(s->segmenter, markFunction);
+        runtime->MarkValue(s->string, markFunction);
     }
 }
 
-static JSClassDef js_segmenter_class = {
+static JSClassDef jsSegmenterClass = {
     "Segmenter",
-    .finalizer = js_segmenter_finalizer,
+    .finalizer = jsSegmenterFinalizer,
 };
 
-static JSClassDef js_segments_class = {
+static JSClassDef jsSegmentsClass = {
     "Segments",
-    .finalizer = js_segments_finalizer,
-    .gc_mark = js_segments_mark,
+    .finalizer = jsSegmentsFinalizer,
+    .gc_mark = jsSegmentsMark,
 };
 
-static JSClassDef js_segment_iterator_class = {
+static JSClassDef jsSegmentIteratorClass = {
     "SegmentIterator",
-    .finalizer = js_segment_iterator_finalizer,
-    .gc_mark = js_segment_iterator_mark,
+    .finalizer = jsSegmentIteratorFinalizer,
+    .gc_mark = jsSegmentIteratorMark,
 };
 
 /* --------------------------------------------------------------------- */
 /* Segmenter constructor                                                 */
 /* --------------------------------------------------------------------- */
 
-static JSValue js_segmenter_constructor(JSContext *ctx,
+static JSValue jsSegmenterConstructor(JSContext *context,
                                          JSValueConst new_target,
-                                         int argc, JSValueConst *argv)
+                                         int argumentCount, JSValueConst *argumentValues)
 {
     JSSegmenterData *s;
-    JSValue obj = JS_UNDEFINED;
+    JSValue object = JS_UNDEFINED;
     JSValue options = JS_UNDEFINED;
-    int granularity_idx;
-    s = (JSSegmenterData*)js_mallocz(ctx, sizeof(*s));
+    int granularityIndex;
+    s = (JSSegmenterData*)jsMallocz(context, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
 
-    s->locale = ctx->Strdup(CSTR("en-US"));
+    s->locale = context->Strdup(CSTR("en-US"));
 
     {
         static const CString available[] = {
@@ -131,66 +131,66 @@ static JSValue js_segmenter_constructor(JSContext *ctx,
         char **locales = NULL;
         int count = 0;
         int k;
-        if (js_canonicalizeLocaleList_c(ctx, argc > 0 ? argv[0] : JS_UNDEFINED,
+        if (js_canonicalizeLocaleList_c(context, argumentCount > 0 ? argumentValues[0] : JS_UNDEFINED,
                                          &locales, &count) < 0)
             goto fail;
         for (k = 0; k < count; k++) {
             const char *str = locales[k];
             size_t i;
             for (i = 0; i < countof(available); i++) {
-                size_t alen = available[i].len;
+                size_t alen = available[i].length;
                 if (!strncmp(str, available[i].p, alen) &&
                     (str[alen] == '\0' || str[alen] == '-')) {
-                    js_free(ctx, s->locale);
-                    s->locale = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
+                    jsFree(context, s->locale);
+                    s->locale = context->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
                     break;
                 }
             }
             if (i < countof(available))
                 break;
         }
-        js_canonicalizeLocaleList_free_c(ctx, locales, count);
+        js_canonicalizeLocaleList_free_c(context, locales, count);
     }
 
-    if (argc > 1 && !JS_IsUndefined(argv[1]))
-        options = ctx->ToObject(argv[1]);
+    if (argumentCount > 1 && !JS_IsUndefined(argumentValues[1]))
+        options = context->ToObject(argumentValues[1]);
     else
-        options = ctx->NewObjectProto(JS_NULL);
+        options = context->NewObjectProto(JS_NULL);
     if (JS_IsException(options))
         goto fail;
 
     /* Read localeMatcher first (spec order) */
     {
-        int idx = js_intl_get_string_option(ctx, options, CSTR("localeMatcher"),
+        int index = jsIntlGetStringOption(context, options, CSTR("localeMatcher"),
                                              intl_localeMatcher_names,
                                              countof(intl_localeMatcher_names),
                                              INTL_LOCALEMATCHER_BESTFIT);
-        if (idx < 0)
+        if (index < 0)
             goto fail;
     }
 
-    granularity_idx = js_intl_get_string_option(ctx, options, CSTR("granularity"),
-                                                 granularity_names,
-                                                 countof(granularity_names),
+    granularityIndex = jsIntlGetStringOption(context, options, CSTR("granularity"),
+                                                 granularityNames,
+                                                 countof(granularityNames),
                                                  GRANULARITY_GRAPHEME);
-    if (granularity_idx < 0)
+    if (granularityIndex < 0)
         goto fail;
 
-    ctx->FreeValue(options);
+    context->FreeValue(options);
     options = JS_UNDEFINED;
 
-    s->granularity = granularity_idx;
+    s->granularity = granularityIndex;
 
-    obj = ctx->CreateFromConstructor(new_target, js_segmenter_class_id);
-    if (JS_IsException(obj))
+    object = context->CreateFromConstructor(new_target, jsSegmenterClassId);
+    if (JS_IsException(object))
         goto fail;
-    JS_SetOpaque(obj, s);
-    return obj;
+    JS_SetOpaque(object, s);
+    return object;
  fail:
-    ctx->FreeValue(options);
-    if (s->locale) js_free(ctx, s->locale);
-    js_free(ctx, s);
-    ctx->FreeValue(obj);
+    context->FreeValue(options);
+    if (s->locale) jsFree(context, s->locale);
+    jsFree(context, s);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
@@ -198,32 +198,32 @@ static JSValue js_segmenter_constructor(JSContext *ctx,
 /* Helper: create a segment data object                                  */
 /* --------------------------------------------------------------------- */
 
-static JSValue create_segment_data(JSContext *ctx, JSValueConst str_val,
-                                    int index, int segment_len, int is_word_like,
-                                    int include_is_word_like)
+static JSValue createSegmentData(JSContext *context, JSValueConst stringValue,
+                                    int index, int segmentLength, int isWordLike,
+                                    int includeIsWordLike)
 {
-    JSValue obj = ctx->NewObject();
-    JSValue seg_str;
-    if (JS_IsException(obj))
+    JSValue object = context->NewObject();
+    JSValue segString;
+    if (JS_IsException(object))
         return JS_EXCEPTION;
 
-    seg_str = js_sub_string_val(ctx, str_val, index, index + segment_len);
-    if (JS_IsException(seg_str)) {
-        ctx->FreeValue(obj);
+    segString = jsSubtractStringValue(context, stringValue, index, index + segmentLength);
+    if (JS_IsException(segString)) {
+        context->FreeValue(object);
         return JS_EXCEPTION;
     }
-    ctx->DefinePropertyValueStr(obj, CSTR("segment"), seg_str, JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, CSTR("index"),
-                               ctx->NewInt32(index), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("segment"), segString, JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("index"),
+                               context->NewInt32(index), JS_PROP_C_W_E);
     {
-        JSValue input_str = ctx->DupValue(str_val);
-        ctx->DefinePropertyValueStr(obj, CSTR("input"), input_str, JS_PROP_C_W_E);
+        JSValue inputString = context->DupValue(stringValue);
+        context->DefinePropertyValueStr(object, CSTR("input"), inputString, JS_PROP_C_W_E);
     }
-    if (include_is_word_like) {
-        ctx->DefinePropertyValueStr(obj, CSTR("isWordLike"),
-                                   ctx->NewBool(is_word_like), JS_PROP_C_W_E);
+    if (includeIsWordLike) {
+        context->DefinePropertyValueStr(object, CSTR("isWordLike"),
+                                   context->NewBool(isWordLike), JS_PROP_C_W_E);
     }
-    return obj;
+    return object;
 }
 
 /* --------------------------------------------------------------------- */
@@ -231,7 +231,7 @@ static JSValue create_segment_data(JSContext *ctx, JSValueConst str_val,
 /* --------------------------------------------------------------------- */
 
 /* Returns 1 if c is "word-like" (letter, digit, non-ASCII, or some punct) */
-static int is_word_char(int c)
+static int isWordChar(int c)
 {
     return c > 127 || isalnum(c) ||
            c == '.' || c == '-' || c == '+' ||
@@ -240,9 +240,9 @@ static int is_word_char(int c)
 
 /* Determine if a code point should be part of the current grapheme cluster.
    Returns 1 if c combines with the preceding base or extender. */
-static int is_grapheme_extender(int prev_c, int c)
+static int isGraphemeExtender(int previousC, int c)
 {
-    if (unicode_get_cc((uint32_t)c) > 0)
+    if (unicodeGetCc((uint32_t)c) > 0)
         return 1;
     /* Thai vowels and marks with combining class 0 */
     if ((c >= 0x0E31 && c <= 0x0E3A) || (c >= 0x0E47 && c <= 0x0E4E))
@@ -257,17 +257,17 @@ static int is_grapheme_extender(int prev_c, int c)
     if (c == 0x200D)
         return 1;
     /* After ZWJ, consume the next char (emoji sequence continuation) */
-    if (prev_c == 0x200D)
+    if (previousC == 0x200D)
         return 1;
     /* Regional indicators form flag pairs */
-    if (prev_c >= 0x1F1E6 && prev_c <= 0x1F1FF &&
+    if (previousC >= 0x1F1E6 && previousC <= 0x1F1FF &&
         c >= 0x1F1E6 && c <= 0x1F1FF)
         return 1;
     return 0;
 }
 
 /* Get Hangul Jamo type: 0=none, 1=L, 2=V, 3=LV, 4=LVT, 5=T */
-static int hangul_jamo_type(int c)
+static int hangulJamoType(int c)
 {
     if (c >= 0x1100 && c <= 0x115F)
         return 1; /* L */
@@ -283,17 +283,17 @@ static int hangul_jamo_type(int c)
 }
 
 /* Check if two Hangul characters should be in the same cluster */
-static int hangul_combine(int prev_type, int type)
+static int hangulCombine(int previousType, int type)
 {
-    if (prev_type == 1 && (type == 1 || type == 2 || type == 3 || type == 4)) /* L × (L|V|LV|LVT) */
+    if (previousType == 1 && (type == 1 || type == 2 || type == 3 || type == 4)) /* L × (L|V|LV|LVT) */
         return 1;
-    if (prev_type == 2 && (type == 2 || type == 5)) /* V × (V|T) */
+    if (previousType == 2 && (type == 2 || type == 5)) /* V × (V|T) */
         return 1;
-    if (prev_type == 3 && (type == 2 || type == 5)) /* LV × (V|T) */
+    if (previousType == 3 && (type == 2 || type == 5)) /* LV × (V|T) */
         return 1;
-    if (prev_type == 4 && type == 5) /* LVT × T */
+    if (previousType == 4 && type == 5) /* LVT × T */
         return 1;
-    if (prev_type == 5 && type == 5) /* T × T */
+    if (previousType == 5 && type == 5) /* T × T */
         return 1;
     return 0;
 }
@@ -302,229 +302,229 @@ static int hangul_combine(int prev_type, int type)
 /* Segments prototype                                                    */
 /* --------------------------------------------------------------------- */
 
-static JSValue js_segments_containing(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv)
+static JSValue jsSegmentsContaining(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues)
 {
-    JSSegmentsData *seg = (JSSegmentsData*)ctx->GetOpaque2(this_val, js_segments_class_id);
+    JSSegmentsData *seg = (JSSegmentsData*)context->GetOpaque2(thisValue, jsSegmentsClassId);
     JSSegmenterData *s;
-    JSValue str_val;
-    int len, pos, start, segment_len, is_word_like;
+    JSValue stringValue;
+    int length, position, start, segmentLength, isWordLike;
 
     if (!seg)
         return JS_EXCEPTION;
 
-    s = (JSSegmenterData*)JS_GetOpaque(seg->segmenter, js_segmenter_class_id);
+    s = (JSSegmenterData*)JS_GetOpaque(seg->segmenter, jsSegmenterClassId);
     if (!s)
         return JS_EXCEPTION;
 
-    str_val = ctx->DupValue(seg->string);
-    len = js_string_get_len(str_val);
+    stringValue = context->DupValue(seg->string);
+    length = jsStringGetLength(stringValue);
 
     /* ToInteger(index) */
-    if (ctx->ToInt32Sat(&pos, argv[0]) < 0) {
-        ctx->FreeValue(str_val);
+    if (context->ToInt32Sat(&position, argumentValues[0]) < 0) {
+        context->FreeValue(stringValue);
         return JS_EXCEPTION;
     }
 
-    if (pos < 0 || pos >= len) {
-        ctx->FreeValue(str_val);
+    if (position < 0 || position >= length) {
+        context->FreeValue(stringValue);
         return JS_UNDEFINED;
     }
 
     if (s->granularity == GRANULARITY_SENTENCE) {
-        ctx->FreeValue(str_val);
-        return create_segment_data(ctx, str_val, 0, len, 0, 0);
+        context->FreeValue(stringValue);
+        return createSegmentData(context, stringValue, 0, length, 0, 0);
     }
 
     /* For grapheme and word, find the segment containing pos */
     {
-        int idx = 0;
+        int index = 0;
         start = 0;
-        segment_len = 0;
-        is_word_like = 0;
+        segmentLength = 0;
+        isWordLike = 0;
 
         if (s->granularity == GRANULARITY_GRAPHEME) {
-            while (idx < len) {
-                int seg_start = idx;
-                int c = js_string_getc(str_val, &idx);
-                int prev_c = c;
-                int prev_type = hangul_jamo_type(c);
-                while (idx < len) {
-                    int next_idx = idx;
-                    int c2 = js_string_getc(str_val, &next_idx);
-                    int type2 = hangul_jamo_type(c2);
-                    if (hangul_combine(prev_type, type2) ||
-                        is_grapheme_extender(prev_c, c2)) {
-                        prev_c = c2;
-                        prev_type = type2;
-                        idx = next_idx;
+            while (index < length) {
+                int segStart = index;
+                int c = jsStringGetc(stringValue, &index);
+                int previousC = c;
+                int previousType = hangulJamoType(c);
+                while (index < length) {
+                    int next_idx = index;
+                    int c2 = jsStringGetc(stringValue, &next_idx);
+                    int type2 = hangulJamoType(c2);
+                    if (hangulCombine(previousType, type2) ||
+                        isGraphemeExtender(previousC, c2)) {
+                        previousC = c2;
+                        previousType = type2;
+                        index = next_idx;
                     } else {
                         break;
                     }
                 }
-                if (seg_start <= pos && pos < idx) {
-                    start = seg_start;
-                    segment_len = idx - seg_start;
+                if (segStart <= position && position < index) {
+                    start = segStart;
+                    segmentLength = index - segStart;
                     break;
                 }
             }
         } else { /* word */
-            int first_word = -1;
-            idx = 0;
+            int firstWord = -1;
+            index = 0;
             start = 0;
-            while (idx < len) {
-                int c = js_string_getc(str_val, &idx);
-                int w = is_word_char(c);
-                if (first_word < 0)
-                    first_word = w;
-                if (idx < len) {
-                    int idx_after_c = idx;
-                    int next_c = js_string_getc(str_val, &idx);
-                    int next_w = is_word_char(next_c);
-                    int is_lone_surrogate = (c >= 0xD800 && c <= 0xDFFF) || (next_c >= 0xD800 && next_c <= 0xDFFF);
-                    idx = idx_after_c; /* restore after peek */
-                    if (w != next_w || is_lone_surrogate) {
-                        if (start <= pos && pos < idx) {
-                            segment_len = idx - start;
-                            is_word_like = first_word;
+            while (index < length) {
+                int c = jsStringGetc(stringValue, &index);
+                int w = isWordChar(c);
+                if (firstWord < 0)
+                    firstWord = w;
+                if (index < length) {
+                    int indexAfterC = index;
+                    int nextC = jsStringGetc(stringValue, &index);
+                    int nextW = isWordChar(nextC);
+                    int isLoneSurrogate = (c >= 0xD800 && c <= 0xDFFF) || (nextC >= 0xD800 && nextC <= 0xDFFF);
+                    index = indexAfterC; /* restore after peek */
+                    if (w != nextW || isLoneSurrogate) {
+                        if (start <= position && position < index) {
+                            segmentLength = index - start;
+                            isWordLike = firstWord;
                             break;
                         }
-                        start = idx;
-                        first_word = next_w;
+                        start = index;
+                        firstWord = nextW;
                     }
                 } else {
-                    segment_len = idx - start;
-                    is_word_like = first_word;
+                    segmentLength = index - start;
+                    isWordLike = firstWord;
                     break;
                 }
             }
         }
         {
-            JSValue res = create_segment_data(ctx, str_val, start, segment_len,
-                                               is_word_like,
+            JSValue result = createSegmentData(context, stringValue, start, segmentLength,
+                                               isWordLike,
                                                s->granularity == GRANULARITY_WORD);
-            ctx->FreeValue(str_val);
-            return res;
+            context->FreeValue(stringValue);
+            return result;
         }
     }
 }
 
-static JSValue js_segments_iterator(JSContext *ctx, JSValueConst this_val,
-                                     int argc, JSValueConst *argv)
+static JSValue jsSegmentsIterator(JSContext *context, JSValueConst thisValue,
+                                     int argumentCount, JSValueConst *argumentValues)
 {
-    JSSegmentsData *seg = (JSSegmentsData*)ctx->GetOpaque2(this_val, js_segments_class_id);
-    JSValue obj = JS_UNDEFINED;
-    JSValue proto;
+    JSSegmentsData *seg = (JSSegmentsData*)context->GetOpaque2(thisValue, jsSegmentsClassId);
+    JSValue object = JS_UNDEFINED;
+    JSValue prototype;
     JSSegmentIteratorData *it;
 
     if (!seg)
         return JS_EXCEPTION;
 
-    it = (JSSegmentIteratorData*)js_mallocz(ctx, sizeof(*it));
+    it = (JSSegmentIteratorData*)jsMallocz(context, sizeof(*it));
     if (!it)
         return JS_EXCEPTION;
 
-    it->segmenter = ctx->DupValue(seg->segmenter);
-    it->string = ctx->DupValue(seg->string);
-    it->next_index = 0;
+    it->segmenter = context->DupValue(seg->segmenter);
+    it->string = context->DupValue(seg->string);
+    it->nextIndex = 0;
 
-    proto = ctx->GetClassProto(js_segment_iterator_class_id);
-    obj = ctx->NewObjectProtoClass(proto, js_segment_iterator_class_id);
-    ctx->FreeValue(proto);
-    if (JS_IsException(obj))
+    prototype = context->GetClassProto(jsSegmentIteratorClassId);
+    object = context->NewObjectProtoClass(prototype, jsSegmentIteratorClassId);
+    context->FreeValue(prototype);
+    if (JS_IsException(object))
         goto fail;
-    JS_SetOpaque(obj, it);
-    return obj;
+    JS_SetOpaque(object, it);
+    return object;
  fail:
-    ctx->FreeValue(it->segmenter);
-    ctx->FreeValue(it->string);
-    js_free(ctx, it);
-    ctx->FreeValue(obj);
+    context->FreeValue(it->segmenter);
+    context->FreeValue(it->string);
+    jsFree(context, it);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-static const JSCFunctionListEntry js_segments_proto_funcs[] = {
-    JS_CFUNC_DEF("containing", 1, js_segments_containing),
-    JS_CFUNC_DEF("[Symbol.iterator]", 0, js_segments_iterator),
+static const JSCFunctionListEntry jsSegmentsPrototypeFunctions[] = {
+    JS_CFUNC_DEF("containing", 1, jsSegmentsContaining),
+    JS_CFUNC_DEF("[Symbol.iterator]", 0, jsSegmentsIterator),
 };
 
 /* --------------------------------------------------------------------- */
 /* SegmentIterator prototype                                             */
 /* --------------------------------------------------------------------- */
 
-static JSValue js_segment_iterator_next(JSContext *ctx, JSValueConst this_val,
-                                         int argc, JSValueConst *argv,
+static JSValue jsSegmentIteratorNext(JSContext *context, JSValueConst thisValue,
+                                         int argumentCount, JSValueConst *argumentValues,
                                          int *pdone, int magic)
 {
-    JSSegmentIteratorData *it = (JSSegmentIteratorData*)ctx->GetOpaque2(this_val, js_segment_iterator_class_id);
+    JSSegmentIteratorData *it = (JSSegmentIteratorData*)context->GetOpaque2(thisValue, jsSegmentIteratorClassId);
     JSSegmenterData *s;
-    JSValue str_val;
-    int len, start, segment_len, is_word_like;
+    JSValue stringValue;
+    int length, start, segmentLength, isWordLike;
     JSValue value;
 
     if (!it)
         return JS_EXCEPTION;
 
-    s = (JSSegmenterData*)JS_GetOpaque(it->segmenter, js_segmenter_class_id);
+    s = (JSSegmenterData*)JS_GetOpaque(it->segmenter, jsSegmenterClassId);
     if (!s)
         return JS_EXCEPTION;
 
-    str_val = ctx->DupValue(it->string);
-    len = js_string_get_len(str_val);
+    stringValue = context->DupValue(it->string);
+    length = jsStringGetLength(stringValue);
 
-    if (it->next_index >= len) {
-        ctx->FreeValue(str_val);
+    if (it->nextIndex >= length) {
+        context->FreeValue(stringValue);
         *pdone = 1;
         return JS_UNDEFINED;
     }
 
     if (s->granularity == GRANULARITY_SENTENCE) {
         start = 0;
-        segment_len = len;
-        is_word_like = 0;
+        segmentLength = length;
+        isWordLike = 0;
     } else if (s->granularity == GRANULARITY_GRAPHEME) {
-        int idx = it->next_index;
-        start = idx;
-        int c = js_string_getc(str_val, &idx);
-        int prev_c = c;
-        int prev_type = hangul_jamo_type(c);
-        while (idx < len) {
-            int next_idx = idx;
-            int c2 = js_string_getc(str_val, &next_idx);
-            int type2 = hangul_jamo_type(c2);
-            if (hangul_combine(prev_type, type2) ||
-                is_grapheme_extender(prev_c, c2)) {
-                prev_c = c2;
-                prev_type = type2;
-                idx = next_idx;
+        int index = it->nextIndex;
+        start = index;
+        int c = jsStringGetc(stringValue, &index);
+        int previousC = c;
+        int previousType = hangulJamoType(c);
+        while (index < length) {
+            int next_idx = index;
+            int c2 = jsStringGetc(stringValue, &next_idx);
+            int type2 = hangulJamoType(c2);
+            if (hangulCombine(previousType, type2) ||
+                isGraphemeExtender(previousC, c2)) {
+                previousC = c2;
+                previousType = type2;
+                index = next_idx;
             } else {
                 break;
             }
         }
-        segment_len = idx - start;
-        is_word_like = 0;
+        segmentLength = index - start;
+        isWordLike = 0;
     } else { /* word */
-        int idx = it->next_index;
-        int c = js_string_getc(str_val, &idx);
-        int first_word = is_word_char(c);
-        start = it->next_index;
-        while (idx < len) {
-            int prev_idx = idx;
-            int c2 = js_string_getc(str_val, &idx);
-            if (is_word_char(c2) != first_word) {
-                idx = prev_idx;
+        int index = it->nextIndex;
+        int c = jsStringGetc(stringValue, &index);
+        int firstWord = isWordChar(c);
+        start = it->nextIndex;
+        while (index < length) {
+            int previousIndex = index;
+            int c2 = jsStringGetc(stringValue, &index);
+            if (isWordChar(c2) != firstWord) {
+                index = previousIndex;
                 break;
             }
         }
-        segment_len = idx - start;
-        is_word_like = first_word;
+        segmentLength = index - start;
+        isWordLike = firstWord;
     }
 
-    it->next_index = start + segment_len;
+    it->nextIndex = start + segmentLength;
 
-    value = create_segment_data(ctx, str_val, start, segment_len, is_word_like,
+    value = createSegmentData(context, stringValue, start, segmentLength, isWordLike,
                                  s->granularity == GRANULARITY_WORD);
-    ctx->FreeValue(str_val);
+    context->FreeValue(stringValue);
 
     if (JS_IsException(value))
         return JS_EXCEPTION;
@@ -533,126 +533,126 @@ static JSValue js_segment_iterator_next(JSContext *ctx, JSValueConst this_val,
     return value;
 }
 
-static const JSCFunctionListEntry js_segment_iterator_proto_funcs[] = {
-    JS_ITERATOR_NEXT_DEF("next", 0, js_segment_iterator_next, 0),
+static const JSCFunctionListEntry jsSegmentIteratorPrototypeFunctions[] = {
+    JS_ITERATOR_NEXT_DEF("next", 0, jsSegmentIteratorNext, 0),
 };
 
 /* --------------------------------------------------------------------- */
 /* Segmenter prototype methods                                           */
 /* --------------------------------------------------------------------- */
 
-static JSValue js_segmenter_segment(JSContext *ctx, JSValueConst this_val,
-                                     int argc, JSValueConst *argv)
+static JSValue jsSegmenterSegment(JSContext *context, JSValueConst thisValue,
+                                     int argumentCount, JSValueConst *argumentValues)
 {
-    JSSegmenterData *s = (JSSegmenterData*)ctx->GetOpaque2(this_val, js_segmenter_class_id);
-    JSValue str_val, obj = JS_UNDEFINED, proto;
+    JSSegmenterData *s = (JSSegmenterData*)context->GetOpaque2(thisValue, jsSegmenterClassId);
+    JSValue stringValue, object = JS_UNDEFINED, prototype;
     JSSegmentsData *seg;
 
     if (!s)
         return JS_EXCEPTION;
 
     /* 3. Let string be ? ToString(string). */
-    str_val = ctx->ToString(argc > 0 ? argv[0] : JS_UNDEFINED);
-    if (JS_IsException(str_val))
+    stringValue = context->ToString(argumentCount > 0 ? argumentValues[0] : JS_UNDEFINED);
+    if (JS_IsException(stringValue))
         return JS_EXCEPTION;
 
-    seg = (JSSegmentsData*)js_mallocz(ctx, sizeof(*seg));
+    seg = (JSSegmentsData*)jsMallocz(context, sizeof(*seg));
     if (!seg) {
-        ctx->FreeValue(str_val);
+        context->FreeValue(stringValue);
         return JS_EXCEPTION;
     }
 
-    seg->segmenter = ctx->DupValue(this_val);
-    seg->string = str_val;
+    seg->segmenter = context->DupValue(thisValue);
+    seg->string = stringValue;
 
-    proto = ctx->GetClassProto(js_segments_class_id);
-    obj = ctx->NewObjectProtoClass(proto, js_segments_class_id);
-    ctx->FreeValue(proto);
-    if (JS_IsException(obj))
+    prototype = context->GetClassProto(jsSegmentsClassId);
+    object = context->NewObjectProtoClass(prototype, jsSegmentsClassId);
+    context->FreeValue(prototype);
+    if (JS_IsException(object))
         goto fail;
-    JS_SetOpaque(obj, seg);
-    return obj;
+    JS_SetOpaque(object, seg);
+    return object;
  fail:
-    ctx->FreeValue(seg->segmenter);
-    ctx->FreeValue(seg->string);
-    js_free(ctx, seg);
-    ctx->FreeValue(obj);
+    context->FreeValue(seg->segmenter);
+    context->FreeValue(seg->string);
+    jsFree(context, seg);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-static JSValue js_segmenter_resolvedOptions(JSContext *ctx, JSValueConst this_val,
-                                             int argc, JSValueConst *argv)
+static JSValue js_segmenter_resolvedOptions(JSContext *context, JSValueConst thisValue,
+                                             int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj;
-    JSSegmenterData *s = (JSSegmenterData*)ctx->GetOpaque2(this_val, js_segmenter_class_id);
+    JSValue object;
+    JSSegmenterData *s = (JSSegmenterData*)context->GetOpaque2(thisValue, jsSegmenterClassId);
     if (!s)
         return JS_EXCEPTION;
 
-    obj = ctx->NewObject();
-    if (JS_IsException(obj))
+    object = context->NewObject();
+    if (JS_IsException(object))
         return JS_EXCEPTION;
 
-    ctx->DefinePropertyValueStr(obj, CSTR("locale"),
-                               ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, CSTR("granularity"),
-                               ctx->NewString(granularity_names[s->granularity]), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("locale"),
+                               context->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("granularity"),
+                               context->NewString(granularityNames[s->granularity]), JS_PROP_C_W_E);
 
-    return obj;
+    return object;
 }
 
-static JSValue js_segmenter_supportedLocalesOf(JSContext *ctx, JSValueConst this_val,
-                                                   int argc, JSValueConst *argv)
+static JSValue js_segmenter_supportedLocalesOf(JSContext *context, JSValueConst thisValue,
+                                                   int argumentCount, JSValueConst *argumentValues)
 {
-    return js_intl_supportedLocalesOf(ctx, this_val, argc, argv);
+    return js_intl_supportedLocalesOf(context, thisValue, argumentCount, argumentValues);
 }
 
-static const JSCFunctionListEntry js_segmenter_proto_funcs[] = {
+static const JSCFunctionListEntry jsSegmenterPrototypeFunctions[] = {
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Intl.Segmenter", JS_PROP_CONFIGURABLE),
-    JS_CFUNC_DEF("segment", 1, js_segmenter_segment),
+    JS_CFUNC_DEF("segment", 1, jsSegmenterSegment),
     JS_CFUNC_DEF("resolvedOptions", 0, js_segmenter_resolvedOptions),
 };
 
-static const JSCFunctionListEntry js_segmenter_static_funcs[] = {
+static const JSCFunctionListEntry jsSegmenterStaticFunctions[] = {
     JS_CFUNC_DEF("supportedLocalesOf", 1, js_segmenter_supportedLocalesOf),
 };
 
-int js_add_segmenter(JSContext *ctx, JSValue intl_obj)
+int jsAddSegmenter(JSContext *context, JSValue intlObject)
 {
-    JSValue segments_proto, segiter_proto;
+    JSValue segmentsPrototype, segiterPrototype;
 
-    JS_NewClassID(&js_segmenter_class_id, ctx->GetRuntime()->GetRuntimePal());
-    JS_NewClassID(&js_segments_class_id, ctx->GetRuntime()->GetRuntimePal());
-    JS_NewClassID(&js_segment_iterator_class_id, ctx->GetRuntime()->GetRuntimePal());
+    JS_NewClassID(&jsSegmenterClassId, context->GetRuntime()->GetRuntimePal());
+    JS_NewClassID(&jsSegmentsClassId, context->GetRuntime()->GetRuntimePal());
+    JS_NewClassID(&jsSegmentIteratorClassId, context->GetRuntime()->GetRuntimePal());
 
-    ctx->GetRuntime()->NewClass(js_segmenter_class_id, &js_segmenter_class);
-    ctx->GetRuntime()->NewClass(js_segments_class_id, &js_segments_class);
-    ctx->GetRuntime()->NewClass(js_segment_iterator_class_id, &js_segment_iterator_class);
+    context->GetRuntime()->NewClass(jsSegmenterClassId, &jsSegmenterClass);
+    context->GetRuntime()->NewClass(jsSegmentsClassId, &jsSegmentsClass);
+    context->GetRuntime()->NewClass(jsSegmentIteratorClassId, &jsSegmentIteratorClass);
 
     /* Segments prototype */
-    segments_proto = ctx->NewObject();
-    if (JS_IsException(segments_proto))
+    segmentsPrototype = context->NewObject();
+    if (JS_IsException(segmentsPrototype))
         return -1;
-    ctx->SetPropertyFunctionList(segments_proto, js_segments_proto_funcs,
-                               countof(js_segments_proto_funcs));
-    ctx->SetClassProto(js_segments_class_id, segments_proto);
+    context->SetPropertyFunctionList(segmentsPrototype, jsSegmentsPrototypeFunctions,
+                               countof(jsSegmentsPrototypeFunctions));
+    context->SetClassProto(jsSegmentsClassId, segmentsPrototype);
 
     /* SegmentIterator prototype */
-    segiter_proto = ctx->NewObject();
-    if (JS_IsException(segiter_proto)) {
-        ctx->FreeValue(segments_proto);
+    segiterPrototype = context->NewObject();
+    if (JS_IsException(segiterPrototype)) {
+        context->FreeValue(segmentsPrototype);
         return -1;
     }
-    ctx->SetPropertyFunctionList(segiter_proto, js_segment_iterator_proto_funcs,
-                               countof(js_segment_iterator_proto_funcs));
-    ctx->SetClassProto(js_segment_iterator_class_id, segiter_proto);
+    context->SetPropertyFunctionList(segiterPrototype, jsSegmentIteratorPrototypeFunctions,
+                               countof(jsSegmentIteratorPrototypeFunctions));
+    context->SetClassProto(jsSegmentIteratorClassId, segiterPrototype);
 
-    if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
+    if (JS_IsException(jsIntlNewConstructor(context, intlObject,
                                                 -1,
-                                                js_segmenter_class_id, CSTR("Segmenter"),
-                                                (JSCFunction *)js_segmenter_constructor, 0,
+                                                jsSegmenterClassId, CSTR("Segmenter"),
+                                                (JSCFunction *)jsSegmenterConstructor, 0,
                                                 JS_CFUNC_constructor, 0,
-                                                js_segmenter_static_funcs, countof(js_segmenter_static_funcs),
-                                                js_segmenter_proto_funcs, countof(js_segmenter_proto_funcs)))) {
+                                                jsSegmenterStaticFunctions, countof(jsSegmenterStaticFunctions),
+                                                jsSegmenterPrototypeFunctions, countof(jsSegmenterPrototypeFunctions)))) {
         return -1;
     }
 

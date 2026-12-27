@@ -10,7 +10,7 @@
 /* JS malloc */
 
 /* max overhead for size >= 64: 12.5% */
-const uint16_t js_malloc_block_sizes[JS_MALLOC_BLOCK_SIZE_COUNT] = {
+const uint16_t jsMallocBlockSizes[JS_MALLOC_BLOCK_SIZE_COUNT] = {
     16,
     24,
     32,
@@ -44,7 +44,7 @@ const uint16_t js_malloc_block_sizes[JS_MALLOC_BLOCK_SIZE_COUNT] = {
     512,
 };
 
-static int get_block_size_index(size_t size)
+static int getBlockSizeIndex(size_t size)
 {
     if (size <= 16) {
         return 0;
@@ -59,79 +59,79 @@ static int get_block_size_index(size_t size)
     }
 }
 
-static JSMallocBlockHeader *get_zero_size_block(JSMallocContext *s)
+static JSMallocBlockHeader *getZeroSizeBlock(JSMallocContext *s)
 {
-    return (JSMallocBlockHeader *)s->zero_size_block;
+    return (JSMallocBlockHeader *)s->zeroSizeBlock;
 }
 
-static void js_malloc_init(JSMallocContext *s)
+static void jsMallocInitialize(JSMallocContext *s)
 {
     int i;
     memset(s, 0, sizeof(*s));
-    get_zero_size_block(s)->u.block_idx = FREE_NIL;
+    getZeroSizeBlock(s)->u.blockIndex = FREE_NIL;
     for(i = 0; i < JS_MALLOC_BLOCK_SIZE_COUNT; i++) {
-        init_list_head(&s->arena_list[i]);
-        init_list_head(&s->free_arena_list[i]);
+        initializeListHead(&s->arenaList[i]);
+        initializeListHead(&s->freeArenaList[i]);
     }
 #ifdef JS_MALLOC_USE_ITER
-    init_list_head(&s->large_block_list);
+    initializeListHead(&s->largeBlockList);
 #endif
 }
 
-static void *get_arena_block(JSMallocArena *ar, unsigned int idx, unsigned int block_size)
+static void *getArenaBlock(JSMallocArena *ar, unsigned int index, unsigned int block_size)
 {
-    return ar->blocks + idx * block_size;
+    return ar->blocks + index * block_size;
 }
 
 
-static no_inline JSMallocArena *js_malloc_new_arena(JSMallocContext *s, int block_size_idx)
+static noInline JSMallocArena *jsMallocNewArena(JSMallocContext *s, int blockSizeIndex)
 {
     JSMallocBlockHeader *b;
     JSMallocArena *ar;
     int n_blocks, block_size, i;
 
-    block_size = js_malloc_block_sizes[block_size_idx];
+    block_size = jsMallocBlockSizes[blockSizeIndex];
     n_blocks = (JS_MALLOC_ARENA_SIZE - sizeof(JSMallocArena)) / block_size;
-    ar = (JSMallocArena *)s->mf.js_malloc(&s->malloc_state, sizeof(JSMallocArena) + n_blocks * block_size);
+    ar = (JSMallocArena *)s->mf.jsMalloc(&s->mallocState, sizeof(JSMallocArena) + n_blocks * block_size);
     if (!ar)
         return NULL;
 
-    ar->block_size_idx = block_size_idx;
+    ar->blockSizeIndex = blockSizeIndex;
     ar->n_blocks = n_blocks;
-    ar->n_used_blocks = 0;
-    ar->first_free_block = 0;
+    ar->nUsedBlocks = 0;
+    ar->firstFreeBlock = 0;
 #ifdef JS_MALLOC_USE_ITER
     {
-        int n_bitmap_words = (n_blocks + 31) / 32;
-        for(i = 0; i < n_bitmap_words; i++)
+        int nBitmapWords = (n_blocks + 31) / 32;
+        for(i = 0; i < nBitmapWords; i++)
             ar->bitmap[i] = 0;
     }
 #endif
     for(i = 0; i < n_blocks - 1; i++) {
-        b = (JSMallocBlockHeader *)get_arena_block(ar, i, block_size);
-        b->u.free_next = i + 1;
-        b->block_size_idx = block_size_idx;
+        b = (JSMallocBlockHeader *)getArenaBlock(ar, i, block_size);
+        b->u.freeNext = i + 1;
+        b->blockSizeIndex = blockSizeIndex;
     }
-    b = (JSMallocBlockHeader *)get_arena_block(ar, n_blocks - 1, block_size);
-    b->u.free_next = FREE_NIL;
-    b->block_size_idx = block_size_idx;
+    b = (JSMallocBlockHeader *)getArenaBlock(ar, n_blocks - 1, block_size);
+    b->u.freeNext = FREE_NIL;
+    b->blockSizeIndex = blockSizeIndex;
     
     /* add to the head */
-    list_add(&ar->link, &s->arena_list[block_size_idx]);
-    list_add(&ar->free_link, &s->free_arena_list[block_size_idx]);
+    listAdd(&ar->link, &s->arenaList[blockSizeIndex]);
+    listAdd(&ar->freeLink, &s->freeArenaList[blockSizeIndex]);
     return ar;
 }
 
-static no_inline void *js_malloc_large(JSMallocContext *s, size_t size)
+static noInline void *jsMallocLarge(JSMallocContext *s, size_t size)
 {
     JSMallocLargeBlockHeader *b;
-    b = (JSMallocLargeBlockHeader *)s->mf.js_malloc(&s->malloc_state, sizeof(JSMallocLargeBlockHeader) + size);
+    b = (JSMallocLargeBlockHeader *)s->mf.jsMalloc(&s->mallocState, sizeof(JSMallocLargeBlockHeader) + size);
     if (!b)
         return NULL;
-    b->header.u.block_idx = FREE_NIL;
-    b->header.block_size_idx = 0xff; /* fail safe */
+    b->header.u.blockIndex = FREE_NIL;
+    b->header.blockSizeIndex = 0xff; /* fail safe */
 #ifdef JS_MALLOC_USE_ITER
-    list_add_tail(&b->link, &s->large_block_list);
+    listAddTail(&b->link, &s->largeBlockList);
 #endif
     return b->header.user_data;
 }
@@ -140,167 +140,167 @@ static void *__js_malloc(JSMallocContext *s, size_t size)
 {
     size_t total_size;
     if (unlikely(size == 0)) {
-        JSMallocBlockHeader *b = get_zero_size_block(s);
+        JSMallocBlockHeader *b = getZeroSizeBlock(s);
         return b->user_data;
     } else {
         total_size = ((size + JS_MALLOC_ALIGN - 1) & ~(JS_MALLOC_ALIGN - 1)) +
             sizeof(JSMallocBlockHeader);
         if (!JS_MALLOC_LARGE_BLOCKS_ONLY &&
             total_size <= JS_MALLOC_MAX_SMALL_SIZE) {
-            int block_size_idx;
-            unsigned int block_idx, block_size;
+            int blockSizeIndex;
+            unsigned int blockIndex, block_size;
             JSMallocBlockHeader *b;
             JSMallocArena *ar;
-            struct list_head *el, *head;
+            struct listHead *el, *head;
             
-            block_size_idx = get_block_size_index(total_size);
-            block_size = js_malloc_block_sizes[block_size_idx];
-            head = &s->free_arena_list[block_size_idx];
+            blockSizeIndex = getBlockSizeIndex(total_size);
+            block_size = jsMallocBlockSizes[blockSizeIndex];
+            head = &s->freeArenaList[blockSizeIndex];
             el = head->next;
             if (unlikely(el == head)) {
-                ar = js_malloc_new_arena(s, block_size_idx);
+                ar = jsMallocNewArena(s, blockSizeIndex);
                 if (!ar)
                     return NULL;
             } else {
-                ar = list_entry(el, JSMallocArena, free_link);
+                ar = listEntry(el, JSMallocArena, freeLink);
             }
-            block_idx = ar->first_free_block;
-            b = (JSMallocBlockHeader *)get_arena_block(ar, ar->first_free_block, block_size);
-            ar->first_free_block = b->u.free_next;
-            b->u.block_idx = block_idx;
-            ar->n_used_blocks++;
-            if (unlikely(ar->n_used_blocks == ar->n_blocks)) {
-                list_del(&ar->free_link);
+            blockIndex = ar->firstFreeBlock;
+            b = (JSMallocBlockHeader *)getArenaBlock(ar, ar->firstFreeBlock, block_size);
+            ar->firstFreeBlock = b->u.freeNext;
+            b->u.blockIndex = blockIndex;
+            ar->nUsedBlocks++;
+            if (unlikely(ar->nUsedBlocks == ar->n_blocks)) {
+                listDel(&ar->freeLink);
             }
 #ifdef JS_MALLOC_USE_ITER
-            ar->bitmap[block_idx / 32] |= 1 << (block_idx % 32);
+            ar->bitmap[blockIndex / 32] |= 1 << (blockIndex % 32);
 #endif
             return b->user_data;
         } else {
-            return js_malloc_large(s, size);
+            return jsMallocLarge(s, size);
         }
     }
 }
 
-static void __js_free(JSMallocContext *s, void *ptr)
+static void __js_free(JSMallocContext *s, void *pointer)
 {
     JSMallocBlockHeader *b;
 
-    if (!ptr)
+    if (!pointer)
         return;
-    b = container_of(ptr, JSMallocBlockHeader, user_data);
-    if (unlikely(b->u.block_idx == FREE_NIL)) {
+    b = containerOf(pointer, JSMallocBlockHeader, user_data);
+    if (unlikely(b->u.blockIndex == FREE_NIL)) {
         /* large or zero size block */
-        if (b == get_zero_size_block(s)) {
+        if (b == getZeroSizeBlock(s)) {
             /* nothing to do */
         } else {
-            JSMallocLargeBlockHeader *lb = container_of(ptr, JSMallocLargeBlockHeader, header.user_data);
+            JSMallocLargeBlockHeader *lb = containerOf(pointer, JSMallocLargeBlockHeader, header.user_data);
 #ifdef JS_MALLOC_USE_ITER
-            list_del(&lb->link);
+            listDel(&lb->link);
 #endif
-            s->mf.js_free(&s->malloc_state, lb);
+            s->mf.jsFree(&s->mallocState, lb);
         }
     } else {
-        unsigned int block_idx = b->u.block_idx;
-        unsigned int block_size_idx = b->block_size_idx;
-        unsigned int block_size = js_malloc_block_sizes[block_size_idx];
-        JSMallocArena *ar = (JSMallocArena *)((uint8_t *)b - block_size * block_idx - sizeof(JSMallocArena));
-        b->u.free_next = ar->first_free_block;
-        ar->first_free_block = block_idx;
+        unsigned int blockIndex = b->u.blockIndex;
+        unsigned int blockSizeIndex = b->blockSizeIndex;
+        unsigned int block_size = jsMallocBlockSizes[blockSizeIndex];
+        JSMallocArena *ar = (JSMallocArena *)((uint8_t *)b - block_size * blockIndex - sizeof(JSMallocArena));
+        b->u.freeNext = ar->firstFreeBlock;
+        ar->firstFreeBlock = blockIndex;
 #ifdef JS_MALLOC_USE_ITER
-        ar->bitmap[block_idx / 32] &= ~(1 << (block_idx % 32));
+        ar->bitmap[blockIndex / 32] &= ~(1 << (blockIndex % 32));
 #endif
         /* add back to the free list if needed */
-        if (unlikely(ar->n_used_blocks == ar->n_blocks)) {
-            list_add(&ar->free_link, &s->free_arena_list[block_size_idx]);
+        if (unlikely(ar->nUsedBlocks == ar->n_blocks)) {
+            listAdd(&ar->freeLink, &s->freeArenaList[blockSizeIndex]);
         }
-        ar->n_used_blocks--;
-        if (unlikely(ar->n_used_blocks == 0)) {
-            list_del(&ar->link);
-            list_del(&ar->free_link);
-            s->mf.js_free(&s->malloc_state, ar);
+        ar->nUsedBlocks--;
+        if (unlikely(ar->nUsedBlocks == 0)) {
+            listDel(&ar->link);
+            listDel(&ar->freeLink);
+            s->mf.jsFree(&s->mallocState, ar);
         }
     }
 }
 
-static void *__js_realloc(JSMallocContext *s, void *ptr, size_t size)
+static void *__js_realloc(JSMallocContext *s, void *pointer, size_t size)
 {
     JSMallocBlockHeader *b;
-    if (ptr == NULL) {
+    if (pointer == NULL) {
         return __js_malloc(s, size);
     } else if (size == 0) {
-        __js_free(s, ptr);
+        __js_free(s, pointer);
         return NULL;
     }
-    b = container_of(ptr, JSMallocBlockHeader, user_data);
-    if (b->u.block_idx == FREE_NIL) {
-        if (b == get_zero_size_block(s)) {
+    b = containerOf(pointer, JSMallocBlockHeader, user_data);
+    if (b->u.blockIndex == FREE_NIL) {
+        if (b == getZeroSizeBlock(s)) {
             return __js_malloc(s, size);
         } else {
-            JSMallocLargeBlockHeader *lb, *new_lb;
-            lb = container_of(ptr, JSMallocLargeBlockHeader, header.user_data);
+            JSMallocLargeBlockHeader *lb, *newLb;
+            lb = containerOf(pointer, JSMallocLargeBlockHeader, header.user_data);
 #ifdef JS_MALLOC_USE_ITER
-            list_del(&lb->link);
+            listDel(&lb->link);
 #endif
-            new_lb = (JSMallocLargeBlockHeader *)s->mf.js_realloc(&s->malloc_state, lb, sizeof(JSMallocLargeBlockHeader) + size);
-            if (!new_lb) {
+            newLb = (JSMallocLargeBlockHeader *)s->mf.jsReallocate(&s->mallocState, lb, sizeof(JSMallocLargeBlockHeader) + size);
+            if (!newLb) {
 #ifdef JS_MALLOC_USE_ITER
                 /* add again in the list */
-                list_add_tail(&lb->link, &s->large_block_list);
+                listAddTail(&lb->link, &s->largeBlockList);
 #endif
                 return NULL;
             }
-            new_lb->header.u.block_idx = FREE_NIL;
-            new_lb->header.block_size_idx = 0xff; /* fail safe */
+            newLb->header.u.blockIndex = FREE_NIL;
+            newLb->header.blockSizeIndex = 0xff; /* fail safe */
 #ifdef JS_MALLOC_USE_ITER
-            list_add_tail(&new_lb->link, &s->large_block_list);
+            listAddTail(&newLb->link, &s->largeBlockList);
 #endif
-            return new_lb->header.user_data;
+            return newLb->header.user_data;
         }
     } else {
-        unsigned int block_size_idx = b->block_size_idx;
-        size_t block_size = js_malloc_block_sizes[block_size_idx];
+        unsigned int blockSizeIndex = b->blockSizeIndex;
+        size_t block_size = jsMallocBlockSizes[blockSizeIndex];
         size_t total_size, old_size;
         void *new_ptr;
-        JSMallocBlockHeader *new_b;
+        JSMallocBlockHeader *newB;
 
         total_size = ((size + JS_MALLOC_ALIGN - 1) & ~(JS_MALLOC_ALIGN - 1)) +
             sizeof(JSMallocBlockHeader);
         if (total_size <= block_size)
-            return ptr;
+            return pointer;
         new_ptr = __js_malloc(s, size);
         if (!new_ptr)
             return NULL;
-        new_b = container_of(new_ptr, JSMallocBlockHeader, user_data);
+        newB = containerOf(new_ptr, JSMallocBlockHeader, user_data);
         /* copy the GC data */
-        new_b->gc_obj_type = b->gc_obj_type;
-        new_b->mark = b->mark;
-        new_b->ref_count = b->ref_count;
+        newB->gcObjectType = b->gcObjectType;
+        newB->mark = b->mark;
+        newB->ref_count = b->ref_count;
         /* copy the data */
         old_size = block_size - sizeof(JSMallocBlockHeader);
         if (size > old_size)
             size = old_size;
-        memcpy(new_ptr, ptr, size);
-        __js_free(s, ptr);
+        memcpy(new_ptr, pointer, size);
+        __js_free(s, pointer);
         return new_ptr;
     }
 }
 
-static size_t __js_malloc_usable_size(JSMallocContext *s, const char *ptr)
+static size_t __js_malloc_usable_size(JSMallocContext *s, const char *pointer)
 {
     JSMallocBlockHeader *b;
-    if (!ptr)
+    if (!pointer)
         return 0;
-    b = container_of(ptr, JSMallocBlockHeader, user_data);
-    if (b->u.block_idx == FREE_NIL) {
-        if (b == get_zero_size_block(s)) {
+    b = containerOf(pointer, JSMallocBlockHeader, user_data);
+    if (b->u.blockIndex == FREE_NIL) {
+        if (b == getZeroSizeBlock(s)) {
             return 0;
         } else {
             JSMallocLargeBlockHeader *lb;
             size_t size;
-            lb = container_of(ptr, JSMallocLargeBlockHeader, header.user_data);
-            if (s->mf.js_malloc_usable_size) {
-                size = s->mf.js_malloc_usable_size(&s->malloc_state, lb);
+            lb = containerOf(pointer, JSMallocLargeBlockHeader, header.user_data);
+            if (s->mf.jsMallocUsableSize) {
+                size = s->mf.jsMallocUsableSize(&s->mallocState, lb);
                 if (size != 0)
                     size -= sizeof(JSMallocLargeBlockHeader);
                 return size;
@@ -309,41 +309,41 @@ static size_t __js_malloc_usable_size(JSMallocContext *s, const char *ptr)
             }
         }
     } else {
-        size_t block_size = js_malloc_block_sizes[b->block_size_idx];
+        size_t block_size = jsMallocBlockSizes[b->blockSizeIndex];
         return block_size - sizeof(*b);
     }
 }
 
 #ifdef JS_MALLOC_USE_ITER
-typedef void JSMallocIterFunc(void *opaque, void *ptr);
+typedef void JSMallocIterFunc(void *opaque, void *pointer);
 
 /* iterate thru allocated blocks. The allocated block list should not
    be modified while iterating. */
-static __maybe_unused void js_malloc_iter(JSMallocContext *s, JSMallocIterFunc *iter_func, void *iter_opaque)
+static __maybe_unused void jsMallocIterator(JSMallocContext *s, JSMallocIterFunc *iteratorFunction, void *iteratorOpaque)
 {
-    struct list_head *el;
-    int block_size_idx;
-    int i, j, n_words;
+    struct listHead *el;
+    int blockSizeIndex;
+    int i, j, nWords;
     uint32_t bmp;
     
-    for(block_size_idx = 0; block_size_idx < JS_MALLOC_BLOCK_SIZE_COUNT; block_size_idx++) {
-        unsigned int block_size = js_malloc_block_sizes[block_size_idx];
-        list_for_each(el, &s->arena_list[block_size_idx]) {
-            JSMallocArena *ar = list_entry(el, JSMallocArena, link);
-            n_words = (ar->n_blocks + 31) / 32;
-            for(i = 0; i < n_words; i++) {
+    for(blockSizeIndex = 0; blockSizeIndex < JS_MALLOC_BLOCK_SIZE_COUNT; blockSizeIndex++) {
+        unsigned int block_size = jsMallocBlockSizes[blockSizeIndex];
+        listForEach(el, &s->arenaList[blockSizeIndex]) {
+            JSMallocArena *ar = listEntry(el, JSMallocArena, link);
+            nWords = (ar->n_blocks + 31) / 32;
+            for(i = 0; i < nWords; i++) {
                 bmp = ar->bitmap[i];
                 while (bmp != 0) {
                     j = ctz32(bmp);
                     bmp &= ~(1 << j);
-                    iter_func(iter_opaque, get_arena_block(ar, i * 32+ j, block_size));
+                    iteratorFunction(iteratorOpaque, getArenaBlock(ar, i * 32+ j, block_size));
                 }
             }
         }
     }
-    list_for_each(el, &s->large_block_list) {
-        JSMallocLargeBlockHeader *lb = list_entry(el, JSMallocLargeBlockHeader, link);
-        iter_func(iter_opaque, lb->header.user_data);
+    listForEach(el, &s->largeBlockList) {
+        JSMallocLargeBlockHeader *lb = listEntry(el, JSMallocLargeBlockHeader, link);
+        iteratorFunction(iteratorOpaque, lb->header.user_data);
     }
 }
 #endif

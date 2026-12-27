@@ -15,10 +15,10 @@ struct Built {
     ConstKind kinds[16];
     uint8_t nonnull[16];
     uint32_t nparams = 0;
-    bool use_nonnull = false;
+    bool useNonnull = false;
 
-    Built() { f.init(ir_default_allocator); memset(nonnull, 0, sizeof(nonnull)); }
-    ~Built() { if (words) ir_free_words(ir_default_allocator, words); f.destroy(); }
+    Built() { f.initialize(irDefaultAllocator); memset(nonnull, 0, sizeof(nonnull)); }
+    ~Built() { if (words) irFreeWords(irDefaultAllocator, words); f.destroy(); }
     bool build()
     {
         for (uint32_t i = 0; i < f.nconsts && i < 16; i++)
@@ -26,18 +26,18 @@ struct Built {
         return f.encode(&words, &nwords);
     }
     /* write the function in the input format of tests/fuzz/fuzz_verify.cpp */
-    void write_seed(const char *path)
+    void writeSeed(const char *path)
     {
         FILE *fp = fopen(path, "wb");
         if (!fp)
             return;
-        fputc((int)f.nregs, fp); fputc((int)f.nconsts, fp); fputc((int)nparams, fp);
-        for (uint32_t i = 0; i < f.nregs; i++)
-            fputc((int)f.reg_types[i] - 1, fp);
+        fputc((int)f.registerCount, fp); fputc((int)f.nconsts, fp); fputc((int)nparams, fp);
+        for (uint32_t i = 0; i < f.registerCount; i++)
+            fputc((int)f.registerTypes[i] - 1, fp);
         for (uint32_t i = 0; i < f.nconsts; i++)
             fputc((int)kinds[i] - 1, fp);
         for (uint32_t i = 0; i < nparams; i++)
-            fputc(use_nonnull ? nonnull[i] : 0, fp);
+            fputc(useNonnull ? nonnull[i] : 0, fp);
         fwrite(words, 4, nwords, fp);
         fclose(fp);
     }
@@ -46,39 +46,39 @@ struct Built {
         FuncDesc d;
         d.code = w ? w : words;
         d.ncode = w ? n : nwords;
-        d.reg_types = f.reg_types;
-        d.nregs = f.nregs;
-        d.const_kinds = kinds;
+        d.registerTypes = f.registerTypes;
+        d.registerCount = f.registerCount;
+        d.constKinds = kinds;
         d.nconsts = f.nconsts;
         d.nparams = nparams;
-        d.param_nonnull = use_nonnull ? nonnull : NULL;
-        return verify_function(d, ir_default_allocator);
+        d.paramNonnull = useNonnull ? nonnull : NULL;
+        return verifyFunction(d, irDefaultAllocator);
     }
 };
 
-static const char *seed_dir;
-static int seed_count;
+static const char *seedDirectory;
+static int seedCount;
 static void seed(Built &b)
 {
-    if (!seed_dir)
+    if (!seedDirectory)
         return;
     char path[512];
-    snprintf(path, sizeof(path), "%s/seed%d.bin", seed_dir, seed_count++);
-    b.write_seed(path);
+    snprintf(path, sizeof(path), "%s/seed%d.bin", seedDirectory, seedCount++);
+    b.writeSeed(path);
 }
 
-static void test_valid_and_structure(void)
+static void testValidAndStructure(void)
 {
     Built b;
-    uint32_t n = b.f.new_reg(IRType::i32), acc = b.f.new_reg(IRType::i32), i = b.f.new_reg(IRType::i32);
+    uint32_t n = b.f.newRegister(IRType::i32), acc = b.f.newRegister(IRType::i32), i = b.f.newRegister(IRType::i32);
     b.nparams = 1;
-    uint32_t top = b.f.new_label(), done = b.f.new_label();
-    b.f.emit_imm(IROp::ldi_i32, acc, IR_NO_REG, 0);
-    b.f.emit_imm(IROp::ldi_i32, i, IR_NO_REG, 0);
+    uint32_t top = b.f.newLabel(), done = b.f.newLabel();
+    b.f.emitImm(IROp::ldi_i32, acc, IR_NO_REG, 0);
+    b.f.emitImm(IROp::ldi_i32, i, IR_NO_REG, 0);
     b.f.bind(top);
     b.f.emit_jump(IROp::jge_i32, i, n, done);
     b.f.emit(IROp::add_i32, acc, acc, i);
-    b.f.emit_imm(IROp::addi_i32, i, i, 1);
+    b.f.emitImm(IROp::addi_i32, i, i, 1);
     b.f.emit_jump(IROp::jmp, IR_NO_REG, IR_NO_REG, top);
     b.f.bind(done);
     b.f.emit(IROp::ret_i32, acc);
@@ -95,7 +95,7 @@ static void test_valid_and_structure(void)
     /* register out of range: patch the C operand of add_i32 (word 7) */
     memcpy(w, b.words, b.nwords * 4);
     w[7] = 9;
-    CHECK(b.verify(w, b.nwords).error == VerifyError::operand_range);
+    CHECK(b.verify(w, b.nwords).error == VerifyError::operandRange);
 
     /* a jump into the middle of a 2-word instruction */
     memcpy(w, b.words, b.nwords * 4);
@@ -110,20 +110,20 @@ static void test_valid_and_structure(void)
     /* code with no terminator falls off the end */
     CHECK(b.verify(b.words, b.nwords - 1).error == VerifyError::jump_target);
     uint32_t nop[2];
-    uint32_t k = inst_encode(nop, IROp::nop, false, 0, 0, 0, 0, 0, 0, 0, NULL, 0);
+    uint32_t k = instructionEncode(nop, IROp::nop, false, 0, 0, 0, 0, 0, 0, 0, NULL, 0);
     CHECK(k == 1);
     FuncDesc d;
     memset(&d, 0, sizeof(d));
     d.code = nop; d.ncode = 1;
-    CHECK(verify_function(d, ir_default_allocator).error == VerifyError::fall_off_end);
+    CHECK(verifyFunction(d, irDefaultAllocator).error == VerifyError::fallOffEnd);
     free(w);
 }
 
-static void test_types_consts_calls(void)
+static void testTypesConstsCalls(void)
 {
     /* wrong register type in the encoded code (builder would refuse it) */
     Built b;
-    uint32_t a = b.f.new_reg(IRType::i32), c = b.f.new_reg(IRType::i32), x = b.f.new_reg(IRType::f64);
+    uint32_t a = b.f.newRegister(IRType::i32), c = b.f.newRegister(IRType::i32), x = b.f.newRegister(IRType::f64);
     b.f.emit(IROp::add_i32, a, a, c);
     b.f.emit(IROp::ret_i32, a);
     CHECK(b.build());
@@ -135,81 +135,81 @@ static void test_types_consts_calls(void)
 
     /* constants: out of range and wrong kind */
     Built k;
-    uint32_t r = k.f.new_reg(IRType::any);
+    uint32_t r = k.f.newRegister(IRType::any);
     uint32_t kf = k.f.add_const(ConstKind::value, 1);
-    k.f.emit_k(IROp::ldk_any, r, IR_NO_REG, kf);
+    k.f.emitK(IROp::ldk_any, r, IR_NO_REG, kf);
     k.f.emit(IROp::ret_any, r);
     CHECK(k.build() && k.verify().ok());
     uint32_t w2[8];
     memcpy(w2, k.words, k.nwords * 4);
     w2[1] = 5;
-    CHECK(k.verify(w2, k.nwords).error == VerifyError::const_range);
+    CHECK(k.verify(w2, k.nwords).error == VerifyError::constRange);
     k.kinds[0] = ConstKind::atom;
-    CHECK(k.verify().error == VerifyError::const_kind);
+    CHECK(k.verify().error == VerifyError::constKind);
 
     /* inline cache word must be zero; wide forms must be needed */
     Built g;
-    uint32_t o = g.f.new_reg(IRType::any), p = g.f.new_reg(IRType::any);
+    uint32_t o = g.f.newRegister(IRType::any), p = g.f.newRegister(IRType::any);
     uint32_t at = g.f.add_const(ConstKind::atom, 3);
-    g.f.emit_k(IROp::getf_any, o, p, at);
+    g.f.emitK(IROp::getf_any, o, p, at);
     g.f.emit(IROp::ret_any, o);
     CHECK(g.build() && g.verify().ok());
     uint32_t w3[8];
     memcpy(w3, g.words, g.nwords * 4);
     w3[2] = 1;
-    CHECK(g.verify(w3, g.nwords).error == VerifyError::ic_nonzero);
+    CHECK(g.verify(w3, g.nwords).error == VerifyError::inlineCacheNonzero);
     uint32_t wide[8];
-    uint32_t n = inst_encode(wide, IROp::ret_any, true, 0, 0, 0, 0, 0, 0, 0, NULL, 0);
+    uint32_t n = instructionEncode(wide, IROp::ret_any, true, 0, 0, 0, 0, 0, 0, 0, NULL, 0);
     FuncDesc d;
     memset(&d, 0, sizeof(d));
     IRType t[1] = { IRType::any };
-    d.code = wide; d.ncode = n; d.reg_types = t; d.nregs = 1;
-    CHECK(verify_function(d, ir_default_allocator).error == VerifyError::noncanonical);
+    d.code = wide; d.ncode = n; d.registerTypes = t; d.registerCount = 1;
+    CHECK(verifyFunction(d, irDefaultAllocator).error == VerifyError::noncanonical);
 
     /* calls: any registers only, and a direct call takes any type */
     Built cl;
-    uint32_t callee = cl.f.new_reg(IRType::any), dst = cl.f.new_reg(IRType::any);
-    uint32_t arg = cl.f.new_reg(IRType::any), ty = cl.f.new_reg(IRType::i32);
+    uint32_t callee = cl.f.newRegister(IRType::any), destination = cl.f.newRegister(IRType::any);
+    uint32_t argument = cl.f.newRegister(IRType::any), ty = cl.f.newRegister(IRType::i32);
     uint32_t fk = cl.f.add_const(ConstKind::func, 1);
-    cl.f.emit_call(IROp::call, dst, callee, IR_NO_REG, &arg, 1);
-    cl.f.emit_call(IROp::calld, dst, callee, IR_NO_REG, &ty, 1, fk);
-    cl.f.emit(IROp::ret_any, dst);
+    cl.f.emitCall(IROp::call, destination, callee, IR_NO_REG, &argument, 1);
+    cl.f.emitCall(IROp::calld, destination, callee, IR_NO_REG, &ty, 1, fk);
+    cl.f.emit(IROp::ret_any, destination);
     CHECK(cl.build() && cl.verify().ok());
     seed(cl);
     uint32_t cw[16];
     memcpy(cw, cl.words, cl.nwords * 4);
     cw[2] = (cw[2] & ~0xffu) | ty;             /* argument of the plain call: i32 */
-    CHECK(cl.verify(cw, cl.nwords).error == VerifyError::call_operand);
+    CHECK(cl.verify(cw, cl.nwords).error == VerifyError::callOperand);
 }
 
-static void test_null_flow(void)
+static void testNullFlow(void)
 {
     /* dereferencing a parameter that is not known non-null */
     {
         Built b;
-        uint32_t o = b.f.new_reg(IRType::ref), v = b.f.new_reg(IRType::i32);
+        uint32_t o = b.f.newRegister(IRType::ref), v = b.f.newRegister(IRType::i32);
         b.nparams = 1;
         uint32_t fk = b.f.add_const(ConstKind::field, 0);
-        b.f.emit_k(IROp::getf_i32, v, o, fk);
+        b.f.emitK(IROp::getf_i32, v, o, fk);
         b.f.emit(IROp::ret_i32, v);
         CHECK(b.build());
-        CHECK(b.verify().error == VerifyError::null_deref);
-        b.use_nonnull = true;
+        CHECK(b.verify().error == VerifyError::nullDeref);
+        b.useNonnull = true;
         b.nonnull[0] = 1;                      /* the caller guarantees it */
         CHECK(b.verify().ok());
     }
     /* guarded by jnull_ref */
     {
         Built b;
-        uint32_t o = b.f.new_reg(IRType::ref), v = b.f.new_reg(IRType::i32);
+        uint32_t o = b.f.newRegister(IRType::ref), v = b.f.newRegister(IRType::i32);
         b.nparams = 1;
         uint32_t fk = b.f.add_const(ConstKind::field, 0);
-        uint32_t isnull = b.f.new_label();
+        uint32_t isnull = b.f.newLabel();
         b.f.emit_jump(IROp::jnull_ref, o, IR_NO_REG, isnull);
-        b.f.emit_k(IROp::getf_i32, v, o, fk);
+        b.f.emitK(IROp::getf_i32, v, o, fk);
         b.f.emit(IROp::ret_i32, v);
         b.f.bind(isnull);
-        b.f.emit_imm(IROp::ldi_i32, v, IR_NO_REG, 0);
+        b.f.emitImm(IROp::ldi_i32, v, IR_NO_REG, 0);
         b.f.emit(IROp::ret_i32, v);
         CHECK(b.build());
         CHECK(b.verify().ok());
@@ -218,75 +218,75 @@ static void test_null_flow(void)
     /* dereferencing on the null branch is rejected */
     {
         Built b;
-        uint32_t o = b.f.new_reg(IRType::ref), v = b.f.new_reg(IRType::i32);
+        uint32_t o = b.f.newRegister(IRType::ref), v = b.f.newRegister(IRType::i32);
         b.nparams = 1;
         uint32_t fk = b.f.add_const(ConstKind::field, 0);
-        uint32_t isnull = b.f.new_label();
+        uint32_t isnull = b.f.newLabel();
         b.f.emit_jump(IROp::jnull_ref, o, IR_NO_REG, isnull);
-        b.f.emit_imm(IROp::ldi_i32, v, IR_NO_REG, 0);
+        b.f.emitImm(IROp::ldi_i32, v, IR_NO_REG, 0);
         b.f.emit(IROp::ret_i32, v);
         b.f.bind(isnull);
-        b.f.emit_k(IROp::getf_i32, v, o, fk);
+        b.f.emitK(IROp::getf_i32, v, o, fk);
         b.f.emit(IROp::ret_i32, v);
         CHECK(b.build());
-        CHECK(b.verify().error == VerifyError::null_deref);
+        CHECK(b.verify().error == VerifyError::nullDeref);
     }
     /* new_inst is non-null; ld_null_ref and getf_ref results are not */
     {
         Built b;
-        uint32_t o = b.f.new_reg(IRType::ref), p = b.f.new_reg(IRType::ref), v = b.f.new_reg(IRType::i32);
+        uint32_t o = b.f.newRegister(IRType::ref), p = b.f.newRegister(IRType::ref), v = b.f.newRegister(IRType::i32);
         uint32_t ck = b.f.add_const(ConstKind::cls, 0), fk = b.f.add_const(ConstKind::field, 0);
-        b.f.emit_k(IROp::new_inst, o, IR_NO_REG, ck);
-        b.f.emit_k(IROp::getf_i32, v, o, fk);            /* fine */
-        b.f.emit_k(IROp::getf_ref, p, o, fk);            /* p may be null */
-        b.f.emit_k(IROp::getf_i32, v, p, fk);            /* rejected */
+        b.f.emitK(IROp::new_inst, o, IR_NO_REG, ck);
+        b.f.emitK(IROp::getf_i32, v, o, fk);            /* fine */
+        b.f.emitK(IROp::getf_ref, p, o, fk);            /* p may be null */
+        b.f.emitK(IROp::getf_i32, v, p, fk);            /* rejected */
         b.f.emit(IROp::ret_i32, v);
         CHECK(b.build());
         VerifyResult r = b.verify();
-        CHECK(r.error == VerifyError::null_deref && r.pc == 6);
+        CHECK(r.error == VerifyError::nullDeref && r.programCounter == 6);
     }
     /* take empties the source, mov copies the fact */
     {
         Built b;
-        uint32_t o = b.f.new_reg(IRType::ref), p = b.f.new_reg(IRType::ref), v = b.f.new_reg(IRType::i32);
+        uint32_t o = b.f.newRegister(IRType::ref), p = b.f.newRegister(IRType::ref), v = b.f.newRegister(IRType::i32);
         uint32_t ck = b.f.add_const(ConstKind::cls, 0), fk = b.f.add_const(ConstKind::field, 0);
-        b.f.emit_k(IROp::new_inst, o, IR_NO_REG, ck);
+        b.f.emitK(IROp::new_inst, o, IR_NO_REG, ck);
         b.f.emit(IROp::mov_ref, p, o);
-        b.f.emit_k(IROp::getf_i32, v, p, fk);            /* fine */
+        b.f.emitK(IROp::getf_i32, v, p, fk);            /* fine */
         b.f.emit(IROp::take_ref, p, o);
-        b.f.emit_k(IROp::getf_i32, v, p, fk);            /* fine: moved from a non-null */
-        b.f.emit_k(IROp::getf_i32, v, o, fk);            /* o was taken */
+        b.f.emitK(IROp::getf_i32, v, p, fk);            /* fine: moved from a non-null */
+        b.f.emitK(IROp::getf_i32, v, o, fk);            /* o was taken */
         b.f.emit(IROp::ret_i32, v);
         CHECK(b.build());
         VerifyResult r = b.verify();
-        CHECK(r.error == VerifyError::null_deref);
+        CHECK(r.error == VerifyError::nullDeref);
     }
     /* a join where only one path proved non-null, and a loop */
     {
         Built b;
-        uint32_t o = b.f.new_reg(IRType::ref), c = b.f.new_reg(IRType::boolean), v = b.f.new_reg(IRType::i32);
+        uint32_t o = b.f.newRegister(IRType::ref), c = b.f.newRegister(IRType::boolean), v = b.f.newRegister(IRType::i32);
         b.nparams = 2;
         uint32_t ck = b.f.add_const(ConstKind::cls, 0), fk = b.f.add_const(ConstKind::field, 0);
-        uint32_t join = b.f.new_label();
+        uint32_t join = b.f.newLabel();
         b.f.emit_jump(IROp::jtrue_boolean, c, IR_NO_REG, join);    /* o stays unproven */
-        b.f.emit_k(IROp::new_inst, o, IR_NO_REG, ck);
+        b.f.emitK(IROp::new_inst, o, IR_NO_REG, ck);
         b.f.bind(join);
-        b.f.emit_k(IROp::getf_i32, v, o, fk);
+        b.f.emitK(IROp::getf_i32, v, o, fk);
         b.f.emit(IROp::ret_i32, v);
         CHECK(b.build());
-        CHECK(b.verify().error == VerifyError::null_deref);
+        CHECK(b.verify().error == VerifyError::nullDeref);
     }
     {
         Built b;
-        uint32_t o = b.f.new_reg(IRType::ref), v = b.f.new_reg(IRType::i32);
+        uint32_t o = b.f.newRegister(IRType::ref), v = b.f.newRegister(IRType::i32);
         b.nparams = 1;
-        b.use_nonnull = true;
+        b.useNonnull = true;
         b.nonnull[0] = 1;
-        uint32_t cond = b.f.new_reg(IRType::boolean);
-        uint32_t fk = b.f.add_const(ConstKind::field, 0), top = b.f.new_label();
+        uint32_t condition = b.f.newRegister(IRType::boolean);
+        uint32_t fk = b.f.add_const(ConstKind::field, 0), top = b.f.newLabel();
         b.f.bind(top);
-        b.f.emit_k(IROp::getf_i32, v, o, fk);
-        b.f.emit_jump(IROp::jtrue_boolean, cond, IR_NO_REG, top);
+        b.f.emitK(IROp::getf_i32, v, o, fk);
+        b.f.emit_jump(IROp::jtrue_boolean, condition, IR_NO_REG, top);
         b.f.emit(IROp::ret_i32, v);
         CHECK(b.build());
         CHECK(b.verify().ok());
@@ -294,20 +294,20 @@ static void test_null_flow(void)
 }
 
 /* random corruption of valid code must never crash or hang the verifier */
-static void test_mutation(void)
+static void testMutation(void)
 {
     Built b;
-    uint32_t o = b.f.new_reg(IRType::ref), v = b.f.new_reg(IRType::i32), c = b.f.new_reg(IRType::any);
-    uint32_t d = b.f.new_reg(IRType::any);
+    uint32_t o = b.f.newRegister(IRType::ref), v = b.f.newRegister(IRType::i32), c = b.f.newRegister(IRType::any);
+    uint32_t d = b.f.newRegister(IRType::any);
     b.nparams = 2;
     uint32_t ck = b.f.add_const(ConstKind::cls, 0), fk = b.f.add_const(ConstKind::field, 0);
-    uint32_t top = b.f.new_label(), out = b.f.new_label();
-    uint32_t args[2] = { c, d };
+    uint32_t top = b.f.newLabel(), out = b.f.newLabel();
+    uint32_t arguments[2] = { c, d };
     b.f.bind(top);
     b.f.emit_jump(IROp::jnull_ref, o, IR_NO_REG, out);
-    b.f.emit_k(IROp::getf_i32, v, o, fk);
-    b.f.emit_call(IROp::callm, d, c, d, args, 2);
-    b.f.emit_k(IROp::new_inst, o, IR_NO_REG, ck);
+    b.f.emitK(IROp::getf_i32, v, o, fk);
+    b.f.emitCall(IROp::callm, d, c, d, arguments, 2);
+    b.f.emitK(IROp::new_inst, o, IR_NO_REG, ck);
     b.f.emit_jump(IROp::jmp, IR_NO_REG, IR_NO_REG, top);
     b.f.bind(out);
     b.f.emit(IROp::ret_i32, v);
@@ -321,12 +321,12 @@ static void test_mutation(void)
         int nmut = 1 + (int)(seed % 3);
         for (int m = 0; m < nmut; m++) {
             seed = seed * 1664525u + 1013904223u;
-            uint32_t pos = (seed >> 8) % b.nwords;
+            uint32_t position = (seed >> 8) % b.nwords;
             seed = seed * 1664525u + 1013904223u;
             if (seed & 1)
-                w[pos] ^= 1u << ((seed >> 8) % 32);
+                w[position] ^= 1u << ((seed >> 8) % 32);
             else
-                w[pos] = seed;
+                w[position] = seed;
         }
         seed = seed * 1664525u + 1013904223u;
         size_t n = (seed % 8 == 0) ? (seed >> 4) % (b.nwords + 1) : b.nwords;
@@ -338,14 +338,14 @@ static void test_mutation(void)
     printf("mutations accepted: %d of 200000\n", accepted);
 }
 
-int main(int argc, char **argv)
+int main(int argumentCount, char **argumentValues)
 {
-    if (argc > 1)
-        seed_dir = argv[1];   /* optional: write fuzz seeds there */
-    test_valid_and_structure();
-    test_types_consts_calls();
-    test_null_flow();
-    test_mutation();
+    if (argumentCount > 1)
+        seedDirectory = argumentValues[1];   /* optional: write fuzz seeds there */
+    testValidAndStructure();
+    testTypesConstsCalls();
+    testNullFlow();
+    testMutation();
     printf("%s\n", failures ? "VERIFY FAILED" : "verify OK");
     return failures != 0;
 }

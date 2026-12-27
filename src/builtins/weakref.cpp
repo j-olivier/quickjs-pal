@@ -11,293 +11,293 @@
 /* WeakRef */
 
 typedef struct JSWeakRefData {
-    JSWeakRefHeader weakref_header;
+    JSWeakRefHeader weakrefHeader;
     JSValue target;
 } JSWeakRefData;
 
-static void js_weakref_finalizer(JSRuntime *rt, JSValue val)
+static void jsWeakrefFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSWeakRefData *wrd = (JSWeakRefData *)JS_GetOpaque(val, JS_CLASS_WEAK_REF);
+    JSWeakRefData *wrd = (JSWeakRefData *)JS_GetOpaque(value, JS_CLASS_WEAK_REF);
     if (!wrd)
         return;
-    rt->WeakrefFree(wrd->target);
-    list_del(&wrd->weakref_header.link);
-    rt->Free(wrd);
+    runtime->WeakrefFree(wrd->target);
+    listDel(&wrd->weakrefHeader.link);
+    runtime->Free(wrd);
 }
 
-void weakref_delete_weakref(JSRuntime *rt, JSWeakRefHeader *wh)
+void weakrefDeleteWeakref(JSRuntime *runtime, JSWeakRefHeader *wh)
 {
-    JSWeakRefData *wrd = container_of(wh, JSWeakRefData, weakref_header);
+    JSWeakRefData *wrd = containerOf(wh, JSWeakRefData, weakrefHeader);
 
-    if (!js_weakref_is_live(wrd->target)) {
-        rt->WeakrefFree(wrd->target);
+    if (!jsWeakrefIsLive(wrd->target)) {
+        runtime->WeakrefFree(wrd->target);
         wrd->target = JS_UNDEFINED;
     }
 }
 
-static JSValue js_weakref_constructor(JSContext *ctx, JSValueConst new_target,
-                                      int argc, JSValueConst *argv)
+static JSValue jsWeakrefConstructor(JSContext *context, JSValueConst new_target,
+                                      int argumentCount, JSValueConst *argumentValues)
 {
-    JSValueConst arg;
-    JSValue obj;
+    JSValueConst argument;
+    JSValue object;
 
     if (JS_IsUndefined(new_target))
-        return ctx->ThrowTypeError("constructor requires 'new'");
-    arg = argv[0];
-    if (!js_weakref_is_target(arg))
-        return ctx->ThrowTypeError("invalid target");
-    obj = ctx->CreateFromConstructor(new_target, JS_CLASS_WEAK_REF);
-    if (JS_IsException(obj))
+        return context->ThrowTypeError("constructor requires 'new'");
+    argument = argumentValues[0];
+    if (!jsWeakrefIsTarget(argument))
+        return context->ThrowTypeError("invalid target");
+    object = context->CreateFromConstructor(new_target, JS_CLASS_WEAK_REF);
+    if (JS_IsException(object))
         return JS_EXCEPTION;
-    JSWeakRefData *wrd = (JSWeakRefData *)ctx->Mallocz(sizeof(*wrd));
+    JSWeakRefData *wrd = (JSWeakRefData *)context->Mallocz(sizeof(*wrd));
     if (!wrd) {
-        ctx->FreeValue(obj);
+        context->FreeValue(object);
         return JS_EXCEPTION;
     }
-    wrd->target = js_weakref_new(ctx, arg);
-    wrd->weakref_header.weakref_type = JSWeakRefHeaderTypeEnum::JS_WEAKREF_TYPE_WEAKREF;
-    list_add_tail(&wrd->weakref_header.link, &ctx->rt->weakref_list);
-    JS_SetOpaque(obj, wrd);
-    return obj;
+    wrd->target = jsWeakrefNew(context, argument);
+    wrd->weakrefHeader.weakrefType = JSWeakRefHeaderTypeEnum::JS_WEAKREF_TYPE_WEAKREF;
+    listAddTail(&wrd->weakrefHeader.link, &context->runtime->weakrefList);
+    JS_SetOpaque(object, wrd);
+    return object;
 }
 
-static JSValue js_weakref_deref(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv)
+static JSValue jsWeakrefDeref(JSContext *context, JSValueConst thisValue, int argumentCount, JSValueConst *argumentValues)
 {
-    JSWeakRefData *wrd = (JSWeakRefData *)ctx->GetOpaque2(this_val, JS_CLASS_WEAK_REF);
+    JSWeakRefData *wrd = (JSWeakRefData *)context->GetOpaque2(thisValue, JS_CLASS_WEAK_REF);
     if (!wrd)
         return JS_EXCEPTION;
-    if (js_weakref_is_live(wrd->target)) 
-        return ctx->DupValue(wrd->target);
+    if (jsWeakrefIsLive(wrd->target)) 
+        return context->DupValue(wrd->target);
     else
         return JS_UNDEFINED;
 }
 
-static const JSCFunctionListEntry js_weakref_proto_funcs[] = {
-    JS_CFUNC_DEF("deref", 0, js_weakref_deref ),
+static const JSCFunctionListEntry jsWeakrefPrototypeFunctions[] = {
+    JS_CFUNC_DEF("deref", 0, jsWeakrefDeref ),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "WeakRef", JS_PROP_CONFIGURABLE ),
 };
 
-static const JSClassShortDef js_weakref_class_def[] = {
-    { JS_ATOM_WeakRef, js_weakref_finalizer, NULL }, /* JS_CLASS_WEAK_REF */
+static const JSClassShortDef jsWeakrefClassDefinition[] = {
+    { JS_ATOM_WeakRef, jsWeakrefFinalizer, NULL }, /* JS_CLASS_WEAK_REF */
 };
 
 typedef struct JSFinRecEntry {
-    struct list_head link;
+    struct listHead link;
     JSValue target;
-    JSValue held_val;
+    JSValue heldValue;
     JSValue token;
 } JSFinRecEntry;
 
 typedef struct JSFinalizationRegistryData {
-    JSWeakRefHeader weakref_header;
-    struct list_head entries; /* list of JSFinRecEntry.link */
+    JSWeakRefHeader weakrefHeader;
+    struct listHead entries; /* list of JSFinRecEntry.link */
     JSContext *realm;
     JSValue cb;
 } JSFinalizationRegistryData;
 
-static void js_finrec_finalizer(JSRuntime *rt, JSValue val)
+static void jsFinrecFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSFinalizationRegistryData *frd = (JSFinalizationRegistryData *)JS_GetOpaque(val, JS_CLASS_FINALIZATION_REGISTRY);
+    JSFinalizationRegistryData *frd = (JSFinalizationRegistryData *)JS_GetOpaque(value, JS_CLASS_FINALIZATION_REGISTRY);
     if (frd) {
-        struct list_head *el, *el1;
-        list_for_each_safe(el, el1, &frd->entries) {
-            JSFinRecEntry *fre = list_entry(el, JSFinRecEntry, link);
-            rt->WeakrefFree(fre->target);
-            rt->WeakrefFree(fre->token);
-            rt->FreeValue(fre->held_val);
-            rt->Free(fre);
+        struct listHead *el, *el1;
+        listForEachSafe(el, el1, &frd->entries) {
+            JSFinRecEntry *fre = listEntry(el, JSFinRecEntry, link);
+            runtime->WeakrefFree(fre->target);
+            runtime->WeakrefFree(fre->token);
+            runtime->FreeValue(fre->heldValue);
+            runtime->Free(fre);
         }
-        rt->FreeValue(frd->cb);
+        runtime->FreeValue(frd->cb);
         JS_FreeContext(frd->realm);
-        list_del(&frd->weakref_header.link);
-        rt->Free(frd);
+        listDel(&frd->weakrefHeader.link);
+        runtime->Free(frd);
     }
 }
 
-static void js_finrec_mark(JSRuntime *rt, JSValueConst val,
-                           JS_MarkFunc *mark_func)
+static void jsFinrecMark(JSRuntime *runtime, JSValueConst value,
+                           JS_MarkFunc *markFunction)
 {
-    JSFinalizationRegistryData *frd = (JSFinalizationRegistryData *)JS_GetOpaque(val, JS_CLASS_FINALIZATION_REGISTRY);
-    struct list_head *el;
+    JSFinalizationRegistryData *frd = (JSFinalizationRegistryData *)JS_GetOpaque(value, JS_CLASS_FINALIZATION_REGISTRY);
+    struct listHead *el;
     if (frd) {
-        list_for_each(el, &frd->entries) {
-            JSFinRecEntry *fre = list_entry(el, JSFinRecEntry, link);
-            rt->MarkValue(fre->held_val, mark_func);
+        listForEach(el, &frd->entries) {
+            JSFinRecEntry *fre = listEntry(el, JSFinRecEntry, link);
+            runtime->MarkValue(fre->heldValue, markFunction);
         }
-        rt->MarkValue(frd->cb, mark_func);
-        mark_func(rt, &frd->realm->header);
+        runtime->MarkValue(frd->cb, markFunction);
+        markFunction(runtime, &frd->realm->header);
     }
 }
 
-static JSValue js_finrec_job(JSContext *ctx, int argc, JSValueConst *argv)
+static JSValue jsFinrecJob(JSContext *context, int argumentCount, JSValueConst *argumentValues)
 {
-    return ctx->Call(argv[0], JS_UNDEFINED, 1, &argv[1]);
+    return context->Call(argumentValues[0], JS_UNDEFINED, 1, &argumentValues[1]);
 }
 
-void finrec_delete_weakref(JSRuntime *rt, JSWeakRefHeader *wh)
+void finrecDeleteWeakref(JSRuntime *runtime, JSWeakRefHeader *wh)
 {
-    JSFinalizationRegistryData *frd = container_of(wh, JSFinalizationRegistryData, weakref_header);
-    struct list_head *el, *el1;
+    JSFinalizationRegistryData *frd = containerOf(wh, JSFinalizationRegistryData, weakrefHeader);
+    struct listHead *el, *el1;
 
-    list_for_each_safe(el, el1, &frd->entries) {
-        JSFinRecEntry *fre = list_entry(el, JSFinRecEntry, link);
+    listForEachSafe(el, el1, &frd->entries) {
+        JSFinRecEntry *fre = listEntry(el, JSFinRecEntry, link);
 
-        if (!js_weakref_is_live(fre->token)) {
-            rt->WeakrefFree(fre->token);
+        if (!jsWeakrefIsLive(fre->token)) {
+            runtime->WeakrefFree(fre->token);
             fre->token = JS_UNDEFINED;
         }
 
-        if (!js_weakref_is_live(fre->target)) {
-            JSValueConst args[2];
-            args[0] = frd->cb;
-            args[1] = fre->held_val;
+        if (!jsWeakrefIsLive(fre->target)) {
+            JSValueConst arguments[2];
+            arguments[0] = frd->cb;
+            arguments[1] = fre->heldValue;
             /* no exception is raised to avoid recursing into the GC */
-            JS_EnqueueJob2(frd->realm, js_finrec_job, 2, args, TRUE);
+            JS_EnqueueJob2(frd->realm, jsFinrecJob, 2, arguments, TRUE);
                 
-            rt->WeakrefFree(fre->target);
-            rt->WeakrefFree(fre->token);
-            rt->FreeValue(fre->held_val);
-            list_del(&fre->link);
-            rt->Free(fre);
+            runtime->WeakrefFree(fre->target);
+            runtime->WeakrefFree(fre->token);
+            runtime->FreeValue(fre->heldValue);
+            listDel(&fre->link);
+            runtime->Free(fre);
         }
     }
 }
 
-static JSValue js_finrec_constructor(JSContext *ctx, JSValueConst new_target,
-                                     int argc, JSValueConst *argv)
+static JSValue jsFinrecConstructor(JSContext *context, JSValueConst new_target,
+                                     int argumentCount, JSValueConst *argumentValues)
 {
     JSValueConst cb;
-    JSValue obj;
+    JSValue object;
     JSFinalizationRegistryData *frd;
     
     if (JS_IsUndefined(new_target))
-        return ctx->ThrowTypeError("constructor requires 'new'");
-    cb = argv[0];
-    if (!JS_IsFunction(ctx, cb))
-        return ctx->ThrowTypeError("argument must be a function");
+        return context->ThrowTypeError("constructor requires 'new'");
+    cb = argumentValues[0];
+    if (!JS_IsFunction(context, cb))
+        return context->ThrowTypeError("argument must be a function");
 
-    obj = ctx->CreateFromConstructor(new_target, JS_CLASS_FINALIZATION_REGISTRY);
-    if (JS_IsException(obj))
+    object = context->CreateFromConstructor(new_target, JS_CLASS_FINALIZATION_REGISTRY);
+    if (JS_IsException(object))
         return JS_EXCEPTION;
-    frd = (JSFinalizationRegistryData *)ctx->Mallocz(sizeof(*frd));
+    frd = (JSFinalizationRegistryData *)context->Mallocz(sizeof(*frd));
     if (!frd) {
-        ctx->FreeValue(obj);
+        context->FreeValue(object);
         return JS_EXCEPTION;
     }
-    frd->weakref_header.weakref_type = JSWeakRefHeaderTypeEnum::JS_WEAKREF_TYPE_FINREC;
-    list_add_tail(&frd->weakref_header.link, &ctx->rt->weakref_list);
-    init_list_head(&frd->entries);
-    frd->realm = ctx->DupContext();
-    frd->cb = ctx->DupValue(cb);
-    JS_SetOpaque(obj, frd);
-    return obj;
+    frd->weakrefHeader.weakrefType = JSWeakRefHeaderTypeEnum::JS_WEAKREF_TYPE_FINREC;
+    listAddTail(&frd->weakrefHeader.link, &context->runtime->weakrefList);
+    initializeListHead(&frd->entries);
+    frd->realm = context->DupContext();
+    frd->cb = context->DupValue(cb);
+    JS_SetOpaque(object, frd);
+    return object;
 }
 
-static JSValue js_finrec_register(JSContext *ctx, JSValueConst this_val,
-                                  int argc, JSValueConst *argv)
+static JSValue jsFinrecRegister(JSContext *context, JSValueConst thisValue,
+                                  int argumentCount, JSValueConst *argumentValues)
 {
-    JSValueConst target, held_val, token;
+    JSValueConst target, heldValue, token;
     JSFinalizationRegistryData *frd;
     JSFinRecEntry *fre;
 
-    frd = (JSFinalizationRegistryData *)ctx->GetOpaque2(this_val, JS_CLASS_FINALIZATION_REGISTRY);
+    frd = (JSFinalizationRegistryData *)context->GetOpaque2(thisValue, JS_CLASS_FINALIZATION_REGISTRY);
     if (!frd)
         return JS_EXCEPTION;
-    target = argv[0];
-    held_val = argv[1];
-    token = argc > 2 ? argv[2] : JS_UNDEFINED;
+    target = argumentValues[0];
+    heldValue = argumentValues[1];
+    token = argumentCount > 2 ? argumentValues[2] : JS_UNDEFINED;
 
-    if (!js_weakref_is_target(target))
-        return ctx->ThrowTypeError("invalid target");
-    if (js_same_value(ctx, target, held_val))
-        return ctx->ThrowTypeError("held value cannot be the target");
-    if (!JS_IsUndefined(token) && !js_weakref_is_target(token))
-        return ctx->ThrowTypeError("invalid unregister token");
-    fre = (JSFinRecEntry *)ctx->Malloc(sizeof(*fre));
+    if (!jsWeakrefIsTarget(target))
+        return context->ThrowTypeError("invalid target");
+    if (jsSameValue(context, target, heldValue))
+        return context->ThrowTypeError("held value cannot be the target");
+    if (!JS_IsUndefined(token) && !jsWeakrefIsTarget(token))
+        return context->ThrowTypeError("invalid unregister token");
+    fre = (JSFinRecEntry *)context->Malloc(sizeof(*fre));
     if (!fre)
         return JS_EXCEPTION;
-    fre->target = js_weakref_new(ctx, target);
-    fre->held_val = ctx->DupValue(held_val);
-    fre->token = js_weakref_new(ctx, token);
-    list_add_tail(&fre->link, &frd->entries);
+    fre->target = jsWeakrefNew(context, target);
+    fre->heldValue = context->DupValue(heldValue);
+    fre->token = jsWeakrefNew(context, token);
+    listAddTail(&fre->link, &frd->entries);
     return JS_UNDEFINED;
 }
 
-static JSValue js_finrec_unregister(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv)
+static JSValue jsFinrecUnregister(JSContext *context, JSValueConst thisValue, int argumentCount, JSValueConst *argumentValues)
 {
-    JSFinalizationRegistryData *frd = (JSFinalizationRegistryData *)ctx->GetOpaque2(this_val, JS_CLASS_FINALIZATION_REGISTRY);
+    JSFinalizationRegistryData *frd = (JSFinalizationRegistryData *)context->GetOpaque2(thisValue, JS_CLASS_FINALIZATION_REGISTRY);
     JSValueConst token;
     BOOL removed;
-    struct list_head *el, *el1;
+    struct listHead *el, *el1;
 
     if (!frd)
         return JS_EXCEPTION;
-    token = argv[0];
-    if (!js_weakref_is_target(token))
-        return ctx->ThrowTypeError("invalid unregister token");
+    token = argumentValues[0];
+    if (!jsWeakrefIsTarget(token))
+        return context->ThrowTypeError("invalid unregister token");
 
     removed = FALSE;
-    list_for_each_safe(el, el1, &frd->entries) {
-        JSFinRecEntry *fre = list_entry(el, JSFinRecEntry, link);
-        if (js_weakref_is_live(fre->token) && js_same_value(ctx, fre->token, token)) {
-            ctx->rt->WeakrefFree(fre->target);
-            ctx->rt->WeakrefFree(fre->token);
-            ctx->FreeValue(fre->held_val);
-            list_del(&fre->link);
-            ctx->Free(fre);
+    listForEachSafe(el, el1, &frd->entries) {
+        JSFinRecEntry *fre = listEntry(el, JSFinRecEntry, link);
+        if (jsWeakrefIsLive(fre->token) && jsSameValue(context, fre->token, token)) {
+            context->runtime->WeakrefFree(fre->target);
+            context->runtime->WeakrefFree(fre->token);
+            context->FreeValue(fre->heldValue);
+            listDel(&fre->link);
+            context->Free(fre);
             removed = TRUE;
         }
     }
-    return ctx->NewBool(removed);
+    return context->NewBool(removed);
 }
 
-static const JSCFunctionListEntry js_finrec_proto_funcs[] = {
-    JS_CFUNC_DEF("register", 2, js_finrec_register ),
-    JS_CFUNC_DEF("unregister", 1, js_finrec_unregister ),
+static const JSCFunctionListEntry jsFinrecPrototypeFunctions[] = {
+    JS_CFUNC_DEF("register", 2, jsFinrecRegister ),
+    JS_CFUNC_DEF("unregister", 1, jsFinrecUnregister ),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "FinalizationRegistry", JS_PROP_CONFIGURABLE ),
 };
 
-static const JSClassShortDef js_finrec_class_def[] = {
-    { JS_ATOM_FinalizationRegistry, js_finrec_finalizer, js_finrec_mark }, /* JS_CLASS_FINALIZATION_REGISTRY */
+static const JSClassShortDef jsFinrecClassDefinition[] = {
+    { JS_ATOM_FinalizationRegistry, jsFinrecFinalizer, jsFinrecMark }, /* JS_CLASS_FINALIZATION_REGISTRY */
 };
 
 int JSContext::AddIntrinsicWeakRef()
 {
-    JSContext *ctx = this;
-    JSRuntime *rt = ctx->rt;
-    JSValue obj;
+    JSContext *context = this;
+    JSRuntime *runtime = context->runtime;
+    JSValue object;
     
     /* WeakRef */
-    if (!rt->IsRegisteredClass(JS_CLASS_WEAK_REF)) {
-        if (init_class_range(rt, js_weakref_class_def, JS_CLASS_WEAK_REF,
-                             countof(js_weakref_class_def)))
+    if (!runtime->IsRegisteredClass(JS_CLASS_WEAK_REF)) {
+        if (initializeClassRange(runtime, jsWeakrefClassDefinition, JS_CLASS_WEAK_REF,
+                             countof(jsWeakrefClassDefinition)))
             return -1;
     }
-    obj = ctx->NewCConstructor(JS_CLASS_WEAK_REF, CSTR("WeakRef"),
-                             js_weakref_constructor, 1, JS_CFUNC_constructor_or_func, 0,
+    object = context->NewCConstructor(JS_CLASS_WEAK_REF, CSTR("WeakRef"),
+                             jsWeakrefConstructor, 1, JS_CFUNC_constructor_or_func, 0,
                              JS_UNDEFINED,
                              NULL, 0,
-                             js_weakref_proto_funcs, countof(js_weakref_proto_funcs),
+                             jsWeakrefPrototypeFunctions, countof(jsWeakrefPrototypeFunctions),
                              0);
-    if (JS_IsException(obj))
+    if (JS_IsException(object))
         return -1;
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
 
     /* FinalizationRegistry */
-    if (!rt->IsRegisteredClass(JS_CLASS_FINALIZATION_REGISTRY)) {
-        if (init_class_range(rt, js_finrec_class_def, JS_CLASS_FINALIZATION_REGISTRY,
-                             countof(js_finrec_class_def)))
+    if (!runtime->IsRegisteredClass(JS_CLASS_FINALIZATION_REGISTRY)) {
+        if (initializeClassRange(runtime, jsFinrecClassDefinition, JS_CLASS_FINALIZATION_REGISTRY,
+                             countof(jsFinrecClassDefinition)))
             return -1;
     }
 
-    obj = ctx->NewCConstructor(JS_CLASS_FINALIZATION_REGISTRY, CSTR("FinalizationRegistry"),
-                             js_finrec_constructor, 1, JS_CFUNC_constructor_or_func, 0,
+    object = context->NewCConstructor(JS_CLASS_FINALIZATION_REGISTRY, CSTR("FinalizationRegistry"),
+                             jsFinrecConstructor, 1, JS_CFUNC_constructor_or_func, 0,
                              JS_UNDEFINED,
                              NULL, 0,
-                             js_finrec_proto_funcs, countof(js_finrec_proto_funcs),
+                             jsFinrecPrototypeFunctions, countof(jsFinrecPrototypeFunctions),
                              0);
-    if (JS_IsException(obj))
+    if (JS_IsException(object))
         return -1;
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return 0;
 }

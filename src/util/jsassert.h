@@ -15,20 +15,20 @@
 
 #ifdef __cplusplus
 
-namespace js_assert_detail {
+namespace jsAssertDetail {
 inline unsigned long &failures() { static unsigned long n; return n; }
-inline char *first_text() { static char buf[256]; return buf; }
+inline char *firstText() { static char buffer[256]; return buffer; }
 }
 
 /* number of asserts that did not hold since the process started */
-inline unsigned long js_assert_failure_count() { return js_assert_detail::failures(); }
+inline unsigned long jsAssertFailureCount() { return jsAssertDetail::failures(); }
 /* "file:line: expression" of the first one, "" if none */
-inline const char *js_assert_first_failure() { return js_assert_detail::first_text(); }
+inline const char *jsAssertFirstFailure() { return jsAssertDetail::firstText(); }
 
-inline bool js_assert_failed(const char *expr, const char *file, int line)
+inline bool jsAssertFailed(const char *expression, const char *file, int line)
 {
-    if (js_assert_detail::failures()++ == 0)
-        snprintf(js_assert_detail::first_text(), 256, "%s:%d: %s", file, line, expr);
+    if (jsAssertDetail::failures()++ == 0)
+        snprintf(jsAssertDetail::firstText(), 256, "%s:%d: %s", file, line, expression);
     return false;
 }
 
@@ -36,7 +36,7 @@ inline bool js_assert_failed(const char *expr, const char *file, int line)
 #ifdef NDEBUG
 #define assert(c) ((void)0)
 #else
-#define assert(c) ((void)((c) || js_assert_failed(#c, __FILE__, __LINE__)))
+#define assert(c) ((void)((c) || jsAssertFailed(#c, __FILE__, __LINE__)))
 #endif
 
 #endif /* __cplusplus */

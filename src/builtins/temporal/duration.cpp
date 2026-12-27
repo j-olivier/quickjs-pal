@@ -12,29 +12,29 @@
 #include "util/cutils.h"
 #include "temporal_private.h"
 
-static JSClassID js_duration_class_id;
+static JSClassID jsDurationClassId;
 
-static void js_duration_finalizer(JSRuntime *rt, JSValue val)
+static void jsDurationFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSDurationData *s = (JSDurationData*)JS_GetOpaque(val, js_duration_class_id);
+    JSDurationData *s = (JSDurationData*)JS_GetOpaque(value, jsDurationClassId);
     if (s) {
-        rt->Free(s);
+        runtime->Free(s);
     }
 }
 
-static const JSClassDef js_duration_class = {
+static const JSClassDef jsDurationClass = {
     "Temporal.Duration",
-    .finalizer = js_duration_finalizer,
+    .finalizer = jsDurationFinalizer,
 };
 
-static void duration_round_fields_to_float64(JSDurationData *d)
+static void durationRoundFieldsToFloat64(JSDurationData *d)
 {
     d->milliseconds = (int64_t)(double)d->milliseconds;
-    d->microseconds.int128_value = (js_int128_t)(double)d->microseconds.int128_value;
-    d->nanoseconds.int128_value = (js_int128_t)(double)d->nanoseconds.int128_value;
+    d->microseconds.int128Value = (jsInt128T)(double)d->microseconds.int128Value;
+    d->nanoseconds.int128Value = (jsInt128T)(double)d->nanoseconds.int128Value;
 }
 
-static TIUnit duration_get_largest_unit(const JSDurationData *d)
+static TIUnit durationGetLargestUnit(const JSDurationData *d)
 {
     if (d->years != 0) return TI_UNIT_YEAR;
     if (d->months != 0) return TI_UNIT_MONTH;
@@ -44,85 +44,85 @@ static TIUnit duration_get_largest_unit(const JSDurationData *d)
     if (d->minutes != 0) return TI_UNIT_MINUTE;
     if (d->seconds != 0) return TI_UNIT_SECOND;
     if (d->milliseconds != 0) return TI_UNIT_MILLISECOND;
-    if (d->microseconds.int128_value != 0) return TI_UNIT_MICROSECOND;
-    if (d->nanoseconds.int128_value != 0) return TI_UNIT_NANOSECOND;
+    if (d->microseconds.int128Value != 0) return TI_UNIT_MICROSECOND;
+    if (d->nanoseconds.int128Value != 0) return TI_UNIT_NANOSECOND;
     return TI_UNIT_NANOSECOND;
 }
 
-static TIUnit ti_larger_of_two_units(TIUnit a, TIUnit b)
+static TIUnit tiLargerOfTwoUnits(TIUnit a, TIUnit b)
 {
     return a < b ? a : b;
 }
 
-static JSValue js_create_duration2(JSContext *ctx, JSValueConst new_target, const JSDurationData *d)
+static JSValue jsCreateDuration2(JSContext *context, JSValueConst new_target, const JSDurationData *d)
 {
     JSDurationData *s;
-    JSValue obj;
-    s = (JSDurationData*)js_mallocz(ctx, sizeof(*s));
+    JSValue object;
+    s = (JSDurationData*)jsMallocz(context, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
     *s = *d;
     /* Round fields to float64-representable integers to match spec behavior */
-    duration_round_fields_to_float64(s);
-    obj = ctx->CreateFromConstructor(new_target, js_duration_class_id);
-    if (JS_IsException(obj)) {
-        js_free(ctx, s);
+    durationRoundFieldsToFloat64(s);
+    object = context->CreateFromConstructor(new_target, jsDurationClassId);
+    if (JS_IsException(object)) {
+        jsFree(context, s);
         return JS_EXCEPTION;
     }
-    JS_SetOpaque(obj, s);
-    return obj;
+    JS_SetOpaque(object, s);
+    return object;
 }
 
-JSValue js_create_duration(JSContext *ctx, const JSDurationData *d)
+JSValue jsCreateDuration(JSContext *context, const JSDurationData *d)
 {
-    return js_create_duration2(ctx, JS_UNDEFINED, d);
+    return jsCreateDuration2(context, JS_UNDEFINED, d);
 }
 
-static int to_integer_if_integral(JSContext *ctx, JSValueConst val, int64_t *pres)
+static int toIntegerIfIntegral(JSContext *context, JSValueConst value, int64_t *pres)
 {
     double d;
-    if (JS_IsUndefined(val)) {
+    if (JS_IsUndefined(value)) {
         *pres = 0;
         return 0;
     }
-    if (ctx->ToFloat64(&d, val))
+    if (context->ToFloat64(&d, value))
         return -1;
     if (!isfinite(d) || floor(d) != d) {
-        ctx->ThrowRangeError("value must be an integer");
+        context->ThrowRangeError("value must be an integer");
         return -1;
     }
     if (d >= 0x1p63 || d < -0x1p63) {
-        ctx->ThrowRangeError("value out of range");
+        context->ThrowRangeError("value out of range");
         return -1;
     }
     *pres = (int64_t)d;
     return 0;
 }
 
-static int to_integer_if_integral128(JSContext *ctx, JSValueConst val, js_int128_t *pres)
+static int toIntegerIfIntegral128(JSContext *context, JSValueConst value, jsInt128T *pres)
 {
     double d;
-    if (JS_IsUndefined(val)) {
+    if (JS_IsUndefined(value)) {
         *pres = 0;
         return 0;
     }
-    if (ctx->ToFloat64(&d, val))
+    if (context->ToFloat64(&d, value))
         return -1;
     if (!isfinite(d) || floor(d) != d) {
-        ctx->ThrowRangeError("value must be an integer");
+        context->ThrowRangeError("value must be an integer");
         return -1;
     }
     if (d >= 0x1p127 || d < -0x1p127) {
-        ctx->ThrowRangeError("value out of range");
+        context->ThrowRangeError("value out of range");
         return -1;
     }
-    *pres = (js_int128_t)d;
+    *pres = (jsInt128T)d;
     return 0;
 }
 
 #define DURATION_MAX_SECONDS 9007199254740991LL
 
-int duration_has_mixed_signs(const JSDurationData *d)
+int durationHasMixedSigns(const JSDurationData *d)
 {
     int sign = 0;
     int64_t vals[] = { d->years, d->months, d->weeks, d->days, d->hours,
@@ -136,22 +136,22 @@ int duration_has_mixed_signs(const JSDurationData *d)
                 return 1;
         }
     }
-    if (d->microseconds.int128_value != 0) {
+    if (d->microseconds.int128Value != 0) {
         if (sign == 0)
-            sign = d->microseconds.int128_value > 0 ? 1 : -1;
-        else if ((d->microseconds.int128_value > 0 ? 1 : -1) != sign)
+            sign = d->microseconds.int128Value > 0 ? 1 : -1;
+        else if ((d->microseconds.int128Value > 0 ? 1 : -1) != sign)
             return 1;
     }
-    if (d->nanoseconds.int128_value != 0) {
+    if (d->nanoseconds.int128Value != 0) {
         if (sign == 0)
-            sign = d->nanoseconds.int128_value > 0 ? 1 : -1;
-        else if ((d->nanoseconds.int128_value > 0 ? 1 : -1) != sign)
+            sign = d->nanoseconds.int128Value > 0 ? 1 : -1;
+        else if ((d->nanoseconds.int128Value > 0 ? 1 : -1) != sign)
             return 1;
     }
     return 0;
 }
 
-int duration_is_out_of_range(const JSDurationData *d)
+int durationIsOutOfRange(const JSDurationData *d)
 {
     const int64_t MAX_YEARS = 4294967295LL;
     const int64_t MAX_MONTHS = 4294967295LL;
@@ -162,9 +162,9 @@ int duration_is_out_of_range(const JSDurationData *d)
     const int64_t MAX_HOURS_ALONE = 2501999792983LL;
     const int64_t MAX_MINUTES_ALONE = 150119987579016LL;
     const int64_t MAX_SECONDS_ALONE = 9007199254740991LL;
-    int64_t abs_days, abs_hours, abs_minutes, abs_seconds;
-    int64_t abs_ms;
-    js_int128_t abs_us, abs_ns;
+    int64_t absDays, absHours, absMinutes, absSeconds;
+    int64_t absMilliseconds;
+    jsInt128T absMicroseconds, absNanoseconds;
     JSTimeSpec total = {0, 0};
     JSTimeSpec ts;
 
@@ -188,47 +188,47 @@ int duration_is_out_of_range(const JSDurationData *d)
 
     /* Since duration_has_mixed_signs() is already checked, all non-zero
        fields have the same sign. Use absolute values for safe addition. */
-    abs_days = d->days < 0 ? -d->days : d->days;
-    abs_hours = d->hours < 0 ? -d->hours : d->hours;
-    abs_minutes = d->minutes < 0 ? -d->minutes : d->minutes;
-    abs_seconds = d->seconds < 0 ? -d->seconds : d->seconds;
-    abs_ms = d->milliseconds < 0 ? -d->milliseconds : d->milliseconds;
-    abs_us = d->microseconds.int128_value < 0 ? -d->microseconds.int128_value : d->microseconds.int128_value;
-    abs_ns = d->nanoseconds.int128_value < 0 ? -d->nanoseconds.int128_value : d->nanoseconds.int128_value;
+    absDays = d->days < 0 ? -d->days : d->days;
+    absHours = d->hours < 0 ? -d->hours : d->hours;
+    absMinutes = d->minutes < 0 ? -d->minutes : d->minutes;
+    absSeconds = d->seconds < 0 ? -d->seconds : d->seconds;
+    absMilliseconds = d->milliseconds < 0 ? -d->milliseconds : d->milliseconds;
+    absMicroseconds = d->microseconds.int128Value < 0 ? -d->microseconds.int128Value : d->microseconds.int128Value;
+    absNanoseconds = d->nanoseconds.int128Value < 0 ? -d->nanoseconds.int128Value : d->nanoseconds.int128Value;
 
     /* Accumulate total nanoseconds as (seconds, nanoseconds) using
        non-negative arithmetic to avoid signed overflow. */
-    ts.secs = abs_days * 86400LL;
+    ts.secs = absDays * 86400LL;
     ts.nsecs = 0;
     total.secs += ts.secs;
 
-    ts.secs = abs_hours * 3600LL;
+    ts.secs = absHours * 3600LL;
     ts.nsecs = 0;
     total.secs += ts.secs;
 
-    ts.secs = abs_minutes * 60LL;
+    ts.secs = absMinutes * 60LL;
     ts.nsecs = 0;
     total.secs += ts.secs;
 
-    ts.secs = abs_seconds;
+    ts.secs = absSeconds;
     ts.nsecs = 0;
     total.secs += ts.secs;
 
     {
-        uint64_t n = (uint64_t)total.nsecs + (uint64_t)(abs_ms % 1000) * 1000000;
-        total.secs += abs_ms / 1000 + (int64_t)(n / 1000000000);
+        uint64_t n = (uint64_t)total.nsecs + (uint64_t)(absMilliseconds % 1000) * 1000000;
+        total.secs += absMilliseconds / 1000 + (int64_t)(n / 1000000000);
         total.nsecs = (uint32_t)(n % 1000000000);
     }
 
     {
-        uint64_t n = (uint64_t)total.nsecs + (uint64_t)(abs_us % 1000000) * 1000;
-        total.secs += (int64_t)(abs_us / 1000000) + (int64_t)(n / 1000000000);
+        uint64_t n = (uint64_t)total.nsecs + (uint64_t)(absMicroseconds % 1000000) * 1000;
+        total.secs += (int64_t)(absMicroseconds / 1000000) + (int64_t)(n / 1000000000);
         total.nsecs = (uint32_t)(n % 1000000000);
     }
 
     {
-        uint64_t n = (uint64_t)total.nsecs + (uint64_t)(abs_ns % 1000000000);
-        total.secs += (int64_t)(abs_ns / 1000000000) + (int64_t)(n / 1000000000);
+        uint64_t n = (uint64_t)total.nsecs + (uint64_t)(absNanoseconds % 1000000000);
+        total.secs += (int64_t)(absNanoseconds / 1000000000) + (int64_t)(n / 1000000000);
         total.nsecs = (uint32_t)(n % 1000000000);
     }
 
@@ -237,7 +237,7 @@ int duration_is_out_of_range(const JSDurationData *d)
     return 0;
 }
 
-static int64_t round_half_away_from_zero(double x)
+static int64_t roundHalfAwayFromZero(double x)
 {
     if (x >= 0)
         return (int64_t)floor(x + 0.5);
@@ -245,7 +245,7 @@ static int64_t round_half_away_from_zero(double x)
         return (int64_t)ceil(x - 0.5);
 }
 
-static void distribute_fractional_time(double hours, double minutes, double seconds,
+static void distributeFractionalTime(double hours, double minutes, double seconds,
                                         double milliseconds, double microseconds, double nanoseconds,
                                         JSDurationData *out)
 {
@@ -268,32 +268,32 @@ static void distribute_fractional_time(double hours, double minutes, double seco
     frac = (milliseconds - (double)out->milliseconds) * 1000;
     microseconds += frac;
     
-    out->microseconds.int128_value = (int64_t)floor(microseconds);
-    frac = (microseconds - (double)out->microseconds.int128_value) * 1000;
+    out->microseconds.int128Value = (int64_t)floor(microseconds);
+    frac = (microseconds - (double)out->microseconds.int128Value) * 1000;
     nanoseconds += frac;
     
     /* Final nanoseconds rounded with halfExpand */
-    out->nanoseconds.int128_value = round_half_away_from_zero(nanoseconds);
+    out->nanoseconds.int128Value = roundHalfAwayFromZero(nanoseconds);
     /* Normalize subseconds only (they all came from fractional seconds) */
-    if (out->nanoseconds.int128_value >= 1000) {
-        out->microseconds.int128_value += out->nanoseconds.int128_value / 1000;
-        out->nanoseconds.int128_value %= 1000;
-    } else if (out->nanoseconds.int128_value < 0) {
-        out->microseconds.int128_value += (out->nanoseconds.int128_value - 999) / 1000;
-        out->nanoseconds.int128_value = 1000 + (out->nanoseconds.int128_value % 1000);
-        if (out->nanoseconds.int128_value == 1000) {
-            out->nanoseconds.int128_value = 0;
-            out->microseconds.int128_value += 1;
+    if (out->nanoseconds.int128Value >= 1000) {
+        out->microseconds.int128Value += out->nanoseconds.int128Value / 1000;
+        out->nanoseconds.int128Value %= 1000;
+    } else if (out->nanoseconds.int128Value < 0) {
+        out->microseconds.int128Value += (out->nanoseconds.int128Value - 999) / 1000;
+        out->nanoseconds.int128Value = 1000 + (out->nanoseconds.int128Value % 1000);
+        if (out->nanoseconds.int128Value == 1000) {
+            out->nanoseconds.int128Value = 0;
+            out->microseconds.int128Value += 1;
         }
     }
-    if (out->microseconds.int128_value >= 1000) {
-        out->milliseconds += (int64_t)(out->microseconds.int128_value / 1000);
-        out->microseconds.int128_value %= 1000;
-    } else if (out->microseconds.int128_value < 0) {
-        out->milliseconds += (int64_t)((out->microseconds.int128_value - 999) / 1000);
-        out->microseconds.int128_value = 1000 + (out->microseconds.int128_value % 1000);
-        if (out->microseconds.int128_value == 1000) {
-            out->microseconds.int128_value = 0;
+    if (out->microseconds.int128Value >= 1000) {
+        out->milliseconds += (int64_t)(out->microseconds.int128Value / 1000);
+        out->microseconds.int128Value %= 1000;
+    } else if (out->microseconds.int128Value < 0) {
+        out->milliseconds += (int64_t)((out->microseconds.int128Value - 999) / 1000);
+        out->microseconds.int128Value = 1000 + (out->microseconds.int128Value % 1000);
+        if (out->microseconds.int128Value == 1000) {
+            out->microseconds.int128Value = 0;
             out->milliseconds += 1;
         }
     }
@@ -310,18 +310,18 @@ static void distribute_fractional_time(double hours, double minutes, double seco
     }
 }
 
-int js_parse_duration_string(JSContext *ctx, const char *str, JSDurationData *out)
+int jsParseDurationString(JSContext *context, const char *str, JSDurationData *out)
 {
     const char *p;
     int negative = 0;
-    int has_t = 0;
-    double num = 0;
-    int in_time = 0;
+    int hasT = 0;
+    double number = 0;
+    int inTime = 0;
     int has_value = 0;
     double hours = 0, minutes = 0, seconds = 0;
     double milliseconds = 0, microseconds = 0, nanoseconds = 0;
-    int has_minutes = 0, has_seconds = 0;
-    int frac_hours = 0, frac_minutes = 0;
+    int hasMinutes = 0, hasSeconds = 0;
+    int fracHours = 0, fracMinutes = 0;
     memset(out, 0, sizeof(*out));
     p = str;
     if (*p == '-') {
@@ -331,192 +331,192 @@ int js_parse_duration_string(JSContext *ctx, const char *str, JSDurationData *ou
         p++;
     }
     if (*p != 'P' && *p != 'p') {
-        ctx->ThrowRangeError("invalid duration string");
+        context->ThrowRangeError("invalid duration string");
         return -1;
     }
     p++;
     while (*p) {
         char c;
         char *end;
-        char num_buf[64];
-        int num_len;
+        char numberBuffer[64];
+        int numberLength;
         if (*p == 'T' || *p == 't') {
-            if (has_t) {
-                ctx->ThrowRangeError("invalid duration string");
+            if (hasT) {
+                context->ThrowRangeError("invalid duration string");
                 return -1;
             }
-            has_t = 1;
-            in_time = 1;
+            hasT = 1;
+            inTime = 1;
             p++;
             continue;
         }
         if (*p < '0' || *p > '9') {
-            ctx->ThrowRangeError("invalid duration string");
+            context->ThrowRangeError("invalid duration string");
             return -1;
         }
         /* Copy number to buffer, replacing comma with dot for strtod */
-        num_len = 0;
+        numberLength = 0;
         while ((*p >= '0' && *p <= '9') || *p == '.' || *p == ',') {
-            if (num_len < (int)(sizeof(num_buf) - 1)) {
-                num_buf[num_len] = (*p == ',') ? '.' : *p;
-                num_len++;
+            if (numberLength < (int)(sizeof(numberBuffer) - 1)) {
+                numberBuffer[numberLength] = (*p == ',') ? '.' : *p;
+                numberLength++;
             }
             p++;
         }
-        if (num_len >= (int)(sizeof(num_buf) - 1)) {
-            ctx->ThrowRangeError("invalid duration string");
+        if (numberLength >= (int)(sizeof(numberBuffer) - 1)) {
+            context->ThrowRangeError("invalid duration string");
             return -1;
         }
         /* Reject trailing decimal point (e.g. "2.") or leading decimal (".1") */
-        if (num_buf[0] == '.' || (num_len > 0 && num_buf[num_len - 1] == '.')) {
-            ctx->ThrowRangeError("invalid duration string");
+        if (numberBuffer[0] == '.' || (numberLength > 0 && numberBuffer[numberLength - 1] == '.')) {
+            context->ThrowRangeError("invalid duration string");
             return -1;
         }
         /* Reject multiple decimal points */
         {
-            int dot_count = 0, i;
-            for (i = 0; i < num_len; i++)
-                if (num_buf[i] == '.')
-                    dot_count++;
-            if (dot_count > 1) {
-                ctx->ThrowRangeError("invalid duration string");
+            int dotCount = 0, i;
+            for (i = 0; i < numberLength; i++)
+                if (numberBuffer[i] == '.')
+                    dotCount++;
+            if (dotCount > 1) {
+                context->ThrowRangeError("invalid duration string");
                 return -1;
             }
         }
-        num_buf[num_len] = '\0';
-        num = strtod(num_buf, &end);
-        if (end == num_buf || !isfinite(num)) {
-            ctx->ThrowRangeError("invalid duration string");
+        numberBuffer[numberLength] = '\0';
+        number = strtod(numberBuffer, &end);
+        if (end == numberBuffer || !isfinite(number)) {
+            context->ThrowRangeError("invalid duration string");
             return -1;
         }
         c = *p;
         if (!c) {
-            ctx->ThrowRangeError("invalid duration string");
+            context->ThrowRangeError("invalid duration string");
             return -1;
         }
         has_value = 1;
-        if (in_time) {
+        if (inTime) {
             switch (c) {
             case 'H': case 'h':
-                if (floor(num) != num) frac_hours = 1;
-                hours += num;
+                if (floor(number) != number) fracHours = 1;
+                hours += number;
                 break;
             case 'M': case 'm':
-                has_minutes = 1;
-                if (floor(num) != num) frac_minutes = 1;
-                minutes += num;
+                hasMinutes = 1;
+                if (floor(number) != number) fracMinutes = 1;
+                minutes += number;
                 break;
             case 'S': case 's':
-                has_seconds = 1;
+                hasSeconds = 1;
                 {
-                    int dot_pos = -1, i;
-                    for (i = 0; i < num_len; i++) {
-                        if (num_buf[i] == '.') {
-                            dot_pos = i;
+                    int dotPosition = -1, i;
+                    for (i = 0; i < numberLength; i++) {
+                        if (numberBuffer[i] == '.') {
+                            dotPosition = i;
                             break;
                         }
                     }
-                    if (dot_pos >= 0) {
-                        int frac_digits = num_len - dot_pos - 1;
-                        char int_buf[32];
-                        int64_t int_sec;
+                    if (dotPosition >= 0) {
+                        int frac_digits = numberLength - dotPosition - 1;
+                        char intBuffer[32];
+                        int64_t intSecond;
                         if (frac_digits > 9) {
-                            ctx->ThrowRangeError("invalid duration string");
+                            context->ThrowRangeError("invalid duration string");
                             return -1;
                         }
                         /* Parse integer part separately to avoid double rounding */
-                        if (dot_pos >= (int)sizeof(int_buf))
-                            dot_pos = sizeof(int_buf) - 1;
-                        memcpy(int_buf, num_buf, (size_t)dot_pos);
-                        int_buf[dot_pos] = '\0';
-                        int_sec = strtoll(int_buf, NULL, 10);
-                        if (int_sec > DURATION_MAX_SECONDS || int_sec < -DURATION_MAX_SECONDS) {
-                            ctx->ThrowRangeError("duration out of range");
+                        if (dotPosition >= (int)sizeof(intBuffer))
+                            dotPosition = sizeof(intBuffer) - 1;
+                        memcpy(intBuffer, numberBuffer, (size_t)dotPosition);
+                        intBuffer[dotPosition] = '\0';
+                        intSecond = strtoll(intBuffer, NULL, 10);
+                        if (intSecond > DURATION_MAX_SECONDS || intSecond < -DURATION_MAX_SECONDS) {
+                            context->ThrowRangeError("duration out of range");
                             return -1;
                         }
-                        seconds += (double)int_sec;
+                        seconds += (double)intSecond;
                         /* Distribute fractional part to ms/us/ns */
                         {
-                            char frac_buf[16];
-                            int64_t frac_val;
+                            char fracBuffer[16];
+                            int64_t fracValue;
                             int j;
                             for (j = 0; j < frac_digits && j < 9; j++)
-                                frac_buf[j] = num_buf[dot_pos + 1 + j];
+                                fracBuffer[j] = numberBuffer[dotPosition + 1 + j];
                             for (; j < 9; j++)
-                                frac_buf[j] = '0';
-                            frac_buf[9] = '\0';
-                            frac_val = strtoll(frac_buf, NULL, 10);
-                            milliseconds += (double)(frac_val / 1000000);
-                            microseconds += (double)((frac_val / 1000) % 1000);
-                            nanoseconds += (double)(frac_val % 1000);
+                                fracBuffer[j] = '0';
+                            fracBuffer[9] = '\0';
+                            fracValue = strtoll(fracBuffer, NULL, 10);
+                            milliseconds += (double)(fracValue / 1000000);
+                            microseconds += (double)((fracValue / 1000) % 1000);
+                            nanoseconds += (double)(fracValue % 1000);
                         }
                     } else {
-                        int64_t int_sec = strtoll(num_buf, NULL, 10);
-                        if (int_sec > DURATION_MAX_SECONDS || int_sec < -DURATION_MAX_SECONDS) {
-                            ctx->ThrowRangeError("duration out of range");
+                        int64_t intSecond = strtoll(numberBuffer, NULL, 10);
+                        if (intSecond > DURATION_MAX_SECONDS || intSecond < -DURATION_MAX_SECONDS) {
+                            context->ThrowRangeError("duration out of range");
                             return -1;
                         }
-                        seconds += (double)int_sec;
+                        seconds += (double)intSecond;
                     }
                 }
                 break;
             default:
-                ctx->ThrowRangeError("invalid duration string");
+                context->ThrowRangeError("invalid duration string");
                 return -1;
             }
         } else {
             switch (c) {
             case 'Y': case 'y':
-                if (floor(num) != num) {
-                    ctx->ThrowRangeError("invalid duration string");
+                if (floor(number) != number) {
+                    context->ThrowRangeError("invalid duration string");
                     return -1;
                 }
-                out->years = (int64_t)num;
+                out->years = (int64_t)number;
                 break;
             case 'M': case 'm':
-                if (floor(num) != num) {
-                    ctx->ThrowRangeError("invalid duration string");
+                if (floor(number) != number) {
+                    context->ThrowRangeError("invalid duration string");
                     return -1;
                 }
-                out->months = (int64_t)num;
+                out->months = (int64_t)number;
                 break;
             case 'W': case 'w':
-                if (floor(num) != num) {
-                    ctx->ThrowRangeError("invalid duration string");
+                if (floor(number) != number) {
+                    context->ThrowRangeError("invalid duration string");
                     return -1;
                 }
-                out->weeks = (int64_t)num;
+                out->weeks = (int64_t)number;
                 break;
             case 'D': case 'd':
-                if (floor(num) != num) {
-                    ctx->ThrowRangeError("invalid duration string");
+                if (floor(number) != number) {
+                    context->ThrowRangeError("invalid duration string");
                     return -1;
                 }
-                out->days = (int64_t)num;
+                out->days = (int64_t)number;
                 break;
             default:
-                ctx->ThrowRangeError("invalid duration string");
+                context->ThrowRangeError("invalid duration string");
                 return -1;
             }
         }
         p++;
     }
     if (!has_value) {
-        ctx->ThrowRangeError("invalid duration string");
+        context->ThrowRangeError("invalid duration string");
         return -1;
     }
     if (*p) {
-        ctx->ThrowRangeError("invalid duration string");
+        context->ThrowRangeError("invalid duration string");
         return -1;
     }
     /* If a unit is fractional, no lower time unit may be present */
-    if ((frac_hours && (has_minutes || has_seconds)) ||
-        (frac_minutes && has_seconds)) {
-        ctx->ThrowRangeError("invalid duration string");
+    if ((fracHours && (hasMinutes || hasSeconds)) ||
+        (fracMinutes && hasSeconds)) {
+        context->ThrowRangeError("invalid duration string");
         return -1;
     }
     /* Distribute fractional time units */
-    distribute_fractional_time(hours, minutes, seconds, milliseconds, microseconds, nanoseconds, out);
+    distributeFractionalTime(hours, minutes, seconds, milliseconds, microseconds, nanoseconds, out);
     if (negative) {
         out->years = -out->years;
         out->months = -out->months;
@@ -526,183 +526,183 @@ int js_parse_duration_string(JSContext *ctx, const char *str, JSDurationData *ou
         out->minutes = -out->minutes;
         out->seconds = -out->seconds;
         out->milliseconds = -out->milliseconds;
-        out->microseconds.int128_value = -out->microseconds.int128_value;
-        out->nanoseconds.int128_value = -out->nanoseconds.int128_value;
+        out->microseconds.int128Value = -out->microseconds.int128Value;
+        out->nanoseconds.int128Value = -out->nanoseconds.int128Value;
     }
     return 0;
 }
 
 /* Convert an arbitrary value to a JSDurationData */
 /* Read a single duration property. Returns 1 if found, 0 if undefined, -1 on error. */
-static int read_duration_property(JSContext *ctx, JSValueConst obj, CString name,
-                                   int use_128, int64_t *out_i64, js_int128_t *out_i128)
+static int readDurationProperty(JSContext *context, JSValueConst object, CString name,
+                                   int use128, int64_t *outI64, jsInt128T *outI128)
 {
-    JSValue v = ctx->GetPropertyStr(obj, name);
+    JSValue v = context->GetPropertyStr(object, name);
     if (JS_IsUndefined(v))
         return 0;
-    if (use_128) {
-        if (to_integer_if_integral128(ctx, v, out_i128) < 0) {
-            ctx->FreeValue(v);
+    if (use128) {
+        if (toIntegerIfIntegral128(context, v, outI128) < 0) {
+            context->FreeValue(v);
             return -1;
         }
     } else {
-        if (to_integer_if_integral(ctx, v, out_i64) < 0) {
-            ctx->FreeValue(v);
+        if (toIntegerIfIntegral(context, v, outI64) < 0) {
+            context->FreeValue(v);
             return -1;
         }
     }
-    ctx->FreeValue(v);
+    context->FreeValue(v);
     return 1;
 }
 
-int js_to_temporal_duration(JSContext *ctx, JSValueConst item, JSDurationData *out)
+int jsToTemporalDuration(JSContext *context, JSValueConst item, JSDurationData *out)
 {
     JSDurationData *s;
-    int has_any = 0;
-    js_int128_t tmp_microseconds = 0, tmp_nanoseconds = 0;
-    int ret;
+    int hasAny = 0;
+    jsInt128T temporaryMicroseconds = 0, temporaryNanoseconds = 0;
+    int returnValue;
     memset(out, 0, sizeof(*out));
     if (JS_IsObject(item)) {
         /* If it's already a Duration, extract its data */
-        s = (JSDurationData*)JS_GetOpaque(item, js_duration_class_id);
+        s = (JSDurationData*)JS_GetOpaque(item, jsDurationClassId);
         if (s) {
             *out = *s;
             return 0;
         }
         /* Read duration-like properties in alphabetical order per spec */
-        ret = read_duration_property(ctx, item, CSTR("days"), 0, &out->days, NULL);
-        if (ret < 0) return -1;
-        has_any |= ret;
-        ret = read_duration_property(ctx, item, CSTR("hours"), 0, &out->hours, NULL);
-        if (ret < 0) return -1;
-        has_any |= ret;
-        ret = read_duration_property(ctx, item, CSTR("microseconds"), 1, NULL, &tmp_microseconds);
-        if (ret < 0) return -1;
-        has_any |= ret;
-        ret = read_duration_property(ctx, item, CSTR("milliseconds"), 0, &out->milliseconds, NULL);
-        if (ret < 0) return -1;
-        has_any |= ret;
-        ret = read_duration_property(ctx, item, CSTR("minutes"), 0, &out->minutes, NULL);
-        if (ret < 0) return -1;
-        has_any |= ret;
-        ret = read_duration_property(ctx, item, CSTR("months"), 0, &out->months, NULL);
-        if (ret < 0) return -1;
-        has_any |= ret;
-        ret = read_duration_property(ctx, item, CSTR("nanoseconds"), 1, NULL, &tmp_nanoseconds);
-        if (ret < 0) return -1;
-        has_any |= ret;
-        ret = read_duration_property(ctx, item, CSTR("seconds"), 0, &out->seconds, NULL);
-        if (ret < 0) return -1;
-        has_any |= ret;
-        ret = read_duration_property(ctx, item, CSTR("weeks"), 0, &out->weeks, NULL);
-        if (ret < 0) return -1;
-        has_any |= ret;
-        ret = read_duration_property(ctx, item, CSTR("years"), 0, &out->years, NULL);
-        if (ret < 0) return -1;
-        has_any |= ret;
-        out->microseconds.int128_value = tmp_microseconds;
-        out->nanoseconds.int128_value = tmp_nanoseconds;
-        if (!has_any) {
-            ctx->ThrowTypeError("no duration properties found");
+        returnValue = readDurationProperty(context, item, CSTR("days"), 0, &out->days, NULL);
+        if (returnValue < 0) return -1;
+        hasAny |= returnValue;
+        returnValue = readDurationProperty(context, item, CSTR("hours"), 0, &out->hours, NULL);
+        if (returnValue < 0) return -1;
+        hasAny |= returnValue;
+        returnValue = readDurationProperty(context, item, CSTR("microseconds"), 1, NULL, &temporaryMicroseconds);
+        if (returnValue < 0) return -1;
+        hasAny |= returnValue;
+        returnValue = readDurationProperty(context, item, CSTR("milliseconds"), 0, &out->milliseconds, NULL);
+        if (returnValue < 0) return -1;
+        hasAny |= returnValue;
+        returnValue = readDurationProperty(context, item, CSTR("minutes"), 0, &out->minutes, NULL);
+        if (returnValue < 0) return -1;
+        hasAny |= returnValue;
+        returnValue = readDurationProperty(context, item, CSTR("months"), 0, &out->months, NULL);
+        if (returnValue < 0) return -1;
+        hasAny |= returnValue;
+        returnValue = readDurationProperty(context, item, CSTR("nanoseconds"), 1, NULL, &temporaryNanoseconds);
+        if (returnValue < 0) return -1;
+        hasAny |= returnValue;
+        returnValue = readDurationProperty(context, item, CSTR("seconds"), 0, &out->seconds, NULL);
+        if (returnValue < 0) return -1;
+        hasAny |= returnValue;
+        returnValue = readDurationProperty(context, item, CSTR("weeks"), 0, &out->weeks, NULL);
+        if (returnValue < 0) return -1;
+        hasAny |= returnValue;
+        returnValue = readDurationProperty(context, item, CSTR("years"), 0, &out->years, NULL);
+        if (returnValue < 0) return -1;
+        hasAny |= returnValue;
+        out->microseconds.int128Value = temporaryMicroseconds;
+        out->nanoseconds.int128Value = temporaryNanoseconds;
+        if (!hasAny) {
+            context->ThrowTypeError("no duration properties found");
             return -1;
         }
-        if (duration_has_mixed_signs(out)) {
-            ctx->ThrowRangeError("mixed-sign duration not allowed");
+        if (durationHasMixedSigns(out)) {
+            context->ThrowRangeError("mixed-sign duration not allowed");
             return -1;
         }
         return 0;
     }
     if (JS_IsString(item)) {
-        const char *str = ctx->ToCString(item);
+        const char *str = context->ToCString(item);
         if (!str)
             return -1;
-        ret = js_parse_duration_string(ctx, str, out);
-        ctx->FreeCString(str);
-        return ret;
+        returnValue = jsParseDurationString(context, str, out);
+        context->FreeCString(str);
+        return returnValue;
     }
-    ctx->ThrowTypeError("cannot convert argument to Temporal.Duration");
+    context->ThrowTypeError("cannot convert argument to Temporal.Duration");
     return -1;
 }
 
 /* Temporal.Duration constructor */
-static JSValue js_duration_constructor(JSContext *ctx, JSValueConst new_target,
-                                        int argc, JSValueConst *argv)
+static JSValue jsDurationConstructor(JSContext *context, JSValueConst new_target,
+                                        int argumentCount, JSValueConst *argumentValues)
 {
     JSDurationData d = {0};
-    js_int128_t tmp_microseconds = 0, tmp_nanoseconds = 0;
-    if (argc > 0 && to_integer_if_integral(ctx, argv[0], &d.years) < 0)
+    jsInt128T temporaryMicroseconds = 0, temporaryNanoseconds = 0;
+    if (argumentCount > 0 && toIntegerIfIntegral(context, argumentValues[0], &d.years) < 0)
         return JS_EXCEPTION;
-    if (argc > 1 && to_integer_if_integral(ctx, argv[1], &d.months) < 0)
+    if (argumentCount > 1 && toIntegerIfIntegral(context, argumentValues[1], &d.months) < 0)
         return JS_EXCEPTION;
-    if (argc > 2 && to_integer_if_integral(ctx, argv[2], &d.weeks) < 0)
+    if (argumentCount > 2 && toIntegerIfIntegral(context, argumentValues[2], &d.weeks) < 0)
         return JS_EXCEPTION;
-    if (argc > 3 && to_integer_if_integral(ctx, argv[3], &d.days) < 0)
+    if (argumentCount > 3 && toIntegerIfIntegral(context, argumentValues[3], &d.days) < 0)
         return JS_EXCEPTION;
-    if (argc > 4 && to_integer_if_integral(ctx, argv[4], &d.hours) < 0)
+    if (argumentCount > 4 && toIntegerIfIntegral(context, argumentValues[4], &d.hours) < 0)
         return JS_EXCEPTION;
-    if (argc > 5 && to_integer_if_integral(ctx, argv[5], &d.minutes) < 0)
+    if (argumentCount > 5 && toIntegerIfIntegral(context, argumentValues[5], &d.minutes) < 0)
         return JS_EXCEPTION;
-    if (argc > 6 && to_integer_if_integral(ctx, argv[6], &d.seconds) < 0)
+    if (argumentCount > 6 && toIntegerIfIntegral(context, argumentValues[6], &d.seconds) < 0)
         return JS_EXCEPTION;
-    if (argc > 7 && to_integer_if_integral(ctx, argv[7], &d.milliseconds) < 0)
+    if (argumentCount > 7 && toIntegerIfIntegral(context, argumentValues[7], &d.milliseconds) < 0)
         return JS_EXCEPTION;
-    if (argc > 8 && to_integer_if_integral128(ctx, argv[8], &tmp_microseconds) < 0)
+    if (argumentCount > 8 && toIntegerIfIntegral128(context, argumentValues[8], &temporaryMicroseconds) < 0)
         return JS_EXCEPTION;
-    if (argc > 9 && to_integer_if_integral128(ctx, argv[9], &tmp_nanoseconds) < 0)
+    if (argumentCount > 9 && toIntegerIfIntegral128(context, argumentValues[9], &temporaryNanoseconds) < 0)
         return JS_EXCEPTION;
-    d.microseconds.int128_value = tmp_microseconds;
-    d.nanoseconds.int128_value = tmp_nanoseconds;
-    if (duration_has_mixed_signs(&d))
-        return ctx->ThrowRangeError("duration out of range");
-    if (duration_is_out_of_range(&d))
-        return ctx->ThrowRangeError("duration out of range");
-    return js_create_duration2(ctx, new_target, &d);
+    d.microseconds.int128Value = temporaryMicroseconds;
+    d.nanoseconds.int128Value = temporaryNanoseconds;
+    if (durationHasMixedSigns(&d))
+        return context->ThrowRangeError("duration out of range");
+    if (durationIsOutOfRange(&d))
+        return context->ThrowRangeError("duration out of range");
+    return jsCreateDuration2(context, new_target, &d);
 }
 
 /* Temporal.Duration.from */
-static JSValue js_duration_from(JSContext *ctx, JSValueConst this_val,
-                                 int argc, JSValueConst *argv)
+static JSValue jsDurationFrom(JSContext *context, JSValueConst thisValue,
+                                 int argumentCount, JSValueConst *argumentValues)
 {
     JSDurationData d = {0};
-    JSValue val;
-    (void)this_val;
-    if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+    JSValue value;
+    (void)thisValue;
+    if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
         return JS_EXCEPTION;
-    val = argv[0];
-    if (JS_IsObject(val)) {
-        if (js_to_temporal_duration(ctx, val, &d) < 0)
+    value = argumentValues[0];
+    if (JS_IsObject(value)) {
+        if (jsToTemporalDuration(context, value, &d) < 0)
             return JS_EXCEPTION;
-        if (duration_has_mixed_signs(&d))
-            return ctx->ThrowRangeError("duration out of range");
-        if (duration_is_out_of_range(&d))
-            return ctx->ThrowRangeError("duration out of range");
-        return js_create_duration(ctx, &d);
+        if (durationHasMixedSigns(&d))
+            return context->ThrowRangeError("duration out of range");
+        if (durationIsOutOfRange(&d))
+            return context->ThrowRangeError("duration out of range");
+        return jsCreateDuration(context, &d);
     }
-    if (JS_IsString(val)) {
-        const char *str = ctx->ToCString(val);
-        int ret;
+    if (JS_IsString(value)) {
+        const char *str = context->ToCString(value);
+        int returnValue;
         if (!str)
             return JS_EXCEPTION;
-        ret = js_parse_duration_string(ctx, str, &d);
-        ctx->FreeCString(str);
-        if (ret < 0)
+        returnValue = jsParseDurationString(context, str, &d);
+        context->FreeCString(str);
+        if (returnValue < 0)
             return JS_EXCEPTION;
-        if (duration_has_mixed_signs(&d))
-            return ctx->ThrowRangeError("duration out of range");
-        if (duration_is_out_of_range(&d))
-            return ctx->ThrowRangeError("duration out of range");
-        return js_create_duration(ctx, &d);
+        if (durationHasMixedSigns(&d))
+            return context->ThrowRangeError("duration out of range");
+        if (durationIsOutOfRange(&d))
+            return context->ThrowRangeError("duration out of range");
+        return jsCreateDuration(context, &d);
     }
-    return ctx->ThrowTypeError("unsupported argument type for Temporal.Duration.from");
+    return context->ThrowTypeError("unsupported argument type for Temporal.Duration.from");
 }
 
 #define DURATION_GETTER(name) \
-static JSValue js_duration_get_##name(JSContext *ctx, JSValueConst this_val) \
+static JSValue js_duration_get_##name(JSContext *context, JSValueConst thisValue) \
 { \
-    JSDurationData *s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id); \
+    JSDurationData *s = (JSDurationData*)context->GetOpaque2(thisValue, jsDurationClassId); \
     if (!s) \
         return JS_EXCEPTION; \
-    return ctx->NewFloat64((double)s->name); \
+    return context->NewFloat64((double)s->name); \
 }
 
 DURATION_GETTER(years)
@@ -714,39 +714,39 @@ DURATION_GETTER(minutes)
 DURATION_GETTER(seconds)
 DURATION_GETTER(milliseconds)
 
-static JSValue js_duration_get_microseconds(JSContext *ctx, JSValueConst this_val)
+static JSValue js_duration_get_microseconds(JSContext *context, JSValueConst thisValue)
 {
-    JSDurationData *s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
+    JSDurationData *s = (JSDurationData*)context->GetOpaque2(thisValue, jsDurationClassId);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewFloat64((double)s->microseconds.int128_value);
+    return context->NewFloat64((double)s->microseconds.int128Value);
 }
 
-static JSValue js_duration_get_nanoseconds(JSContext *ctx, JSValueConst this_val)
+static JSValue js_duration_get_nanoseconds(JSContext *context, JSValueConst thisValue)
 {
-    JSDurationData *s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
+    JSDurationData *s = (JSDurationData*)context->GetOpaque2(thisValue, jsDurationClassId);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewFloat64((double)s->nanoseconds.int128_value);
+    return context->NewFloat64((double)s->nanoseconds.int128Value);
 }
 
-static JSValue js_duration_get_blank(JSContext *ctx, JSValueConst this_val)
+static JSValue js_duration_get_blank(JSContext *context, JSValueConst thisValue)
 {
-    JSDurationData *s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
+    JSDurationData *s = (JSDurationData*)context->GetOpaque2(thisValue, jsDurationClassId);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewBool(s->years == 0 && s->months == 0 && s->weeks == 0 &&
+    return context->NewBool(s->years == 0 && s->months == 0 && s->weeks == 0 &&
                            s->days == 0 && s->hours == 0 && s->minutes == 0 &&
                            s->seconds == 0 && s->milliseconds == 0 &&
-                           s->microseconds.int128_value == 0 && s->nanoseconds.int128_value == 0);
+                           s->microseconds.int128Value == 0 && s->nanoseconds.int128Value == 0);
 }
 
-static JSValue js_duration_negated(JSContext *ctx, JSValueConst this_val,
-                                     int argc, JSValueConst *argv)
+static JSValue jsDurationNegated(JSContext *context, JSValueConst thisValue,
+                                     int argumentCount, JSValueConst *argumentValues)
 {
-    JSDurationData *s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
-    (void)argc;
-    (void)argv;
+    JSDurationData *s = (JSDurationData*)context->GetOpaque2(thisValue, jsDurationClassId);
+    (void)argumentCount;
+    (void)argumentValues;
     JSDurationData d;
     if (!s)
         return JS_EXCEPTION;
@@ -758,17 +758,17 @@ static JSValue js_duration_negated(JSContext *ctx, JSValueConst this_val,
     d.minutes = -s->minutes;
     d.seconds = -s->seconds;
     d.milliseconds = -s->milliseconds;
-    d.microseconds.int128_value = -s->microseconds.int128_value;
-    d.nanoseconds.int128_value = -s->nanoseconds.int128_value;
-    return js_create_duration(ctx, &d);
+    d.microseconds.int128Value = -s->microseconds.int128Value;
+    d.nanoseconds.int128Value = -s->nanoseconds.int128Value;
+    return jsCreateDuration(context, &d);
 }
 
-static JSValue js_duration_abs(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv)
+static JSValue jsDurationAbs(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues)
 {
-    JSDurationData *s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
-    (void)argc;
-    (void)argv;
+    JSDurationData *s = (JSDurationData*)context->GetOpaque2(thisValue, jsDurationClassId);
+    (void)argumentCount;
+    (void)argumentValues;
     JSDurationData d;
     if (!s)
         return JS_EXCEPTION;
@@ -780,170 +780,170 @@ static JSValue js_duration_abs(JSContext *ctx, JSValueConst this_val,
     d.minutes = s->minutes < 0 ? -s->minutes : s->minutes;
     d.seconds = s->seconds < 0 ? -s->seconds : s->seconds;
     d.milliseconds = s->milliseconds < 0 ? -s->milliseconds : s->milliseconds;
-    d.microseconds.int128_value = s->microseconds.int128_value < 0 ? -s->microseconds.int128_value : s->microseconds.int128_value;
-    d.nanoseconds.int128_value = s->nanoseconds.int128_value < 0 ? -s->nanoseconds.int128_value : s->nanoseconds.int128_value;
-    return js_create_duration(ctx, &d);
+    d.microseconds.int128Value = s->microseconds.int128Value < 0 ? -s->microseconds.int128Value : s->microseconds.int128Value;
+    d.nanoseconds.int128Value = s->nanoseconds.int128Value < 0 ? -s->nanoseconds.int128Value : s->nanoseconds.int128Value;
+    return jsCreateDuration(context, &d);
 }
 
-static JSValue js_duration_get_sign(JSContext *ctx, JSValueConst this_val)
+static JSValue js_duration_get_sign(JSContext *context, JSValueConst thisValue)
 {
-    JSDurationData *s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
+    JSDurationData *s = (JSDurationData*)context->GetOpaque2(thisValue, jsDurationClassId);
     int sign = 0;
     if (!s)
         return JS_EXCEPTION;
     if (s->years > 0 || s->months > 0 || s->weeks > 0 || s->days > 0 || s->hours > 0 ||
-        s->minutes > 0 || s->seconds > 0 || s->milliseconds > 0 || s->microseconds.int128_value > 0 ||
-        s->nanoseconds.int128_value > 0)
+        s->minutes > 0 || s->seconds > 0 || s->milliseconds > 0 || s->microseconds.int128Value > 0 ||
+        s->nanoseconds.int128Value > 0)
         sign = 1;
     else if (s->years < 0 || s->months < 0 || s->weeks < 0 || s->days < 0 || s->hours < 0 ||
-             s->minutes < 0 || s->seconds < 0 || s->milliseconds < 0 || s->microseconds.int128_value < 0 ||
-             s->nanoseconds.int128_value < 0)
+             s->minutes < 0 || s->seconds < 0 || s->milliseconds < 0 || s->microseconds.int128Value < 0 ||
+             s->nanoseconds.int128Value < 0)
         sign = -1;
-    return ctx->NewInt32(sign);
+    return context->NewInt32(sign);
 }
 
-static JSValue js_duration_with(JSContext *ctx, JSValueConst this_val,
-                                 int argc, JSValueConst *argv)
+static JSValue jsDurationWith(JSContext *context, JSValueConst thisValue,
+                                 int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
+    (void)argumentCount;
     JSDurationData *s;
     JSDurationData d;
-    JSValue val;
-    int has_any = 0;
-    js_int128_t tmp_microseconds, tmp_nanoseconds;
-    s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
+    JSValue value;
+    int hasAny = 0;
+    jsInt128T temporaryMicroseconds, temporaryNanoseconds;
+    s = (JSDurationData*)context->GetOpaque2(thisValue, jsDurationClassId);
     if (!s)
         return JS_EXCEPTION;
     d = *s;
-    tmp_microseconds = d.microseconds.int128_value;
-    tmp_nanoseconds = d.nanoseconds.int128_value;
-    val = argv[0];
-    if (!JS_IsObject(val))
-        return ctx->ThrowTypeError("with argument must be an object");
+    temporaryMicroseconds = d.microseconds.int128Value;
+    temporaryNanoseconds = d.nanoseconds.int128Value;
+    value = argumentValues[0];
+    if (!JS_IsObject(value))
+        return context->ThrowTypeError("with argument must be an object");
     {
-        int ret;
+        int returnValue;
         /* Read in alphabetical order per spec */
-        ret = read_duration_property(ctx, val, CSTR("days"), 0, &d.days, NULL);
-        if (ret < 0) return JS_EXCEPTION;
-        has_any |= ret;
-        ret = read_duration_property(ctx, val, CSTR("hours"), 0, &d.hours, NULL);
-        if (ret < 0) return JS_EXCEPTION;
-        has_any |= ret;
-        ret = read_duration_property(ctx, val, CSTR("microseconds"), 1, NULL, &tmp_microseconds);
-        if (ret < 0) return JS_EXCEPTION;
-        has_any |= ret;
-        ret = read_duration_property(ctx, val, CSTR("milliseconds"), 0, &d.milliseconds, NULL);
-        if (ret < 0) return JS_EXCEPTION;
-        has_any |= ret;
-        ret = read_duration_property(ctx, val, CSTR("minutes"), 0, &d.minutes, NULL);
-        if (ret < 0) return JS_EXCEPTION;
-        has_any |= ret;
-        ret = read_duration_property(ctx, val, CSTR("months"), 0, &d.months, NULL);
-        if (ret < 0) return JS_EXCEPTION;
-        has_any |= ret;
-        ret = read_duration_property(ctx, val, CSTR("nanoseconds"), 1, NULL, &tmp_nanoseconds);
-        if (ret < 0) return JS_EXCEPTION;
-        has_any |= ret;
-        ret = read_duration_property(ctx, val, CSTR("seconds"), 0, &d.seconds, NULL);
-        if (ret < 0) return JS_EXCEPTION;
-        has_any |= ret;
-        ret = read_duration_property(ctx, val, CSTR("weeks"), 0, &d.weeks, NULL);
-        if (ret < 0) return JS_EXCEPTION;
-        has_any |= ret;
-        ret = read_duration_property(ctx, val, CSTR("years"), 0, &d.years, NULL);
-        if (ret < 0) return JS_EXCEPTION;
-        has_any |= ret;
+        returnValue = readDurationProperty(context, value, CSTR("days"), 0, &d.days, NULL);
+        if (returnValue < 0) return JS_EXCEPTION;
+        hasAny |= returnValue;
+        returnValue = readDurationProperty(context, value, CSTR("hours"), 0, &d.hours, NULL);
+        if (returnValue < 0) return JS_EXCEPTION;
+        hasAny |= returnValue;
+        returnValue = readDurationProperty(context, value, CSTR("microseconds"), 1, NULL, &temporaryMicroseconds);
+        if (returnValue < 0) return JS_EXCEPTION;
+        hasAny |= returnValue;
+        returnValue = readDurationProperty(context, value, CSTR("milliseconds"), 0, &d.milliseconds, NULL);
+        if (returnValue < 0) return JS_EXCEPTION;
+        hasAny |= returnValue;
+        returnValue = readDurationProperty(context, value, CSTR("minutes"), 0, &d.minutes, NULL);
+        if (returnValue < 0) return JS_EXCEPTION;
+        hasAny |= returnValue;
+        returnValue = readDurationProperty(context, value, CSTR("months"), 0, &d.months, NULL);
+        if (returnValue < 0) return JS_EXCEPTION;
+        hasAny |= returnValue;
+        returnValue = readDurationProperty(context, value, CSTR("nanoseconds"), 1, NULL, &temporaryNanoseconds);
+        if (returnValue < 0) return JS_EXCEPTION;
+        hasAny |= returnValue;
+        returnValue = readDurationProperty(context, value, CSTR("seconds"), 0, &d.seconds, NULL);
+        if (returnValue < 0) return JS_EXCEPTION;
+        hasAny |= returnValue;
+        returnValue = readDurationProperty(context, value, CSTR("weeks"), 0, &d.weeks, NULL);
+        if (returnValue < 0) return JS_EXCEPTION;
+        hasAny |= returnValue;
+        returnValue = readDurationProperty(context, value, CSTR("years"), 0, &d.years, NULL);
+        if (returnValue < 0) return JS_EXCEPTION;
+        hasAny |= returnValue;
     }
-    d.microseconds.int128_value = tmp_microseconds;
-    d.nanoseconds.int128_value = tmp_nanoseconds;
-    if (!has_any)
-        return ctx->ThrowTypeError("no duration properties found");
-    if (duration_has_mixed_signs(&d))
-        return ctx->ThrowRangeError("duration out of range");
-    if (duration_is_out_of_range(&d))
-        return ctx->ThrowRangeError("duration out of range");
-    return js_create_duration(ctx, &d);
+    d.microseconds.int128Value = temporaryMicroseconds;
+    d.nanoseconds.int128Value = temporaryNanoseconds;
+    if (!hasAny)
+        return context->ThrowTypeError("no duration properties found");
+    if (durationHasMixedSigns(&d))
+        return context->ThrowRangeError("duration out of range");
+    if (durationIsOutOfRange(&d))
+        return context->ThrowRangeError("duration out of range");
+    return jsCreateDuration(context, &d);
 }
 
-static js_int128_t duration_to_total_ns(const JSDurationData *d)
+static jsInt128T durationToTotalNanoseconds(const JSDurationData *d)
 {
-    int64_t total_seconds = d->years * 31536000LL +
+    int64_t totalSeconds = d->years * 31536000LL +
                             d->months * 2592000LL +
                             d->weeks * 604800LL +
                             d->days * 86400LL +
                             d->hours * 3600LL +
                             d->minutes * 60LL +
                             d->seconds;
-    js_int128_t total_ns = (js_int128_t)total_seconds * 1000000000LL;
-    total_ns += (js_int128_t)d->milliseconds * 1000000LL;
-    total_ns += d->microseconds.int128_value * 1000LL;
-    total_ns += d->nanoseconds.int128_value;
-    return total_ns;
+    jsInt128T totalNanoseconds = (jsInt128T)totalSeconds * 1000000000LL;
+    totalNanoseconds += (jsInt128T)d->milliseconds * 1000000LL;
+    totalNanoseconds += d->microseconds.int128Value * 1000LL;
+    totalNanoseconds += d->nanoseconds.int128Value;
+    return totalNanoseconds;
 }
 
-static int int128_fits_in_int64(js_int128_t v)
+static int int128FitsInInt64(jsInt128T v)
 {
     return v >= INT64_MIN && v <= INT64_MAX;
 }
 
-static int duration_from_total_ns(js_int128_t total_ns, TIUnit largestUnit, JSDurationData *d)
+static int durationFromTotalNanoseconds(jsInt128T totalNanoseconds, TIUnit largestUnit, JSDurationData *d)
 {
-    int negative = total_ns < 0;
-    js_int128_t abs_ns = negative ? -total_ns : total_ns;
+    int negative = totalNanoseconds < 0;
+    jsInt128T absNanoseconds = negative ? -totalNanoseconds : totalNanoseconds;
 
     memset(d, 0, sizeof(*d));
 
     if (largestUnit <= TI_UNIT_SECOND) {
-        int64_t total_seconds = (int64_t)(abs_ns / 1000000000LL);
-        int32_t rem_ns = (int32_t)(abs_ns % 1000000000LL);
+        int64_t totalSeconds = (int64_t)(absNanoseconds / 1000000000LL);
+        int32_t remainderNanoseconds = (int32_t)(absNanoseconds % 1000000000LL);
 
         if (largestUnit <= TI_UNIT_YEAR) {
-            d->years = total_seconds / 31536000;
-            total_seconds %= 31536000;
+            d->years = totalSeconds / 31536000;
+            totalSeconds %= 31536000;
         }
         if (largestUnit <= TI_UNIT_MONTH) {
-            d->months = total_seconds / 2592000;
-            total_seconds %= 2592000;
+            d->months = totalSeconds / 2592000;
+            totalSeconds %= 2592000;
         }
         if (largestUnit <= TI_UNIT_WEEK) {
-            d->weeks = total_seconds / 604800;
-            total_seconds %= 604800;
+            d->weeks = totalSeconds / 604800;
+            totalSeconds %= 604800;
         }
         if (largestUnit <= TI_UNIT_DAY) {
-            d->days = total_seconds / 86400;
-            total_seconds %= 86400;
+            d->days = totalSeconds / 86400;
+            totalSeconds %= 86400;
         }
         if (largestUnit <= TI_UNIT_HOUR) {
-            d->hours = total_seconds / 3600;
-            total_seconds %= 3600;
+            d->hours = totalSeconds / 3600;
+            totalSeconds %= 3600;
         }
         if (largestUnit <= TI_UNIT_MINUTE) {
-            d->minutes = total_seconds / 60;
-            total_seconds %= 60;
+            d->minutes = totalSeconds / 60;
+            totalSeconds %= 60;
         }
-        d->seconds = total_seconds;
+        d->seconds = totalSeconds;
 
         if (largestUnit <= TI_UNIT_MILLISECOND) {
-            d->milliseconds = rem_ns / 1000000;
-            rem_ns %= 1000000;
+            d->milliseconds = remainderNanoseconds / 1000000;
+            remainderNanoseconds %= 1000000;
         }
         if (largestUnit <= TI_UNIT_MICROSECOND) {
-            d->microseconds.int128_value = rem_ns / 1000;
-            rem_ns %= 1000;
+            d->microseconds.int128Value = remainderNanoseconds / 1000;
+            remainderNanoseconds %= 1000;
         }
-        d->nanoseconds.int128_value = rem_ns;
+        d->nanoseconds.int128Value = remainderNanoseconds;
     } else {
         if (largestUnit <= TI_UNIT_MILLISECOND) {
-            js_int128_t v = abs_ns / 1000000LL;
-            if (!int128_fits_in_int64(v)) return -1;
+            jsInt128T v = absNanoseconds / 1000000LL;
+            if (!int128FitsInInt64(v)) return -1;
             d->milliseconds = (int64_t)v;
-            abs_ns %= 1000000LL;
+            absNanoseconds %= 1000000LL;
         }
         if (largestUnit <= TI_UNIT_MICROSECOND) {
-            d->microseconds.int128_value = abs_ns / 1000LL;
-            abs_ns %= 1000LL;
+            d->microseconds.int128Value = absNanoseconds / 1000LL;
+            absNanoseconds %= 1000LL;
         }
-        d->nanoseconds.int128_value = abs_ns;
+        d->nanoseconds.int128Value = absNanoseconds;
     }
 
     if (negative) {
@@ -955,113 +955,113 @@ static int duration_from_total_ns(js_int128_t total_ns, TIUnit largestUnit, JSDu
         d->minutes = -d->minutes;
         d->seconds = -d->seconds;
         d->milliseconds = -d->milliseconds;
-        d->microseconds.int128_value = -d->microseconds.int128_value;
-        d->nanoseconds.int128_value = -d->nanoseconds.int128_value;
+        d->microseconds.int128Value = -d->microseconds.int128Value;
+        d->nanoseconds.int128Value = -d->nanoseconds.int128Value;
     }
     return 0;
 }
 
-static JSValue js_duration_add_subtract(JSContext *ctx, JSValueConst this_val,
-                                         int argc, JSValueConst *argv, int sign)
+static JSValue jsDurationAddSubtract(JSContext *context, JSValueConst thisValue,
+                                         int argumentCount, JSValueConst *argumentValues, int sign)
 {
-    (void)argc;
+    (void)argumentCount;
     JSDurationData *s;
     JSDurationData d;
     JSDurationData result;
-    s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
+    s = (JSDurationData*)context->GetOpaque2(thisValue, jsDurationClassId);
     if (!s)
         return JS_EXCEPTION;
-    if (js_to_temporal_duration(ctx, argv[0], &d) < 0)
+    if (jsToTemporalDuration(context, argumentValues[0], &d) < 0)
         return JS_EXCEPTION;
     if (s->years != 0 || s->months != 0 || s->weeks != 0 || d.years != 0 || d.months != 0 || d.weeks != 0)
-        return ctx->ThrowRangeError("duration contains calendar units");
+        return context->ThrowRangeError("duration contains calendar units");
     {
-        TIUnit largestUnit = ti_larger_of_two_units(duration_get_largest_unit(s), duration_get_largest_unit(&d));
-        js_int128_t total1 = duration_to_total_ns(s);
-        js_int128_t total2 = duration_to_total_ns(&d);
-        js_int128_t sum = total1 + sign * total2;
-        if (duration_from_total_ns(sum, largestUnit, &result) < 0)
-            return ctx->ThrowRangeError("duration out of range");
+        TIUnit largestUnit = tiLargerOfTwoUnits(durationGetLargestUnit(s), durationGetLargestUnit(&d));
+        jsInt128T total1 = durationToTotalNanoseconds(s);
+        jsInt128T total2 = durationToTotalNanoseconds(&d);
+        jsInt128T sum = total1 + sign * total2;
+        if (durationFromTotalNanoseconds(sum, largestUnit, &result) < 0)
+            return context->ThrowRangeError("duration out of range");
     }
-    duration_round_fields_to_float64(&result);
-    if (duration_is_out_of_range(&result))
-        return ctx->ThrowRangeError("duration out of range");
-    return js_create_duration(ctx, &result);
+    durationRoundFieldsToFloat64(&result);
+    if (durationIsOutOfRange(&result))
+        return context->ThrowRangeError("duration out of range");
+    return jsCreateDuration(context, &result);
 }
 
-static JSValue js_duration_add(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv)
+static JSValue jsDurationAdd(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues)
 {
-    return js_duration_add_subtract(ctx, this_val, argc, argv, 1);
+    return jsDurationAddSubtract(context, thisValue, argumentCount, argumentValues, 1);
 }
 
-static JSValue js_duration_subtract(JSContext *ctx, JSValueConst this_val,
-                                     int argc, JSValueConst *argv)
+static JSValue jsDurationSubtract(JSContext *context, JSValueConst thisValue,
+                                     int argumentCount, JSValueConst *argumentValues)
 {
-    return js_duration_add_subtract(ctx, this_val, argc, argv, -1);
+    return jsDurationAddSubtract(context, thisValue, argumentCount, argumentValues, -1);
 }
 
-static void duration_round_fields_to_float64(JSDurationData *d);
-static JSValue ti_to_temporal_relative_to_string(JSContext *ctx, const char *str);
-static JSValue ti_convert_relative_to_property_bag(JSContext *ctx, JSValueConst obj);
-static double ti_iso_total_in_unit(int rel_year, int rel_month, int rel_day,
-                             int target_year, int target_month, int target_day,
-                             TIUnit unit, int64_t rel_time_ns, int64_t target_time_ns);
+static void durationRoundFieldsToFloat64(JSDurationData *d);
+static JSValue tiToTemporalRelativeToString(JSContext *context, const char *str);
+static JSValue tiConvertRelativeToPropertyBag(JSContext *context, JSValueConst object);
+static double tiIsoTotalInUnit(int relativeYear, int relativeMonth, int relativeDay,
+                             int targetYear, int targetMonth, int targetDay,
+                             TIUnit unit, int64_t relativeTimeNanoseconds, int64_t targetTimeNanoseconds);
 
 /* Temporal.Duration.compare */
-static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
-                                    int argc, JSValueConst *argv)
+static JSValue jsDurationCompare(JSContext *context, JSValueConst thisValue,
+                                    int argumentCount, JSValueConst *argumentValues)
 {
-    (void)this_val;
+    (void)thisValue;
     JSDurationData d1, d2;
     JSValue relativeTo = JS_UNDEFINED;
-    if (js_to_temporal_duration(ctx, argv[0], &d1) < 0)
+    if (jsToTemporalDuration(context, argumentValues[0], &d1) < 0)
         return JS_EXCEPTION;
-    if (js_to_temporal_duration(ctx, argv[1], &d2) < 0)
+    if (jsToTemporalDuration(context, argumentValues[1], &d2) < 0)
         return JS_EXCEPTION;
     /* Round to float64 to match spec observable behavior */
-    duration_round_fields_to_float64(&d1);
-    duration_round_fields_to_float64(&d2);
-    if (duration_is_out_of_range(&d1))
-        return ctx->ThrowRangeError("duration out of range");
-    if (duration_is_out_of_range(&d2))
-        return ctx->ThrowRangeError("duration out of range");
+    durationRoundFieldsToFloat64(&d1);
+    durationRoundFieldsToFloat64(&d2);
+    if (durationIsOutOfRange(&d1))
+        return context->ThrowRangeError("duration out of range");
+    if (durationIsOutOfRange(&d2))
+        return context->ThrowRangeError("duration out of range");
     /* Validate options object (spec step 3: GetOptionsObject) */
-    if (ti_validate_options_object(ctx, argc >= 3 ? argv[2] : JS_UNDEFINED) < 0)
+    if (tiValidateOptionsObject(context, argumentCount >= 3 ? argumentValues[2] : JS_UNDEFINED) < 0)
         return JS_EXCEPTION;
     /* Read relativeTo from options (spec step 4: GetTemporalRelativeToOption) */
-    if (argc >= 3 && !JS_IsUndefined(argv[2])) {
-        relativeTo = ctx->GetPropertyStr(argv[2], CSTR("relativeTo"));
+    if (argumentCount >= 3 && !JS_IsUndefined(argumentValues[2])) {
+        relativeTo = context->GetPropertyStr(argumentValues[2], CSTR("relativeTo"));
         if (JS_IsException(relativeTo))
             return JS_EXCEPTION;
         if (!JS_IsUndefined(relativeTo)) {
             if (JS_IsObject(relativeTo)) {
-                JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(relativeTo, js_plaindatetime_class_id);
+                JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(relativeTo, jsPlaindatetimeClassId);
                 if (pdt && (pdt->calendar == CAL_ISO8601 || pdt->calendar == CAL_GREGORY)) {
-                    JSValue plainDate = js_create_plaindate(ctx, pdt->year, pdt->month, pdt->day);
-                    ctx->FreeValue(relativeTo);
+                    JSValue plainDate = jsCreatePlaindate(context, pdt->year, pdt->month, pdt->day);
+                    context->FreeValue(relativeTo);
                     relativeTo = plainDate;
                     if (JS_IsException(relativeTo))
                         return JS_EXCEPTION;
                 }
-                if (!JS_GetOpaque(relativeTo, js_plaindate_class_id) &&
-                    !JS_GetOpaque(relativeTo, js_plaindatetime_class_id) &&
-                    !JS_GetOpaque(relativeTo, js_zoneddatetime_class_id)) {
-                    JSValue converted = ti_convert_relative_to_property_bag(ctx, relativeTo);
-                    ctx->FreeValue(relativeTo);
+                if (!JS_GetOpaque(relativeTo, jsPlaindateClassId) &&
+                    !JS_GetOpaque(relativeTo, jsPlaindatetimeClassId) &&
+                    !JS_GetOpaque(relativeTo, jsZoneddatetimeClassId)) {
+                    JSValue converted = tiConvertRelativeToPropertyBag(context, relativeTo);
+                    context->FreeValue(relativeTo);
                     relativeTo = converted;
                     if (JS_IsException(relativeTo))
                         return JS_EXCEPTION;
                 }
             } else if (JS_IsString(relativeTo)) {
-                const char *rt_str = ctx->ToCString(relativeTo);
+                const char *rt_str = context->ToCString(relativeTo);
                 if (!rt_str) {
-                    ctx->FreeValue(relativeTo);
+                    context->FreeValue(relativeTo);
                     return JS_EXCEPTION;
                 }
-                ctx->FreeValue(relativeTo);
-                relativeTo = ti_to_temporal_relative_to_string(ctx, rt_str);
-                ctx->FreeCString(rt_str);
+                context->FreeValue(relativeTo);
+                relativeTo = tiToTemporalRelativeToString(context, rt_str);
+                context->FreeCString(rt_str);
                 if (JS_IsException(relativeTo))
                     return JS_EXCEPTION;
             }
@@ -1071,179 +1071,179 @@ static JSValue js_duration_compare(JSContext *ctx, JSValueConst this_val,
     if (d1.years == d2.years && d1.months == d2.months && d1.weeks == d2.weeks &&
         d1.days == d2.days && d1.hours == d2.hours && d1.minutes == d2.minutes &&
         d1.seconds == d2.seconds && d1.milliseconds == d2.milliseconds &&
-        d1.microseconds.int128_value == d2.microseconds.int128_value && d1.nanoseconds.int128_value == d2.nanoseconds.int128_value) {
-        ctx->FreeValue(relativeTo);
-        return ctx->NewInt32(0);
+        d1.microseconds.int128Value == d2.microseconds.int128Value && d1.nanoseconds.int128Value == d2.nanoseconds.int128Value) {
+        context->FreeValue(relativeTo);
+        return context->NewInt32(0);
     }
     /* If calendar units are present, relativeTo is required */
     if (d1.years != 0 || d1.months != 0 || d1.weeks != 0 ||
         d2.years != 0 || d2.months != 0 || d2.weeks != 0) {
         if (JS_IsUndefined(relativeTo))
-            return ctx->ThrowRangeError("relativeTo is required");
+            return context->ThrowRangeError("relativeTo is required");
     }
     /* If relativeTo is ISO PlainDate/PlainDateTime, use actual calendar
        arithmetic instead of approximate total nanoseconds. */
     if (!JS_IsUndefined(relativeTo)) {
-        JSPlainDateData *pd = (JSPlainDateData*)JS_GetOpaque(relativeTo, js_plaindate_class_id);
-        JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(relativeTo, js_plaindatetime_class_id);
+        JSPlainDateData *pd = (JSPlainDateData*)JS_GetOpaque(relativeTo, jsPlaindateClassId);
+        JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(relativeTo, jsPlaindatetimeClassId);
         if (pd && (pd->calendar == CAL_ISO8601 || pd->calendar == CAL_GREGORY)) {
             /* For time-only durations, skip calendar arithmetic and compare directly */
             if (d1.years == 0 && d1.months == 0 && d1.weeks == 0 && d1.days == 0 &&
                 d2.years == 0 && d2.months == 0 && d2.weeks == 0 && d2.days == 0) {
-                ctx->FreeValue(relativeTo);
-                goto compare_total_ns;
+                context->FreeValue(relativeTo);
+                goto compareTotalNanoseconds;
             }
             int y1, m1, d1d, h1, min1, s1, ms1, us1, ns1;
             int y2, m2, d2d, h2, min2, s2, ms2, us2, ns2;
-            js_int128_t us_val = d1.microseconds.int128_value;
-            js_int128_t ns_val = d1.nanoseconds.int128_value;
-            if (ti_iso_datetime_add_duration(
+            jsInt128T microsecondsValue = d1.microseconds.int128Value;
+            jsInt128T nanosecondsValue = d1.nanoseconds.int128Value;
+            if (tiIsoDatetimeAddDuration(
                 pd->year, pd->month, pd->day, 0, 0, 0, 0, 0, 0,
                 d1.years, d1.months, d1.weeks, d1.days,
-                d1.hours, d1.minutes, d1.seconds, d1.milliseconds, us_val, ns_val,
+                d1.hours, d1.minutes, d1.seconds, d1.milliseconds, microsecondsValue, nanosecondsValue,
                 &y1, &m1, &d1d, &h1, &min1, &s1, &ms1, &us1, &ns1) < 0) {
-                ctx->FreeValue(relativeTo);
-                return ctx->ThrowRangeError("duration out of range");
+                context->FreeValue(relativeTo);
+                return context->ThrowRangeError("duration out of range");
             }
-            if (!ti_is_date_within_iso_limits(y1, m1, d1d)) {
-                ctx->FreeValue(relativeTo);
-                return ctx->ThrowRangeError("duration out of range");
+            if (!tiIsDateWithinIsoLimits(y1, m1, d1d)) {
+                context->FreeValue(relativeTo);
+                return context->ThrowRangeError("duration out of range");
             }
-            us_val = d2.microseconds.int128_value;
-            ns_val = d2.nanoseconds.int128_value;
-            if (ti_iso_datetime_add_duration(
+            microsecondsValue = d2.microseconds.int128Value;
+            nanosecondsValue = d2.nanoseconds.int128Value;
+            if (tiIsoDatetimeAddDuration(
                 pd->year, pd->month, pd->day, 0, 0, 0, 0, 0, 0,
                 d2.years, d2.months, d2.weeks, d2.days,
-                d2.hours, d2.minutes, d2.seconds, d2.milliseconds, us_val, ns_val,
+                d2.hours, d2.minutes, d2.seconds, d2.milliseconds, microsecondsValue, nanosecondsValue,
                 &y2, &m2, &d2d, &h2, &min2, &s2, &ms2, &us2, &ns2) < 0) {
-                ctx->FreeValue(relativeTo);
-                return ctx->ThrowRangeError("duration out of range");
+                context->FreeValue(relativeTo);
+                return context->ThrowRangeError("duration out of range");
             }
-            if (!ti_is_date_within_iso_limits(y2, m2, d2d)) {
-                ctx->FreeValue(relativeTo);
-                return ctx->ThrowRangeError("duration out of range");
+            if (!tiIsDateWithinIsoLimits(y2, m2, d2d)) {
+                context->FreeValue(relativeTo);
+                return context->ThrowRangeError("duration out of range");
             }
             {
-                int64_t sec1 = pdt_to_ordinal_days(y1, m1, d1d) * 86400LL + h1 * 3600LL + min1 * 60LL + s1;
-                int64_t sec2 = pdt_to_ordinal_days(y2, m2, d2d) * 86400LL + h2 * 3600LL + min2 * 60LL + s2;
-                js_int128_t epoch1 = (js_int128_t)sec1 * 1000000000LL + (js_int128_t)ms1 * 1000000LL + (js_int128_t)us1 * 1000LL + (js_int128_t)ns1;
-                js_int128_t epoch2 = (js_int128_t)sec2 * 1000000000LL + (js_int128_t)ms2 * 1000000LL + (js_int128_t)us2 * 1000LL + (js_int128_t)ns2;
-                ctx->FreeValue(relativeTo);
-                if (epoch1 < epoch2) return ctx->NewInt32(-1);
-                if (epoch1 > epoch2) return ctx->NewInt32(1);
-                return ctx->NewInt32(0);
+                int64_t sec1 = plainDateTimeToOrdinalDays(y1, m1, d1d) * 86400LL + h1 * 3600LL + min1 * 60LL + s1;
+                int64_t sec2 = plainDateTimeToOrdinalDays(y2, m2, d2d) * 86400LL + h2 * 3600LL + min2 * 60LL + s2;
+                jsInt128T epoch1 = (jsInt128T)sec1 * 1000000000LL + (jsInt128T)ms1 * 1000000LL + (jsInt128T)us1 * 1000LL + (jsInt128T)ns1;
+                jsInt128T epoch2 = (jsInt128T)sec2 * 1000000000LL + (jsInt128T)ms2 * 1000000LL + (jsInt128T)us2 * 1000LL + (jsInt128T)ns2;
+                context->FreeValue(relativeTo);
+                if (epoch1 < epoch2) return context->NewInt32(-1);
+                if (epoch1 > epoch2) return context->NewInt32(1);
+                return context->NewInt32(0);
             }
         } else if (pdt && (pdt->calendar == CAL_ISO8601 || pdt->calendar == CAL_GREGORY)) {
             /* For time-only durations, skip calendar arithmetic and compare directly */
             if (d1.years == 0 && d1.months == 0 && d1.weeks == 0 && d1.days == 0 &&
                 d2.years == 0 && d2.months == 0 && d2.weeks == 0 && d2.days == 0) {
-                ctx->FreeValue(relativeTo);
-                goto compare_total_ns;
+                context->FreeValue(relativeTo);
+                goto compareTotalNanoseconds;
             }
             int y1, m1, d1d, h1, min1, s1, ms1, us1, ns1;
             int y2, m2, d2d, h2, min2, s2, ms2, us2, ns2;
-            js_int128_t us_val = d1.microseconds.int128_value;
-            js_int128_t ns_val = d1.nanoseconds.int128_value;
-            if (ti_iso_datetime_add_duration(
+            jsInt128T microsecondsValue = d1.microseconds.int128Value;
+            jsInt128T nanosecondsValue = d1.nanoseconds.int128Value;
+            if (tiIsoDatetimeAddDuration(
                 pdt->year, pdt->month, pdt->day, pdt->hour, pdt->minute, pdt->second,
                 pdt->millisecond, pdt->microsecond, pdt->nanosecond,
                 d1.years, d1.months, d1.weeks, d1.days,
-                d1.hours, d1.minutes, d1.seconds, d1.milliseconds, us_val, ns_val,
+                d1.hours, d1.minutes, d1.seconds, d1.milliseconds, microsecondsValue, nanosecondsValue,
                 &y1, &m1, &d1d, &h1, &min1, &s1, &ms1, &us1, &ns1) < 0) {
-                ctx->FreeValue(relativeTo);
-                return ctx->ThrowRangeError("duration out of range");
+                context->FreeValue(relativeTo);
+                return context->ThrowRangeError("duration out of range");
             }
-            if (!ti_is_date_within_iso_limits(y1, m1, d1d)) {
-                ctx->FreeValue(relativeTo);
-                return ctx->ThrowRangeError("duration out of range");
+            if (!tiIsDateWithinIsoLimits(y1, m1, d1d)) {
+                context->FreeValue(relativeTo);
+                return context->ThrowRangeError("duration out of range");
             }
-            us_val = d2.microseconds.int128_value;
-            ns_val = d2.nanoseconds.int128_value;
-            if (ti_iso_datetime_add_duration(
+            microsecondsValue = d2.microseconds.int128Value;
+            nanosecondsValue = d2.nanoseconds.int128Value;
+            if (tiIsoDatetimeAddDuration(
                 pdt->year, pdt->month, pdt->day, pdt->hour, pdt->minute, pdt->second,
                 pdt->millisecond, pdt->microsecond, pdt->nanosecond,
                 d2.years, d2.months, d2.weeks, d2.days,
-                d2.hours, d2.minutes, d2.seconds, d2.milliseconds, us_val, ns_val,
+                d2.hours, d2.minutes, d2.seconds, d2.milliseconds, microsecondsValue, nanosecondsValue,
                 &y2, &m2, &d2d, &h2, &min2, &s2, &ms2, &us2, &ns2) < 0) {
-                ctx->FreeValue(relativeTo);
-                return ctx->ThrowRangeError("duration out of range");
+                context->FreeValue(relativeTo);
+                return context->ThrowRangeError("duration out of range");
             }
-            if (!ti_is_date_within_iso_limits(y2, m2, d2d)) {
-                ctx->FreeValue(relativeTo);
-                return ctx->ThrowRangeError("duration out of range");
+            if (!tiIsDateWithinIsoLimits(y2, m2, d2d)) {
+                context->FreeValue(relativeTo);
+                return context->ThrowRangeError("duration out of range");
             }
             {
-                int64_t sec1 = pdt_to_ordinal_days(y1, m1, d1d) * 86400LL + h1 * 3600LL + min1 * 60LL + s1;
-                int64_t sec2 = pdt_to_ordinal_days(y2, m2, d2d) * 86400LL + h2 * 3600LL + min2 * 60LL + s2;
-                js_int128_t epoch1 = (js_int128_t)sec1 * 1000000000LL + (js_int128_t)ms1 * 1000000LL + (js_int128_t)us1 * 1000LL + (js_int128_t)ns1;
-                js_int128_t epoch2 = (js_int128_t)sec2 * 1000000000LL + (js_int128_t)ms2 * 1000000LL + (js_int128_t)us2 * 1000LL + (js_int128_t)ns2;
-                ctx->FreeValue(relativeTo);
-                if (epoch1 < epoch2) return ctx->NewInt32(-1);
-                if (epoch1 > epoch2) return ctx->NewInt32(1);
-                return ctx->NewInt32(0);
+                int64_t sec1 = plainDateTimeToOrdinalDays(y1, m1, d1d) * 86400LL + h1 * 3600LL + min1 * 60LL + s1;
+                int64_t sec2 = plainDateTimeToOrdinalDays(y2, m2, d2d) * 86400LL + h2 * 3600LL + min2 * 60LL + s2;
+                jsInt128T epoch1 = (jsInt128T)sec1 * 1000000000LL + (jsInt128T)ms1 * 1000000LL + (jsInt128T)us1 * 1000LL + (jsInt128T)ns1;
+                jsInt128T epoch2 = (jsInt128T)sec2 * 1000000000LL + (jsInt128T)ms2 * 1000000LL + (jsInt128T)us2 * 1000LL + (jsInt128T)ns2;
+                context->FreeValue(relativeTo);
+                if (epoch1 < epoch2) return context->NewInt32(-1);
+                if (epoch1 > epoch2) return context->NewInt32(1);
+                return context->NewInt32(0);
             }
         } else {
-            JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo, js_zoneddatetime_class_id);
+            JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo, jsZoneddatetimeClassId);
             if (zdt) {
                 /* Only use ZonedDateTime arithmetic if date units are present.
                    For time-only durations, fall through to plain nanosecond comparison
                    to avoid spurious out-of-range errors from adding to boundary instants. */
                 if (d1.years == 0 && d1.months == 0 && d1.weeks == 0 && d1.days == 0 &&
                     d2.years == 0 && d2.months == 0 && d2.weeks == 0 && d2.days == 0) {
-                    ctx->FreeValue(relativeTo);
-                    goto compare_total_ns;
+                    context->FreeValue(relativeTo);
+                    goto compareTotalNanoseconds;
                 }
-                JSValue d1_obj = js_create_duration(ctx, &d1);
-                if (JS_IsException(d1_obj)) {
-                    ctx->FreeValue(relativeTo);
+                JSValue d1Object = jsCreateDuration(context, &d1);
+                if (JS_IsException(d1Object)) {
+                    context->FreeValue(relativeTo);
                     return JS_EXCEPTION;
                 }
-                JSValue after1 = js_zoneddatetime_add(ctx, relativeTo, 1, &d1_obj);
-                ctx->FreeValue(d1_obj);
+                JSValue after1 = jsZoneddatetimeAdd(context, relativeTo, 1, &d1Object);
+                context->FreeValue(d1Object);
                 if (JS_IsException(after1)) {
-                    ctx->FreeValue(relativeTo);
+                    context->FreeValue(relativeTo);
                     return JS_EXCEPTION;
                 }
-                JSValue d2_obj = js_create_duration(ctx, &d2);
-                if (JS_IsException(d2_obj)) {
-                    ctx->FreeValue(after1);
-                    ctx->FreeValue(relativeTo);
+                JSValue d2Object = jsCreateDuration(context, &d2);
+                if (JS_IsException(d2Object)) {
+                    context->FreeValue(after1);
+                    context->FreeValue(relativeTo);
                     return JS_EXCEPTION;
                 }
-                JSValue after2 = js_zoneddatetime_add(ctx, relativeTo, 1, &d2_obj);
-                ctx->FreeValue(d2_obj);
-                ctx->FreeValue(relativeTo);
+                JSValue after2 = jsZoneddatetimeAdd(context, relativeTo, 1, &d2Object);
+                context->FreeValue(d2Object);
+                context->FreeValue(relativeTo);
                 if (JS_IsException(after2)) {
-                    ctx->FreeValue(after1);
+                    context->FreeValue(after1);
                     return JS_EXCEPTION;
                 }
-                JSZonedDateTimeData *a1 = (JSZonedDateTimeData*)JS_GetOpaque(after1, js_zoneddatetime_class_id);
-                JSZonedDateTimeData *a2 = (JSZonedDateTimeData*)JS_GetOpaque(after2, js_zoneddatetime_class_id);
-                js_int128_t ns1 = ti_timespec_to_ns(&a1->ts);
-                js_int128_t ns2 = ti_timespec_to_ns(&a2->ts);
-                ctx->FreeValue(after1);
-                ctx->FreeValue(after2);
-                if (ns1 < ns2) return ctx->NewInt32(-1);
-                if (ns1 > ns2) return ctx->NewInt32(1);
-                return ctx->NewInt32(0);
+                JSZonedDateTimeData *a1 = (JSZonedDateTimeData*)JS_GetOpaque(after1, jsZoneddatetimeClassId);
+                JSZonedDateTimeData *a2 = (JSZonedDateTimeData*)JS_GetOpaque(after2, jsZoneddatetimeClassId);
+                jsInt128T ns1 = tiTimespecToNanoseconds(&a1->ts);
+                jsInt128T ns2 = tiTimespecToNanoseconds(&a2->ts);
+                context->FreeValue(after1);
+                context->FreeValue(after2);
+                if (ns1 < ns2) return context->NewInt32(-1);
+                if (ns1 > ns2) return context->NewInt32(1);
+                return context->NewInt32(0);
             }
         }
     }
-    ctx->FreeValue(relativeTo);
-compare_total_ns:
+    context->FreeValue(relativeTo);
+compareTotalNanoseconds:
     /* Compare using exact js_int128_t arithmetic */
     {
-        js_int128_t total1 = duration_to_total_ns(&d1);
-        js_int128_t total2 = duration_to_total_ns(&d2);
+        jsInt128T total1 = durationToTotalNanoseconds(&d1);
+        jsInt128T total2 = durationToTotalNanoseconds(&d2);
         if (total1 < total2)
-            return ctx->NewInt32(-1);
+            return context->NewInt32(-1);
         if (total1 > total2)
-            return ctx->NewInt32(1);
-        return ctx->NewInt32(0);
+            return context->NewInt32(1);
+        return context->NewInt32(0);
     }
 }
 
-static int duration_has_calendar_units(const JSDurationData *s)
+static int durationHasCalendarUnits(const JSDurationData *s)
 {
     return s->years != 0 || s->months != 0 || s->weeks != 0;
 }
@@ -1251,53 +1251,53 @@ static int duration_has_calendar_units(const JSDurationData *s)
 /* Format an instant difference (in nanoseconds) as a JSDurationData time
    duration, capping fields according to largestUnit (a time unit:
    hour..nanosecond).  All date fields in out are zeroed. */
-static void duration_format_time_ns(js_int128_t total_ns, TIUnit largestUnit, JSDurationData *out)
+static void durationFormatTimeNanoseconds(jsInt128T totalNanoseconds, TIUnit largestUnit, JSDurationData *out)
 {
     memset(out, 0, sizeof(*out));
-    int sign = (total_ns < 0) ? -1 : 1;
-    js_int128_t abs_ns = total_ns >= 0 ? total_ns : -total_ns;
-    int64_t total_seconds = (int64_t)(abs_ns / 1000000000LL);
-    int32_t rem_ns = (int32_t)(abs_ns % 1000000000LL);
+    int sign = (totalNanoseconds < 0) ? -1 : 1;
+    jsInt128T absNanoseconds = totalNanoseconds >= 0 ? totalNanoseconds : -totalNanoseconds;
+    int64_t totalSeconds = (int64_t)(absNanoseconds / 1000000000LL);
+    int32_t remainderNanoseconds = (int32_t)(absNanoseconds % 1000000000LL);
 
     if (largestUnit == TI_UNIT_HOUR) {
-        out->hours = sign * (total_seconds / 3600);
-        total_seconds %= 3600;
-        out->minutes = sign * (total_seconds / 60);
-        total_seconds %= 60;
-        out->seconds = sign * total_seconds;
-        out->milliseconds = sign * (rem_ns / 1000000);
-        rem_ns %= 1000000;
-        out->microseconds.int128_value = sign * (rem_ns / 1000);
-        out->nanoseconds.int128_value = sign * (rem_ns % 1000);
+        out->hours = sign * (totalSeconds / 3600);
+        totalSeconds %= 3600;
+        out->minutes = sign * (totalSeconds / 60);
+        totalSeconds %= 60;
+        out->seconds = sign * totalSeconds;
+        out->milliseconds = sign * (remainderNanoseconds / 1000000);
+        remainderNanoseconds %= 1000000;
+        out->microseconds.int128Value = sign * (remainderNanoseconds / 1000);
+        out->nanoseconds.int128Value = sign * (remainderNanoseconds % 1000);
     } else if (largestUnit == TI_UNIT_MINUTE) {
-        out->minutes = sign * (total_seconds / 60);
-        total_seconds %= 60;
-        out->seconds = sign * total_seconds;
-        out->milliseconds = sign * (rem_ns / 1000000);
-        rem_ns %= 1000000;
-        out->microseconds.int128_value = sign * (rem_ns / 1000);
-        out->nanoseconds.int128_value = sign * (rem_ns % 1000);
+        out->minutes = sign * (totalSeconds / 60);
+        totalSeconds %= 60;
+        out->seconds = sign * totalSeconds;
+        out->milliseconds = sign * (remainderNanoseconds / 1000000);
+        remainderNanoseconds %= 1000000;
+        out->microseconds.int128Value = sign * (remainderNanoseconds / 1000);
+        out->nanoseconds.int128Value = sign * (remainderNanoseconds % 1000);
     } else if (largestUnit == TI_UNIT_SECOND) {
-        out->seconds = sign * total_seconds;
-        out->milliseconds = sign * (rem_ns / 1000000);
-        rem_ns %= 1000000;
-        out->microseconds.int128_value = sign * (rem_ns / 1000);
-        out->nanoseconds.int128_value = sign * (rem_ns % 1000);
+        out->seconds = sign * totalSeconds;
+        out->milliseconds = sign * (remainderNanoseconds / 1000000);
+        remainderNanoseconds %= 1000000;
+        out->microseconds.int128Value = sign * (remainderNanoseconds / 1000);
+        out->nanoseconds.int128Value = sign * (remainderNanoseconds % 1000);
     } else if (largestUnit == TI_UNIT_MILLISECOND) {
-        out->milliseconds = sign * (total_seconds * 1000 + rem_ns / 1000000);
-        rem_ns %= 1000000;
-        out->microseconds.int128_value = sign * (rem_ns / 1000);
-        out->nanoseconds.int128_value = sign * (rem_ns % 1000);
+        out->milliseconds = sign * (totalSeconds * 1000 + remainderNanoseconds / 1000000);
+        remainderNanoseconds %= 1000000;
+        out->microseconds.int128Value = sign * (remainderNanoseconds / 1000);
+        out->nanoseconds.int128Value = sign * (remainderNanoseconds % 1000);
     } else if (largestUnit == TI_UNIT_MICROSECOND) {
-        out->microseconds.int128_value = sign * (total_seconds * 1000000LL + rem_ns / 1000);
-        out->nanoseconds.int128_value = sign * (rem_ns % 1000);
+        out->microseconds.int128Value = sign * (totalSeconds * 1000000LL + remainderNanoseconds / 1000);
+        out->nanoseconds.int128Value = sign * (remainderNanoseconds % 1000);
     } else {
         /* TI_UNIT_NANOSECOND: everything in nanoseconds */
-        out->nanoseconds.int128_value = sign * total_ns;
+        out->nanoseconds.int128Value = sign * totalNanoseconds;
     }
 }
 
-static int clz128(js_uint128_t a)
+static int clz128(jsUint128T a)
 {
     if ((a >> 64) != 0)
         return clz64(a >> 64);
@@ -1305,19 +1305,19 @@ static int clz128(js_uint128_t a)
         return clz64(a) + 64;
 }
 
-static js_uint128_t shr_rnd128(js_uint128_t a, int n)
+static jsUint128T shrRnd128(jsUint128T a, int n)
 {
-    js_uint128_t addend;
-    addend = ((js_uint128_t)1 << (n - 1)) - 1 + ((a >> n) & 1);
+    jsUint128T addend;
+    addend = ((jsUint128T)1 << (n - 1)) - 1 + ((a >> n) & 1);
     return (a + addend) >> n;
 }
 
 /* Divide a by b as a correctly-rounded double. */
-static double duration_total_div(js_int128_t a, int64_t b)
+static double durationTotalDivide(jsInt128T a, int64_t b)
 {
-    int a_exp, b_exp, q_exp, r_exp, sgn, shift;
-    js_uint128_t a1, q, r;
-    uint64_t b1, m, res;
+    int aExp, bExp, qExp, rExp, sgn, shift;
+    jsUint128T a1, q, r;
+    uint64_t b1, m, result;
 
     if (a > -((int64_t)1 << 53) && a < ((int64_t)1 << 53) &&
         b > -((int64_t)1 << 53) && b < ((int64_t)1 << 53)) {
@@ -1342,34 +1342,34 @@ static double duration_total_div(js_int128_t a, int64_t b)
         a1 = a;
     }
 
-    a_exp = 127 - clz128(a1); /* 2^a_exp <= a < 2^(a_exp + 1) */
-    b_exp = 63 - clz64(b1); /* 2^b_exp <= b < 2^(b_exp + 1) */
+    aExp = 127 - clz128(a1); /* 2^a_exp <= a < 2^(a_exp + 1) */
+    bExp = 63 - clz64(b1); /* 2^b_exp <= b < 2^(b_exp + 1) */
 
     /* Ensure that the quotient is >= 2^54: 
        2^(a_exp - b_exp - 1) < a/b < 2^(a_exp - b_exp + 1) */
-    shift = max_int(54 - (a_exp - b_exp - 1), 0);
+    shift = maximumInt(54 - (aExp - bExp - 1), 0);
     a1 <<= shift;
-    r_exp = -shift;
+    rExp = -shift;
     
     q = a1 / b1;
     r = a1 % b1;
     q |= (r != 0);
-    q_exp = 127 - clz128(q);
-    assert(q_exp >= 54);
-    r_exp += q_exp - 1;
-    shift = q_exp - 52;
-    m = shr_rnd128(q, shift);
+    qExp = 127 - clz128(q);
+    assert(qExp >= 54);
+    rExp += qExp - 1;
+    shift = qExp - 52;
+    m = shrRnd128(q, shift);
     if (m >= ((uint64_t)1 << 53))
-        r_exp++;
-    res = ((uint64_t)sgn << 63) | ((uint64_t )(r_exp + 1024) << 52) | (m & (((uint64_t)1 << 52) - 1));
-    return uint64_as_float64(res);
+        rExp++;
+    result = ((uint64_t)sgn << 63) | ((uint64_t )(rExp + 1024) << 52) | (m & (((uint64_t)1 << 52) - 1));
+    return uint64AsFloat64(result);
 }
 
 /* NudgeToCalendarUnit-style total for ZonedDateTime relativeTo.
    Computes total = (r1 * denominator + sign * numerator) / denominator
    where numerator = dest - start, denominator = end - start. */
-static int duration_total_nudge(const char *timeZone, CalendarType calendar,
-                                 JSTimeSpec origin, JSTimeSpec dest, JSDurationData *diff,
+static int durationTotalNudge(const char *timeZone, CalendarType calendar,
+                                 JSTimeSpec origin, JSTimeSpec destination, JSDurationData *diff,
                                  TIUnit unit, double *out)
 {
     /* Determine sign from the first non-zero field (same as InternalDurationSign) */
@@ -1382,214 +1382,214 @@ static int duration_total_nudge(const char *timeZone, CalendarType calendar,
     else if (diff->minutes < 0) sign = -1;
     else if (diff->seconds < 0) sign = -1;
     else if (diff->milliseconds < 0) sign = -1;
-    else if (diff->microseconds.int128_value < 0) sign = -1;
-    else if (diff->nanoseconds.int128_value < 0) sign = -1;
+    else if (diff->microseconds.int128Value < 0) sign = -1;
+    else if (diff->nanoseconds.int128Value < 0) sign = -1;
 
     int64_t r1 = 0;
-    JSDurationData start_d = {0};
-    JSDurationData end_d = {0};
+    JSDurationData startDirect = {0};
+    JSDurationData endDirect = {0};
 
     switch (unit) {
     case TI_UNIT_YEAR:
         r1 = diff->years;
-        start_d.years = r1;
-        start_d.months = 0;
-        start_d.weeks = 0;
-        start_d.days = 0;
-        end_d.years = r1 + sign;
-        end_d.months = 0;
-        end_d.weeks = 0;
-        end_d.days = 0;
+        startDirect.years = r1;
+        startDirect.months = 0;
+        startDirect.weeks = 0;
+        startDirect.days = 0;
+        endDirect.years = r1 + sign;
+        endDirect.months = 0;
+        endDirect.weeks = 0;
+        endDirect.days = 0;
         break;
     case TI_UNIT_MONTH:
         r1 = diff->months;
-        start_d.years = diff->years;
-        start_d.months = r1;
-        start_d.weeks = 0;
-        start_d.days = 0;
-        end_d.years = diff->years;
-        end_d.months = r1 + sign;
-        end_d.weeks = 0;
-        end_d.days = 0;
+        startDirect.years = diff->years;
+        startDirect.months = r1;
+        startDirect.weeks = 0;
+        startDirect.days = 0;
+        endDirect.years = diff->years;
+        endDirect.months = r1 + sign;
+        endDirect.weeks = 0;
+        endDirect.days = 0;
         break;
     case TI_UNIT_WEEK: {
         /* Balance days into weeks like CalendarDateUntil(..., 'week') */
         int64_t wsy, wsm, wsd, wey, wem, wed;
-        if (ti_iso_calendar_date_add(0, 1, 1, diff->years, diff->months, 0, 0, (int*)&wsy, (int*)&wsm, (int*)&wsd) < 0)
+        if (tiIsoCalendarDateAdd(0, 1, 1, diff->years, diff->months, 0, 0, (int*)&wsy, (int*)&wsm, (int*)&wsd) < 0)
             return -1;
-        if (ti_iso_calendar_date_add((int)wsy, (int)wsm, (int)wsd, 0, 0, 0, diff->days, (int*)&wey, (int*)&wem, (int*)&wed) < 0)
+        if (tiIsoCalendarDateAdd((int)wsy, (int)wsm, (int)wsd, 0, 0, 0, diff->days, (int*)&wey, (int*)&wem, (int*)&wed) < 0)
             return -1;
         int64_t wweeks = 0, wdays = 0;
-        ti_iso_calendar_date_until((int)wsy, (int)wsm, (int)wsd, (int)wey, (int)wem, (int)wed, TI_UNIT_WEEK,
+        tiIsoCalendarDateUntil((int)wsy, (int)wsm, (int)wsd, (int)wey, (int)wem, (int)wed, TI_UNIT_WEEK,
                                     &wweeks, &wdays, NULL, NULL);
         r1 = diff->weeks + wweeks;
-        start_d.years = diff->years;
-        start_d.months = diff->months;
-        start_d.weeks = r1;
-        start_d.days = 0;
-        end_d.years = diff->years;
-        end_d.months = diff->months;
-        end_d.weeks = r1 + sign;
-        end_d.days = 0;
+        startDirect.years = diff->years;
+        startDirect.months = diff->months;
+        startDirect.weeks = r1;
+        startDirect.days = 0;
+        endDirect.years = diff->years;
+        endDirect.months = diff->months;
+        endDirect.weeks = r1 + sign;
+        endDirect.days = 0;
         break;
     }
     case TI_UNIT_DAY:
         r1 = diff->days;
-        start_d.years = diff->years;
-        start_d.months = diff->months;
-        start_d.weeks = diff->weeks;
-        start_d.days = r1;
-        end_d.years = diff->years;
-        end_d.months = diff->months;
-        end_d.weeks = diff->weeks;
-        end_d.days = r1 + sign;
+        startDirect.years = diff->years;
+        startDirect.months = diff->months;
+        startDirect.weeks = diff->weeks;
+        startDirect.days = r1;
+        endDirect.years = diff->years;
+        endDirect.months = diff->months;
+        endDirect.weeks = diff->weeks;
+        endDirect.days = r1 + sign;
         break;
     default:
         return -1;
     }
 
-    JSTimeSpec start_ts, end_ts;
-    if (ti_zoneddatetime_add_duration_iso(timeZone, calendar, origin, &start_d, 1, &start_ts) < 0)
+    JSTimeSpec startTs, endTs;
+    if (tiZoneddatetimeAddDurationIso(timeZone, calendar, origin, &startDirect, 1, &startTs) < 0)
         return -1;
-    if (ti_zoneddatetime_add_duration_iso(timeZone, calendar, origin, &end_d, 1, &end_ts) < 0)
+    if (tiZoneddatetimeAddDurationIso(timeZone, calendar, origin, &endDirect, 1, &endTs) < 0)
         return -1;
 
-    js_int128_t start_ns = ti_timespec_to_ns(&start_ts);
-    js_int128_t end_ns = ti_timespec_to_ns(&end_ts);
-    js_int128_t dest_ns = ti_timespec_to_ns(&dest);
+    jsInt128T startNanoseconds = tiTimespecToNanoseconds(&startTs);
+    jsInt128T endNanoseconds = tiTimespecToNanoseconds(&endTs);
+    jsInt128T destinationNanoseconds = tiTimespecToNanoseconds(&destination);
 
     /* Expand window if dest is outside */
     if (sign == 1) {
-        if (!(start_ns <= dest_ns && dest_ns <= end_ns)) {
+        if (!(startNanoseconds <= destinationNanoseconds && destinationNanoseconds <= endNanoseconds)) {
             r1 += sign;
-            start_d = end_d;
-            end_d.years = start_d.years;
-            end_d.months = start_d.months;
-            end_d.weeks = start_d.weeks;
-            end_d.days = start_d.days;
+            startDirect = endDirect;
+            endDirect.years = startDirect.years;
+            endDirect.months = startDirect.months;
+            endDirect.weeks = startDirect.weeks;
+            endDirect.days = startDirect.days;
             switch (unit) {
-            case TI_UNIT_YEAR: end_d.years += sign; end_d.months = 0; end_d.weeks = 0; end_d.days = 0; break;
-            case TI_UNIT_MONTH: end_d.months += sign; end_d.weeks = 0; end_d.days = 0; break;
-            case TI_UNIT_WEEK: end_d.weeks += sign; end_d.days = 0; break;
-            case TI_UNIT_DAY: end_d.days += sign; break;
+            case TI_UNIT_YEAR: endDirect.years += sign; endDirect.months = 0; endDirect.weeks = 0; endDirect.days = 0; break;
+            case TI_UNIT_MONTH: endDirect.months += sign; endDirect.weeks = 0; endDirect.days = 0; break;
+            case TI_UNIT_WEEK: endDirect.weeks += sign; endDirect.days = 0; break;
+            case TI_UNIT_DAY: endDirect.days += sign; break;
             default: break;
             }
-            if (ti_zoneddatetime_add_duration_iso(timeZone, calendar, origin, &start_d, 1, &start_ts) < 0)
+            if (tiZoneddatetimeAddDurationIso(timeZone, calendar, origin, &startDirect, 1, &startTs) < 0)
                 return -1;
-            if (ti_zoneddatetime_add_duration_iso(timeZone, calendar, origin, &end_d, 1, &end_ts) < 0)
+            if (tiZoneddatetimeAddDurationIso(timeZone, calendar, origin, &endDirect, 1, &endTs) < 0)
                 return -1;
-            start_ns = ti_timespec_to_ns(&start_ts);
-            end_ns = ti_timespec_to_ns(&end_ts);
+            startNanoseconds = tiTimespecToNanoseconds(&startTs);
+            endNanoseconds = tiTimespecToNanoseconds(&endTs);
         }
     } else {
-        if (!(end_ns <= dest_ns && dest_ns <= start_ns)) {
+        if (!(endNanoseconds <= destinationNanoseconds && destinationNanoseconds <= startNanoseconds)) {
             r1 += sign;
-            start_d = end_d;
-            end_d.years = start_d.years;
-            end_d.months = start_d.months;
-            end_d.weeks = start_d.weeks;
-            end_d.days = start_d.days;
+            startDirect = endDirect;
+            endDirect.years = startDirect.years;
+            endDirect.months = startDirect.months;
+            endDirect.weeks = startDirect.weeks;
+            endDirect.days = startDirect.days;
             switch (unit) {
-            case TI_UNIT_YEAR: end_d.years += sign; end_d.months = 0; end_d.weeks = 0; end_d.days = 0; break;
-            case TI_UNIT_MONTH: end_d.months += sign; end_d.weeks = 0; end_d.days = 0; break;
-            case TI_UNIT_WEEK: end_d.weeks += sign; end_d.days = 0; break;
-            case TI_UNIT_DAY: end_d.days += sign; break;
+            case TI_UNIT_YEAR: endDirect.years += sign; endDirect.months = 0; endDirect.weeks = 0; endDirect.days = 0; break;
+            case TI_UNIT_MONTH: endDirect.months += sign; endDirect.weeks = 0; endDirect.days = 0; break;
+            case TI_UNIT_WEEK: endDirect.weeks += sign; endDirect.days = 0; break;
+            case TI_UNIT_DAY: endDirect.days += sign; break;
             default: break;
             }
-            if (ti_zoneddatetime_add_duration_iso(timeZone, calendar, origin, &start_d, 1, &start_ts) < 0)
+            if (tiZoneddatetimeAddDurationIso(timeZone, calendar, origin, &startDirect, 1, &startTs) < 0)
                 return -1;
-            if (ti_zoneddatetime_add_duration_iso(timeZone, calendar, origin, &end_d, 1, &end_ts) < 0)
+            if (tiZoneddatetimeAddDurationIso(timeZone, calendar, origin, &endDirect, 1, &endTs) < 0)
                 return -1;
-            start_ns = ti_timespec_to_ns(&start_ts);
-            end_ns = ti_timespec_to_ns(&end_ts);
+            startNanoseconds = tiTimespecToNanoseconds(&startTs);
+            endNanoseconds = tiTimespecToNanoseconds(&endTs);
         }
     }
 
-    js_int128_t numerator = dest_ns - start_ns;
-    int64_t denominator = end_ns - start_ns;
+    jsInt128T numerator = destinationNanoseconds - startNanoseconds;
+    int64_t denominator = endNanoseconds - startNanoseconds;
 
     if (denominator == 0) {
         *out = (double)r1;
     } else {
-        *out = duration_total_div((js_int128_t)r1 * denominator + sign * numerator, denominator);
+        *out = durationTotalDivide((jsInt128T)r1 * denominator + sign * numerator, denominator);
     }
     return 0;
 }
 
 /* Check if adding sign days to a ZonedDateTime would stay within instant limits.
    For now, only supports UTC. Returns TRUE if in range or cannot determine. */
-static BOOL ti_zoneddatetime_day_boundary_in_range(JSZonedDateTimeData *zdt, int sign)
+static BOOL tiZoneddatetimeDayBoundaryInRange(JSZonedDateTimeData *zdt, int sign)
 {
     if (strcmp(zdt->timeZone, "UTC") != 0)
         return TRUE;
     {
-        js_int128_t epoch_ns = ti_timespec_to_ns(&zdt->ts);
-        int64_t ordinal = (int64_t)(epoch_ns / 86400000000000LL);
-        int64_t time_ns = (int64_t)(epoch_ns % 86400000000000LL);
-        if (time_ns < 0) {
-            time_ns += 86400000000000LL;
+        jsInt128T epochNanoseconds = tiTimespecToNanoseconds(&zdt->ts);
+        int64_t ordinal = (int64_t)(epochNanoseconds / 86400000000000LL);
+        int64_t timeNanoseconds = (int64_t)(epochNanoseconds % 86400000000000LL);
+        if (timeNanoseconds < 0) {
+            timeNanoseconds += 86400000000000LL;
             ordinal -= 1;
         }
         ordinal += sign;
         {
-            js_int128_t new_epoch_ns = (js_int128_t)ordinal * 86400000000000LL + time_ns;
-            js_int128_t limit = (js_int128_t)INSTANT_MAX_SECS * 1000000000LL;
-            return (new_epoch_ns >= -limit && new_epoch_ns <= limit);
+            jsInt128T newEpochNanoseconds = (jsInt128T)ordinal * 86400000000000LL + timeNanoseconds;
+            jsInt128T limit = (jsInt128T)INSTANT_MAX_SECS * 1000000000LL;
+            return (newEpochNanoseconds >= -limit && newEpochNanoseconds <= limit);
         }
     }
 }
 
 /* Convert a relativeTo string to a Temporal object (PlainDate, PlainDateTime,
    or ZonedDateTime). Returns the object or JS_EXCEPTION on error. */
-static JSValue ti_to_temporal_relative_to_string(JSContext *ctx, const char *str)
+static JSValue tiToTemporalRelativeToString(JSContext *context, const char *str)
 {
     TISODateTimeParseResult r;
     memset(&r, 0, sizeof(r));
-    if (ti_parse_iso_datetime_string(ctx, str, &r, TI_PARSE_DEFAULT) < 0)
-        return ctx->ThrowRangeError("invalid relativeTo string");
-    if (!r.has_date)
-        return ctx->ThrowRangeError("invalid relativeTo string");
-    if (r.has_utc && !r.has_tz_annotation)
-        return ctx->ThrowRangeError("invalid relativeTo string");
+    if (tiParseIsoDatetimeString(context, str, &r, TI_PARSE_DEFAULT) < 0)
+        return context->ThrowRangeError("invalid relativeTo string");
+    if (!r.hasDate)
+        return context->ThrowRangeError("invalid relativeTo string");
+    if (r.hasUtc && !r.hasTimeZoneAnnotation)
+        return context->ThrowRangeError("invalid relativeTo string");
 
-    if (r.has_tz_annotation) {
+    if (r.hasTimeZoneAnnotation) {
         /* ZonedDateTime: call ZonedDateTime.from directly for proper
            offset/timezone validation */
-        JSValue str_val = ctx->NewString(CString::FromNul(str, CSTRING_MAX_LEN));
-        JSValue result = js_zoneddatetime_from(ctx, JS_UNDEFINED, 1, &str_val);
-        ctx->FreeValue(str_val);
+        JSValue stringValue = context->NewString(CString::FromNul(str, CSTRING_MAX_LEN));
+        JSValue result = jsZoneddatetimeFrom(context, JS_UNDEFINED, 1, &stringValue);
+        context->FreeValue(stringValue);
         return result;
     } else {
         /* GetTemporalRelativeToOption returns PlainDate for all strings
            without time zone, discarding any time component. */
-        if (r.has_calendar && r.calendar != CAL_ISO8601)
-            return ctx->ThrowRangeError("invalid calendar ID");
-        return js_create_plaindate(ctx, r.year, r.month, r.day);
+        if (r.hasCalendar && r.calendar != CAL_ISO8601)
+            return context->ThrowRangeError("invalid calendar ID");
+        return jsCreatePlaindate(context, r.year, r.month, r.day);
     }
 }
 
-static JSValue ti_convert_relative_to_property_bag(JSContext *ctx, JSValueConst obj)
+static JSValue tiConvertRelativeToPropertyBag(JSContext *context, JSValueConst object)
 {
     TIPreparedFields fields;
     JSValue result;
     CalendarType cal = CAL_ISO8601;
-    uint32_t field_mask = TI_FIELD_YEAR | TI_FIELD_MONTH | TI_FIELD_MONTH_CODE |
+    uint32_t fieldMask = TI_FIELD_YEAR | TI_FIELD_MONTH | TI_FIELD_MONTH_CODE |
                           TI_FIELD_DAY | TI_FIELD_HOUR | TI_FIELD_MINUTE |
                           TI_FIELD_SECOND | TI_FIELD_MILLISECOND | TI_FIELD_MICROSECOND |
                           TI_FIELD_NANOSECOND | TI_FIELD_OFFSET | TI_FIELD_TIMEZONE;
 
-    if (ti_resolve_calendar_from_object(ctx, obj, &cal) < 0)
+    if (tiResolveCalendarFromObject(context, object, &cal) < 0)
         return JS_EXCEPTION;
 
-    if (ti_prepare_calendar_fields(ctx, obj, field_mask, 0, 0, &fields, cal) < 0)
+    if (tiPrepareCalendarFields(context, object, fieldMask, 0, 0, &fields, cal) < 0)
         return JS_EXCEPTION;
 
-    if (fields.present_mask & TI_FIELD_TIMEZONE) {
-        result = ti_create_zoneddatetime_from_fields(ctx, &fields, 1, JS_UNDEFINED);
+    if (fields.presentMask & TI_FIELD_TIMEZONE) {
+        result = tiCreateZoneddatetimeFromFields(context, &fields, 1, JS_UNDEFINED);
     } else {
         /* GetTemporalRelativeToOption returns PlainDate for all objects
            without time zone, discarding any time component. */
-        result = ti_create_plaindate_from_fields(ctx, &fields, 1);
+        result = tiCreatePlaindateFromFields(context, &fields, 1);
     }
 
     return result;
@@ -1599,267 +1599,267 @@ static JSValue ti_convert_relative_to_property_bag(JSContext *ctx, JSValueConst 
    This implements NudgeToCalendarUnit behavior for the ISO calendar.
    rel_time_ns and target_time_ns are the time-of-day nanosecond offsets
    (hour*3600*1e9 + minute*60*1e9 + second*1e9 + ms*1e6 + us*1e3 + ns). */
-static double ti_iso_total_in_unit(int rel_year, int rel_month, int rel_day,
-                             int target_year, int target_month, int target_day,
-                             TIUnit unit, int64_t rel_time_ns, int64_t target_time_ns)
+static double tiIsoTotalInUnit(int relativeYear, int relativeMonth, int relativeDay,
+                             int targetYear, int targetMonth, int targetDay,
+                             TIUnit unit, int64_t relativeTimeNanoseconds, int64_t targetTimeNanoseconds)
 {
     int64_t years = 0, months = 0, weeks = 0, days = 0;
-    int64_t start_ord, end_ord, target_ord;
+    int64_t startOrd, endOrd, targetOrd;
     int sy, sm, sd, ey, em, ed;
     int sign;
     const int64_t DAY_NS = 86400000000000LL;
 
-    target_ord = pdt_to_ordinal_days(target_year, target_month, target_day);
+    targetOrd = plainDateTimeToOrdinalDays(targetYear, targetMonth, targetDay);
 
     if (unit == TI_UNIT_YEAR) {
-        ti_iso_calendar_date_until(rel_year, rel_month, rel_day,
-                                    target_year, target_month, target_day,
+        tiIsoCalendarDateUntil(relativeYear, relativeMonth, relativeDay,
+                                    targetYear, targetMonth, targetDay,
                                     TI_UNIT_YEAR, &years, &months, &weeks, &days);
         sign = (years < 0 || (years == 0 && months < 0) ||
                 (years == 0 && months == 0 && weeks < 0) ||
                 (years == 0 && months == 0 && weeks == 0 && days < 0)) ? -1 : 1;
-        ti_iso_calendar_date_add(rel_year, rel_month, rel_day, years, 0, 0, 0, &sy, &sm, &sd);
-        start_ord = pdt_to_ordinal_days(sy, sm, sd);
-        ti_iso_calendar_date_add(rel_year, rel_month, rel_day, years + sign, 0, 0, 0, &ey, &em, &ed);
-        end_ord = pdt_to_ordinal_days(ey, em, ed);
-        if (end_ord == start_ord) end_ord = start_ord + sign; /* shouldn't happen */
-        js_int128_t num = (js_int128_t)years * (end_ord - start_ord) * DAY_NS
-                     + ((js_int128_t)(target_ord - start_ord) * DAY_NS + (target_time_ns - rel_time_ns)) * sign;
-        int64_t den = (end_ord - start_ord) * DAY_NS;
-        return duration_total_div(num, den);
+        tiIsoCalendarDateAdd(relativeYear, relativeMonth, relativeDay, years, 0, 0, 0, &sy, &sm, &sd);
+        startOrd = plainDateTimeToOrdinalDays(sy, sm, sd);
+        tiIsoCalendarDateAdd(relativeYear, relativeMonth, relativeDay, years + sign, 0, 0, 0, &ey, &em, &ed);
+        endOrd = plainDateTimeToOrdinalDays(ey, em, ed);
+        if (endOrd == startOrd) endOrd = startOrd + sign; /* shouldn't happen */
+        jsInt128T number = (jsInt128T)years * (endOrd - startOrd) * DAY_NS
+                     + ((jsInt128T)(targetOrd - startOrd) * DAY_NS + (targetTimeNanoseconds - relativeTimeNanoseconds)) * sign;
+        int64_t den = (endOrd - startOrd) * DAY_NS;
+        return durationTotalDivide(number, den);
     } else if (unit == TI_UNIT_MONTH) {
-        ti_iso_calendar_date_until(rel_year, rel_month, rel_day,
-                                    target_year, target_month, target_day,
+        tiIsoCalendarDateUntil(relativeYear, relativeMonth, relativeDay,
+                                    targetYear, targetMonth, targetDay,
                                     TI_UNIT_MONTH, &years, &months, &weeks, &days);
-        int64_t total_months = years * 12 + months;
-        sign = (total_months < 0 || (total_months == 0 && weeks < 0) ||
-                (total_months == 0 && weeks == 0 && days < 0)) ? -1 : 1;
-        int64_t r1 = total_months;
+        int64_t totalMonths = years * 12 + months;
+        sign = (totalMonths < 0 || (totalMonths == 0 && weeks < 0) ||
+                (totalMonths == 0 && weeks == 0 && days < 0)) ? -1 : 1;
+        int64_t r1 = totalMonths;
         int64_t r2 = r1 + sign;
 
-        ti_iso_calendar_date_add(rel_year, rel_month, rel_day, 0, r1, 0, 0, &sy, &sm, &sd);
-        start_ord = pdt_to_ordinal_days(sy, sm, sd);
-        ti_iso_calendar_date_add(rel_year, rel_month, rel_day, 0, r2, 0, 0, &ey, &em, &ed);
-        end_ord = pdt_to_ordinal_days(ey, em, ed);
+        tiIsoCalendarDateAdd(relativeYear, relativeMonth, relativeDay, 0, r1, 0, 0, &sy, &sm, &sd);
+        startOrd = plainDateTimeToOrdinalDays(sy, sm, sd);
+        tiIsoCalendarDateAdd(relativeYear, relativeMonth, relativeDay, 0, r2, 0, 0, &ey, &em, &ed);
+        endOrd = plainDateTimeToOrdinalDays(ey, em, ed);
 
-        js_int128_t startEpochNs = (js_int128_t)start_ord * DAY_NS + rel_time_ns;
-        js_int128_t endEpochNs = (js_int128_t)end_ord * DAY_NS + rel_time_ns;
-        js_int128_t destEpochNs = (js_int128_t)target_ord * DAY_NS + target_time_ns;
+        jsInt128T startEpochNs = (jsInt128T)startOrd * DAY_NS + relativeTimeNanoseconds;
+        jsInt128T endEpochNs = (jsInt128T)endOrd * DAY_NS + relativeTimeNanoseconds;
+        jsInt128T destEpochNs = (jsInt128T)targetOrd * DAY_NS + targetTimeNanoseconds;
 
-        BOOL in_bounds = (sign == 1) ? (startEpochNs <= destEpochNs && destEpochNs <= endEpochNs)
+        BOOL inBounds = (sign == 1) ? (startEpochNs <= destEpochNs && destEpochNs <= endEpochNs)
                                      : (endEpochNs <= destEpochNs && destEpochNs <= startEpochNs);
-        if (!in_bounds) {
+        if (!inBounds) {
             r1 += sign;
             r2 += sign;
-            ti_iso_calendar_date_add(rel_year, rel_month, rel_day, 0, r1, 0, 0, &sy, &sm, &sd);
-            start_ord = pdt_to_ordinal_days(sy, sm, sd);
-            ti_iso_calendar_date_add(rel_year, rel_month, rel_day, 0, r2, 0, 0, &ey, &em, &ed);
-            end_ord = pdt_to_ordinal_days(ey, em, ed);
+            tiIsoCalendarDateAdd(relativeYear, relativeMonth, relativeDay, 0, r1, 0, 0, &sy, &sm, &sd);
+            startOrd = plainDateTimeToOrdinalDays(sy, sm, sd);
+            tiIsoCalendarDateAdd(relativeYear, relativeMonth, relativeDay, 0, r2, 0, 0, &ey, &em, &ed);
+            endOrd = plainDateTimeToOrdinalDays(ey, em, ed);
         }
 
-        if (end_ord == start_ord) end_ord = start_ord + sign; /* shouldn't happen */
+        if (endOrd == startOrd) endOrd = startOrd + sign; /* shouldn't happen */
 
-        js_int128_t num = (js_int128_t)r1 * (end_ord - start_ord) * DAY_NS
-                     + ((js_int128_t)(target_ord - start_ord) * DAY_NS + (target_time_ns - rel_time_ns)) * sign;
-        int64_t den = (end_ord - start_ord) * DAY_NS;
-        return duration_total_div(num, den);
+        jsInt128T number = (jsInt128T)r1 * (endOrd - startOrd) * DAY_NS
+                     + ((jsInt128T)(targetOrd - startOrd) * DAY_NS + (targetTimeNanoseconds - relativeTimeNanoseconds)) * sign;
+        int64_t den = (endOrd - startOrd) * DAY_NS;
+        return durationTotalDivide(number, den);
     } else if (unit == TI_UNIT_WEEK) {
-        ti_iso_calendar_date_until(rel_year, rel_month, rel_day,
-                                    target_year, target_month, target_day,
+        tiIsoCalendarDateUntil(relativeYear, relativeMonth, relativeDay,
+                                    targetYear, targetMonth, targetDay,
                                     TI_UNIT_WEEK, &years, &months, &weeks, &days);
         sign = (weeks < 0 || (weeks == 0 && days < 0)) ? -1 : 1;
-        ti_iso_calendar_date_add(rel_year, rel_month, rel_day, 0, 0, weeks, 0, &sy, &sm, &sd);
-        start_ord = pdt_to_ordinal_days(sy, sm, sd);
-        ti_iso_calendar_date_add(rel_year, rel_month, rel_day, 0, 0, weeks + sign, 0, &ey, &em, &ed);
-        end_ord = pdt_to_ordinal_days(ey, em, ed);
-        if (end_ord == start_ord) end_ord = start_ord + sign; /* shouldn't happen */
-        js_int128_t num = (js_int128_t)weeks * (end_ord - start_ord) * DAY_NS
-                     + ((js_int128_t)(target_ord - start_ord) * DAY_NS + (target_time_ns - rel_time_ns)) * sign;
-        int64_t den = (end_ord - start_ord) * DAY_NS;
-        return duration_total_div(num, den);
+        tiIsoCalendarDateAdd(relativeYear, relativeMonth, relativeDay, 0, 0, weeks, 0, &sy, &sm, &sd);
+        startOrd = plainDateTimeToOrdinalDays(sy, sm, sd);
+        tiIsoCalendarDateAdd(relativeYear, relativeMonth, relativeDay, 0, 0, weeks + sign, 0, &ey, &em, &ed);
+        endOrd = plainDateTimeToOrdinalDays(ey, em, ed);
+        if (endOrd == startOrd) endOrd = startOrd + sign; /* shouldn't happen */
+        jsInt128T number = (jsInt128T)weeks * (endOrd - startOrd) * DAY_NS
+                     + ((jsInt128T)(targetOrd - startOrd) * DAY_NS + (targetTimeNanoseconds - relativeTimeNanoseconds)) * sign;
+        int64_t den = (endOrd - startOrd) * DAY_NS;
+        return durationTotalDivide(number, den);
     }
     return 0.0;
 }
 
-static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
-                                  int argc, JSValueConst *argv)
+static JSValue jsDurationTotal(JSContext *context, JSValueConst thisValue,
+                                  int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
+    (void)argumentCount;
     JSDurationData *s;
-    TIUnit unit_enum = TI_UNIT_INVALID;
+    TIUnit unitEnum = TI_UNIT_INVALID;
     JSValue relativeTo_val = JS_UNDEFINED;
     double total;
     int has_relativeTo = 0;
-    int is_calendar_unit;
-    int has_calendar_units;
-    int rel_year = 0, rel_month = 0, rel_day = 0;
-    int rel_hour = 0, rel_minute = 0, rel_second = 0, rel_ms = 0, rel_us = 0, rel_ns = 0;
-    int use_iso = 0;
+    int isCalendarUnit;
+    int hasCalendarUnits;
+    int relativeYear = 0, relativeMonth = 0, relativeDay = 0;
+    int relativeHour = 0, relativeMinute = 0, relativeSecond = 0, relativeMilliseconds = 0, relativeMicroseconds = 0, relativeNanoseconds = 0;
+    int useIso = 0;
 
-    if (JS_IsUndefined(argv[0]))
-        return ctx->ThrowTypeError("total requires a unit argument");
+    if (JS_IsUndefined(argumentValues[0]))
+        return context->ThrowTypeError("total requires a unit argument");
 
-    if (!JS_IsString(argv[0]) && !JS_IsObject(argv[0]))
-        return ctx->ThrowTypeError("total requires a unit argument");
+    if (!JS_IsString(argumentValues[0]) && !JS_IsObject(argumentValues[0]))
+        return context->ThrowTypeError("total requires a unit argument");
 
-    s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
+    s = (JSDurationData*)context->GetOpaque2(thisValue, jsDurationClassId);
     if (!s)
         return JS_EXCEPTION;
 
-    if (JS_IsString(argv[0])) {
+    if (JS_IsString(argumentValues[0])) {
         /* String shorthand: unit is the argument, relativeTo is undefined */
-        const char *unit_str = ctx->ToCString(argv[0]);
-        if (!unit_str)
+        const char *unitString = context->ToCString(argumentValues[0]);
+        if (!unitString)
             return JS_EXCEPTION;
-        unit_enum = ti_string_to_unit(unit_str, strlen(unit_str));
-        ctx->FreeCString(unit_str);
-        if (unit_enum == TI_UNIT_INVALID)
-            return ctx->ThrowRangeError("invalid unit");
+        unitEnum = tiStringToUnit(unitString, strlen(unitString));
+        context->FreeCString(unitString);
+        if (unitEnum == TI_UNIT_INVALID)
+            return context->ThrowRangeError("invalid unit");
     } else {
         /* Object argument: read relativeTo first, then unit */
-        JSValue options = ctx->ToObject(argv[0]);
+        JSValue options = context->ToObject(argumentValues[0]);
         if (JS_IsException(options))
             return JS_EXCEPTION;
 
-        relativeTo_val = ctx->GetPropertyStr(options, CSTR("relativeTo"));
+        relativeTo_val = context->GetPropertyStr(options, CSTR("relativeTo"));
         if (JS_IsException(relativeTo_val)) {
-            ctx->FreeValue(options);
+            context->FreeValue(options);
             return JS_EXCEPTION;
         }
         if (!JS_IsUndefined(relativeTo_val)) {
             if (!JS_IsString(relativeTo_val) && !JS_IsObject(relativeTo_val)) {
-                ctx->FreeValue(options);
-                ctx->FreeValue(relativeTo_val);
-                return ctx->ThrowTypeError("invalid relativeTo");
+                context->FreeValue(options);
+                context->FreeValue(relativeTo_val);
+                return context->ThrowTypeError("invalid relativeTo");
             }
             has_relativeTo = 1;
         }
 
         /* Convert relativeTo string to Temporal object */
         if (has_relativeTo && JS_IsString(relativeTo_val)) {
-            const char *rt_str = ctx->ToCString(relativeTo_val);
+            const char *rt_str = context->ToCString(relativeTo_val);
             if (!rt_str) {
-                ctx->FreeValue(options);
+                context->FreeValue(options);
                 goto fail;
             }
-            ctx->FreeValue(relativeTo_val);
-            relativeTo_val = ti_to_temporal_relative_to_string(ctx, rt_str);
-            ctx->FreeCString(rt_str);
+            context->FreeValue(relativeTo_val);
+            relativeTo_val = tiToTemporalRelativeToString(context, rt_str);
+            context->FreeCString(rt_str);
             if (JS_IsException(relativeTo_val)) {
-                ctx->FreeValue(options);
+                context->FreeValue(options);
                 goto fail;
             }
         }
         /* Convert PlainDateTime objects to PlainDate per GetTemporalRelativeToOption */
         if (has_relativeTo && JS_IsObject(relativeTo_val)) {
-            JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(relativeTo_val, js_plaindatetime_class_id);
+            JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(relativeTo_val, jsPlaindatetimeClassId);
             if (pdt && (pdt->calendar == CAL_ISO8601 || pdt->calendar == CAL_GREGORY)) {
-                JSValue plainDate = js_create_plaindate(ctx, pdt->year, pdt->month, pdt->day);
-                ctx->FreeValue(relativeTo_val);
+                JSValue plainDate = jsCreatePlaindate(context, pdt->year, pdt->month, pdt->day);
+                context->FreeValue(relativeTo_val);
                 relativeTo_val = plainDate;
                 if (JS_IsException(relativeTo_val)) {
-                    ctx->FreeValue(options);
+                    context->FreeValue(options);
                     goto fail;
                 }
             }
         }
         /* Validate and convert relativeTo property bag before reading unit */
         if (has_relativeTo && JS_IsObject(relativeTo_val)) {
-            if (!JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id) &&
-                !JS_GetOpaque(relativeTo_val, js_plaindate_class_id) &&
-                !JS_GetOpaque(relativeTo_val, js_plaindatetime_class_id)) {
-                JSValue converted = ti_convert_relative_to_property_bag(ctx, relativeTo_val);
-                ctx->FreeValue(relativeTo_val);
+            if (!JS_GetOpaque(relativeTo_val, jsZoneddatetimeClassId) &&
+                !JS_GetOpaque(relativeTo_val, jsPlaindateClassId) &&
+                !JS_GetOpaque(relativeTo_val, jsPlaindatetimeClassId)) {
+                JSValue converted = tiConvertRelativeToPropertyBag(context, relativeTo_val);
+                context->FreeValue(relativeTo_val);
                 relativeTo_val = converted;
                 if (JS_IsException(relativeTo_val)) {
-                    ctx->FreeValue(options);
+                    context->FreeValue(options);
                     goto fail;
                 }
             }
         }
 
-        if (ti_parse_unit_option(ctx, options, CSTR("unit"), &unit_enum, 0, (TIUnit)0) < 0) {
-            ctx->FreeValue(options);
+        if (tiParseUnitOption(context, options, CSTR("unit"), &unitEnum, 0, (TIUnit)0) < 0) {
+            context->FreeValue(options);
             goto fail;
         }
-        ctx->FreeValue(options);
+        context->FreeValue(options);
     }
 
-    is_calendar_unit = (unit_enum >= TI_UNIT_YEAR && unit_enum <= TI_UNIT_WEEK);
-    has_calendar_units = duration_has_calendar_units(s);
+    isCalendarUnit = (unitEnum >= TI_UNIT_YEAR && unitEnum <= TI_UNIT_WEEK);
+    hasCalendarUnits = durationHasCalendarUnits(s);
 
     /* Extract ISO date fields from relativeTo object */
     if (has_relativeTo && JS_IsObject(relativeTo_val)) {
-        JSPlainDateData *pd = (JSPlainDateData*)JS_GetOpaque(relativeTo_val, js_plaindate_class_id);
+        JSPlainDateData *pd = (JSPlainDateData*)JS_GetOpaque(relativeTo_val, jsPlaindateClassId);
         if (pd && (pd->calendar == CAL_ISO8601 || pd->calendar == CAL_GREGORY)) {
-            rel_year = pd->year; rel_month = pd->month; rel_day = pd->day;
-            use_iso = 1;
+            relativeYear = pd->year; relativeMonth = pd->month; relativeDay = pd->day;
+            useIso = 1;
         } else {
-            JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(relativeTo_val, js_plaindatetime_class_id);
+            JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(relativeTo_val, jsPlaindatetimeClassId);
             if (pdt && (pdt->calendar == CAL_ISO8601 || pdt->calendar == CAL_GREGORY)) {
-                rel_year = pdt->year; rel_month = pdt->month; rel_day = pdt->day;
-                rel_hour = pdt->hour; rel_minute = pdt->minute; rel_second = pdt->second;
-                rel_ms = pdt->millisecond; rel_us = pdt->microsecond; rel_ns = pdt->nanosecond;
-                use_iso = 1;
+                relativeYear = pdt->year; relativeMonth = pdt->month; relativeDay = pdt->day;
+                relativeHour = pdt->hour; relativeMinute = pdt->minute; relativeSecond = pdt->second;
+                relativeMilliseconds = pdt->millisecond; relativeMicroseconds = pdt->microsecond; relativeNanoseconds = pdt->nanosecond;
+                useIso = 1;
             } else {
-                JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
+                JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, jsZoneddatetimeClassId);
                 if (zdt && (zdt->calendar == CAL_ISO8601 || zdt->calendar == CAL_GREGORY)) {
                     int64_t offset_sec = 0;
-                    int tz_id = ti_tz_find_id(zdt->timeZone);
-                    if (tz_id >= 0) {
-                        offset_sec = ti_tz_offset_at_sec(tz_id, zdt->ts.secs);
+                    int timeZoneId = tiTimeZoneFindId(zdt->timeZone);
+                    if (timeZoneId >= 0) {
+                        offset_sec = tiTimeZoneOffsetAtSecond(timeZoneId, zdt->ts.secs);
                     } else {
-                        int64_t offset_ns = 0;
-                        int ret = ti_parse_temporal_timezone_string(zdt->timeZone, &offset_ns);
-                        if (ret >= 0)
-                            offset_sec = offset_ns / 1000000000LL;
+                        int64_t offsetNanoseconds = 0;
+                        int returnValue = tiParseTemporalTimezoneString(zdt->timeZone, &offsetNanoseconds);
+                        if (returnValue >= 0)
+                            offset_sec = offsetNanoseconds / 1000000000LL;
                     }
-                    int64_t local_sec = zdt->ts.secs + offset_sec;
-                    int local_nsec = (int)zdt->ts.nsecs;
-                    if (local_nsec >= 1000000000) {
-                        local_sec += 1;
-                        local_nsec -= 1000000000;
-                    } else if (local_nsec < 0) {
-                        local_sec -= 1;
-                        local_nsec += 1000000000;
+                    int64_t localSecond = zdt->ts.secs + offset_sec;
+                    int localNanosecond = (int)zdt->ts.nsecs;
+                    if (localNanosecond >= 1000000000) {
+                        localSecond += 1;
+                        localNanosecond -= 1000000000;
+                    } else if (localNanosecond < 0) {
+                        localSecond -= 1;
+                        localNanosecond += 1000000000;
                     }
                     {
                         int64_t year64;
-                        ti_epoch_sec_to_date(local_sec, &year64, &rel_month, &rel_day, &rel_hour, &rel_minute, &rel_second);
-                        rel_year = (int)year64;
+                        tiEpochSecondToDate(localSecond, &year64, &relativeMonth, &relativeDay, &relativeHour, &relativeMinute, &relativeSecond);
+                        relativeYear = (int)year64;
                     }
-                    rel_ms = local_nsec / 1000000;
-                    rel_us = (local_nsec / 1000) % 1000;
-                    rel_ns = local_nsec % 1000;
-                    use_iso = 1;
+                    relativeMilliseconds = localNanosecond / 1000000;
+                    relativeMicroseconds = (localNanosecond / 1000) % 1000;
+                    relativeNanoseconds = localNanosecond % 1000;
+                    useIso = 1;
                 }
             }
         }
     }
 
     /* If no relativeTo and either the duration or the unit involves calendar units, throw */
-    if (!has_relativeTo && (has_calendar_units || is_calendar_unit)) {
-        ctx->FreeValue(relativeTo_val);
-        return ctx->ThrowRangeError("a starting point is required for durations with calendar units");
+    if (!has_relativeTo && (hasCalendarUnits || isCalendarUnit)) {
+        context->FreeValue(relativeTo_val);
+        return context->ThrowRangeError("a starting point is required for durations with calendar units");
     }
 
-    js_int128_t total_ns;
+    jsInt128T totalNanoseconds;
     int ty, tm, td, th, tmin, ts, tms, tus, tns;
 
     /* Zero duration always totals to 0, unless ZonedDateTime relativeTo
        requires NudgeToCalendarUnit validation for days. */
     if (s->years == 0 && s->months == 0 && s->weeks == 0 && s->days == 0 &&
         s->hours == 0 && s->minutes == 0 && s->seconds == 0 &&
-        s->milliseconds == 0 && s->microseconds.int128_value == 0 && s->nanoseconds.int128_value == 0) {
-        JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
-        if (zdt && unit_enum == TI_UNIT_DAY) {
-            if (!ti_zoneddatetime_day_boundary_in_range(zdt, 1)) {
-                ctx->FreeValue(relativeTo_val);
-                return ctx->ThrowRangeError("relativeTo outside valid instant range");
+        s->milliseconds == 0 && s->microseconds.int128Value == 0 && s->nanoseconds.int128Value == 0) {
+        JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, jsZoneddatetimeClassId);
+        if (zdt && unitEnum == TI_UNIT_DAY) {
+            if (!tiZoneddatetimeDayBoundaryInRange(zdt, 1)) {
+                context->FreeValue(relativeTo_val);
+                return context->ThrowRangeError("relativeTo outside valid instant range");
             }
         }
-        ctx->FreeValue(relativeTo_val);
-        return ctx->NewFloat64(0);
+        context->FreeValue(relativeTo_val);
+        return context->NewFloat64(0);
     }
 
     /* ZonedDateTime relativeTo with ISO-like calendar: use AddZonedDateTime
@@ -1867,84 +1867,84 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
     {
         JSZonedDateTimeData *zdt = NULL;
         if (has_relativeTo && JS_IsObject(relativeTo_val))
-            zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
+            zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, jsZoneddatetimeClassId);
         if (zdt && (zdt->calendar == CAL_ISO8601 || zdt->calendar == CAL_GREGORY)) {
             JSTimeSpec origin = zdt->ts;
             JSTimeSpec target;
-            JSDurationData add_d = *s;
-            if (ti_zoneddatetime_add_duration_iso(zdt->timeZone, zdt->calendar, origin, &add_d, 1, &target) < 0) {
-                ctx->FreeValue(relativeTo_val);
-                return ctx->ThrowRangeError("total result outside valid ISO range");
+            JSDurationData addDirect = *s;
+            if (tiZoneddatetimeAddDurationIso(zdt->timeZone, zdt->calendar, origin, &addDirect, 1, &target) < 0) {
+                context->FreeValue(relativeTo_val);
+                return context->ThrowRangeError("total result outside valid ISO range");
             }
-            js_int128_t zdt_total_ns = ti_timespec_to_ns(&target)
-                                  - (ti_timespec_to_ns(&origin));
+            jsInt128T zonedDateTimeTotalNanoseconds = tiTimespecToNanoseconds(&target)
+                                  - (tiTimespecToNanoseconds(&origin));
 
-            if (unit_enum == TI_UNIT_DAY) {
+            if (unitEnum == TI_UNIT_DAY) {
                 JSDurationData diff;
-                if (ti_zoneddatetime_difference_iso(zdt->timeZone, zdt->calendar, origin, target, TI_UNIT_DAY, &diff) < 0) {
-                    ctx->FreeValue(relativeTo_val);
-                    return ctx->ThrowRangeError("total result outside valid ISO range");
+                if (tiZoneddatetimeDifferenceIso(zdt->timeZone, zdt->calendar, origin, target, TI_UNIT_DAY, &diff) < 0) {
+                    context->FreeValue(relativeTo_val);
+                    return context->ThrowRangeError("total result outside valid ISO range");
                 }
-                if (duration_total_nudge(zdt->timeZone, zdt->calendar, origin, target, &diff, TI_UNIT_DAY, &total) < 0) {
-                    ctx->FreeValue(relativeTo_val);
-                    return ctx->ThrowRangeError("total result outside valid ISO range");
+                if (durationTotalNudge(zdt->timeZone, zdt->calendar, origin, target, &diff, TI_UNIT_DAY, &total) < 0) {
+                    context->FreeValue(relativeTo_val);
+                    return context->ThrowRangeError("total result outside valid ISO range");
                 }
-                ctx->FreeValue(relativeTo_val);
-                return ctx->NewFloat64(total);
-            } else if (unit_enum == TI_UNIT_YEAR) {
+                context->FreeValue(relativeTo_val);
+                return context->NewFloat64(total);
+            } else if (unitEnum == TI_UNIT_YEAR) {
                 JSDurationData diff;
-                if (ti_zoneddatetime_difference_iso(zdt->timeZone, zdt->calendar, origin, target, TI_UNIT_YEAR, &diff) < 0) {
-                    ctx->FreeValue(relativeTo_val);
-                    return ctx->ThrowRangeError("total result outside valid ISO range");
+                if (tiZoneddatetimeDifferenceIso(zdt->timeZone, zdt->calendar, origin, target, TI_UNIT_YEAR, &diff) < 0) {
+                    context->FreeValue(relativeTo_val);
+                    return context->ThrowRangeError("total result outside valid ISO range");
                 }
-                if (duration_total_nudge(zdt->timeZone, zdt->calendar, origin, target, &diff, TI_UNIT_YEAR, &total) < 0) {
-                    ctx->FreeValue(relativeTo_val);
-                    return ctx->ThrowRangeError("total result outside valid ISO range");
+                if (durationTotalNudge(zdt->timeZone, zdt->calendar, origin, target, &diff, TI_UNIT_YEAR, &total) < 0) {
+                    context->FreeValue(relativeTo_val);
+                    return context->ThrowRangeError("total result outside valid ISO range");
                 }
-                ctx->FreeValue(relativeTo_val);
-                return ctx->NewFloat64(total);
-            } else if (unit_enum == TI_UNIT_MONTH) {
+                context->FreeValue(relativeTo_val);
+                return context->NewFloat64(total);
+            } else if (unitEnum == TI_UNIT_MONTH) {
                 JSDurationData diff;
-                if (ti_zoneddatetime_difference_iso(zdt->timeZone, zdt->calendar, origin, target, TI_UNIT_MONTH, &diff) < 0) {
-                    ctx->FreeValue(relativeTo_val);
-                    return ctx->ThrowRangeError("total result outside valid ISO range");
+                if (tiZoneddatetimeDifferenceIso(zdt->timeZone, zdt->calendar, origin, target, TI_UNIT_MONTH, &diff) < 0) {
+                    context->FreeValue(relativeTo_val);
+                    return context->ThrowRangeError("total result outside valid ISO range");
                 }
-                if (duration_total_nudge(zdt->timeZone, zdt->calendar, origin, target, &diff, TI_UNIT_MONTH, &total) < 0) {
-                    ctx->FreeValue(relativeTo_val);
-                    return ctx->ThrowRangeError("total result outside valid ISO range");
+                if (durationTotalNudge(zdt->timeZone, zdt->calendar, origin, target, &diff, TI_UNIT_MONTH, &total) < 0) {
+                    context->FreeValue(relativeTo_val);
+                    return context->ThrowRangeError("total result outside valid ISO range");
                 }
-                ctx->FreeValue(relativeTo_val);
-                return ctx->NewFloat64(total);
-            } else if (unit_enum == TI_UNIT_WEEK) {
+                context->FreeValue(relativeTo_val);
+                return context->NewFloat64(total);
+            } else if (unitEnum == TI_UNIT_WEEK) {
                 JSDurationData diff;
-                if (ti_zoneddatetime_difference_iso(zdt->timeZone, zdt->calendar, origin, target, TI_UNIT_WEEK, &diff) < 0) {
-                    ctx->FreeValue(relativeTo_val);
-                    return ctx->ThrowRangeError("total result outside valid ISO range");
+                if (tiZoneddatetimeDifferenceIso(zdt->timeZone, zdt->calendar, origin, target, TI_UNIT_WEEK, &diff) < 0) {
+                    context->FreeValue(relativeTo_val);
+                    return context->ThrowRangeError("total result outside valid ISO range");
                 }
-                if (duration_total_nudge(zdt->timeZone, zdt->calendar, origin, target, &diff, TI_UNIT_WEEK, &total) < 0) {
-                    ctx->FreeValue(relativeTo_val);
-                    return ctx->ThrowRangeError("total result outside valid ISO range");
+                if (durationTotalNudge(zdt->timeZone, zdt->calendar, origin, target, &diff, TI_UNIT_WEEK, &total) < 0) {
+                    context->FreeValue(relativeTo_val);
+                    return context->ThrowRangeError("total result outside valid ISO range");
                 }
-                ctx->FreeValue(relativeTo_val);
-                return ctx->NewFloat64(total);
-            } else if (unit_enum == TI_UNIT_HOUR) {
-                total = duration_total_div(zdt_total_ns, 3600000000000ULL);
-            } else if (unit_enum == TI_UNIT_MINUTE) {
-                total = duration_total_div(zdt_total_ns, 60000000000ULL);
-            } else if (unit_enum == TI_UNIT_SECOND) {
-                total = duration_total_div(zdt_total_ns, 1000000000ULL);
-            } else if (unit_enum == TI_UNIT_MILLISECOND) {
-                total = duration_total_div(zdt_total_ns, 1000000ULL);
-            } else if (unit_enum == TI_UNIT_MICROSECOND) {
-                total = duration_total_div(zdt_total_ns, 1000ULL);
-            } else if (unit_enum == TI_UNIT_NANOSECOND) {
-                total = (double)zdt_total_ns;
+                context->FreeValue(relativeTo_val);
+                return context->NewFloat64(total);
+            } else if (unitEnum == TI_UNIT_HOUR) {
+                total = durationTotalDivide(zonedDateTimeTotalNanoseconds, 3600000000000ULL);
+            } else if (unitEnum == TI_UNIT_MINUTE) {
+                total = durationTotalDivide(zonedDateTimeTotalNanoseconds, 60000000000ULL);
+            } else if (unitEnum == TI_UNIT_SECOND) {
+                total = durationTotalDivide(zonedDateTimeTotalNanoseconds, 1000000000ULL);
+            } else if (unitEnum == TI_UNIT_MILLISECOND) {
+                total = durationTotalDivide(zonedDateTimeTotalNanoseconds, 1000000ULL);
+            } else if (unitEnum == TI_UNIT_MICROSECOND) {
+                total = durationTotalDivide(zonedDateTimeTotalNanoseconds, 1000ULL);
+            } else if (unitEnum == TI_UNIT_NANOSECOND) {
+                total = (double)zonedDateTimeTotalNanoseconds;
             } else {
-                ctx->FreeValue(relativeTo_val);
-                return ctx->ThrowRangeError("unit out of range");
+                context->FreeValue(relativeTo_val);
+                return context->ThrowRangeError("unit out of range");
             }
-            ctx->FreeValue(relativeTo_val);
-            return ctx->NewFloat64(total);
+            context->FreeValue(relativeTo_val);
+            return context->NewFloat64(total);
         }
     }
 
@@ -1952,169 +1952,169 @@ static JSValue js_duration_total(JSContext *ctx, JSValueConst this_val,
        floating-point rounding order differences. For ISO calendar relativeTo
        with calendar-unit durations, compute the actual difference between
        relativeTo and relativeTo + duration. */
-    if (has_relativeTo && (has_calendar_units || s->days != 0 || is_calendar_unit) && use_iso) {
-        js_int128_t us_val = s->microseconds.int128_value;
-        js_int128_t ns_val = s->nanoseconds.int128_value;
-        if (ti_iso_datetime_add_duration(
-            rel_year, rel_month, rel_day, rel_hour, rel_minute, rel_second, rel_ms, rel_us, rel_ns,
+    if (has_relativeTo && (hasCalendarUnits || s->days != 0 || isCalendarUnit) && useIso) {
+        jsInt128T microsecondsValue = s->microseconds.int128Value;
+        jsInt128T nanosecondsValue = s->nanoseconds.int128Value;
+        if (tiIsoDatetimeAddDuration(
+            relativeYear, relativeMonth, relativeDay, relativeHour, relativeMinute, relativeSecond, relativeMilliseconds, relativeMicroseconds, relativeNanoseconds,
             s->years, s->months, s->weeks, s->days,
-            s->hours, s->minutes, s->seconds, s->milliseconds, us_val, ns_val,
+            s->hours, s->minutes, s->seconds, s->milliseconds, microsecondsValue, nanosecondsValue,
             &ty, &tm, &td, &th, &tmin, &ts, &tms, &tus, &tns) < 0) {
-                ctx->FreeValue(relativeTo_val);
-                return ctx->ThrowRangeError("total result outside valid ISO range");
+                context->FreeValue(relativeTo_val);
+                return context->ThrowRangeError("total result outside valid ISO range");
             }
-            if (!ti_is_date_within_iso_limits(ty, tm, td)) {
-                ctx->FreeValue(relativeTo_val);
-                return ctx->ThrowRangeError("total result outside valid ISO range");
+            if (!tiIsDateWithinIsoLimits(ty, tm, td)) {
+                context->FreeValue(relativeTo_val);
+                return context->ThrowRangeError("total result outside valid ISO range");
             }
-            if (JS_GetOpaque(relativeTo_val, js_plaindate_class_id)) {
-                if (!pdt_is_within_limits(rel_year, rel_month, rel_day, rel_hour, rel_minute, rel_second, rel_ms, rel_us, rel_ns) ||
-                    !pdt_is_within_limits(ty, tm, td, th, tmin, ts, tms, tus, tns)) {
-                    ctx->FreeValue(relativeTo_val);
-                    return ctx->ThrowRangeError("relativeTo outside valid ISO range");
+            if (JS_GetOpaque(relativeTo_val, jsPlaindateClassId)) {
+                if (!plainDateTimeIsWithinLimits(relativeYear, relativeMonth, relativeDay, relativeHour, relativeMinute, relativeSecond, relativeMilliseconds, relativeMicroseconds, relativeNanoseconds) ||
+                    !plainDateTimeIsWithinLimits(ty, tm, td, th, tmin, ts, tms, tus, tns)) {
+                    context->FreeValue(relativeTo_val);
+                    return context->ThrowRangeError("relativeTo outside valid ISO range");
                 }
             }
             {
-                int64_t rel_sec = pdt_to_ordinal_days(rel_year, rel_month, rel_day) * 86400LL + rel_hour * 3600LL + rel_minute * 60LL + rel_second;
-                int64_t target_sec = pdt_to_ordinal_days(ty, tm, td) * 86400LL + th * 3600LL + tmin * 60LL + ts;
-                js_int128_t rel_epoch_ns = (js_int128_t)rel_sec * 1000000000LL + (js_int128_t)rel_ms * 1000000LL + (js_int128_t)rel_us * 1000LL + (js_int128_t)rel_ns;
-                js_int128_t target_epoch_ns = (js_int128_t)target_sec * 1000000000LL + (js_int128_t)tms * 1000000LL + (js_int128_t)tus * 1000LL + (js_int128_t)tns;
-                total_ns = target_epoch_ns - rel_epoch_ns;
+                int64_t relativeTotalSeconds = plainDateTimeToOrdinalDays(relativeYear, relativeMonth, relativeDay) * 86400LL + relativeHour * 3600LL + relativeMinute * 60LL + relativeSecond;
+                int64_t targetSecond = plainDateTimeToOrdinalDays(ty, tm, td) * 86400LL + th * 3600LL + tmin * 60LL + ts;
+                jsInt128T relativeEpochNanoseconds = (jsInt128T)relativeTotalSeconds * 1000000000LL + (jsInt128T)relativeMilliseconds * 1000000LL + (jsInt128T)relativeMicroseconds * 1000LL + (jsInt128T)relativeNanoseconds;
+                jsInt128T targetEpochNanoseconds = (jsInt128T)targetSecond * 1000000000LL + (jsInt128T)tms * 1000000LL + (jsInt128T)tus * 1000LL + (jsInt128T)tns;
+                totalNanoseconds = targetEpochNanoseconds - relativeEpochNanoseconds;
             }
             /* NudgeToCalendarUnit validation: for calendar units with PlainDate
                or ZonedDateTime, ensure relativeTo + {unit: sign} is within ISO limits. */
-            if (is_calendar_unit && (JS_GetOpaque(relativeTo_val, js_plaindate_class_id) ||
-                                     (js_zoneddatetime_class_id && JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id)))) {
-                int sign = (total_ns > 0) ? 1 : (total_ns < 0) ? -1 : 0;
+            if (isCalendarUnit && (JS_GetOpaque(relativeTo_val, jsPlaindateClassId) ||
+                                     (jsZoneddatetimeClassId && JS_GetOpaque(relativeTo_val, jsZoneddatetimeClassId)))) {
+                int sign = (totalNanoseconds > 0) ? 1 : (totalNanoseconds < 0) ? -1 : 0;
                 if (sign != 0) {
                     int ny, nm, nd;
-                    int64_t add_y = 0, add_m = 0, add_w = 0, add_d = 0;
-                    if (unit_enum == TI_UNIT_YEAR) add_y = sign;
-                    else if (unit_enum == TI_UNIT_MONTH) add_m = sign;
-                    else if (unit_enum == TI_UNIT_WEEK) add_w = sign;
-                    else if (unit_enum == TI_UNIT_DAY) add_d = sign;
-                    if (ti_iso_calendar_date_add(rel_year, rel_month, rel_day, add_y, add_m, add_w, add_d, &ny, &nm, &nd) < 0 ||
-                        !ti_is_date_within_iso_limits(ny, nm, nd)) {
-                        ctx->FreeValue(relativeTo_val);
-                        return ctx->ThrowRangeError("total result outside valid ISO range");
+                    int64_t addY = 0, addM = 0, addW = 0, addDirect = 0;
+                    if (unitEnum == TI_UNIT_YEAR) addY = sign;
+                    else if (unitEnum == TI_UNIT_MONTH) addM = sign;
+                    else if (unitEnum == TI_UNIT_WEEK) addW = sign;
+                    else if (unitEnum == TI_UNIT_DAY) addDirect = sign;
+                    if (tiIsoCalendarDateAdd(relativeYear, relativeMonth, relativeDay, addY, addM, addW, addDirect, &ny, &nm, &nd) < 0 ||
+                        !tiIsDateWithinIsoLimits(ny, nm, nd)) {
+                        context->FreeValue(relativeTo_val);
+                        return context->ThrowRangeError("total result outside valid ISO range");
                     }
                 }
             }
         } else {
-            if (has_relativeTo && use_iso && JS_GetOpaque(relativeTo_val, js_plaindate_class_id)) {
+            if (has_relativeTo && useIso && JS_GetOpaque(relativeTo_val, jsPlaindateClassId)) {
                 int ety, etm, etd, eth, etmin, ets, etms, etus, etns;
-                if (ti_iso_datetime_add_duration(
-                    rel_year, rel_month, rel_day, rel_hour, rel_minute, rel_second, rel_ms, rel_us, rel_ns,
+                if (tiIsoDatetimeAddDuration(
+                    relativeYear, relativeMonth, relativeDay, relativeHour, relativeMinute, relativeSecond, relativeMilliseconds, relativeMicroseconds, relativeNanoseconds,
                     0, 0, 0, 0,
                     s->hours, s->minutes, s->seconds, s->milliseconds,
-                    s->microseconds.int128_value, s->nanoseconds.int128_value,
+                    s->microseconds.int128Value, s->nanoseconds.int128Value,
                     &ety, &etm, &etd, &eth, &etmin, &ets, &etms, &etus, &etns) < 0) {
-                    ctx->FreeValue(relativeTo_val);
-                    return ctx->ThrowRangeError("relativeTo outside valid ISO range");
+                    context->FreeValue(relativeTo_val);
+                    return context->ThrowRangeError("relativeTo outside valid ISO range");
                 }
-                if (!pdt_is_within_limits(rel_year, rel_month, rel_day, rel_hour, rel_minute, rel_second, rel_ms, rel_us, rel_ns) ||
-                    !pdt_is_within_limits(ety, etm, etd, eth, etmin, ets, etms, etus, etns)) {
-                    ctx->FreeValue(relativeTo_val);
-                    return ctx->ThrowRangeError("relativeTo outside valid ISO range");
+                if (!plainDateTimeIsWithinLimits(relativeYear, relativeMonth, relativeDay, relativeHour, relativeMinute, relativeSecond, relativeMilliseconds, relativeMicroseconds, relativeNanoseconds) ||
+                    !plainDateTimeIsWithinLimits(ety, etm, etd, eth, etmin, ets, etms, etus, etns)) {
+                    context->FreeValue(relativeTo_val);
+                    return context->ThrowRangeError("relativeTo outside valid ISO range");
                 }
             }
             {
-                int64_t total_seconds = s->days * 86400LL +
+                int64_t totalSeconds = s->days * 86400LL +
                                         s->hours * 3600LL +
                                         s->minutes * 60LL +
                                         s->seconds;
-                total_ns = (js_int128_t)total_seconds * 1000000000LL +
-                           (js_int128_t)s->milliseconds * 1000000LL +
-                           s->microseconds.int128_value * 1000LL +
-                           s->nanoseconds.int128_value;
+                totalNanoseconds = (jsInt128T)totalSeconds * 1000000000LL +
+                           (jsInt128T)s->milliseconds * 1000000LL +
+                           s->microseconds.int128Value * 1000LL +
+                           s->nanoseconds.int128Value;
             }
         }
 
         /* For ZonedDateTime relativeTo with time-only durations, validate
            that the result epoch nanoseconds are within Instant limits. */
         if (has_relativeTo && JS_IsObject(relativeTo_val)) {
-            JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
+            JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, jsZoneddatetimeClassId);
             if (zdt && s->years == 0 && s->months == 0 && s->weeks == 0 && s->days == 0) {
-                js_int128_t zdt_epoch_ns = ti_timespec_to_ns(&zdt->ts);
-                js_int128_t target_epoch_ns = zdt_epoch_ns + total_ns;
-                js_int128_t limit = (js_int128_t)INSTANT_MAX_SECS * 1000000000LL;
-                if (target_epoch_ns < -limit || target_epoch_ns > limit) {
-                    ctx->FreeValue(relativeTo_val);
-                    return ctx->ThrowRangeError("epoch nanoseconds outside valid limits");
+                jsInt128T zonedDateTimeEpochNanoseconds = tiTimespecToNanoseconds(&zdt->ts);
+                jsInt128T targetEpochNanoseconds = zonedDateTimeEpochNanoseconds + totalNanoseconds;
+                jsInt128T limit = (jsInt128T)INSTANT_MAX_SECS * 1000000000LL;
+                if (targetEpochNanoseconds < -limit || targetEpochNanoseconds > limit) {
+                    context->FreeValue(relativeTo_val);
+                    return context->ThrowRangeError("epoch nanoseconds outside valid limits");
                 }
             }
         }
 
-        if (unit_enum == TI_UNIT_DAY) {
-            total = duration_total_div(total_ns, 86400000000000ULL);
-        } else if (unit_enum == TI_UNIT_HOUR) {
-            total = duration_total_div(total_ns, 3600000000000ULL);
-        } else if (unit_enum == TI_UNIT_MINUTE) {
-            total = duration_total_div(total_ns, 60000000000ULL);
-        } else if (unit_enum == TI_UNIT_SECOND) {
-            total = duration_total_div(total_ns, 1000000000ULL);
-        } else if (unit_enum == TI_UNIT_MILLISECOND) {
-            total = duration_total_div(total_ns, 1000000ULL);
-        } else if (unit_enum == TI_UNIT_MICROSECOND) {
-            total = duration_total_div(total_ns, 1000ULL);
-        } else if (unit_enum == TI_UNIT_NANOSECOND) {
-            total = (double)total_ns;
+        if (unitEnum == TI_UNIT_DAY) {
+            total = durationTotalDivide(totalNanoseconds, 86400000000000ULL);
+        } else if (unitEnum == TI_UNIT_HOUR) {
+            total = durationTotalDivide(totalNanoseconds, 3600000000000ULL);
+        } else if (unitEnum == TI_UNIT_MINUTE) {
+            total = durationTotalDivide(totalNanoseconds, 60000000000ULL);
+        } else if (unitEnum == TI_UNIT_SECOND) {
+            total = durationTotalDivide(totalNanoseconds, 1000000000ULL);
+        } else if (unitEnum == TI_UNIT_MILLISECOND) {
+            total = durationTotalDivide(totalNanoseconds, 1000000ULL);
+        } else if (unitEnum == TI_UNIT_MICROSECOND) {
+            total = durationTotalDivide(totalNanoseconds, 1000ULL);
+        } else if (unitEnum == TI_UNIT_NANOSECOND) {
+            total = (double)totalNanoseconds;
         } else {
             /* Not a fixed-length time unit, fall through to calendar unit checks */
-            goto calendar_units;
+            goto calendarUnits;
         }
 
-    ctx->FreeValue(relativeTo_val);
-    return ctx->NewFloat64(total);
+    context->FreeValue(relativeTo_val);
+    return context->NewFloat64(total);
 
-calendar_units:
-    if (has_relativeTo && use_iso) {
-        int64_t rel_time_ns = (int64_t)rel_hour * 3600000000000LL
-                            + (int64_t)rel_minute * 60000000000LL
-                            + (int64_t)rel_second * 1000000000LL
-                            + (int64_t)rel_ms * 1000000LL
-                            + (int64_t)rel_us * 1000LL
-                            + (int64_t)rel_ns;
-        int64_t target_time_ns = (int64_t)th * 3600000000000LL
+calendarUnits:
+    if (has_relativeTo && useIso) {
+        int64_t relativeTimeNanoseconds = (int64_t)relativeHour * 3600000000000LL
+                            + (int64_t)relativeMinute * 60000000000LL
+                            + (int64_t)relativeSecond * 1000000000LL
+                            + (int64_t)relativeMilliseconds * 1000000LL
+                            + (int64_t)relativeMicroseconds * 1000LL
+                            + (int64_t)relativeNanoseconds;
+        int64_t targetTimeNanoseconds = (int64_t)th * 3600000000000LL
                                + (int64_t)tmin * 60000000000LL
                                + (int64_t)ts * 1000000000LL
                                + (int64_t)tms * 1000000LL
                                + (int64_t)tus * 1000LL
                                + (int64_t)tns;
-        total = ti_iso_total_in_unit(rel_year, rel_month, rel_day, ty, tm, td, unit_enum, rel_time_ns, target_time_ns);
-        ctx->FreeValue(relativeTo_val);
-        return ctx->NewFloat64(total);
+        total = tiIsoTotalInUnit(relativeYear, relativeMonth, relativeDay, ty, tm, td, unitEnum, relativeTimeNanoseconds, targetTimeNanoseconds);
+        context->FreeValue(relativeTo_val);
+        return context->NewFloat64(total);
     }
 
-    goto fail_range;
+    goto failRange;
 
-fail_range:
-    ctx->FreeValue(relativeTo_val);
-    return ctx->ThrowRangeError("unit out of range");
+failRange:
+    context->FreeValue(relativeTo_val);
+    return context->ThrowRangeError("unit out of range");
 fail:
-    ctx->FreeValue(relativeTo_val);
+    context->FreeValue(relativeTo_val);
     return JS_EXCEPTION;
 }
 
-static void duration_balance_subseconds(JSDurationData *d)
+static void durationBalanceSubseconds(JSDurationData *d)
 {
-    js_int128_t total_ns;
+    jsInt128T totalNanoseconds;
     /* Balance nanoseconds -> microseconds -> milliseconds -> seconds only */
-    total_ns = d->nanoseconds.int128_value;
-    d->nanoseconds.int128_value = total_ns % 1000;
-    d->microseconds.int128_value += total_ns / 1000;
+    totalNanoseconds = d->nanoseconds.int128Value;
+    d->nanoseconds.int128Value = totalNanoseconds % 1000;
+    d->microseconds.int128Value += totalNanoseconds / 1000;
     
-    total_ns = d->microseconds.int128_value;
-    d->microseconds.int128_value = total_ns % 1000;
-    d->milliseconds += (int64_t)(total_ns / 1000);
+    totalNanoseconds = d->microseconds.int128Value;
+    d->microseconds.int128Value = totalNanoseconds % 1000;
+    d->milliseconds += (int64_t)(totalNanoseconds / 1000);
     
-    total_ns = d->milliseconds;
-    d->milliseconds = (int64_t)(total_ns % 1000);
-    d->seconds += (int64_t)(total_ns / 1000);
+    totalNanoseconds = d->milliseconds;
+    d->milliseconds = (int64_t)(totalNanoseconds % 1000);
+    d->seconds += (int64_t)(totalNanoseconds / 1000);
 }
 
 /* Temporal.Duration.prototype.toString */
-static int duration_sign(const JSDurationData *d)
+static int durationSign(const JSDurationData *d)
 {
     if (d->years < 0) return -1;
     if (d->years > 0) return 1;
@@ -2132,16 +2132,16 @@ static int duration_sign(const JSDurationData *d)
     if (d->seconds > 0) return 1;
     if (d->milliseconds < 0) return -1;
     if (d->milliseconds > 0) return 1;
-    if (d->microseconds.int128_value < 0) return -1;
-    if (d->microseconds.int128_value > 0) return 1;
-    if (d->nanoseconds.int128_value < 0) return -1;
-    if (d->nanoseconds.int128_value > 0) return 1;
+    if (d->microseconds.int128Value < 0) return -1;
+    if (d->microseconds.int128Value > 0) return 1;
+    if (d->nanoseconds.int128Value < 0) return -1;
+    if (d->nanoseconds.int128Value > 0) return 1;
     return 0;
 }
 
-static js_int128_t round_int128_to_increment(js_int128_t x, js_int128_t increment, TIRoundingMode mode)
+static jsInt128T roundInt128ToIncrement(jsInt128T x, jsInt128T increment, TIRoundingMode mode)
 {
-    js_int128_t q, r, q_euclid, r_euclid, result;
+    jsInt128T q, r, qEuclid, rEuclid, result;
 
     if (increment == 1)
         return x;
@@ -2150,53 +2150,53 @@ static js_int128_t round_int128_to_increment(js_int128_t x, js_int128_t incremen
     r = x % increment;
 
     if (r < 0) {
-        q_euclid = q - 1;
-        r_euclid = r + increment;
+        qEuclid = q - 1;
+        rEuclid = r + increment;
     } else {
-        q_euclid = q;
-        r_euclid = r;
+        qEuclid = q;
+        rEuclid = r;
     }
 
-    if (r_euclid == 0)
+    if (rEuclid == 0)
         return x;
 
     switch (mode) {
     case ROUND_CEIL:
-        result = (q_euclid + 1) * increment;
+        result = (qEuclid + 1) * increment;
         break;
     case ROUND_FLOOR:
-        result = q_euclid * increment;
+        result = qEuclid * increment;
         break;
     case ROUND_TRUNC:
-        result = (x >= 0 ? q_euclid : (q_euclid + 1)) * increment;
+        result = (x >= 0 ? qEuclid : (qEuclid + 1)) * increment;
         break;
     case ROUND_EXPAND:
-        result = (x >= 0 ? (q_euclid + 1) : q_euclid) * increment;
+        result = (x >= 0 ? (qEuclid + 1) : qEuclid) * increment;
         break;
     case ROUND_HALF_EVEN:
-        if (r_euclid * 2 < increment)
-            result = q_euclid * increment;
-        else if (r_euclid * 2 > increment)
-            result = (q_euclid + 1) * increment;
+        if (rEuclid * 2 < increment)
+            result = qEuclid * increment;
+        else if (rEuclid * 2 > increment)
+            result = (qEuclid + 1) * increment;
         else
-            result = ((q_euclid % 2) == 0) ? q_euclid * increment : (q_euclid + 1) * increment;
+            result = ((qEuclid % 2) == 0) ? qEuclid * increment : (qEuclid + 1) * increment;
         break;
     case ROUND_HALF_CEIL:
-        result = (r_euclid * 2 < increment) ? q_euclid * increment : (q_euclid + 1) * increment;
+        result = (rEuclid * 2 < increment) ? qEuclid * increment : (qEuclid + 1) * increment;
         break;
     case ROUND_HALF_FLOOR:
-        result = (r_euclid * 2 <= increment) ? q_euclid * increment : (q_euclid + 1) * increment;
+        result = (rEuclid * 2 <= increment) ? qEuclid * increment : (qEuclid + 1) * increment;
         break;
     case ROUND_HALF_EXPAND:
-        result = (r_euclid * 2 < increment) ? q_euclid * increment : (q_euclid + 1) * increment;
+        result = (rEuclid * 2 < increment) ? qEuclid * increment : (qEuclid + 1) * increment;
         break;
     case ROUND_HALF_TRUNC:
-        if (r_euclid * 2 < increment)
-            result = q_euclid * increment;
-        else if (r_euclid * 2 > increment)
-            result = (q_euclid + 1) * increment;
+        if (rEuclid * 2 < increment)
+            result = qEuclid * increment;
+        else if (rEuclid * 2 > increment)
+            result = (qEuclid + 1) * increment;
         else
-            result = (x >= 0 ? q_euclid : (q_euclid + 1)) * increment;
+            result = (x >= 0 ? qEuclid : (qEuclid + 1)) * increment;
         break;
     default:
         result = x;
@@ -2205,44 +2205,44 @@ static js_int128_t round_int128_to_increment(js_int128_t x, js_int128_t incremen
     return result;
 }
 
-static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
-                                     int argc, JSValueConst *argv)
+static JSValue js_duration_toString(JSContext *context, JSValueConst thisValue,
+                                     int argumentCount, JSValueConst *argumentValues)
 {
     JSDurationData *s;
     JSDurationData d;
-    DynBuf dbuf;
+    DynBuf dynamicBuffer;
     JSValue options = JS_UNDEFINED;
     int precision = -1; /* -1 = auto, 0-9 = digits */
     TIRoundingMode roundingMode = ROUND_TRUNC;
     int has_smallestUnit = 0;
     TIUnit smallestUnit = TI_UNIT_INVALID;
-    int64_t increment_ns = 1;
-    int needs_rounding = 0;
-    js_int128_t total_ns, rounded_ns;
+    int64_t incrementNanoseconds = 1;
+    int needsRounding = 0;
+    jsInt128T totalNanoseconds, roundedNanoseconds;
 
-    s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
+    s = (JSDurationData*)context->GetOpaque2(thisValue, jsDurationClassId);
     if (!s)
         return JS_EXCEPTION;
 
     /* Step 3: GetOptionsObject */
-    if (argc >= 1 && !JS_IsUndefined(argv[0])) {
-        if (!JS_IsObject(argv[0]))
-            return ctx->ThrowTypeError("options must be an object");
-        options = ctx->DupValue(argv[0]);
+    if (argumentCount >= 1 && !JS_IsUndefined(argumentValues[0])) {
+        if (!JS_IsObject(argumentValues[0]))
+            return context->ThrowTypeError("options must be an object");
+        options = context->DupValue(argumentValues[0]);
     }
 
     /* Read fractionalSecondDigits */
     if (!JS_IsUndefined(options)) {
-        if (ti_get_fractional_second_digits_option(ctx, options, &precision) < 0) {
-            ctx->FreeValue(options);
+        if (tiGetFractionalSecondDigitsOption(context, options, &precision) < 0) {
+            context->FreeValue(options);
             return JS_EXCEPTION;
         }
     }
 
     /* Read roundingMode */
     if (!JS_IsUndefined(options)) {
-        if (ti_get_rounding_mode_option_default(ctx, options, &roundingMode, ROUND_TRUNC) < 0) {
-            ctx->FreeValue(options);
+        if (tiGetRoundingModeOptionDefault(context, options, &roundingMode, ROUND_TRUNC) < 0) {
+            context->FreeValue(options);
             return JS_EXCEPTION;
         }
     }
@@ -2250,8 +2250,8 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
     /* Read smallestUnit */
     if (!JS_IsUndefined(options)) {
         TIUnit unit;
-        if (ti_parse_unit_option(ctx, options, CSTR("smallestUnit"), &unit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
-            ctx->FreeValue(options);
+        if (tiParseUnitOption(context, options, CSTR("smallestUnit"), &unit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
+            context->FreeValue(options);
             return JS_EXCEPTION;
         }
         if (unit != TI_UNIT_INVALID) {
@@ -2260,20 +2260,20 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
         }
     }
 
-    ctx->FreeValue(options);
+    context->FreeValue(options);
 
     /* Validate smallestUnit */
     if (has_smallestUnit) {
         if (smallestUnit == TI_UNIT_INVALID) {
-            return ctx->ThrowRangeError("invalid smallestUnit");
+            return context->ThrowRangeError("invalid smallestUnit");
         }
         /* Duration toString: hour and minute are invalid */
         if (smallestUnit == TI_UNIT_HOUR || smallestUnit == TI_UNIT_MINUTE) {
-            return ctx->ThrowRangeError("invalid smallestUnit");
+            return context->ThrowRangeError("invalid smallestUnit");
         }
         /* Must be a time unit (second, ms, us, ns) */
         if (smallestUnit < TI_UNIT_SECOND || smallestUnit > TI_UNIT_NANOSECOND) {
-            return ctx->ThrowRangeError("invalid smallestUnit");
+            return context->ThrowRangeError("invalid smallestUnit");
         }
         /* smallestUnit overrides fractionalSecondDigits */
         switch (smallestUnit) {
@@ -2287,53 +2287,53 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
 
     /* Compute increment in nanoseconds */
     if (precision == -1) {
-        increment_ns = 1;
+        incrementNanoseconds = 1;
     } else {
-        static const int64_t inc_table[10] = {
+        static const int64_t incrementTable[10] = {
             1000000000LL, 100000000LL, 10000000LL, 1000000LL,
             100000LL, 10000LL, 1000LL, 100LL, 10LL, 1LL
         };
-        increment_ns = inc_table[precision];
+        incrementNanoseconds = incrementTable[precision];
     }
 
     /* Determine if rounding is needed */
-    if (increment_ns == 1) {
-        needs_rounding = 0;
+    if (incrementNanoseconds == 1) {
+        needsRounding = 0;
     } else {
-        needs_rounding = 1;
+        needsRounding = 1;
     }
 
     d = *s;
-    duration_round_fields_to_float64(&d);
-    duration_balance_subseconds(&d);
+    durationRoundFieldsToFloat64(&d);
+    durationBalanceSubseconds(&d);
 
-    if (needs_rounding) {
+    if (needsRounding) {
         /* Convert time components to total nanoseconds */
         {
-            int64_t total_seconds = d.hours * 3600LL + d.minutes * 60LL + d.seconds;
-            total_ns = (js_int128_t)total_seconds * 1000000000LL;
-            total_ns += (js_int128_t)d.milliseconds * 1000000LL;
-            total_ns += d.microseconds.int128_value * 1000LL;
-            total_ns += d.nanoseconds.int128_value;
+            int64_t totalSeconds = d.hours * 3600LL + d.minutes * 60LL + d.seconds;
+            totalNanoseconds = (jsInt128T)totalSeconds * 1000000000LL;
+            totalNanoseconds += (jsInt128T)d.milliseconds * 1000000LL;
+            totalNanoseconds += d.microseconds.int128Value * 1000LL;
+            totalNanoseconds += d.nanoseconds.int128Value;
         }
 
         /* Round to increment */
-        rounded_ns = round_int128_to_increment(total_ns, increment_ns, roundingMode);
+        roundedNanoseconds = roundInt128ToIncrement(totalNanoseconds, incrementNanoseconds, roundingMode);
 
         /* Check maxTimeDuration */
         {
-            const js_int128_t MAX_TIME_DURATION = (((js_int128_t)9007199254740992LL) * 1000000000LL) - 1;
-            if (rounded_ns < 0) {
-                if (-rounded_ns > MAX_TIME_DURATION)
-                    return ctx->ThrowRangeError("rounded duration out of range");
+            const jsInt128T MAX_TIME_DURATION = (((jsInt128T)9007199254740992LL) * 1000000000LL) - 1;
+            if (roundedNanoseconds < 0) {
+                if (-roundedNanoseconds > MAX_TIME_DURATION)
+                    return context->ThrowRangeError("rounded duration out of range");
             } else {
-                if (rounded_ns > MAX_TIME_DURATION)
-                    return ctx->ThrowRangeError("rounded duration out of range");
+                if (roundedNanoseconds > MAX_TIME_DURATION)
+                    return context->ThrowRangeError("rounded duration out of range");
             }
         }
 
         /* Determine roundedLargestUnit */
-        TIUnit largestUnit = duration_get_largest_unit(&d);
+        TIUnit largestUnit = durationGetLargestUnit(&d);
         TIUnit roundedLargestUnit;
         if (largestUnit == TI_UNIT_YEAR || largestUnit == TI_UNIT_MONTH ||
             largestUnit == TI_UNIT_WEEK || largestUnit == TI_UNIT_DAY) {
@@ -2351,170 +2351,170 @@ static JSValue js_duration_toString(JSContext *ctx, JSValueConst this_val,
         d.minutes = 0;
         d.seconds = 0;
         d.milliseconds = 0;
-        d.microseconds.int128_value = 0;
-        d.nanoseconds.int128_value = rounded_ns;
+        d.microseconds.int128Value = 0;
+        d.nanoseconds.int128Value = roundedNanoseconds;
 
         /* Balance time components up to roundedLargestUnit */
-        ti_balance_time_duration(&d, roundedLargestUnit);
+        tiBalanceTimeDuration(&d, roundedLargestUnit);
 
         /* Check if result is out of range */
-        if (duration_is_out_of_range(&d))
-            return ctx->ThrowRangeError("rounded duration out of range");
+        if (durationIsOutOfRange(&d))
+            return context->ThrowRangeError("rounded duration out of range");
     }
 
     /* Format using TemporalDurationToString */
-    dbuf_init2(&dbuf, ctx, (DynBufReallocFunc *)js_realloc);
-    if (dbuf_error(&dbuf))
+    dynamicBufferInit2(&dynamicBuffer, context, (DynBufReallocFunc *)jsReallocate);
+    if (dynamicBufferError(&dynamicBuffer))
         return JS_EXCEPTION;
 
     {
-        int sign = duration_sign(&d);
-        int has_time = 0;
-        char time_buf[256];
-        int time_len = 0;
+        int sign = durationSign(&d);
+        int hasTime = 0;
+        char timeBuffer[256];
+        int timeLength = 0;
 
         /* Compute time part first */
         if (d.hours != 0) {
-            has_time = 1;
-            time_len += snprintf(time_buf + time_len, sizeof(time_buf) - (size_t)time_len,
+            hasTime = 1;
+            timeLength += snprintf(timeBuffer + timeLength, sizeof(timeBuffer) - (size_t)timeLength,
                                  "%" PRIi64 "H", d.hours < 0 ? -d.hours : d.hours);
         }
         if (d.minutes != 0) {
-            has_time = 1;
-            time_len += snprintf(time_buf + time_len, sizeof(time_buf) - (size_t)time_len,
+            hasTime = 1;
+            timeLength += snprintf(timeBuffer + timeLength, sizeof(timeBuffer) - (size_t)timeLength,
                                  "%" PRIi64 "M", d.minutes < 0 ? -d.minutes : d.minutes);
         }
 
         /* Determine zeroMinutesAndHigher */
         int zeroMinutesAndHigher = 0;
-        TIUnit defaultLargestUnit = duration_get_largest_unit(&d);
+        TIUnit defaultLargestUnit = durationGetLargestUnit(&d);
         if (defaultLargestUnit == TI_UNIT_SECOND || defaultLargestUnit == TI_UNIT_MILLISECOND ||
             defaultLargestUnit == TI_UNIT_MICROSECOND || defaultLargestUnit == TI_UNIT_NANOSECOND) {
             zeroMinutesAndHigher = 1;
         }
 
         /* secondsDuration = time components from seconds down */
-        js_int128_t secondsDuration = (js_int128_t)d.seconds * 1000000000LL +
-                                   (js_int128_t)d.milliseconds * 1000000LL +
-                                   d.microseconds.int128_value * 1000LL +
-                                   d.nanoseconds.int128_value;
+        jsInt128T secondsDuration = (jsInt128T)d.seconds * 1000000000LL +
+                                   (jsInt128T)d.milliseconds * 1000000LL +
+                                   d.microseconds.int128Value * 1000LL +
+                                   d.nanoseconds.int128Value;
 
         if (secondsDuration != 0 || zeroMinutesAndHigher || precision != -1) {
-            has_time = 1;
-            js_int128_t sec128 = secondsDuration / 1000000000LL;
+            hasTime = 1;
+            jsInt128T sec128 = secondsDuration / 1000000000LL;
             if (sec128 < 0) sec128 = -sec128;
             int64_t sec = (int64_t)sec128;
 
-            js_int128_t subsec128 = secondsDuration % 1000000000LL;
+            jsInt128T subsec128 = secondsDuration % 1000000000LL;
             if (subsec128 < 0) subsec128 = -subsec128;
-            int64_t subsec_ns = (int64_t)subsec128;
+            int64_t subsecNanoseconds = (int64_t)subsec128;
 
-            time_len += snprintf(time_buf + time_len, sizeof(time_buf) - (size_t)time_len,
+            timeLength += snprintf(timeBuffer + timeLength, sizeof(timeBuffer) - (size_t)timeLength,
                                  "%" PRIi64, sec);
 
             /* FormatFractionalSeconds */
             if (precision == -1) {
                 /* auto */
-                if (subsec_ns != 0) {
+                if (subsecNanoseconds != 0) {
                     char frac[16];
-                    snprintf(frac, sizeof(frac), "%09" PRIi64, subsec_ns);
-                    int frac_len = 9;
-                    while (frac_len > 0 && frac[frac_len - 1] == '0')
-                        frac_len--;
-                    frac[frac_len] = '\0';
-                    time_len += snprintf(time_buf + time_len, sizeof(time_buf) - (size_t)time_len,
+                    snprintf(frac, sizeof(frac), "%09" PRIi64, subsecNanoseconds);
+                    int fracLength = 9;
+                    while (fracLength > 0 && frac[fracLength - 1] == '0')
+                        fracLength--;
+                    frac[fracLength] = '\0';
+                    timeLength += snprintf(timeBuffer + timeLength, sizeof(timeBuffer) - (size_t)timeLength,
                                          ".%s", frac);
                 }
             } else if (precision > 0) {
                 char frac[16];
-                snprintf(frac, sizeof(frac), "%09" PRIi64, subsec_ns);
+                snprintf(frac, sizeof(frac), "%09" PRIi64, subsecNanoseconds);
                 frac[precision] = '\0';
-                time_len += snprintf(time_buf + time_len, sizeof(time_buf) - (size_t)time_len,
+                timeLength += snprintf(timeBuffer + timeLength, sizeof(timeBuffer) - (size_t)timeLength,
                                      ".%s", frac);
             }
-            time_len += snprintf(time_buf + time_len, sizeof(time_buf) - (size_t)time_len, "S");
+            timeLength += snprintf(timeBuffer + timeLength, sizeof(timeBuffer) - (size_t)timeLength, "S");
         }
 
         /* Output sign and date part */
         if (sign < 0)
-            dbuf_putstr(&dbuf, "-");
-        dbuf_putstr(&dbuf, "P");
+            dynamicBufferPutstr(&dynamicBuffer, "-");
+        dynamicBufferPutstr(&dynamicBuffer, "P");
 
         if (d.years != 0)
-            dbuf_printf(&dbuf, "%" PRIi64 "Y", d.years < 0 ? -d.years : d.years);
+            dynamicBufferPrintf(&dynamicBuffer, "%" PRIi64 "Y", d.years < 0 ? -d.years : d.years);
         if (d.months != 0)
-            dbuf_printf(&dbuf, "%" PRIi64 "M", d.months < 0 ? -d.months : d.months);
+            dynamicBufferPrintf(&dynamicBuffer, "%" PRIi64 "M", d.months < 0 ? -d.months : d.months);
         if (d.weeks != 0)
-            dbuf_printf(&dbuf, "%" PRIi64 "W", d.weeks < 0 ? -d.weeks : d.weeks);
+            dynamicBufferPrintf(&dynamicBuffer, "%" PRIi64 "W", d.weeks < 0 ? -d.weeks : d.weeks);
         if (d.days != 0)
-            dbuf_printf(&dbuf, "%" PRIi64 "D", d.days < 0 ? -d.days : d.days);
+            dynamicBufferPrintf(&dynamicBuffer, "%" PRIi64 "D", d.days < 0 ? -d.days : d.days);
 
-        if (has_time) {
-            dbuf_putstr(&dbuf, "T");
-            dbuf_putstr(&dbuf, time_buf);
+        if (hasTime) {
+            dynamicBufferPutstr(&dynamicBuffer, "T");
+            dynamicBufferPutstr(&dynamicBuffer, timeBuffer);
         }
     }
 
-    dbuf_putc(&dbuf, '\0');
-    if (dbuf_error(&dbuf)) {
-        dbuf_free(&dbuf);
-        return ctx->ThrowOutOfMemory();
+    dynamicBufferPutc(&dynamicBuffer, '\0');
+    if (dynamicBufferError(&dynamicBuffer)) {
+        dynamicBufferFree(&dynamicBuffer);
+        return context->ThrowOutOfMemory();
     }
     {
-        JSValue ret = ctx->NewString(CString::FromNul((const char *)dbuf.buf, dbuf.size));
-        dbuf_free(&dbuf);
-        return ret;
+        JSValue returnValue = context->NewString(CString::FromNul((const char *)dynamicBuffer.buffer, dynamicBuffer.size));
+        dynamicBufferFree(&dynamicBuffer);
+        return returnValue;
     }
 }
-static JSValue js_duration_toJSON(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv)
+static JSValue js_duration_toJSON(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    (void)argv;
-    return js_duration_toString(ctx, this_val, 0, NULL);
+    (void)argumentCount;
+    (void)argumentValues;
+    return js_duration_toString(context, thisValue, 0, NULL);
 }
 
-static JSValue js_duration_toLocaleString(JSContext *ctx, JSValueConst this_val,
-                                           int argc, JSValueConst *argv)
+static JSValue js_duration_toLocaleString(JSContext *context, JSValueConst thisValue,
+                                           int argumentCount, JSValueConst *argumentValues)
 {
     JSDurationData *s;
-    JSValue df_ctor, df_obj, result;
-    JSValue args[2];
+    JSValue dfConstructor, dfObject, result;
+    JSValue arguments[2];
     int i;
 
-    s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
+    s = (JSDurationData*)context->GetOpaque2(thisValue, jsDurationClassId);
     if (!s)
         return JS_EXCEPTION;
 
-    df_ctor = ctx->GetContextValue(JS_INTL_CTOR_DURATIONFORMAT);
+    dfConstructor = context->GetContextValue(JS_INTL_CTOR_DURATIONFORMAT);
 
-    for (i = 0; i < argc && i < 2; i++)
-        args[i] = argv[i];
+    for (i = 0; i < argumentCount && i < 2; i++)
+        arguments[i] = argumentValues[i];
     for (; i < 2; i++)
-        args[i] = JS_UNDEFINED;
+        arguments[i] = JS_UNDEFINED;
 
-    df_obj = ctx->CallConstructor(df_ctor, argc, args);
-    ctx->FreeValue(df_ctor);
-    if (JS_IsException(df_obj))
+    dfObject = context->CallConstructor(dfConstructor, argumentCount, arguments);
+    context->FreeValue(dfConstructor);
+    if (JS_IsException(dfObject))
         return JS_EXCEPTION;
 
     {
-        JSValue format_fn = ctx->GetPropertyStr(df_obj, CSTR("format"));
-        if (JS_IsException(format_fn)) {
-            ctx->FreeValue(format_fn);
-            ctx->FreeValue(df_obj);
+        JSValue formatFunction = context->GetPropertyStr(dfObject, CSTR("format"));
+        if (JS_IsException(formatFunction)) {
+            context->FreeValue(formatFunction);
+            context->FreeValue(dfObject);
             return JS_EXCEPTION;
         }
-        JSValue dur = ctx->DupValue(this_val);
-        result = ctx->Call(format_fn, df_obj, 1, &dur);
-        ctx->FreeValue(format_fn);
-        ctx->FreeValue(dur);
+        JSValue dur = context->DupValue(thisValue);
+        result = context->Call(formatFunction, dfObject, 1, &dur);
+        context->FreeValue(formatFunction);
+        context->FreeValue(dur);
     }
-    ctx->FreeValue(df_obj);
+    context->FreeValue(dfObject);
     return result;
 }
 
-static int64_t ti_unit_to_nanoseconds(TIUnit unit)
+static int64_t durationUnitToNanoseconds(TIUnit unit)
 {
     switch (unit) {
     case TI_UNIT_DAY: return 86400000000000LL;
@@ -2528,189 +2528,189 @@ static int64_t ti_unit_to_nanoseconds(TIUnit unit)
     }
 }
 
-static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv)
+static JSValue jsDurationRound(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
+    (void)argumentCount;
     JSDurationData *s;
     JSValue options, relativeTo_val = JS_UNDEFINED;
     const char *smallestUnit = NULL;
     TIRoundingMode mode = ROUND_HALF_EXPAND;
     int64_t roundingIncrement = 1;
     TIUnit unit = TI_UNIT_INVALID;
-    js_int128_t total_ns, rounded_ns, unit_ns, inc_ns, day_time_ns;
-    int64_t time_ns;
+    jsInt128T totalNanoseconds, roundedNanoseconds, unitNanoseconds, incrementNanoseconds, dayTimeNanoseconds;
+    int64_t timeNanoseconds;
     JSDurationData result = {0};
     int has_relativeTo = 0;
     TIUnit largestUnit = TI_UNIT_INVALID;
 
-    s = (JSDurationData*)ctx->GetOpaque2(this_val, js_duration_class_id);
+    s = (JSDurationData*)context->GetOpaque2(thisValue, jsDurationClassId);
     if (!s)
         return JS_EXCEPTION;
 
-    if (JS_IsUndefined(argv[0]))
-        return ctx->ThrowTypeError("roundTo is required");
+    if (JS_IsUndefined(argumentValues[0]))
+        return context->ThrowTypeError("roundTo is required");
 
-    if (JS_IsString(argv[0])) {
+    if (JS_IsString(argumentValues[0])) {
         /* If argument is a string, use it as smallestUnit */
-        size_t su_len;
-        smallestUnit = ctx->ToCStringLen(&su_len, argv[0]);
+        size_t suLength;
+        smallestUnit = context->ToCStringLen(&suLength, argumentValues[0]);
         if (!smallestUnit)
             return JS_EXCEPTION;
-        options = ctx->NewObjectProto(JS_NULL);
+        options = context->NewObjectProto(JS_NULL);
         if (JS_IsException(options)) {
-            ctx->FreeCString(smallestUnit);
+            context->FreeCString(smallestUnit);
             return JS_EXCEPTION;
         }
         {
-            JSValue su_str = ctx->NewStringLen(smallestUnit, su_len);
-            ctx->FreeCString(smallestUnit);
-            if (JS_IsException(su_str)) {
-                ctx->FreeValue(options);
+            JSValue suString = context->NewStringLen(smallestUnit, suLength);
+            context->FreeCString(smallestUnit);
+            if (JS_IsException(suString)) {
+                context->FreeValue(options);
                 return JS_EXCEPTION;
             }
-            if (ctx->SetPropertyStr(options, CSTR("smallestUnit"), su_str) < 0) {
-                ctx->FreeValue(options);
+            if (context->SetPropertyStr(options, CSTR("smallestUnit"), suString) < 0) {
+                context->FreeValue(options);
                 return JS_EXCEPTION;
             }
         }
-    } else if (JS_IsObject(argv[0])) {
-        options = ctx->ToObject(argv[0]);
+    } else if (JS_IsObject(argumentValues[0])) {
+        options = context->ToObject(argumentValues[0]);
         if (JS_IsException(options))
             return JS_EXCEPTION;
     } else {
-        return ctx->ThrowTypeError("roundTo must be a string or object");
+        return context->ThrowTypeError("roundTo must be a string or object");
     }
 
     {
-        int has_smallest_unit = 0, has_largest_unit = 0;
-        if (ti_parse_unit_option(ctx, options, CSTR("largestUnit"), &largestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED | TI_UNIT_OPT_ALLOW_AUTO, TI_UNIT_INVALID) < 0) {
-            ctx->FreeValue(options);
-            ctx->FreeValue(relativeTo_val);
+        int hasSmallestUnit = 0, hasLargestUnit = 0;
+        if (tiParseUnitOption(context, options, CSTR("largestUnit"), &largestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED | TI_UNIT_OPT_ALLOW_AUTO, TI_UNIT_INVALID) < 0) {
+            context->FreeValue(options);
+            context->FreeValue(relativeTo_val);
             return JS_EXCEPTION;
         }
-        has_largest_unit = (largestUnit != TI_UNIT_INVALID);
+        hasLargestUnit = (largestUnit != TI_UNIT_INVALID);
 
         /* Read and validate relativeTo */
         {
-            JSValue rt = ctx->GetPropertyStr(options, CSTR("relativeTo"));
-            if (JS_IsException(rt)) {
-                ctx->FreeValue(options);
-                ctx->FreeValue(relativeTo_val);
+            JSValue runtime = context->GetPropertyStr(options, CSTR("relativeTo"));
+            if (JS_IsException(runtime)) {
+                context->FreeValue(options);
+                context->FreeValue(relativeTo_val);
                 return JS_EXCEPTION;
             }
-            if (!JS_IsUndefined(rt)) {
+            if (!JS_IsUndefined(runtime)) {
                 has_relativeTo = 1;
-                if (JS_IsString(rt)) {
-                    const char *rt_str = ctx->ToCString(rt);
+                if (JS_IsString(runtime)) {
+                    const char *rt_str = context->ToCString(runtime);
                     if (!rt_str) {
-                        ctx->FreeValue(rt);
-                        ctx->FreeValue(options);
-                        ctx->FreeValue(relativeTo_val);
+                        context->FreeValue(runtime);
+                        context->FreeValue(options);
+                        context->FreeValue(relativeTo_val);
                         return JS_EXCEPTION;
                     }
-                    if (ti_is_minus_zero_year(rt_str)) {
-                        ctx->FreeCString(rt_str);
-                        ctx->FreeValue(rt);
-                        ctx->FreeValue(options);
-                        ctx->FreeValue(relativeTo_val);
-                        return ctx->ThrowRangeError("minus zero year is not allowed");
+                    if (tiIsMinusZeroYear(rt_str)) {
+                        context->FreeCString(rt_str);
+                        context->FreeValue(runtime);
+                        context->FreeValue(options);
+                        context->FreeValue(relativeTo_val);
+                        return context->ThrowRangeError("minus zero year is not allowed");
                     }
-                    ctx->FreeValue(rt);
-                    rt = ti_to_temporal_relative_to_string(ctx, rt_str);
-                    ctx->FreeCString(rt_str);
-                    if (JS_IsException(rt)) {
-                        ctx->FreeValue(options);
-                        ctx->FreeValue(relativeTo_val);
+                    context->FreeValue(runtime);
+                    runtime = tiToTemporalRelativeToString(context, rt_str);
+                    context->FreeCString(rt_str);
+                    if (JS_IsException(runtime)) {
+                        context->FreeValue(options);
+                        context->FreeValue(relativeTo_val);
                         return JS_EXCEPTION;
                     }
-                    relativeTo_val = rt;
-                } else if (JS_IsObject(rt)) {
-                    JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(rt, js_plaindatetime_class_id);
+                    relativeTo_val = runtime;
+                } else if (JS_IsObject(runtime)) {
+                    JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(runtime, jsPlaindatetimeClassId);
                     if (pdt && (pdt->calendar == CAL_ISO8601 || pdt->calendar == CAL_GREGORY)) {
-                        JSValue plainDate = js_create_plaindate(ctx, pdt->year, pdt->month, pdt->day);
-                        ctx->FreeValue(rt);
-                        rt = plainDate;
-                        if (JS_IsException(rt)) {
-                            ctx->FreeValue(options);
-                            ctx->FreeValue(relativeTo_val);
+                        JSValue plainDate = jsCreatePlaindate(context, pdt->year, pdt->month, pdt->day);
+                        context->FreeValue(runtime);
+                        runtime = plainDate;
+                        if (JS_IsException(runtime)) {
+                            context->FreeValue(options);
+                            context->FreeValue(relativeTo_val);
                             return JS_EXCEPTION;
                         }
                     }
-                    if (!JS_GetOpaque(rt, js_zoneddatetime_class_id) &&
-                        !JS_GetOpaque(rt, js_plaindate_class_id) &&
-                        !JS_GetOpaque(rt, js_plaindatetime_class_id)) {
-                        JSValue converted = ti_convert_relative_to_property_bag(ctx, rt);
-                        ctx->FreeValue(rt);
-                        rt = converted;
-                        if (JS_IsException(rt)) {
-                            ctx->FreeValue(options);
-                            ctx->FreeValue(relativeTo_val);
+                    if (!JS_GetOpaque(runtime, jsZoneddatetimeClassId) &&
+                        !JS_GetOpaque(runtime, jsPlaindateClassId) &&
+                        !JS_GetOpaque(runtime, jsPlaindatetimeClassId)) {
+                        JSValue converted = tiConvertRelativeToPropertyBag(context, runtime);
+                        context->FreeValue(runtime);
+                        runtime = converted;
+                        if (JS_IsException(runtime)) {
+                            context->FreeValue(options);
+                            context->FreeValue(relativeTo_val);
                             return JS_EXCEPTION;
                         }
                     }
-                    relativeTo_val = rt;
+                    relativeTo_val = runtime;
                 } else {
-                    ctx->FreeValue(rt);
-                    ctx->FreeValue(options);
-                    ctx->FreeValue(relativeTo_val);
-                    return ctx->ThrowTypeError("invalid relativeTo");
+                    context->FreeValue(runtime);
+                    context->FreeValue(options);
+                    context->FreeValue(relativeTo_val);
+                    return context->ThrowTypeError("invalid relativeTo");
                 }
             } else {
-                ctx->FreeValue(rt);
+                context->FreeValue(runtime);
             }
         }
 
-        if (ti_get_rounding_increment_option(ctx, options, &roundingIncrement) < 0) {
-            ctx->FreeValue(options);
-            ctx->FreeValue(relativeTo_val);
+        if (tiGetRoundingIncrementOption(context, options, &roundingIncrement) < 0) {
+            context->FreeValue(options);
+            context->FreeValue(relativeTo_val);
             return JS_EXCEPTION;
         }
 
         /* Read roundingMode */
-        if (ti_get_rounding_mode_option(ctx, options, &mode) < 0) {
-            ctx->FreeValue(options);
-            ctx->FreeValue(relativeTo_val);
+        if (tiGetRoundingModeOption(context, options, &mode) < 0) {
+            context->FreeValue(options);
+            context->FreeValue(relativeTo_val);
             return JS_EXCEPTION;
         }
 
-        if (ti_parse_unit_option(ctx, options, CSTR("smallestUnit"), &unit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
-            ctx->FreeValue(options);
-            ctx->FreeValue(relativeTo_val);
+        if (tiParseUnitOption(context, options, CSTR("smallestUnit"), &unit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
+            context->FreeValue(options);
+            context->FreeValue(relativeTo_val);
             return JS_EXCEPTION;
         }
         if (unit != TI_UNIT_INVALID)
-            has_smallest_unit = 1;
+            hasSmallestUnit = 1;
 
-        if (!has_smallest_unit && !has_largest_unit) {
-            ctx->FreeValue(options);
-            ctx->FreeValue(relativeTo_val);
-            return ctx->ThrowRangeError("smallestUnit or largestUnit is required");
+        if (!hasSmallestUnit && !hasLargestUnit) {
+            context->FreeValue(options);
+            context->FreeValue(relativeTo_val);
+            return context->ThrowRangeError("smallestUnit or largestUnit is required");
         }
-        if (!has_smallest_unit) {
+        if (!hasSmallestUnit) {
             unit = TI_UNIT_NANOSECOND;
         }
     }
 
-    ctx->FreeValue(options);
+    context->FreeValue(options);
 
     /* Compute existing largest unit and default largestUnit if not provided */
     {
-        TIUnit existingLargestUnit = duration_get_largest_unit(s);
+        TIUnit existingLargestUnit = durationGetLargestUnit(s);
         if (largestUnit == TI_UNIT_INVALID || largestUnit == TI_UNIT_AUTO) {
             largestUnit = (existingLargestUnit < unit) ? existingLargestUnit : unit;
         }
         if (!has_relativeTo) {
             if (existingLargestUnit <= TI_UNIT_WEEK || largestUnit <= TI_UNIT_WEEK) {
-                ctx->FreeValue(relativeTo_val);
-                return ctx->ThrowRangeError("a starting point is required for durations with calendar units");
+                context->FreeValue(relativeTo_val);
+                return context->ThrowRangeError("a starting point is required for durations with calendar units");
             }
         }
     }
     /* Validate largestUnit >= smallestUnit (smallestUnit must not be larger than largestUnit) */
     if (unit < largestUnit) {
-        ctx->FreeValue(relativeTo_val);
-        return ctx->ThrowRangeError("smallestUnit must not be larger than largestUnit");
+        context->FreeValue(relativeTo_val);
+        return context->ThrowRangeError("smallestUnit must not be larger than largestUnit");
     }
     /* Validate roundingIncrement */
     {
@@ -2723,83 +2723,83 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
             maximum = 1000;
         }
         if (maximum > 0 && (roundingIncrement >= maximum || maximum % roundingIncrement != 0)) {
-            ctx->FreeValue(relativeTo_val);
-            return ctx->ThrowRangeError("invalid roundingIncrement");
+            context->FreeValue(relativeTo_val);
+            return context->ThrowRangeError("invalid roundingIncrement");
         }
         /* Calendar units with roundingIncrement > 1 require largestUnit == smallestUnit */
         if (roundingIncrement > 1 && unit <= TI_UNIT_DAY && unit != largestUnit) {
-            ctx->FreeValue(relativeTo_val);
-            return ctx->ThrowRangeError("invalid roundingIncrement");
+            context->FreeValue(relativeTo_val);
+            return context->ThrowRangeError("invalid roundingIncrement");
         }
     }
 
     {
-        int use_iso_rounding = 0;
+        int useIsoRounding = 0;
         int has_timeZone = 0;
-        int has_calendar_units = duration_has_calendar_units(s) || s->days != 0;
-        int is_calendar_unit = (largestUnit >= TI_UNIT_YEAR && largestUnit <= TI_UNIT_DAY);
-        int rel_year = 0, rel_month = 0, rel_day = 0;
-        int rel_hour = 0, rel_minute = 0, rel_second = 0;
-        int rel_ms = 0, rel_us = 0, rel_ns = 0;
+        int hasCalendarUnits = durationHasCalendarUnits(s) || s->days != 0;
+        int isCalendarUnit = (largestUnit >= TI_UNIT_YEAR && largestUnit <= TI_UNIT_DAY);
+        int relativeYear = 0, relativeMonth = 0, relativeDay = 0;
+        int relativeHour = 0, relativeMinute = 0, relativeSecond = 0;
+        int relativeMilliseconds = 0, relativeMicroseconds = 0, relativeNanoseconds = 0;
 
         if (JS_IsObject(relativeTo_val)) {
-            JSPlainDateData *pd = (JSPlainDateData*)JS_GetOpaque(relativeTo_val, js_plaindate_class_id);
+            JSPlainDateData *pd = (JSPlainDateData*)JS_GetOpaque(relativeTo_val, jsPlaindateClassId);
             if (pd && (pd->calendar == CAL_ISO8601 || pd->calendar == CAL_GREGORY)) {
-                rel_year = pd->year;
-                rel_month = pd->month;
-                rel_day = pd->day;
-                use_iso_rounding = 1;
+                relativeYear = pd->year;
+                relativeMonth = pd->month;
+                relativeDay = pd->day;
+                useIsoRounding = 1;
             } else {
-                JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(relativeTo_val, js_plaindatetime_class_id);
+                JSPlainDateTimeData *pdt = (JSPlainDateTimeData*)JS_GetOpaque(relativeTo_val, jsPlaindatetimeClassId);
                 if (pdt && (pdt->calendar == CAL_ISO8601 || pdt->calendar == CAL_GREGORY)) {
-                    rel_year = pdt->year;
-                    rel_month = pdt->month;
-                    rel_day = pdt->day;
-                    rel_hour = pdt->hour;
-                    rel_minute = pdt->minute;
-                    rel_second = pdt->second;
-                    rel_ms = pdt->millisecond;
-                    rel_us = pdt->microsecond;
-                    rel_ns = pdt->nanosecond;
-                    use_iso_rounding = 1;
+                    relativeYear = pdt->year;
+                    relativeMonth = pdt->month;
+                    relativeDay = pdt->day;
+                    relativeHour = pdt->hour;
+                    relativeMinute = pdt->minute;
+                    relativeSecond = pdt->second;
+                    relativeMilliseconds = pdt->millisecond;
+                    relativeMicroseconds = pdt->microsecond;
+                    relativeNanoseconds = pdt->nanosecond;
+                    useIsoRounding = 1;
                 } else {
-                    JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
+                    JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, jsZoneddatetimeClassId);
                     if (zdt && (zdt->calendar == CAL_ISO8601 || zdt->calendar == CAL_GREGORY)) {
                         int64_t offset_sec = 0;
-                        int tz_id = ti_tz_find_id(zdt->timeZone);
-                        if (tz_id >= 0) {
-                            offset_sec = ti_tz_offset_at_sec(tz_id, zdt->ts.secs);
+                        int timeZoneId = tiTimeZoneFindId(zdt->timeZone);
+                        if (timeZoneId >= 0) {
+                            offset_sec = tiTimeZoneOffsetAtSecond(timeZoneId, zdt->ts.secs);
                         } else {
-                            int64_t offset_ns = 0;
-                            int ret = ti_parse_temporal_timezone_string(zdt->timeZone, &offset_ns);
-                            if (ret >= 0)
-                                offset_sec = offset_ns / 1000000000LL;
+                            int64_t offsetNanoseconds = 0;
+                            int returnValue = tiParseTemporalTimezoneString(zdt->timeZone, &offsetNanoseconds);
+                            if (returnValue >= 0)
+                                offset_sec = offsetNanoseconds / 1000000000LL;
                         }
-                        int64_t local_sec = zdt->ts.secs + offset_sec;
-                        int local_nsec = (int)zdt->ts.nsecs;
-                        if (local_nsec >= 1000000000) {
-                            local_sec += 1;
-                            local_nsec -= 1000000000;
-                        } else if (local_nsec < 0) {
-                            local_sec -= 1;
-                            local_nsec += 1000000000;
+                        int64_t localSecond = zdt->ts.secs + offset_sec;
+                        int localNanosecond = (int)zdt->ts.nsecs;
+                        if (localNanosecond >= 1000000000) {
+                            localSecond += 1;
+                            localNanosecond -= 1000000000;
+                        } else if (localNanosecond < 0) {
+                            localSecond -= 1;
+                            localNanosecond += 1000000000;
                         }
                         {
                             int64_t year64;
-                            ti_epoch_sec_to_date(local_sec, &year64, &rel_month, &rel_day, &rel_hour, &rel_minute, &rel_second);
-                            rel_year = (int)year64;
+                            tiEpochSecondToDate(localSecond, &year64, &relativeMonth, &relativeDay, &relativeHour, &relativeMinute, &relativeSecond);
+                            relativeYear = (int)year64;
                         }
-                        rel_ms = local_nsec / 1000000;
-                        rel_us = (local_nsec / 1000) % 1000;
-                        rel_ns = local_nsec % 1000;
-                        use_iso_rounding = 1;
+                        relativeMilliseconds = localNanosecond / 1000000;
+                        relativeMicroseconds = (localNanosecond / 1000) % 1000;
+                        relativeNanoseconds = localNanosecond % 1000;
+                        useIsoRounding = 1;
                         has_timeZone = 1;
                     }
                 }
             }
         }
 
-        if (use_iso_rounding) {
+        if (useIsoRounding) {
             /* Zero duration with ISO relativeTo: return zero immediately.
                This matches the spec's early return in
                DifferencePlainDateTimeWithRounding/DifferencePlainDateTimeWithTotal.
@@ -2807,292 +2807,292 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                when the next day boundary is out of range. */
             if (s->years == 0 && s->months == 0 && s->weeks == 0 && s->days == 0 &&
                 s->hours == 0 && s->minutes == 0 && s->seconds == 0 &&
-                s->milliseconds == 0 && s->microseconds.int128_value == 0 && s->nanoseconds.int128_value == 0) {
+                s->milliseconds == 0 && s->microseconds.int128Value == 0 && s->nanoseconds.int128Value == 0) {
                 /* Only check day boundary for ZonedDateTime when RoundRelativeDuration
                    would be called (largestUnit is date and smallestUnit is not the
                    default nanosecond/1 early-return case). */
-                if (has_timeZone && is_calendar_unit && (unit != TI_UNIT_NANOSECOND || roundingIncrement != 1)) {
-                    JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
-                    if (zdt && !ti_zoneddatetime_day_boundary_in_range(zdt, 1)) {
-                        ctx->FreeValue(relativeTo_val);
-                        return ctx->ThrowRangeError("relativeTo outside valid instant range");
+                if (has_timeZone && isCalendarUnit && (unit != TI_UNIT_NANOSECOND || roundingIncrement != 1)) {
+                    JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, jsZoneddatetimeClassId);
+                    if (zdt && !tiZoneddatetimeDayBoundaryInRange(zdt, 1)) {
+                        context->FreeValue(relativeTo_val);
+                        return context->ThrowRangeError("relativeTo outside valid instant range");
                     }
                 }
-                ctx->FreeValue(relativeTo_val);
-                return js_create_duration(ctx, s);
+                context->FreeValue(relativeTo_val);
+                return jsCreateDuration(context, s);
             }
 
             /* ZonedDateTime-specific path for ISO-like calendars */
             if (has_timeZone) {
-                JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
+                JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, jsZoneddatetimeClassId);
                 if (zdt) {
                     JSTimeSpec origin = zdt->ts;
                     JSTimeSpec target;
-                    JSDurationData add_d = *s;
-                    if (ti_zoneddatetime_add_duration_iso(zdt->timeZone, zdt->calendar, origin, &add_d, 1, &target) < 0) {
-                        ctx->FreeValue(relativeTo_val);
-                        return ctx->ThrowRangeError("round result outside valid range");
+                    JSDurationData addDirect = *s;
+                    if (tiZoneddatetimeAddDurationIso(zdt->timeZone, zdt->calendar, origin, &addDirect, 1, &target) < 0) {
+                        context->FreeValue(relativeTo_val);
+                        return context->ThrowRangeError("round result outside valid range");
                     }
 
-                    TIUnit effective_largest = largestUnit;
-                    if (effective_largest == TI_UNIT_INVALID) {
-                        if (s->years != 0) effective_largest = TI_UNIT_YEAR;
-                        else if (s->months != 0) effective_largest = TI_UNIT_MONTH;
-                        else if (s->weeks != 0) effective_largest = TI_UNIT_WEEK;
-                        else if (s->days != 0) effective_largest = TI_UNIT_DAY;
-                        else if (s->hours != 0) effective_largest = TI_UNIT_HOUR;
-                        else if (s->minutes != 0) effective_largest = TI_UNIT_MINUTE;
-                        else if (s->seconds != 0) effective_largest = TI_UNIT_SECOND;
-                        else if (s->milliseconds != 0) effective_largest = TI_UNIT_MILLISECOND;
-                        else if (s->microseconds.int128_value != 0) effective_largest = TI_UNIT_MICROSECOND;
-                        else effective_largest = TI_UNIT_NANOSECOND;
+                    TIUnit effectiveLargest = largestUnit;
+                    if (effectiveLargest == TI_UNIT_INVALID) {
+                        if (s->years != 0) effectiveLargest = TI_UNIT_YEAR;
+                        else if (s->months != 0) effectiveLargest = TI_UNIT_MONTH;
+                        else if (s->weeks != 0) effectiveLargest = TI_UNIT_WEEK;
+                        else if (s->days != 0) effectiveLargest = TI_UNIT_DAY;
+                        else if (s->hours != 0) effectiveLargest = TI_UNIT_HOUR;
+                        else if (s->minutes != 0) effectiveLargest = TI_UNIT_MINUTE;
+                        else if (s->seconds != 0) effectiveLargest = TI_UNIT_SECOND;
+                        else if (s->milliseconds != 0) effectiveLargest = TI_UNIT_MILLISECOND;
+                        else if (s->microseconds.int128Value != 0) effectiveLargest = TI_UNIT_MICROSECOND;
+                        else effectiveLargest = TI_UNIT_NANOSECOND;
                     }
 
                     /* No rounding requested: return exact difference */
                     if (unit == TI_UNIT_NANOSECOND && roundingIncrement == 1) {
-                        if (effective_largest >= TI_UNIT_YEAR && effective_largest <= TI_UNIT_DAY) {
+                        if (effectiveLargest >= TI_UNIT_YEAR && effectiveLargest <= TI_UNIT_DAY) {
                             JSDurationData diff;
-                            if (ti_zoneddatetime_difference_iso(zdt->timeZone, zdt->calendar, origin, target, effective_largest, &diff) < 0) {
-                                ctx->FreeValue(relativeTo_val);
-                                return ctx->ThrowRangeError("round result outside valid range");
+                            if (tiZoneddatetimeDifferenceIso(zdt->timeZone, zdt->calendar, origin, target, effectiveLargest, &diff) < 0) {
+                                context->FreeValue(relativeTo_val);
+                                return context->ThrowRangeError("round result outside valid range");
                             }
-                            ctx->FreeValue(relativeTo_val);
-                            return js_create_duration(ctx, &diff);
+                            context->FreeValue(relativeTo_val);
+                            return jsCreateDuration(context, &diff);
                         } else {
-                            js_int128_t pdt_total_ns = ti_timespec_to_ns(&target)
-                                              - (ti_timespec_to_ns(&origin));
-                            JSDurationData pdt_diff;
-                            duration_format_time_ns(pdt_total_ns, effective_largest, &pdt_diff);
-                            ctx->FreeValue(relativeTo_val);
-                            return js_create_duration(ctx, &pdt_diff);
+                            jsInt128T plainDateTimeTotalNanoseconds = tiTimespecToNanoseconds(&target)
+                                              - (tiTimespecToNanoseconds(&origin));
+                            JSDurationData plainDateTimeDiff;
+                            durationFormatTimeNanoseconds(plainDateTimeTotalNanoseconds, effectiveLargest, &plainDateTimeDiff);
+                            context->FreeValue(relativeTo_val);
+                            return jsCreateDuration(context, &plainDateTimeDiff);
                         }
                     }
 
-                    if (effective_largest >= TI_UNIT_YEAR && effective_largest <= TI_UNIT_DAY) {
+                    if (effectiveLargest >= TI_UNIT_YEAR && effectiveLargest <= TI_UNIT_DAY) {
                         /* Date largestUnit */
                         JSDurationData diff;
-                        if (ti_zoneddatetime_difference_iso(zdt->timeZone, zdt->calendar, origin, target, effective_largest, &diff) < 0) {
-                            ctx->FreeValue(relativeTo_val);
-                            return ctx->ThrowRangeError("round result outside valid range");
+                        if (tiZoneddatetimeDifferenceIso(zdt->timeZone, zdt->calendar, origin, target, effectiveLargest, &diff) < 0) {
+                            context->FreeValue(relativeTo_val);
+                            return context->ThrowRangeError("round result outside valid range");
                         }
                         if (unit >= TI_UNIT_YEAR && unit <= TI_UNIT_DAY) {
                             /* Calendar unit rounding using NudgeToCalendarUnit */
                             double total;
-                            if (duration_total_nudge(zdt->timeZone, zdt->calendar, origin, target, &diff, unit, &total) < 0) {
-                                ctx->FreeValue(relativeTo_val);
-                                return ctx->ThrowRangeError("round result outside valid range");
+                            if (durationTotalNudge(zdt->timeZone, zdt->calendar, origin, target, &diff, unit, &total) < 0) {
+                                context->FreeValue(relativeTo_val);
+                                return context->ThrowRangeError("round result outside valid range");
                             }
                             double q = total / (double)roundingIncrement;
-                            double rounded_q;
+                            double roundedQ;
                             switch (mode) {
-                            case ROUND_CEIL: rounded_q = ceil(q); break;
-                            case ROUND_FLOOR: rounded_q = floor(q); break;
-                            case ROUND_EXPAND: rounded_q = (q >= 0) ? ceil(q) : floor(q); break;
-                            case ROUND_TRUNC: rounded_q = (q >= 0) ? floor(q) : ceil(q); break;
-                            case ROUND_HALF_CEIL: rounded_q = floor(q + 0.5); break;
-                            case ROUND_HALF_FLOOR: rounded_q = ceil(q - 0.5); break;
-                            case ROUND_HALF_TRUNC: rounded_q = (q >= 0) ? ceil(q - 0.5) : floor(q + 0.5); break;
-                            case ROUND_HALF_EXPAND: default: rounded_q = (q >= 0) ? floor(q + 0.5) : ceil(q - 0.5); break;
+                            case ROUND_CEIL: roundedQ = ceil(q); break;
+                            case ROUND_FLOOR: roundedQ = floor(q); break;
+                            case ROUND_EXPAND: roundedQ = (q >= 0) ? ceil(q) : floor(q); break;
+                            case ROUND_TRUNC: roundedQ = (q >= 0) ? floor(q) : ceil(q); break;
+                            case ROUND_HALF_CEIL: roundedQ = floor(q + 0.5); break;
+                            case ROUND_HALF_FLOOR: roundedQ = ceil(q - 0.5); break;
+                            case ROUND_HALF_TRUNC: roundedQ = (q >= 0) ? ceil(q - 0.5) : floor(q + 0.5); break;
+                            case ROUND_HALF_EXPAND: default: roundedQ = (q >= 0) ? floor(q + 0.5) : ceil(q - 0.5); break;
                             }
-                            int rounded_units = (int)(rounded_q * (double)roundingIncrement);
-                            JSDurationData new_d = diff;
+                            int roundedUnits = (int)(roundedQ * (double)roundingIncrement);
+                            JSDurationData newDirect = diff;
                             switch (unit) {
                             case TI_UNIT_YEAR:
-                                new_d.years = rounded_units;
-                                new_d.months = 0;
-                                new_d.weeks = 0;
-                                new_d.days = 0;
+                                newDirect.years = roundedUnits;
+                                newDirect.months = 0;
+                                newDirect.weeks = 0;
+                                newDirect.days = 0;
                                 break;
                             case TI_UNIT_MONTH:
-                                new_d.months = rounded_units;
-                                new_d.weeks = 0;
-                                new_d.days = 0;
+                                newDirect.months = roundedUnits;
+                                newDirect.weeks = 0;
+                                newDirect.days = 0;
                                 break;
                             case TI_UNIT_WEEK:
-                                new_d.weeks = rounded_units;
-                                new_d.days = 0;
+                                newDirect.weeks = roundedUnits;
+                                newDirect.days = 0;
                                 break;
                             case TI_UNIT_DAY:
-                                new_d.days = rounded_units;
+                                newDirect.days = roundedUnits;
                                 break;
                             default:
                                 break;
                             }
-                            new_d.hours = 0;
-                            new_d.minutes = 0;
-                            new_d.seconds = 0;
-                            new_d.milliseconds = 0;
-                            new_d.microseconds.int128_value = 0;
-                            new_d.nanoseconds.int128_value = 0;
-                            ctx->FreeValue(relativeTo_val);
-                            return js_create_duration(ctx, &new_d);
+                            newDirect.hours = 0;
+                            newDirect.minutes = 0;
+                            newDirect.seconds = 0;
+                            newDirect.milliseconds = 0;
+                            newDirect.microseconds.int128Value = 0;
+                            newDirect.nanoseconds.int128Value = 0;
+                            context->FreeValue(relativeTo_val);
+                            return jsCreateDuration(context, &newDirect);
                         } else {
                             /* Time unit rounding using NudgeToZonedTime */
-                            JSDurationData zdt_time_diff;
-                            if (ti_zoneddatetime_difference_iso(zdt->timeZone, zdt->calendar, origin, target, effective_largest, &zdt_time_diff) < 0) {
-                                ctx->FreeValue(relativeTo_val);
-                                return ctx->ThrowRangeError("round result outside valid range");
+                            JSDurationData zonedDateTimeTimeDiff;
+                            if (tiZoneddatetimeDifferenceIso(zdt->timeZone, zdt->calendar, origin, target, effectiveLargest, &zonedDateTimeTimeDiff) < 0) {
+                                context->FreeValue(relativeTo_val);
+                                return context->ThrowRangeError("round result outside valid range");
                             }
                             {
-                                int64_t total_seconds = zdt_time_diff.hours * 3600LL + zdt_time_diff.minutes * 60LL + zdt_time_diff.seconds;
-                                time_ns = total_seconds * 1000000000LL
+                                int64_t totalSeconds = zonedDateTimeTimeDiff.hours * 3600LL + zonedDateTimeTimeDiff.minutes * 60LL + zonedDateTimeTimeDiff.seconds;
+                                timeNanoseconds = totalSeconds * 1000000000LL
                                         + diff.milliseconds * 1000000LL
-                                        + (int64_t)diff.microseconds.int128_value * 1000LL
-                                        + (int64_t)diff.nanoseconds.int128_value;
+                                        + (int64_t)diff.microseconds.int128Value * 1000LL
+                                        + (int64_t)diff.nanoseconds.int128Value;
                             }
-                            if (time_ns == 0) {
-                                ctx->FreeValue(relativeTo_val);
-                                return js_create_duration(ctx, &diff);
+                            if (timeNanoseconds == 0) {
+                                context->FreeValue(relativeTo_val);
+                                return jsCreateDuration(context, &diff);
                             }
-                            int sign = duration_sign(&diff);
+                            int sign = durationSign(&diff);
                             if (sign == 0) sign = 1;
                             /* Get origin local time */
-                            int tz_id = ti_tz_find_id(zdt->timeZone);
-                            int64_t origin_local_sec;
-                            if (tz_id >= 0) {
-                                int offset_sec = ti_tz_offset_at_sec(tz_id, origin.secs);
-                                origin_local_sec = origin.secs + offset_sec;
+                            int timeZoneId = tiTimeZoneFindId(zdt->timeZone);
+                            int64_t originLocalSecond;
+                            if (timeZoneId >= 0) {
+                                int offset_sec = tiTimeZoneOffsetAtSecond(timeZoneId, origin.secs);
+                                originLocalSecond = origin.secs + offset_sec;
                             } else {
-                                int64_t offset_ns = 0;
-                                ti_parse_temporal_timezone_string(zdt->timeZone, &offset_ns);
-                                origin_local_sec = origin.secs + offset_ns / 1000000000LL;
+                                int64_t offsetNanoseconds = 0;
+                                tiParseTemporalTimezoneString(zdt->timeZone, &offsetNanoseconds);
+                                originLocalSecond = origin.secs + offsetNanoseconds / 1000000000LL;
                             }
-                            int64_t origin_y64;
-                            int origin_m, origin_d, origin_h, origin_min, origin_sec;
-                            ti_epoch_sec_to_date(origin_local_sec, &origin_y64, &origin_m, &origin_d, &origin_h, &origin_min, &origin_sec);
+                            int64_t originY64;
+                            int originM, originDirect, originH, originMinimum, originSecond;
+                            tiEpochSecondToDate(originLocalSecond, &originY64, &originM, &originDirect, &originH, &originMinimum, &originSecond);
                             /* startDate = originLocalDate + diff.date */
-                            int start_y, start_m, start_d;
-                            ti_iso_calendar_date_add((int)origin_y64, origin_m, origin_d,
+                            int startY, startM, startDirect;
+                            tiIsoCalendarDateAdd((int)originY64, originM, originDirect,
                                                      diff.years, diff.months, diff.weeks, diff.days,
-                                                     &start_y, &start_m, &start_d);
-                            int64_t start_days = pdt_to_ordinal_days(start_y, start_m, start_d);
-                            int64_t end_days = start_days + sign;
-                            int64_t start_local_sec = (start_days - 719162) * 86400LL
-                                                    + origin_h * 3600LL + origin_min * 60LL + origin_sec;
-                            int64_t end_local_sec = (end_days - 719162) * 86400LL
-                                                  + origin_h * 3600LL + origin_min * 60LL + origin_sec;
-                            int64_t start_epoch_sec, end_epoch_sec;
-                            if (tz_id >= 0) {
+                                                     &startY, &startM, &startDirect);
+                            int64_t startDays = plainDateTimeToOrdinalDays(startY, startM, startDirect);
+                            int64_t endDays = startDays + sign;
+                            int64_t startLocalSecond = (startDays - 719162) * 86400LL
+                                                    + originH * 3600LL + originMinimum * 60LL + originSecond;
+                            int64_t endLocalSecond = (endDays - 719162) * 86400LL
+                                                  + originH * 3600LL + originMinimum * 60LL + originSecond;
+                            int64_t startEpochSecond, endEpochSecond;
+                            if (timeZoneId >= 0) {
                                 int offset_sec;
-                                ti_tz_local_to_utc(tz_id, start_local_sec, 2, &start_epoch_sec, &offset_sec);
-                                ti_tz_local_to_utc(tz_id, end_local_sec, 2, &end_epoch_sec, &offset_sec);
+                                tiTimeZoneLocalToUtc(timeZoneId, startLocalSecond, 2, &startEpochSecond, &offset_sec);
+                                tiTimeZoneLocalToUtc(timeZoneId, endLocalSecond, 2, &endEpochSecond, &offset_sec);
                             } else {
-                                int64_t offset_ns = 0;
-                                ti_parse_temporal_timezone_string(zdt->timeZone, &offset_ns);
-                                int64_t offset_sec = offset_ns / 1000000000LL;
-                                start_epoch_sec = start_local_sec - offset_sec;
-                                end_epoch_sec = end_local_sec - offset_sec;
+                                int64_t offsetNanoseconds = 0;
+                                tiParseTemporalTimezoneString(zdt->timeZone, &offsetNanoseconds);
+                                int64_t offset_sec = offsetNanoseconds / 1000000000LL;
+                                startEpochSecond = startLocalSecond - offset_sec;
+                                endEpochSecond = endLocalSecond - offset_sec;
                             }
-                            int64_t daySpan = (end_epoch_sec - start_epoch_sec) * 1000000000LL;
-                            js_int128_t round_unit_ns = ti_unit_to_nanoseconds(unit);
-                            js_int128_t round_inc_ns = round_unit_ns * roundingIncrement;
-                            js_int128_t rounded_time_ns = ti_round_to_increment128(time_ns, round_inc_ns, mode);
-                            js_int128_t beyond_day_span = rounded_time_ns - daySpan;
-                            int beyond_sign = (beyond_day_span < 0) ? -1 : (beyond_day_span > 0) ? 1 : 0;
-                            int didRoundBeyondDay = (beyond_sign != -sign);
-                            JSDurationData round_result = diff;
+                            int64_t daySpan = (endEpochSecond - startEpochSecond) * 1000000000LL;
+                            jsInt128T roundUnitNanoseconds = durationUnitToNanoseconds(unit);
+                            jsInt128T roundIncrementNanoseconds = roundUnitNanoseconds * roundingIncrement;
+                            jsInt128T roundedTimeNanoseconds = tiRoundToIncrement128(timeNanoseconds, roundIncrementNanoseconds, mode);
+                            jsInt128T beyondDaySpan = roundedTimeNanoseconds - daySpan;
+                            int beyondSign = (beyondDaySpan < 0) ? -1 : (beyondDaySpan > 0) ? 1 : 0;
+                            int didRoundBeyondDay = (beyondSign != -sign);
+                            JSDurationData roundResult = diff;
                             if (didRoundBeyondDay) {
-                                js_int128_t remainder_ns = ti_round_to_increment128(beyond_day_span, round_inc_ns, mode);
-                                round_result.days += sign;
-                                int rsign = (remainder_ns < 0) ? -1 : 1;
-                                int64_t abs_ns = (int64_t)(remainder_ns >= 0 ? remainder_ns : -remainder_ns);
-                                int64_t total_seconds = abs_ns / 1000000000LL;
-                                int64_t ns = abs_ns % 1000000000LL;
-                                int64_t total_minutes = total_seconds / 60;
-                                int64_t seconds = total_seconds % 60;
-                                int64_t total_hours = total_minutes / 60;
-                                int64_t minutes = total_minutes % 60;
-                                int64_t hours = total_hours;
-                                round_result.hours = rsign * hours;
-                                round_result.minutes = rsign * minutes;
-                                round_result.seconds = rsign * seconds;
-                                round_result.milliseconds = rsign * (ns / 1000000LL);
+                                jsInt128T remainderNanoseconds = tiRoundToIncrement128(beyondDaySpan, roundIncrementNanoseconds, mode);
+                                roundResult.days += sign;
+                                int rsign = (remainderNanoseconds < 0) ? -1 : 1;
+                                int64_t absNanoseconds = (int64_t)(remainderNanoseconds >= 0 ? remainderNanoseconds : -remainderNanoseconds);
+                                int64_t totalSeconds = absNanoseconds / 1000000000LL;
+                                int64_t ns = absNanoseconds % 1000000000LL;
+                                int64_t totalMinutes = totalSeconds / 60;
+                                int64_t seconds = totalSeconds % 60;
+                                int64_t totalHours = totalMinutes / 60;
+                                int64_t minutes = totalMinutes % 60;
+                                int64_t hours = totalHours;
+                                roundResult.hours = rsign * hours;
+                                roundResult.minutes = rsign * minutes;
+                                roundResult.seconds = rsign * seconds;
+                                roundResult.milliseconds = rsign * (ns / 1000000LL);
                                 ns %= 1000000LL;
-                                round_result.microseconds.int128_value = rsign * (ns / 1000LL);
-                                round_result.nanoseconds.int128_value = rsign * (ns % 1000LL);
+                                roundResult.microseconds.int128Value = rsign * (ns / 1000LL);
+                                roundResult.nanoseconds.int128Value = rsign * (ns % 1000LL);
                             } else {
-                                int rsign = (rounded_time_ns < 0) ? -1 : 1;
-                                int64_t abs_ns = (int64_t)(rounded_time_ns >= 0 ? rounded_time_ns : -rounded_time_ns);
-                                int64_t total_seconds = abs_ns / 1000000000LL;
-                                int64_t ns = abs_ns % 1000000000LL;
-                                int64_t total_minutes = total_seconds / 60;
-                                int64_t seconds = total_seconds % 60;
-                                int64_t total_hours = total_minutes / 60;
-                                int64_t minutes = total_minutes % 60;
-                                int64_t hours = total_hours;
-                                round_result.hours = rsign * hours;
-                                round_result.minutes = rsign * minutes;
-                                round_result.seconds = rsign * seconds;
-                                round_result.milliseconds = rsign * (ns / 1000000LL);
+                                int rsign = (roundedTimeNanoseconds < 0) ? -1 : 1;
+                                int64_t absNanoseconds = (int64_t)(roundedTimeNanoseconds >= 0 ? roundedTimeNanoseconds : -roundedTimeNanoseconds);
+                                int64_t totalSeconds = absNanoseconds / 1000000000LL;
+                                int64_t ns = absNanoseconds % 1000000000LL;
+                                int64_t totalMinutes = totalSeconds / 60;
+                                int64_t seconds = totalSeconds % 60;
+                                int64_t totalHours = totalMinutes / 60;
+                                int64_t minutes = totalMinutes % 60;
+                                int64_t hours = totalHours;
+                                roundResult.hours = rsign * hours;
+                                roundResult.minutes = rsign * minutes;
+                                roundResult.seconds = rsign * seconds;
+                                roundResult.milliseconds = rsign * (ns / 1000000LL);
                                 ns %= 1000000LL;
-                                round_result.microseconds.int128_value = rsign * (ns / 1000LL);
-                                round_result.nanoseconds.int128_value = rsign * (ns % 1000LL);
+                                roundResult.microseconds.int128Value = rsign * (ns / 1000LL);
+                                roundResult.nanoseconds.int128Value = rsign * (ns % 1000LL);
                             }
-                            ctx->FreeValue(relativeTo_val);
-                            return js_create_duration(ctx, &round_result);
+                            context->FreeValue(relativeTo_val);
+                            return jsCreateDuration(context, &roundResult);
                         }
                     } else {
                         /* Time largestUnit: use DifferenceInstant-style rounding */
-                        js_int128_t inst_total_ns = ti_timespec_to_ns(&target)
-                                          - (ti_timespec_to_ns(&origin));
-                        js_int128_t inst_unit_ns = ti_unit_to_nanoseconds(unit);
-                        js_int128_t inst_inc_ns = inst_unit_ns * roundingIncrement;
-                        js_int128_t inst_rounded_ns = ti_round_to_increment128(inst_total_ns, inst_inc_ns, mode);
-                        JSDurationData inst_diff;
-                        duration_format_time_ns(inst_rounded_ns, effective_largest, &inst_diff);
-                        ctx->FreeValue(relativeTo_val);
-                        return js_create_duration(ctx, &inst_diff);
+                        jsInt128T instructionTotalNanoseconds = tiTimespecToNanoseconds(&target)
+                                          - (tiTimespecToNanoseconds(&origin));
+                        jsInt128T instructionUnitNanoseconds = durationUnitToNanoseconds(unit);
+                        jsInt128T instructionIncrementNanoseconds = instructionUnitNanoseconds * roundingIncrement;
+                        jsInt128T instructionRoundedNanoseconds = tiRoundToIncrement128(instructionTotalNanoseconds, instructionIncrementNanoseconds, mode);
+                        JSDurationData instructionDiff;
+                        durationFormatTimeNanoseconds(instructionRoundedNanoseconds, effectiveLargest, &instructionDiff);
+                        context->FreeValue(relativeTo_val);
+                        return jsCreateDuration(context, &instructionDiff);
                     }
                 }
             }
 
-            if (has_calendar_units || is_calendar_unit) {
+            if (hasCalendarUnits || isCalendarUnit) {
                 /* Calendar unit rounding with ISO relativeTo.
                    Compute diff = (relativeTo + duration) - relativeTo,
                    then round diff using RoundRelativeDuration. */
                 int ty, tm, td, th, tmin, ts, tms, tus, tns;
-                js_int128_t us_val = s->microseconds.int128_value;
-                js_int128_t ns_val = s->nanoseconds.int128_value;
-                if (ti_iso_datetime_add_duration(
-                    rel_year, rel_month, rel_day, rel_hour, rel_minute, rel_second, rel_ms, rel_us, rel_ns,
+                jsInt128T microsecondsValue = s->microseconds.int128Value;
+                jsInt128T nanosecondsValue = s->nanoseconds.int128Value;
+                if (tiIsoDatetimeAddDuration(
+                    relativeYear, relativeMonth, relativeDay, relativeHour, relativeMinute, relativeSecond, relativeMilliseconds, relativeMicroseconds, relativeNanoseconds,
                     s->years, s->months, s->weeks, s->days,
-                    s->hours, s->minutes, s->seconds, s->milliseconds, us_val, ns_val,
+                    s->hours, s->minutes, s->seconds, s->milliseconds, microsecondsValue, nanosecondsValue,
                     &ty, &tm, &td, &th, &tmin, &ts, &tms, &tus, &tns) < 0) {
-                    ctx->FreeValue(relativeTo_val);
-                    return ctx->ThrowRangeError("rounded date outside valid ISO range");
+                    context->FreeValue(relativeTo_val);
+                    return context->ThrowRangeError("rounded date outside valid ISO range");
                 }
-                if (!ti_is_date_within_iso_limits(ty, tm, td)) {
-                    ctx->FreeValue(relativeTo_val);
-                    return ctx->ThrowRangeError("rounded date outside valid ISO range");
+                if (!tiIsDateWithinIsoLimits(ty, tm, td)) {
+                    context->FreeValue(relativeTo_val);
+                    return context->ThrowRangeError("rounded date outside valid ISO range");
                 }
                 if (!has_timeZone) {
-                    if (!pdt_is_within_limits(rel_year, rel_month, rel_day, rel_hour, rel_minute, rel_second, rel_ms, rel_us, rel_ns) ||
-                        !pdt_is_within_limits(ty, tm, td, th, tmin, ts, tms, tus, tns)) {
-                        ctx->FreeValue(relativeTo_val);
-                        return ctx->ThrowRangeError("relativeTo outside valid ISO range");
+                    if (!plainDateTimeIsWithinLimits(relativeYear, relativeMonth, relativeDay, relativeHour, relativeMinute, relativeSecond, relativeMilliseconds, relativeMicroseconds, relativeNanoseconds) ||
+                        !plainDateTimeIsWithinLimits(ty, tm, td, th, tmin, ts, tms, tus, tns)) {
+                        context->FreeValue(relativeTo_val);
+                        return context->ThrowRangeError("relativeTo outside valid ISO range");
                     }
                 }
 
                 JSDurationData diff;
                 memset(&diff, 0, sizeof(diff));
-                if (ti_iso_datetime_difference(
-                        rel_year, rel_month, rel_day, rel_hour, rel_minute, rel_second, rel_ms, rel_us, rel_ns,
+                if (tiIsoDatetimeDifference(
+                        relativeYear, relativeMonth, relativeDay, relativeHour, relativeMinute, relativeSecond, relativeMilliseconds, relativeMicroseconds, relativeNanoseconds,
                         ty, tm, td, th, tmin, ts, tms, tus, tns,
                         largestUnit,
                         &diff) < 0) {
-                    ctx->FreeValue(relativeTo_val);
+                    context->FreeValue(relativeTo_val);
                     return JS_EXCEPTION;
                 }
 
                 JSDurationData out;
                 memset(&out, 0, sizeof(out));
-                if (ti_round_relative_duration_iso(ctx,
-                                                    rel_year, rel_month, rel_day,
-                                                    rel_hour, rel_minute, rel_second, rel_ms, rel_us, rel_ns,
+                if (tiRoundRelativeDurationIso(context,
+                                                    relativeYear, relativeMonth, relativeDay,
+                                                    relativeHour, relativeMinute, relativeSecond, relativeMilliseconds, relativeMicroseconds, relativeNanoseconds,
                                                     &diff, largestUnit, unit,
                                                     roundingIncrement, mode,
                                                     has_timeZone, &out) < 0) {
-                    ctx->FreeValue(relativeTo_val);
+                    context->FreeValue(relativeTo_val);
                     return JS_EXCEPTION;
                 }
                 memset(&result, 0, sizeof(result));
@@ -3104,44 +3104,44 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                 result.minutes = out.minutes;
                 result.seconds = out.seconds;
                 result.milliseconds = out.milliseconds;
-                result.microseconds.int128_value = out.microseconds.int128_value;
-                result.nanoseconds.int128_value = out.nanoseconds.int128_value;
+                result.microseconds.int128Value = out.microseconds.int128Value;
+                result.nanoseconds.int128Value = out.nanoseconds.int128Value;
             } else {
                 if (!has_timeZone) {
                     int ty, tm, td, th, tmin, ts, tms, tus, tns;
-                    if (ti_iso_datetime_add_duration(
-                        rel_year, rel_month, rel_day, rel_hour, rel_minute, rel_second, rel_ms, rel_us, rel_ns,
+                    if (tiIsoDatetimeAddDuration(
+                        relativeYear, relativeMonth, relativeDay, relativeHour, relativeMinute, relativeSecond, relativeMilliseconds, relativeMicroseconds, relativeNanoseconds,
                         0, 0, 0, 0,
                         s->hours, s->minutes, s->seconds, s->milliseconds,
-                        s->microseconds.int128_value, s->nanoseconds.int128_value,
+                        s->microseconds.int128Value, s->nanoseconds.int128Value,
                         &ty, &tm, &td, &th, &tmin, &ts, &tms, &tus, &tns) < 0) {
-                        ctx->FreeValue(relativeTo_val);
-                        return ctx->ThrowRangeError("relativeTo outside valid ISO range");
+                        context->FreeValue(relativeTo_val);
+                        return context->ThrowRangeError("relativeTo outside valid ISO range");
                     }
-                    if (!pdt_is_within_limits(rel_year, rel_month, rel_day, rel_hour, rel_minute, rel_second, rel_ms, rel_us, rel_ns) ||
-                        !pdt_is_within_limits(ty, tm, td, th, tmin, ts, tms, tus, tns)) {
-                        ctx->FreeValue(relativeTo_val);
-                        return ctx->ThrowRangeError("relativeTo outside valid ISO range");
+                    if (!plainDateTimeIsWithinLimits(relativeYear, relativeMonth, relativeDay, relativeHour, relativeMinute, relativeSecond, relativeMilliseconds, relativeMicroseconds, relativeNanoseconds) ||
+                        !plainDateTimeIsWithinLimits(ty, tm, td, th, tmin, ts, tms, tus, tns)) {
+                        context->FreeValue(relativeTo_val);
+                        return context->ThrowRangeError("relativeTo outside valid ISO range");
                     }
                 } else {
-                    JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, js_zoneddatetime_class_id);
+                    JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(relativeTo_val, jsZoneddatetimeClassId);
                     if (zdt) {
-                        js_int128_t zdt_epoch_ns = ti_timespec_to_ns(&zdt->ts);
+                        jsInt128T zonedDateTimeEpochNanoseconds = tiTimespecToNanoseconds(&zdt->ts);
                         {
-                            int64_t total_seconds = s->days * 86400LL +
+                            int64_t totalSeconds = s->days * 86400LL +
                                                     s->hours * 3600LL +
                                                     s->minutes * 60LL +
                                                     s->seconds;
-                            js_int128_t duration_ns = (js_int128_t)total_seconds * 1000000000LL +
-                                                   (js_int128_t)s->milliseconds * 1000000LL +
-                                                   s->microseconds.int128_value * 1000LL +
-                                                   s->nanoseconds.int128_value;
-                            js_int128_t target_epoch_ns = zdt_epoch_ns + duration_ns;
-                            js_int128_t limit = (js_int128_t)INSTANT_MAX_SECS * 1000000000LL;
-                            if (target_epoch_ns < -limit || target_epoch_ns > limit) {
-                            ctx->FreeValue(relativeTo_val);
-                                ctx->FreeValue(relativeTo_val);
-                                return ctx->ThrowRangeError("relativeTo outside valid instant range");
+                            jsInt128T durationNanoseconds = (jsInt128T)totalSeconds * 1000000000LL +
+                                                   (jsInt128T)s->milliseconds * 1000000LL +
+                                                   s->microseconds.int128Value * 1000LL +
+                                                   s->nanoseconds.int128Value;
+                            jsInt128T targetEpochNanoseconds = zonedDateTimeEpochNanoseconds + durationNanoseconds;
+                            jsInt128T limit = (jsInt128T)INSTANT_MAX_SECS * 1000000000LL;
+                            if (targetEpochNanoseconds < -limit || targetEpochNanoseconds > limit) {
+                            context->FreeValue(relativeTo_val);
+                                context->FreeValue(relativeTo_val);
+                                return context->ThrowRangeError("relativeTo outside valid instant range");
                             }
                         }
                     }
@@ -3151,35 +3151,35 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                    preserving the original calendar fields (years/months/weeks)
                    and extracting days only when largestUnit is a date unit. */
                 {
-                    int64_t total_seconds = s->days * 86400LL +
+                    int64_t totalSeconds = s->days * 86400LL +
                                             s->hours * 3600LL +
                                             s->minutes * 60LL +
                                             s->seconds;
-                    day_time_ns = (js_int128_t)total_seconds * 1000000000LL;
-                    day_time_ns += (js_int128_t)s->milliseconds * 1000000LL;
-                    day_time_ns += s->microseconds.int128_value * 1000LL;
-                    day_time_ns += s->nanoseconds.int128_value;
+                    dayTimeNanoseconds = (jsInt128T)totalSeconds * 1000000000LL;
+                    dayTimeNanoseconds += (jsInt128T)s->milliseconds * 1000000LL;
+                    dayTimeNanoseconds += s->microseconds.int128Value * 1000LL;
+                    dayTimeNanoseconds += s->nanoseconds.int128Value;
                 }
 
-                js_int128_t plain_unit_ns;
+                jsInt128T plainUnitNanoseconds;
                 switch (unit) {
-                case TI_UNIT_DAY: plain_unit_ns = 86400000000000LL; break;
-                case TI_UNIT_HOUR: plain_unit_ns = 3600000000000LL; break;
-                case TI_UNIT_MINUTE: plain_unit_ns = 60000000000LL; break;
-                case TI_UNIT_SECOND: plain_unit_ns = 1000000000LL; break;
-                case TI_UNIT_MILLISECOND: plain_unit_ns = 1000000LL; break;
-                case TI_UNIT_MICROSECOND: plain_unit_ns = 1000LL; break;
-                case TI_UNIT_NANOSECOND: plain_unit_ns = 1LL; break;
-                default: plain_unit_ns = 1LL; break;
+                case TI_UNIT_DAY: plainUnitNanoseconds = 86400000000000LL; break;
+                case TI_UNIT_HOUR: plainUnitNanoseconds = 3600000000000LL; break;
+                case TI_UNIT_MINUTE: plainUnitNanoseconds = 60000000000LL; break;
+                case TI_UNIT_SECOND: plainUnitNanoseconds = 1000000000LL; break;
+                case TI_UNIT_MILLISECOND: plainUnitNanoseconds = 1000000LL; break;
+                case TI_UNIT_MICROSECOND: plainUnitNanoseconds = 1000LL; break;
+                case TI_UNIT_NANOSECOND: plainUnitNanoseconds = 1LL; break;
+                default: plainUnitNanoseconds = 1LL; break;
                 }
 
-                js_int128_t plain_rounded_ns = ti_round_to_increment128(day_time_ns, plain_unit_ns * roundingIncrement, mode);
+                jsInt128T plainRoundedNanoseconds = tiRoundToIncrement128(dayTimeNanoseconds, plainUnitNanoseconds * roundingIncrement, mode);
 
-                int64_t extra_days = 0;
-                js_int128_t remainder_ns = plain_rounded_ns;
+                int64_t extraDays = 0;
+                jsInt128T remainderNanoseconds = plainRoundedNanoseconds;
                 if (largestUnit <= TI_UNIT_DAY) {
-                    extra_days = (int64_t)(plain_rounded_ns / 86400000000000LL);
-                    remainder_ns = plain_rounded_ns % 86400000000000LL;
+                    extraDays = (int64_t)(plainRoundedNanoseconds / 86400000000000LL);
+                    remainderNanoseconds = plainRoundedNanoseconds % 86400000000000LL;
                 }
 
                 memset(&result, 0, sizeof(result));
@@ -3187,20 +3187,20 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                 result.months = s->months;
                 result.weeks = s->weeks;
                 if (largestUnit <= TI_UNIT_DAY) {
-                    result.days = extra_days;
+                    result.days = extraDays;
                 } else {
                     result.days = s->days;
                 }
 
                 {
-                    int sign = (remainder_ns < 0) ? -1 : 1;
-                    js_int128_t abs_ns = remainder_ns >= 0 ? remainder_ns : -remainder_ns;
-                    int64_t sec = (int64_t)(abs_ns / 1000000000LL);
-                    int64_t ns = (int64_t)(abs_ns % 1000000000LL);
+                    int sign = (remainderNanoseconds < 0) ? -1 : 1;
+                    jsInt128T absNanoseconds = remainderNanoseconds >= 0 ? remainderNanoseconds : -remainderNanoseconds;
+                    int64_t sec = (int64_t)(absNanoseconds / 1000000000LL);
+                    int64_t ns = (int64_t)(absNanoseconds % 1000000000LL);
                     int64_t us = ns / 1000; ns %= 1000;
                     int64_t ms = us / 1000; us %= 1000;
                     sec += ms / 1000; ms %= 1000;
-                    int64_t min = 0, hr = 0;
+                    int64_t minimum = 0, hr = 0;
 
                     switch (largestUnit) {
                     case TI_UNIT_NANOSECOND:
@@ -3224,77 +3224,77 @@ static JSValue js_duration_round(JSContext *ctx, JSValueConst this_val,
                     case TI_UNIT_SECOND:
                         break;
                     case TI_UNIT_MINUTE:
-                        min = sec / 60; sec %= 60;
+                        minimum = sec / 60; sec %= 60;
                         break;
                     case TI_UNIT_HOUR:
-                        min = sec / 60; sec %= 60;
-                        hr = min / 60; min %= 60;
+                        minimum = sec / 60; sec %= 60;
+                        hr = minimum / 60; minimum %= 60;
                         break;
                     default:
                         /* day/week/month/year: normalize all the way to hours */
-                        min = sec / 60; sec %= 60;
-                        hr = min / 60; min %= 60;
+                        minimum = sec / 60; sec %= 60;
+                        hr = minimum / 60; minimum %= 60;
                         break;
                     }
 
                     result.hours = hr * sign;
-                    result.minutes = min * sign;
+                    result.minutes = minimum * sign;
                     result.seconds = sec * sign;
                     result.milliseconds = ms * sign;
-                    result.microseconds.int128_value = (js_int128_t)(us * sign);
-                    result.nanoseconds.int128_value = (js_int128_t)(ns * sign);
+                    result.microseconds.int128Value = (jsInt128T)(us * sign);
+                    result.nanoseconds.int128Value = (jsInt128T)(ns * sign);
                 }
             }
         } else if (unit >= TI_UNIT_YEAR && unit <= TI_UNIT_WEEK) {
-            (void)rel_year; (void)rel_month; (void)rel_day;
-            (void)rel_hour; (void)rel_minute; (void)rel_second;
-            (void)rel_ms; (void)rel_us; (void)rel_ns;
+            (void)relativeYear; (void)relativeMonth; (void)relativeDay;
+            (void)relativeHour; (void)relativeMinute; (void)relativeSecond;
+            (void)relativeMilliseconds; (void)relativeMicroseconds; (void)relativeNanoseconds;
             /* For date units without ISO relativeTo, approximate using total days */
-            int64_t total_days = s->years * 365LL + s->months * 30LL + s->weeks * 7LL + s->days;
-            total_days += (int64_t)(duration_to_total_ns(s) / 86400000000000LL);
+            int64_t totalDays = s->years * 365LL + s->months * 30LL + s->weeks * 7LL + s->days;
+            totalDays += (int64_t)(durationToTotalNanoseconds(s) / 86400000000000LL);
             if (unit == TI_UNIT_DAY) {
-                unit_ns = 86400000000000LL;
-                inc_ns = unit_ns * roundingIncrement;
-                rounded_ns = ti_round_to_increment128((js_int128_t)total_days * 86400000000000LL, inc_ns, mode);
-                total_days = (int64_t)(rounded_ns / 86400000000000LL);
-                result.days = total_days;
+                unitNanoseconds = 86400000000000LL;
+                incrementNanoseconds = unitNanoseconds * roundingIncrement;
+                roundedNanoseconds = tiRoundToIncrement128((jsInt128T)totalDays * 86400000000000LL, incrementNanoseconds, mode);
+                totalDays = (int64_t)(roundedNanoseconds / 86400000000000LL);
+                result.days = totalDays;
             } else {
                 /* week/month/year: just return days for now */
-                result.days = total_days;
+                result.days = totalDays;
             }
         } else {
-            total_ns = duration_to_total_ns(s);
-            unit_ns = ti_unit_to_nanoseconds(unit);
-            if (unit_ns <= 0) {
-                ctx->FreeValue(relativeTo_val);
-                return ctx->ThrowRangeError("invalid unit");
+            totalNanoseconds = durationToTotalNanoseconds(s);
+            unitNanoseconds = durationUnitToNanoseconds(unit);
+            if (unitNanoseconds <= 0) {
+                context->FreeValue(relativeTo_val);
+                return context->ThrowRangeError("invalid unit");
             }
-            inc_ns = unit_ns * roundingIncrement;
-            rounded_ns = ti_round_to_increment128(total_ns, inc_ns, mode);
-            if (duration_from_total_ns(rounded_ns, largestUnit, &result) < 0) {
-                ctx->FreeValue(relativeTo_val);
-                return ctx->ThrowRangeError("result out of range");
+            incrementNanoseconds = unitNanoseconds * roundingIncrement;
+            roundedNanoseconds = tiRoundToIncrement128(totalNanoseconds, incrementNanoseconds, mode);
+            if (durationFromTotalNanoseconds(roundedNanoseconds, largestUnit, &result) < 0) {
+                context->FreeValue(relativeTo_val);
+                return context->ThrowRangeError("result out of range");
             }
         }
     }
 
-    ctx->FreeValue(relativeTo_val);
-    duration_round_fields_to_float64(&result);
-    if (duration_is_out_of_range(&result))
-        return ctx->ThrowRangeError("duration out of range");
-    return js_create_duration(ctx, &result);
+    context->FreeValue(relativeTo_val);
+    durationRoundFieldsToFloat64(&result);
+    if (durationIsOutOfRange(&result))
+        return context->ThrowRangeError("duration out of range");
+    return jsCreateDuration(context, &result);
 }
 
-static JSValue js_duration_valueOf(JSContext *ctx, JSValueConst this_val,
-                                    int argc, JSValueConst *argv)
+static JSValue js_duration_valueOf(JSContext *context, JSValueConst thisValue,
+                                    int argumentCount, JSValueConst *argumentValues)
 {
-    (void)this_val;
-    (void)argc;
-    (void)argv;
-    return ctx->ThrowTypeError("cannot compare Temporal.Duration with < or >");
+    (void)thisValue;
+    (void)argumentCount;
+    (void)argumentValues;
+    return context->ThrowTypeError("cannot compare Temporal.Duration with < or >");
 }
 
-static const JSCFunctionListEntry js_duration_proto_funcs[] = {
+static const JSCFunctionListEntry jsDurationPrototypeFunctions[] = {
     JS_CGETSET_DEF("years", js_duration_get_years, NULL),
     JS_CGETSET_DEF("months", js_duration_get_months, NULL),
     JS_CGETSET_DEF("weeks", js_duration_get_weeks, NULL),
@@ -3306,14 +3306,14 @@ static const JSCFunctionListEntry js_duration_proto_funcs[] = {
     JS_CGETSET_DEF("microseconds", js_duration_get_microseconds, NULL),
     JS_CGETSET_DEF("nanoseconds", js_duration_get_nanoseconds, NULL),
     JS_CGETSET_DEF("blank", js_duration_get_blank, NULL),
-    JS_CFUNC_DEF("negated", 0, js_duration_negated),
-    JS_CFUNC_DEF("abs", 0, js_duration_abs),
+    JS_CFUNC_DEF("negated", 0, jsDurationNegated),
+    JS_CFUNC_DEF("abs", 0, jsDurationAbs),
     JS_CGETSET_DEF("sign", js_duration_get_sign, NULL),
-    JS_CFUNC_DEF("with", 1, js_duration_with),
-    JS_CFUNC_DEF("add", 1, js_duration_add),
-    JS_CFUNC_DEF("subtract", 1, js_duration_subtract),
-    JS_CFUNC_DEF("total", 1, js_duration_total),
-    JS_CFUNC_DEF("round", 1, js_duration_round),
+    JS_CFUNC_DEF("with", 1, jsDurationWith),
+    JS_CFUNC_DEF("add", 1, jsDurationAdd),
+    JS_CFUNC_DEF("subtract", 1, jsDurationSubtract),
+    JS_CFUNC_DEF("total", 1, jsDurationTotal),
+    JS_CFUNC_DEF("round", 1, jsDurationRound),
     JS_CFUNC_DEF("toString", 0, js_duration_toString),
     JS_CFUNC_DEF("toJSON", 0, js_duration_toJSON),
     JS_CFUNC_DEF("toLocaleString", 0, js_duration_toLocaleString),
@@ -3321,28 +3321,28 @@ static const JSCFunctionListEntry js_duration_proto_funcs[] = {
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Temporal.Duration", JS_PROP_CONFIGURABLE),
 };
 
-static const JSCFunctionListEntry js_duration_static_funcs[] = {
-    JS_CFUNC_DEF("from", 1, js_duration_from),
-    JS_CFUNC_DEF("compare", 2, js_duration_compare),
+static const JSCFunctionListEntry jsDurationStaticFunctions[] = {
+    JS_CFUNC_DEF("from", 1, jsDurationFrom),
+    JS_CFUNC_DEF("compare", 2, jsDurationCompare),
 };
 
-int js_add_duration(JSContext *ctx, JSValue temporal_obj)
+int jsAddDuration(JSContext *context, JSValue temporalObject)
 {
-    JSValue ctor;
+    JSValue constructor;
     
-    JS_NewClassID(&js_duration_class_id, ctx->GetRuntime()->GetRuntimePal());
-    ctx->GetRuntime()->NewClass(js_duration_class_id, &js_duration_class);
+    JS_NewClassID(&jsDurationClassId, context->GetRuntime()->GetRuntimePal());
+    context->GetRuntime()->NewClass(jsDurationClassId, &jsDurationClass);
     
-    ctor = ctx->NewCConstructor((int)js_duration_class_id, CSTR("Duration"),
-                               (JSCFunction *)js_duration_constructor, 0,
+    constructor = context->NewCConstructor((int)jsDurationClassId, CSTR("Duration"),
+                               (JSCFunction *)jsDurationConstructor, 0,
                                JS_CFUNC_constructor, 0,
                                JS_UNDEFINED,
-                               js_duration_static_funcs, countof(js_duration_static_funcs),
-                               js_duration_proto_funcs, countof(js_duration_proto_funcs),
+                               jsDurationStaticFunctions, countof(jsDurationStaticFunctions),
+                               jsDurationPrototypeFunctions, countof(jsDurationPrototypeFunctions),
                                JS_NEW_CTOR_NO_GLOBAL);
-    if (JS_IsException(ctor))
+    if (JS_IsException(constructor))
         return -1;
-    if (ctx->DefinePropertyValueStr(temporal_obj, CSTR("Duration"), ctor,
+    if (context->DefinePropertyValueStr(temporalObject, CSTR("Duration"), constructor,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
         return -1;
     return 0;

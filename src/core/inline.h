@@ -18,20 +18,20 @@ static inline JSValueConst *vc(JSValue *vals)
 
 
 /* from core/malloc.c */
-static inline JSMallocBlockHeader *js_rc(void *ptr)
+static inline JSMallocBlockHeader *jsRegisterCode(void *pointer)
 {
-    return container_of(ptr, JSMallocBlockHeader, user_data);
+    return containerOf(pointer, JSMallocBlockHeader, user_data);
 }
 
 
 /* from core/runtime.c */
 /* resize the array and update its size if req_size > *psize. The
    array is allocated with at least 'min_size' elements */
-static inline int __js_expand_array(JSContext *ctx, void **parray, int elem_size,
-                                   int *psize, int req_size, int min_size)
+static inline int __js_expand_array(JSContext *context, void **parray, int elementSize,
+                                   int *psize, int reqSize, int min_size)
 {
-    if (unlikely(req_size > *psize))
-        return __js_expand_array_realloc(ctx, parray, elem_size, psize, req_size, min_size);
+    if (unlikely(reqSize > *psize))
+        return __js_expand_array_realloc(context, parray, elementSize, psize, reqSize, min_size);
     else
         return 0;
 }
@@ -40,38 +40,38 @@ static inline int __js_expand_array(JSContext *ctx, void **parray, int elem_size
    array is allocated with at least 'min_size' elements. It is assumed
    that '*parray' is initially the statically allocated buffer
    'static_buf' of size '*psize' */
-static inline int __js_expand_array_static(JSContext *ctx, void **parray, int elem_size,
-                                           int *psize, int req_size, void *static_buf)
+static inline int __js_expand_array_static(JSContext *context, void **parray, int elementSize,
+                                           int *psize, int reqSize, void *staticBuffer)
 {
-    if (unlikely(req_size > *psize))
-        return __js_expand_array_static_realloc(ctx, parray, elem_size, psize, req_size, static_buf);
+    if (unlikely(reqSize > *psize))
+        return __js_expand_array_static_realloc(context, parray, elementSize, psize, reqSize, staticBuffer);
     else
         return 0;
 }
 
-static inline int string_get(const JSString *p, int idx) {
-    return p->is_wide_char ? p->u.str16[idx] : p->u.str8[idx];
+static inline int stringGet(const JSString *p, int index) {
+    return p->isWideChar ? p->u.str16[index] : p->u.str8[index];
 }
 
-static inline BOOL atom_is_free(const JSAtomStruct *p)
+static inline BOOL atomIsFree(const JSAtomStruct *p)
 {
     return (uintptr_t)p & 1;
 }
 
 /* set the new value and free the old value after (freeing the value
    can reallocate the object data) */
-static inline void set_value(JSContext *ctx, JSValue *pval, JSValue new_val)
+static inline void set_value(JSContext *context, JSValue *pval, JSValue new_val)
 {
     JSValue old_val;
     old_val = *pval;
     *pval = new_val;
-    ctx->FreeValue(old_val);
+    context->FreeValue(old_val);
 }
 
-static inline BOOL is_strict_mode(JSContext *ctx)
+static inline BOOL isStrictMode(JSContext *context)
 {
-    JSStackFrame *sf = ctx->rt->current_stack_frame;
-    return (sf && (sf->js_mode & JS_MODE_STRICT));
+    JSStackFrame *frame = context->runtime->currentStackFrame;
+    return (frame && (frame->jsMode & JS_MODE_STRICT));
 }
 
 
@@ -88,68 +88,68 @@ static inline uint32_t __JS_AtomToUInt32(JSAtom atom)
 
 static inline BOOL JS_IsEmptyString(JSValueConst v)
 {
-    return v.tag() == JS_TAG_STRING && JS_VALUE_GET_STRING(v)->len == 0;
+    return v.tag() == JS_TAG_STRING && JS_VALUE_GET_STRING(v)->length == 0;
 }
 
 
 /* from core/string.c */
-static inline int string_buffer_init(JSContext *ctx, StringBuffer *s, int size)
+static inline int stringBufferInitialize(JSContext *context, StringBuffer *s, int size)
 {
-    return string_buffer_init2(ctx, s, size, 0);
+    return stringBufferInit2(context, s, size, 0);
 }
 
 /* 0 <= c <= 0x10ffff */
-static inline int string_buffer_putc(StringBuffer *s, uint32_t c)
+static inline int stringBufferPutc(StringBuffer *s, uint32_t c)
 {
-    if (likely(s->len < s->size)) {
-        if (s->is_wide_char) {
+    if (likely(s->length < s->size)) {
+        if (s->isWideChar) {
             if (c < 0x10000) {
-                s->str->u.str16[s->len++] = c;
+                s->str->u.str16[s->length++] = c;
                 return 0;
-            } else if (likely((s->len + 1) < s->size)) {
-                s->str->u.str16[s->len++] = get_hi_surrogate(c);
-                s->str->u.str16[s->len++] = get_lo_surrogate(c);
+            } else if (likely((s->length + 1) < s->size)) {
+                s->str->u.str16[s->length++] = getHiSurrogate(c);
+                s->str->u.str16[s->length++] = getLoSurrogate(c);
                 return 0;
             }
         } else if (c < 0x100) {
-            s->str->u.str8[s->len++] = c;
+            s->str->u.str8[s->length++] = c;
             return 0;
         }
     }
-    return string_buffer_putc_slow(s, c);
+    return stringBufferPutcSlow(s, c);
 }
 
 
 /* from core/shape.c */
-static inline size_t get_shape_size(size_t hash_size, size_t prop_size)
+static inline size_t getShapeSize(size_t hashSize, size_t propertySize)
 {
-    return js_flex_size(sizeof(JSShape) + js_array_size(hash_size, sizeof(uint32_t)), prop_size, sizeof(JSShapeProperty));
+    return jsFlexSize(sizeof(JSShape) + jsArraySize(hashSize, sizeof(uint32_t)), propertySize, sizeof(JSShapeProperty));
 }
 
-static inline JSShapeProperty *get_shape_prop(JSShape *sh)
+static inline JSShapeProperty *getShapeProperty(JSShape *shape)
 {
-    return (JSShapeProperty *)((uint32_t *)(sh + 1) + sh->prop_hash_mask + 1);
+    return (JSShapeProperty *)((uint32_t *)(shape + 1) + shape->propertyHashMask + 1);
 }
 
-static force_inline JSShapeProperty *find_own_property(JSProperty **ppr,
+static forceInline JSShapeProperty *findOwnProperty(JSProperty **ppr,
                                                        JSObject *p,
                                                        JSAtom atom)
 {
-    JSShape *sh;
-    JSShapeProperty *pr, *prop;
+    JSShape *shape;
+    JSShapeProperty *propertySlot, *property;
     intptr_t h;
-    sh = p->shape;
-    h = (uintptr_t)atom & sh->prop_hash_mask;
-    h = sh->hash_table[h];
-    prop = get_shape_prop(sh);
+    shape = p->shape;
+    h = (uintptr_t)atom & shape->propertyHashMask;
+    h = shape->hash_table[h];
+    property = getShapeProperty(shape);
     while (h) {
-        pr = &prop[h - 1];
-        if (likely(pr->atom == atom)) {
-            *ppr = &p->prop[h - 1];
+        propertySlot = &property[h - 1];
+        if (likely(propertySlot->atom == atom)) {
+            *ppr = &p->property[h - 1];
             /* the compiler should be able to assume that pr != NULL here */
-            return pr;
+            return propertySlot;
         }
-        h = pr->hash_next;
+        h = propertySlot->hashNext;
     }
     *ppr = NULL;
     return NULL;
@@ -157,10 +157,10 @@ static force_inline JSShapeProperty *find_own_property(JSProperty **ppr,
 
 
 /* from core/exception.c */
-static inline __exception int js_poll_interrupts(JSContext *ctx)
+static inline __exception int jsPollInterrupts(JSContext *context)
 {
-    if (unlikely(--ctx->interrupt_counter <= 0)) {
-        return __js_poll_interrupts(ctx);
+    if (unlikely(--context->interruptCounter <= 0)) {
+        return __js_poll_interrupts(context);
     } else {
         return 0;
     }
@@ -169,51 +169,51 @@ static inline __exception int js_poll_interrupts(JSContext *ctx)
 
 /* from core/property.c */
 /* return true if an element can be added to a fast array without further tests */
-static force_inline BOOL can_extend_fast_array(JSObject *p)
+static forceInline BOOL canExtendFastArray(JSObject *p)
 {
-    JSObject *proto;
+    JSObject *prototype;
     if (!p->extensible)
         return FALSE;
-    proto = p->shape->proto;
-    if (!proto)
+    prototype = p->shape->prototype;
+    if (!prototype)
         return TRUE;
-    return proto->is_std_array_prototype;
+    return prototype->isStdArrayPrototype;
 }
 
 
 /* from core/bigint.c */
 /* return 0 or 1 depending on the sign */
-static inline int js_bigint_sign(const JSBigInt *a)
+static inline int jsBigintSign(const JSBigInt *a)
 {
-    return a->tab[a->len - 1] >> (JS_LIMB_BITS - 1);
+    return a->tab[a->length - 1] >> (JS_LIMB_BITS - 1);
 }
 
 
 /* from core/convert.c */
-static inline int JS_ToFloat64Free(JSContext *ctx, double *pres, JSValue val)
+static inline int JS_ToFloat64Free(JSContext *context, double *pres, JSValue value)
 {
     uint32_t tag;
 
-    tag = val.tag();
+    tag = value.tag();
     if (tag <= JS_TAG_NULL) {
-        *pres = val.as_int();
+        *pres = value.as_int();
         return 0;
     } else if (JS_TAG_IS_FLOAT64(tag)) {
-        *pres = val.as_float64();
+        *pres = value.asFloat64();
         return 0;
     } else {
-        return __JS_ToFloat64Free(ctx, pres, val);
+        return __JS_ToFloat64Free(context, pres, value);
     }
 }
 
-static inline int JS_ToUint32Free(JSContext *ctx, uint32_t *pres, JSValue val)
+static inline int JS_ToUint32Free(JSContext *context, uint32_t *pres, JSValue value)
 {
-    return JS_ToInt32Free(ctx, (int32_t *)pres, val);
+    return JS_ToInt32Free(context, (int32_t *)pres, value);
 }
 
 
 /* from vm/serialize.c */
-static inline BOOL is_be(void)
+static inline BOOL isBe(void)
 {
     union {
         uint16_t a;
@@ -226,95 +226,95 @@ static inline BOOL is_be(void)
 /* from core/runtime.c */
 #if !defined(CONFIG_STACK_CHECK)
 /* no stack limitation */
-static inline uintptr_t js_get_stack_pointer(void)
+static inline uintptr_t jsGetStackPointer(void)
 {
     return 0;
 }
 
-inline BOOL JSRuntime::CheckStackOverflow(size_t alloca_size)
+inline BOOL JSRuntime::CheckStackOverflow(size_t allocaSize)
 {
     return FALSE;
 }
 #else
 /* Note: OS and CPU dependent */
-static inline uintptr_t js_get_stack_pointer(void)
+static inline uintptr_t jsGetStackPointer(void)
 {
     return (uintptr_t)__builtin_frame_address(0);
 }
 
-inline BOOL JSRuntime::CheckStackOverflow(size_t alloca_size)
+inline BOOL JSRuntime::CheckStackOverflow(size_t allocaSize)
 {
-    JSRuntime *rt = this;
-    uintptr_t sp;
-    sp = js_get_stack_pointer() - alloca_size;
-    return unlikely(sp < rt->stack_limit);
+    JSRuntime *runtime = this;
+    uintptr_t stackPointer;
+    stackPointer = jsGetStackPointer() - allocaSize;
+    return unlikely(stackPointer < runtime->stackLimit);
 }
 #endif
 
 /* JSContext value helpers */
-force_inline JSValue JSContext::NewBool(JS_BOOL val)
+forceInline JSValue JSContext::NewBool(JS_BOOL value)
 {
-    return JS_MKVAL(JS_TAG_BOOL, (val != 0));
+    return JS_MKVAL(JS_TAG_BOOL, (value != 0));
 }
 
-force_inline JSValue JSContext::NewInt32(int32_t val)
+forceInline JSValue JSContext::NewInt32(int32_t value)
 {
-    return JS_MKVAL(JS_TAG_INT, val);
+    return JS_MKVAL(JS_TAG_INT, value);
 }
 
-force_inline JSValue JSContext::NewCatchOffset(int32_t val)
+forceInline JSValue JSContext::NewCatchOffset(int32_t value)
 {
-    return JS_MKVAL(JS_TAG_CATCH_OFFSET, val);
+    return JS_MKVAL(JS_TAG_CATCH_OFFSET, value);
 }
 
-force_inline JSValue JSContext::NewInt64(int64_t val)
+forceInline JSValue JSContext::NewInt64(int64_t value)
 {
-    JSContext *ctx = this;
+    JSContext *context = this;
     JSValue v;
-    if (val == (int32_t)val) {
-        v = ctx->NewInt32(val);
+    if (value == (int32_t)value) {
+        v = context->NewInt32(value);
     } else {
-        v = __JS_NewFloat64(ctx, val);
+        v = __JS_NewFloat64(context, value);
     }
     return v;
 }
 
-force_inline JSValue JSContext::NewUint32(uint32_t val)
+forceInline JSValue JSContext::NewUint32(uint32_t value)
 {
-    JSContext *ctx = this;
+    JSContext *context = this;
     JSValue v;
-    if (val <= 0x7fffffff) {
-        v = ctx->NewInt32(val);
+    if (value <= 0x7fffffff) {
+        v = context->NewInt32(value);
     } else {
-        v = __JS_NewFloat64(ctx, val);
+        v = __JS_NewFloat64(context, value);
     }
     return v;
 }
 
-force_inline JSValue JSContext::NewFloat64(double d)
+forceInline JSValue JSContext::NewFloat64(double d)
 {
-    JSContext *ctx = this;
-    int32_t val;
+    JSContext *context = this;
+    int32_t value;
     union {
         double d;
         uint64_t u;
     } u, t;
     if (d >= INT32_MIN && d <= INT32_MAX) {
         u.d = d;
-        val = (int32_t)d;
-        t.d = val;
+        value = (int32_t)d;
+        t.d = value;
         /* -0 cannot be represented as integer, so we compare the bit
            representation */
         if (u.u == t.u)
-            return JS_MKVAL(JS_TAG_INT, val);
+            return JS_MKVAL(JS_TAG_INT, value);
     }
-    return __JS_NewFloat64(ctx, d);
+    return __JS_NewFloat64(context, d);
 }
 
 inline JSValue JSContext::NewString(CString str)
 {
-    JSContext *ctx = this;
-    return ctx->NewStringLen(str.p, str.len);
+    JSContext *context = this;
+    return context->NewStringLen(str.p, str.length);
 }
 
 inline JS_BOOL JSContext::IsBigInt(JSValueConst v)
@@ -325,11 +325,11 @@ inline JS_BOOL JSContext::IsBigInt(JSValueConst v)
 
 inline void JSContext::FreeValue(JSValue v)
 {
-    JSContext *ctx = this;
+    JSContext *context = this;
     if (JS_VALUE_HAS_REF_COUNT(v)) {
         JSRefCountHeader *p = __js_rc(JS_VALUE_GET_PTR(v));
         if (--p->ref_count <= 0) {
-            __JS_FreeValue(ctx, v);
+            __JS_FreeValue(context, v);
         }
     }
 }
@@ -343,61 +343,61 @@ inline JSValue JSContext::DupValue(JSValueConst v)
     return (JSValue)v;
 }
 
-inline int JSContext::ToUint32(uint32_t *pres, JSValueConst val)
+inline int JSContext::ToUint32(uint32_t *pres, JSValueConst value)
 {
-    JSContext *ctx = this;
-    return ctx->ToInt32((int32_t*)pres, val);
+    JSContext *context = this;
+    return context->ToInt32((int32_t*)pres, value);
 }
 
 inline const char * JSContext::ToCStringLen(size_t *plen, JSValueConst val1)
 {
-    JSContext *ctx = this;
-    return ctx->ToCStringLen2(plen, val1, 0);
+    JSContext *context = this;
+    return context->ToCStringLen2(plen, val1, 0);
 }
 
 inline const char * JSContext::ToCString(JSValueConst val1)
 {
-    JSContext *ctx = this;
-    return ctx->ToCStringLen2(NULL, val1, 0);
+    JSContext *context = this;
+    return context->ToCStringLen2(NULL, val1, 0);
 }
 
-force_inline JSValue JSContext::GetProperty(JSValueConst this_obj, JSAtom prop)
+forceInline JSValue JSContext::GetProperty(JSValueConst this_obj, JSAtom property)
 {
-    JSContext *ctx = this;
-    return ctx->GetPropertyInternal(this_obj, prop, this_obj, 0);
+    JSContext *context = this;
+    return context->GetPropertyInternal(this_obj, property, this_obj, 0);
 }
 
-inline int JSContext::SetProperty(JSValueConst this_obj, JSAtom prop, JSValue val)
+inline int JSContext::SetProperty(JSValueConst this_obj, JSAtom property, JSValue value)
 {
-    JSContext *ctx = this;
-    return ctx->SetPropertyInternal(this_obj, prop, val, this_obj, JS_PROP_THROW);
+    JSContext *context = this;
+    return context->SetPropertyInternal(this_obj, property, value, this_obj, JS_PROP_THROW);
 }
 
 inline const char * JSContext::AtomToCString(JSAtom atom)
 {
-    JSContext *ctx = this;
-    return ctx->AtomToCStringLen(NULL, atom);
+    JSContext *context = this;
+    return context->AtomToCStringLen(NULL, atom);
 }
 
 
 inline JSValue JSContext::NewCFunction(JSCFunction *func, CString name, int length)
 {
-    JSContext *ctx = this;
-    return ctx->NewCFunction2(func, name, length, JS_CFUNC_generic, 0);
+    JSContext *context = this;
+    return context->NewCFunction2(func, name, length, JS_CFUNC_generic, 0);
 }
 
 inline JSValue JSContext::NewCFunctionMagic(JSCFunctionMagic *func, CString name, int length, JSCFunctionEnum cproto, int magic)
 {
-    JSContext *ctx = this;
+    JSContext *context = this;
     /* Used to squelch a -Wcast-function-type warning. */
     JSCFunctionType ft = { .generic_magic = func };
-    return ctx->NewCFunction2(ft.generic, name, length, cproto, magic);
+    return context->NewCFunction2(ft.generic, name, length, cproto, magic);
 }
 
 /* "use types": returns NULL if the value has the static type, else the
    message of the TypeError. Used by the check_type opcode and the chk_*
    register opcodes. */
-static inline const char *js_check_static_type(JSValueConst v, JSStaticType t)
+static inline const char *jsCheckStaticType(JSValueConst v, JSStaticType t)
 {
     switch (t) {
     case JSStaticType::JS_TYPE_F64ARR:
@@ -420,11 +420,11 @@ static inline const char *js_check_static_type(JSValueConst v, JSStaticType t)
 /* JSRuntime helpers */
 inline void JSRuntime::FreeValue(JSValue v)
 {
-    JSRuntime *rt = this;
+    JSRuntime *runtime = this;
     if (JS_VALUE_HAS_REF_COUNT(v)) {
         JSRefCountHeader *p = __js_rc(JS_VALUE_GET_PTR(v));
         if (--p->ref_count <= 0) {
-            __JS_FreeValueRT(rt, v);
+            __JS_FreeValueRT(runtime, v);
         }
     }
 }

@@ -11,132 +11,132 @@
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     if (size < 8) return 0; // Need at least minimal bytecode header
     
-    JSRuntime* rt = JS_NewRuntime();
-    if (!rt) return 0;
+    JSRuntime* runtime = JS_NewRuntime();
+    if (!runtime) return 0;
     
-    JSContext* ctx = JS_NewContext(rt);
-    if (!ctx) {
-        JS_FreeRuntime(rt);
+    JSContext* context = JS_NewContext(runtime);
+    if (!context) {
+        JS_FreeRuntime(runtime);
         return 0;
     }
     
-    char load_script[256];
-    snprintf(load_script, sizeof(load_script),
+    char loadScript[256];
+    snprintf(loadScript, sizeof(loadScript),
              "(function() { "
              "  var buf = new Uint8Array(%zu); "
              "  for (var i = 0; i < %zu; i++) buf[i] = 0; "
              "  return evalBinary(buf); "
              "})()", size, size);
     
-    JSValue eval_result = JS_Eval(ctx, load_script, strlen(load_script), 
+    JSValue evalResult = JS_Eval(context, loadScript, strlen(loadScript), 
                                    "<bytecode-load>", 0);
     
-    if (!JS_IsException(eval_result)) {
-        JS_FreeValue(ctx, eval_result);
+    if (!JS_IsException(evalResult)) {
+        JS_FreeValue(context, evalResult);
     } else {
-        JS_GetException(ctx);
+        JS_GetException(context);
     }
     
-    const char* simple_script = "({ a: 1, b: 'test', c: function() { return 42; } })";
+    const char* simpleScript = "({ a: 1, b: 'test', c: function() { return 42; } })";
     
-    JSValue bytecode = JS_Eval(ctx, simple_script, strlen(simple_script),
+    JSValue bytecode = JS_Eval(context, simpleScript, strlen(simpleScript),
                                 "<compile>", JS_EVAL_FLAG_COMPILE_ONLY);
     
     if (!JS_IsException(bytecode)) {
-        size_t bytecode_len;
-        uint8_t* bytecode_buf = JS_WriteObject(ctx, &bytecode_len, bytecode, 
+        size_t bytecodeLength;
+        uint8_t* bytecodeBuffer = JS_WriteObject(context, &bytecodeLength, bytecode, 
                                                 JS_WRITE_OBJ_BYTECODE);
         
-        if (bytecode_buf) {
-            JSValue loaded = JS_ReadObject(ctx, bytecode_buf, bytecode_len,
+        if (bytecodeBuffer) {
+            JSValue loaded = JS_ReadObject(context, bytecodeBuffer, bytecodeLength,
                                             JS_READ_OBJ_BYTECODE);
             
             if (!JS_IsException(loaded)) {
-                JSValue result = JS_EvalFunction(ctx, loaded);
+                JSValue result = JS_EvalFunction(context, loaded);
                 if (!JS_IsException(result)) {
-                    JS_FreeValue(ctx, result);
+                    JS_FreeValue(context, result);
                 } else {
-                    JS_GetException(ctx);
+                    JS_GetException(context);
                 }
             } else {
-                JS_GetException(ctx);
+                JS_GetException(context);
             }
             
-            js_free(ctx, bytecode_buf);
+            jsFree(context, bytecodeBuffer);
         }
         
-        JS_FreeValue(ctx, bytecode);
+        JS_FreeValue(context, bytecode);
     } else {
-        JS_GetException(ctx);
+        JS_GetException(context);
     }
     
     if (size >= 8) {
-        uint8_t* fake_bytecode = malloc(size);
-        if (fake_bytecode) {
-            memcpy(fake_bytecode, data, size);
+        uint8_t* fakeBytecode = malloc(size);
+        if (fakeBytecode) {
+            memcpy(fakeBytecode, data, size);
             
             if (data[0] % 2 == 0) {
-                fake_bytecode[0] = 'Q';
-                fake_bytecode[1] = 'C';
-                fake_bytecode[2] = 'A';
-                fake_bytecode[3] = 'M';
+                fakeBytecode[0] = 'Q';
+                fakeBytecode[1] = 'C';
+                fakeBytecode[2] = 'A';
+                fakeBytecode[3] = 'M';
             }
             
-            JSValue malformed = JS_ReadObject(ctx, fake_bytecode, size,
+            JSValue malformed = JS_ReadObject(context, fakeBytecode, size,
                                                JS_READ_OBJ_BYTECODE);
             if (!JS_IsException(malformed)) {
-                JS_FreeValue(ctx, malformed);
+                JS_FreeValue(context, malformed);
             } else {
-                JS_GetException(ctx);
+                JS_GetException(context);
             }
             
-            free(fake_bytecode);
+            free(fakeBytecode);
         }
     }
     
-    const char* eval_script_test = "typeof std !== 'undefined' ? std.evalScript : null";
-    JSValue std_check = JS_Eval(ctx, eval_script_test, strlen(eval_script_test),
+    const char* evalScriptTest = "typeof std !== 'undefined' ? std.evalScript : null";
+    JSValue stdCheck = JS_Eval(context, evalScriptTest, strlen(evalScriptTest),
                                  "<std-check>", 0);
-    if (!JS_IsException(std_check)) {
-        JS_FreeValue(ctx, std_check);
+    if (!JS_IsException(stdCheck)) {
+        JS_FreeValue(context, stdCheck);
     } else {
-        JS_GetException(ctx);
+        JS_GetException(context);
     }
     
-    const char* module_script = "export default 42; export const x = 123;";
-    JSValue module_bytecode = JS_Eval(ctx, module_script, strlen(module_script),
+    const char* moduleScript = "export default 42; export const x = 123;";
+    JSValue moduleBytecode = JS_Eval(context, moduleScript, strlen(moduleScript),
                                        "<module-compile>", 
                                        JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
     
-    if (!JS_IsException(module_bytecode)) {
-        size_t mod_bc_len;
-        uint8_t* mod_bc_buf = JS_WriteObject(ctx, &mod_bc_len, module_bytecode,
+    if (!JS_IsException(moduleBytecode)) {
+        size_t modByteCodeLength;
+        uint8_t* modByteCodeBuffer = JS_WriteObject(context, &modByteCodeLength, moduleBytecode,
                                               JS_WRITE_OBJ_BYTECODE);
         
-        if (mod_bc_buf) {
-            JSValue mod_loaded = JS_ReadObject(ctx, mod_bc_buf, mod_bc_len,
+        if (modByteCodeBuffer) {
+            JSValue modLoaded = JS_ReadObject(context, modByteCodeBuffer, modByteCodeLength,
                                                 JS_READ_OBJ_BYTECODE);
-            if (!JS_IsException(mod_loaded)) {
-                JSValue mod_result = JS_EvalFunction(ctx, mod_loaded);
-                if (!JS_IsException(mod_result)) {
-                    JS_FreeValue(ctx, mod_result);
+            if (!JS_IsException(modLoaded)) {
+                JSValue modResult = JS_EvalFunction(context, modLoaded);
+                if (!JS_IsException(modResult)) {
+                    JS_FreeValue(context, modResult);
                 } else {
-                    JS_GetException(ctx);
+                    JS_GetException(context);
                 }
             } else {
-                JS_GetException(ctx);
+                JS_GetException(context);
             }
             
-            js_free(ctx, mod_bc_buf);
+            jsFree(context, modByteCodeBuffer);
         }
         
-        JS_FreeValue(ctx, module_bytecode);
+        JS_FreeValue(context, moduleBytecode);
     } else {
-        JS_GetException(ctx);
+        JS_GetException(context);
     }
     
-    JS_FreeContext(ctx);
-    JS_FreeRuntime(rt);
+    JS_FreeContext(context);
+    JS_FreeRuntime(runtime);
     
     return 0;
 }

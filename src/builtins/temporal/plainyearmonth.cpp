@@ -9,98 +9,98 @@
 #include "util/cutils.h"
 #include "temporal_private.h"
 
-JSClassID js_plainyearmonth_class_id;
+JSClassID jsPlainyearmonthClassId;
 
-static void js_plainyearmonth_finalizer(JSRuntime *rt, JSValue val)
+static void jsPlainyearmonthFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSPlainYearMonthData *s = (JSPlainYearMonthData*)JS_GetOpaque(val, js_plainyearmonth_class_id);
+    JSPlainYearMonthData *s = (JSPlainYearMonthData*)JS_GetOpaque(value, jsPlainyearmonthClassId);
     if (s)
-        rt->Free(s);
+        runtime->Free(s);
 }
 
-static const JSClassDef js_plainyearmonth_class = {
+static const JSClassDef jsPlainyearmonthClass = {
     "Temporal.PlainYearMonth",
-    .finalizer = js_plainyearmonth_finalizer,
+    .finalizer = jsPlainyearmonthFinalizer,
 };
 
-static int pym_is_valid_year_month(int year, int month)
+static int plainYearMonthIsValidYearMonth(int year, int month)
 {
     return month >= 1 && month <= 12 &&
            ((year > -271821 || (year == -271821 && month >= 4)) &&
             (year < 275760 || (year == 275760 && month <= 9)));
 }
 
-static JSValue js_create_plainyearmonth_with_calendar2(JSContext *ctx, JSValueConst new_target, int year, int month, int referenceISODay, CalendarType calendar)
+static JSValue jsCreatePlainyearmonthWithCalendar2(JSContext *context, JSValueConst new_target, int year, int month, int referenceISODay, CalendarType calendar)
 {
     JSPlainYearMonthData *s;
-    JSValue obj;
+    JSValue object;
     /* XXX: test the day too ? */
-    if (!pym_is_valid_year_month(year, month))
-        return ctx->ThrowRangeError("invalid PlainYearMonth");
-    s = (JSPlainYearMonthData*)js_mallocz(ctx, sizeof(*s));
+    if (!plainYearMonthIsValidYearMonth(year, month))
+        return context->ThrowRangeError("invalid PlainYearMonth");
+    s = (JSPlainYearMonthData*)jsMallocz(context, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
-    s->iso_year = year;
-    s->iso_month = month;
-    s->iso_day = referenceISODay;
+    s->isoYear = year;
+    s->isoMonth = month;
+    s->isoDay = referenceISODay;
     s->calendar = calendar;
-    obj = ctx->CreateFromConstructor(new_target, js_plainyearmonth_class_id);
-    if (JS_IsException(obj)) {
-        js_free(ctx, s);
+    object = context->CreateFromConstructor(new_target, jsPlainyearmonthClassId);
+    if (JS_IsException(object)) {
+        jsFree(context, s);
         return JS_EXCEPTION;
     }
-    JS_SetOpaque(obj, s);
-    return obj;
+    JS_SetOpaque(object, s);
+    return object;
 }
 
-JSValue js_create_plainyearmonth_with_calendar(JSContext *ctx, int year, int month, int referenceISODay, CalendarType calendar)
+JSValue jsCreatePlainyearmonthWithCalendar(JSContext *context, int year, int month, int referenceISODay, CalendarType calendar)
 {
-    return js_create_plainyearmonth_with_calendar2(ctx, JS_UNDEFINED, year, month, referenceISODay, calendar);
+    return jsCreatePlainyearmonthWithCalendar2(context, JS_UNDEFINED, year, month, referenceISODay, calendar);
 }
 
-static JSValue ti_create_plainyearmonth_from_fields(JSContext *ctx, TIPreparedFields *fields,
-                                              int overflow_constrain)
+static JSValue tiCreatePlainyearmonthFromFields(JSContext *context, TIPreparedFields *fields,
+                                              int overflowConstrain)
 {
-    int year, month, dummy_day = 1;
+    int year, month, dummyDay = 1;
 
-    if (ti_resolve_date_from_fields(ctx, fields, overflow_constrain, &year, &month, &dummy_day, 0) < 0)
+    if (tiResolveDateFromFields(context, fields, overflowConstrain, &year, &month, &dummyDay, 0) < 0)
         return JS_EXCEPTION;
 
     /* Constrain/reject leap monthCode if year doesn't have the leap month */
     if (fields->calendar != CAL_ISO8601 && fields->calendar != CAL_GREGORY &&
-        (fields->present_mask & TI_FIELD_MONTH_CODE) && fields->month_code_has_l) {
-        int result_mc, result_has_l;
-        ti_calendar_month_to_month_code(fields->calendar, year, month, &result_mc, &result_has_l);
-        if (result_has_l != fields->month_code_has_l) {
-            if (!overflow_constrain)
-                return ctx->ThrowRangeError("invalid PlainYearMonth");
+        (fields->presentMask & TI_FIELD_MONTH_CODE) && fields->monthCodeHasL) {
+        int resultMc, resultHasL;
+        tiCalendarMonthToMonthCode(fields->calendar, year, month, &resultMc, &resultHasL);
+        if (resultHasL != fields->monthCodeHasL) {
+            if (!overflowConstrain)
+                return context->ThrowRangeError("invalid PlainYearMonth");
             /* For Chinese/Dangi, fall back to regular month; Hebrew already resolved correctly */
             if (fields->calendar == CAL_CHINESE || fields->calendar == CAL_DANGI)
-                month = fields->month_from_code;
+                month = fields->monthFromCode;
         }
     }
 
     {
-        int iso_y, iso_m, iso_d = 1;
+        int isoY, isoM, isoDirect = 1;
         /* Convert calendar date to ISO for all non-ISO/non-Gregory calendars */
-        ti_calendar_date_to_iso(fields->calendar, year, month, 1, &iso_y, &iso_m, &iso_d);
-        year = iso_y;
-        month = iso_m;
-        return js_create_plainyearmonth_with_calendar(ctx, year, month, iso_d, fields->calendar);
+        tiCalendarDateToIso(fields->calendar, year, month, 1, &isoY, &isoM, &isoDirect);
+        year = isoY;
+        month = isoM;
+        return jsCreatePlainyearmonthWithCalendar(context, year, month, isoDirect, fields->calendar);
     }
 }
 
-static int pym_to_integer_with_truncation(JSContext *ctx, JSValueConst val, int *pres)
+static int plainYearMonthToIntegerWithTruncation(JSContext *context, JSValueConst value, int *pres)
 {
     double d;
-    if (ctx->ToFloat64(&d, val))
+    if (context->ToFloat64(&d, value))
         return -1;
     if (!isfinite(d)) {
-        ctx->ThrowRangeError("value must be an integer");
+        context->ThrowRangeError("value must be an integer");
         return -1;
     }
     if (d < INT32_MIN || d > INT32_MAX) {
-        ctx->ThrowRangeError("value out of range");
+        context->ThrowRangeError("value out of range");
         return -1;
     }
     *pres = (int)(d < 0 ? ceil(d) : floor(d));
@@ -108,124 +108,124 @@ static int pym_to_integer_with_truncation(JSContext *ctx, JSValueConst val, int 
 }
 
 /* Temporal.PlainYearMonth constructor */
-static JSValue js_plainyearmonth_constructor(JSContext *ctx, JSValueConst new_target,
-                                              int argc, JSValueConst *argv)
+static JSValue jsPlainyearmonthConstructor(JSContext *context, JSValueConst new_target,
+                                              int argumentCount, JSValueConst *argumentValues)
 {
     int year, month, day = 1;
-    if (pym_to_integer_with_truncation(ctx, argv[0], &year) < 0)
+    if (plainYearMonthToIntegerWithTruncation(context, argumentValues[0], &year) < 0)
         return JS_EXCEPTION;
-    if (pym_to_integer_with_truncation(ctx, argv[1], &month) < 0)
+    if (plainYearMonthToIntegerWithTruncation(context, argumentValues[1], &month) < 0)
         return JS_EXCEPTION;
-    if (!pym_is_valid_year_month(year, month))
-        return ctx->ThrowRangeError("invalid PlainYearMonth");
+    if (!plainYearMonthIsValidYearMonth(year, month))
+        return context->ThrowRangeError("invalid PlainYearMonth");
     {
         CalendarType calendar = CAL_ISO8601;
-        if (argc > 2) {
-            int cal_res = ti_validate_constructor_calendar(ctx, argv[2], &calendar);
-            if (cal_res < 0)
+        if (argumentCount > 2) {
+            int calendarResult = tiValidateConstructorCalendar(context, argumentValues[2], &calendar);
+            if (calendarResult < 0)
                 return JS_EXCEPTION;
         }
-        if (argc > 3 && !JS_IsUndefined(argv[3])) {
-            if (pym_to_integer_with_truncation(ctx, argv[3], &day) < 0)
+        if (argumentCount > 3 && !JS_IsUndefined(argumentValues[3])) {
+            if (plainYearMonthToIntegerWithTruncation(context, argumentValues[3], &day) < 0)
                 return JS_EXCEPTION;
         }
-        if (day < 1 || day > pd_days_in_month(year, month))
-            return ctx->ThrowRangeError("invalid PlainYearMonth");
-        if (argc <= 3 || JS_IsUndefined(argv[3]))
+        if (day < 1 || day > plainDateDaysInMonth(year, month))
+            return context->ThrowRangeError("invalid PlainYearMonth");
+        if (argumentCount <= 3 || JS_IsUndefined(argumentValues[3]))
             day = 1;
-        return js_create_plainyearmonth_with_calendar2(ctx, new_target, year, month, day, calendar);
+        return jsCreatePlainyearmonthWithCalendar2(context, new_target, year, month, day, calendar);
     }
 }
 
 /* Getters */
-static JSValue js_plainyearmonth_get_year(JSContext *ctx, JSValueConst this_val)
+static JSValue jsPlainyearmonthGetYear(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainYearMonthData *s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
-    int cal_y, cal_m, cal_d;
+    JSPlainYearMonthData *s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
+    int calendarY, calendarM, calendarDirect;
     if (!s)
         return JS_EXCEPTION;
-    pym_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    return ctx->NewInt32(cal_y);
+    plainYearMonthGetCalendarDate(s, &calendarY, &calendarM, &calendarDirect);
+    return context->NewInt32(calendarY);
 }
 
-static JSValue js_plainyearmonth_get_month(JSContext *ctx, JSValueConst this_val)
+static JSValue jsPlainyearmonthGetMonth(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainYearMonthData *s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
-    int cal_y, cal_m, cal_d;
+    JSPlainYearMonthData *s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
+    int calendarY, calendarM, calendarDirect;
     if (!s)
         return JS_EXCEPTION;
-    pym_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    return ctx->NewInt32(cal_m);
+    plainYearMonthGetCalendarDate(s, &calendarY, &calendarM, &calendarDirect);
+    return context->NewInt32(calendarM);
 }
 
-static JSValue js_plainyearmonth_get_monthCode(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plainyearmonth_get_monthCode(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainYearMonthData *s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
-    int cal_y, cal_m, cal_d;
+    JSPlainYearMonthData *s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
+    int calendarY, calendarM, calendarDirect;
     if (!s)
         return JS_EXCEPTION;
-    pym_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    return ti_get_month_code(ctx, s->calendar, cal_y, cal_m);
+    plainYearMonthGetCalendarDate(s, &calendarY, &calendarM, &calendarDirect);
+    return tiGetMonthCode(context, s->calendar, calendarY, calendarM);
 }
 
-static JSValue js_plainyearmonth_get_calendarId(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plainyearmonth_get_calendarId(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainYearMonthData *s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
+    JSPlainYearMonthData *s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewString(ti_calendar_name(s->calendar));
+    return context->NewString(tiCalendarName(s->calendar));
 }
 
-static JSValue js_plainyearmonth_get_daysInMonth(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plainyearmonth_get_daysInMonth(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainYearMonthData *s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
-    int cal_y, cal_m, cal_d;
+    JSPlainYearMonthData *s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
+    int calendarY, calendarM, calendarDirect;
     if (!s)
         return JS_EXCEPTION;
-    pym_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    return ctx->NewInt32(ti_calendar_days_in_month(s->calendar, cal_y, cal_m));
+    plainYearMonthGetCalendarDate(s, &calendarY, &calendarM, &calendarDirect);
+    return context->NewInt32(tiCalendarDaysInMonth(s->calendar, calendarY, calendarM));
 }
 
-static JSValue js_plainyearmonth_get_daysInYear(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plainyearmonth_get_daysInYear(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainYearMonthData *s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
-    int cal_y, cal_m, cal_d;
+    JSPlainYearMonthData *s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
+    int calendarY, calendarM, calendarDirect;
     if (!s)
         return JS_EXCEPTION;
-    pym_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    return ctx->NewInt32(ti_calendar_days_in_year(s->calendar, cal_y));
+    plainYearMonthGetCalendarDate(s, &calendarY, &calendarM, &calendarDirect);
+    return context->NewInt32(tiCalendarDaysInYear(s->calendar, calendarY));
 }
 
-static JSValue js_plainyearmonth_get_inLeapYear(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plainyearmonth_get_inLeapYear(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainYearMonthData *s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
-    int cal_y, cal_m, cal_d;
+    JSPlainYearMonthData *s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
+    int calendarY, calendarM, calendarDirect;
     if (!s)
         return JS_EXCEPTION;
-    pym_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    return ctx->NewBool(ti_calendar_is_leap_year(s->calendar, cal_y));
+    plainYearMonthGetCalendarDate(s, &calendarY, &calendarM, &calendarDirect);
+    return context->NewBool(tiCalendarIsLeapYear(s->calendar, calendarY));
 }
 
-static JSValue js_plainyearmonth_get_monthsInYear(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plainyearmonth_get_monthsInYear(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainYearMonthData *s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
-    int cal_y, cal_m, cal_d;
+    JSPlainYearMonthData *s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
+    int calendarY, calendarM, calendarDirect;
     if (!s)
         return JS_EXCEPTION;
-    pym_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    return ctx->NewInt32(ti_calendar_months_in_year(s->calendar, cal_y));
-    return ctx->NewInt32(12);
+    plainYearMonthGetCalendarDate(s, &calendarY, &calendarM, &calendarDirect);
+    return context->NewInt32(tiCalendarMonthsInYear(s->calendar, calendarY));
+    return context->NewInt32(12);
 }
 
-static JSValue js_plainyearmonth_get_referenceISODay(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plainyearmonth_get_referenceISODay(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainYearMonthData *s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
+    JSPlainYearMonthData *s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewInt32(s->iso_day);
+    return context->NewInt32(s->isoDay);
 }
 
-static int pym_day_of_week(int year, int month, int day)
+static int plainYearMonthDayOfWeek(int year, int month, int day)
 {
     int a = (14 - month) / 12;
     int y = year - a;
@@ -234,16 +234,16 @@ static int pym_day_of_week(int year, int month, int day)
     return (d == 0) ? 7 : d;
 }
 
-static void pym_iso_week(int year, int month, int day, int *weekYear, int *weekNumber)
+static void plainYearMonthIsoWeek(int year, int month, int day, int *weekYear, int *weekNumber)
 {
-    int dow = pym_day_of_week(year, month, day);
-    int ordinal = pd_day_of_year(year, month, day);
+    int dow = plainYearMonthDayOfWeek(year, month, day);
+    int ordinal = plainDateDayOfYear(year, month, day);
     int thursdayOrdinal = ordinal + (4 - dow);
     int y = year;
-    int daysInY = pd_is_leap_year(y) ? 366 : 365;
+    int daysInY = plainDateIsLeapYear(y) ? 366 : 365;
     if (thursdayOrdinal <= 0) {
         y = year - 1;
-        daysInY = pd_is_leap_year(y) ? 366 : 365;
+        daysInY = plainDateIsLeapYear(y) ? 366 : 365;
         thursdayOrdinal += daysInY;
     } else if (thursdayOrdinal > daysInY) {
         thursdayOrdinal -= daysInY;
@@ -253,421 +253,421 @@ static void pym_iso_week(int year, int month, int day, int *weekYear, int *weekN
     *weekNumber = (thursdayOrdinal - 1) / 7 + 1;
 }
 
-static JSValue js_plainyearmonth_get_era(JSContext *ctx, JSValueConst this_val)
+static JSValue jsPlainyearmonthGetEra(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainYearMonthData *s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
-    int cal_y, cal_m, cal_d;
+    JSPlainYearMonthData *s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
+    int calendarY, calendarM, calendarDirect;
     TIEra era;
     if (!s)
         return JS_EXCEPTION;
     if (s->calendar == CAL_ISO8601)
         return JS_UNDEFINED;
-    int dummy_era_year;
-    pym_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    ti_calendar_era_and_era_year(s->calendar, s->iso_year, s->iso_month, s->iso_day,
-                                  cal_y, &era, &dummy_era_year);
+    int dummyEraYear;
+    plainYearMonthGetCalendarDate(s, &calendarY, &calendarM, &calendarDirect);
+    tiCalendarEraAndEraYear(s->calendar, s->isoYear, s->isoMonth, s->isoDay,
+                                  calendarY, &era, &dummyEraYear);
     if (era != TI_ERA_UNKNOWN)
-        return ctx->NewString(ti_era_name(era));
+        return context->NewString(tiEraName(era));
     return JS_UNDEFINED;
 }
 
-static JSValue js_plainyearmonth_get_eraYear(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plainyearmonth_get_eraYear(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainYearMonthData *s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
-    int cal_y, cal_m, cal_d;
+    JSPlainYearMonthData *s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
+    int calendarY, calendarM, calendarDirect;
     TIEra era;
-    int era_year;
+    int eraYear;
     if (!s)
         return JS_EXCEPTION;
     if (s->calendar == CAL_ISO8601)
         return JS_UNDEFINED;
-    pym_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    ti_calendar_era_and_era_year(s->calendar, s->iso_year, s->iso_month, s->iso_day,
-                                  cal_y, &era, &era_year);
+    plainYearMonthGetCalendarDate(s, &calendarY, &calendarM, &calendarDirect);
+    tiCalendarEraAndEraYear(s->calendar, s->isoYear, s->isoMonth, s->isoDay,
+                                  calendarY, &era, &eraYear);
     if (era != TI_ERA_UNKNOWN)
-        return ctx->NewInt32(era_year);
+        return context->NewInt32(eraYear);
     return JS_UNDEFINED;
 }
 
-static JSValue js_plainyearmonth_get_daysInWeek(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plainyearmonth_get_daysInWeek(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainYearMonthData *s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
+    JSPlainYearMonthData *s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewInt32(7);
+    return context->NewInt32(7);
 }
 
-static JSValue js_plainyearmonth_get_dayOfWeek(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plainyearmonth_get_dayOfWeek(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainYearMonthData *s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
+    JSPlainYearMonthData *s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewInt32(pym_day_of_week(s->iso_year, s->iso_month, s->iso_day));
+    return context->NewInt32(plainYearMonthDayOfWeek(s->isoYear, s->isoMonth, s->isoDay));
 }
 
-static JSValue js_plainyearmonth_get_dayOfYear(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plainyearmonth_get_dayOfYear(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainYearMonthData *s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
-    int cal_y, cal_m, cal_d;
+    JSPlainYearMonthData *s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
+    int calendarY, calendarM, calendarDirect;
     if (!s)
         return JS_EXCEPTION;
-    pym_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    return ctx->NewInt32(ti_calendar_day_of_year(s->calendar, cal_y, cal_m, cal_d));
+    plainYearMonthGetCalendarDate(s, &calendarY, &calendarM, &calendarDirect);
+    return context->NewInt32(tiCalendarDayOfYear(s->calendar, calendarY, calendarM, calendarDirect));
 }
 
-static JSValue js_plainyearmonth_get_weekOfYear(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plainyearmonth_get_weekOfYear(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainYearMonthData *s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
+    JSPlainYearMonthData *s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
     int weekYear, weekNumber;
     if (!s)
         return JS_EXCEPTION;
     if (s->calendar != CAL_ISO8601)
         return JS_UNDEFINED;
-    pym_iso_week(s->iso_year, s->iso_month, s->iso_day, &weekYear, &weekNumber);
-    return ctx->NewInt32(weekNumber);
+    plainYearMonthIsoWeek(s->isoYear, s->isoMonth, s->isoDay, &weekYear, &weekNumber);
+    return context->NewInt32(weekNumber);
 }
 
-static JSValue js_plainyearmonth_get_yearOfWeek(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plainyearmonth_get_yearOfWeek(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainYearMonthData *s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
+    JSPlainYearMonthData *s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
     int weekYear, weekNumber;
     if (!s)
         return JS_EXCEPTION;
     if (s->calendar != CAL_ISO8601)
         return JS_UNDEFINED;
-    pym_iso_week(s->iso_year, s->iso_month, s->iso_day, &weekYear, &weekNumber);
-    return ctx->NewInt64(weekYear);
+    plainYearMonthIsoWeek(s->isoYear, s->isoMonth, s->isoDay, &weekYear, &weekNumber);
+    return context->NewInt64(weekYear);
 }
 
-static JSValue js_plainyearmonth_from(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv);
+static JSValue jsPlainyearmonthFrom(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues);
 
 /* Temporal.PlainYearMonth.prototype.equals */
-static JSValue js_plainyearmonth_equals(JSContext *ctx, JSValueConst this_val,
-                                         int argc, JSValueConst *argv)
+static JSValue jsPlainyearmonthEquals(JSContext *context, JSValueConst thisValue,
+                                         int argumentCount, JSValueConst *argumentValues)
 {
-    (void)this_val;
-    (void)argc;
+    (void)thisValue;
+    (void)argumentCount;
     JSPlainYearMonthData *s, *other;
-    JSValue other_val;
-    s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
+    JSValue otherValue;
+    s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
     if (!s)
         return JS_EXCEPTION;
-    other_val = js_plainyearmonth_from(ctx, JS_UNDEFINED, 1, argv);
-    if (JS_IsException(other_val))
+    otherValue = jsPlainyearmonthFrom(context, JS_UNDEFINED, 1, argumentValues);
+    if (JS_IsException(otherValue))
         return JS_EXCEPTION;
-    other = (JSPlainYearMonthData*)JS_GetOpaque(other_val, js_plainyearmonth_class_id);
+    other = (JSPlainYearMonthData*)JS_GetOpaque(otherValue, jsPlainyearmonthClassId);
     if (!other) {
-        ctx->FreeValue(other_val);
-        return ctx->NewBool(0);
+        context->FreeValue(otherValue);
+        return context->NewBool(0);
     }
-    int eq = s->iso_year == other->iso_year && s->iso_month == other->iso_month && s->iso_day == other->iso_day &&
+    int eq = s->isoYear == other->isoYear && s->isoMonth == other->isoMonth && s->isoDay == other->isoDay &&
              s->calendar == other->calendar;
-    ctx->FreeValue(other_val);
-    return ctx->NewBool(eq);
+    context->FreeValue(otherValue);
+    return context->NewBool(eq);
 }
 
 /* Temporal.PlainYearMonth.compare */
-static JSValue js_plainyearmonth_compare(JSContext *ctx, JSValueConst this_val,
-                                          int argc, JSValueConst *argv)
+static JSValue jsPlainyearmonthCompare(JSContext *context, JSValueConst thisValue,
+                                          int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    (void)this_val;
+    (void)argumentCount;
+    (void)thisValue;
     JSPlainYearMonthData *s1, *s2;
     JSValue v1, v2;
     int cmp;
-    v1 = js_plainyearmonth_from(ctx, JS_UNDEFINED, 1, argv);
+    v1 = jsPlainyearmonthFrom(context, JS_UNDEFINED, 1, argumentValues);
     if (JS_IsException(v1))
         return JS_EXCEPTION;
-    v2 = js_plainyearmonth_from(ctx, JS_UNDEFINED, 1, argv + 1);
+    v2 = jsPlainyearmonthFrom(context, JS_UNDEFINED, 1, argumentValues + 1);
     if (JS_IsException(v2)) {
-        ctx->FreeValue(v1);
+        context->FreeValue(v1);
         return JS_EXCEPTION;
     }
-    s1 = (JSPlainYearMonthData*)JS_GetOpaque(v1, js_plainyearmonth_class_id);
-    s2 = (JSPlainYearMonthData*)JS_GetOpaque(v2, js_plainyearmonth_class_id);
+    s1 = (JSPlainYearMonthData*)JS_GetOpaque(v1, jsPlainyearmonthClassId);
+    s2 = (JSPlainYearMonthData*)JS_GetOpaque(v2, jsPlainyearmonthClassId);
     if (!s1 || !s2) {
-        ctx->FreeValue(v1);
-        ctx->FreeValue(v2);
-        return ctx->ThrowTypeError("compare arguments must be PlainYearMonth objects");
+        context->FreeValue(v1);
+        context->FreeValue(v2);
+        return context->ThrowTypeError("compare arguments must be PlainYearMonth objects");
     }
-    if (s1->iso_year != s2->iso_year)
-        cmp = s1->iso_year < s2->iso_year ? -1 : 1;
-    else if (s1->iso_month != s2->iso_month)
-        cmp = s1->iso_month < s2->iso_month ? -1 : 1;
-    else if (s1->iso_day != s2->iso_day)
-        cmp = s1->iso_day < s2->iso_day ? -1 : 1;
+    if (s1->isoYear != s2->isoYear)
+        cmp = s1->isoYear < s2->isoYear ? -1 : 1;
+    else if (s1->isoMonth != s2->isoMonth)
+        cmp = s1->isoMonth < s2->isoMonth ? -1 : 1;
+    else if (s1->isoDay != s2->isoDay)
+        cmp = s1->isoDay < s2->isoDay ? -1 : 1;
     else
         cmp = 0;
-    ctx->FreeValue(v1);
-    ctx->FreeValue(v2);
-    return ctx->NewInt32(cmp);
+    context->FreeValue(v1);
+    context->FreeValue(v2);
+    return context->NewInt32(cmp);
 }
 
 /* Format PlainYearMonth as ISO string */
-static JSValue js_plainyearmonth_toString(JSContext *ctx, JSValueConst this_val,
-                                           int argc, JSValueConst *argv)
+static JSValue js_plainyearmonth_toString(JSContext *context, JSValueConst thisValue,
+                                           int argumentCount, JSValueConst *argumentValues)
 {
     JSPlainYearMonthData *s;
-    char buf[64];
+    char buffer[64];
     int calendarName = 0; /* 0=auto/never, 1=always, 2=critical */
-    if (argc >= 1 && ti_validate_options_object(ctx, argv[0]) < 0)
+    if (argumentCount >= 1 && tiValidateOptionsObject(context, argumentValues[0]) < 0)
         return JS_EXCEPTION;
-    s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
+    s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
     if (!s)
         return JS_EXCEPTION;
-    if (argc > 0 && !JS_IsUndefined(argv[0]) && !JS_IsNull(argv[0])) {
-        if (ti_get_calendar_name_option(ctx, argv[0], &calendarName) < 0)
+    if (argumentCount > 0 && !JS_IsUndefined(argumentValues[0]) && !JS_IsNull(argumentValues[0])) {
+        if (tiGetCalendarNameOption(context, argumentValues[0], &calendarName) < 0)
             return JS_EXCEPTION;
     }
-    if (s->iso_year < 0)
-        snprintf(buf, sizeof(buf), "-%06d-%02d", -s->iso_year, s->iso_month);
-    else if (s->iso_year >= 10000)
-        snprintf(buf, sizeof(buf), "+%06d-%02d", s->iso_year, s->iso_month);
+    if (s->isoYear < 0)
+        snprintf(buffer, sizeof(buffer), "-%06d-%02d", -s->isoYear, s->isoMonth);
+    else if (s->isoYear >= 10000)
+        snprintf(buffer, sizeof(buffer), "+%06d-%02d", s->isoYear, s->isoMonth);
     else
-        snprintf(buf, sizeof(buf), "%04d-%02d", s->iso_year, s->iso_month);
+        snprintf(buffer, sizeof(buffer), "%04d-%02d", s->isoYear, s->isoMonth);
     if (calendarName == 1 || calendarName == 2 || s->calendar != CAL_ISO8601) {
         char daybuf[16];
-        snprintf(daybuf, sizeof(daybuf), "-%02d", s->iso_day);
-        pstrcat(buf, sizeof(buf), daybuf);
+        snprintf(daybuf, sizeof(daybuf), "-%02d", s->isoDay);
+        pstrcat(buffer, sizeof(buffer), daybuf);
     }
-    ti_append_calendar_annotation(buf, sizeof(buf), s->calendar, calendarName);
-    return ctx->NewString(CString::FromArray(buf));
+    tiAppendCalendarAnnotation(buffer, sizeof(buffer), s->calendar, calendarName);
+    return context->NewString(CString::FromArray(buffer));
 }
 
-static JSValue js_plainyearmonth_toJSON(JSContext *ctx, JSValueConst this_val,
-                                         int argc, JSValueConst *argv)
+static JSValue js_plainyearmonth_toJSON(JSContext *context, JSValueConst thisValue,
+                                         int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    (void)argv;
-    return js_plainyearmonth_toString(ctx, this_val, 0, NULL);
+    (void)argumentCount;
+    (void)argumentValues;
+    return js_plainyearmonth_toString(context, thisValue, 0, NULL);
 }
 
-static JSValue js_plainyearmonth_toLocaleString(JSContext *ctx, JSValueConst this_val,
-                                                 int argc, JSValueConst *argv)
+static JSValue js_plainyearmonth_toLocaleString(JSContext *context, JSValueConst thisValue,
+                                                 int argumentCount, JSValueConst *argumentValues)
 {
-    JSPlainYearMonthData *s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
+    JSPlainYearMonthData *s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
     if (!s)
         return JS_EXCEPTION;
-    return ti_temporal_toLocaleString(ctx, this_val, argc, argv, 1, js_plainyearmonth_toString);
+    return ti_temporal_toLocaleString(context, thisValue, argumentCount, argumentValues, 1, js_plainyearmonth_toString);
 }
 
-static JSValue js_plainyearmonth_valueOf(JSContext *ctx, JSValueConst this_val,
-                                          int argc, JSValueConst *argv)
+static JSValue js_plainyearmonth_valueOf(JSContext *context, JSValueConst thisValue,
+                                          int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    (void)argv;
-    (void)this_val;
-    return ctx->ThrowTypeError("cannot compare Temporal.PlainYearMonth with < or >");
+    (void)argumentCount;
+    (void)argumentValues;
+    (void)thisValue;
+    return context->ThrowTypeError("cannot compare Temporal.PlainYearMonth with < or >");
 }
 
 /* Temporal.PlainYearMonth.prototype.with */
-static JSValue js_plainyearmonth_with(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv)
+static JSValue jsPlainyearmonthWith(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues)
 {
     JSPlainYearMonthData *s;
-    int cal_year, cal_month;
-    int orig_cal_year, orig_cal_month, orig_cal_day;
-    int has_year_prop = 0;
-    int has_month_code = 0;
-    int month_code_val = 0;
-    int has_month_code_l = 0;
-    int has_month_prop = 0;
-    int overflow_constrain = 1;
+    int calendarYear, calendarMonth;
+    int originalCalendarYear, originalCalendarMonth, originalCalendarDay;
+    int hasYearProperty = 0;
+    int hasMonthCode = 0;
+    int monthCodeValue = 0;
+    int hasMonthCodeL = 0;
+    int hasMonthProperty = 0;
+    int overflowConstrain = 1;
     TIPreparedFields fields;
-    s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
+    s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
     if (!s)
         return JS_EXCEPTION;
-    pym_get_calendar_date(s, &orig_cal_year, &orig_cal_month, &orig_cal_day);
-    cal_year = orig_cal_year;
-    cal_month = orig_cal_month;
-    if (ti_is_partial_temporal_object(ctx, argv[0]) < 0)
+    plainYearMonthGetCalendarDate(s, &originalCalendarYear, &originalCalendarMonth, &originalCalendarDay);
+    calendarYear = originalCalendarYear;
+    calendarMonth = originalCalendarMonth;
+    if (tiIsPartialTemporalObject(context, argumentValues[0]) < 0)
         return JS_EXCEPTION;
-    if (ti_prepare_calendar_fields(ctx, argv[0],
+    if (tiPrepareCalendarFields(context, argumentValues[0],
                                     TI_FIELD_MONTH | TI_FIELD_MONTH_CODE |
                                     TI_FIELD_YEAR,
                                     0, 1, &fields, s->calendar) < 0)
         return JS_EXCEPTION;
     /* Merge fields with existing object in calendar space */
-    if (fields.present_mask & TI_FIELD_MONTH) {
-        has_month_prop = 1;
-        cal_month = fields.month;
+    if (fields.presentMask & TI_FIELD_MONTH) {
+        hasMonthProperty = 1;
+        calendarMonth = fields.month;
     }
-    if (fields.present_mask & TI_FIELD_MONTH_CODE) {
-        has_month_code = 1;
-        month_code_val = fields.month_from_code;
-        has_month_code_l = fields.month_code_has_l;
+    if (fields.presentMask & TI_FIELD_MONTH_CODE) {
+        hasMonthCode = 1;
+        monthCodeValue = fields.monthFromCode;
+        hasMonthCodeL = fields.monthCodeHasL;
     }
-    if (fields.present_mask & TI_FIELD_YEAR) {
-        has_year_prop = 1;
-        cal_year = (int)fields.year;
+    if (fields.presentMask & TI_FIELD_YEAR) {
+        hasYearProperty = 1;
+        calendarYear = (int)fields.year;
     }
     /* Validate options type */
-    if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+    if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
         return JS_EXCEPTION;
-    if (argc >= 2 && !JS_IsUndefined(argv[1])) {
-        if (ti_get_overflow_option(ctx, argv[1], &overflow_constrain) < 0)
+    if (argumentCount >= 2 && !JS_IsUndefined(argumentValues[1])) {
+        if (tiGetOverflowOption(context, argumentValues[1], &overflowConstrain) < 0)
             return JS_EXCEPTION;
     }
     /* era/eraYear processing */
-    if (fields.present_mask & (TI_FIELD_ERA | TI_FIELD_ERA_YEAR)) {
-        if (!ti_calendar_requires_era(s->calendar))
-            return ctx->ThrowTypeError("era and eraYear are invalid for this calendar");
-        if (!(fields.present_mask & TI_FIELD_ERA) || !(fields.present_mask & TI_FIELD_ERA_YEAR))
-            return ctx->ThrowTypeError("era and eraYear must both be present");
+    if (fields.presentMask & (TI_FIELD_ERA | TI_FIELD_ERA_YEAR)) {
+        if (!tiCalendarRequiresEra(s->calendar))
+            return context->ThrowTypeError("era and eraYear are invalid for this calendar");
+        if (!(fields.presentMask & TI_FIELD_ERA) || !(fields.presentMask & TI_FIELD_ERA_YEAR))
+            return context->ThrowTypeError("era and eraYear must both be present");
         {
-            int era_cal_year;
-            if (fields.era == TI_ERA_UNKNOWN || ti_calendar_era_to_calendar_year(s->calendar, fields.era, (int)fields.era_year, &era_cal_year) < 0)
-                return ctx->ThrowRangeError("invalid era");
-            if (has_year_prop && cal_year != era_cal_year)
-                return ctx->ThrowRangeError("year and era/eraYear must agree");
-            cal_year = era_cal_year;
+            int eraCalendarYear;
+            if (fields.era == TI_ERA_UNKNOWN || tiCalendarEraToCalendarYear(s->calendar, fields.era, (int)fields.eraYear, &eraCalendarYear) < 0)
+                return context->ThrowRangeError("invalid era");
+            if (hasYearProperty && calendarYear != eraCalendarYear)
+                return context->ThrowRangeError("year and era/eraYear must agree");
+            calendarYear = eraCalendarYear;
         }
     }
     /* monthCode processing */
-    if (has_month_code) {
-        if (!ti_calendar_validate_month_code(s->calendar, month_code_val, has_month_code_l))
-            return ctx->ThrowRangeError("monthCode is not valid for this calendar");
+    if (hasMonthCode) {
+        if (!tiCalendarValidateMonthCode(s->calendar, monthCodeValue, hasMonthCodeL))
+            return context->ThrowRangeError("monthCode is not valid for this calendar");
     }
-    if (has_month_code && has_month_prop) {
-        int resolved_month = ti_calendar_month_code_to_month(s->calendar, cal_year, month_code_val, has_month_code_l);
-        if (resolved_month >= 0 && resolved_month != cal_month)
-            return ctx->ThrowRangeError("month and monthCode must agree");
+    if (hasMonthCode && hasMonthProperty) {
+        int resolvedMonth = tiCalendarMonthCodeToMonth(s->calendar, calendarYear, monthCodeValue, hasMonthCodeL);
+        if (resolvedMonth >= 0 && resolvedMonth != calendarMonth)
+            return context->ThrowRangeError("month and monthCode must agree");
     }
-    if (has_month_code) {
-        int resolved_month = ti_calendar_month_code_to_month(s->calendar, cal_year, month_code_val, has_month_code_l);
-        if (resolved_month < 0)
-            return ctx->ThrowRangeError("monthCode is not valid for this calendar");
-        cal_month = resolved_month;
+    if (hasMonthCode) {
+        int resolvedMonth = tiCalendarMonthCodeToMonth(s->calendar, calendarYear, monthCodeValue, hasMonthCodeL);
+        if (resolvedMonth < 0)
+            return context->ThrowRangeError("monthCode is not valid for this calendar");
+        calendarMonth = resolvedMonth;
     }
     /* If year changed but month not specified, recompute original monthCode */
-    if (!has_month_code && !has_month_prop && cal_year != orig_cal_year) {
-        int orig_mc, orig_has_l;
-        int result_mc, result_has_l;
-        ti_calendar_month_to_month_code(s->calendar, orig_cal_year, orig_cal_month, &orig_mc, &orig_has_l);
-        int resolved_month = ti_calendar_month_code_to_month(s->calendar, cal_year, orig_mc, orig_has_l);
-        if (resolved_month < 0) {
-            if (!overflow_constrain)
-                return ctx->ThrowRangeError("invalid PlainYearMonth");
-            resolved_month = ti_calendar_month_code_to_month(s->calendar, cal_year, orig_mc, 0);
+    if (!hasMonthCode && !hasMonthProperty && calendarYear != originalCalendarYear) {
+        int originalMc, originalHasL;
+        int resultMc, resultHasL;
+        tiCalendarMonthToMonthCode(s->calendar, originalCalendarYear, originalCalendarMonth, &originalMc, &originalHasL);
+        int resolvedMonth = tiCalendarMonthCodeToMonth(s->calendar, calendarYear, originalMc, originalHasL);
+        if (resolvedMonth < 0) {
+            if (!overflowConstrain)
+                return context->ThrowRangeError("invalid PlainYearMonth");
+            resolvedMonth = tiCalendarMonthCodeToMonth(s->calendar, calendarYear, originalMc, 0);
         }
-        cal_month = resolved_month;
-        ti_calendar_month_to_month_code(s->calendar, cal_year, cal_month, &result_mc, &result_has_l);
-        if (!overflow_constrain && (result_mc != orig_mc || result_has_l != orig_has_l))
-            return ctx->ThrowRangeError("invalid PlainYearMonth");
+        calendarMonth = resolvedMonth;
+        tiCalendarMonthToMonthCode(s->calendar, calendarYear, calendarMonth, &resultMc, &resultHasL);
+        if (!overflowConstrain && (resultMc != originalMc || resultHasL != originalHasL))
+            return context->ThrowRangeError("invalid PlainYearMonth");
     }
     /* Validate month */
     {
-        int max_month = ti_calendar_months_in_year(s->calendar, cal_year);
-        if (cal_month < 1 || cal_month > max_month) {
-            if (!overflow_constrain)
-                return ctx->ThrowRangeError("invalid PlainYearMonth");
-            if (cal_month > max_month)
-                cal_month = max_month;
-            else if (cal_month < 1)
-                cal_month = 1;
+        int maximumMonth = tiCalendarMonthsInYear(s->calendar, calendarYear);
+        if (calendarMonth < 1 || calendarMonth > maximumMonth) {
+            if (!overflowConstrain)
+                return context->ThrowRangeError("invalid PlainYearMonth");
+            if (calendarMonth > maximumMonth)
+                calendarMonth = maximumMonth;
+            else if (calendarMonth < 1)
+                calendarMonth = 1;
         }
     }
     {
-        int iso_y, iso_m, iso_d;
-        ti_calendar_date_to_iso(s->calendar, cal_year, cal_month, 1, &iso_y, &iso_m, &iso_d);
-        return js_create_plainyearmonth_with_calendar(ctx, iso_y, iso_m, iso_d, s->calendar);
+        int isoY, isoM, isoDirect;
+        tiCalendarDateToIso(s->calendar, calendarYear, calendarMonth, 1, &isoY, &isoM, &isoDirect);
+        return jsCreatePlainyearmonthWithCalendar(context, isoY, isoM, isoDirect, s->calendar);
     }
 }
 
-static void pym_balance_month(int *year, int *month, CalendarType cal)
+static void plainYearMonthBalanceMonth(int *year, int *month, CalendarType cal)
 {
-    int max_month;
+    int maximumMonth;
     while (1) {
-        max_month = ti_calendar_months_in_year(cal, *year);
-        if (*month <= max_month && *month >= 1)
+        maximumMonth = tiCalendarMonthsInYear(cal, *year);
+        if (*month <= maximumMonth && *month >= 1)
             break;
-        if (*month > max_month) {
-            *month -= max_month;
+        if (*month > maximumMonth) {
+            *month -= maximumMonth;
             (*year)++;
         } else {
             (*year)--;
-            max_month = ti_calendar_months_in_year(cal, *year);
-            *month += max_month;
+            maximumMonth = tiCalendarMonthsInYear(cal, *year);
+            *month += maximumMonth;
         }
     }
 }
 
-static int pym_duration_has_lower_units(const JSDurationData *d)
+static int plainYearMonthDurationHasLowerUnits(const JSDurationData *d)
 {
     return d->weeks != 0 || d->days != 0 || d->hours != 0 || d->minutes != 0 ||
-           d->seconds != 0 || d->milliseconds != 0 || d->microseconds.int128_value != 0 || d->nanoseconds.int128_value != 0;
+           d->seconds != 0 || d->milliseconds != 0 || d->microseconds.int128Value != 0 || d->nanoseconds.int128Value != 0;
 }
 
-static JSValue js_plainyearmonth_add_subtract(JSContext *ctx, JSValueConst this_val,
-                                                int argc, JSValueConst *argv, int is_add)
+static JSValue jsPlainyearmonthAddSubtract(JSContext *context, JSValueConst thisValue,
+                                                int argumentCount, JSValueConst *argumentValues, int isAdd)
 {
-    JSPlainYearMonthData *s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
+    JSPlainYearMonthData *s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
     JSDurationData d = {0};
-    int cal_year, cal_month, cal_day;
-    int overflow_constrain = 1;
-    int sign = is_add ? 1 : -1;
+    int calendarYear, calendarMonth, calendarDay;
+    int overflowConstrain = 1;
+    int sign = isAdd ? 1 : -1;
     if (!s)
         return JS_EXCEPTION;
-    if (js_to_temporal_duration(ctx, argv[0], &d))
+    if (jsToTemporalDuration(context, argumentValues[0], &d))
         return JS_EXCEPTION;
-    if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+    if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
         return JS_EXCEPTION;
-    if (argc >= 2 && !JS_IsUndefined(argv[1])) {
-        if (ti_get_overflow_option(ctx, argv[1], &overflow_constrain) < 0)
+    if (argumentCount >= 2 && !JS_IsUndefined(argumentValues[1])) {
+        if (tiGetOverflowOption(context, argumentValues[1], &overflowConstrain) < 0)
             return JS_EXCEPTION;
     }
-    if (duration_has_mixed_signs(&d))
-        return ctx->ThrowRangeError("mixed-sign duration not allowed");
-    if (duration_is_out_of_range(&d))
-        return ctx->ThrowRangeError("duration out of range");
-    if (pym_duration_has_lower_units(&d))
-        return ctx->ThrowRangeError("duration contains units smaller than months");
+    if (durationHasMixedSigns(&d))
+        return context->ThrowRangeError("mixed-sign duration not allowed");
+    if (durationIsOutOfRange(&d))
+        return context->ThrowRangeError("duration out of range");
+    if (plainYearMonthDurationHasLowerUnits(&d))
+        return context->ThrowRangeError("duration contains units smaller than months");
     /* Convert ISO to calendar space for arithmetic */
-    pym_get_calendar_date(s, &cal_year, &cal_month, &cal_day);
+    plainYearMonthGetCalendarDate(s, &calendarYear, &calendarMonth, &calendarDay);
     /* Check that base date is within ISO limits */
-    if (!ti_is_date_within_iso_limits(s->iso_year, s->iso_month, s->iso_day))
-        return ctx->ThrowRangeError("invalid PlainYearMonth");
+    if (!tiIsDateWithinIsoLimits(s->isoYear, s->isoMonth, s->isoDay))
+        return context->ThrowRangeError("invalid PlainYearMonth");
     {
-        int orig_mc = 0, orig_has_l = 0;
-        ti_calendar_month_to_month_code(s->calendar, cal_year, cal_month, &orig_mc, &orig_has_l);
-        cal_year += sign * (int)d.years;
-        cal_month = ti_calendar_month_code_to_month(s->calendar, cal_year, orig_mc, orig_has_l);
-        if (cal_month < 0) {
-            if (!overflow_constrain)
-                return ctx->ThrowRangeError("invalid PlainYearMonth");
-            cal_month = ti_calendar_month_code_to_month(s->calendar, cal_year, orig_mc, 0);
-        } else if (!overflow_constrain) {
-            int result_mc, result_has_l;
-            ti_calendar_month_to_month_code(s->calendar, cal_year, cal_month, &result_mc, &result_has_l);
-            if (result_mc != orig_mc || result_has_l != orig_has_l)
-                return ctx->ThrowRangeError("invalid PlainYearMonth");
+        int originalMc = 0, originalHasL = 0;
+        tiCalendarMonthToMonthCode(s->calendar, calendarYear, calendarMonth, &originalMc, &originalHasL);
+        calendarYear += sign * (int)d.years;
+        calendarMonth = tiCalendarMonthCodeToMonth(s->calendar, calendarYear, originalMc, originalHasL);
+        if (calendarMonth < 0) {
+            if (!overflowConstrain)
+                return context->ThrowRangeError("invalid PlainYearMonth");
+            calendarMonth = tiCalendarMonthCodeToMonth(s->calendar, calendarYear, originalMc, 0);
+        } else if (!overflowConstrain) {
+            int resultMc, resultHasL;
+            tiCalendarMonthToMonthCode(s->calendar, calendarYear, calendarMonth, &resultMc, &resultHasL);
+            if (resultMc != originalMc || resultHasL != originalHasL)
+                return context->ThrowRangeError("invalid PlainYearMonth");
         }
     }
-    cal_month += sign * (int)d.months;
-    pym_balance_month(&cal_year, &cal_month, s->calendar);
+    calendarMonth += sign * (int)d.months;
+    plainYearMonthBalanceMonth(&calendarYear, &calendarMonth, s->calendar);
     {
-        int dim = ti_calendar_days_in_month(s->calendar, cal_year, cal_month);
-        if (cal_day > dim) {
-            if (!overflow_constrain)
-                return ctx->ThrowRangeError("invalid PlainYearMonth");
-            cal_day = dim;
+        int dim = tiCalendarDaysInMonth(s->calendar, calendarYear, calendarMonth);
+        if (calendarDay > dim) {
+            if (!overflowConstrain)
+                return context->ThrowRangeError("invalid PlainYearMonth");
+            calendarDay = dim;
         }
     }
     {
-        int iso_y, iso_m, iso_d;
-        ti_calendar_date_to_iso(s->calendar, cal_year, cal_month, cal_day, &iso_y, &iso_m, &iso_d);
-        return js_create_plainyearmonth_with_calendar(ctx, iso_y, iso_m, iso_d, s->calendar);
+        int isoY, isoM, isoDirect;
+        tiCalendarDateToIso(s->calendar, calendarYear, calendarMonth, calendarDay, &isoY, &isoM, &isoDirect);
+        return jsCreatePlainyearmonthWithCalendar(context, isoY, isoM, isoDirect, s->calendar);
     }
 }
 
-static JSValue js_plainyearmonth_difference(JSContext *ctx, JSValueConst this_val,
-                                               int argc, JSValueConst *argv, int is_until)
+static JSValue jsPlainyearmonthDifference(JSContext *context, JSValueConst thisValue,
+                                               int argumentCount, JSValueConst *argumentValues, int isUntil)
 {
-    JSPlainYearMonthData *s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
-    JSValue other_val;
+    JSPlainYearMonthData *s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
+    JSValue otherValue;
     JSPlainYearMonthData *other;
-    int64_t total_months;
+    int64_t totalMonths;
     JSDurationData d = {0};
     TIUnit largestUnit = TI_UNIT_INVALID;
     TIUnit smallestUnit = TI_UNIT_INVALID;
@@ -675,57 +675,57 @@ static JSValue js_plainyearmonth_difference(JSContext *ctx, JSValueConst this_va
     TIRoundingMode roundingMode = ROUND_TRUNC;
     if (!s)
         return JS_EXCEPTION;
-    other_val = js_plainyearmonth_from(ctx, JS_UNDEFINED, 1, argv);
-    if (JS_IsException(other_val))
+    otherValue = jsPlainyearmonthFrom(context, JS_UNDEFINED, 1, argumentValues);
+    if (JS_IsException(otherValue))
         return JS_EXCEPTION;
-    other = (JSPlainYearMonthData*)JS_GetOpaque(other_val, js_plainyearmonth_class_id);
+    other = (JSPlainYearMonthData*)JS_GetOpaque(otherValue, jsPlainyearmonthClassId);
     if (!other) {
-        ctx->FreeValue(other_val);
-        return ctx->ThrowTypeError("invalid PlainYearMonth");
+        context->FreeValue(otherValue);
+        return context->ThrowTypeError("invalid PlainYearMonth");
     }
     if (s->calendar != other->calendar) {
-        ctx->FreeValue(other_val);
-        return ctx->ThrowRangeError("calendars must be the same");
+        context->FreeValue(otherValue);
+        return context->ThrowRangeError("calendars must be the same");
     }
-    int other_iso_year = other->iso_year;
-    int other_iso_month = other->iso_month;
-    int other_iso_day = other->iso_day;
-    ctx->FreeValue(other_val);
+    int otherIsoYear = other->isoYear;
+    int otherIsoMonth = other->isoMonth;
+    int otherIsoDay = other->isoDay;
+    context->FreeValue(otherValue);
     {
-        int s_cal_y, s_cal_m, s_cal_d;
-        int o_cal_y, o_cal_m, o_cal_d;
-        pym_get_calendar_date(s, &s_cal_y, &s_cal_m, &s_cal_d);
-        ti_iso_to_calendar_date(s->calendar, other_iso_year, other_iso_month, other_iso_day, &o_cal_y, &o_cal_m, &o_cal_d);
-        total_months = (int64_t)((js_int128_t)(o_cal_y - s_cal_y) * 12 + (o_cal_m - s_cal_m));
-        if (total_months != 0) {
-            int64_t days1 = pdt_to_ordinal_days(s->iso_year, s->iso_month, 1);
-            int64_t days2 = pdt_to_ordinal_days(other_iso_year, other_iso_month, 1);
-            int64_t epoch_days1 = days1 - 719162;
-            int64_t epoch_days2 = days2 - 719162;
-            if (epoch_days1 < -100000001LL || epoch_days1 > 100000001LL ||
-                epoch_days2 < -100000001LL || epoch_days2 > 100000001LL)
-                return ctx->ThrowRangeError("outside representable range");
+        int sCalendarY, sCalendarM, sCalendarDirect;
+        int oCalendarY, oCalendarM, oCalendarDirect;
+        plainYearMonthGetCalendarDate(s, &sCalendarY, &sCalendarM, &sCalendarDirect);
+        tiIsoToCalendarDate(s->calendar, otherIsoYear, otherIsoMonth, otherIsoDay, &oCalendarY, &oCalendarM, &oCalendarDirect);
+        totalMonths = (int64_t)((jsInt128T)(oCalendarY - sCalendarY) * 12 + (oCalendarM - sCalendarM));
+        if (totalMonths != 0) {
+            int64_t days1 = plainDateTimeToOrdinalDays(s->isoYear, s->isoMonth, 1);
+            int64_t days2 = plainDateTimeToOrdinalDays(otherIsoYear, otherIsoMonth, 1);
+            int64_t epochDays1 = days1 - 719162;
+            int64_t epochDays2 = days2 - 719162;
+            if (epochDays1 < -100000001LL || epochDays1 > 100000001LL ||
+                epochDays2 < -100000001LL || epochDays2 > 100000001LL)
+                return context->ThrowRangeError("outside representable range");
         }
     }
-    if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+    if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
         return JS_EXCEPTION;
-    if (argc >= 2 && !JS_IsUndefined(argv[1])) {
-        if (ti_parse_unit_option(ctx, argv[1], CSTR("largestUnit"), &largestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED | TI_UNIT_OPT_ALLOW_AUTO, TI_UNIT_INVALID) < 0)
+    if (argumentCount >= 2 && !JS_IsUndefined(argumentValues[1])) {
+        if (tiParseUnitOption(context, argumentValues[1], CSTR("largestUnit"), &largestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED | TI_UNIT_OPT_ALLOW_AUTO, TI_UNIT_INVALID) < 0)
             return JS_EXCEPTION;
-        if (ti_get_rounding_increment_option(ctx, argv[1], &roundingIncrement) < 0)
+        if (tiGetRoundingIncrementOption(context, argumentValues[1], &roundingIncrement) < 0)
             return JS_EXCEPTION;
-        if (ti_get_rounding_mode_option_default(ctx, argv[1], &roundingMode, ROUND_TRUNC) < 0)
+        if (tiGetRoundingModeOptionDefault(context, argumentValues[1], &roundingMode, ROUND_TRUNC) < 0)
             return JS_EXCEPTION;
-        if (ti_parse_unit_option(ctx, argv[1], CSTR("smallestUnit"), &smallestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0)
+        if (tiParseUnitOption(context, argumentValues[1], CSTR("smallestUnit"), &smallestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0)
             return JS_EXCEPTION;
         /* Validate unit restrictions */
         if (largestUnit != TI_UNIT_INVALID && largestUnit != TI_UNIT_AUTO &&
             largestUnit != TI_UNIT_YEAR && largestUnit != TI_UNIT_MONTH) {
-            return ctx->ThrowRangeError("invalid largestUnit");
+            return context->ThrowRangeError("invalid largestUnit");
         }
         if (smallestUnit != TI_UNIT_INVALID && smallestUnit != TI_UNIT_YEAR &&
             smallestUnit != TI_UNIT_MONTH) {
-            return ctx->ThrowRangeError("invalid smallestUnit");
+            return context->ThrowRangeError("invalid smallestUnit");
         }
     }
     if (largestUnit == TI_UNIT_INVALID || largestUnit == TI_UNIT_AUTO)
@@ -733,40 +733,40 @@ static JSValue js_plainyearmonth_difference(JSContext *ctx, JSValueConst this_va
     if (smallestUnit == TI_UNIT_INVALID)
         smallestUnit = TI_UNIT_MONTH;
     if (smallestUnit < largestUnit) {
-        return ctx->ThrowRangeError("invalid unit combination");
+        return context->ThrowRangeError("invalid unit combination");
     }
     {
-        int s_cal_y, s_cal_m, s_cal_d;
-        int o_cal_y, o_cal_m, o_cal_d;
-        int s_mc, s_has_l, o_mc, o_has_l;
-        pym_get_calendar_date(s, &s_cal_y, &s_cal_m, &s_cal_d);
-        ti_iso_to_calendar_date(s->calendar, other_iso_year, other_iso_month, other_iso_day, &o_cal_y, &o_cal_m, &o_cal_d);
-        ti_calendar_month_to_month_code(s->calendar, s_cal_y, s_cal_m, &s_mc, &s_has_l);
-        ti_calendar_month_to_month_code(s->calendar, o_cal_y, o_cal_m, &o_mc, &o_has_l);
+        int sCalendarY, sCalendarM, sCalendarDirect;
+        int oCalendarY, oCalendarM, oCalendarDirect;
+        int sMc, sHasL, oMc, oHasL;
+        plainYearMonthGetCalendarDate(s, &sCalendarY, &sCalendarM, &sCalendarDirect);
+        tiIsoToCalendarDate(s->calendar, otherIsoYear, otherIsoMonth, otherIsoDay, &oCalendarY, &oCalendarM, &oCalendarDirect);
+        tiCalendarMonthToMonthCode(s->calendar, sCalendarY, sCalendarM, &sMc, &sHasL);
+        tiCalendarMonthToMonthCode(s->calendar, oCalendarY, oCalendarM, &oMc, &oHasL);
         if ((largestUnit == TI_UNIT_YEAR || largestUnit == TI_UNIT_MONTH) &&
             (s->calendar == CAL_CHINESE || s->calendar == CAL_DANGI || s->calendar == CAL_HEBREW)) {
-            ti_calendar_date_until_with_monthcode(s->calendar,
-                s_cal_y, s_cal_m, 1, s_mc, 1, s_has_l,
-                o_cal_y, o_cal_m, 1, o_mc, 1, o_has_l,
+            tiCalendarDateUntilWithMonthcode(s->calendar,
+                sCalendarY, sCalendarM, 1, sMc, 1, sHasL,
+                oCalendarY, oCalendarM, 1, oMc, 1, oHasL,
                 largestUnit,
                 &d.years, &d.months, NULL, NULL);
         } else if (s->calendar != CAL_ISO8601 && s->calendar != CAL_GREGORY) {
-            ti_calendar_date_until(s->calendar,
-                s_cal_y, s_cal_m, 1,
-                o_cal_y, o_cal_m, 1,
+            tiCalendarDateUntil(s->calendar,
+                sCalendarY, sCalendarM, 1,
+                oCalendarY, oCalendarM, 1,
                 largestUnit,
                 &d.years, &d.months, NULL, NULL);
         } else {
-            ti_iso_calendar_date_until(s->iso_year, s->iso_month, 1,
-                                        other_iso_year, other_iso_month, 1,
+            tiIsoCalendarDateUntil(s->isoYear, s->isoMonth, 1,
+                                        otherIsoYear, otherIsoMonth, 1,
                                         largestUnit,
                                         &d.years, &d.months, NULL, NULL);
         }
         if (smallestUnit != TI_UNIT_MONTH || roundingIncrement != 1) {
-            TIRoundingMode rm = is_until ? roundingMode : ti_negate_rounding_mode(roundingMode);
-            if (ti_round_iso_date_duration(ctx,
-                                            s->iso_year, s->iso_month, 1,
-                                            other_iso_year, other_iso_month, 1,
+            TIRoundingMode rm = isUntil ? roundingMode : tiNegateRoundingMode(roundingMode);
+            if (tiRoundIsoDateDuration(context,
+                                            s->isoYear, s->isoMonth, 1,
+                                            otherIsoYear, otherIsoMonth, 1,
                                             0, 0,
                                             d.years, d.months, 0, 0,
                                             largestUnit, smallestUnit,
@@ -777,150 +777,150 @@ static JSValue js_plainyearmonth_difference(JSContext *ctx, JSValueConst this_va
                 return JS_EXCEPTION;
         }
     }
-    if (!is_until) {
+    if (!isUntil) {
         d.years = -d.years;
         d.months = -d.months;
     }
-    return js_create_duration(ctx, &d);
+    return jsCreateDuration(context, &d);
 }
 
-static JSValue js_plainyearmonth_toPlainDate(JSContext *ctx, JSValueConst this_val,
-                                               int argc, JSValueConst *argv)
+static JSValue js_plainyearmonth_toPlainDate(JSContext *context, JSValueConst thisValue,
+                                               int argumentCount, JSValueConst *argumentValues)
 {
-    JSPlainYearMonthData *s = (JSPlainYearMonthData*)ctx->GetOpaque2(this_val, js_plainyearmonth_class_id);
+    JSPlainYearMonthData *s = (JSPlainYearMonthData*)context->GetOpaque2(thisValue, jsPlainyearmonthClassId);
     int day;
-    int overflow_constrain = 1;
+    int overflowConstrain = 1;
     if (!s)
         return JS_EXCEPTION;
-    if (!JS_IsObject(argv[0]))
-        return ctx->ThrowTypeError("toPlainDate argument must be an object");
+    if (!JS_IsObject(argumentValues[0]))
+        return context->ThrowTypeError("toPlainDate argument must be an object");
     /* Read options if provided */
-    if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+    if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
         return JS_EXCEPTION;
-    if (argc >= 2 && !JS_IsUndefined(argv[1])) {
-        if (ti_get_overflow_option(ctx, argv[1], &overflow_constrain) < 0)
+    if (argumentCount >= 2 && !JS_IsUndefined(argumentValues[1])) {
+        if (tiGetOverflowOption(context, argumentValues[1], &overflowConstrain) < 0)
             return JS_EXCEPTION;
     }
     {
-        JSValue v = ctx->GetPropertyStr(argv[0], CSTR("day"));
+        JSValue v = context->GetPropertyStr(argumentValues[0], CSTR("day"));
         if (JS_IsUndefined(v)) {
-            return ctx->ThrowTypeError("missing required property day");
+            return context->ThrowTypeError("missing required property day");
         }
         {
             double d;
-            if (ctx->ToFloat64(&d, v) < 0) {
-                ctx->FreeValue(v);
+            if (context->ToFloat64(&d, v) < 0) {
+                context->FreeValue(v);
                 return JS_EXCEPTION;
             }
-            ctx->FreeValue(v);
+            context->FreeValue(v);
             if (!isfinite(d))
-                return ctx->ThrowRangeError("invalid day");
+                return context->ThrowRangeError("invalid day");
             day = (int)d;
         }
     }
     {
-        int cal_y, cal_m, cal_d;
-        int iso_y, iso_m, iso_d;
-        pym_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
+        int calendarY, calendarM, calendarDirect;
+        int isoY, isoM, isoDirect;
+        plainYearMonthGetCalendarDate(s, &calendarY, &calendarM, &calendarDirect);
         {
-            int dim = ti_calendar_days_in_month(s->calendar, cal_y, cal_m);
+            int dim = tiCalendarDaysInMonth(s->calendar, calendarY, calendarM);
             if (day < 1 || day > dim) {
-                if (!overflow_constrain)
-                    return ctx->ThrowRangeError("invalid PlainDate");
+                if (!overflowConstrain)
+                    return context->ThrowRangeError("invalid PlainDate");
                 if (day > dim)
                     day = dim;
                 else if (day < 1)
                     day = 1;
             }
         }
-        ti_calendar_date_to_iso(s->calendar, cal_y, cal_m, day, &iso_y, &iso_m, &iso_d);
-        return js_create_plaindate_with_calendar(ctx, iso_y, iso_m, iso_d, s->calendar);
+        tiCalendarDateToIso(s->calendar, calendarY, calendarM, day, &isoY, &isoM, &isoDirect);
+        return jsCreatePlaindateWithCalendar(context, isoY, isoM, isoDirect, s->calendar);
     }
 }
 
 /* Temporal.PlainYearMonth.from */
-static JSValue js_plainyearmonth_from(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv)
+static JSValue jsPlainyearmonthFrom(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues)
 {
-    (void)this_val;
-    JSValue val;
-    int overflow_constrain = 1; /* default is constrain */
-    val = argv[0];
-    if (JS_IsObject(val)) {
-        JSPlainYearMonthData *s = (JSPlainYearMonthData*)JS_GetOpaque(val, js_plainyearmonth_class_id);
+    (void)thisValue;
+    JSValue value;
+    int overflowConstrain = 1; /* default is constrain */
+    value = argumentValues[0];
+    if (JS_IsObject(value)) {
+        JSPlainYearMonthData *s = (JSPlainYearMonthData*)JS_GetOpaque(value, jsPlainyearmonthClassId);
         if (s) {
-            if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+            if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
                 return JS_EXCEPTION;
-            if (argc >= 2 && ti_get_overflow_option(ctx, argv[1], &overflow_constrain) < 0)
+            if (argumentCount >= 2 && tiGetOverflowOption(context, argumentValues[1], &overflowConstrain) < 0)
                 return JS_EXCEPTION;
-            return js_create_plainyearmonth_with_calendar(ctx, s->iso_year, s->iso_month, s->iso_day, s->calendar);
+            return jsCreatePlainyearmonthWithCalendar(context, s->isoYear, s->isoMonth, s->isoDay, s->calendar);
         }
         {
             TIPreparedFields fields;
-            uint32_t field_mask = TI_FIELD_YEAR | TI_FIELD_MONTH | TI_FIELD_MONTH_CODE;
+            uint32_t fieldMask = TI_FIELD_YEAR | TI_FIELD_MONTH | TI_FIELD_MONTH_CODE;
             CalendarType cal = CAL_ISO8601;
-            if (ti_resolve_calendar_from_object(ctx, val, &cal) < 0)
+            if (tiResolveCalendarFromObject(context, value, &cal) < 0)
                 return JS_EXCEPTION;
-            if (ti_prepare_calendar_fields(ctx, val, field_mask, 0, 0, &fields, cal) < 0)
+            if (tiPrepareCalendarFields(context, value, fieldMask, 0, 0, &fields, cal) < 0)
                 return JS_EXCEPTION;
-            if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+            if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
                 return JS_EXCEPTION;
-            if (argc >= 2 && ti_get_overflow_option(ctx, argv[1], &overflow_constrain) < 0)
+            if (argumentCount >= 2 && tiGetOverflowOption(context, argumentValues[1], &overflowConstrain) < 0)
                 return JS_EXCEPTION;
-            return ti_create_plainyearmonth_from_fields(ctx, &fields, overflow_constrain);
+            return tiCreatePlainyearmonthFromFields(context, &fields, overflowConstrain);
         }
     }
-    if (JS_IsString(val)) {
-        const char *str = ctx->ToCString(val);
+    if (JS_IsString(value)) {
+        const char *str = context->ToCString(value);
         TISODateTimeParseResult r;
         if (!str)
             return JS_EXCEPTION;
-        if (ti_parse_iso_datetime_string(ctx, str, &r, TI_PARSE_DEFAULT) < 0) {
-            ctx->FreeCString(str);
-            return ctx->ThrowRangeError("invalid PlainYearMonth string");
+        if (tiParseIsoDatetimeString(context, str, &r, TI_PARSE_DEFAULT) < 0) {
+            context->FreeCString(str);
+            return context->ThrowRangeError("invalid PlainYearMonth string");
         }
-        ctx->FreeCString(str);
-        if (!r.has_date && !r.has_yearmonth)
-            return ctx->ThrowRangeError("invalid PlainYearMonth string");
-        if (r.has_utc)
-            return ctx->ThrowRangeError("invalid PlainYearMonth string");
-        if (r.has_tz_offset && !r.has_time)
-            return ctx->ThrowRangeError("invalid PlainYearMonth string");
+        context->FreeCString(str);
+        if (!r.hasDate && !r.hasYearmonth)
+            return context->ThrowRangeError("invalid PlainYearMonth string");
+        if (r.hasUtc)
+            return context->ThrowRangeError("invalid PlainYearMonth string");
+        if (r.hasTimeZoneOffset && !r.hasTime)
+            return context->ThrowRangeError("invalid PlainYearMonth string");
         {
-            CalendarType cal = r.has_calendar ? r.calendar : CAL_ISO8601;
+            CalendarType cal = r.hasCalendar ? r.calendar : CAL_ISO8601;
             if (cal == CAL_UNKNOWN)
-                return ctx->ThrowRangeError("invalid calendar ID");
-            if (!pym_is_valid_year_month(r.year, r.month))
-                return ctx->ThrowRangeError("invalid PlainYearMonth");
+                return context->ThrowRangeError("invalid calendar ID");
+            if (!plainYearMonthIsValidYearMonth(r.year, r.month))
+                return context->ThrowRangeError("invalid PlainYearMonth");
             /* YYYY-MM format is only valid with iso8601 calendar */
-            if (!r.has_date && cal != CAL_ISO8601)
-                return ctx->ThrowRangeError("invalid PlainYearMonth string");
+            if (!r.hasDate && cal != CAL_ISO8601)
+                return context->ThrowRangeError("invalid PlainYearMonth string");
             /* Validate options AFTER string parsing */
-            if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+            if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
                 return JS_EXCEPTION;
-            if (argc >= 2 && ti_get_overflow_option(ctx, argv[1], &overflow_constrain) < 0)
+            if (argumentCount >= 2 && tiGetOverflowOption(context, argumentValues[1], &overflowConstrain) < 0)
                 return JS_EXCEPTION;
             if (cal == CAL_ISO8601 || cal == CAL_GREGORY) {
-                return js_create_plainyearmonth_with_calendar(ctx, r.year, r.month, 1, cal);
+                return jsCreatePlainyearmonthWithCalendar(context, r.year, r.month, 1, cal);
             } else {
                 /* For non-ISO calendars, perform ISO->calendar->ISO with day=1
                    to determine referenceISODay */
-                int cal_y, cal_m, cal_d, iso_y, iso_m, iso_d;
-                ti_iso_to_calendar_date(cal, r.year, r.month, r.has_date ? r.day : 1, &cal_y, &cal_m, &cal_d);
+                int calendarY, calendarM, calendarDirect, isoY, isoM, isoDirect;
+                tiIsoToCalendarDate(cal, r.year, r.month, r.hasDate ? r.day : 1, &calendarY, &calendarM, &calendarDirect);
                 /* Override day to 1 for year-month */
-                cal_d = 1;
-                if (ti_calendar_date_to_iso(cal, cal_y, cal_m, cal_d, &iso_y, &iso_m, &iso_d) < 0)
-                    return ctx->ThrowRangeError("invalid PlainYearMonth");
-                return js_create_plainyearmonth_with_calendar(ctx, iso_y, iso_m, iso_d, cal);
+                calendarDirect = 1;
+                if (tiCalendarDateToIso(cal, calendarY, calendarM, calendarDirect, &isoY, &isoM, &isoDirect) < 0)
+                    return context->ThrowRangeError("invalid PlainYearMonth");
+                return jsCreatePlainyearmonthWithCalendar(context, isoY, isoM, isoDirect, cal);
             }
         }
     }
-    return ctx->ThrowTypeError("unsupported argument type for Temporal.PlainYearMonth.from");
+    return context->ThrowTypeError("unsupported argument type for Temporal.PlainYearMonth.from");
 }
 
-static const JSCFunctionListEntry js_plainyearmonth_proto_funcs[] = {
-    JS_CGETSET_DEF("year", js_plainyearmonth_get_year, NULL),
-    JS_CGETSET_DEF("month", js_plainyearmonth_get_month, NULL),
+static const JSCFunctionListEntry jsPlainyearmonthPrototypeFunctions[] = {
+    JS_CGETSET_DEF("year", jsPlainyearmonthGetYear, NULL),
+    JS_CGETSET_DEF("month", jsPlainyearmonthGetMonth, NULL),
     JS_CGETSET_DEF("monthCode", js_plainyearmonth_get_monthCode, NULL),
     JS_CGETSET_DEF("calendarId", js_plainyearmonth_get_calendarId, NULL),
     JS_CGETSET_DEF("daysInMonth", js_plainyearmonth_get_daysInMonth, NULL),
@@ -928,49 +928,49 @@ static const JSCFunctionListEntry js_plainyearmonth_proto_funcs[] = {
     JS_CGETSET_DEF("inLeapYear", js_plainyearmonth_get_inLeapYear, NULL),
     JS_CGETSET_DEF("monthsInYear", js_plainyearmonth_get_monthsInYear, NULL),
     JS_CGETSET_DEF("referenceISODay", js_plainyearmonth_get_referenceISODay, NULL),
-    JS_CGETSET_DEF("era", js_plainyearmonth_get_era, NULL),
+    JS_CGETSET_DEF("era", jsPlainyearmonthGetEra, NULL),
     JS_CGETSET_DEF("eraYear", js_plainyearmonth_get_eraYear, NULL),
     JS_CGETSET_DEF("daysInWeek", js_plainyearmonth_get_daysInWeek, NULL),
     JS_CGETSET_DEF("dayOfWeek", js_plainyearmonth_get_dayOfWeek, NULL),
     JS_CGETSET_DEF("dayOfYear", js_plainyearmonth_get_dayOfYear, NULL),
     JS_CGETSET_DEF("weekOfYear", js_plainyearmonth_get_weekOfYear, NULL),
     JS_CGETSET_DEF("yearOfWeek", js_plainyearmonth_get_yearOfWeek, NULL),
-    JS_CFUNC_MAGIC_DEF("add", 1, js_plainyearmonth_add_subtract, 1),
-    JS_CFUNC_MAGIC_DEF("subtract", 1, js_plainyearmonth_add_subtract, 0),
-    JS_CFUNC_MAGIC_DEF("until", 1, js_plainyearmonth_difference, 1),
-    JS_CFUNC_MAGIC_DEF("since", 1, js_plainyearmonth_difference, 0),
-    JS_CFUNC_DEF("equals", 1, js_plainyearmonth_equals),
+    JS_CFUNC_MAGIC_DEF("add", 1, jsPlainyearmonthAddSubtract, 1),
+    JS_CFUNC_MAGIC_DEF("subtract", 1, jsPlainyearmonthAddSubtract, 0),
+    JS_CFUNC_MAGIC_DEF("until", 1, jsPlainyearmonthDifference, 1),
+    JS_CFUNC_MAGIC_DEF("since", 1, jsPlainyearmonthDifference, 0),
+    JS_CFUNC_DEF("equals", 1, jsPlainyearmonthEquals),
     JS_CFUNC_DEF("toString", 0, js_plainyearmonth_toString),
     JS_CFUNC_DEF("toJSON", 0, js_plainyearmonth_toJSON),
     JS_CFUNC_DEF("toLocaleString", 0, js_plainyearmonth_toLocaleString),
     JS_CFUNC_DEF("toPlainDate", 1, js_plainyearmonth_toPlainDate),
-    JS_CFUNC_DEF("with", 1, js_plainyearmonth_with),
+    JS_CFUNC_DEF("with", 1, jsPlainyearmonthWith),
     JS_CFUNC_DEF("valueOf", 0, js_plainyearmonth_valueOf),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Temporal.PlainYearMonth", JS_PROP_CONFIGURABLE),
 };
 
-static const JSCFunctionListEntry js_plainyearmonth_static_funcs[] = {
-    JS_CFUNC_DEF("from", 1, js_plainyearmonth_from),
-    JS_CFUNC_DEF("compare", 2, js_plainyearmonth_compare),
+static const JSCFunctionListEntry jsPlainyearmonthStaticFunctions[] = {
+    JS_CFUNC_DEF("from", 1, jsPlainyearmonthFrom),
+    JS_CFUNC_DEF("compare", 2, jsPlainyearmonthCompare),
 };
 
-int js_add_plainyearmonth(JSContext *ctx, JSValue temporal_obj)
+int jsAddPlainyearmonth(JSContext *context, JSValue temporalObject)
 {
-    JSValue ctor;
+    JSValue constructor;
     
-    JS_NewClassID(&js_plainyearmonth_class_id, ctx->GetRuntime()->GetRuntimePal());
-    ctx->GetRuntime()->NewClass(js_plainyearmonth_class_id, &js_plainyearmonth_class);
+    JS_NewClassID(&jsPlainyearmonthClassId, context->GetRuntime()->GetRuntimePal());
+    context->GetRuntime()->NewClass(jsPlainyearmonthClassId, &jsPlainyearmonthClass);
     
-    ctor = ctx->NewCConstructor((int)js_plainyearmonth_class_id, CSTR("PlainYearMonth"),
-                               (JSCFunction *)js_plainyearmonth_constructor, 2,
+    constructor = context->NewCConstructor((int)jsPlainyearmonthClassId, CSTR("PlainYearMonth"),
+                               (JSCFunction *)jsPlainyearmonthConstructor, 2,
                                JS_CFUNC_constructor, 0,
                                JS_UNDEFINED,
-                               js_plainyearmonth_static_funcs, countof(js_plainyearmonth_static_funcs),
-                               js_plainyearmonth_proto_funcs, countof(js_plainyearmonth_proto_funcs),
+                               jsPlainyearmonthStaticFunctions, countof(jsPlainyearmonthStaticFunctions),
+                               jsPlainyearmonthPrototypeFunctions, countof(jsPlainyearmonthPrototypeFunctions),
                                JS_NEW_CTOR_NO_GLOBAL);
-    if (JS_IsException(ctor))
+    if (JS_IsException(constructor))
         return -1;
-    if (ctx->DefinePropertyValueStr(temporal_obj, CSTR("PlainYearMonth"), ctor,
+    if (context->DefinePropertyValueStr(temporalObject, CSTR("PlainYearMonth"), constructor,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
         return -1;
     return 0;

@@ -67,98 +67,98 @@
 
 /* used when "-z" asks to read tests & harness from "<dir>.zip" instead of
    from the directory "<dir>" */
-static ZipArchive test_zip, harness_zip;
-BOOL use_zip = FALSE;
+static ZipArchive testZip, harnessZip;
+BOOL useZip = FALSE;
 
-typedef struct namelist_t {
+typedef struct namelistT {
     char **array;
     int count;
     int size;
-} namelist_t;
+} namelistT;
 
 /* per execution thread context */
 typedef struct {
-    pthread_mutex_t agent_mutex;
-    pthread_cond_t agent_cond;
+    pthread_mutex_t agentMutex;
+    pthread_cond_t agentCondition;
     /* list of Test262Agent.link */
-    struct list_head agent_list;
+    struct listHead agentList;
 
-    pthread_mutex_t report_mutex;
+    pthread_mutex_t reportMutex;
     /* list of AgentReport.link */
-    struct list_head report_list;
+    struct listHead reportList;
 
-    int async_done;
+    int asyncDone;
 } ThreadLocalStorage;
 
 typedef struct {
-    struct list_head link;
+    struct listHead link;
     ThreadLocalStorage *tls;
     pthread_t tid;
     char *script;
-    JSValue broadcast_func;
-    BOOL broadcast_pending;
-    JSValue broadcast_sab; /* in the main context */
-    uint8_t *broadcast_sab_buf;
-    size_t broadcast_sab_size;
-    int32_t broadcast_val;
+    JSValue broadcastFunction;
+    BOOL broadcastPending;
+    JSValue broadcastSharedArrayBuffer; /* in the main context */
+    uint8_t *broadcastSharedArrayBufferBuffer;
+    size_t broadcastSharedArrayBufferSize;
+    int32_t broadcastValue;
 } Test262Agent;
 
 typedef struct {
-    struct list_head link;
+    struct listHead link;
     char *str;
 } AgentReport;
 
-namelist_t test_list;
-namelist_t exclude_list;
-namelist_t exclude_dir_list;
-namelist_t error_list;
-pthread_mutex_t error_list_mutex;
+namelistT testList;
+namelistT excludeList;
+namelistT excludeDirectoryList;
+namelistT errorList;
+pthread_mutex_t errorListMutex;
 
 /* Separate JSRuntime/JSPal for jspal_mutex_*(), apart from the test runtime. */
-JSRuntime *pal_rt;
+JSRuntime *palRuntime;
 JSPal* pal;
 
 int nthreads;
-pthread_t progress_thread;
-BOOL progress_exit_request;
-pthread_cond_t progress_cond;
-pthread_mutex_t progress_mutex;
+pthread_t progressThread;
+BOOL progressExitRequest;
+pthread_cond_t progressCondition;
+pthread_mutex_t progressMutex;
 
 FILE *outfile;
-enum test_mode_t {
+enum testModeT {
     TEST_DEFAULT_NOSTRICT, /* run tests as nostrict unless test is flagged as strictonly */
     TEST_DEFAULT_STRICT,   /* run tests as strict unless test is flagged as nostrict */
     TEST_NOSTRICT,         /* run tests as nostrict, skip strictonly tests */
     TEST_STRICT,           /* run tests as strict, skip nostrict tests */
     TEST_ALL,              /* run tests in both strict and nostrict, unless restricted by spec */
-} test_mode = TEST_DEFAULT_NOSTRICT;
+} testMode = TEST_DEFAULT_NOSTRICT;
 int compact;
-int show_timings;
-int skip_async;
-int skip_module;
+int showTimings;
+int skipAsync;
+int skipModule;
 int new_style;
-int dump_memory;
-int stats_count;
-JSMemoryUsage stats_all, stats_avg, stats_min, stats_max;
-char *stats_min_filename;
-char *stats_max_filename;
-pthread_mutex_t stats_mutex;
+int dumpMemory;
+int statsCount;
+JSMemoryUsage statsAll, statsAvg, statsMinimum, statsMaximum;
+char *statsMinimumFilename;
+char *statsMaximumFilename;
+pthread_mutex_t statsMutex;
 int verbose;
-char *harness_dir;
-char *test_dir;
-char *harness_exclude;
-char *harness_features;
-char *harness_skip_features;
-int *harness_skip_features_count;
-char *error_filename;
-char *error_file;
-char *report_filename;
-int update_errors;
-int slow_test_threshold;
-int start_index, stop_index;
-int test_excluded;
-_Atomic int test_count, test_failed, test_skipped;
-_Atomic int new_errors, changed_errors, fixed_errors;
+char *harnessDirectory;
+char *testDirectory;
+char *harnessExclude;
+char *harnessFeatures;
+char *harnessSkipFeatures;
+int *harnessSkipFeaturesCount;
+char *errorFilename;
+char *errorFile;
+char *reportFilename;
+int updateErrors;
+int slowTestThreshold;
+int start_index, stopIndex;
+int testExcluded;
+_Atomic int testCount, testFailed, testSkipped;
+_Atomic int newErrors, changedErrors, fixedErrors;
 
 void warning(const char *, ...) __attribute__((__format__(__printf__, 1, 2)));
 void fatal(int, const char *, ...) __attribute__((__format__(__printf__, 2, 3)));
@@ -169,7 +169,7 @@ void atomic_inc(volatile _Atomic int *p)
 }
 
 #if defined(_WIN32)
-static int cpu_count(void)
+static int cpuCount(void)
 {
     DWORD_PTR procmask, sysmask;
     long count;
@@ -183,26 +183,26 @@ static int cpu_count(void)
 }
 #elif defined(__linux__)
 /* return the number of available physical cores or -1 if not available */
-static int get_cpu_info_physical_cores(void)
+static int getCpuInfoPhysicalCores(void)
 {
     FILE *f;
-    int nb_cores, physical_id;
+    int countCores, physicalId;
     char line[1024], *p;
     char *field, *value;
-    int len;
+    int length;
     
     f = fopen("/proc/cpuinfo", "rb");
     if (!f)
         return -1;
-    nb_cores = 0;
-    physical_id = -1;
+    countCores = 0;
+    physicalId = -1;
     for(;;) {
         if (fgets(line, sizeof(line), f) == NULL)
             break;
-        len = strlen(line);
-        while (len > 0 && isspace(line[len - 1]))
-            len--;
-        line[len] = '\0';
+        length = strlen(line);
+        while (length > 0 && isspace(line[length - 1]))
+            length--;
+        line[length] = '\0';
         field = line;
         p = line;
         if (*p == '#')
@@ -217,79 +217,79 @@ static int get_cpu_info_physical_cores(void)
             p++;
         value = p;
         
-        len = strlen(field);
-        while (len > 0 && isspace(field[len - 1]))
-            len--;
-        field[len] = '\0';
+        length = strlen(field);
+        while (length > 0 && isspace(field[length - 1]))
+            length--;
+        field[length] = '\0';
 
         //        printf("'%s' '%s'\n", field, value);
         if (!strcmp(field, "cpu cores")) {
-            if (nb_cores == 0) {
-                nb_cores = strtol(value, NULL, 0);
+            if (countCores == 0) {
+                countCores = strtol(value, NULL, 0);
             }
         } else if (!strcmp(field, "physical id")) {
-            physical_id = max_int(physical_id, strtol(value, NULL, 0));
+            physicalId = maximumInt(physicalId, strtol(value, NULL, 0));
         }
     }
     fclose(f);
     //    printf("nb_cores=%d physical_id=%d\n", nb_cores, physical_id);
-    if (nb_cores <= 0 || physical_id < 0)
+    if (countCores <= 0 || physicalId < 0)
         return -1;
-    return nb_cores * (physical_id + 1);
+    return countCores * (physicalId + 1);
 }
 
-static int cpu_count(void)
+static int cpuCount(void)
 {
-    int n = get_cpu_info_physical_cores();
+    int n = getCpuInfoPhysicalCores();
     if (n <= 0)
         n = 1;
     return n;
 }
 #else /* __linux__ */
-static int cpu_count(void)
+static int cpuCount(void)
 {
     return sysconf(_SC_NPROCESSORS_ONLN);
 }
 #endif /* !__linux__ */
 
-static void init_thread_local_storage(ThreadLocalStorage *tls)
+static void initializeThreadLocalStorage(ThreadLocalStorage *tls)
 {
     memset(tls, 0, sizeof(*tls));
-    pthread_mutex_init(&tls->agent_mutex, NULL);
-    pthread_cond_init(&tls->agent_cond, NULL);
-    init_list_head(&tls->agent_list);
+    pthread_mutex_init(&tls->agentMutex, NULL);
+    pthread_cond_init(&tls->agentCondition, NULL);
+    initializeListHead(&tls->agentList);
 
-    pthread_mutex_init(&tls->report_mutex, NULL);
-    init_list_head(&tls->report_list);
+    pthread_mutex_init(&tls->reportMutex, NULL);
+    initializeListHead(&tls->reportList);
 }
 
-void warning(const char *fmt, ...)
+void warning(const char *format, ...)
 {
     va_list ap;
 
     fflush(stdout);
     fprintf(stderr, "%s: ", CMD_NAME);
-    va_start(ap, fmt);
-    vfprintf(stderr, fmt, ap);
+    va_start(ap, format);
+    vfprintf(stderr, format, ap);
     va_end(ap);
     fputc('\n', stderr);
 }
 
-void fatal(int errcode, const char *fmt, ...)
+void fatal(int errcode, const char *format, ...)
 {
     va_list ap;
 
     fflush(stdout);
     fprintf(stderr, "%s: ", CMD_NAME);
-    va_start(ap, fmt);
-    vfprintf(stderr, fmt, ap);
+    va_start(ap, format);
+    vfprintf(stderr, format, ap);
     va_end(ap);
     fputc('\n', stderr);
 
     exit(errcode);
 }
 
-void perror_exit(int errcode, const char *s)
+void perrorExit(int errcode, const char *s)
 {
     fflush(stdout);
     fprintf(stderr, "%s: ", CMD_NAME);
@@ -297,51 +297,51 @@ void perror_exit(int errcode, const char *s)
     exit(errcode);
 }
 
-char *strdup_len(const char *str, int len)
+char *strdupLength(const char *str, int length)
 {
-    char *p = (char*)malloc(len + 1);
-    memcpy(p, str, len);
-    p[len] = '\0';
+    char *p = (char*)malloc(length + 1);
+    memcpy(p, str, length);
+    p[length] = '\0';
     return p;
 }
 
-static inline int str_equal(const char *a, const char *b) {
+static inline int stringEqual(const char *a, const char *b) {
     return !strcmp(a, b);
 }
 
 char *str_append(char **pp, const char *sep, const char *str) {
-    char *res, *p;
-    size_t len = 0;
+    char *result, *p;
+    size_t length = 0;
     p = *pp;
     if (p) {
-        len = strlen(p) + strlen(sep);
+        length = strlen(p) + strlen(sep);
     }
-    res = (char*)malloc(len + strlen(str) + 1);
+    result = (char*)malloc(length + strlen(str) + 1);
     if (p) {
-        strcpy(res, p);
-        strcat(res, sep);
+        strcpy(result, p);
+        strcat(result, sep);
     }
-    strcpy(res + len, str);
+    strcpy(result + length, str);
     free(p);
-    return *pp = res;
+    return *pp = result;
 }
 
-char *str_strip(char *p)
+char *stringStrip(char *p)
 {
-    size_t len = strlen(p);
-    while (len > 0 && isspace((unsigned char)p[len - 1]))
-        p[--len] = '\0';
+    size_t length = strlen(p);
+    while (length > 0 && isspace((unsigned char)p[length - 1]))
+        p[--length] = '\0';
     while (isspace((unsigned char)*p))
         p++;
     return p;
 }
 
-int has_prefix(const char *str, const char *prefix)
+int hasPrefix(const char *str, const char *prefix)
 {
     return !strncmp(str, prefix, strlen(prefix));
 }
 
-char *skip_prefix(const char *str, const char *prefix)
+char *skipPrefix(const char *str, const char *prefix)
 {
     int i;
     for (i = 0;; i++) {
@@ -355,32 +355,32 @@ char *skip_prefix(const char *str, const char *prefix)
     return (char *)str;
 }
 
-char *get_basename(const char *filename)
+char *getBasename(const char *filename)
 {
     const char *p;
 
     p = strrchr(filename, '/');
     if (!p)
         return NULL;
-    return strdup_len(filename, p - filename);
+    return strdupLength(filename, p - filename);
 }
 
-char *compose_path(const char *path, const char *name)
+char *composePath(const char *path, const char *name)
 {
-    int path_len, name_len;
+    int pathLength, name_len;
     char *d, *q;
 
     if (!path || path[0] == '\0' || *name == '/') {
         d = strdup(name);
     } else {
-        path_len = strlen(path);
+        pathLength = strlen(path);
         name_len = strlen(name);
-        d = (char*)malloc(path_len + 1 + name_len + 1);
+        d = (char*)malloc(pathLength + 1 + name_len + 1);
         if (d) {
             q = d;
-            memcpy(q, path, path_len);
-            q += path_len;
-            if (path[path_len - 1] != '/')
+            memcpy(q, path, pathLength);
+            q += pathLength;
+            if (path[pathLength - 1] != '/')
                 *q++ = '/';
             memcpy(q, name, name_len + 1);
         }
@@ -388,7 +388,7 @@ char *compose_path(const char *path, const char *name)
     return d;
 }
 
-int namelist_cmp(const char *a, const char *b)
+int namelistCompare(const char *a, const char *b)
 {
     /* compare strings in modified lexicographical order */
     for (;;) {
@@ -415,20 +415,20 @@ int namelist_cmp(const char *a, const char *b)
     }
 }
 
-int namelist_cmp_indirect(const void *a, const void *b)
+int namelistCompareIndirect(const void *a, const void *b)
 {
-    return namelist_cmp(*(const char **)a, *(const char **)b);
+    return namelistCompare(*(const char **)a, *(const char **)b);
 }
 
-void namelist_sort(namelist_t *lp, BOOL remove_duplicates)
+void namelistSort(namelistT *lp, BOOL removeDuplicates)
 {
     int i, count;
     if (lp->count > 1) {
-        qsort(lp->array, lp->count, sizeof(*lp->array), namelist_cmp_indirect);
+        qsort(lp->array, lp->count, sizeof(*lp->array), namelistCompareIndirect);
         /* remove duplicates */
-        if (remove_duplicates) {
+        if (removeDuplicates) {
             for (count = i = 1; i < lp->count; i++) {
-                if (namelist_cmp(lp->array[count - 1], lp->array[i]) == 0) {
+                if (namelistCompare(lp->array[count - 1], lp->array[i]) == 0) {
                     free(lp->array[i]);
                 } else {
                     lp->array[count++] = lp->array[i];
@@ -440,13 +440,13 @@ void namelist_sort(namelist_t *lp, BOOL remove_duplicates)
 }
 
 /* the list must be sorted */
-int namelist_find(const namelist_t *lp, const char *name)
+int namelistFind(const namelistT *lp, const char *name)
 {
     int a, b, m, cmp;
 
     for (a = 0, b = lp->count; a < b;) {
         m = a + (b - a) / 2;
-        cmp = namelist_cmp(lp->array[m], name);
+        cmp = namelistCompare(lp->array[m], name);
         if (cmp < 0)
             a = m + 1;
         else if (cmp > 0)
@@ -457,11 +457,11 @@ int namelist_find(const namelist_t *lp, const char *name)
     return -1;
 }
 
-void namelist_add(namelist_t *lp, const char *base, const char *name)
+void namelistAdd(namelistT *lp, const char *base, const char *name)
 {
     char *s;
 
-    s = compose_path(base, name);
+    s = composePath(base, name);
     if (!s)
         goto fail;
     if (lp->count == lp->size) {
@@ -479,30 +479,30 @@ fail:
     fatal(1, "allocation failure\n");
 }
 
-void namelist_load(namelist_t *lp, const char *filename)
+void namelistLoad(namelistT *lp, const char *filename)
 {
-    char buf[1024];
+    char buffer[1024];
     char *base_name;
     FILE *f;
 
     f = fopen(filename, "rb");
     if (!f) {
-        perror_exit(1, filename);
+        perrorExit(1, filename);
     }
-    base_name = get_basename(filename);
+    base_name = getBasename(filename);
 
-    while (fgets(buf, sizeof(buf), f) != NULL) {
-        char *p = str_strip(buf);
+    while (fgets(buffer, sizeof(buffer), f) != NULL) {
+        char *p = stringStrip(buffer);
         if (*p == '#' || *p == ';' || *p == '\0')
             continue;  /* line comment */
 
-        namelist_add(lp, base_name, p);
+        namelistAdd(lp, base_name, p);
     }
     free(base_name);
     fclose(f);
 }
 
-void namelist_add_from_error_file(namelist_t *lp, const char *file)
+void namelistAddFromErrorFile(namelistT *lp, const char *file)
 {
     const char *p, *p0;
     char *pp;
@@ -510,13 +510,13 @@ void namelist_add_from_error_file(namelist_t *lp, const char *file)
     for (p = file; (p = strstr(p, ".js:")) != NULL; p++) {
         for (p0 = p; p0 > file && p0[-1] != '\n'; p0--)
             continue;
-        pp = strdup_len(p0, p + 3 - p0);
-        namelist_add(lp, NULL, pp);
+        pp = strdupLength(p0, p + 3 - p0);
+        namelistAdd(lp, NULL, pp);
         free(pp);
     }
 }
 
-void namelist_free(namelist_t *lp)
+void namelistFree(namelistT *lp)
 {
     while (lp->count > 0) {
         free(lp->array[--lp->count]);
@@ -526,63 +526,63 @@ void namelist_free(namelist_t *lp)
     lp->size = 0;
 }
 
-static int add_test_file(const char *filename, const struct stat *ptr, int flag)
+static int addTestFile(const char *filename, const struct stat *pointer, int flag)
 {
-    namelist_t *lp = &test_list;
-    if (has_suffix(filename, ".js") && !has_suffix(filename, "_FIXTURE.js"))
-        namelist_add(lp, NULL, filename);
+    namelistT *lp = &testList;
+    if (hasSuffix(filename, ".js") && !hasSuffix(filename, "_FIXTURE.js"))
+        namelistAdd(lp, NULL, filename);
     return 0;
 }
 
-static void sort_tests()
+static void sortTests()
 {
-    namelist_t *lp = &test_list;
+    namelistT *lp = &testList;
     int start = lp->count;
     qsort(lp->array + start, lp->count - start, sizeof(*lp->array),
-          namelist_cmp_indirect);
+          namelistCompareIndirect);
 }
 
-static void enumerate_tests(const char *path)
+static void enumerateTests(const char *path)
 {
-    ftw(path, add_test_file, 100);
-    sort_tests();
+    ftw(path, addTestFile, 100);
+    sortTests();
 }
 
-static void js_print_value_write(void *opaque, const char *buf, size_t len)
+static void jsPrintValueWrite(void *opaque, const char *buffer, size_t length)
 {
     FILE *fo = (FILE*)opaque;
-    fwrite(buf, 1, len, fo);
+    fwrite(buffer, 1, length, fo);
 }
 
-static JSValue js_print(JSContext *ctx, JSValueConst this_val,
-                        int argc, JSValueConst *argv)
+static JSValue jsPrint(JSContext *context, JSValueConst thisValue,
+                        int argumentCount, JSValueConst *argumentValues)
 {
-    ThreadLocalStorage *tls = (ThreadLocalStorage*)ctx->GetRuntime()->GetRuntimeOpaque();
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)context->GetRuntime()->GetRuntimeOpaque();
     int i;
     JSValueConst v;
     
-    for (i = 0; i < argc; i++) {
+    for (i = 0; i < argumentCount; i++) {
         if (i != 0 && outfile)
             fputc(' ', outfile);
-        v = argv[i];
+        v = argumentValues[i];
         if (JS_IsString(v)) {
             const char *str;
-            size_t len;
-            str = ctx->ToCStringLen(&len, v);
+            size_t length;
+            str = context->ToCStringLen(&length, v);
             if (!str)
                 return JS_EXCEPTION;
             if (!strcmp(str, "Test262:AsyncTestComplete")) {
-                tls->async_done++;
+                tls->asyncDone++;
             } else if (strstart(str, "Test262:AsyncTestFailure", NULL)) {
-                tls->async_done = 2; /* force an error */
+                tls->asyncDone = 2; /* force an error */
             }
             if (outfile) {
-                fwrite(str, 1, len, outfile);
+                fwrite(str, 1, length, outfile);
             }
-            ctx->FreeCString(str);
+            context->FreeCString(str);
         } else {
             if (outfile) {
-                ctx->PrintValue(js_print_value_write, outfile, v, NULL);
+                context->PrintValue(jsPrintValueWrite, outfile, v, NULL);
             }
         }
     }
@@ -591,189 +591,189 @@ static JSValue js_print(JSContext *ctx, JSValueConst this_val,
     return JS_UNDEFINED;
 }
 
-static JSValue js_detachArrayBuffer(JSContext *ctx, JSValue this_val,
-                                    int argc, JSValue *argv)
+static JSValue js_detachArrayBuffer(JSContext *context, JSValue thisValue,
+                                    int argumentCount, JSValue *argumentValues)
 {
-    ctx->DetachArrayBuffer(argv[0]);
+    context->DetachArrayBuffer(argumentValues[0]);
     return JS_UNDEFINED;
 }
 
-static JSValue js_evalScript(JSContext *ctx, JSValue this_val,
-                             int argc, JSValue *argv)
+static JSValue js_evalScript(JSContext *context, JSValue thisValue,
+                             int argumentCount, JSValue *argumentValues)
 {
     const char *str;
-    size_t len;
-    JSValue ret;
-    str = ctx->ToCStringLen(&len, argv[0]);
+    size_t length;
+    JSValue returnValue;
+    str = context->ToCStringLen(&length, argumentValues[0]);
     if (!str)
         return JS_EXCEPTION;
-    ret = ctx->Eval(str, len, "<evalScript>", JS_EVAL_TYPE_GLOBAL);
-    ctx->FreeCString(str);
-    return ret;
+    returnValue = context->Eval(str, length, "<evalScript>", JS_EVAL_TYPE_GLOBAL);
+    context->FreeCString(str);
+    return returnValue;
 }
 
 /* use JS_ToString() so that Test262Errors are correctly displayed */
-static void js_dump_obj(JSContext *ctx, FILE *f, JSValueConst val)
+static void jsDumpObject(JSContext *context, FILE *f, JSValueConst value)
 {
     const char *str;
 
-    str = ctx->ToCString(val);
+    str = context->ToCString(value);
     if (str) {
         fprintf(f, "%s\n", str);
-        ctx->FreeCString(str);
+        context->FreeCString(str);
     } else {
         fprintf(f, "[exception]\n");
     }
 }
 
-static void test262_dump_error(JSContext *ctx)
+static void test262DumpError(JSContext *context)
 {
-    JSValue exception_val;
+    JSValue exceptionValue;
 
-    exception_val = ctx->GetException();
-    if (ctx->IsError(exception_val)) {
-        ctx->PrintValue(js_print_value_write, stderr, exception_val, NULL);
+    exceptionValue = context->GetException();
+    if (context->IsError(exceptionValue)) {
+        context->PrintValue(jsPrintValueWrite, stderr, exceptionValue, NULL);
         fputc('\n', stderr);
     } else {
-        js_dump_obj(ctx, stderr, exception_val);
+        jsDumpObject(context, stderr, exceptionValue);
     }
-    ctx->FreeValue(exception_val);
+    context->FreeValue(exceptionValue);
 }
 
 
-static JSValue add_helpers1(JSContext *ctx);
-static void add_helpers(JSContext *ctx);
+static JSValue addHelpers1(JSContext *context);
+static void addHelpers(JSContext *context);
 
-static void *agent_start(void *arg)
+static void *agentStart(void *argument)
 {
-    Test262Agent *agent = (Test262Agent*)arg;
+    Test262Agent *agent = (Test262Agent*)argument;
     ThreadLocalStorage *tls = agent->tls;
-    JSRuntime *rt;
-    JSContext *ctx;
+    JSRuntime *runtime;
+    JSContext *context;
     JSValue ret_val;
-    int ret;
+    int returnValue;
     int64_t delay;
     
-    rt = JS_NewRuntime();
-    if (rt && getenv("QJS_VMOPT")) rt->vm_opt = atoi(getenv("QJS_VMOPT"));
-    if (rt && getenv("QJS_IRDUMP")) rt->dump_ir = 1;
-    if (rt == NULL) {
+    runtime = JS_NewRuntime();
+    if (runtime && getenv("QJS_VMOPT")) runtime->vmOpt = atoi(getenv("QJS_VMOPT"));
+    if (runtime && getenv("QJS_IRDUMP")) runtime->dumpIr = 1;
+    if (runtime == NULL) {
         fatal(1, "JS_NewRuntime failure");
     }
-    rt->SetMemoryLimit(TEST262_MEMORY_LIMIT);
-    rt->SetRuntimeStack(NULL, TEST262_STACK_SIZE);
-    rt->SetRuntimeOpaque(tls);
-    ctx = rt->NewContext();
-    if (ctx == NULL) {
-        rt->FreeRuntime();
+    runtime->SetMemoryLimit(TEST262_MEMORY_LIMIT);
+    runtime->SetRuntimeStack(NULL, TEST262_STACK_SIZE);
+    runtime->SetRuntimeOpaque(tls);
+    context = runtime->NewContext();
+    if (context == NULL) {
+        runtime->FreeRuntime();
         fatal(1, "JS_NewContext failure");
     }
-    ctx->SetContextOpaque(agent);
-    rt->SetRuntimeInfo("agent");
-    rt->SetCanBlock(TRUE);
+    context->SetContextOpaque(agent);
+    runtime->SetRuntimeInfo("agent");
+    runtime->SetCanBlock(TRUE);
 
-    add_helpers(ctx);
-    ret_val = ctx->Eval(agent->script, strlen(agent->script),
+    addHelpers(context);
+    ret_val = context->Eval(agent->script, strlen(agent->script),
                       "<evalScript>", JS_EVAL_TYPE_GLOBAL);
     free(agent->script);
     agent->script = NULL;
     if (JS_IsException(ret_val))
-        test262_dump_error(ctx);
-    ctx->FreeValue(ret_val);
+        test262DumpError(context);
+    context->FreeValue(ret_val);
 
     for(;;) {
-        ret = ctx->GetRuntime()->ExecutePendingJob(NULL);
-        if (ret < 0) {
-            test262_dump_error(ctx);
+        returnValue = context->GetRuntime()->ExecutePendingJob(NULL);
+        if (returnValue < 0) {
+            test262DumpError(context);
             break;
         }
-        delay = ctx->AtomicsPollWaiters();
-        if (ret == 0) {
-            if (JS_IsUndefined(agent->broadcast_func)) {
+        delay = context->AtomicsPollWaiters();
+        if (returnValue == 0) {
+            if (JS_IsUndefined(agent->broadcastFunction)) {
                 if (delay >= 0) {
                     /* don't exit if there are asynchronous waiters left */
                     continue;
                 }
                 break;
             } else {
-                JSValue args[2];
+                JSValue arguments[2];
 
-                pthread_mutex_lock(&tls->agent_mutex);
-                while (!agent->broadcast_pending) {
-                    pthread_cond_wait(&tls->agent_cond, &tls->agent_mutex);
+                pthread_mutex_lock(&tls->agentMutex);
+                while (!agent->broadcastPending) {
+                    pthread_cond_wait(&tls->agentCondition, &tls->agentMutex);
                 }
 
-                agent->broadcast_pending = FALSE;
-                pthread_cond_signal(&tls->agent_cond);
+                agent->broadcastPending = FALSE;
+                pthread_cond_signal(&tls->agentCondition);
 
-                pthread_mutex_unlock(&tls->agent_mutex);
+                pthread_mutex_unlock(&tls->agentMutex);
 
-                args[0] = ctx->NewArrayBuffer(agent->broadcast_sab_buf,
-                                            agent->broadcast_sab_size,
+                arguments[0] = context->NewArrayBuffer(agent->broadcastSharedArrayBufferBuffer,
+                                            agent->broadcastSharedArrayBufferSize,
                                             NULL, NULL, TRUE);
-                args[1] = ctx->NewInt32(agent->broadcast_val);
-                ret_val = ctx->Call(agent->broadcast_func, JS_UNDEFINED,
-                                  2, (JSValueConst *)args);
-                ctx->FreeValue(args[0]);
-                ctx->FreeValue(args[1]);
+                arguments[1] = context->NewInt32(agent->broadcastValue);
+                ret_val = context->Call(agent->broadcastFunction, JS_UNDEFINED,
+                                  2, (JSValueConst *)arguments);
+                context->FreeValue(arguments[0]);
+                context->FreeValue(arguments[1]);
                 if (JS_IsException(ret_val))
-                    test262_dump_error(ctx);
-                ctx->FreeValue(ret_val);
-                ctx->FreeValue(agent->broadcast_func);
-                agent->broadcast_func = JS_UNDEFINED;
+                    test262DumpError(context);
+                context->FreeValue(ret_val);
+                context->FreeValue(agent->broadcastFunction);
+                agent->broadcastFunction = JS_UNDEFINED;
             }
         }
     }
-    ctx->FreeValue(agent->broadcast_func);
+    context->FreeValue(agent->broadcastFunction);
 
-    JS_FreeContext(ctx);
-    rt->FreeRuntime();
+    JS_FreeContext(context);
+    runtime->FreeRuntime();
     return NULL;
 }
 
-static JSValue js_agent_start(JSContext *ctx, JSValue this_val,
-                              int argc, JSValue *argv)
+static JSValue jsAgentStart(JSContext *context, JSValue thisValue,
+                              int argumentCount, JSValue *argumentValues)
 {
-    ThreadLocalStorage *tls = (ThreadLocalStorage*)ctx->GetRuntime()->GetRuntimeOpaque();
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)context->GetRuntime()->GetRuntimeOpaque();
     const char *script;
     Test262Agent *agent;
-    pthread_attr_t attr;
+    pthread_attr_t attribute;
 
-    if (ctx->GetContextOpaque() != NULL)
-        return ctx->ThrowTypeError("cannot be called inside an agent");
+    if (context->GetContextOpaque() != NULL)
+        return context->ThrowTypeError("cannot be called inside an agent");
 
-    script = ctx->ToCString(argv[0]);
+    script = context->ToCString(argumentValues[0]);
     if (!script)
         return JS_EXCEPTION;
     agent = (Test262Agent*)malloc(sizeof(*agent));
     memset(agent, 0, sizeof(*agent));
     agent->tls = tls;
-    agent->broadcast_func = JS_UNDEFINED;
-    agent->broadcast_sab = JS_UNDEFINED;
+    agent->broadcastFunction = JS_UNDEFINED;
+    agent->broadcastSharedArrayBuffer = JS_UNDEFINED;
     agent->script = strdup(script);
-    ctx->FreeCString(script);
-    list_add_tail(&agent->link, &tls->agent_list);
-    pthread_attr_init(&attr);
+    context->FreeCString(script);
+    listAddTail(&agent->link, &tls->agentList);
+    pthread_attr_init(&attribute);
     // musl libc gives threads 80 kb stacks, much smaller than
     // JS_DEFAULT_STACK_SIZE (256 kb)
-    pthread_attr_setstacksize(&attr, TEST262_STACK_SIZE);
-    pthread_create(&agent->tid, &attr, agent_start, agent);
-    pthread_attr_destroy(&attr);
+    pthread_attr_setstacksize(&attribute, TEST262_STACK_SIZE);
+    pthread_create(&agent->tid, &attribute, agentStart, agent);
+    pthread_attr_destroy(&attribute);
     return JS_UNDEFINED;
 }
 
-static void js_agent_free(JSContext *ctx)
+static void jsAgentFree(JSContext *context)
 {
-    ThreadLocalStorage *tls = (ThreadLocalStorage*)ctx->GetRuntime()->GetRuntimeOpaque();
-    struct list_head *el, *el1;
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)context->GetRuntime()->GetRuntimeOpaque();
+    struct listHead *el, *el1;
     Test262Agent *agent;
     AgentReport *rep;
 
-    list_for_each_safe(el, el1, &tls->agent_list) {
-        agent = list_entry(el, Test262Agent, link);
+    listForEachSafe(el, el1, &tls->agentList) {
+        agent = listEntry(el, Test262Agent, link);
         pthread_join(agent->tid, NULL);
-        ctx->FreeValue(agent->broadcast_sab);
-        list_del(&agent->link);
+        context->FreeValue(agent->broadcastSharedArrayBuffer);
+        listDel(&agent->link);
         free(agent);
     }
 
@@ -790,316 +790,316 @@ static void js_agent_free(JSContext *ctx)
        $262.agent.getReport() retry loop (atomicsHelper.js) spins forever
        sleeping 1ms at a time in jspal_cond_timedwait(), which looks like a
        hang. */
-    list_for_each_safe(el, el1, &tls->report_list) {
-        rep = list_entry(el, AgentReport, link);
-        list_del(&rep->link);
+    listForEachSafe(el, el1, &tls->reportList) {
+        rep = listEntry(el, AgentReport, link);
+        listDel(&rep->link);
         free(rep->str);
         free(rep);
     }
 }
 
-static JSValue js_agent_leaving(JSContext *ctx, JSValue this_val,
-                                int argc, JSValue *argv)
+static JSValue jsAgentLeaving(JSContext *context, JSValue thisValue,
+                                int argumentCount, JSValue *argumentValues)
 {
-    Test262Agent *agent = (Test262Agent*)ctx->GetContextOpaque();
+    Test262Agent *agent = (Test262Agent*)context->GetContextOpaque();
     if (!agent)
-        return ctx->ThrowTypeError("must be called inside an agent");
+        return context->ThrowTypeError("must be called inside an agent");
     /* nothing to do */
     return JS_UNDEFINED;
 }
 
-static BOOL is_broadcast_pending(ThreadLocalStorage *tls)
+static BOOL isBroadcastPending(ThreadLocalStorage *tls)
 {
-    struct list_head *el;
+    struct listHead *el;
     Test262Agent *agent;
-    list_for_each(el, &tls->agent_list) {
-        agent = list_entry(el, Test262Agent, link);
-        if (agent->broadcast_pending)
+    listForEach(el, &tls->agentList) {
+        agent = listEntry(el, Test262Agent, link);
+        if (agent->broadcastPending)
             return TRUE;
     }
     return FALSE;
 }
 
-static JSValue js_agent_broadcast(JSContext *ctx, JSValue this_val,
-                                  int argc, JSValue *argv)
+static JSValue jsAgentBroadcast(JSContext *context, JSValue thisValue,
+                                  int argumentCount, JSValue *argumentValues)
 {
-    ThreadLocalStorage *tls = (ThreadLocalStorage*)ctx->GetRuntime()->GetRuntimeOpaque();
-    JSValueConst sab = argv[0];
-    struct list_head *el;
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)context->GetRuntime()->GetRuntimeOpaque();
+    JSValueConst sab = argumentValues[0];
+    struct listHead *el;
     Test262Agent *agent;
-    uint8_t *buf;
+    uint8_t *buffer;
     size_t buf_size;
-    int32_t val;
+    int32_t value;
 
-    if (ctx->GetContextOpaque() != NULL)
-        return ctx->ThrowTypeError("cannot be called inside an agent");
+    if (context->GetContextOpaque() != NULL)
+        return context->ThrowTypeError("cannot be called inside an agent");
 
-    buf = ctx->GetArrayBuffer(&buf_size, sab);
-    if (!buf)
+    buffer = context->GetArrayBuffer(&buf_size, sab);
+    if (!buffer)
         return JS_EXCEPTION;
-    if (ctx->ToInt32(&val, argv[1]))
+    if (context->ToInt32(&value, argumentValues[1]))
         return JS_EXCEPTION;
 
     /* broadcast the values and wait until all agents have started
        calling their callbacks */
-    pthread_mutex_lock(&tls->agent_mutex);
-    list_for_each(el, &tls->agent_list) {
-        agent = list_entry(el, Test262Agent, link);
-        agent->broadcast_pending = TRUE;
+    pthread_mutex_lock(&tls->agentMutex);
+    listForEach(el, &tls->agentList) {
+        agent = listEntry(el, Test262Agent, link);
+        agent->broadcastPending = TRUE;
         /* the shared array buffer is used by the thread, so increment
            its refcount */
-        agent->broadcast_sab = ctx->DupValue(sab);
-        agent->broadcast_sab_buf = buf;
-        agent->broadcast_sab_size = buf_size;
-        agent->broadcast_val = val;
+        agent->broadcastSharedArrayBuffer = context->DupValue(sab);
+        agent->broadcastSharedArrayBufferBuffer = buffer;
+        agent->broadcastSharedArrayBufferSize = buf_size;
+        agent->broadcastValue = value;
     }
-    pthread_cond_broadcast(&tls->agent_cond);
+    pthread_cond_broadcast(&tls->agentCondition);
 
-    while (is_broadcast_pending(tls)) {
-        pthread_cond_wait(&tls->agent_cond, &tls->agent_mutex);
+    while (isBroadcastPending(tls)) {
+        pthread_cond_wait(&tls->agentCondition, &tls->agentMutex);
     }
-    pthread_mutex_unlock(&tls->agent_mutex);
+    pthread_mutex_unlock(&tls->agentMutex);
     return JS_UNDEFINED;
 }
 
-static JSValue js_agent_receiveBroadcast(JSContext *ctx, JSValue this_val,
-                                         int argc, JSValue *argv)
+static JSValue js_agent_receiveBroadcast(JSContext *context, JSValue thisValue,
+                                         int argumentCount, JSValue *argumentValues)
 {
-    Test262Agent *agent = (Test262Agent*)ctx->GetContextOpaque();
+    Test262Agent *agent = (Test262Agent*)context->GetContextOpaque();
     if (!agent)
-        return ctx->ThrowTypeError("must be called inside an agent");
-    if (!JS_IsFunction(ctx, argv[0]))
-        return ctx->ThrowTypeError("expecting function");
-    ctx->FreeValue(agent->broadcast_func);
-    agent->broadcast_func = ctx->DupValue(argv[0]);
+        return context->ThrowTypeError("must be called inside an agent");
+    if (!JS_IsFunction(context, argumentValues[0]))
+        return context->ThrowTypeError("expecting function");
+    context->FreeValue(agent->broadcastFunction);
+    agent->broadcastFunction = context->DupValue(argumentValues[0]);
     return JS_UNDEFINED;
 }
 
 /* JSPal has no sleep; wait on a cond/mutex that is never signaled. */
-static void pal_sleep_ms(int64_t duration_ms)
+static void palSleepMilliseconds(int64_t durationMilliseconds)
 {
     pthread_mutex_t mutex;
-    pthread_cond_t cond;
+    pthread_cond_t condition;
     JSPalTime ts;
 
     pthread_mutex_init(&mutex, NULL);
-    pthread_cond_init(&cond, NULL);
+    pthread_cond_init(&condition, NULL);
     pthread_mutex_lock(&mutex);
     jspal_get_time(pal, &ts);
-    ts.tv_sec += duration_ms / 1000;
-    ts.tv_usec += (duration_ms % 1000) * 1000;
+    ts.tv_sec += durationMilliseconds / 1000;
+    ts.tv_usec += (durationMilliseconds % 1000) * 1000;
     if (ts.tv_usec >= 1000000) {
         ts.tv_usec -= 1000000;
         ts.tv_sec++;
     }
-    pthread_cond_timedwait( &cond, &mutex, &ts);
+    pthread_cond_timedwait( &condition, &mutex, &ts);
     pthread_mutex_unlock(&mutex);
-    pthread_cond_destroy(&cond);
+    pthread_cond_destroy(&condition);
     pthread_mutex_destroy(&mutex);
 }
 
-static JSValue js_agent_sleep(JSContext *ctx, JSValue this_val,
-                              int argc, JSValue *argv)
+static JSValue jsAgentSleep(JSContext *context, JSValue thisValue,
+                              int argumentCount, JSValue *argumentValues)
 {
     uint32_t duration;
-    if (ctx->ToUint32(&duration, argv[0]))
+    if (context->ToUint32(&duration, argumentValues[0]))
         return JS_EXCEPTION;
-    pal_sleep_ms(duration);
+    palSleepMilliseconds(duration);
     return JS_UNDEFINED;
 }
 
-static int64_t get_clock_ms(void)
+static int64_t getClockMilliseconds(void)
 {
     JSPalTime t;
     jspal_get_time_monotonic(pal, &t);
     return t.tv_sec * 1000 + (t.tv_usec / 1000);
 }
 
-static JSValue js_agent_monotonicNow(JSContext *ctx, JSValue this_val,
-                                     int argc, JSValue *argv)
+static JSValue js_agent_monotonicNow(JSContext *context, JSValue thisValue,
+                                     int argumentCount, JSValue *argumentValues)
 {
-    return ctx->NewInt64(get_clock_ms());
+    return context->NewInt64(getClockMilliseconds());
 }
 
-static JSValue js_agent_getReport(JSContext *ctx, JSValue this_val,
-                                  int argc, JSValue *argv)
+static JSValue js_agent_getReport(JSContext *context, JSValue thisValue,
+                                  int argumentCount, JSValue *argumentValues)
 {
-    ThreadLocalStorage *tls = (ThreadLocalStorage*)ctx->GetRuntime()->GetRuntimeOpaque();
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)context->GetRuntime()->GetRuntimeOpaque();
     AgentReport *rep;
-    JSValue ret;
+    JSValue returnValue;
 
-    pthread_mutex_lock(&tls->report_mutex);
-    if (list_empty(&tls->report_list)) {
+    pthread_mutex_lock(&tls->reportMutex);
+    if (listEmpty(&tls->reportList)) {
         rep = NULL;
     } else {
-        rep = list_entry(tls->report_list.next, AgentReport, link);
-        list_del(&rep->link);
+        rep = listEntry(tls->reportList.next, AgentReport, link);
+        listDel(&rep->link);
     }
-    pthread_mutex_unlock(&tls->report_mutex);
+    pthread_mutex_unlock(&tls->reportMutex);
     if (rep) {
-        ret = ctx->NewString(CString::FromNul(rep->str, CSTRING_MAX_LEN));
+        returnValue = context->NewString(CString::FromNul(rep->str, CSTRING_MAX_LEN));
         free(rep->str);
         free(rep);
     } else {
-        ret = JS_NULL;
+        returnValue = JS_NULL;
     }
-    return ret;
+    return returnValue;
 }
 
-static JSValue js_agent_report(JSContext *ctx, JSValue this_val,
-                               int argc, JSValue *argv)
+static JSValue jsAgentReport(JSContext *context, JSValue thisValue,
+                               int argumentCount, JSValue *argumentValues)
 {
-    ThreadLocalStorage *tls = (ThreadLocalStorage*)ctx->GetRuntime()->GetRuntimeOpaque();
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)context->GetRuntime()->GetRuntimeOpaque();
     const char *str;
     AgentReport *rep;
 
-    str = ctx->ToCString(argv[0]);
+    str = context->ToCString(argumentValues[0]);
     if (!str)
         return JS_EXCEPTION;
     rep = (AgentReport*)malloc(sizeof(*rep));
     rep->str = strdup(str);
-    ctx->FreeCString(str);
+    context->FreeCString(str);
 
-    pthread_mutex_lock(&tls->report_mutex);
-    list_add_tail(&rep->link, &tls->report_list);
-    pthread_mutex_unlock(&tls->report_mutex);
+    pthread_mutex_lock(&tls->reportMutex);
+    listAddTail(&rep->link, &tls->reportList);
+    pthread_mutex_unlock(&tls->reportMutex);
     return JS_UNDEFINED;
 }
 
-static const JSCFunctionListEntry js_agent_funcs[] = {
+static const JSCFunctionListEntry jsAgentFunctions[] = {
     /* only in main */
-    JS_CFUNC_DEF("start", 1, js_agent_start ),
+    JS_CFUNC_DEF("start", 1, jsAgentStart ),
     JS_CFUNC_DEF("getReport", 0, js_agent_getReport ),
-    JS_CFUNC_DEF("broadcast", 2, js_agent_broadcast ),
+    JS_CFUNC_DEF("broadcast", 2, jsAgentBroadcast ),
     /* only in agent */
-    JS_CFUNC_DEF("report", 1, js_agent_report ),
-    JS_CFUNC_DEF("leaving", 0, js_agent_leaving ),
+    JS_CFUNC_DEF("report", 1, jsAgentReport ),
+    JS_CFUNC_DEF("leaving", 0, jsAgentLeaving ),
     JS_CFUNC_DEF("receiveBroadcast", 1, js_agent_receiveBroadcast ),
     /* in both */
-    JS_CFUNC_DEF("sleep", 1, js_agent_sleep ),
+    JS_CFUNC_DEF("sleep", 1, jsAgentSleep ),
     JS_CFUNC_DEF("monotonicNow", 0, js_agent_monotonicNow ),
 };
 
-static JSValue js_new_agent(JSContext *ctx)
+static JSValue jsNewAgent(JSContext *context)
 {
     JSValue agent;
-    agent = ctx->NewObject();
-    ctx->SetPropertyFunctionList(agent, js_agent_funcs,
-                               countof(js_agent_funcs));
+    agent = context->NewObject();
+    context->SetPropertyFunctionList(agent, jsAgentFunctions,
+                               countof(jsAgentFunctions));
     return agent;
 }
 
-static JSValue js_createRealm(JSContext *ctx, JSValue this_val,
-                              int argc, JSValue *argv)
+static JSValue js_createRealm(JSContext *context, JSValue thisValue,
+                              int argumentCount, JSValue *argumentValues)
 {
     JSContext *ctx1;
-    JSValue ret;
+    JSValue returnValue;
 
-    ctx1 = ctx->GetRuntime()->NewContext();
+    ctx1 = context->GetRuntime()->NewContext();
     if (!ctx1)
-        return ctx->ThrowOutOfMemory();
-    ret = add_helpers1(ctx1);
+        return context->ThrowOutOfMemory();
+    returnValue = addHelpers1(ctx1);
     /* ctx1 has a refcount so it stays alive */
     JS_FreeContext(ctx1);
-    return ret;
+    return returnValue;
 }
 
-static JSValue js_IsHTMLDDA(JSContext *ctx, JSValue this_val,
-                            int argc, JSValue *argv)
+static JSValue js_IsHTMLDDA(JSContext *context, JSValue thisValue,
+                            int argumentCount, JSValue *argumentValues)
 {
     return JS_NULL;
 }
 
-static JSValue js_gc(JSContext *ctx, JSValueConst this_val,
-                     int argc, JSValueConst *argv)
+static JSValue jsGc(JSContext *context, JSValueConst thisValue,
+                     int argumentCount, JSValueConst *argumentValues)
 {
-    ctx->GetRuntime()->RunGC();
+    context->GetRuntime()->RunGC();
     return JS_UNDEFINED;
 }
 
-static JSValue add_helpers1(JSContext *ctx)
+static JSValue addHelpers1(JSContext *context)
 {
-    JSValue global_obj;
-    JSValue obj262, obj;
+    JSValue globalObject;
+    JSValue obj262, object;
 
-    global_obj = JS_GetGlobalObject(ctx);
+    globalObject = JS_GetGlobalObject(context);
 
-    ctx->SetPropertyStr(global_obj, CSTR("print"),
-                      ctx->NewCFunction(js_print, CSTR("print"), 1));
+    context->SetPropertyStr(globalObject, CSTR("print"),
+                      context->NewCFunction(jsPrint, CSTR("print"), 1));
 
     /* $262 special object used by the tests */
-    obj262 = ctx->NewObject();
-    ctx->SetPropertyStr(obj262, CSTR("detachArrayBuffer"),
-                      ctx->NewCFunction(js_detachArrayBuffer,
+    obj262 = context->NewObject();
+    context->SetPropertyStr(obj262, CSTR("detachArrayBuffer"),
+                      context->NewCFunction(js_detachArrayBuffer,
                                       CSTR("detachArrayBuffer"), 1));
-    ctx->SetPropertyStr(obj262, CSTR("evalScript"),
-                      ctx->NewCFunction(js_evalScript,
+    context->SetPropertyStr(obj262, CSTR("evalScript"),
+                      context->NewCFunction(js_evalScript,
                                       CSTR("evalScript"), 1));
-    ctx->SetPropertyStr(obj262, CSTR("codePointRange"),
-                      ctx->NewCFunction(js_string_codePointRange,
+    context->SetPropertyStr(obj262, CSTR("codePointRange"),
+                      context->NewCFunction(js_string_codePointRange,
                                       CSTR("codePointRange"), 2));
-    ctx->SetPropertyStr(obj262, CSTR("agent"), js_new_agent(ctx));
+    context->SetPropertyStr(obj262, CSTR("agent"), jsNewAgent(context));
 
-    ctx->SetPropertyStr(obj262, CSTR("global"),
-                      ctx->DupValue(global_obj));
-    ctx->SetPropertyStr(obj262, CSTR("createRealm"),
-                      ctx->NewCFunction(js_createRealm,
+    context->SetPropertyStr(obj262, CSTR("global"),
+                      context->DupValue(globalObject));
+    context->SetPropertyStr(obj262, CSTR("createRealm"),
+                      context->NewCFunction(js_createRealm,
                                       CSTR("createRealm"), 0));
-    obj = ctx->NewCFunction(js_IsHTMLDDA, CSTR("IsHTMLDDA"), 0);
-    ctx->SetIsHTMLDDA(obj);
-    ctx->SetPropertyStr(obj262, CSTR("IsHTMLDDA"), obj);
-    ctx->SetPropertyStr(obj262, CSTR("gc"),
-                      ctx->NewCFunction(js_gc, CSTR("gc"), 0));
+    object = context->NewCFunction(js_IsHTMLDDA, CSTR("IsHTMLDDA"), 0);
+    context->SetIsHTMLDDA(object);
+    context->SetPropertyStr(obj262, CSTR("IsHTMLDDA"), object);
+    context->SetPropertyStr(obj262, CSTR("gc"),
+                      context->NewCFunction(jsGc, CSTR("gc"), 0));
 
-    ctx->SetPropertyStr(global_obj, CSTR("$262"), ctx->DupValue(obj262));
+    context->SetPropertyStr(globalObject, CSTR("$262"), context->DupValue(obj262));
 
 #ifdef CONFIG_TEMPORAL_INTL
-    ctx->AddIntrinsicTemporal();
-    ctx->AddIntrinsicIntl();
+    context->AddIntrinsicTemporal();
+    context->AddIntrinsicIntl();
 #endif
 
-    ctx->FreeValue(global_obj);
+    context->FreeValue(globalObject);
     return obj262;
 }
 
-static void add_helpers(JSContext *ctx)
+static void addHelpers(JSContext *context)
 {
-    ctx->FreeValue(add_helpers1(ctx));
+    context->FreeValue(addHelpers1(context));
 }
 
-static char *load_file(const char *filename, size_t *lenp)
+static char *loadFile(const char *filename, size_t *lenp)
 {
-    char *buf;
-    size_t buf_len;
-    if (test_zip.data)
-        buf = (char *)zip_find(&test_zip, filename, &buf_len);
+    char *buffer;
+    size_t bufferLength;
+    if (testZip.data)
+        buffer = (char *)zipFind(&testZip, filename, &bufferLength);
     else
-        buf = (char *)js_load_file(NULL, &buf_len, filename);
-    if (!buf)
-        perror_exit(1, filename);
+        buffer = (char *)jsLoadFile(NULL, &bufferLength, filename);
+    if (!buffer)
+        perrorExit(1, filename);
     if (lenp)
-        *lenp = buf_len;
-    return buf;
+        *lenp = bufferLength;
+    return buffer;
 }
 
-static int json_module_init_test(JSContext *ctx, JSModuleDef *m)
+static int jsonModuleInitializeTest(JSContext *context, JSModuleDef *m)
 {
-    JSValue val;
-    val = ctx->GetModulePrivateValue(m);
-    ctx->SetModuleExport(m, CSTR("default"), val);
+    JSValue value;
+    value = context->GetModulePrivateValue(m);
+    context->SetModuleExport(m, CSTR("default"), value);
     return 0;
 }
 
-static JSModuleDef *js_module_loader_test(JSContext *ctx,
+static JSModuleDef *jsModuleLoaderTest(JSContext *context,
                                           const char *module_name, void *opaque,
                                           JSValueConst attributes)
 {
-    size_t buf_len;
-    uint8_t *buf;
+    size_t bufferLength;
+    uint8_t *buffer;
     JSModuleDef *m;
     char *filename, *slash, path[1024];
     int type;
-    JSValue val;
+    JSValue value;
     
     // interpret import("bar.js") from path/to/foo.js as
     // import("path/to/bar.js") but leave import("./bar.js") untouched
@@ -1113,91 +1113,91 @@ static JSModuleDef *js_module_loader_test(JSContext *ctx,
         }
     }
 
-    type = js_module_import_type(ctx, attributes);
+    type = jsModuleImportType(context, attributes);
     if (type < 0)
         return NULL;
 
-    if (test_zip.data)
-        buf = (uint8_t *)zip_find(&test_zip, module_name, &buf_len);
+    if (testZip.data)
+        buffer = (uint8_t *)zipFind(&testZip, module_name, &bufferLength);
     else
-        buf = js_load_file(ctx, &buf_len, module_name);
-    if (!buf) {
-        ctx->ThrowReferenceError("could not load module filename '%s'",
+        buffer = jsLoadFile(context, &bufferLength, module_name);
+    if (!buffer) {
+        context->ThrowReferenceError("could not load module filename '%s'",
                                module_name);
         return NULL;
     }
 
     switch(type) {
     case JS_IMPORT_TYPE_JS:
-        val = ctx->Eval((char *)buf, buf_len, module_name,
+        value = context->Eval((char *)buffer, bufferLength, module_name,
                       JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
         break;
     case JS_IMPORT_TYPE_JSON:
-        val = ctx->ParseJSON((char *)buf, buf_len, module_name);
+        value = context->ParseJSON((char *)buffer, bufferLength, module_name);
         break;
     case JS_IMPORT_TYPE_TEXT:
-        val = ctx->NewStringLen((char *)buf, buf_len);
+        value = context->NewStringLen((char *)buffer, bufferLength);
         break;
     case JS_IMPORT_TYPE_BYTES:
-        val = ctx->NewUint8ArrayCopy2((uint8_t *)buf, buf_len, TRUE);
+        value = context->NewUint8ArrayCopy2((uint8_t *)buffer, bufferLength, TRUE);
         break;
     default:
-        val = ctx->ThrowInternalError("unhandled import type");
+        value = context->ThrowInternalError("unhandled import type");
         break;
     }
 
-    if (!zip_owns(&test_zip, buf))
-        js_free(ctx, buf);
-    if (JS_IsException(val))
+    if (!zipOwns(&testZip, buffer))
+        jsFree(context, buffer);
+    if (JS_IsException(value))
         return NULL;
 
     if (type == JS_IMPORT_TYPE_JS) {
         /* the module is already referenced, so we must free it */
-        m = (JSModuleDef *)val.as_ptr();
-        ctx->FreeValue(val);
+        m = (JSModuleDef *)value.asPointer();
+        context->FreeValue(value);
     } else {
-        m = ctx->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), json_module_init_test);
+        m = context->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), jsonModuleInitializeTest);
         if (!m) {
-            ctx->FreeValue(val);
+            context->FreeValue(value);
             return NULL;
         }
         /* only export the "default" symbol which will contain the JSON object */
-        ctx->AddModuleExport(m, CSTR("default"));
-        ctx->SetModulePrivateValue(m, val);
+        context->AddModuleExport(m, CSTR("default"));
+        context->SetModulePrivateValue(m, value);
     }
     return m;
 }
 
-int is_line_sep(char c)
+int isLineSep(char c)
 {
     return (c == '\0' || c == '\n' || c == '\r');
 }
 
-char *find_line(const char *str, const char *line)
+char *findLine(const char *str, const char *line)
 {
     if (str) {
         const char *p;
-        int len = strlen(line);
-        for (p = str; (p = strstr(p, line)) != NULL; p += len + 1) {
-            if ((p == str || is_line_sep(p[-1])) && is_line_sep(p[len]))
+        int length = strlen(line);
+        for (p = str; (p = strstr(p, line)) != NULL; p += length + 1) {
+            if ((p == str || isLineSep(p[-1])) && isLineSep(p[length]))
                 return (char *)p;
         }
     }
     return NULL;
 }
 
-int is_word_sep(char c)
+int isWordSep(char c)
 {
     return (c == '\0' || isspace((unsigned char)c) || c == ',');
 }
 
-char *find_word(const char *str, const char *word)
+char *findWord(const char *str, const char *word)
 {
     const char *p;
-    int len = strlen(word);
-    if (str && len) {
-        for (p = str; (p = strstr(p, word)) != NULL; p += len) {
-            if ((p == str || is_word_sep(p[-1])) && is_word_sep(p[len]))
+    int length = strlen(word);
+    if (str && length) {
+        for (p = str; (p = strstr(p, word)) != NULL; p += length) {
+            if ((p == str || isWordSep(p[-1])) && isWordSep(p[length]))
                 return (char *)p;
         }
     }
@@ -1205,19 +1205,19 @@ char *find_word(const char *str, const char *word)
 }
 
 /* handle exclude directories */
-void update_exclude_dirs(void)
+void updateExcludeDirs(void)
 {
-    namelist_t *lp = &test_list;
-    namelist_t *ep = &exclude_list;
-    namelist_t *dp = &exclude_dir_list;
+    namelistT *lp = &testList;
+    namelistT *ep = &excludeList;
+    namelistT *dp = &excludeDirectoryList;
     char *name;
     int i, j, count;
 
     /* split directories from exclude_list */
     for (count = i = 0; i < ep->count; i++) {
         name = ep->array[i];
-        if (has_suffix(name, "/")) {
-            namelist_add(dp, NULL, name);
+        if (hasSuffix(name, "/")) {
+            namelistAdd(dp, NULL, name);
             free(name);
         } else {
             ep->array[count++] = name;
@@ -1225,14 +1225,14 @@ void update_exclude_dirs(void)
     }
     ep->count = count;
 
-    namelist_sort(dp, TRUE);
+    namelistSort(dp, TRUE);
 
     /* filter out excluded directories */
     for (count = i = 0; i < lp->count; i++) {
         name = lp->array[i];
         for (j = 0; j < dp->count; j++) {
-            if (has_prefix(name, dp->array[j])) {
-                test_excluded++;
+            if (hasPrefix(name, dp->array[j])) {
+                testExcluded++;
                 free(name);
                 name = NULL;
                 break;
@@ -1245,9 +1245,9 @@ void update_exclude_dirs(void)
     lp->count = count;
 }
 
-void load_config(const char *filename, const char *ignore)
+void loadConfig(const char *filename, const char *ignore)
 {
-    char buf[1024];
+    char buffer[1024];
     FILE *f;
     char *base_name;
     enum {
@@ -1261,14 +1261,14 @@ void load_config(const char *filename, const char *ignore)
 
     f = fopen(filename, "rb");
     if (!f) {
-        perror_exit(1, filename);
+        perrorExit(1, filename);
     }
-    base_name = get_basename(filename);
+    base_name = getBasename(filename);
 
-    while (fgets(buf, sizeof(buf), f) != NULL) {
+    while (fgets(buffer, sizeof(buffer), f) != NULL) {
         char *p, *q;
         lineno++;
-        p = str_strip(buf);
+        p = stringStrip(buffer);
         if (*p == '#' || *p == ';' || *p == '\0')
             continue;  /* line comment */
 
@@ -1276,13 +1276,13 @@ void load_config(const char *filename, const char *ignore)
             /* new section */
             p++;
             p[strcspn(p, "]")] = '\0';
-            if (str_equal(p, "config"))
+            if (stringEqual(p, "config"))
                 section = SECTION_CONFIG;
-            else if (str_equal(p, "exclude"))
+            else if (stringEqual(p, "exclude"))
                 section = SECTION_EXCLUDE;
-            else if (str_equal(p, "features"))
+            else if (stringEqual(p, "features"))
                 section = SECTION_FEATURES;
-            else if (str_equal(p, "tests"))
+            else if (stringEqual(p, "tests"))
                 section = SECTION_TESTS;
             else
                 section = SECTION_NONE;
@@ -1292,7 +1292,7 @@ void load_config(const char *filename, const char *ignore)
         if (q) {
             /* setting: name=value */
             *q++ = '\0';
-            q = str_strip(q);
+            q = stringStrip(q);
         }
         switch (section) {
         case SECTION_CONFIG:
@@ -1304,92 +1304,92 @@ void load_config(const char *filename, const char *ignore)
                 printf("%s:%d: ignoring %s=%s\n", filename, lineno, p, q);
                 continue;
             }
-            if (str_equal(p, "style")) {
-                new_style = str_equal(q, "new");
+            if (stringEqual(p, "style")) {
+                new_style = stringEqual(q, "new");
                 continue;
             }
-            if (str_equal(p, "testdir")) {
-                test_dir = compose_path(base_name, q);
+            if (stringEqual(p, "testdir")) {
+                testDirectory = composePath(base_name, q);
                 continue;
             }
-            if (str_equal(p, "harnessdir")) {
-                harness_dir = compose_path(base_name, q);
+            if (stringEqual(p, "harnessdir")) {
+                harnessDirectory = composePath(base_name, q);
                 continue;
             }
-            if (str_equal(p, "harnessexclude")) {
-                str_append(&harness_exclude, " ", q);
+            if (stringEqual(p, "harnessexclude")) {
+                str_append(&harnessExclude, " ", q);
                 continue;
             }
-            if (str_equal(p, "features")) {
-                str_append(&harness_features, " ", q);
+            if (stringEqual(p, "features")) {
+                str_append(&harnessFeatures, " ", q);
                 continue;
             }
-            if (str_equal(p, "skip-features")) {
-                str_append(&harness_skip_features, " ", q);
+            if (stringEqual(p, "skip-features")) {
+                str_append(&harnessSkipFeatures, " ", q);
                 continue;
             }
-            if (str_equal(p, "mode")) {
-                if (str_equal(q, "default") || str_equal(q, "default-nostrict"))
-                    test_mode = TEST_DEFAULT_NOSTRICT;
-                else if (str_equal(q, "default-strict"))
-                    test_mode = TEST_DEFAULT_STRICT;
-                else if (str_equal(q, "nostrict"))
-                    test_mode = TEST_NOSTRICT;
-                else if (str_equal(q, "strict"))
-                    test_mode = TEST_STRICT;
-                else if (str_equal(q, "all") || str_equal(q, "both"))
-                    test_mode = TEST_ALL;
+            if (stringEqual(p, "mode")) {
+                if (stringEqual(q, "default") || stringEqual(q, "default-nostrict"))
+                    testMode = TEST_DEFAULT_NOSTRICT;
+                else if (stringEqual(q, "default-strict"))
+                    testMode = TEST_DEFAULT_STRICT;
+                else if (stringEqual(q, "nostrict"))
+                    testMode = TEST_NOSTRICT;
+                else if (stringEqual(q, "strict"))
+                    testMode = TEST_STRICT;
+                else if (stringEqual(q, "all") || stringEqual(q, "both"))
+                    testMode = TEST_ALL;
                 else
                     fatal(2, "unknown test mode: %s", q);
                 continue;
             }
-            if (str_equal(p, "strict")) {
-                if (str_equal(q, "skip") || str_equal(q, "no"))
-                    test_mode = TEST_NOSTRICT;
+            if (stringEqual(p, "strict")) {
+                if (stringEqual(q, "skip") || stringEqual(q, "no"))
+                    testMode = TEST_NOSTRICT;
                 continue;
             }
-            if (str_equal(p, "nostrict")) {
-                if (str_equal(q, "skip") || str_equal(q, "no"))
-                    test_mode = TEST_STRICT;
+            if (stringEqual(p, "nostrict")) {
+                if (stringEqual(q, "skip") || stringEqual(q, "no"))
+                    testMode = TEST_STRICT;
                 continue;
             }
-            if (str_equal(p, "async")) {
-                skip_async = !str_equal(q, "yes");
+            if (stringEqual(p, "async")) {
+                skipAsync = !stringEqual(q, "yes");
                 continue;
             }
-            if (str_equal(p, "module")) {
-                skip_module = !str_equal(q, "yes");
+            if (stringEqual(p, "module")) {
+                skipModule = !stringEqual(q, "yes");
                 continue;
             }
-            if (str_equal(p, "verbose")) {
-                verbose = str_equal(q, "yes");
+            if (stringEqual(p, "verbose")) {
+                verbose = stringEqual(q, "yes");
                 continue;
             }
-            if (str_equal(p, "errorfile")) {
-                error_filename = compose_path(base_name, q);
+            if (stringEqual(p, "errorfile")) {
+                errorFilename = composePath(base_name, q);
                 continue;
             }
-            if (str_equal(p, "excludefile")) {
-                char *path = compose_path(base_name, q);
-                namelist_load(&exclude_list, path);
+            if (stringEqual(p, "excludefile")) {
+                char *path = composePath(base_name, q);
+                namelistLoad(&excludeList, path);
                 free(path);
                 continue;
             }
-            if (str_equal(p, "reportfile")) {
-                report_filename = compose_path(base_name, q);
+            if (stringEqual(p, "reportfile")) {
+                reportFilename = composePath(base_name, q);
                 continue;
             }
         case SECTION_EXCLUDE:
-            namelist_add(&exclude_list, base_name, p);
+            namelistAdd(&excludeList, base_name, p);
             break;
         case SECTION_FEATURES:
-            if (!q || str_equal(q, "yes"))
-                str_append(&harness_features, " ", p);
+            if (!q || stringEqual(q, "yes"))
+                str_append(&harnessFeatures, " ", p);
             else
-                str_append(&harness_skip_features, " ", p);
+                str_append(&harnessSkipFeatures, " ", p);
             break;
         case SECTION_TESTS:
-            namelist_add(&test_list, base_name, p);
+            namelistAdd(&testList, base_name, p);
             break;
         default:
             /* ignore settings in other sections */
@@ -1400,16 +1400,16 @@ void load_config(const char *filename, const char *ignore)
     free(base_name);
 }
 
-char *find_error(const char *filename, int *pline, int is_strict)
+char *findError(const char *filename, int *pline, int isStrict)
 {
-    if (error_file) {
-        size_t len = strlen(filename);
+    if (errorFile) {
+        size_t length = strlen(filename);
         const char *p, *q, *r;
         int line;
 
-        for (p = error_file; (p = strstr(p, filename)) != NULL; p += len) {
-            if ((p == error_file || p[-1] == '\n' || p[-1] == '(') && p[len] == ':') {
-                q = p + len;
+        for (p = errorFile; (p = strstr(p, filename)) != NULL; p += length) {
+            if ((p == errorFile || p[-1] == '\n' || p[-1] == '(') && p[length] == ':') {
+                q = p + length;
                 line = 1;
                 if (*q == ':') {
                     line = strtol(q + 1, (char**)&q, 10);
@@ -1420,9 +1420,9 @@ char *find_error(const char *filename, int *pline, int is_strict)
                     q++;
                 }
                 /* check strict mode indicator */
-                if (!strstart(q, "strict mode: ", &q) != !is_strict)
+                if (!strstart(q, "strict mode: ", &q) != !isStrict)
                     continue;
-                r = q = skip_prefix(q, "unexpected error: ");
+                r = q = skipPrefix(q, "unexpected error: ");
                 r += strcspn(r, "\n");
                 while (r[0] == '\n' && r[1] && strncmp(r + 1, filename, 8)) {
                     r++;
@@ -1433,14 +1433,14 @@ char *find_error(const char *filename, int *pline, int is_strict)
                     r--;
                 if (pline)
                     *pline = line;
-                return strdup_len(q, r - q);
+                return strdupLength(q, r - q);
             }
         }
     }
     return NULL;
 }
 
-int skip_comments(const char *str, int line, int *pline)
+int skipComments(const char *str, int line, int *pline)
 {
     const char *p;
     int c;
@@ -1478,25 +1478,25 @@ int skip_comments(const char *str, int line, int *pline)
     return p - str;
 }
 
-int longest_match(const char *str, const char *find, int pos, int *ppos, int line, int *pline)
+int longestMatch(const char *str, const char *find, int position, int *ppos, int line, int *pline)
 {
-    int len, maxlen;
+    int length, maxlen;
 
     maxlen = 0;
 
     if (*find) {
         const char *p;
-        for (p = str + pos; *p; p++) {
+        for (p = str + position; *p; p++) {
             if (*p == *find) {
-                for (len = 1; p[len] && p[len] == find[len]; len++)
+                for (length = 1; p[length] && p[length] == find[length]; length++)
                     continue;
-                if (len > maxlen) {
-                    maxlen = len;
+                if (length > maxlen) {
+                    maxlen = length;
                     if (ppos)
                         *ppos = p - str;
                     if (pline)
                         *pline = line;
-                    if (!find[len])
+                    if (!find[length])
                         break;
                 }
             }
@@ -1507,294 +1507,294 @@ int longest_match(const char *str, const char *find, int pos, int *ppos, int lin
     return maxlen;
 }
 
-static __attribute__((__format__(__printf__, 1, 2))) void print_error(const char *fmt, ...)
+static __attribute__((__format__(__printf__, 1, 2))) void printError(const char *format, ...)
 {
     va_list ap;
-    if (update_errors) {
-        char buf[256], *str;
-        int len;
+    if (updateErrors) {
+        char buffer[256], *str;
+        int length;
 
-        va_start(ap, fmt);
-        len = vsnprintf(buf, sizeof(buf), fmt, ap);
+        va_start(ap, format);
+        length = vsnprintf(buffer, sizeof(buffer), format, ap);
         va_end(ap);
-        if (len >= sizeof(buf)) {
-            str = (char*)malloc(len + 1);
-            va_start(ap, fmt);
-            vsnprintf(str, len + 1, fmt, ap);
+        if (length >= sizeof(buffer)) {
+            str = (char*)malloc(length + 1);
+            va_start(ap, format);
+            vsnprintf(str, length + 1, format, ap);
             va_end(ap);
         } else {
-            str = buf;
+            str = buffer;
         }
-        pthread_mutex_lock(&error_list_mutex);
-        namelist_add(&error_list, NULL, str);
-        pthread_mutex_unlock(&error_list_mutex);
-        if (str != buf)
+        pthread_mutex_lock(&errorListMutex);
+        namelistAdd(&errorList, NULL, str);
+        pthread_mutex_unlock(&errorListMutex);
+        if (str != buffer)
             free(str);
     } else {
-        va_start(ap, fmt);
-        vprintf(fmt, ap);
+        va_start(ap, format);
+        vprintf(format, ap);
         va_end(ap);
     }
 }
 
-static int eval_buf(JSContext *ctx, const char *buf, size_t buf_len,
-                    const char *filename, int is_test, int is_negative,
-                    const char *error_type, FILE *outfile, int eval_flags,
-                    int is_async)
+static int evalBuffer(JSContext *context, const char *buffer, size_t bufferLength,
+                    const char *filename, int isTest, int is_negative,
+                    const char *error_type, FILE *outfile, int evalFlags,
+                    int isAsync)
 {
-    ThreadLocalStorage *tls = (ThreadLocalStorage*)ctx->GetRuntime()->GetRuntimeOpaque();
-    JSValue res_val, exception_val;
-    int ret, error_line, pos, pos_line;
-    BOOL is_error, has_error_line, ret_promise;
-    const char *error_name;
+    ThreadLocalStorage *tls = (ThreadLocalStorage*)context->GetRuntime()->GetRuntimeOpaque();
+    JSValue resultValue, exceptionValue;
+    int returnValue, errorLine, position, positionLine;
+    BOOL isError, hasErrorLine, returnValuePromise;
+    const char *errorName;
     int64_t delay;
     
-    pos = skip_comments(buf, 1, &pos_line);
-    error_line = pos_line;
-    has_error_line = FALSE;
-    exception_val = JS_UNDEFINED;
-    error_name = NULL;
+    position = skipComments(buffer, 1, &positionLine);
+    errorLine = positionLine;
+    hasErrorLine = FALSE;
+    exceptionValue = JS_UNDEFINED;
+    errorName = NULL;
 
     /* a module evaluation returns a promise */
-    ret_promise = ((eval_flags & JS_EVAL_TYPE_MODULE) != 0);
-    tls->async_done = 0; /* counter of "Test262:AsyncTestComplete" messages */
+    returnValuePromise = ((evalFlags & JS_EVAL_TYPE_MODULE) != 0);
+    tls->asyncDone = 0; /* counter of "Test262:AsyncTestComplete" messages */
 
-    res_val = ctx->Eval(buf, buf_len, filename, eval_flags);
+    resultValue = context->Eval(buffer, bufferLength, filename, evalFlags);
 
-    if ((is_async || ret_promise) && !JS_IsException(res_val)) {
+    if ((isAsync || returnValuePromise) && !JS_IsException(resultValue)) {
         JSValue promise = JS_UNDEFINED;
-        if (ret_promise) {
-            promise = res_val;
+        if (returnValuePromise) {
+            promise = resultValue;
         } else {
-            ctx->FreeValue(res_val);
+            context->FreeValue(resultValue);
         }
         for(;;) {
-            ret = ctx->GetRuntime()->ExecutePendingJob(NULL);
-            if (ret < 0) {
-                res_val = JS_EXCEPTION;
+            returnValue = context->GetRuntime()->ExecutePendingJob(NULL);
+            if (returnValue < 0) {
+                resultValue = JS_EXCEPTION;
                 break;
             } 
-            delay = ctx->AtomicsPollWaiters();
-            if (ret == 0) {
+            delay = context->AtomicsPollWaiters();
+            if (returnValue == 0) {
                 if (delay >= 0) {
                     /* don't exit if there are asynchronous waiters left */
                     continue;
                 }
-                if (is_async) {
+                if (isAsync) {
                     /* test if the test called $DONE() once */
-                    if (tls->async_done != 1) {
-                        res_val = ctx->ThrowTypeError("$DONE() not called");
+                    if (tls->asyncDone != 1) {
+                        resultValue = context->ThrowTypeError("$DONE() not called");
                     } else {
-                        res_val = JS_UNDEFINED;
+                        resultValue = JS_UNDEFINED;
                     }
                 } else {
                     /* check that the returned promise is fulfilled */
-                    JSPromiseStateEnum state = ctx->PromiseState(promise);
+                    JSPromiseStateEnum state = context->PromiseState(promise);
                     if (state == JS_PROMISE_FULFILLED)
-                        res_val = JS_UNDEFINED;
+                        resultValue = JS_UNDEFINED;
                     else if (state == JS_PROMISE_REJECTED)
-                        res_val = ctx->Throw(ctx->PromiseResult(promise));
+                        resultValue = context->Throw(context->PromiseResult(promise));
                     else
-                        res_val = ctx->ThrowTypeError("promise is pending");
+                        resultValue = context->ThrowTypeError("promise is pending");
                 }
                 break;
             }
         }
-        ctx->FreeValue(promise);
+        context->FreeValue(promise);
     }
 
-    if (JS_IsException(res_val)) {
-        exception_val = ctx->GetException();
-        is_error = ctx->IsError(exception_val);
+    if (JS_IsException(resultValue)) {
+        exceptionValue = context->GetException();
+        isError = context->IsError(exceptionValue);
         /* XXX: should get the filename and line number */
         if (outfile) {
-            if (!is_error) {
-                fprintf(outfile, "%sThrow: ", (eval_flags & JS_EVAL_FLAG_STRICT) ?
+            if (!isError) {
+                fprintf(outfile, "%sThrow: ", (evalFlags & JS_EVAL_FLAG_STRICT) ?
                         "strict mode: " : "");
-                js_dump_obj(ctx, outfile, exception_val);
+                jsDumpObject(context, outfile, exceptionValue);
             } else {
-                js_print(ctx, JS_NULL, 1, &exception_val);
+                jsPrint(context, JS_NULL, 1, &exceptionValue);
             }
         }
-        if (is_error) {
+        if (isError) {
             JSValue name, stack;
-            const char *stack_str;
+            const char *stackString;
 
-            name = ctx->GetPropertyStr(exception_val, CSTR("name"));
-            error_name = ctx->ToCString(name);
-            stack = ctx->GetPropertyStr(exception_val, CSTR("stack"));
+            name = context->GetPropertyStr(exceptionValue, CSTR("name"));
+            errorName = context->ToCString(name);
+            stack = context->GetPropertyStr(exceptionValue, CSTR("stack"));
             if (!JS_IsUndefined(stack)) {
-                stack_str = ctx->ToCString(stack);
-                if (stack_str) {
+                stackString = context->ToCString(stack);
+                if (stackString) {
                     const char *p;
-                    int len;
+                    int length;
 
                     if (outfile)
-                        fprintf(outfile, "%s", stack_str);
+                        fprintf(outfile, "%s", stackString);
 
-                    len = strlen(filename);
-                    p = strstr(stack_str, filename);
-                    if (p != NULL && p[len] == ':') {
-                        error_line = atoi(p + len + 1);
-                        has_error_line = TRUE;
+                    length = strlen(filename);
+                    p = strstr(stackString, filename);
+                    if (p != NULL && p[length] == ':') {
+                        errorLine = atoi(p + length + 1);
+                        hasErrorLine = TRUE;
                     }
-                    ctx->FreeCString(stack_str);
+                    context->FreeCString(stackString);
                 }
             }
-            ctx->FreeValue(stack);
-            ctx->FreeValue(name);
+            context->FreeValue(stack);
+            context->FreeValue(name);
         }
         if (is_negative) {
-            ret = 0;
+            returnValue = 0;
             if (error_type) {
-                char *error_class;
+                char *errorClass;
                 const char *msg;
 
-                msg = ctx->ToCString(exception_val);
-                error_class = strdup_len(msg, strcspn(msg, ":"));
-                if (!str_equal(error_class, error_type))
-                    ret = -1;
-                free(error_class);
-                ctx->FreeCString(msg);
+                msg = context->ToCString(exceptionValue);
+                errorClass = strdupLength(msg, strcspn(msg, ":"));
+                if (!stringEqual(errorClass, error_type))
+                    returnValue = -1;
+                free(errorClass);
+                context->FreeCString(msg);
             }
         } else {
-            ret = -1;
+            returnValue = -1;
         }
     } else {
         if (is_negative)
-            ret = -1;
+            returnValue = -1;
         else
-            ret = 0;
+            returnValue = 0;
     }
 
-    if (verbose && is_test) {
-        JSValue msg_val = JS_UNDEFINED;
+    if (verbose && isTest) {
+        JSValue msgValue = JS_UNDEFINED;
         const char *msg = NULL;
-        int s_line;
-        char *s = find_error(filename, &s_line, eval_flags & JS_EVAL_FLAG_STRICT);
-        const char *strict_mode = (eval_flags & JS_EVAL_FLAG_STRICT) ? "strict mode: " : "";
+        int sLine;
+        char *s = findError(filename, &sLine, evalFlags & JS_EVAL_FLAG_STRICT);
+        const char *strictMode = (evalFlags & JS_EVAL_FLAG_STRICT) ? "strict mode: " : "";
 
-        if (!JS_IsUndefined(exception_val)) {
-            msg_val = ctx->ToString(exception_val);
-            msg = ctx->ToCString(msg_val);
+        if (!JS_IsUndefined(exceptionValue)) {
+            msgValue = context->ToString(exceptionValue);
+            msg = context->ToCString(msgValue);
         }
         if (is_negative) {  // expect error
-            if (ret == 0) {
+            if (returnValue == 0) {
                 if (msg && s &&
-                    (str_equal(s, "expected error") ||
+                    (stringEqual(s, "expected error") ||
                      strstart(s, "unexpected error type:", NULL) ||
-                     str_equal(s, msg))) {     // did not have error yet
-                    if (!has_error_line) {
-                        longest_match(buf, msg, pos, &pos, pos_line, &error_line);
+                     stringEqual(s, msg))) {     // did not have error yet
+                    if (!hasErrorLine) {
+                        longestMatch(buffer, msg, position, &position, positionLine, &errorLine);
                     }
                     printf("%s:%d: %sOK, now has error %s\n",
-                           filename, error_line, strict_mode, msg);
-                    atomic_inc(&fixed_errors);
+                           filename, errorLine, strictMode, msg);
+                    atomic_inc(&fixedErrors);
                 }
             } else {
                 if (!s) {   // not yet reported
                     if (msg) {
-                        print_error("%s:%d: %sunexpected error type: %s\n",
-                                    filename, error_line, strict_mode, msg);
+                        printError("%s:%d: %sunexpected error type: %s\n",
+                                    filename, errorLine, strictMode, msg);
                     } else {
-                        print_error("%s:%d: %sexpected error\n",
-                                    filename, error_line, strict_mode);
+                        printError("%s:%d: %sexpected error\n",
+                                    filename, errorLine, strictMode);
                     }
-                    atomic_inc(&new_errors);
+                    atomic_inc(&newErrors);
                 }
             }
         } else {            // should not have error
             if (msg) {
-                if (!s || !str_equal(s, msg)) {
-                    if (!has_error_line) {
-                        char *p = skip_prefix(msg, "Test262 Error: ");
+                if (!s || !stringEqual(s, msg)) {
+                    if (!hasErrorLine) {
+                        char *p = skipPrefix(msg, "Test262 Error: ");
                         if (strstr(p, "Test case returned non-true value!")) {
-                            longest_match(buf, "runTestCase", pos, &pos, pos_line, &error_line);
+                            longestMatch(buffer, "runTestCase", position, &position, positionLine, &errorLine);
                         } else {
-                            longest_match(buf, p, pos, &pos, pos_line, &error_line);
+                            longestMatch(buffer, p, position, &position, positionLine, &errorLine);
                         }
                     }
-                    print_error("%s:%d: %s%s%s\n", filename, error_line, strict_mode,
-                                error_file ? "unexpected error: " : "", msg);
+                    printError("%s:%d: %s%s%s\n", filename, errorLine, strictMode,
+                                errorFile ? "unexpected error: " : "", msg);
 
-                    if (s && (!str_equal(s, msg) || error_line != s_line)) {
-                        printf("%s:%d: %sprevious error: %s\n", filename, s_line, strict_mode, s);
-                        atomic_inc(&changed_errors);
+                    if (s && (!stringEqual(s, msg) || errorLine != sLine)) {
+                        printf("%s:%d: %sprevious error: %s\n", filename, sLine, strictMode, s);
+                        atomic_inc(&changedErrors);
                     } else {
-                        atomic_inc(&new_errors);
+                        atomic_inc(&newErrors);
                     }
                 }
             } else {
                 if (s) {
-                    printf("%s:%d: %sOK, fixed error: %s\n", filename, s_line, strict_mode, s);
-                    atomic_inc(&fixed_errors);
+                    printf("%s:%d: %sOK, fixed error: %s\n", filename, sLine, strictMode, s);
+                    atomic_inc(&fixedErrors);
                 }
             }
         }
-        ctx->FreeValue(msg_val);
-        ctx->FreeCString(msg);
+        context->FreeValue(msgValue);
+        context->FreeCString(msg);
         free(s);
     }
-    ctx->FreeCString(error_name);
-    ctx->FreeValue(exception_val);
-    ctx->FreeValue(res_val);
-    return ret;
+    context->FreeCString(errorName);
+    context->FreeValue(exceptionValue);
+    context->FreeValue(resultValue);
+    return returnValue;
 }
 
-static int eval_file(JSContext *ctx, const char *base, const char *p,
-                     int eval_flags)
+static int evalFile(JSContext *context, const char *base, const char *p,
+                     int evalFlags)
 {
-    char *buf;
-    size_t buf_len;
-    char *filename = compose_path(base, p);
+    char *buffer;
+    size_t bufferLength;
+    char *filename = composePath(base, p);
 
-    if (harness_zip.data)
-        buf = (char *)zip_find(&harness_zip, filename, &buf_len);
+    if (harnessZip.data)
+        buffer = (char *)zipFind(&harnessZip, filename, &bufferLength);
     else
-        buf = (char *)js_load_file(NULL, &buf_len, filename);
-    if (!buf) {
+        buffer = (char *)jsLoadFile(NULL, &bufferLength, filename);
+    if (!buffer) {
         warning("cannot load %s", filename);
         goto fail;
     }
-    if (eval_buf(ctx, buf, buf_len, filename, FALSE, FALSE, NULL, stderr,
-                 eval_flags, FALSE)) {
+    if (evalBuffer(context, buffer, bufferLength, filename, FALSE, FALSE, NULL, stderr,
+                 evalFlags, FALSE)) {
         warning("error evaluating %s", filename);
         goto fail;
     }
-    if (!zip_owns(&harness_zip, buf))
-        free(buf);
+    if (!zipOwns(&harnessZip, buffer))
+        free(buffer);
     free(filename);
     return 0;
 
 fail:
-    if (!zip_owns(&harness_zip, buf))
-        free(buf);
+    if (!zipOwns(&harnessZip, buffer))
+        free(buffer);
     free(filename);
     return 1;
 }
 
-char *extract_desc(const char *buf, char style)
+char *extractDescriptor(const char *buffer, char style)
 {
-    const char *p, *desc_start;
-    char *desc;
-    int len;
+    const char *p, *descriptorStart;
+    char *descriptor;
+    int length;
 
-    p = buf;
+    p = buffer;
     while (*p != '\0') {
         if (p[0] == '/' && p[1] == '*' && p[2] == style && p[3] != '/') {
             p += 3;
-            desc_start = p;
+            descriptorStart = p;
             while (*p != '\0' && (p[0] != '*' || p[1] != '/'))
                 p++;
             if (*p == '\0') {
                 warning("Expecting end of desc comment");
                 return NULL;
             }
-            len = p - desc_start;
-            desc = (char*)malloc(len + 1);
-            memcpy(desc, desc_start, len);
-            desc[len] = '\0';
-            return desc;
+            length = p - descriptorStart;
+            descriptor = (char*)malloc(length + 1);
+            memcpy(descriptor, descriptorStart, length);
+            descriptor[length] = '\0';
+            return descriptor;
         } else {
             p++;
         }
@@ -1802,10 +1802,10 @@ char *extract_desc(const char *buf, char style)
     return NULL;
 }
 
-static char *find_tag(char *desc, const char *tag, int *state)
+static char *find_tag(char *descriptor, const char *tag, int *state)
 {
     char *p;
-    p = strstr(desc, tag);
+    p = strstr(descriptor, tag);
     if (p) {
         p += strlen(tag);
         *state = 0;
@@ -1845,7 +1845,7 @@ static char *get_option(char **pp, int *state)
             default:
                 p0 = p;
                 p += strcspn(p0, " \t\r\n,]");
-                option = strdup_len(p0, p - p0);
+                option = strdupLength(p0, p - p0);
                 break;
             }
             break;
@@ -1855,128 +1855,128 @@ static char *get_option(char **pp, int *state)
     return option;
 }
 
-void update_stats(JSRuntime *rt, const char *filename) {
+void updateStats(JSRuntime *runtime, const char *filename) {
     JSMemoryUsage stats;
-    rt->ComputeMemoryUsage(&stats);
+    runtime->ComputeMemoryUsage(&stats);
 
-    pthread_mutex_lock(&stats_mutex);
-    if (stats_count++ == 0) {
-        stats_avg = stats_all = stats_min = stats_max = stats;
-        stats_min_filename = strdup(filename);
-        stats_max_filename = strdup(filename);
+    pthread_mutex_lock(&statsMutex);
+    if (statsCount++ == 0) {
+        statsAvg = statsAll = statsMinimum = statsMaximum = stats;
+        statsMinimumFilename = strdup(filename);
+        statsMaximumFilename = strdup(filename);
     } else {
-        if (stats_max.malloc_size < stats.malloc_size) {
-            stats_max = stats;
-            free(stats_max_filename);
-            stats_max_filename = strdup(filename);
+        if (statsMaximum.mallocSize < stats.mallocSize) {
+            statsMaximum = stats;
+            free(statsMaximumFilename);
+            statsMaximumFilename = strdup(filename);
         }
-        if (stats_min.malloc_size > stats.malloc_size) {
-            stats_min = stats;
-            free(stats_min_filename);
-            stats_min_filename = strdup(filename);
+        if (statsMinimum.mallocSize > stats.mallocSize) {
+            statsMinimum = stats;
+            free(statsMinimumFilename);
+            statsMinimumFilename = strdup(filename);
         }
 
-#define update(f)  stats_avg.f = (stats_all.f += stats.f) / stats_count
-        update(malloc_count);
-        update(malloc_size);
-        update(memory_used_count);
-        update(memory_used_size);
-        update(atom_count);
-        update(atom_size);
-        update(str_count);
+#define update(f)  statsAvg.f = (statsAll.f += stats.f) / statsCount
+        update(mallocCount);
+        update(mallocSize);
+        update(memoryUsedCount);
+        update(memoryUsedSize);
+        update(atomCount);
+        update(atomSize);
+        update(stringCount);
         update(str_size);
-        update(obj_count);
+        update(objectCount);
         update(obj_size);
         update(prop_count);
-        update(prop_size);
-        update(shape_count);
-        update(shape_size);
-        update(js_func_count);
-        update(js_func_size);
-        update(js_func_code_size);
-        update(js_func_pc2line_count);
-        update(js_func_pc2line_size);
-        update(c_func_count);
+        update(propertySize);
+        update(shapeCount);
+        update(shapeSize);
+        update(jsFunctionCount);
+        update(jsFunctionSize);
+        update(jsFunctionCodeSize);
+        update(jsFunctionPc2lineCount);
+        update(jsFunctionPc2lineSize);
+        update(cFunctionCount);
         update(array_count);
-        update(fast_array_count);
-        update(fast_array_elements);
+        update(fastArrayCount);
+        update(fastArrayElements);
     }
 #undef update
-    pthread_mutex_unlock(&stats_mutex);
+    pthread_mutex_unlock(&statsMutex);
 }
 
-int run_test_buf(ThreadLocalStorage *tls,
-                 const char *filename, const char *harness, namelist_t *ip,
-                 char *buf, size_t buf_len, const char* error_type,
-                 int eval_flags, BOOL is_negative, BOOL is_async,
-                 BOOL can_block)
+int runTestBuffer(ThreadLocalStorage *tls,
+                 const char *filename, const char *harness, namelistT *ip,
+                 char *buffer, size_t bufferLength, const char* error_type,
+                 int evalFlags, BOOL is_negative, BOOL isAsync,
+                 BOOL canBlock)
 {
-    JSRuntime *rt;
-    JSContext *ctx;
-    int i, ret;
+    JSRuntime *runtime;
+    JSContext *context;
+    int i, returnValue;
 
-    rt = JS_NewRuntime();
-    if (rt && getenv("QJS_VMOPT")) rt->vm_opt = atoi(getenv("QJS_VMOPT"));
-    if (rt && getenv("QJS_IRDUMP")) rt->dump_ir = 1;
-    if (rt == NULL) {
+    runtime = JS_NewRuntime();
+    if (runtime && getenv("QJS_VMOPT")) runtime->vmOpt = atoi(getenv("QJS_VMOPT"));
+    if (runtime && getenv("QJS_IRDUMP")) runtime->dumpIr = 1;
+    if (runtime == NULL) {
         fatal(1, "JS_NewRuntime failure");
     }
-    rt->SetMemoryLimit(TEST262_MEMORY_LIMIT);
-    rt->SetRuntimeStack(NULL, TEST262_STACK_SIZE);
-    rt->SetRuntimeOpaque(tls);
-    ctx = rt->NewContext();
-    if (ctx == NULL) {
-        rt->FreeRuntime();
+    runtime->SetMemoryLimit(TEST262_MEMORY_LIMIT);
+    runtime->SetRuntimeStack(NULL, TEST262_STACK_SIZE);
+    runtime->SetRuntimeOpaque(tls);
+    context = runtime->NewContext();
+    if (context == NULL) {
+        runtime->FreeRuntime();
         fatal(1, "JS_NewContext failure");
     }
-    rt->SetRuntimeInfo(filename);
+    runtime->SetRuntimeInfo(filename);
 
-    rt->SetCanBlock(can_block);
+    runtime->SetCanBlock(canBlock);
 
     /* loader for ES6 modules */
-    rt->SetModuleLoaderFunc2(NULL, js_module_loader_test, NULL, (void *)filename);
+    runtime->SetModuleLoaderFunc2(NULL, jsModuleLoaderTest, NULL, (void *)filename);
 
-    add_helpers(ctx);
+    addHelpers(context);
 
     for (i = 0; i < ip->count; i++) {
-        if (eval_file(ctx, harness, ip->array[i],
+        if (evalFile(context, harness, ip->array[i],
                       JS_EVAL_TYPE_GLOBAL)) {
             fatal(1, "error including %s for %s", ip->array[i], filename);
         }
     }
 
-    ret = eval_buf(ctx, buf, buf_len, filename, TRUE, is_negative,
-                   error_type, outfile, eval_flags, is_async);
-    ret = (ret != 0);
+    returnValue = evalBuffer(context, buffer, bufferLength, filename, TRUE, is_negative,
+                   error_type, outfile, evalFlags, isAsync);
+    returnValue = (returnValue != 0);
 
-    if (dump_memory) {
-        update_stats(rt, filename);
+    if (dumpMemory) {
+        updateStats(runtime, filename);
     }
-    js_agent_free(ctx);
-    JS_FreeContext(ctx);
-    rt->FreeRuntime();
-    return ret;
+    jsAgentFree(context);
+    JS_FreeContext(context);
+    runtime->FreeRuntime();
+    return returnValue;
 }
 
-int run_test(ThreadLocalStorage *tls, const char *filename, int index)
+int runTest(ThreadLocalStorage *tls, const char *filename, int index)
 {
     char harnessbuf[1024];
     char *harness;
-    char *buf;
-    size_t buf_len;
-    char *desc, *p;
+    char *buffer;
+    size_t bufferLength;
+    char *descriptor, *p;
     char *error_type;
-    int ret, eval_flags, use_strict, use_nostrict;
-    BOOL is_negative, is_nostrict, is_onlystrict, is_async, is_module, skip;
-    BOOL can_block;
-    namelist_t include_list = { 0 }, *ip = &include_list;
+    int returnValue, evalFlags, useStrict, useNostrict;
+    BOOL is_negative, isNostrict, isOnlystrict, isAsync, isModule, skip;
+    BOOL canBlock;
+    namelistT includeList = { 0 }, *ip = &includeList;
 
-    is_nostrict = is_onlystrict = is_negative = is_async = is_module = skip = FALSE;
-    can_block = TRUE;
+    isNostrict = isOnlystrict = is_negative = isAsync = isModule = skip = FALSE;
+    canBlock = TRUE;
     error_type = NULL;
-    buf = load_file(filename, &buf_len);
+    buffer = loadFile(filename, &bufferLength);
 
-    harness = harness_dir;
+    harness = harnessDirectory;
 
     if (new_style) {
         if (!harness) {
@@ -1989,72 +1989,72 @@ int run_test(ThreadLocalStorage *tls, const char *filename, int index)
             }
             harness = harnessbuf;
         }
-        namelist_add(ip, NULL, "sta.js");
-        namelist_add(ip, NULL, "assert.js");
+        namelistAdd(ip, NULL, "sta.js");
+        namelistAdd(ip, NULL, "assert.js");
         /* extract the YAML frontmatter */
-        desc = extract_desc(buf, '-');
-        if (desc) {
+        descriptor = extractDescriptor(buffer, '-');
+        if (descriptor) {
             char *ifile, *option;
             int state;
-            p = find_tag(desc, "includes:", &state);
+            p = find_tag(descriptor, "includes:", &state);
             if (p) {
                 while ((ifile = get_option(&p, &state)) != NULL) {
                     // skip unsupported harness files
-                    if (find_word(harness_exclude, ifile)) {
+                    if (findWord(harnessExclude, ifile)) {
                         skip |= 1;
                     } else {
-                        namelist_add(ip, NULL, ifile);
+                        namelistAdd(ip, NULL, ifile);
                     }
                     free(ifile);
                 }
             }
-            p = find_tag(desc, "flags:", &state);
+            p = find_tag(descriptor, "flags:", &state);
             if (p) {
                 while ((option = get_option(&p, &state)) != NULL) {
-                    if (str_equal(option, "noStrict") ||
-                        str_equal(option, "raw")) {
-                        is_nostrict = TRUE;
-                        skip |= (test_mode == TEST_STRICT);
+                    if (stringEqual(option, "noStrict") ||
+                        stringEqual(option, "raw")) {
+                        isNostrict = TRUE;
+                        skip |= (testMode == TEST_STRICT);
                     }
-                    else if (str_equal(option, "onlyStrict")) {
-                        is_onlystrict = TRUE;
-                        skip |= (test_mode == TEST_NOSTRICT);
+                    else if (stringEqual(option, "onlyStrict")) {
+                        isOnlystrict = TRUE;
+                        skip |= (testMode == TEST_NOSTRICT);
                     }
-                    else if (str_equal(option, "async")) {
-                        is_async = TRUE;
-                        skip |= skip_async;
+                    else if (stringEqual(option, "async")) {
+                        isAsync = TRUE;
+                        skip |= skipAsync;
                     }
-                    else if (str_equal(option, "module")) {
-                        is_module = TRUE;
-                        skip |= skip_module;
+                    else if (stringEqual(option, "module")) {
+                        isModule = TRUE;
+                        skip |= skipModule;
                     }
-                    else if (str_equal(option, "CanBlockIsFalse")) {
-                        can_block = FALSE;
+                    else if (stringEqual(option, "CanBlockIsFalse")) {
+                        canBlock = FALSE;
                     }
                     free(option);
                 }
             }
-            p = find_tag(desc, "negative:", &state);
+            p = find_tag(descriptor, "negative:", &state);
             if (p) {
                 /* XXX: should extract the phase */
                 char *q = find_tag(p, "type:", &state);
                 if (q) {
                     while (isspace((unsigned char)*q))
                         q++;
-                    error_type = strdup_len(q, strcspn(q, " \n"));
+                    error_type = strdupLength(q, strcspn(q, " \n"));
                 }
                 is_negative = TRUE;
             }
-            p = find_tag(desc, "features:", &state);
+            p = find_tag(descriptor, "features:", &state);
             if (p) {
                 while ((option = get_option(&p, &state)) != NULL) {
                     char *p1;
-                    if (find_word(harness_features, option)) {
+                    if (findWord(harnessFeatures, option)) {
                         /* feature is enabled */
-                    } else if ((p1 = find_word(harness_skip_features, option)) != NULL) {
+                    } else if ((p1 = findWord(harnessSkipFeatures, option)) != NULL) {
                         /* skip disabled feature */
-                        if (harness_skip_features_count)
-                            harness_skip_features_count[p1 - harness_skip_features]++;
+                        if (harnessSkipFeaturesCount)
+                            harnessSkipFeaturesCount[p1 - harnessSkipFeatures]++;
                         skip |= 1;
                     } else {
                         /* feature is not listed: skip and warn */
@@ -2064,10 +2064,10 @@ int run_test(ThreadLocalStorage *tls, const char *filename, int index)
                     free(option);
                 }
             }
-            free(desc);
+            free(descriptor);
         }
-        if (is_async)
-            namelist_add(ip, NULL, "doneprintHandle.js");
+        if (isAsync)
+            namelistAdd(ip, NULL, "doneprintHandle.js");
     } else {
         char *ifile;
 
@@ -2082,118 +2082,118 @@ int run_test(ThreadLocalStorage *tls, const char *filename, int index)
             harness = harnessbuf;
         }
 
-        namelist_add(ip, NULL, "sta.js");
+        namelistAdd(ip, NULL, "sta.js");
 
         /* include extra harness files */
-        for (p = buf; (p = strstr(p, "$INCLUDE(\"")) != NULL; p++) {
+        for (p = buffer; (p = strstr(p, "$INCLUDE(\"")) != NULL; p++) {
             p += 10;
-            ifile = strdup_len(p, strcspn(p, "\""));
+            ifile = strdupLength(p, strcspn(p, "\""));
             // skip unsupported harness files
-            if (find_word(harness_exclude, ifile)) {
+            if (findWord(harnessExclude, ifile)) {
                 skip |= 1;
             } else {
-                namelist_add(ip, NULL, ifile);
+                namelistAdd(ip, NULL, ifile);
             }
             free(ifile);
         }
 
         /* locate the old style configuration comment */
-        desc = extract_desc(buf, '*');
-        if (desc) {
-            if (strstr(desc, "@noStrict")) {
-                is_nostrict = TRUE;
-                skip |= (test_mode == TEST_STRICT);
+        descriptor = extractDescriptor(buffer, '*');
+        if (descriptor) {
+            if (strstr(descriptor, "@noStrict")) {
+                isNostrict = TRUE;
+                skip |= (testMode == TEST_STRICT);
             }
-            if (strstr(desc, "@onlyStrict")) {
-                is_onlystrict = TRUE;
-                skip |= (test_mode == TEST_NOSTRICT);
+            if (strstr(descriptor, "@onlyStrict")) {
+                isOnlystrict = TRUE;
+                skip |= (testMode == TEST_NOSTRICT);
             }
-            if (strstr(desc, "@negative")) {
+            if (strstr(descriptor, "@negative")) {
                 /* XXX: should extract the regex to check error type */
                 is_negative = TRUE;
             }
-            free(desc);
+            free(descriptor);
         }
     }
 
     if (outfile && index >= 0) {
         fprintf(outfile, "%d: %s%s%s%s%s%s%s\n", index, filename,
-                is_nostrict ? "  @noStrict" : "",
-                is_onlystrict ? "  @onlyStrict" : "",
-                is_async ? "  async" : "",
-                is_module ? "  module" : "",
+                isNostrict ? "  @noStrict" : "",
+                isOnlystrict ? "  @onlyStrict" : "",
+                isAsync ? "  async" : "",
+                isModule ? "  module" : "",
                 is_negative ? "  @negative" : "",
                 skip ? "  SKIPPED" : "");
         fflush(outfile);
     }
 
-    use_strict = use_nostrict = 0;
+    useStrict = useNostrict = 0;
     /* XXX: should remove 'test_mode' or simplify it just to force
        strict or non strict mode for single file tests */
-    switch (test_mode) {
+    switch (testMode) {
     case TEST_DEFAULT_NOSTRICT:
-        if (is_onlystrict)
-            use_strict = 1;
+        if (isOnlystrict)
+            useStrict = 1;
         else
-            use_nostrict = 1;
+            useNostrict = 1;
         break;
     case TEST_DEFAULT_STRICT:
-        if (is_nostrict)
-            use_nostrict = 1;
+        if (isNostrict)
+            useNostrict = 1;
         else
-            use_strict = 1;
+            useStrict = 1;
         break;
     case TEST_NOSTRICT:
-        if (!is_onlystrict)
-            use_nostrict = 1;
+        if (!isOnlystrict)
+            useNostrict = 1;
         break;
     case TEST_STRICT:
-        if (!is_nostrict)
-            use_strict = 1;
+        if (!isNostrict)
+            useStrict = 1;
         break;
     case TEST_ALL:
-        if (is_module) {
-            use_nostrict = 1;
+        if (isModule) {
+            useNostrict = 1;
         } else {
-            if (!is_nostrict)
-                use_strict = 1;
-            if (!is_onlystrict)
-                use_nostrict = 1;
+            if (!isNostrict)
+                useStrict = 1;
+            if (!isOnlystrict)
+                useNostrict = 1;
         }
         break;
     }
 
-    if (skip || use_strict + use_nostrict == 0) {
-        atomic_inc(&test_skipped);
-        ret = -2;
+    if (skip || useStrict + useNostrict == 0) {
+        atomic_inc(&testSkipped);
+        returnValue = -2;
     } else {
         clock_t clocks;
 
-        if (is_module) {
-            eval_flags = JS_EVAL_TYPE_MODULE;
+        if (isModule) {
+            evalFlags = JS_EVAL_TYPE_MODULE;
         } else {
-            eval_flags = JS_EVAL_TYPE_GLOBAL;
+            evalFlags = JS_EVAL_TYPE_GLOBAL;
         }
         clocks = clock();
-        ret = 0;
-        if (use_nostrict) {
-            ret = run_test_buf(tls, filename, harness, ip, buf, buf_len,
-                               error_type, eval_flags, is_negative, is_async,
-                               can_block);
+        returnValue = 0;
+        if (useNostrict) {
+            returnValue = runTestBuffer(tls, filename, harness, ip, buffer, bufferLength,
+                               error_type, evalFlags, is_negative, isAsync,
+                               canBlock);
         }
         /* we avoid running the strict mode test if there was an error
            in the nostrict case to have a single error report per
            test */
-        if (use_strict && ret == 0) {
-            ret |= run_test_buf(tls, filename, harness, ip, buf, buf_len,
-                                error_type, eval_flags | JS_EVAL_FLAG_STRICT,
-                                is_negative, is_async, can_block);
+        if (useStrict && returnValue == 0) {
+            returnValue |= runTestBuffer(tls, filename, harness, ip, buffer, bufferLength,
+                                error_type, evalFlags | JS_EVAL_FLAG_STRICT,
+                                is_negative, isAsync, canBlock);
         }
         clocks = clock() - clocks;
 
-        atomic_inc(&test_count);
-        if (ret) {
-            atomic_inc(&test_failed);
+        atomic_inc(&testCount);
+        if (returnValue) {
+            atomic_inc(&testFailed);
             if (outfile) {
                 /* do not output a failure number to minimize diff */
                 fprintf(outfile, "  FAILED\n");
@@ -2205,102 +2205,102 @@ int run_test(ThreadLocalStorage *tls, const char *filename, int index)
             fprintf(outfile, " time: %d ms\n", (int)(clocks * 1000LL / CLOCKS_PER_SEC));
         }
     }
-    namelist_free(&include_list);
+    namelistFree(&includeList);
     free(error_type);
-    if (!zip_owns(&test_zip, buf))
-        free(buf);
+    if (!zipOwns(&testZip, buffer))
+        free(buffer);
 
-    return ret;
+    return returnValue;
 }
 
 /* run a test when called by test262-harness+eshost */
-int run_test262_harness_test(ThreadLocalStorage *tls,
-                             const char *filename, BOOL is_module, BOOL can_block)
+int runTest262HarnessTest(ThreadLocalStorage *tls,
+                             const char *filename, BOOL isModule, BOOL canBlock)
 {
-    JSRuntime *rt;
-    JSContext *ctx;
-    char *buf;
-    size_t buf_len;
-    int eval_flags, ret_code, ret;
-    JSValue res_val;
+    JSRuntime *runtime;
+    JSContext *context;
+    char *buffer;
+    size_t bufferLength;
+    int evalFlags, returnValueCode, returnValue;
+    JSValue resultValue;
     int64_t delay;
     
     outfile = stdout; /* for js_print */
 
-    rt = JS_NewRuntime();
-    if (rt && getenv("QJS_VMOPT")) rt->vm_opt = atoi(getenv("QJS_VMOPT"));
-    if (rt && getenv("QJS_IRDUMP")) rt->dump_ir = 1;
-    if (rt == NULL) {
+    runtime = JS_NewRuntime();
+    if (runtime && getenv("QJS_VMOPT")) runtime->vmOpt = atoi(getenv("QJS_VMOPT"));
+    if (runtime && getenv("QJS_IRDUMP")) runtime->dumpIr = 1;
+    if (runtime == NULL) {
         fatal(1, "JS_NewRuntime failure");
     }
-    rt->SetMemoryLimit(TEST262_MEMORY_LIMIT);
-    rt->SetRuntimeStack(NULL, TEST262_STACK_SIZE);
-    rt->SetRuntimeOpaque(tls);
-    ctx = rt->NewContext();
-    if (ctx == NULL) {
-        rt->FreeRuntime();
+    runtime->SetMemoryLimit(TEST262_MEMORY_LIMIT);
+    runtime->SetRuntimeStack(NULL, TEST262_STACK_SIZE);
+    runtime->SetRuntimeOpaque(tls);
+    context = runtime->NewContext();
+    if (context == NULL) {
+        runtime->FreeRuntime();
         fatal(1, "JS_NewContext failure");
     }
-    rt->SetRuntimeInfo(filename);
+    runtime->SetRuntimeInfo(filename);
 
-    rt->SetCanBlock(can_block);
+    runtime->SetCanBlock(canBlock);
 
     /* loader for ES6 modules */
-    rt->SetModuleLoaderFunc2(NULL, js_module_loader_test, NULL, (void *)filename);
+    runtime->SetModuleLoaderFunc2(NULL, jsModuleLoaderTest, NULL, (void *)filename);
 
-    add_helpers(ctx);
+    addHelpers(context);
 
-    buf = load_file(filename, &buf_len);
+    buffer = loadFile(filename, &bufferLength);
 
-    if (is_module) {
-      eval_flags = JS_EVAL_TYPE_MODULE;
+    if (isModule) {
+      evalFlags = JS_EVAL_TYPE_MODULE;
     } else {
-      eval_flags = JS_EVAL_TYPE_GLOBAL;
+      evalFlags = JS_EVAL_TYPE_GLOBAL;
     }
-    res_val = ctx->Eval(buf, buf_len, filename, eval_flags);
-    ret_code = 0;
-    if (JS_IsException(res_val)) {
-       test262_dump_error(ctx);
-       ret_code = 1;
+    resultValue = context->Eval(buffer, bufferLength, filename, evalFlags);
+    returnValueCode = 0;
+    if (JS_IsException(resultValue)) {
+       test262DumpError(context);
+       returnValueCode = 1;
     } else {
         JSValue promise = JS_UNDEFINED;
-        if (is_module) {
-            promise = res_val;
+        if (isModule) {
+            promise = resultValue;
         } else {
-            ctx->FreeValue(res_val);
+            context->FreeValue(resultValue);
         }
         for(;;) {
-            ret = ctx->GetRuntime()->ExecutePendingJob(NULL);
-            if (ret < 0) {
-                test262_dump_error(ctx);
-                ret_code = 1;
+            returnValue = context->GetRuntime()->ExecutePendingJob(NULL);
+            if (returnValue < 0) {
+                test262DumpError(context);
+                returnValueCode = 1;
                 break;
             }
-            delay = ctx->AtomicsPollWaiters();
-            if (ret == 0 && delay < 0) {
+            delay = context->AtomicsPollWaiters();
+            if (returnValue == 0 && delay < 0) {
                 break;
             }
         }
         /* dump the error if the module returned an error. */
-        if (is_module) {
-            JSPromiseStateEnum state = ctx->PromiseState(promise);
+        if (isModule) {
+            JSPromiseStateEnum state = context->PromiseState(promise);
             if (state == JS_PROMISE_REJECTED) {
-                ctx->Throw(ctx->PromiseResult(promise));
-                test262_dump_error(ctx);
-                ret_code = 1;
+                context->Throw(context->PromiseResult(promise));
+                test262DumpError(context);
+                returnValueCode = 1;
             }
         }
-        ctx->FreeValue(promise);
+        context->FreeValue(promise);
     }
-    if (!zip_owns(&test_zip, buf))
-        free(buf);
-    js_agent_free(ctx);
-    JS_FreeContext(ctx);
-    rt->FreeRuntime();
-    return ret_code;
+    if (!zipOwns(&testZip, buffer))
+        free(buffer);
+    jsAgentFree(context);
+    JS_FreeContext(context);
+    runtime->FreeRuntime();
+    return returnValueCode;
 }
 
-static int pthread_cond_timedwait2(pthread_cond_t *cond, pthread_mutex_t *mutex, int timeout)
+static int pthreadConditionTimedwait2(pthread_cond_t *condition, pthread_mutex_t *mutex, int timeout)
 {
     JSPalTime ts;
 
@@ -2311,117 +2311,117 @@ static int pthread_cond_timedwait2(pthread_cond_t *cond, pthread_mutex_t *mutex,
         ts.tv_usec -= 1000000;
         ts.tv_sec++;
     }
-    return pthread_cond_timedwait(cond, mutex, &ts);
+    return pthread_cond_timedwait(condition, mutex, &ts);
 }
 
-void *show_progress(void *opaque)
+void *showProgress(void *opaque)
 {
-    int test_skipped1, test_failed1, test_count1;
+    int testSkipped1, testFailed1, testCount1;
 
-    pthread_mutex_lock(&progress_mutex);
+    pthread_mutex_lock(&progressMutex);
     for(;;) {
-        pthread_cond_timedwait2(&progress_cond, &progress_mutex, 50);
+        pthreadConditionTimedwait2(&progressCondition, &progressMutex, 50);
 
-        test_failed1 = (int)jspal_atomic_load_32((uint32_t*)&test_failed);
-        test_count1 = (int)jspal_atomic_load_32((uint32_t*)&test_count);
-        test_skipped1 = (int)jspal_atomic_load_32((uint32_t*)&test_skipped);
+        testFailed1 = (int)jspal_atomic_load_32((uint32_t*)&testFailed);
+        testCount1 = (int)jspal_atomic_load_32((uint32_t*)&testCount);
+        testSkipped1 = (int)jspal_atomic_load_32((uint32_t*)&testSkipped);
 
         if (compact) {
-            static int last_test_skipped;
-            static int last_test_failed;
+            static int lastTestSkipped;
+            static int lastTestFailed;
             static int dots;
             char c = '.';
             
-            if (test_skipped1 > last_test_skipped)
+            if (testSkipped1 > lastTestSkipped)
                 c = '-';
-            if (test_failed1 > last_test_failed)
+            if (testFailed1 > lastTestFailed)
                 c = '!';
-            last_test_skipped = test_skipped1;
-            last_test_failed = test_failed1;
+            lastTestSkipped = testSkipped1;
+            lastTestFailed = testFailed1;
 
             fputc(c, stderr);
-            if (progress_exit_request || ++dots % 60 == 0) {
+            if (progressExitRequest || ++dots % 60 == 0) {
                 fprintf(stderr, " %d/%d/%d\n",
-                        test_failed1, test_count1, test_skipped1);
+                        testFailed1, testCount1, testSkipped1);
             }
         } else {
             /* output progress indicator: erase end of line and return to col 0 */
             fprintf(stderr, "%d/%d/%d\033[K\r",
-                    test_failed1, test_count1, test_skipped1);
+                    testFailed1, testCount1, testSkipped1);
         }
         fflush(stderr);
-        if (progress_exit_request)
+        if (progressExitRequest)
             break;
     }
-    pthread_mutex_unlock(&progress_mutex);
+    pthread_mutex_unlock(&progressMutex);
     return NULL;
 }
 
 enum { INCLUDE, EXCLUDE, SKIP };
 
-int include_exclude_or_skip(int i) // naming is hard...
+int includeExcludeOrSkip(int i) // naming is hard...
 {
-    if (namelist_find(&exclude_list, test_list.array[i]) >= 0)
+    if (namelistFind(&excludeList, testList.array[i]) >= 0)
         return EXCLUDE;
     if (i < start_index)
         return SKIP;
-    if (stop_index >= 0 && i > stop_index)
+    if (stopIndex >= 0 && i > stopIndex)
         return SKIP;
     return INCLUDE;
 }
 
 typedef struct {
     pthread_t tid;
-    int thread_index;
+    int threadIndex;
 } RunTestDirThread;
 
-void *run_test_dir_list(void *opaque)
+void *runTestDirectoryList(void *opaque)
 {
     RunTestDirThread *th = (RunTestDirThread*)opaque;
-    ThreadLocalStorage tls_s, *tls = &tls_s;
-    namelist_t *lp = &test_list;
+    ThreadLocalStorage tlsS, *tls = &tlsS;
+    namelistT *lp = &testList;
     int i;
     
-    init_thread_local_storage(tls);
+    initializeThreadLocalStorage(tls);
     
-    for (i = th->thread_index; i < lp->count; i += nthreads) {
+    for (i = th->threadIndex; i < lp->count; i += nthreads) {
         const char *p = lp->array[i];
         int ti;
-        if (INCLUDE != include_exclude_or_skip(i))
+        if (INCLUDE != includeExcludeOrSkip(i))
             continue;
         
-        if (slow_test_threshold != 0) {
-            ti = get_clock_ms();
+        if (slowTestThreshold != 0) {
+            ti = getClockMilliseconds();
         } else {
             ti = 0;
         }
-        run_test(tls, p, i);
-        if (slow_test_threshold != 0) {
-            ti = get_clock_ms() - ti;
-            if (ti >= slow_test_threshold)
+        runTest(tls, p, i);
+        if (slowTestThreshold != 0) {
+            ti = getClockMilliseconds() - ti;
+            if (ti >= slowTestThreshold)
                 fprintf(stderr, "\n%s (%d ms)\n", p, ti);
         }
     }
     return NULL;
 }
 
-static char* compose_zip_filename(const char* path)
+static char* composeZipFilename(const char* path)
 {
-    size_t len = strlen(path);
-    char* zipfilename = (char*)malloc(len + 4 + 1); /* ".zip" + '\0' terminator */
-    memcpy(zipfilename, path, len);
-    memcpy(zipfilename + len, ".zip", 4 + 1);
+    size_t length = strlen(path);
+    char* zipfilename = (char*)malloc(length + 4 + 1); /* ".zip" + '\0' terminator */
+    memcpy(zipfilename, path, length);
+    memcpy(zipfilename + length, ".zip", 4 + 1);
     return zipfilename;
 }
 
 /* load ZipArchive from "<path>.zip" if present and valid. */
-static BOOL zip_loaddir(ZipArchive *zip, const char* zippath)
+static BOOL zipLoaddir(ZipArchive *zip, const char* zippath)
 {
-    ZipError err = zip_load(zip, zippath);
-    if (err != ZIP_OK) {
-        if (err != ZIP_ERR_NOT_FOUND)
+    ZipError error = zipLoad(zip, zippath);
+    if (error != ZIP_OK) {
+        if (error != ZIP_ERR_NOT_FOUND)
             fprintf(stderr, "%s: %s (falling back to the directory)\n",
-                    zippath, zip_strerror(err));
+                    zippath, zipStrerror(error));
         return FALSE;
     }
     fprintf(stdout, "Using ZIP archive '%s' with %d files\n", zippath, zip->entry_count);
@@ -2430,56 +2430,56 @@ static BOOL zip_loaddir(ZipArchive *zip, const char* zippath)
        the next entry ZipLocalHeader or the first ZipCentralHeader */
     for (int i = 0; i < zip->entry_count; i++) {
         size_t size;
-        zip_content(zip->entries[i], &size)[size] = 0; /* NUL terminate in place */
+        zipContent(zip->entries[i], &size)[size] = 0; /* NUL terminate in place */
     }
     return TRUE;
 }
 
-static void zip_enumerate_tests(const char* path)
+static void zipEnumerateTests(const char* path)
 {
-    char* zippath = compose_zip_filename(path);
-    if (use_zip && zip_loaddir(&test_zip, zippath)) {
-        zip_ftw(&test_zip, add_test_file);
-        sort_tests();
+    char* zippath = composeZipFilename(path);
+    if (useZip && zipLoaddir(&testZip, zippath)) {
+        zipFtw(&testZip, addTestFile);
+        sortTests();
     }
     else
-        enumerate_tests(path);
+        enumerateTests(path);
     free(zippath);
 }
 
 /* progress state for zip_pack's callback below */
 typedef struct {
-    const char *src_dir;
-    int64_t last_report_ms;
+    const char *sourceDirectory;
+    int64_t lastReportMilliseconds;
 } ZipProgress;
 
-static void zip_progress(ZipArchive* zip, void *opaque)
+static void zipProgress(ZipArchive* zip, void *opaque)
 {
     ZipProgress *p = (ZipProgress*)opaque;
-    int64_t now = get_clock_ms();
+    int64_t now = getClockMilliseconds();
     /* refresh a one-line status at most every 500ms */
-    if (now - p->last_report_ms >= 500) {
-        p->last_report_ms = now;
-        printf("\r%s: %d files packed", p->src_dir, zip->entry_count);
+    if (now - p->lastReportMilliseconds >= 500) {
+        p->lastReportMilliseconds = now;
+        printf("\r%s: %d files packed", p->sourceDirectory, zip->entry_count);
         fflush(stdout);
     }
 }
 
 /* pack a directory tree into a stored zip, showing throttled progress */
-static void zip_pack_dir(const char *src_dir, const char *out_zip)
+static void zipPackDirectory(const char *sourceDirectory, const char *outZip)
 {
     ZipArchive zip;
     ZipProgress p;
-    ZipError err;
-    p.src_dir = src_dir;
-    p.last_report_ms = get_clock_ms();
-    err = zip_pack(&zip, src_dir, out_zip, zip_progress, &p);
-    if (err != ZIP_OK) {
-        fprintf(stderr, "\n%s: %s\n", out_zip, zip_strerror(err));
+    ZipError error;
+    p.sourceDirectory = sourceDirectory;
+    p.lastReportMilliseconds = getClockMilliseconds();
+    error = zipPack(&zip, sourceDirectory, outZip, zipProgress, &p);
+    if (error != ZIP_OK) {
+        fprintf(stderr, "\n%s: %s\n", outZip, zipStrerror(error));
         exit(1);
     }
 
-    printf("\r%s: %d files -> %s\n", src_dir, zip.entry_count, out_zip);
+    printf("\r%s: %d files -> %s\n", sourceDirectory, zip.entry_count, outZip);
 }
 
 void help(void)
@@ -2512,51 +2512,51 @@ void help(void)
     exit(1);
 }
 
-char *get_opt_arg(const char *option, char *arg)
+char *getOptArgument(const char *option, char *argument)
 {
-    if (!arg) {
+    if (!argument) {
         fatal(2, "missing argument for option %s", option);
     }
-    return arg;
+    return argument;
 }
 
 /* the engine records a broken invariant instead of aborting: fail the run on exit */
-static void report_assert_failures(void)
+static void reportAssertFailures(void)
 {
-    if (js_assert_failure_count() != 0) {
+    if (jsAssertFailureCount() != 0) {
         fprintf(stderr, "%lu assertion(s) failed, first: %s\n",
-                js_assert_failure_count(), js_assert_first_failure());
+                jsAssertFailureCount(), jsAssertFirstFailure());
         fflush(NULL);
         _Exit(1);
     }
 }
 
-int main(int argc, char **argv)
+int main(int argumentCount, char **argumentValues)
 {
-    atexit(report_assert_failures);
-    ThreadLocalStorage tls_s, *tls = &tls_s;
+    atexit(reportAssertFailures);
+    ThreadLocalStorage tlsS, *tls = &tlsS;
     int optind;
-    BOOL is_dir_list;
-    BOOL only_check_errors = FALSE;
+    BOOL isDirectoryList;
+    BOOL onlyCheckErrors = FALSE;
     const char *filename;
     const char *ignore = "";
-    BOOL is_test262_harness = FALSE;
-    BOOL is_module = FALSE;
-    BOOL can_block = TRUE;
-    BOOL count_skipped_features = FALSE;
-    int enable_progress = -1;
-    const char *config_filename = NULL;
-    BOOL do_pack = FALSE;
+    BOOL isTest262Harness = FALSE;
+    BOOL isModule = FALSE;
+    BOOL canBlock = TRUE;
+    BOOL countSkippedFeatures = FALSE;
+    int enableProgress = -1;
+    const char *configFilename = NULL;
+    BOOL doPack = FALSE;
     clock_t clocks;
     
-    pal_rt = JS_NewRuntime();
-    if (!pal_rt)
+    palRuntime = JS_NewRuntime();
+    if (!palRuntime)
         fatal(1, "JS_NewRuntime failure");
-    pal = pal_rt->GetRuntimePal();
+    pal = palRuntime->GetRuntimePal();
 
-    init_thread_local_storage(tls);
-    pthread_mutex_init(&stats_mutex, NULL);
-    pthread_mutex_init(&error_list_mutex, NULL);
+    initializeThreadLocalStorage(tls);
+    pthread_mutex_init(&statsMutex, NULL);
+    pthread_mutex_init(&errorListMutex, NULL);
 
 #if !defined(_WIN32)
     /* Date tests assume California local time */
@@ -2564,233 +2564,233 @@ int main(int argc, char **argv)
 #endif
 
     optind = 1;
-    while (optind < argc) {
-        char *arg = argv[optind];
-        if (*arg != '-')
+    while (optind < argumentCount) {
+        char *argument = argumentValues[optind];
+        if (*argument != '-')
             break;
         optind++;
-        if (strstr("-c -d -e -x -f -r -E -D -T", arg))
+        if (strstr("-c -d -e -x -f -r -E -D -T", argument))
             optind++;
-        if (strstr("-d -f", arg))
+        if (strstr("-d -f", argument))
             ignore = "testdir"; // run only the tests from -d or -f
     }
 
     /* cannot use getopt because we want to pass the command line to
        the script */
     optind = 1;
-    is_dir_list = TRUE;
-    while (optind < argc) {
-        char *arg = argv[optind];
-        if (*arg != '-')
+    isDirectoryList = TRUE;
+    while (optind < argumentCount) {
+        char *argument = argumentValues[optind];
+        if (*argument != '-')
             break;
         optind++;
-        if (str_equal(arg, "-h")) {
+        if (stringEqual(argument, "-h")) {
             help();
-        } else if (str_equal(arg, "-m")) {
-            dump_memory++;
-        } else if (str_equal(arg, "-n")) {
+        } else if (stringEqual(argument, "-m")) {
+            dumpMemory++;
+        } else if (stringEqual(argument, "-n")) {
             new_style++;
-        } else if (str_equal(arg, "-s")) {
-            test_mode = TEST_STRICT;
-        } else if (str_equal(arg, "-a")) {
-            test_mode = TEST_ALL;
-        } else if (str_equal(arg, "-t")) {
-            show_timings++;
-        } else if (str_equal(arg, "-u")) {
-            update_errors++;
-        } else if (str_equal(arg, "-v")) {
+        } else if (stringEqual(argument, "-s")) {
+            testMode = TEST_STRICT;
+        } else if (stringEqual(argument, "-a")) {
+            testMode = TEST_ALL;
+        } else if (stringEqual(argument, "-t")) {
+            showTimings++;
+        } else if (stringEqual(argument, "-u")) {
+            updateErrors++;
+        } else if (stringEqual(argument, "-v")) {
             verbose++;
-        } else if (str_equal(arg, "-C")) {
-            enable_progress = 1;
+        } else if (stringEqual(argument, "-C")) {
+            enableProgress = 1;
             compact = 1;
-        } else if (str_equal(arg, "-q")) {
-            enable_progress = 0;
-        } else if (str_equal(arg, "-c")) {
-            config_filename = get_opt_arg(arg, argv[optind++]);
-        } else if (str_equal(arg, "-d")) {
-            enumerate_tests(get_opt_arg(arg, argv[optind++]));
-        } else if (str_equal(arg, "-e")) {
-            error_filename = get_opt_arg(arg, argv[optind++]);
-        } else if (str_equal(arg, "-x")) {
-            namelist_load(&exclude_list, get_opt_arg(arg, argv[optind++]));
-        } else if (str_equal(arg, "-Z")) {
-            do_pack = TRUE;
-            use_zip = TRUE;
-        } else if (str_equal(arg, "-z")) {
-            use_zip = TRUE;
-        } else if (str_equal(arg, "-f")) {
-            is_dir_list = FALSE;
-        } else if (str_equal(arg, "-r")) {
-            report_filename = get_opt_arg(arg, argv[optind++]);
-        } else if (str_equal(arg, "-E")) {
-            only_check_errors = TRUE;
-        } else if (str_equal(arg, "-D")) {
-            slow_test_threshold = atoi(get_opt_arg(arg, argv[optind++]));
-        } else if (str_equal(arg, "-T")) {
-            nthreads = atoi(get_opt_arg(arg, argv[optind++]));
-        } else if (str_equal(arg, "-N")) {
-            is_test262_harness = TRUE;
-        } else if (str_equal(arg, "--module")) {
-            is_module = TRUE;
-        } else if (str_equal(arg, "--no-can-block")) {
-            can_block = FALSE;
-        } else if (str_equal(arg, "--count_skipped_features")) {
-            count_skipped_features = TRUE;
+        } else if (stringEqual(argument, "-q")) {
+            enableProgress = 0;
+        } else if (stringEqual(argument, "-c")) {
+            configFilename = getOptArgument(argument, argumentValues[optind++]);
+        } else if (stringEqual(argument, "-d")) {
+            enumerateTests(getOptArgument(argument, argumentValues[optind++]));
+        } else if (stringEqual(argument, "-e")) {
+            errorFilename = getOptArgument(argument, argumentValues[optind++]);
+        } else if (stringEqual(argument, "-x")) {
+            namelistLoad(&excludeList, getOptArgument(argument, argumentValues[optind++]));
+        } else if (stringEqual(argument, "-Z")) {
+            doPack = TRUE;
+            useZip = TRUE;
+        } else if (stringEqual(argument, "-z")) {
+            useZip = TRUE;
+        } else if (stringEqual(argument, "-f")) {
+            isDirectoryList = FALSE;
+        } else if (stringEqual(argument, "-r")) {
+            reportFilename = getOptArgument(argument, argumentValues[optind++]);
+        } else if (stringEqual(argument, "-E")) {
+            onlyCheckErrors = TRUE;
+        } else if (stringEqual(argument, "-D")) {
+            slowTestThreshold = atoi(getOptArgument(argument, argumentValues[optind++]));
+        } else if (stringEqual(argument, "-T")) {
+            nthreads = atoi(getOptArgument(argument, argumentValues[optind++]));
+        } else if (stringEqual(argument, "-N")) {
+            isTest262Harness = TRUE;
+        } else if (stringEqual(argument, "--module")) {
+            isModule = TRUE;
+        } else if (stringEqual(argument, "--no-can-block")) {
+            canBlock = FALSE;
+        } else if (stringEqual(argument, "--count_skipped_features")) {
+            countSkippedFeatures = TRUE;
         } else {
-            fatal(1, "unknown option: %s", arg);
+            fatal(1, "unknown option: %s", argument);
             break;
         }
     }
 
-    if (config_filename)
-        load_config(config_filename, ignore);
+    if (configFilename)
+        loadConfig(configFilename, ignore);
 
-    if (do_pack) {
+    if (doPack) {
         /* pack the test & harness folders set by load_config() */
-        if (test_dir != NULL) {
-            char* zippath = compose_zip_filename(test_dir);
-            zip_pack_dir(test_dir, zippath);
+        if (testDirectory != NULL) {
+            char* zippath = composeZipFilename(testDirectory);
+            zipPackDirectory(testDirectory, zippath);
             free(zippath);
         }
-        if (harness_dir != NULL) {
-            char* zippath = compose_zip_filename(harness_dir);
-            zip_pack_dir(harness_dir, zippath);
+        if (harnessDirectory != NULL) {
+            char* zippath = composeZipFilename(harnessDirectory);
+            zipPackDirectory(harnessDirectory, zippath);
             free(zippath);
         }
     }
 
-    if (test_dir != NULL)
-        zip_enumerate_tests(test_dir);
+    if (testDirectory != NULL)
+        zipEnumerateTests(testDirectory);
 
-    if (optind >= argc && !test_list.count)
+    if (optind >= argumentCount && !testList.count)
         help();
 
-    if (use_zip) {
-        char* zippath = compose_zip_filename(harness_dir);
-        zip_loaddir(&harness_zip, zippath);
+    if (useZip) {
+        char* zippath = composeZipFilename(harnessDirectory);
+        zipLoaddir(&harnessZip, zippath);
         free(zippath);
     }
 
-    if (is_test262_harness) {
-        return run_test262_harness_test(tls, argv[optind], is_module, can_block);
+    if (isTest262Harness) {
+        return runTest262HarnessTest(tls, argumentValues[optind], isModule, canBlock);
     }
 
     if (nthreads == 0) {
-        nthreads = cpu_count();
+        nthreads = cpuCount();
         if (nthreads >= 8) {
             // minus one to not (over)commit the system completely
             nthreads--;
         }
     }
-    nthreads = max_int(nthreads, 1);
+    nthreads = maximumInt(nthreads, 1);
 
-    if (error_filename) {
-        error_file = (char*)js_load_file(NULL, NULL, error_filename);
-        if (only_check_errors && error_file) {
-            namelist_free(&test_list);
-            namelist_add_from_error_file(&test_list, error_file);
+    if (errorFilename) {
+        errorFile = (char*)jsLoadFile(NULL, NULL, errorFilename);
+        if (onlyCheckErrors && errorFile) {
+            namelistFree(&testList);
+            namelistAddFromErrorFile(&testList, errorFile);
         }
-        if (update_errors) {
-            free(error_file);
-            error_file = NULL;
+        if (updateErrors) {
+            free(errorFile);
+            errorFile = NULL;
         }
     }
 
-    update_exclude_dirs();
+    updateExcludeDirs();
 
-    if (enable_progress < 0) {
+    if (enableProgress < 0) {
 #if defined(_WIN32)
-        enable_progress = 1;
+        enableProgress = 1;
 #else
-        enable_progress = (isatty(STDERR_FILENO) != 0);
+        enableProgress = (isatty(STDERR_FILENO) != 0);
 #endif
     }
     
     clocks = clock();
 
-    if (count_skipped_features) {
+    if (countSkippedFeatures) {
         /* not storage efficient but it is simple */
         size_t size;
-        size = sizeof(harness_skip_features_count[0]) * strlen(harness_skip_features);
-        harness_skip_features_count = (int*)malloc(size);
-        memset(harness_skip_features_count, 0, size);
+        size = sizeof(harnessSkipFeaturesCount[0]) * strlen(harnessSkipFeatures);
+        harnessSkipFeaturesCount = (int*)malloc(size);
+        memset(harnessSkipFeaturesCount, 0, size);
     }
     
-    if (is_dir_list) {
+    if (isDirectoryList) {
         RunTestDirThread *threads;
         int i;
         
-        if (optind < argc && !isdigit((unsigned char)argv[optind][0])) {
-            filename = argv[optind++];
-            namelist_load(&test_list, filename);
+        if (optind < argumentCount && !isdigit((unsigned char)argumentValues[optind][0])) {
+            filename = argumentValues[optind++];
+            namelistLoad(&testList, filename);
         }
 
         start_index = 0;
-        stop_index = -1;
-        if (optind < argc) {
-            start_index = atoi(argv[optind++]);
-            if (optind < argc) {
-                stop_index = atoi(argv[optind++]);
+        stopIndex = -1;
+        if (optind < argumentCount) {
+            start_index = atoi(argumentValues[optind++]);
+            if (optind < argumentCount) {
+                stopIndex = atoi(argumentValues[optind++]);
             }
         }
         /* XXX: could reorder the report and the errors when nthreads > 1 */
-        if (!report_filename || str_equal(report_filename, "none") || nthreads > 1) {
+        if (!reportFilename || stringEqual(reportFilename, "none") || nthreads > 1) {
             outfile = NULL;
-        } else if (str_equal(report_filename, "-")) {
+        } else if (stringEqual(reportFilename, "-")) {
             outfile = stdout;
         } else {
-            outfile = fopen(report_filename, "wb");
+            outfile = fopen(reportFilename, "wb");
             if (!outfile) {
-                perror_exit(1, report_filename);
+                perrorExit(1, reportFilename);
             }
         }
 
         // exclude_dir_list has already been sorted by update_exclude_dirs()
-        namelist_sort(&test_list, TRUE);
-        namelist_sort(&exclude_list, TRUE);
+        namelistSort(&testList, TRUE);
+        namelistSort(&excludeList, TRUE);
         
-        for (i = 0; i < test_list.count; i++) {
-            switch (include_exclude_or_skip(i)) {
+        for (i = 0; i < testList.count; i++) {
+            switch (includeExcludeOrSkip(i)) {
             case EXCLUDE:
-                test_excluded++;
+                testExcluded++;
                 break;
             case SKIP:
-                test_skipped++;
+                testSkipped++;
                 break;
             }
         }
 
-        pthread_cond_init(&progress_cond, NULL);
-        pthread_mutex_init(&progress_mutex, NULL);
-        if (enable_progress) {
-            pthread_create(&progress_thread, NULL, show_progress, NULL);
+        pthread_cond_init(&progressCondition, NULL);
+        pthread_mutex_init(&progressMutex, NULL);
+        if (enableProgress) {
+            pthread_create(&progressThread, NULL, showProgress, NULL);
         }
         
         threads = (RunTestDirThread*)malloc(sizeof(threads[0]) * nthreads);
         for (i = 0; i < nthreads; i++) {
             RunTestDirThread *th = &threads[i];
-            pthread_attr_t attr;
+            pthread_attr_t attribute;
 
-            th->thread_index = i;
+            th->threadIndex = i;
             
-            pthread_attr_init(&attr);
-            pthread_attr_setstacksize(&attr, TEST262_STACK_SIZE);
-            pthread_create(&th->tid, &attr, run_test_dir_list, th);
-            pthread_attr_destroy(&attr);
+            pthread_attr_init(&attribute);
+            pthread_attr_setstacksize(&attribute, TEST262_STACK_SIZE);
+            pthread_create(&th->tid, &attribute, runTestDirectoryList, th);
+            pthread_attr_destroy(&attribute);
         }
         for (i = 0; i < nthreads; i++)
             pthread_join(threads[i].tid, NULL);
         free(threads);
 
-        if (enable_progress) {
-            pthread_mutex_lock(&progress_mutex);
-            progress_exit_request = TRUE;
-            pthread_cond_signal(&progress_cond);
-            pthread_mutex_unlock(&progress_mutex);
-            pthread_join(progress_thread, NULL);
+        if (enableProgress) {
+            pthread_mutex_lock(&progressMutex);
+            progressExitRequest = TRUE;
+            pthread_cond_signal(&progressCondition);
+            pthread_mutex_unlock(&progressMutex);
+            pthread_join(progressThread, NULL);
         }
-        pthread_mutex_destroy(&progress_mutex);
-        pthread_cond_destroy(&progress_cond);
+        pthread_mutex_destroy(&progressMutex);
+        pthread_cond_destroy(&progressCondition);
 
         if (outfile && outfile != stdout) {
             fclose(outfile);
@@ -2801,106 +2801,106 @@ int main(int argc, char **argv)
         fflush(stdout); 
     } else {
         outfile = stdout;
-        while (optind < argc) {
-            run_test(tls, argv[optind++], -1);
+        while (optind < argumentCount) {
+            runTest(tls, argumentValues[optind++], -1);
         }
     }
 
     clocks = clock() - clocks;
 
-    if (dump_memory) {
-        if (dump_memory > 1 && stats_count > 1) {
-            printf("\nMininum memory statistics for %s:\n\n", stats_min_filename);
-            JS_DumpMemoryUsage(pal, &stats_min, NULL);
-            printf("\nMaximum memory statistics for %s:\n\n", stats_max_filename);
-            JS_DumpMemoryUsage(pal, &stats_max, NULL);
+    if (dumpMemory) {
+        if (dumpMemory > 1 && statsCount > 1) {
+            printf("\nMininum memory statistics for %s:\n\n", statsMinimumFilename);
+            JS_DumpMemoryUsage(pal, &statsMinimum, NULL);
+            printf("\nMaximum memory statistics for %s:\n\n", statsMaximumFilename);
+            JS_DumpMemoryUsage(pal, &statsMaximum, NULL);
         }
-        printf("\nAverage memory statistics for %d tests:\n\n", stats_count);
-        JS_DumpMemoryUsage(pal, &stats_avg, NULL);
+        printf("\nAverage memory statistics for %d tests:\n\n", statsCount);
+        JS_DumpMemoryUsage(pal, &statsAvg, NULL);
         printf("\n");
     }
 
-    if (count_skipped_features) {
-        size_t i, n, len = strlen(harness_skip_features);
+    if (countSkippedFeatures) {
+        size_t i, n, length = strlen(harnessSkipFeatures);
         BOOL disp = FALSE;
         int c;
-        for(i = 0; i < len; i++) {
-            if (harness_skip_features_count[i] != 0) {
+        for(i = 0; i < length; i++) {
+            if (harnessSkipFeaturesCount[i] != 0) {
                 if (!disp) {
                     disp = TRUE;
                     printf("%-30s %7s\n", "SKIPPED FEATURE", "COUNT");
                 }
                 for(n = 0; n < 30; n++) {
-                    c = harness_skip_features[i + n];
-                    if (is_word_sep(c))
+                    c = harnessSkipFeatures[i + n];
+                    if (isWordSep(c))
                         break;
                     putchar(c);
                 }
                 for(; n < 30; n++)
                     putchar(' ');
-                printf(" %7d\n", harness_skip_features_count[i]);
+                printf(" %7d\n", harnessSkipFeaturesCount[i]);
             }
         }
         printf("\n");
     }
     
-    if (is_dir_list) {
+    if (isDirectoryList) {
         fprintf(stderr, "Result: %d/%d error%s",
-                test_failed, test_count, test_count != 1 ? "s" : "");
-        if (test_excluded)
-            fprintf(stderr, ", %d excluded", test_excluded);
-        if (test_skipped)
-            fprintf(stderr, ", %d skipped", test_skipped);
-        if (error_file) {
-            if (new_errors)
-                fprintf(stderr, ", %d new", new_errors);
-            if (changed_errors)
-                fprintf(stderr, ", %d changed", changed_errors);
-            if (fixed_errors)
-                fprintf(stderr, ", %d fixed", fixed_errors);
+                testFailed, testCount, testCount != 1 ? "s" : "");
+        if (testExcluded)
+            fprintf(stderr, ", %d excluded", testExcluded);
+        if (testSkipped)
+            fprintf(stderr, ", %d skipped", testSkipped);
+        if (errorFile) {
+            if (newErrors)
+                fprintf(stderr, ", %d new", newErrors);
+            if (changedErrors)
+                fprintf(stderr, ", %d changed", changedErrors);
+            if (fixedErrors)
+                fprintf(stderr, ", %d fixed", fixedErrors);
         }
         fprintf(stderr, "\n");
-        if (show_timings)
+        if (showTimings)
             fprintf(stderr, "Total user time: %.3fs (nthreads=%d)\n", (double)clocks / CLOCKS_PER_SEC, nthreads);
     }
 
-    if (update_errors) {
-        FILE *error_out = fopen(error_filename, "w");
+    if (updateErrors) {
+        FILE *errorOut = fopen(errorFilename, "w");
         int i;
-        if (!error_out) {
-            perror_exit(1, error_filename);
+        if (!errorOut) {
+            perrorExit(1, errorFilename);
         }
         /* sort the error list so that its order does not depend on
            the thread scheduling */
-        namelist_sort(&error_list, FALSE);
-        for (i = 0; i < error_list.count; i++) {
-            fputs(error_list.array[i], error_out);
+        namelistSort(&errorList, FALSE);
+        for (i = 0; i < errorList.count; i++) {
+            fputs(errorList.array[i], errorOut);
         }
-        fclose(error_out);
+        fclose(errorOut);
     }
 
-    namelist_free(&test_list);
-    namelist_free(&exclude_list);
-    namelist_free(&exclude_dir_list);
-    namelist_free(&error_list);
-    free(harness_dir);
-    free(test_dir);
-    free(harness_skip_features);
-    free(harness_skip_features_count);
-    free(harness_features);
-    free(harness_exclude);
-    free(error_file);
-    zip_close(&harness_zip);
-    zip_close(&test_zip);
+    namelistFree(&testList);
+    namelistFree(&excludeList);
+    namelistFree(&excludeDirectoryList);
+    namelistFree(&errorList);
+    free(harnessDirectory);
+    free(testDirectory);
+    free(harnessSkipFeatures);
+    free(harnessSkipFeaturesCount);
+    free(harnessFeatures);
+    free(harnessExclude);
+    free(errorFile);
+    zipClose(&harnessZip);
+    zipClose(&testZip);
 
     if (getenv("QJS_VMSTAT"))
-        JS_VMDumpStats(pal_rt);
-    pal_rt->FreeRuntime();
+        JS_VMDumpStats(palRuntime);
+    palRuntime->FreeRuntime();
 
     /* Signal that the error file is out of date. */
-    if (update_errors) {
+    if (updateErrors) {
         return 0;
     } else {
-        return new_errors || changed_errors || fixed_errors;
+        return newErrors || changedErrors || fixedErrors;
     }
 }

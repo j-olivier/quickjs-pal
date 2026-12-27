@@ -10,25 +10,25 @@
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     if (size < 1) return 0;
     
-    JSRuntime* rt = JS_NewRuntime();
-    if (!rt) return 0;
+    JSRuntime* runtime = JS_NewRuntime();
+    if (!runtime) return 0;
     
-    JSContext* ctx = JS_NewContext(rt);
-    if (!ctx) {
-        JS_FreeRuntime(rt);
+    JSContext* context = JS_NewContext(runtime);
+    if (!context) {
+        JS_FreeRuntime(runtime);
         return 0;
     }
     
     char* input = malloc(size + 1);
     if (!input) {
-        JS_FreeContext(ctx);
-        JS_FreeRuntime(rt);
+        JS_FreeContext(context);
+        JS_FreeRuntime(runtime);
         return 0;
     }
     memcpy(input, data, size);
     input[size] = '\0';
     
-    const char* export_patterns[] = {
+    const char* exportPatterns[] = {
         "export default %s;",
         "export const x = %s;",
         "export let x = %s;",
@@ -41,28 +41,28 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         "export { default as x } from '%s';",
     };
     
-    int pattern_idx = data[0] % (sizeof(export_patterns) / sizeof(export_patterns[0]));
+    int patternIndex = data[0] % (sizeof(exportPatterns) / sizeof(exportPatterns[0]));
     
     char script[8192];
-    snprintf(script, sizeof(script), export_patterns[pattern_idx], input);
+    snprintf(script, sizeof(script), exportPatterns[patternIndex], input);
     
-    JSValue result = JS_Eval(ctx, script, strlen(script), "<input>",
+    JSValue result = JS_Eval(context, script, strlen(script), "<input>",
                                JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
     
     if (!JS_IsException(result)) {
-        JS_FreeValue(ctx, result);
+        JS_FreeValue(context, result);
     } else {
-        JS_GetException(ctx);
+        JS_GetException(context);
     }
     
-    JSValue result2 = JS_Eval(ctx, input, size, "<input>", JS_EVAL_FLAG_COMPILE_ONLY);
+    JSValue result2 = JS_Eval(context, input, size, "<input>", JS_EVAL_FLAG_COMPILE_ONLY);
     if (!JS_IsException(result2)) {
-        JS_FreeValue(ctx, result2);
+        JS_FreeValue(context, result2);
     } else {
-        JS_GetException(ctx);
+        JS_GetException(context);
     }
     
-    const char* import_patterns[] = {
+    const char* importPatterns[] = {
         "import '%s';",
         "import x from '%s';",
         "import * as x from '%s';",
@@ -72,8 +72,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         "import x, * as y from '%s';",
     };
     
-    int import_idx = (data[0] >> 4) % (sizeof(import_patterns) / sizeof(import_patterns[0]));
-    char import_script[8192];
+    int importIndex = (data[0] >> 4) % (sizeof(importPatterns) / sizeof(importPatterns[0]));
+    char importScript[8192];
     char* sanitized = malloc(size + 1);
     if (sanitized) {
         size_t j = 0;
@@ -84,22 +84,22 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         }
         sanitized[j] = '\0';
         
-        snprintf(import_script, sizeof(import_script), import_patterns[import_idx], sanitized);
+        snprintf(importScript, sizeof(importScript), importPatterns[importIndex], sanitized);
         
-        JSValue import_result = JS_Eval(ctx, import_script, strlen(import_script), "<input>",
+        JSValue importResult = JS_Eval(context, importScript, strlen(importScript), "<input>",
                                          JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
-        if (!JS_IsException(import_result)) {
-            JS_FreeValue(ctx, import_result);
+        if (!JS_IsException(importResult)) {
+            JS_FreeValue(context, importResult);
         } else {
-            JS_GetException(ctx);
+            JS_GetException(context);
         }
         
         free(sanitized);
     }
     
     free(input);
-    JS_FreeContext(ctx);
-    JS_FreeRuntime(rt);
+    JS_FreeContext(context);
+    JS_FreeRuntime(runtime);
     
     return 0;
 }

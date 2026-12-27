@@ -8,306 +8,306 @@
  */
 
 /* 'name' is freed. The module is referenced by 'ctx->loaded_modules' */
-static JSModuleDef *js_new_module_def(JSContext *ctx, JSAtom name)
+static JSModuleDef *jsNewModuleDefinition(JSContext *context, JSAtom name)
 {
     JSModuleDef *m;
-    m = (JSModuleDef *)ctx->Mallocz(sizeof(*m));
+    m = (JSModuleDef *)context->Mallocz(sizeof(*m));
     if (!m) {
-        ctx->FreeAtom(name);
+        context->FreeAtom(name);
         return NULL;
     }
-    js_rc(m)->ref_count = 1;
-    add_gc_object(ctx->rt, &m->header, JS_GC_OBJ_TYPE_MODULE);
+    jsRegisterCode(m)->ref_count = 1;
+    addGcObject(context->runtime, &m->header, JS_GC_OBJ_TYPE_MODULE);
     m->module_name = name;
-    m->module_ns = JS_UNDEFINED;
-    m->func_obj = JS_UNDEFINED;
-    m->eval_exception = JS_UNDEFINED;
-    m->meta_obj = JS_UNDEFINED;
+    m->moduleNanoseconds = JS_UNDEFINED;
+    m->functionObject = JS_UNDEFINED;
+    m->evalException = JS_UNDEFINED;
+    m->metaObject = JS_UNDEFINED;
     m->promise = JS_UNDEFINED;
-    m->resolving_funcs[0] = JS_UNDEFINED;
-    m->resolving_funcs[1] = JS_UNDEFINED;
-    m->private_value = JS_UNDEFINED;
+    m->resolvingFunctions[0] = JS_UNDEFINED;
+    m->resolvingFunctions[1] = JS_UNDEFINED;
+    m->privateValue = JS_UNDEFINED;
     m->attributes = JS_UNDEFINED;
-    list_add_tail(&m->link, &ctx->loaded_modules);
+    listAddTail(&m->link, &context->loadedModules);
     return m;
 }
 
-void JSRuntime::MarkModuleDef(JSModuleDef *m, JS_MarkFunc *mark_func)
+void JSRuntime::MarkModuleDef(JSModuleDef *m, JS_MarkFunc *markFunction)
 {
-    JSRuntime *rt = this;
+    JSRuntime *runtime = this;
     int i;
 
-    for(i = 0; i < m->req_module_entries_count; i++) {
-        JSReqModuleEntry *rme = &m->req_module_entries[i];
-        rt->MarkValue(rme->attributes, mark_func);
+    for(i = 0; i < m->reqModuleEntriesCount; i++) {
+        JSReqModuleEntry *rme = &m->reqModuleEntries[i];
+        runtime->MarkValue(rme->attributes, markFunction);
     }
     
-    for(i = 0; i < m->export_entries_count; i++) {
-        JSExportEntry *me = &m->export_entries[i];
-        if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL &&
-            me->u.local.var_ref) {
-            mark_func(rt, &me->u.local.var_ref->header);
+    for(i = 0; i < m->exportEntriesCount; i++) {
+        JSExportEntry *me = &m->exportEntries[i];
+        if (me->exportType == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL &&
+            me->u.local.variableReference) {
+            markFunction(runtime, &me->u.local.variableReference->header);
         }
     }
 
-    rt->MarkValue(m->module_ns, mark_func);
-    rt->MarkValue(m->func_obj, mark_func);
-    rt->MarkValue(m->eval_exception, mark_func);
-    rt->MarkValue(m->meta_obj, mark_func);
-    rt->MarkValue(m->promise, mark_func);
-    rt->MarkValue(m->resolving_funcs[0], mark_func);
-    rt->MarkValue(m->resolving_funcs[1], mark_func);
-    rt->MarkValue(m->private_value, mark_func);
-    rt->MarkValue(m->attributes, mark_func);
+    runtime->MarkValue(m->moduleNanoseconds, markFunction);
+    runtime->MarkValue(m->functionObject, markFunction);
+    runtime->MarkValue(m->evalException, markFunction);
+    runtime->MarkValue(m->metaObject, markFunction);
+    runtime->MarkValue(m->promise, markFunction);
+    runtime->MarkValue(m->resolvingFunctions[0], markFunction);
+    runtime->MarkValue(m->resolvingFunctions[1], markFunction);
+    runtime->MarkValue(m->privateValue, markFunction);
+    runtime->MarkValue(m->attributes, markFunction);
 }
 
 void JSRuntime::FreeModuleDef(JSModuleDef *m)
 {
-    JSRuntime *rt = this;
+    JSRuntime *runtime = this;
     int i;
 
-    rt->FreeAtom(m->module_name);
+    runtime->FreeAtom(m->module_name);
 
-    for(i = 0; i < m->req_module_entries_count; i++) {
-        JSReqModuleEntry *rme = &m->req_module_entries[i];
-        rt->FreeAtom(rme->module_name);
-        rt->FreeValue(rme->attributes);
+    for(i = 0; i < m->reqModuleEntriesCount; i++) {
+        JSReqModuleEntry *rme = &m->reqModuleEntries[i];
+        runtime->FreeAtom(rme->module_name);
+        runtime->FreeValue(rme->attributes);
     }
-    rt->Free(m->req_module_entries);
+    runtime->Free(m->reqModuleEntries);
 
-    for(i = 0; i < m->export_entries_count; i++) {
-        JSExportEntry *me = &m->export_entries[i];
-        if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL)
-            free_var_ref(rt, me->u.local.var_ref);
-        rt->FreeAtom(me->export_name);
-        rt->FreeAtom(me->local_name);
+    for(i = 0; i < m->exportEntriesCount; i++) {
+        JSExportEntry *me = &m->exportEntries[i];
+        if (me->exportType == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL)
+            freeVariableReference(runtime, me->u.local.variableReference);
+        runtime->FreeAtom(me->export_name);
+        runtime->FreeAtom(me->local_name);
     }
-    rt->Free(m->export_entries);
+    runtime->Free(m->exportEntries);
 
-    rt->Free(m->star_export_entries);
+    runtime->Free(m->starExportEntries);
 
-    for(i = 0; i < m->import_entries_count; i++) {
-        JSImportEntry *mi = &m->import_entries[i];
-        rt->FreeAtom(mi->import_name);
+    for(i = 0; i < m->importEntriesCount; i++) {
+        JSImportEntry *mi = &m->importEntries[i];
+        runtime->FreeAtom(mi->importName);
     }
-    rt->Free(m->import_entries);
-    rt->Free(m->async_parent_modules);
+    runtime->Free(m->importEntries);
+    runtime->Free(m->asyncParentModules);
 
-    rt->FreeValue(m->module_ns);
-    rt->FreeValue(m->func_obj);
-    rt->FreeValue(m->eval_exception);
-    rt->FreeValue(m->meta_obj);
-    rt->FreeValue(m->promise);
-    rt->FreeValue(m->resolving_funcs[0]);
-    rt->FreeValue(m->resolving_funcs[1]);
-    rt->FreeValue(m->private_value);
-    rt->FreeValue(m->attributes);
+    runtime->FreeValue(m->moduleNanoseconds);
+    runtime->FreeValue(m->functionObject);
+    runtime->FreeValue(m->evalException);
+    runtime->FreeValue(m->metaObject);
+    runtime->FreeValue(m->promise);
+    runtime->FreeValue(m->resolvingFunctions[0]);
+    runtime->FreeValue(m->resolvingFunctions[1]);
+    runtime->FreeValue(m->privateValue);
+    runtime->FreeValue(m->attributes);
     /* during the GC the finalizers are called in an arbitrary
        order so the module may no longer be referenced by the JSContext list */
     if (m->link.next) {
-        list_del(&m->link);
+        listDel(&m->link);
     }
-    remove_gc_object(&m->header);
-    if (rt->gc_phase == JSGCPhaseEnum::JS_GC_PHASE_REMOVE_CYCLES && js_rc(m)->ref_count != 0) {
-        list_add_tail(&m->header.link, &rt->gc_zero_ref_count_list);
+    removeGcObject(&m->header);
+    if (runtime->gcPhase == JSGCPhaseEnum::JS_GC_PHASE_REMOVE_CYCLES && jsRegisterCode(m)->ref_count != 0) {
+        listAddTail(&m->header.link, &runtime->gcZeroReferenceCountList);
     } else {
-        rt->Free(m);
+        runtime->Free(m);
     }
 }
 
-static int add_req_module_entry(JSContext *ctx, JSModuleDef *m,
+static int addReqModuleEntry(JSContext *context, JSModuleDef *m,
                                 JSAtom module_name, JSValueConst attributes)
 {
     JSReqModuleEntry *rme;
 
-    if (js_expand_array(ctx, &m->req_module_entries,
-                        &m->req_module_entries_size,
-                        m->req_module_entries_count + 1))
+    if (jsExpandArray(context, &m->reqModuleEntries,
+                        &m->reqModuleEntriesSize,
+                        m->reqModuleEntriesCount + 1))
         return -1;
-    rme = &m->req_module_entries[m->req_module_entries_count++];
-    rme->module_name = ctx->DupAtom(module_name);
+    rme = &m->reqModuleEntries[m->reqModuleEntriesCount++];
+    rme->module_name = context->DupAtom(module_name);
     rme->module = NULL;
-    rme->attributes = ctx->DupValue(attributes);
-    return m->req_module_entries_count - 1;
+    rme->attributes = context->DupValue(attributes);
+    return m->reqModuleEntriesCount - 1;
 }
 
-static JSExportEntry *find_export_entry(JSContext *ctx, JSModuleDef *m,
+static JSExportEntry *findExportEntry(JSContext *context, JSModuleDef *m,
                                         JSAtom export_name)
 {
     JSExportEntry *me;
     int i;
-    for(i = 0; i < m->export_entries_count; i++) {
-        me = &m->export_entries[i];
+    for(i = 0; i < m->exportEntriesCount; i++) {
+        me = &m->exportEntries[i];
         if (me->export_name == export_name)
             return me;
     }
     return NULL;
 }
 
-static JSExportEntry *add_export_entry2(JSContext *ctx,
+static JSExportEntry *addExportEntry2(JSContext *context,
                                         JSParseState *s, JSModuleDef *m,
                                        JSAtom local_name, JSAtom export_name,
-                                       JSExportTypeEnum export_type)
+                                       JSExportTypeEnum exportType)
 {
     JSExportEntry *me;
 
-    if (find_export_entry(ctx, m, export_name)) {
+    if (findExportEntry(context, m, export_name)) {
         char buf1[ATOM_GET_STR_BUF_SIZE];
         if (s) {
-            js_parse_error(s, "duplicate exported name '%s'",
-                           JS_AtomGetStr(ctx, buf1, sizeof(buf1), export_name));
+            jsParseError(s, "duplicate exported name '%s'",
+                           JS_AtomGetStr(context, buf1, sizeof(buf1), export_name));
         } else {
-            ctx->ThrowSyntaxErrorAtom("duplicate exported name '%s'", export_name);
+            context->ThrowSyntaxErrorAtom("duplicate exported name '%s'", export_name);
         }
         return NULL;
     }
 
-    if (js_expand_array(ctx, &m->export_entries,
-                        &m->export_entries_size,
-                        m->export_entries_count + 1))
+    if (jsExpandArray(context, &m->exportEntries,
+                        &m->exportEntriesSize,
+                        m->exportEntriesCount + 1))
         return NULL;
-    me = &m->export_entries[m->export_entries_count++];
+    me = &m->exportEntries[m->exportEntriesCount++];
     memset(me, 0, sizeof(*me));
-    me->local_name = ctx->DupAtom(local_name);
-    me->export_name = ctx->DupAtom(export_name);
-    me->export_type = export_type;
+    me->local_name = context->DupAtom(local_name);
+    me->export_name = context->DupAtom(export_name);
+    me->exportType = exportType;
     return me;
 }
 
-static JSExportEntry *add_export_entry(JSParseState *s, JSModuleDef *m,
+static JSExportEntry *addExportEntry(JSParseState *s, JSModuleDef *m,
                                        JSAtom local_name, JSAtom export_name,
-                                       JSExportTypeEnum export_type)
+                                       JSExportTypeEnum exportType)
 {
-    return add_export_entry2(s->ctx, s, m, local_name, export_name,
-                             export_type);
+    return addExportEntry2(s->context, s, m, local_name, export_name,
+                             exportType);
 }
 
-static int add_star_export_entry(JSContext *ctx, JSModuleDef *m,
-                                 int req_module_idx)
+static int addStarExportEntry(JSContext *context, JSModuleDef *m,
+                                 int reqModuleIndex)
 {
     JSStarExportEntry *se;
 
-    if (js_expand_array(ctx, &m->star_export_entries,
-                        &m->star_export_entries_size,
-                        m->star_export_entries_count + 1))
+    if (jsExpandArray(context, &m->starExportEntries,
+                        &m->starExportEntriesSize,
+                        m->starExportEntriesCount + 1))
         return -1;
-    se = &m->star_export_entries[m->star_export_entries_count++];
-    se->req_module_idx = req_module_idx;
+    se = &m->starExportEntries[m->starExportEntriesCount++];
+    se->reqModuleIndex = reqModuleIndex;
     return 0;
 }
 
 /* create a C module */
-JSModuleDef *JSContext::NewCModule(CString name_str, JSModuleInitFunc *func)
+JSModuleDef *JSContext::NewCModule(CString nameString, JSModuleInitFunc *func)
 {
-    JSContext *ctx = this;
+    JSContext *context = this;
     JSModuleDef *m;
     JSAtom name;
-    name = ctx->NewAtom(name_str);
+    name = context->NewAtom(nameString);
     if (name == JS_ATOM_NULL)
         return NULL;
-    m = js_new_module_def(ctx, name);
+    m = jsNewModuleDefinition(context, name);
     if (!m)
         return NULL;
-    m->init_func = func;
+    m->initializeFunction = func;
     return m;
 }
 
 int JSContext::AddModuleExport(JSModuleDef *m, CString export_name)
 {
-    JSContext *ctx = this;
+    JSContext *context = this;
     JSExportEntry *me;
     JSAtom name;
-    name = ctx->NewAtom(export_name);
+    name = context->NewAtom(export_name);
     if (name == JS_ATOM_NULL)
         return -1;
-    me = add_export_entry2(ctx, NULL, m, JS_ATOM_NULL, name,
+    me = addExportEntry2(context, NULL, m, JS_ATOM_NULL, name,
                            JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL);
-    ctx->FreeAtom(name);
+    context->FreeAtom(name);
     if (!me)
         return -1;
     else
         return 0;
 }
 
-int JSContext::SetModuleExport(JSModuleDef *m, CString export_name, JSValue val)
+int JSContext::SetModuleExport(JSModuleDef *m, CString export_name, JSValue value)
 {
-    JSContext *ctx = this;
+    JSContext *context = this;
     JSExportEntry *me;
     JSAtom name;
-    name = ctx->NewAtom(export_name);
+    name = context->NewAtom(export_name);
     if (name == JS_ATOM_NULL)
         goto fail;
-    me = find_export_entry(ctx, m, name);
-    ctx->FreeAtom(name);
+    me = findExportEntry(context, m, name);
+    context->FreeAtom(name);
     if (!me)
         goto fail;
-    set_value(ctx, me->u.local.var_ref->pvalue, val);
+    set_value(context, me->u.local.variableReference->pvalue, value);
     return 0;
  fail:
-    ctx->FreeValue(val);
+    context->FreeValue(value);
     return -1;
 }
 
-int JSContext::SetModulePrivateValue(JSModuleDef *m, JSValue val)
+int JSContext::SetModulePrivateValue(JSModuleDef *m, JSValue value)
 {
-    JSContext *ctx = this;
-    set_value(ctx, &m->private_value, val);
+    JSContext *context = this;
+    set_value(context, &m->privateValue, value);
     return 0;
 }
 
 JSValue JSContext::GetModulePrivateValue(JSModuleDef *m)
 {
-    JSContext *ctx = this;
-    return ctx->DupValue(m->private_value);
+    JSContext *context = this;
+    return context->DupValue(m->privateValue);
 }
 
-void JSRuntime::SetModuleLoaderFunc(JSModuleNormalizeFunc *module_normalize, JSModuleLoaderFunc *module_loader, void *opaque)
+void JSRuntime::SetModuleLoaderFunc(JSModuleNormalizeFunc *moduleNormalize, JSModuleLoaderFunc *moduleLoader, void *opaque)
 {
-    JSRuntime *rt = this;
-    rt->module_normalize_func = module_normalize;
-    rt->module_loader_has_attr = FALSE;
-    rt->u.module_loader_func = module_loader;
-    rt->module_check_attrs = NULL;
-    rt->module_loader_opaque = opaque;
+    JSRuntime *runtime = this;
+    runtime->moduleNormalizeFunction = moduleNormalize;
+    runtime->moduleLoaderHasAttribute = FALSE;
+    runtime->u.moduleLoaderFunction = moduleLoader;
+    runtime->moduleCheckAttrs = NULL;
+    runtime->moduleLoaderOpaque = opaque;
 }
 
-void JSRuntime::SetModuleLoaderFunc2(JSModuleNormalizeFunc *module_normalize, JSModuleLoaderFunc2 *module_loader, JSModuleCheckSupportedImportAttributes *module_check_attrs, void *opaque)
+void JSRuntime::SetModuleLoaderFunc2(JSModuleNormalizeFunc *moduleNormalize, JSModuleLoaderFunc2 *moduleLoader, JSModuleCheckSupportedImportAttributes *moduleCheckAttrs, void *opaque)
 {
-    JSRuntime *rt = this;
-    rt->module_normalize_func = module_normalize;
-    rt->module_loader_has_attr = TRUE;
-    rt->u.module_loader_func2 = module_loader;
-    rt->module_check_attrs = module_check_attrs;
-    rt->module_loader_opaque = opaque;
+    JSRuntime *runtime = this;
+    runtime->moduleNormalizeFunction = moduleNormalize;
+    runtime->moduleLoaderHasAttribute = TRUE;
+    runtime->u.moduleLoaderFunc2 = moduleLoader;
+    runtime->moduleCheckAttrs = moduleCheckAttrs;
+    runtime->moduleLoaderOpaque = opaque;
 }
 
 /* default module filename normalizer */
-static char *js_default_module_normalize_name(JSContext *ctx,
+static char *jsDefaultModuleNormalizeName(JSContext *context,
                                               const char *base_name,
                                               const char *name)
 {
     char *filename, *p;
     const char *r;
     int cap;
-    int len;
+    int length;
 
     if (name[0] != '.') {
         /* if no initial dot, the module name is not modified */
-        return ctx->Strdup(CString::FromNul(name, CSTRING_MAX_LEN));
+        return context->Strdup(CString::FromNul(name, CSTRING_MAX_LEN));
     }
 
     r = strrchr(base_name, '/');
     if (r)
-        len = r - base_name;
+        length = r - base_name;
     else
-        len = 0;
+        length = 0;
 
-    cap = len + strlen(name) + 1 + 1;
-    filename = (char *)ctx->Malloc(cap);
+    cap = length + strlen(name) + 1 + 1;
+    filename = (char *)context->Malloc(cap);
     if (!filename)
         return NULL;
-    memcpy(filename, base_name, len);
-    filename[len] = '\0';
+    memcpy(filename, base_name, length);
+    filename[length] = '\0';
 
     /* we only normalize the leading '..' or '.' */
     r = name;
@@ -342,18 +342,18 @@ static char *js_default_module_normalize_name(JSContext *ctx,
 }
 
 /* the objects are assumed to be normal objects with string properties */
-static BOOL js_module_attributes_equal(JSContext *ctx, JSValueConst attr1,
+static BOOL jsModuleAttributesEqual(JSContext *context, JSValueConst attr1,
                                        JSValueConst attr2)
 {
     JSObject *p1, *p2;
     int len1, len2, i;
     JSShapeProperty *prs1, *prs2;
     JSProperty *pr1, *pr2;
-    JSShape *sh;
+    JSShape *shape;
     
     if (JS_IsObject(attr1)) {
         p1 = JS_VALUE_GET_OBJ(attr1);
-        len1 = p1->shape->prop_count - p1->shape->deleted_prop_count;
+        len1 = p1->shape->prop_count - p1->shape->deletedPropertyCount;
     } else {
         p1 = NULL;
         len1 = 0;
@@ -361,7 +361,7 @@ static BOOL js_module_attributes_equal(JSContext *ctx, JSValueConst attr1,
 
     if (JS_IsObject(attr2)) {
         p2 = JS_VALUE_GET_OBJ(attr2);
-        len2 = p2->shape->prop_count - p2->shape->deleted_prop_count;
+        len2 = p2->shape->prop_count - p2->shape->deletedPropertyCount;
     } else {
         p2 = NULL;
         len2 = 0;
@@ -371,45 +371,45 @@ static BOOL js_module_attributes_equal(JSContext *ctx, JSValueConst attr1,
         return FALSE;
     if (len1 == 0)
         return TRUE;
-    sh = p1->shape;
-    for(i = 0, prs1 = get_shape_prop(sh); i < sh->prop_count;
+    shape = p1->shape;
+    for(i = 0, prs1 = getShapeProperty(shape); i < shape->prop_count;
         i++, prs1++) {
         if (prs1->atom != JS_ATOM_NULL) {
             assert((prs1->flags & JS_PROP_TMASK) == 0);
-            prs2 = find_own_property(&pr2, p2, prs1->atom);
+            prs2 = findOwnProperty(&pr2, p2, prs1->atom);
             if (!prs2)
                 return FALSE;
             assert((prs2->flags & JS_PROP_TMASK) == 0);
-            pr1 = &p1->prop[i];
-            if (!js_same_value(ctx, pr1->u.value, pr2->u.value))
+            pr1 = &p1->property[i];
+            if (!jsSameValue(context, pr1->u.value, pr2->u.value))
                 return FALSE;
         }
     }
     return TRUE;
 }
 
-static JSModuleDef *js_find_loaded_module(JSContext *ctx, JSAtom name, JSValueConst attributes)
+static JSModuleDef *jsFindLoadedModule(JSContext *context, JSAtom name, JSValueConst attributes)
 {
-    struct list_head *el;
+    struct listHead *el;
     JSModuleDef *m;
 
     /* first look at the loaded modules */
-    list_for_each(el, &ctx->loaded_modules) {
-        m = list_entry(el, JSModuleDef, link);
-        if (m->module_name == name && js_module_attributes_equal(ctx, m->attributes, attributes))
+    listForEach(el, &context->loadedModules) {
+        m = listEntry(el, JSModuleDef, link);
+        if (m->module_name == name && jsModuleAttributesEqual(context, m->attributes, attributes))
             return m;
     }
     return NULL;
 }
 
-static JSModuleDef *js_find_loaded_module_by_name(JSContext *ctx, JSAtom name)
+static JSModuleDef *jsFindLoadedModuleByName(JSContext *context, JSAtom name)
 {
-    struct list_head *el;
+    struct listHead *el;
     JSModuleDef *m;
 
     /* first look at the loaded modules */
-    list_for_each(el, &ctx->loaded_modules) {
-        m = list_entry(el, JSModuleDef, link);
+    listForEach(el, &context->loadedModules) {
+        m = listEntry(el, JSModuleDef, link);
         if (m->module_name == name)
             return m;
     }
@@ -417,81 +417,81 @@ static JSModuleDef *js_find_loaded_module_by_name(JSContext *ctx, JSAtom name)
 }
 
 /* return NULL in case of exception (e.g. module could not be loaded) */
-static JSModuleDef *js_host_resolve_imported_module(JSContext *ctx,
-                                                    const char *base_cname,
+static JSModuleDef *jsHostResolveImportedModule(JSContext *context,
+                                                    const char *baseCname,
                                                     const char *cname1,
                                                     JSValueConst attributes)
 {
-    JSRuntime *rt = ctx->rt;
+    JSRuntime *runtime = context->runtime;
     JSModuleDef *m;
     char *cname;
     JSAtom module_name;
 
-    if (!rt->module_normalize_func) {
-        cname = js_default_module_normalize_name(ctx, base_cname, cname1);
+    if (!runtime->moduleNormalizeFunction) {
+        cname = jsDefaultModuleNormalizeName(context, baseCname, cname1);
     } else {
-        cname = rt->module_normalize_func(ctx, base_cname, cname1,
-                                          rt->module_loader_opaque);
+        cname = runtime->moduleNormalizeFunction(context, baseCname, cname1,
+                                          runtime->moduleLoaderOpaque);
     }
     if (!cname)
         return NULL;
 
-    module_name = ctx->NewAtom(CString::FromNul(cname, CSTRING_MAX_LEN));
+    module_name = context->NewAtom(CString::FromNul(cname, CSTRING_MAX_LEN));
     if (module_name == JS_ATOM_NULL) {
-        ctx->Free(cname);
+        context->Free(cname);
         return NULL;
     }
 
     /* first look at the loaded modules */
-    m = js_find_loaded_module(ctx, module_name, attributes);
+    m = jsFindLoadedModule(context, module_name, attributes);
     if (m) {
-        ctx->Free(cname);
-        ctx->FreeAtom(module_name);
+        context->Free(cname);
+        context->FreeAtom(module_name);
         return m;
     }
 
-    ctx->FreeAtom(module_name);
+    context->FreeAtom(module_name);
 
     /* load the module */
-    if (!rt->u.module_loader_func) {
+    if (!runtime->u.moduleLoaderFunction) {
         /* XXX: use a syntax error ? */
-        ctx->ThrowReferenceError("could not load module '%s'",
+        context->ThrowReferenceError("could not load module '%s'",
                                cname);
-        ctx->Free(cname);
+        context->Free(cname);
         return NULL;
     }
-    if (rt->module_loader_has_attr) {
-        m = rt->u.module_loader_func2(ctx, cname, rt->module_loader_opaque, attributes);
+    if (runtime->moduleLoaderHasAttribute) {
+        m = runtime->u.moduleLoaderFunc2(context, cname, runtime->moduleLoaderOpaque, attributes);
     } else {
-        m = rt->u.module_loader_func(ctx, cname, rt->module_loader_opaque);
+        m = runtime->u.moduleLoaderFunction(context, cname, runtime->moduleLoaderOpaque);
     }
     if (m) {
         assert(JS_IsUndefined(m->attributes));
-        m->attributes = ctx->DupValue(attributes);
+        m->attributes = context->DupValue(attributes);
     }
-    ctx->Free(cname);
+    context->Free(cname);
     return m;
 }
 
-static JSModuleDef *js_host_resolve_imported_module_atom(JSContext *ctx,
-                                                         JSAtom base_module_name,
-                                                         JSAtom module_name1,
+static JSModuleDef *jsHostResolveImportedModuleAtom(JSContext *context,
+                                                         JSAtom baseModuleName,
+                                                         JSAtom moduleName1,
                                                          JSValueConst attributes)
 {
-    const char *base_cname, *cname;
+    const char *baseCname, *cname;
     JSModuleDef *m;
 
-    base_cname = ctx->AtomToCString(base_module_name);
-    if (!base_cname)
+    baseCname = context->AtomToCString(baseModuleName);
+    if (!baseCname)
         return NULL;
-    cname = ctx->AtomToCString(module_name1);
+    cname = context->AtomToCString(moduleName1);
     if (!cname) {
-        ctx->FreeCString(base_cname);
+        context->FreeCString(baseCname);
         return NULL;
     }
-    m = js_host_resolve_imported_module(ctx, base_cname, cname, attributes);
-    ctx->FreeCString(base_cname);
-    ctx->FreeCString(cname);
+    m = jsHostResolveImportedModule(context, baseCname, cname, attributes);
+    context->FreeCString(baseCname);
+    context->FreeCString(cname);
     return m;
 }
 
@@ -506,7 +506,7 @@ typedef struct JSResolveState {
     int count;
 } JSResolveState;
 
-static int find_resolve_entry(JSResolveState *s,
+static int findResolveEntry(JSResolveState *s,
                               JSModuleDef *m, JSAtom name)
 {
     int i;
@@ -518,17 +518,17 @@ static int find_resolve_entry(JSResolveState *s,
     return -1;
 }
 
-static int add_resolve_entry(JSContext *ctx, JSResolveState *s,
+static int addResolveEntry(JSContext *context, JSResolveState *s,
                              JSModuleDef *m, JSAtom name)
 {
     JSResolveEntry *re;
 
-    if (js_expand_array(ctx, &s->array,
+    if (jsExpandArray(context, &s->array,
                         &s->size, s->count + 1))
         return -1;
     re = &s->array[s->count++];
     re->module = m;
-    re->name = ctx->DupAtom(name);
+    re->name = context->DupAtom(name);
     return 0;
 }
 
@@ -540,7 +540,7 @@ enum class JSResolveResultEnum {
     JS_RESOLVE_RES_AMBIGUOUS,
 };
 
-static JSResolveResultEnum js_resolve_export1(JSContext *ctx,
+static JSResolveResultEnum jsResolveExport1(JSContext *context,
                                               JSModuleDef **pmodule,
                                               JSExportEntry **pme,
                                               JSModuleDef *m,
@@ -551,13 +551,13 @@ static JSResolveResultEnum js_resolve_export1(JSContext *ctx,
 
     *pmodule = NULL;
     *pme = NULL;
-    if (find_resolve_entry(s, m, export_name) >= 0)
+    if (findResolveEntry(s, m, export_name) >= 0)
         return JSResolveResultEnum::JS_RESOLVE_RES_CIRCULAR;
-    if (add_resolve_entry(ctx, s, m, export_name) < 0)
+    if (addResolveEntry(context, s, m, export_name) < 0)
         return JSResolveResultEnum::JS_RESOLVE_RES_EXCEPTION;
-    me = find_export_entry(ctx, m, export_name);
+    me = findExportEntry(context, m, export_name);
     if (me) {
-        if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL) {
+        if (me->exportType == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL) {
             /* local export */
             *pmodule = m;
             *pme = me;
@@ -565,14 +565,14 @@ static JSResolveResultEnum js_resolve_export1(JSContext *ctx,
         } else {
             /* indirect export */
             JSModuleDef *m1;
-            m1 = m->req_module_entries[me->u.req_module_idx].module;
+            m1 = m->reqModuleEntries[me->u.reqModuleIndex].module;
             if (me->local_name == JS_ATOM__star_) {
                 /* export ns from */
                 *pmodule = m;
                 *pme = me;
                 return JSResolveResultEnum::JS_RESOLVE_RES_FOUND;
             } else {
-                return js_resolve_export1(ctx, pmodule, pme, m1,
+                return jsResolveExport1(context, pmodule, pme, m1,
                                           me->local_name, s);
             }
         }
@@ -581,37 +581,37 @@ static JSResolveResultEnum js_resolve_export1(JSContext *ctx,
             /* not found in direct or indirect exports: try star exports */
             int i;
 
-            for(i = 0; i < m->star_export_entries_count; i++) {
-                JSStarExportEntry *se = &m->star_export_entries[i];
-                JSModuleDef *m1, *res_m;
-                JSExportEntry *res_me;
-                JSResolveResultEnum ret;
+            for(i = 0; i < m->starExportEntriesCount; i++) {
+                JSStarExportEntry *se = &m->starExportEntries[i];
+                JSModuleDef *m1, *resultM;
+                JSExportEntry *resultMe;
+                JSResolveResultEnum returnValue;
 
-                m1 = m->req_module_entries[se->req_module_idx].module;
-                ret = js_resolve_export1(ctx, &res_m, &res_me, m1,
+                m1 = m->reqModuleEntries[se->reqModuleIndex].module;
+                returnValue = jsResolveExport1(context, &resultM, &resultMe, m1,
                                          export_name, s);
-                if (ret == JSResolveResultEnum::JS_RESOLVE_RES_AMBIGUOUS ||
-                    ret == JSResolveResultEnum::JS_RESOLVE_RES_EXCEPTION) {
-                    return ret;
-                } else if (ret == JSResolveResultEnum::JS_RESOLVE_RES_FOUND) {
+                if (returnValue == JSResolveResultEnum::JS_RESOLVE_RES_AMBIGUOUS ||
+                    returnValue == JSResolveResultEnum::JS_RESOLVE_RES_EXCEPTION) {
+                    return returnValue;
+                } else if (returnValue == JSResolveResultEnum::JS_RESOLVE_RES_FOUND) {
                     if (*pme != NULL) {
-                        if (res_me->local_name != (*pme)->local_name)
-                            goto ambiguous_result;
+                        if (resultMe->local_name != (*pme)->local_name)
+                            goto ambiguousResult;
                         if ((*pme)->local_name == JS_ATOM__star_) {
                             /* namespace exports: compare target modules */
-                            JSModuleDef *target_m1 = (*pmodule)->req_module_entries[(*pme)->u.req_module_idx].module;
-                            JSModuleDef *target_m2 = res_m->req_module_entries[res_me->u.req_module_idx].module;
-                            if (target_m1 != target_m2)
-                                goto ambiguous_result;
-                        } else if (*pmodule != res_m) {
-                        ambiguous_result:
+                            JSModuleDef *targetM1 = (*pmodule)->reqModuleEntries[(*pme)->u.reqModuleIndex].module;
+                            JSModuleDef *targetM2 = resultM->reqModuleEntries[resultMe->u.reqModuleIndex].module;
+                            if (targetM1 != targetM2)
+                                goto ambiguousResult;
+                        } else if (*pmodule != resultM) {
+                        ambiguousResult:
                             *pmodule = NULL;
                             *pme = NULL;
                             return JSResolveResultEnum::JS_RESOLVE_RES_AMBIGUOUS;
                         }
                     } else {
-                        *pmodule = res_m;
-                        *pme = res_me;
+                        *pmodule = resultM;
+                        *pme = resultMe;
                     }
                 }
             }
@@ -625,7 +625,7 @@ static JSResolveResultEnum js_resolve_export1(JSContext *ctx,
 /* If the return value is JSResolveResultEnum::JS_RESOLVE_RES_FOUND, return the module
   (*pmodule) and the corresponding local export entry
   (*pme). Otherwise return (NULL, NULL) */
-static JSResolveResultEnum js_resolve_export(JSContext *ctx,
+static JSResolveResultEnum jsResolveExport(JSContext *context,
                                              JSModuleDef **pmodule,
                                              JSExportEntry **pme,
                                              JSModuleDef *m,
@@ -633,45 +633,45 @@ static JSResolveResultEnum js_resolve_export(JSContext *ctx,
 {
     JSResolveState ss, *s = &ss;
     int i;
-    JSResolveResultEnum ret;
+    JSResolveResultEnum returnValue;
 
     s->array = NULL;
     s->size = 0;
     s->count = 0;
 
-    ret = js_resolve_export1(ctx, pmodule, pme, m, export_name, s);
+    returnValue = jsResolveExport1(context, pmodule, pme, m, export_name, s);
 
     for(i = 0; i < s->count; i++)
-        ctx->FreeAtom(s->array[i].name);
-    ctx->Free(s->array);
+        context->FreeAtom(s->array[i].name);
+    context->Free(s->array);
 
-    return ret;
+    return returnValue;
 }
 
-static void js_resolve_export_throw_error(JSContext *ctx,
-                                          JSResolveResultEnum res,
+static void jsResolveExportThrowError(JSContext *context,
+                                          JSResolveResultEnum result,
                                           JSModuleDef *m, JSAtom export_name)
 {
     char buf1[ATOM_GET_STR_BUF_SIZE];
     char buf2[ATOM_GET_STR_BUF_SIZE];
-    switch(res) {
+    switch(result) {
     case JSResolveResultEnum::JS_RESOLVE_RES_EXCEPTION:
         break;
     default:
     case JSResolveResultEnum::JS_RESOLVE_RES_NOT_FOUND:
-        ctx->ThrowSyntaxError("Could not find export '%s' in module '%s'",
-                            JS_AtomGetStr(ctx, buf1, sizeof(buf1), export_name),
-                            JS_AtomGetStr(ctx, buf2, sizeof(buf2), m->module_name));
+        context->ThrowSyntaxError("Could not find export '%s' in module '%s'",
+                            JS_AtomGetStr(context, buf1, sizeof(buf1), export_name),
+                            JS_AtomGetStr(context, buf2, sizeof(buf2), m->module_name));
         break;
     case JSResolveResultEnum::JS_RESOLVE_RES_CIRCULAR:
-        ctx->ThrowSyntaxError("circular reference when looking for export '%s' in module '%s'",
-                            JS_AtomGetStr(ctx, buf1, sizeof(buf1), export_name),
-                            JS_AtomGetStr(ctx, buf2, sizeof(buf2), m->module_name));
+        context->ThrowSyntaxError("circular reference when looking for export '%s' in module '%s'",
+                            JS_AtomGetStr(context, buf1, sizeof(buf1), export_name),
+                            JS_AtomGetStr(context, buf2, sizeof(buf2), m->module_name));
         break;
     case JSResolveResultEnum::JS_RESOLVE_RES_AMBIGUOUS:
-        ctx->ThrowSyntaxError("export '%s' in module '%s' is ambiguous",
-                            JS_AtomGetStr(ctx, buf1, sizeof(buf1), export_name),
-                            JS_AtomGetStr(ctx, buf2, sizeof(buf2), m->module_name));
+        context->ThrowSyntaxError("export '%s' in module '%s' is ambiguous",
+                            JS_AtomGetStr(context, buf1, sizeof(buf1), export_name),
+                            JS_AtomGetStr(context, buf2, sizeof(buf2), m->module_name));
         break;
     }
 }
@@ -685,225 +685,225 @@ enum class ExportedNameEntryEnum {
 
 typedef struct ExportedNameEntry {
     JSAtom export_name;
-    ExportedNameEntryEnum export_type;
+    ExportedNameEntryEnum exportType;
     union {
         JSExportEntry *me; /* using when the list is built */
-        JSVarRef *var_ref; /* ExportedNameEntryEnum::EXPORTED_NAME_NORMAL */
+        JSVarRef *variableReference; /* ExportedNameEntryEnum::EXPORTED_NAME_NORMAL */
     } u;
 } ExportedNameEntry;
 
 typedef struct GetExportNamesState {
     JSModuleDef **modules;
-    int modules_size;
-    int modules_count;
+    int modulesSize;
+    int modulesCount;
 
-    ExportedNameEntry *exported_names;
-    int exported_names_size;
-    int exported_names_count;
+    ExportedNameEntry *exportedNames;
+    int exportedNamesSize;
+    int exportedNamesCount;
 } GetExportNamesState;
 
-static int find_exported_name(GetExportNamesState *s, JSAtom name)
+static int findExportedName(GetExportNamesState *s, JSAtom name)
 {
     int i;
-    for(i = 0; i < s->exported_names_count; i++) {
-        if (s->exported_names[i].export_name == name)
+    for(i = 0; i < s->exportedNamesCount; i++) {
+        if (s->exportedNames[i].export_name == name)
             return i;
     }
     return -1;
 }
 
-static __exception int get_exported_names(JSContext *ctx,
+static __exception int getExportedNames(JSContext *context,
                                           GetExportNamesState *s,
-                                          JSModuleDef *m, BOOL from_star)
+                                          JSModuleDef *m, BOOL fromStar)
 {
     ExportedNameEntry *en;
     int i, j;
 
     /* check circular reference */
-    for(i = 0; i < s->modules_count; i++) {
+    for(i = 0; i < s->modulesCount; i++) {
         if (s->modules[i] == m)
             return 0;
     }
-    if (js_expand_array(ctx, &s->modules,
-                        &s->modules_size, s->modules_count + 1))
+    if (jsExpandArray(context, &s->modules,
+                        &s->modulesSize, s->modulesCount + 1))
         return -1;
-    s->modules[s->modules_count++] = m;
+    s->modules[s->modulesCount++] = m;
 
-    for(i = 0; i < m->export_entries_count; i++) {
-        JSExportEntry *me = &m->export_entries[i];
-        if (from_star && me->export_name == JS_ATOM_default)
+    for(i = 0; i < m->exportEntriesCount; i++) {
+        JSExportEntry *me = &m->exportEntries[i];
+        if (fromStar && me->export_name == JS_ATOM_default)
             continue;
-        j = find_exported_name(s, me->export_name);
+        j = findExportedName(s, me->export_name);
         if (j < 0) {
-            if (js_expand_array(ctx, &s->exported_names,
-                                &s->exported_names_size,
-                                s->exported_names_count + 1))
+            if (jsExpandArray(context, &s->exportedNames,
+                                &s->exportedNamesSize,
+                                s->exportedNamesCount + 1))
                 return -1;
-            en = &s->exported_names[s->exported_names_count++];
+            en = &s->exportedNames[s->exportedNamesCount++];
             en->export_name = me->export_name;
             /* avoid a second lookup for simple module exports */
-            if (from_star || me->export_type != JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL)
+            if (fromStar || me->exportType != JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL)
                 en->u.me = NULL;
             else
                 en->u.me = me;
         } else {
-            en = &s->exported_names[j];
+            en = &s->exportedNames[j];
             en->u.me = NULL;
         }
     }
-    for(i = 0; i < m->star_export_entries_count; i++) {
-        JSStarExportEntry *se = &m->star_export_entries[i];
+    for(i = 0; i < m->starExportEntriesCount; i++) {
+        JSStarExportEntry *se = &m->starExportEntries[i];
         JSModuleDef *m1;
-        m1 = m->req_module_entries[se->req_module_idx].module;
-        if (get_exported_names(ctx, s, m1, TRUE))
+        m1 = m->reqModuleEntries[se->reqModuleIndex].module;
+        if (getExportedNames(context, s, m1, TRUE))
             return -1;
     }
     return 0;
 }
 
 /* Unfortunately, the spec gives a different behavior from GetOwnProperty ! */
-static int js_module_ns_has(JSContext *ctx, JSValueConst obj, JSAtom atom)
+static int jsModuleNanosecondsHas(JSContext *context, JSValueConst object, JSAtom atom)
 {
-    return (find_own_property1(JS_VALUE_GET_OBJ(obj), atom) != NULL);
+    return (findOwnProperty1(JS_VALUE_GET_OBJ(object), atom) != NULL);
 }
 
-JS_FWD_STATIC_CONST JSClassExoticMethods js_module_ns_exotic_methods = {
-    .has_property = js_module_ns_has,
+JS_FWD_STATIC_CONST JSClassExoticMethods jsModuleNanosecondsExoticMethods = {
+    .hasProperty = jsModuleNanosecondsHas,
 };
 
-static int exported_names_cmp(const void *p1, const void *p2, void *opaque)
+static int exportedNamesCompare(const void *p1, const void *p2, void *opaque)
 {
-    JSContext *ctx = (JSContext *)opaque;
+    JSContext *context = (JSContext *)opaque;
     const ExportedNameEntry *me1 = (const ExportedNameEntry *)p1;
     const ExportedNameEntry *me2 = (const ExportedNameEntry *)p2;
     JSValue str1, str2;
-    int ret;
+    int returnValue;
 
     /* XXX: should avoid allocation memory in atom comparison */
-    str1 = ctx->AtomToString(me1->export_name);
-    str2 = ctx->AtomToString(me2->export_name);
+    str1 = context->AtomToString(me1->export_name);
+    str2 = context->AtomToString(me2->export_name);
     if (JS_IsException(str1) || JS_IsException(str2)) {
         /* XXX: raise an error ? */
-        ret = 0;
+        returnValue = 0;
     } else {
-        ret = js_string_compare(ctx, JS_VALUE_GET_STRING(str1),
+        returnValue = jsStringCompare(context, JS_VALUE_GET_STRING(str1),
                                 JS_VALUE_GET_STRING(str2));
     }
-    ctx->FreeValue(str1);
-    ctx->FreeValue(str2);
-    return ret;
+    context->FreeValue(str1);
+    context->FreeValue(str2);
+    return returnValue;
 }
 
-static JSValue js_module_ns_autoinit(JSContext *ctx, JSObject *p, JSAtom atom,
+static JSValue jsModuleNanosecondsAutoinit(JSContext *context, JSObject *p, JSAtom atom,
                                      void *opaque)
 {
     JSModuleDef *m = (JSModuleDef *)opaque;
-    JSResolveResultEnum res;
-    JSExportEntry *res_me;
-    JSModuleDef *res_m;
-    JSVarRef *var_ref;
+    JSResolveResultEnum result;
+    JSExportEntry *resultMe;
+    JSModuleDef *resultM;
+    JSVarRef *variableReference;
 
-    res = js_resolve_export(ctx, &res_m, &res_me, m, atom);
-    if (res != JSResolveResultEnum::JS_RESOLVE_RES_FOUND) {
+    result = jsResolveExport(context, &resultM, &resultMe, m, atom);
+    if (result != JSResolveResultEnum::JS_RESOLVE_RES_FOUND) {
         /* fail safe: normally no error should happen here except for memory */
-        js_resolve_export_throw_error(ctx, res, m, atom);
+        jsResolveExportThrowError(context, result, m, atom);
         return JS_EXCEPTION;
     }
-    if (res_me->local_name == JS_ATOM__star_) {
-        return ctx->GetModuleNamespace(res_m->req_module_entries[res_me->u.req_module_idx].module);
+    if (resultMe->local_name == JS_ATOM__star_) {
+        return context->GetModuleNamespace(resultM->reqModuleEntries[resultMe->u.reqModuleIndex].module);
     } else {
-        if (res_me->u.local.var_ref) {
-            var_ref = res_me->u.local.var_ref;
+        if (resultMe->u.local.variableReference) {
+            variableReference = resultMe->u.local.variableReference;
         } else {
-            JSObject *p1 = JS_VALUE_GET_OBJ(res_m->func_obj);
-            var_ref = p1->u.func.var_refs[res_me->u.local.var_idx];
+            JSObject *p1 = JS_VALUE_GET_OBJ(resultM->functionObject);
+            variableReference = p1->u.func.variableReferences[resultMe->u.local.variableIndex];
         }
         /* WARNING: a varref is returned as a string ! */
-        return JS_MKPTR(JS_TAG_STRING, var_ref);
+        return JS_MKPTR(JS_TAG_STRING, variableReference);
     }
 }
 
-static JSValue js_build_module_ns(JSContext *ctx, JSModuleDef *m)
+static JSValue jsBuildModuleNanoseconds(JSContext *context, JSModuleDef *m)
 {
-    JSValue obj;
+    JSValue object;
     JSObject *p;
-    GetExportNamesState s_s, *s = &s_s;
-    int i, ret;
-    JSProperty *pr;
+    GetExportNamesState sS, *s = &sS;
+    int i, returnValue;
+    JSProperty *propertySlot;
 
-    obj = ctx->NewObjectClass(JS_CLASS_MODULE_NS);
-    if (JS_IsException(obj))
-        return obj;
-    p = JS_VALUE_GET_OBJ(obj);
+    object = context->NewObjectClass(JS_CLASS_MODULE_NS);
+    if (JS_IsException(object))
+        return object;
+    p = JS_VALUE_GET_OBJ(object);
 
     memset(s, 0, sizeof(*s));
-    ret = get_exported_names(ctx, s, m, FALSE);
-    ctx->Free(s->modules);
-    if (ret)
+    returnValue = getExportedNames(context, s, m, FALSE);
+    context->Free(s->modules);
+    if (returnValue)
         goto fail;
 
     /* Resolve the exported names. The ambiguous exports are removed */
-    for(i = 0; i < s->exported_names_count; i++) {
-        ExportedNameEntry *en = &s->exported_names[i];
-        JSResolveResultEnum res;
-        JSExportEntry *res_me;
-        JSModuleDef *res_m;
+    for(i = 0; i < s->exportedNamesCount; i++) {
+        ExportedNameEntry *en = &s->exportedNames[i];
+        JSResolveResultEnum result;
+        JSExportEntry *resultMe;
+        JSModuleDef *resultM;
 
         if (en->u.me) {
-            res_me = en->u.me; /* fast case: no resolution needed */
-            res_m = m;
-            res = JSResolveResultEnum::JS_RESOLVE_RES_FOUND;
+            resultMe = en->u.me; /* fast case: no resolution needed */
+            resultM = m;
+            result = JSResolveResultEnum::JS_RESOLVE_RES_FOUND;
         } else {
-            res = js_resolve_export(ctx, &res_m, &res_me, m,
+            result = jsResolveExport(context, &resultM, &resultMe, m,
                                     en->export_name);
         }
-        if (res != JSResolveResultEnum::JS_RESOLVE_RES_FOUND) {
-            if (res != JSResolveResultEnum::JS_RESOLVE_RES_AMBIGUOUS) {
-                js_resolve_export_throw_error(ctx, res, m, en->export_name);
+        if (result != JSResolveResultEnum::JS_RESOLVE_RES_FOUND) {
+            if (result != JSResolveResultEnum::JS_RESOLVE_RES_AMBIGUOUS) {
+                jsResolveExportThrowError(context, result, m, en->export_name);
                 goto fail;
             }
-            en->export_type = ExportedNameEntryEnum::EXPORTED_NAME_AMBIGUOUS;
+            en->exportType = ExportedNameEntryEnum::EXPORTED_NAME_AMBIGUOUS;
         } else {
-            if (res_me->local_name == JS_ATOM__star_) {
-                en->export_type = ExportedNameEntryEnum::EXPORTED_NAME_DELAYED;
+            if (resultMe->local_name == JS_ATOM__star_) {
+                en->exportType = ExportedNameEntryEnum::EXPORTED_NAME_DELAYED;
             } else {
-                if (res_me->u.local.var_ref) {
-                    en->u.var_ref = res_me->u.local.var_ref;
+                if (resultMe->u.local.variableReference) {
+                    en->u.variableReference = resultMe->u.local.variableReference;
                 } else {
-                    JSObject *p1 = JS_VALUE_GET_OBJ(res_m->func_obj);
-                    en->u.var_ref = p1->u.func.var_refs[res_me->u.local.var_idx];
+                    JSObject *p1 = JS_VALUE_GET_OBJ(resultM->functionObject);
+                    en->u.variableReference = p1->u.func.variableReferences[resultMe->u.local.variableIndex];
                 }
-                if (en->u.var_ref == NULL)
-                    en->export_type = ExportedNameEntryEnum::EXPORTED_NAME_DELAYED;
+                if (en->u.variableReference == NULL)
+                    en->exportType = ExportedNameEntryEnum::EXPORTED_NAME_DELAYED;
                 else
-                    en->export_type = ExportedNameEntryEnum::EXPORTED_NAME_NORMAL;
+                    en->exportType = ExportedNameEntryEnum::EXPORTED_NAME_NORMAL;
             }
         }
     }
 
     /* sort the exported names */
-    rqsort(s->exported_names, s->exported_names_count,
-           sizeof(s->exported_names[0]), exported_names_cmp, ctx);
+    rqsort(s->exportedNames, s->exportedNamesCount,
+           sizeof(s->exportedNames[0]), exportedNamesCompare, context);
 
-    for(i = 0; i < s->exported_names_count; i++) {
-        ExportedNameEntry *en = &s->exported_names[i];
-        switch(en->export_type) {
+    for(i = 0; i < s->exportedNamesCount; i++) {
+        ExportedNameEntry *en = &s->exportedNames[i];
+        switch(en->exportType) {
         case ExportedNameEntryEnum::EXPORTED_NAME_NORMAL:
             {
-                JSVarRef *var_ref = en->u.var_ref;
-                pr = add_property(ctx, p, en->export_name,
+                JSVarRef *variableReference = en->u.variableReference;
+                propertySlot = addProperty(context, p, en->export_name,
                                   JS_PROP_ENUMERABLE | JS_PROP_WRITABLE |
                                   JS_PROP_VARREF);
-                if (!pr)
+                if (!propertySlot)
                     goto fail;
-                js_rc(var_ref)->ref_count++;
-                pr->u.var_ref = var_ref;
+                jsRegisterCode(variableReference)->ref_count++;
+                propertySlot->u.variableReference = variableReference;
             }
             break;
         case ExportedNameEntryEnum::EXPORTED_NAME_DELAYED:
             /* the exported namespace or reference may depend on
                circular references, so we resolve it lazily */
-            if (JS_DefineAutoInitProperty(ctx, obj,
+            if (JS_DefineAutoInitProperty(context, object,
                                           en->export_name,
                                           JSAutoInitIDEnum::JS_AUTOINIT_ID_MODULE_NS,
                                           m, JS_PROP_ENUMERABLE | JS_PROP_WRITABLE) < 0)
@@ -914,35 +914,35 @@ static JSValue js_build_module_ns(JSContext *ctx, JSModuleDef *m)
         }
     }
 
-    ctx->Free(s->exported_names);
+    context->Free(s->exportedNames);
 
-    ctx->DefinePropertyValue(obj, JS_ATOM_Symbol_toStringTag,
-                           ctx->AtomToString(JS_ATOM_Module),
+    context->DefinePropertyValue(object, JS_ATOM_Symbol_toStringTag,
+                           context->AtomToString(JS_ATOM_Module),
                            0);
 
     p->extensible = FALSE;
-    return obj;
+    return object;
  fail:
-    ctx->Free(s->exported_names);
-    ctx->FreeValue(obj);
+    context->Free(s->exportedNames);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
 JSValue JSContext::GetModuleNamespace(JSModuleDef *m)
 {
-    JSContext *ctx = this;
-    if (JS_IsUndefined(m->module_ns)) {
-        JSValue val;
-        val = js_build_module_ns(ctx, m);
-        if (JS_IsException(val))
+    JSContext *context = this;
+    if (JS_IsUndefined(m->moduleNanoseconds)) {
+        JSValue value;
+        value = jsBuildModuleNanoseconds(context, m);
+        if (JS_IsException(value))
             return JS_EXCEPTION;
-        m->module_ns = val;
+        m->moduleNanoseconds = value;
     }
-    return ctx->DupValue(m->module_ns);
+    return context->DupValue(m->moduleNanoseconds);
 }
 
 /* Load all the required modules for module 'm' */
-static int js_resolve_module(JSContext *ctx, JSModuleDef *m)
+static int jsResolveModule(JSContext *context, JSModuleDef *m)
 {
     int i;
     JSModuleDef *m1;
@@ -952,14 +952,14 @@ static int js_resolve_module(JSContext *ctx, JSModuleDef *m)
 #ifdef DUMP_MODULE_RESOLVE
     {
         char buf1[ATOM_GET_STR_BUF_SIZE];
-        printf("resolving module '%s':\n", JS_AtomGetStr(ctx, buf1, sizeof(buf1), m->module_name));
+        printf("resolving module '%s':\n", JS_AtomGetStr(context, buf1, sizeof(buf1), m->module_name));
     }
 #endif
     m->resolved = TRUE;
     /* resolve each requested module */
-    for(i = 0; i < m->req_module_entries_count; i++) {
-        JSReqModuleEntry *rme = &m->req_module_entries[i];
-        m1 = js_host_resolve_imported_module_atom(ctx, m->module_name,
+    for(i = 0; i < m->reqModuleEntriesCount; i++) {
+        JSReqModuleEntry *rme = &m->reqModuleEntries[i];
+        m1 = jsHostResolveImportedModuleAtom(context, m->module_name,
                                                   rme->module_name,
                                                   rme->attributes);
         if (!m1)
@@ -967,69 +967,69 @@ static int js_resolve_module(JSContext *ctx, JSModuleDef *m)
         rme->module = m1;
         /* already done in js_host_resolve_imported_module() except if
            the module was loaded with JS_EvalBinary() */
-        if (js_resolve_module(ctx, m1) < 0)
+        if (jsResolveModule(context, m1) < 0)
             return -1;
     }
     return 0;
 }
 
 /* Create the <eval> function associated with the module */
-static int js_create_module_bytecode_function(JSContext *ctx, JSModuleDef *m)
+static int jsCreateModuleBytecodeFunction(JSContext *context, JSModuleDef *m)
 {
     JSFunctionBytecode *b;
-    JSValue func_obj, bfunc;
+    JSValue functionObject, bfunc;
 
-    bfunc = m->func_obj;
-    func_obj = ctx->NewObjectProtoClass(ctx->function_proto,
+    bfunc = m->functionObject;
+    functionObject = context->NewObjectProtoClass(context->functionPrototype,
                                       JS_CLASS_BYTECODE_FUNCTION);
 
-    if (JS_IsException(func_obj))
+    if (JS_IsException(functionObject))
         return -1;
-    m->func_obj = func_obj;
-    b = (JSFunctionBytecode *)bfunc.as_ptr();
-    func_obj = js_closure2(ctx, func_obj, b, NULL, NULL, TRUE, m);
-    if (JS_IsException(func_obj)) {
-        m->func_obj = JS_UNDEFINED; /* XXX: keep it ? */
-        ctx->FreeValue(func_obj);
+    m->functionObject = functionObject;
+    b = (JSFunctionBytecode *)bfunc.asPointer();
+    functionObject = jsClosure2(context, functionObject, b, NULL, NULL, TRUE, m);
+    if (JS_IsException(functionObject)) {
+        m->functionObject = JS_UNDEFINED; /* XXX: keep it ? */
+        context->FreeValue(functionObject);
         return -1;
     }
     return 0;
 }
 
 /* must be done before js_link_module() because of cyclic references */
-static int js_create_module_function(JSContext *ctx, JSModuleDef *m)
+static int jsCreateModuleFunction(JSContext *context, JSModuleDef *m)
 {
-    BOOL is_c_module;
+    BOOL isCModule;
     int i;
-    JSVarRef *var_ref;
+    JSVarRef *variableReference;
 
-    if (m->func_created)
+    if (m->functionCreated)
         return 0;
 
-    is_c_module = (m->init_func != NULL);
+    isCModule = (m->initializeFunction != NULL);
 
-    if (is_c_module) {
+    if (isCModule) {
         /* initialize the exported variables */
-        for(i = 0; i < m->export_entries_count; i++) {
-            JSExportEntry *me = &m->export_entries[i];
-            if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL) {
-                var_ref = js_create_var_ref(ctx, FALSE);
-                if (!var_ref)
+        for(i = 0; i < m->exportEntriesCount; i++) {
+            JSExportEntry *me = &m->exportEntries[i];
+            if (me->exportType == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL) {
+                variableReference = jsCreateVariableReference(context, FALSE);
+                if (!variableReference)
                     return -1;
-                me->u.local.var_ref = var_ref;
+                me->u.local.variableReference = variableReference;
             }
         }
     } else {
-        if (js_create_module_bytecode_function(ctx, m))
+        if (jsCreateModuleBytecodeFunction(context, m))
             return -1;
     }
-    m->func_created = TRUE;
+    m->functionCreated = TRUE;
 
     /* do it on the dependencies */
 
-    for(i = 0; i < m->req_module_entries_count; i++) {
-        JSReqModuleEntry *rme = &m->req_module_entries[i];
-        if (js_create_module_function(ctx, rme->module) < 0)
+    for(i = 0; i < m->reqModuleEntriesCount; i++) {
+        JSReqModuleEntry *rme = &m->reqModuleEntries[i];
+        if (jsCreateModuleFunction(context, rme->module) < 0)
             return -1;
     }
 
@@ -1039,26 +1039,26 @@ static int js_create_module_function(JSContext *ctx, JSModuleDef *m)
 
 /* Prepare a module to be executed by resolving all the imported
    variables. */
-static int js_inner_module_linking(JSContext *ctx, JSModuleDef *m,
-                                   JSModuleDef **pstack_top, int index)
+static int jsInnerModuleLinking(JSContext *context, JSModuleDef *m,
+                                   JSModuleDef **pstackTop, int index)
 {
     int i;
     JSImportEntry *mi;
     JSModuleDef *m1;
-    JSVarRef **var_refs, *var_ref;
+    JSVarRef **variableReferences, *variableReference;
     JSObject *p;
-    BOOL is_c_module;
+    BOOL isCModule;
     JSValue ret_val;
 
-    if (ctx->rt->CheckStackOverflow(0)) {
-        ctx->ThrowStackOverflow();
+    if (context->runtime->CheckStackOverflow(0)) {
+        context->ThrowStackOverflow();
         return -1;
     }
 
 #ifdef DUMP_MODULE_RESOLVE
     {
         char buf1[ATOM_GET_STR_BUF_SIZE];
-        printf("js_inner_module_linking '%s':\n", JS_AtomGetStr(ctx, buf1, sizeof(buf1), m->module_name));
+        printf("js_inner_module_linking '%s':\n", JS_AtomGetStr(context, buf1, sizeof(buf1), m->module_name));
     }
 #endif
 
@@ -1070,17 +1070,17 @@ static int js_inner_module_linking(JSContext *ctx, JSModuleDef *m,
 
     assert(m->status == JSModuleStatus::JS_MODULE_STATUS_UNLINKED);
     m->status = JSModuleStatus::JS_MODULE_STATUS_LINKING;
-    m->dfs_index = index;
-    m->dfs_ancestor_index = index;
+    m->dfsIndex = index;
+    m->dfsAncestorIndex = index;
     index++;
     /* push 'm' on stack */
-    m->stack_prev = *pstack_top;
-    *pstack_top = m;
+    m->stackPrevious = *pstackTop;
+    *pstackTop = m;
 
-    for(i = 0; i < m->req_module_entries_count; i++) {
-        JSReqModuleEntry *rme = &m->req_module_entries[i];
+    for(i = 0; i < m->reqModuleEntriesCount; i++) {
+        JSReqModuleEntry *rme = &m->reqModuleEntries[i];
         m1 = rme->module;
-        index = js_inner_module_linking(ctx, m1, pstack_top, index);
+        index = jsInnerModuleLinking(context, m1, pstackTop, index);
         if (index < 0)
             goto fail;
         assert(m1->status == JSModuleStatus::JS_MODULE_STATUS_LINKING ||
@@ -1088,29 +1088,29 @@ static int js_inner_module_linking(JSContext *ctx, JSModuleDef *m,
                m1->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC ||
                m1->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED);
         if (m1->status == JSModuleStatus::JS_MODULE_STATUS_LINKING) {
-            m->dfs_ancestor_index = min_int(m->dfs_ancestor_index,
-                                            m1->dfs_ancestor_index);
+            m->dfsAncestorIndex = minimumInt(m->dfsAncestorIndex,
+                                            m1->dfsAncestorIndex);
         }
     }
 
 #ifdef DUMP_MODULE_RESOLVE
     {
         char buf1[ATOM_GET_STR_BUF_SIZE];
-        printf("instantiating module '%s':\n", JS_AtomGetStr(ctx, buf1, sizeof(buf1), m->module_name));
+        printf("instantiating module '%s':\n", JS_AtomGetStr(context, buf1, sizeof(buf1), m->module_name));
     }
 #endif
     /* check the indirect exports */
-    for(i = 0; i < m->export_entries_count; i++) {
-        JSExportEntry *me = &m->export_entries[i];
-        if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_INDIRECT &&
+    for(i = 0; i < m->exportEntriesCount; i++) {
+        JSExportEntry *me = &m->exportEntries[i];
+        if (me->exportType == JSExportTypeEnum::JS_EXPORT_TYPE_INDIRECT &&
             me->local_name != JS_ATOM__star_) {
-            JSResolveResultEnum ret;
-            JSExportEntry *res_me;
-            JSModuleDef *res_m, *m1;
-            m1 = m->req_module_entries[me->u.req_module_idx].module;
-            ret = js_resolve_export(ctx, &res_m, &res_me, m1, me->local_name);
-            if (ret != JSResolveResultEnum::JS_RESOLVE_RES_FOUND) {
-                js_resolve_export_throw_error(ctx, ret, m, me->export_name);
+            JSResolveResultEnum returnValue;
+            JSExportEntry *resultMe;
+            JSModuleDef *resultM, *m1;
+            m1 = m->reqModuleEntries[me->u.reqModuleIndex].module;
+            returnValue = jsResolveExport(context, &resultM, &resultMe, m1, me->local_name);
+            if (returnValue != JSResolveResultEnum::JS_RESOLVE_RES_FOUND) {
+                jsResolveExportThrowError(context, returnValue, m, me->export_name);
                 goto fail;
             }
         }
@@ -1119,79 +1119,79 @@ static int js_inner_module_linking(JSContext *ctx, JSModuleDef *m,
 #ifdef DUMP_MODULE_RESOLVE
     {
         printf("exported bindings:\n");
-        for(i = 0; i < m->export_entries_count; i++) {
-            JSExportEntry *me = &m->export_entries[i];
-            printf(" name="); print_atom(ctx, me->export_name);
-            printf(" local="); print_atom(ctx, me->local_name);
-            printf(" type=%d idx=%d\n", me->export_type, me->u.local.var_idx);
+        for(i = 0; i < m->exportEntriesCount; i++) {
+            JSExportEntry *me = &m->exportEntries[i];
+            printf(" name="); printAtom(context, me->export_name);
+            printf(" local="); printAtom(context, me->local_name);
+            printf(" type=%d idx=%d\n", me->exportType, me->u.local.variableIndex);
         }
     }
 #endif
 
-    is_c_module = (m->init_func != NULL);
+    isCModule = (m->initializeFunction != NULL);
 
-    if (!is_c_module) {
-        p = JS_VALUE_GET_OBJ(m->func_obj);
-        var_refs = p->u.func.var_refs;
+    if (!isCModule) {
+        p = JS_VALUE_GET_OBJ(m->functionObject);
+        variableReferences = p->u.func.variableReferences;
 
-        for(i = 0; i < m->import_entries_count; i++) {
-            mi = &m->import_entries[i];
+        for(i = 0; i < m->importEntriesCount; i++) {
+            mi = &m->importEntries[i];
 #ifdef DUMP_MODULE_RESOLVE
-            printf("import var_idx=%d name=", mi->var_idx);
-            print_atom(ctx, mi->import_name);
+            printf("import var_idx=%d name=", mi->variableIndex);
+            printAtom(context, mi->importName);
             printf(": ");
 #endif
-            m1 = m->req_module_entries[mi->req_module_idx].module;
-            if (mi->is_star) {
-                JSValue val;
+            m1 = m->reqModuleEntries[mi->reqModuleIndex].module;
+            if (mi->isStar) {
+                JSValue value;
                 /* name space import */
-                val = ctx->GetModuleNamespace(m1);
-                if (JS_IsException(val))
+                value = context->GetModuleNamespace(m1);
+                if (JS_IsException(value))
                     goto fail;
-                set_value(ctx, &var_refs[mi->var_idx]->value, val);
+                set_value(context, &variableReferences[mi->variableIndex]->value, value);
 #ifdef DUMP_MODULE_RESOLVE
                 printf("namespace\n");
 #endif
             } else {
-                JSResolveResultEnum ret;
-                JSExportEntry *res_me;
-                JSModuleDef *res_m;
+                JSResolveResultEnum returnValue;
+                JSExportEntry *resultMe;
+                JSModuleDef *resultM;
                 JSObject *p1;
 
-                ret = js_resolve_export(ctx, &res_m,
-                                        &res_me, m1, mi->import_name);
-                if (ret != JSResolveResultEnum::JS_RESOLVE_RES_FOUND) {
-                    js_resolve_export_throw_error(ctx, ret, m1, mi->import_name);
+                returnValue = jsResolveExport(context, &resultM,
+                                        &resultMe, m1, mi->importName);
+                if (returnValue != JSResolveResultEnum::JS_RESOLVE_RES_FOUND) {
+                    jsResolveExportThrowError(context, returnValue, m1, mi->importName);
                     goto fail;
                 }
-                if (res_me->local_name == JS_ATOM__star_) {
-                    JSValue val;
+                if (resultMe->local_name == JS_ATOM__star_) {
+                    JSValue value;
                     JSModuleDef *m2;
                     /* name space import from */
-                    m2 = res_m->req_module_entries[res_me->u.req_module_idx].module;
-                    val = ctx->GetModuleNamespace(m2);
-                    if (JS_IsException(val))
+                    m2 = resultM->reqModuleEntries[resultMe->u.reqModuleIndex].module;
+                    value = context->GetModuleNamespace(m2);
+                    if (JS_IsException(value))
                         goto fail;
-                    var_ref = js_create_var_ref(ctx, TRUE);
-                    if (!var_ref) {
-                        ctx->FreeValue(val);
+                    variableReference = jsCreateVariableReference(context, TRUE);
+                    if (!variableReference) {
+                        context->FreeValue(value);
                         goto fail;
                     }
-                    set_value(ctx, &var_ref->value, val);
-                    var_refs[mi->var_idx] = var_ref;
+                    set_value(context, &variableReference->value, value);
+                    variableReferences[mi->variableIndex] = variableReference;
 #ifdef DUMP_MODULE_RESOLVE
                     printf("namespace from\n");
 #endif
                 } else {
-                    var_ref = res_me->u.local.var_ref;
-                    if (!var_ref) {
-                        p1 = JS_VALUE_GET_OBJ(res_m->func_obj);
-                        var_ref = p1->u.func.var_refs[res_me->u.local.var_idx];
+                    variableReference = resultMe->u.local.variableReference;
+                    if (!variableReference) {
+                        p1 = JS_VALUE_GET_OBJ(resultM->functionObject);
+                        variableReference = p1->u.func.variableReferences[resultMe->u.local.variableIndex];
                     }
-                    js_rc(var_ref)->ref_count++;
-                    var_refs[mi->var_idx] = var_ref;
+                    jsRegisterCode(variableReference)->ref_count++;
+                    variableReferences[mi->variableIndex] = variableReference;
 #ifdef DUMP_MODULE_RESOLVE
-                    printf("local export (var_ref=%p)\n", var_ref);
+                    printf("local export (var_ref=%p)\n", variableReference);
 #endif
                 }
             }
@@ -1200,28 +1200,28 @@ static int js_inner_module_linking(JSContext *ctx, JSModuleDef *m,
         /* keep the exported variables in the module export entries (they
            are used when the eval function is deleted and cannot be
            initialized before in case imports are exported) */
-        for(i = 0; i < m->export_entries_count; i++) {
-            JSExportEntry *me = &m->export_entries[i];
-            if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL) {
-                var_ref = var_refs[me->u.local.var_idx];
-                js_rc(var_ref)->ref_count++;
-                me->u.local.var_ref = var_ref;
+        for(i = 0; i < m->exportEntriesCount; i++) {
+            JSExportEntry *me = &m->exportEntries[i];
+            if (me->exportType == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL) {
+                variableReference = variableReferences[me->u.local.variableIndex];
+                jsRegisterCode(variableReference)->ref_count++;
+                me->u.local.variableReference = variableReference;
             }
         }
 
         /* initialize the global variables */
-        ret_val = js_module_init_call(ctx, m->func_obj);
+        ret_val = jsModuleInitializeCall(context, m->functionObject);
         if (JS_IsException(ret_val))
             goto fail;
-        ctx->FreeValue(ret_val);
+        context->FreeValue(ret_val);
     }
 
-    assert(m->dfs_ancestor_index <= m->dfs_index);
-    if (m->dfs_index == m->dfs_ancestor_index) {
+    assert(m->dfsAncestorIndex <= m->dfsIndex);
+    if (m->dfsIndex == m->dfsAncestorIndex) {
         for(;;) {
             /* pop m1 from stack */
-            m1 = *pstack_top;
-            *pstack_top = m1->stack_prev;
+            m1 = *pstackTop;
+            *pstackTop = m1->stackPrevious;
             m1->status = JSModuleStatus::JS_MODULE_STATUS_LINKED;
             if (m1 == m)
                 break;
@@ -1238,14 +1238,14 @@ static int js_inner_module_linking(JSContext *ctx, JSModuleDef *m,
 
 /* Prepare a module to be executed by resolving all the imported
    variables. */
-static int js_link_module(JSContext *ctx, JSModuleDef *m)
+static int jsLinkModule(JSContext *context, JSModuleDef *m)
 {
     JSModuleDef *stack_top, *m1;
 
 #ifdef DUMP_MODULE_RESOLVE
     {
         char buf1[ATOM_GET_STR_BUF_SIZE];
-        printf("js_link_module '%s':\n", JS_AtomGetStr(ctx, buf1, sizeof(buf1), m->module_name));
+        printf("js_link_module '%s':\n", JS_AtomGetStr(context, buf1, sizeof(buf1), m->module_name));
     }
 #endif
     assert(m->status == JSModuleStatus::JS_MODULE_STATUS_UNLINKED ||
@@ -1253,12 +1253,12 @@ static int js_link_module(JSContext *ctx, JSModuleDef *m)
            m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC ||
            m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED);
     stack_top = NULL;
-    if (js_inner_module_linking(ctx, m, &stack_top, 0) < 0) {
+    if (jsInnerModuleLinking(context, m, &stack_top, 0) < 0) {
         while (stack_top != NULL) {
             m1 = stack_top;
             assert(m1->status == JSModuleStatus::JS_MODULE_STATUS_LINKING);
             m1->status = JSModuleStatus::JS_MODULE_STATUS_UNLINKED;
-            stack_top = m1->stack_prev;
+            stack_top = m1->stackPrevious;
         }
         return -1;
     }
@@ -1271,37 +1271,37 @@ static int js_link_module(JSContext *ctx, JSModuleDef *m)
 
 /* return JS_ATOM_NULL if the name cannot be found. Only works with
    not striped bytecode functions. */
-JSAtom JSContext::GetScriptOrModuleName(int n_stack_levels)
+JSAtom JSContext::GetScriptOrModuleName(int nStackLevels)
 {
-    JSContext *ctx = this;
-    JSStackFrame *sf;
+    JSContext *context = this;
+    JSStackFrame *frame;
     JSFunctionBytecode *b;
     JSObject *p;
     /* XXX: currently we just use the filename of the englobing
        function from the debug info. May need to add a ScriptOrModule
        info in JSFunctionBytecode. */
-    sf = ctx->rt->current_stack_frame;
-    if (!sf)
+    frame = context->runtime->currentStackFrame;
+    if (!frame)
         return JS_ATOM_NULL;
-    while (n_stack_levels-- > 0) {
-        sf = sf->prev_frame;
-        if (!sf)
+    while (nStackLevels-- > 0) {
+        frame = frame->previousFrame;
+        if (!frame)
             return JS_ATOM_NULL;
     }
     for(;;) {
-        if (sf->cur_func.tag() != JS_TAG_OBJECT)
+        if (frame->currentFunction.tag() != JS_TAG_OBJECT)
             return JS_ATOM_NULL;
-        p = JS_VALUE_GET_OBJ(sf->cur_func);
-        if (!js_class_has_bytecode(p->class_id))
+        p = JS_VALUE_GET_OBJ(frame->currentFunction);
+        if (!jsClassHasBytecode(p->class_id))
             return JS_ATOM_NULL;
-        b = p->u.func.function_bytecode;
-        if (!b->is_direct_or_indirect_eval) {
-            if (!b->has_debug)
+        b = p->u.func.functionBytecode;
+        if (!b->isDirectOrIndirectEval) {
+            if (!b->hasDebug)
                 return JS_ATOM_NULL;
-            return ctx->DupAtom(b->debug.filename);
+            return context->DupAtom(b->debug.filename);
         } else {
-            sf = sf->prev_frame;
-            if (!sf)
+            frame = frame->previousFrame;
+            if (!frame)
                 return JS_ATOM_NULL;
         }
     }
@@ -1309,300 +1309,300 @@ JSAtom JSContext::GetScriptOrModuleName(int n_stack_levels)
 
 JSAtom JSContext::GetModuleName(JSModuleDef *m)
 {
-    JSContext *ctx = this;
-    return ctx->DupAtom(m->module_name);
+    JSContext *context = this;
+    return context->DupAtom(m->module_name);
 }
 
 JSValue JSContext::GetImportMeta(JSModuleDef *m)
 {
-    JSContext *ctx = this;
-    JSValue obj;
+    JSContext *context = this;
+    JSValue object;
     /* allocate meta_obj only if requested to save memory */
-    obj = m->meta_obj;
-    if (JS_IsUndefined(obj)) {
-        obj = ctx->NewObjectProto(JS_NULL);
-        if (JS_IsException(obj))
+    object = m->metaObject;
+    if (JS_IsUndefined(object)) {
+        object = context->NewObjectProto(JS_NULL);
+        if (JS_IsException(object))
             return JS_EXCEPTION;
-        m->meta_obj = obj;
+        m->metaObject = object;
     }
-    return ctx->DupValue(obj);
+    return context->DupValue(object);
 }
 
-static JSValue js_import_meta(JSContext *ctx)
+static JSValue jsImportMeta(JSContext *context)
 {
     JSAtom filename;
     JSModuleDef *m;
 
-    filename = ctx->GetScriptOrModuleName(0);
+    filename = context->GetScriptOrModuleName(0);
     if (filename == JS_ATOM_NULL)
         goto fail;
 
     /* XXX: inefficient, need to add a module or script pointer in
        JSFunctionBytecode */
-    m = js_find_loaded_module_by_name(ctx, filename);
-    ctx->FreeAtom(filename);
+    m = jsFindLoadedModuleByName(context, filename);
+    context->FreeAtom(filename);
     if (!m) {
     fail:
-        ctx->ThrowTypeError("import.meta not supported in this context");
+        context->ThrowTypeError("import.meta not supported in this context");
         return JS_EXCEPTION;
     }
-    return ctx->GetImportMeta(m);
+    return context->GetImportMeta(m);
 }
 
-static JSValue JS_NewModuleValue(JSContext *ctx, JSModuleDef *m)
+static JSValue JS_NewModuleValue(JSContext *context, JSModuleDef *m)
 {
-    return ctx->DupValue(JS_MKPTR(JS_TAG_MODULE, m));
+    return context->DupValue(JS_MKPTR(JS_TAG_MODULE, m));
 }
 
-static JSValue js_load_module_rejected(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv, int magic, JSValue *func_data)
+static JSValue jsLoadModuleRejected(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues, int magic, JSValue *functionData)
 {
-    JSValueConst *resolving_funcs = (JSValueConst *)func_data;
+    JSValueConst *resolvingFunctions = (JSValueConst *)functionData;
     JSValueConst error;
-    JSValue ret;
+    JSValue returnValue;
 
     /* XXX: check if the test is necessary */
-    if (argc >= 1)
-        error = argv[0];
+    if (argumentCount >= 1)
+        error = argumentValues[0];
     else
         error = JS_UNDEFINED;
-    ret = ctx->Call(resolving_funcs[1], JS_UNDEFINED,
+    returnValue = context->Call(resolvingFunctions[1], JS_UNDEFINED,
                   1, &error);
-    ctx->FreeValue(ret);
+    context->FreeValue(returnValue);
     return JS_UNDEFINED;
 }
 
-static JSValue js_load_module_fulfilled(JSContext *ctx, JSValueConst this_val,
-                                        int argc, JSValueConst *argv, int magic, JSValue *func_data)
+static JSValue jsLoadModuleFulfilled(JSContext *context, JSValueConst thisValue,
+                                        int argumentCount, JSValueConst *argumentValues, int magic, JSValue *functionData)
 {
-    JSValueConst *resolving_funcs = (JSValueConst *)func_data;
-    JSModuleDef *m = (JSModuleDef *)func_data[2].as_ptr();
-    JSValue ret, ns;
+    JSValueConst *resolvingFunctions = (JSValueConst *)functionData;
+    JSModuleDef *m = (JSModuleDef *)functionData[2].asPointer();
+    JSValue returnValue, ns;
 
     /* return the module namespace */
-    ns = ctx->GetModuleNamespace(m);
+    ns = context->GetModuleNamespace(m);
     if (JS_IsException(ns)) {
-        JSValue err = ctx->GetException();
-        js_load_module_rejected(ctx, JS_UNDEFINED, 1, (JSValueConst *)&err, 0, func_data);
+        JSValue error = context->GetException();
+        jsLoadModuleRejected(context, JS_UNDEFINED, 1, (JSValueConst *)&error, 0, functionData);
         return JS_UNDEFINED;
     }
-    ret = ctx->Call(resolving_funcs[0], JS_UNDEFINED,
+    returnValue = context->Call(resolvingFunctions[0], JS_UNDEFINED,
                    1, (JSValueConst *)&ns);
-    ctx->FreeValue(ret);
-    ctx->FreeValue(ns);
+    context->FreeValue(returnValue);
+    context->FreeValue(ns);
     return JS_UNDEFINED;
 }
 
-static void JS_LoadModuleInternal(JSContext *ctx, const char *basename,
+static void JS_LoadModuleInternal(JSContext *context, const char *basename,
                                   const char *filename,
-                                  JSValueConst *resolving_funcs,
+                                  JSValueConst *resolvingFunctions,
                                   JSValueConst attributes)
 {
-    JSValue evaluate_promise;
+    JSValue evaluatePromise;
     JSModuleDef *m;
-    JSValue ret, err, func_obj, evaluate_resolving_funcs[2];
-    JSValueConst func_data[3];
+    JSValue returnValue, error, functionObject, evaluateResolvingFunctions[2];
+    JSValueConst functionData[3];
 
-    m = js_host_resolve_imported_module(ctx, basename, filename, attributes);
+    m = jsHostResolveImportedModule(context, basename, filename, attributes);
     if (!m)
         goto fail;
 
-    if (js_resolve_module(ctx, m) < 0) {
-        js_free_modules(ctx, JSFreeModuleEnum::JS_FREE_MODULE_NOT_RESOLVED);
+    if (jsResolveModule(context, m) < 0) {
+        jsFreeModules(context, JSFreeModuleEnum::JS_FREE_MODULE_NOT_RESOLVED);
         goto fail;
     }
 
     /* Evaluate the module code */
-    func_obj = JS_NewModuleValue(ctx, m);
-    evaluate_promise = ctx->EvalFunction(func_obj);
-    if (JS_IsException(evaluate_promise)) {
+    functionObject = JS_NewModuleValue(context, m);
+    evaluatePromise = context->EvalFunction(functionObject);
+    if (JS_IsException(evaluatePromise)) {
     fail:
-        err = ctx->GetException();
-        ret = ctx->Call(resolving_funcs[1], JS_UNDEFINED,
-                      1, (JSValueConst *)&err);
-        ctx->FreeValue(ret); /* XXX: what to do if exception ? */
-        ctx->FreeValue(err);
+        error = context->GetException();
+        returnValue = context->Call(resolvingFunctions[1], JS_UNDEFINED,
+                      1, (JSValueConst *)&error);
+        context->FreeValue(returnValue); /* XXX: what to do if exception ? */
+        context->FreeValue(error);
         return;
     }
 
-    func_obj = JS_NewModuleValue(ctx, m);
-    func_data[0] = resolving_funcs[0];
-    func_data[1] = resolving_funcs[1];
-    func_data[2] = func_obj;
-    evaluate_resolving_funcs[0] = ctx->NewCFunctionData(js_load_module_fulfilled, 0, 0, 3, func_data);
-    evaluate_resolving_funcs[1] = ctx->NewCFunctionData(js_load_module_rejected, 0, 0, 3, func_data);
-    ctx->FreeValue(func_obj);
-    ret = js_promise_then(ctx, evaluate_promise, 2, (JSValueConst *)evaluate_resolving_funcs);
-    ctx->FreeValue(ret);
-    ctx->FreeValue(evaluate_resolving_funcs[0]);
-    ctx->FreeValue(evaluate_resolving_funcs[1]);
-    ctx->FreeValue(evaluate_promise);
+    functionObject = JS_NewModuleValue(context, m);
+    functionData[0] = resolvingFunctions[0];
+    functionData[1] = resolvingFunctions[1];
+    functionData[2] = functionObject;
+    evaluateResolvingFunctions[0] = context->NewCFunctionData(jsLoadModuleFulfilled, 0, 0, 3, functionData);
+    evaluateResolvingFunctions[1] = context->NewCFunctionData(jsLoadModuleRejected, 0, 0, 3, functionData);
+    context->FreeValue(functionObject);
+    returnValue = jsPromiseThen(context, evaluatePromise, 2, (JSValueConst *)evaluateResolvingFunctions);
+    context->FreeValue(returnValue);
+    context->FreeValue(evaluateResolvingFunctions[0]);
+    context->FreeValue(evaluateResolvingFunctions[1]);
+    context->FreeValue(evaluatePromise);
 }
 
 /* Return a promise or an exception in case of memory error. Used by
    os.Worker() */
 JSValue JSContext::LoadModule(const char *basename, const char *filename)
 {
-    JSContext *ctx = this;
-    JSValue promise, resolving_funcs[2];
+    JSContext *context = this;
+    JSValue promise, resolvingFunctions[2];
 
-    promise = ctx->NewPromiseCapability(resolving_funcs);
+    promise = context->NewPromiseCapability(resolvingFunctions);
     if (JS_IsException(promise))
         return JS_EXCEPTION;
-    JS_LoadModuleInternal(ctx, basename, filename,
-                          (JSValueConst *)resolving_funcs, JS_UNDEFINED);
-    ctx->FreeValue(resolving_funcs[0]);
-    ctx->FreeValue(resolving_funcs[1]);
+    JS_LoadModuleInternal(context, basename, filename,
+                          (JSValueConst *)resolvingFunctions, JS_UNDEFINED);
+    context->FreeValue(resolvingFunctions[0]);
+    context->FreeValue(resolvingFunctions[1]);
     return promise;
 }
 
-static JSValue js_dynamic_import_job(JSContext *ctx,
-                                     int argc, JSValueConst *argv)
+static JSValue jsDynamicImportJob(JSContext *context,
+                                     int argumentCount, JSValueConst *argumentValues)
 {
-    JSValueConst *resolving_funcs = argv;
-    JSValueConst basename_val = argv[2];
-    JSValueConst specifier = argv[3];
-    JSValueConst attributes = argv[4];
+    JSValueConst *resolvingFunctions = argumentValues;
+    JSValueConst basenameValue = argumentValues[2];
+    JSValueConst specifier = argumentValues[3];
+    JSValueConst attributes = argumentValues[4];
     const char *basename = NULL, *filename;
-    JSValue ret, err;
+    JSValue returnValue, error;
 
-    if (!JS_IsString(basename_val)) {
-        ctx->ThrowTypeError("no function filename for import()");
+    if (!JS_IsString(basenameValue)) {
+        context->ThrowTypeError("no function filename for import()");
         goto exception;
     }
-    basename = ctx->ToCString(basename_val);
+    basename = context->ToCString(basenameValue);
     if (!basename)
         goto exception;
 
-    filename = ctx->ToCString(specifier);
+    filename = context->ToCString(specifier);
     if (!filename)
         goto exception;
 
-    JS_LoadModuleInternal(ctx, basename, filename,
-                          resolving_funcs, attributes);
-    ctx->FreeCString(filename);
-    ctx->FreeCString(basename);
+    JS_LoadModuleInternal(context, basename, filename,
+                          resolvingFunctions, attributes);
+    context->FreeCString(filename);
+    context->FreeCString(basename);
     return JS_UNDEFINED;
  exception:
-    err = ctx->GetException();
-    ret = ctx->Call(resolving_funcs[1], JS_UNDEFINED,
-                   1, (JSValueConst *)&err);
-    ctx->FreeValue(ret); /* XXX: what to do if exception ? */
-    ctx->FreeValue(err);
-    ctx->FreeCString(basename);
+    error = context->GetException();
+    returnValue = context->Call(resolvingFunctions[1], JS_UNDEFINED,
+                   1, (JSValueConst *)&error);
+    context->FreeValue(returnValue); /* XXX: what to do if exception ? */
+    context->FreeValue(error);
+    context->FreeCString(basename);
     return JS_UNDEFINED;
 }
 
-static JSValue js_dynamic_import(JSContext *ctx, JSValueConst specifier, JSValueConst options)
+static JSValue jsDynamicImport(JSContext *context, JSValueConst specifier, JSValueConst options)
 {
     JSAtom basename;
-    JSValue promise, resolving_funcs[2], basename_val, err, ret;
-    JSValue specifier_str = JS_UNDEFINED, attributes = JS_UNDEFINED, attributes_obj = JS_UNDEFINED;
-    JSValueConst args[5];
+    JSValue promise, resolvingFunctions[2], basenameValue, error, returnValue;
+    JSValue specifierString = JS_UNDEFINED, attributes = JS_UNDEFINED, attributesObject = JS_UNDEFINED;
+    JSValueConst arguments[5];
 
-    basename = ctx->GetScriptOrModuleName(0);
+    basename = context->GetScriptOrModuleName(0);
     if (basename == JS_ATOM_NULL)
-        basename_val = JS_NULL;
+        basenameValue = JS_NULL;
     else
-        basename_val = ctx->AtomToValue(basename);
-    ctx->FreeAtom(basename);
-    if (JS_IsException(basename_val))
-        return basename_val;
+        basenameValue = context->AtomToValue(basename);
+    context->FreeAtom(basename);
+    if (JS_IsException(basenameValue))
+        return basenameValue;
 
-    promise = ctx->NewPromiseCapability(resolving_funcs);
+    promise = context->NewPromiseCapability(resolvingFunctions);
     if (JS_IsException(promise)) {
-        ctx->FreeValue(basename_val);
+        context->FreeValue(basenameValue);
         return promise;
     }
 
     /* the string conversion must occur here */
-    specifier_str = ctx->ToString(specifier);
-    if (JS_IsException(specifier_str))
+    specifierString = context->ToString(specifier);
+    if (JS_IsException(specifierString))
         goto exception;
     
     if (!JS_IsUndefined(options)) {
         if (!JS_IsObject(options)) {
-            ctx->ThrowTypeError("options must be an object");
+            context->ThrowTypeError("options must be an object");
             goto exception;
         }
-        attributes_obj = ctx->GetProperty(options, JS_ATOM_with);
-        if (JS_IsException(attributes_obj))
+        attributesObject = context->GetProperty(options, JS_ATOM_with);
+        if (JS_IsException(attributesObject))
             goto exception;
-        if (!JS_IsUndefined(attributes_obj)) {
+        if (!JS_IsUndefined(attributesObject)) {
             JSPropertyEnum *atoms;
-            uint32_t atoms_len, i;
-            JSValue val;
+            uint32_t atomsLength, i;
+            JSValue value;
             
-            if (!JS_IsObject(attributes_obj)) {
-                ctx->ThrowTypeError("options.with must be an object");
+            if (!JS_IsObject(attributesObject)) {
+                context->ThrowTypeError("options.with must be an object");
                 goto exception;
             }
-            attributes = ctx->NewObjectProto(JS_NULL);
-            if (JS_GetOwnPropertyNamesInternal(ctx, &atoms, &atoms_len, JS_VALUE_GET_OBJ(attributes_obj),
+            attributes = context->NewObjectProto(JS_NULL);
+            if (JS_GetOwnPropertyNamesInternal(context, &atoms, &atomsLength, JS_VALUE_GET_OBJ(attributesObject),
                                                JS_GPN_STRING_MASK | JS_GPN_ENUM_ONLY)) {
                 goto exception;
             }
-            for(i = 0; i < atoms_len; i++) {
-                val = ctx->GetProperty(attributes_obj, atoms[i].atom);
-                if (JS_IsException(val))
+            for(i = 0; i < atomsLength; i++) {
+                value = context->GetProperty(attributesObject, atoms[i].atom);
+                if (JS_IsException(value))
                     goto exception1;
-                if (!JS_IsString(val)) {
-                    ctx->FreeValue(val);
-                    ctx->ThrowTypeError("module attribute values must be strings");
+                if (!JS_IsString(value)) {
+                    context->FreeValue(value);
+                    context->ThrowTypeError("module attribute values must be strings");
                     goto exception1;
                 }
-                if (ctx->DefinePropertyValue(attributes,  atoms[i].atom, val,
+                if (context->DefinePropertyValue(attributes,  atoms[i].atom, value,
                                            JS_PROP_C_W_E) < 0) {
                 exception1:
-                    ctx->FreePropertyEnum(atoms, atoms_len);
+                    context->FreePropertyEnum(atoms, atomsLength);
                     goto exception;
                 }
             }
-            ctx->FreePropertyEnum(atoms, atoms_len);
-            if (ctx->rt->module_check_attrs &&
-                ctx->rt->module_check_attrs(ctx, ctx->rt->module_loader_opaque, attributes) < 0) {
+            context->FreePropertyEnum(atoms, atomsLength);
+            if (context->runtime->moduleCheckAttrs &&
+                context->runtime->moduleCheckAttrs(context, context->runtime->moduleLoaderOpaque, attributes) < 0) {
                 goto exception;
             }
-            ctx->FreeValue(attributes_obj);
+            context->FreeValue(attributesObject);
         }
     }
 
-    args[0] = resolving_funcs[0];
-    args[1] = resolving_funcs[1];
-    args[2] = basename_val;
-    args[3] = specifier_str;
-    args[4] = attributes;
+    arguments[0] = resolvingFunctions[0];
+    arguments[1] = resolvingFunctions[1];
+    arguments[2] = basenameValue;
+    arguments[3] = specifierString;
+    arguments[4] = attributes;
     
     /* cannot run JS_LoadModuleInternal synchronously because it would
        cause an unexpected recursion in js_evaluate_module() */
-    JS_EnqueueJob(ctx, js_dynamic_import_job, 5, args);
+    JS_EnqueueJob(context, jsDynamicImportJob, 5, arguments);
  done:
-    ctx->FreeValue(basename_val);
-    ctx->FreeValue(resolving_funcs[0]);
-    ctx->FreeValue(resolving_funcs[1]);
-    ctx->FreeValue(specifier_str);
-    ctx->FreeValue(attributes);
+    context->FreeValue(basenameValue);
+    context->FreeValue(resolvingFunctions[0]);
+    context->FreeValue(resolvingFunctions[1]);
+    context->FreeValue(specifierString);
+    context->FreeValue(attributes);
     return promise;
  exception:
-    ctx->FreeValue(attributes_obj);
-    err = ctx->GetException();
-    ret = ctx->Call(resolving_funcs[1], JS_UNDEFINED,
-                   1, (JSValueConst *)&err);
-    ctx->FreeValue(ret);
-    ctx->FreeValue(err);
+    context->FreeValue(attributesObject);
+    error = context->GetException();
+    returnValue = context->Call(resolvingFunctions[1], JS_UNDEFINED,
+                   1, (JSValueConst *)&error);
+    context->FreeValue(returnValue);
+    context->FreeValue(error);
     goto done;
 }
 
-static void js_set_module_evaluated(JSContext *ctx, JSModuleDef *m)
+static void jsSetModuleEvaluated(JSContext *context, JSModuleDef *m)
 {
     m->status = JSModuleStatus::JS_MODULE_STATUS_EVALUATED;
     if (!JS_IsUndefined(m->promise)) {
         JSValue value, ret_val;
-        assert(m->cycle_root == m);
+        assert(m->cycleRoot == m);
         value = JS_UNDEFINED;
-        ret_val = ctx->Call(m->resolving_funcs[0], JS_UNDEFINED,
+        ret_val = context->Call(m->resolvingFunctions[0], JS_UNDEFINED,
                           1, (JSValueConst *)&value);
-        ctx->FreeValue(ret_val);
+        context->FreeValue(ret_val);
     }
 }
 
@@ -1613,41 +1613,41 @@ typedef struct {
 } ExecModuleList;
 
 /* XXX: slow. Could use a linked list instead of ExecModuleList */
-static BOOL find_in_exec_module_list(ExecModuleList *exec_list, JSModuleDef *m)
+static BOOL findInExecModuleList(ExecModuleList *execList, JSModuleDef *m)
 {
     int i;
-    for(i = 0; i < exec_list->count; i++) {
-        if (exec_list->tab[i] == m)
+    for(i = 0; i < execList->count; i++) {
+        if (execList->tab[i] == m)
             return TRUE;
     }
     return FALSE;
 }
 
-static int gather_available_ancestors(JSContext *ctx, JSModuleDef *module,
-                                      ExecModuleList *exec_list)
+static int gatherAvailableAncestors(JSContext *context, JSModuleDef *module,
+                                      ExecModuleList *execList)
 {
     int i;
 
-    if (ctx->rt->CheckStackOverflow(0)) {
-        ctx->ThrowStackOverflow();
+    if (context->runtime->CheckStackOverflow(0)) {
+        context->ThrowStackOverflow();
         return -1;
     }
-    for(i = 0; i < module->async_parent_modules_count; i++) {
-        JSModuleDef *m = module->async_parent_modules[i];
-        if (!find_in_exec_module_list(exec_list, m) &&
-            !m->cycle_root->eval_has_exception) {
+    for(i = 0; i < module->asyncParentModulesCount; i++) {
+        JSModuleDef *m = module->asyncParentModules[i];
+        if (!findInExecModuleList(execList, m) &&
+            !m->cycleRoot->evalHasException) {
             assert(m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC);
-            assert(!m->eval_has_exception);
-            assert(m->async_evaluation);
-            assert(m->pending_async_dependencies > 0);
-            m->pending_async_dependencies--;
-            if (m->pending_async_dependencies == 0) {
-                if (js_expand_array(ctx, &exec_list->tab, &exec_list->size, exec_list->count + 1)) {
+            assert(!m->evalHasException);
+            assert(m->asyncEvaluation);
+            assert(m->pendingAsyncDependencies > 0);
+            m->pendingAsyncDependencies--;
+            if (m->pendingAsyncDependencies == 0) {
+                if (jsExpandArray(context, &execList->tab, &execList->size, execList->count + 1)) {
                     return -1;
                 }
-                exec_list->tab[exec_list->count++] = m;
-                if (!m->has_tla) {
-                    if (gather_available_ancestors(ctx, m, exec_list))
+                execList->tab[execList->count++] = m;
+                if (!m->hasTla) {
+                    if (gatherAvailableAncestors(context, m, execList))
                         return -1;
                 }
             }
@@ -1656,184 +1656,184 @@ static int gather_available_ancestors(JSContext *ctx, JSModuleDef *module,
     return 0;
 }
 
-static int exec_module_list_cmp(const void *p1, const void *p2, void *opaque)
+static int execModuleListCompare(const void *p1, const void *p2, void *opaque)
 {
     JSModuleDef *m1 = *(JSModuleDef **)p1;
     JSModuleDef *m2 = *(JSModuleDef **)p2;
-    return (m1->async_evaluation_timestamp > m2->async_evaluation_timestamp) -
-        (m1->async_evaluation_timestamp < m2->async_evaluation_timestamp);
+    return (m1->asyncEvaluationTimestamp > m2->asyncEvaluationTimestamp) -
+        (m1->asyncEvaluationTimestamp < m2->asyncEvaluationTimestamp);
 }
 
-static int js_execute_async_module(JSContext *ctx, JSModuleDef *m);
-static int js_execute_sync_module(JSContext *ctx, JSModuleDef *m,
+static int jsExecuteAsyncModule(JSContext *context, JSModuleDef *m);
+static int jsExecuteSyncModule(JSContext *context, JSModuleDef *m,
                                   JSValue *pvalue);
 #ifdef DUMP_MODULE_EXEC
-static void js_dump_module(JSContext *ctx, const char *str, JSModuleDef *m)
+static void jsDumpModule(JSContext *context, const char *str, JSModuleDef *m)
 {
     char buf1[ATOM_GET_STR_BUF_SIZE];
-    static const char *module_status_str[] = { "unlinked", "linking", "linked", "evaluating", "evaluating_async", "evaluated" };
-    printf("%s: %s status=%s\n", str, JS_AtomGetStr(ctx, buf1, sizeof(buf1), m->module_name), module_status_str[m->status]);
+    static const char *moduleStatusString[] = { "unlinked", "linking", "linked", "evaluating", "evaluating_async", "evaluated" };
+    printf("%s: %s status=%s\n", str, JS_AtomGetStr(context, buf1, sizeof(buf1), m->module_name), moduleStatusString[m->status]);
 }
 #endif
 
-static JSValue js_async_module_execution_rejected(JSContext *ctx, JSValueConst this_val,
-                                                  int argc, JSValueConst *argv, int magic, JSValue *func_data)
+static JSValue jsAsyncModuleExecutionRejected(JSContext *context, JSValueConst thisValue,
+                                                  int argumentCount, JSValueConst *argumentValues, int magic, JSValue *functionData)
 {
-    JSModuleDef *module = (JSModuleDef *)func_data[0].as_ptr();
-    JSValueConst error = argv[0];
+    JSModuleDef *module = (JSModuleDef *)functionData[0].asPointer();
+    JSValueConst error = argumentValues[0];
     int i;
 
 #ifdef DUMP_MODULE_EXEC
-    js_dump_module(ctx, __func__, module);
+    jsDumpModule(context, __func__, module);
 #endif
-    if (ctx->rt->CheckStackOverflow(0))
-        return ctx->ThrowStackOverflow();
+    if (context->runtime->CheckStackOverflow(0))
+        return context->ThrowStackOverflow();
 
     if (module->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED) {
-        assert(module->eval_has_exception);
+        assert(module->evalHasException);
         return JS_UNDEFINED;
     }
 
     assert(module->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC);
-    assert(!module->eval_has_exception);
-    assert(module->async_evaluation);
+    assert(!module->evalHasException);
+    assert(module->asyncEvaluation);
 
-    module->eval_has_exception = TRUE;
-    module->eval_exception = ctx->DupValue(error);
+    module->evalHasException = TRUE;
+    module->evalException = context->DupValue(error);
     module->status = JSModuleStatus::JS_MODULE_STATUS_EVALUATED;
-    module->async_evaluation = FALSE;
+    module->asyncEvaluation = FALSE;
 
     if (!JS_IsUndefined(module->promise)) {
         JSValue ret_val;
-        assert(module->cycle_root == module);
-        ret_val = ctx->Call(module->resolving_funcs[1], JS_UNDEFINED,
+        assert(module->cycleRoot == module);
+        ret_val = context->Call(module->resolvingFunctions[1], JS_UNDEFINED,
                           1, &error);
-        ctx->FreeValue(ret_val);
+        context->FreeValue(ret_val);
     }
 
-    for(i = 0; i < module->async_parent_modules_count; i++) {
-        JSModuleDef *m = module->async_parent_modules[i];
-        JSValue m_obj = JS_NewModuleValue(ctx, m);
-        js_async_module_execution_rejected(ctx, JS_UNDEFINED, 1, &error, 0,
+    for(i = 0; i < module->asyncParentModulesCount; i++) {
+        JSModuleDef *m = module->asyncParentModules[i];
+        JSValue m_obj = JS_NewModuleValue(context, m);
+        jsAsyncModuleExecutionRejected(context, JS_UNDEFINED, 1, &error, 0,
                                            &m_obj);
-        ctx->FreeValue(m_obj);
+        context->FreeValue(m_obj);
     }
     return JS_UNDEFINED;
 }
 
-static JSValue js_async_module_execution_fulfilled(JSContext *ctx, JSValueConst this_val,
-                                                   int argc, JSValueConst *argv, int magic, JSValue *func_data)
+static JSValue jsAsyncModuleExecutionFulfilled(JSContext *context, JSValueConst thisValue,
+                                                   int argumentCount, JSValueConst *argumentValues, int magic, JSValue *functionData)
 {
-    JSModuleDef *module = (JSModuleDef *)func_data[0].as_ptr();
-    ExecModuleList exec_list_s, *exec_list = &exec_list_s;
+    JSModuleDef *module = (JSModuleDef *)functionData[0].asPointer();
+    ExecModuleList execListS, *execList = &execListS;
     int i;
 
 #ifdef DUMP_MODULE_EXEC
-    js_dump_module(ctx, __func__, module);
+    jsDumpModule(context, __func__, module);
 #endif
     if (module->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED) {
-        assert(module->eval_has_exception);
+        assert(module->evalHasException);
         return JS_UNDEFINED;
     }
     assert(module->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC);
-    assert(!module->eval_has_exception);
-    assert(module->async_evaluation);
-    module->async_evaluation = FALSE;
-    js_set_module_evaluated(ctx, module);
+    assert(!module->evalHasException);
+    assert(module->asyncEvaluation);
+    module->asyncEvaluation = FALSE;
+    jsSetModuleEvaluated(context, module);
 
-    exec_list->tab = NULL;
-    exec_list->count = 0;
-    exec_list->size = 0;
+    execList->tab = NULL;
+    execList->count = 0;
+    execList->size = 0;
 
-    if (gather_available_ancestors(ctx, module, exec_list) < 0) {
-        ctx->Free(exec_list->tab);
+    if (gatherAvailableAncestors(context, module, execList) < 0) {
+        context->Free(execList->tab);
         return JS_EXCEPTION;
     }
 
     /* sort by increasing async_evaluation timestamp */
-    rqsort(exec_list->tab, exec_list->count, sizeof(exec_list->tab[0]),
-           exec_module_list_cmp, NULL);
+    rqsort(execList->tab, execList->count, sizeof(execList->tab[0]),
+           execModuleListCompare, NULL);
 
-    for(i = 0; i < exec_list->count; i++) {
-        JSModuleDef *m = exec_list->tab[i];
+    for(i = 0; i < execList->count; i++) {
+        JSModuleDef *m = execList->tab[i];
 #ifdef DUMP_MODULE_EXEC
-        printf("  %d/%d", i, exec_list->count); js_dump_module(ctx, "", m);
+        printf("  %d/%d", i, execList->count); jsDumpModule(context, "", m);
 #endif
         if (m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED) {
-            assert(m->eval_has_exception);
-        } else if (m->has_tla) {
-            js_execute_async_module(ctx, m);
+            assert(m->evalHasException);
+        } else if (m->hasTla) {
+            jsExecuteAsyncModule(context, m);
         } else {
             JSValue error;
-            if (js_execute_sync_module(ctx, m, &error) < 0) {
-                JSValue m_obj = JS_NewModuleValue(ctx, m);
-                js_async_module_execution_rejected(ctx, JS_UNDEFINED,
+            if (jsExecuteSyncModule(context, m, &error) < 0) {
+                JSValue m_obj = JS_NewModuleValue(context, m);
+                jsAsyncModuleExecutionRejected(context, JS_UNDEFINED,
                                                    1, (JSValueConst *)&error, 0,
                                                    &m_obj);
-                ctx->FreeValue(m_obj);
-                ctx->FreeValue(error);
+                context->FreeValue(m_obj);
+                context->FreeValue(error);
             } else {
-                m->async_evaluation = FALSE;
-                js_set_module_evaluated(ctx, m);
+                m->asyncEvaluation = FALSE;
+                jsSetModuleEvaluated(context, m);
             }
         }
     }
-    ctx->Free(exec_list->tab);
+    context->Free(execList->tab);
     return JS_UNDEFINED;
 }
 
-static int js_execute_async_module(JSContext *ctx, JSModuleDef *m)
+static int jsExecuteAsyncModule(JSContext *context, JSModuleDef *m)
 {
     JSValue promise, m_obj;
-    JSValue resolve_funcs[2], ret_val;
+    JSValue resolveFunctions[2], ret_val;
 #ifdef DUMP_MODULE_EXEC
-    js_dump_module(ctx, __func__, m);
+    jsDumpModule(context, __func__, m);
 #endif
-    promise = js_async_function_call(ctx, m->func_obj, JS_UNDEFINED, 0, NULL, 0);
+    promise = jsAsyncFunctionCall(context, m->functionObject, JS_UNDEFINED, 0, NULL, 0);
     if (JS_IsException(promise))
         return -1;
-    m_obj = JS_NewModuleValue(ctx, m);
-    resolve_funcs[0] = ctx->NewCFunctionData(js_async_module_execution_fulfilled, 0, 0, 1, (JSValueConst *)&m_obj);
-    resolve_funcs[1] = ctx->NewCFunctionData(js_async_module_execution_rejected, 0, 0, 1, (JSValueConst *)&m_obj);
-    ret_val = js_promise_then(ctx, promise, 2, (JSValueConst *)resolve_funcs);
-    ctx->FreeValue(ret_val);
-    ctx->FreeValue(m_obj);
-    ctx->FreeValue(resolve_funcs[0]);
-    ctx->FreeValue(resolve_funcs[1]);
-    ctx->FreeValue(promise);
+    m_obj = JS_NewModuleValue(context, m);
+    resolveFunctions[0] = context->NewCFunctionData(jsAsyncModuleExecutionFulfilled, 0, 0, 1, (JSValueConst *)&m_obj);
+    resolveFunctions[1] = context->NewCFunctionData(jsAsyncModuleExecutionRejected, 0, 0, 1, (JSValueConst *)&m_obj);
+    ret_val = jsPromiseThen(context, promise, 2, (JSValueConst *)resolveFunctions);
+    context->FreeValue(ret_val);
+    context->FreeValue(m_obj);
+    context->FreeValue(resolveFunctions[0]);
+    context->FreeValue(resolveFunctions[1]);
+    context->FreeValue(promise);
     return 0;
 }
 
 /* return < 0 in case of exception. *pvalue contains the exception. */
-static int js_execute_sync_module(JSContext *ctx, JSModuleDef *m,
+static int jsExecuteSyncModule(JSContext *context, JSModuleDef *m,
                                   JSValue *pvalue)
 {
 #ifdef DUMP_MODULE_EXEC
-    js_dump_module(ctx, __func__, m);
+    jsDumpModule(context, __func__, m);
 #endif
-    if (m->init_func) {
+    if (m->initializeFunction) {
         /* C module init : no asynchronous execution */
-        if (m->init_func(ctx, m) < 0)
+        if (m->initializeFunction(context, m) < 0)
             goto fail;
     } else {
         JSValue promise;
         JSPromiseStateEnum state;
 
-        promise = js_async_function_call(ctx, m->func_obj, JS_UNDEFINED, 0, NULL, 0);
+        promise = jsAsyncFunctionCall(context, m->functionObject, JS_UNDEFINED, 0, NULL, 0);
         if (JS_IsException(promise))
             goto fail;
-        state = ctx->PromiseState(promise);
+        state = context->PromiseState(promise);
         if (state == JS_PROMISE_FULFILLED) {
-            ctx->FreeValue(promise);
+            context->FreeValue(promise);
         } else if (state == JS_PROMISE_REJECTED) {
-            *pvalue = ctx->PromiseResult(promise);
-            ctx->FreeValue(promise);
+            *pvalue = context->PromiseResult(promise);
+            context->FreeValue(promise);
             return -1;
         } else {
-            ctx->FreeValue(promise);
-            ctx->ThrowTypeError("promise is pending");
+            context->FreeValue(promise);
+            context->ThrowTypeError("promise is pending");
         fail:
-            *pvalue = ctx->GetException();
+            *pvalue = context->GetException();
             return -1;
         }
     }
@@ -1843,27 +1843,27 @@ static int js_execute_sync_module(JSContext *ctx, JSModuleDef *m,
 
 /* spec: InnerModuleEvaluation. Return (index, JS_UNDEFINED) or (-1,
    exception) */
-static int js_inner_module_evaluation(JSContext *ctx, JSModuleDef *m,
-                                      int index, JSModuleDef **pstack_top,
+static int jsInnerModuleEvaluation(JSContext *context, JSModuleDef *m,
+                                      int index, JSModuleDef **pstackTop,
                                       JSValue *pvalue)
 {
     JSModuleDef *m1;
     int i;
 
 #ifdef DUMP_MODULE_EXEC
-    js_dump_module(ctx, __func__, m);
+    jsDumpModule(context, __func__, m);
 #endif
 
-    if (ctx->rt->CheckStackOverflow(0)) {
-        ctx->ThrowStackOverflow();
-        *pvalue = ctx->GetException();
+    if (context->runtime->CheckStackOverflow(0)) {
+        context->ThrowStackOverflow();
+        *pvalue = context->GetException();
         return -1;
     }
 
     if (m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC ||
         m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED) {
-        if (m->eval_has_exception) {
-            *pvalue = ctx->DupValue(m->eval_exception);
+        if (m->evalHasException) {
+            *pvalue = context->DupValue(m->evalException);
             return -1;
         } else {
             *pvalue = JS_UNDEFINED;
@@ -1877,74 +1877,74 @@ static int js_inner_module_evaluation(JSContext *ctx, JSModuleDef *m,
     assert(m->status == JSModuleStatus::JS_MODULE_STATUS_LINKED);
 
     m->status = JSModuleStatus::JS_MODULE_STATUS_EVALUATING;
-    m->dfs_index = index;
-    m->dfs_ancestor_index = index;
-    m->pending_async_dependencies = 0;
+    m->dfsIndex = index;
+    m->dfsAncestorIndex = index;
+    m->pendingAsyncDependencies = 0;
     index++;
     /* push 'm' on stack */
-    m->stack_prev = *pstack_top;
-    *pstack_top = m;
+    m->stackPrevious = *pstackTop;
+    *pstackTop = m;
 
-    for(i = 0; i < m->req_module_entries_count; i++) {
-        JSReqModuleEntry *rme = &m->req_module_entries[i];
+    for(i = 0; i < m->reqModuleEntriesCount; i++) {
+        JSReqModuleEntry *rme = &m->reqModuleEntries[i];
         m1 = rme->module;
-        index = js_inner_module_evaluation(ctx, m1, index, pstack_top, pvalue);
+        index = jsInnerModuleEvaluation(context, m1, index, pstackTop, pvalue);
         if (index < 0)
             return -1;
         assert(m1->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING ||
                m1->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC ||
                m1->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED);
         if (m1->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING) {
-            m->dfs_ancestor_index = min_int(m->dfs_ancestor_index,
-                                            m1->dfs_ancestor_index);
+            m->dfsAncestorIndex = minimumInt(m->dfsAncestorIndex,
+                                            m1->dfsAncestorIndex);
         } else {
-            m1 = m1->cycle_root;
+            m1 = m1->cycleRoot;
             assert(m1->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC ||
                    m1->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED);
-            if (m1->eval_has_exception) {
-                *pvalue = ctx->DupValue(m1->eval_exception);
+            if (m1->evalHasException) {
+                *pvalue = context->DupValue(m1->evalException);
                 return -1;
             }
         }
-        if (m1->async_evaluation) {
-            m->pending_async_dependencies++;
-            if (js_expand_array(ctx, &m1->async_parent_modules, &m1->async_parent_modules_size, m1->async_parent_modules_count + 1)) {
-                *pvalue = ctx->GetException();
+        if (m1->asyncEvaluation) {
+            m->pendingAsyncDependencies++;
+            if (jsExpandArray(context, &m1->asyncParentModules, &m1->asyncParentModulesSize, m1->asyncParentModulesCount + 1)) {
+                *pvalue = context->GetException();
                 return -1;
             }
-            m1->async_parent_modules[m1->async_parent_modules_count++] = m;
+            m1->asyncParentModules[m1->asyncParentModulesCount++] = m;
         }
     }
 
-    if (m->pending_async_dependencies > 0) {
-        assert(!m->async_evaluation);
-        m->async_evaluation = TRUE;
-        m->async_evaluation_timestamp =
-            ctx->rt->module_async_evaluation_next_timestamp++;
-    } else if (m->has_tla) {
-        assert(!m->async_evaluation);
-        m->async_evaluation = TRUE;
-        m->async_evaluation_timestamp =
-            ctx->rt->module_async_evaluation_next_timestamp++;
-        js_execute_async_module(ctx, m);
+    if (m->pendingAsyncDependencies > 0) {
+        assert(!m->asyncEvaluation);
+        m->asyncEvaluation = TRUE;
+        m->asyncEvaluationTimestamp =
+            context->runtime->moduleAsyncEvaluationNextTimestamp++;
+    } else if (m->hasTla) {
+        assert(!m->asyncEvaluation);
+        m->asyncEvaluation = TRUE;
+        m->asyncEvaluationTimestamp =
+            context->runtime->moduleAsyncEvaluationNextTimestamp++;
+        jsExecuteAsyncModule(context, m);
     } else {
-        if (js_execute_sync_module(ctx, m, pvalue) < 0)
+        if (jsExecuteSyncModule(context, m, pvalue) < 0)
             return -1;
     }
 
-    assert(m->dfs_ancestor_index <= m->dfs_index);
-    if (m->dfs_index == m->dfs_ancestor_index) {
+    assert(m->dfsAncestorIndex <= m->dfsIndex);
+    if (m->dfsIndex == m->dfsAncestorIndex) {
         for(;;) {
             /* pop m1 from stack */
-            m1 = *pstack_top;
-            *pstack_top = m1->stack_prev;
-            if (!m1->async_evaluation) {
+            m1 = *pstackTop;
+            *pstackTop = m1->stackPrevious;
+            if (!m1->asyncEvaluation) {
                 m1->status = JSModuleStatus::JS_MODULE_STATUS_EVALUATED;
             } else {
                 m1->status = JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC;
             }
             /* spec bug: cycle_root must be assigned before the test */
-            m1->cycle_root = m;
+            m1->cycleRoot = m;
             if (m1 == m)
                 break;
         }
@@ -1955,178 +1955,178 @@ static int js_inner_module_evaluation(JSContext *ctx, JSModuleDef *m,
 
 /* Run the <eval> function of the module and of all its requested
    modules. Return a promise or an exception. */
-static JSValue js_evaluate_module(JSContext *ctx, JSModuleDef *m)
+static JSValue jsEvaluateModule(JSContext *context, JSModuleDef *m)
 {
     JSModuleDef *m1, *stack_top;
     JSValue ret_val, result;
 
 #ifdef DUMP_MODULE_EXEC
-    js_dump_module(ctx, __func__, m);
+    jsDumpModule(context, __func__, m);
 #endif
     assert(m->status == JSModuleStatus::JS_MODULE_STATUS_LINKED ||
            m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC ||
            m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED);
     if (m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC ||
         m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED) {
-        m = m->cycle_root;
+        m = m->cycleRoot;
     }
     /* a promise may be created only on the cycle_root of a cycle */
     if (!JS_IsUndefined(m->promise))
-        return ctx->DupValue(m->promise);
-    m->promise = ctx->NewPromiseCapability(m->resolving_funcs);
+        return context->DupValue(m->promise);
+    m->promise = context->NewPromiseCapability(m->resolvingFunctions);
     if (JS_IsException(m->promise))
         return JS_EXCEPTION;
 
     stack_top = NULL;
-    if (js_inner_module_evaluation(ctx, m, 0, &stack_top, &result) < 0) {
+    if (jsInnerModuleEvaluation(context, m, 0, &stack_top, &result) < 0) {
         while (stack_top != NULL) {
             m1 = stack_top;
             assert(m1->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING);
             m1->status = JSModuleStatus::JS_MODULE_STATUS_EVALUATED;
-            m1->eval_has_exception = TRUE;
-            m1->eval_exception = ctx->DupValue(result);
-            m1->cycle_root = m; /* spec bug: should be present */
-            stack_top = m1->stack_prev;
+            m1->evalHasException = TRUE;
+            m1->evalException = context->DupValue(result);
+            m1->cycleRoot = m; /* spec bug: should be present */
+            stack_top = m1->stackPrevious;
         }
-        ctx->FreeValue(result);
+        context->FreeValue(result);
         assert(m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED);
-        assert(m->eval_has_exception);
-        ret_val = ctx->Call(m->resolving_funcs[1], JS_UNDEFINED,
-                          1, (JSValueConst *)&m->eval_exception);
-        ctx->FreeValue(ret_val);
+        assert(m->evalHasException);
+        ret_val = context->Call(m->resolvingFunctions[1], JS_UNDEFINED,
+                          1, (JSValueConst *)&m->evalException);
+        context->FreeValue(ret_val);
     } else {
 #ifdef DUMP_MODULE_EXEC
-        js_dump_module(ctx, "  done", m);
+        jsDumpModule(context, "  done", m);
 #endif
         assert(m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATING_ASYNC ||
                m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED);
-        assert(!m->eval_has_exception);
-        if (!m->async_evaluation) {
+        assert(!m->evalHasException);
+        if (!m->asyncEvaluation) {
             JSValue value;
             assert(m->status == JSModuleStatus::JS_MODULE_STATUS_EVALUATED);
             value = JS_UNDEFINED;
-            ret_val = ctx->Call(m->resolving_funcs[0], JS_UNDEFINED,
+            ret_val = context->Call(m->resolvingFunctions[0], JS_UNDEFINED,
                               1, (JSValueConst *)&value);
-            ctx->FreeValue(ret_val);
+            context->FreeValue(ret_val);
         }
         assert(stack_top == NULL);
     }
-    return ctx->DupValue(m->promise);
+    return context->DupValue(m->promise);
 }
 
-static __exception JSValue js_parse_with_clause(JSParseState *s)
+static __exception JSValue jsParseWithClause(JSParseState *s)
 {
-    JSContext *ctx = s->ctx;
+    JSContext *context = s->context;
     JSAtom key;
-    int ret;
-    const uint8_t *key_token_ptr;
+    int returnValue;
+    const uint8_t *keyTokenPointer;
     JSValue attributes = JS_UNDEFINED;
     
-    if (next_token(s))
+    if (nextToken(s))
         goto fail;
-    if (js_parse_expect(s, '{'))
+    if (jsParseExpect(s, '{'))
         goto fail;
-    while (s->token.val != '}') {
-        key_token_ptr = s->token.ptr;
-        if (s->token.val == TOK_STRING) {
-            key = ctx->ValueToAtom(s->token.u.str.str);
+    while (s->token.value != '}') {
+        keyTokenPointer = s->token.pointer;
+        if (s->token.value == TOK_STRING) {
+            key = context->ValueToAtom(s->token.u.str.str);
             if (key == JS_ATOM_NULL)
                 goto fail;
         } else {
-            if (!token_is_ident(s->token.val)) {
-                js_parse_error(s, "identifier expected");
+            if (!tokenIsIdentifier(s->token.value)) {
+                jsParseError(s, "identifier expected");
                 goto fail;
             }
-            key = ctx->DupAtom(s->token.u.ident.atom);
+            key = context->DupAtom(s->token.u.identifier.atom);
         }
-        if (next_token(s))
+        if (nextToken(s))
             goto fail;
-        if (js_parse_expect(s, ':')) {
-            ctx->FreeAtom(key);
+        if (jsParseExpect(s, ':')) {
+            context->FreeAtom(key);
             goto fail;
         }
-        if (s->token.val != TOK_STRING) {
-            js_parse_error_pos(s, key_token_ptr, "string expected");
+        if (s->token.value != TOK_STRING) {
+            jsParseErrorPosition(s, keyTokenPointer, "string expected");
             goto fail;
         }
         if (JS_IsUndefined(attributes)) {
-            attributes = ctx->NewObjectProto(JS_NULL);
+            attributes = context->NewObjectProto(JS_NULL);
             if (JS_IsException(attributes)) {
-                ctx->FreeAtom(key);
+                context->FreeAtom(key);
                 goto fail;
             }
         }
-        ret = ctx->HasProperty(attributes, key);
-        if (ret != 0) {
-            ctx->FreeAtom(key);
-            if (ret < 0) {
+        returnValue = context->HasProperty(attributes, key);
+        if (returnValue != 0) {
+            context->FreeAtom(key);
+            if (returnValue < 0) {
                 goto fail;
             } else {
-                js_parse_error(s, "duplicate with key");
+                jsParseError(s, "duplicate with key");
                 goto fail;
             }
         }
-        ret = JS_DefinePropertyValueC(ctx, attributes, key,
+        returnValue = JS_DefinePropertyValueC(context, attributes, key,
                                       s->token.u.str.str, JS_PROP_C_W_E);
-        ctx->FreeAtom(key);
-        if (ret < 0)
+        context->FreeAtom(key);
+        if (returnValue < 0)
             goto fail;
-        if (next_token(s))
+        if (nextToken(s))
             goto fail;
-        if (s->token.val != ',')
+        if (s->token.value != ',')
             break;
-        if (next_token(s))
+        if (nextToken(s))
             goto fail;
     }
     if (!JS_IsUndefined(attributes) &&
-        ctx->rt->module_check_attrs &&
-        ctx->rt->module_check_attrs(ctx, ctx->rt->module_loader_opaque, attributes) < 0) {
+        context->runtime->moduleCheckAttrs &&
+        context->runtime->moduleCheckAttrs(context, context->runtime->moduleLoaderOpaque, attributes) < 0) {
         goto fail;
     }
-    if (js_parse_expect(s, '}'))
+    if (jsParseExpect(s, '}'))
         goto fail;
     return attributes;
  fail:
-    ctx->FreeValue(attributes);
+    context->FreeValue(attributes);
     return JS_EXCEPTION;
 }
 
 /* return the module index in m->req_module_entries[] or < 0 if error */
-static __exception int js_parse_from_clause(JSParseState *s, JSModuleDef *m)
+static __exception int jsParseFromClause(JSParseState *s, JSModuleDef *m)
 {
     JSAtom module_name;
-    int idx;
+    int index;
     JSValue attributes;
     
-    if (!token_is_pseudo_keyword(s, JS_ATOM_from)) {
-        js_parse_error(s, "from clause expected");
+    if (!tokenIsPseudoKeyword(s, JS_ATOM_from)) {
+        jsParseError(s, "from clause expected");
         return -1;
     }
-    if (next_token(s))
+    if (nextToken(s))
         return -1;
-    if (s->token.val != TOK_STRING) {
-        js_parse_error(s, "string expected");
+    if (s->token.value != TOK_STRING) {
+        jsParseError(s, "string expected");
         return -1;
     }
-    module_name = s->ctx->ValueToAtom(s->token.u.str.str);
+    module_name = s->context->ValueToAtom(s->token.u.str.str);
     if (module_name == JS_ATOM_NULL)
         return -1;
-    if (next_token(s)) {
-        s->ctx->FreeAtom(module_name);
+    if (nextToken(s)) {
+        s->context->FreeAtom(module_name);
         return -1;
     }
     attributes = JS_UNDEFINED;
-    if (s->token.val == TOK_WITH) {
-        attributes = js_parse_with_clause(s);
+    if (s->token.value == TOK_WITH) {
+        attributes = jsParseWithClause(s);
         if (JS_IsException(attributes)) {
-            s->ctx->FreeAtom(module_name);
+            s->context->FreeAtom(module_name);
             return -1;
         }
     }
-    idx = add_req_module_entry(s->ctx, m, module_name, attributes);
-    s->ctx->FreeAtom(module_name);
-    s->ctx->FreeValue(attributes);
-    if (idx < 0)
+    index = addReqModuleEntry(s->context, m, module_name, attributes);
+    s->context->FreeAtom(module_name);
+    s->context->FreeValue(attributes);
+    if (index < 0)
         return -1;
-    return idx;
+    return index;
 }

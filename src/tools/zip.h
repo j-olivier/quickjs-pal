@@ -41,7 +41,7 @@ typedef enum {
 } ZipError;
 
 /* text for an error code */
-const char *zip_strerror(ZipError err);
+const char *zipStrerror(ZipError error);
 
 /* local file header, precedes each entry's data in the archive buffer.
    Packed, little-endian fields, as stored on disk. */
@@ -51,10 +51,10 @@ typedef struct {
     uint16_t version;
     uint16_t flags;
     uint16_t method;
-    uint16_t mod_time;
-    uint16_t mod_date;
+    uint16_t modTime;
+    uint16_t modDate;
     uint32_t crc;
-    uint32_t comp_size;
+    uint32_t compSize;
     uint32_t size;
     uint16_t name_len;
     uint16_t extra_len;
@@ -74,26 +74,26 @@ typedef void (*ZipProgressFn)(ZipArchive* zip, void *opaque);
 
 /* pack src_dir into out_zip. Returns ZIP_OK or an error (partial archive
    removed). On progress & success 'zip' gets 'entry_count' only. */
-ZipError zip_pack(ZipArchive* zip, const char *src_dir, const char *out_zip,
+ZipError zipPack(ZipArchive* zip, const char *sourceDirectory, const char *outZip,
                   ZipProgressFn progress, void *opaque);
 
 /* load the zip archive at 'path'. */
-ZipError zip_load(ZipArchive *zip, const char *path);
+ZipError zipLoad(ZipArchive *zip, const char *path);
 
 /* free the archive's data buffer and entries */
-void zip_close(ZipArchive *zip);
+void zipClose(ZipArchive *zip);
 
 /* find 'filename', set *plen and return its data, or NULL. The data must
    not be freed: it points into the archive buffer owned by 'zip'. */
-const uint8_t *zip_find(const ZipArchive *zip, const char *filename, size_t *plen);
-const char *zip_filename(const ZipLocalHeader *entry);
-uint8_t* zip_content(const ZipLocalHeader *entry, size_t *plen);
+const uint8_t *zipFind(const ZipArchive *zip, const char *filename, size_t *plen);
+const char *zipFilename(const ZipLocalHeader *entry);
+uint8_t* zipContent(const ZipLocalHeader *entry, size_t *plen);
 
 /* ftw() equivalent for zip archive. Only stat.st_size is set. */
-typedef int (*ZipFtwFn)(const char *filename, const struct stat *ptr, int flag);
-void zip_ftw(const ZipArchive *zip, ZipFtwFn callback);
+typedef int (*ZipFtwFn)(const char *filename, const struct stat *pointer, int flag);
+void zipFtw(const ZipArchive *zip, ZipFtwFn callback);
 
 /* TRUE if 'p' points into the archive data buffer */
-int zip_owns(const ZipArchive *zip, const void *p);
+int zipOwns(const ZipArchive *zip, const void *p);
 
 #endif /* ZIP_H */

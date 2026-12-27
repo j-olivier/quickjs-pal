@@ -10,15 +10,15 @@
 
 /* Set/Map/WeakSet/WeakMap */
 
-BOOL js_weakref_is_target(JSValueConst val)
+BOOL jsWeakrefIsTarget(JSValueConst value)
 {
-    switch (val.tag()) {
+    switch (value.tag()) {
     case JS_TAG_OBJECT:
         return TRUE;
     case JS_TAG_SYMBOL:
         {
-            JSAtomStruct *p = (JSAtomStruct *)val.as_ptr();
-            if (p->atom_type == JS_ATOM_TYPE_SYMBOL &&
+            JSAtomStruct *p = (JSAtomStruct *)value.asPointer();
+            if (p->atomType == JS_ATOM_TYPE_SYMBOL &&
                 p->hash != JS_ATOM_HASH_PRIVATE)
                 return TRUE;
         }
@@ -31,187 +31,187 @@ BOOL js_weakref_is_target(JSValueConst val)
 
 /* JS_UNDEFINED is considered as a live weakref */
 /* XXX: add a specific JSWeakRef value type ? */
-BOOL js_weakref_is_live(JSValueConst val)
+BOOL jsWeakrefIsLive(JSValueConst value)
 {
     void *p;
-    if (JS_IsUndefined(val))
+    if (JS_IsUndefined(value))
         return TRUE;
-    p = val.as_ptr();
-    return (js_rc(p)->ref_count != 0);
+    p = value.asPointer();
+    return (jsRegisterCode(p)->ref_count != 0);
 }
 
 /* 'val' can be JS_UNDEFINED */
-void JSRuntime::WeakrefFree(JSValue val)
+void JSRuntime::WeakrefFree(JSValue value)
 {
-    JSRuntime *rt = this;
-    if (val.tag() == JS_TAG_OBJECT) {
-        JSObject *p = JS_VALUE_GET_OBJ(val);
-        assert(p->weakref_count >= 1);
-        p->weakref_count--;
+    JSRuntime *runtime = this;
+    if (value.tag() == JS_TAG_OBJECT) {
+        JSObject *p = JS_VALUE_GET_OBJ(value);
+        assert(p->weakrefCount >= 1);
+        p->weakrefCount--;
         /* 'mark' is tested to avoid freeing the object structure when
            it is about to be freed in a cycle or in
            free_zero_refcount() */
-        if (p->weakref_count == 0 && js_rc(p)->ref_count == 0 &&
-            js_rc(p)->mark == 0) {
-            rt->Free(p);
+        if (p->weakrefCount == 0 && jsRegisterCode(p)->ref_count == 0 &&
+            jsRegisterCode(p)->mark == 0) {
+            runtime->Free(p);
         }
-    } else if (val.tag() == JS_TAG_SYMBOL) {
-        JSString *p = JS_VALUE_GET_STRING(val);
+    } else if (value.tag() == JS_TAG_SYMBOL) {
+        JSString *p = JS_VALUE_GET_STRING(value);
         assert(p->hash >= 1);
         p->hash--;
-        if (p->hash == 0 && js_rc(p)->ref_count == 0) {
+        if (p->hash == 0 && jsRegisterCode(p)->ref_count == 0) {
             /* can remove the dummy structure */
-            rt->Free(p);
+            runtime->Free(p);
         }
     }
 }
 
 /* val must be an object, a symbol or undefined (see
    js_weakref_is_target). */
-JSValue js_weakref_new(JSContext *ctx, JSValueConst val)
+JSValue jsWeakrefNew(JSContext *context, JSValueConst value)
 {
-    if (val.tag() == JS_TAG_OBJECT) {
-        JSObject *p = JS_VALUE_GET_OBJ(val);
-        p->weakref_count++;
-    } else if (val.tag() == JS_TAG_SYMBOL) {
-        JSString *p = JS_VALUE_GET_STRING(val);
+    if (value.tag() == JS_TAG_OBJECT) {
+        JSObject *p = JS_VALUE_GET_OBJ(value);
+        p->weakrefCount++;
+    } else if (value.tag() == JS_TAG_SYMBOL) {
+        JSString *p = JS_VALUE_GET_STRING(value);
         /* XXX: could return an exception if too many references */
         assert(p->hash < JS_ATOM_HASH_MASK - 2);
         p->hash++;
     } else {
-        assert(JS_IsUndefined(val));
+        assert(JS_IsUndefined(value));
     }
-    return (JSValue)val;
+    return (JSValue)value;
 }
 
 #define MAGIC_SET (1 << 0)
 #define MAGIC_WEAK (1 << 1)
 
-static JSValue js_map_constructor(JSContext *ctx, JSValueConst new_target,
-                                  int argc, JSValueConst *argv, int magic)
+static JSValue jsMapConstructor(JSContext *context, JSValueConst new_target,
+                                  int argumentCount, JSValueConst *argumentValues, int magic)
 {
     JSMapState *s;
-    JSValue obj, adder = JS_UNDEFINED, iter = JS_UNDEFINED, next_method = JS_UNDEFINED;
-    JSValueConst arr;
-    BOOL is_set, is_weak;
+    JSValue object, adder = JS_UNDEFINED, iterator = JS_UNDEFINED, nextMethod = JS_UNDEFINED;
+    JSValueConst array;
+    BOOL isSet, isWeak;
 
-    is_set = magic & MAGIC_SET;
-    is_weak = ((magic & MAGIC_WEAK) != 0);
-    obj = ctx->CreateFromConstructor(new_target, JS_CLASS_MAP + magic);
-    if (JS_IsException(obj))
+    isSet = magic & MAGIC_SET;
+    isWeak = ((magic & MAGIC_WEAK) != 0);
+    object = context->CreateFromConstructor(new_target, JS_CLASS_MAP + magic);
+    if (JS_IsException(object))
         return JS_EXCEPTION;
-    s = (JSMapState *)ctx->Mallocz(sizeof(*s));
+    s = (JSMapState *)context->Mallocz(sizeof(*s));
     if (!s)
         goto fail;
-    init_list_head(&s->iterators);
-    s->is_weak = is_weak;
-    if (is_weak) {
-        s->weakref_header.weakref_type = JSWeakRefHeaderTypeEnum::JS_WEAKREF_TYPE_MAP;
-        list_add_tail(&s->weakref_header.link, &ctx->rt->weakref_list);
+    initializeListHead(&s->iterators);
+    s->isWeak = isWeak;
+    if (isWeak) {
+        s->weakrefHeader.weakrefType = JSWeakRefHeaderTypeEnum::JS_WEAKREF_TYPE_MAP;
+        listAddTail(&s->weakrefHeader.link, &context->runtime->weakrefList);
     }
-    JS_SetOpaque(obj, s);
-    s->hash_bits = 1;
-    s->hash_size = 1U << s->hash_bits;
-    s->hash_table = (uint32_t *)ctx->MalloczArray(s->hash_size, sizeof(s->hash_table[0]));
+    JS_SetOpaque(object, s);
+    s->hashBits = 1;
+    s->hashSize = 1U << s->hashBits;
+    s->hash_table = (uint32_t *)context->MalloczArray(s->hashSize, sizeof(s->hash_table[0]));
     if (!s->hash_table)
         goto fail;
-    s->record_count_threshold = 4;
+    s->recordCountThreshold = 4;
 
-    arr = JS_UNDEFINED;
-    if (argc > 0)
-        arr = argv[0];
-    if (!JS_IsUndefined(arr) && !JS_IsNull(arr)) {
-        JSValue item, ret;
+    array = JS_UNDEFINED;
+    if (argumentCount > 0)
+        array = argumentValues[0];
+    if (!JS_IsUndefined(array) && !JS_IsNull(array)) {
+        JSValue item, returnValue;
         BOOL done;
 
-        adder = ctx->GetProperty(obj, is_set ? JS_ATOM_add : JS_ATOM_set);
+        adder = context->GetProperty(object, isSet ? JS_ATOM_add : JS_ATOM_set);
         if (JS_IsException(adder))
             goto fail;
-        if (!JS_IsFunction(ctx, adder)) {
-            ctx->ThrowTypeError("set/add is not a function");
+        if (!JS_IsFunction(context, adder)) {
+            context->ThrowTypeError("set/add is not a function");
             goto fail;
         }
 
-        iter = ctx->GetIterator(arr, FALSE);
-        if (JS_IsException(iter))
+        iterator = context->GetIterator(array, FALSE);
+        if (JS_IsException(iterator))
             goto fail;
-        next_method = ctx->GetProperty(iter, JS_ATOM_next);
-        if (JS_IsException(next_method))
+        nextMethod = context->GetProperty(iterator, JS_ATOM_next);
+        if (JS_IsException(nextMethod))
             goto fail;
 
         for(;;) {
-            item = ctx->IteratorNext(iter, next_method, &done);
+            item = context->IteratorNext(iterator, nextMethod, &done);
             if (JS_IsException(item))
                 goto fail;
             if (done)
                 break;
-            if (is_set) {
-                ret = ctx->Call(adder, obj, 1, (JSValueConst *)&item);
-                if (JS_IsException(ret)) {
-                    ctx->FreeValue(item);
-                    goto fail_close;
+            if (isSet) {
+                returnValue = context->Call(adder, object, 1, (JSValueConst *)&item);
+                if (JS_IsException(returnValue)) {
+                    context->FreeValue(item);
+                    goto failClose;
                 }
             } else {
                 JSValue key, value;
-                JSValueConst args[2];
+                JSValueConst arguments[2];
                 key = JS_UNDEFINED;
                 value = JS_UNDEFINED;
                 if (!JS_IsObject(item)) {
-                    ctx->ThrowTypeErrorNotAnObject();
+                    context->ThrowTypeErrorNotAnObject();
                     goto fail1;
                 }
-                key = ctx->GetPropertyUint32(item, 0);
+                key = context->GetPropertyUint32(item, 0);
                 if (JS_IsException(key))
                     goto fail1;
-                value = ctx->GetPropertyUint32(item, 1);
+                value = context->GetPropertyUint32(item, 1);
                 if (JS_IsException(value))
                     goto fail1;
-                args[0] = key;
-                args[1] = value;
-                ret = ctx->Call(adder, obj, 2, args);
-                if (JS_IsException(ret)) {
+                arguments[0] = key;
+                arguments[1] = value;
+                returnValue = context->Call(adder, object, 2, arguments);
+                if (JS_IsException(returnValue)) {
                 fail1:
-                    ctx->FreeValue(item);
-                    ctx->FreeValue(key);
-                    ctx->FreeValue(value);
-                    goto fail_close;
+                    context->FreeValue(item);
+                    context->FreeValue(key);
+                    context->FreeValue(value);
+                    goto failClose;
                 }
-                ctx->FreeValue(key);
-                ctx->FreeValue(value);
+                context->FreeValue(key);
+                context->FreeValue(value);
             }
-            ctx->FreeValue(ret);
-            ctx->FreeValue(item);
+            context->FreeValue(returnValue);
+            context->FreeValue(item);
         }
-        ctx->FreeValue(next_method);
-        ctx->FreeValue(iter);
-        ctx->FreeValue(adder);
+        context->FreeValue(nextMethod);
+        context->FreeValue(iterator);
+        context->FreeValue(adder);
     }
-    return obj;
- fail_close:
+    return object;
+ failClose:
     /* close the iterator object, preserving pending exception */
-    ctx->IteratorClose(iter, TRUE);
+    context->IteratorClose(iterator, TRUE);
  fail:
-    ctx->FreeValue(next_method);
-    ctx->FreeValue(iter);
-    ctx->FreeValue(adder);
-    ctx->FreeValue(obj);
+    context->FreeValue(nextMethod);
+    context->FreeValue(iterator);
+    context->FreeValue(adder);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
 /* XXX: could normalize strings to speed up comparison */
-static JSValue map_normalize_key(JSContext *ctx, JSValue key)
+static JSValue mapNormalizeKey(JSContext *context, JSValue key)
 {
     uint32_t tag = key.tag();
     /* convert -0.0 to +0.0 */
-    if (JS_TAG_IS_FLOAT64(tag) && key.as_float64() == 0.0) {
-        key = ctx->NewInt32(0);
+    if (JS_TAG_IS_FLOAT64(tag) && key.asFloat64() == 0.0) {
+        key = context->NewInt32(0);
     }
     return key;
 }
 
-static JSValueConst map_normalize_key_const(JSContext *ctx, JSValueConst key)
+static JSValueConst mapNormalizeKeyConst(JSContext *context, JSValueConst key)
 {
-    return (JSValueConst)map_normalize_key(ctx, (JSValue)key);
+    return (JSValueConst)mapNormalizeKey(context, (JSValue)key);
 }
 
 /* hash multipliers, same as the Linux kernel (see Knuth vol 3,
@@ -219,75 +219,75 @@ static JSValueConst map_normalize_key_const(JSContext *ctx, JSValueConst key)
 #define HASH_MUL32 0x61C88647
 #define HASH_MUL64 UINT64_C(0x61C8864680B583EB)
 
-static uint32_t map_hash32(uint32_t a, int hash_bits)
+static uint32_t mapHash32(uint32_t a, int hashBits)
 {
-    return (a * HASH_MUL32) >> (32 - hash_bits);
+    return (a * HASH_MUL32) >> (32 - hashBits);
 }
 
-static uint32_t map_hash64(uint64_t a, int hash_bits)
+static uint32_t mapHash64(uint64_t a, int hashBits)
 {
-    return (a * HASH_MUL64) >> (64 - hash_bits);
+    return (a * HASH_MUL64) >> (64 - hashBits);
 }
 
-static uint32_t map_hash_pointer(uintptr_t a, int hash_bits)
+static uint32_t mapHashPointer(uintptr_t a, int hashBits)
 {
 #ifdef JS_PTR64
-    return map_hash64(a, hash_bits);
+    return mapHash64(a, hashBits);
 #else
-    return map_hash32(a, hash_bits);
+    return mapHash32(a, hashBits);
 #endif
 }
 
 /* XXX: better hash ? */
 /* precondition: 1 <= hash_bits <= 32 */
-static uint32_t map_hash_key(JSValueConst key, int hash_bits)
+static uint32_t mapHashKey(JSValueConst key, int hashBits)
 {
-    uint32_t tag = key.norm_tag();
+    uint32_t tag = key.normTag();
     uint32_t h;
     double d;
     JSBigInt *p;
-    JSBigIntBuf buf;
+    JSBigIntBuf buffer;
     
     switch((int)(tag)) {
     case JS_TAG_BOOL:
-        h = map_hash32(key.as_int() ^ JS_TAG_BOOL, hash_bits);
+        h = mapHash32(key.as_int() ^ JS_TAG_BOOL, hashBits);
         break;
     case JS_TAG_STRING:
-        h = map_hash32(hash_string(JS_VALUE_GET_STRING(key), 0) ^ JS_TAG_STRING, hash_bits);
+        h = mapHash32(hashString(JS_VALUE_GET_STRING(key), 0) ^ JS_TAG_STRING, hashBits);
         break;
     case JS_TAG_STRING_ROPE:
-        h = map_hash32(hash_string_rope(key, 0) ^ JS_TAG_STRING, hash_bits);
+        h = mapHash32(hashStringRope(key, 0) ^ JS_TAG_STRING, hashBits);
         break;
     case JS_TAG_OBJECT:
     case JS_TAG_SYMBOL:
-        h = map_hash_pointer((uintptr_t)key.as_ptr() ^ tag, hash_bits);
+        h = mapHashPointer((uintptr_t)key.asPointer() ^ tag, hashBits);
         break;
     case JS_TAG_INT:
         d = key.as_int();
-        goto hash_float64;
+        goto hashFloat64;
     case JS_TAG_FLOAT64:
-        d = key.as_float64();
+        d = key.asFloat64();
         /* normalize the NaN */
         if (isnan(d))
             d = JS_FLOAT64_NAN;
-    hash_float64:
-        h = map_hash64(float64_as_uint64(d) ^ JS_TAG_FLOAT64, hash_bits);
+    hashFloat64:
+        h = mapHash64(float64AsUint64(d) ^ JS_TAG_FLOAT64, hashBits);
         break;
     case JS_TAG_SHORT_BIG_INT:
-        p = js_bigint_set_short(&buf, key);
-        goto hash_bigint;
+        p = jsBigintSetShort(&buffer, key);
+        goto hashBigint;
     case JS_TAG_BIG_INT:
-        p = (JSBigInt *)key.as_ptr();
-    hash_bigint:
+        p = (JSBigInt *)key.asPointer();
+    hashBigint:
         {
             int i;
             h = 1;
-            for(i = p->len - 1; i >= 0; i--) {
+            for(i = p->length - 1; i >= 0; i--) {
                 h = h * 263 + p->tab[i];
             }
             /* the final step is necessary otherwise h mod n only
                depends of p->tab[i] mod n */
-            h = map_hash32(h ^ JS_TAG_BIG_INT, hash_bits);
+            h = mapHash32(h ^ JS_TAG_BIG_INT, hashBits);
         }
         break;
     default:
@@ -297,190 +297,190 @@ static uint32_t map_hash_key(JSValueConst key, int hash_bits)
     return h;
 }
 
-static JSMapRecord *map_find_record(JSContext *ctx, JSMapState *s,
+static JSMapRecord *mapFindRecord(JSContext *context, JSMapState *s,
                                     JSValueConst key)
 {
     JSMapRecord *mr;
     uint32_t h;
-    h = map_hash_key(key, s->hash_bits);
-    for(h = s->hash_table[h]; h != 0; h = mr->hash_next) {
+    h = mapHashKey(key, s->hashBits);
+    for(h = s->hash_table[h]; h != 0; h = mr->hashNext) {
         mr = &s->records[h - 1];
-        if (s->is_weak && !js_weakref_is_live(mr->key)) {
+        if (s->isWeak && !jsWeakrefIsLive(mr->key)) {
             /* cannot match */
         } else {
-            if (js_same_value_zero(ctx, mr->key, key))
+            if (jsSameValueZero(context, mr->key, key))
                 return mr;
         }
     }
     return NULL;
 }
 
-static void map_hash_resize(JSContext *ctx, JSMapState *s)
+static void mapHashResize(JSContext *context, JSMapState *s)
 {
-    uint32_t new_hash_size, h, *new_hash_table;
-    int new_hash_bits, i;
+    uint32_t newHashSize, h, *newHashTable;
+    int newHashBits, i;
     JSMapRecord *mr;
 
     /* XXX: no reporting of memory allocation failure */
-    new_hash_bits = min_int(s->hash_bits + 1, 31);
-    new_hash_size = 1U << new_hash_bits;
-    new_hash_table = (uint32_t *)ctx->ReallocArray(s->hash_table,
-                                      new_hash_size, sizeof(new_hash_table[0]), NULL);
-    if (!new_hash_table)
+    newHashBits = minimumInt(s->hashBits + 1, 31);
+    newHashSize = 1U << newHashBits;
+    newHashTable = (uint32_t *)context->ReallocArray(s->hash_table,
+                                      newHashSize, sizeof(newHashTable[0]), NULL);
+    if (!newHashTable)
         return;
 
-    memset(new_hash_table, 0, sizeof(new_hash_table[0]) * new_hash_size);
+    memset(newHashTable, 0, sizeof(newHashTable[0]) * newHashSize);
 
-    for(i = 0; i < s->record_total; i++) {
+    for(i = 0; i < s->recordTotal; i++) {
         mr = &s->records[i];
         if (JS_IsUninitialized(mr->key))
             continue;
-        h = map_hash_key(mr->key, new_hash_bits);
-        mr->hash_next = new_hash_table[h];
-        new_hash_table[h] = i + 1;
+        h = mapHashKey(mr->key, newHashBits);
+        mr->hashNext = newHashTable[h];
+        newHashTable[h] = i + 1;
     }
-    s->hash_table = new_hash_table;
-    s->hash_bits = new_hash_bits;
-    s->hash_size = new_hash_size;
-    s->record_count_threshold = new_hash_size * 2;
+    s->hash_table = newHashTable;
+    s->hashBits = newHashBits;
+    s->hashSize = newHashSize;
+    s->recordCountThreshold = newHashSize * 2;
 }
 
-static int map_iterator_cmp(const void *p1, const void *p2, void *opaque)
+static int mapIteratorCompare(const void *p1, const void *p2, void *opaque)
 {
     JSMapIteratorData *it1 = *(JSMapIteratorData **)p1;
     JSMapIteratorData *it2 = *(JSMapIteratorData **)p2;
-    return (it1->idx > it2->idx) - (it1->idx < it2->idx);
+    return (it1->index > it2->index) - (it1->index < it2->index);
 }
 
-static void map_update_iterators(JSMapIteratorData **iterators, size_t *pidx, size_t iterator_count,
-                                 int old_idx, int new_idx)
+static void mapUpdateIterators(JSMapIteratorData **iterators, size_t *pidx, size_t iteratorCount,
+                                 int oldIndex, int newIndex)
 {
-    size_t idx = *pidx;
-    while (idx < iterator_count) {
-        JSMapIteratorData *it = iterators[idx];
+    size_t index = *pidx;
+    while (index < iteratorCount) {
+        JSMapIteratorData *it = iterators[index];
         /* Note: this code also works with it->idx = -1 which is kept
            to -1 as new_idx = 0 in this case */
-        if (it->idx < old_idx) {
+        if (it->index < oldIndex) {
             /* before: modify and skip */
-            it->idx = new_idx - 1;
-            idx++;
-        } else if (it->idx == old_idx) {
+            it->index = newIndex - 1;
+            index++;
+        } else if (it->index == oldIndex) {
             /* equal: modify and skip */
-            it->idx = new_idx;
-            idx++;
+            it->index = newIndex;
+            index++;
         } else {
             break;
         }
     }
-    *pidx = idx;
+    *pidx = index;
 }
 
-static void map_compact(JSContext *ctx, JSMapState *s)
+static void mapCompact(JSContext *context, JSMapState *s)
 {
     int i, j;
     JSMapRecord *mr, *mr1;
     uint32_t h;
-    JSMapRecord *new_records;
+    JSMapRecord *newRecords;
     JSMapIteratorData **iterators;
-    size_t iterator_count, idx;
-    struct list_head *el;
+    size_t iteratorCount, index;
+    struct listHead *el;
     
-    memset(s->hash_table, 0, sizeof(s->hash_table[0]) * s->hash_size);
+    memset(s->hash_table, 0, sizeof(s->hash_table[0]) * s->hashSize);
 
     /* sort the iterators by increasing JSMapIteratorData.idx in 'iterators' */
-    iterator_count = 0;
-    list_for_each(el, &s->iterators) {
-        iterator_count++;
+    iteratorCount = 0;
+    listForEach(el, &s->iterators) {
+        iteratorCount++;
     }
-    if (iterator_count > 0) {
-        iterators = (JSMapIteratorData **)ctx->MallocArray(iterator_count, sizeof(iterators[0]));
+    if (iteratorCount > 0) {
+        iterators = (JSMapIteratorData **)context->MallocArray(iteratorCount, sizeof(iterators[0]));
         if (!iterators)
             return;
         
-        idx = 0;
-        list_for_each(el, &s->iterators) {
-            JSMapIteratorData *it = list_entry(el, JSMapIteratorData, link);
-            iterators[idx++] = it;
+        index = 0;
+        listForEach(el, &s->iterators) {
+            JSMapIteratorData *it = listEntry(el, JSMapIteratorData, link);
+            iterators[index++] = it;
         }
         
-        rqsort(iterators, iterator_count, sizeof(iterators[0]), map_iterator_cmp, NULL);
+        rqsort(iterators, iteratorCount, sizeof(iterators[0]), mapIteratorCompare, NULL);
     } else {
         iterators = NULL;
     }
 
-    idx = 0;
+    index = 0;
     j = 0;
-    for(i = 0; i < s->record_total; i++) {
+    for(i = 0; i < s->recordTotal; i++) {
         mr = &s->records[i];
         if (JS_IsUninitialized(mr->key))
             continue;
-        map_update_iterators(iterators, &idx, iterator_count, i, j);
+        mapUpdateIterators(iterators, &index, iteratorCount, i, j);
         mr1 = &s->records[j++];
         mr1->key = mr->key;
         mr1->value = mr->value;
-        h = map_hash_key(mr1->key, s->hash_bits);
-        mr1->hash_next = s->hash_table[h];
+        h = mapHashKey(mr1->key, s->hashBits);
+        mr1->hashNext = s->hash_table[h];
         s->hash_table[h] = j; /* index + 1 */
     }
     /* if there are iterators left, they are not closed, hence they
        did not reach the end of the Map/Set */
-    for(; idx < iterator_count; idx++)
-        iterators[idx]->idx = j - 1;
+    for(; index < iteratorCount; index++)
+        iterators[index]->index = j - 1;
     
-    ctx->Free(iterators);
+    context->Free(iterators);
     
-    s->record_total = j;
-    s->deleted_record_count = 0;
+    s->recordTotal = j;
+    s->deletedRecordCount = 0;
 
     /* reduce the size of the records */
-    new_records = (JSMapRecord *)ctx->Realloc(s->records, js_array_size(s->record_total, sizeof(s->records[0])));
-    if (new_records || s->record_total == 0) {
-        s->records = new_records;
-        s->record_size = s->record_total;
+    newRecords = (JSMapRecord *)context->Realloc(s->records, jsArraySize(s->recordTotal, sizeof(s->records[0])));
+    if (newRecords || s->recordTotal == 0) {
+        s->records = newRecords;
+        s->recordSize = s->recordTotal;
     }
 }
 
 /* compact the deleted records if there are too many ones */
-static void map_try_compact(JSContext *ctx, JSMapState *s)
+static void mapTryCompact(JSContext *context, JSMapState *s)
 {
-    if (unlikely(s->deleted_record_count >= 8 &&
-                 s->deleted_record_count >= s->record_total / 2)) {
-        map_compact(ctx, s);
+    if (unlikely(s->deletedRecordCount >= 8 &&
+                 s->deletedRecordCount >= s->recordTotal / 2)) {
+        mapCompact(context, s);
     }
 }
 
-static JSMapRecord *map_add_record(JSContext *ctx, JSMapState *s,
+static JSMapRecord *mapAddRecord(JSContext *context, JSMapState *s,
                                    JSValueConst key)
 {
     uint32_t h;
     JSMapRecord *mr;
 
-    if (unlikely(s->record_total >= INT32_MAX)) {
-        ctx->ThrowOutOfMemory();
+    if (unlikely(s->recordTotal >= INT32_MAX)) {
+        context->ThrowOutOfMemory();
         return NULL;
     }
-    if (js_expand_array_min(ctx, &s->records, &s->record_size, s->record_total + 1, 4))
+    if (jsExpandArrayMinimum(context, &s->records, &s->recordSize, s->recordTotal + 1, 4))
         return NULL;
-    mr = &s->records[s->record_total++];
-    if (s->is_weak) {
-        mr->key = js_weakref_new(ctx, key);
+    mr = &s->records[s->recordTotal++];
+    if (s->isWeak) {
+        mr->key = jsWeakrefNew(context, key);
     } else {
-        mr->key = ctx->DupValue(key);
+        mr->key = context->DupValue(key);
     }
-    h = map_hash_key(key, s->hash_bits);
-    mr->hash_next = s->hash_table[h];
-    s->hash_table[h] = s->record_total; /* index + 1 */
-    if (unlikely(s->record_total >= s->record_count_threshold)) {
-        map_hash_resize(ctx, s);
+    h = mapHashKey(key, s->hashBits);
+    mr->hashNext = s->hash_table[h];
+    s->hash_table[h] = s->recordTotal; /* index + 1 */
+    if (unlikely(s->recordTotal >= s->recordCountThreshold)) {
+        mapHashResize(context, s);
     }
     return mr;
 }
 
-static JSMapRecord *set_add_record(JSContext *ctx, JSMapState *s,
+static JSMapRecord *setAddRecord(JSContext *context, JSMapState *s,
                                    JSValueConst key)
 {
     JSMapRecord *mr;
-    mr = map_add_record(ctx, s, key);
+    mr = mapAddRecord(context, s, key);
     if (!mr)
         return NULL;
     mr->value = JS_UNDEFINED;
@@ -488,36 +488,36 @@ static JSMapRecord *set_add_record(JSContext *ctx, JSMapState *s,
 }
 
 /* warning: the record must be removed from the hash table before */
-static void map_delete_record_internal(JSRuntime *rt, JSMapState *s, JSMapRecord *mr)
+static void mapDeleteRecordInternal(JSRuntime *runtime, JSMapState *s, JSMapRecord *mr)
 {
-    if (s->is_weak) {
-        rt->WeakrefFree(mr->key);
+    if (s->isWeak) {
+        runtime->WeakrefFree(mr->key);
     } else {
-        rt->FreeValue(mr->key);
+        runtime->FreeValue(mr->key);
     }
-    rt->FreeValue(mr->value);
+    runtime->FreeValue(mr->value);
     mr->key = JS_UNINITIALIZED;
     mr->value = JS_UNDEFINED;
-    s->deleted_record_count++;
+    s->deletedRecordCount++;
 }
 
-void map_delete_weakrefs(JSRuntime *rt, JSWeakRefHeader *wh)
+void mapDeleteWeakrefs(JSRuntime *runtime, JSWeakRefHeader *wh)
 {
-    JSMapState *s = container_of(wh, JSMapState, weakref_header);
+    JSMapState *s = containerOf(wh, JSMapState, weakrefHeader);
     JSMapRecord *mr1;
-    uint32_t h, i, *phash_next;
+    uint32_t h, i, *phashNext;
 
-    for(i = 0; i < s->record_total; i++) {
+    for(i = 0; i < s->recordTotal; i++) {
         JSMapRecord *mr = &s->records[i];
         if (JS_IsUninitialized(mr->key))
             continue;
-        if (!js_weakref_is_live(mr->key)) {
+        if (!jsWeakrefIsLive(mr->key)) {
 
             /* even if key is not live it can be hashed as a pointer */
-            h = map_hash_key(mr->key, s->hash_bits);
-            phash_next = &s->hash_table[h];
+            h = mapHashKey(mr->key, s->hashBits);
+            phashNext = &s->hash_table[h];
             for(;;) {
-                h = *phash_next;
+                h = *phashNext;
                 /* the entry may already be removed from the hash
                    table if the map was resized */
                 if (h == 0)
@@ -525,158 +525,158 @@ void map_delete_weakrefs(JSRuntime *rt, JSWeakRefHeader *wh)
                 mr1 = &s->records[h - 1];
                 if (mr1 == mr)
                     break;
-                phash_next = &mr1->hash_next;
+                phashNext = &mr1->hashNext;
             }
             /* remove from the hash table */
-            *phash_next = mr1->hash_next;
+            *phashNext = mr1->hashNext;
         done:
-            map_delete_record_internal(rt, s, mr);
+            mapDeleteRecordInternal(runtime, s, mr);
         }
     }
     /* XXX: call map_try_compact() ? */
 }
 
-static JSValue js_map_set(JSContext *ctx, JSValueConst this_val,
-                          int argc, JSValueConst *argv, int magic)
+static JSValue jsMapSet(JSContext *context, JSValueConst thisValue,
+                          int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    JSMapState *s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_MAP + magic);
+    JSMapState *s = (JSMapState *)context->GetOpaque2(thisValue, JS_CLASS_MAP + magic);
     JSMapRecord *mr;
     JSValueConst key, value;
 
     if (!s)
         return JS_EXCEPTION;
-    key = map_normalize_key_const(ctx, argv[0]);
-    if (s->is_weak && !js_weakref_is_target(key))
-        return ctx->ThrowTypeError("invalid value used as %s key", (magic & MAGIC_SET) ? "WeakSet" : "WeakMap");
+    key = mapNormalizeKeyConst(context, argumentValues[0]);
+    if (s->isWeak && !jsWeakrefIsTarget(key))
+        return context->ThrowTypeError("invalid value used as %s key", (magic & MAGIC_SET) ? "WeakSet" : "WeakMap");
     if (magic & MAGIC_SET)
         value = JS_UNDEFINED;
     else
-        value = argv[1];
-    mr = map_find_record(ctx, s, key);
+        value = argumentValues[1];
+    mr = mapFindRecord(context, s, key);
     if (mr) {
-        ctx->FreeValue(mr->value);
+        context->FreeValue(mr->value);
     } else {
-        mr = map_add_record(ctx, s, key);
+        mr = mapAddRecord(context, s, key);
         if (!mr)
             return JS_EXCEPTION;
     }
-    mr->value = ctx->DupValue(value);
-    return ctx->DupValue(this_val);
+    mr->value = context->DupValue(value);
+    return context->DupValue(thisValue);
 }
 
-static JSValue js_map_get(JSContext *ctx, JSValueConst this_val,
-                          int argc, JSValueConst *argv, int magic)
+static JSValue jsMapGet(JSContext *context, JSValueConst thisValue,
+                          int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    JSMapState *s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_MAP + magic);
+    JSMapState *s = (JSMapState *)context->GetOpaque2(thisValue, JS_CLASS_MAP + magic);
     JSMapRecord *mr;
     JSValueConst key;
 
     if (!s)
         return JS_EXCEPTION;
-    key = map_normalize_key_const(ctx, argv[0]);
-    mr = map_find_record(ctx, s, key);
+    key = mapNormalizeKeyConst(context, argumentValues[0]);
+    mr = mapFindRecord(context, s, key);
     if (!mr)
         return JS_UNDEFINED;
     else
-        return ctx->DupValue(mr->value);
+        return context->DupValue(mr->value);
 }
 
 /* return JS_TRUE or JS_FALSE */
-static JSValue map_delete_record(JSContext *ctx, JSMapState *s, JSValueConst key)
+static JSValue mapDeleteRecord(JSContext *context, JSMapState *s, JSValueConst key)
 {
     JSMapRecord *mr;
-    uint32_t h, *phash_next;
+    uint32_t h, *phashNext;
 
-    key = map_normalize_key_const(ctx, key);
+    key = mapNormalizeKeyConst(context, key);
     
-    h = map_hash_key(key, s->hash_bits);
-    phash_next = &s->hash_table[h];
+    h = mapHashKey(key, s->hashBits);
+    phashNext = &s->hash_table[h];
     for(;;) {
-        h = *phash_next;
+        h = *phashNext;
         if (h == 0)
             return JS_FALSE;
         mr = &s->records[h - 1];
-        if ((s->is_weak && !js_weakref_is_live(mr->key))) {
+        if ((s->isWeak && !jsWeakrefIsLive(mr->key))) {
             /* not valid */
         } else {
-            if (js_same_value_zero(ctx, mr->key, key))
+            if (jsSameValueZero(context, mr->key, key))
                 break;
         }
-        phash_next = &mr->hash_next;
+        phashNext = &mr->hashNext;
     }
 
     /* remove from the hash table */
-    *phash_next = mr->hash_next;
+    *phashNext = mr->hashNext;
     
-    map_delete_record_internal(ctx->rt, s, mr);
-    map_try_compact(ctx, s);
+    mapDeleteRecordInternal(context->runtime, s, mr);
+    mapTryCompact(context, s);
     return JS_TRUE;
 }
 
-static JSValue js_map_getOrInsert(JSContext *ctx, JSValueConst this_val,
-                                  int argc, JSValueConst *argv, int magic)
+static JSValue js_map_getOrInsert(JSContext *context, JSValueConst thisValue,
+                                  int argumentCount, JSValueConst *argumentValues, int magic)
 {
     BOOL computed = magic & 1;
     JSClassID class_id = magic >> 1;
-    JSMapState *s = (JSMapState *)ctx->GetOpaque2(this_val, class_id);
+    JSMapState *s = (JSMapState *)context->GetOpaque2(thisValue, class_id);
     JSMapRecord *mr;
     JSValueConst key;
     JSValue value;
 
     if (!s)
         return JS_EXCEPTION;
-    if (computed && !JS_IsFunction(ctx, argv[1]))
-        return ctx->ThrowTypeError("not a function");
-    key = map_normalize_key_const(ctx, argv[0]);
-    if (s->is_weak && !js_weakref_is_target(key))
-        return ctx->ThrowTypeError("invalid value used as WeakMap key");
-    mr = map_find_record(ctx, s, key);
+    if (computed && !JS_IsFunction(context, argumentValues[1]))
+        return context->ThrowTypeError("not a function");
+    key = mapNormalizeKeyConst(context, argumentValues[0]);
+    if (s->isWeak && !jsWeakrefIsTarget(key))
+        return context->ThrowTypeError("invalid value used as WeakMap key");
+    mr = mapFindRecord(context, s, key);
     if (!mr) {
         if (computed) {
-            value = ctx->Call(argv[1], JS_UNDEFINED, 1, &key);
+            value = context->Call(argumentValues[1], JS_UNDEFINED, 1, &key);
             if (JS_IsException(value))
                 return JS_EXCEPTION;
-            map_delete_record(ctx, s, key);
+            mapDeleteRecord(context, s, key);
         } else {
-            value = ctx->DupValue(argv[1]);
+            value = context->DupValue(argumentValues[1]);
         }
-        mr = map_add_record(ctx, s, key);
+        mr = mapAddRecord(context, s, key);
         if (!mr) {
-            ctx->FreeValue(value);
+            context->FreeValue(value);
             return JS_EXCEPTION;
         }
         mr->value = value;
     }
-    return ctx->DupValue(mr->value);
+    return context->DupValue(mr->value);
 }
 
-static JSValue js_map_has(JSContext *ctx, JSValueConst this_val,
-                          int argc, JSValueConst *argv, int magic)
+static JSValue jsMapHas(JSContext *context, JSValueConst thisValue,
+                          int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    JSMapState *s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_MAP + magic);
+    JSMapState *s = (JSMapState *)context->GetOpaque2(thisValue, JS_CLASS_MAP + magic);
     JSMapRecord *mr;
     JSValueConst key;
 
     if (!s)
         return JS_EXCEPTION;
-    key = map_normalize_key_const(ctx, argv[0]);
-    mr = map_find_record(ctx, s, key);
-    return ctx->NewBool(mr != NULL);
+    key = mapNormalizeKeyConst(context, argumentValues[0]);
+    mr = mapFindRecord(context, s, key);
+    return context->NewBool(mr != NULL);
 }
 
-static JSValue js_map_delete(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv, int magic)
+static JSValue jsMapDelete(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    JSMapState *s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_MAP + magic);
+    JSMapState *s = (JSMapState *)context->GetOpaque2(thisValue, JS_CLASS_MAP + magic);
     if (!s)
         return JS_EXCEPTION;
-    return map_delete_record(ctx, s, argv[0]);
+    return mapDeleteRecord(context, s, argumentValues[0]);
 }
 
-static JSValue js_map_clear(JSContext *ctx, JSValueConst this_val,
-                            int argc, JSValueConst *argv, int magic)
+static JSValue jsMapClear(JSContext *context, JSValueConst thisValue,
+                            int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    JSMapState *s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_MAP + magic);
+    JSMapState *s = (JSMapState *)context->GetOpaque2(thisValue, JS_CLASS_MAP + magic);
     int i;
     JSMapRecord *mr;
 
@@ -684,304 +684,304 @@ static JSValue js_map_clear(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     /* remove from the hash table */
-    memset(s->hash_table, 0, sizeof(s->hash_table[0]) * s->hash_size);
-    for(i = 0; i < s->record_total; i++) {
+    memset(s->hash_table, 0, sizeof(s->hash_table[0]) * s->hashSize);
+    for(i = 0; i < s->recordTotal; i++) {
         mr = &s->records[i];
         if (JS_IsUninitialized(mr->key))
             continue;
-        map_delete_record_internal(ctx->rt, s, mr);
+        mapDeleteRecordInternal(context->runtime, s, mr);
     }
-    map_try_compact(ctx, s);
+    mapTryCompact(context, s);
     return JS_UNDEFINED;
 }
 
-static JSValue js_map_get_size(JSContext *ctx, JSValueConst this_val, int magic)
+static JSValue jsMapGetSize(JSContext *context, JSValueConst thisValue, int magic)
 {
-    JSMapState *s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_MAP + magic);
+    JSMapState *s = (JSMapState *)context->GetOpaque2(thisValue, JS_CLASS_MAP + magic);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewUint32(map_get_size(s));
+    return context->NewUint32(mapGetSize(s));
 }
 
 /* 'obj' must be a Set or Map */
-static JSMapIteratorData *js_create_map_iterator_internal(JSContext *ctx, JSValueConst obj, int kind)
+static JSMapIteratorData *jsCreateMapIteratorInternal(JSContext *context, JSValueConst object, int kind)
 {
     JSMapIteratorData *it;
-    JSObject *p = JS_VALUE_GET_OBJ(obj);
-    JSMapState *s = p->u.map_state;
+    JSObject *p = JS_VALUE_GET_OBJ(object);
+    JSMapState *s = p->u.mapState;
 
-    it = (JSMapIteratorData *)ctx->Malloc(sizeof(*it));
+    it = (JSMapIteratorData *)context->Malloc(sizeof(*it));
     if (!it)
         return NULL;
-    it->obj = ctx->DupValue(obj);
+    it->object = context->DupValue(object);
     it->kind = (JSIteratorKindEnum)kind;
-    it->idx = -1;
-    list_add_tail(&it->link, &s->iterators);
+    it->index = -1;
+    listAddTail(&it->link, &s->iterators);
     return it;
 }
 
 void JSRuntime::FreeMapIteratorInternal(JSMapIteratorData *it)
 {
-    JSRuntime *rt = this;
+    JSRuntime *runtime = this;
     /* During the GC sweep phase the Map finalizer may be
        called before the Map iterator finalizer */
     if (it->link.next)
-        list_del(&it->link);
-    rt->FreeValue(it->obj);
-    rt->Free(it);
+        listDel(&it->link);
+    runtime->FreeValue(it->object);
+    runtime->Free(it);
 }
 
-static JSValue js_map_forEach(JSContext *ctx, JSValueConst this_val,
-                              int argc, JSValueConst *argv, int magic)
+static JSValue js_map_forEach(JSContext *context, JSValueConst thisValue,
+                              int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    JSMapState *s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_MAP + magic);
-    JSValueConst func, this_arg;
-    JSValue ret, args[3];
+    JSMapState *s = (JSMapState *)context->GetOpaque2(thisValue, JS_CLASS_MAP + magic);
+    JSValueConst func, thisArgument;
+    JSValue returnValue, arguments[3];
     JSMapRecord *mr;
     JSMapIteratorData *it;
 
     if (!s)
         return JS_EXCEPTION;
-    func = argv[0];
-    if (argc > 1)
-        this_arg = argv[1];
+    func = argumentValues[0];
+    if (argumentCount > 1)
+        thisArgument = argumentValues[1];
     else
-        this_arg = JS_UNDEFINED;
-    if (check_function(ctx, func))
+        thisArgument = JS_UNDEFINED;
+    if (checkFunction(context, func))
         return JS_EXCEPTION;
     /* we add an explicit iterator so that the index is updated when
        the map is compacted */
-    it = js_create_map_iterator_internal(ctx, this_val, JS_ITERATOR_KIND_VALUE);
+    it = jsCreateMapIteratorInternal(context, thisValue, JS_ITERATOR_KIND_VALUE);
     if (!it)
         return JS_EXCEPTION;
     for(;;) {
-        it->idx++;
-        if (it->idx >= s->record_total)
+        it->index++;
+        if (it->index >= s->recordTotal)
             break;
-        mr = &s->records[it->idx];
+        mr = &s->records[it->index];
         if (!JS_IsUninitialized(mr->key)) {
             /* must duplicate in case the record is deleted */
-            args[1] = ctx->DupValue(mr->key);
+            arguments[1] = context->DupValue(mr->key);
             if (magic)
-                args[0] = args[1];
+                arguments[0] = arguments[1];
             else
-                args[0] = ctx->DupValue(mr->value);
-            args[2] = (JSValue)this_val;
-            ret = ctx->Call(func, this_arg, 3, (JSValueConst *)args);
-            ctx->FreeValue(args[0]);
+                arguments[0] = context->DupValue(mr->value);
+            arguments[2] = (JSValue)thisValue;
+            returnValue = context->Call(func, thisArgument, 3, (JSValueConst *)arguments);
+            context->FreeValue(arguments[0]);
             if (!magic)
-                ctx->FreeValue(args[1]);
-            if (JS_IsException(ret)) {
-                ctx->rt->FreeMapIteratorInternal(it);
+                context->FreeValue(arguments[1]);
+            if (JS_IsException(returnValue)) {
+                context->runtime->FreeMapIteratorInternal(it);
                 return JS_EXCEPTION;
             }
-            ctx->FreeValue(ret);
+            context->FreeValue(returnValue);
         }
     }
-    ctx->rt->FreeMapIteratorInternal(it);
+    context->runtime->FreeMapIteratorInternal(it);
     return JS_UNDEFINED;
 }
 
-JSValue js_object_groupBy(JSContext *ctx, JSValueConst this_val,
-                                 int argc, JSValueConst *argv, int is_map)
+JSValue js_object_groupBy(JSContext *context, JSValueConst thisValue,
+                                 int argumentCount, JSValueConst *argumentValues, int isMap)
 {
-    JSValueConst cb, args[2];
-    JSValue res, iter, next, groups, key, v, prop;
-    JSAtom key_atom = JS_ATOM_NULL;
-    int64_t idx;
+    JSValueConst cb, arguments[2];
+    JSValue result, iterator, next, groups, key, v, property;
+    JSAtom keyAtom = JS_ATOM_NULL;
+    int64_t index;
     BOOL done;
 
     // "is function?" check must be observed before argv[0] is accessed
-    cb = argv[1];
-    if (check_function(ctx, cb))
+    cb = argumentValues[1];
+    if (checkFunction(context, cb))
         return JS_EXCEPTION;
 
-    iter = ctx->GetIterator(argv[0], /*is_async*/FALSE);
-    if (JS_IsException(iter))
+    iterator = context->GetIterator(argumentValues[0], /*is_async*/FALSE);
+    if (JS_IsException(iterator))
         return JS_EXCEPTION;
 
     key = JS_UNDEFINED;
-    key_atom = JS_ATOM_NULL;
+    keyAtom = JS_ATOM_NULL;
     v = JS_UNDEFINED;
-    prop = JS_UNDEFINED;
+    property = JS_UNDEFINED;
     groups = JS_UNDEFINED;
 
-    next = ctx->GetProperty(iter, JS_ATOM_next);
+    next = context->GetProperty(iterator, JS_ATOM_next);
     if (JS_IsException(next))
         goto exception;
 
-    if (is_map) {
-        groups = js_map_constructor(ctx, JS_UNDEFINED, 0, NULL, 0);
+    if (isMap) {
+        groups = jsMapConstructor(context, JS_UNDEFINED, 0, NULL, 0);
     } else {
-        groups = ctx->NewObjectProto(JS_NULL);
+        groups = context->NewObjectProto(JS_NULL);
     }
     if (JS_IsException(groups))
         goto exception;
 
-    for (idx = 0; ; idx++) {
-        if (idx >= MAX_SAFE_INTEGER) {
-            ctx->ThrowTypeError("too many elements");
-            goto iterator_close_exception;
+    for (index = 0; ; index++) {
+        if (index >= MAX_SAFE_INTEGER) {
+            context->ThrowTypeError("too many elements");
+            goto iteratorCloseException;
         }
-        v = ctx->IteratorNext(iter, next, &done);
+        v = context->IteratorNext(iterator, next, &done);
         if (JS_IsException(v))
             goto exception;
         if (done)
             break; // v is JS_UNDEFINED
 
-        args[0] = v;
-        args[1] = ctx->NewInt64(idx);
-        key = ctx->Call(cb, ctx->global_obj, 2, args);
+        arguments[0] = v;
+        arguments[1] = context->NewInt64(index);
+        key = context->Call(cb, context->globalObject, 2, arguments);
         if (JS_IsException(key))
-            goto iterator_close_exception;
+            goto iteratorCloseException;
 
-        if (is_map) {
-            prop = js_map_get(ctx, groups, 1, (JSValueConst *)&key, 0);
+        if (isMap) {
+            property = jsMapGet(context, groups, 1, (JSValueConst *)&key, 0);
         } else {
-            key_atom = ctx->ValueToAtom(key);
-            ctx->FreeValue(key);
+            keyAtom = context->ValueToAtom(key);
+            context->FreeValue(key);
             key = JS_UNDEFINED;
-            if (key_atom == JS_ATOM_NULL)
-                goto iterator_close_exception;
-            prop = ctx->GetProperty(groups, key_atom);
+            if (keyAtom == JS_ATOM_NULL)
+                goto iteratorCloseException;
+            property = context->GetProperty(groups, keyAtom);
         }
-        if (JS_IsException(prop))
+        if (JS_IsException(property))
             goto exception;
 
-        if (JS_IsUndefined(prop)) {
-            prop = ctx->NewArray();
-            if (JS_IsException(prop))
+        if (JS_IsUndefined(property)) {
+            property = context->NewArray();
+            if (JS_IsException(property))
                 goto exception;
-            if (is_map) {
-                args[0] = key;
-                args[1] = prop;
-                res = js_map_set(ctx, groups, 2, args, 0);
-                if (JS_IsException(res))
+            if (isMap) {
+                arguments[0] = key;
+                arguments[1] = property;
+                result = jsMapSet(context, groups, 2, arguments, 0);
+                if (JS_IsException(result))
                     goto exception;
-                ctx->FreeValue(res);
+                context->FreeValue(result);
             } else {
-                if (JS_DefinePropertyValueC(ctx, groups, key_atom, prop,
+                if (JS_DefinePropertyValueC(context, groups, keyAtom, property,
                                            JS_PROP_C_W_E) < 0) {
                     goto exception;
                 }
             }
         }
-        res = js_array_push(ctx, prop, 1, (JSValueConst *)&v, /*unshift*/0);
-        if (JS_IsException(res))
+        result = jsArrayPush(context, property, 1, (JSValueConst *)&v, /*unshift*/0);
+        if (JS_IsException(result))
             goto exception;
         // res is an int64
 
-        ctx->FreeValue(prop);
-        ctx->FreeValue(key);
-        ctx->FreeAtom(key_atom);
-        ctx->FreeValue(v);
-        prop = JS_UNDEFINED;
+        context->FreeValue(property);
+        context->FreeValue(key);
+        context->FreeAtom(keyAtom);
+        context->FreeValue(v);
+        property = JS_UNDEFINED;
         key = JS_UNDEFINED;
-        key_atom = JS_ATOM_NULL;
+        keyAtom = JS_ATOM_NULL;
         v = JS_UNDEFINED;
     }
 
-    ctx->FreeValue(iter);
-    ctx->FreeValue(next);
+    context->FreeValue(iterator);
+    context->FreeValue(next);
     return groups;
 
- iterator_close_exception:
-    ctx->IteratorClose(iter, TRUE);
+ iteratorCloseException:
+    context->IteratorClose(iterator, TRUE);
  exception:
-    ctx->FreeAtom(key_atom);
-    ctx->FreeValue(prop);
-    ctx->FreeValue(key);
-    ctx->FreeValue(v);
-    ctx->FreeValue(groups);
-    ctx->FreeValue(iter);
-    ctx->FreeValue(next);
+    context->FreeAtom(keyAtom);
+    context->FreeValue(property);
+    context->FreeValue(key);
+    context->FreeValue(v);
+    context->FreeValue(groups);
+    context->FreeValue(iterator);
+    context->FreeValue(next);
     return JS_EXCEPTION;
 }
 
-void js_map_finalizer(JSRuntime *rt, JSValue val)
+void jsMapFinalizer(JSRuntime *runtime, JSValue value)
 {
     JSObject *p;
     JSMapState *s;
     int i;
     JSMapRecord *mr;
-    struct list_head *el, *el1;
+    struct listHead *el, *el1;
     
-    p = JS_VALUE_GET_OBJ(val);
-    s = p->u.map_state;
+    p = JS_VALUE_GET_OBJ(value);
+    s = p->u.mapState;
     if (s) {
         /* the map may be deleted before its iterators in case of
            cycle, hence we detach the iterators from the list here */
-        list_for_each_safe(el, el1, &s->iterators) {
-            JSMapIteratorData *it = list_entry(el, JSMapIteratorData, link);
+        listForEachSafe(el, el1, &s->iterators) {
+            JSMapIteratorData *it = listEntry(el, JSMapIteratorData, link);
             it->link.prev = NULL;
             it->link.next = NULL;
         }
 
-        for(i = 0; i < s->record_total; i++) {
+        for(i = 0; i < s->recordTotal; i++) {
             mr = &s->records[i];
             if (JS_IsUninitialized(mr->key))
                 continue;
-            if (s->is_weak)
-                rt->WeakrefFree(mr->key);
+            if (s->isWeak)
+                runtime->WeakrefFree(mr->key);
             else
-                rt->FreeValue(mr->key);
-            rt->FreeValue(mr->value);
+                runtime->FreeValue(mr->key);
+            runtime->FreeValue(mr->value);
         }
-        rt->Free(s->records);
-        rt->Free(s->hash_table);
-        if (s->is_weak) {
-            list_del(&s->weakref_header.link);
+        runtime->Free(s->records);
+        runtime->Free(s->hash_table);
+        if (s->isWeak) {
+            listDel(&s->weakrefHeader.link);
         }
-        rt->Free(s);
+        runtime->Free(s);
     }
 }
 
-void js_map_mark(JSRuntime *rt, JSValueConst val, JS_MarkFunc *mark_func)
+void jsMapMark(JSRuntime *runtime, JSValueConst value, JS_MarkFunc *markFunction)
 {
-    JSObject *p = JS_VALUE_GET_OBJ(val);
+    JSObject *p = JS_VALUE_GET_OBJ(value);
     JSMapState *s;
     int i;
     JSMapRecord *mr;
 
-    s = p->u.map_state;
+    s = p->u.mapState;
     if (s) {
-        for(i = 0; i < s->record_total; i++) {
+        for(i = 0; i < s->recordTotal; i++) {
             mr = &s->records[i];
             if (JS_IsUninitialized(mr->key))
                 continue;
-            if (!s->is_weak)
-                rt->MarkValue(mr->key, mark_func);
-            rt->MarkValue(mr->value, mark_func);
+            if (!s->isWeak)
+                runtime->MarkValue(mr->key, markFunction);
+            runtime->MarkValue(mr->value, markFunction);
         }
     }
 }
 
 /* Map Iterator */
 
-void js_map_iterator_finalizer(JSRuntime *rt, JSValue val)
+void jsMapIteratorFinalizer(JSRuntime *runtime, JSValue value)
 {
     JSObject *p;
     JSMapIteratorData *it;
 
-    p = JS_VALUE_GET_OBJ(val);
-    it = p->u.map_iterator_data;
+    p = JS_VALUE_GET_OBJ(value);
+    it = p->u.mapIteratorData;
     if (it)
-        rt->FreeMapIteratorInternal(it);
+        runtime->FreeMapIteratorInternal(it);
 }
 
-void js_map_iterator_mark(JSRuntime *rt, JSValueConst val,
-                                 JS_MarkFunc *mark_func)
+void jsMapIteratorMark(JSRuntime *runtime, JSValueConst value,
+                                 JS_MarkFunc *markFunction)
 {
-    JSObject *p = JS_VALUE_GET_OBJ(val);
+    JSObject *p = JS_VALUE_GET_OBJ(value);
     JSMapIteratorData *it;
-    it = p->u.map_iterator_data;
+    it = p->u.mapIteratorData;
     if (it) {
-        rt->MarkValue(it->obj, mark_func);
+        runtime->MarkValue(it->object, markFunction);
     }
 }
 
-static JSValue js_create_map_iterator(JSContext *ctx, JSValueConst this_val,
-                                      int argc, JSValueConst *argv, int magic)
+static JSValue jsCreateMapIterator(JSContext *context, JSValueConst thisValue,
+                                      int argumentCount, JSValueConst *argumentValues, int magic)
 {
     JSIteratorKindEnum kind;
     JSMapState *s;
@@ -990,15 +990,15 @@ static JSValue js_create_map_iterator(JSContext *ctx, JSValueConst this_val,
 
     kind = (JSIteratorKindEnum)(magic >> 2);
     magic &= 3;
-    s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_MAP + magic);
+    s = (JSMapState *)context->GetOpaque2(thisValue, JS_CLASS_MAP + magic);
     if (!s)
         return JS_EXCEPTION;
-    enum_obj = ctx->NewObjectClass(JS_CLASS_MAP_ITERATOR + magic);
+    enum_obj = context->NewObjectClass(JS_CLASS_MAP_ITERATOR + magic);
     if (JS_IsException(enum_obj))
         goto fail;
-    it = js_create_map_iterator_internal(ctx, this_val, kind);
+    it = jsCreateMapIteratorInternal(context, thisValue, kind);
     if (!it) {
-        ctx->FreeValue(enum_obj);
+        context->FreeValue(enum_obj);
         goto fail;
     }
     JS_SetOpaque(enum_obj, it);
@@ -1007,81 +1007,81 @@ static JSValue js_create_map_iterator(JSContext *ctx, JSValueConst this_val,
     return JS_EXCEPTION;
 }
 
-static JSValue js_map_iterator_next(JSContext *ctx, JSValueConst this_val,
-                                    int argc, JSValueConst *argv,
+static JSValue jsMapIteratorNext(JSContext *context, JSValueConst thisValue,
+                                    int argumentCount, JSValueConst *argumentValues,
                                     BOOL *pdone, int magic)
 {
     JSMapIteratorData *it;
     JSMapState *s;
     JSMapRecord *mr;
 
-    it = (JSMapIteratorData *)ctx->GetOpaque2(this_val, JS_CLASS_MAP_ITERATOR + magic);
+    it = (JSMapIteratorData *)context->GetOpaque2(thisValue, JS_CLASS_MAP_ITERATOR + magic);
     if (!it) {
         *pdone = FALSE;
         return JS_EXCEPTION;
     }
-    if (JS_IsUndefined(it->obj))
+    if (JS_IsUndefined(it->object))
         goto done;
-    s = (JSMapState *)JS_GetOpaque(it->obj, JS_CLASS_MAP + magic);
+    s = (JSMapState *)JS_GetOpaque(it->object, JS_CLASS_MAP + magic);
     assert(s != NULL);
 
-    it->idx++;
+    it->index++;
     for(;;) {
-        if (it->idx >= s->record_total) {
+        if (it->index >= s->recordTotal) {
             /* no more record */
-            list_del(&it->link);
-            ctx->FreeValue(it->obj);
-            it->obj = JS_UNDEFINED;
+            listDel(&it->link);
+            context->FreeValue(it->object);
+            it->object = JS_UNDEFINED;
         done:
             /* end of enumeration */
             *pdone = TRUE;
             return JS_UNDEFINED;
         }
-        mr = &s->records[it->idx];
+        mr = &s->records[it->index];
         if (!JS_IsUninitialized(mr->key))
             break;
-        it->idx++;
+        it->index++;
     }
     *pdone = FALSE;
 
     if (it->kind == JS_ITERATOR_KIND_KEY) {
-        return ctx->DupValue(mr->key);
+        return context->DupValue(mr->key);
     } else {
-        JSValueConst args[2];
-        args[0] = mr->key;
+        JSValueConst arguments[2];
+        arguments[0] = mr->key;
         if (magic)
-            args[1] = mr->key;
+            arguments[1] = mr->key;
         else
-            args[1] = mr->value;
+            arguments[1] = mr->value;
         if (it->kind == JS_ITERATOR_KIND_VALUE) {
-            return ctx->DupValue(args[1]);
+            return context->DupValue(arguments[1]);
         } else {
-            return js_create_array(ctx, 2, args);
+            return jsCreateArray(context, 2, arguments);
         }
     }
 }
 
-static int get_set_record(JSContext *ctx, JSValueConst obj,
+static int getSetRecord(JSContext *context, JSValueConst object,
                           int64_t *psize, JSValue *phas, JSValue *pkeys)
 {
     JSMapState *s;
     int64_t size;
     JSValue has = JS_UNDEFINED, keys = JS_UNDEFINED;
     
-    s = (JSMapState *)JS_GetOpaque(obj, JS_CLASS_SET);
+    s = (JSMapState *)JS_GetOpaque(object, JS_CLASS_SET);
     if (s) {
-        size = map_get_size(s);
+        size = mapGetSize(s);
     } else {
         JSValue v;
         double d;
 
-        v = ctx->GetProperty(obj, JS_ATOM_size);
+        v = context->GetProperty(object, JS_ATOM_size);
         if (JS_IsException(v))
             goto exception;
-        if (JS_ToFloat64Free(ctx, &d, v) < 0)
+        if (JS_ToFloat64Free(context, &d, v) < 0)
             goto exception;
         if (isnan(d)) {
-            ctx->ThrowTypeError(".size is not a number");
+            context->ThrowTypeError(".size is not a number");
             goto exception;
         }
         if (d < INT64_MIN)
@@ -1091,32 +1091,32 @@ static int get_set_record(JSContext *ctx, JSValueConst obj,
         else
             size = (int64_t)d;
         if (size < 0) {
-            ctx->ThrowRangeError(".size must be positive");
+            context->ThrowRangeError(".size must be positive");
             goto exception;
         }
     }
 
-    has = ctx->GetProperty(obj, JS_ATOM_has);
+    has = context->GetProperty(object, JS_ATOM_has);
     if (JS_IsException(has))
         goto exception;
     if (JS_IsUndefined(has)) {
-        ctx->ThrowTypeError(".has is undefined");
+        context->ThrowTypeError(".has is undefined");
         goto exception;
     }
-    if (!JS_IsFunction(ctx, has)) {
-        ctx->ThrowTypeError(".has is not a function");
+    if (!JS_IsFunction(context, has)) {
+        context->ThrowTypeError(".has is not a function");
         goto exception;
     }
 
-    keys = ctx->GetProperty(obj, JS_ATOM_keys);
+    keys = context->GetProperty(object, JS_ATOM_keys);
     if (JS_IsException(keys))
         goto exception;
     if (JS_IsUndefined(keys)) {
-        ctx->ThrowTypeError(".keys is undefined");
+        context->ThrowTypeError(".keys is undefined");
         goto exception;
     }
-    if (!JS_IsFunction(ctx, keys)) {
-        ctx->ThrowTypeError(".keys is not a function");
+    if (!JS_IsFunction(context, keys)) {
+        context->ThrowTypeError(".keys is not a function");
         goto exception;
     }
     *psize = size;
@@ -1125,8 +1125,8 @@ static int get_set_record(JSContext *ctx, JSValueConst obj,
     return 0;
 
  exception:
-    ctx->FreeValue(has);
-    ctx->FreeValue(keys);
+    context->FreeValue(has);
+    context->FreeValue(keys);
     *psize = 0;
     *phas = JS_UNDEFINED;
     *pkeys = JS_UNDEFINED;
@@ -1134,137 +1134,137 @@ static int get_set_record(JSContext *ctx, JSValueConst obj,
 }
 
 /* copy 'this_val' in a new set without side effects */
-static JSValue js_copy_set(JSContext *ctx, JSValueConst this_val)
+static JSValue jsCopySet(JSContext *context, JSValueConst thisValue)
 {
     JSValue newset;
     JSMapState *s, *t;
     int i;
    
-    s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_SET);
+    s = (JSMapState *)context->GetOpaque2(thisValue, JS_CLASS_SET);
     if (!s)
         return JS_EXCEPTION;
 
-    newset = js_map_constructor(ctx, JS_UNDEFINED, 0, NULL, MAGIC_SET);
+    newset = jsMapConstructor(context, JS_UNDEFINED, 0, NULL, MAGIC_SET);
     if (JS_IsException(newset))
         return JS_EXCEPTION;
     t = (JSMapState *)JS_GetOpaque(newset, JS_CLASS_SET);
 
     // can't clone this_val using js_map_constructor(),
     // test262 mandates we don't call the .add method
-    for(i = 0; i < s->record_total; i++) {
+    for(i = 0; i < s->recordTotal; i++) {
         JSMapRecord *mr = &s->records[i];
         if (JS_IsUninitialized(mr->key))
             continue;
-        if (!set_add_record(ctx, t, mr->key))
+        if (!setAddRecord(context, t, mr->key))
             goto exception;
     }
     return newset;
  exception:
-    ctx->FreeValue(newset);
+    context->FreeValue(newset);
     return JS_EXCEPTION;
 }
 
-static JSValue js_set_isDisjointFrom(JSContext *ctx, JSValueConst this_val,
-                                     int argc, JSValueConst *argv)
+static JSValue js_set_isDisjointFrom(JSContext *context, JSValueConst thisValue,
+                                     int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue item, iter, keys, has, next, rv, rval;
+    JSValue item, iterator, keys, has, next, rv, rval;
     int done;
     BOOL found;
     JSMapState *s;
     int64_t size;
     int ok;
 
-    iter = JS_UNDEFINED;
+    iterator = JS_UNDEFINED;
     next = JS_UNDEFINED;
     rval = JS_EXCEPTION;
-    s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_SET);
+    s = (JSMapState *)context->GetOpaque2(thisValue, JS_CLASS_SET);
     if (!s)
         return JS_EXCEPTION;
-    if (get_set_record(ctx, argv[0], &size, &has, &keys) < 0)
+    if (getSetRecord(context, argumentValues[0], &size, &has, &keys) < 0)
         goto exception;
-    if (map_get_size(s) <= size) {
-        iter = js_create_map_iterator(ctx, this_val, 0, NULL, MAGIC_SET);
-        if (JS_IsException(iter))
+    if (mapGetSize(s) <= size) {
+        iterator = jsCreateMapIterator(context, thisValue, 0, NULL, MAGIC_SET);
+        if (JS_IsException(iterator))
             goto exception;
         found = FALSE;
         do {
-            item = js_map_iterator_next(ctx, iter, 0, NULL, &done, MAGIC_SET);
+            item = jsMapIteratorNext(context, iterator, 0, NULL, &done, MAGIC_SET);
             if (JS_IsException(item))
                 goto exception;
             if (done) // item is JS_UNDEFINED
                 break;
-            rv = ctx->Call(has, argv[0], 1, (JSValueConst *)&item);
-            ctx->FreeValue(item);
-            ok = JS_ToBoolFree(ctx, rv); // returns -1 if rv is JS_EXCEPTION
+            rv = context->Call(has, argumentValues[0], 1, (JSValueConst *)&item);
+            context->FreeValue(item);
+            ok = JS_ToBoolFree(context, rv); // returns -1 if rv is JS_EXCEPTION
             if (ok < 0)
                 goto exception;
             found = (ok > 0);
         } while (!found);
     } else {
-        iter = ctx->Call(keys, argv[0], 0, NULL);
-        if (JS_IsException(iter))
+        iterator = context->Call(keys, argumentValues[0], 0, NULL);
+        if (JS_IsException(iterator))
             goto exception;
-        next = ctx->GetProperty(iter, JS_ATOM_next);
+        next = context->GetProperty(iterator, JS_ATOM_next);
         if (JS_IsException(next))
             goto exception;
         found = FALSE;
         for(;;) {
-            item = ctx->IteratorNext(iter, next, &done);
+            item = context->IteratorNext(iterator, next, &done);
             if (JS_IsException(item))
                 goto exception;
             if (done) // item is JS_UNDEFINED
                 break;
-            item = map_normalize_key(ctx, item);
-            found = (NULL != map_find_record(ctx, s, item));
-            ctx->FreeValue(item);
+            item = mapNormalizeKey(context, item);
+            found = (NULL != mapFindRecord(context, s, item));
+            context->FreeValue(item);
             if (found) {
-                ctx->IteratorClose(iter, FALSE);
+                context->IteratorClose(iterator, FALSE);
                 break;
             }
         }
     }
     rval = !found ? JS_TRUE : JS_FALSE;
 exception:
-    ctx->FreeValue(has);
-    ctx->FreeValue(keys);
-    ctx->FreeValue(iter);
-    ctx->FreeValue(next);
+    context->FreeValue(has);
+    context->FreeValue(keys);
+    context->FreeValue(iterator);
+    context->FreeValue(next);
     return rval;
 }
 
-static JSValue js_set_isSubsetOf(JSContext *ctx, JSValueConst this_val,
-                                 int argc, JSValueConst *argv)
+static JSValue js_set_isSubsetOf(JSContext *context, JSValueConst thisValue,
+                                 int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue item, iter, keys, has, next, rv, rval;
+    JSValue item, iterator, keys, has, next, rv, rval;
     BOOL found;
     JSMapState *s;
     int64_t size;
     int done, ok;
 
-    iter = JS_UNDEFINED;
+    iterator = JS_UNDEFINED;
     next = JS_UNDEFINED;
     rval = JS_EXCEPTION;
-    s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_SET);
+    s = (JSMapState *)context->GetOpaque2(thisValue, JS_CLASS_SET);
     if (!s)
         return JS_EXCEPTION;
-    if (get_set_record(ctx, argv[0], &size, &has, &keys) < 0)
+    if (getSetRecord(context, argumentValues[0], &size, &has, &keys) < 0)
         goto exception;
     found = FALSE;
-    if (map_get_size(s) > size)
+    if (mapGetSize(s) > size)
         goto fini;
-    iter = js_create_map_iterator(ctx, this_val, 0, NULL, MAGIC_SET);
-    if (JS_IsException(iter))
+    iterator = jsCreateMapIterator(context, thisValue, 0, NULL, MAGIC_SET);
+    if (JS_IsException(iterator))
         goto exception;
     found = TRUE;
     do {
-        item = js_map_iterator_next(ctx, iter, 0, NULL, &done, MAGIC_SET);
+        item = jsMapIteratorNext(context, iterator, 0, NULL, &done, MAGIC_SET);
         if (JS_IsException(item))
             goto exception;
         if (done) // item is JS_UNDEFINED
             break;
-        rv = ctx->Call(has, argv[0], 1, (JSValueConst *)&item);
-        ctx->FreeValue(item);
-        ok = JS_ToBoolFree(ctx, rv); // returns -1 if rv is JS_EXCEPTION
+        rv = context->Call(has, argumentValues[0], 1, (JSValueConst *)&item);
+        context->FreeValue(item);
+        ok = JS_ToBoolFree(context, rv); // returns -1 if rv is JS_EXCEPTION
         if (ok < 0)
             goto exception;
         found = (ok > 0);
@@ -1272,138 +1272,138 @@ static JSValue js_set_isSubsetOf(JSContext *ctx, JSValueConst this_val,
 fini:
     rval = found ? JS_TRUE : JS_FALSE;
 exception:
-    ctx->FreeValue(has);
-    ctx->FreeValue(keys);
-    ctx->FreeValue(iter);
-    ctx->FreeValue(next);
+    context->FreeValue(has);
+    context->FreeValue(keys);
+    context->FreeValue(iterator);
+    context->FreeValue(next);
     return rval;
 }
 
-static JSValue js_set_isSupersetOf(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv)
+static JSValue js_set_isSupersetOf(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue item, iter, keys, has, next, rval;
+    JSValue item, iterator, keys, has, next, rval;
     int done;
     BOOL found;
     JSMapState *s;
     int64_t size;
 
-    iter = JS_UNDEFINED;
+    iterator = JS_UNDEFINED;
     next = JS_UNDEFINED;
     rval = JS_EXCEPTION;
-    s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_SET);
+    s = (JSMapState *)context->GetOpaque2(thisValue, JS_CLASS_SET);
     if (!s)
         return JS_EXCEPTION;
-    if (get_set_record(ctx, argv[0], &size, &has, &keys) < 0)
+    if (getSetRecord(context, argumentValues[0], &size, &has, &keys) < 0)
         goto exception;
     found = FALSE;
-    if (map_get_size(s) < size)
+    if (mapGetSize(s) < size)
         goto fini;
-    iter = ctx->Call(keys, argv[0], 0, NULL);
-    if (JS_IsException(iter))
+    iterator = context->Call(keys, argumentValues[0], 0, NULL);
+    if (JS_IsException(iterator))
         goto exception;
-    next = ctx->GetProperty(iter, JS_ATOM_next);
+    next = context->GetProperty(iterator, JS_ATOM_next);
     if (JS_IsException(next))
         goto exception;
     found = TRUE;
     for(;;) {
-        item = ctx->IteratorNext(iter, next, &done);
+        item = context->IteratorNext(iterator, next, &done);
         if (JS_IsException(item))
             goto exception;
         if (done) // item is JS_UNDEFINED
             break;
-        item = map_normalize_key(ctx, item);
-        found = (NULL != map_find_record(ctx, s, item));
-        ctx->FreeValue(item);
+        item = mapNormalizeKey(context, item);
+        found = (NULL != mapFindRecord(context, s, item));
+        context->FreeValue(item);
         if (!found) {
-            ctx->IteratorClose(iter, FALSE);
+            context->IteratorClose(iterator, FALSE);
             break;
         }
     }
 fini:
     rval = found ? JS_TRUE : JS_FALSE;
 exception:
-    ctx->FreeValue(has);
-    ctx->FreeValue(keys);
-    ctx->FreeValue(iter);
-    ctx->FreeValue(next);
+    context->FreeValue(has);
+    context->FreeValue(keys);
+    context->FreeValue(iterator);
+    context->FreeValue(next);
     return rval;
 }
 
-static JSValue js_set_intersection(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv)
+static JSValue jsSetIntersection(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue newset, item, iter, keys, has, next, rv;
+    JSValue newset, item, iterator, keys, has, next, rv;
     JSMapState *s, *t;
     JSMapRecord *mr;
     int64_t size;
     int done, ok;
 
-    iter = JS_UNDEFINED;
+    iterator = JS_UNDEFINED;
     next = JS_UNDEFINED;
     newset = JS_UNDEFINED;
-    s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_SET);
+    s = (JSMapState *)context->GetOpaque2(thisValue, JS_CLASS_SET);
     if (!s)
         return JS_EXCEPTION;
-    if (get_set_record(ctx, argv[0], &size, &has, &keys) < 0)
+    if (getSetRecord(context, argumentValues[0], &size, &has, &keys) < 0)
         goto exception;
-    if (map_get_size(s) > size) {
-        iter = ctx->Call(keys, argv[0], 0, NULL);
-        if (JS_IsException(iter))
+    if (mapGetSize(s) > size) {
+        iterator = context->Call(keys, argumentValues[0], 0, NULL);
+        if (JS_IsException(iterator))
             goto exception;
-        next = ctx->GetProperty(iter, JS_ATOM_next);
+        next = context->GetProperty(iterator, JS_ATOM_next);
         if (JS_IsException(next))
             goto exception;
-        newset = js_map_constructor(ctx, JS_UNDEFINED, 0, NULL, MAGIC_SET);
+        newset = jsMapConstructor(context, JS_UNDEFINED, 0, NULL, MAGIC_SET);
         if (JS_IsException(newset))
             goto exception;
         t = (JSMapState *)JS_GetOpaque(newset, JS_CLASS_SET);
         for (;;) {
-            item = ctx->IteratorNext(iter, next, &done);
+            item = context->IteratorNext(iterator, next, &done);
             if (JS_IsException(item))
                 goto exception;
             if (done) // item is JS_UNDEFINED
                 break;
-            item = map_normalize_key(ctx, item);
-            if (!map_find_record(ctx, s, item)) {
-                ctx->FreeValue(item);
-            } else if (map_find_record(ctx, t, item)) {
-                ctx->FreeValue(item); // no duplicates
+            item = mapNormalizeKey(context, item);
+            if (!mapFindRecord(context, s, item)) {
+                context->FreeValue(item);
+            } else if (mapFindRecord(context, t, item)) {
+                context->FreeValue(item); // no duplicates
             } else {
-                mr = set_add_record(ctx, t, item);
-                ctx->FreeValue(item);
+                mr = setAddRecord(context, t, item);
+                context->FreeValue(item);
                 if (!mr)
                     goto exception;
             }
         }
     } else {
-        iter = js_create_map_iterator(ctx, this_val, 0, NULL, MAGIC_SET);
-        if (JS_IsException(iter))
+        iterator = jsCreateMapIterator(context, thisValue, 0, NULL, MAGIC_SET);
+        if (JS_IsException(iterator))
             goto exception;
-        newset = js_map_constructor(ctx, JS_UNDEFINED, 0, NULL, MAGIC_SET);
+        newset = jsMapConstructor(context, JS_UNDEFINED, 0, NULL, MAGIC_SET);
         if (JS_IsException(newset))
             goto exception;
         t = (JSMapState *)JS_GetOpaque(newset, JS_CLASS_SET);
         for (;;) {
-            item = js_map_iterator_next(ctx, iter, 0, NULL, &done, MAGIC_SET);
+            item = jsMapIteratorNext(context, iterator, 0, NULL, &done, MAGIC_SET);
             if (JS_IsException(item))
                 goto exception;
             if (done) // item is JS_UNDEFINED
                 break;
-            rv = ctx->Call(has, argv[0], 1, (JSValueConst *)&item);
-            ok = JS_ToBoolFree(ctx, rv); // returns -1 if rv is JS_EXCEPTION
+            rv = context->Call(has, argumentValues[0], 1, (JSValueConst *)&item);
+            ok = JS_ToBoolFree(context, rv); // returns -1 if rv is JS_EXCEPTION
             if (ok > 0) {
-                item = map_normalize_key(ctx, item);
-                if (map_find_record(ctx, t, item)) {
-                    ctx->FreeValue(item); // no duplicates
+                item = mapNormalizeKey(context, item);
+                if (mapFindRecord(context, t, item)) {
+                    context->FreeValue(item); // no duplicates
                 } else {
-                    mr = set_add_record(ctx, t, item);
-                    ctx->FreeValue(item);
+                    mr = setAddRecord(context, t, item);
+                    context->FreeValue(item);
                     if (!mr)
                         goto exception;
                 }
             } else {
-                ctx->FreeValue(item);
+                context->FreeValue(item);
                 if (ok < 0)
                     goto exception;
             }
@@ -1411,120 +1411,120 @@ static JSValue js_set_intersection(JSContext *ctx, JSValueConst this_val,
     }
     goto fini;
 exception:
-    ctx->FreeValue(newset);
+    context->FreeValue(newset);
     newset = JS_EXCEPTION;
 fini:
-    ctx->FreeValue(has);
-    ctx->FreeValue(keys);
-    ctx->FreeValue(iter);
-    ctx->FreeValue(next);
+    context->FreeValue(has);
+    context->FreeValue(keys);
+    context->FreeValue(iterator);
+    context->FreeValue(next);
     return newset;
 }
 
-static JSValue js_set_difference(JSContext *ctx, JSValueConst this_val,
-                                 int argc, JSValueConst *argv)
+static JSValue jsSetDifference(JSContext *context, JSValueConst thisValue,
+                                 int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue newset, item, iter, keys, has, next, rv;
+    JSValue newset, item, iterator, keys, has, next, rv;
     JSMapState *s, *t;
     int64_t size;
     int done;
     int ok;
 
-    iter = JS_UNDEFINED;
+    iterator = JS_UNDEFINED;
     next = JS_UNDEFINED;
     newset = JS_UNDEFINED;
-    s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_SET);
+    s = (JSMapState *)context->GetOpaque2(thisValue, JS_CLASS_SET);
     if (!s)
         return JS_EXCEPTION;
-    if (get_set_record(ctx, argv[0], &size, &has, &keys) < 0)
+    if (getSetRecord(context, argumentValues[0], &size, &has, &keys) < 0)
         goto exception;
 
-    newset = js_copy_set(ctx, this_val);
+    newset = jsCopySet(context, thisValue);
     if (JS_IsException(newset))
         goto exception;
     t = (JSMapState *)JS_GetOpaque(newset, JS_CLASS_SET);
     
-    if (map_get_size(s) <= size) {
-        iter = js_create_map_iterator(ctx, newset, 0, NULL, MAGIC_SET);
-        if (JS_IsException(iter))
+    if (mapGetSize(s) <= size) {
+        iterator = jsCreateMapIterator(context, newset, 0, NULL, MAGIC_SET);
+        if (JS_IsException(iterator))
             goto exception;
         for (;;) {
-            item = js_map_iterator_next(ctx, iter, 0, NULL, &done, MAGIC_SET);
+            item = jsMapIteratorNext(context, iterator, 0, NULL, &done, MAGIC_SET);
             if (JS_IsException(item))
                 goto exception;
             if (done) // item is JS_UNDEFINED
                 break;
-            rv = ctx->Call(has, argv[0], 1, (JSValueConst *)&item);
-            ok = JS_ToBoolFree(ctx, rv); // returns -1 if rv is JS_EXCEPTION
+            rv = context->Call(has, argumentValues[0], 1, (JSValueConst *)&item);
+            ok = JS_ToBoolFree(context, rv); // returns -1 if rv is JS_EXCEPTION
             if (ok < 0) {
-                ctx->FreeValue(item);
+                context->FreeValue(item);
                 goto exception;
             }
             if (ok) {
-                map_delete_record(ctx, t, item);
+                mapDeleteRecord(context, t, item);
             }
-            ctx->FreeValue(item);
+            context->FreeValue(item);
         }
     } else {
-        iter = ctx->Call(keys, argv[0], 0, NULL);
-        if (JS_IsException(iter))
+        iterator = context->Call(keys, argumentValues[0], 0, NULL);
+        if (JS_IsException(iterator))
             goto exception;
-        next = ctx->GetProperty(iter, JS_ATOM_next);
+        next = context->GetProperty(iterator, JS_ATOM_next);
         if (JS_IsException(next))
             goto exception;
         for (;;) {
-            item = ctx->IteratorNext(iter, next, &done);
+            item = context->IteratorNext(iterator, next, &done);
             if (JS_IsException(item))
                 goto exception;
             if (done) // item is JS_UNDEFINED
                 break;
-            map_delete_record(ctx, t, item);
-            ctx->FreeValue(item);
+            mapDeleteRecord(context, t, item);
+            context->FreeValue(item);
         }
     }
     goto fini;
 exception:
-    ctx->FreeValue(newset);
+    context->FreeValue(newset);
     newset = JS_EXCEPTION;
 fini:
-    ctx->FreeValue(has);
-    ctx->FreeValue(keys);
-    ctx->FreeValue(iter);
-    ctx->FreeValue(next);
+    context->FreeValue(has);
+    context->FreeValue(keys);
+    context->FreeValue(iterator);
+    context->FreeValue(next);
     return newset;
 }
 
-static JSValue js_set_symmetricDifference(JSContext *ctx, JSValueConst this_val,
-                                          int argc, JSValueConst *argv)
+static JSValue js_set_symmetricDifference(JSContext *context, JSValueConst thisValue,
+                                          int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue newset, item, iter, next, has, keys;
+    JSValue newset, item, iterator, next, has, keys;
     JSMapState *s, *t;
     JSMapRecord *mr;
     int64_t size;
     int done;
     BOOL present;
 
-    s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_SET);
+    s = (JSMapState *)context->GetOpaque2(thisValue, JS_CLASS_SET);
     if (!s)
         return JS_EXCEPTION;
-    if (get_set_record(ctx, argv[0], &size, &has, &keys) < 0)
+    if (getSetRecord(context, argumentValues[0], &size, &has, &keys) < 0)
         return JS_EXCEPTION;
-    ctx->FreeValue(has);
+    context->FreeValue(has);
 
     next = JS_UNDEFINED;
     newset = JS_UNDEFINED;
-    iter = ctx->Call(keys, argv[0], 0, NULL);
-    if (JS_IsException(iter))
+    iterator = context->Call(keys, argumentValues[0], 0, NULL);
+    if (JS_IsException(iterator))
         goto exception;
-    next = ctx->GetProperty(iter, JS_ATOM_next);
+    next = context->GetProperty(iterator, JS_ATOM_next);
     if (JS_IsException(next))
         goto exception;
-    newset = js_copy_set(ctx, this_val);
+    newset = jsCopySet(context, thisValue);
     if (JS_IsException(newset))
         goto exception;
     t = (JSMapState *)JS_GetOpaque(newset, JS_CLASS_SET);
     for (;;) {
-        item = ctx->IteratorNext(iter, next, &done);
+        item = context->IteratorNext(iterator, next, &done);
         if (JS_IsException(item))
             goto exception;
         if (done) // item is JS_UNDEFINED
@@ -1537,217 +1537,217 @@ static JSValue js_set_symmetricDifference(JSContext *ctx, JSValueConst this_val,
         // - if item misses in |this| and |new|, add to |new|
         // - if item exists in |new| but misses in |this|, *don't* add it,
         //   mutating iterator erased it
-        item = map_normalize_key(ctx, item);
-        present = (NULL != map_find_record(ctx, s, item));
-        mr = map_find_record(ctx, t, item);
+        item = mapNormalizeKey(context, item);
+        present = (NULL != mapFindRecord(context, s, item));
+        mr = mapFindRecord(context, t, item);
         if (present) {
-            map_delete_record(ctx, t, item);
-            ctx->FreeValue(item);
+            mapDeleteRecord(context, t, item);
+            context->FreeValue(item);
         } else if (mr) {
-            ctx->FreeValue(item);
+            context->FreeValue(item);
         } else {
-            mr = set_add_record(ctx, t, item);
-            ctx->FreeValue(item);
+            mr = setAddRecord(context, t, item);
+            context->FreeValue(item);
             if (!mr)
                 goto exception;
         }
     }
     goto fini;
 exception:
-    ctx->FreeValue(newset);
+    context->FreeValue(newset);
     newset = JS_EXCEPTION;
 fini:
-    ctx->FreeValue(next);
-    ctx->FreeValue(iter);
-    ctx->FreeValue(keys);
+    context->FreeValue(next);
+    context->FreeValue(iterator);
+    context->FreeValue(keys);
     return newset;
 }
 
-static JSValue js_set_union(JSContext *ctx, JSValueConst this_val,
-                            int argc, JSValueConst *argv)
+static JSValue jsSetUnion(JSContext *context, JSValueConst thisValue,
+                            int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue newset, item, iter, next, has, keys, rv;
+    JSValue newset, item, iterator, next, has, keys, rv;
     JSMapState *s;
     int64_t size;
     int done;
 
-    s = (JSMapState *)ctx->GetOpaque2(this_val, JS_CLASS_SET);
+    s = (JSMapState *)context->GetOpaque2(thisValue, JS_CLASS_SET);
     if (!s)
         return JS_EXCEPTION;
-    if (get_set_record(ctx, argv[0], &size, &has, &keys) < 0)
+    if (getSetRecord(context, argumentValues[0], &size, &has, &keys) < 0)
         return JS_EXCEPTION;
-    ctx->FreeValue(has);
+    context->FreeValue(has);
 
     next = JS_UNDEFINED;
     newset = JS_UNDEFINED;
-    iter = ctx->Call(keys, argv[0], 0, NULL);
-    if (JS_IsException(iter))
+    iterator = context->Call(keys, argumentValues[0], 0, NULL);
+    if (JS_IsException(iterator))
         goto exception;
-    next = ctx->GetProperty(iter, JS_ATOM_next);
+    next = context->GetProperty(iterator, JS_ATOM_next);
     if (JS_IsException(next))
         goto exception;
 
-    newset = js_copy_set(ctx, this_val);
+    newset = jsCopySet(context, thisValue);
     if (JS_IsException(newset))
         goto exception;
 
     for (;;) {
-        item = ctx->IteratorNext(iter, next, &done);
+        item = context->IteratorNext(iterator, next, &done);
         if (JS_IsException(item))
             goto exception;
         if (done) // item is JS_UNDEFINED
             break;
-        rv = js_map_set(ctx, newset, 1, (JSValueConst *)&item, MAGIC_SET);
-        ctx->FreeValue(item);
+        rv = jsMapSet(context, newset, 1, (JSValueConst *)&item, MAGIC_SET);
+        context->FreeValue(item);
         if (JS_IsException(rv))
             goto exception;
-        ctx->FreeValue(rv);
+        context->FreeValue(rv);
     }
     goto fini;
 exception:
-    ctx->FreeValue(newset);
+    context->FreeValue(newset);
     newset = JS_EXCEPTION;
 fini:
-    ctx->FreeValue(next);
-    ctx->FreeValue(iter);
-    ctx->FreeValue(keys);
+    context->FreeValue(next);
+    context->FreeValue(iterator);
+    context->FreeValue(keys);
     return newset;
 }
 
-static const JSCFunctionListEntry js_map_funcs[] = {
+static const JSCFunctionListEntry jsMapFunctions[] = {
     JS_CFUNC_MAGIC_DEF("groupBy", 2, js_object_groupBy, 1 ),
-    JS_CGETSET_DEF("[Symbol.species]", js_get_this, NULL ),
+    JS_CGETSET_DEF("[Symbol.species]", jsGetThis, NULL ),
 };
 
-static const JSCFunctionListEntry js_map_proto_funcs[] = {
-    JS_CFUNC_MAGIC_DEF("set", 2, js_map_set, 0 ),
-    JS_CFUNC_MAGIC_DEF("get", 1, js_map_get, 0 ),
+static const JSCFunctionListEntry jsMapPrototypeFunctions[] = {
+    JS_CFUNC_MAGIC_DEF("set", 2, jsMapSet, 0 ),
+    JS_CFUNC_MAGIC_DEF("get", 1, jsMapGet, 0 ),
     JS_CFUNC_MAGIC_DEF("getOrInsert", 2, js_map_getOrInsert,
                        (JS_CLASS_MAP << 1) | /*computed*/FALSE ),
     JS_CFUNC_MAGIC_DEF("getOrInsertComputed", 2, js_map_getOrInsert,
                        (JS_CLASS_MAP << 1) | /*computed*/TRUE ),
-    JS_CFUNC_MAGIC_DEF("has", 1, js_map_has, 0 ),
-    JS_CFUNC_MAGIC_DEF("delete", 1, js_map_delete, 0 ),
-    JS_CFUNC_MAGIC_DEF("clear", 0, js_map_clear, 0 ),
-    JS_CGETSET_MAGIC_DEF("size", js_map_get_size, NULL, 0),
+    JS_CFUNC_MAGIC_DEF("has", 1, jsMapHas, 0 ),
+    JS_CFUNC_MAGIC_DEF("delete", 1, jsMapDelete, 0 ),
+    JS_CFUNC_MAGIC_DEF("clear", 0, jsMapClear, 0 ),
+    JS_CGETSET_MAGIC_DEF("size", jsMapGetSize, NULL, 0),
     JS_CFUNC_MAGIC_DEF("forEach", 1, js_map_forEach, 0 ),
-    JS_CFUNC_MAGIC_DEF("values", 0, js_create_map_iterator, (JS_ITERATOR_KIND_VALUE << 2) | 0 ),
-    JS_CFUNC_MAGIC_DEF("keys", 0, js_create_map_iterator, (JS_ITERATOR_KIND_KEY << 2) | 0 ),
-    JS_CFUNC_MAGIC_DEF("entries", 0, js_create_map_iterator, (JS_ITERATOR_KIND_KEY_AND_VALUE << 2) | 0 ),
+    JS_CFUNC_MAGIC_DEF("values", 0, jsCreateMapIterator, (JS_ITERATOR_KIND_VALUE << 2) | 0 ),
+    JS_CFUNC_MAGIC_DEF("keys", 0, jsCreateMapIterator, (JS_ITERATOR_KIND_KEY << 2) | 0 ),
+    JS_CFUNC_MAGIC_DEF("entries", 0, jsCreateMapIterator, (JS_ITERATOR_KIND_KEY_AND_VALUE << 2) | 0 ),
     JS_ALIAS_DEF("[Symbol.iterator]", "entries" ),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Map", JS_PROP_CONFIGURABLE ),
 };
 
-static const JSCFunctionListEntry js_map_iterator_proto_funcs[] = {
-    JS_ITERATOR_NEXT_DEF("next", 0, js_map_iterator_next, 0 ),
+static const JSCFunctionListEntry jsMapIteratorPrototypeFunctions[] = {
+    JS_ITERATOR_NEXT_DEF("next", 0, jsMapIteratorNext, 0 ),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Map Iterator", JS_PROP_CONFIGURABLE ),
 };
 
-static const JSCFunctionListEntry js_set_proto_funcs[] = {
-    JS_CFUNC_MAGIC_DEF("add", 1, js_map_set, MAGIC_SET ),
-    JS_CFUNC_MAGIC_DEF("has", 1, js_map_has, MAGIC_SET ),
-    JS_CFUNC_MAGIC_DEF("delete", 1, js_map_delete, MAGIC_SET ),
-    JS_CFUNC_MAGIC_DEF("clear", 0, js_map_clear, MAGIC_SET ),
-    JS_CGETSET_MAGIC_DEF("size", js_map_get_size, NULL, MAGIC_SET ),
+static const JSCFunctionListEntry jsSetPrototypeFunctions[] = {
+    JS_CFUNC_MAGIC_DEF("add", 1, jsMapSet, MAGIC_SET ),
+    JS_CFUNC_MAGIC_DEF("has", 1, jsMapHas, MAGIC_SET ),
+    JS_CFUNC_MAGIC_DEF("delete", 1, jsMapDelete, MAGIC_SET ),
+    JS_CFUNC_MAGIC_DEF("clear", 0, jsMapClear, MAGIC_SET ),
+    JS_CGETSET_MAGIC_DEF("size", jsMapGetSize, NULL, MAGIC_SET ),
     JS_CFUNC_MAGIC_DEF("forEach", 1, js_map_forEach, MAGIC_SET ),
     JS_CFUNC_DEF("isDisjointFrom", 1, js_set_isDisjointFrom ),
     JS_CFUNC_DEF("isSubsetOf", 1, js_set_isSubsetOf ),
     JS_CFUNC_DEF("isSupersetOf", 1, js_set_isSupersetOf ),
-    JS_CFUNC_DEF("intersection", 1, js_set_intersection ),
-    JS_CFUNC_DEF("difference", 1, js_set_difference ),
+    JS_CFUNC_DEF("intersection", 1, jsSetIntersection ),
+    JS_CFUNC_DEF("difference", 1, jsSetDifference ),
     JS_CFUNC_DEF("symmetricDifference", 1, js_set_symmetricDifference ),
-    JS_CFUNC_DEF("union", 1, js_set_union ),
-    JS_CFUNC_MAGIC_DEF("values", 0, js_create_map_iterator, (JS_ITERATOR_KIND_KEY << 2) | MAGIC_SET ),
+    JS_CFUNC_DEF("union", 1, jsSetUnion ),
+    JS_CFUNC_MAGIC_DEF("values", 0, jsCreateMapIterator, (JS_ITERATOR_KIND_KEY << 2) | MAGIC_SET ),
     JS_ALIAS_DEF("keys", "values" ),
     JS_ALIAS_DEF("[Symbol.iterator]", "values" ),
-    JS_CFUNC_MAGIC_DEF("entries", 0, js_create_map_iterator, (JS_ITERATOR_KIND_KEY_AND_VALUE << 2) | MAGIC_SET ),
+    JS_CFUNC_MAGIC_DEF("entries", 0, jsCreateMapIterator, (JS_ITERATOR_KIND_KEY_AND_VALUE << 2) | MAGIC_SET ),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Set", JS_PROP_CONFIGURABLE ),
 };
 
-static const JSCFunctionListEntry js_set_iterator_proto_funcs[] = {
-    JS_ITERATOR_NEXT_DEF("next", 0, js_map_iterator_next, MAGIC_SET ),
+static const JSCFunctionListEntry jsSetIteratorPrototypeFunctions[] = {
+    JS_ITERATOR_NEXT_DEF("next", 0, jsMapIteratorNext, MAGIC_SET ),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Set Iterator", JS_PROP_CONFIGURABLE ),
 };
 
-static const JSCFunctionListEntry js_weak_map_proto_funcs[] = {
-    JS_CFUNC_MAGIC_DEF("set", 2, js_map_set, MAGIC_WEAK ),
-    JS_CFUNC_MAGIC_DEF("get", 1, js_map_get, MAGIC_WEAK ),
+static const JSCFunctionListEntry jsWeakMapPrototypeFunctions[] = {
+    JS_CFUNC_MAGIC_DEF("set", 2, jsMapSet, MAGIC_WEAK ),
+    JS_CFUNC_MAGIC_DEF("get", 1, jsMapGet, MAGIC_WEAK ),
     JS_CFUNC_MAGIC_DEF("getOrInsert", 2, js_map_getOrInsert,
                        (JS_CLASS_WEAKMAP << 1) | /*computed*/FALSE ),
     JS_CFUNC_MAGIC_DEF("getOrInsertComputed", 2, js_map_getOrInsert,
                        (JS_CLASS_WEAKMAP << 1) | /*computed*/TRUE ),
-    JS_CFUNC_MAGIC_DEF("has", 1, js_map_has, MAGIC_WEAK ),
-    JS_CFUNC_MAGIC_DEF("delete", 1, js_map_delete, MAGIC_WEAK ),
+    JS_CFUNC_MAGIC_DEF("has", 1, jsMapHas, MAGIC_WEAK ),
+    JS_CFUNC_MAGIC_DEF("delete", 1, jsMapDelete, MAGIC_WEAK ),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "WeakMap", JS_PROP_CONFIGURABLE ),
 };
 
-static const JSCFunctionListEntry js_weak_set_proto_funcs[] = {
-    JS_CFUNC_MAGIC_DEF("add", 1, js_map_set, MAGIC_SET | MAGIC_WEAK ),
-    JS_CFUNC_MAGIC_DEF("has", 1, js_map_has, MAGIC_SET | MAGIC_WEAK ),
-    JS_CFUNC_MAGIC_DEF("delete", 1, js_map_delete, MAGIC_SET | MAGIC_WEAK ),
+static const JSCFunctionListEntry jsWeakSetPrototypeFunctions[] = {
+    JS_CFUNC_MAGIC_DEF("add", 1, jsMapSet, MAGIC_SET | MAGIC_WEAK ),
+    JS_CFUNC_MAGIC_DEF("has", 1, jsMapHas, MAGIC_SET | MAGIC_WEAK ),
+    JS_CFUNC_MAGIC_DEF("delete", 1, jsMapDelete, MAGIC_SET | MAGIC_WEAK ),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "WeakSet", JS_PROP_CONFIGURABLE ),
 };
 
-static const JSCFunctionListEntry * const js_map_proto_funcs_ptr[6] = {
-    js_map_proto_funcs,
-    js_set_proto_funcs,
-    js_weak_map_proto_funcs,
-    js_weak_set_proto_funcs,
-    js_map_iterator_proto_funcs,
-    js_set_iterator_proto_funcs,
+static const JSCFunctionListEntry * const jsMapPrototypeFunctionsPointer[6] = {
+    jsMapPrototypeFunctions,
+    jsSetPrototypeFunctions,
+    jsWeakMapPrototypeFunctions,
+    jsWeakSetPrototypeFunctions,
+    jsMapIteratorPrototypeFunctions,
+    jsSetIteratorPrototypeFunctions,
 };
 
-static const uint8_t js_map_proto_funcs_count[6] = {
-    countof(js_map_proto_funcs),
-    countof(js_set_proto_funcs),
-    countof(js_weak_map_proto_funcs),
-    countof(js_weak_set_proto_funcs),
-    countof(js_map_iterator_proto_funcs),
-    countof(js_set_iterator_proto_funcs),
+static const uint8_t jsMapPrototypeFunctionsCount[6] = {
+    countof(jsMapPrototypeFunctions),
+    countof(jsSetPrototypeFunctions),
+    countof(jsWeakMapPrototypeFunctions),
+    countof(jsWeakSetPrototypeFunctions),
+    countof(jsMapIteratorPrototypeFunctions),
+    countof(jsSetIteratorPrototypeFunctions),
 };
 
 int JSContext::AddIntrinsicMapSet()
 {
-    JSContext *ctx = this;
+    JSContext *context = this;
     int i;
     JSValue obj1;
-    char buf[ATOM_GET_STR_BUF_SIZE];
+    char buffer[ATOM_GET_STR_BUF_SIZE];
 
     for(i = 0; i < 4; i++) {
         JSCFunctionType ft;
-        const char *name = JS_AtomGetStr(ctx, buf, sizeof(buf),
+        const char *name = JS_AtomGetStr(context, buffer, sizeof(buffer),
                                          JS_ATOM_Map + i);
-        ft.constructor_magic = js_map_constructor;
-        obj1 = ctx->NewCConstructor(JS_CLASS_MAP + i, CString::FromNul(name, CSTRING_MAX_LEN),
+        ft.constructor_magic = jsMapConstructor;
+        obj1 = context->NewCConstructor(JS_CLASS_MAP + i, CString::FromNul(name, CSTRING_MAX_LEN),
                                   ft.generic, 0, JS_CFUNC_constructor_magic, i,
                                   JS_UNDEFINED,
-                                  js_map_funcs, i < 2 ? countof(js_map_funcs) : 0,
-                                  js_map_proto_funcs_ptr[i], js_map_proto_funcs_count[i],
+                                  jsMapFunctions, i < 2 ? countof(jsMapFunctions) : 0,
+                                  jsMapPrototypeFunctionsPointer[i], jsMapPrototypeFunctionsCount[i],
                                   0);
         if (JS_IsException(obj1))
             return -1;
-        ctx->FreeValue(obj1);
+        context->FreeValue(obj1);
     }
 
     for(i = 0; i < 2; i++) {
-        ctx->class_proto[JS_CLASS_MAP_ITERATOR + i] =
-            JS_NewObjectProtoList(ctx, ctx->class_proto[JS_CLASS_ITERATOR], 
-                                  js_map_proto_funcs_ptr[i + 4],
-                                  js_map_proto_funcs_count[i + 4]);
-        if (JS_IsException(ctx->class_proto[JS_CLASS_MAP_ITERATOR + i]))
+        context->classPrototype[JS_CLASS_MAP_ITERATOR + i] =
+            JS_NewObjectProtoList(context, context->classPrototype[JS_CLASS_ITERATOR], 
+                                  jsMapPrototypeFunctionsPointer[i + 4],
+                                  jsMapPrototypeFunctionsCount[i + 4]);
+        if (JS_IsException(context->classPrototype[JS_CLASS_MAP_ITERATOR + i]))
             return -1;
     }
     return 0;
 }
 
 /* Generator */
-const JSCFunctionListEntry js_generator_function_proto_funcs[] = {
+const JSCFunctionListEntry jsGeneratorFunctionPrototypeFunctions[] = {
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "GeneratorFunction", JS_PROP_CONFIGURABLE),
 };
 
-const JSCFunctionListEntry js_generator_proto_funcs[] = {
-    JS_ITERATOR_NEXT_DEF("next", 1, js_generator_next, GEN_MAGIC_NEXT ),
-    JS_ITERATOR_NEXT_DEF("return", 1, js_generator_next, GEN_MAGIC_RETURN ),
-    JS_ITERATOR_NEXT_DEF("throw", 1, js_generator_next, GEN_MAGIC_THROW ),
+const JSCFunctionListEntry jsGeneratorPrototypeFunctions[] = {
+    JS_ITERATOR_NEXT_DEF("next", 1, jsGeneratorNext, GEN_MAGIC_NEXT ),
+    JS_ITERATOR_NEXT_DEF("return", 1, jsGeneratorNext, GEN_MAGIC_RETURN ),
+    JS_ITERATOR_NEXT_DEF("throw", 1, jsGeneratorNext, GEN_MAGIC_THROW ),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Generator", JS_PROP_CONFIGURABLE),
 };

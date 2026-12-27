@@ -22,36 +22,36 @@ struct Inst {
     int32_t imm;        /* immediate (RI, RRI) or jump offset in words,
                            relative to the next instruction (J, RJ, RRJ) */
     uint32_t k;         /* constant index (RK, RRK, direct call) */
-    uint32_t argc;      /* CALL: number of arguments */
+    uint32_t argumentCount;      /* CALL: number of arguments */
     uint32_t callee;    /* CALL: callee register */
     uint32_t thisreg;   /* CALL: this register (callm only) */
-    const uint32_t *args_words; /* CALL: packed argument registers */
-    int ic_word;        /* index of the inline-cache word, or -1 */
+    const uint32_t *argumentsWords; /* CALL: packed argument registers */
+    int inlineCacheWord;        /* index of the inline-cache word, or -1 */
 };
 
 /* register i of a decoded call */
-inline uint32_t inst_arg(const Inst &in, uint32_t i)
+inline uint32_t instructionArgument(const Inst &in, uint32_t i)
 {
     if (in.wide)
-        return (in.args_words[i >> 1] >> ((i & 1) * 16)) & 0xffff;
-    return (in.args_words[i >> 2] >> ((i & 3) * 8)) & 0xff;
+        return (in.argumentsWords[i >> 1] >> ((i & 1) * 16)) & 0xffff;
+    return (in.argumentsWords[i >> 2] >> ((i & 3) * 8)) & 0xff;
 }
 
 /* Decode one instruction at words[0..avail). Returns its length in words, or 0
    if it is malformed: truncated, undefined opcode, nonzero reserved bit. It
    never reads outside words[0..avail). */
-uint32_t inst_decode(const uint32_t *words, size_t avail, Inst *out);
+uint32_t instructionDecode(const uint32_t *words, size_t avail, Inst *out);
 
 /* Encoding. Each writes the instruction into out[] and returns the number of
    words. The caller must have room for inst_words(). A register operand
    that does not fit the narrow form requires wide = true. */
-uint32_t inst_encode(uint32_t *out, IROp op, bool wide, uint32_t a, uint32_t b,
-                    uint32_t c, int32_t imm_or_offset, uint32_t k,
+uint32_t instructionEncode(uint32_t *out, IROp op, bool wide, uint32_t a, uint32_t b,
+                    uint32_t c, int32_t immOrOffset, uint32_t k,
                     uint32_t callee, uint32_t thisreg,
-                    const uint32_t *args, uint32_t argc);
+                    const uint32_t *arguments, uint32_t argumentCount);
 
 /* Disassemble one decoded instruction. pc is the word index of the
    instruction, used to print absolute jump targets. */
-void disasm(const Inst &in, size_t pc, char *buf, size_t size);
+void disasm(const Inst &in, size_t programCounter, char *buffer, size_t size);
 
 #endif /* REGINST_H */

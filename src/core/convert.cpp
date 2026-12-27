@@ -10,37 +10,37 @@
 /* return an exception in case of memory error. Return JS_NAN if
    invalid syntax */
 /* XXX: directly use js_atod() */
-JSValue js_atof(JSContext *ctx, const char *str, const char **pp,
+JSValue jsAtof(JSContext *context, const char *str, const char **pp,
                        int radix, int flags)
 {
-    const char *p, *p_start;
+    const char *p, *pStart;
     int sep, is_neg;
-    BOOL is_float, has_legacy_octal;
-    int atod_type = flags & ATOD_TYPE_MASK;
-    char buf1[64], *buf;
-    int i, j, len;
-    BOOL buf_allocated = FALSE;
-    JSValue val;
-    JSATODTempMem atod_mem;
+    BOOL isFloat, hasLegacyOctal;
+    int atodType = flags & ATOD_TYPE_MASK;
+    char buf1[64], *buffer;
+    int i, j, length;
+    BOOL bufferAllocated = FALSE;
+    JSValue value;
+    JSATODTempMem atodMemory;
 
     /* optional separator between digits */
     sep = (flags & ATOD_ACCEPT_UNDERSCORES) ? '_' : 256;
-    has_legacy_octal = FALSE;
+    hasLegacyOctal = FALSE;
 
     p = str;
-    p_start = p;
+    pStart = p;
     is_neg = 0;
     if (p[0] == '+') {
         p++;
-        p_start++;
+        pStart++;
         if (!(flags & ATOD_ACCEPT_PREFIX_AFTER_SIGN))
-            goto no_radix_prefix;
+            goto noRadixPrefix;
     } else if (p[0] == '-') {
         p++;
-        p_start++;
+        pStart++;
         is_neg = 1;
         if (!(flags & ATOD_ACCEPT_PREFIX_AFTER_SIGN))
-            goto no_radix_prefix;
+            goto noRadixPrefix;
     }
     if (p[0] == '0') {
         if ((p[1] == 'x' || p[1] == 'X') &&
@@ -58,134 +58,134 @@ JSValue js_atof(JSContext *ctx, const char *str, const char **pp,
         } else if ((p[1] >= '0' && p[1] <= '9') &&
                    radix == 0 && (flags & ATOD_ACCEPT_LEGACY_OCTAL)) {
             int i;
-            has_legacy_octal = TRUE;
+            hasLegacyOctal = TRUE;
             sep = 256;
             for (i = 1; (p[i] >= '0' && p[i] <= '7'); i++)
                 continue;
             if (p[i] == '8' || p[i] == '9')
-                goto no_prefix;
+                goto noPrefix;
             p += 1;
             radix = 8;
         } else {
-            goto no_prefix;
+            goto noPrefix;
         }
         /* there must be a digit after the prefix */
-        if (to_digit((uint8_t)*p) >= radix)
+        if (toDigit((uint8_t)*p) >= radix)
             goto fail;
-    no_prefix: ;
+    noPrefix: ;
     } else {
- no_radix_prefix:
+ noRadixPrefix:
         if (!(flags & ATOD_INT_ONLY) &&
-            (atod_type == ATOD_TYPE_FLOAT64) &&
+            (atodType == ATOD_TYPE_FLOAT64) &&
             strstart(p, "Infinity", &p)) {
             double d = 1.0 / 0.0;
             if (is_neg)
                 d = -d;
-            val = ctx->NewFloat64(d);
+            value = context->NewFloat64(d);
             goto done;
         }
     }
     if (radix == 0)
         radix = 10;
-    is_float = FALSE;
-    p_start = p;
-    while (to_digit((uint8_t)*p) < radix
+    isFloat = FALSE;
+    pStart = p;
+    while (toDigit((uint8_t)*p) < radix
            ||  (*p == sep && (radix != 10 ||
-                              p != p_start + 1 || p[-1] != '0') &&
-                to_digit((uint8_t)p[1]) < radix)) {
+                              p != pStart + 1 || p[-1] != '0') &&
+                toDigit((uint8_t)p[1]) < radix)) {
         p++;
     }
     if (!(flags & ATOD_INT_ONLY) && radix == 10) {
-        if (*p == '.' && (p > p_start || to_digit((uint8_t)p[1]) < radix)) {
-            is_float = TRUE;
+        if (*p == '.' && (p > pStart || toDigit((uint8_t)p[1]) < radix)) {
+            isFloat = TRUE;
             p++;
             if (*p == sep)
                 goto fail;
-            while (to_digit((uint8_t)*p) < radix ||
-                   (*p == sep && to_digit((uint8_t)p[1]) < radix))
+            while (toDigit((uint8_t)*p) < radix ||
+                   (*p == sep && toDigit((uint8_t)p[1]) < radix))
                 p++;
         }
-        if (p > p_start && (*p == 'e' || *p == 'E')) {
+        if (p > pStart && (*p == 'e' || *p == 'E')) {
             const char *p1 = p + 1;
-            is_float = TRUE;
+            isFloat = TRUE;
             if (*p1 == '+') {
                 p1++;
             } else if (*p1 == '-') {
                 p1++;
             }
-            if (is_digit((uint8_t)*p1)) {
+            if (isDigit((uint8_t)*p1)) {
                 p = p1 + 1;
-                while (is_digit((uint8_t)*p) || (*p == sep && is_digit((uint8_t)p[1])))
+                while (isDigit((uint8_t)*p) || (*p == sep && isDigit((uint8_t)p[1])))
                     p++;
             }
         }
     }
-    if (p == p_start)
+    if (p == pStart)
         goto fail;
 
-    buf = buf1;
-    buf_allocated = FALSE;
-    len = p - p_start;
-    if (unlikely((len + 2) > sizeof(buf1))) {
-        buf = (char *)ctx->rt->Malloc(len + 2); /* no exception raised */
-        if (!buf)
-            goto mem_error;
-        buf_allocated = TRUE;
+    buffer = buf1;
+    bufferAllocated = FALSE;
+    length = p - pStart;
+    if (unlikely((length + 2) > sizeof(buf1))) {
+        buffer = (char *)context->runtime->Malloc(length + 2); /* no exception raised */
+        if (!buffer)
+            goto memoryError;
+        bufferAllocated = TRUE;
     }
     /* remove the separators and the radix prefixes */
     j = 0;
     if (is_neg)
-        buf[j++] = '-';
-    for (i = 0; i < len; i++) {
-        if (p_start[i] != '_')
-            buf[j++] = p_start[i];
+        buffer[j++] = '-';
+    for (i = 0; i < length; i++) {
+        if (pStart[i] != '_')
+            buffer[j++] = pStart[i];
     }
-    buf[j] = '\0';
+    buffer[j] = '\0';
 
     if ((flags & ATOD_ACCEPT_SUFFIX) && *p == 'n') {
         p++;
-        atod_type = ATOD_TYPE_BIG_INT;
+        atodType = ATOD_TYPE_BIG_INT;
     }
 
-    switch(atod_type) {
+    switch(atodType) {
     case ATOD_TYPE_FLOAT64:
         {
             double d;
-            d = js_atod(buf, NULL, radix, is_float ? 0 : JS_ATOD_INT_ONLY,
-                        &atod_mem);
+            d = jsAtod(buffer, NULL, radix, isFloat ? 0 : JS_ATOD_INT_ONLY,
+                        &atodMemory);
             /* return int or float64 */
-            val = ctx->NewFloat64(d);
+            value = context->NewFloat64(d);
         }
         break;
     case ATOD_TYPE_BIG_INT:
         {
             JSBigInt *r;
-            if (has_legacy_octal || is_float)
+            if (hasLegacyOctal || isFloat)
                 goto fail;
-            r = js_bigint_from_string(ctx, buf, radix);
+            r = jsBigintFromString(context, buffer, radix);
             if (!r) {
-                val = JS_EXCEPTION;
+                value = JS_EXCEPTION;
                 goto done;
             }
-            val = JS_CompactBigInt(ctx, r);
+            value = JS_CompactBigInt(context, r);
         }
         break;
     default:
-        val = ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_atof: unhandled atod_type");
+        value = context->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_atof: unhandled atod_type");
         goto done;
     }
 
 done:
-    if (buf_allocated)
-        ctx->rt->Free(buf);
+    if (bufferAllocated)
+        context->runtime->Free(buffer);
     if (pp)
         *pp = p;
-    return val;
+    return value;
  fail:
-    val = JS_NAN;
+    value = JS_NAN;
     goto done;
- mem_error:
-    val = ctx->ThrowOutOfMemory();
+ memoryError:
+    value = context->ThrowOutOfMemory();
     goto done;
 }
 
@@ -194,38 +194,38 @@ enum class JSToNumberHintEnum {
     TON_FLAG_NUMERIC,
 };
 
-static JSValue JS_ToNumberHintFree(JSContext *ctx, JSValue val,
+static JSValue JS_ToNumberHintFree(JSContext *context, JSValue value,
                                    JSToNumberHintEnum flag)
 {
     uint32_t tag;
-    JSValue ret;
+    JSValue returnValue;
 
  redo:
-    tag = val.norm_tag();
+    tag = value.normTag();
     switch((int)(tag)) {
     case JS_TAG_BIG_INT:
     case JS_TAG_SHORT_BIG_INT:
         if (flag != JSToNumberHintEnum::TON_FLAG_NUMERIC) {
-            ctx->FreeValue(val);
-            return ctx->ThrowTypeError("cannot convert bigint to number");
+            context->FreeValue(value);
+            return context->ThrowTypeError("cannot convert bigint to number");
         }
-        ret = val;
+        returnValue = value;
         break;
     case JS_TAG_FLOAT64:
     case JS_TAG_INT:
     case JS_TAG_EXCEPTION:
-        ret = val;
+        returnValue = value;
         break;
     case JS_TAG_BOOL:
     case JS_TAG_NULL:
-        ret = ctx->NewInt32(val.as_int());
+        returnValue = context->NewInt32(value.as_int());
         break;
     case JS_TAG_UNDEFINED:
-        ret = JS_NAN;
+        returnValue = JS_NAN;
         break;
     case JS_TAG_OBJECT:
-        val = JS_ToPrimitiveFree(ctx, val, JS_HINT_NUMBER);
-        if (JS_IsException(val))
+        value = JS_ToPrimitiveFree(context, value, JS_HINT_NUMBER);
+        if (JS_IsException(value))
             return JS_EXCEPTION;
         goto redo;
     case JS_TAG_STRING:
@@ -233,75 +233,75 @@ static JSValue JS_ToNumberHintFree(JSContext *ctx, JSValue val,
         {
             const char *str;
             const char *p;
-            size_t len;
+            size_t length;
 
-            str = ctx->ToCStringLen(&len, val);
-            ctx->FreeValue(val);
+            str = context->ToCStringLen(&length, value);
+            context->FreeValue(value);
             if (!str)
                 return JS_EXCEPTION;
             p = str;
-            p += skip_spaces(p);
-            if ((p - str) == len) {
-                ret = ctx->NewInt32(0);
+            p += skipSpaces(p);
+            if ((p - str) == length) {
+                returnValue = context->NewInt32(0);
             } else {
                 int flags = ATOD_ACCEPT_BIN_OCT;
-                ret = js_atof(ctx, p, &p, 0, flags);
-                if (!JS_IsException(ret)) {
-                    p += skip_spaces(p);
-                    if ((p - str) != len) {
-                        ctx->FreeValue(ret);
-                        ret = JS_NAN;
+                returnValue = jsAtof(context, p, &p, 0, flags);
+                if (!JS_IsException(returnValue)) {
+                    p += skipSpaces(p);
+                    if ((p - str) != length) {
+                        context->FreeValue(returnValue);
+                        returnValue = JS_NAN;
                     }
                 }
             }
-            ctx->FreeCString(str);
+            context->FreeCString(str);
         }
         break;
     case JS_TAG_SYMBOL:
-        ctx->FreeValue(val);
-        return ctx->ThrowTypeError("cannot convert symbol to number");
+        context->FreeValue(value);
+        return context->ThrowTypeError("cannot convert symbol to number");
     default:
-        ctx->FreeValue(val);
-        ret = JS_NAN;
+        context->FreeValue(value);
+        returnValue = JS_NAN;
         break;
     }
-    return ret;
+    return returnValue;
 }
 
-static JSValue JS_ToNumberFree(JSContext *ctx, JSValue val)
+static JSValue JS_ToNumberFree(JSContext *context, JSValue value)
 {
-    return JS_ToNumberHintFree(ctx, val, JSToNumberHintEnum::TON_FLAG_NUMBER);
+    return JS_ToNumberHintFree(context, value, JSToNumberHintEnum::TON_FLAG_NUMBER);
 }
 
-static JSValue JS_ToNumericFree(JSContext *ctx, JSValue val)
+static JSValue JS_ToNumericFree(JSContext *context, JSValue value)
 {
-    return JS_ToNumberHintFree(ctx, val, JSToNumberHintEnum::TON_FLAG_NUMERIC);
+    return JS_ToNumberHintFree(context, value, JSToNumberHintEnum::TON_FLAG_NUMERIC);
 }
 
-JSValue JS_ToNumeric(JSContext *ctx, JSValueConst val)
+JSValue JS_ToNumeric(JSContext *context, JSValueConst value)
 {
-    return JS_ToNumericFree(ctx, ctx->DupValue(val));
+    return JS_ToNumericFree(context, context->DupValue(value));
 }
 
-__exception int __JS_ToFloat64Free(JSContext *ctx, double *pres,
-                                          JSValue val)
+__exception int __JS_ToFloat64Free(JSContext *context, double *pres,
+                                          JSValue value)
 {
     double d;
     uint32_t tag;
     
-    val = JS_ToNumberFree(ctx, val);
-    if (JS_IsException(val))
+    value = JS_ToNumberFree(context, value);
+    if (JS_IsException(value))
         goto fail;
-    tag = val.norm_tag();
+    tag = value.normTag();
     switch(tag) {
     case JS_TAG_INT:
-        d = val.as_int();
+        d = value.as_int();
         break;
     case JS_TAG_FLOAT64:
-        d = val.as_float64();
+        d = value.asFloat64();
         break;
     default:
-        ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "__JS_ToFloat64Free: unhandled tag");
+        context->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "__JS_ToFloat64Free: unhandled tag");
         goto fail;
     }
     *pres = d;
@@ -312,139 +312,139 @@ __exception int __JS_ToFloat64Free(JSContext *ctx, double *pres,
 }
 
 
-int JSContext::ToFloat64(double *pres, JSValueConst val)
+int JSContext::ToFloat64(double *pres, JSValueConst value)
 {
-    JSContext *ctx = this;
-    return JS_ToFloat64Free(ctx, pres, ctx->DupValue(val));
+    JSContext *context = this;
+    return JS_ToFloat64Free(context, pres, context->DupValue(value));
 }
 
-JSValue JS_ToNumber(JSContext *ctx, JSValueConst val)
+JSValue JS_ToNumber(JSContext *context, JSValueConst value)
 {
-    return JS_ToNumberFree(ctx, ctx->DupValue(val));
+    return JS_ToNumberFree(context, context->DupValue(value));
 }
 
 /* same as JS_ToNumber() but return 0 in case of NaN/Undefined */
-__maybe_unused JSValue JS_ToIntegerFree(JSContext *ctx, JSValue val)
+__maybe_unused JSValue JS_ToIntegerFree(JSContext *context, JSValue value)
 {
     uint32_t tag;
-    JSValue ret;
+    JSValue returnValue;
 
  redo:
-    tag = val.norm_tag();
+    tag = value.normTag();
     switch(tag) {
     case JS_TAG_INT:
     case JS_TAG_BOOL:
     case JS_TAG_NULL:
     case JS_TAG_UNDEFINED:
-        ret = ctx->NewInt32(val.as_int());
+        returnValue = context->NewInt32(value.as_int());
         break;
     case JS_TAG_FLOAT64:
         {
-            double d = val.as_float64();
+            double d = value.asFloat64();
             if (isnan(d)) {
-                ret = ctx->NewInt32(0);
+                returnValue = context->NewInt32(0);
             } else {
                 /* convert -0 to +0 */
                 d = trunc(d) + 0.0;
-                ret = ctx->NewFloat64(d);
+                returnValue = context->NewFloat64(d);
             }
         }
         break;
     default:
-        val = JS_ToNumberFree(ctx, val);
-        if (JS_IsException(val))
-            return val;
+        value = JS_ToNumberFree(context, value);
+        if (JS_IsException(value))
+            return value;
         goto redo;
     }
-    return ret;
+    return returnValue;
 }
 
 /* Note: the integer value is satured to 32 bits */
-static int JS_ToInt32SatFree(JSContext *ctx, int *pres, JSValue val)
+static int JS_ToInt32SatFree(JSContext *context, int *pres, JSValue value)
 {
     uint32_t tag;
-    int ret;
+    int returnValue;
 
  redo:
-    tag = val.norm_tag();
+    tag = value.normTag();
     switch(tag) {
     case JS_TAG_INT:
     case JS_TAG_BOOL:
     case JS_TAG_NULL:
     case JS_TAG_UNDEFINED:
-        ret = val.as_int();
+        returnValue = value.as_int();
         break;
     case JS_TAG_EXCEPTION:
         *pres = 0;
         return -1;
     case JS_TAG_FLOAT64:
         {
-            double d = val.as_float64();
+            double d = value.asFloat64();
             if (isnan(d)) {
-                ret = 0;
+                returnValue = 0;
             } else {
                 if (d < INT32_MIN)
-                    ret = INT32_MIN;
+                    returnValue = INT32_MIN;
                 else if (d > INT32_MAX)
-                    ret = INT32_MAX;
+                    returnValue = INT32_MAX;
                 else
-                    ret = (int)d;
+                    returnValue = (int)d;
             }
         }
         break;
     default:
-        val = JS_ToNumberFree(ctx, val);
-        if (JS_IsException(val)) {
+        value = JS_ToNumberFree(context, value);
+        if (JS_IsException(value)) {
             *pres = 0;
             return -1;
         }
         goto redo;
     }
-    *pres = ret;
+    *pres = returnValue;
     return 0;
 }
 
-int JSContext::ToInt32Sat(int *pres, JSValueConst val)
+int JSContext::ToInt32Sat(int *pres, JSValueConst value)
 {
-    JSContext *ctx = this;
-    return JS_ToInt32SatFree(ctx, pres, ctx->DupValue(val));
+    JSContext *context = this;
+    return JS_ToInt32SatFree(context, pres, context->DupValue(value));
 }
 
-int JS_ToInt32Clamp(JSContext *ctx, int *pres, JSValueConst val,
-                           int min, int max, int min_offset)
+int JS_ToInt32Clamp(JSContext *context, int *pres, JSValueConst value,
+                           int minimum, int maximum, int minimumOffset)
 {
-    int res = JS_ToInt32SatFree(ctx, pres, ctx->DupValue(val));
-    if (res == 0) {
-        if (*pres < min) {
-            *pres += min_offset;
-            if (*pres < min)
-                *pres = min;
+    int result = JS_ToInt32SatFree(context, pres, context->DupValue(value));
+    if (result == 0) {
+        if (*pres < minimum) {
+            *pres += minimumOffset;
+            if (*pres < minimum)
+                *pres = minimum;
         } else {
-            if (*pres > max)
-                *pres = max;
+            if (*pres > maximum)
+                *pres = maximum;
         }
     }
-    return res;
+    return result;
 }
 
 
-static int JS_ToInt64SatFree(JSContext *ctx, int64_t *pres, JSValue val,
-                             BOOL ret_flags)
+static int JS_ToInt64SatFree(JSContext *context, int64_t *pres, JSValue value,
+                             BOOL returnValueFlags)
 {
     uint32_t tag;
-    int ret;
+    int returnValue;
     
  redo:
-    tag = val.norm_tag();
+    tag = value.normTag();
     switch(tag) {
     case JS_TAG_INT:
     case JS_TAG_BOOL:
     case JS_TAG_NULL:
-        *pres = val.as_int();
+        *pres = value.as_int();
         return 0;
     case JS_TAG_UNDEFINED:
         *pres = 0;
-        if (ret_flags)
+        if (returnValueFlags)
             return JS_TO_INT64_SAT_NAN;
         else
             return 0;
@@ -453,32 +453,32 @@ static int JS_ToInt64SatFree(JSContext *ctx, int64_t *pres, JSValue val,
         return -1;
     case JS_TAG_FLOAT64:
         {
-            double d = val.as_float64();
+            double d = value.asFloat64();
             if (isnan(d)) {
                 *pres = 0;
-                ret = JS_TO_INT64_SAT_NAN;
+                returnValue = JS_TO_INT64_SAT_NAN;
             } else {
-                ret = 0;
+                returnValue = 0;
                 if (d < INT64_MIN) {
                     *pres = INT64_MIN;
                     if (!isfinite(d))
-                        ret = JS_TO_INT64_SAT_INF;
+                        returnValue = JS_TO_INT64_SAT_INF;
                 } else if (d >= 0x1p63) { /* must use INT64_MAX + 1 because INT64_MAX cannot be exactly represented as a double */
                     *pres = INT64_MAX;
                     if (!isfinite(d))
-                        ret = JS_TO_INT64_SAT_INF;
+                        returnValue = JS_TO_INT64_SAT_INF;
                 } else {
                     *pres = (int64_t)d;
                 }
             }
         }
-        if (ret_flags)
-            return ret;
+        if (returnValueFlags)
+            return returnValue;
         else
             return 0;
     default:
-        val = JS_ToNumberFree(ctx, val);
-        if (JS_IsException(val)) {
+        value = JS_ToNumberFree(context, value);
+        if (JS_IsException(value)) {
             *pres = 0;
             return -1;
         }
@@ -486,280 +486,280 @@ static int JS_ToInt64SatFree(JSContext *ctx, int64_t *pres, JSValue val,
     }
 }
 
-int JS_ToInt64Sat(JSContext *ctx, int64_t *pres, JSValueConst val)
+int JS_ToInt64Sat(JSContext *context, int64_t *pres, JSValueConst value)
 {
-    return JS_ToInt64SatFree(ctx, pres, ctx->DupValue(val), FALSE);
+    return JS_ToInt64SatFree(context, pres, context->DupValue(value), FALSE);
 }
 
 /* same as JS_ToInt64Sat, but return additional flags */
-int JS_ToInt64SatF(JSContext *ctx, int64_t *pres, JSValueConst val)
+int JS_ToInt64SatF(JSContext *context, int64_t *pres, JSValueConst value)
 {
-    return JS_ToInt64SatFree(ctx, pres, ctx->DupValue(val), TRUE);
+    return JS_ToInt64SatFree(context, pres, context->DupValue(value), TRUE);
 }
 
 
-int JS_ToInt64Clamp(JSContext *ctx, int64_t *pres, JSValueConst val,
-                    int64_t min, int64_t max, int64_t neg_offset)
+int JS_ToInt64Clamp(JSContext *context, int64_t *pres, JSValueConst value,
+                    int64_t minimum, int64_t maximum, int64_t negativeOffset)
 {
-    int res = JS_ToInt64SatFree(ctx, pres, ctx->DupValue(val), FALSE);
-    if (res == 0) {
+    int result = JS_ToInt64SatFree(context, pres, context->DupValue(value), FALSE);
+    if (result == 0) {
         if (*pres < 0)
-            *pres += neg_offset;
-        if (*pres < min)
-            *pres = min;
-        else if (*pres > max)
-            *pres = max;
+            *pres += negativeOffset;
+        if (*pres < minimum)
+            *pres = minimum;
+        else if (*pres > maximum)
+            *pres = maximum;
     }
-    return res;
+    return result;
 }
 
 /* Same as JS_ToInt32Free() but with a 64 bit result. Return (<0, 0)
    in case of exception */
-static int JS_ToInt64Free(JSContext *ctx, int64_t *pres, JSValue val)
+static int JS_ToInt64Free(JSContext *context, int64_t *pres, JSValue value)
 {
     uint32_t tag;
-    int64_t ret;
+    int64_t returnValue;
 
  redo:
-    tag = val.norm_tag();
+    tag = value.normTag();
     switch(tag) {
     case JS_TAG_INT:
     case JS_TAG_BOOL:
     case JS_TAG_NULL:
     case JS_TAG_UNDEFINED:
-        ret = val.as_int();
+        returnValue = value.as_int();
         break;
     case JS_TAG_FLOAT64:
         {
             JSFloat64Union u;
             double d;
             int e;
-            d = val.as_float64();
+            d = value.asFloat64();
             u.d = d;
             /* we avoid doing fmod(x, 2^64) */
             e = (u.u64 >> 52) & 0x7ff;
             if (likely(e <= (1023 + 62))) {
                 /* fast case */
-                ret = (int64_t)d;
+                returnValue = (int64_t)d;
             } else if (e <= (1023 + 62 + 53)) {
                 uint64_t v;
                 /* remainder modulo 2^64 */
                 v = (u.u64 & (((uint64_t)1 << 52) - 1)) | ((uint64_t)1 << 52);
-                ret = v << ((e - 1023) - 52);
+                returnValue = v << ((e - 1023) - 52);
                 /* take the sign into account */
                 if (u.u64 >> 63)
-                    ret = -ret;
+                    returnValue = -returnValue;
             } else {
-                ret = 0; /* also handles NaN and +inf */
+                returnValue = 0; /* also handles NaN and +inf */
             }
         }
         break;
     default:
-        val = JS_ToNumberFree(ctx, val);
-        if (JS_IsException(val)) {
+        value = JS_ToNumberFree(context, value);
+        if (JS_IsException(value)) {
             *pres = 0;
             return -1;
         }
         goto redo;
     }
-    *pres = ret;
+    *pres = returnValue;
     return 0;
 }
 
-int JSContext::ToInt64(int64_t *pres, JSValueConst val)
+int JSContext::ToInt64(int64_t *pres, JSValueConst value)
 {
-    JSContext *ctx = this;
-    return JS_ToInt64Free(ctx, pres, ctx->DupValue(val));
+    JSContext *context = this;
+    return JS_ToInt64Free(context, pres, context->DupValue(value));
 }
 
-int JSContext::ToInt64Ext(int64_t *pres, JSValueConst val)
+int JSContext::ToInt64Ext(int64_t *pres, JSValueConst value)
 {
-    JSContext *ctx = this;
-    if (ctx->IsBigInt(val))
-        return ctx->ToBigInt64(pres, val);
+    JSContext *context = this;
+    if (context->IsBigInt(value))
+        return context->ToBigInt64(pres, value);
     else
-        return ctx->ToInt64(pres, val);
+        return context->ToInt64(pres, value);
 }
 
 /* return (<0, 0) in case of exception */
-int JS_ToInt32Free(JSContext *ctx, int32_t *pres, JSValue val)
+int JS_ToInt32Free(JSContext *context, int32_t *pres, JSValue value)
 {
     uint32_t tag;
-    int32_t ret;
+    int32_t returnValue;
 
  redo:
-    tag = val.norm_tag();
+    tag = value.normTag();
     switch(tag) {
     case JS_TAG_INT:
     case JS_TAG_BOOL:
     case JS_TAG_NULL:
     case JS_TAG_UNDEFINED:
-        ret = val.as_int();
+        returnValue = value.as_int();
         break;
     case JS_TAG_FLOAT64:
         {
             JSFloat64Union u;
             double d;
             int e;
-            d = val.as_float64();
+            d = value.asFloat64();
             u.d = d;
             /* we avoid doing fmod(x, 2^32) */
             e = (u.u64 >> 52) & 0x7ff;
             if (likely(e <= (1023 + 30))) {
                 /* fast case */
-                ret = (int32_t)d;
+                returnValue = (int32_t)d;
             } else if (e <= (1023 + 30 + 53)) {
                 uint64_t v;
                 /* remainder modulo 2^32 */
                 v = (u.u64 & (((uint64_t)1 << 52) - 1)) | ((uint64_t)1 << 52);
                 v = v << ((e - 1023) - 52 + 32);
-                ret = v >> 32;
+                returnValue = v >> 32;
                 /* take the sign into account */
                 if (u.u64 >> 63)
-                    ret = -ret;
+                    returnValue = -returnValue;
             } else {
-                ret = 0; /* also handles NaN and +inf */
+                returnValue = 0; /* also handles NaN and +inf */
             }
         }
         break;
     default:
-        val = JS_ToNumberFree(ctx, val);
-        if (JS_IsException(val)) {
+        value = JS_ToNumberFree(context, value);
+        if (JS_IsException(value)) {
             *pres = 0;
             return -1;
         }
         goto redo;
     }
-    *pres = ret;
+    *pres = returnValue;
     return 0;
 }
 
-int JSContext::ToInt32(int32_t *pres, JSValueConst val)
+int JSContext::ToInt32(int32_t *pres, JSValueConst value)
 {
-    JSContext *ctx = this;
-    return JS_ToInt32Free(ctx, pres, ctx->DupValue(val));
+    JSContext *context = this;
+    return JS_ToInt32Free(context, pres, context->DupValue(value));
 }
 
 
-int JS_ToUint8ClampFree(JSContext *ctx, int32_t *pres, JSValue val)
+int JS_ToUint8ClampFree(JSContext *context, int32_t *pres, JSValue value)
 {
     uint32_t tag;
-    int res;
+    int result;
 
  redo:
-    tag = val.norm_tag();
+    tag = value.normTag();
     switch(tag) {
     case JS_TAG_INT:
     case JS_TAG_BOOL:
     case JS_TAG_NULL:
     case JS_TAG_UNDEFINED:
-        res = val.as_int();
-        res = max_int(0, min_int(255, res));
+        result = value.as_int();
+        result = maximumInt(0, minimumInt(255, result));
         break;
     case JS_TAG_FLOAT64:
         {
-            double d = val.as_float64();
+            double d = value.asFloat64();
             if (isnan(d)) {
-                res = 0;
+                result = 0;
             } else {
                 if (d < 0)
-                    res = 0;
+                    result = 0;
                 else if (d > 255)
-                    res = 255;
+                    result = 255;
                 else
-                    res = lrint(d);
+                    result = lrint(d);
             }
         }
         break;
     default:
-        val = JS_ToNumberFree(ctx, val);
-        if (JS_IsException(val)) {
+        value = JS_ToNumberFree(context, value);
+        if (JS_IsException(value)) {
             *pres = 0;
             return -1;
         }
         goto redo;
     }
-    *pres = res;
+    *pres = result;
     return 0;
 }
 
-__exception int JS_ToArrayLengthFree(JSContext *ctx, uint32_t *plen,
-                                            JSValue val, BOOL is_array_ctor)
+__exception int JS_ToArrayLengthFree(JSContext *context, uint32_t *plen,
+                                            JSValue value, BOOL isArrayConstructor)
 {
-    uint32_t tag, len;
+    uint32_t tag, length;
 
-    tag = val.tag();
+    tag = value.tag();
     switch(tag) {
     case JS_TAG_INT:
     case JS_TAG_BOOL:
     case JS_TAG_NULL:
         {
             int v;
-            v = val.as_int();
+            v = value.as_int();
             if (v < 0)
                 goto fail;
-            len = v;
+            length = v;
         }
         break;
     default:
         if (JS_TAG_IS_FLOAT64(tag)) {
             double d;
-            d = val.as_float64();
+            d = value.asFloat64();
             if (!(d >= 0 && d <= UINT32_MAX))
                 goto fail;
-            len = (uint32_t)d;
-            if (len != d)
+            length = (uint32_t)d;
+            if (length != d)
                 goto fail;
         } else {
             uint32_t len1;
 
-            if (is_array_ctor) {
-                val = JS_ToNumberFree(ctx, val);
-                if (JS_IsException(val))
+            if (isArrayConstructor) {
+                value = JS_ToNumberFree(context, value);
+                if (JS_IsException(value))
                     return -1;
                 /* cannot recurse because val is a number */
-                if (JS_ToArrayLengthFree(ctx, &len, val, TRUE))
+                if (JS_ToArrayLengthFree(context, &length, value, TRUE))
                     return -1;
             } else {
                 /* legacy behavior: must do the conversion twice and compare */
-                if (ctx->ToUint32(&len, val)) {
-                    ctx->FreeValue(val);
+                if (context->ToUint32(&length, value)) {
+                    context->FreeValue(value);
                     return -1;
                 }
-                val = JS_ToNumberFree(ctx, val);
-                if (JS_IsException(val))
+                value = JS_ToNumberFree(context, value);
+                if (JS_IsException(value))
                     return -1;
                 /* cannot recurse because val is a number */
-                if (JS_ToArrayLengthFree(ctx, &len1, val, FALSE))
+                if (JS_ToArrayLengthFree(context, &len1, value, FALSE))
                     return -1;
-                if (len1 != len) {
+                if (len1 != length) {
                 fail:
-                    ctx->ThrowRangeError("invalid array length");
+                    context->ThrowRangeError("invalid array length");
                     return -1;
                 }
             }
         }
         break;
     }
-    *plen = len;
+    *plen = length;
     return 0;
 }
 
 
-BOOL is_safe_integer(double d)
+BOOL isSafeInteger(double d)
 {
     return isfinite(d) && floor(d) == d &&
         fabs(d) <= (double)MAX_SAFE_INTEGER;
 }
 
-int JSContext::ToIndex(uint64_t *plen, JSValueConst val)
+int JSContext::ToIndex(uint64_t *plen, JSValueConst value)
 {
-    JSContext *ctx = this;
+    JSContext *context = this;
     int64_t v;
-    if (JS_ToInt64Sat(ctx, &v, val))
+    if (JS_ToInt64Sat(context, &v, value))
         return -1;
     if (v < 0 || v > MAX_SAFE_INTEGER) {
-        ctx->ThrowRangeError("invalid array index");
+        context->ThrowRangeError("invalid array index");
         *plen = 0;
         return -1;
     }
@@ -769,183 +769,183 @@ int JSContext::ToIndex(uint64_t *plen, JSValueConst val)
 
 /* convert a value to a length between 0 and MAX_SAFE_INTEGER.
    return -1 for exception */
-__exception int JS_ToLengthFree(JSContext *ctx, int64_t *plen,
-                                       JSValue val)
+__exception int JS_ToLengthFree(JSContext *context, int64_t *plen,
+                                       JSValue value)
 {
-    int res = JS_ToInt64Clamp(ctx, plen, val, 0, MAX_SAFE_INTEGER, 0);
-    ctx->FreeValue(val);
-    return res;
+    int result = JS_ToInt64Clamp(context, plen, value, 0, MAX_SAFE_INTEGER, 0);
+    context->FreeValue(value);
+    return result;
 }
 
 /* Note: can return an exception */
-int JS_NumberIsInteger(JSContext *ctx, JSValueConst val)
+int JS_NumberIsInteger(JSContext *context, JSValueConst value)
 {
     double d;
-    if (!JS_IsNumber(val))
+    if (!JS_IsNumber(value))
         return FALSE;
-    if (unlikely(ctx->ToFloat64(&d, val)))
+    if (unlikely(context->ToFloat64(&d, value)))
         return -1;
     return isfinite(d) && floor(d) == d;
 }
 
-static BOOL JS_NumberIsNegativeOrMinusZero(JSContext *ctx, JSValueConst val)
+static BOOL JS_NumberIsNegativeOrMinusZero(JSContext *context, JSValueConst value)
 {
     uint32_t tag;
 
-    tag = val.norm_tag();
+    tag = value.normTag();
     switch((int)(tag)) {
     case JS_TAG_INT:
         {
             int v;
-            v = val.as_int();
+            v = value.as_int();
             return (v < 0);
         }
     case JS_TAG_FLOAT64:
         {
             JSFloat64Union u;
-            u.d = val.as_float64();
+            u.d = value.asFloat64();
             return (u.u64 >> 63);
         }
     case JS_TAG_SHORT_BIG_INT:
-        return (val.as_short_big_int() < 0);
+        return (value.asShortBigInt() < 0);
     case JS_TAG_BIG_INT:
         {
-            JSBigInt *p = (JSBigInt *)val.as_ptr();
-            return js_bigint_sign(p);
+            JSBigInt *p = (JSBigInt *)value.asPointer();
+            return jsBigintSign(p);
         }
     default:
         return FALSE;
     }
 }
 
-static JSValue js_bigint_to_string(JSContext *ctx, JSValueConst val)
+static JSValue jsBigintToString(JSContext *context, JSValueConst value)
 {
-    return js_bigint_to_string1(ctx, val, 10);
+    return jsBigintToString1(context, value, 10);
 }
 
-JSValue js_dtoa2(JSContext *ctx,
-                        double d, int radix, int n_digits, int flags)
+JSValue jsDtoa2(JSContext *context,
+                        double d, int radix, int nDigits, int flags)
 {
-    char static_buf[128], *buf, *tmp_buf;
-    int len, len_max;
-    JSValue res;
-    JSDTOATempMem dtoa_mem;
-    len_max = js_dtoa_max_len(d, radix, n_digits, flags);
+    char staticBuffer[128], *buffer, *tmp_buf;
+    int length, lengthMaximum;
+    JSValue result;
+    JSDTOATempMem dtoaMemory;
+    lengthMaximum = jsDtoaMaximumLength(d, radix, nDigits, flags);
     
     /* longer buffer may be used if radix != 10 */
-    if (len_max > sizeof(static_buf) - 1) {
-        tmp_buf = (char *)ctx->Malloc(len_max + 1);
+    if (lengthMaximum > sizeof(staticBuffer) - 1) {
+        tmp_buf = (char *)context->Malloc(lengthMaximum + 1);
         if (!tmp_buf)
             return JS_EXCEPTION;
-        buf = tmp_buf;
+        buffer = tmp_buf;
     } else {
         tmp_buf = NULL;
-        buf = static_buf;
+        buffer = staticBuffer;
     }
-    len = js_dtoa(buf, d, radix, n_digits, flags, &dtoa_mem);
-    res = js_new_string8_len(ctx, buf, len);
-    ctx->Free(tmp_buf);
-    return res;
+    length = jsDtoa(buffer, d, radix, nDigits, flags, &dtoaMemory);
+    result = jsNewString8Length(context, buffer, length);
+    context->Free(tmp_buf);
+    return result;
 }
 
-static JSValue JS_ToStringInternal(JSContext *ctx, JSValueConst val, BOOL is_ToPropertyKey)
+static JSValue JS_ToStringInternal(JSContext *context, JSValueConst value, BOOL is_ToPropertyKey)
 {
     uint32_t tag;
-    char buf[32];
+    char buffer[32];
 
-    tag = val.norm_tag();
+    tag = value.normTag();
     switch((int)(tag)) {
     case JS_TAG_STRING:
-        return ctx->DupValue(val);
+        return context->DupValue(value);
     case JS_TAG_STRING_ROPE:
-        return js_linearize_string_rope(ctx, ctx->DupValue(val));
+        return jsLinearizeStringRope(context, context->DupValue(value));
     case JS_TAG_INT:
         {
-            size_t len;
-            len = i32toa(buf, val.as_int());
-            return js_new_string8_len(ctx, buf, len);
+            size_t length;
+            length = i32toa(buffer, value.as_int());
+            return jsNewString8Length(context, buffer, length);
         }
         break;
     case JS_TAG_BOOL:
-        return ctx->AtomToString(val.as_bool() ?
+        return context->AtomToString(value.asBool() ?
                           JS_ATOM_true : JS_ATOM_false);
     case JS_TAG_NULL:
-        return ctx->AtomToString(JS_ATOM_null);
+        return context->AtomToString(JS_ATOM_null);
     case JS_TAG_UNDEFINED:
-        return ctx->AtomToString(JS_ATOM_undefined);
+        return context->AtomToString(JS_ATOM_undefined);
     case JS_TAG_EXCEPTION:
         return JS_EXCEPTION;
     case JS_TAG_OBJECT:
         {
-            JSValue val1, ret;
-            val1 = ctx->ToPrimitive(val, JS_HINT_STRING);
+            JSValue val1, returnValue;
+            val1 = context->ToPrimitive(value, JS_HINT_STRING);
             if (JS_IsException(val1))
                 return val1;
-            ret = JS_ToStringInternal(ctx, val1, is_ToPropertyKey);
-            ctx->FreeValue(val1);
-            return ret;
+            returnValue = JS_ToStringInternal(context, val1, is_ToPropertyKey);
+            context->FreeValue(val1);
+            return returnValue;
         }
         break;
     case JS_TAG_FUNCTION_BYTECODE:
-        return js_new_string8(ctx, CSTR("[function bytecode]"));
+        return jsNewString8(context, CSTR("[function bytecode]"));
     case JS_TAG_SYMBOL:
         if (is_ToPropertyKey) {
-            return ctx->DupValue(val);
+            return context->DupValue(value);
         } else {
-            return ctx->ThrowTypeError("cannot convert symbol to string");
+            return context->ThrowTypeError("cannot convert symbol to string");
         }
     case JS_TAG_FLOAT64:
-        return js_dtoa2(ctx, val.as_float64(), 10, 0,
+        return jsDtoa2(context, value.asFloat64(), 10, 0,
                         JS_DTOA_FORMAT_FREE);
     case JS_TAG_SHORT_BIG_INT:
     case JS_TAG_BIG_INT:
-        return js_bigint_to_string(ctx, val);
+        return jsBigintToString(context, value);
     default:
-        return js_new_string8(ctx, CSTR("[unsupported type]"));
+        return jsNewString8(context, CSTR("[unsupported type]"));
     }
 }
 
-JSValue JSContext::ToString(JSValueConst val)
+JSValue JSContext::ToString(JSValueConst value)
 {
-    JSContext *ctx = this;
-    return JS_ToStringInternal(ctx, val, FALSE);
+    JSContext *context = this;
+    return JS_ToStringInternal(context, value, FALSE);
 }
 
-JSValue JS_ToStringFree(JSContext *ctx, JSValue val)
+JSValue JS_ToStringFree(JSContext *context, JSValue value)
 {
-    JSValue ret;
-    ret = ctx->ToString(val);
-    ctx->FreeValue(val);
-    return ret;
+    JSValue returnValue;
+    returnValue = context->ToString(value);
+    context->FreeValue(value);
+    return returnValue;
 }
 
-JSValue JS_ToLocaleStringFree(JSContext *ctx, JSValue val,
-                                     int argc, JSValueConst *argv)
+JSValue JS_ToLocaleStringFree(JSContext *context, JSValue value,
+                                     int argumentCount, JSValueConst *argumentValues)
 {
-    if (JS_IsUndefined(val) || JS_IsNull(val))
-        return JS_ToStringFree(ctx, val);
-    if (ctx->locale_callbacks) {
-        JSValueConst locale_argv[2];
-        locale_argv[0] = (argc > 0) ? argv[0] : JS_UNDEFINED;
-        locale_argv[1] = (argc > 1) ? argv[1] : JS_UNDEFINED;
-        return JS_InvokeFree(ctx, val, JS_ATOM_toLocaleString, 2, locale_argv);
+    if (JS_IsUndefined(value) || JS_IsNull(value))
+        return JS_ToStringFree(context, value);
+    if (context->localeCallbacks) {
+        JSValueConst localeArgumentValues[2];
+        localeArgumentValues[0] = (argumentCount > 0) ? argumentValues[0] : JS_UNDEFINED;
+        localeArgumentValues[1] = (argumentCount > 1) ? argumentValues[1] : JS_UNDEFINED;
+        return JS_InvokeFree(context, value, JS_ATOM_toLocaleString, 2, localeArgumentValues);
     } else {
-        return JS_InvokeFree(ctx, val, JS_ATOM_toLocaleString, 0, NULL);
+        return JS_InvokeFree(context, value, JS_ATOM_toLocaleString, 0, NULL);
     }
 }
 
-JSValue JSContext::ToPropertyKey(JSValueConst val)
+JSValue JSContext::ToPropertyKey(JSValueConst value)
 {
-    JSContext *ctx = this;
-    return JS_ToStringInternal(ctx, val, TRUE);
+    JSContext *context = this;
+    return JS_ToStringInternal(context, value, TRUE);
 }
 
-JSValue JS_ToStringCheckObject(JSContext *ctx, JSValueConst val)
+JSValue JS_ToStringCheckObject(JSContext *context, JSValueConst value)
 {
-    uint32_t tag = val.tag();
+    uint32_t tag = value.tag();
     if (tag == JS_TAG_NULL || tag == JS_TAG_UNDEFINED)
-        return ctx->ThrowTypeError("null or undefined are forbidden");
-    return ctx->ToString(val);
+        return context->ThrowTypeError("null or undefined are forbidden");
+    return context->ToString(value);
 }
 
-static void js_print_value(JSPrintValueState *s, JSValueConst val);
+static void jsPrintValue(JSPrintValueState *s, JSValueConst value);

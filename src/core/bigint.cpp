@@ -15,55 +15,55 @@
 #define JS_SHORT_BIG_INT_MIN INT32_MIN
 #define JS_SHORT_BIG_INT_MAX INT32_MAX
 
-#define ADDC(res, carry_out, op1, op2, carry_in)        \
+#define ADDC(result, carryOut, op1, op2, carryIn)        \
 do {                                                    \
-    js_limb_t __v, __a, __k, __k1;                      \
+    jsLimbT __v, __a, __k, __k1;                      \
     __v = (op1);                                        \
     __a = __v + (op2);                                  \
     __k1 = __a < __v;                                   \
-    __k = (carry_in);                                   \
+    __k = (carryIn);                                   \
     __a = __a + __k;                                    \
-    carry_out = (__a < __k) | __k1;                     \
-    res = __a;                                          \
+    carryOut = (__a < __k) | __k1;                     \
+    result = __a;                                          \
 } while (0)
 
 #if JS_LIMB_BITS == 32
 /* a != 0 */
-static inline js_limb_t js_limb_clz(js_limb_t a)
+static inline jsLimbT jsLimbClz(jsLimbT a)
 {
     return clz32(a);
 }
 #else
-static inline js_limb_t js_limb_clz(js_limb_t a)
+static inline jsLimbT jsLimbClz(jsLimbT a)
 {
     return clz64(a);
 }
 #endif
 
 /* handle a = 0 too */
-static inline js_limb_t js_limb_safe_clz(js_limb_t a)
+static inline jsLimbT jsLimbSafeClz(jsLimbT a)
 {
     if (a == 0)
         return JS_LIMB_BITS;
     else
-        return js_limb_clz(a);
+        return jsLimbClz(a);
 }
 
-static js_limb_t mp_add(js_limb_t *res, const js_limb_t *op1, const js_limb_t *op2,
-                     js_limb_t n, js_limb_t carry)
+static jsLimbT mpAdd(jsLimbT *result, const jsLimbT *op1, const jsLimbT *op2,
+                     jsLimbT n, jsLimbT carry)
 {
     int i;
     for(i = 0;i < n; i++) {
-        ADDC(res[i], carry, op1[i], op2[i], carry);
+        ADDC(result[i], carry, op1[i], op2[i], carry);
     }
     return carry;
 }
 
-static js_limb_t mp_sub(js_limb_t *res, const js_limb_t *op1, const js_limb_t *op2,
-                        int n, js_limb_t carry)
+static jsLimbT mpSubtract(jsLimbT *result, const jsLimbT *op1, const jsLimbT *op2,
+                        int n, jsLimbT carry)
 {
     int i;
-    js_limb_t k, a, v, k1;
+    jsLimbT k, a, v, k1;
 
     k = carry;
     for(i=0;i<n;i++) {
@@ -72,48 +72,48 @@ static js_limb_t mp_sub(js_limb_t *res, const js_limb_t *op1, const js_limb_t *o
         k1 = a > v;
         v = a - k;
         k = (v > a) | k1;
-        res[i] = v;
+        result[i] = v;
     }
     return k;
 }
 
 /* compute 0 - op2. carry = 0 or 1. */
-static js_limb_t mp_neg(js_limb_t *res, const js_limb_t *op2, int n)
+static jsLimbT mpNegative(jsLimbT *result, const jsLimbT *op2, int n)
 {
     int i;
-    js_limb_t v, carry;
+    jsLimbT v, carry;
 
     carry = 1;
     for(i=0;i<n;i++) {
         v = ~op2[i] + carry;
         carry = v < carry;
-        res[i] = v;
+        result[i] = v;
     }
     return carry;
 }
 
 /* tabr[] = taba[] * b + l. Return the high carry */
-static js_limb_t mp_mul1(js_limb_t *tabr, const js_limb_t *taba, js_limb_t n,
-                      js_limb_t b, js_limb_t l)
+static jsLimbT mpMul1(jsLimbT *tabr, const jsLimbT *taba, jsLimbT n,
+                      jsLimbT b, jsLimbT l)
 {
-    js_limb_t i;
-    js_dlimb_t t;
+    jsLimbT i;
+    jsDlimbT t;
 
     for(i = 0; i < n; i++) {
-        t = (js_dlimb_t)taba[i] * (js_dlimb_t)b + l;
+        t = (jsDlimbT)taba[i] * (jsDlimbT)b + l;
         tabr[i] = t;
         l = t >> JS_LIMB_BITS;
     }
     return l;
 }
 
-static js_limb_t mp_div1(js_limb_t *tabr, const js_limb_t *taba, js_limb_t n,
-                      js_limb_t b, js_limb_t r)
+static jsLimbT mpDiv1(jsLimbT *tabr, const jsLimbT *taba, jsLimbT n,
+                      jsLimbT b, jsLimbT r)
 {
-    js_slimb_t i;
-    js_dlimb_t a1;
+    jsSlimbT i;
+    jsDlimbT a1;
     for(i = n - 1; i >= 0; i--) {
-        a1 = ((js_dlimb_t)r << JS_LIMB_BITS) | taba[i];
+        a1 = ((jsDlimbT)r << JS_LIMB_BITS) | taba[i];
         tabr[i] = a1 / b;
         r = a1 % b;
     }
@@ -121,15 +121,15 @@ static js_limb_t mp_div1(js_limb_t *tabr, const js_limb_t *taba, js_limb_t n,
 }
 
 /* tabr[] += taba[] * b, return the high word. */
-static js_limb_t mp_add_mul1(js_limb_t *tabr, const js_limb_t *taba, js_limb_t n,
-                          js_limb_t b)
+static jsLimbT mpAddMul1(jsLimbT *tabr, const jsLimbT *taba, jsLimbT n,
+                          jsLimbT b)
 {
-    js_limb_t i, l;
-    js_dlimb_t t;
+    jsLimbT i, l;
+    jsDlimbT t;
 
     l = 0;
     for(i = 0; i < n; i++) {
-        t = (js_dlimb_t)taba[i] * (js_dlimb_t)b + l + tabr[i];
+        t = (jsDlimbT)taba[i] * (jsDlimbT)b + l + tabr[i];
         tabr[i] = t;
         l = t >> JS_LIMB_BITS;
     }
@@ -137,31 +137,31 @@ static js_limb_t mp_add_mul1(js_limb_t *tabr, const js_limb_t *taba, js_limb_t n
 }
 
 /* size of the result : op1_size + op2_size. */
-static void mp_mul_basecase(js_limb_t *result,
-                            const js_limb_t *op1, js_limb_t op1_size,
-                            const js_limb_t *op2, js_limb_t op2_size)
+static void mpMultiplyBasecase(jsLimbT *result,
+                            const jsLimbT *op1, jsLimbT op1Size,
+                            const jsLimbT *op2, jsLimbT op2Size)
 {
     int i;
-    js_limb_t r;
+    jsLimbT r;
     
-    result[op1_size] = mp_mul1(result, op1, op1_size, op2[0], 0);
-    for(i=1;i<op2_size;i++) {
-        r = mp_add_mul1(result + i, op1, op1_size, op2[i]);
-        result[i + op1_size] = r;
+    result[op1Size] = mpMul1(result, op1, op1Size, op2[0], 0);
+    for(i=1;i<op2Size;i++) {
+        r = mpAddMul1(result + i, op1, op1Size, op2[i]);
+        result[i + op1Size] = r;
     }
 }
 
 /* tabr[] -= taba[] * b. Return the value to substract to the high
    word. */
-static js_limb_t mp_sub_mul1(js_limb_t *tabr, const js_limb_t *taba, js_limb_t n,
-                          js_limb_t b)
+static jsLimbT mpSubtractMul1(jsLimbT *tabr, const jsLimbT *taba, jsLimbT n,
+                          jsLimbT b)
 {
-    js_limb_t i, l;
-    js_dlimb_t t;
+    jsLimbT i, l;
+    jsDlimbT t;
 
     l = 0;
     for(i = 0; i < n; i++) {
-        t = tabr[i] - (js_dlimb_t)taba[i] * (js_dlimb_t)b - l;
+        t = tabr[i] - (jsDlimbT)taba[i] * (jsDlimbT)b - l;
         tabr[i] = t;
         l = -(t >> JS_LIMB_BITS);
     }
@@ -169,54 +169,54 @@ static js_limb_t mp_sub_mul1(js_limb_t *tabr, const js_limb_t *taba, js_limb_t n
 }
 
 /* WARNING: d must be >= 2^(JS_LIMB_BITS-1) */
-static inline js_limb_t udiv1norm_init(js_limb_t d)
+static inline jsLimbT udiv1normInitialize(jsLimbT d)
 {
-    js_limb_t a0, a1;
+    jsLimbT a0, a1;
     a1 = -d - 1;
     a0 = -1;
-    return (((js_dlimb_t)a1 << JS_LIMB_BITS) | a0) / d;
+    return (((jsDlimbT)a1 << JS_LIMB_BITS) | a0) / d;
 }
 
 /* return the quotient and the remainder in '*pr'of 'a1*2^JS_LIMB_BITS+a0
    / d' with 0 <= a1 < d. */
-static inline js_limb_t udiv1norm(js_limb_t *pr, js_limb_t a1, js_limb_t a0,
-                                js_limb_t d, js_limb_t d_inv)
+static inline jsLimbT udiv1norm(jsLimbT *propertySlot, jsLimbT a1, jsLimbT a0,
+                                jsLimbT d, jsLimbT directInv)
 {
-    js_limb_t n1m, n_adj, q, r, ah;
-    js_dlimb_t a;
-    n1m = ((js_slimb_t)a0 >> (JS_LIMB_BITS - 1));
-    n_adj = a0 + (n1m & d);
-    a = (js_dlimb_t)d_inv * (a1 - n1m) + n_adj;
+    jsLimbT n1m, nAdj, q, r, ah;
+    jsDlimbT a;
+    n1m = ((jsSlimbT)a0 >> (JS_LIMB_BITS - 1));
+    nAdj = a0 + (n1m & d);
+    a = (jsDlimbT)directInv * (a1 - n1m) + nAdj;
     q = (a >> JS_LIMB_BITS) + a1;
     /* compute a - q * r and update q so that the remainder is\
        between 0 and d - 1 */
-    a = ((js_dlimb_t)a1 << JS_LIMB_BITS) | a0;
-    a = a - (js_dlimb_t)q * d - d;
+    a = ((jsDlimbT)a1 << JS_LIMB_BITS) | a0;
+    a = a - (jsDlimbT)q * d - d;
     ah = a >> JS_LIMB_BITS;
     q += 1 + ah;
-    r = (js_limb_t)a + (ah & d);
-    *pr = r;
+    r = (jsLimbT)a + (ah & d);
+    *propertySlot = r;
     return q;
 }
 
 #define UDIV1NORM_THRESHOLD 3
 
 /* b must be >= 1 << (JS_LIMB_BITS - 1) */
-static js_limb_t mp_div1norm(js_limb_t *tabr, const js_limb_t *taba, js_limb_t n,
-                          js_limb_t b, js_limb_t r)
+static jsLimbT mpDiv1norm(jsLimbT *tabr, const jsLimbT *taba, jsLimbT n,
+                          jsLimbT b, jsLimbT r)
 {
-    js_slimb_t i;
+    jsSlimbT i;
 
     if (n >= UDIV1NORM_THRESHOLD) {
-        js_limb_t b_inv;
-        b_inv = udiv1norm_init(b);
+        jsLimbT bInv;
+        bInv = udiv1normInitialize(b);
         for(i = n - 1; i >= 0; i--) {
-            tabr[i] = udiv1norm(&r, r, taba[i], b, b_inv);
+            tabr[i] = udiv1norm(&r, r, taba[i], b, bInv);
         }
     } else {
-        js_dlimb_t a1;
+        jsDlimbT a1;
         for(i = n - 1; i >= 0; i--) {
-            a1 = ((js_dlimb_t)r << JS_LIMB_BITS) | taba[i];
+            a1 = ((jsDlimbT)r << JS_LIMB_BITS) | taba[i];
             tabr[i] = a1 / b;
             r = a1 % b;
         }
@@ -228,23 +228,23 @@ static js_limb_t mp_div1norm(js_limb_t *tabr, const js_limb_t *taba, js_limb_t n
    - 1] must be >= 1 << (JS_LIMB_BITS - 1). na - nb must be >= 0. 'taba'
    is modified and contains the remainder (nb limbs). tabq[0..na-nb]
    contains the quotient with tabq[na - nb] <= 1. */
-static void mp_divnorm(js_limb_t *tabq, js_limb_t *taba, js_limb_t na,
-                       const js_limb_t *tabb, js_limb_t nb)
+static void mpDivnorm(jsLimbT *tabq, jsLimbT *taba, jsLimbT na,
+                       const jsLimbT *tabb, jsLimbT nb)
 {
-    js_limb_t r, a, c, q, v, b1, b1_inv, n, dummy_r;
+    jsLimbT r, a, c, q, v, b1, b1Inv, n, dummyR;
     int i, j;
 
     b1 = tabb[nb - 1];
     if (nb == 1) {
-        taba[0] = mp_div1norm(tabq, taba, na, b1, 0);
+        taba[0] = mpDiv1norm(tabq, taba, na, b1, 0);
         return;
     }
     n = na - nb;
 
     if (n >= UDIV1NORM_THRESHOLD)
-        b1_inv = udiv1norm_init(b1);
+        b1Inv = udiv1normInitialize(b1);
     else
-        b1_inv = 0;
+        b1Inv = 0;
 
     /* first iteration: the quotient is only 0 or 1 */
     q = 1;
@@ -257,21 +257,21 @@ static void mp_divnorm(js_limb_t *tabq, js_limb_t *taba, js_limb_t na,
     }
     tabq[n] = q;
     if (q) {
-        mp_sub(taba + n, taba + n, tabb, nb, 0);
+        mpSubtract(taba + n, taba + n, tabb, nb, 0);
     }
 
     for(i = n - 1; i >= 0; i--) {
         if (unlikely(taba[i + nb] >= b1)) {
             q = -1;
-        } else if (b1_inv) {
-            q = udiv1norm(&dummy_r, taba[i + nb], taba[i + nb - 1], b1, b1_inv);
+        } else if (b1Inv) {
+            q = udiv1norm(&dummyR, taba[i + nb], taba[i + nb - 1], b1, b1Inv);
         } else {
-            js_dlimb_t al;
-            al = ((js_dlimb_t)taba[i + nb] << JS_LIMB_BITS) | taba[i + nb - 1];
+            jsDlimbT al;
+            al = ((jsDlimbT)taba[i + nb] << JS_LIMB_BITS) | taba[i + nb - 1];
             q = al / b1;
             r = al % b1;
         }
-        r = mp_sub_mul1(taba + i, tabb, nb, q);
+        r = mpSubtractMul1(taba + i, tabb, nb, q);
 
         v = taba[i + nb];
         a = v - r;
@@ -282,7 +282,7 @@ static void mp_divnorm(js_limb_t *tabq, js_limb_t *taba, js_limb_t na,
             /* negative result */
             for(;;) {
                 q--;
-                c = mp_add(taba + i, taba + i, tabb, nb, 0);
+                c = mpAdd(taba + i, taba + i, tabb, nb, 0);
                 /* propagate carry and test if positive result */
                 if (c != 0) {
                     if (++taba[i + nb] == 0) {
@@ -296,11 +296,11 @@ static void mp_divnorm(js_limb_t *tabq, js_limb_t *taba, js_limb_t na,
 }
 
 /* 1 <= shift <= JS_LIMB_BITS - 1 */
-static js_limb_t mp_shl(js_limb_t *tabr, const js_limb_t *taba, int n,
+static jsLimbT mpShl(jsLimbT *tabr, const jsLimbT *taba, int n,
                         int shift)
 {
     int i;
-    js_limb_t l, v;
+    jsLimbT l, v;
     l = 0;
     for(i = 0; i < n; i++) {
         v = taba[i];
@@ -312,55 +312,55 @@ static js_limb_t mp_shl(js_limb_t *tabr, const js_limb_t *taba, int n,
 
 /* r = (a + high*B^n) >> shift. Return the remainder r (0 <= r < 2^shift). 
    1 <= shift <= LIMB_BITS - 1 */
-static js_limb_t mp_shr(js_limb_t *tab_r, const js_limb_t *tab, int n,
-                        int shift, js_limb_t high)
+static jsLimbT mpShr(jsLimbT *tableR, const jsLimbT *tab, int n,
+                        int shift, jsLimbT high)
 {
     int i;
-    js_limb_t l, a;
+    jsLimbT l, a;
 
     l = high;
     for(i = n - 1; i >= 0; i--) {
         a = tab[i];
-        tab_r[i] = (a >> shift) | (l << (JS_LIMB_BITS - shift));
+        tableR[i] = (a >> shift) | (l << (JS_LIMB_BITS - shift));
         l = a;
     }
-    return l & (((js_limb_t)1 << shift) - 1);
+    return l & (((jsLimbT)1 << shift) - 1);
 }
 
-JSBigInt *js_bigint_new(JSContext *ctx, int len)
+JSBigInt *jsBigintNew(JSContext *context, int length)
 {
     JSBigInt *r;
-    if (len > JS_BIGINT_MAX_SIZE) {
-        ctx->ThrowRangeError("BigInt is too large to allocate");
+    if (length > JS_BIGINT_MAX_SIZE) {
+        context->ThrowRangeError("BigInt is too large to allocate");
         return NULL;
     }
-    r = (JSBigInt *)ctx->Malloc(sizeof(JSBigInt) + len * sizeof(js_limb_t));
+    r = (JSBigInt *)context->Malloc(sizeof(JSBigInt) + length * sizeof(jsLimbT));
     if (!r)
         return NULL;
-    js_rc(r)->ref_count = 1;
-    r->len = len;
+    jsRegisterCode(r)->ref_count = 1;
+    r->length = length;
     return r;
 }
 
-static JSBigInt *js_bigint_set_si(JSBigIntBuf *buf, js_slimb_t a)
+static JSBigInt *jsBigintSetSi(JSBigIntBuf *buffer, jsSlimbT a)
 {
-    JSBigInt *r = (JSBigInt *)buf->big_int_buf;
-    r->len = 1;
+    JSBigInt *r = (JSBigInt *)buffer->bigIntBuffer;
+    r->length = 1;
     r->tab[0] = a;
     return r;
 }
 
-static JSBigInt *js_bigint_set_si64(JSBigIntBuf *buf, int64_t a)
+static JSBigInt *jsBigintSetSi64(JSBigIntBuf *buffer, int64_t a)
 {
 #if JS_LIMB_BITS == 64
-    return js_bigint_set_si(buf, a);
+    return jsBigintSetSi(buffer, a);
 #else
-    JSBigInt *r = (JSBigInt *)buf->big_int_buf;
+    JSBigInt *r = (JSBigInt *)buffer->bigIntBuffer;
     if (a >= INT32_MIN && a <= INT32_MAX) {
-        r->len = 1;
+        r->length = 1;
         r->tab[0] = a;
     } else {
-        r->len = 2;
+        r->length = 2;
         r->tab[0] = a;
         r->tab[1] = a >> JS_LIMB_BITS;
     }
@@ -369,31 +369,31 @@ static JSBigInt *js_bigint_set_si64(JSBigIntBuf *buf, int64_t a)
 }
 
 /* val must be a short big int */
-JSBigInt *js_bigint_set_short(JSBigIntBuf *buf, JSValueConst val)
+JSBigInt *jsBigintSetShort(JSBigIntBuf *buffer, JSValueConst value)
 {
-    return js_bigint_set_si(buf, val.as_short_big_int());
+    return jsBigintSetSi(buffer, value.asShortBigInt());
 }
 
-static JSBigInt *js_bigint_new_si(JSContext *ctx, js_slimb_t a)
+static JSBigInt *jsBigintNewSi(JSContext *context, jsSlimbT a)
 {
     JSBigInt *r;
-    r = js_bigint_new(ctx, 1);
+    r = jsBigintNew(context, 1);
     if (!r)
         return NULL;
     r->tab[0] = a;
     return r;
 }
 
-static JSBigInt *js_bigint_new_si64(JSContext *ctx, int64_t a)
+static JSBigInt *jsBigintNewSi64(JSContext *context, int64_t a)
 {
 #if JS_LIMB_BITS == 64
-    return js_bigint_new_si(ctx, a);
+    return jsBigintNewSi(context, a);
 #else
     if (a >= INT32_MIN && a <= INT32_MAX) {
-        return js_bigint_new_si(ctx, a);
+        return jsBigintNewSi(context, a);
     } else {
         JSBigInt *r;
-        r = js_bigint_new(ctx, 2);
+        r = jsBigintNew(context, 2);
         if (!r)
             return NULL;
         r->tab[0] = a;
@@ -403,13 +403,13 @@ static JSBigInt *js_bigint_new_si64(JSContext *ctx, int64_t a)
 #endif
 }
 
-static JSBigInt *js_bigint_new_ui64(JSContext *ctx, uint64_t a)
+static JSBigInt *jsBigintNewUi64(JSContext *context, uint64_t a)
 {
     if (a <= INT64_MAX) {
-        return js_bigint_new_si64(ctx, a);
+        return jsBigintNewSi64(context, a);
     } else {
         JSBigInt *r;
-        r = js_bigint_new(ctx, (65 + JS_LIMB_BITS - 1) / JS_LIMB_BITS);
+        r = jsBigintNew(context, (65 + JS_LIMB_BITS - 1) / JS_LIMB_BITS);
         if (!r)
             return NULL;
 #if JS_LIMB_BITS == 64
@@ -424,16 +424,16 @@ static JSBigInt *js_bigint_new_ui64(JSContext *ctx, uint64_t a)
     }
 }
 
-static JSBigInt *js_bigint_new_di(JSContext *ctx, js_sdlimb_t a)
+static JSBigInt *jsBigintNewDi(JSContext *context, jsSdlimbT a)
 {
     JSBigInt *r;
-    if (a == (js_slimb_t)a) {
-        r = js_bigint_new(ctx, 1);
+    if (a == (jsSlimbT)a) {
+        r = jsBigintNew(context, 1);
         if (!r)
             return NULL;
         r->tab[0] = a;
     } else {
-        r = js_bigint_new(ctx, 2);
+        r = jsBigintNew(context, 2);
         if (!r)
             return NULL;
         r->tab[0] = a;
@@ -445,11 +445,11 @@ static JSBigInt *js_bigint_new_di(JSContext *ctx, js_sdlimb_t a)
 /* Remove redundant high order limbs. Warning: 'a' may be
    reallocated. Can never fail.
 */
-static JSBigInt *js_bigint_normalize1(JSContext *ctx, JSBigInt *a, int l)
+static JSBigInt *jsBigintNormalize1(JSContext *context, JSBigInt *a, int l)
 {
-    js_limb_t v;
+    jsLimbT v;
 
-    assert(js_rc(a)->ref_count == 1);
+    assert(jsRegisterCode(a)->ref_count == 1);
     while (l > 1) {
         v = a->tab[l - 1];
         if ((v != 0 && v != -1) ||
@@ -458,35 +458,35 @@ static JSBigInt *js_bigint_normalize1(JSContext *ctx, JSBigInt *a, int l)
         }
         l--;
     }
-    if (l != a->len) {
+    if (l != a->length) {
         JSBigInt *a1;
         /* realloc to reduce the size */
-        a->len = l;
-        a1 = (JSBigInt *)ctx->Realloc(a, js_flex_size(sizeof(JSBigInt), l, sizeof(js_limb_t)));
+        a->length = l;
+        a1 = (JSBigInt *)context->Realloc(a, jsFlexSize(sizeof(JSBigInt), l, sizeof(jsLimbT)));
         if (a1)
             a = a1;
     }
     return a;
 }
 
-JSBigInt *js_bigint_normalize(JSContext *ctx, JSBigInt *a)
+JSBigInt *jsBigintNormalize(JSContext *context, JSBigInt *a)
 {
-    return js_bigint_normalize1(ctx, a, a->len);
+    return jsBigintNormalize1(context, a, a->length);
 }
 
 
-static js_slimb_t js_bigint_get_si_sat(const JSBigInt *a)
+static jsSlimbT jsBigintGetSiSat(const JSBigInt *a)
 {
-    if (a->len == 1) {
+    if (a->length == 1) {
         return a->tab[0];
     } else {
 #if JS_LIMB_BITS == 32
-        if (js_bigint_sign(a))
+        if (jsBigintSign(a))
             return INT32_MIN;
         else
             return INT32_MAX;
 #else
-        if (js_bigint_sign(a))
+        if (jsBigintSign(a))
             return INT64_MIN;
         else
             return INT64_MAX;
@@ -495,25 +495,25 @@ static js_slimb_t js_bigint_get_si_sat(const JSBigInt *a)
 }
 
 /* add the op1 limb */
-JSBigInt *js_bigint_extend(JSContext *ctx, JSBigInt *r,
-                                  js_limb_t op1)
+JSBigInt *jsBigintExtend(JSContext *context, JSBigInt *r,
+                                  jsLimbT op1)
 {
-    int n2 = r->len;
+    int n2 = r->length;
     if ((op1 != 0 && op1 != -1) ||
         (op1 & 1) != r->tab[n2 - 1] >> (JS_LIMB_BITS - 1)) {
         JSBigInt *r1;
-        r1 = (JSBigInt *)ctx->Realloc(r,
-                        js_flex_size(sizeof(JSBigInt), n2 + 1, sizeof(js_limb_t)));
+        r1 = (JSBigInt *)context->Realloc(r,
+                        jsFlexSize(sizeof(JSBigInt), n2 + 1, sizeof(jsLimbT)));
         if (!r1) {
-            ctx->Free(r);
+            context->Free(r);
             return NULL;
         }
         r = r1;
-        r->len = n2 + 1;
+        r->length = n2 + 1;
         r->tab[n2] = op1;
     } else {
         /* otherwise still need to normalize the result */
-        r = js_bigint_normalize(ctx, r);
+        r = jsBigintNormalize(context, r);
     }
     return r;
 }
@@ -521,97 +521,97 @@ JSBigInt *js_bigint_extend(JSContext *ctx, JSBigInt *r,
 /* return NULL in case of error. Compute a + b (b_neg = 0) or a - b
    (b_neg = 1) */
 /* XXX: optimize */
-static JSBigInt *js_bigint_add(JSContext *ctx, const JSBigInt *a,
-                               const JSBigInt *b, int b_neg)
+static JSBigInt *jsBigintAdd(JSContext *context, const JSBigInt *a,
+                               const JSBigInt *b, int bNegative)
 {
     JSBigInt *r;
     int n1, n2, i;
-    js_limb_t carry, op1, op2, a_sign, b_sign;
+    jsLimbT carry, op1, op2, aSign, bSign;
     
-    n2 = max_int(a->len, b->len);
-    n1 = min_int(a->len, b->len);
-    r = js_bigint_new(ctx, n2);
+    n2 = maximumInt(a->length, b->length);
+    n1 = minimumInt(a->length, b->length);
+    r = jsBigintNew(context, n2);
     if (!r)
         return NULL;
     /* XXX: optimize */
     /* common part */
-    carry = b_neg;
+    carry = bNegative;
     for(i = 0; i < n1; i++) {
         op1 = a->tab[i];
-        op2 = b->tab[i] ^ (-b_neg);
+        op2 = b->tab[i] ^ (-bNegative);
         ADDC(r->tab[i], carry, op1, op2, carry);
     }
-    a_sign = -js_bigint_sign(a);
-    b_sign = (-js_bigint_sign(b)) ^ (-b_neg);
+    aSign = -jsBigintSign(a);
+    bSign = (-jsBigintSign(b)) ^ (-bNegative);
     /* part with sign extension of one operand  */
-    if (a->len > b->len) {
+    if (a->length > b->length) {
         for(i = n1; i < n2; i++) {
             op1 = a->tab[i];
-            ADDC(r->tab[i], carry, op1, b_sign, carry);
+            ADDC(r->tab[i], carry, op1, bSign, carry);
         }
-    } else if (a->len < b->len) {
+    } else if (a->length < b->length) {
         for(i = n1; i < n2; i++) {
-            op2 = b->tab[i] ^ (-b_neg);
-            ADDC(r->tab[i], carry, a_sign, op2, carry);
+            op2 = b->tab[i] ^ (-bNegative);
+            ADDC(r->tab[i], carry, aSign, op2, carry);
         }
     }
 
     /* part with sign extension for both operands. Extend the result
        if necessary */
-    return js_bigint_extend(ctx, r, a_sign + b_sign + carry);
+    return jsBigintExtend(context, r, aSign + bSign + carry);
 }
 
 /* XXX: optimize */
-static JSBigInt *js_bigint_neg(JSContext *ctx, const JSBigInt *a)
+static JSBigInt *jsBigintNegative(JSContext *context, const JSBigInt *a)
 {
-    JSBigIntBuf buf;
+    JSBigIntBuf buffer;
     JSBigInt *b;
-    b = js_bigint_set_si(&buf, 0);
-    return js_bigint_add(ctx, b, a, 1);
+    b = jsBigintSetSi(&buffer, 0);
+    return jsBigintAdd(context, b, a, 1);
 }
 
-static JSBigInt *js_bigint_mul(JSContext *ctx, const JSBigInt *a,
+static JSBigInt *jsBigintMultiply(JSContext *context, const JSBigInt *a,
                                const JSBigInt *b)
 {
     JSBigInt *r;
     
-    r = js_bigint_new(ctx, a->len + b->len);
+    r = jsBigintNew(context, a->length + b->length);
     if (!r)
         return NULL;
-    mp_mul_basecase(r->tab, a->tab, a->len, b->tab, b->len);
+    mpMultiplyBasecase(r->tab, a->tab, a->length, b->tab, b->length);
     /* correct the result if negative operands (no overflow is
        possible) */
-    if (js_bigint_sign(a))
-        mp_sub(r->tab + a->len, r->tab + a->len, b->tab, b->len, 0);
-    if (js_bigint_sign(b))
-        mp_sub(r->tab + b->len, r->tab + b->len, a->tab, a->len, 0);
-    return js_bigint_normalize(ctx, r);
+    if (jsBigintSign(a))
+        mpSubtract(r->tab + a->length, r->tab + a->length, b->tab, b->length, 0);
+    if (jsBigintSign(b))
+        mpSubtract(r->tab + b->length, r->tab + b->length, a->tab, a->length, 0);
+    return jsBigintNormalize(context, r);
 }
 
 /* return the division or the remainder. 'b' must be != 0. return NULL
    in case of exception (division by zero or memory error) */
-static JSBigInt *js_bigint_divrem(JSContext *ctx, const JSBigInt *a,
-                                  const JSBigInt *b, BOOL is_rem)
+static JSBigInt *jsBigintDivrem(JSContext *context, const JSBigInt *a,
+                                  const JSBigInt *b, BOOL isRemainder)
 {
     JSBigInt *r, *q;
-    js_limb_t *tabb, h;
-    int na, nb, a_sign, b_sign, shift;
+    jsLimbT *tabb, h;
+    int na, nb, aSign, bSign, shift;
     
-    if (b->len == 1 && b->tab[0] == 0) {
-        ctx->ThrowRangeError("BigInt division by zero");
+    if (b->length == 1 && b->tab[0] == 0) {
+        context->ThrowRangeError("BigInt division by zero");
         return NULL;
     }
     
-    a_sign = js_bigint_sign(a);
-    b_sign = js_bigint_sign(b);
-    na = a->len;
-    nb = b->len;
+    aSign = jsBigintSign(a);
+    bSign = jsBigintSign(b);
+    na = a->length;
+    nb = b->length;
 
-    r = js_bigint_new(ctx, na + 2); 
+    r = jsBigintNew(context, na + 2); 
     if (!r)
         return NULL;
-    if (a_sign) {
-        mp_neg(r->tab, a->tab, na);
+    if (aSign) {
+        mpNegative(r->tab, a->tab, na);
     } else {
         memcpy(r->tab, a->tab, na * sizeof(a->tab[0]));
     }
@@ -619,13 +619,13 @@ static JSBigInt *js_bigint_divrem(JSContext *ctx, const JSBigInt *a,
     while (na > 1 && r->tab[na - 1] == 0)
         na--;
 
-    tabb = (js_limb_t *)ctx->Malloc(js_array_size(nb, sizeof(tabb[0])));
+    tabb = (jsLimbT *)context->Malloc(jsArraySize(nb, sizeof(tabb[0])));
     if (!tabb) {
-        ctx->Free(r);
+        context->Free(r);
         return NULL;
     }
-    if (b_sign) {
-        mp_neg(tabb, b->tab, nb);
+    if (bSign) {
+        mpNegative(tabb, b->tab, nb);
     } else {
         memcpy(tabb, b->tab, nb * sizeof(tabb[0]));
     }
@@ -635,173 +635,173 @@ static JSBigInt *js_bigint_divrem(JSContext *ctx, const JSBigInt *a,
 
     /* trivial case if 'a' is small */
     if (na < nb) {
-        ctx->Free(r);
-        ctx->Free(tabb);
-        if (is_rem) {
+        context->Free(r);
+        context->Free(tabb);
+        if (isRemainder) {
             /* r = a */
-            r = js_bigint_new(ctx, a->len);
+            r = jsBigintNew(context, a->length);
             if (!r)
                 return NULL;
-            memcpy(r->tab, a->tab, a->len * sizeof(a->tab[0])); 
+            memcpy(r->tab, a->tab, a->length * sizeof(a->tab[0])); 
             return r;
         } else {
             /* q = 0 */
-            return js_bigint_new_si(ctx, 0);
+            return jsBigintNewSi(context, 0);
         }
     }
 
     /* normalize 'b' */
-    shift = js_limb_clz(tabb[nb - 1]);
+    shift = jsLimbClz(tabb[nb - 1]);
     if (shift != 0) {
-        mp_shl(tabb, tabb, nb, shift);
-        h = mp_shl(r->tab, r->tab, na, shift);
+        mpShl(tabb, tabb, nb, shift);
+        h = mpShl(r->tab, r->tab, na, shift);
         if (h != 0)
             r->tab[na++] = h;
     }
 
-    q = js_bigint_new(ctx, na - nb + 2); /* one more limb for the sign */
+    q = jsBigintNew(context, na - nb + 2); /* one more limb for the sign */
     if (!q) {
-        ctx->Free(r);
-        ctx->Free(tabb);
+        context->Free(r);
+        context->Free(tabb);
         return NULL;
     }
 
     //    js_bigint_dump1(ctx, "a", r->tab, na);
     //    js_bigint_dump1(ctx, "b", tabb, nb);
-    mp_divnorm(q->tab, r->tab, na, tabb, nb);
-    ctx->Free(tabb);
+    mpDivnorm(q->tab, r->tab, na, tabb, nb);
+    context->Free(tabb);
 
-    if (is_rem) {
-        ctx->Free(q);
+    if (isRemainder) {
+        context->Free(q);
         if (shift != 0)
-            mp_shr(r->tab, r->tab, nb, shift, 0);
+            mpShr(r->tab, r->tab, nb, shift, 0);
         r->tab[nb++] = 0;
-        if (a_sign)
-            mp_neg(r->tab, r->tab, nb);
-        r = js_bigint_normalize1(ctx, r, nb);
+        if (aSign)
+            mpNegative(r->tab, r->tab, nb);
+        r = jsBigintNormalize1(context, r, nb);
         return r;
     } else {
-        ctx->Free(r);
+        context->Free(r);
         q->tab[na - nb + 1] = 0;
-        if (a_sign ^ b_sign) {
-            mp_neg(q->tab, q->tab, q->len);
+        if (aSign ^ bSign) {
+            mpNegative(q->tab, q->tab, q->length);
         }
-        q = js_bigint_normalize(ctx, q);
+        q = jsBigintNormalize(context, q);
         return q;
     }
 }
 
 /* and, or, xor */
-static JSBigInt *js_bigint_logic(JSContext *ctx, const JSBigInt *a,
+static JSBigInt *jsBigintLogic(JSContext *context, const JSBigInt *a,
                                  const JSBigInt *b, OPCodeEnum op)
 {
     JSBigInt *r;
-    js_limb_t b_sign;
-    int a_len, b_len, i;
+    jsLimbT bSign;
+    int a_len, bLength, i;
 
-    if (a->len < b->len) {
-        const JSBigInt *tmp;
-        tmp = a;
+    if (a->length < b->length) {
+        const JSBigInt *temporary;
+        temporary = a;
         a = b;
-        b = tmp;
+        b = temporary;
     }
     /* a_len >= b_len */
-    a_len = a->len;
-    b_len = b->len;
-    b_sign = -js_bigint_sign(b);
+    a_len = a->length;
+    bLength = b->length;
+    bSign = -jsBigintSign(b);
 
-    r = js_bigint_new(ctx, a_len);
+    r = jsBigintNew(context, a_len);
     if (!r)
         return NULL;
     switch(op) {
     case OP_or:
-        for(i = 0; i < b_len; i++) {
+        for(i = 0; i < bLength; i++) {
             r->tab[i] = a->tab[i] | b->tab[i];
         }
-        for(i = b_len; i < a_len; i++) {
-            r->tab[i] = a->tab[i] | b_sign;
+        for(i = bLength; i < a_len; i++) {
+            r->tab[i] = a->tab[i] | bSign;
         }
         break;
     case OP_and:
-        for(i = 0; i < b_len; i++) {
+        for(i = 0; i < bLength; i++) {
             r->tab[i] = a->tab[i] & b->tab[i];
         }
-        for(i = b_len; i < a_len; i++) {
-            r->tab[i] = a->tab[i] & b_sign;
+        for(i = bLength; i < a_len; i++) {
+            r->tab[i] = a->tab[i] & bSign;
         }
         break;
     case OP_xor:
-        for(i = 0; i < b_len; i++) {
+        for(i = 0; i < bLength; i++) {
             r->tab[i] = a->tab[i] ^ b->tab[i];
         }
-        for(i = b_len; i < a_len; i++) {
-            r->tab[i] = a->tab[i] ^ b_sign;
+        for(i = bLength; i < a_len; i++) {
+            r->tab[i] = a->tab[i] ^ bSign;
         }
         break;
     default:
-        ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_bigint_logic: unhandled op");
+        context->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_bigint_logic: unhandled op");
         return NULL;
     }
-    return js_bigint_normalize(ctx, r);
+    return jsBigintNormalize(context, r);
 }
 
-static JSBigInt *js_bigint_not(JSContext *ctx, const JSBigInt *a)
+static JSBigInt *jsBigintNot(JSContext *context, const JSBigInt *a)
 {
     JSBigInt *r;
     int i;
     
-    r = js_bigint_new(ctx, a->len);
+    r = jsBigintNew(context, a->length);
     if (!r)
         return NULL;
-    for(i = 0; i < a->len; i++) {
+    for(i = 0; i < a->length; i++) {
         r->tab[i] = ~a->tab[i];
     }
     /* no normalization is needed */
     return r;
 }
 
-static JSBigInt *js_bigint_shl(JSContext *ctx, const JSBigInt *a,
+static JSBigInt *jsBigintShl(JSContext *context, const JSBigInt *a,
                                unsigned int shift1)
 {
     int d, i, shift;
     JSBigInt *r;
-    js_limb_t l;
+    jsLimbT l;
 
-    if (a->len == 1 && a->tab[0] == 0)
-        return js_bigint_new_si(ctx, 0); /* zero case */
+    if (a->length == 1 && a->tab[0] == 0)
+        return jsBigintNewSi(context, 0); /* zero case */
     d = shift1 / JS_LIMB_BITS;
     shift = shift1 % JS_LIMB_BITS;
-    r = js_bigint_new(ctx, a->len + d);
+    r = jsBigintNew(context, a->length + d);
     if (!r)
         return NULL;
     for(i = 0; i < d; i++)
         r->tab[i] = 0;
     if (shift == 0) {
-        for(i = 0; i < a->len; i++) {
+        for(i = 0; i < a->length; i++) {
             r->tab[i + d] = a->tab[i];
         }
     } else {
-        l = mp_shl(r->tab + d, a->tab, a->len, shift);
-        if (js_bigint_sign(a))
-            l |= (js_limb_t)(-1) << shift;
-        r = js_bigint_extend(ctx, r, l);
+        l = mpShl(r->tab + d, a->tab, a->length, shift);
+        if (jsBigintSign(a))
+            l |= (jsLimbT)(-1) << shift;
+        r = jsBigintExtend(context, r, l);
     }
     return r;
 }
 
-static JSBigInt *js_bigint_shr(JSContext *ctx, const JSBigInt *a,
+static JSBigInt *jsBigintShr(JSContext *context, const JSBigInt *a,
                                unsigned int shift1)
 {
-    int d, i, shift, a_sign, n1;
+    int d, i, shift, aSign, n1;
     JSBigInt *r;
 
     d = shift1 / JS_LIMB_BITS;
     shift = shift1 % JS_LIMB_BITS;
-    a_sign = js_bigint_sign(a);
-    if (d >= a->len)
-        return js_bigint_new_si(ctx, -a_sign);
-    n1 = a->len - d;
-    r = js_bigint_new(ctx, n1);
+    aSign = jsBigintSign(a);
+    if (d >= a->length)
+        return jsBigintNewSi(context, -aSign);
+    n1 = a->length - d;
+    r = jsBigintNew(context, n1);
     if (!r)
         return NULL;
     if (shift == 0) {
@@ -810,44 +810,44 @@ static JSBigInt *js_bigint_shr(JSContext *ctx, const JSBigInt *a,
         }
         /* no normalization is needed */
     } else {
-        mp_shr(r->tab, a->tab + d, n1, shift, -a_sign);
-        r = js_bigint_normalize(ctx, r);
+        mpShr(r->tab, a->tab + d, n1, shift, -aSign);
+        r = jsBigintNormalize(context, r);
     }
     return r;
 }
 
-static JSBigInt *js_bigint_pow(JSContext *ctx, const JSBigInt *a, JSBigInt *b)
+static JSBigInt *jsBigintPower(JSContext *context, const JSBigInt *a, JSBigInt *b)
 {
     uint32_t e;
     int n_bits, i;
     JSBigInt *r, *r1;
     
     /* b must be >= 0 */
-    if (js_bigint_sign(b)) {
-        ctx->ThrowRangeError("BigInt negative exponent");
+    if (jsBigintSign(b)) {
+        context->ThrowRangeError("BigInt negative exponent");
         return NULL;
     }
-    if (b->len == 1 && b->tab[0] == 0) {
+    if (b->length == 1 && b->tab[0] == 0) {
         /* a^0 = 1 */
-        return js_bigint_new_si(ctx, 1);
-    } else if (a->len == 1) {
-        js_limb_t v;
+        return jsBigintNewSi(context, 1);
+    } else if (a->length == 1) {
+        jsLimbT v;
         BOOL is_neg;
 
         v = a->tab[0];
         if (v <= 1)
-            return js_bigint_new_si(ctx, v);
+            return jsBigintNewSi(context, v);
         else if (v == -1)
-            return js_bigint_new_si(ctx, 1 - 2 * (b->tab[0] & 1));
-        is_neg = (js_slimb_t)v < 0;
+            return jsBigintNewSi(context, 1 - 2 * (b->tab[0] & 1));
+        is_neg = (jsSlimbT)v < 0;
         if (is_neg)
             v = -v;
         if ((v & (v - 1)) == 0) {
             uint64_t e1;
             int n;
             /* v = 2^n */
-            n = JS_LIMB_BITS - 1 - js_limb_clz(v);
-            if (b->len > 1)
+            n = JS_LIMB_BITS - 1 - jsLimbClz(v);
+            if (b->length > 1)
                 goto overflow;
             if (b->tab[0] > INT32_MAX)
                 goto overflow;
@@ -858,67 +858,67 @@ static JSBigInt *js_bigint_pow(JSContext *ctx, const JSBigInt *a, JSBigInt *b)
             e = e1;
             if (is_neg)
                 is_neg = b->tab[0] & 1;
-            r = js_bigint_new(ctx,
+            r = jsBigintNew(context,
                               (e + JS_LIMB_BITS + 1 - is_neg) / JS_LIMB_BITS);
             if (!r)
                 return NULL;
-            memset(r->tab, 0, sizeof(r->tab[0]) * r->len);
+            memset(r->tab, 0, sizeof(r->tab[0]) * r->length);
             r->tab[e / JS_LIMB_BITS] =
-                (js_limb_t)(1 - 2 * is_neg) << (e % JS_LIMB_BITS);
+                (jsLimbT)(1 - 2 * is_neg) << (e % JS_LIMB_BITS);
             return r;
         }
     }
-    if (b->len > 1)
+    if (b->length > 1)
         goto overflow;
     if (b->tab[0] > INT32_MAX)
         goto overflow;
     e = b->tab[0];
     n_bits = 32 - clz32(e);
 
-    r = js_bigint_new(ctx, a->len);
+    r = jsBigintNew(context, a->length);
     if (!r)
         return NULL;
-    memcpy(r->tab, a->tab, a->len * sizeof(a->tab[0]));
+    memcpy(r->tab, a->tab, a->length * sizeof(a->tab[0]));
     for(i = n_bits - 2; i >= 0; i--) {
-        r1 = js_bigint_mul(ctx, r, r);
+        r1 = jsBigintMultiply(context, r, r);
         if (!r1)
             return NULL;
-        ctx->Free(r);
+        context->Free(r);
         r = r1;
         if ((e >> i) & 1) {
-            r1 = js_bigint_mul(ctx, r, a);
+            r1 = jsBigintMultiply(context, r, a);
             if (!r1)
                 return NULL;
-            ctx->Free(r);
+            context->Free(r);
             r = r1;
         }
     }
     return r;
  overflow:
-    ctx->ThrowRangeError("BigInt is too large");
+    context->ThrowRangeError("BigInt is too large");
     return NULL;
 }
 
 /* return (mant, exp) so that abs(a) ~ mant*2^(exp - (limb_bits -
    1). a must be != 0. */
-static uint64_t js_bigint_get_mant_exp(JSContext *ctx,
+static uint64_t jsBigintGetMantExp(JSContext *context,
                                        int *pexp, const JSBigInt *a)
 {
-    js_limb_t t[4 - JS_LIMB_BITS / 32], carry, v, low_bits;
+    jsLimbT t[4 - JS_LIMB_BITS / 32], carry, v, lowBits;
     int n1, n2, sgn, shift, i, j, e;
     uint64_t a1, a0;
 
     n2 = 4 - JS_LIMB_BITS / 32;
-    n1 = a->len - n2;
-    sgn = js_bigint_sign(a);
+    n1 = a->length - n2;
+    sgn = jsBigintSign(a);
 
     /* low_bits != 0 if there are a non zero low bit in abs(a) */
-    low_bits = 0;
+    lowBits = 0;
     carry = sgn;
     for(i = 0; i < n1; i++) {
         v = (a->tab[i] ^ (-sgn)) + carry;
         carry = v < carry;
-        low_bits |= v;
+        lowBits |= v;
     }
     /* get the n2 high limbs of abs(a) */
     for(j = 0; j < n2; j++) {
@@ -939,7 +939,7 @@ static uint64_t js_bigint_get_mant_exp(JSContext *ctx,
     a1 = t[1];
     a0 = t[0];
 #endif
-    a0 |= (low_bits != 0);
+    a0 |= (lowBits != 0);
     /* normalize */
     if (a1 == 0) {
         /* JS_LIMB_BITS = 64 bit only */
@@ -955,13 +955,13 @@ static uint64_t js_bigint_get_mant_exp(JSContext *ctx,
     }
     a1 |= (a0 != 0); /* keep the bits for the final rounding */
     /* compute the exponent */
-    e = a->len * JS_LIMB_BITS - shift - 1;
+    e = a->length * JS_LIMB_BITS - shift - 1;
     *pexp = e;
     return a1;
 }
 
 /* shift left with round to nearest, ties to even. n >= 1 */
-static uint64_t shr_rndn(uint64_t a, int n)
+static uint64_t shrRndn(uint64_t a, int n)
 {
     uint64_t addend = ((a >> n) & 1) + ((1 << (n - 1)) - 1);
     return (a + addend) >> n;
@@ -969,25 +969,25 @@ static uint64_t shr_rndn(uint64_t a, int n)
 
 /* convert to float64 with round to nearest, ties to even. Return
    +/-infinity if too large. */
-double js_bigint_to_float64(JSContext *ctx, const JSBigInt *a)
+double jsBigintToFloat64(JSContext *context, const JSBigInt *a)
 {
     int sgn, e;
     uint64_t mant;
 
-    if (a->len == 1) {
+    if (a->length == 1) {
         /* fast case, including zero */
-        return (double)(js_slimb_t)a->tab[0];
+        return (double)(jsSlimbT)a->tab[0];
     }
 
-    sgn = js_bigint_sign(a);
-    mant = js_bigint_get_mant_exp(ctx, &e, a);
+    sgn = jsBigintSign(a);
+    mant = jsBigintGetMantExp(context, &e, a);
     if (e > 1023) {
         /* overflow: return infinity */
         mant = 0;
         e = 1024;
     } else {
         mant = (mant >> 1) | (mant & 1); /* avoid overflow in rounding */
-        mant = shr_rndn(mant, 10);
+        mant = shrRndn(mant, 10);
         /* rounding can cause an overflow */
         if (mant >= ((uint64_t)1 << 53)) {
             mant >>= 1;
@@ -995,19 +995,19 @@ double js_bigint_to_float64(JSContext *ctx, const JSBigInt *a)
         }
         mant &= (((uint64_t)1 << 52) - 1);
     }
-    return uint64_as_float64(((uint64_t)sgn << 63) |
+    return uint64AsFloat64(((uint64_t)sgn << 63) |
                              ((uint64_t)(e + 1023) << 52) |
                              mant);
 }
 
 /* return (1, NULL) if not an integer, (2, NULL) if NaN or Infinity,
    (0, n) if an integer, (0, NULL) in case of memory error */
-JSBigInt *js_bigint_from_float64(JSContext *ctx, int *pres, double a1)
+JSBigInt *jsBigintFromFloat64(JSContext *context, int *pres, double a1)
 {
-    uint64_t a = float64_as_uint64(a1);
+    uint64_t a = float64AsUint64(a1);
     int sgn, e, shift;
     uint64_t mant;
-    JSBigIntBuf buf;
+    JSBigIntBuf buffer;
     JSBigInt *r;
     
     sgn = a >> 63;
@@ -1021,18 +1021,18 @@ JSBigInt *js_bigint_from_float64(JSContext *ctx, int *pres, double a1)
     if (e == 0 && mant == 0) {
         /* zero */
         *pres = 0;
-        return js_bigint_new_si(ctx, 0);
+        return jsBigintNewSi(context, 0);
     }
     e -= 1023;
     /* 0 < a < 1 : not an integer */
     if (e < 0)
-        goto not_an_integer;
+        goto notAnInteger;
     mant |= (uint64_t)1 << 52;
     if (e < 52) {
         shift = 52 - e;
         /* check that there is no fractional part */
         if (mant & (((uint64_t)1 << shift) - 1)) {
-        not_an_integer:
+        notAnInteger:
             *pres = 1;
             return NULL;
         }
@@ -1044,59 +1044,59 @@ JSBigInt *js_bigint_from_float64(JSContext *ctx, int *pres, double a1)
     if (sgn)
         mant = -mant;
     /* the integer is mant*2^e */
-    r = js_bigint_set_si64(&buf, (int64_t)mant);
+    r = jsBigintSetSi64(&buffer, (int64_t)mant);
     *pres = 0;
-    return js_bigint_shl(ctx, r, e);
+    return jsBigintShl(context, r, e);
 }
 
 /* return -1, 0, 1 or (2) (unordered) */
-static int js_bigint_float64_cmp(JSContext *ctx, const JSBigInt *a,
+static int jsBigintFloat64Compare(JSContext *context, const JSBigInt *a,
                                  double b)
 {
-    int b_sign, a_sign, e, f;
-    uint64_t mant, b1, a_mant;
+    int bSign, aSign, e, f;
+    uint64_t mant, b1, aMant;
     
-    b1 = float64_as_uint64(b);
-    b_sign = b1 >> 63;
+    b1 = float64AsUint64(b);
+    bSign = b1 >> 63;
     e = (b1 >> 52) & ((1 << 11) - 1);
     mant = b1 & (((uint64_t)1 << 52) - 1);
-    a_sign = js_bigint_sign(a);
+    aSign = jsBigintSign(a);
     if (e == 2047) {
         if (mant != 0) {
             /* NaN */
             return 2;
         } else {
             /* +/- infinity */
-            return 2 * b_sign - 1;
+            return 2 * bSign - 1;
         }
     } else if (e == 0 && mant == 0) {
         /* b = +/-0 */
-        if (a->len == 1 && a->tab[0] == 0)
+        if (a->length == 1 && a->tab[0] == 0)
             return 0;
         else
-            return 1 - 2 * a_sign;
-    } else if (a->len == 1 && a->tab[0] == 0) {
+            return 1 - 2 * aSign;
+    } else if (a->length == 1 && a->tab[0] == 0) {
         /* a = 0, b != 0 */
-        return 2 * b_sign - 1;
-    } else if (a_sign != b_sign) {
-        return 1 - 2 * a_sign;
+        return 2 * bSign - 1;
+    } else if (aSign != bSign) {
+        return 1 - 2 * aSign;
     } else {
         e -= 1023;
         /* Note: handling denormals is not necessary because we
            compare to integers hence f >= 0 */
         /* compute f so that 2^f <= abs(a) < 2^(f+1) */
-        a_mant = js_bigint_get_mant_exp(ctx, &f, a);
+        aMant = jsBigintGetMantExp(context, &f, a);
         if (f != e) {
             if (f < e)
-                return 2 * a_sign - 1;
+                return 2 * aSign - 1;
             else
-                return 1 - 2 * a_sign;
+                return 1 - 2 * aSign;
         } else {
             mant = (mant | ((uint64_t)1 << 52)) << 11; /* align to a_mant */
-            if (a_mant < mant)
-                return 2 * a_sign - 1;
-            else if (a_mant > mant)
-                return 1 - 2 * a_sign;
+            if (aMant < mant)
+                return 2 * aSign - 1;
+            else if (aMant > mant)
+                return 1 - 2 * aSign;
             else
                 return 0;
         }
@@ -1104,39 +1104,39 @@ static int js_bigint_float64_cmp(JSContext *ctx, const JSBigInt *a,
 }
 
 /* return -1, 0 or 1 */
-static int js_bigint_cmp(JSContext *ctx, const JSBigInt *a,
+static int jsBigintCompare(JSContext *context, const JSBigInt *a,
                          const JSBigInt *b)
 {
-    int a_sign, b_sign, res, i;
-    a_sign = js_bigint_sign(a);
-    b_sign = js_bigint_sign(b);
-    if (a_sign != b_sign) {
-        res = 1 - 2 * a_sign;
+    int aSign, bSign, result, i;
+    aSign = jsBigintSign(a);
+    bSign = jsBigintSign(b);
+    if (aSign != bSign) {
+        result = 1 - 2 * aSign;
     } else {
         /* we assume the numbers are normalized */
-        if (a->len != b->len) {
-            if (a->len < b->len)
-                res = 2 * a_sign - 1;
+        if (a->length != b->length) {
+            if (a->length < b->length)
+                result = 2 * aSign - 1;
             else
-                res = 1 - 2 * a_sign;
+                result = 1 - 2 * aSign;
         } else {
-            res = 0;
-            for(i = a->len -1; i >= 0; i--) {
+            result = 0;
+            for(i = a->length -1; i >= 0; i--) {
                 if (a->tab[i] != b->tab[i]) {
                     if (a->tab[i] < b->tab[i])
-                        res = -1;
+                        result = -1;
                     else
-                        res = 1;
+                        result = 1;
                     break;
                 }
             }
         }
     }
-    return res;
+    return result;
 }
 
 /* contains 10^i */
-static const js_limb_t js_pow_dec[JS_LIMB_DIGITS + 1] = {
+static const jsLimbT jsPowerDec[JS_LIMB_DIGITS + 1] = {
     1U,
     10U,
     100U,
@@ -1163,14 +1163,14 @@ static const js_limb_t js_pow_dec[JS_LIMB_DIGITS + 1] = {
 
 /* syntax: [-]digits in base radix. Return NULL if memory error. radix
    = 10, 2, 8 or 16. */
-static JSBigInt *js_bigint_from_string(JSContext *ctx,
+static JSBigInt *jsBigintFromString(JSContext *context,
                                        const char *str, int radix)
 {
     const char *p = str;
-    size_t n_digits1;
-    int is_neg, n_digits, n_limbs, len, log2_radix, n_bits, i;
+    size_t nDigits1;
+    int is_neg, nDigits, nLimbs, length, log2Radix, n_bits, i;
     JSBigInt *r;
-    js_limb_t v, c, h;
+    jsLimbT v, c, h;
     
     is_neg = 0;
     if (*p == '-') {
@@ -1179,35 +1179,35 @@ static JSBigInt *js_bigint_from_string(JSContext *ctx,
     }
     while (*p == '0')
         p++;
-    n_digits1 = strlen(p);
+    nDigits1 = strlen(p);
     /* the real check for overflox is done js_bigint_new(). Here
        we just avoid integer overflow */
-    if (n_digits1 > JS_BIGINT_MAX_SIZE * JS_LIMB_BITS) {
-        ctx->ThrowRangeError("BigInt is too large to allocate");
+    if (nDigits1 > JS_BIGINT_MAX_SIZE * JS_LIMB_BITS) {
+        context->ThrowRangeError("BigInt is too large to allocate");
         return NULL;
     }
-    n_digits = n_digits1;
-    log2_radix = 32 - clz32(radix - 1); /* ceil(log2(radix)) */
+    nDigits = nDigits1;
+    log2Radix = 32 - clz32(radix - 1); /* ceil(log2(radix)) */
     /* compute the maximum number of limbs */
     if (radix == 10) {
-        n_bits = (n_digits * 27 + 7) / 8; /* >= ceil(n_digits * log2(10)) */
+        n_bits = (nDigits * 27 + 7) / 8; /* >= ceil(n_digits * log2(10)) */
     } else {
-        n_bits = n_digits * log2_radix;
+        n_bits = nDigits * log2Radix;
     }
     /* we add one extra bit for the sign */
-    n_limbs = max_int(1, n_bits / JS_LIMB_BITS + 1);
-    r = js_bigint_new(ctx, n_limbs);
+    nLimbs = maximumInt(1, n_bits / JS_LIMB_BITS + 1);
+    r = jsBigintNew(context, nLimbs);
     if (!r)
         return NULL;
     if (radix == 10) {
-        int digits_per_limb = JS_LIMB_DIGITS;
-        len = 1;
+        int digitsPerLimb = JS_LIMB_DIGITS;
+        length = 1;
         r->tab[0] = 0;
         for(;;) {
             /* XXX: slow */
             v = 0;
-            for(i = 0; i < digits_per_limb; i++) {
-                c = to_digit(*p);
+            for(i = 0; i < digitsPerLimb; i++) {
+                c = toDigit(*p);
                 if (c >= radix)
                     break;
                 p++;
@@ -1215,45 +1215,45 @@ static JSBigInt *js_bigint_from_string(JSContext *ctx,
             }
             if (i == 0)
                 break;
-            if (len == 1 && r->tab[0] == 0) {
+            if (length == 1 && r->tab[0] == 0) {
                 r->tab[0] = v;
             } else {
-                h = mp_mul1(r->tab, r->tab, len, js_pow_dec[i], v);
+                h = mpMul1(r->tab, r->tab, length, jsPowerDec[i], v);
                 if (h != 0) {
-                    r->tab[len++] = h;
+                    r->tab[length++] = h;
                 }
             }
         }
         /* add one extra limb to have the correct sign*/
-        if ((r->tab[len - 1] >> (JS_LIMB_BITS - 1)) != 0)
-            r->tab[len++] = 0;
-        r->len = len;
+        if ((r->tab[length - 1] >> (JS_LIMB_BITS - 1)) != 0)
+            r->tab[length++] = 0;
+        r->length = length;
     } else {
-        unsigned int bit_pos, shift, pos;
+        unsigned int bitPosition, shift, position;
         
         /* power of two base: no multiplication is needed */
-        r->len = n_limbs;
-        memset(r->tab, 0, sizeof(r->tab[0]) * n_limbs);
-        for(i = 0; i < n_digits; i++) {
-            c = to_digit(p[n_digits - 1 - i]);
+        r->length = nLimbs;
+        memset(r->tab, 0, sizeof(r->tab[0]) * nLimbs);
+        for(i = 0; i < nDigits; i++) {
+            c = toDigit(p[nDigits - 1 - i]);
             assert(c < radix);
-            bit_pos = i * log2_radix;
-            shift = bit_pos & (JS_LIMB_BITS - 1);
-            pos = bit_pos / JS_LIMB_BITS;
-            r->tab[pos] |= c << shift;
+            bitPosition = i * log2Radix;
+            shift = bitPosition & (JS_LIMB_BITS - 1);
+            position = bitPosition / JS_LIMB_BITS;
+            r->tab[position] |= c << shift;
             /* if log2_radix does not divide JS_LIMB_BITS, needed an
                additional op */
-            if (shift + log2_radix > JS_LIMB_BITS) {
-                r->tab[pos + 1] |= c >> (JS_LIMB_BITS - shift);
+            if (shift + log2Radix > JS_LIMB_BITS) {
+                r->tab[position + 1] |= c >> (JS_LIMB_BITS - shift);
             }
         }
     }
-    r = js_bigint_normalize(ctx, r);
+    r = jsBigintNormalize(context, r);
     /* XXX: could do it in place */
     if (is_neg) {
         JSBigInt *r1;
-        r1 = js_bigint_neg(ctx, r);
-        ctx->Free(r);
+        r1 = jsBigintNegative(context, r);
+        context->Free(r);
         r = r1;
     }
     return r;
@@ -1268,7 +1268,7 @@ static char const digits[36] = {
 
 /* special version going backwards */
 /* XXX: use dtoa.c */
-static char *js_u64toa(char *q, int64_t n, unsigned int base)
+static char *jsU64toa(char *q, int64_t n, unsigned int base)
 {
     int digit;
     if (base == 10) {
@@ -1289,22 +1289,22 @@ static char *js_u64toa(char *q, int64_t n, unsigned int base)
 }
 
 /* len >= 1. 2 <= radix <= 36 */
-static char *limb_to_a(char *q, js_limb_t n, unsigned int radix, int len)
+static char *limbToA(char *q, jsLimbT n, unsigned int radix, int length)
 {
     int digit, i;
 
     if (radix == 10) {
         /* specific case with constant divisor */
         /* XXX: optimize */
-        for(i = 0; i < len; i++) {
-            digit = (js_limb_t)n % 10;
-            n = (js_limb_t)n / 10;
+        for(i = 0; i < length; i++) {
+            digit = (jsLimbT)n % 10;
+            n = (jsLimbT)n / 10;
             *--q = digit + '0';
         }
     } else {
-        for(i = 0; i < len; i++) {
-            digit = (js_limb_t)n % radix;
-            n = (js_limb_t)n / radix;
+        for(i = 0; i < length; i++) {
+            digit = (jsLimbT)n % radix;
+            n = (jsLimbT)n / radix;
             *--q = digits[digit];
         }
     }
@@ -1313,7 +1313,7 @@ static char *limb_to_a(char *q, js_limb_t n, unsigned int radix, int len)
 
 #define JS_RADIX_MAX 36
 
-static const uint8_t digits_per_limb_table[JS_RADIX_MAX - 1] = {
+static const uint8_t digitsPerLimbTable[JS_RADIX_MAX - 1] = {
 #if JS_LIMB_BITS == 32
 32,20,16,13,12,11,10,10, 9, 9, 8, 8, 8, 8, 8, 7, 7, 7, 7, 7, 7, 7, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
 #else
@@ -1321,7 +1321,7 @@ static const uint8_t digits_per_limb_table[JS_RADIX_MAX - 1] = {
 #endif
 };
 
-static const js_limb_t radix_base_table[JS_RADIX_MAX - 1] = {
+static const jsLimbT radixBaseTable[JS_RADIX_MAX - 1] = {
 #if JS_LIMB_BITS == 32
  0x00000000, 0xcfd41b91, 0x00000000, 0x48c27395,
  0x81bf1000, 0x75db9c97, 0x40000000, 0xcfd41b91,
@@ -1345,88 +1345,88 @@ static const js_limb_t radix_base_table[JS_RADIX_MAX - 1] = {
 #endif
 };
 
-JSValue js_bigint_to_string1(JSContext *ctx, JSValueConst val, int radix)
+JSValue jsBigintToString1(JSContext *context, JSValueConst value, int radix)
 {
-    if (val.tag() == JS_TAG_SHORT_BIG_INT) {
-        char buf[66];
-        int len;
-        len = i64toa_radix(buf, val.as_short_big_int(), radix);
-        return js_new_string8_len(ctx, buf, len);
+    if (value.tag() == JS_TAG_SHORT_BIG_INT) {
+        char buffer[66];
+        int length;
+        length = i64toaRadix(buffer, value.asShortBigInt(), radix);
+        return jsNewString8Length(context, buffer, length);
     } else {
-        JSBigInt *r, *tmp = NULL;
-        char *buf, *q, *buf_end;
-        int is_neg, n_bits, log2_radix, n_digits;
-        BOOL is_binary_radix;
-        JSValue res;
+        JSBigInt *r, *temporary = NULL;
+        char *buffer, *q, *buf_end;
+        int is_neg, n_bits, log2Radix, nDigits;
+        BOOL isBinaryRadix;
+        JSValue result;
         
-        assert(val.tag() == JS_TAG_BIG_INT);
-        r = (JSBigInt *)val.as_ptr();
-        if (r->len == 1 && r->tab[0] == 0) {
+        assert(value.tag() == JS_TAG_BIG_INT);
+        r = (JSBigInt *)value.asPointer();
+        if (r->length == 1 && r->tab[0] == 0) {
             /* '0' case */
-            return js_new_string8_len(ctx, "0", 1);
+            return jsNewString8Length(context, "0", 1);
         }
-        is_binary_radix = ((radix & (radix - 1)) == 0);
-        is_neg = js_bigint_sign(r);
+        isBinaryRadix = ((radix & (radix - 1)) == 0);
+        is_neg = jsBigintSign(r);
         if (is_neg) {
-            tmp = js_bigint_neg(ctx, r);
-            if (!tmp)
+            temporary = jsBigintNegative(context, r);
+            if (!temporary)
                 return JS_EXCEPTION;
-            r = tmp;
-        } else if (!is_binary_radix) {
+            r = temporary;
+        } else if (!isBinaryRadix) {
             /* need to modify 'r' */
-            tmp = js_bigint_new(ctx, r->len);
-            if (!tmp)
+            temporary = jsBigintNew(context, r->length);
+            if (!temporary)
                 return JS_EXCEPTION;
-            memcpy(tmp->tab, r->tab, r->len * sizeof(r->tab[0]));
-            r = tmp;
+            memcpy(temporary->tab, r->tab, r->length * sizeof(r->tab[0]));
+            r = temporary;
         }
-        log2_radix = 31 - clz32(radix); /* floor(log2(radix)) */
-        n_bits = r->len * JS_LIMB_BITS - js_limb_safe_clz(r->tab[r->len - 1]);
+        log2Radix = 31 - clz32(radix); /* floor(log2(radix)) */
+        n_bits = r->length * JS_LIMB_BITS - jsLimbSafeClz(r->tab[r->length - 1]);
         /* n_digits is exact only if radix is a power of
            two. Otherwise it is >= the exact number of digits */
-        n_digits = (n_bits + log2_radix - 1) / log2_radix;
+        nDigits = (n_bits + log2Radix - 1) / log2Radix;
         /* XXX: could directly build the JSString */
-        buf = (char *)ctx->Malloc(n_digits + is_neg + 1);
-        if (!buf) {
-            ctx->Free(tmp);
+        buffer = (char *)context->Malloc(nDigits + is_neg + 1);
+        if (!buffer) {
+            context->Free(temporary);
             return JS_EXCEPTION;
         }
-        q = buf + n_digits + is_neg + 1;
+        q = buffer + nDigits + is_neg + 1;
         *--q = '\0';
         buf_end = q;
-        if (!is_binary_radix) {
-            int len;
-            js_limb_t radix_base, v;
-            radix_base = radix_base_table[radix - 2];
-            len = r->len;
+        if (!isBinaryRadix) {
+            int length;
+            jsLimbT radixBase, v;
+            radixBase = radixBaseTable[radix - 2];
+            length = r->length;
             for(;;) {
                 /* remove leading zero limbs */
-                while (len > 1 && r->tab[len - 1] == 0)
-                    len--;
-                if (len == 1 && r->tab[0] < radix_base) {
+                while (length > 1 && r->tab[length - 1] == 0)
+                    length--;
+                if (length == 1 && r->tab[0] < radixBase) {
                     v = r->tab[0];
                     if (v != 0) {
-                        q = js_u64toa(q, v, radix);
+                        q = jsU64toa(q, v, radix);
                     }
                     break;
                 } else {
-                    v = mp_div1(r->tab, r->tab, len, radix_base, 0);
-                    q = limb_to_a(q, v, radix, digits_per_limb_table[radix - 2]);
+                    v = mpDiv1(r->tab, r->tab, length, radixBase, 0);
+                    q = limbToA(q, v, radix, digitsPerLimbTable[radix - 2]);
                 }
             }
         } else {
             int i, shift;
-            unsigned int bit_pos, pos, c;
+            unsigned int bitPosition, position, c;
 
             /* radix is a power of two */
-            for(i = 0; i < n_digits; i++) {
-                bit_pos = i * log2_radix;
-                pos = bit_pos / JS_LIMB_BITS;
-                shift = bit_pos % JS_LIMB_BITS;
-                c = r->tab[pos] >> shift;
-                if ((shift + log2_radix) > JS_LIMB_BITS &&
-                    (pos + 1) < r->len) {
-                    c |= r->tab[pos + 1] << (JS_LIMB_BITS - shift);
+            for(i = 0; i < nDigits; i++) {
+                bitPosition = i * log2Radix;
+                position = bitPosition / JS_LIMB_BITS;
+                shift = bitPosition % JS_LIMB_BITS;
+                c = r->tab[position] >> shift;
+                if ((shift + log2Radix) > JS_LIMB_BITS &&
+                    (position + 1) < r->length) {
+                    c |= r->tab[position + 1] << (JS_LIMB_BITS - shift);
                 }
                 c &= (radix - 1);
                 *--q = digits[c];
@@ -1434,24 +1434,24 @@ JSValue js_bigint_to_string1(JSContext *ctx, JSValueConst val, int radix)
         }
         if (is_neg)
             *--q = '-';
-        ctx->Free(tmp);
-        res = js_new_string8_len(ctx, q, buf_end - q);
-        ctx->Free(buf);
-        return res;
+        context->Free(temporary);
+        result = jsNewString8Length(context, q, buf_end - q);
+        context->Free(buffer);
+        return result;
     }
 }
 
 /* if possible transform a BigInt to short big and free it, otherwise
    return a normal bigint */
-JSValue JS_CompactBigInt(JSContext *ctx, JSBigInt *p)
+JSValue JS_CompactBigInt(JSContext *context, JSBigInt *p)
 {
-    JSValue res;
-    if (p->len == 1 &&
-        (js_slimb_t)p->tab[0] >= JS_SHORT_BIG_INT_MIN &&
-        (js_slimb_t)p->tab[0] <= JS_SHORT_BIG_INT_MAX) {
-        res = __JS_NewShortBigInt(ctx, (js_slimb_t)p->tab[0]);
-        ctx->Free(p);
-        return res;
+    JSValue result;
+    if (p->length == 1 &&
+        (jsSlimbT)p->tab[0] >= JS_SHORT_BIG_INT_MIN &&
+        (jsSlimbT)p->tab[0] <= JS_SHORT_BIG_INT_MAX) {
+        result = __JS_NewShortBigInt(context, (jsSlimbT)p->tab[0]);
+        context->Free(p);
+        return result;
     } else {
         return JS_MKPTR(JS_TAG_BIG_INT, p);
     }

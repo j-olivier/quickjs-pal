@@ -55,9 +55,9 @@
 
 #define LIMB_BITS (1 << LIMB_LOG2_BITS)
 
-typedef int32_t slimb_t;
-typedef uint32_t limb_t;
-typedef uint64_t dlimb_t;
+typedef int32_t slimbT;
+typedef uint32_t limbT;
+typedef uint64_t dlimbT;
 
 #define LIMB_DIGITS 9
 
@@ -70,14 +70,14 @@ typedef intptr_t mp_size_t;
 
 /* the represented number is sum(i, tab[i]*2^(LIMB_BITS * i)) */
 typedef struct {
-    int len; /* >= 1 */
-    limb_t tab[];
-} mpb_t;
+    int length; /* >= 1 */
+    limbT tab[];
+} mpbT;
 
-static limb_t mp_add_ui(limb_t *tab, limb_t b, size_t n)
+static limbT mpAddUi(limbT *tab, limbT b, size_t n)
 {
     size_t i;
-    limb_t k, a;
+    limbT k, a;
 
     k=b;
     for(i=0;i<n;i++) {
@@ -91,14 +91,14 @@ static limb_t mp_add_ui(limb_t *tab, limb_t b, size_t n)
 }
 
 /* tabr[] = taba[] * b + l. Return the high carry */
-static limb_t mp_mul1(limb_t *tabr, const limb_t *taba, limb_t n, 
-                      limb_t b, limb_t l)
+static limbT mpMul1(limbT *tabr, const limbT *taba, limbT n, 
+                      limbT b, limbT l)
 {
-    limb_t i;
-    dlimb_t t;
+    limbT i;
+    dlimbT t;
 
     for(i = 0; i < n; i++) {
-        t = (dlimb_t)taba[i] * (dlimb_t)b + l;
+        t = (dlimbT)taba[i] * (dlimbT)b + l;
         tabr[i] = t;
         l = t >> LIMB_BITS;
     }
@@ -106,43 +106,43 @@ static limb_t mp_mul1(limb_t *tabr, const limb_t *taba, limb_t n,
 }
 
 /* WARNING: d must be >= 2^(LIMB_BITS-1) */
-static inline limb_t udiv1norm_init(limb_t d)
+static inline limbT udiv1normInitialize(limbT d)
 {
-    limb_t a0, a1;
+    limbT a0, a1;
     a1 = -d - 1;
     a0 = -1;
-    return (((dlimb_t)a1 << LIMB_BITS) | a0) / d;
+    return (((dlimbT)a1 << LIMB_BITS) | a0) / d;
 }
 
 /* return the quotient and the remainder in '*pr'of 'a1*2^LIMB_BITS+a0
    / d' with 0 <= a1 < d. */
-static inline limb_t udiv1norm(limb_t *pr, limb_t a1, limb_t a0,
-                                limb_t d, limb_t d_inv)
+static inline limbT udiv1norm(limbT *propertySlot, limbT a1, limbT a0,
+                                limbT d, limbT directInv)
 {
-    limb_t n1m, n_adj, q, r, ah;
-    dlimb_t a;
-    n1m = ((slimb_t)a0 >> (LIMB_BITS - 1));
-    n_adj = a0 + (n1m & d);
-    a = (dlimb_t)d_inv * (a1 - n1m) + n_adj;
+    limbT n1m, nAdj, q, r, ah;
+    dlimbT a;
+    n1m = ((slimbT)a0 >> (LIMB_BITS - 1));
+    nAdj = a0 + (n1m & d);
+    a = (dlimbT)directInv * (a1 - n1m) + nAdj;
     q = (a >> LIMB_BITS) + a1;
     /* compute a - q * r and update q so that the remainder is between
        0 and d - 1 */
-    a = ((dlimb_t)a1 << LIMB_BITS) | a0;
-    a = a - (dlimb_t)q * d - d;
+    a = ((dlimbT)a1 << LIMB_BITS) | a0;
+    a = a - (dlimbT)q * d - d;
     ah = a >> LIMB_BITS;
     q += 1 + ah;
-    r = (limb_t)a + (ah & d);
-    *pr = r;
+    r = (limbT)a + (ah & d);
+    *propertySlot = r;
     return q;
 }
 
-static limb_t mp_div1(limb_t *tabr, const limb_t *taba, limb_t n,
-                      limb_t b, limb_t r)
+static limbT mpDiv1(limbT *tabr, const limbT *taba, limbT n,
+                      limbT b, limbT r)
 {
-    slimb_t i;
-    dlimb_t a1;
+    slimbT i;
+    dlimbT a1;
     for(i = n - 1; i >= 0; i--) {
-        a1 = ((dlimb_t)r << LIMB_BITS) | taba[i];
+        a1 = ((dlimbT)r << LIMB_BITS) | taba[i];
         tabr[i] = a1 / b;
         r = a1 % b;
     }
@@ -151,61 +151,61 @@ static limb_t mp_div1(limb_t *tabr, const limb_t *taba, limb_t n,
 
 /* r = (a + high*B^n) >> shift. Return the remainder r (0 <= r < 2^shift). 
    1 <= shift <= LIMB_BITS - 1 */
-static limb_t mp_shr(limb_t *tab_r, const limb_t *tab, mp_size_t n, 
-                     int shift, limb_t high)
+static limbT mpShr(limbT *tableR, const limbT *tab, mp_size_t n, 
+                     int shift, limbT high)
 {
     mp_size_t i;
-    limb_t l, a;
+    limbT l, a;
 
     assert(shift >= 1 && shift < LIMB_BITS);
     l = high;
     for(i = n - 1; i >= 0; i--) {
         a = tab[i];
-        tab_r[i] = (a >> shift) | (l << (LIMB_BITS - shift));
+        tableR[i] = (a >> shift) | (l << (LIMB_BITS - shift));
         l = a;
     }
-    return l & (((limb_t)1 << shift) - 1);
+    return l & (((limbT)1 << shift) - 1);
 }
 
 /* r = (a << shift) + low. 1 <= shift <= LIMB_BITS - 1, 0 <= low <
    2^shift. */
-static limb_t mp_shl(limb_t *tab_r, const limb_t *tab, mp_size_t n, 
-              int shift, limb_t low)
+static limbT mpShl(limbT *tableR, const limbT *tab, mp_size_t n, 
+              int shift, limbT low)
 {
     mp_size_t i;
-    limb_t l, a;
+    limbT l, a;
 
     assert(shift >= 1 && shift < LIMB_BITS);
     l = low;
     for(i = 0; i < n; i++) {
         a = tab[i];
-        tab_r[i] = (a << shift) | l;
+        tableR[i] = (a << shift) | l;
         l = (a >> (LIMB_BITS - shift)); 
     }
     return l;
 }
 
-static no_inline limb_t mp_div1norm(limb_t *tabr, const limb_t *taba, limb_t n,
-                                    limb_t b, limb_t r, limb_t b_inv, int shift)
+static noInline limbT mpDiv1norm(limbT *tabr, const limbT *taba, limbT n,
+                                    limbT b, limbT r, limbT bInv, int shift)
 {
-    slimb_t i;
+    slimbT i;
 
     if (shift != 0) {
-        r = (r << shift) | mp_shl(tabr, taba, n, shift, 0);
+        r = (r << shift) | mpShl(tabr, taba, n, shift, 0);
     }
     for(i = n - 1; i >= 0; i--) {
-        tabr[i] = udiv1norm(&r, r, taba[i], b, b_inv);
+        tabr[i] = udiv1norm(&r, r, taba[i], b, bInv);
     }
     r >>= shift;
     return r;
 }
 
-static __maybe_unused void mpb_dump(const char *str, const mpb_t *a)
+static __maybe_unused void mpbDump(const char *str, const mpbT *a)
 {
     int i;
     
     printf("%s= 0x", str);
-    for(i = a->len - 1; i >= 0; i--) {
+    for(i = a->length - 1; i >= 0; i--) {
         printf("%08x", a->tab[i]);
         if (i != 0)
             printf("_");
@@ -213,14 +213,14 @@ static __maybe_unused void mpb_dump(const char *str, const mpb_t *a)
     printf("\n");
 }
 
-static void mpb_renorm(mpb_t *r)
+static void mpbRenorm(mpbT *r)
 {
-    while (r->len > 1 && r->tab[r->len - 1] == 0)
-        r->len--;
+    while (r->length > 1 && r->tab[r->length - 1] == 0)
+        r->length--;
 }
 
 #ifdef USE_POW5_TABLE
-static const uint32_t pow5_table[17] = {
+static const uint32_t pow5Table[17] = {
     0x00000005, 0x00000019, 0x0000007d, 0x00000271, 
     0x00000c35, 0x00003d09, 0x0001312d, 0x0005f5e1, 
     0x001dcd65, 0x009502f9, 0x02e90edd, 0x0e8d4a51, 
@@ -228,11 +228,11 @@ static const uint32_t pow5_table[17] = {
     0xa2bc2ec5, 
 };
 
-static const uint8_t pow5h_table[4] = {
+static const uint8_t pow5hTable[4] = {
     0x00000001, 0x00000007, 0x00000023, 0x000000b1, 
 };
 
-static const uint32_t pow5_inv_table[13] = {
+static const uint32_t pow5InvTable[13] = {
     0x99999999, 0x47ae147a, 0x0624dd2f, 0xa36e2eb1,
     0x4f8b588e, 0x0c6f7a0b, 0xad7f29ab, 0x5798ee23,
     0x12e0be82, 0xb7cdfd9d, 0x5fd7fe17, 0x19799812,
@@ -241,7 +241,7 @@ static const uint32_t pow5_inv_table[13] = {
 #endif
 
 /* return a^b */
-static uint64_t pow_ui(uint32_t a, uint32_t b)
+static uint64_t powerUi(uint32_t a, uint32_t b)
 {
     int i, n_bits;
     uint64_t r;
@@ -251,9 +251,9 @@ static uint64_t pow_ui(uint32_t a, uint32_t b)
         return a;
 #ifdef USE_POW5_TABLE
     if ((a == 5 || a == 10) && b <= 17) {
-        r = pow5_table[b - 1];
+        r = pow5Table[b - 1];
         if (b >= 14) {
-            r |= (uint64_t)pow5h_table[b - 14] << 32;
+            r |= (uint64_t)pow5hTable[b - 14] << 32;
         }
         if (a == 10)
             r <<= b;
@@ -270,26 +270,26 @@ static uint64_t pow_ui(uint32_t a, uint32_t b)
     return r;
 }
 
-static uint32_t pow_ui_inv(uint32_t *pr_inv, int *pshift, uint32_t a, uint32_t b)
+static uint32_t powerUiInv(uint32_t *propertySlotInv, int *pshift, uint32_t a, uint32_t b)
 {
-    uint32_t r_inv, r;
+    uint32_t rInv, r;
     int shift;
 #ifdef USE_POW5_TABLE
     if (a == 5 && b >= 1 && b <= 13) {
-        r = pow5_table[b - 1];
+        r = pow5Table[b - 1];
         shift = clz32(r);
         r <<= shift;
-        r_inv = pow5_inv_table[b - 1];
+        rInv = pow5InvTable[b - 1];
     } else
 #endif
     {
-        r = pow_ui(a, b);
+        r = powerUi(a, b);
         shift = clz32(r);
         r <<= shift;
-        r_inv = udiv1norm_init(r);
+        rInv = udiv1normInitialize(r);
     }
     *pshift = shift;
-    *pr_inv = r_inv;
+    *propertySlotInv = rInv;
     return r;
 }
 
@@ -299,20 +299,20 @@ enum {
     JS_RNDZ,
 };
 
-static int mpb_get_bit(const mpb_t *r, int k)
+static int mpbGetBit(const mpbT *r, int k)
 {
     int l;
     
     l = (unsigned)k / LIMB_BITS;
     k = k & (LIMB_BITS - 1);
-    if (l >= r->len)
+    if (l >= r->length)
         return 0;
     else
         return (r->tab[l] >> k) & 1;
 }
 
 /* compute round(r / 2^shift). 'shift' can be negative */
-static void mpb_shr_round(mpb_t *r, int shift, int rnd_mode)
+static void mpbShrRound(mpbT *r, int shift, int rndMode)
 {
     int l, i;
 
@@ -323,31 +323,31 @@ static void mpb_shr_round(mpb_t *r, int shift, int rnd_mode)
         l = (unsigned)shift / LIMB_BITS;
         shift = shift & (LIMB_BITS - 1);
         if (shift != 0) {
-            r->tab[r->len] = mp_shl(r->tab, r->tab, r->len, shift, 0);
-            r->len++;
-            mpb_renorm(r);
+            r->tab[r->length] = mpShl(r->tab, r->tab, r->length, shift, 0);
+            r->length++;
+            mpbRenorm(r);
         }
         if (l > 0) {
-            for(i = r->len - 1; i >= 0; i--)
+            for(i = r->length - 1; i >= 0; i--)
                 r->tab[i + l] = r->tab[i];
             for(i = 0; i < l; i++)
                 r->tab[i] = 0;
-            r->len += l;
+            r->length += l;
         }
     } else {
-        limb_t bit1, bit2;
-        int k, add_one;
+        limbT bit1, bit2;
+        int k, addOne;
         
-        switch(rnd_mode) {
+        switch(rndMode) {
         default:
         case JS_RNDZ:
-            add_one = 0;
+            addOne = 0;
             break;
         case JS_RNDN:
         case JS_RNDNA:
-            bit1 = mpb_get_bit(r, shift - 1);
+            bit1 = mpbGetBit(r, shift - 1);
             if (bit1) {
-                if (rnd_mode == JS_RNDNA) {
+                if (rndMode == JS_RNDNA) {
                     bit2 = 1;
                 } else {
                     /* bit2 = oring of all the bits after bit1 */
@@ -356,58 +356,58 @@ static void mpb_shr_round(mpb_t *r, int shift, int rnd_mode)
                         k = shift - 1;
                         l = (unsigned)k / LIMB_BITS;
                         k = k & (LIMB_BITS - 1);
-                        for(i = 0; i < min_int(l, r->len); i++)
+                        for(i = 0; i < minimumInt(l, r->length); i++)
                             bit2 |= r->tab[i];
-                        if (l < r->len)
-                            bit2 |= r->tab[l] & (((limb_t)1 << k) - 1);
+                        if (l < r->length)
+                            bit2 |= r->tab[l] & (((limbT)1 << k) - 1);
                     }
                 }
                 if (bit2) {
-                    add_one = 1;
+                    addOne = 1;
                 } else {
                     /* round to even */
-                    add_one = mpb_get_bit(r, shift);
+                    addOne = mpbGetBit(r, shift);
                 }
             } else {
-                add_one = 0;
+                addOne = 0;
             }
             break;
         }
 
         l = (unsigned)shift / LIMB_BITS;
         shift = shift & (LIMB_BITS - 1);
-        if (l >= r->len) {
-            r->len = 1;
-            r->tab[0] = add_one;
+        if (l >= r->length) {
+            r->length = 1;
+            r->tab[0] = addOne;
         } else {
             if (l > 0) {
-                r->len -= l;
-                for(i = 0; i < r->len; i++)
+                r->length -= l;
+                for(i = 0; i < r->length; i++)
                     r->tab[i] = r->tab[i + l];
             }
             if (shift != 0) {
-                mp_shr(r->tab, r->tab, r->len, shift, 0);
-                mpb_renorm(r);
+                mpShr(r->tab, r->tab, r->length, shift, 0);
+                mpbRenorm(r);
             }
-            if (add_one) {
-                limb_t a;
-                a = mp_add_ui(r->tab, 1, r->len);
+            if (addOne) {
+                limbT a;
+                a = mpAddUi(r->tab, 1, r->length);
                 if (a)
-                    r->tab[r->len++] = a;
+                    r->tab[r->length++] = a;
             }
         }
     }
 }
 
 /* return -1, 0 or 1 */
-static int mpb_cmp(const mpb_t *a, const mpb_t *b)
+static int mpbCompare(const mpbT *a, const mpbT *b)
 {
     mp_size_t i;
-    if (a->len < b->len)
+    if (a->length < b->length)
         return -1;
-    else if (a->len > b->len)
+    else if (a->length > b->length)
         return 1;
-    for(i = a->len - 1; i >= 0; i--) {
+    for(i = a->length - 1; i >= 0; i--) {
         if (a->tab[i] != b->tab[i]) {
             if (a->tab[i] < b->tab[i])
                 return -1;
@@ -418,27 +418,27 @@ static int mpb_cmp(const mpb_t *a, const mpb_t *b)
     return 0;
 }
 
-static void mpb_set_u64(mpb_t *r, uint64_t m)
+static void mpbSetU64(mpbT *r, uint64_t m)
 {
 #if LIMB_BITS == 64
     r->tab[0] = m;
-    r->len = 1;
+    r->length = 1;
 #else
     r->tab[0] = m;
     r->tab[1] = m >> LIMB_BITS;
     if (r->tab[1] == 0)
-        r->len = 1;
+        r->length = 1;
     else
-        r->len = 2;
+        r->length = 2;
 #endif
 }
 
-static uint64_t mpb_get_u64(mpb_t *r)
+static uint64_t mpbGetU64(mpbT *r)
 {
 #if LIMB_BITS == 64
     return r->tab[0];
 #else
-    if (r->len == 1) {
+    if (r->length == 1) {
         return r->tab[0];
     } else {
         return r->tab[0] | ((uint64_t)r->tab[1] << LIMB_BITS);
@@ -447,20 +447,20 @@ static uint64_t mpb_get_u64(mpb_t *r)
 }
 
 /* floor_log2() = position of the first non zero bit or -1 if zero. */
-static int mpb_floor_log2(mpb_t *a)
+static int mpbFloorLog2(mpbT *a)
 {
-    limb_t v;
-    v = a->tab[a->len - 1];
+    limbT v;
+    v = a->tab[a->length - 1];
     if (v == 0)
         return -1;
     else
-        return a->len * LIMB_BITS - 1 - clz32(v);
+        return a->length * LIMB_BITS - 1 - clz32(v);
 }
 
 #define MUL_LOG2_RADIX_BASE_LOG2 24
 
 /* round((1 << MUL_LOG2_RADIX_BASE_LOG2)/log2(i + 2)) */
-static const uint32_t mul_log2_radix_table[JS_RADIX_MAX - 1] = {
+static const uint32_t multiplyLog2RadixTable[JS_RADIX_MAX - 1] = {
     0x000000, 0xa1849d, 0x000000, 0x6e40d2, 
     0x6308c9, 0x5b3065, 0x000000, 0x50c24e, 
     0x4d104d, 0x4a0027, 0x4768ce, 0x452e54, 
@@ -473,29 +473,29 @@ static const uint32_t mul_log2_radix_table[JS_RADIX_MAX - 1] = {
 };
 
 /* return floor(a / log2(radix)) for -2048 <= a <= 2047 */
-static int mul_log2_radix(int a, int radix)
+static int multiplyLog2Radix(int a, int radix)
 {
-    int radix_bits, mult;
+    int radixBits, mult;
 
     if ((radix & (radix - 1)) == 0) {
         /* if the radix is a power of two better to do it exactly */
-        radix_bits = 31 - clz32(radix);
+        radixBits = 31 - clz32(radix);
         if (a < 0)
-            a -= radix_bits - 1;
-        return a / radix_bits;
+            a -= radixBits - 1;
+        return a / radixBits;
     } else {
-        mult = mul_log2_radix_table[radix - 2];
+        mult = multiplyLog2RadixTable[radix - 2];
         return ((int64_t)a * mult) >> MUL_LOG2_RADIX_BASE_LOG2;
     }
 }
 
 #if 0
-static void build_mul_log2_radix_table(void)
+static void buildMultiplyLog2RadixTable(void)
 {
-    int base, radix, mult, col, base_log2;
+    int base, radix, mult, col, baseLog2;
 
-    base_log2 = 24;
-    base = 1 << base_log2;
+    baseLog2 = 24;
+    base = 1 << baseLog2;
     col = 0;
     for(radix = 2; radix <= 36; radix++) {
         if ((radix & (radix - 1)) == 0)
@@ -511,14 +511,14 @@ static void build_mul_log2_radix_table(void)
     printf("\n");
 }
 
-static void mul_log2_radix_test(void)
+static void multiplyLog2RadixTest(void)
 {
     int radix, i, ref, r;
     
     for(radix = 2; radix <= 36; radix++) {
         for(i = -2048; i <= 2047; i++) {
             ref = (int)floor((double)i / log2(radix));
-            r = mul_log2_radix(i, radix);
+            r = multiplyLog2Radix(i, radix);
             if (ref != r) {
                 printf("ERROR: radix=%d i=%d r=%d ref=%d\n",
                        radix, i, r, ref);
@@ -527,101 +527,101 @@ static void mul_log2_radix_test(void)
         }
     }
     if (0)
-        build_mul_log2_radix_table();
+        buildMultiplyLog2RadixTable();
 }
 #endif
 
-static void u32toa_len(char *buf, uint32_t n, size_t len)
+static void u32toaLength(char *buffer, uint32_t n, size_t length)
 {
     int digit, i;
-    for(i = len - 1; i >= 0; i--) {
+    for(i = length - 1; i >= 0; i--) {
         digit = n % 10;
         n = n / 10;
-        buf[i] = digit + '0';
+        buffer[i] = digit + '0';
     }
 }
 
 /* for power of 2 radixes. len >= 1 */
-static void u64toa_bin_len(char *buf, uint64_t n, unsigned int radix_bits, int len)
+static void u64toaBinLength(char *buffer, uint64_t n, unsigned int radixBits, int length)
 {
     int digit, i;
     unsigned int mask;
 
-    mask = (1 << radix_bits) - 1;
-    for(i = len - 1; i >= 0; i--) {
+    mask = (1 << radixBits) - 1;
+    for(i = length - 1; i >= 0; i--) {
         digit = n & mask;
-        n >>= radix_bits;
+        n >>= radixBits;
         if (digit < 10)
             digit += '0';
         else
             digit += 'a' - 10;
-        buf[i] = digit;
+        buffer[i] = digit;
     }
 }
 
 /* len >= 1. 2 <= radix <= 36 */
-static void limb_to_a(char *buf, limb_t n, unsigned int radix, int len)
+static void limbToA(char *buffer, limbT n, unsigned int radix, int length)
 {
     int digit, i;
 
     if (radix == 10) {
         /* specific case with constant divisor */
 #if LIMB_BITS == 32
-        u32toa_len(buf, n, len);
+        u32toaLength(buffer, n, length);
 #else
         /* XXX: optimize */
-        for(i = len - 1; i >= 0; i--) {
-            digit = (limb_t)n % 10;
-            n = (limb_t)n / 10;
-            buf[i] = digit + '0';
+        for(i = length - 1; i >= 0; i--) {
+            digit = (limbT)n % 10;
+            n = (limbT)n / 10;
+            buffer[i] = digit + '0';
         }
 #endif
     } else {
-        for(i = len - 1; i >= 0; i--) {
-            digit = (limb_t)n % radix;
-            n = (limb_t)n / radix;
+        for(i = length - 1; i >= 0; i--) {
+            digit = (limbT)n % radix;
+            n = (limbT)n / radix;
             if (digit < 10)
                 digit += '0';
             else
                 digit += 'a' - 10;
-            buf[i] = digit;
+            buffer[i] = digit;
         }
     }
 }
 
-size_t u32toa(char *buf, uint32_t n)
+size_t u32toa(char *buffer, uint32_t n)
 {
     char buf1[10], *q;
-    size_t len;
+    size_t length;
     
     q = buf1 + sizeof(buf1);
     do {
         *--q = n % 10 + '0';
         n /= 10;
     } while (n != 0);
-    len = buf1 + sizeof(buf1) - q;
-    memcpy(buf, q, len);
-    return len;
+    length = buf1 + sizeof(buf1) - q;
+    memcpy(buffer, q, length);
+    return length;
 }
 
-size_t i32toa(char *buf, int32_t n)
+size_t i32toa(char *buffer, int32_t n)
 {
     if (n >= 0) {
-        return u32toa(buf, n);
+        return u32toa(buffer, n);
     } else {
-        buf[0] = '-';
-        return u32toa(buf + 1, -(uint32_t)n) + 1;
+        buffer[0] = '-';
+        return u32toa(buffer + 1, -(uint32_t)n) + 1;
     }
 }
 
 #ifdef USE_FAST_INT
-size_t u64toa(char *buf, uint64_t n)
+size_t u64toa(char *buffer, uint64_t n)
 {
     if (n < 0x100000000) {
-        return u32toa(buf, n);
+        return u32toa(buffer, n);
     } else {
         uint64_t n1;
-        char *q = buf;
+        char *q = buffer;
         uint32_t n2;
         
         n1 = n / 1000000000;
@@ -635,44 +635,44 @@ size_t u64toa(char *buf, uint64_t n)
                 n2 %= 10;
             }
             *q++ = n2 + '0';
-            u32toa_len(q, n1, 9);
+            u32toaLength(q, n1, 9);
             q += 9;
         } else {
             q += u32toa(q, n1);
         }
-        u32toa_len(q, n, 9);
+        u32toaLength(q, n, 9);
         q += 9;
-        return q - buf;
+        return q - buffer;
     }
 }
 
-size_t i64toa(char *buf, int64_t n)
+size_t i64toa(char *buffer, int64_t n)
 {
     if (n >= 0) {
-        return u64toa(buf, n);
+        return u64toa(buffer, n);
     } else {
-        buf[0] = '-';
-        return u64toa(buf + 1, -(uint64_t)n) + 1;
+        buffer[0] = '-';
+        return u64toa(buffer + 1, -(uint64_t)n) + 1;
     }
 }
 
 /* XXX: only tested for 1 <= n < 2^53 */
-size_t u64toa_radix(char *buf, uint64_t n, unsigned int radix)
+size_t u64toaRadix(char *buffer, uint64_t n, unsigned int radix)
 {
-    int radix_bits, l;
+    int radixBits, l;
     if (likely(radix == 10))
-        return u64toa(buf, n);
+        return u64toa(buffer, n);
     if ((radix & (radix - 1)) == 0) {
-        radix_bits = 31 - clz32(radix);
+        radixBits = 31 - clz32(radix);
         if (n == 0)
             l = 1;
         else
-            l = (64 - clz64(n) + radix_bits - 1) / radix_bits;
-        u64toa_bin_len(buf, n, radix_bits, l);
+            l = (64 - clz64(n) + radixBits - 1) / radixBits;
+        u64toaBinLength(buffer, n, radixBits, l);
         return l;
     } else {
         char buf1[41], *q; /* maximum length for radix = 3 */
-        size_t len;
+        size_t length;
         int digit;
         q = buf1 + sizeof(buf1);
         do {
@@ -684,24 +684,24 @@ size_t u64toa_radix(char *buf, uint64_t n, unsigned int radix)
                 digit += 'a' - 10;
             *--q = digit;
         } while (n != 0);
-        len = buf1 + sizeof(buf1) - q;
-        memcpy(buf, q, len);
-        return len;
+        length = buf1 + sizeof(buf1) - q;
+        memcpy(buffer, q, length);
+        return length;
     }
 }
 
-size_t i64toa_radix(char *buf, int64_t n, unsigned int radix)
+size_t i64toaRadix(char *buffer, int64_t n, unsigned int radix)
 {
     if (n >= 0) {
-        return u64toa_radix(buf, n, radix);
+        return u64toaRadix(buffer, n, radix);
     } else {
-        buf[0] = '-';
-        return u64toa_radix(buf + 1, -(uint64_t)n, radix) + 1;
+        buffer[0] = '-';
+        return u64toaRadix(buffer + 1, -(uint64_t)n, radix) + 1;
     }
 }
 #endif /* USE_FAST_INT */
 
-static const uint8_t digits_per_limb_table[JS_RADIX_MAX - 1] = {
+static const uint8_t digitsPerLimbTable[JS_RADIX_MAX - 1] = {
 #if LIMB_BITS == 32
 32,20,16,13,12,11,10,10, 9, 9, 8, 8, 8, 8, 8, 7, 7, 7, 7, 7, 7, 7, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
 #else
@@ -709,7 +709,7 @@ static const uint8_t digits_per_limb_table[JS_RADIX_MAX - 1] = {
 #endif
 };
 
-static const uint32_t radix_base_table[JS_RADIX_MAX - 1] = {
+static const uint32_t radixBaseTable[JS_RADIX_MAX - 1] = {
  0x00000000, 0xcfd41b91, 0x00000000, 0x48c27395,
  0x81bf1000, 0x75db9c97, 0x40000000, 0xcfd41b91,
  0x3b9aca00, 0x8c8b6d2b, 0x19a10000, 0x309f1021,
@@ -722,7 +722,7 @@ static const uint32_t radix_base_table[JS_RADIX_MAX - 1] = {
 };
 
 /* XXX: remove the table ? */
-static uint8_t dtoa_max_digits_table[JS_RADIX_MAX - 1] = {
+static uint8_t dtoaMaximumDigitsTable[JS_RADIX_MAX - 1] = {
     54, 35, 28, 24, 22, 20, 19, 18, 17, 17, 16, 16, 15, 15, 15, 14, 14, 14, 14, 14, 13, 13, 13, 13, 13, 13, 13, 12, 12, 12, 12, 12, 12, 12, 12,
 };
 
@@ -730,7 +730,7 @@ static uint8_t dtoa_max_digits_table[JS_RADIX_MAX - 1] = {
    128 bits of precision for non power of two bases. The only
    requirement for Javascript is at least 20 digits in base 10. For
    power of two bases, we do an exact rounding in all the cases. */
-static uint8_t atod_max_digits_table[JS_RADIX_MAX - 1] = {
+static uint8_t atodMaximumDigitsTable[JS_RADIX_MAX - 1] = {
      64, 80, 32, 55, 49, 45, 21, 40, 38, 37, 35, 34, 33, 32, 16, 31, 30, 30, 29, 29, 28, 28, 27, 27, 27, 26, 26, 26, 26, 25, 12, 25, 25, 24, 24,
 };
 
@@ -753,14 +753,14 @@ static const int16_t min_exponent[JS_RADIX_MAX - 1] = {
 };
 
 #if 0
-void build_tables(void)
+void buildTables(void)
 {
     int r, j, radix, n, col, i;
     
     /* radix_base_table */
     for(radix = 2; radix <= 36; radix++) {
         r = 1;
-        for(j = 0; j < digits_per_limb_table[radix - 2]; j++) {
+        for(j = 0; j < digitsPerLimbTable[radix - 2]; j++) {
             r *= radix;
         }
         printf(" 0x%08x,", r);
@@ -846,151 +846,151 @@ void build_tables(void)
 
 /* n_digits >= 1. 0 <= dot_pos <= n_digits. If dot_pos == n_digits,
    the dot is not displayed. 'a' is modified. */
-static int output_digits(char *buf,
-                         mpb_t *a, int radix, int n_digits1,
-                         int dot_pos)
+static int outputDigits(char *buffer,
+                         mpbT *a, int radix, int nDigits1,
+                         int dotPosition)
 {
-    int n_digits, digits_per_limb, radix_bits, n, len;
+    int nDigits, digitsPerLimb, radixBits, n, length;
 
-    n_digits = n_digits1;
+    nDigits = nDigits1;
     if ((radix & (radix - 1)) == 0) {
         /* radix = 2^radix_bits */
-        radix_bits = 31 - clz32(radix);
+        radixBits = 31 - clz32(radix);
     } else {
-        radix_bits = 0;
+        radixBits = 0;
     }
-    digits_per_limb = digits_per_limb_table[radix - 2];
-    if (radix_bits != 0) {
+    digitsPerLimb = digitsPerLimbTable[radix - 2];
+    if (radixBits != 0) {
         for(;;) {
-            n = min_int(n_digits, digits_per_limb);
-            n_digits -= n;
-            u64toa_bin_len(buf + n_digits, a->tab[0], radix_bits, n);
-            if (n_digits == 0)
+            n = minimumInt(nDigits, digitsPerLimb);
+            nDigits -= n;
+            u64toaBinLength(buffer + nDigits, a->tab[0], radixBits, n);
+            if (nDigits == 0)
                 break;
-            mpb_shr_round(a, digits_per_limb * radix_bits, JS_RNDZ);
+            mpbShrRound(a, digitsPerLimb * radixBits, JS_RNDZ);
         }
     } else {
-        limb_t r;
-        while (n_digits != 0) {
-            n = min_int(n_digits, digits_per_limb);
-            n_digits -= n;
-            r = mp_div1(a->tab, a->tab, a->len, radix_base_table[radix - 2], 0);
-            mpb_renorm(a);
-            limb_to_a(buf + n_digits, r, radix, n);
+        limbT r;
+        while (nDigits != 0) {
+            n = minimumInt(nDigits, digitsPerLimb);
+            nDigits -= n;
+            r = mpDiv1(a->tab, a->tab, a->length, radixBaseTable[radix - 2], 0);
+            mpbRenorm(a);
+            limbToA(buffer + nDigits, r, radix, n);
         }
     }
 
     /* add the dot */
-    len = n_digits1;
-    if (dot_pos != n_digits1) {
-        memmove(buf + dot_pos + 1, buf + dot_pos, n_digits1 - dot_pos);
-        buf[dot_pos] = '.';
-        len++;
+    length = nDigits1;
+    if (dotPosition != nDigits1) {
+        memmove(buffer + dotPosition + 1, buffer + dotPosition, nDigits1 - dotPosition);
+        buffer[dotPosition] = '.';
+        length++;
     }
-    return len;
+    return length;
 }
 
 /* return (a, e_offset) such that a = a * (radix1*2^radix_shift)^f *
    2^-e_offset. 'f' can be negative. */
-static int mul_pow(mpb_t *a, int radix1, int radix_shift, int f, BOOL is_int, int e)
+static int multiplyPower(mpbT *a, int radix1, int radixShift, int f, BOOL is_int, int e)
 {
-    int e_offset, d, n, n0;
+    int eOffset, d, n, n0;
 
-    e_offset = -f * radix_shift;
+    eOffset = -f * radixShift;
     if (radix1 != 1) {
-        d = digits_per_limb_table[radix1 - 2];
+        d = digitsPerLimbTable[radix1 - 2];
         if (f >= 0) {
-            limb_t h, b;
+            limbT h, b;
             
             b = 0;
             n0 = 0;
             while (f != 0) {
-                n = min_int(f, d);
+                n = minimumInt(f, d);
                 if (n != n0) {
-                    b = pow_ui(radix1, n);
+                    b = powerUi(radix1, n);
                     n0 = n;
                 }
-                h = mp_mul1(a->tab, a->tab, a->len, b, 0);
+                h = mpMul1(a->tab, a->tab, a->length, b, 0);
                 if (h != 0) {
-                    a->tab[a->len++] = h;
+                    a->tab[a->length++] = h;
                 }
                 f -= n;
             }
         } else {
-            int extra_bits, l, shift;
-            limb_t r, rem, b, b_inv;
+            int extraBits, l, shift;
+            limbT r, rem, b, bInv;
             
             f = -f;
             l = (f + d - 1) / d; /* high bound for the number of limbs (XXX: make it better) */
-            e_offset += l * LIMB_BITS;
+            eOffset += l * LIMB_BITS;
             if (!is_int) {
                 /* at least 'e' bits are needed in the final result for rounding */
-                extra_bits = max_int(e - mpb_floor_log2(a), 0);
+                extraBits = maximumInt(e - mpbFloorLog2(a), 0);
             } else {
                 /* at least two extra bits are needed in the final result
                    for rounding */
-                extra_bits = max_int(2 + e - e_offset, 0);
+                extraBits = maximumInt(2 + e - eOffset, 0);
             }
-            e_offset += extra_bits;
-            mpb_shr_round(a, -(l * LIMB_BITS + extra_bits), JS_RNDZ);
+            eOffset += extraBits;
+            mpbShrRound(a, -(l * LIMB_BITS + extraBits), JS_RNDZ);
             
             b = 0;
-            b_inv = 0;
+            bInv = 0;
             shift = 0;
             n0 = 0;
             rem = 0;
             while (f != 0) {
-                n = min_int(f, d);
+                n = minimumInt(f, d);
                 if (n != n0) {
-                    b = pow_ui_inv(&b_inv, &shift, radix1, n);
+                    b = powerUiInv(&bInv, &shift, radix1, n);
                     n0 = n;
                 }
-                r = mp_div1norm(a->tab, a->tab, a->len, b, 0, b_inv, shift);
+                r = mpDiv1norm(a->tab, a->tab, a->length, b, 0, bInv, shift);
                 rem |= r;
-                mpb_renorm(a);
+                mpbRenorm(a);
                 f -= n;
             }
             /* if the remainder is non zero, use it for rounding */
             a->tab[0] |= (rem != 0);
         }
     }
-    return e_offset;
+    return eOffset;
 }
 
 /* tmp1 = round(m*2^e*radix^f). 'tmp0' is a temporary storage */
-static void mul_pow_round(mpb_t *tmp1, uint64_t m, int e, int radix1, int radix_shift, int f,
-                          int rnd_mode)
+static void multiplyPowerRound(mpbT *tmp1, uint64_t m, int e, int radix1, int radixShift, int f,
+                          int rndMode)
 {
-    int e_offset;
+    int eOffset;
 
-    mpb_set_u64(tmp1, m);
-    e_offset = mul_pow(tmp1, radix1, radix_shift, f, TRUE, e);
-    mpb_shr_round(tmp1, -e + e_offset, rnd_mode);
+    mpbSetU64(tmp1, m);
+    eOffset = multiplyPower(tmp1, radix1, radixShift, f, TRUE, e);
+    mpbShrRound(tmp1, -e + eOffset, rndMode);
 }
 
 /* return round(a*2^e_offset) rounded as a float64. 'a' is modified */
-static uint64_t round_to_d(int *pe, mpb_t *a, int e_offset, int rnd_mode)
+static uint64_t roundToDirect(int *pe, mpbT *a, int eOffset, int rndMode)
 {
     int e;
     uint64_t m;
 
-    if (a->tab[0] == 0 && a->len == 1) {
+    if (a->tab[0] == 0 && a->length == 1) {
         /* zero result */
         m = 0;
         e = 0; /* don't care */
     } else {
-        int prec, prec1, e_min;
-        e = mpb_floor_log2(a) + 1 - e_offset;
+        int prec, prec1, eMinimum;
+        e = mpbFloorLog2(a) + 1 - eOffset;
         prec1 = 53;
-        e_min = -1021;
-        if (e < e_min) {
+        eMinimum = -1021;
+        if (e < eMinimum) {
             /* subnormal result or zero */
-            prec = prec1 - (e_min - e);
+            prec = prec1 - (eMinimum - e);
         } else {
             prec = prec1;
         }
-        mpb_shr_round(a, e + e_offset - prec, rnd_mode);
-        m = mpb_get_u64(a);
+        mpbShrRound(a, e + eOffset - prec, rndMode);
+        m = mpbGetU64(a);
         m <<= (53 - prec);
         /* mantissa overflow due to rounding */
         if (m >= (uint64_t)1 << 53) {
@@ -1005,27 +1005,27 @@ static uint64_t round_to_d(int *pe, mpb_t *a, int e_offset, int rnd_mode)
 /* return (m, e) such that m*2^(e-53) = round(a * radix^f) with 2^52
    <= m < 2^53 or m = 0.
    'a' is modified. */
-static uint64_t mul_pow_round_to_d(int *pe, mpb_t *a,
-                                   int radix1, int radix_shift, int f, int rnd_mode)
+static uint64_t multiplyPowerRoundToDirect(int *pe, mpbT *a,
+                                   int radix1, int radixShift, int f, int rndMode)
 {
-    int e_offset;
+    int eOffset;
 
-    e_offset = mul_pow(a, radix1, radix_shift, f, FALSE, 55);
-    return round_to_d(pe, a, e_offset, rnd_mode);
+    eOffset = multiplyPower(a, radix1, radixShift, f, FALSE, 55);
+    return roundToDirect(pe, a, eOffset, rndMode);
 }
 
 #ifdef JS_DTOA_DUMP_STATS
-static int out_len_count[17];
+static int outLengthCount[17];
 
-void js_dtoa_dump_stats(void)
+void jsDtoaDumpStats(void)
 {
     int i, sum;
     sum = 0;
     for(i = 0; i < 17; i++)
-        sum += out_len_count[i];
+        sum += outLengthCount[i];
     for(i = 0; i < 17; i++) {
         printf("%2d %8d %5.2f%%\n",
-               i + 1, out_len_count[i], (double)out_len_count[i] / sum * 100);
+               i + 1, outLengthCount[i], (double)outLengthCount[i] / sum * 100);
     }
 }
 #endif
@@ -1033,21 +1033,21 @@ void js_dtoa_dump_stats(void)
 /* return a maximum bound of the string length. The bound depends on
    'd' only if format = JS_DTOA_FORMAT_FRAC or if JS_DTOA_EXP_DISABLED
    is enabled. */
-int js_dtoa_max_len(double d, int radix, int n_digits, int flags)
+int jsDtoaMaximumLength(double d, int radix, int nDigits, int flags)
 {
-    int fmt = flags & JS_DTOA_FORMAT_MASK;
+    int format = flags & JS_DTOA_FORMAT_MASK;
     int n, e;
     uint64_t a;
 
-    if (fmt != JS_DTOA_FORMAT_FRAC) {
-        if (fmt == JS_DTOA_FORMAT_FREE) {
-            n = dtoa_max_digits_table[radix - 2];
+    if (format != JS_DTOA_FORMAT_FRAC) {
+        if (format == JS_DTOA_FORMAT_FREE) {
+            n = dtoaMaximumDigitsTable[radix - 2];
         } else {
-            n = n_digits;
+            n = nDigits;
         }
         if ((flags & JS_DTOA_EXP_MASK) == JS_DTOA_EXP_DISABLED) {
             /* no exponential */
-            a = float64_as_uint64(d);
+            a = float64AsUint64(d);
             e = (a >> 52) & 0x7ff;
             if (e == 0x7ff) {
                 /* NaN, Infinity */
@@ -1055,14 +1055,14 @@ int js_dtoa_max_len(double d, int radix, int n_digits, int flags)
             } else {
                 e -= 1023;
                 /* XXX: adjust */
-                n += 10 + abs(mul_log2_radix(e - 1, radix));
+                n += 10 + abs(multiplyLog2Radix(e - 1, radix));
             }
         } else {
             /* extra: sign, 1 dot and exponent "e-1000" */
             n += 1 + 1 + 6;
         }
     } else {
-        a = float64_as_uint64(d);
+        a = float64AsUint64(d);
         e = (a >> 52) & 0x7ff;
         if (e == 0x7ff) {
             /* NaN, Infinity */
@@ -1074,59 +1074,59 @@ int js_dtoa_max_len(double d, int radix, int n_digits, int flags)
             if (e < 0) {
                 n = 1;
             } else {
-                n = 2 + mul_log2_radix(e - 1, radix);
+                n = 2 + multiplyLog2Radix(e - 1, radix);
             }
             /* sign, extra digit, 1 dot */
-            n += 1 + 1 + 1 + n_digits;
+            n += 1 + 1 + 1 + nDigits;
         }
     }
-    return max_int(n, 9); /* also include NaN and [-]Infinity */
+    return maximumInt(n, 9); /* also include NaN and [-]Infinity */
 }
 
 #if defined(__SANITIZE_ADDRESS__) && 0
-static void *dtoa_malloc(uint64_t **pptr, size_t size)
+static void *dtoaMalloc(uint64_t **pptr, size_t size)
 {
     return malloc(size);
 }
-static void dtoa_free(void *ptr)
+static void dtoaFree(void *pointer)
 {
-    free(ptr);
+    free(pointer);
 }
 #else
-static void *dtoa_malloc(uint64_t **pptr, size_t size)
+static void *dtoaMalloc(uint64_t **pptr, size_t size)
 {
-    void *ret;
-    ret = *pptr;
+    void *returnValue;
+    returnValue = *pptr;
     *pptr += (size + 7) / 8;
-    return ret;
+    return returnValue;
 }
 
-static void dtoa_free(void *ptr)
+static void dtoaFree(void *pointer)
 {
 }
 #endif
 
 /* return the length */
-int js_dtoa(char *buf, double d, int radix, int n_digits, int flags,
-            JSDTOATempMem *tmp_mem)
+int jsDtoa(char *buffer, double d, int radix, int nDigits, int flags,
+            JSDTOATempMem *temporaryMemory)
 {
-    uint64_t a, m, *mptr = tmp_mem->mem;
-    int e, sgn, l, E, P, i, E_max, radix1, radix_shift;
+    uint64_t a, m, *mptr = temporaryMemory->memory;
+    int e, sgn, l, E, P, i, E_max, radix1, radixShift;
     char *q;
-    mpb_t *tmp1, *mant_max;
-    int fmt = flags & JS_DTOA_FORMAT_MASK;
+    mpbT *tmp1, *mantMaximum;
+    int format = flags & JS_DTOA_FORMAT_MASK;
 
-    tmp1 = (mpb_t*)dtoa_malloc(&mptr, sizeof(mpb_t) + sizeof(limb_t) * DBIGNUM_LEN_MAX);
-    mant_max = (mpb_t*)dtoa_malloc(&mptr, sizeof(mpb_t) + sizeof(limb_t) * MANT_LEN_MAX);
-    assert((mptr - tmp_mem->mem) <= sizeof(JSDTOATempMem) / sizeof(mptr[0]));
+    tmp1 = (mpbT*)dtoaMalloc(&mptr, sizeof(mpbT) + sizeof(limbT) * DBIGNUM_LEN_MAX);
+    mantMaximum = (mpbT*)dtoaMalloc(&mptr, sizeof(mpbT) + sizeof(limbT) * MANT_LEN_MAX);
+    assert((mptr - temporaryMemory->memory) <= sizeof(JSDTOATempMem) / sizeof(mptr[0]));
 
-    radix_shift = ctz32(radix);
-    radix1 = radix >> radix_shift;
-    a = float64_as_uint64(d);
+    radixShift = ctz32(radix);
+    radix1 = radix >> radixShift;
+    a = float64AsUint64(d);
     sgn = a >> 63;
     e = (a >> 52) & 0x7ff;
     m = a & (((uint64_t)1 << 52) - 1);
-    q = buf;
+    q = buffer;
     if (e == 0x7ff) {
         if (m == 0) {
             if (sgn)
@@ -1140,15 +1140,15 @@ int js_dtoa(char *buf, double d, int radix, int n_digits, int flags,
         goto done;
     } else if (e == 0) {
         if (m == 0) {
-            tmp1->len = 1;
+            tmp1->length = 1;
             tmp1->tab[0] = 0;
             E = 1;
-            if (fmt == JS_DTOA_FORMAT_FREE)
+            if (format == JS_DTOA_FORMAT_FREE)
                 P = 1;
-            else if (fmt == JS_DTOA_FORMAT_FRAC)
-                P = n_digits + 1;
+            else if (format == JS_DTOA_FORMAT_FRAC)
+                P = nDigits + 1;
             else
-                P = n_digits;
+                P = nDigits;
             /* "-0" is displayed as "0" if JS_DTOA_MINUS_ZERO is not present */
             if (sgn && (flags & JS_DTOA_MINUS_ZERO))
                 *q++ = '-';
@@ -1168,42 +1168,42 @@ int js_dtoa(char *buf, double d, int radix, int n_digits, int flags,
     /* d = 2^(e-53)*m */
     //    printf("m=0x%016" PRIx64 " e=%d\n", m, e);
 #ifdef USE_FAST_INT
-    if (fmt == JS_DTOA_FORMAT_FREE &&
+    if (format == JS_DTOA_FORMAT_FREE &&
         e >= 1 && e <= 53 &&
         (m & (((uint64_t)1 << (53 - e)) - 1)) == 0 &&
         (flags & JS_DTOA_EXP_MASK) != JS_DTOA_EXP_ENABLED) {
         m >>= 53 - e;
         /* 'm' is never zero */
-        q += u64toa_radix(q, m, radix);
+        q += u64toaRadix(q, m, radix);
         goto done;
     }
 #endif
     
     /* this choice of E implies F=round(x*B^(P-E) is such as: 
        B^(P-1) <= F < 2.B^P. */
-    E = 1 + mul_log2_radix(e - 1, radix);
+    E = 1 + multiplyLog2Radix(e - 1, radix);
     
-    if (fmt == JS_DTOA_FORMAT_FREE) {
+    if (format == JS_DTOA_FORMAT_FREE) {
         int P_max, E0, e1, E_found, P_found;
-        uint64_t m1, mant_found, mant, mant_max1;
+        uint64_t m1, mantFound, mant, mantMax1;
         /* P_max is guarranteed to work by construction */
-        P_max = dtoa_max_digits_table[radix - 2];
+        P_max = dtoaMaximumDigitsTable[radix - 2];
         E0 = E;
         E_found = 0;
         P_found = 0;
-        mant_found = 0;
+        mantFound = 0;
         /* find the minimum number of digits by successive tries */
         P = P_max; /* P_max is guarateed to work */
         for(;;) {
             /* mant_max always fits on 64 bits */
-            mant_max1 = pow_ui(radix, P);
+            mantMax1 = powerUi(radix, P);
             /* compute the mantissa in base B */
             E = E0;
             for(;;) {
                 /* XXX: add inexact flag */
-                mul_pow_round(tmp1, m, e - 53, radix1, radix_shift, P - E, JS_RNDN);
-                mant = mpb_get_u64(tmp1);
-                if (mant < mant_max1)
+                multiplyPowerRound(tmp1, m, e - 53, radix1, radixShift, P - E, JS_RNDN);
+                mant = mpbGetU64(tmp1);
+                if (mant < mantMax1)
                     break;
                 E++; /* at most one iteration is possible */
             }
@@ -1214,18 +1214,18 @@ int js_dtoa(char *buf, double d, int radix, int n_digits, int flags,
             }
             /* garanteed to work for P = P_max */
             if (P_found == 0)
-                goto prec_found;
+                goto precFound;
             /* convert back to base 2 */
-            mpb_set_u64(tmp1, mant);
-            m1 = mul_pow_round_to_d(&e1, tmp1, radix1, radix_shift, E - P, JS_RNDN);
+            mpbSetU64(tmp1, mant);
+            m1 = multiplyPowerRoundToDirect(&e1, tmp1, radix1, radixShift, E - P, JS_RNDN);
             //            printf("P=%2d: m=0x%016" PRIx64 " e=%d m1=0x%016" PRIx64 " e1=%d\n", P, m, e, m1, e1);
             /* Note: (m, e) is never zero here, so the exponent for m1
                = 0 does not matter */
             if (m1 == m && e1 == e) {
-            prec_found:
+            precFound:
                 P_found = P;
                 E_found = E;
-                mant_found = mant;
+                mantFound = mant;
                 if (P == 1)
                     break;
                 P--; /* try lower exponent */
@@ -1235,61 +1235,61 @@ int js_dtoa(char *buf, double d, int radix, int n_digits, int flags,
         }
         P = P_found;
         E = E_found;
-        mpb_set_u64(tmp1, mant_found);
+        mpbSetU64(tmp1, mantFound);
 #ifdef JS_DTOA_DUMP_STATS
         if (radix == 10) {
-            out_len_count[P - 1]++;
+            outLengthCount[P - 1]++;
         }
 #endif        
-    } else if (fmt == JS_DTOA_FORMAT_FRAC) {
-        int len;
+    } else if (format == JS_DTOA_FORMAT_FRAC) {
+        int length;
 
-        assert(n_digits >= 0 && n_digits <= JS_DTOA_MAX_DIGITS);
+        assert(nDigits >= 0 && nDigits <= JS_DTOA_MAX_DIGITS);
         /* P = max_int(E, 1) + n_digits; */
         /* frac is rounded using RNDNA */
-        mul_pow_round(tmp1, m, e - 53, radix1, radix_shift, n_digits, JS_RNDNA);
+        multiplyPowerRound(tmp1, m, e - 53, radix1, radixShift, nDigits, JS_RNDNA);
 
         /* we add one extra digit on the left and remove it if needed
            to avoid testing if the result is < radix^P */
-        len = output_digits(q, tmp1, radix, max_int(E + 1, 1) + n_digits,
-                            max_int(E + 1, 1));
-        if (q[0] == '0' && len >= 2 && q[1] != '.') {
-            len--;
-            memmove(q, q + 1, len);
+        length = outputDigits(q, tmp1, radix, maximumInt(E + 1, 1) + nDigits,
+                            maximumInt(E + 1, 1));
+        if (q[0] == '0' && length >= 2 && q[1] != '.') {
+            length--;
+            memmove(q, q + 1, length);
         }
-        q += len;
+        q += length;
         goto done;
     } else {
-        int pow_shift;
-        assert(n_digits >= 1 && n_digits <= JS_DTOA_MAX_DIGITS);
-        P = n_digits;
+        int powerShift;
+        assert(nDigits >= 1 && nDigits <= JS_DTOA_MAX_DIGITS);
+        P = nDigits;
         /* mant_max = radix^P */
-        mant_max->len = 1;
-        mant_max->tab[0] = 1;
-        pow_shift = mul_pow(mant_max, radix1, radix_shift, P, FALSE, 0);
-        mpb_shr_round(mant_max, pow_shift, JS_RNDZ);
+        mantMaximum->length = 1;
+        mantMaximum->tab[0] = 1;
+        powerShift = multiplyPower(mantMaximum, radix1, radixShift, P, FALSE, 0);
+        mpbShrRound(mantMaximum, powerShift, JS_RNDZ);
         
         for(;;) {
             /* fixed and frac are rounded using RNDNA */
-            mul_pow_round(tmp1, m, e - 53, radix1, radix_shift, P - E, JS_RNDNA);
-            if (mpb_cmp(tmp1, mant_max) < 0)
+            multiplyPowerRound(tmp1, m, e - 53, radix1, radixShift, P - E, JS_RNDNA);
+            if (mpbCompare(tmp1, mantMaximum) < 0)
                 break;
             E++; /* at most one iteration is possible */
         }
     }
  output:
-    if (fmt == JS_DTOA_FORMAT_FIXED)
-        E_max = n_digits;
+    if (format == JS_DTOA_FORMAT_FIXED)
+        E_max = nDigits;
     else
-        E_max = dtoa_max_digits_table[radix - 2] + 4;
+        E_max = dtoaMaximumDigitsTable[radix - 2] + 4;
     if ((flags & JS_DTOA_EXP_MASK) == JS_DTOA_EXP_ENABLED ||
         ((flags & JS_DTOA_EXP_MASK) == JS_DTOA_EXP_AUTO && (E <= -6 || E > E_max))) {
-        q += output_digits(q, tmp1, radix, P, 1);
+        q += outputDigits(q, tmp1, radix, P, 1);
         E--;
         if (radix == 10) {
             *q++ = 'e';
-        } else if (radix1 == 1 && radix_shift <= 4) {
-            E *= radix_shift;
+        } else if (radix1 == 1 && radixShift <= 4) {
+            E *= radixShift;
             *q++ = 'p';
         } else {
             *q++ = '@';
@@ -1306,20 +1306,20 @@ int js_dtoa(char *buf, double d, int radix, int n_digits, int flags,
         *q++ = '.';
         for(i = 0; i < -E; i++)
             *q++ = '0';
-        q += output_digits(q, tmp1, radix, P, P);
+        q += outputDigits(q, tmp1, radix, P, P);
     } else {
-        q += output_digits(q, tmp1, radix, P, min_int(P, E));
+        q += outputDigits(q, tmp1, radix, P, minimumInt(P, E));
         for(i = 0; i < E - P; i++)
             *q++ = '0';
     }
  done:
     *q = '\0';
-    dtoa_free(mant_max);
-    dtoa_free(tmp1);
-    return q - buf;
+    dtoaFree(mantMaximum);
+    dtoaFree(tmp1);
+    return q - buffer;
 }
 
-static inline int to_digit(int c)
+static inline int toDigit(int c)
 {
     if (c >= '0' && c <= '9')
         return c - '0';
@@ -1332,42 +1332,42 @@ static inline int to_digit(int c)
 }
 
 /* r = r * radix_base + a. radix_base = 0 means radix_base = 2^32 */
-static void mpb_mul1_base(mpb_t *r, limb_t radix_base, limb_t a)
+static void mpbMul1Base(mpbT *r, limbT radixBase, limbT a)
 {
     int i;
-    if (r->tab[0] == 0 && r->len == 1) {
+    if (r->tab[0] == 0 && r->length == 1) {
         r->tab[0] = a;
     } else {
-        if (radix_base == 0) {
-            for(i = r->len; i >= 0; i--) {
+        if (radixBase == 0) {
+            for(i = r->length; i >= 0; i--) {
                 r->tab[i + 1] = r->tab[i];
             }
             r->tab[0] = a;
         } else {
-            r->tab[r->len] = mp_mul1(r->tab, r->tab, r->len,
-                                     radix_base, a);
+            r->tab[r->length] = mpMul1(r->tab, r->tab, r->length,
+                                     radixBase, a);
         }
-        r->len++;
-        mpb_renorm(r);
+        r->length++;
+        mpbRenorm(r);
     }
 }
 
 /* XXX: add fast path for small integers */
-double js_atod(const char *str, const char **pnext, int radix, int flags,
-               JSATODTempMem *tmp_mem)
+double jsAtod(const char *str, const char **pnext, int radix, int flags,
+               JSATODTempMem *temporaryMemory)
 {
-    uint64_t *mptr = tmp_mem->mem;
-    const char *p, *p_start;
-    limb_t cur_limb, radix_base, extra_digits;
-    int is_neg, digit_count, limb_digit_count, digits_per_limb, sep, radix1, radix_shift;
-    int radix_bits, expn, e, max_digits, expn_offset, dot_pos, sig_pos, pos;
-    mpb_t *tmp0;
+    uint64_t *mptr = temporaryMemory->memory;
+    const char *p, *pStart;
+    limbT currentLimb, radixBase, extraDigits;
+    int is_neg, digitCount, limbDigitCount, digitsPerLimb, sep, radix1, radixShift;
+    int radixBits, expn, e, maximumDigits, expnOffset, dotPosition, signaturePosition, position;
+    mpbT *tmp0;
     double dval;
-    BOOL is_bin_exp, is_zero, expn_overflow;
+    BOOL isBinExp, is_zero, expnOverflow;
     uint64_t m, a;
 
-    tmp0 = (mpb_t*)dtoa_malloc(&mptr, sizeof(mpb_t) + sizeof(limb_t) * DBIGNUM_LEN_MAX);
-    assert((mptr - tmp_mem->mem) <= sizeof(JSATODTempMem) / sizeof(mptr[0]));
+    tmp0 = (mpbT*)dtoaMalloc(&mptr, sizeof(mpbT) + sizeof(limbT) * DBIGNUM_LEN_MAX);
+    assert((mptr - temporaryMemory->memory) <= sizeof(JSATODTempMem) / sizeof(mptr[0]));
     /* optional separator between digits */
     sep = (flags & JS_ATOD_ACCEPT_UNDERSCORES) ? '_' : 256;
 
@@ -1375,13 +1375,13 @@ double js_atod(const char *str, const char **pnext, int radix, int flags,
     is_neg = 0;
     if (p[0] == '+') {
         p++;
-        p_start = p;
+        pStart = p;
     } else if (p[0] == '-') {
         is_neg = 1;
         p++;
-        p_start = p;
+        pStart = p;
     } else {
-        p_start = p;
+        pStart = p;
     }
     
     if (p[0] == '0') {
@@ -1404,16 +1404,16 @@ double js_atod(const char *str, const char **pnext, int radix, int flags,
             for (i = 1; (p[i] >= '0' && p[i] <= '7'); i++)
                 continue;
             if (p[i] == '8' || p[i] == '9')
-                goto no_prefix;
+                goto noPrefix;
             p += 1;
             radix = 8;
         } else {
-            goto no_prefix;
+            goto noPrefix;
         }
         /* there must be a digit after the prefix */
-        if (to_digit((uint8_t)*p) >= radix)
+        if (toDigit((uint8_t)*p) >= radix)
             goto fail;
-    no_prefix: ;
+    noPrefix: ;
     } else {
         if (!(flags & JS_ATOD_INT_ONLY) && strstart(p, "Infinity", &p))
             goto overflow;
@@ -1421,142 +1421,142 @@ double js_atod(const char *str, const char **pnext, int radix, int flags,
     if (radix == 0)
         radix = 10;
 
-    cur_limb = 0;
-    expn_offset = 0;
-    digit_count = 0;
-    limb_digit_count = 0;
-    max_digits = atod_max_digits_table[radix - 2];
-    digits_per_limb = digits_per_limb_table[radix - 2];
-    radix_base = radix_base_table[radix - 2];
-    radix_shift = ctz32(radix);
-    radix1 = radix >> radix_shift;
+    currentLimb = 0;
+    expnOffset = 0;
+    digitCount = 0;
+    limbDigitCount = 0;
+    maximumDigits = atodMaximumDigitsTable[radix - 2];
+    digitsPerLimb = digitsPerLimbTable[radix - 2];
+    radixBase = radixBaseTable[radix - 2];
+    radixShift = ctz32(radix);
+    radix1 = radix >> radixShift;
     if (radix1 == 1) {
         /* radix = 2^radix_bits */
-        radix_bits = radix_shift;
+        radixBits = radixShift;
     } else {
-        radix_bits = 0;
+        radixBits = 0;
     }
-    tmp0->len = 1;
+    tmp0->length = 1;
     tmp0->tab[0] = 0;
-    extra_digits = 0;
-    pos = 0;
-    dot_pos = -1;
+    extraDigits = 0;
+    position = 0;
+    dotPosition = -1;
     /* skip leading zeros */
     for(;;) {
-        if (*p == '.' && (p > p_start || to_digit(p[1]) < radix) &&
+        if (*p == '.' && (p > pStart || toDigit(p[1]) < radix) &&
             !(flags & JS_ATOD_INT_ONLY)) {
             if (*p == sep)
                 goto fail;
-            if (dot_pos >= 0)
+            if (dotPosition >= 0)
                 break;
-            dot_pos = pos;
+            dotPosition = position;
             p++;
         }
-        if (*p == sep && p > p_start && p[1] == '0')
+        if (*p == sep && p > pStart && p[1] == '0')
             p++;
         if (*p != '0')
             break;
         p++;
-        pos++;
+        position++;
     }
     
-    sig_pos = pos;
+    signaturePosition = position;
     for(;;) {
-        limb_t c;
-        if (*p == '.' && (p > p_start || to_digit(p[1]) < radix) &&
+        limbT c;
+        if (*p == '.' && (p > pStart || toDigit(p[1]) < radix) &&
             !(flags & JS_ATOD_INT_ONLY)) {
             if (*p == sep)
                 goto fail;
-            if (dot_pos >= 0)
+            if (dotPosition >= 0)
                 break;
-            dot_pos = pos;
+            dotPosition = position;
             p++;
         }
-        if (*p == sep && p > p_start && to_digit(p[1]) < radix)
+        if (*p == sep && p > pStart && toDigit(p[1]) < radix)
             p++;
-        c = to_digit(*p);
+        c = toDigit(*p);
         if (c >= radix)
             break;
         p++;
-        pos++;
-        if (digit_count < max_digits) {
+        position++;
+        if (digitCount < maximumDigits) {
             /* XXX: could be faster when radix_bits != 0 */
-            cur_limb = cur_limb * radix + c;
-            limb_digit_count++;
-            if (limb_digit_count == digits_per_limb) {
-                mpb_mul1_base(tmp0, radix_base, cur_limb);
-                cur_limb = 0;
-                limb_digit_count = 0;
+            currentLimb = currentLimb * radix + c;
+            limbDigitCount++;
+            if (limbDigitCount == digitsPerLimb) {
+                mpbMul1Base(tmp0, radixBase, currentLimb);
+                currentLimb = 0;
+                limbDigitCount = 0;
             }
-            digit_count++;
+            digitCount++;
         } else {
-            extra_digits |= c;
+            extraDigits |= c;
         }
     }
-    if (limb_digit_count != 0) {
-        mpb_mul1_base(tmp0, pow_ui(radix, limb_digit_count), cur_limb);
+    if (limbDigitCount != 0) {
+        mpbMul1Base(tmp0, powerUi(radix, limbDigitCount), currentLimb);
     }
-    if (digit_count == 0) {
+    if (digitCount == 0) {
         is_zero = TRUE;
-        expn_offset = 0;
+        expnOffset = 0;
     } else {
         is_zero = FALSE;
-        if (dot_pos < 0)
-            dot_pos = pos;
-        expn_offset = sig_pos + digit_count - dot_pos;
+        if (dotPosition < 0)
+            dotPosition = position;
+        expnOffset = signaturePosition + digitCount - dotPosition;
     }
     
     /* Use the extra digits for rounding if the base is a power of
        two. Otherwise they are just truncated. */
-    if (radix_bits != 0 && extra_digits != 0) {
+    if (radixBits != 0 && extraDigits != 0) {
         tmp0->tab[0] |= 1;
     }
     
     /* parse the exponent, if any */
     expn = 0;
-    expn_overflow = FALSE;
-    is_bin_exp = FALSE;
+    expnOverflow = FALSE;
+    isBinExp = FALSE;
     if (!(flags & JS_ATOD_INT_ONLY) &&
         ((radix == 10 && (*p == 'e' || *p == 'E')) ||
          (radix != 10 && (*p == '@' ||
-                          (radix_bits >= 1 && radix_bits <= 4 && (*p == 'p' || *p == 'P'))))) &&
-        p > p_start) {
-        BOOL exp_is_neg;
+                          (radixBits >= 1 && radixBits <= 4 && (*p == 'p' || *p == 'P'))))) &&
+        p > pStart) {
+        BOOL expIsNegative;
         int c;
-        is_bin_exp = (*p == 'p' || *p == 'P');
+        isBinExp = (*p == 'p' || *p == 'P');
         p++;
-        exp_is_neg = 0;
+        expIsNegative = 0;
         if (*p == '+') {
             p++;
         } else if (*p == '-') {
-            exp_is_neg = 1;
+            expIsNegative = 1;
             p++;
         }
-        c = to_digit(*p);
+        c = toDigit(*p);
         if (c >= 10)
             goto fail; /* XXX: could stop before the exponent part */
         expn = c;
         p++;
         for(;;) {
-            if (*p == sep && to_digit(p[1]) < 10)
+            if (*p == sep && toDigit(p[1]) < 10)
                 p++;
-            c = to_digit(*p);
+            c = toDigit(*p);
             if (c >= 10)
                 break;
-            if (!expn_overflow) {
+            if (!expnOverflow) {
                 if (unlikely(expn > ((INT32_MAX - 2 - 9) / 10))) {
-                    expn_overflow = TRUE;
+                    expnOverflow = TRUE;
                 } else {
                     expn = expn * 10 + c;
                 }
             }
             p++;
         }
-        if (exp_is_neg)
+        if (expIsNegative)
             expn = -expn;
         /* if zero result, the exponent can be arbitrarily large */
-        if (!is_zero && expn_overflow) {
-            if (exp_is_neg)
+        if (!is_zero && expnOverflow) {
+            if (expIsNegative)
                 a = 0;
             else
                 a = (uint64_t)0x7ff << 52; /* infinity */
@@ -1564,31 +1564,31 @@ double js_atod(const char *str, const char **pnext, int radix, int flags,
         }
     }
 
-    if (p == p_start)
+    if (p == pStart)
         goto fail;
 
     if (is_zero) {
         a = 0;
     } else {
         int expn1;
-        if (radix_bits != 0) {
-            if (!is_bin_exp)
-                expn *= radix_bits;
-            expn -= expn_offset * radix_bits;
-            expn1 = expn + digit_count * radix_bits;
-            if (expn1 >= 1024 + radix_bits)
+        if (radixBits != 0) {
+            if (!isBinExp)
+                expn *= radixBits;
+            expn -= expnOffset * radixBits;
+            expn1 = expn + digitCount * radixBits;
+            if (expn1 >= 1024 + radixBits)
                 goto overflow;
             else if (expn1 <= -1075)
                 goto underflow;
-            m = round_to_d(&e, tmp0, -expn, JS_RNDN);
+            m = roundToDirect(&e, tmp0, -expn, JS_RNDN);
         } else {
-            expn -= expn_offset;
-            expn1 = expn + digit_count;
+            expn -= expnOffset;
+            expn1 = expn + digitCount;
             if (expn1 >= max_exponent[radix - 2] + 1)
                 goto overflow;
             else if (expn1 <= min_exponent[radix - 2])
                 goto underflow;
-            m = mul_pow_round_to_d(&e, tmp0, radix1, radix_shift, expn, JS_RNDN);
+            m = multiplyPowerRoundToDirect(&e, tmp0, radix1, radixShift, expn, JS_RNDN);
         }
         if (m == 0) {
         underflow:
@@ -1610,11 +1610,11 @@ double js_atod(const char *str, const char **pnext, int radix, int flags,
     }
  done:
     a |= (uint64_t)is_neg << 63;
-    dval = uint64_as_float64(a);
+    dval = uint64AsFloat64(a);
  done1:
     if (pnext)
         *pnext = p;
-    dtoa_free(tmp0);
+    dtoaFree(tmp0);
     return dval;
  fail:
     dval = NAN;

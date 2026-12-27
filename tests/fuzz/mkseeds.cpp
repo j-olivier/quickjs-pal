@@ -6,45 +6,45 @@
 #define JS_HOST_BUILD
 #include "internal.h"
 
-int main(int argc, char **argv)
+int main(int argumentCount, char **argumentValues)
 {
     int i, n = 0;
-    JSRuntime *rt = JS_NewRuntime();
-    JSContext *ctx = rt->NewContext();
-    for (i = 2; i < argc; i++) {
-        FILE *f = fopen(argv[i], "rb");
+    JSRuntime *runtime = JS_NewRuntime();
+    JSContext *context = runtime->NewContext();
+    for (i = 2; i < argumentCount; i++) {
+        FILE *f = fopen(argumentValues[i], "rb");
         if (!f)
             continue;
         fseek(f, 0, SEEK_END);
-        long len = ftell(f);
+        long length = ftell(f);
         fseek(f, 0, SEEK_SET);
-        char *buf = (char *)malloc(len + 1);
-        if (fread(buf, 1, len, f) != (size_t)len) {
+        char *buffer = (char *)malloc(length + 1);
+        if (fread(buffer, 1, length, f) != (size_t)length) {
             fclose(f);
             continue;
         }
-        buf[len] = 0;
+        buffer[length] = 0;
         fclose(f);
-        JSValue v = ctx->Eval(buf, len, argv[i], JS_EVAL_FLAG_COMPILE_ONLY);
+        JSValue v = context->Eval(buffer, length, argumentValues[i], JS_EVAL_FLAG_COMPILE_ONLY);
         if (!JS_IsException(v)) {
             size_t size;
-            uint8_t *out = ctx->WriteObject(&size, v, JS_WRITE_OBJ_BYTECODE);
+            uint8_t *out = context->WriteObject(&size, v, JS_WRITE_OBJ_BYTECODE);
             if (out) {
                 char name[1024];
-                snprintf(name, sizeof(name), "%s/%d.bin", argv[1], n++);
+                snprintf(name, sizeof(name), "%s/%d.bin", argumentValues[1], n++);
                 FILE *o = fopen(name, "wb");
                 fwrite(out, 1, size, o);
                 fclose(o);
-                ctx->Free(out);
+                context->Free(out);
             }
         } else {
             /* the pending exception is replaced by the next failure and freed with the context */
         }
-        ctx->FreeValue(v);
-        free(buf);
+        context->FreeValue(v);
+        free(buffer);
     }
     printf("%d seeds\n", n);
-    JS_FreeContext(ctx);
-    rt->FreeRuntime();
+    JS_FreeContext(context);
+    runtime->FreeRuntime();
     return 0;
 }

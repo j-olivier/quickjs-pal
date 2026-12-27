@@ -16,33 +16,33 @@
 #include "internal.h"
 
 /* bound the run time of an input (loops, regexp backtracking) */
-static int poll_count;
+static int pollCount;
 
-static int interrupt_cb(JSRuntime *rt, void *opaque)
+static int interruptCallback(JSRuntime *runtime, void *opaque)
 {
-    return ++poll_count > 3000;
+    return ++pollCount > 3000;
 }
 
-static JSContext *new_ctx(void)
+static JSContext *newContext(void)
 {
-    JSRuntime *rt = JS_NewRuntime();
-    poll_count = 0;
-    if (!rt)
+    JSRuntime *runtime = JS_NewRuntime();
+    pollCount = 0;
+    if (!runtime)
         abort();
-    rt->SetMemoryLimit(256 << 20);
-    rt->SetMaxStackSize(512 << 10);
-    rt->SetInterruptHandler(interrupt_cb, NULL);
-    JSContext *ctx = rt->NewContext();
-    if (!ctx)
+    runtime->SetMemoryLimit(256 << 20);
+    runtime->SetMaxStackSize(512 << 10);
+    runtime->SetInterruptHandler(interruptCallback, NULL);
+    JSContext *context = runtime->NewContext();
+    if (!context)
         abort();
-    return ctx;
+    return context;
 }
 
-static void free_ctx(JSContext *ctx)
+static void freeContext(JSContext *context)
 {
-    JSRuntime *rt = ctx->GetRuntime();
-    JS_FreeContext(ctx);
-    rt->FreeRuntime();
+    JSRuntime *runtime = context->GetRuntime();
+    JS_FreeContext(context);
+    runtime->FreeRuntime();
 }
 
 /* the source must be NUL terminated */
@@ -56,20 +56,20 @@ static char *dup0(const uint8_t *data, size_t size)
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
-    JSContext *ctx = new_ctx();
+    JSContext *context = newContext();
     JSValue v;
 
 #if defined(FUZZ_TARGET_eval)
-    char *src = dup0(data, size);
+    char *source = dup0(data, size);
     int flags = JS_EVAL_FLAG_COMPILE_ONLY;
     if (size && (data[0] & 1))
         flags |= JS_EVAL_TYPE_MODULE;
-    v = ctx->Eval(src, size, "<fuzz>", flags);
-    ctx->FreeValue(v);
-    free(src);
+    v = context->Eval(source, size, "<fuzz>", flags);
+    context->FreeValue(v);
+    free(source);
 #elif defined(FUZZ_TARGET_bytecode)
-    v = ctx->ReadObject(data, size, JS_READ_OBJ_BYTECODE);
-    ctx->FreeValue(v);
+    v = context->ReadObject(data, size, JS_READ_OBJ_BYTECODE);
+    context->FreeValue(v);
 #elif defined(FUZZ_TARGET_regexp)
     const uint8_t *p = (const uint8_t *)memchr(data, '\n', size);
     size_t flen = p ? (size_t)(p - data) : size;
@@ -80,33 +80,33 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     size_t plen = q ? (size_t)(q - pat) : rest;
     const uint8_t *subj = pat + plen + (q ? 1 : 0);
     size_t slen = rest - plen - (q ? 1 : 0);
-    JSValue global = JS_GetGlobalObject(ctx);
-    JSValue ctor = ctx->GetPropertyStr(global, CSTR("RegExp"));
-    JSValue args[2] = { ctx->NewStringLen((const char *)pat, plen),
-                        ctx->NewStringLen(flags, flen) };
-    JSValue re = ctx->CallConstructor(ctor, 2, args);
+    JSValue global = JS_GetGlobalObject(context);
+    JSValue constructor = context->GetPropertyStr(global, CSTR("RegExp"));
+    JSValue arguments[2] = { context->NewStringLen((const char *)pat, plen),
+                        context->NewStringLen(flags, flen) };
+    JSValue re = context->CallConstructor(constructor, 2, arguments);
     if (!JS_IsException(re)) {
-        JSValue exec = ctx->GetPropertyStr(re, CSTR("exec"));
-        JSValue arg = ctx->NewStringLen((const char *)subj, slen);
-        v = ctx->Call(exec, re, 1, &arg);
-        ctx->FreeValue(v);
-        ctx->FreeValue(arg);
-        ctx->FreeValue(exec);
+        JSValue exec = context->GetPropertyStr(re, CSTR("exec"));
+        JSValue argument = context->NewStringLen((const char *)subj, slen);
+        v = context->Call(exec, re, 1, &argument);
+        context->FreeValue(v);
+        context->FreeValue(argument);
+        context->FreeValue(exec);
     }
-    ctx->FreeValue(re);
-    ctx->FreeValue(args[0]);
-    ctx->FreeValue(args[1]);
-    ctx->FreeValue(ctor);
-    ctx->FreeValue(global);
+    context->FreeValue(re);
+    context->FreeValue(arguments[0]);
+    context->FreeValue(arguments[1]);
+    context->FreeValue(constructor);
+    context->FreeValue(global);
     free(flags);
 #elif defined(FUZZ_TARGET_json)
-    char *src = dup0(data, size);
-    v = ctx->ParseJSON(src, size, "<fuzz>");
-    ctx->FreeValue(v);
-    free(src);
+    char *source = dup0(data, size);
+    v = context->ParseJSON(source, size, "<fuzz>");
+    context->FreeValue(v);
+    free(source);
 #else
 #error "define FUZZ_TARGET_<eval|bytecode|regexp|json>"
 #endif
-    free_ctx(ctx);
+    freeContext(context);
     return 0;
 }

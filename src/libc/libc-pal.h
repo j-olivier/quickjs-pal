@@ -61,10 +61,10 @@ extern "C" {
    (uint32_t)-1 mean "don't change" (POSIX only). Returns 0 and sets *out_pid,
    or -errno. */
 int jspal_process_spawn(JSPal *opaque, const char *file,
-                              char *const argv[], char *const envp[],
-                              const char *cwd, const int std_fds[3],
-                              int use_path, uint32_t uid, uint32_t gid,
-                              int *out_pid);
+                              char *const argumentValues[], char *const envp[],
+                              const char *cwd, const int stdFds[3],
+                              int usePath, uint32_t uid, uint32_t gid,
+                              int *outPid);
 
 /* Wait for pid (like waitpid()). options is 0 or JS_LIBC_WNOHANG. Returns pid
    and fills *pstatus if it exited, 0 if still running with WNOHANG, or -errno. */

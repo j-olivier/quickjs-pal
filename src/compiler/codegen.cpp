@@ -34,8 +34,8 @@ struct DInst {
     int32_t imm;
     uint32_t k;
     uint32_t label;
-    uint32_t callee, thisreg, args_off, argc;
-    uint32_t pos; /* source offset + 1, 0 if unknown */
+    uint32_t callee, thisreg, argumentsOff, argumentCount;
+    uint32_t position; /* source offset + 1, 0 if unknown */
     uint64_t sig; /* VGET of a call target: the typed signature the emitter assumed, 0 if none */
 };
 
@@ -45,34 +45,34 @@ struct DConst {
 };
 
 struct JSCodegen {
-    DInst *insts; int ninsts, insts_size;
-    DConst *consts; int nconsts, consts_size;
-    uint32_t *args; int nargs_used, args_size;
-    JSAtom *atoms; int natoms, atoms_size;
+    DInst *instructions; int ninsts, instructionsSize;
+    DConst *consts; int nconsts, constsSize;
+    uint32_t *arguments; int parameterCountUsed, args_size;
+    JSAtom *atoms; int natoms, atomsSize;
     int nlabels, maxtemp;
-    int nargs, nlocals;
-    bool uses_this, uses_priv, uses_home, uses_superctor;
-    bool uses_arguments, uses_newtarget, uses_funcname;
+    int parameterCount, nlocals;
+    bool usesThis, usesPriv, usesHome, usesSuperctor;
+    bool usesArguments, usesNewtarget, usesFuncname;
     IRFunc *ir;
 };
 
-static void js_codegen_free(JSContext *ctx, JSCodegen *D, bool keep_atoms)
+static void jsCodegenFree(JSContext *context, JSCodegen *D, bool keepAtoms)
 {
     if (!D)
         return;
-    if (!keep_atoms) {
+    if (!keepAtoms) {
         for (int i = 0; i < D->natoms; i++)
-            ctx->FreeAtom(D->atoms[i]);
-        ctx->Free(D->atoms);
+            context->FreeAtom(D->atoms[i]);
+        context->Free(D->atoms);
     }
     if (D->ir) {
         D->ir->destroy();
-        ctx->Free(D->ir);
+        context->Free(D->ir);
     }
-    ctx->Free(D->insts);
-    ctx->Free(D->consts);
-    ctx->Free(D->args);
-    ctx->Free(D);
+    context->Free(D->instructions);
+    context->Free(D->consts);
+    context->Free(D->arguments);
+    context->Free(D);
 }
 
 struct DLoop { uint32_t brk, cont; JSAtom name; bool block; int tdepth, ctdepth, fin, scope; }; /* cont == IR_NO_LABEL: a switch or a labeled block */
@@ -82,95 +82,95 @@ struct DFin { /* a try with a finally block being compiled */
     int tdepth0, scope;       /* handler depth outside the try, scope of the statement */
     int npend;
     struct { int kind, li; } pend[6]; /* jumps (kind 1 break, 2 continue) left through the block, code 3 + index */
-    bool has_ret;             /* a return goes through the block, code 2 */
+    bool hasReturnValue;             /* a return goes through the block, code 2 */
 };
 struct DUsing { /* the try-finally of a block that holds using declarations */
     int scope, X, F, S, savebase;
     uint32_t lfin, lc, lend;
     bool async;
 };
-struct DIter { int level, reg; bool is_async; }; /* a for-of loop: the handler depth inside it and its iterator temp */
-struct DLv { int kind; int end; int d; uint32_t pos; }; /* 1 identifier, 2 member, 3 index */
+struct DIter { int level, reg; bool isAsync; }; /* a for-of loop: the handler depth inside it and its iterator temp */
+struct DLv { int kind; int end; int d; uint32_t position; }; /* 1 identifier, 2 member, 3 index */
 
 struct DCtx {
     JSParseState *s;
-    JSContext *ctx;
-    JSFunctionDef *fd;
+    JSContext *context;
+    JSFunctionDef *functionDefinition;
     JSCodegen *D;
     const char *why;
     bool hard;
-    int chain_kind; /* last_kind when the last optional chain ended: a property access */
-    bool expr_comma; /* the last expression was a comma list */
-    bool dec_expr; /* a decorator expression: no index access */
-    bool delete_next, delete_done; /* 'delete a?.b': the operand chain performs the deletion */
-    const uint8_t *noin_ptr;  /* the 'in' token that ends a for-in head initializer */
-    uint32_t call_end;     /* instruction count where the last call expression ended */
-    uint32_t chain_end_at; /* instruction count where the last optional chain ended, 0 if none */
-    int cur_scope, next_scope;
+    int chainKind; /* last_kind when the last optional chain ended: a property access */
+    bool expressionComma; /* the last expression was a comma list */
+    bool decExpression; /* a decorator expression: no index access */
+    bool deleteNext, deleteDone; /* 'delete a?.b': the operand chain performs the deletion */
+    const uint8_t *noinPointer;  /* the 'in' token that ends a for-in head initializer */
+    uint32_t callEnd;     /* instruction count where the last call expression ended */
+    uint32_t chainEndAt; /* instruction count where the last optional chain ended, 0 if none */
+    int currentScope, nextScope;
     DLoop loops[16];
     int nloops;
     bool nolet;               /* the statement is a sub-statement: 'let' then a line break is an identifier */
     int nfinally; /* finally blocks seen (script completion value) */
-    struct list_head *child_it; /* next child function in source order */
-    int anon_class = -1;      /* the defclass instruction of an anonymous class expression, or -1 */
-    int anon_at, anon_d;      /* an anonymous function was just created in temp anon_d, ninsts == anon_at */
-    int anon_k;               /* index of the instruction to name it */
-    int ns_ri;                /* next exported statement of a namespace body */
-    int enum_ord;             /* the enum blocks walked so far */
+    struct listHead *child_it; /* next child function in source order */
+    int anonClass = -1;      /* the defclass instruction of an anonymous class expression, or -1 */
+    int anonAt, anonDirect;      /* an anonymous function was just created in temp anon_d, ninsts == anon_at */
+    int anonK;               /* index of the instruction to name it */
+    int nanosecondsRi;                /* next exported statement of a namespace body */
+    int enumOrd;             /* the enum blocks walked so far */
     int tdepth;               /* active exception handlers */
     int fin;                  /* of which belong to a try with a finally block */
     DFin fins[8];             /* the try-finally statements being compiled, innermost last */
     int nfins;
     DUsing usings[4];
     int nusings;
-    int using_scope;          /* scope of the statement list that may hold using declarations, -1 if none */
-    int field_next;           /* next class field mark of the function */
-    int hid_next;             /* next hidden decorator variable of the function (JSFunctionDef::hid) */
+    int usingScope;          /* scope of the statement list that may hold using declarations, -1 if none */
+    int fieldNext;           /* next class field mark of the function */
+    int hidNext;             /* next hidden decorator variable of the function (JSFunctionDef::hid) */
     JSAtom cdec[8];           /* class decorators read before the class */
     int ncdec;
     DIter its[16];            /* the for-of loops being compiled, innermost last */
     int nits;
     int base;                 /* first free temporary of the statements (a switch keeps its value below) */
-    JSAtom pending_label;     /* label of the loop that is about to start */
-    int bound_at;
+    JSAtom pendingLabel;     /* label of the loop that is about to start */
+    int boundAt;
     DLv lv;
-    int last_kind; /* 1 member, 2 index: the call below becomes a method call */
-    int last_end;
-    int pt_kind;              /* a member target of a pattern, made before its value: 2 named, 3 indexed */
-    uint32_t pt_k;
-    bool pt_pv;
-    int pt_ro;                /* the registers (temps) of the object and the key of that target */
+    int lastKind; /* 1 member, 2 index: the call below becomes a method call */
+    int lastEnd;
+    int plainTimeKind;              /* a member target of a pattern, made before its value: 2 named, 3 indexed */
+    uint32_t plainTimeK;
+    bool plainTimePv;
+    int plainTimeRo;                /* the registers (temps) of the object and the key of that target */
     bool preref;              /* the reference of the next pattern target was made before its value was read */
-    uint32_t paren_lv_end;    /* ninsts after a parenthesized name: (x) = function () {} does not name the function */
-    int paren_n0;
-    int paren_end; /* instruction count after the last parenthesized expression */
+    uint32_t parenLvalueEnd;    /* ninsts after a parenthesized name: (x) = function () {} does not name the function */
+    int parenN0;
+    int parenEnd; /* instruction count after the last parenthesized expression */
     int depth;
-    uint32_t pos;
+    uint32_t position;
     DInst dummy;
     bool types;               /* "use types" function: expression types are tracked */
-    uint32_t lit_k;           /* constant index of the last integer literal */
-    uint32_t store_pos;       /* position of the member store of the assignment being compiled */
-    JSStaticType lv_obj, lv_idx; /* types of the object and the index of the last element read */
+    uint32_t litK;           /* constant index of the last integer literal */
+    uint32_t storePosition;       /* position of the member store of the assignment being compiled */
+    JSStaticType lvalueObject, lvalueIndex; /* types of the object and the index of the last element read */
     JSStaticType ety[256];    /* static type of the value in each temporary */
 };
 
-static void d_here(DCtx *c)
+static void directHere(DCtx *c)
 {
-    c->pos = (uint32_t)(c->s->token.ptr - c->s->buf_start) + 1;
+    c->position = (uint32_t)(c->s->token.pointer - c->s->buf_start) + 1;
 }
 
-static bool d_bail(DCtx *c, const char *why)
+static bool directBail(DCtx *c, const char *why)
 {
     if (!c->why) {
         c->why = why;
-        if (c->ctx->rt->dump_ir) { char b[48]; int n = 0; const uint8_t *q = c->s->token.ptr; while (n < 40 && q[n] && q[n] != 10) { b[n] = (char)q[n]; n++; } b[n] = 0; jspal_printf(c->ctx->rt->pal, "DWHY %s @ %s \x01%s\n", why, b, c->s->filename ? c->s->filename : "?"); }
+        if (c->context->runtime->dumpIr) { char b[48]; int n = 0; const uint8_t *q = c->s->token.pointer; while (n < 40 && q[n] && q[n] != 10) { b[n] = (char)q[n]; n++; } b[n] = 0; jspal_printf(c->context->runtime->pal, "DWHY %s @ %s \x01%s\n", why, b, c->s->filename ? c->s->filename : "?"); }
     }
     return false;
 }
 
-static bool d_next(DCtx *c)
+static bool directNext(DCtx *c)
 {
-    if (next_token(c->s)) {
+    if (nextToken(c->s)) {
         c->hard = true;
         if (!c->why)
             c->why = "lexer error";
@@ -179,10 +179,10 @@ static bool d_next(DCtx *c)
     return true;
 }
 
-static uint32_t d_temp(DCtx *c, int d)
+static uint32_t directTemporary(DCtx *c, int d)
 {
     if (d < 0 || d > 200) {
-        d_bail(c, "expression too deep");
+        directBail(c, "expression too deep");
         return 0;
     }
     if (d + 2 > c->D->maxtemp)
@@ -190,125 +190,125 @@ static uint32_t d_temp(DCtx *c, int d)
     return (uint32_t)d;
 }
 
-static inline JSStaticType d_ty(DCtx *c, int d)
+static inline JSStaticType directTy(DCtx *c, int d)
 {
     return (d >= 0 && d < 256) ? c->ety[d] : JSStaticType::JS_TYPE_NONE;
 }
 
-static inline void d_setty(DCtx *c, int d, JSStaticType t)
+static inline void directSetty(DCtx *c, int d, JSStaticType t)
 {
     if (d >= 0 && d < 256)
         c->ety[d] = c->types ? t : JSStaticType::JS_TYPE_NONE;
 }
 
-static DInst *d_new(DCtx *c, uint16_t op, uint8_t kind)
+static DInst *directNew(DCtx *c, uint16_t op, uint8_t kind)
 {
     JSCodegen *D = c->D;
     DInst *in;
     if (D->ninsts >= (1 << 20)) {
-        d_bail(c, "function too large");
+        directBail(c, "function too large");
         return &c->dummy;
     }
-    if (js_expand_array(c->ctx, &D->insts, &D->insts_size, D->ninsts + 1)) {
+    if (jsExpandArray(c->context, &D->instructions, &D->instructionsSize, D->ninsts + 1)) {
         c->hard = true;
-        d_bail(c, "out of memory");
+        directBail(c, "out of memory");
         return &c->dummy;
     }
-    in = &D->insts[D->ninsts++];
+    in = &D->instructions[D->ninsts++];
     memset(in, 0, sizeof(*in));
     in->a = in->b = in->c = in->callee = in->thisreg = IR_NO_REG;
     in->k = IR_NO_REG;
     in->label = IR_NO_LABEL;
-    in->pos = c->pos;
-    if (c->store_pos && (kind == DK_VPUT || op == (uint16_t)IROp::setf_any || op == (uint16_t)IROp::setidx_any ||
+    in->position = c->position;
+    if (c->storePosition && (kind == DK_VPUT || op == (uint16_t)IROp::setf_any || op == (uint16_t)IROp::setidx_any ||
                          op == (uint16_t)IROp::putpriv_any || op == (uint16_t)IROp::putsuperval_any))
-        in->pos = c->store_pos;
+        in->position = c->storePosition;
     in->op = op;
     in->kind = kind;
     return in;
 }
 
-static void d_op(DCtx *c, IROp op, uint32_t a, uint32_t b = IR_NO_REG, uint32_t cc = IR_NO_REG)
+static void directOperation(DCtx *c, IROp op, uint32_t a, uint32_t b = IR_NO_REG, uint32_t cc = IR_NO_REG)
 {
-    DInst *in = d_new(c, (uint16_t)op, DK_PLAIN);
+    DInst *in = directNew(c, (uint16_t)op, DK_PLAIN);
     in->a = a; in->b = b; in->c = cc;
 }
 
-static void d_imm(DCtx *c, IROp op, uint32_t a, uint32_t b, int32_t imm)
+static void directImm(DCtx *c, IROp op, uint32_t a, uint32_t b, int32_t imm)
 {
-    DInst *in = d_new(c, (uint16_t)op, DK_PLAIN);
+    DInst *in = directNew(c, (uint16_t)op, DK_PLAIN);
     in->a = a; in->b = b; in->imm = imm;
 }
 
-static void d_k(DCtx *c, IROp op, uint32_t a, uint32_t b, uint32_t k)
+static void directK(DCtx *c, IROp op, uint32_t a, uint32_t b, uint32_t k)
 {
-    DInst *in = d_new(c, (uint16_t)op, DK_PLAIN);
+    DInst *in = directNew(c, (uint16_t)op, DK_PLAIN);
     in->a = a; in->b = b; in->k = k;
 }
 
 /* private name access: a, b and k as for getf_any/setf_any; phase 2 resolves the name (scope in imm) */
-static void d_priv(DCtx *c, IROp op, uint32_t a, uint32_t b, uint32_t k)
+static void directPriv(DCtx *c, IROp op, uint32_t a, uint32_t b, uint32_t k)
 {
-    DInst *in = d_new(c, (uint16_t)op, DK_PLAIN);
+    DInst *in = directNew(c, (uint16_t)op, DK_PLAIN);
     in->a = a; in->b = b; in->k = k;
-    in->imm = c->cur_scope;
-    c->D->uses_priv = true;
+    in->imm = c->currentScope;
+    c->D->usesPriv = true;
 }
 
-static void d_setm(DCtx *c, bool pv, uint32_t obj, uint32_t val, uint32_t k)
+static void directSetm(DCtx *c, bool pv, uint32_t object, uint32_t value, uint32_t k)
 {
     if (pv)
-        d_priv(c, IROp::putpriv_any, obj, val, k);
+        directPriv(c, IROp::putpriv_any, object, value, k);
     else
-        d_k(c, IROp::setf_any, obj, val, k);
+        directK(c, IROp::setf_any, object, value, k);
 }
 
-static void d_jump(DCtx *c, IROp op, uint32_t a, uint32_t label)
+static void directJump(DCtx *c, IROp op, uint32_t a, uint32_t label)
 {
-    DInst *in = d_new(c, (uint16_t)op, DK_PLAIN);
+    DInst *in = directNew(c, (uint16_t)op, DK_PLAIN);
     in->a = a; in->label = label;
 }
 
-static uint32_t d_label(DCtx *c)
+static uint32_t directLabel(DCtx *c)
 {
     return (uint32_t)c->D->nlabels++;
 }
 
-static void d_bind(DCtx *c, uint32_t label)
+static void directBind(DCtx *c, uint32_t label)
 {
-    DInst *in = d_new(c, 0, DK_BIND);
+    DInst *in = directNew(c, 0, DK_BIND);
     in->label = label;
-    c->bound_at = c->D->ninsts;
+    c->boundAt = c->D->ninsts;
 }
 
 /* args are the consecutive temporaries first .. first + argc - 1 */
-static void d_call(DCtx *c, IROp op, uint32_t dst, uint32_t callee, uint32_t thisreg,
-                   uint32_t first, uint32_t argc)
+static void directCall(DCtx *c, IROp op, uint32_t destination, uint32_t callee, uint32_t thisreg,
+                   uint32_t first, uint32_t argumentCount)
 {
     JSCodegen *D = c->D;
-    uint32_t off = (uint32_t)D->nargs_used;
-    if (argc > 1024) {
-        d_bail(c, "too many arguments");
+    uint32_t off = (uint32_t)D->parameterCountUsed;
+    if (argumentCount > 1024) {
+        directBail(c, "too many arguments");
         return;
     }
-    if (js_expand_array(c->ctx, &D->args, &D->args_size, D->nargs_used + (int)argc + 1)) {
+    if (jsExpandArray(c->context, &D->arguments, &D->args_size, D->parameterCountUsed + (int)argumentCount + 1)) {
         c->hard = true;
-        d_bail(c, "out of memory");
+        directBail(c, "out of memory");
         return;
     }
-    for (uint32_t i = 0; i < argc; i++)
-        D->args[D->nargs_used++] = first + i;
-    DInst *in = d_new(c, (uint16_t)op, DK_PLAIN);
-    in->a = dst; in->callee = callee; in->thisreg = thisreg;
-    in->args_off = off; in->argc = argc;
+    for (uint32_t i = 0; i < argumentCount; i++)
+        D->arguments[D->parameterCountUsed++] = first + i;
+    DInst *in = directNew(c, (uint16_t)op, DK_PLAIN);
+    in->a = destination; in->callee = callee; in->thisreg = thisreg;
+    in->argumentsOff = off; in->argumentCount = argumentCount;
 }
 
-static uint32_t d_const(DCtx *c, ConstKind kind, uint64_t payload)
+static uint32_t directConst(DCtx *c, ConstKind kind, uint64_t payload)
 {
     JSCodegen *D = c->D;
-    if (js_expand_array(c->ctx, &D->consts, &D->consts_size, D->nconsts + 1)) {
+    if (jsExpandArray(c->context, &D->consts, &D->constsSize, D->nconsts + 1)) {
         c->hard = true;
-        d_bail(c, "out of memory");
+        directBail(c, "out of memory");
         return 0;
     }
     D->consts[D->nconsts].kind = kind;
@@ -317,114 +317,114 @@ static uint32_t d_const(DCtx *c, ConstKind kind, uint64_t payload)
 }
 
 /* the function keeps a reference on every atom it names */
-static JSAtom d_atom(DCtx *c, JSAtom atom)
+static JSAtom directAtom(DCtx *c, JSAtom atom)
 {
     JSCodegen *D = c->D;
-    if (js_expand_array(c->ctx, &D->atoms, &D->atoms_size, D->natoms + 1)) {
+    if (jsExpandArray(c->context, &D->atoms, &D->atomsSize, D->natoms + 1)) {
         c->hard = true;
-        d_bail(c, "out of memory");
+        directBail(c, "out of memory");
         return atom;
     }
-    D->atoms[D->natoms++] = c->ctx->DupAtom(atom);
+    D->atoms[D->natoms++] = c->context->DupAtom(atom);
     return atom;
 }
 
-static void d_ldk_int(DCtx *c, uint32_t dst, int32_t v)
+static void directLdkInt(DCtx *c, uint32_t destination, int32_t v)
 {
-    d_k(c, IROp::ldk_any, dst, IR_NO_REG, d_const(c, ConstKind::value, ir_val(IR_VAL_INT, (uint32_t)v)));
+    directK(c, IROp::ldk_any, destination, IR_NO_REG, directConst(c, ConstKind::value, irValue(IR_VAL_INT, (uint32_t)v)));
 }
 
-static void d_ldk_bool(DCtx *c, uint32_t dst, bool v)
+static void directLdkBool(DCtx *c, uint32_t destination, bool v)
 {
-    d_k(c, IROp::ldk_any, dst, IR_NO_REG, d_const(c, ConstKind::value, ir_val(IR_VAL_BOOL, v)));
+    directK(c, IROp::ldk_any, destination, IR_NO_REG, directConst(c, ConstKind::value, irValue(IR_VAL_BOOL, v)));
 }
 
-static void d_ldk_cpool(DCtx *c, uint32_t dst, int idx)
+static void directLdkConstantPool(DCtx *c, uint32_t destination, int index)
 {
-    d_k(c, IROp::ldk_any, dst, IR_NO_REG, d_const(c, ConstKind::value, ir_val(IR_VAL_CPOOL, (uint32_t)idx)));
+    directK(c, IROp::ldk_any, destination, IR_NO_REG, directConst(c, ConstKind::value, irValue(IR_VAL_CPOOL, (uint32_t)index)));
 }
 
 /* the run-time check of a value stored into a typed variable or returned
    from a typed function (same operations as the converter emits) */
-static void d_check(DCtx *c, uint32_t r, JSStaticType t)
+static void directCheck(DCtx *c, uint32_t r, JSStaticType t)
 {
     switch (t) {
     case JSStaticType::JS_TYPE_I32:
-        d_op(c, IROp::unbox_i32, D_TI(0), r);
-        d_op(c, IROp::box_i32, r, D_TI(0));
+        directOperation(c, IROp::unbox_i32, D_TI(0), r);
+        directOperation(c, IROp::box_i32, r, D_TI(0));
         break;
     case JSStaticType::JS_TYPE_F64:
-        d_op(c, IROp::unbox_f64, D_TF(0), r);
-        d_op(c, IROp::box_f64, r, D_TF(0));
+        directOperation(c, IROp::unbox_f64, D_TF(0), r);
+        directOperation(c, IROp::box_f64, r, D_TF(0));
         break;
-    case JSStaticType::JS_TYPE_F64ARR: d_op(c, IROp::chk_f64arr, r); break;
-    case JSStaticType::JS_TYPE_I32ARR: d_op(c, IROp::chk_i32arr, r); break;
-    case JSStaticType::JS_TYPE_BOOL: d_op(c, IROp::chk_bool, r); break;
-    case JSStaticType::JS_TYPE_STRING: d_op(c, IROp::chk_str, r); break;
-    default: d_op(c, IROp::chk_obj, r); break;
+    case JSStaticType::JS_TYPE_F64ARR: directOperation(c, IROp::chk_f64arr, r); break;
+    case JSStaticType::JS_TYPE_I32ARR: directOperation(c, IROp::chk_i32arr, r); break;
+    case JSStaticType::JS_TYPE_BOOL: directOperation(c, IROp::chk_bool, r); break;
+    case JSStaticType::JS_TYPE_STRING: directOperation(c, IROp::chk_str, r); break;
+    default: directOperation(c, IROp::chk_obj, r); break;
     }
 }
 
 /* result type of a binary operator on typed operands (the rules of the
    stack path analysis in types.cpp) */
-static JSStaticType d_binres(IROp op, JSStaticType a, JSStaticType b)
+static JSStaticType directBinres(IROp op, JSStaticType a, JSStaticType b)
 {
     switch (op) {
     case IROp::add_any: case IROp::sub_any: case IROp::mul_any:
         if (a == JSStaticType::JS_TYPE_I32 && b == JSStaticType::JS_TYPE_I32) return JSStaticType::JS_TYPE_I32;
         /* fall through */
     case IROp::mod_any:
-        if (tp_is_int(a) && tp_is_int(b)) return JSStaticType::JS_TYPE_INT;
-        return (tp_is_num(a) && tp_is_num(b)) ? JSStaticType::JS_TYPE_F64 : JSStaticType::JS_TYPE_NONE;
+        if (tpIsInt(a) && tpIsInt(b)) return JSStaticType::JS_TYPE_INT;
+        return (tpIsNumber(a) && tpIsNumber(b)) ? JSStaticType::JS_TYPE_F64 : JSStaticType::JS_TYPE_NONE;
     case IROp::div_any: case IROp::pow_any: case IROp::shr_any:
-        return (tp_is_num(a) && tp_is_num(b)) ? JSStaticType::JS_TYPE_F64 : JSStaticType::JS_TYPE_NONE;
+        return (tpIsNumber(a) && tpIsNumber(b)) ? JSStaticType::JS_TYPE_F64 : JSStaticType::JS_TYPE_NONE;
     case IROp::band_any: case IROp::bor_any: case IROp::bxor_any:
     case IROp::shl_any: case IROp::sar_any:
-        return (tp_is_num(a) && tp_is_num(b)) ? JSStaticType::JS_TYPE_I32 : JSStaticType::JS_TYPE_NONE;
+        return (tpIsNumber(a) && tpIsNumber(b)) ? JSStaticType::JS_TYPE_I32 : JSStaticType::JS_TYPE_NONE;
     default:
         return JSStaticType::JS_TYPE_NONE;
     }
 }
 
 /* l = l op r. i32 + i32, i32 - i32 and i32 * i32 wrap around */
-static JSStaticType d_binval(DCtx *c, IROp op, uint32_t l, uint32_t r, JSStaticType tl, JSStaticType tr)
+static JSStaticType directBinval(DCtx *c, IROp op, uint32_t l, uint32_t r, JSStaticType tl, JSStaticType tr)
 {
-    JSStaticType res = c->types ? d_binres(op, tl, tr) : JSStaticType::JS_TYPE_NONE;
-    if (res == JSStaticType::JS_TYPE_I32 && (op == IROp::add_any || op == IROp::sub_any || op == IROp::mul_any)) {
-        d_op(c, IROp::unbox_i32, D_TI(0), l);
-        d_op(c, IROp::unbox_i32, D_TI(1), r);
-        d_op(c, op == IROp::add_any ? IROp::add_i32 : op == IROp::sub_any ? IROp::sub_i32 : IROp::mul_i32,
+    JSStaticType result = c->types ? directBinres(op, tl, tr) : JSStaticType::JS_TYPE_NONE;
+    if (result == JSStaticType::JS_TYPE_I32 && (op == IROp::add_any || op == IROp::sub_any || op == IROp::mul_any)) {
+        directOperation(c, IROp::unbox_i32, D_TI(0), l);
+        directOperation(c, IROp::unbox_i32, D_TI(1), r);
+        directOperation(c, op == IROp::add_any ? IROp::add_i32 : op == IROp::sub_any ? IROp::sub_i32 : IROp::mul_i32,
              D_TI(2), D_TI(0), D_TI(1));
-        d_op(c, IROp::box_i32, l, D_TI(2));
+        directOperation(c, IROp::box_i32, l, D_TI(2));
     } else {
-        d_op(c, op, l, l, r);
+        directOperation(c, op, l, l, r);
     }
-    return res;
+    return result;
 }
 
 /* declared type of a name as the resolver will find it, from the variables
    known at the end of the function body */
-static JSStaticType d_var_type(DCtx *c, JSAtom atom, int scope, const JSVarDef **pvd)
+static JSStaticType directVariableType(DCtx *c, JSAtom atom, int scope, const JSVarDef **pvd)
 {
-    JSFunctionDef *fd = c->fd;
-    int idx;
+    JSFunctionDef *functionDefinition = c->functionDefinition;
+    int index;
     *pvd = NULL;
-    if (!c->types || scope < 0 || scope >= fd->scope_count)
+    if (!c->types || scope < 0 || scope >= functionDefinition->scopeCount)
         return JSStaticType::JS_TYPE_NONE;
-    for (idx = fd->scopes[scope].first; idx >= 0;) {
-        const JSVarDef *vd = &fd->vars[idx];
-        if (vd->var_name == atom) {
-            *pvd = vd;
-            return vd->var_type;
+    for (index = functionDefinition->scopes[scope].first; index >= 0;) {
+        const JSVarDef *variableDefinition = &functionDefinition->variables[index];
+        if (variableDefinition->var_name == atom) {
+            *pvd = variableDefinition;
+            return variableDefinition->var_type;
         }
-        idx = vd->scope_next;
+        index = variableDefinition->scopeNext;
     }
-    if (idx != ARG_SCOPE_END) {
-        int v = find_var(c->ctx, fd, atom);
+    if (index != ARG_SCOPE_END) {
+        int v = findVariable(c->context, functionDefinition, atom);
         if (v >= 0) {
-            const JSVarDef *vd = (v & ARGUMENT_VAR_OFFSET) ? &fd->args[v - ARGUMENT_VAR_OFFSET] : &fd->vars[v];
-            *pvd = vd;
-            return vd->var_type;
+            const JSVarDef *variableDefinition = (v & ARGUMENT_VAR_OFFSET) ? &functionDefinition->arguments[v - ARGUMENT_VAR_OFFSET] : &functionDefinition->variables[v];
+            *pvd = variableDefinition;
+            return variableDefinition->var_type;
         }
     }
     return JSStaticType::JS_TYPE_NONE;
@@ -433,223 +433,223 @@ static JSStaticType d_var_type(DCtx *c, JSAtom atom, int scope, const JSVarDef *
 enum { DR_NONE, DR_LOC, DR_LOC_CHECK, DR_ARG, DR_CV, DR_GLOBAL, DR_CV_CHECK };
 
 /* the typed signature of the function declaration a call target names, as the resolver will find it */
-static uint64_t d_callee_sig(DCtx *c, JSAtom atom)
+static uint64_t directCalleeSignature(DCtx *c, JSAtom atom)
 {
-    JSFunctionDef *fd = c->fd, *pf, *root;
-    const JSVarDef *vd;
+    JSFunctionDef *functionDefinition = c->functionDefinition, *pf, *root;
+    const JSVarDef *variableDefinition;
     if (!c->types)
         return 0;
-    d_var_type(c, atom, c->cur_scope, &vd);
-    if (vd)
-        return vd->sig && vd->is_const ? vd->sig : 0;
-    for (pf = fd->parent; pf; pf = pf->parent) {
-        int v = find_var(c->ctx, pf, atom);
+    directVariableType(c, atom, c->currentScope, &variableDefinition);
+    if (variableDefinition)
+        return variableDefinition->sig && variableDefinition->is_const ? variableDefinition->sig : 0;
+    for (pf = functionDefinition->parent; pf; pf = pf->parent) {
+        int v = findVariable(c->context, pf, atom);
         if (v >= 0) {
             if (v & ARGUMENT_VAR_OFFSET)
                 return 0;
-            return pf->vars[v].sig && pf->vars[v].is_const ? pf->vars[v].sig : 0;
+            return pf->variables[v].sig && pf->variables[v].is_const ? pf->variables[v].sig : 0;
         }
     }
-    root = fd;
+    root = functionDefinition;
     while (root->parent)
         root = root->parent;
-    for (int i = 0; i < root->gsig_count; i++)
-        if (root->gsig_name[i] == atom)
+    for (int i = 0; i < root->gsigCount; i++)
+        if (root->gsigName[i] == atom)
             return root->gsig[i];
     return 0;
 }
 
 /* the same signature from the variable the resolver chose: kind and idx as decoded */
-static uint64_t d_actual_sig(JSFunctionDef *fd, int kind, int idx)
+static uint64_t directActualSignature(JSFunctionDef *functionDefinition, int kind, int index)
 {
-    if (!(fd->js_mode & JS_MODE_TYPES))
+    if (!(functionDefinition->jsMode & JS_MODE_TYPES))
         return 0;
     if (kind == DR_LOC || kind == DR_LOC_CHECK)
-        return idx < fd->var_count && fd->vars[idx].sig && fd->vars[idx].is_const ? fd->vars[idx].sig : 0;
+        return index < functionDefinition->variableCount && functionDefinition->variables[index].sig && functionDefinition->variables[index].is_const ? functionDefinition->variables[index].sig : 0;
     if (kind == DR_CV || kind == DR_CV_CHECK) {
         for (int depth = 0; depth < 64; depth++) {
-            const JSClosureVar *cv;
-            if (idx < 0 || idx >= fd->closure_var_count || !fd->parent)
+            const JSClosureVar *closureVariableEntry;
+            if (index < 0 || index >= functionDefinition->closureVariableCount || !functionDefinition->parent)
                 return 0;
-            cv = &fd->closure_var[idx];
-            if (cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_REF) {
-                idx = cv->var_idx;
-                fd = fd->parent;
+            closureVariableEntry = &functionDefinition->closureVariable[index];
+            if (closureVariableEntry->closureType == JSClosureTypeEnum::JS_CLOSURE_REF) {
+                index = closureVariableEntry->variableIndex;
+                functionDefinition = functionDefinition->parent;
                 continue;
             }
-            if (cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_LOCAL)
+            if (closureVariableEntry->closureType != JSClosureTypeEnum::JS_CLOSURE_LOCAL)
                 return 0;
-            fd = fd->parent;
-            if (cv->var_idx >= fd->var_count || !(fd->js_mode & JS_MODE_TYPES))
+            functionDefinition = functionDefinition->parent;
+            if (closureVariableEntry->variableIndex >= functionDefinition->variableCount || !(functionDefinition->jsMode & JS_MODE_TYPES))
                 return 0;
-            return fd->vars[cv->var_idx].sig && fd->vars[cv->var_idx].is_const ? fd->vars[cv->var_idx].sig : 0;
+            return functionDefinition->variables[closureVariableEntry->variableIndex].sig && functionDefinition->variables[closureVariableEntry->variableIndex].is_const ? functionDefinition->variables[closureVariableEntry->variableIndex].sig : 0;
         }
         return 0;
     }
     if (kind == DR_GLOBAL) {
         JSAtom name;
-        if (idx < 0 || idx >= fd->closure_var_count)
+        if (index < 0 || index >= functionDefinition->closureVariableCount)
             return 0;
-        name = fd->closure_var[idx].var_name;
+        name = functionDefinition->closureVariable[index].var_name;
         for (int depth = 0; depth < 64; depth++) {
-            const JSClosureVar *cv;
-            if (idx < 0 || idx >= fd->closure_var_count)
+            const JSClosureVar *closureVariableEntry;
+            if (index < 0 || index >= functionDefinition->closureVariableCount)
                 return 0;
-            cv = &fd->closure_var[idx];
-            if (cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF && fd->parent) {
-                idx = cv->var_idx;
-                fd = fd->parent;
+            closureVariableEntry = &functionDefinition->closureVariable[index];
+            if (closureVariableEntry->closureType == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF && functionDefinition->parent) {
+                index = closureVariableEntry->variableIndex;
+                functionDefinition = functionDefinition->parent;
                 continue;
             }
-            if (cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_GLOBAL &&
-                cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL)
+            if (closureVariableEntry->closureType != JSClosureTypeEnum::JS_CLOSURE_GLOBAL &&
+                closureVariableEntry->closureType != JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL)
                 return 0;
             break;
         }
-        if (fd->parent || !(fd->js_mode & JS_MODE_TYPES))
+        if (functionDefinition->parent || !(functionDefinition->jsMode & JS_MODE_TYPES))
             return 0;
-        for (int i = 0; i < fd->gsig_count; i++)
-            if (fd->gsig_name[i] == name)
-                return fd->gsig[i];
+        for (int i = 0; i < functionDefinition->gsigCount; i++)
+            if (functionDefinition->gsigName[i] == name)
+                return functionDefinition->gsig[i];
     }
     return 0;
 }
 
-static void d_vget(DCtx *c, uint32_t dst, JSAtom atom, int mode)
+static void directVget(DCtx *c, uint32_t destination, JSAtom atom, int mode)
 {
-    DInst *in = d_new(c, 0, DK_VGET);
-    in->a = dst; in->imm = (int32_t)atom; in->b = (uint32_t)c->cur_scope; in->c = (uint32_t)mode;
+    DInst *in = directNew(c, 0, DK_VGET);
+    in->a = destination; in->imm = (int32_t)atom; in->b = (uint32_t)c->currentScope; in->c = (uint32_t)mode;
 }
 
 /* a static type error: the same SyntaxError the stack checker reports */
-static bool d_type_error_assign(DCtx *c, JSAtom var, bool is_ret)
+static bool directTypeErrorAssign(DCtx *c, JSAtom var, bool isReturnValue)
 {
-    JSFunctionDef *fd = c->fd;
+    JSFunctionDef *functionDefinition = c->functionDefinition;
     char fbuf[ATOM_GET_STR_BUF_SIZE], vbuf[ATOM_GET_STR_BUF_SIZE];
-    const char *fname = fd->func_name == JS_ATOM_NULL ? "<anonymous>" : JS_AtomGetStr(c->ctx, fbuf, sizeof(fbuf), fd->func_name);
-    const char *vname = is_ret || var == JS_ATOM_NULL ? "" : JS_AtomGetStr(c->ctx, vbuf, sizeof(vbuf), var);
-    const uint8_t *p = c->pos > 0 ? c->s->buf_start + (c->pos - 1) : c->s->token.ptr;
+    const char *fname = functionDefinition->func_name == JS_ATOM_NULL ? "<anonymous>" : JS_AtomGetStr(c->context, fbuf, sizeof(fbuf), functionDefinition->func_name);
+    const char *vname = isReturnValue || var == JS_ATOM_NULL ? "" : JS_AtomGetStr(c->context, vbuf, sizeof(vbuf), var);
+    const uint8_t *p = c->position > 0 ? c->s->buf_start + (c->position - 1) : c->s->token.pointer;
     c->hard = true;
-    return js_parse_error_pos(c->s, p, "type error in '%s': cannot assign an f64 to the i32 %s%s%s (use | 0 to convert)",
-                              fname, is_ret ? "return value" : "variable", vname[0] ? " " : "", vname) != 0 && false;
+    return jsParseErrorPosition(c->s, p, "type error in '%s': cannot assign an f64 to the i32 %s%s%s (use | 0 to convert)",
+                              fname, isReturnValue ? "return value" : "variable", vname[0] ? " " : "", vname) != 0 && false;
 }
 
-static void d_vput(DCtx *c, uint32_t src, JSAtom atom, int mode)
+static void directVput(DCtx *c, uint32_t source, JSAtom atom, int mode)
 {
-    if (c->types && !c->hard && src < 256 && c->ety[src] == JSStaticType::JS_TYPE_F64) {
-        const JSVarDef *vd;
-        if (d_var_type(c, atom, c->cur_scope, &vd) == JSStaticType::JS_TYPE_I32) {
-            d_type_error_assign(c, atom, false);
+    if (c->types && !c->hard && source < 256 && c->ety[source] == JSStaticType::JS_TYPE_F64) {
+        const JSVarDef *variableDefinition;
+        if (directVariableType(c, atom, c->currentScope, &variableDefinition) == JSStaticType::JS_TYPE_I32) {
+            directTypeErrorAssign(c, atom, false);
             return;
         }
     }
-    DInst *in = d_new(c, 0, DK_VPUT);
-    in->a = src; in->imm = (int32_t)atom; in->b = (uint32_t)c->cur_scope; in->c = (uint32_t)mode;
+    DInst *in = directNew(c, 0, DK_VPUT);
+    in->a = source; in->imm = (int32_t)atom; in->b = (uint32_t)c->currentScope; in->c = (uint32_t)mode;
 }
 
 /* does a store to name have to be mirrored onto the namespace object (see js_namespace_mirror)? */
-static JSAtom d_ns_mirror_arg(DCtx *c, JSAtom name)
+static JSAtom directNanosecondsMirrorArgument(DCtx *c, JSAtom name)
 {
-    if (!(c->fd->js_mode & JS_MODE_TYPES))
+    if (!(c->functionDefinition->jsMode & JS_MODE_TYPES))
         return JS_ATOM_NULL;
     JSFunctionDef *f, *ns = NULL;
     int i, n = 0;
-    for (f = c->fd; f; f = f->parent) {
+    for (f = c->functionDefinition; f; f = f->parent) {
         if (f->is_namespace) { ns = f; break; }
-        for (i = 0; i < f->var_count; i++)
-            if (f->vars[i].var_name == name) return JS_ATOM_NULL;
+        for (i = 0; i < f->variableCount; i++)
+            if (f->variables[i].var_name == name) return JS_ATOM_NULL;
         for (i = 0; i < f->arg_count; i++)
-            if (f->args[i].var_name == name) return JS_ATOM_NULL;
+            if (f->arguments[i].var_name == name) return JS_ATOM_NULL;
     }
     if (!ns || ns->arg_count < 1)
         return JS_ATOM_NULL;
-    for (i = 0; i < ns->var_count; i++)
-        if (ns->vars[i].var_name == name) {
+    for (i = 0; i < ns->variableCount; i++)
+        if (ns->variables[i].var_name == name) {
             n++;
-            if (!ns->vars[i].is_ns_export) return JS_ATOM_NULL;
+            if (!ns->variables[i].isNanosecondsExport) return JS_ATOM_NULL;
         }
-    return n == 1 ? ns->args[0].var_name : JS_ATOM_NULL;
+    return n == 1 ? ns->arguments[0].var_name : JS_ATOM_NULL;
 }
 
-static void d_ns_mirror(DCtx *c, JSAtom name, int d)
+static void directNanosecondsMirror(DCtx *c, JSAtom name, int d)
 {
-    JSAtom nsarg = d_ns_mirror_arg(c, name);
+    JSAtom nsarg = directNanosecondsMirrorArgument(c, name);
     if (nsarg == JS_ATOM_NULL)
         return;
-    d_atom(c, nsarg);
-    d_vget(c, d_temp(c, d), nsarg, 0);
-    c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
-    d_vget(c, d_temp(c, d + 1), name, 0);
-    c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
-    d_atom(c, name);
-    d_k(c, IROp::setf_any, d_temp(c, d), d_temp(c, d + 1), d_const(c, ConstKind::atom, name));
+    directAtom(c, nsarg);
+    directVget(c, directTemporary(c, d), nsarg, 0);
+    c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
+    directVget(c, directTemporary(c, d + 1), name, 0);
+    c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
+    directAtom(c, name);
+    directK(c, IROp::setf_any, directTemporary(c, d), directTemporary(c, d + 1), directConst(c, ConstKind::atom, name));
 }
 
-static void d_scope_enter(DCtx *c, int scope)
+static void directScopeEnter(DCtx *c, int scope)
 {
-    DInst *in = d_new(c, 0, DK_SCOPE);
+    DInst *in = directNew(c, 0, DK_SCOPE);
     in->imm = scope;
 }
 
-static bool d_expr(DCtx *c, int d);
-static bool d_spread_rest(DCtx *c, int d0, int first, uint32_t n, int close);
-static bool d_spread_loop(DCtx *c, int d0, int close);
-static bool d_assign(DCtx *c, int d);
-static bool d_suspend_return(DCtx *c, uint32_t t);
-static bool d_pat(DCtx *c, int d, int mode);
-static DInst *d_cut(DCtx *c, int i0, int *pn);
-static bool d_paste(DCtx *c, DInst *block, int n);
-static DInst *d_last_getidx(DCtx *c, int d);
-static DInst *d_getidx_rmw(DCtx *c, int d);
+static bool directExpression(DCtx *c, int d);
+static bool directSpreadRest(DCtx *c, int d0, int first, uint32_t n, int close);
+static bool directSpreadLoop(DCtx *c, int d0, int close);
+static bool directAssign(DCtx *c, int d);
+static bool directSuspendReturn(DCtx *c, uint32_t t);
+static bool directPat(DCtx *c, int d, int mode);
+static DInst *directCut(DCtx *c, int i0, int *pn);
+static bool directPaste(DCtx *c, DInst *block, int n);
+static DInst *directLastGetidx(DCtx *c, int d);
+static DInst *directGetidxRmw(DCtx *c, int d);
 
-static void d_push_loop(DCtx *c, uint32_t brk, uint32_t cont)
+static void directPushLoop(DCtx *c, uint32_t brk, uint32_t cont)
 {
     DLoop *l = &c->loops[c->nloops++];
     l->brk = brk; l->cont = cont;
-    l->name = c->pending_label;
+    l->name = c->pendingLabel;
     l->block = false;
-    l->tdepth = l->ctdepth = c->tdepth; l->fin = c->fin; l->scope = c->cur_scope;
-    c->pending_label = JS_ATOM_NULL;
+    l->tdepth = l->ctdepth = c->tdepth; l->fin = c->fin; l->scope = c->currentScope;
+    c->pendingLabel = JS_ATOM_NULL;
 }
 
 /* close the async iterator in temp I: call return() unless the iterator is finished or has none, and
    await the result. The temps I + 1 and I + 2 are free by then. */
-static void d_async_close(DCtx *c, int I)
+static void directAsyncClose(DCtx *c, int I)
 {
-    uint32_t it = d_temp(c, I), r = d_temp(c, I + 1), m = d_temp(c, I + 2);
-    uint32_t lskip = d_label(c);
-    d_op(c, IROp::ld_undef, r);
-    d_op(c, IROp::seq_any, D_BT, it, r);
-    d_jump(c, IROp::jtrue_boolean, D_BT, lskip);
-    d_imm(c, IROp::itercall_any, r, it, 2);
-    d_jump(c, IROp::jtrue_any, m, lskip);
-    d_imm(c, IROp::susp, r, IR_NO_REG, 0);
-    d_op(c, IROp::recv_any, r);
-    d_bind(c, lskip);
+    uint32_t it = directTemporary(c, I), r = directTemporary(c, I + 1), m = directTemporary(c, I + 2);
+    uint32_t lskip = directLabel(c);
+    directOperation(c, IROp::ld_undef, r);
+    directOperation(c, IROp::seq_any, D_BT, it, r);
+    directJump(c, IROp::jtrue_boolean, D_BT, lskip);
+    directImm(c, IROp::itercall_any, r, it, 2);
+    directJump(c, IROp::jtrue_any, m, lskip);
+    directImm(c, IROp::susp, r, IR_NO_REG, 0);
+    directOperation(c, IROp::recv_any, r);
+    directBind(c, lskip);
 }
 
 /* leave the exception handlers down to the given depth, closing the iterators of the for-of loops left */
-static void d_unwind(DCtx *c, int depth)
+static void directUnwind(DCtx *c, int depth)
 {
     for (int lvl = c->tdepth; lvl > depth; lvl--) {
-        d_op(c, IROp::endtry, IR_NO_REG);
+        directOperation(c, IROp::endtry, IR_NO_REG);
         for (int i = c->nits - 1; i >= 0; i--)
             if (c->its[i].level == lvl) {
-                if (c->its[i].is_async)
-                    d_async_close(c, c->its[i].reg);
+                if (c->its[i].isAsync)
+                    directAsyncClose(c, c->its[i].reg);
                 else
-                    d_op(c, IROp::iterclose, d_temp(c, c->its[i].reg));
+                    directOperation(c, IROp::iterclose, directTemporary(c, c->its[i].reg));
             }
     }
 }
 /* in a for head that starts with an expression: 1 if it is followed by 'in' and 2 by 'of' (at the top level),
    0 otherwise. The position is restored to hp. */
-static int d_for_head_kind(DCtx *c, const JSParsePos *hp)
+static int directForHeadKind(DCtx *c, const JSParsePos *hp)
 {
     JSParseState *s = c->s;
-    int depth = 0, res = 0;
+    int depth = 0, result = 0;
     for (int n = 0; n < 400; n++) {
-        int t = s->token.val;
+        int t = s->token.value;
         if (t == TOK_EOF)
             break;
         if (t == '(' || t == '[' || t == '{') {
@@ -660,60 +660,60 @@ static int d_for_head_kind(DCtx *c, const JSParsePos *hp)
         } else if (depth == 0) {
             if (t == ';')
                 break;
-            if (t == TOK_IN) { res = 1; break; }
-            if (token_is_pseudo_keyword(s, JS_ATOM_of)) { res = 2; break; }
+            if (t == TOK_IN) { result = 1; break; }
+            if (tokenIsPseudoKeyword(s, JS_ATOM_of)) { result = 2; break; }
         }
-        if (next_token(s))
+        if (nextToken(s))
             break;
     }
-    if (js_parse_seek_token(s, hp))
+    if (jsParseSeekToken(s, hp))
         c->hard = true;
-    return res;
+    return result;
 }
 /* the first 'in' outside brackets, from the current token; the position is restored */
-static const uint8_t *d_find_in(DCtx *c)
+static const uint8_t *directFindIn(DCtx *c)
 {
     JSParseState *s = c->s;
-    JSParsePos pos;
+    JSParsePos position;
     int depth = 0;
     const uint8_t *r = NULL;
-    js_parse_get_pos(s, &pos);
+    jsParseGetPosition(s, &position);
     for (int n = 0; n < 2000; n++) {
-        int t = s->token.val;
+        int t = s->token.value;
         if (t == TOK_EOF) break;
         if (t == '(' || t == '[' || t == '{') depth++;
         else if (t == ')' || t == ']' || t == '}') { if (--depth < 0) break; }
         else if (depth == 0 && (t == ';' || t == ',')) break;
-        else if (depth == 0 && t == TOK_IN) { r = s->token.ptr; break; }
-        if (next_token(s)) break;
+        else if (depth == 0 && t == TOK_IN) { r = s->token.pointer; break; }
+        if (nextToken(s)) break;
     }
-    if (js_parse_seek_token(s, &pos)) c->hard = true;
+    if (jsParseSeekToken(s, &position)) c->hard = true;
     return r;
 }
 /* 'using' starts a declaration in a for head: 'using x', or 'using of =' (but 'using of of' is an identifier) */
-static bool d_using_head(DCtx *c, bool await_)
+static bool directUsingHead(DCtx *c, bool await_)
 {
     JSParseState *s = c->s;
-    JSParsePos pos;
+    JSParsePos position;
     int nt;
     bool t2;
-    if (!token_is_pseudo_keyword(s, JS_ATOM_using))
+    if (!tokenIsPseudoKeyword(s, JS_ATOM_using))
         return false;
-    nt = peek_token(s, FALSE);
+    nt = peekToken(s, FALSE);
     if (nt == TOK_IDENT)
         return true;
     if (nt != TOK_OF)
         return false;
     if (await_)
         return true;
-    js_parse_get_pos(s, &pos);
-    if (next_token(s) || next_token(s)) { js_parse_seek_token(s, &pos); c->hard = true; return false; }
-    t2 = s->token.val == '=';
-    if (js_parse_seek_token(s, &pos)) c->hard = true;
+    jsParseGetPosition(s, &position);
+    if (nextToken(s) || nextToken(s)) { jsParseSeekToken(s, &position); c->hard = true; return false; }
+    t2 = s->token.value == '=';
+    if (jsParseSeekToken(s, &position)) c->hard = true;
     return t2;
 }
 /* after the current token: a call '(' or an optional call '?.(' */
-static bool d_call_follows(JSParseState *s)
+static bool directCallFollows(JSParseState *s)
 {
     const uint8_t *p = s->buf_ptr;
     while (p < s->buf_end && (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r'))
@@ -722,31 +722,31 @@ static bool d_call_follows(JSParseState *s)
         return false;
     return *p == '(' || (p + 2 < s->buf_end && p[0] == '?' && p[1] == '.' && !(p[2] >= '0' && p[2] <= '9'));
 }
-static bool d_stmt(DCtx *c);
-static bool d_sub(DCtx *c);
-static bool d_yield_star(DCtx *c, int d);
-static bool d_class(DCtx *c, int d, bool is_expr);
-static bool d_decorators(DCtx *c, int d, JSAtom *list, int *n);
+static bool directStatement(DCtx *c);
+static bool directSubtract(DCtx *c);
+static bool directYieldStar(DCtx *c, int d);
+static bool directClass(DCtx *c, int d, bool isExpression);
+static bool directDecorators(DCtx *c, int d, JSAtom *list, int *n);
 
 /* the next function defined in the source, in the order the stack parser created them */
-static JSFunctionDef *d_take_child(DCtx *c)
+static JSFunctionDef *directTakeChild(DCtx *c)
 {
     JSFunctionDef *ch;
-    if (c->child_it == &c->fd->child_list)
+    if (c->child_it == &c->functionDefinition->childList)
         return NULL;
-    ch = list_entry(c->child_it, JSFunctionDef, link);
+    ch = listEntry(c->child_it, JSFunctionDef, link);
     c->child_it = c->child_it->next;
     return ch;
 }
 
 /* the child function has been parsed by the stack path: continue after it */
-static bool d_skip_child(DCtx *c, JSFunctionDef *ch)
+static bool directSkipChild(DCtx *c, JSFunctionDef *ch)
 {
-    JSParsePos pos;
-    if (!ch->end_ptr)
-        return d_bail(c, "function end unknown");
-    pos.ptr = ch->end_ptr; pos.got_lf = ch->end_got_lf;
-    if (js_parse_seek_token(c->s, &pos)) {
+    JSParsePos position;
+    if (!ch->endPointer)
+        return directBail(c, "function end unknown");
+    position.pointer = ch->endPointer; position.gotLf = ch->endGotLf;
+    if (jsParseSeekToken(c->s, &position)) {
         c->hard = true;
         return false;
     }
@@ -754,1485 +754,1485 @@ static bool d_skip_child(DCtx *c, JSFunctionDef *ch)
 }
 
 /* a name read or written in the function: 'arguments' needs the arguments object, unless a parameter has that name */
-static void d_note_name(DCtx *c, JSAtom atom)
+static void directNoteName(DCtx *c, JSAtom atom)
 {
-    if (atom == JS_ATOM_arguments && c->fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW) {
-        for (int i = 0; i < c->fd->arg_count; i++)
-            if (c->fd->args[i].var_name == JS_ATOM_arguments)
+    if (atom == JS_ATOM_arguments && c->functionDefinition->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW) {
+        for (int i = 0; i < c->functionDefinition->arg_count; i++)
+            if (c->functionDefinition->arguments[i].var_name == JS_ATOM_arguments)
                 return;
-        c->D->uses_arguments = true;
+        c->D->usesArguments = true;
     }
 }
 
 /* function expression or arrow function at the current token */
-static bool d_closure(DCtx *c, int d)
+static bool directClosure(DCtx *c, int d)
 {
-    JSFunctionDef *ch = d_take_child(c);
-    if (!ch || ch->parent_cpool_idx < 0)
-        return d_bail(c, "missing function");
+    JSFunctionDef *ch = directTakeChild(c);
+    if (!ch || ch->parentConstantPoolIndex < 0)
+        return directBail(c, "missing function");
     if ((ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_EXPR &&
          ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW))
-        return d_bail(c, "unsupported function kind");
-    d_k(c, IROp::closure, d_temp(c, d), IR_NO_REG, d_const(c, ConstKind::func, (uint64_t)ch->parent_cpool_idx));
-    if (!d_skip_child(c, ch))
+        return directBail(c, "unsupported function kind");
+    directK(c, IROp::closure, directTemporary(c, d), IR_NO_REG, directConst(c, ConstKind::func, (uint64_t)ch->parentConstantPoolIndex));
+    if (!directSkipChild(c, ch))
         return false;
-    d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+    directSetty(c, d, JSStaticType::JS_TYPE_NONE);
     c->lv.kind = 0;
-    c->last_kind = 0;
-    c->anon_class = -1;
-    c->anon_at = ch->func_name == JS_ATOM_NULL ? c->D->ninsts : -1;
-    c->anon_d = d;
+    c->lastKind = 0;
+    c->anonClass = -1;
+    c->anonAt = ch->func_name == JS_ATOM_NULL ? c->D->ninsts : -1;
+    c->anonDirect = d;
     return true;
 }
 
 /* an anonymous function that is the whole value of a named binding takes its name */
-static void d_name_anon(DCtx *c, int d, JSAtom name)
+static void directNameAnon(DCtx *c, int d, JSAtom name)
 {
-    if (c->anon_at == c->D->ninsts && c->anon_d == d && c->anon_class >= 0) {
+    if (c->anonAt == c->D->ninsts && c->anonDirect == d && c->anonClass >= 0) {
         /* the name is known to the class definition, before the static initializers run */
-        uint32_t k = c->D->insts[c->anon_class].k;
-        c->D->consts[k].payload = (c->D->consts[k].payload & ~(uint64_t)0xffffffffu) | (uint64_t)d_atom(c, name);
-    } else if (c->anon_at == c->D->ninsts && c->anon_d == d)
-        d_k(c, IROp::setname_any, d_temp(c, d), IR_NO_REG, d_const(c, ConstKind::atom, d_atom(c, name)));
+        uint32_t k = c->D->instructions[c->anonClass].k;
+        c->D->consts[k].payload = (c->D->consts[k].payload & ~(uint64_t)0xffffffffu) | (uint64_t)directAtom(c, name);
+    } else if (c->anonAt == c->D->ninsts && c->anonDirect == d)
+        directK(c, IROp::setname_any, directTemporary(c, d), IR_NO_REG, directConst(c, ConstKind::atom, directAtom(c, name)));
 }
 
 #define D_TRY(x) do { if (!(x) || c->hard || c->why) return false; } while (0)
 
-static void d_set_lv(DCtx *c, int kind, int d)
+static void directSetLvalue(DCtx *c, int kind, int d)
 {
     c->lv.kind = kind;
     c->lv.end = c->D->ninsts;
     c->lv.d = d;
-    c->lv.pos = c->pos;
+    c->lv.position = c->position;
 }
 
-static void d_call_target_throw(DCtx *c, uint32_t t)
+static void directCallTargetThrow(DCtx *c, uint32_t t)
 {
-    d_k(c, IROp::throwerr, t, IR_NO_REG,
-        d_const(c, ConstKind::atom, (uint64_t)JS_ATOM_NULL | ((uint64_t)JS_THROW_ERROR_INVALID_LVALUE_CALL << 32)));
+    directK(c, IROp::throwerr, t, IR_NO_REG,
+        directConst(c, ConstKind::atom, (uint64_t)JS_ATOM_NULL | ((uint64_t)JS_THROW_ERROR_INVALID_LVALUE_CALL << 32)));
 }
 
-static bool d_lv_valid(DCtx *c, int d)
+static bool directLvalueValid(DCtx *c, int d)
 {
     return c->lv.kind != 0 && c->lv.end == c->D->ninsts && c->lv.d == d;
 }
 
-static bool d_expect(DCtx *c, int tok)
+static bool directExpect(DCtx *c, int token)
 {
-    if (c->s->token.val != tok)
-        return d_bail(c, "unexpected token");
-    return d_next(c);
+    if (c->s->token.value != token)
+        return directBail(c, "unexpected token");
+    return directNext(c);
 }
 
-static bool d_semi(DCtx *c)
+static bool directSemi(DCtx *c)
 {
     JSParseState *s = c->s;
-    if (s->token.val == ';')
-        return d_next(c);
-    if (s->token.val == '}' || s->got_lf || s->token.val == TOK_EOF)
+    if (s->token.value == ';')
+        return directNext(c);
+    if (s->token.value == '}' || s->gotLf || s->token.value == TOK_EOF)
         return true;
-    return d_bail(c, "missing semicolon");
+    return directBail(c, "missing semicolon");
 }
 
 /* jump to label when the value in T(d) is falsy (or truthy). A comparison
    that has just been boxed jumps on its boolean directly. */
-static void d_cond_jump(DCtx *c, int d, bool if_true, uint32_t label, bool fuse = true)
+static void directConditionJump(DCtx *c, int d, bool ifTrue, uint32_t label, bool fuse = true)
 {
     JSCodegen *D = c->D;
-    uint32_t t = d_temp(c, d);
-    if (fuse && D->ninsts > 0 && D->ninsts != c->bound_at) {
-        DInst *last = &D->insts[D->ninsts - 1];
+    uint32_t t = directTemporary(c, d);
+    if (fuse && D->ninsts > 0 && D->ninsts != c->boundAt) {
+        DInst *last = &D->instructions[D->ninsts - 1];
         if (last->kind == DK_PLAIN && last->op == (uint16_t)IROp::box_boolean &&
             last->a == t && last->b == D_BT) {
             D->ninsts--;
-            d_jump(c, if_true ? IROp::jtrue_boolean : IROp::jfalse_boolean, D_BT, label);
+            directJump(c, ifTrue ? IROp::jtrue_boolean : IROp::jfalse_boolean, D_BT, label);
             return;
         }
     }
-    d_jump(c, if_true ? IROp::jtrue_any : IROp::jfalse_any, t, label);
+    directJump(c, ifTrue ? IROp::jtrue_any : IROp::jfalse_any, t, label);
 }
 
-static bool d_args(DCtx *c, int d0, uint32_t *pargc, bool *spread = NULL);
-static bool d_template_args(DCtx *c, int base, uint32_t *argc);
+static bool directArguments(DCtx *c, int d0, uint32_t *pargc, bool *spread = NULL);
+static bool directTemplateArguments(DCtx *c, int base, uint32_t *argumentCount);
 
 /* a property name taken from a string token */
-static bool d_string_atom(DCtx *c, JSAtom *patom)
+static bool directStringAtom(DCtx *c, JSAtom *patom)
 {
-    JSAtom a = c->ctx->ValueToAtom(c->s->token.u.str.str);
+    JSAtom a = c->context->ValueToAtom(c->s->token.u.str.str);
     if (a == JS_ATOM_NULL) {
         c->hard = true;
-        return d_bail(c, "out of memory");
+        return directBail(c, "out of memory");
     }
-    d_atom(c, a);
-    c->ctx->FreeAtom(a);
+    directAtom(c, a);
+    c->context->FreeAtom(a);
     *patom = a;
     return true;
 }
 
 /* the function reads 'this' through a variable (arrow functions, derived constructors) */
-static bool d_this_var(DCtx *c)
+static bool directThisVariable(DCtx *c)
 {
-    return (c->fd->is_eval && c->fd->eval_type == JS_EVAL_TYPE_DIRECT) || c->fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_ARROW ||
-           c->fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR;
+    return (c->functionDefinition->isEval && c->functionDefinition->evalType == JS_EVAL_TYPE_DIRECT) || c->functionDefinition->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_ARROW ||
+           c->functionDefinition->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR;
 }
 
 /* TypeScript parameter properties: this.x = x for each one (after the fields are defined) */
-static void d_param_props(DCtx *c, int d)
+static void directParamProperties(DCtx *c, int d)
 {
-    JSFunctionDef *ctor = c->fd;
-    while (ctor->parent && ctor->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_ARROW)
-        ctor = ctor->parent;
-    if (!ctor->has_param_props)
+    JSFunctionDef *constructor = c->functionDefinition;
+    while (constructor->parent && constructor->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_ARROW)
+        constructor = constructor->parent;
+    if (!constructor->hasParamProperties)
         return;
-    for (int i = 0; i < ctor->arg_count; i++) {
-        if (!ctor->args[i].is_param_prop)
+    for (int i = 0; i < constructor->arg_count; i++) {
+        if (!constructor->arguments[i].isParamProperty)
             continue;
-        JSAtom name = ctor->args[i].var_name;
-        if (d_this_var(c)) {
-            d_vget(c, d_temp(c, d), JS_ATOM_this, 0);
-            c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+        JSAtom name = constructor->arguments[i].var_name;
+        if (directThisVariable(c)) {
+            directVget(c, directTemporary(c, d), JS_ATOM_this, 0);
+            c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
         } else {
-            d_op(c, IROp::ldthis, d_temp(c, d));
-            c->D->uses_this = true;
+            directOperation(c, IROp::ldthis, directTemporary(c, d));
+            c->D->usesThis = true;
         }
         {
-            const JSVarDef *vd;
-            JSStaticType vt = d_var_type(c, name, c->cur_scope, &vd);
-            d_vget(c, d_temp(c, d + 1), name, 0);
-            c->D->insts[c->D->ninsts - 1].argc = (uint32_t)vt;
+            const JSVarDef *variableDefinition;
+            JSStaticType vt = directVariableType(c, name, c->currentScope, &variableDefinition);
+            directVget(c, directTemporary(c, d + 1), name, 0);
+            c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)vt;
         }
-        d_atom(c, name);
-        d_k(c, IROp::setf_any, d_temp(c, d), d_temp(c, d + 1), d_const(c, ConstKind::atom, name));
+        directAtom(c, name);
+        directK(c, IROp::setf_any, directTemporary(c, d), directTemporary(c, d + 1), directConst(c, ConstKind::atom, name));
     }
 }
 
 /* call the class field initializer (if any) with the object in register obj */
-static void d_field_init(DCtx *c, uint32_t obj, int d)
+static void directFieldInitialize(DCtx *c, uint32_t object, int d)
 {
-    uint32_t lskip = d_label(c);
-    d_vget(c, d_temp(c, d), JS_ATOM_class_fields_init, 0);
-    c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
-    d_jump(c, IROp::jfalse_any, d_temp(c, d), lskip);
-    d_call(c, IROp::callm, d_temp(c, d), d_temp(c, d), obj, d_temp(c, d + 1), 0);
-    d_bind(c, lskip);
+    uint32_t lskip = directLabel(c);
+    directVget(c, directTemporary(c, d), JS_ATOM_class_fields_init, 0);
+    c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
+    directJump(c, IROp::jfalse_any, directTemporary(c, d), lskip);
+    directCall(c, IROp::callm, directTemporary(c, d), directTemporary(c, d), object, directTemporary(c, d + 1), 0);
+    directBind(c, lskip);
 }
 
-static bool d_primary(DCtx *c, int d)
+static bool directPrimary(DCtx *c, int d)
 {
     JSParseState *s = c->s;
-    uint32_t t = d_temp(c, d);
+    uint32_t t = directTemporary(c, d);
 
     c->lv.kind = 0;
-    c->last_kind = 0;
-    d_here(c);
-    d_setty(c, d, JSStaticType::JS_TYPE_NONE);
-    switch (s->token.val) {
+    c->lastKind = 0;
+    directHere(c);
+    directSetty(c, d, JSStaticType::JS_TYPE_NONE);
+    switch (s->token.value) {
     case TOK_NUMBER: {
-        JSValue v = s->token.u.num.val;
+        JSValue v = s->token.u.number.value;
         if (v.tag() == JS_TAG_INT) {
-            d_ldk_int(c, t, v.as_int());
-            c->lit_k = c->D->insts[c->D->ninsts - 1].k;
-            d_setty(c, d, JSStaticType::JS_TYPE_I32);
+            directLdkInt(c, t, v.as_int());
+            c->litK = c->D->instructions[c->D->ninsts - 1].k;
+            directSetty(c, d, JSStaticType::JS_TYPE_I32);
         } else if (JS_TAG_IS_FLOAT64(v.tag())) {
-            d_setty(c, d, JSStaticType::JS_TYPE_F64);
-            int idx = cpool_add(s, v);
-            if (idx < 0) {
+            directSetty(c, d, JSStaticType::JS_TYPE_F64);
+            int index = constantPoolAdd(s, v);
+            if (index < 0) {
                 c->hard = true;
-                return d_bail(c, "out of memory");
+                return directBail(c, "out of memory");
             }
-            d_ldk_cpool(c, t, idx);
+            directLdkConstantPool(c, t, index);
         } else if (v.tag() == JS_TAG_BIG_INT || v.tag() == JS_TAG_SHORT_BIG_INT) {
-            int idx = cpool_add(s, c->ctx->DupValue(v));
-            if (idx < 0) {
+            int index = constantPoolAdd(s, c->context->DupValue(v));
+            if (index < 0) {
                 c->hard = true;
-                return d_bail(c, "out of memory");
+                return directBail(c, "out of memory");
             }
-            d_ldk_cpool(c, t, idx);
+            directLdkConstantPool(c, t, index);
         } else {
-            return d_bail(c, "unsupported number literal");
+            return directBail(c, "unsupported number literal");
         }
-        return d_next(c);
+        return directNext(c);
     }
     case TOK_STRING: {
-        int idx = cpool_add(s, c->ctx->DupValue(s->token.u.str.str));
-        if (idx < 0) {
+        int index = constantPoolAdd(s, c->context->DupValue(s->token.u.str.str));
+        if (index < 0) {
             c->hard = true;
-            return d_bail(c, "out of memory");
+            return directBail(c, "out of memory");
         }
-        d_ldk_cpool(c, t, idx);
-        return d_next(c);
+        directLdkConstantPool(c, t, index);
+        return directNext(c);
     }
     case TOK_TEMPLATE: {
         /* an untagged template literal: the parts are added up as strings */
         int n = 0;
-        while (s->token.val == TOK_TEMPLATE) {
-            const uint8_t *p = s->token.ptr + 1;
+        while (s->token.value == TOK_TEMPLATE) {
+            const uint8_t *p = s->token.pointer + 1;
             JSToken cooked = s->token;
             bool last;
-            c->ctx->FreeValue(s->token.u.str.str);
+            c->context->FreeValue(s->token.u.str.str);
             s->token.u.str.str = JS_UNDEFINED;
-            if (js_parse_string(s, '`', TRUE, p, &cooked, &p)) {
+            if (jsParseString(s, '`', TRUE, p, &cooked, &p)) {
                 c->hard = true;
-                return d_bail(c, "template string");
+                return directBail(c, "template string");
             }
             last = s->token.u.str.sep == '`';
-            if (JS_VALUE_GET_STRING(cooked.u.str.str)->len != 0 || n == 0) {
-                int idx = cpool_add(s, c->ctx->DupValue(cooked.u.str.str));
-                if (idx < 0) {
-                    c->ctx->FreeValue(cooked.u.str.str);
+            if (JS_VALUE_GET_STRING(cooked.u.str.str)->length != 0 || n == 0) {
+                int index = constantPoolAdd(s, c->context->DupValue(cooked.u.str.str));
+                if (index < 0) {
+                    c->context->FreeValue(cooked.u.str.str);
                     c->hard = true;
-                    return d_bail(c, "out of memory");
+                    return directBail(c, "out of memory");
                 }
                 if (n == 0) {
-                    d_ldk_cpool(c, t, idx);
+                    directLdkConstantPool(c, t, index);
                 } else {
-                    d_ldk_cpool(c, d_temp(c, d + 1), idx);
-                    d_op(c, IROp::add_any, t, t, d_temp(c, d + 1));
+                    directLdkConstantPool(c, directTemporary(c, d + 1), index);
+                    directOperation(c, IROp::add_any, t, t, directTemporary(c, d + 1));
                 }
                 n++;
             }
-            c->ctx->FreeValue(cooked.u.str.str);
+            c->context->FreeValue(cooked.u.str.str);
             if (last)
                 break;
-            if (!d_next(c) || !d_expr(c, d + 1))
+            if (!directNext(c) || !directExpression(c, d + 1))
                 return false;
-            d_op(c, IROp::tostr_any, d_temp(c, d + 1), d_temp(c, d + 1));
-            d_op(c, IROp::add_any, t, t, d_temp(c, d + 1));
+            directOperation(c, IROp::tostr_any, directTemporary(c, d + 1), directTemporary(c, d + 1));
+            directOperation(c, IROp::add_any, t, t, directTemporary(c, d + 1));
             n++;
-            if (s->token.val != '}')
-                return d_bail(c, "template expression");
-            free_token(s, &s->token);
-            s->got_lf = FALSE;
-            if (js_parse_template_part(s, s->buf_ptr)) {
+            if (s->token.value != '}')
+                return directBail(c, "template expression");
+            freeToken(s, &s->token);
+            s->gotLf = FALSE;
+            if (jsParseTemplatePart(s, s->buf_ptr)) {
                 c->hard = true;
-                return d_bail(c, "template part");
+                return directBail(c, "template part");
             }
         }
-        if (s->token.val != TOK_TEMPLATE)
-            return d_bail(c, "template end");
-        return d_next(c);
+        if (s->token.value != TOK_TEMPLATE)
+            return directBail(c, "template end");
+        return directNext(c);
     }
     case TOK_DIV_ASSIGN: case '/': {
-        int ib, ic;
+        int ib, inlineCache;
         JSValue re;
-        if (!c->ctx->compile_regexp)
-            return d_bail(c, "regexp unsupported");
-        if (s->token.val == TOK_DIV_ASSIGN)
+        if (!c->context->compileRegexp)
+            return directBail(c, "regexp unsupported");
+        if (s->token.value == TOK_DIV_ASSIGN)
             s->buf_ptr -= 2;
         else
             s->buf_ptr--;
-        if (js_parse_regexp(s)) {
+        if (jsParseRegexp(s)) {
             c->hard = true;
-            return d_bail(c, "regexp token");
+            return directBail(c, "regexp token");
         }
-        re = c->ctx->compile_regexp(c->ctx, s->token.u.regexp.body, s->token.u.regexp.flags);
+        re = c->context->compileRegexp(c->context, s->token.u.regexp.body, s->token.u.regexp.flags);
         if (JS_IsException(re)) {
             c->hard = true;
-            return d_bail(c, "regexp compile");
+            return directBail(c, "regexp compile");
         }
-        ib = cpool_add(s, c->ctx->DupValue(s->token.u.regexp.body));
-        ic = cpool_add(s, re);
-        if (ib < 0 || ic < 0) {
+        ib = constantPoolAdd(s, c->context->DupValue(s->token.u.regexp.body));
+        inlineCache = constantPoolAdd(s, re);
+        if (ib < 0 || inlineCache < 0) {
             c->hard = true;
-            return d_bail(c, "out of memory");
+            return directBail(c, "out of memory");
         }
-        d_ldk_cpool(c, t, ib);
-        d_ldk_cpool(c, d_temp(c, d + 1), ic);
-        d_op(c, IROp::regexp_any, t, t, d_temp(c, d + 1));
-        return d_next(c);
+        directLdkConstantPool(c, t, ib);
+        directLdkConstantPool(c, directTemporary(c, d + 1), inlineCache);
+        directOperation(c, IROp::regexp_any, t, t, directTemporary(c, d + 1));
+        return directNext(c);
     }
     case TOK_FUNCTION:
-        return d_closure(c, d) && !c->why && !c->hard;
+        return directClosure(c, d) && !c->why && !c->hard;
     case TOK_TRUE: case TOK_FALSE:
-        d_k(c, IROp::ldk_any, t, IR_NO_REG,
-            d_const(c, ConstKind::value, ir_val(IR_VAL_BOOL, s->token.val == TOK_TRUE)));
-        return d_next(c);
+        directK(c, IROp::ldk_any, t, IR_NO_REG,
+            directConst(c, ConstKind::value, irValue(IR_VAL_BOOL, s->token.value == TOK_TRUE)));
+        return directNext(c);
     case TOK_NULL:
-        d_op(c, IROp::ld_null_any, t);
-        return d_next(c);
+        directOperation(c, IROp::ld_null_any, t);
+        return directNext(c);
     case TOK_IDENT: {
-        JSAtom atom = s->token.u.ident.atom;
-        if (s->token.u.ident.is_reserved)
-            return d_bail(c, "reserved identifier");
-        if (atom == JS_ATOM_async && token_is_pseudo_keyword(s, JS_ATOM_async) && peek_token(s, TRUE) == TOK_FUNCTION) {
+        JSAtom atom = s->token.u.identifier.atom;
+        if (s->token.u.identifier.isReserved)
+            return directBail(c, "reserved identifier");
+        if (atom == JS_ATOM_async && tokenIsPseudoKeyword(s, JS_ATOM_async) && peekToken(s, TRUE) == TOK_FUNCTION) {
             /* async function expression */
-            D_TRY(d_next(c));
-            return d_closure(c, d) && !c->why && !c->hard;
+            D_TRY(directNext(c));
+            return directClosure(c, d) && !c->why && !c->hard;
         }
-        if (atom == JS_ATOM_arguments && c->fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW)
-            d_note_name(c, atom);
-        else if (c->fd->is_func_expr && atom == c->fd->func_name)
-            c->D->uses_funcname = true;
-        d_atom(c, atom);
-        if (!d_next(c))
+        if (atom == JS_ATOM_arguments && c->functionDefinition->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW)
+            directNoteName(c, atom);
+        else if (c->functionDefinition->isFunctionExpression && atom == c->functionDefinition->func_name)
+            c->D->usesFuncname = true;
+        directAtom(c, atom);
+        if (!directNext(c))
             return false;
-        if (s->token.val == TOK_ARROW)
-            return d_bail(c, "arrow function");
+        if (s->token.value == TOK_ARROW)
+            return directBail(c, "arrow function");
         {
-            const JSVarDef *vd;
-            JSStaticType vt = d_var_type(c, atom, c->cur_scope, &vd);
-            d_vget(c, t, atom, 0);
-            c->D->insts[c->D->ninsts - 1].argc = (uint32_t)vt; /* the type the resolver must confirm */
-            d_setty(c, d, vt);
+            const JSVarDef *variableDefinition;
+            JSStaticType vt = directVariableType(c, atom, c->currentScope, &variableDefinition);
+            directVget(c, t, atom, 0);
+            c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)vt; /* the type the resolver must confirm */
+            directSetty(c, d, vt);
         }
-        d_set_lv(c, 1, d);
+        directSetLvalue(c, 1, d);
         return true;
     }
     case '(':
-        if (!d_next(c))
+        if (!directNext(c))
             return false;
-        c->paren_n0 = c->D->ninsts;
-        D_TRY(d_expr(c, d));
+        c->parenN0 = c->D->ninsts;
+        D_TRY(directExpression(c, d));
         {
-            int lk = c->last_kind;
+            int lk = c->lastKind;
             int lvk = c->lv.kind;
             int n1 = c->D->ninsts;
-            D_TRY(d_expect(c, ')'));
-            c->last_kind = 0;
-            if (c->expr_comma)
-                c->anon_at = -1; /* (0, function () {}) is not an anonymous function definition */
-            if (lk && !c->expr_comma && (s->token.val == '(' || s->token.val == ')' || s->token.val == TOK_QUESTION_MARK_DOT) &&
-                c->D->ninsts == c->last_end)
-                c->last_kind = lk; /* (a.b)(x) keeps the this value */
-            if (lvk == 1 && n1 - c->paren_n0 == 1)
-                c->paren_lv_end = (uint32_t)c->D->ninsts;
-            if (lvk != 1 || n1 - c->paren_n0 != 1)
-                c->paren_end = c->D->ninsts; /* a value, not a reference: (0, eval)(x) is an indirect eval */
-            if (c->chain_end_at == (uint32_t)n1 && c->chain_kind == 4 && (s->token.val == '(' || s->token.val == TOK_QUESTION_MARK_DOT)) {
-                c->last_kind = 4;
-                c->last_end = c->D->ninsts;
+            D_TRY(directExpect(c, ')'));
+            c->lastKind = 0;
+            if (c->expressionComma)
+                c->anonAt = -1; /* (0, function () {}) is not an anonymous function definition */
+            if (lk && !c->expressionComma && (s->token.value == '(' || s->token.value == ')' || s->token.value == TOK_QUESTION_MARK_DOT) &&
+                c->D->ninsts == c->lastEnd)
+                c->lastKind = lk; /* (a.b)(x) keeps the this value */
+            if (lvk == 1 && n1 - c->parenN0 == 1)
+                c->parenLvalueEnd = (uint32_t)c->D->ninsts;
+            if (lvk != 1 || n1 - c->parenN0 != 1)
+                c->parenEnd = c->D->ninsts; /* a value, not a reference: (0, eval)(x) is an indirect eval */
+            if (c->chainEndAt == (uint32_t)n1 && c->chainKind == 4 && (s->token.value == '(' || s->token.value == TOK_QUESTION_MARK_DOT)) {
+                c->lastKind = 4;
+                c->lastEnd = c->D->ninsts;
             }
-            if (c->last_kind == 0 && ((lk && !c->expr_comma) || (c->chain_end_at == (uint32_t)n1 && c->chain_kind)) && (s->token.val == '(' || s->token.val == TOK_QUESTION_MARK_DOT))
-                return d_bail(c, "parenthesized callee");
+            if (c->lastKind == 0 && ((lk && !c->expressionComma) || (c->chainEndAt == (uint32_t)n1 && c->chainKind)) && (s->token.value == '(' || s->token.value == TOK_QUESTION_MARK_DOT))
+                return directBail(c, "parenthesized callee");
         }
         return true;
     case TOK_SUPER: {
-        if (!d_next(c))
+        if (!directNext(c))
             return false;
-        if (s->token.val == '(') {
-            uint32_t argc = 0;
+        if (s->token.value == '(') {
+            uint32_t argumentCount = 0;
             bool spread = false;
-            if (!c->fd->super_call_allowed)
-                return d_bail(c, "super call outside a derived constructor");
-            D_TRY(d_next(c));
-            d_vget(c, t, JS_ATOM_this_active_func, 0);
-            c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
-            d_op(c, IROp::getsuper_any, t, t);
-            d_vget(c, d_temp(c, d + 1), JS_ATOM_new_target, 0);
-            c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
-            D_TRY(d_args(c, d + 2, &argc, &spread));
+            if (!c->functionDefinition->superCallAllowed)
+                return directBail(c, "super call outside a derived constructor");
+            D_TRY(directNext(c));
+            directVget(c, t, JS_ATOM_this_active_func, 0);
+            c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
+            directOperation(c, IROp::getsuper_any, t, t);
+            directVget(c, directTemporary(c, d + 1), JS_ATOM_new_target, 0);
+            c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
+            D_TRY(directArguments(c, d + 2, &argumentCount, &spread));
             if (spread)
-                d_imm(c, IROp::applyfn, t, t, 1);
+                directImm(c, IROp::applyfn, t, t, 1);
             else
-                d_call(c, IROp::callnewt, t, t, d_temp(c, d + 1), d_temp(c, d + 2), argc);
-            d_vput(c, t, JS_ATOM_this, 1);
-            d_field_init(c, t, d + 1);
-            d_param_props(c, d + 1);
-            d_setty(c, d, JSStaticType::JS_TYPE_NONE);
-            c->lv.kind = 0; c->last_kind = 0;
-            c->D->uses_superctor = true;
+                directCall(c, IROp::callnewt, t, t, directTemporary(c, d + 1), directTemporary(c, d + 2), argumentCount);
+            directVput(c, t, JS_ATOM_this, 1);
+            directFieldInitialize(c, t, d + 1);
+            directParamProperties(c, d + 1);
+            directSetty(c, d, JSStaticType::JS_TYPE_NONE);
+            c->lv.kind = 0; c->lastKind = 0;
+            c->D->usesSuperctor = true;
             return true;
         }
-        if (s->token.val != '.' && s->token.val != '[')
-            return d_bail(c, "invalid super");
-        if (!c->fd->super_allowed)
-            return d_bail(c, "super outside a method");
-        if (d_this_var(c)) {
-            d_vget(c, t, JS_ATOM_this, 0);
-            c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+        if (s->token.value != '.' && s->token.value != '[')
+            return directBail(c, "invalid super");
+        if (!c->functionDefinition->superAllowed)
+            return directBail(c, "super outside a method");
+        if (directThisVariable(c)) {
+            directVget(c, t, JS_ATOM_this, 0);
+            c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
         } else {
-            d_op(c, IROp::ldthis, t);
-            c->D->uses_this = true;
+            directOperation(c, IROp::ldthis, t);
+            c->D->usesThis = true;
         }
-        if (c->fd->has_this_binding && c->fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW && !c->fd->is_eval)
-            c->D->uses_home = true; /* an arrow function finds the home object through its closure */
-        d_vget(c, d_temp(c, d + 1), JS_ATOM_home_object, 0);
-        c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
-        d_op(c, IROp::getsuper_any, d_temp(c, d + 1), d_temp(c, d + 1));
-        if (s->token.val == '.') {
+        if (c->functionDefinition->hasThisBinding && c->functionDefinition->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW && !c->functionDefinition->isEval)
+            c->D->usesHome = true; /* an arrow function finds the home object through its closure */
+        directVget(c, directTemporary(c, d + 1), JS_ATOM_home_object, 0);
+        c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
+        directOperation(c, IROp::getsuper_any, directTemporary(c, d + 1), directTemporary(c, d + 1));
+        if (s->token.value == '.') {
             JSValue kv;
-            int idx;
-            D_TRY(d_next(c));
-            if (!token_is_ident(s->token.val))
-                return d_bail(c, "unsupported member name");
-            kv = c->ctx->AtomToString(s->token.u.ident.atom);
-            if (JS_IsException(kv)) { c->hard = true; return d_bail(c, "out of memory"); }
-            idx = cpool_add(s, kv);
-            if (idx < 0) { c->hard = true; return d_bail(c, "out of memory"); }
-            d_ldk_cpool(c, d_temp(c, d + 2), idx);
-            D_TRY(d_next(c));
+            int index;
+            D_TRY(directNext(c));
+            if (!tokenIsIdentifier(s->token.value))
+                return directBail(c, "unsupported member name");
+            kv = c->context->AtomToString(s->token.u.identifier.atom);
+            if (JS_IsException(kv)) { c->hard = true; return directBail(c, "out of memory"); }
+            index = constantPoolAdd(s, kv);
+            if (index < 0) { c->hard = true; return directBail(c, "out of memory"); }
+            directLdkConstantPool(c, directTemporary(c, d + 2), index);
+            D_TRY(directNext(c));
         } else {
-            D_TRY(d_next(c));
-            D_TRY(d_expr(c, d + 2));
-            D_TRY(d_expect(c, ']'));
+            D_TRY(directNext(c));
+            D_TRY(directExpression(c, d + 2));
+            D_TRY(directExpect(c, ']'));
         }
-        d_op(c, IROp::getsuperval_any, t, t);
-        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
-        d_set_lv(c, 5, d);
-        c->last_kind = 1;
-        c->last_end = c->D->ninsts;
+        directOperation(c, IROp::getsuperval_any, t, t);
+        directSetty(c, d, JSStaticType::JS_TYPE_NONE);
+        directSetLvalue(c, 5, d);
+        c->lastKind = 1;
+        c->lastEnd = c->D->ninsts;
         return true;
     }
     case TOK_IMPORT:
-        D_TRY(d_next(c));
-        if (s->token.val == '.') {
-            D_TRY(d_next(c));
-            if (!token_is_pseudo_keyword(s, JS_ATOM_meta) || !s->is_module)
-                return d_bail(c, "import.meta");
-            D_TRY(d_next(c));
-            d_imm(c, IROp::special_any, t, IR_NO_REG, (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_IMPORT_META);
+        D_TRY(directNext(c));
+        if (s->token.value == '.') {
+            D_TRY(directNext(c));
+            if (!tokenIsPseudoKeyword(s, JS_ATOM_meta) || !s->isModule)
+                return directBail(c, "import.meta");
+            D_TRY(directNext(c));
+            directImm(c, IROp::special_any, t, IR_NO_REG, (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_IMPORT_META);
         } else {
-            D_TRY(d_expect(c, '('));
-            D_TRY(d_assign(c, d));
-            if (s->token.val == ',') {
-                D_TRY(d_next(c));
-                if (s->token.val != ')') {
-                    D_TRY(d_assign(c, d + 1));
-                    if (s->token.val == ',')
-                        D_TRY(d_next(c));
+            D_TRY(directExpect(c, '('));
+            D_TRY(directAssign(c, d));
+            if (s->token.value == ',') {
+                D_TRY(directNext(c));
+                if (s->token.value != ')') {
+                    D_TRY(directAssign(c, d + 1));
+                    if (s->token.value == ',')
+                        D_TRY(directNext(c));
                 } else {
-                    d_op(c, IROp::ld_undef, d_temp(c, d + 1));
+                    directOperation(c, IROp::ld_undef, directTemporary(c, d + 1));
                 }
             } else {
-                d_op(c, IROp::ld_undef, d_temp(c, d + 1));
+                directOperation(c, IROp::ld_undef, directTemporary(c, d + 1));
             }
-            D_TRY(d_expect(c, ')'));
-            d_op(c, IROp::import_any, t, t, d_temp(c, d + 1));
+            D_TRY(directExpect(c, ')'));
+            directOperation(c, IROp::import_any, t, t, directTemporary(c, d + 1));
         }
-        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
-        c->lv.kind = 0; c->last_kind = 0;
+        directSetty(c, d, JSStaticType::JS_TYPE_NONE);
+        c->lv.kind = 0; c->lastKind = 0;
         return true;
     case TOK_THIS:
-        if (!d_next(c))
+        if (!directNext(c))
             return false;
-        if (d_this_var(c)) {
-            d_vget(c, t, JS_ATOM_this, 0);
-            c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+        if (directThisVariable(c)) {
+            directVget(c, t, JS_ATOM_this, 0);
+            c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
             return true;
         }
-        d_op(c, IROp::ldthis, t);
-        c->D->uses_this = true;
+        directOperation(c, IROp::ldthis, t);
+        c->D->usesThis = true;
         return true;
     case TOK_NEW: {
-        uint32_t argc = 0;
+        uint32_t argumentCount = 0;
         bool spread = false;
-        if (!d_next(c))
+        if (!directNext(c))
             return false;
-        if (s->token.val == '.') {
-            D_TRY(d_next(c));
-            if (s->token.val != TOK_IDENT || s->token.u.ident.atom != JS_ATOM_target)
-                return d_bail(c, "unsupported new");
-            D_TRY(d_next(c));
-            c->D->uses_newtarget = true;
-            d_vget(c, t, JS_ATOM_new_target, 0);
-            c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
-            d_set_lv(c, 1, d);
+        if (s->token.value == '.') {
+            D_TRY(directNext(c));
+            if (s->token.value != TOK_IDENT || s->token.u.identifier.atom != JS_ATOM_target)
+                return directBail(c, "unsupported new");
+            D_TRY(directNext(c));
+            c->D->usesNewtarget = true;
+            directVget(c, t, JS_ATOM_new_target, 0);
+            c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
+            directSetLvalue(c, 1, d);
             return true;
         }
-        D_TRY(d_primary(c, d)); /* any primary expression, including function, class and new */
+        D_TRY(directPrimary(c, d)); /* any primary expression, including function, class and new */
         bool nprop = false;
         for (;;) {
-            if (s->token.val == TOK_TEMPLATE) {
+            if (s->token.value == TOK_TEMPLATE) {
                 /* new tag`x`(...): the tagged template is the constructor expression */
                 uint32_t targc = 0;
-                DInst *lastn = c->D->ninsts > 0 ? &c->D->insts[c->D->ninsts - 1] : NULL;
+                DInst *lastn = c->D->ninsts > 0 ? &c->D->instructions[c->D->ninsts - 1] : NULL;
                 if (nprop && lastn && lastn->kind == DK_PLAIN && lastn->a == t) {
-                    lastn->a = d_temp(c, d + 1);
-                    D_TRY(d_template_args(c, d + 2, &targc));
-                    d_call(c, IROp::callm, t, d_temp(c, d + 1), t, d_temp(c, d + 2), targc);
+                    lastn->a = directTemporary(c, d + 1);
+                    D_TRY(directTemplateArguments(c, d + 2, &targc));
+                    directCall(c, IROp::callm, t, directTemporary(c, d + 1), t, directTemporary(c, d + 2), targc);
                 } else {
-                    D_TRY(d_template_args(c, d + 1, &targc));
-                    d_call(c, IROp::call, t, t, IR_NO_REG, d_temp(c, d + 1), targc);
+                    D_TRY(directTemplateArguments(c, d + 1, &targc));
+                    directCall(c, IROp::call, t, t, IR_NO_REG, directTemporary(c, d + 1), targc);
                 }
                 nprop = false;
                 continue;
             }
-            if (s->token.val == '.') {
+            if (s->token.value == '.') {
                 JSAtom atom;
                 nprop = true;
-                D_TRY(d_next(c));
-                if (!token_is_ident(s->token.val))
-                    return d_bail(c, "unsupported member name");
-                atom = d_atom(c, s->token.u.ident.atom);
-                D_TRY(d_next(c));
-                d_k(c, IROp::getf_any, t, t, d_const(c, ConstKind::atom, atom));
-            } else if (s->token.val == '[') {
+                D_TRY(directNext(c));
+                if (!tokenIsIdentifier(s->token.value))
+                    return directBail(c, "unsupported member name");
+                atom = directAtom(c, s->token.u.identifier.atom);
+                D_TRY(directNext(c));
+                directK(c, IROp::getf_any, t, t, directConst(c, ConstKind::atom, atom));
+            } else if (s->token.value == '[') {
                 nprop = true;
-                D_TRY(d_next(c));
-                D_TRY(d_expr(c, d + 1));
-                D_TRY(d_expect(c, ']'));
-                d_op(c, IROp::getidx_any, t, t, d_temp(c, d + 1));
+                D_TRY(directNext(c));
+                D_TRY(directExpression(c, d + 1));
+                D_TRY(directExpect(c, ']'));
+                directOperation(c, IROp::getidx_any, t, t, directTemporary(c, d + 1));
             } else {
                 break;
             }
         }
-        if (s->token.val == '<' && c->types && !s->got_lf) {
+        if (s->token.value == '<' && c->types && !s->gotLf) {
             /* explicit type arguments of new: erased */
-            int r = js_is_type_call(s);
-            if (r < 0 || (r && js_skip_type_args(s, 0))) { c->hard = true; return d_bail(c, "lexer error"); }
+            int r = jsIsTypeCall(s);
+            if (r < 0 || (r && jsSkipTypeArguments(s, 0))) { c->hard = true; return directBail(c, "lexer error"); }
         }
-        if (s->token.val == '(') {
-            D_TRY(d_next(c));
-            D_TRY(d_args(c, d + 2, &argc, &spread));
+        if (s->token.value == '(') {
+            D_TRY(directNext(c));
+            D_TRY(directArguments(c, d + 2, &argumentCount, &spread));
         }
-        d_op(c, IROp::mov_any, d_temp(c, d + 1), t); /* new.target */
+        directOperation(c, IROp::mov_any, directTemporary(c, d + 1), t); /* new.target */
         if (spread)
-            d_imm(c, IROp::applyfn, t, t, 1);
+            directImm(c, IROp::applyfn, t, t, 1);
         else
-            d_call(c, IROp::callnewt, t, t, d_temp(c, d + 1), d_temp(c, d + 2), argc);
+            directCall(c, IROp::callnewt, t, t, directTemporary(c, d + 1), directTemporary(c, d + 2), argumentCount);
         c->lv.kind = 0;
-        c->last_kind = 0;
-        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+        c->lastKind = 0;
+        directSetty(c, d, JSStaticType::JS_TYPE_NONE);
         return !c->why && !c->hard;
     }
     case '[': {
         uint32_t n = 0, hidx = 0;
-        bool tail = false, last_hole = false;
-        D_TRY(d_next(c));
-        while (s->token.val != ']') {
-            if (s->token.val == TOK_ELLIPSIS) {
+        bool tail = false, lastHole = false;
+        D_TRY(directNext(c));
+        while (s->token.value != ']') {
+            if (s->token.value == TOK_ELLIPSIS) {
                 if (tail) {
                     /* the next element goes after the holes */
-                    d_ldk_int(c, d_temp(c, d + 1), (int32_t)hidx);
-                    D_TRY(d_spread_loop(c, d, ']'));
+                    directLdkInt(c, directTemporary(c, d + 1), (int32_t)hidx);
+                    D_TRY(directSpreadLoop(c, d, ']'));
                 } else {
-                    D_TRY(d_spread_rest(c, d, d + 1, n, ']'));
+                    D_TRY(directSpreadRest(c, d, d + 1, n, ']'));
                 }
-                D_TRY(d_next(c));
+                D_TRY(directNext(c));
                 c->lv.kind = 0;
-                c->last_kind = 0;
+                c->lastKind = 0;
                 return !c->why && !c->hard;
             }
-            if (s->token.val == ',') {
+            if (s->token.value == ',') {
                 if (!tail) {
                     /* the elements before the first hole */
-                    d_call(c, IROp::arrayfrom, t, t, IR_NO_REG, d_temp(c, d + 1), n);
+                    directCall(c, IROp::arrayfrom, t, t, IR_NO_REG, directTemporary(c, d + 1), n);
                     tail = true;
                     hidx = n;
                 }
                 hidx++;
-                last_hole = true;
-                D_TRY(d_next(c));
+                lastHole = true;
+                D_TRY(directNext(c));
                 continue;
             }
             if (!tail && n >= 32) {
                 /* a long list: the next elements are defined one at a time */
-                d_call(c, IROp::arrayfrom, t, t, IR_NO_REG, d_temp(c, d + 1), n);
+                directCall(c, IROp::arrayfrom, t, t, IR_NO_REG, directTemporary(c, d + 1), n);
                 tail = true;
                 hidx = n;
             }
             if (tail) {
-                D_TRY(d_assign(c, d + 1));
-                d_ldk_int(c, d_temp(c, d + 2), (int32_t)hidx);
-                d_op(c, IROp::defidx_any, t, d_temp(c, d + 2), d_temp(c, d + 1));
+                D_TRY(directAssign(c, d + 1));
+                directLdkInt(c, directTemporary(c, d + 2), (int32_t)hidx);
+                directOperation(c, IROp::defidx_any, t, directTemporary(c, d + 2), directTemporary(c, d + 1));
                 hidx++;
-                last_hole = false;
+                lastHole = false;
             } else {
-                D_TRY(d_assign(c, d + 1 + (int)n));
+                D_TRY(directAssign(c, d + 1 + (int)n));
                 n++;
             }
-            if (s->token.val == ',') {
-                D_TRY(d_next(c));
-            } else if (s->token.val != ']') {
-                return d_bail(c, "bad array literal");
+            if (s->token.value == ',') {
+                D_TRY(directNext(c));
+            } else if (s->token.value != ']') {
+                return directBail(c, "bad array literal");
             }
         }
-        D_TRY(d_next(c));
+        D_TRY(directNext(c));
         if (!tail) {
-            d_call(c, IROp::arrayfrom, t, t, IR_NO_REG, d_temp(c, d + 1), n);
-        } else if (last_hole) {
-            d_ldk_int(c, d_temp(c, d + 1), (int32_t)hidx);
-            d_k(c, IROp::setf_any, t, d_temp(c, d + 1), d_const(c, ConstKind::atom, d_atom(c, JS_ATOM_length)));
+            directCall(c, IROp::arrayfrom, t, t, IR_NO_REG, directTemporary(c, d + 1), n);
+        } else if (lastHole) {
+            directLdkInt(c, directTemporary(c, d + 1), (int32_t)hidx);
+            directK(c, IROp::setf_any, t, directTemporary(c, d + 1), directConst(c, ConstKind::atom, directAtom(c, JS_ATOM_length)));
         }
         c->lv.kind = 0;
-        c->last_kind = 0;
-        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+        c->lastKind = 0;
+        directSetty(c, d, JSStaticType::JS_TYPE_NONE);
         return !c->why && !c->hard;
     }
     case '{': {
-        D_TRY(d_next(c));
-        d_op(c, IROp::new_object, t);
-        while (s->token.val != '}') {
+        D_TRY(directNext(c));
+        directOperation(c, IROp::new_object, t);
+        while (s->token.value != '}') {
             JSAtom key = JS_ATOM_NULL;
-            bool shorthand_ok = false, computed = false, keyed = false;
+            bool shorthandOk = false, computed = false, keyed = false;
             int mkind = 0; /* 1 method, 2 getter, 3 setter */
-            if (s->token.val == TOK_ELLIPSIS) {
-                D_TRY(d_next(c));
-                D_TRY(d_assign(c, d + 1));
-                d_op(c, IROp::copydata_any, t, d_temp(c, d + 1));
+            if (s->token.value == TOK_ELLIPSIS) {
+                D_TRY(directNext(c));
+                D_TRY(directAssign(c, d + 1));
+                directOperation(c, IROp::copydata_any, t, directTemporary(c, d + 1));
                 goto next_member;
             }
-            if (s->token.val == '*') {
-                D_TRY(d_next(c));
+            if (s->token.value == '*') {
+                D_TRY(directNext(c));
                 mkind = 1;
-            } else if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved &&
-                (s->token.u.ident.atom == JS_ATOM_get || s->token.u.ident.atom == JS_ATOM_set ||
-                 s->token.u.ident.atom == JS_ATOM_async)) {
-                int nt = peek_token(s, FALSE);
+            } else if (s->token.value == TOK_IDENT && !s->token.u.identifier.isReserved &&
+                (s->token.u.identifier.atom == JS_ATOM_get || s->token.u.identifier.atom == JS_ATOM_set ||
+                 s->token.u.identifier.atom == JS_ATOM_async)) {
+                int nt = peekToken(s, FALSE);
                 if (!(nt == '(' || nt == ',' || nt == ':' || nt == '}' || nt == '=')) {
-                    if (s->token.u.ident.atom == JS_ATOM_async) {
-                        D_TRY(d_next(c));
-                        if (s->got_lf)
-                            return d_bail(c, "async line break");
+                    if (s->token.u.identifier.atom == JS_ATOM_async) {
+                        D_TRY(directNext(c));
+                        if (s->gotLf)
+                            return directBail(c, "async line break");
                         mkind = 1;
-                        if (s->token.val == '*')
-                            D_TRY(d_next(c));
+                        if (s->token.value == '*')
+                            D_TRY(directNext(c));
                     } else {
-                        mkind = s->token.u.ident.atom == JS_ATOM_get ? 2 : 3;
-                        D_TRY(d_next(c));
+                        mkind = s->token.u.identifier.atom == JS_ATOM_get ? 2 : 3;
+                        D_TRY(directNext(c));
                     }
                 }
             }
-            if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) {
-                key = d_atom(c, s->token.u.ident.atom);
-                shorthand_ok = mkind == 0;
-            } else if (token_is_ident(s->token.val)) {
-                key = d_atom(c, s->token.u.ident.atom); /* a keyword or reserved word */
-            } else if (s->token.val == TOK_STRING) {
-                if (!d_string_atom(c, &key))
+            if (s->token.value == TOK_IDENT && !s->token.u.identifier.isReserved) {
+                key = directAtom(c, s->token.u.identifier.atom);
+                shorthandOk = mkind == 0;
+            } else if (tokenIsIdentifier(s->token.value)) {
+                key = directAtom(c, s->token.u.identifier.atom); /* a keyword or reserved word */
+            } else if (s->token.value == TOK_STRING) {
+                if (!directStringAtom(c, &key))
                     return false;
-            } else if (s->token.val == TOK_NUMBER) {
-                JSValue v = s->token.u.num.val;
+            } else if (s->token.value == TOK_NUMBER) {
+                JSValue v = s->token.u.number.value;
                 keyed = true;
                 if (v.tag() == JS_TAG_INT) {
-                    d_ldk_int(c, d_temp(c, d + 1), v.as_int());
+                    directLdkInt(c, directTemporary(c, d + 1), v.as_int());
                 } else if (JS_TAG_IS_FLOAT64(v.tag())) {
-                    int idx = cpool_add(s, v);
-                    if (idx < 0) {
+                    int index = constantPoolAdd(s, v);
+                    if (index < 0) {
                         c->hard = true;
-                        return d_bail(c, "out of memory");
+                        return directBail(c, "out of memory");
                     }
-                    d_ldk_cpool(c, d_temp(c, d + 1), idx);
+                    directLdkConstantPool(c, directTemporary(c, d + 1), index);
                 } else if (v.tag() == JS_TAG_BIG_INT || v.tag() == JS_TAG_SHORT_BIG_INT) {
-                    int idx = cpool_add(s, c->ctx->DupValue(v));
-                    if (idx < 0) {
+                    int index = constantPoolAdd(s, c->context->DupValue(v));
+                    if (index < 0) {
                         c->hard = true;
-                        return d_bail(c, "out of memory");
+                        return directBail(c, "out of memory");
                     }
-                    d_ldk_cpool(c, d_temp(c, d + 1), idx);
+                    directLdkConstantPool(c, directTemporary(c, d + 1), index);
                 } else {
-                    return d_bail(c, "unsupported property name");
+                    return directBail(c, "unsupported property name");
                 }
-            } else if (s->token.val == '[') {
-                D_TRY(d_next(c));
-                D_TRY(d_assign(c, d + 1));
-                if (s->token.val != ']')
-                    return d_bail(c, "bad computed key");
+            } else if (s->token.value == '[') {
+                D_TRY(directNext(c));
+                D_TRY(directAssign(c, d + 1));
+                if (s->token.value != ']')
+                    return directBail(c, "bad computed key");
                 computed = true;
                 keyed = true;
-                d_op(c, IROp::tokey_any, d_temp(c, d + 1), d_temp(c, d + 1), t); /* before the value is evaluated */
+                directOperation(c, IROp::tokey_any, directTemporary(c, d + 1), directTemporary(c, d + 1), t); /* before the value is evaluated */
             } else {
-                return d_bail(c, "unsupported property name");
+                return directBail(c, "unsupported property name");
             }
-            D_TRY(d_next(c));
-            if (c->types && s->token.val == '<') {
+            D_TRY(directNext(c));
+            if (c->types && s->token.value == '<') {
                 /* type parameters of a method: erased */
-                if (js_skip_type_params(s)) { c->hard = true; return d_bail(c, "lexer error"); }
+                if (jsSkipTypeParams(s)) { c->hard = true; return directBail(c, "lexer error"); }
             }
-            if (mkind != 0 || s->token.val == '(') {
+            if (mkind != 0 || s->token.value == '(') {
                 JSFunctionDef *ch;
-                if (s->token.val != '(')
-                    return d_bail(c, "unsupported property");
+                if (s->token.value != '(')
+                    return directBail(c, "unsupported property");
                 if (!keyed && key != JS_ATOM_NULL) {
                     /* the key as a string value, for the operations taking a key register */
-                    JSValue kv = c->ctx->AtomToString(key);
-                    int idx;
+                    JSValue kv = c->context->AtomToString(key);
+                    int index;
                     if (JS_IsException(kv)) {
                         c->hard = true;
-                        return d_bail(c, "out of memory");
+                        return directBail(c, "out of memory");
                     }
-                    idx = cpool_add(s, kv);
-                    if (idx < 0) {
+                    index = constantPoolAdd(s, kv);
+                    if (index < 0) {
                         c->hard = true;
-                        return d_bail(c, "out of memory");
+                        return directBail(c, "out of memory");
                     }
-                    d_ldk_cpool(c, d_temp(c, d + 1), idx);
+                    directLdkConstantPool(c, directTemporary(c, d + 1), index);
                 }
 
                 if (mkind == 0)
                     mkind = 1;
-                ch = d_take_child(c);
-                if (!ch || ch->parent_cpool_idx < 0)
-                    return d_bail(c, "missing function");
+                ch = directTakeChild(c);
+                if (!ch || ch->parentConstantPoolIndex < 0)
+                    return directBail(c, "missing function");
                 if ((ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD &&
                      ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_GETTER &&
                      ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_SETTER))
-                    return d_bail(c, "unsupported function kind");
-                d_k(c, IROp::closure, d_temp(c, d + 2), IR_NO_REG,
-                    d_const(c, ConstKind::func, (uint64_t)ch->parent_cpool_idx));
-                if (!d_skip_child(c, ch))
+                    return directBail(c, "unsupported function kind");
+                directK(c, IROp::closure, directTemporary(c, d + 2), IR_NO_REG,
+                    directConst(c, ConstKind::func, (uint64_t)ch->parentConstantPoolIndex));
+                if (!directSkipChild(c, ch))
                     return false;
-                d_op(c, mkind == 1 ? IROp::defmeth_any : mkind == 2 ? IROp::defget_any : IROp::defset_any,
-                     t, d_temp(c, d + 1), d_temp(c, d + 2));
-                c->anon_at = -1;
+                directOperation(c, mkind == 1 ? IROp::defmeth_any : mkind == 2 ? IROp::defget_any : IROp::defset_any,
+                     t, directTemporary(c, d + 1), directTemporary(c, d + 2));
+                c->anonAt = -1;
                 goto next_member;
             }
-            if (s->token.val == ':') {
-                D_TRY(d_next(c));
+            if (s->token.value == ':') {
+                D_TRY(directNext(c));
                 if (keyed) {
-                    D_TRY(d_assign(c, d + 2));
-                    if (c->anon_at == c->D->ninsts && c->anon_d == d + 2)
-                        d_op(c, IROp::setnamec_any, d_temp(c, d + 2), d_temp(c, d + 1)); /* named by the key */
-                    d_op(c, IROp::defidx_any, t, d_temp(c, d + 1), d_temp(c, d + 2));
+                    D_TRY(directAssign(c, d + 2));
+                    if (c->anonAt == c->D->ninsts && c->anonDirect == d + 2)
+                        directOperation(c, IROp::setnamec_any, directTemporary(c, d + 2), directTemporary(c, d + 1)); /* named by the key */
+                    directOperation(c, IROp::defidx_any, t, directTemporary(c, d + 1), directTemporary(c, d + 2));
                     goto next_member;
                 }
-                D_TRY(d_assign(c, d + 1));
+                D_TRY(directAssign(c, d + 1));
                 if (key == JS_ATOM___proto__) {
-                    d_op(c, IROp::setproto_any, t, d_temp(c, d + 1));
+                    directOperation(c, IROp::setproto_any, t, directTemporary(c, d + 1));
                     goto next_member;
                 }
-                d_name_anon(c, d + 1, key);
-            } else if (shorthand_ok && (s->token.val == ',' || s->token.val == '}')) {
-                d_note_name(c, key);
-                d_vget(c, d_temp(c, d + 1), key, 0);
-                d_setty(c, d + 1, JSStaticType::JS_TYPE_NONE);
+                directNameAnon(c, d + 1, key);
+            } else if (shorthandOk && (s->token.value == ',' || s->token.value == '}')) {
+                directNoteName(c, key);
+                directVget(c, directTemporary(c, d + 1), key, 0);
+                directSetty(c, d + 1, JSStaticType::JS_TYPE_NONE);
             } else {
-                return d_bail(c, "unsupported property");
+                return directBail(c, "unsupported property");
             }
-            d_k(c, IROp::deff_any, t, d_temp(c, d + 1), d_const(c, ConstKind::atom, key));
+            directK(c, IROp::deff_any, t, directTemporary(c, d + 1), directConst(c, ConstKind::atom, key));
         next_member:
-            if (s->token.val == ',') {
-                D_TRY(d_next(c));
-            } else if (s->token.val != '}') {
-                return d_bail(c, "bad object literal");
+            if (s->token.value == ',') {
+                D_TRY(directNext(c));
+            } else if (s->token.value != '}') {
+                return directBail(c, "bad object literal");
             }
         }
-        D_TRY(d_next(c));
+        D_TRY(directNext(c));
         c->lv.kind = 0;
-        c->last_kind = 0;
-        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+        c->lastKind = 0;
+        directSetty(c, d, JSStaticType::JS_TYPE_NONE);
         return !c->why && !c->hard;
     }
     case '@':
         if (!c->types)
-            return d_bail(c, "decorator");
-        D_TRY(d_decorators(c, d, c->cdec, &c->ncdec));
-        if (s->token.val != TOK_CLASS)
-            return d_bail(c, "decorator");
-        return d_class(c, d, true);
+            return directBail(c, "decorator");
+        D_TRY(directDecorators(c, d, c->cdec, &c->ncdec));
+        if (s->token.value != TOK_CLASS)
+            return directBail(c, "decorator");
+        return directClass(c, d, true);
     case TOK_CLASS:
-        return d_class(c, d, true);
+        return directClass(c, d, true);
     default:
-        return d_bail(c, "unsupported expression");
+        return directBail(c, "unsupported expression");
     }
 }
 
 /* the elements of a list that has spread: the first n are in temporaries from d0. The
    array is built in d0 with the next index in d0+1; the elements go through d0+2. */
-static bool d_spread_rest(DCtx *c, int d0, int first, uint32_t n, int close)
+static bool directSpreadRest(DCtx *c, int d0, int first, uint32_t n, int close)
 {
     JSParseState *s = c->s;
-    d_call(c, IROp::arrayfrom, d_temp(c, d0), d_temp(c, d0), IR_NO_REG, d_temp(c, first), n);
-    d_ldk_int(c, d_temp(c, d0 + 1), (int32_t)n);
-    return d_spread_loop(c, d0, close);
+    directCall(c, IROp::arrayfrom, directTemporary(c, d0), directTemporary(c, d0), IR_NO_REG, directTemporary(c, first), n);
+    directLdkInt(c, directTemporary(c, d0 + 1), (int32_t)n);
+    return directSpreadLoop(c, d0, close);
 }
 
 /* the elements from a spread on are appended to the array in d0 */
-static bool d_spread_loop(DCtx *c, int d0, int close)
+static bool directSpreadLoop(DCtx *c, int d0, int close)
 {
     JSParseState *s = c->s;
-    bool last_hole = false;
-    d_temp(c, d0 + 2);
-    while (s->token.val != close) {
-        if (s->token.val == TOK_ELLIPSIS) {
-            D_TRY(d_next(c));
-            D_TRY(d_assign(c, d0 + 2));
-            d_op(c, IROp::arrappend, d_temp(c, d0), d_temp(c, d0 + 2));
-        } else if (s->token.val == ',') {
+    bool lastHole = false;
+    directTemporary(c, d0 + 2);
+    while (s->token.value != close) {
+        if (s->token.value == TOK_ELLIPSIS) {
+            D_TRY(directNext(c));
+            D_TRY(directAssign(c, d0 + 2));
+            directOperation(c, IROp::arrappend, directTemporary(c, d0), directTemporary(c, d0 + 2));
+        } else if (s->token.value == ',') {
             if (close != ']')
-                return d_bail(c, "array hole");
+                return directBail(c, "array hole");
             /* a hole: the next index moves on */
-            d_op(c, IROp::inc_any, d_temp(c, d0 + 1), d_temp(c, d0 + 1));
-            last_hole = true;
+            directOperation(c, IROp::inc_any, directTemporary(c, d0 + 1), directTemporary(c, d0 + 1));
+            lastHole = true;
         } else {
-            last_hole = false;
-            D_TRY(d_assign(c, d0 + 2));
-            d_op(c, IROp::arrpush, d_temp(c, d0), d_temp(c, d0 + 2));
+            lastHole = false;
+            D_TRY(directAssign(c, d0 + 2));
+            directOperation(c, IROp::arrpush, directTemporary(c, d0), directTemporary(c, d0 + 2));
         }
-        if (s->token.val == ',') {
-            D_TRY(d_next(c));
-        } else if (s->token.val != close) {
-            return d_bail(c, "bad list");
+        if (s->token.value == ',') {
+            D_TRY(directNext(c));
+        } else if (s->token.value != close) {
+            return directBail(c, "bad list");
         }
     }
-    if (last_hole)
-        d_k(c, IROp::setf_any, d_temp(c, d0), d_temp(c, d0 + 1), d_const(c, ConstKind::atom, d_atom(c, JS_ATOM_length)));
+    if (lastHole)
+        directK(c, IROp::setf_any, directTemporary(c, d0), directTemporary(c, d0 + 1), directConst(c, ConstKind::atom, directAtom(c, JS_ATOM_length)));
     return true;
 }
 
-static bool d_args(DCtx *c, int d0, uint32_t *pargc, bool *spread)
+static bool directArguments(DCtx *c, int d0, uint32_t *pargc, bool *spread)
 {
     /* the current token is after '(' */
     JSParseState *s = c->s;
     uint32_t n = 0;
-    while (s->token.val != ')') {
-        if (s->token.val == TOK_ELLIPSIS) {
+    while (s->token.value != ')') {
+        if (s->token.value == TOK_ELLIPSIS) {
             if (!spread)
-                return d_bail(c, "spread argument");
+                return directBail(c, "spread argument");
             *spread = true;
-            D_TRY(d_spread_rest(c, d0, d0, n, ')'));
+            D_TRY(directSpreadRest(c, d0, d0, n, ')'));
             break;
         }
-        D_TRY(d_assign(c, d0 + (int)n));
+        D_TRY(directAssign(c, d0 + (int)n));
         n++;
-        if (s->token.val == ',') {
-            if (!d_next(c))
+        if (s->token.value == ',') {
+            if (!directNext(c))
                 return false;
-        } else if (s->token.val != ')') {
-            return d_bail(c, "bad argument list");
+        } else if (s->token.value != ')') {
+            return directBail(c, "bad argument list");
         }
     }
     *pargc = n;
-    return d_next(c);
+    return directNext(c);
 }
 
 /* the arguments of a tagged template: the template object (a constant of the function, one per
    site) followed by the values of the substitutions. The current token is the first part. */
-static bool d_template_args(DCtx *c, int base, uint32_t *argc)
+static bool directTemplateArguments(DCtx *c, int base, uint32_t *argumentCount)
 {
     JSParseState *s = c->s;
-    JSContext *ctx = c->ctx;
-    JSValue tobj = ctx->NewArray(), raw = JS_UNDEFINED;
-    int idx, n = 1, depth = 0;
-    if (JS_IsException(tobj)) { c->hard = true; return d_bail(c, "out of memory"); }
-    raw = ctx->NewArray();
-    if (JS_IsException(raw) || ctx->DefinePropertyValue(tobj, JS_ATOM_raw, ctx->DupValue(raw), JS_PROP_THROW) < 0) {
-        ctx->FreeValue(raw); ctx->FreeValue(tobj);
+    JSContext *context = c->context;
+    JSValue tobj = context->NewArray(), raw = JS_UNDEFINED;
+    int index, n = 1, depth = 0;
+    if (JS_IsException(tobj)) { c->hard = true; return directBail(c, "out of memory"); }
+    raw = context->NewArray();
+    if (JS_IsException(raw) || context->DefinePropertyValue(tobj, JS_ATOM_raw, context->DupValue(raw), JS_PROP_THROW) < 0) {
+        context->FreeValue(raw); context->FreeValue(tobj);
         c->hard = true;
-        return d_bail(c, "out of memory");
+        return directBail(c, "out of memory");
     }
-    idx = cpool_add(s, ctx->DupValue(tobj));
-    if (idx < 0) {
-        ctx->FreeValue(raw); ctx->FreeValue(tobj);
+    index = constantPoolAdd(s, context->DupValue(tobj));
+    if (index < 0) {
+        context->FreeValue(raw); context->FreeValue(tobj);
         c->hard = true;
-        return d_bail(c, "out of memory");
+        return directBail(c, "out of memory");
     }
-    d_ldk_cpool(c, d_temp(c, base), idx);
-    while (s->token.val == TOK_TEMPLATE) {
-        const uint8_t *p = s->token.ptr + 1;
+    directLdkConstantPool(c, directTemporary(c, base), index);
+    while (s->token.value == TOK_TEMPLATE) {
+        const uint8_t *p = s->token.pointer + 1;
         JSToken cooked = s->token;
-        if (ctx->DefinePropertyValueUint32(raw, depth, ctx->DupValue(s->token.u.str.str),
+        if (context->DefinePropertyValueUint32(raw, depth, context->DupValue(s->token.u.str.str),
                                            JS_PROP_ENUMERABLE | JS_PROP_THROW) < 0 ||
-            (js_parse_string(s, '`', FALSE, p, &cooked, &p) ? (cooked.u.str.str = JS_UNDEFINED, 0) : 0,
-             ctx->DefinePropertyValueUint32(tobj, depth, cooked.u.str.str,
+            (jsParseString(s, '`', FALSE, p, &cooked, &p) ? (cooked.u.str.str = JS_UNDEFINED, 0) : 0,
+             context->DefinePropertyValueUint32(tobj, depth, cooked.u.str.str,
                                             JS_PROP_ENUMERABLE | JS_PROP_THROW) < 0)) {
-            ctx->FreeValue(raw); ctx->FreeValue(tobj);
+            context->FreeValue(raw); context->FreeValue(tobj);
             c->hard = true;
-            return d_bail(c, "template object");
+            return directBail(c, "template object");
         }
         depth++;
         if (s->token.u.str.sep == '`')
             break;
-        if (!d_next(c) || !d_expr(c, base + n)) {
-            ctx->FreeValue(raw); ctx->FreeValue(tobj);
+        if (!directNext(c) || !directExpression(c, base + n)) {
+            context->FreeValue(raw); context->FreeValue(tobj);
             return false;
         }
         n++;
-        if (s->token.val != '}') {
-            ctx->FreeValue(raw); ctx->FreeValue(tobj);
-            return d_bail(c, "template expression");
+        if (s->token.value != '}') {
+            context->FreeValue(raw); context->FreeValue(tobj);
+            return directBail(c, "template expression");
         }
-        free_token(s, &s->token);
-        s->got_lf = FALSE;
-        if (js_parse_template_part(s, s->buf_ptr)) {
-            ctx->FreeValue(raw); ctx->FreeValue(tobj);
+        freeToken(s, &s->token);
+        s->gotLf = FALSE;
+        if (jsParseTemplatePart(s, s->buf_ptr)) {
+            context->FreeValue(raw); context->FreeValue(tobj);
             c->hard = true;
-            return d_bail(c, "template part");
+            return directBail(c, "template part");
         }
     }
-    seal_template_obj(ctx, raw);
-    seal_template_obj(ctx, tobj);
-    ctx->FreeValue(raw);
-    ctx->FreeValue(tobj);
-    *argc = (uint32_t)n;
-    return d_next(c);
+    sealTemplateObject(context, raw);
+    sealTemplateObject(context, tobj);
+    context->FreeValue(raw);
+    context->FreeValue(tobj);
+    *argumentCount = (uint32_t)n;
+    return directNext(c);
 }
 
-static bool d_decorators(DCtx *c, int d, JSAtom *list, int *n);
-static bool d_postfix(DCtx *c, int d)
+static bool directDecorators(DCtx *c, int d, JSAtom *list, int *n);
+static bool directPostfix(DCtx *c, int d)
 {
     JSParseState *s = c->s;
-    uint32_t t = d_temp(c, d);
+    uint32_t t = directTemporary(c, d);
 
     uint32_t lchain = IR_NO_LABEL; /* where an optional chain that meets null or undefined ends */
-    bool opt_call;
-    bool del = c->delete_next;
-    bool no_index = c->dec_expr;
-    c->delete_next = false;
-    c->dec_expr = false;
-    auto chain_test = [&](uint32_t reg) {
+    bool optCall;
+    bool del = c->deleteNext;
+    bool noIndex = c->decExpression;
+    c->deleteNext = false;
+    c->decExpression = false;
+    auto chainTest = [&](uint32_t reg) {
         if (lchain == IR_NO_LABEL)
-            lchain = d_label(c);
-        d_op(c, IROp::isundefnull_any, D_BT, reg);
-        d_jump(c, IROp::jtrue_boolean, D_BT, lchain);
+            lchain = directLabel(c);
+        directOperation(c, IROp::isundefnull_any, D_BT, reg);
+        directJump(c, IROp::jtrue_boolean, D_BT, lchain);
     };
-    D_TRY(d_primary(c, d));
+    D_TRY(directPrimary(c, d));
     for (;;) {
-        int tok = s->token.val;
-        opt_call = false;
-        if (tok == '<' && c->types && !s->got_lf) {
+        int token = s->token.value;
+        optCall = false;
+        if (token == '<' && c->types && !s->gotLf) {
             /* explicit type arguments of a call: erased */
-            int r = js_is_type_call(s);
-            if (r < 0 || (r && js_skip_type_args(s, 0))) { c->hard = true; return d_bail(c, "lexer error"); }
-            tok = s->token.val;
+            int r = jsIsTypeCall(s);
+            if (r < 0 || (r && jsSkipTypeArguments(s, 0))) { c->hard = true; return directBail(c, "lexer error"); }
+            token = s->token.value;
         }
-        if (tok == '!' && c->types && !s->got_lf) {
+        if (token == '!' && c->types && !s->gotLf) {
             /* non-null assertion: erased */
-            D_TRY(d_next(c));
+            D_TRY(directNext(c));
             continue;
         }
-        d_here(c);
-        uint32_t mpos = c->pos; /* an access is reported at its '.' or '[' */
-        if (tok == TOK_QUESTION_MARK_DOT) {
-            int nt = peek_token(s, FALSE);
+        directHere(c);
+        uint32_t mpos = c->position; /* an access is reported at its '.' or '[' */
+        if (token == TOK_QUESTION_MARK_DOT) {
+            int nt = peekToken(s, FALSE);
             if (nt == '(') {
-                if (!d_next(c))
+                if (!directNext(c))
                     return false;
-                tok = '(';
-                opt_call = true;
+                token = '(';
+                optCall = true;
             } else if (nt == '[') {
-                chain_test(t);
-                if (!d_next(c))
+                chainTest(t);
+                if (!directNext(c))
                     return false;
-                tok = '[';
+                token = '[';
             } else {
-                chain_test(t);
-                tok = '.';
+                chainTest(t);
+                token = '.';
             }
         }
-        if (tok == '.') {
+        if (token == '.') {
             JSAtom atom;
-            if (!d_next(c))
+            if (!directNext(c))
                 return false;
-            if (s->token.val == TOK_PRIVATE_NAME) {
-                atom = d_atom(c, s->token.u.ident.atom);
-                if (!d_next(c))
+            if (s->token.value == TOK_PRIVATE_NAME) {
+                atom = directAtom(c, s->token.u.identifier.atom);
+                if (!directNext(c))
                     return false;
-                c->pos = mpos;
-                d_priv(c, IROp::getpriv_any, t, t, d_const(c, ConstKind::atom, atom));
-                d_setty(c, d, JSStaticType::JS_TYPE_NONE);
-                d_set_lv(c, 2, d);
-                c->last_kind = 1;
+                c->position = mpos;
+                directPriv(c, IROp::getpriv_any, t, t, directConst(c, ConstKind::atom, atom));
+                directSetty(c, d, JSStaticType::JS_TYPE_NONE);
+                directSetLvalue(c, 2, d);
+                c->lastKind = 1;
             } else {
-                if (!token_is_ident(s->token.val))
-                    return d_bail(c, "unsupported member name");
-                atom = d_atom(c, s->token.u.ident.atom);
-                if (!d_next(c))
+                if (!tokenIsIdentifier(s->token.value))
+                    return directBail(c, "unsupported member name");
+                atom = directAtom(c, s->token.u.identifier.atom);
+                if (!directNext(c))
                     return false;
-                c->pos = mpos;
-                d_k(c, IROp::getf_any, t, t, d_const(c, ConstKind::atom, atom));
-                d_setty(c, d, JSStaticType::JS_TYPE_NONE);
-                d_set_lv(c, 2, d);
-                c->last_kind = 1;
+                c->position = mpos;
+                directK(c, IROp::getf_any, t, t, directConst(c, ConstKind::atom, atom));
+                directSetty(c, d, JSStaticType::JS_TYPE_NONE);
+                directSetLvalue(c, 2, d);
+                c->lastKind = 1;
             }
-        } else if (tok == '[' && !no_index) {
-            if (!d_next(c))
+        } else if (token == '[' && !noIndex) {
+            if (!directNext(c))
                 return false;
-            D_TRY(d_expr(c, d + 1));
-            D_TRY(d_expect(c, ']'));
-            c->pos = mpos;
+            D_TRY(directExpression(c, d + 1));
+            D_TRY(directExpect(c, ']'));
+            c->position = mpos;
             {
-                JSStaticType ta = d_ty(c, d), ti = d_ty(c, d + 1);
-                c->lv_obj = ta;
-                c->lv_idx = ti;
+                JSStaticType ta = directTy(c, d), ti = directTy(c, d + 1);
+                c->lvalueObject = ta;
+                c->lvalueIndex = ti;
                 if (ti == JSStaticType::JS_TYPE_I32 && ta == JSStaticType::JS_TYPE_F64ARR) {
-                    d_op(c, IROp::unbox_i32, D_TI(0), d_temp(c, d + 1));
-                    d_op(c, IROp::getel_f64, D_TF(0), t, D_TI(0));
-                    d_op(c, IROp::box_f64, t, D_TF(0));
-                    d_setty(c, d, JSStaticType::JS_TYPE_F64);
+                    directOperation(c, IROp::unbox_i32, D_TI(0), directTemporary(c, d + 1));
+                    directOperation(c, IROp::getel_f64, D_TF(0), t, D_TI(0));
+                    directOperation(c, IROp::box_f64, t, D_TF(0));
+                    directSetty(c, d, JSStaticType::JS_TYPE_F64);
                 } else if (ti == JSStaticType::JS_TYPE_I32 && ta == JSStaticType::JS_TYPE_I32ARR) {
-                    d_op(c, IROp::unbox_i32, D_TI(0), d_temp(c, d + 1));
-                    d_op(c, IROp::getel_i32, D_TI(1), t, D_TI(0));
-                    d_op(c, IROp::box_i32, t, D_TI(1));
-                    d_setty(c, d, JSStaticType::JS_TYPE_I32);
+                    directOperation(c, IROp::unbox_i32, D_TI(0), directTemporary(c, d + 1));
+                    directOperation(c, IROp::getel_i32, D_TI(1), t, D_TI(0));
+                    directOperation(c, IROp::box_i32, t, D_TI(1));
+                    directSetty(c, d, JSStaticType::JS_TYPE_I32);
                 } else {
-                    d_op(c, IROp::getidx_any, t, t, d_temp(c, d + 1));
-                    d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+                    directOperation(c, IROp::getidx_any, t, t, directTemporary(c, d + 1));
+                    directSetty(c, d, JSStaticType::JS_TYPE_NONE);
                 }
             }
-            d_set_lv(c, 3, d);
-            c->last_kind = 2;
-        } else if (tok == '(' || (tok == TOK_TEMPLATE && lchain == IR_NO_LABEL)) {
-            uint32_t argc;
+            directSetLvalue(c, 3, d);
+            c->lastKind = 2;
+        } else if (token == '(' || (token == TOK_TEMPLATE && lchain == IR_NO_LABEL)) {
+            uint32_t argumentCount;
             bool method = false;
-            uint32_t callpos = c->pos; /* the call is reported at its parenthesis */
-            DInst *last = c->D->ninsts > 0 ? &c->D->insts[c->D->ninsts - 1] : NULL;
-            auto args = [&](int base, bool *spread_out) {
-                if (tok == TOK_TEMPLATE) {
-                    *spread_out = false;
-                    return d_template_args(c, base, &argc);
+            uint32_t callpos = c->position; /* the call is reported at its parenthesis */
+            DInst *last = c->D->ninsts > 0 ? &c->D->instructions[c->D->ninsts - 1] : NULL;
+            auto arguments = [&](int base, bool *spreadOut) {
+                if (token == TOK_TEMPLATE) {
+                    *spreadOut = false;
+                    return directTemplateArguments(c, base, &argumentCount);
                 }
-                return d_args(c, base, &argc, spread_out);
+                return directArguments(c, base, &argumentCount, spreadOut);
             };
-            if (tok == '(' && !d_next(c))
+            if (token == '(' && !directNext(c))
                 return false;
-            if (tok == '(' && last && last->kind == DK_VGET && last->a == t && (JSAtom)last->imm == JS_ATOM_eval &&
-                lchain == IR_NO_LABEL && !opt_call && c->last_kind == 0 && c->paren_end != c->D->ninsts) {
+            if (token == '(' && last && last->kind == DK_VGET && last->a == t && (JSAtom)last->imm == JS_ATOM_eval &&
+                lchain == IR_NO_LABEL && !optCall && c->lastKind == 0 && c->parenEnd != c->D->ninsts) {
                 /* a direct eval: the code sees the variables of the scope of the call */
-                bool sp = false;
+                bool stackPointer = false;
                 last->thisreg = 0;
-                d_setty(c, d, JSStaticType::JS_TYPE_NONE);
-                D_TRY(d_args(c, d + 1, &argc, &sp));
-                c->pos = callpos;
-                if (sp)
-                    d_imm(c, IROp::evalapply_any, t, IR_NO_REG, c->cur_scope);
+                directSetty(c, d, JSStaticType::JS_TYPE_NONE);
+                D_TRY(directArguments(c, d + 1, &argumentCount, &stackPointer));
+                c->position = callpos;
+                if (stackPointer)
+                    directImm(c, IROp::evalapply_any, t, IR_NO_REG, c->currentScope);
                 else
-                    d_imm(c, IROp::evalcall_any, t, IR_NO_REG, (int32_t)(argc | ((uint32_t)c->cur_scope << 16)));
+                    directImm(c, IROp::evalcall_any, t, IR_NO_REG, (int32_t)(argumentCount | ((uint32_t)c->currentScope << 16)));
                 c->lv.kind = 0;
-                c->last_kind = 0;
-                c->last_end = c->D->ninsts;
+                c->lastKind = 0;
+                c->lastEnd = c->D->ninsts;
                 continue;
             }
-            if (tok == '(' && last && last->kind == DK_VGET && last->a == t && (JSAtom)last->imm == JS_ATOM_eval && !opt_call && c->paren_end != c->D->ninsts)
-                return d_bail(c, "direct eval form");
+            if (token == '(' && last && last->kind == DK_VGET && last->a == t && (JSAtom)last->imm == JS_ATOM_eval && !optCall && c->parenEnd != c->D->ninsts)
+                return directBail(c, "direct eval form");
             uint64_t csig = 0;
             JSAtom cname = JS_ATOM_NULL;
             bool wcall = false;
             if (last && last->kind == DK_VGET && last->a == t) {
-                if (has_with_scope(c->fd, c->cur_scope)) {
+                if (hasWithScope(c->functionDefinition, c->currentScope)) {
                     /* a binding found in a with object is called with that object as this */
                     last->thisreg = 2;
                     wcall = method = true;
                 } else {
                     last->thisreg = 1; /* a call target: phase 2 checks the signature */
-                    last->sig = csig = d_callee_sig(c, cname = (JSAtom)last->imm);
+                    last->sig = csig = directCalleeSignature(c, cname = (JSAtom)last->imm);
                 }
             }
-            d_setty(c, d, JSStaticType::JS_TYPE_NONE);
-            if (c->last_kind == 4) {
+            directSetty(c, d, JSStaticType::JS_TYPE_NONE);
+            if (c->lastKind == 4) {
                 method = true; /* a parenthesized optional chain: this and the function are in place */
-            } else if (c->last_kind != 0 && last && c->D->ninsts == c->last_end && last->kind == DK_PLAIN &&
+            } else if (c->lastKind != 0 && last && c->D->ninsts == c->lastEnd && last->kind == DK_PLAIN &&
                 last->a == t) {
                 /* the callee is a property: keep the object as the this value */
-                last->a = d_temp(c, d + 1);
-                if (c->last_kind == 2)
-                    last->c = d_temp(c, d + 1);
+                last->a = directTemporary(c, d + 1);
+                if (c->lastKind == 2)
+                    last->c = directTemporary(c, d + 1);
                 method = true;
             }
             bool spread = false;
-            if (opt_call)
-                chain_test(method && !wcall ? d_temp(c, d + 1) : t);
+            if (optCall)
+                chainTest(method && !wcall ? directTemporary(c, d + 1) : t);
             if (method) {
-                D_TRY(args(d + 2, &spread));
+                D_TRY(arguments(d + 2, &spread));
                 if (spread && wcall) {
                     /* func, this, array are in place */
                 } else if (spread) {
                     /* func, this, array */
-                    d_op(c, IROp::mov_any, d_temp(c, d + 3), t);
-                    d_op(c, IROp::mov_any, t, d_temp(c, d + 1));
-                    d_op(c, IROp::mov_any, d_temp(c, d + 1), d_temp(c, d + 3));
+                    directOperation(c, IROp::mov_any, directTemporary(c, d + 3), t);
+                    directOperation(c, IROp::mov_any, t, directTemporary(c, d + 1));
+                    directOperation(c, IROp::mov_any, directTemporary(c, d + 1), directTemporary(c, d + 3));
                 } else if (wcall) {
-                    c->pos = callpos;
-                    d_call(c, IROp::callm, t, t, d_temp(c, d + 1), d_temp(c, d + 2), argc);
+                    c->position = callpos;
+                    directCall(c, IROp::callm, t, t, directTemporary(c, d + 1), directTemporary(c, d + 2), argumentCount);
                 } else {
-                    c->pos = callpos;
-                    d_call(c, IROp::callm, t, d_temp(c, d + 1), t, d_temp(c, d + 2), argc);
+                    c->position = callpos;
+                    directCall(c, IROp::callm, t, directTemporary(c, d + 1), t, directTemporary(c, d + 2), argumentCount);
                 }
             } else {
-                D_TRY(args(d + 1, &spread));
+                D_TRY(arguments(d + 1, &spread));
                 if (spread) {
-                    d_op(c, IROp::mov_any, d_temp(c, d + 2), d_temp(c, d + 1));
-                    d_op(c, IROp::ld_undef, d_temp(c, d + 1));
+                    directOperation(c, IROp::mov_any, directTemporary(c, d + 2), directTemporary(c, d + 1));
+                    directOperation(c, IROp::ld_undef, directTemporary(c, d + 1));
                 } else {
-                    c->pos = callpos;
-                    d_call(c, IROp::call, t, t, IR_NO_REG, d_temp(c, d + 1), argc);
+                    c->position = callpos;
+                    directCall(c, IROp::call, t, t, IR_NO_REG, directTemporary(c, d + 1), argumentCount);
                 }
             }
             if (spread) {
-                c->pos = callpos;
-                d_imm(c, IROp::applyfn, t, t, 0);
+                c->position = callpos;
+                directImm(c, IROp::applyfn, t, t, 0);
             }
             if (csig && !method) {
                 /* a proven argument error is reported by the stack path */
                 int np = (int)((csig >> 4) & 15);
                 for (int i = 0; i < np && !spread; i++) {
                     JSStaticType pt = (JSStaticType)((csig >> (8 + 4 * i)) & 15);
-                    JSStaticType at = i < (int)argc ? d_ty(c, d + 1 + i) : JSStaticType::JS_TYPE_NONE;
-                    if (tp_arg_mismatch(pt, at) || (pt != JSStaticType::JS_TYPE_NONE && i >= (int)argc)) {
-                        JSFunctionDef *fd = c->fd;
+                    JSStaticType at = i < (int)argumentCount ? directTy(c, d + 1 + i) : JSStaticType::JS_TYPE_NONE;
+                    if (tpArgumentMismatch(pt, at) || (pt != JSStaticType::JS_TYPE_NONE && i >= (int)argumentCount)) {
+                        JSFunctionDef *functionDefinition = c->functionDefinition;
                         char fbuf[ATOM_GET_STR_BUF_SIZE], vbuf[ATOM_GET_STR_BUF_SIZE];
-                        const char *fname = fd->func_name == JS_ATOM_NULL ? "<anonymous>" : JS_AtomGetStr(c->ctx, fbuf, sizeof(fbuf), fd->func_name);
-                        const char *vname = JS_AtomGetStr(c->ctx, vbuf, sizeof(vbuf), cname);
-                        const uint8_t *ep = callpos > 0 ? s->buf_start + (callpos - 1) : s->token.ptr;
+                        const char *fname = functionDefinition->func_name == JS_ATOM_NULL ? "<anonymous>" : JS_AtomGetStr(c->context, fbuf, sizeof(fbuf), functionDefinition->func_name);
+                        const char *vname = JS_AtomGetStr(c->context, vbuf, sizeof(vbuf), cname);
+                        const uint8_t *ep = callpos > 0 ? s->buf_start + (callpos - 1) : s->token.pointer;
                         c->hard = true;
-                        if (i >= (int)argc)
-                            js_parse_error_pos(s, ep, "type error in '%s': missing argument %d in the call of '%s'",
+                        if (i >= (int)argumentCount)
+                            jsParseErrorPosition(s, ep, "type error in '%s': missing argument %d in the call of '%s'",
                                                fname, i + 1, vname);
                         else
-                            js_parse_error_pos(s, ep, "type error in '%s': cannot pass %s as argument %d of '%s' (%s parameter%s)",
-                                               fname, tp_type_name(at), i + 1, vname, tp_type_name(pt),
+                            jsParseErrorPosition(s, ep, "type error in '%s': cannot pass %s as argument %d of '%s' (%s parameter%s)",
+                                               fname, tpTypeName(at), i + 1, vname, tpTypeName(pt),
                                                pt == JSStaticType::JS_TYPE_I32 && at == JSStaticType::JS_TYPE_F64 ? ", use | 0 to convert" : "");
                         return false;
                     }
                 }
-                d_setty(c, d, (JSStaticType)(csig & 15));
+                directSetty(c, d, (JSStaticType)(csig & 15));
             }
             c->lv.kind = 0;
-            c->last_kind = 0;
-            c->call_end = (uint32_t)c->D->ninsts;
-        } else if ((tok == TOK_INC || tok == TOK_DEC) && !s->got_lf) {
-            IROp op = tok == TOK_INC ? IROp::inc_any : IROp::dec_any;
-            if (!d_lv_valid(c, d) && c->call_end == (uint32_t)c->D->ninsts) {
+            c->lastKind = 0;
+            c->callEnd = (uint32_t)c->D->ninsts;
+        } else if ((token == TOK_INC || token == TOK_DEC) && !s->gotLf) {
+            IROp op = token == TOK_INC ? IROp::inc_any : IROp::dec_any;
+            if (!directLvalueValid(c, d) && c->callEnd == (uint32_t)c->D->ninsts) {
                 /* Annex B: a call as the operand throws a ReferenceError once evaluated */
-                d_call_target_throw(c, t);
-                d_setty(c, d, JSStaticType::JS_TYPE_NONE);
-                if (!d_next(c)) return false;
+                directCallTargetThrow(c, t);
+                directSetty(c, d, JSStaticType::JS_TYPE_NONE);
+                if (!directNext(c)) return false;
                 continue;
             }
-            if (!d_lv_valid(c, d))
-                return d_bail(c, "bad postfix operand");
-            if (!tp_is_num(d_ty(c, d)))
-                d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+            if (!directLvalueValid(c, d))
+                return directBail(c, "bad postfix operand");
+            if (!tpIsNumber(directTy(c, d)))
+                directSetty(c, d, JSStaticType::JS_TYPE_NONE);
             if (c->lv.kind == 1) {
                 /* VGET t; t = ToNumeric(t); u = t + 1; store u */
                 JSCodegen *D = c->D;
-                DInst *g = &D->insts[D->ninsts - 1];
+                DInst *g = &D->instructions[D->ninsts - 1];
                 JSAtom atom = (JSAtom)g->imm;
-                if (has_with_scope(c->fd, (int)g->b)) {
+                if (hasWithScope(c->functionDefinition, (int)g->b)) {
                     /* the reference is resolved once: t, t + 1 */
                     g->c = 3;
-                    d_op(c, IROp::getrefv_any, d_temp(c, d + 2), t, d_temp(c, d + 1));
-                    d_op(c, IROp::tonum_any, d_temp(c, d + 2), d_temp(c, d + 2));
-                    d_op(c, op, d_temp(c, d + 3), d_temp(c, d + 2));
-                    d_op(c, IROp::putrefv_any, t, d_temp(c, d + 1), d_temp(c, d + 3));
-                    d_op(c, IROp::mov_any, t, d_temp(c, d + 2));
+                    directOperation(c, IROp::getrefv_any, directTemporary(c, d + 2), t, directTemporary(c, d + 1));
+                    directOperation(c, IROp::tonum_any, directTemporary(c, d + 2), directTemporary(c, d + 2));
+                    directOperation(c, op, directTemporary(c, d + 3), directTemporary(c, d + 2));
+                    directOperation(c, IROp::putrefv_any, t, directTemporary(c, d + 1), directTemporary(c, d + 3));
+                    directOperation(c, IROp::mov_any, t, directTemporary(c, d + 2));
                 } else {
-                    d_op(c, IROp::tonum_any, t, t);
-                    d_op(c, op, d_temp(c, d + 1), t);
-                    d_vput(c, d_temp(c, d + 1), atom, 0);
-                    d_ns_mirror(c, atom, d + 2);
+                    directOperation(c, IROp::tonum_any, t, t);
+                    directOperation(c, op, directTemporary(c, d + 1), t);
+                    directVput(c, directTemporary(c, d + 1), atom, 0);
+                    directNanosecondsMirror(c, atom, d + 2);
                 }
             } else if (c->lv.kind == 2) {
-                DInst *g = &c->D->insts[c->D->ninsts - 1];
+                DInst *g = &c->D->instructions[c->D->ninsts - 1];
                 uint32_t k = g->k; bool pv = g->op == (uint16_t)IROp::getpriv_any;
-                g->a = d_temp(c, d + 1); /* keep the object in t */
-                d_op(c, IROp::tonum_any, d_temp(c, d + 1), d_temp(c, d + 1));
-                d_op(c, op, d_temp(c, d + 2), d_temp(c, d + 1));
-                d_setm(c, pv, t, d_temp(c, d + 2), k);
-                d_op(c, IROp::mov_any, t, d_temp(c, d + 1));
-            } else if (c->lv.kind == 3 && d_getidx_rmw(c, d)) {
-                c->D->insts[c->D->ninsts - 1].a = d_temp(c, d + 2);
-                d_op(c, IROp::tonum_any, d_temp(c, d + 2), d_temp(c, d + 2));
-                d_op(c, op, d_temp(c, d + 3), d_temp(c, d + 2));
-                d_op(c, IROp::setidx_any, t, d_temp(c, d + 1), d_temp(c, d + 3));
-                d_op(c, IROp::mov_any, t, d_temp(c, d + 2));
-            } else if (c->lv.kind == 5 && c->D->insts[c->D->ninsts - 1].op == (uint16_t)IROp::getsuperval_any) {
-                c->D->insts[c->D->ninsts - 1].a = d_temp(c, d + 4);
-                d_op(c, IROp::tonum_any, d_temp(c, d + 4), d_temp(c, d + 4));
-                d_op(c, op, d_temp(c, d + 3), d_temp(c, d + 4));
-                d_op(c, IROp::putsuperval_any, t);
-                d_op(c, IROp::mov_any, t, d_temp(c, d + 4));
+                g->a = directTemporary(c, d + 1); /* keep the object in t */
+                directOperation(c, IROp::tonum_any, directTemporary(c, d + 1), directTemporary(c, d + 1));
+                directOperation(c, op, directTemporary(c, d + 2), directTemporary(c, d + 1));
+                directSetm(c, pv, t, directTemporary(c, d + 2), k);
+                directOperation(c, IROp::mov_any, t, directTemporary(c, d + 1));
+            } else if (c->lv.kind == 3 && directGetidxRmw(c, d)) {
+                c->D->instructions[c->D->ninsts - 1].a = directTemporary(c, d + 2);
+                directOperation(c, IROp::tonum_any, directTemporary(c, d + 2), directTemporary(c, d + 2));
+                directOperation(c, op, directTemporary(c, d + 3), directTemporary(c, d + 2));
+                directOperation(c, IROp::setidx_any, t, directTemporary(c, d + 1), directTemporary(c, d + 3));
+                directOperation(c, IROp::mov_any, t, directTemporary(c, d + 2));
+            } else if (c->lv.kind == 5 && c->D->instructions[c->D->ninsts - 1].op == (uint16_t)IROp::getsuperval_any) {
+                c->D->instructions[c->D->ninsts - 1].a = directTemporary(c, d + 4);
+                directOperation(c, IROp::tonum_any, directTemporary(c, d + 4), directTemporary(c, d + 4));
+                directOperation(c, op, directTemporary(c, d + 3), directTemporary(c, d + 4));
+                directOperation(c, IROp::putsuperval_any, t);
+                directOperation(c, IROp::mov_any, t, directTemporary(c, d + 4));
             } else {
-                return d_bail(c, "postfix on an index");
+                return directBail(c, "postfix on an index");
             }
             c->lv.kind = 0;
-            c->last_kind = 0;
-            if (!d_next(c))
+            c->lastKind = 0;
+            if (!directNext(c))
                 return false;
         } else {
             break;
         }
-        c->last_end = c->D->ninsts;
+        c->lastEnd = c->D->ninsts;
         if (c->why || c->hard)
             return false;
     }
     if (lchain != IR_NO_LABEL) {
-        uint32_t lend = d_label(c);
+        uint32_t lend = directLabel(c);
         if (del) {
             /* 'delete a?.b': the last access is the deletion, true when the chain is cut short */
             JSCodegen *D = c->D;
-            DInst *g = D->ninsts > 0 ? &D->insts[D->ninsts - 1] : NULL;
-            if (d_lv_valid(c, d) && c->lv.kind == 2 && g && g->kind == DK_PLAIN &&
+            DInst *g = D->ninsts > 0 ? &D->instructions[D->ninsts - 1] : NULL;
+            if (directLvalueValid(c, d) && c->lv.kind == 2 && g && g->kind == DK_PLAIN &&
                 g->op == (uint16_t)IROp::getf_any && g->a == t && g->b == t) {
                 JSAtom atom = (JSAtom)D->consts[g->k].payload;
-                JSValue kv = c->ctx->AtomToString(atom);
-                int idx;
-                if (JS_IsException(kv)) { c->hard = true; return d_bail(c, "out of memory"); }
-                idx = cpool_add(s, kv);
-                if (idx < 0) { c->hard = true; return d_bail(c, "out of memory"); }
+                JSValue kv = c->context->AtomToString(atom);
+                int index;
+                if (JS_IsException(kv)) { c->hard = true; return directBail(c, "out of memory"); }
+                index = constantPoolAdd(s, kv);
+                if (index < 0) { c->hard = true; return directBail(c, "out of memory"); }
                 D->ninsts--;
-                d_ldk_cpool(c, d_temp(c, d + 1), idx);
-                d_op(c, IROp::delete_any, D_BT, t, d_temp(c, d + 1));
-            } else if (d_lv_valid(c, d) && c->lv.kind == 3 && d_last_getidx(c, d)) {
+                directLdkConstantPool(c, directTemporary(c, d + 1), index);
+                directOperation(c, IROp::delete_any, D_BT, t, directTemporary(c, d + 1));
+            } else if (directLvalueValid(c, d) && c->lv.kind == 3 && directLastGetidx(c, d)) {
                 c->D->ninsts--;
-                d_op(c, IROp::delete_any, D_BT, t, d_temp(c, d + 1));
-            } else if (!d_lv_valid(c, d) && c->call_end == (uint32_t)D->ninsts) {
+                directOperation(c, IROp::delete_any, D_BT, t, directTemporary(c, d + 1));
+            } else if (!directLvalueValid(c, d) && c->callEnd == (uint32_t)D->ninsts) {
                 /* 'delete a?.()': the call is evaluated and the result is true */
-                d_ldk_bool(c, t, true);
-                d_jump(c, IROp::jmp, IR_NO_REG, lend);
-                d_bind(c, lchain);
-                d_ldk_bool(c, t, true);
-                d_bind(c, lend);
-                d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+                directLdkBool(c, t, true);
+                directJump(c, IROp::jmp, IR_NO_REG, lend);
+                directBind(c, lchain);
+                directLdkBool(c, t, true);
+                directBind(c, lend);
+                directSetty(c, d, JSStaticType::JS_TYPE_NONE);
                 c->lv.kind = 0;
-                c->last_kind = 0;
-                c->delete_done = true;
+                c->lastKind = 0;
+                c->deleteDone = true;
                 return true;
             } else {
-                return d_bail(c, "delete of an optional chain");
+                return directBail(c, "delete of an optional chain");
             }
-            d_op(c, IROp::box_boolean, t, D_BT);
-            d_jump(c, IROp::jmp, IR_NO_REG, lend);
-            d_bind(c, lchain);
-            d_ldk_bool(c, t, true);
-            d_bind(c, lend);
-            d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+            directOperation(c, IROp::box_boolean, t, D_BT);
+            directJump(c, IROp::jmp, IR_NO_REG, lend);
+            directBind(c, lchain);
+            directLdkBool(c, t, true);
+            directBind(c, lend);
+            directSetty(c, d, JSStaticType::JS_TYPE_NONE);
             c->lv.kind = 0;
-            c->last_kind = 0;
-            c->delete_done = true;
+            c->lastKind = 0;
+            c->deleteDone = true;
             return true;
         }
         bool split = false;
         {
             /* '(a?.b)(x)': the callee is split in the this value (t) and the function (d + 1) */
-            DInst *g = c->D->ninsts > 0 ? &c->D->insts[c->D->ninsts - 1] : NULL;
-            if (c->last_kind != 0 && s->token.val == ')' && !c->expr_comma &&
-                d_call_follows(s) &&
-                c->D->ninsts == c->last_end && g && g->kind == DK_PLAIN && g->a == t) {
-                g->a = d_temp(c, d + 1);
-                if (c->last_kind == 2)
-                    g->c = d_temp(c, d + 1);
+            DInst *g = c->D->ninsts > 0 ? &c->D->instructions[c->D->ninsts - 1] : NULL;
+            if (c->lastKind != 0 && s->token.value == ')' && !c->expressionComma &&
+                directCallFollows(s) &&
+                c->D->ninsts == c->lastEnd && g && g->kind == DK_PLAIN && g->a == t) {
+                g->a = directTemporary(c, d + 1);
+                if (c->lastKind == 2)
+                    g->c = directTemporary(c, d + 1);
                 split = true;
             }
         }
-        d_jump(c, IROp::jmp, IR_NO_REG, lend);
-        d_bind(c, lchain);
-        d_op(c, IROp::ld_undef, t);
+        directJump(c, IROp::jmp, IR_NO_REG, lend);
+        directBind(c, lchain);
+        directOperation(c, IROp::ld_undef, t);
         if (split)
-            d_op(c, IROp::ld_undef, d_temp(c, d + 1));
-        d_bind(c, lend);
-        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+            directOperation(c, IROp::ld_undef, directTemporary(c, d + 1));
+        directBind(c, lend);
+        directSetty(c, d, JSStaticType::JS_TYPE_NONE);
         c->lv.kind = 0;
-        c->chain_kind = split ? 4 : c->last_kind;
-        c->last_kind = 0;
-        c->chain_end_at = c->D->ninsts;
+        c->chainKind = split ? 4 : c->lastKind;
+        c->lastKind = 0;
+        c->chainEndAt = c->D->ninsts;
     }
     return true;
 }
 
-static bool d_binary(DCtx *c, int d, int minprec);
+static bool directBinary(DCtx *c, int d, int minprec);
 
-static bool d_unary(DCtx *c, int d)
+static bool directUnary(DCtx *c, int d)
 {
     JSParseState *s = c->s;
-    uint32_t t = d_temp(c, d);
-    int tok = s->token.val;
-    uint32_t oppos = (uint32_t)(s->token.ptr - s->buf_start) + 1; /* errors are reported at the operator */
+    uint32_t t = directTemporary(c, d);
+    int token = s->token.value;
+    uint32_t oppos = (uint32_t)(s->token.pointer - s->buf_start) + 1; /* errors are reported at the operator */
 
     if (++c->depth > 150) {
         c->depth--;
-        return d_bail(c, "nesting too deep");
+        return directBail(c, "nesting too deep");
     }
     bool ok = true;
-    switch (tok) {
+    switch (token) {
     case '-': case '+': case '~': {
-        if (!d_next(c)) { ok = false; break; }
-        if (!d_unary(c, d)) { ok = false; break; }
+        if (!directNext(c)) { ok = false; break; }
+        if (!directUnary(c, d)) { ok = false; break; }
         {
             JSCodegen *D = c->D;
-            DInst *last = D->ninsts > 0 ? &D->insts[D->ninsts - 1] : NULL;
-            JSStaticType ot = d_ty(c, d);
-            if (tok == '-' && last && last->kind == DK_PLAIN && last->op == (uint16_t)IROp::ldk_any &&
-                last->a == t && last->k == c->lit_k && ot == JSStaticType::JS_TYPE_I32 &&
+            DInst *last = D->ninsts > 0 ? &D->instructions[D->ninsts - 1] : NULL;
+            JSStaticType ot = directTy(c, d);
+            if (token == '-' && last && last->kind == DK_PLAIN && last->op == (uint16_t)IROp::ldk_any &&
+                last->a == t && last->k == c->litK && ot == JSStaticType::JS_TYPE_I32 &&
                 D->consts[last->k].kind == ConstKind::value) {
                 /* -literal is a literal (like the constant folding of the stack path) */
                 int32_t v = (int32_t)(uint32_t)D->consts[last->k].payload;
                 if (v != 0 && v != INT32_MIN) {
                     D->ninsts--;
-                    d_ldk_int(c, t, -v);
-                    c->lit_k = D->insts[D->ninsts - 1].k;
-                    c->lv.kind = 0; c->last_kind = 0;
+                    directLdkInt(c, t, -v);
+                    c->litK = D->instructions[D->ninsts - 1].k;
+                    c->lv.kind = 0; c->lastKind = 0;
                     break;
                 }
             }
-            c->pos = oppos;
-            d_op(c, tok == '-' ? IROp::neg_any : tok == '+' ? IROp::plus_any : IROp::bnot_any, t, t);
-            d_setty(c, d, tok == '+' ? (ot == JSStaticType::JS_TYPE_I32 ? JSStaticType::JS_TYPE_I32 : JSStaticType::JS_TYPE_F64) :
-                    tok == '~' ? (tp_is_num(ot) ? JSStaticType::JS_TYPE_I32 : JSStaticType::JS_TYPE_NONE) :
-                    tp_is_int(ot) ? JSStaticType::JS_TYPE_INT : tp_is_num(ot) ? JSStaticType::JS_TYPE_F64 : JSStaticType::JS_TYPE_NONE);
+            c->position = oppos;
+            directOperation(c, token == '-' ? IROp::neg_any : token == '+' ? IROp::plus_any : IROp::bnot_any, t, t);
+            directSetty(c, d, token == '+' ? (ot == JSStaticType::JS_TYPE_I32 ? JSStaticType::JS_TYPE_I32 : JSStaticType::JS_TYPE_F64) :
+                    token == '~' ? (tpIsNumber(ot) ? JSStaticType::JS_TYPE_I32 : JSStaticType::JS_TYPE_NONE) :
+                    tpIsInt(ot) ? JSStaticType::JS_TYPE_INT : tpIsNumber(ot) ? JSStaticType::JS_TYPE_F64 : JSStaticType::JS_TYPE_NONE);
         }
-        c->lv.kind = 0; c->last_kind = 0;
+        c->lv.kind = 0; c->lastKind = 0;
         break;
     }
     case '!':
-        if (!d_next(c) || !d_unary(c, d)) { ok = false; break; }
-        c->pos = oppos;
-        d_op(c, IROp::lnot_any, D_BT, t);
-        d_op(c, IROp::box_boolean, t, D_BT);
-        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
-        c->lv.kind = 0; c->last_kind = 0;
+        if (!directNext(c) || !directUnary(c, d)) { ok = false; break; }
+        c->position = oppos;
+        directOperation(c, IROp::lnot_any, D_BT, t);
+        directOperation(c, IROp::box_boolean, t, D_BT);
+        directSetty(c, d, JSStaticType::JS_TYPE_NONE);
+        c->lv.kind = 0; c->lastKind = 0;
         break;
     case TOK_VOID:
-        if (!d_next(c) || !d_unary(c, d)) { ok = false; break; }
-        d_op(c, IROp::ld_undef, t);
-        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
-        c->lv.kind = 0; c->last_kind = 0;
+        if (!directNext(c) || !directUnary(c, d)) { ok = false; break; }
+        directOperation(c, IROp::ld_undef, t);
+        directSetty(c, d, JSStaticType::JS_TYPE_NONE);
+        c->lv.kind = 0; c->lastKind = 0;
         break;
     case TOK_TYPEOF: {
-        if (!d_next(c) || !d_unary(c, d)) { ok = false; break; }
+        if (!directNext(c) || !directUnary(c, d)) { ok = false; break; }
         JSCodegen *D = c->D;
-        if (d_lv_valid(c, d) && c->lv.kind == 1 && D->ninsts > 0 &&
-            D->insts[D->ninsts - 1].kind == DK_VGET) {
-            D->insts[D->ninsts - 1].c = 1; /* typeof of an unresolvable name does not throw */
+        if (directLvalueValid(c, d) && c->lv.kind == 1 && D->ninsts > 0 &&
+            D->instructions[D->ninsts - 1].kind == DK_VGET) {
+            D->instructions[D->ninsts - 1].c = 1; /* typeof of an unresolvable name does not throw */
         }
-        d_op(c, IROp::typeof_any, t, t);
-        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
-        c->lv.kind = 0; c->last_kind = 0;
+        directOperation(c, IROp::typeof_any, t, t);
+        directSetty(c, d, JSStaticType::JS_TYPE_NONE);
+        c->lv.kind = 0; c->lastKind = 0;
         break;
     }
     case TOK_INC: case TOK_DEC: {
-        IROp op = tok == TOK_INC ? IROp::inc_any : IROp::dec_any;
-        if (!d_next(c) || !d_unary(c, d)) { ok = false; break; }
-        if (!d_lv_valid(c, d) && c->call_end == (uint32_t)c->D->ninsts) {
-            d_call_target_throw(c, d_temp(c, d));
-            d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+        IROp op = token == TOK_INC ? IROp::inc_any : IROp::dec_any;
+        if (!directNext(c) || !directUnary(c, d)) { ok = false; break; }
+        if (!directLvalueValid(c, d) && c->callEnd == (uint32_t)c->D->ninsts) {
+            directCallTargetThrow(c, directTemporary(c, d));
+            directSetty(c, d, JSStaticType::JS_TYPE_NONE);
             break;
         }
-        if (!d_lv_valid(c, d)) { ok = d_bail(c, "bad prefix operand"); break; }
+        if (!directLvalueValid(c, d)) { ok = directBail(c, "bad prefix operand"); break; }
         {
-            JSStaticType ot = d_ty(c, d);
-            d_setty(c, d, tp_is_int(ot) ? JSStaticType::JS_TYPE_INT : tp_is_num(ot) ? JSStaticType::JS_TYPE_F64 : JSStaticType::JS_TYPE_NONE);
-            if (c->lv.kind == 1 && c->D->ninsts > 0 && c->D->insts[c->D->ninsts - 1].kind == DK_VGET &&
-                (JSStaticType)c->D->insts[c->D->ninsts - 1].argc == JSStaticType::JS_TYPE_I32)
-                d_setty(c, d, JSStaticType::JS_TYPE_I32); /* the checked value of an i32 variable */
+            JSStaticType ot = directTy(c, d);
+            directSetty(c, d, tpIsInt(ot) ? JSStaticType::JS_TYPE_INT : tpIsNumber(ot) ? JSStaticType::JS_TYPE_F64 : JSStaticType::JS_TYPE_NONE);
+            if (c->lv.kind == 1 && c->D->ninsts > 0 && c->D->instructions[c->D->ninsts - 1].kind == DK_VGET &&
+                (JSStaticType)c->D->instructions[c->D->ninsts - 1].argumentCount == JSStaticType::JS_TYPE_I32)
+                directSetty(c, d, JSStaticType::JS_TYPE_I32); /* the checked value of an i32 variable */
         }
-        c->pos = oppos;
+        c->position = oppos;
         if (c->lv.kind == 1) {
             JSCodegen *D = c->D;
-            JSAtom atom = (JSAtom)D->insts[D->ninsts - 1].imm;
-            if (has_with_scope(c->fd, (int)D->insts[D->ninsts - 1].b)) {
-                D->insts[D->ninsts - 1].c = 3;
-                d_op(c, IROp::getrefv_any, d_temp(c, d + 2), t, d_temp(c, d + 1));
-                d_op(c, op, d_temp(c, d + 2), d_temp(c, d + 2));
-                d_op(c, IROp::putrefv_any, t, d_temp(c, d + 1), d_temp(c, d + 2));
-                d_op(c, IROp::mov_any, t, d_temp(c, d + 2));
+            JSAtom atom = (JSAtom)D->instructions[D->ninsts - 1].imm;
+            if (hasWithScope(c->functionDefinition, (int)D->instructions[D->ninsts - 1].b)) {
+                D->instructions[D->ninsts - 1].c = 3;
+                directOperation(c, IROp::getrefv_any, directTemporary(c, d + 2), t, directTemporary(c, d + 1));
+                directOperation(c, op, directTemporary(c, d + 2), directTemporary(c, d + 2));
+                directOperation(c, IROp::putrefv_any, t, directTemporary(c, d + 1), directTemporary(c, d + 2));
+                directOperation(c, IROp::mov_any, t, directTemporary(c, d + 2));
             } else {
-                d_op(c, op, t, t);
-                d_vput(c, t, atom, 0);
-                d_ns_mirror(c, atom, d + 1);
+                directOperation(c, op, t, t);
+                directVput(c, t, atom, 0);
+                directNanosecondsMirror(c, atom, d + 1);
             }
         } else if (c->lv.kind == 2) {
-            DInst *g = &c->D->insts[c->D->ninsts - 1];
+            DInst *g = &c->D->instructions[c->D->ninsts - 1];
             uint32_t k = g->k; bool pv = g->op == (uint16_t)IROp::getpriv_any;
-            g->a = d_temp(c, d + 1);
-            d_op(c, op, d_temp(c, d + 1), d_temp(c, d + 1));
-            d_setm(c, pv, t, d_temp(c, d + 1), k);
-            d_op(c, IROp::mov_any, t, d_temp(c, d + 1));
-        } else if (c->lv.kind == 3 && d_getidx_rmw(c, d)) {
-            c->D->insts[c->D->ninsts - 1].a = d_temp(c, d + 2);
-            d_op(c, op, d_temp(c, d + 2), d_temp(c, d + 2));
-            d_op(c, IROp::setidx_any, t, d_temp(c, d + 1), d_temp(c, d + 2));
-            d_op(c, IROp::mov_any, t, d_temp(c, d + 2));
-        } else if (c->lv.kind == 5 && c->D->insts[c->D->ninsts - 1].op == (uint16_t)IROp::getsuperval_any) {
-            c->D->insts[c->D->ninsts - 1].a = d_temp(c, d + 3);
-            d_op(c, op, d_temp(c, d + 3), d_temp(c, d + 3));
-            d_op(c, IROp::putsuperval_any, t);
-            d_op(c, IROp::mov_any, t, d_temp(c, d + 3));
+            g->a = directTemporary(c, d + 1);
+            directOperation(c, op, directTemporary(c, d + 1), directTemporary(c, d + 1));
+            directSetm(c, pv, t, directTemporary(c, d + 1), k);
+            directOperation(c, IROp::mov_any, t, directTemporary(c, d + 1));
+        } else if (c->lv.kind == 3 && directGetidxRmw(c, d)) {
+            c->D->instructions[c->D->ninsts - 1].a = directTemporary(c, d + 2);
+            directOperation(c, op, directTemporary(c, d + 2), directTemporary(c, d + 2));
+            directOperation(c, IROp::setidx_any, t, directTemporary(c, d + 1), directTemporary(c, d + 2));
+            directOperation(c, IROp::mov_any, t, directTemporary(c, d + 2));
+        } else if (c->lv.kind == 5 && c->D->instructions[c->D->ninsts - 1].op == (uint16_t)IROp::getsuperval_any) {
+            c->D->instructions[c->D->ninsts - 1].a = directTemporary(c, d + 3);
+            directOperation(c, op, directTemporary(c, d + 3), directTemporary(c, d + 3));
+            directOperation(c, IROp::putsuperval_any, t);
+            directOperation(c, IROp::mov_any, t, directTemporary(c, d + 3));
         } else {
-            ok = d_bail(c, "prefix on an index");
+            ok = directBail(c, "prefix on an index");
             break;
         }
-        c->lv.kind = 0; c->last_kind = 0;
+        c->lv.kind = 0; c->lastKind = 0;
         break;
     }
     case TOK_DELETE: {
         JSCodegen *D;
         DInst *g;
-        if (!d_next(c)) { ok = false; break; }
-        c->delete_next = s->token.val == TOK_IDENT || s->token.val == TOK_THIS || s->token.val == '(' || s->token.val == '[' ||
-                         s->token.val == '{' || s->token.val == TOK_STRING || s->token.val == TOK_NUMBER ||
-                         s->token.val == TOK_NULL || s->token.val == TOK_TRUE || s->token.val == TOK_FALSE;
-        c->delete_done = false;
-        if (!d_unary(c, d)) { c->delete_next = false; ok = false; break; }
-        c->delete_next = false;
-        if (c->delete_done) {
-            c->delete_done = false;
+        if (!directNext(c)) { ok = false; break; }
+        c->deleteNext = s->token.value == TOK_IDENT || s->token.value == TOK_THIS || s->token.value == '(' || s->token.value == '[' ||
+                         s->token.value == '{' || s->token.value == TOK_STRING || s->token.value == TOK_NUMBER ||
+                         s->token.value == TOK_NULL || s->token.value == TOK_TRUE || s->token.value == TOK_FALSE;
+        c->deleteDone = false;
+        if (!directUnary(c, d)) { c->deleteNext = false; ok = false; break; }
+        c->deleteNext = false;
+        if (c->deleteDone) {
+            c->deleteDone = false;
             break;
         }
         D = c->D;
-        g = D->ninsts > 0 ? &D->insts[D->ninsts - 1] : NULL;
-        if (d_lv_valid(c, d) && c->lv.kind == 1 && (JSAtom)D->insts[D->ninsts - 1].imm == JS_ATOM_new_target) {
-            d_ldk_bool(c, t, true); /* not a reference: delete (new.target) is true */
-        } else if (d_lv_valid(c, d) && c->lv.kind == 1) {
+        g = D->ninsts > 0 ? &D->instructions[D->ninsts - 1] : NULL;
+        if (directLvalueValid(c, d) && c->lv.kind == 1 && (JSAtom)D->instructions[D->ninsts - 1].imm == JS_ATOM_new_target) {
+            directLdkBool(c, t, true); /* not a reference: delete (new.target) is true */
+        } else if (directLvalueValid(c, d) && c->lv.kind == 1) {
             /* the read of the name becomes its deletion: false for a variable, true or the result of the
                deletion for a global */
-            D->insts[D->ninsts - 1].c = 2;
-            d_temp(c, d + 1);
-        } else if (d_lv_valid(c, d) && c->lv.kind == 2 && g && g->kind == DK_PLAIN &&
+            D->instructions[D->ninsts - 1].c = 2;
+            directTemporary(c, d + 1);
+        } else if (directLvalueValid(c, d) && c->lv.kind == 2 && g && g->kind == DK_PLAIN &&
                    g->op == (uint16_t)IROp::getf_any && g->a == t && g->b == t) {
             JSAtom atom = (JSAtom)D->consts[g->k].payload;
-            JSValue kv = c->ctx->AtomToString(atom);
-            int idx;
-            if (JS_IsException(kv)) { c->hard = true; ok = d_bail(c, "out of memory"); break; }
-            idx = cpool_add(s, kv);
-            if (idx < 0) { c->hard = true; ok = d_bail(c, "out of memory"); break; }
+            JSValue kv = c->context->AtomToString(atom);
+            int index;
+            if (JS_IsException(kv)) { c->hard = true; ok = directBail(c, "out of memory"); break; }
+            index = constantPoolAdd(s, kv);
+            if (index < 0) { c->hard = true; ok = directBail(c, "out of memory"); break; }
             D->ninsts--;
-            d_ldk_cpool(c, d_temp(c, d + 1), idx);
-            d_op(c, IROp::delete_any, D_BT, t, d_temp(c, d + 1));
-            d_op(c, IROp::box_boolean, t, D_BT);
-        } else if (d_lv_valid(c, d) && c->lv.kind == 3 && d_last_getidx(c, d)) {
+            directLdkConstantPool(c, directTemporary(c, d + 1), index);
+            directOperation(c, IROp::delete_any, D_BT, t, directTemporary(c, d + 1));
+            directOperation(c, IROp::box_boolean, t, D_BT);
+        } else if (directLvalueValid(c, d) && c->lv.kind == 3 && directLastGetidx(c, d)) {
             D->ninsts--;
-            d_op(c, IROp::delete_any, D_BT, t, d_temp(c, d + 1));
-            d_op(c, IROp::box_boolean, t, D_BT);
-        } else if (d_lv_valid(c, d) && c->lv.kind == 5 && g && g->kind == DK_PLAIN && g->op == (uint16_t)IROp::getsuperval_any) {
+            directOperation(c, IROp::delete_any, D_BT, t, directTemporary(c, d + 1));
+            directOperation(c, IROp::box_boolean, t, D_BT);
+        } else if (directLvalueValid(c, d) && c->lv.kind == 5 && g && g->kind == DK_PLAIN && g->op == (uint16_t)IROp::getsuperval_any) {
             /* delete super.x: a reference error once the operands were evaluated */
             D->ninsts--;
-            d_k(c, IROp::throwerr, t, IR_NO_REG,
-                d_const(c, ConstKind::atom, (uint64_t)JS_ATOM_NULL | ((uint64_t)JS_THROW_ERROR_DELETE_SUPER << 32)));
-        } else if (d_lv_valid(c, d)) {
-            ok = d_bail(c, "delete of a reference");
-        } else if (c->chain_end_at && c->chain_end_at == D->ninsts) {
-            ok = d_bail(c, "delete of an optional chain");
+            directK(c, IROp::throwerr, t, IR_NO_REG,
+                directConst(c, ConstKind::atom, (uint64_t)JS_ATOM_NULL | ((uint64_t)JS_THROW_ERROR_DELETE_SUPER << 32)));
+        } else if (directLvalueValid(c, d)) {
+            ok = directBail(c, "delete of a reference");
+        } else if (c->chainEndAt && c->chainEndAt == D->ninsts) {
+            ok = directBail(c, "delete of an optional chain");
         } else {
-            d_ldk_bool(c, t, true);
+            directLdkBool(c, t, true);
         }
-        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
-        c->lv.kind = 0; c->last_kind = 0;
+        directSetty(c, d, JSStaticType::JS_TYPE_NONE);
+        c->lv.kind = 0; c->lastKind = 0;
         break;
     }
     case TOK_AWAIT:
-        if (!(c->fd->func_kind & JS_FUNC_ASYNC)) {
-            ok = d_bail(c, "await outside an async function");
+        if (!(c->functionDefinition->functionKind & JS_FUNC_ASYNC)) {
+            ok = directBail(c, "await outside an async function");
             break;
         }
-        if (!d_next(c) || !d_unary(c, d)) { ok = false; break; }
-        d_imm(c, IROp::susp, t, IR_NO_REG, 0);
-        d_op(c, IROp::recv_any, t);
-        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
-        c->lv.kind = 0; c->last_kind = 0;
+        if (!directNext(c) || !directUnary(c, d)) { ok = false; break; }
+        directImm(c, IROp::susp, t, IR_NO_REG, 0);
+        directOperation(c, IROp::recv_any, t);
+        directSetty(c, d, JSStaticType::JS_TYPE_NONE);
+        c->lv.kind = 0; c->lastKind = 0;
         break;
     case TOK_PRIVATE_NAME: {
         /* #x in obj */
-        JSAtom pn = d_atom(c, s->token.u.ident.atom);
-        if (!d_next(c)) { ok = false; break; }
-        if (s->token.val != TOK_IN) { ok = d_bail(c, "unsupported expression"); break; }
-        if (!d_next(c) || !d_binary(c, d, 9)) { ok = false; break; }
-        d_priv(c, IROp::privin_any, t, t, d_const(c, ConstKind::atom, pn));
-        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
-        c->lv.kind = 0; c->last_kind = 0;
+        JSAtom pn = directAtom(c, s->token.u.identifier.atom);
+        if (!directNext(c)) { ok = false; break; }
+        if (s->token.value != TOK_IN) { ok = directBail(c, "unsupported expression"); break; }
+        if (!directNext(c) || !directBinary(c, d, 9)) { ok = false; break; }
+        directPriv(c, IROp::privin_any, t, t, directConst(c, ConstKind::atom, pn));
+        directSetty(c, d, JSStaticType::JS_TYPE_NONE);
+        c->lv.kind = 0; c->lastKind = 0;
         break;
     }
     case '<':
-        if (c->fd->js_mode & JS_MODE_TYPES) {
+        if (c->functionDefinition->jsMode & JS_MODE_TYPES) {
             /* <T>expr: the same as 'expr as T' */
             JSStaticType ty;
-            if (js_parse_type(s, &ty)) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
-            if (s->token.val != '>') { c->hard = true; ok = d_bail(c, "type assertion"); break; }
-            if (!d_next(c) || !d_unary(c, d)) { ok = false; break; }
+            if (jsParseType(s, &ty)) { c->hard = true; ok = directBail(c, "lexer error"); break; }
+            if (s->token.value != '>') { c->hard = true; ok = directBail(c, "type assertion"); break; }
+            if (!directNext(c) || !directUnary(c, d)) { ok = false; break; }
             if (ty == JSStaticType::JS_TYPE_I32) {
-                d_ldk_int(c, d_temp(c, d + 1), 0);
-                d_setty(c, d, d_binval(c, IROp::bor_any, t, d_temp(c, d + 1), d_ty(c, d), JSStaticType::JS_TYPE_I32));
+                directLdkInt(c, directTemporary(c, d + 1), 0);
+                directSetty(c, d, directBinval(c, IROp::bor_any, t, directTemporary(c, d + 1), directTy(c, d), JSStaticType::JS_TYPE_I32));
             } else if (ty == JSStaticType::JS_TYPE_F64) {
-                d_op(c, IROp::plus_any, t, t);
-                d_setty(c, d, JSStaticType::JS_TYPE_F64);
+                directOperation(c, IROp::plus_any, t, t);
+                directSetty(c, d, JSStaticType::JS_TYPE_F64);
             }
-            c->lv.kind = 0; c->last_kind = 0;
+            c->lv.kind = 0; c->lastKind = 0;
             break;
         }
-        ok = d_postfix(c, d);
+        ok = directPostfix(c, d);
         break;
     default:
-        ok = d_postfix(c, d);
+        ok = directPostfix(c, d);
         break;
     }
     c->depth--;
@@ -2241,9 +2241,9 @@ static bool d_unary(DCtx *c, int d)
 
 struct DBin { int prec; IROp op; int kind; }; /* kind: 0 value, 1 compare, 2 && , 3 ||, 4 ?? */
 
-static bool d_binop(DCtx *c, DBin *b)
+static bool directBinop(DCtx *c, DBin *b)
 {
-    switch (c->s->token.val) {
+    switch (c->s->token.value) {
     case TOK_DOUBLE_QUESTION_MARK: *b = { 1, IROp::nop, 4 }; return true;
     case TOK_LOR: *b = { 2, IROp::nop, 3 }; return true;
     case TOK_LAND: *b = { 3, IROp::nop, 2 }; return true;
@@ -2273,116 +2273,116 @@ static bool d_binop(DCtx *c, DBin *b)
     }
 }
 
-static bool d_binary(DCtx *c, int d, int minprec)
+static bool directBinary(DCtx *c, int d, int minprec)
 {
     JSParseState *s = c->s;
-    uint32_t t = d_temp(c, d);
+    uint32_t t = directTemporary(c, d);
     DBin b;
 
     if (++c->depth > 150) {
         c->depth--;
-        return d_bail(c, "nesting too deep");
+        return directBail(c, "nesting too deep");
     }
-    bool ok = d_unary(c, d);
+    bool ok = directUnary(c, d);
     for (;;) {
         if (!ok)
             break;
-        if (s->token.val == TOK_IDENT && !s->got_lf && minprec <= 8 && (c->fd->js_mode & JS_MODE_TYPES) &&
-            (s->token.u.ident.atom == JS_ATOM_as || s->token.u.ident.atom == JS_ATOM_satisfies)) {
-            bool conv = s->token.u.ident.atom == JS_ATOM_as;
+        if (s->token.value == TOK_IDENT && !s->gotLf && minprec <= 8 && (c->functionDefinition->jsMode & JS_MODE_TYPES) &&
+            (s->token.u.identifier.atom == JS_ATOM_as || s->token.u.identifier.atom == JS_ATOM_satisfies)) {
+            bool conv = s->token.u.identifier.atom == JS_ATOM_as;
             JSStaticType ty;
-            if (js_parse_type(s, &ty)) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
+            if (jsParseType(s, &ty)) { c->hard = true; ok = directBail(c, "lexer error"); break; }
             if (conv && ty == JSStaticType::JS_TYPE_I32) {
-                d_ldk_int(c, d_temp(c, d + 1), 0);
-                d_setty(c, d, d_binval(c, IROp::bor_any, t, d_temp(c, d + 1), d_ty(c, d), JSStaticType::JS_TYPE_I32));
+                directLdkInt(c, directTemporary(c, d + 1), 0);
+                directSetty(c, d, directBinval(c, IROp::bor_any, t, directTemporary(c, d + 1), directTy(c, d), JSStaticType::JS_TYPE_I32));
             } else if (conv && ty == JSStaticType::JS_TYPE_F64) {
-                d_op(c, IROp::plus_any, t, t);
-                d_setty(c, d, JSStaticType::JS_TYPE_F64);
+                directOperation(c, IROp::plus_any, t, t);
+                directSetty(c, d, JSStaticType::JS_TYPE_F64);
             }
-            c->lv.kind = 0; c->last_kind = 0;
+            c->lv.kind = 0; c->lastKind = 0;
             continue;
         }
-        if (!d_binop(c, &b) || b.prec < minprec)
+        if (!directBinop(c, &b) || b.prec < minprec)
             break;
-        if (c->noin_ptr && s->token.ptr == c->noin_ptr)
+        if (c->noinPointer && s->token.pointer == c->noinPointer)
             break;  /* the 'in' of a for-in head */
-        uint32_t oppos = (uint32_t)(s->token.ptr - s->buf_start) + 1; /* errors are reported at the operator */
+        uint32_t oppos = (uint32_t)(s->token.pointer - s->buf_start) + 1; /* errors are reported at the operator */
         /* in "use types" code '<' may open explicit type arguments */
-        if (s->token.val == '<' && (c->fd->js_mode & JS_MODE_TYPES)) {
-            int r = js_is_type_call(s);
+        if (s->token.value == '<' && (c->functionDefinition->jsMode & JS_MODE_TYPES)) {
+            int r = jsIsTypeCall(s);
             if (r != 0) {
                 if (r < 0)
                     c->hard = true;
-                ok = d_bail(c, "type arguments");
+                ok = directBail(c, "type arguments");
                 break;
             }
         }
-        if (!d_next(c)) { ok = false; break; }
+        if (!directNext(c)) { ok = false; break; }
         if (b.kind >= 2) {
-            uint32_t lend = d_label(c);
+            uint32_t lend = directLabel(c);
             if (b.kind == 4) {
-                d_op(c, IROp::isundefnull_any, D_BT, t);
-                d_jump(c, IROp::jfalse_boolean, D_BT, lend);
+                directOperation(c, IROp::isundefnull_any, D_BT, t);
+                directJump(c, IROp::jfalse_boolean, D_BT, lend);
             } else {
-                d_cond_jump(c, d, b.kind == 3, lend, false);
+                directConditionJump(c, d, b.kind == 3, lend, false);
             }
             {
-                JSStaticType tl = d_ty(c, d);
-                if (!d_binary(c, d, b.prec + 1)) { ok = false; break; }
-                d_setty(c, d, type_join(tl, d_ty(c, d)));
+                JSStaticType tl = directTy(c, d);
+                if (!directBinary(c, d, b.prec + 1)) { ok = false; break; }
+                directSetty(c, d, typeJoin(tl, directTy(c, d)));
             }
-            d_bind(c, lend);
+            directBind(c, lend);
         } else {
-            if (!d_binary(c, d + 1, b.prec == 12 ? b.prec : b.prec + 1)) { ok = false; break; }
-            c->pos = oppos;
+            if (!directBinary(c, d + 1, b.prec == 12 ? b.prec : b.prec + 1)) { ok = false; break; }
+            c->position = oppos;
             if (b.kind == 1) {
-                d_op(c, b.op, D_BT, t, d_temp(c, d + 1));
-                d_op(c, IROp::box_boolean, t, D_BT);
-                d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+                directOperation(c, b.op, D_BT, t, directTemporary(c, d + 1));
+                directOperation(c, IROp::box_boolean, t, D_BT);
+                directSetty(c, d, JSStaticType::JS_TYPE_NONE);
             } else {
-                d_setty(c, d, d_binval(c, b.op, t, d_temp(c, d + 1), d_ty(c, d), d_ty(c, d + 1)));
+                directSetty(c, d, directBinval(c, b.op, t, directTemporary(c, d + 1), directTy(c, d), directTy(c, d + 1)));
             }
         }
-        c->lv.kind = 0; c->last_kind = 0;
+        c->lv.kind = 0; c->lastKind = 0;
     }
     c->depth--;
     return ok && !c->hard && !c->why;
 }
 
-static bool d_cond(DCtx *c, int d)
+static bool directCondition(DCtx *c, int d)
 {
     JSParseState *s = c->s;
-    D_TRY(d_binary(c, d, 1));
-    if (s->token.val == '?') {
-        uint32_t lelse = d_label(c), lend = d_label(c);
-        if (!d_next(c))
+    D_TRY(directBinary(c, d, 1));
+    if (s->token.value == '?') {
+        uint32_t lelse = directLabel(c), lend = directLabel(c);
+        if (!directNext(c))
             return false;
-        d_cond_jump(c, d, false, lelse);
-        D_TRY(d_assign(c, d));
+        directConditionJump(c, d, false, lelse);
+        D_TRY(directAssign(c, d));
         {
-            JSStaticType tthen = d_ty(c, d);
-            D_TRY(d_expect(c, ':'));
-            d_jump(c, IROp::jmp, IR_NO_REG, lend);
-            d_bind(c, lelse);
-            D_TRY(d_assign(c, d));
-            d_setty(c, d, type_join(tthen, d_ty(c, d)));
+            JSStaticType tthen = directTy(c, d);
+            D_TRY(directExpect(c, ':'));
+            directJump(c, IROp::jmp, IR_NO_REG, lend);
+            directBind(c, lelse);
+            D_TRY(directAssign(c, d));
+            directSetty(c, d, typeJoin(tthen, directTy(c, d)));
         }
-        d_bind(c, lend);
-        c->lv.kind = 0; c->last_kind = 0;
+        directBind(c, lend);
+        c->lv.kind = 0; c->lastKind = 0;
     }
     return true;
 }
 
 /* the operation of a compound assignment is reported at its operator */
-static JSStaticType d_binval_at(DCtx *c, uint32_t pos, IROp op, uint32_t a, uint32_t b, JSStaticType ta, JSStaticType tb)
+static JSStaticType directBinvalAt(DCtx *c, uint32_t position, IROp op, uint32_t a, uint32_t b, JSStaticType ta, JSStaticType tb)
 {
-    c->pos = pos;
-    return d_binval(c, op, a, b, ta, tb);
+    c->position = position;
+    return directBinval(c, op, a, b, ta, tb);
 }
 
-static IROp d_compound_op(int tok)
+static IROp directCompoundOperation(int token)
 {
-    switch (tok) {
+    switch (token) {
     case TOK_MUL_ASSIGN: return IROp::mul_any;
     case TOK_DIV_ASSIGN: return IROp::div_any;
     case TOK_MOD_ASSIGN: return IROp::mod_any;
@@ -2400,433 +2400,433 @@ static IROp d_compound_op(int tok)
 }
 
 /* the last instruction reads an element with the generic path: the object and the index stay in place */
-static DInst *d_last_getidx(DCtx *c, int d)
+static DInst *directLastGetidx(DCtx *c, int d)
 {
     JSCodegen *D = c->D;
-    DInst *g = D->ninsts > 0 ? &D->insts[D->ninsts - 1] : NULL;
-    if (g && g->kind == DK_PLAIN && g->op == (uint16_t)IROp::getidx_any && g->a == d_temp(c, d) &&
-        g->b == g->a && g->c == d_temp(c, d + 1))
+    DInst *g = D->ninsts > 0 ? &D->instructions[D->ninsts - 1] : NULL;
+    if (g && g->kind == DK_PLAIN && g->op == (uint16_t)IROp::getidx_any && g->a == directTemporary(c, d) &&
+        g->b == g->a && g->c == directTemporary(c, d + 1))
         return g;
     return NULL;
 }
 
 /* the read of an element that is read and then written: the key is converted once, before the read */
-static DInst *d_getidx_rmw(DCtx *c, int d)
+static DInst *directGetidxRmw(DCtx *c, int d)
 {
     JSCodegen *D = c->D;
-    if (c->types && c->lv_idx == JSStaticType::JS_TYPE_I32 && D->ninsts >= 3 &&
-        (c->lv_obj == JSStaticType::JS_TYPE_F64ARR || c->lv_obj == JSStaticType::JS_TYPE_I32ARR) &&
-        D->insts[D->ninsts - 3].op == (uint16_t)IROp::unbox_i32 &&
-        D->insts[D->ninsts - 2].op == (uint16_t)(c->lv_obj == JSStaticType::JS_TYPE_F64ARR ? IROp::getel_f64 : IROp::getel_i32) &&
-        D->insts[D->ninsts - 1].op == (uint16_t)(c->lv_obj == JSStaticType::JS_TYPE_F64ARR ? IROp::box_f64 : IROp::box_i32)) {
+    if (c->types && c->lvalueIndex == JSStaticType::JS_TYPE_I32 && D->ninsts >= 3 &&
+        (c->lvalueObject == JSStaticType::JS_TYPE_F64ARR || c->lvalueObject == JSStaticType::JS_TYPE_I32ARR) &&
+        D->instructions[D->ninsts - 3].op == (uint16_t)IROp::unbox_i32 &&
+        D->instructions[D->ninsts - 2].op == (uint16_t)(c->lvalueObject == JSStaticType::JS_TYPE_F64ARR ? IROp::getel_f64 : IROp::getel_i32) &&
+        D->instructions[D->ninsts - 1].op == (uint16_t)(c->lvalueObject == JSStaticType::JS_TYPE_F64ARR ? IROp::box_f64 : IROp::box_i32)) {
         /* a read-modify-write goes through the generic element access */
-        uint32_t t = d_temp(c, d);
+        uint32_t t = directTemporary(c, d);
         D->ninsts -= 3;
-        d_op(c, IROp::getidx_any, t, t, d_temp(c, d + 1));
+        directOperation(c, IROp::getidx_any, t, t, directTemporary(c, d + 1));
     }
-    if (!d_last_getidx(c, d))
+    if (!directLastGetidx(c, d))
         return NULL;
-    DInst save = D->insts[D->ninsts - 1];
-    uint32_t key = d_temp(c, d + 1);
+    DInst save = D->instructions[D->ninsts - 1];
+    uint32_t key = directTemporary(c, d + 1);
     D->ninsts--;
-    d_op(c, IROp::tokey_any, key, key, d_temp(c, d));
-    DInst *n = d_new(c, 0, DK_PLAIN);
+    directOperation(c, IROp::tokey_any, key, key, directTemporary(c, d));
+    DInst *n = directNew(c, 0, DK_PLAIN);
     *n = save;
     c->lv.end = D->ninsts;
     return n;
 }
 
 /* jump to label if the value in the register keeps a logical assignment from storing */
-static void d_logic_skip(DCtx *c, int tok, uint32_t reg, uint32_t label)
+static void directLogicSkip(DCtx *c, int token, uint32_t reg, uint32_t label)
 {
-    if (tok == TOK_LAND_ASSIGN) {
-        d_jump(c, IROp::jfalse_any, reg, label);
-    } else if (tok == TOK_LOR_ASSIGN) {
-        d_jump(c, IROp::jtrue_any, reg, label);
+    if (token == TOK_LAND_ASSIGN) {
+        directJump(c, IROp::jfalse_any, reg, label);
+    } else if (token == TOK_LOR_ASSIGN) {
+        directJump(c, IROp::jtrue_any, reg, label);
     } else {
-        d_op(c, IROp::isundefnull_any, D_BT, reg);
-        d_jump(c, IROp::jfalse_boolean, D_BT, label);
+        directOperation(c, IROp::isundefnull_any, D_BT, reg);
+        directJump(c, IROp::jfalse_boolean, D_BT, label);
     }
 }
 
-static bool d_assign(DCtx *c, int d)
+static bool directAssign(DCtx *c, int d)
 {
     JSParseState *s = c->s;
-    uint32_t t = d_temp(c, d);
-    int tok;
+    uint32_t t = directTemporary(c, d);
+    int token;
     bool ok;
 
     if (++c->depth > 150) {
         c->depth--;
-        return d_bail(c, "nesting too deep");
+        return directBail(c, "nesting too deep");
     }
-    if (s->token.val == TOK_YIELD) {
-        uint32_t t1 = d_temp(c, d + 1), lnext = d_label(c);
-        if (!(c->fd->func_kind & JS_FUNC_GENERATOR)) {
+    if (s->token.value == TOK_YIELD) {
+        uint32_t t1 = directTemporary(c, d + 1), lnext = directLabel(c);
+        if (!(c->functionDefinition->functionKind & JS_FUNC_GENERATOR)) {
             c->depth--;
-            return d_bail(c, "yield outside a generator");
+            return directBail(c, "yield outside a generator");
         }
-        if (!d_next(c)) { c->depth--; return false; }
-        if (s->token.val != ';' && s->token.val != ')' && s->token.val != ']' &&
-            s->token.val != '}' && s->token.val != ',' && s->token.val != ':' && !s->got_lf) {
-            if (s->token.val == '*') {
+        if (!directNext(c)) { c->depth--; return false; }
+        if (s->token.value != ';' && s->token.value != ')' && s->token.value != ']' &&
+            s->token.value != '}' && s->token.value != ',' && s->token.value != ':' && !s->gotLf) {
+            if (s->token.value == '*') {
                 bool r;
-                if (!d_next(c)) { c->depth--; return false; }
-                r = d_yield_star(c, d);
+                if (!directNext(c)) { c->depth--; return false; }
+                r = directYieldStar(c, d);
                 c->depth--;
                 return r && !c->why && !c->hard;
             }
-            if (!d_assign(c, d)) { c->depth--; return false; }
+            if (!directAssign(c, d)) { c->depth--; return false; }
         } else {
-            d_op(c, IROp::ld_undef, t);
+            directOperation(c, IROp::ld_undef, t);
         }
-        if (c->fd->func_kind == JS_FUNC_ASYNC_GENERATOR) {
-            d_imm(c, IROp::susp, t, IR_NO_REG, 0);
-            d_op(c, IROp::recv_any, t);
+        if (c->functionDefinition->functionKind == JS_FUNC_ASYNC_GENERATOR) {
+            directImm(c, IROp::susp, t, IR_NO_REG, 0);
+            directOperation(c, IROp::recv_any, t);
         }
-        d_imm(c, IROp::susp, t, IR_NO_REG, 1);
-        d_op(c, IROp::recv2_any, t, t1);
-        d_jump(c, IROp::jfalse_any, t1, lnext);
-        ok = d_suspend_return(c, t);
+        directImm(c, IROp::susp, t, IR_NO_REG, 1);
+        directOperation(c, IROp::recv2_any, t, t1);
+        directJump(c, IROp::jfalse_any, t1, lnext);
+        ok = directSuspendReturn(c, t);
         if (ok)
-            d_bind(c, lnext);
-        d_setty(c, d, JSStaticType::JS_TYPE_NONE);
-        c->lv.kind = 0; c->last_kind = 0;
+            directBind(c, lnext);
+        directSetty(c, d, JSStaticType::JS_TYPE_NONE);
+        c->lv.kind = 0; c->lastKind = 0;
         c->depth--;
         return ok && !c->why && !c->hard;
     }
-    if ((s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved && peek_token(s, FALSE) == TOK_ARROW) ||
-        (s->token.val == '(' && js_parse_skip_parens_token(s, NULL, FALSE) == TOK_ARROW) ||
-        (c->types && (s->token.val == '(' || s->token.val == '<') && js_is_arrow_params(s))) {
-        ok = d_closure(c, d);
+    if ((s->token.value == TOK_IDENT && !s->token.u.identifier.isReserved && peekToken(s, FALSE) == TOK_ARROW) ||
+        (s->token.value == '(' && jsParseSkipParensToken(s, NULL, FALSE) == TOK_ARROW) ||
+        (c->types && (s->token.value == '(' || s->token.value == '<') && jsIsArrowParams(s))) {
+        ok = directClosure(c, d);
         c->depth--;
         return ok && !c->why && !c->hard;
     }
-    if (token_is_pseudo_keyword(s, JS_ATOM_async)) {
-        int nt = peek_token(s, TRUE);
+    if (tokenIsPseudoKeyword(s, JS_ATOM_async)) {
+        int nt = peekToken(s, TRUE);
         if (nt != TOK_FUNCTION && nt != '\n') {
-            JSParsePos pos;
+            JSParsePos position;
             bool arrow;
-            js_parse_get_pos(s, &pos);
-            if (next_token(s)) { c->hard = true; c->depth--; return d_bail(c, "lexer error"); }
-            arrow = ((s->token.val == '(' || (c->types && s->token.val == '<')) && js_is_arrow_params(s)) ||
-                    ((s->token.val == TOK_OF || (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved)) && peek_token(s, TRUE) == TOK_ARROW);
-            if (js_parse_seek_token(s, &pos)) { c->hard = true; c->depth--; return d_bail(c, "lexer error"); }
+            jsParseGetPosition(s, &position);
+            if (nextToken(s)) { c->hard = true; c->depth--; return directBail(c, "lexer error"); }
+            arrow = ((s->token.value == '(' || (c->types && s->token.value == '<')) && jsIsArrowParams(s)) ||
+                    ((s->token.value == TOK_OF || (s->token.value == TOK_IDENT && !s->token.u.identifier.isReserved)) && peekToken(s, TRUE) == TOK_ARROW);
+            if (jsParseSeekToken(s, &position)) { c->hard = true; c->depth--; return directBail(c, "lexer error"); }
             if (arrow) {
-                ok = d_closure(c, d);
+                ok = directClosure(c, d);
                 c->depth--;
                 return ok && !c->why && !c->hard;
             }
         }
     }
-    if (s->token.val == '[' || s->token.val == '{') {
+    if (s->token.value == '[' || s->token.value == '{') {
         int bits;
-        if (js_parse_skip_parens_token(s, &bits, FALSE) == '=') {
+        if (jsParseSkipParensToken(s, &bits, FALSE) == '=') {
             /* an assignment pattern: the value stays in temp d as the result */
             int i0 = c->D->ninsts, n;
             DInst *block;
-            if (!d_pat(c, d + 1, 0)) { c->depth--; return false; }
-            block = d_cut(c, i0, &n);
-            if (c->hard || c->why) { c->ctx->Free(block); c->depth--; return false; }
-            if (!d_next(c) || !d_assign(c, d)) { c->ctx->Free(block); c->depth--; return false; }
-            d_op(c, IROp::mov_any, d_temp(c, d + 1), t);
-            ok = d_paste(c, block, n);
-            d_setty(c, d, JSStaticType::JS_TYPE_NONE);
-            c->lv.kind = 0; c->last_kind = 0;
+            if (!directPat(c, d + 1, 0)) { c->depth--; return false; }
+            block = directCut(c, i0, &n);
+            if (c->hard || c->why) { c->context->Free(block); c->depth--; return false; }
+            if (!directNext(c) || !directAssign(c, d)) { c->context->Free(block); c->depth--; return false; }
+            directOperation(c, IROp::mov_any, directTemporary(c, d + 1), t);
+            ok = directPaste(c, block, n);
+            directSetty(c, d, JSStaticType::JS_TYPE_NONE);
+            c->lv.kind = 0; c->lastKind = 0;
             c->depth--;
             return ok;
         }
     }
-    ok = d_cond(c, d);
-    tok = s->token.val;
-    uint32_t oppos = (uint32_t)(s->token.ptr - s->buf_start) + 1;
-    if (ok && (tok == '=' || (tok >= TOK_MUL_ASSIGN && tok <= TOK_DOUBLE_QUESTION_MARK_ASSIGN))) {
-        IROp cop = d_compound_op(tok);
+    ok = directCondition(c, d);
+    token = s->token.value;
+    uint32_t oppos = (uint32_t)(s->token.pointer - s->buf_start) + 1;
+    if (ok && (token == '=' || (token >= TOK_MUL_ASSIGN && token <= TOK_DOUBLE_QUESTION_MARK_ASSIGN))) {
+        IROp cop = directCompoundOperation(token);
         JSCodegen *D = c->D;
-        uint32_t saved_sp = c->store_pos;
-        c->store_pos = c->lv.kind >= 1 ? c->lv.pos : 0;
-        struct SpRestore { DCtx *c; uint32_t v; ~SpRestore() { c->store_pos = v; } } sp_restore = { c, saved_sp };
-        if (!d_lv_valid(c, d) && c->call_end == (uint32_t)D->ninsts &&
-            (tok == '=' || tok == TOK_PLUS_ASSIGN || cop != IROp::nop)) {
-            d_call_target_throw(c, t);
-            ok = d_next(c) && d_assign(c, d + 1);
-            d_setty(c, d, JSStaticType::JS_TYPE_NONE);
-        } else if (!d_lv_valid(c, d)) {
-            ok = d_bail(c, "bad assignment target");
-        } else if (tok != '=' && cop == IROp::nop) {
+        uint32_t savedStackPointer = c->storePosition;
+        c->storePosition = c->lv.kind >= 1 ? c->lv.position : 0;
+        struct SpRestore { DCtx *c; uint32_t v; ~SpRestore() { c->storePosition = v; } } stackPointerRestore = { c, savedStackPointer };
+        if (!directLvalueValid(c, d) && c->callEnd == (uint32_t)D->ninsts &&
+            (token == '=' || token == TOK_PLUS_ASSIGN || cop != IROp::nop)) {
+            directCallTargetThrow(c, t);
+            ok = directNext(c) && directAssign(c, d + 1);
+            directSetty(c, d, JSStaticType::JS_TYPE_NONE);
+        } else if (!directLvalueValid(c, d)) {
+            ok = directBail(c, "bad assignment target");
+        } else if (token != '=' && cop == IROp::nop) {
             /* a &&= b, a ||= b and a ??= b store only if the left side does not decide */
-            DInst *g = &D->insts[D->ninsts - 1];
-            uint32_t lshort = d_label(c);
-            if (!d_next(c)) {
+            DInst *g = &D->instructions[D->ninsts - 1];
+            uint32_t lshort = directLabel(c);
+            if (!directNext(c)) {
                 ok = false;
-            } else if (c->lv.kind == 1 && has_with_scope(c->fd, (int)g->b)) {
+            } else if (c->lv.kind == 1 && hasWithScope(c->functionDefinition, (int)g->b)) {
                 JSAtom atom = (JSAtom)g->imm;
-                bool parenlhs = c->paren_lv_end == (uint32_t)D->ninsts;
+                bool parenlhs = c->parenLvalueEnd == (uint32_t)D->ninsts;
                 g->c = 3;
-                d_op(c, IROp::getrefv_any, d_temp(c, d + 2), t, d_temp(c, d + 1));
-                d_logic_skip(c, tok, d_temp(c, d + 2), lshort);
-                ok = d_assign(c, d + 2);
+                directOperation(c, IROp::getrefv_any, directTemporary(c, d + 2), t, directTemporary(c, d + 1));
+                directLogicSkip(c, token, directTemporary(c, d + 2), lshort);
+                ok = directAssign(c, d + 2);
                 if (ok) {
                     if (!parenlhs)
-                        d_name_anon(c, d + 2, atom);
-                    d_op(c, IROp::putrefv_any, t, d_temp(c, d + 1), d_temp(c, d + 2));
-                    d_bind(c, lshort);
-                    d_op(c, IROp::mov_any, t, d_temp(c, d + 2));
-                    d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+                        directNameAnon(c, d + 2, atom);
+                    directOperation(c, IROp::putrefv_any, t, directTemporary(c, d + 1), directTemporary(c, d + 2));
+                    directBind(c, lshort);
+                    directOperation(c, IROp::mov_any, t, directTemporary(c, d + 2));
+                    directSetty(c, d, JSStaticType::JS_TYPE_NONE);
                 }
             } else if (c->lv.kind == 1) {
                 JSAtom atom = (JSAtom)g->imm;
                 int scope = (int)g->b;
-                bool parenlhs = c->paren_lv_end == (uint32_t)D->ninsts;
-                d_logic_skip(c, tok, t, lshort);
-                ok = d_assign(c, d);
+                bool parenlhs = c->parenLvalueEnd == (uint32_t)D->ninsts;
+                directLogicSkip(c, token, t, lshort);
+                ok = directAssign(c, d);
                 if (ok) {
                     if (!parenlhs)
-                        d_name_anon(c, d, atom);
-                    DInst *p = d_new(c, 0, DK_VPUT);
+                        directNameAnon(c, d, atom);
+                    DInst *p = directNew(c, 0, DK_VPUT);
                     p->a = t; p->imm = (int32_t)atom; p->b = (uint32_t)scope; p->c = 0;
-                    d_ns_mirror(c, atom, d + 1);
-                    d_bind(c, lshort);
-                    d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+                    directNanosecondsMirror(c, atom, d + 1);
+                    directBind(c, lshort);
+                    directSetty(c, d, JSStaticType::JS_TYPE_NONE);
                 }
             } else if (c->lv.kind == 2) {
                 uint32_t k = g->k; bool pv = g->op == (uint16_t)IROp::getpriv_any;
-                g->a = d_temp(c, d + 1);
-                d_logic_skip(c, tok, d_temp(c, d + 1), lshort);
-                ok = d_assign(c, d + 1);
+                g->a = directTemporary(c, d + 1);
+                directLogicSkip(c, token, directTemporary(c, d + 1), lshort);
+                ok = directAssign(c, d + 1);
                 if (ok) {
-                    d_setm(c, pv, t, d_temp(c, d + 1), k);
-                    d_bind(c, lshort);
-                    d_op(c, IROp::mov_any, t, d_temp(c, d + 1));
-                    d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+                    directSetm(c, pv, t, directTemporary(c, d + 1), k);
+                    directBind(c, lshort);
+                    directOperation(c, IROp::mov_any, t, directTemporary(c, d + 1));
+                    directSetty(c, d, JSStaticType::JS_TYPE_NONE);
                 }
-            } else if (c->lv.kind == 3 && d_getidx_rmw(c, d)) {
-                g = &D->insts[D->ninsts - 1];
-                g->a = d_temp(c, d + 2);
-                d_logic_skip(c, tok, d_temp(c, d + 2), lshort);
-                ok = d_assign(c, d + 2);
+            } else if (c->lv.kind == 3 && directGetidxRmw(c, d)) {
+                g = &D->instructions[D->ninsts - 1];
+                g->a = directTemporary(c, d + 2);
+                directLogicSkip(c, token, directTemporary(c, d + 2), lshort);
+                ok = directAssign(c, d + 2);
                 if (ok) {
-                    d_op(c, IROp::setidx_any, t, d_temp(c, d + 1), d_temp(c, d + 2));
-                    d_bind(c, lshort);
-                    d_op(c, IROp::mov_any, t, d_temp(c, d + 2));
-                    d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+                    directOperation(c, IROp::setidx_any, t, directTemporary(c, d + 1), directTemporary(c, d + 2));
+                    directBind(c, lshort);
+                    directOperation(c, IROp::mov_any, t, directTemporary(c, d + 2));
+                    directSetty(c, d, JSStaticType::JS_TYPE_NONE);
                 }
             } else if (c->lv.kind == 5 && g->op == (uint16_t)IROp::getsuperval_any) {
-                g->a = d_temp(c, d + 3);
-                d_logic_skip(c, tok, d_temp(c, d + 3), lshort);
-                ok = d_assign(c, d + 3);
+                g->a = directTemporary(c, d + 3);
+                directLogicSkip(c, token, directTemporary(c, d + 3), lshort);
+                ok = directAssign(c, d + 3);
                 if (ok) {
-                    d_op(c, IROp::putsuperval_any, t);
-                    d_bind(c, lshort);
-                    d_op(c, IROp::mov_any, t, d_temp(c, d + 3));
-                    d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+                    directOperation(c, IROp::putsuperval_any, t);
+                    directBind(c, lshort);
+                    directOperation(c, IROp::mov_any, t, directTemporary(c, d + 3));
+                    directSetty(c, d, JSStaticType::JS_TYPE_NONE);
                 }
             } else {
-                ok = d_bail(c, "logical assignment to an index");
+                ok = directBail(c, "logical assignment to an index");
             }
-        } else if (!d_next(c)) {
+        } else if (!directNext(c)) {
             ok = false;
         } else if (c->lv.kind == 1) {
-            DInst *g = &D->insts[D->ninsts - 1];
+            DInst *g = &D->instructions[D->ninsts - 1];
             JSAtom atom = (JSAtom)g->imm;
             int scope = (int)g->b;
-            JSStaticType tt = (JSStaticType)g->argc;
+            JSStaticType tt = (JSStaticType)g->argumentCount;
             bool withref = false;
-            if (has_with_scope(c->fd, scope)) {
+            if (hasWithScope(c->functionDefinition, scope)) {
                 /* the reference is resolved before the right side runs */
-                bool parenlhs = c->paren_lv_end == (uint32_t)D->ninsts;
+                bool parenlhs = c->parenLvalueEnd == (uint32_t)D->ninsts;
                 g->c = 3;
                 withref = true;
-                if (tok == '=') {
-                    ok = d_assign(c, d + 2);
+                if (token == '=') {
+                    ok = directAssign(c, d + 2);
                     if (ok && !parenlhs)
-                        d_name_anon(c, d + 2, atom);
+                        directNameAnon(c, d + 2, atom);
                 } else {
-                    d_op(c, IROp::getrefv_any, d_temp(c, d + 2), t, d_temp(c, d + 1));
-                    ok = d_assign(c, d + 3);
+                    directOperation(c, IROp::getrefv_any, directTemporary(c, d + 2), t, directTemporary(c, d + 1));
+                    ok = directAssign(c, d + 3);
                     if (ok)
-                        d_binval_at(c, oppos, cop, d_temp(c, d + 2), d_temp(c, d + 3), JSStaticType::JS_TYPE_NONE, d_ty(c, d + 3));
+                        directBinvalAt(c, oppos, cop, directTemporary(c, d + 2), directTemporary(c, d + 3), JSStaticType::JS_TYPE_NONE, directTy(c, d + 3));
                 }
                 if (ok) {
-                    d_op(c, IROp::putrefv_any, t, d_temp(c, d + 1), d_temp(c, d + 2));
-                    d_op(c, IROp::mov_any, t, d_temp(c, d + 2));
-                    d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+                    directOperation(c, IROp::putrefv_any, t, directTemporary(c, d + 1), directTemporary(c, d + 2));
+                    directOperation(c, IROp::mov_any, t, directTemporary(c, d + 2));
+                    directSetty(c, d, JSStaticType::JS_TYPE_NONE);
                 }
-            } else if (tok == '=') {
-                bool parenlhs = c->paren_lv_end == (uint32_t)D->ninsts;
+            } else if (token == '=') {
+                bool parenlhs = c->parenLvalueEnd == (uint32_t)D->ninsts;
                 D->ninsts--; /* no read of the old value */
-                ok = d_assign(c, d);
+                ok = directAssign(c, d);
                 if (ok && !parenlhs)
-                    d_name_anon(c, d, atom);
+                    directNameAnon(c, d, atom);
             } else {
-                ok = d_assign(c, d + 1);
+                ok = directAssign(c, d + 1);
                 if (ok)
-                    d_setty(c, d, d_binval_at(c, oppos, cop, t, d_temp(c, d + 1), d_ty(c, d), d_ty(c, d + 1)));
+                    directSetty(c, d, directBinvalAt(c, oppos, cop, t, directTemporary(c, d + 1), directTy(c, d), directTy(c, d + 1)));
             }
             if (ok && !withref && tt == JSStaticType::JS_TYPE_I32)
-                d_setty(c, d, JSStaticType::JS_TYPE_I32); /* the checked value of an i32 variable */
+                directSetty(c, d, JSStaticType::JS_TYPE_I32); /* the checked value of an i32 variable */
             if (ok && !withref) {
-                DInst *p = d_new(c, 0, DK_VPUT);
+                DInst *p = directNew(c, 0, DK_VPUT);
                 p->a = t; p->imm = (int32_t)atom; p->b = (uint32_t)scope; p->c = 0;
-                d_ns_mirror(c, atom, d + 2);
+                directNanosecondsMirror(c, atom, d + 2);
             }
         } else if (c->lv.kind == 2) {
-            DInst *g = &D->insts[D->ninsts - 1];
+            DInst *g = &D->instructions[D->ninsts - 1];
             uint32_t k = g->k; bool pv = g->op == (uint16_t)IROp::getpriv_any;
-            if (tok == '=') {
+            if (token == '=') {
                 D->ninsts--;
-                ok = d_assign(c, d + 1);
+                ok = directAssign(c, d + 1);
                 if (ok) {
-                    d_setm(c, pv, t, d_temp(c, d + 1), k);
-                    d_op(c, IROp::mov_any, t, d_temp(c, d + 1));
-                    d_setty(c, d, d_ty(c, d + 1));
+                    directSetm(c, pv, t, directTemporary(c, d + 1), k);
+                    directOperation(c, IROp::mov_any, t, directTemporary(c, d + 1));
+                    directSetty(c, d, directTy(c, d + 1));
                 }
             } else {
-                g->a = d_temp(c, d + 1);
-                d_setty(c, d + 1, JSStaticType::JS_TYPE_NONE);
-                ok = d_assign(c, d + 2);
+                g->a = directTemporary(c, d + 1);
+                directSetty(c, d + 1, JSStaticType::JS_TYPE_NONE);
+                ok = directAssign(c, d + 2);
                 if (ok) {
-                    d_setty(c, d + 1, d_binval_at(c, oppos, cop, d_temp(c, d + 1), d_temp(c, d + 2),
-                                               d_ty(c, d + 1), d_ty(c, d + 2)));
-                    d_setm(c, pv, t, d_temp(c, d + 1), k);
-                    d_op(c, IROp::mov_any, t, d_temp(c, d + 1));
-                    d_setty(c, d, d_ty(c, d + 1));
+                    directSetty(c, d + 1, directBinvalAt(c, oppos, cop, directTemporary(c, d + 1), directTemporary(c, d + 2),
+                                               directTy(c, d + 1), directTy(c, d + 2)));
+                    directSetm(c, pv, t, directTemporary(c, d + 1), k);
+                    directOperation(c, IROp::mov_any, t, directTemporary(c, d + 1));
+                    directSetty(c, d, directTy(c, d + 1));
                 }
             }
         } else if (c->lv.kind == 5) {
-            DInst *g = &D->insts[D->ninsts - 1];
-            if (tok == '=') {
+            DInst *g = &D->instructions[D->ninsts - 1];
+            if (token == '=') {
                 D->ninsts--;
-                ok = d_assign(c, d + 3);
+                ok = directAssign(c, d + 3);
             } else {
-                g->a = d_temp(c, d + 3);
-                d_setty(c, d + 3, JSStaticType::JS_TYPE_NONE);
-                ok = d_assign(c, d + 4);
+                g->a = directTemporary(c, d + 3);
+                directSetty(c, d + 3, JSStaticType::JS_TYPE_NONE);
+                ok = directAssign(c, d + 4);
                 if (ok)
-                    d_setty(c, d + 3, d_binval_at(c, oppos, cop, d_temp(c, d + 3), d_temp(c, d + 4),
-                                               JSStaticType::JS_TYPE_NONE, d_ty(c, d + 4)));
+                    directSetty(c, d + 3, directBinvalAt(c, oppos, cop, directTemporary(c, d + 3), directTemporary(c, d + 4),
+                                               JSStaticType::JS_TYPE_NONE, directTy(c, d + 4)));
             }
             if (ok) {
-                d_op(c, IROp::putsuperval_any, t);
-                d_op(c, IROp::mov_any, t, d_temp(c, d + 3));
-                d_setty(c, d, d_ty(c, d + 3));
+                directOperation(c, IROp::putsuperval_any, t);
+                directOperation(c, IROp::mov_any, t, directTemporary(c, d + 3));
+                directSetty(c, d, directTy(c, d + 3));
             }
-        } else if (c->lv.kind == 3 && tok == '=') {
-            JSStaticType lo = c->lv_obj, li = c->lv_idx;
+        } else if (c->lv.kind == 3 && token == '=') {
+            JSStaticType lo = c->lvalueObject, li = c->lvalueIndex;
             D->ninsts--;
-            ok = d_assign(c, d + 2);
+            ok = directAssign(c, d + 2);
             if (ok) {
-                JSStaticType tv = d_ty(c, d + 2);
-                if (c->types && li == JSStaticType::JS_TYPE_I32 && lo == JSStaticType::JS_TYPE_F64ARR && tp_is_num(tv)) {
-                    d_op(c, IROp::unbox_i32, D_TI(0), d_temp(c, d + 1));
-                    d_op(c, IROp::unbox_f64, D_TF(0), d_temp(c, d + 2));
-                    d_op(c, IROp::setel_f64, t, D_TI(0), D_TF(0));
+                JSStaticType tv = directTy(c, d + 2);
+                if (c->types && li == JSStaticType::JS_TYPE_I32 && lo == JSStaticType::JS_TYPE_F64ARR && tpIsNumber(tv)) {
+                    directOperation(c, IROp::unbox_i32, D_TI(0), directTemporary(c, d + 1));
+                    directOperation(c, IROp::unbox_f64, D_TF(0), directTemporary(c, d + 2));
+                    directOperation(c, IROp::setel_f64, t, D_TI(0), D_TF(0));
                 } else if (c->types && li == JSStaticType::JS_TYPE_I32 && lo == JSStaticType::JS_TYPE_I32ARR && tv == JSStaticType::JS_TYPE_I32) {
-                    d_op(c, IROp::unbox_i32, D_TI(0), d_temp(c, d + 1));
-                    d_op(c, IROp::unbox_i32, D_TI(1), d_temp(c, d + 2));
-                    d_op(c, IROp::setel_i32, t, D_TI(0), D_TI(1));
+                    directOperation(c, IROp::unbox_i32, D_TI(0), directTemporary(c, d + 1));
+                    directOperation(c, IROp::unbox_i32, D_TI(1), directTemporary(c, d + 2));
+                    directOperation(c, IROp::setel_i32, t, D_TI(0), D_TI(1));
                 } else {
-                    d_op(c, IROp::setidx_any, t, d_temp(c, d + 1), d_temp(c, d + 2));
+                    directOperation(c, IROp::setidx_any, t, directTemporary(c, d + 1), directTemporary(c, d + 2));
                 }
-                d_op(c, IROp::mov_any, t, d_temp(c, d + 2));
-                d_setty(c, d, d_ty(c, d + 2));
+                directOperation(c, IROp::mov_any, t, directTemporary(c, d + 2));
+                directSetty(c, d, directTy(c, d + 2));
             }
-        } else if (c->lv.kind == 3 && d_getidx_rmw(c, d)) {
-            DInst *g = &D->insts[D->ninsts - 1];
-            g->a = d_temp(c, d + 2);
-            d_setty(c, d + 2, JSStaticType::JS_TYPE_NONE);
-            ok = d_assign(c, d + 3);
+        } else if (c->lv.kind == 3 && directGetidxRmw(c, d)) {
+            DInst *g = &D->instructions[D->ninsts - 1];
+            g->a = directTemporary(c, d + 2);
+            directSetty(c, d + 2, JSStaticType::JS_TYPE_NONE);
+            ok = directAssign(c, d + 3);
             if (ok) {
-                d_setty(c, d + 2, d_binval_at(c, oppos, cop, d_temp(c, d + 2), d_temp(c, d + 3),
-                                           JSStaticType::JS_TYPE_NONE, d_ty(c, d + 3)));
-                d_op(c, IROp::setidx_any, t, d_temp(c, d + 1), d_temp(c, d + 2));
-                d_op(c, IROp::mov_any, t, d_temp(c, d + 2));
-                d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+                directSetty(c, d + 2, directBinvalAt(c, oppos, cop, directTemporary(c, d + 2), directTemporary(c, d + 3),
+                                           JSStaticType::JS_TYPE_NONE, directTy(c, d + 3)));
+                directOperation(c, IROp::setidx_any, t, directTemporary(c, d + 1), directTemporary(c, d + 2));
+                directOperation(c, IROp::mov_any, t, directTemporary(c, d + 2));
+                directSetty(c, d, JSStaticType::JS_TYPE_NONE);
             }
         } else {
-            ok = d_bail(c, "compound assignment to an index");
+            ok = directBail(c, "compound assignment to an index");
         }
-        c->lv.kind = 0; c->last_kind = 0;
+        c->lv.kind = 0; c->lastKind = 0;
     }
     c->depth--;
     return ok && !c->hard && !c->why;
 }
 
-static bool d_expr(DCtx *c, int d)
+static bool directExpression(DCtx *c, int d)
 {
     bool comma = false;
-    D_TRY(d_assign(c, d));
-    while (c->s->token.val == ',') {
+    D_TRY(directAssign(c, d));
+    while (c->s->token.value == ',') {
         comma = true;
-        if (!d_next(c))
+        if (!directNext(c))
             return false;
-        D_TRY(d_assign(c, d));
+        D_TRY(directAssign(c, d));
     }
-    c->expr_comma = comma;
+    c->expressionComma = comma;
     return true;
 }
 
 /* ---- statements ---- */
 
-static bool d_paren_expr(DCtx *c, int d)
+static bool directParenExpression(DCtx *c, int d)
 {
-    D_TRY(d_expect(c, '('));
-    D_TRY(d_expr(c, d));
-    return d_expect(c, ')');
+    D_TRY(directExpect(c, '('));
+    D_TRY(directExpression(c, d));
+    return directExpect(c, ')');
 }
 
 /* leaving a scope detaches the closures of its captured variables */
-static void d_leave(DCtx *c, int scope)
+static void directLeave(DCtx *c, int scope)
 {
-    DInst *in = d_new(c, 0, DK_LEAVE);
+    DInst *in = directNew(c, 0, DK_LEAVE);
     in->imm = scope;
 }
 
-static void d_pop_scope(DCtx *c, int prev)
+static void directPopScope(DCtx *c, int prev)
 {
-    d_leave(c, c->cur_scope);
-    c->cur_scope = prev;
+    directLeave(c, c->currentScope);
+    c->currentScope = prev;
 }
 
-static int d_push_scope(DCtx *c)
+static int directPushScope(DCtx *c)
 {
-    int scope = c->next_scope++;
-    int prev = c->cur_scope;
-    c->cur_scope = scope;
-    d_scope_enter(c, scope);
+    int scope = c->nextScope++;
+    int prev = c->currentScope;
+    c->currentScope = scope;
+    directScopeEnter(c, scope);
     return prev;
 }
 
 /* the code emitted since instruction i0 is taken out so that it can be put back after the code
    of an expression that comes later in the source but runs first */
-static DInst *d_cut(DCtx *c, int i0, int *pn)
+static DInst *directCut(DCtx *c, int i0, int *pn)
 {
     int n = c->D->ninsts - i0;
     DInst *block = NULL;
     *pn = n;
     if (n > 0) {
-        block = (DInst *)c->ctx->Malloc((size_t)n * sizeof(DInst));
+        block = (DInst *)c->context->Malloc((size_t)n * sizeof(DInst));
         if (!block) {
             c->hard = true;
-            d_bail(c, "out of memory");
+            directBail(c, "out of memory");
             *pn = 0;
             return NULL;
         }
-        memcpy(block, c->D->insts + i0, (size_t)n * sizeof(DInst));
+        memcpy(block, c->D->instructions + i0, (size_t)n * sizeof(DInst));
         c->D->ninsts = i0;
     }
     return block;
 }
 
-static bool d_paste(DCtx *c, DInst *block, int n)
+static bool directPaste(DCtx *c, DInst *block, int n)
 {
     for (int i = 0; i < n && !c->hard && !c->why; i++) {
-        DInst *in = d_new(c, 0, DK_PLAIN);
+        DInst *in = directNew(c, 0, DK_PLAIN);
         *in = block[i];
     }
-    c->ctx->Free(block);
-    c->bound_at = -1;
-    c->anon_at = -1;
+    c->context->Free(block);
+    c->boundAt = -1;
+    c->anonAt = -1;
     return !c->hard && !c->why;
 }
 
@@ -2835,412 +2835,412 @@ static bool d_paste(DCtx *c, DInst *block, int n)
    that was already read. */
 /* in a with statement the binding of a variable target is resolved before the value is read:
    the reference goes to temps V + 1, V + 2 */
-static void d_pat_preref(DCtx *c, int V, int mode, JSAtom name)
+static void directPatPreref(DCtx *c, int V, int mode, JSAtom name)
 {
     JSParseState *s = c->s;
     c->preref = false;
-    c->pt_kind = 0;
+    c->plainTimeKind = 0;
     if (mode != 0)
         return;
     if (name == JS_ATOM_NULL) {
         int nt;
-        if (s->token.val == '[' || s->token.val == '{') {
-            int after = js_parse_skip_parens_token(s, NULL, FALSE);
+        if (s->token.value == '[' || s->token.value == '{') {
+            int after = jsParseSkipParensToken(s, NULL, FALSE);
             if (after == ',' || after == '=' || after == '}' || after == ']')
                 return;
             nt = 0;
         } else
-        nt = s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved ? peek_token(s, FALSE) : 0;
+        nt = s->token.value == TOK_IDENT && !s->token.u.identifier.isReserved ? peekToken(s, FALSE) : 0;
         if (nt == 0 || (nt != ',' && nt != '=' && nt != '}' && nt != ']')) {
             /* a property of an object: its reference is made before the value is read */
             DInst *g;
-            if (!d_postfix(c, V + 1))
+            if (!directPostfix(c, V + 1))
                 return;
-            g = c->D->ninsts > 0 ? &c->D->insts[c->D->ninsts - 1] : NULL;
-            if (d_lv_valid(c, V + 1) && c->lv.kind == 2 && g && g->kind == DK_PLAIN &&
+            g = c->D->ninsts > 0 ? &c->D->instructions[c->D->ninsts - 1] : NULL;
+            if (directLvalueValid(c, V + 1) && c->lv.kind == 2 && g && g->kind == DK_PLAIN &&
                 (g->op == (uint16_t)IROp::getf_any || g->op == (uint16_t)IROp::getpriv_any) &&
-                g->a == d_temp(c, V + 1) && g->b == g->a) {
-                c->pt_ro = V + 1;
-                c->pt_kind = 2; c->pt_k = g->k; c->pt_pv = g->op == (uint16_t)IROp::getpriv_any;
+                g->a == directTemporary(c, V + 1) && g->b == g->a) {
+                c->plainTimeRo = V + 1;
+                c->plainTimeKind = 2; c->plainTimeK = g->k; c->plainTimePv = g->op == (uint16_t)IROp::getpriv_any;
                 c->D->ninsts--;
-            } else if (d_lv_valid(c, V + 1) && c->lv.kind == 1 && g && g->kind == DK_VGET && g->c == 0 &&
-                       !has_with_scope(c->fd, (int)g->b)) {
+            } else if (directLvalueValid(c, V + 1) && c->lv.kind == 1 && g && g->kind == DK_VGET && g->c == 0 &&
+                       !hasWithScope(c->functionDefinition, (int)g->b)) {
                 /* a variable in parentheses */
-                c->pt_ro = V + 1;
-                c->pt_kind = 1;
-                c->pt_k = (uint32_t)g->imm;
+                c->plainTimeRo = V + 1;
+                c->plainTimeKind = 1;
+                c->plainTimeK = (uint32_t)g->imm;
                 c->D->ninsts--;
-            } else if (d_lv_valid(c, V + 1) && c->lv.kind == 3 && d_last_getidx(c, V + 1)) {
-                c->pt_ro = V + 1;
-                c->pt_kind = 3;
+            } else if (directLvalueValid(c, V + 1) && c->lv.kind == 3 && directLastGetidx(c, V + 1)) {
+                c->plainTimeRo = V + 1;
+                c->plainTimeKind = 3;
                 c->D->ninsts--;
-            } else if (d_lv_valid(c, V + 1) && c->lv.kind == 5 && g && g->kind == DK_PLAIN &&
+            } else if (directLvalueValid(c, V + 1) && c->lv.kind == 5 && g && g->kind == DK_PLAIN &&
                        g->op == (uint16_t)IROp::getsuperval_any) {
                 /* super.x or super[k]: the operands stay in V + 1 .. V + 3, the value goes to V + 4 */
-                c->pt_ro = V + 1;
-                c->pt_kind = 4;
+                c->plainTimeRo = V + 1;
+                c->plainTimeKind = 4;
                 c->D->ninsts--;
-                d_temp(c, V + 4);
+                directTemporary(c, V + 4);
             } else {
-                d_bail(c, "destructuring target");
+                directBail(c, "destructuring target");
             }
-            c->lv.kind = 0; c->last_kind = 0;
-            d_temp(c, V + 2);
+            c->lv.kind = 0; c->lastKind = 0;
+            directTemporary(c, V + 2);
             return;
         }
-        if (!has_with_scope(c->fd, c->cur_scope))
+        if (!hasWithScope(c->functionDefinition, c->currentScope))
             return;
-        name = s->token.u.ident.atom;
-    } else if (!has_with_scope(c->fd, c->cur_scope))
+        name = s->token.u.identifier.atom;
+    } else if (!hasWithScope(c->functionDefinition, c->currentScope))
         return;
-    d_atom(c, name);
-    d_vget(c, d_temp(c, V + 1), name, 3);
-    d_temp(c, V + 2);
+    directAtom(c, name);
+    directVget(c, directTemporary(c, V + 1), name, 3);
+    directTemporary(c, V + 2);
     c->preref = true;
 }
 
-static bool d_pat_target(DCtx *c, int V, int mode, JSAtom name)
+static bool directPatTarget(DCtx *c, int V, int mode, JSAtom name)
 {
     JSParseState *s = c->s;
-    if (name == JS_ATOM_NULL && !c->pt_kind && (s->token.val == '[' || s->token.val == '{')) {
+    if (name == JS_ATOM_NULL && !c->plainTimeKind && (s->token.value == '[' || s->token.value == '{')) {
         int i0 = c->D->ninsts, n;
         DInst *block;
-        int after = js_parse_skip_parens_token(s, NULL, FALSE);
+        int after = jsParseSkipParensToken(s, NULL, FALSE);
         if (after != ',' && after != '=' && after != '}' && after != ']')
-            return d_bail(c, "destructuring target");
-        D_TRY(d_pat(c, V, mode));
-        block = d_cut(c, i0, &n);
-        if (c->hard || c->why) { c->ctx->Free(block); return false; }
-        if (s->token.val == '=') {
-            uint32_t lskip = d_label(c);
-            d_op(c, IROp::isundef_any, D_BT, d_temp(c, V));
-            d_jump(c, IROp::jfalse_boolean, D_BT, lskip);
-            if (!d_next(c) || !d_assign(c, V)) { c->ctx->Free(block); return false; }
-            d_bind(c, lskip);
+            return directBail(c, "destructuring target");
+        D_TRY(directPat(c, V, mode));
+        block = directCut(c, i0, &n);
+        if (c->hard || c->why) { c->context->Free(block); return false; }
+        if (s->token.value == '=') {
+            uint32_t lskip = directLabel(c);
+            directOperation(c, IROp::isundef_any, D_BT, directTemporary(c, V));
+            directJump(c, IROp::jfalse_boolean, D_BT, lskip);
+            if (!directNext(c) || !directAssign(c, V)) { c->context->Free(block); return false; }
+            directBind(c, lskip);
         }
-        return d_paste(c, block, n);
+        return directPaste(c, block, n);
     }
-    if (c->pt_kind) {
-        int kind = c->pt_kind;
-        c->pt_kind = 0;
-        if (s->token.val == '=') {
-            uint32_t lhas = d_label(c);
-            d_op(c, IROp::isundef_any, D_BT, d_temp(c, V));
-            d_jump(c, IROp::jfalse_boolean, D_BT, lhas);
-            D_TRY(d_next(c));
+    if (c->plainTimeKind) {
+        int kind = c->plainTimeKind;
+        c->plainTimeKind = 0;
+        if (s->token.value == '=') {
+            uint32_t lhas = directLabel(c);
+            directOperation(c, IROp::isundef_any, D_BT, directTemporary(c, V));
+            directJump(c, IROp::jfalse_boolean, D_BT, lhas);
+            D_TRY(directNext(c));
             int dv = kind == 4 ? V + 5 : V + 3;
-            D_TRY(d_assign(c, dv));
-            d_op(c, IROp::mov_any, d_temp(c, V), d_temp(c, dv));
-            d_bind(c, lhas);
+            D_TRY(directAssign(c, dv));
+            directOperation(c, IROp::mov_any, directTemporary(c, V), directTemporary(c, dv));
+            directBind(c, lhas);
         }
         if (kind == 4) {
-            d_op(c, IROp::mov_any, d_temp(c, c->pt_ro + 3), d_temp(c, V));
-            d_op(c, IROp::putsuperval_any, d_temp(c, c->pt_ro));
+            directOperation(c, IROp::mov_any, directTemporary(c, c->plainTimeRo + 3), directTemporary(c, V));
+            directOperation(c, IROp::putsuperval_any, directTemporary(c, c->plainTimeRo));
             return true;
         }
         if (kind == 1) {
-            d_vput(c, d_temp(c, V), (JSAtom)c->pt_k, 0);
+            directVput(c, directTemporary(c, V), (JSAtom)c->plainTimeK, 0);
             return true;
         }
         if (kind == 2)
-            d_setm(c, c->pt_pv, d_temp(c, c->pt_ro), d_temp(c, V), c->pt_k);
+            directSetm(c, c->plainTimePv, directTemporary(c, c->plainTimeRo), directTemporary(c, V), c->plainTimeK);
         else
-            d_op(c, IROp::setidx_any, d_temp(c, c->pt_ro), d_temp(c, c->pt_ro + 1), d_temp(c, V));
+            directOperation(c, IROp::setidx_any, directTemporary(c, c->plainTimeRo), directTemporary(c, c->plainTimeRo + 1), directTemporary(c, V));
         return true;
     }
     if (name == JS_ATOM_NULL) {
-        if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
-            return d_bail(c, "destructuring target");
-        name = s->token.u.ident.atom;
+        if (s->token.value != TOK_IDENT || s->token.u.identifier.isReserved)
+            return directBail(c, "destructuring target");
+        name = s->token.u.identifier.atom;
         {
-            int nt = peek_token(s, FALSE);
+            int nt = peekToken(s, FALSE);
             if (nt != ',' && nt != '=' && nt != '}' && nt != ']')
-                return d_bail(c, "destructuring target");
+                return directBail(c, "destructuring target");
         }
-        d_atom(c, name);
-        D_TRY(d_next(c));
+        directAtom(c, name);
+        D_TRY(directNext(c));
     }
-    d_note_name(c, name);
-    bool withref = mode == 0 && has_with_scope(c->fd, c->cur_scope);
-    if (s->token.val == '=') {
-        uint32_t lhas = d_label(c);
-        d_op(c, IROp::isundef_any, D_BT, d_temp(c, V));
-        d_jump(c, IROp::jfalse_boolean, D_BT, lhas);
-        D_TRY(d_next(c));
-        D_TRY(d_assign(c, V));
-        d_name_anon(c, V, name);
-        d_bind(c, lhas);
+    directNoteName(c, name);
+    bool withref = mode == 0 && hasWithScope(c->functionDefinition, c->currentScope);
+    if (s->token.value == '=') {
+        uint32_t lhas = directLabel(c);
+        directOperation(c, IROp::isundef_any, D_BT, directTemporary(c, V));
+        directJump(c, IROp::jfalse_boolean, D_BT, lhas);
+        D_TRY(directNext(c));
+        D_TRY(directAssign(c, V));
+        directNameAnon(c, V, name);
+        directBind(c, lhas);
     }
-    if (mode == 0 && d_ns_mirror_arg(c, name) != JS_ATOM_NULL)
-        return d_bail(c, "namespace destructuring");
+    if (mode == 0 && directNanosecondsMirrorArgument(c, name) != JS_ATOM_NULL)
+        return directBail(c, "namespace destructuring");
     if (withref) {
         /* the reference is resolved here, after the value was read */
         if (!c->preref)
-            d_vget(c, d_temp(c, V + 1), name, 3);
+            directVget(c, directTemporary(c, V + 1), name, 3);
         c->preref = false;
-        d_op(c, IROp::putrefv_any, d_temp(c, V + 1), d_temp(c, V + 2), d_temp(c, V));
+        directOperation(c, IROp::putrefv_any, directTemporary(c, V + 1), directTemporary(c, V + 2), directTemporary(c, V));
         return true;
     }
-    d_vput(c, d_temp(c, V), name, mode);
+    directVput(c, directTemporary(c, V), name, mode);
     return true;
 }
 
 /* a destructuring pattern at the current token ('[' or '{'); the value is in temp d and the
    temps above d are used. mode: 0 assigns (var and plain assignment), 1 initialises (let, const) */
-static bool d_pat(DCtx *c, int d, int mode)
+static bool directPat(DCtx *c, int d, int mode)
 {
     JSParseState *s = c->s;
     if (d > 110 || c->tdepth > 12)
-        return d_bail(c, "destructuring too deep");
-    if (s->token.val == '{') {
+        return directBail(c, "destructuring too deep");
+    if (s->token.value == '{') {
         int bits = 0, X = -1, b = d + 1;
-        js_parse_skip_parens_token(s, &bits, FALSE);
+        jsParseSkipParensToken(s, &bits, FALSE);
         if (bits & SKIP_HAS_ELLIPSIS) {
             X = d + 1; b = d + 2;
-            d_op(c, IROp::new_object, d_temp(c, X));
+            directOperation(c, IROp::new_object, directTemporary(c, X));
         }
-        D_TRY(d_next(c));
-        d_op(c, IROp::chkcoerce_any, d_temp(c, d));
-        while (s->token.val != '}') {
+        D_TRY(directNext(c));
+        directOperation(c, IROp::chkcoerce_any, directTemporary(c, d));
+        while (s->token.value != '}') {
             JSAtom atom = JS_ATOM_NULL, shorthand = JS_ATOM_NULL;
             bool computed = false;
-            if (s->token.val == TOK_ELLIPSIS) {
+            if (s->token.value == TOK_ELLIPSIS) {
                 JSAtom name;
                 if (X < 0)
-                    return d_bail(c, "object rest");
-                D_TRY(d_next(c));
-                if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved || peek_token(s, FALSE) != '}') {
+                    return directBail(c, "object rest");
+                D_TRY(directNext(c));
+                if (s->token.value != TOK_IDENT || s->token.u.identifier.isReserved || peekToken(s, FALSE) != '}') {
                     /* a property of an object */
-                    d_pat_preref(c, b, mode, JS_ATOM_NULL);
+                    directPatPreref(c, b, mode, JS_ATOM_NULL);
                     D_TRY(!c->why && !c->hard);
-                    if (!c->pt_kind)
-                        return d_bail(c, "rest target");
-                    if (s->token.val != '}')
-                        return d_bail(c, "rest must be last");
-                    d_op(c, IROp::copyrest_any, d_temp(c, b), d_temp(c, d), d_temp(c, X));
-                    return d_pat_target(c, b, mode, JS_ATOM_NULL) && d_expect(c, '}');
+                    if (!c->plainTimeKind)
+                        return directBail(c, "rest target");
+                    if (s->token.value != '}')
+                        return directBail(c, "rest must be last");
+                    directOperation(c, IROp::copyrest_any, directTemporary(c, b), directTemporary(c, d), directTemporary(c, X));
+                    return directPatTarget(c, b, mode, JS_ATOM_NULL) && directExpect(c, '}');
                 }
-                name = s->token.u.ident.atom;
-                d_note_name(c, name);
-                d_atom(c, name);
-                D_TRY(d_next(c));
-                if (s->token.val != '}')
-                    return d_bail(c, "rest must be last");
-                d_op(c, IROp::copyrest_any, d_temp(c, b), d_temp(c, d), d_temp(c, X));
-                d_vput(c, d_temp(c, b), name, mode);
+                name = s->token.u.identifier.atom;
+                directNoteName(c, name);
+                directAtom(c, name);
+                D_TRY(directNext(c));
+                if (s->token.value != '}')
+                    return directBail(c, "rest must be last");
+                directOperation(c, IROp::copyrest_any, directTemporary(c, b), directTemporary(c, d), directTemporary(c, X));
+                directVput(c, directTemporary(c, b), name, mode);
                 break;
             }
-            if (s->token.val == TOK_IDENT) {
-                atom = d_atom(c, s->token.u.ident.atom);
-                if (!s->token.u.ident.is_reserved)
+            if (s->token.value == TOK_IDENT) {
+                atom = directAtom(c, s->token.u.identifier.atom);
+                if (!s->token.u.identifier.isReserved)
                     shorthand = atom;
-                D_TRY(d_next(c));
-            } else if (s->token.val == TOK_STRING) {
-                D_TRY(d_string_atom(c, &atom));
-                D_TRY(d_next(c));
-            } else if (token_is_ident(s->token.val)) {
-                atom = d_atom(c, s->token.u.ident.atom); /* a keyword */
-                D_TRY(d_next(c));
-            } else if (s->token.val == TOK_NUMBER) {
-                JSValue v = s->token.u.num.val;
+                D_TRY(directNext(c));
+            } else if (s->token.value == TOK_STRING) {
+                D_TRY(directStringAtom(c, &atom));
+                D_TRY(directNext(c));
+            } else if (tokenIsIdentifier(s->token.value)) {
+                atom = directAtom(c, s->token.u.identifier.atom); /* a keyword */
+                D_TRY(directNext(c));
+            } else if (s->token.value == TOK_NUMBER) {
+                JSValue v = s->token.u.number.value;
                 computed = true;
                 if (v.tag() == JS_TAG_INT) {
-                    d_ldk_int(c, d_temp(c, b), v.as_int());
+                    directLdkInt(c, directTemporary(c, b), v.as_int());
                 } else if (JS_TAG_IS_FLOAT64(v.tag())) {
-                    int idx = cpool_add(s, v);
-                    if (idx < 0) {
+                    int index = constantPoolAdd(s, v);
+                    if (index < 0) {
                         c->hard = true;
-                        return d_bail(c, "out of memory");
+                        return directBail(c, "out of memory");
                     }
-                    d_ldk_cpool(c, d_temp(c, b), idx);
+                    directLdkConstantPool(c, directTemporary(c, b), index);
                 } else if (v.tag() == JS_TAG_BIG_INT || v.tag() == JS_TAG_SHORT_BIG_INT) {
-                    int idx = cpool_add(s, c->ctx->DupValue(v));
-                    if (idx < 0) {
+                    int index = constantPoolAdd(s, c->context->DupValue(v));
+                    if (index < 0) {
                         c->hard = true;
-                        return d_bail(c, "out of memory");
+                        return directBail(c, "out of memory");
                     }
-                    d_ldk_cpool(c, d_temp(c, b), idx);
+                    directLdkConstantPool(c, directTemporary(c, b), index);
                 } else {
-                    return d_bail(c, "pattern property name");
+                    return directBail(c, "pattern property name");
                 }
-                D_TRY(d_next(c));
-                d_op(c, IROp::tokey_any, d_temp(c, b), d_temp(c, b), d_temp(c, d));
-            } else if (s->token.val == '[') {
+                D_TRY(directNext(c));
+                directOperation(c, IROp::tokey_any, directTemporary(c, b), directTemporary(c, b), directTemporary(c, d));
+            } else if (s->token.value == '[') {
                 computed = true;
-                D_TRY(d_next(c));
-                D_TRY(d_assign(c, b));
-                D_TRY(d_expect(c, ']'));
-                d_op(c, IROp::tokey_any, d_temp(c, b), d_temp(c, b), d_temp(c, d));
+                D_TRY(directNext(c));
+                D_TRY(directAssign(c, b));
+                D_TRY(directExpect(c, ']'));
+                directOperation(c, IROp::tokey_any, directTemporary(c, b), directTemporary(c, b), directTemporary(c, d));
             } else {
-                return d_bail(c, "pattern property name");
+                return directBail(c, "pattern property name");
             }
-            if (s->token.val == ':') {
+            if (s->token.value == ':') {
                 shorthand = JS_ATOM_NULL;
-                D_TRY(d_next(c));
+                D_TRY(directNext(c));
             } else if (shorthand == JS_ATOM_NULL) {
-                return d_bail(c, "pattern property");
+                return directBail(c, "pattern property");
             } else {
-                d_note_name(c, shorthand);
+                directNoteName(c, shorthand);
             }
             if (computed) {
                 if (X >= 0) {
-                    d_op(c, IROp::ld_null_any, d_temp(c, b + 1));
-                    d_op(c, IROp::defidx_any, d_temp(c, X), d_temp(c, b), d_temp(c, b + 1));
+                    directOperation(c, IROp::ld_null_any, directTemporary(c, b + 1));
+                    directOperation(c, IROp::defidx_any, directTemporary(c, X), directTemporary(c, b), directTemporary(c, b + 1));
                 }
-                d_pat_preref(c, b, mode, shorthand);
-                d_op(c, IROp::getidx_any, d_temp(c, b), d_temp(c, d), d_temp(c, b));
+                directPatPreref(c, b, mode, shorthand);
+                directOperation(c, IROp::getidx_any, directTemporary(c, b), directTemporary(c, d), directTemporary(c, b));
             } else {
                 if (X >= 0) {
-                    d_op(c, IROp::ld_null_any, d_temp(c, b));
-                    d_k(c, IROp::deff_any, d_temp(c, X), d_temp(c, b), d_const(c, ConstKind::atom, atom));
+                    directOperation(c, IROp::ld_null_any, directTemporary(c, b));
+                    directK(c, IROp::deff_any, directTemporary(c, X), directTemporary(c, b), directConst(c, ConstKind::atom, atom));
                 }
-                d_pat_preref(c, b, mode, shorthand);
-                d_k(c, IROp::getf_any, d_temp(c, b), d_temp(c, d), d_const(c, ConstKind::atom, atom));
+                directPatPreref(c, b, mode, shorthand);
+                directK(c, IROp::getf_any, directTemporary(c, b), directTemporary(c, d), directConst(c, ConstKind::atom, atom));
             }
-            D_TRY(d_pat_target(c, b, mode, shorthand));
-            if (s->token.val == '}')
+            D_TRY(directPatTarget(c, b, mode, shorthand));
+            if (s->token.value == '}')
                 break;
-            D_TRY(d_expect(c, ','));
+            D_TRY(directExpect(c, ','));
         }
-        return d_expect(c, '}');
+        return directExpect(c, '}');
     }
-    if (s->token.val == '[') {
+    if (s->token.value == '[') {
         int I = d + 1, E = d + 3, V = d + 4;
-        uint32_t lexc = d_label(c), lend = d_label(c);
-        D_TRY(d_next(c));
-        d_op(c, IROp::forof_start, d_temp(c, I), d_temp(c, d));
-        d_temp(c, I + 1);
-        d_temp(c, V + 2);
-        if (c->nits >= 15) return d_bail(c, "pattern too deep");
-        d_jump(c, IROp::settry, d_temp(c, E), lexc);
+        uint32_t lexc = directLabel(c), lend = directLabel(c);
+        D_TRY(directNext(c));
+        directOperation(c, IROp::forof_start, directTemporary(c, I), directTemporary(c, d));
+        directTemporary(c, I + 1);
+        directTemporary(c, V + 2);
+        if (c->nits >= 15) return directBail(c, "pattern too deep");
+        directJump(c, IROp::settry, directTemporary(c, E), lexc);
         c->tdepth++;
         /* a return from a generator at a yield inside the pattern closes the iterator */
         c->its[c->nits].level = c->tdepth;
-        c->its[c->nits].is_async = false;
+        c->its[c->nits].isAsync = false;
         c->its[c->nits++].reg = I;
-        while (s->token.val != ']') {
-            uint32_t ln = d_label(c);
+        while (s->token.value != ']') {
+            uint32_t ln = directLabel(c);
             DInst *nx;
-            if (s->token.val == ',') {
-                nx = d_new(c, (uint16_t)IROp::forof_next, DK_PLAIN);
-                nx->a = d_temp(c, V); nx->b = d_temp(c, I); nx->label = ln;
-                d_bind(c, ln);
-                D_TRY(d_next(c));
+            if (s->token.value == ',') {
+                nx = directNew(c, (uint16_t)IROp::forof_next, DK_PLAIN);
+                nx->a = directTemporary(c, V); nx->b = directTemporary(c, I); nx->label = ln;
+                directBind(c, ln);
+                D_TRY(directNext(c));
                 continue;
             }
-            if (s->token.val == TOK_ELLIPSIS) {
-                uint32_t lloop = d_label(c), ldn = d_label(c);
-                D_TRY(d_next(c));
-                c->pt_kind = 0;
+            if (s->token.value == TOK_ELLIPSIS) {
+                uint32_t lloop = directLabel(c), ldn = directLabel(c);
+                D_TRY(directNext(c));
+                c->plainTimeKind = 0;
                 if (mode == 0) {
-                    int nt = s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved ? peek_token(s, FALSE) : 0;
+                    int nt = s->token.value == TOK_IDENT && !s->token.u.identifier.isReserved ? peekToken(s, FALSE) : 0;
                     if (nt != ']') {
                         /* the property of an object is resolved first */
-                        d_pat_preref(c, V + 2, mode, JS_ATOM_NULL);
+                        directPatPreref(c, V + 2, mode, JS_ATOM_NULL);
                         D_TRY(!c->why && !c->hard);
                     }
                 }
-                d_call(c, IROp::arrayfrom, d_temp(c, V), d_temp(c, V), IR_NO_REG, d_temp(c, V), 0);
-                d_ldk_int(c, d_temp(c, V + 1), 0);
-                d_bind(c, lloop);
-                nx = d_new(c, (uint16_t)IROp::forof_next, DK_PLAIN);
-                nx->a = d_temp(c, V + 2); nx->b = d_temp(c, I); nx->label = ldn;
-                d_op(c, IROp::arrpush, d_temp(c, V), d_temp(c, V + 2));
-                d_jump(c, IROp::jmp, IR_NO_REG, lloop);
-                d_bind(c, ldn);
-                D_TRY(d_pat_target(c, V, mode, JS_ATOM_NULL));
-                if (s->token.val != ']')
-                    return d_bail(c, "rest must be last");
+                directCall(c, IROp::arrayfrom, directTemporary(c, V), directTemporary(c, V), IR_NO_REG, directTemporary(c, V), 0);
+                directLdkInt(c, directTemporary(c, V + 1), 0);
+                directBind(c, lloop);
+                nx = directNew(c, (uint16_t)IROp::forof_next, DK_PLAIN);
+                nx->a = directTemporary(c, V + 2); nx->b = directTemporary(c, I); nx->label = ldn;
+                directOperation(c, IROp::arrpush, directTemporary(c, V), directTemporary(c, V + 2));
+                directJump(c, IROp::jmp, IR_NO_REG, lloop);
+                directBind(c, ldn);
+                D_TRY(directPatTarget(c, V, mode, JS_ATOM_NULL));
+                if (s->token.value != ']')
+                    return directBail(c, "rest must be last");
                 break;
             }
-            d_pat_preref(c, V, mode, JS_ATOM_NULL);
-            nx = d_new(c, (uint16_t)IROp::forof_next, DK_PLAIN);
-            nx->a = d_temp(c, V); nx->b = d_temp(c, I); nx->label = ln;
-            d_bind(c, ln);
-            D_TRY(d_pat_target(c, V, mode, JS_ATOM_NULL));
-            if (s->token.val == ']')
+            directPatPreref(c, V, mode, JS_ATOM_NULL);
+            nx = directNew(c, (uint16_t)IROp::forof_next, DK_PLAIN);
+            nx->a = directTemporary(c, V); nx->b = directTemporary(c, I); nx->label = ln;
+            directBind(c, ln);
+            D_TRY(directPatTarget(c, V, mode, JS_ATOM_NULL));
+            if (s->token.value == ']')
                 break;
-            D_TRY(d_expect(c, ','));
+            D_TRY(directExpect(c, ','));
         }
-        D_TRY(d_next(c));
-        d_op(c, IROp::endtry, IR_NO_REG);
+        D_TRY(directNext(c));
+        directOperation(c, IROp::endtry, IR_NO_REG);
         c->tdepth--; c->nits--;
-        d_op(c, IROp::iterclose, d_temp(c, I));
-        d_jump(c, IROp::jmp, IR_NO_REG, lend);
-        d_bind(c, lexc);
-        d_op(c, IROp::iterclose_throw, d_temp(c, I), d_temp(c, E));
-        d_bind(c, lend);
+        directOperation(c, IROp::iterclose, directTemporary(c, I));
+        directJump(c, IROp::jmp, IR_NO_REG, lend);
+        directBind(c, lexc);
+        directOperation(c, IROp::iterclose_throw, directTemporary(c, I), directTemporary(c, E));
+        directBind(c, lend);
         return true;
     }
-    return d_bail(c, "pattern");
+    return directBail(c, "pattern");
 }
 
 /* var, let and const declarations; the keyword token has been consumed */
-static bool d_var(DCtx *c, int tok)
+static bool directVariable(DCtx *c, int token)
 {
     JSParseState *s = c->s;
     for (;;) {
         JSAtom atom;
-        if (s->token.val == '[' || s->token.val == '{') {
+        if (s->token.value == '[' || s->token.value == '{') {
             /* a pattern: its code is made first, as the stack path does, and runs after the value */
             int i0 = c->D->ninsts, n;
             DInst *block;
-            D_TRY(d_pat(c, c->base, tok == TOK_VAR ? 0 : 1));
-            block = d_cut(c, i0, &n);
-            if (c->hard || c->why) { c->ctx->Free(block); return false; }
-            if (s->token.val != '=') { c->ctx->Free(block); return d_bail(c, "pattern without value"); }
-            if (!d_next(c) || !d_assign(c, c->base)) { c->ctx->Free(block); return false; }
-            D_TRY(d_paste(c, block, n));
-            if (s->token.val == ',') {
-                D_TRY(d_next(c));
+            D_TRY(directPat(c, c->base, token == TOK_VAR ? 0 : 1));
+            block = directCut(c, i0, &n);
+            if (c->hard || c->why) { c->context->Free(block); return false; }
+            if (s->token.value != '=') { c->context->Free(block); return directBail(c, "pattern without value"); }
+            if (!directNext(c) || !directAssign(c, c->base)) { c->context->Free(block); return false; }
+            D_TRY(directPaste(c, block, n));
+            if (s->token.value == ',') {
+                D_TRY(directNext(c));
                 continue;
             }
             break;
         }
-        if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
-            return d_bail(c, "unsupported declaration");
-        atom = s->token.u.ident.atom;
-        d_note_name(c, atom);
-        d_atom(c, atom);
-        D_TRY(d_next(c));
-        if (s->token.val == '!' && c->types && !s->got_lf && peek_token(s, FALSE) == ':')
-            D_TRY(d_next(c));
-        if (s->token.val == ':') {
+        if (s->token.value != TOK_IDENT || s->token.u.identifier.isReserved)
+            return directBail(c, "unsupported declaration");
+        atom = s->token.u.identifier.atom;
+        directNoteName(c, atom);
+        directAtom(c, atom);
+        D_TRY(directNext(c));
+        if (s->token.value == '!' && c->types && !s->gotLf && peekToken(s, FALSE) == ':')
+            D_TRY(directNext(c));
+        if (s->token.value == ':') {
             /* the annotation was parsed by the stack path, which gave the variable its type */
             if (!c->types)
-                return d_bail(c, "type annotation");
-            if (js_skip_colon_type(s)) {
+                return directBail(c, "type annotation");
+            if (jsSkipColonType(s)) {
                 c->hard = true;
-                return d_bail(c, "bad type");
+                return directBail(c, "bad type");
             }
         }
-        if (s->token.val == '=') {
-            uint32_t t = d_temp(c, c->base);
-            if (tok == TOK_VAR && has_with_scope(c->fd, c->cur_scope)) {
+        if (s->token.value == '=') {
+            uint32_t t = directTemporary(c, c->base);
+            if (token == TOK_VAR && hasWithScope(c->functionDefinition, c->currentScope)) {
                 /* the binding is resolved before the value */
-                d_vget(c, t, atom, 3);
-                D_TRY(d_next(c));
-                D_TRY(d_assign(c, c->base + 2));
-                d_name_anon(c, c->base + 2, atom);
-                d_op(c, IROp::putrefv_any, t, d_temp(c, c->base + 1), d_temp(c, c->base + 2));
+                directVget(c, t, atom, 3);
+                D_TRY(directNext(c));
+                D_TRY(directAssign(c, c->base + 2));
+                directNameAnon(c, c->base + 2, atom);
+                directOperation(c, IROp::putrefv_any, t, directTemporary(c, c->base + 1), directTemporary(c, c->base + 2));
             } else {
-                D_TRY(d_next(c));
-                D_TRY(d_assign(c, c->base));
-                d_name_anon(c, c->base, atom);
-                d_vput(c, t, atom, tok == TOK_VAR ? 0 : 1);
+                D_TRY(directNext(c));
+                D_TRY(directAssign(c, c->base));
+                directNameAnon(c, c->base, atom);
+                directVput(c, t, atom, token == TOK_VAR ? 0 : 1);
             }
-        } else if (s->token.val == ',' || s->token.val == ';' || s->token.val == '}' || s->token.val == TOK_EOF || s->got_lf) {
-            if (tok == TOK_CONST)
-                return d_bail(c, "const without value");
-            if (tok == TOK_LET) {
-                d_op(c, IROp::ld_undef, d_temp(c, c->base));
-                d_vput(c, d_temp(c, c->base), atom, 1);
+        } else if (s->token.value == ',' || s->token.value == ';' || s->token.value == '}' || s->token.value == TOK_EOF || s->gotLf) {
+            if (token == TOK_CONST)
+                return directBail(c, "const without value");
+            if (token == TOK_LET) {
+                directOperation(c, IROp::ld_undef, directTemporary(c, c->base));
+                directVput(c, directTemporary(c, c->base), atom, 1);
             }
         } else {
-            return d_bail(c, "unsupported declaration");
+            return directBail(c, "unsupported declaration");
         }
-        if (s->token.val == ',') {
-            D_TRY(d_next(c));
+        if (s->token.value == ',') {
+            D_TRY(directNext(c));
             continue;
         }
         break;
@@ -3248,50 +3248,50 @@ static bool d_var(DCtx *c, int tok)
     return true;
 }
 
-static void d_set_code(DCtx *c, int F, int code)
+static void directSetCode(DCtx *c, int F, int code)
 {
-    d_k(c, IROp::ldk_any, d_temp(c, F), IR_NO_REG,
-        d_const(c, ConstKind::value, ir_val(IR_VAL_INT, code)));
+    directK(c, IROp::ldk_any, directTemporary(c, F), IR_NO_REG,
+        directConst(c, ConstKind::value, irValue(IR_VAL_INT, code)));
 }
 
 /* return of the value in register t from inside a try with a finally block: the
    value is kept and the block runs first */
-static bool d_redirect_return(DCtx *c, uint32_t t)
+static bool directRedirectReturn(DCtx *c, uint32_t t)
 {
     DFin *f = &c->fins[c->nfins - 1];
-    d_unwind(c, f->tdepth0);
-    d_op(c, IROp::mov_any, d_temp(c, f->X), t);
-    d_set_code(c, f->F, 2);
-    d_jump(c, IROp::jmp, IR_NO_REG, f->lc);
-    f->has_ret = true;
+    directUnwind(c, f->tdepth0);
+    directOperation(c, IROp::mov_any, directTemporary(c, f->X), t);
+    directSetCode(c, f->F, 2);
+    directJump(c, IROp::jmp, IR_NO_REG, f->lc);
+    f->hasReturnValue = true;
     return true;
 }
 
 /* the final return of the value in register t, once every finally block has run */
-static bool d_final_return(DCtx *c, uint32_t t)
+static bool directFinalReturn(DCtx *c, uint32_t t)
 {
     if (c->fin > 0)
-        return d_redirect_return(c, t);
-    if (c->nits > 0 || (c->tdepth > 0 && c->fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR))
-        d_unwind(c, 0); /* the check of the returned value must not be caught by the try blocks left */
-    if (c->fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR) {
+        return directRedirectReturn(c, t);
+    if (c->nits > 0 || (c->tdepth > 0 && c->functionDefinition->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR))
+        directUnwind(c, 0); /* the check of the returned value must not be caught by the try blocks left */
+    if (c->functionDefinition->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR) {
         /* an object is returned as is, undefined returns this, anything else is an error */
-        uint32_t u = d_temp(c, (int)t + 1), lret = d_label(c);
-        d_op(c, IROp::chkctorret_any, u, t);
-        d_jump(c, IROp::jfalse_any, u, lret);
-        d_vget(c, t, JS_ATOM_this, 0);
-        c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
-        d_bind(c, lret);
+        uint32_t u = directTemporary(c, (int)t + 1), lret = directLabel(c);
+        directOperation(c, IROp::chkctorret_any, u, t);
+        directJump(c, IROp::jfalse_any, u, lret);
+        directVget(c, t, JS_ATOM_this, 0);
+        c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
+        directBind(c, lret);
     }
-    d_op(c, c->fd->func_kind != JS_FUNC_NORMAL ? IROp::retasync : IROp::ret_any, t);
+    directOperation(c, c->functionDefinition->functionKind != JS_FUNC_NORMAL ? IROp::retasync : IROp::ret_any, t);
     return true;
 }
 
 /* jump to the break or continue target of loop li, through the finally blocks left */
-static bool d_emit_jump(DCtx *c, int li, bool is_break)
+static bool directEmitJump(DCtx *c, int li, bool isBreak)
 {
     DLoop *target = &c->loops[li];
-    int kind = is_break ? 1 : 2;
+    int kind = isBreak ? 1 : 2;
     if (c->fin > target->fin) {
         DFin *f = &c->fins[c->nfins - 1];
         int k;
@@ -3300,465 +3300,465 @@ static bool d_emit_jump(DCtx *c, int li, bool is_break)
                 break;
         if (k == f->npend) {
             if (k >= 6)
-                return d_bail(c, "too many jumps out of try-finally");
+                return directBail(c, "too many jumps out of try-finally");
             f->pend[k].kind = kind; f->pend[k].li = li; f->npend++;
         }
-        for (int sc = c->cur_scope; sc > f->scope; sc = c->fd->scopes[sc].parent)
-            d_leave(c, sc);
-        d_unwind(c, f->tdepth0);
-        d_set_code(c, f->F, 3 + k);
-        d_jump(c, IROp::jmp, IR_NO_REG, f->lc);
+        for (int sc = c->currentScope; sc > f->scope; sc = c->functionDefinition->scopes[sc].parent)
+            directLeave(c, sc);
+        directUnwind(c, f->tdepth0);
+        directSetCode(c, f->F, 3 + k);
+        directJump(c, IROp::jmp, IR_NO_REG, f->lc);
         return true;
     }
-    for (int sc = c->cur_scope; sc > target->scope; sc = c->fd->scopes[sc].parent)
-        d_leave(c, sc);
-    d_unwind(c, is_break ? target->tdepth : target->ctdepth);
-    d_jump(c, IROp::jmp, IR_NO_REG, is_break ? target->brk : target->cont);
+    for (int sc = c->currentScope; sc > target->scope; sc = c->functionDefinition->scopes[sc].parent)
+        directLeave(c, sc);
+    directUnwind(c, isBreak ? target->tdepth : target->ctdepth);
+    directJump(c, IROp::jmp, IR_NO_REG, isBreak ? target->brk : target->cont);
     return true;
 }
 
 /* yield* operand: the delegation loop of the generator protocol. The iterator is in temp d
    (next method in d + 1), the received value in d + 2, the done/missing flag in d + 3 */
-static bool d_suspend_return(DCtx *c, uint32_t t);
-static bool d_yield_star(DCtx *c, int d)
+static bool directSuspendReturn(DCtx *c, uint32_t t);
+static bool directYieldStar(DCtx *c, int d)
 {
-    bool as = c->fd->func_kind == JS_FUNC_ASYNC_GENERATOR;
-    uint32_t I = d_temp(c, d), V = d_temp(c, d + 2), R = d_temp(c, d + 3), K = d_temp(c, d + 4);
-    uint32_t lloop = d_label(c), lyield = d_label(c), lnext = d_label(c), lthrow = d_label(c);
-    uint32_t lret1 = d_label(c), lthrow1 = d_label(c), lthrow2 = d_label(c);
-    JSAtom a_done = d_atom(c, JS_ATOM_done), a_value = d_atom(c, JS_ATOM_value);
-    auto await_v = [&]() {
+    bool as = c->functionDefinition->functionKind == JS_FUNC_ASYNC_GENERATOR;
+    uint32_t I = directTemporary(c, d), V = directTemporary(c, d + 2), R = directTemporary(c, d + 3), K = directTemporary(c, d + 4);
+    uint32_t lloop = directLabel(c), lyield = directLabel(c), lnext = directLabel(c), lthrow = directLabel(c);
+    uint32_t lret1 = directLabel(c), lthrow1 = directLabel(c), lthrow2 = directLabel(c);
+    JSAtom aDone = directAtom(c, JS_ATOM_done), aValue = directAtom(c, JS_ATOM_value);
+    auto awaitV = [&]() {
         if (as) {
-            d_imm(c, IROp::susp, V, IR_NO_REG, 0);
-            d_op(c, IROp::recv_any, V);
+            directImm(c, IROp::susp, V, IR_NO_REG, 0);
+            directOperation(c, IROp::recv_any, V);
         }
     };
-    d_temp(c, d + 1);
-    if (!d_assign(c, d))
+    directTemporary(c, d + 1);
+    if (!directAssign(c, d))
         return false;
-    d_op(c, as ? IROp::forawait_start : IROp::forof_start, I, I);
-    d_op(c, IROp::ld_undef, V);
-    d_bind(c, lloop);
-    d_op(c, IROp::iternext_any, V, I);
-    await_v();
-    d_op(c, IROp::chkiterobj, V);
-    d_k(c, IROp::getf_any, R, V, d_const(c, ConstKind::atom, a_done));
-    d_jump(c, IROp::jfalse_any, R, lyield);
-    d_jump(c, IROp::jmp, IR_NO_REG, lnext);
-    d_bind(c, lyield);
+    directOperation(c, as ? IROp::forawait_start : IROp::forof_start, I, I);
+    directOperation(c, IROp::ld_undef, V);
+    directBind(c, lloop);
+    directOperation(c, IROp::iternext_any, V, I);
+    awaitV();
+    directOperation(c, IROp::chkiterobj, V);
+    directK(c, IROp::getf_any, R, V, directConst(c, ConstKind::atom, aDone));
+    directJump(c, IROp::jfalse_any, R, lyield);
+    directJump(c, IROp::jmp, IR_NO_REG, lnext);
+    directBind(c, lyield);
     if (as)
-        d_k(c, IROp::getf_any, V, V, d_const(c, ConstKind::atom, a_value));
-    d_imm(c, IROp::susp, V, IR_NO_REG, 2);
-    d_op(c, IROp::recv2_any, V, R);
-    d_jump(c, IROp::jfalse_any, R, lloop);
-    d_ldk_int(c, K, 2);
-    d_op(c, IROp::seq_any, D_BT, R, K);
-    d_jump(c, IROp::jtrue_boolean, D_BT, lthrow);
+        directK(c, IROp::getf_any, V, V, directConst(c, ConstKind::atom, aValue));
+    directImm(c, IROp::susp, V, IR_NO_REG, 2);
+    directOperation(c, IROp::recv2_any, V, R);
+    directJump(c, IROp::jfalse_any, R, lloop);
+    directLdkInt(c, K, 2);
+    directOperation(c, IROp::seq_any, D_BT, R, K);
+    directJump(c, IROp::jtrue_boolean, D_BT, lthrow);
     /* return */
-    await_v();
-    d_imm(c, IROp::itercall_any, V, I, 0);
-    d_jump(c, IROp::jtrue_any, R, lret1);
-    await_v();
-    d_op(c, IROp::chkiterobj, V);
-    d_k(c, IROp::getf_any, R, V, d_const(c, ConstKind::atom, a_done));
-    d_jump(c, IROp::jfalse_any, R, lyield);
-    d_k(c, IROp::getf_any, V, V, d_const(c, ConstKind::atom, a_value));
-    d_bind(c, lret1);
-    if (!d_suspend_return(c, V))
+    awaitV();
+    directImm(c, IROp::itercall_any, V, I, 0);
+    directJump(c, IROp::jtrue_any, R, lret1);
+    awaitV();
+    directOperation(c, IROp::chkiterobj, V);
+    directK(c, IROp::getf_any, R, V, directConst(c, ConstKind::atom, aDone));
+    directJump(c, IROp::jfalse_any, R, lyield);
+    directK(c, IROp::getf_any, V, V, directConst(c, ConstKind::atom, aValue));
+    directBind(c, lret1);
+    if (!directSuspendReturn(c, V))
         return false;
     /* throw */
-    d_bind(c, lthrow);
-    d_imm(c, IROp::itercall_any, V, I, 1);
-    d_jump(c, IROp::jtrue_any, R, lthrow1);
-    await_v();
-    d_op(c, IROp::chkiterobj, V);
-    d_k(c, IROp::getf_any, R, V, d_const(c, ConstKind::atom, a_done));
-    d_jump(c, IROp::jfalse_any, R, lyield);
-    d_jump(c, IROp::jmp, IR_NO_REG, lnext);
-    d_bind(c, lthrow1);
-    d_imm(c, IROp::itercall_any, V, I, 2);
-    d_jump(c, IROp::jtrue_any, R, lthrow2);
-    await_v();
-    d_bind(c, lthrow2);
-    d_k(c, IROp::throwerr, K, IR_NO_REG,
-        d_const(c, ConstKind::atom, (uint64_t)JS_ATOM_NULL | ((uint64_t)JS_THROW_ERROR_ITERATOR_THROW << 32)));
-    d_bind(c, lnext);
-    d_k(c, IROp::getf_any, I, V, d_const(c, ConstKind::atom, a_value));
-    d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+    directBind(c, lthrow);
+    directImm(c, IROp::itercall_any, V, I, 1);
+    directJump(c, IROp::jtrue_any, R, lthrow1);
+    awaitV();
+    directOperation(c, IROp::chkiterobj, V);
+    directK(c, IROp::getf_any, R, V, directConst(c, ConstKind::atom, aDone));
+    directJump(c, IROp::jfalse_any, R, lyield);
+    directJump(c, IROp::jmp, IR_NO_REG, lnext);
+    directBind(c, lthrow1);
+    directImm(c, IROp::itercall_any, V, I, 2);
+    directJump(c, IROp::jtrue_any, R, lthrow2);
+    awaitV();
+    directBind(c, lthrow2);
+    directK(c, IROp::throwerr, K, IR_NO_REG,
+        directConst(c, ConstKind::atom, (uint64_t)JS_ATOM_NULL | ((uint64_t)JS_THROW_ERROR_ITERATOR_THROW << 32)));
+    directBind(c, lnext);
+    directK(c, IROp::getf_any, I, V, directConst(c, ConstKind::atom, aValue));
+    directSetty(c, d, JSStaticType::JS_TYPE_NONE);
     return !c->why && !c->hard;
 }
 
 /* return of the value in register t from a generator or an async function */
-static bool d_suspend_return(DCtx *c, uint32_t t)
+static bool directSuspendReturn(DCtx *c, uint32_t t)
 {
-    if (c->fd->func_kind == JS_FUNC_ASYNC_GENERATOR) {
-        d_imm(c, IROp::susp, t, IR_NO_REG, 0);
-        d_op(c, IROp::recv_any, t);
+    if (c->functionDefinition->functionKind == JS_FUNC_ASYNC_GENERATOR) {
+        directImm(c, IROp::susp, t, IR_NO_REG, 0);
+        directOperation(c, IROp::recv_any, t);
     }
-    return d_final_return(c, t);
+    return directFinalReturn(c, t);
 }
 
 /* return without a value: a typed function reports it at run time */
-static void d_ret_void(DCtx *c)
+static void directReturnValueVoid(DCtx *c)
 {
-    if (c->fd->func_kind != JS_FUNC_NORMAL) {
-        d_op(c, IROp::ld_undef, d_temp(c, c->base));
-        d_final_return(c, d_temp(c, c->base));
+    if (c->functionDefinition->functionKind != JS_FUNC_NORMAL) {
+        directOperation(c, IROp::ld_undef, directTemporary(c, c->base));
+        directFinalReturn(c, directTemporary(c, c->base));
         return;
     }
-    if (c->fd->ret_type != JSStaticType::JS_TYPE_NONE) {
-        d_op(c, IROp::ld_undef, d_temp(c, c->base));
-        d_check(c, d_temp(c, c->base), c->fd->ret_type);
-        d_final_return(c, d_temp(c, c->base));
-    } else if (c->fin > 0 || c->fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR) {
-        d_op(c, IROp::ld_undef, d_temp(c, c->base));
-        d_final_return(c, d_temp(c, c->base));
+    if (c->functionDefinition->returnValueType != JSStaticType::JS_TYPE_NONE) {
+        directOperation(c, IROp::ld_undef, directTemporary(c, c->base));
+        directCheck(c, directTemporary(c, c->base), c->functionDefinition->returnValueType);
+        directFinalReturn(c, directTemporary(c, c->base));
+    } else if (c->fin > 0 || c->functionDefinition->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR) {
+        directOperation(c, IROp::ld_undef, directTemporary(c, c->base));
+        directFinalReturn(c, directTemporary(c, c->base));
     } else {
         if (c->nits > 0)
-            d_unwind(c, 0);
-        d_op(c, IROp::retvoid, IR_NO_REG);
+            directUnwind(c, 0);
+        directOperation(c, IROp::retvoid, IR_NO_REG);
     }
 }
 
 /* at the '{' after try: does a catch or a finally clause follow the block?
    The token position is restored. */
-static bool d_try_scan(DCtx *c, bool *has_catch, bool *has_finally)
+static bool directTryScan(DCtx *c, bool *hasCatch, bool *hasFinally)
 {
     JSParseState *s = c->s;
-    JSParsePos pos, e1, e2;
-    int tok;
+    JSParsePos position, e1, e2;
+    int token;
     bool ok = false;
-    *has_catch = *has_finally = false;
-    if (s->token.val != TOK_TRY)
+    *hasCatch = *hasFinally = false;
+    if (s->token.value != TOK_TRY)
         return false;
-    js_parse_get_pos(s, &pos);
-    if (next_token(s) || s->token.val != '{')
+    jsParseGetPosition(s, &position);
+    if (nextToken(s) || s->token.value != '{')
         goto done;
-    tok = js_parse_skip_group(s, NULL, FALSE, &e1);
-    if (tok == TOK_CATCH) {
-        *has_catch = true;
-        if (js_parse_seek_token(s, &e1) || next_token(s))
+    token = jsParseSkipGroup(s, NULL, FALSE, &e1);
+    if (token == TOK_CATCH) {
+        *hasCatch = true;
+        if (jsParseSeekToken(s, &e1) || nextToken(s))
             goto done;
-        if (s->token.val == '(') {
-            if (js_parse_skip_group(s, NULL, FALSE, &e2) < 0 || js_parse_seek_token(s, &e2))
+        if (s->token.value == '(') {
+            if (jsParseSkipGroup(s, NULL, FALSE, &e2) < 0 || jsParseSeekToken(s, &e2))
                 goto done;
         }
-        if (s->token.val != '{')
+        if (s->token.value != '{')
             goto done;
-        tok = js_parse_skip_group(s, NULL, FALSE, &e2);
+        token = jsParseSkipGroup(s, NULL, FALSE, &e2);
     }
-    if (tok == TOK_FINALLY)
-        *has_finally = true;
-    else if (!*has_catch)
+    if (token == TOK_FINALLY)
+        *hasFinally = true;
+    else if (!*hasCatch)
         goto done;
     ok = true;
  done:
-    if (js_parse_seek_token(s, &pos))
+    if (jsParseSeekToken(s, &position))
         c->hard = true;
     return ok;
 }
 
 /* after a finally block: continue with what was pending when it was entered (code F: 0 nothing, 1 rethrow X,
    2 return X, 3 + k the pending jump k) */
-static bool d_fin_epilogue(DCtx *c, DFin *fep, int X, int F, uint32_t lend)
+static bool directFinEpilogue(DCtx *c, DFin *fep, int X, int F, uint32_t lend)
 {
     DFin &fe = *fep;
     bool ok = true;
-    d_jump(c, IROp::jfalse_any, d_temp(c, F), lend);
+    directJump(c, IROp::jfalse_any, directTemporary(c, F), lend);
     {
         uint32_t lret = IR_NO_LABEL, ljmp[6];
         int k;
-        if (fe.has_ret) {
-            lret = d_label(c);
-            d_set_code(c, c->base, 2);
-            d_op(c, IROp::seq_any, D_BT, d_temp(c, F), d_temp(c, c->base));
-            d_jump(c, IROp::jtrue_boolean, D_BT, lret);
+        if (fe.hasReturnValue) {
+            lret = directLabel(c);
+            directSetCode(c, c->base, 2);
+            directOperation(c, IROp::seq_any, D_BT, directTemporary(c, F), directTemporary(c, c->base));
+            directJump(c, IROp::jtrue_boolean, D_BT, lret);
         }
         for (k = 0; k < fe.npend; k++) {
-            ljmp[k] = d_label(c);
-            d_set_code(c, c->base, 3 + k);
-            d_op(c, IROp::seq_any, D_BT, d_temp(c, F), d_temp(c, c->base));
-            d_jump(c, IROp::jtrue_boolean, D_BT, ljmp[k]);
+            ljmp[k] = directLabel(c);
+            directSetCode(c, c->base, 3 + k);
+            directOperation(c, IROp::seq_any, D_BT, directTemporary(c, F), directTemporary(c, c->base));
+            directJump(c, IROp::jtrue_boolean, D_BT, ljmp[k]);
         }
-        d_op(c, IROp::throw_any, d_temp(c, X));
-        if (fe.has_ret) {
-            d_bind(c, lret);
-            d_final_return(c, d_temp(c, X));
+        directOperation(c, IROp::throw_any, directTemporary(c, X));
+        if (fe.hasReturnValue) {
+            directBind(c, lret);
+            directFinalReturn(c, directTemporary(c, X));
         }
         for (k = 0; k < fe.npend; k++) {
-            d_bind(c, ljmp[k]);
-            if (!d_emit_jump(c, fe.pend[k].li, fe.pend[k].kind == 1)) { ok = false; break; }
+            directBind(c, ljmp[k]);
+            if (!directEmitJump(c, fe.pend[k].li, fe.pend[k].kind == 1)) { ok = false; break; }
         }
     }
     return ok;
 }
 
 /* using declarations: the rest of the block runs in a try-finally whose finally part disposes the resources */
-static bool d_using_open(DCtx *c, bool async)
+static bool directUsingOpen(DCtx *c, bool async)
 {
     DUsing *u;
-    if (c->nusings > 0 && c->usings[c->nusings - 1].scope == c->cur_scope) {
+    if (c->nusings > 0 && c->usings[c->nusings - 1].scope == c->currentScope) {
         if (async)
             c->usings[c->nusings - 1].async = true;
         return true;
     }
     if (c->nusings >= 4 || c->tdepth > 12 || c->base > 140 || c->nfins >= 8)
-        return d_bail(c, "using too deep");
+        return directBail(c, "using too deep");
     u = &c->usings[c->nusings++];
     memset(u, 0, sizeof(*u));
-    u->scope = c->cur_scope; u->savebase = c->base; u->async = async;
+    u->scope = c->currentScope; u->savebase = c->base; u->async = async;
     u->X = c->base; u->F = c->base + 1; u->S = c->base + 2;
     c->base += 3;
-    u->lfin = d_label(c); u->lc = d_label(c); u->lend = d_label(c);
-    d_jump(c, IROp::settry, d_temp(c, u->X), u->lfin);
+    u->lfin = directLabel(c); u->lc = directLabel(c); u->lend = directLabel(c);
+    directJump(c, IROp::settry, directTemporary(c, u->X), u->lfin);
     {
         DFin *f = &c->fins[c->nfins++];
         memset(f, 0, sizeof(*f));
         f->X = u->X; f->F = u->F; f->lc = u->lc;
-        f->tdepth0 = c->tdepth; f->scope = c->cur_scope;
+        f->tdepth0 = c->tdepth; f->scope = c->currentScope;
     }
     c->tdepth++; c->fin++;
     return true;
 }
 
 /* the end of the statement list of the block with the using declarations */
-static bool d_using_close(DCtx *c)
+static bool directUsingClose(DCtx *c)
 {
     DUsing u = c->usings[--c->nusings];
-    JSFunctionDef *fd = c->fd;
+    JSFunctionDef *functionDefinition = c->functionDefinition;
     DFin fe;
-    uint32_t lskip = d_label(c);
-    d_op(c, IROp::endtry, IR_NO_REG);
+    uint32_t lskip = directLabel(c);
+    directOperation(c, IROp::endtry, IR_NO_REG);
     c->tdepth--; c->fin--;
     fe = c->fins[--c->nfins];
-    d_set_code(c, u.F, 0);
-    d_jump(c, IROp::jmp, IR_NO_REG, u.lc);
-    d_bind(c, u.lfin);
-    d_set_code(c, u.F, 1);
-    d_bind(c, u.lc);
+    directSetCode(c, u.F, 0);
+    directJump(c, IROp::jmp, IR_NO_REG, u.lc);
+    directBind(c, u.lfin);
+    directSetCode(c, u.F, 1);
+    directBind(c, u.lc);
     /* the error state: the exception when leaving by one, else uninitialized */
-    d_op(c, IROp::ld_uninit, d_temp(c, u.S));
-    d_set_code(c, c->base, 1);
-    d_op(c, IROp::seq_any, D_BT, d_temp(c, u.F), d_temp(c, c->base));
-    d_jump(c, IROp::jfalse_boolean, D_BT, lskip);
-    d_op(c, IROp::mov_any, d_temp(c, u.S), d_temp(c, u.X));
-    d_bind(c, lskip);
-    for (int vi = fd->scopes[u.scope].first; vi >= 0;) {
-        JSVarDef *vd = &fd->vars[vi];
-        if (vd->scope_level != u.scope)
+    directOperation(c, IROp::ld_uninit, directTemporary(c, u.S));
+    directSetCode(c, c->base, 1);
+    directOperation(c, IROp::seq_any, D_BT, directTemporary(c, u.F), directTemporary(c, c->base));
+    directJump(c, IROp::jfalse_boolean, D_BT, lskip);
+    directOperation(c, IROp::mov_any, directTemporary(c, u.S), directTemporary(c, u.X));
+    directBind(c, lskip);
+    for (int vi = functionDefinition->scopes[u.scope].first; vi >= 0;) {
+        JSVarDef *variableDefinition = &functionDefinition->variables[vi];
+        if (variableDefinition->scopeLevel != u.scope)
             break;
-        if (vd->var_kind == JSVarKindEnum::JS_VAR_USING) {
+        if (variableDefinition->variableKind == JSVarKindEnum::JS_VAR_USING) {
             if (u.async) {
-                uint32_t R = d_temp(c, c->base), E = d_temp(c, c->base + 1);
-                uint32_t lcatch = d_label(c), lnext = d_label(c);
-                d_jump(c, IROp::settry, E, lcatch);
+                uint32_t R = directTemporary(c, c->base), E = directTemporary(c, c->base + 1);
+                uint32_t lcatch = directLabel(c), lnext = directLabel(c);
+                directJump(c, IROp::settry, E, lcatch);
                 c->tdepth++;
-                DInst *in = d_new(c, 0, DK_USING);
+                DInst *in = directNew(c, 0, DK_USING);
                 in->imm = vi; in->a = R; in->c = 1;
-                d_imm(c, IROp::susp, R, IR_NO_REG, 0);
-                d_op(c, IROp::recv_any, R);
-                d_op(c, IROp::endtry, IR_NO_REG);
+                directImm(c, IROp::susp, R, IR_NO_REG, 0);
+                directOperation(c, IROp::recv_any, R);
+                directOperation(c, IROp::endtry, IR_NO_REG);
                 c->tdepth--;
-                d_jump(c, IROp::jmp, IR_NO_REG, lnext);
-                d_bind(c, lcatch);
-                d_op(c, IROp::usingmerge_any, d_temp(c, u.S), E);
-                d_bind(c, lnext);
+                directJump(c, IROp::jmp, IR_NO_REG, lnext);
+                directBind(c, lcatch);
+                directOperation(c, IROp::usingmerge_any, directTemporary(c, u.S), E);
+                directBind(c, lnext);
             } else {
-                DInst *in = d_new(c, 0, DK_USING);
-                in->imm = vi; in->a = d_temp(c, u.S); in->c = 0;
+                DInst *in = directNew(c, 0, DK_USING);
+                in->imm = vi; in->a = directTemporary(c, u.S); in->c = 0;
             }
         }
-        vi = vd->scope_next;
+        vi = variableDefinition->scopeNext;
     }
-    d_op(c, IROp::usingend_any, d_temp(c, u.S));
-    if (!d_fin_epilogue(c, &fe, u.X, u.F, u.lend))
+    directOperation(c, IROp::usingend_any, directTemporary(c, u.S));
+    if (!directFinEpilogue(c, &fe, u.X, u.F, u.lend))
         return false;
-    d_bind(c, u.lend);
+    directBind(c, u.lend);
     c->base = u.savebase;
     return !c->why && !c->hard;
 }
 
 /* 'using a = x, b = y;' and 'await using a = x;' (the current token is the first name) */
-static bool d_using_decl(DCtx *c, bool async)
+static bool directUsingDeclaration(DCtx *c, bool async)
 {
     JSParseState *s = c->s;
-    if (c->using_scope != c->cur_scope || c->cur_scope < 0)
-        return d_bail(c, "using context");
-    D_TRY(d_using_open(c, async));
+    if (c->usingScope != c->currentScope || c->currentScope < 0)
+        return directBail(c, "using context");
+    D_TRY(directUsingOpen(c, async));
     for (;;) {
         JSAtom name, mname;
         JSValue nv;
         uint32_t t, m;
-        if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
-            return d_bail(c, "using binding");
-        name = d_atom(c, s->token.u.ident.atom);
-        nv = c->ctx->AtomToString(name);
-        if (JS_IsException(nv)) { c->hard = true; return d_bail(c, "out of memory"); }
-        nv = JS_ConcatString(c->ctx, c->ctx->NewString(CSTR("<dispose>")), nv);
-        if (JS_IsException(nv)) { c->hard = true; return d_bail(c, "out of memory"); }
-        mname = c->ctx->ValueToAtom(nv);
-        c->ctx->FreeValue(nv);
-        if (mname == JS_ATOM_NULL) { c->hard = true; return d_bail(c, "out of memory"); }
-        d_atom(c, mname);
-        c->ctx->FreeAtom(mname);
-        D_TRY(d_next(c));
-        if (s->token.val == ':') {
-            if (!c->types || js_skip_colon_type(s)) { c->hard = true; return d_bail(c, "bad type"); }
+        if (s->token.value != TOK_IDENT || s->token.u.identifier.isReserved)
+            return directBail(c, "using binding");
+        name = directAtom(c, s->token.u.identifier.atom);
+        nv = c->context->AtomToString(name);
+        if (JS_IsException(nv)) { c->hard = true; return directBail(c, "out of memory"); }
+        nv = JS_ConcatString(c->context, c->context->NewString(CSTR("<dispose>")), nv);
+        if (JS_IsException(nv)) { c->hard = true; return directBail(c, "out of memory"); }
+        mname = c->context->ValueToAtom(nv);
+        c->context->FreeValue(nv);
+        if (mname == JS_ATOM_NULL) { c->hard = true; return directBail(c, "out of memory"); }
+        directAtom(c, mname);
+        c->context->FreeAtom(mname);
+        D_TRY(directNext(c));
+        if (s->token.value == ':') {
+            if (!c->types || jsSkipColonType(s)) { c->hard = true; return directBail(c, "bad type"); }
         }
-        if (s->token.val != '=')
-            return d_bail(c, "using initializer");
-        t = d_temp(c, c->base); m = d_temp(c, c->base + 1);
-        D_TRY(d_next(c));
-        D_TRY(d_assign(c, c->base));
-        d_name_anon(c, c->base, name);
-        d_imm(c, IROp::usingchk_any, m, t, async ? 1 : 0);
-        d_vput(c, m, mname, 1);
-        d_vput(c, t, name, 1);
-        if (s->token.val != ',')
+        if (s->token.value != '=')
+            return directBail(c, "using initializer");
+        t = directTemporary(c, c->base); m = directTemporary(c, c->base + 1);
+        D_TRY(directNext(c));
+        D_TRY(directAssign(c, c->base));
+        directNameAnon(c, c->base, name);
+        directImm(c, IROp::usingchk_any, m, t, async ? 1 : 0);
+        directVput(c, m, mname, 1);
+        directVput(c, t, name, 1);
+        if (s->token.value != ',')
             break;
-        D_TRY(d_next(c));
+        D_TRY(directNext(c));
     }
-    return d_semi(c);
+    return directSemi(c);
 }
 
-static bool d_block_rest(DCtx *c)
+static bool directBlockRest(DCtx *c)
 {
     /* the current token is after '{' */
     JSParseState *s = c->s;
-    if (s->token.val != '}') {
-        int prev = d_push_scope(c);
-        int saved_us = c->using_scope;
-        c->using_scope = c->cur_scope;
-        while (s->token.val != '}') {
-            if (s->token.val == TOK_EOF)
-                return d_bail(c, "unterminated block");
-            D_TRY(d_stmt(c));
+    if (s->token.value != '}') {
+        int prev = directPushScope(c);
+        int savedMicroseconds = c->usingScope;
+        c->usingScope = c->currentScope;
+        while (s->token.value != '}') {
+            if (s->token.value == TOK_EOF)
+                return directBail(c, "unterminated block");
+            D_TRY(directStatement(c));
         }
-        if (c->nusings > 0 && c->usings[c->nusings - 1].scope == c->cur_scope)
-            D_TRY(d_using_close(c));
-        c->using_scope = saved_us;
-        d_pop_scope(c, prev);
+        if (c->nusings > 0 && c->usings[c->nusings - 1].scope == c->currentScope)
+            D_TRY(directUsingClose(c));
+        c->usingScope = savedMicroseconds;
+        directPopScope(c, prev);
     }
-    return d_next(c);
+    return directNext(c);
 }
 
 /* a class statement: constructor, methods, getters and setters, static members and extends.
    Fields, private names, static blocks and decorators leave the function to the stack path. */
-static bool d_class_next_is_name(DCtx *c)
+static bool directClassNextIsName(DCtx *c)
 {
-    int nt = peek_token(c->s, FALSE);
+    int nt = peekToken(c->s, FALSE);
     return nt == '(' || nt == ';' || nt == '}' || nt == '=' || nt == ':' || nt == '?' || nt == '!' || nt == '<';
 }
 
 /* the next hidden variable the stack parser defined for a decorator */
-static JSAtom d_hid(DCtx *c)
+static JSAtom directHid(DCtx *c)
 {
-    if (c->hid_next >= c->fd->hid_count) {
-        d_bail(c, "decorator variable");
+    if (c->hidNext >= c->functionDefinition->hidCount) {
+        directBail(c, "decorator variable");
         return JS_ATOM_NULL;
     }
-    return d_atom(c, c->fd->hid[c->hid_next++]);
+    return directAtom(c, c->functionDefinition->hid[c->hidNext++]);
 }
 
 /* '@expr' lists: each expression is kept in a hidden constant, d is a free temporary */
-static bool d_decorators(DCtx *c, int d, JSAtom *list, int *n)
+static bool directDecorators(DCtx *c, int d, JSAtom *list, int *n)
 {
     JSParseState *s = c->s;
-    while (s->token.val == '@') {
+    while (s->token.value == '@') {
         JSAtom a;
         if (!c->types || *n >= 8)
-            return d_bail(c, "decorator");
-        D_TRY(d_next(c));
-        c->dec_expr = true;
-        D_TRY(d_postfix(c, d));
-        c->lv.kind = 0; c->last_kind = 0;
-        a = d_hid(c);
+            return directBail(c, "decorator");
+        D_TRY(directNext(c));
+        c->decExpression = true;
+        D_TRY(directPostfix(c, d));
+        c->lv.kind = 0; c->lastKind = 0;
+        a = directHid(c);
         if (a == JS_ATOM_NULL)
             return false;
-        d_vput(c, d_temp(c, d), a, 1);
+        directVput(c, directTemporary(c, d), a, 1);
         list[(*n)++] = a;
     }
     return true;
 }
 
-static void d_dec_helper(DCtx *c, uint32_t dst, JSCFunction *fn, int nargs)
+static void directDecHelper(DCtx *c, uint32_t destination, JSCFunction *function, int parameterCount)
 {
-    JSValue f = c->ctx->NewCFunction2(fn, CSTR(""), nargs, JS_CFUNC_generic, 0);
-    int idx = JS_IsException(f) ? -1 : cpool_add(c->s, f);
-    if (idx < 0) {
+    JSValue f = c->context->NewCFunction2(function, CSTR(""), parameterCount, JS_CFUNC_generic, 0);
+    int index = JS_IsException(f) ? -1 : constantPoolAdd(c->s, f);
+    if (index < 0) {
         c->hard = true;
-        d_bail(c, "out of memory");
+        directBail(c, "out of memory");
         return;
     }
-    d_ldk_cpool(c, dst, idx);
+    directLdkConstantPool(c, destination, index);
 }
 
-static void d_dec_str(DCtx *c, uint32_t dst, const char *str)
+static void directDecString(DCtx *c, uint32_t destination, const char *str)
 {
-    JSAtom a = c->ctx->NewAtomLen(str, strlen(str));
+    JSAtom a = c->context->NewAtomLen(str, strlen(str));
     if (a == JS_ATOM_NULL) {
         c->hard = true;
-        d_bail(c, "out of memory");
+        directBail(c, "out of memory");
         return;
     }
-    d_atom(c, a);
-    d_k(c, IROp::ldk_any, dst, IR_NO_REG, d_const(c, ConstKind::value, ir_val(IR_VAL_ATOM, (uint32_t)a)));
-    c->ctx->FreeAtom(a);
+    directAtom(c, a);
+    directK(c, IROp::ldk_any, destination, IR_NO_REG, directConst(c, ConstKind::value, irValue(IR_VAL_ATOM, (uint32_t)a)));
+    c->context->FreeAtom(a);
 }
 
 /* the context object given to a decorator, in register dst (d + 1 .. d + 3 are scratch) */
-static void d_dec_context(DCtx *c, int d, uint32_t dst, const char *kind, JSAtom name, bool is_static, int name_reg = -1)
+static void directDecContext(DCtx *c, int d, uint32_t destination, const char *kind, JSAtom name, bool isStatic, int nameRegister = -1)
 {
     char nbuf[8];
-    bool has_name = name != JS_ATOM_NULL && JS_AtomGetStr(c->ctx, nbuf, sizeof(nbuf), name)[0] != '#';
-    uint32_t h = d_temp(c, d), a0 = d_temp(c, d + 1), a1 = d_temp(c, d + 2), a2 = d_temp(c, d + 3);
-    d_dec_helper(c, h, js_dec_context, 3);
-    d_dec_str(c, a0, kind);
-    if (name_reg >= 0)
-        d_op(c, IROp::mov_any, a1, d_temp(c, name_reg)); /* a computed name */
-    else if (has_name)
-        d_k(c, IROp::ldk_any, a1, IR_NO_REG, d_const(c, ConstKind::value, ir_val(IR_VAL_ATOM, (uint32_t)name)));
+    bool hasName = name != JS_ATOM_NULL && JS_AtomGetStr(c->context, nbuf, sizeof(nbuf), name)[0] != '#';
+    uint32_t h = directTemporary(c, d), a0 = directTemporary(c, d + 1), a1 = directTemporary(c, d + 2), a2 = directTemporary(c, d + 3);
+    directDecHelper(c, h, jsDecContext, 3);
+    directDecString(c, a0, kind);
+    if (nameRegister >= 0)
+        directOperation(c, IROp::mov_any, a1, directTemporary(c, nameRegister)); /* a computed name */
+    else if (hasName)
+        directK(c, IROp::ldk_any, a1, IR_NO_REG, directConst(c, ConstKind::value, irValue(IR_VAL_ATOM, (uint32_t)name)));
     else
-        d_op(c, IROp::ld_undef, a1);
-    d_ldk_bool(c, a2, is_static);
-    d_call(c, IROp::call, dst, h, IR_NO_REG, a0, 3);
+        directOperation(c, IROp::ld_undef, a1);
+    directLdkBool(c, a2, isStatic);
+    directCall(c, IROp::call, destination, h, IR_NO_REG, a0, 3);
 }
 
 /* the value in register v goes through the decorators, last one first: a decorator returning undefined
    or null keeps the value. d .. d + 5 are scratch temporaries. */
-static bool d_dec_apply(DCtx *c, int d, uint32_t v, JSAtom *list, int n, const char *kind, JSAtom name, bool is_static,
-                        int *pncx = NULL, int name_reg = -1)
+static bool directDecApply(DCtx *c, int d, uint32_t v, JSAtom *list, int n, const char *kind, JSAtom name, bool isStatic,
+                        int *pncx = NULL, int nameRegister = -1)
 {
     bool is_class = strcmp(kind, "class") == 0;
     int ncx = 0;
     for (int i = n - 1; i >= 0; i--) {
-        uint32_t t0 = d_temp(c, d), t1 = d_temp(c, d + 1), t2 = d_temp(c, d + 2);
-        uint32_t lkeep = d_label(c);
+        uint32_t t0 = directTemporary(c, d), t1 = directTemporary(c, d + 1), t2 = directTemporary(c, d + 2);
+        uint32_t lkeep = directLabel(c);
         JSAtom cx = JS_ATOM_NULL;
-        d_vget(c, t0, list[i], 0);
-        c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
-        d_op(c, IROp::mov_any, t1, v);
-        d_dec_context(c, d + 2, t2, kind, name, is_static, name_reg);
-        cx = d_hid(c);
+        directVget(c, t0, list[i], 0);
+        c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
+        directOperation(c, IROp::mov_any, t1, v);
+        directDecContext(c, d + 2, t2, kind, name, isStatic, nameRegister);
+        cx = directHid(c);
         if (cx == JS_ATOM_NULL)
             return false;
-        d_vput(c, t2, cx, 1);
-        d_call(c, IROp::call, t0, t0, IR_NO_REG, t1, 2);
-        d_op(c, IROp::isundefnull_any, D_BT, t0);
-        d_jump(c, IROp::jtrue_boolean, D_BT, lkeep);
-        d_op(c, IROp::mov_any, v, t0);
-        d_bind(c, lkeep);
+        directVput(c, t2, cx, 1);
+        directCall(c, IROp::call, t0, t0, IR_NO_REG, t1, 2);
+        directOperation(c, IROp::isundefnull_any, D_BT, t0);
+        directJump(c, IROp::jtrue_boolean, D_BT, lkeep);
+        directOperation(c, IROp::mov_any, v, t0);
+        directBind(c, lkeep);
         if (!is_class) {
             ncx++; /* a member: the fields function runs the initializers */
         } else if (cx != JS_ATOM_NULL) {
-            d_dec_helper(c, t0, js_dec_run_inits, 2);
-            d_vget(c, t1, cx, 0);
-            c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
-            d_op(c, IROp::mov_any, t2, v);
-            d_call(c, IROp::call, v, t0, IR_NO_REG, t1, 2);
+            directDecHelper(c, t0, jsDecRunInits, 2);
+            directVget(c, t1, cx, 0);
+            c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
+            directOperation(c, IROp::mov_any, t2, v);
+            directCall(c, IROp::call, v, t0, IR_NO_REG, t1, 2);
         }
         for (int k = d; k < d + 7; k++)
-            d_setty(c, k, JSStaticType::JS_TYPE_NONE);
+            directSetty(c, k, JSStaticType::JS_TYPE_NONE);
     }
     if (pncx)
         *pncx = ncx;
@@ -3767,34 +3767,34 @@ static bool d_dec_apply(DCtx *c, int d, uint32_t v, JSAtom *list, int n, const c
 
 /* after the decorators of a member: the marks of the initializers they may add, and the fields function that
    the parser created for them */
-static bool d_dec_member_marks(DCtx *c, int ncx, JSFunctionDef **slot)
+static bool directDecMemberMarks(DCtx *c, int ncx, JSFunctionDef **slot)
 {
     for (int k = 0; k < ncx; k++) {
-        if (c->field_next >= c->fd->field_mark_count || !c->fd->field_marks[c->field_next].is_dec_init)
-            return d_bail(c, "decorator initializer");
-        c->field_next++;
+        if (c->fieldNext >= c->functionDefinition->fieldMarkCount || !c->functionDefinition->fieldMarks[c->fieldNext].isDecInitialize)
+            return directBail(c, "decorator initializer");
+        c->fieldNext++;
     }
     if (ncx > 0 && !*slot) {
-        JSFunctionDef *fch = d_take_child(c);
-        if (!fch || fch->parent_cpool_idx < 0 || fch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD ||
+        JSFunctionDef *fch = directTakeChild(c);
+        if (!fch || fch->parentConstantPoolIndex < 0 || fch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD ||
             fch->func_name != JS_ATOM_NULL)
-            return d_bail(c, "fields function");
+            return directBail(c, "fields function");
         *slot = fch;
     }
     return true;
 }
 
-static bool d_class_body(DCtx *c, int d, bool is_expr)
+static bool directClassBody(DCtx *c, int d, bool isExpression)
 {
     JSParseState *s = c->s;
-    JSContext *ctx = c->ctx;
-    int prev0, prev1, ctor_inst = -1, defclass_inst;
+    JSContext *context = c->context;
+    int prev0, prev1, constructorInstruction = -1, defclassInstruction;
     JSAtom cname = JS_ATOM_NULL;
     uint32_t flags = 0;
-    bool have_ctor = false;
+    bool haveConstructor = false;
     JSFunctionDef *finit[2] = { NULL, NULL };
     bool brand[2] = { false, false };
-    uint32_t dd = d_temp(c, d), dp = d_temp(c, d + 1);
+    uint32_t dd = directTemporary(c, d), dp = directTemporary(c, d + 1);
     JSAtom cdec[8], mdec[8];
     int ncdec = c->ncdec, nmdec = 0;
 
@@ -3802,1677 +3802,1677 @@ static bool d_class_body(DCtx *c, int d, bool is_expr)
         cdec[i] = c->cdec[i];
     c->ncdec = 0;
     if (d > 140 || c->nfins >= 8)
-        return d_bail(c, "class too deep");
-    D_TRY(d_next(c));
-    if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) {
-        cname = d_atom(c, s->token.u.ident.atom);
-        D_TRY(d_next(c));
-    } else if (s->token.val == TOK_IDENT) {
-        return d_bail(c, "class name");
+        return directBail(c, "class too deep");
+    D_TRY(directNext(c));
+    if (s->token.value == TOK_IDENT && !s->token.u.identifier.isReserved) {
+        cname = directAtom(c, s->token.u.identifier.atom);
+        D_TRY(directNext(c));
+    } else if (s->token.value == TOK_IDENT) {
+        return directBail(c, "class name");
     }
-    if (c->types && s->token.val == '<' && js_skip_type_params(s)) { c->hard = true; return d_bail(c, "lexer error"); }
-    prev0 = d_push_scope(c);
-    if (s->token.val == TOK_EXTENDS) {
+    if (c->types && s->token.value == '<' && jsSkipTypeParams(s)) { c->hard = true; return directBail(c, "lexer error"); }
+    prev0 = directPushScope(c);
+    if (s->token.value == TOK_EXTENDS) {
         flags = JS_DEFINE_CLASS_HAS_HERITAGE;
-        D_TRY(d_next(c));
-        D_TRY(d_postfix(c, d));
-        if (c->types && s->token.val == '<' && !s->got_lf && js_skip_type_args(s, 0)) { c->hard = true; return d_bail(c, "lexer error"); }
-        c->lv.kind = 0; c->last_kind = 0;
+        D_TRY(directNext(c));
+        D_TRY(directPostfix(c, d));
+        if (c->types && s->token.value == '<' && !s->gotLf && jsSkipTypeArguments(s, 0)) { c->hard = true; return directBail(c, "lexer error"); }
+        c->lv.kind = 0; c->lastKind = 0;
     } else {
-        d_op(c, IROp::ld_undef, dd);
+        directOperation(c, IROp::ld_undef, dd);
     }
-    if (c->types && (s->token.val == TOK_IMPLEMENTS ||
-                     (s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_implements))) {
+    if (c->types && (s->token.value == TOK_IMPLEMENTS ||
+                     (s->token.value == TOK_IDENT && s->token.u.identifier.atom == JS_ATOM_implements))) {
         /* the interfaces are erased */
         JSStaticType it;
-        D_TRY(d_next(c));
+        D_TRY(directNext(c));
         for (;;) {
-            if (js_parse_type_primary(s, &it, 0)) { c->hard = true; return d_bail(c, "lexer error"); }
-            if (s->token.val != ',')
+            if (jsParseTypePrimary(s, &it, 0)) { c->hard = true; return directBail(c, "lexer error"); }
+            if (s->token.value != ',')
                 break;
-            D_TRY(d_next(c));
+            D_TRY(directNext(c));
         }
     }
-    D_TRY(d_expect(c, '{'));
-    prev1 = d_push_scope(c);
-    d_ldk_cpool(c, dp, 0);
-    ctor_inst = c->D->ninsts - 1;
-    d_k(c, IROp::defclass_any, d_temp(c, d + 2), IR_NO_REG,
-        d_const(c, ConstKind::atom, (uint64_t)d_atom(c, cname != JS_ATOM_NULL ? cname : is_expr ? JS_ATOM_empty_string : JS_ATOM_default) | ((uint64_t)flags << 32)));
-    defclass_inst = c->D->ninsts - 1;
+    D_TRY(directExpect(c, '{'));
+    prev1 = directPushScope(c);
+    directLdkConstantPool(c, dp, 0);
+    constructorInstruction = c->D->ninsts - 1;
+    directK(c, IROp::defclass_any, directTemporary(c, d + 2), IR_NO_REG,
+        directConst(c, ConstKind::atom, (uint64_t)directAtom(c, cname != JS_ATOM_NULL ? cname : isExpression ? JS_ATOM_empty_string : JS_ATOM_default) | ((uint64_t)flags << 32)));
+    defclassInstruction = c->D->ninsts - 1;
     for (int i = d; i < d + 3; i++)
-        d_setty(c, i, JSStaticType::JS_TYPE_NONE);
+        directSetty(c, i, JSStaticType::JS_TYPE_NONE);
 
-    while (s->token.val != '}') {
-        bool is_static = false, computed = false, is_star = false, is_async = false, is_priv = false, is_acc = false;
+    while (s->token.value != '}') {
+        bool isStatic = false, computed = false, isStar = false, isAsync = false, isPriv = false, isAcc = false;
         int kind = 0, mflags = 0;
         JSAtom key = JS_ATOM_NULL;
         JSFunctionDef *ch = NULL;
         const uint8_t *start;
-        uint32_t T = d_temp(c, d + 2);
+        uint32_t T = directTemporary(c, d + 2);
 
-        if (s->token.val == TOK_EOF)
-            return d_bail(c, "unexpected end");
-        if (s->token.val == ';') {
-            D_TRY(d_next(c));
+        if (s->token.value == TOK_EOF)
+            return directBail(c, "unexpected end");
+        if (s->token.value == ';') {
+            D_TRY(directNext(c));
             continue;
         }
         nmdec = 0;
-        if (s->token.val == '@')
-            D_TRY(d_decorators(c, d + 3, mdec, &nmdec));
-        if (c->types && js_skip_member_modifiers(s, &mflags)) { c->hard = true; return d_bail(c, "lexer error"); }
-        if (c->types && s->token.val == '[') {
-            int r = js_is_index_signature(s);
-            if (r < 0) { c->hard = true; return d_bail(c, "lexer error"); }
+        if (s->token.value == '@')
+            D_TRY(directDecorators(c, d + 3, mdec, &nmdec));
+        if (c->types && jsSkipMemberModifiers(s, &mflags)) { c->hard = true; return directBail(c, "lexer error"); }
+        if (c->types && s->token.value == '[') {
+            int r = jsIsIndexSignature(s);
+            if (r < 0) { c->hard = true; return directBail(c, "lexer error"); }
             if (r) {
                 /* index signature: erased */
                 JSStaticType ist;
-                if (js_skip_type_group(s, 0) || s->token.val != ':' || js_parse_type(s, &ist) || js_parse_expect_semi(s)) {
+                if (jsSkipTypeGroup(s, 0) || s->token.value != ':' || jsParseType(s, &ist) || jsParseExpectSemi(s)) {
                     c->hard = true;
-                    return d_bail(c, "lexer error");
+                    return directBail(c, "lexer error");
                 }
                 continue;
             }
         }
-        if (s->token.val == TOK_STATIC && !d_class_next_is_name(c)) {
-            is_static = true;
-            D_TRY(d_next(c));
-            if (s->token.val == '{') {
+        if (s->token.value == TOK_STATIC && !directClassNextIsName(c)) {
+            isStatic = true;
+            D_TRY(directNext(c));
+            if (s->token.value == '{') {
                 /* the block is a function of the static fields function: skip it */
                 JSFunctionDef::JSFieldMark *fm;
-                JSParsePos pos;
-                if (c->field_next >= c->fd->field_mark_count ||
-                    c->fd->field_marks[c->field_next].start != s->token.ptr)
-                    return d_bail(c, "static block");
-                fm = &c->fd->field_marks[c->field_next++];
+                JSParsePos position;
+                if (c->fieldNext >= c->functionDefinition->fieldMarkCount ||
+                    c->functionDefinition->fieldMarks[c->fieldNext].start != s->token.pointer)
+                    return directBail(c, "static block");
+                fm = &c->functionDefinition->fieldMarks[c->fieldNext++];
                 if (!finit[1]) {
-                    JSFunctionDef *sf = d_take_child(c);
-                    if (!sf || sf->parent_cpool_idx < 0 || sf->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD ||
-                        sf->func_name != JS_ATOM_NULL)
-                        return d_bail(c, "fields function");
-                    finit[1] = sf;
+                    JSFunctionDef *frame = directTakeChild(c);
+                    if (!frame || frame->parentConstantPoolIndex < 0 || frame->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD ||
+                        frame->func_name != JS_ATOM_NULL)
+                        return directBail(c, "fields function");
+                    finit[1] = frame;
                 }
-                pos.ptr = fm->end; pos.got_lf = fm->end_got_lf;
-                if (js_parse_seek_token(s, &pos)) {
+                position.pointer = fm->end; position.gotLf = fm->endGotLf;
+                if (jsParseSeekToken(s, &position)) {
                     c->hard = true;
-                    return d_bail(c, "lexer error");
+                    return directBail(c, "lexer error");
                 }
                 continue;
             }
-            if (c->types && js_skip_member_modifiers(s, &mflags)) { c->hard = true; return d_bail(c, "lexer error"); }
+            if (c->types && jsSkipMemberModifiers(s, &mflags)) { c->hard = true; return directBail(c, "lexer error"); }
         }
-        if (c->types && !(mflags & CM_DECLARE) && s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved &&
-            s->token.u.ident.atom == JS_ATOM_accessor) {
-            int nt = peek_token(s, TRUE);
+        if (c->types && !(mflags & CM_DECLARE) && s->token.value == TOK_IDENT && !s->token.u.identifier.isReserved &&
+            s->token.u.identifier.atom == JS_ATOM_accessor) {
+            int nt = peekToken(s, TRUE);
             if (!(nt == ';' || nt == '}' || nt == '(' || nt == '=' || nt == ':' || nt == '?' || nt == '!' ||
                   nt == '<' || nt == '\n' || nt == '[' || nt == 0)) {
                 /* auto-accessor: a getter and a setter on the class, then the private storage as a field */
                 JSAtom akey;
-                is_acc = true;
-                D_TRY(d_next(c));
-                if (!token_is_ident(s->token.val))
-                    return d_bail(c, "accessor member");
-                akey = d_atom(c, s->token.u.ident.atom);
+                isAcc = true;
+                D_TRY(directNext(c));
+                if (!tokenIsIdentifier(s->token.value))
+                    return directBail(c, "accessor member");
+                akey = directAtom(c, s->token.u.identifier.atom);
                 if (nmdec) {
                     /* decorated: the getter and setter go through the decorators, then get defined */
-                    uint32_t g = d_temp(c, d + 6), st = d_temp(c, d + 7), obj = d_temp(c, d + 10);
+                    uint32_t g = directTemporary(c, d + 6), st = directTemporary(c, d + 7), object = directTemporary(c, d + 10);
                     for (int k = 1; k <= 2; k++) {
-                        JSFunctionDef *af = d_take_child(c);
-                        if (!af || af->parent_cpool_idx < 0)
-                            return d_bail(c, "accessor function");
-                        d_k(c, IROp::closure, k == 1 ? g : st, IR_NO_REG,
-                            d_const(c, ConstKind::func, (uint64_t)af->parent_cpool_idx));
+                        JSFunctionDef *af = directTakeChild(c);
+                        if (!af || af->parentConstantPoolIndex < 0)
+                            return directBail(c, "accessor function");
+                        directK(c, IROp::closure, k == 1 ? g : st, IR_NO_REG,
+                            directConst(c, ConstKind::func, (uint64_t)af->parentConstantPoolIndex));
                     }
-                    d_dec_helper(c, d_temp(c, d + 5), js_dec_acc_obj, 2);
-                    d_call(c, IROp::call, obj, d_temp(c, d + 5), IR_NO_REG, g, 2);
+                    directDecHelper(c, directTemporary(c, d + 5), jsDecAccObject, 2);
+                    directCall(c, IROp::call, object, directTemporary(c, d + 5), IR_NO_REG, g, 2);
                     for (int k = nmdec - 1; k >= 0; k--) {
-                        JSAtom v = d_hid(c), cxv = d_hid(c);
-                        uint32_t r0 = d_temp(c, d + 3), r1 = d_temp(c, d + 4), r2 = d_temp(c, d + 5);
+                        JSAtom v = directHid(c), cxv = directHid(c);
+                        uint32_t r0 = directTemporary(c, d + 3), r1 = directTemporary(c, d + 4), r2 = directTemporary(c, d + 5);
                         if (v == JS_ATOM_NULL || cxv == JS_ATOM_NULL)
                             return false;
-                        d_vget(c, r0, mdec[k], 0);
-                        c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
-                        d_dec_helper(c, r1, js_dec_acc_obj, 1);
-                        d_op(c, IROp::mov_any, r2, obj);
-                        d_call(c, IROp::call, r1, r1, IR_NO_REG, r2, 1); /* a fresh copy for this decorator */
-                        d_dec_context(c, d + 5, r2, "accessor", akey, is_static);
-                        d_vput(c, r2, cxv, 1);
-                        d_call(c, IROp::call, r0, r0, IR_NO_REG, r1, 2);
-                        d_dec_helper(c, d_temp(c, d + 6), js_dec_acc_merge, 2);
-                        d_op(c, IROp::mov_any, d_temp(c, d + 7), obj);
-                        d_op(c, IROp::mov_any, d_temp(c, d + 8), r0);
-                        d_call(c, IROp::call, r0, d_temp(c, d + 6), IR_NO_REG, d_temp(c, d + 7), 2);
-                        d_vput(c, r0, v, 1);
+                        directVget(c, r0, mdec[k], 0);
+                        c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
+                        directDecHelper(c, r1, jsDecAccObject, 1);
+                        directOperation(c, IROp::mov_any, r2, object);
+                        directCall(c, IROp::call, r1, r1, IR_NO_REG, r2, 1); /* a fresh copy for this decorator */
+                        directDecContext(c, d + 5, r2, "accessor", akey, isStatic);
+                        directVput(c, r2, cxv, 1);
+                        directCall(c, IROp::call, r0, r0, IR_NO_REG, r1, 2);
+                        directDecHelper(c, directTemporary(c, d + 6), jsDecAccMerge, 2);
+                        directOperation(c, IROp::mov_any, directTemporary(c, d + 7), object);
+                        directOperation(c, IROp::mov_any, directTemporary(c, d + 8), r0);
+                        directCall(c, IROp::call, r0, directTemporary(c, d + 6), IR_NO_REG, directTemporary(c, d + 7), 2);
+                        directVput(c, r0, v, 1);
                     }
-                    d_dec_helper(c, d_temp(c, d + 5), js_dec_acc_define, 3);
-                    d_op(c, IROp::mov_any, d_temp(c, d + 6), is_static ? dd : dp);
-                    d_k(c, IROp::ldk_any, d_temp(c, d + 7), IR_NO_REG,
-                        d_const(c, ConstKind::value, ir_val(IR_VAL_ATOM, (uint32_t)akey)));
-                    d_op(c, IROp::mov_any, d_temp(c, d + 8), obj);
-                    d_call(c, IROp::call, d_temp(c, d + 5), d_temp(c, d + 5), IR_NO_REG, d_temp(c, d + 6), 3);
+                    directDecHelper(c, directTemporary(c, d + 5), jsDecAccDefine, 3);
+                    directOperation(c, IROp::mov_any, directTemporary(c, d + 6), isStatic ? dd : dp);
+                    directK(c, IROp::ldk_any, directTemporary(c, d + 7), IR_NO_REG,
+                        directConst(c, ConstKind::value, irValue(IR_VAL_ATOM, (uint32_t)akey)));
+                    directOperation(c, IROp::mov_any, directTemporary(c, d + 8), object);
+                    directCall(c, IROp::call, directTemporary(c, d + 5), directTemporary(c, d + 5), IR_NO_REG, directTemporary(c, d + 6), 3);
                     for (int i = d + 2; i < d + 11; i++)
-                        d_setty(c, i, JSStaticType::JS_TYPE_NONE);
+                        directSetty(c, i, JSStaticType::JS_TYPE_NONE);
                 }
                 for (int k = 1; k <= 2 && !nmdec; k++) {
-                    JSFunctionDef *af = d_take_child(c);
-                    if (!af || af->parent_cpool_idx < 0)
-                        return d_bail(c, "accessor function");
-                    d_op(c, IROp::mov_any, T, is_static ? dd : dp);
-                    d_k(c, IROp::closure, d_temp(c, d + 3), IR_NO_REG,
-                        d_const(c, ConstKind::func, (uint64_t)af->parent_cpool_idx));
-                    d_k(c, IROp::defmethod_any, d_temp(c, d + 4), IR_NO_REG,
-                        d_const(c, ConstKind::atom, (uint64_t)akey | ((uint64_t)k << 32)));
+                    JSFunctionDef *af = directTakeChild(c);
+                    if (!af || af->parentConstantPoolIndex < 0)
+                        return directBail(c, "accessor function");
+                    directOperation(c, IROp::mov_any, T, isStatic ? dd : dp);
+                    directK(c, IROp::closure, directTemporary(c, d + 3), IR_NO_REG,
+                        directConst(c, ConstKind::func, (uint64_t)af->parentConstantPoolIndex));
+                    directK(c, IROp::defmethod_any, directTemporary(c, d + 4), IR_NO_REG,
+                        directConst(c, ConstKind::atom, (uint64_t)akey | ((uint64_t)k << 32)));
                 }
                 for (int i = d + 2; i < d + 6; i++)
-                    d_setty(c, i, JSStaticType::JS_TYPE_NONE);
+                    directSetty(c, i, JSStaticType::JS_TYPE_NONE);
             }
         }
-        start = s->token.ptr;
-        if (c->field_next < c->fd->field_mark_count && c->fd->field_marks[c->field_next].start == start) {
+        start = s->token.pointer;
+        if (c->fieldNext < c->functionDefinition->fieldMarkCount && c->functionDefinition->fieldMarks[c->fieldNext].start == start) {
             /* a field: its initializer is compiled in the fields function of the class */
-            JSFunctionDef::JSFieldMark *fm = &c->fd->field_marks[c->field_next++];
-            JSParsePos pos;
-            if (s->token.val == '[') {
-                D_TRY(d_next(c));
-                D_TRY(d_assign(c, d + 3));
-                if (s->token.val != ']')
-                    return d_bail(c, "bad computed key");
+            JSFunctionDef::JSFieldMark *fm = &c->functionDefinition->fieldMarks[c->fieldNext++];
+            JSParsePos position;
+            if (s->token.value == '[') {
+                D_TRY(directNext(c));
+                D_TRY(directAssign(c, d + 3));
+                if (s->token.value != ']')
+                    return directBail(c, "bad computed key");
                 if (fm->var_name == JS_ATOM_NULL)
-                    return d_bail(c, "computed field name");
-                d_op(c, IROp::topkey_any, d_temp(c, d + 3), d_temp(c, d + 3));
-                d_vput(c, d_temp(c, d + 3), fm->var_name, 1);
-                d_setty(c, d + 3, JSStaticType::JS_TYPE_NONE);
-            } else if (is_acc) {
+                    return directBail(c, "computed field name");
+                directOperation(c, IROp::topkey_any, directTemporary(c, d + 3), directTemporary(c, d + 3));
+                directVput(c, directTemporary(c, d + 3), fm->var_name, 1);
+                directSetty(c, d + 3, JSStaticType::JS_TYPE_NONE);
+            } else if (isAcc) {
                 JSAtom pn;
                 if (fm->name == JS_ATOM_NULL || !fm->is_private)
-                    return d_bail(c, "accessor storage");
-                pn = d_atom(c, fm->name);
-                d_k(c, IROp::privsym_any, d_temp(c, d + 3), IR_NO_REG, d_const(c, ConstKind::atom, (uint64_t)pn));
-                d_vput(c, d_temp(c, d + 3), pn, 1);
-                d_setty(c, d + 3, JSStaticType::JS_TYPE_NONE);
-            } else if (s->token.val == TOK_PRIVATE_NAME) {
-                JSAtom pn = d_atom(c, s->token.u.ident.atom);
-                d_k(c, IROp::privsym_any, d_temp(c, d + 3), IR_NO_REG, d_const(c, ConstKind::atom, (uint64_t)pn));
-                d_vput(c, d_temp(c, d + 3), pn, 1);
-                d_setty(c, d + 3, JSStaticType::JS_TYPE_NONE);
-            } else if (!(token_is_ident(s->token.val) || s->token.val == TOK_STRING || s->token.val == TOK_NUMBER)) {
-                return d_bail(c, "unsupported member");
+                    return directBail(c, "accessor storage");
+                pn = directAtom(c, fm->name);
+                directK(c, IROp::privsym_any, directTemporary(c, d + 3), IR_NO_REG, directConst(c, ConstKind::atom, (uint64_t)pn));
+                directVput(c, directTemporary(c, d + 3), pn, 1);
+                directSetty(c, d + 3, JSStaticType::JS_TYPE_NONE);
+            } else if (s->token.value == TOK_PRIVATE_NAME) {
+                JSAtom pn = directAtom(c, s->token.u.identifier.atom);
+                directK(c, IROp::privsym_any, directTemporary(c, d + 3), IR_NO_REG, directConst(c, ConstKind::atom, (uint64_t)pn));
+                directVput(c, directTemporary(c, d + 3), pn, 1);
+                directSetty(c, d + 3, JSStaticType::JS_TYPE_NONE);
+            } else if (!(tokenIsIdentifier(s->token.value) || s->token.value == TOK_STRING || s->token.value == TOK_NUMBER)) {
+                return directBail(c, "unsupported member");
             }
-            if (nmdec && !is_acc) {
+            if (nmdec && !isAcc) {
                 /* the decorators run now, last first; the functions they return transform the initial value */
-                if (!fm->has_dec || fm->fdec_count != nmdec)
-                    return d_bail(c, "field decorator");
+                if (!fm->hasDec || fm->fdecCount != nmdec)
+                    return directBail(c, "field decorator");
                 if (fm->name == JS_ATOM_NULL) {
-                    d_vget(c, d_temp(c, d + 9), fm->var_name, 0); /* the computed name */
-                    c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+                    directVget(c, directTemporary(c, d + 9), fm->var_name, 0); /* the computed name */
+                    c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
                 }
                 for (int k = nmdec - 1; k >= 0; k--) {
-                    JSAtom v = d_hid(c);
-                    uint32_t r0 = d_temp(c, d + 3), r1 = d_temp(c, d + 4), r2 = d_temp(c, d + 5);
+                    JSAtom v = directHid(c);
+                    uint32_t r0 = directTemporary(c, d + 3), r1 = directTemporary(c, d + 4), r2 = directTemporary(c, d + 5);
                     if (v == JS_ATOM_NULL)
                         return false;
-                    d_vget(c, r0, mdec[k], 0);
-                    c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
-                    d_op(c, IROp::ld_undef, r1);
-                    d_dec_context(c, d + 5, r2, "field", fm->name, is_static, fm->name == JS_ATOM_NULL ? d + 9 : -1);
+                    directVget(c, r0, mdec[k], 0);
+                    c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
+                    directOperation(c, IROp::ld_undef, r1);
+                    directDecContext(c, d + 5, r2, "field", fm->name, isStatic, fm->name == JS_ATOM_NULL ? d + 9 : -1);
                     {
-                        JSAtom cxv = d_hid(c);
+                        JSAtom cxv = directHid(c);
                         if (cxv == JS_ATOM_NULL)
                             return false;
-                        d_vput(c, r2, cxv, 1);
+                        directVput(c, r2, cxv, 1);
                     }
-                    d_call(c, IROp::call, r0, r0, IR_NO_REG, r1, 2);
-                    d_vput(c, r0, v, 1);
+                    directCall(c, IROp::call, r0, r0, IR_NO_REG, r1, 2);
+                    directVput(c, r0, v, 1);
                 }
                 for (int k = d + 2; k < d + 9; k++)
-                    d_setty(c, k, JSStaticType::JS_TYPE_NONE);
+                    directSetty(c, k, JSStaticType::JS_TYPE_NONE);
             }
-            if (!finit[is_static ? 1 : 0]) {
-                ch = d_take_child(c);
-                if (!ch || ch->parent_cpool_idx < 0 || ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD ||
+            if (!finit[isStatic ? 1 : 0]) {
+                ch = directTakeChild(c);
+                if (!ch || ch->parentConstantPoolIndex < 0 || ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD ||
                     ch->func_name != JS_ATOM_NULL)
-                    return d_bail(c, "fields function");
-                finit[is_static ? 1 : 0] = ch;
+                    return directBail(c, "fields function");
+                finit[isStatic ? 1 : 0] = ch;
             }
             for (int k = 0; k < nmdec; k++) {
                 /* the initializers added by the decorators of the field */
-                if (c->field_next >= c->fd->field_mark_count || !c->fd->field_marks[c->field_next].is_dec_init)
-                    return d_bail(c, "decorator initializer");
-                c->field_next++;
+                if (c->fieldNext >= c->functionDefinition->fieldMarkCount || !c->functionDefinition->fieldMarks[c->fieldNext].isDecInitialize)
+                    return directBail(c, "decorator initializer");
+                c->fieldNext++;
             }
-            pos.ptr = fm->end; pos.got_lf = fm->end_got_lf;
-            if (js_parse_seek_token(s, &pos)) {
+            position.pointer = fm->end; position.gotLf = fm->endGotLf;
+            if (jsParseSeekToken(s, &position)) {
                 c->hard = true;
-                return d_bail(c, "lexer error");
+                return directBail(c, "lexer error");
             }
             continue;
         }
-        if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved && s->token.u.ident.atom == JS_ATOM_async &&
-            !d_class_next_is_name(c)) {
-            is_async = true;
-            D_TRY(d_next(c));
-            if (s->got_lf)
-                return d_bail(c, "async line break");
+        if (s->token.value == TOK_IDENT && !s->token.u.identifier.isReserved && s->token.u.identifier.atom == JS_ATOM_async &&
+            !directClassNextIsName(c)) {
+            isAsync = true;
+            D_TRY(directNext(c));
+            if (s->gotLf)
+                return directBail(c, "async line break");
         }
-        if (s->token.val == '*') {
-            is_star = true;
-            D_TRY(d_next(c));
+        if (s->token.value == '*') {
+            isStar = true;
+            D_TRY(directNext(c));
         }
-        if (!is_async && !is_star && s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved &&
-            (s->token.u.ident.atom == JS_ATOM_get || s->token.u.ident.atom == JS_ATOM_set) &&
-            !d_class_next_is_name(c)) {
-            kind = s->token.u.ident.atom == JS_ATOM_get ? 1 : 2;
-            D_TRY(d_next(c));
-            if (s->got_lf)
-                return d_bail(c, "accessor line break");
+        if (!isAsync && !isStar && s->token.value == TOK_IDENT && !s->token.u.identifier.isReserved &&
+            (s->token.u.identifier.atom == JS_ATOM_get || s->token.u.identifier.atom == JS_ATOM_set) &&
+            !directClassNextIsName(c)) {
+            kind = s->token.u.identifier.atom == JS_ATOM_get ? 1 : 2;
+            D_TRY(directNext(c));
+            if (s->gotLf)
+                return directBail(c, "accessor line break");
         }
-        if (token_is_ident(s->token.val)) {
-            key = d_atom(c, s->token.u.ident.atom);
-            D_TRY(d_next(c));
-        } else if (s->token.val == TOK_STRING) {
-            if (!d_string_atom(c, &key))
+        if (tokenIsIdentifier(s->token.value)) {
+            key = directAtom(c, s->token.u.identifier.atom);
+            D_TRY(directNext(c));
+        } else if (s->token.value == TOK_STRING) {
+            if (!directStringAtom(c, &key))
                 return false;
-            D_TRY(d_next(c));
-        } else if (s->token.val == TOK_PRIVATE_NAME) {
-            is_priv = true;
-            key = d_atom(c, s->token.u.ident.atom);
-            D_TRY(d_next(c));
-        } else if (s->token.val == '[') {
+            D_TRY(directNext(c));
+        } else if (s->token.value == TOK_PRIVATE_NAME) {
+            isPriv = true;
+            key = directAtom(c, s->token.u.identifier.atom);
+            D_TRY(directNext(c));
+        } else if (s->token.value == '[') {
             computed = true;
-            d_op(c, IROp::mov_any, T, is_static ? dd : dp);
-            D_TRY(d_next(c));
-            D_TRY(d_assign(c, d + 3));
-            if (s->token.val != ']')
-                return d_bail(c, "bad computed key");
-            D_TRY(d_next(c));
-        } else if (s->token.val == TOK_NUMBER) {
+            directOperation(c, IROp::mov_any, T, isStatic ? dd : dp);
+            D_TRY(directNext(c));
+            D_TRY(directAssign(c, d + 3));
+            if (s->token.value != ']')
+                return directBail(c, "bad computed key");
+            D_TRY(directNext(c));
+        } else if (s->token.value == TOK_NUMBER) {
             /* a numeric name is a computed key with a constant value */
-            JSValue v = s->token.u.num.val;
+            JSValue v = s->token.u.number.value;
             computed = true;
-            d_op(c, IROp::mov_any, T, is_static ? dd : dp);
+            directOperation(c, IROp::mov_any, T, isStatic ? dd : dp);
             if (v.tag() == JS_TAG_INT) {
-                d_ldk_int(c, d_temp(c, d + 3), v.as_int());
+                directLdkInt(c, directTemporary(c, d + 3), v.as_int());
             } else if (JS_TAG_IS_FLOAT64(v.tag())) {
-                int idx = cpool_add(s, v);
-                if (idx < 0) {
+                int index = constantPoolAdd(s, v);
+                if (index < 0) {
                     c->hard = true;
-                    return d_bail(c, "out of memory");
+                    return directBail(c, "out of memory");
                 }
-                d_ldk_cpool(c, d_temp(c, d + 3), idx);
+                directLdkConstantPool(c, directTemporary(c, d + 3), index);
             } else if (v.tag() == JS_TAG_BIG_INT || v.tag() == JS_TAG_SHORT_BIG_INT) {
-                int idx = cpool_add(s, c->ctx->DupValue(v));
-                if (idx < 0) {
+                int index = constantPoolAdd(s, c->context->DupValue(v));
+                if (index < 0) {
                     c->hard = true;
-                    return d_bail(c, "out of memory");
+                    return directBail(c, "out of memory");
                 }
-                d_ldk_cpool(c, d_temp(c, d + 3), idx);
+                directLdkConstantPool(c, directTemporary(c, d + 3), index);
             } else {
-                return d_bail(c, "unsupported member");
+                return directBail(c, "unsupported member");
             }
-            D_TRY(d_next(c));
+            D_TRY(directNext(c));
         } else {
-            return d_bail(c, "unsupported member");
+            return directBail(c, "unsupported member");
         }
-        if (c->types && s->token.val != '(' && s->token.val != '<' && (mflags & (CM_DECLARE | CM_ABSTRACT)) && key != JS_ATOM_NULL) {
+        if (c->types && s->token.value != '(' && s->token.value != '<' && (mflags & (CM_DECLARE | CM_ABSTRACT)) && key != JS_ATOM_NULL) {
             /* declared or abstract field: no code */
             JSStaticType ft;
-            if (s->token.val == '?' || s->token.val == '!')
-                D_TRY(d_next(c));
-            if (s->token.val == ':' && js_parse_type(s, &ft)) { c->hard = true; return d_bail(c, "lexer error"); }
-            D_TRY(d_semi(c));
+            if (s->token.value == '?' || s->token.value == '!')
+                D_TRY(directNext(c));
+            if (s->token.value == ':' && jsParseType(s, &ft)) { c->hard = true; return directBail(c, "lexer error"); }
+            D_TRY(directSemi(c));
             continue;
         }
-        if (c->types && s->token.val == '?' && key != JS_ATOM_NULL) {
-            int nt = peek_token(s, FALSE);
+        if (c->types && s->token.value == '?' && key != JS_ATOM_NULL) {
+            int nt = peekToken(s, FALSE);
             if (nt == '(' || nt == '<')
-                D_TRY(d_next(c)); /* an optional method */
+                D_TRY(directNext(c)); /* an optional method */
         }
-        if (s->token.val != '(' && !(c->types && s->token.val == '<'))
-            return d_bail(c, "field");
-        if (c->types && (s->token.val == '(' || s->token.val == '<')) {
-            int r = js_signature_without_body(s);
-            if (r < 0) { c->hard = true; return d_bail(c, "lexer error"); }
+        if (s->token.value != '(' && !(c->types && s->token.value == '<'))
+            return directBail(c, "field");
+        if (c->types && (s->token.value == '(' || s->token.value == '<')) {
+            int r = jsSignatureWithoutBody(s);
+            if (r < 0) { c->hard = true; return directBail(c, "lexer error"); }
             if (r) {
                 /* overload, abstract or ambient method signature: erased */
                 JSStaticType st;
-                if ((s->token.val == '<' && js_skip_type_params(s)) || js_skip_type_group(s, 0) ||
-                    (s->token.val == ':' && js_parse_type(s, &st))) { c->hard = true; return d_bail(c, "lexer error"); }
-                D_TRY(d_semi(c));
+                if ((s->token.value == '<' && jsSkipTypeParams(s)) || jsSkipTypeGroup(s, 0) ||
+                    (s->token.value == ':' && jsParseType(s, &st))) { c->hard = true; return directBail(c, "lexer error"); }
+                D_TRY(directSemi(c));
                 continue;
             }
         }
-        ch = d_take_child(c);
-        if (!ch || ch->parent_cpool_idx < 0)
-            return d_bail(c, "missing function");
-        if (ch->source_pos != (uint32_t)(start - s->get_line_col_cache.buf_start))
-            return d_bail(c, "member position");
-        if (!computed && key == JS_ATOM_constructor && !is_static) {
-            if (is_star || is_async || kind || have_ctor ||
+        ch = directTakeChild(c);
+        if (!ch || ch->parentConstantPoolIndex < 0)
+            return directBail(c, "missing function");
+        if (ch->sourcePosition != (uint32_t)(start - s->getLineColCache.buf_start))
+            return directBail(c, "member position");
+        if (!computed && key == JS_ATOM_constructor && !isStatic) {
+            if (isStar || isAsync || kind || haveConstructor ||
                 (ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR &&
                  ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR))
-                return d_bail(c, "constructor");
-            have_ctor = true;
-            c->D->consts[c->D->insts[ctor_inst].k].payload = ir_val(IR_VAL_CPOOL, (uint32_t)ch->parent_cpool_idx);
-            D_TRY(d_skip_child(c, ch));
+                return directBail(c, "constructor");
+            haveConstructor = true;
+            c->D->consts[c->D->instructions[constructorInstruction].k].payload = irValue(IR_VAL_CPOOL, (uint32_t)ch->parentConstantPoolIndex);
+            D_TRY(directSkipChild(c, ch));
             continue;
         }
         if (ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD &&
             ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_GETTER &&
             ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_SETTER)
-            return d_bail(c, "unsupported function kind");
-        if (is_priv) {
+            return directBail(c, "unsupported function kind");
+        if (isPriv) {
             JSAtom var = key;
-            uint32_t F = d_temp(c, d + 3);
+            uint32_t F = directTemporary(c, d + 3);
             if (kind == 2) {
-                JSAtom sn = get_private_setter_name(ctx, key);
+                JSAtom sn = getPrivateSetterName(context, key);
                 if (sn == JS_ATOM_NULL) {
                     c->hard = true;
-                    return d_bail(c, "out of memory");
+                    return directBail(c, "out of memory");
                 }
-                var = d_atom(c, sn);
-                ctx->FreeAtom(sn);
+                var = directAtom(c, sn);
+                context->FreeAtom(sn);
             }
-            d_k(c, IROp::closure, F, IR_NO_REG, d_const(c, ConstKind::func, (uint64_t)ch->parent_cpool_idx));
-            d_op(c, IROp::sethome_any, F, is_static ? dd : dp);
+            directK(c, IROp::closure, F, IR_NO_REG, directConst(c, ConstKind::func, (uint64_t)ch->parentConstantPoolIndex));
+            directOperation(c, IROp::sethome_any, F, isStatic ? dd : dp);
             if (nmdec) {
                 int ncx = 0;
-                uint32_t Fh = d_temp(c, d + 10), Fo = d_temp(c, d + 11), Fa = d_temp(c, d + 12);
-                d_op(c, IROp::mov_any, Fo, F);
-                D_TRY(d_dec_apply(c, d + 4, F, mdec, nmdec, kind == 1 ? "getter" : kind == 2 ? "setter" : "method", key, is_static, &ncx));
-                d_dec_helper(c, Fh, js_dec_rehome, 2);
-                d_op(c, IROp::mov_any, Fa, F);
-                d_call(c, IROp::call, F, Fh, IR_NO_REG, Fo, 2);
+                uint32_t Fh = directTemporary(c, d + 10), Fo = directTemporary(c, d + 11), Fa = directTemporary(c, d + 12);
+                directOperation(c, IROp::mov_any, Fo, F);
+                D_TRY(directDecApply(c, d + 4, F, mdec, nmdec, kind == 1 ? "getter" : kind == 2 ? "setter" : "method", key, isStatic, &ncx));
+                directDecHelper(c, Fh, jsDecRehome, 2);
+                directOperation(c, IROp::mov_any, Fa, F);
+                directCall(c, IROp::call, F, Fh, IR_NO_REG, Fo, 2);
                 for (int k = d + 10; k < d + 13; k++)
-                    d_setty(c, k, JSStaticType::JS_TYPE_NONE);
-                D_TRY(d_dec_member_marks(c, ncx, &finit[is_static ? 1 : 0]));
+                    directSetty(c, k, JSStaticType::JS_TYPE_NONE);
+                D_TRY(directDecMemberMarks(c, ncx, &finit[isStatic ? 1 : 0]));
             }
             if (kind == 0)
-                d_k(c, IROp::setname_any, F, IR_NO_REG, d_const(c, ConstKind::atom, (uint64_t)key));
-            d_vput(c, F, var, 1);
-            brand[is_static ? 1 : 0] = true;
-            d_setty(c, d + 3, JSStaticType::JS_TYPE_NONE);
+                directK(c, IROp::setname_any, F, IR_NO_REG, directConst(c, ConstKind::atom, (uint64_t)key));
+            directVput(c, F, var, 1);
+            brand[isStatic ? 1 : 0] = true;
+            directSetty(c, d + 3, JSStaticType::JS_TYPE_NONE);
         } else if (computed) {
-            d_k(c, IROp::closure, d_temp(c, d + 4), IR_NO_REG, d_const(c, ConstKind::func, (uint64_t)ch->parent_cpool_idx));
+            directK(c, IROp::closure, directTemporary(c, d + 4), IR_NO_REG, directConst(c, ConstKind::func, (uint64_t)ch->parentConstantPoolIndex));
             if (nmdec) {
                 int ncx = 0;
-                D_TRY(d_dec_apply(c, d + 6, d_temp(c, d + 4), mdec, nmdec, kind == 1 ? "getter" : kind == 2 ? "setter" : "method",
-                                  JS_ATOM_NULL, is_static, &ncx, d + 3));
-                D_TRY(d_dec_member_marks(c, ncx, &finit[is_static ? 1 : 0]));
+                D_TRY(directDecApply(c, d + 6, directTemporary(c, d + 4), mdec, nmdec, kind == 1 ? "getter" : kind == 2 ? "setter" : "method",
+                                  JS_ATOM_NULL, isStatic, &ncx, d + 3));
+                D_TRY(directDecMemberMarks(c, ncx, &finit[isStatic ? 1 : 0]));
             }
-            d_k(c, IROp::defmethod_any, d_temp(c, d + 5), IR_NO_REG,
-                d_const(c, ConstKind::atom, ((uint64_t)(kind | 256)) << 32));
+            directK(c, IROp::defmethod_any, directTemporary(c, d + 5), IR_NO_REG,
+                directConst(c, ConstKind::atom, ((uint64_t)(kind | 256)) << 32));
         } else {
-            d_op(c, IROp::mov_any, T, is_static ? dd : dp);
-            d_k(c, IROp::closure, d_temp(c, d + 3), IR_NO_REG, d_const(c, ConstKind::func, (uint64_t)ch->parent_cpool_idx));
+            directOperation(c, IROp::mov_any, T, isStatic ? dd : dp);
+            directK(c, IROp::closure, directTemporary(c, d + 3), IR_NO_REG, directConst(c, ConstKind::func, (uint64_t)ch->parentConstantPoolIndex));
             if (nmdec) {
                 int ncx = 0;
-                D_TRY(d_dec_apply(c, d + 4, d_temp(c, d + 3), mdec, nmdec, kind == 1 ? "getter" : kind == 2 ? "setter" : "method", key, is_static, &ncx));
-                D_TRY(d_dec_member_marks(c, ncx, &finit[is_static ? 1 : 0]));
+                D_TRY(directDecApply(c, d + 4, directTemporary(c, d + 3), mdec, nmdec, kind == 1 ? "getter" : kind == 2 ? "setter" : "method", key, isStatic, &ncx));
+                D_TRY(directDecMemberMarks(c, ncx, &finit[isStatic ? 1 : 0]));
             }
-            d_k(c, IROp::defmethod_any, d_temp(c, d + 4), IR_NO_REG,
-                d_const(c, ConstKind::atom, (uint64_t)key | ((uint64_t)kind << 32)));
+            directK(c, IROp::defmethod_any, directTemporary(c, d + 4), IR_NO_REG,
+                directConst(c, ConstKind::atom, (uint64_t)key | ((uint64_t)kind << 32)));
         }
         for (int i = d + 2; i < d + 6; i++)
-            d_setty(c, i, JSStaticType::JS_TYPE_NONE);
-        D_TRY(d_skip_child(c, ch));
+            directSetty(c, i, JSStaticType::JS_TYPE_NONE);
+        D_TRY(directSkipChild(c, ch));
     }
-    if (!have_ctor) {
-        JSFunctionDef *ch = d_take_child(c);
-        if (!ch || ch->parent_cpool_idx < 0 ||
+    if (!haveConstructor) {
+        JSFunctionDef *ch = directTakeChild(c);
+        if (!ch || ch->parentConstantPoolIndex < 0 ||
             (ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR &&
              ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR))
-            return d_bail(c, "default constructor");
-        c->D->consts[c->D->insts[ctor_inst].k].payload = ir_val(IR_VAL_CPOOL, (uint32_t)ch->parent_cpool_idx);
+            return directBail(c, "default constructor");
+        c->D->consts[c->D->instructions[constructorInstruction].k].payload = irValue(IR_VAL_CPOOL, (uint32_t)ch->parentConstantPoolIndex);
     }
     if (brand[0] && !finit[0]) {
         /* the brand is added to each instance by the fields function */
-        JSFunctionDef *ch = d_take_child(c);
-        if (!ch || ch->parent_cpool_idx < 0 || ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD ||
+        JSFunctionDef *ch = directTakeChild(c);
+        if (!ch || ch->parentConstantPoolIndex < 0 || ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD ||
             ch->func_name != JS_ATOM_NULL)
-            return d_bail(c, "fields function");
+            return directBail(c, "fields function");
         finit[0] = ch;
     }
-    D_TRY(d_next(c));
+    D_TRY(directNext(c));
     if (brand[0]) {
-        d_op(c, IROp::ld_null_any, d_temp(c, d + 2));
-        d_op(c, IROp::addbrand_any, d_temp(c, d + 2), dp);
+        directOperation(c, IROp::ld_null_any, directTemporary(c, d + 2));
+        directOperation(c, IROp::addbrand_any, directTemporary(c, d + 2), dp);
     }
     if (finit[0]) {
-        d_k(c, IROp::closure, d_temp(c, d + 2), IR_NO_REG,
-            d_const(c, ConstKind::func, (uint64_t)finit[0]->parent_cpool_idx));
-        d_op(c, IROp::sethome_any, d_temp(c, d + 2), dp);
+        directK(c, IROp::closure, directTemporary(c, d + 2), IR_NO_REG,
+            directConst(c, ConstKind::func, (uint64_t)finit[0]->parentConstantPoolIndex));
+        directOperation(c, IROp::sethome_any, directTemporary(c, d + 2), dp);
     } else {
-        d_op(c, IROp::ld_undef, d_temp(c, d + 2));
+        directOperation(c, IROp::ld_undef, directTemporary(c, d + 2));
     }
-    d_vput(c, d_temp(c, d + 2), JS_ATOM_class_fields_init, 1);
+    directVput(c, directTemporary(c, d + 2), JS_ATOM_class_fields_init, 1);
     if (brand[1])
-        d_op(c, IROp::addbrand_any, dd, dd);
+        directOperation(c, IROp::addbrand_any, dd, dd);
     if (cname != JS_ATOM_NULL)
-        d_vput(c, dd, cname, 1);
+        directVput(c, dd, cname, 1);
     if (finit[1]) {
         /* the static fields are defined by calling their function on the class */
-        d_op(c, IROp::mov_any, d_temp(c, d + 2), dd);
-        d_k(c, IROp::closure, d_temp(c, d + 3), IR_NO_REG,
-            d_const(c, ConstKind::func, (uint64_t)finit[1]->parent_cpool_idx));
-        d_op(c, IROp::sethome_any, d_temp(c, d + 3), dd);
-        d_call(c, IROp::callm, d_temp(c, d + 2), d_temp(c, d + 3), d_temp(c, d + 2), d_temp(c, d + 4), 0);
-        d_setty(c, d + 3, JSStaticType::JS_TYPE_NONE);
+        directOperation(c, IROp::mov_any, directTemporary(c, d + 2), dd);
+        directK(c, IROp::closure, directTemporary(c, d + 3), IR_NO_REG,
+            directConst(c, ConstKind::func, (uint64_t)finit[1]->parentConstantPoolIndex));
+        directOperation(c, IROp::sethome_any, directTemporary(c, d + 3), dd);
+        directCall(c, IROp::callm, directTemporary(c, d + 2), directTemporary(c, d + 3), directTemporary(c, d + 2), directTemporary(c, d + 4), 0);
+        directSetty(c, d + 3, JSStaticType::JS_TYPE_NONE);
     }
-    d_pop_scope(c, prev1);
-    d_pop_scope(c, prev0);
+    directPopScope(c, prev1);
+    directPopScope(c, prev0);
     if (ncdec)
-        D_TRY(d_dec_apply(c, d + 2, dd, cdec, ncdec, "class", cname, false));
-    if (!is_expr)
-        d_vput(c, dd, cname != JS_ATOM_NULL ? cname : JS_ATOM__default_, 1); /* export default class {} */
-    d_setty(c, d + 2, JSStaticType::JS_TYPE_NONE);
-    c->lv.kind = 0; c->last_kind = 0;
-    if (is_expr && cname == JS_ATOM_NULL) {
-        c->anon_at = c->D->ninsts; c->anon_d = d; c->anon_class = defclass_inst;
+        D_TRY(directDecApply(c, d + 2, dd, cdec, ncdec, "class", cname, false));
+    if (!isExpression)
+        directVput(c, dd, cname != JS_ATOM_NULL ? cname : JS_ATOM__default_, 1); /* export default class {} */
+    directSetty(c, d + 2, JSStaticType::JS_TYPE_NONE);
+    c->lv.kind = 0; c->lastKind = 0;
+    if (isExpression && cname == JS_ATOM_NULL) {
+        c->anonAt = c->D->ninsts; c->anonDirect = d; c->anonClass = defclassInstruction;
     } else {
-        c->anon_at = -1;
+        c->anonAt = -1;
     }
-    (void)ctx;
+    (void)context;
     return true;
 }
 
 /* the class body is strict code */
-static bool d_class(DCtx *c, int d, bool is_expr)
+static bool directClass(DCtx *c, int d, bool isExpression)
 {
-    int saved = c->fd->js_mode;
+    int saved = c->functionDefinition->jsMode;
     bool ok;
-    c->fd->js_mode |= JS_MODE_STRICT;
-    ok = d_class_body(c, d, is_expr);
-    c->fd->js_mode = saved;
+    c->functionDefinition->jsMode |= JS_MODE_STRICT;
+    ok = directClassBody(c, d, isExpression);
+    c->functionDefinition->jsMode = saved;
     return ok;
 }
 
 /* 'enum Name { A, B = 5, C }' in "use types" code: the same lowering as the stack parser (an object with one
    property per member, numeric members also map the value back to the name). The variable is known already. */
-static bool d_enum(DCtx *c)
+static bool directEnum(DCtx *c)
 {
     JSParseState *s = c->s;
-    JSContext *ctx = c->ctx;
+    JSContext *context = c->context;
     int d = c->base;
-    uint32_t t = d_temp(c, d), v = d_temp(c, d + 1), k = d_temp(c, d + 2), k2 = d_temp(c, d + 3);
+    uint32_t t = directTemporary(c, d), v = directTemporary(c, d + 1), k = directTemporary(c, d + 2), k2 = directTemporary(c, d + 3);
     bool known = true;
-    int32_t next_val = 0;
-    uint32_t lhave = d_label(c);
+    int32_t nextValue = 0;
+    uint32_t lhave = directLabel(c);
 
-    if (!(c->fd->js_mode & JS_MODE_TYPES))
-        return d_bail(c, "unsupported statement");
-    D_TRY(d_next(c));
-    if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
-        return d_bail(c, "enum name");
-    JSAtom name = d_atom(c, s->token.u.ident.atom);
-    D_TRY(d_next(c));
-    D_TRY(d_expect(c, '{'));
-    d_vget(c, t, name, 0);
-    d_jump(c, IROp::jtrue_any, t, lhave);
-    d_op(c, IROp::new_object, t);
-    d_vput(c, t, name, 0);
-    d_bind(c, lhave);
-    int prev_scope = d_push_scope(c);
-    int eord = c->enum_ord++;
-    for (int ri = 0; ri < c->fd->enum_reg_count; ri++) {
+    if (!(c->functionDefinition->jsMode & JS_MODE_TYPES))
+        return directBail(c, "unsupported statement");
+    D_TRY(directNext(c));
+    if (s->token.value != TOK_IDENT || s->token.u.identifier.isReserved)
+        return directBail(c, "enum name");
+    JSAtom name = directAtom(c, s->token.u.identifier.atom);
+    D_TRY(directNext(c));
+    D_TRY(directExpect(c, '{'));
+    directVget(c, t, name, 0);
+    directJump(c, IROp::jtrue_any, t, lhave);
+    directOperation(c, IROp::new_object, t);
+    directVput(c, t, name, 0);
+    directBind(c, lhave);
+    int previousScope = directPushScope(c);
+    int eord = c->enumOrd++;
+    for (int ri = 0; ri < c->functionDefinition->enumRegisterCount; ri++) {
         /* the members of earlier blocks of the same enum */
-        if (c->fd->enum_reg[ri].ord < eord && c->fd->enum_reg[ri].name == name) {
-            JSAtom ma = d_atom(c, c->fd->enum_reg[ri].member), mb = d_atom(c, ma);
-            d_vget(c, k, name, 0);
-            c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
-            d_k(c, IROp::getf_any, v, k, d_const(c, ConstKind::atom, (uint64_t)ma));
-            d_vput(c, v, mb, 1);
-            d_setty(c, d + 1, JSStaticType::JS_TYPE_NONE);
-            d_setty(c, d + 2, JSStaticType::JS_TYPE_NONE);
+        if (c->functionDefinition->enumRegister[ri].ord < eord && c->functionDefinition->enumRegister[ri].name == name) {
+            JSAtom ma = directAtom(c, c->functionDefinition->enumRegister[ri].member), mb = directAtom(c, ma);
+            directVget(c, k, name, 0);
+            c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
+            directK(c, IROp::getf_any, v, k, directConst(c, ConstKind::atom, (uint64_t)ma));
+            directVput(c, v, mb, 1);
+            directSetty(c, d + 1, JSStaticType::JS_TYPE_NONE);
+            directSetty(c, d + 2, JSStaticType::JS_TYPE_NONE);
         }
     }
-    while (s->token.val != '}') {
+    while (s->token.value != '}') {
         JSAtom member;
         JSValue kv;
-        int rev = 1, idx;
-        bool is_id = false;
-        if (s->token.val == TOK_IDENT) {
-            is_id = !s->token.u.ident.is_reserved && s->token.u.ident.atom != JS_ATOM_eval &&
-                    s->token.u.ident.atom != JS_ATOM_arguments;
-            member = ctx->DupAtom(s->token.u.ident.atom);
-            kv = ctx->AtomToString(member);
-        } else if (s->token.val == TOK_STRING) {
-            kv = ctx->DupValue(s->token.u.str.str);
-            member = ctx->ValueToAtom(kv);
+        int rev = 1, index;
+        bool isId = false;
+        if (s->token.value == TOK_IDENT) {
+            isId = !s->token.u.identifier.isReserved && s->token.u.identifier.atom != JS_ATOM_eval &&
+                    s->token.u.identifier.atom != JS_ATOM_arguments;
+            member = context->DupAtom(s->token.u.identifier.atom);
+            kv = context->AtomToString(member);
+        } else if (s->token.value == TOK_STRING) {
+            kv = context->DupValue(s->token.u.str.str);
+            member = context->ValueToAtom(kv);
         } else {
-            return d_bail(c, "enum member name");
+            return directBail(c, "enum member name");
         }
         if (JS_IsException(kv) || member == JS_ATOM_NULL) {
-            if (member != JS_ATOM_NULL) ctx->FreeAtom(member);
-            if (!JS_IsException(kv)) ctx->FreeValue(kv);
+            if (member != JS_ATOM_NULL) context->FreeAtom(member);
+            if (!JS_IsException(kv)) context->FreeValue(kv);
             c->hard = true;
-            return d_bail(c, "out of memory");
+            return directBail(c, "out of memory");
         }
-        idx = cpool_add(s, kv);
-        if (idx < 0) {
-            ctx->FreeAtom(member);
+        index = constantPoolAdd(s, kv);
+        if (index < 0) {
+            context->FreeAtom(member);
             c->hard = true;
-            return d_bail(c, "out of memory");
+            return directBail(c, "out of memory");
         }
-        JSAtom katom = d_atom(c, member);
-        ctx->FreeAtom(member);
-        D_TRY(d_next(c));
-        if (s->token.val == '=') {
-            D_TRY(d_next(c));
+        JSAtom katom = directAtom(c, member);
+        context->FreeAtom(member);
+        D_TRY(directNext(c));
+        if (s->token.value == '=') {
+            D_TRY(directNext(c));
             known = false;
             rev = 2;
-            if (s->token.val == TOK_STRING) {
-                int t2 = peek_token(s, FALSE);
+            if (s->token.value == TOK_STRING) {
+                int t2 = peekToken(s, FALSE);
                 if (t2 == ',' || t2 == '}')
                     rev = 0;
             }
-            if (s->token.val == TOK_NUMBER && s->token.u.num.val.tag() == JS_TAG_INT) {
-                int t2 = peek_token(s, FALSE);
+            if (s->token.value == TOK_NUMBER && s->token.u.number.value.tag() == JS_TAG_INT) {
+                int t2 = peekToken(s, FALSE);
                 if (t2 == ',' || t2 == '}') {
                     known = true;
                     rev = 1;
-                    next_val = s->token.u.num.val.as_int();
+                    nextValue = s->token.u.number.value.as_int();
                 }
             }
-            D_TRY(d_assign(c, d + 1));
+            D_TRY(directAssign(c, d + 1));
         } else {
             if (!known)
-                return d_bail(c, "enum initializer");
-            d_ldk_int(c, v, next_val);
+                return directBail(c, "enum initializer");
+            directLdkInt(c, v, nextValue);
         }
-        if (is_id) {
-            d_atom(c, katom);
-            d_vput(c, v, katom, 1);
+        if (isId) {
+            directAtom(c, katom);
+            directVput(c, v, katom, 1);
         }
         if (known) {
-            if (next_val == INT32_MAX)
+            if (nextValue == INT32_MAX)
                 known = false;
             else
-                next_val++;
+                nextValue++;
         }
         if (rev == 1) {
-            d_ldk_cpool(c, k, idx);
-            d_op(c, IROp::defidx_any, t, v, k);
+            directLdkConstantPool(c, k, index);
+            directOperation(c, IROp::defidx_any, t, v, k);
         } else if (rev == 2) {
-            uint32_t lskip = d_label(c);
-            int nidx = cpool_add(s, ctx->NewString(CSTR("number")));
-            if (nidx < 0) { c->hard = true; return d_bail(c, "out of memory"); }
-            d_op(c, IROp::typeof_any, k2, v);
-            d_ldk_cpool(c, k, nidx);
-            d_op(c, IROp::seq_any, D_BT, k2, k);
-            d_jump(c, IROp::jfalse_boolean, D_BT, lskip);
-            d_ldk_cpool(c, k, idx);
-            d_op(c, IROp::defidx_any, t, v, k);
-            d_bind(c, lskip);
+            uint32_t lskip = directLabel(c);
+            int nidx = constantPoolAdd(s, context->NewString(CSTR("number")));
+            if (nidx < 0) { c->hard = true; return directBail(c, "out of memory"); }
+            directOperation(c, IROp::typeof_any, k2, v);
+            directLdkConstantPool(c, k, nidx);
+            directOperation(c, IROp::seq_any, D_BT, k2, k);
+            directJump(c, IROp::jfalse_boolean, D_BT, lskip);
+            directLdkConstantPool(c, k, index);
+            directOperation(c, IROp::defidx_any, t, v, k);
+            directBind(c, lskip);
         }
-        d_k(c, IROp::deff_any, t, v, d_const(c, ConstKind::atom, (uint64_t)katom));
-        if (s->token.val != ',')
+        directK(c, IROp::deff_any, t, v, directConst(c, ConstKind::atom, (uint64_t)katom));
+        if (s->token.value != ',')
             break;
-        D_TRY(d_next(c));
+        D_TRY(directNext(c));
     }
-    d_pop_scope(c, prev_scope);
-    D_TRY(d_expect(c, '}'));
-    d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+    directPopScope(c, previousScope);
+    D_TRY(directExpect(c, '}'));
+    directSetty(c, d, JSStaticType::JS_TYPE_NONE);
     return true;
 }
 
 /* the completion value of a script is kept in a hidden local */
-static void d_evalret_undef(DCtx *c)
+static void directEvalretUndef(DCtx *c)
 {
-    if (c->fd->eval_ret_idx >= 0)
-        d_op(c, IROp::ld_undef, D_ARG(c->D->nargs + c->fd->eval_ret_idx));
+    if (c->functionDefinition->evalReturnValueIndex >= 0)
+        directOperation(c, IROp::ld_undef, D_ARG(c->D->parameterCount + c->functionDefinition->evalReturnValueIndex));
 }
 
-static bool d_expr_stmt(DCtx *c)
+static bool directExpressionStatement(DCtx *c)
 {
-    if (!d_expr(c, c->base))
+    if (!directExpression(c, c->base))
         return false;
-    if (c->fd->eval_ret_idx >= 0)
-        d_op(c, IROp::mov_any, D_ARG(c->D->nargs + c->fd->eval_ret_idx), d_temp(c, c->base));
-    return d_semi(c);
+    if (c->functionDefinition->evalReturnValueIndex >= 0)
+        directOperation(c, IROp::mov_any, D_ARG(c->D->parameterCount + c->functionDefinition->evalReturnValueIndex), directTemporary(c, c->base));
+    return directSemi(c);
 }
 
 /* a function declaration statement: the closure is created where the scope is entered */
-static bool d_func_decl(DCtx *c)
+static bool directFunctionDeclaration(DCtx *c)
 {
     JSFunctionDef *ch;
     bool found = false;
-    ch = d_take_child(c);
+    ch = directTakeChild(c);
     if (!ch)
-        return d_bail(c, "unsupported function kind");
-    for (int i = 0; i < c->fd->arg_count && !found; i++)
-        found = c->fd->args[i].func_pool_idx == ch->parent_cpool_idx;
-    for (int i = 0; i < c->fd->var_count && !found; i++)
-        found = c->fd->vars[i].func_pool_idx == ch->parent_cpool_idx;
-    for (int i = 0; i < c->fd->global_var_count && !found; i++)
-        found = c->fd->global_vars[i].cpool_idx == ch->parent_cpool_idx;
-    if (!found && ch->parent_cpool_idx >= 0 && ch->func_name != JS_ATOM_NULL &&
+        return directBail(c, "unsupported function kind");
+    for (int i = 0; i < c->functionDefinition->arg_count && !found; i++)
+        found = c->functionDefinition->arguments[i].functionPoolIndex == ch->parentConstantPoolIndex;
+    for (int i = 0; i < c->functionDefinition->variableCount && !found; i++)
+        found = c->functionDefinition->variables[i].functionPoolIndex == ch->parentConstantPoolIndex;
+    for (int i = 0; i < c->functionDefinition->globalVariableCount && !found; i++)
+        found = c->functionDefinition->globalVariables[i].constantPoolIndex == ch->parentConstantPoolIndex;
+    if (!found && ch->parentConstantPoolIndex >= 0 && ch->func_name != JS_ATOM_NULL &&
         ch->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_VAR) {
         /* a function statement under a label: the closure is created and stored where it stands */
-        uint32_t t = d_temp(c, c->base);
-        int save = c->cur_scope;
-        d_k(c, IROp::closure, t, IR_NO_REG, d_const(c, ConstKind::func, (uint64_t)ch->parent_cpool_idx));
-        D_TRY(d_skip_child(c, ch));
-        d_atom(c, ch->func_name);
-        c->cur_scope = 0;
-        d_vput(c, t, ch->func_name, 0);
-        c->cur_scope = save;
-        d_vput(c, t, ch->func_name, 1);
+        uint32_t t = directTemporary(c, c->base);
+        int save = c->currentScope;
+        directK(c, IROp::closure, t, IR_NO_REG, directConst(c, ConstKind::func, (uint64_t)ch->parentConstantPoolIndex));
+        D_TRY(directSkipChild(c, ch));
+        directAtom(c, ch->func_name);
+        c->currentScope = 0;
+        directVput(c, t, ch->func_name, 0);
+        c->currentScope = save;
+        directVput(c, t, ch->func_name, 1);
         return !c->why && !c->hard;
     }
-    if (!found || ch->parent_cpool_idx < 0)
-        return d_bail(c, "function declaration site");
-    if (ch->annexb_var && !(c->fd->js_mode & JS_MODE_STRICT) && c->cur_scope != c->fd->body_scope) {
+    if (!found || ch->parentConstantPoolIndex < 0)
+        return directBail(c, "function declaration site");
+    if (ch->annexbVariable && !(c->functionDefinition->jsMode & JS_MODE_STRICT) && c->currentScope != c->functionDefinition->bodyScope) {
         /* annex B.3.3: evaluating the declaration copies the block binding to the function scope */
-        int save = c->cur_scope;
-        d_vget(c, d_temp(c, c->base), ch->func_name, 0);
-        c->cur_scope = 0;
-        d_vput(c, d_temp(c, c->base), ch->func_name, 0);
-        c->cur_scope = save;
+        int save = c->currentScope;
+        directVget(c, directTemporary(c, c->base), ch->func_name, 0);
+        c->currentScope = 0;
+        directVput(c, directTemporary(c, c->base), ch->func_name, 0);
+        c->currentScope = save;
     }
-    return d_skip_child(c, ch);
+    return directSkipChild(c, ch);
 }
 
 /* skip the clauses of an import or export statement that define no code: the module
    entries are recorded by the stack parser */
-static bool d_skip_module_clause(DCtx *c)
+static bool directSkipModuleClause(DCtx *c)
 {
     JSParseState *s = c->s;
     int braces = 0;
-    bool seen_str = false, after_from = false, first = true;
+    bool seenString = false, afterFrom = false, first = true;
     for (;;) {
-        int tok = s->token.val;
-        if (tok == TOK_EOF || tok == '=')
-            return d_bail(c, "module clause");
-        if (tok == '{') braces++;
-        if (tok == '}') braces--;
-        if (tok == TOK_IDENT && braces == 0 && s->token.u.ident.atom == JS_ATOM_from)
-            after_from = true;
-        if (tok == TOK_STRING && braces == 0 && (after_from || first)) {
-            D_TRY(d_next(c));
-            seen_str = true;
-            if (s->token.val == TOK_WITH) {
-                D_TRY(d_next(c));
-                if (s->token.val != '{')
-                    return d_bail(c, "module clause");
-                while (s->token.val != '}') {
-                    if (s->token.val == TOK_EOF)
-                        return d_bail(c, "module clause");
-                    D_TRY(d_next(c));
+        int token = s->token.value;
+        if (token == TOK_EOF || token == '=')
+            return directBail(c, "module clause");
+        if (token == '{') braces++;
+        if (token == '}') braces--;
+        if (token == TOK_IDENT && braces == 0 && s->token.u.identifier.atom == JS_ATOM_from)
+            afterFrom = true;
+        if (token == TOK_STRING && braces == 0 && (afterFrom || first)) {
+            D_TRY(directNext(c));
+            seenString = true;
+            if (s->token.value == TOK_WITH) {
+                D_TRY(directNext(c));
+                if (s->token.value != '{')
+                    return directBail(c, "module clause");
+                while (s->token.value != '}') {
+                    if (s->token.value == TOK_EOF)
+                        return directBail(c, "module clause");
+                    D_TRY(directNext(c));
                 }
-                D_TRY(d_next(c));
+                D_TRY(directNext(c));
             }
             break;
         }
-        if (tok == '}' && braces == 0) {
-            D_TRY(d_next(c));
-            if (!(s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_from))
+        if (token == '}' && braces == 0) {
+            D_TRY(directNext(c));
+            if (!(s->token.value == TOK_IDENT && s->token.u.identifier.atom == JS_ATOM_from))
                 break;
             continue;
         }
         first = false;
-        D_TRY(d_next(c));
+        D_TRY(directNext(c));
     }
-    (void)seen_str;
-    return d_semi(c);
+    (void)seenString;
+    return directSemi(c);
 }
 
 /* copy a variable of the namespace body onto the namespace object (argument 0) */
-static void d_ns_define(DCtx *c, JSAtom a, int d)
+static void directNanosecondsDefine(DCtx *c, JSAtom a, int d)
 {
-    JSAtom nsarg = c->fd->args[0].var_name;
-    d_atom(c, nsarg);
-    d_vget(c, d_temp(c, d), nsarg, 0);
-    c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
-    d_vget(c, d_temp(c, d + 1), a, 0);
-    c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
-    d_atom(c, a);
-    d_k(c, IROp::deff_any, d_temp(c, d), d_temp(c, d + 1), d_const(c, ConstKind::atom, a));
+    JSAtom nsarg = c->functionDefinition->arguments[0].var_name;
+    directAtom(c, nsarg);
+    directVget(c, directTemporary(c, d), nsarg, 0);
+    c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
+    directVget(c, directTemporary(c, d + 1), a, 0);
+    c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
+    directAtom(c, a);
+    directK(c, IROp::deff_any, directTemporary(c, d), directTemporary(c, d + 1), directConst(c, ConstKind::atom, a));
 }
 
 /* after the declaration of exported names: see js_namespace_export_sync */
-static void d_ns_sync(DCtx *c, int first, int end)
+static void directNanosecondsSync(DCtx *c, int first, int end)
 {
-    JSFunctionDef *fd = c->fd;
+    JSFunctionDef *functionDefinition = c->functionDefinition;
     for (int i = first; i < end; i++) {
-        JSAtom a = fd->vars[i].var_name;
+        JSAtom a = functionDefinition->variables[i].var_name;
         bool dup = false;
-        char buf[8];
+        char buffer[8];
         if (a == JS_ATOM_NULL || a == JS_ATOM__default_ || a == JS_ATOM_this ||
-            a == JS_ATOM_new_target || a == JS_ATOM_arguments || fd->vars[i].is_enum_member)
+            a == JS_ATOM_new_target || a == JS_ATOM_arguments || functionDefinition->variables[i].isEnumMember)
             continue;
-        const char *nm = JS_AtomGetStr(c->ctx, buf, sizeof(buf), a);
+        const char *nm = JS_AtomGetStr(c->context, buffer, sizeof(buffer), a);
         if (nm[0] == '<' || nm[0] == '#' || nm[0] == '*')
             continue;
         for (int j = first; j < i; j++)
-            if (fd->vars[j].var_name == a)
+            if (functionDefinition->variables[j].var_name == a)
                 dup = true;
         if (!dup)
-            d_ns_define(c, a, c->base);
+            directNanosecondsDefine(c, a, c->base);
     }
 }
 
 /* namespace N { ... }: the body is a function called with the namespace object */
-static bool d_namespace(DCtx *c, bool exported, bool keyword = true)
+static bool directNamespace(DCtx *c, bool exported, bool keyword = true)
 {
     JSParseState *s = c->s;
     int d = c->base;
-    uint32_t t = d_temp(c, d), v = d_temp(c, d + 1);
-    uint32_t lhave = d_label(c);
+    uint32_t t = directTemporary(c, d), v = directTemporary(c, d + 1);
+    uint32_t lhave = directLabel(c);
     JSFunctionDef *ch;
     if (keyword)
-        D_TRY(d_next(c));
-    if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
-        return d_bail(c, "namespace name");
-    JSAtom name = d_atom(c, s->token.u.ident.atom);
-    D_TRY(d_next(c));
-    if (s->token.val != '{' && s->token.val != '.')
-        return d_bail(c, "namespace name");
-    ch = d_take_child(c);
-    if (!ch || !ch->is_namespace || ch->parent_cpool_idx < 0)
-        return d_bail(c, "namespace body");
-    d_k(c, IROp::closure, t, IR_NO_REG, d_const(c, ConstKind::func, (uint64_t)ch->parent_cpool_idx));
-    D_TRY(d_skip_child(c, ch));
-    d_vget(c, v, name, 0);
-    d_jump(c, IROp::jtrue_any, v, lhave);
-    d_op(c, IROp::new_object, v);
-    d_vput(c, v, name, 0);
-    d_bind(c, lhave);
-    d_call(c, IROp::call, t, t, IR_NO_REG, v, 1);
+        D_TRY(directNext(c));
+    if (s->token.value != TOK_IDENT || s->token.u.identifier.isReserved)
+        return directBail(c, "namespace name");
+    JSAtom name = directAtom(c, s->token.u.identifier.atom);
+    D_TRY(directNext(c));
+    if (s->token.value != '{' && s->token.value != '.')
+        return directBail(c, "namespace name");
+    ch = directTakeChild(c);
+    if (!ch || !ch->is_namespace || ch->parentConstantPoolIndex < 0)
+        return directBail(c, "namespace body");
+    directK(c, IROp::closure, t, IR_NO_REG, directConst(c, ConstKind::func, (uint64_t)ch->parentConstantPoolIndex));
+    D_TRY(directSkipChild(c, ch));
+    directVget(c, v, name, 0);
+    directJump(c, IROp::jtrue_any, v, lhave);
+    directOperation(c, IROp::new_object, v);
+    directVput(c, v, name, 0);
+    directBind(c, lhave);
+    directCall(c, IROp::call, t, t, IR_NO_REG, v, 1);
     if (exported)
-        d_ns_define(c, name, d);
+        directNanosecondsDefine(c, name, d);
     return true;
 }
 
-static bool d_sub(DCtx *c)
+static bool directSubtract(DCtx *c)
 {
     c->nolet = true;
-    return d_stmt(c);
+    return directStatement(c);
 }
 
-static bool d_stmt(DCtx *c)
+static bool directStatement(DCtx *c)
 {
     JSParseState *s = c->s;
     bool ok = true;
     bool nolet = c->nolet;
     c->nolet = false;
 
-    d_here(c);
-    if (c->types && s->token.val == '@') {
-        D_TRY(d_decorators(c, c->base, c->cdec, &c->ncdec));
-        if (s->token.val != TOK_CLASS && s->token.val != TOK_EXPORT)
-            return d_bail(c, "decorator");
+    directHere(c);
+    if (c->types && s->token.value == '@') {
+        D_TRY(directDecorators(c, c->base, c->cdec, &c->ncdec));
+        if (s->token.value != TOK_CLASS && s->token.value != TOK_EXPORT)
+            return directBail(c, "decorator");
     }
-    if (c->types && c->fd->is_namespace && s->token.val == TOK_EXPORT) {
+    if (c->types && c->functionDefinition->is_namespace && s->token.value == TOK_EXPORT) {
         int ri;
-        D_TRY(d_next(c));
-        if (s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_namespace &&
-            peek_token(s, TRUE) == TOK_IDENT)
-            return d_namespace(c, true);
-        ri = c->ns_ri++;
-        D_TRY(d_stmt(c));
-        if (ri >= c->fd->ns_range_count)
-            return d_bail(c, "namespace export");
-        d_ns_sync(c, c->fd->ns_ranges[2 * ri], c->fd->ns_ranges[2 * ri + 1]);
+        D_TRY(directNext(c));
+        if (s->token.value == TOK_IDENT && s->token.u.identifier.atom == JS_ATOM_namespace &&
+            peekToken(s, TRUE) == TOK_IDENT)
+            return directNamespace(c, true);
+        ri = c->nanosecondsRi++;
+        D_TRY(directStatement(c));
+        if (ri >= c->functionDefinition->nanosecondsRangeCount)
+            return directBail(c, "namespace export");
+        directNanosecondsSync(c, c->functionDefinition->nanosecondsRanges[2 * ri], c->functionDefinition->nanosecondsRanges[2 * ri + 1]);
         return !c->why && !c->hard;
     }
-    if (c->types && s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_namespace &&
-        peek_token(s, TRUE) == TOK_IDENT && !s->token.u.ident.is_reserved)
-        return d_namespace(c, false);
-    if (c->fd->module && (s->token.val == TOK_IMPORT || s->token.val == TOK_EXPORT)) {
-        if (s->token.val == TOK_IMPORT) {
-            int nt = peek_token(s, FALSE);
+    if (c->types && s->token.value == TOK_IDENT && s->token.u.identifier.atom == JS_ATOM_namespace &&
+        peekToken(s, TRUE) == TOK_IDENT && !s->token.u.identifier.isReserved)
+        return directNamespace(c, false);
+    if (c->functionDefinition->module && (s->token.value == TOK_IMPORT || s->token.value == TOK_EXPORT)) {
+        if (s->token.value == TOK_IMPORT) {
+            int nt = peekToken(s, FALSE);
             if (nt == '(' || nt == '.')
-                return d_expr_stmt(c); /* import(...) and import.meta */
-            D_TRY(d_next(c));
-            if (c->types && s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved && peek_token(s, TRUE) == '=') {
+                return directExpressionStatement(c); /* import(...) and import.meta */
+            D_TRY(directNext(c));
+            if (c->types && s->token.value == TOK_IDENT && !s->token.u.identifier.isReserved && peekToken(s, TRUE) == '=') {
                 /* 'import A = require("m")' is a namespace import (the stack parser recorded it), and
                    'import A = N.b' is a variable */
-                JSAtom alias = d_atom(c, s->token.u.ident.atom);
-                D_TRY(d_next(c));
-                D_TRY(d_next(c));
-                if (s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_require && peek_token(s, TRUE) == '(') {
-                    while (s->token.val != ')') {
-                        if (s->token.val == TOK_EOF)
-                            return d_bail(c, "module clause");
-                        D_TRY(d_next(c));
+                JSAtom alias = directAtom(c, s->token.u.identifier.atom);
+                D_TRY(directNext(c));
+                D_TRY(directNext(c));
+                if (s->token.value == TOK_IDENT && s->token.u.identifier.atom == JS_ATOM_require && peekToken(s, TRUE) == '(') {
+                    while (s->token.value != ')') {
+                        if (s->token.value == TOK_EOF)
+                            return directBail(c, "module clause");
+                        D_TRY(directNext(c));
                     }
-                    D_TRY(d_next(c));
+                    D_TRY(directNext(c));
                     {
                         /* the alias is the "export=" value of the module, else its namespace */
                         char nb[96], an[48];
                         JSAtom hid;
-                        uint32_t r0 = d_temp(c, c->base), r1 = d_temp(c, c->base + 1), r2 = d_temp(c, c->base + 2);
-                        snprintf(nb, sizeof(nb), "<require:%s>", JS_AtomGetStr(c->ctx, an, sizeof(an), alias));
-                        hid = c->ctx->NewAtomLen(nb, strlen(nb));
-                        if (hid == JS_ATOM_NULL) { c->hard = true; return d_bail(c, "out of memory"); }
-                        d_dec_helper(c, r0, js_require_value, 1);
-                        d_vget(c, r1, hid, 0);
-                        c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
-                        d_call(c, IROp::call, r2, r0, IR_NO_REG, r1, 1);
-                        d_vput(c, r2, alias, 0);
+                        uint32_t r0 = directTemporary(c, c->base), r1 = directTemporary(c, c->base + 1), r2 = directTemporary(c, c->base + 2);
+                        snprintf(nb, sizeof(nb), "<require:%s>", JS_AtomGetStr(c->context, an, sizeof(an), alias));
+                        hid = c->context->NewAtomLen(nb, strlen(nb));
+                        if (hid == JS_ATOM_NULL) { c->hard = true; return directBail(c, "out of memory"); }
+                        directDecHelper(c, r0, jsRequireValue, 1);
+                        directVget(c, r1, hid, 0);
+                        c->D->instructions[c->D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
+                        directCall(c, IROp::call, r2, r0, IR_NO_REG, r1, 1);
+                        directVput(c, r2, alias, 0);
                         for (int k = 0; k < 3; k++)
-                            d_setty(c, c->base + k, JSStaticType::JS_TYPE_NONE);
+                            directSetty(c, c->base + k, JSStaticType::JS_TYPE_NONE);
                     }
-                    return d_semi(c);
+                    return directSemi(c);
                 }
-                D_TRY(d_assign(c, c->base));
-                d_vput(c, d_temp(c, c->base), alias, 0);
-                return d_semi(c);
+                D_TRY(directAssign(c, c->base));
+                directVput(c, directTemporary(c, c->base), alias, 0);
+                return directSemi(c);
             }
-            return d_skip_module_clause(c);
+            return directSkipModuleClause(c);
         }
-        D_TRY(d_next(c));
-        if (c->types && s->token.val == '=') {
+        D_TRY(directNext(c));
+        if (c->types && s->token.value == '=') {
             /* 'export = expr' is the default export */
-            D_TRY(d_next(c));
-            D_TRY(d_assign(c, c->base));
-            d_vput(c, d_temp(c, c->base), JS_ATOM__default_, 1);
-            return d_semi(c);
+            D_TRY(directNext(c));
+            D_TRY(directAssign(c, c->base));
+            directVput(c, directTemporary(c, c->base), JS_ATOM__default_, 1);
+            return directSemi(c);
         }
-        if (c->types && s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) {
-            JSAtom a = s->token.u.ident.atom;
-            int pk = peek_token(s, TRUE);
+        if (c->types && s->token.value == TOK_IDENT && !s->token.u.identifier.isReserved) {
+            JSAtom a = s->token.u.identifier.atom;
+            int pk = peekToken(s, TRUE);
             if (a == JS_ATOM_declare && pk != '=') {
-                if (js_parse_declare(s)) { c->hard = true; return d_bail(c, "lexer error"); }
+                if (jsParseDeclare(s)) { c->hard = true; return directBail(c, "lexer error"); }
                 return !c->why && !c->hard;
             }
             if (a == JS_ATOM_as && pk == TOK_IDENT) {
                 /* 'export as namespace Name;' */
-                D_TRY(d_next(c));
-                D_TRY(d_next(c));
-                D_TRY(d_next(c));
-                return d_semi(c);
+                D_TRY(directNext(c));
+                D_TRY(directNext(c));
+                D_TRY(directNext(c));
+                return directSemi(c);
             }
             if (a == JS_ATOM_type && (pk == '{' || pk == '*')) {
-                D_TRY(d_next(c));
-                return d_skip_module_clause(c);
+                D_TRY(directNext(c));
+                return directSkipModuleClause(c);
             }
             if (a == JS_ATOM_namespace && pk == TOK_IDENT)
-                return d_namespace(c, false);
+                return directNamespace(c, false);
         }
-        if (c->types && s->token.val == '@') {
-            D_TRY(d_decorators(c, c->base, c->cdec, &c->ncdec));
-            if (s->token.val != TOK_CLASS)
-                return d_bail(c, "decorator");
+        if (c->types && s->token.value == '@') {
+            D_TRY(directDecorators(c, c->base, c->cdec, &c->ncdec));
+            if (s->token.value != TOK_CLASS)
+                return directBail(c, "decorator");
         }
-        if (s->token.val == '{' || s->token.val == '*')
-            return d_skip_module_clause(c);
-        if (s->token.val == TOK_DEFAULT) {
-            D_TRY(d_next(c));
-            if (c->types && s->token.val == '@') {
-                D_TRY(d_decorators(c, c->base, c->cdec, &c->ncdec));
-                if (s->token.val != TOK_CLASS)
-                    return d_bail(c, "export default declaration");
+        if (s->token.value == '{' || s->token.value == '*')
+            return directSkipModuleClause(c);
+        if (s->token.value == TOK_DEFAULT) {
+            D_TRY(directNext(c));
+            if (c->types && s->token.value == '@') {
+                D_TRY(directDecorators(c, c->base, c->cdec, &c->ncdec));
+                if (s->token.value != TOK_CLASS)
+                    return directBail(c, "export default declaration");
             }
-            if (c->types && s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_abstract &&
-                peek_token(s, TRUE) == TOK_IDENT)
-                D_TRY(d_next(c));
-            if (s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_async && peek_token(s, TRUE) == TOK_FUNCTION) {
+            if (c->types && s->token.value == TOK_IDENT && s->token.u.identifier.atom == JS_ATOM_abstract &&
+                peekToken(s, TRUE) == TOK_IDENT)
+                D_TRY(directNext(c));
+            if (s->token.value == TOK_IDENT && s->token.u.identifier.atom == JS_ATOM_async && peekToken(s, TRUE) == TOK_FUNCTION) {
                 /* an async function declaration */
-            } else if (s->token.val != TOK_CLASS && s->token.val != TOK_FUNCTION) {
-                D_TRY(d_assign(c, c->base));
-                d_name_anon(c, c->base, JS_ATOM_default);
-                d_vput(c, d_temp(c, c->base), JS_ATOM__default_, 1);
-                return d_semi(c);
+            } else if (s->token.value != TOK_CLASS && s->token.value != TOK_FUNCTION) {
+                D_TRY(directAssign(c, c->base));
+                directNameAnon(c, c->base, JS_ATOM_default);
+                directVput(c, directTemporary(c, c->base), JS_ATOM__default_, 1);
+                return directSemi(c);
             }
         } else
-        if (s->token.val != TOK_VAR && s->token.val != TOK_LET && s->token.val != TOK_CONST &&
-            s->token.val != TOK_FUNCTION && s->token.val != TOK_CLASS &&
-            !(s->token.val == TOK_IDENT && c->types) && !(c->types && (s->token.val == TOK_ENUM || s->token.val == TOK_INTERFACE)) &&
-            !(s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_async))
-            return d_bail(c, "export form");
+        if (s->token.value != TOK_VAR && s->token.value != TOK_LET && s->token.value != TOK_CONST &&
+            s->token.value != TOK_FUNCTION && s->token.value != TOK_CLASS &&
+            !(s->token.value == TOK_IDENT && c->types) && !(c->types && (s->token.value == TOK_ENUM || s->token.value == TOK_INTERFACE)) &&
+            !(s->token.value == TOK_IDENT && s->token.u.identifier.atom == JS_ATOM_async))
+            return directBail(c, "export form");
         /* an exported declaration: compiled as the declaration */
     }
     if (++c->depth > 100) {
         c->depth--;
-        return d_bail(c, "nesting too deep");
+        return directBail(c, "nesting too deep");
     }
-    if (s->token.val == TOK_IDENT && token_is_pseudo_keyword(s, JS_ATOM_using)) {
-        int nt = peek_token(s, TRUE);
+    if (s->token.value == TOK_IDENT && tokenIsPseudoKeyword(s, JS_ATOM_using)) {
+        int nt = peekToken(s, TRUE);
         if (nt == TOK_IDENT || nt == TOK_OF) {
-            ok = d_next(c) && d_using_decl(c, false);
+            ok = directNext(c) && directUsingDeclaration(c, false);
             c->depth--;
             return ok && !c->hard && !c->why;
         }
-    } else if (s->token.val == TOK_AWAIT && (c->fd->func_kind & JS_FUNC_ASYNC)) {
-        JSParsePos pos;
-        js_parse_get_pos(s, &pos);
-        if (!d_next(c)) { c->depth--; return false; }
-        if (s->token.val == TOK_IDENT && token_is_pseudo_keyword(s, JS_ATOM_using)) {
-            int nt = peek_token(s, TRUE);
+    } else if (s->token.value == TOK_AWAIT && (c->functionDefinition->functionKind & JS_FUNC_ASYNC)) {
+        JSParsePos position;
+        jsParseGetPosition(s, &position);
+        if (!directNext(c)) { c->depth--; return false; }
+        if (s->token.value == TOK_IDENT && tokenIsPseudoKeyword(s, JS_ATOM_using)) {
+            int nt = peekToken(s, TRUE);
             if (nt == TOK_IDENT || nt == TOK_OF) {
-                ok = d_next(c) && d_using_decl(c, true);
+                ok = directNext(c) && directUsingDeclaration(c, true);
                 c->depth--;
                 return ok && !c->hard && !c->why;
             }
         }
-        if (js_parse_seek_token(s, &pos)) { c->hard = true; c->depth--; return d_bail(c, "lexer error"); }
+        if (jsParseSeekToken(s, &position)) { c->hard = true; c->depth--; return directBail(c, "lexer error"); }
     }
-    switch (s->token.val) {
+    switch (s->token.value) {
     case '{':
-        ok = d_next(c) && d_block_rest(c);
+        ok = directNext(c) && directBlockRest(c);
         break;
     case ';':
-        ok = d_next(c);
+        ok = directNext(c);
         break;
     case TOK_DEBUGGER:
-        ok = d_next(c) && d_semi(c);
+        ok = directNext(c) && directSemi(c);
         break;
     case TOK_VAR: case TOK_LET: case TOK_CONST: {
-        int tok = s->token.val;
-        if (tok == TOK_CONST && c->types && peek_token(s, FALSE) == TOK_ENUM) {
-            ok = d_next(c) && d_enum(c);
+        int token = s->token.value;
+        if (token == TOK_CONST && c->types && peekToken(s, FALSE) == TOK_ENUM) {
+            ok = directNext(c) && directEnum(c);
             break;
         }
-        ok = d_next(c) && d_var(c, tok) && d_semi(c);
+        ok = directNext(c) && directVariable(c, token) && directSemi(c);
         break;
     }
     case TOK_RETURN:
-        if (!d_next(c)) { ok = false; break; }
-        if (s->token.val == ';' || s->token.val == '}' || s->got_lf) {
-            d_ret_void(c);
-            if (s->token.val == ';')
-                ok = d_next(c);
+        if (!directNext(c)) { ok = false; break; }
+        if (s->token.value == ';' || s->token.value == '}' || s->gotLf) {
+            directReturnValueVoid(c);
+            if (s->token.value == ';')
+                ok = directNext(c);
         } else {
-            ok = d_expr(c, c->base);
-            if (ok && c->fd->func_kind != JS_FUNC_NORMAL) {
-                ok = d_suspend_return(c, d_temp(c, c->base)) && d_semi(c);
+            ok = directExpression(c, c->base);
+            if (ok && c->functionDefinition->functionKind != JS_FUNC_NORMAL) {
+                ok = directSuspendReturn(c, directTemporary(c, c->base)) && directSemi(c);
             } else if (ok) {
-                if (c->fd->ret_type != JSStaticType::JS_TYPE_NONE) {
-                    if (c->types && c->fd->ret_type == JSStaticType::JS_TYPE_I32 &&
-                        d_ty(c, c->base) == JSStaticType::JS_TYPE_F64) {
-                        d_type_error_assign(c, JS_ATOM_NULL, true);
+                if (c->functionDefinition->returnValueType != JSStaticType::JS_TYPE_NONE) {
+                    if (c->types && c->functionDefinition->returnValueType == JSStaticType::JS_TYPE_I32 &&
+                        directTy(c, c->base) == JSStaticType::JS_TYPE_F64) {
+                        directTypeErrorAssign(c, JS_ATOM_NULL, true);
                         ok = false;
                         break;
                     }
-                    d_check(c, d_temp(c, c->base), c->fd->ret_type);
+                    directCheck(c, directTemporary(c, c->base), c->functionDefinition->returnValueType);
                 }
-                d_final_return(c, d_temp(c, c->base));
-                ok = d_semi(c);
+                directFinalReturn(c, directTemporary(c, c->base));
+                ok = directSemi(c);
             }
         }
         break;
     case TOK_THROW:
-        ok = d_next(c) && d_expr(c, c->base);
+        ok = directNext(c) && directExpression(c, c->base);
         if (ok) {
-            d_op(c, IROp::throw_any, d_temp(c, c->base));
-            ok = d_semi(c);
+            directOperation(c, IROp::throw_any, directTemporary(c, c->base));
+            ok = directSemi(c);
         }
         break;
     case TOK_IF: {
-        uint32_t lelse = d_label(c), lend = d_label(c);
+        uint32_t lelse = directLabel(c), lend = directLabel(c);
         int prev;
-        if (!d_next(c)) { ok = false; break; }
-        prev = d_push_scope(c);
-        d_evalret_undef(c);
-        if (!d_paren_expr(c, c->base)) { ok = false; break; }
-        d_cond_jump(c, c->base, false, lelse);
-        if (!d_sub(c)) { ok = false; break; }
-        if (s->token.val == TOK_ELSE) {
-            d_jump(c, IROp::jmp, IR_NO_REG, lend);
-            d_bind(c, lelse);
-            if (!d_next(c) || !d_sub(c)) { ok = false; break; }
-            d_bind(c, lend);
+        if (!directNext(c)) { ok = false; break; }
+        prev = directPushScope(c);
+        directEvalretUndef(c);
+        if (!directParenExpression(c, c->base)) { ok = false; break; }
+        directConditionJump(c, c->base, false, lelse);
+        if (!directSubtract(c)) { ok = false; break; }
+        if (s->token.value == TOK_ELSE) {
+            directJump(c, IROp::jmp, IR_NO_REG, lend);
+            directBind(c, lelse);
+            if (!directNext(c) || !directSubtract(c)) { ok = false; break; }
+            directBind(c, lend);
         } else {
-            d_bind(c, lelse);
+            directBind(c, lelse);
         }
-        d_pop_scope(c, prev);
+        directPopScope(c, prev);
         break;
     }
     case TOK_WHILE: {
-        uint32_t ltop = d_label(c), lbrk = d_label(c);
-        if (c->nloops >= 16) { ok = d_bail(c, "loops too deep"); break; }
-        if (!d_next(c)) { ok = false; break; }
-        d_evalret_undef(c);
-        d_bind(c, ltop);
-        if (!d_paren_expr(c, c->base)) { ok = false; break; }
-        d_cond_jump(c, c->base, false, lbrk);
-        d_push_loop(c, lbrk, ltop);
-        ok = d_sub(c);
+        uint32_t ltop = directLabel(c), lbrk = directLabel(c);
+        if (c->nloops >= 16) { ok = directBail(c, "loops too deep"); break; }
+        if (!directNext(c)) { ok = false; break; }
+        directEvalretUndef(c);
+        directBind(c, ltop);
+        if (!directParenExpression(c, c->base)) { ok = false; break; }
+        directConditionJump(c, c->base, false, lbrk);
+        directPushLoop(c, lbrk, ltop);
+        ok = directSubtract(c);
         c->nloops--;
         if (!ok) break;
-        d_jump(c, IROp::jmp, IR_NO_REG, ltop);
-        d_bind(c, lbrk);
+        directJump(c, IROp::jmp, IR_NO_REG, ltop);
+        directBind(c, lbrk);
         break;
     }
     case TOK_DO: {
-        uint32_t ltop = d_label(c), lcont = d_label(c), lbrk = d_label(c);
-        if (c->nloops >= 16) { ok = d_bail(c, "loops too deep"); break; }
-        if (!d_next(c)) { ok = false; break; }
-        d_bind(c, ltop);
-        d_evalret_undef(c);
-        d_push_loop(c, lbrk, lcont);
-        ok = d_sub(c);
+        uint32_t ltop = directLabel(c), lcont = directLabel(c), lbrk = directLabel(c);
+        if (c->nloops >= 16) { ok = directBail(c, "loops too deep"); break; }
+        if (!directNext(c)) { ok = false; break; }
+        directBind(c, ltop);
+        directEvalretUndef(c);
+        directPushLoop(c, lbrk, lcont);
+        ok = directSubtract(c);
         c->nloops--;
         if (!ok) break;
-        if (s->token.val != TOK_WHILE) { ok = d_bail(c, "do without while"); break; }
-        if (!d_next(c)) { ok = false; break; }
-        d_bind(c, lcont);
-        if (!d_paren_expr(c, c->base)) { ok = false; break; }
-        d_cond_jump(c, c->base, true, ltop);
-        d_bind(c, lbrk);
-        if (s->token.val == ';')
-            ok = d_next(c);
+        if (s->token.value != TOK_WHILE) { ok = directBail(c, "do without while"); break; }
+        if (!directNext(c)) { ok = false; break; }
+        directBind(c, lcont);
+        if (!directParenExpression(c, c->base)) { ok = false; break; }
+        directConditionJump(c, c->base, true, ltop);
+        directBind(c, lbrk);
+        if (s->token.value == ';')
+            ok = directNext(c);
         break;
     }
     case TOK_FOR: {
-        uint32_t ltest = d_label(c), lcont = d_label(c), lbrk = d_label(c);
+        uint32_t ltest = directLabel(c), lcont = directLabel(c), lbrk = directLabel(c);
         int prev, i0 = 0, nblock = 0;
         DInst *block = NULL;
-        bool has_incr = false, is_await = false;
-        if (c->nloops >= 16) { ok = d_bail(c, "loops too deep"); break; }
-        if (!d_next(c)) { ok = false; break; }
-        d_evalret_undef(c);
-        if (s->token.val == TOK_AWAIT) {
-            if (c->fd->func_kind != JS_FUNC_ASYNC && c->fd->func_kind != JS_FUNC_ASYNC_GENERATOR) {
-                ok = d_bail(c, "for await outside an async function"); break;
+        bool hasIncr = false, isAwait = false;
+        if (c->nloops >= 16) { ok = directBail(c, "loops too deep"); break; }
+        if (!directNext(c)) { ok = false; break; }
+        directEvalretUndef(c);
+        if (s->token.value == TOK_AWAIT) {
+            if (c->functionDefinition->functionKind != JS_FUNC_ASYNC && c->functionDefinition->functionKind != JS_FUNC_ASYNC_GENERATOR) {
+                ok = directBail(c, "for await outside an async function"); break;
             }
-            is_await = true;
-            if (!d_next(c)) { ok = false; break; }
+            isAwait = true;
+            if (!directNext(c)) { ok = false; break; }
         }
-        if (s->token.val != '(') { ok = d_bail(c, "for await"); break; }
-        if (!d_next(c)) { ok = false; break; }
-        prev = d_push_scope(c);
+        if (s->token.value != '(') { ok = directBail(c, "for await"); break; }
+        if (!directNext(c)) { ok = false; break; }
+        prev = directPushScope(c);
         {
             /* for (var|let|const x of|in e) and for (x of|in e) */
             JSParsePos hp;
             JSAtom hname = JS_ATOM_NULL;
             int htok = 0;
-            bool inof = false, husing = false, husing_async = false;
+            bool inof = false, husing = false, husingAsync = false;
             DInst *hblock = NULL;
             int hn = 0;
-            js_parse_get_pos(s, &hp);
-            if (token_is_pseudo_keyword(s, JS_ATOM_let)) {
+            jsParseGetPosition(s, &hp);
+            if (tokenIsPseudoKeyword(s, JS_ATOM_let)) {
                 /* sloppy mode: let is a declaration when a binding follows */
-                int r = is_let(s, DECL_MASK_OTHER);
-                if (r < 0) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
-                if (r) s->token.val = TOK_LET;
+                int r = isLet(s, DECL_MASK_OTHER);
+                if (r < 0) { c->hard = true; ok = directBail(c, "lexer error"); break; }
+                if (r) s->token.value = TOK_LET;
             }
-            if (s->token.val == TOK_VAR || s->token.val == TOK_LET || s->token.val == TOK_CONST) {
-                htok = s->token.val;
-                if (!d_next(c)) { ok = false; break; }
+            if (s->token.value == TOK_VAR || s->token.value == TOK_LET || s->token.value == TOK_CONST) {
+                htok = s->token.value;
+                if (!directNext(c)) { ok = false; break; }
             }
-            if (!htok && !is_await && s->token.val == TOK_AWAIT && (c->fd->func_kind & JS_FUNC_ASYNC)) {
+            if (!htok && !isAwait && s->token.value == TOK_AWAIT && (c->functionDefinition->functionKind & JS_FUNC_ASYNC)) {
                 /* for (await using x of e) */
-                if (!d_next(c)) { ok = false; break; }
-                if (d_using_head(c, true)) {
-                    husing = husing_async = true; htok = TOK_CONST;
-                    if (!d_next(c)) { ok = false; break; }
-                } else if (js_parse_seek_token(s, &hp)) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
-            } else if (!htok && d_using_head(c, false)) {
+                if (!directNext(c)) { ok = false; break; }
+                if (directUsingHead(c, true)) {
+                    husing = husingAsync = true; htok = TOK_CONST;
+                    if (!directNext(c)) { ok = false; break; }
+                } else if (jsParseSeekToken(s, &hp)) { c->hard = true; ok = directBail(c, "lexer error"); break; }
+            } else if (!htok && directUsingHead(c, false)) {
                 /* for (using x of e): the resource is disposed at the end of each iteration */
                 husing = true; htok = TOK_CONST;
-                if (!d_next(c)) { ok = false; break; }
+                if (!directNext(c)) { ok = false; break; }
             }
             int lvh = 0;
-            bool brk_expr = false;
-            if (!htok && (s->token.val == '[' || s->token.val == '{')) {
-                int after = js_parse_skip_parens_token(s, NULL, FALSE);
-                brk_expr = after != TOK_IN && after != TOK_OF && after != ';' && after != -1;
+            bool brkExpression = false;
+            if (!htok && (s->token.value == '[' || s->token.value == '{')) {
+                int after = jsParseSkipParensToken(s, NULL, FALSE);
+                brkExpression = after != TOK_IN && after != TOK_OF && after != ';' && after != -1;
             }
-            if (!htok && (s->token.val == TOK_THIS || s->token.val == TOK_SUPER || s->token.val == '(' || brk_expr ||
-                          (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved &&
-                           (peek_token(s, FALSE) == '.' || peek_token(s, FALSE) == '[' || peek_token(s, FALSE) == '(' ||
-                            peek_token(s, FALSE) == TOK_QUESTION_MARK_DOT)))) {
-                lvh = d_for_head_kind(c, &hp);
-                if (c->hard) { ok = d_bail(c, "lexer error"); break; }
+            if (!htok && (s->token.value == TOK_THIS || s->token.value == TOK_SUPER || s->token.value == '(' || brkExpression ||
+                          (s->token.value == TOK_IDENT && !s->token.u.identifier.isReserved &&
+                           (peekToken(s, FALSE) == '.' || peekToken(s, FALSE) == '[' || peekToken(s, FALSE) == '(' ||
+                            peekToken(s, FALSE) == TOK_QUESTION_MARK_DOT)))) {
+                lvh = directForHeadKind(c, &hp);
+                if (c->hard) { ok = directBail(c, "lexer error"); break; }
             }
             if (lvh) {
                 /* an expression head 'o.p' or 'a[i]': stored after the next value is read */
                 bool of_ = lvh == 2;
                 int b0 = c->base, V0 = of_ ? b0 + 3 : b0 + 1, X, i0h;
                 uint32_t tt;
-                if (b0 > 130 || c->tdepth > 12 || c->nits >= 15) { ok = d_bail(c, "for-of too deep"); break; }
+                if (b0 > 130 || c->tdepth > 12 || c->nits >= 15) { ok = directBail(c, "for-of too deep"); break; }
                 c->base = of_ ? b0 + 4 : b0 + 2;
                 X = c->base;
-                tt = d_temp(c, X);
+                tt = directTemporary(c, X);
                 i0h = c->D->ninsts;
-                if (!d_postfix(c, X)) { ok = false; break; }
-                if (!(token_is_pseudo_keyword(s, JS_ATOM_of) || s->token.val == TOK_IN)) {
-                    ok = d_bail(c, "for head target"); break;
+                if (!directPostfix(c, X)) { ok = false; break; }
+                if (!(tokenIsPseudoKeyword(s, JS_ATOM_of) || s->token.value == TOK_IN)) {
+                    ok = directBail(c, "for head target"); break;
                 }
-                if (!d_lv_valid(c, X) && c->call_end == (uint32_t)c->D->ninsts) {
+                if (!directLvalueValid(c, X) && c->callEnd == (uint32_t)c->D->ninsts) {
                     /* Annex B: a call as the target throws a ReferenceError after each value is read */
-                    d_call_target_throw(c, tt);
-                } else if (!d_lv_valid(c, X)) {
-                    ok = d_bail(c, "for head target"); break;
+                    directCallTargetThrow(c, tt);
+                } else if (!directLvalueValid(c, X)) {
+                    ok = directBail(c, "for head target"); break;
                 } else if (c->lv.kind == 2) {
-                    DInst *g = &c->D->insts[c->D->ninsts - 1];
+                    DInst *g = &c->D->instructions[c->D->ninsts - 1];
                     uint32_t k = g->k; bool pv = g->op == (uint16_t)IROp::getpriv_any;
                     c->D->ninsts--;
-                    d_setm(c, pv, tt, d_temp(c, V0), k);
-                } else if (c->lv.kind == 3 && d_last_getidx(c, X)) {
+                    directSetm(c, pv, tt, directTemporary(c, V0), k);
+                } else if (c->lv.kind == 3 && directLastGetidx(c, X)) {
                     c->D->ninsts--;
-                    d_op(c, IROp::setidx_any, tt, d_temp(c, X + 1), d_temp(c, V0));
-                } else if (c->lv.kind == 1 && c->D->insts[c->D->ninsts - 1].kind == DK_VGET &&
-                           c->D->insts[c->D->ninsts - 1].c == 0 &&
-                           !has_with_scope(c->fd, (int)c->D->insts[c->D->ninsts - 1].b)) {
+                    directOperation(c, IROp::setidx_any, tt, directTemporary(c, X + 1), directTemporary(c, V0));
+                } else if (c->lv.kind == 1 && c->D->instructions[c->D->ninsts - 1].kind == DK_VGET &&
+                           c->D->instructions[c->D->ninsts - 1].c == 0 &&
+                           !hasWithScope(c->functionDefinition, (int)c->D->instructions[c->D->ninsts - 1].b)) {
                     /* a variable in parentheses */
-                    JSAtom a = (JSAtom)c->D->insts[c->D->ninsts - 1].imm;
+                    JSAtom a = (JSAtom)c->D->instructions[c->D->ninsts - 1].imm;
                     c->D->ninsts--;
-                    d_vput(c, d_temp(c, V0), a, 0);
-                } else if (c->lv.kind == 5 && c->D->insts[c->D->ninsts - 1].op == (uint16_t)IROp::getsuperval_any) {
+                    directVput(c, directTemporary(c, V0), a, 0);
+                } else if (c->lv.kind == 5 && c->D->instructions[c->D->ninsts - 1].op == (uint16_t)IROp::getsuperval_any) {
                     c->D->ninsts--;
-                    d_temp(c, X + 3);
-                    d_op(c, IROp::mov_any, d_temp(c, X + 3), d_temp(c, V0));
-                    d_op(c, IROp::putsuperval_any, tt);
+                    directTemporary(c, X + 3);
+                    directOperation(c, IROp::mov_any, directTemporary(c, X + 3), directTemporary(c, V0));
+                    directOperation(c, IROp::putsuperval_any, tt);
                 } else {
-                    ok = d_bail(c, "for head target"); break;
+                    ok = directBail(c, "for head target"); break;
                 }
-                c->lv.kind = 0; c->last_kind = 0;
-                for (int k = X; k < X + 3; k++) d_setty(c, k, JSStaticType::JS_TYPE_NONE);
-                hblock = d_cut(c, i0h, &hn);
+                c->lv.kind = 0; c->lastKind = 0;
+                for (int k = X; k < X + 3; k++) directSetty(c, k, JSStaticType::JS_TYPE_NONE);
+                hblock = directCut(c, i0h, &hn);
                 c->base = b0;
-                if (c->hard || c->why) { c->ctx->Free(hblock); ok = false; break; }
+                if (c->hard || c->why) { c->context->Free(hblock); ok = false; break; }
                 inof = true;
-            } else if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) {
-                hname = s->token.u.ident.atom;
-                d_atom(c, hname);  /* the function keeps it: the token drops its reference */
-                if (!d_next(c)) { ok = false; break; }
-                if (htok == TOK_VAR && s->token.val == '=') {
+            } else if (s->token.value == TOK_IDENT && !s->token.u.identifier.isReserved) {
+                hname = s->token.u.identifier.atom;
+                directAtom(c, hname);  /* the function keeps it: the token drops its reference */
+                if (!directNext(c)) { ok = false; break; }
+                if (htok == TOK_VAR && s->token.value == '=') {
                     /* Annex B: for (var a = e in o) */
-                    const uint8_t *ip = d_find_in(c);
-                    if (c->hard) { ok = d_bail(c, "lexer error"); break; }
+                    const uint8_t *ip = directFindIn(c);
+                    if (c->hard) { ok = directBail(c, "lexer error"); break; }
                     if (ip) {
-                        c->noin_ptr = ip;
-                        d_atom(c, hname);
-                        if (!d_next(c) || !d_assign(c, c->base)) { c->noin_ptr = NULL; ok = false; break; }
-                        c->noin_ptr = NULL;
-                        d_name_anon(c, c->base, hname);
-                        d_vput(c, d_temp(c, c->base), hname, 0);
+                        c->noinPointer = ip;
+                        directAtom(c, hname);
+                        if (!directNext(c) || !directAssign(c, c->base)) { c->noinPointer = NULL; ok = false; break; }
+                        c->noinPointer = NULL;
+                        directNameAnon(c, c->base, hname);
+                        directVput(c, directTemporary(c, c->base), hname, 0);
                     }
                 }
-                inof = token_is_pseudo_keyword(s, JS_ATOM_of) || s->token.val == TOK_IN;
-                if (inof && hname == JS_ATOM_async && token_is_pseudo_keyword(s, JS_ATOM_of) && peek_token(s, FALSE) == TOK_ARROW)
+                inof = tokenIsPseudoKeyword(s, JS_ATOM_of) || s->token.value == TOK_IN;
+                if (inof && hname == JS_ATOM_async && tokenIsPseudoKeyword(s, JS_ATOM_of) && peekToken(s, FALSE) == TOK_ARROW)
                     inof = false;  /* for (async of => {}; ...) */
-            } else if (s->token.val == '[' || s->token.val == '{') {
+            } else if (s->token.value == '[' || s->token.value == '{') {
                 /* a destructuring head: the pattern is emitted now to keep the source order of
                    the functions it contains, and pasted after the next value is read */
-                int after = js_parse_skip_parens_token(s, NULL, FALSE);
+                int after = jsParseSkipParensToken(s, NULL, FALSE);
                 if (after == TOK_IN || after == TOK_OF) {
                     bool of_ = after == TOK_OF;
                     int b0 = c->base;
                     int V0 = of_ ? b0 + 3 : b0 + 1;
                     int i0h;
-                    if (b0 > 130 || c->tdepth > 12 || c->nits >= 15) { ok = d_bail(c, "for-of too deep"); break; }
+                    if (b0 > 130 || c->tdepth > 12 || c->nits >= 15) { ok = directBail(c, "for-of too deep"); break; }
                     c->base = of_ ? b0 + 4 : b0 + 2;
                     i0h = c->D->ninsts;
-                    if (!d_pat(c, V0, htok == TOK_LET || htok == TOK_CONST ? 1 : 0)) { ok = false; break; }
-                    hblock = d_cut(c, i0h, &hn);
+                    if (!directPat(c, V0, htok == TOK_LET || htok == TOK_CONST ? 1 : 0)) { ok = false; break; }
+                    hblock = directCut(c, i0h, &hn);
                     c->base = b0;
-                    if (c->hard || c->why) { c->ctx->Free(hblock); ok = false; break; }
-                    inof = token_is_pseudo_keyword(s, JS_ATOM_of) || s->token.val == TOK_IN;
-                    if (!inof) { c->ctx->Free(hblock); ok = d_bail(c, "for head pattern"); break; }
+                    if (c->hard || c->why) { c->context->Free(hblock); ok = false; break; }
+                    inof = tokenIsPseudoKeyword(s, JS_ATOM_of) || s->token.value == TOK_IN;
+                    if (!inof) { c->context->Free(hblock); ok = directBail(c, "for head pattern"); break; }
                 }
             }
             if (!inof) {
-                if (js_parse_seek_token(s, &hp)) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
+                if (jsParseSeekToken(s, &hp)) { c->hard = true; ok = directBail(c, "lexer error"); break; }
             } else {
-                bool is_of = s->token.val != TOK_IN;
-                if (is_await && !is_of) { c->ctx->Free(hblock); ok = d_bail(c, "for await in"); break; }
+                bool isOf = s->token.value != TOK_IN;
+                if (isAwait && !isOf) { c->context->Free(hblock); ok = directBail(c, "for await in"); break; }
                 int base0 = c->base, I = base0, E, V;
-                uint32_t lcont = d_label(c), lbrk = d_label(c), ldone = d_label(c), lexc = IR_NO_LABEL;
+                uint32_t lcont = directLabel(c), lbrk = directLabel(c), ldone = directLabel(c), lexc = IR_NO_LABEL;
                 DLoop *l;
                 DInst *nx;
-                if (base0 > 130 || c->tdepth > 12 || c->nits >= 15) { ok = d_bail(c, "for-of too deep"); break; }
-                if (hname != JS_ATOM_NULL) d_atom(c, hname);
-                if (!d_next(c)) { c->ctx->Free(hblock); ok = false; break; }
-                if (is_of ? !d_assign(c, base0) : !d_expr(c, base0)) { c->ctx->Free(hblock); ok = false; break; }
-                d_leave(c, c->cur_scope);  /* close the scope after the expression: the closures see the TDZ values */
-                if (is_of) {
-                    d_op(c, is_await ? IROp::forawait_start : IROp::forof_start, d_temp(c, I), d_temp(c, I));
-                    d_temp(c, I + 1);
+                if (base0 > 130 || c->tdepth > 12 || c->nits >= 15) { ok = directBail(c, "for-of too deep"); break; }
+                if (hname != JS_ATOM_NULL) directAtom(c, hname);
+                if (!directNext(c)) { c->context->Free(hblock); ok = false; break; }
+                if (isOf ? !directAssign(c, base0) : !directExpression(c, base0)) { c->context->Free(hblock); ok = false; break; }
+                directLeave(c, c->currentScope);  /* close the scope after the expression: the closures see the TDZ values */
+                if (isOf) {
+                    directOperation(c, isAwait ? IROp::forawait_start : IROp::forof_start, directTemporary(c, I), directTemporary(c, I));
+                    directTemporary(c, I + 1);
                     E = I + 2; V = I + 3;
-                    if (is_await)
-                        d_temp(c, I + 4);
+                    if (isAwait)
+                        directTemporary(c, I + 4);
                 } else {
-                    d_op(c, IROp::forin_start, d_temp(c, I), d_temp(c, I));
+                    directOperation(c, IROp::forin_start, directTemporary(c, I), directTemporary(c, I));
                     V = I + 1; E = 0;
                 }
-                if (!d_expect(c, ')')) { c->ctx->Free(hblock); ok = false; break; }
-                d_push_loop(c, lbrk, lcont);
+                if (!directExpect(c, ')')) { c->context->Free(hblock); ok = false; break; }
+                directPushLoop(c, lbrk, lcont);
                 l = &c->loops[c->nloops - 1];
                 l->scope = prev;
-                if (is_of) {
-                    lexc = d_label(c);
-                    d_jump(c, IROp::settry, d_temp(c, E), lexc);
+                if (isOf) {
+                    lexc = directLabel(c);
+                    directJump(c, IROp::settry, directTemporary(c, E), lexc);
                     c->tdepth++;
                     l->ctdepth = c->tdepth;
                     c->its[c->nits].level = c->tdepth;
-                    c->its[c->nits].is_async = is_await;
+                    c->its[c->nits].isAsync = isAwait;
                     c->its[c->nits++].reg = I;
-                    c->base = base0 + (is_await ? 5 : 4);
+                    c->base = base0 + (isAwait ? 5 : 4);
                 } else {
                     c->base = base0 + 2;
                 }
-                d_bind(c, lcont);
-                if (is_await) {
+                directBind(c, lcont);
+                if (isAwait) {
                     /* exceptions of next() do not close the iterator */
-                    d_op(c, IROp::endtry, IR_NO_REG);
-                    d_op(c, IROp::forawait_next, d_temp(c, V), d_temp(c, I));
-                    d_imm(c, IROp::susp, d_temp(c, V), IR_NO_REG, 0);
-                    d_op(c, IROp::recv_any, d_temp(c, V));
-                    d_op(c, IROp::getvaldone_any, d_temp(c, V), d_temp(c, I));
-                    d_jump(c, IROp::settry, d_temp(c, E), lexc);
-                    d_jump(c, IROp::jtrue_any, d_temp(c, V + 1), ldone);
+                    directOperation(c, IROp::endtry, IR_NO_REG);
+                    directOperation(c, IROp::forawait_next, directTemporary(c, V), directTemporary(c, I));
+                    directImm(c, IROp::susp, directTemporary(c, V), IR_NO_REG, 0);
+                    directOperation(c, IROp::recv_any, directTemporary(c, V));
+                    directOperation(c, IROp::getvaldone_any, directTemporary(c, V), directTemporary(c, I));
+                    directJump(c, IROp::settry, directTemporary(c, E), lexc);
+                    directJump(c, IROp::jtrue_any, directTemporary(c, V + 1), ldone);
                 } else {
-                nx = d_new(c, (uint16_t)(is_of ? IROp::forof_next : IROp::forin_next), DK_PLAIN);
-                nx->a = d_temp(c, V); nx->b = d_temp(c, I); nx->label = ldone;
+                nx = directNew(c, (uint16_t)(isOf ? IROp::forof_next : IROp::forin_next), DK_PLAIN);
+                nx->a = directTemporary(c, V); nx->b = directTemporary(c, I); nx->label = ldone;
                 }
                 if (husing) {
-                    JSValue nv = c->ctx->AtomToString(hname);
+                    JSValue nv = c->context->AtomToString(hname);
                     JSAtom mname;
-                    uint32_t m = d_temp(c, c->base);
-                    if (JS_IsException(nv)) { c->hard = true; ok = d_bail(c, "out of memory"); break; }
-                    nv = JS_ConcatString(c->ctx, c->ctx->NewString(CSTR("<dispose>")), nv);
-                    if (JS_IsException(nv)) { c->hard = true; ok = d_bail(c, "out of memory"); break; }
-                    mname = c->ctx->ValueToAtom(nv);
-                    c->ctx->FreeValue(nv);
-                    if (mname == JS_ATOM_NULL) { c->hard = true; ok = d_bail(c, "out of memory"); break; }
-                    d_atom(c, mname);
-                    c->ctx->FreeAtom(mname);
-                    d_imm(c, IROp::usingchk_any, m, d_temp(c, V), husing_async ? 1 : 0);
-                    d_vput(c, m, mname, 1);
-                    d_vput(c, d_temp(c, V), hname, 1);
-                    if (!d_using_open(c, husing_async)) { ok = false; break; }
+                    uint32_t m = directTemporary(c, c->base);
+                    if (JS_IsException(nv)) { c->hard = true; ok = directBail(c, "out of memory"); break; }
+                    nv = JS_ConcatString(c->context, c->context->NewString(CSTR("<dispose>")), nv);
+                    if (JS_IsException(nv)) { c->hard = true; ok = directBail(c, "out of memory"); break; }
+                    mname = c->context->ValueToAtom(nv);
+                    c->context->FreeValue(nv);
+                    if (mname == JS_ATOM_NULL) { c->hard = true; ok = directBail(c, "out of memory"); break; }
+                    directAtom(c, mname);
+                    c->context->FreeAtom(mname);
+                    directImm(c, IROp::usingchk_any, m, directTemporary(c, V), husingAsync ? 1 : 0);
+                    directVput(c, m, mname, 1);
+                    directVput(c, directTemporary(c, V), hname, 1);
+                    if (!directUsingOpen(c, husingAsync)) { ok = false; break; }
                 } else if (hname != JS_ATOM_NULL)
-                    d_vput(c, d_temp(c, V), hname, htok == TOK_LET || htok == TOK_CONST ? 1 : 0);
-                else if (!d_paste(c, hblock, hn)) { hblock = NULL; ok = false; break; }
-                ok = d_sub(c);
+                    directVput(c, directTemporary(c, V), hname, htok == TOK_LET || htok == TOK_CONST ? 1 : 0);
+                else if (!directPaste(c, hblock, hn)) { hblock = NULL; ok = false; break; }
+                ok = directSubtract(c);
                 c->nloops--;
                 if (!ok) break;
-                if (husing && !d_using_close(c)) { ok = false; break; }
-                d_leave(c, c->cur_scope);  /* the closures of the iteration */
-                d_jump(c, IROp::jmp, IR_NO_REG, lcont);
-                d_bind(c, ldone);
-                if (is_of) {
-                    d_op(c, IROp::endtry, IR_NO_REG);
+                if (husing && !directUsingClose(c)) { ok = false; break; }
+                directLeave(c, c->currentScope);  /* the closures of the iteration */
+                directJump(c, IROp::jmp, IR_NO_REG, lcont);
+                directBind(c, ldone);
+                if (isOf) {
+                    directOperation(c, IROp::endtry, IR_NO_REG);
                     c->tdepth--; c->nits--;
-                    d_jump(c, IROp::jmp, IR_NO_REG, lbrk);
-                    d_bind(c, lexc);
-                    d_op(c, IROp::iterclose_throw, d_temp(c, I), d_temp(c, E));
+                    directJump(c, IROp::jmp, IR_NO_REG, lbrk);
+                    directBind(c, lexc);
+                    directOperation(c, IROp::iterclose_throw, directTemporary(c, I), directTemporary(c, E));
                 }
-                d_bind(c, lbrk);
+                directBind(c, lbrk);
                 c->base = base0;
-                d_pop_scope(c, prev);
+                directPopScope(c, prev);
                 break;
             }
         }
-        bool cusing = false, cusing_async = false;
-        if (d_using_head(c, false)) {
+        bool cusing = false, cusingAsync = false;
+        if (directUsingHead(c, false)) {
             cusing = true;
-        } else if (s->token.val == TOK_AWAIT && (c->fd->func_kind & JS_FUNC_ASYNC)) {
+        } else if (s->token.value == TOK_AWAIT && (c->functionDefinition->functionKind & JS_FUNC_ASYNC)) {
             JSParsePos ap;
-            js_parse_get_pos(s, &ap);
-            if (!d_next(c)) { ok = false; break; }
-            if (d_using_head(c, true)) cusing = cusing_async = true;
-            else if (js_parse_seek_token(s, &ap)) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
+            jsParseGetPosition(s, &ap);
+            if (!directNext(c)) { ok = false; break; }
+            if (directUsingHead(c, true)) cusing = cusingAsync = true;
+            else if (jsParseSeekToken(s, &ap)) { c->hard = true; ok = directBail(c, "lexer error"); break; }
         }
         if (cusing) {
             /* for (using x = e; ...): disposed when the loop ends */
-            int saved_us = c->using_scope;
-            bool as = cusing_async;
-            c->using_scope = c->cur_scope;
-            if (!d_next(c) || !d_using_decl(c, as)) { c->using_scope = saved_us; ok = false; break; }
-            c->using_scope = saved_us;
-            d_leave(c, c->cur_scope);
+            int savedMicroseconds = c->usingScope;
+            bool as = cusingAsync;
+            c->usingScope = c->currentScope;
+            if (!directNext(c) || !directUsingDeclaration(c, as)) { c->usingScope = savedMicroseconds; ok = false; break; }
+            c->usingScope = savedMicroseconds;
+            directLeave(c, c->currentScope);
         }
-        if (!cusing && s->token.val != ';') {
-            int tok = s->token.val;
-            if (token_is_pseudo_keyword(s, JS_ATOM_let)) {
-                int r = is_let(s, DECL_MASK_OTHER);
-                if (r < 0) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
-                if (r) tok = TOK_LET;
+        if (!cusing && s->token.value != ';') {
+            int token = s->token.value;
+            if (tokenIsPseudoKeyword(s, JS_ATOM_let)) {
+                int r = isLet(s, DECL_MASK_OTHER);
+                if (r < 0) { c->hard = true; ok = directBail(c, "lexer error"); break; }
+                if (r) token = TOK_LET;
             }
-            if (tok == TOK_VAR || tok == TOK_LET || tok == TOK_CONST) {
-                if (!d_next(c) || !d_var(c, tok)) { ok = false; break; }
+            if (token == TOK_VAR || token == TOK_LET || token == TOK_CONST) {
+                if (!directNext(c) || !directVariable(c, token)) { ok = false; break; }
             } else {
-                if (!d_expr(c, c->base)) { ok = false; break; }
+                if (!directExpression(c, c->base)) { ok = false; break; }
             }
         }
         if (!cusing) {
-            if (s->token.val != ';') { ok = d_bail(c, "for in or of"); break; }
-            d_leave(c, c->cur_scope);  /* the closures before the first iteration */
-            if (!d_next(c)) { ok = false; break; }
+            if (s->token.value != ';') { ok = directBail(c, "for in or of"); break; }
+            directLeave(c, c->currentScope);  /* the closures before the first iteration */
+            if (!directNext(c)) { ok = false; break; }
         }
-        d_bind(c, ltest);
-        if (s->token.val != ';') {
-            if (!d_expr(c, c->base)) { ok = false; break; }
-            d_cond_jump(c, c->base, false, lbrk);
+        directBind(c, ltest);
+        if (s->token.value != ';') {
+            if (!directExpression(c, c->base)) { ok = false; break; }
+            directConditionJump(c, c->base, false, lbrk);
         }
-        if (!d_expect(c, ';')) { ok = false; break; }
+        if (!directExpect(c, ';')) { ok = false; break; }
         /* the increment is parsed first and emitted after the body */
         i0 = c->D->ninsts;
-        if (s->token.val != ')') {
-            has_incr = true;
-            if (!d_expr(c, c->base)) { ok = false; break; }
+        if (s->token.value != ')') {
+            hasIncr = true;
+            if (!directExpression(c, c->base)) { ok = false; break; }
         }
-        if (!d_expect(c, ')')) { ok = false; break; }
-        if (has_incr) {
+        if (!directExpect(c, ')')) { ok = false; break; }
+        if (hasIncr) {
             nblock = c->D->ninsts - i0;
             if (nblock > 0) {
-                block = (DInst *)c->ctx->Malloc((size_t)nblock * sizeof(DInst));
-                if (!block) { c->hard = true; ok = d_bail(c, "out of memory"); break; }
-                memcpy(block, c->D->insts + i0, (size_t)nblock * sizeof(DInst));
+                block = (DInst *)c->context->Malloc((size_t)nblock * sizeof(DInst));
+                if (!block) { c->hard = true; ok = directBail(c, "out of memory"); break; }
+                memcpy(block, c->D->instructions + i0, (size_t)nblock * sizeof(DInst));
                 c->D->ninsts = i0;
             }
         }
-        d_push_loop(c, lbrk, lcont);
-        ok = d_sub(c);
+        directPushLoop(c, lbrk, lcont);
+        ok = directSubtract(c);
         c->nloops--;
         if (ok) {
-            d_leave(c, c->cur_scope);  /* the closures of the iteration */
-            d_bind(c, lcont);
+            directLeave(c, c->currentScope);  /* the closures of the iteration */
+            directBind(c, lcont);
             for (int i = 0; i < nblock && ok; i++) {
-                DInst *in = d_new(c, 0, DK_PLAIN);
+                DInst *in = directNew(c, 0, DK_PLAIN);
                 *in = block[i];
                 ok = !c->hard && !c->why;
             }
-            d_jump(c, IROp::jmp, IR_NO_REG, ltest);
-            d_bind(c, lbrk);
-            if (cusing && !d_using_close(c)) ok = false;
-            d_pop_scope(c, prev);
+            directJump(c, IROp::jmp, IR_NO_REG, ltest);
+            directBind(c, lbrk);
+            if (cusing && !directUsingClose(c)) ok = false;
+            directPopScope(c, prev);
         }
-        c->ctx->Free(block);
+        c->context->Free(block);
         break;
     }
     case TOK_BREAK: case TOK_CONTINUE: {
-        bool is_break = s->token.val == TOK_BREAK;
-        if (!d_next(c)) { ok = false; break; }
+        bool isBreak = s->token.value == TOK_BREAK;
+        if (!directNext(c)) { ok = false; break; }
         DLoop *target = NULL;
-        if (s->token.val == TOK_IDENT && !s->got_lf && !s->token.u.ident.is_reserved) {
-            JSAtom name = s->token.u.ident.atom;
+        if (s->token.value == TOK_IDENT && !s->gotLf && !s->token.u.identifier.isReserved) {
+            JSAtom name = s->token.u.identifier.atom;
             for (int i = c->nloops - 1; i >= 0 && !target; i--)
                 if (c->loops[i].name == name)
                     target = &c->loops[i];
-            if (!target || (!is_break && target->cont == IR_NO_LABEL)) { ok = d_bail(c, "unknown jump label"); break; }
-            if (!d_next(c)) { ok = false; break; }
+            if (!target || (!isBreak && target->cont == IR_NO_LABEL)) { ok = directBail(c, "unknown jump label"); break; }
+            if (!directNext(c)) { ok = false; break; }
         } else {
             for (int i = c->nloops - 1; i >= 0 && !target; i--) {
                 if (c->loops[i].block)
                     continue;
-                if (is_break || c->loops[i].cont != IR_NO_LABEL)
+                if (isBreak || c->loops[i].cont != IR_NO_LABEL)
                     target = &c->loops[i];
             }
-            if (!target) { ok = d_bail(c, "jump outside a loop"); break; }
+            if (!target) { ok = directBail(c, "jump outside a loop"); break; }
         }
-        ok = d_emit_jump(c, (int)(target - c->loops), is_break) && d_semi(c);
+        ok = directEmitJump(c, (int)(target - c->loops), isBreak) && directSemi(c);
         break;
     }
     case TOK_CLASS:
-        ok = d_class(c, c->base, false);
+        ok = directClass(c, c->base, false);
         break;
     case TOK_ENUM:
-        ok = d_enum(c);
+        ok = directEnum(c);
         break;
     case TOK_FUNCTION:
-        ok = d_func_decl(c);
+        ok = directFunctionDeclaration(c);
         break;
     case TOK_TRY: {
-        uint32_t lend = d_label(c), lcatch = IR_NO_LABEL, lcend, lfin = IR_NO_LABEL, lc = IR_NO_LABEL;
+        uint32_t lend = directLabel(c), lcatch = IR_NO_LABEL, lcend, lfin = IR_NO_LABEL, lc = IR_NO_LABEL;
         bool hc = false, hf = false;
         int savebase = c->base, X = 0, F = 0;
         DFin fe;
         memset(&fe, 0, sizeof(fe));
-        if (c->tdepth > 12 || c->base > 140 || c->nfins >= 8) { ok = d_bail(c, "try too deep"); break; }
-        if (!d_try_scan(c, &hc, &hf)) { ok = d_bail(c, "try shape"); break; }
-        if (!d_next(c)) { ok = false; break; }
+        if (c->tdepth > 12 || c->base > 140 || c->nfins >= 8) { ok = directBail(c, "try too deep"); break; }
+        if (!directTryScan(c, &hc, &hf)) { ok = directBail(c, "try shape"); break; }
+        if (!directNext(c)) { ok = false; break; }
         if (hf) {
             X = c->base; F = c->base + 1; c->base += 2;
-            lfin = d_label(c); lc = d_label(c);
-            d_jump(c, IROp::settry, d_temp(c, X), lfin);
+            lfin = directLabel(c); lc = directLabel(c);
+            directJump(c, IROp::settry, directTemporary(c, X), lfin);
             {
                 DFin *f = &c->fins[c->nfins++];
                 memset(f, 0, sizeof(*f));
                 f->X = X; f->F = F; f->lc = lc;
-                f->tdepth0 = c->tdepth; f->scope = c->cur_scope;
+                f->tdepth0 = c->tdepth; f->scope = c->currentScope;
             }
             c->tdepth++; c->fin++;
         }
-        lcend = hf ? d_label(c) : lend;
-        uint32_t E = d_temp(c, c->base);
+        lcend = hf ? directLabel(c) : lend;
+        uint32_t E = directTemporary(c, c->base);
         if (hc) {
-            lcatch = d_label(c);
-            d_jump(c, IROp::settry, E, lcatch);
+            lcatch = directLabel(c);
+            directJump(c, IROp::settry, E, lcatch);
             c->tdepth++;
         }
-        d_evalret_undef(c);
-        if (!d_expect(c, '{') || !d_block_rest(c)) { ok = false; break; }
+        directEvalretUndef(c);
+        if (!directExpect(c, '{') || !directBlockRest(c)) { ok = false; break; }
         if (hc) {
             int prev, prev2;
             JSAtom name = JS_ATOM_NULL;
-            d_op(c, IROp::endtry, IR_NO_REG);
+            directOperation(c, IROp::endtry, IR_NO_REG);
             c->tdepth--;
-            d_jump(c, IROp::jmp, IR_NO_REG, lcend);
-            if (!d_next(c)) { ok = false; break; }  /* catch */
-            prev = d_push_scope(c);
-            d_bind(c, lcatch);
-            if (s->token.val != '{') {
-                if (!d_expect(c, '(')) { ok = false; break; }
-                if (s->token.val == '[' || s->token.val == '{') {
+            directJump(c, IROp::jmp, IR_NO_REG, lcend);
+            if (!directNext(c)) { ok = false; break; }  /* catch */
+            prev = directPushScope(c);
+            directBind(c, lcatch);
+            if (s->token.value != '{') {
+                if (!directExpect(c, '(')) { ok = false; break; }
+                if (s->token.value == '[' || s->token.value == '{') {
                     /* the pattern takes its value from the exception in E */
-                    if (!d_pat(c, (int)c->base, 1) || !d_expect(c, ')')) { ok = false; break; }
-                    goto catch_body;
+                    if (!directPat(c, (int)c->base, 1) || !directExpect(c, ')')) { ok = false; break; }
+                    goto catchBody;
                 }
-                if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved) {
-                    ok = d_bail(c, "catch destructuring"); break;
+                if (s->token.value != TOK_IDENT || s->token.u.identifier.isReserved) {
+                    ok = directBail(c, "catch destructuring"); break;
                 }
-                name = s->token.u.ident.atom;
-                d_atom(c, name);
-                if (!d_next(c)) { ok = false; break; }
-                if (s->token.val == ':') {
-                    if (!c->types || js_skip_colon_type(s)) { ok = d_bail(c, "catch annotation"); break; }
+                name = s->token.u.identifier.atom;
+                directAtom(c, name);
+                if (!directNext(c)) { ok = false; break; }
+                if (s->token.value == ':') {
+                    if (!c->types || jsSkipColonType(s)) { ok = directBail(c, "catch annotation"); break; }
                 }
-                if (!d_expect(c, ')')) { ok = false; break; }
-                d_vput(c, E, name, 1);
+                if (!directExpect(c, ')')) { ok = false; break; }
+                directVput(c, E, name, 1);
             }
-        catch_body:
-            prev2 = d_push_scope(c);
-            d_evalret_undef(c);
-            if (!d_expect(c, '{') || !d_block_rest(c)) { ok = false; break; }
-            d_pop_scope(c, prev2);
-            d_pop_scope(c, prev);
+        catchBody:
+            prev2 = directPushScope(c);
+            directEvalretUndef(c);
+            if (!directExpect(c, '{') || !directBlockRest(c)) { ok = false; break; }
+            directPopScope(c, prev2);
+            directPopScope(c, prev);
         }
         if (hf) {
-            d_bind(c, lcend);
-            d_op(c, IROp::endtry, IR_NO_REG);
+            directBind(c, lcend);
+            directOperation(c, IROp::endtry, IR_NO_REG);
             c->tdepth--; c->fin--;
             fe = c->fins[--c->nfins];
-            d_set_code(c, F, 0);
-            d_jump(c, IROp::jmp, IR_NO_REG, lc);
-            d_bind(c, lfin);
-            d_set_code(c, F, 1);
-            d_bind(c, lc);
-            if (!d_next(c)) { ok = false; break; }  /* finally */
-            int saved_ret = -1;
-            if (c->fd->eval_ret_idx >= 0) {
+            directSetCode(c, F, 0);
+            directJump(c, IROp::jmp, IR_NO_REG, lc);
+            directBind(c, lfin);
+            directSetCode(c, F, 1);
+            directBind(c, lc);
+            if (!directNext(c)) { ok = false; break; }  /* finally */
+            int savedReturnValue = -1;
+            if (c->functionDefinition->evalReturnValueIndex >= 0) {
                 /* the nth finally uses the (n+1)th hidden variable */
                 int n = c->nfinally++ + 1;
-                for (int vi = 0; vi < c->fd->var_count; vi++)
-                    if (c->fd->vars[vi].var_name == JS_ATOM__ret_ && n-- == 0) { saved_ret = vi; break; }
-                if (saved_ret < 0) { ok = d_bail(c, "completion variable"); break; }
-                d_op(c, IROp::mov_any, D_ARG(c->D->nargs + saved_ret), D_ARG(c->D->nargs + c->fd->eval_ret_idx));
-                d_evalret_undef(c);
+                for (int vi = 0; vi < c->functionDefinition->variableCount; vi++)
+                    if (c->functionDefinition->variables[vi].var_name == JS_ATOM__ret_ && n-- == 0) { savedReturnValue = vi; break; }
+                if (savedReturnValue < 0) { ok = directBail(c, "completion variable"); break; }
+                directOperation(c, IROp::mov_any, D_ARG(c->D->parameterCount + savedReturnValue), D_ARG(c->D->parameterCount + c->functionDefinition->evalReturnValueIndex));
+                directEvalretUndef(c);
             }
-            if (!d_expect(c, '{') || !d_block_rest(c)) { ok = false; break; }
-            if (saved_ret >= 0)
-                d_op(c, IROp::mov_any, D_ARG(c->D->nargs + c->fd->eval_ret_idx), D_ARG(c->D->nargs + saved_ret));
-            if (!d_fin_epilogue(c, &fe, X, F, lend)) { ok = false; break; }
+            if (!directExpect(c, '{') || !directBlockRest(c)) { ok = false; break; }
+            if (savedReturnValue >= 0)
+                directOperation(c, IROp::mov_any, D_ARG(c->D->parameterCount + c->functionDefinition->evalReturnValueIndex), D_ARG(c->D->parameterCount + savedReturnValue));
+            if (!directFinEpilogue(c, &fe, X, F, lend)) { ok = false; break; }
         }
-        d_bind(c, lend);
+        directBind(c, lend);
         c->base = savebase;
         break;
     }
     case TOK_SWITCH: {
-        uint32_t lbrk = d_label(c), lcase = IR_NO_LABEL, ldef = IR_NO_LABEL, lbody = IR_NO_LABEL;
+        uint32_t lbrk = directLabel(c), lcase = IR_NO_LABEL, ldef = IR_NO_LABEL, lbody = IR_NO_LABEL;
         int prev;
-        bool seen_default = false;
-        if (c->nloops >= 16 || c->base > 150) { ok = d_bail(c, "switch too deep"); break; }
-        if (!d_next(c)) { ok = false; break; }
-        d_evalret_undef(c);
-        if (!d_paren_expr(c, c->base)) { ok = false; break; }
-        prev = d_push_scope(c);
-        if (!d_expect(c, '{')) { ok = false; break; }
+        bool seenDefault = false;
+        if (c->nloops >= 16 || c->base > 150) { ok = directBail(c, "switch too deep"); break; }
+        if (!directNext(c)) { ok = false; break; }
+        directEvalretUndef(c);
+        if (!directParenExpression(c, c->base)) { ok = false; break; }
+        prev = directPushScope(c);
+        if (!directExpect(c, '{')) { ok = false; break; }
         c->base++;
-        d_push_loop(c, lbrk, IR_NO_LABEL);
+        directPushLoop(c, lbrk, IR_NO_LABEL);
         c->loops[c->nloops - 1].block = false;
-        while (ok && s->token.val != '}') {
-            if (s->token.val == TOK_CASE) {
+        while (ok && s->token.value != '}') {
+            if (s->token.value == TOK_CASE) {
                 lbody = IR_NO_LABEL;
                 if (lcase != IR_NO_LABEL) {
-                    lbody = d_label(c);
-                    d_jump(c, IROp::jmp, IR_NO_REG, lbody); /* the previous body falls into this one */
-                    d_bind(c, lcase);
+                    lbody = directLabel(c);
+                    directJump(c, IROp::jmp, IR_NO_REG, lbody); /* the previous body falls into this one */
+                    directBind(c, lcase);
                     lcase = IR_NO_LABEL;
                 }
                 for (;;) {
-                    if (!d_next(c)) { ok = false; break; }
-                    if (!d_expr(c, c->base)) { ok = false; break; }
-                    if (!d_expect(c, ':')) { ok = false; break; }
-                    d_op(c, IROp::seq_any, D_BT, d_temp(c, c->base - 1), d_temp(c, c->base));
-                    if (s->token.val == TOK_CASE) {
+                    if (!directNext(c)) { ok = false; break; }
+                    if (!directExpression(c, c->base)) { ok = false; break; }
+                    if (!directExpect(c, ':')) { ok = false; break; }
+                    directOperation(c, IROp::seq_any, D_BT, directTemporary(c, c->base - 1), directTemporary(c, c->base));
+                    if (s->token.value == TOK_CASE) {
                         if (lbody == IR_NO_LABEL)
-                            lbody = d_label(c);
-                        d_jump(c, IROp::jtrue_boolean, D_BT, lbody);
+                            lbody = directLabel(c);
+                        directJump(c, IROp::jtrue_boolean, D_BT, lbody);
                     } else {
-                        lcase = d_label(c);
-                        d_jump(c, IROp::jfalse_boolean, D_BT, lcase);
+                        lcase = directLabel(c);
+                        directJump(c, IROp::jfalse_boolean, D_BT, lcase);
                         if (lbody != IR_NO_LABEL)
-                            d_bind(c, lbody);
+                            directBind(c, lbody);
                         break;
                     }
                 }
-            } else if (s->token.val == TOK_DEFAULT) {
-                if (seen_default) { ok = d_bail(c, "duplicate default"); break; }
-                if (!d_next(c) || !d_expect(c, ':')) { ok = false; break; }
-                seen_default = true;
+            } else if (s->token.value == TOK_DEFAULT) {
+                if (seenDefault) { ok = directBail(c, "duplicate default"); break; }
+                if (!directNext(c) || !directExpect(c, ':')) { ok = false; break; }
+                seenDefault = true;
                 if (lcase == IR_NO_LABEL) {
-                    lcase = d_label(c);
-                    d_jump(c, IROp::jmp, IR_NO_REG, lcase);
+                    lcase = directLabel(c);
+                    directJump(c, IROp::jmp, IR_NO_REG, lcase);
                 }
-                ldef = d_label(c);
-                d_bind(c, ldef);
+                ldef = directLabel(c);
+                directBind(c, ldef);
             } else {
-                if (lcase == IR_NO_LABEL && !seen_default) { ok = d_bail(c, "statement before case"); break; }
-                if (!d_stmt(c)) { ok = false; break; }
+                if (lcase == IR_NO_LABEL && !seenDefault) { ok = directBail(c, "statement before case"); break; }
+                if (!directStatement(c)) { ok = false; break; }
             }
             if (c->why || c->hard) ok = false;
         }
         c->nloops--;
         c->base--;
         if (!ok) break;
-        if (seen_default) {
-            d_jump(c, IROp::jmp, IR_NO_REG, lbrk);
+        if (seenDefault) {
+            directJump(c, IROp::jmp, IR_NO_REG, lbrk);
             if (lcase != IR_NO_LABEL) {
-                d_bind(c, lcase);
-                d_jump(c, IROp::jmp, IR_NO_REG, ldef);
+                directBind(c, lcase);
+                directJump(c, IROp::jmp, IR_NO_REG, ldef);
             }
         } else if (lcase != IR_NO_LABEL) {
-            d_bind(c, lcase);
+            directBind(c, lcase);
         }
-        d_bind(c, lbrk);
-        d_pop_scope(c, prev);
-        ok = d_next(c); /* '}' */
+        directBind(c, lbrk);
+        directPopScope(c, prev);
+        ok = directNext(c); /* '}' */
         break;
     }
     case TOK_WITH: {
         int prev;
-        if (c->fd->js_mode & JS_MODE_STRICT) { ok = d_bail(c, "unsupported statement"); break; }
-        if (!d_next(c)) { ok = false; break; }
-        if (!d_paren_expr(c, c->base)) { ok = false; break; }
-        prev = d_push_scope(c);
-        d_op(c, IROp::toobj_any, d_temp(c, c->base), d_temp(c, c->base));
-        d_vput(c, d_temp(c, c->base), JS_ATOM__with_, 1);
-        d_evalret_undef(c);
-        if (!d_sub(c)) { ok = false; break; }
-        d_pop_scope(c, prev);
+        if (c->functionDefinition->jsMode & JS_MODE_STRICT) { ok = directBail(c, "unsupported statement"); break; }
+        if (!directNext(c)) { ok = false; break; }
+        if (!directParenExpression(c, c->base)) { ok = false; break; }
+        prev = directPushScope(c);
+        directOperation(c, IROp::toobj_any, directTemporary(c, c->base), directTemporary(c, c->base));
+        directVput(c, directTemporary(c, c->base), JS_ATOM__with_, 1);
+        directEvalretUndef(c);
+        if (!directSubtract(c)) { ok = false; break; }
+        directPopScope(c, prev);
         break;
     }
     case TOK_INTERFACE:
-        if (!(c->fd->js_mode & JS_MODE_TYPES) || peek_token(s, TRUE) != TOK_IDENT) {
-            ok = d_bail(c, "unsupported statement");
+        if (!(c->functionDefinition->jsMode & JS_MODE_TYPES) || peekToken(s, TRUE) != TOK_IDENT) {
+            ok = directBail(c, "unsupported statement");
             break;
         }
-        if (js_parse_interface_decl(s)) { c->hard = true; ok = d_bail(c, "lexer error"); }
+        if (jsParseInterfaceDeclaration(s)) { c->hard = true; ok = directBail(c, "lexer error"); }
         break;
     case TOK_IDENT:
-        if (token_is_pseudo_keyword(s, JS_ATOM_async) && peek_token(s, TRUE) == TOK_FUNCTION) {
-            ok = d_func_decl(c);
+        if (tokenIsPseudoKeyword(s, JS_ATOM_async) && peekToken(s, TRUE) == TOK_FUNCTION) {
+            ok = directFunctionDeclaration(c);
             break;
         }
-        if (token_is_pseudo_keyword(s, JS_ATOM_let)) {
+        if (tokenIsPseudoKeyword(s, JS_ATOM_let)) {
             /* sloppy mode: 'let' may be a declaration or an identifier */
-            int r = is_let(s, nolet ? 0 : DECL_MASK_OTHER);
-            if (r < 0) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
+            int r = isLet(s, nolet ? 0 : DECL_MASK_OTHER);
+            if (r < 0) { c->hard = true; ok = directBail(c, "lexer error"); break; }
             if (r) {
-                ok = d_next(c) && d_var(c, TOK_LET) && d_semi(c);
+                ok = directNext(c) && directVariable(c, TOK_LET) && directSemi(c);
                 break;
             }
         }
-        if ((c->fd->js_mode & JS_MODE_TYPES) && !s->token.u.ident.is_reserved) {
+        if ((c->functionDefinition->jsMode & JS_MODE_TYPES) && !s->token.u.identifier.isReserved) {
             /* declarations that only exist for the type system are erased */
-            JSAtom a = s->token.u.ident.atom;
-            int pk = peek_token(s, TRUE);
+            JSAtom a = s->token.u.identifier.atom;
+            int pk = peekToken(s, TRUE);
             if (a == JS_ATOM_declare && (pk == TOK_IDENT || pk == TOK_FUNCTION || pk == TOK_CONST ||
                 pk == TOK_VAR || pk == TOK_CLASS || pk == TOK_ENUM || pk == TOK_INTERFACE)) {
-                if (js_parse_declare(s)) { c->hard = true; ok = d_bail(c, "lexer error"); }
+                if (jsParseDeclare(s)) { c->hard = true; ok = directBail(c, "lexer error"); }
                 break;
             }
             if (a == JS_ATOM_abstract && pk == TOK_IDENT) {
-                JSParsePos pos;
-                js_parse_get_pos(s, &pos);
-                if (!d_next(c)) { ok = false; break; }
-                if (s->token.val == TOK_CLASS) {
-                    ok = d_stmt(c);
+                JSParsePos position;
+                jsParseGetPosition(s, &position);
+                if (!directNext(c)) { ok = false; break; }
+                if (s->token.value == TOK_CLASS) {
+                    ok = directStatement(c);
                     break;
                 }
-                if (js_parse_seek_token(s, &pos)) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
+                if (jsParseSeekToken(s, &position)) { c->hard = true; ok = directBail(c, "lexer error"); break; }
             }
             if (pk == TOK_IDENT && (a == JS_ATOM_type || a == JS_ATOM_interface)) {
-                if ((a == JS_ATOM_type ? js_parse_type_alias_decl(s) : js_parse_interface_decl(s))) {
-                    c->hard = true; ok = d_bail(c, "lexer error");
+                if ((a == JS_ATOM_type ? jsParseTypeAliasDeclaration(s) : jsParseInterfaceDeclaration(s))) {
+                    c->hard = true; ok = directBail(c, "lexer error");
                 }
                 break;
             }
         }
-        if (!s->token.u.ident.is_reserved && peek_token(s, FALSE) == ':') {
-            JSAtom name = d_atom(c, s->token.u.ident.atom);
+        if (!s->token.u.identifier.isReserved && peekToken(s, FALSE) == ':') {
+            JSAtom name = directAtom(c, s->token.u.identifier.atom);
             uint32_t lbrk;
-            if (c->nloops >= 16 || c->pending_label != JS_ATOM_NULL) { ok = d_bail(c, "labels too deep"); break; }
-            if (!d_next(c) || !d_next(c)) { ok = false; break; }
-            if (s->token.val == TOK_FOR || s->token.val == TOK_WHILE || s->token.val == TOK_DO) {
-                c->pending_label = name;
-                ok = d_stmt(c);
-                c->pending_label = JS_ATOM_NULL;
+            if (c->nloops >= 16 || c->pendingLabel != JS_ATOM_NULL) { ok = directBail(c, "labels too deep"); break; }
+            if (!directNext(c) || !directNext(c)) { ok = false; break; }
+            if (s->token.value == TOK_FOR || s->token.value == TOK_WHILE || s->token.value == TOK_DO) {
+                c->pendingLabel = name;
+                ok = directStatement(c);
+                c->pendingLabel = JS_ATOM_NULL;
             } else {
                 DLoop *l;
-                lbrk = d_label(c);
+                lbrk = directLabel(c);
                 l = &c->loops[c->nloops++];
-                l->brk = lbrk; l->cont = IR_NO_LABEL; l->name = name; l->block = true; l->tdepth = l->ctdepth = c->tdepth; l->fin = c->fin; l->scope = c->cur_scope;
-                ok = d_sub(c);
+                l->brk = lbrk; l->cont = IR_NO_LABEL; l->name = name; l->block = true; l->tdepth = l->ctdepth = c->tdepth; l->fin = c->fin; l->scope = c->currentScope;
+                ok = directSubtract(c);
                 c->nloops--;
                 if (ok)
-                    d_bind(c, lbrk);
+                    directBind(c, lbrk);
             }
             break;
         }
-        ok = d_expr_stmt(c);
+        ok = directExpressionStatement(c);
         break;
     case TOK_AWAIT: case TOK_YIELD:
     case TOK_NUMBER: case TOK_STRING: case TOK_TEMPLATE: case '(': case '[': case TOK_NEW: case '-': case '+': case '!':
     case '~': case TOK_INC: case TOK_DEC: case TOK_TYPEOF: case TOK_VOID: case TOK_NULL: case TOK_DELETE: case '/':
     case TOK_TRUE: case TOK_FALSE: case TOK_THIS: case TOK_SUPER: case TOK_DIV_ASSIGN: case TOK_PRIVATE_NAME:
-        ok = d_expr_stmt(c);
+        ok = directExpressionStatement(c);
         break;
     case TOK_IMPORT:
         /* import(...) and import.meta; an import declaration is handled with the module code */
-        if (peek_token(s, FALSE) == '(' || peek_token(s, FALSE) == '.')
-            ok = d_expr_stmt(c);
+        if (peekToken(s, FALSE) == '(' || peekToken(s, FALSE) == '.')
+            ok = directExpressionStatement(c);
         else
-            ok = d_bail(c, "unsupported statement");
+            ok = directBail(c, "unsupported statement");
         break;
     default:
-        ok = d_bail(c, "unsupported statement");
+        ok = directBail(c, "unsupported statement");
         break;
     }
     c->depth--;
@@ -5483,172 +5483,172 @@ static bool d_stmt(DCtx *c)
 
 /* the parameter list of a function with default values, patterns or a rest parameter: the code
    that the stack parser emitted before the body. The arguments are the first registers. */
-static bool d_params_in(DCtx *c, const JSParsePos *pstart, int arg_scope)
+static bool directParamsIn(DCtx *c, const JSParsePos *pstart, int argumentScope)
 {
     JSParseState *s = c->s;
-    JSFunctionDef *fd = c->fd;
-    bool pe = fd->has_parameter_expressions;
+    JSFunctionDef *functionDefinition = c->functionDefinition;
+    bool pe = functionDefinition->hasParameterExpressions;
     int argi = 0, mode = pe ? 1 : 0;
-    uint32_t t = d_temp(c, 0);
+    uint32_t t = directTemporary(c, 0);
 
-    if (js_parse_seek_token(s, pstart)) { c->hard = true; return d_bail(c, "lexer error"); }
+    if (jsParseSeekToken(s, pstart)) { c->hard = true; return directBail(c, "lexer error"); }
     if (pe) {
-        c->cur_scope = arg_scope;
-        d_scope_enter(c, arg_scope);
+        c->currentScope = argumentScope;
+        directScopeEnter(c, argumentScope);
     }
-    while (s->token.val != ')') {
+    while (s->token.value != ')') {
         bool rest = false;
-        if (s->token.val == TOK_EOF) return d_bail(c, "unexpected end");
+        if (s->token.value == TOK_EOF) return directBail(c, "unexpected end");
         if (c->types) {
-            const uint8_t *p0 = s->token.ptr;
+            const uint8_t *p0 = s->token.pointer;
             int mflags = 0;
-            if (s->token.val == TOK_THIS) {
+            if (s->token.value == TOK_THIS) {
                 /* the erased 'this' parameter */
                 JSStaticType tt;
-                D_TRY(d_next(c));
-                if (s->token.val == ':' && js_parse_type(s, &tt)) { c->hard = true; return d_bail(c, "lexer error"); }
-                if (s->token.val == ')')
+                D_TRY(directNext(c));
+                if (s->token.value == ':' && jsParseType(s, &tt)) { c->hard = true; return directBail(c, "lexer error"); }
+                if (s->token.value == ')')
                     break;
-                if (s->token.val != ',') return d_bail(c, "this parameter");
-                D_TRY(d_next(c));
+                if (s->token.value != ',') return directBail(c, "this parameter");
+                D_TRY(directNext(c));
                 continue;
             }
-            if (js_skip_member_modifiers(s, &mflags)) { c->hard = true; return d_bail(c, "lexer error"); }
-            if (s->token.ptr != p0 && !fd->has_param_props) return d_bail(c, "parameter property");
+            if (jsSkipMemberModifiers(s, &mflags)) { c->hard = true; return directBail(c, "lexer error"); }
+            if (s->token.pointer != p0 && !functionDefinition->hasParamProperties) return directBail(c, "parameter property");
         }
-        if (s->token.val == TOK_ELLIPSIS) {
+        if (s->token.value == TOK_ELLIPSIS) {
             rest = true;
-            D_TRY(d_next(c));
+            D_TRY(directNext(c));
         }
-        if (s->token.val == '[' || s->token.val == '{') {
+        if (s->token.value == '[' || s->token.value == '{') {
             int i0, n;
             DInst *block;
             if (rest) {
-                d_imm(c, IROp::rest_any, t, IR_NO_REG, argi);
+                directImm(c, IROp::rest_any, t, IR_NO_REG, argi);
             } else {
-                d_op(c, IROp::mov_any, t, D_ARG(argi));
+                directOperation(c, IROp::mov_any, t, D_ARG(argi));
                 argi++;
             }
             i0 = c->D->ninsts;
-            D_TRY(d_pat(c, 0, mode));
-            block = d_cut(c, i0, &n);
-            if (c->hard || c->why) { c->ctx->Free(block); return false; }
-            if (s->token.val == ':' && c->types) {
+            D_TRY(directPat(c, 0, mode));
+            block = directCut(c, i0, &n);
+            if (c->hard || c->why) { c->context->Free(block); return false; }
+            if (s->token.value == ':' && c->types) {
                 JSStaticType ty;
-                if (js_parse_type(s, &ty)) { c->ctx->Free(block); c->hard = true; return d_bail(c, "lexer error"); }
+                if (jsParseType(s, &ty)) { c->context->Free(block); c->hard = true; return directBail(c, "lexer error"); }
             }
-            if (!rest && s->token.val == '=') {
-                uint32_t lskip = d_label(c);
-                d_op(c, IROp::isundef_any, D_BT, t);
-                d_jump(c, IROp::jfalse_boolean, D_BT, lskip);
-                if (!d_next(c) || !d_assign(c, 0)) { c->ctx->Free(block); return false; }
-                d_bind(c, lskip);
+            if (!rest && s->token.value == '=') {
+                uint32_t lskip = directLabel(c);
+                directOperation(c, IROp::isundef_any, D_BT, t);
+                directJump(c, IROp::jfalse_boolean, D_BT, lskip);
+                if (!directNext(c) || !directAssign(c, 0)) { c->context->Free(block); return false; }
+                directBind(c, lskip);
             }
-            D_TRY(d_paste(c, block, n));
-        } else if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) {
-            JSAtom name = s->token.u.ident.atom;
-            int idx = argi++;
+            D_TRY(directPaste(c, block, n));
+        } else if (s->token.value == TOK_IDENT && !s->token.u.identifier.isReserved) {
+            JSAtom name = s->token.u.identifier.atom;
+            int index = argi++;
             bool optional = false;
-            d_atom(c, name);
-            D_TRY(d_next(c));
-            if (s->token.val == '?' && !rest && c->types) {
+            directAtom(c, name);
+            D_TRY(directNext(c));
+            if (s->token.value == '?' && !rest && c->types) {
                 optional = true;
-                D_TRY(d_next(c));
+                D_TRY(directNext(c));
             }
             (void)optional;
-            if (s->token.val == ':' && c->types) {
+            if (s->token.value == ':' && c->types) {
                 JSStaticType ty;
-                if (js_parse_type(s, &ty)) { c->hard = true; return d_bail(c, "lexer error"); }
+                if (jsParseType(s, &ty)) { c->hard = true; return directBail(c, "lexer error"); }
             }
             if (rest) {
-                d_imm(c, IROp::rest_any, t, IR_NO_REG, idx);
-                d_op(c, IROp::mov_any, D_ARG(idx), t);
+                directImm(c, IROp::rest_any, t, IR_NO_REG, index);
+                directOperation(c, IROp::mov_any, D_ARG(index), t);
                 if (pe)
-                    d_vput(c, t, name, 1);
-            } else if (s->token.val == '=') {
-                uint32_t lhas = d_label(c);
-                d_op(c, IROp::mov_any, t, D_ARG(idx));
-                d_op(c, IROp::isundef_any, D_BT, t);
-                d_jump(c, IROp::jfalse_boolean, D_BT, lhas);
-                D_TRY(d_next(c));
-                D_TRY(d_assign(c, 0));
-                d_name_anon(c, 0, name);
-                d_op(c, IROp::mov_any, D_ARG(idx), t);
-                d_bind(c, lhas);
-                d_vput(c, t, name, 1);
+                    directVput(c, t, name, 1);
+            } else if (s->token.value == '=') {
+                uint32_t lhas = directLabel(c);
+                directOperation(c, IROp::mov_any, t, D_ARG(index));
+                directOperation(c, IROp::isundef_any, D_BT, t);
+                directJump(c, IROp::jfalse_boolean, D_BT, lhas);
+                D_TRY(directNext(c));
+                D_TRY(directAssign(c, 0));
+                directNameAnon(c, 0, name);
+                directOperation(c, IROp::mov_any, D_ARG(index), t);
+                directBind(c, lhas);
+                directVput(c, t, name, 1);
             } else if (pe) {
-                d_op(c, IROp::mov_any, t, D_ARG(idx));
-                d_vput(c, t, name, 1);
+                directOperation(c, IROp::mov_any, t, D_ARG(index));
+                directVput(c, t, name, 1);
             }
         } else {
-            return d_bail(c, "parameter form");
+            return directBail(c, "parameter form");
         }
-        if (rest && s->token.val != ')') return d_bail(c, "rest parameter");
-        if (s->token.val == ')') break;
-        if (s->token.val != ',') return d_bail(c, "parameter list");
-        D_TRY(d_next(c));
+        if (rest && s->token.value != ')') return directBail(c, "rest parameter");
+        if (s->token.value == ')') break;
+        if (s->token.value != ',') return directBail(c, "parameter list");
+        D_TRY(directNext(c));
     }
     if (pe) {
         /* the variables of the argument scope that are not arguments are copied to the variable scope */
-        for (int vi = fd->scopes[arg_scope].first; vi >= 0;) {
-            JSVarDef *vd = &fd->vars[vi];
-            if (vd->scope_level != arg_scope)
+        for (int vi = functionDefinition->scopes[argumentScope].first; vi >= 0;) {
+            JSVarDef *variableDefinition = &functionDefinition->variables[vi];
+            if (variableDefinition->scopeLevel != argumentScope)
                 break;
-            if (find_arg(c->ctx, fd, vd->var_name) < 0) {
-                d_atom(c, vd->var_name);
-                d_vget(c, t, vd->var_name, 0);
-                c->cur_scope = 0;
-                d_vput(c, t, vd->var_name, 0);
-                c->cur_scope = arg_scope;
+            if (findArgument(c->context, functionDefinition, variableDefinition->var_name) < 0) {
+                directAtom(c, variableDefinition->var_name);
+                directVget(c, t, variableDefinition->var_name, 0);
+                c->currentScope = 0;
+                directVput(c, t, variableDefinition->var_name, 0);
+                c->currentScope = argumentScope;
             }
-            vi = vd->scope_next;
+            vi = variableDefinition->scopeNext;
         }
-        d_leave(c, arg_scope);
-        c->cur_scope = fd->body_scope;
+        directLeave(c, argumentScope);
+        c->currentScope = functionDefinition->bodyScope;
     }
     return true;
 }
 
 /* the scopes made while the parameters were parsed come right after the parameter scope */
-static bool d_params(DCtx *c, const JSParsePos *pstart, int arg_scope)
+static bool directParams(DCtx *c, const JSParsePos *pstart, int argumentScope)
 {
-    int saved = c->next_scope;
+    int saved = c->nextScope;
     bool ok;
-    if (c->fd->has_parameter_expressions)
-        c->next_scope = arg_scope + 1;
-    ok = d_params_in(c, pstart, arg_scope);
-    c->next_scope = saved;
+    if (c->functionDefinition->hasParameterExpressions)
+        c->nextScope = argumentScope + 1;
+    ok = directParamsIn(c, pstart, argumentScope);
+    c->nextScope = saved;
     return ok;
 }
 
 /* which functions go through the direct pass (QJS_DIRECT: 1 = "use types"
    functions, 2 = every strict function) */
-static bool js_codegen_eligible(JSContext *ctx, JSFunctionDef *fd)
+static bool jsCodegenEligible(JSContext *context, JSFunctionDef *functionDefinition)
 {
     const char *why = NULL;
-    if (fd->is_eval && ((fd->func_kind != JS_FUNC_NORMAL && fd->func_kind != JS_FUNC_ASYNC) || (fd->eval_ret_idx < 0 && !fd->module)))
+    if (functionDefinition->isEval && ((functionDefinition->functionKind != JS_FUNC_NORMAL && functionDefinition->functionKind != JS_FUNC_ASYNC) || (functionDefinition->evalReturnValueIndex < 0 && !functionDefinition->module)))
         why = "ineligible: eval code";
-    else if (fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT &&
-        fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_VAR &&
-        fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_EXPR &&
-        fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW &&
-        fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR &&
-        fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR &&
-        fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD &&
-        fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_GETTER &&
-        fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_SETTER &&
-        fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_STATIC_INIT)
+    else if (functionDefinition->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT &&
+        functionDefinition->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_VAR &&
+        functionDefinition->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_EXPR &&
+        functionDefinition->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW &&
+        functionDefinition->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR &&
+        functionDefinition->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR &&
+        functionDefinition->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD &&
+        functionDefinition->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_GETTER &&
+        functionDefinition->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_SETTER &&
+        functionDefinition->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_STATIC_INIT)
     {
         static const char *kn[] = { "stmt", "var", "expr", "arrow", "getter", "setter", "method", "static init", "constructor", "derived constructor" };
         static char kb[10][48];
-        int k = (int)fd->func_type;
+        int k = (int)functionDefinition->func_type;
         if (!kb[k][0]) snprintf(kb[k], sizeof(kb[k]), "ineligible kind: %s", kn[k]);
         why = kb[k];
     }
-    else if ((uint8_t)fd->ret_type > (uint8_t)JSStaticType::JS_TYPE_OBJECT)
+    else if ((uint8_t)functionDefinition->returnValueType > (uint8_t)JSStaticType::JS_TYPE_OBJECT)
         why = "ineligible: return type";
     if (why) {
-        js_vm_note_codegen(NULL, why);
+        jsVmNoteCodegen(NULL, why);
         return false;
     }
     return true;
@@ -5657,340 +5657,340 @@ static bool js_codegen_eligible(JSContext *ctx, JSFunctionDef *fd)
 /* Runs at the end of the function body, before the closing '}' is consumed.
    `start` is the position of the first token of the body. Returns -1 only on
    a hard error (the exception is set). */
-static int js_codegen_function(JSParseState *s, JSFunctionDef *fd,
-                              const JSParsePos *start, int scope_count0,
-                              const JSParsePos *pstart, int arg_scope, bool expr_body)
+static int jsCodegenFunction(JSParseState *s, JSFunctionDef *functionDefinition,
+                              const JSParsePos *start, int scopeCount0,
+                              const JSParsePos *pstart, int argumentScope, bool expressionBody)
 {
-    JSContext *ctx = s->ctx;
+    JSContext *context = s->context;
     DCtx c;
     JSParsePos endpos;
-    const uint8_t *last_ptr = s->last_ptr;
+    const uint8_t *lastPointer = s->lastPointer;
     JSCodegen *D;
-    int ret = 0;
-    bool top = fd->is_eval && (fd->eval_ret_idx >= 0 || fd->module);
+    int returnValue = 0;
+    bool top = functionDefinition->isEval && (functionDefinition->evalReturnValueIndex >= 0 || functionDefinition->module);
 
-    if (!js_codegen_eligible(ctx, fd))
+    if (!jsCodegenEligible(context, functionDefinition))
         return 0;
-    D = (JSCodegen *)ctx->Mallocz(sizeof(*D));
+    D = (JSCodegen *)context->Mallocz(sizeof(*D));
     if (!D)
         return -1;
-    memset(&c, 0, sizeof(c)); c.using_scope = -1;
-    c.s = s; c.ctx = ctx; c.fd = fd; c.D = D;
-    c.types = (fd->js_mode & JS_MODE_TYPES) != 0;
-    c.cur_scope = fd->body_scope;
-    c.next_scope = scope_count0;
-    c.bound_at = -1;
-    c.child_it = fd->child_list.next;
-    c.anon_at = -1;
-    D->nargs = fd->arg_count;
-    D->nlocals = fd->var_count;
+    memset(&c, 0, sizeof(c)); c.usingScope = -1;
+    c.s = s; c.context = context; c.functionDefinition = functionDefinition; c.D = D;
+    c.types = (functionDefinition->jsMode & JS_MODE_TYPES) != 0;
+    c.currentScope = functionDefinition->bodyScope;
+    c.nextScope = scopeCount0;
+    c.boundAt = -1;
+    c.child_it = functionDefinition->childList.next;
+    c.anonAt = -1;
+    D->parameterCount = functionDefinition->arg_count;
+    D->nlocals = functionDefinition->variableCount;
     if (top)
         D->maxtemp = 2; /* the hoisting of the global declarations */
 
-    js_parse_get_pos(s, &endpos);
-    if (js_parse_seek_token(s, start)) {
-        js_codegen_free(ctx, D, false);
+    jsParseGetPosition(s, &endpos);
+    if (jsParseSeekToken(s, start)) {
+        jsCodegenFree(context, D, false);
         return -1;
     }
-    if (fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR ||
-        fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR) {
-        d_op(&c, IROp::chkctor, IR_NO_REG);
-        if (fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR) {
-            d_op(&c, IROp::ldthis, d_temp(&c, 0));
-            D->uses_this = true;
-            d_field_init(&c, d_temp(&c, 0), 1);
+    if (functionDefinition->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR ||
+        functionDefinition->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR) {
+        directOperation(&c, IROp::chkctor, IR_NO_REG);
+        if (functionDefinition->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR) {
+            directOperation(&c, IROp::ldthis, directTemporary(&c, 0));
+            D->usesThis = true;
+            directFieldInitialize(&c, directTemporary(&c, 0), 1);
         }
     }
-    if (!top && (!fd->has_simple_parameter_list || fd->has_parameter_expressions)) {
+    if (!top && (!functionDefinition->hasSimpleParameterList || functionDefinition->hasParameterExpressions)) {
         if (!pstart) {
-            d_bail(&c, "parameter list");
-        } else if (!d_params(&c, pstart, arg_scope) && !c.why && !c.hard) {
-            d_bail(&c, "parameter list");
+            directBail(&c, "parameter list");
+        } else if (!directParams(&c, pstart, argumentScope) && !c.why && !c.hard) {
+            directBail(&c, "parameter list");
         }
-        if (!c.why && !c.hard && js_parse_seek_token(s, start))
+        if (!c.why && !c.hard && jsParseSeekToken(s, start))
             c.hard = true;
         c.base = 0;
     }
-    if (!c.why && !c.hard && (fd->func_kind == JS_FUNC_GENERATOR || fd->func_kind == JS_FUNC_ASYNC_GENERATOR))
-        d_op(&c, IROp::ginit, IR_NO_REG);
+    if (!c.why && !c.hard && (functionDefinition->functionKind == JS_FUNC_GENERATOR || functionDefinition->functionKind == JS_FUNC_ASYNC_GENERATOR))
+        directOperation(&c, IROp::ginit, IR_NO_REG);
     if (!c.why && !c.hard)
-        d_scope_enter(&c, fd->body_scope);
-    if (!c.why && !c.hard && fd->is_namespace && !fd->ns_dotted && fd->ns_name != JS_ATOM_NULL && fd->arg_count >= 1) {
-        for (int ni = 0; ni < fd->ns_pre; ni++) {
-            if (s->ns_owner[ni] != fd->ns_name) continue;
-            JSAtom a = s->ns_member[ni];
+        directScopeEnter(&c, functionDefinition->bodyScope);
+    if (!c.why && !c.hard && functionDefinition->is_namespace && !functionDefinition->nanosecondsDotted && functionDefinition->nanosecondsName != JS_ATOM_NULL && functionDefinition->arg_count >= 1) {
+        for (int ni = 0; ni < functionDefinition->nanosecondsPre; ni++) {
+            if (s->nanosecondsOwner[ni] != functionDefinition->nanosecondsName) continue;
+            JSAtom a = s->nanosecondsMember[ni];
             bool dup = false;
             for (int nj = 0; nj < ni; nj++)
-                if (s->ns_owner[nj] == fd->ns_name && s->ns_member[nj] == a) dup = true;
+                if (s->nanosecondsOwner[nj] == functionDefinition->nanosecondsName && s->nanosecondsMember[nj] == a) dup = true;
             if (dup) continue;
-            JSAtom nsarg = fd->args[0].var_name;
+            JSAtom nsarg = functionDefinition->arguments[0].var_name;
             int t = c.base;
-            d_atom(&c, nsarg);
-            d_vget(&c, d_temp(&c, t), nsarg, 0);
-            c.D->insts[c.D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
-            d_k(&c, IROp::getf_any, d_temp(&c, t), d_temp(&c, t), d_const(&c, ConstKind::atom, d_atom(&c, a)));
-            d_vput(&c, d_temp(&c, t), a, 0);
+            directAtom(&c, nsarg);
+            directVget(&c, directTemporary(&c, t), nsarg, 0);
+            c.D->instructions[c.D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
+            directK(&c, IROp::getf_any, directTemporary(&c, t), directTemporary(&c, t), directConst(&c, ConstKind::atom, directAtom(&c, a)));
+            directVput(&c, directTemporary(&c, t), a, 0);
         }
     }
-    if (!c.why && !c.hard && fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR)
-        d_param_props(&c, 0);
-    c.using_scope = fd->body_scope;
-    if (expr_body && !c.why && !c.hard) {
+    if (!c.why && !c.hard && functionDefinition->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR)
+        directParamProperties(&c, 0);
+    c.usingScope = functionDefinition->bodyScope;
+    if (expressionBody && !c.why && !c.hard) {
         /* arrow function with an expression body */
-        if (d_assign(&c, c.base)) {
-            if (fd->func_kind != JS_FUNC_NORMAL) {
-                d_suspend_return(&c, d_temp(&c, c.base));
+        if (directAssign(&c, c.base)) {
+            if (functionDefinition->functionKind != JS_FUNC_NORMAL) {
+                directSuspendReturn(&c, directTemporary(&c, c.base));
             } else {
-                if (fd->ret_type != JSStaticType::JS_TYPE_NONE) {
-                    if (c.types && fd->ret_type == JSStaticType::JS_TYPE_I32 &&
-                        d_ty(&c, c.base) == JSStaticType::JS_TYPE_F64)
-                        d_type_error_assign(&c, JS_ATOM_NULL, true);
+                if (functionDefinition->returnValueType != JSStaticType::JS_TYPE_NONE) {
+                    if (c.types && functionDefinition->returnValueType == JSStaticType::JS_TYPE_I32 &&
+                        directTy(&c, c.base) == JSStaticType::JS_TYPE_F64)
+                        directTypeErrorAssign(&c, JS_ATOM_NULL, true);
                     else
-                        d_check(&c, d_temp(&c, c.base), fd->ret_type);
+                        directCheck(&c, directTemporary(&c, c.base), functionDefinition->returnValueType);
                 }
-                d_final_return(&c, d_temp(&c, c.base));
+                directFinalReturn(&c, directTemporary(&c, c.base));
             }
         }
     }
-    if (fd->ns_dotted && !c.why && !c.hard)
-        d_namespace(&c, true, false);
-    while (!fd->ns_dotted && !expr_body && !c.why && !c.hard && s->token.val != (top ? TOK_EOF : '}')) {
-        if (s->token.val == TOK_EOF) {
-            d_bail(&c, "unexpected end");
+    if (functionDefinition->nanosecondsDotted && !c.why && !c.hard)
+        directNamespace(&c, true, false);
+    while (!functionDefinition->nanosecondsDotted && !expressionBody && !c.why && !c.hard && s->token.value != (top ? TOK_EOF : '}')) {
+        if (s->token.value == TOK_EOF) {
+            directBail(&c, "unexpected end");
             break;
         }
-        d_stmt(&c);
+        directStatement(&c);
     }
     if (!c.why && !c.hard && c.nusings > 0)
-        d_using_close(&c);
-    if (!c.why && !c.hard && c.child_it != &fd->child_list)
-        d_bail(&c, "unconsumed function");
+        directUsingClose(&c);
+    if (!c.why && !c.hard && c.child_it != &functionDefinition->childList)
+        directBail(&c, "unconsumed function");
     if (!c.why && !c.hard) {
-        if (top && fd->eval_ret_idx >= 0 && fd->func_kind == JS_FUNC_ASYNC) {
+        if (top && functionDefinition->evalReturnValueIndex >= 0 && functionDefinition->functionKind == JS_FUNC_ASYNC) {
             /* async eval code (top-level await): the value is wrapped so that a promise is not adopted */
-            uint32_t wt = d_temp(&c, c.base);
-            d_op(&c, IROp::new_object, wt);
-            d_k(&c, IROp::deff_any, wt, D_ARG(D->nargs + fd->eval_ret_idx), d_const(&c, ConstKind::atom, d_atom(&c, JS_ATOM_value)));
-            d_final_return(&c, wt);
-        } else if (top && fd->eval_ret_idx >= 0)
-            d_final_return(&c, D_ARG(D->nargs + fd->eval_ret_idx));
+            uint32_t wt = directTemporary(&c, c.base);
+            directOperation(&c, IROp::new_object, wt);
+            directK(&c, IROp::deff_any, wt, D_ARG(D->parameterCount + functionDefinition->evalReturnValueIndex), directConst(&c, ConstKind::atom, directAtom(&c, JS_ATOM_value)));
+            directFinalReturn(&c, wt);
+        } else if (top && functionDefinition->evalReturnValueIndex >= 0)
+            directFinalReturn(&c, D_ARG(D->parameterCount + functionDefinition->evalReturnValueIndex));
         else
-            d_ret_void(&c);
+            directReturnValueVoid(&c);
     }
-    if (js_parse_seek_token(s, &endpos))
+    if (jsParseSeekToken(s, &endpos))
         c.hard = true;
-    s->last_ptr = last_ptr;
+    s->lastPointer = lastPointer;
     if (c.hard) {
-        js_codegen_free(ctx, D, false);
+        jsCodegenFree(context, D, false);
         return -1;
     }
     if (c.why) {
-        js_vm_note_codegen(NULL, c.why);
-        js_codegen_free(ctx, D, false);
+        jsVmNoteCodegen(NULL, c.why);
+        jsCodegenFree(context, D, false);
         return 0;
     }
-    fd->codegen = D;
-    return ret;
+    functionDefinition->codegen = D;
+    return returnValue;
 }
 
 /* a function without source: the implicit constructor of a class (kind 0 base, 1 derived)
    or the getter (2) or setter (3) of an auto-accessor reading the private storage 'priv' */
-static int js_codegen_synth(JSParseState *s, JSFunctionDef *fd, int kind, JSAtom priv)
+static int jsCodegenSynth(JSParseState *s, JSFunctionDef *functionDefinition, int kind, JSAtom priv)
 {
-    JSContext *ctx = s->ctx;
+    JSContext *context = s->context;
     DCtx c;
     JSCodegen *D;
     bool derived = kind == 1;
 
-    if (!js_codegen_eligible(ctx, fd))
+    if (!jsCodegenEligible(context, functionDefinition))
         return 0;
-    D = (JSCodegen *)ctx->Mallocz(sizeof(*D));
+    D = (JSCodegen *)context->Mallocz(sizeof(*D));
     if (!D)
         return -1;
-    memset(&c, 0, sizeof(c)); c.using_scope = -1;
-    c.s = s; c.ctx = ctx; c.fd = fd; c.D = D;
-    c.types = (fd->js_mode & JS_MODE_TYPES) != 0;
-    c.cur_scope = fd->body_scope;
-    c.next_scope = fd->scope_count;
-    c.bound_at = -1;
-    c.child_it = fd->child_list.next;
-    c.anon_at = -1;
-    D->nargs = fd->arg_count;
-    D->nlocals = fd->var_count;
-    d_scope_enter(&c, fd->body_scope);
+    memset(&c, 0, sizeof(c)); c.usingScope = -1;
+    c.s = s; c.context = context; c.functionDefinition = functionDefinition; c.D = D;
+    c.types = (functionDefinition->jsMode & JS_MODE_TYPES) != 0;
+    c.currentScope = functionDefinition->bodyScope;
+    c.nextScope = functionDefinition->scopeCount;
+    c.boundAt = -1;
+    c.child_it = functionDefinition->childList.next;
+    c.anonAt = -1;
+    D->parameterCount = functionDefinition->arg_count;
+    D->nlocals = functionDefinition->variableCount;
+    directScopeEnter(&c, functionDefinition->bodyScope);
     if (kind >= 2) {
-        uint32_t t = d_temp(&c, 0);
-        uint32_t k = d_const(&c, ConstKind::atom, d_atom(&c, priv));
-        d_op(&c, IROp::ldthis, t);
-        D->uses_this = true;
+        uint32_t t = directTemporary(&c, 0);
+        uint32_t k = directConst(&c, ConstKind::atom, directAtom(&c, priv));
+        directOperation(&c, IROp::ldthis, t);
+        D->usesThis = true;
         if (kind == 2) {
-            d_priv(&c, IROp::getpriv_any, t, t, k);
+            directPriv(&c, IROp::getpriv_any, t, t, k);
             if (!c.why && !c.hard)
-                d_final_return(&c, t);
+                directFinalReturn(&c, t);
         } else {
-            d_priv(&c, IROp::putpriv_any, t, D_ARG(0), k);
+            directPriv(&c, IROp::putpriv_any, t, D_ARG(0), k);
         }
         if (kind == 2)
             goto done;
     } else if (derived) {
-        uint32_t t = d_temp(&c, 0);
-        d_op(&c, IROp::initctor_any, t);
-        d_vput(&c, t, JS_ATOM_this, 1);
-        d_field_init(&c, t, 1);
+        uint32_t t = directTemporary(&c, 0);
+        directOperation(&c, IROp::initctor_any, t);
+        directVput(&c, t, JS_ATOM_this, 1);
+        directFieldInitialize(&c, t, 1);
     } else {
-        d_op(&c, IROp::chkctor, IR_NO_REG);
-        d_op(&c, IROp::ldthis, d_temp(&c, 0));
-        D->uses_this = true;
-        d_field_init(&c, d_temp(&c, 0), 1);
+        directOperation(&c, IROp::chkctor, IR_NO_REG);
+        directOperation(&c, IROp::ldthis, directTemporary(&c, 0));
+        D->usesThis = true;
+        directFieldInitialize(&c, directTemporary(&c, 0), 1);
     }
     if (!c.why && !c.hard)
-        d_ret_void(&c);
+        directReturnValueVoid(&c);
 done:
     if (c.hard) {
-        js_codegen_free(ctx, D, false);
+        jsCodegenFree(context, D, false);
         return -1;
     }
     if (c.why) {
-        js_vm_note_codegen(NULL, c.why);
-        js_codegen_free(ctx, D, false);
+        jsVmNoteCodegen(NULL, c.why);
+        jsCodegenFree(context, D, false);
         return 0;
     }
-    fd->codegen = D;
+    functionDefinition->codegen = D;
     return 0;
 }
 
 /* the function that defines the fields of a class: no source of its own, each initializer is read
    from where it appears in the class body (the marks that the parser recorded) */
-static int js_codegen_fields(JSParseState *s, JSFunctionDef *fd, bool brand)
+static int jsCodegenFields(JSParseState *s, JSFunctionDef *functionDefinition, bool brand)
 {
-    JSContext *ctx = s->ctx;
-    JSFunctionDef *pf = fd->parent;
+    JSContext *context = s->context;
+    JSFunctionDef *pf = functionDefinition->parent;
     DCtx c;
     JSCodegen *D;
     JSParsePos endpos;
-    const uint8_t *last_ptr = s->last_ptr;
+    const uint8_t *lastPointer = s->lastPointer;
 
-    if (!js_codegen_eligible(ctx, fd))
+    if (!jsCodegenEligible(context, functionDefinition))
         return 0;
-    for (int i = 0; i < pf->field_mark_count; i++) {
+    for (int i = 0; i < pf->fieldMarkCount; i++) {
     }
-    D = (JSCodegen *)ctx->Mallocz(sizeof(*D));
+    D = (JSCodegen *)context->Mallocz(sizeof(*D));
     if (!D)
         return -1;
-    memset(&c, 0, sizeof(c)); c.using_scope = -1;
-    c.s = s; c.ctx = ctx; c.fd = fd; c.D = D;
-    c.types = (fd->js_mode & JS_MODE_TYPES) != 0;
-    c.cur_scope = fd->scope_level;
-    c.next_scope = fd->scope_count0;
-    c.bound_at = -1;
-    c.child_it = fd->child_list.next;
-    c.anon_at = -1;
-    D->nargs = fd->arg_count;
-    D->nlocals = fd->var_count;
-    js_parse_get_pos(s, &endpos);
-    s->cur_func = fd; /* constants go to the pool of the function */
-    D->uses_home = true; /* the stack code of the class keeps a home object variable even without a brand */
+    memset(&c, 0, sizeof(c)); c.usingScope = -1;
+    c.s = s; c.context = context; c.functionDefinition = functionDefinition; c.D = D;
+    c.types = (functionDefinition->jsMode & JS_MODE_TYPES) != 0;
+    c.currentScope = functionDefinition->scopeLevel;
+    c.nextScope = functionDefinition->scopeCount0;
+    c.boundAt = -1;
+    c.child_it = functionDefinition->childList.next;
+    c.anonAt = -1;
+    D->parameterCount = functionDefinition->arg_count;
+    D->nlocals = functionDefinition->variableCount;
+    jsParseGetPosition(s, &endpos);
+    s->currentFunction = functionDefinition; /* constants go to the pool of the function */
+    D->usesHome = true; /* the stack code of the class keeps a home object variable even without a brand */
     if (brand) {
-        d_op(&c, IROp::ldthis, d_temp(&c, 0));
-        D->uses_this = true;
-        d_vget(&c, d_temp(&c, 1), JS_ATOM_home_object, 0);
-        c.D->insts[c.D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
-        D->uses_home = true;
-        d_op(&c, IROp::addbrand_any, d_temp(&c, 0), d_temp(&c, 1));
+        directOperation(&c, IROp::ldthis, directTemporary(&c, 0));
+        D->usesThis = true;
+        directVget(&c, directTemporary(&c, 1), JS_ATOM_home_object, 0);
+        c.D->instructions[c.D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
+        D->usesHome = true;
+        directOperation(&c, IROp::addbrand_any, directTemporary(&c, 0), directTemporary(&c, 1));
     }
-    for (int i = 0; i < pf->field_mark_count && !c.why && !c.hard; i++) {
-        JSFunctionDef::JSFieldMark *m = &pf->field_marks[i];
-        uint32_t t0 = d_temp(&c, 0), t1 = d_temp(&c, 1), t2 = d_temp(&c, 2);
-        if (m->finit != fd)
+    for (int i = 0; i < pf->fieldMarkCount && !c.why && !c.hard; i++) {
+        JSFunctionDef::JSFieldMark *m = &pf->fieldMarks[i];
+        uint32_t t0 = directTemporary(&c, 0), t1 = directTemporary(&c, 1), t2 = directTemporary(&c, 2);
+        if (m->finit != functionDefinition)
             continue;
-        d_op(&c, IROp::ldthis, t0);
-        D->uses_this = true;
-        if (m->is_dec_init) {
-            uint32_t t3 = d_temp(&c, 3), t4 = d_temp(&c, 4), t5 = d_temp(&c, 5);
-            d_dec_helper(&c, t3, js_dec_run_inits, 2);
-            d_vget(&c, t4, m->dec_ctx, 0);
-            c.D->insts[c.D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
-            d_op(&c, IROp::mov_any, t5, t0);
-            d_call(&c, IROp::call, t3, t3, IR_NO_REG, t4, 2);
+        directOperation(&c, IROp::ldthis, t0);
+        D->usesThis = true;
+        if (m->isDecInitialize) {
+            uint32_t t3 = directTemporary(&c, 3), t4 = directTemporary(&c, 4), t5 = directTemporary(&c, 5);
+            directDecHelper(&c, t3, jsDecRunInits, 2);
+            directVget(&c, t4, m->decContext, 0);
+            c.D->instructions[c.D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
+            directOperation(&c, IROp::mov_any, t5, t0);
+            directCall(&c, IROp::call, t3, t3, IR_NO_REG, t4, 2);
             for (int k = 0; k < 6; k++)
-                d_setty(&c, k, JSStaticType::JS_TYPE_NONE);
+                directSetty(&c, k, JSStaticType::JS_TYPE_NONE);
             continue;
         }
-        if (m->is_block) {
+        if (m->isBlock) {
             /* a static block: call its function with the class as this */
-            JSFunctionDef *ch = d_take_child(&c);
+            JSFunctionDef *ch = directTakeChild(&c);
             int prev;
-            if (!ch || ch->parent_cpool_idx < 0 || ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_STATIC_INIT) {
-                d_bail(&c, "static block function");
+            if (!ch || ch->parentConstantPoolIndex < 0 || ch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_STATIC_INIT) {
+                directBail(&c, "static block function");
                 break;
             }
-            prev = d_push_scope(&c);
-            d_k(&c, IROp::closure, t1, IR_NO_REG, d_const(&c, ConstKind::func, (uint64_t)ch->parent_cpool_idx));
-            d_skip_child(&c, ch);
-            d_op(&c, IROp::sethome_any, t1, t0); /* super.x in the block */
-            d_call(&c, IROp::callm, t1, t1, t0, t2, 0);
-            d_pop_scope(&c, prev);
+            prev = directPushScope(&c);
+            directK(&c, IROp::closure, t1, IR_NO_REG, directConst(&c, ConstKind::func, (uint64_t)ch->parentConstantPoolIndex));
+            directSkipChild(&c, ch);
+            directOperation(&c, IROp::sethome_any, t1, t0); /* super.x in the block */
+            directCall(&c, IROp::callm, t1, t1, t0, t2, 0);
+            directPopScope(&c, prev);
             continue;
         }
         if (m->name == JS_ATOM_NULL)
-            d_vget(&c, t1, m->var_name, 0);
+            directVget(&c, t1, m->var_name, 0);
         else if (m->is_private)
-            d_vget(&c, t1, m->name, 0);
-        c.anon_at = -1;
-        if (m->init_ptr) {
-            JSParsePos pos;
-            pos.ptr = m->init_ptr; pos.got_lf = m->init_got_lf;
-            if (js_parse_seek_token(s, &pos)) { c.hard = true; break; }
-            if (!d_assign(&c, 2))
+            directVget(&c, t1, m->name, 0);
+        c.anonAt = -1;
+        if (m->initializePointer) {
+            JSParsePos position;
+            position.pointer = m->initializePointer; position.gotLf = m->initializeGotLf;
+            if (jsParseSeekToken(s, &position)) { c.hard = true; break; }
+            if (!directAssign(&c, 2))
                 break;
         } else {
-            d_op(&c, IROp::ld_undef, t2);
+            directOperation(&c, IROp::ld_undef, t2);
         }
-        for (int fi = 0; fi < m->fdec_count; fi++) {
-            uint32_t t3 = d_temp(&c, 3), t4 = d_temp(&c, 4);
-            uint32_t lskip = d_label(&c);
-            d_vget(&c, t3, m->fdec[fi], 0);
-            c.D->insts[c.D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
-            d_op(&c, IROp::isundefnull_any, D_BT, t3);
-            d_jump(&c, IROp::jtrue_boolean, D_BT, lskip);
-            d_op(&c, IROp::mov_any, t4, t2);
-            d_call(&c, IROp::callm, t2, t3, t0, t4, 1);
-            d_bind(&c, lskip);
+        for (int fi = 0; fi < m->fdecCount; fi++) {
+            uint32_t t3 = directTemporary(&c, 3), t4 = directTemporary(&c, 4);
+            uint32_t lskip = directLabel(&c);
+            directVget(&c, t3, m->fdec[fi], 0);
+            c.D->instructions[c.D->ninsts - 1].argumentCount = (uint32_t)JSStaticType::JS_TYPE_NONE;
+            directOperation(&c, IROp::isundefnull_any, D_BT, t3);
+            directJump(&c, IROp::jtrue_boolean, D_BT, lskip);
+            directOperation(&c, IROp::mov_any, t4, t2);
+            directCall(&c, IROp::callm, t2, t3, t0, t4, 1);
+            directBind(&c, lskip);
         }
         if (m->name != JS_ATOM_NULL && !m->is_private) {
-            d_name_anon(&c, 2, m->name);
-            d_k(&c, IROp::deff_any, t0, t2, d_const(&c, ConstKind::atom, d_atom(&c, m->name)));
+            directNameAnon(&c, 2, m->name);
+            directK(&c, IROp::deff_any, t0, t2, directConst(&c, ConstKind::atom, directAtom(&c, m->name)));
         } else {
-            if (c.anon_at == c.D->ninsts && c.anon_d == 2)
-                d_op(&c, IROp::setnamec_any, t2, t1);
-            d_op(&c, m->is_private ? IROp::defpriv_any : IROp::defidx_any, t0, t1, t2);
+            if (c.anonAt == c.D->ninsts && c.anonDirect == 2)
+                directOperation(&c, IROp::setnamec_any, t2, t1);
+            directOperation(&c, m->is_private ? IROp::defpriv_any : IROp::defidx_any, t0, t1, t2);
         }
-        c.anon_at = -1;
+        c.anonAt = -1;
     }
-    if (!c.why && !c.hard && c.child_it != &fd->child_list)
-        d_bail(&c, "unconsumed function");
+    if (!c.why && !c.hard && c.child_it != &functionDefinition->childList)
+        directBail(&c, "unconsumed function");
     if (!c.why && !c.hard)
-        d_ret_void(&c);
-    s->cur_func = pf;
-    if (js_parse_seek_token(s, &endpos))
+        directReturnValueVoid(&c);
+    s->currentFunction = pf;
+    if (jsParseSeekToken(s, &endpos))
         c.hard = true;
-    s->last_ptr = last_ptr;
+    s->lastPointer = lastPointer;
     if (c.hard) {
-        js_codegen_free(ctx, D, false);
+        jsCodegenFree(context, D, false);
         return -1;
     }
     if (c.why) {
-        js_vm_note_codegen(NULL, c.why);
-        js_codegen_free(ctx, D, false);
+        jsVmNoteCodegen(NULL, c.why);
+        jsCodegenFree(context, D, false);
         return 0;
     }
-    fd->codegen = D;
+    functionDefinition->codegen = D;
     return 0;
 }
 
 /* ---- phase 2 ---- */
 
-static uint32_t d_map(uint32_t v, uint32_t ntemp0, uint32_t bt, uint32_t ti0, uint32_t tf0)
+static uint32_t directMap(uint32_t v, uint32_t ntemp0, uint32_t bt, uint32_t ti0, uint32_t tf0)
 {
     if (v == IR_NO_REG)
         return v;
@@ -6008,7 +6008,7 @@ static uint32_t d_map(uint32_t v, uint32_t ntemp0, uint32_t bt, uint32_t ti0, ui
 /* decode what the resolver produced for one name. Returns 0 if it is a
    form the direct code cannot express. */
 
-static int d_decode(const ResIns *t, int n, int *idx, int *op, int *chk)
+static int directDecode(const ResIns *t, int n, int *index, int *op, int *chk)
 {
     *chk = 0;
     /* a store into a typed variable starts with a check of the value */
@@ -6022,7 +6022,7 @@ static int d_decode(const ResIns *t, int n, int *idx, int *op, int *chk)
     if (n != 1)
         return DR_NONE;
     *op = t[0].op;
-    *idx = t[0].idx;
+    *index = t[0].index;
     switch (t[0].op) {
     case OP_get_loc: case OP_put_loc: return DR_LOC;
     case OP_get_loc_check: case OP_put_loc_check: case OP_put_loc_check_init: return DR_LOC_CHECK;
@@ -6034,7 +6034,7 @@ static int d_decode(const ResIns *t, int n, int *idx, int *op, int *chk)
     }
 }
 
-static void d_emit_check(IRFunc *f, uint32_t r, JSStaticType t, uint32_t ti0, uint32_t tf0)
+static void directEmitCheck(IRFunc *f, uint32_t r, JSStaticType t, uint32_t ti0, uint32_t tf0)
 {
     switch (t) {
     case JSStaticType::JS_TYPE_I32:
@@ -6055,327 +6055,327 @@ static void d_emit_check(IRFunc *f, uint32_t r, JSStaticType t, uint32_t ti0, ui
 
 /* Builds the IR of the function. Returns -1 on a hard error, else 0; the IR
    is left in fd->codegen->ir or the direct form is dropped. */
-static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
+static int jsCodegenBuild(JSContext *context, JSFunctionDef *functionDefinition)
 {
-    JSCodegen *D = fd->codegen;
-    JSRuntime *rt = ctx->rt;
-    RegAllocator al = { rt, js_vm_alloc_cb };
+    JSCodegen *D = functionDefinition->codegen;
+    JSRuntime *runtime = context->runtime;
+    RegAllocator al = { runtime, jsVmAllocateCallback };
     IRFunc *f = NULL;
     uint32_t *labels = NULL;
     uint32_t nfixed, ntemp0, bt, ti0 = 0, tf0 = 0, privk = 0, privt = 0, thisreg = IR_NO_REG;
     const char *why = NULL;
-    int ret = 0, fail_n = -1;
+    int returnValue = 0, failN = -1;
 
     if (!D)
         return 0;
     /* the variables that a direct eval can see live in closure cells */
     for (int i = 0; i < D->ninsts; i++) {
-        DInst *in = &D->insts[i];
+        DInst *in = &D->instructions[i];
         if (in->kind == DK_PLAIN && (in->op == (uint16_t)IROp::evalcall_any || in->op == (uint16_t)IROp::evalapply_any)) {
             int sc = in->op == (uint16_t)IROp::evalcall_any ? (int)((uint32_t)in->imm >> 16) : in->imm;
-            if (mark_eval_captured_variables(ctx, fd, sc) < 0)
+            if (markEvalCapturedVariables(context, functionDefinition, sc) < 0)
                 return -1;
         }
     }
-    if (D->uses_this && fd->this_var_idx < 0) {
+    if (D->usesThis && functionDefinition->thisVariableIndex < 0) {
         /* the stack path creates the variable of 'this' when it resolves the names:
            make it now so the frame layout does not change afterwards */
-        fd->this_var_idx = add_var_this(ctx, fd);
-        if (fd->this_var_idx < 0)
+        functionDefinition->thisVariableIndex = addVariableThis(context, functionDefinition);
+        if (functionDefinition->thisVariableIndex < 0)
             return -1;
     }
-    if (fd->is_derived_class_constructor) {
-        if (fd->this_var_idx < 0) {
-            fd->this_var_idx = add_var_this(ctx, fd);
-            if (fd->this_var_idx < 0)
+    if (functionDefinition->isDerivedClassConstructor) {
+        if (functionDefinition->thisVariableIndex < 0) {
+            functionDefinition->thisVariableIndex = addVariableThis(context, functionDefinition);
+            if (functionDefinition->thisVariableIndex < 0)
                 return -1;
         }
-        if (D->uses_superctor) {
-            if (fd->this_active_func_var_idx < 0) {
-                fd->this_active_func_var_idx = add_var(ctx, fd, JS_ATOM_this_active_func);
-                if (fd->this_active_func_var_idx < 0)
+        if (D->usesSuperctor) {
+            if (functionDefinition->thisActiveFunctionVariableIndex < 0) {
+                functionDefinition->thisActiveFunctionVariableIndex = addVariable(context, functionDefinition, JS_ATOM_this_active_func);
+                if (functionDefinition->thisActiveFunctionVariableIndex < 0)
                     return -1;
             }
-            if (fd->new_target_var_idx < 0) {
-                fd->new_target_var_idx = add_var(ctx, fd, JS_ATOM_new_target);
-                if (fd->new_target_var_idx < 0)
+            if (functionDefinition->newTargetVariableIndex < 0) {
+                functionDefinition->newTargetVariableIndex = addVariable(context, functionDefinition, JS_ATOM_new_target);
+                if (functionDefinition->newTargetVariableIndex < 0)
                     return -1;
             }
         }
     }
-    if (D->uses_home && fd->home_object_var_idx < 0) {
-        fd->home_object_var_idx = add_var(ctx, fd, JS_ATOM_home_object);
-        if (fd->home_object_var_idx < 0)
+    if (D->usesHome && functionDefinition->homeObjectVariableIndex < 0) {
+        functionDefinition->homeObjectVariableIndex = addVariable(context, functionDefinition, JS_ATOM_home_object);
+        if (functionDefinition->homeObjectVariableIndex < 0)
             return -1;
     }
-    if (fd->has_this_binding && D->uses_newtarget && fd->new_target_var_idx < 0) {
-        fd->new_target_var_idx = add_var(ctx, fd, JS_ATOM_new_target);
-        if (fd->new_target_var_idx < 0)
+    if (functionDefinition->hasThisBinding && D->usesNewtarget && functionDefinition->newTargetVariableIndex < 0) {
+        functionDefinition->newTargetVariableIndex = addVariable(context, functionDefinition, JS_ATOM_new_target);
+        if (functionDefinition->newTargetVariableIndex < 0)
             return -1;
     }
-    bool mapped_args = (D->uses_arguments || fd->arguments_var_idx >= 0) && !(fd->js_mode & JS_MODE_STRICT) && fd->has_simple_parameter_list;
-    if (D->uses_arguments && fd->has_arguments_binding && fd->arguments_var_idx < 0 &&
-        add_arguments_var(ctx, fd) < 0)
+    bool mappedArguments = (D->usesArguments || functionDefinition->argumentsVariableIndex >= 0) && !(functionDefinition->jsMode & JS_MODE_STRICT) && functionDefinition->hasSimpleParameterList;
+    if (D->usesArguments && functionDefinition->hasArgumentsBinding && functionDefinition->argumentsVariableIndex < 0 &&
+        addArgumentsVariable(context, functionDefinition) < 0)
         return -1;
-    if (mapped_args && fd->arguments_var_idx >= 0) {
+    if (mappedArguments && functionDefinition->argumentsVariableIndex >= 0) {
         /* the arguments are implicitly captured: the object holds references to them */
-        for (int i = 0; i < fd->arg_count; i++)
-            if (capture_var(fd, &fd->args[i]))
+        for (int i = 0; i < functionDefinition->arg_count; i++)
+            if (captureVariable(functionDefinition, &functionDefinition->arguments[i]))
                 return -1;
     }
-    if (D->uses_funcname && fd->is_func_expr && fd->func_var_idx < 0 &&
-        add_func_var(ctx, fd, fd->func_name) < 0)
+    if (D->usesFuncname && functionDefinition->isFunctionExpression && functionDefinition->functionVariableIndex < 0 &&
+        addFunctionVariable(context, functionDefinition, functionDefinition->func_name) < 0)
         return -1;
     /* the child functions may have added variables (this) at the end */
-    if (fd->var_count < D->nlocals || fd->arg_count != D->nargs) {
+    if (functionDefinition->variableCount < D->nlocals || functionDefinition->arg_count != D->parameterCount) {
         why = "variables changed";
         goto drop;
     }
-    D->nlocals = fd->var_count;
-    if (fd->arguments_arg_idx >= 0 && fd->arguments_var_idx < 0) {
+    D->nlocals = functionDefinition->variableCount;
+    if (functionDefinition->argumentsArgumentIndex >= 0 && functionDefinition->argumentsVariableIndex < 0) {
         why = "implicit variable";
         goto drop;
     }
-    f = (IRFunc *)ctx->Mallocz(sizeof(*f));
+    f = (IRFunc *)context->Mallocz(sizeof(*f));
     if (!f)
         return -1;
-    f->init(al);
+    f->initialize(al);
     D->ir = f;
-    nfixed = (uint32_t)(D->nargs + D->nlocals);
+    nfixed = (uint32_t)(D->parameterCount + D->nlocals);
     for (uint32_t i = 0; i < nfixed; i++)
-        f->new_reg(IRType::any);
+        f->newRegister(IRType::any);
     ntemp0 = nfixed;
     for (int i = 0; i < D->maxtemp; i++)
-        f->new_reg(IRType::any);
-    bt = f->new_reg(IRType::boolean);
-    if (fd->js_mode & JS_MODE_TYPES) {
-        ti0 = f->new_reg(IRType::i32);
-        f->new_reg(IRType::i32);
-        f->new_reg(IRType::i32);
-        tf0 = f->new_reg(IRType::f64);
+        f->newRegister(IRType::any);
+    bt = f->newRegister(IRType::boolean);
+    if (functionDefinition->jsMode & JS_MODE_TYPES) {
+        ti0 = f->newRegister(IRType::i32);
+        f->newRegister(IRType::i32);
+        f->newRegister(IRType::i32);
+        tf0 = f->newRegister(IRType::f64);
     }
-    if (D->uses_priv) {
-        privk = f->new_reg(IRType::any);
-        privt = f->new_reg(IRType::any);
+    if (D->usesPriv) {
+        privk = f->newRegister(IRType::any);
+        privt = f->newRegister(IRType::any);
     }
-    if (!(fd->js_mode & JS_MODE_STRICT)) {
+    if (!(functionDefinition->jsMode & JS_MODE_STRICT)) {
         /* a primitive this is converted to an object once, not at each use */
         int nthis = 0;
         for (int i = 0; i < D->ninsts; i++)
-            if (D->insts[i].kind == DK_PLAIN && D->insts[i].op == (uint16_t)IROp::ldthis)
+            if (D->instructions[i].kind == DK_PLAIN && D->instructions[i].op == (uint16_t)IROp::ldthis)
                 nthis++;
-        bool shared = fd->this_var_idx >= 0 && !fd->is_derived_class_constructor &&
-                      (fd->vars[fd->this_var_idx].is_captured || fd->has_eval_call);
+        bool shared = functionDefinition->thisVariableIndex >= 0 && !functionDefinition->isDerivedClassConstructor &&
+                      (functionDefinition->variables[functionDefinition->thisVariableIndex].isCaptured || functionDefinition->hasEvalCall);
         if (nthis > 1 || (nthis > 0 && shared))
-            thisreg = f->new_reg(IRType::any);
+            thisreg = f->newRegister(IRType::any);
     }
     for (int i = 0; i < D->nconsts; i++)
         f->add_const(D->consts[i].kind, D->consts[i].payload);
-    labels = (uint32_t *)ctx->Malloc(((size_t)D->nlabels + 1) * sizeof(uint32_t));
+    labels = (uint32_t *)context->Malloc(((size_t)D->nlabels + 1) * sizeof(uint32_t));
     if (!labels) {
-        ret = -1;
-        goto drop_silent;
+        returnValue = -1;
+        goto dropSilent;
     }
     for (int i = 0; i < D->nlabels; i++)
         labels[i] = IR_NO_LABEL;
 
 #define LBL(id) ((id) == IR_NO_LABEL ? IR_NO_LABEL : \
-                 (labels[id] != IR_NO_LABEL ? labels[id] : (labels[id] = f->new_label())))
+                 (labels[id] != IR_NO_LABEL ? labels[id] : (labels[id] = f->newLabel())))
 
     /* the entry check of the typed arguments */
-    f->cur_src_pc = 0;
-    for (int i = 0; i < fd->arg_count && f->ok(); i++) {
-        JSStaticType at = fd->args[i].var_type;
+    f->currentSourceProgramCounter = 0;
+    for (int i = 0; i < functionDefinition->arg_count && f->ok(); i++) {
+        JSStaticType at = functionDefinition->arguments[i].var_type;
         if (at != JSStaticType::JS_TYPE_NONE)
-            d_emit_check(f, (uint32_t)i, at, ti0, tf0);
+            directEmitCheck(f, (uint32_t)i, at, ti0, tf0);
     }
 
-    if (fd->new_target_var_idx >= 0)
-        f->emit_imm(IROp::special_any, (uint32_t)(D->nargs + fd->new_target_var_idx), IR_NO_REG,
+    if (functionDefinition->newTargetVariableIndex >= 0)
+        f->emitImm(IROp::special_any, (uint32_t)(D->parameterCount + functionDefinition->newTargetVariableIndex), IR_NO_REG,
                     (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_NEW_TARGET);
-    if (fd->arguments_var_idx >= 0)
-        f->emit_imm(IROp::special_any, (uint32_t)(D->nargs + fd->arguments_var_idx), IR_NO_REG,
-                    (int32_t)(mapped_args ? OPSpecialObjectEnum::OP_SPECIAL_OBJECT_MAPPED_ARGUMENTS
+    if (functionDefinition->argumentsVariableIndex >= 0)
+        f->emitImm(IROp::special_any, (uint32_t)(D->parameterCount + functionDefinition->argumentsVariableIndex), IR_NO_REG,
+                    (int32_t)(mappedArguments ? OPSpecialObjectEnum::OP_SPECIAL_OBJECT_MAPPED_ARGUMENTS
                                           : OPSpecialObjectEnum::OP_SPECIAL_OBJECT_ARGUMENTS));
-    if (fd->arguments_var_idx >= 0 && fd->arguments_arg_idx >= 0)
-        f->emit(IROp::mov_any, (uint32_t)(D->nargs + fd->arguments_arg_idx), (uint32_t)(D->nargs + fd->arguments_var_idx));
-    if (fd->home_object_var_idx >= 0)
-        f->emit_imm(IROp::special_any, (uint32_t)(D->nargs + fd->home_object_var_idx), IR_NO_REG,
+    if (functionDefinition->argumentsVariableIndex >= 0 && functionDefinition->argumentsArgumentIndex >= 0)
+        f->emit(IROp::mov_any, (uint32_t)(D->parameterCount + functionDefinition->argumentsArgumentIndex), (uint32_t)(D->parameterCount + functionDefinition->argumentsVariableIndex));
+    if (functionDefinition->homeObjectVariableIndex >= 0)
+        f->emitImm(IROp::special_any, (uint32_t)(D->parameterCount + functionDefinition->homeObjectVariableIndex), IR_NO_REG,
                     (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_HOME_OBJECT);
-    if (fd->this_active_func_var_idx >= 0)
-        f->emit_imm(IROp::special_any, (uint32_t)(D->nargs + fd->this_active_func_var_idx), IR_NO_REG,
+    if (functionDefinition->thisActiveFunctionVariableIndex >= 0)
+        f->emitImm(IROp::special_any, (uint32_t)(D->parameterCount + functionDefinition->thisActiveFunctionVariableIndex), IR_NO_REG,
                     (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_THIS_FUNC);
-    if (fd->func_var_idx >= 0)
-        f->emit_imm(IROp::special_any, (uint32_t)(D->nargs + fd->func_var_idx), IR_NO_REG,
+    if (functionDefinition->functionVariableIndex >= 0)
+        f->emitImm(IROp::special_any, (uint32_t)(D->parameterCount + functionDefinition->functionVariableIndex), IR_NO_REG,
                     (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_THIS_FUNC);
-    if (fd->var_object_idx >= 0)
-        f->emit_imm(IROp::special_any, (uint32_t)(D->nargs + fd->var_object_idx), IR_NO_REG,
+    if (functionDefinition->variableObjectIndex >= 0)
+        f->emitImm(IROp::special_any, (uint32_t)(D->parameterCount + functionDefinition->variableObjectIndex), IR_NO_REG,
                     (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_VAR_OBJECT);
-    if (fd->arg_var_object_idx >= 0)
-        f->emit_imm(IROp::special_any, (uint32_t)(D->nargs + fd->arg_var_object_idx), IR_NO_REG,
+    if (functionDefinition->argumentVariableObjectIndex >= 0)
+        f->emitImm(IROp::special_any, (uint32_t)(D->parameterCount + functionDefinition->argumentVariableObjectIndex), IR_NO_REG,
                     (int32_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_VAR_OBJECT);
-    if (fd->this_var_idx >= 0 && fd->is_derived_class_constructor)
-        f->emit(IROp::ld_uninit, (uint32_t)(D->nargs + fd->this_var_idx));
-    else if (fd->this_var_idx >= 0 && (fd->vars[fd->this_var_idx].is_captured || fd->has_eval_call))
-        f->emit(IROp::ldthis, (uint32_t)(D->nargs + fd->this_var_idx)); /* the closures read it */
+    if (functionDefinition->thisVariableIndex >= 0 && functionDefinition->isDerivedClassConstructor)
+        f->emit(IROp::ld_uninit, (uint32_t)(D->parameterCount + functionDefinition->thisVariableIndex));
+    else if (functionDefinition->thisVariableIndex >= 0 && (functionDefinition->variables[functionDefinition->thisVariableIndex].isCaptured || functionDefinition->hasEvalCall))
+        f->emit(IROp::ldthis, (uint32_t)(D->parameterCount + functionDefinition->thisVariableIndex)); /* the closures read it */
     if (thisreg != IR_NO_REG) {
-        if (fd->this_var_idx >= 0 && !fd->is_derived_class_constructor &&
-            (fd->vars[fd->this_var_idx].is_captured || fd->has_eval_call))
-            f->emit(IROp::mov_any, thisreg, (uint32_t)(D->nargs + fd->this_var_idx)); /* the same wrapper */
+        if (functionDefinition->thisVariableIndex >= 0 && !functionDefinition->isDerivedClassConstructor &&
+            (functionDefinition->variables[functionDefinition->thisVariableIndex].isCaptured || functionDefinition->hasEvalCall))
+            f->emit(IROp::mov_any, thisreg, (uint32_t)(D->parameterCount + functionDefinition->thisVariableIndex)); /* the same wrapper */
         else
             f->emit(IROp::ldthis, thisreg);
     }
 
     for (int n = 0; n < D->ninsts && f->ok(); n++) {
-        DInst *in = &D->insts[n];
-        fail_n = n;
-        f->cur_src_pc = in->pos;
+        DInst *in = &D->instructions[n];
+        failN = n;
+        f->currentSourceProgramCounter = in->position;
         switch (in->kind) {
         case DK_BIND:
             f->bind(LBL(in->label));
             break;
         case DK_USING: {
-            uint32_t var = (uint32_t)D->nargs + (uint32_t)in->imm;
+            uint32_t var = (uint32_t)D->parameterCount + (uint32_t)in->imm;
             if (in->imm < 0 || in->imm + 1 >= D->nlocals) { why = "variable index"; goto drop; }
-            f->emit(in->c ? IROp::usingdispa_any : IROp::usingdisp_any, d_map(in->a, ntemp0, bt, ti0, tf0), var);
+            f->emit(in->c ? IROp::usingdispa_any : IROp::usingdisp_any, directMap(in->a, ntemp0, bt, ti0, tf0), var);
             break;
         }
         case DK_LEAVE: {
             int scope = in->imm;
-            for (int vi = fd->scopes[scope].first; vi >= 0;) {
-                JSVarDef *vd = &fd->vars[vi];
-                if (vd->scope_level != scope)
+            for (int vi = functionDefinition->scopes[scope].first; vi >= 0;) {
+                JSVarDef *variableDefinition = &functionDefinition->variables[vi];
+                if (variableDefinition->scopeLevel != scope)
                     break;
-                if (vd->is_captured)
-                    f->emit_imm(IROp::closeloc, (uint32_t)(D->nargs + vi), IR_NO_REG, vi);
-                vi = vd->scope_next;
+                if (variableDefinition->isCaptured)
+                    f->emitImm(IROp::closeloc, (uint32_t)(D->parameterCount + vi), IR_NO_REG, vi);
+                vi = variableDefinition->scopeNext;
             }
             break;
         }
         case DK_SCOPE: {
             int scope = in->imm;
-            if (scope == fd->body_scope) {
+            if (scope == functionDefinition->bodyScope) {
                 /* the hoisted function declarations */
-                for (int i = 0; i < fd->arg_count; i++)
-                    if (fd->args[i].func_pool_idx >= 0)
-                        f->emit_k(IROp::closure, (uint32_t)i, IR_NO_REG,
-                                  f->add_const(ConstKind::func, (uint64_t)fd->args[i].func_pool_idx));
-                for (int i = 0; i < fd->var_count; i++)
-                    if (fd->vars[i].scope_level == 0 && fd->vars[i].func_pool_idx >= 0)
-                        f->emit_k(IROp::closure, (uint32_t)(D->nargs + i), IR_NO_REG,
-                                  f->add_const(ConstKind::func, (uint64_t)fd->vars[i].func_pool_idx));
+                for (int i = 0; i < functionDefinition->arg_count; i++)
+                    if (functionDefinition->arguments[i].functionPoolIndex >= 0)
+                        f->emitK(IROp::closure, (uint32_t)i, IR_NO_REG,
+                                  f->add_const(ConstKind::func, (uint64_t)functionDefinition->arguments[i].functionPoolIndex));
+                for (int i = 0; i < functionDefinition->variableCount; i++)
+                    if (functionDefinition->variables[i].scopeLevel == 0 && functionDefinition->variables[i].functionPoolIndex >= 0)
+                        f->emitK(IROp::closure, (uint32_t)(D->parameterCount + i), IR_NO_REG,
+                                  f->add_const(ConstKind::func, (uint64_t)functionDefinition->variables[i].functionPoolIndex));
             }
             uint32_t lmodnext = 0;
-            if (scope == fd->body_scope && fd->is_eval) {
-                if (fd->module) {
+            if (scope == functionDefinition->bodyScope && functionDefinition->isEval) {
+                if (functionDefinition->module) {
                     /* called with this true, a module only initialises its global declarations */
                     f->emit(IROp::ldthis, ntemp0);
-                    f->emit_jump(IROp::jfalse_any, ntemp0, IR_NO_REG, lmodnext = f->new_label());
+                    f->emit_jump(IROp::jfalse_any, ntemp0, IR_NO_REG, lmodnext = f->newLabel());
                 }
                 /* a lexical variable of the caller cannot be redeclared by a var of a direct eval */
-                for (int gi = 0; gi < fd->global_var_count && fd->eval_type == JS_EVAL_TYPE_DIRECT; gi++) {
-                    JSGlobalVar *hf = &fd->global_vars[gi];
-                    for (int k = 0; k < fd->closure_var_count; k++) {
-                        JSClosureVar *cv = &fd->closure_var[k];
-                        if (cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF ||
-                            cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL ||
-                            cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL ||
-                            cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_MODULE_DECL ||
-                            cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_MODULE_IMPORT)
+                for (int gi = 0; gi < functionDefinition->globalVariableCount && functionDefinition->evalType == JS_EVAL_TYPE_DIRECT; gi++) {
+                    JSGlobalVar *hf = &functionDefinition->globalVariables[gi];
+                    for (int k = 0; k < functionDefinition->closureVariableCount; k++) {
+                        JSClosureVar *closureVariableEntry = &functionDefinition->closureVariable[k];
+                        if (closureVariableEntry->closureType == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF ||
+                            closureVariableEntry->closureType == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL ||
+                            closureVariableEntry->closureType == JSClosureTypeEnum::JS_CLOSURE_GLOBAL ||
+                            closureVariableEntry->closureType == JSClosureTypeEnum::JS_CLOSURE_MODULE_DECL ||
+                            closureVariableEntry->closureType == JSClosureTypeEnum::JS_CLOSURE_MODULE_IMPORT)
                             continue;
-                        if (cv->var_name == hf->var_name) {
-                            if (cv->is_lexical)
-                                f->emit_k(IROp::throwerr, ntemp0, IR_NO_REG,
+                        if (closureVariableEntry->var_name == hf->var_name) {
+                            if (closureVariableEntry->isLexical)
+                                f->emitK(IROp::throwerr, ntemp0, IR_NO_REG,
                                           f->add_const(ConstKind::atom, (uint64_t)hf->var_name | ((uint64_t)JS_THROW_VAR_REDECL << 32)));
                             break;
                         }
-                        if (cv->var_name == JS_ATOM__var_ || cv->var_name == JS_ATOM__arg_var_)
+                        if (closureVariableEntry->var_name == JS_ATOM__var_ || closureVariableEntry->var_name == JS_ATOM__arg_var_)
                             continue;
                     }
                 }
                 /* the hoisted global variables and functions */
-                for (int gi = 0; gi < fd->global_var_count; gi++) {
-                    JSGlobalVar *hf = &fd->global_vars[gi];
+                for (int gi = 0; gi < functionDefinition->globalVariableCount; gi++) {
+                    JSGlobalVar *hf = &functionDefinition->globalVariables[gi];
                     int cvi = -1;
-                    bool has_var_obj = false, force_init = hf->force_init;
-                    for (int k = 0; k < fd->closure_var_count && cvi < 0; k++) {
-                        JSAtom vn = fd->closure_var[k].var_name;
+                    bool hasVariableObject = false, forceInitialize = hf->forceInitialize;
+                    for (int k = 0; k < functionDefinition->closureVariableCount && cvi < 0; k++) {
+                        JSAtom vn = functionDefinition->closureVariable[k].var_name;
                         if (vn == hf->var_name) {
-                            force_init = false;
+                            forceInitialize = false;
                             cvi = k;
                         } else if (vn == JS_ATOM__var_ || vn == JS_ATOM__arg_var_) {
-                            has_var_obj = true; force_init = true;
+                            hasVariableObject = true; forceInitialize = true;
                             cvi = k;
                         }
                     }
                     if (cvi < 0) { why = "global variable closure"; break; }
-                    if (hf->cpool_idx >= 0) {
-                        f->emit_k(IROp::closure, ntemp0 + 1, IR_NO_REG,
-                                  f->add_const(ConstKind::func, (uint64_t)hf->cpool_idx));
+                    if (hf->constantPoolIndex >= 0) {
+                        f->emitK(IROp::closure, ntemp0 + 1, IR_NO_REG,
+                                  f->add_const(ConstKind::func, (uint64_t)hf->constantPoolIndex));
                         if (hf->var_name == JS_ATOM__default_) /* the name of a default export function */
-                            f->emit_k(IROp::setname_any, ntemp0 + 1, IR_NO_REG, f->add_const(ConstKind::atom, (uint64_t)JS_ATOM_default));
-                    } else if (force_init) {
+                            f->emitK(IROp::setname_any, ntemp0 + 1, IR_NO_REG, f->add_const(ConstKind::atom, (uint64_t)JS_ATOM_default));
+                    } else if (forceInitialize) {
                         f->emit(IROp::ld_undef, ntemp0 + 1);
                     } else {
                         continue;
                     }
-                    if (!has_var_obj) {
-                        f->emit_imm(IROp::setcv_any, ntemp0 + 1, IR_NO_REG, cvi);
+                    if (!hasVariableObject) {
+                        f->emitImm(IROp::setcv_any, ntemp0 + 1, IR_NO_REG, cvi);
                     } else {
-                        f->emit_imm(IROp::getcv_any, ntemp0, IR_NO_REG, cvi);
-                        f->emit_k(IROp::deff_any, ntemp0, ntemp0 + 1,
+                        f->emitImm(IROp::getcv_any, ntemp0, IR_NO_REG, cvi);
+                        f->emitK(IROp::deff_any, ntemp0, ntemp0 + 1,
                                   f->add_const(ConstKind::atom, (uint64_t)hf->var_name));
                     }
                 }
-                if (fd->module) {
+                if (functionDefinition->module) {
                     f->emit(IROp::ld_undef, ntemp0);
                     f->emit(IROp::retasync, ntemp0);
                     f->bind(lmodnext);
                 }
             }
-            for (int vi = fd->scopes[scope].first; vi >= 0;) {
-                JSVarDef *vd = &fd->vars[vi];
-                if (vd->scope_level != scope)
+            for (int vi = functionDefinition->scopes[scope].first; vi >= 0;) {
+                JSVarDef *variableDefinition = &functionDefinition->variables[vi];
+                if (variableDefinition->scopeLevel != scope)
                     break;
-                if (vi != fd->arguments_arg_idx) {
-                    if (vd->var_kind == JSVarKindEnum::JS_VAR_FUNCTION_DECL ||
-                        vd->var_kind == JSVarKindEnum::JS_VAR_NEW_FUNCTION_DECL) {
-                        f->emit_k(IROp::closure, nfixed - (uint32_t)D->nlocals + (uint32_t)vi, IR_NO_REG,
-                                  f->add_const(ConstKind::func, (uint64_t)vd->func_pool_idx));
+                if (vi != functionDefinition->argumentsArgumentIndex) {
+                    if (variableDefinition->variableKind == JSVarKindEnum::JS_VAR_FUNCTION_DECL ||
+                        variableDefinition->variableKind == JSVarKindEnum::JS_VAR_NEW_FUNCTION_DECL) {
+                        f->emitK(IROp::closure, nfixed - (uint32_t)D->nlocals + (uint32_t)vi, IR_NO_REG,
+                                  f->add_const(ConstKind::func, (uint64_t)variableDefinition->functionPoolIndex));
                     } else {
                         f->emit(IROp::ld_uninit, nfixed - (uint32_t)D->nlocals + (uint32_t)vi);
                     }
                 }
-                vi = vd->scope_next;
+                vi = variableDefinition->scopeNext;
             }
             break;
         }
         case DK_VGET: case DK_VPUT: {
-            DynBuf bc;
+            DynBuf byteCode;
             LabelSlot ls;
-            int idx = 0, op = 0, kind, scope_op, chk = 0;
-            bool is_put = in->kind == DK_VPUT;
+            int index = 0, op = 0, kind, scopeOperation, chk = 0;
+            bool isPut = in->kind == DK_VPUT;
             JSAtom atom = (JSAtom)in->imm;
-            uint32_t reg = d_map(in->a, ntemp0, bt, ti0, tf0);
-            int nvars_before = fd->var_count;
+            uint32_t reg = directMap(in->a, ntemp0, bt, ti0, tf0);
+            int nvarsBefore = functionDefinition->variableCount;
             int r;
 
-            bool get_ref = !is_put && in->thisreg == 2;
-            bool del = !is_put && in->c == 2;
-            bool mkref = !is_put && in->c == 3; /* a reference: the object in reg, the key in reg + 1 */
+            bool get_ref = !isPut && in->thisreg == 2;
+            bool del = !isPut && in->c == 2;
+            bool mkref = !isPut && in->c == 3; /* a reference: the object in reg, the key in reg + 1 */
             if (mkref)
-                scope_op = OP_scope_make_ref;
+                scopeOperation = OP_scope_make_ref;
             else if (del)
-                scope_op = OP_scope_delete_var;
-            else if (is_put)
-                scope_op = in->c == 1 ? OP_scope_put_var_init : OP_scope_put_var;
+                scopeOperation = OP_scope_delete_var;
+            else if (isPut)
+                scopeOperation = in->c == 1 ? OP_scope_put_var_init : OP_scope_put_var;
             else
-                scope_op = get_ref ? OP_scope_get_ref : in->c == 1 ? OP_scope_get_var_undef : OP_scope_get_var;
+                scopeOperation = get_ref ? OP_scope_get_ref : in->c == 1 ? OP_scope_get_var_undef : OP_scope_get_var;
             memset(&ls, 0, sizeof(ls));
-            js_dbuf_init(ctx, &bc);
-            r = resolve_scope_var(ctx, fd, atom, (int)in->b, scope_op, &bc, Span<uint8_t>(), &ls, 0);
-            const ResIns *tb = (const ResIns *)(const void *)bc.buf;
-            int tl = r < 0 ? 0 : (int)(bc.size / sizeof(ResIns)), wpos = 0;
+            jsDynamicBufferInitialize(context, &byteCode);
+            r = resolveScopeVariable(context, functionDefinition, atom, (int)in->b, scopeOperation, &byteCode, Span<uint8_t>(), &ls, 0);
+            const ResIns *tb = (const ResIns *)(const void *)byteCode.buffer;
+            int tl = r < 0 ? 0 : (int)(byteCode.size / sizeof(ResIns)), wpos = 0;
             uint32_t lend = IR_NO_LABEL;
             if (r >= 0) {
                 /* tests of with objects: [get_loc|get_var_ref idx; with_xxx_var atom label flag]* then the access */
@@ -6384,8 +6384,8 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
                        (tb[wpos + 1].op == OP_with_get_var || tb[wpos + 1].op == OP_with_put_var ||
                         tb[wpos + 1].op == OP_with_get_ref || tb[wpos + 1].op == OP_with_delete_var ||
                         tb[wpos + 1].op == OP_with_make_ref)) {
-                    int widx = tb[wpos].idx, wop = tb[wpos + 1].op;
-                    uint32_t obj = (is_put || get_ref || del) ? sc : reg;
+                    int widx = tb[wpos].index, wop = tb[wpos + 1].op;
+                    uint32_t object = (isPut || get_ref || del) ? sc : reg;
                     uint32_t lnot;
                     if (mkref != (wop == OP_with_make_ref) || in->a >= 0x100) {
                         why = "with access";
@@ -6395,51 +6395,51 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
                         /* the binding is resolved now; its key is kept for the store */
                         if (tb[wpos].op == OP_get_loc) {
                             if (widx >= D->nlocals) { why = "variable index"; goto drop; }
-                            f->emit(IROp::mov_any, obj, (uint32_t)D->nargs + (uint32_t)widx);
+                            f->emit(IROp::mov_any, object, (uint32_t)D->parameterCount + (uint32_t)widx);
                         } else {
-                            if (widx >= fd->closure_var_count) { why = "closure index"; goto drop; }
-                            f->emit_imm(IROp::getcv_any, obj, IR_NO_REG, widx);
+                            if (widx >= functionDefinition->closureVariableCount) { why = "closure index"; goto drop; }
+                            f->emitImm(IROp::getcv_any, object, IR_NO_REG, widx);
                         }
                         if (lend == IR_NO_LABEL)
-                            lend = f->new_label();
-                        lnot = f->new_label();
-                        f->emit_k(IROp::withhas_any, bt, obj, f->add_const(ConstKind::atom, (uint64_t)atom | ((uint64_t)tb[wpos + 1].flag << 32)));
+                            lend = f->newLabel();
+                        lnot = f->newLabel();
+                        f->emitK(IROp::withhas_any, bt, object, f->add_const(ConstKind::atom, (uint64_t)atom | ((uint64_t)tb[wpos + 1].flag << 32)));
                         f->emit_jump(IROp::jfalse_boolean, bt, IR_NO_REG, lnot);
-                        f->emit_k(IROp::ldk_any, reg + 1, IR_NO_REG, f->add_const(ConstKind::value, ir_val(IR_VAL_ATOM, (uint64_t)atom)));
+                        f->emitK(IROp::ldk_any, reg + 1, IR_NO_REG, f->add_const(ConstKind::value, irValue(IR_VAL_ATOM, (uint64_t)atom)));
                         f->emit_jump(IROp::jmp, IR_NO_REG, IR_NO_REG, lend);
                         f->bind(lnot);
                         wpos += 2;
                         continue;
                     }
-                    if (in->a >= 0x100 || (is_put ? wop != OP_with_put_var : get_ref ? wop != OP_with_get_ref : del ? wop != OP_with_delete_var : wop != OP_with_get_var)) {
+                    if (in->a >= 0x100 || (isPut ? wop != OP_with_put_var : get_ref ? wop != OP_with_get_ref : del ? wop != OP_with_delete_var : wop != OP_with_get_var)) {
                         why = "with access";
                         goto drop;
                     }
                     if (tb[wpos].op == OP_get_loc) {
                         if (widx >= D->nlocals) { why = "variable index"; goto drop; }
-                        f->emit(IROp::mov_any, obj, (uint32_t)D->nargs + (uint32_t)widx);
+                        f->emit(IROp::mov_any, object, (uint32_t)D->parameterCount + (uint32_t)widx);
                     } else {
-                        if (widx >= fd->closure_var_count) { why = "closure index"; goto drop; }
-                        f->emit_imm(IROp::getcv_any, obj, IR_NO_REG, widx);
+                        if (widx >= functionDefinition->closureVariableCount) { why = "closure index"; goto drop; }
+                        f->emitImm(IROp::getcv_any, object, IR_NO_REG, widx);
                     }
                     if (lend == IR_NO_LABEL)
-                        lend = f->new_label();
-                    lnot = f->new_label();
-                    f->emit_k(IROp::withhas_any, bt, obj, f->add_const(ConstKind::atom, (uint64_t)atom | ((uint64_t)tb[wpos + 1].flag << 32)));
+                        lend = f->newLabel();
+                    lnot = f->newLabel();
+                    f->emitK(IROp::withhas_any, bt, object, f->add_const(ConstKind::atom, (uint64_t)atom | ((uint64_t)tb[wpos + 1].flag << 32)));
                     f->emit_jump(IROp::jfalse_boolean, bt, IR_NO_REG, lnot);
                     {
                         uint32_t kc = f->add_const(ConstKind::atom, (uint64_t)atom);
-                        if (is_put)
-                            f->emit_k(IROp::withput_any, obj, reg, kc);
+                        if (isPut)
+                            f->emitK(IROp::withput_any, object, reg, kc);
                         else if (get_ref)
-                            f->emit_k(IROp::withref_any, reg, obj, kc);
+                            f->emitK(IROp::withref_any, reg, object, kc);
                         else if (del) {
-                            f->emit_k(IROp::ldk_any, reg, IR_NO_REG, f->add_const(ConstKind::value, ir_val(IR_VAL_ATOM, (uint64_t)atom)));
-                            f->emit(IROp::delete_any, bt, obj, reg);
+                            f->emitK(IROp::ldk_any, reg, IR_NO_REG, f->add_const(ConstKind::value, irValue(IR_VAL_ATOM, (uint64_t)atom)));
+                            f->emit(IROp::delete_any, bt, object, reg);
                             f->emit(IROp::box_boolean, reg, bt);
                         }
                         else
-                            f->emit_k(IROp::withget_any, reg, reg, kc);
+                            f->emitK(IROp::withget_any, reg, reg, kc);
                     }
                     f->emit_jump(IROp::jmp, IR_NO_REG, IR_NO_REG, lend);
                     f->bind(lnot);
@@ -6455,126 +6455,126 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
                     f->emit(IROp::ld_undef, reg + 1);
                 }
             }
-            if (del && r >= 0 && fd->var_count == nvars_before) {
+            if (del && r >= 0 && functionDefinition->variableCount == nvarsBefore) {
                 if (tl - wpos == 1 && tb[wpos].op == OP_push_false) {
-                    f->emit_k(IROp::ldk_any, reg, IR_NO_REG, f->add_const(ConstKind::value, ir_val(IR_VAL_BOOL, 0)));
-                    dbuf_free(&bc);
+                    f->emitK(IROp::ldk_any, reg, IR_NO_REG, f->add_const(ConstKind::value, irValue(IR_VAL_BOOL, 0)));
+                    dynamicBufferFree(&byteCode);
                     if (lend != IR_NO_LABEL)
                         f->bind(lend);
                     break;
                 }
                 if (tl - wpos == 1 && tb[wpos].op == OP_delete_var) {
-                    f->emit_k(IROp::delglobal, reg, IR_NO_REG, f->add_const(ConstKind::atom, (uint64_t)tb[wpos].atom));
-                    dbuf_free(&bc);
+                    f->emitK(IROp::delglobal, reg, IR_NO_REG, f->add_const(ConstKind::atom, (uint64_t)tb[wpos].atom));
+                    dynamicBufferFree(&byteCode);
                     if (lend != IR_NO_LABEL)
                         f->bind(lend);
                     break;
                 }
             }
-            if (mkref && r >= 0 && fd->var_count == nvars_before) {
+            if (mkref && r >= 0 && functionDefinition->variableCount == nvarsBefore) {
                 /* the reference of a variable that is not in a with object */
                 int rk = -1;
                 uint32_t kc = 0;
                 if (tl - wpos == 1 && (tb[wpos].op == OP_make_loc_ref || tb[wpos].op == OP_make_arg_ref || tb[wpos].op == OP_make_var_ref_ref)) {
                     uint32_t mode = tb[wpos].op == OP_make_loc_ref ? 0 : tb[wpos].op == OP_make_arg_ref ? 1 : 2;
-                    kc = f->add_const(ConstKind::atom, (uint64_t)tb[wpos].atom | ((uint64_t)((mode << 16) | tb[wpos].idx) << 32));
+                    kc = f->add_const(ConstKind::atom, (uint64_t)tb[wpos].atom | ((uint64_t)((mode << 16) | tb[wpos].index) << 32));
                     rk = 0;
                 } else if (tl - wpos == 1 && tb[wpos].op == OP_make_var_ref) {
                     kc = f->add_const(ConstKind::atom, (uint64_t)tb[wpos].atom);
                     rk = 1;
                 }
                 if (rk >= 0) {
-                    f->emit_k(rk == 0 ? IROp::makeref_any : IROp::makegref_any, reg, IR_NO_REG, kc);
-                    dbuf_free(&bc);
+                    f->emitK(rk == 0 ? IROp::makeref_any : IROp::makegref_any, reg, IR_NO_REG, kc);
+                    dynamicBufferFree(&byteCode);
                     if (lend != IR_NO_LABEL)
                         f->bind(lend);
                     break;
                 }
             }
-            kind = r < 0 ? DR_NONE : d_decode(tb + wpos, tl - wpos, &idx, &op, &chk);
-            int dbg_op = tl > wpos ? (int)tb[wpos].op : -1, dbg_len = tl - wpos;
-            uint32_t terr_atom = 0; int terr_type = 0;
-            if (dbg_len == 1 && dbg_op == OP_throw_error) { terr_atom = tb[wpos].atom; terr_type = tb[wpos].flag; }
-            dbuf_free(&bc);
+            kind = r < 0 ? DR_NONE : directDecode(tb + wpos, tl - wpos, &index, &op, &chk);
+            int dbgOperation = tl > wpos ? (int)tb[wpos].op : -1, dbgLength = tl - wpos;
+            uint32_t terrAtom = 0; int terrType = 0;
+            if (dbgLength == 1 && dbgOperation == OP_throw_error) { terrAtom = tb[wpos].atom; terrType = tb[wpos].flag; }
+            dynamicBufferFree(&byteCode);
             if (r < 0) {
-                ret = -1;
-                goto drop_silent;
+                returnValue = -1;
+                goto dropSilent;
             }
-            if (fd->var_count == nvars_before && kind == DR_NONE && is_put && dbg_len == 1 && dbg_op == OP_drop) {
+            if (functionDefinition->variableCount == nvarsBefore && kind == DR_NONE && isPut && dbgLength == 1 && dbgOperation == OP_drop) {
                 if (lend != IR_NO_LABEL)
                     f->bind(lend);
                 break;  /* a store which is silently ignored */
             }
-            if (fd->var_count == nvars_before && kind == DR_NONE && dbg_len == 1 && dbg_op == OP_throw_error &&
-                terr_atom == (uint32_t)atom) {
-                uint32_t kc = f->add_const(ConstKind::atom, (uint64_t)atom | ((uint64_t)terr_type << 32));
-                f->emit_k(IROp::throwerr, reg, IR_NO_REG, kc);
+            if (functionDefinition->variableCount == nvarsBefore && kind == DR_NONE && dbgLength == 1 && dbgOperation == OP_throw_error &&
+                terrAtom == (uint32_t)atom) {
+                uint32_t kc = f->add_const(ConstKind::atom, (uint64_t)atom | ((uint64_t)terrType << 32));
+                f->emitK(IROp::throwerr, reg, IR_NO_REG, kc);
                 if (lend != IR_NO_LABEL)
                     f->bind(lend);
                 break;
             }
-            if (kind == DR_NONE || fd->var_count != nvars_before) {
-                if (rt->dump_ir) { char ab[64]; jspal_printf(rt->pal, "DVAR op=%d len=%d nv=%d/%d atom=%s ft=%d\n", dbg_op, dbg_len, fd->var_count, nvars_before, JS_AtomGetStr(ctx, ab, (int)sizeof(ab), atom), (int)fd->func_type); }
+            if (kind == DR_NONE || functionDefinition->variableCount != nvarsBefore) {
+                if (runtime->dumpIr) { char ab[64]; jspal_printf(runtime->pal, "DVAR op=%d len=%d nv=%d/%d atom=%s ft=%d\n", dbgOperation, dbgLength, functionDefinition->variableCount, nvarsBefore, JS_AtomGetStr(context, ab, (int)sizeof(ab), atom), (int)functionDefinition->func_type); }
                 why = "unsupported variable form";
                 goto drop;
             }
-            if (chk && (!is_put || (kind != DR_LOC && kind != DR_LOC_CHECK && kind != DR_ARG))) {
+            if (chk && (!isPut || (kind != DR_LOC && kind != DR_LOC_CHECK && kind != DR_ARG))) {
                 why = "check of a store";
                 goto drop;
             }
-            if (!is_put && (kind == DR_LOC || kind == DR_LOC_CHECK || kind == DR_ARG)) {
+            if (!isPut && (kind == DR_LOC || kind == DR_LOC_CHECK || kind == DR_ARG)) {
                 /* the resolver must find the variable the types were computed for */
-                JSStaticType vt = kind == DR_ARG ? (idx < fd->arg_count ? fd->args[idx].var_type : JSStaticType::JS_TYPE_NONE)
-                                                 : (idx < fd->var_count ? fd->vars[idx].var_type : JSStaticType::JS_TYPE_NONE);
-                if ((uint32_t)vt != in->argc) {
+                JSStaticType vt = kind == DR_ARG ? (index < functionDefinition->arg_count ? functionDefinition->arguments[index].var_type : JSStaticType::JS_TYPE_NONE)
+                                                 : (index < functionDefinition->variableCount ? functionDefinition->variables[index].var_type : JSStaticType::JS_TYPE_NONE);
+                if ((uint32_t)vt != in->argumentCount) {
                     why = "variable type";
                     goto drop;
                 }
-            } else if (!is_put && (uint32_t)in->argc != (uint32_t)JSStaticType::JS_TYPE_NONE) {
+            } else if (!isPut && (uint32_t)in->argumentCount != (uint32_t)JSStaticType::JS_TYPE_NONE) {
                 why = "variable type";
                 goto drop;
             }
-            if (in->kind == DK_VGET && in->thisreg == 1 && (fd->js_mode & JS_MODE_TYPES)) {
+            if (in->kind == DK_VGET && in->thisreg == 1 && (functionDefinition->jsMode & JS_MODE_TYPES)) {
                 /* a call target: the signature assumed when the call was emitted
                    (its result type) must be the one of the variable found here */
                 /* a call emitted untyped (signature not known yet: recursion, a function
                    declared later) is sound, the callee checks its own arguments */
-                if (in->sig && d_actual_sig(fd, kind, idx) != in->sig) {
+                if (in->sig && directActualSignature(functionDefinition, kind, index) != in->sig) {
                     why = "typed callee";
                     goto drop;
                 }
             }
             if (chk)
-                d_emit_check(f, reg, (JSStaticType)chk, ti0, tf0);
+                directEmitCheck(f, reg, (JSStaticType)chk, ti0, tf0);
             if (kind == DR_LOC || kind == DR_LOC_CHECK) {
-                if (idx >= D->nlocals) { why = "variable index"; goto drop; }
-                uint32_t var = (uint32_t)D->nargs + (uint32_t)idx;
+                if (index >= D->nlocals) { why = "variable index"; goto drop; }
+                uint32_t var = (uint32_t)D->parameterCount + (uint32_t)index;
                 if (kind == DR_LOC_CHECK)
-                    f->emit_imm(op == OP_put_loc_check_init ? IROp::chkuninit_any : IROp::chkinit_any, var, IR_NO_REG, idx);
-                if (is_put)
+                    f->emitImm(op == OP_put_loc_check_init ? IROp::chkuninit_any : IROp::chkinit_any, var, IR_NO_REG, index);
+                if (isPut)
                     f->emit(IROp::mov_any, var, reg);
                 else
                     f->emit(IROp::mov_any, reg, var);
             } else if (kind == DR_ARG) {
-                if (idx >= D->nargs) { why = "argument index"; goto drop; }
-                if (is_put)
-                    f->emit(IROp::mov_any, (uint32_t)idx, reg);
+                if (index >= D->parameterCount) { why = "argument index"; goto drop; }
+                if (isPut)
+                    f->emit(IROp::mov_any, (uint32_t)index, reg);
                 else
-                    f->emit(IROp::mov_any, reg, (uint32_t)idx);
+                    f->emit(IROp::mov_any, reg, (uint32_t)index);
             } else if (kind == DR_CV) {
-                if (idx >= fd->closure_var_count) { why = "closure index"; goto drop; }
-                f->emit_imm(is_put ? IROp::setcv_any : IROp::getcv_any, reg, IR_NO_REG, idx);
+                if (index >= functionDefinition->closureVariableCount) { why = "closure index"; goto drop; }
+                f->emitImm(isPut ? IROp::setcv_any : IROp::getcv_any, reg, IR_NO_REG, index);
             } else if (kind == DR_CV_CHECK) {
-                if (idx >= fd->closure_var_count) { why = "closure index"; goto drop; }
-                f->emit_imm(!is_put ? IROp::getcvchk_any : op == OP_put_var_ref_check ? IROp::setcvchk_any : IROp::setcvinit_any,
-                            reg, IR_NO_REG, idx);
+                if (index >= functionDefinition->closureVariableCount) { why = "closure index"; goto drop; }
+                f->emitImm(!isPut ? IROp::getcvchk_any : op == OP_put_var_ref_check ? IROp::setcvchk_any : IROp::setcvinit_any,
+                            reg, IR_NO_REG, index);
             } else {
-                if (idx >= fd->closure_var_count) { why = "closure index"; goto drop; }
+                if (index >= functionDefinition->closureVariableCount) { why = "closure index"; goto drop; }
                 uint32_t kc = f->add_const(ConstKind::atom,
-                                           (uint64_t)fd->closure_var[idx].var_name | ((uint64_t)idx << 32));
-                IROp gop = is_put ? (op == OP_put_var_init ? IROp::stglobinit : IROp::stglobal) :
+                                           (uint64_t)functionDefinition->closureVariable[index].var_name | ((uint64_t)index << 32));
+                IROp gop = isPut ? (op == OP_put_var_init ? IROp::stglobinit : IROp::stglobal) :
                             op == OP_get_var_undef ? IROp::ldglobal_undef : IROp::ldglobal;
-                f->emit_k(gop, reg, IR_NO_REG, kc);
+                f->emitK(gop, reg, IR_NO_REG, kc);
             }
             if (lend != IR_NO_LABEL)
                 f->bind(lend);
@@ -6582,8 +6582,8 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
         }
         default: {
             IROp rop = (IROp)in->op;
-            uint32_t a = d_map(in->a, ntemp0, bt, ti0, tf0), b = d_map(in->b, ntemp0, bt, ti0, tf0),
-                     cc = d_map(in->c, ntemp0, bt, ti0, tf0);
+            uint32_t a = directMap(in->a, ntemp0, bt, ti0, tf0), b = directMap(in->b, ntemp0, bt, ti0, tf0),
+                     cc = directMap(in->c, ntemp0, bt, ti0, tf0);
             if (in->kind == DK_PLAIN && rop == IROp::ldthis && thisreg != IR_NO_REG) {
                 f->emit(IROp::mov_any, a, thisreg);
                 break;
@@ -6592,22 +6592,22 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
                 /* the scope becomes the index of its first variable */
                 bool call = rop == IROp::evalcall_any;
                 int sc = call ? (int)((uint32_t)in->imm >> 16) : in->imm;
-                uint32_t first = (uint16_t)(fd->scopes[sc].first - ARG_SCOPE_END);
-                f->emit_imm(rop, a, IR_NO_REG, call ? (int32_t)(((uint32_t)in->imm & 0xffff) | (first << 16)) : (int32_t)first);
+                uint32_t first = (uint16_t)(functionDefinition->scopes[sc].first - ARG_SCOPE_END);
+                f->emitImm(rop, a, IR_NO_REG, call ? (int32_t)(((uint32_t)in->imm & 0xffff) | (first << 16)) : (int32_t)first);
                 break;
             }
             if (in->kind == DK_PLAIN && in->k != IR_NO_REG &&
                 (rop == IROp::getpriv_any || rop == IROp::putpriv_any || rop == IROp::privin_any)) {
-                BOOL is_ref;
+                BOOL isReference;
                 JSVarKindEnum vk;
                 JSAtom atom = (JSAtom)D->consts[in->k].payload;
-                int pidx = resolve_scope_private_field1(ctx, &is_ref, &vk, fd, atom, in->imm);
-                if (pidx < 0) { ret = -1; goto drop_silent; }
-                if (is_ref ? pidx >= fd->closure_var_count : pidx >= D->nlocals) { why = "private name index"; goto drop; }
-                if (is_ref)
-                    f->emit_imm(IROp::getcv_any, privk, IR_NO_REG, pidx);
+                int pidx = resolveScopePrivateField1(context, &isReference, &vk, functionDefinition, atom, in->imm);
+                if (pidx < 0) { returnValue = -1; goto dropSilent; }
+                if (isReference ? pidx >= functionDefinition->closureVariableCount : pidx >= D->nlocals) { why = "private name index"; goto drop; }
+                if (isReference)
+                    f->emitImm(IROp::getcv_any, privk, IR_NO_REG, pidx);
                 else
-                    f->emit(IROp::mov_any, privk, (uint32_t)D->nargs + (uint32_t)pidx);
+                    f->emit(IROp::mov_any, privk, (uint32_t)D->parameterCount + (uint32_t)pidx);
                 if (rop == IROp::privin_any) {
                     f->emit(rop, a, b, privk);
                 } else if (rop == IROp::getpriv_any) {
@@ -6623,10 +6623,10 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
                     case JSVarKindEnum::JS_VAR_PRIVATE_GETTER:
                     case JSVarKindEnum::JS_VAR_PRIVATE_GETTER_SETTER:
                         f->emit(IROp::chkbrand_any, b, privk);
-                        f->emit_call(IROp::callm, a, privk, b, NULL, 0);
+                        f->emitCall(IROp::callm, a, privk, b, NULL, 0);
                         break;
                     case JSVarKindEnum::JS_VAR_PRIVATE_SETTER:
-                        f->emit_k(IROp::throwerr, a, IR_NO_REG, terr);
+                        f->emitK(IROp::throwerr, a, IR_NO_REG, terr);
                         break;
                     default:
                         why = "private kind"; goto drop;
@@ -6639,27 +6639,27 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
                         break;
                     case JSVarKindEnum::JS_VAR_PRIVATE_METHOD:
                     case JSVarKindEnum::JS_VAR_PRIVATE_GETTER:
-                        f->emit_k(IROp::throwerr, a, IR_NO_REG, terr);
+                        f->emitK(IROp::throwerr, a, IR_NO_REG, terr);
                         break;
                     case JSVarKindEnum::JS_VAR_PRIVATE_SETTER:
                     case JSVarKindEnum::JS_VAR_PRIVATE_GETTER_SETTER: {
-                        JSAtom sn = get_private_setter_name(ctx, atom);
+                        JSAtom sn = getPrivateSetterName(context, atom);
                         BOOL ref2;
                         JSVarKindEnum vk2;
                         int sidx;
-                        if (sn == JS_ATOM_NULL) { ret = -1; goto drop_silent; }
-                        sidx = resolve_scope_private_field1(ctx, &ref2, &vk2, fd, sn, in->imm);
-                        ctx->FreeAtom(sn);
-                        if (sidx < 0) { ret = -1; goto drop_silent; }
-                        if (ref2 ? sidx >= fd->closure_var_count : sidx >= D->nlocals) { why = "private name index"; goto drop; }
+                        if (sn == JS_ATOM_NULL) { returnValue = -1; goto dropSilent; }
+                        sidx = resolveScopePrivateField1(context, &ref2, &vk2, functionDefinition, sn, in->imm);
+                        context->FreeAtom(sn);
+                        if (sidx < 0) { returnValue = -1; goto dropSilent; }
+                        if (ref2 ? sidx >= functionDefinition->closureVariableCount : sidx >= D->nlocals) { why = "private name index"; goto drop; }
                         if (ref2)
-                            f->emit_imm(IROp::getcv_any, privk, IR_NO_REG, sidx);
+                            f->emitImm(IROp::getcv_any, privk, IR_NO_REG, sidx);
                         else
-                            f->emit(IROp::mov_any, privk, (uint32_t)D->nargs + (uint32_t)sidx);
+                            f->emit(IROp::mov_any, privk, (uint32_t)D->parameterCount + (uint32_t)sidx);
                         f->emit(IROp::chkbrand_any, a, privk);
                         {
                             uint32_t av[1] = { b };
-                            f->emit_call(IROp::callm, privt, privk, a, av, 1);
+                            f->emitCall(IROp::callm, privt, privk, a, av, 1);
                         }
                         break;
                     }
@@ -6671,21 +6671,21 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
             }
             switch (op_info(in->op).cls) {
             case InstClass::RI: case InstClass::RRI:
-                f->emit_imm(rop, a, b, in->imm);
+                f->emitImm(rop, a, b, in->imm);
                 break;
             case InstClass::RK: case InstClass::RRK:
-                f->emit_k(rop, a, b, in->k);
+                f->emitK(rop, a, b, in->k);
                 break;
             case InstClass::J: case InstClass::RJ: case InstClass::RRJ:
                 f->emit_jump(rop, a, b, LBL(in->label));
                 break;
             case InstClass::CALL: {
-                uint32_t argv[1024];
-                if (in->argc > 1024) { why = "too many arguments"; goto drop; }
-                for (uint32_t i = 0; i < in->argc; i++)
-                    argv[i] = ntemp0 + D->args[in->args_off + i];
-                f->emit_call(rop, a, d_map(in->callee, ntemp0, bt, ti0, tf0), d_map(in->thisreg, ntemp0, bt, ti0, tf0),
-                             argv, in->argc);
+                uint32_t argumentValues[1024];
+                if (in->argumentCount > 1024) { why = "too many arguments"; goto drop; }
+                for (uint32_t i = 0; i < in->argumentCount; i++)
+                    argumentValues[i] = ntemp0 + D->arguments[in->argumentsOff + i];
+                f->emitCall(rop, a, directMap(in->callee, ntemp0, bt, ti0, tf0), directMap(in->thisreg, ntemp0, bt, ti0, tf0),
+                             argumentValues, in->argumentCount);
                 break;
             }
             default:
@@ -6697,30 +6697,30 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
         }
     }
 #undef LBL
-    ctx->Free(labels);
+    context->Free(labels);
     if (!f->ok()) {
-        if (rt->dump_ir) jspal_printf(rt->pal, "DIRERR %s kind=%d op=%s\n", f->error ? f->error : "?", fail_n >= 0 ? (int)D->insts[fail_n].kind : -1, fail_n >= 0 ? op_info(D->insts[fail_n].op).name : "-");
-        js_vm_note_codegen(NULL, "ir error");
+        if (runtime->dumpIr) jspal_printf(runtime->pal, "DIRERR %s kind=%d op=%s\n", f->error ? f->error : "?", failN >= 0 ? (int)D->instructions[failN].kind : -1, failN >= 0 ? op_info(D->instructions[failN].op).name : "-");
+        jsVmNoteCodegen(NULL, "ir error");
         D->ir->destroy();
-        ctx->Free(D->ir);
+        context->Free(D->ir);
         D->ir = NULL;
         goto dropped;
     }
     return 0;
 
  drop:
-    js_vm_note_codegen(NULL, why ? why : "dropped");
- drop_silent:
-    ctx->Free(labels);
+    jsVmNoteCodegen(NULL, why ? why : "dropped");
+ dropSilent:
+    context->Free(labels);
     if (D->ir) {
         D->ir->destroy();
-        ctx->Free(D->ir);
+        context->Free(D->ir);
         D->ir = NULL;
     }
  dropped:
-    js_codegen_free(ctx, D, false);
-    fd->codegen = NULL;
-    return ret;
+    jsCodegenFree(context, D, false);
+    functionDefinition->codegen = NULL;
+    return returnValue;
 }
 
 /* Called while the line table slots of the stack bytecode are alive: the

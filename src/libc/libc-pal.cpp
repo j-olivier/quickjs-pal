@@ -48,10 +48,10 @@ typedef struct ProcEntry {
     struct ProcEntry *next;
 } ProcEntry;
 
-static SRWLOCK proc_table_lock = SRWLOCK_INIT;
-static ProcEntry *proc_table;
+static SRWLOCK procTableLock = SRWLOCK_INIT;
+static ProcEntry *procTable;
 
-static void proc_table_add(DWORD pid, HANDLE handle)
+static void procTableAdd(DWORD pid, HANDLE handle)
 {
     ProcEntry *e = (ProcEntry*)malloc(sizeof(*e));
     if (!e) {
@@ -60,61 +60,61 @@ static void proc_table_add(DWORD pid, HANDLE handle)
     }
     e->pid = pid;
     e->handle = handle;
-    AcquireSRWLockExclusive(&proc_table_lock);
-    e->next = proc_table;
-    proc_table = e;
-    ReleaseSRWLockExclusive(&proc_table_lock);
+    AcquireSRWLockExclusive(&procTableLock);
+    e->next = procTable;
+    procTable = e;
+    ReleaseSRWLockExclusive(&procTableLock);
 }
 
 /* look up the handle; does not remove the entry */
-static HANDLE proc_table_find(DWORD pid)
+static HANDLE procTableFind(DWORD pid)
 {
     ProcEntry *e;
     HANDLE h = NULL;
 
-    AcquireSRWLockExclusive(&proc_table_lock);
-    for (e = proc_table; e; e = e->next) {
+    AcquireSRWLockExclusive(&procTableLock);
+    for (e = procTable; e; e = e->next) {
         if (e->pid == pid) {
             h = e->handle;
             break;
         }
     }
-    ReleaseSRWLockExclusive(&proc_table_lock);
+    ReleaseSRWLockExclusive(&procTableLock);
     return h;
 }
 
-static void proc_table_remove(DWORD pid)
+static void procTableRemove(DWORD pid)
 {
     ProcEntry **pp, *e;
 
-    AcquireSRWLockExclusive(&proc_table_lock);
-    for (pp = &proc_table; (e = *pp) != NULL; pp = &e->next) {
+    AcquireSRWLockExclusive(&procTableLock);
+    for (pp = &procTable; (e = *pp) != NULL; pp = &e->next) {
         if (e->pid == pid) {
             *pp = e->next;
             free(e);
             break;
         }
     }
-    ReleaseSRWLockExclusive(&proc_table_lock);
+    ReleaseSRWLockExclusive(&procTableLock);
 }
 
 /*----------------------------------------------------------------------*/
 /* command line / environment block construction */
 
 /* Append arg to db, quoted for the Windows command line. */
-static void win32_append_quoted_arg(DynBuf *db, const char *arg)
+static void win32AppendQuotedArgument(DynBuf *db, const char *argument)
 {
-    int need_quotes;
+    int needQuotes;
     const char *p;
     size_t backslashes;
 
-    need_quotes = (*arg == '\0') || (strpbrk(arg, " \t\"") != NULL);
-    if (!need_quotes) {
-        dbuf_putstr(db, arg);
+    needQuotes = (*argument == '\0') || (strpbrk(argument, " \t\"") != NULL);
+    if (!needQuotes) {
+        dynamicBufferPutstr(db, argument);
         return;
     }
-    dbuf_putc(db, '"');
-    for (p = arg; *p;) {
+    dynamicBufferPutc(db, '"');
+    for (p = argument; *p;) {
         backslashes = 0;
         while (*p == '\\') {
             backslashes++;
@@ -123,75 +123,75 @@ static void win32_append_quoted_arg(DynBuf *db, const char *arg)
         if (*p == '"') {
             /* double the backslashes, then escape the quote */
             while (backslashes-- > 0) {
-                dbuf_putc(db, '\\');
-                dbuf_putc(db, '\\');
+                dynamicBufferPutc(db, '\\');
+                dynamicBufferPutc(db, '\\');
             }
-            dbuf_putc(db, '\\');
-            dbuf_putc(db, '"');
+            dynamicBufferPutc(db, '\\');
+            dynamicBufferPutc(db, '"');
             p++;
         } else if (*p == '\0') {
             /* double the backslashes before the closing quote */
             while (backslashes-- > 0) {
-                dbuf_putc(db, '\\');
-                dbuf_putc(db, '\\');
+                dynamicBufferPutc(db, '\\');
+                dynamicBufferPutc(db, '\\');
             }
             break;
         } else {
             while (backslashes-- > 0)
-                dbuf_putc(db, '\\');
-            dbuf_putc(db, *p);
+                dynamicBufferPutc(db, '\\');
+            dynamicBufferPutc(db, *p);
             p++;
         }
     }
-    dbuf_putc(db, '"');
+    dynamicBufferPutc(db, '"');
 }
 
-static char *win32_build_cmdline(char *const argv[])
+static char *win32BuildCmdline(char *const argumentValues[])
 {
     DynBuf db;
     int i;
 
-    dbuf_init(&db);
-    for (i = 0; argv[i]; i++) {
+    dynamicBufferInitialize(&db);
+    for (i = 0; argumentValues[i]; i++) {
         if (i > 0)
-            dbuf_putc(&db, ' ');
-        win32_append_quoted_arg(&db, argv[i]);
+            dynamicBufferPutc(&db, ' ');
+        win32AppendQuotedArgument(&db, argumentValues[i]);
     }
-    dbuf_putc(&db, '\0');
-    if (dbuf_error(&db)) {
-        dbuf_free(&db);
+    dynamicBufferPutc(&db, '\0');
+    if (dynamicBufferError(&db)) {
+        dynamicBufferFree(&db);
         return NULL;
     }
-    return (char *)db.buf;
+    return (char *)db.buffer;
 }
 
-static char *win32_build_envblock(char *const envp[])
+static char *win32BuildEnvblock(char *const envp[])
 {
     DynBuf db;
     int i;
 
     if (!envp)
         return NULL; /* NULL to CreateProcessA means "inherit" */
-    dbuf_init(&db);
+    dynamicBufferInitialize(&db);
     for (i = 0; envp[i]; i++) {
-        dbuf_putstr(&db, envp[i]);
-        dbuf_putc(&db, '\0');
+        dynamicBufferPutstr(&db, envp[i]);
+        dynamicBufferPutc(&db, '\0');
     }
-    dbuf_putc(&db, '\0'); /* extra NUL: double-NUL terminates the block */
-    if (dbuf_error(&db)) {
-        dbuf_free(&db);
+    dynamicBufferPutc(&db, '\0'); /* extra NUL: double-NUL terminates the block */
+    if (dynamicBufferError(&db)) {
+        dynamicBufferFree(&db);
         return NULL;
     }
-    return (char *)db.buf;
+    return (char *)db.buffer;
 }
 
 /*----------------------------------------------------------------------*/
 
 int jspal_process_spawn(JSPal *opaque, const char *file,
-                               char *const argv[], char *const envp[],
-                               const char *cwd, const int std_fds[3],
-                               int use_path, uint32_t uid, uint32_t gid,
-                               int *out_pid)
+                               char *const argumentValues[], char *const envp[],
+                               const char *cwd, const int stdFds[3],
+                               int usePath, uint32_t uid, uint32_t gid,
+                               int *outPid)
 {
     STARTUPINFOA si;
     PROCESS_INFORMATION pi;
@@ -203,11 +203,11 @@ int jspal_process_spawn(JSPal *opaque, const char *file,
     (void)uid; /* no Windows equivalent */
     (void)gid; /* no Windows equivalent */
 
-    cmdline = win32_build_cmdline(argv);
+    cmdline = win32BuildCmdline(argumentValues);
     if (!cmdline)
         return -ENOMEM;
     if (envp) {
-        envblock = win32_build_envblock(envp);
+        envblock = win32BuildEnvblock(envp);
         if (!envblock) {
             free(cmdline);
             return -ENOMEM;
@@ -217,13 +217,13 @@ int jspal_process_spawn(JSPal *opaque, const char *file,
     memset(&si, 0, sizeof(si));
     si.cb = sizeof(si);
     si.dwFlags = STARTF_USESTDHANDLES;
-    si.hStdInput = (HANDLE)_get_osfhandle(std_fds[0]);
-    si.hStdOutput = (HANDLE)_get_osfhandle(std_fds[1]);
-    si.hStdError = (HANDLE)_get_osfhandle(std_fds[2]);
+    si.hStdInput = (HANDLE)_get_osfhandle(stdFds[0]);
+    si.hStdOutput = (HANDLE)_get_osfhandle(stdFds[1]);
+    si.hStdError = (HANDLE)_get_osfhandle(stdFds[2]);
 
     /* use_path: search PATH; else run the exact path. */
-    app = file ? file : argv[0];
-    ok = CreateProcessA(use_path ? NULL : app, cmdline, NULL, NULL,
+    app = file ? file : argumentValues[0];
+    ok = CreateProcessA(usePath ? NULL : app, cmdline, NULL, NULL,
                          /* bInheritHandles */ TRUE, 0, envblock, cwd,
                          &si, &pi);
     free(cmdline);
@@ -231,20 +231,20 @@ int jspal_process_spawn(JSPal *opaque, const char *file,
     if (!ok)
         return -EIO; /* GetLastError() doesn't map cleanly to errno */
     CloseHandle(pi.hThread);
-    proc_table_add(pi.dwProcessId, pi.hProcess);
-    *out_pid = (int)pi.dwProcessId;
+    procTableAdd(pi.dwProcessId, pi.hProcess);
+    *outPid = (int)pi.dwProcessId;
     return 0;
 }
 
 int jspal_process_wait(JSPal *opaque, int pid, int options, int *pstatus)
 {
     HANDLE h;
-    DWORD wr, exit_code;
+    DWORD wr, exitCode;
     int owned;
 
     (void)opaque;
 
-    h = proc_table_find((DWORD)pid);
+    h = procTableFind((DWORD)pid);
     owned = (h != NULL);
     if (!owned) {
         h = OpenProcess(PROCESS_QUERY_INFORMATION | SYNCHRONIZE, FALSE, (DWORD)pid);
@@ -262,11 +262,11 @@ int jspal_process_wait(JSPal *opaque, int pid, int options, int *pstatus)
             CloseHandle(h);
         return -EINVAL;
     }
-    if (!GetExitCodeProcess(h, &exit_code))
-        exit_code = (DWORD)-1;
-    *pstatus = (int)((exit_code & 0xff) << 8);
+    if (!GetExitCodeProcess(h, &exitCode))
+        exitCode = (DWORD)-1;
+    *pstatus = (int)((exitCode & 0xff) << 8);
     if (owned)
-        proc_table_remove((DWORD)pid);
+        procTableRemove((DWORD)pid);
     CloseHandle(h);
     return pid;
 }
@@ -280,7 +280,7 @@ int jspal_process_kill(JSPal *opaque, int pid, int sig)
     (void)opaque;
     (void)sig; /* no Windows equivalent of arbitrary signal delivery */
 
-    h = proc_table_find((DWORD)pid);
+    h = procTableFind((DWORD)pid);
     owned = (h != NULL);
     if (!owned) {
         h = OpenProcess(PROCESS_TERMINATE, FALSE, (DWORD)pid);
@@ -305,47 +305,47 @@ int jspal_process_kill(JSPal *opaque, int pid, int sig)
 #endif
 
 /* execvpe is not available on non GNU systems */
-static int my_execvpe(const char *filename, char **argv, char **envp)
+static int myExecvpe(const char *filename, char **argumentValues, char **envp)
 {
     char *path, *p, *p_next, *p1;
-    char buf[PATH_MAX];
-    size_t filename_len, path_len;
-    BOOL eacces_error;
+    char buffer[PATH_MAX];
+    size_t filenameLength, pathLength;
+    BOOL eaccesError;
 
-    filename_len = strlen(filename);
-    if (filename_len == 0) {
+    filenameLength = strlen(filename);
+    if (filenameLength == 0) {
         errno = ENOENT;
         return -1;
     }
     if (strchr(filename, '/'))
-        return execve(filename, argv, envp);
+        return execve(filename, argumentValues, envp);
 
     path = getenv("PATH");
     if (!path)
         path = (char *)"/bin:/usr/bin";
-    eacces_error = FALSE;
+    eaccesError = FALSE;
     for (p = path; p != NULL; p = p_next) {
         p1 = strchr(p, ':');
         if (!p1) {
             p_next = NULL;
-            path_len = strlen(p);
+            pathLength = strlen(p);
         } else {
             p_next = p1 + 1;
-            path_len = p1 - p;
+            pathLength = p1 - p;
         }
         /* path too long */
-        if ((path_len + 1 + filename_len + 1) > PATH_MAX)
+        if ((pathLength + 1 + filenameLength + 1) > PATH_MAX)
             continue;
-        memcpy(buf, p, path_len);
-        buf[path_len] = '/';
-        memcpy(buf + path_len + 1, filename, filename_len);
-        buf[path_len + 1 + filename_len] = '\0';
+        memcpy(buffer, p, pathLength);
+        buffer[pathLength] = '/';
+        memcpy(buffer + pathLength + 1, filename, filenameLength);
+        buffer[pathLength + 1 + filenameLength] = '\0';
 
-        execve(buf, argv, envp);
+        execve(buffer, argumentValues, envp);
 
         switch (errno) {
         case EACCES:
-            eacces_error = TRUE;
+            eaccesError = TRUE;
             break;
         case ENOENT:
         case ENOTDIR:
@@ -354,16 +354,16 @@ static int my_execvpe(const char *filename, char **argv, char **envp)
             return -1;
         }
     }
-    if (eacces_error)
+    if (eaccesError)
         errno = EACCES;
     return -1;
 }
 
 int jspal_process_spawn(JSPal *opaque, const char *file,
-                               char *const argv[], char *const envp[],
-                               const char *cwd, const int std_fds[3],
-                               int use_path, uint32_t uid, uint32_t gid,
-                               int *out_pid)
+                               char *const argumentValues[], char *const envp[],
+                               const char *cwd, const int stdFds[3],
+                               int usePath, uint32_t uid, uint32_t gid,
+                               int *outPid)
 {
     int pid, i;
 
@@ -375,8 +375,8 @@ int jspal_process_spawn(JSPal *opaque, const char *file,
     if (pid == 0) {
         /* child */
         for (i = 0; i < 3; i++) {
-            if (std_fds[i] != i) {
-                if (dup2(std_fds[i], i) < 0)
+            if (stdFds[i] != i) {
+                if (dup2(stdFds[i], i) < 0)
                     _exit(127);
             }
         }
@@ -392,8 +392,8 @@ int jspal_process_spawn(JSPal *opaque, const char *file,
                https://stackoverflow.com/questions/73229353/
                https://stackoverflow.com/questions/899038/#918469
              */
-            int fd_max = min_int(sysconf(_SC_OPEN_MAX), 1024);
-            for (i = 3; i < fd_max; i++)
+            int functionDefinitionMaximum = minimumInt(sysconf(_SC_OPEN_MAX), 1024);
+            for (i = 3; i < functionDefinitionMaximum; i++)
                 close(i);
         }
 #endif
@@ -410,26 +410,26 @@ int jspal_process_spawn(JSPal *opaque, const char *file,
                 _exit(127);
         }
         if (!file)
-            file = argv[0];
-        if (use_path)
-            my_execvpe(file, (char **)argv, (char **)envp);
+            file = argumentValues[0];
+        if (usePath)
+            myExecvpe(file, (char **)argumentValues, (char **)envp);
         else
-            execve(file, (char *const *)argv, (char *const *)envp);
+            execve(file, (char *const *)argumentValues, (char *const *)envp);
         _exit(127);
     }
-    *out_pid = pid;
+    *outPid = pid;
     return 0;
 }
 
 int jspal_process_wait(JSPal *opaque, int pid, int options, int *pstatus)
 {
-    int ret;
+    int returnValue;
 
     (void)opaque;
-    ret = waitpid(pid, pstatus, options);
-    if (ret < 0)
+    returnValue = waitpid(pid, pstatus, options);
+    if (returnValue < 0)
         return -errno;
-    return ret;
+    return returnValue;
 }
 
 int jspal_process_kill(JSPal *opaque, int pid, int sig)

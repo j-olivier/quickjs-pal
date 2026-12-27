@@ -54,65 +54,65 @@ typedef enum {
 } TIEra;
 
 /* Calendar names array (order matches CalendarType enum) */
-extern const CString ti_calendar_names[];
+extern const CString tiCalendarNames[];
 
 /* Calendar string <-> enum conversions */
-CalendarType ti_calendar_string_to_enum(const char *str);
-const char *ti_calendar_enum_to_string(CalendarType cal);
-CString ti_calendar_name(CalendarType cal);
+CalendarType tiCalendarStringToEnum(const char *str);
+const char *tiCalendarEnumToString(CalendarType cal);
+CString tiCalendarName(CalendarType cal);
 
 /* ISO month days table */
-extern const int ti_iso_month_days[];
+extern const int tiIsoMonthDays[];
 
 /* Related Gregorian year for Chinese/Dangi dates */
-int ti_chinese_related_year(CalendarType cal, int iso_year, int iso_month, int iso_day);
+int tiChineseRelatedYear(CalendarType cal, int isoYear, int isoMonth, int isoDay);
 
 /* Calendar date conversion */
-int ti_calendar_date_to_iso(CalendarType cal, int cal_year, int cal_month, int cal_day,
-                             int *iso_year, int *iso_month, int *iso_day);
-int ti_iso_to_calendar_date(CalendarType cal, int iso_year, int iso_month, int iso_day,
-                             int *cal_year, int *cal_month, int *cal_day);
+int tiCalendarDateToIso(CalendarType cal, int calendarYear, int calendarMonth, int calendarDay,
+                             int *isoYear, int *isoMonth, int *isoDay);
+int tiIsoToCalendarDate(CalendarType cal, int isoYear, int isoMonth, int isoDay,
+                             int *calendarYear, int *calendarMonth, int *calendarDay);
 
 /* Era functions */
-int ti_calendar_requires_era(CalendarType cal);
-void ti_calendar_era_and_era_year(CalendarType cal, int iso_year, int iso_month, int iso_day,
-                                   int cal_year, TIEra *era, int *era_year);
-TIEra ti_string_to_era(const char *era);
-const char *ti_era_to_string(TIEra era);
-CString ti_era_name(TIEra era);
-int ti_calendar_validate_month_code(CalendarType cal, int month_from_code, int has_l);
-int ti_calendar_era_to_iso_year(CalendarType cal, TIEra era, int eraYear, int *iso_year);
-int ti_calendar_era_to_calendar_year(CalendarType cal, TIEra era, int eraYear, int *cal_year);
-int ti_calendar_monthday_iso_reference_date(CalendarType cal, int month, int has_l, int day,
-                                             int overflow_constrain, int overflow_year,
-                                             int *iso_year, int *iso_month, int *iso_day);
+int tiCalendarRequiresEra(CalendarType cal);
+void tiCalendarEraAndEraYear(CalendarType cal, int isoYear, int isoMonth, int isoDay,
+                                   int calendarYear, TIEra *era, int *eraYear);
+TIEra tiStringToEra(const char *era);
+const char *tiEraToString(TIEra era);
+CString tiEraName(TIEra era);
+int tiCalendarValidateMonthCode(CalendarType cal, int monthFromCode, int hasL);
+int tiCalendarEraToIsoYear(CalendarType cal, TIEra era, int eraYear, int *isoYear);
+int tiCalendarEraToCalendarYear(CalendarType cal, TIEra era, int eraYear, int *calendarYear);
+int tiCalendarMonthdayIsoReferenceDate(CalendarType cal, int month, int hasL, int day,
+                                             int overflowConstrain, int overflowYear,
+                                             int *isoYear, int *isoMonth, int *isoDay);
 
 /* Calendar property functions */
-int ti_calendar_is_leap_year(CalendarType cal, int year);
-int ti_calendar_days_in_year(CalendarType cal, int year);
-int ti_calendar_months_in_year(CalendarType cal, int year);
-int ti_calendar_days_in_month(CalendarType cal, int year, int month);
-int ti_calendar_day_of_year(CalendarType cal, int year, int month, int day);
-int ti_calendar_month_code_to_month(CalendarType cal, int year, int month_code, int has_l);
-void ti_calendar_month_to_month_code(CalendarType cal, int year, int month,
-                                      int *out_month_code, int *out_has_l);
+int tiCalendarIsLeapYear(CalendarType cal, int year);
+int tiCalendarDaysInYear(CalendarType cal, int year);
+int tiCalendarMonthsInYear(CalendarType cal, int year);
+int tiCalendarDaysInMonth(CalendarType cal, int year, int month);
+int tiCalendarDayOfYear(CalendarType cal, int year, int month, int day);
+int tiCalendarMonthCodeToMonth(CalendarType cal, int year, int monthCode, int hasL);
+void tiCalendarMonthToMonthCode(CalendarType cal, int year, int month,
+                                      int *outMonthCode, int *outHasL);
 
 /* Calendar date arithmetic */
-void ti_calendar_date_until(CalendarType cal, int one_year, int one_month, int one_day,
-                             int two_year, int two_month, int two_day,
+void tiCalendarDateUntil(CalendarType cal, int oneYear, int oneMonth, int oneDay,
+                             int twoYear, int twoMonth, int twoDay,
                              int largestUnit,
-                             int64_t *out_years, int64_t *out_months,
-                             int64_t *out_weeks, int64_t *out_days);
-void ti_calendar_date_until_with_monthcode(CalendarType cal,
-    int one_year, int one_month, int one_day,
-    int one_mc, int one_has_mc, int one_has_l,
-    int two_year, int two_month, int two_day,
-    int two_mc, int two_has_mc, int two_has_l,
+                             int64_t *outYears, int64_t *outMonths,
+                             int64_t *outWeeks, int64_t *outDays);
+void tiCalendarDateUntilWithMonthcode(CalendarType cal,
+    int oneYear, int oneMonth, int oneDay,
+    int oneMc, int oneHasMc, int oneHasL,
+    int twoYear, int twoMonth, int twoDay,
+    int twoMc, int twoHasMc, int twoHasL,
     int largestUnit,
-    int64_t *out_years, int64_t *out_months,
-    int64_t *out_weeks, int64_t *out_days);
+    int64_t *outYears, int64_t *outMonths,
+    int64_t *outWeeks, int64_t *outDays);
 /* Calendar balancing helpers */
-void pdt_balance_month_calendar(int *year, int *month, CalendarType cal);
-void pdt_balance_date_calendar(int *year, int *month, int *day, CalendarType cal);
+void plainDateTimeBalanceMonthCalendar(int *year, int *month, CalendarType cal);
+void plainDateTimeBalanceDateCalendar(int *year, int *month, int *day, CalendarType cal);
 
 #endif /* TEMPORAL_CALENDAR_H */

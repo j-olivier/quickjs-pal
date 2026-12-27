@@ -9,49 +9,49 @@
 #include "util/cutils.h"
 #include "temporal_private.h"
 
-JSClassID js_plaindatetime_class_id;
+JSClassID jsPlaindatetimeClassId;
 
-static void js_plaindatetime_finalizer(JSRuntime *rt, JSValue val)
+static void jsPlaindatetimeFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque(val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque(value, jsPlaindatetimeClassId);
     if (s)
-        rt->Free(s);
+        runtime->Free(s);
 }
 
-static const JSClassDef js_plaindatetime_class = {
+static const JSClassDef jsPlaindatetimeClass = {
     "Temporal.PlainDateTime",
-    .finalizer = js_plaindatetime_finalizer,
+    .finalizer = jsPlaindatetimeFinalizer,
 };
 
-static void pdt_get_calendar_date(JSPlainDateTimeData *s, int *cal_year, int *cal_month, int *cal_day)
+static void plainDateTimeGetCalendarDate(JSPlainDateTimeData *s, int *calendarYear, int *calendarMonth, int *calendarDay)
 {
-    ti_iso_to_calendar_date(s->calendar, s->year, s->month, s->day, cal_year, cal_month, cal_day);
+    tiIsoToCalendarDate(s->calendar, s->year, s->month, s->day, calendarYear, calendarMonth, calendarDay);
 }
 
-int pdt_is_within_limits(int year, int month, int day,
+int plainDateTimeIsWithinLimits(int year, int month, int day,
                                  int hour, int minute, int second,
                                  int millisecond, int microsecond, int nanosecond);
 
-JSValue js_create_plaindatetime(JSContext *ctx, int year, int month, int day,
+JSValue jsCreatePlaindatetime(JSContext *context, int year, int month, int day,
                                         int hour, int minute, int second,
                                         int millisecond, int microsecond, int nanosecond)
 {
-    return js_create_plaindatetime_with_calendar(ctx, year, month, day, hour, minute, second,
+    return jsCreatePlaindatetimeWithCalendar(context, year, month, day, hour, minute, second,
                                                   millisecond, microsecond, nanosecond, CAL_ISO8601);
 }
 
-static JSValue js_create_plaindatetime_with_calendar2(JSContext *ctx, JSValueConst new_target, int year, int month, int day,
+static JSValue jsCreatePlaindatetimeWithCalendar2(JSContext *context, JSValueConst new_target, int year, int month, int day,
                                                       int hour, int minute, int second,
                                                       int millisecond, int microsecond, int nanosecond,
                                                       CalendarType calendar)
 {
     JSPlainDateTimeData *s;
-    JSValue obj;
-    if (!pdt_is_within_limits(year, month, day, hour, minute, second,
+    JSValue object;
+    if (!plainDateTimeIsWithinLimits(year, month, day, hour, minute, second,
                               millisecond, microsecond, nanosecond)) {
-        return ctx->ThrowRangeError("PlainDateTime outside valid ISO range");
+        return context->ThrowRangeError("PlainDateTime outside valid ISO range");
     }
-    s = (JSPlainDateTimeData*)js_mallocz(ctx, sizeof(*s));
+    s = (JSPlainDateTimeData*)jsMallocz(context, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
     s->year = year;
@@ -64,52 +64,52 @@ static JSValue js_create_plaindatetime_with_calendar2(JSContext *ctx, JSValueCon
     s->microsecond = microsecond;
     s->nanosecond = nanosecond;
     s->calendar = calendar;
-    obj = ctx->CreateFromConstructor(new_target, js_plaindatetime_class_id);
-    if (JS_IsException(obj)) {
-        js_free(ctx, s);
+    object = context->CreateFromConstructor(new_target, jsPlaindatetimeClassId);
+    if (JS_IsException(object)) {
+        jsFree(context, s);
         return JS_EXCEPTION;
     }
-    JS_SetOpaque(obj, s);
-    return obj;
+    JS_SetOpaque(object, s);
+    return object;
 }
 
-JSValue js_create_plaindatetime_with_calendar(JSContext *ctx, int year, int month, int day,
+JSValue jsCreatePlaindatetimeWithCalendar(JSContext *context, int year, int month, int day,
                                                 int hour, int minute, int second,
                                                 int millisecond, int microsecond, int nanosecond,
                                                 CalendarType calendar)
 {
-    return js_create_plaindatetime_with_calendar2(ctx, JS_UNDEFINED, year, month, day, hour, minute, second,
+    return jsCreatePlaindatetimeWithCalendar2(context, JS_UNDEFINED, year, month, day, hour, minute, second,
                                                   millisecond, microsecond, nanosecond, calendar);
 }
 
-static JSValue ti_create_plaindatetime_from_fields(JSContext *ctx, TIPreparedFields *fields,
-                                             int overflow_constrain)
+static JSValue tiCreatePlaindatetimeFromFields(JSContext *context, TIPreparedFields *fields,
+                                             int overflowConstrain)
 {
     int year, month, day, hour, minute, second, ms, us, ns;
 
-    if (ti_resolve_date_from_fields(ctx, fields, overflow_constrain, &year, &month, &day, 1) < 0)
+    if (tiResolveDateFromFields(context, fields, overflowConstrain, &year, &month, &day, 1) < 0)
         return JS_EXCEPTION;
 
-    hour = (fields->present_mask & TI_FIELD_HOUR) ? fields->hour : 0;
-    minute = (fields->present_mask & TI_FIELD_MINUTE) ? fields->minute : 0;
-    second = (fields->present_mask & TI_FIELD_SECOND) ? fields->second : 0;
-    ms = (fields->present_mask & TI_FIELD_MILLISECOND) ? fields->millisecond : 0;
-    us = (fields->present_mask & TI_FIELD_MICROSECOND) ? fields->microsecond : 0;
-    ns = (fields->present_mask & TI_FIELD_NANOSECOND) ? fields->nanosecond : 0;
+    hour = (fields->presentMask & TI_FIELD_HOUR) ? fields->hour : 0;
+    minute = (fields->presentMask & TI_FIELD_MINUTE) ? fields->minute : 0;
+    second = (fields->presentMask & TI_FIELD_SECOND) ? fields->second : 0;
+    ms = (fields->presentMask & TI_FIELD_MILLISECOND) ? fields->millisecond : 0;
+    us = (fields->presentMask & TI_FIELD_MICROSECOND) ? fields->microsecond : 0;
+    ns = (fields->presentMask & TI_FIELD_NANOSECOND) ? fields->nanosecond : 0;
 
-    if (!overflow_constrain) {
+    if (!overflowConstrain) {
         if (hour < 0 || hour > 23)
-            return ctx->ThrowRangeError("invalid hour");
+            return context->ThrowRangeError("invalid hour");
         if (minute < 0 || minute > 59)
-            return ctx->ThrowRangeError("invalid minute");
+            return context->ThrowRangeError("invalid minute");
         if (second < 0 || second > 59)
-            return ctx->ThrowRangeError("invalid second");
+            return context->ThrowRangeError("invalid second");
         if (ms < 0 || ms > 999)
-            return ctx->ThrowRangeError("invalid millisecond");
+            return context->ThrowRangeError("invalid millisecond");
         if (us < 0 || us > 999)
-            return ctx->ThrowRangeError("invalid microsecond");
+            return context->ThrowRangeError("invalid microsecond");
         if (ns < 0 || ns > 999)
-            return ctx->ThrowRangeError("invalid nanosecond");
+            return context->ThrowRangeError("invalid nanosecond");
     } else {
         if (hour > 23) hour = 23; else if (hour < 0) hour = 0;
         if (minute > 59) minute = 59; else if (minute < 0) minute = 0;
@@ -120,38 +120,38 @@ static JSValue ti_create_plaindatetime_from_fields(JSContext *ctx, TIPreparedFie
     }
 
     {
-        int iso_y, iso_m, iso_d;
-        ti_calendar_date_to_iso(fields->calendar, year, month, day, &iso_y, &iso_m, &iso_d);
-        year = iso_y; month = iso_m; day = iso_d;
+        int isoY, isoM, isoDirect;
+        tiCalendarDateToIso(fields->calendar, year, month, day, &isoY, &isoM, &isoDirect);
+        year = isoY; month = isoM; day = isoDirect;
     }
-    return js_create_plaindatetime_with_calendar(ctx, year, month, day, hour, minute, second, ms, us, ns, fields->calendar);
+    return jsCreatePlaindatetimeWithCalendar(context, year, month, day, hour, minute, second, ms, us, ns, fields->calendar);
 }
 
-static void pdt_balance_date(int *year, int *month, int *day);
+static void plainDateTimeBalanceDate(int *year, int *month, int *day);
 
-static int pdt_is_valid_date(int year, int month, int day)
+static int plainDateTimeIsValidDate(int year, int month, int day)
 {
     if (month < 1 || month > 12)
         return 0;
-    if (day < 1 || day > pd_days_in_month(year, month))
+    if (day < 1 || day > plainDateDaysInMonth(year, month))
         return 0;
     return 1;
 }
 
-static int pdt_is_valid_date_for_calendar(int year, int month, int day, CalendarType cal)
+static int plainDateTimeIsValidDateForCalendar(int year, int month, int day, CalendarType cal)
 {
-    int max_month = (cal == CAL_ISO8601 || cal == CAL_GREGORY) ? 12 : ti_calendar_months_in_year(cal, year);
-    if (month < 1 || month > max_month)
+    int maximumMonth = (cal == CAL_ISO8601 || cal == CAL_GREGORY) ? 12 : tiCalendarMonthsInYear(cal, year);
+    if (month < 1 || month > maximumMonth)
         return 0;
     {
-        int dim = (cal == CAL_ISO8601 || cal == CAL_GREGORY) ? pd_days_in_month(year, month) : ti_calendar_days_in_month(cal, year, month);
+        int dim = (cal == CAL_ISO8601 || cal == CAL_GREGORY) ? plainDateDaysInMonth(year, month) : tiCalendarDaysInMonth(cal, year, month);
         if (day < 1 || day > dim)
             return 0;
     }
     return 1;
 }
 
-static int pdt_is_valid_time(int hour, int minute, int second,
+static int plainDateTimeIsValidTime(int hour, int minute, int second,
                               int millisecond, int microsecond, int nanosecond)
 {
     if (hour < 0 || hour > 23)
@@ -170,7 +170,7 @@ static int pdt_is_valid_time(int hour, int minute, int second,
 }
 
 /* PlainDateTime limits: -271821-04-19T00:00:00.000000001 to +275760-09-13T23:59:59.999999999 */
-int pdt_is_within_limits(int year, int month, int day,
+int plainDateTimeIsWithinLimits(int year, int month, int day,
                                  int hour, int minute, int second,
                                  int millisecond, int microsecond, int nanosecond)
 {
@@ -201,21 +201,21 @@ int pdt_is_within_limits(int year, int month, int day,
     return 1;
 }
 
-static int pdt_to_integer_with_truncation(JSContext *ctx, JSValueConst val, int *pres)
+static int plainDateTimeToIntegerWithTruncation(JSContext *context, JSValueConst value, int *pres)
 {
     double d;
-    if (JS_IsUndefined(val)) {
+    if (JS_IsUndefined(value)) {
         *pres = 0;
         return 0;
     }
-    if (ctx->ToFloat64(&d, val))
+    if (context->ToFloat64(&d, value))
         return -1;
     if (!isfinite(d)) {
-        ctx->ThrowRangeError("value must be an integer");
+        context->ThrowRangeError("value must be an integer");
         return -1;
     }
     if (d < INT32_MIN || d > INT32_MAX) {
-        ctx->ThrowRangeError("value out of range");
+        context->ThrowRangeError("value out of range");
         return -1;
     }
     *pres = (int)(d < 0 ? ceil(d) : floor(d));
@@ -223,52 +223,52 @@ static int pdt_to_integer_with_truncation(JSContext *ctx, JSValueConst val, int 
 }
 
 /* Temporal.PlainDateTime constructor */
-static JSValue js_plaindatetime_constructor(JSContext *ctx, JSValueConst new_target,
-                                             int argc, JSValueConst *argv)
+static JSValue jsPlaindatetimeConstructor(JSContext *context, JSValueConst new_target,
+                                             int argumentCount, JSValueConst *argumentValues)
 {
     int year, month, day, hour = 0, minute = 0, second = 0;
     int millisecond = 0, microsecond = 0, nanosecond = 0;
     CalendarType calendar = CAL_ISO8601;
-    if (JS_IsUndefined(argv[0])) {
-        ctx->ThrowRangeError("value must be an integer");
+    if (JS_IsUndefined(argumentValues[0])) {
+        context->ThrowRangeError("value must be an integer");
         return JS_EXCEPTION;
     }
-    if (pdt_to_integer_with_truncation(ctx, argv[0], &year) < 0)
+    if (plainDateTimeToIntegerWithTruncation(context, argumentValues[0], &year) < 0)
         return JS_EXCEPTION;
-    if (JS_IsUndefined(argv[1])) {
-        ctx->ThrowRangeError("value must be an integer");
-        return JS_EXCEPTION;
-    }
-    if (pdt_to_integer_with_truncation(ctx, argv[1], &month) < 0)
-        return JS_EXCEPTION;
-    if (JS_IsUndefined(argv[2])) {
-        ctx->ThrowRangeError("value must be an integer");
+    if (JS_IsUndefined(argumentValues[1])) {
+        context->ThrowRangeError("value must be an integer");
         return JS_EXCEPTION;
     }
-    if (pdt_to_integer_with_truncation(ctx, argv[2], &day) < 0)
+    if (plainDateTimeToIntegerWithTruncation(context, argumentValues[1], &month) < 0)
         return JS_EXCEPTION;
-    if (argc > 3 && pdt_to_integer_with_truncation(ctx, argv[3], &hour) < 0)
+    if (JS_IsUndefined(argumentValues[2])) {
+        context->ThrowRangeError("value must be an integer");
         return JS_EXCEPTION;
-    if (argc > 4 && pdt_to_integer_with_truncation(ctx, argv[4], &minute) < 0)
+    }
+    if (plainDateTimeToIntegerWithTruncation(context, argumentValues[2], &day) < 0)
         return JS_EXCEPTION;
-    if (argc > 5 && pdt_to_integer_with_truncation(ctx, argv[5], &second) < 0)
+    if (argumentCount > 3 && plainDateTimeToIntegerWithTruncation(context, argumentValues[3], &hour) < 0)
         return JS_EXCEPTION;
-    if (argc > 6 && pdt_to_integer_with_truncation(ctx, argv[6], &millisecond) < 0)
+    if (argumentCount > 4 && plainDateTimeToIntegerWithTruncation(context, argumentValues[4], &minute) < 0)
         return JS_EXCEPTION;
-    if (argc > 7 && pdt_to_integer_with_truncation(ctx, argv[7], &microsecond) < 0)
+    if (argumentCount > 5 && plainDateTimeToIntegerWithTruncation(context, argumentValues[5], &second) < 0)
         return JS_EXCEPTION;
-    if (argc > 8 && pdt_to_integer_with_truncation(ctx, argv[8], &nanosecond) < 0)
+    if (argumentCount > 6 && plainDateTimeToIntegerWithTruncation(context, argumentValues[6], &millisecond) < 0)
         return JS_EXCEPTION;
-    if (!pdt_is_valid_date(year, month, day))
-        return ctx->ThrowRangeError("invalid PlainDateTime date");
-    if (!pdt_is_valid_time(hour, minute, second, millisecond, microsecond, nanosecond))
-        return ctx->ThrowRangeError("invalid PlainDateTime time");
-    if (argc > 9) {
-        int cal_res = ti_validate_constructor_calendar(ctx, argv[9], &calendar);
-        if (cal_res < 0)
+    if (argumentCount > 7 && plainDateTimeToIntegerWithTruncation(context, argumentValues[7], &microsecond) < 0)
+        return JS_EXCEPTION;
+    if (argumentCount > 8 && plainDateTimeToIntegerWithTruncation(context, argumentValues[8], &nanosecond) < 0)
+        return JS_EXCEPTION;
+    if (!plainDateTimeIsValidDate(year, month, day))
+        return context->ThrowRangeError("invalid PlainDateTime date");
+    if (!plainDateTimeIsValidTime(hour, minute, second, millisecond, microsecond, nanosecond))
+        return context->ThrowRangeError("invalid PlainDateTime time");
+    if (argumentCount > 9) {
+        int calendarResult = tiValidateConstructorCalendar(context, argumentValues[9], &calendar);
+        if (calendarResult < 0)
             return JS_EXCEPTION;
     }
-    return js_create_plaindatetime_with_calendar2(ctx, new_target, year, month, day, hour, minute, second,
+    return jsCreatePlaindatetimeWithCalendar2(context, new_target, year, month, day, hour, minute, second,
                                                   millisecond, microsecond, nanosecond, calendar);
 }
 
@@ -285,46 +285,46 @@ enum {
     PLAINDATETIME_NANOSECOND,
 };
 
-static JSValue js_plaindatetime_get_field(JSContext *ctx, JSValueConst this_val, int magic)
+static JSValue jsPlaindatetimeGetField(JSContext *context, JSValueConst thisValue, int magic)
 {
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
-    int cal_y, cal_m, cal_d;
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
+    int calendarY, calendarM, calendarDirect;
     if (!s)
         return JS_EXCEPTION;
-    pdt_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
+    plainDateTimeGetCalendarDate(s, &calendarY, &calendarM, &calendarDirect);
     switch (magic) {
-    case PLAINDATETIME_YEAR: return ctx->NewInt32(cal_y);
-    case PLAINDATETIME_MONTH: return ctx->NewInt32(cal_m);
-    case PLAINDATETIME_DAY: return ctx->NewInt32(cal_d);
-    case PLAINDATETIME_HOUR: return ctx->NewInt32(s->hour);
-    case PLAINDATETIME_MINUTE: return ctx->NewInt32(s->minute);
-    case PLAINDATETIME_SECOND: return ctx->NewInt32(s->second);
-    case PLAINDATETIME_MILLISECOND: return ctx->NewInt32(s->millisecond);
-    case PLAINDATETIME_MICROSECOND: return ctx->NewInt32(s->microsecond);
-    case PLAINDATETIME_NANOSECOND: return ctx->NewInt32(s->nanosecond);
+    case PLAINDATETIME_YEAR: return context->NewInt32(calendarY);
+    case PLAINDATETIME_MONTH: return context->NewInt32(calendarM);
+    case PLAINDATETIME_DAY: return context->NewInt32(calendarDirect);
+    case PLAINDATETIME_HOUR: return context->NewInt32(s->hour);
+    case PLAINDATETIME_MINUTE: return context->NewInt32(s->minute);
+    case PLAINDATETIME_SECOND: return context->NewInt32(s->second);
+    case PLAINDATETIME_MILLISECOND: return context->NewInt32(s->millisecond);
+    case PLAINDATETIME_MICROSECOND: return context->NewInt32(s->microsecond);
+    case PLAINDATETIME_NANOSECOND: return context->NewInt32(s->nanosecond);
     default: return JS_UNDEFINED;
     }
 }
 
-static JSValue js_plaindatetime_get_monthCode(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plaindatetime_get_monthCode(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
-    int cal_y, cal_m, cal_d;
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
+    int calendarY, calendarM, calendarDirect;
     if (!s)
         return JS_EXCEPTION;
-    pdt_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    return ti_get_month_code(ctx, s->calendar, cal_y, cal_m);
+    plainDateTimeGetCalendarDate(s, &calendarY, &calendarM, &calendarDirect);
+    return tiGetMonthCode(context, s->calendar, calendarY, calendarM);
 }
 
-static JSValue js_plaindatetime_get_calendarId(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plaindatetime_get_calendarId(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewString(ti_calendar_name(s->calendar));
+    return context->NewString(tiCalendarName(s->calendar));
 }
 
-static int pdt_day_of_week(int year, int month, int day)
+static int plainDateTimeDayOfWeek(int year, int month, int day)
 {
     int a = (14 - month) / 12;
     int y = year - a;
@@ -333,16 +333,16 @@ static int pdt_day_of_week(int year, int month, int day)
     return (d == 0) ? 7 : d;
 }
 
-static void pdt_iso_week(int year, int month, int day, int *weekYear, int *weekNumber)
+static void plainDateTimeIsoWeek(int year, int month, int day, int *weekYear, int *weekNumber)
 {
-    int dow = pdt_day_of_week(year, month, day);
-    int ordinal = pd_day_of_year(year, month, day);
+    int dow = plainDateTimeDayOfWeek(year, month, day);
+    int ordinal = plainDateDayOfYear(year, month, day);
     int thursdayOrdinal = ordinal + (4 - dow);
     int y = year;
-    int daysInY = pd_is_leap_year(y) ? 366 : 365;
+    int daysInY = plainDateIsLeapYear(y) ? 366 : 365;
     if (thursdayOrdinal <= 0) {
         y = year - 1;
-        daysInY = pd_is_leap_year(y) ? 366 : 365;
+        daysInY = plainDateIsLeapYear(y) ? 366 : 365;
         thursdayOrdinal += daysInY;
     } else if (thursdayOrdinal > daysInY) {
         thursdayOrdinal -= daysInY;
@@ -352,191 +352,191 @@ static void pdt_iso_week(int year, int month, int day, int *weekYear, int *weekN
     *weekNumber = (thursdayOrdinal - 1) / 7 + 1;
 }
 
-static JSValue js_plaindatetime_get_era(JSContext *ctx, JSValueConst this_val)
+static JSValue jsPlaindatetimeGetEra(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
     TIEra era;
-    int dummy_era_year;
-    int cal_y, cal_m, cal_d;
+    int dummyEraYear;
+    int calendarY, calendarM, calendarDirect;
     if (!s)
         return JS_EXCEPTION;
     if (s->calendar == CAL_ISO8601)
         return JS_UNDEFINED;
-    pdt_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    ti_calendar_era_and_era_year(s->calendar, s->year, s->month, s->day, cal_y, &era, &dummy_era_year);
+    plainDateTimeGetCalendarDate(s, &calendarY, &calendarM, &calendarDirect);
+    tiCalendarEraAndEraYear(s->calendar, s->year, s->month, s->day, calendarY, &era, &dummyEraYear);
     if (era != TI_ERA_UNKNOWN)
-        return ctx->NewString(ti_era_name(era));
+        return context->NewString(tiEraName(era));
     return JS_UNDEFINED;
 }
 
-static JSValue js_plaindatetime_get_eraYear(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plaindatetime_get_eraYear(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
-    int era_year;
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
+    int eraYear;
     TIEra era;
-    int cal_y, cal_m, cal_d;
+    int calendarY, calendarM, calendarDirect;
     if (!s)
         return JS_EXCEPTION;
     if (s->calendar == CAL_ISO8601)
         return JS_UNDEFINED;
-    pdt_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    ti_calendar_era_and_era_year(s->calendar, s->year, s->month, s->day, cal_y, &era, &era_year);
+    plainDateTimeGetCalendarDate(s, &calendarY, &calendarM, &calendarDirect);
+    tiCalendarEraAndEraYear(s->calendar, s->year, s->month, s->day, calendarY, &era, &eraYear);
     if (era != TI_ERA_UNKNOWN)
-        return ctx->NewInt32(era_year);
+        return context->NewInt32(eraYear);
     return JS_UNDEFINED;
 }
 
-static JSValue js_plaindatetime_get_inLeapYear(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plaindatetime_get_inLeapYear(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
-    int cal_y, cal_m, cal_d;
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
+    int calendarY, calendarM, calendarDirect;
     if (!s)
         return JS_EXCEPTION;
-    pdt_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    return ctx->NewBool(ti_calendar_is_leap_year(s->calendar, cal_y));
+    plainDateTimeGetCalendarDate(s, &calendarY, &calendarM, &calendarDirect);
+    return context->NewBool(tiCalendarIsLeapYear(s->calendar, calendarY));
 }
 
-static JSValue js_plaindatetime_get_daysInMonth(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plaindatetime_get_daysInMonth(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
-    int cal_y, cal_m, cal_d;
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
+    int calendarY, calendarM, calendarDirect;
     if (!s)
         return JS_EXCEPTION;
-    pdt_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    return ctx->NewInt32(ti_calendar_days_in_month(s->calendar, cal_y, cal_m));
+    plainDateTimeGetCalendarDate(s, &calendarY, &calendarM, &calendarDirect);
+    return context->NewInt32(tiCalendarDaysInMonth(s->calendar, calendarY, calendarM));
 }
 
-static JSValue js_plaindatetime_get_daysInYear(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plaindatetime_get_daysInYear(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
-    int cal_y, cal_m, cal_d;
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
+    int calendarY, calendarM, calendarDirect;
     if (!s)
         return JS_EXCEPTION;
-    pdt_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    return ctx->NewInt32(ti_calendar_days_in_year(s->calendar, cal_y));
+    plainDateTimeGetCalendarDate(s, &calendarY, &calendarM, &calendarDirect);
+    return context->NewInt32(tiCalendarDaysInYear(s->calendar, calendarY));
 }
 
-static JSValue js_plaindatetime_get_daysInWeek(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plaindatetime_get_daysInWeek(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewInt32(7);
+    return context->NewInt32(7);
 }
 
-static JSValue js_plaindatetime_get_monthsInYear(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plaindatetime_get_monthsInYear(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
-    int cal_y, cal_m, cal_d;
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
+    int calendarY, calendarM, calendarDirect;
     if (!s)
         return JS_EXCEPTION;
-    pdt_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    return ctx->NewInt32(ti_calendar_months_in_year(s->calendar, cal_y));
+    plainDateTimeGetCalendarDate(s, &calendarY, &calendarM, &calendarDirect);
+    return context->NewInt32(tiCalendarMonthsInYear(s->calendar, calendarY));
 }
 
-static JSValue js_plaindatetime_get_dayOfYear(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plaindatetime_get_dayOfYear(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
-    int cal_y, cal_m, cal_d;
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
+    int calendarY, calendarM, calendarDirect;
     if (!s)
         return JS_EXCEPTION;
-    pdt_get_calendar_date(s, &cal_y, &cal_m, &cal_d);
-    return ctx->NewInt32(ti_calendar_day_of_year(s->calendar, cal_y, cal_m, cal_d));
+    plainDateTimeGetCalendarDate(s, &calendarY, &calendarM, &calendarDirect);
+    return context->NewInt32(tiCalendarDayOfYear(s->calendar, calendarY, calendarM, calendarDirect));
 }
 
-static JSValue js_plaindatetime_get_dayOfWeek(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plaindatetime_get_dayOfWeek(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewInt32(pdt_day_of_week(s->year, s->month, s->day));
+    return context->NewInt32(plainDateTimeDayOfWeek(s->year, s->month, s->day));
 }
 
-static JSValue js_plaindatetime_get_weekOfYear(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plaindatetime_get_weekOfYear(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
     int weekYear, weekNumber;
     if (!s)
         return JS_EXCEPTION;
     if (s->calendar != CAL_ISO8601)
         return JS_UNDEFINED;
-    pdt_iso_week(s->year, s->month, s->day, &weekYear, &weekNumber);
-    return ctx->NewInt32(weekNumber);
+    plainDateTimeIsoWeek(s->year, s->month, s->day, &weekYear, &weekNumber);
+    return context->NewInt32(weekNumber);
 }
 
-static JSValue js_plaindatetime_get_yearOfWeek(JSContext *ctx, JSValueConst this_val)
+static JSValue js_plaindatetime_get_yearOfWeek(JSContext *context, JSValueConst thisValue)
 {
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
     int weekYear, weekNumber;
     if (!s)
         return JS_EXCEPTION;
     if (s->calendar != CAL_ISO8601)
         return JS_UNDEFINED;
-    pdt_iso_week(s->year, s->month, s->day, &weekYear, &weekNumber);
-    return ctx->NewInt64(weekYear);
+    plainDateTimeIsoWeek(s->year, s->month, s->day, &weekYear, &weekNumber);
+    return context->NewInt64(weekYear);
 }
 
 /* Temporal.PlainDateTime.prototype.equals */
-static JSValue js_plaindatetime_from(JSContext *ctx, JSValueConst this_val,
-                                      int argc, JSValueConst *argv);
+static JSValue jsPlaindatetimeFrom(JSContext *context, JSValueConst thisValue,
+                                      int argumentCount, JSValueConst *argumentValues);
 
-static JSValue js_plaindatetime_equals(JSContext *ctx, JSValueConst this_val,
-                                        int argc, JSValueConst *argv)
+static JSValue jsPlaindatetimeEquals(JSContext *context, JSValueConst thisValue,
+                                        int argumentCount, JSValueConst *argumentValues)
 {
-    (void)this_val;
-    (void)argc;
+    (void)thisValue;
+    (void)argumentCount;
     JSPlainDateTimeData *s, *other;
-    JSValue other_val;
-    s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
+    JSValue otherValue;
+    s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
     if (!s)
         return JS_EXCEPTION;
-    if (JS_IsNumber(argv[0]) || JS_IsUndefined(argv[0]) || JS_IsNull(argv[0]) ||
-        JS_IsBool(argv[0]) || ctx->IsBigInt(argv[0]))
-        return ctx->ThrowTypeError("invalid PlainDateTime");
-    other_val = js_plaindatetime_from(ctx, JS_UNDEFINED, 1, argv);
-    if (JS_IsException(other_val))
+    if (JS_IsNumber(argumentValues[0]) || JS_IsUndefined(argumentValues[0]) || JS_IsNull(argumentValues[0]) ||
+        JS_IsBool(argumentValues[0]) || context->IsBigInt(argumentValues[0]))
+        return context->ThrowTypeError("invalid PlainDateTime");
+    otherValue = jsPlaindatetimeFrom(context, JS_UNDEFINED, 1, argumentValues);
+    if (JS_IsException(otherValue))
         return JS_EXCEPTION;
-    other = (JSPlainDateTimeData*)JS_GetOpaque(other_val, js_plaindatetime_class_id);
+    other = (JSPlainDateTimeData*)JS_GetOpaque(otherValue, jsPlaindatetimeClassId);
     if (!other) {
-        ctx->FreeValue(other_val);
-        return ctx->NewBool(0);
+        context->FreeValue(otherValue);
+        return context->NewBool(0);
     }
     {
-        int res = s->year == other->year && s->month == other->month &&
+        int result = s->year == other->year && s->month == other->month &&
                   s->day == other->day && s->hour == other->hour &&
                   s->minute == other->minute && s->second == other->second &&
                   s->millisecond == other->millisecond &&
                   s->microsecond == other->microsecond &&
                   s->nanosecond == other->nanosecond &&
                   s->calendar == other->calendar;
-        ctx->FreeValue(other_val);
-        return ctx->NewBool(res);
+        context->FreeValue(otherValue);
+        return context->NewBool(result);
     }
 }
 
 /* Temporal.PlainDateTime.compare */
-static JSValue js_plaindatetime_compare(JSContext *ctx, JSValueConst this_val,
-                                         int argc, JSValueConst *argv)
+static JSValue jsPlaindatetimeCompare(JSContext *context, JSValueConst thisValue,
+                                         int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    (void)this_val;
+    (void)argumentCount;
+    (void)thisValue;
     JSPlainDateTimeData *s1, *s2;
     JSValue v1, v2;
     int cmp;
-    v1 = js_plaindatetime_from(ctx, JS_UNDEFINED, 1, argv);
+    v1 = jsPlaindatetimeFrom(context, JS_UNDEFINED, 1, argumentValues);
     if (JS_IsException(v1))
         return JS_EXCEPTION;
-    v2 = js_plaindatetime_from(ctx, JS_UNDEFINED, 1, argv + 1);
+    v2 = jsPlaindatetimeFrom(context, JS_UNDEFINED, 1, argumentValues + 1);
     if (JS_IsException(v2)) {
-        ctx->FreeValue(v1);
+        context->FreeValue(v1);
         return JS_EXCEPTION;
     }
-    s1 = (JSPlainDateTimeData*)JS_GetOpaque(v1, js_plaindatetime_class_id);
-    s2 = (JSPlainDateTimeData*)JS_GetOpaque(v2, js_plaindatetime_class_id);
+    s1 = (JSPlainDateTimeData*)JS_GetOpaque(v1, jsPlaindatetimeClassId);
+    s2 = (JSPlainDateTimeData*)JS_GetOpaque(v2, jsPlaindatetimeClassId);
     if (!s1 || !s2) {
-        ctx->FreeValue(v1);
-        ctx->FreeValue(v2);
-        return ctx->ThrowTypeError("compare arguments must be PlainDateTime objects");
+        context->FreeValue(v1);
+        context->FreeValue(v2);
+        return context->ThrowTypeError("compare arguments must be PlainDateTime objects");
     }
     if (s1->year != s2->year)
         cmp = s1->year < s2->year ? -1 : 1;
@@ -558,54 +558,54 @@ static JSValue js_plaindatetime_compare(JSContext *ctx, JSValueConst this_val,
         cmp = s1->nanosecond < s2->nanosecond ? -1 : 1;
     else
         cmp = 0;
-    ctx->FreeValue(v1);
-    ctx->FreeValue(v2);
-    return ctx->NewInt32(cmp);
+    context->FreeValue(v1);
+    context->FreeValue(v2);
+    return context->NewInt32(cmp);
 }
 
 /* Format PlainDateTime as ISO string */
-static JSValue js_plaindatetime_toString(JSContext *ctx, JSValueConst this_val,
-                                          int argc, JSValueConst *argv)
+static JSValue js_plaindatetime_toString(JSContext *context, JSValueConst thisValue,
+                                          int argumentCount, JSValueConst *argumentValues)
 {
     JSPlainDateTimeData *s;
     JSPlainTimeData rounded = {0};
-    char buf[128];
+    char buffer[128];
     int n;
     int calendarName = 0; /* 0=auto (no annotation for ISO), 1=always, 2=critical */
     int precision_type = -1; /* -1=auto, 0=second, 1-9=digits, 10=minute, 11=second, 12=ms, 13=us, 14=ns */
-    int fsd_is_auto = 1;
-    int fsd_value = 0;
+    int fsdIsAuto = 1;
+    int fsdValue = 0;
     TIUnit smallestUnit = TI_UNIT_INVALID;
     int has_smallestUnit = 0;
-    TIRoundingMode rounding_mode = ROUND_TRUNC;
-    if (argc >= 1 && ti_validate_options_object(ctx, argv[0]) < 0)
+    TIRoundingMode roundingMode = ROUND_TRUNC;
+    if (argumentCount >= 1 && tiValidateOptionsObject(context, argumentValues[0]) < 0)
         return JS_EXCEPTION;
-    s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
+    s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
     if (!s)
         return JS_EXCEPTION;
-    if (argc >= 1 && JS_IsObject(argv[0])) {
+    if (argumentCount >= 1 && JS_IsObject(argumentValues[0])) {
         /* Step 1: calendarName */
-        if (ti_get_calendar_name_option(ctx, argv[0], &calendarName) < 0)
+        if (tiGetCalendarNameOption(context, argumentValues[0], &calendarName) < 0)
             return JS_EXCEPTION;
         /* Step 2: fractionalSecondDigits */
         {
-            int fsd = ti_get_fractional_second_digits_option(ctx, argv[0], &fsd_value);
+            int fsd = tiGetFractionalSecondDigitsOption(context, argumentValues[0], &fsdValue);
             if (fsd < 0)
                 return JS_EXCEPTION;
-            if (fsd_value != -1)
-                fsd_is_auto = 0;
+            if (fsdValue != -1)
+                fsdIsAuto = 0;
         }
         /* Step 3: roundingMode */
         {
             TIRoundingMode mode;
-            if (ti_get_rounding_mode_option_default(ctx, argv[0], &mode, ROUND_TRUNC) < 0)
+            if (tiGetRoundingModeOptionDefault(context, argumentValues[0], &mode, ROUND_TRUNC) < 0)
                 return JS_EXCEPTION;
-            rounding_mode = mode;
+            roundingMode = mode;
         }
         /* Step 4: smallestUnit */
         {
             TIUnit unit;
-            if (ti_parse_unit_option(ctx, argv[0], CSTR("smallestUnit"), &unit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0)
+            if (tiParseUnitOption(context, argumentValues[0], CSTR("smallestUnit"), &unit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0)
                 return JS_EXCEPTION;
             if (unit != TI_UNIT_INVALID) {
                 smallestUnit = unit;
@@ -615,20 +615,20 @@ static JSValue js_plaindatetime_toString(JSContext *ctx, JSValueConst this_val,
     }
     /* Validation */
     if (has_smallestUnit && (smallestUnit == TI_UNIT_INVALID || smallestUnit < TI_UNIT_MINUTE || smallestUnit > TI_UNIT_NANOSECOND))
-        return ctx->ThrowRangeError("invalid smallestUnit");
+        return context->ThrowRangeError("invalid smallestUnit");
     /* Determine precision */
     if (has_smallestUnit && smallestUnit >= TI_UNIT_MINUTE && smallestUnit <= TI_UNIT_NANOSECOND) {
-        precision_type = ti_precision_from_smallest_unit(smallestUnit);
-    } else if (!fsd_is_auto) {
-        precision_type = fsd_value;
+        precision_type = tiPrecisionFromSmallestUnit(smallestUnit);
+    } else if (!fsdIsAuto) {
+        precision_type = fsdValue;
     } else {
         precision_type = -1; /* auto */
     }
     /* Apply rounding */
     {
-        int fmt_year = s->year;
-        int fmt_month = s->month;
-        int fmt_day = s->day;
+        int formatYear = s->year;
+        int formatMonth = s->month;
+        int formatDay = s->day;
         rounded.hour = s->hour;
         rounded.minute = s->minute;
         rounded.second = s->second;
@@ -636,70 +636,70 @@ static JSValue js_plaindatetime_toString(JSContext *ctx, JSValueConst this_val,
         rounded.microsecond = s->microsecond;
         rounded.nanosecond = s->nanosecond;
         if (precision_type >= 0 && precision_type != 14) {
-            int64_t total_ns = ((int64_t)s->hour * 3600 + s->minute * 60 + s->second) * 1000000000LL
+            int64_t totalNanoseconds = ((int64_t)s->hour * 3600 + s->minute * 60 + s->second) * 1000000000LL
                              + s->millisecond * 1000000LL + s->microsecond * 1000LL + s->nanosecond;
-            int64_t increment_ns;
+            int64_t incrementNanoseconds;
             switch (precision_type) {
             case 0:
             case 11:
-                increment_ns = 1000000000LL;
+                incrementNanoseconds = 1000000000LL;
                 break;
             case 10:
-                increment_ns = 60000000000LL;
+                incrementNanoseconds = 60000000000LL;
                 break;
             case 12:
-                increment_ns = 1000000LL;
+                incrementNanoseconds = 1000000LL;
                 break;
             case 13:
-                increment_ns = 1000LL;
+                incrementNanoseconds = 1000LL;
                 break;
             default: /* 1-9 digits */
-                increment_ns = 1;
+                incrementNanoseconds = 1;
                 {
                     int i;
-                    for (i = 0; i < 9 - precision_type; i++) increment_ns *= 10;
+                    for (i = 0; i < 9 - precision_type; i++) incrementNanoseconds *= 10;
                 }
                 break;
             }
-            int64_t rounded_ns = ti_round_to_increment_as_if_positive(total_ns, increment_ns, rounding_mode);
-            if (rounded_ns >= 86400000000000LL) {
-                rounded_ns -= 86400000000000LL;
-                fmt_day++;
-                pdt_balance_date(&fmt_year, &fmt_month, &fmt_day);
+            int64_t roundedNanoseconds = tiRoundToIncrementAsIfPositive(totalNanoseconds, incrementNanoseconds, roundingMode);
+            if (roundedNanoseconds >= 86400000000000LL) {
+                roundedNanoseconds -= 86400000000000LL;
+                formatDay++;
+                plainDateTimeBalanceDate(&formatYear, &formatMonth, &formatDay);
             }
-            rounded.hour = (int)(rounded_ns / 3600000000000LL);
-            rounded_ns %= 3600000000000LL;
-            rounded.minute = (int)(rounded_ns / 60000000000LL);
-            rounded_ns %= 60000000000LL;
-            rounded.second = (int)(rounded_ns / 1000000000LL);
-            rounded_ns %= 1000000000LL;
-            rounded.millisecond = (int)(rounded_ns / 1000000LL);
-            rounded_ns %= 1000000LL;
-            rounded.microsecond = (int)(rounded_ns / 1000LL);
-            rounded.nanosecond = (int)(rounded_ns % 1000LL);
+            rounded.hour = (int)(roundedNanoseconds / 3600000000000LL);
+            roundedNanoseconds %= 3600000000000LL;
+            rounded.minute = (int)(roundedNanoseconds / 60000000000LL);
+            roundedNanoseconds %= 60000000000LL;
+            rounded.second = (int)(roundedNanoseconds / 1000000000LL);
+            roundedNanoseconds %= 1000000000LL;
+            rounded.millisecond = (int)(roundedNanoseconds / 1000000LL);
+            roundedNanoseconds %= 1000000LL;
+            rounded.microsecond = (int)(roundedNanoseconds / 1000LL);
+            rounded.nanosecond = (int)(roundedNanoseconds % 1000LL);
             if ((s->calendar == CAL_ISO8601 || s->calendar == CAL_GREGORY) &&
-                !pdt_is_within_limits(fmt_year, fmt_month, fmt_day,
+                !plainDateTimeIsWithinLimits(formatYear, formatMonth, formatDay,
                                       rounded.hour, rounded.minute, rounded.second,
                                       rounded.millisecond, rounded.microsecond, rounded.nanosecond))
-                return ctx->ThrowRangeError("PlainDateTime outside valid range");
+                return context->ThrowRangeError("PlainDateTime outside valid range");
         }
         /* Format date */
-        if (fmt_year < 0)
-            n = snprintf(buf, sizeof(buf), "-%06d-%02d-%02dT",
-                         -fmt_year, fmt_month, fmt_day);
-        else if (fmt_year >= 10000)
-            n = snprintf(buf, sizeof(buf), "+%06d-%02d-%02dT",
-                         fmt_year, fmt_month, fmt_day);
+        if (formatYear < 0)
+            n = snprintf(buffer, sizeof(buffer), "-%06d-%02d-%02dT",
+                         -formatYear, formatMonth, formatDay);
+        else if (formatYear >= 10000)
+            n = snprintf(buffer, sizeof(buffer), "+%06d-%02d-%02dT",
+                         formatYear, formatMonth, formatDay);
         else
-            n = snprintf(buf, sizeof(buf), "%04d-%02d-%02dT",
-                         fmt_year, fmt_month, fmt_day);
+            n = snprintf(buffer, sizeof(buffer), "%04d-%02d-%02dT",
+                         formatYear, formatMonth, formatDay);
     }
     /* Format time */
     if (precision_type == 10) { /* minute */
-        n += snprintf(buf + n, sizeof(buf) - (size_t)n, "%02d:%02d",
+        n += snprintf(buffer + n, sizeof(buffer) - (size_t)n, "%02d:%02d",
                       rounded.hour, rounded.minute);
     } else {
-        n += snprintf(buf + n, sizeof(buf) - (size_t)n, "%02d:%02d:%02d",
+        n += snprintf(buffer + n, sizeof(buffer) - (size_t)n, "%02d:%02d:%02d",
                       rounded.hour, rounded.minute, rounded.second);
         if (precision_type != 0 && precision_type != 11) {
             int digits = 9;
@@ -720,67 +720,67 @@ static JSValue js_plaindatetime_toString(JSContext *ctx, JSValueConst this_val,
             }
             if (digits > 0) {
                 frac[digits] = '\0';
-                n += snprintf(buf + n, sizeof(buf) - (size_t)n, ".%s", frac);
+                n += snprintf(buffer + n, sizeof(buffer) - (size_t)n, ".%s", frac);
             }
         }
     }
-    ti_append_calendar_annotation(buf, sizeof(buf), s->calendar, calendarName);
-    return ctx->NewString(CString::FromArray(buf));
+    tiAppendCalendarAnnotation(buffer, sizeof(buffer), s->calendar, calendarName);
+    return context->NewString(CString::FromArray(buffer));
 }
 
-static JSValue js_plaindatetime_toJSON(JSContext *ctx, JSValueConst this_val,
-                                        int argc, JSValueConst *argv)
+static JSValue js_plaindatetime_toJSON(JSContext *context, JSValueConst thisValue,
+                                        int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    (void)argv;
-    return js_plaindatetime_toString(ctx, this_val, 0, NULL);
+    (void)argumentCount;
+    (void)argumentValues;
+    return js_plaindatetime_toString(context, thisValue, 0, NULL);
 }
 
-static JSValue js_plaindatetime_toLocaleString(JSContext *ctx, JSValueConst this_val,
-                                                int argc, JSValueConst *argv)
+static JSValue js_plaindatetime_toLocaleString(JSContext *context, JSValueConst thisValue,
+                                                int argumentCount, JSValueConst *argumentValues)
 {
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
     if (!s)
         return JS_EXCEPTION;
-    return ti_temporal_toLocaleString(ctx, this_val, argc, argv, 0, js_plaindatetime_toString);
+    return ti_temporal_toLocaleString(context, thisValue, argumentCount, argumentValues, 0, js_plaindatetime_toString);
 }
 
-static JSValue js_plaindatetime_valueOf(JSContext *ctx, JSValueConst this_val,
-                                         int argc, JSValueConst *argv)
+static JSValue js_plaindatetime_valueOf(JSContext *context, JSValueConst thisValue,
+                                         int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    (void)argv;
-    (void)this_val;
-    return ctx->ThrowTypeError("cannot compare Temporal.PlainDateTime with < or >");
+    (void)argumentCount;
+    (void)argumentValues;
+    (void)thisValue;
+    return context->ThrowTypeError("cannot compare Temporal.PlainDateTime with < or >");
 }
 
 /* Temporal.PlainDateTime.prototype.with */
-static JSValue js_plaindatetime_with(JSContext *ctx, JSValueConst this_val,
-                                      int argc, JSValueConst *argv)
+static JSValue jsPlaindatetimeWith(JSContext *context, JSValueConst thisValue,
+                                      int argumentCount, JSValueConst *argumentValues)
 {
     JSPlainDateTimeData *s;
     int year, month, day, hour, minute, second;
     int millisecond, microsecond, nanosecond;
-    int orig_cal_year, orig_cal_month;
-    JSValue val;
-    int has_month_prop = 0;
-    int has_year_prop = 0;
-    int has_month_code = 0;
-    int month_code_val = 0;
-    int has_month_code_l = 0;
-    int overflow_constrain = 1;
+    int originalCalendarYear, originalCalendarMonth;
+    JSValue value;
+    int hasMonthProperty = 0;
+    int hasYearProperty = 0;
+    int hasMonthCode = 0;
+    int monthCodeValue = 0;
+    int hasMonthCodeL = 0;
+    int overflowConstrain = 1;
     TIPreparedFields fields;
-    s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
+    s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
     if (!s)
         return JS_EXCEPTION;
-    ti_iso_to_calendar_date(s->calendar, s->year, s->month, s->day, &orig_cal_year, &orig_cal_month, &day);
-    year = orig_cal_year; month = orig_cal_month;
+    tiIsoToCalendarDate(s->calendar, s->year, s->month, s->day, &originalCalendarYear, &originalCalendarMonth, &day);
+    year = originalCalendarYear; month = originalCalendarMonth;
     hour = s->hour; minute = s->minute; second = s->second;
     millisecond = s->millisecond; microsecond = s->microsecond; nanosecond = s->nanosecond;
-    val = argv[0];
-    if (ti_is_partial_temporal_object(ctx, val) < 0)
+    value = argumentValues[0];
+    if (tiIsPartialTemporalObject(context, value) < 0)
         return JS_EXCEPTION;
-    if (ti_prepare_calendar_fields(ctx, val,
+    if (tiPrepareCalendarFields(context, value,
                                     TI_FIELD_DAY | TI_FIELD_MONTH | TI_FIELD_MONTH_CODE |
                                     TI_FIELD_YEAR | TI_FIELD_HOUR | TI_FIELD_MINUTE |
                                     TI_FIELD_SECOND | TI_FIELD_MILLISECOND | TI_FIELD_MICROSECOND |
@@ -788,119 +788,119 @@ static JSValue js_plaindatetime_with(JSContext *ctx, JSValueConst this_val,
                                     0, 1, &fields, s->calendar) < 0)
         return JS_EXCEPTION;
     /* Merge fields with existing object */
-    if (fields.present_mask & TI_FIELD_DAY) {
+    if (fields.presentMask & TI_FIELD_DAY) {
         day = fields.day;
     }
-    if (fields.present_mask & TI_FIELD_HOUR) {
+    if (fields.presentMask & TI_FIELD_HOUR) {
         hour = fields.hour;
     }
-    if (fields.present_mask & TI_FIELD_MICROSECOND) {
+    if (fields.presentMask & TI_FIELD_MICROSECOND) {
         microsecond = fields.microsecond;
     }
-    if (fields.present_mask & TI_FIELD_MILLISECOND) {
+    if (fields.presentMask & TI_FIELD_MILLISECOND) {
         millisecond = fields.millisecond;
     }
-    if (fields.present_mask & TI_FIELD_MINUTE) {
+    if (fields.presentMask & TI_FIELD_MINUTE) {
         minute = fields.minute;
     }
-    if (fields.present_mask & TI_FIELD_MONTH) {
-        has_month_prop = 1;
+    if (fields.presentMask & TI_FIELD_MONTH) {
+        hasMonthProperty = 1;
         month = fields.month;
     }
-    if (fields.present_mask & TI_FIELD_MONTH_CODE) {
-        has_month_code = 1;
-        month_code_val = fields.month_from_code;
-        has_month_code_l = fields.month_code_has_l;
+    if (fields.presentMask & TI_FIELD_MONTH_CODE) {
+        hasMonthCode = 1;
+        monthCodeValue = fields.monthFromCode;
+        hasMonthCodeL = fields.monthCodeHasL;
     }
-    if (fields.present_mask & TI_FIELD_NANOSECOND) {
+    if (fields.presentMask & TI_FIELD_NANOSECOND) {
         nanosecond = fields.nanosecond;
     }
-    if (fields.present_mask & TI_FIELD_SECOND) {
+    if (fields.presentMask & TI_FIELD_SECOND) {
         second = fields.second;
     }
-    if (fields.present_mask & TI_FIELD_YEAR) {
-        has_year_prop = 1;
+    if (fields.presentMask & TI_FIELD_YEAR) {
+        hasYearProperty = 1;
         year = (int)fields.year;
     }
     /* Validate options type */
-    if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+    if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
         return JS_EXCEPTION;
-    if (argc >= 2 && !JS_IsUndefined(argv[1])) {
-        if (ti_get_overflow_option(ctx, argv[1], &overflow_constrain) < 0)
+    if (argumentCount >= 2 && !JS_IsUndefined(argumentValues[1])) {
+        if (tiGetOverflowOption(context, argumentValues[1], &overflowConstrain) < 0)
             return JS_EXCEPTION;
     }
     /* era/eraYear processing */
-    if (fields.present_mask & (TI_FIELD_ERA | TI_FIELD_ERA_YEAR)) {
-        if (!ti_calendar_requires_era(s->calendar))
-            return ctx->ThrowTypeError("era and eraYear are invalid for this calendar");
-        if (!(fields.present_mask & TI_FIELD_ERA) || !(fields.present_mask & TI_FIELD_ERA_YEAR))
-            return ctx->ThrowTypeError("era and eraYear must both be present");
+    if (fields.presentMask & (TI_FIELD_ERA | TI_FIELD_ERA_YEAR)) {
+        if (!tiCalendarRequiresEra(s->calendar))
+            return context->ThrowTypeError("era and eraYear are invalid for this calendar");
+        if (!(fields.presentMask & TI_FIELD_ERA) || !(fields.presentMask & TI_FIELD_ERA_YEAR))
+            return context->ThrowTypeError("era and eraYear must both be present");
         {
-            int cal_year_from_era;
-            if (fields.era == TI_ERA_UNKNOWN || ti_calendar_era_to_calendar_year(s->calendar, fields.era, (int)fields.era_year, &cal_year_from_era) < 0)
-                return ctx->ThrowRangeError("invalid era");
-            if (has_year_prop && year != cal_year_from_era)
-                return ctx->ThrowRangeError("year and era/eraYear must agree");
-            year = cal_year_from_era;
+            int calendarYearFromEra;
+            if (fields.era == TI_ERA_UNKNOWN || tiCalendarEraToCalendarYear(s->calendar, fields.era, (int)fields.eraYear, &calendarYearFromEra) < 0)
+                return context->ThrowRangeError("invalid era");
+            if (hasYearProperty && year != calendarYearFromEra)
+                return context->ThrowRangeError("year and era/eraYear must agree");
+            year = calendarYearFromEra;
         }
     }
 
     /* monthCode processing */
-    if (has_month_code) {
+    if (hasMonthCode) {
         if (s->calendar == CAL_ISO8601 || s->calendar == CAL_GREGORY) {
-            if (month_code_val < 1 || month_code_val > 12 || has_month_code_l)
-                return ctx->ThrowRangeError("monthCode is not valid for ISO 8601 calendar");
+            if (monthCodeValue < 1 || monthCodeValue > 12 || hasMonthCodeL)
+                return context->ThrowRangeError("monthCode is not valid for ISO 8601 calendar");
         } else {
-            if (!ti_calendar_validate_month_code(s->calendar, month_code_val, has_month_code_l))
-                return ctx->ThrowRangeError("monthCode is not valid for this calendar");
+            if (!tiCalendarValidateMonthCode(s->calendar, monthCodeValue, hasMonthCodeL))
+                return context->ThrowRangeError("monthCode is not valid for this calendar");
         }
     }
-    if (has_month_code && has_month_prop) {
-        int resolved_month = ti_calendar_month_code_to_month(s->calendar, year, month_code_val, has_month_code_l);
-        if (resolved_month >= 0 && resolved_month != month)
-            return ctx->ThrowRangeError("month and monthCode must agree");
+    if (hasMonthCode && hasMonthProperty) {
+        int resolvedMonth = tiCalendarMonthCodeToMonth(s->calendar, year, monthCodeValue, hasMonthCodeL);
+        if (resolvedMonth >= 0 && resolvedMonth != month)
+            return context->ThrowRangeError("month and monthCode must agree");
     }
-    if (has_month_code) {
+    if (hasMonthCode) {
         if (!(s->calendar == CAL_ISO8601 || s->calendar == CAL_GREGORY)) {
-            int resolved_month = ti_calendar_month_code_to_month(s->calendar, year, month_code_val, has_month_code_l);
-            if (resolved_month < 0)
-                return ctx->ThrowRangeError("monthCode is not valid for this calendar");
-            month = resolved_month;
+            int resolvedMonth = tiCalendarMonthCodeToMonth(s->calendar, year, monthCodeValue, hasMonthCodeL);
+            if (resolvedMonth < 0)
+                return context->ThrowRangeError("monthCode is not valid for this calendar");
+            month = resolvedMonth;
         } else {
-            month = month_code_val;
+            month = monthCodeValue;
         }
     }
     /* If monthCode was preserved from source but year changed, re-resolve */
-    if (!has_month_code && !has_month_prop && year != orig_cal_year) {
-        int orig_mc, orig_has_l;
-        int result_mc, result_has_l;
-        int resolved_month;
-        ti_calendar_month_to_month_code(s->calendar, orig_cal_year, orig_cal_month, &orig_mc, &orig_has_l);
-        resolved_month = ti_calendar_month_code_to_month(s->calendar, year, orig_mc, orig_has_l);
-        if (resolved_month < 0) {
-            if (!overflow_constrain)
-                return ctx->ThrowRangeError("invalid PlainDateTime date");
-            resolved_month = ti_calendar_month_code_to_month(s->calendar, year, orig_mc, 0);
+    if (!hasMonthCode && !hasMonthProperty && year != originalCalendarYear) {
+        int originalMc, originalHasL;
+        int resultMc, resultHasL;
+        int resolvedMonth;
+        tiCalendarMonthToMonthCode(s->calendar, originalCalendarYear, originalCalendarMonth, &originalMc, &originalHasL);
+        resolvedMonth = tiCalendarMonthCodeToMonth(s->calendar, year, originalMc, originalHasL);
+        if (resolvedMonth < 0) {
+            if (!overflowConstrain)
+                return context->ThrowRangeError("invalid PlainDateTime date");
+            resolvedMonth = tiCalendarMonthCodeToMonth(s->calendar, year, originalMc, 0);
         }
-        month = resolved_month;
-        ti_calendar_month_to_month_code(s->calendar, year, month, &result_mc, &result_has_l);
-        if (!overflow_constrain && (result_mc != orig_mc || result_has_l != orig_has_l))
-            return ctx->ThrowRangeError("invalid PlainDateTime date");
+        month = resolvedMonth;
+        tiCalendarMonthToMonthCode(s->calendar, year, month, &resultMc, &resultHasL);
+        if (!overflowConstrain && (resultMc != originalMc || resultHasL != originalHasL))
+            return context->ThrowRangeError("invalid PlainDateTime date");
     }
     {
-        int is_valid = pdt_is_valid_date_for_calendar(year, month, day, s->calendar);
+        int is_valid = plainDateTimeIsValidDateForCalendar(year, month, day, s->calendar);
         if (!is_valid) {
-            if (!overflow_constrain)
-                return ctx->ThrowRangeError("invalid PlainDateTime date");
+            if (!overflowConstrain)
+                return context->ThrowRangeError("invalid PlainDateTime date");
             {
-                int max_month = ti_calendar_months_in_year(s->calendar, year);
-                if (month > max_month)
-                    month = max_month;
+                int maximumMonth = tiCalendarMonthsInYear(s->calendar, year);
+                if (month > maximumMonth)
+                    month = maximumMonth;
                 else if (month < 1)
                     month = 1;
             }
             {
-                int dim = ti_calendar_days_in_month(s->calendar, year, month);
+                int dim = tiCalendarDaysInMonth(s->calendar, year, month);
                 if (day > dim)
                     day = dim;
                 else if (day < 1)
@@ -908,9 +908,9 @@ static JSValue js_plaindatetime_with(JSContext *ctx, JSValueConst this_val,
             }
         }
     }
-    if (!pdt_is_valid_time(hour, minute, second, millisecond, microsecond, nanosecond)) {
-        if (!overflow_constrain)
-            return ctx->ThrowRangeError("invalid PlainDateTime time");
+    if (!plainDateTimeIsValidTime(hour, minute, second, millisecond, microsecond, nanosecond)) {
+        if (!overflowConstrain)
+            return context->ThrowRangeError("invalid PlainDateTime time");
         /* Clamp each field independently to valid range */
         if (nanosecond > 999) nanosecond = 999;
         else if (nanosecond < 0) nanosecond = 0;
@@ -939,25 +939,25 @@ static JSValue js_plaindatetime_with(JSContext *ctx, JSValueConst this_val,
         }
     }
     {
-        int iso_y, iso_m, iso_d;
-        ti_calendar_date_to_iso(s->calendar, year, month, day, &iso_y, &iso_m, &iso_d);
-        year = iso_y; month = iso_m; day = iso_d;
+        int isoY, isoM, isoDirect;
+        tiCalendarDateToIso(s->calendar, year, month, day, &isoY, &isoM, &isoDirect);
+        year = isoY; month = isoM; day = isoDirect;
     }
-    return js_create_plaindatetime_with_calendar(ctx, year, month, day, hour, minute, second,
+    return jsCreatePlaindatetimeWithCalendar(context, year, month, day, hour, minute, second,
                                     millisecond, microsecond, nanosecond, s->calendar);
 }
 
-static void pdt_balance_month(int *year, int *month)
+static void plainDateTimeBalanceMonth(int *year, int *month)
 {
     while (*month > 12) { *month -= 12; (*year)++; }
     while (*month < 1) { *month += 12; (*year)--; }
 }
 
-static void pdt_balance_date(int *year, int *month, int *day)
+static void plainDateTimeBalanceDate(int *year, int *month, int *day)
 {
     int dim;
-    pdt_balance_month(year, month);
-    while (*day > (dim = pd_days_in_month(*year, *month))) {
+    plainDateTimeBalanceMonth(year, month);
+    while (*day > (dim = plainDateDaysInMonth(*year, *month))) {
         *day -= dim;
         (*month)++;
         if (*month > 12) { *month = 1; (*year)++; }
@@ -965,69 +965,69 @@ static void pdt_balance_date(int *year, int *month, int *day)
     while (*day < 1) {
         (*month)--;
         if (*month < 1) { *month = 12; (*year)--; }
-        dim = pd_days_in_month(*year, *month);
+        dim = plainDateDaysInMonth(*year, *month);
         *day += dim;
     }
 }
 
 
 
-static JSValue js_plaindatetime_add_subtract(JSContext *ctx, JSValueConst this_val,
-                                              int argc, JSValueConst *argv,
-                                              int is_add)
+static JSValue jsPlaindatetimeAddSubtract(JSContext *context, JSValueConst thisValue,
+                                              int argumentCount, JSValueConst *argumentValues,
+                                              int isAdd)
 {
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
     JSDurationData d = {0};
     int year, month, day, hour, minute, second, ms, us, ns;
-    int overflow_constrain = 1;
-    js_int128_t total_ns, time_ns, dur_ns;
-    int64_t day_delta;
-    int sign = is_add ? 1 : -1;
+    int overflowConstrain = 1;
+    jsInt128T totalNanoseconds, timeNanoseconds, durNanoseconds;
+    int64_t dayDelta;
+    int sign = isAdd ? 1 : -1;
     if (!s)
         return JS_EXCEPTION;
-    if (js_to_temporal_duration(ctx, argv[0], &d))
+    if (jsToTemporalDuration(context, argumentValues[0], &d))
         return JS_EXCEPTION;
-    if (duration_has_mixed_signs(&d))
-        return ctx->ThrowRangeError("mixed-sign duration not allowed");
-    if (duration_is_out_of_range(&d))
-        return ctx->ThrowRangeError("duration out of range");
-    if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+    if (durationHasMixedSigns(&d))
+        return context->ThrowRangeError("mixed-sign duration not allowed");
+    if (durationIsOutOfRange(&d))
+        return context->ThrowRangeError("duration out of range");
+    if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
         return JS_EXCEPTION;
-    if (argc >= 2 && !JS_IsUndefined(argv[1])) {
-        if (ti_get_overflow_option(ctx, argv[1], &overflow_constrain) < 0)
+    if (argumentCount >= 2 && !JS_IsUndefined(argumentValues[1])) {
+        if (tiGetOverflowOption(context, argumentValues[1], &overflowConstrain) < 0)
             return JS_EXCEPTION;
     }
     /* Date part */
     year = s->year; month = s->month; day = s->day;
-    ti_iso_to_calendar_date(s->calendar, s->year, s->month, s->day, &year, &month, &day);
+    tiIsoToCalendarDate(s->calendar, s->year, s->month, s->day, &year, &month, &day);
     {
-        int orig_mc = 0, orig_has_l = 0;
-        ti_calendar_month_to_month_code(s->calendar, year, month, &orig_mc, &orig_has_l);
+        int originalMc = 0, originalHasL = 0;
+        tiCalendarMonthToMonthCode(s->calendar, year, month, &originalMc, &originalHasL);
         year += sign * (int)d.years;
-        month = ti_calendar_month_code_to_month(s->calendar, year, orig_mc, orig_has_l);
+        month = tiCalendarMonthCodeToMonth(s->calendar, year, originalMc, originalHasL);
         if (month < 0) {
-            if (!overflow_constrain)
-                return ctx->ThrowRangeError("invalid PlainDateTime");
-            month = ti_calendar_month_code_to_month(s->calendar, year, orig_mc, 0);
-        } else if (!overflow_constrain) {
-            int result_mc, result_has_l;
-            ti_calendar_month_to_month_code(s->calendar, year, month, &result_mc, &result_has_l);
-            if (result_mc != orig_mc || result_has_l != orig_has_l)
-                return ctx->ThrowRangeError("invalid PlainDateTime");
+            if (!overflowConstrain)
+                return context->ThrowRangeError("invalid PlainDateTime");
+            month = tiCalendarMonthCodeToMonth(s->calendar, year, originalMc, 0);
+        } else if (!overflowConstrain) {
+            int resultMc, resultHasL;
+            tiCalendarMonthToMonthCode(s->calendar, year, month, &resultMc, &resultHasL);
+            if (resultMc != originalMc || resultHasL != originalHasL)
+                return context->ThrowRangeError("invalid PlainDateTime");
         }
     }
     month += sign * (int)d.months;
-    pdt_balance_month_calendar(&year, &month, s->calendar);
+    plainDateTimeBalanceMonthCalendar(&year, &month, s->calendar);
     {
-        int dim = ti_calendar_days_in_month(s->calendar, year, month);
+        int dim = tiCalendarDaysInMonth(s->calendar, year, month);
         if (day > dim) {
-            if (!overflow_constrain)
-                return ctx->ThrowRangeError("invalid PlainDateTime");
+            if (!overflowConstrain)
+                return context->ThrowRangeError("invalid PlainDateTime");
             day = dim;
         }
     }
     day += sign * (int)(d.weeks * 7 + d.days);
-    pdt_balance_date_calendar(&year, &month, &day, s->calendar);
+    plainDateTimeBalanceDateCalendar(&year, &month, &day, s->calendar);
     /* Time part */
     hour = s->hour;
     minute = s->minute;
@@ -1036,145 +1036,145 @@ static JSValue js_plaindatetime_add_subtract(JSContext *ctx, JSValueConst this_v
     us = (int)s->microsecond;
     ns = (int)s->nanosecond;
     {
-        int64_t time_sec = hour * 3600LL + minute * 60LL + second;
-        time_ns = (js_int128_t)time_sec * 1000000000LL + (js_int128_t)ms * 1000000LL + (js_int128_t)us * 1000LL + ns;
+        int64_t timeSecond = hour * 3600LL + minute * 60LL + second;
+        timeNanoseconds = (jsInt128T)timeSecond * 1000000000LL + (jsInt128T)ms * 1000000LL + (jsInt128T)us * 1000LL + ns;
     }
-    dur_ns = ti_duration_time_fields_to_ns(&d);
-    total_ns = time_ns + sign * dur_ns;
-    day_delta = (int64_t)(total_ns / 86400000000000LL);
-    total_ns = total_ns % 86400000000000LL;
-    if (total_ns < 0) {
-        day_delta--;
-        total_ns += 86400000000000LL;
+    durNanoseconds = tiDurationTimeFieldsToNanoseconds(&d);
+    totalNanoseconds = timeNanoseconds + sign * durNanoseconds;
+    dayDelta = (int64_t)(totalNanoseconds / 86400000000000LL);
+    totalNanoseconds = totalNanoseconds % 86400000000000LL;
+    if (totalNanoseconds < 0) {
+        dayDelta--;
+        totalNanoseconds += 86400000000000LL;
     }
-    day += (int)day_delta;
-    pdt_balance_date_calendar(&year, &month, &day, s->calendar);
-    hour = (int)(total_ns / 3600000000000LL);
-    total_ns %= 3600000000000LL;
-    minute = (int)(total_ns / 60000000000LL);
-    total_ns %= 60000000000LL;
-    second = (int)(total_ns / 1000000000LL);
-    total_ns %= 1000000000LL;
-    ms = (int)(total_ns / 1000000LL);
-    total_ns %= 1000000LL;
-    us = (int)(total_ns / 1000LL);
-    ns = (int)(total_ns % 1000LL);
+    day += (int)dayDelta;
+    plainDateTimeBalanceDateCalendar(&year, &month, &day, s->calendar);
+    hour = (int)(totalNanoseconds / 3600000000000LL);
+    totalNanoseconds %= 3600000000000LL;
+    minute = (int)(totalNanoseconds / 60000000000LL);
+    totalNanoseconds %= 60000000000LL;
+    second = (int)(totalNanoseconds / 1000000000LL);
+    totalNanoseconds %= 1000000000LL;
+    ms = (int)(totalNanoseconds / 1000000LL);
+    totalNanoseconds %= 1000000LL;
+    us = (int)(totalNanoseconds / 1000LL);
+    ns = (int)(totalNanoseconds % 1000LL);
     {
-        int iso_y, iso_m, iso_d;
-        ti_calendar_date_to_iso(s->calendar, year, month, day, &iso_y, &iso_m, &iso_d);
-        year = iso_y; month = iso_m; day = iso_d;
+        int isoY, isoM, isoDirect;
+        tiCalendarDateToIso(s->calendar, year, month, day, &isoY, &isoM, &isoDirect);
+        year = isoY; month = isoM; day = isoDirect;
     }
-    if (!pdt_is_within_limits(year, month, day, hour, minute, second, ms, us, ns))
-        return ctx->ThrowRangeError("invalid PlainDateTime");
+    if (!plainDateTimeIsWithinLimits(year, month, day, hour, minute, second, ms, us, ns))
+        return context->ThrowRangeError("invalid PlainDateTime");
     {
-        JSValue obj = js_create_plaindatetime(ctx, year, month, day, hour, minute, second, ms, us, ns);
-        if (!JS_IsException(obj)) {
-            JSPlainDateTimeData *res = (JSPlainDateTimeData*)JS_GetOpaque(obj, js_plaindatetime_class_id);
-            if (res)
-                res->calendar = s->calendar;
+        JSValue object = jsCreatePlaindatetime(context, year, month, day, hour, minute, second, ms, us, ns);
+        if (!JS_IsException(object)) {
+            JSPlainDateTimeData *result = (JSPlainDateTimeData*)JS_GetOpaque(object, jsPlaindatetimeClassId);
+            if (result)
+                result->calendar = s->calendar;
         }
-        return obj;
+        return object;
     }
 }
 
-static JSValue js_plaindatetime_withPlainTime(JSContext *ctx, JSValueConst this_val,
-                                               int argc, JSValueConst *argv)
+static JSValue js_plaindatetime_withPlainTime(JSContext *context, JSValueConst thisValue,
+                                               int argumentCount, JSValueConst *argumentValues)
 {
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
     JSPlainTimeData *pt;
-    JSValue pt_val;
+    JSValue plainTimeValue;
     if (!s)
         return JS_EXCEPTION;
-    if (argc >= 1 && !JS_IsUndefined(argv[0])) {
-        pt_val = js_plaintime_from(ctx, JS_UNDEFINED, 1, argv);
+    if (argumentCount >= 1 && !JS_IsUndefined(argumentValues[0])) {
+        plainTimeValue = jsPlaintimeFrom(context, JS_UNDEFINED, 1, argumentValues);
     } else {
-        JSPlainTimeData tmp = {0};
-        pt_val = js_create_plaintime(ctx, &tmp);
+        JSPlainTimeData temporary = {0};
+        plainTimeValue = jsCreatePlaintime(context, &temporary);
     }
-    if (JS_IsException(pt_val))
-        return pt_val;
-    pt = (JSPlainTimeData*)JS_GetOpaque(pt_val, js_plaintime_class_id);
+    if (JS_IsException(plainTimeValue))
+        return plainTimeValue;
+    pt = (JSPlainTimeData*)JS_GetOpaque(plainTimeValue, jsPlaintimeClassId);
     if (!pt) {
-        ctx->FreeValue(pt_val);
-        return ctx->ThrowTypeError("invalid PlainTime");
+        context->FreeValue(plainTimeValue);
+        return context->ThrowTypeError("invalid PlainTime");
     }
     {
-        JSValue result = js_create_plaindatetime(ctx, s->year, s->month, s->day,
+        JSValue plainDateTimeValue = jsCreatePlaindatetime(context, s->year, s->month, s->day,
                                                   pt->hour, pt->minute, pt->second,
                                                   pt->millisecond, pt->microsecond, pt->nanosecond);
-        JSPlainDateTimeData *res = (JSPlainDateTimeData*)JS_GetOpaque(result, js_plaindatetime_class_id);
-        if (res)
-            res->calendar = s->calendar;
-        ctx->FreeValue(pt_val);
-        return result;
+        JSPlainDateTimeData *result = (JSPlainDateTimeData*)JS_GetOpaque(plainDateTimeValue, jsPlaindatetimeClassId);
+        if (result)
+            result->calendar = s->calendar;
+        context->FreeValue(plainTimeValue);
+        return plainDateTimeValue;
     }
 }
 
-static JSValue plaindatetime_difference(JSContext *ctx, JSValueConst this_val,
-                                         int argc, JSValueConst *argv,
-                                         int is_until)
+static JSValue plaindatetimeDifference(JSContext *context, JSValueConst thisValue,
+                                         int argumentCount, JSValueConst *argumentValues,
+                                         int isUntil)
 {
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
-    JSValue other_val;
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
+    JSValue otherValue;
     JSPlainDateTimeData *other;
     JSDurationData diff = {0};
     TIUnit largestUnit = TI_UNIT_INVALID;
     TIUnit smallestUnit = TI_UNIT_INVALID;
     int64_t roundingIncrement = 1;
     TIRoundingMode roundingMode = ROUND_TRUNC;
-    int other_year, other_month, other_day;
-    int other_hour, other_minute, other_second;
-    int other_ms, other_us, other_ns;
+    int otherYear, otherMonth, otherDay;
+    int otherHour, otherMinute, otherSecond;
+    int otherMilliseconds, otherMicroseconds, otherNanoseconds;
 
     if (!s)
         return JS_EXCEPTION;
-    other_val = js_plaindatetime_from(ctx, JS_UNDEFINED, 1, argv);
-    if (JS_IsException(other_val))
+    otherValue = jsPlaindatetimeFrom(context, JS_UNDEFINED, 1, argumentValues);
+    if (JS_IsException(otherValue))
         return JS_EXCEPTION;
-    other = (JSPlainDateTimeData*)JS_GetOpaque(other_val, js_plaindatetime_class_id);
+    other = (JSPlainDateTimeData*)JS_GetOpaque(otherValue, jsPlaindatetimeClassId);
     if (!other) {
-        ctx->FreeValue(other_val);
-        return ctx->ThrowTypeError("invalid PlainDateTime");
+        context->FreeValue(otherValue);
+        return context->ThrowTypeError("invalid PlainDateTime");
     }
     if (s->calendar != other->calendar) {
-        ctx->FreeValue(other_val);
-        return ctx->ThrowRangeError("calendars must be the same");
+        context->FreeValue(otherValue);
+        return context->ThrowRangeError("calendars must be the same");
     }
 
-    other_year = other->year;
-    other_month = other->month;
-    other_day = other->day;
-    other_hour = other->hour;
-    other_minute = other->minute;
-    other_second = other->second;
-    other_ms = other->millisecond;
-    other_us = other->microsecond;
-    other_ns = other->nanosecond;
+    otherYear = other->year;
+    otherMonth = other->month;
+    otherDay = other->day;
+    otherHour = other->hour;
+    otherMinute = other->minute;
+    otherSecond = other->second;
+    otherMilliseconds = other->millisecond;
+    otherMicroseconds = other->microsecond;
+    otherNanoseconds = other->nanosecond;
 
-    if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0) {
-        ctx->FreeValue(other_val);
+    if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0) {
+        context->FreeValue(otherValue);
         return JS_EXCEPTION;
     }
 
-    if (argc >= 2 && !JS_IsUndefined(argv[1])) {
-        if (ti_parse_unit_option(ctx, argv[1], CSTR("largestUnit"), &largestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED | TI_UNIT_OPT_ALLOW_AUTO, TI_UNIT_INVALID) < 0) {
-            ctx->FreeValue(other_val);
+    if (argumentCount >= 2 && !JS_IsUndefined(argumentValues[1])) {
+        if (tiParseUnitOption(context, argumentValues[1], CSTR("largestUnit"), &largestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED | TI_UNIT_OPT_ALLOW_AUTO, TI_UNIT_INVALID) < 0) {
+            context->FreeValue(otherValue);
             return JS_EXCEPTION;
         }
 
-        if (ti_get_rounding_increment_option(ctx, argv[1], &roundingIncrement) < 0) {
-            ctx->FreeValue(other_val);
+        if (tiGetRoundingIncrementOption(context, argumentValues[1], &roundingIncrement) < 0) {
+            context->FreeValue(otherValue);
             return JS_EXCEPTION;
         }
 
-        if (ti_get_rounding_mode_option_default(ctx, argv[1], &roundingMode, ROUND_TRUNC) < 0) {
-            ctx->FreeValue(other_val);
+        if (tiGetRoundingModeOptionDefault(context, argumentValues[1], &roundingMode, ROUND_TRUNC) < 0) {
+            context->FreeValue(otherValue);
             return JS_EXCEPTION;
         }
 
         TIUnit su = TI_UNIT_INVALID;
-        if (ti_parse_unit_option(ctx, argv[1], CSTR("smallestUnit"), &su, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
-            ctx->FreeValue(other_val);
+        if (tiParseUnitOption(context, argumentValues[1], CSTR("smallestUnit"), &su, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
+            context->FreeValue(otherValue);
             return JS_EXCEPTION;
         }
 
@@ -1183,7 +1183,7 @@ static JSValue plaindatetime_difference(JSContext *ctx, JSValueConst this_val,
         }
     }
 
-    ctx->FreeValue(other_val);
+    context->FreeValue(otherValue);
 
     if (smallestUnit == TI_UNIT_INVALID)
         smallestUnit = TI_UNIT_NANOSECOND;
@@ -1191,7 +1191,7 @@ static JSValue plaindatetime_difference(JSContext *ctx, JSValueConst this_val,
         largestUnit = (smallestUnit < TI_UNIT_DAY) ? smallestUnit : TI_UNIT_DAY;
 
     if (largestUnit > smallestUnit) {
-        return ctx->ThrowRangeError("largestUnit must be larger than smallestUnit");
+        return context->ThrowRangeError("largestUnit must be larger than smallestUnit");
     }
 
     {
@@ -1206,36 +1206,36 @@ static JSValue plaindatetime_difference(JSContext *ctx, JSValueConst this_val,
         default:                  maximum = 0; break;
         }
         if (maximum > 0 && (roundingIncrement >= maximum || maximum % roundingIncrement != 0)) {
-            return ctx->ThrowRangeError("roundingIncrement does not divide evenly into the unit");
+            return context->ThrowRangeError("roundingIncrement does not divide evenly into the unit");
         }
     }
 
     if (s->calendar != CAL_ISO8601 && s->calendar != CAL_GREGORY &&
         s->calendar != CAL_BUDDHIST && s->calendar != CAL_ROC && s->calendar != CAL_JAPANESE &&
         (largestUnit == TI_UNIT_YEAR || largestUnit == TI_UNIT_MONTH)) {
-        int s_cal_y, s_cal_m, s_cal_d;
-        int o_cal_y, o_cal_m, o_cal_d;
-        ti_iso_to_calendar_date(s->calendar, s->year, s->month, s->day, &s_cal_y, &s_cal_m, &s_cal_d);
-        ti_iso_to_calendar_date(s->calendar, other_year, other_month, other_day, &o_cal_y, &o_cal_m, &o_cal_d);
-        ti_calendar_datetime_difference(s->calendar,
-            s_cal_y, s_cal_m, s_cal_d, s->hour, s->minute, s->second, s->millisecond, s->microsecond, s->nanosecond,
-            o_cal_y, o_cal_m, o_cal_d, other_hour, other_minute, other_second, other_ms, other_us, other_ns,
+        int sCalendarY, sCalendarM, sCalendarDirect;
+        int oCalendarY, oCalendarM, oCalendarDirect;
+        tiIsoToCalendarDate(s->calendar, s->year, s->month, s->day, &sCalendarY, &sCalendarM, &sCalendarDirect);
+        tiIsoToCalendarDate(s->calendar, otherYear, otherMonth, otherDay, &oCalendarY, &oCalendarM, &oCalendarDirect);
+        tiCalendarDatetimeDifference(s->calendar,
+            sCalendarY, sCalendarM, sCalendarDirect, s->hour, s->minute, s->second, s->millisecond, s->microsecond, s->nanosecond,
+            oCalendarY, oCalendarM, oCalendarDirect, otherHour, otherMinute, otherSecond, otherMilliseconds, otherMicroseconds, otherNanoseconds,
             largestUnit, &diff);
     } else {
-        ti_iso_datetime_difference(s->year, s->month, s->day, s->hour, s->minute, s->second, s->millisecond, s->microsecond, s->nanosecond,
-                                    other_year, other_month, other_day, other_hour, other_minute, other_second, other_ms, other_us, other_ns,
+        tiIsoDatetimeDifference(s->year, s->month, s->day, s->hour, s->minute, s->second, s->millisecond, s->microsecond, s->nanosecond,
+                                    otherYear, otherMonth, otherDay, otherHour, otherMinute, otherSecond, otherMilliseconds, otherMicroseconds, otherNanoseconds,
                                     largestUnit, &diff);
     }
     if (smallestUnit != TI_UNIT_NANOSECOND || roundingIncrement != 1) {
-        if (ti_round_relative_duration_iso(ctx,
+        if (tiRoundRelativeDurationIso(context,
                                             s->year, s->month, s->day, s->hour, s->minute, s->second, s->millisecond, s->microsecond, s->nanosecond,
                                             &diff, largestUnit, smallestUnit, roundingIncrement,
-                                            is_until ? roundingMode : ti_negate_rounding_mode(roundingMode), FALSE, &diff) < 0)
+                                            isUntil ? roundingMode : tiNegateRoundingMode(roundingMode), FALSE, &diff) < 0)
             return JS_EXCEPTION;
     }
-    ti_balance_time_duration(&diff, largestUnit);
+    tiBalanceTimeDuration(&diff, largestUnit);
 
-    if (!is_until) {
+    if (!isUntil) {
         diff.years = -diff.years;
         diff.months = -diff.months;
         diff.weeks = -diff.weeks;
@@ -1244,34 +1244,34 @@ static JSValue plaindatetime_difference(JSContext *ctx, JSValueConst this_val,
         diff.minutes = -diff.minutes;
         diff.seconds = -diff.seconds;
         diff.milliseconds = -diff.milliseconds;
-        js_int128_t us = diff.microseconds.int128_value;
-        diff.microseconds.int128_value = -us;
-        js_int128_t ns = diff.nanoseconds.int128_value;
-        diff.nanoseconds.int128_value = -ns;
+        jsInt128T us = diff.microseconds.int128Value;
+        diff.microseconds.int128Value = -us;
+        jsInt128T ns = diff.nanoseconds.int128Value;
+        diff.nanoseconds.int128Value = -ns;
     }
 
-    return js_create_duration(ctx, &diff);
+    return jsCreateDuration(context, &diff);
 }
 
 
 
-static JSValue js_plaindatetime_toPlainDate(JSContext *ctx, JSValueConst this_val,
-                                             int argc, JSValueConst *argv)
+static JSValue js_plaindatetime_toPlainDate(JSContext *context, JSValueConst thisValue,
+                                             int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    (void)argv;
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
+    (void)argumentCount;
+    (void)argumentValues;
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
     if (!s)
         return JS_EXCEPTION;
-    return js_create_plaindate(ctx, s->year, s->month, s->day);
+    return jsCreatePlaindate(context, s->year, s->month, s->day);
 }
 
-static JSValue js_plaindatetime_toPlainTime(JSContext *ctx, JSValueConst this_val,
-                                             int argc, JSValueConst *argv)
+static JSValue js_plaindatetime_toPlainTime(JSContext *context, JSValueConst thisValue,
+                                             int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    (void)argv;
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
+    (void)argumentCount;
+    (void)argumentValues;
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
     JSPlainTimeData pt;
     if (!s)
         return JS_EXCEPTION;
@@ -1281,10 +1281,10 @@ static JSValue js_plaindatetime_toPlainTime(JSContext *ctx, JSValueConst this_va
     pt.millisecond = s->millisecond;
     pt.microsecond = s->microsecond;
     pt.nanosecond = s->nanosecond;
-    return js_create_plaintime(ctx, &pt);
+    return jsCreatePlaintime(context, &pt);
 }
 
-static int64_t pdt_unit_to_nanoseconds(TIUnit unit)
+static int64_t plainDateTimeUnitToNanoseconds(TIUnit unit)
 {
     switch (unit) {
     case TI_UNIT_DAY: return 86400000000000LL;
@@ -1298,68 +1298,68 @@ static int64_t pdt_unit_to_nanoseconds(TIUnit unit)
     }
 }
 
-static JSValue js_plaindatetime_round(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv)
+static JSValue jsPlaindatetimeRound(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
+    (void)argumentCount;
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
     JSValue options;
     const char *smallestUnit = NULL;
     TIRoundingMode mode = ROUND_HALF_EXPAND;
     int64_t roundingIncrement = 1;
     TIUnit unit = TI_UNIT_INVALID;
-    js_int128_t total_ns, rounded_ns, unit_ns, inc_ns;
+    jsInt128T totalNanoseconds, roundedNanoseconds, unitNanoseconds, incrementNanoseconds;
     int64_t days;
     int64_t year;
     int month, day, hour, minute, second, ms, us, ns;
     if (!s)
         return JS_EXCEPTION;
-    if (JS_IsUndefined(argv[0]))
-        return ctx->ThrowTypeError("roundTo is required");
-    if (!JS_IsString(argv[0]) && !JS_IsObject(argv[0]))
-        return ctx->ThrowTypeError("roundTo must be an object or string");
-    if (JS_IsString(argv[0])) {
-        size_t su_len;
-        smallestUnit = ctx->ToCStringLen(&su_len, argv[0]);
+    if (JS_IsUndefined(argumentValues[0]))
+        return context->ThrowTypeError("roundTo is required");
+    if (!JS_IsString(argumentValues[0]) && !JS_IsObject(argumentValues[0]))
+        return context->ThrowTypeError("roundTo must be an object or string");
+    if (JS_IsString(argumentValues[0])) {
+        size_t suLength;
+        smallestUnit = context->ToCStringLen(&suLength, argumentValues[0]);
         if (!smallestUnit)
             return JS_EXCEPTION;
-        unit = ti_string_to_unit(smallestUnit, su_len);
-        ctx->FreeCString(smallestUnit);
+        unit = tiStringToUnit(smallestUnit, suLength);
+        context->FreeCString(smallestUnit);
         if (unit == TI_UNIT_INVALID)
-            return ctx->ThrowRangeError("invalid smallestUnit");
-        options = ctx->NewObjectProto(JS_NULL);
+            return context->ThrowRangeError("invalid smallestUnit");
+        options = context->NewObjectProto(JS_NULL);
         if (JS_IsException(options))
             return JS_EXCEPTION;
     } else {
-        options = ctx->ToObject(argv[0]);
+        options = context->ToObject(argumentValues[0]);
         if (JS_IsException(options))
             return JS_EXCEPTION;
     }
-    if (ti_get_rounding_increment_option(ctx, options, &roundingIncrement) < 0) {
-        ctx->FreeValue(options);
+    if (tiGetRoundingIncrementOption(context, options, &roundingIncrement) < 0) {
+        context->FreeValue(options);
         return JS_EXCEPTION;
     }
-    if (ti_get_rounding_mode_option_default(ctx, options, &mode, ROUND_HALF_EXPAND) < 0) {
-        ctx->FreeValue(options);
+    if (tiGetRoundingModeOptionDefault(context, options, &mode, ROUND_HALF_EXPAND) < 0) {
+        context->FreeValue(options);
         return JS_EXCEPTION;
     }
     /* Read smallestUnit last */
-    if (!JS_IsString(argv[0])) {
-        if (ti_parse_unit_option(ctx, options, CSTR("smallestUnit"), &unit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
-            ctx->FreeValue(options);
+    if (!JS_IsString(argumentValues[0])) {
+        if (tiParseUnitOption(context, options, CSTR("smallestUnit"), &unit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0) {
+            context->FreeValue(options);
             return JS_EXCEPTION;
         }
     }
     if (unit == TI_UNIT_INVALID) {
-        ctx->FreeValue(options);
-        return ctx->ThrowRangeError("smallestUnit is required");
+        context->FreeValue(options);
+        return context->ThrowRangeError("smallestUnit is required");
     }
     /* PlainDateTime.round only supports day and time units */
     if (unit < TI_UNIT_DAY || unit > TI_UNIT_NANOSECOND) {
-        ctx->FreeValue(options);
-        return ctx->ThrowRangeError("invalid smallestUnit");
+        context->FreeValue(options);
+        return context->ThrowRangeError("invalid smallestUnit");
     }
-    ctx->FreeValue(options);
+    context->FreeValue(options);
     /* Validate roundingIncrement against per-unit maximum */
     {
         int64_t maximum;
@@ -1375,298 +1375,298 @@ static JSValue js_plaindatetime_round(JSContext *ctx, JSValueConst this_val,
         default:                  maximum = 0; inclusive = 0; break;
         }
         if ((inclusive ? roundingIncrement > maximum : roundingIncrement >= maximum) || maximum % roundingIncrement != 0) {
-            return ctx->ThrowRangeError("roundingIncrement does not divide evenly into the unit");
+            return context->ThrowRangeError("roundingIncrement does not divide evenly into the unit");
         }
     }
     /* Compute total nanoseconds from date-time */
-    days = pdt_to_ordinal_days(s->year, s->month, s->day);
-    total_ns = (js_int128_t)days * 86400000000000LL +
-               (js_int128_t)s->hour * 3600000000000LL +
-               (js_int128_t)s->minute * 60000000000LL +
-               (js_int128_t)s->second * 1000000000LL +
-               (js_int128_t)s->millisecond * 1000000LL +
-               (js_int128_t)s->microsecond * 1000LL +
-               (js_int128_t)s->nanosecond;
-    unit_ns = pdt_unit_to_nanoseconds(unit);
-    if (unit_ns <= 0)
-        return ctx->ThrowRangeError("invalid unit");
-    inc_ns = unit_ns * roundingIncrement;
-    rounded_ns = ti_round_to_increment_as_if_positive128(total_ns, inc_ns, mode);
+    days = plainDateTimeToOrdinalDays(s->year, s->month, s->day);
+    totalNanoseconds = (jsInt128T)days * 86400000000000LL +
+               (jsInt128T)s->hour * 3600000000000LL +
+               (jsInt128T)s->minute * 60000000000LL +
+               (jsInt128T)s->second * 1000000000LL +
+               (jsInt128T)s->millisecond * 1000000LL +
+               (jsInt128T)s->microsecond * 1000LL +
+               (jsInt128T)s->nanosecond;
+    unitNanoseconds = plainDateTimeUnitToNanoseconds(unit);
+    if (unitNanoseconds <= 0)
+        return context->ThrowRangeError("invalid unit");
+    incrementNanoseconds = unitNanoseconds * roundingIncrement;
+    roundedNanoseconds = tiRoundToIncrementAsIfPositive128(totalNanoseconds, incrementNanoseconds, mode);
     /* Convert back to date-time */
-    days = (int64_t)(rounded_ns / 86400000000000LL);
-    rounded_ns %= 86400000000000LL;
-    if (rounded_ns < 0) {
+    days = (int64_t)(roundedNanoseconds / 86400000000000LL);
+    roundedNanoseconds %= 86400000000000LL;
+    if (roundedNanoseconds < 0) {
         days--;
-        rounded_ns += 86400000000000LL;
+        roundedNanoseconds += 86400000000000LL;
     }
-    ti_epoch_sec_to_date((days - 719162) * 86400LL, &year, &month, &day, NULL, NULL, NULL);
-    hour = (int)(rounded_ns / 3600000000000LL);
-    rounded_ns %= 3600000000000LL;
-    minute = (int)(rounded_ns / 60000000000LL);
-    rounded_ns %= 60000000000LL;
-    second = (int)(rounded_ns / 1000000000LL);
-    rounded_ns %= 1000000000LL;
-    ms = (int)(rounded_ns / 1000000LL);
-    rounded_ns %= 1000000LL;
-    us = (int)(rounded_ns / 1000LL);
-    ns = (int)(rounded_ns % 1000LL);
-    return js_create_plaindatetime(ctx, (int)year, month, day, hour, minute, second, ms, us, ns);
+    tiEpochSecondToDate((days - 719162) * 86400LL, &year, &month, &day, NULL, NULL, NULL);
+    hour = (int)(roundedNanoseconds / 3600000000000LL);
+    roundedNanoseconds %= 3600000000000LL;
+    minute = (int)(roundedNanoseconds / 60000000000LL);
+    roundedNanoseconds %= 60000000000LL;
+    second = (int)(roundedNanoseconds / 1000000000LL);
+    roundedNanoseconds %= 1000000000LL;
+    ms = (int)(roundedNanoseconds / 1000000LL);
+    roundedNanoseconds %= 1000000LL;
+    us = (int)(roundedNanoseconds / 1000LL);
+    ns = (int)(roundedNanoseconds % 1000LL);
+    return jsCreatePlaindatetime(context, (int)year, month, day, hour, minute, second, ms, us, ns);
 }
 
-static JSValue js_plaindatetime_withCalendar(JSContext *ctx, JSValueConst this_val,
-                                                int argc, JSValueConst *argv)
+static JSValue js_plaindatetime_withCalendar(JSContext *context, JSValueConst thisValue,
+                                                int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
+    (void)argumentCount;
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
     JSPlainDateTimeData *t;
-    JSValue obj;
+    JSValue object;
     CalendarType cal;
     if (!s)
         return JS_EXCEPTION;
-    if (ti_resolve_calendar_value(ctx, argv[0], &cal) < 0)
+    if (tiResolveCalendarValue(context, argumentValues[0], &cal) < 0)
         return JS_EXCEPTION;
-    t = (JSPlainDateTimeData*)js_mallocz(ctx, sizeof(*t));
+    t = (JSPlainDateTimeData*)jsMallocz(context, sizeof(*t));
     if (!t)
         return JS_EXCEPTION;
     *t = *s;
     t->calendar = cal;
-    obj = ctx->NewObjectClass((int)js_plaindatetime_class_id);
-    if (JS_IsException(obj)) {
-        js_free(ctx, t);
+    object = context->NewObjectClass((int)jsPlaindatetimeClassId);
+    if (JS_IsException(object)) {
+        jsFree(context, t);
         return JS_EXCEPTION;
     }
-    JS_SetOpaque(obj, t);
-    return obj;
+    JS_SetOpaque(object, t);
+    return object;
 }
 
-static JSValue js_plaindatetime_toZonedDateTime(JSContext *ctx, JSValueConst this_val,
-                                                int argc, JSValueConst *argv)
+static JSValue js_plaindatetime_toZonedDateTime(JSContext *context, JSValueConst thisValue,
+                                                int argumentCount, JSValueConst *argumentValues)
 {
-    JSPlainDateTimeData *s = (JSPlainDateTimeData*)ctx->GetOpaque2(this_val, js_plaindatetime_class_id);
+    JSPlainDateTimeData *s = (JSPlainDateTimeData*)context->GetOpaque2(thisValue, jsPlaindatetimeClassId);
     JSTimeSpec ts;
-    char tz_buf[64] = "UTC";
+    char timeZoneBuffer[64] = "UTC";
     const char *timeZone = "UTC";
-    int64_t tz_offset_ns = 0;
-    int has_tz = 0;
-    int unsupported_tz = 0;
+    int64_t timeZoneOffsetNanoseconds = 0;
+    int hasTimeZone = 0;
+    int unsupportedTimeZone = 0;
     if (!s)
         return JS_EXCEPTION;
-    if (JS_IsString(argv[0])) {
-        const char *str = ctx->ToCString(argv[0]);
+    if (JS_IsString(argumentValues[0])) {
+        const char *str = context->ToCString(argumentValues[0]);
         if (!str)
             return JS_EXCEPTION;
         {
-            int64_t offset_ns = 0;
-            int ret = ti_parse_temporal_timezone_string(str, &offset_ns);
-            if (ret < 0) {
-                ctx->FreeCString(str);
-                return ctx->ThrowRangeError("invalid time zone");
+            int64_t offsetNanoseconds = 0;
+            int returnValue = tiParseTemporalTimezoneString(str, &offsetNanoseconds);
+            if (returnValue < 0) {
+                context->FreeCString(str);
+                return context->ThrowRangeError("invalid time zone");
             }
-            if (ti_canonicalize_timezone_identifier(str, offset_ns, tz_buf, sizeof(tz_buf)) < 0) {
-                unsupported_tz = 1;
+            if (tiCanonicalizeTimezoneIdentifier(str, offsetNanoseconds, timeZoneBuffer, sizeof(timeZoneBuffer)) < 0) {
+                unsupportedTimeZone = 1;
             } else {
-                tz_offset_ns = offset_ns;
-                timeZone = tz_buf;
+                timeZoneOffsetNanoseconds = offsetNanoseconds;
+                timeZone = timeZoneBuffer;
             }
         }
-        ctx->FreeCString(str);
-        has_tz = 1;
-    } else if (JS_IsObject(argv[0])) {
-        JSValue v = ctx->GetPropertyStr(argv[0], CSTR("timeZone"));
+        context->FreeCString(str);
+        hasTimeZone = 1;
+    } else if (JS_IsObject(argumentValues[0])) {
+        JSValue v = context->GetPropertyStr(argumentValues[0], CSTR("timeZone"));
         if (JS_IsException(v)) {
-            ctx->FreeValue(v);
+            context->FreeValue(v);
             return JS_EXCEPTION;
         }
         if (JS_IsUndefined(v)) {
-            ctx->FreeValue(v);
-            return ctx->ThrowTypeError("unsupported time zone argument");
+            context->FreeValue(v);
+            return context->ThrowTypeError("unsupported time zone argument");
         }
         if (JS_IsString(v)) {
-            const char *str = ctx->ToCString(v);
+            const char *str = context->ToCString(v);
             if (!str) {
-                ctx->FreeValue(v);
+                context->FreeValue(v);
                 return JS_EXCEPTION;
             }
             {
-                int64_t offset_ns = 0;
-                int ret = ti_parse_temporal_timezone_string(str, &offset_ns);
-                if (ret < 0) {
-                    ctx->FreeCString(str);
-                    ctx->FreeValue(v);
-                    return ctx->ThrowRangeError("invalid time zone");
+                int64_t offsetNanoseconds = 0;
+                int returnValue = tiParseTemporalTimezoneString(str, &offsetNanoseconds);
+                if (returnValue < 0) {
+                    context->FreeCString(str);
+                    context->FreeValue(v);
+                    return context->ThrowRangeError("invalid time zone");
                 }
-                if (ti_canonicalize_timezone_identifier(str, offset_ns, tz_buf, sizeof(tz_buf)) < 0) {
-                    unsupported_tz = 1;
+                if (tiCanonicalizeTimezoneIdentifier(str, offsetNanoseconds, timeZoneBuffer, sizeof(timeZoneBuffer)) < 0) {
+                    unsupportedTimeZone = 1;
                 } else {
-                    tz_offset_ns = offset_ns;
-                    timeZone = tz_buf;
+                    timeZoneOffsetNanoseconds = offsetNanoseconds;
+                    timeZone = timeZoneBuffer;
                 }
             }
-            ctx->FreeCString(str);
-            has_tz = 1;
+            context->FreeCString(str);
+            hasTimeZone = 1;
         }
-        ctx->FreeValue(v);
-        if (!has_tz)
-            return ctx->ThrowTypeError("unsupported time zone argument");
+        context->FreeValue(v);
+        if (!hasTimeZone)
+            return context->ThrowTypeError("unsupported time zone argument");
     } else {
-        return ctx->ThrowTypeError("unsupported time zone argument");
+        return context->ThrowTypeError("unsupported time zone argument");
     }
     {
-        int dis_idx = 2; /* default compatible */
-        if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+        int disIndex = 2; /* default compatible */
+        if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
             return JS_EXCEPTION;
-        if (argc >= 2 && JS_IsObject(argv[1])) {
-            static const CString dis_values[] = { CSTR("earlier"), CSTR("later"), CSTR("compatible"), CSTR("reject") };
-            dis_idx = ti_get_string_option(ctx, argv[1], CSTR("disambiguation"), dis_values, 4, 2);
-            if (dis_idx < 0)
+        if (argumentCount >= 2 && JS_IsObject(argumentValues[1])) {
+            static const CString disValues[] = { CSTR("earlier"), CSTR("later"), CSTR("compatible"), CSTR("reject") };
+            disIndex = tiGetStringOption(context, argumentValues[1], CSTR("disambiguation"), disValues, 4, 2);
+            if (disIndex < 0)
                 return JS_EXCEPTION;
         }
-        if (unsupported_tz)
-            return ctx->ThrowRangeError("unsupported time zone");
+        if (unsupportedTimeZone)
+            return context->ThrowRangeError("unsupported time zone");
         {
-            int64_t days = pdt_to_ordinal_days(s->year, s->month, s->day);
-            int64_t epoch_days = days - 719162;
-            int64_t epoch_sec = epoch_days * 86400LL;
-            epoch_sec += s->hour * 3600LL + s->minute * 60LL + s->second;
-            ts.secs = epoch_sec;
+            int64_t days = plainDateTimeToOrdinalDays(s->year, s->month, s->day);
+            int64_t epochDays = days - 719162;
+            int64_t epochSecond = epochDays * 86400LL;
+            epochSecond += s->hour * 3600LL + s->minute * 60LL + s->second;
+            ts.secs = epochSecond;
             ts.nsecs = (uint32_t)(s->millisecond * 1000000 + s->microsecond * 1000 + s->nanosecond);
         }
         {
-            int tz_id = ti_tz_find_id(timeZone);
-            if (tz_id >= 0) {
-                int64_t utc_sec;
+            int timeZoneId = tiTimeZoneFindId(timeZone);
+            if (timeZoneId >= 0) {
+                int64_t utcSecond;
                 int offset_sec;
-                if (ti_tz_local_to_utc(tz_id, ts.secs, dis_idx, &utc_sec, &offset_sec) < 0)
-                    return ctx->ThrowRangeError("multiple instants found");
-                ts.secs = utc_sec;
+                if (tiTimeZoneLocalToUtc(timeZoneId, ts.secs, disIndex, &utcSecond, &offset_sec) < 0)
+                    return context->ThrowRangeError("multiple instants found");
+                ts.secs = utcSecond;
             } else {
-                int64_t offset_sec = tz_offset_ns / 1000000000LL;
-                int offset_nsec = (int)(tz_offset_ns % 1000000000LL);
+                int64_t offset_sec = timeZoneOffsetNanoseconds / 1000000000LL;
+                int offsetNanosecond = (int)(timeZoneOffsetNanoseconds % 1000000000LL);
                 ts.secs -= offset_sec;
                 {
-                    int64_t new_nsec = (int64_t)ts.nsecs - offset_nsec;
-                    if (new_nsec < 0) {
-                        new_nsec += 1000000000;
+                    int64_t newNanosecond = (int64_t)ts.nsecs - offsetNanosecond;
+                    if (newNanosecond < 0) {
+                        newNanosecond += 1000000000;
                         ts.secs -= 1;
-                    } else if (new_nsec >= 1000000000) {
-                        new_nsec -= 1000000000;
+                    } else if (newNanosecond >= 1000000000) {
+                        newNanosecond -= 1000000000;
                         ts.secs += 1;
                     }
-                    ts.nsecs = (uint32_t)new_nsec;
+                    ts.nsecs = (uint32_t)newNanosecond;
                 }
             }
         }
-        return js_create_zoneddatetime(ctx, &ts, timeZone, s->calendar);
+        return jsCreateZoneddatetime(context, &ts, timeZone, s->calendar);
     }
 }
 
 /* Temporal.PlainDateTime.from */
-static JSValue js_plaindatetime_from(JSContext *ctx, JSValueConst this_val,
-                                      int argc, JSValueConst *argv)
+static JSValue jsPlaindatetimeFrom(JSContext *context, JSValueConst thisValue,
+                                      int argumentCount, JSValueConst *argumentValues)
 {
-    (void)this_val;
+    (void)thisValue;
     int year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0;
     int millisecond = 0, microsecond = 0, nanosecond = 0;
-    JSValue val;
-    int overflow_constrain = 1; /* default is constrain */
-    val = argv[0];
-    if (JS_IsObject(val)) {
-        JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque(val, js_plaindatetime_class_id);
+    JSValue value;
+    int overflowConstrain = 1; /* default is constrain */
+    value = argumentValues[0];
+    if (JS_IsObject(value)) {
+        JSPlainDateTimeData *s = (JSPlainDateTimeData*)JS_GetOpaque(value, jsPlaindatetimeClassId);
         if (s) {
-            if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+            if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
                 return JS_EXCEPTION;
-            if (argc >= 2 && ti_get_overflow_option(ctx, argv[1], &overflow_constrain) < 0)
+            if (argumentCount >= 2 && tiGetOverflowOption(context, argumentValues[1], &overflowConstrain) < 0)
                 return JS_EXCEPTION;
-            return js_create_plaindatetime_with_calendar(ctx, s->year, s->month, s->day,
+            return jsCreatePlaindatetimeWithCalendar(context, s->year, s->month, s->day,
                                             s->hour, s->minute, s->second,
                                             s->millisecond, s->microsecond, s->nanosecond, s->calendar);
         }
         {
-            JSPlainDateData *pd = (JSPlainDateData*)JS_GetOpaque(val, js_plaindate_class_id);
+            JSPlainDateData *pd = (JSPlainDateData*)JS_GetOpaque(value, jsPlaindateClassId);
             if (pd) {
-                if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+                if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
                     return JS_EXCEPTION;
-                if (argc >= 2 && ti_get_overflow_option(ctx, argv[1], &overflow_constrain) < 0)
+                if (argumentCount >= 2 && tiGetOverflowOption(context, argumentValues[1], &overflowConstrain) < 0)
                     return JS_EXCEPTION;
-                return js_create_plaindatetime_with_calendar(ctx, pd->year, pd->month, pd->day,
+                return jsCreatePlaindatetimeWithCalendar(context, pd->year, pd->month, pd->day,
                                                 0, 0, 0, 0, 0, 0, pd->calendar);
             }
         }
         {
-            JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(val, js_zoneddatetime_class_id);
+            JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(value, jsZoneddatetimeClassId);
             if (zdt) {
-                int64_t epoch_sec = zdt->ts.secs;
-                int epoch_nsec = (int)zdt->ts.nsecs;
+                int64_t epochSecond = zdt->ts.secs;
+                int epochNanosecond = (int)zdt->ts.nsecs;
                 {
-                    int64_t offset_ns = 0;
-                    int ret = ti_parse_temporal_timezone_string(zdt->timeZone, &offset_ns);
-                    if (ret == 0) {
-                        int64_t offset_sec = offset_ns / 1000000000LL;
-                        int offset_nsec = (int)(offset_ns % 1000000000LL);
-                        epoch_sec += offset_sec;
-                        epoch_nsec += offset_nsec;
-                        if (epoch_nsec >= 1000000000) {
-                            epoch_nsec -= 1000000000;
-                            epoch_sec += 1;
-                        } else if (epoch_nsec < 0) {
-                            epoch_nsec += 1000000000;
-                            epoch_sec -= 1;
+                    int64_t offsetNanoseconds = 0;
+                    int returnValue = tiParseTemporalTimezoneString(zdt->timeZone, &offsetNanoseconds);
+                    if (returnValue == 0) {
+                        int64_t offset_sec = offsetNanoseconds / 1000000000LL;
+                        int offsetNanosecond = (int)(offsetNanoseconds % 1000000000LL);
+                        epochSecond += offset_sec;
+                        epochNanosecond += offsetNanosecond;
+                        if (epochNanosecond >= 1000000000) {
+                            epochNanosecond -= 1000000000;
+                            epochSecond += 1;
+                        } else if (epochNanosecond < 0) {
+                            epochNanosecond += 1000000000;
+                            epochSecond -= 1;
                         }
                     }
                 }
                 {
                     int64_t y;
                     int mo, d, h, mi, se;
-                    ti_epoch_sec_to_date(epoch_sec, &y, &mo, &d, &h, &mi, &se);
-                    int ms = epoch_nsec / 1000000;
-                    int us = (epoch_nsec % 1000000) / 1000;
-                    int ns = epoch_nsec % 1000;
-                    if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+                    tiEpochSecondToDate(epochSecond, &y, &mo, &d, &h, &mi, &se);
+                    int ms = epochNanosecond / 1000000;
+                    int us = (epochNanosecond % 1000000) / 1000;
+                    int ns = epochNanosecond % 1000;
+                    if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
                         return JS_EXCEPTION;
-                    if (argc >= 2 && ti_get_overflow_option(ctx, argv[1], &overflow_constrain) < 0)
+                    if (argumentCount >= 2 && tiGetOverflowOption(context, argumentValues[1], &overflowConstrain) < 0)
                         return JS_EXCEPTION;
-                    return js_create_plaindatetime(ctx, (int)y, mo, d, h, mi, se, ms, us, ns);
+                    return jsCreatePlaindatetime(context, (int)y, mo, d, h, mi, se, ms, us, ns);
                 }
             }
         }
         {
             TIPreparedFields fields;
-            uint32_t field_mask = TI_FIELD_YEAR | TI_FIELD_MONTH | TI_FIELD_MONTH_CODE |
+            uint32_t fieldMask = TI_FIELD_YEAR | TI_FIELD_MONTH | TI_FIELD_MONTH_CODE |
                                   TI_FIELD_DAY | TI_FIELD_HOUR | TI_FIELD_MINUTE |
                                   TI_FIELD_SECOND | TI_FIELD_MILLISECOND | TI_FIELD_MICROSECOND |
                                   TI_FIELD_NANOSECOND;
             CalendarType cal = CAL_ISO8601;
-            if (ti_resolve_calendar_from_object(ctx, val, &cal) < 0)
+            if (tiResolveCalendarFromObject(context, value, &cal) < 0)
                 return JS_EXCEPTION;
-            if (ti_prepare_calendar_fields(ctx, val, field_mask, 0, 0, &fields, cal) < 0)
+            if (tiPrepareCalendarFields(context, value, fieldMask, 0, 0, &fields, cal) < 0)
                 return JS_EXCEPTION;
-            if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+            if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
                 return JS_EXCEPTION;
-            if (argc >= 2 && ti_get_overflow_option(ctx, argv[1], &overflow_constrain) < 0)
+            if (argumentCount >= 2 && tiGetOverflowOption(context, argumentValues[1], &overflowConstrain) < 0)
                 return JS_EXCEPTION;
-            return ti_create_plaindatetime_from_fields(ctx, &fields, overflow_constrain);
+            return tiCreatePlaindatetimeFromFields(context, &fields, overflowConstrain);
         }
     }
-    if (JS_IsString(val)) {
-        const char *str = ctx->ToCString(val);
+    if (JS_IsString(value)) {
+        const char *str = context->ToCString(value);
         TISODateTimeParseResult r;
         if (!str)
             return JS_EXCEPTION;
-        if (ti_parse_iso_datetime_string(ctx, str, &r, TI_PARSE_DEFAULT) < 0) {
-            ctx->FreeCString(str);
-            return ctx->ThrowRangeError("invalid PlainDateTime string");
+        if (tiParseIsoDatetimeString(context, str, &r, TI_PARSE_DEFAULT) < 0) {
+            context->FreeCString(str);
+            return context->ThrowRangeError("invalid PlainDateTime string");
         }
-        ctx->FreeCString(str);
-        if (!r.has_date)
-            return ctx->ThrowRangeError("invalid PlainDateTime string");
-        if (r.has_utc)
-            return ctx->ThrowRangeError("invalid PlainDateTime string");
-        if (r.has_tz_offset && !r.has_time)
-            return ctx->ThrowRangeError("invalid PlainDateTime string");
+        context->FreeCString(str);
+        if (!r.hasDate)
+            return context->ThrowRangeError("invalid PlainDateTime string");
+        if (r.hasUtc)
+            return context->ThrowRangeError("invalid PlainDateTime string");
+        if (r.hasTimeZoneOffset && !r.hasTime)
+            return context->ThrowRangeError("invalid PlainDateTime string");
         {
-            CalendarType cal = r.has_calendar ? r.calendar : CAL_ISO8601;
+            CalendarType cal = r.hasCalendar ? r.calendar : CAL_ISO8601;
             if (cal == CAL_UNKNOWN)
-                return ctx->ThrowRangeError("invalid calendar ID");
+                return context->ThrowRangeError("invalid calendar ID");
             year = r.year;
             month = r.month;
             day = r.day;
@@ -1676,35 +1676,35 @@ static JSValue js_plaindatetime_from(JSContext *ctx, JSValueConst this_val,
             millisecond = r.millisecond;
             microsecond = r.microsecond;
             nanosecond = r.nanosecond;
-            if (!pdt_is_valid_date(year, month, day))
-                return ctx->ThrowRangeError("invalid PlainDateTime");
-            if (!pdt_is_valid_time(hour, minute, second, millisecond, microsecond, nanosecond))
-                return ctx->ThrowRangeError("invalid PlainDateTime");
+            if (!plainDateTimeIsValidDate(year, month, day))
+                return context->ThrowRangeError("invalid PlainDateTime");
+            if (!plainDateTimeIsValidTime(hour, minute, second, millisecond, microsecond, nanosecond))
+                return context->ThrowRangeError("invalid PlainDateTime");
             /* Validate options AFTER string parsing */
-            if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+            if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
                 return JS_EXCEPTION;
-            if (argc >= 2 && ti_get_overflow_option(ctx, argv[1], &overflow_constrain) < 0)
+            if (argumentCount >= 2 && tiGetOverflowOption(context, argumentValues[1], &overflowConstrain) < 0)
                 return JS_EXCEPTION;
-            return js_create_plaindatetime_with_calendar(ctx, year, month, day, hour, minute, second,
+            return jsCreatePlaindatetimeWithCalendar(context, year, month, day, hour, minute, second,
                                             millisecond, microsecond, nanosecond, cal);
         }
     }
-    return ctx->ThrowTypeError("unsupported argument type for Temporal.PlainDateTime.from");
+    return context->ThrowTypeError("unsupported argument type for Temporal.PlainDateTime.from");
 }
 
-static const JSCFunctionListEntry js_plaindatetime_proto_funcs[] = {
-    JS_CGETSET_MAGIC_DEF("year", js_plaindatetime_get_field, NULL, PLAINDATETIME_YEAR),
-    JS_CGETSET_MAGIC_DEF("month", js_plaindatetime_get_field, NULL, PLAINDATETIME_MONTH),
+static const JSCFunctionListEntry jsPlaindatetimePrototypeFunctions[] = {
+    JS_CGETSET_MAGIC_DEF("year", jsPlaindatetimeGetField, NULL, PLAINDATETIME_YEAR),
+    JS_CGETSET_MAGIC_DEF("month", jsPlaindatetimeGetField, NULL, PLAINDATETIME_MONTH),
     JS_CGETSET_DEF("monthCode", js_plaindatetime_get_monthCode, NULL),
-    JS_CGETSET_MAGIC_DEF("day", js_plaindatetime_get_field, NULL, PLAINDATETIME_DAY),
-    JS_CGETSET_MAGIC_DEF("hour", js_plaindatetime_get_field, NULL, PLAINDATETIME_HOUR),
-    JS_CGETSET_MAGIC_DEF("minute", js_plaindatetime_get_field, NULL, PLAINDATETIME_MINUTE),
-    JS_CGETSET_MAGIC_DEF("second", js_plaindatetime_get_field, NULL, PLAINDATETIME_SECOND),
-    JS_CGETSET_MAGIC_DEF("millisecond", js_plaindatetime_get_field, NULL, PLAINDATETIME_MILLISECOND),
-    JS_CGETSET_MAGIC_DEF("microsecond", js_plaindatetime_get_field, NULL, PLAINDATETIME_MICROSECOND),
-    JS_CGETSET_MAGIC_DEF("nanosecond", js_plaindatetime_get_field, NULL, PLAINDATETIME_NANOSECOND),
+    JS_CGETSET_MAGIC_DEF("day", jsPlaindatetimeGetField, NULL, PLAINDATETIME_DAY),
+    JS_CGETSET_MAGIC_DEF("hour", jsPlaindatetimeGetField, NULL, PLAINDATETIME_HOUR),
+    JS_CGETSET_MAGIC_DEF("minute", jsPlaindatetimeGetField, NULL, PLAINDATETIME_MINUTE),
+    JS_CGETSET_MAGIC_DEF("second", jsPlaindatetimeGetField, NULL, PLAINDATETIME_SECOND),
+    JS_CGETSET_MAGIC_DEF("millisecond", jsPlaindatetimeGetField, NULL, PLAINDATETIME_MILLISECOND),
+    JS_CGETSET_MAGIC_DEF("microsecond", jsPlaindatetimeGetField, NULL, PLAINDATETIME_MICROSECOND),
+    JS_CGETSET_MAGIC_DEF("nanosecond", jsPlaindatetimeGetField, NULL, PLAINDATETIME_NANOSECOND),
     JS_CGETSET_DEF("calendarId", js_plaindatetime_get_calendarId, NULL),
-    JS_CGETSET_DEF("era", js_plaindatetime_get_era, NULL),
+    JS_CGETSET_DEF("era", jsPlaindatetimeGetEra, NULL),
     JS_CGETSET_DEF("eraYear", js_plaindatetime_get_eraYear, NULL),
     JS_CGETSET_DEF("inLeapYear", js_plaindatetime_get_inLeapYear, NULL),
     JS_CGETSET_DEF("daysInMonth", js_plaindatetime_get_daysInMonth, NULL),
@@ -1715,47 +1715,47 @@ static const JSCFunctionListEntry js_plaindatetime_proto_funcs[] = {
     JS_CGETSET_DEF("dayOfWeek", js_plaindatetime_get_dayOfWeek, NULL),
     JS_CGETSET_DEF("weekOfYear", js_plaindatetime_get_weekOfYear, NULL),
     JS_CGETSET_DEF("yearOfWeek", js_plaindatetime_get_yearOfWeek, NULL),
-    JS_CFUNC_DEF("equals", 1, js_plaindatetime_equals),
+    JS_CFUNC_DEF("equals", 1, jsPlaindatetimeEquals),
     JS_CFUNC_DEF("toString", 0, js_plaindatetime_toString),
     JS_CFUNC_DEF("toJSON", 0, js_plaindatetime_toJSON),
     JS_CFUNC_DEF("toLocaleString", 0, js_plaindatetime_toLocaleString),
-    JS_CFUNC_MAGIC_DEF("add", 1, js_plaindatetime_add_subtract, 1),
-    JS_CFUNC_MAGIC_DEF("subtract", 1, js_plaindatetime_add_subtract, 0),
-    JS_CFUNC_MAGIC_DEF("until", 1, plaindatetime_difference, 1),
-    JS_CFUNC_MAGIC_DEF("since", 1, plaindatetime_difference, 0),
-    JS_CFUNC_DEF("round", 1, js_plaindatetime_round),
+    JS_CFUNC_MAGIC_DEF("add", 1, jsPlaindatetimeAddSubtract, 1),
+    JS_CFUNC_MAGIC_DEF("subtract", 1, jsPlaindatetimeAddSubtract, 0),
+    JS_CFUNC_MAGIC_DEF("until", 1, plaindatetimeDifference, 1),
+    JS_CFUNC_MAGIC_DEF("since", 1, plaindatetimeDifference, 0),
+    JS_CFUNC_DEF("round", 1, jsPlaindatetimeRound),
     JS_CFUNC_DEF("toPlainDate", 0, js_plaindatetime_toPlainDate),
     JS_CFUNC_DEF("toPlainTime", 0, js_plaindatetime_toPlainTime),
     JS_CFUNC_DEF("toZonedDateTime", 1, js_plaindatetime_toZonedDateTime),
-    JS_CFUNC_DEF("with", 1, js_plaindatetime_with),
+    JS_CFUNC_DEF("with", 1, jsPlaindatetimeWith),
     JS_CFUNC_DEF("withCalendar", 1, js_plaindatetime_withCalendar),
     JS_CFUNC_DEF("withPlainTime", 0, js_plaindatetime_withPlainTime),
     JS_CFUNC_DEF("valueOf", 0, js_plaindatetime_valueOf),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Temporal.PlainDateTime", JS_PROP_CONFIGURABLE),
 };
 
-static const JSCFunctionListEntry js_plaindatetime_static_funcs[] = {
-    JS_CFUNC_DEF("from", 1, js_plaindatetime_from),
-    JS_CFUNC_DEF("compare", 2, js_plaindatetime_compare),
+static const JSCFunctionListEntry jsPlaindatetimeStaticFunctions[] = {
+    JS_CFUNC_DEF("from", 1, jsPlaindatetimeFrom),
+    JS_CFUNC_DEF("compare", 2, jsPlaindatetimeCompare),
 };
 
-int js_add_plaindatetime(JSContext *ctx, JSValue temporal_obj)
+int jsAddPlaindatetime(JSContext *context, JSValue temporalObject)
 {
-    JSValue ctor;
+    JSValue constructor;
     
-    JS_NewClassID(&js_plaindatetime_class_id, ctx->GetRuntime()->GetRuntimePal());
-    ctx->GetRuntime()->NewClass(js_plaindatetime_class_id, &js_plaindatetime_class);
+    JS_NewClassID(&jsPlaindatetimeClassId, context->GetRuntime()->GetRuntimePal());
+    context->GetRuntime()->NewClass(jsPlaindatetimeClassId, &jsPlaindatetimeClass);
     
-    ctor = ctx->NewCConstructor((int)js_plaindatetime_class_id, CSTR("PlainDateTime"),
-                               (JSCFunction *)js_plaindatetime_constructor, 3,
+    constructor = context->NewCConstructor((int)jsPlaindatetimeClassId, CSTR("PlainDateTime"),
+                               (JSCFunction *)jsPlaindatetimeConstructor, 3,
                                JS_CFUNC_constructor, 0,
                                JS_UNDEFINED,
-                               js_plaindatetime_static_funcs, countof(js_plaindatetime_static_funcs),
-                               js_plaindatetime_proto_funcs, countof(js_plaindatetime_proto_funcs),
+                               jsPlaindatetimeStaticFunctions, countof(jsPlaindatetimeStaticFunctions),
+                               jsPlaindatetimePrototypeFunctions, countof(jsPlaindatetimePrototypeFunctions),
                                JS_NEW_CTOR_NO_GLOBAL);
-    if (JS_IsException(ctor))
+    if (JS_IsException(constructor))
         return -1;
-    if (ctx->DefinePropertyValueStr(temporal_obj, CSTR("PlainDateTime"), ctor,
+    if (context->DefinePropertyValueStr(temporalObject, CSTR("PlainDateTime"), constructor,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
         return -1;
     return 0;

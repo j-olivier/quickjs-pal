@@ -6,7 +6,7 @@
 #include "vm/inst.h"
 
 /* number of register fields carried by word 0 / the wide word */
-static int header_regs(InstClass c)
+static int headerRegisters(InstClass c)
 {
     switch (c) {
     case InstClass::N: case InstClass::J:                       return 0;
@@ -16,13 +16,13 @@ static int header_regs(InstClass c)
     }
 }
 
-uint32_t inst_decode(const uint32_t *words, size_t avail, Inst *out)
+uint32_t instructionDecode(const uint32_t *words, size_t avail, Inst *out)
 {
     if (avail == 0)
         return 0;
     uint32_t w = words[0];
     uint16_t op16 = (uint16_t)(w & 0xffff);
-    if (!op_valid(op16))
+    if (!operationValid(op16))
         return 0;
     const RegOpInfo &oi = op_info(op16);
     InstClass cls = oi.cls;
@@ -44,10 +44,10 @@ uint32_t inst_decode(const uint32_t *words, size_t avail, Inst *out)
         B = w >> 24;
     }
 
-    uint32_t argc = 0;
-    int nr = header_regs(cls);
+    uint32_t argumentCount = 0;
+    int nr = headerRegisters(cls);
     if (cls == InstClass::CALL) {
-        argc = B;
+        argumentCount = B;
         if (!oi.a.present() && A != 0)
             return 0;
     } else {
@@ -57,41 +57,41 @@ uint32_t inst_decode(const uint32_t *words, size_t avail, Inst *out)
             return 0;
     }
 
-    uint32_t len = inst_words(op16, argc);
-    if (len == 0 || len > avail)
+    uint32_t length = instructionWords(op16, argumentCount);
+    if (length == 0 || length > avail)
         return 0;
 
     Inst r;
     memset(&r, 0, sizeof(r));
     r.op = (uint16_t)(op16 & ~REG_OP_WIDE);
     r.wide = wide;
-    r.words = len;
-    r.ic_word = -1;
+    r.words = length;
+    r.inlineCacheWord = -1;
     r.a = A;
     if (cls != InstClass::CALL)
         r.b = B;
 
-    uint32_t idx = (uint32_t)hdr;
+    uint32_t index = (uint32_t)hdr;
     switch (cls) {
     case InstClass::R3: {
-        uint32_t c = words[idx++];
+        uint32_t c = words[index++];
         if (c > (wide ? 0xffffu : 0xffu))
             return 0;
         r.c = c;
         break;
     }
     case InstClass::RI: case InstClass::RRI:
-        r.imm = (int32_t)words[idx++];
+        r.imm = (int32_t)words[index++];
         break;
     case InstClass::RK: case InstClass::RRK:
-        r.k = words[idx++];
+        r.k = words[index++];
         break;
     case InstClass::J: case InstClass::RJ: case InstClass::RRJ:
-        r.imm = (int32_t)words[idx++];
+        r.imm = (int32_t)words[index++];
         break;
     case InstClass::CALL: {
-        uint32_t cw = words[idx++];
-        r.argc = argc;
+        uint32_t cw = words[index++];
+        r.argumentCount = argumentCount;
         if (wide) {
             r.callee = cw & 0xffff;
             r.thisreg = cw >> 16;
@@ -101,21 +101,21 @@ uint32_t inst_decode(const uint32_t *words, size_t avail, Inst *out)
             r.callee = cw & 0xff;
             r.thisreg = (cw >> 8) & 0xff;
         }
-        if (r.thisreg != 0 && !op_has_this(r.op))
+        if (r.thisreg != 0 && !operationHasThis(r.op))
             return 0;
         if (oi.kconst != ConstKind::none)
-            r.k = words[idx++];
-        r.args_words = &words[idx];
+            r.k = words[index++];
+        r.argumentsWords = &words[index];
         {
-            uint32_t per_word = wide ? 2 : 4;
-            uint32_t nw = (argc + per_word - 1) / per_word;
+            uint32_t perWord = wide ? 2 : 4;
+            uint32_t nw = (argumentCount + perWord - 1) / perWord;
             uint32_t bits = wide ? 16 : 8;
             /* unused slots of the last argument word must be zero */
-            for (uint32_t i = argc; i < nw * per_word; i++)
-                if ((words[idx + (i / per_word)] >> ((i % per_word) * bits)) &
+            for (uint32_t i = argumentCount; i < nw * perWord; i++)
+                if ((words[index + (i / perWord)] >> ((i % perWord) * bits)) &
                     (wide ? 0xffffu : 0xffu))
                     return 0;
-            idx += nw;
+            index += nw;
         }
         break;
     }
@@ -123,24 +123,24 @@ uint32_t inst_decode(const uint32_t *words, size_t avail, Inst *out)
         break;
     }
     if (oi.flags & RF_IC)
-        r.ic_word = (int)idx++;
-    if (idx != len)
+        r.inlineCacheWord = (int)index++;
+    if (index != length)
         return 0;
     *out = r;
-    return len;
+    return length;
 }
 
-uint32_t inst_encode(uint32_t *out, IROp op, bool wide, uint32_t a, uint32_t b,
-                    uint32_t c, int32_t imm_or_offset, uint32_t k,
+uint32_t instructionEncode(uint32_t *out, IROp op, bool wide, uint32_t a, uint32_t b,
+                    uint32_t c, int32_t immOrOffset, uint32_t k,
                     uint32_t callee, uint32_t thisreg,
-                    const uint32_t *args, uint32_t argc)
+                    const uint32_t *arguments, uint32_t argumentCount)
 {
     uint16_t op16 = (uint16_t)op | (wide ? REG_OP_WIDE : 0);
     const RegOpInfo &oi = op_info(op16);
     InstClass cls = oi.cls;
     uint32_t n = 0;
     if (cls == InstClass::CALL)
-        b = argc;
+        b = argumentCount;
     if (wide) {
         out[n++] = op16;
         out[n++] = (a & 0xffff) | (b << 16);
@@ -153,7 +153,7 @@ uint32_t inst_encode(uint32_t *out, IROp op, bool wide, uint32_t a, uint32_t b,
         break;
     case InstClass::RI: case InstClass::RRI: case InstClass::J:
     case InstClass::RJ: case InstClass::RRJ:
-        out[n++] = (uint32_t)imm_or_offset;
+        out[n++] = (uint32_t)immOrOffset;
         break;
     case InstClass::RK: case InstClass::RRK:
         out[n++] = k;
@@ -162,12 +162,12 @@ uint32_t inst_encode(uint32_t *out, IROp op, bool wide, uint32_t a, uint32_t b,
         out[n++] = wide ? (callee | (thisreg << 16)) : (callee | (thisreg << 8));
         if (oi.kconst != ConstKind::none)
             out[n++] = k;
-        uint32_t per_word = wide ? 2 : 4, bits = wide ? 16 : 8;
-        uint32_t nw = (argc + per_word - 1) / per_word;
+        uint32_t perWord = wide ? 2 : 4, bits = wide ? 16 : 8;
+        uint32_t nw = (argumentCount + perWord - 1) / perWord;
         for (uint32_t i = 0; i < nw; i++)
             out[n + i] = 0;
-        for (uint32_t i = 0; i < argc; i++)
-            out[n + i / per_word] |= args[i] << ((i % per_word) * bits);
+        for (uint32_t i = 0; i < argumentCount; i++)
+            out[n + i / perWord] |= arguments[i] << ((i % perWord) * bits);
         n += nw;
         break;
     }
@@ -179,13 +179,13 @@ uint32_t inst_encode(uint32_t *out, IROp op, bool wide, uint32_t a, uint32_t b,
     return n;
 }
 
-void disasm(const Inst &in, size_t pc, char *buf, size_t size)
+void disasm(const Inst &in, size_t programCounter, char *buffer, size_t size)
 {
-    const RegOpInfo &oi = op_table[in.op];
-    char tmp[256];
+    const RegOpInfo &oi = operationTable[in.op];
+    char temporary[256];
     int n = 0;
-    long target = (long)pc + (long)in.words + (long)in.imm;
-    #define PUT(...) do { if (n < (int)sizeof(tmp)) n += snprintf(tmp + n, sizeof(tmp) - n, __VA_ARGS__); } while (0)
+    long target = (long)programCounter + (long)in.words + (long)in.imm;
+    #define PUT(...) do { if (n < (int)sizeof(temporary)) n += snprintf(temporary + n, sizeof(temporary) - n, __VA_ARGS__); } while (0)
     PUT("%s%s", oi.name, in.wide ? ".w" : "");
     switch (oi.cls) {
     case InstClass::N:   break;
@@ -203,22 +203,22 @@ void disasm(const Inst &in, size_t pc, char *buf, size_t size)
         if (oi.a.present())
             PUT(" r%u,", in.a);
         PUT(" r%u", in.callee);
-        if (op_has_this(in.op))
+        if (operationHasThis(in.op))
             PUT(" this=r%u", in.thisreg);
         if (oi.kconst != ConstKind::none)
             PUT(" k%u", in.k);
         PUT(" (");
-        for (uint32_t i = 0; i < in.argc; i++)
-            PUT("%sr%u", i ? ", " : "", inst_arg(in, i));
+        for (uint32_t i = 0; i < in.argumentCount; i++)
+            PUT("%sr%u", i ? ", " : "", instructionArgument(in, i));
         PUT(")");
         break;
     }
-    if (in.ic_word >= 0)
+    if (in.inlineCacheWord >= 0)
         PUT(" ;ic");
     #undef PUT
     if (size) {
         size_t m = (size_t)n < size - 1 ? (size_t)n : size - 1;
-        memcpy(buf, tmp, m);
-        buf[m] = 0;
+        memcpy(buffer, temporary, m);
+        buffer[m] = 0;
     }
 }

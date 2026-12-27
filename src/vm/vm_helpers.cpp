@@ -10,305 +10,305 @@
 /* XXX: not 100% compatible, but mozilla seems to use a similar
    implementation to ensure that caller in non strict mode does not
    throw (ES5 compatibility) */
-JSValue js_throw_type_error(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv)
+JSValue jsThrowTypeError(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues)
 {
-    JSFunctionBytecode *b = JS_GetFunctionBytecode(this_val);
-    if (!b || (b->js_mode & JS_MODE_STRICT) || !b->has_prototype || argc >= 1) {
-        return ctx->ThrowTypeError("invalid property access");
+    JSFunctionBytecode *b = JS_GetFunctionBytecode(thisValue);
+    if (!b || (b->jsMode & JS_MODE_STRICT) || !b->hasPrototype || argumentCount >= 1) {
+        return context->ThrowTypeError("invalid property access");
     }
     return JS_UNDEFINED;
 }
 
-JSValue js_function_proto_fileName(JSContext *ctx,
-                                          JSValueConst this_val)
+JSValue js_function_proto_fileName(JSContext *context,
+                                          JSValueConst thisValue)
 {
-    JSFunctionBytecode *b = JS_GetFunctionBytecode(this_val);
-    if (b && b->has_debug) {
-        return ctx->AtomToString(b->debug.filename);
+    JSFunctionBytecode *b = JS_GetFunctionBytecode(thisValue);
+    if (b && b->hasDebug) {
+        return context->AtomToString(b->debug.filename);
     }
     return JS_UNDEFINED;
 }
 
-JSValue js_function_proto_lineNumber(JSContext *ctx,
-                                            JSValueConst this_val, int is_col)
+JSValue js_function_proto_lineNumber(JSContext *context,
+                                            JSValueConst thisValue, int isCol)
 {
-    JSFunctionBytecode *b = JS_GetFunctionBytecode(this_val);
-    if (b && b->has_debug) {
-        int line_num, col_num;
-        line_num = find_line_num(ctx, b, -1, &col_num);
-        if (is_col)
-            return ctx->NewInt32(col_num);
+    JSFunctionBytecode *b = JS_GetFunctionBytecode(thisValue);
+    if (b && b->hasDebug) {
+        int line_num, colNumber;
+        line_num = findLineNumber(context, b, -1, &colNumber);
+        if (isCol)
+            return context->NewInt32(colNumber);
         else
-            return ctx->NewInt32(line_num);
+            return context->NewInt32(line_num);
     }
     return JS_UNDEFINED;
 }
 
-static int js_arguments_define_own_property(JSContext *ctx,
+static int jsArgumentsDefineOwnProperty(JSContext *context,
                                             JSValueConst this_obj,
-                                            JSAtom prop, JSValueConst val,
+                                            JSAtom property, JSValueConst value,
                                             JSValueConst getter, JSValueConst setter, int flags)
 {
     JSObject *p;
-    uint32_t idx;
+    uint32_t index;
     p = JS_VALUE_GET_OBJ(this_obj);
     /* convert to normal array when redefining an existing numeric field */
-    if (p->fast_array && JS_AtomIsArrayIndex(ctx, &idx, prop) &&
-        idx < p->u.array.count) {
-        if (convert_fast_array_to_array(ctx, p))
+    if (p->fastArray && JS_AtomIsArrayIndex(context, &index, property) &&
+        index < p->u.array.count) {
+        if (convertFastArrayToArray(context, p))
             return -1;
     }
     /* run the default define own property */
-    return ctx->DefineProperty(this_obj, prop, val, getter, setter,
+    return context->DefineProperty(this_obj, property, value, getter, setter,
                              flags | JS_PROP_NO_EXOTIC);
 }
 
-JS_FWD_STATIC_CONST JSClassExoticMethods js_arguments_exotic_methods = {
-    .define_own_property = js_arguments_define_own_property,
+JS_FWD_STATIC_CONST JSClassExoticMethods jsArgumentsExoticMethods = {
+    .defineOwnProperty = jsArgumentsDefineOwnProperty,
 };
 
-static JSValue js_build_arguments(JSContext *ctx, int argc, JSValueConst *argv)
+static JSValue jsBuildArguments(JSContext *context, int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue val, *tab;
+    JSValue value, *tab;
     JSProperty props[3];
     JSPropertyGetSet *getset;
     JSObject *p;
     int i;
 
-    getset = (JSPropertyGetSet *)ctx->Malloc(sizeof(*getset));
+    getset = (JSPropertyGetSet *)context->Malloc(sizeof(*getset));
     if (!getset)
         return JS_EXCEPTION;
-    props[0].u.value = ctx->NewInt32(argc); /* length */
-    props[1].u.value = ctx->DupValue(ctx->array_proto_values); /* Symbol.iterator */
-    getset->getter = JS_VALUE_GET_OBJ(ctx->DupValue(ctx->throw_type_error)); /* callee */
-    getset->setter = JS_VALUE_GET_OBJ(ctx->DupValue(ctx->throw_type_error)); /* callee */
+    props[0].u.value = context->NewInt32(argumentCount); /* length */
+    props[1].u.value = context->DupValue(context->arrayPrototypeValues); /* Symbol.iterator */
+    getset->getter = JS_VALUE_GET_OBJ(context->DupValue(context->throwTypeError)); /* callee */
+    getset->setter = JS_VALUE_GET_OBJ(context->DupValue(context->throwTypeError)); /* callee */
     props[2].u.getset = getset;
     
-    val = JS_NewObjectFromShape(ctx, js_dup_shape(ctx->arguments_shape),
+    value = JS_NewObjectFromShape(context, jsDuplicateShape(context->argumentsShape),
                                 JS_CLASS_ARGUMENTS, props);
-    if (JS_IsException(val))
-        return val;
-    p = JS_VALUE_GET_OBJ(val);
+    if (JS_IsException(value))
+        return value;
+    p = JS_VALUE_GET_OBJ(value);
 
     /* initialize the fast array part */
     tab = NULL;
-    if (argc > 0) {
-        tab = (JSValue *)ctx->MallocArray(argc, sizeof(tab[0]));
+    if (argumentCount > 0) {
+        tab = (JSValue *)context->MallocArray(argumentCount, sizeof(tab[0]));
         if (!tab)
             goto fail;
-        for(i = 0; i < argc; i++) {
-            tab[i] = ctx->DupValue(argv[i]);
+        for(i = 0; i < argumentCount; i++) {
+            tab[i] = context->DupValue(argumentValues[i]);
         }
     }
     p->u.array.u.values = tab;
-    p->u.array.count = argc;
-    return val;
+    p->u.array.count = argumentCount;
+    return value;
  fail:
-    ctx->FreeValue(val);
+    context->FreeValue(value);
     return JS_EXCEPTION;
 }
 
 #define GLOBAL_VAR_OFFSET 0x40000000
 #define ARGUMENT_VAR_OFFSET 0x20000000
 
-static void js_mapped_arguments_finalizer(JSRuntime *rt, JSValue val)
+static void jsMappedArgumentsFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSObject *p = JS_VALUE_GET_OBJ(val);
-    JSVarRef **var_refs = p->u.array.u.var_refs;
+    JSObject *p = JS_VALUE_GET_OBJ(value);
+    JSVarRef **variableReferences = p->u.array.u.variableReferences;
     int i;
     for(i = 0; i < p->u.array.count; i++)
-        free_var_ref(rt, var_refs[i]);
-    rt->Free(var_refs);
+        freeVariableReference(runtime, variableReferences[i]);
+    runtime->Free(variableReferences);
 }
 
-static void js_mapped_arguments_mark(JSRuntime *rt, JSValueConst val,
-                                     JS_MarkFunc *mark_func)
+static void jsMappedArgumentsMark(JSRuntime *runtime, JSValueConst value,
+                                     JS_MarkFunc *markFunction)
 {
-    JSObject *p = JS_VALUE_GET_OBJ(val);
-    JSVarRef **var_refs = p->u.array.u.var_refs;
+    JSObject *p = JS_VALUE_GET_OBJ(value);
+    JSVarRef **variableReferences = p->u.array.u.variableReferences;
     int i;
     
     for(i = 0; i < p->u.array.count; i++)
-        mark_func(rt, &var_refs[i]->header);
+        markFunction(runtime, &variableReferences[i]->header);
 }
 
 /* legacy arguments object: add references to the function arguments */
-static JSValue js_build_mapped_arguments(JSContext *ctx, int argc,
-                                         JSValueConst *argv,
-                                         JSStackFrame *sf, int arg_count)
+static JSValue jsBuildMappedArguments(JSContext *context, int argumentCount,
+                                         JSValueConst *argumentValues,
+                                         JSStackFrame *frame, int arg_count)
 {
-    JSValue val;
+    JSValue value;
     JSProperty props[3];
-    JSVarRef **tab, *var_ref;
+    JSVarRef **tab, *variableReference;
     JSObject *p;
     int i, j;
 
-    props[0].u.value = ctx->NewInt32(argc); /* length */
-    props[1].u.value = ctx->DupValue(ctx->array_proto_values); /* Symbol.iterator */
-    props[2].u.value = ctx->DupValue(ctx->rt->current_stack_frame->cur_func); /* callee */
+    props[0].u.value = context->NewInt32(argumentCount); /* length */
+    props[1].u.value = context->DupValue(context->arrayPrototypeValues); /* Symbol.iterator */
+    props[2].u.value = context->DupValue(context->runtime->currentStackFrame->currentFunction); /* callee */
     
-    val = JS_NewObjectFromShape(ctx, js_dup_shape(ctx->mapped_arguments_shape),
+    value = JS_NewObjectFromShape(context, jsDuplicateShape(context->mappedArgumentsShape),
                                 JS_CLASS_MAPPED_ARGUMENTS, props);
-    if (JS_IsException(val))
-        return val;
-    p = JS_VALUE_GET_OBJ(val);
+    if (JS_IsException(value))
+        return value;
+    p = JS_VALUE_GET_OBJ(value);
 
     /* initialize the fast array part */
     tab = NULL;
-    if (argc > 0) {
-        tab = (JSVarRef **)ctx->MallocArray(argc, sizeof(tab[0]));
+    if (argumentCount > 0) {
+        tab = (JSVarRef **)context->MallocArray(argumentCount, sizeof(tab[0]));
         if (!tab)
             goto fail;
         for(i = 0; i < arg_count; i++) {
-            var_ref = get_var_ref(ctx, sf, i, TRUE);
-            if (!var_ref)
+            variableReference = getVariableReference(context, frame, i, TRUE);
+            if (!variableReference)
                 goto fail1;
-            tab[i] = var_ref;
+            tab[i] = variableReference;
         }
-        for(i = arg_count; i < argc; i++) {
-            var_ref = js_create_var_ref(ctx, FALSE);
-            if (!var_ref) {
+        for(i = arg_count; i < argumentCount; i++) {
+            variableReference = jsCreateVariableReference(context, FALSE);
+            if (!variableReference) {
             fail1:
                 for(j = 0; j < i; j++)
-                    free_var_ref(ctx->rt, tab[j]);
-                ctx->Free(tab);
+                    freeVariableReference(context->runtime, tab[j]);
+                context->Free(tab);
                 goto fail;
             }
-            var_ref->value = ctx->DupValue(argv[i]);
-            tab[i] = var_ref;
+            variableReference->value = context->DupValue(argumentValues[i]);
+            tab[i] = variableReference;
         }
     }
-    p->u.array.u.var_refs = tab;
-    p->u.array.count = argc;
-    return val;
+    p->u.array.u.variableReferences = tab;
+    p->u.array.count = argumentCount;
+    return value;
  fail:
-    ctx->FreeValue(val);
+    context->FreeValue(value);
     return JS_EXCEPTION;
 }
 
-static JSValue build_for_in_iterator(JSContext *ctx, JSValue obj)
+static JSValue buildForInIterator(JSContext *context, JSValue object)
 {
     JSObject *p, *p1;
-    JSPropertyEnum *tab_atom;
+    JSPropertyEnum *tableAtom;
     int i;
     JSValue enum_obj;
     JSForInIterator *it;
-    uint32_t tag, tab_atom_count;
+    uint32_t tag, tableAtomCount;
 
-    tag = obj.tag();
+    tag = object.tag();
     if (tag != JS_TAG_OBJECT && tag != JS_TAG_NULL && tag != JS_TAG_UNDEFINED) {
-        obj = JS_ToObjectFree(ctx, obj);
-        if (JS_IsException(obj))
-            return obj;
+        object = JS_ToObjectFree(context, object);
+        if (JS_IsException(object))
+            return object;
     }
 
-    it = (JSForInIterator *)ctx->Malloc(sizeof(*it));
+    it = (JSForInIterator *)context->Malloc(sizeof(*it));
     if (!it) {
-        ctx->FreeValue(obj);
+        context->FreeValue(object);
         return JS_EXCEPTION;
     }
-    enum_obj = ctx->NewObjectProtoClass(JS_NULL, JS_CLASS_FOR_IN_ITERATOR);
+    enum_obj = context->NewObjectProtoClass(JS_NULL, JS_CLASS_FOR_IN_ITERATOR);
     if (JS_IsException(enum_obj)) {
-        ctx->Free(it);
-        ctx->FreeValue(obj);
+        context->Free(it);
+        context->FreeValue(object);
         return JS_EXCEPTION;
     }
     it->is_array = FALSE;
-    it->obj = obj;
-    it->idx = 0;
-    it->tab_atom = NULL;
-    it->atom_count = 0;
-    it->in_prototype_chain = FALSE;
+    it->object = object;
+    it->index = 0;
+    it->tableAtom = NULL;
+    it->atomCount = 0;
+    it->inPrototypeChain = FALSE;
     p1 = JS_VALUE_GET_OBJ(enum_obj);
-    p1->u.for_in_iterator = it;
+    p1->u.forInIterator = it;
 
     if (tag == JS_TAG_NULL || tag == JS_TAG_UNDEFINED)
         return enum_obj;
 
-    p = JS_VALUE_GET_OBJ(obj);
-    if (p->fast_array) {
-        JSShape *sh;
-        JSShapeProperty *prs;
+    p = JS_VALUE_GET_OBJ(object);
+    if (p->fastArray) {
+        JSShape *shape;
+        JSShapeProperty *shapeProperty;
         /* check that there are no enumerable normal fields */
-        sh = p->shape;
-        for(i = 0, prs = get_shape_prop(sh); i < sh->prop_count; i++, prs++) {
-            if (prs->flags & JS_PROP_ENUMERABLE)
-                goto normal_case;
+        shape = p->shape;
+        for(i = 0, shapeProperty = getShapeProperty(shape); i < shape->prop_count; i++, shapeProperty++) {
+            if (shapeProperty->flags & JS_PROP_ENUMERABLE)
+                goto normalCase;
         }
         /* for fast arrays, we only store the number of elements */
         it->is_array = TRUE;
-        it->atom_count = p->u.array.count;
+        it->atomCount = p->u.array.count;
     } else {
-    normal_case:
-        if (JS_GetOwnPropertyNamesInternal(ctx, &tab_atom, &tab_atom_count, p,
+    normalCase:
+        if (JS_GetOwnPropertyNamesInternal(context, &tableAtom, &tableAtomCount, p,
                                            JS_GPN_STRING_MASK | JS_GPN_SET_ENUM)) {
-            ctx->FreeValue(enum_obj);
+            context->FreeValue(enum_obj);
             return JS_EXCEPTION;
         }
-        it->tab_atom = tab_atom;
-        it->atom_count = tab_atom_count;
+        it->tableAtom = tableAtom;
+        it->atomCount = tableAtomCount;
     }
     return enum_obj;
 }
 
 
 /* return -1 if exception, 0 if slow case, 1 if the enumeration is finished */
-static __exception int js_for_in_prepare_prototype_chain_enum(JSContext *ctx,
+static __exception int jsForInPreparePrototypeChainEnum(JSContext *context,
                                                               JSValueConst enum_obj)
 {
     JSObject *p;
     JSForInIterator *it;
-    JSPropertyEnum *tab_atom;
-    uint32_t tab_atom_count, i;
+    JSPropertyEnum *tableAtom;
+    uint32_t tableAtomCount, i;
     JSValue obj1;
 
     p = JS_VALUE_GET_OBJ(enum_obj);
-    it = p->u.for_in_iterator;
+    it = p->u.forInIterator;
 
     /* check if there are enumerable properties in the prototype chain (fast path) */
-    obj1 = ctx->DupValue(it->obj);
+    obj1 = context->DupValue(it->object);
     for(;;) {
-        obj1 = JS_GetPrototypeFree(ctx, obj1);
+        obj1 = JS_GetPrototypeFree(context, obj1);
         if (JS_IsNull(obj1))
             break;
         if (JS_IsException(obj1))
             goto fail;
-        if (JS_GetOwnPropertyNamesInternal(ctx, &tab_atom, &tab_atom_count,
+        if (JS_GetOwnPropertyNamesInternal(context, &tableAtom, &tableAtomCount,
                                            JS_VALUE_GET_OBJ(obj1),
                                            JS_GPN_STRING_MASK | JS_GPN_ENUM_ONLY)) {
-            ctx->FreeValue(obj1);
+            context->FreeValue(obj1);
             goto fail;
         }
-        ctx->FreePropertyEnum(tab_atom, tab_atom_count);
-        if (tab_atom_count != 0) {
-            ctx->FreeValue(obj1);
-            goto slow_path;
+        context->FreePropertyEnum(tableAtom, tableAtomCount);
+        if (tableAtomCount != 0) {
+            context->FreeValue(obj1);
+            goto slowPath;
         }
         /* must check for timeout to avoid infinite loop */
-        if (js_poll_interrupts(ctx)) {
-            ctx->FreeValue(obj1);
+        if (jsPollInterrupts(context)) {
+            context->FreeValue(obj1);
             goto fail;
         }
     }
-    ctx->FreeValue(obj1);
+    context->FreeValue(obj1);
     return 1;
 
- slow_path:
+ slowPath:
     /* add the visited properties, even if they are not enumerable */
     if (it->is_array) {
-        if (JS_GetOwnPropertyNamesInternal(ctx, &tab_atom, &tab_atom_count,
-                                           JS_VALUE_GET_OBJ(it->obj),
+        if (JS_GetOwnPropertyNamesInternal(context, &tableAtom, &tableAtomCount,
+                                           JS_VALUE_GET_OBJ(it->object),
                                            JS_GPN_STRING_MASK | JS_GPN_SET_ENUM)) {
             goto fail;
         }
         it->is_array = FALSE;
-        it->tab_atom = tab_atom;
-        it->atom_count = tab_atom_count;
+        it->tableAtom = tableAtom;
+        it->atomCount = tableAtomCount;
     }
 
-    for(i = 0; i < it->atom_count; i++) {
-        if (ctx->DefinePropertyValue(enum_obj, it->tab_atom[i].atom, JS_NULL, JS_PROP_ENUMERABLE) < 0)
+    for(i = 0; i < it->atomCount; i++) {
+        if (context->DefinePropertyValue(enum_obj, it->tableAtom[i].atom, JS_NULL, JS_PROP_ENUMERABLE) < 0)
             goto fail;
     }
     return 0;
@@ -317,157 +317,157 @@ static __exception int js_for_in_prepare_prototype_chain_enum(JSContext *ctx,
 }
 
 /* enum_obj -> enum_obj value done */
-static __exception int js_for_in_next(JSContext *ctx, JSValue *sp)
+static __exception int jsForInNext(JSContext *context, JSValue *stackPointer)
 {
     JSValueConst enum_obj;
     JSObject *p;
-    JSAtom prop;
+    JSAtom property;
     JSForInIterator *it;
-    JSPropertyEnum *tab_atom;
-    uint32_t tab_atom_count;
-    int ret;
+    JSPropertyEnum *tableAtom;
+    uint32_t tableAtomCount;
+    int returnValue;
 
-    enum_obj = sp[-1];
+    enum_obj = stackPointer[-1];
     /* fail safe */
     if (enum_obj.tag() != JS_TAG_OBJECT)
         goto done;
     p = JS_VALUE_GET_OBJ(enum_obj);
     if (p->class_id != JS_CLASS_FOR_IN_ITERATOR)
         goto done;
-    it = p->u.for_in_iterator;
+    it = p->u.forInIterator;
 
     for(;;) {
-        if (it->idx >= it->atom_count) {
-            if (JS_IsNull(it->obj) || JS_IsUndefined(it->obj))
+        if (it->index >= it->atomCount) {
+            if (JS_IsNull(it->object) || JS_IsUndefined(it->object))
                 goto done; /* not an object */
             /* no more property in the current object: look in the prototype */
-            if (!it->in_prototype_chain) {
-                ret = js_for_in_prepare_prototype_chain_enum(ctx, enum_obj);
-                if (ret < 0)
+            if (!it->inPrototypeChain) {
+                returnValue = jsForInPreparePrototypeChainEnum(context, enum_obj);
+                if (returnValue < 0)
                     return -1;
-                if (ret)
+                if (returnValue)
                     goto done;
-                it->in_prototype_chain = TRUE;
+                it->inPrototypeChain = TRUE;
             }
-            it->obj = JS_GetPrototypeFree(ctx, it->obj);
-            if (JS_IsException(it->obj))
+            it->object = JS_GetPrototypeFree(context, it->object);
+            if (JS_IsException(it->object))
                 return -1;
-            if (JS_IsNull(it->obj))
+            if (JS_IsNull(it->object))
                 goto done; /* no more prototype */
 
             /* must check for timeout to avoid infinite loop */
-            if (js_poll_interrupts(ctx))
+            if (jsPollInterrupts(context))
                 return -1;
 
-            if (JS_GetOwnPropertyNamesInternal(ctx, &tab_atom, &tab_atom_count,
-                                               JS_VALUE_GET_OBJ(it->obj),
+            if (JS_GetOwnPropertyNamesInternal(context, &tableAtom, &tableAtomCount,
+                                               JS_VALUE_GET_OBJ(it->object),
                                                JS_GPN_STRING_MASK | JS_GPN_SET_ENUM)) {
                 return -1;
             }
-            ctx->FreePropertyEnum(it->tab_atom, it->atom_count);
-            it->tab_atom = tab_atom;
-            it->atom_count = tab_atom_count;
-            it->idx = 0;
+            context->FreePropertyEnum(it->tableAtom, it->atomCount);
+            it->tableAtom = tableAtom;
+            it->atomCount = tableAtomCount;
+            it->index = 0;
         } else {
             if (it->is_array) {
-                prop = __JS_AtomFromUInt32(it->idx);
-                it->idx++;
+                property = __JS_AtomFromUInt32(it->index);
+                it->index++;
             } else {
-                BOOL is_enumerable;
-                prop = it->tab_atom[it->idx].atom;
-                is_enumerable = it->tab_atom[it->idx].is_enumerable;
-                it->idx++;
-                if (it->in_prototype_chain) {
+                BOOL isEnumerable;
+                property = it->tableAtom[it->index].atom;
+                isEnumerable = it->tableAtom[it->index].isEnumerable;
+                it->index++;
+                if (it->inPrototypeChain) {
                     /* slow case: we are in the prototype chain */
-                    ret = JS_GetOwnPropertyInternal(ctx, NULL, JS_VALUE_GET_OBJ(enum_obj), prop);
-                    if (ret < 0)
-                        return ret;
-                    if (ret)
+                    returnValue = JS_GetOwnPropertyInternal(context, NULL, JS_VALUE_GET_OBJ(enum_obj), property);
+                    if (returnValue < 0)
+                        return returnValue;
+                    if (returnValue)
                         continue; /* already visited */
                     /* add to the visited property list */
-                    if (ctx->DefinePropertyValue(enum_obj, prop, JS_NULL,
+                    if (context->DefinePropertyValue(enum_obj, property, JS_NULL,
                                                JS_PROP_ENUMERABLE) < 0)
                         return -1;
                 }
-                if (!is_enumerable)
+                if (!isEnumerable)
                     continue;
             }
             /* check if the property was deleted */
-            ret = JS_GetOwnPropertyInternal(ctx, NULL, JS_VALUE_GET_OBJ(it->obj), prop);
-            if (ret < 0)
-                return ret;
-            if (ret)
+            returnValue = JS_GetOwnPropertyInternal(context, NULL, JS_VALUE_GET_OBJ(it->object), property);
+            if (returnValue < 0)
+                return returnValue;
+            if (returnValue)
                 break;
         }
     }
     /* return the property */
-    sp[0] = ctx->AtomToValue(prop);
-    sp[1] = JS_FALSE;
+    stackPointer[0] = context->AtomToValue(property);
+    stackPointer[1] = JS_FALSE;
     return 0;
  done:
     /* return the end */
-    sp[0] = JS_UNDEFINED;
-    sp[1] = JS_TRUE;
+    stackPointer[0] = JS_UNDEFINED;
+    stackPointer[1] = JS_TRUE;
     return 0;
 }
 
-JSValue JS_GetIterator2(JSContext *ctx, JSValueConst obj,
+JSValue JS_GetIterator2(JSContext *context, JSValueConst object,
                                JSValueConst method)
 {
     JSValue enum_obj;
 
-    enum_obj = ctx->Call(method, obj, 0, NULL);
+    enum_obj = context->Call(method, object, 0, NULL);
     if (JS_IsException(enum_obj))
         return enum_obj;
     if (!JS_IsObject(enum_obj)) {
-        ctx->FreeValue(enum_obj);
-        return ctx->ThrowTypeErrorNotAnObject();
+        context->FreeValue(enum_obj);
+        return context->ThrowTypeErrorNotAnObject();
     }
     return enum_obj;
 }
 
-JSValue JSContext::GetIterator(JSValueConst obj, BOOL is_async)
+JSValue JSContext::GetIterator(JSValueConst object, BOOL isAsync)
 {
-    JSContext *ctx = this;
-    JSValue method, ret, sync_iter;
+    JSContext *context = this;
+    JSValue method, returnValue, syncIterator;
 
-    if (is_async) {
-        method = ctx->GetProperty(obj, JS_ATOM_Symbol_asyncIterator);
+    if (isAsync) {
+        method = context->GetProperty(object, JS_ATOM_Symbol_asyncIterator);
         if (JS_IsException(method))
             return method;
         if (JS_IsUndefined(method) || JS_IsNull(method)) {
-            method = ctx->GetProperty(obj, JS_ATOM_Symbol_iterator);
+            method = context->GetProperty(object, JS_ATOM_Symbol_iterator);
             if (JS_IsException(method))
                 return method;
-            sync_iter = JS_GetIterator2(ctx, obj, method);
-            ctx->FreeValue(method);
-            if (JS_IsException(sync_iter))
-                return sync_iter;
-            ret = JS_CreateAsyncFromSyncIterator(ctx, sync_iter);
-            ctx->FreeValue(sync_iter);
-            return ret;
+            syncIterator = JS_GetIterator2(context, object, method);
+            context->FreeValue(method);
+            if (JS_IsException(syncIterator))
+                return syncIterator;
+            returnValue = JS_CreateAsyncFromSyncIterator(context, syncIterator);
+            context->FreeValue(syncIterator);
+            return returnValue;
         }
     } else {
-        method = ctx->GetProperty(obj, JS_ATOM_Symbol_iterator);
+        method = context->GetProperty(object, JS_ATOM_Symbol_iterator);
         if (JS_IsException(method))
             return method;
     }
-    if (!JS_IsFunction(ctx, method)) {
-        ctx->FreeValue(method);
-        return ctx->ThrowTypeError("value is not iterable");
+    if (!JS_IsFunction(context, method)) {
+        context->FreeValue(method);
+        return context->ThrowTypeError("value is not iterable");
     }
-    ret = JS_GetIterator2(ctx, obj, method);
-    ctx->FreeValue(method);
-    return ret;
+    returnValue = JS_GetIterator2(context, object, method);
+    context->FreeValue(method);
+    return returnValue;
 }
 
 /* return *pdone = 2 if the iterator object is not parsed */
-JSValue JS_IteratorNext3(JSContext *ctx, JSValueConst enum_obj,
+JSValue JS_IteratorNext3(JSContext *context, JSValueConst enum_obj,
                                 JSValueConst method,
-                                int argc, JSValueConst *argv, int *pdone,
-                                BOOL check_object)
+                                int argumentCount, JSValueConst *argumentValues, int *pdone,
+                                BOOL checkObject)
 {
-    JSValue obj;
+    JSValue object;
 
     /* fast path for the built-in iterators (avoid creating the
        intermediate result object) */
@@ -476,117 +476,117 @@ JSValue JS_IteratorNext3(JSContext *ctx, JSValueConst enum_obj,
         if (p->class_id == JS_CLASS_C_FUNCTION &&
             p->u.cfunc.cproto == JS_CFUNC_iterator_next) {
             JSCFunctionType func;
-            JSValueConst args[1];
+            JSValueConst arguments[1];
 
-            if (ctx->rt->CheckStackOverflow(0)) {
-                ctx->ThrowStackOverflow();
+            if (context->runtime->CheckStackOverflow(0)) {
+                context->ThrowStackOverflow();
                 goto fail;
             }
             /* in case the function expects one argument */
-            if (argc == 0) {
-                args[0] = JS_UNDEFINED;
-                argv = args;
+            if (argumentCount == 0) {
+                arguments[0] = JS_UNDEFINED;
+                argumentValues = arguments;
             }
-            func = p->u.cfunc.c_function;
-            return func.iterator_next(ctx, enum_obj, argc, argv,
+            func = p->u.cfunc.cFunction;
+            return func.iterator_next(context, enum_obj, argumentCount, argumentValues,
                                       pdone, p->u.cfunc.magic);
         }
     }
-    obj = ctx->Call(method, enum_obj, argc, argv);
-    if (JS_IsException(obj))
+    object = context->Call(method, enum_obj, argumentCount, argumentValues);
+    if (JS_IsException(object))
         goto fail;
-    if (check_object && !JS_IsObject(obj)) {
-        ctx->FreeValue(obj);
-        ctx->ThrowTypeError("iterator must return an object");
+    if (checkObject && !JS_IsObject(object)) {
+        context->FreeValue(object);
+        context->ThrowTypeError("iterator must return an object");
         goto fail;
     }
     *pdone = 2;
-    return obj;
+    return object;
  fail:
     *pdone = FALSE;
     return JS_EXCEPTION;
 }
 
-JSValue JS_IteratorNext2(JSContext *ctx, JSValueConst enum_obj,
+JSValue JS_IteratorNext2(JSContext *context, JSValueConst enum_obj,
                                 JSValueConst method,
-                                int argc, JSValueConst *argv, int *pdone)
+                                int argumentCount, JSValueConst *argumentValues, int *pdone)
 {
-    return JS_IteratorNext3(ctx, enum_obj, method, argc, argv, pdone, TRUE);
+    return JS_IteratorNext3(context, enum_obj, method, argumentCount, argumentValues, pdone, TRUE);
 }
 
 /* Note: always return JS_UNDEFINED when *pdone = TRUE. */
 JSValue JSContext::IteratorNext(JSValueConst enum_obj, JSValueConst method, BOOL *pdone)
 {
-    JSContext *ctx = this;
-    JSValue obj, value, done_val;
+    JSContext *context = this;
+    JSValue object, value, doneValue;
     int done;
 
-    obj = JS_IteratorNext2(ctx, enum_obj, method, 0, NULL, &done);
-    if (JS_IsException(obj))
+    object = JS_IteratorNext2(context, enum_obj, method, 0, NULL, &done);
+    if (JS_IsException(object))
         goto fail;
     if (likely(done == 0)) {
         *pdone = FALSE;
-        return obj;
+        return object;
     } else if (done != 2) {
-        ctx->FreeValue(obj);
+        context->FreeValue(object);
         *pdone = TRUE;
         return JS_UNDEFINED;
     } else {
-        done_val = ctx->GetProperty(obj, JS_ATOM_done);
-        if (JS_IsException(done_val))
+        doneValue = context->GetProperty(object, JS_ATOM_done);
+        if (JS_IsException(doneValue))
             goto fail;
-        *pdone = JS_ToBoolFree(ctx, done_val);
+        *pdone = JS_ToBoolFree(context, doneValue);
         value = JS_UNDEFINED;
         if (!*pdone) {
-            value = ctx->GetProperty(obj, JS_ATOM_value);
+            value = context->GetProperty(object, JS_ATOM_value);
         }
-        ctx->FreeValue(obj);
+        context->FreeValue(object);
         return value;
     }
  fail:
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     *pdone = FALSE;
     return JS_EXCEPTION;
 }
 
 /* return < 0 in case of exception */
-int JSContext::IteratorClose(JSValueConst enum_obj, BOOL is_exception_pending)
+int JSContext::IteratorClose(JSValueConst enum_obj, BOOL isExceptionPending)
 {
-    JSContext *ctx = this;
-    JSValue method, ret, ex_obj;
-    int res;
+    JSContext *context = this;
+    JSValue method, returnValue, exObject;
+    int result;
 
-    if (is_exception_pending) {
-        ex_obj = ctx->rt->current_exception;
-        ctx->rt->current_exception = JS_UNINITIALIZED;
-        res = -1;
+    if (isExceptionPending) {
+        exObject = context->runtime->current_exception;
+        context->runtime->current_exception = JS_UNINITIALIZED;
+        result = -1;
     } else {
-        ex_obj = JS_UNDEFINED;
-        res = 0;
+        exObject = JS_UNDEFINED;
+        result = 0;
     }
-    method = ctx->GetProperty(enum_obj, JS_ATOM_return);
+    method = context->GetProperty(enum_obj, JS_ATOM_return);
     if (JS_IsException(method)) {
-        res = -1;
+        result = -1;
         goto done;
     }
     if (JS_IsUndefined(method) || JS_IsNull(method)) {
         goto done;
     }
-    ret = JS_CallFree(ctx, method, enum_obj, 0, NULL);
-    if (!is_exception_pending) {
-        if (JS_IsException(ret)) {
-            res = -1;
-        } else if (!JS_IsObject(ret)) {
-            ctx->ThrowTypeErrorNotAnObject();
-            res = -1;
+    returnValue = JS_CallFree(context, method, enum_obj, 0, NULL);
+    if (!isExceptionPending) {
+        if (JS_IsException(returnValue)) {
+            result = -1;
+        } else if (!JS_IsObject(returnValue)) {
+            context->ThrowTypeErrorNotAnObject();
+            result = -1;
         }
     }
-    ctx->FreeValue(ret);
+    context->FreeValue(returnValue);
  done:
-    if (is_exception_pending) {
-        ctx->Throw(ex_obj);
+    if (isExceptionPending) {
+        context->Throw(exObject);
     }
-    return res;
+    return result;
 }
 
 
@@ -596,16 +596,16 @@ int JSContext::IteratorClose(JSValueConst enum_obj, BOOL is_exception_pending)
    undefined. */
 
 
-JSValue JS_IteratorGetCompleteValue(JSContext *ctx, JSValueConst obj,
+JSValue JS_IteratorGetCompleteValue(JSContext *context, JSValueConst object,
                                            BOOL *pdone)
 {
-    JSValue done_val, value;
+    JSValue doneValue, value;
     BOOL done;
-    done_val = ctx->GetProperty(obj, JS_ATOM_done);
-    if (JS_IsException(done_val))
+    doneValue = context->GetProperty(object, JS_ATOM_done);
+    if (JS_IsException(doneValue))
         goto fail;
-    done = JS_ToBoolFree(ctx, done_val);
-    value = ctx->GetProperty(obj, JS_ATOM_value);
+    done = JS_ToBoolFree(context, doneValue);
+    value = context->GetProperty(object, JS_ATOM_value);
     if (JS_IsException(value))
         goto fail;
     *pdone = done;
@@ -616,51 +616,51 @@ JSValue JS_IteratorGetCompleteValue(JSContext *ctx, JSValueConst obj,
 }
 
 
-static __exception int js_op_using_check(JSContext *ctx, JSValueConst val,
+static __exception int jsOperationUsingCheck(JSContext *context, JSValueConst value,
                                          int hint, JSValue *pmethod)
 {
     JSValue method;
-    BOOL is_sync_fallback = FALSE;
+    BOOL isSyncFallback = FALSE;
 
     *pmethod = JS_UNDEFINED;
-    if (JS_IsNull(val) || JS_IsUndefined(val))
+    if (JS_IsNull(value) || JS_IsUndefined(value))
         return 0;
-    if (!JS_IsObject(val)) {
-        ctx->ThrowTypeErrorNotAnObject();
+    if (!JS_IsObject(value)) {
+        context->ThrowTypeErrorNotAnObject();
         return -1;
     }
     if (hint == 1) {
-        method = ctx->GetProperty(val, JS_ATOM_Symbol_asyncDispose);
+        method = context->GetProperty(value, JS_ATOM_Symbol_asyncDispose);
         if (JS_IsException(method))
             return -1;
         if (JS_IsUndefined(method) || JS_IsNull(method)) {
-            ctx->FreeValue(method);
-            method = ctx->GetProperty(val, JS_ATOM_Symbol_dispose);
+            context->FreeValue(method);
+            method = context->GetProperty(value, JS_ATOM_Symbol_dispose);
             if (JS_IsException(method))
                 return -1;
-            is_sync_fallback = TRUE;
+            isSyncFallback = TRUE;
         }
     } else {
-        method = ctx->GetProperty(val, JS_ATOM_Symbol_dispose);
+        method = context->GetProperty(value, JS_ATOM_Symbol_dispose);
         if (JS_IsException(method))
             return -1;
     }
     if (JS_IsUndefined(method) || JS_IsNull(method)) {
-        ctx->ThrowTypeError("value is not disposable");
+        context->ThrowTypeError("value is not disposable");
         return -1;
     }
-    if (!JS_IsFunction(ctx, method)) {
-        ctx->FreeValue(method);
-        ctx->ThrowTypeError("dispose method is not a function");
+    if (!JS_IsFunction(context, method)) {
+        context->FreeValue(method);
+        context->ThrowTypeError("dispose method is not a function");
         return -1;
     }
-    if (is_sync_fallback) {
+    if (isSyncFallback) {
         JSValueConst data[1];
         JSValue wrapped;
         data[0] = method;
-        wrapped = ctx->NewCFunctionData(js_sync_dispose_wrapper, 0, 0,
+        wrapped = context->NewCFunctionData(jsSyncDisposeWrapper, 0, 0,
                                       1, data);
-        ctx->FreeValue(method);
+        context->FreeValue(method);
         if (JS_IsException(wrapped))
             return -1;
         method = wrapped;
@@ -670,39 +670,39 @@ static __exception int js_op_using_check(JSContext *ctx, JSValueConst val,
 }
 
 
-JSValue js_create_iterator_result(JSContext *ctx,
-                                         JSValue val,
+JSValue jsCreateIteratorResult(JSContext *context,
+                                         JSValue value,
                                          BOOL done)
 {
-    JSValue obj;
-    obj = ctx->NewObject();
-    if (JS_IsException(obj)) {
-        ctx->FreeValue(val);
-        return obj;
+    JSValue object;
+    object = context->NewObject();
+    if (JS_IsException(object)) {
+        context->FreeValue(value);
+        return object;
     }
-    if (ctx->DefinePropertyValue(obj, JS_ATOM_value,
-                               val, JS_PROP_C_W_E) < 0) {
+    if (context->DefinePropertyValue(object, JS_ATOM_value,
+                               value, JS_PROP_C_W_E) < 0) {
         goto fail;
     }
-    if (ctx->DefinePropertyValue(obj, JS_ATOM_done,
-                               ctx->NewBool(done), JS_PROP_C_W_E) < 0) {
+    if (context->DefinePropertyValue(object, JS_ATOM_done,
+                               context->NewBool(done), JS_PROP_C_W_E) < 0) {
     fail:
-        ctx->FreeValue(obj);
+        context->FreeValue(object);
         return JS_EXCEPTION;
     }
-    return obj;
+    return object;
 }
 
 
 
 /* Access an Array's internal JSValue array if available */
-BOOL js_get_fast_array(JSContext *ctx, JSValueConst obj,
+BOOL jsGetFastArray(JSContext *context, JSValueConst object,
                               JSValue **arrpp, uint32_t *countp)
 {
     /* Try and handle fast arrays explicitly */
-    if (obj.tag() == JS_TAG_OBJECT) {
-        JSObject *p = JS_VALUE_GET_OBJ(obj);
-        if (p->class_id == JS_CLASS_ARRAY && p->fast_array) {
+    if (object.tag() == JS_TAG_OBJECT) {
+        JSObject *p = JS_VALUE_GET_OBJ(object);
+        if (p->class_id == JS_CLASS_ARRAY && p->fastArray) {
             *countp = p->u.array.count;
             *arrpp = p->u.array.u.values;
             return TRUE;
@@ -711,20 +711,20 @@ BOOL js_get_fast_array(JSContext *ctx, JSValueConst obj,
     return FALSE;
 }
 
-static __exception int js_append_enumerate(JSContext *ctx, JSValue *sp)
+static __exception int jsAppendEnumerate(JSContext *context, JSValue *stackPointer)
 {
     JSValue iterator, enumobj, method, value;
-    int is_array_iterator;
+    int isArrayIterator;
     JSValue *arrp;
-    uint32_t i, count32, pos;
+    uint32_t i, count32, position;
     JSCFunctionType ft;
 
-    if ((sp[-2]).tag() != JS_TAG_INT) {
-        ctx->ThrowInternalError("invalid index for append");
+    if ((stackPointer[-2]).tag() != JS_TAG_INT) {
+        context->ThrowInternalError("invalid index for append");
         return -1;
     }
 
-    pos = (sp[-2]).as_int();
+    position = (stackPointer[-2]).as_int();
 
     /* XXX: further optimisations:
        - use ctx->array_proto_values?
@@ -732,87 +732,87 @@ static __exception int js_append_enumerate(JSContext *ctx, JSValue *sp)
          avoid constructing actual iterator object?
        - build this into js_for_of_start and use in all `for (x of o)` loops
      */
-    iterator = ctx->GetProperty(sp[-1], JS_ATOM_Symbol_iterator);
+    iterator = context->GetProperty(stackPointer[-1], JS_ATOM_Symbol_iterator);
     if (JS_IsException(iterator))
         return -1;
-    ft.generic_magic = js_create_array_iterator;
-    is_array_iterator = JS_IsCFunction(ctx, iterator, ft.generic,
+    ft.generic_magic = jsCreateArrayIterator;
+    isArrayIterator = JS_IsCFunction(context, iterator, ft.generic,
                                        JS_ITERATOR_KIND_VALUE);
 
-    enumobj = JS_GetIterator2(ctx, sp[-1], iterator);
-    ctx->FreeValue(iterator);
+    enumobj = JS_GetIterator2(context, stackPointer[-1], iterator);
+    context->FreeValue(iterator);
     if (JS_IsException(enumobj))
         return -1;
-    method = ctx->GetProperty(enumobj, JS_ATOM_next);
+    method = context->GetProperty(enumobj, JS_ATOM_next);
     if (JS_IsException(method)) {
-        ctx->FreeValue(enumobj);
+        context->FreeValue(enumobj);
         return -1;
     }
 
-    ft.iterator_next = js_array_iterator_next;
-    if (is_array_iterator
-    &&  JS_IsCFunction(ctx, method, ft.generic, 0)
-    &&  js_get_fast_array(ctx, sp[-1], &arrp, &count32)) {
-        uint32_t len;
-        if (js_get_length32(ctx, &len, sp[-1]))
+    ft.iterator_next = jsArrayIteratorNext;
+    if (isArrayIterator
+    &&  JS_IsCFunction(context, method, ft.generic, 0)
+    &&  jsGetFastArray(context, stackPointer[-1], &arrp, &count32)) {
+        uint32_t length;
+        if (jsGetLength32(context, &length, stackPointer[-1]))
             goto exception;
         /* if len > count32, the elements >= count32 might be read in
            the prototypes and might have side effects */
-        if (len != count32)
-            goto general_case;
+        if (length != count32)
+            goto generalCase;
         /* Handle fast arrays explicitly */
         for (i = 0; i < count32; i++) {
-            if (ctx->DefinePropertyValueUint32(sp[-3], pos++,
-                                             ctx->DupValue(arrp[i]), JS_PROP_C_W_E) < 0)
+            if (context->DefinePropertyValueUint32(stackPointer[-3], position++,
+                                             context->DupValue(arrp[i]), JS_PROP_C_W_E) < 0)
                 goto exception;
         }
     } else {
-    general_case:
+    generalCase:
         for (;;) {
             BOOL done;
-            value = ctx->IteratorNext(enumobj, method, &done);
+            value = context->IteratorNext(enumobj, method, &done);
             if (JS_IsException(value))
-                goto exception_no_close;
+                goto exceptionNoClose;
             if (done) {
                 /* value is JS_UNDEFINED */
                 break;
             }
-            if (ctx->DefinePropertyValueUint32(sp[-3], pos++, value, JS_PROP_C_W_E) < 0)
+            if (context->DefinePropertyValueUint32(stackPointer[-3], position++, value, JS_PROP_C_W_E) < 0)
                 goto exception;
         }
     }
     /* Note: could raise an error if too many elements */
-    sp[-2] = ctx->NewInt32(pos);
-    ctx->FreeValue(enumobj);
-    ctx->FreeValue(method);
+    stackPointer[-2] = context->NewInt32(position);
+    context->FreeValue(enumobj);
+    context->FreeValue(method);
     return 0;
 
  exception:
-    ctx->IteratorClose(enumobj, TRUE);
- exception_no_close:
-    ctx->FreeValue(enumobj);
-    ctx->FreeValue(method);
+    context->IteratorClose(enumobj, TRUE);
+ exceptionNoClose:
+    context->FreeValue(enumobj);
+    context->FreeValue(method);
     return -1;
 }
 
-__exception int JS_CopyDataProperties(JSContext *ctx,
+__exception int JS_CopyDataProperties(JSContext *context,
                                              JSValueConst target,
                                              JSValueConst source0,
                                              JSValueConst excluded,
                                              BOOL setprop)
 {
-    JSPropertyEnum *tab_atom;
-    JSValue val, source;
-    uint32_t i, tab_atom_count;
+    JSPropertyEnum *tableAtom;
+    JSValue value, source;
+    uint32_t i, tableAtomCount;
     JSObject *p;
     JSObject *pexcl = NULL;
-    int ret, gpn_flags;
-    JSPropertyDescriptor desc;
-    BOOL is_enumerable;
+    int returnValue, gpnFlags;
+    JSPropertyDescriptor descriptor;
+    BOOL isEnumerable;
 
     if (JS_IsNull(source0) || JS_IsUndefined(source0))
         return 0;
-    source = ctx->ToObject(source0);
+    source = context->ToObject(source0);
     if (JS_IsException(source))
         return -1;
 
@@ -821,132 +821,132 @@ __exception int JS_CopyDataProperties(JSContext *ctx,
 
     p = JS_VALUE_GET_OBJ(source);
 
-    gpn_flags = JS_GPN_STRING_MASK | JS_GPN_SYMBOL_MASK | JS_GPN_ENUM_ONLY;
-    if (p->is_exotic) {
-        const JSClassExoticMethods *em = ctx->rt->class_array[p->class_id].exotic;
+    gpnFlags = JS_GPN_STRING_MASK | JS_GPN_SYMBOL_MASK | JS_GPN_ENUM_ONLY;
+    if (p->isExotic) {
+        const JSClassExoticMethods *em = context->runtime->classArray[p->class_id].exotic;
         /* cannot use JS_GPN_ENUM_ONLY with e.g. proxies because it
            introduces a visible change */
-        if (em && em->get_own_property_names) {
-            gpn_flags &= ~JS_GPN_ENUM_ONLY;
+        if (em && em->getOwnPropertyNames) {
+            gpnFlags &= ~JS_GPN_ENUM_ONLY;
         }
     }
-    if (JS_GetOwnPropertyNamesInternal(ctx, &tab_atom, &tab_atom_count, p,
-                                       gpn_flags)) {
-        ctx->FreeValue(source);
+    if (JS_GetOwnPropertyNamesInternal(context, &tableAtom, &tableAtomCount, p,
+                                       gpnFlags)) {
+        context->FreeValue(source);
         return -1;
     }
 
-    for (i = 0; i < tab_atom_count; i++) {
+    for (i = 0; i < tableAtomCount; i++) {
         if (pexcl) {
-            ret = JS_GetOwnPropertyInternal(ctx, NULL, pexcl, tab_atom[i].atom);
-            if (ret) {
-                if (ret < 0)
+            returnValue = JS_GetOwnPropertyInternal(context, NULL, pexcl, tableAtom[i].atom);
+            if (returnValue) {
+                if (returnValue < 0)
                     goto exception;
                 continue;
             }
         }
-        if (!(gpn_flags & JS_GPN_ENUM_ONLY)) {
+        if (!(gpnFlags & JS_GPN_ENUM_ONLY)) {
             /* test if the property is enumerable */
-            ret = JS_GetOwnPropertyInternal(ctx, &desc, p, tab_atom[i].atom);
-            if (ret < 0)
+            returnValue = JS_GetOwnPropertyInternal(context, &descriptor, p, tableAtom[i].atom);
+            if (returnValue < 0)
                 goto exception;
-            if (!ret)
+            if (!returnValue)
                 continue;
-            is_enumerable = (desc.flags & JS_PROP_ENUMERABLE) != 0;
-            js_free_desc(ctx, &desc);
-            if (!is_enumerable)
+            isEnumerable = (descriptor.flags & JS_PROP_ENUMERABLE) != 0;
+            jsFreeDescriptor(context, &descriptor);
+            if (!isEnumerable)
                 continue;
         }
-        val = ctx->GetProperty(source, tab_atom[i].atom);
-        if (JS_IsException(val))
+        value = context->GetProperty(source, tableAtom[i].atom);
+        if (JS_IsException(value))
             goto exception;
         if (setprop)
-            ret = ctx->SetProperty(target, tab_atom[i].atom, val);
+            returnValue = context->SetProperty(target, tableAtom[i].atom, value);
         else
-            ret = ctx->DefinePropertyValue(target, tab_atom[i].atom, val,
+            returnValue = context->DefinePropertyValue(target, tableAtom[i].atom, value,
                                          JS_PROP_C_W_E);
-        if (ret < 0)
+        if (returnValue < 0)
             goto exception;
     }
-    ctx->FreePropertyEnum(tab_atom, tab_atom_count);
-    ctx->FreeValue(source);
+    context->FreePropertyEnum(tableAtom, tableAtomCount);
+    context->FreeValue(source);
     return 0;
  exception:
-    ctx->FreePropertyEnum(tab_atom, tab_atom_count);
-    ctx->FreeValue(source);
+    context->FreePropertyEnum(tableAtom, tableAtomCount);
+    context->FreeValue(source);
     return -1;
 }
 
 /* only valid inside C functions */
-JSValueConst JS_GetActiveFunction(JSContext *ctx)
+JSValueConst JS_GetActiveFunction(JSContext *context)
 {
-    return ctx->rt->current_stack_frame->cur_func;
+    return context->runtime->currentStackFrame->currentFunction;
 }
 
-static JSVarRef *js_create_var_ref(JSContext *ctx, BOOL is_lexical)
+static JSVarRef *jsCreateVariableReference(JSContext *context, BOOL isLexical)
 {
-    JSVarRef *var_ref;
-    var_ref = (JSVarRef *)ctx->Malloc(sizeof(JSVarRef));
-    if (!var_ref)
+    JSVarRef *variableReference;
+    variableReference = (JSVarRef *)context->Malloc(sizeof(JSVarRef));
+    if (!variableReference)
         return NULL;
-    js_rc(var_ref)->ref_count = 1;
-    if (is_lexical)
-        var_ref->value = JS_UNINITIALIZED;
+    jsRegisterCode(variableReference)->ref_count = 1;
+    if (isLexical)
+        variableReference->value = JS_UNINITIALIZED;
     else
-        var_ref->value = JS_UNDEFINED;
-    var_ref->pvalue = &var_ref->value;
-    var_ref->is_detached = TRUE;
-    var_ref->is_lexical = FALSE;
-    var_ref->is_const = FALSE;
-    add_gc_object(ctx->rt, &var_ref->header, JS_GC_OBJ_TYPE_VAR_REF);
-    return var_ref;
+        variableReference->value = JS_UNDEFINED;
+    variableReference->pvalue = &variableReference->value;
+    variableReference->isDetached = TRUE;
+    variableReference->isLexical = FALSE;
+    variableReference->is_const = FALSE;
+    addGcObject(context->runtime, &variableReference->header, JS_GC_OBJ_TYPE_VAR_REF);
+    return variableReference;
 }
 
-static JSVarRef *get_var_ref(JSContext *ctx, JSStackFrame *sf, int var_idx,
-                             BOOL is_arg)
+static JSVarRef *getVariableReference(JSContext *context, JSStackFrame *frame, int variableIndex,
+                             BOOL isArgument)
 {
     JSObject *p;
     JSFunctionBytecode *b;
-    JSVarRef *var_ref;
+    JSVarRef *variableReference;
     JSValue *pvalue;
-    int var_ref_idx;
-    JSBytecodeVarDef *vd;
+    int variableReferenceIndex;
+    JSBytecodeVarDef *variableDefinition;
     
-    p = JS_VALUE_GET_OBJ(sf->cur_func);
-    b = p->u.func.function_bytecode;
+    p = JS_VALUE_GET_OBJ(frame->currentFunction);
+    b = p->u.func.functionBytecode;
     
-    if (is_arg) {
-        vd = &b->vardefs[var_idx];
-        pvalue = &sf->arg_buf[var_idx];
+    if (isArgument) {
+        variableDefinition = &b->vardefs[variableIndex];
+        pvalue = &frame->argumentBuffer[variableIndex];
     } else {
-        vd = &b->vardefs[b->arg_count + var_idx];
-        pvalue = &sf->var_buf[var_idx];
+        variableDefinition = &b->vardefs[b->arg_count + variableIndex];
+        pvalue = &frame->variableBuffer[variableIndex];
     }
-    assert(vd->is_captured);
-    var_ref_idx = vd->var_ref_idx;
-    assert(var_ref_idx < b->var_ref_count);
-    var_ref = sf->var_refs[var_ref_idx];
-    if (var_ref) {
+    assert(variableDefinition->isCaptured);
+    variableReferenceIndex = variableDefinition->variableReferenceIndex;
+    assert(variableReferenceIndex < b->variableReferenceCount);
+    variableReference = frame->variableReferences[variableReferenceIndex];
+    if (variableReference) {
         /* reference to the already created local variable */
-        assert(var_ref->pvalue == pvalue);
-        js_rc(var_ref)->ref_count++;
-        return var_ref;
+        assert(variableReference->pvalue == pvalue);
+        jsRegisterCode(variableReference)->ref_count++;
+        return variableReference;
     }
 
     /* create a new one */
-    var_ref = (JSVarRef *)ctx->Malloc(sizeof(JSVarRef));
-    if (!var_ref)
+    variableReference = (JSVarRef *)context->Malloc(sizeof(JSVarRef));
+    if (!variableReference)
         return NULL;
-    js_rc(var_ref)->ref_count = 1;
-    add_gc_object(ctx->rt, &var_ref->header, JS_GC_OBJ_TYPE_VAR_REF);
-    var_ref->is_detached = FALSE;
-    var_ref->is_lexical = FALSE;
-    var_ref->is_const = FALSE;
-    var_ref->var_ref_idx = var_ref_idx;
-    var_ref->stack_frame = sf;
-    sf->var_refs[var_ref_idx] = var_ref;
-    if (sf->js_mode & JS_MODE_ASYNC) {
-        JSAsyncFunctionState *async_func = container_of(sf, JSAsyncFunctionState, frame);
+    jsRegisterCode(variableReference)->ref_count = 1;
+    addGcObject(context->runtime, &variableReference->header, JS_GC_OBJ_TYPE_VAR_REF);
+    variableReference->isDetached = FALSE;
+    variableReference->isLexical = FALSE;
+    variableReference->is_const = FALSE;
+    variableReference->variableReferenceIndex = variableReferenceIndex;
+    variableReference->stackFrame = frame;
+    frame->variableReferences[variableReferenceIndex] = variableReference;
+    if (frame->jsMode & JS_MODE_ASYNC) {
+        JSAsyncFunctionState *asyncFunction = containerOf(frame, JSAsyncFunctionState, frame);
         /* The stack frame is detached and may be destroyed at any
            time so its reference count must be increased. Calling
            close_var_refs() when destroying the stack frame is not
@@ -955,514 +955,514 @@ static JSVarRef *get_var_ref(JSContext *ctx, JSStackFrame *sf, int var_idx,
            the JSVarRef of async functions during the GC. It would
            have the advantage of allowing the release of unused stack
            frames in a cycle. */
-        js_rc(async_func)->ref_count++;
+        jsRegisterCode(asyncFunction)->ref_count++;
     }
-    var_ref->pvalue = pvalue;
-    return var_ref;
+    variableReference->pvalue = pvalue;
+    return variableReference;
 }
 
-static void js_global_object_finalizer(JSRuntime *rt, JSValue obj)
+static void jsGlobalObjectFinalizer(JSRuntime *runtime, JSValue object)
 {
-    JSObject *p = JS_VALUE_GET_OBJ(obj);
-    rt->FreeValue(p->u.global_object.uninitialized_vars);
+    JSObject *p = JS_VALUE_GET_OBJ(object);
+    runtime->FreeValue(p->u.globalObject.uninitializedVariables);
 }
 
-static void js_global_object_mark(JSRuntime *rt, JSValueConst val,
-                                  JS_MarkFunc *mark_func)
+static void jsGlobalObjectMark(JSRuntime *runtime, JSValueConst value,
+                                  JS_MarkFunc *markFunction)
 {
-    JSObject *p = JS_VALUE_GET_OBJ(val);
-    rt->MarkValue(p->u.global_object.uninitialized_vars, mark_func);
+    JSObject *p = JS_VALUE_GET_OBJ(value);
+    runtime->MarkValue(p->u.globalObject.uninitializedVariables, markFunction);
 }
 
-static JSVarRef *js_global_object_get_uninitialized_var(JSContext *ctx, JSObject *p1, 
+static JSVarRef *jsGlobalObjectGetUninitializedVariable(JSContext *context, JSObject *p1, 
                                                         JSAtom atom)
 {
-    JSObject *p = JS_VALUE_GET_OBJ(p1->u.global_object.uninitialized_vars);
-    JSShapeProperty *prs;
-    JSProperty *pr;
-    JSVarRef *var_ref;
+    JSObject *p = JS_VALUE_GET_OBJ(p1->u.globalObject.uninitializedVariables);
+    JSShapeProperty *shapeProperty;
+    JSProperty *propertySlot;
+    JSVarRef *variableReference;
     
-    prs = find_own_property(&pr, p, atom);
-    if (prs) {
-        assert((prs->flags & JS_PROP_TMASK) == JS_PROP_VARREF);
-        var_ref = pr->u.var_ref;
-        js_rc(var_ref)->ref_count++;
-        return var_ref;
+    shapeProperty = findOwnProperty(&propertySlot, p, atom);
+    if (shapeProperty) {
+        assert((shapeProperty->flags & JS_PROP_TMASK) == JS_PROP_VARREF);
+        variableReference = propertySlot->u.variableReference;
+        jsRegisterCode(variableReference)->ref_count++;
+        return variableReference;
     }
 
-    var_ref = js_create_var_ref(ctx, TRUE);
-    if (!var_ref)
+    variableReference = jsCreateVariableReference(context, TRUE);
+    if (!variableReference)
         return NULL;
-    pr = add_property(ctx, p, atom, JS_PROP_C_W_E | JS_PROP_VARREF);
-    if (unlikely(!pr)) {
-        free_var_ref(ctx->rt, var_ref);
+    propertySlot = addProperty(context, p, atom, JS_PROP_C_W_E | JS_PROP_VARREF);
+    if (unlikely(!propertySlot)) {
+        freeVariableReference(context->runtime, variableReference);
         return NULL;
     }
-    pr->u.var_ref = var_ref;
-    js_rc(var_ref)->ref_count++;
-    return var_ref;
+    propertySlot->u.variableReference = variableReference;
+    jsRegisterCode(variableReference)->ref_count++;
+    return variableReference;
 }
 
 /* return a new variable reference. Get it from the uninitialized
    variables if it is present. Return NULL in case of memory error. */
-static JSVarRef *js_global_object_find_uninitialized_var(JSContext *ctx, JSObject *p,
-                                                         JSAtom atom, BOOL is_lexical)
+static JSVarRef *jsGlobalObjectFindUninitializedVariable(JSContext *context, JSObject *p,
+                                                         JSAtom atom, BOOL isLexical)
 {
     JSObject *p1;
-    JSShapeProperty *prs;
-    JSProperty *pr;
-    JSVarRef *var_ref;
+    JSShapeProperty *shapeProperty;
+    JSProperty *propertySlot;
+    JSVarRef *variableReference;
     
-    p1 = JS_VALUE_GET_OBJ(p->u.global_object.uninitialized_vars);
-    prs = find_own_property(&pr, p1, atom);
-    if (prs) {
-        assert((prs->flags & JS_PROP_TMASK) == JS_PROP_VARREF);
-        var_ref = pr->u.var_ref;
-        js_rc(var_ref)->ref_count++;
-        delete_property(ctx, p1, atom);
-        if (!is_lexical)
-            var_ref->value = JS_UNDEFINED;
+    p1 = JS_VALUE_GET_OBJ(p->u.globalObject.uninitializedVariables);
+    shapeProperty = findOwnProperty(&propertySlot, p1, atom);
+    if (shapeProperty) {
+        assert((shapeProperty->flags & JS_PROP_TMASK) == JS_PROP_VARREF);
+        variableReference = propertySlot->u.variableReference;
+        jsRegisterCode(variableReference)->ref_count++;
+        deleteProperty(context, p1, atom);
+        if (!isLexical)
+            variableReference->value = JS_UNDEFINED;
     } else {
-        var_ref = js_create_var_ref(ctx, is_lexical);
-        if (!var_ref)
+        variableReference = jsCreateVariableReference(context, isLexical);
+        if (!variableReference)
             return NULL;
     }
-    return var_ref;
+    return variableReference;
 }
 
-static JSVarRef *js_closure_define_global_var(JSContext *ctx, JSClosureVar *cv,
-                                              BOOL is_direct_or_indirect_eval)
+static JSVarRef *jsClosureDefineGlobalVariable(JSContext *context, JSClosureVar *closureVariableEntry,
+                                              BOOL isDirectOrIndirectEval)
 {
     JSObject *p, *p1;
-    JSShapeProperty *prs;
+    JSShapeProperty *shapeProperty;
     int flags;
-    JSProperty *pr;
-    JSVarRef *var_ref;
+    JSProperty *propertySlot;
+    JSVarRef *variableReference;
     
-    if (cv->is_lexical) {
-        p = JS_VALUE_GET_OBJ(ctx->global_var_obj);
+    if (closureVariableEntry->isLexical) {
+        p = JS_VALUE_GET_OBJ(context->globalVariableObject);
         flags = JS_PROP_ENUMERABLE | JS_PROP_CONFIGURABLE;
-        if (!cv->is_const)
+        if (!closureVariableEntry->is_const)
             flags |= JS_PROP_WRITABLE;
 
-        prs = find_own_property(&pr, p, cv->var_name);
-        if (prs) {
-            assert((prs->flags & JS_PROP_TMASK) == JS_PROP_VARREF);
-            var_ref = pr->u.var_ref;
-            js_rc(var_ref)->ref_count++;
-            return var_ref;
+        shapeProperty = findOwnProperty(&propertySlot, p, closureVariableEntry->var_name);
+        if (shapeProperty) {
+            assert((shapeProperty->flags & JS_PROP_TMASK) == JS_PROP_VARREF);
+            variableReference = propertySlot->u.variableReference;
+            jsRegisterCode(variableReference)->ref_count++;
+            return variableReference;
         }
 
         /* if there is a corresponding global variable, reuse its
            reference and create a new one for the global variable */
-        p1 = JS_VALUE_GET_OBJ(ctx->global_obj);
-        prs = find_own_property(&pr, p1, cv->var_name);
-        if (prs && (prs->flags & JS_PROP_TMASK) == JS_PROP_VARREF) {
-            JSVarRef *var_ref1;
-            var_ref1 = js_create_var_ref(ctx, FALSE);
-            if (!var_ref1)
+        p1 = JS_VALUE_GET_OBJ(context->globalObject);
+        shapeProperty = findOwnProperty(&propertySlot, p1, closureVariableEntry->var_name);
+        if (shapeProperty && (shapeProperty->flags & JS_PROP_TMASK) == JS_PROP_VARREF) {
+            JSVarRef *variableRef1;
+            variableRef1 = jsCreateVariableReference(context, FALSE);
+            if (!variableRef1)
                 return NULL;
-            var_ref = pr->u.var_ref;
-            var_ref1->value = var_ref->value;
-            var_ref->value = JS_UNINITIALIZED;
-            pr->u.var_ref = var_ref1;
-            goto add_var_ref;
+            variableReference = propertySlot->u.variableReference;
+            variableRef1->value = variableReference->value;
+            variableReference->value = JS_UNINITIALIZED;
+            propertySlot->u.variableReference = variableRef1;
+            goto addVariableReference;
         }
     } else {
-        p = JS_VALUE_GET_OBJ(ctx->global_obj);
+        p = JS_VALUE_GET_OBJ(context->globalObject);
         flags = JS_PROP_ENUMERABLE | JS_PROP_WRITABLE;
-        if (is_direct_or_indirect_eval)
+        if (isDirectOrIndirectEval)
             flags |= JS_PROP_CONFIGURABLE;
 
     retry:
-        prs = find_own_property(&pr, p, cv->var_name);
-        if (prs) {
-            if (unlikely((prs->flags & JS_PROP_TMASK) == JS_PROP_AUTOINIT)) {
-                if (JS_AutoInitProperty(ctx, p, cv->var_name, pr, prs))
+        shapeProperty = findOwnProperty(&propertySlot, p, closureVariableEntry->var_name);
+        if (shapeProperty) {
+            if (unlikely((shapeProperty->flags & JS_PROP_TMASK) == JS_PROP_AUTOINIT)) {
+                if (JS_AutoInitProperty(context, p, closureVariableEntry->var_name, propertySlot, shapeProperty))
                     return NULL;
                 goto retry;
-            } else if ((prs->flags & JS_PROP_TMASK) != JS_PROP_VARREF) {
-                var_ref = js_global_object_get_uninitialized_var(ctx, p, cv->var_name);
-                if (!var_ref)
+            } else if ((shapeProperty->flags & JS_PROP_TMASK) != JS_PROP_VARREF) {
+                variableReference = jsGlobalObjectGetUninitializedVariable(context, p, closureVariableEntry->var_name);
+                if (!variableReference)
                     return NULL;
             } else {
-                var_ref = pr->u.var_ref;
-                js_rc(var_ref)->ref_count++;
+                variableReference = propertySlot->u.variableReference;
+                jsRegisterCode(variableReference)->ref_count++;
             }
-            if (cv->var_kind == JSVarKindEnum::JS_VAR_GLOBAL_FUNCTION_DECL &&
-                (prs->flags & JS_PROP_CONFIGURABLE)) {
+            if (closureVariableEntry->variableKind == JSVarKindEnum::JS_VAR_GLOBAL_FUNCTION_DECL &&
+                (shapeProperty->flags & JS_PROP_CONFIGURABLE)) {
                 /* update the property flags if possible when
                    declaring a global function */
-                if ((prs->flags & JS_PROP_TMASK) == JS_PROP_GETSET) {
-                    free_property(ctx->rt, pr, prs->flags);
-                    prs->flags = flags | JS_PROP_VARREF;
-                    pr->u.var_ref = var_ref;
-                    js_rc(var_ref)->ref_count++;
+                if ((shapeProperty->flags & JS_PROP_TMASK) == JS_PROP_GETSET) {
+                    freeProperty(context->runtime, propertySlot, shapeProperty->flags);
+                    shapeProperty->flags = flags | JS_PROP_VARREF;
+                    propertySlot->u.variableReference = variableReference;
+                    jsRegisterCode(variableReference)->ref_count++;
                 } else {
-                    assert((prs->flags & JS_PROP_TMASK) == JS_PROP_VARREF);
-                    prs->flags = (prs->flags & ~JS_PROP_C_W_E) | flags;
+                    assert((shapeProperty->flags & JS_PROP_TMASK) == JS_PROP_VARREF);
+                    shapeProperty->flags = (shapeProperty->flags & ~JS_PROP_C_W_E) | flags;
                 }
-                var_ref->is_const = FALSE;
+                variableReference->is_const = FALSE;
             }
-            return var_ref;
+            return variableReference;
         }
         
         if (!p->extensible) {
-            return js_global_object_get_uninitialized_var(ctx, p, cv->var_name);
+            return jsGlobalObjectGetUninitializedVariable(context, p, closureVariableEntry->var_name);
         }
     }
     
     /* if there is a corresponding uninitialized variable, use it */
-    p1 = JS_VALUE_GET_OBJ(ctx->global_obj);
-    var_ref = js_global_object_find_uninitialized_var(ctx, p1, cv->var_name, cv->is_lexical);
-    if (!var_ref)
+    p1 = JS_VALUE_GET_OBJ(context->globalObject);
+    variableReference = jsGlobalObjectFindUninitializedVariable(context, p1, closureVariableEntry->var_name, closureVariableEntry->isLexical);
+    if (!variableReference)
         return NULL;
- add_var_ref:
-    if (cv->is_lexical) {
-        var_ref->is_lexical = TRUE;
-        var_ref->is_const = cv->is_const;
+ addVariableReference:
+    if (closureVariableEntry->isLexical) {
+        variableReference->isLexical = TRUE;
+        variableReference->is_const = closureVariableEntry->is_const;
     }
 
-    pr = add_property(ctx, p, cv->var_name, flags | JS_PROP_VARREF);
-    if (unlikely(!pr)) {
-        free_var_ref(ctx->rt, var_ref);
+    propertySlot = addProperty(context, p, closureVariableEntry->var_name, flags | JS_PROP_VARREF);
+    if (unlikely(!propertySlot)) {
+        freeVariableReference(context->runtime, variableReference);
         return NULL;
     }
-    pr->u.var_ref = var_ref;
-    js_rc(var_ref)->ref_count++;
-    return var_ref;
+    propertySlot->u.variableReference = variableReference;
+    jsRegisterCode(variableReference)->ref_count++;
+    return variableReference;
 }
 
-static JSVarRef *js_closure_global_var(JSContext *ctx, JSClosureVar *cv)
+static JSVarRef *jsClosureGlobalVariable(JSContext *context, JSClosureVar *closureVariableEntry)
 {
     JSObject *p;
-    JSShapeProperty *prs;
-    JSProperty *pr;
-    JSVarRef *var_ref;
+    JSShapeProperty *shapeProperty;
+    JSProperty *propertySlot;
+    JSVarRef *variableReference;
     
-    p = JS_VALUE_GET_OBJ(ctx->global_var_obj);
-    prs = find_own_property(&pr, p, cv->var_name);
-    if (prs) {
-        assert((prs->flags & JS_PROP_TMASK) == JS_PROP_VARREF);
-        var_ref = pr->u.var_ref;
-        js_rc(var_ref)->ref_count++;
-        return var_ref;
+    p = JS_VALUE_GET_OBJ(context->globalVariableObject);
+    shapeProperty = findOwnProperty(&propertySlot, p, closureVariableEntry->var_name);
+    if (shapeProperty) {
+        assert((shapeProperty->flags & JS_PROP_TMASK) == JS_PROP_VARREF);
+        variableReference = propertySlot->u.variableReference;
+        jsRegisterCode(variableReference)->ref_count++;
+        return variableReference;
     }
-    p = JS_VALUE_GET_OBJ(ctx->global_obj);
+    p = JS_VALUE_GET_OBJ(context->globalObject);
  redo:
-    prs = find_own_property(&pr, p, cv->var_name);
-    if (prs) {
-        if (unlikely((prs->flags & JS_PROP_TMASK) == JS_PROP_AUTOINIT)) {
+    shapeProperty = findOwnProperty(&propertySlot, p, closureVariableEntry->var_name);
+    if (shapeProperty) {
+        if (unlikely((shapeProperty->flags & JS_PROP_TMASK) == JS_PROP_AUTOINIT)) {
             /* Instantiate property and retry */
-            if (JS_AutoInitProperty(ctx, p, cv->var_name, pr, prs))
+            if (JS_AutoInitProperty(context, p, closureVariableEntry->var_name, propertySlot, shapeProperty))
                 return NULL;
             goto redo;
         }
-        if ((prs->flags & JS_PROP_TMASK) == JS_PROP_VARREF) {
-            var_ref = pr->u.var_ref;
-            js_rc(var_ref)->ref_count++;
-            return var_ref;
+        if ((shapeProperty->flags & JS_PROP_TMASK) == JS_PROP_VARREF) {
+            variableReference = propertySlot->u.variableReference;
+            jsRegisterCode(variableReference)->ref_count++;
+            return variableReference;
         }
     }
-    return js_global_object_get_uninitialized_var(ctx, p, cv->var_name);
+    return jsGlobalObjectGetUninitializedVariable(context, p, closureVariableEntry->var_name);
 }
 
-static JSValue js_closure2(JSContext *ctx, JSValue func_obj,
+static JSValue jsClosure2(JSContext *context, JSValue functionObject,
                            JSFunctionBytecode *b,
-                           JSVarRef **cur_var_refs,
-                           JSStackFrame *sf,
-                           BOOL is_eval, JSModuleDef *m)
+                           JSVarRef **currentVariableReferences,
+                           JSStackFrame *frame,
+                           BOOL isEval, JSModuleDef *m)
 {
     JSObject *p;
-    JSVarRef **var_refs;
+    JSVarRef **variableReferences;
     int i;
 
-    p = JS_VALUE_GET_OBJ(func_obj);
-    p->u.func.function_bytecode = b;
+    p = JS_VALUE_GET_OBJ(functionObject);
+    p->u.func.functionBytecode = b;
     p->u.func.home_object = NULL;
-    p->u.func.var_refs = NULL;
-    if (b->closure_var_count) {
-        var_refs = (JSVarRef **)ctx->MalloczArray(b->closure_var_count, sizeof(var_refs[0]));
-        if (!var_refs)
+    p->u.func.variableReferences = NULL;
+    if (b->closureVariableCount) {
+        variableReferences = (JSVarRef **)context->MalloczArray(b->closureVariableCount, sizeof(variableReferences[0]));
+        if (!variableReferences)
             goto fail;
-        p->u.func.var_refs = var_refs;
-        if (is_eval) {
+        p->u.func.variableReferences = variableReferences;
+        if (isEval) {
             /* first pass to check the global variable definitions */
-            for(i = 0; i < b->closure_var_count; i++) {
-                JSClosureVar *cv = &b->closure_var[i];
-                if (cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL) {
+            for(i = 0; i < b->closureVariableCount; i++) {
+                JSClosureVar *closureVariableEntry = &b->closureVariable[i];
+                if (closureVariableEntry->closureType == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL) {
                     int flags;
                     flags = 0;
-                    if (cv->is_lexical)
+                    if (closureVariableEntry->isLexical)
                         flags |= DEFINE_GLOBAL_LEX_VAR;
-                    if (cv->var_kind == JSVarKindEnum::JS_VAR_GLOBAL_FUNCTION_DECL)
+                    if (closureVariableEntry->variableKind == JSVarKindEnum::JS_VAR_GLOBAL_FUNCTION_DECL)
                         flags |= DEFINE_GLOBAL_FUNC_VAR;
-                    if (JS_CheckDefineGlobalVar(ctx, cv->var_name, flags))
+                    if (JS_CheckDefineGlobalVar(context, closureVariableEntry->var_name, flags))
                         goto fail;
                 }
             }
         }
-        for(i = 0; i < b->closure_var_count; i++) {
-            JSClosureVar *cv = &b->closure_var[i];
-            JSVarRef *var_ref;
-            switch(cv->closure_type) {
+        for(i = 0; i < b->closureVariableCount; i++) {
+            JSClosureVar *closureVariableEntry = &b->closureVariable[i];
+            JSVarRef *variableReference;
+            switch(closureVariableEntry->closureType) {
             case JSClosureTypeEnum::JS_CLOSURE_MODULE_IMPORT:
                 /* imported from other modules */
                 continue;
             case JSClosureTypeEnum::JS_CLOSURE_MODULE_DECL:
-                var_ref = js_create_var_ref(ctx, cv->is_lexical);
+                variableReference = jsCreateVariableReference(context, closureVariableEntry->isLexical);
                 break;
             case JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL:
-                var_ref = js_closure_define_global_var(ctx, cv, b->is_direct_or_indirect_eval);
+                variableReference = jsClosureDefineGlobalVariable(context, closureVariableEntry, b->isDirectOrIndirectEval);
                 break;
             case JSClosureTypeEnum::JS_CLOSURE_GLOBAL:
-                var_ref = js_closure_global_var(ctx, cv);
+                variableReference = jsClosureGlobalVariable(context, closureVariableEntry);
                 break;
             case JSClosureTypeEnum::JS_CLOSURE_LOCAL:
                 /* reuse the existing variable reference if it already exists */
-                var_ref = get_var_ref(ctx, sf, cv->var_idx, FALSE);
+                variableReference = getVariableReference(context, frame, closureVariableEntry->variableIndex, FALSE);
                 break;
             case JSClosureTypeEnum::JS_CLOSURE_ARG:
                 /* reuse the existing variable reference if it already exists */
-                var_ref = get_var_ref(ctx, sf, cv->var_idx, TRUE);
+                variableReference = getVariableReference(context, frame, closureVariableEntry->variableIndex, TRUE);
                 break;
             case JSClosureTypeEnum::JS_CLOSURE_REF:
             case JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF:
-                var_ref = cur_var_refs[cv->var_idx];
-                js_rc(var_ref)->ref_count++;
+                variableReference = currentVariableReferences[closureVariableEntry->variableIndex];
+                jsRegisterCode(variableReference)->ref_count++;
                 break;
             default:
-                ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_closure2: unhandled closure_type");
-                var_ref = NULL;
+                context->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_closure2: unhandled closure_type");
+                variableReference = NULL;
                 break;
             }
-            if (!var_ref)
+            if (!variableReference)
                 goto fail;
-            var_refs[i] = var_ref;
+            variableReferences[i] = variableReference;
         }
     }
-    return func_obj;
+    return functionObject;
  fail:
     /* bfunc is freed when func_obj is freed */
-    ctx->FreeValue(func_obj);
+    context->FreeValue(functionObject);
     return JS_EXCEPTION;
 }
 
-static JSValue js_instantiate_prototype(JSContext *ctx, JSObject *p, JSAtom atom, void *opaque)
+static JSValue jsInstantiatePrototype(JSContext *context, JSObject *p, JSAtom atom, void *opaque)
 {
-    JSValue obj, this_val;
-    int ret;
+    JSValue object, thisValue;
+    int returnValue;
 
-    this_val = JS_MKPTR(JS_TAG_OBJECT, p);
-    obj = ctx->NewObject();
-    if (JS_IsException(obj))
+    thisValue = JS_MKPTR(JS_TAG_OBJECT, p);
+    object = context->NewObject();
+    if (JS_IsException(object))
         return JS_EXCEPTION;
-    set_cycle_flag(ctx, obj);
-    set_cycle_flag(ctx, this_val);
-    ret = JS_DefinePropertyValueC(ctx, obj, JS_ATOM_constructor,
-                                  this_val,
+    setCycleFlag(context, object);
+    setCycleFlag(context, thisValue);
+    returnValue = JS_DefinePropertyValueC(context, object, JS_ATOM_constructor,
+                                  thisValue,
                                   JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
-    if (ret < 0) {
-        ctx->FreeValue(obj);
+    if (returnValue < 0) {
+        context->FreeValue(object);
         return JS_EXCEPTION;
     }
-    return obj;
+    return object;
 }
 
-const uint16_t func_kind_to_class_id[] = {
+const uint16_t functionKindToClassId[] = {
     [JS_FUNC_NORMAL] = JS_CLASS_BYTECODE_FUNCTION,
     [JS_FUNC_GENERATOR] = JS_CLASS_GENERATOR_FUNCTION,
     [JS_FUNC_ASYNC] = JS_CLASS_ASYNC_FUNCTION,
     [JS_FUNC_ASYNC_GENERATOR] = JS_CLASS_ASYNC_GENERATOR_FUNCTION,
 };
 
-static JSValue js_closure(JSContext *ctx, JSValue bfunc,
-                          JSVarRef **cur_var_refs,
-                          JSStackFrame *sf, BOOL is_eval)
+static JSValue jsClosure(JSContext *context, JSValue bfunc,
+                          JSVarRef **currentVariableReferences,
+                          JSStackFrame *frame, BOOL isEval)
 {
     JSFunctionBytecode *b;
-    JSValue func_obj;
-    JSAtom name_atom;
+    JSValue functionObject;
+    JSAtom nameAtom;
 
-    b = (JSFunctionBytecode *)bfunc.as_ptr();
-    func_obj = ctx->NewObjectClass(func_kind_to_class_id[b->func_kind]);
-    if (JS_IsException(func_obj)) {
-        ctx->FreeValue(bfunc);
+    b = (JSFunctionBytecode *)bfunc.asPointer();
+    functionObject = context->NewObjectClass(functionKindToClassId[b->functionKind]);
+    if (JS_IsException(functionObject)) {
+        context->FreeValue(bfunc);
         return JS_EXCEPTION;
     }
-    func_obj = js_closure2(ctx, func_obj, b, cur_var_refs, sf, is_eval, NULL);
-    if (JS_IsException(func_obj)) {
+    functionObject = jsClosure2(context, functionObject, b, currentVariableReferences, frame, isEval, NULL);
+    if (JS_IsException(functionObject)) {
         /* bfunc has been freed */
         goto fail;
     }
-    name_atom = b->func_name;
-    if (name_atom == JS_ATOM_NULL)
-        name_atom = JS_ATOM_empty_string;
-    js_function_set_properties(ctx, func_obj, name_atom,
-                               b->defined_arg_count);
+    nameAtom = b->func_name;
+    if (nameAtom == JS_ATOM_NULL)
+        nameAtom = JS_ATOM_empty_string;
+    jsFunctionSetProperties(context, functionObject, nameAtom,
+                               b->definedArgumentCount);
 
-    if (b->func_kind & JS_FUNC_GENERATOR) {
-        JSValue proto;
-        int proto_class_id;
+    if (b->functionKind & JS_FUNC_GENERATOR) {
+        JSValue prototype;
+        int prototypeClassId;
         /* generators have a prototype field which is used as
            prototype for the generator object */
-        if (b->func_kind == JS_FUNC_ASYNC_GENERATOR)
-            proto_class_id = JS_CLASS_ASYNC_GENERATOR;
+        if (b->functionKind == JS_FUNC_ASYNC_GENERATOR)
+            prototypeClassId = JS_CLASS_ASYNC_GENERATOR;
         else
-            proto_class_id = JS_CLASS_GENERATOR;
-        proto = ctx->NewObjectProto(ctx->class_proto[proto_class_id]);
-        if (JS_IsException(proto))
+            prototypeClassId = JS_CLASS_GENERATOR;
+        prototype = context->NewObjectProto(context->classPrototype[prototypeClassId]);
+        if (JS_IsException(prototype))
             goto fail;
-        ctx->DefinePropertyValue(func_obj, JS_ATOM_prototype, proto,
+        context->DefinePropertyValue(functionObject, JS_ATOM_prototype, prototype,
                                JS_PROP_WRITABLE);
-    } else if (b->has_prototype) {
+    } else if (b->hasPrototype) {
         /* add the 'prototype' property: delay instantiation to avoid
            creating cycles for every javascript function. The prototype
            object is created on the fly when first accessed */
-        ctx->SetConstructorBit(func_obj, TRUE);
-        JS_DefineAutoInitProperty(ctx, func_obj, JS_ATOM_prototype,
+        context->SetConstructorBit(functionObject, TRUE);
+        JS_DefineAutoInitProperty(context, functionObject, JS_ATOM_prototype,
                                   JSAutoInitIDEnum::JS_AUTOINIT_ID_PROTOTYPE, NULL,
                                   JS_PROP_WRITABLE);
     }
-    return func_obj;
+    return functionObject;
  fail:
     /* bfunc is freed when func_obj is freed */
-    ctx->FreeValue(func_obj);
+    context->FreeValue(functionObject);
     return JS_EXCEPTION;
 }
 
 #define JS_DEFINE_CLASS_HAS_HERITAGE     (1 << 0)
 
-static int js_op_define_class(JSContext *ctx, JSValue *sp,
-                              JSAtom class_name, int class_flags,
-                              JSVarRef **cur_var_refs,
-                              JSStackFrame *sf, BOOL is_computed_name)
+static int jsOperationDefineClass(JSContext *context, JSValue *stackPointer,
+                              JSAtom class_name, int classFlags,
+                              JSVarRef **currentVariableReferences,
+                              JSStackFrame *frame, BOOL isComputedName)
 {
-    JSValue bfunc, parent_class, proto = JS_UNDEFINED;
-    JSValue ctor = JS_UNDEFINED, parent_proto = JS_UNDEFINED;
+    JSValue bfunc, parentClass, prototype = JS_UNDEFINED;
+    JSValue constructor = JS_UNDEFINED, parentPrototype = JS_UNDEFINED;
     JSFunctionBytecode *b;
 
-    parent_class = sp[-2];
-    bfunc = sp[-1];
+    parentClass = stackPointer[-2];
+    bfunc = stackPointer[-1];
 
-    if (class_flags & JS_DEFINE_CLASS_HAS_HERITAGE) {
-        if (JS_IsNull(parent_class)) {
-            parent_proto = JS_NULL;
-            parent_class = ctx->DupValue(ctx->function_proto);
+    if (classFlags & JS_DEFINE_CLASS_HAS_HERITAGE) {
+        if (JS_IsNull(parentClass)) {
+            parentPrototype = JS_NULL;
+            parentClass = context->DupValue(context->functionPrototype);
         } else {
-            if (!JS_IsConstructor(ctx, parent_class)) {
-                ctx->ThrowTypeError("parent class must be constructor");
+            if (!JS_IsConstructor(context, parentClass)) {
+                context->ThrowTypeError("parent class must be constructor");
                 goto fail;
             }
-            parent_proto = ctx->GetProperty(parent_class, JS_ATOM_prototype);
-            if (JS_IsException(parent_proto))
+            parentPrototype = context->GetProperty(parentClass, JS_ATOM_prototype);
+            if (JS_IsException(parentPrototype))
                 goto fail;
-            if (!JS_IsNull(parent_proto) && !JS_IsObject(parent_proto)) {
-                ctx->ThrowTypeError("parent prototype must be an object or null");
+            if (!JS_IsNull(parentPrototype) && !JS_IsObject(parentPrototype)) {
+                context->ThrowTypeError("parent prototype must be an object or null");
                 goto fail;
             }
         }
     } else {
         /* parent_class is JS_UNDEFINED in this case */
-        parent_proto = ctx->DupValue(ctx->class_proto[JS_CLASS_OBJECT]);
-        parent_class = ctx->DupValue(ctx->function_proto);
+        parentPrototype = context->DupValue(context->classPrototype[JS_CLASS_OBJECT]);
+        parentClass = context->DupValue(context->functionPrototype);
     }
-    proto = ctx->NewObjectProto(parent_proto);
-    if (JS_IsException(proto))
+    prototype = context->NewObjectProto(parentPrototype);
+    if (JS_IsException(prototype))
         goto fail;
 
-    b = (JSFunctionBytecode *)bfunc.as_ptr();
-    assert(b->func_kind == JS_FUNC_NORMAL);
-    ctor = ctx->NewObjectProtoClass(parent_class,
+    b = (JSFunctionBytecode *)bfunc.asPointer();
+    assert(b->functionKind == JS_FUNC_NORMAL);
+    constructor = context->NewObjectProtoClass(parentClass,
                                   JS_CLASS_BYTECODE_FUNCTION);
-    if (JS_IsException(ctor))
+    if (JS_IsException(constructor))
         goto fail;
-    ctor = js_closure2(ctx, ctor, b, cur_var_refs, sf, FALSE, NULL);
+    constructor = jsClosure2(context, constructor, b, currentVariableReferences, frame, FALSE, NULL);
     bfunc = JS_UNDEFINED;
-    if (JS_IsException(ctor))
+    if (JS_IsException(constructor))
         goto fail;
-    js_method_set_home_object(ctx, ctor, proto);
-    ctx->SetConstructorBit(ctor, TRUE);
+    jsMethodSetHomeObject(context, constructor, prototype);
+    context->SetConstructorBit(constructor, TRUE);
 
-    ctx->DefinePropertyValue(ctor, JS_ATOM_length,
-                           ctx->NewInt32(b->defined_arg_count),
+    context->DefinePropertyValue(constructor, JS_ATOM_length,
+                           context->NewInt32(b->definedArgumentCount),
                            JS_PROP_CONFIGURABLE);
 
-    if (is_computed_name) {
-        if (JS_DefineObjectNameComputed(ctx, ctor, sp[-3],
+    if (isComputedName) {
+        if (JS_DefineObjectNameComputed(context, constructor, stackPointer[-3],
                                         JS_PROP_CONFIGURABLE) < 0)
             goto fail;
     } else {
-        if (JS_DefineObjectName(ctx, ctor, class_name, JS_PROP_CONFIGURABLE) < 0)
+        if (JS_DefineObjectName(context, constructor, class_name, JS_PROP_CONFIGURABLE) < 0)
             goto fail;
     }
 
     /* the constructor property must be first. It can be overriden by
        computed property names */
-    if (JS_DefinePropertyValueC(ctx, proto, JS_ATOM_constructor,
-                                ctor,
+    if (JS_DefinePropertyValueC(context, prototype, JS_ATOM_constructor,
+                                constructor,
                                 JS_PROP_CONFIGURABLE |
                                 JS_PROP_WRITABLE | JS_PROP_THROW) < 0)
         goto fail;
     /* set the prototype property */
-    if (JS_DefinePropertyValueC(ctx, ctor, JS_ATOM_prototype,
-                                proto, JS_PROP_THROW) < 0)
+    if (JS_DefinePropertyValueC(context, constructor, JS_ATOM_prototype,
+                                prototype, JS_PROP_THROW) < 0)
         goto fail;
-    set_cycle_flag(ctx, ctor);
-    set_cycle_flag(ctx, proto);
+    setCycleFlag(context, constructor);
+    setCycleFlag(context, prototype);
 
-    ctx->FreeValue(parent_proto);
-    ctx->FreeValue(parent_class);
+    context->FreeValue(parentPrototype);
+    context->FreeValue(parentClass);
 
-    sp[-2] = ctor;
-    sp[-1] = proto;
+    stackPointer[-2] = constructor;
+    stackPointer[-1] = prototype;
     return 0;
  fail:
-    ctx->FreeValue(parent_class);
-    ctx->FreeValue(parent_proto);
-    ctx->FreeValue(bfunc);
-    ctx->FreeValue(proto);
-    ctx->FreeValue(ctor);
-    sp[-2] = JS_UNDEFINED;
-    sp[-1] = JS_UNDEFINED;
+    context->FreeValue(parentClass);
+    context->FreeValue(parentPrototype);
+    context->FreeValue(bfunc);
+    context->FreeValue(prototype);
+    context->FreeValue(constructor);
+    stackPointer[-2] = JS_UNDEFINED;
+    stackPointer[-1] = JS_UNDEFINED;
     return -1;
 }
 
-static void close_var_ref(JSRuntime *rt, JSStackFrame *sf, JSVarRef *var_ref)
+static void closeVariableReference(JSRuntime *runtime, JSStackFrame *frame, JSVarRef *variableReference)
 {
-    if (sf->js_mode & JS_MODE_ASYNC) {
-        JSAsyncFunctionState *async_func = container_of(sf, JSAsyncFunctionState, frame);
-        async_func_free(rt, async_func);
+    if (frame->jsMode & JS_MODE_ASYNC) {
+        JSAsyncFunctionState *asyncFunction = containerOf(frame, JSAsyncFunctionState, frame);
+        asyncFunctionFree(runtime, asyncFunction);
     }
-    var_ref->value = rt->DupValue(*var_ref->pvalue);
-    var_ref->pvalue = &var_ref->value;
+    variableReference->value = runtime->DupValue(*variableReference->pvalue);
+    variableReference->pvalue = &variableReference->value;
     /* the reference is no longer to a local variable */
-    var_ref->is_detached = TRUE;
+    variableReference->isDetached = TRUE;
 }
 
-static void close_var_refs(JSRuntime *rt, JSFunctionBytecode *b, JSStackFrame *sf)
+static void closeVariableReferences(JSRuntime *runtime, JSFunctionBytecode *b, JSStackFrame *frame)
 {
-    JSVarRef *var_ref;
+    JSVarRef *variableReference;
     int i;
 
-    for(i = 0; i < b->var_ref_count; i++) {
-        var_ref = sf->var_refs[i];
-        if (var_ref)
-            close_var_ref(rt, sf, var_ref);
+    for(i = 0; i < b->variableReferenceCount; i++) {
+        variableReference = frame->variableReferences[i];
+        if (variableReference)
+            closeVariableReference(runtime, frame, variableReference);
     }
 }
 
-static void close_lexical_var(JSContext *ctx, JSFunctionBytecode *b,
-                              JSStackFrame *sf, int var_idx)
+static void closeLexicalVariable(JSContext *context, JSFunctionBytecode *b,
+                              JSStackFrame *frame, int variableIndex)
 {
-    JSVarRef *var_ref;
-    int var_ref_idx;
+    JSVarRef *variableReference;
+    int variableReferenceIndex;
     
-    var_ref_idx = b->vardefs[b->arg_count + var_idx].var_ref_idx;
-    var_ref = sf->var_refs[var_ref_idx];
-    if (var_ref) {
-        close_var_ref(ctx->rt, sf, var_ref);
-        sf->var_refs[var_ref_idx] = NULL;
+    variableReferenceIndex = b->vardefs[b->arg_count + variableIndex].variableReferenceIndex;
+    variableReference = frame->variableReferences[variableReferenceIndex];
+    if (variableReference) {
+        closeVariableReference(context->runtime, frame, variableReference);
+        frame->variableReferences[variableReferenceIndex] = NULL;
     }
 }
 

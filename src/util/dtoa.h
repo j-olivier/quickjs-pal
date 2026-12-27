@@ -59,32 +59,32 @@ extern "C" {
 #define JS_ATOD_ACCEPT_UNDERSCORES  (1 << 3)
 
 typedef struct {
-    uint64_t mem[37];
+    uint64_t memory[37];
 } JSDTOATempMem;
 
 typedef struct {
-    uint64_t mem[27];
+    uint64_t memory[27];
 } JSATODTempMem;
 
 /* return a maximum bound of the string length */
-int js_dtoa_max_len(double d, int radix, int n_digits, int flags);
+int jsDtoaMaximumLength(double d, int radix, int nDigits, int flags);
 /* return the string length */
-int js_dtoa(char *buf, double d, int radix, int n_digits, int flags,
-            JSDTOATempMem *tmp_mem);
-double js_atod(const char *str, const char **pnext, int radix, int flags,
-               JSATODTempMem *tmp_mem);
+int jsDtoa(char *buffer, double d, int radix, int nDigits, int flags,
+            JSDTOATempMem *temporaryMemory);
+double jsAtod(const char *str, const char **pnext, int radix, int flags,
+               JSATODTempMem *temporaryMemory);
 
 #ifdef JS_DTOA_DUMP_STATS
-void js_dtoa_dump_stats(void);
+void jsDtoaDumpStats(void);
 #endif
 
 /* additional exported functions */
-size_t u32toa(char *buf, uint32_t n);
-size_t i32toa(char *buf, int32_t n);
-size_t u64toa(char *buf, uint64_t n);
-size_t i64toa(char *buf, int64_t n);
-size_t u64toa_radix(char *buf, uint64_t n, unsigned int radix);
-size_t i64toa_radix(char *buf, int64_t n, unsigned int radix);
+size_t u32toa(char *buffer, uint32_t n);
+size_t i32toa(char *buffer, int32_t n);
+size_t u64toa(char *buffer, uint64_t n);
+size_t i64toa(char *buffer, int64_t n);
+size_t u64toaRadix(char *buffer, uint64_t n, unsigned int radix);
+size_t i64toaRadix(char *buffer, int64_t n, unsigned int radix);
 
 #ifdef __cplusplus
 } /* extern "C" { */

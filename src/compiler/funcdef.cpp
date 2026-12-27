@@ -7,154 +7,154 @@
  * compiled on its own (see quickjs.c for the license).
  */
 
-static JSFunctionDef *js_new_function_def(JSContext *ctx,
+static JSFunctionDef *jsNewFunctionDefinition(JSContext *context,
                                           JSFunctionDef *parent,
-                                          BOOL is_eval,
-                                          BOOL is_func_expr,
+                                          BOOL isEval,
+                                          BOOL isFunctionExpression,
                                           const char *filename,
-                                          const uint8_t *source_ptr,
-                                          GetLineColCache *get_line_col_cache)
+                                          const uint8_t *sourcePointer,
+                                          GetLineColCache *getLineColCache)
 {
-    JSFunctionDef *fd;
+    JSFunctionDef *functionDefinition;
 
-    fd = (JSFunctionDef *)ctx->Mallocz(sizeof(*fd));
-    if (!fd)
+    functionDefinition = (JSFunctionDef *)context->Mallocz(sizeof(*functionDefinition));
+    if (!functionDefinition)
         return NULL;
 
-    fd->ctx = ctx;
-    init_list_head(&fd->child_list);
+    functionDefinition->context = context;
+    initializeListHead(&functionDefinition->childList);
 
     /* insert in parent list */
-    fd->parent = parent;
-    fd->parent_cpool_idx = -1;
+    functionDefinition->parent = parent;
+    functionDefinition->parentConstantPoolIndex = -1;
     if (parent) {
-        list_add_tail(&fd->link, &parent->child_list);
-        fd->js_mode = parent->js_mode;
-        fd->parent_scope_level = parent->scope_level;
+        listAddTail(&functionDefinition->link, &parent->childList);
+        functionDefinition->jsMode = parent->jsMode;
+        functionDefinition->parentScopeLevel = parent->scopeLevel;
     }
-    fd->strip_debug = ((ctx->rt->strip_flags & JS_STRIP_DEBUG) != 0);
-    fd->strip_source = ((ctx->rt->strip_flags & (JS_STRIP_DEBUG | JS_STRIP_SOURCE)) != 0);
+    functionDefinition->stripDebug = ((context->runtime->stripFlags & JS_STRIP_DEBUG) != 0);
+    functionDefinition->stripSource = ((context->runtime->stripFlags & (JS_STRIP_DEBUG | JS_STRIP_SOURCE)) != 0);
 
-    fd->is_eval = is_eval;
-    fd->is_func_expr = is_func_expr;
-    js_dbuf_bytecode_init(ctx, &fd->byte_code);
-    fd->last_op = -1;
-    fd->scratch_natoms = 0;
-    fd->func_name = JS_ATOM_NULL;
-    fd->var_object_idx = -1;
-    fd->arg_var_object_idx = -1;
-    fd->arguments_var_idx = -1;
-    fd->arguments_arg_idx = -1;
-    fd->func_var_idx = -1;
-    fd->eval_ret_idx = -1;
-    fd->this_var_idx = -1;
-    fd->new_target_var_idx = -1;
-    fd->this_active_func_var_idx = -1;
-    fd->home_object_var_idx = -1;
+    functionDefinition->isEval = isEval;
+    functionDefinition->isFunctionExpression = isFunctionExpression;
+    jsDynamicBufferBytecodeInitialize(context, &functionDefinition->byte_code);
+    functionDefinition->lastOperation = -1;
+    functionDefinition->scratchNatoms = 0;
+    functionDefinition->func_name = JS_ATOM_NULL;
+    functionDefinition->variableObjectIndex = -1;
+    functionDefinition->argumentVariableObjectIndex = -1;
+    functionDefinition->argumentsVariableIndex = -1;
+    functionDefinition->argumentsArgumentIndex = -1;
+    functionDefinition->functionVariableIndex = -1;
+    functionDefinition->evalReturnValueIndex = -1;
+    functionDefinition->thisVariableIndex = -1;
+    functionDefinition->newTargetVariableIndex = -1;
+    functionDefinition->thisActiveFunctionVariableIndex = -1;
+    functionDefinition->homeObjectVariableIndex = -1;
 
     /* XXX: should distinguish arg, var and var object and body scopes */
-    fd->scopes = fd->def_scope_array;
-    fd->scope_size = countof(fd->def_scope_array);
-    fd->scope_count = 1;
-    fd->scopes[0].first = -1;
-    fd->scopes[0].parent = -1;
-    fd->scope_level = 0;  /* 0: var/arg scope */
-    fd->scope_first = -1;
-    fd->body_scope = -1;
+    functionDefinition->scopes = functionDefinition->definitionScopeArray;
+    functionDefinition->scopeSize = countof(functionDefinition->definitionScopeArray);
+    functionDefinition->scopeCount = 1;
+    functionDefinition->scopes[0].first = -1;
+    functionDefinition->scopes[0].parent = -1;
+    functionDefinition->scopeLevel = 0;  /* 0: var/arg scope */
+    functionDefinition->scopeFirst = -1;
+    functionDefinition->bodyScope = -1;
 
-    fd->filename = ctx->NewAtom(CString::FromNul(filename, CSTRING_MAX_LEN));
-    fd->source_pos = source_ptr - get_line_col_cache->buf_start;
-    fd->get_line_col_cache = get_line_col_cache;
+    functionDefinition->filename = context->NewAtom(CString::FromNul(filename, CSTRING_MAX_LEN));
+    functionDefinition->sourcePosition = sourcePointer - getLineColCache->buf_start;
+    functionDefinition->getLineColCache = getLineColCache;
     
-    js_dbuf_init(ctx, &fd->pc2line);
+    jsDynamicBufferInitialize(context, &functionDefinition->pc2line);
     //fd->pc2line_last_line_num = line_num;
     //fd->pc2line_last_pc = 0;
-    fd->last_opcode_source_ptr = source_ptr;
-    return fd;
+    functionDefinition->lastOpcodeSourcePointer = sourcePointer;
+    return functionDefinition;
 }
 
-static void js_codegen_free(JSContext *ctx, struct JSCodegen *D, bool keep_atoms);
+static void jsCodegenFree(JSContext *context, struct JSCodegen *D, bool keepAtoms);
 
-static void js_free_function_def(JSContext *ctx, JSFunctionDef *fd)
+static void jsFreeFunctionDefinition(JSContext *context, JSFunctionDef *functionDefinition)
 {
     int i;
-    struct list_head *el, *el1;
+    struct listHead *el, *el1;
 
-    js_codegen_free(ctx, fd->codegen, false);
-    fd->codegen = NULL;
+    jsCodegenFree(context, functionDefinition->codegen, false);
+    functionDefinition->codegen = NULL;
 
     /* free the child functions */
-    list_for_each_safe(el, el1, &fd->child_list) {
+    listForEachSafe(el, el1, &functionDefinition->childList) {
         JSFunctionDef *fd1;
-        fd1 = list_entry(el, JSFunctionDef, link);
-        js_free_function_def(ctx, fd1);
+        fd1 = listEntry(el, JSFunctionDef, link);
+        jsFreeFunctionDefinition(context, fd1);
     }
 
-    js_free_scratch_atoms(ctx, fd);
-    dbuf_free(&fd->byte_code);
-    for(i = 0; i < fd->field_mark_count; i++)
+    jsFreeScratchAtoms(context, functionDefinition);
+    dynamicBufferFree(&functionDefinition->byte_code);
+    for(i = 0; i < functionDefinition->fieldMarkCount; i++)
     {
-        ctx->FreeAtom(fd->field_marks[i].var_name);
-        ctx->FreeAtom(fd->field_marks[i].name);
-        ctx->FreeAtom(fd->field_marks[i].dec_ctx);
+        context->FreeAtom(functionDefinition->fieldMarks[i].var_name);
+        context->FreeAtom(functionDefinition->fieldMarks[i].name);
+        context->FreeAtom(functionDefinition->fieldMarks[i].decContext);
     }
-    ctx->Free(fd->field_marks);
-    for (int i = 0; i < fd->enum_reg_count; i++) {
-        ctx->FreeAtom(fd->enum_reg[i].name);
-        ctx->FreeAtom(fd->enum_reg[i].member);
+    context->Free(functionDefinition->fieldMarks);
+    for (int i = 0; i < functionDefinition->enumRegisterCount; i++) {
+        context->FreeAtom(functionDefinition->enumRegister[i].name);
+        context->FreeAtom(functionDefinition->enumRegister[i].member);
     }
-    ctx->Free(fd->enum_reg);
-    for (int i = 0; i < fd->hid_count; i++)
-        ctx->FreeAtom(fd->hid[i]);
-    ctx->Free(fd->hid);
-    ctx->Free(fd->ns_ranges);
-    ctx->Free(fd->jump_slots);
-    ctx->Free(fd->label_slots);
-    ctx->Free(fd->line_number_slots);
+    context->Free(functionDefinition->enumRegister);
+    for (int i = 0; i < functionDefinition->hidCount; i++)
+        context->FreeAtom(functionDefinition->hid[i]);
+    context->Free(functionDefinition->hid);
+    context->Free(functionDefinition->nanosecondsRanges);
+    context->Free(functionDefinition->jumpSlots);
+    context->Free(functionDefinition->labelSlots);
+    context->Free(functionDefinition->lineNumberSlots);
 
-    for(i = 0; i < fd->cpool_count; i++) {
-        ctx->FreeValue(fd->cpool[i]);
+    for(i = 0; i < functionDefinition->constantPoolCount; i++) {
+        context->FreeValue(functionDefinition->constantPool[i]);
     }
-    ctx->Free(fd->cpool);
+    context->Free(functionDefinition->constantPool);
 
-    ctx->FreeAtom(fd->func_name);
+    context->FreeAtom(functionDefinition->func_name);
 
-    for(i = 0; i < fd->var_count; i++) {
-        ctx->FreeAtom(fd->vars[i].var_name);
+    for(i = 0; i < functionDefinition->variableCount; i++) {
+        context->FreeAtom(functionDefinition->variables[i].var_name);
     }
-    ctx->Free(fd->vars);
-    for(i = 0; i < fd->arg_count; i++) {
-        ctx->FreeAtom(fd->args[i].var_name);
+    context->Free(functionDefinition->variables);
+    for(i = 0; i < functionDefinition->arg_count; i++) {
+        context->FreeAtom(functionDefinition->arguments[i].var_name);
     }
-    ctx->Free(fd->args);
+    context->Free(functionDefinition->arguments);
 
-    for(i = 0; i < fd->global_var_count; i++) {
-        ctx->FreeAtom(fd->global_vars[i].var_name);
+    for(i = 0; i < functionDefinition->globalVariableCount; i++) {
+        context->FreeAtom(functionDefinition->globalVariables[i].var_name);
     }
-    ctx->Free(fd->global_vars);
-    for(i = 0; i < fd->gsig_count; i++)
-        ctx->FreeAtom(fd->gsig_name[i]);
-    ctx->Free(fd->gsig_name);
-    ctx->Free(fd->gsig);
+    context->Free(functionDefinition->globalVariables);
+    for(i = 0; i < functionDefinition->gsigCount; i++)
+        context->FreeAtom(functionDefinition->gsigName[i]);
+    context->Free(functionDefinition->gsigName);
+    context->Free(functionDefinition->gsig);
 
-    for(i = 0; i < fd->closure_var_count; i++) {
-        JSClosureVar *cv = &fd->closure_var[i];
-        ctx->FreeAtom(cv->var_name);
+    for(i = 0; i < functionDefinition->closureVariableCount; i++) {
+        JSClosureVar *closureVariableEntry = &functionDefinition->closureVariable[i];
+        context->FreeAtom(closureVariableEntry->var_name);
     }
-    ctx->Free(fd->closure_var);
+    context->Free(functionDefinition->closureVariable);
 
-    if (fd->scopes != fd->def_scope_array)
-        ctx->Free(fd->scopes);
+    if (functionDefinition->scopes != functionDefinition->definitionScopeArray)
+        context->Free(functionDefinition->scopes);
 
-    ctx->FreeAtom(fd->filename);
-    dbuf_free(&fd->pc2line);
+    context->FreeAtom(functionDefinition->filename);
+    dynamicBufferFree(&functionDefinition->pc2line);
 
-    ctx->Free(fd->source);
+    context->Free(functionDefinition->source);
 
-    if (fd->parent) {
+    if (functionDefinition->parent) {
         /* remove in parent list */
-        list_del(&fd->link);
+        listDel(&functionDefinition->link);
     }
-    ctx->Free(fd);
+    context->Free(functionDefinition);
 }
 

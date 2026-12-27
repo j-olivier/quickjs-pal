@@ -11,401 +11,401 @@
 
 
 
-static int init_shape_hash(JSRuntime *rt)
+static int initializeShapeHash(JSRuntime *runtime)
 {
-    rt->shape_hash_bits = 4;   /* 16 shapes */
-    rt->shape_hash_size = 1 << rt->shape_hash_bits;
-    rt->shape_hash_count = 0;
-    rt->shape_hash = (JSShape **)rt->Mallocz(js_array_size(rt->shape_hash_size, sizeof(rt->shape_hash[0])));
-    if (!rt->shape_hash)
+    runtime->shapeHashBits = 4;   /* 16 shapes */
+    runtime->shapeHashSize = 1 << runtime->shapeHashBits;
+    runtime->shapeHashCount = 0;
+    runtime->shapeHash = (JSShape **)runtime->Mallocz(jsArraySize(runtime->shapeHashSize, sizeof(runtime->shapeHash[0])));
+    if (!runtime->shapeHash)
         return -1;
     return 0;
 }
 
 /* same magic hash multiplier as the Linux kernel */
-uint32_t shape_hash(uint32_t h, uint32_t val)
+uint32_t shapeHash(uint32_t h, uint32_t value)
 {
-    return (h + val) * 0x9e370001;
+    return (h + value) * 0x9e370001;
 }
 
 /* truncate the shape hash to 'hash_bits' bits */
-static uint32_t get_shape_hash(uint32_t h, int hash_bits)
+static uint32_t getShapeHash(uint32_t h, int hashBits)
 {
-    return h >> (32 - hash_bits);
+    return h >> (32 - hashBits);
 }
 
-static uint32_t shape_initial_hash(JSObject *proto)
+static uint32_t shapeInitialHash(JSObject *prototype)
 {
     uint32_t h;
-    h = shape_hash(1, (uintptr_t)proto);
-    if (sizeof(proto) > 4)
-        h = shape_hash(h, (uint64_t)(uintptr_t)proto >> 32);
+    h = shapeHash(1, (uintptr_t)prototype);
+    if (sizeof(prototype) > 4)
+        h = shapeHash(h, (uint64_t)(uintptr_t)prototype >> 32);
     return h;
 }
 
-static int resize_shape_hash(JSRuntime *rt, int new_shape_hash_bits)
+static int resizeShapeHash(JSRuntime *runtime, int newShapeHashBits)
 {
-    int new_shape_hash_size, i;
+    int newShapeHashSize, i;
     uint32_t h;
-    JSShape **new_shape_hash, *sh, *sh_next;
+    JSShape **newShapeHash, *shape, *shapeNext;
 
-    new_shape_hash_size = 1 << new_shape_hash_bits;
-    new_shape_hash = (JSShape **)rt->Mallocz(js_array_size(new_shape_hash_size, sizeof(rt->shape_hash[0])));
-    if (!new_shape_hash)
+    newShapeHashSize = 1 << newShapeHashBits;
+    newShapeHash = (JSShape **)runtime->Mallocz(jsArraySize(newShapeHashSize, sizeof(runtime->shapeHash[0])));
+    if (!newShapeHash)
         return -1;
-    for(i = 0; i < rt->shape_hash_size; i++) {
-        for(sh = rt->shape_hash[i]; sh != NULL; sh = sh_next) {
-            sh_next = sh->shape_hash_next;
-            h = get_shape_hash(sh->hash, new_shape_hash_bits);
-            sh->shape_hash_next = new_shape_hash[h];
-            new_shape_hash[h] = sh;
+    for(i = 0; i < runtime->shapeHashSize; i++) {
+        for(shape = runtime->shapeHash[i]; shape != NULL; shape = shapeNext) {
+            shapeNext = shape->shapeHashNext;
+            h = getShapeHash(shape->hash, newShapeHashBits);
+            shape->shapeHashNext = newShapeHash[h];
+            newShapeHash[h] = shape;
         }
     }
-    rt->Free(rt->shape_hash);
-    rt->shape_hash_bits = new_shape_hash_bits;
-    rt->shape_hash_size = new_shape_hash_size;
-    rt->shape_hash = new_shape_hash;
+    runtime->Free(runtime->shapeHash);
+    runtime->shapeHashBits = newShapeHashBits;
+    runtime->shapeHashSize = newShapeHashSize;
+    runtime->shapeHash = newShapeHash;
     return 0;
 }
 
-void JSRuntime::ShapeHashLink(JSShape *sh)
+void JSRuntime::ShapeHashLink(JSShape *shape)
 {
-    JSRuntime *rt = this;
+    JSRuntime *runtime = this;
     uint32_t h;
-    h = get_shape_hash(sh->hash, rt->shape_hash_bits);
-    sh->shape_hash_next = rt->shape_hash[h];
-    rt->shape_hash[h] = sh;
-    rt->shape_hash_count++;
+    h = getShapeHash(shape->hash, runtime->shapeHashBits);
+    shape->shapeHashNext = runtime->shapeHash[h];
+    runtime->shapeHash[h] = shape;
+    runtime->shapeHashCount++;
 }
 
-void JSRuntime::ShapeHashUnlink(JSShape *sh)
+void JSRuntime::ShapeHashUnlink(JSShape *shape)
 {
-    JSRuntime *rt = this;
+    JSRuntime *runtime = this;
     uint32_t h;
     JSShape **psh;
 
-    h = get_shape_hash(sh->hash, rt->shape_hash_bits);
-    psh = &rt->shape_hash[h];
-    while (*psh != sh)
-        psh = &(*psh)->shape_hash_next;
-    *psh = sh->shape_hash_next;
-    rt->shape_hash_count--;
+    h = getShapeHash(shape->hash, runtime->shapeHashBits);
+    psh = &runtime->shapeHash[h];
+    while (*psh != shape)
+        psh = &(*psh)->shapeHashNext;
+    *psh = shape->shapeHashNext;
+    runtime->shapeHashCount--;
 }
 
 /* create a new empty shape with prototype 'proto'. It is not hashed */
-static inline JSShape *js_new_shape_nohash(JSContext *ctx, JSObject *proto,
-                                           int hash_size, int prop_size)
+static inline JSShape *jsNewShapeNohash(JSContext *context, JSObject *prototype,
+                                           int hashSize, int propertySize)
 {
-    JSRuntime *rt = ctx->rt;
-    JSShape *sh;
+    JSRuntime *runtime = context->runtime;
+    JSShape *shape;
 
-    sh = (JSShape *)ctx->Malloc(get_shape_size(hash_size, prop_size));
-    if (!sh)
+    shape = (JSShape *)context->Malloc(getShapeSize(hashSize, propertySize));
+    if (!shape)
         return NULL;
-    js_rc(sh)->ref_count = 1;
-    add_gc_object(rt, &sh->header, JS_GC_OBJ_TYPE_SHAPE);
-    if (proto)
-        ctx->DupValue(JS_MKPTR(JS_TAG_OBJECT, proto));
-    sh->proto = proto;
-    memset(sh->hash_table, 0, sizeof(sh->hash_table[0]) * hash_size);
-    sh->prop_hash_mask = hash_size - 1;
-    sh->prop_size = prop_size;
-    sh->prop_count = 0;
-    sh->deleted_prop_count = 0;
-    sh->is_hashed = FALSE;
-    return sh;
+    jsRegisterCode(shape)->ref_count = 1;
+    addGcObject(runtime, &shape->header, JS_GC_OBJ_TYPE_SHAPE);
+    if (prototype)
+        context->DupValue(JS_MKPTR(JS_TAG_OBJECT, prototype));
+    shape->prototype = prototype;
+    memset(shape->hash_table, 0, sizeof(shape->hash_table[0]) * hashSize);
+    shape->propertyHashMask = hashSize - 1;
+    shape->propertySize = propertySize;
+    shape->prop_count = 0;
+    shape->deletedPropertyCount = 0;
+    shape->isHashed = FALSE;
+    return shape;
 }
 
 /* create a new empty shape with prototype 'proto' */
-no_inline JSShape *js_new_shape2(JSContext *ctx, JSObject *proto,
-                                        int hash_size, int prop_size)
+noInline JSShape *jsNewShape2(JSContext *context, JSObject *prototype,
+                                        int hashSize, int propertySize)
 {
-    JSRuntime *rt = ctx->rt;
-    JSShape *sh;
+    JSRuntime *runtime = context->runtime;
+    JSShape *shape;
 
     /* resize the shape hash table if necessary */
-    if (2 * (rt->shape_hash_count + 1) > rt->shape_hash_size) {
-        resize_shape_hash(rt, rt->shape_hash_bits + 1);
+    if (2 * (runtime->shapeHashCount + 1) > runtime->shapeHashSize) {
+        resizeShapeHash(runtime, runtime->shapeHashBits + 1);
     }
 
-    sh = js_new_shape_nohash(ctx, proto, hash_size, prop_size);
-    if (!sh)
+    shape = jsNewShapeNohash(context, prototype, hashSize, propertySize);
+    if (!shape)
         return NULL;
     
     /* insert in the hash table */
-    sh->hash = shape_initial_hash(proto);
-    sh->is_hashed = TRUE;
-    ctx->rt->ShapeHashLink(sh);
-    return sh;
+    shape->hash = shapeInitialHash(prototype);
+    shape->isHashed = TRUE;
+    context->runtime->ShapeHashLink(shape);
+    return shape;
 }
 
-static JSShape *js_new_shape(JSContext *ctx, JSObject *proto)
+static JSShape *jsNewShape(JSContext *context, JSObject *prototype)
 {
-    return js_new_shape2(ctx, proto, JS_PROP_INITIAL_HASH_SIZE,
+    return jsNewShape2(context, prototype, JS_PROP_INITIAL_HASH_SIZE,
                          JS_PROP_INITIAL_SIZE);
 }
 
 /* The shape is cloned. The new shape is not inserted in the shape
    hash table */
-static JSShape *js_clone_shape(JSContext *ctx, JSShape *sh1)
+static JSShape *jsCloneShape(JSContext *context, JSShape *sh1)
 {
-    JSShape *sh;
+    JSShape *shape;
     size_t size;
-    JSShapeProperty *pr;
-    uint32_t i, hash_size;
+    JSShapeProperty *propertySlot;
+    uint32_t i, hashSize;
 
-    hash_size = sh1->prop_hash_mask + 1;
-    size = get_shape_size(hash_size, sh1->prop_size);
-    sh = (JSShape *)ctx->Malloc(size);
-    if (!sh)
+    hashSize = sh1->propertyHashMask + 1;
+    size = getShapeSize(hashSize, sh1->propertySize);
+    shape = (JSShape *)context->Malloc(size);
+    if (!shape)
         return NULL;
-    memcpy(&sh->header + 1, &sh1->header + 1,
+    memcpy(&shape->header + 1, &sh1->header + 1,
            size - sizeof(JSGCObjectHeader));
-    js_rc(sh)->ref_count = 1;
-    add_gc_object(ctx->rt, &sh->header, JS_GC_OBJ_TYPE_SHAPE);
-    sh->is_hashed = FALSE;
-    if (sh->proto) {
-        ctx->DupValue(JS_MKPTR(JS_TAG_OBJECT, sh->proto));
+    jsRegisterCode(shape)->ref_count = 1;
+    addGcObject(context->runtime, &shape->header, JS_GC_OBJ_TYPE_SHAPE);
+    shape->isHashed = FALSE;
+    if (shape->prototype) {
+        context->DupValue(JS_MKPTR(JS_TAG_OBJECT, shape->prototype));
     }
-    for(i = 0, pr = get_shape_prop(sh); i < sh->prop_count; i++, pr++) {
-        ctx->DupAtom(pr->atom);
+    for(i = 0, propertySlot = getShapeProperty(shape); i < shape->prop_count; i++, propertySlot++) {
+        context->DupAtom(propertySlot->atom);
     }
-    return sh;
+    return shape;
 }
 
-JSShape *js_dup_shape(JSShape *sh)
+JSShape *jsDuplicateShape(JSShape *shape)
 {
-    js_rc(sh)->ref_count++;
-    return sh;
+    jsRegisterCode(shape)->ref_count++;
+    return shape;
 }
 
-void JSRuntime::FreeShape0(JSShape *sh)
+void JSRuntime::FreeShape0(JSShape *shape)
 {
-    JSRuntime *rt = this;
+    JSRuntime *runtime = this;
     uint32_t i;
-    JSShapeProperty *pr;
+    JSShapeProperty *propertySlot;
 
-    assert(js_rc(sh)->ref_count == 0);
-    if (sh->is_hashed)
-        rt->ShapeHashUnlink(sh);
-    if (sh->proto != NULL) {
-        rt->FreeValue(JS_MKPTR(JS_TAG_OBJECT, sh->proto));
+    assert(jsRegisterCode(shape)->ref_count == 0);
+    if (shape->isHashed)
+        runtime->ShapeHashUnlink(shape);
+    if (shape->prototype != NULL) {
+        runtime->FreeValue(JS_MKPTR(JS_TAG_OBJECT, shape->prototype));
     }
-    pr = get_shape_prop(sh);
-    for(i = 0; i < sh->prop_count; i++) {
-        rt->FreeAtom(pr->atom);
-        pr++;
+    propertySlot = getShapeProperty(shape);
+    for(i = 0; i < shape->prop_count; i++) {
+        runtime->FreeAtom(propertySlot->atom);
+        propertySlot++;
     }
-    remove_gc_object(&sh->header);
-    rt->Free(sh);
+    removeGcObject(&shape->header);
+    runtime->Free(shape);
 }
 
-void JSRuntime::FreeShape(JSShape *sh)
+void JSRuntime::FreeShape(JSShape *shape)
 {
-    JSRuntime *rt = this;
-    if (unlikely(--js_rc(sh)->ref_count <= 0)) {
-        rt->FreeShape0(sh);
+    JSRuntime *runtime = this;
+    if (unlikely(--jsRegisterCode(shape)->ref_count <= 0)) {
+        runtime->FreeShape0(shape);
     }
 }
 
-void JSRuntime::FreeShapeNull(JSShape *sh)
+void JSRuntime::FreeShapeNull(JSShape *shape)
 {
-    JSRuntime *rt = this;
-    if (sh)
-        rt->FreeShape(sh);
+    JSRuntime *runtime = this;
+    if (shape)
+        runtime->FreeShape(shape);
 }
 
 /* make space to hold at least 'count' properties */
-static no_inline int resize_properties(JSContext *ctx, JSShape **psh,
+static noInline int resizeProperties(JSContext *context, JSShape **psh,
                                        JSObject *p, uint32_t count)
 {
-    JSShape *sh;
-    uint32_t new_size, new_hash_size, new_hash_mask, i;
-    JSShapeProperty *pr;
+    JSShape *shape;
+    uint32_t new_size, newHashSize, newHashMask, i;
+    JSShapeProperty *propertySlot;
     intptr_t h;
-    JSShape *old_sh;
+    JSShape *oldShape;
 
-    sh = *psh;
-    new_size = max_int(count, sh->prop_size * 3 / 2);
+    shape = *psh;
+    new_size = maximumInt(count, shape->propertySize * 3 / 2);
     /* Reallocate prop array first to avoid crash or size inconsistency
        in case of memory allocation failure */
     if (p) {
-        JSProperty *new_prop;
-        new_prop = (JSProperty *)ctx->Realloc(p->prop, js_array_size(new_size, sizeof(new_prop[0])));
-        if (unlikely(!new_prop))
+        JSProperty *newProperty;
+        newProperty = (JSProperty *)context->Realloc(p->property, jsArraySize(new_size, sizeof(newProperty[0])));
+        if (unlikely(!newProperty))
             return -1;
-        p->prop = new_prop;
+        p->property = newProperty;
     }
-    new_hash_size = sh->prop_hash_mask + 1;
-    while (new_hash_size < new_size)
-        new_hash_size = 2 * new_hash_size;
+    newHashSize = shape->propertyHashMask + 1;
+    while (newHashSize < new_size)
+        newHashSize = 2 * newHashSize;
     /* resize the property shapes. Using js_realloc() is not possible in
        case the GC runs during the allocation */
-    old_sh = sh;
-    sh = (JSShape *)ctx->Malloc(get_shape_size(new_hash_size, new_size));
-    if (!sh)
+    oldShape = shape;
+    shape = (JSShape *)context->Malloc(getShapeSize(newHashSize, new_size));
+    if (!shape)
         return -1;
-    remove_gc_object(&old_sh->header);
+    removeGcObject(&oldShape->header);
 
-    js_rc(sh)->ref_count = 1;
-    add_gc_object(ctx->rt, &sh->header, JS_GC_OBJ_TYPE_SHAPE);
+    jsRegisterCode(shape)->ref_count = 1;
+    addGcObject(context->runtime, &shape->header, JS_GC_OBJ_TYPE_SHAPE);
 
-    memcpy(&sh->header + 1, &old_sh->header + 1,
+    memcpy(&shape->header + 1, &oldShape->header + 1,
            sizeof(JSShape) - sizeof(JSGCObjectHeader));
     
-    if (new_hash_size != (sh->prop_hash_mask + 1)) {
+    if (newHashSize != (shape->propertyHashMask + 1)) {
         /* resize the hash table and the properties */
-        new_hash_mask = new_hash_size - 1;
-        sh->prop_hash_mask = new_hash_mask;
-        memset(sh->hash_table, 0,
-               sizeof(sh->hash_table[0]) * new_hash_size);
-        memcpy(get_shape_prop(sh), get_shape_prop(old_sh),
-               sizeof(JSShapeProperty) * old_sh->prop_count);
-        for(i = 0, pr = get_shape_prop(sh); i < sh->prop_count; i++, pr++) {
-            if (pr->atom != JS_ATOM_NULL) {
-                h = ((uintptr_t)pr->atom & new_hash_mask);
-                pr->hash_next = sh->hash_table[h];
-                sh->hash_table[h] = i + 1;
+        newHashMask = newHashSize - 1;
+        shape->propertyHashMask = newHashMask;
+        memset(shape->hash_table, 0,
+               sizeof(shape->hash_table[0]) * newHashSize);
+        memcpy(getShapeProperty(shape), getShapeProperty(oldShape),
+               sizeof(JSShapeProperty) * oldShape->prop_count);
+        for(i = 0, propertySlot = getShapeProperty(shape); i < shape->prop_count; i++, propertySlot++) {
+            if (propertySlot->atom != JS_ATOM_NULL) {
+                h = ((uintptr_t)propertySlot->atom & newHashMask);
+                propertySlot->hashNext = shape->hash_table[h];
+                shape->hash_table[h] = i + 1;
             }
         }
     } else {
         /* just copy the previous hash table and the properties */
-        memcpy(sh->hash_table, old_sh->hash_table,
-               sizeof(sh->hash_table[0]) * new_hash_size);
+        memcpy(shape->hash_table, oldShape->hash_table,
+               sizeof(shape->hash_table[0]) * newHashSize);
 
-        memcpy(get_shape_prop(sh), get_shape_prop(old_sh),
-               sizeof(JSShapeProperty) * old_sh->prop_count);
+        memcpy(getShapeProperty(shape), getShapeProperty(oldShape),
+               sizeof(JSShapeProperty) * oldShape->prop_count);
     }
-    ctx->Free(old_sh);
-    *psh = sh;
-    sh->prop_size = new_size;
+    context->Free(oldShape);
+    *psh = shape;
+    shape->propertySize = new_size;
     return 0;
 }
 
 /* remove the deleted properties. */
-static int compact_properties(JSContext *ctx, JSObject *p)
+static int compactProperties(JSContext *context, JSObject *p)
 {
-    JSShape *sh, *old_sh;
+    JSShape *shape, *oldShape;
     intptr_t h;
-    uint32_t new_hash_size, i, j, new_hash_mask, new_size;
-    JSShapeProperty *old_pr, *pr;
-    JSProperty *prop, *new_prop;
+    uint32_t newHashSize, i, j, newHashMask, new_size;
+    JSShapeProperty *oldPropertySlot, *propertySlot;
+    JSProperty *property, *newProperty;
 
-    sh = p->shape;
-    assert(!sh->is_hashed);
+    shape = p->shape;
+    assert(!shape->isHashed);
 
-    new_size = max_int(JS_PROP_INITIAL_SIZE,
-                       sh->prop_count - sh->deleted_prop_count);
-    assert(new_size <= sh->prop_size);
+    new_size = maximumInt(JS_PROP_INITIAL_SIZE,
+                       shape->prop_count - shape->deletedPropertyCount);
+    assert(new_size <= shape->propertySize);
 
-    new_hash_size = sh->prop_hash_mask + 1;
-    while ((new_hash_size / 2) >= new_size)
-        new_hash_size = new_hash_size / 2;
-    new_hash_mask = new_hash_size - 1;
+    newHashSize = shape->propertyHashMask + 1;
+    while ((newHashSize / 2) >= new_size)
+        newHashSize = newHashSize / 2;
+    newHashMask = newHashSize - 1;
 
     /* resize the hash table and the properties */
-    old_sh = sh;
-    sh = (JSShape *)ctx->Malloc(get_shape_size(new_hash_size, new_size));
-    if (!sh)
+    oldShape = shape;
+    shape = (JSShape *)context->Malloc(getShapeSize(newHashSize, new_size));
+    if (!shape)
         return -1;
-    remove_gc_object(&old_sh->header);
+    removeGcObject(&oldShape->header);
 
-    js_rc(sh)->ref_count = 1;
-    add_gc_object(ctx->rt, &sh->header, JS_GC_OBJ_TYPE_SHAPE);
+    jsRegisterCode(shape)->ref_count = 1;
+    addGcObject(context->runtime, &shape->header, JS_GC_OBJ_TYPE_SHAPE);
 
-    memcpy(&sh->header + 1, &old_sh->header + 1,
+    memcpy(&shape->header + 1, &oldShape->header + 1,
            sizeof(JSShape) - sizeof(JSGCObjectHeader));
 
-    memset(sh->hash_table, 0, sizeof(sh->hash_table[0]) * new_hash_size);
-    sh->prop_hash_mask = new_hash_mask;
+    memset(shape->hash_table, 0, sizeof(shape->hash_table[0]) * newHashSize);
+    shape->propertyHashMask = newHashMask;
 
     j = 0;
-    old_pr = get_shape_prop(old_sh);
-    pr = get_shape_prop(sh);
-    prop = p->prop;
-    for(i = 0; i < sh->prop_count; i++) {
-        if (old_pr->atom != JS_ATOM_NULL) {
-            pr->atom = old_pr->atom;
-            pr->flags = old_pr->flags;
-            h = ((uintptr_t)old_pr->atom & new_hash_mask);
-            pr->hash_next = sh->hash_table[h];
-            sh->hash_table[h] = j + 1;
-            prop[j] = prop[i];
+    oldPropertySlot = getShapeProperty(oldShape);
+    propertySlot = getShapeProperty(shape);
+    property = p->property;
+    for(i = 0; i < shape->prop_count; i++) {
+        if (oldPropertySlot->atom != JS_ATOM_NULL) {
+            propertySlot->atom = oldPropertySlot->atom;
+            propertySlot->flags = oldPropertySlot->flags;
+            h = ((uintptr_t)oldPropertySlot->atom & newHashMask);
+            propertySlot->hashNext = shape->hash_table[h];
+            shape->hash_table[h] = j + 1;
+            property[j] = property[i];
             j++;
-            pr++;
+            propertySlot++;
         }
-        old_pr++;
+        oldPropertySlot++;
     }
-    assert(j == (sh->prop_count - sh->deleted_prop_count));
-    sh->prop_size = new_size;
-    sh->deleted_prop_count = 0;
-    sh->prop_count = j;
+    assert(j == (shape->prop_count - shape->deletedPropertyCount));
+    shape->propertySize = new_size;
+    shape->deletedPropertyCount = 0;
+    shape->prop_count = j;
 
-    p->shape = sh;
-    ctx->Free(old_sh);
+    p->shape = shape;
+    context->Free(oldShape);
 
     /* reduce the size of the object properties */
-    new_prop = (JSProperty *)ctx->Realloc(p->prop, sizeof(new_prop[0]) * new_size);
-    if (new_prop)
-        p->prop = new_prop;
+    newProperty = (JSProperty *)context->Realloc(p->property, sizeof(newProperty[0]) * new_size);
+    if (newProperty)
+        p->property = newProperty;
     return 0;
 }
 
-int add_shape_property(JSContext *ctx, JSShape **psh,
-                              JSObject *p, JSAtom atom, int prop_flags)
+int addShapeProperty(JSContext *context, JSShape **psh,
+                              JSObject *p, JSAtom atom, int propertyFlags)
 {
-    JSRuntime *rt = ctx->rt;
-    JSShape *sh = *psh;
-    JSShapeProperty *pr, *prop;
-    uint32_t hash_mask, new_shape_hash = 0;
+    JSRuntime *runtime = context->runtime;
+    JSShape *shape = *psh;
+    JSShapeProperty *propertySlot, *property;
+    uint32_t hashMask, newShapeHash = 0;
     intptr_t h;
 
     /* update the shape hash */
-    if (sh->is_hashed) {
-        rt->ShapeHashUnlink(sh);
-        new_shape_hash = shape_hash(shape_hash(sh->hash, atom), prop_flags);
+    if (shape->isHashed) {
+        runtime->ShapeHashUnlink(shape);
+        newShapeHash = shapeHash(shapeHash(shape->hash, atom), propertyFlags);
     }
 
-    if (unlikely(sh->prop_count >= sh->prop_size)) {
-        if (resize_properties(ctx, psh, p, sh->prop_count + 1)) {
+    if (unlikely(shape->prop_count >= shape->propertySize)) {
+        if (resizeProperties(context, psh, p, shape->prop_count + 1)) {
             /* in case of error, reinsert in the hash table.
                sh is still valid if resize_properties() failed */
-            if (sh->is_hashed)
-                rt->ShapeHashLink(sh);
+            if (shape->isHashed)
+                runtime->ShapeHashLink(shape);
             return -1;
         }
-        sh = *psh;
+        shape = *psh;
     }
-    if (sh->is_hashed) {
-        sh->hash = new_shape_hash;
-        rt->ShapeHashLink(sh);
+    if (shape->isHashed) {
+        shape->hash = newShapeHash;
+        runtime->ShapeHashLink(shape);
     }
     /* Initialize the new shape property.
        The object property at p->prop[sh->prop_count] is uninitialized */
-    prop = get_shape_prop(sh);
-    pr = &prop[sh->prop_count++];
-    pr->atom = ctx->DupAtom(atom);
-    pr->flags = prop_flags;
+    property = getShapeProperty(shape);
+    propertySlot = &property[shape->prop_count++];
+    propertySlot->atom = context->DupAtom(atom);
+    propertySlot->flags = propertyFlags;
     /* add in hash table */
-    hash_mask = sh->prop_hash_mask;
-    h = atom & hash_mask;
-    pr->hash_next = sh->hash_table[h];
-    sh->hash_table[h] = sh->prop_count;
+    hashMask = shape->propertyHashMask;
+    h = atom & hashMask;
+    propertySlot->hashNext = shape->hash_table[h];
+    shape->hash_table[h] = shape->prop_count;
     return 0;
 }
 
 /* find a hashed empty shape matching the prototype. Return NULL if
    not found */
-static JSShape *find_hashed_shape_proto(JSRuntime *rt, JSObject *proto)
+static JSShape *findHashedShapePrototype(JSRuntime *runtime, JSObject *prototype)
 {
     JSShape *sh1;
     uint32_t h, h1;
 
-    h = shape_initial_hash(proto);
-    h1 = get_shape_hash(h, rt->shape_hash_bits);
-    for(sh1 = rt->shape_hash[h1]; sh1 != NULL; sh1 = sh1->shape_hash_next) {
+    h = shapeInitialHash(prototype);
+    h1 = getShapeHash(h, runtime->shapeHashBits);
+    for(sh1 = runtime->shapeHash[h1]; sh1 != NULL; sh1 = sh1->shapeHashNext) {
         if (sh1->hash == h &&
-            sh1->proto == proto &&
+            sh1->prototype == prototype &&
             sh1->prop_count == 0) {
             return sh1;
         }
@@ -415,31 +415,31 @@ static JSShape *find_hashed_shape_proto(JSRuntime *rt, JSObject *proto)
 
 /* find a hashed shape matching sh + (prop, prop_flags). Return NULL if
    not found */
-static JSShape *find_hashed_shape_prop(JSRuntime *rt, JSShape *sh,
-                                       JSAtom atom, int prop_flags)
+static JSShape *findHashedShapeProperty(JSRuntime *runtime, JSShape *shape,
+                                       JSAtom atom, int propertyFlags)
 {
     JSShape *sh1;
     uint32_t h, h1, i, n;
 
-    h = sh->hash;
-    h = shape_hash(h, atom);
-    h = shape_hash(h, prop_flags);
-    h1 = get_shape_hash(h, rt->shape_hash_bits);
-    for(sh1 = rt->shape_hash[h1]; sh1 != NULL; sh1 = sh1->shape_hash_next) {
+    h = shape->hash;
+    h = shapeHash(h, atom);
+    h = shapeHash(h, propertyFlags);
+    h1 = getShapeHash(h, runtime->shapeHashBits);
+    for(sh1 = runtime->shapeHash[h1]; sh1 != NULL; sh1 = sh1->shapeHashNext) {
         /* we test the hash first so that the rest is done only if the
            shapes really match */
         if (sh1->hash == h &&
-            sh1->proto == sh->proto &&
-            sh1->prop_count == ((n = sh->prop_count) + 1)) {
-            JSShapeProperty *prop = get_shape_prop(sh);
-            JSShapeProperty *prop1 = get_shape_prop(sh1);
+            sh1->prototype == shape->prototype &&
+            sh1->prop_count == ((n = shape->prop_count) + 1)) {
+            JSShapeProperty *property = getShapeProperty(shape);
+            JSShapeProperty *prop1 = getShapeProperty(sh1);
             for(i = 0; i < n; i++) {
-                if (unlikely(prop1[i].atom != prop[i].atom) ||
-                    unlikely(prop1[i].flags != prop[i].flags))
+                if (unlikely(prop1[i].atom != property[i].atom) ||
+                    unlikely(prop1[i].flags != property[i].flags))
                     goto next;
             }
             if (unlikely(prop1[n].atom != atom) ||
-                unlikely(prop1[n].flags != prop_flags))
+                unlikely(prop1[n].flags != propertyFlags))
                 goto next;
             return sh1;
         }
@@ -450,41 +450,41 @@ static JSShape *find_hashed_shape_prop(JSRuntime *rt, JSShape *sh,
 
 /* 'props[]' is used to initialized the object properties. The number
    of elements depends on the shape. */
-JSValue JS_NewObjectFromShape(JSContext *ctx, JSShape *sh, JSClassID class_id,
+JSValue JS_NewObjectFromShape(JSContext *context, JSShape *shape, JSClassID class_id,
                                      JSProperty *props)
 {
     JSObject *p;
     int i;
     
-    ctx->rt->TriggerGC(sizeof(JSObject));
-    p = (JSObject *)ctx->Malloc(sizeof(JSObject));
+    context->runtime->TriggerGC(sizeof(JSObject));
+    p = (JSObject *)context->Malloc(sizeof(JSObject));
     if (unlikely(!p))
         goto fail;
     p->class_id = class_id;
-    p->is_std_array_prototype = 0;
+    p->isStdArrayPrototype = 0;
     p->extensible = TRUE;
-    p->free_mark = 0;
-    p->is_exotic = 0;
-    p->fast_array = 0;
+    p->freeMark = 0;
+    p->isExotic = 0;
+    p->fastArray = 0;
     p->is_constructor = 0;
-    p->has_immutable_prototype = 0;
-    p->tmp_mark = 0;
+    p->hasImmutablePrototype = 0;
+    p->temporaryMark = 0;
     p->is_HTMLDDA = 0;
-    p->weakref_count = 0;
+    p->weakrefCount = 0;
     p->u.opaque = NULL;
-    p->shape = sh;
-    p->prop = (JSProperty *)ctx->MallocArray(sh->prop_size, sizeof(JSProperty));
-    if (unlikely(!p->prop)) {
-        ctx->Free(p);
+    p->shape = shape;
+    p->property = (JSProperty *)context->MallocArray(shape->propertySize, sizeof(JSProperty));
+    if (unlikely(!p->property)) {
+        context->Free(p);
     fail:
         if (props) {
-            JSShapeProperty *prs = get_shape_prop(sh);
-            for(i = 0; i < sh->prop_count; i++) {
-                free_property(ctx->rt, &props[i], prs->flags);
-                prs++;
+            JSShapeProperty *shapeProperty = getShapeProperty(shape);
+            for(i = 0; i < shape->prop_count; i++) {
+                freeProperty(context->runtime, &props[i], shapeProperty->flags);
+                shapeProperty++;
             }
         }
-        ctx->rt->FreeShape(sh);
+        context->runtime->FreeShape(shape);
         return JS_EXCEPTION;
     }
 
@@ -493,29 +493,29 @@ JSValue JS_NewObjectFromShape(JSContext *ctx, JSShape *sh, JSClassID class_id,
         break;
     case JS_CLASS_ARRAY:
         {
-            JSProperty *pr;
-            p->is_exotic = 1;
-            p->fast_array = 1;
+            JSProperty *propertySlot;
+            p->isExotic = 1;
+            p->fastArray = 1;
             p->u.array.u.values = NULL;
             p->u.array.count = 0;
             p->u.array.u1.size = 0;
             if (!props) {
                 /* XXX: remove */
                 /* the length property is always the first one */
-                if (likely(sh == ctx->array_shape)) {
-                    pr = &p->prop[0];
+                if (likely(shape == context->arrayShape)) {
+                    propertySlot = &p->property[0];
                 } else {
                     /* only used for the first array */
                     /* cannot fail */
-                    pr = add_property(ctx, p, JS_ATOM_length,
+                    propertySlot = addProperty(context, p, JS_ATOM_length,
                                       JS_PROP_WRITABLE | JS_PROP_LENGTH);
                 }
-                pr->u.value = ctx->NewInt32(0);
+                propertySlot->u.value = context->NewInt32(0);
             }
         }
         break;
     case JS_CLASS_C_FUNCTION:
-        p->prop[0].u.value = JS_UNDEFINED;
+        p->property[0].u.value = JS_UNDEFINED;
         break;
     case JS_CLASS_ARGUMENTS:
     case JS_CLASS_MAPPED_ARGUMENTS:
@@ -531,13 +531,13 @@ JSValue JS_NewObjectFromShape(JSContext *ctx, JSShape *sh, JSClassID class_id,
     case JS_CLASS_FLOAT16_ARRAY:
     case JS_CLASS_FLOAT32_ARRAY:
     case JS_CLASS_FLOAT64_ARRAY:
-        p->is_exotic = 1;
-        p->fast_array = 1;
-        p->u.array.u.ptr = NULL;
+        p->isExotic = 1;
+        p->fastArray = 1;
+        p->u.array.u.pointer = NULL;
         p->u.array.count = 0;
         break;
     case JS_CLASS_DATAVIEW:
-        p->u.array.u.ptr = NULL;
+        p->u.array.u.pointer = NULL;
         p->u.array.count = 0;
         break;
     case JS_CLASS_ERROR:
@@ -547,88 +547,88 @@ JSValue JS_NewObjectFromShape(JSContext *ctx, JSShape *sh, JSClassID class_id,
     case JS_CLASS_SYMBOL:
     case JS_CLASS_DATE:
     case JS_CLASS_BIG_INT:
-        p->u.object_data = JS_UNDEFINED;
-        goto set_exotic;
+        p->u.objectData = JS_UNDEFINED;
+        goto setExotic;
     case JS_CLASS_REGEXP:
         p->u.regexp.pattern = NULL;
         p->u.regexp.bytecode = NULL;
         break;
     case JS_CLASS_GLOBAL_OBJECT:
-        p->u.global_object.uninitialized_vars = JS_UNDEFINED;
+        p->u.globalObject.uninitializedVariables = JS_UNDEFINED;
         break;
     default:
-    set_exotic:
-        if (ctx->rt->class_array[class_id].exotic) {
-            p->is_exotic = 1;
+    setExotic:
+        if (context->runtime->classArray[class_id].exotic) {
+            p->isExotic = 1;
         }
         break;
     }
-    js_rc(p)->ref_count = 1;
-    add_gc_object(ctx->rt, &p->header, JS_GC_OBJ_TYPE_JS_OBJECT);
+    jsRegisterCode(p)->ref_count = 1;
+    addGcObject(context->runtime, &p->header, JS_GC_OBJ_TYPE_JS_OBJECT);
     if (props) {
-        for(i = 0; i < sh->prop_count; i++)
-            p->prop[i] = props[i];
+        for(i = 0; i < shape->prop_count; i++)
+            p->property[i] = props[i];
     }
     return JS_MKPTR(JS_TAG_OBJECT, p);
 }
 
-JSObject *get_proto_obj(JSValueConst proto_val)
+JSObject *getPrototypeObject(JSValueConst prototypeValue)
 {
-    if (proto_val.tag() != JS_TAG_OBJECT)
+    if (prototypeValue.tag() != JS_TAG_OBJECT)
         return NULL;
     else
-        return JS_VALUE_GET_OBJ(proto_val);
+        return JS_VALUE_GET_OBJ(prototypeValue);
 }
 
 /* WARNING: proto must be an object or JS_NULL */
-JSValue JSContext::NewObjectProtoClass(JSValueConst proto_val, JSClassID class_id)
+JSValue JSContext::NewObjectProtoClass(JSValueConst prototypeValue, JSClassID class_id)
 {
-    JSContext *ctx = this;
-    JSShape *sh;
-    JSObject *proto;
+    JSContext *context = this;
+    JSShape *shape;
+    JSObject *prototype;
 
-    proto = get_proto_obj(proto_val);
-    sh = find_hashed_shape_proto(ctx->rt, proto);
-    if (likely(sh)) {
-        sh = js_dup_shape(sh);
+    prototype = getPrototypeObject(prototypeValue);
+    shape = findHashedShapePrototype(context->runtime, prototype);
+    if (likely(shape)) {
+        shape = jsDuplicateShape(shape);
     } else {
-        sh = js_new_shape(ctx, proto);
-        if (!sh)
+        shape = jsNewShape(context, prototype);
+        if (!shape)
             return JS_EXCEPTION;
     }
-    return JS_NewObjectFromShape(ctx, sh, class_id, NULL);
+    return JS_NewObjectFromShape(context, shape, class_id, NULL);
 }
 
 /* WARNING: the shape is not hashed. It is used for objects where
    factorizing the shape is not relevant (prototypes, constructors) */
-JSValue JS_NewObjectProtoClassAlloc(JSContext *ctx, JSValueConst proto_val,
-                                           JSClassID class_id, int n_alloc_props)
+JSValue JS_NewObjectProtoClassAlloc(JSContext *context, JSValueConst prototypeValue,
+                                           JSClassID class_id, int nAllocateProperties)
 {
-    JSShape *sh;
-    JSObject *proto;
-    int hash_size, hash_bits;
+    JSShape *shape;
+    JSObject *prototype;
+    int hashSize, hashBits;
     
-    if (n_alloc_props <= JS_PROP_INITIAL_SIZE) {
-        n_alloc_props = JS_PROP_INITIAL_SIZE;
-        hash_size = JS_PROP_INITIAL_HASH_SIZE;
+    if (nAllocateProperties <= JS_PROP_INITIAL_SIZE) {
+        nAllocateProperties = JS_PROP_INITIAL_SIZE;
+        hashSize = JS_PROP_INITIAL_HASH_SIZE;
     } else {
-        hash_bits = 32 - clz32(n_alloc_props - 1); /* ceil(log2(radix)) */
-        hash_size = 1 << hash_bits;
+        hashBits = 32 - clz32(nAllocateProperties - 1); /* ceil(log2(radix)) */
+        hashSize = 1 << hashBits;
     }
-    proto = get_proto_obj(proto_val);
-    sh = js_new_shape_nohash(ctx, proto, hash_size, n_alloc_props);
-    if (!sh)
+    prototype = getPrototypeObject(prototypeValue);
+    shape = jsNewShapeNohash(context, prototype, hashSize, nAllocateProperties);
+    if (!shape)
         return JS_EXCEPTION;
-    return JS_NewObjectFromShape(ctx, sh, class_id, NULL);
+    return JS_NewObjectFromShape(context, shape, class_id, NULL);
 }
 
 #if 0
-static JSValue JS_GetObjectData(JSContext *ctx, JSValueConst obj)
+static JSValue JS_GetObjectData(JSContext *context, JSValueConst object)
 {
     JSObject *p;
 
-    if (obj.tag() == JS_TAG_OBJECT) {
-        p = JS_VALUE_GET_OBJ(obj);
+    if (object.tag() == JS_TAG_OBJECT) {
+        p = JS_VALUE_GET_OBJ(object);
         switch(p->class_id) {
         case JS_CLASS_NUMBER:
         case JS_CLASS_STRING:
@@ -636,19 +636,19 @@ static JSValue JS_GetObjectData(JSContext *ctx, JSValueConst obj)
         case JS_CLASS_SYMBOL:
         case JS_CLASS_DATE:
         case JS_CLASS_BIG_INT:
-            return ctx->DupValue(p->u.object_data);
+            return context->DupValue(p->u.objectData);
         }
     }
     return JS_UNDEFINED;
 }
 #endif
 
-int JS_SetObjectData(JSContext *ctx, JSValueConst obj, JSValue val)
+int JS_SetObjectData(JSContext *context, JSValueConst object, JSValue value)
 {
     JSObject *p;
 
-    if (obj.tag() == JS_TAG_OBJECT) {
-        p = JS_VALUE_GET_OBJ(obj);
+    if (object.tag() == JS_TAG_OBJECT) {
+        p = JS_VALUE_GET_OBJ(object);
         switch(p->class_id) {
         case JS_CLASS_NUMBER:
         case JS_CLASS_STRING:
@@ -656,74 +656,74 @@ int JS_SetObjectData(JSContext *ctx, JSValueConst obj, JSValue val)
         case JS_CLASS_SYMBOL:
         case JS_CLASS_DATE:
         case JS_CLASS_BIG_INT:
-            ctx->FreeValue(p->u.object_data);
-            p->u.object_data = val; /* for JS_CLASS_STRING, 'val' must
+            context->FreeValue(p->u.objectData);
+            p->u.objectData = value; /* for JS_CLASS_STRING, 'val' must
                                        be JS_TAG_STRING (and not a
                                        rope) */
             return 0;
         }
     }
-    ctx->FreeValue(val);
-    if (!JS_IsException(obj))
-        ctx->ThrowTypeError("invalid object type");
+    context->FreeValue(value);
+    if (!JS_IsException(object))
+        context->ThrowTypeError("invalid object type");
     return -1;
 }
 
 JSValue JSContext::NewObjectClass(int class_id)
 {
-    JSContext *ctx = this;
-    return ctx->NewObjectProtoClass(ctx->class_proto[class_id], class_id);
+    JSContext *context = this;
+    return context->NewObjectProtoClass(context->classPrototype[class_id], class_id);
 }
 
-JSValue JSContext::NewObjectProto(JSValueConst proto)
+JSValue JSContext::NewObjectProto(JSValueConst prototype)
 {
-    JSContext *ctx = this;
-    return ctx->NewObjectProtoClass(proto, JS_CLASS_OBJECT);
+    JSContext *context = this;
+    return context->NewObjectProtoClass(prototype, JS_CLASS_OBJECT);
 }
 
 JSValue JSContext::NewArray()
 {
-    JSContext *ctx = this;
-    return JS_NewObjectFromShape(ctx, js_dup_shape(ctx->array_shape),
+    JSContext *context = this;
+    return JS_NewObjectFromShape(context, jsDuplicateShape(context->arrayShape),
                                  JS_CLASS_ARRAY, NULL);
 }
 
 JSValue JSContext::NewObject()
 {
-    JSContext *ctx = this;
+    JSContext *context = this;
     /* inline ctx->NewObjectClass(JS_CLASS_OBJECT); */
-    return ctx->NewObjectProtoClass(ctx->class_proto[JS_CLASS_OBJECT], JS_CLASS_OBJECT);
+    return context->NewObjectProtoClass(context->classPrototype[JS_CLASS_OBJECT], JS_CLASS_OBJECT);
 }
 
-void js_function_set_properties(JSContext *ctx, JSValueConst func_obj,
-                                       JSAtom name, int len)
+void jsFunctionSetProperties(JSContext *context, JSValueConst functionObject,
+                                       JSAtom name, int length)
 {
-    JSObject *fp = JS_VALUE_GET_OBJ(func_obj);
-    if (fp->shape->prop_count == 0 && fp->extensible && !fp->is_exotic) {
+    JSObject *fp = JS_VALUE_GET_OBJ(functionObject);
+    if (fp->shape->prop_count == 0 && fp->extensible && !fp->isExotic) {
         /* fresh function object: append the properties without the generic define path */
-        JSProperty *pr = add_property(ctx, fp, JS_ATOM_length, JS_PROP_CONFIGURABLE);
-        if (!pr)
+        JSProperty *propertySlot = addProperty(context, fp, JS_ATOM_length, JS_PROP_CONFIGURABLE);
+        if (!propertySlot)
             return;
-        pr->u.value = ctx->NewInt32(len);
-        JSValue n = ctx->AtomToString(name);
+        propertySlot->u.value = context->NewInt32(length);
+        JSValue n = context->AtomToString(name);
         if (JS_IsException(n))
             return;
-        pr = add_property(ctx, fp, JS_ATOM_name, JS_PROP_CONFIGURABLE);
-        if (!pr) {
-            ctx->FreeValue(n);
+        propertySlot = addProperty(context, fp, JS_ATOM_name, JS_PROP_CONFIGURABLE);
+        if (!propertySlot) {
+            context->FreeValue(n);
             return;
         }
-        pr->u.value = n;
+        propertySlot->u.value = n;
         return;
     }
     /* ES6 feature non compatible with ES5.1: length is configurable */
-    ctx->DefinePropertyValue(func_obj, JS_ATOM_length, ctx->NewInt32(len),
+    context->DefinePropertyValue(functionObject, JS_ATOM_length, context->NewInt32(length),
                            JS_PROP_CONFIGURABLE);
-    ctx->DefinePropertyValue(func_obj, JS_ATOM_name,
-                           ctx->AtomToString(name), JS_PROP_CONFIGURABLE);
+    context->DefinePropertyValue(functionObject, JS_ATOM_name,
+                           context->AtomToString(name), JS_PROP_CONFIGURABLE);
 }
 
-BOOL js_class_has_bytecode(JSClassID class_id)
+BOOL jsClassHasBytecode(JSClassID class_id)
 {
     return (class_id == JS_CLASS_BYTECODE_FUNCTION ||
             class_id == JS_CLASS_GENERATOR_FUNCTION ||
@@ -732,97 +732,97 @@ BOOL js_class_has_bytecode(JSClassID class_id)
 }
 
 /* return NULL without exception if not a function or no bytecode */
-static JSFunctionBytecode *JS_GetFunctionBytecode(JSValueConst val)
+static JSFunctionBytecode *JS_GetFunctionBytecode(JSValueConst value)
 {
     JSObject *p;
-    if (val.tag() != JS_TAG_OBJECT)
+    if (value.tag() != JS_TAG_OBJECT)
         return NULL;
-    p = JS_VALUE_GET_OBJ(val);
-    if (!js_class_has_bytecode(p->class_id))
+    p = JS_VALUE_GET_OBJ(value);
+    if (!jsClassHasBytecode(p->class_id))
         return NULL;
-    return p->u.func.function_bytecode;
+    return p->u.func.functionBytecode;
 }
 
-static void js_method_set_home_object(JSContext *ctx, JSValueConst func_obj,
-                                      JSValueConst home_obj)
+static void jsMethodSetHomeObject(JSContext *context, JSValueConst functionObject,
+                                      JSValueConst homeObject)
 {
     JSObject *p, *p1;
     JSFunctionBytecode *b;
 
-    if (func_obj.tag() != JS_TAG_OBJECT)
+    if (functionObject.tag() != JS_TAG_OBJECT)
         return;
-    p = JS_VALUE_GET_OBJ(func_obj);
-    if (!js_class_has_bytecode(p->class_id))
+    p = JS_VALUE_GET_OBJ(functionObject);
+    if (!jsClassHasBytecode(p->class_id))
         return;
-    b = p->u.func.function_bytecode;
-    if (b->need_home_object) {
+    b = p->u.func.functionBytecode;
+    if (b->needHomeObject) {
         p1 = p->u.func.home_object;
         if (p1) {
-            ctx->FreeValue(JS_MKPTR(JS_TAG_OBJECT, p1));
+            context->FreeValue(JS_MKPTR(JS_TAG_OBJECT, p1));
         }
-        if (home_obj.tag() == JS_TAG_OBJECT)
-            p1 = JS_VALUE_GET_OBJ(ctx->DupValue(home_obj));
+        if (homeObject.tag() == JS_TAG_OBJECT)
+            p1 = JS_VALUE_GET_OBJ(context->DupValue(homeObject));
         else
             p1 = NULL;
         p->u.func.home_object = p1;
     }
 }
 
-static JSValue js_get_function_name(JSContext *ctx, JSAtom name)
+static JSValue jsGetFunctionName(JSContext *context, JSAtom name)
 {
-    JSValue name_str;
+    JSValue nameString;
 
-    name_str = ctx->AtomToString(name);
-    if (JS_AtomSymbolHasDescription(ctx, name)) {
-        name_str = JS_ConcatString3(ctx, CSTR("["), name_str, CSTR("]"));
+    nameString = context->AtomToString(name);
+    if (JS_AtomSymbolHasDescription(context, name)) {
+        nameString = JS_ConcatString3(context, CSTR("["), nameString, CSTR("]"));
     }
-    return name_str;
+    return nameString;
 }
 
 /* Modify the name of a method according to the atom and
    'flags'. 'flags' is a bitmask of JS_PROP_HAS_GET and
    JS_PROP_HAS_SET. Also set the home object of the method.
    Return < 0 if exception. */
-static int js_method_set_properties(JSContext *ctx, JSValueConst func_obj,
-                                    JSAtom name, int flags, JSValueConst home_obj)
+static int jsMethodSetProperties(JSContext *context, JSValueConst functionObject,
+                                    JSAtom name, int flags, JSValueConst homeObject)
 {
-    JSValue name_str;
+    JSValue nameString;
 
-    name_str = js_get_function_name(ctx, name);
+    nameString = jsGetFunctionName(context, name);
     if (flags & JS_PROP_HAS_GET) {
-        name_str = JS_ConcatString3(ctx, CSTR("get "), name_str, CSTR(""));
+        nameString = JS_ConcatString3(context, CSTR("get "), nameString, CSTR(""));
     } else if (flags & JS_PROP_HAS_SET) {
-        name_str = JS_ConcatString3(ctx, CSTR("set "), name_str, CSTR(""));
+        nameString = JS_ConcatString3(context, CSTR("set "), nameString, CSTR(""));
     }
-    if (JS_IsException(name_str))
+    if (JS_IsException(nameString))
         return -1;
-    if (ctx->DefinePropertyValue(func_obj, JS_ATOM_name, name_str,
+    if (context->DefinePropertyValue(functionObject, JS_ATOM_name, nameString,
                                JS_PROP_CONFIGURABLE) < 0)
         return -1;
-    js_method_set_home_object(ctx, func_obj, home_obj);
+    jsMethodSetHomeObject(context, functionObject, homeObject);
     return 0;
 }
 
 /* Note: at least 'length' arguments will be readable in 'argv' */
-JSValue JS_NewCFunction3(JSContext *ctx, JSCFunction *func,
+JSValue JS_NewCFunction3(JSContext *context, JSCFunction *func,
                                 CString name,
                                 int length, JSCFunctionEnum cproto, int magic,
-                                JSValueConst proto_val, int n_fields)
+                                JSValueConst prototypeValue, int nFields)
 {
-    JSValue func_obj;
+    JSValue functionObject;
     JSObject *p;
-    JSAtom name_atom;
+    JSAtom nameAtom;
 
-    if (n_fields > 0) {
-        func_obj = JS_NewObjectProtoClassAlloc(ctx, proto_val, JS_CLASS_C_FUNCTION, n_fields);
+    if (nFields > 0) {
+        functionObject = JS_NewObjectProtoClassAlloc(context, prototypeValue, JS_CLASS_C_FUNCTION, nFields);
     } else {
-        func_obj = ctx->NewObjectProtoClass(proto_val, JS_CLASS_C_FUNCTION);
+        functionObject = context->NewObjectProtoClass(prototypeValue, JS_CLASS_C_FUNCTION);
     }
-    if (JS_IsException(func_obj))
-        return func_obj;
-    p = JS_VALUE_GET_OBJ(func_obj);
-    p->u.cfunc.realm = ctx->DupContext();
-    p->u.cfunc.c_function.generic = func;
+    if (JS_IsException(functionObject))
+        return functionObject;
+    p = JS_VALUE_GET_OBJ(functionObject);
+    p->u.cfunc.realm = context->DupContext();
+    p->u.cfunc.cFunction.generic = func;
     p->u.cfunc.length = length;
     p->u.cfunc.cproto = cproto;
     p->u.cfunc.magic = magic;
@@ -833,93 +833,93 @@ JSValue JS_NewCFunction3(JSContext *ctx, JSCFunction *func,
                          cproto == JS_CFUNC_constructor_or_func_flags);
     if (!name.p)
         name = CSTR("");
-    name_atom = ctx->NewAtom(name);
-    if (name_atom == JS_ATOM_NULL) {
-        ctx->FreeValue(func_obj);
+    nameAtom = context->NewAtom(name);
+    if (nameAtom == JS_ATOM_NULL) {
+        context->FreeValue(functionObject);
         return JS_EXCEPTION;
     }
-    js_function_set_properties(ctx, func_obj, name_atom, length);
-    ctx->FreeAtom(name_atom);
-    return func_obj;
+    jsFunctionSetProperties(context, functionObject, nameAtom, length);
+    context->FreeAtom(nameAtom);
+    return functionObject;
 }
 
 /* Note: at least 'length' arguments will be readable in 'argv' */
 JSValue JSContext::NewCFunction2(JSCFunction *func, CString name, int length, JSCFunctionEnum cproto, int magic)
 {
-    JSContext *ctx = this;
-    return JS_NewCFunction3(ctx, func, name, length, cproto, magic,
-                            ctx->function_proto, 0);
+    JSContext *context = this;
+    return JS_NewCFunction3(context, func, name, length, cproto, magic,
+                            context->functionPrototype, 0);
 }
 
-static void js_c_function_data_finalizer(JSRuntime *rt, JSValue val)
+static void jsCFunctionDataFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSCFunctionDataRecord *s = (JSCFunctionDataRecord *)JS_GetOpaque(val, JS_CLASS_C_FUNCTION_DATA);
+    JSCFunctionDataRecord *s = (JSCFunctionDataRecord *)JS_GetOpaque(value, JS_CLASS_C_FUNCTION_DATA);
     int i;
 
     if (s) {
         for(i = 0; i < s->data_len; i++) {
-            rt->FreeValue(s->data[i]);
+            runtime->FreeValue(s->data[i]);
         }
-        rt->Free(s);
+        runtime->Free(s);
     }
 }
 
-static void js_c_function_data_mark(JSRuntime *rt, JSValueConst val,
-                                    JS_MarkFunc *mark_func)
+static void jsCFunctionDataMark(JSRuntime *runtime, JSValueConst value,
+                                    JS_MarkFunc *markFunction)
 {
-    JSCFunctionDataRecord *s = (JSCFunctionDataRecord *)JS_GetOpaque(val, JS_CLASS_C_FUNCTION_DATA);
+    JSCFunctionDataRecord *s = (JSCFunctionDataRecord *)JS_GetOpaque(value, JS_CLASS_C_FUNCTION_DATA);
     int i;
 
     if (s) {
         for(i = 0; i < s->data_len; i++) {
-            rt->MarkValue(s->data[i], mark_func);
+            runtime->MarkValue(s->data[i], markFunction);
         }
     }
 }
 
-static JSValue js_c_function_data_call(JSContext *ctx, JSValueConst func_obj,
-                                       JSValueConst this_val,
-                                       int argc, JSValueConst *argv, int flags)
+static JSValue jsCFunctionDataCall(JSContext *context, JSValueConst functionObject,
+                                       JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues, int flags)
 {
-    JSCFunctionDataRecord *s = (JSCFunctionDataRecord *)JS_GetOpaque(func_obj, JS_CLASS_C_FUNCTION_DATA);
-    JSRuntime *rt = ctx->rt;
-    JSValueConst *arg_buf;
-    uint8_t *stack_mark = rt->call_stack_top;
+    JSCFunctionDataRecord *s = (JSCFunctionDataRecord *)JS_GetOpaque(functionObject, JS_CLASS_C_FUNCTION_DATA);
+    JSRuntime *runtime = context->runtime;
+    JSValueConst *argumentBuffer;
+    uint8_t *stackMark = runtime->callStackTop;
     JSValue ret_val;
     int i;
 
     /* XXX: could add the function on the stack for debug */
-    if (unlikely(argc < s->length)) {
-        arg_buf = (JSValueConst *)rt->CallStackAlloc(sizeof(arg_buf[0]) * s->length);
-        if (!arg_buf)
-            return ctx->ThrowStackOverflow();
-        for(i = 0; i < argc; i++)
-            arg_buf[i] = argv[i];
-        for(i = argc; i < s->length; i++)
-            arg_buf[i] = JS_UNDEFINED;
+    if (unlikely(argumentCount < s->length)) {
+        argumentBuffer = (JSValueConst *)runtime->CallStackAlloc(sizeof(argumentBuffer[0]) * s->length);
+        if (!argumentBuffer)
+            return context->ThrowStackOverflow();
+        for(i = 0; i < argumentCount; i++)
+            argumentBuffer[i] = argumentValues[i];
+        for(i = argumentCount; i < s->length; i++)
+            argumentBuffer[i] = JS_UNDEFINED;
     } else {
-        arg_buf = argv;
+        argumentBuffer = argumentValues;
     }
 
-    ret_val = s->func(ctx, this_val, argc, arg_buf, s->magic, s->data);
-    rt->call_stack_top = stack_mark;
+    ret_val = s->func(context, thisValue, argumentCount, argumentBuffer, s->magic, s->data);
+    runtime->callStackTop = stackMark;
     return ret_val;
 }
 
 JSValue JSContext::NewCFunctionData(JSCFunctionData *func, int length, int magic, int data_len, JSValueConst *data)
 {
-    JSContext *ctx = this;
+    JSContext *context = this;
     JSCFunctionDataRecord *s;
-    JSValue func_obj;
+    JSValue functionObject;
     int i;
 
-    func_obj = ctx->NewObjectProtoClass(ctx->function_proto,
+    functionObject = context->NewObjectProtoClass(context->functionPrototype,
                                       JS_CLASS_C_FUNCTION_DATA);
-    if (JS_IsException(func_obj))
-        return func_obj;
-    s = (JSCFunctionDataRecord *)ctx->Malloc(sizeof(*s) + data_len * sizeof(JSValue));
+    if (JS_IsException(functionObject))
+        return functionObject;
+    s = (JSCFunctionDataRecord *)context->Malloc(sizeof(*s) + data_len * sizeof(JSValue));
     if (!s) {
-        ctx->FreeValue(func_obj);
+        context->FreeValue(functionObject);
         return JS_EXCEPTION;
     }
     s->func = func;
@@ -927,352 +927,352 @@ JSValue JSContext::NewCFunctionData(JSCFunctionData *func, int length, int magic
     s->data_len = data_len;
     s->magic = magic;
     for(i = 0; i < data_len; i++)
-        s->data[i] = ctx->DupValue(data[i]);
-    JS_SetOpaque(func_obj, s);
-    js_function_set_properties(ctx, func_obj,
+        s->data[i] = context->DupValue(data[i]);
+    JS_SetOpaque(functionObject, s);
+    jsFunctionSetProperties(context, functionObject,
                                JS_ATOM_empty_string, length);
-    return func_obj;
+    return functionObject;
 }
 
-static JSContext *js_autoinit_get_realm(JSProperty *pr)
+static JSContext *jsAutoinitGetRealm(JSProperty *propertySlot)
 {
-    return (JSContext *)(pr->u.init->realm_and_id & ~3);
+    return (JSContext *)(propertySlot->u.initialize->realmAndId & ~3);
 }
 
-static JSAutoInitIDEnum js_autoinit_get_id(JSProperty *pr)
+static JSAutoInitIDEnum jsAutoinitGetId(JSProperty *propertySlot)
 {
-    return (JSAutoInitIDEnum)(pr->u.init->realm_and_id & 3);
+    return (JSAutoInitIDEnum)(propertySlot->u.initialize->realmAndId & 3);
 }
 
-void JSRuntime::AutoinitFree(JSProperty *pr)
+void JSRuntime::AutoinitFree(JSProperty *propertySlot)
 {
-    JSRuntime *rt = this;
-    JS_FreeContext(js_autoinit_get_realm(pr));
-    rt->Free(pr->u.init);
+    JSRuntime *runtime = this;
+    JS_FreeContext(jsAutoinitGetRealm(propertySlot));
+    runtime->Free(propertySlot->u.initialize);
 }
 
-void JSRuntime::AutoinitMark(JSProperty *pr, JS_MarkFunc *mark_func)
+void JSRuntime::AutoinitMark(JSProperty *propertySlot, JS_MarkFunc *markFunction)
 {
-    JSRuntime *rt = this;
-    mark_func(rt, &js_autoinit_get_realm(pr)->header);
+    JSRuntime *runtime = this;
+    markFunction(runtime, &jsAutoinitGetRealm(propertySlot)->header);
 }
 
-static void free_property(JSRuntime *rt, JSProperty *pr, int prop_flags)
+static void freeProperty(JSRuntime *runtime, JSProperty *propertySlot, int propertyFlags)
 {
-    if (unlikely(prop_flags & JS_PROP_TMASK)) {
-        if ((prop_flags & JS_PROP_TMASK) == JS_PROP_GETSET) {
-            JSPropertyGetSet *getset = pr->u.getset;
+    if (unlikely(propertyFlags & JS_PROP_TMASK)) {
+        if ((propertyFlags & JS_PROP_TMASK) == JS_PROP_GETSET) {
+            JSPropertyGetSet *getset = propertySlot->u.getset;
             if (getset->getter)
-                rt->FreeValue(JS_MKPTR(JS_TAG_OBJECT, pr->u.getset->getter));
+                runtime->FreeValue(JS_MKPTR(JS_TAG_OBJECT, propertySlot->u.getset->getter));
             if (getset->setter)
-                rt->FreeValue(JS_MKPTR(JS_TAG_OBJECT, pr->u.getset->setter));
-            rt->Free(getset);
-        } else if ((prop_flags & JS_PROP_TMASK) == JS_PROP_VARREF) {
-            free_var_ref(rt, pr->u.var_ref);
-        } else if ((prop_flags & JS_PROP_TMASK) == JS_PROP_AUTOINIT) {
-            rt->AutoinitFree(pr);
+                runtime->FreeValue(JS_MKPTR(JS_TAG_OBJECT, propertySlot->u.getset->setter));
+            runtime->Free(getset);
+        } else if ((propertyFlags & JS_PROP_TMASK) == JS_PROP_VARREF) {
+            freeVariableReference(runtime, propertySlot->u.variableReference);
+        } else if ((propertyFlags & JS_PROP_TMASK) == JS_PROP_AUTOINIT) {
+            runtime->AutoinitFree(propertySlot);
         }
     } else {
-        rt->FreeValue(pr->u.value);
+        runtime->FreeValue(propertySlot->u.value);
     }
 }
 
-static force_inline JSShapeProperty *find_own_property1(JSObject *p,
+static forceInline JSShapeProperty *findOwnProperty1(JSObject *p,
                                                         JSAtom atom)
 {
-    JSShape *sh;
-    JSShapeProperty *pr, *prop;
+    JSShape *shape;
+    JSShapeProperty *propertySlot, *property;
     intptr_t h;
-    sh = p->shape;
-    h = (uintptr_t)atom & sh->prop_hash_mask;
-    h = sh->hash_table[h];
-    prop = get_shape_prop(sh);
+    shape = p->shape;
+    h = (uintptr_t)atom & shape->propertyHashMask;
+    h = shape->hash_table[h];
+    property = getShapeProperty(shape);
     while (h) {
-        pr = &prop[h - 1];
-        if (likely(pr->atom == atom)) {
-            return pr;
+        propertySlot = &property[h - 1];
+        if (likely(propertySlot->atom == atom)) {
+            return propertySlot;
         }
-        h = pr->hash_next;
+        h = propertySlot->hashNext;
     }
     return NULL;
 }
 
 
 /* indicate that the object may be part of a function prototype cycle */
-static void set_cycle_flag(JSContext *ctx, JSValueConst obj)
+static void setCycleFlag(JSContext *context, JSValueConst object)
 {
 }
 
-static void free_var_ref(JSRuntime *rt, JSVarRef *var_ref)
+static void freeVariableReference(JSRuntime *runtime, JSVarRef *variableReference)
 {
-    if (var_ref) {
-        assert(js_rc(var_ref)->ref_count > 0);
-        if (--js_rc(var_ref)->ref_count == 0) {
-            if (var_ref->is_detached) {
-                rt->FreeValue(var_ref->value);
+    if (variableReference) {
+        assert(jsRegisterCode(variableReference)->ref_count > 0);
+        if (--jsRegisterCode(variableReference)->ref_count == 0) {
+            if (variableReference->isDetached) {
+                runtime->FreeValue(variableReference->value);
             } else {
-                JSStackFrame *sf = var_ref->stack_frame;
-                assert(sf->var_refs[var_ref->var_ref_idx] == var_ref);
-                sf->var_refs[var_ref->var_ref_idx] = NULL;
-                if (sf->js_mode & JS_MODE_ASYNC) {
-                    JSAsyncFunctionState *async_func = container_of(sf, JSAsyncFunctionState, frame);
-                    async_func_free(rt, async_func);
+                JSStackFrame *frame = variableReference->stackFrame;
+                assert(frame->variableReferences[variableReference->variableReferenceIndex] == variableReference);
+                frame->variableReferences[variableReference->variableReferenceIndex] = NULL;
+                if (frame->jsMode & JS_MODE_ASYNC) {
+                    JSAsyncFunctionState *asyncFunction = containerOf(frame, JSAsyncFunctionState, frame);
+                    asyncFunctionFree(runtime, asyncFunction);
                 }
             }
-            remove_gc_object(&var_ref->header);
-            rt->Free(var_ref);
+            removeGcObject(&variableReference->header);
+            runtime->Free(variableReference);
         }
     }
 }
 
-static void js_array_finalizer(JSRuntime *rt, JSValue val)
+static void jsArrayFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSObject *p = JS_VALUE_GET_OBJ(val);
+    JSObject *p = JS_VALUE_GET_OBJ(value);
     int i;
 
     for(i = 0; i < p->u.array.count; i++) {
-        rt->FreeValue(p->u.array.u.values[i]);
+        runtime->FreeValue(p->u.array.u.values[i]);
     }
-    rt->Free(p->u.array.u.values);
+    runtime->Free(p->u.array.u.values);
 }
 
-static void js_array_mark(JSRuntime *rt, JSValueConst val,
-                          JS_MarkFunc *mark_func)
+static void jsArrayMark(JSRuntime *runtime, JSValueConst value,
+                          JS_MarkFunc *markFunction)
 {
-    JSObject *p = JS_VALUE_GET_OBJ(val);
+    JSObject *p = JS_VALUE_GET_OBJ(value);
     int i;
 
     for(i = 0; i < p->u.array.count; i++) {
-        rt->MarkValue(p->u.array.u.values[i], mark_func);
+        runtime->MarkValue(p->u.array.u.values[i], markFunction);
     }
 }
 
-static void js_object_data_finalizer(JSRuntime *rt, JSValue val)
+static void jsObjectDataFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSObject *p = JS_VALUE_GET_OBJ(val);
-    rt->FreeValue(p->u.object_data);
-    p->u.object_data = JS_UNDEFINED;
+    JSObject *p = JS_VALUE_GET_OBJ(value);
+    runtime->FreeValue(p->u.objectData);
+    p->u.objectData = JS_UNDEFINED;
 }
 
-static void js_object_data_mark(JSRuntime *rt, JSValueConst val,
-                                JS_MarkFunc *mark_func)
+static void jsObjectDataMark(JSRuntime *runtime, JSValueConst value,
+                                JS_MarkFunc *markFunction)
 {
-    JSObject *p = JS_VALUE_GET_OBJ(val);
-    rt->MarkValue(p->u.object_data, mark_func);
+    JSObject *p = JS_VALUE_GET_OBJ(value);
+    runtime->MarkValue(p->u.objectData, markFunction);
 }
 
-static void js_c_function_finalizer(JSRuntime *rt, JSValue val)
+static void jsCFunctionFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSObject *p = JS_VALUE_GET_OBJ(val);
+    JSObject *p = JS_VALUE_GET_OBJ(value);
 
     if (p->u.cfunc.realm)
         JS_FreeContext(p->u.cfunc.realm);
 }
 
-static void js_c_function_mark(JSRuntime *rt, JSValueConst val,
-                               JS_MarkFunc *mark_func)
+static void jsCFunctionMark(JSRuntime *runtime, JSValueConst value,
+                               JS_MarkFunc *markFunction)
 {
-    JSObject *p = JS_VALUE_GET_OBJ(val);
+    JSObject *p = JS_VALUE_GET_OBJ(value);
 
     if (p->u.cfunc.realm)
-        mark_func(rt, &p->u.cfunc.realm->header);
+        markFunction(runtime, &p->u.cfunc.realm->header);
 }
 
-void js_bytecode_function_finalizer(JSRuntime *rt, JSValue val)
+void jsBytecodeFunctionFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSObject *p1, *p = JS_VALUE_GET_OBJ(val);
+    JSObject *p1, *p = JS_VALUE_GET_OBJ(value);
     JSFunctionBytecode *b;
-    JSVarRef **var_refs;
+    JSVarRef **variableReferences;
     int i;
 
     p1 = p->u.func.home_object;
     if (p1) {
-        rt->FreeValue(JS_MKPTR(JS_TAG_OBJECT, p1));
+        runtime->FreeValue(JS_MKPTR(JS_TAG_OBJECT, p1));
     }
-    b = p->u.func.function_bytecode;
+    b = p->u.func.functionBytecode;
     if (b) {
-        var_refs = p->u.func.var_refs;
-        if (var_refs) {
-            for(i = 0; i < b->closure_var_count; i++)
-                free_var_ref(rt, var_refs[i]);
-            rt->Free(var_refs);
+        variableReferences = p->u.func.variableReferences;
+        if (variableReferences) {
+            for(i = 0; i < b->closureVariableCount; i++)
+                freeVariableReference(runtime, variableReferences[i]);
+            runtime->Free(variableReferences);
         }
-        rt->FreeValue(JS_MKPTR(JS_TAG_FUNCTION_BYTECODE, b));
+        runtime->FreeValue(JS_MKPTR(JS_TAG_FUNCTION_BYTECODE, b));
     }
 }
 
-void js_bytecode_function_mark(JSRuntime *rt, JSValueConst val,
-                                      JS_MarkFunc *mark_func)
+void jsBytecodeFunctionMark(JSRuntime *runtime, JSValueConst value,
+                                      JS_MarkFunc *markFunction)
 {
-    JSObject *p = JS_VALUE_GET_OBJ(val);
-    JSVarRef **var_refs = p->u.func.var_refs;
-    JSFunctionBytecode *b = p->u.func.function_bytecode;
+    JSObject *p = JS_VALUE_GET_OBJ(value);
+    JSVarRef **variableReferences = p->u.func.variableReferences;
+    JSFunctionBytecode *b = p->u.func.functionBytecode;
     int i;
 
     if (p->u.func.home_object) {
-        rt->MarkValue(JS_MKPTR(JS_TAG_OBJECT, p->u.func.home_object),
-                     mark_func);
+        runtime->MarkValue(JS_MKPTR(JS_TAG_OBJECT, p->u.func.home_object),
+                     markFunction);
     }
     if (b) {
-        if (var_refs) {
-            for(i = 0; i < b->closure_var_count; i++) {
-                JSVarRef *var_ref = var_refs[i];
-                if (var_ref) {
-                    mark_func(rt, &var_ref->header);
+        if (variableReferences) {
+            for(i = 0; i < b->closureVariableCount; i++) {
+                JSVarRef *variableReference = variableReferences[i];
+                if (variableReference) {
+                    markFunction(runtime, &variableReference->header);
                 }
             }
         }
         /* must mark the function bytecode because template objects may be
            part of a cycle */
-        rt->MarkValue(JS_MKPTR(JS_TAG_FUNCTION_BYTECODE, b), mark_func);
+        runtime->MarkValue(JS_MKPTR(JS_TAG_FUNCTION_BYTECODE, b), markFunction);
     }
 }
 
-static void js_bound_function_finalizer(JSRuntime *rt, JSValue val)
+static void jsBoundFunctionFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSObject *p = JS_VALUE_GET_OBJ(val);
-    JSBoundFunction *bf = p->u.bound_function;
+    JSObject *p = JS_VALUE_GET_OBJ(value);
+    JSBoundFunction *bf = p->u.boundFunction;
     int i;
 
-    rt->FreeValue(bf->func_obj);
-    rt->FreeValue(bf->this_val);
-    for(i = 0; i < bf->argc; i++) {
-        rt->FreeValue(bf->argv[i]);
+    runtime->FreeValue(bf->functionObject);
+    runtime->FreeValue(bf->thisValue);
+    for(i = 0; i < bf->argumentCount; i++) {
+        runtime->FreeValue(bf->argumentValues[i]);
     }
-    rt->Free(bf);
+    runtime->Free(bf);
 }
 
-static void js_bound_function_mark(JSRuntime *rt, JSValueConst val,
-                                JS_MarkFunc *mark_func)
+static void jsBoundFunctionMark(JSRuntime *runtime, JSValueConst value,
+                                JS_MarkFunc *markFunction)
 {
-    JSObject *p = JS_VALUE_GET_OBJ(val);
-    JSBoundFunction *bf = p->u.bound_function;
+    JSObject *p = JS_VALUE_GET_OBJ(value);
+    JSBoundFunction *bf = p->u.boundFunction;
     int i;
 
-    rt->MarkValue(bf->func_obj, mark_func);
-    rt->MarkValue(bf->this_val, mark_func);
-    for(i = 0; i < bf->argc; i++)
-        rt->MarkValue(bf->argv[i], mark_func);
+    runtime->MarkValue(bf->functionObject, markFunction);
+    runtime->MarkValue(bf->thisValue, markFunction);
+    for(i = 0; i < bf->argumentCount; i++)
+        runtime->MarkValue(bf->argumentValues[i], markFunction);
 }
 
-static void js_for_in_iterator_finalizer(JSRuntime *rt, JSValue val)
+static void jsForInIteratorFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSObject *p = JS_VALUE_GET_OBJ(val);
-    JSForInIterator *it = p->u.for_in_iterator;
+    JSObject *p = JS_VALUE_GET_OBJ(value);
+    JSForInIterator *it = p->u.forInIterator;
     int i;
 
-    rt->FreeValue(it->obj);
+    runtime->FreeValue(it->object);
     if (!it->is_array) {
-        for(i = 0; i < it->atom_count; i++) {
-            rt->FreeAtom(it->tab_atom[i].atom);
+        for(i = 0; i < it->atomCount; i++) {
+            runtime->FreeAtom(it->tableAtom[i].atom);
         }
-        rt->Free(it->tab_atom);
+        runtime->Free(it->tableAtom);
     }
-    rt->Free(it);
+    runtime->Free(it);
 }
 
-static void js_for_in_iterator_mark(JSRuntime *rt, JSValueConst val,
-                                JS_MarkFunc *mark_func)
+static void jsForInIteratorMark(JSRuntime *runtime, JSValueConst value,
+                                JS_MarkFunc *markFunction)
 {
-    JSObject *p = JS_VALUE_GET_OBJ(val);
-    JSForInIterator *it = p->u.for_in_iterator;
-    rt->MarkValue(it->obj, mark_func);
+    JSObject *p = JS_VALUE_GET_OBJ(value);
+    JSForInIterator *it = p->u.forInIterator;
+    runtime->MarkValue(it->object, markFunction);
 }
 
-static void free_object(JSRuntime *rt, JSObject *p)
+static void freeObject(JSRuntime *runtime, JSObject *p)
 {
     int i;
     JSClassFinalizer *finalizer;
-    JSShape *sh;
-    JSShapeProperty *pr;
+    JSShape *shape;
+    JSShapeProperty *propertySlot;
 
-    p->free_mark = 1; /* used to tell the object is invalid when
+    p->freeMark = 1; /* used to tell the object is invalid when
                          freeing cycles */
     /* free all the fields */
-    sh = p->shape;
-    pr = get_shape_prop(sh);
-    for(i = 0; i < sh->prop_count; i++) {
-        free_property(rt, &p->prop[i], pr->flags);
-        pr++;
+    shape = p->shape;
+    propertySlot = getShapeProperty(shape);
+    for(i = 0; i < shape->prop_count; i++) {
+        freeProperty(runtime, &p->property[i], propertySlot->flags);
+        propertySlot++;
     }
-    rt->Free(p->prop);
+    runtime->Free(p->property);
     /* as an optimization we destroy the shape immediately without
        putting it in gc_zero_ref_count_list */
-    rt->FreeShape(sh);
+    runtime->FreeShape(shape);
 
     /* fail safe */
     p->shape = NULL;
-    p->prop = NULL;
+    p->property = NULL;
 
-    finalizer = rt->class_array[p->class_id].finalizer;
+    finalizer = runtime->classArray[p->class_id].finalizer;
     if (finalizer)
-        (*finalizer)(rt, JS_MKPTR(JS_TAG_OBJECT, p));
+        (*finalizer)(runtime, JS_MKPTR(JS_TAG_OBJECT, p));
 
     /* fail safe */
     p->class_id = 0;
     p->u.opaque = NULL;
-    p->u.func.var_refs = NULL;
+    p->u.func.variableReferences = NULL;
     p->u.func.home_object = NULL;
 
-    remove_gc_object(&p->header);
-    if (rt->gc_phase == JSGCPhaseEnum::JS_GC_PHASE_REMOVE_CYCLES) {
-        if (js_rc(p)->ref_count == 0 && p->weakref_count == 0) {
-            rt->Free(p);
+    removeGcObject(&p->header);
+    if (runtime->gcPhase == JSGCPhaseEnum::JS_GC_PHASE_REMOVE_CYCLES) {
+        if (jsRegisterCode(p)->ref_count == 0 && p->weakrefCount == 0) {
+            runtime->Free(p);
         } else {
             /* keep the object structure because there are may be
                references to it */
-            list_add_tail(&p->header.link, &rt->gc_zero_ref_count_list);
+            listAddTail(&p->header.link, &runtime->gcZeroReferenceCountList);
         }
     } else {
         /* keep the object structure in case there are weak references to it */
-        if (p->weakref_count == 0) {
-            rt->Free(p);
+        if (p->weakrefCount == 0) {
+            runtime->Free(p);
         } else {
-            js_rc(p)->mark = 0; /* reset the mark so that the weakref can be freed */
+            jsRegisterCode(p)->mark = 0; /* reset the mark so that the weakref can be freed */
         }
     }
 }
 
-static void free_gc_object(JSRuntime *rt, JSGCObjectHeader *gp)
+static void freeGcObject(JSRuntime *runtime, JSGCObjectHeader *gp)
 {
-    switch(js_rc(gp)->gc_obj_type) {
+    switch(jsRegisterCode(gp)->gcObjectType) {
     case JS_GC_OBJ_TYPE_JS_OBJECT:
-        free_object(rt, (JSObject *)gp);
+        freeObject(runtime, (JSObject *)gp);
         break;
     case JS_GC_OBJ_TYPE_FUNCTION_BYTECODE:
-        free_function_bytecode(rt, (JSFunctionBytecode *)gp);
+        freeFunctionBytecode(runtime, (JSFunctionBytecode *)gp);
         break;
     case JS_GC_OBJ_TYPE_ASYNC_FUNCTION:
-        __async_func_free(rt, (JSAsyncFunctionState *)gp);
+        __async_func_free(runtime, (JSAsyncFunctionState *)gp);
         break;
     case JS_GC_OBJ_TYPE_MODULE:
-        rt->FreeModuleDef((JSModuleDef *)gp);
+        runtime->FreeModuleDef((JSModuleDef *)gp);
         break;
     default:
-        rt->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "free_gc_object: unhandled gc_obj_type");
+        runtime->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "free_gc_object: unhandled gc_obj_type");
         break;
     }
 }
 
-static void free_zero_refcount(JSRuntime *rt)
+static void freeZeroRefcount(JSRuntime *runtime)
 {
-    struct list_head *el;
+    struct listHead *el;
     JSGCObjectHeader *p;
 
-    rt->gc_phase = JSGCPhaseEnum::JS_GC_PHASE_DECREF;
+    runtime->gcPhase = JSGCPhaseEnum::JS_GC_PHASE_DECREF;
     for(;;) {
-        el = rt->gc_zero_ref_count_list.next;
-        if (el == &rt->gc_zero_ref_count_list)
+        el = runtime->gcZeroReferenceCountList.next;
+        if (el == &runtime->gcZeroReferenceCountList)
             break;
-        p = list_entry(el, JSGCObjectHeader, link);
-        assert(js_rc(p)->ref_count == 0);
-        free_gc_object(rt, p);
+        p = listEntry(el, JSGCObjectHeader, link);
+        assert(jsRegisterCode(p)->ref_count == 0);
+        freeGcObject(runtime, p);
     }
-    rt->gc_phase = JSGCPhaseEnum::JS_GC_PHASE_NONE;
+    runtime->gcPhase = JSGCPhaseEnum::JS_GC_PHASE_NONE;
 }
 
 /* called with the ref_count of 'v' reaches zero. */
-void __JS_FreeValueRT(JSRuntime *rt, JSValue v)
+void __JS_FreeValueRT(JSRuntime *runtime, JSValue v)
 {
     uint32_t tag = v.tag();
 
@@ -1280,9 +1280,9 @@ void __JS_FreeValueRT(JSRuntime *rt, JSValue v)
     {
         printf("Freeing ");
         if (tag == JS_TAG_OBJECT) {
-            rt->DumpObject(JS_VALUE_GET_OBJ(v));
+            runtime->DumpObject(JS_VALUE_GET_OBJ(v));
         } else {
-            JS_DumpValueShort(rt, v);
+            JS_DumpValueShort(runtime, v);
             printf("\n");
         }
     }
@@ -1292,13 +1292,13 @@ void __JS_FreeValueRT(JSRuntime *rt, JSValue v)
     case JS_TAG_STRING:
         {
             JSString *p = JS_VALUE_GET_STRING(v);
-            if (p->atom_type) {
-                rt->FreeAtomStruct(p);
+            if (p->atomType) {
+                runtime->FreeAtomStruct(p);
             } else {
 #ifdef DUMP_LEAKS
-                list_del(&p->link);
+                listDel(&p->link);
 #endif
-                rt->Free(p);
+                runtime->Free(p);
             }
         }
         break;
@@ -1306,45 +1306,45 @@ void __JS_FreeValueRT(JSRuntime *rt, JSValue v)
         /* Note: recursion is acceptable because the rope depth is bounded */
         {
             JSStringRope *p = JS_VALUE_GET_STRING_ROPE(v);
-            rt->FreeValue(p->left);
-            rt->FreeValue(p->right);
-            rt->Free(p);
+            runtime->FreeValue(p->left);
+            runtime->FreeValue(p->right);
+            runtime->Free(p);
         }
         break;
     case JS_TAG_OBJECT:
     case JS_TAG_FUNCTION_BYTECODE:
     case JS_TAG_MODULE:
         {
-            JSGCObjectHeader *p = (JSGCObjectHeader *)v.as_ptr();
-            if (rt->gc_phase != JSGCPhaseEnum::JS_GC_PHASE_REMOVE_CYCLES) {
-                list_del(&p->link);
-                list_add(&p->link, &rt->gc_zero_ref_count_list);
-                js_rc(p)->mark = 1; /* indicate that the object is about to be freed */
-                if (rt->gc_phase == JSGCPhaseEnum::JS_GC_PHASE_NONE) {
-                    free_zero_refcount(rt);
+            JSGCObjectHeader *p = (JSGCObjectHeader *)v.asPointer();
+            if (runtime->gcPhase != JSGCPhaseEnum::JS_GC_PHASE_REMOVE_CYCLES) {
+                listDel(&p->link);
+                listAdd(&p->link, &runtime->gcZeroReferenceCountList);
+                jsRegisterCode(p)->mark = 1; /* indicate that the object is about to be freed */
+                if (runtime->gcPhase == JSGCPhaseEnum::JS_GC_PHASE_NONE) {
+                    freeZeroRefcount(runtime);
                 }
             }
         }
         break;
     case JS_TAG_BIG_INT:
         {
-            JSBigInt *p = (JSBigInt *)v.as_ptr();
-            rt->Free(p);
+            JSBigInt *p = (JSBigInt *)v.asPointer();
+            runtime->Free(p);
         }
         break;
     case JS_TAG_SYMBOL:
         {
-            JSAtomStruct *p = (JSAtomStruct *)v.as_ptr();
-            rt->FreeAtomStruct(p);
+            JSAtomStruct *p = (JSAtomStruct *)v.asPointer();
+            runtime->FreeAtomStruct(p);
         }
         break;
     default:
-        rt->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "__JS_FreeValueRT: unhandled tag");
+        runtime->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "__JS_FreeValueRT: unhandled tag");
         break;
     }
 }
 
-void __JS_FreeValue(JSContext *ctx, JSValue v)
+void __JS_FreeValue(JSContext *context, JSValue v)
 {
-    __JS_FreeValueRT(ctx->rt, v);
+    __JS_FreeValueRT(context->runtime, v);
 }

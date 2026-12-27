@@ -8,187 +8,187 @@
 #include "util/cutils.h"
 #include "temporal_private.h"
 
-static int now_get_system_time(JSContext *ctx, JSTimeSpec *ts)
+static int nowGetSystemTime(JSContext *context, JSTimeSpec *ts)
 {
     JSPalTime t;
-    jspal_get_time(ctx->GetRuntime()->GetRuntimePal(), &t);
+    jspal_get_time(context->GetRuntime()->GetRuntimePal(), &t);
     ts->secs = t.tv_sec;
     ts->nsecs = (uint32_t)t.tv_usec * 1000;
     return 0;
 }
 
 /* Temporal.Now.instant() */
-static JSValue js_now_instant(JSContext *ctx, JSValueConst this_val,
-                               int argc, JSValueConst *argv)
+static JSValue jsNowInstant(JSContext *context, JSValueConst thisValue,
+                               int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    (void)argv;
-    (void)this_val;
+    (void)argumentCount;
+    (void)argumentValues;
+    (void)thisValue;
     JSTimeSpec ts;
-    if (now_get_system_time(ctx, &ts) < 0)
-        return ctx->ThrowInternalError("cannot get system time");
-    return js_create_instant(ctx, &ts);
+    if (nowGetSystemTime(context, &ts) < 0)
+        return context->ThrowInternalError("cannot get system time");
+    return jsCreateInstant(context, &ts);
 }
 
 /* Get canonical timezone string. Returns a newly allocated C string
    that must be freed with js_free, or NULL on error/exception. */
-static char *now_get_canonical_timezone(JSContext *ctx, JSValueConst val)
+static char *nowGetCanonicalTimezone(JSContext *context, JSValueConst value)
 {
     const char *str;
-    char buf[64];
-    int64_t offset_ns;
-    int ret;
+    char buffer[64];
+    int64_t offsetNanoseconds;
+    int returnValue;
 
-    if (JS_IsUndefined(val)) {
+    if (JS_IsUndefined(value)) {
         char tz[TI_TIMEZONE_BUF_SIZE];
-        ti_get_default_timezone(tz, sizeof(tz));
-        return ctx->Strdup(CString::FromNul(tz, CSTRING_MAX_LEN));
+        tiGetDefaultTimezone(tz, sizeof(tz));
+        return context->Strdup(CString::FromNul(tz, CSTRING_MAX_LEN));
     }
 
-    if (!JS_IsString(val)) {
-        ctx->ThrowTypeError("invalid time zone");
+    if (!JS_IsString(value)) {
+        context->ThrowTypeError("invalid time zone");
         return NULL;
     }
 
-    str = ctx->ToCString(val);
+    str = context->ToCString(value);
     if (!str)
         return NULL;
 
-    ret = ti_parse_temporal_timezone_string(str, &offset_ns);
-    if (ret < 0) {
-        ctx->FreeCString(str);
-        ctx->ThrowRangeError("invalid time zone");
+    returnValue = tiParseTemporalTimezoneString(str, &offsetNanoseconds);
+    if (returnValue < 0) {
+        context->FreeCString(str);
+        context->ThrowRangeError("invalid time zone");
         return NULL;
     }
 
-    if (ti_canonicalize_timezone_identifier(str, offset_ns, buf, sizeof(buf)) < 0) {
-        ctx->FreeCString(str);
-        ctx->ThrowRangeError("invalid time zone");
+    if (tiCanonicalizeTimezoneIdentifier(str, offsetNanoseconds, buffer, sizeof(buffer)) < 0) {
+        context->FreeCString(str);
+        context->ThrowRangeError("invalid time zone");
         return NULL;
     }
 
-    ctx->FreeCString(str);
-    return ctx->Strdup(CString::FromNul(buf, CSTRING_MAX_LEN));
+    context->FreeCString(str);
+    return context->Strdup(CString::FromNul(buffer, CSTRING_MAX_LEN));
 }
 
 /* Temporal.Now.plainDateISO(timeZone) */
-static JSValue js_now_plainDateISO(JSContext *ctx, JSValueConst this_val,
-                                    int argc, JSValueConst *argv)
+static JSValue js_now_plainDateISO(JSContext *context, JSValueConst thisValue,
+                                    int argumentCount, JSValueConst *argumentValues)
 {
-    (void)this_val;
+    (void)thisValue;
     JSTimeSpec ts;
     int64_t year;
     int month, day;
-    char *tz_str;
+    char *timeZoneString;
 
-    tz_str = now_get_canonical_timezone(ctx, argc > 0 ? argv[0] : JS_UNDEFINED);
-    if (!tz_str)
+    timeZoneString = nowGetCanonicalTimezone(context, argumentCount > 0 ? argumentValues[0] : JS_UNDEFINED);
+    if (!timeZoneString)
         return JS_EXCEPTION;
 
-    if (now_get_system_time(ctx, &ts) < 0) {
-        js_free(ctx, tz_str);
-        return ctx->ThrowInternalError("cannot get system time");
+    if (nowGetSystemTime(context, &ts) < 0) {
+        jsFree(context, timeZoneString);
+        return context->ThrowInternalError("cannot get system time");
     }
 
-    ti_zoneddatetime_to_local(tz_str, ts.secs, (int)ts.nsecs,
+    tiZoneddatetimeToLocal(timeZoneString, ts.secs, (int)ts.nsecs,
                                &year, &month, &day, NULL, NULL, NULL, NULL, NULL, NULL);
-    js_free(ctx, tz_str);
-    return js_create_plaindate(ctx, (int)year, month, day);
+    jsFree(context, timeZoneString);
+    return jsCreatePlaindate(context, (int)year, month, day);
 }
 
 /* Temporal.Now.plainTimeISO(timeZone) */
-static JSValue js_now_plainTimeISO(JSContext *ctx, JSValueConst this_val,
-                                    int argc, JSValueConst *argv)
+static JSValue js_now_plainTimeISO(JSContext *context, JSValueConst thisValue,
+                                    int argumentCount, JSValueConst *argumentValues)
 {
-    (void)this_val;
+    (void)thisValue;
     JSTimeSpec ts;
     JSPlainTimeData pt = {0};
-    char *tz_str;
+    char *timeZoneString;
 
-    tz_str = now_get_canonical_timezone(ctx, argc > 0 ? argv[0] : JS_UNDEFINED);
-    if (!tz_str)
+    timeZoneString = nowGetCanonicalTimezone(context, argumentCount > 0 ? argumentValues[0] : JS_UNDEFINED);
+    if (!timeZoneString)
         return JS_EXCEPTION;
 
-    if (now_get_system_time(ctx, &ts) < 0) {
-        js_free(ctx, tz_str);
-        return ctx->ThrowInternalError("cannot get system time");
+    if (nowGetSystemTime(context, &ts) < 0) {
+        jsFree(context, timeZoneString);
+        return context->ThrowInternalError("cannot get system time");
     }
 
-    ti_zoneddatetime_to_local(tz_str, ts.secs, (int)ts.nsecs,
+    tiZoneddatetimeToLocal(timeZoneString, ts.secs, (int)ts.nsecs,
                                NULL, NULL, NULL,
                                &pt.hour, &pt.minute, &pt.second,
                                &pt.millisecond, &pt.microsecond, &pt.nanosecond);
-    js_free(ctx, tz_str);
-    return js_create_plaintime(ctx, &pt);
+    jsFree(context, timeZoneString);
+    return jsCreatePlaintime(context, &pt);
 }
 
 /* Temporal.Now.plainDateTimeISO(timeZone) */
-static JSValue js_now_plainDateTimeISO(JSContext *ctx, JSValueConst this_val,
-                                        int argc, JSValueConst *argv)
+static JSValue js_now_plainDateTimeISO(JSContext *context, JSValueConst thisValue,
+                                        int argumentCount, JSValueConst *argumentValues)
 {
-    (void)this_val;
+    (void)thisValue;
     JSTimeSpec ts;
     int64_t year;
     int month, day, hour, minute, second, ms, us, ns;
-    char *tz_str;
+    char *timeZoneString;
 
-    tz_str = now_get_canonical_timezone(ctx, argc > 0 ? argv[0] : JS_UNDEFINED);
-    if (!tz_str)
+    timeZoneString = nowGetCanonicalTimezone(context, argumentCount > 0 ? argumentValues[0] : JS_UNDEFINED);
+    if (!timeZoneString)
         return JS_EXCEPTION;
 
-    if (now_get_system_time(ctx, &ts) < 0) {
-        js_free(ctx, tz_str);
-        return ctx->ThrowInternalError("cannot get system time");
+    if (nowGetSystemTime(context, &ts) < 0) {
+        jsFree(context, timeZoneString);
+        return context->ThrowInternalError("cannot get system time");
     }
 
-    ti_zoneddatetime_to_local(tz_str, ts.secs, (int)ts.nsecs,
+    tiZoneddatetimeToLocal(timeZoneString, ts.secs, (int)ts.nsecs,
                                &year, &month, &day,
                                &hour, &minute, &second,
                                &ms, &us, &ns);
-    js_free(ctx, tz_str);
-    return js_create_plaindatetime(ctx, (int)year, month, day,
+    jsFree(context, timeZoneString);
+    return jsCreatePlaindatetime(context, (int)year, month, day,
                                     hour, minute, second, ms, us, ns);
 }
 
 /* Temporal.Now.zonedDateTimeISO([timeZone]) */
-static JSValue js_now_zonedDateTimeISO(JSContext *ctx, JSValueConst this_val,
-                                        int argc, JSValueConst *argv)
+static JSValue js_now_zonedDateTimeISO(JSContext *context, JSValueConst thisValue,
+                                        int argumentCount, JSValueConst *argumentValues)
 {
-    (void)this_val;
+    (void)thisValue;
     JSTimeSpec ts;
     JSValue result;
-    char *tz_str;
+    char *timeZoneString;
 
-    tz_str = now_get_canonical_timezone(ctx, argc > 0 ? argv[0] : JS_UNDEFINED);
-    if (!tz_str)
+    timeZoneString = nowGetCanonicalTimezone(context, argumentCount > 0 ? argumentValues[0] : JS_UNDEFINED);
+    if (!timeZoneString)
         return JS_EXCEPTION;
 
-    if (now_get_system_time(ctx, &ts) < 0) {
-        js_free(ctx, tz_str);
-        return ctx->ThrowInternalError("cannot get system time");
+    if (nowGetSystemTime(context, &ts) < 0) {
+        jsFree(context, timeZoneString);
+        return context->ThrowInternalError("cannot get system time");
     }
 
-    result = js_create_zoneddatetime(ctx, &ts, tz_str, CAL_ISO8601);
-    js_free(ctx, tz_str);
+    result = jsCreateZoneddatetime(context, &ts, timeZoneString, CAL_ISO8601);
+    jsFree(context, timeZoneString);
     return result;
 }
 
 /* Temporal.Now.timeZoneId() */
-static JSValue js_now_timeZoneId(JSContext *ctx, JSValueConst this_val,
-                                  int argc, JSValueConst *argv)
+static JSValue js_now_timeZoneId(JSContext *context, JSValueConst thisValue,
+                                  int argumentCount, JSValueConst *argumentValues)
 {
-    (void)ctx;
-    (void)this_val;
+    (void)context;
+    (void)thisValue;
     JSValue r;
     char tz[TI_TIMEZONE_BUF_SIZE];
-    (void)argc; (void)argv;
-    ti_get_default_timezone(tz, sizeof(tz));
-    r = ctx->NewString(CString::FromArray(tz));
+    (void)argumentCount; (void)argumentValues;
+    tiGetDefaultTimezone(tz, sizeof(tz));
+    r = context->NewString(CString::FromArray(tz));
     return r;
 }
 
-static const JSCFunctionListEntry js_now_funcs[] = {
-    JS_CFUNC_DEF("instant", 0, js_now_instant),
+static const JSCFunctionListEntry jsNowFunctions[] = {
+    JS_CFUNC_DEF("instant", 0, jsNowInstant),
     JS_CFUNC_DEF("plainDateISO", 0, js_now_plainDateISO),
     JS_CFUNC_DEF("plainDateTimeISO", 0, js_now_plainDateTimeISO),
     JS_CFUNC_DEF("plainTimeISO", 0, js_now_plainTimeISO),
@@ -197,20 +197,20 @@ static const JSCFunctionListEntry js_now_funcs[] = {
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Temporal.Now", JS_PROP_CONFIGURABLE),
 };
 
-int js_add_now(JSContext *ctx, JSValue temporal_obj)
+int jsAddNow(JSContext *context, JSValue temporalObject)
 {
-    JSValue now_obj;
-    now_obj = ctx->NewObject();
-    if (JS_IsException(now_obj))
+    JSValue nowObject;
+    nowObject = context->NewObject();
+    if (JS_IsException(nowObject))
         return -1;
-    if (ctx->SetPropertyFunctionList(now_obj, js_now_funcs,
-                                    countof(js_now_funcs)) < 0) {
-        ctx->FreeValue(now_obj);
+    if (context->SetPropertyFunctionList(nowObject, jsNowFunctions,
+                                    countof(jsNowFunctions)) < 0) {
+        context->FreeValue(nowObject);
         return -1;
     }
-    if (ctx->DefinePropertyValueStr(temporal_obj, CSTR("Now"), now_obj,
+    if (context->DefinePropertyValueStr(temporalObject, CSTR("Now"), nowObject,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0) {
-        ctx->FreeValue(now_obj);
+        context->FreeValue(nowObject);
         return -1;
     }
     return 0;

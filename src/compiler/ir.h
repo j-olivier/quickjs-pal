@@ -19,7 +19,7 @@
 
 typedef RegAllocator IRAllocator;
 
-extern const IRAllocator ir_default_allocator; /* libc realloc */
+extern const IRAllocator irDefaultAllocator; /* libc realloc */
 
 #define IR_NO_REG    0xffffffffu
 #define IR_NO_LABEL  0xffffffffu
@@ -36,8 +36,8 @@ struct IRInst {
     uint32_t k;         /* constant index */
     uint32_t label;     /* branch target label */
     uint32_t callee, thisreg;
-    uint32_t args_off, argc; /* call arguments in IRFunc::args */
-    uint32_t src_pc;    /* source position (stack bytecode offset) for backtraces */
+    uint32_t argumentsOff, argumentCount; /* call arguments in IRFunc::args */
+    uint32_t sourceProgramCounter;    /* source position (stack bytecode offset) for backtraces */
 };
 
 struct IRConst {
@@ -49,32 +49,32 @@ struct IRFunc {
     IRAllocator al;
     const char *error;  /* first error, NULL if none */
 
-    IRType *reg_types; uint32_t nregs, regs_cap;
-    IRConst *consts;    uint32_t nconsts, consts_cap;
-    IRInst *insts;      uint32_t ninsts, insts_cap;
-    uint32_t *args;     uint32_t nargs, args_cap;
-    uint32_t cur_src_pc; /* stamped on every emitted instruction */
-    int64_t *label_pos; uint32_t nlabels, labels_cap; /* inst index, -1 if unbound */
+    IRType *registerTypes; uint32_t registerCount, registersCap;
+    IRConst *consts;    uint32_t nconsts, constsCap;
+    IRInst *instructions;      uint32_t ninsts, instructionsCap;
+    uint32_t *arguments;     uint32_t parameterCount, argumentsCap;
+    uint32_t currentSourceProgramCounter; /* stamped on every emitted instruction */
+    int64_t *labelPosition; uint32_t nlabels, labelsCap; /* inst index, -1 if unbound */
 
-    void init(const IRAllocator &allocator);
+    void initialize(const IRAllocator &allocator);
     void destroy();
     bool ok() const { return error == NULL; }
 
     /* registers, labels, constants; return IR_NO_REG / IR_NO_LABEL / ~0 on error */
-    uint32_t new_reg(IRType t);
-    uint32_t new_label();
+    uint32_t newRegister(IRType t);
+    uint32_t newLabel();
     bool bind(uint32_t label);            /* the next instruction is the target */
     uint32_t add_const(ConstKind kind, uint64_t payload);
 
     /* instructions; unused operands are IR_NO_REG */
     bool emit(IROp op, uint32_t a = IR_NO_REG, uint32_t b = IR_NO_REG,
               uint32_t c = IR_NO_REG);                         /* N R1 R2 R3 */
-    bool emit_imm(IROp op, uint32_t a, uint32_t b, int32_t imm); /* RI RRI */
-    bool emit_k(IROp op, uint32_t a, uint32_t b, uint32_t k);    /* RK RRK */
+    bool emitImm(IROp op, uint32_t a, uint32_t b, int32_t imm); /* RI RRI */
+    bool emitK(IROp op, uint32_t a, uint32_t b, uint32_t k);    /* RK RRK */
     bool emit_jump(IROp op, uint32_t a, uint32_t b, uint32_t label); /* J RJ RRJ */
     /* dst is IR_NO_REG for tailcall; thisreg only for callm; k only for calld */
-    bool emit_call(IROp op, uint32_t dst, uint32_t callee, uint32_t thisreg,
-                   const uint32_t *argv, uint32_t argc, uint32_t k = IR_NO_REG);
+    bool emitCall(IROp op, uint32_t destination, uint32_t callee, uint32_t thisreg,
+                   const uint32_t *argumentValues, uint32_t argumentCount, uint32_t k = IR_NO_REG);
 
     /* Encode into words (allocated with the function's allocator; free with
        ir_free_words). Fails if the IR is not well formed: unbound or
@@ -84,7 +84,7 @@ struct IRFunc {
     bool fail(const char *msg);
 };
 
-void ir_free_words(const IRAllocator &al, uint32_t *words);
+void irFreeWords(const IRAllocator &al, uint32_t *words);
 
 #ifndef JS_VM_MAX_HANDLERS
 #define JS_VM_MAX_HANDLERS 64 /* active exception handlers of one register frame */
@@ -99,12 +99,12 @@ enum {
     IR_VAL_EMPTY_STRING = 4,
 };
 
-inline uint64_t ir_val(uint32_t tag, uint32_t data)
+inline uint64_t irValue(uint32_t tag, uint32_t data)
 {
     return ((uint64_t)tag << 32) | data;
 }
 
 /* Disassembly of an IR instruction (virtual registers, labels as L<n>). */
-void ir_dump_inst(const IRFunc &f, uint32_t index, char *buf, size_t size);
+void irDumpInstruction(const IRFunc &f, uint32_t index, char *buffer, size_t size);
 
 #endif /* IR_H */

@@ -11,7 +11,7 @@
 #include "../temporal/temporal_private.h"
 #include "intl_private.h"
 
-static JSClassID js_locale_class_id;
+static JSClassID jsLocaleClassId;
 
 typedef struct {
     char *locale;
@@ -29,11 +29,11 @@ typedef struct {
     int numeric; /* -1 = undefined, 0 = false, 1 = true */
 } JSLocaleData;
 
-static void js_locale_finalizer(JSRuntime *rt, JSValue val)
+static void jsLocaleFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque(val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque(value, jsLocaleClassId);
     if (s) {
-# define FREE_FIELD(f) if (s->f) rt->Free(s->f)
+# define FREE_FIELD(f) if (s->f) runtime->Free(s->f)
         FREE_FIELD(locale);
         FREE_FIELD(baseName);
         FREE_FIELD(language);
@@ -47,67 +47,67 @@ static void js_locale_finalizer(JSRuntime *rt, JSValue val)
         FREE_FIELD(caseFirst);
         FREE_FIELD(firstDayOfWeek);
 #undef FREE_FIELD
-        rt->Free(s);
+        runtime->Free(s);
     }
 }
 
-static JSClassDef js_locale_class = {
+static JSClassDef jsLocaleClass = {
     "Locale",
-    .finalizer = js_locale_finalizer,
+    .finalizer = jsLocaleFinalizer,
 };
 
 /* --------------------------------------------------------------------- */
 /* Locale subtag validation helpers                                      */
 /* --------------------------------------------------------------------- */
 
-static int is_valid_language_subtag(const char *s)
+static int isValidLanguageSubtag(const char *s)
 {
-    int len = (int)strlen(s);
+    int length = (int)strlen(s);
     int i;
-    if (len < 2 || len > 8) return 0;
-    if (len == 4) return 0; /* 4-letter is script, not language */
-    for (i = 0; i < len; i++)
+    if (length < 2 || length > 8) return 0;
+    if (length == 4) return 0; /* 4-letter is script, not language */
+    for (i = 0; i < length; i++)
         if (!isalpha((unsigned char)s[i])) return 0;
     return 1;
 }
 
-static int is_valid_script_subtag(const char *s)
+static int isValidScriptSubtag(const char *s)
 {
-    int len = (int)strlen(s);
+    int length = (int)strlen(s);
     int i;
-    if (len != 4) return 0;
-    for (i = 0; i < len; i++)
+    if (length != 4) return 0;
+    for (i = 0; i < length; i++)
         if (!isalpha((unsigned char)s[i])) return 0;
     return 1;
 }
 
-static int is_valid_region_subtag(const char *s)
+static int isValidRegionSubtag(const char *s)
 {
-    int len = (int)strlen(s);
+    int length = (int)strlen(s);
     int i;
-    if (len == 2) {
-        for (i = 0; i < len; i++)
+    if (length == 2) {
+        for (i = 0; i < length; i++)
             if (!isalpha((unsigned char)s[i])) return 0;
         return 1;
     }
-    if (len == 3) {
-        for (i = 0; i < len; i++)
+    if (length == 3) {
+        for (i = 0; i < length; i++)
             if (!isdigit((unsigned char)s[i])) return 0;
         return 1;
     }
     return 0;
 }
 
-static int is_valid_variant_subtag(const char *s)
+static int isValidVariantSubtag(const char *s)
 {
-    int len = (int)strlen(s);
+    int length = (int)strlen(s);
     int i;
-    if (len >= 5 && len <= 8) {
-        for (i = 0; i < len; i++)
+    if (length >= 5 && length <= 8) {
+        for (i = 0; i < length; i++)
             if (!isalnum((unsigned char)s[i])) return 0;
         return 1;
     }
-    if (len == 4) {
+    if (length == 4) {
         if (!isdigit((unsigned char)s[0])) return 0;
         for (i = 1; i < 4; i++)
             if (!isalnum((unsigned char)s[i])) return 0;
@@ -116,7 +116,7 @@ static int is_valid_variant_subtag(const char *s)
     return 0;
 }
 
-static void to_title_case(char *s)
+static void toTitleCase(char *s)
 {
     if (s && s[0])
         s[0] = (char)toupper((unsigned char)s[0]);
@@ -127,7 +127,7 @@ static void to_title_case(char *s)
     }
 }
 
-static void to_upper_case(char *s)
+static void toUpperCase(char *s)
 {
     int i;
     if (s) {
@@ -136,7 +136,7 @@ static void to_upper_case(char *s)
     }
 }
 
-static void to_lower_case(char *s)
+static void toLowerCase(char *s)
 {
     int i;
     if (s) {
@@ -145,20 +145,20 @@ static void to_lower_case(char *s)
     }
 }
 
-static int cmp_str(const void *a, const void *b)
+static int compareSubtagStrings(const void *a, const void *b)
 {
     return strcmp(*(const char **)a, *(const char **)b);
 }
 
 /* Validate a Unicode locale "type" nonterminal: one or more 3-8 alphanum segments */
-static int is_valid_type(const char *s)
+static int isValidType(const char *s)
 {
-    int len = (int)strlen(s);
+    int length = (int)strlen(s);
     int i = 0;
-    if (len == 0) return 0;
-    while (i < len) {
+    if (length == 0) return 0;
+    while (i < length) {
         int seg_len = 0;
-        while (i < len && s[i] != '-') {
+        while (i < length && s[i] != '-') {
             if (!isalnum((unsigned char)s[i])) return 0;
             seg_len++;
             i++;
@@ -166,24 +166,24 @@ static int is_valid_type(const char *s)
         if (seg_len < 3 || seg_len > 8) return 0;
         if (s[i] == '-') {
             i++;
-            if (i >= len) return 0;
+            if (i >= length) return 0;
         }
     }
     return 1;
 }
 
-static int is_valid_hour_cycle(const char *s)
+static int isValidHourCycle(const char *s)
 {
     return !strcmp(s, "h11") || !strcmp(s, "h12") ||
            !strcmp(s, "h23") || !strcmp(s, "h24");
 }
 
-static int is_valid_case_first(const char *s)
+static int isValidCaseFirst(const char *s)
 {
     return !strcmp(s, "upper") || !strcmp(s, "lower") || !strcmp(s, "false");
 }
 
-static const char *weekday_to_u_value(const char *s)
+static const char *weekdayToUValue(const char *s)
 {
     if (!strcasecmp(s, "0") || !strcasecmp(s, "7")) return "sun";
     if (!strcasecmp(s, "1")) return "mon";
@@ -204,47 +204,47 @@ typedef struct {
     char *value;
 } UKeyword;
 
-static int cmp_ukeyword(const void *a, const void *b)
+static int compareUkeyword(const void *a, const void *b)
 {
     const UKeyword *ka = (const UKeyword*)a;
     const UKeyword *kb = (const UKeyword*)b;
     return strcmp(ka->key, kb->key);
 }
 
-static int locale_find_u_extension(const char *tag, int *u_start, int *u_end)
+static int localeFindUExtension(const char *tag, int *uStart, int *uEnd)
 {
-    int i = 0, len = (int)strlen(tag);
-    int in_ext = 0;
-    char ext_char = 0;
-    int saw_other_ext = 0;
-    *u_start = -1;
-    *u_end = -1;
-    while (i < len) {
+    int i = 0, length = (int)strlen(tag);
+    int inExtension = 0;
+    char extensionChar = 0;
+    int sawOtherExtension = 0;
+    *uStart = -1;
+    *uEnd = -1;
+    while (i < length) {
         int j = i;
-        while (j < len && tag[j] != '-') j++;
+        while (j < length && tag[j] != '-') j++;
         int slen = j - i;
         if (slen == 1 && isalpha((unsigned char)tag[i])) {
-            if (in_ext && ext_char == 'u' && *u_start >= 0) {
-                *u_end = i - 1;
+            if (inExtension && extensionChar == 'u' && *uStart >= 0) {
+                *uEnd = i - 1;
                 return 1;
             }
-            ext_char = tag[i];
-            in_ext = 1;
-            if (ext_char == 'u' && !saw_other_ext)
-                *u_start = i;
+            extensionChar = tag[i];
+            inExtension = 1;
+            if (extensionChar == 'u' && !sawOtherExtension)
+                *uStart = i;
             else
-                saw_other_ext = 1;
+                sawOtherExtension = 1;
         }
         i = j + 1;
     }
-    if (in_ext && ext_char == 'u' && *u_start >= 0) {
-        *u_end = len;
+    if (inExtension && extensionChar == 'u' && *uStart >= 0) {
+        *uEnd = length;
         return 1;
     }
     return 0;
 }
 
-static const char *canonicalize_keyword_value(const char *key, const char *value)
+static const char *canonicalizeKeywordValue(const char *key, const char *value)
 {
     if (!strcasecmp(key, "ca")) {
         if (!strcasecmp(value, "islamicc")) return "islamic-civil";
@@ -258,103 +258,103 @@ static const char *canonicalize_keyword_value(const char *key, const char *value
    it as a value of key per UTS35 Annex C. A value which canonicalizes to
    "true" is removed, i.e. the empty String is returned.
    Returns a newly allocated string. */
-static char *canonicalize_u_value(JSContext *ctx, const char *key, const char *value)
+static char *canonicalizeUValue(JSContext *context, const char *key, const char *value)
 {
-    char *lower = ctx->Strdup(CString::FromNul(value, CSTRING_MAX_LEN));
+    char *lower = context->Strdup(CString::FromNul(value, CSTRING_MAX_LEN));
     const char *canon;
     if (!lower)
         return NULL;
-    to_lower_case(lower);
-    canon = canonicalize_keyword_value(key, lower);
+    toLowerCase(lower);
+    canon = canonicalizeKeywordValue(key, lower);
     if (canon != lower) {
-        js_free(ctx, lower);
-        lower = ctx->Strdup(CString::FromNul(canon, CSTRING_MAX_LEN));
+        jsFree(context, lower);
+        lower = context->Strdup(CString::FromNul(canon, CSTRING_MAX_LEN));
         if (!lower)
             return NULL;
     }
     if (!strcmp(lower, "true")) {
-        js_free(ctx, lower);
-        lower = ctx->Strdup(CSTR(""));
+        jsFree(context, lower);
+        lower = context->Strdup(CSTR(""));
     }
     return lower;
 }
 
-static int locale_parse_u_keywords(JSContext *ctx, const char *u_ext, int u_len,
-                                   UKeyword *keywords, int max_kw,
+static int localeParseUKeywords(JSContext *context, const char *uExtension, int uLength,
+                                   UKeyword *keywords, int maximumKw,
                                    char **attributes)
 {
     int i = 2; /* skip "u-" */
-    int num_kw = 0;
+    int numberKw = 0;
     *attributes = NULL;
-    while (i < u_len) {
+    while (i < uLength) {
         int j = i;
-        while (j < u_len && u_ext[j] != '-') j++;
+        while (j < uLength && uExtension[j] != '-') j++;
         int slen = j - i;
-        if (slen == 2 && isalnum((unsigned char)u_ext[i]) &&
-            isalpha((unsigned char)u_ext[i+1])) {
+        if (slen == 2 && isalnum((unsigned char)uExtension[i]) &&
+            isalpha((unsigned char)uExtension[i+1])) {
             /* keyword key */
-            char key[3] = {u_ext[i], u_ext[i+1], '\0'};
+            char key[3] = {uExtension[i], uExtension[i+1], '\0'};
             i = j + 1;
             /* read value(s) */
             int vstart = i;
-            while (i < u_len) {
+            while (i < uLength) {
                 int k = i;
-                while (k < u_len && u_ext[k] != '-') k++;
+                while (k < uLength && uExtension[k] != '-') k++;
                 int vlen = k - i;
-                if (vlen == 2 && isalpha((unsigned char)u_ext[i]) &&
-                    (isalpha((unsigned char)u_ext[i+1]) || isdigit((unsigned char)u_ext[i+1])))
+                if (vlen == 2 && isalpha((unsigned char)uExtension[i]) &&
+                    (isalpha((unsigned char)uExtension[i+1]) || isdigit((unsigned char)uExtension[i+1])))
                     break; /* next keyword key */
                 i = k + 1;
             }
             {
                 int k;
-                int already_seen = 0;
-                for (k = 0; k < num_kw; k++) {
+                int alreadySeen = 0;
+                for (k = 0; k < numberKw; k++) {
                     if (!strcmp(keywords[k].key, key)) {
-                        already_seen = 1;
+                        alreadySeen = 1;
                         break;
                     }
                 }
-                if (!already_seen && num_kw < max_kw) {
-                    keywords[num_kw].key = ctx->Strdup(CString::FromNul(key, CSTRING_MAX_LEN));
+                if (!alreadySeen && numberKw < maximumKw) {
+                    keywords[numberKw].key = context->Strdup(CString::FromNul(key, CSTRING_MAX_LEN));
                     {
-                        int vlen = i - vstart - (i < u_len ? 1 : 0);
+                        int vlen = i - vstart - (i < uLength ? 1 : 0);
                         if (vlen < 0) vlen = 0;
-                        if (vlen > 0 && u_ext[vstart + vlen - 1] == '-') vlen--;
-                        keywords[num_kw].value = (char*)js_malloc(ctx, (size_t)vlen + 1);
-                        if (keywords[num_kw].value) {
+                        if (vlen > 0 && uExtension[vstart + vlen - 1] == '-') vlen--;
+                        keywords[numberKw].value = (char*)jsMalloc(context, (size_t)vlen + 1);
+                        if (keywords[numberKw].value) {
                             const char *cval;
-                            memcpy(keywords[num_kw].value, u_ext + vstart, (size_t)vlen);
-                            keywords[num_kw].value[vlen] = '\0';
-                            cval = canonicalize_keyword_value(key, keywords[num_kw].value);
-                            if (cval != keywords[num_kw].value) {
-                                js_free(ctx, keywords[num_kw].value);
-                                keywords[num_kw].value = ctx->Strdup(CString::FromNul(cval, CSTRING_MAX_LEN));
+                            memcpy(keywords[numberKw].value, uExtension + vstart, (size_t)vlen);
+                            keywords[numberKw].value[vlen] = '\0';
+                            cval = canonicalizeKeywordValue(key, keywords[numberKw].value);
+                            if (cval != keywords[numberKw].value) {
+                                jsFree(context, keywords[numberKw].value);
+                                keywords[numberKw].value = context->Strdup(CString::FromNul(cval, CSTRING_MAX_LEN));
                             }
                         }
                     }
-                    num_kw++;
+                    numberKw++;
                 }
             }
         } else if (slen >= 3 && slen <= 8) {
             /* attribute */
             int alen = j - i;
             if (!*attributes) {
-                *attributes = (char*)js_malloc(ctx, (size_t)alen + 1);
+                *attributes = (char*)jsMalloc(context, (size_t)alen + 1);
                 if (*attributes) {
-                    memcpy(*attributes, u_ext + i, (size_t)alen);
+                    memcpy(*attributes, uExtension + i, (size_t)alen);
                     (*attributes)[alen] = '\0';
                 }
             } else {
                 int old_len = (int)strlen(*attributes);
-                char *new_attr = (char*)js_malloc(ctx, (size_t)old_len + 1 + (size_t)alen + 1);
-                if (new_attr) {
-                    memcpy(new_attr, *attributes, (size_t)old_len);
-                    new_attr[old_len] = '-';
-                    memcpy(new_attr + old_len + 1, u_ext + i, (size_t)alen);
-                    new_attr[old_len + 1 + alen] = '\0';
-                    js_free(ctx, *attributes);
-                    *attributes = new_attr;
+                char *newAttribute = (char*)jsMalloc(context, (size_t)old_len + 1 + (size_t)alen + 1);
+                if (newAttribute) {
+                    memcpy(newAttribute, *attributes, (size_t)old_len);
+                    newAttribute[old_len] = '-';
+                    memcpy(newAttribute + old_len + 1, uExtension + i, (size_t)alen);
+                    newAttribute[old_len + 1 + alen] = '\0';
+                    jsFree(context, *attributes);
+                    *attributes = newAttribute;
                 }
             }
             i = j + 1;
@@ -362,15 +362,15 @@ static int locale_parse_u_keywords(JSContext *ctx, const char *u_ext, int u_len,
             i = j + 1;
         }
     }
-    return num_kw;
+    return numberKw;
 }
 
 /* Manual split of base name by '-' without strtok */
-static int locale_split_subtags(char *buf, char **subtags, int max_subtags)
+static int localeSplitSubtags(char *buffer, char **subtags, int maximumSubtags)
 {
     int n = 0;
-    char *p = buf;
-    while (*p && n < max_subtags) {
+    char *p = buffer;
+    while (*p && n < maximumSubtags) {
         char *start = p;
         while (*p && *p != '-') p++;
         subtags[n] = start;
@@ -383,49 +383,49 @@ static int locale_split_subtags(char *buf, char **subtags, int max_subtags)
     return n;
 }
 
-static char *locale_build_locale_from_options(JSContext *ctx, const char *canonical,
+static char *localeBuildLocaleFromOptions(JSContext *context, const char *canonical,
                                                JSValueConst options, JSLocaleData *out)
 {
     DynBuf db;
     char *baseName = NULL;
     char *result = NULL;
     char *language = NULL, *script = NULL, *region = NULL, *variants = NULL;
-    char *u_ext_str = NULL;
-    char *u_attributes = NULL;
-    char *ext_suffix = NULL;
+    char *uExtensionString = NULL;
+    char *uAttributes = NULL;
+    char *extensionSuffix = NULL;
     char *subtags[16];
-    int n_subtags = 0;
-    UKeyword u_keywords[16];
-    int num_u_keywords = 0;
-    int u_start = -1, u_end = -1;
-    int i, has_u = 0;
-    JSValue val;
+    int nSubtags = 0;
+    UKeyword uKeywords[16];
+    int numberUKeywords = 0;
+    int uStart = -1, uEnd = -1;
+    int i, hasU = 0;
+    JSValue value;
     const char *str;
 
-    js_intl_dbuf_init(ctx, &db);
+    jsIntlDynamicBufferInitialize(context, &db);
 
     memset(out, 0, sizeof(*out));
     out->numeric = -1;
-    memset(u_keywords, 0, sizeof(u_keywords));
+    memset(uKeywords, 0, sizeof(uKeywords));
 
     /* 1. Extract base name and existing u-extension */
-    has_u = locale_find_u_extension(canonical, &u_start, &u_end);
-    if (has_u) {
-        baseName = (char*)js_malloc(ctx, (size_t)u_start);
+    hasU = localeFindUExtension(canonical, &uStart, &uEnd);
+    if (hasU) {
+        baseName = (char*)jsMalloc(context, (size_t)uStart);
         if (baseName) {
-            memcpy(baseName, canonical, (size_t)u_start - 1);
-            baseName[u_start - 1] = '\0';
+            memcpy(baseName, canonical, (size_t)uStart - 1);
+            baseName[uStart - 1] = '\0';
         }
-        u_ext_str = (char*)js_malloc(ctx, (size_t)(u_end - u_start) + 1);
-        if (u_ext_str) {
-            memcpy(u_ext_str, canonical + u_start, (size_t)(u_end - u_start));
-            u_ext_str[u_end - u_start] = '\0';
+        uExtensionString = (char*)jsMalloc(context, (size_t)(uEnd - uStart) + 1);
+        if (uExtensionString) {
+            memcpy(uExtensionString, canonical + uStart, (size_t)(uEnd - uStart));
+            uExtensionString[uEnd - uStart] = '\0';
         }
-        if (u_ext_str)
-            num_u_keywords = locale_parse_u_keywords(ctx, u_ext_str, (int)strlen(u_ext_str),
-                                                      u_keywords, 16, &u_attributes);
+        if (uExtensionString)
+            numberUKeywords = localeParseUKeywords(context, uExtensionString, (int)strlen(uExtensionString),
+                                                      uKeywords, 16, &uAttributes);
     } else {
-        baseName = ctx->Strdup(CString::FromNul(canonical, CSTRING_MAX_LEN));
+        baseName = context->Strdup(CString::FromNul(canonical, CSTRING_MAX_LEN));
     }
 
     if (!baseName)
@@ -433,145 +433,145 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
 
     /* 2. Parse baseName into components and set defaults */
     {
-        char buf[256];
-        int idx;
-        int ext_start = -1;
-        pstrcpy(buf, sizeof(buf), baseName);
-        n_subtags = locale_split_subtags(buf, subtags, 16);
-        for (i = 0; i < n_subtags; i++)
-            subtags[i] = ctx->Strdup(CString::FromNul(subtags[i], CSTRING_MAX_LEN));
+        char buffer[256];
+        int index;
+        int extensionStart = -1;
+        pstrcpy(buffer, sizeof(buffer), baseName);
+        nSubtags = localeSplitSubtags(buffer, subtags, 16);
+        for (i = 0; i < nSubtags; i++)
+            subtags[i] = context->Strdup(CString::FromNul(subtags[i], CSTRING_MAX_LEN));
         /* find first extension singleton (length 1 alpha) */
-        for (i = 1; i < n_subtags; i++) {
+        for (i = 1; i < nSubtags; i++) {
             if (strlen(subtags[i]) == 1 && isalpha((unsigned char)subtags[i][0])) {
-                ext_start = i;
+                extensionStart = i;
                 break;
             }
         }
         /* Save extension suffix from canonical */
-        if (ext_start >= 0 && !has_u) {
+        if (extensionStart >= 0 && !hasU) {
             /* find position of first extension in canonical */
-            int canon_len = (int)strlen(canonical);
-            int pos = 0, subtag_idx = 0;
-            while (pos < canon_len && subtag_idx < ext_start) {
-                int dash = pos;
-                while (dash < canon_len && canonical[dash] != '-') dash++;
-                subtag_idx++;
-                pos = dash + 1;
+            int canonLength = (int)strlen(canonical);
+            int position = 0, subtagIndex = 0;
+            while (position < canonLength && subtagIndex < extensionStart) {
+                int dash = position;
+                while (dash < canonLength && canonical[dash] != '-') dash++;
+                subtagIndex++;
+                position = dash + 1;
             }
-            if (pos <= canon_len) {
-                ext_suffix = ctx->Strdup(CString::FromNul(canonical + pos - 1, CSTRING_MAX_LEN)); /* include leading dash */
+            if (position <= canonLength) {
+                extensionSuffix = context->Strdup(CString::FromNul(canonical + position - 1, CSTRING_MAX_LEN)); /* include leading dash */
             }
         }
-        if (n_subtags > 0) language = ctx->Strdup(CString::FromNul(subtags[0], CSTRING_MAX_LEN));
-        idx = 1;
-        if (idx < n_subtags && (ext_start < 0 || idx < ext_start) && strlen(subtags[idx]) == 4 &&
-            isalpha((unsigned char)subtags[idx][0]) &&
-            isalpha((unsigned char)subtags[idx][1]) &&
-            isalpha((unsigned char)subtags[idx][2]) &&
-            isalpha((unsigned char)subtags[idx][3])) {
-            script = ctx->Strdup(CString::FromNul(subtags[idx], CSTRING_MAX_LEN));
-            to_title_case(script);
-            idx++;
+        if (nSubtags > 0) language = context->Strdup(CString::FromNul(subtags[0], CSTRING_MAX_LEN));
+        index = 1;
+        if (index < nSubtags && (extensionStart < 0 || index < extensionStart) && strlen(subtags[index]) == 4 &&
+            isalpha((unsigned char)subtags[index][0]) &&
+            isalpha((unsigned char)subtags[index][1]) &&
+            isalpha((unsigned char)subtags[index][2]) &&
+            isalpha((unsigned char)subtags[index][3])) {
+            script = context->Strdup(CString::FromNul(subtags[index], CSTRING_MAX_LEN));
+            toTitleCase(script);
+            index++;
         }
-        if (idx < n_subtags && (ext_start < 0 || idx < ext_start) && (strlen(subtags[idx]) == 2 || strlen(subtags[idx]) == 3)) {
-            int is_region = 1;
+        if (index < nSubtags && (extensionStart < 0 || index < extensionStart) && (strlen(subtags[index]) == 2 || strlen(subtags[index]) == 3)) {
+            int isRegion = 1;
             int j;
-            for (j = 0; j < (int)strlen(subtags[idx]); j++) {
-                if (strlen(subtags[idx]) == 2 && !isalpha((unsigned char)subtags[idx][j])) is_region = 0;
-                if (strlen(subtags[idx]) == 3 && !isdigit((unsigned char)subtags[idx][j])) is_region = 0;
+            for (j = 0; j < (int)strlen(subtags[index]); j++) {
+                if (strlen(subtags[index]) == 2 && !isalpha((unsigned char)subtags[index][j])) isRegion = 0;
+                if (strlen(subtags[index]) == 3 && !isdigit((unsigned char)subtags[index][j])) isRegion = 0;
             }
-            if (is_region) {
-                region = ctx->Strdup(CString::FromNul(subtags[idx], CSTRING_MAX_LEN));
-                to_upper_case(region);
-                idx++;
+            if (isRegion) {
+                region = context->Strdup(CString::FromNul(subtags[index], CSTRING_MAX_LEN));
+                toUpperCase(region);
+                index++;
             }
         }
-        if (idx < n_subtags && (ext_start < 0 || idx < ext_start)) {
+        if (index < nSubtags && (extensionStart < 0 || index < extensionStart)) {
             int vlen = 0;
             int j;
-            int num_variants = ext_start < 0 ? n_subtags - idx : ext_start - idx;
+            int numberVariants = extensionStart < 0 ? nSubtags - index : extensionStart - index;
             /* sort variants lexicographically */
-            if (num_variants > 1)
-                qsort(&subtags[idx], (size_t)num_variants, sizeof(char *), cmp_str);
-            for (j = idx; j < idx + num_variants; j++) vlen += (int)strlen(subtags[j]) + 1;
-            variants = (char*)js_malloc(ctx, (size_t)vlen);
+            if (numberVariants > 1)
+                qsort(&subtags[index], (size_t)numberVariants, sizeof(char *), compareSubtagStrings);
+            for (j = index; j < index + numberVariants; j++) vlen += (int)strlen(subtags[j]) + 1;
+            variants = (char*)jsMalloc(context, (size_t)vlen);
             if (variants) {
                 variants[0] = '\0';
-                for (j = idx; j < idx + num_variants; j++) {
-                    if (j > idx) pstrcat(variants, vlen, "-");
+                for (j = index; j < index + numberVariants; j++) {
+                    if (j > index) pstrcat(variants, vlen, "-");
                     pstrcat(variants, vlen, subtags[j]);
                 }
-                to_lower_case(variants);
+                toLowerCase(variants);
             }
         }
-        for (i = 0; i < n_subtags; i++)
-            js_free(ctx, subtags[i]);
-        n_subtags = 0;
+        for (i = 0; i < nSubtags; i++)
+            jsFree(context, subtags[i]);
+        nSubtags = 0;
     }
 
     /* 3. Read language option */
-    val = ctx->GetPropertyStr(options, CSTR("language"));
-    if (JS_IsException(val)) goto fail;
-    if (!JS_IsUndefined(val)) {
-        str = ctx->ToCStringNZ(val);
-        ctx->FreeValue(val);
+    value = context->GetPropertyStr(options, CSTR("language"));
+    if (JS_IsException(value)) goto fail;
+    if (!JS_IsUndefined(value)) {
+        str = context->ToCStringNZ(value);
+        context->FreeValue(value);
         if (!str) goto fail;
-        if (!is_valid_language_subtag(str)) {
-            ctx->FreeCString(str);
-            ctx->ThrowRangeError("invalid language subtag");
+        if (!isValidLanguageSubtag(str)) {
+            context->FreeCString(str);
+            context->ThrowRangeError("invalid language subtag");
             goto fail;
         }
-        js_free(ctx, language);
-        language = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
-        ctx->FreeCString(str);
+        jsFree(context, language);
+        language = context->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
+        context->FreeCString(str);
     }
 
     /* 4. Read script option */
-    val = ctx->GetPropertyStr(options, CSTR("script"));
-    if (JS_IsException(val)) goto fail;
-    if (!JS_IsUndefined(val)) {
-        str = ctx->ToCStringNZ(val);
-        ctx->FreeValue(val);
+    value = context->GetPropertyStr(options, CSTR("script"));
+    if (JS_IsException(value)) goto fail;
+    if (!JS_IsUndefined(value)) {
+        str = context->ToCStringNZ(value);
+        context->FreeValue(value);
         if (!str) goto fail;
-        if (!is_valid_script_subtag(str)) {
-            ctx->FreeCString(str);
-            ctx->ThrowRangeError("invalid script subtag");
+        if (!isValidScriptSubtag(str)) {
+            context->FreeCString(str);
+            context->ThrowRangeError("invalid script subtag");
             goto fail;
         }
-        js_free(ctx, script);
-        script = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
-        to_title_case(script);
-        ctx->FreeCString(str);
+        jsFree(context, script);
+        script = context->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
+        toTitleCase(script);
+        context->FreeCString(str);
     }
 
     /* 5. Read region option */
-    val = ctx->GetPropertyStr(options, CSTR("region"));
-    if (JS_IsException(val)) goto fail;
-    if (!JS_IsUndefined(val)) {
-        str = ctx->ToCStringNZ(val);
-        ctx->FreeValue(val);
+    value = context->GetPropertyStr(options, CSTR("region"));
+    if (JS_IsException(value)) goto fail;
+    if (!JS_IsUndefined(value)) {
+        str = context->ToCStringNZ(value);
+        context->FreeValue(value);
         if (!str) goto fail;
-        if (!is_valid_region_subtag(str)) {
-            ctx->FreeCString(str);
-            ctx->ThrowRangeError("invalid region subtag");
+        if (!isValidRegionSubtag(str)) {
+            context->FreeCString(str);
+            context->ThrowRangeError("invalid region subtag");
             goto fail;
         }
-        js_free(ctx, region);
-        region = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
-        to_upper_case(region);
-        ctx->FreeCString(str);
+        jsFree(context, region);
+        region = context->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
+        toUpperCase(region);
+        context->FreeCString(str);
     }
 
     /* 6. Read variants option */
-    val = ctx->GetPropertyStr(options, CSTR("variants"));
-    if (JS_IsException(val)) goto fail;
-    if (!JS_IsUndefined(val)) {
-        str = ctx->ToCStringNZ(val);
-        ctx->FreeValue(val);
+    value = context->GetPropertyStr(options, CSTR("variants"));
+    if (JS_IsException(value)) goto fail;
+    if (!JS_IsUndefined(value)) {
+        str = context->ToCStringNZ(value);
+        context->FreeValue(value);
         if (!str) goto fail;
         if (strlen(str) == 0) {
-            ctx->FreeCString(str);
-            ctx->ThrowRangeError("invalid variants");
+            context->FreeCString(str);
+            context->ThrowRangeError("invalid variants");
             goto fail;
         }
         {
@@ -579,20 +579,20 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
             char *vsubtags[16];
             int vn;
             pstrcpy(vbuf, sizeof(vbuf), str);
-            vn = locale_split_subtags(vbuf, vsubtags, 16);
+            vn = localeSplitSubtags(vbuf, vsubtags, 16);
             {
-                int dash_count = 0;
-                for (i = 0; str[i]; i++) if (str[i] == '-') dash_count++;
-                if ((vn == 0 && dash_count > 0) || (vn > 0 && dash_count != vn - 1)) {
-                    ctx->FreeCString(str);
-                    ctx->ThrowRangeError("invalid variant subtag");
+                int dashCount = 0;
+                for (i = 0; str[i]; i++) if (str[i] == '-') dashCount++;
+                if ((vn == 0 && dashCount > 0) || (vn > 0 && dashCount != vn - 1)) {
+                    context->FreeCString(str);
+                    context->ThrowRangeError("invalid variant subtag");
                     goto fail;
                 }
             }
             for (i = 0; i < vn; i++) {
-                if (!is_valid_variant_subtag(vsubtags[i])) {
-                    ctx->FreeCString(str);
-                    ctx->ThrowRangeError("invalid variant subtag");
+                if (!isValidVariantSubtag(vsubtags[i])) {
+                    context->FreeCString(str);
+                    context->ThrowRangeError("invalid variant subtag");
                     goto fail;
                 }
             }
@@ -601,491 +601,491 @@ static char *locale_build_locale_from_options(JSContext *ctx, const char *canoni
                 int j;
                 for (j = i + 1; j < vn; j++) {
                     if (!strcasecmp(vsubtags[i], vsubtags[j])) {
-                        ctx->FreeCString(str);
-                        ctx->ThrowRangeError("duplicate variant subtag");
+                        context->FreeCString(str);
+                        context->ThrowRangeError("duplicate variant subtag");
                         goto fail;
                     }
                 }
             }
             /* sort variants lexicographically */
-            qsort(vsubtags, (size_t)vn, sizeof(char *), cmp_str);
+            qsort(vsubtags, (size_t)vn, sizeof(char *), compareSubtagStrings);
             {
                 int j, vlen = 0;
                 for (j = 0; j < vn; j++) vlen += (int)strlen(vsubtags[j]) + 1;
-                js_free(ctx, variants);
-                variants = (char*)js_malloc(ctx, (size_t)vlen);
+                jsFree(context, variants);
+                variants = (char*)jsMalloc(context, (size_t)vlen);
                 if (variants) {
                     variants[0] = '\0';
                     for (j = 0; j < vn; j++) {
                         if (j > 0) pstrcat(variants, vlen, "-");
                         pstrcat(variants, vlen, vsubtags[j]);
                     }
-                    to_lower_case(variants);
+                    toLowerCase(variants);
                 }
             }
         }
-        ctx->FreeCString(str);
+        context->FreeCString(str);
     }
 
     /* 7. Rebuild baseName */
-    if (language) dbuf_putstr(&db, language);
+    if (language) dynamicBufferPutstr(&db, language);
     if (script) {
-        dbuf_putc(&db, (uint8_t)'-');
-        dbuf_putstr(&db, script);
+        dynamicBufferPutc(&db, (uint8_t)'-');
+        dynamicBufferPutstr(&db, script);
     }
     if (region) {
-        dbuf_putc(&db, (uint8_t)'-');
-        dbuf_putstr(&db, region);
+        dynamicBufferPutc(&db, (uint8_t)'-');
+        dynamicBufferPutstr(&db, region);
     }
     if (variants) {
-        dbuf_putc(&db, (uint8_t)'-');
-        dbuf_putstr(&db, variants);
+        dynamicBufferPutc(&db, (uint8_t)'-');
+        dynamicBufferPutstr(&db, variants);
     }
-    dbuf_putc(&db, '\0');
+    dynamicBufferPutc(&db, '\0');
     {
-        char *new_base = ctx->Strdup(CString::FromNul((const char *)db.buf, CSTRING_MAX_LEN));
-        js_free(ctx, baseName);
-        baseName = new_base;
+        char *newBase = context->Strdup(CString::FromNul((const char *)db.buffer, CSTRING_MAX_LEN));
+        jsFree(context, baseName);
+        baseName = newBase;
     }
     db.size = 0;
 
     /* 8. Read and validate unicode extension options */
     {
         /* calendar */
-        val = ctx->GetPropertyStr(options, CSTR("calendar"));
-        if (JS_IsException(val)) goto fail;
-        if (!JS_IsUndefined(val)) {
-            str = ctx->ToCStringNZ(val);
-ctx->FreeValue(val);
+        value = context->GetPropertyStr(options, CSTR("calendar"));
+        if (JS_IsException(value)) goto fail;
+        if (!JS_IsUndefined(value)) {
+            str = context->ToCStringNZ(value);
+context->FreeValue(value);
 if (!str) goto fail;
-            if (!is_valid_type(str)) {
-                ctx->FreeCString(str);
-                ctx->ThrowRangeError("invalid calendar");
+            if (!isValidType(str)) {
+                context->FreeCString(str);
+                context->ThrowRangeError("invalid calendar");
                 goto fail;
             }
             {
-                const char *cal_val_raw = canonicalize_keyword_value("ca", str);
-                char *cal_val = canonicalize_u_value(ctx, "ca", cal_val_raw);
-                if (!cal_val) {
-                    ctx->FreeCString(str);
+                const char *calendarValueRaw = canonicalizeKeywordValue("ca", str);
+                char *calendarValue = canonicalizeUValue(context, "ca", calendarValueRaw);
+                if (!calendarValue) {
+                    context->FreeCString(str);
                     goto fail;
                 }
                 /* replace or add keyword */
-                for (i = 0; i < num_u_keywords; i++) {
-                    if (!strcmp(u_keywords[i].key, "ca")) {
-                        js_free(ctx, u_keywords[i].value);
-                        u_keywords[i].value = ctx->Strdup(CString::FromNul(cal_val, CSTRING_MAX_LEN));
+                for (i = 0; i < numberUKeywords; i++) {
+                    if (!strcmp(uKeywords[i].key, "ca")) {
+                        jsFree(context, uKeywords[i].value);
+                        uKeywords[i].value = context->Strdup(CString::FromNul(calendarValue, CSTRING_MAX_LEN));
                         break;
                     }
                 }
-                if (i == num_u_keywords && num_u_keywords < 16) {
-                    u_keywords[num_u_keywords].key = ctx->Strdup(CSTR("ca"));
-                    u_keywords[num_u_keywords].value = ctx->Strdup(CString::FromNul(cal_val, CSTRING_MAX_LEN));
-                    num_u_keywords++;
+                if (i == numberUKeywords && numberUKeywords < 16) {
+                    uKeywords[numberUKeywords].key = context->Strdup(CSTR("ca"));
+                    uKeywords[numberUKeywords].value = context->Strdup(CString::FromNul(calendarValue, CSTRING_MAX_LEN));
+                    numberUKeywords++;
                 }
-                js_free(ctx, out->calendar);
-                out->calendar = ctx->Strdup(CString::FromNul(cal_val, CSTRING_MAX_LEN));
-                js_free(ctx, cal_val);
-                ctx->FreeCString(str);
+                jsFree(context, out->calendar);
+                out->calendar = context->Strdup(CString::FromNul(calendarValue, CSTRING_MAX_LEN));
+                jsFree(context, calendarValue);
+                context->FreeCString(str);
             }
         }
 
         /* collation */
-        val = ctx->GetPropertyStr(options, CSTR("collation"));
-        if (JS_IsException(val)) goto fail;
-        if (!JS_IsUndefined(val)) {
-            str = ctx->ToCStringNZ(val);
-ctx->FreeValue(val);
+        value = context->GetPropertyStr(options, CSTR("collation"));
+        if (JS_IsException(value)) goto fail;
+        if (!JS_IsUndefined(value)) {
+            str = context->ToCStringNZ(value);
+context->FreeValue(value);
 if (!str) goto fail;
-            if (!is_valid_type(str)) {
-                ctx->FreeCString(str);
-                ctx->ThrowRangeError("invalid collation");
+            if (!isValidType(str)) {
+                context->FreeCString(str);
+                context->ThrowRangeError("invalid collation");
                 goto fail;
             }
-            if (!is_valid_type(str)) {
-                ctx->FreeCString(str);
-                ctx->ThrowRangeError("invalid collation");
+            if (!isValidType(str)) {
+                context->FreeCString(str);
+                context->ThrowRangeError("invalid collation");
                 goto fail;
             }
             {
-                char *co_val = canonicalize_u_value(ctx, "co", str);
-                if (!co_val) {
-                    ctx->FreeCString(str);
+                char *coValue = canonicalizeUValue(context, "co", str);
+                if (!coValue) {
+                    context->FreeCString(str);
                     goto fail;
                 }
-                for (i = 0; i < num_u_keywords; i++) {
-                    if (!strcmp(u_keywords[i].key, "co")) {
-                        js_free(ctx, u_keywords[i].value);
-                        u_keywords[i].value = ctx->Strdup(CString::FromNul(co_val, CSTRING_MAX_LEN));
+                for (i = 0; i < numberUKeywords; i++) {
+                    if (!strcmp(uKeywords[i].key, "co")) {
+                        jsFree(context, uKeywords[i].value);
+                        uKeywords[i].value = context->Strdup(CString::FromNul(coValue, CSTRING_MAX_LEN));
                         break;
                     }
                 }
-                if (i == num_u_keywords && num_u_keywords < 16) {
-                    u_keywords[num_u_keywords].key = ctx->Strdup(CSTR("co"));
-                    u_keywords[num_u_keywords].value = ctx->Strdup(CString::FromNul(co_val, CSTRING_MAX_LEN));
-                    num_u_keywords++;
+                if (i == numberUKeywords && numberUKeywords < 16) {
+                    uKeywords[numberUKeywords].key = context->Strdup(CSTR("co"));
+                    uKeywords[numberUKeywords].value = context->Strdup(CString::FromNul(coValue, CSTRING_MAX_LEN));
+                    numberUKeywords++;
                 }
-                js_free(ctx, out->collation);
-                out->collation = ctx->Strdup(CString::FromNul(co_val, CSTRING_MAX_LEN));
-                js_free(ctx, co_val);
+                jsFree(context, out->collation);
+                out->collation = context->Strdup(CString::FromNul(coValue, CSTRING_MAX_LEN));
+                jsFree(context, coValue);
             }
-            ctx->FreeCString(str);
+            context->FreeCString(str);
         }
 
         /* firstDayOfWeek */
-        val = ctx->GetPropertyStr(options, CSTR("firstDayOfWeek"));
-        if (JS_IsException(val)) goto fail;
-        if (!JS_IsUndefined(val)) {
-            str = ctx->ToCStringNZ(val);
-ctx->FreeValue(val);
+        value = context->GetPropertyStr(options, CSTR("firstDayOfWeek"));
+        if (JS_IsException(value)) goto fail;
+        if (!JS_IsUndefined(value)) {
+            str = context->ToCStringNZ(value);
+context->FreeValue(value);
 if (!str) goto fail;
             {
-                const char *fw_val = weekday_to_u_value(str);
-                char *fw_canon = NULL;
-                if (!fw_val) {
+                const char *fwValue = weekdayToUValue(str);
+                char *fwCanon = NULL;
+                if (!fwValue) {
                     /* not a weekday name, validate as type */
-                    if (!is_valid_type(str)) {
-                        ctx->FreeCString(str);
-                        ctx->ThrowRangeError("invalid firstDayOfWeek");
+                    if (!isValidType(str)) {
+                        context->FreeCString(str);
+                        context->ThrowRangeError("invalid firstDayOfWeek");
                         goto fail;
                     }
-                    fw_canon = canonicalize_u_value(ctx, "fw", str);
-                    if (!fw_canon) {
-                        ctx->FreeCString(str);
+                    fwCanon = canonicalizeUValue(context, "fw", str);
+                    if (!fwCanon) {
+                        context->FreeCString(str);
                         goto fail;
                     }
-                    fw_val = fw_canon;
+                    fwValue = fwCanon;
                 }
-                for (i = 0; i < num_u_keywords; i++) {
-                    if (!strcmp(u_keywords[i].key, "fw")) {
-                        js_free(ctx, u_keywords[i].value);
-                        u_keywords[i].value = ctx->Strdup(CString::FromNul(fw_val, CSTRING_MAX_LEN));
+                for (i = 0; i < numberUKeywords; i++) {
+                    if (!strcmp(uKeywords[i].key, "fw")) {
+                        jsFree(context, uKeywords[i].value);
+                        uKeywords[i].value = context->Strdup(CString::FromNul(fwValue, CSTRING_MAX_LEN));
                         break;
                     }
                 }
-                if (i == num_u_keywords && num_u_keywords < 16) {
-                    u_keywords[num_u_keywords].key = ctx->Strdup(CSTR("fw"));
-                    u_keywords[num_u_keywords].value = ctx->Strdup(CString::FromNul(fw_val, CSTRING_MAX_LEN));
-                    num_u_keywords++;
+                if (i == numberUKeywords && numberUKeywords < 16) {
+                    uKeywords[numberUKeywords].key = context->Strdup(CSTR("fw"));
+                    uKeywords[numberUKeywords].value = context->Strdup(CString::FromNul(fwValue, CSTRING_MAX_LEN));
+                    numberUKeywords++;
                 }
-                js_free(ctx, out->firstDayOfWeek);
-                out->firstDayOfWeek = ctx->Strdup(CString::FromNul(fw_val, CSTRING_MAX_LEN));
-                js_free(ctx, fw_canon);
+                jsFree(context, out->firstDayOfWeek);
+                out->firstDayOfWeek = context->Strdup(CString::FromNul(fwValue, CSTRING_MAX_LEN));
+                jsFree(context, fwCanon);
             }
-            ctx->FreeCString(str);
+            context->FreeCString(str);
         }
 
         /* hourCycle */
-        val = ctx->GetPropertyStr(options, CSTR("hourCycle"));
-        if (JS_IsException(val)) goto fail;
-        if (!JS_IsUndefined(val)) {
-            str = ctx->ToCStringNZ(val);
-ctx->FreeValue(val);
+        value = context->GetPropertyStr(options, CSTR("hourCycle"));
+        if (JS_IsException(value)) goto fail;
+        if (!JS_IsUndefined(value)) {
+            str = context->ToCStringNZ(value);
+context->FreeValue(value);
 if (!str) goto fail;
-            if (!is_valid_hour_cycle(str)) {
-                ctx->FreeCString(str);
-                ctx->ThrowRangeError("invalid hourCycle");
+            if (!isValidHourCycle(str)) {
+                context->FreeCString(str);
+                context->ThrowRangeError("invalid hourCycle");
                 goto fail;
             }
-            for (i = 0; i < num_u_keywords; i++) {
-                if (!strcmp(u_keywords[i].key, "hc")) {
-                    js_free(ctx, u_keywords[i].value);
-                    u_keywords[i].value = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
+            for (i = 0; i < numberUKeywords; i++) {
+                if (!strcmp(uKeywords[i].key, "hc")) {
+                    jsFree(context, uKeywords[i].value);
+                    uKeywords[i].value = context->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
                     break;
                 }
             }
-            if (i == num_u_keywords && num_u_keywords < 16) {
-                u_keywords[num_u_keywords].key = ctx->Strdup(CSTR("hc"));
-                u_keywords[num_u_keywords].value = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
-                num_u_keywords++;
+            if (i == numberUKeywords && numberUKeywords < 16) {
+                uKeywords[numberUKeywords].key = context->Strdup(CSTR("hc"));
+                uKeywords[numberUKeywords].value = context->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
+                numberUKeywords++;
             }
-            out->hourCycle = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
-            ctx->FreeCString(str);
+            out->hourCycle = context->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
+            context->FreeCString(str);
         }
 
         /* caseFirst */
-        val = ctx->GetPropertyStr(options, CSTR("caseFirst"));
-        if (JS_IsException(val)) goto fail;
-        if (!JS_IsUndefined(val)) {
-            str = ctx->ToCStringNZ(val);
-ctx->FreeValue(val);
+        value = context->GetPropertyStr(options, CSTR("caseFirst"));
+        if (JS_IsException(value)) goto fail;
+        if (!JS_IsUndefined(value)) {
+            str = context->ToCStringNZ(value);
+context->FreeValue(value);
 if (!str) goto fail;
-            if (!is_valid_case_first(str)) {
-                ctx->FreeCString(str);
-                ctx->ThrowRangeError("invalid caseFirst");
+            if (!isValidCaseFirst(str)) {
+                context->FreeCString(str);
+                context->ThrowRangeError("invalid caseFirst");
                 goto fail;
             }
-            for (i = 0; i < num_u_keywords; i++) {
-                if (!strcmp(u_keywords[i].key, "kf")) {
-                    js_free(ctx, u_keywords[i].value);
-                    u_keywords[i].value = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
+            for (i = 0; i < numberUKeywords; i++) {
+                if (!strcmp(uKeywords[i].key, "kf")) {
+                    jsFree(context, uKeywords[i].value);
+                    uKeywords[i].value = context->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
                     break;
                 }
             }
-            if (i == num_u_keywords && num_u_keywords < 16) {
-                u_keywords[num_u_keywords].key = ctx->Strdup(CSTR("kf"));
-                u_keywords[num_u_keywords].value = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
-                num_u_keywords++;
+            if (i == numberUKeywords && numberUKeywords < 16) {
+                uKeywords[numberUKeywords].key = context->Strdup(CSTR("kf"));
+                uKeywords[numberUKeywords].value = context->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
+                numberUKeywords++;
             }
-            out->caseFirst = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
-            ctx->FreeCString(str);
+            out->caseFirst = context->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
+            context->FreeCString(str);
         }
 
         /* numeric */
-        val = ctx->GetPropertyStr(options, CSTR("numeric"));
-        if (JS_IsException(val)) goto fail;
-        if (!JS_IsUndefined(val)) {
-            int bool_val = ctx->ToBool(val);
-            ctx->FreeValue(val);
+        value = context->GetPropertyStr(options, CSTR("numeric"));
+        if (JS_IsException(value)) goto fail;
+        if (!JS_IsUndefined(value)) {
+            int boolValue = context->ToBool(value);
+            context->FreeValue(value);
             {
-                const char *num_str = bool_val ? "true" : "false";
-                for (i = 0; i < num_u_keywords; i++) {
-                    if (!strcmp(u_keywords[i].key, "kn")) {
-                        js_free(ctx, u_keywords[i].value);
-                        u_keywords[i].value = ctx->Strdup(CString::FromNul(num_str, CSTRING_MAX_LEN));
+                const char *numberString = boolValue ? "true" : "false";
+                for (i = 0; i < numberUKeywords; i++) {
+                    if (!strcmp(uKeywords[i].key, "kn")) {
+                        jsFree(context, uKeywords[i].value);
+                        uKeywords[i].value = context->Strdup(CString::FromNul(numberString, CSTRING_MAX_LEN));
                         break;
                     }
                 }
-                if (i == num_u_keywords && num_u_keywords < 16) {
-                    u_keywords[num_u_keywords].key = ctx->Strdup(CSTR("kn"));
-                    u_keywords[num_u_keywords].value = ctx->Strdup(CString::FromNul(num_str, CSTRING_MAX_LEN));
-                    num_u_keywords++;
+                if (i == numberUKeywords && numberUKeywords < 16) {
+                    uKeywords[numberUKeywords].key = context->Strdup(CSTR("kn"));
+                    uKeywords[numberUKeywords].value = context->Strdup(CString::FromNul(numberString, CSTRING_MAX_LEN));
+                    numberUKeywords++;
                 }
-                out->numeric = bool_val;
+                out->numeric = boolValue;
             }
         }
 
         /* numberingSystem */
-        val = ctx->GetPropertyStr(options, CSTR("numberingSystem"));
-        if (JS_IsException(val)) goto fail;
-        if (!JS_IsUndefined(val)) {
-            str = ctx->ToCStringNZ(val);
-ctx->FreeValue(val);
+        value = context->GetPropertyStr(options, CSTR("numberingSystem"));
+        if (JS_IsException(value)) goto fail;
+        if (!JS_IsUndefined(value)) {
+            str = context->ToCStringNZ(value);
+context->FreeValue(value);
 if (!str) goto fail;
-            if (!is_valid_type(str)) {
-                ctx->FreeCString(str);
-                ctx->ThrowRangeError("invalid numberingSystem");
+            if (!isValidType(str)) {
+                context->FreeCString(str);
+                context->ThrowRangeError("invalid numberingSystem");
                 goto fail;
             }
-            if (!is_valid_type(str)) {
-                ctx->FreeCString(str);
-                ctx->ThrowRangeError("invalid numberingSystem");
+            if (!isValidType(str)) {
+                context->FreeCString(str);
+                context->ThrowRangeError("invalid numberingSystem");
                 goto fail;
             }
             {
-                char *nu_val = canonicalize_u_value(ctx, "nu", str);
-                if (!nu_val) {
-                    ctx->FreeCString(str);
+                char *nuValue = canonicalizeUValue(context, "nu", str);
+                if (!nuValue) {
+                    context->FreeCString(str);
                     goto fail;
                 }
-                for (i = 0; i < num_u_keywords; i++) {
-                    if (!strcmp(u_keywords[i].key, "nu")) {
-                        js_free(ctx, u_keywords[i].value);
-                        u_keywords[i].value = ctx->Strdup(CString::FromNul(nu_val, CSTRING_MAX_LEN));
+                for (i = 0; i < numberUKeywords; i++) {
+                    if (!strcmp(uKeywords[i].key, "nu")) {
+                        jsFree(context, uKeywords[i].value);
+                        uKeywords[i].value = context->Strdup(CString::FromNul(nuValue, CSTRING_MAX_LEN));
                         break;
                     }
                 }
-                if (i == num_u_keywords && num_u_keywords < 16) {
-                    u_keywords[num_u_keywords].key = ctx->Strdup(CSTR("nu"));
-                    u_keywords[num_u_keywords].value = ctx->Strdup(CString::FromNul(nu_val, CSTRING_MAX_LEN));
-                    num_u_keywords++;
+                if (i == numberUKeywords && numberUKeywords < 16) {
+                    uKeywords[numberUKeywords].key = context->Strdup(CSTR("nu"));
+                    uKeywords[numberUKeywords].value = context->Strdup(CString::FromNul(nuValue, CSTRING_MAX_LEN));
+                    numberUKeywords++;
                 }
-                js_free(ctx, out->numberingSystem);
-                out->numberingSystem = ctx->Strdup(CString::FromNul(nu_val, CSTRING_MAX_LEN));
-                js_free(ctx, nu_val);
+                jsFree(context, out->numberingSystem);
+                out->numberingSystem = context->Strdup(CString::FromNul(nuValue, CSTRING_MAX_LEN));
+                jsFree(context, nuValue);
             }
-            ctx->FreeCString(str);
+            context->FreeCString(str);
         }
     }
 
     /* 9. Extract values from existing u-extension for slots not set by options */
-    for (i = 0; i < num_u_keywords; i++) {
-        if (!out->calendar && !strcmp(u_keywords[i].key, "ca"))
-            out->calendar = ctx->Strdup(CString::FromNul(u_keywords[i].value, CSTRING_MAX_LEN));
-        if (!out->collation && !strcmp(u_keywords[i].key, "co"))
-            out->collation = ctx->Strdup(CString::FromNul(u_keywords[i].value, CSTRING_MAX_LEN));
-        if (!out->firstDayOfWeek && !strcmp(u_keywords[i].key, "fw"))
-            out->firstDayOfWeek = ctx->Strdup(CString::FromNul(u_keywords[i].value, CSTRING_MAX_LEN));
-        if (!out->hourCycle && !strcmp(u_keywords[i].key, "hc"))
-            out->hourCycle = ctx->Strdup(CString::FromNul(u_keywords[i].value, CSTRING_MAX_LEN));
-        if (!out->caseFirst && !strcmp(u_keywords[i].key, "kf")) {
-            if (!strcmp(u_keywords[i].value, "true") || u_keywords[i].value[0] == '\0')
-                out->caseFirst = ctx->Strdup(CSTR(""));
+    for (i = 0; i < numberUKeywords; i++) {
+        if (!out->calendar && !strcmp(uKeywords[i].key, "ca"))
+            out->calendar = context->Strdup(CString::FromNul(uKeywords[i].value, CSTRING_MAX_LEN));
+        if (!out->collation && !strcmp(uKeywords[i].key, "co"))
+            out->collation = context->Strdup(CString::FromNul(uKeywords[i].value, CSTRING_MAX_LEN));
+        if (!out->firstDayOfWeek && !strcmp(uKeywords[i].key, "fw"))
+            out->firstDayOfWeek = context->Strdup(CString::FromNul(uKeywords[i].value, CSTRING_MAX_LEN));
+        if (!out->hourCycle && !strcmp(uKeywords[i].key, "hc"))
+            out->hourCycle = context->Strdup(CString::FromNul(uKeywords[i].value, CSTRING_MAX_LEN));
+        if (!out->caseFirst && !strcmp(uKeywords[i].key, "kf")) {
+            if (!strcmp(uKeywords[i].value, "true") || uKeywords[i].value[0] == '\0')
+                out->caseFirst = context->Strdup(CSTR(""));
             else
-                out->caseFirst = ctx->Strdup(CString::FromNul(u_keywords[i].value, CSTRING_MAX_LEN));
+                out->caseFirst = context->Strdup(CString::FromNul(uKeywords[i].value, CSTRING_MAX_LEN));
         }
-        if (out->numeric < 0 && !strcmp(u_keywords[i].key, "kn")) {
-            if (!strcmp(u_keywords[i].value, "true") || u_keywords[i].value[0] == '\0')
+        if (out->numeric < 0 && !strcmp(uKeywords[i].key, "kn")) {
+            if (!strcmp(uKeywords[i].value, "true") || uKeywords[i].value[0] == '\0')
                 out->numeric = 1;
             else
                 out->numeric = 0;
         }
-        if (!out->numberingSystem && !strcmp(u_keywords[i].key, "nu"))
-            out->numberingSystem = ctx->Strdup(CString::FromNul(u_keywords[i].value, CSTRING_MAX_LEN));
+        if (!out->numberingSystem && !strcmp(uKeywords[i].key, "nu"))
+            out->numberingSystem = context->Strdup(CString::FromNul(uKeywords[i].value, CSTRING_MAX_LEN));
     }
     /* Default numeric to false when kn keyword is absent */
     if (out->numeric < 0)
         out->numeric = 0;
 
     /* 10. Rebuild full locale string: baseName + other extensions + u-extension */
-    dbuf_putstr(&db, baseName);
+    dynamicBufferPutstr(&db, baseName);
 
     /* Append non-u extensions from original locale */
-    if (has_u) {
+    if (hasU) {
         /* extensions before u */
-        if (u_start > 0) {
-            int before_u = 0;
+        if (uStart > 0) {
+            int beforeU = 0;
             /* find start of first extension in canonical */
             for (i = 0; canonical[i]; i++) {
                 if (canonical[i] == '-' && canonical[i+1] && strlen(canonical+i+1) == 1 &&
                     isalpha((unsigned char)canonical[i+1])) {
-                    before_u = i;
+                    beforeU = i;
                     break;
                 }
             }
-            if (before_u > 0 && before_u < u_start) {
-                dbuf_putc(&db, (uint8_t)'-');
-                dbuf_put(&db, (const uint8_t *)(canonical + before_u + 1), (size_t)(u_start - before_u - 2));
+            if (beforeU > 0 && beforeU < uStart) {
+                dynamicBufferPutc(&db, (uint8_t)'-');
+                dynamicBufferPut(&db, (const uint8_t *)(canonical + beforeU + 1), (size_t)(uStart - beforeU - 2));
             }
         }
     }
 
     /* Sort u-extension keywords alphabetically by key */
-    if (num_u_keywords > 1) {
-        qsort(u_keywords, (size_t)num_u_keywords, sizeof(UKeyword), cmp_ukeyword);
+    if (numberUKeywords > 1) {
+        qsort(uKeywords, (size_t)numberUKeywords, sizeof(UKeyword), compareUkeyword);
     }
     /* Sort u-extension attributes alphabetically */
-    if (u_attributes && u_attributes[0]) {
-        char attr_buf[256];
-        char *attr_subtags[16];
-        int attr_n;
-        pstrcpy(attr_buf, sizeof(attr_buf), u_attributes);
-        attr_n = locale_split_subtags(attr_buf, attr_subtags, 16);
-        if (attr_n > 1) {
+    if (uAttributes && uAttributes[0]) {
+        char attributeBuffer[256];
+        char *attributeSubtags[16];
+        int attributeN;
+        pstrcpy(attributeBuffer, sizeof(attributeBuffer), uAttributes);
+        attributeN = localeSplitSubtags(attributeBuffer, attributeSubtags, 16);
+        if (attributeN > 1) {
             int alen = 0;
-            qsort(attr_subtags, (size_t)attr_n, sizeof(char *), cmp_str);
-            for (i = 0; i < attr_n; i++) alen += (int)strlen(attr_subtags[i]) + 1;
+            qsort(attributeSubtags, (size_t)attributeN, sizeof(char *), compareSubtagStrings);
+            for (i = 0; i < attributeN; i++) alen += (int)strlen(attributeSubtags[i]) + 1;
             {
-                char *new_attr = (char*)js_malloc(ctx, (size_t)alen);
-                if (new_attr) {
-                    new_attr[0] = '\0';
-                    for (i = 0; i < attr_n; i++) {
-                        if (i > 0) pstrcat(new_attr, alen, "-");
-                        pstrcat(new_attr, alen, attr_subtags[i]);
+                char *newAttribute = (char*)jsMalloc(context, (size_t)alen);
+                if (newAttribute) {
+                    newAttribute[0] = '\0';
+                    for (i = 0; i < attributeN; i++) {
+                        if (i > 0) pstrcat(newAttribute, alen, "-");
+                        pstrcat(newAttribute, alen, attributeSubtags[i]);
                     }
-                    js_free(ctx, u_attributes);
-                    u_attributes = new_attr;
+                    jsFree(context, uAttributes);
+                    uAttributes = newAttribute;
                 }
             }
         }
     }
 
     /* Build u-extension */
-    if (num_u_keywords > 0 || u_attributes) {
-        dbuf_putc(&db, (uint8_t)'-');
-        dbuf_putc(&db, 'u');
-        if (u_attributes && u_attributes[0]) {
-            dbuf_putc(&db, (uint8_t)'-');
-            dbuf_putstr(&db, u_attributes);
+    if (numberUKeywords > 0 || uAttributes) {
+        dynamicBufferPutc(&db, (uint8_t)'-');
+        dynamicBufferPutc(&db, 'u');
+        if (uAttributes && uAttributes[0]) {
+            dynamicBufferPutc(&db, (uint8_t)'-');
+            dynamicBufferPutstr(&db, uAttributes);
         }
-        for (i = 0; i < num_u_keywords; i++) {
-            dbuf_putc(&db, (uint8_t)'-');
-            dbuf_putstr(&db, u_keywords[i].key);
-            if (u_keywords[i].value && u_keywords[i].value[0] &&
-                strcmp(u_keywords[i].value, "true") != 0) {
-                dbuf_putc(&db, (uint8_t)'-');
-                dbuf_putstr(&db, u_keywords[i].value);
+        for (i = 0; i < numberUKeywords; i++) {
+            dynamicBufferPutc(&db, (uint8_t)'-');
+            dynamicBufferPutstr(&db, uKeywords[i].key);
+            if (uKeywords[i].value && uKeywords[i].value[0] &&
+                strcmp(uKeywords[i].value, "true") != 0) {
+                dynamicBufferPutc(&db, (uint8_t)'-');
+                dynamicBufferPutstr(&db, uKeywords[i].value);
             }
         }
     }
 
     /* Append extensions after u */
-    if (has_u && u_end < (int)strlen(canonical)) {
-        dbuf_put(&db, (const uint8_t *)(canonical + u_end), strlen(canonical) - (size_t)u_end);
+    if (hasU && uEnd < (int)strlen(canonical)) {
+        dynamicBufferPut(&db, (const uint8_t *)(canonical + uEnd), strlen(canonical) - (size_t)uEnd);
     }
     /* Append non-u extensions from canonical */
-    if (ext_suffix && ext_suffix[0]) {
-        dbuf_putstr(&db, ext_suffix);
+    if (extensionSuffix && extensionSuffix[0]) {
+        dynamicBufferPutstr(&db, extensionSuffix);
     }
 
-    dbuf_putc(&db, '\0');
-    if (dbuf_error(&db))
+    dynamicBufferPutc(&db, '\0');
+    if (dynamicBufferError(&db))
         goto fail;
-    result = ctx->Strdup(CString::FromNul((const char *)db.buf, CSTRING_MAX_LEN));
+    result = context->Strdup(CString::FromNul((const char *)db.buffer, CSTRING_MAX_LEN));
 
     /* Re-canonicalize the rebuilt locale (ApplyOptionsToTag step 13) */
     {
-        char *canonicalized = canonicalize_locale(ctx, result);
+        char *canonicalized = canonicalizeLocale(context, result);
         if (canonicalized) {
-            js_free(ctx, result);
+            jsFree(context, result);
             result = canonicalized;
             /* Re-extract baseName and components from re-canonicalized result */
             {
-                int new_u_start = 0, new_u_end = 0;
-                locale_find_u_extension(result, &new_u_start, &new_u_end);
-                if (new_u_start > 0) {
-                    char *new_base = (char*)js_malloc(ctx, (size_t)new_u_start);
-                    if (new_base) {
-                        memcpy(new_base, result, (size_t)(new_u_start - 1));
-                        new_base[new_u_start - 1] = '\0';
-                        js_free(ctx, baseName);
-                        baseName = new_base;
+                int newUStart = 0, newUEnd = 0;
+                localeFindUExtension(result, &newUStart, &newUEnd);
+                if (newUStart > 0) {
+                    char *newBase = (char*)jsMalloc(context, (size_t)newUStart);
+                    if (newBase) {
+                        memcpy(newBase, result, (size_t)(newUStart - 1));
+                        newBase[newUStart - 1] = '\0';
+                        jsFree(context, baseName);
+                        baseName = newBase;
                     }
                 } else {
-                    char *new_base = ctx->Strdup(CString::FromNul(result, CSTRING_MAX_LEN));
-                    if (new_base) {
-                        js_free(ctx, baseName);
-                        baseName = new_base;
+                    char *newBase = context->Strdup(CString::FromNul(result, CSTRING_MAX_LEN));
+                    if (newBase) {
+                        jsFree(context, baseName);
+                        baseName = newBase;
                     }
                 }
                 /* Re-parse baseName components */
-                js_free(ctx, language);
-                js_free(ctx, script);
-                js_free(ctx, region);
-                js_free(ctx, variants);
+                jsFree(context, language);
+                jsFree(context, script);
+                jsFree(context, region);
+                jsFree(context, variants);
                 language = NULL; script = NULL; region = NULL; variants = NULL;
                 {
                     char buf2[256];
                     char *subtags2[16];
-                    int n2, idx;
+                    int n2, index;
                     pstrcpy(buf2, sizeof(buf2), baseName);
-                    n2 = locale_split_subtags(buf2, subtags2, 16);
-                    if (n2 > 0) language = ctx->Strdup(CString::FromNul(subtags2[0], CSTRING_MAX_LEN));
-                    idx = 1;
-                    if (idx < n2 && strlen(subtags2[idx]) == 4 &&
-                        isalpha((unsigned char)subtags2[idx][0]) &&
-                        isalpha((unsigned char)subtags2[idx][1]) &&
-                        isalpha((unsigned char)subtags2[idx][2]) &&
-                        isalpha((unsigned char)subtags2[idx][3])) {
-                        script = ctx->Strdup(CString::FromNul(subtags2[idx], CSTRING_MAX_LEN));
-                        to_title_case(script);
-                        idx++;
+                    n2 = localeSplitSubtags(buf2, subtags2, 16);
+                    if (n2 > 0) language = context->Strdup(CString::FromNul(subtags2[0], CSTRING_MAX_LEN));
+                    index = 1;
+                    if (index < n2 && strlen(subtags2[index]) == 4 &&
+                        isalpha((unsigned char)subtags2[index][0]) &&
+                        isalpha((unsigned char)subtags2[index][1]) &&
+                        isalpha((unsigned char)subtags2[index][2]) &&
+                        isalpha((unsigned char)subtags2[index][3])) {
+                        script = context->Strdup(CString::FromNul(subtags2[index], CSTRING_MAX_LEN));
+                        toTitleCase(script);
+                        index++;
                     }
-                    if (idx < n2 && (strlen(subtags2[idx]) == 2 || strlen(subtags2[idx]) == 3)) {
+                    if (index < n2 && (strlen(subtags2[index]) == 2 || strlen(subtags2[index]) == 3)) {
                         int is_reg = 1;
                         int j;
-                        for (j = 0; j < (int)strlen(subtags2[idx]); j++) {
-                            if (strlen(subtags2[idx]) == 2 && !isalpha((unsigned char)subtags2[idx][j])) is_reg = 0;
-                            if (strlen(subtags2[idx]) == 3 && !isdigit((unsigned char)subtags2[idx][j])) is_reg = 0;
+                        for (j = 0; j < (int)strlen(subtags2[index]); j++) {
+                            if (strlen(subtags2[index]) == 2 && !isalpha((unsigned char)subtags2[index][j])) is_reg = 0;
+                            if (strlen(subtags2[index]) == 3 && !isdigit((unsigned char)subtags2[index][j])) is_reg = 0;
                         }
                         if (is_reg) {
-                            region = ctx->Strdup(CString::FromNul(subtags2[idx], CSTRING_MAX_LEN));
-                            to_upper_case(region);
-                            idx++;
+                            region = context->Strdup(CString::FromNul(subtags2[index], CSTRING_MAX_LEN));
+                            toUpperCase(region);
+                            index++;
                         }
                     }
-                    if (idx < n2) {
+                    if (index < n2) {
                         int j, vlen = 0;
-                        qsort(&subtags2[idx], (size_t)(n2 - idx), sizeof(char *), cmp_str);
-                        for (j = idx; j < n2; j++) vlen += (int)strlen(subtags2[j]) + 1;
-                        variants = (char*)js_malloc(ctx, (size_t)vlen);
+                        qsort(&subtags2[index], (size_t)(n2 - index), sizeof(char *), compareSubtagStrings);
+                        for (j = index; j < n2; j++) vlen += (int)strlen(subtags2[j]) + 1;
+                        variants = (char*)jsMalloc(context, (size_t)vlen);
                         if (variants) {
                             variants[0] = '\0';
-                            for (j = idx; j < n2; j++) {
-                                if (j > idx) pstrcat(variants, vlen, "-");
+                            for (j = index; j < n2; j++) {
+                                if (j > index) pstrcat(variants, vlen, "-");
                                 pstrcat(variants, vlen, subtags2[j]);
                             }
-                            to_lower_case(variants);
+                            toLowerCase(variants);
                         }
                     }
                 }
@@ -1102,33 +1102,33 @@ if (!str) goto fail;
     out->variants = variants;
 
     /* cleanup temporaries */
-    js_free(ctx, ext_suffix);
-    js_free(ctx, u_attributes);
-    js_free(ctx, u_ext_str);
-    for (i = 0; i < num_u_keywords; i++) {
-        js_free(ctx, u_keywords[i].key);
-        js_free(ctx, u_keywords[i].value);
+    jsFree(context, extensionSuffix);
+    jsFree(context, uAttributes);
+    jsFree(context, uExtensionString);
+    for (i = 0; i < numberUKeywords; i++) {
+        jsFree(context, uKeywords[i].key);
+        jsFree(context, uKeywords[i].value);
     }
-    dbuf_free(&db);
+    dynamicBufferFree(&db);
 
     return result;
 
 fail:
-    for (i = 0; i < n_subtags; i++)
-        js_free(ctx, subtags[i]);
-    js_free(ctx, language);
-    js_free(ctx, script);
-    js_free(ctx, region);
-    js_free(ctx, variants);
-    js_free(ctx, baseName);
-    js_free(ctx, u_attributes);
-    js_free(ctx, u_ext_str);
-    js_free(ctx, ext_suffix);
-    for (i = 0; i < num_u_keywords; i++) {
-        js_free(ctx, u_keywords[i].key);
-        js_free(ctx, u_keywords[i].value);
+    for (i = 0; i < nSubtags; i++)
+        jsFree(context, subtags[i]);
+    jsFree(context, language);
+    jsFree(context, script);
+    jsFree(context, region);
+    jsFree(context, variants);
+    jsFree(context, baseName);
+    jsFree(context, uAttributes);
+    jsFree(context, uExtensionString);
+    jsFree(context, extensionSuffix);
+    for (i = 0; i < numberUKeywords; i++) {
+        jsFree(context, uKeywords[i].key);
+        jsFree(context, uKeywords[i].value);
     }
-    dbuf_free(&db);
+    dynamicBufferFree(&db);
     return NULL;
 }
 
@@ -1136,11 +1136,11 @@ fail:
 /* Locale object detection                                               */
 /* --------------------------------------------------------------------- */
 
-JSValue js_locale_get_locale_string(JSContext *ctx, JSValueConst val)
+JSValue jsLocaleGetLocaleString(JSContext *context, JSValueConst value)
 {
-    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque(val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)JS_GetOpaque(value, jsLocaleClassId);
     if (s)
-        return ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN));
+        return context->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
@@ -1148,94 +1148,94 @@ JSValue js_locale_get_locale_string(JSContext *ctx, JSValueConst val)
 /* Intl.Locale constructor                                               */
 /* --------------------------------------------------------------------- */
 
-static JSValue js_locale_constructor(JSContext *ctx, JSValueConst new_target,
-                                      int argc, JSValueConst *argv)
+static JSValue jsLocaleConstructor(JSContext *context, JSValueConst new_target,
+                                      int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj = JS_UNDEFINED;
+    JSValue object = JS_UNDEFINED;
     JSLocaleData *s = NULL;
     const char *tag = "und";
     JSValue options = JS_UNDEFINED;
     char *canonical = NULL;
 
     /* Step 8: If tag is not a String and not an Object, throw TypeError */
-    if (argc == 0 || (!JS_IsString(argv[0]) && !JS_IsObject(argv[0]))) {
-        ctx->ThrowTypeError("tag must be a string or object");
+    if (argumentCount == 0 || (!JS_IsString(argumentValues[0]) && !JS_IsObject(argumentValues[0]))) {
+        context->ThrowTypeError("tag must be a string or object");
         return JS_EXCEPTION;
     }
-    if (JS_IsObject(argv[0])) {
+    if (JS_IsObject(argumentValues[0])) {
         /* Step 9: If tag has [[InitializedLocale]], use tag.[[Locale]] */
-        JSValue loc_str = js_locale_get_locale_string(ctx, argv[0]);
-        if (JS_IsException(loc_str))
+        JSValue locString = jsLocaleGetLocaleString(context, argumentValues[0]);
+        if (JS_IsException(locString))
             return JS_EXCEPTION;
-        if (!JS_IsUndefined(loc_str)) {
-            tag = ctx->ToCStringNZ(loc_str);
-            ctx->FreeValue(loc_str);
+        if (!JS_IsUndefined(locString)) {
+            tag = context->ToCStringNZ(locString);
+            context->FreeValue(locString);
             if (!tag)
                 return JS_EXCEPTION;
         } else {
             /* Step 10: Else, let tag be ? ToString(tag) */
-            tag = ctx->ToCStringNZ(argv[0]);
+            tag = context->ToCStringNZ(argumentValues[0]);
             if (!tag)
                 return JS_EXCEPTION;
         }
     } else {
-        tag = ctx->ToCStringNZ(argv[0]);
+        tag = context->ToCStringNZ(argumentValues[0]);
         if (!tag)
             return JS_EXCEPTION;
     }
 
     /* Step 11: Coerce options to object */
-    options = js_intl_get_options_object(ctx, argc > 1 ? argv[1] : JS_UNDEFINED);
+    options = jsIntlGetOptionsObject(context, argumentCount > 1 ? argumentValues[1] : JS_UNDEFINED);
     if (JS_IsException(options))
         goto fail;
 
     /* Step 12: If IsWellFormedLanguageTag(tag) is false, throw RangeError */
-    if (!is_wellformed_language_tag(tag)) {
-        ctx->ThrowRangeError("invalid language tag");
+    if (!isWellformedLanguageTag(tag)) {
+        context->ThrowRangeError("invalid language tag");
         goto fail;
     }
 
     /* Step 13: CanonicalizeUnicodeLocaleId */
-    canonical = canonicalize_locale(ctx, tag);
+    canonical = canonicalizeLocale(context, tag);
     if (!canonical)
         goto fail;
 
     /* Apply options: UpdateLanguageId + MakeLocaleRecord */
-    s = (JSLocaleData*)js_mallocz(ctx, sizeof(*s));
+    s = (JSLocaleData*)jsMallocz(context, sizeof(*s));
     if (!s)
         goto fail;
     s->numeric = -1;
 
     {
-        char *new_locale = locale_build_locale_from_options(ctx, canonical, options, s);
-        ctx->FreeValue(options);
+        char *newLocale = localeBuildLocaleFromOptions(context, canonical, options, s);
+        context->FreeValue(options);
         options = JS_UNDEFINED;
-        if (!new_locale) {
+        if (!newLocale) {
             /* exception already thrown */
             goto fail;
         }
-        js_free(ctx, canonical);
+        jsFree(context, canonical);
         canonical = NULL;
     }
 
-    obj = ctx->CreateFromConstructor(new_target, js_locale_class_id);
-    if (JS_IsException(obj))
+    object = context->CreateFromConstructor(new_target, jsLocaleClassId);
+    if (JS_IsException(object))
         goto fail;
 
-    JS_SetOpaque(obj, s);
+    JS_SetOpaque(object, s);
 
-    ctx->FreeCString(tag);
-    return obj;
+    context->FreeCString(tag);
+    return object;
 
 fail:
-    ctx->FreeCString(tag);
-    ctx->FreeValue(options);
-    js_free(ctx, canonical);
+    context->FreeCString(tag);
+    context->FreeValue(options);
+    jsFree(context, canonical);
     if (s) {
-        js_locale_finalizer(ctx->GetRuntime(), JS_UNDEFINED);
+        jsLocaleFinalizer(context->GetRuntime(), JS_UNDEFINED);
         /* Note: js_locale_finalizer needs a JSValue to get opaque, but we don't have one.
          * We'll free manually. */
-# define FREE_FIELD(f) if (s->f) js_free(ctx, s->f)
+# define FREE_FIELD(f) if (s->f) jsFree(context, s->f)
         FREE_FIELD(locale);
         FREE_FIELD(baseName);
         FREE_FIELD(language);
@@ -1249,9 +1249,9 @@ fail:
         FREE_FIELD(caseFirst);
         FREE_FIELD(firstDayOfWeek);
 # undef FREE_FIELD
-        js_free(ctx, s);
+        jsFree(context, s);
     }
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
@@ -1259,150 +1259,150 @@ fail:
 /* Intl.Locale prototype getters                                         */
 /* --------------------------------------------------------------------- */
 
-static JSValue js_locale_get_language(JSContext *ctx, JSValueConst this_val)
+static JSValue jsLocaleGetLanguage(JSContext *context, JSValueConst thisValue)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     if (!s)
         return JS_EXCEPTION;
     if (s->language)
-        return ctx->NewString(CString::FromNul(s->language, CSTRING_MAX_LEN));
+        return context->NewString(CString::FromNul(s->language, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
-static JSValue js_locale_get_script(JSContext *ctx, JSValueConst this_val)
+static JSValue jsLocaleGetScript(JSContext *context, JSValueConst thisValue)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     if (!s)
         return JS_EXCEPTION;
     if (s->script)
-        return ctx->NewString(CString::FromNul(s->script, CSTRING_MAX_LEN));
+        return context->NewString(CString::FromNul(s->script, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
-static JSValue js_locale_get_region(JSContext *ctx, JSValueConst this_val)
+static JSValue jsLocaleGetRegion(JSContext *context, JSValueConst thisValue)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     if (!s)
         return JS_EXCEPTION;
     if (s->region)
-        return ctx->NewString(CString::FromNul(s->region, CSTRING_MAX_LEN));
+        return context->NewString(CString::FromNul(s->region, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
-static JSValue js_locale_get_baseName(JSContext *ctx, JSValueConst this_val)
+static JSValue js_locale_get_baseName(JSContext *context, JSValueConst thisValue)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     if (!s)
         return JS_EXCEPTION;
     if (s->baseName)
-        return ctx->NewString(CString::FromNul(s->baseName, CSTRING_MAX_LEN));
+        return context->NewString(CString::FromNul(s->baseName, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
-static JSValue js_locale_get_variants(JSContext *ctx, JSValueConst this_val)
+static JSValue jsLocaleGetVariants(JSContext *context, JSValueConst thisValue)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     if (!s)
         return JS_EXCEPTION;
     if (s->variants)
-        return ctx->NewString(CString::FromNul(s->variants, CSTRING_MAX_LEN));
+        return context->NewString(CString::FromNul(s->variants, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
-static JSValue js_locale_get_calendar(JSContext *ctx, JSValueConst this_val)
+static JSValue jsLocaleGetCalendar(JSContext *context, JSValueConst thisValue)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     if (!s)
         return JS_EXCEPTION;
     if (s->calendar)
-        return ctx->NewString(CString::FromNul(s->calendar, CSTRING_MAX_LEN));
+        return context->NewString(CString::FromNul(s->calendar, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
-static JSValue js_locale_get_collation(JSContext *ctx, JSValueConst this_val)
+static JSValue jsLocaleGetCollation(JSContext *context, JSValueConst thisValue)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     if (!s)
         return JS_EXCEPTION;
     if (s->collation)
-        return ctx->NewString(CString::FromNul(s->collation, CSTRING_MAX_LEN));
+        return context->NewString(CString::FromNul(s->collation, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
-static JSValue js_locale_get_hourCycle(JSContext *ctx, JSValueConst this_val)
+static JSValue js_locale_get_hourCycle(JSContext *context, JSValueConst thisValue)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     if (!s)
         return JS_EXCEPTION;
     if (s->hourCycle)
-        return ctx->NewString(CString::FromNul(s->hourCycle, CSTRING_MAX_LEN));
+        return context->NewString(CString::FromNul(s->hourCycle, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
-static JSValue js_locale_get_numberingSystem(JSContext *ctx, JSValueConst this_val)
+static JSValue js_locale_get_numberingSystem(JSContext *context, JSValueConst thisValue)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     if (!s)
         return JS_EXCEPTION;
     if (s->numberingSystem)
-        return ctx->NewString(CString::FromNul(s->numberingSystem, CSTRING_MAX_LEN));
+        return context->NewString(CString::FromNul(s->numberingSystem, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
-static JSValue js_locale_get_caseFirst(JSContext *ctx, JSValueConst this_val)
+static JSValue js_locale_get_caseFirst(JSContext *context, JSValueConst thisValue)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     if (!s)
         return JS_EXCEPTION;
     if (s->caseFirst)
-        return ctx->NewString(CString::FromNul(s->caseFirst, CSTRING_MAX_LEN));
+        return context->NewString(CString::FromNul(s->caseFirst, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
-static JSValue js_locale_get_numeric(JSContext *ctx, JSValueConst this_val)
+static JSValue jsLocaleGetNumeric(JSContext *context, JSValueConst thisValue)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     if (!s)
         return JS_EXCEPTION;
     if (s->numeric >= 0)
-        return ctx->NewBool(s->numeric);
+        return context->NewBool(s->numeric);
     return JS_UNDEFINED;
 }
 
-static JSValue js_locale_get_firstDayOfWeek(JSContext *ctx, JSValueConst this_val)
+static JSValue js_locale_get_firstDayOfWeek(JSContext *context, JSValueConst thisValue)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     if (!s)
         return JS_EXCEPTION;
     if (s->firstDayOfWeek)
-        return ctx->NewString(CString::FromNul(s->firstDayOfWeek, CSTRING_MAX_LEN));
+        return context->NewString(CString::FromNul(s->firstDayOfWeek, CSTRING_MAX_LEN));
     return JS_UNDEFINED;
 }
 
 /* Split locale into base (before first extension singleton) and suffix */
-static void locale_split_base_suffix(const char *locale, char *base, int base_size, char *suffix, int suffix_size)
+static void localeSplitBaseSuffix(const char *locale, char *base, int baseSize, char *suffix, int suffixSize)
 {
-    int len = (int)strlen(locale);
+    int length = (int)strlen(locale);
     int i = 0;
-    int ext_pos = -1;
+    int extensionPosition = -1;
     base[0] = '\0';
     suffix[0] = '\0';
-    while (i < len) {
+    while (i < length) {
         int j = i;
-        while (j < len && locale[j] != '-') j++;
+        while (j < length && locale[j] != '-') j++;
         int slen = j - i;
         if (slen == 1 && isalpha((unsigned char)locale[i]) && i > 0) {
-            ext_pos = i - 1; /* include leading dash */
+            extensionPosition = i - 1; /* include leading dash */
             break;
         }
         i = j + 1;
     }
-    if (ext_pos >= 0) {
-        pstrcpy(base, base_size, locale);
-        base[ext_pos] = '\0';
-        pstrcpy(suffix, suffix_size, locale + ext_pos);
+    if (extensionPosition >= 0) {
+        pstrcpy(base, baseSize, locale);
+        base[extensionPosition] = '\0';
+        pstrcpy(suffix, suffixSize, locale + extensionPosition);
     } else {
-        pstrcpy(base, base_size, locale);
+        pstrcpy(base, baseSize, locale);
     }
 }
 
@@ -1410,10 +1410,10 @@ static void locale_split_base_suffix(const char *locale, char *base, int base_si
 /* UTS 35 likely subtags                                                  */
 /* --------------------------------------------------------------------- */
 
-static BOOL is_script_subtag(const char *s)
+static BOOL isScriptSubtag(const char *s)
 {
-    int i, len = (int)strlen(s);
-    if (len != 4)
+    int i, length = (int)strlen(s);
+    if (length != 4)
         return FALSE;
     for (i = 0; i < 4; i++) {
         if (!isalpha((unsigned char)s[i]))
@@ -1422,17 +1422,17 @@ static BOOL is_script_subtag(const char *s)
     return TRUE;
 }
 
-static BOOL is_region_subtag(const char *s)
+static BOOL isRegionSubtag(const char *s)
 {
-    int i, len = (int)strlen(s);
-    if (len == 2) {
+    int i, length = (int)strlen(s);
+    if (length == 2) {
         for (i = 0; i < 2; i++) {
             if (!isalpha((unsigned char)s[i]))
                 return FALSE;
         }
         return TRUE;
     }
-    if (len == 3) {
+    if (length == 3) {
         for (i = 0; i < 3; i++) {
             if (!isdigit((unsigned char)s[i]))
                 return FALSE;
@@ -1442,12 +1442,12 @@ static BOOL is_region_subtag(const char *s)
     return FALSE;
 }
 
-static BOOL is_alphanum_len(const char *s, int min_len, int max_len)
+static BOOL isAlphanumLength(const char *s, int min_len, int max_len)
 {
-    int i, len = (int)strlen(s);
-    if (len < min_len || len > max_len)
+    int i, length = (int)strlen(s);
+    if (length < min_len || length > max_len)
         return FALSE;
-    for (i = 0; i < len; i++) {
+    for (i = 0; i < length; i++) {
         if (!isalnum((unsigned char)s[i]))
             return FALSE;
     }
@@ -1456,12 +1456,12 @@ static BOOL is_alphanum_len(const char *s, int min_len, int max_len)
 
 /* Look up a key in the likely subtags data. Returns the associated
    language-script-region value, or NULL if the key is unknown. */
-static const char *likely_subtags_lookup(const char *key)
+static const char *likelySubtagsLookup(const char *key)
 {
-    int lo = 0, hi = likely_subtags_count - 1;
+    int lo = 0, hi = likelySubtagsCount - 1;
     while (lo <= hi) {
         int mid = lo + (hi - lo) / 2;
-        const char *entry = likely_subtags_tab[mid];
+        const char *entry = likelySubtagsTable[mid];
         int c = strcmp(entry, key);
         if (c == 0)
             return entry + strlen(entry) + 1;
@@ -1477,56 +1477,56 @@ static const char *likely_subtags_lookup(const char *key)
    script and region subtags in buf. The subtags which are present are kept,
    the missing ones are taken from the matched entry. Returns 0 on success,
    or -1 if no data matches (an error is signaled by the caller). */
-static int locale_add_likely_subtags(const char *lang, const char *script,
-                                     const char *region, char *buf, int buf_size)
+static int localeAddLikelySubtags(const char *lang, const char *script,
+                                     const char *region, char *buffer, int buf_size)
 {
     char key[64], value[64], *vsubtags[4];
     const char *found = NULL;
     const char *prefix, *sc, *rg;
-    BOOL has_lang = lang && *lang && strcmp(lang, "und") != 0;
-    BOOL has_script = script && *script && strcmp(script, "Zzzz") != 0;
-    BOOL has_region = region && *region && strcmp(region, "ZZ") != 0;
+    BOOL hasLang = lang && *lang && strcmp(lang, "und") != 0;
+    BOOL hasScript = script && *script && strcmp(script, "Zzzz") != 0;
+    BOOL hasRegion = region && *region && strcmp(region, "ZZ") != 0;
     int n;
 
-    prefix = has_lang ? lang : "und";
-    if (has_lang && has_script && has_region) {
+    prefix = hasLang ? lang : "und";
+    if (hasLang && hasScript && hasRegion) {
         /* already in maximal form */
-        snprintf(buf, buf_size, "%s-%s-%s", lang, script, region);
+        snprintf(buffer, buf_size, "%s-%s-%s", lang, script, region);
         return 0;
     }
     /* Try the keys built from the subtags which are present, longest first */
-    if (!has_lang && has_script && has_region) {
+    if (!hasLang && hasScript && hasRegion) {
         snprintf(key, sizeof(key), "und-%s-%s", script, region);
-        found = likely_subtags_lookup(key);
+        found = likelySubtagsLookup(key);
     }
-    if (!found && has_script) {
+    if (!found && hasScript) {
         snprintf(key, sizeof(key), "%s-%s", prefix, script);
-        found = likely_subtags_lookup(key);
+        found = likelySubtagsLookup(key);
     }
-    if (!found && has_region) {
+    if (!found && hasRegion) {
         snprintf(key, sizeof(key), "%s-%s", prefix, region);
-        found = likely_subtags_lookup(key);
+        found = likelySubtagsLookup(key);
     }
     if (!found) {
         snprintf(key, sizeof(key), "%s", prefix);
-        found = likely_subtags_lookup(key);
+        found = likelySubtagsLookup(key);
     }
     if (!found)
         return -1;
     pstrcpy(value, sizeof(value), found);
-    n = locale_split_subtags(value, vsubtags, 4);
+    n = localeSplitSubtags(value, vsubtags, 4);
     if (n != 3)
         return -1;
-    sc = has_script ? script : vsubtags[1];
-    rg = has_region ? region : vsubtags[2];
-    snprintf(buf, buf_size, "%s", has_lang ? lang : vsubtags[0]);
+    sc = hasScript ? script : vsubtags[1];
+    rg = hasRegion ? region : vsubtags[2];
+    snprintf(buffer, buf_size, "%s", hasLang ? lang : vsubtags[0]);
     if (*sc) {
-        pstrcat(buf, buf_size, "-");
-        pstrcat(buf, buf_size, sc);
+        pstrcat(buffer, buf_size, "-");
+        pstrcat(buffer, buf_size, sc);
     }
     if (*rg) {
-        pstrcat(buf, buf_size, "-");
-        pstrcat(buf, buf_size, rg);
+        pstrcat(buffer, buf_size, "-");
+        pstrcat(buffer, buf_size, rg);
     }
     return 0;
 }
@@ -1540,42 +1540,42 @@ typedef struct {
     const char *lang;
     const char *script;
     const char *region;
-    int first_variant;
+    int firstVariant;
 } LocaleNameParts;
 
-static int locale_parse_name(const char *name, LocaleNameParts *p)
+static int localeParseName(const char *name, LocaleNameParts *p)
 {
     memset(p, 0, sizeof(*p));
     pstrcpy(p->storage, sizeof(p->storage), name);
-    p->count = locale_split_subtags(p->storage, p->subtags, 16);
+    p->count = localeSplitSubtags(p->storage, p->subtags, 16);
     if (p->count == 0)
         return -1;
     p->lang = p->subtags[0];
-    p->first_variant = 1;
-    if (p->count > 1 && is_script_subtag(p->subtags[1])) {
+    p->firstVariant = 1;
+    if (p->count > 1 && isScriptSubtag(p->subtags[1])) {
         p->script = p->subtags[1];
-        p->first_variant = 2;
+        p->firstVariant = 2;
     }
-    if (p->count > p->first_variant &&
-        is_region_subtag(p->subtags[p->first_variant])) {
-        p->region = p->subtags[p->first_variant];
-        p->first_variant++;
+    if (p->count > p->firstVariant &&
+        isRegionSubtag(p->subtags[p->firstVariant])) {
+        p->region = p->subtags[p->firstVariant];
+        p->firstVariant++;
     }
     return 0;
 }
 
 /* Apply Add Likely Subtags to lang/script/region and append the variants of
    name. Returns 0 on success, or -1 if an error is signaled. */
-static int locale_maximize_parts(const LocaleNameParts *name, const char *lang,
+static int localeMaximizeParts(const LocaleNameParts *name, const char *lang,
                                  const char *script, const char *region,
                                  char *out, int out_size)
 {
-    char res[256];
+    char result[256];
     int i;
-    if (locale_add_likely_subtags(lang, script, region, res, sizeof(res)) < 0)
+    if (localeAddLikelySubtags(lang, script, region, result, sizeof(result)) < 0)
         return -1;
-    pstrcpy(out, out_size, res);
-    for (i = name->first_variant; i < name->count; i++) {
+    pstrcpy(out, out_size, result);
+    for (i = name->firstVariant; i < name->count; i++) {
         pstrcat(out, out_size, "-");
         pstrcat(out, out_size, name->subtags[i]);
     }
@@ -1583,7 +1583,7 @@ static int locale_maximize_parts(const LocaleNameParts *name, const char *lang,
 }
 
 /* Build a locale from the given subtags, appending the variants of name. */
-static void locale_join_parts(const LocaleNameParts *name, const char *lang,
+static void localeJoinParts(const LocaleNameParts *name, const char *lang,
                               const char *script, const char *region,
                               char *out, int out_size)
 {
@@ -1597,7 +1597,7 @@ static void locale_join_parts(const LocaleNameParts *name, const char *lang,
         pstrcat(out, out_size, "-");
         pstrcat(out, out_size, region);
     }
-    for (i = name->first_variant; i < name->count; i++) {
+    for (i = name->firstVariant; i < name->count; i++) {
         pstrcat(out, out_size, "-");
         pstrcat(out, out_size, name->subtags[i]);
     }
@@ -1605,133 +1605,133 @@ static void locale_join_parts(const LocaleNameParts *name, const char *lang,
 
 /* Maximize a locale base name. Returns 0 and stores the result in out, or
    -1 if the Add Likely Subtags algorithm signaled an error. */
-static int locale_maximize_to(const char *base, char *out, int out_size)
+static int localeMaximizeTo(const char *base, char *out, int out_size)
 {
     LocaleNameParts name;
-    if (locale_parse_name(base, &name) < 0)
+    if (localeParseName(base, &name) < 0)
         return -1;
-    return locale_maximize_parts(&name, name.lang, name.script, name.region,
+    return localeMaximizeParts(&name, name.lang, name.script, name.region,
                                  out, out_size);
 }
 
-static char *locale_maximize_base(JSContext *ctx, const char *base)
+static char *localeMaximizeBase(JSContext *context, const char *base)
 {
-    char res[256];
-    if (locale_maximize_to(base, res, sizeof(res)) == 0)
-        return ctx->Strdup(CString::FromNul(res, CSTRING_MAX_LEN));
-    return ctx->Strdup(CString::FromNul(base, CSTRING_MAX_LEN));
+    char result[256];
+    if (localeMaximizeTo(base, result, sizeof(result)) == 0)
+        return context->Strdup(CString::FromNul(result, CSTRING_MAX_LEN));
+    return context->Strdup(CString::FromNul(base, CSTRING_MAX_LEN));
 }
 
-static JSValue js_locale_maximize(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv)
+static JSValue jsLocaleMaximize(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     const char *locale;
     char base[256], suffix[256];
-    char *new_base = NULL;
+    char *newBase = NULL;
     DynBuf db;
     if (!s)
         return JS_EXCEPTION;
     locale = s->locale;
-    locale_split_base_suffix(locale, base, sizeof(base), suffix, sizeof(suffix));
-    new_base = locale_maximize_base(ctx, base);
-    if (new_base) {
-        JSValue ctor, args[1], result;
-        js_intl_dbuf_init(ctx, &db);
-        dbuf_putstr(&db, new_base);
-        if (suffix[0]) dbuf_putstr(&db, suffix);
-        dbuf_putc(&db, '\0');
-        if (dbuf_error(&db)) {
-            dbuf_free(&db);
-            js_free(ctx, new_base);
+    localeSplitBaseSuffix(locale, base, sizeof(base), suffix, sizeof(suffix));
+    newBase = localeMaximizeBase(context, base);
+    if (newBase) {
+        JSValue constructor, arguments[1], result;
+        jsIntlDynamicBufferInitialize(context, &db);
+        dynamicBufferPutstr(&db, newBase);
+        if (suffix[0]) dynamicBufferPutstr(&db, suffix);
+        dynamicBufferPutc(&db, '\0');
+        if (dynamicBufferError(&db)) {
+            dynamicBufferFree(&db);
+            jsFree(context, newBase);
             return JS_EXCEPTION;
         }
-        ctor = ctx->GetContextValue(JS_INTL_CTOR_LOCALE);
-        args[0] = ctx->NewString(CString::FromNul((const char *)db.buf, db.size));
-        result = ctx->CallConstructor(ctor, 1, args);
-        ctx->FreeValue(args[0]);
-        ctx->FreeValue(ctor);
-        js_free(ctx, new_base);
-        dbuf_free(&db);
+        constructor = context->GetContextValue(JS_INTL_CTOR_LOCALE);
+        arguments[0] = context->NewString(CString::FromNul((const char *)db.buffer, db.size));
+        result = context->CallConstructor(constructor, 1, arguments);
+        context->FreeValue(arguments[0]);
+        context->FreeValue(constructor);
+        jsFree(context, newBase);
+        dynamicBufferFree(&db);
         return result;
     }
-    return ctx->DupValue(this_val);
+    return context->DupValue(thisValue);
 }
 
-static char *locale_minimize_base(JSContext *ctx, const char *base)
+static char *localeMinimizeBase(JSContext *context, const char *base)
 {
     LocaleNameParts name, maximal;
-    char max[256], test[256], res[256];
+    char maximum[256], test[256], result[256];
 
-    if (locale_parse_name(base, &name) < 0)
-        return ctx->Strdup(CString::FromNul(base, CSTRING_MAX_LEN));
-    if (locale_maximize_parts(&name, name.lang, name.script, name.region,
-                              max, sizeof(max)) < 0)
-        return ctx->Strdup(CString::FromNul(base, CSTRING_MAX_LEN));
-    if (locale_parse_name(max, &maximal) < 0)
-        return ctx->Strdup(CString::FromNul(max, CSTRING_MAX_LEN));
+    if (localeParseName(base, &name) < 0)
+        return context->Strdup(CString::FromNul(base, CSTRING_MAX_LEN));
+    if (localeMaximizeParts(&name, name.lang, name.script, name.region,
+                              maximum, sizeof(maximum)) < 0)
+        return context->Strdup(CString::FromNul(base, CSTRING_MAX_LEN));
+    if (localeParseName(maximum, &maximal) < 0)
+        return context->Strdup(CString::FromNul(maximum, CSTRING_MAX_LEN));
     /* Remove Likely Subtags: try to remove the script and the region first,
        then the script only, then the region only. A subtag is removed only
        if the result still maximizes back to the maximal form. */
-    if (locale_maximize_parts(&maximal, maximal.lang, NULL, NULL,
+    if (localeMaximizeParts(&maximal, maximal.lang, NULL, NULL,
                               test, sizeof(test)) == 0 &&
-        !strcmp(test, max)) {
-        locale_join_parts(&maximal, maximal.lang, NULL, NULL, res, sizeof(res));
-        return ctx->Strdup(CString::FromNul(res, CSTRING_MAX_LEN));
+        !strcmp(test, maximum)) {
+        localeJoinParts(&maximal, maximal.lang, NULL, NULL, result, sizeof(result));
+        return context->Strdup(CString::FromNul(result, CSTRING_MAX_LEN));
     }
     if (maximal.region &&
-        locale_maximize_parts(&maximal, maximal.lang, NULL, maximal.region,
+        localeMaximizeParts(&maximal, maximal.lang, NULL, maximal.region,
                               test, sizeof(test)) == 0 &&
-        !strcmp(test, max)) {
-        locale_join_parts(&maximal, maximal.lang, NULL, maximal.region,
-                          res, sizeof(res));
-        return ctx->Strdup(CString::FromNul(res, CSTRING_MAX_LEN));
+        !strcmp(test, maximum)) {
+        localeJoinParts(&maximal, maximal.lang, NULL, maximal.region,
+                          result, sizeof(result));
+        return context->Strdup(CString::FromNul(result, CSTRING_MAX_LEN));
     }
     if (maximal.script &&
-        locale_maximize_parts(&maximal, maximal.lang, maximal.script, NULL,
+        localeMaximizeParts(&maximal, maximal.lang, maximal.script, NULL,
                               test, sizeof(test)) == 0 &&
-        !strcmp(test, max)) {
-        locale_join_parts(&maximal, maximal.lang, maximal.script, NULL,
-                          res, sizeof(res));
-        return ctx->Strdup(CString::FromNul(res, CSTRING_MAX_LEN));
+        !strcmp(test, maximum)) {
+        localeJoinParts(&maximal, maximal.lang, maximal.script, NULL,
+                          result, sizeof(result));
+        return context->Strdup(CString::FromNul(result, CSTRING_MAX_LEN));
     }
-    return ctx->Strdup(CString::FromNul(max, CSTRING_MAX_LEN));
+    return context->Strdup(CString::FromNul(maximum, CSTRING_MAX_LEN));
 }
 
-static JSValue js_locale_minimize(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv)
+static JSValue jsLocaleMinimize(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     const char *locale;
     char base[256], suffix[256];
-    char *new_base = NULL;
+    char *newBase = NULL;
     DynBuf db;
     if (!s)
         return JS_EXCEPTION;
     locale = s->locale;
-    locale_split_base_suffix(locale, base, sizeof(base), suffix, sizeof(suffix));
-    new_base = locale_minimize_base(ctx, base);
-    if (new_base) {
-        JSValue ctor, args[1], result;
-        js_intl_dbuf_init(ctx, &db);
-        dbuf_putstr(&db, new_base);
-        if (suffix[0]) dbuf_putstr(&db, suffix);
-        dbuf_putc(&db, '\0');
-        if (dbuf_error(&db)) {
-            dbuf_free(&db);
-            js_free(ctx, new_base);
+    localeSplitBaseSuffix(locale, base, sizeof(base), suffix, sizeof(suffix));
+    newBase = localeMinimizeBase(context, base);
+    if (newBase) {
+        JSValue constructor, arguments[1], result;
+        jsIntlDynamicBufferInitialize(context, &db);
+        dynamicBufferPutstr(&db, newBase);
+        if (suffix[0]) dynamicBufferPutstr(&db, suffix);
+        dynamicBufferPutc(&db, '\0');
+        if (dynamicBufferError(&db)) {
+            dynamicBufferFree(&db);
+            jsFree(context, newBase);
             return JS_EXCEPTION;
         }
-        ctor = ctx->GetContextValue(JS_INTL_CTOR_LOCALE);
-        args[0] = ctx->NewString(CString::FromNul((const char *)db.buf, db.size));
-        result = ctx->CallConstructor(ctor, 1, args);
-        ctx->FreeValue(args[0]);
-        ctx->FreeValue(ctor);
-        js_free(ctx, new_base);
-        dbuf_free(&db);
+        constructor = context->GetContextValue(JS_INTL_CTOR_LOCALE);
+        arguments[0] = context->NewString(CString::FromNul((const char *)db.buffer, db.size));
+        result = context->CallConstructor(constructor, 1, arguments);
+        context->FreeValue(arguments[0]);
+        context->FreeValue(constructor);
+        jsFree(context, newBase);
+        dynamicBufferFree(&db);
         return result;
     }
-    return ctx->DupValue(this_val);
+    return context->DupValue(thisValue);
 }
 
 /* --------------------------------------------------------------------- */
@@ -1739,29 +1739,29 @@ static JSValue js_locale_minimize(JSContext *ctx, JSValueConst this_val,
 /* --------------------------------------------------------------------- */
 
 /* Create an Array holding the n first strings of items. */
-static JSValue locale_new_string_array(JSContext *ctx, const char *const *items, int n)
+static JSValue localeNewStringArray(JSContext *context, const char *const *items, int n)
 {
-    JSValue arr = ctx->NewArray();
+    JSValue array = context->NewArray();
     int i;
-    if (JS_IsException(arr))
-        return arr;
+    if (JS_IsException(array))
+        return array;
     for (i = 0; i < n; i++) {
-        if (ctx->DefinePropertyValueUint32(arr, (uint32_t)i,
-                                          ctx->NewString(CString::FromNul(items[i], CSTRING_MAX_LEN)),
+        if (context->DefinePropertyValueUint32(array, (uint32_t)i,
+                                          context->NewString(CString::FromNul(items[i], CSTRING_MAX_LEN)),
                                           JS_PROP_C_W_E) < 0) {
-            ctx->FreeValue(arr);
+            context->FreeValue(array);
             return JS_EXCEPTION;
         }
     }
-    return arr;
+    return array;
 }
 
 /* Split a space separated list, modifying buf. */
-static int locale_split_list(char *buf, char **items, int max_items)
+static int localeSplitList(char *buffer, char **items, int maximumItems)
 {
     int n = 0;
-    char *p = buf;
-    while (*p && n < max_items) {
+    char *p = buffer;
+    while (*p && n < maximumItems) {
         char *start = p;
         while (*p && *p != ' ')
             p++;
@@ -1774,13 +1774,13 @@ static int locale_split_list(char *buf, char **items, int max_items)
     return n;
 }
 
-static int cmp_string(const void *a, const void *b)
+static int compareString(const void *a, const void *b)
 {
     return strcmp(*(const char *const *)a, *(const char *const *)b);
 }
 
 /* Find the entry matching key in a table sorted by key. */
-static const IntlPrefData *locale_find_pref(const IntlPrefData *tab, int count,
+static const IntlPrefData *localeFindPref(const IntlPrefData *tab, int count,
                                             const char *key)
 {
     int lo = 0, hi = count - 1;
@@ -1797,14 +1797,14 @@ static const IntlPrefData *locale_find_pref(const IntlPrefData *tab, int count,
     return NULL;
 }
 
-static const IntlWeekData *locale_find_week(const char *region)
+static const IntlWeekData *localeFindWeek(const char *region)
 {
-    int lo = 0, hi = week_data_count - 1;
+    int lo = 0, hi = weekDataCount - 1;
     while (lo <= hi) {
         int mid = lo + (hi - lo) / 2;
-        int c = strcmp(week_data_tab[mid].region, region);
+        int c = strcmp(weekDataTable[mid].region, region);
         if (c == 0)
-            return &week_data_tab[mid];
+            return &weekDataTable[mid];
         if (c < 0)
             lo = mid + 1;
         else
@@ -1815,52 +1815,52 @@ static const IntlWeekData *locale_find_week(const char *region)
 
 /* LookupMatchingLocaleByPrefix: return the locale data matching the
    unicode_language_id of locale, or NULL if there is no match. */
-static const LocaleData *locale_match_data(const char *locale)
+static const LocaleData *localeMatchData(const char *locale)
 {
     char base[256], suffix[256];
     int i;
-    locale_split_base_suffix(locale, base, sizeof(base), suffix, sizeof(suffix));
-    for (i = 0; i < locale_data_count; i++) {
-        if (!strcmp(locale_data_table[i].locale, base))
-            return &locale_data_table[i];
+    localeSplitBaseSuffix(locale, base, sizeof(base), suffix, sizeof(suffix));
+    for (i = 0; i < localeDataCount; i++) {
+        if (!strcmp(localeDataTable[i].locale, base))
+            return &localeDataTable[i];
     }
-    for (i = 0; i < locale_data_count; i++) {
-        const char *p = locale_data_table[i].locale;
-        int len = (int)strlen(p);
-        if (!strncmp(base, p, (size_t)len) && (base[len] == '\0' || base[len] == '-'))
-            return &locale_data_table[i];
+    for (i = 0; i < localeDataCount; i++) {
+        const char *p = localeDataTable[i].locale;
+        int length = (int)strlen(p);
+        if (!strncmp(base, p, (size_t)length) && (base[length] == '\0' || base[length] == '-'))
+            return &localeDataTable[i];
     }
     return NULL;
 }
 
 /* CanonicalUnicodeSubdivision (ECMA-402): return the region carried by the
    "sd" or "rg" keyword of the locale, or NULL. */
-static char *locale_canonical_subdivision(JSContext *ctx, const char *locale,
+static char *localeCanonicalSubdivision(JSContext *context, const char *locale,
                                           const char *key)
 {
-    char *value = js_intl_locale_get_unicode_key(ctx, locale, key);
-    char buf[64], *parts[3], rbuf[8];
-    int n, i, len;
+    char *value = jsIntlLocaleGetUnicodeKey(context, locale, key);
+    char buffer[64], *parts[3], rbuf[8];
+    int n, i, length;
 
     if (!value)
         return NULL;
-    pstrcpy(buf, sizeof(buf), value);
-    js_free(ctx, value);
+    pstrcpy(buffer, sizeof(buffer), value);
+    jsFree(context, value);
     /* unicode_subdivision_id = [unicode_region_subtag "-"] unicode_subdivision_subtag */
-    n = locale_split_subtags(buf, parts, 3);
+    n = localeSplitSubtags(buffer, parts, 3);
     rbuf[0] = '\0';
     if (n == 2) {
-        if (is_region_subtag(parts[0]) && is_alphanum_len(parts[1], 4, 8))
+        if (isRegionSubtag(parts[0]) && isAlphanumLength(parts[1], 4, 8))
             pstrcpy(rbuf, sizeof(rbuf), parts[0]);
-    } else if (n == 1 && is_alphanum_len(parts[0], 4, 8)) {
+    } else if (n == 1 && isAlphanumLength(parts[0], 4, 8)) {
         /* the region is the longest prefix matching unicode_region_subtag */
-        len = (int)strlen(parts[0]);
+        length = (int)strlen(parts[0]);
         for (i = 3; i >= 2; i--) {
-            if (len < i)
+            if (length < i)
                 continue;
             pstrcpy(rbuf, sizeof(rbuf), parts[0]);
             rbuf[i] = '\0';
-            if (is_region_subtag(rbuf))
+            if (isRegionSubtag(rbuf))
                 break;
             rbuf[0] = '\0';
         }
@@ -1869,45 +1869,45 @@ static char *locale_canonical_subdivision(JSContext *ctx, const char *locale,
         return NULL;
     for (i = 0; rbuf[i]; i++)
         rbuf[i] = toupper((unsigned char)rbuf[i]);
-    return ctx->Strdup(CString::FromNul(rbuf, CSTRING_MAX_LEN));
+    return context->Strdup(CString::FromNul(rbuf, CSTRING_MAX_LEN));
 }
 
 /* RegionPreference (ECMA-402): compute the region used to look up the
    calendar, time and week preference data, and the "rg" region override.
    The override must be freed by the caller. */
-static void locale_region_preference(JSContext *ctx, JSLocaleData *s,
+static void localeRegionPreference(JSContext *context, JSLocaleData *s,
                                      char *region, int region_size, char **override)
 {
-    char base[256], suffix[256], max[256];
+    char base[256], suffix[256], maximum[256];
     char *sd;
     LocaleNameParts name;
 
     region[0] = '\0';
-    *override = locale_canonical_subdivision(ctx, s->locale, "rg");
+    *override = localeCanonicalSubdivision(context, s->locale, "rg");
     if (s->region)
         pstrcpy(region, region_size, s->region);
     if (!region[0]) {
-        sd = locale_canonical_subdivision(ctx, s->locale, "sd");
+        sd = localeCanonicalSubdivision(context, s->locale, "sd");
         if (sd) {
             pstrcpy(region, region_size, sd);
-            js_free(ctx, sd);
+            jsFree(context, sd);
         }
     }
     if (!region[0]) {
-        locale_split_base_suffix(s->locale, base, sizeof(base), suffix, sizeof(suffix));
-        if (locale_maximize_to(base, max, sizeof(max)) == 0 &&
-            locale_parse_name(max, &name) == 0 && name.region)
+        localeSplitBaseSuffix(s->locale, base, sizeof(base), suffix, sizeof(suffix));
+        if (localeMaximizeTo(base, maximum, sizeof(maximum)) == 0 &&
+            localeParseName(maximum, &name) == 0 && name.region)
             pstrcpy(region, region_size, name.region);
     }
     if (!region[0])
         pstrcpy(region, region_size, "001");
 }
 
-static BOOL calendar_is_available(const char *name)
+static BOOL calendarIsAvailable(const char *name)
 {
     int i;
     for (i = 0; i < CAL_COUNT; i++) {
-        const char *c = ti_calendar_enum_to_string((CalendarType)i);
+        const char *c = tiCalendarEnumToString((CalendarType)i);
         if (c && !strcmp(c, name))
             return TRUE;
     }
@@ -1916,7 +1916,7 @@ static BOOL calendar_is_available(const char *name)
 
 /* WeekdayUValueToNumber (ECMA-402): convert a Unicode First Day Identifier
    to an ISO 8601 day of week, or -1. */
-static int weekday_u_value_to_number(const char *s)
+static int weekdayUValueToNumber(const char *s)
 {
     static const char *const names[7] = {
         "mon", "tue", "wed", "thu", "fri", "sat", "sun"
@@ -1929,10 +1929,10 @@ static int weekday_u_value_to_number(const char *s)
     return -1;
 }
 
-static JSValue js_locale_getCalendars(JSContext *ctx, JSValueConst this_val,
-                                      int argc, JSValueConst *argv)
+static JSValue js_locale_getCalendars(JSContext *context, JSValueConst thisValue,
+                                      int argumentCount, JSValueConst *argumentValues)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     const char *language, *items[16];
     const IntlPrefData *entry = NULL;
     const char *regions[2];
@@ -1944,30 +1944,30 @@ static JSValue js_locale_getCalendars(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     if (s->calendar) {
         items[0] = s->calendar;
-        return locale_new_string_array(ctx, items, 1);
+        return localeNewStringArray(context, items, 1);
     }
-    locale_region_preference(ctx, s, region, sizeof(region), &override);
+    localeRegionPreference(context, s, region, sizeof(region), &override);
     language = s->language ? s->language : "und";
     nregions = 0;
-    if (override && locale_find_pref(cal_pref_tab, cal_pref_count, override))
+    if (override && localeFindPref(calendarPrefTable, calendarPrefCount, override))
         regions[nregions++] = override;
     regions[nregions++] = region;
     for (i = 0; i < nregions && !entry; i++) {
         snprintf(key, sizeof(key), "%s-%s", language, regions[i]);
-        entry = locale_find_pref(cal_pref_tab, cal_pref_count, key);
+        entry = localeFindPref(calendarPrefTable, calendarPrefCount, key);
         if (!entry)
-            entry = locale_find_pref(cal_pref_tab, cal_pref_count, regions[i]);
+            entry = localeFindPref(calendarPrefTable, calendarPrefCount, regions[i]);
     }
-    js_free(ctx, override);
+    jsFree(context, override);
     if (entry) {
         pstrcpy(list, sizeof(list), entry->value);
-        nparts = locale_split_list(list, parts, 16);
+        nparts = localeSplitList(list, parts, 16);
         for (i = 0; i < nparts; i++) {
             const char *canon;
             pstrcpy(id, sizeof(id), parts[i]);
-            to_lower_case(id);
-            canon = canonicalize_keyword_value("ca", id);
-            if (!calendar_is_available(canon))
+            toLowerCase(id);
+            canon = canonicalizeKeywordValue("ca", id);
+            if (!calendarIsAvailable(canon))
                 continue;
             for (j = 0; j < n; j++) {
                 if (!strcmp(items[j], canon))
@@ -1982,21 +1982,21 @@ static JSValue js_locale_getCalendars(JSContext *ctx, JSValueConst this_val,
     }
     if (n == 0)
         items[n++] = "gregory";
-    return locale_new_string_array(ctx, items, n);
+    return localeNewStringArray(context, items, n);
 }
 
 /* The canonical zone identifiers commonly used in region, sorted. */
-static JSValue locale_region_time_zones(JSContext *ctx, const char *region)
+static JSValue localeRegionTimeZones(JSContext *context, const char *region)
 {
-    JSValue arr;
+    JSValue array;
     const char *p;
-    int lo = 0, hi = ti_tz_region_count - 1, idx = -1, n = 0;
+    int lo = 0, hi = tiTimeZoneRegionCount - 1, index = -1, n = 0;
 
     while (lo <= hi) {
         int mid = lo + (hi - lo) / 2;
-        int c = strcmp(ti_tz_region_tab[mid].region, region);
+        int c = strcmp(tiTimeZoneRegionTable[mid].region, region);
         if (c == 0) {
-            idx = mid;
+            index = mid;
             break;
         }
         if (c < 0)
@@ -2004,16 +2004,16 @@ static JSValue locale_region_time_zones(JSContext *ctx, const char *region)
         else
             hi = mid - 1;
     }
-    arr = ctx->NewArray();
-    if (JS_IsException(arr))
-        return arr;
-    if (idx >= 0) {
-        for (p = ti_tz_region_tab[idx].zones; *p; ) {
+    array = context->NewArray();
+    if (JS_IsException(array))
+        return array;
+    if (index >= 0) {
+        for (p = tiTimeZoneRegionTable[index].zones; *p; ) {
             const char *end = p + strlen(p);
-            if (ctx->DefinePropertyValueUint32(arr, (uint32_t)n,
-                                             ctx->NewStringLen(p, end - p),
+            if (context->DefinePropertyValueUint32(array, (uint32_t)n,
+                                             context->NewStringLen(p, end - p),
                                              JS_PROP_C_W_E) < 0) {
-                ctx->FreeValue(arr);
+                context->FreeValue(array);
                 return JS_EXCEPTION;
             }
             n++;
@@ -2022,61 +2022,61 @@ static JSValue locale_region_time_zones(JSContext *ctx, const char *region)
             p = end + 1;
         }
     }
-    return arr;
+    return array;
 }
 
-static JSValue js_locale_getTimeZones(JSContext *ctx, JSValueConst this_val,
-                                      int argc, JSValueConst *argv)
+static JSValue js_locale_getTimeZones(JSContext *context, JSValueConst thisValue,
+                                      int argumentCount, JSValueConst *argumentValues)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     if (!s)
         return JS_EXCEPTION;
     /* TimeZonesOfLocale returns undefined if the locale has no region subtag */
     if (!s->region)
         return JS_UNDEFINED;
-    return locale_region_time_zones(ctx, s->region);
+    return localeRegionTimeZones(context, s->region);
 }
 
-static JSValue js_locale_getTextInfo(JSContext *ctx, JSValueConst this_val,
-                                     int argc, JSValueConst *argv)
+static JSValue js_locale_getTextInfo(JSContext *context, JSValueConst thisValue,
+                                     int argumentCount, JSValueConst *argumentValues)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     const char *script;
-    char base[256], suffix[256], max[256];
+    char base[256], suffix[256], maximum[256];
     LocaleNameParts name;
-    JSValue obj;
+    JSValue object;
     int i;
 
     if (!s)
         return JS_EXCEPTION;
     script = s->script;
-    obj = ctx->NewObject();
-    if (JS_IsException(obj))
+    object = context->NewObject();
+    if (JS_IsException(object))
         return JS_EXCEPTION;
     if (!script) {
         /* the script comes from the Add Likely Subtags algorithm */
-        locale_split_base_suffix(s->locale, base, sizeof(base), suffix, sizeof(suffix));
-        if (locale_maximize_to(base, max, sizeof(max)) == 0 &&
-            locale_parse_name(max, &name) == 0)
+        localeSplitBaseSuffix(s->locale, base, sizeof(base), suffix, sizeof(suffix));
+        if (localeMaximizeTo(base, maximum, sizeof(maximum)) == 0 &&
+            localeParseName(maximum, &name) == 0)
             script = name.script;
     }
-    for (i = 0; script && i < script_dir_count; i++) {
-        if (!strcmp(script_dir_tab[i].script, script)) {
-            ctx->DefinePropertyValueStr(obj, CSTR("direction"),
-                                      ctx->NewString(script_dir_tab[i].dir ? CSTR("rtl") : CSTR("ltr")),
+    for (i = 0; script && i < scriptDirectoryCount; i++) {
+        if (!strcmp(scriptDirectoryTable[i].script, script)) {
+            context->DefinePropertyValueStr(object, CSTR("direction"),
+                                      context->NewString(scriptDirectoryTable[i].dir ? CSTR("rtl") : CSTR("ltr")),
                                       JS_PROP_C_W_E);
-            return obj;
+            return object;
         }
     }
     /* the direction of an unknown script cannot be determined */
-    ctx->DefinePropertyValueStr(obj, CSTR("direction"), JS_UNDEFINED, JS_PROP_C_W_E);
-    return obj;
+    context->DefinePropertyValueStr(object, CSTR("direction"), JS_UNDEFINED, JS_PROP_C_W_E);
+    return object;
 }
 
-static JSValue js_locale_getCollations(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv)
+static JSValue js_locale_getCollations(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     const LocaleData *ld;
     const char *items[8];
     int i, n = 0;
@@ -2085,20 +2085,20 @@ static JSValue js_locale_getCollations(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     if (s->collation) {
         items[0] = s->collation;
-        return locale_new_string_array(ctx, items, 1);
+        return localeNewStringArray(context, items, 1);
     }
     /* [[SortLocaleData]].[[co]] starts with the default collation, which is
        null and not part of the returned list, followed by the collations
        available for the locale. The root collations are inherited by every
        locale; if the locale does not match any locale data, only the root
        collations are returned. */
-    ld = locale_match_data(s->locale);
+    ld = localeMatchData(s->locale);
     items[n++] = "emoji";
     items[n++] = "eor";
-    for (i = 0; ld && i < intl_supported_collations_count; i++) {
-        const char *c = intl_supported_collations[i].p; /* built from a literal: nul-terminated */
+    for (i = 0; ld && i < intlSupportedCollationsCount; i++) {
+        const char *c = intlSupportedCollations[i].p; /* built from a literal: nul-terminated */
         int j;
-        if (!js_intl_collation_is_supported(c, ld->locale))
+        if (!jsIntlCollationIsSupported(c, ld->locale))
             continue;
         for (j = 0; j < n; j++) {
             if (!strcmp(items[j], c))
@@ -2107,14 +2107,14 @@ static JSValue js_locale_getCollations(JSContext *ctx, JSValueConst this_val,
         if (j == n && n < 8)
             items[n++] = c;
     }
-    qsort(items, n, sizeof(items[0]), cmp_string);
-    return locale_new_string_array(ctx, items, n);
+    qsort(items, n, sizeof(items[0]), compareString);
+    return localeNewStringArray(context, items, n);
 }
 
-static JSValue js_locale_getHourCycles(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv)
+static JSValue js_locale_getHourCycles(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     const IntlPrefData *entry = NULL;
     const char *language, *regions[2], *items[8];
     char region[16], *override, key[64], list[64];
@@ -2125,83 +2125,83 @@ static JSValue js_locale_getHourCycles(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     if (s->hourCycle) {
         items[0] = s->hourCycle;
-        return locale_new_string_array(ctx, items, 1);
+        return localeNewStringArray(context, items, 1);
     }
-    locale_region_preference(ctx, s, region, sizeof(region), &override);
+    localeRegionPreference(context, s, region, sizeof(region), &override);
     language = s->language ? s->language : "und";
     nregions = 0;
-    if (override && locale_find_pref(time_data_tab, time_data_count, override))
+    if (override && localeFindPref(timeDataTable, timeDataCount, override))
         regions[nregions++] = override;
     regions[nregions++] = region;
     for (i = 0; i < nregions && !entry; i++) {
         snprintf(key, sizeof(key), "%s-%s", language, regions[i]);
-        entry = locale_find_pref(time_data_tab, time_data_count, key);
+        entry = localeFindPref(timeDataTable, timeDataCount, key);
         if (!entry)
-            entry = locale_find_pref(time_data_tab, time_data_count, regions[i]);
+            entry = localeFindPref(timeDataTable, timeDataCount, regions[i]);
     }
-    js_free(ctx, override);
+    jsFree(context, override);
     if (!entry) {
         items[n++] = "h23";
     } else {
         pstrcpy(list, sizeof(list), entry->value);
-        nparts = locale_split_list(list, parts, 8);
+        nparts = localeSplitList(list, parts, 8);
         for (i = 0; i < nparts && n < 8; i++)
             items[n++] = parts[i];
     }
-    return locale_new_string_array(ctx, items, n);
+    return localeNewStringArray(context, items, n);
 }
 
-static JSValue js_locale_getNumberingSystems(JSContext *ctx, JSValueConst this_val,
-                                             int argc, JSValueConst *argv)
+static JSValue js_locale_getNumberingSystems(JSContext *context, JSValueConst thisValue,
+                                             int argumentCount, JSValueConst *argumentValues)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     const char *items[1];
 
     if (!s)
         return JS_EXCEPTION;
     if (s->numberingSystem) {
         items[0] = s->numberingSystem;
-        return locale_new_string_array(ctx, items, 1);
+        return localeNewStringArray(context, items, 1);
     }
     /* The first numbering system ([[nu]][0]) of the matched NumberFormat
        locale data, or "latn" if there is no match. Our number formatter uses
        "latn" as the default numbering system of every locale. */
     items[0] = "latn";
-    return locale_new_string_array(ctx, items, 1);
+    return localeNewStringArray(context, items, 1);
 }
 
-static JSValue js_locale_getWeekInfo(JSContext *ctx, JSValueConst this_val,
-                                     int argc, JSValueConst *argv)
+static JSValue js_locale_getWeekInfo(JSContext *context, JSValueConst thisValue,
+                                     int argumentCount, JSValueConst *argumentValues)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     const IntlWeekData *wd = NULL;
     char region[16], *override;
     int firstDay, weekendStart, weekendEnd, days[7], ndays;
     int i;
-    JSValue obj, weekend;
+    JSValue object, weekend;
 
     if (!s)
         return JS_EXCEPTION;
-    locale_region_preference(ctx, s, region, sizeof(region), &override);
+    localeRegionPreference(context, s, region, sizeof(region), &override);
     if (override)
-        wd = locale_find_week(override);
+        wd = localeFindWeek(override);
     if (!wd)
-        wd = locale_find_week(region);
+        wd = localeFindWeek(region);
     if (!wd)
-        wd = locale_find_week("001");
-    js_free(ctx, override);
+        wd = localeFindWeek("001");
+    jsFree(context, override);
     firstDay = wd ? wd->firstDay : 1;
     weekendStart = wd ? wd->weekendStart : 6;
     weekendEnd = wd ? wd->weekendEnd : 7;
     if (s->firstDayOfWeek) {
-        int d = weekday_u_value_to_number(s->firstDayOfWeek);
+        int d = weekdayUValueToNumber(s->firstDayOfWeek);
         if (d > 0)
             firstDay = d;
     }
-    obj = ctx->NewObject();
-    if (JS_IsException(obj))
+    object = context->NewObject();
+    if (JS_IsException(object))
         return JS_EXCEPTION;
-    ctx->DefinePropertyValueStr(obj, CSTR("firstDay"), ctx->NewInt32(firstDay),
+    context->DefinePropertyValueStr(object, CSTR("firstDay"), context->NewInt32(firstDay),
                               JS_PROP_C_W_E);
     /* the weekend runs from weekendStart to weekendEnd, wrapping around */
     ndays = 0;
@@ -2218,41 +2218,41 @@ static JSValue js_locale_getWeekInfo(JSContext *ctx, JSValueConst this_val,
             days[j] = days[j - 1];
         days[j] = v;
     }
-    weekend = ctx->NewArray();
+    weekend = context->NewArray();
     if (JS_IsException(weekend)) {
-        ctx->FreeValue(obj);
+        context->FreeValue(object);
         return JS_EXCEPTION;
     }
     for (i = 0; i < ndays; i++) {
-        ctx->DefinePropertyValueUint32(weekend, (uint32_t)i,
-                                     ctx->NewInt32(days[i]), JS_PROP_C_W_E);
+        context->DefinePropertyValueUint32(weekend, (uint32_t)i,
+                                     context->NewInt32(days[i]), JS_PROP_C_W_E);
     }
-    ctx->DefinePropertyValueStr(obj, CSTR("weekend"), weekend, JS_PROP_C_W_E);
-    return obj;
+    context->DefinePropertyValueStr(object, CSTR("weekend"), weekend, JS_PROP_C_W_E);
+    return object;
 }
 
-static JSValue js_locale_toString(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv)
+static JSValue js_locale_toString(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues)
 {
-    JSLocaleData *s = (JSLocaleData*)ctx->GetOpaque2(this_val, js_locale_class_id);
+    JSLocaleData *s = (JSLocaleData*)context->GetOpaque2(thisValue, jsLocaleClassId);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN));
+    return context->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN));
 }
 
-static const JSCFunctionListEntry js_locale_proto_funcs[] = {
+static const JSCFunctionListEntry jsLocalePrototypeFunctions[] = {
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Intl.Locale", JS_PROP_CONFIGURABLE),
-    JS_CGETSET_DEF("language", js_locale_get_language, NULL),
-    JS_CGETSET_DEF("script", js_locale_get_script, NULL),
-    JS_CGETSET_DEF("region", js_locale_get_region, NULL),
+    JS_CGETSET_DEF("language", jsLocaleGetLanguage, NULL),
+    JS_CGETSET_DEF("script", jsLocaleGetScript, NULL),
+    JS_CGETSET_DEF("region", jsLocaleGetRegion, NULL),
     JS_CGETSET_DEF("baseName", js_locale_get_baseName, NULL),
-    JS_CGETSET_DEF("variants", js_locale_get_variants, NULL),
-    JS_CGETSET_DEF("calendar", js_locale_get_calendar, NULL),
-    JS_CGETSET_DEF("collation", js_locale_get_collation, NULL),
+    JS_CGETSET_DEF("variants", jsLocaleGetVariants, NULL),
+    JS_CGETSET_DEF("calendar", jsLocaleGetCalendar, NULL),
+    JS_CGETSET_DEF("collation", jsLocaleGetCollation, NULL),
     JS_CGETSET_DEF("hourCycle", js_locale_get_hourCycle, NULL),
     JS_CGETSET_DEF("numberingSystem", js_locale_get_numberingSystem, NULL),
     JS_CGETSET_DEF("caseFirst", js_locale_get_caseFirst, NULL),
-    JS_CGETSET_DEF("numeric", js_locale_get_numeric, NULL),
+    JS_CGETSET_DEF("numeric", jsLocaleGetNumeric, NULL),
     JS_CGETSET_DEF("firstDayOfWeek", js_locale_get_firstDayOfWeek, NULL),
     JS_CFUNC_DEF("getCalendars", 0, js_locale_getCalendars),
     JS_CFUNC_DEF("getTimeZones", 0, js_locale_getTimeZones),
@@ -2261,8 +2261,8 @@ static const JSCFunctionListEntry js_locale_proto_funcs[] = {
     JS_CFUNC_DEF("getCollations", 0, js_locale_getCollations),
     JS_CFUNC_DEF("getHourCycles", 0, js_locale_getHourCycles),
     JS_CFUNC_DEF("getNumberingSystems", 0, js_locale_getNumberingSystems),
-    JS_CFUNC_DEF("maximize", 0, js_locale_maximize),
-    JS_CFUNC_DEF("minimize", 0, js_locale_minimize),
+    JS_CFUNC_DEF("maximize", 0, jsLocaleMaximize),
+    JS_CFUNC_DEF("minimize", 0, jsLocaleMinimize),
     JS_CFUNC_DEF("toString", 0, js_locale_toString),
 };
 
@@ -2270,18 +2270,18 @@ static const JSCFunctionListEntry js_locale_proto_funcs[] = {
 /* Intl.Locale properties                                                */
 /* --------------------------------------------------------------------- */
 
-int js_add_locale(JSContext *ctx, JSValue intl_obj)
+int jsAddLocale(JSContext *context, JSValue intlObject)
 {
-    JS_NewClassID(&js_locale_class_id, ctx->GetRuntime()->GetRuntimePal());
-    ctx->GetRuntime()->NewClass(js_locale_class_id, &js_locale_class);
+    JS_NewClassID(&jsLocaleClassId, context->GetRuntime()->GetRuntimePal());
+    context->GetRuntime()->NewClass(jsLocaleClassId, &jsLocaleClass);
 
-    if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
+    if (JS_IsException(jsIntlNewConstructor(context, intlObject,
                                                 JS_INTL_CTOR_LOCALE,
-                                                js_locale_class_id, CSTR("Locale"),
-                                                (JSCFunction *)js_locale_constructor, 1,
+                                                jsLocaleClassId, CSTR("Locale"),
+                                                (JSCFunction *)jsLocaleConstructor, 1,
                                                 JS_CFUNC_constructor, 0,
                                                 NULL, 0,
-                                                js_locale_proto_funcs, countof(js_locale_proto_funcs))))
+                                                jsLocalePrototypeFunctions, countof(jsLocalePrototypeFunctions))))
         return -1;
 
     return 0;

@@ -48,103 +48,103 @@ enum {
     RUN_TYPE_UF_EXT3,
 };
 
-static int lre_case_conv1(uint32_t c, int conv_type)
+static int lreCaseConv1(uint32_t c, int convType)
 {
-    uint32_t res[LRE_CC_RES_LEN_MAX];
-    lre_case_conv(res, c, conv_type);
-    return res[0];
+    uint32_t result[LRE_CC_RES_LEN_MAX];
+    lreCaseConv(result, c, convType);
+    return result[0];
 }
 
 /* case conversion using the table entry 'idx' with value 'v' */
-static int lre_case_conv_entry(uint32_t *res, uint32_t c, int conv_type, uint32_t idx, uint32_t v)
+static int lreCaseConvEntry(uint32_t *result, uint32_t c, int convType, uint32_t index, uint32_t v)
 {
-    uint32_t code, data, type, a, is_lower;
-    is_lower = (conv_type != 0);
+    uint32_t code, data, type, a, isLower;
+    isLower = (convType != 0);
     type = (v >> (32 - 17 - 7 - 4)) & 0xf;
-    data = ((v & 0xf) << 8) | case_conv_table2[idx];
+    data = ((v & 0xf) << 8) | case_conv_table2[index];
     code = v >> (32 - 17);
     switch(type) {
     case RUN_TYPE_U:
     case RUN_TYPE_L:
     case RUN_TYPE_UF:
     case RUN_TYPE_LF:
-        if (conv_type == (type & 1) ||
-            (type >= RUN_TYPE_UF && conv_type == 2)) {
+        if (convType == (type & 1) ||
+            (type >= RUN_TYPE_UF && convType == 2)) {
             c = c - code + (case_conv_table1[data] >> (32 - 17));
         }
         break;
     case RUN_TYPE_UL:
         a = c - code;
-        if ((a & 1) != (1 - is_lower))
+        if ((a & 1) != (1 - isLower))
             break;
         c = (a ^ 1) + code;
         break;
     case RUN_TYPE_LSU:
         a = c - code;
         if (a == 1) {
-            c += 2 * is_lower - 1;
-        } else if (a == (1 - is_lower) * 2) {
-            c += (2 * is_lower - 1) * 2;
+            c += 2 * isLower - 1;
+        } else if (a == (1 - isLower) * 2) {
+            c += (2 * isLower - 1) * 2;
         }
         break;
     case RUN_TYPE_U2L_399_EXT2:
-        if (!is_lower) {
-            res[0] = c - code + case_conv_ext[data >> 6];
-            res[1] = 0x399;
+        if (!isLower) {
+            result[0] = c - code + case_conv_ext[data >> 6];
+            result[1] = 0x399;
             return 2;
         } else {
             c = c - code + case_conv_ext[data & 0x3f];
         }
         break;
     case RUN_TYPE_UF_D20:
-        if (conv_type == 1)
+        if (convType == 1)
             break;
-        c = data + (conv_type == 2) * 0x20;
+        c = data + (convType == 2) * 0x20;
         break;
     case RUN_TYPE_UF_D1_EXT:
-        if (conv_type == 1)
+        if (convType == 1)
             break;
-        c = case_conv_ext[data] + (conv_type == 2);
+        c = case_conv_ext[data] + (convType == 2);
         break;
     case RUN_TYPE_U_EXT:
     case RUN_TYPE_LF_EXT:
-        if (is_lower != (type - RUN_TYPE_U_EXT))
+        if (isLower != (type - RUN_TYPE_U_EXT))
             break;
         c = case_conv_ext[data];
         break;
     case RUN_TYPE_LF_EXT2:
-        if (!is_lower)
+        if (!isLower)
             break;
-        res[0] = c - code + case_conv_ext[data >> 6];
-        res[1] = case_conv_ext[data & 0x3f];
+        result[0] = c - code + case_conv_ext[data >> 6];
+        result[1] = case_conv_ext[data & 0x3f];
         return 2;
     case RUN_TYPE_UF_EXT2:
-        if (conv_type == 1)
+        if (convType == 1)
             break;
-        res[0] = c - code + case_conv_ext[data >> 6];
-        res[1] = case_conv_ext[data & 0x3f];
-        if (conv_type == 2) {
+        result[0] = c - code + case_conv_ext[data >> 6];
+        result[1] = case_conv_ext[data & 0x3f];
+        if (convType == 2) {
             /* convert to lower */
-            res[0] = lre_case_conv1(res[0], 1);
-            res[1] = lre_case_conv1(res[1], 1);
+            result[0] = lreCaseConv1(result[0], 1);
+            result[1] = lreCaseConv1(result[1], 1);
         }
         return 2;
     default:
     case RUN_TYPE_UF_EXT3:
-        if (conv_type == 1)
+        if (convType == 1)
             break;
-        res[0] = case_conv_ext[data >> 8];
-        res[1] = case_conv_ext[(data >> 4) & 0xf];
-        res[2] = case_conv_ext[data & 0xf];
-        if (conv_type == 2) {
+        result[0] = case_conv_ext[data >> 8];
+        result[1] = case_conv_ext[(data >> 4) & 0xf];
+        result[2] = case_conv_ext[data & 0xf];
+        if (convType == 2) {
             /* convert to lower */
-            res[0] = lre_case_conv1(res[0], 1);
-            res[1] = lre_case_conv1(res[1], 1);
-            res[2] = lre_case_conv1(res[2], 1);
+            result[0] = lreCaseConv1(result[0], 1);
+            result[1] = lreCaseConv1(result[1], 1);
+            result[2] = lreCaseConv1(result[2], 1);
         }
         return 3;
     }
-    res[0] = c;
+    result[0] = c;
     return 1;
 }
 
@@ -153,10 +153,10 @@ static int lre_case_conv_entry(uint32_t *res, uint32_t c, int conv_type, uint32_
    1 = to lower
    2 = case folding (= to lower with modifications)
 */
-int lre_case_conv(uint32_t *res, uint32_t c, int conv_type)
+int lreCaseConv(uint32_t *result, uint32_t c, int convType)
 {
     if (c < 128) {
-        if (conv_type) {
+        if (convType) {
             if (c >= 'A' && c <= 'Z') {
                 c = c - 'A' + 'a';
             }
@@ -166,38 +166,38 @@ int lre_case_conv(uint32_t *res, uint32_t c, int conv_type)
             }
         }
     } else {
-        uint32_t v, code, len;
-        int idx, idx_min, idx_max;
+        uint32_t v, code, length;
+        int index, indexMinimum, indexMaximum;
 
-        idx_min = 0;
-        idx_max = countof(case_conv_table1) - 1;
-        while (idx_min <= idx_max) {
-            idx = (unsigned)(idx_max + idx_min) / 2;
-            v = case_conv_table1[idx];
+        indexMinimum = 0;
+        indexMaximum = countof(case_conv_table1) - 1;
+        while (indexMinimum <= indexMaximum) {
+            index = (unsigned)(indexMaximum + indexMinimum) / 2;
+            v = case_conv_table1[index];
             code = v >> (32 - 17);
-            len = (v >> (32 - 17 - 7)) & 0x7f;
+            length = (v >> (32 - 17 - 7)) & 0x7f;
             if (c < code) {
-                idx_max = idx - 1;
-            } else if (c >= code + len) {
-                idx_min = idx + 1;
+                indexMaximum = index - 1;
+            } else if (c >= code + length) {
+                indexMinimum = index + 1;
             } else {
-                return lre_case_conv_entry(res, c, conv_type, idx, v);
+                return lreCaseConvEntry(result, c, convType, index, v);
             }
         }
     }
-    res[0] = c;
+    result[0] = c;
     return 1;
 }
 
-static int lre_case_folding_entry(uint32_t c, uint32_t idx, uint32_t v, BOOL is_unicode)
+static int lreCaseFoldingEntry(uint32_t c, uint32_t index, uint32_t v, BOOL isUnicode)
 {
-    uint32_t res[LRE_CC_RES_LEN_MAX];
-    int len;
+    uint32_t result[LRE_CC_RES_LEN_MAX];
+    int length;
 
-    if (is_unicode) {
-        len = lre_case_conv_entry(res, c, 2, idx, v);
-        if (len == 1) {
-            c = res[0];
+    if (isUnicode) {
+        length = lreCaseConvEntry(result, c, 2, index, v);
+        if (length == 1) {
+            c = result[0];
         } else {
             /* handle the few specific multi-character cases (see
                unicode_gen.c:dump_case_folding_special_cases()) */
@@ -215,20 +215,20 @@ static int lre_case_folding_entry(uint32_t c, uint32_t idx, uint32_t v, BOOL is_
                 c = c - 'a' + 'A';
         } else {
             /* legacy regexp: to upper case if single char >= 128 */
-            len = lre_case_conv_entry(res, c, FALSE, idx, v);
-            if (len == 1 && res[0] >= 128)
-                c = res[0];
+            length = lreCaseConvEntry(result, c, FALSE, index, v);
+            if (length == 1 && result[0] >= 128)
+                c = result[0];
         }
     }
     return c;
 }
 
 /* JS regexp specific rules for case folding */
-int lre_canonicalize(uint32_t c, BOOL is_unicode)
+int lreCanonicalize(uint32_t c, BOOL isUnicode)
 {
     if (c < 128) {
         /* fast case */
-        if (is_unicode) {
+        if (isUnicode) {
             if (c >= 'A' && c <= 'Z') {
                 c = c - 'A' + 'a';
             }
@@ -238,80 +238,80 @@ int lre_canonicalize(uint32_t c, BOOL is_unicode)
             }
         }
     } else {
-        uint32_t v, code, len;
-        int idx, idx_min, idx_max;
+        uint32_t v, code, length;
+        int index, indexMinimum, indexMaximum;
 
-        idx_min = 0;
-        idx_max = countof(case_conv_table1) - 1;
-        while (idx_min <= idx_max) {
-            idx = (unsigned)(idx_max + idx_min) / 2;
-            v = case_conv_table1[idx];
+        indexMinimum = 0;
+        indexMaximum = countof(case_conv_table1) - 1;
+        while (indexMinimum <= indexMaximum) {
+            index = (unsigned)(indexMaximum + indexMinimum) / 2;
+            v = case_conv_table1[index];
             code = v >> (32 - 17);
-            len = (v >> (32 - 17 - 7)) & 0x7f;
+            length = (v >> (32 - 17 - 7)) & 0x7f;
             if (c < code) {
-                idx_max = idx - 1;
-            } else if (c >= code + len) {
-                idx_min = idx + 1;
+                indexMaximum = index - 1;
+            } else if (c >= code + length) {
+                indexMinimum = index + 1;
             } else {
-                return lre_case_folding_entry(c, idx, v, is_unicode);
+                return lreCaseFoldingEntry(c, index, v, isUnicode);
             }
         }
     }
     return c;
 }
 
-static uint32_t get_le24(const uint8_t *ptr)
+static uint32_t getLe24(const uint8_t *pointer)
 {
-    return ptr[0] | (ptr[1] << 8) | (ptr[2] << 16);
+    return pointer[0] | (pointer[1] << 8) | (pointer[2] << 16);
 }
 
 #define UNICODE_INDEX_BLOCK_LEN 32
 
 /* return -1 if not in table, otherwise the offset in the block */
-static int get_index_pos(uint32_t *pcode, uint32_t c,
-                         const uint8_t *index_table, int index_table_len)
+static int getIndexPosition(uint32_t *pcode, uint32_t c,
+                         const uint8_t *indexTable, int indexTableLength)
 {
     uint32_t code, v;
-    int idx_min, idx_max, idx;
+    int indexMinimum, indexMaximum, index;
 
-    idx_min = 0;
-    v = get_le24(index_table);
+    indexMinimum = 0;
+    v = getLe24(indexTable);
     code = v & ((1 << 21) - 1);
     if (c < code) {
         *pcode = 0;
         return 0;
     }
-    idx_max = index_table_len - 1;
-    code = get_le24(index_table + idx_max * 3);
+    indexMaximum = indexTableLength - 1;
+    code = getLe24(indexTable + indexMaximum * 3);
     if (c >= code)
         return -1;
     /* invariant: tab[idx_min] <= c < tab2[idx_max] */
-    while ((idx_max - idx_min) > 1) {
-        idx = (idx_max + idx_min) / 2;
-        v = get_le24(index_table + idx * 3);
+    while ((indexMaximum - indexMinimum) > 1) {
+        index = (indexMaximum + indexMinimum) / 2;
+        v = getLe24(indexTable + index * 3);
         code = v & ((1 << 21) - 1);
         if (c < code) {
-            idx_max = idx;
+            indexMaximum = index;
         } else {
-            idx_min = idx;
+            indexMinimum = index;
         }
     }
-    v = get_le24(index_table + idx_min * 3);
+    v = getLe24(indexTable + indexMinimum * 3);
     *pcode = v & ((1 << 21) - 1);
-    return (idx_min + 1) * UNICODE_INDEX_BLOCK_LEN + (v >> 21);
+    return (indexMinimum + 1) * UNICODE_INDEX_BLOCK_LEN + (v >> 21);
 }
 
-static BOOL lre_is_in_table(uint32_t c, const uint8_t *table,
-                            const uint8_t *index_table, int index_table_len)
+static BOOL lreIsInTable(uint32_t c, const uint8_t *table,
+                            const uint8_t *indexTable, int indexTableLength)
 {
     uint32_t code, b, bit;
-    int pos;
+    int position;
     const uint8_t *p;
 
-    pos = get_index_pos(&code, c, index_table, index_table_len);
-    if (pos < 0)
+    position = getIndexPosition(&code, c, indexTable, indexTableLength);
+    if (position < 0)
         return FALSE; /* outside the table */
-    p = table + pos;
+    p = table + position;
     bit = 0;
     /* Compressed run length encoding:
        00..3F: 2 packed lengths: 3-bit + 3-bit
@@ -344,116 +344,116 @@ static BOOL lre_is_in_table(uint32_t c, const uint8_t *table,
     }
 }
 
-BOOL lre_is_cased(uint32_t c)
+BOOL lreIsCased(uint32_t c)
 {
-    uint32_t v, code, len;
-    int idx, idx_min, idx_max;
+    uint32_t v, code, length;
+    int index, indexMinimum, indexMaximum;
 
-    idx_min = 0;
-    idx_max = countof(case_conv_table1) - 1;
-    while (idx_min <= idx_max) {
-        idx = (unsigned)(idx_max + idx_min) / 2;
-        v = case_conv_table1[idx];
+    indexMinimum = 0;
+    indexMaximum = countof(case_conv_table1) - 1;
+    while (indexMinimum <= indexMaximum) {
+        index = (unsigned)(indexMaximum + indexMinimum) / 2;
+        v = case_conv_table1[index];
         code = v >> (32 - 17);
-        len = (v >> (32 - 17 - 7)) & 0x7f;
+        length = (v >> (32 - 17 - 7)) & 0x7f;
         if (c < code) {
-            idx_max = idx - 1;
-        } else if (c >= code + len) {
-            idx_min = idx + 1;
+            indexMaximum = index - 1;
+        } else if (c >= code + length) {
+            indexMinimum = index + 1;
         } else {
             return TRUE;
         }
     }
-    return lre_is_in_table(c, unicode_prop_Cased1_table,
+    return lreIsInTable(c, unicode_prop_Cased1_table,
                            unicode_prop_Cased1_index,
                            sizeof(unicode_prop_Cased1_index) / 3);
 }
 
-BOOL lre_is_case_ignorable(uint32_t c)
+BOOL lreIsCaseIgnorable(uint32_t c)
 {
-    return lre_is_in_table(c, unicode_prop_Case_Ignorable_table,
+    return lreIsInTable(c, unicode_prop_Case_Ignorable_table,
                            unicode_prop_Case_Ignorable_index,
                            sizeof(unicode_prop_Case_Ignorable_index) / 3);
 }
 
-BOOL lre_is_soft_dotted(uint32_t c)
+BOOL lreIsSoftDotted(uint32_t c)
 {
-    return lre_is_in_table(c, unicode_prop_Soft_Dotted_table,
+    return lreIsInTable(c, unicode_prop_Soft_Dotted_table,
                            unicode_prop_Soft_Dotted_index,
                            sizeof(unicode_prop_Soft_Dotted_index) / 3);
 }
 
 /* character range */
 
-static __maybe_unused void cr_dump(CharRange *cr)
+static __maybe_unused void crDump(CharRange *cr)
 {
     int i;
-    for(i = 0; i < cr->len; i++)
+    for(i = 0; i < cr->length; i++)
         printf("%d: 0x%04x\n", i, cr->points[i]);
 }
 
-static void *cr_default_realloc(void *opaque, void *ptr, size_t size)
+static void *crDefaultReallocate(void *opaque, void *pointer, size_t size)
 {
-    return realloc(ptr, size);
+    return realloc(pointer, size);
 }
 
-void cr_init(CharRange *cr, void *mem_opaque, DynBufReallocFunc *realloc_func)
+void crInitialize(CharRange *cr, void *memoryOpaque, DynBufReallocFunc *reallocateFunction)
 {
-    cr->len = cr->size = 0;
+    cr->length = cr->size = 0;
     cr->points = NULL;
-    cr->mem_opaque = mem_opaque;
-    cr->realloc_func = realloc_func ? realloc_func : cr_default_realloc;
+    cr->memoryOpaque = memoryOpaque;
+    cr->reallocateFunction = reallocateFunction ? reallocateFunction : crDefaultReallocate;
 }
 
-void cr_free(CharRange *cr)
+void crFree(CharRange *cr)
 {
-    cr->realloc_func(cr->mem_opaque, cr->points, 0);
+    cr->reallocateFunction(cr->memoryOpaque, cr->points, 0);
 }
 
-int cr_realloc(CharRange *cr, int size)
+int crReallocate(CharRange *cr, int size)
 {
     int new_size;
-    uint32_t *new_buf;
+    uint32_t *newBuffer;
 
     if (size > cr->size) {
-        new_size = max_int(size, cr->size * 3 / 2);
-        new_buf = (uint32_t*)cr->realloc_func(cr->mem_opaque, cr->points,
+        new_size = maximumInt(size, cr->size * 3 / 2);
+        newBuffer = (uint32_t*)cr->reallocateFunction(cr->memoryOpaque, cr->points,
                                    new_size * sizeof(cr->points[0]));
-        if (!new_buf)
+        if (!newBuffer)
             return -1;
-        cr->points = new_buf;
+        cr->points = newBuffer;
         cr->size = new_size;
     }
     return 0;
 }
 
-int cr_copy(CharRange *cr, const CharRange *cr1)
+int crCopy(CharRange *cr, const CharRange *cr1)
 {
-    if (cr_realloc(cr, cr1->len))
+    if (crReallocate(cr, cr1->length))
         return -1;
-    memcpy(cr->points, cr1->points, sizeof(cr->points[0]) * cr1->len);
-    cr->len = cr1->len;
+    memcpy(cr->points, cr1->points, sizeof(cr->points[0]) * cr1->length);
+    cr->length = cr1->length;
     return 0;
 }
 
 /* merge consecutive intervals and remove empty intervals */
-static void cr_compress(CharRange *cr)
+static void crCompress(CharRange *cr)
 {
-    int i, j, k, len;
+    int i, j, k, length;
     uint32_t *pt;
 
     pt = cr->points;
-    len = cr->len;
+    length = cr->length;
     i = 0;
     j = 0;
     k = 0;
-    while ((i + 1) < len) {
+    while ((i + 1) < length) {
         if (pt[i] == pt[i + 1]) {
             /* empty interval */
             i += 2;
         } else {
             j = i;
-            while ((j + 3) < len && pt[j + 1] == pt[j + 2])
+            while ((j + 3) < length && pt[j + 1] == pt[j + 2])
                 j += 2;
             /* just copy */
             pt[k] = pt[i];
@@ -462,88 +462,88 @@ static void cr_compress(CharRange *cr)
             i = j + 2;
         }
     }
-    cr->len = k;
+    cr->length = k;
 }
 
 /* union or intersection */
-int cr_op(CharRange *cr, const uint32_t *a_pt, int a_len,
-          const uint32_t *b_pt, int b_len, int op)
+int crOperation(CharRange *cr, const uint32_t *aPlainTime, int a_len,
+          const uint32_t *bPlainTime, int bLength, int op)
 {
-    int a_idx, b_idx, is_in;
+    int aIndex, bIndex, isIn;
     uint32_t v;
 
-    a_idx = 0;
-    b_idx = 0;
+    aIndex = 0;
+    bIndex = 0;
     for(;;) {
         /* get one more point from a or b in increasing order */
-        if (a_idx < a_len && b_idx < b_len) {
-            if (a_pt[a_idx] < b_pt[b_idx]) {
-                goto a_add;
-            } else if (a_pt[a_idx] == b_pt[b_idx]) {
-                v = a_pt[a_idx];
-                a_idx++;
-                b_idx++;
+        if (aIndex < a_len && bIndex < bLength) {
+            if (aPlainTime[aIndex] < bPlainTime[bIndex]) {
+                goto aAdd;
+            } else if (aPlainTime[aIndex] == bPlainTime[bIndex]) {
+                v = aPlainTime[aIndex];
+                aIndex++;
+                bIndex++;
             } else {
-                goto b_add;
+                goto bAdd;
             }
-        } else if (a_idx < a_len) {
-        a_add:
-            v = a_pt[a_idx++];
-        } else if (b_idx < b_len) {
-        b_add:
-            v = b_pt[b_idx++];
+        } else if (aIndex < a_len) {
+        aAdd:
+            v = aPlainTime[aIndex++];
+        } else if (bIndex < bLength) {
+        bAdd:
+            v = bPlainTime[bIndex++];
         } else {
             break;
         }
         /* add the point if the in/out status changes */
         switch(op) {
         case CR_OP_UNION:
-            is_in = (a_idx & 1) | (b_idx & 1);
+            isIn = (aIndex & 1) | (bIndex & 1);
             break;
         case CR_OP_INTER:
-            is_in = (a_idx & 1) & (b_idx & 1);
+            isIn = (aIndex & 1) & (bIndex & 1);
             break;
         case CR_OP_XOR:
-            is_in = (a_idx & 1) ^ (b_idx & 1);
+            isIn = (aIndex & 1) ^ (bIndex & 1);
             break;
         case CR_OP_SUB:
-            is_in = (a_idx & 1) & ((b_idx & 1) ^ 1);
+            isIn = (aIndex & 1) & ((bIndex & 1) ^ 1);
             break;
         default:
             return -1; /* unknown operation */
         }
-        if (is_in != (cr->len & 1)) {
-            if (cr_add_point(cr, v))
+        if (isIn != (cr->length & 1)) {
+            if (crAddPoint(cr, v))
                 return -1;
         }
     }
-    cr_compress(cr);
+    crCompress(cr);
     return 0;
 }
 
-int cr_op1(CharRange *cr, const uint32_t *b_pt, int b_len, int op)
+int crOp1(CharRange *cr, const uint32_t *bPlainTime, int bLength, int op)
 {
     CharRange a = *cr;
-    int ret;
-    cr->len = 0;
+    int returnValue;
+    cr->length = 0;
     cr->size = 0;
     cr->points = NULL;
-    ret = cr_op(cr, a.points, a.len, b_pt, b_len, op);
-    cr_free(&a);
-    return ret;
+    returnValue = crOperation(cr, a.points, a.length, bPlainTime, bLength, op);
+    crFree(&a);
+    return returnValue;
 }
 
-int cr_invert(CharRange *cr)
+int crInvert(CharRange *cr)
 {
-    int len;
-    len = cr->len;
-    if (cr_realloc(cr, len + 2))
+    int length;
+    length = cr->length;
+    if (crReallocate(cr, length + 2))
         return -1;
-    memmove(cr->points + 1, cr->points, len * sizeof(cr->points[0]));
+    memmove(cr->points + 1, cr->points, length * sizeof(cr->points[0]));
     cr->points[0] = 0;
-    cr->points[len + 1] = UINT32_MAX;
-    cr->len = len + 2;
-    cr_compress(cr);
+    cr->points[length + 1] = UINT32_MAX;
+    cr->length = length + 2;
+    crCompress(cr);
     return 0;
 }
 
@@ -556,10 +556,10 @@ int cr_invert(CharRange *cr)
    CASE_L: set char if modified by lowercasing,
    CASE_F: set char if modified by case folding,
  */
-static int unicode_case1(CharRange *cr, int case_mask)
+static int unicodeCase1(CharRange *cr, int caseMask)
 {
 #define MR(x) (1 << RUN_TYPE_ ## x)
-    const uint32_t tab_run_mask[3] = {
+    const uint32_t tableRunMask[3] = {
         MR(U) | MR(UF) | MR(UL) | MR(LSU) | MR(U2L_399_EXT2) | MR(UF_D20) |
         MR(UF_D1_EXT) | MR(U_EXT) | MR(UF_EXT2) | MR(UF_EXT3),
 
@@ -568,49 +568,49 @@ static int unicode_case1(CharRange *cr, int case_mask)
         MR(UF) | MR(LF) | MR(UL) | MR(LSU) | MR(U2L_399_EXT2) | MR(LF_EXT) | MR(LF_EXT2) | MR(UF_D20) | MR(UF_D1_EXT) | MR(LF_EXT) | MR(UF_EXT2) | MR(UF_EXT3),
     };
 #undef MR
-    uint32_t mask, v, code, type, len, i, idx;
+    uint32_t mask, v, code, type, length, i, index;
 
-    if (case_mask == 0)
+    if (caseMask == 0)
         return 0;
     mask = 0;
     for(i = 0; i < 3; i++) {
-        if ((case_mask >> i) & 1)
-            mask |= tab_run_mask[i];
+        if ((caseMask >> i) & 1)
+            mask |= tableRunMask[i];
     }
-    for(idx = 0; idx < countof(case_conv_table1); idx++) {
-        v = case_conv_table1[idx];
+    for(index = 0; index < countof(case_conv_table1); index++) {
+        v = case_conv_table1[index];
         type = (v >> (32 - 17 - 7 - 4)) & 0xf;
         code = v >> (32 - 17);
-        len = (v >> (32 - 17 - 7)) & 0x7f;
+        length = (v >> (32 - 17 - 7)) & 0x7f;
         if ((mask >> type) & 1) {
             //            printf("%d: type=%d %04x %04x\n", idx, type, code, code + len - 1);
             switch(type) {
             case RUN_TYPE_UL:
-                if ((case_mask & CASE_U) && (case_mask & (CASE_L | CASE_F)))
-                    goto def_case;
-                code += ((case_mask & CASE_U) != 0);
-                for(i = 0; i < len; i += 2) {
-                    if (cr_add_interval(cr, code + i, code + i + 1))
+                if ((caseMask & CASE_U) && (caseMask & (CASE_L | CASE_F)))
+                    goto definitionCase;
+                code += ((caseMask & CASE_U) != 0);
+                for(i = 0; i < length; i += 2) {
+                    if (crAddInterval(cr, code + i, code + i + 1))
                         return -1;
                 }
                 break;
             case RUN_TYPE_LSU:
-                if ((case_mask & CASE_U) && (case_mask & (CASE_L | CASE_F)))
-                    goto def_case;
-                if (!(case_mask & CASE_U)) {
-                    if (cr_add_interval(cr, code, code + 1))
+                if ((caseMask & CASE_U) && (caseMask & (CASE_L | CASE_F)))
+                    goto definitionCase;
+                if (!(caseMask & CASE_U)) {
+                    if (crAddInterval(cr, code, code + 1))
                         return -1;
                 }
-                if (cr_add_interval(cr, code + 1, code + 2))
+                if (crAddInterval(cr, code + 1, code + 2))
                     return -1;
-                if (case_mask & CASE_U) {
-                    if (cr_add_interval(cr, code + 2, code + 3))
+                if (caseMask & CASE_U) {
+                    if (crAddInterval(cr, code + 2, code + 3))
                         return -1;
                 }
                 break;
             default:
-            def_case:
-                if (cr_add_interval(cr, code, code + len))
+            definitionCase:
+                if (crAddInterval(cr, code, code + length))
                     return -1;
                 break;
             }
@@ -619,25 +619,25 @@ static int unicode_case1(CharRange *cr, int case_mask)
     return 0;
 }
 
-static int point_cmp(const void *p1, const void *p2, void *arg)
+static int pointCompare(const void *p1, const void *p2, void *argument)
 {
     uint32_t v1 = *(uint32_t *)p1;
     uint32_t v2 = *(uint32_t *)p2;
     return (v1 > v2) - (v1 < v2);
 }
 
-static void cr_sort_and_remove_overlap(CharRange *cr)
+static void crSortAndRemoveOverlap(CharRange *cr)
 {
     uint32_t start, end, start1, end1, i, j;
 
     /* the resulting ranges are not necessarily sorted and may overlap */
-    rqsort(cr->points, cr->len / 2, sizeof(cr->points[0]) * 2, point_cmp, NULL);
+    rqsort(cr->points, cr->length / 2, sizeof(cr->points[0]) * 2, pointCompare, NULL);
     j = 0;
-    for(i = 0; i < cr->len; ) {
+    for(i = 0; i < cr->length; ) {
         start = cr->points[i];
         end = cr->points[i + 1];
         i += 2;
-        while (i < cr->len) {
+        while (i < cr->length) {
             start1 = cr->points[i];
             end1 = cr->points[i + 1];
             if (start1 > end) {
@@ -659,108 +659,108 @@ static void cr_sort_and_remove_overlap(CharRange *cr)
         cr->points[j + 1] = end;
         j += 2;
     }
-    cr->len = j;
+    cr->length = j;
 }
 
 /* canonicalize a character set using the JS regex case folding rules
    (see lre_canonicalize()) */
-int cr_regexp_canonicalize(CharRange *cr, BOOL is_unicode)
+int crRegexpCanonicalize(CharRange *cr, BOOL isUnicode)
 {
-    CharRange cr_inter, cr_mask, cr_result, cr_sub;
-    uint32_t v, code, len, i, idx, start, end, c, d_start, d_end, d;
+    CharRange crInter, crMask, crResult, crSubtract;
+    uint32_t v, code, length, i, index, start, end, c, directStart, directEnd, d;
 
-    cr_init(&cr_mask, cr->mem_opaque, cr->realloc_func);
-    cr_init(&cr_inter, cr->mem_opaque, cr->realloc_func);
-    cr_init(&cr_result, cr->mem_opaque, cr->realloc_func);
-    cr_init(&cr_sub, cr->mem_opaque, cr->realloc_func);
+    crInitialize(&crMask, cr->memoryOpaque, cr->reallocateFunction);
+    crInitialize(&crInter, cr->memoryOpaque, cr->reallocateFunction);
+    crInitialize(&crResult, cr->memoryOpaque, cr->reallocateFunction);
+    crInitialize(&crSubtract, cr->memoryOpaque, cr->reallocateFunction);
 
-    if (unicode_case1(&cr_mask, is_unicode ? CASE_F : CASE_U))
+    if (unicodeCase1(&crMask, isUnicode ? CASE_F : CASE_U))
         goto fail;
-    if (cr_op(&cr_inter, cr_mask.points, cr_mask.len, cr->points, cr->len, CR_OP_INTER))
+    if (crOperation(&crInter, crMask.points, crMask.length, cr->points, cr->length, CR_OP_INTER))
         goto fail;
 
-    if (cr_invert(&cr_mask))
+    if (crInvert(&crMask))
         goto fail;
-    if (cr_op(&cr_sub, cr_mask.points, cr_mask.len, cr->points, cr->len, CR_OP_INTER))
+    if (crOperation(&crSubtract, crMask.points, crMask.length, cr->points, cr->length, CR_OP_INTER))
         goto fail;
 
     /* cr_inter = cr & cr_mask */
     /* cr_sub = cr & ~cr_mask */
 
     /* use the case conversion table to compute the result */
-    d_start = -1;
-    d_end = -1;
-    idx = 0;
-    v = case_conv_table1[idx];
+    directStart = -1;
+    directEnd = -1;
+    index = 0;
+    v = case_conv_table1[index];
     code = v >> (32 - 17);
-    len = (v >> (32 - 17 - 7)) & 0x7f;
-    for(i = 0; i < cr_inter.len; i += 2) {
-        start = cr_inter.points[i];
-        end = cr_inter.points[i + 1];
+    length = (v >> (32 - 17 - 7)) & 0x7f;
+    for(i = 0; i < crInter.length; i += 2) {
+        start = crInter.points[i];
+        end = crInter.points[i + 1];
 
         for(c = start; c < end; c++) {
             for(;;) {
-                if (c >= code && c < code + len)
+                if (c >= code && c < code + length)
                     break;
-                idx++;
-                assert(idx < countof(case_conv_table1));
-                v = case_conv_table1[idx];
+                index++;
+                assert(index < countof(case_conv_table1));
+                v = case_conv_table1[index];
                 code = v >> (32 - 17);
-                len = (v >> (32 - 17 - 7)) & 0x7f;
+                length = (v >> (32 - 17 - 7)) & 0x7f;
             }
-            d = lre_case_folding_entry(c, idx, v, is_unicode);
+            d = lreCaseFoldingEntry(c, index, v, isUnicode);
             /* try to merge with the current interval */
-            if (d_start == -1) {
-                d_start = d;
-                d_end = d + 1;
-            } else if (d_end == d) {
-                d_end++;
+            if (directStart == -1) {
+                directStart = d;
+                directEnd = d + 1;
+            } else if (directEnd == d) {
+                directEnd++;
             } else {
-                cr_add_interval(&cr_result, d_start, d_end);
-                d_start = d;
-                d_end = d + 1;
+                crAddInterval(&crResult, directStart, directEnd);
+                directStart = d;
+                directEnd = d + 1;
             }
         }
     }
-    if (d_start != -1) {
-        if (cr_add_interval(&cr_result, d_start, d_end))
+    if (directStart != -1) {
+        if (crAddInterval(&crResult, directStart, directEnd))
             goto fail;
     }
 
     /* the resulting ranges are not necessarily sorted and may overlap */
-    cr_sort_and_remove_overlap(&cr_result);
+    crSortAndRemoveOverlap(&crResult);
 
     /* or with the character not affected by the case folding */
-    cr->len = 0;
-    if (cr_op(cr, cr_result.points, cr_result.len, cr_sub.points, cr_sub.len, CR_OP_UNION))
+    cr->length = 0;
+    if (crOperation(cr, crResult.points, crResult.length, crSubtract.points, crSubtract.length, CR_OP_UNION))
         goto fail;
 
-    cr_free(&cr_inter);
-    cr_free(&cr_mask);
-    cr_free(&cr_result);
-    cr_free(&cr_sub);
+    crFree(&crInter);
+    crFree(&crMask);
+    crFree(&crResult);
+    crFree(&crSubtract);
     return 0;
  fail:
-    cr_free(&cr_inter);
-    cr_free(&cr_mask);
-    cr_free(&cr_result);
-    cr_free(&cr_sub);
+    crFree(&crInter);
+    crFree(&crMask);
+    crFree(&crResult);
+    crFree(&crSubtract);
     return -1;
 }
 
 #ifdef CONFIG_ALL_UNICODE
 
-BOOL lre_is_id_start(uint32_t c)
+BOOL lreIsIdStart(uint32_t c)
 {
-    return lre_is_in_table(c, unicode_prop_ID_Start_table,
+    return lreIsInTable(c, unicode_prop_ID_Start_table,
                            unicode_prop_ID_Start_index,
                            sizeof(unicode_prop_ID_Start_index) / 3);
 }
 
-BOOL lre_is_id_continue(uint32_t c)
+BOOL lreIsIdContinue(uint32_t c)
 {
-    return lre_is_id_start(c) ||
-        lre_is_in_table(c, unicode_prop_ID_Continue1_table,
+    return lreIsIdStart(c) ||
+        lreIsInTable(c, unicode_prop_ID_Continue1_table,
                         unicode_prop_ID_Continue1_index,
                         sizeof(unicode_prop_ID_Continue1_index) / 3);
 }
@@ -805,19 +805,19 @@ typedef enum {
     DECOMP_TYPE_LS2_UL,
 } DecompTypeEnum;
 
-static uint32_t unicode_get_short_code(uint32_t c)
+static uint32_t unicodeGetShortCode(uint32_t c)
 {
-    static const uint16_t unicode_short_table[2] = { 0x2044, 0x2215 };
+    static const uint16_t unicodeShortTable[2] = { 0x2044, 0x2215 };
 
     if (c < 0x80)
         return c;
     else if (c < 0x80 + 0x50)
         return c - 0x80 + 0x300;
     else
-        return unicode_short_table[c - 0x80 - 0x50];
+        return unicodeShortTable[c - 0x80 - 0x50];
 }
 
-static uint32_t unicode_get_lower_simple(uint32_t c)
+static uint32_t unicodeGetLowerSimple(uint32_t c)
 {
     if (c < 0x100 || (c >= 0x410 && c <= 0x42f))
         c += 0x20;
@@ -826,13 +826,13 @@ static uint32_t unicode_get_lower_simple(uint32_t c)
     return c;
 }
 
-static uint16_t unicode_get16(const uint8_t *p)
+static uint16_t unicodeGet16(const uint8_t *p)
 {
     return p[0] | (p[1] << 8);
 }
 
-static int unicode_decomp_entry(uint32_t *res, uint32_t c,
-                                int idx, uint32_t code, uint32_t len,
+static int unicodeDecompEntry(uint32_t *result, uint32_t c,
+                                int index, uint32_t code, uint32_t length,
                                 uint32_t type)
 {
     uint32_t c1;
@@ -840,10 +840,10 @@ static int unicode_decomp_entry(uint32_t *res, uint32_t c,
     const uint8_t *d;
 
     if (type == DECOMP_TYPE_C1) {
-        res[0] = unicode_decomp_table2[idx];
+        result[0] = unicode_decomp_table2[index];
         return 1;
     } else {
-        d = unicode_decomp_data + unicode_decomp_table2[idx];
+        d = unicode_decomp_data + unicode_decomp_table2[index];
         switch(type) {
         case DECOMP_TYPE_L1:
         case DECOMP_TYPE_L2:
@@ -855,7 +855,7 @@ static int unicode_decomp_entry(uint32_t *res, uint32_t c,
             l = type - DECOMP_TYPE_L1 + 1;
             d += (c - code) * l * 2;
             for(i = 0; i < l; i++) {
-                if ((res[i] = unicode_get16(d + 2 * i)) == 0)
+                if ((result[i] = unicodeGet16(d + 2 * i)) == 0)
                     return 0;
             }
             return l;
@@ -865,13 +865,13 @@ static int unicode_decomp_entry(uint32_t *res, uint32_t c,
                 uint32_t k, p;
                 l = type - DECOMP_TYPE_LL1 + 1;
                 k = (c - code) * l;
-                p = len * l * 2;
+                p = length * l * 2;
                 for(i = 0; i < l; i++) {
-                    c1 = unicode_get16(d + 2 * k) |
+                    c1 = unicodeGet16(d + 2 * k) |
                         (((d[p + (k / 4)] >> ((k % 4) * 2)) & 3) << 16);
                     if (!c1)
                         return 0;
-                    res[i] = c1;
+                    result[i] = c1;
                     k++;
                 }
             }
@@ -884,14 +884,14 @@ static int unicode_decomp_entry(uint32_t *res, uint32_t c,
             l = type - DECOMP_TYPE_S1 + 1;
             d += (c - code) * l;
             for(i = 0; i < l; i++) {
-                if ((res[i] = unicode_get_short_code(d[i])) == 0)
+                if ((result[i] = unicodeGetShortCode(d[i])) == 0)
                     return 0;
             }
             return l;
         case DECOMP_TYPE_I1:
             l = 1;
             p = 0;
-            goto decomp_type_i;
+            goto decompTypeI;
         case DECOMP_TYPE_I2_0:
         case DECOMP_TYPE_I2_1:
         case DECOMP_TYPE_I3_1:
@@ -900,17 +900,17 @@ static int unicode_decomp_entry(uint32_t *res, uint32_t c,
         case DECOMP_TYPE_I4_2:
             l = 2 + ((type - DECOMP_TYPE_I2_0) >> 1);
             p = ((type - DECOMP_TYPE_I2_0) & 1) + (l > 2);
-        decomp_type_i:
+        decompTypeI:
             for(i = 0; i < l; i++) {
-                c1 = unicode_get16(d + 2 * i);
+                c1 = unicodeGet16(d + 2 * i);
                 if (i == p)
                     c1 += c - code;
-                res[i] = c1;
+                result[i] = c1;
             }
             return l;
         case DECOMP_TYPE_B18:
             l = 18;
-            goto decomp_type_b;
+            goto decompTypeB;
         case DECOMP_TYPE_B1:
         case DECOMP_TYPE_B2:
         case DECOMP_TYPE_B3:
@@ -920,49 +920,49 @@ static int unicode_decomp_entry(uint32_t *res, uint32_t c,
         case DECOMP_TYPE_B7:
         case DECOMP_TYPE_B8:
             l = type - DECOMP_TYPE_B1 + 1;
-        decomp_type_b:
+        decompTypeB:
             {
-                uint32_t c_min;
-                c_min = unicode_get16(d);
+                uint32_t cMinimum;
+                cMinimum = unicodeGet16(d);
                 d += 2 + (c - code) * l;
                 for(i = 0; i < l; i++) {
                     c1 = d[i];
                     if (c1 == 0xff)
                         c1 = 0x20;
                     else
-                        c1 += c_min;
-                    res[i] = c1;
+                        c1 += cMinimum;
+                    result[i] = c1;
                 }
             }
             return l;
         case DECOMP_TYPE_LS2:
             d += (c - code) * 3;
-            if (!(res[0] = unicode_get16(d)))
+            if (!(result[0] = unicodeGet16(d)))
                 return 0;
-            res[1] = unicode_get_short_code(d[2]);
+            result[1] = unicodeGetShortCode(d[2]);
             return 2;
         case DECOMP_TYPE_PAT3:
-            res[0] = unicode_get16(d);
-            res[2] = unicode_get16(d + 2);
+            result[0] = unicodeGet16(d);
+            result[2] = unicodeGet16(d + 2);
             d += 4 + (c - code) * 2;
-            res[1] = unicode_get16(d);
+            result[1] = unicodeGet16(d);
             return 3;
         case DECOMP_TYPE_S2_UL:
         case DECOMP_TYPE_LS2_UL:
             c1 = c - code;
             if (type == DECOMP_TYPE_S2_UL) {
                 d += c1 & ~1;
-                c = unicode_get_short_code(*d);
+                c = unicodeGetShortCode(*d);
                 d++;
             } else {
                 d += (c1 >> 1) * 3;
-                c = unicode_get16(d);
+                c = unicodeGet16(d);
                 d += 2;
             }
             if (c1 & 1)
-                c = unicode_get_lower_simple(c);
-            res[0] = c;
-            res[1] = unicode_get_short_code(*d);
+                c = unicodeGetLowerSimple(c);
+            result[0] = c;
+            result[1] = unicodeGetShortCode(*d);
             return 2;
         }
     }
@@ -972,63 +972,63 @@ static int unicode_decomp_entry(uint32_t *res, uint32_t c,
 
 /* return the length of the decomposition (length <=
    UNICODE_DECOMP_LEN_MAX) or 0 if no decomposition */
-static int unicode_decomp_char(uint32_t *res, uint32_t c, BOOL is_compat1)
+static int unicodeDecompChar(uint32_t *result, uint32_t c, BOOL isCompat1)
 {
-    uint32_t v, type, is_compat, code, len;
-    int idx_min, idx_max, idx;
+    uint32_t v, type, isCompat, code, length;
+    int indexMinimum, indexMaximum, index;
 
-    idx_min = 0;
-    idx_max = countof(unicode_decomp_table1) - 1;
-    while (idx_min <= idx_max) {
-        idx = (idx_max + idx_min) / 2;
-        v = unicode_decomp_table1[idx];
+    indexMinimum = 0;
+    indexMaximum = countof(unicode_decomp_table1) - 1;
+    while (indexMinimum <= indexMaximum) {
+        index = (indexMaximum + indexMinimum) / 2;
+        v = unicode_decomp_table1[index];
         code = v >> (32 - 18);
-        len = (v >> (32 - 18 - 7)) & 0x7f;
+        length = (v >> (32 - 18 - 7)) & 0x7f;
         //        printf("idx=%d code=%05x len=%d\n", idx, code, len);
         if (c < code) {
-            idx_max = idx - 1;
-        } else if (c >= code + len) {
-            idx_min = idx + 1;
+            indexMaximum = index - 1;
+        } else if (c >= code + length) {
+            indexMinimum = index + 1;
         } else {
-            is_compat = v & 1;
-            if (is_compat1 < is_compat)
+            isCompat = v & 1;
+            if (isCompat1 < isCompat)
                 break;
             type = (v >> (32 - 18 - 7 - 6)) & 0x3f;
-            return unicode_decomp_entry(res, c, idx, code, len, type);
+            return unicodeDecompEntry(result, c, index, code, length, type);
         }
     }
     return 0;
 }
 
 /* return 0 if no pair found */
-static int unicode_compose_pair(uint32_t c0, uint32_t c1)
+static int unicodeComposePair(uint32_t c0, uint32_t c1)
 {
-    uint32_t code, len, type, v, idx1, d_idx, d_offset, ch;
-    int idx_min, idx_max, idx, d;
+    uint32_t code, length, type, v, idx1, directIndex, directOffset, ch;
+    int indexMinimum, indexMaximum, index, d;
     uint32_t pair[2];
 
-    idx_min = 0;
-    idx_max = countof(unicode_comp_table) - 1;
-    while (idx_min <= idx_max) {
-        idx = (idx_max + idx_min) / 2;
-        idx1 = unicode_comp_table[idx];
+    indexMinimum = 0;
+    indexMaximum = countof(unicode_comp_table) - 1;
+    while (indexMinimum <= indexMaximum) {
+        index = (indexMaximum + indexMinimum) / 2;
+        idx1 = unicode_comp_table[index];
 
         /* idx1 represent an entry of the decomposition table */
-        d_idx = idx1 >> 6;
-        d_offset = idx1 & 0x3f;
-        v = unicode_decomp_table1[d_idx];
+        directIndex = idx1 >> 6;
+        directOffset = idx1 & 0x3f;
+        v = unicode_decomp_table1[directIndex];
         code = v >> (32 - 18);
-        len = (v >> (32 - 18 - 7)) & 0x7f;
+        length = (v >> (32 - 18 - 7)) & 0x7f;
         type = (v >> (32 - 18 - 7 - 6)) & 0x3f;
-        ch = code + d_offset;
-        unicode_decomp_entry(pair, ch, d_idx, code, len, type);
+        ch = code + directOffset;
+        unicodeDecompEntry(pair, ch, directIndex, code, length, type);
         d = c0 - pair[0];
         if (d == 0)
             d = c1 - pair[1];
         if (d < 0) {
-            idx_max = idx - 1;
+            indexMaximum = index - 1;
         } else if (d > 0) {
-            idx_min = idx + 1;
+            indexMinimum = index + 1;
         } else {
             return ch;
         }
@@ -1037,17 +1037,17 @@ static int unicode_compose_pair(uint32_t c0, uint32_t c1)
 }
 
 /* return the combining class of character c (between 0 and 255) */
-int unicode_get_cc(uint32_t c)
+int unicodeGetCc(uint32_t c)
 {
     uint32_t code, n, type, cc, c1, b;
-    int pos;
+    int position;
     const uint8_t *p;
 
-    pos = get_index_pos(&code, c,
+    position = getIndexPosition(&code, c,
                         unicode_cc_index, sizeof(unicode_cc_index) / 3);
-    if (pos < 0)
+    if (position < 0)
         return 0;
-    p = unicode_cc_table + pos;
+    p = unicode_cc_table + position;
     /* Compressed run length encoding:
        - 2 high order bits are combining class type
        -         0:0, 1:230, 2:extra byte linear progression, 3:extra byte
@@ -1095,34 +1095,34 @@ int unicode_get_cc(uint32_t c)
     }
 }
 
-static void sort_cc(int *buf, int len)
+static void sortCc(int *buffer, int length)
 {
     int i, j, k, cc, cc1, start, ch1;
 
-    for(i = 0; i < len; i++) {
-        cc = unicode_get_cc(buf[i]);
+    for(i = 0; i < length; i++) {
+        cc = unicodeGetCc(buffer[i]);
         if (cc != 0) {
             start = i;
             j = i + 1;
-            while (j < len) {
-                ch1 = buf[j];
-                cc1 = unicode_get_cc(ch1);
+            while (j < length) {
+                ch1 = buffer[j];
+                cc1 = unicodeGetCc(ch1);
                 if (cc1 == 0)
                     break;
                 k = j - 1;
                 while (k >= start) {
-                    if (unicode_get_cc(buf[k]) <= cc1)
+                    if (unicodeGetCc(buffer[k]) <= cc1)
                         break;
-                    buf[k + 1] = buf[k];
+                    buffer[k + 1] = buffer[k];
                     k--;
                 }
-                buf[k + 1] = ch1;
+                buffer[k + 1] = ch1;
                 j++;
             }
 #if 0
             printf("cc:");
             for(k = start; k < j; k++) {
-                printf(" %3d", unicode_get_cc(buf[k]));
+                printf(" %3d", unicodeGetCc(buffer[k]));
             }
             printf("\n");
 #endif
@@ -1131,36 +1131,36 @@ static void sort_cc(int *buf, int len)
     }
 }
 
-static void to_nfd_rec(DynBuf *dbuf,
-                       const int *src, int src_len, int is_compat)
+static void toNfdRec(DynBuf *dynamicBuffer,
+                       const int *source, int src_len, int isCompat)
 {
     uint32_t c, v;
     int i, l;
-    uint32_t res[UNICODE_DECOMP_LEN_MAX];
+    uint32_t result[UNICODE_DECOMP_LEN_MAX];
 
     for(i = 0; i < src_len; i++) {
-        c = src[i];
+        c = source[i];
         if (c >= 0xac00 && c < 0xd7a4) {
             /* Hangul decomposition */
             c -= 0xac00;
-            dbuf_put_u32(dbuf, 0x1100 + c / 588);
-            dbuf_put_u32(dbuf, 0x1161 + (c % 588) / 28);
+            dynamicBufferPutU32(dynamicBuffer, 0x1100 + c / 588);
+            dynamicBufferPutU32(dynamicBuffer, 0x1161 + (c % 588) / 28);
             v = c % 28;
             if (v != 0)
-                dbuf_put_u32(dbuf, 0x11a7 + v);
+                dynamicBufferPutU32(dynamicBuffer, 0x11a7 + v);
         } else {
-            l = unicode_decomp_char(res, c, is_compat);
+            l = unicodeDecompChar(result, c, isCompat);
             if (l) {
-                to_nfd_rec(dbuf, (int *)res, l, is_compat);
+                toNfdRec(dynamicBuffer, (int *)result, l, isCompat);
             } else {
-                dbuf_put_u32(dbuf, c);
+                dynamicBufferPutU32(dynamicBuffer, c);
             }
         }
     }
 }
 
 /* return 0 if not found */
-static int compose_pair(uint32_t c0, uint32_t c1)
+static int composePair(uint32_t c0, uint32_t c1)
 {
     /* Hangul composition */
     if (c0 >= 0x1100 && c0 < 0x1100 + 19 &&
@@ -1171,135 +1171,135 @@ static int compose_pair(uint32_t c0, uint32_t c1)
                c1 >= 0x11a7 && c1 < 0x11a7 + 28) {
         return c0 + c1 - 0x11a7;
     } else {
-        return unicode_compose_pair(c0, c1);
+        return unicodeComposePair(c0, c1);
     }
 }
 
-int unicode_normalize(uint32_t **pdst, const uint32_t *src, int src_len,
+int unicodeNormalize(uint32_t **pdst, const uint32_t *source, int src_len,
                       UnicodeNormalizationEnum n_type,
-                      void *opaque, DynBufReallocFunc *realloc_func)
+                      void *opaque, DynBufReallocFunc *reallocateFunction)
 {
-    int *buf, buf_len, i, p, starter_pos, cc, last_cc, out_len;
-    BOOL is_compat;
-    DynBuf dbuf_s, *dbuf = &dbuf_s;
+    int *buffer, bufferLength, i, p, starterPosition, cc, lastCc, outLength;
+    BOOL isCompat;
+    DynBuf dynamicBufferS, *dynamicBuffer = &dynamicBufferS;
 
-    is_compat = n_type >> 1;
+    isCompat = n_type >> 1;
 
-    dbuf_init2(dbuf, opaque, realloc_func);
-    if (dbuf_claim(dbuf, sizeof(int) * src_len))
+    dynamicBufferInit2(dynamicBuffer, opaque, reallocateFunction);
+    if (dynamicBufferClaim(dynamicBuffer, sizeof(int) * src_len))
         goto fail;
 
     /* common case: latin1 is unaffected by NFC */
     if (n_type == UNICODE_NFC) {
         for(i = 0; i < src_len; i++) {
-            if (src[i] >= 0x100)
-                goto not_latin1;
+            if (source[i] >= 0x100)
+                goto notLatin1;
         }
-        buf = (int *)dbuf->buf;
+        buffer = (int *)dynamicBuffer->buffer;
         if (src_len != 0)
-            memcpy(buf, src, src_len * sizeof(int));
-        *pdst = (uint32_t *)buf;
+            memcpy(buffer, source, src_len * sizeof(int));
+        *pdst = (uint32_t *)buffer;
         return src_len;
-    not_latin1: ;
+    notLatin1: ;
     }
 
-    to_nfd_rec(dbuf, (const int *)src, src_len, is_compat);
-    if (dbuf_error(dbuf)) {
+    toNfdRec(dynamicBuffer, (const int *)source, src_len, isCompat);
+    if (dynamicBufferError(dynamicBuffer)) {
     fail:
         *pdst = NULL;
         return -1;
     }
-    buf = (int *)dbuf->buf;
-    buf_len = dbuf->size / sizeof(int);
+    buffer = (int *)dynamicBuffer->buffer;
+    bufferLength = dynamicBuffer->size / sizeof(int);
 
-    sort_cc(buf, buf_len);
+    sortCc(buffer, bufferLength);
 
-    if (buf_len <= 1 || (n_type & 1) != 0) {
+    if (bufferLength <= 1 || (n_type & 1) != 0) {
         /* NFD / NFKD */
-        *pdst = (uint32_t *)buf;
-        return buf_len;
+        *pdst = (uint32_t *)buffer;
+        return bufferLength;
     }
 
     i = 1;
-    out_len = 1;
-    while (i < buf_len) {
+    outLength = 1;
+    while (i < bufferLength) {
         /* find the starter character and test if it is blocked from
            the character at 'i' */
-        last_cc = unicode_get_cc(buf[i]);
-        starter_pos = out_len - 1;
-        while (starter_pos >= 0) {
-            cc = unicode_get_cc(buf[starter_pos]);
+        lastCc = unicodeGetCc(buffer[i]);
+        starterPosition = outLength - 1;
+        while (starterPosition >= 0) {
+            cc = unicodeGetCc(buffer[starterPosition]);
             if (cc == 0)
                 break;
-            if (cc >= last_cc)
+            if (cc >= lastCc)
                 goto next;
-            last_cc = 256;
-            starter_pos--;
+            lastCc = 256;
+            starterPosition--;
         }
-        if (starter_pos >= 0 &&
-            (p = compose_pair(buf[starter_pos], buf[i])) != 0) {
-            buf[starter_pos] = p;
+        if (starterPosition >= 0 &&
+            (p = composePair(buffer[starterPosition], buffer[i])) != 0) {
+            buffer[starterPosition] = p;
             i++;
         } else {
         next:
-            buf[out_len++] = buf[i++];
+            buffer[outLength++] = buffer[i++];
         }
     }
-    *pdst = (uint32_t *)buf;
-    return out_len;
+    *pdst = (uint32_t *)buffer;
+    return outLength;
 }
 
 /* char ranges for various unicode properties */
 
-static int unicode_find_name(const char *name_table, const char *name)
+static int unicodeFindName(const char *nameTable, const char *name)
 {
     const char *p, *r;
-    int pos;
-    size_t name_len, len;
+    int position;
+    size_t name_len, length;
 
-    p = name_table;
-    pos = 0;
+    p = nameTable;
+    position = 0;
     name_len = strlen(name);
     while (*p) {
         for(;;) {
             r = strchr(p, ',');
             if (!r)
-                len = strlen(p);
+                length = strlen(p);
             else
-                len = r - p;
-            if (len == name_len && !memcmp(p, name, name_len))
-                return pos;
-            p += len + 1;
+                length = r - p;
+            if (length == name_len && !memcmp(p, name, name_len))
+                return position;
+            p += length + 1;
             if (!r)
                 break;
         }
-        pos++;
+        position++;
     }
     return -1;
 }
 
 /* 'cr' must be initialized and empty. Return 0 if OK, -1 if error, -2
    if not found */
-int unicode_script(CharRange *cr,
-                   const char *script_name, BOOL is_ext)
+int unicodeScript(CharRange *cr,
+                   const char *scriptName, BOOL isExtension)
 {
-    int script_idx;
+    int scriptIndex;
     const uint8_t *p, *p_end;
-    uint32_t c, c1, b, n, v, v_len, i, type;
-    CharRange cr1_s, *cr1;
-    CharRange cr2_s, *cr2 = &cr2_s;
-    BOOL is_common;
+    uint32_t c, c1, b, n, v, vLength, i, type;
+    CharRange cr1S, *cr1;
+    CharRange cr2S, *cr2 = &cr2S;
+    BOOL isCommon;
 
-    script_idx = unicode_find_name(unicode_script_name_table, script_name);
-    if (script_idx < 0)
+    scriptIndex = unicodeFindName(unicode_script_name_table, scriptName);
+    if (scriptIndex < 0)
         return -2;
 
-    is_common = (script_idx == UNICODE_SCRIPT_Common ||
-                 script_idx == UNICODE_SCRIPT_Inherited);
-    if (is_ext) {
-        cr1 = &cr1_s;
-        cr_init(cr1, cr->mem_opaque, cr->realloc_func);
-        cr_init(cr2, cr->mem_opaque, cr->realloc_func);
+    isCommon = (scriptIndex == UNICODE_SCRIPT_Common ||
+                 scriptIndex == UNICODE_SCRIPT_Inherited);
+    if (isExtension) {
+        cr1 = &cr1S;
+        crInitialize(cr1, cr->memoryOpaque, cr->reallocateFunction);
+        crInitialize(cr2, cr->memoryOpaque, cr->reallocateFunction);
     } else {
         cr1 = cr;
     }
@@ -1325,20 +1325,20 @@ int unicode_script(CharRange *cr,
         c1 = c + n + 1;
         if (type != 0) {
             v = *p++;
-            if (v == script_idx || script_idx == UNICODE_SCRIPT_Unknown) {
-                if (cr_add_interval(cr1, c, c1))
+            if (v == scriptIndex || scriptIndex == UNICODE_SCRIPT_Unknown) {
+                if (crAddInterval(cr1, c, c1))
                     goto fail;
             }
         }
         c = c1;
     }
-    if (script_idx == UNICODE_SCRIPT_Unknown) {
+    if (scriptIndex == UNICODE_SCRIPT_Unknown) {
         /* Unknown is all the characters outside scripts */
-        if (cr_invert(cr1))
+        if (crInvert(cr1))
             goto fail;
     }
 
-    if (is_ext) {
+    if (isExtension) {
         /* add the script extensions */
         p = unicode_script_ext_table;
         p_end = unicode_script_ext_table + countof(unicode_script_ext_table);
@@ -1358,51 +1358,51 @@ int unicode_script(CharRange *cr,
                 n += 128 + (1 << 14);
             }
             c1 = c + n + 1;
-            v_len = *p++;
-            if (is_common) {
-                if (v_len != 0) {
-                    if (cr_add_interval(cr2, c, c1))
+            vLength = *p++;
+            if (isCommon) {
+                if (vLength != 0) {
+                    if (crAddInterval(cr2, c, c1))
                         goto fail;
                 }
             } else {
-                for(i = 0; i < v_len; i++) {
-                    if (p[i] == script_idx) {
-                        if (cr_add_interval(cr2, c, c1))
+                for(i = 0; i < vLength; i++) {
+                    if (p[i] == scriptIndex) {
+                        if (crAddInterval(cr2, c, c1))
                             goto fail;
                         break;
                     }
                 }
             }
-            p += v_len;
+            p += vLength;
             c = c1;
         }
-        if (is_common) {
+        if (isCommon) {
             /* remove all the characters with script extensions */
-            if (cr_invert(cr2))
+            if (crInvert(cr2))
                 goto fail;
-            if (cr_op(cr, cr1->points, cr1->len, cr2->points, cr2->len,
+            if (crOperation(cr, cr1->points, cr1->length, cr2->points, cr2->length,
                       CR_OP_INTER))
                 goto fail;
         } else {
-            if (cr_op(cr, cr1->points, cr1->len, cr2->points, cr2->len,
+            if (crOperation(cr, cr1->points, cr1->length, cr2->points, cr2->length,
                       CR_OP_UNION))
                 goto fail;
         }
-        cr_free(cr1);
-        cr_free(cr2);
+        crFree(cr1);
+        crFree(cr2);
     }
     return 0;
  fail:
-    if (is_ext) {
-        cr_free(cr1);
-        cr_free(cr2);
+    if (isExtension) {
+        crFree(cr1);
+        crFree(cr2);
     }
     return -1;
 }
 
 #define M(id) (1U << UNICODE_GC_ ## id)
 
-static int unicode_general_category1(CharRange *cr, uint32_t gc_mask)
+static int unicodeGeneralCategory1(CharRange *cr, uint32_t gcMask)
 {
     const uint8_t *p, *p_end;
     uint32_t c, c0, b, n, v;
@@ -1442,34 +1442,34 @@ static int unicode_general_category1(CharRange *cr, uint32_t gc_mask)
         c += n + 1;
         if (v == 31) {
             /* run of Lu / Ll */
-            b = gc_mask & (M(Lu) | M(Ll));
+            b = gcMask & (M(Lu) | M(Ll));
             if (b != 0) {
                 if (b == (M(Lu) | M(Ll))) {
                     goto add_range;
                 } else {
-                    c0 += ((gc_mask & M(Ll)) != 0);
+                    c0 += ((gcMask & M(Ll)) != 0);
                     for(; c0 < c; c0 += 2) {
-                        if (cr_add_interval(cr, c0, c0 + 1))
+                        if (crAddInterval(cr, c0, c0 + 1))
                             return -1;
                     }
                 }
             }
-        } else if ((gc_mask >> v) & 1) {
+        } else if ((gcMask >> v) & 1) {
         add_range:
-            if (cr_add_interval(cr, c0, c))
+            if (crAddInterval(cr, c0, c))
                 return -1;
         }
     }
     return 0;
 }
 
-static int unicode_prop1(CharRange *cr, int prop_idx)
+static int unicodeProp1(CharRange *cr, int propertyIndex)
 {
     const uint8_t *p, *p_end;
     uint32_t c, c0, b, bit;
 
-    p = unicode_prop_table[prop_idx];
-    p_end = p + unicode_prop_len_table[prop_idx];
+    p = unicode_prop_table[propertyIndex];
+    p_end = p + unicode_prop_len_table[propertyIndex];
     c = 0;
     bit = 0;
     /* Compressed range encoding:
@@ -1486,7 +1486,7 @@ static int unicode_prop1(CharRange *cr, int prop_idx)
         if (b < 64) {
             c += (b >> 3) + 1;
             if (bit)  {
-                if (cr_add_interval(cr, c0, c))
+                if (crAddInterval(cr, c0, c))
                     return -1;
             }
             bit ^= 1;
@@ -1502,7 +1502,7 @@ static int unicode_prop1(CharRange *cr, int prop_idx)
             p += 2;
         }
         if (bit)  {
-            if (cr_add_interval(cr, c0, c))
+            if (crAddInterval(cr, c0, c))
                 return -1;
         }
         bit ^= 1;
@@ -1523,37 +1523,37 @@ typedef enum {
 
 #define POP_STACK_LEN_MAX 4
 
-static int unicode_prop_ops(CharRange *cr, ...)
+static int unicodePropertyOperations(CharRange *cr, ...)
 {
     va_list ap;
     CharRange stack[POP_STACK_LEN_MAX];
-    int stack_len, op, ret, i;
+    int stackLength, op, returnValue, i;
     uint32_t a;
 
     va_start(ap, cr);
-    stack_len = 0;
+    stackLength = 0;
     for(;;) {
         op = va_arg(ap, int);
         switch(op) {
         case POP_GC:
-            assert(stack_len < POP_STACK_LEN_MAX);
+            assert(stackLength < POP_STACK_LEN_MAX);
             a = va_arg(ap, int);
-            cr_init(&stack[stack_len++], cr->mem_opaque, cr->realloc_func);
-            if (unicode_general_category1(&stack[stack_len - 1], a))
+            crInitialize(&stack[stackLength++], cr->memoryOpaque, cr->reallocateFunction);
+            if (unicodeGeneralCategory1(&stack[stackLength - 1], a))
                 goto fail;
             break;
         case POP_PROP:
-            assert(stack_len < POP_STACK_LEN_MAX);
+            assert(stackLength < POP_STACK_LEN_MAX);
             a = va_arg(ap, int);
-            cr_init(&stack[stack_len++], cr->mem_opaque, cr->realloc_func);
-            if (unicode_prop1(&stack[stack_len - 1], a))
+            crInitialize(&stack[stackLength++], cr->memoryOpaque, cr->reallocateFunction);
+            if (unicodeProp1(&stack[stackLength - 1], a))
                 goto fail;
             break;
         case POP_CASE:
-            assert(stack_len < POP_STACK_LEN_MAX);
+            assert(stackLength < POP_STACK_LEN_MAX);
             a = va_arg(ap, int);
-            cr_init(&stack[stack_len++], cr->mem_opaque, cr->realloc_func);
-            if (unicode_case1(&stack[stack_len - 1], a))
+            crInitialize(&stack[stackLength++], cr->memoryOpaque, cr->reallocateFunction);
+            if (unicodeCase1(&stack[stackLength - 1], a))
                 goto fail;
             break;
         case POP_UNION:
@@ -1561,25 +1561,25 @@ static int unicode_prop_ops(CharRange *cr, ...)
         case POP_XOR:
             {
                 CharRange *cr1, *cr2, *cr3;
-                assert(stack_len >= 2);
-                assert(stack_len < POP_STACK_LEN_MAX);
-                cr1 = &stack[stack_len - 2];
-                cr2 = &stack[stack_len - 1];
-                cr3 = &stack[stack_len++];
-                cr_init(cr3, cr->mem_opaque, cr->realloc_func);
+                assert(stackLength >= 2);
+                assert(stackLength < POP_STACK_LEN_MAX);
+                cr1 = &stack[stackLength - 2];
+                cr2 = &stack[stackLength - 1];
+                cr3 = &stack[stackLength++];
+                crInitialize(cr3, cr->memoryOpaque, cr->reallocateFunction);
                 /* CR_OP_XOR may be used here */
-                if (cr_op(cr3, cr1->points, cr1->len,
-                          cr2->points, cr2->len, op - POP_UNION + CR_OP_UNION))
+                if (crOperation(cr3, cr1->points, cr1->length,
+                          cr2->points, cr2->length, op - POP_UNION + CR_OP_UNION))
                     goto fail;
-                cr_free(cr1);
-                cr_free(cr2);
+                crFree(cr1);
+                crFree(cr2);
                 *cr1 = *cr3;
-                stack_len -= 2;
+                stackLength -= 2;
             }
             break;
         case POP_INVERT:
-            assert(stack_len >= 1);
-            if (cr_invert(&stack[stack_len - 1]))
+            assert(stackLength >= 1);
+            if (crInvert(&stack[stackLength - 1]))
                 goto fail;
             break;
         case POP_END:
@@ -1589,17 +1589,17 @@ static int unicode_prop_ops(CharRange *cr, ...)
         }
     }
  done:
-    assert(stack_len == 1);
-    ret = cr_copy(cr, &stack[0]);
-    cr_free(&stack[0]);
-    return ret;
+    assert(stackLength == 1);
+    returnValue = crCopy(cr, &stack[0]);
+    crFree(&stack[0]);
+    return returnValue;
  fail:
-    for(i = 0; i < stack_len; i++)
-        cr_free(&stack[i]);
+    for(i = 0; i < stackLength; i++)
+        crFree(&stack[i]);
     return -1;
 }
 
-static const uint32_t unicode_gc_mask_table[] = {
+static const uint32_t unicodeGcMaskTable[] = {
     M(Lu) | M(Ll) | M(Lt), /* LC */
     M(Lu) | M(Ll) | M(Lt) | M(Lm) | M(Lo), /* L */
     M(Mn) | M(Mc) | M(Me), /* M */
@@ -1612,73 +1612,73 @@ static const uint32_t unicode_gc_mask_table[] = {
 
 /* 'cr' must be initialized and empty. Return 0 if OK, -1 if error, -2
    if not found */
-int unicode_general_category(CharRange *cr, const char *gc_name)
+int unicodeGeneralCategory(CharRange *cr, const char *gcName)
 {
-    int gc_idx;
-    uint32_t gc_mask;
+    int gcIndex;
+    uint32_t gcMask;
 
-    gc_idx = unicode_find_name(unicode_gc_name_table, gc_name);
-    if (gc_idx < 0)
+    gcIndex = unicodeFindName(unicode_gc_name_table, gcName);
+    if (gcIndex < 0)
         return -2;
-    if (gc_idx <= UNICODE_GC_Co) {
-        gc_mask = (uint64_t)1 << gc_idx;
+    if (gcIndex <= UNICODE_GC_Co) {
+        gcMask = (uint64_t)1 << gcIndex;
     } else {
-        gc_mask = unicode_gc_mask_table[gc_idx - UNICODE_GC_LC];
+        gcMask = unicodeGcMaskTable[gcIndex - UNICODE_GC_LC];
     }
-    return unicode_general_category1(cr, gc_mask);
+    return unicodeGeneralCategory1(cr, gcMask);
 }
 
 
 /* 'cr' must be initialized and empty. Return 0 if OK, -1 if error, -2
    if not found */
-int unicode_prop(CharRange *cr, const char *prop_name)
+int unicodeProperty(CharRange *cr, const char *prop_name)
 {
-    int prop_idx, ret;
+    int propertyIndex, returnValue;
 
-    prop_idx = unicode_find_name(unicode_prop_name_table, prop_name);
-    if (prop_idx < 0)
+    propertyIndex = unicodeFindName(unicode_prop_name_table, prop_name);
+    if (propertyIndex < 0)
         return -2;
-    prop_idx += UNICODE_PROP_ASCII_Hex_Digit;
+    propertyIndex += UNICODE_PROP_ASCII_Hex_Digit;
 
-    ret = 0;
-    switch(prop_idx) {
+    returnValue = 0;
+    switch(propertyIndex) {
     case UNICODE_PROP_ASCII:
-        if (cr_add_interval(cr, 0x00, 0x7f + 1))
+        if (crAddInterval(cr, 0x00, 0x7f + 1))
             return -1;
         break;
     case UNICODE_PROP_Any:
-        if (cr_add_interval(cr, 0x00000, 0x10ffff + 1))
+        if (crAddInterval(cr, 0x00000, 0x10ffff + 1))
             return -1;
         break;
     case UNICODE_PROP_Assigned:
-        ret = unicode_prop_ops(cr,
+        returnValue = unicodePropertyOperations(cr,
                                POP_GC, M(Cn),
                                POP_INVERT,
                                POP_END);
         break;
     case UNICODE_PROP_Math:
-        ret = unicode_prop_ops(cr,
+        returnValue = unicodePropertyOperations(cr,
                                POP_GC, M(Sm),
                                POP_PROP, UNICODE_PROP_Other_Math,
                                POP_UNION,
                                POP_END);
         break;
     case UNICODE_PROP_Lowercase:
-        ret = unicode_prop_ops(cr,
+        returnValue = unicodePropertyOperations(cr,
                                POP_GC, M(Ll),
                                POP_PROP, UNICODE_PROP_Other_Lowercase,
                                POP_UNION,
                                POP_END);
         break;
     case UNICODE_PROP_Uppercase:
-        ret = unicode_prop_ops(cr,
+        returnValue = unicodePropertyOperations(cr,
                                POP_GC, M(Lu),
                                POP_PROP, UNICODE_PROP_Other_Uppercase,
                                POP_UNION,
                                POP_END);
         break;
     case UNICODE_PROP_Cased:
-        ret = unicode_prop_ops(cr,
+        returnValue = unicodePropertyOperations(cr,
                                POP_GC, M(Lu) | M(Ll) | M(Lt),
                                POP_PROP, UNICODE_PROP_Other_Uppercase,
                                POP_UNION,
@@ -1687,7 +1687,7 @@ int unicode_prop(CharRange *cr, const char *prop_name)
                                POP_END);
         break;
     case UNICODE_PROP_Alphabetic:
-        ret = unicode_prop_ops(cr,
+        returnValue = unicodePropertyOperations(cr,
                                POP_GC, M(Lu) | M(Ll) | M(Lt) | M(Lm) | M(Lo) | M(Nl),
                                POP_PROP, UNICODE_PROP_Other_Uppercase,
                                POP_UNION,
@@ -1698,7 +1698,7 @@ int unicode_prop(CharRange *cr, const char *prop_name)
                                POP_END);
         break;
     case UNICODE_PROP_Grapheme_Base:
-        ret = unicode_prop_ops(cr,
+        returnValue = unicodePropertyOperations(cr,
                                POP_GC, M(Cc) | M(Cf) | M(Cs) | M(Co) | M(Cn) | M(Zl) | M(Zp) | M(Me) | M(Mn),
                                POP_PROP, UNICODE_PROP_Other_Grapheme_Extend,
                                POP_UNION,
@@ -1706,14 +1706,14 @@ int unicode_prop(CharRange *cr, const char *prop_name)
                                POP_END);
         break;
     case UNICODE_PROP_Grapheme_Extend:
-        ret = unicode_prop_ops(cr,
+        returnValue = unicodePropertyOperations(cr,
                                POP_GC, M(Me) | M(Mn),
                                POP_PROP, UNICODE_PROP_Other_Grapheme_Extend,
                                POP_UNION,
                                POP_END);
         break;
     case UNICODE_PROP_XID_Start:
-        ret = unicode_prop_ops(cr,
+        returnValue = unicodePropertyOperations(cr,
                                POP_GC, M(Lu) | M(Ll) | M(Lt) | M(Lm) | M(Lo) | M(Nl),
                                POP_PROP, UNICODE_PROP_Other_ID_Start,
                                POP_UNION,
@@ -1727,7 +1727,7 @@ int unicode_prop(CharRange *cr, const char *prop_name)
                                POP_END);
         break;
     case UNICODE_PROP_XID_Continue:
-        ret = unicode_prop_ops(cr,
+        returnValue = unicodePropertyOperations(cr,
                                POP_GC, M(Lu) | M(Ll) | M(Lt) | M(Lm) | M(Lo) | M(Nl) |
                                M(Mn) | M(Mc) | M(Nd) | M(Pc),
                                POP_PROP, UNICODE_PROP_Other_ID_Start,
@@ -1744,30 +1744,30 @@ int unicode_prop(CharRange *cr, const char *prop_name)
                                POP_END);
         break;
     case UNICODE_PROP_Changes_When_Uppercased:
-        ret = unicode_case1(cr, CASE_U);
+        returnValue = unicodeCase1(cr, CASE_U);
         break;
     case UNICODE_PROP_Changes_When_Lowercased:
-        ret = unicode_case1(cr, CASE_L);
+        returnValue = unicodeCase1(cr, CASE_L);
         break;
     case UNICODE_PROP_Changes_When_Casemapped:
-        ret = unicode_case1(cr, CASE_U | CASE_L | CASE_F);
+        returnValue = unicodeCase1(cr, CASE_U | CASE_L | CASE_F);
         break;
     case UNICODE_PROP_Changes_When_Titlecased:
-        ret = unicode_prop_ops(cr,
+        returnValue = unicodePropertyOperations(cr,
                                POP_CASE, CASE_U,
                                POP_PROP, UNICODE_PROP_Changes_When_Titlecased1,
                                POP_XOR,
                                POP_END);
         break;
     case UNICODE_PROP_Changes_When_Casefolded:
-        ret = unicode_prop_ops(cr,
+        returnValue = unicodePropertyOperations(cr,
                                POP_CASE, CASE_F,
                                POP_PROP, UNICODE_PROP_Changes_When_Casefolded1,
                                POP_XOR,
                                POP_END);
         break;
     case UNICODE_PROP_Changes_When_NFKC_Casefolded:
-        ret = unicode_prop_ops(cr,
+        returnValue = unicodePropertyOperations(cr,
                                POP_CASE, CASE_F,
                                POP_PROP, UNICODE_PROP_Changes_When_NFKC_Casefolded1,
                                POP_XOR,
@@ -1775,7 +1775,7 @@ int unicode_prop(CharRange *cr, const char *prop_name)
         break;
 #if 0
     case UNICODE_PROP_ID_Start:
-        ret = unicode_prop_ops(cr,
+        returnValue = unicodePropertyOperations(cr,
                                POP_GC, M(Lu) | M(Ll) | M(Lt) | M(Lm) | M(Lo) | M(Nl),
                                POP_PROP, UNICODE_PROP_Other_ID_Start,
                                POP_UNION,
@@ -1787,7 +1787,7 @@ int unicode_prop(CharRange *cr, const char *prop_name)
                                POP_END);
         break;
     case UNICODE_PROP_ID_Continue:
-        ret = unicode_prop_ops(cr,
+        returnValue = unicodePropertyOperations(cr,
                                POP_GC, M(Lu) | M(Ll) | M(Lt) | M(Lm) | M(Lo) | M(Nl) |
                                M(Mn) | M(Mc) | M(Nd) | M(Pc),
                                POP_PROP, UNICODE_PROP_Other_ID_Start,
@@ -1802,7 +1802,7 @@ int unicode_prop(CharRange *cr, const char *prop_name)
                                POP_END);
         break;
     case UNICODE_PROP_Case_Ignorable:
-        ret = unicode_prop_ops(cr,
+        returnValue = unicodePropertyOperations(cr,
                                POP_GC, M(Mn) | M(Cf) | M(Lm) | M(Sk),
                                POP_PROP, UNICODE_PROP_Case_Ignorable1,
                                POP_XOR,
@@ -1811,7 +1811,7 @@ int unicode_prop(CharRange *cr, const char *prop_name)
 #else
         /* we use the existing tables */
     case UNICODE_PROP_ID_Continue:
-        ret = unicode_prop_ops(cr,
+        returnValue = unicodePropertyOperations(cr,
                                POP_PROP, UNICODE_PROP_ID_Start,
                                POP_PROP, UNICODE_PROP_ID_Continue1,
                                POP_XOR,
@@ -1819,12 +1819,12 @@ int unicode_prop(CharRange *cr, const char *prop_name)
         break;
 #endif
     default:
-        if (prop_idx >= countof(unicode_prop_table))
+        if (propertyIndex >= countof(unicode_prop_table))
             return -2;
-        ret = unicode_prop1(cr, prop_idx);
+        returnValue = unicodeProp1(cr, propertyIndex);
         break;
     }
-    return ret;
+    return returnValue;
 }
 
 #endif /* CONFIG_ALL_UNICODE */
@@ -1839,7 +1839,7 @@ int unicode_prop(CharRange *cr, const char *prop_name)
 #define _  UNICODE_C_UNDER
 #define d  UNICODE_C_DOLLAR
 
-uint8_t const lre_ctype_bits[256] = {
+uint8_t const lreCtypeBits[256] = {
     0, 0, 0, 0, 0, 0, 0, 0,
     0, S, S, S, S, S, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0,
@@ -1890,7 +1890,7 @@ uint8_t const lre_ctype_bits[256] = {
 #undef d
 
 /* code point ranges for Zs,Zl or Zp property */
-static const uint16_t char_range_s[] = {
+static const uint16_t charRangeS[] = {
     10,
     0x0009, 0x000D + 1,
     0x0020, 0x0020 + 1,
@@ -1907,14 +1907,14 @@ static const uint16_t char_range_s[] = {
     0xFEFF, 0xFEFF + 1,
 };
 
-BOOL lre_is_space_non_ascii(uint32_t c)
+BOOL lreIsSpaceNonAscii(uint32_t c)
 {
     size_t i, n;
 
-    n = countof(char_range_s);
+    n = countof(charRangeS);
     for(i = 5; i < n; i += 2) {
-        uint32_t low = char_range_s[i];
-        uint32_t high = char_range_s[i + 1];
+        uint32_t low = charRangeS[i];
+        uint32_t high = charRangeS[i + 1];
         if (c < low)
             return FALSE;
         if (c < high)
@@ -1925,28 +1925,28 @@ BOOL lre_is_space_non_ascii(uint32_t c)
 
 #define SEQ_MAX_LEN 16
 
-static int unicode_sequence_prop1(int seq_prop_idx, UnicodeSequencePropCB *cb, void *opaque,
+static int unicodeSequenceProp1(int seqPropertyIndex, UnicodeSequencePropCB *cb, void *opaque,
                                   CharRange *cr)
 {
     int i, c, j;
     uint32_t seq[SEQ_MAX_LEN];
     
-    switch(seq_prop_idx) {
+    switch(seqPropertyIndex) {
     case UNICODE_SEQUENCE_PROP_Basic_Emoji:
-        if (unicode_prop1(cr, UNICODE_PROP_Basic_Emoji1) < 0)
+        if (unicodeProp1(cr, UNICODE_PROP_Basic_Emoji1) < 0)
             return -1;
-        for(i = 0; i < cr->len; i += 2) {
+        for(i = 0; i < cr->length; i += 2) {
             for(c = cr->points[i]; c < cr->points[i + 1]; c++) {
                 seq[0] = c;
                 cb(opaque, seq, 1);
             }
         }
 
-        cr->len = 0;
+        cr->length = 0;
 
-        if (unicode_prop1(cr, UNICODE_PROP_Basic_Emoji2) < 0)
+        if (unicodeProp1(cr, UNICODE_PROP_Basic_Emoji2) < 0)
             return -1;
-        for(i = 0; i < cr->len; i += 2) {
+        for(i = 0; i < cr->length; i += 2) {
             for(c = cr->points[i]; c < cr->points[i + 1]; c++) {
                 seq[0] = c;
                 seq[1] = 0xfe0f;
@@ -1956,9 +1956,9 @@ static int unicode_sequence_prop1(int seq_prop_idx, UnicodeSequencePropCB *cb, v
 
         break;
     case UNICODE_SEQUENCE_PROP_RGI_Emoji_Modifier_Sequence:
-        if (unicode_prop1(cr, UNICODE_PROP_Emoji_Modifier_Base) < 0)
+        if (unicodeProp1(cr, UNICODE_PROP_Emoji_Modifier_Base) < 0)
             return -1;
-        for(i = 0; i < cr->len; i += 2) {
+        for(i = 0; i < cr->length; i += 2) {
             for(c = cr->points[i]; c < cr->points[i + 1]; c++) {
                 for(j = 0; j < 5; j++) {
                     seq[0] = c;
@@ -1969,9 +1969,9 @@ static int unicode_sequence_prop1(int seq_prop_idx, UnicodeSequencePropCB *cb, v
         }
         break;
     case UNICODE_SEQUENCE_PROP_RGI_Emoji_Flag_Sequence:
-        if (unicode_prop1(cr, UNICODE_PROP_RGI_Emoji_Flag_Sequence) < 0)
+        if (unicodeProp1(cr, UNICODE_PROP_RGI_Emoji_Flag_Sequence) < 0)
             return -1;
-        for(i = 0; i < cr->len; i += 2) {
+        for(i = 0; i < cr->length; i += 2) {
             for(c = cr->points[i]; c < cr->points[i + 1]; c++) {
                 int c0, c1;
                 c0 = c / 26;
@@ -1984,17 +1984,17 @@ static int unicode_sequence_prop1(int seq_prop_idx, UnicodeSequencePropCB *cb, v
         break;
     case UNICODE_SEQUENCE_PROP_RGI_Emoji_ZWJ_Sequence:
         {
-            int len, code, pres, k, mod, mod_count, mod_pos[2], hc_pos, n_mod, n_hc, mod1;
-            int mod_idx, hc_idx, i0, i1;
+            int length, code, pres, k, mod, modCount, modPosition[2], hourCyclePosition, nMod, nHourCycle, mod1;
+            int modIndex, hourCycleIndex, i0, i1;
             const uint8_t *tab = unicode_rgi_emoji_zwj_sequence;
             
             for(i = 0; i < countof(unicode_rgi_emoji_zwj_sequence);) {
-                len = tab[i++];
+                length = tab[i++];
                 k = 0;
                 mod = 0;
-                mod_count = 0;
-                hc_pos = -1;
-                for(j = 0; j < len; j++) {
+                modCount = 0;
+                hourCyclePosition = -1;
+                for(j = 0; j < length; j++) {
                     code = tab[i++];
                     code |= tab[i++] << 8;
                     pres = code >> 15;
@@ -2006,18 +2006,18 @@ static int unicode_sequence_prop1(int seq_prop_idx, UnicodeSequencePropCB *cb, v
                         c = 0x1f000 + (code - 0x1000);
                     }
                     if (c == 0x1f9b0)
-                        hc_pos = k;
+                        hourCyclePosition = k;
                     seq[k++] = c;
                     if (mod1 != 0) {
-                        assert(mod_count < 2);
+                        assert(modCount < 2);
                         mod = mod1;
-                        mod_pos[mod_count++] = k;
+                        modPosition[modCount++] = k;
                         seq[k++] = 0; /* will be filled later */
                     }
                     if (pres) {
                         seq[k++] = 0xfe0f;
                     }
-                    if (j < len - 1) {
+                    if (j < length - 1) {
                         seq[k++] = 0x200d;
                     }
                 }
@@ -2025,40 +2025,40 @@ static int unicode_sequence_prop1(int seq_prop_idx, UnicodeSequencePropCB *cb, v
                 /* genrate all the variants */
                 switch(mod) {
                 case 1:
-                    n_mod = 5;
+                    nMod = 5;
                     break;
                 case 2:
-                    n_mod = 25;
+                    nMod = 25;
                     break;
                 case 3:
-                    n_mod = 20;
+                    nMod = 20;
                     break;
                 default:
-                    n_mod = 1;
+                    nMod = 1;
                     break;
                 }
-                if (hc_pos >= 0)
-                    n_hc = 4;
+                if (hourCyclePosition >= 0)
+                    nHourCycle = 4;
                 else
-                    n_hc = 1;
-                for(hc_idx = 0; hc_idx < n_hc; hc_idx++) {
-                    for(mod_idx = 0; mod_idx < n_mod; mod_idx++) {
-                        if (hc_pos >= 0)
-                            seq[hc_pos] = 0x1f9b0 + hc_idx;
+                    nHourCycle = 1;
+                for(hourCycleIndex = 0; hourCycleIndex < nHourCycle; hourCycleIndex++) {
+                    for(modIndex = 0; modIndex < nMod; modIndex++) {
+                        if (hourCyclePosition >= 0)
+                            seq[hourCyclePosition] = 0x1f9b0 + hourCycleIndex;
                         
                         switch(mod) {
                         case 1:
-                            seq[mod_pos[0]] = 0x1f3fb + mod_idx;
+                            seq[modPosition[0]] = 0x1f3fb + modIndex;
                             break;
                         case 2:
                         case 3:
-                            i0 = mod_idx / 5;
-                            i1 = mod_idx % 5;
+                            i0 = modIndex / 5;
+                            i1 = modIndex % 5;
                             /* avoid identical values */
                             if (mod == 3 && i0 >= i1)
                                 i0++;
-                            seq[mod_pos[0]] = 0x1f3fb + i0;
-                            seq[mod_pos[1]] = 0x1f3fb + i1;
+                            seq[modPosition[0]] = 0x1f3fb + i0;
+                            seq[modPosition[1]] = 0x1f3fb + i1;
                             break;
                         default:
                             break;
@@ -2091,9 +2091,9 @@ static int unicode_sequence_prop1(int seq_prop_idx, UnicodeSequencePropCB *cb, v
         }
         break;
     case UNICODE_SEQUENCE_PROP_Emoji_Keycap_Sequence:
-        if (unicode_prop1(cr, UNICODE_PROP_Emoji_Keycap_Sequence) < 0)
+        if (unicodeProp1(cr, UNICODE_PROP_Emoji_Keycap_Sequence) < 0)
             return -1;
-        for(i = 0; i < cr->len; i += 2) {
+        for(i = 0; i < cr->length; i += 2) {
             for(c = cr->points[i]; c < cr->points[i + 1]; c++) {
                 seq[0] = c;
                 seq[1] = 0xfe0f;
@@ -2105,11 +2105,11 @@ static int unicode_sequence_prop1(int seq_prop_idx, UnicodeSequencePropCB *cb, v
     case UNICODE_SEQUENCE_PROP_RGI_Emoji:
         /* all prevous sequences */
         for(i = UNICODE_SEQUENCE_PROP_Basic_Emoji; i <= UNICODE_SEQUENCE_PROP_RGI_Emoji_ZWJ_Sequence; i++) {
-            int ret;
-            ret = unicode_sequence_prop1(i, cb, opaque, cr);
-            if (ret < 0)
-                return ret;
-            cr->len = 0;
+            int returnValue;
+            returnValue = unicodeSequenceProp1(i, cb, opaque, cr);
+            if (returnValue < 0)
+                return returnValue;
+            cr->length = 0;
         }
         break;
     default:
@@ -2120,12 +2120,12 @@ static int unicode_sequence_prop1(int seq_prop_idx, UnicodeSequencePropCB *cb, v
 
 /* build a unicode sequence property */
 /* return -2 if not found, -1 if other error. 'cr' is used as temporary memory. */
-int unicode_sequence_prop(const char *prop_name, UnicodeSequencePropCB *cb, void *opaque,
+int unicodeSequenceProperty(const char *prop_name, UnicodeSequencePropCB *cb, void *opaque,
                           CharRange *cr)
 {
-    int seq_prop_idx;
-    seq_prop_idx = unicode_find_name(unicode_sequence_prop_name_table, prop_name);
-    if (seq_prop_idx < 0)
+    int seqPropertyIndex;
+    seqPropertyIndex = unicodeFindName(unicode_sequence_prop_name_table, prop_name);
+    if (seqPropertyIndex < 0)
         return -2;
-    return unicode_sequence_prop1(seq_prop_idx, cb, opaque, cr);
+    return unicodeSequenceProp1(seqPropertyIndex, cb, opaque, cr);
 }

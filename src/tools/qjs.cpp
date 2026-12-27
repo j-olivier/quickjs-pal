@@ -57,83 +57,83 @@ extern const uint32_t qjsc_repl_size;
 #endif
 
 #ifdef CONFIG_TEMPORAL_INTL
-static int enable_experimental = 0;
+static int enableExperimental = 0;
 #endif
 
-static int eval_buf(JSContext *ctx, const void *buf, int buf_len,
-                    const char *filename, int eval_flags)
+static int evalBuffer(JSContext *context, const void *buffer, int bufferLength,
+                    const char *filename, int evalFlags)
 {
-    JSValue val;
-    int ret;
+    JSValue value;
+    int returnValue;
 
-    if ((eval_flags & JS_EVAL_TYPE_MASK) == JS_EVAL_TYPE_MODULE) {
+    if ((evalFlags & JS_EVAL_TYPE_MASK) == JS_EVAL_TYPE_MODULE) {
         /* for the modules, we compile then run to be able to set
            import.meta */
-        val = ctx->Eval((const char*)buf, buf_len, filename,
-                      eval_flags | JS_EVAL_FLAG_COMPILE_ONLY);
-        if (!JS_IsException(val)) {
-            js_module_set_import_meta(ctx, val, TRUE, TRUE);
-            val = ctx->EvalFunction(val);
+        value = context->Eval((const char*)buffer, bufferLength, filename,
+                      evalFlags | JS_EVAL_FLAG_COMPILE_ONLY);
+        if (!JS_IsException(value)) {
+            jsModuleSetImportMeta(context, value, TRUE, TRUE);
+            value = context->EvalFunction(value);
         }
-        val = js_std_await(ctx, val);
+        value = jsStdAwait(context, value);
     } else {
-        val = ctx->Eval((const char*)buf, buf_len, filename, eval_flags);
+        value = context->Eval((const char*)buffer, bufferLength, filename, evalFlags);
     }
-    if (JS_IsException(val)) {
-        js_std_dump_error(ctx);
-        ret = -1;
+    if (JS_IsException(value)) {
+        jsStdDumpError(context);
+        returnValue = -1;
     } else {
-        ret = 0;
+        returnValue = 0;
     }
-    ctx->FreeValue(val);
-    return ret;
+    context->FreeValue(value);
+    return returnValue;
 }
 
-static int eval_file(JSContext *ctx, const char *filename, int module, int strict)
+static int evalFile(JSContext *context, const char *filename, int module, int strict)
 {
-    uint8_t *buf;
-    int ret, eval_flags;
-    size_t buf_len;
+    uint8_t *buffer;
+    int returnValue, evalFlags;
+    size_t bufferLength;
 
-    buf = js_load_file(ctx, &buf_len, filename);
-    if (!buf) {
+    buffer = jsLoadFile(context, &bufferLength, filename);
+    if (!buffer) {
         perror(filename);
         exit(1);
     }
 
     if (module < 0) {
-        module = (has_suffix(filename, ".mjs") ||
-                  JS_DetectModule((const char *)buf, buf_len));
+        module = (hasSuffix(filename, ".mjs") ||
+                  JS_DetectModule((const char *)buffer, bufferLength));
     }
     if (module) {
-        eval_flags = JS_EVAL_TYPE_MODULE;
+        evalFlags = JS_EVAL_TYPE_MODULE;
     } else {
-        eval_flags = JS_EVAL_TYPE_GLOBAL;
+        evalFlags = JS_EVAL_TYPE_GLOBAL;
         if (strict)
-            eval_flags |= JS_EVAL_FLAG_STRICT;
+            evalFlags |= JS_EVAL_FLAG_STRICT;
     }
-    ret = eval_buf(ctx, buf, buf_len, filename, eval_flags);
-    js_free(ctx, buf);
-    return ret;
+    returnValue = evalBuffer(context, buffer, bufferLength, filename, evalFlags);
+    jsFree(context, buffer);
+    return returnValue;
 }
 
 /* also used to initialize the worker context */
-static JSContext *JS_NewCustomContext(JSRuntime *rt)
+static JSContext *JS_NewCustomContext(JSRuntime *runtime)
 {
-    JSContext *ctx;
-    ctx = rt->NewContext();
-    if (!ctx)
+    JSContext *context;
+    context = runtime->NewContext();
+    if (!context)
         return NULL;
     /* system modules */
-    js_init_module_std(ctx, "std");
-    js_init_module_os(ctx, "os");
+    jsInitializeModuleStd(context, "std");
+    jsInitializeModuleOs(context, "os");
 #ifdef CONFIG_TEMPORAL_INTL
-    if (enable_experimental) {
-        ctx->AddIntrinsicTemporal();
-        ctx->AddIntrinsicIntl();
+    if (enableExperimental) {
+        context->AddIntrinsicTemporal();
+        context->AddIntrinsicIntl();
     }
 #endif
-    return ctx;
+    return context;
 }
 
 #if defined(__APPLE__)
@@ -142,31 +142,31 @@ static JSContext *JS_NewCustomContext(JSRuntime *rt)
 #define MALLOC_OVERHEAD  8
 #endif
 
-struct trace_malloc_data {
+struct traceMallocData {
     uint8_t *base;
 };
 
-static inline unsigned long long js_trace_malloc_ptr_offset(uint8_t *ptr,
-                                                struct trace_malloc_data *dp)
+static inline unsigned long long jsTraceMallocPointerOffset(uint8_t *pointer,
+                                                struct traceMallocData *dp)
 {
-    return ptr - dp->base;
+    return pointer - dp->base;
 }
 
 /* default memory allocation functions with memory limitation */
-static size_t js_trace_malloc_usable_size(JSMallocState *s, const void *ptr)
+static size_t jsTraceMallocUsableSize(JSMallocState *s, const void *pointer)
 {
     (void)s;
 #if defined(__APPLE__)
-    return malloc_size(ptr);
+    return mallocSize(pointer);
 #elif defined(_WIN32)
-    return _msize((void *)ptr);
+    return _msize((void *)pointer);
 #elif defined(__EMSCRIPTEN__)
     return 0;
 #elif defined(__linux__) || defined(__GLIBC__)
-    return malloc_usable_size((void *)ptr);
+    return malloc_usable_size((void *)pointer);
 #else
     /* change this to `return 0;` if compilation fails */
-    return malloc_usable_size((void *)ptr);
+    return malloc_usable_size((void *)pointer);
 #endif
 }
 
@@ -177,31 +177,31 @@ __attribute__((format(gnu_printf, 2, 3)))
 #else
 __attribute__((format(printf, 2, 3)))
 #endif
-    js_trace_malloc_printf(JSMallocState *s, const char *fmt, ...)
+    jsTraceMallocPrintf(JSMallocState *s, const char *format, ...)
 {
     va_list ap;
     int c;
 
-    va_start(ap, fmt);
-    while ((c = *fmt++) != '\0') {
+    va_start(ap, format);
+    while ((c = *format++) != '\0') {
         if (c == '%') {
             /* only handle %p and %zd */
-            if (*fmt == 'p') {
-                uint8_t *ptr = (uint8_t *)va_arg(ap, void *);
-                if (ptr == NULL) {
+            if (*format == 'p') {
+                uint8_t *pointer = (uint8_t *)va_arg(ap, void *);
+                if (pointer == NULL) {
                     printf("NULL");
                 } else {
                     printf("H%+06lld.%zd",
-                           js_trace_malloc_ptr_offset(ptr, (struct trace_malloc_data *)s->opaque),
-                           js_trace_malloc_usable_size(s, ptr));
+                           jsTraceMallocPointerOffset(pointer, (struct traceMallocData *)s->opaque),
+                           jsTraceMallocUsableSize(s, pointer));
                 }
-                fmt++;
+                format++;
                 continue;
             }
-            if (fmt[0] == 'z' && fmt[1] == 'd') {
+            if (format[0] == 'z' && format[1] == 'd') {
                 size_t sz = va_arg(ap, size_t);
                 printf("%zd", sz);
-                fmt += 2;
+                format += 2;
                 continue;
             }
         }
@@ -210,78 +210,78 @@ __attribute__((format(printf, 2, 3)))
     va_end(ap);
 }
 
-static void js_trace_malloc_init(struct trace_malloc_data *s)
+static void jsTraceMallocInitialize(struct traceMallocData *s)
 {
     free(s->base = (uint8_t*)malloc(8));
 }
 
-static void *js_trace_malloc(JSMallocState *s, size_t size)
+static void *jsTraceMalloc(JSMallocState *s, size_t size)
 {
-    void *ptr;
+    void *pointer;
 
     /* Do not allocate zero bytes: behavior is platform dependent */
     assert(size != 0);
 
-    if (unlikely(s->malloc_size + size > s->malloc_limit))
+    if (unlikely(s->mallocSize + size > s->mallocLimit))
         return NULL;
-    ptr = malloc(size);
-    js_trace_malloc_printf(s, "A %zd -> %p\n", size, ptr);
-    if (ptr) {
-        s->malloc_count++;
-        s->malloc_size += js_trace_malloc_usable_size(s, ptr) + MALLOC_OVERHEAD;
+    pointer = malloc(size);
+    jsTraceMallocPrintf(s, "A %zd -> %p\n", size, pointer);
+    if (pointer) {
+        s->mallocCount++;
+        s->mallocSize += jsTraceMallocUsableSize(s, pointer) + MALLOC_OVERHEAD;
     }
-    return ptr;
+    return pointer;
 }
 
-static void js_trace_free(JSMallocState *s, void *ptr)
+static void jsTraceFree(JSMallocState *s, void *pointer)
 {
-    if (!ptr)
+    if (!pointer)
         return;
 
-    js_trace_malloc_printf(s, "F %p\n", ptr);
-    s->malloc_count--;
-    s->malloc_size -= js_trace_malloc_usable_size(s, ptr) + MALLOC_OVERHEAD;
-    free(ptr);
+    jsTraceMallocPrintf(s, "F %p\n", pointer);
+    s->mallocCount--;
+    s->mallocSize -= jsTraceMallocUsableSize(s, pointer) + MALLOC_OVERHEAD;
+    free(pointer);
 }
 
-static void *js_trace_realloc(JSMallocState *s, void *ptr, size_t size)
+static void *jsTraceReallocate(JSMallocState *s, void *pointer, size_t size)
 {
     size_t old_size;
 
-    if (!ptr) {
+    if (!pointer) {
         if (size == 0)
             return NULL;
-        return js_trace_malloc(s, size);
+        return jsTraceMalloc(s, size);
     }
-    old_size = js_trace_malloc_usable_size(s, ptr);
+    old_size = jsTraceMallocUsableSize(s, pointer);
     if (size == 0) {
-        js_trace_malloc_printf(s, "R %zd %p\n", size, ptr);
-        s->malloc_count--;
-        s->malloc_size -= old_size + MALLOC_OVERHEAD;
-        free(ptr);
+        jsTraceMallocPrintf(s, "R %zd %p\n", size, pointer);
+        s->mallocCount--;
+        s->mallocSize -= old_size + MALLOC_OVERHEAD;
+        free(pointer);
         return NULL;
     }
-    if (s->malloc_size + size - old_size > s->malloc_limit)
+    if (s->mallocSize + size - old_size > s->mallocLimit)
         return NULL;
 
-    js_trace_malloc_printf(s, "R %zd %p", size, ptr);
+    jsTraceMallocPrintf(s, "R %zd %p", size, pointer);
 
-    ptr = realloc(ptr, size);
-    js_trace_malloc_printf(s, " -> %p\n", ptr);
-    if (ptr) {
-        s->malloc_size += js_trace_malloc_usable_size(s, ptr) - old_size;
+    pointer = realloc(pointer, size);
+    jsTraceMallocPrintf(s, " -> %p\n", pointer);
+    if (pointer) {
+        s->mallocSize += jsTraceMallocUsableSize(s, pointer) - old_size;
     }
-    return ptr;
+    return pointer;
 }
 
-static const JSMallocFunctions trace_mf = {
-    js_trace_malloc,
-    js_trace_free,
-    js_trace_realloc,
-    js_trace_malloc_usable_size,
+static const JSMallocFunctions traceMf = {
+    jsTraceMalloc,
+    jsTraceFree,
+    jsTraceReallocate,
+    jsTraceMallocUsableSize,
 };
 
-static size_t get_suffixed_size(const char *str)
+static size_t getSuffixedSize(const char *str)
 {
     char *p;
     size_t v;
@@ -336,86 +336,86 @@ void help(void)
 }
 
 /* the engine records a broken invariant instead of aborting: fail the run on exit */
-static void report_assert_failures(void)
+static void reportAssertFailures(void)
 {
-    if (js_assert_failure_count() != 0) {
+    if (jsAssertFailureCount() != 0) {
         fprintf(stderr, "%lu assertion(s) failed, first: %s\n",
-                js_assert_failure_count(), js_assert_first_failure());
+                jsAssertFailureCount(), jsAssertFirstFailure());
         fflush(NULL);
         _Exit(1);
     }
 }
 
-int main(int argc, char **argv)
+int main(int argumentCount, char **argumentValues)
 {
-    atexit(report_assert_failures);
-    JSRuntime *rt;
-    JSContext *ctx;
-    struct trace_malloc_data trace_data = { NULL };
+    atexit(reportAssertFailures);
+    JSRuntime *runtime;
+    JSContext *context;
+    struct traceMallocData traceData = { NULL };
     int optind;
-    char *expr = NULL;
+    char *expression = NULL;
     int interactive = 0;
-    int dump_memory = 0;
-    int trace_memory = 0;
-    int empty_run = 0;
+    int dumpMemory = 0;
+    int traceMemory = 0;
+    int emptyRun = 0;
     int module = -1;
     int strict = 0;
-    int load_std = 0;
-    int dump_unhandled_promise_rejection = 1;
-    size_t memory_limit = 0;
-    char *include_list[32];
-    int i, include_count = 0;
-    int strip_flags = 0;
-    size_t stack_size = 0;
+    int loadStd = 0;
+    int dumpUnhandledPromiseRejection = 1;
+    size_t memoryLimit = 0;
+    char *includeList[32];
+    int i, includeCount = 0;
+    int stripFlags = 0;
+    size_t stackSize = 0;
     int code;
 
     /* cannot use getopt because we want to pass the command line to
        the script */
     optind = 1;
-    while (optind < argc && *argv[optind] == '-') {
-        char *arg = argv[optind] + 1;
+    while (optind < argumentCount && *argumentValues[optind] == '-') {
+        char *argument = argumentValues[optind] + 1;
         const char *longopt = "";
         /* a single - is not an option, it also stops argument scanning */
-        if (!*arg)
+        if (!*argument)
             break;
         optind++;
-        if (*arg == '-') {
-            longopt = arg + 1;
-            arg += strlen(arg);
+        if (*argument == '-') {
+            longopt = argument + 1;
+            argument += strlen(argument);
             /* -- stops argument scanning */
             if (!*longopt)
                 break;
         }
-        for (; *arg || *longopt; longopt = "") {
-            char opt = *arg;
+        for (; *argument || *longopt; longopt = "") {
+            char opt = *argument;
             if (opt)
-                arg++;
+                argument++;
             if (opt == 'h' || opt == '?' || !strcmp(longopt, "help")) {
                 help();
                 continue;
             }
             if (opt == 'e' || !strcmp(longopt, "eval")) {
-                if (*arg) {
-                    expr = arg;
+                if (*argument) {
+                    expression = argument;
                     break;
                 }
-                if (optind < argc) {
-                    expr = argv[optind++];
+                if (optind < argumentCount) {
+                    expression = argumentValues[optind++];
                     break;
                 }
                 fprintf(stderr, "qjs: missing expression for -e\n");
                 exit(2);
             }
             if (opt == 'I' || !strcmp(longopt, "include")) {
-                if (optind >= argc) {
+                if (optind >= argumentCount) {
                     fprintf(stderr, "expecting filename");
                     exit(1);
                 }
-                if (include_count >= countof(include_list)) {
+                if (includeCount >= countof(includeList)) {
                     fprintf(stderr, "too many included files");
                     exit(1);
                 }
-                include_list[include_count++] = argv[optind++];
+                includeList[includeCount++] = argumentValues[optind++];
                 continue;
             }
             if (opt == 'i' || !strcmp(longopt, "interactive")) {
@@ -435,53 +435,53 @@ int main(int argc, char **argv)
                 continue;
             }
             if (opt == 'd' || !strcmp(longopt, "dump")) {
-                dump_memory++;
+                dumpMemory++;
                 continue;
             }
             if (opt == 'T' || !strcmp(longopt, "trace")) {
-                trace_memory++;
+                traceMemory++;
                 continue;
             }
             if (!strcmp(longopt, "std")) {
-                load_std = 1;
+                loadStd = 1;
                 continue;
             }
             if (!strcmp(longopt, "no-unhandled-rejection")) {
-                dump_unhandled_promise_rejection = 0;
+                dumpUnhandledPromiseRejection = 0;
                 continue;
             }
 #ifdef CONFIG_TEMPORAL_INTL
             if (!strcmp(longopt, "experimental")) {
-                enable_experimental = TRUE;
+                enableExperimental = TRUE;
                 continue;
             }
 #endif     
             if (opt == 'q' || !strcmp(longopt, "quit")) {
-                empty_run++;
+                emptyRun++;
                 continue;
             }
             if (!strcmp(longopt, "memory-limit")) {
-                if (optind >= argc) {
+                if (optind >= argumentCount) {
                     fprintf(stderr, "expecting memory limit");
                     exit(1);
                 }
-                memory_limit = get_suffixed_size(argv[optind++]);
+                memoryLimit = getSuffixedSize(argumentValues[optind++]);
                 continue;
             }
             if (!strcmp(longopt, "stack-size")) {
-                if (optind >= argc) {
+                if (optind >= argumentCount) {
                     fprintf(stderr, "expecting stack size");
                     exit(1);
                 }
-                stack_size = get_suffixed_size(argv[optind++]);
+                stackSize = getSuffixedSize(argumentValues[optind++]);
                 continue;
             }
             if (opt == 's') {
-                strip_flags = JS_STRIP_DEBUG;
+                stripFlags = JS_STRIP_DEBUG;
                 continue;
             }
             if (!strcmp(longopt, "strip-source")) {
-                strip_flags = JS_STRIP_SOURCE;
+                stripFlags = JS_STRIP_SOURCE;
                 continue;
             }
             if (opt) {
@@ -493,111 +493,111 @@ int main(int argc, char **argv)
         }
     }
 
-    if (trace_memory) {
-        js_trace_malloc_init(&trace_data);
-        rt = JS_NewRuntime2(&trace_mf, &trace_data, NULL);
+    if (traceMemory) {
+        jsTraceMallocInitialize(&traceData);
+        runtime = JS_NewRuntime2(&traceMf, &traceData, NULL);
     } else {
-        rt = JS_NewRuntime();
-        if (rt && getenv("QJS_VMOPT")) rt->vm_opt = atoi(getenv("QJS_VMOPT"));
-        if (rt && getenv("QJS_IRDUMP")) rt->dump_ir = 1;
+        runtime = JS_NewRuntime();
+        if (runtime && getenv("QJS_VMOPT")) runtime->vmOpt = atoi(getenv("QJS_VMOPT"));
+        if (runtime && getenv("QJS_IRDUMP")) runtime->dumpIr = 1;
     }
-    if (!rt) {
+    if (!runtime) {
         fprintf(stderr, "qjs: cannot allocate JS runtime\n");
         exit(2);
     }
-    if (memory_limit != 0)
-        rt->SetMemoryLimit(memory_limit);
-    if (stack_size != 0)
-        rt->SetMaxStackSize(stack_size);
-    rt->SetStripInfo(strip_flags);
-    js_std_set_worker_new_context_func(JS_NewCustomContext);
-    js_std_init_handlers(rt);
-    ctx = JS_NewCustomContext(rt);
-    if (!ctx) {
+    if (memoryLimit != 0)
+        runtime->SetMemoryLimit(memoryLimit);
+    if (stackSize != 0)
+        runtime->SetMaxStackSize(stackSize);
+    runtime->SetStripInfo(stripFlags);
+    jsStdSetWorkerNewContextFunction(JS_NewCustomContext);
+    jsStdInitializeHandlers(runtime);
+    context = JS_NewCustomContext(runtime);
+    if (!context) {
         fprintf(stderr, "qjs: cannot allocate JS context\n");
         exit(2);
     }
 
     /* loader for ES6 modules */
-    rt->SetModuleLoaderFunc2(NULL, js_module_loader, js_module_check_attributes, NULL);
+    runtime->SetModuleLoaderFunc2(NULL, jsModuleLoader, jsModuleCheckAttributes, NULL);
 
-    if (dump_unhandled_promise_rejection) {
-        rt->SetHostPromiseRejectionTracker(js_std_promise_rejection_tracker,
+    if (dumpUnhandledPromiseRejection) {
+        runtime->SetHostPromiseRejectionTracker(jsStdPromiseRejectionTracker,
                                           NULL);
     }
 
-    if (!empty_run) {
-        js_std_add_helpers(ctx, argc - optind, argv + optind);
+    if (!emptyRun) {
+        jsStdAddHelpers(context, argumentCount - optind, argumentValues + optind);
 
         /* make 'std' and 'os' visible to non module code */
-        if (load_std) {
+        if (loadStd) {
             const char *str = "import * as std from 'std';\n"
                 "import * as os from 'os';\n"
                 "globalThis.std = std;\n"
                 "globalThis.os = os;\n";
-            eval_buf(ctx, str, strlen(str), "<input>", JS_EVAL_TYPE_MODULE);
+            evalBuffer(context, str, strlen(str), "<input>", JS_EVAL_TYPE_MODULE);
         }
 
-        for(i = 0; i < include_count; i++) {
-            if (eval_file(ctx, include_list[i], 0, strict))
+        for(i = 0; i < includeCount; i++) {
+            if (evalFile(context, includeList[i], 0, strict))
                 goto fail;
         }
 
-        if (expr) {
-            int eval_flags;
+        if (expression) {
+            int evalFlags;
             if (module > 0) {
-                eval_flags = JS_EVAL_TYPE_MODULE;
+                evalFlags = JS_EVAL_TYPE_MODULE;
             } else {
-                eval_flags = JS_EVAL_TYPE_GLOBAL;
+                evalFlags = JS_EVAL_TYPE_GLOBAL;
                 if (strict)
-                    eval_flags |= JS_EVAL_FLAG_STRICT;
+                    evalFlags |= JS_EVAL_FLAG_STRICT;
             }
-            if (eval_buf(ctx, expr, strlen(expr), "<cmdline>", eval_flags))
+            if (evalBuffer(context, expression, strlen(expression), "<cmdline>", evalFlags))
                 goto fail;
         } else
-        if (optind >= argc) {
+        if (optind >= argumentCount) {
             /* interactive mode */
             interactive = 1;
         } else {
             const char *filename;
-            filename = argv[optind];
-            if (eval_file(ctx, filename, module, strict))
+            filename = argumentValues[optind];
+            if (evalFile(context, filename, module, strict))
                 goto fail;
         }
         if (interactive) {
-            rt->SetHostPromiseRejectionTracker(NULL, NULL);
-            js_std_eval_binary(ctx, qjsc_repl, qjsc_repl_size, 0);
+            runtime->SetHostPromiseRejectionTracker(NULL, NULL);
+            jsStdEvalBinary(context, qjsc_repl, qjsc_repl_size, 0);
         }
-        js_std_loop(ctx);
-        if (rt->HasFatalError())
+        jsStdLoop(context);
+        if (runtime->HasFatalError())
             goto fail;
     }
 
-    if (dump_memory) {
+    if (dumpMemory) {
         JSMemoryUsage stats;
-        rt->ComputeMemoryUsage(&stats);
-        JS_DumpMemoryUsage(rt->GetRuntimePal(), &stats, rt);
+        runtime->ComputeMemoryUsage(&stats);
+        JS_DumpMemoryUsage(runtime->GetRuntimePal(), &stats, runtime);
     }
-    if (getenv("QJS_VMSTAT")) JS_VMDumpStats(rt);
-    js_std_free_handlers(rt);
-    JS_FreeContext(ctx);
-    rt->FreeRuntime();
+    if (getenv("QJS_VMSTAT")) JS_VMDumpStats(runtime);
+    jsStdFreeHandlers(runtime);
+    JS_FreeContext(context);
+    runtime->FreeRuntime();
 
-    if (empty_run && dump_memory) {
+    if (emptyRun && dumpMemory) {
         clock_t t[5];
         double best[5];
         int i, j;
         for (i = 0; i < 100; i++) {
             t[0] = clock();
-            rt = JS_NewRuntime();
-            if (rt && getenv("QJS_VMOPT")) rt->vm_opt = atoi(getenv("QJS_VMOPT"));
-        if (rt && getenv("QJS_IRDUMP")) rt->dump_ir = 1;
+            runtime = JS_NewRuntime();
+            if (runtime && getenv("QJS_VMOPT")) runtime->vmOpt = atoi(getenv("QJS_VMOPT"));
+        if (runtime && getenv("QJS_IRDUMP")) runtime->dumpIr = 1;
             t[1] = clock();
-            ctx = rt->NewContext();
+            context = runtime->NewContext();
             t[2] = clock();
-            JS_FreeContext(ctx);
+            JS_FreeContext(context);
             t[3] = clock();
-            rt->FreeRuntime();
+            runtime->FreeRuntime();
             t[4] = clock();
             for (j = 4; j > 0; j--) {
                 double ms = 1000.0 * (t[j] - t[j - 1]) / CLOCKS_PER_SEC;
@@ -611,9 +611,9 @@ int main(int argc, char **argv)
     }
     return 0;
  fail:
-    code = rt->HasFatalError() ? rt->GetFatalErrorCode() : 1;
-    js_std_free_handlers(rt);
-    JS_FreeContext(ctx);
-    rt->FreeRuntime();
+    code = runtime->HasFatalError() ? runtime->GetFatalErrorCode() : 1;
+    jsStdFreeHandlers(runtime);
+    JS_FreeContext(context);
+    runtime->FreeRuntime();
     return code;
 }

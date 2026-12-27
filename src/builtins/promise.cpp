@@ -9,21 +9,21 @@
 #include "../internal.h"
 
 /* forward declarations */
-static void js_promise_finalizer(JSRuntime *rt, JSValue val);
-static void js_promise_mark(JSRuntime *rt, JSValueConst val,
-                                JS_MarkFunc *mark_func);
-static void js_promise_resolve_function_finalizer(JSRuntime *rt, JSValue val);
-static void js_promise_resolve_function_mark(JSRuntime *rt, JSValueConst val,
-                                JS_MarkFunc *mark_func);
-static JSValue js_new_promise_capability(JSContext *ctx,
-                                         JSValue *resolving_funcs,
-                                         JSValueConst ctor);
+static void jsPromiseFinalizer(JSRuntime *runtime, JSValue value);
+static void jsPromiseMark(JSRuntime *runtime, JSValueConst value,
+                                JS_MarkFunc *markFunction);
+static void jsPromiseResolveFunctionFinalizer(JSRuntime *runtime, JSValue value);
+static void jsPromiseResolveFunctionMark(JSRuntime *runtime, JSValueConst value,
+                                JS_MarkFunc *markFunction);
+static JSValue jsNewPromiseCapability(JSContext *context,
+                                         JSValue *resolvingFunctions,
+                                         JSValueConst constructor);
 
 /* Promise */
 
 typedef struct JSPromiseReactionData {
-    struct list_head link; /* not used in promise_reaction_job */
-    JSValue resolving_funcs[2];
+    struct listHead link; /* not used in promise_reaction_job */
+    JSValue resolvingFunctions[2];
     JSValue handler;
 } JSPromiseReactionData;
 
@@ -32,527 +32,527 @@ JSPromiseStateEnum JSContext::PromiseState(JSValue promise)
     JSPromiseData *s = (JSPromiseData *)JS_GetOpaque(promise, JS_CLASS_PROMISE);
     if (!s)
         return (JSPromiseStateEnum)-1;
-    return s->promise_state;
+    return s->promiseState;
 }
 
 JSValue JSContext::PromiseResult(JSValue promise)
 {
-    JSContext *ctx = this;
+    JSContext *context = this;
     JSPromiseData *s = (JSPromiseData *)JS_GetOpaque(promise, JS_CLASS_PROMISE);
     if (!s)
         return JS_UNDEFINED;
-    return ctx->DupValue(s->promise_result);
+    return context->DupValue(s->promiseResult);
 }
 
-static int js_create_resolving_functions(JSContext *ctx, JSValue *args,
+static int jsCreateResolvingFunctions(JSContext *context, JSValue *arguments,
                                          JSValueConst promise);
 
-static void promise_reaction_data_free(JSRuntime *rt,
+static void promiseReactionDataFree(JSRuntime *runtime,
                                        JSPromiseReactionData *rd)
 {
-    rt->FreeValue(rd->resolving_funcs[0]);
-    rt->FreeValue(rd->resolving_funcs[1]);
-    rt->FreeValue(rd->handler);
-    rt->Free(rd);
+    runtime->FreeValue(rd->resolvingFunctions[0]);
+    runtime->FreeValue(rd->resolvingFunctions[1]);
+    runtime->FreeValue(rd->handler);
+    runtime->Free(rd);
 }
 
-static JSValue promise_reaction_job(JSContext *ctx, int argc,
-                                    JSValueConst *argv)
+static JSValue promiseReactionJob(JSContext *context, int argumentCount,
+                                    JSValueConst *argumentValues)
 {
-    JSValueConst handler, arg, func;
-    JSValue res, res2;
-    BOOL is_reject;
+    JSValueConst handler, argument, func;
+    JSValue result, res2;
+    BOOL isReject;
 
-    assert(argc == 5);
-    handler = argv[2];
-    is_reject = ctx->ToBool(argv[3]);
-    arg = argv[4];
+    assert(argumentCount == 5);
+    handler = argumentValues[2];
+    isReject = context->ToBool(argumentValues[3]);
+    argument = argumentValues[4];
 #ifdef DUMP_PROMISE
-    printf("promise_reaction_job: is_reject=%d\n", is_reject);
+    printf("promise_reaction_job: is_reject=%d\n", isReject);
 #endif
 
     if (JS_IsUndefined(handler)) {
-        if (is_reject) {
-            res = ctx->Throw(ctx->DupValue(arg));
+        if (isReject) {
+            result = context->Throw(context->DupValue(argument));
         } else {
-            res = ctx->DupValue(arg);
+            result = context->DupValue(argument);
         }
     } else {
-        res = ctx->Call(handler, JS_UNDEFINED, 1, &arg);
+        result = context->Call(handler, JS_UNDEFINED, 1, &argument);
     }
-    is_reject = JS_IsException(res);
-    if (is_reject)
-        res = ctx->GetException();
-    func = argv[is_reject];
+    isReject = JS_IsException(result);
+    if (isReject)
+        result = context->GetException();
+    func = argumentValues[isReject];
     /* as an extension, we support undefined as value to avoid
        creating a dummy promise in the 'await' implementation of async
        functions */
     if (!JS_IsUndefined(func)) {
-        res2 = ctx->Call(func, JS_UNDEFINED,
-                       1, (JSValueConst *)&res);
+        res2 = context->Call(func, JS_UNDEFINED,
+                       1, (JSValueConst *)&result);
     } else {
         res2 = JS_UNDEFINED;
     }
-    ctx->FreeValue(res);
+    context->FreeValue(result);
 
     return res2;
 }
 
 void JSRuntime::SetHostPromiseRejectionTracker(JSHostPromiseRejectionTracker *cb, void *opaque)
 {
-    JSRuntime *rt = this;
-    rt->host_promise_rejection_tracker = cb;
-    rt->host_promise_rejection_tracker_opaque = opaque;
+    JSRuntime *runtime = this;
+    runtime->hostPromiseRejectionTracker = cb;
+    runtime->hostPromiseRejectionTrackerOpaque = opaque;
 }
 
-static void fulfill_or_reject_promise(JSContext *ctx, JSValueConst promise,
-                                      JSValueConst value, BOOL is_reject)
+static void fulfillOrRejectPromise(JSContext *context, JSValueConst promise,
+                                      JSValueConst value, BOOL isReject)
 {
     JSPromiseData *s = (JSPromiseData *)JS_GetOpaque(promise, JS_CLASS_PROMISE);
-    struct list_head *el, *el1;
+    struct listHead *el, *el1;
     JSPromiseReactionData *rd;
-    JSValueConst args[5];
+    JSValueConst arguments[5];
 
-    if (!s || s->promise_state != JS_PROMISE_PENDING)
+    if (!s || s->promiseState != JS_PROMISE_PENDING)
         return; /* should never happen */
-    set_value(ctx, &s->promise_result, ctx->DupValue(value));
-    s->promise_state = (JSPromiseStateEnum)(JS_PROMISE_FULFILLED + is_reject);
+    set_value(context, &s->promiseResult, context->DupValue(value));
+    s->promiseState = (JSPromiseStateEnum)(JS_PROMISE_FULFILLED + isReject);
 #ifdef DUMP_PROMISE
-    printf("fulfill_or_reject_promise: is_reject=%d\n", is_reject);
+    printf("fulfill_or_reject_promise: is_reject=%d\n", isReject);
 #endif
-    if (s->promise_state == JS_PROMISE_REJECTED && !s->is_handled) {
-        JSRuntime *rt = ctx->rt;
-        if (rt->host_promise_rejection_tracker) {
-            rt->host_promise_rejection_tracker(ctx, promise, value, FALSE,
-                                               rt->host_promise_rejection_tracker_opaque);
+    if (s->promiseState == JS_PROMISE_REJECTED && !s->isHandled) {
+        JSRuntime *runtime = context->runtime;
+        if (runtime->hostPromiseRejectionTracker) {
+            runtime->hostPromiseRejectionTracker(context, promise, value, FALSE,
+                                               runtime->hostPromiseRejectionTrackerOpaque);
         }
     }
 
-    list_for_each_safe(el, el1, &s->promise_reactions[is_reject]) {
-        rd = list_entry(el, JSPromiseReactionData, link);
-        args[0] = rd->resolving_funcs[0];
-        args[1] = rd->resolving_funcs[1];
-        args[2] = rd->handler;
-        args[3] = ctx->NewBool(is_reject);
-        args[4] = value;
-        JS_EnqueueJob(ctx, promise_reaction_job, 5, args);
-        list_del(&rd->link);
-        promise_reaction_data_free(ctx->rt, rd);
+    listForEachSafe(el, el1, &s->promiseReactions[isReject]) {
+        rd = listEntry(el, JSPromiseReactionData, link);
+        arguments[0] = rd->resolvingFunctions[0];
+        arguments[1] = rd->resolvingFunctions[1];
+        arguments[2] = rd->handler;
+        arguments[3] = context->NewBool(isReject);
+        arguments[4] = value;
+        JS_EnqueueJob(context, promiseReactionJob, 5, arguments);
+        listDel(&rd->link);
+        promiseReactionDataFree(context->runtime, rd);
     }
 
-    list_for_each_safe(el, el1, &s->promise_reactions[1 - is_reject]) {
-        rd = list_entry(el, JSPromiseReactionData, link);
-        list_del(&rd->link);
-        promise_reaction_data_free(ctx->rt, rd);
+    listForEachSafe(el, el1, &s->promiseReactions[1 - isReject]) {
+        rd = listEntry(el, JSPromiseReactionData, link);
+        listDel(&rd->link);
+        promiseReactionDataFree(context->runtime, rd);
     }
 }
 
-static void reject_promise(JSContext *ctx, JSValueConst promise,
+static void rejectPromise(JSContext *context, JSValueConst promise,
                            JSValueConst value)
 {
-    fulfill_or_reject_promise(ctx, promise, value, TRUE);
+    fulfillOrRejectPromise(context, promise, value, TRUE);
 }
 
-static JSValue js_promise_resolve_thenable_job(JSContext *ctx,
-                                               int argc, JSValueConst *argv)
+static JSValue jsPromiseResolveThenableJob(JSContext *context,
+                                               int argumentCount, JSValueConst *argumentValues)
 {
     JSValueConst promise, thenable, then;
-    JSValue args[2], res;
+    JSValue arguments[2], result;
 
 #ifdef DUMP_PROMISE
     printf("js_promise_resolve_thenable_job\n");
 #endif
-    assert(argc == 3);
-    promise = argv[0];
-    thenable = argv[1];
-    then = argv[2];
-    if (js_create_resolving_functions(ctx, args, promise) < 0)
+    assert(argumentCount == 3);
+    promise = argumentValues[0];
+    thenable = argumentValues[1];
+    then = argumentValues[2];
+    if (jsCreateResolvingFunctions(context, arguments, promise) < 0)
         return JS_EXCEPTION;
-    res = ctx->Call(then, thenable, 2, (JSValueConst *)args);
-    if (JS_IsException(res)) {
-        JSValue error = ctx->GetException();
-        res = ctx->Call(args[1], JS_UNDEFINED, 1, (JSValueConst *)&error);
-        ctx->FreeValue(error);
+    result = context->Call(then, thenable, 2, (JSValueConst *)arguments);
+    if (JS_IsException(result)) {
+        JSValue error = context->GetException();
+        result = context->Call(arguments[1], JS_UNDEFINED, 1, (JSValueConst *)&error);
+        context->FreeValue(error);
     }
-    ctx->FreeValue(args[0]);
-    ctx->FreeValue(args[1]);
-    return res;
+    context->FreeValue(arguments[0]);
+    context->FreeValue(arguments[1]);
+    return result;
 }
 
 void JSRuntime::PromiseResolveFunctionFreeResolved(JSPromiseFunctionDataResolved *sr)
 {
-    JSRuntime *rt = this;
+    JSRuntime *runtime = this;
     if (--sr->ref_count == 0) {
-        rt->Free(sr);
+        runtime->Free(sr);
     }
 }
 
-static int js_create_resolving_functions(JSContext *ctx,
-                                         JSValue *resolving_funcs,
+static int jsCreateResolvingFunctions(JSContext *context,
+                                         JSValue *resolvingFunctions,
                                          JSValueConst promise)
 
 {
-    JSValue obj;
+    JSValue object;
     JSPromiseFunctionData *s;
     JSPromiseFunctionDataResolved *sr;
-    int i, ret;
+    int i, returnValue;
 
-    sr = (JSPromiseFunctionDataResolved *)ctx->Malloc(sizeof(*sr));
+    sr = (JSPromiseFunctionDataResolved *)context->Malloc(sizeof(*sr));
     if (!sr)
         return -1;
     sr->ref_count = 1;
-    sr->already_resolved = FALSE; /* must be shared between the two functions */
-    ret = 0;
+    sr->alreadyResolved = FALSE; /* must be shared between the two functions */
+    returnValue = 0;
     for(i = 0; i < 2; i++) {
-        obj = ctx->NewObjectProtoClass(ctx->function_proto,
+        object = context->NewObjectProtoClass(context->functionPrototype,
                                      JS_CLASS_PROMISE_RESOLVE_FUNCTION + i);
-        if (JS_IsException(obj))
+        if (JS_IsException(object))
             goto fail;
-        s = (JSPromiseFunctionData *)ctx->Malloc(sizeof(*s));
+        s = (JSPromiseFunctionData *)context->Malloc(sizeof(*s));
         if (!s) {
-            ctx->FreeValue(obj);
+            context->FreeValue(object);
         fail:
 
             if (i != 0)
-                ctx->FreeValue(resolving_funcs[0]);
-            ret = -1;
+                context->FreeValue(resolvingFunctions[0]);
+            returnValue = -1;
             break;
         }
         sr->ref_count++;
         s->presolved = sr;
-        s->promise = ctx->DupValue(promise);
-        JS_SetOpaque(obj, s);
-        js_function_set_properties(ctx, obj, JS_ATOM_empty_string, 1);
-        resolving_funcs[i] = obj;
+        s->promise = context->DupValue(promise);
+        JS_SetOpaque(object, s);
+        jsFunctionSetProperties(context, object, JS_ATOM_empty_string, 1);
+        resolvingFunctions[i] = object;
     }
-    ctx->rt->PromiseResolveFunctionFreeResolved(sr);
-    return ret;
+    context->runtime->PromiseResolveFunctionFreeResolved(sr);
+    return returnValue;
 }
 
-static void js_promise_resolve_function_finalizer(JSRuntime *rt, JSValue val)
+static void jsPromiseResolveFunctionFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSPromiseFunctionData *s = JS_VALUE_GET_OBJ(val)->u.promise_function_data;
+    JSPromiseFunctionData *s = JS_VALUE_GET_OBJ(value)->u.promiseFunctionData;
     if (s) {
-        rt->PromiseResolveFunctionFreeResolved(s->presolved);
-        rt->FreeValue(s->promise);
-        rt->Free(s);
+        runtime->PromiseResolveFunctionFreeResolved(s->presolved);
+        runtime->FreeValue(s->promise);
+        runtime->Free(s);
     }
 }
 
-static void js_promise_resolve_function_mark(JSRuntime *rt, JSValueConst val,
-                                             JS_MarkFunc *mark_func)
+static void jsPromiseResolveFunctionMark(JSRuntime *runtime, JSValueConst value,
+                                             JS_MarkFunc *markFunction)
 {
-    JSPromiseFunctionData *s = JS_VALUE_GET_OBJ(val)->u.promise_function_data;
+    JSPromiseFunctionData *s = JS_VALUE_GET_OBJ(value)->u.promiseFunctionData;
     if (s) {
-        rt->MarkValue(s->promise, mark_func);
+        runtime->MarkValue(s->promise, markFunction);
     }
 }
 
-static JSValue js_promise_resolve_function_call(JSContext *ctx,
-                                                JSValueConst func_obj,
-                                                JSValueConst this_val,
-                                                int argc, JSValueConst *argv,
+static JSValue jsPromiseResolveFunctionCall(JSContext *context,
+                                                JSValueConst functionObject,
+                                                JSValueConst thisValue,
+                                                int argumentCount, JSValueConst *argumentValues,
                                                 int flags)
 {
-    JSObject *p = JS_VALUE_GET_OBJ(func_obj);
+    JSObject *p = JS_VALUE_GET_OBJ(functionObject);
     JSPromiseFunctionData *s;
-    JSValueConst resolution, args[3];
+    JSValueConst resolution, arguments[3];
     JSValue then;
-    BOOL is_reject;
+    BOOL isReject;
 
-    s = p->u.promise_function_data;
-    if (!s || s->presolved->already_resolved)
+    s = p->u.promiseFunctionData;
+    if (!s || s->presolved->alreadyResolved)
         return JS_UNDEFINED;
-    s->presolved->already_resolved = TRUE;
-    is_reject = p->class_id - JS_CLASS_PROMISE_RESOLVE_FUNCTION;
-    if (argc > 0)
-        resolution = argv[0];
+    s->presolved->alreadyResolved = TRUE;
+    isReject = p->class_id - JS_CLASS_PROMISE_RESOLVE_FUNCTION;
+    if (argumentCount > 0)
+        resolution = argumentValues[0];
     else
         resolution = JS_UNDEFINED;
 #ifdef DUMP_PROMISE
-    printf("js_promise_resolving_function_call: is_reject=%d ", is_reject);
-    JS_DumpValue(ctx, "resolution", resolution);
+    printf("js_promise_resolving_function_call: is_reject=%d ", isReject);
+    JS_DumpValue(context, "resolution", resolution);
     printf("\n");
 #endif
-    if (is_reject || !JS_IsObject(resolution)) {
+    if (isReject || !JS_IsObject(resolution)) {
         goto done;
-    } else if (js_same_value(ctx, resolution, s->promise)) {
-        ctx->ThrowTypeError("promise self resolution");
-        goto fail_reject;
+    } else if (jsSameValue(context, resolution, s->promise)) {
+        context->ThrowTypeError("promise self resolution");
+        goto failReject;
     }
-    then = ctx->GetProperty(resolution, JS_ATOM_then);
+    then = context->GetProperty(resolution, JS_ATOM_then);
     if (JS_IsException(then)) {
         JSValue error;
-    fail_reject:
-        error = ctx->GetException();
-        reject_promise(ctx, s->promise, error);
-        ctx->FreeValue(error);
-    } else if (!JS_IsFunction(ctx, then)) {
-        ctx->FreeValue(then);
+    failReject:
+        error = context->GetException();
+        rejectPromise(context, s->promise, error);
+        context->FreeValue(error);
+    } else if (!JS_IsFunction(context, then)) {
+        context->FreeValue(then);
     done:
-        fulfill_or_reject_promise(ctx, s->promise, resolution, is_reject);
+        fulfillOrRejectPromise(context, s->promise, resolution, isReject);
     } else {
-        args[0] = s->promise;
-        args[1] = resolution;
-        args[2] = then;
-        JS_EnqueueJob(ctx, js_promise_resolve_thenable_job, 3, args);
-        ctx->FreeValue(then);
+        arguments[0] = s->promise;
+        arguments[1] = resolution;
+        arguments[2] = then;
+        JS_EnqueueJob(context, jsPromiseResolveThenableJob, 3, arguments);
+        context->FreeValue(then);
     }
     return JS_UNDEFINED;
 }
 
-static void js_promise_finalizer(JSRuntime *rt, JSValue val)
+static void jsPromiseFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSPromiseData *s = (JSPromiseData *)JS_GetOpaque(val, JS_CLASS_PROMISE);
-    struct list_head *el, *el1;
+    JSPromiseData *s = (JSPromiseData *)JS_GetOpaque(value, JS_CLASS_PROMISE);
+    struct listHead *el, *el1;
     int i;
 
     if (!s)
         return;
     for(i = 0; i < 2; i++) {
-        list_for_each_safe(el, el1, &s->promise_reactions[i]) {
+        listForEachSafe(el, el1, &s->promiseReactions[i]) {
             JSPromiseReactionData *rd =
-                list_entry(el, JSPromiseReactionData, link);
-            promise_reaction_data_free(rt, rd);
+                listEntry(el, JSPromiseReactionData, link);
+            promiseReactionDataFree(runtime, rd);
         }
     }
-    rt->FreeValue(s->promise_result);
-    rt->Free(s);
+    runtime->FreeValue(s->promiseResult);
+    runtime->Free(s);
 }
 
-static void js_promise_mark(JSRuntime *rt, JSValueConst val,
-                            JS_MarkFunc *mark_func)
+static void jsPromiseMark(JSRuntime *runtime, JSValueConst value,
+                            JS_MarkFunc *markFunction)
 {
-    JSPromiseData *s = (JSPromiseData *)JS_GetOpaque(val, JS_CLASS_PROMISE);
-    struct list_head *el;
+    JSPromiseData *s = (JSPromiseData *)JS_GetOpaque(value, JS_CLASS_PROMISE);
+    struct listHead *el;
     int i;
 
     if (!s)
         return;
     for(i = 0; i < 2; i++) {
-        list_for_each(el, &s->promise_reactions[i]) {
+        listForEach(el, &s->promiseReactions[i]) {
             JSPromiseReactionData *rd =
-                list_entry(el, JSPromiseReactionData, link);
-            rt->MarkValue(rd->resolving_funcs[0], mark_func);
-            rt->MarkValue(rd->resolving_funcs[1], mark_func);
-            rt->MarkValue(rd->handler, mark_func);
+                listEntry(el, JSPromiseReactionData, link);
+            runtime->MarkValue(rd->resolvingFunctions[0], markFunction);
+            runtime->MarkValue(rd->resolvingFunctions[1], markFunction);
+            runtime->MarkValue(rd->handler, markFunction);
         }
     }
-    rt->MarkValue(s->promise_result, mark_func);
+    runtime->MarkValue(s->promiseResult, markFunction);
 }
 
-static JSValue js_promise_constructor(JSContext *ctx, JSValueConst new_target,
-                                      int argc, JSValueConst *argv)
+static JSValue jsPromiseConstructor(JSContext *context, JSValueConst new_target,
+                                      int argumentCount, JSValueConst *argumentValues)
 {
     JSValueConst executor;
-    JSValue obj;
+    JSValue object;
     JSPromiseData *s;
-    JSValue args[2], ret;
+    JSValue arguments[2], returnValue;
     int i;
 
-    executor = argv[0];
-    if (check_function(ctx, executor))
+    executor = argumentValues[0];
+    if (checkFunction(context, executor))
         return JS_EXCEPTION;
-    obj = ctx->CreateFromConstructor(new_target, JS_CLASS_PROMISE);
-    if (JS_IsException(obj))
+    object = context->CreateFromConstructor(new_target, JS_CLASS_PROMISE);
+    if (JS_IsException(object))
         return JS_EXCEPTION;
-    s = (JSPromiseData *)ctx->Mallocz(sizeof(*s));
+    s = (JSPromiseData *)context->Mallocz(sizeof(*s));
     if (!s)
         goto fail;
-    s->promise_state = JS_PROMISE_PENDING;
-    s->is_handled = FALSE;
+    s->promiseState = JS_PROMISE_PENDING;
+    s->isHandled = FALSE;
     for(i = 0; i < 2; i++)
-        init_list_head(&s->promise_reactions[i]);
-    s->promise_result = JS_UNDEFINED;
-    JS_SetOpaque(obj, s);
-    if (js_create_resolving_functions(ctx, args, obj))
+        initializeListHead(&s->promiseReactions[i]);
+    s->promiseResult = JS_UNDEFINED;
+    JS_SetOpaque(object, s);
+    if (jsCreateResolvingFunctions(context, arguments, object))
         goto fail;
-    ret = ctx->Call(executor, JS_UNDEFINED, 2, (JSValueConst *)args);
-    if (JS_IsException(ret)) {
+    returnValue = context->Call(executor, JS_UNDEFINED, 2, (JSValueConst *)arguments);
+    if (JS_IsException(returnValue)) {
         JSValue ret2, error;
-        error = ctx->GetException();
-        ret2 = ctx->Call(args[1], JS_UNDEFINED, 1, (JSValueConst *)&error);
-        ctx->FreeValue(error);
+        error = context->GetException();
+        ret2 = context->Call(arguments[1], JS_UNDEFINED, 1, (JSValueConst *)&error);
+        context->FreeValue(error);
         if (JS_IsException(ret2))
             goto fail1;
-        ctx->FreeValue(ret2);
+        context->FreeValue(ret2);
     }
-    ctx->FreeValue(ret);
-    ctx->FreeValue(args[0]);
-    ctx->FreeValue(args[1]);
-    return obj;
+    context->FreeValue(returnValue);
+    context->FreeValue(arguments[0]);
+    context->FreeValue(arguments[1]);
+    return object;
  fail1:
-    ctx->FreeValue(args[0]);
-    ctx->FreeValue(args[1]);
+    context->FreeValue(arguments[0]);
+    context->FreeValue(arguments[1]);
  fail:
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-static JSValue js_promise_executor(JSContext *ctx,
-                                   JSValueConst this_val,
-                                   int argc, JSValueConst *argv,
-                                   int magic, JSValue *func_data)
+static JSValue jsPromiseExecutor(JSContext *context,
+                                   JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues,
+                                   int magic, JSValue *functionData)
 {
     int i;
 
     for(i = 0; i < 2; i++) {
-        if (!JS_IsUndefined(func_data[i]))
-            return ctx->ThrowTypeError("resolving function already set");
-        func_data[i] = ctx->DupValue(argv[i]);
+        if (!JS_IsUndefined(functionData[i]))
+            return context->ThrowTypeError("resolving function already set");
+        functionData[i] = context->DupValue(argumentValues[i]);
     }
     return JS_UNDEFINED;
 }
 
-static JSValue js_promise_executor_new(JSContext *ctx)
+static JSValue jsPromiseExecutorNew(JSContext *context)
 {
-    JSValueConst func_data[2];
+    JSValueConst functionData[2];
 
-    func_data[0] = JS_UNDEFINED;
-    func_data[1] = JS_UNDEFINED;
-    return ctx->NewCFunctionData(js_promise_executor, 2,
-                               0, 2, func_data);
+    functionData[0] = JS_UNDEFINED;
+    functionData[1] = JS_UNDEFINED;
+    return context->NewCFunctionData(jsPromiseExecutor, 2,
+                               0, 2, functionData);
 }
 
-static JSValue js_new_promise_capability(JSContext *ctx,
-                                         JSValue *resolving_funcs,
-                                         JSValueConst ctor)
+static JSValue jsNewPromiseCapability(JSContext *context,
+                                         JSValue *resolvingFunctions,
+                                         JSValueConst constructor)
 {
-    JSValue executor, result_promise;
+    JSValue executor, resultPromise;
     JSCFunctionDataRecord *s;
     int i;
 
-    executor = js_promise_executor_new(ctx);
+    executor = jsPromiseExecutorNew(context);
     if (JS_IsException(executor))
         return executor;
 
-    if (JS_IsUndefined(ctor)) {
-        result_promise = js_promise_constructor(ctx, ctor, 1,
+    if (JS_IsUndefined(constructor)) {
+        resultPromise = jsPromiseConstructor(context, constructor, 1,
                                                 (JSValueConst *)&executor);
     } else {
-        result_promise = ctx->CallConstructor(ctor, 1,
+        resultPromise = context->CallConstructor(constructor, 1,
                                             (JSValueConst *)&executor);
     }
-    if (JS_IsException(result_promise))
+    if (JS_IsException(resultPromise))
         goto fail;
     s = (JSCFunctionDataRecord *)JS_GetOpaque(executor, JS_CLASS_C_FUNCTION_DATA);
     for(i = 0; i < 2; i++) {
-        if (check_function(ctx, s->data[i]))
+        if (checkFunction(context, s->data[i]))
             goto fail;
     }
     for(i = 0; i < 2; i++)
-        resolving_funcs[i] = ctx->DupValue(s->data[i]);
-    ctx->FreeValue(executor);
-    return result_promise;
+        resolvingFunctions[i] = context->DupValue(s->data[i]);
+    context->FreeValue(executor);
+    return resultPromise;
  fail:
-    ctx->FreeValue(executor);
-    ctx->FreeValue(result_promise);
+    context->FreeValue(executor);
+    context->FreeValue(resultPromise);
     return JS_EXCEPTION;
 }
 
-JSValue JSContext::NewPromiseCapability(JSValue *resolving_funcs)
+JSValue JSContext::NewPromiseCapability(JSValue *resolvingFunctions)
 {
-    JSContext *ctx = this;
-    return js_new_promise_capability(ctx, resolving_funcs, JS_UNDEFINED);
+    JSContext *context = this;
+    return jsNewPromiseCapability(context, resolvingFunctions, JS_UNDEFINED);
 }
 
-JSValue js_promise_resolve(JSContext *ctx, JSValueConst this_val,
-                                  int argc, JSValueConst *argv, int magic)
+JSValue jsPromiseResolve(JSContext *context, JSValueConst thisValue,
+                                  int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    JSValue result_promise, resolving_funcs[2], ret;
-    BOOL is_reject = magic;
+    JSValue resultPromise, resolvingFunctions[2], returnValue;
+    BOOL isReject = magic;
 
-    if (!JS_IsObject(this_val))
-        return ctx->ThrowTypeErrorNotAnObject();
-    if (!is_reject && JS_GetOpaque(argv[0], JS_CLASS_PROMISE)) {
-        JSValue ctor;
+    if (!JS_IsObject(thisValue))
+        return context->ThrowTypeErrorNotAnObject();
+    if (!isReject && JS_GetOpaque(argumentValues[0], JS_CLASS_PROMISE)) {
+        JSValue constructor;
         BOOL is_same;
-        ctor = ctx->GetProperty(argv[0], JS_ATOM_constructor);
-        if (JS_IsException(ctor))
-            return ctor;
-        is_same = js_same_value(ctx, ctor, this_val);
-        ctx->FreeValue(ctor);
+        constructor = context->GetProperty(argumentValues[0], JS_ATOM_constructor);
+        if (JS_IsException(constructor))
+            return constructor;
+        is_same = jsSameValue(context, constructor, thisValue);
+        context->FreeValue(constructor);
         if (is_same)
-            return ctx->DupValue(argv[0]);
+            return context->DupValue(argumentValues[0]);
     }
-    result_promise = js_new_promise_capability(ctx, resolving_funcs, this_val);
-    if (JS_IsException(result_promise))
-        return result_promise;
-    ret = ctx->Call(resolving_funcs[is_reject], JS_UNDEFINED, 1, argv);
-    ctx->FreeValue(resolving_funcs[0]);
-    ctx->FreeValue(resolving_funcs[1]);
-    if (JS_IsException(ret)) {
-        ctx->FreeValue(result_promise);
-        return ret;
+    resultPromise = jsNewPromiseCapability(context, resolvingFunctions, thisValue);
+    if (JS_IsException(resultPromise))
+        return resultPromise;
+    returnValue = context->Call(resolvingFunctions[isReject], JS_UNDEFINED, 1, argumentValues);
+    context->FreeValue(resolvingFunctions[0]);
+    context->FreeValue(resolvingFunctions[1]);
+    if (JS_IsException(returnValue)) {
+        context->FreeValue(resultPromise);
+        return returnValue;
     }
-    ctx->FreeValue(ret);
-    return result_promise;
+    context->FreeValue(returnValue);
+    return resultPromise;
 }
 
-static JSValue js_promise_withResolvers(JSContext *ctx,
-                                        JSValueConst this_val,
-                                        int argc, JSValueConst *argv)
+static JSValue js_promise_withResolvers(JSContext *context,
+                                        JSValueConst thisValue,
+                                        int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue result_promise, resolving_funcs[2], obj;
-    if (!JS_IsObject(this_val))
-        return ctx->ThrowTypeErrorNotAnObject();
-    result_promise = js_new_promise_capability(ctx, resolving_funcs, this_val);
-    if (JS_IsException(result_promise))
-        return result_promise;
-    obj = ctx->NewObject();
-    if (JS_IsException(obj))
+    JSValue resultPromise, resolvingFunctions[2], object;
+    if (!JS_IsObject(thisValue))
+        return context->ThrowTypeErrorNotAnObject();
+    resultPromise = jsNewPromiseCapability(context, resolvingFunctions, thisValue);
+    if (JS_IsException(resultPromise))
+        return resultPromise;
+    object = context->NewObject();
+    if (JS_IsException(object))
         goto exception;
-    if (JS_DefinePropertyValueC(ctx, obj, JS_ATOM_promise, result_promise,
+    if (JS_DefinePropertyValueC(context, object, JS_ATOM_promise, resultPromise,
                                JS_PROP_C_W_E) < 0 ||
-        JS_DefinePropertyValueC(ctx, obj, JS_ATOM_resolve, resolving_funcs[0],
+        JS_DefinePropertyValueC(context, object, JS_ATOM_resolve, resolvingFunctions[0],
                                JS_PROP_C_W_E) < 0 ||
-        JS_DefinePropertyValueC(ctx, obj, JS_ATOM_reject, resolving_funcs[1],
+        JS_DefinePropertyValueC(context, object, JS_ATOM_reject, resolvingFunctions[1],
                                JS_PROP_C_W_E) < 0) {
     exception:
-        ctx->FreeValue(obj);
-        obj = JS_EXCEPTION;
+        context->FreeValue(object);
+        object = JS_EXCEPTION;
     }
-    ctx->FreeValue(resolving_funcs[0]);
-    ctx->FreeValue(resolving_funcs[1]);
-    ctx->FreeValue(result_promise);
-    return obj;
+    context->FreeValue(resolvingFunctions[0]);
+    context->FreeValue(resolvingFunctions[1]);
+    context->FreeValue(resultPromise);
+    return object;
 }
 
-static JSValue js_promise_try(JSContext *ctx, JSValueConst this_val,
-                              int argc, JSValueConst *argv)
+static JSValue jsPromiseTry(JSContext *context, JSValueConst thisValue,
+                              int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue result_promise, ret;
-    int is_reject;
+    JSValue resultPromise, returnValue;
+    int isReject;
     
-    if (!JS_IsObject(this_val))
-        return ctx->ThrowTypeErrorNotAnObject();
-    ret = ctx->Call(argv[0], JS_UNDEFINED, argc - 1, argv + 1);
-    if (JS_IsException(ret)) {
-        is_reject = 1;
-        ret = ctx->GetException();
+    if (!JS_IsObject(thisValue))
+        return context->ThrowTypeErrorNotAnObject();
+    returnValue = context->Call(argumentValues[0], JS_UNDEFINED, argumentCount - 1, argumentValues + 1);
+    if (JS_IsException(returnValue)) {
+        isReject = 1;
+        returnValue = context->GetException();
     } else {
-        is_reject = 0;
+        isReject = 0;
     }
-    result_promise = js_promise_resolve(ctx, this_val, 1, (JSValueConst *)&ret, is_reject);
-    ctx->FreeValue(ret);
-    return result_promise;
+    resultPromise = jsPromiseResolve(context, thisValue, 1, (JSValueConst *)&returnValue, isReject);
+    context->FreeValue(returnValue);
+    return resultPromise;
 }
 
-static __exception int remainingElementsCount_add(JSContext *ctx,
-                                                  JSValueConst resolve_element_env,
+static __exception int remainingElementsCount_add(JSContext *context,
+                                                  JSValueConst resolveElementEnv,
                                                   int addend)
 {
-    JSValue val;
+    JSValue value;
     int remainingElementsCount;
 
-    val = ctx->GetPropertyUint32(resolve_element_env, 0);
-    if (JS_IsException(val))
+    value = context->GetPropertyUint32(resolveElementEnv, 0);
+    if (JS_IsException(value))
         return -1;
-    if (JS_ToInt32Free(ctx, &remainingElementsCount, val))
+    if (JS_ToInt32Free(context, &remainingElementsCount, value))
         return -1;
     remainingElementsCount += addend;
-    if (ctx->SetPropertyUint32(resolve_element_env, 0,
-                             ctx->NewInt32(remainingElementsCount)) < 0)
+    if (context->SetPropertyUint32(resolveElementEnv, 0,
+                             context->NewInt32(remainingElementsCount)) < 0)
         return -1;
     return (remainingElementsCount == 0);
 }
@@ -561,222 +561,222 @@ static __exception int remainingElementsCount_add(JSContext *ctx,
 #define PROMISE_MAGIC_allSettled 1
 #define PROMISE_MAGIC_any        2
 
-static JSValue js_promise_all_resolve_element(JSContext *ctx,
-                                              JSValueConst this_val,
-                                              int argc, JSValueConst *argv,
+static JSValue jsPromiseAllResolveElement(JSContext *context,
+                                              JSValueConst thisValue,
+                                              int argumentCount, JSValueConst *argumentValues,
                                               int magic,
-                                              JSValue *func_data)
+                                              JSValue *functionData)
 {
-    int resolve_type = magic & 3;
-    int is_reject = magic & 4;
-    BOOL alreadyCalled = ctx->ToBool(func_data[0]);
-    JSValueConst values = func_data[2];
-    JSValueConst resolve = func_data[3];
-    JSValueConst resolve_element_env = func_data[4];
-    JSValue ret, obj;
+    int resolveType = magic & 3;
+    int isReject = magic & 4;
+    BOOL alreadyCalled = context->ToBool(functionData[0]);
+    JSValueConst values = functionData[2];
+    JSValueConst resolve = functionData[3];
+    JSValueConst resolveElementEnv = functionData[4];
+    JSValue returnValue, object;
     int is_zero, index;
 
-    if (ctx->ToInt32(&index, func_data[1]))
+    if (context->ToInt32(&index, functionData[1]))
         return JS_EXCEPTION;
     if (alreadyCalled)
         return JS_UNDEFINED;
-    func_data[0] = ctx->NewBool(TRUE);
+    functionData[0] = context->NewBool(TRUE);
 
-    if (resolve_type == PROMISE_MAGIC_allSettled) {
+    if (resolveType == PROMISE_MAGIC_allSettled) {
         JSValue str;
 
-        obj = ctx->NewObject();
-        if (JS_IsException(obj))
+        object = context->NewObject();
+        if (JS_IsException(object))
             return JS_EXCEPTION;
-        str = is_reject ? js_new_string8(ctx, CSTR("rejected")) : js_new_string8(ctx, CSTR("fulfilled"));
+        str = isReject ? jsNewString8(context, CSTR("rejected")) : jsNewString8(context, CSTR("fulfilled"));
         if (JS_IsException(str))
             goto fail1;
-        if (ctx->DefinePropertyValue(obj, JS_ATOM_status,
+        if (context->DefinePropertyValue(object, JS_ATOM_status,
                                    str,
                                    JS_PROP_C_W_E) < 0)
             goto fail1;
-        if (JS_DefinePropertyValueC(ctx, obj,
-                                    is_reject ? JS_ATOM_reason : JS_ATOM_value,
-                                    argv[0],
+        if (JS_DefinePropertyValueC(context, object,
+                                    isReject ? JS_ATOM_reason : JS_ATOM_value,
+                                    argumentValues[0],
                                     JS_PROP_C_W_E) < 0) {
         fail1:
-            ctx->FreeValue(obj);
+            context->FreeValue(object);
             return JS_EXCEPTION;
         }
     } else {
-        obj = ctx->DupValue(argv[0]);
+        object = context->DupValue(argumentValues[0]);
     }
-    if (ctx->DefinePropertyValueUint32(values, index,
-                                     obj, JS_PROP_C_W_E) < 0)
+    if (context->DefinePropertyValueUint32(values, index,
+                                     object, JS_PROP_C_W_E) < 0)
         return JS_EXCEPTION;
 
-    is_zero = remainingElementsCount_add(ctx, resolve_element_env, -1);
+    is_zero = remainingElementsCount_add(context, resolveElementEnv, -1);
     if (is_zero < 0)
         return JS_EXCEPTION;
     if (is_zero) {
-        if (resolve_type == PROMISE_MAGIC_any) {
+        if (resolveType == PROMISE_MAGIC_any) {
             JSValue error;
-            error = js_aggregate_error_constructor(ctx, values);
+            error = jsAggregateErrorConstructor(context, values);
             if (JS_IsException(error))
                 return JS_EXCEPTION;
-            ret = ctx->Call(resolve, JS_UNDEFINED, 1, (JSValueConst *)&error);
-            ctx->FreeValue(error);
+            returnValue = context->Call(resolve, JS_UNDEFINED, 1, (JSValueConst *)&error);
+            context->FreeValue(error);
         } else {
-            ret = ctx->Call(resolve, JS_UNDEFINED, 1, (JSValueConst *)&values);
+            returnValue = context->Call(resolve, JS_UNDEFINED, 1, (JSValueConst *)&values);
         }
-        if (JS_IsException(ret))
-            return ret;
-        ctx->FreeValue(ret);
+        if (JS_IsException(returnValue))
+            return returnValue;
+        context->FreeValue(returnValue);
     }
     return JS_UNDEFINED;
 }
 
 /* magic = 0: Promise.all 1: Promise.allSettled */
-static JSValue js_promise_all(JSContext *ctx, JSValueConst this_val,
-                              int argc, JSValueConst *argv, int magic)
+static JSValue jsPromiseAll(JSContext *context, JSValueConst thisValue,
+                              int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    JSValue result_promise, resolving_funcs[2], item, next_promise, ret;
-    JSValue next_method = JS_UNDEFINED, values = JS_UNDEFINED;
-    JSValue resolve_element_env = JS_UNDEFINED, resolve_element, reject_element;
-    JSValue promise_resolve = JS_UNDEFINED, iter = JS_UNDEFINED;
-    JSValueConst then_args[2], resolve_element_data[5];
+    JSValue resultPromise, resolvingFunctions[2], item, nextPromise, returnValue;
+    JSValue nextMethod = JS_UNDEFINED, values = JS_UNDEFINED;
+    JSValue resolveElementEnv = JS_UNDEFINED, resolveElement, rejectElement;
+    JSValue promiseResolve = JS_UNDEFINED, iterator = JS_UNDEFINED;
+    JSValueConst thenArguments[2], resolveElementData[5];
     BOOL done;
-    int index, is_zero, is_promise_any = (magic == PROMISE_MAGIC_any);
+    int index, is_zero, isPromiseAny = (magic == PROMISE_MAGIC_any);
 
-    if (!JS_IsObject(this_val))
-        return ctx->ThrowTypeErrorNotAnObject();
-    result_promise = js_new_promise_capability(ctx, resolving_funcs, this_val);
-    if (JS_IsException(result_promise))
-        return result_promise;
-    promise_resolve = ctx->GetProperty(this_val, JS_ATOM_resolve);
-    if (JS_IsException(promise_resolve) ||
-        check_function(ctx, promise_resolve))
-        goto fail_reject;
-    iter = ctx->GetIterator(argv[0], FALSE);
-    if (JS_IsException(iter))
-        goto fail_reject;
-    next_method = ctx->GetProperty(iter, JS_ATOM_next);
-    if (JS_IsException(next_method))
-        goto fail_reject;
-    values = ctx->NewArray();
+    if (!JS_IsObject(thisValue))
+        return context->ThrowTypeErrorNotAnObject();
+    resultPromise = jsNewPromiseCapability(context, resolvingFunctions, thisValue);
+    if (JS_IsException(resultPromise))
+        return resultPromise;
+    promiseResolve = context->GetProperty(thisValue, JS_ATOM_resolve);
+    if (JS_IsException(promiseResolve) ||
+        checkFunction(context, promiseResolve))
+        goto failReject;
+    iterator = context->GetIterator(argumentValues[0], FALSE);
+    if (JS_IsException(iterator))
+        goto failReject;
+    nextMethod = context->GetProperty(iterator, JS_ATOM_next);
+    if (JS_IsException(nextMethod))
+        goto failReject;
+    values = context->NewArray();
     if (JS_IsException(values))
-        goto fail_reject;
-    resolve_element_env = ctx->NewArray();
-    if (JS_IsException(resolve_element_env))
-        goto fail_reject;
+        goto failReject;
+    resolveElementEnv = context->NewArray();
+    if (JS_IsException(resolveElementEnv))
+        goto failReject;
     /* remainingElementsCount field */
-    if (ctx->DefinePropertyValueUint32(resolve_element_env, 0,
-                                     ctx->NewInt32(1),
+    if (context->DefinePropertyValueUint32(resolveElementEnv, 0,
+                                     context->NewInt32(1),
                                      JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE | JS_PROP_WRITABLE) < 0)
-        goto fail_reject;
+        goto failReject;
 
     index = 0;
     for(;;) {
         /* XXX: conformance: should close the iterator if error on 'done'
            access, but not on 'value' access */
-        item = ctx->IteratorNext(iter, next_method, &done);
+        item = context->IteratorNext(iterator, nextMethod, &done);
         if (JS_IsException(item))
-            goto fail_reject;
+            goto failReject;
         if (done)
             break;
-        next_promise = ctx->Call(promise_resolve,
-                               this_val, 1, (JSValueConst *)&item);
-        ctx->FreeValue(item);
-        if (JS_IsException(next_promise))
-            goto fail_reject1;
-        resolve_element_data[0] = ctx->NewBool(FALSE);
-        resolve_element_data[1] = (JSValueConst)ctx->NewInt32(index);
-        resolve_element_data[2] = values;
-        resolve_element_data[3] = resolving_funcs[is_promise_any];
-        resolve_element_data[4] = resolve_element_env;
-        resolve_element =
-            ctx->NewCFunctionData(js_promise_all_resolve_element, 1,
-                                magic, 5, resolve_element_data);
-        if (JS_IsException(resolve_element)) {
-            ctx->FreeValue(next_promise);
-            goto fail_reject1;
+        nextPromise = context->Call(promiseResolve,
+                               thisValue, 1, (JSValueConst *)&item);
+        context->FreeValue(item);
+        if (JS_IsException(nextPromise))
+            goto failReject1;
+        resolveElementData[0] = context->NewBool(FALSE);
+        resolveElementData[1] = (JSValueConst)context->NewInt32(index);
+        resolveElementData[2] = values;
+        resolveElementData[3] = resolvingFunctions[isPromiseAny];
+        resolveElementData[4] = resolveElementEnv;
+        resolveElement =
+            context->NewCFunctionData(jsPromiseAllResolveElement, 1,
+                                magic, 5, resolveElementData);
+        if (JS_IsException(resolveElement)) {
+            context->FreeValue(nextPromise);
+            goto failReject1;
         }
 
         if (magic == PROMISE_MAGIC_allSettled) {
-            reject_element =
-                ctx->NewCFunctionData(js_promise_all_resolve_element, 1,
-                                    magic | 4, 5, resolve_element_data);
-            if (JS_IsException(reject_element)) {
-                ctx->FreeValue(next_promise);
-                ctx->FreeValue(resolve_element);
-                goto fail_reject1;
+            rejectElement =
+                context->NewCFunctionData(jsPromiseAllResolveElement, 1,
+                                    magic | 4, 5, resolveElementData);
+            if (JS_IsException(rejectElement)) {
+                context->FreeValue(nextPromise);
+                context->FreeValue(resolveElement);
+                goto failReject1;
             }
         } else if (magic == PROMISE_MAGIC_any) {
-            if (ctx->DefinePropertyValueUint32(values, index,
+            if (context->DefinePropertyValueUint32(values, index,
                                              JS_UNDEFINED, JS_PROP_C_W_E) < 0) {
-                ctx->FreeValue(next_promise);
-                ctx->FreeValue(resolve_element);
-                goto fail_reject1;
+                context->FreeValue(nextPromise);
+                context->FreeValue(resolveElement);
+                goto failReject1;
             }
-            reject_element = resolve_element;
-            resolve_element = ctx->DupValue(resolving_funcs[0]);
+            rejectElement = resolveElement;
+            resolveElement = context->DupValue(resolvingFunctions[0]);
         } else {
-            reject_element = ctx->DupValue(resolving_funcs[1]);
+            rejectElement = context->DupValue(resolvingFunctions[1]);
         }
 
-        if (remainingElementsCount_add(ctx, resolve_element_env, 1) < 0) {
-            ctx->FreeValue(next_promise);
-            ctx->FreeValue(resolve_element);
-            ctx->FreeValue(reject_element);
-            goto fail_reject1;
+        if (remainingElementsCount_add(context, resolveElementEnv, 1) < 0) {
+            context->FreeValue(nextPromise);
+            context->FreeValue(resolveElement);
+            context->FreeValue(rejectElement);
+            goto failReject1;
         }
 
-        then_args[0] = resolve_element;
-        then_args[1] = reject_element;
-        ret = JS_InvokeFree(ctx, next_promise, JS_ATOM_then, 2, then_args);
-        ctx->FreeValue(resolve_element);
-        ctx->FreeValue(reject_element);
-        if (check_exception_free(ctx, ret)) {
-        fail_reject1:
-            ctx->IteratorClose(iter, TRUE);
-            goto fail_reject;
+        thenArguments[0] = resolveElement;
+        thenArguments[1] = rejectElement;
+        returnValue = JS_InvokeFree(context, nextPromise, JS_ATOM_then, 2, thenArguments);
+        context->FreeValue(resolveElement);
+        context->FreeValue(rejectElement);
+        if (checkExceptionFree(context, returnValue)) {
+        failReject1:
+            context->IteratorClose(iterator, TRUE);
+            goto failReject;
         }
         index++;
     }
 
-    is_zero = remainingElementsCount_add(ctx, resolve_element_env, -1);
+    is_zero = remainingElementsCount_add(context, resolveElementEnv, -1);
     if (is_zero < 0)
-        goto fail_reject;
+        goto failReject;
     if (is_zero) {
         if (magic == PROMISE_MAGIC_any) {
             JSValue error;
-            error = js_aggregate_error_constructor(ctx, values);
+            error = jsAggregateErrorConstructor(context, values);
             if (JS_IsException(error))
-                goto fail_reject;
-            ctx->FreeValue(values);
+                goto failReject;
+            context->FreeValue(values);
             values = error;
         }
-        ret = ctx->Call(resolving_funcs[is_promise_any], JS_UNDEFINED,
+        returnValue = context->Call(resolvingFunctions[isPromiseAny], JS_UNDEFINED,
                       1, (JSValueConst *)&values);
-        if (check_exception_free(ctx, ret)) {
+        if (checkExceptionFree(context, returnValue)) {
             JSValue error;
-        fail_reject:
-            error = ctx->GetException();
-            ret = ctx->Call(resolving_funcs[1], JS_UNDEFINED, 1,
+        failReject:
+            error = context->GetException();
+            returnValue = context->Call(resolvingFunctions[1], JS_UNDEFINED, 1,
                           (JSValueConst *)&error);
-            ctx->FreeValue(error);
-            if (JS_IsException(ret))
+            context->FreeValue(error);
+            if (JS_IsException(returnValue))
                 goto fail;
-            ctx->FreeValue(ret);
+            context->FreeValue(returnValue);
         }
     }
  done:
-    ctx->FreeValue(promise_resolve);
-    ctx->FreeValue(resolve_element_env);
-    ctx->FreeValue(values);
-    ctx->FreeValue(next_method);
-    ctx->FreeValue(iter);
-    ctx->FreeValue(resolving_funcs[0]);
-    ctx->FreeValue(resolving_funcs[1]);
-    return result_promise;
+    context->FreeValue(promiseResolve);
+    context->FreeValue(resolveElementEnv);
+    context->FreeValue(values);
+    context->FreeValue(nextMethod);
+    context->FreeValue(iterator);
+    context->FreeValue(resolvingFunctions[0]);
+    context->FreeValue(resolvingFunctions[1]);
+    return resultPromise;
  fail:
-    ctx->FreeValue(result_promise);
-    result_promise = JS_EXCEPTION;
+    context->FreeValue(resultPromise);
+    resultPromise = JS_EXCEPTION;
     goto done;
 }
 
@@ -792,717 +792,717 @@ static JSValue js_promise_all(JSContext *ctx, JSValueConst this_val,
 /* CreateKeyedPromiseCombinatorResultObject: an ordinary object with a
    null prototype holding the collected entries in key order.  'keys'
    and 'values' are parallel arrays. */
-static JSValue promise_keyed_result_object(JSContext *ctx, JSValueConst keys,
+static JSValue promiseKeyedResultObject(JSContext *context, JSValueConst keys,
                                            JSValueConst values)
 {
-    JSValue obj, key, val;
-    uint32_t len, i;
+    JSValue object, key, value;
+    uint32_t length, i;
     JSAtom atom;
-    int res;
+    int result;
 
-    obj = ctx->NewObjectProto(JS_NULL);
-    if (JS_IsException(obj))
-        return obj;
-    if (js_get_length32(ctx, &len, values) < 0)
+    object = context->NewObjectProto(JS_NULL);
+    if (JS_IsException(object))
+        return object;
+    if (jsGetLength32(context, &length, values) < 0)
         goto fail;
-    for (i = 0; i < len; i++) {
-        key = ctx->GetPropertyUint32(keys, i);
+    for (i = 0; i < length; i++) {
+        key = context->GetPropertyUint32(keys, i);
         if (JS_IsException(key))
             goto fail;
-        atom = ctx->ValueToAtom(key);
-        ctx->FreeValue(key);
+        atom = context->ValueToAtom(key);
+        context->FreeValue(key);
         if (atom == JS_ATOM_NULL)
             goto fail;
-        val = ctx->GetPropertyUint32(values, i);
-        if (JS_IsException(val)) {
-            ctx->FreeAtom(atom);
+        value = context->GetPropertyUint32(values, i);
+        if (JS_IsException(value)) {
+            context->FreeAtom(atom);
             goto fail;
         }
-        res = ctx->DefinePropertyValue(obj, atom, val,
+        result = context->DefinePropertyValue(object, atom, value,
                                      JS_PROP_C_W_E | JS_PROP_THROW);
-        ctx->FreeAtom(atom);
-        if (res < 0)
+        context->FreeAtom(atom);
+        if (result < 0)
             goto fail;
     }
-    return obj;
+    return object;
  fail:
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
 /* func_data: [0] [[AlreadyCalled]] record, [1] index, [2] values,
    [3] keys, [4] resolve function, [5] remainingElementsCount */
-static JSValue js_promise_allKeyed_resolve_element(JSContext *ctx,
-                                                   JSValueConst this_val,
-                                                   int argc, JSValueConst *argv,
-                                                   int magic, JSValue *func_data)
+static JSValue js_promise_allKeyed_resolve_element(JSContext *context,
+                                                   JSValueConst thisValue,
+                                                   int argumentCount, JSValueConst *argumentValues,
+                                                   int magic, JSValue *functionData)
 {
-    JSValueConst called_box, value, values, keys, handler, env;
-    JSValue called, obj, ret, result;
+    JSValueConst calledBox, value, values, keys, handler, env;
+    JSValue called, object, returnValue, result;
     BOOL alreadyCalled;
-    BOOL is_reject = (magic & PROMISE_KEYED_MAGIC_reject) != 0;
+    BOOL isReject = (magic & PROMISE_KEYED_MAGIC_reject) != 0;
     int index, is_zero;
 
     /* func_data[0] holds the [[AlreadyCalled]] record which is shared
        with the other handler of the same key */
-    called_box = func_data[0];
-    called = ctx->GetPropertyUint32(called_box, 0);
+    calledBox = functionData[0];
+    called = context->GetPropertyUint32(calledBox, 0);
     if (JS_IsException(called))
         return JS_EXCEPTION;
-    alreadyCalled = ctx->ToBool(called);
-    ctx->FreeValue(called);
+    alreadyCalled = context->ToBool(called);
+    context->FreeValue(called);
     if (alreadyCalled < 0)
         return JS_EXCEPTION;
     if (alreadyCalled)
         return JS_UNDEFINED;
-    if (ctx->SetPropertyUint32(called_box, 0, JS_TRUE) < 0)
+    if (context->SetPropertyUint32(calledBox, 0, JS_TRUE) < 0)
         return JS_EXCEPTION;
-    if (ctx->ToInt32(&index, func_data[1]))
+    if (context->ToInt32(&index, functionData[1]))
         return JS_EXCEPTION;
-    value = (argc > 0) ? argv[0] : JS_UNDEFINED;
-    values = func_data[2];
-    keys = func_data[3];
-    handler = func_data[4];
-    env = func_data[5];
+    value = (argumentCount > 0) ? argumentValues[0] : JS_UNDEFINED;
+    values = functionData[2];
+    keys = functionData[3];
+    handler = functionData[4];
+    env = functionData[5];
 
     if (magic & PROMISE_KEYED_MAGIC_allSettled) {
         JSValue str;
 
-        obj = ctx->NewObject();
-        if (JS_IsException(obj))
+        object = context->NewObject();
+        if (JS_IsException(object))
             return JS_EXCEPTION;
-        str = is_reject ? js_new_string8(ctx, CSTR("rejected")) : js_new_string8(ctx, CSTR("fulfilled"));
+        str = isReject ? jsNewString8(context, CSTR("rejected")) : jsNewString8(context, CSTR("fulfilled"));
         if (JS_IsException(str))
-            goto fail_obj;
-        if (ctx->DefinePropertyValue(obj, JS_ATOM_status, str,
+            goto failObject;
+        if (context->DefinePropertyValue(object, JS_ATOM_status, str,
                                    JS_PROP_C_W_E) < 0)
-            goto fail_obj;
-        if (JS_DefinePropertyValueC(ctx, obj,
-                                    is_reject ? JS_ATOM_reason : JS_ATOM_value,
+            goto failObject;
+        if (JS_DefinePropertyValueC(context, object,
+                                    isReject ? JS_ATOM_reason : JS_ATOM_value,
                                     value,
                                     JS_PROP_C_W_E) < 0)
-            goto fail_obj;
+            goto failObject;
     } else {
-        obj = ctx->DupValue(value);
+        object = context->DupValue(value);
     }
-    if (ctx->DefinePropertyValueUint32(values, index, obj,
+    if (context->DefinePropertyValueUint32(values, index, object,
                                      JS_PROP_C_W_E) < 0)
         return JS_EXCEPTION;
 
-    is_zero = remainingElementsCount_add(ctx, env, -1);
+    is_zero = remainingElementsCount_add(context, env, -1);
     if (is_zero < 0)
         return JS_EXCEPTION;
     if (is_zero) {
-        result = promise_keyed_result_object(ctx, keys, values);
+        result = promiseKeyedResultObject(context, keys, values);
         if (JS_IsException(result))
             return JS_EXCEPTION;
-        ret = ctx->Call(handler, JS_UNDEFINED, 1, (JSValueConst *)&result);
-        ctx->FreeValue(result);
-        if (JS_IsException(ret))
-            return ret;
-        ctx->FreeValue(ret);
+        returnValue = context->Call(handler, JS_UNDEFINED, 1, (JSValueConst *)&result);
+        context->FreeValue(result);
+        if (JS_IsException(returnValue))
+            return returnValue;
+        context->FreeValue(returnValue);
     }
     return JS_UNDEFINED;
 
- fail_obj:
-    ctx->FreeValue(obj);
+ failObject:
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-static JSValue js_promise_allKeyed(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv, int magic)
+static JSValue js_promise_allKeyed(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    JSValueConst promises = argv[0];
-    JSValue result_promise, resolving_funcs[2];
-    JSValue promise_resolve = JS_UNDEFINED;
+    JSValueConst promises = argumentValues[0];
+    JSValue resultPromise, resolvingFunctions[2];
+    JSValue promiseResolve = JS_UNDEFINED;
     JSValue keys = JS_UNDEFINED, values = JS_UNDEFINED, env = JS_UNDEFINED;
-    JSValue propertyValue, next_promise, ret, error;
-    JSValue resolve_element = JS_UNDEFINED, reject_element = JS_UNDEFINED;
-    JSValue called_box = JS_UNDEFINED;
-    JSValueConst then_args[2], data[6];
+    JSValue propertyValue, nextPromise, returnValue, error;
+    JSValue resolveElement = JS_UNDEFINED, rejectElement = JS_UNDEFINED;
+    JSValue calledBox = JS_UNDEFINED;
+    JSValueConst thenArguments[2], data[6];
     JSPropertyEnum *ptab = NULL;
-    JSPropertyDescriptor desc;
+    JSPropertyDescriptor descriptor;
     uint32_t plen = 0, i;
-    int index, is_zero, res;
+    int index, is_zero, result;
 
-    if (!JS_IsObject(this_val))
-        return ctx->ThrowTypeErrorNotAnObject();
-    result_promise = js_new_promise_capability(ctx, resolving_funcs, this_val);
-    if (JS_IsException(result_promise))
-        return result_promise;
+    if (!JS_IsObject(thisValue))
+        return context->ThrowTypeErrorNotAnObject();
+    resultPromise = jsNewPromiseCapability(context, resolvingFunctions, thisValue);
+    if (JS_IsException(resultPromise))
+        return resultPromise;
 
-    promise_resolve = ctx->GetProperty(this_val, JS_ATOM_resolve);
-    if (JS_IsException(promise_resolve) ||
-        check_function(ctx, promise_resolve))
-        goto fail_reject;
+    promiseResolve = context->GetProperty(thisValue, JS_ATOM_resolve);
+    if (JS_IsException(promiseResolve) ||
+        checkFunction(context, promiseResolve))
+        goto failReject;
     if (!JS_IsObject(promises)) {
-        ctx->ThrowTypeErrorNotAnObject();
-        goto fail_reject;
+        context->ThrowTypeErrorNotAnObject();
+        goto failReject;
     }
-    keys = ctx->NewArray();
+    keys = context->NewArray();
     if (JS_IsException(keys))
-        goto fail_reject;
-    values = ctx->NewArray();
+        goto failReject;
+    values = context->NewArray();
     if (JS_IsException(values))
-        goto fail_reject;
-    env = ctx->NewArray();
+        goto failReject;
+    env = context->NewArray();
     if (JS_IsException(env))
-        goto fail_reject;
+        goto failReject;
     /* remainingElementsCount field */
-    if (ctx->DefinePropertyValueUint32(env, 0, ctx->NewInt32(1),
+    if (context->DefinePropertyValueUint32(env, 0, context->NewInt32(1),
                                      JS_PROP_C_W_E) < 0)
-        goto fail_reject;
+        goto failReject;
 
-    if (ctx->GetOwnPropertyNames(&ptab, &plen, promises,
+    if (context->GetOwnPropertyNames(&ptab, &plen, promises,
                                JS_GPN_STRING_MASK | JS_GPN_SYMBOL_MASK) < 0)
-        goto fail_reject;
+        goto failReject;
 
     index = 0;
     for (i = 0; i < plen; i++) {
         JSAtom key = ptab[i].atom;
 
-        memset(&desc, 0, sizeof(desc));
-        res = ctx->GetOwnProperty(&desc, promises, key);
-        if (res < 0)
-            goto fail_reject;
-        if (res == 0 || !(desc.flags & JS_PROP_ENUMERABLE)) {
-            if (res > 0)
-                js_free_desc(ctx, &desc);
+        memset(&descriptor, 0, sizeof(descriptor));
+        result = context->GetOwnProperty(&descriptor, promises, key);
+        if (result < 0)
+            goto failReject;
+        if (result == 0 || !(descriptor.flags & JS_PROP_ENUMERABLE)) {
+            if (result > 0)
+                jsFreeDescriptor(context, &descriptor);
             continue;
         }
-        js_free_desc(ctx, &desc);
+        jsFreeDescriptor(context, &descriptor);
 
-        propertyValue = ctx->GetProperty(promises, key);
+        propertyValue = context->GetProperty(promises, key);
         if (JS_IsException(propertyValue))
-            goto fail_reject;
+            goto failReject;
         /* entries.append(Record { [[Key]]: key, [[Value]]: undefined }) */
-        ret = ctx->AtomToValue(key);
-        if (JS_IsException(ret)) {
-            ctx->FreeValue(propertyValue);
-            goto fail_reject;
+        returnValue = context->AtomToValue(key);
+        if (JS_IsException(returnValue)) {
+            context->FreeValue(propertyValue);
+            goto failReject;
         }
-        if (ctx->DefinePropertyValueUint32(keys, index, ret,
+        if (context->DefinePropertyValueUint32(keys, index, returnValue,
                                          JS_PROP_C_W_E) < 0) {
-            ctx->FreeValue(propertyValue);
-            goto fail_reject;
+            context->FreeValue(propertyValue);
+            goto failReject;
         }
-        if (ctx->DefinePropertyValueUint32(values, index, JS_UNDEFINED,
+        if (context->DefinePropertyValueUint32(values, index, JS_UNDEFINED,
                                          JS_PROP_C_W_E) < 0) {
-            ctx->FreeValue(propertyValue);
-            goto fail_reject;
+            context->FreeValue(propertyValue);
+            goto failReject;
         }
 
-        next_promise = ctx->Call(promise_resolve, this_val, 1,
+        nextPromise = context->Call(promiseResolve, thisValue, 1,
                                (JSValueConst *)&propertyValue);
-        ctx->FreeValue(propertyValue);
-        if (JS_IsException(next_promise))
-            goto fail_reject;
+        context->FreeValue(propertyValue);
+        if (JS_IsException(nextPromise))
+            goto failReject;
 
         /* the [[AlreadyCalled]] record shared by both handlers */
-        called_box = ctx->NewArray();
-        if (JS_IsException(called_box)) {
-            ctx->FreeValue(next_promise);
-            goto fail_reject;
+        calledBox = context->NewArray();
+        if (JS_IsException(calledBox)) {
+            context->FreeValue(nextPromise);
+            goto failReject;
         }
-        if (ctx->DefinePropertyValueUint32(called_box, 0, JS_FALSE,
+        if (context->DefinePropertyValueUint32(calledBox, 0, JS_FALSE,
                                          JS_PROP_C_W_E) < 0) {
-            ctx->FreeValue(next_promise);
-            goto fail_reject;
+            context->FreeValue(nextPromise);
+            goto failReject;
         }
-        data[0] = called_box;
-        data[1] = ctx->NewInt32(index);
+        data[0] = calledBox;
+        data[1] = context->NewInt32(index);
         data[2] = values;
         data[3] = keys;
-        data[4] = resolving_funcs[0];
+        data[4] = resolvingFunctions[0];
         data[5] = env;
-        resolve_element =
-            ctx->NewCFunctionData(js_promise_allKeyed_resolve_element, 1,
+        resolveElement =
+            context->NewCFunctionData(js_promise_allKeyed_resolve_element, 1,
                                 magic, 6, data);
-        if (JS_IsException(resolve_element)) {
-            ctx->FreeValue(next_promise);
-            goto fail_reject;
+        if (JS_IsException(resolveElement)) {
+            context->FreeValue(nextPromise);
+            goto failReject;
         }
         if (magic & PROMISE_KEYED_MAGIC_allSettled) {
-            reject_element =
-                ctx->NewCFunctionData(js_promise_allKeyed_resolve_element,
+            rejectElement =
+                context->NewCFunctionData(js_promise_allKeyed_resolve_element,
                                     1, magic | PROMISE_KEYED_MAGIC_reject,
                                     6, data);
-            if (JS_IsException(reject_element)) {
-                ctx->FreeValue(resolve_element);
-                ctx->FreeValue(next_promise);
-                goto fail_reject;
+            if (JS_IsException(rejectElement)) {
+                context->FreeValue(resolveElement);
+                context->FreeValue(nextPromise);
+                goto failReject;
             }
         } else {
-            reject_element = ctx->DupValue(resolving_funcs[1]);
+            rejectElement = context->DupValue(resolvingFunctions[1]);
         }
 
-        ctx->FreeValue(called_box);
-        called_box = JS_UNDEFINED;
+        context->FreeValue(calledBox);
+        calledBox = JS_UNDEFINED;
 
-        if (remainingElementsCount_add(ctx, env, 1) < 0) {
-            ctx->FreeValue(resolve_element);
-            ctx->FreeValue(reject_element);
-            ctx->FreeValue(next_promise);
-            goto fail_reject;
+        if (remainingElementsCount_add(context, env, 1) < 0) {
+            context->FreeValue(resolveElement);
+            context->FreeValue(rejectElement);
+            context->FreeValue(nextPromise);
+            goto failReject;
         }
 
-        then_args[0] = resolve_element;
-        then_args[1] = reject_element;
-        ret = JS_InvokeFree(ctx, next_promise, JS_ATOM_then, 2, then_args);
-        ctx->FreeValue(resolve_element);
-        ctx->FreeValue(reject_element);
-        if (check_exception_free(ctx, ret))
-            goto fail_reject;
+        thenArguments[0] = resolveElement;
+        thenArguments[1] = rejectElement;
+        returnValue = JS_InvokeFree(context, nextPromise, JS_ATOM_then, 2, thenArguments);
+        context->FreeValue(resolveElement);
+        context->FreeValue(rejectElement);
+        if (checkExceptionFree(context, returnValue))
+            goto failReject;
         index++;
     }
 
-    is_zero = remainingElementsCount_add(ctx, env, -1);
+    is_zero = remainingElementsCount_add(context, env, -1);
     if (is_zero < 0)
-        goto fail_reject;
+        goto failReject;
     if (is_zero) {
-        ret = promise_keyed_result_object(ctx, keys, values);
-        if (JS_IsException(ret))
-            goto fail_reject;
-        error = ctx->Call(resolving_funcs[0], JS_UNDEFINED, 1,
-                        (JSValueConst *)&ret);
-        ctx->FreeValue(ret);
-        if (check_exception_free(ctx, error))
-            goto fail_reject;
+        returnValue = promiseKeyedResultObject(context, keys, values);
+        if (JS_IsException(returnValue))
+            goto failReject;
+        error = context->Call(resolvingFunctions[0], JS_UNDEFINED, 1,
+                        (JSValueConst *)&returnValue);
+        context->FreeValue(returnValue);
+        if (checkExceptionFree(context, error))
+            goto failReject;
     }
  done:
-    ctx->FreeValue(called_box);
-    ctx->FreePropertyEnum(ptab, plen);
-    ctx->FreeValue(promise_resolve);
-    ctx->FreeValue(env);
-    ctx->FreeValue(values);
-    ctx->FreeValue(keys);
-    ctx->FreeValue(resolving_funcs[0]);
-    ctx->FreeValue(resolving_funcs[1]);
-    return result_promise;
+    context->FreeValue(calledBox);
+    context->FreePropertyEnum(ptab, plen);
+    context->FreeValue(promiseResolve);
+    context->FreeValue(env);
+    context->FreeValue(values);
+    context->FreeValue(keys);
+    context->FreeValue(resolvingFunctions[0]);
+    context->FreeValue(resolvingFunctions[1]);
+    return resultPromise;
 
- fail_reject:
-    error = ctx->GetException();
-    ret = ctx->Call(resolving_funcs[1], JS_UNDEFINED, 1,
+ failReject:
+    error = context->GetException();
+    returnValue = context->Call(resolvingFunctions[1], JS_UNDEFINED, 1,
                   (JSValueConst *)&error);
-    ctx->FreeValue(error);
-    if (JS_IsException(ret))
+    context->FreeValue(error);
+    if (JS_IsException(returnValue))
         goto fail;
-    ctx->FreeValue(ret);
+    context->FreeValue(returnValue);
     goto done;
  fail:
-    ctx->FreeValue(result_promise);
-    result_promise = JS_EXCEPTION;
+    context->FreeValue(resultPromise);
+    resultPromise = JS_EXCEPTION;
     goto done;
 }
 
-static JSValue js_promise_race(JSContext *ctx, JSValueConst this_val,
-                               int argc, JSValueConst *argv)
+static JSValue jsPromiseRace(JSContext *context, JSValueConst thisValue,
+                               int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue result_promise, resolving_funcs[2], item, next_promise, ret;
-    JSValue next_method = JS_UNDEFINED, iter = JS_UNDEFINED;
-    JSValue promise_resolve = JS_UNDEFINED;
+    JSValue resultPromise, resolvingFunctions[2], item, nextPromise, returnValue;
+    JSValue nextMethod = JS_UNDEFINED, iterator = JS_UNDEFINED;
+    JSValue promiseResolve = JS_UNDEFINED;
     BOOL done;
 
-    if (!JS_IsObject(this_val))
-        return ctx->ThrowTypeErrorNotAnObject();
-    result_promise = js_new_promise_capability(ctx, resolving_funcs, this_val);
-    if (JS_IsException(result_promise))
-        return result_promise;
-    promise_resolve = ctx->GetProperty(this_val, JS_ATOM_resolve);
-    if (JS_IsException(promise_resolve) ||
-        check_function(ctx, promise_resolve))
-        goto fail_reject;
-    iter = ctx->GetIterator(argv[0], FALSE);
-    if (JS_IsException(iter)) {
+    if (!JS_IsObject(thisValue))
+        return context->ThrowTypeErrorNotAnObject();
+    resultPromise = jsNewPromiseCapability(context, resolvingFunctions, thisValue);
+    if (JS_IsException(resultPromise))
+        return resultPromise;
+    promiseResolve = context->GetProperty(thisValue, JS_ATOM_resolve);
+    if (JS_IsException(promiseResolve) ||
+        checkFunction(context, promiseResolve))
+        goto failReject;
+    iterator = context->GetIterator(argumentValues[0], FALSE);
+    if (JS_IsException(iterator)) {
         JSValue error;
-    fail_reject:
-        error = ctx->GetException();
-        ret = ctx->Call(resolving_funcs[1], JS_UNDEFINED, 1,
+    failReject:
+        error = context->GetException();
+        returnValue = context->Call(resolvingFunctions[1], JS_UNDEFINED, 1,
                        (JSValueConst *)&error);
-        ctx->FreeValue(error);
-        if (JS_IsException(ret))
+        context->FreeValue(error);
+        if (JS_IsException(returnValue))
             goto fail;
-        ctx->FreeValue(ret);
+        context->FreeValue(returnValue);
     } else {
-        next_method = ctx->GetProperty(iter, JS_ATOM_next);
-        if (JS_IsException(next_method))
-            goto fail_reject;
+        nextMethod = context->GetProperty(iterator, JS_ATOM_next);
+        if (JS_IsException(nextMethod))
+            goto failReject;
 
         for(;;) {
             /* XXX: conformance: should close the iterator if error on 'done'
                access, but not on 'value' access */
-            item = ctx->IteratorNext(iter, next_method, &done);
+            item = context->IteratorNext(iterator, nextMethod, &done);
             if (JS_IsException(item))
-                goto fail_reject;
+                goto failReject;
             if (done)
                 break;
-            next_promise = ctx->Call(promise_resolve,
-                                   this_val, 1, (JSValueConst *)&item);
-            ctx->FreeValue(item);
-            if (JS_IsException(next_promise)) {
-            fail_reject1:
-                ctx->IteratorClose(iter, TRUE);
-                goto fail_reject;
+            nextPromise = context->Call(promiseResolve,
+                                   thisValue, 1, (JSValueConst *)&item);
+            context->FreeValue(item);
+            if (JS_IsException(nextPromise)) {
+            failReject1:
+                context->IteratorClose(iterator, TRUE);
+                goto failReject;
             }
-            ret = JS_InvokeFree(ctx, next_promise, JS_ATOM_then, 2,
-                                (JSValueConst *)resolving_funcs);
-            if (check_exception_free(ctx, ret))
-                goto fail_reject1;
+            returnValue = JS_InvokeFree(context, nextPromise, JS_ATOM_then, 2,
+                                (JSValueConst *)resolvingFunctions);
+            if (checkExceptionFree(context, returnValue))
+                goto failReject1;
         }
     }
  done:
-    ctx->FreeValue(promise_resolve);
-    ctx->FreeValue(next_method);
-    ctx->FreeValue(iter);
-    ctx->FreeValue(resolving_funcs[0]);
-    ctx->FreeValue(resolving_funcs[1]);
-    return result_promise;
+    context->FreeValue(promiseResolve);
+    context->FreeValue(nextMethod);
+    context->FreeValue(iterator);
+    context->FreeValue(resolvingFunctions[0]);
+    context->FreeValue(resolvingFunctions[1]);
+    return resultPromise;
  fail:
     //ctx->FreeValue(next_method); // why not???
-    ctx->FreeValue(result_promise);
-    result_promise = JS_EXCEPTION;
+    context->FreeValue(resultPromise);
+    resultPromise = JS_EXCEPTION;
     goto done;
 }
 
-__exception int perform_promise_then(JSContext *ctx,
+__exception int performPromiseThen(JSContext *context,
                                             JSValueConst promise,
-                                            JSValueConst *resolve_reject,
-                                            JSValueConst *cap_resolving_funcs)
+                                            JSValueConst *resolveReject,
+                                            JSValueConst *capResolvingFunctions)
 {
     JSPromiseData *s = (JSPromiseData *)JS_GetOpaque(promise, JS_CLASS_PROMISE);
-    JSPromiseReactionData *rd_array[2], *rd;
+    JSPromiseReactionData *rdArray[2], *rd;
     int i, j;
 
-    rd_array[0] = NULL;
-    rd_array[1] = NULL;
+    rdArray[0] = NULL;
+    rdArray[1] = NULL;
     for(i = 0; i < 2; i++) {
         JSValueConst handler;
-        rd = (JSPromiseReactionData *)ctx->Mallocz(sizeof(*rd));
+        rd = (JSPromiseReactionData *)context->Mallocz(sizeof(*rd));
         if (!rd) {
             if (i == 1)
-                promise_reaction_data_free(ctx->rt, rd_array[0]);
+                promiseReactionDataFree(context->runtime, rdArray[0]);
             return -1;
         }
         for(j = 0; j < 2; j++)
-            rd->resolving_funcs[j] = ctx->DupValue(cap_resolving_funcs[j]);
-        handler = resolve_reject[i];
-        if (!JS_IsFunction(ctx, handler))
+            rd->resolvingFunctions[j] = context->DupValue(capResolvingFunctions[j]);
+        handler = resolveReject[i];
+        if (!JS_IsFunction(context, handler))
             handler = JS_UNDEFINED;
-        rd->handler = ctx->DupValue(handler);
-        rd_array[i] = rd;
+        rd->handler = context->DupValue(handler);
+        rdArray[i] = rd;
     }
 
-    if (s->promise_state == JS_PROMISE_PENDING) {
+    if (s->promiseState == JS_PROMISE_PENDING) {
         for(i = 0; i < 2; i++)
-            list_add_tail(&rd_array[i]->link, &s->promise_reactions[i]);
+            listAddTail(&rdArray[i]->link, &s->promiseReactions[i]);
     } else {
-        JSValueConst args[5];
-        if (s->promise_state == JS_PROMISE_REJECTED && !s->is_handled) {
-            JSRuntime *rt = ctx->rt;
-            if (rt->host_promise_rejection_tracker) {
-                rt->host_promise_rejection_tracker(ctx, promise, s->promise_result,
-                                                   TRUE, rt->host_promise_rejection_tracker_opaque);
+        JSValueConst arguments[5];
+        if (s->promiseState == JS_PROMISE_REJECTED && !s->isHandled) {
+            JSRuntime *runtime = context->runtime;
+            if (runtime->hostPromiseRejectionTracker) {
+                runtime->hostPromiseRejectionTracker(context, promise, s->promiseResult,
+                                                   TRUE, runtime->hostPromiseRejectionTrackerOpaque);
             }
         }
-        i = s->promise_state - JS_PROMISE_FULFILLED;
-        rd = rd_array[i];
-        args[0] = rd->resolving_funcs[0];
-        args[1] = rd->resolving_funcs[1];
-        args[2] = rd->handler;
-        args[3] = ctx->NewBool(i);
-        args[4] = s->promise_result;
-        JS_EnqueueJob(ctx, promise_reaction_job, 5, args);
+        i = s->promiseState - JS_PROMISE_FULFILLED;
+        rd = rdArray[i];
+        arguments[0] = rd->resolvingFunctions[0];
+        arguments[1] = rd->resolvingFunctions[1];
+        arguments[2] = rd->handler;
+        arguments[3] = context->NewBool(i);
+        arguments[4] = s->promiseResult;
+        JS_EnqueueJob(context, promiseReactionJob, 5, arguments);
         for(i = 0; i < 2; i++)
-            promise_reaction_data_free(ctx->rt, rd_array[i]);
+            promiseReactionDataFree(context->runtime, rdArray[i]);
     }
-    s->is_handled = TRUE;
+    s->isHandled = TRUE;
     return 0;
 }
 
-JSValue js_promise_then(JSContext *ctx, JSValueConst this_val,
-                               int argc, JSValueConst *argv)
+JSValue jsPromiseThen(JSContext *context, JSValueConst thisValue,
+                               int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue ctor, result_promise, resolving_funcs[2];
+    JSValue constructor, resultPromise, resolvingFunctions[2];
     JSPromiseData *s;
-    int i, ret;
+    int i, returnValue;
 
-    s = (JSPromiseData *)ctx->GetOpaque2(this_val, JS_CLASS_PROMISE);
+    s = (JSPromiseData *)context->GetOpaque2(thisValue, JS_CLASS_PROMISE);
     if (!s)
         return JS_EXCEPTION;
 
-    ctor = JS_SpeciesConstructor(ctx, this_val, JS_UNDEFINED);
-    if (JS_IsException(ctor))
-        return ctor;
-    result_promise = js_new_promise_capability(ctx, resolving_funcs, ctor);
-    ctx->FreeValue(ctor);
-    if (JS_IsException(result_promise))
-        return result_promise;
-    ret = perform_promise_then(ctx, this_val, argv,
-                               (JSValueConst *)resolving_funcs);
+    constructor = JS_SpeciesConstructor(context, thisValue, JS_UNDEFINED);
+    if (JS_IsException(constructor))
+        return constructor;
+    resultPromise = jsNewPromiseCapability(context, resolvingFunctions, constructor);
+    context->FreeValue(constructor);
+    if (JS_IsException(resultPromise))
+        return resultPromise;
+    returnValue = performPromiseThen(context, thisValue, argumentValues,
+                               (JSValueConst *)resolvingFunctions);
     for(i = 0; i < 2; i++)
-        ctx->FreeValue(resolving_funcs[i]);
-    if (ret) {
-        ctx->FreeValue(result_promise);
+        context->FreeValue(resolvingFunctions[i]);
+    if (returnValue) {
+        context->FreeValue(resultPromise);
         return JS_EXCEPTION;
     }
-    return result_promise;
+    return resultPromise;
 }
 
-static JSValue js_promise_catch(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv)
+static JSValue jsPromiseCatch(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues)
 {
-    JSValueConst args[2];
-    args[0] = JS_UNDEFINED;
-    args[1] = argv[0];
-    return ctx->Invoke(this_val, JS_ATOM_then, 2, args);
+    JSValueConst arguments[2];
+    arguments[0] = JS_UNDEFINED;
+    arguments[1] = argumentValues[0];
+    return context->Invoke(thisValue, JS_ATOM_then, 2, arguments);
 }
 
-static JSValue js_promise_finally_value_thunk(JSContext *ctx, JSValueConst this_val,
-                                              int argc, JSValueConst *argv,
-                                              int magic, JSValue *func_data)
+static JSValue jsPromiseFinallyValueThunk(JSContext *context, JSValueConst thisValue,
+                                              int argumentCount, JSValueConst *argumentValues,
+                                              int magic, JSValue *functionData)
 {
-    return ctx->DupValue(func_data[0]);
+    return context->DupValue(functionData[0]);
 }
 
-static JSValue js_promise_finally_thrower(JSContext *ctx, JSValueConst this_val,
-                                          int argc, JSValueConst *argv,
-                                          int magic, JSValue *func_data)
+static JSValue jsPromiseFinallyThrower(JSContext *context, JSValueConst thisValue,
+                                          int argumentCount, JSValueConst *argumentValues,
+                                          int magic, JSValue *functionData)
 {
-    return ctx->Throw(ctx->DupValue(func_data[0]));
+    return context->Throw(context->DupValue(functionData[0]));
 }
 
-static JSValue js_promise_then_finally_func(JSContext *ctx, JSValueConst this_val,
-                                            int argc, JSValueConst *argv,
-                                            int magic, JSValue *func_data)
+static JSValue jsPromiseThenFinallyFunction(JSContext *context, JSValueConst thisValue,
+                                            int argumentCount, JSValueConst *argumentValues,
+                                            int magic, JSValue *functionData)
 {
-    JSValueConst ctor = func_data[0];
-    JSValueConst onFinally = func_data[1];
-    JSValue res, promise, ret, then_func;
+    JSValueConst constructor = functionData[0];
+    JSValueConst onFinally = functionData[1];
+    JSValue result, promise, returnValue, thenFunction;
 
-    res = ctx->Call(onFinally, JS_UNDEFINED, 0, NULL);
-    if (JS_IsException(res))
-        return res;
-    promise = js_promise_resolve(ctx, ctor, 1, (JSValueConst *)&res, 0);
-    ctx->FreeValue(res);
+    result = context->Call(onFinally, JS_UNDEFINED, 0, NULL);
+    if (JS_IsException(result))
+        return result;
+    promise = jsPromiseResolve(context, constructor, 1, (JSValueConst *)&result, 0);
+    context->FreeValue(result);
     if (JS_IsException(promise))
         return promise;
     if (magic == 0) {
-        then_func = ctx->NewCFunctionData(js_promise_finally_value_thunk, 0,
-                                        0, 1, argv);
+        thenFunction = context->NewCFunctionData(jsPromiseFinallyValueThunk, 0,
+                                        0, 1, argumentValues);
     } else {
-        then_func = ctx->NewCFunctionData(js_promise_finally_thrower, 0,
-                                        0, 1, argv);
+        thenFunction = context->NewCFunctionData(jsPromiseFinallyThrower, 0,
+                                        0, 1, argumentValues);
     }
-    if (JS_IsException(then_func)) {
-        ctx->FreeValue(promise);
-        return then_func;
+    if (JS_IsException(thenFunction)) {
+        context->FreeValue(promise);
+        return thenFunction;
     }
-    ret = JS_InvokeFree(ctx, promise, JS_ATOM_then, 1, (JSValueConst *)&then_func);
-    ctx->FreeValue(then_func);
-    return ret;
+    returnValue = JS_InvokeFree(context, promise, JS_ATOM_then, 1, (JSValueConst *)&thenFunction);
+    context->FreeValue(thenFunction);
+    return returnValue;
 }
 
-static JSValue js_promise_finally(JSContext *ctx, JSValueConst this_val,
-                                  int argc, JSValueConst *argv)
+static JSValue jsPromiseFinally(JSContext *context, JSValueConst thisValue,
+                                  int argumentCount, JSValueConst *argumentValues)
 {
-    JSValueConst onFinally = argv[0];
-    JSValue ctor, ret;
-    JSValue then_funcs[2];
-    JSValueConst func_data[2];
+    JSValueConst onFinally = argumentValues[0];
+    JSValue constructor, returnValue;
+    JSValue thenFunctions[2];
+    JSValueConst functionData[2];
     int i;
 
-    ctor = JS_SpeciesConstructor(ctx, this_val, JS_UNDEFINED);
-    if (JS_IsException(ctor))
-        return ctor;
-    if (!JS_IsFunction(ctx, onFinally)) {
-        then_funcs[0] = ctx->DupValue(onFinally);
-        then_funcs[1] = ctx->DupValue(onFinally);
+    constructor = JS_SpeciesConstructor(context, thisValue, JS_UNDEFINED);
+    if (JS_IsException(constructor))
+        return constructor;
+    if (!JS_IsFunction(context, onFinally)) {
+        thenFunctions[0] = context->DupValue(onFinally);
+        thenFunctions[1] = context->DupValue(onFinally);
     } else {
-        func_data[0] = ctor;
-        func_data[1] = onFinally;
+        functionData[0] = constructor;
+        functionData[1] = onFinally;
         for(i = 0; i < 2; i++) {
-            then_funcs[i] = ctx->NewCFunctionData(js_promise_then_finally_func, 1, i, 2, func_data);
-            if (JS_IsException(then_funcs[i])) {
+            thenFunctions[i] = context->NewCFunctionData(jsPromiseThenFinallyFunction, 1, i, 2, functionData);
+            if (JS_IsException(thenFunctions[i])) {
                 if (i == 1)
-                    ctx->FreeValue(then_funcs[0]);
-                ctx->FreeValue(ctor);
+                    context->FreeValue(thenFunctions[0]);
+                context->FreeValue(constructor);
                 return JS_EXCEPTION;
             }
         }
     }
-    ctx->FreeValue(ctor);
-    ret = ctx->Invoke(this_val, JS_ATOM_then, 2, (JSValueConst *)then_funcs);
-    ctx->FreeValue(then_funcs[0]);
-    ctx->FreeValue(then_funcs[1]);
-    return ret;
+    context->FreeValue(constructor);
+    returnValue = context->Invoke(thisValue, JS_ATOM_then, 2, (JSValueConst *)thenFunctions);
+    context->FreeValue(thenFunctions[0]);
+    context->FreeValue(thenFunctions[1]);
+    return returnValue;
 }
 
-static const JSCFunctionListEntry js_promise_funcs[] = {
-    JS_CFUNC_MAGIC_DEF("resolve", 1, js_promise_resolve, 0 ),
-    JS_CFUNC_MAGIC_DEF("reject", 1, js_promise_resolve, 1 ),
-    JS_CFUNC_MAGIC_DEF("all", 1, js_promise_all, PROMISE_MAGIC_all ),
-    JS_CFUNC_MAGIC_DEF("allSettled", 1, js_promise_all, PROMISE_MAGIC_allSettled ),
+static const JSCFunctionListEntry jsPromiseFunctions[] = {
+    JS_CFUNC_MAGIC_DEF("resolve", 1, jsPromiseResolve, 0 ),
+    JS_CFUNC_MAGIC_DEF("reject", 1, jsPromiseResolve, 1 ),
+    JS_CFUNC_MAGIC_DEF("all", 1, jsPromiseAll, PROMISE_MAGIC_all ),
+    JS_CFUNC_MAGIC_DEF("allSettled", 1, jsPromiseAll, PROMISE_MAGIC_allSettled ),
     JS_CFUNC_MAGIC_DEF("allKeyed", 1, js_promise_allKeyed, 0 ),
     JS_CFUNC_MAGIC_DEF("allSettledKeyed", 1, js_promise_allKeyed, PROMISE_KEYED_MAGIC_allSettled ),
-    JS_CFUNC_MAGIC_DEF("any", 1, js_promise_all, PROMISE_MAGIC_any ),
-    JS_CFUNC_DEF("try", 1, js_promise_try ),
-    JS_CFUNC_DEF("race", 1, js_promise_race ),
+    JS_CFUNC_MAGIC_DEF("any", 1, jsPromiseAll, PROMISE_MAGIC_any ),
+    JS_CFUNC_DEF("try", 1, jsPromiseTry ),
+    JS_CFUNC_DEF("race", 1, jsPromiseRace ),
     JS_CFUNC_DEF("withResolvers", 0, js_promise_withResolvers ),
-    JS_CGETSET_DEF("[Symbol.species]", js_get_this, NULL),
+    JS_CGETSET_DEF("[Symbol.species]", jsGetThis, NULL),
 };
 
-static const JSCFunctionListEntry js_promise_proto_funcs[] = {
-    JS_CFUNC_DEF("then", 2, js_promise_then ),
-    JS_CFUNC_DEF("catch", 1, js_promise_catch ),
-    JS_CFUNC_DEF("finally", 1, js_promise_finally ),
+static const JSCFunctionListEntry jsPromisePrototypeFunctions[] = {
+    JS_CFUNC_DEF("then", 2, jsPromiseThen ),
+    JS_CFUNC_DEF("catch", 1, jsPromiseCatch ),
+    JS_CFUNC_DEF("finally", 1, jsPromiseFinally ),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Promise", JS_PROP_CONFIGURABLE ),
 };
 
 /* AsyncFunction */
-static const JSCFunctionListEntry js_async_function_proto_funcs[] = {
+static const JSCFunctionListEntry jsAsyncFunctionPrototypeFunctions[] = {
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "AsyncFunction", JS_PROP_CONFIGURABLE ),
 };
 
 /* AsyncIteratorPrototype */
 
-static const JSCFunctionListEntry js_async_iterator_proto_funcs[] = {
-    JS_CFUNC_DEF("[Symbol.asyncIterator]", 0, js_iterator_proto_iterator ),
-    JS_CFUNC_DEF("[Symbol.asyncDispose]", 0, js_async_iterator_proto_dispose ),
+static const JSCFunctionListEntry jsAsyncIteratorPrototypeFunctions[] = {
+    JS_CFUNC_DEF("[Symbol.asyncIterator]", 0, jsIteratorPrototypeIterator ),
+    JS_CFUNC_DEF("[Symbol.asyncDispose]", 0, jsAsyncIteratorPrototypeDispose ),
 };
 
 /* AsyncFromSyncIteratorPrototype */
 
-static void js_async_from_sync_iterator_finalizer(JSRuntime *rt, JSValue val)
+static void jsAsyncFromSyncIteratorFinalizer(JSRuntime *runtime, JSValue value)
 {
     JSAsyncFromSyncIteratorData *s =
-(JSAsyncFromSyncIteratorData *)        JS_GetOpaque(val, JS_CLASS_ASYNC_FROM_SYNC_ITERATOR);
+(JSAsyncFromSyncIteratorData *)        JS_GetOpaque(value, JS_CLASS_ASYNC_FROM_SYNC_ITERATOR);
     if (s) {
-        rt->FreeValue(s->sync_iter);
-        rt->FreeValue(s->next_method);
-        rt->Free(s);
+        runtime->FreeValue(s->syncIterator);
+        runtime->FreeValue(s->nextMethod);
+        runtime->Free(s);
     }
 }
 
-static void js_async_from_sync_iterator_mark(JSRuntime *rt, JSValueConst val,
-                                             JS_MarkFunc *mark_func)
+static void jsAsyncFromSyncIteratorMark(JSRuntime *runtime, JSValueConst value,
+                                             JS_MarkFunc *markFunction)
 {
     JSAsyncFromSyncIteratorData *s =
-(JSAsyncFromSyncIteratorData *)        JS_GetOpaque(val, JS_CLASS_ASYNC_FROM_SYNC_ITERATOR);
+(JSAsyncFromSyncIteratorData *)        JS_GetOpaque(value, JS_CLASS_ASYNC_FROM_SYNC_ITERATOR);
     if (s) {
-        rt->MarkValue(s->sync_iter, mark_func);
-        rt->MarkValue(s->next_method, mark_func);
+        runtime->MarkValue(s->syncIterator, markFunction);
+        runtime->MarkValue(s->nextMethod, markFunction);
     }
 }
 
-JSValue JS_CreateAsyncFromSyncIterator(JSContext *ctx,
-                                              JSValueConst sync_iter)
+JSValue JS_CreateAsyncFromSyncIterator(JSContext *context,
+                                              JSValueConst syncIterator)
 {
-    JSValue async_iter, next_method;
+    JSValue asyncIterator, nextMethod;
     JSAsyncFromSyncIteratorData *s;
 
-    next_method = ctx->GetProperty(sync_iter, JS_ATOM_next);
-    if (JS_IsException(next_method))
+    nextMethod = context->GetProperty(syncIterator, JS_ATOM_next);
+    if (JS_IsException(nextMethod))
         return JS_EXCEPTION;
-    async_iter = ctx->NewObjectClass(JS_CLASS_ASYNC_FROM_SYNC_ITERATOR);
-    if (JS_IsException(async_iter)) {
-        ctx->FreeValue(next_method);
-        return async_iter;
+    asyncIterator = context->NewObjectClass(JS_CLASS_ASYNC_FROM_SYNC_ITERATOR);
+    if (JS_IsException(asyncIterator)) {
+        context->FreeValue(nextMethod);
+        return asyncIterator;
     }
-    s = (JSAsyncFromSyncIteratorData *)ctx->Mallocz(sizeof(*s));
+    s = (JSAsyncFromSyncIteratorData *)context->Mallocz(sizeof(*s));
     if (!s) {
-        ctx->FreeValue(async_iter);
-        ctx->FreeValue(next_method);
+        context->FreeValue(asyncIterator);
+        context->FreeValue(nextMethod);
         return JS_EXCEPTION;
     }
-    s->sync_iter = ctx->DupValue(sync_iter);
-    s->next_method = next_method;
-    JS_SetOpaque(async_iter, s);
-    return async_iter;
+    s->syncIterator = context->DupValue(syncIterator);
+    s->nextMethod = nextMethod;
+    JS_SetOpaque(asyncIterator, s);
+    return asyncIterator;
 }
 
-static JSValue js_async_from_sync_iterator_unwrap(JSContext *ctx,
-                                                  JSValueConst this_val,
-                                                  int argc, JSValueConst *argv,
-                                                  int magic, JSValue *func_data)
+static JSValue jsAsyncFromSyncIteratorUnwrap(JSContext *context,
+                                                  JSValueConst thisValue,
+                                                  int argumentCount, JSValueConst *argumentValues,
+                                                  int magic, JSValue *functionData)
 {
-    return js_create_iterator_result(ctx, ctx->DupValue(argv[0]),
-                                     ctx->ToBool(func_data[0]));
+    return jsCreateIteratorResult(context, context->DupValue(argumentValues[0]),
+                                     context->ToBool(functionData[0]));
 }
 
-static JSValue js_async_from_sync_iterator_unwrap_func_create(JSContext *ctx,
+static JSValue jsAsyncFromSyncIteratorUnwrapFunctionCreate(JSContext *context,
                                                               BOOL done)
 {
-    JSValueConst func_data[1];
+    JSValueConst functionData[1];
 
-    func_data[0] = (JSValueConst)ctx->NewBool(done);
-    return ctx->NewCFunctionData(js_async_from_sync_iterator_unwrap,
-                               1, 0, 1, func_data);
+    functionData[0] = (JSValueConst)context->NewBool(done);
+    return context->NewCFunctionData(jsAsyncFromSyncIteratorUnwrap,
+                               1, 0, 1, functionData);
 }
 
-static JSValue js_async_from_sync_iterator_close_wrap(JSContext *ctx,
-                                                      JSValueConst this_val,
-                                                      int argc, JSValueConst *argv,
-                                                      int magic, JSValue *func_data)
+static JSValue jsAsyncFromSyncIteratorCloseWrap(JSContext *context,
+                                                      JSValueConst thisValue,
+                                                      int argumentCount, JSValueConst *argumentValues,
+                                                      int magic, JSValue *functionData)
 {
-    ctx->Throw(ctx->DupValue(argv[0]));
-    ctx->IteratorClose(func_data[0], TRUE);
+    context->Throw(context->DupValue(argumentValues[0]));
+    context->IteratorClose(functionData[0], TRUE);
     return JS_EXCEPTION;
 }
 
-static JSValue js_async_from_sync_iterator_close_wrap_func_create(JSContext *ctx, JSValueConst sync_iter)
+static JSValue jsAsyncFromSyncIteratorCloseWrapFunctionCreate(JSContext *context, JSValueConst syncIterator)
 {
-    return ctx->NewCFunctionData(js_async_from_sync_iterator_close_wrap,
-                               1, 0, 1, &sync_iter);
+    return context->NewCFunctionData(jsAsyncFromSyncIteratorCloseWrap,
+                               1, 0, 1, &syncIterator);
 }
 
-static JSValue js_async_from_sync_iterator_next(JSContext *ctx, JSValueConst this_val,
-                                                int argc, JSValueConst *argv,
+static JSValue jsAsyncFromSyncIteratorNext(JSContext *context, JSValueConst thisValue,
+                                                int argumentCount, JSValueConst *argumentValues,
                                                 int magic)
 {
-    JSValue promise, resolving_funcs[2], value, err, method;
+    JSValue promise, resolvingFunctions[2], value, error, method;
     JSAsyncFromSyncIteratorData *s;
     int done;
-    int is_reject;
+    int isReject;
 
-    promise = ctx->NewPromiseCapability(resolving_funcs);
+    promise = context->NewPromiseCapability(resolvingFunctions);
     if (JS_IsException(promise))
         return JS_EXCEPTION;
-    s = (JSAsyncFromSyncIteratorData *)JS_GetOpaque(this_val, JS_CLASS_ASYNC_FROM_SYNC_ITERATOR);
+    s = (JSAsyncFromSyncIteratorData *)JS_GetOpaque(thisValue, JS_CLASS_ASYNC_FROM_SYNC_ITERATOR);
     if (!s) {
-        ctx->ThrowTypeError("not an Async-from-Sync Iterator");
+        context->ThrowTypeError("not an Async-from-Sync Iterator");
         goto reject;
     }
 
     if (magic == GEN_MAGIC_NEXT) {
-        method = ctx->DupValue(s->next_method);
+        method = context->DupValue(s->nextMethod);
     } else {
-        method = ctx->GetProperty(s->sync_iter,
+        method = context->GetProperty(s->syncIterator,
                                 magic == GEN_MAGIC_RETURN ? JS_ATOM_return :
                                 JS_ATOM_throw);
         if (JS_IsException(method))
             goto reject;
         if (JS_IsUndefined(method) || JS_IsNull(method)) {
             if (magic == GEN_MAGIC_RETURN) {
-                err = js_create_iterator_result(ctx, ctx->DupValue(argv[0]), TRUE);
-                is_reject = 0;
-                goto done_resolve;
+                error = jsCreateIteratorResult(context, context->DupValue(argumentValues[0]), TRUE);
+                isReject = 0;
+                goto doneResolve;
             } else {
-                if (ctx->IteratorClose(s->sync_iter, FALSE))
+                if (context->IteratorClose(s->syncIterator, FALSE))
                     goto reject;
-                ctx->ThrowTypeError("throw is not a method");
+                context->ThrowTypeError("throw is not a method");
                 goto reject;
             }
         }
     }
-    value = JS_IteratorNext2(ctx, s->sync_iter, method,
-                             argc >= 1 ? 1 : 0, argv, &done);
-    ctx->FreeValue(method);
+    value = JS_IteratorNext2(context, s->syncIterator, method,
+                             argumentCount >= 1 ? 1 : 0, argumentValues, &done);
+    context->FreeValue(method);
     if (JS_IsException(value))
         goto reject;
     if (done == 2) {
-        JSValue obj = value;
-        value = JS_IteratorGetCompleteValue(ctx, obj, &done);
-        ctx->FreeValue(obj);
+        JSValue object = value;
+        value = JS_IteratorGetCompleteValue(context, object, &done);
+        context->FreeValue(object);
         if (JS_IsException(value))
             goto reject;
     }
@@ -1510,196 +1510,196 @@ static JSValue js_async_from_sync_iterator_next(JSContext *ctx, JSValueConst thi
     if (JS_IsException(value))
         goto reject;
     {
-        JSValue value_wrapper_promise, resolve_reject[2];
-        int res;
+        JSValue valueWrapperPromise, resolveReject[2];
+        int result;
 
-        value_wrapper_promise = js_promise_resolve(ctx, ctx->promise_ctor,
+        valueWrapperPromise = jsPromiseResolve(context, context->promiseConstructor,
                                                    1, (JSValueConst *)&value, 0);
-        if (JS_IsException(value_wrapper_promise)) {
+        if (JS_IsException(valueWrapperPromise)) {
             JSValue res2;
-            ctx->FreeValue(value);
+            context->FreeValue(value);
             if (magic != GEN_MAGIC_RETURN && !done) {
-                ctx->IteratorClose(s->sync_iter, TRUE);
+                context->IteratorClose(s->syncIterator, TRUE);
             }
         reject:
-            err = ctx->GetException();
-            is_reject = 1;
-        done_resolve:
-            res2 = ctx->Call(resolving_funcs[is_reject], JS_UNDEFINED,
-                           1, (JSValueConst *)&err);
-            ctx->FreeValue(err);
-            ctx->FreeValue(res2);
-            ctx->FreeValue(resolving_funcs[0]);
-            ctx->FreeValue(resolving_funcs[1]);
+            error = context->GetException();
+            isReject = 1;
+        doneResolve:
+            res2 = context->Call(resolvingFunctions[isReject], JS_UNDEFINED,
+                           1, (JSValueConst *)&error);
+            context->FreeValue(error);
+            context->FreeValue(res2);
+            context->FreeValue(resolvingFunctions[0]);
+            context->FreeValue(resolvingFunctions[1]);
             return promise;
         }
 
-        resolve_reject[0] =
-            js_async_from_sync_iterator_unwrap_func_create(ctx, done);
-        if (JS_IsException(resolve_reject[0])) {
-            ctx->FreeValue(value_wrapper_promise);
+        resolveReject[0] =
+            jsAsyncFromSyncIteratorUnwrapFunctionCreate(context, done);
+        if (JS_IsException(resolveReject[0])) {
+            context->FreeValue(valueWrapperPromise);
             goto fail;
         }
         if (done || magic == GEN_MAGIC_RETURN) {
-            resolve_reject[1] = JS_UNDEFINED;
+            resolveReject[1] = JS_UNDEFINED;
         } else {
-            resolve_reject[1] =
-                js_async_from_sync_iterator_close_wrap_func_create(ctx, s->sync_iter);
-            if (JS_IsException(resolve_reject[1])) {
-                ctx->FreeValue(value_wrapper_promise);
-                ctx->FreeValue(resolve_reject[0]);
+            resolveReject[1] =
+                jsAsyncFromSyncIteratorCloseWrapFunctionCreate(context, s->syncIterator);
+            if (JS_IsException(resolveReject[1])) {
+                context->FreeValue(valueWrapperPromise);
+                context->FreeValue(resolveReject[0]);
                 goto fail;
             }
         }
-        ctx->FreeValue(value);
-        res = perform_promise_then(ctx, value_wrapper_promise,
-                                   (JSValueConst *)resolve_reject,
-                                   (JSValueConst *)resolving_funcs);
-        ctx->FreeValue(resolve_reject[0]);
-        ctx->FreeValue(resolve_reject[1]);
-        ctx->FreeValue(value_wrapper_promise);
-        ctx->FreeValue(resolving_funcs[0]);
-        ctx->FreeValue(resolving_funcs[1]);
-        if (res) {
-            ctx->FreeValue(promise);
+        context->FreeValue(value);
+        result = performPromiseThen(context, valueWrapperPromise,
+                                   (JSValueConst *)resolveReject,
+                                   (JSValueConst *)resolvingFunctions);
+        context->FreeValue(resolveReject[0]);
+        context->FreeValue(resolveReject[1]);
+        context->FreeValue(valueWrapperPromise);
+        context->FreeValue(resolvingFunctions[0]);
+        context->FreeValue(resolvingFunctions[1]);
+        if (result) {
+            context->FreeValue(promise);
             return JS_EXCEPTION;
         }
     }
     return promise;
  fail:
-    ctx->FreeValue(value);
-    ctx->FreeValue(resolving_funcs[0]);
-    ctx->FreeValue(resolving_funcs[1]);
-    ctx->FreeValue(promise);
+    context->FreeValue(value);
+    context->FreeValue(resolvingFunctions[0]);
+    context->FreeValue(resolvingFunctions[1]);
+    context->FreeValue(promise);
     return JS_EXCEPTION;
 }
 
-static const JSCFunctionListEntry js_async_from_sync_iterator_proto_funcs[] = {
-    JS_CFUNC_MAGIC_DEF("next", 1, js_async_from_sync_iterator_next, GEN_MAGIC_NEXT ),
-    JS_CFUNC_MAGIC_DEF("return", 1, js_async_from_sync_iterator_next, GEN_MAGIC_RETURN ),
-    JS_CFUNC_MAGIC_DEF("throw", 1, js_async_from_sync_iterator_next, GEN_MAGIC_THROW ),
+static const JSCFunctionListEntry jsAsyncFromSyncIteratorPrototypeFunctions[] = {
+    JS_CFUNC_MAGIC_DEF("next", 1, jsAsyncFromSyncIteratorNext, GEN_MAGIC_NEXT ),
+    JS_CFUNC_MAGIC_DEF("return", 1, jsAsyncFromSyncIteratorNext, GEN_MAGIC_RETURN ),
+    JS_CFUNC_MAGIC_DEF("throw", 1, jsAsyncFromSyncIteratorNext, GEN_MAGIC_THROW ),
 };
 
 /* AsyncGeneratorFunction */
 
-static const JSCFunctionListEntry js_async_generator_function_proto_funcs[] = {
+static const JSCFunctionListEntry jsAsyncGeneratorFunctionPrototypeFunctions[] = {
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "AsyncGeneratorFunction", JS_PROP_CONFIGURABLE ),
 };
 
 /* AsyncGenerator prototype */
 
-static const JSCFunctionListEntry js_async_generator_proto_funcs[] = {
-    JS_CFUNC_MAGIC_DEF("next", 1, js_async_generator_next, GEN_MAGIC_NEXT ),
-    JS_CFUNC_MAGIC_DEF("return", 1, js_async_generator_next, GEN_MAGIC_RETURN ),
-    JS_CFUNC_MAGIC_DEF("throw", 1, js_async_generator_next, GEN_MAGIC_THROW ),
+static const JSCFunctionListEntry jsAsyncGeneratorPrototypeFunctions[] = {
+    JS_CFUNC_MAGIC_DEF("next", 1, jsAsyncGeneratorNext, GEN_MAGIC_NEXT ),
+    JS_CFUNC_MAGIC_DEF("return", 1, jsAsyncGeneratorNext, GEN_MAGIC_RETURN ),
+    JS_CFUNC_MAGIC_DEF("throw", 1, jsAsyncGeneratorNext, GEN_MAGIC_THROW ),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "AsyncGenerator", JS_PROP_CONFIGURABLE ),
 };
 
-static JSClassShortDef const js_async_class_def[] = {
-    { JS_ATOM_Promise, js_promise_finalizer, js_promise_mark },                      /* JS_CLASS_PROMISE */
-    { JS_ATOM_PromiseResolveFunction, js_promise_resolve_function_finalizer, js_promise_resolve_function_mark }, /* JS_CLASS_PROMISE_RESOLVE_FUNCTION */
-    { JS_ATOM_PromiseRejectFunction, js_promise_resolve_function_finalizer, js_promise_resolve_function_mark }, /* JS_CLASS_PROMISE_REJECT_FUNCTION */
-    { JS_ATOM_AsyncFunction, js_bytecode_function_finalizer, js_bytecode_function_mark },  /* JS_CLASS_ASYNC_FUNCTION */
-    { JS_ATOM_AsyncFunctionResolve, js_async_function_resolve_finalizer, js_async_function_resolve_mark }, /* JS_CLASS_ASYNC_FUNCTION_RESOLVE */
-    { JS_ATOM_AsyncFunctionReject, js_async_function_resolve_finalizer, js_async_function_resolve_mark }, /* JS_CLASS_ASYNC_FUNCTION_REJECT */
-    { JS_ATOM_empty_string, js_async_from_sync_iterator_finalizer, js_async_from_sync_iterator_mark }, /* JS_CLASS_ASYNC_FROM_SYNC_ITERATOR */
-    { JS_ATOM_AsyncGeneratorFunction, js_bytecode_function_finalizer, js_bytecode_function_mark },  /* JS_CLASS_ASYNC_GENERATOR_FUNCTION */
-    { JS_ATOM_AsyncGenerator, js_async_generator_finalizer, js_async_generator_mark },  /* JS_CLASS_ASYNC_GENERATOR */
-    { JS_ATOM_AsyncDisposableStack, js_disposable_stack_finalizer, js_disposable_stack_mark }, /* JS_CLASS_ASYNC_DISPOSABLE_STACK */};
+static JSClassShortDef const jsAsyncClassDefinition[] = {
+    { JS_ATOM_Promise, jsPromiseFinalizer, jsPromiseMark },                      /* JS_CLASS_PROMISE */
+    { JS_ATOM_PromiseResolveFunction, jsPromiseResolveFunctionFinalizer, jsPromiseResolveFunctionMark }, /* JS_CLASS_PROMISE_RESOLVE_FUNCTION */
+    { JS_ATOM_PromiseRejectFunction, jsPromiseResolveFunctionFinalizer, jsPromiseResolveFunctionMark }, /* JS_CLASS_PROMISE_REJECT_FUNCTION */
+    { JS_ATOM_AsyncFunction, jsBytecodeFunctionFinalizer, jsBytecodeFunctionMark },  /* JS_CLASS_ASYNC_FUNCTION */
+    { JS_ATOM_AsyncFunctionResolve, jsAsyncFunctionResolveFinalizer, jsAsyncFunctionResolveMark }, /* JS_CLASS_ASYNC_FUNCTION_RESOLVE */
+    { JS_ATOM_AsyncFunctionReject, jsAsyncFunctionResolveFinalizer, jsAsyncFunctionResolveMark }, /* JS_CLASS_ASYNC_FUNCTION_REJECT */
+    { JS_ATOM_empty_string, jsAsyncFromSyncIteratorFinalizer, jsAsyncFromSyncIteratorMark }, /* JS_CLASS_ASYNC_FROM_SYNC_ITERATOR */
+    { JS_ATOM_AsyncGeneratorFunction, jsBytecodeFunctionFinalizer, jsBytecodeFunctionMark },  /* JS_CLASS_ASYNC_GENERATOR_FUNCTION */
+    { JS_ATOM_AsyncGenerator, jsAsyncGeneratorFinalizer, jsAsyncGeneratorMark },  /* JS_CLASS_ASYNC_GENERATOR */
+    { JS_ATOM_AsyncDisposableStack, jsDisposableStackFinalizer, jsDisposableStackMark }, /* JS_CLASS_ASYNC_DISPOSABLE_STACK */};
 
 int JSContext::AddIntrinsicPromise()
 {
-    JSContext *ctx = this;
-    JSRuntime *rt = ctx->rt;
+    JSContext *context = this;
+    JSRuntime *runtime = context->runtime;
     JSValue obj1;
     JSCFunctionType ft;
 
-    if (!rt->IsRegisteredClass(JS_CLASS_PROMISE)) {
-        if (init_class_range(rt, js_async_class_def, JS_CLASS_PROMISE,
-                             countof(js_async_class_def)))
+    if (!runtime->IsRegisteredClass(JS_CLASS_PROMISE)) {
+        if (initializeClassRange(runtime, jsAsyncClassDefinition, JS_CLASS_PROMISE,
+                             countof(jsAsyncClassDefinition)))
             return -1;
-        rt->class_array[JS_CLASS_PROMISE_RESOLVE_FUNCTION].call = js_promise_resolve_function_call;
-        rt->class_array[JS_CLASS_PROMISE_REJECT_FUNCTION].call = js_promise_resolve_function_call;
-        rt->class_array[JS_CLASS_ASYNC_FUNCTION].call = js_async_function_call;
-        rt->class_array[JS_CLASS_ASYNC_FUNCTION_RESOLVE].call = js_async_function_resolve_call;
-        rt->class_array[JS_CLASS_ASYNC_FUNCTION_REJECT].call = js_async_function_resolve_call;
-        rt->class_array[JS_CLASS_ASYNC_GENERATOR_FUNCTION].call = js_async_generator_function_call;
+        runtime->classArray[JS_CLASS_PROMISE_RESOLVE_FUNCTION].call = jsPromiseResolveFunctionCall;
+        runtime->classArray[JS_CLASS_PROMISE_REJECT_FUNCTION].call = jsPromiseResolveFunctionCall;
+        runtime->classArray[JS_CLASS_ASYNC_FUNCTION].call = jsAsyncFunctionCall;
+        runtime->classArray[JS_CLASS_ASYNC_FUNCTION_RESOLVE].call = jsAsyncFunctionResolveCall;
+        runtime->classArray[JS_CLASS_ASYNC_FUNCTION_REJECT].call = jsAsyncFunctionResolveCall;
+        runtime->classArray[JS_CLASS_ASYNC_GENERATOR_FUNCTION].call = jsAsyncGeneratorFunctionCall;
     }
 
     /* Promise */
-    obj1 = ctx->NewCConstructor(JS_CLASS_PROMISE, CSTR("Promise"),
-                                     js_promise_constructor, 1, JS_CFUNC_constructor, 0,
+    obj1 = context->NewCConstructor(JS_CLASS_PROMISE, CSTR("Promise"),
+                                     jsPromiseConstructor, 1, JS_CFUNC_constructor, 0,
                                      JS_UNDEFINED,
-                                     js_promise_funcs, countof(js_promise_funcs),
-                                     js_promise_proto_funcs, countof(js_promise_proto_funcs),
+                                     jsPromiseFunctions, countof(jsPromiseFunctions),
+                                     jsPromisePrototypeFunctions, countof(jsPromisePrototypeFunctions),
                                      0);
     if (JS_IsException(obj1))
         return -1;
-    ctx->promise_ctor = obj1;
+    context->promiseConstructor = obj1;
     
     /* AsyncFunction */
-    ft.generic_magic = js_function_constructor;
-    obj1 = ctx->NewCConstructor(JS_CLASS_ASYNC_FUNCTION, CSTR("AsyncFunction"),
+    ft.generic_magic = jsFunctionConstructor;
+    obj1 = context->NewCConstructor(JS_CLASS_ASYNC_FUNCTION, CSTR("AsyncFunction"),
                                      ft.generic, 1, JS_CFUNC_constructor_or_func_magic, JS_FUNC_ASYNC,
-                                     ctx->function_ctor,
+                                     context->functionConstructor,
                                      NULL, 0,
-                                     js_async_function_proto_funcs, countof(js_async_function_proto_funcs),
+                                     jsAsyncFunctionPrototypeFunctions, countof(jsAsyncFunctionPrototypeFunctions),
                                      JS_NEW_CTOR_NO_GLOBAL | JS_NEW_CTOR_READONLY);
     if (JS_IsException(obj1))
         return -1;
-    ctx->FreeValue(obj1);
+    context->FreeValue(obj1);
     
     /* AsyncIteratorPrototype */
-    ctx->async_iterator_proto =
-        JS_NewObjectProtoList(ctx,  ctx->class_proto[JS_CLASS_OBJECT],
-                              js_async_iterator_proto_funcs,
-                              countof(js_async_iterator_proto_funcs));
-    if (JS_IsException(ctx->async_iterator_proto))
+    context->asyncIteratorPrototype =
+        JS_NewObjectProtoList(context,  context->classPrototype[JS_CLASS_OBJECT],
+                              jsAsyncIteratorPrototypeFunctions,
+                              countof(jsAsyncIteratorPrototypeFunctions));
+    if (JS_IsException(context->asyncIteratorPrototype))
         return -1;
 
     /* AsyncFromSyncIteratorPrototype */
-    ctx->class_proto[JS_CLASS_ASYNC_FROM_SYNC_ITERATOR] =
-        JS_NewObjectProtoList(ctx, ctx->async_iterator_proto,
-                              js_async_from_sync_iterator_proto_funcs,
-                              countof(js_async_from_sync_iterator_proto_funcs));
-    if (JS_IsException(ctx->class_proto[JS_CLASS_ASYNC_FROM_SYNC_ITERATOR]))
+    context->classPrototype[JS_CLASS_ASYNC_FROM_SYNC_ITERATOR] =
+        JS_NewObjectProtoList(context, context->asyncIteratorPrototype,
+                              jsAsyncFromSyncIteratorPrototypeFunctions,
+                              countof(jsAsyncFromSyncIteratorPrototypeFunctions));
+    if (JS_IsException(context->classPrototype[JS_CLASS_ASYNC_FROM_SYNC_ITERATOR]))
         return -1;
     
     /* AsyncGeneratorPrototype */
-    ctx->class_proto[JS_CLASS_ASYNC_GENERATOR] =
-        JS_NewObjectProtoList(ctx, ctx->async_iterator_proto, 
-                              js_async_generator_proto_funcs,
-                              countof(js_async_generator_proto_funcs));
-    if (JS_IsException(ctx->class_proto[JS_CLASS_ASYNC_GENERATOR]))
+    context->classPrototype[JS_CLASS_ASYNC_GENERATOR] =
+        JS_NewObjectProtoList(context, context->asyncIteratorPrototype, 
+                              jsAsyncGeneratorPrototypeFunctions,
+                              countof(jsAsyncGeneratorPrototypeFunctions));
+    if (JS_IsException(context->classPrototype[JS_CLASS_ASYNC_GENERATOR]))
         return -1;
 
     /* AsyncGeneratorFunction */
-    ft.generic_magic = js_function_constructor;
-    obj1 = ctx->NewCConstructor(JS_CLASS_ASYNC_GENERATOR_FUNCTION, CSTR("AsyncGeneratorFunction"),
+    ft.generic_magic = jsFunctionConstructor;
+    obj1 = context->NewCConstructor(JS_CLASS_ASYNC_GENERATOR_FUNCTION, CSTR("AsyncGeneratorFunction"),
                                      ft.generic, 1, JS_CFUNC_constructor_or_func_magic, JS_FUNC_ASYNC_GENERATOR,
-                                     ctx->function_ctor,
+                                     context->functionConstructor,
                                      NULL, 0,
-                                     js_async_generator_function_proto_funcs, countof(js_async_generator_function_proto_funcs),
+                                     jsAsyncGeneratorFunctionPrototypeFunctions, countof(jsAsyncGeneratorFunctionPrototypeFunctions),
                                      JS_NEW_CTOR_NO_GLOBAL | JS_NEW_CTOR_READONLY);
     if (JS_IsException(obj1))
         return -1;
-    ctx->FreeValue(obj1);
+    context->FreeValue(obj1);
 
-    if (JS_SetConstructor2(ctx, ctx->class_proto[JS_CLASS_ASYNC_GENERATOR_FUNCTION],
-                           ctx->class_proto[JS_CLASS_ASYNC_GENERATOR],
+    if (JS_SetConstructor2(context, context->classPrototype[JS_CLASS_ASYNC_GENERATOR_FUNCTION],
+                           context->classPrototype[JS_CLASS_ASYNC_GENERATOR],
                            JS_PROP_CONFIGURABLE, JS_PROP_CONFIGURABLE))
         return -1;
 
-    ft.generic_magic = js_disposable_stack_constructor;
-    obj1 = ctx->NewCConstructor(JS_CLASS_ASYNC_DISPOSABLE_STACK, CSTR("AsyncDisposableStack"),
+    ft.generic_magic = jsDisposableStackConstructor;
+    obj1 = context->NewCConstructor(JS_CLASS_ASYNC_DISPOSABLE_STACK, CSTR("AsyncDisposableStack"),
                               ft.generic, 0, JS_CFUNC_constructor_or_func_magic, JS_CLASS_ASYNC_DISPOSABLE_STACK,
                               JS_UNDEFINED,
                               NULL, 0,
-                              js_async_disposable_stack_proto_funcs,
-                              countof(js_async_disposable_stack_proto_funcs),
+                              jsAsyncDisposableStackPrototypeFunctions,
+                              countof(jsAsyncDisposableStackPrototypeFunctions),
                               0);
     if (JS_IsException(obj1))
         return -1;
-    ctx->FreeValue(obj1);
+    context->FreeValue(obj1);
     return 0;
 }

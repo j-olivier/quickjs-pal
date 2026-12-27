@@ -9,80 +9,80 @@
 #include "../internal.h"
 
 /* forward declarations */
-static JSValue js_error_toString(JSContext *ctx, JSValueConst this_val,
-                                 int argc, JSValueConst *argv);
+static JSValue js_error_toString(JSContext *context, JSValueConst thisValue,
+                                 int argumentCount, JSValueConst *argumentValues);
 
 /* Error class */
 
-static JSValue iterator_to_array(JSContext *ctx, JSValueConst items)
+static JSValue iteratorToArray(JSContext *context, JSValueConst items)
 {
-    JSValue iter, next_method = JS_UNDEFINED;
+    JSValue iterator, nextMethod = JS_UNDEFINED;
     JSValue v, r = JS_UNDEFINED;
     int64_t k;
     BOOL done;
 
-    iter = ctx->GetIterator(items, FALSE);
-    if (JS_IsException(iter))
+    iterator = context->GetIterator(items, FALSE);
+    if (JS_IsException(iterator))
         goto exception;
-    next_method = ctx->GetProperty(iter, JS_ATOM_next);
-    if (JS_IsException(next_method))
+    nextMethod = context->GetProperty(iterator, JS_ATOM_next);
+    if (JS_IsException(nextMethod))
         goto exception;
-    r = ctx->NewArray();
+    r = context->NewArray();
     if (JS_IsException(r))
         goto exception;
     for (k = 0;; k++) {
-        v = ctx->IteratorNext(iter, next_method, &done);
+        v = context->IteratorNext(iterator, nextMethod, &done);
         if (JS_IsException(v))
-            goto exception_close;
+            goto exceptionClose;
         if (done)
             break;
-        if (JS_DefinePropertyValueInt64(ctx, r, k, v,
+        if (JS_DefinePropertyValueInt64(context, r, k, v,
                                         JS_PROP_C_W_E | JS_PROP_THROW) < 0)
-            goto exception_close;
+            goto exceptionClose;
     }
  done:
-    ctx->FreeValue(next_method);
-    ctx->FreeValue(iter);
+    context->FreeValue(nextMethod);
+    context->FreeValue(iterator);
     return r;
- exception_close:
-    ctx->IteratorClose(iter, TRUE);
+ exceptionClose:
+    context->IteratorClose(iterator, TRUE);
  exception:
-    ctx->FreeValue(r);
+    context->FreeValue(r);
     r = JS_EXCEPTION;
     goto done;
 }
 
-JSValue js_error_constructor(JSContext *ctx, JSValueConst new_target,
-                                    int argc, JSValueConst *argv, int magic)
+JSValue jsErrorConstructor(JSContext *context, JSValueConst new_target,
+                                    int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    JSValue obj, msg, proto;
+    JSValue object, msg, prototype;
     JSValueConst message, options;
     int arg_index;
 
     if (JS_IsUndefined(new_target))
-        new_target = JS_GetActiveFunction(ctx);
-    proto = ctx->GetProperty(new_target, JS_ATOM_prototype);
-    if (JS_IsException(proto))
-        return proto;
-    if (!JS_IsObject(proto)) {
+        new_target = JS_GetActiveFunction(context);
+    prototype = context->GetProperty(new_target, JS_ATOM_prototype);
+    if (JS_IsException(prototype))
+        return prototype;
+    if (!JS_IsObject(prototype)) {
         JSContext *realm;
         JSValueConst proto1;
 
-        ctx->FreeValue(proto);
-        realm = JS_GetFunctionRealm(ctx, new_target);
+        context->FreeValue(prototype);
+        realm = JS_GetFunctionRealm(context, new_target);
         if (!realm)
             return JS_EXCEPTION;
         if (magic < 0) {
-            proto1 = realm->class_proto[JS_CLASS_ERROR];
+            proto1 = realm->classPrototype[JS_CLASS_ERROR];
         } else {
-            proto1 = realm->native_error_proto[magic];
+            proto1 = realm->nativeErrorPrototype[magic];
         }
-        proto = ctx->DupValue(proto1);
+        prototype = context->DupValue(proto1);
     }
-    obj = ctx->NewObjectProtoClass(proto, JS_CLASS_ERROR);
-    ctx->FreeValue(proto);
-    if (JS_IsException(obj))
-        return obj;
+    object = context->NewObjectProtoClass(prototype, JS_CLASS_ERROR);
+    context->FreeValue(prototype);
+    if (JS_IsException(object))
+        return object;
     switch(magic) {
     case JS_AGGREGATE_ERROR:
         arg_index = 1;
@@ -95,25 +95,25 @@ JSValue js_error_constructor(JSContext *ctx, JSValueConst new_target,
         break;
     }
 
-    message = argv[arg_index++];
+    message = argumentValues[arg_index++];
     if (!JS_IsUndefined(message)) {
-        msg = ctx->ToString(message);
+        msg = context->ToString(message);
         if (unlikely(JS_IsException(msg)))
             goto exception;
-        if (ctx->DefinePropertyValue(obj, JS_ATOM_message, msg,
+        if (context->DefinePropertyValue(object, JS_ATOM_message, msg,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
             goto exception;
     }
 
-    if (arg_index < argc) {
-        options = argv[arg_index];
+    if (arg_index < argumentCount) {
+        options = argumentValues[arg_index];
         if (JS_IsObject(options)) {
             JSValue cause;
-            int present = JS_TryGetProperty(ctx, options, JS_ATOM_cause, &cause);
+            int present = JS_TryGetProperty(context, options, JS_ATOM_cause, &cause);
             if (present < 0)
                 goto exception;
             if (present) {
-                if (ctx->DefinePropertyValue(obj, JS_ATOM_cause, cause,
+                if (context->DefinePropertyValue(object, JS_ATOM_cause, cause,
                                            JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
                     goto exception;
             }
@@ -121,112 +121,112 @@ JSValue js_error_constructor(JSContext *ctx, JSValueConst new_target,
     }
 
     if (magic == JS_AGGREGATE_ERROR) {
-        JSValue error_list = iterator_to_array(ctx, argv[0]);
-        if (JS_IsException(error_list))
+        JSValue errorList = iteratorToArray(context, argumentValues[0]);
+        if (JS_IsException(errorList))
             goto exception;
-        if (ctx->DefinePropertyValue(obj, JS_ATOM_errors, error_list,
+        if (context->DefinePropertyValue(object, JS_ATOM_errors, errorList,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
             goto exception;
     }
 
     if (magic == JS_SUPPRESSED_ERROR) {
-        if (JS_DefinePropertyValueC(ctx, obj, JS_ATOM_error,
-                                    argv[0],
+        if (JS_DefinePropertyValueC(context, object, JS_ATOM_error,
+                                    argumentValues[0],
                                     JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
             goto exception;
-        if (JS_DefinePropertyValueC(ctx, obj, JS_ATOM_suppressed,
-                                    argv[1],
+        if (JS_DefinePropertyValueC(context, object, JS_ATOM_suppressed,
+                                    argumentValues[1],
                                     JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
             goto exception;
     }
 
     /* skip the Error() function in the backtrace */
-    build_backtrace(ctx, obj, NULL, 0, 0, JS_BACKTRACE_FLAG_SKIP_FIRST_LEVEL);
-    return obj;
+    buildBacktrace(context, object, NULL, 0, 0, JS_BACKTRACE_FLAG_SKIP_FIRST_LEVEL);
+    return object;
  exception:
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-static JSValue js_error_toString(JSContext *ctx, JSValueConst this_val,
-                                 int argc, JSValueConst *argv)
+static JSValue js_error_toString(JSContext *context, JSValueConst thisValue,
+                                 int argumentCount, JSValueConst *argumentValues)
 {
     JSValue name, msg;
 
-    if (!JS_IsObject(this_val))
-        return ctx->ThrowTypeErrorNotAnObject();
-    name = ctx->GetProperty(this_val, JS_ATOM_name);
+    if (!JS_IsObject(thisValue))
+        return context->ThrowTypeErrorNotAnObject();
+    name = context->GetProperty(thisValue, JS_ATOM_name);
     if (JS_IsUndefined(name))
-        name = ctx->AtomToString(JS_ATOM_Error);
+        name = context->AtomToString(JS_ATOM_Error);
     else
-        name = JS_ToStringFree(ctx, name);
+        name = JS_ToStringFree(context, name);
     if (JS_IsException(name))
         return JS_EXCEPTION;
 
-    msg = ctx->GetProperty(this_val, JS_ATOM_message);
+    msg = context->GetProperty(thisValue, JS_ATOM_message);
     if (JS_IsUndefined(msg))
-        msg = ctx->AtomToString(JS_ATOM_empty_string);
+        msg = context->AtomToString(JS_ATOM_empty_string);
     else
-        msg = JS_ToStringFree(ctx, msg);
+        msg = JS_ToStringFree(context, msg);
     if (JS_IsException(msg)) {
-        ctx->FreeValue(name);
+        context->FreeValue(name);
         return JS_EXCEPTION;
     }
     if (!JS_IsEmptyString(name) && !JS_IsEmptyString(msg))
-        name = JS_ConcatString3(ctx, CSTR(""), name, CSTR(": "));
-    return JS_ConcatString(ctx, name, msg);
+        name = JS_ConcatString3(context, CSTR(""), name, CSTR(": "));
+    return JS_ConcatString(context, name, msg);
 }
 
-static JSValue js_error_get_stack(JSContext *ctx, JSValueConst this_val)
+static JSValue jsErrorGetStack(JSContext *context, JSValueConst thisValue)
 {
     JSObject *p;
 
-    if (!JS_IsObject(this_val))
-        return ctx->ThrowTypeErrorNotAnObject();
-    p = JS_VALUE_GET_OBJ(this_val);
+    if (!JS_IsObject(thisValue))
+        return context->ThrowTypeErrorNotAnObject();
+    p = JS_VALUE_GET_OBJ(thisValue);
     if (p->class_id != JS_CLASS_ERROR)
         return JS_UNDEFINED;
-    return ctx->DupValue(p->u.object_data);
+    return context->DupValue(p->u.objectData);
 }
 
-static JSValue js_error_set_stack(JSContext *ctx, JSValueConst this_val,
+static JSValue jsErrorSetStack(JSContext *context, JSValueConst thisValue,
                                   JSValueConst value)
 {
-    int ret;
+    int returnValue;
 
-    if (!JS_IsObject(this_val))
-        return ctx->ThrowTypeErrorNotAnObject();
+    if (!JS_IsObject(thisValue))
+        return context->ThrowTypeErrorNotAnObject();
     if (!JS_IsString(value))
-        return ctx->ThrowTypeError("Error.prototype.stack setter expects a string");
-    if (js_same_value(ctx, this_val, ctx->class_proto[JS_CLASS_ERROR]))
-        return ctx->ThrowTypeError("Error.prototype.stack setter called on the home object");
-    ret = JS_GetOwnPropertyInternal(ctx, NULL, JS_VALUE_GET_OBJ(this_val),
+        return context->ThrowTypeError("Error.prototype.stack setter expects a string");
+    if (jsSameValue(context, thisValue, context->classPrototype[JS_CLASS_ERROR]))
+        return context->ThrowTypeError("Error.prototype.stack setter called on the home object");
+    returnValue = JS_GetOwnPropertyInternal(context, NULL, JS_VALUE_GET_OBJ(thisValue),
                                     JS_ATOM_stack);
-    if (ret < 0)
+    if (returnValue < 0)
         return JS_EXCEPTION;
-    if (ret == 0) {
-        if (JS_DefinePropertyValueC(ctx, this_val, JS_ATOM_stack, value,
+    if (returnValue == 0) {
+        if (JS_DefinePropertyValueC(context, thisValue, JS_ATOM_stack, value,
                                    JS_PROP_C_W_E | JS_PROP_THROW) < 0)
             return JS_EXCEPTION;
     } else {
-        if (ctx->SetPropertyInternal(this_val, JS_ATOM_stack, ctx->DupValue(value),
-                                   this_val, JS_PROP_THROW) < 0)
+        if (context->SetPropertyInternal(thisValue, JS_ATOM_stack, context->DupValue(value),
+                                   thisValue, JS_PROP_THROW) < 0)
             return JS_EXCEPTION;
     }
     return JS_UNDEFINED;
 }
 
-const JSCFunctionListEntry js_error_proto_funcs[] = {
+const JSCFunctionListEntry jsErrorPrototypeFunctions[] = {
     JS_CFUNC_DEF("toString", 0, js_error_toString ),
     JS_PROP_STRING_DEF("name", "Error", JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE ),
     JS_PROP_STRING_DEF("message", "", JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE ),
-    JS_CGETSET_DEF("stack", js_error_get_stack, js_error_set_stack ),
+    JS_CGETSET_DEF("stack", jsErrorGetStack, jsErrorSetStack ),
 };
 
 /* 2 entries for each native error class */
 /* Note: we use an atom to avoid the autoinit definition which does
    not work in get_prop_string() */
-const JSCFunctionListEntry js_native_error_proto_funcs[] = {
+const JSCFunctionListEntry jsNativeErrorPrototypeFunctions[] = {
 #define DEF(name) \
     JS_PROP_ATOM_DEF("name", name, JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE ),\
     JS_PROP_STRING_DEF("message", "", JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE ),
@@ -243,32 +243,32 @@ const JSCFunctionListEntry js_native_error_proto_funcs[] = {
 #undef DEF
 };
 
-static JSValue js_error_isError(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv)
+static JSValue js_error_isError(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues)
 {
-    return ctx->NewBool(ctx->IsError(argv[0]));
+    return context->NewBool(context->IsError(argumentValues[0]));
 }
 
-const JSCFunctionListEntry js_error_funcs[] = {
+const JSCFunctionListEntry jsErrorFunctions[] = {
     JS_CFUNC_DEF("isError", 1, js_error_isError),
 };
 
 /* AggregateError */
 
 /* used by C code. */
-JSValue js_aggregate_error_constructor(JSContext *ctx,
+JSValue jsAggregateErrorConstructor(JSContext *context,
                                               JSValueConst errors)
 {
-    JSValue obj;
+    JSValue object;
 
-    obj = ctx->NewObjectProtoClass(ctx->native_error_proto[JS_AGGREGATE_ERROR],
+    object = context->NewObjectProtoClass(context->nativeErrorPrototype[JS_AGGREGATE_ERROR],
                                  JS_CLASS_ERROR);
-    if (JS_IsException(obj))
-        return obj;
-    if (JS_DefinePropertyValueC(ctx, obj, JS_ATOM_errors, errors,
+    if (JS_IsException(object))
+        return object;
+    if (JS_DefinePropertyValueC(context, object, JS_ATOM_errors, errors,
                                JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0) {
-        ctx->FreeValue(obj);
+        context->FreeValue(object);
         return JS_EXCEPTION;
     }
-    return obj;
+    return object;
 }

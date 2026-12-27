@@ -25,25 +25,25 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     if (size == 0)
         return 0;
 
-    JSRuntime *rt = JS_NewRuntime();
-    JSContext *ctx = JS_NewContext(rt);
-    test_one_input_init(rt, ctx);
+    JSRuntime *runtime = JS_NewRuntime();
+    JSContext *context = JS_NewContext(runtime);
+    testOneInputInitialize(runtime, context);
 
-    uint8_t *null_terminated_data = malloc(size + 1);
-    memcpy(null_terminated_data, data, size);
-    null_terminated_data[size] = 0;
+    uint8_t *nullTerminatedData = malloc(size + 1);
+    memcpy(nullTerminatedData, data, size);
+    nullTerminatedData[size] = 0;
 
-    reset_nbinterrupts();
+    resetNbinterrupts();
     //the final 0 does not count (as in strlen)
-    JSValue val = JS_Eval(ctx, (const char *)null_terminated_data, size, "<none>", JS_EVAL_TYPE_GLOBAL);
-    free(null_terminated_data);
+    JSValue value = JS_Eval(context, (const char *)nullTerminatedData, size, "<none>", JS_EVAL_TYPE_GLOBAL);
+    free(nullTerminatedData);
     //TODO targets with JS_ParseJSON, JS_ReadObject
-    if (!JS_IsException(val)) {
-        js_std_loop(ctx);
-        JS_FreeValue(ctx, val);
+    if (!JS_IsException(value)) {
+        jsStdLoop(context);
+        JS_FreeValue(context, value);
     }
-    js_std_free_handlers(rt);
-    JS_FreeContext(ctx);
-    JS_FreeRuntime(rt);
+    jsStdFreeHandlers(runtime);
+    JS_FreeContext(context);
+    JS_FreeRuntime(runtime);
     return 0;
 }

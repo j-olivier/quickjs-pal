@@ -7,21 +7,21 @@
 #include "calendar.h"
 #include "temporal_private.h"
 
-const int ti_iso_month_days[] = {0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+const int tiIsoMonthDays[] = {0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
 
 /* List of built-in calendar identifiers per spec AvailableCalendars().
    Order matches the CalendarType enum. */
-const CString ti_calendar_names[] = {
+const CString tiCalendarNames[] = {
     CSTR("buddhist"), CSTR("chinese"), CSTR("coptic"), CSTR("dangi"), CSTR("ethioaa"), CSTR("ethiopic"),
     CSTR("gregory"), CSTR("hebrew"), CSTR("indian"), CSTR("islamic-civil"), CSTR("islamic-tbla"),
     CSTR("islamic-umalqura"), CSTR("iso8601"), CSTR("japanese"), CSTR("persian"), CSTR("roc")
 };
 
-CalendarType ti_calendar_string_to_enum(const char *str)
+CalendarType tiCalendarStringToEnum(const char *str)
 {
     int i;
     for (i = 0; i < CAL_COUNT; i++) {
-        if (ti_calendar_names[i].EqualsNul(str))
+        if (tiCalendarNames[i].EqualsNul(str))
             return (CalendarType)i;
     }
     if (!strcmp(str, "ethiopic-amete-alem"))
@@ -32,17 +32,17 @@ CalendarType ti_calendar_string_to_enum(const char *str)
 }
 
 /* the names are built from string literals, so .p is nul-terminated */
-const char *ti_calendar_enum_to_string(CalendarType cal)
+const char *tiCalendarEnumToString(CalendarType cal)
 {
     if (cal >= 0 && cal < CAL_COUNT)
-        return ti_calendar_names[cal].p;
+        return tiCalendarNames[cal].p;
     return NULL;
 }
 
-CString ti_calendar_name(CalendarType cal)
+CString tiCalendarName(CalendarType cal)
 {
     if (cal >= 0 && cal < CAL_COUNT)
-        return ti_calendar_names[cal];
+        return tiCalendarNames[cal];
     return CString();
 }
 
@@ -51,30 +51,30 @@ typedef struct {
     uint8_t data[3];
 } ChineseCalendarEntry;
 
-static inline int cce_cny_month(const ChineseCalendarEntry *e) {
+static inline int cceCnyMonth(const ChineseCalendarEntry *e) {
     return (e->data[0] & 1) + 1;
 }
-static inline int cce_cny_day(const ChineseCalendarEntry *e) {
+static inline int cceCnyDay(const ChineseCalendarEntry *e) {
     return ((e->data[0] >> 1) & 0x1F) + 1;
 }
-static inline int cce_leap_month(const ChineseCalendarEntry *e) {
+static inline int cceLeapMonth(const ChineseCalendarEntry *e) {
     return ((e->data[0] >> 6) & 3) | ((e->data[1] & 3) << 2);
 }
-static inline int cce_num_months(const ChineseCalendarEntry *e) {
-    return cce_leap_month(e) ? 13 : 12;
+static inline int cceNumberMonths(const ChineseCalendarEntry *e) {
+    return cceLeapMonth(e) ? 13 : 12;
 }
-static inline uint32_t cce_month_bitmap(const ChineseCalendarEntry *e) {
+static inline uint32_t cceMonthBitmap(const ChineseCalendarEntry *e) {
     return ((e->data[1] >> 2) & 0x3F) | ((uint32_t)(e->data[2] & 0x7F) << 6);
 }
-static inline int cce_month_length(const ChineseCalendarEntry *e, int month_idx) {
-    return (cce_month_bitmap(e) & (1U << month_idx)) ? 30 : 29;
+static inline int cceMonthLength(const ChineseCalendarEntry *e, int monthIndex) {
+    return (cceMonthBitmap(e) & (1U << monthIndex)) ? 30 : 29;
 }
 
 /* ============================================================================
    Chinese calendar data
    ============================================================================ */
 
-static const ChineseCalendarEntry chinese_calendar_data[] = {
+static const ChineseCalendarEntry chineseCalendarData[] = {
     {{48, 181, 42}}, {{25, 88, 43}}, {{5, 80, 23}}, {{172, 164, 54}}, {{21, 36, 59}}, 
     {{252, 41, 58}}, {{35, 44, 26}}, {{13, 156, 52}}, {{118, 89, 37}}, {{27, 108, 37}}, 
     {{7, 104, 43}}, {{240, 80, 91}}, {{25, 80, 29}}, {{1, 36, 29}}, {{168, 44, 90}}, 
@@ -159,19 +159,19 @@ static const ChineseCalendarEntry chinese_calendar_data[] = {
 
 /* Look up Chinese calendar data for a given Gregorian year (which contains CNY).
    Returns NULL if out of range. */
-static const ChineseCalendarEntry *lookup_chinese_year(int year)
+static const ChineseCalendarEntry *lookupChineseYear(int year)
 {
-    int idx = year - 1800;
-    if (idx < 0 || idx >= (int)(sizeof(chinese_calendar_data) / sizeof(chinese_calendar_data[0])))
+    int index = year - 1800;
+    if (index < 0 || index >= (int)(sizeof(chineseCalendarData) / sizeof(chineseCalendarData[0])))
         return NULL;
-    return &chinese_calendar_data[idx];
+    return &chineseCalendarData[index];
 }
 
 /* ============================================================================
    Dangi (Korean lunisolar) calendar data
    ============================================================================ */
 
-static const ChineseCalendarEntry dangi_calendar_data[] = {
+static const ChineseCalendarEntry dangiCalendarData[] = {
     {{112, 181, 42}}, {{25, 88, 43}}, {{5, 80, 23}}, {{172, 164, 54}}, {{21, 148, 58}}, 
     {{252, 41, 58}}, {{35, 44, 26}}, {{13, 156, 20}}, {{116, 93, 37}}, {{27, 108, 37}}, 
     {{7, 104, 43}}, {{240, 80, 91}}, {{25, 80, 29}}, {{193, 22, 93}}, {{39, 20, 45}}, 
@@ -254,40 +254,40 @@ static const ChineseCalendarEntry dangi_calendar_data[] = {
     {{250, 173, 84}}, {{33, 52, 21}}, {{11, 180, 42}}, {{116, 169, 85}}, {{29, 168, 22}}
 };
 
-static const ChineseCalendarEntry *lookup_dangi_year(int year)
+static const ChineseCalendarEntry *lookupDangiYear(int year)
 {
-    int idx = year - 1800;
-    if (idx < 0 || idx >= (int)(sizeof(dangi_calendar_data) / sizeof(dangi_calendar_data[0])))
+    int index = year - 1800;
+    if (index < 0 || index >= (int)(sizeof(dangiCalendarData) / sizeof(dangiCalendarData[0])))
         return NULL;
-    return &dangi_calendar_data[idx];
+    return &dangiCalendarData[index];
 }
 
 /* Return the related Gregorian year for a Chinese/Dangi date.
    Returns iso_year if on/after Chinese New Year, iso_year - 1 otherwise.
    Falls back to iso_year if the year is not in the calendar data. */
-int ti_chinese_related_year(CalendarType cal, int iso_year, int iso_month, int iso_day)
+int tiChineseRelatedYear(CalendarType cal, int isoYear, int isoMonth, int isoDay)
 {
     const ChineseCalendarEntry *e;
     if (cal == CAL_DANGI)
-        e = lookup_dangi_year(iso_year);
+        e = lookupDangiYear(isoYear);
     else
-        e = lookup_chinese_year(iso_year);
-    if (e && (iso_month < cce_cny_month(e) ||
-              (iso_month == cce_cny_month(e) && iso_day < cce_cny_day(e)))) {
-        return iso_year - 1;
+        e = lookupChineseYear(isoYear);
+    if (e && (isoMonth < cceCnyMonth(e) ||
+              (isoMonth == cceCnyMonth(e) && isoDay < cceCnyDay(e)))) {
+        return isoYear - 1;
     }
-    return iso_year;
+    return isoYear;
 }
 
 /* ===== Chinese/Dangi calendar properties ===== */
 
-int64_t pdt_to_ordinal_days(int year, int month, int day)
+int64_t plainDateTimeToOrdinalDays(int year, int month, int day)
 {
     int64_t y = (int64_t)year - 1;
-    int64_t days = y * 365 + floor_div64(y, 4) - floor_div64(y, 100) + floor_div64(y, 400);
+    int64_t days = y * 365 + floorDiv64(y, 4) - floorDiv64(y, 100) + floorDiv64(y, 400);
     int i;
     for (i = 1; i < month; i++)
-        days += ti_iso_month_days[i];
+        days += tiIsoMonthDays[i];
     if (month > 2 && ((year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)))
         days++;
     days += day - 1;
@@ -296,11 +296,11 @@ int64_t pdt_to_ordinal_days(int year, int month, int day)
 
 /* Inverse of pdt_to_ordinal_days: convert ordinal day count (from 0001-01-01 = 0)
    back to year, month, day. Uses 400/100/4/1 year cycles for direct computation. */
-void pdt_from_ordinal_days(int64_t ordinal, int *year, int *month, int *day)
+void plainDateTimeFromOrdinalDays(int64_t ordinal, int *year, int *month, int *day)
 {
     int64_t r400, r100, r4, r1;
-    int64_t n400 = floor_divrem64(&r400, ordinal, 146097);
-    int64_t n100 = floor_divrem64(&r100, r400, 36524);
+    int64_t n400 = floorDivrem64(&r400, ordinal, 146097);
+    int64_t n100 = floorDivrem64(&r100, r400, 36524);
     int64_t n4, n1;
     int64_t y;
     int doy, i;
@@ -308,16 +308,16 @@ void pdt_from_ordinal_days(int64_t ordinal, int *year, int *month, int *day)
     if (n100 == 4) { n100 = 3; r100 = 36524; }
     y = 1 + n400 * 400 + n100 * 100;
 
-    n4 = floor_divrem64(&r4, r100, 1461);
+    n4 = floorDivrem64(&r4, r100, 1461);
     y += n4 * 4;
 
-    n1 = floor_divrem64(&r1, r4, 365);
+    n1 = floorDivrem64(&r1, r4, 365);
     if (n1 == 4) { n1 = 3; r1 = 365; }
     y += n1;
 
     doy = (int)r1;
     for (i = 1; i <= 12; i++) {
-        int dim = ti_iso_month_days[i];
+        int dim = tiIsoMonthDays[i];
         if (i == 2 && ((y % 4 == 0 && y % 100 != 0) || (y % 400 == 0)))
             dim = 29;
         if (doy < dim) {
@@ -336,108 +336,108 @@ void pdt_from_ordinal_days(int64_t ordinal, int *year, int *month, int *day)
 
 
 
-static int ti_calendar_is_leap_year_chinese(int year)
+static int tiCalendarIsLeapYearChinese(int year)
 {
-    const ChineseCalendarEntry *entry = lookup_chinese_year(year);
+    const ChineseCalendarEntry *entry = lookupChineseYear(year);
     if (!entry)
         return 0;
-    return cce_num_months(entry) == 13;
+    return cceNumberMonths(entry) == 13;
 }
 
-static int ti_calendar_days_in_year_chinese(int year)
+static int tiCalendarDaysInYearChinese(int year)
 {
-    const ChineseCalendarEntry *entry = lookup_chinese_year(year);
+    const ChineseCalendarEntry *entry = lookupChineseYear(year);
     int i, days = 0;
     if (!entry)
         return 365;
-    for (i = 0; i < cce_num_months(entry); i++)
-        days += cce_month_length(entry, i);
+    for (i = 0; i < cceNumberMonths(entry); i++)
+        days += cceMonthLength(entry, i);
     return days;
 }
 
-static int ti_calendar_months_in_year_chinese(int year)
+static int tiCalendarMonthsInYearChinese(int year)
 {
-    const ChineseCalendarEntry *entry = lookup_chinese_year(year);
+    const ChineseCalendarEntry *entry = lookupChineseYear(year);
     if (!entry)
         return 12;
-    return cce_num_months(entry);
+    return cceNumberMonths(entry);
 }
 
-static int ti_calendar_days_in_month_chinese(int year, int month)
+static int tiCalendarDaysInMonthChinese(int year, int month)
 {
-    const ChineseCalendarEntry *entry = lookup_chinese_year(year);
-    if (!entry || month < 1 || month > cce_num_months(entry))
+    const ChineseCalendarEntry *entry = lookupChineseYear(year);
+    if (!entry || month < 1 || month > cceNumberMonths(entry))
         return 30;
-    return cce_month_length(entry, month - 1);
+    return cceMonthLength(entry, month - 1);
 }
 
-static int ti_calendar_is_leap_year_dangi(int year)
+static int tiCalendarIsLeapYearDangi(int year)
 {
-    const ChineseCalendarEntry *entry = lookup_dangi_year(year);
+    const ChineseCalendarEntry *entry = lookupDangiYear(year);
     if (!entry)
         return 0;
-    return cce_num_months(entry) == 13;
+    return cceNumberMonths(entry) == 13;
 }
 
-static int ti_calendar_days_in_year_dangi(int year)
+static int tiCalendarDaysInYearDangi(int year)
 {
-    const ChineseCalendarEntry *entry = lookup_dangi_year(year);
+    const ChineseCalendarEntry *entry = lookupDangiYear(year);
     int i, days = 0;
     if (!entry)
         return 365;
-    for (i = 0; i < cce_num_months(entry); i++)
-        days += cce_month_length(entry, i);
+    for (i = 0; i < cceNumberMonths(entry); i++)
+        days += cceMonthLength(entry, i);
     return days;
 }
 
-static int ti_calendar_months_in_year_dangi(int year)
+static int tiCalendarMonthsInYearDangi(int year)
 {
-    const ChineseCalendarEntry *entry = lookup_dangi_year(year);
+    const ChineseCalendarEntry *entry = lookupDangiYear(year);
     if (!entry)
         return 12;
-    return cce_num_months(entry);
+    return cceNumberMonths(entry);
 }
 
-static int ti_calendar_days_in_month_dangi(int year, int month)
+static int tiCalendarDaysInMonthDangi(int year, int month)
 {
-    const ChineseCalendarEntry *entry = lookup_dangi_year(year);
-    if (!entry || month < 1 || month > cce_num_months(entry))
+    const ChineseCalendarEntry *entry = lookupDangiYear(year);
+    if (!entry || month < 1 || month > cceNumberMonths(entry))
         return 30;
-    return cce_month_length(entry, month - 1);
+    return cceMonthLength(entry, month - 1);
 }
 
 /* ===== Coptic / Ethiopic / Ethioaa ===== */
 
-static int coptic_ethiopic_is_leap(int year)
+static int copticEthiopicIsLeap(int year)
 {
     int mod = year % 4;
     if (mod < 0) mod += 4;
     return mod == 3;
 }
 
-static int coptic_ethiopic_days_in_year(int year)
+static int copticEthiopicDaysInYear(int year)
 {
-    return coptic_ethiopic_is_leap(year) ? 366 : 365;
+    return copticEthiopicIsLeap(year) ? 366 : 365;
 }
 
-static int coptic_ethiopic_months_in_year(int year)
+static int copticEthiopicMonthsInYear(int year)
 {
     (void)year;
     return 13;
 }
 
-static int coptic_ethiopic_days_in_month(int year, int month)
+static int copticEthiopicDaysInMonth(int year, int month)
 {
     if (month < 1 || month > 13)
         return 30;
     if (month < 13)
         return 30;
-    return coptic_ethiopic_is_leap(year) ? 6 : 5;
+    return copticEthiopicIsLeap(year) ? 6 : 5;
 }
 
 /* ===== Persian ===== */
 
-static int persian_is_leap(int year)
+static int persianIsLeap(int year)
 {
     int64_t rem = (25LL * year + 11) % 33;
     if (rem < 0)
@@ -445,30 +445,30 @@ static int persian_is_leap(int year)
     return rem < 8;
 }
 
-static int persian_days_in_year(int year)
+static int persianDaysInYear(int year)
 {
-    return persian_is_leap(year) ? 366 : 365;
+    return persianIsLeap(year) ? 366 : 365;
 }
 
-static int persian_months_in_year(int year)
+static int persianMonthsInYear(int year)
 {
     (void)year;
     return 12;
 }
 
-static int persian_days_in_month(int year, int month)
+static int persianDaysInMonth(int year, int month)
 {
     static const int days[] = {31, 31, 31, 31, 31, 31, 30, 30, 30, 30, 30, 29};
     if (month < 1 || month > 12)
         return 30;
-    if (month == 12 && persian_is_leap(year))
+    if (month == 12 && persianIsLeap(year))
         return 30;
     return days[month - 1];
 }
 
 /* ===== Islamic civil / tbla ===== */
 
-static int islamic_civil_is_leap(int year)
+static int islamicCivilIsLeap(int year)
 {
     int rem = year % 30;
     if (rem < 0)
@@ -478,106 +478,106 @@ static int islamic_civil_is_leap(int year)
            rem == 29;
 }
 
-static int islamic_civil_days_in_year(int year)
+static int islamicCivilDaysInYear(int year)
 {
-    return islamic_civil_is_leap(year) ? 355 : 354;
+    return islamicCivilIsLeap(year) ? 355 : 354;
 }
 
-static int islamic_civil_months_in_year(int year)
+static int islamicCivilMonthsInYear(int year)
 {
     (void)year;
     return 12;
 }
 
-static int islamic_civil_days_in_month(int year, int month)
+static int islamicCivilDaysInMonth(int year, int month)
 {
     if (month < 1 || month > 12)
         return 30;
     if (month == 12)
-        return islamic_civil_is_leap(year) ? 30 : 29;
+        return islamicCivilIsLeap(year) ? 30 : 29;
     return (month % 2 == 1) ? 30 : 29;
 }
 
 /* ===== Indian ===== */
 
-static int indian_is_leap(int year)
+static int indianIsLeap(int year)
 {
     int mod = year % 4;
     if (mod < 0) mod += 4;
     return mod == 2;
 }
 
-static int indian_days_in_year(int year)
+static int indianDaysInYear(int year)
 {
-    return indian_is_leap(year) ? 366 : 365;
+    return indianIsLeap(year) ? 366 : 365;
 }
 
-static int indian_months_in_year(int year)
+static int indianMonthsInYear(int year)
 {
     (void)year;
     return 12;
 }
 
-static int indian_days_in_month(int year, int month)
+static int indianDaysInMonth(int year, int month)
 {
     if (month < 1 || month > 12)
         return 30;
     if (month == 1)
-        return indian_is_leap(year) ? 31 : 30;
+        return indianIsLeap(year) ? 31 : 30;
     if (month <= 6)
         return 31;
     return 30;
 }
 
-static int ti_indian_to_iso(int indian_year, int indian_month, int indian_day,
-                             int *iso_y, int *iso_m, int *iso_d)
+static int tiIndianToIso(int indianYear, int indianMonth, int indianDay,
+                             int *isoY, int *isoM, int *isoDirect)
 {
-    int gyear = indian_year + 78;
-    int doy = indian_day - 1;
+    int gyear = indianYear + 78;
+    int doy = indianDay - 1;
     int ml[12] = {30, 31, 31, 31, 31, 31, 30, 30, 30, 30, 30, 30};
-    int64_t base_ord;
+    int64_t baseOrd;
     
-    if (indian_month < 1 || indian_month > 12)
+    if (indianMonth < 1 || indianMonth > 12)
         return -1;
-    if (indian_is_leap(indian_year))
+    if (indianIsLeap(indianYear))
         ml[0] = 31;
-    if (indian_day < 1 || indian_day > ml[indian_month - 1])
+    if (indianDay < 1 || indianDay > ml[indianMonth - 1])
         return -1;
     
-    for (int i = 0; i < indian_month - 1; i++)
+    for (int i = 0; i < indianMonth - 1; i++)
         doy += ml[i];
     
-    base_ord = pdt_to_ordinal_days(gyear, 3, indian_is_leap(indian_year) ? 21 : 22);
-    pdt_from_ordinal_days(base_ord + doy, iso_y, iso_m, iso_d);
+    baseOrd = plainDateTimeToOrdinalDays(gyear, 3, indianIsLeap(indianYear) ? 21 : 22);
+    plainDateTimeFromOrdinalDays(baseOrd + doy, isoY, isoM, isoDirect);
     return 0;
 }
 
-static int ti_iso_to_indian(int iso_y, int iso_m, int iso_d,
-                             int *indian_y, int *indian_m, int *indian_d)
+static int tiIsoToIndian(int isoY, int isoM, int isoDirect,
+                             int *indianY, int *indianM, int *indianDirect)
 {
-    int64_t iso_ord = pdt_to_ordinal_days(iso_y, iso_m, iso_d);
-    int candidate_y;
+    int64_t isoOrd = plainDateTimeToOrdinalDays(isoY, isoM, isoDirect);
+    int candidateY;
     
-    for (candidate_y = iso_y - 79; candidate_y <= iso_y - 77; candidate_y++) {
-        int gyear = candidate_y + 78;
-        int base_d = indian_is_leap(candidate_y) ? 21 : 22;
-        int64_t base_ord = pdt_to_ordinal_days(gyear, 3, base_d);
-        int year_len = indian_days_in_year(candidate_y);
+    for (candidateY = isoY - 79; candidateY <= isoY - 77; candidateY++) {
+        int gyear = candidateY + 78;
+        int baseDirect = indianIsLeap(candidateY) ? 21 : 22;
+        int64_t baseOrd = plainDateTimeToOrdinalDays(gyear, 3, baseDirect);
+        int yearLength = indianDaysInYear(candidateY);
         
-        if (iso_ord >= base_ord && iso_ord < base_ord + year_len) {
-            int doy = (int)(iso_ord - base_ord);
+        if (isoOrd >= baseOrd && isoOrd < baseOrd + yearLength) {
+            int doy = (int)(isoOrd - baseOrd);
             int ml[12] = {30, 31, 31, 31, 31, 31, 30, 30, 30, 30, 30, 30};
             int m;
-            if (indian_is_leap(candidate_y))
+            if (indianIsLeap(candidateY))
                 ml[0] = 31;
             for (m = 0; m < 12; m++) {
                 if (doy < ml[m])
                     break;
                 doy -= ml[m];
             }
-            *indian_y = candidate_y;
-            *indian_m = m + 1;
-            *indian_d = doy + 1;
+            *indianY = candidateY;
+            *indianM = m + 1;
+            *indianDirect = doy + 1;
             return 0;
         }
     }
@@ -586,16 +586,16 @@ static int ti_iso_to_indian(int iso_y, int iso_m, int iso_d,
 
 /* ===== Hebrew ===== */
 
-static int hebrew_is_leap(int year)
+static int hebrewIsLeap(int year)
 {
     int mod = (7 * year + 1) % 19;
     if (mod < 0) mod += 19;
     return mod < 7;
 }
 
-static int hebrew_months_in_year(int year)
+static int hebrewMonthsInYear(int year)
 {
-    return hebrew_is_leap(year) ? 13 : 12;
+    return hebrewIsLeap(year) ? 13 : 12;
 }
 
 /* Year type determines Heshvan and Kislev lengths:
@@ -604,11 +604,11 @@ static int hebrew_months_in_year(int year)
  * Complete:  Heshvan 30, Kislev 30
  */
 
-static int64_t hebrew_start_of_year(int year);
+static int64_t hebrewStartOfYear(int year);
 
-static int hebrew_days_in_year(int year)
+static int hebrewDaysInYear(int year)
 {
-    static const int hebrew_year_lengths[80] = {
+    static const int hebrewYearLengths[80] = {
         383, 354, 355, 383, 355, 354, 385, 353, 384, 355,
         355, 383, 354, 355, 385, 354, 383, 355, 354, 383,
         355, 354, 385, 353, 355, 384, 355, 383, 354, 355,
@@ -618,41 +618,41 @@ static int hebrew_days_in_year(int year)
         383, 355, 354, 383, 355, 385, 354, 353, 385, 354,
         355, 383, 354, 385, 353, 355, 384, 355, 353, 384
     };
-    static const int hebrew_year_lengths_epoch[11] = {
+    static const int hebrewYearLengthsEpoch[11] = {
         384, 355, 355, 383, 354, 355, 385, 354, 383, 355, 354
     };
     if (year >= 0 && year <= 10)
-        return hebrew_year_lengths_epoch[year];
+        return hebrewYearLengthsEpoch[year];
     if (year >= 5730 && year <= 5809)
-        return hebrew_year_lengths[year - 5730];
+        return hebrewYearLengths[year - 5730];
     /* Fallback: compute actual length from start-of-year algorithm */
-    return (int)(hebrew_start_of_year(year + 1) - hebrew_start_of_year(year));
+    return (int)(hebrewStartOfYear(year + 1) - hebrewStartOfYear(year));
 }
 
-static int hebrew_days_in_month(int year, int month)
+static int hebrewDaysInMonth(int year, int month)
 {
-    int leap = hebrew_is_leap(year);
+    int leap = hebrewIsLeap(year);
     int months = leap ? 13 : 12;
-    int days_in_year = hebrew_days_in_year(year);
-    int is_deficient, is_complete;
+    int daysInYear = hebrewDaysInYear(year);
+    int isDeficient, isComplete;
 
     if (month < 1 || month > months)
         return 30;
 
     if (leap) {
-        is_deficient = (days_in_year == 383);
-        is_complete = (days_in_year == 385);
+        isDeficient = (daysInYear == 383);
+        isComplete = (daysInYear == 385);
     } else {
-        is_deficient = (days_in_year == 353);
-        is_complete = (days_in_year == 355);
+        isDeficient = (daysInYear == 353);
+        isComplete = (daysInYear == 355);
     }
 
     if (month == 1) /* Tishri */
         return 30;
     if (month == 2) /* Heshvan */
-        return is_complete ? 30 : 29;
+        return isComplete ? 30 : 29;
     if (month == 3) /* Kislev */
-        return is_deficient ? 29 : 30;
+        return isDeficient ? 29 : 30;
     if (month == 4) /* Tevet */
         return 29;
     if (month == 5) /* Shevat */
@@ -684,7 +684,7 @@ static int hebrew_days_in_month(int year, int month)
 /* ===== Hebrew ISO conversion (based on ICU) ===== */
 
 /* Cumulative days to end of each month. Index 0 is placeholder. */
-static const int16_t hebrew_month_start[][3] = {
+static const int16_t hebrewMonthStart[][3] = {
     /* Deficient  Normal     Complete */
     {    0,          0,          0  },
     {   30,         30,         30  },
@@ -702,7 +702,7 @@ static const int16_t hebrew_month_start[][3] = {
     {  353,        354,        355  },
 };
 
-static const int16_t hebrew_leap_month_start[][3] = {
+static const int16_t hebrewLeapMonthStart[][3] = {
     /* Deficient  Normal     Complete */
     {    0,          0,          0  },
     {   30,         30,         30  },
@@ -733,72 +733,72 @@ static const int16_t hebrew_leap_month_start[][3] = {
  */
 #define HEBREW_EPOCH_OFFSET 1373428
 
-static int64_t hebrew_start_of_year(int year)
+static int64_t hebrewStartOfYear(int year)
 {
-    int64_t months = floor_div64(235LL * year - 234, 19);
+    int64_t months = floorDiv64(235LL * year - 234, 19);
     int64_t frac = months * HEBREW_MONTH_FRACT + HEBREW_BAHARAD;
-    int64_t frac_div = floor_div64(frac, HEBREW_DAY_PARTS);
-    int64_t day = months * 29 + frac_div;
+    int64_t fracDivide = floorDiv64(frac, HEBREW_DAY_PARTS);
+    int64_t day = months * 29 + fracDivide;
     int wd;
-    frac = frac - frac_div * HEBREW_DAY_PARTS;
+    frac = frac - fracDivide * HEBREW_DAY_PARTS;
     wd = (int)((day % 7 + 7) % 7);
     if (wd == 2 || wd == 4 || wd == 6) {
         day += 1;
         wd = (int)((day % 7 + 7) % 7);
-    } else if (wd == 1 && frac >= 15 * HEBREW_HOUR_PARTS + 204 && !hebrew_is_leap(year)) {
+    } else if (wd == 1 && frac >= 15 * HEBREW_HOUR_PARTS + 204 && !hebrewIsLeap(year)) {
         day += 2;
-    } else if (wd == 0 && frac >= 21 * HEBREW_HOUR_PARTS + 589 && hebrew_is_leap(year - 1)) {
+    } else if (wd == 0 && frac >= 21 * HEBREW_HOUR_PARTS + 589 && hebrewIsLeap(year - 1)) {
         day += 1;
     }
     return day;
 }
 
-static int hebrew_year_type(int year)
+static int hebrewYearType(int year)
 {
-    int len = (int)(hebrew_start_of_year(year + 1) - hebrew_start_of_year(year));
-    if (hebrew_is_leap(year))
-        len -= 30;
-    if (len == 353) return 0;
-    if (len == 355) return 2;
+    int length = (int)(hebrewStartOfYear(year + 1) - hebrewStartOfYear(year));
+    if (hebrewIsLeap(year))
+        length -= 30;
+    if (length == 353) return 0;
+    if (length == 355) return 2;
     return 1;
 }
 
-static void ti_hebrew_date_to_iso(int cal_year, int cal_month, int cal_day,
-                                  int *iso_year, int *iso_month, int *iso_day)
+static void tiHebrewDateToIso(int calendarYear, int calendarMonth, int calendarDay,
+                                  int *isoYear, int *isoMonth, int *isoDay)
 {
-    int64_t d = hebrew_start_of_year(cal_year) + cal_day - 1;
+    int64_t d = hebrewStartOfYear(calendarYear) + calendarDay - 1;
     int i;
-    int type = hebrew_year_type(cal_year);
-    for (i = 1; i < cal_month; i++)
-        d += hebrew_is_leap(cal_year) ? hebrew_leap_month_start[i][type] - hebrew_leap_month_start[i - 1][type]
-                                       : hebrew_month_start[i][type] - hebrew_month_start[i - 1][type];
-    pdt_from_ordinal_days(d - HEBREW_EPOCH_OFFSET, iso_year, iso_month, iso_day);
+    int type = hebrewYearType(calendarYear);
+    for (i = 1; i < calendarMonth; i++)
+        d += hebrewIsLeap(calendarYear) ? hebrewLeapMonthStart[i][type] - hebrewLeapMonthStart[i - 1][type]
+                                       : hebrewMonthStart[i][type] - hebrewMonthStart[i - 1][type];
+    plainDateTimeFromOrdinalDays(d - HEBREW_EPOCH_OFFSET, isoYear, isoMonth, isoDay);
 }
 
-static void ti_iso_to_hebrew_date(int iso_year, int iso_month, int iso_day,
-                                  int *cal_year, int *cal_month, int *cal_day)
+static void tiIsoToHebrewDate(int isoYear, int isoMonth, int isoDay,
+                                  int *calendarYear, int *calendarMonth, int *calendarDay)
 {
-    int64_t ordinal = pdt_to_ordinal_days(iso_year, iso_month, iso_day);
+    int64_t ordinal = plainDateTimeToOrdinalDays(isoYear, isoMonth, isoDay);
     int64_t d = ordinal + HEBREW_EPOCH_OFFSET;
     /* Estimate year using the same formula as ICU:
      * months ≈ floor(d * DAY_PARTS / MONTH_PARTS)
      * year ≈ floor((19 * months + 234) / 235) + 1
      */
-    int64_t est_months = floor_div64(d * HEBREW_DAY_PARTS, HEBREW_MONTH_PARTS);
-    int year = (int)floor_div64(19 * est_months + 234, 235) + 1;
+    int64_t estMonths = floorDiv64(d * HEBREW_DAY_PARTS, HEBREW_MONTH_PARTS);
+    int year = (int)floorDiv64(19 * estMonths + 234, 235) + 1;
     if (year < 1) year = 1;
-    while (d < hebrew_start_of_year(year)) year--;
-    while (d > hebrew_start_of_year(year + 1)) year++;
+    while (d < hebrewStartOfYear(year)) year--;
+    while (d > hebrewStartOfYear(year + 1)) year++;
     {
-        int day_of_year = (int)(d - hebrew_start_of_year(year)) + 1;
-        int type = hebrew_year_type(year);
-        int is_leap = hebrew_is_leap(year);
-        const int16_t (*table)[3] = is_leap ? hebrew_leap_month_start : hebrew_month_start;
+        int dayOfYear = (int)(d - hebrewStartOfYear(year)) + 1;
+        int type = hebrewYearType(year);
+        int is_leap = hebrewIsLeap(year);
+        const int16_t (*table)[3] = is_leap ? hebrewLeapMonthStart : hebrewMonthStart;
         int month = 0;
-        while (month < 13 && day_of_year > table[month + 1][type]) month++;
-        *cal_year = year;
-        *cal_month = month + 1;
-        *cal_day = day_of_year - table[month][type];
+        while (month < 13 && dayOfYear > table[month + 1][type]) month++;
+        *calendarYear = year;
+        *calendarMonth = month + 1;
+        *calendarDay = dayOfYear - table[month][type];
     }
 }
 
@@ -809,7 +809,7 @@ static void ti_iso_to_hebrew_date(int iso_year, int iso_month, int iso_day,
 #define UMALQURA_YEAR_START 1300
 #define UMALQURA_YEAR_END   1600
 
-static const int16_t umalqura_year_lengths[301] = {
+static const int16_t umalquraYearLengths[301] = {
     0x0AAA, 0x0D54, 0x0EC9, 0x06D4, 0x06EA, 0x036C, 0x0AAD, 0x0555,
     0x06A9, 0x0792, 0x0BA9, 0x05D4, 0x0ADA, 0x055C, 0x0D2D, 0x0695,
     0x074A, 0x0B54, 0x0B6A, 0x05AD, 0x04AE, 0x0A4F, 0x0517, 0x068B,
@@ -850,7 +850,7 @@ static const int16_t umalqura_year_lengths[301] = {
     0x0695, 0x06AA, 0x0AD6, 0x055D, 0x029D,
 };
 
-static const int32_t umalqura_year_starts[302] = {
+static const int32_t umalquraYearStarts[302] = {
     460322, 460676, 461030, 461385, 461739, 462094, 462448, 462803,
     463157, 463511, 463865, 464220, 464574, 464929, 465283, 465638,
     465992, 466346, 466700, 467055, 467410, 467764, 468119, 468473,
@@ -891,95 +891,95 @@ static const int32_t umalqura_year_starts[302] = {
     565215, 565569, 565923, 566278, 566633, 566987
 };
 
-static int umalqura_in_range(int year)
+static int umalquraInRange(int year)
 {
     return year >= UMALQURA_YEAR_START && year <= UMALQURA_YEAR_END;
 }
 
-static int umalqura_month_length(int year_idx, int month)
+static int umalquraMonthLength(int yearIndex, int month)
 {
-    int val = umalqura_year_lengths[year_idx];
-    int bit = (val >> (11 - (month - 1))) & 1;
+    int value = umalquraYearLengths[yearIndex];
+    int bit = (value >> (11 - (month - 1))) & 1;
     return bit ? 30 : 29;
 }
 
-static int islamic_umalqura_is_leap(int year)
+static int islamicUmalquraIsLeap(int year)
 {
-    int idx;
-    if (!umalqura_in_range(year))
-        return islamic_civil_is_leap(year);
-    idx = year - UMALQURA_YEAR_START;
-    return umalqura_month_length(idx, 1) + umalqura_month_length(idx, 2) +
-           umalqura_month_length(idx, 3) + umalqura_month_length(idx, 4) +
-           umalqura_month_length(idx, 5) + umalqura_month_length(idx, 6) +
-           umalqura_month_length(idx, 7) + umalqura_month_length(idx, 8) +
-           umalqura_month_length(idx, 9) + umalqura_month_length(idx, 10) +
-           umalqura_month_length(idx, 11) + umalqura_month_length(idx, 12) == 355;
+    int index;
+    if (!umalquraInRange(year))
+        return islamicCivilIsLeap(year);
+    index = year - UMALQURA_YEAR_START;
+    return umalquraMonthLength(index, 1) + umalquraMonthLength(index, 2) +
+           umalquraMonthLength(index, 3) + umalquraMonthLength(index, 4) +
+           umalquraMonthLength(index, 5) + umalquraMonthLength(index, 6) +
+           umalquraMonthLength(index, 7) + umalquraMonthLength(index, 8) +
+           umalquraMonthLength(index, 9) + umalquraMonthLength(index, 10) +
+           umalquraMonthLength(index, 11) + umalquraMonthLength(index, 12) == 355;
 }
 
-static int islamic_umalqura_days_in_year(int year)
+static int islamicUmalquraDaysInYear(int year)
 {
-    int idx;
-    if (!umalqura_in_range(year))
-        return islamic_civil_days_in_year(year);
-    idx = year - UMALQURA_YEAR_START;
-    return umalqura_month_length(idx, 1) + umalqura_month_length(idx, 2) +
-           umalqura_month_length(idx, 3) + umalqura_month_length(idx, 4) +
-           umalqura_month_length(idx, 5) + umalqura_month_length(idx, 6) +
-           umalqura_month_length(idx, 7) + umalqura_month_length(idx, 8) +
-           umalqura_month_length(idx, 9) + umalqura_month_length(idx, 10) +
-           umalqura_month_length(idx, 11) + umalqura_month_length(idx, 12);
+    int index;
+    if (!umalquraInRange(year))
+        return islamicCivilDaysInYear(year);
+    index = year - UMALQURA_YEAR_START;
+    return umalquraMonthLength(index, 1) + umalquraMonthLength(index, 2) +
+           umalquraMonthLength(index, 3) + umalquraMonthLength(index, 4) +
+           umalquraMonthLength(index, 5) + umalquraMonthLength(index, 6) +
+           umalquraMonthLength(index, 7) + umalquraMonthLength(index, 8) +
+           umalquraMonthLength(index, 9) + umalquraMonthLength(index, 10) +
+           umalquraMonthLength(index, 11) + umalquraMonthLength(index, 12);
 }
 
-static int islamic_umalqura_months_in_year(int year)
+static int islamicUmalquraMonthsInYear(int year)
 {
     (void)year;
     return 12;
 }
 
-static int islamic_umalqura_days_in_month(int year, int month)
+static int islamicUmalquraDaysInMonth(int year, int month)
 {
-    int idx;
-    if (!umalqura_in_range(year))
-        return islamic_civil_days_in_month(year, month);
+    int index;
+    if (!umalquraInRange(year))
+        return islamicCivilDaysInMonth(year, month);
     if (month < 1 || month > 12)
         return 29;
-    idx = year - UMALQURA_YEAR_START;
-    return umalqura_month_length(idx, month);
+    index = year - UMALQURA_YEAR_START;
+    return umalquraMonthLength(index, month);
 }
 
 /* ===== Islamic civil <-> ISO conversion ===== */
 #define ISLAMIC_CIVIL_EPOCH_ORDINAL 227014
 
-static int64_t islamic_civil_month_start(int year, int month)
+static int64_t islamicCivilMonthStart(int year, int month)
 {
-    return (59LL * month + 1) / 2 + 354LL * (year - 1) + floor_div64(11LL * year + 3, 30);
+    return (59LL * month + 1) / 2 + 354LL * (year - 1) + floorDiv64(11LL * year + 3, 30);
 }
 
-static void ti_islamic_civil_to_iso(int year, int month, int day, int *iso_year, int *iso_month, int *iso_day)
+static void tiIslamicCivilToIso(int year, int month, int day, int *isoYear, int *isoMonth, int *isoDay)
 {
-    int64_t days_from_epoch = islamic_civil_month_start(year, month - 1) + (day - 1);
-    pdt_from_ordinal_days(ISLAMIC_CIVIL_EPOCH_ORDINAL + days_from_epoch, iso_year, iso_month, iso_day);
+    int64_t daysFromEpoch = islamicCivilMonthStart(year, month - 1) + (day - 1);
+    plainDateTimeFromOrdinalDays(ISLAMIC_CIVIL_EPOCH_ORDINAL + daysFromEpoch, isoYear, isoMonth, isoDay);
 }
 
-static void ti_iso_to_islamic_civil(int iso_year, int iso_month, int iso_day, int *year, int *month, int *day)
+static void tiIsoToIslamicCivil(int isoYear, int isoMonth, int isoDay, int *year, int *month, int *day)
 {
-    int64_t ordinal = pdt_to_ordinal_days(iso_year, iso_month, iso_day);
+    int64_t ordinal = plainDateTimeToOrdinalDays(isoYear, isoMonth, isoDay);
     int64_t days = ordinal - ISLAMIC_CIVIL_EPOCH_ORDINAL;
-    int y = (int)floor_div64(30 * days + 10646, 10631);
-    int64_t yd = islamic_civil_month_start(y, 0);
+    int y = (int)floorDiv64(30 * days + 10646, 10631);
+    int64_t yd = islamicCivilMonthStart(y, 0);
     while (yd > days) {
         y--;
-        yd = islamic_civil_month_start(y, 0);
+        yd = islamicCivilMonthStart(y, 0);
     }
-    while (yd + (islamic_civil_is_leap(y) ? 355 : 354) <= days) {
+    while (yd + (islamicCivilIsLeap(y) ? 355 : 354) <= days) {
         y++;
-        yd = islamic_civil_month_start(y, 0);
+        yd = islamicCivilMonthStart(y, 0);
     }
     int doy = (int)(days - yd);
     int m = 0;
-    while (m < 11 && doy >= islamic_civil_days_in_month(y, m + 1)) {
-        doy -= islamic_civil_days_in_month(y, m + 1);
+    while (m < 11 && doy >= islamicCivilDaysInMonth(y, m + 1)) {
+        doy -= islamicCivilDaysInMonth(y, m + 1);
         m++;
     }
     *year = y;
@@ -990,30 +990,30 @@ static void ti_iso_to_islamic_civil(int iso_year, int iso_month, int iso_day, in
 /* ===== Islamic tbla <-> ISO conversion ===== */
 #define ISLAMIC_TBLA_EPOCH_ORDINAL 227013
 
-static void ti_islamic_tbla_to_iso(int year, int month, int day, int *iso_year, int *iso_month, int *iso_day)
+static void tiIslamicTblaToIso(int year, int month, int day, int *isoYear, int *isoMonth, int *isoDay)
 {
-    int64_t days_from_epoch = islamic_civil_month_start(year, month - 1) + (day - 1);
-    pdt_from_ordinal_days(ISLAMIC_TBLA_EPOCH_ORDINAL + days_from_epoch, iso_year, iso_month, iso_day);
+    int64_t daysFromEpoch = islamicCivilMonthStart(year, month - 1) + (day - 1);
+    plainDateTimeFromOrdinalDays(ISLAMIC_TBLA_EPOCH_ORDINAL + daysFromEpoch, isoYear, isoMonth, isoDay);
 }
 
-static void ti_iso_to_islamic_tbla(int iso_year, int iso_month, int iso_day, int *year, int *month, int *day)
+static void tiIsoToIslamicTbla(int isoYear, int isoMonth, int isoDay, int *year, int *month, int *day)
 {
-    int64_t ordinal = pdt_to_ordinal_days(iso_year, iso_month, iso_day);
+    int64_t ordinal = plainDateTimeToOrdinalDays(isoYear, isoMonth, isoDay);
     int64_t days = ordinal - ISLAMIC_TBLA_EPOCH_ORDINAL;
-    int y = (int)floor_div64(30 * days + 10646, 10631);
-    int64_t yd = islamic_civil_month_start(y, 0);
+    int y = (int)floorDiv64(30 * days + 10646, 10631);
+    int64_t yd = islamicCivilMonthStart(y, 0);
     while (yd > days) {
         y--;
-        yd = islamic_civil_month_start(y, 0);
+        yd = islamicCivilMonthStart(y, 0);
     }
-    while (yd + (islamic_civil_is_leap(y) ? 355 : 354) <= days) {
+    while (yd + (islamicCivilIsLeap(y) ? 355 : 354) <= days) {
         y++;
-        yd = islamic_civil_month_start(y, 0);
+        yd = islamicCivilMonthStart(y, 0);
     }
     int doy = (int)(days - yd);
     int m = 0;
-    while (m < 11 && doy >= islamic_civil_days_in_month(y, m + 1)) {
-        doy -= islamic_civil_days_in_month(y, m + 1);
+    while (m < 11 && doy >= islamicCivilDaysInMonth(y, m + 1)) {
+        doy -= islamicCivilDaysInMonth(y, m + 1);
         m++;
     }
     *year = y;
@@ -1021,51 +1021,51 @@ static void ti_iso_to_islamic_tbla(int iso_year, int iso_month, int iso_day, int
     *day = doy + 1;
 }
 
-static void ti_islamic_umalqura_to_iso(int year, int month, int day, int *iso_year, int *iso_month, int *iso_day)
+static void tiIslamicUmalquraToIso(int year, int month, int day, int *isoYear, int *isoMonth, int *isoDay)
 {
-    if (umalqura_in_range(year)) {
-        int idx = year - UMALQURA_YEAR_START;
-        int64_t days_from_epoch = umalqura_year_starts[idx];
+    if (umalquraInRange(year)) {
+        int index = year - UMALQURA_YEAR_START;
+        int64_t daysFromEpoch = umalquraYearStarts[index];
         int m;
         for (m = 1; m < month; m++)
-            days_from_epoch += umalqura_month_length(idx, m);
-        days_from_epoch += (day - 1);
-        pdt_from_ordinal_days(ISLAMIC_CIVIL_EPOCH_ORDINAL + days_from_epoch, iso_year, iso_month, iso_day);
+            daysFromEpoch += umalquraMonthLength(index, m);
+        daysFromEpoch += (day - 1);
+        plainDateTimeFromOrdinalDays(ISLAMIC_CIVIL_EPOCH_ORDINAL + daysFromEpoch, isoYear, isoMonth, isoDay);
     } else {
         /* Fallback to civil outside table range */
-        ti_islamic_civil_to_iso(year, month, day, iso_year, iso_month, iso_day);
+        tiIslamicCivilToIso(year, month, day, isoYear, isoMonth, isoDay);
     }
 }
 
-static void ti_iso_to_islamic_umalqura(int iso_year, int iso_month, int iso_day, int *year, int *month, int *day)
+static void tiIsoToIslamicUmalqura(int isoYear, int isoMonth, int isoDay, int *year, int *month, int *day)
 {
-    int64_t ordinal = pdt_to_ordinal_days(iso_year, iso_month, iso_day);
+    int64_t ordinal = plainDateTimeToOrdinalDays(isoYear, isoMonth, isoDay);
     int64_t days = ordinal - ISLAMIC_CIVIL_EPOCH_ORDINAL;
-    int y, idx;
+    int y, index;
     /* Check if within table range */
-    if (days >= umalqura_year_starts[0] && days < umalqura_year_starts[301]) {
+    if (days >= umalquraYearStarts[0] && days < umalquraYearStarts[301]) {
         /* Binary search for year */
         int lo = 0, hi = 300;
         while (lo < hi) {
             int mid = lo + (hi - lo + 1) / 2;
-            if (umalqura_year_starts[mid] <= days)
+            if (umalquraYearStarts[mid] <= days)
                 lo = mid;
             else
                 hi = mid - 1;
         }
         y = UMALQURA_YEAR_START + lo;
-        idx = lo;
+        index = lo;
     } else {
         /* Fallback to civil */
-        ti_iso_to_islamic_civil(iso_year, iso_month, iso_day, year, month, day);
+        tiIsoToIslamicCivil(isoYear, isoMonth, isoDay, year, month, day);
         return;
     }
     {
-        int64_t yd = umalqura_year_starts[idx];
+        int64_t yd = umalquraYearStarts[index];
         int doy = (int)(days - yd);
         int m = 0;
         while (m < 11) {
-            int mlen = umalqura_month_length(idx, m + 1);
+            int mlen = umalquraMonthLength(index, m + 1);
             if (doy < mlen)
                 break;
             doy -= mlen;
@@ -1082,18 +1082,18 @@ static void ti_iso_to_islamic_umalqura(int iso_year, int iso_month, int iso_day,
 /* Coptic epoch: Thout 1, year 1 = August 29, 284 CE = ordinal 103604 */
 #define COPTIC_EPOCH_ORDINAL 103604
 
-static void ti_coptic_to_iso(int year, int month, int day, int *iso_year, int *iso_month, int *iso_day)
+static void tiCopticToIso(int year, int month, int day, int *isoYear, int *isoMonth, int *isoDay)
 {
-    int64_t ordinal = COPTIC_EPOCH_ORDINAL + 365 * (int64_t)(year - 1) + floor_div64(year, 4) + 30 * (month - 1) + (day - 1);
-    pdt_from_ordinal_days(ordinal, iso_year, iso_month, iso_day);
+    int64_t ordinal = COPTIC_EPOCH_ORDINAL + 365 * (int64_t)(year - 1) + floorDiv64(year, 4) + 30 * (month - 1) + (day - 1);
+    plainDateTimeFromOrdinalDays(ordinal, isoYear, isoMonth, isoDay);
 }
 
-static void ti_iso_to_coptic(int iso_year, int iso_month, int iso_day, int *year, int *month, int *day)
+static void tiIsoToCoptic(int isoYear, int isoMonth, int isoDay, int *year, int *month, int *day)
 {
-    int64_t ordinal = pdt_to_ordinal_days(iso_year, iso_month, iso_day);
-    int64_t coptic_ordinal = ordinal - COPTIC_EPOCH_ORDINAL;
-    int64_t q = floor_div64(coptic_ordinal, 1461);
-    int64_t r = coptic_ordinal - q * 1461;
+    int64_t ordinal = plainDateTimeToOrdinalDays(isoYear, isoMonth, isoDay);
+    int64_t copticOrdinal = ordinal - COPTIC_EPOCH_ORDINAL;
+    int64_t q = floorDiv64(copticOrdinal, 1461);
+    int64_t r = copticOrdinal - q * 1461;
     int n;
     if (r < 365) n = 0;
     else if (r < 730) n = 1;
@@ -1101,8 +1101,8 @@ static void ti_iso_to_coptic(int iso_year, int iso_month, int iso_day, int *year
     else n = 3;
     *year = (int)(4 * q + n + 1);
     {
-        int64_t rd_year_start = 365 * (*year - 1) + floor_div64(*year, 4);
-        int64_t remaining = coptic_ordinal - rd_year_start;
+        int64_t rdYearStart = 365 * (*year - 1) + floorDiv64(*year, 4);
+        int64_t remaining = copticOrdinal - rdYearStart;
         if (month)
             *month = (int)(remaining / 30 + 1);
         if (day)
@@ -1113,18 +1113,18 @@ static void ti_iso_to_coptic(int iso_year, int iso_month, int iso_day, int *year
 /* Ethiopic epoch: Maskaram 1, year 1 = August 27, 8 CE = ordinal 2795 */
 #define ETHIOPIC_EPOCH_ORDINAL 2795
 
-static void ti_ethiopic_to_iso(int year, int month, int day, int *iso_year, int *iso_month, int *iso_day)
+static void tiEthiopicToIso(int year, int month, int day, int *isoYear, int *isoMonth, int *isoDay)
 {
-    int64_t ordinal = ETHIOPIC_EPOCH_ORDINAL + 365 * (int64_t)(year - 1) + floor_div64(year, 4) + 30 * (month - 1) + (day - 1);
-    pdt_from_ordinal_days(ordinal, iso_year, iso_month, iso_day);
+    int64_t ordinal = ETHIOPIC_EPOCH_ORDINAL + 365 * (int64_t)(year - 1) + floorDiv64(year, 4) + 30 * (month - 1) + (day - 1);
+    plainDateTimeFromOrdinalDays(ordinal, isoYear, isoMonth, isoDay);
 }
 
-static void ti_iso_to_ethiopic(int iso_year, int iso_month, int iso_day, int *year, int *month, int *day)
+static void tiIsoToEthiopic(int isoYear, int isoMonth, int isoDay, int *year, int *month, int *day)
 {
-    int64_t ordinal = pdt_to_ordinal_days(iso_year, iso_month, iso_day);
-    int64_t ethiopic_ordinal = ordinal - ETHIOPIC_EPOCH_ORDINAL;
-    int64_t q = floor_div64(ethiopic_ordinal, 1461);
-    int64_t r = ethiopic_ordinal - q * 1461;
+    int64_t ordinal = plainDateTimeToOrdinalDays(isoYear, isoMonth, isoDay);
+    int64_t ethiopicOrdinal = ordinal - ETHIOPIC_EPOCH_ORDINAL;
+    int64_t q = floorDiv64(ethiopicOrdinal, 1461);
+    int64_t r = ethiopicOrdinal - q * 1461;
     int n;
     if (r < 365) n = 0;
     else if (r < 730) n = 1;
@@ -1132,8 +1132,8 @@ static void ti_iso_to_ethiopic(int iso_year, int iso_month, int iso_day, int *ye
     else n = 3;
     *year = (int)(4 * q + n + 1);
     {
-        int64_t rd_year_start = 365 * (*year - 1) + floor_div64(*year, 4);
-        int64_t remaining = ethiopic_ordinal - rd_year_start;
+        int64_t rdYearStart = 365 * (*year - 1) + floorDiv64(*year, 4);
+        int64_t remaining = ethiopicOrdinal - rdYearStart;
         if (month)
             *month = (int)(remaining / 30 + 1);
         if (day)
@@ -1141,100 +1141,100 @@ static void ti_iso_to_ethiopic(int iso_year, int iso_month, int iso_day, int *ye
     }
 }
 
-static void ti_ethioaa_to_iso(int year, int month, int day, int *iso_year, int *iso_month, int *iso_day)
+static void tiEthioaaToIso(int year, int month, int day, int *isoYear, int *isoMonth, int *isoDay)
 {
-    ti_ethiopic_to_iso(year - 5500, month, day, iso_year, iso_month, iso_day);
+    tiEthiopicToIso(year - 5500, month, day, isoYear, isoMonth, isoDay);
 }
 
-static void ti_iso_to_ethioaa(int iso_year, int iso_month, int iso_day, int *year, int *month, int *day)
+static void tiIsoToEthioaa(int isoYear, int isoMonth, int isoDay, int *year, int *month, int *day)
 {
-    ti_iso_to_ethiopic(iso_year, iso_month, iso_day, year, month, day);
+    tiIsoToEthiopic(isoYear, isoMonth, isoDay, year, month, day);
     *year += 5500;
 }
 
 /* Persian epoch: 1 Farvardin 1 AP = March 21, 622 CE = ordinal 226894 */
 #define PERSIAN_EPOCH_ORDINAL 226894
 
-static void ti_persian_to_iso(int year, int month, int day, int *iso_year, int *iso_month, int *iso_day)
+static void tiPersianToIso(int year, int month, int day, int *isoYear, int *isoMonth, int *isoDay)
 {
-    static const int num_days[12] = {0, 31, 62, 93, 124, 155, 186, 216, 246, 276, 306, 336};
-    int64_t days_from_epoch = 365LL * (year - 1) + floor_div64(8LL * year + 21, 33);
+    static const int numberDays[12] = {0, 31, 62, 93, 124, 155, 186, 216, 246, 276, 306, 336};
+    int64_t daysFromEpoch = 365LL * (year - 1) + floorDiv64(8LL * year + 21, 33);
     if (month > 1)
-        days_from_epoch += num_days[month - 1];
-    days_from_epoch += day - 1;
-    pdt_from_ordinal_days(PERSIAN_EPOCH_ORDINAL + days_from_epoch, iso_year, iso_month, iso_day);
+        daysFromEpoch += numberDays[month - 1];
+    daysFromEpoch += day - 1;
+    plainDateTimeFromOrdinalDays(PERSIAN_EPOCH_ORDINAL + daysFromEpoch, isoYear, isoMonth, isoDay);
 }
 
-static void ti_iso_to_persian(int iso_year, int iso_month, int iso_day, int *year, int *month, int *day)
+static void tiIsoToPersian(int isoYear, int isoMonth, int isoDay, int *year, int *month, int *day)
 {
-    static const int num_days[12] = {0, 31, 62, 93, 124, 155, 186, 216, 246, 276, 306, 336};
-    int64_t ordinal = pdt_to_ordinal_days(iso_year, iso_month, iso_day);
+    static const int numberDays[12] = {0, 31, 62, 93, 124, 155, 186, 216, 246, 276, 306, 336};
+    int64_t ordinal = plainDateTimeToOrdinalDays(isoYear, isoMonth, isoDay);
     int64_t days = ordinal - PERSIAN_EPOCH_ORDINAL;
-    int64_t y = floor_div64(33LL * days + 3, 12053) + 1;
-    int64_t farvardin1 = 365LL * (y - 1) + floor_div64(8LL * y + 21, 33);
-    int64_t day_of_year = days - farvardin1;
-    if (day_of_year == 365 && !persian_is_leap((int)y)) {
+    int64_t y = floorDiv64(33LL * days + 3, 12053) + 1;
+    int64_t farvardin1 = 365LL * (y - 1) + floorDiv64(8LL * y + 21, 33);
+    int64_t dayOfYear = days - farvardin1;
+    if (dayOfYear == 365 && !persianIsLeap((int)y)) {
         y++;
-        farvardin1 = 365LL * (y - 1) + floor_div64(8LL * y + 21, 33);
-        day_of_year = days - farvardin1;
+        farvardin1 = 365LL * (y - 1) + floorDiv64(8LL * y + 21, 33);
+        dayOfYear = days - farvardin1;
     }
     int64_t m;
-    if (day_of_year < 216) {
-        m = day_of_year / 31;
+    if (dayOfYear < 216) {
+        m = dayOfYear / 31;
     } else {
-        m = (day_of_year - 6) / 30;
+        m = (dayOfYear - 6) / 30;
     }
     *year = (int)y;
     *month = (int)(m + 1);
-    *day = (int)(day_of_year - num_days[m] + 1);
+    *day = (int)(dayOfYear - numberDays[m] + 1);
 }
 
 /* Chinese/Dangi date <-> ISO conversion using precomputed tables */
-static int ti_chinese_date_to_iso(int cal_year, int cal_month, int cal_day,
-                                  int *iso_year, int *iso_month, int *iso_day,
+static int tiChineseDateToIso(int calendarYear, int calendarMonth, int calendarDay,
+                                  int *isoYear, int *isoMonth, int *isoDay,
                                   const ChineseCalendarEntry *data, int count)
 {
     const ChineseCalendarEntry *e;
-    int64_t ny_ordinal, target_ordinal;
-    int doy = cal_day;
+    int64_t nyOrdinal, targetOrdinal;
+    int doy = calendarDay;
     int i;
-    int idx = cal_year - 1800;
-    if (idx < 0 || idx >= count)
+    int index = calendarYear - 1800;
+    if (index < 0 || index >= count)
         return -1;
-    e = &data[idx];
-    if (cal_month < 1 || cal_month > cce_num_months(e) || cal_day < 1 || cal_day > cce_month_length(e, cal_month - 1))
+    e = &data[index];
+    if (calendarMonth < 1 || calendarMonth > cceNumberMonths(e) || calendarDay < 1 || calendarDay > cceMonthLength(e, calendarMonth - 1))
         return -1;
-    ny_ordinal = pdt_to_ordinal_days(cal_year, cce_cny_month(e), cce_cny_day(e));
-    for (i = 0; i < cal_month - 1; i++)
-        doy += cce_month_length(e, i);
-    target_ordinal = ny_ordinal + doy - 1;
-    pdt_from_ordinal_days(target_ordinal, iso_year, iso_month, iso_day);
+    nyOrdinal = plainDateTimeToOrdinalDays(calendarYear, cceCnyMonth(e), cceCnyDay(e));
+    for (i = 0; i < calendarMonth - 1; i++)
+        doy += cceMonthLength(e, i);
+    targetOrdinal = nyOrdinal + doy - 1;
+    plainDateTimeFromOrdinalDays(targetOrdinal, isoYear, isoMonth, isoDay);
     return 0;
 }
 
-static int ti_iso_to_chinese_date(int iso_year, int iso_month, int iso_day,
-                                  int *cal_year, int *cal_month, int *cal_day,
+static int tiIsoToChineseDate(int isoYear, int isoMonth, int isoDay,
+                                  int *calendarYear, int *calendarMonth, int *calendarDay,
                                   const ChineseCalendarEntry *data, int count)
 {
-    int64_t target_ordinal = pdt_to_ordinal_days(iso_year, iso_month, iso_day);
+    int64_t targetOrdinal = plainDateTimeToOrdinalDays(isoYear, isoMonth, isoDay);
     int i;
     for (i = 0; i < count; i++) {
         const ChineseCalendarEntry *e = &data[i];
-        int64_t ny_ordinal = pdt_to_ordinal_days(1800 + i, cce_cny_month(e), cce_cny_day(e));
-        int days_in_year = 0;
+        int64_t nyOrdinal = plainDateTimeToOrdinalDays(1800 + i, cceCnyMonth(e), cceCnyDay(e));
+        int daysInYear = 0;
         int j;
-        for (j = 0; j < cce_num_months(e); j++)
-            days_in_year += cce_month_length(e, j);
-        if (target_ordinal >= ny_ordinal && target_ordinal < ny_ordinal + days_in_year) {
-            int doy = (int)(target_ordinal - ny_ordinal) + 1;
+        for (j = 0; j < cceNumberMonths(e); j++)
+            daysInYear += cceMonthLength(e, j);
+        if (targetOrdinal >= nyOrdinal && targetOrdinal < nyOrdinal + daysInYear) {
+            int doy = (int)(targetOrdinal - nyOrdinal) + 1;
             int month = 1;
-            while (month <= cce_num_months(e) && doy > cce_month_length(e, month - 1)) {
-                doy -= cce_month_length(e, month - 1);
+            while (month <= cceNumberMonths(e) && doy > cceMonthLength(e, month - 1)) {
+                doy -= cceMonthLength(e, month - 1);
                 month++;
             }
-            *cal_year = 1800 + i;
-            *cal_month = month;
-            *cal_day = doy;
+            *calendarYear = 1800 + i;
+            *calendarMonth = month;
+            *calendarDay = doy;
             return 0;
         }
     }
@@ -1242,237 +1242,237 @@ static int ti_iso_to_chinese_date(int iso_year, int iso_month, int iso_day,
 }
 
 /* CalendarDateToISO: convert calendar year/month/day to ISO year/month/day */
-int ti_calendar_date_to_iso(CalendarType cal, int cal_year, int cal_month, int cal_day,
-                            int *iso_year, int *iso_month, int *iso_day)
+int tiCalendarDateToIso(CalendarType cal, int calendarYear, int calendarMonth, int calendarDay,
+                            int *isoYear, int *isoMonth, int *isoDay)
 {
     switch (cal) {
     case CAL_ISO8601:
     case CAL_GREGORY:
     case CAL_JAPANESE:
-        *iso_year = cal_year;
-        *iso_month = cal_month;
-        *iso_day = cal_day;
+        *isoYear = calendarYear;
+        *isoMonth = calendarMonth;
+        *isoDay = calendarDay;
         return 0;
     case CAL_BUDDHIST:
-        *iso_year = cal_year - 543;
-        *iso_month = cal_month;
-        *iso_day = cal_day;
+        *isoYear = calendarYear - 543;
+        *isoMonth = calendarMonth;
+        *isoDay = calendarDay;
         return 0;
     case CAL_ROC:
-        *iso_year = cal_year + 1911;
-        *iso_month = cal_month;
-        *iso_day = cal_day;
+        *isoYear = calendarYear + 1911;
+        *isoMonth = calendarMonth;
+        *isoDay = calendarDay;
         return 0;
     case CAL_COPTIC:
-        ti_coptic_to_iso(cal_year, cal_month, cal_day, iso_year, iso_month, iso_day);
+        tiCopticToIso(calendarYear, calendarMonth, calendarDay, isoYear, isoMonth, isoDay);
         return 0;
     case CAL_ETHIOPIC:
-        ti_ethiopic_to_iso(cal_year, cal_month, cal_day, iso_year, iso_month, iso_day);
+        tiEthiopicToIso(calendarYear, calendarMonth, calendarDay, isoYear, isoMonth, isoDay);
         return 0;
     case CAL_ETHIOAA:
-        ti_ethioaa_to_iso(cal_year, cal_month, cal_day, iso_year, iso_month, iso_day);
+        tiEthioaaToIso(calendarYear, calendarMonth, calendarDay, isoYear, isoMonth, isoDay);
         return 0;
     case CAL_HEBREW:
-        ti_hebrew_date_to_iso(cal_year, cal_month, cal_day, iso_year, iso_month, iso_day);
+        tiHebrewDateToIso(calendarYear, calendarMonth, calendarDay, isoYear, isoMonth, isoDay);
         return 0;
     case CAL_PERSIAN:
-        ti_persian_to_iso(cal_year, cal_month, cal_day, iso_year, iso_month, iso_day);
+        tiPersianToIso(calendarYear, calendarMonth, calendarDay, isoYear, isoMonth, isoDay);
         return 0;
     case CAL_ISLAMIC_CIVIL:
-        ti_islamic_civil_to_iso(cal_year, cal_month, cal_day, iso_year, iso_month, iso_day);
+        tiIslamicCivilToIso(calendarYear, calendarMonth, calendarDay, isoYear, isoMonth, isoDay);
         return 0;
     case CAL_ISLAMIC_TBLA:
-        ti_islamic_tbla_to_iso(cal_year, cal_month, cal_day, iso_year, iso_month, iso_day);
+        tiIslamicTblaToIso(calendarYear, calendarMonth, calendarDay, isoYear, isoMonth, isoDay);
         return 0;
     case CAL_ISLAMIC_UMALQURA:
-        ti_islamic_umalqura_to_iso(cal_year, cal_month, cal_day, iso_year, iso_month, iso_day);
+        tiIslamicUmalquraToIso(calendarYear, calendarMonth, calendarDay, isoYear, isoMonth, isoDay);
         return 0;
     case CAL_INDIAN:
-        return ti_indian_to_iso(cal_year, cal_month, cal_day, iso_year, iso_month, iso_day);
+        return tiIndianToIso(calendarYear, calendarMonth, calendarDay, isoYear, isoMonth, isoDay);
     case CAL_CHINESE:
-        if (ti_chinese_date_to_iso(cal_year, cal_month, cal_day, iso_year, iso_month, iso_day,
-                                    chinese_calendar_data,
-                                    sizeof(chinese_calendar_data) / sizeof(chinese_calendar_data[0])) == 0)
+        if (tiChineseDateToIso(calendarYear, calendarMonth, calendarDay, isoYear, isoMonth, isoDay,
+                                    chineseCalendarData,
+                                    sizeof(chineseCalendarData) / sizeof(chineseCalendarData[0])) == 0)
             return 0;
         break;
     case CAL_DANGI:
-        if (ti_chinese_date_to_iso(cal_year, cal_month, cal_day, iso_year, iso_month, iso_day,
-                                    dangi_calendar_data,
-                                    sizeof(dangi_calendar_data) / sizeof(dangi_calendar_data[0])) == 0)
+        if (tiChineseDateToIso(calendarYear, calendarMonth, calendarDay, isoYear, isoMonth, isoDay,
+                                    dangiCalendarData,
+                                    sizeof(dangiCalendarData) / sizeof(dangiCalendarData[0])) == 0)
             return 0;
         break;
     default:
         break;
     }
     /* Fallback: treat calendar date as ISO date (old behavior) */
-    *iso_year = cal_year;
-    *iso_month = cal_month;
-    *iso_day = cal_day;
+    *isoYear = calendarYear;
+    *isoMonth = calendarMonth;
+    *isoDay = calendarDay;
     return 0;
 }
 
 /* ISOToCalendarDate: convert ISO year/month/day to calendar year/month/day */
-int ti_iso_to_calendar_date(CalendarType cal, int iso_year, int iso_month, int iso_day,
-                            int *cal_year, int *cal_month, int *cal_day)
+int tiIsoToCalendarDate(CalendarType cal, int isoYear, int isoMonth, int isoDay,
+                            int *calendarYear, int *calendarMonth, int *calendarDay)
 {
     switch (cal) {
     case CAL_ISO8601:
     case CAL_GREGORY:
     case CAL_JAPANESE:
-        *cal_year = iso_year;
-        *cal_month = iso_month;
-        *cal_day = iso_day;
+        *calendarYear = isoYear;
+        *calendarMonth = isoMonth;
+        *calendarDay = isoDay;
         return 0;
     case CAL_BUDDHIST:
-        *cal_year = iso_year + 543;
-        *cal_month = iso_month;
-        *cal_day = iso_day;
+        *calendarYear = isoYear + 543;
+        *calendarMonth = isoMonth;
+        *calendarDay = isoDay;
         return 0;
     case CAL_ROC:
-        *cal_year = iso_year - 1911;
-        *cal_month = iso_month;
-        *cal_day = iso_day;
+        *calendarYear = isoYear - 1911;
+        *calendarMonth = isoMonth;
+        *calendarDay = isoDay;
         return 0;
     case CAL_COPTIC:
-        ti_iso_to_coptic(iso_year, iso_month, iso_day, cal_year, cal_month, cal_day);
+        tiIsoToCoptic(isoYear, isoMonth, isoDay, calendarYear, calendarMonth, calendarDay);
         return 0;
     case CAL_ETHIOPIC:
-        ti_iso_to_ethiopic(iso_year, iso_month, iso_day, cal_year, cal_month, cal_day);
+        tiIsoToEthiopic(isoYear, isoMonth, isoDay, calendarYear, calendarMonth, calendarDay);
         return 0;
     case CAL_ETHIOAA:
-        ti_iso_to_ethioaa(iso_year, iso_month, iso_day, cal_year, cal_month, cal_day);
+        tiIsoToEthioaa(isoYear, isoMonth, isoDay, calendarYear, calendarMonth, calendarDay);
         return 0;
     case CAL_HEBREW:
-        ti_iso_to_hebrew_date(iso_year, iso_month, iso_day, cal_year, cal_month, cal_day);
+        tiIsoToHebrewDate(isoYear, isoMonth, isoDay, calendarYear, calendarMonth, calendarDay);
         return 0;
     case CAL_PERSIAN:
-        ti_iso_to_persian(iso_year, iso_month, iso_day, cal_year, cal_month, cal_day);
+        tiIsoToPersian(isoYear, isoMonth, isoDay, calendarYear, calendarMonth, calendarDay);
         return 0;
     case CAL_ISLAMIC_CIVIL:
-        ti_iso_to_islamic_civil(iso_year, iso_month, iso_day, cal_year, cal_month, cal_day);
+        tiIsoToIslamicCivil(isoYear, isoMonth, isoDay, calendarYear, calendarMonth, calendarDay);
         return 0;
     case CAL_ISLAMIC_TBLA:
-        ti_iso_to_islamic_tbla(iso_year, iso_month, iso_day, cal_year, cal_month, cal_day);
+        tiIsoToIslamicTbla(isoYear, isoMonth, isoDay, calendarYear, calendarMonth, calendarDay);
         return 0;
     case CAL_ISLAMIC_UMALQURA:
-        ti_iso_to_islamic_umalqura(iso_year, iso_month, iso_day, cal_year, cal_month, cal_day);
+        tiIsoToIslamicUmalqura(isoYear, isoMonth, isoDay, calendarYear, calendarMonth, calendarDay);
         return 0;
     case CAL_INDIAN:
-        return ti_iso_to_indian(iso_year, iso_month, iso_day, cal_year, cal_month, cal_day);
+        return tiIsoToIndian(isoYear, isoMonth, isoDay, calendarYear, calendarMonth, calendarDay);
     case CAL_CHINESE:
-        if (ti_iso_to_chinese_date(iso_year, iso_month, iso_day, cal_year, cal_month, cal_day,
-                                    chinese_calendar_data,
-                                    sizeof(chinese_calendar_data) / sizeof(chinese_calendar_data[0])) == 0)
+        if (tiIsoToChineseDate(isoYear, isoMonth, isoDay, calendarYear, calendarMonth, calendarDay,
+                                    chineseCalendarData,
+                                    sizeof(chineseCalendarData) / sizeof(chineseCalendarData[0])) == 0)
             return 0;
         break;
     case CAL_DANGI:
-        if (ti_iso_to_chinese_date(iso_year, iso_month, iso_day, cal_year, cal_month, cal_day,
-                                    dangi_calendar_data,
-                                    sizeof(dangi_calendar_data) / sizeof(dangi_calendar_data[0])) == 0)
+        if (tiIsoToChineseDate(isoYear, isoMonth, isoDay, calendarYear, calendarMonth, calendarDay,
+                                    dangiCalendarData,
+                                    sizeof(dangiCalendarData) / sizeof(dangiCalendarData[0])) == 0)
             return 0;
         break;
     default:
         break;
     }
     /* Fallback: treat ISO date as calendar date (old behavior) */
-    *cal_year = iso_year;
-    *cal_month = iso_month;
-    *cal_day = iso_day;
+    *calendarYear = isoYear;
+    *calendarMonth = isoMonth;
+    *calendarDay = isoDay;
     return 0;
 }
 
 /* ===== Public dispatch functions ===== */
 
-int ti_calendar_is_leap_year(CalendarType cal, int year)
+int tiCalendarIsLeapYear(CalendarType cal, int year)
 {
     switch (cal) {
     case CAL_COPTIC:
     case CAL_ETHIOPIC:
     case CAL_ETHIOAA:
-        return coptic_ethiopic_is_leap(year);
+        return copticEthiopicIsLeap(year);
     case CAL_PERSIAN:
-        return persian_is_leap(year);
+        return persianIsLeap(year);
     case CAL_ISLAMIC_CIVIL:
     case CAL_ISLAMIC_TBLA:
-        return islamic_civil_is_leap(year);
+        return islamicCivilIsLeap(year);
     case CAL_INDIAN:
-        return indian_is_leap(year);
+        return indianIsLeap(year);
     case CAL_CHINESE:
-        return ti_calendar_is_leap_year_chinese(year);
+        return tiCalendarIsLeapYearChinese(year);
     case CAL_DANGI:
-        return ti_calendar_is_leap_year_dangi(year);
+        return tiCalendarIsLeapYearDangi(year);
     case CAL_HEBREW:
-        return hebrew_is_leap(year);
+        return hebrewIsLeap(year);
     case CAL_ISLAMIC_UMALQURA:
-        return islamic_umalqura_is_leap(year);
+        return islamicUmalquraIsLeap(year);
     case CAL_BUDDHIST:
-        return pd_is_leap_year(year - 543);
+        return plainDateIsLeapYear(year - 543);
     case CAL_ROC:
-        return pd_is_leap_year(year + 1911);
+        return plainDateIsLeapYear(year + 1911);
     case CAL_GREGORY:
     case CAL_JAPANESE:
     case CAL_ISO8601:
     default:
-        return pd_is_leap_year(year);
+        return plainDateIsLeapYear(year);
     }
 }
 
-int ti_calendar_days_in_year(CalendarType cal, int year)
+int tiCalendarDaysInYear(CalendarType cal, int year)
 {
     switch (cal) {
     case CAL_COPTIC:
     case CAL_ETHIOPIC:
     case CAL_ETHIOAA:
-        return coptic_ethiopic_days_in_year(year);
+        return copticEthiopicDaysInYear(year);
     case CAL_PERSIAN:
-        return persian_days_in_year(year);
+        return persianDaysInYear(year);
     case CAL_ISLAMIC_CIVIL:
     case CAL_ISLAMIC_TBLA:
-        return islamic_civil_days_in_year(year);
+        return islamicCivilDaysInYear(year);
     case CAL_INDIAN:
-        return indian_days_in_year(year);
+        return indianDaysInYear(year);
     case CAL_CHINESE:
-        return ti_calendar_days_in_year_chinese(year);
+        return tiCalendarDaysInYearChinese(year);
     case CAL_DANGI:
-        return ti_calendar_days_in_year_dangi(year);
+        return tiCalendarDaysInYearDangi(year);
     case CAL_HEBREW:
-        return hebrew_days_in_year(year);
+        return hebrewDaysInYear(year);
     case CAL_ISLAMIC_UMALQURA:
-        return islamic_umalqura_days_in_year(year);
+        return islamicUmalquraDaysInYear(year);
     case CAL_BUDDHIST:
-        return pd_is_leap_year(year - 543) ? 366 : 365;
+        return plainDateIsLeapYear(year - 543) ? 366 : 365;
     case CAL_ROC:
-        return pd_is_leap_year(year + 1911) ? 366 : 365;
+        return plainDateIsLeapYear(year + 1911) ? 366 : 365;
     case CAL_GREGORY:
     case CAL_JAPANESE:
     case CAL_ISO8601:
     default:
-        return pd_is_leap_year(year) ? 366 : 365;
+        return plainDateIsLeapYear(year) ? 366 : 365;
     }
 }
 
-int ti_calendar_months_in_year(CalendarType cal, int year)
+int tiCalendarMonthsInYear(CalendarType cal, int year)
 {
     switch (cal) {
     case CAL_COPTIC:
     case CAL_ETHIOPIC:
     case CAL_ETHIOAA:
-        return coptic_ethiopic_months_in_year(year);
+        return copticEthiopicMonthsInYear(year);
     case CAL_PERSIAN:
-        return persian_months_in_year(year);
+        return persianMonthsInYear(year);
     case CAL_ISLAMIC_CIVIL:
     case CAL_ISLAMIC_TBLA:
-        return islamic_civil_months_in_year(year);
+        return islamicCivilMonthsInYear(year);
     case CAL_INDIAN:
-        return indian_months_in_year(year);
+        return indianMonthsInYear(year);
     case CAL_CHINESE:
-        return ti_calendar_months_in_year_chinese(year);
+        return tiCalendarMonthsInYearChinese(year);
     case CAL_DANGI:
-        return ti_calendar_months_in_year_dangi(year);
+        return tiCalendarMonthsInYearDangi(year);
     case CAL_HEBREW:
-        return hebrew_months_in_year(year);
+        return hebrewMonthsInYear(year);
     case CAL_ISLAMIC_UMALQURA:
-        return islamic_umalqura_months_in_year(year);
+        return islamicUmalquraMonthsInYear(year);
     case CAL_BUDDHIST:
     case CAL_GREGORY:
     case CAL_JAPANESE:
@@ -1483,45 +1483,45 @@ int ti_calendar_months_in_year(CalendarType cal, int year)
     }
 }
 
-int ti_calendar_days_in_month(CalendarType cal, int year, int month)
+int tiCalendarDaysInMonth(CalendarType cal, int year, int month)
 {
     switch (cal) {
     case CAL_COPTIC:
     case CAL_ETHIOPIC:
     case CAL_ETHIOAA:
-        return coptic_ethiopic_days_in_month(year, month);
+        return copticEthiopicDaysInMonth(year, month);
     case CAL_PERSIAN:
-        return persian_days_in_month(year, month);
+        return persianDaysInMonth(year, month);
     case CAL_ISLAMIC_CIVIL:
     case CAL_ISLAMIC_TBLA:
-        return islamic_civil_days_in_month(year, month);
+        return islamicCivilDaysInMonth(year, month);
     case CAL_INDIAN:
-        return indian_days_in_month(year, month);
+        return indianDaysInMonth(year, month);
     case CAL_CHINESE:
-        return ti_calendar_days_in_month_chinese(year, month);
+        return tiCalendarDaysInMonthChinese(year, month);
     case CAL_DANGI:
-        return ti_calendar_days_in_month_dangi(year, month);
+        return tiCalendarDaysInMonthDangi(year, month);
     case CAL_HEBREW:
-        return hebrew_days_in_month(year, month);
+        return hebrewDaysInMonth(year, month);
     case CAL_ISLAMIC_UMALQURA:
-        return islamic_umalqura_days_in_month(year, month);
+        return islamicUmalquraDaysInMonth(year, month);
     case CAL_BUDDHIST:
-        return pd_days_in_month(year - 543, month);
+        return plainDateDaysInMonth(year - 543, month);
     case CAL_ROC:
-        return pd_days_in_month(year + 1911, month);
+        return plainDateDaysInMonth(year + 1911, month);
     case CAL_GREGORY:
     case CAL_JAPANESE:
     case CAL_ISO8601:
     default:
-        return pd_days_in_month(year, month);
+        return plainDateDaysInMonth(year, month);
     }
 }
 
-int ti_calendar_day_of_year(CalendarType cal, int year, int month, int day)
+int tiCalendarDayOfYear(CalendarType cal, int year, int month, int day)
 {
     int doy = 0;
     int i;
-    int dim = ti_calendar_days_in_month(cal, year, month);
+    int dim = tiCalendarDaysInMonth(cal, year, month);
     if (day > dim) day = dim;
     else if (day < 1) day = 1;
     switch (cal) {
@@ -1534,7 +1534,7 @@ int ti_calendar_day_of_year(CalendarType cal, int year, int month, int day)
         return doy;
     case CAL_PERSIAN: {
         int pl[12] = {31, 31, 31, 31, 31, 31, 30, 30, 30, 30, 30, 29};
-        if (persian_is_leap(year))
+        if (persianIsLeap(year))
             pl[11] = 30;
         for (i = 0; i < month - 1; i++)
             doy += pl[i];
@@ -1543,7 +1543,7 @@ int ti_calendar_day_of_year(CalendarType cal, int year, int month, int day)
     case CAL_ISLAMIC_CIVIL:
     case CAL_ISLAMIC_TBLA: {
         int il[12] = {30, 29, 30, 29, 30, 29, 30, 29, 30, 29, 30, 29};
-        if (islamic_civil_is_leap(year))
+        if (islamicCivilIsLeap(year))
             il[11] = 30;
         for (i = 0; i < month - 1; i++)
             doy += il[i];
@@ -1551,7 +1551,7 @@ int ti_calendar_day_of_year(CalendarType cal, int year, int month, int day)
     }
     case CAL_INDIAN: {
         int il2[12] = {30, 31, 31, 31, 31, 31, 30, 30, 30, 30, 30, 30};
-        if (indian_is_leap(year))
+        if (indianIsLeap(year))
             il2[0] = 31;
         for (i = 0; i < month - 1; i++)
             doy += il2[i];
@@ -1559,45 +1559,45 @@ int ti_calendar_day_of_year(CalendarType cal, int year, int month, int day)
     }
     case CAL_HEBREW: {
         for (i = 1; i < month; i++)
-            doy += hebrew_days_in_month(year, i);
+            doy += hebrewDaysInMonth(year, i);
         return doy + day;
     }
     case CAL_CHINESE: {
-        const ChineseCalendarEntry *entry = lookup_chinese_year(year);
-        if (!entry || month < 1 || month > cce_num_months(entry))
+        const ChineseCalendarEntry *entry = lookupChineseYear(year);
+        if (!entry || month < 1 || month > cceNumberMonths(entry))
             return (month - 1) * 29 + day;
         for (i = 0; i < month - 1; i++)
-            doy += cce_month_length(entry, i);
+            doy += cceMonthLength(entry, i);
         return doy + day;
     }
     case CAL_DANGI: {
-        const ChineseCalendarEntry *entry = lookup_dangi_year(year);
-        if (!entry || month < 1 || month > cce_num_months(entry))
+        const ChineseCalendarEntry *entry = lookupDangiYear(year);
+        if (!entry || month < 1 || month > cceNumberMonths(entry))
             return (month - 1) * 29 + day;
         for (i = 0; i < month - 1; i++)
-            doy += cce_month_length(entry, i);
+            doy += cceMonthLength(entry, i);
         return doy + day;
     }
     case CAL_ISLAMIC_UMALQURA: {
-        if (umalqura_in_range(year)) {
-            int idx = year - UMALQURA_YEAR_START;
+        if (umalquraInRange(year)) {
+            int index = year - UMALQURA_YEAR_START;
             for (i = 1; i < month; i++)
-                doy += umalqura_month_length(idx, i);
+                doy += umalquraMonthLength(index, i);
         } else {
             for (i = 1; i < month; i++)
-                doy += islamic_civil_days_in_month(year, i);
+                doy += islamicCivilDaysInMonth(year, i);
         }
         return doy + day;
     }
     case CAL_BUDDHIST:
-        return pd_day_of_year(year - 543, month, day);
+        return plainDateDayOfYear(year - 543, month, day);
     case CAL_ROC:
-        return pd_day_of_year(year + 1911, month, day);
+        return plainDateDayOfYear(year + 1911, month, day);
     case CAL_GREGORY:
     case CAL_JAPANESE:
     case CAL_ISO8601:
     default:
-        return pd_day_of_year(year, month, day);
+        return plainDateDayOfYear(year, month, day);
     }
 }
 
@@ -1605,7 +1605,7 @@ int ti_calendar_day_of_year(CalendarType cal, int year, int month, int day)
 /* Calendar-aware date arithmetic for non-ISO calendars               */
 /* ------------------------------------------------------------------ */
 
-static int compare_calendar_dates(CalendarType cal, int y1, int m1, int d1,
+static int compareCalendarDates(CalendarType cal, int y1, int m1, int d1,
                                     int y2, int m2, int d2)
 {
     (void)cal;
@@ -1615,10 +1615,10 @@ static int compare_calendar_dates(CalendarType cal, int y1, int m1, int d1,
     return 0;
 }
 
-static int64_t calendar_days_between(CalendarType cal, int y1, int m1, int d1,
+static int64_t calendarDaysBetween(CalendarType cal, int y1, int m1, int d1,
                                        int y2, int m2, int d2)
 {
-    int cmp = compare_calendar_dates(cal, y1, m1, d1, y2, m2, d2);
+    int cmp = compareCalendarDates(cal, y1, m1, d1, y2, m2, d2);
     if (cmp == 0) return 0;
 
     int sy = y1, sm = m1, sd = d1;
@@ -1631,67 +1631,67 @@ static int64_t calendar_days_between(CalendarType cal, int y1, int m1, int d1,
         sign = -1;
     }
 
-    int64_t doy_s = ti_calendar_day_of_year(cal, sy, sm, sd);
-    int64_t doy_e = ti_calendar_day_of_year(cal, ey, em, ed);
+    int64_t doyS = tiCalendarDayOfYear(cal, sy, sm, sd);
+    int64_t doyE = tiCalendarDayOfYear(cal, ey, em, ed);
     int64_t total = 0;
 
     if (sy == ey) {
-        total = doy_e - doy_s;
+        total = doyE - doyS;
     } else {
-        total = ti_calendar_days_in_year(cal, sy) - doy_s;
+        total = tiCalendarDaysInYear(cal, sy) - doyS;
         for (int y = sy + 1; y < ey; y++)
-            total += ti_calendar_days_in_year(cal, y);
-        total += doy_e;
+            total += tiCalendarDaysInYear(cal, y);
+        total += doyE;
     }
 
     return total * sign;
 }
 
-static void ti_balance_month(int *year, int *month, CalendarType cal)
+static void tiBalanceMonth(int *year, int *month, CalendarType cal)
 {
-    int max_month;
+    int maximumMonth;
     while (1) {
-        max_month = (cal == CAL_ISO8601 || cal == CAL_GREGORY) ? 12 : ti_calendar_months_in_year(cal, *year);
-        if (*month <= max_month && *month >= 1)
+        maximumMonth = (cal == CAL_ISO8601 || cal == CAL_GREGORY) ? 12 : tiCalendarMonthsInYear(cal, *year);
+        if (*month <= maximumMonth && *month >= 1)
             break;
-        if (*month > max_month) {
-            *month -= max_month;
+        if (*month > maximumMonth) {
+            *month -= maximumMonth;
             (*year)++;
         } else {
             (*year)--;
-            max_month = (cal == CAL_ISO8601 || cal == CAL_GREGORY) ? 12 : ti_calendar_months_in_year(cal, *year);
-            *month += max_month;
+            maximumMonth = (cal == CAL_ISO8601 || cal == CAL_GREGORY) ? 12 : tiCalendarMonthsInYear(cal, *year);
+            *month += maximumMonth;
         }
     }
 }
 
-void ti_calendar_date_until(CalendarType cal, int one_year, int one_month, int one_day,
-                             int two_year, int two_month, int two_day,
+void tiCalendarDateUntil(CalendarType cal, int oneYear, int oneMonth, int oneDay,
+                             int twoYear, int twoMonth, int twoDay,
                              int largestUnit,
-                             int64_t *out_years, int64_t *out_months,
-                             int64_t *out_weeks, int64_t *out_days)
+                             int64_t *outYears, int64_t *outMonths,
+                             int64_t *outWeeks, int64_t *outDays)
 {
     if (cal == CAL_ISO8601 || cal == CAL_GREGORY ||
         cal == CAL_BUDDHIST || cal == CAL_ROC || cal == CAL_JAPANESE) {
-        ti_iso_calendar_date_until(one_year, one_month, one_day,
-                                    two_year, two_month, two_day, (TIUnit)largestUnit,
-                                    out_years, out_months, out_weeks, out_days);
+        tiIsoCalendarDateUntil(oneYear, oneMonth, oneDay,
+                                    twoYear, twoMonth, twoDay, (TIUnit)largestUnit,
+                                    outYears, outMonths, outWeeks, outDays);
         return;
     }
 
-    if (out_years) *out_years = 0;
-    if (out_months) *out_months = 0;
-    if (out_weeks) *out_weeks = 0;
-    if (out_days) *out_days = 0;
+    if (outYears) *outYears = 0;
+    if (outMonths) *outMonths = 0;
+    if (outWeeks) *outWeeks = 0;
+    if (outDays) *outDays = 0;
 
-    int cmp = compare_calendar_dates(cal, one_year, one_month, one_day,
-                                      two_year, two_month, two_day);
+    int cmp = compareCalendarDates(cal, oneYear, oneMonth, oneDay,
+                                      twoYear, twoMonth, twoDay);
     if (cmp == 0)
         return;
 
     int sign = (cmp > 0) ? -1 : 1;
     int64_t years = 0, months = 0, weeks = 0, days = 0;
-    int cy = one_year, cm = one_month, cd = one_day;
+    int cy = oneYear, cm = oneMonth, cd = oneDay;
 
     if (largestUnit == TI_UNIT_YEAR) {
         while (1) {
@@ -1699,8 +1699,8 @@ void ti_calendar_date_until(CalendarType cal, int one_year, int one_month, int o
             int nm = cm;
             int nd = cd;
 
-            int c = compare_calendar_dates(cal, ny, nm, nd,
-                                            two_year, two_month, two_day);
+            int c = compareCalendarDates(cal, ny, nm, nd,
+                                            twoYear, twoMonth, twoDay);
             if (sign > 0 && c > 0) break;
             if (sign < 0 && c < 0) break;
             cy = ny; cm = nm; cd = nd;
@@ -1713,16 +1713,16 @@ void ti_calendar_date_until(CalendarType cal, int one_year, int one_month, int o
             int ny = cy;
             int nm = cm + sign;
             int nd = cd;
-            if (nm > ti_calendar_months_in_year(cal, ny)) {
+            if (nm > tiCalendarMonthsInYear(cal, ny)) {
                 nm = 1;
                 ny++;
             } else if (nm < 1) {
                 ny--;
-                nm = ti_calendar_months_in_year(cal, ny);
+                nm = tiCalendarMonthsInYear(cal, ny);
             }
 
-            int c = compare_calendar_dates(cal, ny, nm, nd,
-                                            two_year, two_month, two_day);
+            int c = compareCalendarDates(cal, ny, nm, nd,
+                                            twoYear, twoMonth, twoDay);
             if (sign > 0 && c > 0) break;
             if (sign < 0 && c < 0) break;
             cy = ny; cm = nm; cd = nd;
@@ -1730,82 +1730,82 @@ void ti_calendar_date_until(CalendarType cal, int one_year, int one_month, int o
         }
     }
 
-    days = calendar_days_between(cal, cy, cm, cd, two_year, two_month, two_day);
+    days = calendarDaysBetween(cal, cy, cm, cd, twoYear, twoMonth, twoDay);
 
     if (largestUnit == TI_UNIT_WEEK) {
         weeks = days / 7;
         days = days % 7;
     }
 
-    if (out_years) *out_years = years;
-    if (out_months) *out_months = months;
-    if (out_weeks) *out_weeks = weeks;
-    if (out_days) *out_days = days;
+    if (outYears) *outYears = years;
+    if (outMonths) *outMonths = months;
+    if (outWeeks) *outWeeks = weeks;
+    if (outDays) *outDays = days;
 }
 
-void ti_calendar_date_until_with_monthcode(CalendarType cal,
-    int one_year, int one_month, int one_day,
-    int one_mc, BOOL one_has_mc, BOOL one_has_l,
-    int two_year, int two_month, int two_day,
-    int two_mc, BOOL two_has_mc, BOOL two_has_l,
+void tiCalendarDateUntilWithMonthcode(CalendarType cal,
+    int oneYear, int oneMonth, int oneDay,
+    int oneMc, BOOL oneHasMc, BOOL oneHasL,
+    int twoYear, int twoMonth, int twoDay,
+    int twoMc, BOOL twoHasMc, BOOL twoHasL,
     int largestUnit,
-    int64_t *out_years, int64_t *out_months,
-    int64_t *out_weeks, int64_t *out_days)
+    int64_t *outYears, int64_t *outMonths,
+    int64_t *outWeeks, int64_t *outDays)
 {
     /* non-ISO calendar date until with monthCode */
     if (cal == CAL_ISO8601 || cal == CAL_GREGORY ||
         cal == CAL_BUDDHIST || cal == CAL_ROC || cal == CAL_JAPANESE) {
-        ti_iso_calendar_date_until(one_year, one_month, one_day,
-                                    two_year, two_month, two_day, (TIUnit)largestUnit,
-                                    out_years, out_months, out_weeks, out_days);
+        tiIsoCalendarDateUntil(oneYear, oneMonth, oneDay,
+                                    twoYear, twoMonth, twoDay, (TIUnit)largestUnit,
+                                    outYears, outMonths, outWeeks, outDays);
         return;
     }
 
-    if (out_years) *out_years = 0;
-    if (out_months) *out_months = 0;
-    if (out_weeks) *out_weeks = 0;
-    if (out_days) *out_days = 0;
+    if (outYears) *outYears = 0;
+    if (outMonths) *outMonths = 0;
+    if (outWeeks) *outWeeks = 0;
+    if (outDays) *outDays = 0;
 
-    int use_mc = one_has_mc && two_has_mc;
+    int useMc = oneHasMc && twoHasMc;
     int cmp;
-    if (use_mc) {
-        if (one_year != two_year)
-            cmp = (one_year < two_year) ? -1 : 1;
-        else if (one_mc != two_mc)
-            cmp = (one_mc < two_mc) ? -1 : 1;
-        else if (one_has_l != two_has_l)
-            cmp = one_has_l ? 1 : -1;
-        else if (one_day != two_day)
-            cmp = (one_day < two_day) ? -1 : 1;
+    if (useMc) {
+        if (oneYear != twoYear)
+            cmp = (oneYear < twoYear) ? -1 : 1;
+        else if (oneMc != twoMc)
+            cmp = (oneMc < twoMc) ? -1 : 1;
+        else if (oneHasL != twoHasL)
+            cmp = oneHasL ? 1 : -1;
+        else if (oneDay != twoDay)
+            cmp = (oneDay < twoDay) ? -1 : 1;
         else
             cmp = 0;
     } else {
-        cmp = compare_calendar_dates(cal, one_year, one_month, one_day,
-                                      two_year, two_month, two_day);
+        cmp = compareCalendarDates(cal, oneYear, oneMonth, oneDay,
+                                      twoYear, twoMonth, twoDay);
     }
     if (cmp == 0)
         return;
 
     int sign = (cmp > 0) ? -1 : 1;
     int64_t years = 0, months = 0, weeks = 0, days = 0;
-    int cy = one_year, cm = one_month, cd = one_day;
+    int cy = oneYear, cm = oneMonth, cd = oneDay;
 
     if (largestUnit == TI_UNIT_YEAR) {
-        years = (int64_t)two_year - (int64_t)one_year;
-        if (use_mc) {
+        years = (int64_t)twoYear - (int64_t)oneYear;
+        if (useMc) {
             /* Compute monthCode comparison: sign of (target monthCode - source monthCode) */
             int monthCode_cmp = 0;
-            if (two_mc > one_mc)
+            if (twoMc > oneMc)
                 monthCode_cmp = 1;
-            else if (two_mc < one_mc)
+            else if (twoMc < oneMc)
                 monthCode_cmp = -1;
             else {
-                if (two_has_l > one_has_l)
+                if (twoHasL > oneHasL)
                     monthCode_cmp = 1;
-                else if (two_has_l < one_has_l)
+                else if (twoHasL < oneHasL)
                     monthCode_cmp = -1;
                 else
-                    monthCode_cmp = (two_day > one_day) ? 1 : (two_day < one_day) ? -1 : 0;
+                    monthCode_cmp = (twoDay > oneDay) ? 1 : (twoDay < oneDay) ? -1 : 0;
             }
             /* If monthCode ordering disagrees with overall ordering, adjust years */
             if (monthCode_cmp * sign < 0)
@@ -1813,59 +1813,59 @@ void ti_calendar_date_until_with_monthcode(CalendarType cal,
 
             /* Verify: add years to source and check if it overshoots target */
             if (years != 0) {
-                int vy = one_year + (int)years;
-                int vm = ti_calendar_month_code_to_month(cal, vy, one_mc, one_has_l);
+                int vy = oneYear + (int)years;
+                int vm = tiCalendarMonthCodeToMonth(cal, vy, oneMc, oneHasL);
                 if (vm < 0)
-                    vm = ti_calendar_month_code_to_month(cal, vy, one_mc, 0);
-                int vd = one_day;
-                int c = compare_calendar_dates(cal, vy, vm, vd, two_year, two_month, two_day);
+                    vm = tiCalendarMonthCodeToMonth(cal, vy, oneMc, 0);
+                int variableDefinition = oneDay;
+                int c = compareCalendarDates(cal, vy, vm, variableDefinition, twoYear, twoMonth, twoDay);
                 if (sign == 1 && c > 0)
                     years -= 1;
                 else if (sign == -1 && c < 0)
                     years += 1;
             }
         } else {
-            if (sign == 1 && (two_month < one_month || (two_month == one_month && two_day < one_day)))
+            if (sign == 1 && (twoMonth < oneMonth || (twoMonth == oneMonth && twoDay < oneDay)))
                 years -= 1;
-            else if (sign == -1 && (two_month > one_month || (two_month == one_month && two_day > one_day)))
+            else if (sign == -1 && (twoMonth > oneMonth || (twoMonth == oneMonth && twoDay > oneDay)))
                 years += 1;
         }
-        cy = one_year + (int)years;
-        if (use_mc) {
-            cm = ti_calendar_month_code_to_month(cal, cy, one_mc, one_has_l);
+        cy = oneYear + (int)years;
+        if (useMc) {
+            cm = tiCalendarMonthCodeToMonth(cal, cy, oneMc, oneHasL);
             if (cm < 0)
-                cm = ti_calendar_month_code_to_month(cal, cy, one_mc, 0);
+                cm = tiCalendarMonthCodeToMonth(cal, cy, oneMc, 0);
         } else {
-            cm = one_month;
+            cm = oneMonth;
         }
-        cd = one_day;
+        cd = oneDay;
     }
 
     if (largestUnit == TI_UNIT_YEAR || largestUnit == TI_UNIT_MONTH) {
         int64_t m = 0;
-        int base_year = cy, base_month = cm, base_day = cd;
+        int baseYear = cy, baseMonth = cm, baseDay = cd;
         while (1) {
-            int candidate_year = base_year;
-            int candidate_month = base_month + (int)((m + 1) * sign);
-            int candidate_day = base_day;
-            ti_balance_month(&candidate_year, &candidate_month, cal);
+            int candidateYear = baseYear;
+            int candidateMonth = baseMonth + (int)((m + 1) * sign);
+            int candidateDay = baseDay;
+            tiBalanceMonth(&candidateYear, &candidateMonth, cal);
 
-            int c, mc = 0, has_l = 0;
-            if (use_mc) {
-                ti_calendar_month_to_month_code(cal, candidate_year, candidate_month, &mc, &has_l);
-                if (candidate_year != two_year)
-                    c = (candidate_year < two_year) ? -1 : 1;
-                else if (mc != two_mc)
-                    c = (mc < two_mc) ? -1 : 1;
-                else if (has_l != two_has_l)
-                    c = has_l ? 1 : -1;
-                else if (candidate_day != two_day)
-                    c = (candidate_day < two_day) ? -1 : 1;
+            int c, mc = 0, hasL = 0;
+            if (useMc) {
+                tiCalendarMonthToMonthCode(cal, candidateYear, candidateMonth, &mc, &hasL);
+                if (candidateYear != twoYear)
+                    c = (candidateYear < twoYear) ? -1 : 1;
+                else if (mc != twoMc)
+                    c = (mc < twoMc) ? -1 : 1;
+                else if (hasL != twoHasL)
+                    c = hasL ? 1 : -1;
+                else if (candidateDay != twoDay)
+                    c = (candidateDay < twoDay) ? -1 : 1;
                 else
                     c = 0;
             } else {
-                c = compare_calendar_dates(cal, candidate_year, candidate_month, candidate_day,
-                                            two_year, two_month, two_day);
+                c = compareCalendarDates(cal, candidateYear, candidateMonth, candidateDay,
+                                            twoYear, twoMonth, twoDay);
             }
             if (sign > 0 && c > 0) break;
             if (sign < 0 && c < 0) break;
@@ -1873,126 +1873,126 @@ void ti_calendar_date_until_with_monthcode(CalendarType cal,
         }
         months = m * sign;
 
-        cy = base_year;
-        cm = base_month + (int)months;
-        cd = base_day;
-        ti_balance_month(&cy, &cm, cal);
+        cy = baseYear;
+        cm = baseMonth + (int)months;
+        cd = baseDay;
+        tiBalanceMonth(&cy, &cm, cal);
     }
 
-    days = calendar_days_between(cal, cy, cm, cd, two_year, two_month, two_day);
+    days = calendarDaysBetween(cal, cy, cm, cd, twoYear, twoMonth, twoDay);
 
     if (largestUnit == TI_UNIT_WEEK) {
         weeks = days / 7;
         days = days % 7;
     }
 
-    if (out_years) *out_years = years;
-    if (out_months) *out_months = months;
-    if (out_weeks) *out_weeks = weeks;
-    if (out_days) *out_days = days;
+    if (outYears) *outYears = years;
+    if (outMonths) *outMonths = months;
+    if (outWeeks) *outWeeks = weeks;
+    if (outDays) *outDays = days;
 }
 
-int ti_calendar_month_code_to_month(CalendarType cal, int year, int month_code, int has_l)
+int tiCalendarMonthCodeToMonth(CalendarType cal, int year, int monthCode, int hasL)
 {
     if (cal == CAL_HEBREW) {
-        if (ti_calendar_is_leap_year(cal, year)) {
-            if (month_code == 5 && has_l)
+        if (tiCalendarIsLeapYear(cal, year)) {
+            if (monthCode == 5 && hasL)
                 return 6;
-            if (month_code <= 5)
-                return month_code;
-            return month_code + 1;
+            if (monthCode <= 5)
+                return monthCode;
+            return monthCode + 1;
         }
-        if (month_code == 5 && has_l)
+        if (monthCode == 5 && hasL)
             return 6;
-        return month_code;
+        return monthCode;
     }
     if (cal == CAL_CHINESE) {
-        const ChineseCalendarEntry *e = lookup_chinese_year(year);
-        if (!e || cce_leap_month(e) == 0) {
-            if (has_l) return -1;
-            return month_code;
+        const ChineseCalendarEntry *e = lookupChineseYear(year);
+        if (!e || cceLeapMonth(e) == 0) {
+            if (hasL) return -1;
+            return monthCode;
         }
-        int leapPos = cce_leap_month(e);
-        if (month_code == leapPos && has_l)
+        int leapPos = cceLeapMonth(e);
+        if (monthCode == leapPos && hasL)
             return leapPos + 1;
-        if (month_code < leapPos) {
-            if (has_l) return -1;
-            return month_code;
+        if (monthCode < leapPos) {
+            if (hasL) return -1;
+            return monthCode;
         }
-        if (month_code == leapPos && !has_l)
-            return month_code;
-        if (has_l) return -1;
-        return month_code + 1;
+        if (monthCode == leapPos && !hasL)
+            return monthCode;
+        if (hasL) return -1;
+        return monthCode + 1;
     }
     if (cal == CAL_DANGI) {
-        const ChineseCalendarEntry *e = lookup_dangi_year(year);
-        if (!e || cce_leap_month(e) == 0) {
-            if (has_l) return -1;
-            return month_code;
+        const ChineseCalendarEntry *e = lookupDangiYear(year);
+        if (!e || cceLeapMonth(e) == 0) {
+            if (hasL) return -1;
+            return monthCode;
         }
-        int leapPos = cce_leap_month(e);
-        if (month_code == leapPos && has_l)
+        int leapPos = cceLeapMonth(e);
+        if (monthCode == leapPos && hasL)
             return leapPos + 1;
-        if (month_code < leapPos) {
-            if (has_l) return -1;
-            return month_code;
+        if (monthCode < leapPos) {
+            if (hasL) return -1;
+            return monthCode;
         }
-        if (month_code == leapPos && !has_l)
-            return month_code;
-        if (has_l) return -1;
-        return month_code + 1;
+        if (monthCode == leapPos && !hasL)
+            return monthCode;
+        if (hasL) return -1;
+        return monthCode + 1;
     }
-    return month_code;
+    return monthCode;
 }
 
-static void month_to_month_code_with_leap(int month, int leapPos, int *out_month_code, int *out_has_l)
+static void monthToMonthCodeWithLeap(int month, int leapPos, int *outMonthCode, int *outHasL)
 {
     if (month <= leapPos) {
-        *out_month_code = month;
+        *outMonthCode = month;
     } else if (month == leapPos + 1) {
-        *out_month_code = leapPos;
-        *out_has_l = 1;
+        *outMonthCode = leapPos;
+        *outHasL = 1;
     } else {
-        *out_month_code = month - 1;
+        *outMonthCode = month - 1;
     }
 }
 
-void ti_calendar_month_to_month_code(CalendarType cal, int year, int month,
-                                      int *out_month_code, int *out_has_l)
+void tiCalendarMonthToMonthCode(CalendarType cal, int year, int month,
+                                      int *outMonthCode, int *outHasL)
 {
-    *out_has_l = 0;
+    *outHasL = 0;
     switch (cal) {
     case CAL_HEBREW:
-        if (ti_calendar_is_leap_year(cal, year))
-            month_to_month_code_with_leap(month, 5, out_month_code, out_has_l);
+        if (tiCalendarIsLeapYear(cal, year))
+            monthToMonthCodeWithLeap(month, 5, outMonthCode, outHasL);
         else
-            *out_month_code = month;
+            *outMonthCode = month;
         break;
     case CAL_CHINESE: {
-        const ChineseCalendarEntry *e = lookup_chinese_year(year);
-        if (!e || cce_leap_month(e) == 0)
-            *out_month_code = month;
+        const ChineseCalendarEntry *e = lookupChineseYear(year);
+        if (!e || cceLeapMonth(e) == 0)
+            *outMonthCode = month;
         else
-            month_to_month_code_with_leap(month, cce_leap_month(e), out_month_code, out_has_l);
+            monthToMonthCodeWithLeap(month, cceLeapMonth(e), outMonthCode, outHasL);
         break;
     }
     case CAL_DANGI: {
-        const ChineseCalendarEntry *e = lookup_dangi_year(year);
-        if (!e || cce_leap_month(e) == 0)
-            *out_month_code = month;
+        const ChineseCalendarEntry *e = lookupDangiYear(year);
+        if (!e || cceLeapMonth(e) == 0)
+            *outMonthCode = month;
         else
-            month_to_month_code_with_leap(month, cce_leap_month(e), out_month_code, out_has_l);
+            monthToMonthCodeWithLeap(month, cceLeapMonth(e), outMonthCode, outHasL);
         break;
     }
     default:
-        *out_month_code = month;
+        *outMonthCode = month;
         break;
     }
 }
-static TIEra ti_calendar_era(CalendarType cal, int iso_year)
+static TIEra tiCalendarEra(CalendarType cal, int isoYear)
 {
     if (cal == CAL_GREGORY)
-        return iso_year >= 1 ? TI_ERA_CE : TI_ERA_BCE;
+        return isoYear >= 1 ? TI_ERA_CE : TI_ERA_BCE;
     if (cal == CAL_BUDDHIST)
         return TI_ERA_BE;
     if (cal == CAL_COPTIC)
@@ -2000,76 +2000,76 @@ static TIEra ti_calendar_era(CalendarType cal, int iso_year)
     if (cal == CAL_ETHIOAA)
         return TI_ERA_AA;
     if (cal == CAL_ETHIOPIC)
-        return iso_year >= 1 ? TI_ERA_AM : TI_ERA_AA;
+        return isoYear >= 1 ? TI_ERA_AM : TI_ERA_AA;
     if (cal == CAL_HEBREW)
         return TI_ERA_AM;
     if (cal == CAL_INDIAN)
         return TI_ERA_SHAKA;
     if (cal == CAL_ISLAMIC_CIVIL || cal == CAL_ISLAMIC_TBLA || cal == CAL_ISLAMIC_UMALQURA)
-        return iso_year >= 1 ? TI_ERA_AH : TI_ERA_BH;
+        return isoYear >= 1 ? TI_ERA_AH : TI_ERA_BH;
     if (cal == CAL_PERSIAN)
         return TI_ERA_AP;
     if (cal == CAL_ROC)
-        return iso_year >= 1912 ? TI_ERA_ROC : TI_ERA_BROC;
+        return isoYear >= 1912 ? TI_ERA_ROC : TI_ERA_BROC;
     if (cal == CAL_JAPANESE) {
-        if (iso_year <= 0)
+        if (isoYear <= 0)
             return TI_ERA_BCE;
-        if (iso_year < 1868)
+        if (isoYear < 1868)
             return TI_ERA_CE;
-        if (iso_year < 1912)
+        if (isoYear < 1912)
             return TI_ERA_MEIJI;
-        if (iso_year < 1926)
+        if (isoYear < 1926)
             return TI_ERA_TAISHO;
-        if (iso_year < 1989)
+        if (isoYear < 1989)
             return TI_ERA_SHOWA;
-        if (iso_year < 2019)
+        if (isoYear < 2019)
             return TI_ERA_HEISEI;
         return TI_ERA_REIWA;
     }
     return TI_ERA_UNKNOWN;
 }
 
-int ti_calendar_requires_era(CalendarType cal)
+int tiCalendarRequiresEra(CalendarType cal)
 {
-    return ti_calendar_era(cal, 0) != TI_ERA_UNKNOWN;
+    return tiCalendarEra(cal, 0) != TI_ERA_UNKNOWN;
 }
-static int ti_calendar_era_year(CalendarType cal, int iso_year)
+static int tiCalendarEraYear(CalendarType cal, int isoYear)
 {
     if (cal == CAL_GREGORY)
-        return iso_year >= 1 ? iso_year : 1 - iso_year;
+        return isoYear >= 1 ? isoYear : 1 - isoYear;
     if (cal == CAL_ETHIOPIC)
-        return iso_year >= 1 ? iso_year : iso_year + 5500;
+        return isoYear >= 1 ? isoYear : isoYear + 5500;
     if (cal == CAL_ISLAMIC_CIVIL || cal == CAL_ISLAMIC_TBLA || cal == CAL_ISLAMIC_UMALQURA)
-        return iso_year >= 1 ? iso_year : 1 - iso_year;
+        return isoYear >= 1 ? isoYear : 1 - isoYear;
     if (cal == CAL_ROC) {
-        int cal_year = iso_year - 1911;
-        return cal_year >= 1 ? cal_year : 1 - cal_year;
+        int calendarYear = isoYear - 1911;
+        return calendarYear >= 1 ? calendarYear : 1 - calendarYear;
     }
     if (cal == CAL_BUDDHIST)
-        return iso_year + 543;
+        return isoYear + 543;
     if (cal == CAL_JAPANESE) {
-        if (iso_year <= 0)
-            return 1 - iso_year;
-        if (iso_year < 1868)
-            return iso_year;
-        if (iso_year < 1912)
-            return iso_year - 1867;
-        if (iso_year < 1926)
-            return iso_year - 1911;
-        if (iso_year < 1989)
-            return iso_year - 1925;
-        if (iso_year < 2019)
-            return iso_year - 1988;
-        return iso_year - 2018;
+        if (isoYear <= 0)
+            return 1 - isoYear;
+        if (isoYear < 1868)
+            return isoYear;
+        if (isoYear < 1912)
+            return isoYear - 1867;
+        if (isoYear < 1926)
+            return isoYear - 1911;
+        if (isoYear < 1989)
+            return isoYear - 1925;
+        if (isoYear < 2019)
+            return isoYear - 1988;
+        return isoYear - 2018;
     }
     /* For single-era calendars, eraYear equals ISO year */
     if (cal == CAL_BUDDHIST || cal == CAL_COPTIC || cal == CAL_ETHIOAA ||
         cal == CAL_HEBREW || cal == CAL_INDIAN ||
         cal == CAL_PERSIAN)
-        return iso_year;
-    return iso_year;
+        return isoYear;
+    return isoYear;
 }
-static const char *ti_japanese_era_from_date(int year, int month, int day)
+static const char *tiJapaneseEraFromDate(int year, int month, int day)
 {
     if (year <= 0)
         return "bce";
@@ -2093,9 +2093,9 @@ static const char *ti_japanese_era_from_date(int year, int month, int day)
         return "heisei";
     return "reiwa";
 }
-static int ti_japanese_era_year_from_date(int year, int month, int day)
+static int tiJapaneseEraYearFromDate(int year, int month, int day)
 {
-    const char *era = ti_japanese_era_from_date(year, month, day);
+    const char *era = tiJapaneseEraFromDate(year, month, day);
     if (!strcmp(era, "bce")) return 1 - year;
     if (!strcmp(era, "meiji")) return year - 1867;
     if (!strcmp(era, "taisho")) return year - 1911;
@@ -2104,32 +2104,32 @@ static int ti_japanese_era_year_from_date(int year, int month, int day)
     if (!strcmp(era, "reiwa")) return year - 2018;
     return year;
 }
-void ti_calendar_era_and_era_year(CalendarType cal, int iso_year, int iso_month, int iso_day,
-                                                int cal_year, TIEra *era, int *era_year)
+void tiCalendarEraAndEraYear(CalendarType cal, int isoYear, int isoMonth, int isoDay,
+                                                int calendarYear, TIEra *era, int *eraYear)
 {
     if (cal == CAL_JAPANESE) {
-        *era = ti_string_to_era(ti_japanese_era_from_date(iso_year, iso_month, iso_day));
-        *era_year = ti_japanese_era_year_from_date(iso_year, iso_month, iso_day);
+        *era = tiStringToEra(tiJapaneseEraFromDate(isoYear, isoMonth, isoDay));
+        *eraYear = tiJapaneseEraYearFromDate(isoYear, isoMonth, isoDay);
     } else if (cal == CAL_ETHIOPIC) {
-        if (cal_year >= 1) {
+        if (calendarYear >= 1) {
             *era = TI_ERA_AM;
-            *era_year = cal_year;
+            *eraYear = calendarYear;
         } else {
             *era = TI_ERA_AA;
-            *era_year = cal_year + 5500;
+            *eraYear = calendarYear + 5500;
         }
     } else if (cal == CAL_ISLAMIC_CIVIL || cal == CAL_ISLAMIC_TBLA || cal == CAL_ISLAMIC_UMALQURA) {
-        *era = cal_year >= 1 ? TI_ERA_AH : TI_ERA_BH;
-        *era_year = cal_year >= 1 ? cal_year : 1 - cal_year;
+        *era = calendarYear >= 1 ? TI_ERA_AH : TI_ERA_BH;
+        *eraYear = calendarYear >= 1 ? calendarYear : 1 - calendarYear;
     } else {
-        *era = ti_calendar_era(cal, iso_year);
+        *era = tiCalendarEra(cal, isoYear);
         if (*era != TI_ERA_UNKNOWN) {
             if (cal == CAL_GREGORY || cal == CAL_ROC)
-                *era_year = ti_calendar_era_year(cal, iso_year);
+                *eraYear = tiCalendarEraYear(cal, isoYear);
             else
-                *era_year = cal_year;
+                *eraYear = calendarYear;
         } else {
-            *era_year = cal_year;
+            *eraYear = calendarYear;
         }
     }
 }
@@ -2137,12 +2137,12 @@ void ti_calendar_era_and_era_year(CalendarType cal, int iso_year, int iso_month,
    Returns 0 on success, -1 on failure (with exception already thrown if applicable).
    On success, sets *iso_y, *iso_m, *iso_d.
    overflow_year: user-provided year for overflow validation (0 if not provided). */
-int ti_calendar_monthday_iso_reference_date(CalendarType cal, int month, int has_l, int day,
-                                               int overflow_constrain, int overflow_year,
-                                               int *iso_y, int *iso_m, int *iso_d)
+int tiCalendarMonthdayIsoReferenceDate(CalendarType cal, int month, int hasL, int day,
+                                               int overflowConstrain, int overflowYear,
+                                               int *isoY, int *isoM, int *isoDirect)
 {
-    int ref_iso_year = 1972;
-    int max_day = -1;
+    int referenceIsoYear = 1972;
+    int maximumDay = -1;
     int dim;
 
     /* ISO/Gregorian-based calendars (including Buddhist, ROC, Japanese) always
@@ -2150,49 +2150,49 @@ int ti_calendar_monthday_iso_reference_date(CalendarType cal, int month, int has
        otherwise 1972. */
     if (cal == CAL_ISO8601 || cal == CAL_GREGORY || cal == CAL_JAPANESE ||
         cal == CAL_BUDDHIST || cal == CAL_ROC) {
-        int y = overflow_year ? overflow_year : 1972;
+        int y = overflowYear ? overflowYear : 1972;
         if (month > 12) {
-            if (!overflow_constrain)
+            if (!overflowConstrain)
                 return -1;
             month = 12;
         }
-        dim = pd_days_in_month(y, month);
+        dim = plainDateDaysInMonth(y, month);
         if (day > dim) {
-            if (!overflow_constrain)
+            if (!overflowConstrain)
                 return -1;
             day = dim;
         } else if (day < 1) {
             return -1;
         }
-        *iso_y = 1972;
-        *iso_m = month;
-        *iso_d = day;
+        *isoY = 1972;
+        *isoM = month;
+        *isoDirect = day;
         return 0;
     }
 
     /* For non-ISO calendars, if overflow_year is provided, validate against that year */
-    if (overflow_year != 0) {
-        int resolved_month = ti_calendar_month_code_to_month(cal, overflow_year, month, has_l);
-        if (resolved_month < 0) {
+    if (overflowYear != 0) {
+        int resolvedMonth = tiCalendarMonthCodeToMonth(cal, overflowYear, month, hasL);
+        if (resolvedMonth < 0) {
             /* monthCode doesn't exist in the specified year */
-            if (!overflow_constrain)
+            if (!overflowConstrain)
                 return -1;
-            if (has_l) {
+            if (hasL) {
                 /* Fall back to non-leap month */
-                has_l = 0;
-                resolved_month = ti_calendar_month_code_to_month(cal, overflow_year, month, 0);
+                hasL = 0;
+                resolvedMonth = tiCalendarMonthCodeToMonth(cal, overflowYear, month, 0);
             }
-            if (resolved_month < 0) {
+            if (resolvedMonth < 0) {
                 /* Still doesn't exist, constrain to month 1 */
                 month = 1;
-                has_l = 0;
-                resolved_month = ti_calendar_month_code_to_month(cal, overflow_year, 1, 0);
-                if (resolved_month < 0) resolved_month = 1;
+                hasL = 0;
+                resolvedMonth = tiCalendarMonthCodeToMonth(cal, overflowYear, 1, 0);
+                if (resolvedMonth < 0) resolvedMonth = 1;
             }
         }
-        dim = ti_calendar_days_in_month(cal, overflow_year, resolved_month);
+        dim = tiCalendarDaysInMonth(cal, overflowYear, resolvedMonth);
         if (day > dim) {
-            if (!overflow_constrain)
+            if (!overflowConstrain)
                 return -1;
             day = dim;
         } else if (day < 1) {
@@ -2202,145 +2202,145 @@ int ti_calendar_monthday_iso_reference_date(CalendarType cal, int month, int has
     } else {
         /* No overflow_year: use maxLengthOfAdjustedMonthCodeInAnyYear logic */
         if (cal == CAL_CHINESE || cal == CAL_DANGI) {
-            if (has_l) {
+            if (hasL) {
                 /* Search for leap month reference year per spec Table 6:
                    1. Latest year in [1900, 1972] with enough days
                    2. Earliest year >= 1973 with enough days
                    3. Latest year < 1900 with enough days */
-                int search_year;
-                int leap_found = 0;
-                int leap_year = -1;
-                int leap_max_dim = 0;
-                int leap_max_dim_year = 1972;
+                int searchYear;
+                int leapFound = 0;
+                int leapYear = -1;
+                int leapMaximumDim = 0;
+                int leapMaximumDimYear = 1972;
 
                 /* M01L and M12L are not known to have occurred in the calculable range */
                 if (month == 1 || month == 12) {
-                    if (!overflow_constrain)
+                    if (!overflowConstrain)
                         return -1;
-                    has_l = 0;
+                    hasL = 0;
                 } else if (day >= 30 && (month == 2 || month == 8 || month == 9 || month == 10 || month == 11)) {
                     /* M02L, M08L-M11L are not known to commonly have 30 days */
-                    if (!overflow_constrain)
+                    if (!overflowConstrain)
                         return -1;
-                    has_l = 0;
+                    hasL = 0;
                 } else {
-                    for (search_year = 1972; search_year >= 1900; search_year--) {
+                    for (searchYear = 1972; searchYear >= 1900; searchYear--) {
                         const ChineseCalendarEntry *e = (cal == CAL_CHINESE) ?
-                            lookup_chinese_year(search_year) : lookup_dangi_year(search_year);
-                        if (e && cce_leap_month(e) == month) {
-                            int ordinal_month = month + 1;
-                            int month_days = ti_calendar_days_in_month(cal, search_year, ordinal_month);
-                            if (month_days >= day) {
-                                leap_found = 1;
-                                leap_year = search_year;
+                            lookupChineseYear(searchYear) : lookupDangiYear(searchYear);
+                        if (e && cceLeapMonth(e) == month) {
+                            int ordinalMonth = month + 1;
+                            int monthDays = tiCalendarDaysInMonth(cal, searchYear, ordinalMonth);
+                            if (monthDays >= day) {
+                                leapFound = 1;
+                                leapYear = searchYear;
                                 break;
                             }
-                            if (month_days > leap_max_dim) {
-                                leap_max_dim = month_days;
-                                leap_max_dim_year = search_year;
+                            if (monthDays > leapMaximumDim) {
+                                leapMaximumDim = monthDays;
+                                leapMaximumDimYear = searchYear;
                             }
                         }
                     }
-                    if (!leap_found) {
-                        for (search_year = 1973; ; search_year++) {
+                    if (!leapFound) {
+                        for (searchYear = 1973; ; searchYear++) {
                             const ChineseCalendarEntry *e = (cal == CAL_CHINESE) ?
-                                lookup_chinese_year(search_year) : lookup_dangi_year(search_year);
+                                lookupChineseYear(searchYear) : lookupDangiYear(searchYear);
                             if (!e)
                                 break;
-                            if (cce_leap_month(e) == month) {
-                                int ordinal_month = month + 1;
-                                int month_days = ti_calendar_days_in_month(cal, search_year, ordinal_month);
-                                if (month_days >= day) {
-                                    leap_found = 1;
-                                    leap_year = search_year;
+                            if (cceLeapMonth(e) == month) {
+                                int ordinalMonth = month + 1;
+                                int monthDays = tiCalendarDaysInMonth(cal, searchYear, ordinalMonth);
+                                if (monthDays >= day) {
+                                    leapFound = 1;
+                                    leapYear = searchYear;
                                     break;
                                 }
-                                if (month_days > leap_max_dim) {
-                                    leap_max_dim = month_days;
-                                    leap_max_dim_year = search_year;
+                                if (monthDays > leapMaximumDim) {
+                                    leapMaximumDim = monthDays;
+                                    leapMaximumDimYear = searchYear;
                                 }
                             }
                         }
                     }
-                    if (!leap_found) {
-                        for (search_year = 1899; search_year >= 1800; search_year--) {
+                    if (!leapFound) {
+                        for (searchYear = 1899; searchYear >= 1800; searchYear--) {
                             const ChineseCalendarEntry *e = (cal == CAL_CHINESE) ?
-                                lookup_chinese_year(search_year) : lookup_dangi_year(search_year);
-                            if (e && cce_leap_month(e) == month) {
-                                int ordinal_month = month + 1;
-                                int month_days = ti_calendar_days_in_month(cal, search_year, ordinal_month);
-                                if (month_days >= day) {
-                                    leap_found = 1;
-                                    leap_year = search_year;
+                                lookupChineseYear(searchYear) : lookupDangiYear(searchYear);
+                            if (e && cceLeapMonth(e) == month) {
+                                int ordinalMonth = month + 1;
+                                int monthDays = tiCalendarDaysInMonth(cal, searchYear, ordinalMonth);
+                                if (monthDays >= day) {
+                                    leapFound = 1;
+                                    leapYear = searchYear;
                                     break;
                                 }
-                                if (month_days > leap_max_dim) {
-                                    leap_max_dim = month_days;
-                                    leap_max_dim_year = search_year;
+                                if (monthDays > leapMaximumDim) {
+                                    leapMaximumDim = monthDays;
+                                    leapMaximumDimYear = searchYear;
                                 }
                             }
                         }
                     }
-                    if (leap_found) {
-                        int ordinal_month = month + 1;
-                        if (ti_calendar_date_to_iso(cal, leap_year, ordinal_month, day, iso_y, iso_m, iso_d) < 0)
+                    if (leapFound) {
+                        int ordinalMonth = month + 1;
+                        if (tiCalendarDateToIso(cal, leapYear, ordinalMonth, day, isoY, isoM, isoDirect) < 0)
                             return -1;
                         return 0;
-                    } else if (leap_max_dim >= 30 && overflow_constrain) {
-                        int ordinal_month = month + 1;
-                        if (ti_calendar_date_to_iso(cal, leap_max_dim_year, ordinal_month, leap_max_dim, iso_y, iso_m, iso_d) < 0)
+                    } else if (leapMaximumDim >= 30 && overflowConstrain) {
+                        int ordinalMonth = month + 1;
+                        if (tiCalendarDateToIso(cal, leapMaximumDimYear, ordinalMonth, leapMaximumDim, isoY, isoM, isoDirect) < 0)
                             return -1;
                         return 0;
-                    } else if (leap_max_dim > 0 && overflow_constrain) {
-                        has_l = 0;
+                    } else if (leapMaximumDim > 0 && overflowConstrain) {
+                        hasL = 0;
                     } else {
-                        if (!overflow_constrain)
+                        if (!overflowConstrain)
                             return -1;
-                        has_l = 0;
+                        hasL = 0;
                     }
                 }
             }
-            max_day = 30;
+            maximumDay = 30;
         } else if (cal == CAL_HEBREW) {
-            if (has_l) {
-                max_day = (month == 5) ? 30 : -1;
+            if (hasL) {
+                maximumDay = (month == 5) ? 30 : -1;
             } else {
                 switch (month) {
-                case 1: case 2: case 3: case 5: case 7: case 9: case 11: max_day = 30; break;
-                case 4: case 6: case 8: case 10: case 12: max_day = 29; break;
-                default: max_day = -1; break;
+                case 1: case 2: case 3: case 5: case 7: case 9: case 11: maximumDay = 30; break;
+                case 4: case 6: case 8: case 10: case 12: maximumDay = 29; break;
+                default: maximumDay = -1; break;
                 }
             }
         } else if (cal == CAL_ISLAMIC_CIVIL || cal == CAL_ISLAMIC_TBLA) {
-            if (has_l) {
-                max_day = -1;
+            if (hasL) {
+                maximumDay = -1;
             } else {
-                max_day = (month == 12) ? 30 : ((month % 2 == 1) ? 30 : 29);
+                maximumDay = (month == 12) ? 30 : ((month % 2 == 1) ? 30 : 29);
             }
         } else if (cal == CAL_ISLAMIC_UMALQURA) {
-            if (has_l) max_day = -1;
-            else max_day = 30;
+            if (hasL) maximumDay = -1;
+            else maximumDay = 30;
         } else if (cal == CAL_PERSIAN) {
-            if (has_l) max_day = -1;
-            else max_day = (month <= 6) ? 31 : 30;
+            if (hasL) maximumDay = -1;
+            else maximumDay = (month <= 6) ? 31 : 30;
         } else if (cal == CAL_INDIAN) {
-            if (has_l) max_day = -1;
-            else max_day = (month >= 1 && month <= 6) ? 31 : 30;
+            if (hasL) maximumDay = -1;
+            else maximumDay = (month >= 1 && month <= 6) ? 31 : 30;
         } else if (cal == CAL_COPTIC || cal == CAL_ETHIOPIC || cal == CAL_ETHIOAA) {
-            if (has_l) max_day = -1;
-            else max_day = (month == 13) ? 6 : 30;
+            if (hasL) maximumDay = -1;
+            else maximumDay = (month == 13) ? 6 : 30;
         }
-        if (max_day < 0) {
-            if (!overflow_constrain)
+        if (maximumDay < 0) {
+            if (!overflowConstrain)
                 return -1;
             month = 1;
-            has_l = 0;
-            max_day = 30;
+            hasL = 0;
+            maximumDay = 30;
         }
-        if (day > max_day) {
-            if (!overflow_constrain)
+        if (day > maximumDay) {
+            if (!overflowConstrain)
                 return -1;
-            day = max_day;
+            day = maximumDay;
         }
         if (day < 1)
             return -1;
@@ -2348,49 +2348,49 @@ int ti_calendar_monthday_iso_reference_date(CalendarType cal, int month, int has
 
     /* Determine reference ISO year based on calendar */
     if (cal == CAL_HEBREW) {
-        if (month == 5 && has_l)
-            ref_iso_year = 1970;
+        if (month == 5 && hasL)
+            referenceIsoYear = 1970;
         else if ((month == 2 || month == 3) && day == 30)
-            ref_iso_year = 1971;
+            referenceIsoYear = 1971;
     } else if ((cal == CAL_ISLAMIC_CIVIL || cal == CAL_ISLAMIC_TBLA) && month == 12 && day == 30) {
-        ref_iso_year = 1971;
+        referenceIsoYear = 1971;
     }
 
     {
-        int cal_y, cal_m, cal_d;
-        int cal_mc, cal_has_l;
-        int calendar_year;
-        int test_y, test_m, test_d;
-        int rt_y, rt_m, rt_d;
-        int rt_mc, rt_has_l;
+        int calendarY, calendarM, calendarDirect;
+        int calendarMc, calendarHasL;
+        int calendarYear;
+        int testY, testM, testDirect;
+        int runtimeY, runtimeM, runtimeDirect;
+        int runtimeMc, runtimeHasL;
 
         /* Convert ISO (ref_iso_year, 12, 31) to calendar */
-        ti_iso_to_calendar_date(cal, ref_iso_year, 12, 31, &cal_y, &cal_m, &cal_d);
-        ti_calendar_month_to_month_code(cal, cal_y, cal_m, &cal_mc, &cal_has_l);
+        tiIsoToCalendarDate(cal, referenceIsoYear, 12, 31, &calendarY, &calendarM, &calendarDirect);
+        tiCalendarMonthToMonthCode(cal, calendarY, calendarM, &calendarMc, &calendarHasL);
 
         /* Determine calendarYear based on monthCode comparison */
-        if (cal_mc > month || (cal_mc == month && cal_has_l > has_l) ||
-            (cal_mc == month && cal_has_l == has_l && cal_d >= day)) {
-            calendar_year = cal_y;
+        if (calendarMc > month || (calendarMc == month && calendarHasL > hasL) ||
+            (calendarMc == month && calendarHasL == hasL && calendarDirect >= day)) {
+            calendarYear = calendarY;
         } else {
-            calendar_year = cal_y - 1;
+            calendarYear = calendarY - 1;
         }
 
         /* Search backwards from calendar_year until a valid reference year is found */
         {
             int ty;
-            for (ty = calendar_year; ty >= calendar_year - 5000 && ty >= 1; ty--) {
-                int tm = ti_calendar_month_code_to_month(cal, ty, month, has_l);
+            for (ty = calendarYear; ty >= calendarYear - 5000 && ty >= 1; ty--) {
+                int tm = tiCalendarMonthCodeToMonth(cal, ty, month, hasL);
                 if (tm < 0)
                     continue;
-                if (ti_calendar_date_to_iso(cal, ty, tm, day, &test_y, &test_m, &test_d) < 0)
+                if (tiCalendarDateToIso(cal, ty, tm, day, &testY, &testM, &testDirect) < 0)
                     continue;
-                ti_iso_to_calendar_date(cal, test_y, test_m, test_d, &rt_y, &rt_m, &rt_d);
-                ti_calendar_month_to_month_code(cal, rt_y, rt_m, &rt_mc, &rt_has_l);
-                if (rt_mc == month && rt_has_l == has_l && rt_d == day) {
-                    *iso_y = test_y;
-                    *iso_m = test_m;
-                    *iso_d = test_d;
+                tiIsoToCalendarDate(cal, testY, testM, testDirect, &runtimeY, &runtimeM, &runtimeDirect);
+                tiCalendarMonthToMonthCode(cal, runtimeY, runtimeM, &runtimeMc, &runtimeHasL);
+                if (runtimeMc == month && runtimeHasL == hasL && runtimeDirect == day) {
+                    *isoY = testY;
+                    *isoM = testM;
+                    *isoDirect = testDirect;
                     return 0;
                 }
             }
@@ -2400,17 +2400,17 @@ int ti_calendar_monthday_iso_reference_date(CalendarType cal, int month, int has
     return -1;
 }
 
-static const CString era_strings[] = {
+static const CString eraStrings[] = {
     CString(), CSTR("ce"), CSTR("bce"), CSTR("be"), CSTR("am"), CSTR("aa"), CSTR("shaka"),
     CSTR("ap"), CSTR("ah"), CSTR("bh"), CSTR("roc"), CSTR("broc"), CSTR("meiji"),
     CSTR("taisho"), CSTR("showa"), CSTR("heisei"), CSTR("reiwa")
 };
 
-TIEra ti_string_to_era(const char *era)
+TIEra tiStringToEra(const char *era)
 {
     int i;
     for (i = TI_ERA_CE; i <= TI_ERA_REIWA; i++) {
-        if (era_strings[i].EqualsNul(era))
+        if (eraStrings[i].EqualsNul(era))
             return (TIEra)i;
     }
     if (!strcmp(era, "ad"))
@@ -2421,167 +2421,167 @@ TIEra ti_string_to_era(const char *era)
 }
 
 /* the era names are built from string literals, so .p is nul-terminated */
-const char *ti_era_to_string(TIEra era)
+const char *tiEraToString(TIEra era)
 {
     if (era >= TI_ERA_CE && era <= TI_ERA_REIWA)
-        return era_strings[era].p;
+        return eraStrings[era].p;
     return NULL;
 }
 
-CString ti_era_name(TIEra era)
+CString tiEraName(TIEra era)
 {
     if (era >= TI_ERA_CE && era <= TI_ERA_REIWA)
-        return era_strings[era];
+        return eraStrings[era];
     return CString();
 }
-int ti_calendar_validate_month_code(CalendarType cal, int month_from_code, int has_l)
+int tiCalendarValidateMonthCode(CalendarType cal, int monthFromCode, int hasL)
 {
-    int max_numeric;
+    int maximumNumeric;
     switch (cal) {
     case CAL_COPTIC:
     case CAL_ETHIOAA:
     case CAL_ETHIOPIC:
-        max_numeric = 13;
+        maximumNumeric = 13;
         break;
     default:
-        max_numeric = 12;
+        maximumNumeric = 12;
         break;
     }
-    if (month_from_code < 1 || month_from_code > max_numeric)
+    if (monthFromCode < 1 || monthFromCode > maximumNumeric)
         return 0;
-    if (!has_l)
+    if (!hasL)
         return 1;
     /* Leap month codes: only certain calendars support them */
     if (cal == CAL_CHINESE || cal == CAL_DANGI) {
         /* Chinese/Dangi support M01L-M12L */
-        return month_from_code >= 1 && month_from_code <= 12;
+        return monthFromCode >= 1 && monthFromCode <= 12;
     }
     if (cal == CAL_HEBREW) {
         /* Hebrew only supports M05L (Adar I in leap years) */
-        return month_from_code == 5;
+        return monthFromCode == 5;
     }
     /* No other calendars support leap month codes */
     return 0;
 }
-int ti_calendar_era_to_iso_year(CalendarType cal, TIEra era, int eraYear, int *iso_year)
+int tiCalendarEraToIsoYear(CalendarType cal, TIEra era, int eraYear, int *isoYear)
 {
     if (cal == CAL_GREGORY) {
         if (era == TI_ERA_CE) {
-            *iso_year = eraYear;
+            *isoYear = eraYear;
             return 0;
         } else if (era == TI_ERA_BCE) {
-            *iso_year = 1 - eraYear;
+            *isoYear = 1 - eraYear;
             return 0;
         }
         return -1;
     }
     if (cal == CAL_JAPANESE) {
         if (era == TI_ERA_CE) {
-            *iso_year = eraYear;
+            *isoYear = eraYear;
             return 0;
         } else if (era == TI_ERA_BCE) {
-            *iso_year = 1 - eraYear;
+            *isoYear = 1 - eraYear;
             return 0;
         } else if (era == TI_ERA_MEIJI) {
-            *iso_year = 1867 + eraYear;
+            *isoYear = 1867 + eraYear;
             return 0;
         } else if (era == TI_ERA_TAISHO) {
-            *iso_year = 1911 + eraYear;
+            *isoYear = 1911 + eraYear;
             return 0;
         } else if (era == TI_ERA_SHOWA) {
-            *iso_year = 1925 + eraYear;
+            *isoYear = 1925 + eraYear;
             return 0;
         } else if (era == TI_ERA_HEISEI) {
-            *iso_year = 1988 + eraYear;
+            *isoYear = 1988 + eraYear;
             return 0;
         } else if (era == TI_ERA_REIWA) {
-            *iso_year = 2018 + eraYear;
+            *isoYear = 2018 + eraYear;
             return 0;
         }
         return -1;
     }
     if (cal == CAL_ISLAMIC_CIVIL || cal == CAL_ISLAMIC_TBLA || cal == CAL_ISLAMIC_UMALQURA) {
         if (era == TI_ERA_AH) {
-            *iso_year = eraYear;
+            *isoYear = eraYear;
             return 0;
         } else if (era == TI_ERA_BH) {
-            *iso_year = 1 - eraYear;
+            *isoYear = 1 - eraYear;
             return 0;
         }
         return -1;
     }
     if (cal == CAL_ROC) {
         if (era == TI_ERA_ROC) {
-            *iso_year = eraYear + 1911;
+            *isoYear = eraYear + 1911;
             return 0;
         } else if (era == TI_ERA_BROC) {
-            *iso_year = 1912 - eraYear;
+            *isoYear = 1912 - eraYear;
             return 0;
         }
         return -1;
     }
     if (cal == CAL_ETHIOPIC) {
         if (era == TI_ERA_AM) {
-            *iso_year = eraYear;
+            *isoYear = eraYear;
             return 0;
         } else if (era == TI_ERA_AA) {
-            *iso_year = eraYear - 5500;
+            *isoYear = eraYear - 5500;
             return 0;
         }
         return -1;
     }
     /* Single-era calendars */
     if (cal == CAL_BUDDHIST && era == TI_ERA_BE) {
-        *iso_year = eraYear - 543;
+        *isoYear = eraYear - 543;
         return 0;
     } else if (cal == CAL_COPTIC && era == TI_ERA_AM) {
-        *iso_year = eraYear;
+        *isoYear = eraYear;
         return 0;
     } else if (cal == CAL_ETHIOAA && era == TI_ERA_AA) {
-        *iso_year = eraYear;
+        *isoYear = eraYear;
         return 0;
     } else if (cal == CAL_HEBREW && era == TI_ERA_AM) {
-        *iso_year = eraYear;
+        *isoYear = eraYear;
         return 0;
     } else if (cal == CAL_INDIAN && era == TI_ERA_SHAKA) {
-        *iso_year = eraYear;
+        *isoYear = eraYear;
         return 0;
     } else if (cal == CAL_PERSIAN && era == TI_ERA_AP) {
-        *iso_year = eraYear;
+        *isoYear = eraYear;
         return 0;
     }
     return -1;
 }
-int ti_calendar_era_to_calendar_year(CalendarType cal, TIEra era, int eraYear, int *cal_year)
+int tiCalendarEraToCalendarYear(CalendarType cal, TIEra era, int eraYear, int *calendarYear)
 {
     if (cal == CAL_GREGORY) {
-        if (era == TI_ERA_CE) { *cal_year = eraYear; return 0; }
-        if (era == TI_ERA_BCE) { *cal_year = 1 - eraYear; return 0; }
+        if (era == TI_ERA_CE) { *calendarYear = eraYear; return 0; }
+        if (era == TI_ERA_BCE) { *calendarYear = 1 - eraYear; return 0; }
         return -1;
     }
     if (cal == CAL_JAPANESE) {
-        if (era == TI_ERA_CE) { *cal_year = eraYear; return 0; }
-        if (era == TI_ERA_BCE) { *cal_year = 1 - eraYear; return 0; }
-        if (era == TI_ERA_MEIJI) { *cal_year = 1867 + eraYear; return 0; }
-        if (era == TI_ERA_TAISHO) { *cal_year = 1911 + eraYear; return 0; }
-        if (era == TI_ERA_SHOWA) { *cal_year = 1925 + eraYear; return 0; }
-        if (era == TI_ERA_HEISEI) { *cal_year = 1988 + eraYear; return 0; }
-        if (era == TI_ERA_REIWA) { *cal_year = 2018 + eraYear; return 0; }
+        if (era == TI_ERA_CE) { *calendarYear = eraYear; return 0; }
+        if (era == TI_ERA_BCE) { *calendarYear = 1 - eraYear; return 0; }
+        if (era == TI_ERA_MEIJI) { *calendarYear = 1867 + eraYear; return 0; }
+        if (era == TI_ERA_TAISHO) { *calendarYear = 1911 + eraYear; return 0; }
+        if (era == TI_ERA_SHOWA) { *calendarYear = 1925 + eraYear; return 0; }
+        if (era == TI_ERA_HEISEI) { *calendarYear = 1988 + eraYear; return 0; }
+        if (era == TI_ERA_REIWA) { *calendarYear = 2018 + eraYear; return 0; }
         return -1;
     }
     if (cal == CAL_ISLAMIC_CIVIL || cal == CAL_ISLAMIC_TBLA || cal == CAL_ISLAMIC_UMALQURA) {
-        if (era == TI_ERA_AH) { *cal_year = eraYear; return 0; }
-        if (era == TI_ERA_BH) { *cal_year = 1 - eraYear; return 0; }
+        if (era == TI_ERA_AH) { *calendarYear = eraYear; return 0; }
+        if (era == TI_ERA_BH) { *calendarYear = 1 - eraYear; return 0; }
         return -1;
     }
     if (cal == CAL_ROC) {
-        if (era == TI_ERA_ROC) { *cal_year = eraYear; return 0; }
-        if (era == TI_ERA_BROC) { *cal_year = 1 - eraYear; return 0; }
+        if (era == TI_ERA_ROC) { *calendarYear = eraYear; return 0; }
+        if (era == TI_ERA_BROC) { *calendarYear = 1 - eraYear; return 0; }
         return -1;
     }
     if (cal == CAL_ETHIOPIC) {
-        if (era == TI_ERA_AM) { *cal_year = eraYear; return 0; }
-        if (era == TI_ERA_AA) { *cal_year = eraYear - 5500; return 0; }
+        if (era == TI_ERA_AM) { *calendarYear = eraYear; return 0; }
+        if (era == TI_ERA_AA) { *calendarYear = eraYear - 5500; return 0; }
         return -1;
     }
     /* Single-era calendars: eraYear is the calendar year */
@@ -2591,36 +2591,36 @@ int ti_calendar_era_to_calendar_year(CalendarType cal, TIEra era, int eraYear, i
         (cal == CAL_HEBREW && era == TI_ERA_AM) ||
         (cal == CAL_INDIAN && era == TI_ERA_SHAKA) ||
         (cal == CAL_PERSIAN && era == TI_ERA_AP)) {
-        *cal_year = eraYear;
+        *calendarYear = eraYear;
         return 0;
     }
     return -1;
 }
-void pdt_balance_month_calendar(int *year, int *month, CalendarType cal)
+void plainDateTimeBalanceMonthCalendar(int *year, int *month, CalendarType cal)
 {
-    int max_month;
+    int maximumMonth;
     while (1) {
-        max_month = ti_calendar_months_in_year(cal, *year);
-        if (*month <= max_month && *month >= 1)
+        maximumMonth = tiCalendarMonthsInYear(cal, *year);
+        if (*month <= maximumMonth && *month >= 1)
             break;
-        if (*month > max_month) {
-            *month -= max_month;
+        if (*month > maximumMonth) {
+            *month -= maximumMonth;
             (*year)++;
         } else {
             (*year)--;
-            max_month = ti_calendar_months_in_year(cal, *year);
-            *month += max_month;
+            maximumMonth = tiCalendarMonthsInYear(cal, *year);
+            *month += maximumMonth;
         }
     }
 }
-void pdt_balance_date_calendar(int *year, int *month, int *day, CalendarType cal)
+void plainDateTimeBalanceDateCalendar(int *year, int *month, int *day, CalendarType cal)
 {
     int dim;
-    pdt_balance_month_calendar(year, month, cal);
-    while (*day > (dim = ti_calendar_days_in_month(cal, *year, *month))) {
+    plainDateTimeBalanceMonthCalendar(year, month, cal);
+    while (*day > (dim = tiCalendarDaysInMonth(cal, *year, *month))) {
         *day -= dim;
         (*month)++;
-        if (*month > ti_calendar_months_in_year(cal, *year)) {
+        if (*month > tiCalendarMonthsInYear(cal, *year)) {
             *month = 1;
             (*year)++;
         }
@@ -2629,9 +2629,9 @@ void pdt_balance_date_calendar(int *year, int *month, int *day, CalendarType cal
         (*month)--;
         if (*month < 1) {
             (*year)--;
-            *month = ti_calendar_months_in_year(cal, *year);
+            *month = tiCalendarMonthsInYear(cal, *year);
         }
-        dim = ti_calendar_days_in_month(cal, *year, *month);
+        dim = tiCalendarDaysInMonth(cal, *year, *month);
         *day += dim;
     }
 }

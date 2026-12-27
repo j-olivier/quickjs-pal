@@ -33,10 +33,10 @@
 
 #include "util/cutils.h"
 
-uint32_t total_tables;
-uint32_t total_table_bytes;
-uint32_t total_index;
-uint32_t total_index_bytes;
+uint32_t totalTables;
+uint32_t totalTableBytes;
+uint32_t totalIndex;
+uint32_t totalIndexBytes;
 
 /* define it to be able to test unicode.c */
 //#define USE_TEST
@@ -72,10 +72,10 @@ uint32_t total_index_bytes;
 
 void *mallocz(size_t size)
 {
-    void *ptr;
-    ptr = malloc(size);
-    memset(ptr, 0, size);
-    return ptr;
+    void *pointer;
+    pointer = malloc(size);
+    memset(pointer, 0, size);
+    return pointer;
 }
 
 const char *get_field(const char *p, int n)
@@ -91,109 +91,109 @@ const char *get_field(const char *p, int n)
     return p;
 }
 
-const char *get_field_buf(char *buf, size_t buf_size, const char *p, int n)
+const char *getFieldBuffer(char *buffer, size_t buf_size, const char *p, int n)
 {
     char *q;
     p = get_field(p, n);
-    q = buf;
+    q = buffer;
     while (*p != ';' && *p != '\0') {
-        if ((q - buf) < buf_size - 1)
+        if ((q - buffer) < buf_size - 1)
             *q++ = *p;
         p++;
     }
     *q = '\0';
-    return buf;
+    return buffer;
 }
 
-void add_char(int **pbuf, int *psize, int *plen, int c)
+void addChar(int **pbuf, int *psize, int *plen, int c)
 {
-    int len, size, *buf;
-    buf = *pbuf;
+    int length, size, *buffer;
+    buffer = *pbuf;
     size = *psize;
-    len = *plen;
-    if (len >= size) {
+    length = *plen;
+    if (length >= size) {
         size = *psize;
-        size = max_int(len + 1, size * 3 / 2);
-        buf = realloc(buf, sizeof(buf[0]) * size);
-        *pbuf = buf;
+        size = maximumInt(length + 1, size * 3 / 2);
+        buffer = realloc(buffer, sizeof(buffer[0]) * size);
+        *pbuf = buffer;
         *psize = size;
     }
-    buf[len++] = c;
-    *plen = len;
+    buffer[length++] = c;
+    *plen = length;
 }
 
-int *get_field_str(int *plen, const char *str, int n)
+int *getFieldString(int *plen, const char *str, int n)
 {
     const char *p;
-    int *buf, len, size;
+    int *buffer, length, size;
     p = get_field(str, n);
     if (!p) {
         *plen = 0;
         return NULL;
     }
-    len = 0;
+    length = 0;
     size = 0;
-    buf = NULL;
+    buffer = NULL;
     for(;;) {
         while (isspace(*p))
             p++;
         if (!isxdigit(*p))
             break;
-        add_char(&buf, &size, &len, strtoul(p, (char **)&p, 16));
+        addChar(&buffer, &size, &length, strtoul(p, (char **)&p, 16));
     }
-    *plen = len;
-    return buf;
+    *plen = length;
+    return buffer;
 }
 
-char *get_line(char *buf, int buf_size, FILE *f)
+char *get_line(char *buffer, int buf_size, FILE *f)
 {
-    int len;
-    if (!fgets(buf, buf_size, f))
+    int length;
+    if (!fgets(buffer, buf_size, f))
         return NULL;
-    len = strlen(buf);
-    if (len > 0 && buf[len - 1] == '\n')
-        buf[len - 1] = '\0';
-    return buf;
+    length = strlen(buffer);
+    if (length > 0 && buffer[length - 1] == '\n')
+        buffer[length - 1] = '\0';
+    return buffer;
 }
 
 typedef struct REString {
     struct REString *next;
     uint32_t hash;
-    uint32_t len;
+    uint32_t length;
     uint32_t flags;
-    uint32_t buf[];
+    uint32_t buffer[];
 } REString;
 
 typedef struct {
-    uint32_t n_strings;
-    uint32_t hash_size;
-    int hash_bits;
+    uint32_t nStrings;
+    uint32_t hashSize;
+    int hashBits;
     REString **hash_table;
 } REStringList;
 
-static uint32_t re_string_hash(int len, const uint32_t *buf)
+static uint32_t reStringHash(int length, const uint32_t *buffer)
 {
     int i;
     uint32_t h;
     h = 1;
-    for(i = 0; i < len; i++)
-        h = h * 263 + buf[i];
+    for(i = 0; i < length; i++)
+        h = h * 263 + buffer[i];
     return h * 0x61C88647;
 }
 
-static void re_string_list_init(REStringList *s)
+static void reStringListInitialize(REStringList *s)
 {
-    s->n_strings = 0;
-    s->hash_size = 0;
-    s->hash_bits = 0;
+    s->nStrings = 0;
+    s->hashSize = 0;
+    s->hashBits = 0;
     s->hash_table = NULL;
 }
 
-static  __maybe_unused void re_string_list_free(REStringList *s)
+static  __maybe_unused void reStringListFree(REStringList *s)
 {
     REString *p, *p_next;
     int i;
-    for(i = 0; i < s->hash_size; i++) {
+    for(i = 0; i < s->hashSize; i++) {
         for(p = s->hash_table[i]; p != NULL; p = p_next) {
             p_next = p->next;
             free(p);
@@ -202,10 +202,10 @@ static  __maybe_unused void re_string_list_free(REStringList *s)
     free(s->hash_table);
 }
 
-static void lre_print_char(int c, BOOL is_range)
+static void lrePrintChar(int c, BOOL isRange)
 {
     if (c == '\'' || c == '\\' ||
-        (is_range && (c == '-' || c == ']'))) {
+        (isRange && (c == '-' || c == ']'))) {
         printf("\\%c", c);
     } else if (c >= ' ' && c <= 126) {
         printf("%c", c);
@@ -214,7 +214,7 @@ static void lre_print_char(int c, BOOL is_range)
     }
 }
 
-static __maybe_unused void re_string_list_dump(const char *str, const REStringList *s)
+static __maybe_unused void reStringListDump(const char *str, const REStringList *s)
 {
     REString *p;
     int i, j, k;
@@ -222,11 +222,11 @@ static __maybe_unused void re_string_list_dump(const char *str, const REStringLi
     printf("%s:\n", str);
     
     j = 0;
-    for(i = 0; i < s->hash_size; i++) {
+    for(i = 0; i < s->hashSize; i++) {
         for(p = s->hash_table[i]; p != NULL; p = p->next) {
-            printf("  %d/%d: '", j, s->n_strings);
-            for(k = 0; k < p->len; k++) {
-                lre_print_char(p->buf[k], FALSE);
+            printf("  %d/%d: '", j, s->nStrings);
+            for(k = 0; k < p->length; k++) {
+                lrePrintChar(p->buffer[k], FALSE);
             }
             printf("'\n");
             j++;
@@ -234,16 +234,16 @@ static __maybe_unused void re_string_list_dump(const char *str, const REStringLi
     }
 }
 
-static REString *re_string_find2(REStringList *s, int len, const uint32_t *buf,
+static REString *reStringFind2(REStringList *s, int length, const uint32_t *buffer,
                                  uint32_t h0, BOOL add_flag)
 {
     uint32_t h = 0; /* avoid warning */
     REString *p;
-    if (s->n_strings != 0) {
-        h = h0 >> (32 - s->hash_bits);
+    if (s->nStrings != 0) {
+        h = h0 >> (32 - s->hashBits);
         for(p = s->hash_table[h]; p != NULL; p = p->next) {
-            if (p->hash == h0 && p->len == len &&
-                !memcmp(p->buf, buf, len * sizeof(buf[0]))) {
+            if (p->hash == h0 && p->length == length &&
+                !memcmp(p->buffer, buffer, length * sizeof(buffer[0]))) {
                 return p;
             }
         }
@@ -252,55 +252,55 @@ static REString *re_string_find2(REStringList *s, int len, const uint32_t *buf,
     if (!add_flag)
         return NULL;
     /* increase the size of the hash table if needed */
-    if (unlikely((s->n_strings + 1) > s->hash_size)) {
-        REString **new_hash_table, *p_next;
-        int new_hash_bits, i;
-        uint32_t new_hash_size;
-        new_hash_bits = max_int(s->hash_bits + 1, 4);
-        new_hash_size = 1 << new_hash_bits;
-        new_hash_table = malloc(sizeof(new_hash_table[0]) * new_hash_size);
-        if (!new_hash_table)
+    if (unlikely((s->nStrings + 1) > s->hashSize)) {
+        REString **newHashTable, *p_next;
+        int newHashBits, i;
+        uint32_t newHashSize;
+        newHashBits = maximumInt(s->hashBits + 1, 4);
+        newHashSize = 1 << newHashBits;
+        newHashTable = malloc(sizeof(newHashTable[0]) * newHashSize);
+        if (!newHashTable)
             return NULL;
-        memset(new_hash_table, 0, sizeof(new_hash_table[0]) * new_hash_size);
-        for(i = 0; i < s->hash_size; i++) {
+        memset(newHashTable, 0, sizeof(newHashTable[0]) * newHashSize);
+        for(i = 0; i < s->hashSize; i++) {
             for(p = s->hash_table[i]; p != NULL; p = p_next) {
                 p_next = p->next;
-                h = p->hash >> (32 - new_hash_bits);
-                p->next = new_hash_table[h];
-                new_hash_table[h] = p;
+                h = p->hash >> (32 - newHashBits);
+                p->next = newHashTable[h];
+                newHashTable[h] = p;
             }
         }
         free(s->hash_table);
-        s->hash_bits = new_hash_bits;
-        s->hash_size = new_hash_size;
-        s->hash_table = new_hash_table;
-        h = h0 >> (32 - s->hash_bits);
+        s->hashBits = newHashBits;
+        s->hashSize = newHashSize;
+        s->hash_table = newHashTable;
+        h = h0 >> (32 - s->hashBits);
     }
 
-    p = malloc(sizeof(REString) + len * sizeof(buf[0]));
+    p = malloc(sizeof(REString) + length * sizeof(buffer[0]));
     if (!p)
         return NULL;
     p->next = s->hash_table[h];
     s->hash_table[h] = p;
-    s->n_strings++;
+    s->nStrings++;
     p->hash = h0;
-    p->len = len;
+    p->length = length;
     p->flags = 0;
-    memcpy(p->buf, buf, sizeof(buf[0]) * len);
+    memcpy(p->buffer, buffer, sizeof(buffer[0]) * length);
     return p;
 }
 
-static REString *re_string_find(REStringList *s, int len, const uint32_t *buf,
+static REString *reStringFind(REStringList *s, int length, const uint32_t *buffer,
                                 BOOL add_flag)
 {
     uint32_t h0;
-    h0 = re_string_hash(len, buf);
-    return re_string_find2(s, len, buf, h0, add_flag);
+    h0 = reStringHash(length, buffer);
+    return reStringFind2(s, length, buffer, h0, add_flag);
 }
 
-static void re_string_add(REStringList *s, int len, const uint32_t *buf)
+static void reStringAdd(REStringList *s, int length, const uint32_t *buffer)
 {
-    re_string_find(s, len, buf, TRUE);
+    reStringFind(s, length, buffer, TRUE);
 }
 
 #define UNICODE_GENERAL_CATEGORY
@@ -312,13 +312,13 @@ typedef enum {
     GCAT_COUNT,
 } UnicodeGCEnum1;
 
-static const char *unicode_gc_name[] = {
+static const char *unicodeGcName[] = {
 #define DEF(id, str) #id,
 #include "unicode/unicode_gen_def.h"
 #undef DEF
 };
 
-static const char *unicode_gc_short_name[] = {
+static const char *unicodeGcShortName[] = {
 #define DEF(id, str) str,
 #include "unicode/unicode_gen_def.h"
 #undef DEF
@@ -335,13 +335,13 @@ typedef enum {
     SCRIPT_COUNT,
 } UnicodeScriptEnum1;
 
-static const char *unicode_script_name[] = {
+static const char *unicodeScriptName[] = {
 #define DEF(id, str) #id,
 #include "unicode/unicode_gen_def.h"
 #undef DEF
 };
 
-const char *unicode_script_short_name[] = {
+const char *unicodeScriptShortName[] = {
 #define DEF(id, str) str,
 #include "unicode/unicode_gen_def.h"
 #undef DEF
@@ -358,13 +358,13 @@ typedef enum {
     PROP_COUNT,
 } UnicodePropEnum1;
 
-static const char *unicode_prop_name[] = {
+static const char *unicodePropertyName[] = {
 #define DEF(id, str) #id,
 #include "unicode/unicode_gen_def.h"
 #undef DEF
 };
 
-static const char *unicode_prop_short_name[] = {
+static const char *unicodePropertyShortName[] = {
 #define DEF(id, str) str,
 #include "unicode/unicode_gen_def.h"
 #undef DEF
@@ -381,7 +381,7 @@ typedef enum {
     SEQUENCE_PROP_COUNT,
 } UnicodeSequencePropEnum1;
 
-static const char *unicode_sequence_prop_name[] = {
+static const char *unicodeSequencePropertyName[] = {
 #define DEF(id) #id,
 #include "unicode/unicode_gen_def.h"
 #undef DEF
@@ -391,24 +391,24 @@ static const char *unicode_sequence_prop_name[] = {
 
 typedef struct {
     /* case conv */
-    uint8_t u_len;
+    uint8_t uLength;
     uint8_t l_len;
-    uint8_t f_len;
-    int u_data[CC_LEN_MAX]; /* to upper case */
-    int l_data[CC_LEN_MAX]; /* to lower case */
+    uint8_t fLength;
+    int uData[CC_LEN_MAX]; /* to upper case */
+    int lData[CC_LEN_MAX]; /* to lower case */
     int f_data[CC_LEN_MAX]; /* to case folding */
 
-    uint8_t combining_class;
-    uint8_t is_compat:1;
-    uint8_t is_excluded:1;
-    uint8_t general_category;
+    uint8_t combiningClass;
+    uint8_t isCompat:1;
+    uint8_t isExcluded:1;
+    uint8_t generalCategory;
     uint8_t script;
-    uint8_t script_ext_len;
-    uint8_t *script_ext;
-    uint32_t prop_bitmap_tab[3];
+    uint8_t scriptExtensionLength;
+    uint8_t *scriptExtension;
+    uint32_t propertyBitmapTable[3];
     /* decomposition */
-    int decomp_len;
-    int *decomp_data;
+    int decompLength;
+    int *decompData;
 } CCInfo;
 
 typedef struct {
@@ -417,25 +417,25 @@ typedef struct {
     int *tab;
 } UnicodeSequenceProperties;
 
-CCInfo *unicode_db;
-REStringList rgi_emoji_zwj_sequence;
-DynBuf rgi_emoji_tag_sequence;
+CCInfo *unicodeDb;
+REStringList rgiEmojiZwjSequence;
+DynBuf rgiEmojiTagSequence;
 
-int find_name(const char **tab, int tab_len, const char *name)
+int findName(const char **tab, int tableLength, const char *name)
 {
-    int i, len, name_len;
+    int i, length, name_len;
     const char *p, *r;
 
     name_len = strlen(name);
-    for(i = 0; i < tab_len; i++) {
+    for(i = 0; i < tableLength; i++) {
         p = tab[i];
         for(;;) {
             r = strchr(p, ',');
             if (!r)
-                len = strlen(p);
+                length = strlen(p);
             else
-                len = r - p;
-            if (len == name_len && memcmp(p, name, len) == 0)
+                length = r - p;
+            if (length == name_len && memcmp(p, name, length) == 0)
                 return i;
             if (!r)
                 break;
@@ -445,29 +445,29 @@ int find_name(const char **tab, int tab_len, const char *name)
     return -1;
 }
 
-static BOOL get_prop(uint32_t c, int prop_idx)
+static BOOL getProperty(uint32_t c, int propertyIndex)
 {
-    return (unicode_db[c].prop_bitmap_tab[prop_idx >> 5] >> (prop_idx & 0x1f)) & 1;
+    return (unicodeDb[c].propertyBitmapTable[propertyIndex >> 5] >> (propertyIndex & 0x1f)) & 1;
 }
 
-static void set_prop(uint32_t c, int prop_idx, int val)
+static void setProperty(uint32_t c, int propertyIndex, int value)
 {
     uint32_t mask;
-    mask = 1U << (prop_idx & 0x1f);
-    if (val)
-        unicode_db[c].prop_bitmap_tab[prop_idx >> 5] |= mask;
+    mask = 1U << (propertyIndex & 0x1f);
+    if (value)
+        unicodeDb[c].propertyBitmapTable[propertyIndex >> 5] |= mask;
     else
-        unicode_db[c].prop_bitmap_tab[prop_idx >> 5]  &= ~mask;
+        unicodeDb[c].propertyBitmapTable[propertyIndex >> 5]  &= ~mask;
 }
 
-void parse_unicode_data(const char *filename)
+void parseUnicodeData(const char *filename)
 {
     FILE *f;
     char line[1024];
     char buf1[256];
     const char *p;
-    int code, lc, uc, last_code;
-    CCInfo *ci, *tab = unicode_db;
+    int code, lc, uc, lastCode;
+    CCInfo *ci, *tab = unicodeDb;
 
     f = fopen(filename, "rb");
     if (!f) {
@@ -475,7 +475,7 @@ void parse_unicode_data(const char *filename)
         exit(1);
     }
 
-    last_code = 0;
+    lastCode = 0;
     for(;;) {
         if (!get_line(line, sizeof(line), f))
             break;
@@ -505,27 +505,27 @@ void parse_unicode_data(const char *filename)
         if (uc > 0 || lc > 0) {
             assert(code <= CHARCODE_MAX);
             if (uc > 0) {
-                assert(ci->u_len == 0);
-                ci->u_len = 1;
-                ci->u_data[0] = uc;
+                assert(ci->uLength == 0);
+                ci->uLength = 1;
+                ci->uData[0] = uc;
             }
             if (lc > 0) {
                 assert(ci->l_len == 0);
                 ci->l_len = 1;
-                ci->l_data[0] = lc;
+                ci->lData[0] = lc;
             }
         }
 
         {
             int i;
-            get_field_buf(buf1, sizeof(buf1), line, 2);
-            i = find_name(unicode_gc_name, countof(unicode_gc_name), buf1);
+            getFieldBuffer(buf1, sizeof(buf1), line, 2);
+            i = findName(unicodeGcName, countof(unicodeGcName), buf1);
             if (i < 0) {
                 fprintf(stderr, "General category '%s' not found\n",
                         buf1);
                 exit(1);
             }
-            ci->general_category = i;
+            ci->generalCategory = i;
         }
 
         p = get_field(line, 3);
@@ -534,7 +534,7 @@ void parse_unicode_data(const char *filename)
             cc = strtoul(p, NULL, 0);
             if (cc != 0) {
                 assert(code <= CHARCODE_MAX);
-                ci->combining_class = cc;
+                ci->combiningClass = cc;
                 //                printf("%05x: %d\n", code, ci->combining_class);
             }
         }
@@ -543,13 +543,13 @@ void parse_unicode_data(const char *filename)
         if (p && *p != ';' && *p != '\0') {
             int size;
             assert(code <= CHARCODE_MAX);
-            ci->is_compat = 0;
+            ci->isCompat = 0;
             if (*p == '<') {
                 while (*p != '\0' && *p != '>')
                     p++;
                 if (*p == '>')
                     p++;
-                ci->is_compat = 1;
+                ci->isCompat = 1;
             }
             size = 0;
             for(;;) {
@@ -557,19 +557,19 @@ void parse_unicode_data(const char *filename)
                     p++;
                 if (!isxdigit(*p))
                     break;
-                add_char(&ci->decomp_data, &size, &ci->decomp_len, strtoul(p, (char **)&p, 16));
+                addChar(&ci->decompData, &size, &ci->decompLength, strtoul(p, (char **)&p, 16));
             }
 #if 0
             {
                 int i;
-                static int count, d_count;
+                static int count, directCount;
 
-                printf("%05x: %c", code, ci->is_compat ? 'C': ' ');
-                for(i = 0; i < ci->decomp_len; i++)
-                    printf(" %05x", ci->decomp_data[i]);
+                printf("%05x: %c", code, ci->isCompat ? 'C': ' ');
+                for(i = 0; i < ci->decompLength; i++)
+                    printf(" %05x", ci->decompData[i]);
                 printf("\n");
                 count++;
-                d_count += ci->decomp_len;
+                directCount += ci->decompLength;
                 //                printf("%d %d\n", count, d_count);
             }
 #endif
@@ -577,27 +577,27 @@ void parse_unicode_data(const char *filename)
 
         p = get_field(line, 9);
         if (p && *p == 'Y') {
-            set_prop(code, PROP_Bidi_Mirrored, 1);
+            setProperty(code, PROP_Bidi_Mirrored, 1);
         }
 
         /* handle ranges */
-        get_field_buf(buf1, sizeof(buf1), line, 1);
+        getFieldBuffer(buf1, sizeof(buf1), line, 1);
         if (strstr(buf1, " Last>")) {
             int i;
             //            printf("range: 0x%x-%0x\n", last_code, code);
-            assert(ci->decomp_len == 0);
-            assert(ci->script_ext_len == 0);
-            for(i = last_code + 1; i < code; i++) {
-                unicode_db[i] = *ci;
+            assert(ci->decompLength == 0);
+            assert(ci->scriptExtensionLength == 0);
+            for(i = lastCode + 1; i < code; i++) {
+                unicodeDb[i] = *ci;
             }
         }
-        last_code = code;
+        lastCode = code;
     }
 
     fclose(f);
 }
 
-void parse_special_casing(CCInfo *tab, const char *filename)
+void parseSpecialCasing(CCInfo *tab, const char *filename)
 {
     FILE *f;
     char line[1024];
@@ -646,34 +646,34 @@ void parse_special_casing(CCInfo *tab, const char *filename)
                 if (*p == ';')
                     break;
                 assert(ci->l_len < CC_LEN_MAX);
-                ci->l_data[ci->l_len++] = strtoul(p, (char **)&p, 16);
+                ci->lData[ci->l_len++] = strtoul(p, (char **)&p, 16);
             }
 
-            if (ci->l_len == 1 && ci->l_data[0] == code)
+            if (ci->l_len == 1 && ci->lData[0] == code)
                 ci->l_len = 0;
         }
 
         p = get_field(line, 3);
         if (p && *p != ';') {
-            ci->u_len = 0;
+            ci->uLength = 0;
             for(;;) {
                 while (isspace(*p))
                     p++;
                 if (*p == ';')
                     break;
-                assert(ci->u_len < CC_LEN_MAX);
-                ci->u_data[ci->u_len++] = strtoul(p, (char **)&p, 16);
+                assert(ci->uLength < CC_LEN_MAX);
+                ci->uData[ci->uLength++] = strtoul(p, (char **)&p, 16);
             }
 
-            if (ci->u_len == 1 && ci->u_data[0] == code)
-                ci->u_len = 0;
+            if (ci->uLength == 1 && ci->uData[0] == code)
+                ci->uLength = 0;
         }
     }
 
     fclose(f);
 }
 
-void parse_case_folding(CCInfo *tab, const char *filename)
+void parseCaseFolding(CCInfo *tab, const char *filename)
 {
     FILE *f;
     char line[1024];
@@ -718,10 +718,10 @@ void parse_case_folding(CCInfo *tab, const char *filename)
         if (status == 'S') {
             /* we always select the simple case folding and assume it
              * comes after the full case folding case */
-            assert(ci->f_len >= 2);
-            ci->f_len = 0;
+            assert(ci->fLength >= 2);
+            ci->fLength = 0;
         } else {
-            assert(ci->f_len == 0);
+            assert(ci->fLength == 0);
         }
         for(;;) {
             while (isspace(*p))
@@ -729,14 +729,14 @@ void parse_case_folding(CCInfo *tab, const char *filename)
             if (*p == ';')
                 break;
             assert(ci->l_len < CC_LEN_MAX);
-            ci->f_data[ci->f_len++] = strtoul(p, (char **)&p, 16);
+            ci->f_data[ci->fLength++] = strtoul(p, (char **)&p, 16);
         }
     }
 
     fclose(f);
 }
 
-void parse_composition_exclusions(const char *filename)
+void parseCompositionExclusions(const char *filename)
 {
     FILE *f;
     char line[4096], *p;
@@ -758,15 +758,15 @@ void parse_composition_exclusions(const char *filename)
             continue;
         c0 = strtoul(p, (char **)&p, 16);
         assert(c0 > 0 && c0 <= CHARCODE_MAX);
-        unicode_db[c0].is_excluded = TRUE;
+        unicodeDb[c0].isExcluded = TRUE;
     }
     fclose(f);
 }
 
-void parse_derived_core_properties(const char *filename)
+void parseDerivedCoreProperties(const char *filename)
 {
     FILE *f;
-    char line[4096], *p, buf[256], *q;
+    char line[4096], *p, buffer[256], *q;
     uint32_t c0, c1, c;
     int i;
 
@@ -796,23 +796,23 @@ void parse_derived_core_properties(const char *filename)
         if (*p == ';') {
             p++;
             p += strspn(p, " \t");
-            q = buf;
+            q = buffer;
             while (*p != '\0' && *p != ' ' && *p != '#' && *p != '\t' && *p != ';') {
-                if ((q - buf) < sizeof(buf) - 1)
+                if ((q - buffer) < sizeof(buffer) - 1)
                     *q++ = *p;
                 p++;
             }
             *q = '\0';
-            i = find_name(unicode_prop_name,
-                          countof(unicode_prop_name), buf);
+            i = findName(unicodePropertyName,
+                          countof(unicodePropertyName), buffer);
             if (i < 0) {
-                if (!strcmp(buf, "Grapheme_Link"))
+                if (!strcmp(buffer, "Grapheme_Link"))
                     goto next;
-                fprintf(stderr, "Property not found: %s\n", buf);
+                fprintf(stderr, "Property not found: %s\n", buffer);
                 exit(1);
             }
             for(c = c0; c <= c1; c++) {
-                set_prop(c, i, 1);
+                setProperty(c, i, 1);
             }
 next: ;
         }
@@ -820,10 +820,10 @@ next: ;
     fclose(f);
 }
 
-void parse_derived_norm_properties(const char *filename)
+void parseDerivedNormProperties(const char *filename)
 {
     FILE *f;
-    char line[4096], *p, buf[256], *q;
+    char line[4096], *p, buffer[256], *q;
     uint32_t c0, c1, c;
 
     f = fopen(filename, "rb");
@@ -852,16 +852,16 @@ void parse_derived_norm_properties(const char *filename)
         if (*p == ';') {
             p++;
             p += strspn(p, " \t");
-            q = buf;
+            q = buffer;
             while (*p != '\0' && *p != ' ' && *p != '#' && *p != '\t') {
-                if ((q - buf) < sizeof(buf) - 1)
+                if ((q - buffer) < sizeof(buffer) - 1)
                     *q++ = *p;
                 p++;
             }
             *q = '\0';
-            if (!strcmp(buf, "Changes_When_NFKC_Casefolded")) {
+            if (!strcmp(buffer, "Changes_When_NFKC_Casefolded")) {
                 for(c = c0; c <= c1; c++) {
-                    set_prop(c, PROP_Changes_When_NFKC_Casefolded, 1);
+                    setProperty(c, PROP_Changes_When_NFKC_Casefolded, 1);
                 }
             }
         }
@@ -869,10 +869,10 @@ void parse_derived_norm_properties(const char *filename)
     fclose(f);
 }
 
-void parse_prop_list(const char *filename)
+void parsePropertyList(const char *filename)
 {
     FILE *f;
-    char line[4096], *p, buf[256], *q;
+    char line[4096], *p, buffer[256], *q;
     uint32_t c0, c1, c;
     int i;
 
@@ -902,21 +902,21 @@ void parse_prop_list(const char *filename)
         if (*p == ';') {
             p++;
             p += strspn(p, " \t");
-            q = buf;
+            q = buffer;
             while (*p != '\0' && *p != ' ' && *p != '#' && *p != '\t') {
-                if ((q - buf) < sizeof(buf) - 1)
+                if ((q - buffer) < sizeof(buffer) - 1)
                     *q++ = *p;
                 p++;
             }
             *q = '\0';
-            i = find_name(unicode_prop_name,
-                          countof(unicode_prop_name), buf);
+            i = findName(unicodePropertyName,
+                          countof(unicodePropertyName), buffer);
             if (i < 0) {
-                fprintf(stderr, "Property not found: %s\n", buf);
+                fprintf(stderr, "Property not found: %s\n", buffer);
                 exit(1);
             }
             for(c = c0; c <= c1; c++) {
-                set_prop(c, i, 1);
+                setProperty(c, i, 1);
             }
         }
     }
@@ -925,76 +925,76 @@ void parse_prop_list(const char *filename)
 
 #define SEQ_MAX_LEN 16
 
-static BOOL is_emoji_modifier(uint32_t c)
+static BOOL isEmojiModifier(uint32_t c)
 {
     return (c >= 0x1f3fb && c <= 0x1f3ff);
 }
 
-static void add_sequence_prop(int idx, int seq_len, int *seq)
+static void addSequenceProperty(int index, int seqLength, int *seq)
 {
     int i;
     
-    assert(idx < SEQUENCE_PROP_COUNT);
-    switch(idx) {
+    assert(index < SEQUENCE_PROP_COUNT);
+    switch(index) {
     case SEQUENCE_PROP_Basic_Emoji:
         /* convert to 2 properties lists */
-        if (seq_len == 1) {
-            set_prop(seq[0], PROP_Basic_Emoji1, 1);
-        } else if (seq_len == 2 && seq[1] == 0xfe0f) {
-            set_prop(seq[0], PROP_Basic_Emoji2, 1);
+        if (seqLength == 1) {
+            setProperty(seq[0], PROP_Basic_Emoji1, 1);
+        } else if (seqLength == 2 && seq[1] == 0xfe0f) {
+            setProperty(seq[0], PROP_Basic_Emoji2, 1);
         } else {
             abort();
         }
         break;
     case SEQUENCE_PROP_RGI_Emoji_Modifier_Sequence:
-        assert(seq_len == 2);
-        assert(is_emoji_modifier(seq[1]));
-        assert(get_prop(seq[0], PROP_Emoji_Modifier_Base));
-        set_prop(seq[0], PROP_RGI_Emoji_Modifier_Sequence, 1);
+        assert(seqLength == 2);
+        assert(isEmojiModifier(seq[1]));
+        assert(getProperty(seq[0], PROP_Emoji_Modifier_Base));
+        setProperty(seq[0], PROP_RGI_Emoji_Modifier_Sequence, 1);
         break;
     case SEQUENCE_PROP_RGI_Emoji_Flag_Sequence:
         {
             int code;
-            assert(seq_len == 2);
+            assert(seqLength == 2);
             assert(seq[0] >= 0x1F1E6 && seq[0] <= 0x1F1FF);
             assert(seq[1] >= 0x1F1E6 && seq[1] <= 0x1F1FF);
             code = (seq[0] - 0x1F1E6) * 26 + (seq[1] - 0x1F1E6);
             /* XXX: would be more compact with a simple bitmap -> 676 bits */
-            set_prop(code, PROP_RGI_Emoji_Flag_Sequence, 1);
+            setProperty(code, PROP_RGI_Emoji_Flag_Sequence, 1);
         }
         break;
     case SEQUENCE_PROP_RGI_Emoji_ZWJ_Sequence:
-        re_string_add(&rgi_emoji_zwj_sequence, seq_len, (uint32_t *)seq);
+        reStringAdd(&rgiEmojiZwjSequence, seqLength, (uint32_t *)seq);
         break;
     case SEQUENCE_PROP_RGI_Emoji_Tag_Sequence:
         {
-            assert(seq_len >= 3);
+            assert(seqLength >= 3);
             assert(seq[0] == 0x1F3F4);
-            assert(seq[seq_len - 1] == 0xE007F);
-            for(i = 1; i < seq_len - 1; i++) {
+            assert(seq[seqLength - 1] == 0xE007F);
+            for(i = 1; i < seqLength - 1; i++) {
                 assert(seq[i] >= 0xe0001 && seq[i] <= 0xe007e);
-                dbuf_putc(&rgi_emoji_tag_sequence, seq[i] - 0xe0000);
+                dynamicBufferPutc(&rgiEmojiTagSequence, seq[i] - 0xe0000);
             }
-            dbuf_putc(&rgi_emoji_tag_sequence, 0);
+            dynamicBufferPutc(&rgiEmojiTagSequence, 0);
         }
         break;
     case SEQUENCE_PROP_Emoji_Keycap_Sequence:
-        assert(seq_len == 3);
+        assert(seqLength == 3);
         assert(seq[1] == 0xfe0f);
         assert(seq[2] == 0x20e3);
-        set_prop(seq[0], PROP_Emoji_Keycap_Sequence, 1);
+        setProperty(seq[0], PROP_Emoji_Keycap_Sequence, 1);
         break;
     default:
         assert(0);
     }
 }
 
-void parse_sequence_prop_list(const char *filename)
+void parseSequencePropertyList(const char *filename)
 {
     FILE *f;
-    char line[4096], *p, buf[256], *q, *p_start;
+    char line[4096], *p, buffer[256], *q, *pStart;
     uint32_t c0, c1, c;
-    int idx, seq_len;
+    int index, seqLength;
     int seq[SEQ_MAX_LEN];
     
     f = fopen(filename, "rb");
@@ -1011,7 +1011,7 @@ void parse_sequence_prop_list(const char *filename)
             p++;
         if (*p == '#' || *p == '@' || *p == '\0')
             continue;
-        p_start = p;
+        pStart = p;
 
         /* find the sequence property name */
         p = strchr(p, ';');
@@ -1019,21 +1019,21 @@ void parse_sequence_prop_list(const char *filename)
             continue;
         p++;
         p += strspn(p, " \t");
-        q = buf;
+        q = buffer;
         while (*p != '\0' && *p != ' ' && *p != '#' && *p != '\t' && *p != ';') {
-            if ((q - buf) < sizeof(buf) - 1)
+            if ((q - buffer) < sizeof(buffer) - 1)
                 *q++ = *p;
             p++;
         }
         *q = '\0';
-        idx = find_name(unicode_sequence_prop_name,
-                      countof(unicode_sequence_prop_name), buf);
-        if (idx < 0) {
-            fprintf(stderr, "Property not found: %s\n", buf);
+        index = findName(unicodeSequencePropertyName,
+                      countof(unicodeSequencePropertyName), buffer);
+        if (index < 0) {
+            fprintf(stderr, "Property not found: %s\n", buffer);
             exit(1);
         }
         
-        p = p_start;
+        p = pStart;
         c0 = strtoul(p, (char **)&p, 16);
         assert(c0 <= CHARCODE_MAX);
         
@@ -1043,11 +1043,11 @@ void parse_sequence_prop_list(const char *filename)
             assert(c1 <= CHARCODE_MAX);
             for(c = c0; c <= c1; c++) {
                 seq[0] = c;
-                add_sequence_prop(idx, 1, seq);
+                addSequenceProperty(index, 1, seq);
             }
         } else {
-            seq_len = 0;
-            seq[seq_len++] = c0;
+            seqLength = 0;
+            seq[seqLength++] = c0;
             for(;;) {
                 while (isspace(*p))
                     p++;
@@ -1055,19 +1055,19 @@ void parse_sequence_prop_list(const char *filename)
                     break;
                 c0 = strtoul(p, (char **)&p, 16);
                 assert(c0 <= CHARCODE_MAX);
-                assert(seq_len < countof(seq));
-                seq[seq_len++] = c0;
+                assert(seqLength < countof(seq));
+                seq[seqLength++] = c0;
             }
-            add_sequence_prop(idx, seq_len, seq);
+            addSequenceProperty(index, seqLength, seq);
         }
     }
     fclose(f);
 }
 
-void parse_scripts(const char *filename)
+void parseScripts(const char *filename)
 {
     FILE *f;
-    char line[4096], *p, buf[256], *q;
+    char line[4096], *p, buffer[256], *q;
     uint32_t c0, c1, c;
     int i;
 
@@ -1097,34 +1097,34 @@ void parse_scripts(const char *filename)
         if (*p == ';') {
             p++;
             p += strspn(p, " \t");
-            q = buf;
+            q = buffer;
             while (*p != '\0' && *p != ' ' && *p != '#' && *p != '\t') {
-                if ((q - buf) < sizeof(buf) - 1)
+                if ((q - buffer) < sizeof(buffer) - 1)
                     *q++ = *p;
                 p++;
             }
             *q = '\0';
-            i = find_name(unicode_script_name,
-                          countof(unicode_script_name), buf);
+            i = findName(unicodeScriptName,
+                          countof(unicodeScriptName), buffer);
             if (i < 0) {
-                fprintf(stderr, "Unknown script: '%s'\n", buf);
+                fprintf(stderr, "Unknown script: '%s'\n", buffer);
                 exit(1);
             }
             for(c = c0; c <= c1; c++)
-                unicode_db[c].script = i;
+                unicodeDb[c].script = i;
         }
     }
     fclose(f);
 }
 
-void parse_script_extensions(const char *filename)
+void parseScriptExtensions(const char *filename)
 {
     FILE *f;
-    char line[4096], *p, buf[256], *q;
+    char line[4096], *p, buffer[256], *q;
     uint32_t c0, c1, c;
     int i;
-    uint8_t script_ext[255];
-    int script_ext_len;
+    uint8_t scriptExtension[255];
+    int scriptExtensionLength;
 
     f = fopen(filename, "rb");
     if (!f) {
@@ -1149,81 +1149,81 @@ void parse_script_extensions(const char *filename)
         }
         assert(c1 <= CHARCODE_MAX);
         p += strspn(p, " \t");
-        script_ext_len = 0;
+        scriptExtensionLength = 0;
         if (*p == ';') {
             p++;
             for(;;) {
                 p += strspn(p, " \t");
-                q = buf;
+                q = buffer;
                 while (*p != '\0' && *p != ' ' && *p != '#' && *p != '\t') {
-                    if ((q - buf) < sizeof(buf) - 1)
+                    if ((q - buffer) < sizeof(buffer) - 1)
                         *q++ = *p;
                     p++;
                 }
                 *q = '\0';
-                if (buf[0] == '\0')
+                if (buffer[0] == '\0')
                     break;
-                i = find_name(unicode_script_short_name,
-                              countof(unicode_script_short_name), buf);
+                i = findName(unicodeScriptShortName,
+                              countof(unicodeScriptShortName), buffer);
                 if (i < 0) {
-                    fprintf(stderr, "Script not found: %s\n", buf);
+                    fprintf(stderr, "Script not found: %s\n", buffer);
                     exit(1);
                 }
-                assert(script_ext_len < sizeof(script_ext));
-                script_ext[script_ext_len++] = i;
+                assert(scriptExtensionLength < sizeof(scriptExtension));
+                scriptExtension[scriptExtensionLength++] = i;
             }
             for(c = c0; c <= c1; c++) {
-                CCInfo *ci = &unicode_db[c];
-                ci->script_ext_len = script_ext_len;
-                ci->script_ext = malloc(sizeof(ci->script_ext[0]) * script_ext_len);
-                for(i = 0; i < script_ext_len; i++)
-                    ci->script_ext[i] = script_ext[i];
+                CCInfo *ci = &unicodeDb[c];
+                ci->scriptExtensionLength = scriptExtensionLength;
+                ci->scriptExtension = malloc(sizeof(ci->scriptExtension[0]) * scriptExtensionLength);
+                for(i = 0; i < scriptExtensionLength; i++)
+                    ci->scriptExtension[i] = scriptExtension[i];
             }
         }
     }
     fclose(f);
 }
 
-void dump_cc_info(CCInfo *ci, int i)
+void dumpCcInfo(CCInfo *ci, int i)
 {
     int j;
     printf("%05x:", i);
-    if (ci->u_len != 0) {
+    if (ci->uLength != 0) {
         printf(" U:");
-        for(j = 0; j < ci->u_len; j++)
-            printf(" %05x", ci->u_data[j]);
+        for(j = 0; j < ci->uLength; j++)
+            printf(" %05x", ci->uData[j]);
     }
     if (ci->l_len != 0) {
         printf(" L:");
         for(j = 0; j < ci->l_len; j++)
-            printf(" %05x", ci->l_data[j]);
+            printf(" %05x", ci->lData[j]);
     }
-    if (ci->f_len != 0) {
+    if (ci->fLength != 0) {
         printf(" F:");
-        for(j = 0; j < ci->f_len; j++)
+        for(j = 0; j < ci->fLength; j++)
             printf(" %05x", ci->f_data[j]);
     }
     printf("\n");
 }
 
-void dump_unicode_data(CCInfo *tab)
+void dumpUnicodeData(CCInfo *tab)
 {
     int i;
     CCInfo *ci;
     for(i = 0; i <= CHARCODE_MAX; i++) {
         ci = &tab[i];
-        if (ci->u_len != 0 || ci->l_len != 0 || ci->f_len != 0) {
-            dump_cc_info(ci, i);
+        if (ci->uLength != 0 || ci->l_len != 0 || ci->fLength != 0) {
+            dumpCcInfo(ci, i);
         }
     }
 }
 
-BOOL is_complicated_case(const CCInfo *ci)
+BOOL isComplicatedCase(const CCInfo *ci)
 {
-    return (ci->u_len > 1 || ci->l_len > 1 ||
-            (ci->u_len > 0 && ci->l_len > 0) ||
-            (ci->f_len != ci->l_len) ||
-            (memcmp(ci->f_data, ci->l_data, ci->f_len * sizeof(ci->f_data[0])) != 0));
+    return (ci->uLength > 1 || ci->l_len > 1 ||
+            (ci->uLength > 0 && ci->l_len > 0) ||
+            (ci->fLength != ci->l_len) ||
+            (memcmp(ci->f_data, ci->lData, ci->fLength * sizeof(ci->f_data[0])) != 0));
 }
 
 #ifndef USE_TEST
@@ -1245,7 +1245,7 @@ enum {
 };
 #endif
 
-const char *run_type_str[] = {
+const char *runTypeString[] = {
     "U",
     "L",
     "UF",
@@ -1264,26 +1264,26 @@ const char *run_type_str[] = {
 
 typedef struct {
     int code;
-    int len;
+    int length;
     int type;
     int data;
     int ext_len;
-    int ext_data[3];
-    int data_index; /* 'data' coming from the table */
+    int extensionData[3];
+    int dataIndex; /* 'data' coming from the table */
 } TableEntry;
 
-static int simple_to_lower(CCInfo *tab, int c)
+static int simpleToLower(CCInfo *tab, int c)
 {
     if (tab[c].l_len != 1)
         return c;
-    return tab[c].l_data[0];
+    return tab[c].lData[0];
 }
 
 /* code (17), len (7), type (4) */
 
-void find_run_type(TableEntry *te, CCInfo *tab, int code)
+void findRunType(TableEntry *te, CCInfo *tab, int code)
 {
-    int is_lower, len;
+    int isLower, length;
     CCInfo *ci, *ci1, *ci2;
 
     ci = &tab[code];
@@ -1291,461 +1291,461 @@ void find_run_type(TableEntry *te, CCInfo *tab, int code)
     ci2 = &tab[code + 2];
     te->code = code;
 
-    if (ci->l_len == 1 && ci->l_data[0] == code + 2 &&
-        ci->f_len == 1 && ci->f_data[0] == ci->l_data[0] &&
-        ci->u_len == 0 &&
+    if (ci->l_len == 1 && ci->lData[0] == code + 2 &&
+        ci->fLength == 1 && ci->f_data[0] == ci->lData[0] &&
+        ci->uLength == 0 &&
 
-        ci1->l_len == 1 && ci1->l_data[0] == code + 2 &&
-        ci1->f_len == 1 && ci1->f_data[0] == ci1->l_data[0] &&
-        ci1->u_len == 1 && ci1->u_data[0] == code &&
+        ci1->l_len == 1 && ci1->lData[0] == code + 2 &&
+        ci1->fLength == 1 && ci1->f_data[0] == ci1->lData[0] &&
+        ci1->uLength == 1 && ci1->uData[0] == code &&
 
         ci2->l_len == 0 &&
-        ci2->f_len == 0 &&
-        ci2->u_len == 1 && ci2->u_data[0] == code) {
-        te->len = 3;
+        ci2->fLength == 0 &&
+        ci2->uLength == 1 && ci2->uData[0] == code) {
+        te->length = 3;
         te->data = 0;
         te->type = RUN_TYPE_LSU;
         return;
     }
 
-    if (is_complicated_case(ci)) {
-        len = 1;
-        while (code + len <= CHARCODE_MAX) {
-            ci1 = &tab[code + len];
-            if (ci1->u_len != 1 ||
-                ci1->u_data[0] != ci->u_data[0] + len ||
+    if (isComplicatedCase(ci)) {
+        length = 1;
+        while (code + length <= CHARCODE_MAX) {
+            ci1 = &tab[code + length];
+            if (ci1->uLength != 1 ||
+                ci1->uData[0] != ci->uData[0] + length ||
                 ci1->l_len != 0 ||
-                ci1->f_len != 1 || ci1->f_data[0] != ci1->u_data[0])
+                ci1->fLength != 1 || ci1->f_data[0] != ci1->uData[0])
                 break;
-            len++;
+            length++;
         }
-        if (len > 1) {
-            te->len = len;
+        if (length > 1) {
+            te->length = length;
             te->type = RUN_TYPE_UF;
-            te->data = ci->u_data[0];
+            te->data = ci->uData[0];
             return;
         }
 
         if (ci->l_len == 0 &&
-            ci->u_len == 2 && ci->u_data[1] == 0x399 &&
-            ci->f_len == 2 && ci->f_data[1] == 0x3B9 &&
-            ci->f_data[0] == simple_to_lower(tab, ci->u_data[0])) {
-            len = 1;
-            while (code + len <= CHARCODE_MAX) {
-                ci1 = &tab[code + len];
-                if (!(ci1->u_len == 2 &&
-                      ci1->u_data[1] == ci->u_data[1] &&
-                      ci1->u_data[0] == ci->u_data[0] + len &&
-                      ci1->f_len == 2 &&
+            ci->uLength == 2 && ci->uData[1] == 0x399 &&
+            ci->fLength == 2 && ci->f_data[1] == 0x3B9 &&
+            ci->f_data[0] == simpleToLower(tab, ci->uData[0])) {
+            length = 1;
+            while (code + length <= CHARCODE_MAX) {
+                ci1 = &tab[code + length];
+                if (!(ci1->uLength == 2 &&
+                      ci1->uData[1] == ci->uData[1] &&
+                      ci1->uData[0] == ci->uData[0] + length &&
+                      ci1->fLength == 2 &&
                       ci1->f_data[1] == ci->f_data[1] &&
-                      ci1->f_data[0] == ci->f_data[0] + len &&
+                      ci1->f_data[0] == ci->f_data[0] + length &&
                       ci1->l_len == 0))
                     break;
-                len++;
+                length++;
             }
-            te->len = len;
+            te->length = length;
             te->type = RUN_TYPE_UF_EXT2;
-            te->ext_data[0] = ci->u_data[0];
-            te->ext_data[1] = ci->u_data[1];
+            te->extensionData[0] = ci->uData[0];
+            te->extensionData[1] = ci->uData[1];
             te->ext_len = 2;
             return;
         }
 
-        if (ci->u_len == 2 && ci->u_data[1] == 0x399 &&
+        if (ci->uLength == 2 && ci->uData[1] == 0x399 &&
             ci->l_len == 1 &&
-            ci->f_len == 1 && ci->f_data[0] == ci->l_data[0]) {
-            len = 1;
-            while (code + len <= CHARCODE_MAX) {
-                ci1 = &tab[code + len];
-                if (!(ci1->u_len == 2 &&
-                      ci1->u_data[1] == 0x399 &&
-                      ci1->u_data[0] == ci->u_data[0] + len &&
+            ci->fLength == 1 && ci->f_data[0] == ci->lData[0]) {
+            length = 1;
+            while (code + length <= CHARCODE_MAX) {
+                ci1 = &tab[code + length];
+                if (!(ci1->uLength == 2 &&
+                      ci1->uData[1] == 0x399 &&
+                      ci1->uData[0] == ci->uData[0] + length &&
                       ci1->l_len == 1 &&
-                      ci1->l_data[0] == ci->l_data[0] + len &&
-                      ci1->f_len == 1 && ci1->f_data[0] == ci1->l_data[0]))
+                      ci1->lData[0] == ci->lData[0] + length &&
+                      ci1->fLength == 1 && ci1->f_data[0] == ci1->lData[0]))
                     break;
-                len++;
+                length++;
             }
-            te->len = len;
+            te->length = length;
             te->type = RUN_TYPE_U2L_399_EXT2;
-            te->ext_data[0] = ci->u_data[0];
-            te->ext_data[1] = ci->l_data[0];
+            te->extensionData[0] = ci->uData[0];
+            te->extensionData[1] = ci->lData[0];
             te->ext_len = 2;
             return;
         }
 
-        if (ci->l_len == 1 && ci->u_len == 0 && ci->f_len == 0) {
-            len = 1;
-            while (code + len <= CHARCODE_MAX) {
-                ci1 = &tab[code + len];
+        if (ci->l_len == 1 && ci->uLength == 0 && ci->fLength == 0) {
+            length = 1;
+            while (code + length <= CHARCODE_MAX) {
+                ci1 = &tab[code + length];
                 if (!(ci1->l_len == 1 &&
-                      ci1->l_data[0] == ci->l_data[0] + len &&
-                      ci1->u_len == 0 && ci1->f_len == 0))
+                      ci1->lData[0] == ci->lData[0] + length &&
+                      ci1->uLength == 0 && ci1->fLength == 0))
                     break;
-                len++;
+                length++;
             }
-            te->len = len;
+            te->length = length;
             te->type = RUN_TYPE_L;
-            te->data = ci->l_data[0];
+            te->data = ci->lData[0];
             return;
         }
 
         if (ci->l_len == 0 &&
-            ci->u_len == 1 &&
-            ci->u_data[0] < 0x1000 &&
-            ci->f_len == 1 && ci->f_data[0] == ci->u_data[0] + 0x20) {
-            te->len = 1;
+            ci->uLength == 1 &&
+            ci->uData[0] < 0x1000 &&
+            ci->fLength == 1 && ci->f_data[0] == ci->uData[0] + 0x20) {
+            te->length = 1;
             te->type = RUN_TYPE_UF_D20;
-            te->data = ci->u_data[0];
+            te->data = ci->uData[0];
         } else if (ci->l_len == 0 &&
-                   ci->u_len == 1 &&
-                   ci->f_len == 1 && ci->f_data[0] == ci->u_data[0] + 1) {
-            te->len = 1;
+                   ci->uLength == 1 &&
+                   ci->fLength == 1 && ci->f_data[0] == ci->uData[0] + 1) {
+            te->length = 1;
             te->type = RUN_TYPE_UF_D1_EXT;
-            te->ext_data[0] = ci->u_data[0];
+            te->extensionData[0] = ci->uData[0];
             te->ext_len = 1;
-        } else if (ci->l_len == 2 && ci->u_len == 0 && ci->f_len == 2 &&
-                   ci->l_data[0] == ci->f_data[0] &&
-                   ci->l_data[1] == ci->f_data[1]) {
-            te->len = 1;
+        } else if (ci->l_len == 2 && ci->uLength == 0 && ci->fLength == 2 &&
+                   ci->lData[0] == ci->f_data[0] &&
+                   ci->lData[1] == ci->f_data[1]) {
+            te->length = 1;
             te->type = RUN_TYPE_LF_EXT2;
-            te->ext_data[0] = ci->l_data[0];
-            te->ext_data[1] = ci->l_data[1];
+            te->extensionData[0] = ci->lData[0];
+            te->extensionData[1] = ci->lData[1];
             te->ext_len = 2;
-        } else if (ci->u_len == 2 && ci->l_len == 0 && ci->f_len == 2 &&
-                   ci->f_data[0] == simple_to_lower(tab, ci->u_data[0]) &&
-                   ci->f_data[1] == simple_to_lower(tab, ci->u_data[1])) {
-            te->len = 1;
+        } else if (ci->uLength == 2 && ci->l_len == 0 && ci->fLength == 2 &&
+                   ci->f_data[0] == simpleToLower(tab, ci->uData[0]) &&
+                   ci->f_data[1] == simpleToLower(tab, ci->uData[1])) {
+            te->length = 1;
             te->type = RUN_TYPE_UF_EXT2;
-            te->ext_data[0] = ci->u_data[0];
-            te->ext_data[1] = ci->u_data[1];
+            te->extensionData[0] = ci->uData[0];
+            te->extensionData[1] = ci->uData[1];
             te->ext_len = 2;
-        } else if (ci->u_len == 3 && ci->l_len == 0 && ci->f_len == 3 &&
-                   ci->f_data[0] == simple_to_lower(tab, ci->u_data[0]) &&
-                   ci->f_data[1] == simple_to_lower(tab, ci->u_data[1]) &&
-                   ci->f_data[2] == simple_to_lower(tab, ci->u_data[2])) {
-            te->len = 1;
+        } else if (ci->uLength == 3 && ci->l_len == 0 && ci->fLength == 3 &&
+                   ci->f_data[0] == simpleToLower(tab, ci->uData[0]) &&
+                   ci->f_data[1] == simpleToLower(tab, ci->uData[1]) &&
+                   ci->f_data[2] == simpleToLower(tab, ci->uData[2])) {
+            te->length = 1;
             te->type = RUN_TYPE_UF_EXT3;
-            te->ext_data[0] = ci->u_data[0];
-            te->ext_data[1] = ci->u_data[1];
-            te->ext_data[2] = ci->u_data[2];
+            te->extensionData[0] = ci->uData[0];
+            te->extensionData[1] = ci->uData[1];
+            te->extensionData[2] = ci->uData[2];
             te->ext_len = 3;
-        } else if (ci->u_len == 2 && ci->l_len == 0 && ci->f_len == 1) {
+        } else if (ci->uLength == 2 && ci->l_len == 0 && ci->fLength == 1) {
             // U+FB05 LATIN SMALL LIGATURE LONG S T
             assert(code == 0xFB05);
-            te->len = 1;
+            te->length = 1;
             te->type = RUN_TYPE_UF_EXT2;
-            te->ext_data[0] = ci->u_data[0];
-            te->ext_data[1] = ci->u_data[1];
+            te->extensionData[0] = ci->uData[0];
+            te->extensionData[1] = ci->uData[1];
             te->ext_len = 2;
-        } else if (ci->u_len == 3 && ci->l_len == 0 && ci->f_len == 1) {
+        } else if (ci->uLength == 3 && ci->l_len == 0 && ci->fLength == 1) {
             // U+1FD3 GREEK SMALL LETTER IOTA WITH DIALYTIKA AND OXIA or
             // U+1FE3 GREEK SMALL LETTER UPSILON WITH DIALYTIKA AND OXIA
             assert(code == 0x1FD3 || code == 0x1FE3);
-            te->len = 1;
+            te->length = 1;
             te->type = RUN_TYPE_UF_EXT3;
-            te->ext_data[0] = ci->u_data[0];
-            te->ext_data[1] = ci->u_data[1];
-            te->ext_data[2] = ci->u_data[2];
+            te->extensionData[0] = ci->uData[0];
+            te->extensionData[1] = ci->uData[1];
+            te->extensionData[2] = ci->uData[2];
             te->ext_len = 3;
         } else {
             printf("unsupported encoding case:\n");
-            dump_cc_info(ci, code);
+            dumpCcInfo(ci, code);
             abort();
         }
     } else {
         /* look for a run of identical conversions */
-        len = 0;
+        length = 0;
         for(;;) {
-            if (code >= CHARCODE_MAX || len >= 126)
+            if (code >= CHARCODE_MAX || length >= 126)
                 break;
-            ci = &tab[code + len];
-            ci1 = &tab[code + len + 1];
-            if (is_complicated_case(ci) || is_complicated_case(ci1)) {
+            ci = &tab[code + length];
+            ci1 = &tab[code + length + 1];
+            if (isComplicatedCase(ci) || isComplicatedCase(ci1)) {
                 break;
             }
-            if (ci->l_len != 1 || ci->l_data[0] != code + len + 1)
+            if (ci->l_len != 1 || ci->lData[0] != code + length + 1)
                 break;
-            if (ci1->u_len != 1 || ci1->u_data[0] != code + len)
+            if (ci1->uLength != 1 || ci1->uData[0] != code + length)
                 break;
-            len += 2;
+            length += 2;
         }
-        if (len > 0) {
-            te->len = len;
+        if (length > 0) {
+            te->length = length;
             te->type = RUN_TYPE_UL;
             te->data = 0;
             return;
         }
 
         ci = &tab[code];
-        is_lower = ci->l_len > 0;
-        len = 1;
-        while (code + len <= CHARCODE_MAX) {
-            ci1 = &tab[code + len];
-            if (is_complicated_case(ci1))
+        isLower = ci->l_len > 0;
+        length = 1;
+        while (code + length <= CHARCODE_MAX) {
+            ci1 = &tab[code + length];
+            if (isComplicatedCase(ci1))
                 break;
-            if (is_lower) {
+            if (isLower) {
                 if (ci1->l_len != 1 ||
-                    ci1->l_data[0] != ci->l_data[0] + len)
+                    ci1->lData[0] != ci->lData[0] + length)
                     break;
             } else {
-                if (ci1->u_len != 1 ||
-                    ci1->u_data[0] != ci->u_data[0] + len)
+                if (ci1->uLength != 1 ||
+                    ci1->uData[0] != ci->uData[0] + length)
                     break;
             }
-            len++;
+            length++;
         }
-        te->len = len;
-        if (is_lower) {
+        te->length = length;
+        if (isLower) {
             te->type = RUN_TYPE_LF;
-            te->data = ci->l_data[0];
+            te->data = ci->lData[0];
         } else {
             te->type = RUN_TYPE_U;
-            te->data = ci->u_data[0];
+            te->data = ci->uData[0];
         }
     }
 }
 
-TableEntry conv_table[1000];
-int conv_table_len;
-int ext_data[1000];
-int ext_data_len;
+TableEntry convTable[1000];
+int convTableLength;
+int extensionData[1000];
+int extensionDataLength;
 
-void dump_case_conv_table1(void)
+void dumpCaseConvTable1(void)
 {
     int i, j;
     const TableEntry *te;
 
-    for(i = 0; i < conv_table_len; i++) {
-        te = &conv_table[i];
+    for(i = 0; i < convTableLength; i++) {
+        te = &convTable[i];
         printf("%05x %02x %-10s %05x",
-               te->code, te->len, run_type_str[te->type], te->data);
+               te->code, te->length, runTypeString[te->type], te->data);
         for(j = 0; j < te->ext_len; j++) {
-            printf(" %05x", te->ext_data[j]);
+            printf(" %05x", te->extensionData[j]);
         }
         printf("\n");
     }
-    printf("table_len=%d ext_len=%d\n", conv_table_len, ext_data_len);
+    printf("table_len=%d ext_len=%d\n", convTableLength, extensionDataLength);
 }
 
-int find_data_index(const TableEntry *conv_table, int len, int data)
+int findDataIndex(const TableEntry *convTable, int length, int data)
 {
     int i;
     const TableEntry *te;
-    for(i = 0; i < len; i++) {
-        te = &conv_table[i];
+    for(i = 0; i < length; i++) {
+        te = &convTable[i];
         if (te->code == data)
             return i;
     }
     return -1;
 }
 
-int find_ext_data_index(int data)
+int findExtensionDataIndex(int data)
 {
     int i;
-    for(i = 0; i < ext_data_len; i++) {
-        if (ext_data[i] == data)
+    for(i = 0; i < extensionDataLength; i++) {
+        if (extensionData[i] == data)
             return i;
     }
-    assert(ext_data_len < countof(ext_data));
-    ext_data[ext_data_len++] = data;
-    return ext_data_len - 1;
+    assert(extensionDataLength < countof(extensionData));
+    extensionData[extensionDataLength++] = data;
+    return extensionDataLength - 1;
 }
 
-void build_conv_table(CCInfo *tab)
+void buildConvTable(CCInfo *tab)
 {
     int code, i, j;
     CCInfo *ci;
     TableEntry *te;
 
-    te = conv_table;
+    te = convTable;
     for(code = 0; code <= CHARCODE_MAX; code++) {
         ci = &tab[code];
-        if (ci->u_len == 0 && ci->l_len == 0 && ci->f_len == 0)
+        if (ci->uLength == 0 && ci->l_len == 0 && ci->fLength == 0)
             continue;
-        assert(te - conv_table < countof(conv_table));
-        find_run_type(te, tab, code);
+        assert(te - convTable < countof(convTable));
+        findRunType(te, tab, code);
 #if 0
         if (te->type == RUN_TYPE_TODO) {
             printf("TODO: ");
-            dump_cc_info(ci, code);
+            dumpCcInfo(ci, code);
         }
 #endif
-        assert(te->len <= 127);
-        code += te->len - 1;
+        assert(te->length <= 127);
+        code += te->length - 1;
         te++;
     }
-    conv_table_len = te - conv_table;
+    convTableLength = te - convTable;
 
     /* find the data index */
-    for(i = 0; i < conv_table_len; i++) {
-        int data_index;
-        te = &conv_table[i];
+    for(i = 0; i < convTableLength; i++) {
+        int dataIndex;
+        te = &convTable[i];
 
         switch(te->type) {
         case RUN_TYPE_U:
         case RUN_TYPE_L:
         case RUN_TYPE_UF:
         case RUN_TYPE_LF:
-            data_index = find_data_index(conv_table, conv_table_len, te->data);
-            if (data_index < 0) {
+            dataIndex = findDataIndex(convTable, convTableLength, te->data);
+            if (dataIndex < 0) {
                 switch(te->type) {
                 case RUN_TYPE_U:
                     te->type = RUN_TYPE_U_EXT;
                     te->ext_len = 1;
-                    te->ext_data[0] = te->data;
+                    te->extensionData[0] = te->data;
                     break;
                 case RUN_TYPE_LF:
                     te->type = RUN_TYPE_LF_EXT;
                     te->ext_len = 1;
-                    te->ext_data[0] = te->data;
+                    te->extensionData[0] = te->data;
                     break;
                 default:
                     printf("%05x: index not found\n", te->code);
                     exit(1);
                 }
             } else {
-                te->data_index = data_index;
+                te->dataIndex = dataIndex;
             }
             break;
         case RUN_TYPE_UF_D20:
-            te->data_index = te->data;
+            te->dataIndex = te->data;
             break;
         }
     }
 
     /* find the data index for ext_data */
-    for(i = 0; i < conv_table_len; i++) {
-        te = &conv_table[i];
+    for(i = 0; i < convTableLength; i++) {
+        te = &convTable[i];
         if (te->type == RUN_TYPE_UF_EXT3) {
             int p, v;
             v = 0;
             for(j = 0; j < 3; j++) {
-                p = find_ext_data_index(te->ext_data[j]);
+                p = findExtensionDataIndex(te->extensionData[j]);
                 assert(p < 16);
                 v = (v << 4) | p;
             }
-            te->data_index = v;
+            te->dataIndex = v;
         }
     }
 
-    for(i = 0; i < conv_table_len; i++) {
-        te = &conv_table[i];
+    for(i = 0; i < convTableLength; i++) {
+        te = &convTable[i];
         if (te->type == RUN_TYPE_LF_EXT2 ||
             te->type == RUN_TYPE_UF_EXT2 ||
             te->type == RUN_TYPE_U2L_399_EXT2) {
             int p, v;
             v = 0;
             for(j = 0; j < 2; j++) {
-                p = find_ext_data_index(te->ext_data[j]);
+                p = findExtensionDataIndex(te->extensionData[j]);
                 assert(p < 64);
                 v = (v << 6) | p;
             }
-            te->data_index = v;
+            te->dataIndex = v;
         }
     }
 
-    for(i = 0; i < conv_table_len; i++) {
-        te = &conv_table[i];
+    for(i = 0; i < convTableLength; i++) {
+        te = &convTable[i];
         if (te->type == RUN_TYPE_UF_D1_EXT ||
             te->type == RUN_TYPE_U_EXT ||
             te->type == RUN_TYPE_LF_EXT) {
-            te->data_index = find_ext_data_index(te->ext_data[0]);
+            te->dataIndex = findExtensionDataIndex(te->extensionData[0]);
         }
     }
 #ifdef DUMP_CASE_CONV_TABLE
-    dump_case_conv_table1();
+    dumpCaseConvTable1();
 #endif
 }
 
-void dump_case_conv_table(FILE *f)
+void dumpCaseConvTable(FILE *f)
 {
     int i;
     uint32_t v;
     const TableEntry *te;
 
-    total_tables++;
-    total_table_bytes += conv_table_len * sizeof(uint32_t);
-    fprintf(f, "static const uint32_t case_conv_table1[%d] = {", conv_table_len);
-    for(i = 0; i < conv_table_len; i++) {
+    totalTables++;
+    totalTableBytes += convTableLength * sizeof(uint32_t);
+    fprintf(f, "static const uint32_t case_conv_table1[%d] = {", convTableLength);
+    for(i = 0; i < convTableLength; i++) {
         if (i % 4 == 0)
             fprintf(f, "\n   ");
-        te = &conv_table[i];
+        te = &convTable[i];
         v = te->code << (32 - 17);
-        v |= te->len << (32 - 17 - 7);
+        v |= te->length << (32 - 17 - 7);
         v |= te->type << (32 - 17 - 7 - 4);
-        v |= te->data_index >> 8;
+        v |= te->dataIndex >> 8;
         fprintf(f, " 0x%08x,", v);
     }
     fprintf(f, "\n};\n\n");
 
-    total_tables++;
-    total_table_bytes += conv_table_len;
-    fprintf(f, "static const uint8_t case_conv_table2[%d] = {", conv_table_len);
-    for(i = 0; i < conv_table_len; i++) {
+    totalTables++;
+    totalTableBytes += convTableLength;
+    fprintf(f, "static const uint8_t case_conv_table2[%d] = {", convTableLength);
+    for(i = 0; i < convTableLength; i++) {
         if (i % 8 == 0)
             fprintf(f, "\n   ");
-        te = &conv_table[i];
-        fprintf(f, " 0x%02x,", te->data_index & 0xff);
+        te = &convTable[i];
+        fprintf(f, " 0x%02x,", te->dataIndex & 0xff);
     }
     fprintf(f, "\n};\n\n");
 
-    total_tables++;
-    total_table_bytes += ext_data_len * sizeof(uint16_t);
-    fprintf(f, "static const uint16_t case_conv_ext[%d] = {", ext_data_len);
-    for(i = 0; i < ext_data_len; i++) {
+    totalTables++;
+    totalTableBytes += extensionDataLength * sizeof(uint16_t);
+    fprintf(f, "static const uint16_t case_conv_ext[%d] = {", extensionDataLength);
+    for(i = 0; i < extensionDataLength; i++) {
         if (i % 8 == 0)
             fprintf(f, "\n   ");
-        fprintf(f, " 0x%04x,", ext_data[i]);
+        fprintf(f, " 0x%04x,", extensionData[i]);
     }
     fprintf(f, "\n};\n\n");
 }
 
 
-static CCInfo *global_tab;
+static CCInfo *globalTable;
 
-static int sp_cc_cmp(const void *p1, const void *p2)
+static int stackPointerCcCompare(const void *p1, const void *p2)
 {
-    CCInfo *c1 = &global_tab[*(const int *)p1];
-    CCInfo *c2 = &global_tab[*(const int *)p2];
-    if (c1->f_len < c2->f_len) {
+    CCInfo *c1 = &globalTable[*(const int *)p1];
+    CCInfo *c2 = &globalTable[*(const int *)p2];
+    if (c1->fLength < c2->fLength) {
         return -1;
-    } else if (c2->f_len < c1->f_len) {
+    } else if (c2->fLength < c1->fLength) {
         return 1;
     } else {
-        return memcmp(c1->f_data, c2->f_data, sizeof(c1->f_data[0]) * c1->f_len);
+        return memcmp(c1->f_data, c2->f_data, sizeof(c1->f_data[0]) * c1->fLength);
     }
 }
 
 /* dump the case special cases (multi character results which are
    identical and need specific handling in lre_canonicalize() */
-void dump_case_folding_special_cases(CCInfo *tab)
+void dumpCaseFoldingSpecialCases(CCInfo *tab)
 {
-    int i, len, j;
+    int i, length, j;
     int *perm;
 
     perm = malloc(sizeof(perm[0]) * (CHARCODE_MAX + 1));
     for(i = 0; i <= CHARCODE_MAX; i++)
         perm[i] = i;
-    global_tab = tab;
-    qsort(perm, CHARCODE_MAX + 1, sizeof(perm[0]), sp_cc_cmp);
+    globalTable = tab;
+    qsort(perm, CHARCODE_MAX + 1, sizeof(perm[0]), stackPointerCcCompare);
     for(i = 0; i <= CHARCODE_MAX;) {
-        if (tab[perm[i]].f_len <= 1) {
+        if (tab[perm[i]].fLength <= 1) {
             i++;
         } else {
-            len = 1;
-            while ((i + len) <= CHARCODE_MAX && !sp_cc_cmp(&perm[i], &perm[i + len]))
-                len++;
+            length = 1;
+            while ((i + length) <= CHARCODE_MAX && !stackPointerCcCompare(&perm[i], &perm[i + length]))
+                length++;
 
-            if (len > 1) {
-                for(j = i; j < i + len; j++)
-                    dump_cc_info(&tab[perm[j]], perm[j]);
+            if (length > 1) {
+                for(j = i; j < i + length; j++)
+                    dumpCcInfo(&tab[perm[j]], perm[j]);
             }
-            i += len;
+            i += length;
         }
     }
     free(perm);
-    global_tab = NULL;
+    globalTable = NULL;
 }
 
 
@@ -1759,64 +1759,64 @@ int tabcmp(const int *tab1, const int *tab2, int n)
     return 0;
 }
 
-void dump_str(const char *str, const int *buf, int len)
+void dumpString(const char *str, const int *buffer, int length)
 {
     int i;
     printf("%s=", str);
-    for(i = 0; i < len; i++)
-        printf(" %05x", buf[i]);
+    for(i = 0; i < length; i++)
+        printf(" %05x", buffer[i]);
     printf("\n");
 }
 
-void compute_internal_props(void)
+void computeInternalProperties(void)
 {
     int i;
-    BOOL has_ul;
+    BOOL hasUl;
 
     for(i = 0; i <= CHARCODE_MAX; i++) {
-        CCInfo *ci = &unicode_db[i];
-        has_ul = (ci->u_len != 0 || ci->l_len != 0 || ci->f_len != 0);
-        if (has_ul) {
-            assert(get_prop(i, PROP_Cased));
+        CCInfo *ci = &unicodeDb[i];
+        hasUl = (ci->uLength != 0 || ci->l_len != 0 || ci->fLength != 0);
+        if (hasUl) {
+            assert(getProperty(i, PROP_Cased));
         } else {
-            set_prop(i, PROP_Cased1, get_prop(i, PROP_Cased));
+            setProperty(i, PROP_Cased1, getProperty(i, PROP_Cased));
         }
-        set_prop(i, PROP_ID_Continue1,
-                 get_prop(i, PROP_ID_Continue) & (get_prop(i, PROP_ID_Start) ^ 1));
-        set_prop(i, PROP_XID_Start1,
-                 get_prop(i, PROP_ID_Start) ^ get_prop(i, PROP_XID_Start));
-        set_prop(i, PROP_XID_Continue1,
-                 get_prop(i, PROP_ID_Continue) ^ get_prop(i, PROP_XID_Continue));
-        set_prop(i, PROP_Changes_When_Titlecased1,
-                 get_prop(i, PROP_Changes_When_Titlecased) ^ (ci->u_len != 0));
-        set_prop(i, PROP_Changes_When_Casefolded1,
-                 get_prop(i, PROP_Changes_When_Casefolded) ^ (ci->f_len != 0));
+        setProperty(i, PROP_ID_Continue1,
+                 getProperty(i, PROP_ID_Continue) & (getProperty(i, PROP_ID_Start) ^ 1));
+        setProperty(i, PROP_XID_Start1,
+                 getProperty(i, PROP_ID_Start) ^ getProperty(i, PROP_XID_Start));
+        setProperty(i, PROP_XID_Continue1,
+                 getProperty(i, PROP_ID_Continue) ^ getProperty(i, PROP_XID_Continue));
+        setProperty(i, PROP_Changes_When_Titlecased1,
+                 getProperty(i, PROP_Changes_When_Titlecased) ^ (ci->uLength != 0));
+        setProperty(i, PROP_Changes_When_Casefolded1,
+                 getProperty(i, PROP_Changes_When_Casefolded) ^ (ci->fLength != 0));
         /* XXX: reduce table size (438 bytes) */
-        set_prop(i, PROP_Changes_When_NFKC_Casefolded1,
-                 get_prop(i, PROP_Changes_When_NFKC_Casefolded) ^ (ci->f_len != 0));
+        setProperty(i, PROP_Changes_When_NFKC_Casefolded1,
+                 getProperty(i, PROP_Changes_When_NFKC_Casefolded) ^ (ci->fLength != 0));
 #if 0
         /* TEST */
 #define M(x) (1U << GCAT_ ## x)
         {
             int b;
             b = ((M(Mn) | M(Cf) | M(Lm) | M(Sk)) >>
-                 unicode_db[i].general_category) & 1;
-            set_prop(i, PROP_Cased1,
-                     get_prop(i, PROP_Case_Ignorable) ^ b);
+                 unicodeDb[i].generalCategory) & 1;
+            setProperty(i, PROP_Cased1,
+                     getProperty(i, PROP_Case_Ignorable) ^ b);
         }
 #undef M
 #endif
     }
 }
 
-void dump_byte_table(FILE *f, const char *cname, const uint8_t *tab, int len)
+void dumpByteTable(FILE *f, const char *cname, const uint8_t *tab, int length)
 {
     int i;
 
-    total_tables++;
-    total_table_bytes += len;
-    fprintf(f, "static const uint8_t %s[%d] = {", cname, len);
-    for(i = 0; i < len; i++) {
+    totalTables++;
+    totalTableBytes += length;
+    fprintf(f, "static const uint8_t %s[%d] = {", cname, length);
+    for(i = 0; i < length; i++) {
         if (i % 8 == 0)
             fprintf(f, "\n   ");
         fprintf(f, " 0x%02x,", tab[i]);
@@ -1824,75 +1824,75 @@ void dump_byte_table(FILE *f, const char *cname, const uint8_t *tab, int len)
     fprintf(f, "\n};\n\n");
 }
 
-void dump_index_table(FILE *f, const char *cname, const uint8_t *tab, int len)
+void dumpIndexTable(FILE *f, const char *cname, const uint8_t *tab, int length)
 {
     int i, code, offset;
 
-    total_index++;
-    total_index_bytes += len;
-    fprintf(f, "static const uint8_t %s[%d] = {\n", cname, len);
-    for(i = 0; i < len; i += 3) {
+    totalIndex++;
+    totalIndexBytes += length;
+    fprintf(f, "static const uint8_t %s[%d] = {\n", cname, length);
+    for(i = 0; i < length; i += 3) {
         code = tab[i] + (tab[i+1] << 8) + ((tab[i+2] & 0x1f) << 16);
         offset = ((i / 3) + 1) * 32 + (tab[i+2] >> 5);
         fprintf(f, "    0x%02x, 0x%02x, 0x%02x,", tab[i], tab[i+1], tab[i+2]);
         fprintf(f, "  // %6.5X at %d%s\n", code, offset,
-                i == len - 3 ? " (upper bound)" : "");
+                i == length - 3 ? " (upper bound)" : "");
     }
     fprintf(f, "};\n\n");
 }
 
 #define PROP_BLOCK_LEN 32
 
-void build_prop_table(FILE *f, const char *name, int prop_index, BOOL add_index)
+void buildPropertyTable(FILE *f, const char *name, int propertyIndex, BOOL addIndex)
 {
     int i, j, n, v, offset, code;
-    DynBuf dbuf_s, *dbuf = &dbuf_s;
-    DynBuf dbuf1_s, *dbuf1 = &dbuf1_s;
-    DynBuf dbuf2_s, *dbuf2 = &dbuf2_s;
-    const uint32_t *buf;
-    int buf_len, block_end_pos, bit;
+    DynBuf dynamicBufferS, *dynamicBuffer = &dynamicBufferS;
+    DynBuf dbuf1S, *dbuf1 = &dbuf1S;
+    DynBuf dbuf2S, *dbuf2 = &dbuf2S;
+    const uint32_t *buffer;
+    int bufferLength, blockEndPosition, bit;
     char cname[128];
 
-    dbuf_init(dbuf1);
+    dynamicBufferInitialize(dbuf1);
 
     for(i = 0; i <= CHARCODE_MAX;) {
-        v = get_prop(i, prop_index);
+        v = getProperty(i, propertyIndex);
         j = i + 1;
-        while (j <= CHARCODE_MAX && get_prop(j, prop_index) == v) {
+        while (j <= CHARCODE_MAX && getProperty(j, propertyIndex) == v) {
             j++;
         }
         n = j - i;
         if (j == (CHARCODE_MAX + 1) && v == 0)
             break; /* no need to encode last zero run */
         //printf("%05x: %d %d\n", i, n, v);
-        dbuf_put_u32(dbuf1, n - 1);
+        dynamicBufferPutU32(dbuf1, n - 1);
         i += n;
     }
 
-    dbuf_init(dbuf);
-    dbuf_init(dbuf2);
-    buf = (uint32_t *)dbuf1->buf;
-    buf_len = dbuf1->size / sizeof(buf[0]);
+    dynamicBufferInitialize(dynamicBuffer);
+    dynamicBufferInitialize(dbuf2);
+    buffer = (uint32_t *)dbuf1->buffer;
+    bufferLength = dbuf1->size / sizeof(buffer[0]);
 
     /* the first value is assumed to be 0 */
-    assert(get_prop(0, prop_index) == 0);
+    assert(getProperty(0, propertyIndex) == 0);
 
-    block_end_pos = PROP_BLOCK_LEN;
+    blockEndPosition = PROP_BLOCK_LEN;
     i = 0;
     code = 0;
     bit = 0;
-    while (i < buf_len) {
-        if (add_index && dbuf->size >= block_end_pos && bit == 0) {
-            offset = (dbuf->size - block_end_pos);
+    while (i < bufferLength) {
+        if (addIndex && dynamicBuffer->size >= blockEndPosition && bit == 0) {
+            offset = (dynamicBuffer->size - blockEndPosition);
             /* XXX: offset could be larger in case of runs of small
                lengths. Could add code to change the encoding to
                prevent it at the expense of one byte loss */
             assert(offset <= 7);
             v = code | (offset << 21);
-            dbuf_putc(dbuf2, v);
-            dbuf_putc(dbuf2, v >> 8);
-            dbuf_putc(dbuf2, v >> 16);
-            block_end_pos += PROP_BLOCK_LEN;
+            dynamicBufferPutc(dbuf2, v);
+            dynamicBufferPutc(dbuf2, v >> 8);
+            dynamicBufferPutc(dbuf2, v >> 16);
+            blockEndPosition += PROP_BLOCK_LEN;
         }
 
         /* Compressed byte encoding:
@@ -1903,73 +1903,73 @@ void build_prop_table(FILE *f, const char *name, int prop_index, BOOL add_index)
            lengths must be incremented to get character count
            Ranges alternate between false and true return value.
          */
-        v = buf[i];
+        v = buffer[i];
         code += v + 1;
         bit ^= 1;
-        if (v < 8 && (i + 1) < buf_len && buf[i + 1] < 8) {
-            code += buf[i + 1] + 1;
+        if (v < 8 && (i + 1) < bufferLength && buffer[i + 1] < 8) {
+            code += buffer[i + 1] + 1;
             bit ^= 1;
-            dbuf_putc(dbuf, (v << 3) | buf[i + 1]);
+            dynamicBufferPutc(dynamicBuffer, (v << 3) | buffer[i + 1]);
             i += 2;
         } else if (v < 128) {
-            dbuf_putc(dbuf, 0x80 + v);
+            dynamicBufferPutc(dynamicBuffer, 0x80 + v);
             i++;
         } else if (v < (1 << 13)) {
-            dbuf_putc(dbuf, 0x40 + (v >> 8));
-            dbuf_putc(dbuf, v);
+            dynamicBufferPutc(dynamicBuffer, 0x40 + (v >> 8));
+            dynamicBufferPutc(dynamicBuffer, v);
             i++;
         } else {
             assert(v < (1 << 21));
-            dbuf_putc(dbuf, 0x60 + (v >> 16));
-            dbuf_putc(dbuf, v >> 8);
-            dbuf_putc(dbuf, v);
+            dynamicBufferPutc(dynamicBuffer, 0x60 + (v >> 16));
+            dynamicBufferPutc(dynamicBuffer, v >> 8);
+            dynamicBufferPutc(dynamicBuffer, v);
             i++;
         }
     }
 
-    if (add_index) {
+    if (addIndex) {
         /* last index entry */
         v = code;
-        dbuf_putc(dbuf2, v);
-        dbuf_putc(dbuf2, v >> 8);
-        dbuf_putc(dbuf2, v >> 16);
+        dynamicBufferPutc(dbuf2, v);
+        dynamicBufferPutc(dbuf2, v >> 8);
+        dynamicBufferPutc(dbuf2, v >> 16);
     }
 
 #ifdef DUMP_TABLE_SIZE
-    printf("prop %s: length=%d bytes\n", unicode_prop_name[prop_index],
-           (int)(dbuf->size + dbuf2->size));
+    printf("prop %s: length=%d bytes\n", unicodePropertyName[propertyIndex],
+           (int)(dynamicBuffer->size + dbuf2->size));
 #endif
-    snprintf(cname, sizeof(cname), "unicode_prop_%s_table", unicode_prop_name[prop_index]);
-    dump_byte_table(f, cname, dbuf->buf, dbuf->size);
-    if (add_index) {
-        snprintf(cname, sizeof(cname), "unicode_prop_%s_index", unicode_prop_name[prop_index]);
-        dump_index_table(f, cname, dbuf2->buf, dbuf2->size);
+    snprintf(cname, sizeof(cname), "unicode_prop_%s_table", unicodePropertyName[propertyIndex]);
+    dumpByteTable(f, cname, dynamicBuffer->buffer, dynamicBuffer->size);
+    if (addIndex) {
+        snprintf(cname, sizeof(cname), "unicode_prop_%s_index", unicodePropertyName[propertyIndex]);
+        dumpIndexTable(f, cname, dbuf2->buffer, dbuf2->size);
     }
 
-    dbuf_free(dbuf);
-    dbuf_free(dbuf1);
-    dbuf_free(dbuf2);
+    dynamicBufferFree(dynamicBuffer);
+    dynamicBufferFree(dbuf1);
+    dynamicBufferFree(dbuf2);
 }
 
-void build_flags_tables(FILE *f)
+void buildFlagsTables(FILE *f)
 {
-    build_prop_table(f, "Cased1", PROP_Cased1, TRUE);
-    build_prop_table(f, "Case_Ignorable", PROP_Case_Ignorable, TRUE);
-    build_prop_table(f, "ID_Start", PROP_ID_Start, TRUE);
-    build_prop_table(f, "ID_Continue1", PROP_ID_Continue1, TRUE);
-    build_prop_table(f, "Soft_Dotted", PROP_Soft_Dotted, TRUE);
+    buildPropertyTable(f, "Cased1", PROP_Cased1, TRUE);
+    buildPropertyTable(f, "Case_Ignorable", PROP_Case_Ignorable, TRUE);
+    buildPropertyTable(f, "ID_Start", PROP_ID_Start, TRUE);
+    buildPropertyTable(f, "ID_Continue1", PROP_ID_Continue1, TRUE);
+    buildPropertyTable(f, "Soft_Dotted", PROP_Soft_Dotted, TRUE);
 }
 
-void dump_name_table(FILE *f, const char *cname, const char **tab_name, int len,
-                     const char **tab_short_name)
+void dumpNameTable(FILE *f, const char *cname, const char **tableName, int length,
+                     const char **tableShortName)
 {
     int i, w, maxw;
 
     maxw = 0;
-    for(i = 0; i < len; i++) {
-        w = strlen(tab_name[i]);
-        if (tab_short_name && tab_short_name[i][0] != '\0') {
-            w += 1 + strlen(tab_short_name[i]);
+    for(i = 0; i < length; i++) {
+        w = strlen(tableName[i]);
+        if (tableShortName && tableShortName[i][0] != '\0') {
+            w += 1 + strlen(tableShortName[i]);
         }
         if (maxw < w)
             maxw = w;
@@ -1977,52 +1977,52 @@ void dump_name_table(FILE *f, const char *cname, const char **tab_name, int len,
 
     /* generate a sequence of strings terminated by an empty string */
     fprintf(f, "static const char %s[] =\n", cname);
-    for(i = 0; i < len; i++) {
+    for(i = 0; i < length; i++) {
         fprintf(f, "    \"");
-        w = fprintf(f, "%s", tab_name[i]);
-        if (tab_short_name && tab_short_name[i][0] != '\0') {
-            w += fprintf(f, ",%s", tab_short_name[i]);
+        w = fprintf(f, "%s", tableName[i]);
+        if (tableShortName && tableShortName[i][0] != '\0') {
+            w += fprintf(f, ",%s", tableShortName[i]);
         }
         fprintf(f, "\"%*s\"\\0\"\n", 1 + maxw - w, "");
     }
     fprintf(f, ";\n\n");
 }
 
-void build_general_category_table(FILE *f)
+void buildGeneralCategoryTable(FILE *f)
 {
     int i, v, j, n, n1;
-    DynBuf dbuf_s, *dbuf = &dbuf_s;
+    DynBuf dynamicBufferS, *dynamicBuffer = &dynamicBufferS;
 #ifdef DUMP_TABLE_SIZE
-    int cw_count, cw_len_count[4], cw_start;
+    int cwCount, cwLengthCount[4], cwStart;
 #endif
 
     fprintf(f, "typedef enum {\n");
     for(i = 0; i < GCAT_COUNT; i++)
-        fprintf(f, "    UNICODE_GC_%s,\n", unicode_gc_name[i]);
+        fprintf(f, "    UNICODE_GC_%s,\n", unicodeGcName[i]);
     fprintf(f, "    UNICODE_GC_COUNT,\n");
     fprintf(f, "} UnicodeGCEnum;\n\n");
 
-    dump_name_table(f, "unicode_gc_name_table",
-                    unicode_gc_name, GCAT_COUNT,
-                    unicode_gc_short_name);
+    dumpNameTable(f, "unicode_gc_name_table",
+                    unicodeGcName, GCAT_COUNT,
+                    unicodeGcShortName);
 
 
-    dbuf_init(dbuf);
+    dynamicBufferInitialize(dynamicBuffer);
 #ifdef DUMP_TABLE_SIZE
-    cw_count = 0;
+    cwCount = 0;
     for(i = 0; i < 4; i++)
-        cw_len_count[i] = 0;
+        cwLengthCount[i] = 0;
 #endif
     for(i = 0; i <= CHARCODE_MAX;) {
-        v = unicode_db[i].general_category;
+        v = unicodeDb[i].generalCategory;
         j = i + 1;
-        while (j <= CHARCODE_MAX && unicode_db[j].general_category == v)
+        while (j <= CHARCODE_MAX && unicodeDb[j].generalCategory == v)
             j++;
         n = j - i;
         /* compress Lu/Ll runs */
         if (v == GCAT_Lu) {
             n1 = 1;
-            while ((i + n1) <= CHARCODE_MAX && unicode_db[i + n1].general_category == (v + (n1 & 1))) {
+            while ((i + n1) <= CHARCODE_MAX && unicodeDb[i + n1].generalCategory == (v + (n1 & 1))) {
                 n1++;
             }
             if (n1 > n) {
@@ -2033,75 +2033,75 @@ void build_general_category_table(FILE *f)
         //        printf("%05x %05x %d\n", i, n, v);
         n--;
 #ifdef DUMP_TABLE_SIZE
-        cw_count++;
-        cw_start = dbuf->size;
+        cwCount++;
+        cwStart = dynamicBuffer->size;
 #endif
         if (n < 7) {
-            dbuf_putc(dbuf, (n << 5) | v);
+            dynamicBufferPutc(dynamicBuffer, (n << 5) | v);
         } else if (n < 7 + 128) {
             n1 = n - 7;
             assert(n1 < 128);
-            dbuf_putc(dbuf, (0xf << 5) | v);
-            dbuf_putc(dbuf, n1);
+            dynamicBufferPutc(dynamicBuffer, (0xf << 5) | v);
+            dynamicBufferPutc(dynamicBuffer, n1);
         } else if (n < 7 + 128 + (1 << 14)) {
             n1 = n - (7 + 128);
             assert(n1 < (1 << 14));
-            dbuf_putc(dbuf, (0xf << 5) | v);
-            dbuf_putc(dbuf, (n1 >> 8) + 128);
-            dbuf_putc(dbuf, n1);
+            dynamicBufferPutc(dynamicBuffer, (0xf << 5) | v);
+            dynamicBufferPutc(dynamicBuffer, (n1 >> 8) + 128);
+            dynamicBufferPutc(dynamicBuffer, n1);
         } else {
             n1 = n - (7 + 128 + (1 << 14));
             assert(n1 < (1 << 22));
-            dbuf_putc(dbuf, (0xf << 5) | v);
-            dbuf_putc(dbuf, (n1 >> 16) + 128 + 64);
-            dbuf_putc(dbuf, n1 >> 8);
-            dbuf_putc(dbuf, n1);
+            dynamicBufferPutc(dynamicBuffer, (0xf << 5) | v);
+            dynamicBufferPutc(dynamicBuffer, (n1 >> 16) + 128 + 64);
+            dynamicBufferPutc(dynamicBuffer, n1 >> 8);
+            dynamicBufferPutc(dynamicBuffer, n1);
         }
 #ifdef DUMP_TABLE_SIZE
-        cw_len_count[dbuf->size - cw_start - 1]++;
+        cwLengthCount[dynamicBuffer->size - cwStart - 1]++;
 #endif
         i += n + 1;
     }
 #ifdef DUMP_TABLE_SIZE
-    printf("general category: %d entries [", cw_count);
+    printf("general category: %d entries [", cwCount);
     for(i = 0; i < 4; i++)
-        printf(" %d", cw_len_count[i]);
-    printf(" ], length=%d bytes\n", (int)dbuf->size);
+        printf(" %d", cwLengthCount[i]);
+    printf(" ], length=%d bytes\n", (int)dynamicBuffer->size);
 #endif
 
-    dump_byte_table(f, "unicode_gc_table", dbuf->buf, dbuf->size);
+    dumpByteTable(f, "unicode_gc_table", dynamicBuffer->buffer, dynamicBuffer->size);
 
-    dbuf_free(dbuf);
+    dynamicBufferFree(dynamicBuffer);
 }
 
-void build_script_table(FILE *f)
+void buildScriptTable(FILE *f)
 {
     int i, v, j, n, n1, type;
-    DynBuf dbuf_s, *dbuf = &dbuf_s;
+    DynBuf dynamicBufferS, *dynamicBuffer = &dynamicBufferS;
 #ifdef DUMP_TABLE_SIZE
-    int cw_count, cw_len_count[4], cw_start;
+    int cwCount, cwLengthCount[4], cwStart;
 #endif
 
     fprintf(f, "typedef enum {\n");
     for(i = 0; i < SCRIPT_COUNT; i++)
-        fprintf(f, "    UNICODE_SCRIPT_%s,\n", unicode_script_name[i]);
+        fprintf(f, "    UNICODE_SCRIPT_%s,\n", unicodeScriptName[i]);
     fprintf(f, "    UNICODE_SCRIPT_COUNT,\n");
     fprintf(f, "} UnicodeScriptEnum;\n\n");
 
-    dump_name_table(f, "unicode_script_name_table",
-                    unicode_script_name, SCRIPT_COUNT,
-                    unicode_script_short_name);
+    dumpNameTable(f, "unicode_script_name_table",
+                    unicodeScriptName, SCRIPT_COUNT,
+                    unicodeScriptShortName);
 
-    dbuf_init(dbuf);
+    dynamicBufferInitialize(dynamicBuffer);
 #ifdef DUMP_TABLE_SIZE
-    cw_count = 0;
+    cwCount = 0;
     for(i = 0; i < 4; i++)
-        cw_len_count[i] = 0;
+        cwLengthCount[i] = 0;
 #endif
     for(i = 0; i <= CHARCODE_MAX;) {
-        v = unicode_db[i].script;
+        v = unicodeDb[i].script;
         j = i + 1;
-        while (j <= CHARCODE_MAX && unicode_db[j].script == v)
+        while (j <= CHARCODE_MAX && unicodeDb[j].script == v)
             j++;
         n = j - i;
         if (v == 0 && j == (CHARCODE_MAX + 1))
@@ -2109,103 +2109,103 @@ void build_script_table(FILE *f)
         //        printf("%05x %05x %d\n", i, n, v);
         n--;
 #ifdef DUMP_TABLE_SIZE
-        cw_count++;
-        cw_start = dbuf->size;
+        cwCount++;
+        cwStart = dynamicBuffer->size;
 #endif
         if (v == 0)
             type = 0;
         else
             type = 1;
         if (n < 96) {
-            dbuf_putc(dbuf, n | (type << 7));
+            dynamicBufferPutc(dynamicBuffer, n | (type << 7));
         } else if (n < 96 + (1 << 12)) {
             n1 = n - 96;
             assert(n1 < (1 << 12));
-            dbuf_putc(dbuf, ((n1 >> 8) + 96) | (type << 7));
-            dbuf_putc(dbuf, n1);
+            dynamicBufferPutc(dynamicBuffer, ((n1 >> 8) + 96) | (type << 7));
+            dynamicBufferPutc(dynamicBuffer, n1);
         } else {
             n1 = n - (96 + (1 << 12));
             assert(n1 < (1 << 20));
-            dbuf_putc(dbuf, ((n1 >> 16) + 112) | (type << 7));
-            dbuf_putc(dbuf, n1 >> 8);
-            dbuf_putc(dbuf, n1);
+            dynamicBufferPutc(dynamicBuffer, ((n1 >> 16) + 112) | (type << 7));
+            dynamicBufferPutc(dynamicBuffer, n1 >> 8);
+            dynamicBufferPutc(dynamicBuffer, n1);
         }
         if (type != 0)
-            dbuf_putc(dbuf, v);
+            dynamicBufferPutc(dynamicBuffer, v);
 
 #ifdef DUMP_TABLE_SIZE
-        cw_len_count[dbuf->size - cw_start - 1]++;
+        cwLengthCount[dynamicBuffer->size - cwStart - 1]++;
 #endif
         i += n + 1;
     }
 #ifdef DUMP_TABLE_SIZE
-    printf("script: %d entries [", cw_count);
+    printf("script: %d entries [", cwCount);
     for(i = 0; i < 4; i++)
-        printf(" %d", cw_len_count[i]);
-    printf(" ], length=%d bytes\n", (int)dbuf->size);
+        printf(" %d", cwLengthCount[i]);
+    printf(" ], length=%d bytes\n", (int)dynamicBuffer->size);
 #endif
 
-    dump_byte_table(f, "unicode_script_table", dbuf->buf, dbuf->size);
+    dumpByteTable(f, "unicode_script_table", dynamicBuffer->buffer, dynamicBuffer->size);
 
-    dbuf_free(dbuf);
+    dynamicBufferFree(dynamicBuffer);
 }
 
-void build_script_ext_table(FILE *f)
+void buildScriptExtensionTable(FILE *f)
 {
-    int i, j, n, n1, script_ext_len;
-    DynBuf dbuf_s, *dbuf = &dbuf_s;
+    int i, j, n, n1, scriptExtensionLength;
+    DynBuf dynamicBufferS, *dynamicBuffer = &dynamicBufferS;
 #if defined(DUMP_TABLE_SIZE)
-    int cw_count = 0;
+    int cwCount = 0;
 #endif
 
-    dbuf_init(dbuf);
+    dynamicBufferInitialize(dynamicBuffer);
     for(i = 0; i <= CHARCODE_MAX;) {
-        script_ext_len = unicode_db[i].script_ext_len;
+        scriptExtensionLength = unicodeDb[i].scriptExtensionLength;
         j = i + 1;
         while (j <= CHARCODE_MAX &&
-               unicode_db[j].script_ext_len == script_ext_len &&
-               !memcmp(unicode_db[j].script_ext, unicode_db[i].script_ext,
-                       script_ext_len)) {
+               unicodeDb[j].scriptExtensionLength == scriptExtensionLength &&
+               !memcmp(unicodeDb[j].scriptExtension, unicodeDb[i].scriptExtension,
+                       scriptExtensionLength)) {
             j++;
         }
         n = j - i;
 #if defined(DUMP_TABLE_SIZE)
-        cw_count++;
+        cwCount++;
 #endif
         n--;
         if (n < 128) {
-            dbuf_putc(dbuf, n);
+            dynamicBufferPutc(dynamicBuffer, n);
         } else if (n < 128 + (1 << 14)) {
             n1 = n - 128;
             assert(n1 < (1 << 14));
-            dbuf_putc(dbuf, (n1 >> 8) + 128);
-            dbuf_putc(dbuf, n1);
+            dynamicBufferPutc(dynamicBuffer, (n1 >> 8) + 128);
+            dynamicBufferPutc(dynamicBuffer, n1);
         } else {
             n1 = n - (128 + (1 << 14));
             assert(n1 < (1 << 22));
-            dbuf_putc(dbuf, (n1 >> 16) + 128 + 64);
-            dbuf_putc(dbuf, n1 >> 8);
-            dbuf_putc(dbuf, n1);
+            dynamicBufferPutc(dynamicBuffer, (n1 >> 16) + 128 + 64);
+            dynamicBufferPutc(dynamicBuffer, n1 >> 8);
+            dynamicBufferPutc(dynamicBuffer, n1);
         }
-        dbuf_putc(dbuf, script_ext_len);
-        for(j = 0; j < script_ext_len; j++)
-            dbuf_putc(dbuf, unicode_db[i].script_ext[j]);
+        dynamicBufferPutc(dynamicBuffer, scriptExtensionLength);
+        for(j = 0; j < scriptExtensionLength; j++)
+            dynamicBufferPutc(dynamicBuffer, unicodeDb[i].scriptExtension[j]);
         i += n + 1;
     }
 #ifdef DUMP_TABLE_SIZE
-    printf("script_ext: %d entries", cw_count);
-    printf(", length=%d bytes\n", (int)dbuf->size);
+    printf("script_ext: %d entries", cwCount);
+    printf(", length=%d bytes\n", (int)dynamicBuffer->size);
 #endif
 
-    dump_byte_table(f, "unicode_script_ext_table", dbuf->buf, dbuf->size);
+    dumpByteTable(f, "unicode_script_ext_table", dynamicBuffer->buffer, dynamicBuffer->size);
 
-    dbuf_free(dbuf);
+    dynamicBufferFree(dynamicBuffer);
 }
 
 /* the following properties are synthetized so no table is necessary */
 #define PROP_TABLE_COUNT PROP_ASCII
 
-void build_prop_list_table(FILE *f)
+void buildPropertyListTable(FILE *f)
 {
     int i;
 
@@ -2216,35 +2216,35 @@ void build_prop_list_table(FILE *f)
             i == PROP_Soft_Dotted) {
             /* already generated */
         } else {
-            build_prop_table(f, unicode_prop_name[i], i, FALSE);
+            buildPropertyTable(f, unicodePropertyName[i], i, FALSE);
         }
     }
 
     fprintf(f, "typedef enum {\n");
     for(i = 0; i < PROP_COUNT; i++)
-        fprintf(f, "    UNICODE_PROP_%s,\n", unicode_prop_name[i]);
+        fprintf(f, "    UNICODE_PROP_%s,\n", unicodePropertyName[i]);
     fprintf(f, "    UNICODE_PROP_COUNT,\n");
     fprintf(f, "} UnicodePropertyEnum;\n\n");
 
     i = PROP_ASCII_Hex_Digit;
-    dump_name_table(f, "unicode_prop_name_table",
-                    unicode_prop_name + i, PROP_XID_Start - i + 1,
-                    unicode_prop_short_name + i);
+    dumpNameTable(f, "unicode_prop_name_table",
+                    unicodePropertyName + i, PROP_XID_Start - i + 1,
+                    unicodePropertyShortName + i);
 
     fprintf(f, "static const uint8_t * const unicode_prop_table[] = {\n");
     for(i = 0; i < PROP_TABLE_COUNT; i++) {
-        fprintf(f, "    unicode_prop_%s_table,\n", unicode_prop_name[i]);
+        fprintf(f, "    unicode_prop_%s_table,\n", unicodePropertyName[i]);
     }
     fprintf(f, "};\n\n");
 
     fprintf(f, "static const uint16_t unicode_prop_len_table[] = {\n");
     for(i = 0; i < PROP_TABLE_COUNT; i++) {
-        fprintf(f, "    countof(unicode_prop_%s_table),\n", unicode_prop_name[i]);
+        fprintf(f, "    countof(unicode_prop_%s_table),\n", unicodePropertyName[i]);
     }
     fprintf(f, "};\n\n");
 }
 
-static BOOL is_emoji_hair_color(uint32_t c)
+static BOOL isEmojiHairColor(uint32_t c)
 {
     return (c >= 0x1F9B0 && c <= 0x1F9B3);
 }
@@ -2254,45 +2254,45 @@ static BOOL is_emoji_hair_color(uint32_t c)
 #define EMOJI_MOD_TYPE2  2
 #define EMOJI_MOD_TYPE2D 3
 
-static BOOL mark_zwj_string(REStringList *sl, uint32_t *buf, int len, int mod_type, int *mod_pos,
-                            int hc_pos, BOOL mark_flag)
+static BOOL markZwjString(REStringList *sl, uint32_t *buffer, int length, int mod_type, int *modPosition,
+                            int hourCyclePosition, BOOL markFlag)
 {
     REString *p;
-    int i, n_mod, i0, i1, hc_count, j;
+    int i, nMod, i0, i1, hourCycleCount, j;
 
 #if 0
-    if (mark_flag)
+    if (markFlag)
         printf("mod_type=%d\n", mod_type);
 #endif
     
     switch(mod_type) {
     case EMOJI_MOD_NONE:
-        n_mod = 1;
+        nMod = 1;
         break;
     case EMOJI_MOD_TYPE1:
-        n_mod = 5;
+        nMod = 5;
         break;
     case EMOJI_MOD_TYPE2:
-        n_mod = 25;
+        nMod = 25;
         break;
     case EMOJI_MOD_TYPE2D:
-        n_mod = 20;
+        nMod = 20;
         break;
     default:
         assert(0);
     }
-    if (hc_pos >= 0)
-        hc_count = 4;
+    if (hourCyclePosition >= 0)
+        hourCycleCount = 4;
     else
-        hc_count = 1;
+        hourCycleCount = 1;
     /* check that all the related strings are present */
-    for(j = 0; j < hc_count; j++) {
-        for(i = 0; i < n_mod; i++) {
+    for(j = 0; j < hourCycleCount; j++) {
+        for(i = 0; i < nMod; i++) {
             switch(mod_type) {
             case EMOJI_MOD_NONE:
                 break;
             case EMOJI_MOD_TYPE1:
-                buf[mod_pos[0]] = 0x1f3fb + i;
+                buffer[modPosition[0]] = 0x1f3fb + i;
                 break;
             case EMOJI_MOD_TYPE2:
             case EMOJI_MOD_TYPE2D:
@@ -2301,36 +2301,36 @@ static BOOL mark_zwj_string(REStringList *sl, uint32_t *buf, int len, int mod_ty
                 /* avoid identical values */
                 if (mod_type == EMOJI_MOD_TYPE2D && i0 >= i1)
                     i0++;
-                buf[mod_pos[0]] = 0x1f3fb + i0;
-                buf[mod_pos[1]] = 0x1f3fb + i1;
+                buffer[modPosition[0]] = 0x1f3fb + i0;
+                buffer[modPosition[1]] = 0x1f3fb + i1;
                 break;
             default:
                 assert(0);
             }
 
-            if (hc_pos >= 0)
-                buf[hc_pos] = 0x1F9B0 + j;
+            if (hourCyclePosition >= 0)
+                buffer[hourCyclePosition] = 0x1F9B0 + j;
             
-            p = re_string_find(sl, len, buf, FALSE);
+            p = reStringFind(sl, length, buffer, FALSE);
             if (!p)
                 return FALSE;
-            if (mark_flag)
+            if (markFlag)
                 p->flags |= 1;
         }
     }
     return TRUE;
 }
 
-static void zwj_encode_string(DynBuf *dbuf, const uint32_t *buf, int len, int mod_type, int *mod_pos,
-                              int hc_pos)
+static void zwjEncodeString(DynBuf *dynamicBuffer, const uint32_t *buffer, int length, int mod_type, int *modPosition,
+                              int hourCyclePosition)
 {
     int i, j;
     int c, code;
     uint32_t buf1[SEQ_MAX_LEN];
     
     j = 0;
-    for(i = 0; i < len;) {
-        c = buf[i++];
+    for(i = 0; i < length;) {
+        c = buffer[i++];
         if (c >= 0x2000 && c <= 0x2fff) {
             code = c - 0x2000;
         } else if (c >= 0x1f000 && c <= 0x1ffff) {
@@ -2338,43 +2338,43 @@ static void zwj_encode_string(DynBuf *dbuf, const uint32_t *buf, int len, int mo
         } else {
             assert(0);
         }
-        if (i < len && is_emoji_modifier(buf[i])) {
+        if (i < length && isEmojiModifier(buffer[i])) {
             /* modifier */
             code |= (mod_type << 13);
             i++;
         }
-        if (i < len && buf[i] == 0xfe0f) {
+        if (i < length && buffer[i] == 0xfe0f) {
             /* presentation selector present */
             code |= 0x8000;
             i++;
         }
-        if (i < len) {
+        if (i < length) {
             /* zero width join */
-            assert(buf[i] == 0x200d);
+            assert(buffer[i] == 0x200d);
             i++;
         }
         buf1[j++] = code;
     }
-    dbuf_putc(dbuf, j);
+    dynamicBufferPutc(dynamicBuffer, j);
     for(i = 0; i < j; i++) {
-        dbuf_putc(dbuf, buf1[i]);
-        dbuf_putc(dbuf, buf1[i] >> 8);
+        dynamicBufferPutc(dynamicBuffer, buf1[i]);
+        dynamicBufferPutc(dynamicBuffer, buf1[i] >> 8);
     }
 }
 
-static void build_rgi_emoji_zwj_sequence(FILE *f, REStringList *sl)
+static void buildRgiEmojiZwjSequence(FILE *f, REStringList *sl)
 {
-    int mod_pos[2], mod_count, hair_color_pos, j, h;
+    int modPosition[2], modCount, hairColorPosition, j, h;
     REString *p;
-    uint32_t buf[SEQ_MAX_LEN];
-    DynBuf dbuf;
+    uint32_t buffer[SEQ_MAX_LEN];
+    DynBuf dynamicBuffer;
 
 #if 0
     {
-        for(h = 0; h < sl->hash_size; h++) {
+        for(h = 0; h < sl->hashSize; h++) {
             for(p = sl->hash_table[h]; p != NULL; p = p->next) {
-                for(j = 0; j < p->len; j++)
-                    printf(" %04x", p->buf[j]);
+                for(j = 0; j < p->length; j++)
+                    printf(" %04x", p->buffer[j]);
                 printf("\n");
             }
         }
@@ -2383,91 +2383,91 @@ static void build_rgi_emoji_zwj_sequence(FILE *f, REStringList *sl)
 #endif
     //    printf("rgi_emoji_zwj_sequence: n=%d\n", sl->n_strings);
 
-    dbuf_init(&dbuf);
+    dynamicBufferInitialize(&dynamicBuffer);
     
     /* avoid duplicating strings with emoji modifiers or hair colors */
-    for(h = 0; h < sl->hash_size; h++) {
+    for(h = 0; h < sl->hashSize; h++) {
         for(p = sl->hash_table[h]; p != NULL; p = p->next) {
             if (p->flags) /* already examined */
                 continue;
-            mod_count = 0;
-            hair_color_pos = -1;
-            for(j = 0; j < p->len; j++) {
-                if (is_emoji_modifier(p->buf[j])) {
-                    assert(mod_count < 2);
-                    mod_pos[mod_count++] = j;
-                } else if (is_emoji_hair_color(p->buf[j])) {
-                    hair_color_pos = j;
+            modCount = 0;
+            hairColorPosition = -1;
+            for(j = 0; j < p->length; j++) {
+                if (isEmojiModifier(p->buffer[j])) {
+                    assert(modCount < 2);
+                    modPosition[modCount++] = j;
+                } else if (isEmojiHairColor(p->buffer[j])) {
+                    hairColorPosition = j;
                 }
-                buf[j] = p->buf[j];
+                buffer[j] = p->buffer[j];
             }
             
-            if (mod_count != 0 || hair_color_pos >= 0) {
+            if (modCount != 0 || hairColorPosition >= 0) {
                 int mod_type;
-                if (mod_count == 0)
+                if (modCount == 0)
                     mod_type = EMOJI_MOD_NONE;
-                else if (mod_count == 1)
+                else if (modCount == 1)
                     mod_type = EMOJI_MOD_TYPE1;
                 else
                     mod_type = EMOJI_MOD_TYPE2;
                 
-                if (mark_zwj_string(sl, buf, p->len, mod_type, mod_pos, hair_color_pos, FALSE)) {
-                    mark_zwj_string(sl, buf, p->len, mod_type, mod_pos, hair_color_pos, TRUE);
+                if (markZwjString(sl, buffer, p->length, mod_type, modPosition, hairColorPosition, FALSE)) {
+                    markZwjString(sl, buffer, p->length, mod_type, modPosition, hairColorPosition, TRUE);
                 } else if (mod_type == EMOJI_MOD_TYPE2) {
                     mod_type = EMOJI_MOD_TYPE2D;
-                    if (mark_zwj_string(sl, buf, p->len, mod_type, mod_pos, hair_color_pos, FALSE)) {
-                        mark_zwj_string(sl, buf, p->len, mod_type, mod_pos, hair_color_pos, TRUE);
+                    if (markZwjString(sl, buffer, p->length, mod_type, modPosition, hairColorPosition, FALSE)) {
+                        markZwjString(sl, buffer, p->length, mod_type, modPosition, hairColorPosition, TRUE);
                     } else {
-                        dump_str("not_found", (int *)p->buf, p->len);
+                        dumpString("not_found", (int *)p->buffer, p->length);
                         goto keep;
                     }
                 }
-                if (hair_color_pos >= 0)
-                    buf[hair_color_pos] = 0x1f9b0;
+                if (hairColorPosition >= 0)
+                    buffer[hairColorPosition] = 0x1f9b0;
                 /* encode the string */
-                zwj_encode_string(&dbuf, buf, p->len, mod_type, mod_pos, hair_color_pos);
+                zwjEncodeString(&dynamicBuffer, buffer, p->length, mod_type, modPosition, hairColorPosition);
             } else {
             keep:
-                zwj_encode_string(&dbuf, buf, p->len, EMOJI_MOD_NONE, NULL, -1);
+                zwjEncodeString(&dynamicBuffer, buffer, p->length, EMOJI_MOD_NONE, NULL, -1);
             }
         }
     }
     
     /* Encode */
-    dump_byte_table(f, "unicode_rgi_emoji_zwj_sequence", dbuf.buf, dbuf.size);
+    dumpByteTable(f, "unicode_rgi_emoji_zwj_sequence", dynamicBuffer.buffer, dynamicBuffer.size);
 
-    dbuf_free(&dbuf);
+    dynamicBufferFree(&dynamicBuffer);
 }
 
-void build_sequence_prop_list_table(FILE *f)
+void buildSequencePropertyListTable(FILE *f)
 {
     int i;
     fprintf(f, "typedef enum {\n");
     for(i = 0; i < SEQUENCE_PROP_COUNT; i++)
-        fprintf(f, "    UNICODE_SEQUENCE_PROP_%s,\n", unicode_sequence_prop_name[i]);
+        fprintf(f, "    UNICODE_SEQUENCE_PROP_%s,\n", unicodeSequencePropertyName[i]);
     fprintf(f, "    UNICODE_SEQUENCE_PROP_COUNT,\n");
     fprintf(f, "} UnicodeSequencePropertyEnum;\n\n");
 
-    dump_name_table(f, "unicode_sequence_prop_name_table",
-                    unicode_sequence_prop_name, SEQUENCE_PROP_COUNT, NULL);
+    dumpNameTable(f, "unicode_sequence_prop_name_table",
+                    unicodeSequencePropertyName, SEQUENCE_PROP_COUNT, NULL);
 
-    dump_byte_table(f, "unicode_rgi_emoji_tag_sequence", rgi_emoji_tag_sequence.buf, rgi_emoji_tag_sequence.size);
+    dumpByteTable(f, "unicode_rgi_emoji_tag_sequence", rgiEmojiTagSequence.buffer, rgiEmojiTagSequence.size);
 
-    build_rgi_emoji_zwj_sequence(f, &rgi_emoji_zwj_sequence);
+    buildRgiEmojiZwjSequence(f, &rgiEmojiZwjSequence);
 }
 
 #ifdef USE_TEST
-int check_conv(uint32_t *res, uint32_t c, int conv_type)
+int checkConv(uint32_t *result, uint32_t c, int convType)
 {
-    return lre_case_conv(res, c, conv_type);
+    return lreCaseConv(result, c, convType);
 }
 
-void check_case_conv(void)
+void checkCaseConv(void)
 {
-    CCInfo *tab = unicode_db;
-    uint32_t res[3];
+    CCInfo *tab = unicodeDb;
+    uint32_t result[3];
     int l, error;
-    CCInfo ci_s, *ci1, *ci = &ci_s;
+    CCInfo ciS, *ci1, *ci = &ciS;
     int code;
 
     for(code = 0; code <= CHARCODE_MAX; code++) {
@@ -2475,42 +2475,42 @@ void check_case_conv(void)
         *ci = *ci1;
         if (ci->l_len == 0) {
             ci->l_len = 1;
-            ci->l_data[0] = code;
+            ci->lData[0] = code;
         }
-        if (ci->u_len == 0) {
-            ci->u_len = 1;
-            ci->u_data[0] = code;
+        if (ci->uLength == 0) {
+            ci->uLength = 1;
+            ci->uData[0] = code;
         }
-        if (ci->f_len == 0) {
-            ci->f_len = 1;
+        if (ci->fLength == 0) {
+            ci->fLength = 1;
             ci->f_data[0] = code;
         }
 
         error = 0;
-        l = check_conv(res, code, 0);
-        if (l != ci->u_len || tabcmp((int *)res, ci->u_data, l)) {
+        l = checkConv(result, code, 0);
+        if (l != ci->uLength || tabcmp((int *)result, ci->uData, l)) {
             printf("ERROR: L\n");
             error++;
         }
-        l = check_conv(res, code, 1);
-        if (l != ci->l_len || tabcmp((int *)res, ci->l_data, l)) {
+        l = checkConv(result, code, 1);
+        if (l != ci->l_len || tabcmp((int *)result, ci->lData, l)) {
             printf("ERROR: U\n");
             error++;
         }
-        l = check_conv(res, code, 2);
-        if (l != ci->f_len || tabcmp((int *)res, ci->f_data, l)) {
+        l = checkConv(result, code, 2);
+        if (l != ci->fLength || tabcmp((int *)result, ci->f_data, l)) {
             printf("ERROR: F\n");
             error++;
         }
         if (error) {
-            dump_cc_info(ci, code);
+            dumpCcInfo(ci, code);
             exit(1);
         }
     }
 }
 
 #ifdef PROFILE
-static int64_t get_time_ns(void)
+static int64_t getTimeNanoseconds(void)
 {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -2522,52 +2522,52 @@ static int64_t get_time_ns(void)
 void check_flags(void)
 {
     int c;
-    BOOL flag_ref, flag;
+    BOOL flagReference, flag;
     for(c = 0; c <= CHARCODE_MAX; c++) {
-        flag_ref = get_prop(c, PROP_Cased);
-        flag = !!lre_is_cased(c);
-        if (flag != flag_ref) {
+        flagReference = getProperty(c, PROP_Cased);
+        flag = !!lreIsCased(c);
+        if (flag != flagReference) {
             printf("ERROR: c=%05x cased=%d ref=%d\n",
-                   c, flag, flag_ref);
+                   c, flag, flagReference);
             exit(1);
         }
 
-        flag_ref = get_prop(c, PROP_Case_Ignorable);
-        flag = !!lre_is_case_ignorable(c);
-        if (flag != flag_ref) {
+        flagReference = getProperty(c, PROP_Case_Ignorable);
+        flag = !!lreIsCaseIgnorable(c);
+        if (flag != flagReference) {
             printf("ERROR: c=%05x case_ignorable=%d ref=%d\n",
-                   c, flag, flag_ref);
+                   c, flag, flagReference);
             exit(1);
         }
 
-        flag_ref = get_prop(c, PROP_ID_Start);
-        flag = !!lre_is_id_start(c);
-        if (flag != flag_ref) {
+        flagReference = getProperty(c, PROP_ID_Start);
+        flag = !!lreIsIdStart(c);
+        if (flag != flagReference) {
             printf("ERROR: c=%05x id_start=%d ref=%d\n",
-                   c, flag, flag_ref);
+                   c, flag, flagReference);
             exit(1);
         }
 
-        flag_ref = get_prop(c, PROP_ID_Continue);
-        flag = !!lre_is_id_continue(c);
-        if (flag != flag_ref) {
+        flagReference = getProperty(c, PROP_ID_Continue);
+        flag = !!lreIsIdContinue(c);
+        if (flag != flagReference) {
             printf("ERROR: c=%05x id_cont=%d ref=%d\n",
-                   c, flag, flag_ref);
+                   c, flag, flagReference);
             exit(1);
         }
     }
 #ifdef PROFILE
     {
         int64_t ti, count;
-        ti = get_time_ns();
+        ti = getTimeNanoseconds();
         count = 0;
         for(c = 0x20; c <= 0xffff; c++) {
-            flag_ref = get_prop(c, PROP_ID_Start);
-            flag = !!lre_is_id_start(c);
-            assert(flag == flag_ref);
+            flagReference = getProperty(c, PROP_ID_Start);
+            flag = !!lreIsIdStart(c);
+            assert(flag == flagReference);
             count++;
         }
-        ti = get_time_ns() - ti;
+        ti = getTimeNanoseconds() - ti;
         printf("flags time=%0.1f ns/char\n",
                (double)ti / count);
     }
@@ -2578,33 +2578,33 @@ void check_flags(void)
 
 #define CC_BLOCK_LEN 32
 
-void build_cc_table(FILE *f)
+void buildCcTable(FILE *f)
 {
     // Compress combining class table
     // see: https://www.unicode.org/reports/tr44/#Canonical_Combining_Class_Values
-    int i, cc, n, type, n1, block_end_pos;
-    DynBuf dbuf_s, *dbuf = &dbuf_s;
-    DynBuf dbuf1_s, *dbuf1 = &dbuf1_s;
+    int i, cc, n, type, n1, blockEndPosition;
+    DynBuf dynamicBufferS, *dynamicBuffer = &dynamicBufferS;
+    DynBuf dbuf1S, *dbuf1 = &dbuf1S;
 #if defined(DUMP_CC_TABLE) || defined(DUMP_TABLE_SIZE)
-    int cw_len_tab[3], cw_start, cc_table_len;
+    int cwLengthTable[3], cwStart, ccTableLength;
 #endif
     uint32_t v;
 
-    dbuf_init(dbuf);
-    dbuf_init(dbuf1);
+    dynamicBufferInitialize(dynamicBuffer);
+    dynamicBufferInitialize(dbuf1);
 #if defined(DUMP_CC_TABLE) || defined(DUMP_TABLE_SIZE)
-    cc_table_len = 0;
-    for(i = 0; i < countof(cw_len_tab); i++)
-        cw_len_tab[i] = 0;
+    ccTableLength = 0;
+    for(i = 0; i < countof(cwLengthTable); i++)
+        cwLengthTable[i] = 0;
 #endif
-    block_end_pos = CC_BLOCK_LEN;
+    blockEndPosition = CC_BLOCK_LEN;
     for(i = 0; i <= CHARCODE_MAX;) {
-        cc = unicode_db[i].combining_class;
+        cc = unicodeDb[i].combiningClass;
         assert(cc <= 255);
         /* check increasing values */
         n = 1;
         while ((i + n) <= CHARCODE_MAX &&
-               unicode_db[i + n].combining_class == (cc + n))
+               unicodeDb[i + n].combiningClass == (cc + n))
             n++;
         if (n >= 2) {
             type = 1;
@@ -2612,7 +2612,7 @@ void build_cc_table(FILE *f)
             type = 0;
             n = 1;
             while ((i + n) <= CHARCODE_MAX &&
-                   unicode_db[i + n].combining_class == cc)
+                   unicodeDb[i + n].combiningClass == cc)
                 n++;
         }
         /* no need to encode the last run */
@@ -2630,15 +2630,15 @@ void build_cc_table(FILE *f)
         n1 = n - 1;
 
         /* add an entry to the index if necessary */
-        if (dbuf->size >= block_end_pos) {
-            v = i | ((dbuf->size - block_end_pos) << 21);
-            dbuf_putc(dbuf1, v);
-            dbuf_putc(dbuf1, v >> 8);
-            dbuf_putc(dbuf1, v >> 16);
-            block_end_pos += CC_BLOCK_LEN;
+        if (dynamicBuffer->size >= blockEndPosition) {
+            v = i | ((dynamicBuffer->size - blockEndPosition) << 21);
+            dynamicBufferPutc(dbuf1, v);
+            dynamicBufferPutc(dbuf1, v >> 8);
+            dynamicBufferPutc(dbuf1, v >> 16);
+            blockEndPosition += CC_BLOCK_LEN;
         }
 #if defined(DUMP_CC_TABLE) || defined(DUMP_TABLE_SIZE)
-        cw_start = dbuf->size;
+        cwStart = dynamicBuffer->size;
 #endif
         /* Compressed run length encoding:
            - 2 high order bits are combining class type
@@ -2648,46 +2648,46 @@ void build_cc_table(FILE *f)
            - 38..3F: 3-bit range-length + 2 extra byte
          */
         if (n1 < 48) {
-            dbuf_putc(dbuf, n1 | (type << 6));
+            dynamicBufferPutc(dynamicBuffer, n1 | (type << 6));
         } else if (n1 < 48 + (1 << 11)) {
             n1 -= 48;
-            dbuf_putc(dbuf, ((n1 >> 8) + 48) | (type << 6));
-            dbuf_putc(dbuf, n1);
+            dynamicBufferPutc(dynamicBuffer, ((n1 >> 8) + 48) | (type << 6));
+            dynamicBufferPutc(dynamicBuffer, n1);
         } else {
             n1 -= 48 + (1 << 11);
             assert(n1 < (1 << 20));
-            dbuf_putc(dbuf, ((n1 >> 16) + 56) | (type << 6));
-            dbuf_putc(dbuf, n1 >> 8);
-            dbuf_putc(dbuf, n1);
+            dynamicBufferPutc(dynamicBuffer, ((n1 >> 16) + 56) | (type << 6));
+            dynamicBufferPutc(dynamicBuffer, n1 >> 8);
+            dynamicBufferPutc(dynamicBuffer, n1);
         }
 #if defined(DUMP_CC_TABLE) || defined(DUMP_TABLE_SIZE)
-        cw_len_tab[dbuf->size - cw_start - 1]++;
-        cc_table_len++;
+        cwLengthTable[dynamicBuffer->size - cwStart - 1]++;
+        ccTableLength++;
 #endif
         if (type == 0 || type == 1)
-            dbuf_putc(dbuf, cc);
+            dynamicBufferPutc(dynamicBuffer, cc);
         i += n;
     }
 
     /* last index entry */
     v = i;
-    dbuf_putc(dbuf1, v);
-    dbuf_putc(dbuf1, v >> 8);
-    dbuf_putc(dbuf1, v >> 16);
+    dynamicBufferPutc(dbuf1, v);
+    dynamicBufferPutc(dbuf1, v >> 8);
+    dynamicBufferPutc(dbuf1, v >> 16);
 
-    dump_byte_table(f, "unicode_cc_table", dbuf->buf, dbuf->size);
-    dump_index_table(f, "unicode_cc_index", dbuf1->buf, dbuf1->size);
+    dumpByteTable(f, "unicode_cc_table", dynamicBuffer->buffer, dynamicBuffer->size);
+    dumpIndexTable(f, "unicode_cc_index", dbuf1->buffer, dbuf1->size);
 
 #if defined(DUMP_CC_TABLE) || defined(DUMP_TABLE_SIZE)
     printf("CC table: size=%d (%d entries) [",
-           (int)(dbuf->size + dbuf1->size),
-           cc_table_len);
-    for(i = 0; i < countof(cw_len_tab); i++)
-        printf(" %d", cw_len_tab[i]);
+           (int)(dynamicBuffer->size + dbuf1->size),
+           ccTableLength);
+    for(i = 0; i < countof(cwLengthTable); i++)
+        printf(" %d", cwLengthTable[i]);
     printf(" ]\n");
 #endif
-    dbuf_free(dbuf);
-    dbuf_free(dbuf1);
+    dynamicBufferFree(dynamicBuffer);
+    dynamicBufferFree(dbuf1);
 }
 
 /* maximum length of decomposition: 18 chars (1), then 8 */
@@ -2731,7 +2731,7 @@ typedef enum {
 } DecompTypeEnum;
 #endif
 
-const char *decomp_type_str[] = {
+const char *decompTypeString[] = {
     "C1",
     "L1",
     "L2",
@@ -2769,7 +2769,7 @@ const char *decomp_type_str[] = {
     "LS2_UL",
 };
 
-const int decomp_incr_tab[4][4] = {
+const int decompIncrTable[4][4] = {
     { DECOMP_TYPE_I1, 0, -1 },
     { DECOMP_TYPE_I2_0, 0, 1, -1 },
     { DECOMP_TYPE_I3_1, 1, 2, -1 },
@@ -2789,49 +2789,49 @@ const int decomp_incr_tab[4][4] = {
 
 typedef struct {
     int code;
-    uint8_t len;
+    uint8_t length;
     uint8_t type;
-    uint8_t c_len;
-    uint16_t c_min;
-    uint16_t data_index;
+    uint8_t cLength;
+    uint16_t cMinimum;
+    uint16_t dataIndex;
     int cost; /* size in bytes from this entry to the end */
 } DecompEntry;
 
-int get_decomp_run_size(const DecompEntry *de)
+int getDecompRunSize(const DecompEntry *de)
 {
     int s;
     s = 6;
     if (de->type <= DECOMP_TYPE_C1) {
         /* nothing more */
     } else if (de->type <= DECOMP_TYPE_L7) {
-        s += de->len * de->c_len * 2;
+        s += de->length * de->cLength * 2;
     } else if (de->type <= DECOMP_TYPE_LL2) {
         /* 18 bits per char */
-        s += (de->len * de->c_len * 18 + 7) / 8;
+        s += (de->length * de->cLength * 18 + 7) / 8;
     } else if (de->type <= DECOMP_TYPE_S5) {
-        s += de->len * de->c_len;
+        s += de->length * de->cLength;
     } else if (de->type <= DECOMP_TYPE_I4_2) {
-        s += de->c_len * 2;
+        s += de->cLength * 2;
     } else if (de->type <= DECOMP_TYPE_B18) {
-        s += 2 + de->len * de->c_len;
+        s += 2 + de->length * de->cLength;
     } else if (de->type <= DECOMP_TYPE_LS2) {
-        s += de->len * 3;
+        s += de->length * 3;
     } else if (de->type <= DECOMP_TYPE_PAT3) {
-        s += 4 + de->len * 2;
+        s += 4 + de->length * 2;
     } else if (de->type <= DECOMP_TYPE_S2_UL) {
-        s += de->len;
+        s += de->length;
     } else if (de->type <= DECOMP_TYPE_LS2_UL) {
-        s += (de->len / 2) * 3;
+        s += (de->length / 2) * 3;
     } else {
         abort();
     }
     return s;
 }
 
-static const uint16_t unicode_short_table[2] = { 0x2044, 0x2215 };
+static const uint16_t unicodeShortTable[2] = { 0x2044, 0x2215 };
 
 /* return -1 if not found */
-int get_short_code(int c)
+int getShortCode(int c)
 {
     int i;
     if (c < 0x80) {
@@ -2839,40 +2839,40 @@ int get_short_code(int c)
     } else if (c >= 0x300 && c < 0x350) {
         return c - 0x300 + 0x80;
     } else {
-        for(i = 0; i < countof(unicode_short_table); i++) {
-            if (c == unicode_short_table[i])
+        for(i = 0; i < countof(unicodeShortTable); i++) {
+            if (c == unicodeShortTable[i])
                 return i + 0x80 + 0x50;
         }
         return -1;
     }
 }
 
-static BOOL is_short(int code)
+static BOOL isShort(int code)
 {
-    return get_short_code(code) >= 0;
+    return getShortCode(code) >= 0;
 }
 
-static BOOL is_short_tab(const int *tab, int len)
+static BOOL isShortTable(const int *tab, int length)
 {
     int i;
-    for(i = 0; i < len; i++) {
-        if (!is_short(tab[i]))
+    for(i = 0; i < length; i++) {
+        if (!isShort(tab[i]))
             return FALSE;
     }
     return TRUE;
 }
 
-static BOOL is_16bit(const int *tab, int len)
+static BOOL is16bit(const int *tab, int length)
 {
     int i;
-    for(i = 0; i < len; i++) {
+    for(i = 0; i < length; i++) {
         if (tab[i] > 0xffff)
             return FALSE;
     }
     return TRUE;
 }
 
-static uint32_t to_lower_simple(uint32_t c)
+static uint32_t toLowerSimple(uint32_t c)
 {
     /* Latin1 and Cyrillic */
     if (c < 0x100 || (c >= 0x410 && c <= 0x42f))
@@ -2883,48 +2883,48 @@ static uint32_t to_lower_simple(uint32_t c)
 }
 
 /* select best encoding with dynamic programming */
-void find_decomp_run(DecompEntry *tab_de, int i)
+void findDecompRun(DecompEntry *tableDe, int i)
 {
-    DecompEntry de_s, *de = &de_s;
+    DecompEntry deS, *de = &deS;
     CCInfo *ci, *ci1, *ci2;
-    int l, j, n, len_max;
+    int l, j, n, lengthMaximum;
 
-    ci = &unicode_db[i];
-    l = ci->decomp_len;
+    ci = &unicodeDb[i];
+    l = ci->decompLength;
     if (l == 0) {
-        tab_de[i].cost = tab_de[i + 1].cost;
+        tableDe[i].cost = tableDe[i + 1].cost;
         return;
     }
 
     /* the offset for the compose table has only 6 bits, so we must
        limit if it can be used by the compose table */
-    if (!ci->is_compat && !ci->is_excluded && l == 2)
-        len_max = 64;
+    if (!ci->isCompat && !ci->isExcluded && l == 2)
+        lengthMaximum = 64;
     else
-        len_max = 127;
+        lengthMaximum = 127;
 
-    tab_de[i].cost = 0x7fffffff;
+    tableDe[i].cost = 0x7fffffff;
 
-    if (!is_16bit(ci->decomp_data, l)) {
+    if (!is16bit(ci->decompData, l)) {
         assert(l <= 2);
 
         n = 1;
         for(;;) {
             de->code = i;
-            de->len = n;
+            de->length = n;
             de->type = DECOMP_TYPE_LL1 + l - 1;
-            de->c_len = l;
-            de->cost = get_decomp_run_size(de) + tab_de[i + n].cost;
-            if (de->cost < tab_de[i].cost) {
-                tab_de[i] = *de;
+            de->cLength = l;
+            de->cost = getDecompRunSize(de) + tableDe[i + n].cost;
+            if (de->cost < tableDe[i].cost) {
+                tableDe[i] = *de;
             }
-            if (!((i + n) <= CHARCODE_MAX && n < len_max))
+            if (!((i + n) <= CHARCODE_MAX && n < lengthMaximum))
                 break;
-            ci1 = &unicode_db[i + n];
+            ci1 = &unicodeDb[i + n];
             /* Note: we accept a hole */
-            if (!(ci1->decomp_len == 0 ||
-                  (ci1->decomp_len == l &&
-                   ci1->is_compat == ci->is_compat)))
+            if (!(ci1->decompLength == 0 ||
+                  (ci1->decompLength == l &&
+                   ci1->isCompat == ci->isCompat)))
                 break;
             n++;
         }
@@ -2935,94 +2935,94 @@ void find_decomp_run(DecompEntry *tab_de, int i)
         n = 1;
         for(;;) {
             de->code = i;
-            de->len = n;
+            de->length = n;
             if (l == 1 && n == 1) {
                 de->type = DECOMP_TYPE_C1;
             } else {
                 assert(l <= 8);
                 de->type = DECOMP_TYPE_L1 + l - 1;
             }
-            de->c_len = l;
-            de->cost = get_decomp_run_size(de) + tab_de[i + n].cost;
-            if (de->cost < tab_de[i].cost) {
-                tab_de[i] = *de;
+            de->cLength = l;
+            de->cost = getDecompRunSize(de) + tableDe[i + n].cost;
+            if (de->cost < tableDe[i].cost) {
+                tableDe[i] = *de;
             }
 
-            if (!((i + n) <= CHARCODE_MAX && n < len_max))
+            if (!((i + n) <= CHARCODE_MAX && n < lengthMaximum))
                 break;
-            ci1 = &unicode_db[i + n];
+            ci1 = &unicodeDb[i + n];
             /* Note: we accept a hole */
-            if (!(ci1->decomp_len == 0 ||
-                  (ci1->decomp_len == l &&
-                   ci1->is_compat == ci->is_compat &&
-                   is_16bit(ci1->decomp_data, l))))
+            if (!(ci1->decompLength == 0 ||
+                  (ci1->decompLength == l &&
+                   ci1->isCompat == ci->isCompat &&
+                   is16bit(ci1->decompData, l))))
                 break;
             n++;
         }
     }
 
     if (l <= 8 || l == 18) {
-        int c_min, c_max, c;
-        c_min = c_max = -1;
+        int cMinimum, cMaximum, c;
+        cMinimum = cMaximum = -1;
         n = 1;
         for(;;) {
-            ci1 = &unicode_db[i + n - 1];
+            ci1 = &unicodeDb[i + n - 1];
             for(j = 0; j < l; j++) {
-                c = ci1->decomp_data[j];
+                c = ci1->decompData[j];
                 if (c == 0x20) {
                     /* we accept space for Arabic */
-                } else if (c_min == -1) {
-                    c_min = c_max = c;
+                } else if (cMinimum == -1) {
+                    cMinimum = cMaximum = c;
                 } else {
-                    c_min = min_int(c_min, c);
-                    c_max = max_int(c_max, c);
+                    cMinimum = minimumInt(cMinimum, c);
+                    cMaximum = maximumInt(cMaximum, c);
                 }
             }
-            if ((c_max - c_min) > 254)
+            if ((cMaximum - cMinimum) > 254)
                 break;
             de->code = i;
-            de->len = n;
+            de->length = n;
             if (l == 18)
                 de->type = DECOMP_TYPE_B18;
             else
                 de->type = DECOMP_TYPE_B1 + l - 1;
-            de->c_len = l;
-            de->c_min = c_min;
-            de->cost = get_decomp_run_size(de) + tab_de[i + n].cost;
-            if (de->cost < tab_de[i].cost) {
-                tab_de[i] = *de;
+            de->cLength = l;
+            de->cMinimum = cMinimum;
+            de->cost = getDecompRunSize(de) + tableDe[i + n].cost;
+            if (de->cost < tableDe[i].cost) {
+                tableDe[i] = *de;
             }
-            if (!((i + n) <= CHARCODE_MAX && n < len_max))
+            if (!((i + n) <= CHARCODE_MAX && n < lengthMaximum))
                 break;
-            ci1 = &unicode_db[i + n];
-            if (!(ci1->decomp_len == l &&
-                  ci1->is_compat == ci->is_compat))
+            ci1 = &unicodeDb[i + n];
+            if (!(ci1->decompLength == l &&
+                  ci1->isCompat == ci->isCompat))
                 break;
             n++;
         }
     }
 
     /* find an ascii run */
-    if (l <= 5 && is_short_tab(ci->decomp_data, l)) {
+    if (l <= 5 && isShortTable(ci->decompData, l)) {
         n = 1;
         for(;;) {
             de->code = i;
-            de->len = n;
+            de->length = n;
             de->type = DECOMP_TYPE_S1 + l - 1;
-            de->c_len = l;
-            de->cost = get_decomp_run_size(de) + tab_de[i + n].cost;
-            if (de->cost < tab_de[i].cost) {
-                tab_de[i] = *de;
+            de->cLength = l;
+            de->cost = getDecompRunSize(de) + tableDe[i + n].cost;
+            if (de->cost < tableDe[i].cost) {
+                tableDe[i] = *de;
             }
 
-            if (!((i + n) <= CHARCODE_MAX && n < len_max))
+            if (!((i + n) <= CHARCODE_MAX && n < lengthMaximum))
                 break;
-            ci1 = &unicode_db[i + n];
+            ci1 = &unicodeDb[i + n];
             /* Note: we accept a hole */
-            if (!(ci1->decomp_len == 0 ||
-                  (ci1->decomp_len == l &&
-                   ci1->is_compat == ci->is_compat &&
-                   is_short_tab(ci1->decomp_data, l))))
+            if (!(ci1->decompLength == 0 ||
+                  (ci1->decompLength == l &&
+                   ci1->isCompat == ci->isCompat &&
+                   isShortTable(ci1->decompData, l))))
                 break;
             n++;
         }
@@ -3030,32 +3030,32 @@ void find_decomp_run(DecompEntry *tab_de, int i)
 
     /* check if a single char is increasing */
     if (l <= 4) {
-        int idx1, idx;
+        int idx1, index;
 
-        for(idx1 = 1; (idx = decomp_incr_tab[l - 1][idx1]) >= 0; idx1++) {
+        for(idx1 = 1; (index = decompIncrTable[l - 1][idx1]) >= 0; idx1++) {
             n = 1;
             for(;;) {
                 de->code = i;
-                de->len = n;
-                de->type = decomp_incr_tab[l - 1][0] + idx1 - 1;
-                de->c_len = l;
-                de->cost = get_decomp_run_size(de) + tab_de[i + n].cost;
-                if (de->cost < tab_de[i].cost) {
-                    tab_de[i] = *de;
+                de->length = n;
+                de->type = decompIncrTable[l - 1][0] + idx1 - 1;
+                de->cLength = l;
+                de->cost = getDecompRunSize(de) + tableDe[i + n].cost;
+                if (de->cost < tableDe[i].cost) {
+                    tableDe[i] = *de;
                 }
 
-                if (!((i + n) <= CHARCODE_MAX && n < len_max))
+                if (!((i + n) <= CHARCODE_MAX && n < lengthMaximum))
                     break;
-                ci1 = &unicode_db[i + n];
-                if (!(ci1->decomp_len == l &&
-                      ci1->is_compat == ci->is_compat))
+                ci1 = &unicodeDb[i + n];
+                if (!(ci1->decompLength == l &&
+                      ci1->isCompat == ci->isCompat))
                     goto next1;
                 for(j = 0; j < l; j++) {
-                    if (j == idx) {
-                        if (ci1->decomp_data[j] != ci->decomp_data[j] + n)
+                    if (j == index) {
+                        if (ci1->decompData[j] != ci->decompData[j] + n)
                             goto next1;
                     } else {
-                        if (ci1->decomp_data[j] != ci->decomp_data[j])
+                        if (ci1->decompData[j] != ci->decompData[j])
                             goto next1;
                     }
                 }
@@ -3069,267 +3069,267 @@ void find_decomp_run(DecompEntry *tab_de, int i)
         n = 1;
         for(;;) {
             de->code = i;
-            de->len = n;
+            de->length = n;
             de->type = DECOMP_TYPE_PAT3;
-            de->c_len = l;
-            de->cost = get_decomp_run_size(de) + tab_de[i + n].cost;
-            if (de->cost < tab_de[i].cost) {
-                tab_de[i] = *de;
+            de->cLength = l;
+            de->cost = getDecompRunSize(de) + tableDe[i + n].cost;
+            if (de->cost < tableDe[i].cost) {
+                tableDe[i] = *de;
             }
-            if (!((i + n) <= CHARCODE_MAX && n < len_max))
+            if (!((i + n) <= CHARCODE_MAX && n < lengthMaximum))
                 break;
-            ci1 = &unicode_db[i + n];
-            if (!(ci1->decomp_len == l &&
-                  ci1->is_compat == ci->is_compat &&
-                  ci1->decomp_data[1] <= 0xffff &&
-                  ci1->decomp_data[0] == ci->decomp_data[0] &&
-                  ci1->decomp_data[l - 1] == ci->decomp_data[l - 1]))
+            ci1 = &unicodeDb[i + n];
+            if (!(ci1->decompLength == l &&
+                  ci1->isCompat == ci->isCompat &&
+                  ci1->decompData[1] <= 0xffff &&
+                  ci1->decompData[0] == ci->decompData[0] &&
+                  ci1->decompData[l - 1] == ci->decompData[l - 1]))
                 break;
             n++;
         }
     }
 
-    if (l == 2 && is_short(ci->decomp_data[1])) {
+    if (l == 2 && isShort(ci->decompData[1])) {
         n = 1;
         for(;;) {
             de->code = i;
-            de->len = n;
+            de->length = n;
             de->type = DECOMP_TYPE_LS2;
-            de->c_len = l;
-            de->cost = get_decomp_run_size(de) + tab_de[i + n].cost;
-            if (de->cost < tab_de[i].cost) {
-                tab_de[i] = *de;
+            de->cLength = l;
+            de->cost = getDecompRunSize(de) + tableDe[i + n].cost;
+            if (de->cost < tableDe[i].cost) {
+                tableDe[i] = *de;
             }
-            if (!((i + n) <= CHARCODE_MAX && n < len_max))
+            if (!((i + n) <= CHARCODE_MAX && n < lengthMaximum))
                 break;
-            ci1 = &unicode_db[i + n];
-            if (!(ci1->decomp_len == 0 ||
-                  (ci1->decomp_len == l &&
-                   ci1->is_compat == ci->is_compat &&
-                   ci1->decomp_data[0] <= 0xffff &&
-                   is_short(ci1->decomp_data[1]))))
+            ci1 = &unicodeDb[i + n];
+            if (!(ci1->decompLength == 0 ||
+                  (ci1->decompLength == l &&
+                   ci1->isCompat == ci->isCompat &&
+                   ci1->decompData[0] <= 0xffff &&
+                   isShort(ci1->decompData[1]))))
                 break;
             n++;
         }
     }
 
     if (l == 2) {
-        BOOL is_16bit;
+        BOOL is16bit;
 
         n = 0;
-        is_16bit = FALSE;
+        is16bit = FALSE;
         for(;;) {
-            if (!((i + n + 1) <= CHARCODE_MAX && n + 2 <= len_max))
+            if (!((i + n + 1) <= CHARCODE_MAX && n + 2 <= lengthMaximum))
                 break;
-            ci1 = &unicode_db[i + n];
-            if (!(ci1->decomp_len == l &&
-                  ci1->is_compat == ci->is_compat &&
-                  is_short(ci1->decomp_data[1])))
+            ci1 = &unicodeDb[i + n];
+            if (!(ci1->decompLength == l &&
+                  ci1->isCompat == ci->isCompat &&
+                  isShort(ci1->decompData[1])))
                 break;
-            if (!is_16bit && !is_short(ci1->decomp_data[0]))
-                is_16bit = TRUE;
-            ci2 = &unicode_db[i + n + 1];
-            if (!(ci2->decomp_len == l &&
-                  ci2->is_compat == ci->is_compat &&
-                  ci2->decomp_data[0] == to_lower_simple(ci1->decomp_data[0])  &&
-                  ci2->decomp_data[1] == ci1->decomp_data[1]))
+            if (!is16bit && !isShort(ci1->decompData[0]))
+                is16bit = TRUE;
+            ci2 = &unicodeDb[i + n + 1];
+            if (!(ci2->decompLength == l &&
+                  ci2->isCompat == ci->isCompat &&
+                  ci2->decompData[0] == toLowerSimple(ci1->decompData[0])  &&
+                  ci2->decompData[1] == ci1->decompData[1]))
                 break;
             n += 2;
             de->code = i;
-            de->len = n;
-            de->type = DECOMP_TYPE_S2_UL + is_16bit;
-            de->c_len = l;
-            de->cost = get_decomp_run_size(de) + tab_de[i + n].cost;
-            if (de->cost < tab_de[i].cost) {
-                tab_de[i] = *de;
+            de->length = n;
+            de->type = DECOMP_TYPE_S2_UL + is16bit;
+            de->cLength = l;
+            de->cost = getDecompRunSize(de) + tableDe[i + n].cost;
+            if (de->cost < tableDe[i].cost) {
+                tableDe[i] = *de;
             }
         }
     }
 }
 
-void put16(uint8_t *data_buf, int *pidx, uint16_t c)
+void put16(uint8_t *dataBuffer, int *pidx, uint16_t c)
 {
-    int idx;
-    idx = *pidx;
-    data_buf[idx++] = c;
-    data_buf[idx++] = c >> 8;
-    *pidx = idx;
+    int index;
+    index = *pidx;
+    dataBuffer[index++] = c;
+    dataBuffer[index++] = c >> 8;
+    *pidx = index;
 }
 
-void add_decomp_data(uint8_t *data_buf, int *pidx, DecompEntry *de)
+void addDecompData(uint8_t *dataBuffer, int *pidx, DecompEntry *de)
 {
-    int i, j, idx, c;
+    int i, j, index, c;
     CCInfo *ci;
 
-    idx = *pidx;
-    de->data_index = idx;
+    index = *pidx;
+    de->dataIndex = index;
     if (de->type <= DECOMP_TYPE_C1) {
-        ci = &unicode_db[de->code];
-        assert(ci->decomp_len == 1);
-        de->data_index = ci->decomp_data[0];
+        ci = &unicodeDb[de->code];
+        assert(ci->decompLength == 1);
+        de->dataIndex = ci->decompData[0];
     } else if (de->type <= DECOMP_TYPE_L7) {
-        for(i = 0; i < de->len; i++) {
-            ci = &unicode_db[de->code + i];
-            for(j = 0; j < de->c_len; j++) {
-                if (ci->decomp_len == 0)
+        for(i = 0; i < de->length; i++) {
+            ci = &unicodeDb[de->code + i];
+            for(j = 0; j < de->cLength; j++) {
+                if (ci->decompLength == 0)
                     c = 0;
                 else
-                    c = ci->decomp_data[j];
-                put16(data_buf, &idx,  c);
+                    c = ci->decompData[j];
+                put16(dataBuffer, &index,  c);
             }
         }
     } else if (de->type <= DECOMP_TYPE_LL2) {
         int n, p, k;
-        n = (de->len * de->c_len * 18 + 7) / 8;
-        p = de->len * de->c_len * 2;
-        memset(data_buf + idx, 0, n);
+        n = (de->length * de->cLength * 18 + 7) / 8;
+        p = de->length * de->cLength * 2;
+        memset(dataBuffer + index, 0, n);
         k = 0;
-        for(i = 0; i < de->len; i++) {
-            ci = &unicode_db[de->code + i];
-            for(j = 0; j < de->c_len; j++) {
-                if (ci->decomp_len == 0)
+        for(i = 0; i < de->length; i++) {
+            ci = &unicodeDb[de->code + i];
+            for(j = 0; j < de->cLength; j++) {
+                if (ci->decompLength == 0)
                     c = 0;
                 else
-                    c = ci->decomp_data[j];
-                data_buf[idx + k * 2] = c;
-                data_buf[idx + k * 2 + 1] = c >> 8;
-                data_buf[idx + p + (k / 4)] |= (c >> 16) << ((k % 4) * 2);
+                    c = ci->decompData[j];
+                dataBuffer[index + k * 2] = c;
+                dataBuffer[index + k * 2 + 1] = c >> 8;
+                dataBuffer[index + p + (k / 4)] |= (c >> 16) << ((k % 4) * 2);
                 k++;
             }
         }
-        idx += n;
+        index += n;
     } else if (de->type <= DECOMP_TYPE_S5) {
-        for(i = 0; i < de->len; i++) {
-            ci = &unicode_db[de->code + i];
-            for(j = 0; j < de->c_len; j++) {
-                if (ci->decomp_len == 0)
+        for(i = 0; i < de->length; i++) {
+            ci = &unicodeDb[de->code + i];
+            for(j = 0; j < de->cLength; j++) {
+                if (ci->decompLength == 0)
                     c = 0;
                 else
-                    c = ci->decomp_data[j];
-                c = get_short_code(c);
+                    c = ci->decompData[j];
+                c = getShortCode(c);
                 assert(c >= 0);
-                data_buf[idx++] = c;
+                dataBuffer[index++] = c;
             }
         }
     } else if (de->type <= DECOMP_TYPE_I4_2) {
-        ci = &unicode_db[de->code];
-        assert(ci->decomp_len == de->c_len);
-        for(j = 0; j < de->c_len; j++)
-            put16(data_buf, &idx, ci->decomp_data[j]);
+        ci = &unicodeDb[de->code];
+        assert(ci->decompLength == de->cLength);
+        for(j = 0; j < de->cLength; j++)
+            put16(dataBuffer, &index, ci->decompData[j]);
     } else if (de->type <= DECOMP_TYPE_B18) {
-        c = de->c_min;
-        data_buf[idx++] = c;
-        data_buf[idx++] = c >> 8;
-        for(i = 0; i < de->len; i++) {
-            ci = &unicode_db[de->code + i];
-            for(j = 0; j < de->c_len; j++) {
-                assert(ci->decomp_len == de->c_len);
-                c = ci->decomp_data[j];
+        c = de->cMinimum;
+        dataBuffer[index++] = c;
+        dataBuffer[index++] = c >> 8;
+        for(i = 0; i < de->length; i++) {
+            ci = &unicodeDb[de->code + i];
+            for(j = 0; j < de->cLength; j++) {
+                assert(ci->decompLength == de->cLength);
+                c = ci->decompData[j];
                 if (c == 0x20) {
                     c = 0xff;
                 } else {
-                    c -= de->c_min;
+                    c -= de->cMinimum;
                     assert((uint32_t)c <= 254);
                 }
-                data_buf[idx++] = c;
+                dataBuffer[index++] = c;
             }
         }
     } else if (de->type <= DECOMP_TYPE_LS2) {
-        assert(de->c_len == 2);
-        for(i = 0; i < de->len; i++) {
-            ci = &unicode_db[de->code + i];
-            if (ci->decomp_len == 0)
+        assert(de->cLength == 2);
+        for(i = 0; i < de->length; i++) {
+            ci = &unicodeDb[de->code + i];
+            if (ci->decompLength == 0)
                 c = 0;
             else
-                c = ci->decomp_data[0];
-            put16(data_buf, &idx,  c);
+                c = ci->decompData[0];
+            put16(dataBuffer, &index,  c);
 
-            if (ci->decomp_len == 0)
+            if (ci->decompLength == 0)
                 c = 0;
             else
-                c = ci->decomp_data[1];
-            c = get_short_code(c);
+                c = ci->decompData[1];
+            c = getShortCode(c);
             assert(c >= 0);
-            data_buf[idx++] = c;
+            dataBuffer[index++] = c;
         }
     } else if (de->type <= DECOMP_TYPE_PAT3) {
-        ci = &unicode_db[de->code];
-        assert(ci->decomp_len == 3);
-        put16(data_buf, &idx,  ci->decomp_data[0]);
-        put16(data_buf, &idx,  ci->decomp_data[2]);
-        for(i = 0; i < de->len; i++) {
-            ci = &unicode_db[de->code + i];
-            assert(ci->decomp_len == 3);
-            put16(data_buf, &idx,  ci->decomp_data[1]);
+        ci = &unicodeDb[de->code];
+        assert(ci->decompLength == 3);
+        put16(dataBuffer, &index,  ci->decompData[0]);
+        put16(dataBuffer, &index,  ci->decompData[2]);
+        for(i = 0; i < de->length; i++) {
+            ci = &unicodeDb[de->code + i];
+            assert(ci->decompLength == 3);
+            put16(dataBuffer, &index,  ci->decompData[1]);
         }
     } else if (de->type <= DECOMP_TYPE_S2_UL) {
-        for(i = 0; i < de->len; i += 2) {
-            ci = &unicode_db[de->code + i];
-            c = ci->decomp_data[0];
-            c = get_short_code(c);
+        for(i = 0; i < de->length; i += 2) {
+            ci = &unicodeDb[de->code + i];
+            c = ci->decompData[0];
+            c = getShortCode(c);
             assert(c >= 0);
-            data_buf[idx++] = c;
-            c = ci->decomp_data[1];
-            c = get_short_code(c);
+            dataBuffer[index++] = c;
+            c = ci->decompData[1];
+            c = getShortCode(c);
             assert(c >= 0);
-            data_buf[idx++] = c;
+            dataBuffer[index++] = c;
         }
     } else if (de->type <= DECOMP_TYPE_LS2_UL) {
-        for(i = 0; i < de->len; i += 2) {
-            ci = &unicode_db[de->code + i];
-            c = ci->decomp_data[0];
-            put16(data_buf, &idx,  c);
-            c = ci->decomp_data[1];
-            c = get_short_code(c);
+        for(i = 0; i < de->length; i += 2) {
+            ci = &unicodeDb[de->code + i];
+            c = ci->decompData[0];
+            put16(dataBuffer, &index,  c);
+            c = ci->decompData[1];
+            c = getShortCode(c);
             assert(c >= 0);
-            data_buf[idx++] = c;
+            dataBuffer[index++] = c;
         }
     } else {
         abort();
     }
-    *pidx = idx;
+    *pidx = index;
 }
 
 #if 0
-void dump_large_char(void)
+void dumpLargeChar(void)
 {
     int i, j;
     for(i = 0; i <= CHARCODE_MAX; i++) {
-        CCInfo *ci = &unicode_db[i];
-        for(j = 0; j < ci->decomp_len; j++) {
-            if (ci->decomp_data[j] > 0xffff)
-                printf("%05x\n", ci->decomp_data[j]);
+        CCInfo *ci = &unicodeDb[i];
+        for(j = 0; j < ci->decompLength; j++) {
+            if (ci->decompData[j] > 0xffff)
+                printf("%05x\n", ci->decompData[j]);
         }
     }
 }
 #endif
 
-void build_compose_table(FILE *f, const DecompEntry *tab_de);
+void buildComposeTable(FILE *f, const DecompEntry *tableDe);
 
-void build_decompose_table(FILE *f)
+void buildDecomposeTable(FILE *f)
 {
-    int i, array_len, code_max, data_len, count;
-    DecompEntry *tab_de, de_s, *de = &de_s;
-    uint8_t *data_buf;
+    int i, arrayLength, codeMaximum, data_len, count;
+    DecompEntry *tableDe, deS, *de = &deS;
+    uint8_t *dataBuffer;
 
-    code_max = CHARCODE_MAX;
+    codeMaximum = CHARCODE_MAX;
 
-    tab_de = mallocz((code_max + 2) * sizeof(*tab_de));
+    tableDe = mallocz((codeMaximum + 2) * sizeof(*tableDe));
 
-    for(i = code_max; i >= 0; i--) {
-        find_decomp_run(tab_de, i);
+    for(i = codeMaximum; i >= 0; i--) {
+        findDecompRun(tableDe, i);
     }
 
     /* build the data buffer */
-    data_buf = malloc(100000);
+    dataBuffer = malloc(100000);
     data_len = 0;
-    array_len = 0;
-    for(i = 0; i <= code_max; i++) {
-        de = &tab_de[i];
-        if (de->len != 0) {
-            add_decomp_data(data_buf, &data_len, de);
-            i += de->len - 1;
-            array_len++;
+    arrayLength = 0;
+    for(i = 0; i <= codeMaximum; i++) {
+        de = &tableDe[i];
+        if (de->length != 0) {
+            addDecompData(dataBuffer, &data_len, de);
+            i += de->length - 1;
+            arrayLength++;
         }
     }
 
@@ -3340,73 +3340,73 @@ void build_decompose_table(FILE *f)
 
         printf("START LEN   TYPE  L C SIZE\n");
         size = 0;
-        for(i = 0; i <= code_max; i++) {
-            de = &tab_de[i];
-            if (de->len != 0) {
-                size1 = get_decomp_run_size(de);
-                printf("%05x %3d %6s %2d %1d %4d\n", i, de->len,
-                       decomp_type_str[de->type], de->c_len,
-                       unicode_db[i].is_compat, size1);
-                i += de->len - 1;
+        for(i = 0; i <= codeMaximum; i++) {
+            de = &tableDe[i];
+            if (de->length != 0) {
+                size1 = getDecompRunSize(de);
+                printf("%05x %3d %6s %2d %1d %4d\n", i, de->length,
+                       decompTypeString[de->type], de->cLength,
+                       unicodeDb[i].isCompat, size1);
+                i += de->length - 1;
                 size += size1;
             }
         }
 
         printf("array_len=%d estimated size=%d bytes actual=%d bytes\n",
-               array_len, size, array_len * 6 + data_len);
+               arrayLength, size, arrayLength * 6 + data_len);
     }
 #endif
 
-    total_tables++;
-    total_table_bytes += array_len * sizeof(uint32_t);
-    fprintf(f, "static const uint32_t unicode_decomp_table1[%d] = {", array_len);
+    totalTables++;
+    totalTableBytes += arrayLength * sizeof(uint32_t);
+    fprintf(f, "static const uint32_t unicode_decomp_table1[%d] = {", arrayLength);
     count = 0;
-    for(i = 0; i <= code_max; i++) {
-        de = &tab_de[i];
-        if (de->len != 0) {
+    for(i = 0; i <= codeMaximum; i++) {
+        de = &tableDe[i];
+        if (de->length != 0) {
             uint32_t v;
             if (count++ % 4 == 0)
                 fprintf(f, "\n   ");
             v = (de->code << (32 - 18)) |
-                (de->len << (32 - 18 - 7)) |
+                (de->length << (32 - 18 - 7)) |
                 (de->type << (32 - 18 - 7 - 6)) |
-                unicode_db[de->code].is_compat;
+                unicodeDb[de->code].isCompat;
             fprintf(f, " 0x%08x,", v);
-            i += de->len - 1;
+            i += de->length - 1;
         }
     }
     fprintf(f, "\n};\n\n");
 
-    total_tables++;
-    total_table_bytes += array_len * sizeof(uint16_t);
-    fprintf(f, "static const uint16_t unicode_decomp_table2[%d] = {", array_len);
+    totalTables++;
+    totalTableBytes += arrayLength * sizeof(uint16_t);
+    fprintf(f, "static const uint16_t unicode_decomp_table2[%d] = {", arrayLength);
     count = 0;
-    for(i = 0; i <= code_max; i++) {
-        de = &tab_de[i];
-        if (de->len != 0) {
+    for(i = 0; i <= codeMaximum; i++) {
+        de = &tableDe[i];
+        if (de->length != 0) {
             if (count++ % 8 == 0)
                 fprintf(f, "\n   ");
-            fprintf(f, " 0x%04x,", de->data_index);
-            i += de->len - 1;
+            fprintf(f, " 0x%04x,", de->dataIndex);
+            i += de->length - 1;
         }
     }
     fprintf(f, "\n};\n\n");
 
-    total_tables++;
-    total_table_bytes += data_len;
+    totalTables++;
+    totalTableBytes += data_len;
     fprintf(f, "static const uint8_t unicode_decomp_data[%d] = {", data_len);
     for(i = 0; i < data_len; i++) {
         if (i % 8 == 0)
             fprintf(f, "\n   ");
-        fprintf(f, " 0x%02x,", data_buf[i]);
+        fprintf(f, " 0x%02x,", dataBuffer[i]);
     }
     fprintf(f, "\n};\n\n");
 
-    build_compose_table(f, tab_de);
+    buildComposeTable(f, tableDe);
 
-    free(data_buf);
+    free(dataBuffer);
 
-    free(tab_de);
+    free(tableDe);
 }
 
 typedef struct {
@@ -3416,7 +3416,7 @@ typedef struct {
 
 #define COMPOSE_LEN_MAX 10000
 
-static int ce_cmp(const void *p1, const void *p2)
+static int ceCompare(const void *p1, const void *p2)
 {
     const ComposeEntry *ce1 = p1;
     const ComposeEntry *ce2 = p2;
@@ -3432,119 +3432,119 @@ static int ce_cmp(const void *p1, const void *p2)
 }
 
 
-static int get_decomp_pos(const DecompEntry *tab_de, int c)
+static int getDecompPosition(const DecompEntry *tableDe, int c)
 {
     int i, v, k;
     const DecompEntry *de;
 
     k = 0;
     for(i = 0; i <= CHARCODE_MAX; i++) {
-        de = &tab_de[i];
-        if (de->len != 0) {
-            if (c >= de->code && c < de->code + de->len) {
+        de = &tableDe[i];
+        if (de->length != 0) {
+            if (c >= de->code && c < de->code + de->length) {
                 v = c - de->code;
                 assert(v < 64);
                 v |= k << 6;
                 assert(v < 65536);
                 return v;
             }
-            i += de->len - 1;
+            i += de->length - 1;
             k++;
         }
     }
     return -1;
 }
 
-void build_compose_table(FILE *f, const DecompEntry *tab_de)
+void buildComposeTable(FILE *f, const DecompEntry *tableDe)
 {
-    int i, v, tab_ce_len;
-    ComposeEntry *ce, *tab_ce;
+    int i, v, tableCeLength;
+    ComposeEntry *ce, *tableCe;
 
-    tab_ce = malloc(sizeof(*tab_ce) * COMPOSE_LEN_MAX);
-    tab_ce_len = 0;
+    tableCe = malloc(sizeof(*tableCe) * COMPOSE_LEN_MAX);
+    tableCeLength = 0;
     for(i = 0; i <= CHARCODE_MAX; i++) {
-        CCInfo *ci = &unicode_db[i];
-        if (ci->decomp_len == 2 && !ci->is_compat &&
-            !ci->is_excluded) {
-            assert(tab_ce_len < COMPOSE_LEN_MAX);
-            ce = &tab_ce[tab_ce_len++];
-            ce->c[0] = ci->decomp_data[0];
-            ce->c[1] = ci->decomp_data[1];
+        CCInfo *ci = &unicodeDb[i];
+        if (ci->decompLength == 2 && !ci->isCompat &&
+            !ci->isExcluded) {
+            assert(tableCeLength < COMPOSE_LEN_MAX);
+            ce = &tableCe[tableCeLength++];
+            ce->c[0] = ci->decompData[0];
+            ce->c[1] = ci->decompData[1];
             ce->p = i;
         }
     }
-    qsort(tab_ce, tab_ce_len, sizeof(*tab_ce), ce_cmp);
+    qsort(tableCe, tableCeLength, sizeof(*tableCe), ceCompare);
 
 #if 0
     {
-        printf("tab_ce_len=%d\n", tab_ce_len);
-        for(i = 0; i < tab_ce_len; i++) {
-            ce = &tab_ce[i];
+        printf("tab_ce_len=%d\n", tableCeLength);
+        for(i = 0; i < tableCeLength; i++) {
+            ce = &tableCe[i];
             printf("%05x %05x %05x\n", ce->c[0], ce->c[1], ce->p);
         }
     }
 #endif
 
-    total_tables++;
-    total_table_bytes += tab_ce_len * sizeof(uint16_t);
-    fprintf(f, "static const uint16_t unicode_comp_table[%u] = {", tab_ce_len);
-    for(i = 0; i < tab_ce_len; i++) {
+    totalTables++;
+    totalTableBytes += tableCeLength * sizeof(uint16_t);
+    fprintf(f, "static const uint16_t unicode_comp_table[%u] = {", tableCeLength);
+    for(i = 0; i < tableCeLength; i++) {
         if (i % 8 == 0)
             fprintf(f, "\n   ");
-        v = get_decomp_pos(tab_de, tab_ce[i].p);
+        v = getDecompPosition(tableDe, tableCe[i].p);
         if (v < 0) {
             printf("ERROR: entry for c=%04x not found\n",
-                   tab_ce[i].p);
+                   tableCe[i].p);
             exit(1);
         }
         fprintf(f, " 0x%04x,", v);
     }
     fprintf(f, "\n};\n\n");
 
-    free(tab_ce);
+    free(tableCe);
 }
 
 #ifdef USE_TEST
-void check_decompose_table(void)
+void checkDecomposeTable(void)
 {
     int c;
     CCInfo *ci;
-    int res[UNICODE_DECOMP_LEN_MAX], *ref;
-    int len, ref_len, is_compat;
+    int result[UNICODE_DECOMP_LEN_MAX], *ref;
+    int length, referenceLength, isCompat;
 
-    for(is_compat = 0; is_compat <= 1; is_compat++) {
+    for(isCompat = 0; isCompat <= 1; isCompat++) {
         for(c = 0; c < CHARCODE_MAX; c++) {
-            ci = &unicode_db[c];
-            ref_len = ci->decomp_len;
-            ref = ci->decomp_data;
-            if (!is_compat && ci->is_compat) {
-                ref_len = 0;
+            ci = &unicodeDb[c];
+            referenceLength = ci->decompLength;
+            ref = ci->decompData;
+            if (!isCompat && ci->isCompat) {
+                referenceLength = 0;
             }
-            len = unicode_decomp_char((uint32_t *)res, c, is_compat);
-            if (len != ref_len ||
-                tabcmp(res, ref, ref_len) != 0) {
-                printf("ERROR c=%05x compat=%d\n", c, is_compat);
-                dump_str("res", res, len);
-                dump_str("ref", ref, ref_len);
+            length = unicodeDecompChar((uint32_t *)result, c, isCompat);
+            if (length != referenceLength ||
+                tabcmp(result, ref, referenceLength) != 0) {
+                printf("ERROR c=%05x compat=%d\n", c, isCompat);
+                dumpString("res", result, length);
+                dumpString("ref", ref, referenceLength);
                 exit(1);
             }
         }
     }
 }
 
-void check_compose_table(void)
+void checkComposeTable(void)
 {
     int i, p;
     /* XXX: we don't test all the cases */
 
     for(i = 0; i <= CHARCODE_MAX; i++) {
-        CCInfo *ci = &unicode_db[i];
-        if (ci->decomp_len == 2 && !ci->is_compat &&
-            !ci->is_excluded) {
-            p = unicode_compose_pair(ci->decomp_data[0], ci->decomp_data[1]);
+        CCInfo *ci = &unicodeDb[i];
+        if (ci->decompLength == 2 && !ci->isCompat &&
+            !ci->isExcluded) {
+            p = unicodeComposePair(ci->decompData[0], ci->decompData[1]);
             if (p != i) {
                 printf("ERROR compose: c=%05x %05x -> %05x ref=%05x\n",
-                       ci->decomp_data[0], ci->decomp_data[1], p, i);
+                       ci->decompData[0], ci->decompData[1], p, i);
                 exit(1);
             }
         }
@@ -3560,29 +3560,29 @@ void check_compose_table(void)
 
 #ifdef USE_TEST
 
-void check_str(const char *msg, int num, const int *in_buf, int in_len,
+void checkString(const char *msg, int number, const int *inBuffer, int inLength,
                const int *buf1, int len1,
                const int *buf2, int len2)
 {
     if (len1 != len2 || tabcmp(buf1, buf2, len1) != 0) {
-        printf("%d: ERROR %s:\n", num, msg);
-        dump_str(" in", in_buf, in_len);
-        dump_str("res", buf1, len1);
-        dump_str("ref", buf2, len2);
+        printf("%d: ERROR %s:\n", number, msg);
+        dumpString(" in", inBuffer, inLength);
+        dumpString("res", buf1, len1);
+        dumpString("ref", buf2, len2);
         exit(1);
     }
 }
 
-void check_cc_table(void)
+void checkCcTable(void)
 {
-    int cc, cc_ref, c;
+    int cc, ccReference, c;
 
     for(c = 0; c <= CHARCODE_MAX; c++) {
-        cc_ref = unicode_db[c].combining_class;
-        cc = unicode_get_cc(c);
-        if (cc != cc_ref) {
+        ccReference = unicodeDb[c].combiningClass;
+        cc = unicodeGetCc(c);
+        if (cc != ccReference) {
             printf("ERROR: c=%04x cc=%d cc_ref=%d\n",
-                   c, cc, cc_ref);
+                   c, cc, ccReference);
             exit(1);
         }
     }
@@ -3590,158 +3590,158 @@ void check_cc_table(void)
     {
         int64_t ti, count;
 
-        ti = get_time_ns();
+        ti = getTimeNanoseconds();
         count = 0;
         /* only do it on meaningful chars */
         for(c = 0x20; c <= 0xffff; c++) {
-            cc_ref = unicode_db[c].combining_class;
-            cc = unicode_get_cc(c);
+            ccReference = unicodeDb[c].combiningClass;
+            cc = unicodeGetCc(c);
             count++;
         }
-        ti = get_time_ns() - ti;
+        ti = getTimeNanoseconds() - ti;
         printf("cc time=%0.1f ns/char\n",
                (double)ti / count);
     }
 #endif
 }
 
-void normalization_test(const char *filename)
+void normalizationTest(const char *filename)
 {
     FILE *f;
     char line[4096], *p;
-    int *in_str, *nfc_str, *nfd_str, *nfkc_str, *nfkd_str;
-    int in_len, nfc_len, nfd_len, nfkc_len, nfkd_len;
-    int *buf, buf_len, pos;
+    int *inString, *nfcString, *nfdString, *nfkcString, *nfkdString;
+    int inLength, nfcLength, nfdLength, nfkcLength, nfkdLength;
+    int *buffer, bufferLength, position;
 
     f = fopen(filename, "rb");
     if (!f) {
         perror(filename);
         exit(1);
     }
-    pos = 0;
+    position = 0;
     for(;;) {
         if (!get_line(line, sizeof(line), f))
             break;
-        pos++;
+        position++;
         p = line;
         while (isspace(*p))
             p++;
         if (*p == '#' || *p == '@')
             continue;
-        in_str = get_field_str(&in_len, p, 0);
-        nfc_str = get_field_str(&nfc_len, p, 1);
-        nfd_str = get_field_str(&nfd_len, p, 2);
-        nfkc_str = get_field_str(&nfkc_len, p, 3);
-        nfkd_str = get_field_str(&nfkd_len, p, 4);
+        inString = getFieldString(&inLength, p, 0);
+        nfcString = getFieldString(&nfcLength, p, 1);
+        nfdString = getFieldString(&nfdLength, p, 2);
+        nfkcString = getFieldString(&nfkcLength, p, 3);
+        nfkdString = getFieldString(&nfkdLength, p, 4);
 
         //        dump_str("in", in_str, in_len);
 
-        buf_len = unicode_normalize((uint32_t **)&buf, (uint32_t *)in_str, in_len, UNICODE_NFD, NULL, NULL);
-        check_str("nfd", pos, in_str, in_len, buf, buf_len, nfd_str, nfd_len);
-        free(buf);
+        bufferLength = unicodeNormalize((uint32_t **)&buffer, (uint32_t *)inString, inLength, UNICODE_NFD, NULL, NULL);
+        checkString("nfd", position, inString, inLength, buffer, bufferLength, nfdString, nfdLength);
+        free(buffer);
 
-        buf_len = unicode_normalize((uint32_t **)&buf, (uint32_t *)in_str, in_len, UNICODE_NFKD, NULL, NULL);
-        check_str("nfkd", pos, in_str, in_len, buf, buf_len, nfkd_str, nfkd_len);
-        free(buf);
+        bufferLength = unicodeNormalize((uint32_t **)&buffer, (uint32_t *)inString, inLength, UNICODE_NFKD, NULL, NULL);
+        checkString("nfkd", position, inString, inLength, buffer, bufferLength, nfkdString, nfkdLength);
+        free(buffer);
 
-        buf_len = unicode_normalize((uint32_t **)&buf, (uint32_t *)in_str, in_len, UNICODE_NFC, NULL, NULL);
-        check_str("nfc", pos, in_str, in_len, buf, buf_len, nfc_str, nfc_len);
-        free(buf);
+        bufferLength = unicodeNormalize((uint32_t **)&buffer, (uint32_t *)inString, inLength, UNICODE_NFC, NULL, NULL);
+        checkString("nfc", position, inString, inLength, buffer, bufferLength, nfcString, nfcLength);
+        free(buffer);
 
-        buf_len = unicode_normalize((uint32_t **)&buf, (uint32_t *)in_str, in_len, UNICODE_NFKC, NULL, NULL);
-        check_str("nfkc", pos, in_str, in_len, buf, buf_len, nfkc_str, nfkc_len);
-        free(buf);
+        bufferLength = unicodeNormalize((uint32_t **)&buffer, (uint32_t *)inString, inLength, UNICODE_NFKC, NULL, NULL);
+        checkString("nfkc", position, inString, inLength, buffer, bufferLength, nfkcString, nfkcLength);
+        free(buffer);
 
-        free(in_str);
-        free(nfc_str);
-        free(nfd_str);
-        free(nfkc_str);
-        free(nfkd_str);
+        free(inString);
+        free(nfcString);
+        free(nfdString);
+        free(nfkcString);
+        free(nfkdString);
     }
     fclose(f);
 }
 #endif
 
-int main(int argc, char *argv[])
+int main(int argumentCount, char *argumentValues[])
 {
-    const char *unicode_db_path, *outfilename;
+    const char *unicodeDbPath, *outfilename;
     char filename[1024];
-    int arg = 1;
+    int argument = 1;
 
-    if (arg >= argc || (!strcmp(argv[arg], "-h") || !strcmp(argv[arg], "--help"))) {
+    if (argument >= argumentCount || (!strcmp(argumentValues[argument], "-h") || !strcmp(argumentValues[argument], "--help"))) {
         printf("usage: %s PATH [OUTPUT]\n"
                "  PATH    path to the Unicode database directory\n"
                "  OUTPUT  name of the output file.  If omitted, a self test is performed\n"
                "          using the files from the Unicode library\n"
-               , argv[0]);
+               , argumentValues[0]);
         return 1;
     }
-    unicode_db_path = argv[arg++];
+    unicodeDbPath = argumentValues[argument++];
     outfilename = NULL;
-    if (arg < argc)
-        outfilename = argv[arg++];
+    if (argument < argumentCount)
+        outfilename = argumentValues[argument++];
 
-    unicode_db = mallocz(sizeof(unicode_db[0]) * (CHARCODE_MAX + 1));
-    re_string_list_init(&rgi_emoji_zwj_sequence);
-    dbuf_init(&rgi_emoji_tag_sequence);
+    unicodeDb = mallocz(sizeof(unicodeDb[0]) * (CHARCODE_MAX + 1));
+    reStringListInitialize(&rgiEmojiZwjSequence);
+    dynamicBufferInitialize(&rgiEmojiTagSequence);
 
-    snprintf(filename, sizeof(filename), "%s/UnicodeData.txt", unicode_db_path);
+    snprintf(filename, sizeof(filename), "%s/UnicodeData.txt", unicodeDbPath);
 
-    parse_unicode_data(filename);
+    parseUnicodeData(filename);
 
-    snprintf(filename, sizeof(filename), "%s/SpecialCasing.txt", unicode_db_path);
-    parse_special_casing(unicode_db, filename);
+    snprintf(filename, sizeof(filename), "%s/SpecialCasing.txt", unicodeDbPath);
+    parseSpecialCasing(unicodeDb, filename);
 
-    snprintf(filename, sizeof(filename), "%s/CaseFolding.txt", unicode_db_path);
-    parse_case_folding(unicode_db, filename);
+    snprintf(filename, sizeof(filename), "%s/CaseFolding.txt", unicodeDbPath);
+    parseCaseFolding(unicodeDb, filename);
 
-    snprintf(filename, sizeof(filename), "%s/CompositionExclusions.txt", unicode_db_path);
-    parse_composition_exclusions(filename);
+    snprintf(filename, sizeof(filename), "%s/CompositionExclusions.txt", unicodeDbPath);
+    parseCompositionExclusions(filename);
 
-    snprintf(filename, sizeof(filename), "%s/DerivedCoreProperties.txt", unicode_db_path);
-    parse_derived_core_properties(filename);
+    snprintf(filename, sizeof(filename), "%s/DerivedCoreProperties.txt", unicodeDbPath);
+    parseDerivedCoreProperties(filename);
 
-    snprintf(filename, sizeof(filename), "%s/DerivedNormalizationProps.txt", unicode_db_path);
-    parse_derived_norm_properties(filename);
+    snprintf(filename, sizeof(filename), "%s/DerivedNormalizationProps.txt", unicodeDbPath);
+    parseDerivedNormProperties(filename);
 
-    snprintf(filename, sizeof(filename), "%s/PropList.txt", unicode_db_path);
-    parse_prop_list(filename);
+    snprintf(filename, sizeof(filename), "%s/PropList.txt", unicodeDbPath);
+    parsePropertyList(filename);
 
-    snprintf(filename, sizeof(filename), "%s/Scripts.txt", unicode_db_path);
-    parse_scripts(filename);
+    snprintf(filename, sizeof(filename), "%s/Scripts.txt", unicodeDbPath);
+    parseScripts(filename);
 
     snprintf(filename, sizeof(filename), "%s/ScriptExtensions.txt",
-             unicode_db_path);
-    parse_script_extensions(filename);
+             unicodeDbPath);
+    parseScriptExtensions(filename);
 
     snprintf(filename, sizeof(filename), "%s/emoji-data.txt",
-             unicode_db_path);
-    parse_prop_list(filename);
+             unicodeDbPath);
+    parsePropertyList(filename);
 
     snprintf(filename, sizeof(filename), "%s/emoji-sequences.txt",
-             unicode_db_path);
-    parse_sequence_prop_list(filename);
+             unicodeDbPath);
+    parseSequencePropertyList(filename);
 
     snprintf(filename, sizeof(filename), "%s/emoji-zwj-sequences.txt",
-             unicode_db_path);
-    parse_sequence_prop_list(filename);
+             unicodeDbPath);
+    parseSequencePropertyList(filename);
 
     //    dump_unicode_data(unicode_db);
-    build_conv_table(unicode_db);
+    buildConvTable(unicodeDb);
 
 #ifdef DUMP_CASE_FOLDING_SPECIAL_CASES
-    dump_case_folding_special_cases(unicode_db);
+    dumpCaseFoldingSpecialCases(unicodeDb);
 #endif
 
     if (!outfilename) {
 #ifdef USE_TEST
-        check_case_conv();
+        checkCaseConv();
         check_flags();
-        check_decompose_table();
-        check_compose_table();
-        check_cc_table();
-        snprintf(filename, sizeof(filename), "%s/NormalizationTest.txt", unicode_db_path);
-        normalization_test(filename);
+        checkDecomposeTable();
+        checkComposeTable();
+        checkCcTable();
+        snprintf(filename, sizeof(filename), "%s/NormalizationTest.txt", unicodeDbPath);
+        normalizationTest(filename);
 #else
         fprintf(stderr, "Tests are not compiled\n");
         exit(1);
@@ -3760,22 +3760,22 @@ int main(int argc, char *argv[])
                 "\n"
                 "#include <stdint.h>\n"
                 "\n");
-        dump_case_conv_table(fo);
-        compute_internal_props();
-        build_flags_tables(fo);
+        dumpCaseConvTable(fo);
+        computeInternalProperties();
+        buildFlagsTables(fo);
         fprintf(fo, "#ifdef CONFIG_ALL_UNICODE\n\n");
-        build_cc_table(fo);
-        build_decompose_table(fo);
-        build_general_category_table(fo);
-        build_script_table(fo);
-        build_script_ext_table(fo);
-        build_prop_list_table(fo);
-        build_sequence_prop_list_table(fo);
+        buildCcTable(fo);
+        buildDecomposeTable(fo);
+        buildGeneralCategoryTable(fo);
+        buildScriptTable(fo);
+        buildScriptExtensionTable(fo);
+        buildPropertyListTable(fo);
+        buildSequencePropertyListTable(fo);
         fprintf(fo, "#endif /* CONFIG_ALL_UNICODE */\n");
         fprintf(fo, "/* %u tables / %u bytes, %u index / %u bytes */\n",
-                total_tables, total_table_bytes, total_index, total_index_bytes);
+                totalTables, totalTableBytes, totalIndex, totalIndexBytes);
         fclose(fo);
     }
-    re_string_list_free(&rgi_emoji_zwj_sequence);
+    reStringListFree(&rgiEmojiZwjSequence);
     return 0;
 }

@@ -10,363 +10,363 @@
 
 /* Object class */
 
-JSValue JSContext::ToObject(JSValueConst val)
+JSValue JSContext::ToObject(JSValueConst value)
 {
-    JSContext *ctx = this;
-    int tag = val.norm_tag();
-    JSValue obj;
+    JSContext *context = this;
+    int tag = value.normTag();
+    JSValue object;
 
     switch(tag) {
     default:
     case JS_TAG_NULL:
     case JS_TAG_UNDEFINED:
-        return ctx->ThrowTypeError("cannot convert to object");
+        return context->ThrowTypeError("cannot convert to object");
     case JS_TAG_OBJECT:
     case JS_TAG_EXCEPTION:
-        return ctx->DupValue(val);
+        return context->DupValue(value);
     case JS_TAG_SHORT_BIG_INT:
     case JS_TAG_BIG_INT:
-        obj = ctx->NewObjectClass(JS_CLASS_BIG_INT);
+        object = context->NewObjectClass(JS_CLASS_BIG_INT);
         goto set_value;
     case JS_TAG_INT:
     case JS_TAG_FLOAT64:
-        obj = ctx->NewObjectClass(JS_CLASS_NUMBER);
+        object = context->NewObjectClass(JS_CLASS_NUMBER);
         goto set_value;
     case JS_TAG_STRING:
     case JS_TAG_STRING_ROPE:
         /* XXX: should call the string constructor */
         {
             JSValue str;
-            str = ctx->ToString(val); /* ensure that we never store a rope */
+            str = context->ToString(value); /* ensure that we never store a rope */
             if (JS_IsException(str))
                 return JS_EXCEPTION;
-            obj = ctx->NewObjectClass(JS_CLASS_STRING);
-            if (!JS_IsException(obj)) {
-                ctx->DefinePropertyValue(obj, JS_ATOM_length,
-                                       ctx->NewInt32(JS_VALUE_GET_STRING(str)->len), 0);
-                JS_SetObjectData(ctx, obj, ctx->DupValue(str));
+            object = context->NewObjectClass(JS_CLASS_STRING);
+            if (!JS_IsException(object)) {
+                context->DefinePropertyValue(object, JS_ATOM_length,
+                                       context->NewInt32(JS_VALUE_GET_STRING(str)->length), 0);
+                JS_SetObjectData(context, object, context->DupValue(str));
             }
-            ctx->FreeValue(str);
-            return obj;
+            context->FreeValue(str);
+            return object;
         }
     case JS_TAG_BOOL:
-        obj = ctx->NewObjectClass(JS_CLASS_BOOLEAN);
+        object = context->NewObjectClass(JS_CLASS_BOOLEAN);
         goto set_value;
     case JS_TAG_SYMBOL:
-        obj = ctx->NewObjectClass(JS_CLASS_SYMBOL);
+        object = context->NewObjectClass(JS_CLASS_SYMBOL);
     set_value:
-        if (!JS_IsException(obj))
-            JS_SetObjectData(ctx, obj, ctx->DupValue(val));
-        return obj;
+        if (!JS_IsException(object))
+            JS_SetObjectData(context, object, context->DupValue(value));
+        return object;
     }
 }
 
-JSValue JS_ToObjectFree(JSContext *ctx, JSValue val)
+JSValue JS_ToObjectFree(JSContext *context, JSValue value)
 {
-    JSValue obj = ctx->ToObject(val);
-    ctx->FreeValue(val);
-    return obj;
+    JSValue object = context->ToObject(value);
+    context->FreeValue(value);
+    return object;
 }
 
-int js_obj_to_desc(JSContext *ctx, JSPropertyDescriptor *d,
-                          JSValueConst desc)
+int jsObjectToDescriptor(JSContext *context, JSPropertyDescriptor *d,
+                          JSValueConst descriptor)
 {
-    JSValue val, getter, setter, prop;
+    JSValue value, getter, setter, property;
     int present, flags;
 
-    if (!JS_IsObject(desc)) {
-        ctx->ThrowTypeErrorNotAnObject();
+    if (!JS_IsObject(descriptor)) {
+        context->ThrowTypeErrorNotAnObject();
         return -1;
     }
     flags = 0;
-    val = JS_UNDEFINED;
+    value = JS_UNDEFINED;
     getter = JS_UNDEFINED;
     setter = JS_UNDEFINED;
-    present = JS_TryGetProperty(ctx, desc, JS_ATOM_enumerable, &prop);
+    present = JS_TryGetProperty(context, descriptor, JS_ATOM_enumerable, &property);
     if (present < 0)
         goto fail;
     if (present) {
         flags |= JS_PROP_HAS_ENUMERABLE;
-        if (JS_ToBoolFree(ctx, prop))
+        if (JS_ToBoolFree(context, property))
             flags |= JS_PROP_ENUMERABLE;
     }
-    present = JS_TryGetProperty(ctx, desc, JS_ATOM_configurable, &prop);
+    present = JS_TryGetProperty(context, descriptor, JS_ATOM_configurable, &property);
     if (present < 0)
         goto fail;
     if (present) {
         flags |= JS_PROP_HAS_CONFIGURABLE;
-        if (JS_ToBoolFree(ctx, prop))
+        if (JS_ToBoolFree(context, property))
             flags |= JS_PROP_CONFIGURABLE;
     }
-    present = JS_TryGetProperty(ctx, desc, JS_ATOM_value, &val);
+    present = JS_TryGetProperty(context, descriptor, JS_ATOM_value, &value);
     if (present < 0)
         goto fail;
     if (present) {
         flags |= JS_PROP_HAS_VALUE;
     }
-    present = JS_TryGetProperty(ctx, desc, JS_ATOM_writable, &prop);
+    present = JS_TryGetProperty(context, descriptor, JS_ATOM_writable, &property);
     if (present < 0)
         goto fail;
     if (present) {
         flags |= JS_PROP_HAS_WRITABLE;
-        if (JS_ToBoolFree(ctx, prop))
+        if (JS_ToBoolFree(context, property))
             flags |= JS_PROP_WRITABLE;
     }
-    present = JS_TryGetProperty(ctx, desc, JS_ATOM_get, &getter);
+    present = JS_TryGetProperty(context, descriptor, JS_ATOM_get, &getter);
     if (present < 0)
         goto fail;
     if (present) {
         flags |= JS_PROP_HAS_GET;
-        if (!(JS_IsUndefined(getter) || JS_IsFunction(ctx, getter))) {
-            ctx->ThrowTypeError("invalid getter");
+        if (!(JS_IsUndefined(getter) || JS_IsFunction(context, getter))) {
+            context->ThrowTypeError("invalid getter");
             goto fail;
         }
     }
-    present = JS_TryGetProperty(ctx, desc, JS_ATOM_set, &setter);
+    present = JS_TryGetProperty(context, descriptor, JS_ATOM_set, &setter);
     if (present < 0)
         goto fail;
     if (present) {
         flags |= JS_PROP_HAS_SET;
-        if (!(JS_IsUndefined(setter) || JS_IsFunction(ctx, setter))) {
-            ctx->ThrowTypeError("invalid setter");
+        if (!(JS_IsUndefined(setter) || JS_IsFunction(context, setter))) {
+            context->ThrowTypeError("invalid setter");
             goto fail;
         }
     }
     if ((flags & (JS_PROP_HAS_SET | JS_PROP_HAS_GET)) &&
         (flags & (JS_PROP_HAS_VALUE | JS_PROP_HAS_WRITABLE))) {
-        ctx->ThrowTypeError("cannot have setter/getter and value or writable");
+        context->ThrowTypeError("cannot have setter/getter and value or writable");
         goto fail;
     }
     d->flags = flags;
-    d->value = val;
+    d->value = value;
     d->getter = getter;
     d->setter = setter;
     return 0;
  fail:
-    ctx->FreeValue(val);
-    ctx->FreeValue(getter);
-    ctx->FreeValue(setter);
+    context->FreeValue(value);
+    context->FreeValue(getter);
+    context->FreeValue(setter);
     return -1;
 }
 
-static __exception int JS_DefinePropertyDesc(JSContext *ctx, JSValueConst obj,
-                                             JSAtom prop, JSValueConst desc,
+static __exception int JS_DefinePropertyDesc(JSContext *context, JSValueConst object,
+                                             JSAtom property, JSValueConst descriptor,
                                              int flags)
 {
     JSPropertyDescriptor d;
-    int ret;
+    int returnValue;
 
-    if (js_obj_to_desc(ctx, &d, desc) < 0)
+    if (jsObjectToDescriptor(context, &d, descriptor) < 0)
         return -1;
 
-    ret = ctx->DefineProperty(obj, prop,
+    returnValue = context->DefineProperty(object, property,
                             d.value, d.getter, d.setter, d.flags | flags);
-    js_free_desc(ctx, &d);
-    return ret;
+    jsFreeDescriptor(context, &d);
+    return returnValue;
 }
 
-static __exception int JS_ObjectDefineProperties(JSContext *ctx,
-                                                 JSValueConst obj,
+static __exception int JS_ObjectDefineProperties(JSContext *context,
+                                                 JSValueConst object,
                                                  JSValueConst properties)
 {
     JSValue props, *descs = NULL;
     JSObject *p;
     JSPropertyEnum *atoms;
-    uint32_t len, i;
-    int ret = -1;
+    uint32_t length, i;
+    int returnValue = -1;
 
-    if (!JS_IsObject(obj)) {
-        ctx->ThrowTypeErrorNotAnObject();
+    if (!JS_IsObject(object)) {
+        context->ThrowTypeErrorNotAnObject();
         return -1;
     }
-    props = ctx->ToObject(properties);
+    props = context->ToObject(properties);
     if (JS_IsException(props))
         return -1;
     p = JS_VALUE_GET_OBJ(props);
-    if (JS_GetOwnPropertyNamesInternal(ctx, &atoms, &len, p, JS_GPN_STRING_MASK | JS_GPN_SYMBOL_MASK) < 0)
+    if (JS_GetOwnPropertyNamesInternal(context, &atoms, &length, p, JS_GPN_STRING_MASK | JS_GPN_SYMBOL_MASK) < 0)
         goto exception;
-    descs = (JSValue *)ctx->MallocArray(len, sizeof(descs[0]));
+    descs = (JSValue *)context->MallocArray(length, sizeof(descs[0]));
     if (!descs)
         goto exception;
-    for(i = 0; i < len; i++)
+    for(i = 0; i < length; i++)
         descs[i] = JS_UNDEFINED;
-    for(i = 0; i < len; i++) {
-        JSPropertyDescriptor prop_desc;
-        int res;
+    for(i = 0; i < length; i++) {
+        JSPropertyDescriptor propertyDescriptor;
+        int result;
         /* must do the getOwnProperty here to respect the spec */
-        res = JS_GetOwnPropertyInternal(ctx, &prop_desc, p, atoms[i].atom);
-        if (res < 0)
+        result = JS_GetOwnPropertyInternal(context, &propertyDescriptor, p, atoms[i].atom);
+        if (result < 0)
             goto exception;
-        if (res) {
-            atoms[i].is_enumerable = (prop_desc.flags & JS_PROP_ENUMERABLE) != 0;
-            js_free_desc(ctx, &prop_desc);
-            if (atoms[i].is_enumerable) {
-                JSValue desc;
-                desc = ctx->GetProperty(props, atoms[i].atom);
-                if (JS_IsException(desc))
+        if (result) {
+            atoms[i].isEnumerable = (propertyDescriptor.flags & JS_PROP_ENUMERABLE) != 0;
+            jsFreeDescriptor(context, &propertyDescriptor);
+            if (atoms[i].isEnumerable) {
+                JSValue descriptor;
+                descriptor = context->GetProperty(props, atoms[i].atom);
+                if (JS_IsException(descriptor))
                     goto exception;
-                descs[i] = desc;
+                descs[i] = descriptor;
             }
         } else {
-            atoms[i].is_enumerable = FALSE;
+            atoms[i].isEnumerable = FALSE;
         }
     }
-    for(i = 0; i < len; i++) {
-        if (atoms[i].is_enumerable) {
-            if (JS_DefinePropertyDesc(ctx, obj, atoms[i].atom, descs[i], JS_PROP_THROW) < 0)
+    for(i = 0; i < length; i++) {
+        if (atoms[i].isEnumerable) {
+            if (JS_DefinePropertyDesc(context, object, atoms[i].atom, descs[i], JS_PROP_THROW) < 0)
                 goto exception;
         }
     }
-    ret = 0;
+    returnValue = 0;
 
 exception:
     if (descs) {
-        for(i = 0; i < len; i++)
-            ctx->FreeValue(descs[i]);
-        ctx->Free(descs);
+        for(i = 0; i < length; i++)
+            context->FreeValue(descs[i]);
+        context->Free(descs);
     }
-    ctx->FreePropertyEnum(atoms, len);
-    ctx->FreeValue(props);
-    return ret;
+    context->FreePropertyEnum(atoms, length);
+    context->FreeValue(props);
+    return returnValue;
 }
 
-JSValue js_object_constructor(JSContext *ctx, JSValueConst new_target,
-                                     int argc, JSValueConst *argv)
+JSValue jsObjectConstructor(JSContext *context, JSValueConst new_target,
+                                     int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue ret;
+    JSValue returnValue;
     if (!JS_IsUndefined(new_target) &&
         JS_VALUE_GET_OBJ(new_target) !=
-        JS_VALUE_GET_OBJ(JS_GetActiveFunction(ctx))) {
-        ret = ctx->CreateFromConstructor(new_target, JS_CLASS_OBJECT);
+        JS_VALUE_GET_OBJ(JS_GetActiveFunction(context))) {
+        returnValue = context->CreateFromConstructor(new_target, JS_CLASS_OBJECT);
     } else {
-        int tag = argv[0].norm_tag();
+        int tag = argumentValues[0].normTag();
         switch(tag) {
         case JS_TAG_NULL:
         case JS_TAG_UNDEFINED:
-            ret = ctx->NewObject();
+            returnValue = context->NewObject();
             break;
         default:
-            ret = ctx->ToObject(argv[0]);
+            returnValue = context->ToObject(argumentValues[0]);
             break;
         }
     }
-    return ret;
+    return returnValue;
 }
 
-static JSValue js_object_create(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv)
+static JSValue jsObjectCreate(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues)
 {
-    JSValueConst proto, props;
-    JSValue obj;
+    JSValueConst prototype, props;
+    JSValue object;
 
-    proto = argv[0];
-    if (!JS_IsObject(proto) && !JS_IsNull(proto))
-        return ctx->ThrowTypeError("not a prototype");
-    obj = ctx->NewObjectProto(proto);
-    if (JS_IsException(obj))
+    prototype = argumentValues[0];
+    if (!JS_IsObject(prototype) && !JS_IsNull(prototype))
+        return context->ThrowTypeError("not a prototype");
+    object = context->NewObjectProto(prototype);
+    if (JS_IsException(object))
         return JS_EXCEPTION;
-    props = argv[1];
+    props = argumentValues[1];
     if (!JS_IsUndefined(props)) {
-        if (JS_ObjectDefineProperties(ctx, obj, props)) {
-            ctx->FreeValue(obj);
+        if (JS_ObjectDefineProperties(context, object, props)) {
+            context->FreeValue(object);
             return JS_EXCEPTION;
         }
     }
-    return obj;
+    return object;
 }
 
-JSValue js_object_getPrototypeOf(JSContext *ctx, JSValueConst this_val,
-                                        int argc, JSValueConst *argv, int magic)
+JSValue js_object_getPrototypeOf(JSContext *context, JSValueConst thisValue,
+                                        int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    JSValueConst val;
+    JSValueConst value;
 
-    val = argv[0];
-    if (val.tag() != JS_TAG_OBJECT) {
+    value = argumentValues[0];
+    if (value.tag() != JS_TAG_OBJECT) {
         /* ES6 feature non compatible with ES5.1: primitive types are
            accepted */
-        if (magic || val.tag() == JS_TAG_NULL ||
-            val.tag() == JS_TAG_UNDEFINED)
-            return ctx->ThrowTypeErrorNotAnObject();
+        if (magic || value.tag() == JS_TAG_NULL ||
+            value.tag() == JS_TAG_UNDEFINED)
+            return context->ThrowTypeErrorNotAnObject();
     }
-    return ctx->GetPrototype(val);
+    return context->GetPrototype(value);
 }
 
-static JSValue js_object_setPrototypeOf(JSContext *ctx, JSValueConst this_val,
-                                        int argc, JSValueConst *argv)
+static JSValue js_object_setPrototypeOf(JSContext *context, JSValueConst thisValue,
+                                        int argumentCount, JSValueConst *argumentValues)
 {
-    JSValueConst obj;
-    obj = argv[0];
-    if (JS_SetPrototypeInternal(ctx, obj, argv[1], TRUE) < 0)
+    JSValueConst object;
+    object = argumentValues[0];
+    if (JS_SetPrototypeInternal(context, object, argumentValues[1], TRUE) < 0)
         return JS_EXCEPTION;
-    return ctx->DupValue(obj);
+    return context->DupValue(object);
 }
 
 /* magic = 1 if called as Reflect.defineProperty */
-JSValue js_object_defineProperty(JSContext *ctx, JSValueConst this_val,
-                                        int argc, JSValueConst *argv, int magic)
+JSValue js_object_defineProperty(JSContext *context, JSValueConst thisValue,
+                                        int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    JSValueConst obj, prop, desc;
-    int ret, flags;
+    JSValueConst object, property, descriptor;
+    int returnValue, flags;
     JSAtom atom;
 
-    obj = argv[0];
-    prop = argv[1];
-    desc = argv[2];
+    object = argumentValues[0];
+    property = argumentValues[1];
+    descriptor = argumentValues[2];
 
-    if (obj.tag() != JS_TAG_OBJECT)
-        return ctx->ThrowTypeErrorNotAnObject();
-    atom = ctx->ValueToAtom(prop);
+    if (object.tag() != JS_TAG_OBJECT)
+        return context->ThrowTypeErrorNotAnObject();
+    atom = context->ValueToAtom(property);
     if (unlikely(atom == JS_ATOM_NULL))
         return JS_EXCEPTION;
     flags = 0;
     if (!magic)
         flags |= JS_PROP_THROW;
-    ret = JS_DefinePropertyDesc(ctx, obj, atom, desc, flags);
-    ctx->FreeAtom(atom);
-    if (ret < 0) {
+    returnValue = JS_DefinePropertyDesc(context, object, atom, descriptor, flags);
+    context->FreeAtom(atom);
+    if (returnValue < 0) {
         return JS_EXCEPTION;
     } else if (magic) {
-        return ctx->NewBool(ret);
+        return context->NewBool(returnValue);
     } else {
-        return ctx->DupValue(obj);
+        return context->DupValue(object);
     }
 }
 
-static JSValue js_object_defineProperties(JSContext *ctx, JSValueConst this_val,
-                                          int argc, JSValueConst *argv)
+static JSValue js_object_defineProperties(JSContext *context, JSValueConst thisValue,
+                                          int argumentCount, JSValueConst *argumentValues)
 {
     // defineProperties(obj, properties)
-    JSValueConst obj = argv[0];
+    JSValueConst object = argumentValues[0];
 
-    if (JS_ObjectDefineProperties(ctx, obj, argv[1]))
+    if (JS_ObjectDefineProperties(context, object, argumentValues[1]))
         return JS_EXCEPTION;
     else
-        return ctx->DupValue(obj);
+        return context->DupValue(object);
 }
 
 /* magic = 1 if called as __defineSetter__ */
-static JSValue js_object___defineGetter__(JSContext *ctx, JSValueConst this_val,
-                                          int argc, JSValueConst *argv, int magic)
+static JSValue js_object___defineGetter__(JSContext *context, JSValueConst thisValue,
+                                          int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    JSValue obj;
-    JSValueConst prop, value, get, set;
-    int ret, flags;
+    JSValue object;
+    JSValueConst property, value, get, set;
+    int returnValue, flags;
     JSAtom atom;
 
-    prop = argv[0];
-    value = argv[1];
+    property = argumentValues[0];
+    value = argumentValues[1];
 
-    obj = ctx->ToObject(this_val);
-    if (JS_IsException(obj))
+    object = context->ToObject(thisValue);
+    if (JS_IsException(object))
         return JS_EXCEPTION;
 
-    if (check_function(ctx, value)) {
-        ctx->FreeValue(obj);
+    if (checkFunction(context, value)) {
+        context->FreeValue(object);
         return JS_EXCEPTION;
     }
-    atom = ctx->ValueToAtom(prop);
+    atom = context->ValueToAtom(property);
     if (unlikely(atom == JS_ATOM_NULL)) {
-        ctx->FreeValue(obj);
+        context->FreeValue(object);
         return JS_EXCEPTION;
     }
     flags = JS_PROP_THROW |
@@ -381,361 +381,361 @@ static JSValue js_object___defineGetter__(JSContext *ctx, JSValueConst this_val,
         set = JS_UNDEFINED;
         flags |= JS_PROP_HAS_GET;
     }
-    ret = ctx->DefineProperty(obj, atom, JS_UNDEFINED, get, set, flags);
-    ctx->FreeValue(obj);
-    ctx->FreeAtom(atom);
-    if (ret < 0) {
+    returnValue = context->DefineProperty(object, atom, JS_UNDEFINED, get, set, flags);
+    context->FreeValue(object);
+    context->FreeAtom(atom);
+    if (returnValue < 0) {
         return JS_EXCEPTION;
     } else {
         return JS_UNDEFINED;
     }
 }
 
-JSValue js_object_getOwnPropertyDescriptor(JSContext *ctx, JSValueConst this_val,
-                                                  int argc, JSValueConst *argv, int magic)
+JSValue js_object_getOwnPropertyDescriptor(JSContext *context, JSValueConst thisValue,
+                                                  int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    JSValueConst prop;
+    JSValueConst property;
     JSAtom atom;
-    JSValue ret, obj;
-    JSPropertyDescriptor desc;
-    int res, flags;
+    JSValue returnValue, object;
+    JSPropertyDescriptor descriptor;
+    int result, flags;
 
     if (magic) {
         /* Reflect.getOwnPropertyDescriptor case */
-        if (argv[0].tag() != JS_TAG_OBJECT)
-            return ctx->ThrowTypeErrorNotAnObject();
-        obj = ctx->DupValue(argv[0]);
+        if (argumentValues[0].tag() != JS_TAG_OBJECT)
+            return context->ThrowTypeErrorNotAnObject();
+        object = context->DupValue(argumentValues[0]);
     } else {
-        obj = ctx->ToObject(argv[0]);
-        if (JS_IsException(obj))
-            return obj;
+        object = context->ToObject(argumentValues[0]);
+        if (JS_IsException(object))
+            return object;
     }
-    prop = argv[1];
-    atom = ctx->ValueToAtom(prop);
+    property = argumentValues[1];
+    atom = context->ValueToAtom(property);
     if (unlikely(atom == JS_ATOM_NULL))
         goto exception;
-    ret = JS_UNDEFINED;
-    if (obj.tag() == JS_TAG_OBJECT) {
-        res = JS_GetOwnPropertyInternal(ctx, &desc, JS_VALUE_GET_OBJ(obj), atom);
-        if (res < 0)
+    returnValue = JS_UNDEFINED;
+    if (object.tag() == JS_TAG_OBJECT) {
+        result = JS_GetOwnPropertyInternal(context, &descriptor, JS_VALUE_GET_OBJ(object), atom);
+        if (result < 0)
             goto exception;
-        if (res) {
-            ret = ctx->NewObject();
-            if (JS_IsException(ret))
+        if (result) {
+            returnValue = context->NewObject();
+            if (JS_IsException(returnValue))
                 goto exception1;
             flags = JS_PROP_C_W_E | JS_PROP_THROW;
-            if (desc.flags & JS_PROP_GETSET) {
-                if (JS_DefinePropertyValueC(ctx, ret, JS_ATOM_get, desc.getter, flags) < 0
-                ||  JS_DefinePropertyValueC(ctx, ret, JS_ATOM_set, desc.setter, flags) < 0)
+            if (descriptor.flags & JS_PROP_GETSET) {
+                if (JS_DefinePropertyValueC(context, returnValue, JS_ATOM_get, descriptor.getter, flags) < 0
+                ||  JS_DefinePropertyValueC(context, returnValue, JS_ATOM_set, descriptor.setter, flags) < 0)
                     goto exception1;
             } else {
-                if (JS_DefinePropertyValueC(ctx, ret, JS_ATOM_value, desc.value, flags) < 0
-                ||  ctx->DefinePropertyValue(ret, JS_ATOM_writable,
-                                           ctx->NewBool(desc.flags & JS_PROP_WRITABLE), flags) < 0)
+                if (JS_DefinePropertyValueC(context, returnValue, JS_ATOM_value, descriptor.value, flags) < 0
+                ||  context->DefinePropertyValue(returnValue, JS_ATOM_writable,
+                                           context->NewBool(descriptor.flags & JS_PROP_WRITABLE), flags) < 0)
                     goto exception1;
             }
-            if (ctx->DefinePropertyValue(ret, JS_ATOM_enumerable,
-                                       ctx->NewBool(desc.flags & JS_PROP_ENUMERABLE), flags) < 0
-            ||  ctx->DefinePropertyValue(ret, JS_ATOM_configurable,
-                                       ctx->NewBool(desc.flags & JS_PROP_CONFIGURABLE), flags) < 0)
+            if (context->DefinePropertyValue(returnValue, JS_ATOM_enumerable,
+                                       context->NewBool(descriptor.flags & JS_PROP_ENUMERABLE), flags) < 0
+            ||  context->DefinePropertyValue(returnValue, JS_ATOM_configurable,
+                                       context->NewBool(descriptor.flags & JS_PROP_CONFIGURABLE), flags) < 0)
                 goto exception1;
-            js_free_desc(ctx, &desc);
+            jsFreeDescriptor(context, &descriptor);
         }
     }
-    ctx->FreeAtom(atom);
-    ctx->FreeValue(obj);
-    return ret;
+    context->FreeAtom(atom);
+    context->FreeValue(object);
+    return returnValue;
 
 exception1:
-    js_free_desc(ctx, &desc);
-    ctx->FreeValue(ret);
+    jsFreeDescriptor(context, &descriptor);
+    context->FreeValue(returnValue);
 exception:
-    ctx->FreeAtom(atom);
-    ctx->FreeValue(obj);
+    context->FreeAtom(atom);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-static JSValue js_object_getOwnPropertyDescriptors(JSContext *ctx, JSValueConst this_val,
-                                                   int argc, JSValueConst *argv)
+static JSValue js_object_getOwnPropertyDescriptors(JSContext *context, JSValueConst thisValue,
+                                                   int argumentCount, JSValueConst *argumentValues)
 {
     //getOwnPropertyDescriptors(obj)
-    JSValue obj, r;
+    JSValue object, r;
     JSObject *p;
     JSPropertyEnum *props;
-    uint32_t len, i;
+    uint32_t length, i;
 
     r = JS_UNDEFINED;
-    obj = ctx->ToObject(argv[0]);
-    if (JS_IsException(obj))
+    object = context->ToObject(argumentValues[0]);
+    if (JS_IsException(object))
         return JS_EXCEPTION;
 
-    p = JS_VALUE_GET_OBJ(obj);
-    if (JS_GetOwnPropertyNamesInternal(ctx, &props, &len, p,
+    p = JS_VALUE_GET_OBJ(object);
+    if (JS_GetOwnPropertyNamesInternal(context, &props, &length, p,
                                JS_GPN_STRING_MASK | JS_GPN_SYMBOL_MASK))
         goto exception;
-    r = ctx->NewObject();
+    r = context->NewObject();
     if (JS_IsException(r))
         goto exception;
-    for(i = 0; i < len; i++) {
-        JSValue atomValue, desc;
-        JSValueConst args[2];
+    for(i = 0; i < length; i++) {
+        JSValue atomValue, descriptor;
+        JSValueConst arguments[2];
 
-        atomValue = ctx->AtomToValue(props[i].atom);
+        atomValue = context->AtomToValue(props[i].atom);
         if (JS_IsException(atomValue))
             goto exception;
-        args[0] = obj;
-        args[1] = atomValue;
-        desc = js_object_getOwnPropertyDescriptor(ctx, JS_UNDEFINED, 2, args, 0);
-        ctx->FreeValue(atomValue);
-        if (JS_IsException(desc))
+        arguments[0] = object;
+        arguments[1] = atomValue;
+        descriptor = js_object_getOwnPropertyDescriptor(context, JS_UNDEFINED, 2, arguments, 0);
+        context->FreeValue(atomValue);
+        if (JS_IsException(descriptor))
             goto exception;
-        if (!JS_IsUndefined(desc)) {
-            if (ctx->DefinePropertyValue(r, props[i].atom, desc,
+        if (!JS_IsUndefined(descriptor)) {
+            if (context->DefinePropertyValue(r, props[i].atom, descriptor,
                                        JS_PROP_C_W_E | JS_PROP_THROW) < 0)
                 goto exception;
         }
     }
-    ctx->FreePropertyEnum(props, len);
-    ctx->FreeValue(obj);
+    context->FreePropertyEnum(props, length);
+    context->FreeValue(object);
     return r;
 
 exception:
-    ctx->FreePropertyEnum(props, len);
-    ctx->FreeValue(obj);
-    ctx->FreeValue(r);
+    context->FreePropertyEnum(props, length);
+    context->FreeValue(object);
+    context->FreeValue(r);
     return JS_EXCEPTION;
 }
 
-JSValue JS_GetOwnPropertyNames2(JSContext *ctx, JSValueConst obj1,
+JSValue JS_GetOwnPropertyNames2(JSContext *context, JSValueConst obj1,
                                        int flags, int kind)
 {
-    JSValue obj, r, val, key, value;
+    JSValue object, r, value, key, entryValue;
     JSObject *p;
     JSPropertyEnum *atoms;
-    uint32_t len, i, j;
+    uint32_t length, i, j;
 
     r = JS_UNDEFINED;
-    val = JS_UNDEFINED;
-    obj = ctx->ToObject(obj1);
-    if (JS_IsException(obj))
+    value = JS_UNDEFINED;
+    object = context->ToObject(obj1);
+    if (JS_IsException(object))
         return JS_EXCEPTION;
-    p = JS_VALUE_GET_OBJ(obj);
-    if (JS_GetOwnPropertyNamesInternal(ctx, &atoms, &len, p, flags & ~JS_GPN_ENUM_ONLY))
+    p = JS_VALUE_GET_OBJ(object);
+    if (JS_GetOwnPropertyNamesInternal(context, &atoms, &length, p, flags & ~JS_GPN_ENUM_ONLY))
         goto exception;
-    r = ctx->NewArray();
+    r = context->NewArray();
     if (JS_IsException(r))
         goto exception;
-    for(j = i = 0; i < len; i++) {
+    for(j = i = 0; i < length; i++) {
         JSAtom atom = atoms[i].atom;
         if (flags & JS_GPN_ENUM_ONLY) {
-            JSPropertyDescriptor desc;
-            int res;
+            JSPropertyDescriptor descriptor;
+            int result;
 
             /* Check if property is still enumerable */
-            res = JS_GetOwnPropertyInternal(ctx, &desc, p, atom);
-            if (res < 0)
+            result = JS_GetOwnPropertyInternal(context, &descriptor, p, atom);
+            if (result < 0)
                 goto exception;
-            if (!res)
+            if (!result)
                 continue;
-            js_free_desc(ctx, &desc);
-            if (!(desc.flags & JS_PROP_ENUMERABLE))
+            jsFreeDescriptor(context, &descriptor);
+            if (!(descriptor.flags & JS_PROP_ENUMERABLE))
                 continue;
         }
         switch(kind) {
         default:
         case JS_ITERATOR_KIND_KEY:
-            val = ctx->AtomToValue(atom);
-            if (JS_IsException(val))
+            value = context->AtomToValue(atom);
+            if (JS_IsException(value))
                 goto exception;
             break;
         case JS_ITERATOR_KIND_VALUE:
-            val = ctx->GetProperty(obj, atom);
-            if (JS_IsException(val))
+            value = context->GetProperty(object, atom);
+            if (JS_IsException(value))
                 goto exception;
             break;
         case JS_ITERATOR_KIND_KEY_AND_VALUE:
-            val = ctx->NewArray();
-            if (JS_IsException(val))
+            value = context->NewArray();
+            if (JS_IsException(value))
                 goto exception;
-            key = ctx->AtomToValue(atom);
+            key = context->AtomToValue(atom);
             if (JS_IsException(key))
                 goto exception1;
-            if (JS_CreateDataPropertyUint32(ctx, val, 0, key, JS_PROP_THROW) < 0)
+            if (JS_CreateDataPropertyUint32(context, value, 0, key, JS_PROP_THROW) < 0)
                 goto exception1;
-            value = ctx->GetProperty(obj, atom);
-            if (JS_IsException(value))
+            entryValue = context->GetProperty(object, atom);
+            if (JS_IsException(entryValue))
                 goto exception1;
-            if (JS_CreateDataPropertyUint32(ctx, val, 1, value, JS_PROP_THROW) < 0)
+            if (JS_CreateDataPropertyUint32(context, value, 1, entryValue, JS_PROP_THROW) < 0)
                 goto exception1;
             break;
         }
-        if (JS_CreateDataPropertyUint32(ctx, r, j++, val, 0) < 0)
+        if (JS_CreateDataPropertyUint32(context, r, j++, value, 0) < 0)
             goto exception;
     }
     goto done;
 
 exception1:
-    ctx->FreeValue(val);
+    context->FreeValue(value);
 exception:
-    ctx->FreeValue(r);
+    context->FreeValue(r);
     r = JS_EXCEPTION;
 done:
-    ctx->FreePropertyEnum(atoms, len);
-    ctx->FreeValue(obj);
+    context->FreePropertyEnum(atoms, length);
+    context->FreeValue(object);
     return r;
 }
 
-static JSValue js_object_getOwnPropertyNames(JSContext *ctx, JSValueConst this_val,
-                                             int argc, JSValueConst *argv)
+static JSValue js_object_getOwnPropertyNames(JSContext *context, JSValueConst thisValue,
+                                             int argumentCount, JSValueConst *argumentValues)
 {
-    return JS_GetOwnPropertyNames2(ctx, argv[0],
+    return JS_GetOwnPropertyNames2(context, argumentValues[0],
                                    JS_GPN_STRING_MASK, JS_ITERATOR_KIND_KEY);
 }
 
-static JSValue js_object_getOwnPropertySymbols(JSContext *ctx, JSValueConst this_val,
-                                             int argc, JSValueConst *argv)
+static JSValue js_object_getOwnPropertySymbols(JSContext *context, JSValueConst thisValue,
+                                             int argumentCount, JSValueConst *argumentValues)
 {
-    return JS_GetOwnPropertyNames2(ctx, argv[0],
+    return JS_GetOwnPropertyNames2(context, argumentValues[0],
                                    JS_GPN_SYMBOL_MASK, JS_ITERATOR_KIND_KEY);
 }
 
-JSValue js_object_keys(JSContext *ctx, JSValueConst this_val,
-                              int argc, JSValueConst *argv, int kind)
+JSValue jsObjectKeys(JSContext *context, JSValueConst thisValue,
+                              int argumentCount, JSValueConst *argumentValues, int kind)
 {
-    return JS_GetOwnPropertyNames2(ctx, argv[0],
+    return JS_GetOwnPropertyNames2(context, argumentValues[0],
                                    JS_GPN_ENUM_ONLY | JS_GPN_STRING_MASK, kind);
 }
 
-JSValue js_object_isExtensible(JSContext *ctx, JSValueConst this_val,
-                                      int argc, JSValueConst *argv, int reflect)
+JSValue js_object_isExtensible(JSContext *context, JSValueConst thisValue,
+                                      int argumentCount, JSValueConst *argumentValues, int reflect)
 {
-    JSValueConst obj;
-    int ret;
+    JSValueConst object;
+    int returnValue;
 
-    obj = argv[0];
-    if (obj.tag() != JS_TAG_OBJECT) {
+    object = argumentValues[0];
+    if (object.tag() != JS_TAG_OBJECT) {
         if (reflect)
-            return ctx->ThrowTypeErrorNotAnObject();
+            return context->ThrowTypeErrorNotAnObject();
         else
             return JS_FALSE;
     }
-    ret = ctx->IsExtensible(obj);
-    if (ret < 0)
+    returnValue = context->IsExtensible(object);
+    if (returnValue < 0)
         return JS_EXCEPTION;
     else
-        return ctx->NewBool(ret);
+        return context->NewBool(returnValue);
 }
 
-JSValue js_object_preventExtensions(JSContext *ctx, JSValueConst this_val,
-                                           int argc, JSValueConst *argv, int reflect)
+JSValue js_object_preventExtensions(JSContext *context, JSValueConst thisValue,
+                                           int argumentCount, JSValueConst *argumentValues, int reflect)
 {
-    JSValueConst obj;
-    int ret;
+    JSValueConst object;
+    int returnValue;
 
-    obj = argv[0];
-    if (obj.tag() != JS_TAG_OBJECT) {
+    object = argumentValues[0];
+    if (object.tag() != JS_TAG_OBJECT) {
         if (reflect)
-            return ctx->ThrowTypeErrorNotAnObject();
+            return context->ThrowTypeErrorNotAnObject();
         else
-            return ctx->DupValue(obj);
+            return context->DupValue(object);
     }
-    ret = ctx->PreventExtensions(obj);
-    if (ret < 0)
+    returnValue = context->PreventExtensions(object);
+    if (returnValue < 0)
         return JS_EXCEPTION;
     if (reflect) {
-        return ctx->NewBool(ret);
+        return context->NewBool(returnValue);
     } else {
-        if (!ret)
-            return ctx->ThrowTypeError("proxy preventExtensions handler returned false");
-        return ctx->DupValue(obj);
+        if (!returnValue)
+            return context->ThrowTypeError("proxy preventExtensions handler returned false");
+        return context->DupValue(object);
     }
 }
 
-static JSValue js_object_hasOwnProperty(JSContext *ctx, JSValueConst this_val,
-                                        int argc, JSValueConst *argv)
+static JSValue js_object_hasOwnProperty(JSContext *context, JSValueConst thisValue,
+                                        int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj;
+    JSValue object;
     JSAtom atom;
     JSObject *p;
-    BOOL ret;
+    BOOL returnValue;
 
-    atom = ctx->ValueToAtom(argv[0]); /* must be done first */
+    atom = context->ValueToAtom(argumentValues[0]); /* must be done first */
     if (unlikely(atom == JS_ATOM_NULL))
         return JS_EXCEPTION;
-    obj = ctx->ToObject(this_val);
-    if (JS_IsException(obj)) {
-        ctx->FreeAtom(atom);
-        return obj;
+    object = context->ToObject(thisValue);
+    if (JS_IsException(object)) {
+        context->FreeAtom(atom);
+        return object;
     }
-    p = JS_VALUE_GET_OBJ(obj);
-    ret = JS_GetOwnPropertyInternal(ctx, NULL, p, atom);
-    ctx->FreeAtom(atom);
-    ctx->FreeValue(obj);
-    if (ret < 0)
+    p = JS_VALUE_GET_OBJ(object);
+    returnValue = JS_GetOwnPropertyInternal(context, NULL, p, atom);
+    context->FreeAtom(atom);
+    context->FreeValue(object);
+    if (returnValue < 0)
         return JS_EXCEPTION;
     else
-        return ctx->NewBool(ret);
+        return context->NewBool(returnValue);
 }
 
-static JSValue js_object_hasOwn(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv)
+static JSValue js_object_hasOwn(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj;
+    JSValue object;
     JSAtom atom;
     JSObject *p;
-    BOOL ret;
+    BOOL returnValue;
 
-    obj = ctx->ToObject(argv[0]);
-    if (JS_IsException(obj))
-        return obj;
-    atom = ctx->ValueToAtom(argv[1]);
+    object = context->ToObject(argumentValues[0]);
+    if (JS_IsException(object))
+        return object;
+    atom = context->ValueToAtom(argumentValues[1]);
     if (unlikely(atom == JS_ATOM_NULL)) {
-        ctx->FreeValue(obj);
+        context->FreeValue(object);
         return JS_EXCEPTION;
     }
-    p = JS_VALUE_GET_OBJ(obj);
-    ret = JS_GetOwnPropertyInternal(ctx, NULL, p, atom);
-    ctx->FreeAtom(atom);
-    ctx->FreeValue(obj);
-    if (ret < 0)
+    p = JS_VALUE_GET_OBJ(object);
+    returnValue = JS_GetOwnPropertyInternal(context, NULL, p, atom);
+    context->FreeAtom(atom);
+    context->FreeValue(object);
+    if (returnValue < 0)
         return JS_EXCEPTION;
     else
-        return ctx->NewBool(ret);
+        return context->NewBool(returnValue);
 }
 
-static JSValue js_object_valueOf(JSContext *ctx, JSValueConst this_val,
-                                 int argc, JSValueConst *argv)
+static JSValue js_object_valueOf(JSContext *context, JSValueConst thisValue,
+                                 int argumentCount, JSValueConst *argumentValues)
 {
-    return ctx->ToObject(this_val);
+    return context->ToObject(thisValue);
 }
 
-JSValue js_object_toString(JSContext *ctx, JSValueConst this_val,
-                                  int argc, JSValueConst *argv)
+JSValue js_object_toString(JSContext *context, JSValueConst thisValue,
+                                  int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj, tag;
+    JSValue object, tag;
     int is_array;
     JSAtom atom;
     JSObject *p;
 
-    if (JS_IsNull(this_val)) {
-        tag = js_new_string8(ctx, CSTR("Null"));
-    } else if (JS_IsUndefined(this_val)) {
-        tag = js_new_string8(ctx, CSTR("Undefined"));
+    if (JS_IsNull(thisValue)) {
+        tag = jsNewString8(context, CSTR("Null"));
+    } else if (JS_IsUndefined(thisValue)) {
+        tag = jsNewString8(context, CSTR("Undefined"));
     } else {
-        obj = ctx->ToObject(this_val);
-        if (JS_IsException(obj))
-            return obj;
-        is_array = ctx->IsArray(obj);
+        object = context->ToObject(thisValue);
+        if (JS_IsException(object))
+            return object;
+        is_array = context->IsArray(object);
         if (is_array < 0) {
-            ctx->FreeValue(obj);
+            context->FreeValue(object);
             return JS_EXCEPTION;
         }
         if (is_array) {
             atom = JS_ATOM_Array;
-        } else if (JS_IsFunction(ctx, obj)) {
+        } else if (JS_IsFunction(context, object)) {
             atom = JS_ATOM_Function;
         } else {
-            p = JS_VALUE_GET_OBJ(obj);
+            p = JS_VALUE_GET_OBJ(object);
             switch(p->class_id) {
             case JS_CLASS_STRING:
             case JS_CLASS_ARGUMENTS:
@@ -745,175 +745,175 @@ JSValue js_object_toString(JSContext *ctx, JSValueConst this_val,
             case JS_CLASS_NUMBER:
             case JS_CLASS_DATE:
             case JS_CLASS_REGEXP:
-                atom = ctx->rt->class_array[p->class_id].class_name;
+                atom = context->runtime->classArray[p->class_id].class_name;
                 break;
             default:
                 atom = JS_ATOM_Object;
                 break;
             }
         }
-        tag = ctx->GetProperty(obj, JS_ATOM_Symbol_toStringTag);
-        ctx->FreeValue(obj);
+        tag = context->GetProperty(object, JS_ATOM_Symbol_toStringTag);
+        context->FreeValue(object);
         if (JS_IsException(tag))
             return JS_EXCEPTION;
         if (!JS_IsString(tag)) {
-            ctx->FreeValue(tag);
-            tag = ctx->AtomToString(atom);
+            context->FreeValue(tag);
+            tag = context->AtomToString(atom);
         }
     }
-    return JS_ConcatString3(ctx, CSTR("[object "), tag, CSTR("]"));
+    return JS_ConcatString3(context, CSTR("[object "), tag, CSTR("]"));
 }
 
-static JSValue js_object_toLocaleString(JSContext *ctx, JSValueConst this_val,
-                                        int argc, JSValueConst *argv)
+static JSValue js_object_toLocaleString(JSContext *context, JSValueConst thisValue,
+                                        int argumentCount, JSValueConst *argumentValues)
 {
-    return ctx->Invoke(this_val, JS_ATOM_toString, 0, NULL);
+    return context->Invoke(thisValue, JS_ATOM_toString, 0, NULL);
 }
 
-static JSValue js_object_assign(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv)
+static JSValue jsObjectAssign(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues)
 {
     // Object.assign(obj, source1)
-    JSValue obj;
+    JSValue object;
     int i;
 
-    obj = ctx->ToObject(argv[0]);
-    if (JS_IsException(obj))
+    object = context->ToObject(argumentValues[0]);
+    if (JS_IsException(object))
         goto exception;
-    for (i = 1; i < argc; i++) {
-        if (JS_CopyDataProperties(ctx, obj, argv[i], JS_UNDEFINED, TRUE))
+    for (i = 1; i < argumentCount; i++) {
+        if (JS_CopyDataProperties(context, object, argumentValues[i], JS_UNDEFINED, TRUE))
                 goto exception;
     }
-    return obj;
+    return object;
 exception:
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-JSValue js_object_seal(JSContext *ctx, JSValueConst this_val,
-                              int argc, JSValueConst *argv, int freeze_flag)
+JSValue jsObjectSeal(JSContext *context, JSValueConst thisValue,
+                              int argumentCount, JSValueConst *argumentValues, int freezeFlag)
 {
-    JSValueConst obj = argv[0];
+    JSValueConst object = argumentValues[0];
     JSObject *p;
     JSPropertyEnum *props;
-    uint32_t len, i;
-    int flags, desc_flags, res;
+    uint32_t length, i;
+    int flags, descriptorFlags, result;
 
-    if (!JS_IsObject(obj))
-        return ctx->DupValue(obj);
+    if (!JS_IsObject(object))
+        return context->DupValue(object);
 
-    res = ctx->PreventExtensions(obj);
-    if (res < 0)
+    result = context->PreventExtensions(object);
+    if (result < 0)
         return JS_EXCEPTION;
-    if (!res) {
-        return ctx->ThrowTypeError("proxy preventExtensions handler returned false");
+    if (!result) {
+        return context->ThrowTypeError("proxy preventExtensions handler returned false");
     }
 
-    p = JS_VALUE_GET_OBJ(obj);
+    p = JS_VALUE_GET_OBJ(object);
     flags = JS_GPN_STRING_MASK | JS_GPN_SYMBOL_MASK;
-    if (JS_GetOwnPropertyNamesInternal(ctx, &props, &len, p, flags))
+    if (JS_GetOwnPropertyNamesInternal(context, &props, &length, p, flags))
         return JS_EXCEPTION;
 
-    for(i = 0; i < len; i++) {
-        JSPropertyDescriptor desc;
-        JSAtom prop = props[i].atom;
+    for(i = 0; i < length; i++) {
+        JSPropertyDescriptor descriptor;
+        JSAtom property = props[i].atom;
 
-        desc_flags = JS_PROP_THROW | JS_PROP_HAS_CONFIGURABLE;
-        if (freeze_flag) {
-            res = JS_GetOwnPropertyInternal(ctx, &desc, p, prop);
-            if (res < 0)
+        descriptorFlags = JS_PROP_THROW | JS_PROP_HAS_CONFIGURABLE;
+        if (freezeFlag) {
+            result = JS_GetOwnPropertyInternal(context, &descriptor, p, property);
+            if (result < 0)
                 goto exception;
-            if (res) {
-                if (desc.flags & JS_PROP_WRITABLE)
-                    desc_flags |= JS_PROP_HAS_WRITABLE;
-                js_free_desc(ctx, &desc);
+            if (result) {
+                if (descriptor.flags & JS_PROP_WRITABLE)
+                    descriptorFlags |= JS_PROP_HAS_WRITABLE;
+                jsFreeDescriptor(context, &descriptor);
             }
         }
-        if (ctx->DefineProperty(obj, prop, JS_UNDEFINED,
-                              JS_UNDEFINED, JS_UNDEFINED, desc_flags) < 0)
+        if (context->DefineProperty(object, property, JS_UNDEFINED,
+                              JS_UNDEFINED, JS_UNDEFINED, descriptorFlags) < 0)
             goto exception;
     }
-    ctx->FreePropertyEnum(props, len);
-    return ctx->DupValue(obj);
+    context->FreePropertyEnum(props, length);
+    return context->DupValue(object);
 
  exception:
-    ctx->FreePropertyEnum(props, len);
+    context->FreePropertyEnum(props, length);
     return JS_EXCEPTION;
 }
 
-static JSValue js_object_isSealed(JSContext *ctx, JSValueConst this_val,
-                                  int argc, JSValueConst *argv, int is_frozen)
+static JSValue js_object_isSealed(JSContext *context, JSValueConst thisValue,
+                                  int argumentCount, JSValueConst *argumentValues, int isFrozen)
 {
-    JSValueConst obj = argv[0];
+    JSValueConst object = argumentValues[0];
     JSObject *p;
     JSPropertyEnum *props;
-    uint32_t len, i;
-    int flags, res;
-    JSValue ret;
+    uint32_t length, i;
+    int flags, result;
+    JSValue returnValue;
     
-    if (!JS_IsObject(obj))
+    if (!JS_IsObject(object))
         return JS_TRUE;
 
-    res = ctx->IsExtensible(obj);
-    if (res < 0)
+    result = context->IsExtensible(object);
+    if (result < 0)
         return JS_EXCEPTION;
-    if (res)
+    if (result)
         return JS_FALSE;
 
-    p = JS_VALUE_GET_OBJ(obj);
+    p = JS_VALUE_GET_OBJ(object);
     flags = JS_GPN_STRING_MASK | JS_GPN_SYMBOL_MASK;
-    if (JS_GetOwnPropertyNamesInternal(ctx, &props, &len, p, flags))
+    if (JS_GetOwnPropertyNamesInternal(context, &props, &length, p, flags))
         return JS_EXCEPTION;
 
-    for(i = 0; i < len; i++) {
-        JSPropertyDescriptor desc;
-        JSAtom prop = props[i].atom;
+    for(i = 0; i < length; i++) {
+        JSPropertyDescriptor descriptor;
+        JSAtom property = props[i].atom;
 
-        res = JS_GetOwnPropertyInternal(ctx, &desc, p, prop);
-        if (res < 0) {
-            ret = JS_EXCEPTION;
+        result = JS_GetOwnPropertyInternal(context, &descriptor, p, property);
+        if (result < 0) {
+            returnValue = JS_EXCEPTION;
             goto done;
         }
-        if (res) {
-            js_free_desc(ctx, &desc);
-            if ((desc.flags & JS_PROP_CONFIGURABLE)
-            ||  (is_frozen && (desc.flags & JS_PROP_WRITABLE))) {
-                ret = JS_FALSE;
+        if (result) {
+            jsFreeDescriptor(context, &descriptor);
+            if ((descriptor.flags & JS_PROP_CONFIGURABLE)
+            ||  (isFrozen && (descriptor.flags & JS_PROP_WRITABLE))) {
+                returnValue = JS_FALSE;
                 goto done;
             }
         }
     }
-    ret = JS_TRUE;
+    returnValue = JS_TRUE;
 done:
-    ctx->FreePropertyEnum(props, len);
-    return ret;
+    context->FreePropertyEnum(props, length);
+    return returnValue;
 }
 
-static JSValue js_object_fromEntries(JSContext *ctx, JSValueConst this_val,
-                                     int argc, JSValueConst *argv)
+static JSValue js_object_fromEntries(JSContext *context, JSValueConst thisValue,
+                                     int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj, iter, next_method = JS_UNDEFINED;
+    JSValue object, iterator, nextMethod = JS_UNDEFINED;
     JSValueConst iterable;
     BOOL done;
 
     /*  RequireObjectCoercible() not necessary because it is tested in
         JS_GetIterator() by JS_GetProperty() */
-    iterable = argv[0];
+    iterable = argumentValues[0];
 
-    obj = ctx->NewObject();
-    if (JS_IsException(obj))
-        return obj;
+    object = context->NewObject();
+    if (JS_IsException(object))
+        return object;
 
-    iter = ctx->GetIterator(iterable, FALSE);
-    if (JS_IsException(iter))
+    iterator = context->GetIterator(iterable, FALSE);
+    if (JS_IsException(iterator))
         goto fail;
-    next_method = ctx->GetProperty(iter, JS_ATOM_next);
-    if (JS_IsException(next_method))
+    nextMethod = context->GetProperty(iterator, JS_ATOM_next);
+    if (JS_IsException(nextMethod))
         goto fail;
 
     for(;;) {
         JSValue key, value, item;
-        item = ctx->IteratorNext(iter, next_method, &done);
+        item = context->IteratorNext(iterator, nextMethod, &done);
         if (JS_IsException(item))
             goto fail;
         if (done)
@@ -922,218 +922,218 @@ static JSValue js_object_fromEntries(JSContext *ctx, JSValueConst this_val,
         key = JS_UNDEFINED;
         value = JS_UNDEFINED;
         if (!JS_IsObject(item)) {
-            ctx->ThrowTypeErrorNotAnObject();
+            context->ThrowTypeErrorNotAnObject();
             goto fail1;
         }
-        key = ctx->GetPropertyUint32(item, 0);
+        key = context->GetPropertyUint32(item, 0);
         if (JS_IsException(key))
             goto fail1;
-        value = ctx->GetPropertyUint32(item, 1);
+        value = context->GetPropertyUint32(item, 1);
         if (JS_IsException(value)) {
-            ctx->FreeValue(key);
+            context->FreeValue(key);
             goto fail1;
         }
-        if (JS_DefinePropertyValueValue(ctx, obj, key, value,
+        if (JS_DefinePropertyValueValue(context, object, key, value,
                                         JS_PROP_C_W_E | JS_PROP_THROW) < 0) {
         fail1:
-            ctx->FreeValue(item);
+            context->FreeValue(item);
             goto fail;
         }
-        ctx->FreeValue(item);
+        context->FreeValue(item);
     }
-    ctx->FreeValue(next_method);
-    ctx->FreeValue(iter);
-    return obj;
+    context->FreeValue(nextMethod);
+    context->FreeValue(iterator);
+    return object;
  fail:
-    if (JS_IsObject(iter)) {
+    if (JS_IsObject(iterator)) {
         /* close the iterator object, preserving pending exception */
-        ctx->IteratorClose(iter, TRUE);
+        context->IteratorClose(iterator, TRUE);
     }
-    ctx->FreeValue(next_method);
-    ctx->FreeValue(iter);
-    ctx->FreeValue(obj);
+    context->FreeValue(nextMethod);
+    context->FreeValue(iterator);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-static JSValue js_object_is(JSContext *ctx, JSValueConst this_val,
-                            int argc, JSValueConst *argv)
+static JSValue jsObjectIs(JSContext *context, JSValueConst thisValue,
+                            int argumentCount, JSValueConst *argumentValues)
 {
-    return ctx->NewBool(js_same_value(ctx, argv[0], argv[1]));
+    return context->NewBool(jsSameValue(context, argumentValues[0], argumentValues[1]));
 }
 
-JSValue JS_SpeciesConstructor(JSContext *ctx, JSValueConst obj,
+JSValue JS_SpeciesConstructor(JSContext *context, JSValueConst object,
                                      JSValueConst defaultConstructor)
 {
-    JSValue ctor, species;
+    JSValue constructor, species;
 
-    if (!JS_IsObject(obj))
-        return ctx->ThrowTypeErrorNotAnObject();
-    ctor = ctx->GetProperty(obj, JS_ATOM_constructor);
-    if (JS_IsException(ctor))
-        return ctor;
-    if (JS_IsUndefined(ctor))
-        return ctx->DupValue(defaultConstructor);
-    if (!JS_IsObject(ctor)) {
-        ctx->FreeValue(ctor);
-        return ctx->ThrowTypeErrorNotAnObject();
+    if (!JS_IsObject(object))
+        return context->ThrowTypeErrorNotAnObject();
+    constructor = context->GetProperty(object, JS_ATOM_constructor);
+    if (JS_IsException(constructor))
+        return constructor;
+    if (JS_IsUndefined(constructor))
+        return context->DupValue(defaultConstructor);
+    if (!JS_IsObject(constructor)) {
+        context->FreeValue(constructor);
+        return context->ThrowTypeErrorNotAnObject();
     }
-    species = ctx->GetProperty(ctor, JS_ATOM_Symbol_species);
-    ctx->FreeValue(ctor);
+    species = context->GetProperty(constructor, JS_ATOM_Symbol_species);
+    context->FreeValue(constructor);
     if (JS_IsException(species))
         return species;
     if (JS_IsUndefined(species) || JS_IsNull(species))
-        return ctx->DupValue(defaultConstructor);
-    if (!JS_IsConstructor(ctx, species)) {
-        ctx->ThrowTypeErrorNotAConstructor(species);
-        ctx->FreeValue(species);
+        return context->DupValue(defaultConstructor);
+    if (!JS_IsConstructor(context, species)) {
+        context->ThrowTypeErrorNotAConstructor(species);
+        context->FreeValue(species);
         return JS_EXCEPTION;
     }
     return species;
 }
 
-static JSValue js_object_get___proto__(JSContext *ctx, JSValueConst this_val)
+static JSValue jsObjectGetPrototype__(JSContext *context, JSValueConst thisValue)
 {
-    JSValue val, ret;
+    JSValue value, returnValue;
 
-    val = ctx->ToObject(this_val);
-    if (JS_IsException(val))
-        return val;
-    ret = ctx->GetPrototype(val);
-    ctx->FreeValue(val);
-    return ret;
+    value = context->ToObject(thisValue);
+    if (JS_IsException(value))
+        return value;
+    returnValue = context->GetPrototype(value);
+    context->FreeValue(value);
+    return returnValue;
 }
 
-static JSValue js_object_set___proto__(JSContext *ctx, JSValueConst this_val,
-                                       JSValueConst proto)
+static JSValue jsObjectSetPrototype__(JSContext *context, JSValueConst thisValue,
+                                       JSValueConst prototype)
 {
-    if (JS_IsUndefined(this_val) || JS_IsNull(this_val))
-        return ctx->ThrowTypeErrorNotAnObject();
-    if (!JS_IsObject(proto) && !JS_IsNull(proto))
+    if (JS_IsUndefined(thisValue) || JS_IsNull(thisValue))
+        return context->ThrowTypeErrorNotAnObject();
+    if (!JS_IsObject(prototype) && !JS_IsNull(prototype))
         return JS_UNDEFINED;
-    if (JS_SetPrototypeInternal(ctx, this_val, proto, TRUE) < 0)
+    if (JS_SetPrototypeInternal(context, thisValue, prototype, TRUE) < 0)
         return JS_EXCEPTION;
     else
         return JS_UNDEFINED;
 }
 
-static JSValue js_object_isPrototypeOf(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv)
+static JSValue js_object_isPrototypeOf(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj, v1;
+    JSValue object, v1;
     JSValueConst v;
-    int res;
+    int result;
 
-    v = argv[0];
+    v = argumentValues[0];
     if (!JS_IsObject(v))
         return JS_FALSE;
-    obj = ctx->ToObject(this_val);
-    if (JS_IsException(obj))
+    object = context->ToObject(thisValue);
+    if (JS_IsException(object))
         return JS_EXCEPTION;
-    v1 = ctx->DupValue(v);
+    v1 = context->DupValue(v);
     for(;;) {
-        v1 = JS_GetPrototypeFree(ctx, v1);
+        v1 = JS_GetPrototypeFree(context, v1);
         if (JS_IsException(v1))
             goto exception;
         if (JS_IsNull(v1)) {
-            res = FALSE;
+            result = FALSE;
             break;
         }
-        if (JS_VALUE_GET_OBJ(obj) == JS_VALUE_GET_OBJ(v1)) {
-            res = TRUE;
+        if (JS_VALUE_GET_OBJ(object) == JS_VALUE_GET_OBJ(v1)) {
+            result = TRUE;
             break;
         }
         /* avoid infinite loop (possible with proxies) */
-        if (js_poll_interrupts(ctx))
+        if (jsPollInterrupts(context))
             goto exception;
     }
-    ctx->FreeValue(v1);
-    ctx->FreeValue(obj);
-    return ctx->NewBool(res);
+    context->FreeValue(v1);
+    context->FreeValue(object);
+    return context->NewBool(result);
 
 exception:
-    ctx->FreeValue(v1);
-    ctx->FreeValue(obj);
+    context->FreeValue(v1);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-static JSValue js_object_propertyIsEnumerable(JSContext *ctx, JSValueConst this_val,
-                                              int argc, JSValueConst *argv)
+static JSValue js_object_propertyIsEnumerable(JSContext *context, JSValueConst thisValue,
+                                              int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj = JS_UNDEFINED, res = JS_EXCEPTION;
-    JSAtom prop;
-    JSPropertyDescriptor desc;
-    int has_prop;
+    JSValue object = JS_UNDEFINED, result = JS_EXCEPTION;
+    JSAtom property;
+    JSPropertyDescriptor descriptor;
+    int hasProperty;
 
-    prop = ctx->ValueToAtom(argv[0]);
-    if (unlikely(prop == JS_ATOM_NULL))
+    property = context->ValueToAtom(argumentValues[0]);
+    if (unlikely(property == JS_ATOM_NULL))
         goto exception;
-    obj = ctx->ToObject(this_val);
-    if (JS_IsException(obj))
+    object = context->ToObject(thisValue);
+    if (JS_IsException(object))
         goto exception;
 
-    has_prop = JS_GetOwnPropertyInternal(ctx, &desc, JS_VALUE_GET_OBJ(obj), prop);
-    if (has_prop < 0)
+    hasProperty = JS_GetOwnPropertyInternal(context, &descriptor, JS_VALUE_GET_OBJ(object), property);
+    if (hasProperty < 0)
         goto exception;
-    if (has_prop) {
-        res = ctx->NewBool(desc.flags & JS_PROP_ENUMERABLE);
-        js_free_desc(ctx, &desc);
+    if (hasProperty) {
+        result = context->NewBool(descriptor.flags & JS_PROP_ENUMERABLE);
+        jsFreeDescriptor(context, &descriptor);
     } else {
-        res = JS_FALSE;
+        result = JS_FALSE;
     }
 
 exception:
-    ctx->FreeAtom(prop);
-    ctx->FreeValue(obj);
-    return res;
+    context->FreeAtom(property);
+    context->FreeValue(object);
+    return result;
 }
 
-static JSValue js_object___lookupGetter__(JSContext *ctx, JSValueConst this_val,
-                                          int argc, JSValueConst *argv, int setter)
+static JSValue js_object___lookupGetter__(JSContext *context, JSValueConst thisValue,
+                                          int argumentCount, JSValueConst *argumentValues, int setter)
 {
-    JSValue obj, res = JS_EXCEPTION;
-    JSAtom prop = JS_ATOM_NULL;
-    JSPropertyDescriptor desc;
-    int has_prop;
+    JSValue object, result = JS_EXCEPTION;
+    JSAtom property = JS_ATOM_NULL;
+    JSPropertyDescriptor descriptor;
+    int hasProperty;
 
-    obj = ctx->ToObject(this_val);
-    if (JS_IsException(obj))
+    object = context->ToObject(thisValue);
+    if (JS_IsException(object))
         goto exception;
-    prop = ctx->ValueToAtom(argv[0]);
-    if (unlikely(prop == JS_ATOM_NULL))
+    property = context->ValueToAtom(argumentValues[0]);
+    if (unlikely(property == JS_ATOM_NULL))
         goto exception;
 
     for (;;) {
-        has_prop = JS_GetOwnPropertyInternal(ctx, &desc, JS_VALUE_GET_OBJ(obj), prop);
-        if (has_prop < 0)
+        hasProperty = JS_GetOwnPropertyInternal(context, &descriptor, JS_VALUE_GET_OBJ(object), property);
+        if (hasProperty < 0)
             goto exception;
-        if (has_prop) {
-            if (desc.flags & JS_PROP_GETSET)
-                res = ctx->DupValue(setter ? desc.setter : desc.getter);
+        if (hasProperty) {
+            if (descriptor.flags & JS_PROP_GETSET)
+                result = context->DupValue(setter ? descriptor.setter : descriptor.getter);
             else
-                res = JS_UNDEFINED;
-            js_free_desc(ctx, &desc);
+                result = JS_UNDEFINED;
+            jsFreeDescriptor(context, &descriptor);
             break;
         }
-        obj = JS_GetPrototypeFree(ctx, obj);
-        if (JS_IsException(obj))
+        object = JS_GetPrototypeFree(context, object);
+        if (JS_IsException(object))
             goto exception;
-        if (JS_IsNull(obj)) {
-            res = JS_UNDEFINED;
+        if (JS_IsNull(object)) {
+            result = JS_UNDEFINED;
             break;
         }
         /* avoid infinite loop (possible with proxies) */
-        if (js_poll_interrupts(ctx))
+        if (jsPollInterrupts(context))
             goto exception;
     }
 
 exception:
-    ctx->FreeAtom(prop);
-    ctx->FreeValue(obj);
-    return res;
+    context->FreeAtom(property);
+    context->FreeValue(object);
+    return result;
 }
 
-const JSCFunctionListEntry js_object_funcs[] = {
-    JS_CFUNC_DEF("create", 2, js_object_create ),
+const JSCFunctionListEntry jsObjectFunctions[] = {
+    JS_CFUNC_DEF("create", 2, jsObjectCreate ),
     JS_CFUNC_MAGIC_DEF("getPrototypeOf", 1, js_object_getPrototypeOf, 0 ),
     JS_CFUNC_DEF("setPrototypeOf", 2, js_object_setPrototypeOf ),
     JS_CFUNC_MAGIC_DEF("defineProperty", 3, js_object_defineProperty, 0 ),
@@ -1141,31 +1141,31 @@ const JSCFunctionListEntry js_object_funcs[] = {
     JS_CFUNC_DEF("getOwnPropertyNames", 1, js_object_getOwnPropertyNames ),
     JS_CFUNC_DEF("getOwnPropertySymbols", 1, js_object_getOwnPropertySymbols ),
     JS_CFUNC_MAGIC_DEF("groupBy", 2, js_object_groupBy, 0 ),
-    JS_CFUNC_MAGIC_DEF("keys", 1, js_object_keys, JS_ITERATOR_KIND_KEY ),
-    JS_CFUNC_MAGIC_DEF("values", 1, js_object_keys, JS_ITERATOR_KIND_VALUE ),
-    JS_CFUNC_MAGIC_DEF("entries", 1, js_object_keys, JS_ITERATOR_KIND_KEY_AND_VALUE ),
+    JS_CFUNC_MAGIC_DEF("keys", 1, jsObjectKeys, JS_ITERATOR_KIND_KEY ),
+    JS_CFUNC_MAGIC_DEF("values", 1, jsObjectKeys, JS_ITERATOR_KIND_VALUE ),
+    JS_CFUNC_MAGIC_DEF("entries", 1, jsObjectKeys, JS_ITERATOR_KIND_KEY_AND_VALUE ),
     JS_CFUNC_MAGIC_DEF("isExtensible", 1, js_object_isExtensible, 0 ),
     JS_CFUNC_MAGIC_DEF("preventExtensions", 1, js_object_preventExtensions, 0 ),
     JS_CFUNC_MAGIC_DEF("getOwnPropertyDescriptor", 2, js_object_getOwnPropertyDescriptor, 0 ),
     JS_CFUNC_DEF("getOwnPropertyDescriptors", 1, js_object_getOwnPropertyDescriptors ),
-    JS_CFUNC_DEF("is", 2, js_object_is ),
-    JS_CFUNC_DEF("assign", 2, js_object_assign ),
-    JS_CFUNC_MAGIC_DEF("seal", 1, js_object_seal, 0 ),
-    JS_CFUNC_MAGIC_DEF("freeze", 1, js_object_seal, 1 ),
+    JS_CFUNC_DEF("is", 2, jsObjectIs ),
+    JS_CFUNC_DEF("assign", 2, jsObjectAssign ),
+    JS_CFUNC_MAGIC_DEF("seal", 1, jsObjectSeal, 0 ),
+    JS_CFUNC_MAGIC_DEF("freeze", 1, jsObjectSeal, 1 ),
     JS_CFUNC_MAGIC_DEF("isSealed", 1, js_object_isSealed, 0 ),
     JS_CFUNC_MAGIC_DEF("isFrozen", 1, js_object_isSealed, 1 ),
     JS_CFUNC_DEF("fromEntries", 1, js_object_fromEntries ),
     JS_CFUNC_DEF("hasOwn", 2, js_object_hasOwn ),
 };
 
-const JSCFunctionListEntry js_object_proto_funcs[] = {
+const JSCFunctionListEntry jsObjectPrototypeFunctions[] = {
     JS_CFUNC_DEF("toString", 0, js_object_toString ),
     JS_CFUNC_DEF("toLocaleString", 0, js_object_toLocaleString ),
     JS_CFUNC_DEF("valueOf", 0, js_object_valueOf ),
     JS_CFUNC_DEF("hasOwnProperty", 1, js_object_hasOwnProperty ),
     JS_CFUNC_DEF("isPrototypeOf", 1, js_object_isPrototypeOf ),
     JS_CFUNC_DEF("propertyIsEnumerable", 1, js_object_propertyIsEnumerable ),
-    JS_CGETSET_DEF("__proto__", js_object_get___proto__, js_object_set___proto__ ),
+    JS_CGETSET_DEF("__proto__", jsObjectGetPrototype__, jsObjectSetPrototype__ ),
     JS_CFUNC_MAGIC_DEF("__defineGetter__", 2, js_object___defineGetter__, 0 ),
     JS_CFUNC_MAGIC_DEF("__defineSetter__", 2, js_object___defineGetter__, 1 ),
     JS_CFUNC_MAGIC_DEF("__lookupGetter__", 1, js_object___lookupGetter__, 0 ),

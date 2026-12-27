@@ -10,29 +10,29 @@
 
 /* Number */
 
-JSValue js_number_constructor(JSContext *ctx, JSValueConst new_target,
-                                     int argc, JSValueConst *argv)
+JSValue jsNumberConstructor(JSContext *context, JSValueConst new_target,
+                                     int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue val, obj;
-    if (argc == 0) {
-        val = ctx->NewInt32(0);
+    JSValue value, object;
+    if (argumentCount == 0) {
+        value = context->NewInt32(0);
     } else {
-        val = JS_ToNumeric(ctx, argv[0]);
-        if (JS_IsException(val))
-            return val;
-        switch(val.tag()) {
+        value = JS_ToNumeric(context, argumentValues[0]);
+        if (JS_IsException(value))
+            return value;
+        switch(value.tag()) {
         case JS_TAG_SHORT_BIG_INT:
-            val = ctx->NewInt64(val.as_short_big_int());
-            if (JS_IsException(val))
-                return val;
+            value = context->NewInt64(value.asShortBigInt());
+            if (JS_IsException(value))
+                return value;
             break;
         case JS_TAG_BIG_INT:
             {
-                JSBigInt *p = (JSBigInt *)val.as_ptr();
+                JSBigInt *p = (JSBigInt *)value.asPointer();
                 double d;
-                d = js_bigint_to_float64(ctx, p);
-                ctx->FreeValue(val);
-                val = ctx->NewFloat64(d);
+                d = jsBigintToFloat64(context, p);
+                context->FreeValue(value);
+                value = context->NewFloat64(d);
             }
             break;
         default:
@@ -40,71 +40,71 @@ JSValue js_number_constructor(JSContext *ctx, JSValueConst new_target,
         }
     }
     if (!JS_IsUndefined(new_target)) {
-        obj = ctx->CreateFromConstructor(new_target, JS_CLASS_NUMBER);
-        if (!JS_IsException(obj))
-            JS_SetObjectData(ctx, obj, val);
-        return obj;
+        object = context->CreateFromConstructor(new_target, JS_CLASS_NUMBER);
+        if (!JS_IsException(object))
+            JS_SetObjectData(context, object, value);
+        return object;
     } else {
-        return val;
+        return value;
     }
 }
 
 #if 0
-static JSValue js_number___toInteger(JSContext *ctx, JSValueConst this_val,
-                                     int argc, JSValueConst *argv)
+static JSValue js_number___toInteger(JSContext *context, JSValueConst thisValue,
+                                     int argumentCount, JSValueConst *argumentValues)
 {
-    return JS_ToIntegerFree(ctx, ctx->DupValue(argv[0]));
+    return JS_ToIntegerFree(context, context->DupValue(argumentValues[0]));
 }
 
-static JSValue js_number___toLength(JSContext *ctx, JSValueConst this_val,
-                                    int argc, JSValueConst *argv)
+static JSValue js_number___toLength(JSContext *context, JSValueConst thisValue,
+                                    int argumentCount, JSValueConst *argumentValues)
 {
     int64_t v;
-    if (JS_ToLengthFree(ctx, &v, ctx->DupValue(argv[0])))
+    if (JS_ToLengthFree(context, &v, context->DupValue(argumentValues[0])))
         return JS_EXCEPTION;
-    return ctx->NewInt64(v);
+    return context->NewInt64(v);
 }
 #endif
 
-static JSValue js_number_isNaN(JSContext *ctx, JSValueConst this_val,
-                               int argc, JSValueConst *argv)
+static JSValue js_number_isNaN(JSContext *context, JSValueConst thisValue,
+                               int argumentCount, JSValueConst *argumentValues)
 {
-    if (!JS_IsNumber(argv[0]))
+    if (!JS_IsNumber(argumentValues[0]))
         return JS_FALSE;
-    return js_global_isNaN(ctx, this_val, argc, argv);
+    return js_global_isNaN(context, thisValue, argumentCount, argumentValues);
 }
 
-static JSValue js_number_isFinite(JSContext *ctx, JSValueConst this_val,
-                                  int argc, JSValueConst *argv)
+static JSValue js_number_isFinite(JSContext *context, JSValueConst thisValue,
+                                  int argumentCount, JSValueConst *argumentValues)
 {
-    if (!JS_IsNumber(argv[0]))
+    if (!JS_IsNumber(argumentValues[0]))
         return JS_FALSE;
-    return js_global_isFinite(ctx, this_val, argc, argv);
+    return js_global_isFinite(context, thisValue, argumentCount, argumentValues);
 }
 
-static JSValue js_number_isInteger(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv)
+static JSValue js_number_isInteger(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues)
 {
-    int ret;
-    ret = JS_NumberIsInteger(ctx, argv[0]);
-    if (ret < 0)
+    int returnValue;
+    returnValue = JS_NumberIsInteger(context, argumentValues[0]);
+    if (returnValue < 0)
         return JS_EXCEPTION;
     else
-        return ctx->NewBool(ret);
+        return context->NewBool(returnValue);
 }
 
-static JSValue js_number_isSafeInteger(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv)
+static JSValue js_number_isSafeInteger(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues)
 {
     double d;
-    if (!JS_IsNumber(argv[0]))
+    if (!JS_IsNumber(argumentValues[0]))
         return JS_FALSE;
-    if (unlikely(ctx->ToFloat64(&d, argv[0])))
+    if (unlikely(context->ToFloat64(&d, argumentValues[0])))
         return JS_EXCEPTION;
-    return ctx->NewBool(is_safe_integer(d));
+    return context->NewBool(isSafeInteger(d));
 }
 
-const JSCFunctionListEntry js_number_funcs[] = {
+const JSCFunctionListEntry jsNumberFunctions[] = {
     /* global ParseInt and parseFloat should be defined already or delayed */
     JS_ALIAS_BASE_DEF("parseInt", "parseInt", 0 ),
     JS_ALIAS_BASE_DEF("parseFloat", "parseFloat", 0 ),
@@ -124,156 +124,156 @@ const JSCFunctionListEntry js_number_funcs[] = {
     //JS_CFUNC_DEF("__toLength", 1, js_number___toLength ),
 };
 
-static JSValue js_thisNumberValue(JSContext *ctx, JSValueConst this_val)
+static JSValue js_thisNumberValue(JSContext *context, JSValueConst thisValue)
 {
-    if (JS_IsNumber(this_val))
-        return ctx->DupValue(this_val);
+    if (JS_IsNumber(thisValue))
+        return context->DupValue(thisValue);
 
-    if (this_val.tag() == JS_TAG_OBJECT) {
-        JSObject *p = JS_VALUE_GET_OBJ(this_val);
+    if (thisValue.tag() == JS_TAG_OBJECT) {
+        JSObject *p = JS_VALUE_GET_OBJ(thisValue);
         if (p->class_id == JS_CLASS_NUMBER) {
-            if (JS_IsNumber(p->u.object_data))
-                return ctx->DupValue(p->u.object_data);
+            if (JS_IsNumber(p->u.objectData))
+                return context->DupValue(p->u.objectData);
         }
     }
-    return ctx->ThrowTypeError("not a number");
+    return context->ThrowTypeError("not a number");
 }
 
-static JSValue js_number_valueOf(JSContext *ctx, JSValueConst this_val,
-                                 int argc, JSValueConst *argv)
+static JSValue js_number_valueOf(JSContext *context, JSValueConst thisValue,
+                                 int argumentCount, JSValueConst *argumentValues)
 {
-    return js_thisNumberValue(ctx, this_val);
+    return js_thisNumberValue(context, thisValue);
 }
 
-int js_get_radix(JSContext *ctx, JSValueConst val)
+int jsGetRadix(JSContext *context, JSValueConst value)
 {
     int radix;
-    if (ctx->ToInt32Sat(&radix, val))
+    if (context->ToInt32Sat(&radix, value))
         return -1;
     if (radix < 2 || radix > 36) {
-        ctx->ThrowRangeError("radix must be between 2 and 36");
+        context->ThrowRangeError("radix must be between 2 and 36");
         return -1;
     }
     return radix;
 }
 
-static JSValue js_number_toString(JSContext *ctx, JSValueConst this_val,
-                                  int argc, JSValueConst *argv, int magic)
+static JSValue js_number_toString(JSContext *context, JSValueConst thisValue,
+                                  int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    JSValue val;
+    JSValue value;
     int base, flags;
     double d;
 
-    val = js_thisNumberValue(ctx, this_val);
-    if (JS_IsException(val))
-        return val;
-    if (magic && ctx->locale_callbacks && ctx->locale_callbacks->number_toLocaleString) {
-        JSValue ret;
-        ret = ctx->locale_callbacks->number_toLocaleString(ctx, val, argc, argv);
-        ctx->FreeValue(val);
-        return ret;
-    } else if (magic || JS_IsUndefined(argv[0])) {
+    value = js_thisNumberValue(context, thisValue);
+    if (JS_IsException(value))
+        return value;
+    if (magic && context->localeCallbacks && context->localeCallbacks->number_toLocaleString) {
+        JSValue returnValue;
+        returnValue = context->localeCallbacks->number_toLocaleString(context, value, argumentCount, argumentValues);
+        context->FreeValue(value);
+        return returnValue;
+    } else if (magic || JS_IsUndefined(argumentValues[0])) {
         base = 10;
     } else {
-        base = js_get_radix(ctx, argv[0]);
+        base = jsGetRadix(context, argumentValues[0]);
         if (base < 0)
             goto fail;
     }
-    if (val.tag() == JS_TAG_INT) {
+    if (value.tag() == JS_TAG_INT) {
         char buf1[70];
-        int len;
-        len = i64toa_radix(buf1, val.as_int(), base);
-        return js_new_string8_len(ctx, buf1, len);
+        int length;
+        length = i64toaRadix(buf1, value.as_int(), base);
+        return jsNewString8Length(context, buf1, length);
     }
-    if (JS_ToFloat64Free(ctx, &d, val))
+    if (JS_ToFloat64Free(context, &d, value))
         return JS_EXCEPTION;
     flags = JS_DTOA_FORMAT_FREE;
     if (base != 10)
         flags |= JS_DTOA_EXP_DISABLED;
-    return js_dtoa2(ctx, d, base, 0, flags);
+    return jsDtoa2(context, d, base, 0, flags);
  fail:
-    ctx->FreeValue(val);
+    context->FreeValue(value);
     return JS_EXCEPTION;
 }
 
-static JSValue js_number_toFixed(JSContext *ctx, JSValueConst this_val,
-                                 int argc, JSValueConst *argv)
+static JSValue js_number_toFixed(JSContext *context, JSValueConst thisValue,
+                                 int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue val;
+    JSValue value;
     int f, flags;
     double d;
 
-    val = js_thisNumberValue(ctx, this_val);
-    if (JS_IsException(val))
-        return val;
-    if (JS_ToFloat64Free(ctx, &d, val))
+    value = js_thisNumberValue(context, thisValue);
+    if (JS_IsException(value))
+        return value;
+    if (JS_ToFloat64Free(context, &d, value))
         return JS_EXCEPTION;
-    if (ctx->ToInt32Sat(&f, argv[0]))
+    if (context->ToInt32Sat(&f, argumentValues[0]))
         return JS_EXCEPTION;
     if (f < 0 || f > 100)
-        return ctx->ThrowRangeError("invalid number of digits");
+        return context->ThrowRangeError("invalid number of digits");
     if (fabs(d) >= 1e21)
         flags = JS_DTOA_FORMAT_FREE;
     else
         flags = JS_DTOA_FORMAT_FRAC;
-    return js_dtoa2(ctx, d, 10, f, flags);
+    return jsDtoa2(context, d, 10, f, flags);
 }
 
-static JSValue js_number_toExponential(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv)
+static JSValue js_number_toExponential(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue val;
+    JSValue value;
     int f, flags;
     double d;
 
-    val = js_thisNumberValue(ctx, this_val);
-    if (JS_IsException(val))
-        return val;
-    if (JS_ToFloat64Free(ctx, &d, val))
+    value = js_thisNumberValue(context, thisValue);
+    if (JS_IsException(value))
+        return value;
+    if (JS_ToFloat64Free(context, &d, value))
         return JS_EXCEPTION;
-    if (ctx->ToInt32Sat(&f, argv[0]))
+    if (context->ToInt32Sat(&f, argumentValues[0]))
         return JS_EXCEPTION;
     if (!isfinite(d)) {
-        return JS_ToStringFree(ctx,  __JS_NewFloat64(ctx, d));
+        return JS_ToStringFree(context,  __JS_NewFloat64(context, d));
     }
-    if (JS_IsUndefined(argv[0])) {
+    if (JS_IsUndefined(argumentValues[0])) {
         flags = JS_DTOA_FORMAT_FREE;
         f = 0;
     } else {
         if (f < 0 || f > 100)
-            return ctx->ThrowRangeError("invalid number of digits");
+            return context->ThrowRangeError("invalid number of digits");
         f++;
         flags = JS_DTOA_FORMAT_FIXED;
     }
-    return js_dtoa2(ctx, d, 10, f, flags | JS_DTOA_EXP_ENABLED);
+    return jsDtoa2(context, d, 10, f, flags | JS_DTOA_EXP_ENABLED);
 }
 
-static JSValue js_number_toPrecision(JSContext *ctx, JSValueConst this_val,
-                                     int argc, JSValueConst *argv)
+static JSValue js_number_toPrecision(JSContext *context, JSValueConst thisValue,
+                                     int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue val;
+    JSValue value;
     int p;
     double d;
 
-    val = js_thisNumberValue(ctx, this_val);
-    if (JS_IsException(val))
-        return val;
-    if (JS_ToFloat64Free(ctx, &d, val))
+    value = js_thisNumberValue(context, thisValue);
+    if (JS_IsException(value))
+        return value;
+    if (JS_ToFloat64Free(context, &d, value))
         return JS_EXCEPTION;
-    if (JS_IsUndefined(argv[0]))
+    if (JS_IsUndefined(argumentValues[0]))
         goto to_string;
-    if (ctx->ToInt32Sat(&p, argv[0]))
+    if (context->ToInt32Sat(&p, argumentValues[0]))
         return JS_EXCEPTION;
     if (!isfinite(d)) {
     to_string:
-        return JS_ToStringFree(ctx,  __JS_NewFloat64(ctx, d));
+        return JS_ToStringFree(context,  __JS_NewFloat64(context, d));
     }
     if (p < 1 || p > 100)
-        return ctx->ThrowRangeError("invalid number of digits");
-    return js_dtoa2(ctx, d, 10, p, JS_DTOA_FORMAT_FIXED);
+        return context->ThrowRangeError("invalid number of digits");
+    return jsDtoa2(context, d, 10, p, JS_DTOA_FORMAT_FIXED);
 }
 
-const JSCFunctionListEntry js_number_proto_funcs[] = {
+const JSCFunctionListEntry jsNumberPrototypeFunctions[] = {
     JS_CFUNC_DEF("toExponential", 1, js_number_toExponential ),
     JS_CFUNC_DEF("toFixed", 1, js_number_toFixed ),
     JS_CFUNC_DEF("toPrecision", 1, js_number_toPrecision ),
@@ -282,96 +282,96 @@ const JSCFunctionListEntry js_number_proto_funcs[] = {
     JS_CFUNC_DEF("valueOf", 0, js_number_valueOf ),
 };
 
-JSValue js_parseInt(JSContext *ctx, JSValueConst this_val,
-                           int argc, JSValueConst *argv)
+JSValue js_parseInt(JSContext *context, JSValueConst thisValue,
+                           int argumentCount, JSValueConst *argumentValues)
 {
     const char *str, *p;
     int radix, flags;
-    JSValue ret;
+    JSValue returnValue;
 
-    str = ctx->ToCString(argv[0]);
+    str = context->ToCString(argumentValues[0]);
     if (!str)
         return JS_EXCEPTION;
-    if (ctx->ToInt32(&radix, argv[1])) {
-        ctx->FreeCString(str);
+    if (context->ToInt32(&radix, argumentValues[1])) {
+        context->FreeCString(str);
         return JS_EXCEPTION;
     }
     if (radix != 0 && (radix < 2 || radix > 36)) {
-        ret = JS_NAN;
+        returnValue = JS_NAN;
     } else {
         p = str;
-        p += skip_spaces(p);
+        p += skipSpaces(p);
         flags = ATOD_INT_ONLY | ATOD_ACCEPT_PREFIX_AFTER_SIGN;
-        ret = js_atof(ctx, p, NULL, radix, flags);
+        returnValue = jsAtof(context, p, NULL, radix, flags);
     }
-    ctx->FreeCString(str);
-    return ret;
+    context->FreeCString(str);
+    return returnValue;
 }
 
-JSValue js_parseFloat(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv)
+JSValue js_parseFloat(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues)
 {
     const char *str, *p;
-    JSValue ret;
+    JSValue returnValue;
 
-    str = ctx->ToCString(argv[0]);
+    str = context->ToCString(argumentValues[0]);
     if (!str)
         return JS_EXCEPTION;
     p = str;
-    p += skip_spaces(p);
-    ret = js_atof(ctx, p, NULL, 10, 0);
-    ctx->FreeCString(str);
-    return ret;
+    p += skipSpaces(p);
+    returnValue = jsAtof(context, p, NULL, 10, 0);
+    context->FreeCString(str);
+    return returnValue;
 }
 
 /* Boolean */
-JSValue js_boolean_constructor(JSContext *ctx, JSValueConst new_target,
-                                     int argc, JSValueConst *argv)
+JSValue jsBooleanConstructor(JSContext *context, JSValueConst new_target,
+                                     int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue val, obj;
-    val = ctx->NewBool(ctx->ToBool(argv[0]));
+    JSValue value, object;
+    value = context->NewBool(context->ToBool(argumentValues[0]));
     if (!JS_IsUndefined(new_target)) {
-        obj = ctx->CreateFromConstructor(new_target, JS_CLASS_BOOLEAN);
-        if (!JS_IsException(obj))
-            JS_SetObjectData(ctx, obj, val);
-        return obj;
+        object = context->CreateFromConstructor(new_target, JS_CLASS_BOOLEAN);
+        if (!JS_IsException(object))
+            JS_SetObjectData(context, object, value);
+        return object;
     } else {
-        return val;
+        return value;
     }
 }
 
-static JSValue js_thisBooleanValue(JSContext *ctx, JSValueConst this_val)
+static JSValue js_thisBooleanValue(JSContext *context, JSValueConst thisValue)
 {
-    if (this_val.tag() == JS_TAG_BOOL)
-        return ctx->DupValue(this_val);
+    if (thisValue.tag() == JS_TAG_BOOL)
+        return context->DupValue(thisValue);
 
-    if (this_val.tag() == JS_TAG_OBJECT) {
-        JSObject *p = JS_VALUE_GET_OBJ(this_val);
+    if (thisValue.tag() == JS_TAG_OBJECT) {
+        JSObject *p = JS_VALUE_GET_OBJ(thisValue);
         if (p->class_id == JS_CLASS_BOOLEAN) {
-            if (p->u.object_data.tag() == JS_TAG_BOOL)
-                return p->u.object_data;
+            if (p->u.objectData.tag() == JS_TAG_BOOL)
+                return p->u.objectData;
         }
     }
-    return ctx->ThrowTypeError("not a boolean");
+    return context->ThrowTypeError("not a boolean");
 }
 
-static JSValue js_boolean_toString(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv)
+static JSValue js_boolean_toString(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue val = js_thisBooleanValue(ctx, this_val);
-    if (JS_IsException(val))
-        return val;
-    return ctx->AtomToString(val.as_bool() ?
+    JSValue value = js_thisBooleanValue(context, thisValue);
+    if (JS_IsException(value))
+        return value;
+    return context->AtomToString(value.asBool() ?
                        JS_ATOM_true : JS_ATOM_false);
 }
 
-static JSValue js_boolean_valueOf(JSContext *ctx, JSValueConst this_val,
-                                  int argc, JSValueConst *argv)
+static JSValue js_boolean_valueOf(JSContext *context, JSValueConst thisValue,
+                                  int argumentCount, JSValueConst *argumentValues)
 {
-    return js_thisBooleanValue(ctx, this_val);
+    return js_thisBooleanValue(context, thisValue);
 }
 
-const JSCFunctionListEntry js_boolean_proto_funcs[] = {
+const JSCFunctionListEntry jsBooleanPrototypeFunctions[] = {
     JS_CFUNC_DEF("toString", 0, js_boolean_toString ),
     JS_CFUNC_DEF("valueOf", 0, js_boolean_valueOf ),
 };

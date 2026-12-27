@@ -9,225 +9,225 @@
 #include "../internal.h"
 
 /* forward declarations */
-static void js_proxy_finalizer(JSRuntime *rt, JSValue val);
-static void js_proxy_mark(JSRuntime *rt, JSValueConst val,
-                                JS_MarkFunc *mark_func);
-JS_FWD_STATIC_CONST JSClassExoticMethods js_proxy_exotic_methods;
+static void jsProxyFinalizer(JSRuntime *runtime, JSValue value);
+static void jsProxyMark(JSRuntime *runtime, JSValueConst value,
+                                JS_MarkFunc *markFunction);
+JS_FWD_STATIC_CONST JSClassExoticMethods jsProxyExoticMethods;
 
 /* Reflect */
 
-static JSValue js_reflect_apply(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv)
+static JSValue jsReflectApply(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues)
 {
-    return js_function_apply(ctx, argv[0], max_int(0, argc - 1), argv + 1, 2);
+    return jsFunctionApply(context, argumentValues[0], maximumInt(0, argumentCount - 1), argumentValues + 1, 2);
 }
 
-static JSValue js_reflect_construct(JSContext *ctx, JSValueConst this_val,
-                                    int argc, JSValueConst *argv)
+static JSValue jsReflectConstruct(JSContext *context, JSValueConst thisValue,
+                                    int argumentCount, JSValueConst *argumentValues)
 {
-    JSValueConst func, array_arg, new_target;
-    JSValue *tab, ret;
-    uint32_t len;
+    JSValueConst func, arrayArgument, new_target;
+    JSValue *tab, returnValue;
+    uint32_t length;
 
-    func = argv[0];
-    array_arg = argv[1];
-    if (argc > 2) {
-        new_target = argv[2];
-        if (!JS_IsConstructor(ctx, new_target))
-            return ctx->ThrowTypeErrorNotAConstructor(new_target);
+    func = argumentValues[0];
+    arrayArgument = argumentValues[1];
+    if (argumentCount > 2) {
+        new_target = argumentValues[2];
+        if (!JS_IsConstructor(context, new_target))
+            return context->ThrowTypeErrorNotAConstructor(new_target);
     } else {
         new_target = func;
     }
-    tab = build_arg_list(ctx, &len, array_arg);
+    tab = buildArgumentList(context, &length, arrayArgument);
     if (!tab)
         return JS_EXCEPTION;
-    ret = ctx->CallConstructor2(func, new_target, len, (JSValueConst *)tab);
-    free_arg_list(ctx, tab, len);
-    return ret;
+    returnValue = context->CallConstructor2(func, new_target, length, (JSValueConst *)tab);
+    freeArgumentList(context, tab, length);
+    return returnValue;
 }
 
-static JSValue js_reflect_deleteProperty(JSContext *ctx, JSValueConst this_val,
-                                         int argc, JSValueConst *argv)
+static JSValue js_reflect_deleteProperty(JSContext *context, JSValueConst thisValue,
+                                         int argumentCount, JSValueConst *argumentValues)
 {
-    JSValueConst obj;
+    JSValueConst object;
     JSAtom atom;
-    int ret;
+    int returnValue;
 
-    obj = argv[0];
-    if (obj.tag() != JS_TAG_OBJECT)
-        return ctx->ThrowTypeErrorNotAnObject();
-    atom = ctx->ValueToAtom(argv[1]);
+    object = argumentValues[0];
+    if (object.tag() != JS_TAG_OBJECT)
+        return context->ThrowTypeErrorNotAnObject();
+    atom = context->ValueToAtom(argumentValues[1]);
     if (unlikely(atom == JS_ATOM_NULL))
         return JS_EXCEPTION;
-    ret = ctx->DeleteProperty(obj, atom, 0);
-    ctx->FreeAtom(atom);
-    if (ret < 0)
+    returnValue = context->DeleteProperty(object, atom, 0);
+    context->FreeAtom(atom);
+    if (returnValue < 0)
         return JS_EXCEPTION;
     else
-        return ctx->NewBool(ret);
+        return context->NewBool(returnValue);
 }
 
-static JSValue js_reflect_get(JSContext *ctx, JSValueConst this_val,
-                              int argc, JSValueConst *argv)
+static JSValue jsReflectGet(JSContext *context, JSValueConst thisValue,
+                              int argumentCount, JSValueConst *argumentValues)
 {
-    JSValueConst obj, prop, receiver;
+    JSValueConst object, property, receiver;
     JSAtom atom;
-    JSValue ret;
+    JSValue returnValue;
 
-    obj = argv[0];
-    prop = argv[1];
-    if (obj.tag() != JS_TAG_OBJECT)
-        return ctx->ThrowTypeErrorNotAnObject();
-    if (argc > 2)
-        receiver = argv[2];
+    object = argumentValues[0];
+    property = argumentValues[1];
+    if (object.tag() != JS_TAG_OBJECT)
+        return context->ThrowTypeErrorNotAnObject();
+    if (argumentCount > 2)
+        receiver = argumentValues[2];
     else
-        receiver = obj;
-    atom = ctx->ValueToAtom(prop);
+        receiver = object;
+    atom = context->ValueToAtom(property);
     if (unlikely(atom == JS_ATOM_NULL))
         return JS_EXCEPTION;
-    ret = ctx->GetPropertyInternal(obj, atom, receiver, FALSE);
-    ctx->FreeAtom(atom);
-    return ret;
+    returnValue = context->GetPropertyInternal(object, atom, receiver, FALSE);
+    context->FreeAtom(atom);
+    return returnValue;
 }
 
-static JSValue js_reflect_has(JSContext *ctx, JSValueConst this_val,
-                              int argc, JSValueConst *argv)
+static JSValue jsReflectHas(JSContext *context, JSValueConst thisValue,
+                              int argumentCount, JSValueConst *argumentValues)
 {
-    JSValueConst obj, prop;
+    JSValueConst object, property;
     JSAtom atom;
-    int ret;
+    int returnValue;
 
-    obj = argv[0];
-    prop = argv[1];
-    if (obj.tag() != JS_TAG_OBJECT)
-        return ctx->ThrowTypeErrorNotAnObject();
-    atom = ctx->ValueToAtom(prop);
+    object = argumentValues[0];
+    property = argumentValues[1];
+    if (object.tag() != JS_TAG_OBJECT)
+        return context->ThrowTypeErrorNotAnObject();
+    atom = context->ValueToAtom(property);
     if (unlikely(atom == JS_ATOM_NULL))
         return JS_EXCEPTION;
-    ret = ctx->HasProperty(obj, atom);
-    ctx->FreeAtom(atom);
-    if (ret < 0)
+    returnValue = context->HasProperty(object, atom);
+    context->FreeAtom(atom);
+    if (returnValue < 0)
         return JS_EXCEPTION;
     else
-        return ctx->NewBool(ret);
+        return context->NewBool(returnValue);
 }
 
-static JSValue js_reflect_set(JSContext *ctx, JSValueConst this_val,
-                              int argc, JSValueConst *argv)
+static JSValue jsReflectSet(JSContext *context, JSValueConst thisValue,
+                              int argumentCount, JSValueConst *argumentValues)
 {
-    JSValueConst obj, prop, val, receiver;
-    int ret;
+    JSValueConst object, property, value, receiver;
+    int returnValue;
     JSAtom atom;
 
-    obj = argv[0];
-    prop = argv[1];
-    val = argv[2];
-    if (argc > 3)
-        receiver = argv[3];
+    object = argumentValues[0];
+    property = argumentValues[1];
+    value = argumentValues[2];
+    if (argumentCount > 3)
+        receiver = argumentValues[3];
     else
-        receiver = obj;
-    if (obj.tag() != JS_TAG_OBJECT)
-        return ctx->ThrowTypeErrorNotAnObject();
-    atom = ctx->ValueToAtom(prop);
+        receiver = object;
+    if (object.tag() != JS_TAG_OBJECT)
+        return context->ThrowTypeErrorNotAnObject();
+    atom = context->ValueToAtom(property);
     if (unlikely(atom == JS_ATOM_NULL))
         return JS_EXCEPTION;
-    ret = ctx->SetPropertyInternal(obj, atom,
-                                 ctx->DupValue(val), receiver, 0);
-    ctx->FreeAtom(atom);
-    if (ret < 0)
+    returnValue = context->SetPropertyInternal(object, atom,
+                                 context->DupValue(value), receiver, 0);
+    context->FreeAtom(atom);
+    if (returnValue < 0)
         return JS_EXCEPTION;
     else
-        return ctx->NewBool(ret);
+        return context->NewBool(returnValue);
 }
 
-static JSValue js_reflect_setPrototypeOf(JSContext *ctx, JSValueConst this_val,
-                                         int argc, JSValueConst *argv)
+static JSValue js_reflect_setPrototypeOf(JSContext *context, JSValueConst thisValue,
+                                         int argumentCount, JSValueConst *argumentValues)
 {
-    int ret;
-    ret = JS_SetPrototypeInternal(ctx, argv[0], argv[1], FALSE);
-    if (ret < 0)
+    int returnValue;
+    returnValue = JS_SetPrototypeInternal(context, argumentValues[0], argumentValues[1], FALSE);
+    if (returnValue < 0)
         return JS_EXCEPTION;
     else
-        return ctx->NewBool(ret);
+        return context->NewBool(returnValue);
 }
 
-static JSValue js_reflect_ownKeys(JSContext *ctx, JSValueConst this_val,
-                                  int argc, JSValueConst *argv)
+static JSValue js_reflect_ownKeys(JSContext *context, JSValueConst thisValue,
+                                  int argumentCount, JSValueConst *argumentValues)
 {
-    if (argv[0].tag() != JS_TAG_OBJECT)
-        return ctx->ThrowTypeErrorNotAnObject();
-    return JS_GetOwnPropertyNames2(ctx, argv[0],
+    if (argumentValues[0].tag() != JS_TAG_OBJECT)
+        return context->ThrowTypeErrorNotAnObject();
+    return JS_GetOwnPropertyNames2(context, argumentValues[0],
                                    JS_GPN_STRING_MASK | JS_GPN_SYMBOL_MASK,
                                    JS_ITERATOR_KIND_KEY);
 }
 
-static const JSCFunctionListEntry js_reflect_funcs[] = {
-    JS_CFUNC_DEF("apply", 3, js_reflect_apply ),
-    JS_CFUNC_DEF("construct", 2, js_reflect_construct ),
+static const JSCFunctionListEntry jsReflectFunctions[] = {
+    JS_CFUNC_DEF("apply", 3, jsReflectApply ),
+    JS_CFUNC_DEF("construct", 2, jsReflectConstruct ),
     JS_CFUNC_MAGIC_DEF("defineProperty", 3, js_object_defineProperty, 1 ),
     JS_CFUNC_DEF("deleteProperty", 2, js_reflect_deleteProperty ),
-    JS_CFUNC_DEF("get", 2, js_reflect_get ),
+    JS_CFUNC_DEF("get", 2, jsReflectGet ),
     JS_CFUNC_MAGIC_DEF("getOwnPropertyDescriptor", 2, js_object_getOwnPropertyDescriptor, 1 ),
     JS_CFUNC_MAGIC_DEF("getPrototypeOf", 1, js_object_getPrototypeOf, 1 ),
-    JS_CFUNC_DEF("has", 2, js_reflect_has ),
+    JS_CFUNC_DEF("has", 2, jsReflectHas ),
     JS_CFUNC_MAGIC_DEF("isExtensible", 1, js_object_isExtensible, 1 ),
     JS_CFUNC_DEF("ownKeys", 1, js_reflect_ownKeys ),
     JS_CFUNC_MAGIC_DEF("preventExtensions", 1, js_object_preventExtensions, 1 ),
-    JS_CFUNC_DEF("set", 3, js_reflect_set ),
+    JS_CFUNC_DEF("set", 3, jsReflectSet ),
     JS_CFUNC_DEF("setPrototypeOf", 2, js_reflect_setPrototypeOf ),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Reflect", JS_PROP_CONFIGURABLE ),
 };
 
-const JSCFunctionListEntry js_reflect_obj[] = {
-    JS_OBJECT_DEF("Reflect", js_reflect_funcs, countof(js_reflect_funcs), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE ),
+const JSCFunctionListEntry jsReflectObject[] = {
+    JS_OBJECT_DEF("Reflect", jsReflectFunctions, countof(jsReflectFunctions), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE ),
 };
 
 /* Proxy */
 
-static void js_proxy_finalizer(JSRuntime *rt, JSValue val)
+static void jsProxyFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSProxyData *s = (JSProxyData *)JS_GetOpaque(val, JS_CLASS_PROXY);
+    JSProxyData *s = (JSProxyData *)JS_GetOpaque(value, JS_CLASS_PROXY);
     if (s) {
-        rt->FreeValue(s->target);
-        rt->FreeValue(s->handler);
-        rt->Free(s);
+        runtime->FreeValue(s->target);
+        runtime->FreeValue(s->handler);
+        runtime->Free(s);
     }
 }
 
-static void js_proxy_mark(JSRuntime *rt, JSValueConst val,
-                          JS_MarkFunc *mark_func)
+static void jsProxyMark(JSRuntime *runtime, JSValueConst value,
+                          JS_MarkFunc *markFunction)
 {
-    JSProxyData *s = (JSProxyData *)JS_GetOpaque(val, JS_CLASS_PROXY);
+    JSProxyData *s = (JSProxyData *)JS_GetOpaque(value, JS_CLASS_PROXY);
     if (s) {
-        rt->MarkValue(s->target, mark_func);
-        rt->MarkValue(s->handler, mark_func);
+        runtime->MarkValue(s->target, markFunction);
+        runtime->MarkValue(s->handler, markFunction);
     }
 }
 
 JSValue JSContext::ThrowTypeErrorRevokedProxy()
 {
-    JSContext *ctx = this;
-    return ctx->ThrowTypeError("revoked proxy");
+    JSContext *context = this;
+    return context->ThrowTypeError("revoked proxy");
 }
 
-static JSProxyData *get_proxy_method(JSContext *ctx, JSValue *pmethod,
-                                     JSValueConst obj, JSAtom name)
+static JSProxyData *getProxyMethod(JSContext *context, JSValue *pmethod,
+                                     JSValueConst object, JSAtom name)
 {
-    JSProxyData *s = (JSProxyData *)JS_GetOpaque(obj, JS_CLASS_PROXY);
+    JSProxyData *s = (JSProxyData *)JS_GetOpaque(object, JS_CLASS_PROXY);
     JSValue method;
 
     /* safer to test recursion in all proxy methods */
-    if (ctx->rt->CheckStackOverflow(0)) {
-        ctx->ThrowStackOverflow();
+    if (context->runtime->CheckStackOverflow(0)) {
+        context->ThrowStackOverflow();
         return NULL;
     }
 
     /* 's' should never be NULL */
-    if (s->is_revoked) {
-        ctx->ThrowTypeErrorRevokedProxy();
+    if (s->isRevoked) {
+        context->ThrowTypeErrorRevokedProxy();
         return NULL;
     }
-    method = ctx->GetProperty(s->handler, name);
+    method = context->GetProperty(s->handler, name);
     if (JS_IsException(method))
         return NULL;
     if (JS_IsNull(method))
@@ -236,367 +236,367 @@ static JSProxyData *get_proxy_method(JSContext *ctx, JSValue *pmethod,
     return s;
 }
 
-static JSValue js_proxy_get_prototype(JSContext *ctx, JSValueConst obj)
+static JSValue jsProxyGetPrototype(JSContext *context, JSValueConst object)
 {
     JSProxyData *s;
-    JSValue method, ret, proto1;
-    int res;
+    JSValue method, returnValue, proto1;
+    int result;
 
-    s = get_proxy_method(ctx, &method, obj, JS_ATOM_getPrototypeOf);
+    s = getProxyMethod(context, &method, object, JS_ATOM_getPrototypeOf);
     if (!s)
         return JS_EXCEPTION;
     if (JS_IsUndefined(method))
-        return ctx->GetPrototype(s->target);
-    ret = JS_CallFree(ctx, method, s->handler, 1, (JSValueConst *)&s->target);
-    if (JS_IsException(ret))
-        return ret;
-    if (ret.tag() != JS_TAG_NULL &&
-        ret.tag() != JS_TAG_OBJECT) {
+        return context->GetPrototype(s->target);
+    returnValue = JS_CallFree(context, method, s->handler, 1, (JSValueConst *)&s->target);
+    if (JS_IsException(returnValue))
+        return returnValue;
+    if (returnValue.tag() != JS_TAG_NULL &&
+        returnValue.tag() != JS_TAG_OBJECT) {
         goto fail;
     }
-    res = ctx->IsExtensible(s->target);
-    if (res < 0) {
-        ctx->FreeValue(ret);
+    result = context->IsExtensible(s->target);
+    if (result < 0) {
+        context->FreeValue(returnValue);
         return JS_EXCEPTION;
     }
-    if (!res) {
+    if (!result) {
         /* check invariant */
-        proto1 = ctx->GetPrototype(s->target);
+        proto1 = context->GetPrototype(s->target);
         if (JS_IsException(proto1)) {
-            ctx->FreeValue(ret);
+            context->FreeValue(returnValue);
             return JS_EXCEPTION;
         }
-        if (!js_same_value(ctx, proto1, ret)) {
-            ctx->FreeValue(proto1);
+        if (!jsSameValue(context, proto1, returnValue)) {
+            context->FreeValue(proto1);
         fail:
-            ctx->FreeValue(ret);
-            return ctx->ThrowTypeError("proxy: inconsistent prototype");
+            context->FreeValue(returnValue);
+            return context->ThrowTypeError("proxy: inconsistent prototype");
         }
-        ctx->FreeValue(proto1);
+        context->FreeValue(proto1);
     }
-    return ret;
+    return returnValue;
 }
 
-static int js_proxy_set_prototype(JSContext *ctx, JSValueConst obj,
-                                  JSValueConst proto_val)
+static int jsProxySetPrototype(JSContext *context, JSValueConst object,
+                                  JSValueConst prototypeValue)
 {
     JSProxyData *s;
-    JSValue method, ret, proto1;
-    JSValueConst args[2];
-    BOOL res;
+    JSValue method, returnValue, proto1;
+    JSValueConst arguments[2];
+    BOOL result;
     int res2;
 
-    s = get_proxy_method(ctx, &method, obj, JS_ATOM_setPrototypeOf);
+    s = getProxyMethod(context, &method, object, JS_ATOM_setPrototypeOf);
     if (!s)
         return -1;
     if (JS_IsUndefined(method))
-        return JS_SetPrototypeInternal(ctx, s->target, proto_val, FALSE);
-    args[0] = s->target;
-    args[1] = proto_val;
-    ret = JS_CallFree(ctx, method, s->handler, 2, args);
-    if (JS_IsException(ret))
+        return JS_SetPrototypeInternal(context, s->target, prototypeValue, FALSE);
+    arguments[0] = s->target;
+    arguments[1] = prototypeValue;
+    returnValue = JS_CallFree(context, method, s->handler, 2, arguments);
+    if (JS_IsException(returnValue))
         return -1;
-    res = JS_ToBoolFree(ctx, ret);
-    if (!res)
+    result = JS_ToBoolFree(context, returnValue);
+    if (!result)
         return FALSE;
-    res2 = ctx->IsExtensible(s->target);
+    res2 = context->IsExtensible(s->target);
     if (res2 < 0)
         return -1;
     if (!res2) {
-        proto1 = ctx->GetPrototype(s->target);
+        proto1 = context->GetPrototype(s->target);
         if (JS_IsException(proto1))
             return -1;
-        if (!js_same_value(ctx, proto_val, proto1)) {
-            ctx->FreeValue(proto1);
-            ctx->ThrowTypeError("proxy: inconsistent prototype");
+        if (!jsSameValue(context, prototypeValue, proto1)) {
+            context->FreeValue(proto1);
+            context->ThrowTypeError("proxy: inconsistent prototype");
             return -1;
         }
-        ctx->FreeValue(proto1);
+        context->FreeValue(proto1);
     }
     return TRUE;
 }
 
-static int js_proxy_is_extensible(JSContext *ctx, JSValueConst obj)
+static int jsProxyIsExtensible(JSContext *context, JSValueConst object)
 {
     JSProxyData *s;
-    JSValue method, ret;
-    BOOL res;
+    JSValue method, returnValue;
+    BOOL result;
     int res2;
 
-    s = get_proxy_method(ctx, &method, obj, JS_ATOM_isExtensible);
+    s = getProxyMethod(context, &method, object, JS_ATOM_isExtensible);
     if (!s)
         return -1;
     if (JS_IsUndefined(method))
-        return ctx->IsExtensible(s->target);
-    ret = JS_CallFree(ctx, method, s->handler, 1, (JSValueConst *)&s->target);
-    if (JS_IsException(ret))
+        return context->IsExtensible(s->target);
+    returnValue = JS_CallFree(context, method, s->handler, 1, (JSValueConst *)&s->target);
+    if (JS_IsException(returnValue))
         return -1;
-    res = JS_ToBoolFree(ctx, ret);
-    res2 = ctx->IsExtensible(s->target);
+    result = JS_ToBoolFree(context, returnValue);
+    res2 = context->IsExtensible(s->target);
     if (res2 < 0)
         return res2;
-    if (res != res2) {
-        ctx->ThrowTypeError("proxy: inconsistent isExtensible");
+    if (result != res2) {
+        context->ThrowTypeError("proxy: inconsistent isExtensible");
         return -1;
     }
-    return res;
+    return result;
 }
 
-static int js_proxy_prevent_extensions(JSContext *ctx, JSValueConst obj)
+static int jsProxyPreventExtensions(JSContext *context, JSValueConst object)
 {
     JSProxyData *s;
-    JSValue method, ret;
-    BOOL res;
+    JSValue method, returnValue;
+    BOOL result;
     int res2;
 
-    s = get_proxy_method(ctx, &method, obj, JS_ATOM_preventExtensions);
+    s = getProxyMethod(context, &method, object, JS_ATOM_preventExtensions);
     if (!s)
         return -1;
     if (JS_IsUndefined(method))
-        return ctx->PreventExtensions(s->target);
-    ret = JS_CallFree(ctx, method, s->handler, 1, (JSValueConst *)&s->target);
-    if (JS_IsException(ret))
+        return context->PreventExtensions(s->target);
+    returnValue = JS_CallFree(context, method, s->handler, 1, (JSValueConst *)&s->target);
+    if (JS_IsException(returnValue))
         return -1;
-    res = JS_ToBoolFree(ctx, ret);
-    if (res) {
-        res2 = ctx->IsExtensible(s->target);
+    result = JS_ToBoolFree(context, returnValue);
+    if (result) {
+        res2 = context->IsExtensible(s->target);
         if (res2 < 0)
             return res2;
         if (res2) {
-            ctx->ThrowTypeError("proxy: inconsistent preventExtensions");
+            context->ThrowTypeError("proxy: inconsistent preventExtensions");
             return -1;
         }
     }
-    return res;
+    return result;
 }
 
-static int js_proxy_has(JSContext *ctx, JSValueConst obj, JSAtom atom)
+static int jsProxyHas(JSContext *context, JSValueConst object, JSAtom atom)
 {
     JSProxyData *s;
-    JSValue method, ret1, atom_val;
-    int ret, res;
+    JSValue method, ret1, atomValue;
+    int returnValue, result;
     JSObject *p;
-    JSValueConst args[2];
+    JSValueConst arguments[2];
     BOOL res2;
 
-    s = get_proxy_method(ctx, &method, obj, JS_ATOM_has);
+    s = getProxyMethod(context, &method, object, JS_ATOM_has);
     if (!s)
         return -1;
     if (JS_IsUndefined(method))
-        return ctx->HasProperty(s->target, atom);
-    atom_val = ctx->AtomToValue(atom);
-    if (JS_IsException(atom_val)) {
-        ctx->FreeValue(method);
+        return context->HasProperty(s->target, atom);
+    atomValue = context->AtomToValue(atom);
+    if (JS_IsException(atomValue)) {
+        context->FreeValue(method);
         return -1;
     }
-    args[0] = s->target;
-    args[1] = atom_val;
-    ret1 = JS_CallFree(ctx, method, s->handler, 2, args);
-    ctx->FreeValue(atom_val);
+    arguments[0] = s->target;
+    arguments[1] = atomValue;
+    ret1 = JS_CallFree(context, method, s->handler, 2, arguments);
+    context->FreeValue(atomValue);
     if (JS_IsException(ret1))
         return -1;
-    ret = JS_ToBoolFree(ctx, ret1);
-    if (!ret) {
-        JSPropertyDescriptor desc;
+    returnValue = JS_ToBoolFree(context, ret1);
+    if (!returnValue) {
+        JSPropertyDescriptor descriptor;
         p = JS_VALUE_GET_OBJ(s->target);
-        res = JS_GetOwnPropertyInternal(ctx, &desc, p, atom);
-        if (res < 0)
+        result = JS_GetOwnPropertyInternal(context, &descriptor, p, atom);
+        if (result < 0)
             return -1;
-        if (res) {
-            res2 = !(desc.flags & JS_PROP_CONFIGURABLE);
-            js_free_desc(ctx, &desc);
+        if (result) {
+            res2 = !(descriptor.flags & JS_PROP_CONFIGURABLE);
+            jsFreeDescriptor(context, &descriptor);
             if (res2)
                 goto inconsistent;
-            res = ctx->IsExtensible(s->target);
-            if (res < 0)
+            result = context->IsExtensible(s->target);
+            if (result < 0)
                 return -1;
-            if (!res) {
+            if (!result) {
             inconsistent:
-                ctx->ThrowTypeError("proxy: inconsistent has");
+                context->ThrowTypeError("proxy: inconsistent has");
                 return -1;
             }
         }
     }
-    return ret;
+    return returnValue;
 }
 
-static JSValue js_proxy_get(JSContext *ctx, JSValueConst obj, JSAtom atom,
+static JSValue jsProxyGet(JSContext *context, JSValueConst object, JSAtom atom,
                             JSValueConst receiver)
 {
     JSProxyData *s;
-    JSValue method, ret, atom_val;
-    int res;
-    JSValueConst args[3];
-    JSPropertyDescriptor desc;
+    JSValue method, returnValue, atomValue;
+    int result;
+    JSValueConst arguments[3];
+    JSPropertyDescriptor descriptor;
 
-    s = get_proxy_method(ctx, &method, obj, JS_ATOM_get);
+    s = getProxyMethod(context, &method, object, JS_ATOM_get);
     if (!s)
         return JS_EXCEPTION;
     /* Note: recursion is possible thru the prototype of s->target */
     if (JS_IsUndefined(method))
-        return ctx->GetPropertyInternal(s->target, atom, receiver, FALSE);
-    atom_val = ctx->AtomToValue(atom);
-    if (JS_IsException(atom_val)) {
-        ctx->FreeValue(method);
+        return context->GetPropertyInternal(s->target, atom, receiver, FALSE);
+    atomValue = context->AtomToValue(atom);
+    if (JS_IsException(atomValue)) {
+        context->FreeValue(method);
         return JS_EXCEPTION;
     }
-    args[0] = s->target;
-    args[1] = atom_val;
-    args[2] = receiver;
-    ret = JS_CallFree(ctx, method, s->handler, 3, args);
-    ctx->FreeValue(atom_val);
-    if (JS_IsException(ret))
+    arguments[0] = s->target;
+    arguments[1] = atomValue;
+    arguments[2] = receiver;
+    returnValue = JS_CallFree(context, method, s->handler, 3, arguments);
+    context->FreeValue(atomValue);
+    if (JS_IsException(returnValue))
         return JS_EXCEPTION;
-    res = JS_GetOwnPropertyInternal(ctx, &desc, JS_VALUE_GET_OBJ(s->target), atom);
-    if (res < 0) {
-        ctx->FreeValue(ret);
+    result = JS_GetOwnPropertyInternal(context, &descriptor, JS_VALUE_GET_OBJ(s->target), atom);
+    if (result < 0) {
+        context->FreeValue(returnValue);
         return JS_EXCEPTION;
     }
-    if (res) {
-        if ((desc.flags & (JS_PROP_GETSET | JS_PROP_CONFIGURABLE | JS_PROP_WRITABLE)) == 0) {
-            if (!js_same_value(ctx, desc.value, ret)) {
+    if (result) {
+        if ((descriptor.flags & (JS_PROP_GETSET | JS_PROP_CONFIGURABLE | JS_PROP_WRITABLE)) == 0) {
+            if (!jsSameValue(context, descriptor.value, returnValue)) {
                 goto fail;
             }
-        } else if ((desc.flags & (JS_PROP_GETSET | JS_PROP_CONFIGURABLE)) == JS_PROP_GETSET) {
-            if (JS_IsUndefined(desc.getter) && !JS_IsUndefined(ret)) {
+        } else if ((descriptor.flags & (JS_PROP_GETSET | JS_PROP_CONFIGURABLE)) == JS_PROP_GETSET) {
+            if (JS_IsUndefined(descriptor.getter) && !JS_IsUndefined(returnValue)) {
             fail:
-                js_free_desc(ctx, &desc);
-                ctx->FreeValue(ret);
-                return ctx->ThrowTypeError("proxy: inconsistent get");
+                jsFreeDescriptor(context, &descriptor);
+                context->FreeValue(returnValue);
+                return context->ThrowTypeError("proxy: inconsistent get");
             }
         }
-        js_free_desc(ctx, &desc);
+        jsFreeDescriptor(context, &descriptor);
     }
-    return ret;
+    return returnValue;
 }
 
-static int js_proxy_set(JSContext *ctx, JSValueConst obj, JSAtom atom,
+static int jsProxySet(JSContext *context, JSValueConst object, JSAtom atom,
                         JSValueConst value, JSValueConst receiver, int flags)
 {
     JSProxyData *s;
-    JSValue method, ret1, atom_val;
-    int ret, res;
-    JSValueConst args[4];
+    JSValue method, ret1, atomValue;
+    int returnValue, result;
+    JSValueConst arguments[4];
 
-    s = get_proxy_method(ctx, &method, obj, JS_ATOM_set);
+    s = getProxyMethod(context, &method, object, JS_ATOM_set);
     if (!s)
         return -1;
     if (JS_IsUndefined(method)) {
-        return ctx->SetPropertyInternal(s->target, atom,
-                                      ctx->DupValue(value), receiver,
+        return context->SetPropertyInternal(s->target, atom,
+                                      context->DupValue(value), receiver,
                                       flags);
     }
-    atom_val = ctx->AtomToValue(atom);
-    if (JS_IsException(atom_val)) {
-        ctx->FreeValue(method);
+    atomValue = context->AtomToValue(atom);
+    if (JS_IsException(atomValue)) {
+        context->FreeValue(method);
         return -1;
     }
-    args[0] = s->target;
-    args[1] = atom_val;
-    args[2] = value;
-    args[3] = receiver;
-    ret1 = JS_CallFree(ctx, method, s->handler, 4, args);
-    ctx->FreeValue(atom_val);
+    arguments[0] = s->target;
+    arguments[1] = atomValue;
+    arguments[2] = value;
+    arguments[3] = receiver;
+    ret1 = JS_CallFree(context, method, s->handler, 4, arguments);
+    context->FreeValue(atomValue);
     if (JS_IsException(ret1))
         return -1;
-    ret = JS_ToBoolFree(ctx, ret1);
-    if (ret) {
-        JSPropertyDescriptor desc;
-        res = JS_GetOwnPropertyInternal(ctx, &desc, JS_VALUE_GET_OBJ(s->target), atom);
-        if (res < 0)
+    returnValue = JS_ToBoolFree(context, ret1);
+    if (returnValue) {
+        JSPropertyDescriptor descriptor;
+        result = JS_GetOwnPropertyInternal(context, &descriptor, JS_VALUE_GET_OBJ(s->target), atom);
+        if (result < 0)
             return -1;
-        if (res) {
-            if ((desc.flags & (JS_PROP_GETSET | JS_PROP_CONFIGURABLE | JS_PROP_WRITABLE)) == 0) {
-                if (!js_same_value(ctx, desc.value, value)) {
+        if (result) {
+            if ((descriptor.flags & (JS_PROP_GETSET | JS_PROP_CONFIGURABLE | JS_PROP_WRITABLE)) == 0) {
+                if (!jsSameValue(context, descriptor.value, value)) {
                     goto fail;
                 }
-            } else if ((desc.flags & (JS_PROP_GETSET | JS_PROP_CONFIGURABLE)) == JS_PROP_GETSET && JS_IsUndefined(desc.setter)) {
+            } else if ((descriptor.flags & (JS_PROP_GETSET | JS_PROP_CONFIGURABLE)) == JS_PROP_GETSET && JS_IsUndefined(descriptor.setter)) {
                 fail:
-                    js_free_desc(ctx, &desc);
-                    ctx->ThrowTypeError("proxy: inconsistent set");
+                    jsFreeDescriptor(context, &descriptor);
+                    context->ThrowTypeError("proxy: inconsistent set");
                     return -1;
             }
-            js_free_desc(ctx, &desc);
+            jsFreeDescriptor(context, &descriptor);
         }
     } else {
         if ((flags & JS_PROP_THROW) ||
-            ((flags & JS_PROP_THROW_STRICT) && is_strict_mode(ctx))) {
-            ctx->ThrowTypeError("proxy: cannot set property");
+            ((flags & JS_PROP_THROW_STRICT) && isStrictMode(context))) {
+            context->ThrowTypeError("proxy: cannot set property");
             return -1;
         }
     }
-    return ret;
+    return returnValue;
 }
 
-static JSValue js_create_desc(JSContext *ctx, JSValueConst val,
+static JSValue jsCreateDescriptor(JSContext *context, JSValueConst value,
                               JSValueConst getter, JSValueConst setter,
                               int flags)
 {
-    JSValue ret;
-    ret = ctx->NewObject();
-    if (JS_IsException(ret))
-        return ret;
+    JSValue returnValue;
+    returnValue = context->NewObject();
+    if (JS_IsException(returnValue))
+        return returnValue;
     if (flags & JS_PROP_HAS_GET) {
-        if (JS_DefinePropertyValueC(ctx, ret, JS_ATOM_get, getter,
+        if (JS_DefinePropertyValueC(context, returnValue, JS_ATOM_get, getter,
                                     JS_PROP_C_W_E) < 0)
             goto fail;
     }
     if (flags & JS_PROP_HAS_SET) {
-        if (JS_DefinePropertyValueC(ctx, ret, JS_ATOM_set, setter,
+        if (JS_DefinePropertyValueC(context, returnValue, JS_ATOM_set, setter,
                                     JS_PROP_C_W_E) < 0)
             goto fail;
     }
     if (flags & JS_PROP_HAS_VALUE) {
-        if (JS_DefinePropertyValueC(ctx, ret, JS_ATOM_value, val,
+        if (JS_DefinePropertyValueC(context, returnValue, JS_ATOM_value, value,
                                     JS_PROP_C_W_E) < 0)
             goto fail;
     }
     if (flags & JS_PROP_HAS_WRITABLE) {
-        if (ctx->DefinePropertyValue(ret, JS_ATOM_writable,
-                                   ctx->NewBool(flags & JS_PROP_WRITABLE),
+        if (context->DefinePropertyValue(returnValue, JS_ATOM_writable,
+                                   context->NewBool(flags & JS_PROP_WRITABLE),
                                    JS_PROP_C_W_E) < 0)
             goto fail;
     }
     if (flags & JS_PROP_HAS_ENUMERABLE) {
-        if (ctx->DefinePropertyValue(ret, JS_ATOM_enumerable,
-                                   ctx->NewBool(flags & JS_PROP_ENUMERABLE),
+        if (context->DefinePropertyValue(returnValue, JS_ATOM_enumerable,
+                                   context->NewBool(flags & JS_PROP_ENUMERABLE),
                                    JS_PROP_C_W_E) < 0)
             goto fail;
     }
     if (flags & JS_PROP_HAS_CONFIGURABLE) {
-        if (ctx->DefinePropertyValue(ret, JS_ATOM_configurable,
-                                   ctx->NewBool(flags & JS_PROP_CONFIGURABLE),
+        if (context->DefinePropertyValue(returnValue, JS_ATOM_configurable,
+                                   context->NewBool(flags & JS_PROP_CONFIGURABLE),
                                    JS_PROP_C_W_E) < 0)
             goto fail;
     }
-    return ret;
+    return returnValue;
  fail:
-    ctx->FreeValue(ret);
+    context->FreeValue(returnValue);
     return JS_EXCEPTION;
 }
 
 /* return FALSE if not OK */
-static BOOL check_define_prop_desc(JSContext *ctx, const JSPropertyDescriptor *desc,
-                                   JSValueConst val, JSValueConst getter, JSValueConst setter,
+static BOOL checkDefinePropertyDescriptor(JSContext *context, const JSPropertyDescriptor *descriptor,
+                                   JSValueConst value, JSValueConst getter, JSValueConst setter,
                                    int flags)
 {
-    if (!check_define_prop_flags(desc->flags, flags))
+    if (!checkDefinePropertyFlags(descriptor->flags, flags))
         return FALSE;
     
     /* do the missing check from check_define_prop_flags() */
-    if (!(desc->flags & JS_PROP_CONFIGURABLE)) {
-        if ((desc->flags & JS_PROP_TMASK) == JS_PROP_GETSET) {
+    if (!(descriptor->flags & JS_PROP_CONFIGURABLE)) {
+        if ((descriptor->flags & JS_PROP_TMASK) == JS_PROP_GETSET) {
             if ((flags & JS_PROP_HAS_GET) &&
-                !js_same_value(ctx, getter, desc->getter)) {
+                !jsSameValue(context, getter, descriptor->getter)) {
                 return FALSE;
             }
             if ((flags & JS_PROP_HAS_SET) &&
-                !js_same_value(ctx, setter, desc->setter)) {
+                !jsSameValue(context, setter, descriptor->setter)) {
                 return FALSE;
             }
-        } else if (!(desc->flags & JS_PROP_WRITABLE)) {
+        } else if (!(descriptor->flags & JS_PROP_WRITABLE)) {
             if ((flags & JS_PROP_HAS_VALUE) &&
-                !js_same_value(ctx, val, desc->value)) {
+                !jsSameValue(context, value, descriptor->value)) {
                 return FALSE;
             }
         }
@@ -604,264 +604,264 @@ static BOOL check_define_prop_desc(JSContext *ctx, const JSPropertyDescriptor *d
     return TRUE;
 }
 
-static int js_proxy_get_own_property(JSContext *ctx, JSPropertyDescriptor *pdesc,
-                                     JSValueConst obj, JSAtom prop)
+static int jsProxyGetOwnProperty(JSContext *context, JSPropertyDescriptor *pdesc,
+                                     JSValueConst object, JSAtom property)
 {
     JSProxyData *s;
-    JSValue method, trap_result_obj, prop_val;
-    int res, target_desc_ret, ret;
+    JSValue method, trapResultObject, propertyValue;
+    int result, targetDescriptorReturnValue, returnValue;
     JSObject *p;
-    JSValueConst args[2];
-    JSPropertyDescriptor result_desc, target_desc;
+    JSValueConst arguments[2];
+    JSPropertyDescriptor resultDescriptor, targetDescriptor;
 
-    s = get_proxy_method(ctx, &method, obj, JS_ATOM_getOwnPropertyDescriptor);
+    s = getProxyMethod(context, &method, object, JS_ATOM_getOwnPropertyDescriptor);
     if (!s)
         return -1;
     p = JS_VALUE_GET_OBJ(s->target);
     if (JS_IsUndefined(method)) {
-        return JS_GetOwnPropertyInternal(ctx, pdesc, p, prop);
+        return JS_GetOwnPropertyInternal(context, pdesc, p, property);
     }
-    prop_val = ctx->AtomToValue(prop);
-    if (JS_IsException(prop_val)) {
-        ctx->FreeValue(method);
+    propertyValue = context->AtomToValue(property);
+    if (JS_IsException(propertyValue)) {
+        context->FreeValue(method);
         return -1;
     }
-    args[0] = s->target;
-    args[1] = prop_val;
-    trap_result_obj = JS_CallFree(ctx, method, s->handler, 2, args);
-    ctx->FreeValue(prop_val);
-    if (JS_IsException(trap_result_obj))
+    arguments[0] = s->target;
+    arguments[1] = propertyValue;
+    trapResultObject = JS_CallFree(context, method, s->handler, 2, arguments);
+    context->FreeValue(propertyValue);
+    if (JS_IsException(trapResultObject))
         return -1;
-    if (!JS_IsObject(trap_result_obj) && !JS_IsUndefined(trap_result_obj)) {
-        ctx->FreeValue(trap_result_obj);
+    if (!JS_IsObject(trapResultObject) && !JS_IsUndefined(trapResultObject)) {
+        context->FreeValue(trapResultObject);
         goto fail;
     }
-    target_desc_ret = JS_GetOwnPropertyInternal(ctx, &target_desc, p, prop);
-    if (target_desc_ret < 0) {
-        ctx->FreeValue(trap_result_obj);
+    targetDescriptorReturnValue = JS_GetOwnPropertyInternal(context, &targetDescriptor, p, property);
+    if (targetDescriptorReturnValue < 0) {
+        context->FreeValue(trapResultObject);
         return -1;
     }
-    if (JS_IsUndefined(trap_result_obj)) {
-        if (target_desc_ret) {
-            BOOL tmp;
-            tmp = !(target_desc.flags & JS_PROP_CONFIGURABLE);
-            js_free_desc(ctx, &target_desc);
-            if (tmp)
+    if (JS_IsUndefined(trapResultObject)) {
+        if (targetDescriptorReturnValue) {
+            BOOL temporary;
+            temporary = !(targetDescriptor.flags & JS_PROP_CONFIGURABLE);
+            jsFreeDescriptor(context, &targetDescriptor);
+            if (temporary)
                 goto fail;
-            res = ctx->IsExtensible(s->target);
-            if (res < 0)
+            result = context->IsExtensible(s->target);
+            if (result < 0)
                 return -1;
-            if (!res)
+            if (!result)
                 goto fail;
         }
-        ret = FALSE;
+        returnValue = FALSE;
     } else {
-        int flags1, extensible_target;
-        extensible_target = ctx->IsExtensible(s->target);
-        if (extensible_target < 0) {
-            ctx->FreeValue(trap_result_obj);
-            if (target_desc_ret)
-                js_free_desc(ctx, &target_desc);
+        int flags1, extensibleTarget;
+        extensibleTarget = context->IsExtensible(s->target);
+        if (extensibleTarget < 0) {
+            context->FreeValue(trapResultObject);
+            if (targetDescriptorReturnValue)
+                jsFreeDescriptor(context, &targetDescriptor);
             return -1;
         }
-        res = js_obj_to_desc(ctx, &result_desc, trap_result_obj);
-        ctx->FreeValue(trap_result_obj);
-        if (res < 0) {
-            if (target_desc_ret)
-                js_free_desc(ctx, &target_desc);
+        result = jsObjectToDescriptor(context, &resultDescriptor, trapResultObject);
+        context->FreeValue(trapResultObject);
+        if (result < 0) {
+            if (targetDescriptorReturnValue)
+                jsFreeDescriptor(context, &targetDescriptor);
             return -1;
         }
 
         /* convert the result_desc.flags to property flags */
-        if (result_desc.flags & (JS_PROP_HAS_GET | JS_PROP_HAS_SET)) {
-            result_desc.flags |= JS_PROP_GETSET;
+        if (resultDescriptor.flags & (JS_PROP_HAS_GET | JS_PROP_HAS_SET)) {
+            resultDescriptor.flags |= JS_PROP_GETSET;
         } else {
-            result_desc.flags |= JS_PROP_NORMAL;
+            resultDescriptor.flags |= JS_PROP_NORMAL;
         }
-        result_desc.flags &= (JS_PROP_C_W_E | JS_PROP_TMASK);
+        resultDescriptor.flags &= (JS_PROP_C_W_E | JS_PROP_TMASK);
         
-        if (target_desc_ret) {
+        if (targetDescriptorReturnValue) {
             /* convert result_desc.flags to defineProperty flags */
-            flags1 = result_desc.flags | JS_PROP_HAS_CONFIGURABLE | JS_PROP_HAS_ENUMERABLE;
-            if (result_desc.flags & JS_PROP_GETSET)
+            flags1 = resultDescriptor.flags | JS_PROP_HAS_CONFIGURABLE | JS_PROP_HAS_ENUMERABLE;
+            if (resultDescriptor.flags & JS_PROP_GETSET)
                 flags1 |= JS_PROP_HAS_GET | JS_PROP_HAS_SET;
             else
                 flags1 |= JS_PROP_HAS_VALUE | JS_PROP_HAS_WRITABLE;
-            if (!check_define_prop_desc(ctx, &target_desc, result_desc.value,
-                                        result_desc.getter, result_desc.setter, flags1)) {
+            if (!checkDefinePropertyDescriptor(context, &targetDescriptor, resultDescriptor.value,
+                                        resultDescriptor.getter, resultDescriptor.setter, flags1)) {
                 goto fail1;
             }
         } else {
-            if (!extensible_target)
+            if (!extensibleTarget)
                 goto fail1;
         }
-        if (!(result_desc.flags & JS_PROP_CONFIGURABLE)) {
-            if (!target_desc_ret || (target_desc.flags & JS_PROP_CONFIGURABLE))
+        if (!(resultDescriptor.flags & JS_PROP_CONFIGURABLE)) {
+            if (!targetDescriptorReturnValue || (targetDescriptor.flags & JS_PROP_CONFIGURABLE))
                 goto fail1;
-            if ((result_desc.flags &
+            if ((resultDescriptor.flags &
                  (JS_PROP_GETSET | JS_PROP_WRITABLE)) == 0 &&
-                target_desc_ret &&
-                (target_desc.flags & JS_PROP_WRITABLE) != 0) {
+                targetDescriptorReturnValue &&
+                (targetDescriptor.flags & JS_PROP_WRITABLE) != 0) {
                 /* proxy-missing-checks */
             fail1:
-                js_free_desc(ctx, &result_desc);
-                if (target_desc_ret)
-                    js_free_desc(ctx, &target_desc);
+                jsFreeDescriptor(context, &resultDescriptor);
+                if (targetDescriptorReturnValue)
+                    jsFreeDescriptor(context, &targetDescriptor);
             fail:
-                ctx->ThrowTypeError("proxy: inconsistent getOwnPropertyDescriptor");
+                context->ThrowTypeError("proxy: inconsistent getOwnPropertyDescriptor");
                 return -1;
             }
         }
-        if (target_desc_ret)
-            js_free_desc(ctx, &target_desc);
-        ret = TRUE;
+        if (targetDescriptorReturnValue)
+            jsFreeDescriptor(context, &targetDescriptor);
+        returnValue = TRUE;
         if (pdesc) {
-            *pdesc = result_desc;
+            *pdesc = resultDescriptor;
         } else {
-            js_free_desc(ctx, &result_desc);
+            jsFreeDescriptor(context, &resultDescriptor);
         }
     }
-    return ret;
+    return returnValue;
 }
 
-static int js_proxy_define_own_property(JSContext *ctx, JSValueConst obj,
-                                        JSAtom prop, JSValueConst val,
+static int jsProxyDefineOwnProperty(JSContext *context, JSValueConst object,
+                                        JSAtom property, JSValueConst value,
                                         JSValueConst getter, JSValueConst setter,
                                         int flags)
 {
     JSProxyData *s;
-    JSValue method, ret1, prop_val, desc_val;
-    int res, ret, extensible_target;
+    JSValue method, ret1, propertyValue, descriptorValue;
+    int result, returnValue, extensibleTarget;
     JSObject *p;
-    JSValueConst args[3];
-    JSPropertyDescriptor desc;
-    BOOL setting_not_configurable;
+    JSValueConst arguments[3];
+    JSPropertyDescriptor descriptor;
+    BOOL settingNotConfigurable;
 
-    s = get_proxy_method(ctx, &method, obj, JS_ATOM_defineProperty);
+    s = getProxyMethod(context, &method, object, JS_ATOM_defineProperty);
     if (!s)
         return -1;
     if (JS_IsUndefined(method)) {
-        return ctx->DefineProperty(s->target, prop, val, getter, setter, flags);
+        return context->DefineProperty(s->target, property, value, getter, setter, flags);
     }
-    prop_val = ctx->AtomToValue(prop);
-    if (JS_IsException(prop_val)) {
-        ctx->FreeValue(method);
+    propertyValue = context->AtomToValue(property);
+    if (JS_IsException(propertyValue)) {
+        context->FreeValue(method);
         return -1;
     }
-    desc_val = js_create_desc(ctx, val, getter, setter, flags);
-    if (JS_IsException(desc_val)) {
-        ctx->FreeValue(prop_val);
-        ctx->FreeValue(method);
+    descriptorValue = jsCreateDescriptor(context, value, getter, setter, flags);
+    if (JS_IsException(descriptorValue)) {
+        context->FreeValue(propertyValue);
+        context->FreeValue(method);
         return -1;
     }
-    args[0] = s->target;
-    args[1] = prop_val;
-    args[2] = desc_val;
-    ret1 = JS_CallFree(ctx, method, s->handler, 3, args);
-    ctx->FreeValue(prop_val);
-    ctx->FreeValue(desc_val);
+    arguments[0] = s->target;
+    arguments[1] = propertyValue;
+    arguments[2] = descriptorValue;
+    ret1 = JS_CallFree(context, method, s->handler, 3, arguments);
+    context->FreeValue(propertyValue);
+    context->FreeValue(descriptorValue);
     if (JS_IsException(ret1))
         return -1;
-    ret = JS_ToBoolFree(ctx, ret1);
-    if (!ret) {
+    returnValue = JS_ToBoolFree(context, ret1);
+    if (!returnValue) {
         if (flags & JS_PROP_THROW) {
-            ctx->ThrowTypeError("proxy: defineProperty exception");
+            context->ThrowTypeError("proxy: defineProperty exception");
             return -1;
         } else {
             return 0;
         }
     }
     p = JS_VALUE_GET_OBJ(s->target);
-    res = JS_GetOwnPropertyInternal(ctx, &desc, p, prop);
-    if (res < 0)
+    result = JS_GetOwnPropertyInternal(context, &descriptor, p, property);
+    if (result < 0)
         return -1;
-    extensible_target = ctx->IsExtensible(s->target);
-    if (extensible_target < 0) {
-        if (res)
-            js_free_desc(ctx, &desc);
+    extensibleTarget = context->IsExtensible(s->target);
+    if (extensibleTarget < 0) {
+        if (result)
+            jsFreeDescriptor(context, &descriptor);
         return -1;
     }
-    setting_not_configurable = ((flags & (JS_PROP_HAS_CONFIGURABLE |
+    settingNotConfigurable = ((flags & (JS_PROP_HAS_CONFIGURABLE |
                                           JS_PROP_CONFIGURABLE)) ==
                                 JS_PROP_HAS_CONFIGURABLE);
-    if (!res) {
-        if (!extensible_target || setting_not_configurable)
+    if (!result) {
+        if (!extensibleTarget || settingNotConfigurable)
             goto fail;
     } else {
-        if (!check_define_prop_desc(ctx, &desc, val, getter, setter, flags))
+        if (!checkDefinePropertyDescriptor(context, &descriptor, value, getter, setter, flags))
             goto fail1;
 
         /* additional checks */
-        if ((desc.flags & JS_PROP_CONFIGURABLE) && setting_not_configurable)
+        if ((descriptor.flags & JS_PROP_CONFIGURABLE) && settingNotConfigurable)
             goto fail1;
 
-        if ((desc.flags & JS_PROP_TMASK) != JS_PROP_GETSET &&
-            (desc.flags & (JS_PROP_CONFIGURABLE | JS_PROP_WRITABLE)) == JS_PROP_WRITABLE &&
+        if ((descriptor.flags & JS_PROP_TMASK) != JS_PROP_GETSET &&
+            (descriptor.flags & (JS_PROP_CONFIGURABLE | JS_PROP_WRITABLE)) == JS_PROP_WRITABLE &&
             (flags & (JS_PROP_HAS_WRITABLE | JS_PROP_WRITABLE)) == JS_PROP_HAS_WRITABLE) {
         fail1:
-            js_free_desc(ctx, &desc);
+            jsFreeDescriptor(context, &descriptor);
         fail:
-            ctx->ThrowTypeError("proxy: inconsistent defineProperty");
+            context->ThrowTypeError("proxy: inconsistent defineProperty");
             return -1;
         }
-        js_free_desc(ctx, &desc);
+        jsFreeDescriptor(context, &descriptor);
     }
     return 1;
 }
 
-static int js_proxy_delete_property(JSContext *ctx, JSValueConst obj,
+static int jsProxyDeleteProperty(JSContext *context, JSValueConst object,
                                     JSAtom atom)
 {
     JSProxyData *s;
-    JSValue method, ret, atom_val;
-    int res, res2, is_extensible;
-    JSValueConst args[2];
+    JSValue method, returnValue, atomValue;
+    int result, res2, isExtensible;
+    JSValueConst arguments[2];
 
-    s = get_proxy_method(ctx, &method, obj, JS_ATOM_deleteProperty);
+    s = getProxyMethod(context, &method, object, JS_ATOM_deleteProperty);
     if (!s)
         return -1;
     if (JS_IsUndefined(method)) {
-        return ctx->DeleteProperty(s->target, atom, 0);
+        return context->DeleteProperty(s->target, atom, 0);
     }
-    atom_val = ctx->AtomToValue(atom);;
-    if (JS_IsException(atom_val)) {
-        ctx->FreeValue(method);
+    atomValue = context->AtomToValue(atom);;
+    if (JS_IsException(atomValue)) {
+        context->FreeValue(method);
         return -1;
     }
-    args[0] = s->target;
-    args[1] = atom_val;
-    ret = JS_CallFree(ctx, method, s->handler, 2, args);
-    ctx->FreeValue(atom_val);
-    if (JS_IsException(ret))
+    arguments[0] = s->target;
+    arguments[1] = atomValue;
+    returnValue = JS_CallFree(context, method, s->handler, 2, arguments);
+    context->FreeValue(atomValue);
+    if (JS_IsException(returnValue))
         return -1;
-    res = JS_ToBoolFree(ctx, ret);
-    if (res) {
-        JSPropertyDescriptor desc;
-        res2 = JS_GetOwnPropertyInternal(ctx, &desc, JS_VALUE_GET_OBJ(s->target), atom);
+    result = JS_ToBoolFree(context, returnValue);
+    if (result) {
+        JSPropertyDescriptor descriptor;
+        res2 = JS_GetOwnPropertyInternal(context, &descriptor, JS_VALUE_GET_OBJ(s->target), atom);
         if (res2 < 0)
             return -1;
         if (res2) {
-            if (!(desc.flags & JS_PROP_CONFIGURABLE))
+            if (!(descriptor.flags & JS_PROP_CONFIGURABLE))
                 goto fail;
-            is_extensible = ctx->IsExtensible(s->target);
-            if (is_extensible < 0)
+            isExtensible = context->IsExtensible(s->target);
+            if (isExtensible < 0)
                 goto fail1;
-            if (!is_extensible) {
+            if (!isExtensible) {
                 /* proxy-missing-checks */
             fail:
-                ctx->ThrowTypeError("proxy: inconsistent deleteProperty");
+                context->ThrowTypeError("proxy: inconsistent deleteProperty");
             fail1:
-                js_free_desc(ctx, &desc);
+                jsFreeDescriptor(context, &descriptor);
                 return -1;
             }
-            js_free_desc(ctx, &desc);
+            jsFreeDescriptor(context, &descriptor);
         }
     }
-    return res;
+    return result;
 }
 
 /* return the index of the property or -1 if not found */
-static int find_prop_key(const JSPropertyEnum *tab, int n, JSAtom atom)
+static int findPropertyKey(const JSPropertyEnum *tab, int n, JSAtom atom)
 {
     int i;
     for(i = 0; i < n; i++) {
@@ -871,203 +871,203 @@ static int find_prop_key(const JSPropertyEnum *tab, int n, JSAtom atom)
     return -1;
 }
 
-static int js_proxy_get_own_property_names(JSContext *ctx,
+static int jsProxyGetOwnPropertyNames(JSContext *context,
                                            JSPropertyEnum **ptab,
                                            uint32_t *plen,
-                                           JSValueConst obj)
+                                           JSValueConst object)
 {
     JSProxyData *s;
-    JSValue method, prop_array, val;
+    JSValue method, propertyArray, value;
     int64_t len64;
-    uint32_t len, i, len2;
+    uint32_t length, i, len2;
     JSPropertyEnum *tab, *tab2;
     JSAtom atom;
-    JSPropertyDescriptor desc;
-    int res, is_extensible, idx;
+    JSPropertyDescriptor descriptor;
+    int result, isExtensible, index;
 
-    s = get_proxy_method(ctx, &method, obj, JS_ATOM_ownKeys);
+    s = getProxyMethod(context, &method, object, JS_ATOM_ownKeys);
     if (!s)
         return -1;
     if (JS_IsUndefined(method)) {
-        return JS_GetOwnPropertyNamesInternal(ctx, ptab, plen,
+        return JS_GetOwnPropertyNamesInternal(context, ptab, plen,
                                       JS_VALUE_GET_OBJ(s->target),
                                       JS_GPN_STRING_MASK | JS_GPN_SYMBOL_MASK);
     }
-    prop_array = JS_CallFree(ctx, method, s->handler, 1, (JSValueConst *)&s->target);
-    if (JS_IsException(prop_array))
+    propertyArray = JS_CallFree(context, method, s->handler, 1, (JSValueConst *)&s->target);
+    if (JS_IsException(propertyArray))
         return -1;
     /* CreateListFromArrayLike() requires an object */
-    if (!JS_IsObject(prop_array)) {
-        ctx->FreeValue(prop_array);
-        ctx->ThrowTypeError("proxy: ownKeys must return an object");
+    if (!JS_IsObject(propertyArray)) {
+        context->FreeValue(propertyArray);
+        context->ThrowTypeError("proxy: ownKeys must return an object");
         return -1;
     }
     tab = NULL;
-    len = 0;
+    length = 0;
     tab2 = NULL;
     len2 = 0;
-    if (js_get_length64(ctx, &len64, prop_array))
+    if (jsGetLength64(context, &len64, propertyArray))
         goto fail;
     if (len64 > INT32_MAX) {
-        ctx->ThrowOutOfMemory();
+        context->ThrowOutOfMemory();
         goto fail;
     }
-    len = len64;
-    if (len > 0) {
-        tab = (JSPropertyEnum *)ctx->MalloczArray(len, sizeof(tab[0]));
+    length = len64;
+    if (length > 0) {
+        tab = (JSPropertyEnum *)context->MalloczArray(length, sizeof(tab[0]));
         if (!tab)
             goto fail;
     }
-    for(i = 0; i < len; i++) {
-        val = ctx->GetPropertyUint32(prop_array, i);
-        if (JS_IsException(val))
+    for(i = 0; i < length; i++) {
+        value = context->GetPropertyUint32(propertyArray, i);
+        if (JS_IsException(value))
             goto fail;
-        if (!JS_IsString(val) && !JS_IsSymbol(val)) {
-            ctx->FreeValue(val);
-            ctx->ThrowTypeError("proxy: properties must be strings or symbols");
+        if (!JS_IsString(value) && !JS_IsSymbol(value)) {
+            context->FreeValue(value);
+            context->ThrowTypeError("proxy: properties must be strings or symbols");
             goto fail;
         }
-        atom = ctx->ValueToAtom(val);
-        ctx->FreeValue(val);
+        atom = context->ValueToAtom(value);
+        context->FreeValue(value);
         if (atom == JS_ATOM_NULL)
             goto fail;
         tab[i].atom = atom;
-        tab[i].is_enumerable = FALSE; /* XXX: redundant? */
+        tab[i].isEnumerable = FALSE; /* XXX: redundant? */
     }
 
     /* check duplicate properties (XXX: inefficient, could store the
      * properties an a temporary object to use the hash) */
-    for(i = 1; i < len; i++) {
-        if (find_prop_key(tab, i, tab[i].atom) >= 0) {
-            ctx->ThrowTypeError("proxy: duplicate property");
+    for(i = 1; i < length; i++) {
+        if (findPropertyKey(tab, i, tab[i].atom) >= 0) {
+            context->ThrowTypeError("proxy: duplicate property");
             goto fail;
         }
     }
 
-    is_extensible = ctx->IsExtensible(s->target);
-    if (is_extensible < 0)
+    isExtensible = context->IsExtensible(s->target);
+    if (isExtensible < 0)
         goto fail;
 
     /* check if there are non configurable properties */
-    if (s->is_revoked) {
-        ctx->ThrowTypeErrorRevokedProxy();
+    if (s->isRevoked) {
+        context->ThrowTypeErrorRevokedProxy();
         goto fail;
     }
-    if (JS_GetOwnPropertyNamesInternal(ctx, &tab2, &len2, JS_VALUE_GET_OBJ(s->target),
+    if (JS_GetOwnPropertyNamesInternal(context, &tab2, &len2, JS_VALUE_GET_OBJ(s->target),
                                JS_GPN_STRING_MASK | JS_GPN_SYMBOL_MASK))
         goto fail;
     for(i = 0; i < len2; i++) {
-        if (s->is_revoked) {
-            ctx->ThrowTypeErrorRevokedProxy();
+        if (s->isRevoked) {
+            context->ThrowTypeErrorRevokedProxy();
             goto fail;
         }
-        res = JS_GetOwnPropertyInternal(ctx, &desc, JS_VALUE_GET_OBJ(s->target),
+        result = JS_GetOwnPropertyInternal(context, &descriptor, JS_VALUE_GET_OBJ(s->target),
                                 tab2[i].atom);
-        if (res < 0)
+        if (result < 0)
             goto fail;
-        if (res) {  /* safety, property should be found */
-            js_free_desc(ctx, &desc);
-            if (!(desc.flags & JS_PROP_CONFIGURABLE) || !is_extensible) {
-                idx = find_prop_key(tab, len, tab2[i].atom);
-                if (idx < 0) {
-                    ctx->ThrowTypeError("proxy: target property must be present in proxy ownKeys");
+        if (result) {  /* safety, property should be found */
+            jsFreeDescriptor(context, &descriptor);
+            if (!(descriptor.flags & JS_PROP_CONFIGURABLE) || !isExtensible) {
+                index = findPropertyKey(tab, length, tab2[i].atom);
+                if (index < 0) {
+                    context->ThrowTypeError("proxy: target property must be present in proxy ownKeys");
                     goto fail;
                 }
                 /* mark the property as found */
-                if (!is_extensible)
-                    tab[idx].is_enumerable = TRUE;
+                if (!isExtensible)
+                    tab[index].isEnumerable = TRUE;
             }
         }
     }
-    if (!is_extensible) {
+    if (!isExtensible) {
         /* check that all property in 'tab' were checked */
-        for(i = 0; i < len; i++) {
-            if (!tab[i].is_enumerable) {
-                ctx->ThrowTypeError("proxy: property not present in target were returned by non extensible proxy");
+        for(i = 0; i < length; i++) {
+            if (!tab[i].isEnumerable) {
+                context->ThrowTypeError("proxy: property not present in target were returned by non extensible proxy");
                 goto fail;
             }
         }
     }
 
-    ctx->FreePropertyEnum(tab2, len2);
-    ctx->FreeValue(prop_array);
+    context->FreePropertyEnum(tab2, len2);
+    context->FreeValue(propertyArray);
     *ptab = tab;
-    *plen = len;
+    *plen = length;
     return 0;
  fail:
-    ctx->FreePropertyEnum(tab2, len2);
-    ctx->FreePropertyEnum(tab, len);
-    ctx->FreeValue(prop_array);
+    context->FreePropertyEnum(tab2, len2);
+    context->FreePropertyEnum(tab, length);
+    context->FreeValue(propertyArray);
     return -1;
 }
 
-static JSValue js_proxy_call_constructor(JSContext *ctx, JSValueConst func_obj,
+static JSValue jsProxyCallConstructor(JSContext *context, JSValueConst functionObject,
                                          JSValueConst new_target,
-                                         int argc, JSValueConst *argv)
+                                         int argumentCount, JSValueConst *argumentValues)
 {
     JSProxyData *s;
-    JSValue method, arg_array, ret;
-    JSValueConst args[3];
+    JSValue method, argumentArray, returnValue;
+    JSValueConst arguments[3];
 
-    s = get_proxy_method(ctx, &method, func_obj, JS_ATOM_construct);
+    s = getProxyMethod(context, &method, functionObject, JS_ATOM_construct);
     if (!s)
         return JS_EXCEPTION;
-    if (!JS_IsConstructor(ctx, s->target))
-        return ctx->ThrowTypeErrorNotAConstructor(s->target);
+    if (!JS_IsConstructor(context, s->target))
+        return context->ThrowTypeErrorNotAConstructor(s->target);
     if (JS_IsUndefined(method))
-        return ctx->CallConstructor2(s->target, new_target, argc, argv);
-    arg_array = js_create_array(ctx, argc, argv);
-    if (JS_IsException(arg_array)) {
-        ret = JS_EXCEPTION;
+        return context->CallConstructor2(s->target, new_target, argumentCount, argumentValues);
+    argumentArray = jsCreateArray(context, argumentCount, argumentValues);
+    if (JS_IsException(argumentArray)) {
+        returnValue = JS_EXCEPTION;
         goto fail;
     }
-    args[0] = s->target;
-    args[1] = arg_array;
-    args[2] = new_target;
-    ret = ctx->Call(method, s->handler, 3, args);
-    if (!JS_IsException(ret) && ret.tag() != JS_TAG_OBJECT) {
-        ctx->FreeValue(ret);
-        ret = ctx->ThrowTypeErrorNotAnObject();
+    arguments[0] = s->target;
+    arguments[1] = argumentArray;
+    arguments[2] = new_target;
+    returnValue = context->Call(method, s->handler, 3, arguments);
+    if (!JS_IsException(returnValue) && returnValue.tag() != JS_TAG_OBJECT) {
+        context->FreeValue(returnValue);
+        returnValue = context->ThrowTypeErrorNotAnObject();
     }
  fail:
-    ctx->FreeValue(method);
-    ctx->FreeValue(arg_array);
-    return ret;
+    context->FreeValue(method);
+    context->FreeValue(argumentArray);
+    return returnValue;
 }
 
-static JSValue js_proxy_call(JSContext *ctx, JSValueConst func_obj,
+static JSValue jsProxyCall(JSContext *context, JSValueConst functionObject,
                              JSValueConst this_obj,
-                             int argc, JSValueConst *argv, int flags)
+                             int argumentCount, JSValueConst *argumentValues, int flags)
 {
     JSProxyData *s;
-    JSValue method, arg_array, ret;
-    JSValueConst args[3];
+    JSValue method, argumentArray, returnValue;
+    JSValueConst arguments[3];
 
     if (flags & JS_CALL_FLAG_CONSTRUCTOR)
-        return js_proxy_call_constructor(ctx, func_obj, this_obj, argc, argv);
+        return jsProxyCallConstructor(context, functionObject, this_obj, argumentCount, argumentValues);
 
-    s = get_proxy_method(ctx, &method, func_obj, JS_ATOM_apply);
+    s = getProxyMethod(context, &method, functionObject, JS_ATOM_apply);
     if (!s)
         return JS_EXCEPTION;
-    if (!s->is_func) {
-        ctx->FreeValue(method);
-        return ctx->ThrowTypeError("not a function");
+    if (!s->isFunction) {
+        context->FreeValue(method);
+        return context->ThrowTypeError("not a function");
     }
     if (JS_IsUndefined(method))
-        return ctx->Call(s->target, this_obj, argc, argv);
-    arg_array = js_create_array(ctx, argc, argv);
-    if (JS_IsException(arg_array)) {
-        ret = JS_EXCEPTION;
+        return context->Call(s->target, this_obj, argumentCount, argumentValues);
+    argumentArray = jsCreateArray(context, argumentCount, argumentValues);
+    if (JS_IsException(argumentArray)) {
+        returnValue = JS_EXCEPTION;
         goto fail;
     }
-    args[0] = s->target;
-    args[1] = this_obj;
-    args[2] = arg_array;
-    ret = ctx->Call(method, s->handler, 3, args);
+    arguments[0] = s->target;
+    arguments[1] = this_obj;
+    arguments[2] = argumentArray;
+    returnValue = context->Call(method, s->handler, 3, arguments);
  fail:
-    ctx->FreeValue(method);
-    ctx->FreeValue(arg_array);
-    return ret;
+    context->FreeValue(method);
+    context->FreeValue(argumentArray);
+    return returnValue;
 }
 
 /* `js_resolve_proxy`: resolve the proxy chain
@@ -1076,7 +1076,7 @@ static JSValue js_proxy_call(JSContext *ctx, JSValueConst func_obj,
    - return -1 in case of error
    - otherwise return 0
  */
-int js_resolve_proxy(JSContext *ctx, JSValueConst *pval, BOOL throw_exception) {
+int jsResolveProxy(JSContext *context, JSValueConst *pval, BOOL throwException) {
     int depth = 0;
     JSObject *p;
     JSProxyData *s;
@@ -1086,14 +1086,14 @@ int js_resolve_proxy(JSContext *ctx, JSValueConst *pval, BOOL throw_exception) {
         if (p->class_id != JS_CLASS_PROXY)
             break;
         if (depth++ > 1000) {
-            if (throw_exception)
-                ctx->ThrowStackOverflow();
+            if (throwException)
+                context->ThrowStackOverflow();
             return -1;
         }
         s = (JSProxyData *)p->u.opaque;
-        if (s->is_revoked) {
-            if (throw_exception)
-                ctx->ThrowTypeErrorRevokedProxy();
+        if (s->isRevoked) {
+            if (throwException)
+                context->ThrowTypeErrorRevokedProxy();
             return -1;
         }
         *pval = s->target;
@@ -1101,249 +1101,249 @@ int js_resolve_proxy(JSContext *ctx, JSValueConst *pval, BOOL throw_exception) {
     return 0;
 }
 
-JS_FWD_STATIC_CONST JSClassExoticMethods js_proxy_exotic_methods = {
-    .get_own_property = js_proxy_get_own_property,
-    .get_own_property_names = js_proxy_get_own_property_names,
-    .delete_property = js_proxy_delete_property,
-    .define_own_property = js_proxy_define_own_property,
-    .has_property = js_proxy_has,
-    .get_property = js_proxy_get,
-    .set_property = js_proxy_set,
-    .get_prototype = js_proxy_get_prototype,
-    .set_prototype = js_proxy_set_prototype,
-    .is_extensible = js_proxy_is_extensible,
-    .prevent_extensions = js_proxy_prevent_extensions,
+JS_FWD_STATIC_CONST JSClassExoticMethods jsProxyExoticMethods = {
+    .getOwnProperty = jsProxyGetOwnProperty,
+    .getOwnPropertyNames = jsProxyGetOwnPropertyNames,
+    .deleteProperty = jsProxyDeleteProperty,
+    .defineOwnProperty = jsProxyDefineOwnProperty,
+    .hasProperty = jsProxyHas,
+    .get_property = jsProxyGet,
+    .set_property = jsProxySet,
+    .getPrototype = jsProxyGetPrototype,
+    .setPrototype = jsProxySetPrototype,
+    .isExtensible = jsProxyIsExtensible,
+    .preventExtensions = jsProxyPreventExtensions,
 };
 
-static JSValue js_proxy_constructor(JSContext *ctx, JSValueConst this_val,
-                                    int argc, JSValueConst *argv)
+static JSValue jsProxyConstructor(JSContext *context, JSValueConst thisValue,
+                                    int argumentCount, JSValueConst *argumentValues)
 {
     JSValueConst target, handler;
-    JSValue obj;
+    JSValue object;
     JSProxyData *s;
 
-    target = argv[0];
-    handler = argv[1];
+    target = argumentValues[0];
+    handler = argumentValues[1];
     if (target.tag() != JS_TAG_OBJECT ||
         handler.tag() != JS_TAG_OBJECT)
-        return ctx->ThrowTypeErrorNotAnObject();
+        return context->ThrowTypeErrorNotAnObject();
 
-    obj = ctx->NewObjectProtoClass(JS_NULL, JS_CLASS_PROXY);
-    if (JS_IsException(obj))
-        return obj;
-    s = (JSProxyData *)ctx->Malloc(sizeof(JSProxyData));
+    object = context->NewObjectProtoClass(JS_NULL, JS_CLASS_PROXY);
+    if (JS_IsException(object))
+        return object;
+    s = (JSProxyData *)context->Malloc(sizeof(JSProxyData));
     if (!s) {
-        ctx->FreeValue(obj);
+        context->FreeValue(object);
         return JS_EXCEPTION;
     }
-    s->target = ctx->DupValue(target);
-    s->handler = ctx->DupValue(handler);
-    s->is_func = JS_IsFunction(ctx, target);
-    s->is_revoked = FALSE;
-    JS_SetOpaque(obj, s);
-    ctx->SetConstructorBit(obj, JS_IsConstructor(ctx, target));
-    return obj;
+    s->target = context->DupValue(target);
+    s->handler = context->DupValue(handler);
+    s->isFunction = JS_IsFunction(context, target);
+    s->isRevoked = FALSE;
+    JS_SetOpaque(object, s);
+    context->SetConstructorBit(object, JS_IsConstructor(context, target));
+    return object;
 }
 
-static JSValue js_proxy_revoke(JSContext *ctx, JSValueConst this_val,
-                               int argc, JSValueConst *argv, int magic,
-                               JSValue *func_data)
+static JSValue jsProxyRevoke(JSContext *context, JSValueConst thisValue,
+                               int argumentCount, JSValueConst *argumentValues, int magic,
+                               JSValue *functionData)
 {
-    JSProxyData *s = (JSProxyData *)JS_GetOpaque(func_data[0], JS_CLASS_PROXY);
+    JSProxyData *s = (JSProxyData *)JS_GetOpaque(functionData[0], JS_CLASS_PROXY);
     if (s) {
         /* We do not free the handler and target in case they are
            referenced as constants in the C call stack */
-        s->is_revoked = TRUE;
-        ctx->FreeValue(func_data[0]);
-        func_data[0] = JS_NULL;
+        s->isRevoked = TRUE;
+        context->FreeValue(functionData[0]);
+        functionData[0] = JS_NULL;
     }
     return JS_UNDEFINED;
 }
 
-static JSValue js_proxy_revoke_constructor(JSContext *ctx,
-                                           JSValueConst proxy_obj)
+static JSValue jsProxyRevokeConstructor(JSContext *context,
+                                           JSValueConst proxyObject)
 {
-    return ctx->NewCFunctionData(js_proxy_revoke, 0, 0, 1, &proxy_obj);
+    return context->NewCFunctionData(jsProxyRevoke, 0, 0, 1, &proxyObject);
 }
 
-static JSValue js_proxy_revocable(JSContext *ctx, JSValueConst this_val,
-                                 int argc, JSValueConst *argv)
+static JSValue jsProxyRevocable(JSContext *context, JSValueConst thisValue,
+                                 int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue proxy_obj, revoke_obj = JS_UNDEFINED, obj = JS_UNDEFINED;
+    JSValue proxyObject, revokeObject = JS_UNDEFINED, object = JS_UNDEFINED;
 
-    proxy_obj = js_proxy_constructor(ctx, JS_UNDEFINED, argc, argv);
-    if (JS_IsException(proxy_obj))
+    proxyObject = jsProxyConstructor(context, JS_UNDEFINED, argumentCount, argumentValues);
+    if (JS_IsException(proxyObject))
         goto fail;
-    revoke_obj = js_proxy_revoke_constructor(ctx, proxy_obj);
-    if (JS_IsException(revoke_obj))
+    revokeObject = jsProxyRevokeConstructor(context, proxyObject);
+    if (JS_IsException(revokeObject))
         goto fail;
-    obj = ctx->NewObject();
-    if (JS_IsException(obj))
+    object = context->NewObject();
+    if (JS_IsException(object))
         goto fail;
     // XXX: exceptions?
-    if (JS_DefinePropertyValueC(ctx, obj, JS_ATOM_proxy, proxy_obj, JS_PROP_C_W_E) < 0 ||
-        JS_DefinePropertyValueC(ctx, obj, JS_ATOM_revoke, revoke_obj, JS_PROP_C_W_E) < 0) {
+    if (JS_DefinePropertyValueC(context, object, JS_ATOM_proxy, proxyObject, JS_PROP_C_W_E) < 0 ||
+        JS_DefinePropertyValueC(context, object, JS_ATOM_revoke, revokeObject, JS_PROP_C_W_E) < 0) {
         goto fail;
     }
-    ctx->FreeValue(proxy_obj);
-    ctx->FreeValue(revoke_obj);
-    return obj;
+    context->FreeValue(proxyObject);
+    context->FreeValue(revokeObject);
+    return object;
  fail:
-    ctx->FreeValue(proxy_obj);
-    ctx->FreeValue(revoke_obj);
-    ctx->FreeValue(obj);
+    context->FreeValue(proxyObject);
+    context->FreeValue(revokeObject);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-static const JSCFunctionListEntry js_proxy_funcs[] = {
-    JS_CFUNC_DEF("revocable", 2, js_proxy_revocable ),
+static const JSCFunctionListEntry jsProxyFunctions[] = {
+    JS_CFUNC_DEF("revocable", 2, jsProxyRevocable ),
 };
 
-static const JSClassShortDef js_proxy_class_def[] = {
-    { JS_ATOM_Object, js_proxy_finalizer, js_proxy_mark }, /* JS_CLASS_PROXY */
+static const JSClassShortDef jsProxyClassDefinition[] = {
+    { JS_ATOM_Object, jsProxyFinalizer, jsProxyMark }, /* JS_CLASS_PROXY */
 };
 
 int JSContext::AddIntrinsicProxy()
 {
-    JSContext *ctx = this;
-    JSRuntime *rt = ctx->rt;
+    JSContext *context = this;
+    JSRuntime *runtime = context->runtime;
     JSValue obj1;
 
-    if (!rt->IsRegisteredClass(JS_CLASS_PROXY)) {
-        if (init_class_range(rt, js_proxy_class_def, JS_CLASS_PROXY,
-                             countof(js_proxy_class_def)))
+    if (!runtime->IsRegisteredClass(JS_CLASS_PROXY)) {
+        if (initializeClassRange(runtime, jsProxyClassDefinition, JS_CLASS_PROXY,
+                             countof(jsProxyClassDefinition)))
             return -1;
-        rt->class_array[JS_CLASS_PROXY].exotic = &js_proxy_exotic_methods;
-        rt->class_array[JS_CLASS_PROXY].call = js_proxy_call;
+        runtime->classArray[JS_CLASS_PROXY].exotic = &jsProxyExoticMethods;
+        runtime->classArray[JS_CLASS_PROXY].call = jsProxyCall;
     }
 
     /* additional fields: name, length */
-    obj1 = JS_NewCFunction3(ctx, js_proxy_constructor, CSTR("Proxy"), 2,
+    obj1 = JS_NewCFunction3(context, jsProxyConstructor, CSTR("Proxy"), 2,
                             JS_CFUNC_constructor, 0,
-                            ctx->function_proto, countof(js_proxy_funcs) + 2);
+                            context->functionPrototype, countof(jsProxyFunctions) + 2);
     if (JS_IsException(obj1))
         return -1;
-    ctx->SetConstructorBit(obj1, TRUE);
-    if (ctx->SetPropertyFunctionList(obj1, js_proxy_funcs,
-                                   countof(js_proxy_funcs)))
+    context->SetConstructorBit(obj1, TRUE);
+    if (context->SetPropertyFunctionList(obj1, jsProxyFunctions,
+                                   countof(jsProxyFunctions)))
         goto fail;
-    if (ctx->DefinePropertyValueStr(ctx->global_obj, CSTR("Proxy"),
+    if (context->DefinePropertyValueStr(context->globalObject, CSTR("Proxy"),
                                   obj1, JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
         goto fail;
     return 0;
  fail:
-    ctx->FreeValue(obj1);
+    context->FreeValue(obj1);
     return -1;
 }
 
 /* Symbol */
 
-JSValue js_symbol_constructor(JSContext *ctx, JSValueConst new_target,
-                                     int argc, JSValueConst *argv)
+JSValue jsSymbolConstructor(JSContext *context, JSValueConst new_target,
+                                     int argumentCount, JSValueConst *argumentValues)
 {
     JSValue str;
     JSString *p;
 
     if (!JS_IsUndefined(new_target))
-        return ctx->ThrowTypeErrorNotAConstructor(new_target);
-    if (argc == 0 || JS_IsUndefined(argv[0])) {
+        return context->ThrowTypeErrorNotAConstructor(new_target);
+    if (argumentCount == 0 || JS_IsUndefined(argumentValues[0])) {
         p = NULL;
     } else {
-        str = ctx->ToString(argv[0]);
+        str = context->ToString(argumentValues[0]);
         if (JS_IsException(str))
             return JS_EXCEPTION;
         p = JS_VALUE_GET_STRING(str);
     }
-    return JS_NewSymbolInternal(ctx, p, JS_ATOM_TYPE_SYMBOL);
+    return JS_NewSymbolInternal(context, p, JS_ATOM_TYPE_SYMBOL);
 }
 
-static JSValue js_thisSymbolValue(JSContext *ctx, JSValueConst this_val)
+static JSValue js_thisSymbolValue(JSContext *context, JSValueConst thisValue)
 {
-    if (this_val.tag() == JS_TAG_SYMBOL)
-        return ctx->DupValue(this_val);
+    if (thisValue.tag() == JS_TAG_SYMBOL)
+        return context->DupValue(thisValue);
 
-    if (this_val.tag() == JS_TAG_OBJECT) {
-        JSObject *p = JS_VALUE_GET_OBJ(this_val);
+    if (thisValue.tag() == JS_TAG_OBJECT) {
+        JSObject *p = JS_VALUE_GET_OBJ(thisValue);
         if (p->class_id == JS_CLASS_SYMBOL) {
-            if (p->u.object_data.tag() == JS_TAG_SYMBOL)
-                return ctx->DupValue(p->u.object_data);
+            if (p->u.objectData.tag() == JS_TAG_SYMBOL)
+                return context->DupValue(p->u.objectData);
         }
     }
-    return ctx->ThrowTypeError("not a symbol");
+    return context->ThrowTypeError("not a symbol");
 }
 
-static JSValue js_symbol_toString(JSContext *ctx, JSValueConst this_val,
-                                  int argc, JSValueConst *argv)
+static JSValue js_symbol_toString(JSContext *context, JSValueConst thisValue,
+                                  int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue val, ret;
-    val = js_thisSymbolValue(ctx, this_val);
-    if (JS_IsException(val))
-        return val;
+    JSValue value, returnValue;
+    value = js_thisSymbolValue(context, thisValue);
+    if (JS_IsException(value))
+        return value;
     /* XXX: use JS_ToStringInternal() with a flags */
-    ret = js_string_constructor(ctx, JS_UNDEFINED, 1, (JSValueConst *)&val);
-    ctx->FreeValue(val);
-    return ret;
+    returnValue = jsStringConstructor(context, JS_UNDEFINED, 1, (JSValueConst *)&value);
+    context->FreeValue(value);
+    return returnValue;
 }
 
-static JSValue js_symbol_valueOf(JSContext *ctx, JSValueConst this_val,
-                                 int argc, JSValueConst *argv)
+static JSValue js_symbol_valueOf(JSContext *context, JSValueConst thisValue,
+                                 int argumentCount, JSValueConst *argumentValues)
 {
-    return js_thisSymbolValue(ctx, this_val);
+    return js_thisSymbolValue(context, thisValue);
 }
 
-static JSValue js_symbol_get_description(JSContext *ctx, JSValueConst this_val)
+static JSValue jsSymbolGetDescription(JSContext *context, JSValueConst thisValue)
 {
-    JSValue val, ret;
+    JSValue value, returnValue;
     JSAtomStruct *p;
 
-    val = js_thisSymbolValue(ctx, this_val);
-    if (JS_IsException(val))
-        return val;
-    p = (JSAtomStruct *)val.as_ptr();
-    if (p->len == 0 && p->is_wide_char != 0) {
-        ret = JS_UNDEFINED;
+    value = js_thisSymbolValue(context, thisValue);
+    if (JS_IsException(value))
+        return value;
+    p = (JSAtomStruct *)value.asPointer();
+    if (p->length == 0 && p->isWideChar != 0) {
+        returnValue = JS_UNDEFINED;
     } else {
-        ret = ctx->AtomToString(ctx->rt->GetAtomIndex(p));
+        returnValue = context->AtomToString(context->runtime->GetAtomIndex(p));
     }
-    ctx->FreeValue(val);
-    return ret;
+    context->FreeValue(value);
+    return returnValue;
 }
 
-const JSCFunctionListEntry js_symbol_proto_funcs[] = {
+const JSCFunctionListEntry jsSymbolPrototypeFunctions[] = {
     JS_CFUNC_DEF("toString", 0, js_symbol_toString ),
     JS_CFUNC_DEF("valueOf", 0, js_symbol_valueOf ),
     // XXX: should have writable: false
     JS_CFUNC_DEF("[Symbol.toPrimitive]", 1, js_symbol_valueOf ),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Symbol", JS_PROP_CONFIGURABLE ),
-    JS_CGETSET_DEF("description", js_symbol_get_description, NULL ),
+    JS_CGETSET_DEF("description", jsSymbolGetDescription, NULL ),
 };
 
-static JSValue js_symbol_for(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv)
+static JSValue jsSymbolFor(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues)
 {
     JSValue str;
 
-    str = ctx->ToString(argv[0]);
+    str = context->ToString(argumentValues[0]);
     if (JS_IsException(str))
         return JS_EXCEPTION;
-    return JS_NewSymbolInternal(ctx, JS_VALUE_GET_STRING(str), JS_ATOM_TYPE_GLOBAL_SYMBOL);
+    return JS_NewSymbolInternal(context, JS_VALUE_GET_STRING(str), JS_ATOM_TYPE_GLOBAL_SYMBOL);
 }
 
-static JSValue js_symbol_keyFor(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv)
+static JSValue js_symbol_keyFor(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues)
 {
     JSAtomStruct *p;
 
-    if (!JS_IsSymbol(argv[0]))
-        return ctx->ThrowTypeError("not a symbol");
-    p = (JSAtomStruct *)argv[0].as_ptr();
-    if (p->atom_type != JS_ATOM_TYPE_GLOBAL_SYMBOL)
+    if (!JS_IsSymbol(argumentValues[0]))
+        return context->ThrowTypeError("not a symbol");
+    p = (JSAtomStruct *)argumentValues[0].asPointer();
+    if (p->atomType != JS_ATOM_TYPE_GLOBAL_SYMBOL)
         return JS_UNDEFINED;
-    return ctx->DupValue(JS_MKPTR(JS_TAG_STRING, p));
+    return context->DupValue(JS_MKPTR(JS_TAG_STRING, p));
 }
 
-const JSCFunctionListEntry js_symbol_funcs[] = {
-    JS_CFUNC_DEF("for", 1, js_symbol_for ),
+const JSCFunctionListEntry jsSymbolFunctions[] = {
+    JS_CFUNC_DEF("for", 1, jsSymbolFor ),
     JS_CFUNC_DEF("keyFor", 1, js_symbol_keyFor ),
     JS_PROP_ATOM_DEF("toPrimitive", JS_ATOM_Symbol_toPrimitive, 0),
     JS_PROP_ATOM_DEF("iterator", JS_ATOM_Symbol_iterator, 0),

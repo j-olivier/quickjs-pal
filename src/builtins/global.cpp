@@ -10,10 +10,10 @@
 
 /* URI handling */
 
-static int string_get_hex(JSString *p, int k, int n) {
+static int stringGetHex(JSString *p, int k, int n) {
     int c = 0, h;
     while (n-- > 0) {
-        if ((h = from_hex(string_get(p, k++))) < 0)
+        if ((h = fromHex(stringGet(p, k++))) < 0)
             return -1;
         c = (c << 4) | h;
     }
@@ -24,46 +24,46 @@ static int isURIReserved(int c) {
     return c < 0x100 && memchr(";/?:@&=+$,#", c, sizeof(";/?:@&=+$,#") - 1) != NULL;
 }
 
-static int __attribute__((format(printf, 2, 3))) js_throw_URIError(JSContext *ctx, const char *fmt, ...)
+static int __attribute__((format(printf, 2, 3))) js_throw_URIError(JSContext *context, const char *format, ...)
 {
     va_list ap;
 
-    va_start(ap, fmt);
-    ctx->ThrowError(JS_URI_ERROR, fmt, ap);
+    va_start(ap, format);
+    context->ThrowError(JS_URI_ERROR, format, ap);
     va_end(ap);
     return -1;
 }
 
-static int hex_decode(JSContext *ctx, JSString *p, int k) {
+static int hexDecode(JSContext *context, JSString *p, int k) {
     int c;
 
-    if (k >= p->len || string_get(p, k) != '%')
-        return js_throw_URIError(ctx, "expecting %%");
-    if (k + 2 >= p->len || (c = string_get_hex(p, k + 1, 2)) < 0)
-        return js_throw_URIError(ctx, "expecting hex digit");
+    if (k >= p->length || stringGet(p, k) != '%')
+        return js_throw_URIError(context, "expecting %%");
+    if (k + 2 >= p->length || (c = stringGetHex(p, k + 1, 2)) < 0)
+        return js_throw_URIError(context, "expecting hex digit");
 
     return c;
 }
 
-static JSValue js_global_decodeURI(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv, int isComponent)
+static JSValue js_global_decodeURI(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues, int isComponent)
 {
     JSValue str;
-    StringBuffer b_s, *b = &b_s;
+    StringBuffer bS, *b = &bS;
     JSString *p;
-    int k, c, c1, n, c_min;
+    int k, c, c1, n, cMinimum;
 
-    str = ctx->ToString(argv[0]);
+    str = context->ToString(argumentValues[0]);
     if (JS_IsException(str))
         return str;
 
-    string_buffer_init(ctx, b, 0);
+    stringBufferInitialize(context, b, 0);
 
     p = JS_VALUE_GET_STRING(str);
-    for (k = 0; k < p->len;) {
-        c = string_get(p, k);
+    for (k = 0; k < p->length;) {
+        c = stringGet(p, k);
         if (c == '%') {
-            c = hex_decode(ctx, p, k);
+            c = hexDecode(context, p, k);
             if (c < 0)
                 goto fail;
             k += 3;
@@ -76,23 +76,23 @@ static JSValue js_global_decodeURI(JSContext *ctx, JSValueConst this_val,
                 /* Decode URI-encoded UTF-8 sequence */
                 if (c >= 0xc0 && c <= 0xdf) {
                     n = 1;
-                    c_min = 0x80;
+                    cMinimum = 0x80;
                     c &= 0x1f;
                 } else if (c >= 0xe0 && c <= 0xef) {
                     n = 2;
-                    c_min = 0x800;
+                    cMinimum = 0x800;
                     c &= 0xf;
                 } else if (c >= 0xf0 && c <= 0xf7) {
                     n = 3;
-                    c_min = 0x10000;
+                    cMinimum = 0x10000;
                     c &= 0x7;
                 } else {
                     n = 0;
-                    c_min = 1;
+                    cMinimum = 1;
                     c = 0;
                 }
                 while (n-- > 0) {
-                    c1 = hex_decode(ctx, p, k);
+                    c1 = hexDecode(context, p, k);
                     if (c1 < 0)
                         goto fail;
                     k += 3;
@@ -102,33 +102,33 @@ static JSValue js_global_decodeURI(JSContext *ctx, JSValueConst this_val,
                     }
                     c = (c << 6) | (c1 & 0x3f);
                 }
-                if (c < c_min || c > 0x10FFFF || is_surrogate(c)) {
-                    js_throw_URIError(ctx, "malformed UTF-8");
+                if (c < cMinimum || c > 0x10FFFF || isSurrogate(c)) {
+                    js_throw_URIError(context, "malformed UTF-8");
                     goto fail;
                 }
             }
         } else {
             k++;
         }
-        string_buffer_putc(b, c);
+        stringBufferPutc(b, c);
     }
-    ctx->FreeValue(str);
-    return string_buffer_end(b);
+    context->FreeValue(str);
+    return stringBufferEnd(b);
 
 fail:
-    ctx->FreeValue(str);
-    string_buffer_free(b);
+    context->FreeValue(str);
+    stringBufferFree(b);
     return JS_EXCEPTION;
 }
 
 static int isUnescaped(int c) {
-    static char const unescaped_chars[] =
+    static char const unescapedCharacters[] =
         "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         "abcdefghijklmnopqrstuvwxyz"
         "0123456789"
         "@*_+-./";
     return c < 0x100 &&
-        memchr(unescaped_chars, c, sizeof(unescaped_chars) - 1);
+        memchr(unescapedCharacters, c, sizeof(unescapedCharacters) - 1);
 }
 
 static int isURIUnescaped(int c, int isComponent) {
@@ -141,57 +141,57 @@ static int isURIUnescaped(int c, int isComponent) {
 }
 
 static int encodeURI_hex(StringBuffer *b, int c) {
-    uint8_t buf[6];
+    uint8_t buffer[6];
     int n = 0;
     const char *hex = "0123456789ABCDEF";
 
-    buf[n++] = '%';
+    buffer[n++] = '%';
     if (c >= 256) {
-        buf[n++] = 'u';
-        buf[n++] = hex[(c >> 12) & 15];
-        buf[n++] = hex[(c >>  8) & 15];
+        buffer[n++] = 'u';
+        buffer[n++] = hex[(c >> 12) & 15];
+        buffer[n++] = hex[(c >>  8) & 15];
     }
-    buf[n++] = hex[(c >> 4) & 15];
-    buf[n++] = hex[(c >> 0) & 15];
-    return string_buffer_write8(b, buf, n);
+    buffer[n++] = hex[(c >> 4) & 15];
+    buffer[n++] = hex[(c >> 0) & 15];
+    return stringBufferWrite8(b, buffer, n);
 }
 
-static JSValue js_global_encodeURI(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv,
+static JSValue js_global_encodeURI(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues,
                                    int isComponent)
 {
     JSValue str;
-    StringBuffer b_s, *b = &b_s;
+    StringBuffer bS, *b = &bS;
     JSString *p;
     int k, c, c1;
 
-    str = ctx->ToString(argv[0]);
+    str = context->ToString(argumentValues[0]);
     if (JS_IsException(str))
         return str;
 
     p = JS_VALUE_GET_STRING(str);
-    string_buffer_init(ctx, b, p->len);
-    for (k = 0; k < p->len;) {
-        c = string_get(p, k);
+    stringBufferInitialize(context, b, p->length);
+    for (k = 0; k < p->length;) {
+        c = stringGet(p, k);
         k++;
         if (isURIUnescaped(c, isComponent)) {
-            string_buffer_putc16(b, c);
+            stringBufferPutc16(b, c);
         } else {
-            if (is_lo_surrogate(c)) {
-                js_throw_URIError(ctx, "invalid character");
+            if (isLoSurrogate(c)) {
+                js_throw_URIError(context, "invalid character");
                 goto fail;
-            } else if (is_hi_surrogate(c)) {
-                if (k >= p->len) {
-                    js_throw_URIError(ctx, "expecting surrogate pair");
+            } else if (isHiSurrogate(c)) {
+                if (k >= p->length) {
+                    js_throw_URIError(context, "expecting surrogate pair");
                     goto fail;
                 }
-                c1 = string_get(p, k);
+                c1 = stringGet(p, k);
                 k++;
-                if (!is_lo_surrogate(c1)) {
-                    js_throw_URIError(ctx, "expecting surrogate pair");
+                if (!isLoSurrogate(c1)) {
+                    js_throw_URIError(context, "expecting surrogate pair");
                     goto fail;
                 }
-                c = from_surrogate(c, c1);
+                c = fromSurrogate(c, c1);
             }
             if (c < 0x80) {
                 encodeURI_hex(b, c);
@@ -212,79 +212,79 @@ static JSValue js_global_encodeURI(JSContext *ctx, JSValueConst this_val,
             }
         }
     }
-    ctx->FreeValue(str);
-    return string_buffer_end(b);
+    context->FreeValue(str);
+    return stringBufferEnd(b);
 
 fail:
-    ctx->FreeValue(str);
-    string_buffer_free(b);
+    context->FreeValue(str);
+    stringBufferFree(b);
     return JS_EXCEPTION;
 }
 
-static JSValue js_global_escape(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv)
+static JSValue jsGlobalEscape(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues)
 {
     JSValue str;
-    StringBuffer b_s, *b = &b_s;
+    StringBuffer bS, *b = &bS;
     JSString *p;
-    int i, len, c;
+    int i, length, c;
 
-    str = ctx->ToString(argv[0]);
+    str = context->ToString(argumentValues[0]);
     if (JS_IsException(str))
         return str;
 
     p = JS_VALUE_GET_STRING(str);
-    string_buffer_init(ctx, b, p->len);
-    for (i = 0, len = p->len; i < len; i++) {
-        c = string_get(p, i);
+    stringBufferInitialize(context, b, p->length);
+    for (i = 0, length = p->length; i < length; i++) {
+        c = stringGet(p, i);
         if (isUnescaped(c)) {
-            string_buffer_putc16(b, c);
+            stringBufferPutc16(b, c);
         } else {
             encodeURI_hex(b, c);
         }
     }
-    ctx->FreeValue(str);
-    return string_buffer_end(b);
+    context->FreeValue(str);
+    return stringBufferEnd(b);
 }
 
-static JSValue js_global_unescape(JSContext *ctx, JSValueConst this_val,
-                                  int argc, JSValueConst *argv)
+static JSValue jsGlobalUnescape(JSContext *context, JSValueConst thisValue,
+                                  int argumentCount, JSValueConst *argumentValues)
 {
     JSValue str;
-    StringBuffer b_s, *b = &b_s;
+    StringBuffer bS, *b = &bS;
     JSString *p;
-    int i, len, c, n;
+    int i, length, c, n;
 
-    str = ctx->ToString(argv[0]);
+    str = context->ToString(argumentValues[0]);
     if (JS_IsException(str))
         return str;
 
-    string_buffer_init(ctx, b, 0);
+    stringBufferInitialize(context, b, 0);
     p = JS_VALUE_GET_STRING(str);
-    for (i = 0, len = p->len; i < len; i++) {
-        c = string_get(p, i);
+    for (i = 0, length = p->length; i < length; i++) {
+        c = stringGet(p, i);
         if (c == '%') {
-            if (i + 6 <= len
-            &&  string_get(p, i + 1) == 'u'
-            &&  (n = string_get_hex(p, i + 2, 4)) >= 0) {
+            if (i + 6 <= length
+            &&  stringGet(p, i + 1) == 'u'
+            &&  (n = stringGetHex(p, i + 2, 4)) >= 0) {
                 c = n;
                 i += 6 - 1;
             } else
-            if (i + 3 <= len
-            &&  (n = string_get_hex(p, i + 1, 2)) >= 0) {
+            if (i + 3 <= length
+            &&  (n = stringGetHex(p, i + 1, 2)) >= 0) {
                 c = n;
                 i += 3 - 1;
             }
         }
-        string_buffer_putc16(b, c);
+        stringBufferPutc16(b, c);
     }
-    ctx->FreeValue(str);
-    return string_buffer_end(b);
+    context->FreeValue(str);
+    return stringBufferEnd(b);
 }
 
 /* global object */
 
-const JSCFunctionListEntry js_global_funcs[] = {
+const JSCFunctionListEntry jsGlobalFunctions[] = {
     JS_CFUNC_DEF("parseInt", 2, js_parseInt ),
     JS_CFUNC_DEF("parseFloat", 1, js_parseFloat ),
     JS_CFUNC_DEF("isNaN", 1, js_global_isNaN ),
@@ -294,11 +294,11 @@ const JSCFunctionListEntry js_global_funcs[] = {
     JS_CFUNC_MAGIC_DEF("decodeURIComponent", 1, js_global_decodeURI, 1 ),
     JS_CFUNC_MAGIC_DEF("encodeURI", 1, js_global_encodeURI, 0 ),
     JS_CFUNC_MAGIC_DEF("encodeURIComponent", 1, js_global_encodeURI, 1 ),
-    JS_CFUNC_DEF("escape", 1, js_global_escape ),
-    JS_CFUNC_DEF("unescape", 1, js_global_unescape ),
+    JS_CFUNC_DEF("escape", 1, jsGlobalEscape ),
+    JS_CFUNC_DEF("unescape", 1, jsGlobalUnescape ),
     JS_PROP_DOUBLE_DEF("Infinity", 1.0 / 0.0, 0 ),
     JS_PROP_DOUBLE_DEF("NaN", NAN, 0 ),
     JS_PROP_UNDEFINED_DEF("undefined", 0 ),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "global", JS_PROP_CONFIGURABLE ),
-    JS_CFUNC_DEF("eval", 1, js_global_eval ),
+    JS_CFUNC_DEF("eval", 1, jsGlobalEval ),
 };

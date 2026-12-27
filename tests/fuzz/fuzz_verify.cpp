@@ -9,17 +9,17 @@
 #include "vm/inst.h"
 #include "vm/verify.h"
 
-static void *rt_realloc(void *opaque, void *ptr, size_t size)
+static void *runtimeReallocate(void *opaque, void *pointer, size_t size)
 {
     (void)opaque;
     if (size == 0) {
-        free(ptr);
+        free(pointer);
         return NULL;
     }
-    return realloc(ptr, size);
+    return realloc(pointer, size);
 }
 
-static const RegAllocator al = { NULL, rt_realloc };
+static const RegAllocator al = { NULL, runtimeReallocate };
 
 #define REQUIRE(c) do { if (!(c)) abort(); } while (0)
 
@@ -27,25 +27,25 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
     if (size < 3)
         return 0;
-    uint32_t nregs = data[0] % 70, nconsts = data[1] % 20, nparams = data[2];
+    uint32_t registerCount = data[0] % 70, nconsts = data[1] % 20, nparams = data[2];
     data += 3; size -= 3;
-    if (nparams > nregs)
-        nparams %= nregs + 1;
-    if (size < (size_t)nregs + nconsts + nparams)
+    if (nparams > registerCount)
+        nparams %= registerCount + 1;
+    if (size < (size_t)registerCount + nconsts + nparams)
         return 0;
     IRType types[70];
     ConstKind kinds[20];
     uint8_t nonnull[70];
-    for (uint32_t i = 0; i < nregs; i++)
+    for (uint32_t i = 0; i < registerCount; i++)
         types[i] = (IRType)(1 + data[i] % 9);
-    data += nregs;
+    data += registerCount;
     for (uint32_t i = 0; i < nconsts; i++)
         kinds[i] = (ConstKind)(1 + data[i] % 7);
     data += nconsts;
     for (uint32_t i = 0; i < nparams; i++)
         nonnull[i] = data[i] & 1;
     data += nparams;
-    size -= (size_t)nregs + nconsts + nparams;
+    size -= (size_t)registerCount + nconsts + nparams;
 
     size_t nwords = size / 4;
     if (nwords == 0 || nwords > 4096)
@@ -55,53 +55,53 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 
     FuncDesc d;
     d.code = code; d.ncode = nwords;
-    d.reg_types = types; d.nregs = nregs;
-    d.const_kinds = kinds; d.nconsts = nconsts;
-    d.nparams = nparams; d.param_nonnull = nonnull;
-    VerifyResult r = verify_function(d, al);
+    d.registerTypes = types; d.registerCount = registerCount;
+    d.constKinds = kinds; d.nconsts = nconsts;
+    d.nparams = nparams; d.paramNonnull = nonnull;
+    VerifyResult r = verifyFunction(d, al);
 
     if (r.ok()) {
         /* independent re-derivation of what the interpreter relies on */
         uint8_t *start = (uint8_t *)calloc(nwords + 1, 1);
-        size_t pc = 0;
+        size_t programCounter = 0;
         uint16_t last = 0;
-        while (pc < nwords) {
+        while (programCounter < nwords) {
             Inst in;
-            uint32_t n = inst_decode(code + pc, nwords - pc, &in);
+            uint32_t n = instructionDecode(code + programCounter, nwords - programCounter, &in);
             REQUIRE(n != 0);
-            start[pc] = 1;
-            const RegOpInfo &oi = op_table[in.op];
+            start[programCounter] = 1;
+            const RegOpInfo &oi = operationTable[in.op];
             if (oi.cls != InstClass::CALL) {
                 const Operand ops[3] = { oi.a, oi.b, oi.c };
-                const uint32_t regs[3] = { in.a, in.b, in.c };
+                const uint32_t registers[3] = { in.a, in.b, in.c };
                 for (int i = 0; i < 3; i++)
                     if (ops[i].present()) {
-                        REQUIRE(regs[i] < nregs);
-                        REQUIRE(type_accepts(ops[i], types[regs[i]]));
+                        REQUIRE(registers[i] < registerCount);
+                        REQUIRE(typeAccepts(ops[i], types[registers[i]]));
                     }
             } else {
-                REQUIRE(in.callee < nregs && types[in.callee] == IRType::any);
-                for (uint32_t i = 0; i < in.argc; i++)
-                    REQUIRE(inst_arg(in, i) < nregs);
+                REQUIRE(in.callee < registerCount && types[in.callee] == IRType::any);
+                for (uint32_t i = 0; i < in.argumentCount; i++)
+                    REQUIRE(instructionArgument(in, i) < registerCount);
             }
             if (oi.kconst != ConstKind::none) {
                 REQUIRE(in.k < nconsts);
                 REQUIRE(kinds[in.k] == oi.kconst);
             }
             last = in.op;
-            pc += n;
+            programCounter += n;
         }
-        REQUIRE(pc == nwords);
-        REQUIRE(op_table[last].flags & RF_TERM);
-        pc = 0;
-        while (pc < nwords) {
+        REQUIRE(programCounter == nwords);
+        REQUIRE(operationTable[last].flags & RF_TERM);
+        programCounter = 0;
+        while (programCounter < nwords) {
             Inst in;
-            uint32_t n = inst_decode(code + pc, nwords - pc, &in);
-            if (op_table[in.op].flags & RF_BRANCH) {
-                int64_t t = (int64_t)pc + n + in.imm;
+            uint32_t n = instructionDecode(code + programCounter, nwords - programCounter, &in);
+            if (operationTable[in.op].flags & RF_BRANCH) {
+                int64_t t = (int64_t)programCounter + n + in.imm;
                 REQUIRE(t >= 0 && (uint64_t)t < nwords && start[t]);
             }
-            pc += n;
+            programCounter += n;
         }
         free(start);
     }

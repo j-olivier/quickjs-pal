@@ -11,13 +11,13 @@
 // PAL redirections
 #define fprintf(pal, ...) jspal_printf(pal, __VA_ARGS__)
 #define fputc(c, pal) jspal_printf(pal, "%c", c)
-#define printf(...) jspal_printf(rt->pal, __VA_ARGS__)
+#define printf(...) jspal_printf(runtime->pal, __VA_ARGS__)
 
 
 /* Only js_def_malloc & co below use the OS allocator; other names are blocked. */
-#define malloc(s) malloc_is_forbidden(s)
-#define free(p) free_is_forbidden(p)
-#define realloc(p,s) realloc_is_forbidden(p,s)
+#define malloc(s) mallocIsForbidden(s)
+#define free(p) freeIsForbidden(p)
+#define realloc(p,s) reallocateIsForbidden(p,s)
 #endif
 
 #ifndef JS_VM_MAX_HANDLERS
@@ -171,7 +171,7 @@ enum {
 
 /* number of typed array types */
 #define JS_TYPED_ARRAY_COUNT  (JS_CLASS_FLOAT64_ARRAY - JS_CLASS_UINT8C_ARRAY + 1)
-#define typed_array_size_log2(classid)  (typed_array_size_log2[(classid)- JS_CLASS_UINT8C_ARRAY])
+#define typedArraySizeLog2(classid)  (typedArraySizeLog2[(classid)- JS_CLASS_UINT8C_ARRAY])
 
 typedef enum JSErrorEnum {
     JS_EVAL_ERROR,
@@ -209,9 +209,9 @@ typedef struct JSString JSString;
 typedef struct JSString JSAtomStruct;
 typedef struct JSObject JSObject;
 
-#define JS_VALUE_GET_OBJ(v) ((JSObject *)(v).as_ptr())
-#define JS_VALUE_GET_STRING(v) ((JSString *)(v).as_ptr())
-#define JS_VALUE_GET_STRING_ROPE(v) ((JSStringRope *)(v).as_ptr())
+#define JS_VALUE_GET_OBJ(v) ((JSObject *)(v).asPointer())
+#define JS_VALUE_GET_STRING(v) ((JSString *)(v).asPointer())
+#define JS_VALUE_GET_STRING_ROPE(v) ((JSStringRope *)(v).asPointer())
 
 enum class JSGCPhaseEnum {
     JS_GC_PHASE_NONE,
@@ -255,11 +255,11 @@ typedef enum OPCodeEnum OPCodeEnum;
 */
 typedef struct JSMallocBlockHeader {
     union {
-        uint16_t block_idx; /* FREE_NIL if large block */
-        uint16_t free_next; /* FREE_NIL if none */
+        uint16_t blockIndex; /* FREE_NIL if large block */
+        uint16_t freeNext; /* FREE_NIL if none */
     } u;
-    uint8_t block_size_idx;
-    uint8_t gc_obj_type : 7;
+    uint8_t blockSizeIndex;
+    uint8_t gcObjectType : 7;
     uint8_t mark : 1;
     int ref_count;
     __attribute__((aligned(JS_MALLOC_ALIGN))) uint8_t user_data[];
@@ -267,18 +267,18 @@ typedef struct JSMallocBlockHeader {
 
 typedef struct JSMallocLargeBlockHeader {
 #ifdef JS_MALLOC_USE_ITER    
-    struct list_head link;
+    struct listHead link;
 #endif
     JSMallocBlockHeader header;
 } JSMallocLargeBlockHeader;
 
 typedef struct {
-    struct list_head free_link;
-    struct list_head link;
-    uint8_t block_size_idx;
-    uint16_t n_used_blocks; /* number of allocated blocks */
+    struct listHead freeLink;
+    struct listHead link;
+    uint8_t blockSizeIndex;
+    uint16_t nUsedBlocks; /* number of allocated blocks */
     uint16_t n_blocks; /* total number of blocks */
-    uint16_t first_free_block; /* FREE_NIL if none */
+    uint16_t firstFreeBlock; /* FREE_NIL if none */
 #ifdef JS_MALLOC_USE_ITER    
     /* bit set to 1 for allocated block */
     uint32_t bitmap[((JS_MALLOC_ARENA_SIZE / JS_MALLOC_MIN_SMALL_SIZE) + 31) / 32]; 
@@ -288,16 +288,16 @@ typedef struct {
 } JSMallocArena;
 
 typedef struct {
-    struct list_head arena_list[JS_MALLOC_BLOCK_SIZE_COUNT]; /* list of JSMallocArena.link (all arenas) */
-    struct list_head free_arena_list[JS_MALLOC_BLOCK_SIZE_COUNT]; /* list of JSMallocArena.free_link (arenas where n_used_blocks < n_blocks) */
+    struct listHead arenaList[JS_MALLOC_BLOCK_SIZE_COUNT]; /* list of JSMallocArena.link (all arenas) */
+    struct listHead freeArenaList[JS_MALLOC_BLOCK_SIZE_COUNT]; /* list of JSMallocArena.free_link (arenas where n_used_blocks < n_blocks) */
 #ifdef JS_MALLOC_USE_ITER
-    struct list_head large_block_list; /* list of JSMallocLargeBlockHeader.link */
+    struct listHead largeBlockList; /* list of JSMallocLargeBlockHeader.link */
 #endif
-    __attribute__((aligned(JS_MALLOC_ALIGN))) uint8_t zero_size_block[sizeof(JSMallocBlockHeader)];
+    __attribute__((aligned(JS_MALLOC_ALIGN))) uint8_t zeroSizeBlock[sizeof(JSMallocBlockHeader)];
 
     /* callbacks to the host malloc */
     JSMallocFunctions mf;
-    JSMallocState malloc_state;
+    JSMallocState mallocState;
 } JSMallocContext;
 
 /* end JS Malloc */
@@ -313,32 +313,32 @@ struct JSRuntime {
     /* memory (the allocator checks the size, see JS_MALLOC_MAX_SIZE) */
     void *Malloc(size_t size);
     void *Mallocz(size_t size);
-    void *Realloc(void *ptr, size_t size);
-    void Free(void *ptr);
-    size_t UsableSize(const void *ptr);
-    void ThrowFatalError(int32_t code, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+    void *Realloc(void *pointer, size_t size);
+    void Free(void *pointer);
+    size_t UsableSize(const void *pointer);
+    void ThrowFatalError(int32_t code, const char *format, ...) __attribute__((format(printf, 3, 4)));
 
     /* runtime */
-    JSString * AllocString(int max_len, int is_wide_char);
+    JSString * AllocString(int max_len, int isWideChar);
     void * CallStackAlloc(size_t size);
-    BOOL CheckStackOverflow(size_t alloca_size);
-    void RecordFatalError(int32_t code, const char *fmt, va_list ap);
+    BOOL CheckStackOverflow(size_t allocaSize);
+    void RecordFatalError(int32_t code, const char *format, va_list ap);
     void FreeString(JSString *str);
-    void FreeShape(JSShape *sh);
-    void FreeShape0(JSShape *sh);
-    void FreeShapeNull(JSShape *sh);
+    void FreeShape(JSShape *shape);
+    void FreeShape0(JSShape *shape);
+    void FreeShapeNull(JSShape *shape);
     void FreeModuleDef(JSModuleDef *m);
-    void MarkModuleDef(JSModuleDef *m, JS_MarkFunc *mark_func);
+    void MarkModuleDef(JSModuleDef *m, JS_MarkFunc *markFunction);
     JSAtom GetAtomIndex(JSAtomStruct *p);
     __maybe_unused void MallocDumpArenas();
-    void ShapeHashLink(JSShape *sh);
-    void ShapeHashUnlink(JSShape *sh);
+    void ShapeHashLink(JSShape *shape);
+    void ShapeHashUnlink(JSShape *shape);
     void TriggerGC(size_t size);
     void AtomicsFreeWaiters();
-    void AutoinitFree(JSProperty *pr);
-    void AutoinitMark(JSProperty *pr, JS_MarkFunc *mark_func);
+    void AutoinitFree(JSProperty *propertySlot);
+    void AutoinitMark(JSProperty *propertySlot, JS_MarkFunc *markFunction);
     void FreeMapIteratorInternal(JSMapIteratorData *it);
-    void WeakrefFree(JSValue val);
+    void WeakrefFree(JSValue value);
     void DisposableStackClear(struct JSDisposableStack *ds);
     void AsyncGeneratorFree(JSAsyncGeneratorData *s);
     void PromiseResolveFunctionFreeResolved(JSPromiseFunctionDataResolved *sr);
@@ -346,145 +346,145 @@ struct JSRuntime {
     /* runtime */
     void SetRuntimeInfo(const char *s);
     void SetMemoryLimit(size_t limit);
-    void SetGCThreshold(size_t gc_threshold);
-    void SetMaxStackSize(size_t stack_size);
+    void SetGCThreshold(size_t gcThreshold);
+    void SetMaxStackSize(size_t stackSize);
     void UpdateStackTop();
-    void SetRuntimeStack(void *buf, size_t size);
+    void SetRuntimeStack(void *buffer, size_t size);
     void FreeRuntime();
     void * GetRuntimeOpaque();
     void SetRuntimeOpaque(void *opaque);
     JSPal * GetRuntimePal();
-    void MarkValue(JSValueConst val, JS_MarkFunc *mark_func);
+    void MarkValue(JSValueConst value, JS_MarkFunc *markFunction);
     void RunGC();
-    BOOL IsLiveObject(JSValueConst obj);
+    BOOL IsLiveObject(JSValueConst object);
     JSContext * NewContext();
     JSContext * NewContextRaw();
     void ComputeMemoryUsage(JSMemoryUsage *s);
     void FreeAtom(JSAtom v);
-    int NewClass(JSClassID class_id, const JSClassDef *class_def);
+    int NewClass(JSClassID class_id, const JSClassDef *classDefinition);
     BOOL IsRegisteredClass(JSClassID class_id);
     JS_BOOL HasFatalError();
     int32_t GetFatalErrorCode();
     const char * GetFatalErrorMessage();
     void FreeValue(JSValue v);
     JSValue DupValue(JSValueConst v);
-    void SetSharedArrayBufferFunctions(const JSSharedArrayBufferFunctions *sf);
+    void SetSharedArrayBufferFunctions(const JSSharedArrayBufferFunctions *frame);
     void AtomicsSetAsyncWaker(JS_AtomicsAsyncWaker *cb, void *opaque);
     void SetHostPromiseRejectionTracker(JSHostPromiseRejectionTracker *cb, void *opaque);
     void SetInterruptHandler(JSInterruptHandler *cb, void *opaque);
-    void SetCanBlock(BOOL can_block);
+    void SetCanBlock(BOOL canBlock);
     void SetStripInfo(int flags);
     int GetStripInfo();
-    void SetModuleLoaderFunc(JSModuleNormalizeFunc *module_normalize, JSModuleLoaderFunc *module_loader, void *opaque);
-    void SetModuleLoaderFunc2(JSModuleNormalizeFunc *module_normalize, JSModuleLoaderFunc2 *module_loader, JSModuleCheckSupportedImportAttributes *module_check_attrs, void *opaque);
+    void SetModuleLoaderFunc(JSModuleNormalizeFunc *moduleNormalize, JSModuleLoaderFunc *moduleLoader, void *opaque);
+    void SetModuleLoaderFunc2(JSModuleNormalizeFunc *moduleNormalize, JSModuleLoaderFunc2 *moduleLoader, JSModuleCheckSupportedImportAttributes *moduleCheckAttrs, void *opaque);
     BOOL IsJobPending();
     int ExecutePendingJob(JSContext **pctx);
-    void PrintValue(JSPrintValueWrite *write_func, void *write_opaque, JSValueConst val, const JSPrintValueOptions *options);
-    const char * AtomGetStr(char *buf, int buf_size, JSAtom atom);
+    void PrintValue(JSPrintValueWrite *writeFunction, void *writeOpaque, JSValueConst value, const JSPrintValueOptions *options);
+    const char * AtomGetStr(char *buffer, int buf_size, JSAtom atom);
     JSAtom DupAtom(JSAtom v);
-    __maybe_unused void DumpValue(const char *str, JSValueConst val);
+    __maybe_unused void DumpValue(const char *str, JSValueConst value);
     void FreeAtomStruct(JSAtomStruct *p);
     int InitAtoms();
-    void MarkContext(JSContext *ctx, JS_MarkFunc *mark_func);
-    int NewClass1(JSClassID class_id, const JSClassDef *class_def, JSAtom name);
-    int ResizeAtomHash(int new_hash_size);
-    void RunGCInternal(BOOL remove_weak_objects);
-    void PrintValueInternal(JSContext *ctx, JSPrintValueWrite *write_func, void *write_opaque, JSValueConst val, const JSPrintValueOptions *options);
+    void MarkContext(JSContext *context, JS_MarkFunc *markFunction);
+    int NewClass1(JSClassID class_id, const JSClassDef *classDefinition, JSAtom name);
+    int ResizeAtomHash(int newHashSize);
+    void RunGCInternal(BOOL removeWeakObjects);
+    void PrintValueInternal(JSContext *context, JSPrintValueWrite *writeFunction, void *writeOpaque, JSValueConst value, const JSPrintValueOptions *options);
     __maybe_unused void DumpAtoms();
     __maybe_unused void DumpGCObject(JSGCObjectHeader *p);
     __maybe_unused void DumpObject(JSObject *p);
     __maybe_unused void DumpObjectHeader();
-    __maybe_unused void DumpShape(int i, JSShape *sh);
+    __maybe_unused void DumpShape(int i, JSShape *shape);
     __maybe_unused void DumpShapes();
     __maybe_unused void DumpString(const JSString *p);
 
-    JSMallocContext malloc_ctx;
+    JSMallocContext mallocContext;
     JSPal* pal; /* opaque data for jspal OS primitives */
-    const char *rt_info;
+    const char *runtimeInfo;
 
-    int atom_hash_size; /* power of two */
-    int atom_count;
-    int atom_size;
-    int atom_count_resize; /* resize hash table at this count */
-    uint32_t *atom_hash;
-    JSAtomStruct **atom_array;
-    int atom_free_index; /* 0 = none */
+    int atomHashSize; /* power of two */
+    int atomCount;
+    int atomSize;
+    int atomCountResize; /* resize hash table at this count */
+    uint32_t *atomHash;
+    JSAtomStruct **atomArray;
+    int atomFreeIndex; /* 0 = none */
 
     int class_count;    /* size of class_array */
-    JSClass *class_array;
+    JSClass *classArray;
 
-    struct list_head context_list; /* list of JSContext.link */
+    struct listHead contextList; /* list of JSContext.link */
     /* list of JSGCObjectHeader.link. List of allocated GC objects (used
        by the garbage collector) */
-    struct list_head gc_obj_list;
+    struct listHead gcObjectList;
     /* list of JSGCObjectHeader.link. Used during JS_FreeValueRT() */
-    struct list_head gc_zero_ref_count_list;
-    struct list_head tmp_obj_list; /* used during GC */
-    JSGCPhaseEnum gc_phase : 8;
-    size_t malloc_gc_threshold;
-    struct list_head weakref_list; /* list of JSWeakRefHeader.link */
+    struct listHead gcZeroReferenceCountList;
+    struct listHead temporaryObjectList; /* used during GC */
+    JSGCPhaseEnum gcPhase : 8;
+    size_t mallocGcThreshold;
+    struct listHead weakrefList; /* list of JSWeakRefHeader.link */
 #ifdef DUMP_LEAKS
-    struct list_head string_list; /* list of JSString.link */
+    struct listHead stringList; /* list of JSString.link */
 #endif
     /* stack limitation */
-    uintptr_t stack_size; /* in bytes, 0 if no limit */
+    uintptr_t stackSize; /* in bytes, 0 if no limit */
     uintptr_t stack_top;
-    uintptr_t stack_limit; /* lower stack limit */
+    uintptr_t stackLimit; /* lower stack limit */
 
     /* fixed-size buffer for JS call frames (args, locals, operand
        stack). Set with JS_SetRuntimeStack(), or allocated with a
        default size if not set. */
-    uint8_t *call_stack_buf;
-    uint8_t *call_stack_buf_end;
-    uint8_t *call_stack_top;
-    BOOL call_stack_buf_owned;
+    uint8_t *callStackBuffer;
+    uint8_t *callStackBufferEnd;
+    uint8_t *callStackTop;
+    BOOL callStackBufferOwned;
 
     JSValue current_exception;
     /* true if the current exception cannot be catched */
-    BOOL current_exception_is_uncatchable : 8;
+    BOOL currentExceptionIsUncatchable : 8;
     /* true if inside an out of memory error, to avoid recursing */
-    BOOL in_out_of_memory : 8;
+    BOOL inOutOfMemory : 8;
 
     /* set by JS_ThrowFatalError(); kept after JS_GetException() so the host can read it. */
     BOOL fatal_error : 8;
-    int32_t fatal_error_code;
-    char fatal_error_msg[256]; /* fixed size: may be set when memory is low */
+    int32_t fatalErrorCode;
+    char fatalErrorMsg[256]; /* fixed size: may be set when memory is low */
 
-    struct JSStackFrame *current_stack_frame;
-    int vm_opt; /* 1: optimize the register code, 2: run it unoptimized */
-    int dump_ir; /* nonzero: print the final register IR of each converted function */
+    struct JSStackFrame *currentStackFrame;
+    int vmOpt; /* 1: optimize the register code, 2: run it unoptimized */
+    int dumpIr; /* nonzero: print the final register IR of each converted function */
 
-    JSInterruptHandler *interrupt_handler;
-    void *interrupt_opaque;
+    JSInterruptHandler *interruptHandler;
+    void *interruptOpaque;
 
-    JSHostPromiseRejectionTracker *host_promise_rejection_tracker;
-    void *host_promise_rejection_tracker_opaque;
+    JSHostPromiseRejectionTracker *hostPromiseRejectionTracker;
+    void *hostPromiseRejectionTrackerOpaque;
 
-    struct list_head job_list; /* list of JSJobEntry.link */
+    struct listHead jobList; /* list of JSJobEntry.link */
 
-    JSModuleNormalizeFunc *module_normalize_func;
-    BOOL module_loader_has_attr;
+    JSModuleNormalizeFunc *moduleNormalizeFunction;
+    BOOL moduleLoaderHasAttribute;
     union {
-        JSModuleLoaderFunc *module_loader_func;
-        JSModuleLoaderFunc2 *module_loader_func2;
+        JSModuleLoaderFunc *moduleLoaderFunction;
+        JSModuleLoaderFunc2 *moduleLoaderFunc2;
     } u;
-    JSModuleCheckSupportedImportAttributes *module_check_attrs;
-    void *module_loader_opaque;
+    JSModuleCheckSupportedImportAttributes *moduleCheckAttrs;
+    void *moduleLoaderOpaque;
     /* timestamp for internal use in module evaluation */
-    int64_t module_async_evaluation_next_timestamp;
+    int64_t moduleAsyncEvaluationNextTimestamp;
 
-    BOOL can_block : 8; /* TRUE if Atomics.wait can block */
+    BOOL canBlock : 8; /* TRUE if Atomics.wait can block */
     /* used to allocate, free and clone SharedArrayBuffers */
-    JSSharedArrayBufferFunctions sab_funcs;
+    JSSharedArrayBufferFunctions sharedArrayBufferFunctions;
     /* see JS_SetStripInfo() */
-    uint8_t strip_flags;
+    uint8_t stripFlags;
     
     /* Shape hash table */
-    int shape_hash_bits;
-    int shape_hash_size;
-    int shape_hash_count; /* number of hashed shapes */
-    JSShape **shape_hash;
-    void *user_opaque;
+    int shapeHashBits;
+    int shapeHashSize;
+    int shapeHashCount; /* number of hashed shapes */
+    JSShape **shapeHash;
+    void *userOpaque;
 };
 
 struct JSClass {
@@ -516,18 +516,18 @@ enum class JSStaticType : uint8_t {
 };
 
 typedef struct JSStackFrame {
-    struct JSStackFrame *prev_frame; /* NULL if first stack frame */
-    JSValue cur_func; /* current function, JS_UNDEFINED if the frame is detached */
-    JSValue *arg_buf; /* arguments */
-    JSValue *var_buf; /* variables */
-    struct JSVarRef **var_refs; /* references to arguments or local variables */ 
-    const uint8_t *cur_pc; /* only used in bytecode functions : PC of the
+    struct JSStackFrame *previousFrame; /* NULL if first stack frame */
+    JSValue currentFunction; /* current function, JS_UNDEFINED if the frame is detached */
+    JSValue *argumentBuffer; /* arguments */
+    JSValue *variableBuffer; /* variables */
+    struct JSVarRef **variableReferences; /* references to arguments or local variables */ 
+    const uint8_t *currentProgramCounter; /* only used in bytecode functions : PC of the
                         instruction after the call */
     int arg_count;
-    int js_mode; /* not supported for C functions */
+    int jsMode; /* not supported for C functions */
     /* only used in generators. Current stack pointer value. NULL if
        the function is running. */
-    JSValue *cur_sp;
+    JSValue *currentStackPointer;
 } JSStackFrame;
 
 typedef enum {
@@ -544,7 +544,7 @@ typedef enum {
    reference count that can reference other GC objects. JS Objects are
    a particular type of GC object. */
 struct JSGCObjectHeader {
-    struct list_head link;
+    struct listHead link;
 };
 
 enum class JSWeakRefHeaderTypeEnum {
@@ -554,22 +554,22 @@ enum class JSWeakRefHeaderTypeEnum {
 };
 
 typedef struct {
-    struct list_head link;
-    JSWeakRefHeaderTypeEnum weakref_type;
+    struct listHead link;
+    JSWeakRefHeaderTypeEnum weakrefType;
 } JSWeakRefHeader;
 
 typedef struct JSVarRef {
     JSGCObjectHeader header; /* must come first */
-    uint8_t is_detached;
-    uint8_t is_lexical; /* only used with global variables */
+    uint8_t isDetached;
+    uint8_t isLexical; /* only used with global variables */
     uint8_t is_const; /* only used with global variables */
     JSValue *pvalue; /* pointer to the value, either on the stack or
                         to 'value' */
     union {
         JSValue value; /* used when is_detached = TRUE */
         struct {
-            uint16_t var_ref_idx; /* index in JSStackFrame.var_refs[] */
-            JSStackFrame *stack_frame;
+            uint16_t variableReferenceIndex; /* index in JSStackFrame.var_refs[] */
+            JSStackFrame *stackFrame;
         }; /* used when is_detached = FALSE */
     };
 } JSVarRef;
@@ -578,10 +578,10 @@ typedef struct JSVarRef {
 
 #if JS_LIMB_BITS == 32
 
-typedef int32_t js_slimb_t;
-typedef uint32_t js_limb_t;
-typedef int64_t js_sdlimb_t;
-typedef uint64_t js_dlimb_t;
+typedef int32_t jsSlimbT;
+typedef uint32_t jsLimbT;
+typedef int64_t jsSdlimbT;
+typedef uint64_t jsDlimbT;
 
 #define JS_LIMB_DIGITS 9
 
@@ -589,27 +589,27 @@ typedef uint64_t js_dlimb_t;
 
 typedef __int128 int128_t;
 typedef unsigned __int128 uint128_t;
-typedef int64_t js_slimb_t;
-typedef uint64_t js_limb_t;
-typedef int128_t js_sdlimb_t;
-typedef uint128_t js_dlimb_t;
+typedef int64_t jsSlimbT;
+typedef uint64_t jsLimbT;
+typedef int128_t jsSdlimbT;
+typedef uint128_t jsDlimbT;
 
 #define JS_LIMB_DIGITS 19
 
 #endif
 
 typedef struct JSBigInt {
-    uint32_t len; /* number of limbs, >= 1 */
-    js_limb_t tab[]; /* two's complement representation, always
+    uint32_t length; /* number of limbs, >= 1 */
+    jsLimbT tab[]; /* two's complement representation, always
                         normalized so that 'len' is the minimum
                         possible length >= 1 */
 } JSBigInt;
 
 /* this bigint structure can hold a 64 bit integer */
 typedef struct {
-    js_limb_t big_int_buf[sizeof(JSBigInt) / sizeof(js_limb_t)]; /* for JSBigInt */
+    jsLimbT bigIntBuffer[sizeof(JSBigInt) / sizeof(jsLimbT)]; /* for JSBigInt */
     /* must come just after */
-    js_limb_t tab[(64 + JS_LIMB_BITS - 1) / JS_LIMB_BITS];
+    jsLimbT tab[(64 + JS_LIMB_BITS - 1) / JS_LIMB_BITS];
 } JSBigIntBuf;
     
 enum class JSAutoInitIDEnum {
@@ -630,14 +630,14 @@ struct JSContext {
        they fail */
     void *Malloc(size_t size);
     void *Mallocz(size_t size);
-    void *Realloc(void *ptr, size_t size);
+    void *Realloc(void *pointer, size_t size);
     /* store the extra allocated number of elements in *pslack */
-    void *Realloc2(void *ptr, size_t size, size_t *pslack);
-    void Free(void *ptr);
-    size_t UsableSize(const void *ptr);
-    void *MallocArray(size_t nmemb, size_t elem_size);
-    void *MalloczArray(size_t nmemb, size_t elem_size);
-    void *ReallocArray(void *ptr, size_t nmemb, size_t elem_size, size_t *pslack);
+    void *Realloc2(void *pointer, size_t size, size_t *pslack);
+    void Free(void *pointer);
+    size_t UsableSize(const void *pointer);
+    void *MallocArray(size_t nmemb, size_t elementSize);
+    void *MalloczArray(size_t nmemb, size_t elementSize);
+    void *ReallocArray(void *pointer, size_t nmemb, size_t elementSize, size_t *pslack);
     char *Strdup(CString str);
 
     /* exceptions */
@@ -645,113 +645,113 @@ struct JSContext {
     JSValue ThrowTypeErrorImmutableArrayBuffer();
     JSValue ThrowTypeErrorArrayBufferOOB();
     JSValue ThrowTypeErrorRevokedProxy();
-    JSValue Throw(JSValue obj);
+    JSValue Throw(JSValue object);
     JSValue GetException();
     JS_BOOL HasException();
     JSValue NewError();
-    JSValue ThrowError2(JSErrorEnum error_num, const char *fmt, va_list ap, BOOL add_backtrace);
-    JSValue ThrowError(JSErrorEnum error_num, const char *fmt, va_list ap);
-    JSValue __attribute__((format(printf, 2, 3))) ThrowSyntaxError(const char *fmt, ...);
-    JSValue __attribute__((format(printf, 2, 3))) ThrowTypeError(const char *fmt, ...);
-    int __attribute__((format(printf, 3, 4))) ThrowTypeErrorOrFalse(int flags, const char *fmt, ...);
+    JSValue ThrowError2(JSErrorEnum error_num, const char *format, va_list ap, BOOL addBacktrace);
+    JSValue ThrowError(JSErrorEnum error_num, const char *format, va_list ap);
+    JSValue __attribute__((format(printf, 2, 3))) ThrowSyntaxError(const char *format, ...);
+    JSValue __attribute__((format(printf, 2, 3))) ThrowTypeError(const char *format, ...);
+    int __attribute__((format(printf, 3, 4))) ThrowTypeErrorOrFalse(int flags, const char *format, ...);
     int ThrowTypeErrorReadOnly(int flags, JSAtom atom);
-    JSValue __attribute__((format(printf, 2, 3))) ThrowReferenceError(const char *fmt, ...);
-    JSValue __attribute__((format(printf, 2, 3))) ThrowRangeError(const char *fmt, ...);
-    JSValue __attribute__((format(printf, 2, 3))) ThrowInternalError(const char *fmt, ...);
+    JSValue __attribute__((format(printf, 2, 3))) ThrowReferenceError(const char *format, ...);
+    JSValue __attribute__((format(printf, 2, 3))) ThrowRangeError(const char *format, ...);
+    JSValue __attribute__((format(printf, 2, 3))) ThrowInternalError(const char *format, ...);
     JSValue ThrowOutOfMemory();
     JSValue ThrowStackOverflow();
     JSValue ThrowTypeErrorNotAnObject();
-    JSValue ThrowTypeErrorNotAConstructor(JSValueConst func_obj);
+    JSValue ThrowTypeErrorNotAConstructor(JSValueConst functionObject);
     JSValue ThrowTypeErrorNotASymbol();
     JSValue ThrowReferenceErrorNotDefined(JSAtom name);
     JSValue ThrowReferenceErrorUninitialized(JSAtom name);
-    JSValue ThrowReferenceErrorUninitialized2(JSFunctionBytecode *b, int idx, BOOL is_ref);
+    JSValue ThrowReferenceErrorUninitialized2(JSFunctionBytecode *b, int index, BOOL isReference);
     JSValue ThrowTypeErrorInvalidClass(int class_id);
     void ThrowInterrupted();
-    JSValue ThrowFatalError(int32_t code, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+    JSValue ThrowFatalError(int32_t code, const char *format, ...) __attribute__((format(printf, 3, 4)));
     JSValue ThrowTypeErrorPrivateNotFound(JSAtom atom);
-    JSValue ThrowSyntaxErrorVarRedeclaration(JSAtom prop);
-    BOOL IsError(JSValueConst val);
+    JSValue ThrowSyntaxErrorVarRedeclaration(JSAtom property);
+    BOOL IsError(JSValueConst value);
     void SetUncatchableException(BOOL flag);
     /* values */
-    JSValue NewBool(JS_BOOL val);
-    JSValue NewInt32(int32_t val);
-    JSValue NewCatchOffset(int32_t val);
-    JSValue NewInt64(int64_t val);
-    JSValue NewUint32(uint32_t val);
+    JSValue NewBool(JS_BOOL value);
+    JSValue NewInt32(int32_t value);
+    JSValue NewCatchOffset(int32_t value);
+    JSValue NewInt64(int64_t value);
+    JSValue NewUint32(uint32_t value);
     JSValue NewBigInt64(int64_t v);
     JSValue NewBigUint64(uint64_t v);
     JSValue NewFloat64(double d);
     JSValue NewBigInt128(uint64_t low, uint64_t high);
-    JSValue NewStringLen(const char *buf, size_t buf_len);
+    JSValue NewStringLen(const char *buffer, size_t bufferLength);
     JSValue NewString(CString str);
     JSValue NewAtomString(CString str);
-    JSValue NewSymbol(CString description, BOOL is_global);
-    JSValue NewObjectProtoClass(JSValueConst proto_val, JSClassID class_id);
+    JSValue NewSymbol(CString description, BOOL isGlobal);
+    JSValue NewObjectProtoClass(JSValueConst prototypeValue, JSClassID class_id);
     JSValue NewObjectClass(int class_id);
-    JSValue NewObjectProto(JSValueConst proto);
+    JSValue NewObjectProto(JSValueConst prototype);
     JSValue NewObject();
     JSValue NewArray();
-    JSValue NewDate(double epoch_ms);
+    JSValue NewDate(double epochMilliseconds);
     JS_BOOL IsBigInt(JSValueConst v);
     void FreeValue(JSValue v);
     JSValue DupValue(JSValueConst v);
     BOOL StrictEq(JSValueConst op1, JSValueConst op2);
     BOOL SameValue(JSValueConst op1, JSValueConst op2);
     BOOL SameValueZero(JSValueConst op1, JSValueConst op2);
-    int IsArray(JSValueConst val);
-    int IsInstanceOf(JSValueConst val, JSValueConst obj);
-    int OrdinaryIsInstanceOf(JSValueConst val, JSValueConst obj);
-    JSValue ToObject(JSValueConst val);
-    JSValue ToPrimitive(JSValueConst val, int hint);
-    int ToBool(JSValueConst val);
-    int ToInt32(int32_t *pres, JSValueConst val);
-    int ToUint32(uint32_t *pres, JSValueConst val);
-    int ToInt32Sat(int *pres, JSValueConst val);
-    int ToInt64(int64_t *pres, JSValueConst val);
-    int ToIndex(uint64_t *plen, JSValueConst val);
-    int ToFloat64(double *pres, JSValueConst val);
-    int ToBigInt64(int64_t *pres, JSValueConst val);
-    int ToInt64Ext(int64_t *pres, JSValueConst val);
-    int ToBigInt128(uint64_t *plow, uint64_t *phigh, JSValueConst val);
-    int ToBigInt128Sat(uint64_t *plow, uint64_t *phigh, JSValueConst val);
-    JSValue ToString(JSValueConst val);
-    JSValue ToPropertyKey(JSValueConst val);
+    int IsArray(JSValueConst value);
+    int IsInstanceOf(JSValueConst value, JSValueConst object);
+    int OrdinaryIsInstanceOf(JSValueConst value, JSValueConst object);
+    JSValue ToObject(JSValueConst value);
+    JSValue ToPrimitive(JSValueConst value, int hint);
+    int ToBool(JSValueConst value);
+    int ToInt32(int32_t *pres, JSValueConst value);
+    int ToUint32(uint32_t *pres, JSValueConst value);
+    int ToInt32Sat(int *pres, JSValueConst value);
+    int ToInt64(int64_t *pres, JSValueConst value);
+    int ToIndex(uint64_t *plen, JSValueConst value);
+    int ToFloat64(double *pres, JSValueConst value);
+    int ToBigInt64(int64_t *pres, JSValueConst value);
+    int ToInt64Ext(int64_t *pres, JSValueConst value);
+    int ToBigInt128(uint64_t *plow, uint64_t *phigh, JSValueConst value);
+    int ToBigInt128Sat(uint64_t *plow, uint64_t *phigh, JSValueConst value);
+    JSValue ToString(JSValueConst value);
+    JSValue ToPropertyKey(JSValueConst value);
     const char * ToCStringLen2(size_t *plen, JSValueConst val1, BOOL cesu8);
     const char * ToCStringLen(size_t *plen, JSValueConst val1);
     const char * ToCString(JSValueConst val1);
     const char * ToCStringNZ(JSValueConst val1);
-    void FreeCString(const char *ptr);
+    void FreeCString(const char *pointer);
     int ToUTF32String(uint32_t **pbuf, JSValueConst val1);
-    JSValue GetPropertyInternal(JSValueConst obj, JSAtom prop, JSValueConst this_obj, BOOL throw_ref_error);
-    JSValue GetProperty(JSValueConst this_obj, JSAtom prop);
-    JSValue GetPropertyStr(JSValueConst this_obj, CString prop);
-    JSValue GetPropertyUint32(JSValueConst this_obj, uint32_t idx);
-    int SetPropertyInternal(JSValueConst obj, JSAtom prop, JSValue val, JSValueConst this_obj, int flags);
-    int SetProperty(JSValueConst this_obj, JSAtom prop, JSValue val);
-    int SetPropertyUint32(JSValueConst this_obj, uint32_t idx, JSValue val);
-    int SetPropertyInt64(JSValueConst this_obj, int64_t idx, JSValue val);
-    int SetPropertyStr(JSValueConst this_obj, CString prop, JSValue val);
-    int HasProperty(JSValueConst obj, JSAtom prop);
-    int IsExtensible(JSValueConst obj);
-    int PreventExtensions(JSValueConst obj);
-    int DeleteProperty(JSValueConst obj, JSAtom prop, int flags);
-    int SetPrototype(JSValueConst obj, JSValueConst proto_val);
-    JSValue GetPrototype(JSValueConst obj);
-    int GetOwnPropertyNames(JSPropertyEnum **ptab, uint32_t *plen, JSValueConst obj, int flags);
-    void FreePropertyEnum(JSPropertyEnum *tab, uint32_t len);
-    int GetOwnProperty(JSPropertyDescriptor *desc, JSValueConst obj, JSAtom prop);
-    int DefineProperty(JSValueConst this_obj, JSAtom prop, JSValueConst val, JSValueConst getter, JSValueConst setter, int flags);
-    int DefinePropertyValue(JSValueConst this_obj, JSAtom prop, JSValue val, int flags);
-    int DefinePropertyValueUint32(JSValueConst this_obj, uint32_t idx, JSValue val, int flags);
-    int DefinePropertyValueStr(JSValueConst this_obj, CString prop, JSValue val, int flags);
-    int DefinePropertyGetSet(JSValueConst this_obj, JSAtom prop, JSValue getter, JSValue setter, int flags);
-    JSValue Call(JSValueConst func_obj, JSValueConst this_obj, int argc, JSValueConst *argv);
-    JSValue Invoke(JSValueConst this_val, JSAtom atom, int argc, JSValueConst *argv);
-    JSValue CallConstructor(JSValueConst func_obj, int argc, JSValueConst *argv);
-    JSValue CallConstructor2(JSValueConst func_obj, JSValueConst new_target, int argc, JSValueConst *argv);
+    JSValue GetPropertyInternal(JSValueConst object, JSAtom property, JSValueConst this_obj, BOOL throwReferenceError);
+    JSValue GetProperty(JSValueConst this_obj, JSAtom property);
+    JSValue GetPropertyStr(JSValueConst this_obj, CString property);
+    JSValue GetPropertyUint32(JSValueConst this_obj, uint32_t index);
+    int SetPropertyInternal(JSValueConst object, JSAtom property, JSValue value, JSValueConst this_obj, int flags);
+    int SetProperty(JSValueConst this_obj, JSAtom property, JSValue value);
+    int SetPropertyUint32(JSValueConst this_obj, uint32_t index, JSValue value);
+    int SetPropertyInt64(JSValueConst this_obj, int64_t index, JSValue value);
+    int SetPropertyStr(JSValueConst this_obj, CString property, JSValue value);
+    int HasProperty(JSValueConst object, JSAtom property);
+    int IsExtensible(JSValueConst object);
+    int PreventExtensions(JSValueConst object);
+    int DeleteProperty(JSValueConst object, JSAtom property, int flags);
+    int SetPrototype(JSValueConst object, JSValueConst prototypeValue);
+    JSValue GetPrototype(JSValueConst object);
+    int GetOwnPropertyNames(JSPropertyEnum **ptab, uint32_t *plen, JSValueConst object, int flags);
+    void FreePropertyEnum(JSPropertyEnum *tab, uint32_t length);
+    int GetOwnProperty(JSPropertyDescriptor *descriptor, JSValueConst object, JSAtom property);
+    int DefineProperty(JSValueConst this_obj, JSAtom property, JSValueConst value, JSValueConst getter, JSValueConst setter, int flags);
+    int DefinePropertyValue(JSValueConst this_obj, JSAtom property, JSValue value, int flags);
+    int DefinePropertyValueUint32(JSValueConst this_obj, uint32_t index, JSValue value, int flags);
+    int DefinePropertyValueStr(JSValueConst this_obj, CString property, JSValue value, int flags);
+    int DefinePropertyGetSet(JSValueConst this_obj, JSAtom property, JSValue getter, JSValue setter, int flags);
+    JSValue Call(JSValueConst functionObject, JSValueConst this_obj, int argumentCount, JSValueConst *argumentValues);
+    JSValue Invoke(JSValueConst thisValue, JSAtom atom, int argumentCount, JSValueConst *argumentValues);
+    JSValue CallConstructor(JSValueConst functionObject, int argumentCount, JSValueConst *argumentValues);
+    JSValue CallConstructor2(JSValueConst functionObject, JSValueConst new_target, int argumentCount, JSValueConst *argumentValues);
     /* values */
-    JSAtom NewAtomLen(const char *str, size_t len);
+    JSAtom NewAtomLen(const char *str, size_t length);
     JSAtom NewAtom(CString str);
     JSAtom NewAtomUInt32(uint32_t n);
     JSAtom DupAtom(JSAtom v);
@@ -760,21 +760,21 @@ struct JSContext {
     JSValue AtomToString(JSAtom atom);
     const char * AtomToCStringLen(size_t *plen, JSAtom atom);
     const char * AtomToCString(JSAtom atom);
-    JSAtom ValueToAtom(JSValueConst val);
+    JSAtom ValueToAtom(JSValueConst value);
     JSValue GetImportMeta(JSModuleDef *m);
     JSAtom GetModuleName(JSModuleDef *m);
     JSValue GetModuleNamespace(JSModuleDef *m);
-    int ResolveModule(JSValueConst obj);
-    JSAtom GetScriptOrModuleName(int n_stack_levels);
+    int ResolveModule(JSValueConst object);
+    JSAtom GetScriptOrModuleName(int nStackLevels);
     JSValue LoadModule(const char *basename, const char *filename);
-    JSModuleDef * NewCModule(CString name_str, JSModuleInitFunc *func);
-    int AddModuleExport(JSModuleDef *m, CString name_str);
-    int AddModuleExportList(JSModuleDef *m, const JSCFunctionListEntry *tab, int len);
-    int SetModuleExport(JSModuleDef *m, CString export_name, JSValue val);
-    int SetModuleExportList(JSModuleDef *m, const JSCFunctionListEntry *tab, int len);
-    int SetModulePrivateValue(JSModuleDef *m, JSValue val);
+    JSModuleDef * NewCModule(CString nameString, JSModuleInitFunc *func);
+    int AddModuleExport(JSModuleDef *m, CString nameString);
+    int AddModuleExportList(JSModuleDef *m, const JSCFunctionListEntry *tab, int length);
+    int SetModuleExport(JSModuleDef *m, CString export_name, JSValue value);
+    int SetModuleExportList(JSModuleDef *m, const JSCFunctionListEntry *tab, int length);
+    int SetModulePrivateValue(JSModuleDef *m, JSValue value);
     JSValue GetModulePrivateValue(JSModuleDef *m);
-    JSValue EvalFunction(JSValue fun_obj);
+    JSValue EvalFunction(JSValue funObject);
     /* values */
     int AddIntrinsicBaseObjects();
     int AddIntrinsicDate();
@@ -790,104 +790,104 @@ struct JSContext {
     int AddIntrinsicWeakRef();
     int AddIntrinsicTemporal();
     int AddIntrinsicIntl();
-    JSValue Eval(const char *input, size_t input_len, const char *filename, int eval_flags);
-    JSValue EvalThis(JSValueConst this_obj, const char *input, size_t input_len, const char *filename, int eval_flags);
-    JSValue NewArrayBuffer(uint8_t *buf, size_t len, JSFreeArrayBufferDataFunc *free_func, void *opaque, BOOL is_shared);
-    JSValue NewArrayBufferCopy(const uint8_t *buf, size_t len);
-    void DetachArrayBuffer(JSValueConst obj);
-    uint8_t * GetArrayBuffer(size_t *psize, JSValueConst obj);
-    JSValue NewTypedArray(int argc, JSValueConst *argv, JSTypedArrayEnum type);
-    JSValue GetTypedArrayBuffer(JSValueConst obj, size_t *pbyte_offset, size_t *pbyte_length, size_t *pbytes_per_element);
-    JSValue NewUint8Array(uint8_t *buf, size_t len, JSFreeArrayBufferDataFunc *free_func, void *opaque, BOOL is_shared);
-    JSValue NewUint8ArrayCopy(const uint8_t *buf, size_t len);
-    JSValue NewUint8ArrayCopy2(const uint8_t *buf, size_t len, BOOL is_immutable);
+    JSValue Eval(const char *input, size_t inputLength, const char *filename, int evalFlags);
+    JSValue EvalThis(JSValueConst this_obj, const char *input, size_t inputLength, const char *filename, int evalFlags);
+    JSValue NewArrayBuffer(uint8_t *buffer, size_t length, JSFreeArrayBufferDataFunc *free_func, void *opaque, BOOL isShared);
+    JSValue NewArrayBufferCopy(const uint8_t *buffer, size_t length);
+    void DetachArrayBuffer(JSValueConst object);
+    uint8_t * GetArrayBuffer(size_t *psize, JSValueConst object);
+    JSValue NewTypedArray(int argumentCount, JSValueConst *argumentValues, JSTypedArrayEnum type);
+    JSValue GetTypedArrayBuffer(JSValueConst object, size_t *pbyteOffset, size_t *pbyteLength, size_t *pbytesPerElement);
+    JSValue NewUint8Array(uint8_t *buffer, size_t length, JSFreeArrayBufferDataFunc *free_func, void *opaque, BOOL isShared);
+    JSValue NewUint8ArrayCopy(const uint8_t *buffer, size_t length);
+    JSValue NewUint8ArrayCopy2(const uint8_t *buffer, size_t length, BOOL isImmutable);
     /* values */
-    JSValue NewPromiseCapability(JSValue *resolving_funcs);
+    JSValue NewPromiseCapability(JSValue *resolvingFunctions);
     JSPromiseStateEnum PromiseState(JSValue promise);
     JSValue PromiseResult(JSValue promise);
-    uint8_t * WriteObject(size_t *psize, JSValueConst obj, int flags);
-    uint8_t * WriteObject2(size_t *psize, JSValueConst obj, int flags, uint8_t ***psab_tab, size_t *psab_tab_len);
-    JSValue ReadObject(const uint8_t *buf, size_t buf_len, int flags);
-    JSValue ParseJSON(const char *buf, size_t buf_len, const char *filename);
-    JSValue ParseJSON2(const char *buf, size_t buf_len, const char *filename, int flags);
-    JSValue JSONStringify(JSValueConst obj, JSValueConst replacer, JSValueConst space0);
+    uint8_t * WriteObject(size_t *psize, JSValueConst object, int flags);
+    uint8_t * WriteObject2(size_t *psize, JSValueConst object, int flags, uint8_t ***psabTable, size_t *psabTableLength);
+    JSValue ReadObject(const uint8_t *buffer, size_t bufferLength, int flags);
+    JSValue ParseJSON(const char *buffer, size_t bufferLength, const char *filename);
+    JSValue ParseJSON2(const char *buffer, size_t bufferLength, const char *filename, int flags);
+    JSValue JSONStringify(JSValueConst object, JSValueConst replacer, JSValueConst space0);
     JSValue NewCFunction2(JSCFunction *func, CString name, int length, JSCFunctionEnum cproto, int magic);
     JSValue NewCFunctionData(JSCFunctionData *func, int length, int magic, int data_len, JSValueConst *data);
     JSValue NewCFunction(JSCFunction *func, CString name, int length);
     JSValue NewCFunctionMagic(JSCFunctionMagic *func, CString name, int length, JSCFunctionEnum cproto, int magic);
-    int SetConstructor(JSValueConst func_obj, JSValueConst proto);
-    int SetPropertyFunctionList(JSValueConst obj, const JSCFunctionListEntry *tab, int len);
-    JSValue NewCConstructor(int class_id, CString name, JSCFunction *func, int length, JSCFunctionEnum cproto, int magic, JSValueConst parent_ctor, const JSCFunctionListEntry *ctor_fields, int n_ctor_fields, const JSCFunctionListEntry *proto_fields, int n_proto_fields, int flags);
+    int SetConstructor(JSValueConst functionObject, JSValueConst prototype);
+    int SetPropertyFunctionList(JSValueConst object, const JSCFunctionListEntry *tab, int length);
+    JSValue NewCConstructor(int class_id, CString name, JSCFunction *func, int length, JSCFunctionEnum cproto, int magic, JSValueConst parentConstructor, const JSCFunctionListEntry *constructorFields, int nConstructorFields, const JSCFunctionListEntry *prototypeFields, int nPrototypeFields, int flags);
     /* values */
-    JSValue GetIterator(JSValueConst obj, JS_BOOL is_async);
+    JSValue GetIterator(JSValueConst object, JS_BOOL isAsync);
     JSValue IteratorNext(JSValueConst enum_obj, JSValueConst method, JS_BOOL *pdone);
-    int IteratorClose(JSValueConst enum_obj, JS_BOOL is_exception_pending);
-    void SetClassProto(JSClassID class_id, JSValue obj);
+    int IteratorClose(JSValueConst enum_obj, JS_BOOL isExceptionPending);
+    void SetClassProto(JSClassID class_id, JSValue object);
     JSValue GetClassProto(JSClassID class_id);
-    void SetContextValue(int idx, JSValue val);
-    JSValue GetContextValue(int idx);
+    void SetContextValue(int index, JSValue value);
+    JSValue GetContextValue(int index);
     JSContext * DupContext();
     void * GetContextOpaque();
     void SetContextOpaque(void *opaque);
     JSRuntime * GetRuntime();
-    void * GetOpaque2(JSValueConst obj, JSClassID class_id);
-    void SetIsHTMLDDA(JSValueConst obj);
-    JSValue CreateFromConstructor(JSValueConst ctor, int class_id);
-    BOOL SetConstructorBit(JSValueConst func_obj, BOOL val);
-    __exception int ThisDateValue(double *valp, JSValueConst this_val);
+    void * GetOpaque2(JSValueConst object, JSClassID class_id);
+    void SetIsHTMLDDA(JSValueConst object);
+    JSValue CreateFromConstructor(JSValueConst constructor, int class_id);
+    BOOL SetConstructorBit(JSValueConst functionObject, BOOL value);
+    __exception int ThisDateValue(double *valp, JSValueConst thisValue);
     int64_t AtomicsPollWaiters();
     void SetLocaleCallbacks(const JSLocaleCallbacks *callbacks);
-    void PrintValue(JSPrintValueWrite *write_func, void *write_opaque, JSValueConst val, const JSPrintValueOptions *options);
+    void PrintValue(JSPrintValueWrite *writeFunction, void *writeOpaque, JSValueConst value, const JSPrintValueOptions *options);
     /* %s is replaced by the name of the atom */
-    JSValue ThrowTypeErrorAtom(const char *fmt, JSAtom atom);
-    JSValue ThrowSyntaxErrorAtom(const char *fmt, JSAtom atom);
+    JSValue ThrowTypeErrorAtom(const char *format, JSAtom atom);
+    JSValue ThrowSyntaxErrorAtom(const char *format, JSAtom atom);
 
     JSGCObjectHeader header; /* must come first */
-    JSRuntime *rt;
-    struct list_head link;
+    JSRuntime *runtime;
+    struct listHead link;
 
-    uint16_t binary_object_count;
-    int binary_object_size;
+    uint16_t binaryObjectCount;
+    int binaryObjectSize;
     
-    JSShape *array_shape;   /* initial shape for Array objects */
-    JSShape *arguments_shape;  /* shape for arguments objects */
-    JSShape *mapped_arguments_shape;  /* shape for mapped arguments objects */
-    JSShape *regexp_shape;  /* shape for regexp objects */
-    JSShape *regexp_result_shape;  /* shape for regexp result objects */
+    JSShape *arrayShape;   /* initial shape for Array objects */
+    JSShape *argumentsShape;  /* shape for arguments objects */
+    JSShape *mappedArgumentsShape;  /* shape for mapped arguments objects */
+    JSShape *regexpShape;  /* shape for regexp objects */
+    JSShape *regexpResultShape;  /* shape for regexp result objects */
 
-    JSValue *class_proto;
-    JSValue function_proto;
-    JSValue function_ctor;
-    JSValue array_ctor;
-    JSValue regexp_ctor;
-    JSValue promise_ctor;
-    JSValue native_error_proto[JS_NATIVE_ERROR_COUNT];
-    JSValue iterator_ctor;
-    JSValue async_iterator_proto;
-    JSValue array_proto_values;
-    JSValue throw_type_error;
-    JSValue eval_obj;
-    JSValue user_values[JS_CONTEXT_VALUE_COUNT];
+    JSValue *classPrototype;
+    JSValue functionPrototype;
+    JSValue functionConstructor;
+    JSValue arrayConstructor;
+    JSValue regexpConstructor;
+    JSValue promiseConstructor;
+    JSValue nativeErrorPrototype[JS_NATIVE_ERROR_COUNT];
+    JSValue iteratorConstructor;
+    JSValue asyncIteratorPrototype;
+    JSValue arrayPrototypeValues;
+    JSValue throwTypeError;
+    JSValue evalObject;
+    JSValue userValues[JS_CONTEXT_VALUE_COUNT];
 
-    JSValue global_obj; /* global object */
-    JSValue global_var_obj; /* contains the global let/const definitions */
+    JSValue globalObject; /* global object */
+    JSValue globalVariableObject; /* contains the global let/const definitions */
 
-    uint64_t random_state;
+    uint64_t randomState;
 
     /* when the counter reaches zero, JSRutime.interrupt_handler is called */
-    int interrupt_counter;
+    int interruptCounter;
 
-    struct list_head loaded_modules; /* list of JSModuleDef.link */
+    struct listHead loadedModules; /* list of JSModuleDef.link */
 
     /* if NULL, RegExp compilation is not supported */
-    JSValue (*compile_regexp)(JSContext *ctx, JSValueConst pattern,
+    JSValue (*compileRegexp)(JSContext *context, JSValueConst pattern,
                               JSValueConst flags);
     /* if NULL, eval is not supported */
-    JSValue (*eval_internal)(JSContext *ctx, JSValueConst this_obj,
-                             const char *input, size_t input_len,
-                             const char *filename, int flags, int scope_idx);
-    const JSLocaleCallbacks *locale_callbacks;
-    void *user_opaque;
+    JSValue (*evalInternal)(JSContext *context, JSValueConst this_obj,
+                             const char *input, size_t inputLength,
+                             const char *filename, int flags, int scopeIndex);
+    const JSLocaleCallbacks *localeCallbacks;
+    void *userOpaque;
 };
 
 typedef union JSFloat64Union {
@@ -913,16 +913,16 @@ enum class JSAtomKindEnum {
 #define JS_ATOM_HASH_PRIVATE JS_ATOM_HASH_MASK
 
 struct JSString {
-    uint32_t len : 31;
-    uint8_t is_wide_char : 1; /* 0 = 8 bits, 1 = 16 bits characters */
+    uint32_t length : 31;
+    uint8_t isWideChar : 1; /* 0 = 8 bits, 1 = 16 bits characters */
     /* for JS_ATOM_TYPE_SYMBOL: hash = weakref_count, atom_type = 3,
        for JS_ATOM_TYPE_PRIVATE: hash = JS_ATOM_HASH_PRIVATE, atom_type = 3
        XXX: could change encoding to have one more bit in hash */
     uint32_t hash : 30;
-    uint8_t atom_type : 2; /* != 0 if atom, JS_ATOM_TYPE_x */
-    uint32_t hash_next; /* atom_index for JS_ATOM_TYPE_SYMBOL */
+    uint8_t atomType : 2; /* != 0 if atom, JS_ATOM_TYPE_x */
+    uint32_t hashNext; /* atom_index for JS_ATOM_TYPE_SYMBOL */
 #ifdef DUMP_LEAKS
-    struct list_head link; /* string list */
+    struct listHead link; /* string list */
 #endif
     union {
         uint8_t str8[0]; /* 8 bit strings will get an extra null terminator */
@@ -931,8 +931,8 @@ struct JSString {
 };
 
 typedef struct JSStringRope {
-    uint32_t len;
-    uint8_t is_wide_char; /* 0 = 8 bits, 1 = 16 bits characters */
+    uint32_t length;
+    uint8_t isWideChar; /* 0 = 8 bits, 1 = 16 bits characters */
     uint8_t depth; /* max depth of the rope tree */
     /* XXX: could reduce memory usage by using a direct pointer with
        bit 0 to select rope or string */
@@ -973,17 +973,17 @@ enum class JSVarKindEnum : uint8_t {
 };
 
 /* the private accessor kinds are ordered: getter, setter, getter+setter */
-static inline JSVarKindEnum js_var_kind_add(JSVarKindEnum k, int delta)
+static inline JSVarKindEnum jsVariableKindAdd(JSVarKindEnum k, int delta)
 {
     return (JSVarKindEnum)((int)k + delta);
 }
 
 typedef struct JSClosureVar {
-    JSClosureTypeEnum closure_type : 3;
-    uint8_t is_lexical : 1; /* lexical variable */
+    JSClosureTypeEnum closureType : 3;
+    uint8_t isLexical : 1; /* lexical variable */
     uint8_t is_const : 1; /* const variable (is_lexical = 1 if is_const = 1 */
-    JSVarKindEnum var_kind : 4;
-    uint16_t var_idx; /* is_local = TRUE: index to a normal variable of the
+    JSVarKindEnum variableKind : 4;
+    uint16_t variableIndex; /* is_local = TRUE: index to a normal variable of the
                     parent function. otherwise: index to a closure
                     variable of the parent function */
     JSAtom var_name;
@@ -997,18 +997,18 @@ typedef struct JSBytecodeVarDef {
     /* index into JSFunctionBytecode.vars of the next variable in the same or
        enclosing lexical scope
     */
-    int scope_next; /* XXX: store on 16 bits */
+    int scopeNext; /* XXX: store on 16 bits */
     uint8_t is_const : 1;
-    uint8_t is_lexical : 1;
-    uint8_t is_captured : 1; /* XXX: could remove and use a var_ref_idx value */
-    uint8_t has_scope: 1; /* true if JSVarDef.scope_level != 0 */
-    JSVarKindEnum var_kind : 4;
+    uint8_t isLexical : 1;
+    uint8_t isCaptured : 1; /* XXX: could remove and use a var_ref_idx value */
+    uint8_t hasScope: 1; /* true if JSVarDef.scope_level != 0 */
+    JSVarKindEnum variableKind : 4;
     /* If is_captured = TRUE, provides, the index of the corresponding
        JSVarRef on stack. It would be more compact to have a separate
        table with the corresponding inverted table but it requires
        more modifications in the code. */
     JSStaticType var_type; /* declared type, JSStaticType::JS_TYPE_NONE if untyped */
-    uint16_t var_ref_idx;
+    uint16_t variableReferenceIndex;
 } JSBytecodeVarDef;
 
 /* for the encoding of the pc2line table */
@@ -1026,73 +1026,73 @@ typedef enum JSFunctionKindEnum {
 
 typedef struct JSFunctionBytecode {
     JSGCObjectHeader header; /* must come first */
-    uint8_t js_mode;
-    uint8_t has_prototype : 1; /* true if a prototype field is necessary */
-    uint8_t has_simple_parameter_list : 1;
-    uint8_t is_derived_class_constructor : 1;
+    uint8_t jsMode;
+    uint8_t hasPrototype : 1; /* true if a prototype field is necessary */
+    uint8_t hasSimpleParameterList : 1;
+    uint8_t isDerivedClassConstructor : 1;
     /* true if home_object needs to be initialized */
-    uint8_t need_home_object : 1;
-    uint8_t func_kind : 2;
-    uint8_t new_target_allowed : 1;
-    uint8_t super_call_allowed : 1;
-    uint8_t super_allowed : 1;
-    uint8_t arguments_allowed : 1;
-    uint8_t has_debug : 1;
-    uint8_t read_only_bytecode : 1;
-    uint8_t is_direct_or_indirect_eval : 1; /* used by JS_GetScriptOrModuleName() */
+    uint8_t needHomeObject : 1;
+    uint8_t functionKind : 2;
+    uint8_t newTargetAllowed : 1;
+    uint8_t superCallAllowed : 1;
+    uint8_t superAllowed : 1;
+    uint8_t argumentsAllowed : 1;
+    uint8_t hasDebug : 1;
+    uint8_t readOnlyBytecode : 1;
+    uint8_t isDirectOrIndirectEval : 1; /* used by JS_GetScriptOrModuleName() */
     /* XXX: 10 bits available */
-    uint8_t *byte_code_buf; /* (self pointer) */
-    int byte_code_len;
+    uint8_t *byteCodeBuffer; /* (self pointer) */
+    int byteCodeLength;
 #ifdef __cplusplus
-    Span<uint8_t> code() const { return Span<uint8_t>(byte_code_buf, (size_t)byte_code_len); }
+    Span<uint8_t> code() const { return Span<uint8_t>(byteCodeBuffer, (size_t)byteCodeLength); }
     /* offset of pc in the bytecode, -1 if pc is outside of it */
-    int pc_offset(const uint8_t *pc) const {
-        if (pc < byte_code_buf || pc > byte_code_buf + byte_code_len)
+    int pc_offset(const uint8_t *programCounter) const {
+        if (programCounter < byteCodeBuffer || programCounter > byteCodeBuffer + byteCodeLength)
             return -1;
-        return (int)(pc - byte_code_buf);
+        return (int)(programCounter - byteCodeBuffer);
     }
     /* address of the offset pos; false if pos is outside of the bytecode */
-    bool pc_at(int pos, const uint8_t **ppc) const {
-        if (pos < 0 || pos >= byte_code_len)
+    bool programCounterAt(int position, const uint8_t **ppc) const {
+        if (position < 0 || position >= byteCodeLength)
             return false;
-        *ppc = byte_code_buf + pos;
+        *ppc = byteCodeBuffer + position;
         return true;
     }
 #endif
     JSAtom func_name;
     JSBytecodeVarDef *vardefs; /* arguments + local variables (arg_count + var_count) (self pointer) */
-    JSClosureVar *closure_var; /* list of variables in the closure (self pointer) */
+    JSClosureVar *closureVariable; /* list of variables in the closure (self pointer) */
     uint16_t arg_count;
-    uint16_t var_count;
-    uint16_t defined_arg_count; /* for length function property */
-    uint16_t stack_size; /* maximum stack size */
-    uint16_t var_ref_count; /* number of local variable references */
+    uint16_t variableCount;
+    uint16_t definedArgumentCount; /* for length function property */
+    uint16_t stackSize; /* maximum stack size */
+    uint16_t variableReferenceCount; /* number of local variable references */
     JSContext *realm; /* function realm */
-    JSValue *cpool; /* constant pool (self pointer) */
-    int cpool_count;
-    int closure_var_count;
+    JSValue *constantPool; /* constant pool (self pointer) */
+    int constantPoolCount;
+    int closureVariableCount;
     /* register VM translation, created on the first call (see vm/interpreter.cpp) */
-    struct JSVMCode *vm_code;
-    uint8_t vm_state; /* JSRegState */
+    struct JSVMCode *vmCode;
+    uint8_t vmState; /* JSRegState */
     /* register IR emitted by the compiler (compiler/codegen.cpp), consumed by the first call */
     struct IRFunc *ir;
-    uint32_t *ir_atoms; /* atoms the direct code names, owned */
-    uint32_t ir_natoms;
+    uint32_t *irAtoms; /* atoms the direct code names, owned */
+    uint32_t irNatoms;
     struct {
         /* debug info, move to separate structure to save memory? */
         JSAtom filename;
-        int source_len; 
-        int pc2line_len;
-        uint8_t *pc2line_buf;
+        int sourceLength; 
+        int pc2lineLength;
+        uint8_t *pc2lineBuffer;
         char *source;
     } debug;
 } JSFunctionBytecode;
 
 typedef struct JSBoundFunction {
-    JSValue func_obj;
-    JSValue this_val;
-    int argc;
-    JSValue argv[0];
+    JSValue functionObject;
+    JSValue thisValue;
+    int argumentCount;
+    JSValue argumentValues[0];
 } JSBoundFunction;
 
 typedef enum JSIteratorKindEnum {
@@ -1102,12 +1102,12 @@ typedef enum JSIteratorKindEnum {
 } JSIteratorKindEnum;
 
 typedef struct JSForInIterator {
-    JSValue obj;
-    uint32_t idx;
-    uint32_t atom_count;
-    uint8_t in_prototype_chain;
+    JSValue object;
+    uint32_t index;
+    uint32_t atomCount;
+    uint8_t inPrototypeChain;
     uint8_t is_array;
-    JSPropertyEnum *tab_atom; /* is_array = FALSE */
+    JSPropertyEnum *tableAtom; /* is_array = FALSE */
 } JSForInIterator;
 
 typedef struct JSRegExp {
@@ -1118,51 +1118,51 @@ typedef struct JSRegExp {
 typedef struct JSProxyData {
     JSValue target;
     JSValue handler;
-    uint8_t is_func;
-    uint8_t is_revoked;
+    uint8_t isFunction;
+    uint8_t isRevoked;
 } JSProxyData;
 
 typedef struct JSArrayBuffer {
     int byte_length; /* 0 if detached */
-    int max_byte_length; /* -1 if not resizable; >= byte_length otherwise */
+    int maximumByteLength; /* -1 if not resizable; >= byte_length otherwise */
     uint8_t detached;
     uint8_t immutable;
     uint8_t shared; /* if shared, the array buffer cannot be detached */
     uint8_t *data; /* NULL if detached */
-    struct list_head array_list;
+    struct listHead arrayList;
     void *opaque;
     JSFreeArrayBufferDataFunc *free_func;
 } JSArrayBuffer;
 
 typedef struct JSTypedArray {
-    struct list_head link; /* link to arraybuffer */
-    JSObject *obj; /* back pointer to the TypedArray/DataView object */
+    struct listHead link; /* link to arraybuffer */
+    JSObject *object; /* back pointer to the TypedArray/DataView object */
     JSObject *buffer; /* based array buffer */
     uint32_t offset; /* byte offset in the array buffer */
     uint32_t length; /* byte length in the array buffer */
-    BOOL track_rab : 8; /* auto-track length of backing array buffer */
+    BOOL trackRab : 8; /* auto-track length of backing array buffer */
     BOOL immutable : 8; /* true if the underlying array buffer is immutable */
 } JSTypedArray;
 
 typedef struct JSGlobalObject {
-    JSValue uninitialized_vars; /* hidden object containing the list of uninitialized variables */
+    JSValue uninitializedVariables; /* hidden object containing the list of uninitialized variables */
 } JSGlobalObject;
 
 typedef struct JSAsyncFunctionState {
     JSGCObjectHeader header;
-    JSValue this_val; /* 'this' argument */
-    int argc; /* number of function arguments */
-    BOOL throw_flag; /* used to throw an exception in JS_CallInternal() */
-    BOOL is_completed; /* TRUE if the function has returned. The stack
+    JSValue thisValue; /* 'this' argument */
+    int argumentCount; /* number of function arguments */
+    BOOL throwFlag; /* used to throw an exception in JS_CallInternal() */
+    BOOL isCompleted; /* TRUE if the function has returned. The stack
                           frame is no longer valid */
-    JSValue resolving_funcs[2]; /* only used in JS async functions */
+    JSValue resolvingFunctions[2]; /* only used in JS async functions */
     /* register VM frames: the frame holds nregs registers, a copy of the
        arguments and a two value mailbox exchanged with the driver (cur_sp
        points after the mailbox value while suspended) */
-    uint32_t reg_ip; /* index of the instruction to resume at */
+    uint32_t registerIp; /* index of the instruction to resume at */
     uint8_t is_reg;
-    uint8_t reg_nhandlers;
-    uint32_t reg_handlers[JS_VM_MAX_HANDLERS]; /* instruction index of the active handlers */
+    uint8_t registerHandlerCount;
+    uint32_t registerHandlers[JS_VM_MAX_HANDLERS]; /* instruction index of the active handlers */
     JSStackFrame frame;
     /* arg_buf, var_buf, stack_buf and var_refs follow */
 } JSAsyncFunctionState;
@@ -1196,7 +1196,7 @@ typedef enum {
 } JSOverloadableOperatorEnum;
 
 typedef struct {
-    uint32_t operator_index;
+    uint32_t operatorIndex;
     JSObject *ops[JS_OVOP_BINARY_COUNT]; /* self operators */
 } JSBinaryOperatorDefEntry;
 
@@ -1206,10 +1206,10 @@ typedef struct {
 } JSBinaryOperatorDef;
 
 typedef struct {
-    uint32_t operator_counter;
-    BOOL is_primitive; /* OperatorSet for a primitive type */
+    uint32_t operatorCounter;
+    BOOL isPrimitive; /* OperatorSet for a primitive type */
     /* NULL if no operator is defined */
-    JSObject *self_ops[JS_OVOP_COUNT]; /* self operators */
+    JSObject *selfOperations[JS_OVOP_COUNT]; /* self operators */
     JSBinaryOperatorDef left;
     JSBinaryOperatorDef right;
 } JSOperatorSetData;
@@ -1228,26 +1228,26 @@ enum class JSExportTypeEnum {
 typedef struct JSExportEntry {
     union {
         struct {
-            int var_idx; /* closure variable index */
-            JSVarRef *var_ref; /* if != NULL, reference to the variable */
+            int variableIndex; /* closure variable index */
+            JSVarRef *variableReference; /* if != NULL, reference to the variable */
         } local; /* for local export */
-        int req_module_idx; /* module for indirect export */
+        int reqModuleIndex; /* module for indirect export */
     } u;
-    JSExportTypeEnum export_type;
+    JSExportTypeEnum exportType;
     JSAtom local_name; /* '*' if export ns from. not used for local
                           export after compilation */
     JSAtom export_name; /* exported variable name */
 } JSExportEntry;
 
 typedef struct JSStarExportEntry {
-    int req_module_idx; /* in req_module_entries */
+    int reqModuleIndex; /* in req_module_entries */
 } JSStarExportEntry;
 
 typedef struct JSImportEntry {
-    int var_idx; /* closure variable index */
-    BOOL is_star; /* import_name = '*' is a valid import name, so need a flag */
-    JSAtom import_name;
-    int req_module_idx; /* in req_module_entries */
+    int variableIndex; /* closure variable index */
+    BOOL isStar; /* import_name = '*' is a valid import name, so need a flag */
+    JSAtom importName;
+    int reqModuleIndex; /* in req_module_entries */
 } JSImportEntry;
 
 enum class JSModuleStatus {
@@ -1262,61 +1262,61 @@ enum class JSModuleStatus {
 struct JSModuleDef {
     JSGCObjectHeader header; /* must come first */
     JSAtom module_name;
-    struct list_head link;
+    struct listHead link;
 
-    JSReqModuleEntry *req_module_entries;
-    int req_module_entries_count;
-    int req_module_entries_size;
+    JSReqModuleEntry *reqModuleEntries;
+    int reqModuleEntriesCount;
+    int reqModuleEntriesSize;
 
-    JSExportEntry *export_entries;
-    int export_entries_count;
-    int export_entries_size;
+    JSExportEntry *exportEntries;
+    int exportEntriesCount;
+    int exportEntriesSize;
 
-    JSStarExportEntry *star_export_entries;
-    int star_export_entries_count;
-    int star_export_entries_size;
+    JSStarExportEntry *starExportEntries;
+    int starExportEntriesCount;
+    int starExportEntriesSize;
 
-    JSImportEntry *import_entries;
-    int import_entries_count;
-    int import_entries_size;
+    JSImportEntry *importEntries;
+    int importEntriesCount;
+    int importEntriesSize;
 
     JSValue attributes;
-    JSValue module_ns;
-    JSValue func_obj; /* only used for JS modules */
-    JSModuleInitFunc *init_func; /* only used for C modules */
-    BOOL has_tla : 8; /* true if func_obj contains await */
+    JSValue moduleNanoseconds;
+    JSValue functionObject; /* only used for JS modules */
+    JSModuleInitFunc *initializeFunction; /* only used for C modules */
+    BOOL hasTla : 8; /* true if func_obj contains await */
     BOOL resolved : 8;
-    BOOL func_created : 8;
+    BOOL functionCreated : 8;
     JSModuleStatus status : 8;
     /* temp use during js_module_link() & js_module_evaluate() */
-    int dfs_index, dfs_ancestor_index;
-    JSModuleDef *stack_prev;
+    int dfsIndex, dfsAncestorIndex;
+    JSModuleDef *stackPrevious;
     /* temp use during js_module_evaluate() */
-    JSModuleDef **async_parent_modules;
-    int async_parent_modules_count;
-    int async_parent_modules_size;
-    int pending_async_dependencies;
-    BOOL async_evaluation; /* true: async_evaluation_timestamp corresponds to [[AsyncEvaluationOrder]] 
+    JSModuleDef **asyncParentModules;
+    int asyncParentModulesCount;
+    int asyncParentModulesSize;
+    int pendingAsyncDependencies;
+    BOOL asyncEvaluation; /* true: async_evaluation_timestamp corresponds to [[AsyncEvaluationOrder]] 
                               false: [[AsyncEvaluationOrder]] is UNSET or DONE */
-    int64_t async_evaluation_timestamp;
-    JSModuleDef *cycle_root;
+    int64_t asyncEvaluationTimestamp;
+    JSModuleDef *cycleRoot;
     JSValue promise; /* corresponds to spec field: capability */
-    JSValue resolving_funcs[2]; /* corresponds to spec field: capability */
+    JSValue resolvingFunctions[2]; /* corresponds to spec field: capability */
 
     /* true if evaluation yielded an exception. It is saved in
        eval_exception */
-    BOOL eval_has_exception : 8;
-    JSValue eval_exception;
-    JSValue meta_obj; /* for import.meta */
-    JSValue private_value; /* private value for C modules */
+    BOOL evalHasException : 8;
+    JSValue evalException;
+    JSValue metaObject; /* for import.meta */
+    JSValue privateValue; /* private value for C modules */
 };
 
 typedef struct JSJobEntry {
-    struct list_head link;
+    struct listHead link;
     JSContext *realm;
-    JSJobFunc *job_func;
-    int argc;
-    JSValue argv[0];
+    JSJobFunc *jobFunction;
+    int argumentCount;
+    JSValue argumentValues[0];
 } JSJobEntry;
 
 typedef struct {
@@ -1327,7 +1327,7 @@ typedef struct {
 typedef struct {
     /* in order to use only 2 pointers, we compress the realm
        and the init function pointer */
-    uintptr_t realm_and_id; /* realm and init_id (JS_AUTOINIT_ID_x)
+    uintptr_t realmAndId; /* realm and init_id (JS_AUTOINIT_ID_x)
                                in the 2 low bits */
     void *opaque;
 } JSPropertyAutoInit;
@@ -1336,8 +1336,8 @@ typedef struct JSProperty {
     union {
         JSValue value;      /* JS_PROP_NORMAL */
         JSPropertyGetSet *getset;            /* JS_PROP_GETSET */
-        JSVarRef *var_ref;  /* JS_PROP_VARREF */
-        JSPropertyAutoInit *init;            /* JS_PROP_AUTOINIT */
+        JSVarRef *variableReference;  /* JS_PROP_VARREF */
+        JSPropertyAutoInit *initialize;            /* JS_PROP_AUTOINIT */
     } u;
 } JSProperty;
 
@@ -1345,7 +1345,7 @@ typedef struct JSProperty {
 #define JS_PROP_INITIAL_HASH_SIZE 4 /* must be a power of two */
 
 typedef struct JSShapeProperty {
-    uint32_t hash_next : 26; /* 0 if last in list */
+    uint32_t hashNext : 26; /* 0 if last in list */
     uint32_t flags : 6;   /* JS_PROP_XXX */
     JSAtom atom; /* JS_ATOM_NULL = free property entry */
 } JSShapeProperty;
@@ -1354,14 +1354,14 @@ struct JSShape {
     JSGCObjectHeader header;
     /* true if the shape is inserted in the shape hash table. If not,
        JSShape.hash is not valid */
-    uint8_t is_hashed;
+    uint8_t isHashed;
     uint32_t hash; /* current hash value */
-    uint32_t prop_hash_mask; /* >= 2 */
-    int prop_size; /* allocated properties */
+    uint32_t propertyHashMask; /* >= 2 */
+    int propertySize; /* allocated properties */
     int prop_count; /* include deleted properties */
-    int deleted_prop_count;
-    JSShape *shape_hash_next; /* in JSRuntime.shape_hash[h] list */
-    JSObject *proto;
+    int deletedPropertyCount;
+    JSShape *shapeHashNext; /* in JSRuntime.shape_hash[h] list */
+    JSObject *prototype;
     uint32_t hash_table[]; /* prop_hash_mask + 1 elements */
     /* followed by JSShapeProperty prop[prop_size]; */
 };
@@ -1374,55 +1374,55 @@ struct JSObject {
        - Object.prototype has no small index properties which are get/set or non writable
        - the prototype of Object.prototype is null (always true as it is immutable)
     */
-    uint8_t is_std_array_prototype : 1;
+    uint8_t isStdArrayPrototype : 1;
     
     uint8_t extensible : 1;
-    uint8_t free_mark : 1; /* only used when freeing objects with cycles */
-    uint8_t is_exotic : 1; /* TRUE if object has exotic property handlers */
-    uint8_t fast_array : 1; /* TRUE if u.array is used for get/put (for JS_CLASS_ARRAY, JS_CLASS_ARGUMENTS, JS_CLASS_MAPPED_ARGUMENTS and typed arrays) */
+    uint8_t freeMark : 1; /* only used when freeing objects with cycles */
+    uint8_t isExotic : 1; /* TRUE if object has exotic property handlers */
+    uint8_t fastArray : 1; /* TRUE if u.array is used for get/put (for JS_CLASS_ARRAY, JS_CLASS_ARGUMENTS, JS_CLASS_MAPPED_ARGUMENTS and typed arrays) */
     uint8_t is_constructor : 1; /* TRUE if object is a constructor function */
-    uint8_t has_immutable_prototype : 1; /* cannot modify the prototype */
-    uint8_t tmp_mark : 1; /* used in JS_WriteObjectRec() */
+    uint8_t hasImmutablePrototype : 1; /* cannot modify the prototype */
+    uint8_t temporaryMark : 1; /* used in JS_WriteObjectRec() */
     uint8_t is_HTMLDDA : 1; /* specific annex B IsHtmlDDA behavior */
     uint16_t class_id; /* see JS_CLASS_x */
     /* count the number of weak references to this object. The object
        structure is freed only if header.ref_count = 0 and
        weakref_count = 0 */
-    uint32_t weakref_count; 
+    uint32_t weakrefCount; 
     JSShape *shape; /* prototype and property names + flag */
-    JSProperty *prop; /* array of properties */
+    JSProperty *property; /* array of properties */
     union {
         void *opaque;
-        struct JSBoundFunction *bound_function; /* JS_CLASS_BOUND_FUNCTION */
-        struct JSCFunctionDataRecord *c_function_data_record; /* JS_CLASS_C_FUNCTION_DATA */
-        struct JSForInIterator *for_in_iterator; /* JS_CLASS_FOR_IN_ITERATOR */
-        struct JSArrayBuffer *array_buffer; /* JS_CLASS_ARRAY_BUFFER, JS_CLASS_SHARED_ARRAY_BUFFER */
-        struct JSTypedArray *typed_array; /* JS_CLASS_UINT8C_ARRAY..JS_CLASS_DATAVIEW */
-        struct JSMapState *map_state;   /* JS_CLASS_MAP..JS_CLASS_WEAKSET */
-        struct JSMapIteratorData *map_iterator_data; /* JS_CLASS_MAP_ITERATOR, JS_CLASS_SET_ITERATOR */
-        struct JSArrayIteratorData *array_iterator_data; /* JS_CLASS_ARRAY_ITERATOR, JS_CLASS_STRING_ITERATOR */
-        struct JSRegExpStringIteratorData *regexp_string_iterator_data; /* JS_CLASS_REGEXP_STRING_ITERATOR */
-        struct JSGeneratorData *generator_data; /* JS_CLASS_GENERATOR */
-        struct JSIteratorConcatData *iterator_concat_data; /* JS_CLASS_ITERATOR_CONCAT */
-        struct JSIteratorHelperData *iterator_helper_data; /* JS_CLASS_ITERATOR_HELPER */
-        struct JSIteratorWrapData *iterator_wrap_data; /* JS_CLASS_ITERATOR_WRAP */
-        struct JSIteratorZipData *iterator_zip_data; /* JS_CLASS_ITERATOR_ZIP */
-        struct JSArrayFromAsyncData *array_from_async_data; /* JS_CLASS_ARRAY_FROM_ASYNC */
-        struct JSProxyData *proxy_data; /* JS_CLASS_PROXY */
-        struct JSPromiseData *promise_data; /* JS_CLASS_PROMISE */
-        struct JSPromiseFunctionData *promise_function_data; /* JS_CLASS_PROMISE_RESOLVE_FUNCTION, JS_CLASS_PROMISE_REJECT_FUNCTION */
-        struct JSAsyncFunctionState *async_function_data; /* JS_CLASS_ASYNC_FUNCTION_RESOLVE, JS_CLASS_ASYNC_FUNCTION_REJECT */
-        struct JSAsyncFromSyncIteratorData *async_from_sync_iterator_data; /* JS_CLASS_ASYNC_FROM_SYNC_ITERATOR */
-        struct JSAsyncGeneratorData *async_generator_data; /* JS_CLASS_ASYNC_GENERATOR */
+        struct JSBoundFunction *boundFunction; /* JS_CLASS_BOUND_FUNCTION */
+        struct JSCFunctionDataRecord *cFunctionDataRecord; /* JS_CLASS_C_FUNCTION_DATA */
+        struct JSForInIterator *forInIterator; /* JS_CLASS_FOR_IN_ITERATOR */
+        struct JSArrayBuffer *arrayBuffer; /* JS_CLASS_ARRAY_BUFFER, JS_CLASS_SHARED_ARRAY_BUFFER */
+        struct JSTypedArray *typedArray; /* JS_CLASS_UINT8C_ARRAY..JS_CLASS_DATAVIEW */
+        struct JSMapState *mapState;   /* JS_CLASS_MAP..JS_CLASS_WEAKSET */
+        struct JSMapIteratorData *mapIteratorData; /* JS_CLASS_MAP_ITERATOR, JS_CLASS_SET_ITERATOR */
+        struct JSArrayIteratorData *arrayIteratorData; /* JS_CLASS_ARRAY_ITERATOR, JS_CLASS_STRING_ITERATOR */
+        struct JSRegExpStringIteratorData *regexpStringIteratorData; /* JS_CLASS_REGEXP_STRING_ITERATOR */
+        struct JSGeneratorData *generatorData; /* JS_CLASS_GENERATOR */
+        struct JSIteratorConcatData *iteratorConcatData; /* JS_CLASS_ITERATOR_CONCAT */
+        struct JSIteratorHelperData *iteratorHelperData; /* JS_CLASS_ITERATOR_HELPER */
+        struct JSIteratorWrapData *iteratorWrapData; /* JS_CLASS_ITERATOR_WRAP */
+        struct JSIteratorZipData *iteratorZipData; /* JS_CLASS_ITERATOR_ZIP */
+        struct JSArrayFromAsyncData *arrayFromAsyncData; /* JS_CLASS_ARRAY_FROM_ASYNC */
+        struct JSProxyData *proxyData; /* JS_CLASS_PROXY */
+        struct JSPromiseData *promiseData; /* JS_CLASS_PROMISE */
+        struct JSPromiseFunctionData *promiseFunctionData; /* JS_CLASS_PROMISE_RESOLVE_FUNCTION, JS_CLASS_PROMISE_REJECT_FUNCTION */
+        struct JSAsyncFunctionState *asyncFunctionData; /* JS_CLASS_ASYNC_FUNCTION_RESOLVE, JS_CLASS_ASYNC_FUNCTION_REJECT */
+        struct JSAsyncFromSyncIteratorData *asyncFromSyncIteratorData; /* JS_CLASS_ASYNC_FROM_SYNC_ITERATOR */
+        struct JSAsyncGeneratorData *asyncGeneratorData; /* JS_CLASS_ASYNC_GENERATOR */
         struct { /* JS_CLASS_BYTECODE_FUNCTION: 12/24 bytes */
             /* also used by JS_CLASS_GENERATOR_FUNCTION, JS_CLASS_ASYNC_FUNCTION and JS_CLASS_ASYNC_GENERATOR_FUNCTION */
-            struct JSFunctionBytecode *function_bytecode;
-            JSVarRef **var_refs;
+            struct JSFunctionBytecode *functionBytecode;
+            JSVarRef **variableReferences;
             JSObject *home_object; /* for 'super' access */
         } func;
         struct { /* JS_CLASS_C_FUNCTION: 12/20 bytes */
             JSContext *realm;
-            JSCFunctionType c_function;
+            JSCFunctionType cFunction;
             uint8_t length;
             uint8_t cproto;
             int16_t magic;
@@ -1431,58 +1431,58 @@ struct JSObject {
         struct { /* JS_CLASS_ARRAY, JS_CLASS_ARGUMENTS, JS_CLASS_MAPPED_ARGUMENTS, JS_CLASS_UINT8C_ARRAY..JS_CLASS_FLOAT64_ARRAY */
             union {
                 uint32_t size;          /* JS_CLASS_ARRAY */
-                struct JSTypedArray *typed_array; /* JS_CLASS_UINT8C_ARRAY..JS_CLASS_FLOAT64_ARRAY */
+                struct JSTypedArray *typedArray; /* JS_CLASS_UINT8C_ARRAY..JS_CLASS_FLOAT64_ARRAY */
             } u1;
             union {
                 JSValue *values;        /* JS_CLASS_ARRAY, JS_CLASS_ARGUMENTS */
-                JSVarRef **var_refs;     /* JS_CLASS_MAPPED_ARGUMENTS */
-                void *ptr;              /* JS_CLASS_UINT8C_ARRAY..JS_CLASS_FLOAT64_ARRAY */
-                int8_t *int8_ptr;       /* JS_CLASS_INT8_ARRAY */
-                uint8_t *uint8_ptr;     /* JS_CLASS_UINT8_ARRAY, JS_CLASS_UINT8C_ARRAY */
-                int16_t *int16_ptr;     /* JS_CLASS_INT16_ARRAY */
-                uint16_t *uint16_ptr;   /* JS_CLASS_UINT16_ARRAY */
-                int32_t *int32_ptr;     /* JS_CLASS_INT32_ARRAY */
-                uint32_t *uint32_ptr;   /* JS_CLASS_UINT32_ARRAY */
-                int64_t *int64_ptr;     /* JS_CLASS_INT64_ARRAY */
-                uint64_t *uint64_ptr;   /* JS_CLASS_UINT64_ARRAY */
-                uint16_t *fp16_ptr;     /* JS_CLASS_FLOAT16_ARRAY */
-                float *float_ptr;       /* JS_CLASS_FLOAT32_ARRAY */
-                double *double_ptr;     /* JS_CLASS_FLOAT64_ARRAY */
+                JSVarRef **variableReferences;     /* JS_CLASS_MAPPED_ARGUMENTS */
+                void *pointer;              /* JS_CLASS_UINT8C_ARRAY..JS_CLASS_FLOAT64_ARRAY */
+                int8_t *int8Pointer;       /* JS_CLASS_INT8_ARRAY */
+                uint8_t *uint8Pointer;     /* JS_CLASS_UINT8_ARRAY, JS_CLASS_UINT8C_ARRAY */
+                int16_t *int16Pointer;     /* JS_CLASS_INT16_ARRAY */
+                uint16_t *uint16Pointer;   /* JS_CLASS_UINT16_ARRAY */
+                int32_t *int32Pointer;     /* JS_CLASS_INT32_ARRAY */
+                uint32_t *uint32Pointer;   /* JS_CLASS_UINT32_ARRAY */
+                int64_t *int64Pointer;     /* JS_CLASS_INT64_ARRAY */
+                uint64_t *uint64Pointer;   /* JS_CLASS_UINT64_ARRAY */
+                uint16_t *fp16Pointer;     /* JS_CLASS_FLOAT16_ARRAY */
+                float *floatPointer;       /* JS_CLASS_FLOAT32_ARRAY */
+                double *doublePointer;     /* JS_CLASS_FLOAT64_ARRAY */
             } u;
             uint32_t count; /* <= 2^31-1. 0 for a detached typed array */
         } array;    /* 12/20 bytes */
         JSRegExp regexp;    /* JS_CLASS_REGEXP: 8/16 bytes */
-        JSValue object_data;    /* for JS_SetObjectData(): 8/16/16 bytes */
-        JSGlobalObject global_object;
+        JSValue objectData;    /* for JS_SetObjectData(): 8/16/16 bytes */
+        JSGlobalObject globalObject;
     } u;
 };
 
 typedef struct JSMapRecord {
     JSValue key; /* JS_UNINITIALIZED if deleted */
     JSValue value;
-    uint32_t hash_next; /* 0 = end, otherwise index + 1 */
+    uint32_t hashNext; /* 0 = end, otherwise index + 1 */
 } JSMapRecord;
 
 typedef struct JSMapState {
-    BOOL is_weak : 8; /* TRUE if WeakSet/WeakMap */
-    uint8_t hash_bits;
+    BOOL isWeak : 8; /* TRUE if WeakSet/WeakMap */
+    uint8_t hashBits;
     JSMapRecord *records;
-    int record_size; /* allocated records */
-    int record_total; /* including deleted records */
-    int deleted_record_count;
-    uint32_t record_count_threshold; /* count at which a hash table
+    int recordSize; /* allocated records */
+    int recordTotal; /* including deleted records */
+    int deletedRecordCount;
+    uint32_t recordCountThreshold; /* count at which a hash table
                                         resize is needed */
     uint32_t *hash_table;
-    uint32_t hash_size; /* = 2 ^ hash_bits */
-    struct list_head iterators; /* list of JSMapIteratorData.link */
-    JSWeakRefHeader weakref_header; /* only used if is_weak = TRUE */
+    uint32_t hashSize; /* = 2 ^ hash_bits */
+    struct listHead iterators; /* list of JSMapIteratorData.link */
+    JSWeakRefHeader weakrefHeader; /* only used if is_weak = TRUE */
 } JSMapState;
 
 typedef struct JSMapIteratorData {
-    struct list_head link;
-    JSValue obj;
+    struct listHead link;
+    JSValue object;
     JSIteratorKindEnum kind;
-    int idx; /* -1 or index of the current element in JSMapState.records */
+    int index; /* -1 or index of the current element in JSMapState.records */
 } JSMapIteratorData;
 
 enum {
@@ -1495,7 +1495,7 @@ enum {
 #define JS_ATOM_LAST_KEYWORD JS_ATOM_super
 #define JS_ATOM_LAST_STRICT_KEYWORD JS_ATOM_yield
 
-static const char js_atom_init[] =
+static const char jsAtomInitialize[] =
 #define DEF(name, str) str "\0"
 #include "core/quickjs-atom.h"
 #undef DEF
@@ -1788,35 +1788,35 @@ enum OPCodeEnum : int {
 struct ResIns {
     uint8_t op;     /* OP_xxx */
     uint8_t flag;   /* error type, is_with, or the static type of a checked store */
-    uint16_t idx;   /* variable, argument or closure variable index */
+    uint16_t index;   /* variable, argument or closure variable index */
     uint32_t atom;
     uint32_t label;
 };
 
-static inline void rs_op(DynBuf *b, int op)
+static inline void rsOperation(DynBuf *b, int op)
 {
     ResIns r;
     memset(&r, 0, sizeof(r));
     r.op = (uint8_t)op;
-    dbuf_put(b, (const uint8_t *)&r, sizeof(r));
+    dynamicBufferPut(b, (const uint8_t *)&r, sizeof(r));
 }
-static inline ResIns *rs_last(DynBuf *b)
+static inline ResIns *rsLast(DynBuf *b)
 {
     static ResIns dummy;
     if (b->error || b->size < sizeof(ResIns))
         return &dummy;
-    return (ResIns *)(void *)(b->buf + b->size - sizeof(ResIns));
+    return (ResIns *)(void *)(b->buffer + b->size - sizeof(ResIns));
 }
-static inline void rs_flag(DynBuf *b, int v) { rs_last(b)->flag = (uint8_t)v; }
-static inline void rs_idx(DynBuf *b, int v) { rs_last(b)->idx = (uint16_t)v; }
-static inline void rs_atom(DynBuf *b, uint32_t v) { rs_last(b)->atom = v; }
-static inline void rs_label(DynBuf *b, uint32_t v) { rs_last(b)->label = v; }
+static inline void rsFlag(DynBuf *b, int v) { rsLast(b)->flag = (uint8_t)v; }
+static inline void rsIndex(DynBuf *b, int v) { rsLast(b)->index = (uint16_t)v; }
+static inline void rsAtom(DynBuf *b, uint32_t v) { rsLast(b)->atom = v; }
+static inline void rsLabel(DynBuf *b, uint32_t v) { rsLast(b)->label = v; }
 
 /* macros shared by the fragments, moved out of the .c files */
 /* from core/runtime.c */
-#define js_expand_array(ctx, parray, psize, req_size) __js_expand_array(ctx, (void **)(parray), sizeof(**(parray)), psize, req_size, 1)
-#define js_expand_array_min(ctx, parray, psize, req_size, min_size) __js_expand_array(ctx, (void **)(parray), sizeof(**(parray)), psize, req_size, min_size)
-#define js_expand_array_static(ctx, parray, psize, req_size, static_buf) __js_expand_array_static(ctx, (void **)(parray), sizeof(**(parray)), psize, req_size, static_buf)
+#define jsExpandArray(context, parray, psize, reqSize) __js_expand_array(context, (void **)(parray), sizeof(**(parray)), psize, reqSize, 1)
+#define jsExpandArrayMinimum(context, parray, psize, reqSize, min_size) __js_expand_array(context, (void **)(parray), sizeof(**(parray)), psize, reqSize, min_size)
+#define jsExpandArrayStatic(context, parray, psize, reqSize, staticBuffer) __js_expand_array_static(context, (void **)(parray), sizeof(**(parray)), psize, reqSize, staticBuffer)
 
 /* from core/atom.c */
 #define JS_ATOM_TAG_INT (1U << 31)
@@ -1854,26 +1854,26 @@ enum class JSStrictEqModeEnum {
 /* from builtins/array.c */
 typedef struct JSArrayFromAsyncData {
     JSValue promise;
-    JSValue resolving_funcs[2];
+    JSValue resolvingFunctions[2];
     JSValue items;
-    JSValue ctor;
-    JSValue mapper, this_arg;
-    JSValue iterator, next_method;
-    JSValue array, array_like;
+    JSValue constructor;
+    JSValue mapper, thisArgument;
+    JSValue iterator, nextMethod;
+    JSValue array, arrayLike;
     JSValue value;  /* value returned by the last Await */
     JSValue error;  /* error propagated while closing the iterator */
     int64_t k, length;
     int state;
     BOOL mapping;
-    BOOL has_iterator;
+    BOOL hasIterator;
 } JSArrayFromAsyncData;
-#define special_every    0
-#define special_some     1
+#define specialEvery    0
+#define specialSome     1
 #define special_forEach  2
-#define special_map      3
-#define special_filter   4
+#define specialMap      3
+#define specialFilter   4
 #define special_TA       8
-#define special_reduce       0
+#define specialReduce       0
 #define special_reduceRight  1
 enum {
     ArrayFind,
@@ -1882,20 +1882,20 @@ enum {
     ArrayFindLastIndex,
 };
 typedef struct JSArrayIteratorData {
-    JSValue obj;
+    JSValue object;
     JSIteratorKindEnum kind;
-    int64_t idx;
+    int64_t index;
 } JSArrayIteratorData;
 
 /* from builtins/iterator.c */
 typedef struct JSIteratorWrapData {
-    JSValue wrapped_iter;
-    JSValue wrapped_next;
+    JSValue wrappedIterator;
+    JSValue wrappedNext;
 } JSIteratorWrapData;
 typedef struct JSIteratorConcatData {
     uint32_t index, count;             // elements (not pairs!) in values[] array
     BOOL running;
-    JSValue iter, next, values[]; // array of (object, method) pairs
+    JSValue iterator, next, values[]; // array of (object, method) pairs
 } JSIteratorConcatData;
 typedef struct JSIteratorZipData {
     JSValue *iters;   /* [count] iterator objects */
@@ -1924,46 +1924,46 @@ typedef enum JSIteratorHelperKindEnum {
     JS_ITERATOR_HELPER_KIND_WINDOWS,
 } JSIteratorHelperKindEnum;
 typedef struct JSIteratorHelperData {
-    JSValue obj;
+    JSValue object;
     JSValue next;
     JSValue func; // predicate (filter) or mapper (flatMap, map)
     JSValue inner; // innerValue (flatMap)
-    JSValue inner_next; // innerValue next method (flatMap)
-    JSValue *buf; // buffered values (chunks, windows)
+    JSValue innerNext; // innerValue next method (flatMap)
+    JSValue *buffer; // buffered values (chunks, windows)
     int64_t count; // limit (drop, take) or counter (filter, map, flatMap)
-    int buf_count; // number of values in |buf|
+    int bufferCount; // number of values in |buf|
     int buf_size; // allocated size of |buf|
     JSIteratorHelperKindEnum kind : 8;
     uint8_t executing : 1;
     uint8_t done : 1;
-    uint8_t allow_partial : 1; // yield a partial final window (windows)
+    uint8_t allowPartial : 1; // yield a partial final window (windows)
 } JSIteratorHelperData;
 
 /* from builtins/promise.c */
 typedef struct JSPromiseData {
-    JSPromiseStateEnum promise_state;
+    JSPromiseStateEnum promiseState;
     /* 0=fulfill, 1=reject, list of JSPromiseReactionData.link */
-    struct list_head promise_reactions[2];
-    BOOL is_handled; /* Note: only useful to debug */
-    JSValue promise_result;
+    struct listHead promiseReactions[2];
+    BOOL isHandled; /* Note: only useful to debug */
+    JSValue promiseResult;
 } JSPromiseData;
 typedef struct JSPromiseFunctionDataResolved {
     int ref_count;
-    BOOL already_resolved;
+    BOOL alreadyResolved;
 } JSPromiseFunctionDataResolved;
 typedef struct JSPromiseFunctionData {
     JSValue promise;
     JSPromiseFunctionDataResolved *presolved;
 } JSPromiseFunctionData;
 typedef struct JSAsyncFromSyncIteratorData {
-    JSValue sync_iter;
-    JSValue next_method;
+    JSValue syncIterator;
+    JSValue nextMethod;
 } JSAsyncFromSyncIteratorData;
 
 /* from builtins/regexp.c */
 typedef struct JSRegExpStringIteratorData {
-    JSValue iterating_regexp;
-    JSValue iterated_string;
+    JSValue iteratingRegexp;
+    JSValue iteratedString;
     BOOL global;
     BOOL unicode;
     BOOL done;
@@ -1978,11 +1978,11 @@ typedef struct JSClassShortDef {
 
 /* from core/string.c */
 typedef struct StringBuffer {
-    JSContext *ctx;
+    JSContext *context;
     JSString *str;
-    int len;
+    int length;
     int size;
-    int is_wide_char;
+    int isWideChar;
     int error_status;
 } StringBuffer;
 
@@ -1998,13 +1998,13 @@ typedef struct JSCFunctionDataRecord {
 /* from core/convert.c */
 #define JS_PRINT_MAX_DEPTH 8
 typedef struct {
-    JSRuntime *rt;
-    JSContext *ctx; /* may be NULL */
+    JSRuntime *runtime;
+    JSContext *context; /* may be NULL */
     JSPrintValueOptions options;
-    JSPrintValueWrite *write_func;
-    void *write_opaque;
+    JSPrintValueWrite *writeFunction;
+    void *writeOpaque;
     int level;
-    JSObject *print_stack[JS_PRINT_MAX_DEPTH]; /* level values */
+    JSObject *printStack[JS_PRINT_MAX_DEPTH]; /* level values */
 } JSPrintValueState;
 
 /* from vm/generator.c */
@@ -2017,7 +2017,7 @@ enum class JSGeneratorStateEnum {
 };
 typedef struct JSGeneratorData {
     JSGeneratorStateEnum state;
-    JSAsyncFunctionState *func_state;
+    JSAsyncFunctionState *functionState;
 } JSGeneratorData;
 enum class JSAsyncGeneratorStateEnum {
     JS_ASYNC_GENERATOR_STATE_SUSPENDED_START,
@@ -2031,6 +2031,6 @@ typedef struct JSAsyncGeneratorData {
     JSObject *generator; /* back pointer to the object (const) */
     JSAsyncGeneratorStateEnum state;
     /* func_state is NULL is state AWAITING_RETURN and COMPLETED */
-    JSAsyncFunctionState *func_state;
-    struct list_head queue; /* list of JSAsyncGeneratorRequest.link */
+    JSAsyncFunctionState *functionState;
+    struct listHead queue; /* list of JSAsyncGeneratorRequest.link */
 } JSAsyncGeneratorData;

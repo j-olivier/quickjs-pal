@@ -18,41 +18,41 @@
 #include "fuzz/fuzz_common.h"
 
 // handle timeouts from infinite loops
-static int interrupt_handler(JSRuntime *rt, void *opaque)
+static int interruptHandler(JSRuntime *runtime, void *opaque)
 {
     nbinterrupts++;
     return (nbinterrupts > 100);
 }
 
-void reset_nbinterrupts() {
+void resetNbinterrupts() {
     nbinterrupts = 0;
 }
 
-void test_one_input_init(JSRuntime *rt, JSContext *ctx) {
+void testOneInputInitialize(JSRuntime *runtime, JSContext *context) {
     // 64 Mo
-    JS_SetMemoryLimit(rt, 0x4000000);
+    JS_SetMemoryLimit(runtime, 0x4000000);
     // 64 Kb
-    JS_SetMaxStackSize(rt, 0x10000);
+    JS_SetMaxStackSize(runtime, 0x10000);
 
-    JS_SetModuleLoaderFunc(rt, NULL, js_module_loader, NULL);
-    JS_SetInterruptHandler(JS_GetRuntime(ctx), interrupt_handler, NULL);
-    js_std_add_helpers(ctx, 0, NULL);
+    JS_SetModuleLoaderFunc(runtime, NULL, jsModuleLoader, NULL);
+    JS_SetInterruptHandler(JS_GetRuntime(context), interruptHandler, NULL);
+    jsStdAddHelpers(context, 0, NULL);
 
     // Load os and std
-    js_std_init_handlers(rt);
-    js_init_module_std(ctx, "std");
-    js_init_module_os(ctx, "os");
+    jsStdInitializeHandlers(runtime);
+    jsInitializeModuleStd(context, "std");
+    jsInitializeModuleOs(context, "os");
     const char *str = "import * as std from 'std';\n"
                 "import * as os from 'os';\n"
                 "globalThis.std = std;\n"
                 "globalThis.os = os;\n";
-    JSValue std_val = JS_Eval(ctx, str, strlen(str), "<input>", JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
-    if (!JS_IsException(std_val)) {
-        js_module_set_import_meta(ctx, std_val, 1, 1);
-        std_val = JS_EvalFunction(ctx, std_val);
+    JSValue stdValue = JS_Eval(context, str, strlen(str), "<input>", JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
+    if (!JS_IsException(stdValue)) {
+        jsModuleSetImportMeta(context, stdValue, 1, 1);
+        stdValue = JS_EvalFunction(context, stdValue);
     } else {
-        js_std_dump_error(ctx);
+        jsStdDumpError(context);
     }
-    std_val = js_std_await(ctx, std_val);
-    JS_FreeValue(ctx, std_val);
+    stdValue = jsStdAwait(context, stdValue);
+    JS_FreeValue(context, stdValue);
 }

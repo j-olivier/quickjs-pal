@@ -3,7 +3,7 @@
 #include "timezone.h"
 #include "util/cutils.h"
 
-static const char * const tz_aliases[][2] = {
+static const char * const timeZoneAliases[][2] = {
     {"America/Atka", "America/Adak"},
     {"America/Knox_IN", "America/Indiana/Knox"},
     {"Asia/Ashkhabad", "Asia/Ashgabat"},
@@ -84,50 +84,50 @@ static const char * const tz_aliases[][2] = {
     {"W-SU", "Europe/Moscow"},
 };
 
-static const char *ti_tz_canonical_name(int tz_id) {
-    if (tz_id < 0 || tz_id >= ti_tz_zone_count)
+static const char *tiTimeZoneCanonicalName(int timeZoneId) {
+    if (timeZoneId < 0 || timeZoneId >= tiTimeZoneZoneCount)
         return NULL;
-    return ti_tz_zone_data[tz_id].canonical_name;
+    return tiTimeZoneZoneData[timeZoneId].canonical_name;
 }
 
-const char *ti_canonicalize_timezone_alias(const char *tz)
+const char *tiCanonicalizeTimezoneAlias(const char *tz)
 {
     int i;
-    int n = (int)(sizeof(tz_aliases) / sizeof(tz_aliases[0]));
+    int n = (int)(sizeof(timeZoneAliases) / sizeof(timeZoneAliases[0]));
     for (i = 0; i < n; i++) {
-        if (strcmp(tz, tz_aliases[i][0]) == 0)
-            return tz_aliases[i][1];
-        if (strcmp(tz, tz_aliases[i][1]) == 0)
-            return tz_aliases[i][1];
+        if (strcmp(tz, timeZoneAliases[i][0]) == 0)
+            return timeZoneAliases[i][1];
+        if (strcmp(tz, timeZoneAliases[i][1]) == 0)
+            return timeZoneAliases[i][1];
     }
-    int id = ti_tz_find_id(tz);
+    int id = tiTimeZoneFindId(tz);
     if (id >= 0) {
-        const char *canon = ti_tz_canonical_name(id);
+        const char *canon = tiTimeZoneCanonicalName(id);
         if (canon)
             return canon;
     }
     return tz;
 }
 
-BOOL ti_timezones_are_equal(const char *tz1, const char *tz2)
+BOOL tiTimezonesAreEqual(const char *tz1, const char *tz2)
 {
     if (strcmp(tz1, tz2) == 0)
         return TRUE;
     if (strcasecmp(tz1, tz2) == 0)
         return TRUE;
-    const char *c1 = ti_canonicalize_timezone_alias(tz1);
-    const char *c2 = ti_canonicalize_timezone_alias(tz2);
+    const char *c1 = tiCanonicalizeTimezoneAlias(tz1);
+    const char *c2 = tiCanonicalizeTimezoneAlias(tz2);
     return strcmp(c1, c2) == 0;
 }
 
-int ti_tz_find_id(const char *name) {
+int tiTimeZoneFindId(const char *name) {
     int i;
-    for (i = 0; i < ti_tz_alias_count; i++) {
-        if (strcasecmp(name, ti_tz_aliases[i].alias) == 0)
-            return ti_tz_aliases[i].canonical_id;
+    for (i = 0; i < tiTimeZoneAliasCount; i++) {
+        if (strcasecmp(name, tiTimeZoneAliases[i].alias) == 0)
+            return tiTimeZoneAliases[i].canonicalId;
     }
-    for (i = 0; i < ti_tz_zone_count; i++) {
-        if (strcasecmp(name, ti_tz_zone_data[i].canonical_name) == 0)
+    for (i = 0; i < tiTimeZoneZoneCount; i++) {
+        if (strcasecmp(name, tiTimeZoneZoneData[i].canonical_name) == 0)
             return i;
     }
     return -1;
@@ -135,39 +135,39 @@ int ti_tz_find_id(const char *name) {
 
 /* Return TRUE if the named time zone identifier is available, i.e. it is a
    primary or non-primary (alias) identifier known to the database. */
-BOOL ti_tz_can_be_named(const char *name)
+BOOL tiTimeZoneCanBeNamed(const char *name)
 {
     int i, n;
 
-    n = ti_tz_name_count;
+    n = tiTimeZoneNameCount;
     for (i = 0; i < n; i++) {
-        if (strcasecmp(name, ti_tz_names[i]) == 0)
+        if (strcasecmp(name, tiTimeZoneNames[i]) == 0)
             return TRUE;
     }
     /* fallback for the aliases maintained below in case zoneinfo lacks them */
-    n = (int)(sizeof(tz_aliases) / sizeof(tz_aliases[0]));
+    n = (int)(sizeof(timeZoneAliases) / sizeof(timeZoneAliases[0]));
     for (i = 0; i < n; i++) {
-        if (strcasecmp(name, tz_aliases[i][0]) == 0 ||
-            strcasecmp(name, tz_aliases[i][1]) == 0)
+        if (strcasecmp(name, timeZoneAliases[i][0]) == 0 ||
+            strcasecmp(name, timeZoneAliases[i][1]) == 0)
             return TRUE;
     }
     return FALSE;
 }
 
-int ti_tz_offset_at_sec(int tz_id, int64_t epoch_sec) {
+int tiTimeZoneOffsetAtSecond(int timeZoneId, int64_t epochSecond) {
     const TZData *tz;
     const TZTransition *tr;
     int n, lo, hi, mid;
-    if (tz_id < 0 || tz_id >= ti_tz_zone_count)
+    if (timeZoneId < 0 || timeZoneId >= tiTimeZoneZoneCount)
         return 0;
-    tz = &ti_tz_zone_data[tz_id];
+    tz = &tiTimeZoneZoneData[timeZoneId];
     tr = tz->transitions;
-    n = tz->transition_count;
+    n = tz->transitionCount;
     lo = 0;
     hi = n;
     while (lo < hi) {
         mid = (lo + hi) >> 1;
-        if (tr[mid].start_sec <= epoch_sec)
+        if (tr[mid].startSecond <= epochSecond)
             lo = mid + 1;
         else
             hi = mid;
@@ -177,43 +177,43 @@ int ti_tz_offset_at_sec(int tz_id, int64_t epoch_sec) {
     return 0;
 }
 
-int64_t ti_tz_next_transition_sec(int tz_id, int64_t epoch_sec) {
+int64_t tiTimeZoneNextTransitionSecond(int timeZoneId, int64_t epochSecond) {
     const TZData *tz;
     const TZTransition *tr;
     int n, lo, hi, mid;
-    if (tz_id < 0 || tz_id >= ti_tz_zone_count)
+    if (timeZoneId < 0 || timeZoneId >= tiTimeZoneZoneCount)
         return INT64_MIN;
-    tz = &ti_tz_zone_data[tz_id];
+    tz = &tiTimeZoneZoneData[timeZoneId];
     tr = tz->transitions;
-    n = tz->transition_count;
+    n = tz->transitionCount;
     lo = 0;
     hi = n;
     while (lo < hi) {
         mid = (lo + hi) >> 1;
-        if (tr[mid].start_sec <= epoch_sec)
+        if (tr[mid].startSecond <= epochSecond)
             lo = mid + 1;
         else
             hi = mid;
     }
     if (lo < n)
-        return tr[lo].start_sec;
+        return tr[lo].startSecond;
     return INT64_MIN;
 }
 
-int64_t ti_tz_next_transition_at(int tz_id, int64_t epoch_sec, int epoch_nsec) {
+int64_t tiTimeZoneNextTransitionAt(int timeZoneId, int64_t epochSecond, int epochNanosecond) {
     const TZData *tz;
     const TZTransition *tr;
     int n, lo, hi, mid;
-    if (tz_id < 0 || tz_id >= ti_tz_zone_count)
+    if (timeZoneId < 0 || timeZoneId >= tiTimeZoneZoneCount)
         return INT64_MIN;
-    tz = &ti_tz_zone_data[tz_id];
+    tz = &tiTimeZoneZoneData[timeZoneId];
     tr = tz->transitions;
-    n = tz->transition_count;
+    n = tz->transitionCount;
     lo = 0;
     hi = n;
     while (lo < hi) {
         mid = (lo + hi) >> 1;
-        if (tr[mid].start_sec < epoch_sec || (tr[mid].start_sec == epoch_sec && epoch_nsec >= 0))
+        if (tr[mid].startSecond < epochSecond || (tr[mid].startSecond == epochSecond && epochNanosecond >= 0))
             lo = mid + 1;
         else
             hi = mid;
@@ -222,24 +222,24 @@ int64_t ti_tz_next_transition_at(int tz_id, int64_t epoch_sec, int epoch_nsec) {
     while (lo < n && tr[lo].offset_sec == tr[lo - 1].offset_sec)
         lo++;
     if (lo < n)
-        return tr[lo].start_sec;
+        return tr[lo].startSecond;
     return INT64_MIN;
 }
 
-int64_t ti_tz_prev_transition_at(int tz_id, int64_t epoch_sec, int epoch_nsec) {
+int64_t tiTimeZonePreviousTransitionAt(int timeZoneId, int64_t epochSecond, int epochNanosecond) {
     const TZData *tz;
     const TZTransition *tr;
     int n, lo, hi, mid;
-    if (tz_id < 0 || tz_id >= ti_tz_zone_count)
+    if (timeZoneId < 0 || timeZoneId >= tiTimeZoneZoneCount)
         return INT64_MIN;
-    tz = &ti_tz_zone_data[tz_id];
+    tz = &tiTimeZoneZoneData[timeZoneId];
     tr = tz->transitions;
-    n = tz->transition_count;
+    n = tz->transitionCount;
     lo = 0;
     hi = n;
     while (lo < hi) {
         mid = (lo + hi) >> 1;
-        if (tr[mid].start_sec < epoch_sec || (tr[mid].start_sec == epoch_sec && epoch_nsec > 0))
+        if (tr[mid].startSecond < epochSecond || (tr[mid].startSecond == epochSecond && epochNanosecond > 0))
             lo = mid + 1;
         else
             hi = mid;
@@ -250,25 +250,25 @@ int64_t ti_tz_prev_transition_at(int tz_id, int64_t epoch_sec, int epoch_nsec) {
         while (i >= 1 && tr[i].offset_sec == tr[i - 1].offset_sec)
             i--;
         if (i >= 1)
-            return tr[i].start_sec;
+            return tr[i].startSecond;
     }
     return INT64_MIN;
 }
 
-int ti_tz_prev_offset_at_sec(int tz_id, int64_t epoch_sec) {
+int tiTimeZonePreviousOffsetAtSecond(int timeZoneId, int64_t epochSecond) {
     const TZData *tz;
     const TZTransition *tr;
     int n, lo, hi, mid;
-    if (tz_id < 0 || tz_id >= ti_tz_zone_count)
+    if (timeZoneId < 0 || timeZoneId >= tiTimeZoneZoneCount)
         return 0;
-    tz = &ti_tz_zone_data[tz_id];
+    tz = &tiTimeZoneZoneData[timeZoneId];
     tr = tz->transitions;
-    n = tz->transition_count;
+    n = tz->transitionCount;
     lo = 0;
     hi = n;
     while (lo < hi) {
         mid = (lo + hi) >> 1;
-        if (tr[mid].start_sec <= epoch_sec)
+        if (tr[mid].startSecond <= epochSecond)
             lo = mid + 1;
         else
             hi = mid;
@@ -283,90 +283,90 @@ int ti_tz_prev_offset_at_sec(int tz_id, int64_t epoch_sec) {
    dis_idx: 0=earlier, 1=later, 2=compatible, 3=reject.
    Returns 0 on success, -1 if reject disambiguation throws (caller should throw RangeError).
    On success, *out_utc_sec and *out_offset_sec are set. */
-int ti_tz_local_to_utc(int tz_id, int64_t local_sec, int dis_idx,
-                        int64_t *out_utc_sec, int *out_offset_sec)
+int tiTimeZoneLocalToUtc(int timeZoneId, int64_t localSecond, int disIndex,
+                        int64_t *outUtcSecond, int *outOffsetSecond)
 {
-    int64_t guess_sec = local_sec;
-    int iter;
+    int64_t guessSecond = localSecond;
+    int iterator;
     int converged = 0;
     int64_t utc1 = 0;
     int offset1 = 0;
 
-    for (iter = 0; iter < 4; iter++) {
-        int offset_sec = ti_tz_offset_at_sec(tz_id, guess_sec);
-        int64_t new_sec = local_sec - offset_sec;
-        if (new_sec == guess_sec) {
-            utc1 = guess_sec;
+    for (iterator = 0; iterator < 4; iterator++) {
+        int offset_sec = tiTimeZoneOffsetAtSecond(timeZoneId, guessSecond);
+        int64_t newSecond = localSecond - offset_sec;
+        if (newSecond == guessSecond) {
+            utc1 = guessSecond;
             offset1 = offset_sec;
             converged = 1;
             break;
         }
-        guess_sec = new_sec;
+        guessSecond = newSecond;
     }
 
     if (converged) {
         /* Check for ambiguity (overlap): another candidate with prev offset */
-        int prev_offset = ti_tz_prev_offset_at_sec(tz_id, utc1);
-        if (prev_offset != offset1) {
-            int64_t cand2 = local_sec - prev_offset;
-            if (cand2 != utc1 && ti_tz_offset_at_sec(tz_id, cand2) == prev_offset) {
+        int previousOffset = tiTimeZonePreviousOffsetAtSecond(timeZoneId, utc1);
+        if (previousOffset != offset1) {
+            int64_t cand2 = localSecond - previousOffset;
+            if (cand2 != utc1 && tiTimeZoneOffsetAtSecond(timeZoneId, cand2) == previousOffset) {
                 /* Two candidates - sort by UTC time */
-                int64_t earlier_utc, later_utc;
-                int earlier_offset, later_offset;
+                int64_t earlierUtc, laterUtc;
+                int earlierOffset, laterOffset;
                 if (cand2 < utc1) {
-                    earlier_utc = cand2;
-                    earlier_offset = prev_offset;
-                    later_utc = utc1;
-                    later_offset = offset1;
+                    earlierUtc = cand2;
+                    earlierOffset = previousOffset;
+                    laterUtc = utc1;
+                    laterOffset = offset1;
                 } else {
-                    earlier_utc = utc1;
-                    earlier_offset = offset1;
-                    later_utc = cand2;
-                    later_offset = prev_offset;
+                    earlierUtc = utc1;
+                    earlierOffset = offset1;
+                    laterUtc = cand2;
+                    laterOffset = previousOffset;
                 }
-                if (dis_idx == 3) /* reject */
+                if (disIndex == 3) /* reject */
                     return -1;
-                if (dis_idx == 1) { /* later */
-                    *out_utc_sec = later_utc;
-                    *out_offset_sec = later_offset;
+                if (disIndex == 1) { /* later */
+                    *outUtcSecond = laterUtc;
+                    *outOffsetSecond = laterOffset;
                 } else { /* compatible / earlier */
-                    *out_utc_sec = earlier_utc;
-                    *out_offset_sec = earlier_offset;
+                    *outUtcSecond = earlierUtc;
+                    *outOffsetSecond = earlierOffset;
                 }
                 return 0;
             }
         }
         /* Single candidate */
-        *out_utc_sec = utc1;
-        *out_offset_sec = offset1;
+        *outUtcSecond = utc1;
+        *outOffsetSecond = offset1;
         return 0;
     } else {
         /* Gap - no converged value */
-        int64_t guess1 = guess_sec;
-        int offset_guess1 = ti_tz_offset_at_sec(tz_id, guess1);
-        int64_t guess2 = local_sec - offset_guess1;
-        int offset_guess2 = ti_tz_offset_at_sec(tz_id, guess2);
-        int64_t mapped_local1 = guess1 + offset_guess1;
-        int64_t mapped_local2 = guess2 + offset_guess2;
+        int64_t guess1 = guessSecond;
+        int offsetGuess1 = tiTimeZoneOffsetAtSecond(timeZoneId, guess1);
+        int64_t guess2 = localSecond - offsetGuess1;
+        int offsetGuess2 = tiTimeZoneOffsetAtSecond(timeZoneId, guess2);
+        int64_t mappedLocal1 = guess1 + offsetGuess1;
+        int64_t mappedLocal2 = guess2 + offsetGuess2;
 
-        if (dis_idx == 3) /* reject */
+        if (disIndex == 3) /* reject */
             return -1;
 
-        if (dis_idx == 0) { /* earlier: use candidate mapping to earlier local time */
-            if (mapped_local1 < mapped_local2) {
-                *out_utc_sec = guess1;
-                *out_offset_sec = offset_guess1;
+        if (disIndex == 0) { /* earlier: use candidate mapping to earlier local time */
+            if (mappedLocal1 < mappedLocal2) {
+                *outUtcSecond = guess1;
+                *outOffsetSecond = offsetGuess1;
             } else {
-                *out_utc_sec = guess2;
-                *out_offset_sec = offset_guess2;
+                *outUtcSecond = guess2;
+                *outOffsetSecond = offsetGuess2;
             }
         } else { /* compatible / later */
-            if (mapped_local1 > mapped_local2) {
-                *out_utc_sec = guess1;
-                *out_offset_sec = offset_guess1;
+            if (mappedLocal1 > mappedLocal2) {
+                *outUtcSecond = guess1;
+                *outOffsetSecond = offsetGuess1;
             } else {
-                *out_utc_sec = guess2;
-                *out_offset_sec = offset_guess2;
+                *outUtcSecond = guess2;
+                *outOffsetSecond = offsetGuess2;
             }
         }
         return 0;
@@ -379,19 +379,19 @@ int ti_tz_local_to_utc(int tz_id, int64_t local_sec, int dis_idx,
    - If midnight maps back correctly, that's the start of day
    - Otherwise (gap at midnight), return the next transition after (midnight - 1 day)
    Returns the UTC epoch, or INT64_MIN on error (should not happen for valid days). */
-int64_t ti_get_start_of_day_sec(int tz_id, int64_t local_day_start_sec)
+int64_t tiGetStartOfDaySecond(int timeZoneId, int64_t localDayStartSecond)
 {
-    int64_t utc_sec;
-    int out_offset_sec;
-    if (ti_tz_local_to_utc(tz_id, local_day_start_sec, 0, &utc_sec, &out_offset_sec) < 0)
+    int64_t utcSecond;
+    int outOffsetSecond;
+    if (tiTimeZoneLocalToUtc(timeZoneId, localDayStartSecond, 0, &utcSecond, &outOffsetSecond) < 0)
         return INT64_MIN;
-    if (utc_sec + ti_tz_offset_at_sec(tz_id, utc_sec) == local_day_start_sec)
-        return utc_sec;
+    if (utcSecond + tiTimeZoneOffsetAtSecond(timeZoneId, utcSecond) == localDayStartSecond)
+        return utcSecond;
     /* Gap at midnight: return the next transition after (midnight - 1 day) */
     {
-        int64_t next_trans = ti_tz_next_transition_sec(tz_id, local_day_start_sec - 86400LL);
-        if (next_trans != INT64_MIN)
-            return next_trans;
+        int64_t nextTrans = tiTimeZoneNextTransitionSecond(timeZoneId, localDayStartSecond - 86400LL);
+        if (nextTrans != INT64_MIN)
+            return nextTrans;
     }
-    return utc_sec;
+    return utcSecond;
 }

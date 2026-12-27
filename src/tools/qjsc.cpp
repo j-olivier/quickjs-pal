@@ -48,34 +48,34 @@ typedef struct {
     char *name;
     char *short_name;
     int flags;
-} namelist_entry_t;
+} namelistEntryT;
 
-typedef struct namelist_t {
-    namelist_entry_t *array;
+typedef struct namelistT {
+    namelistEntryT *array;
     int count;
     int size;
-} namelist_t;
+} namelistT;
 
 typedef struct {
     const char *option_name;
-    const char *init_name;
+    const char *initializeName;
 } FeatureEntry;
 
-static namelist_t cname_list;
-static namelist_t cmodule_list;
-static namelist_t init_module_list;
-static uint64_t feature_bitmap;
+static namelistT cnameList;
+static namelistT cmoduleList;
+static namelistT initializeModuleList;
+static uint64_t featureBitmap;
 static FILE *outfile;
-static BOOL byte_swap;
-static BOOL dynamic_export;
+static BOOL byteSwap;
+static BOOL dynamicExport;
 #ifdef CONFIG_TEMPORAL_INTL
-static BOOL enable_experimental;
+static BOOL enableExperimental;
 #endif
-static const char *c_ident_prefix = "qjsc_";
+static const char *cIdentifierPrefix = "qjsc_";
 
 #define FE_ALL (-1)
 
-static const FeatureEntry feature_list[] = {
+static const FeatureEntry featureList[] = {
     { "date", "Date" },
     { "eval", "Eval" },
     { "string-normalize", "StringNormalize" },
@@ -90,14 +90,14 @@ static const FeatureEntry feature_list[] = {
     { "weakref", "WeakRef" },
 };
 
-void namelist_add(namelist_t *lp, const char *name, const char *short_name,
+void namelistAdd(namelistT *lp, const char *name, const char *short_name,
                   int flags)
 {
-    namelist_entry_t *e;
+    namelistEntryT *e;
     if (lp->count == lp->size) {
         size_t newsize = lp->size + (lp->size >> 1) + 4;
-        namelist_entry_t *a =
-            (namelist_entry_t*)realloc(lp->array, sizeof(lp->array[0]) * newsize);
+        namelistEntryT *a =
+            (namelistEntryT*)realloc(lp->array, sizeof(lp->array[0]) * newsize);
         /* XXX: check for realloc failure */
         lp->array = a;
         lp->size = newsize;
@@ -111,10 +111,10 @@ void namelist_add(namelist_t *lp, const char *name, const char *short_name,
     e->flags = flags;
 }
 
-void namelist_free(namelist_t *lp)
+void namelistFree(namelistT *lp)
 {
     while (lp->count > 0) {
-        namelist_entry_t *e = &lp->array[--lp->count];
+        namelistEntryT *e = &lp->array[--lp->count];
         free(e->name);
         free(e->short_name);
     }
@@ -123,21 +123,21 @@ void namelist_free(namelist_t *lp)
     lp->size = 0;
 }
 
-namelist_entry_t *namelist_find(namelist_t *lp, const char *name)
+namelistEntryT *namelistFind(namelistT *lp, const char *name)
 {
     int i;
     for(i = 0; i < lp->count; i++) {
-        namelist_entry_t *e = &lp->array[i];
+        namelistEntryT *e = &lp->array[i];
         if (!strcmp(e->name, name))
             return e;
     }
     return NULL;
 }
 
-static void get_c_name(char *buf, size_t buf_size, const char *file)
+static void getCName(char *buffer, size_t buf_size, const char *file)
 {
     const char *p, *r;
-    size_t len, i;
+    size_t length, i;
     int c;
     char *q;
 
@@ -148,30 +148,30 @@ static void get_c_name(char *buf, size_t buf_size, const char *file)
         p++;
     r = strrchr(p, '.');
     if (!r)
-        len = strlen(p);
+        length = strlen(p);
     else
-        len = r - p;
-    pstrcpy(buf, buf_size, c_ident_prefix);
-    q = buf + strlen(buf);
-    for(i = 0; i < len; i++) {
+        length = r - p;
+    pstrcpy(buffer, buf_size, cIdentifierPrefix);
+    q = buffer + strlen(buffer);
+    for(i = 0; i < length; i++) {
         c = p[i];
         if (!((c >= '0' && c <= '9') ||
               (c >= 'A' && c <= 'Z') ||
               (c >= 'a' && c <= 'z'))) {
             c = '_';
         }
-        if ((q - buf) < buf_size - 1)
+        if ((q - buffer) < buf_size - 1)
             *q++ = c;
     }
     *q = '\0';
 }
 
-static void dump_hex(FILE *f, const uint8_t *buf, size_t len)
+static void dump_hex(FILE *f, const uint8_t *buffer, size_t length)
 {
     size_t i, col;
     col = 0;
-    for(i = 0; i < len; i++) {
-        fprintf(f, " 0x%02x,", buf[i]);
+    for(i = 0; i < length; i++) {
+        fprintf(f, " 0x%02x,", buffer[i]);
         if (++col == 8) {
             fprintf(f, "\n");
             col = 0;
@@ -187,113 +187,113 @@ enum class CNameTypeEnum {
     CNAME_TYPE_DATA_MODULE,
 };
 
-static void output_object_code(JSContext *ctx,
-                               FILE *fo, JSValueConst obj, const char *c_name,
-                               CNameTypeEnum c_name_type)
+static void outputObjectCode(JSContext *context,
+                               FILE *fo, JSValueConst object, const char *cName,
+                               CNameTypeEnum cNameType)
 {
     uint8_t *out_buf;
-    size_t out_buf_len;
+    size_t outBufferLength;
     int flags;
 
-    if (c_name_type == CNameTypeEnum::CNAME_TYPE_DATA_MODULE)
+    if (cNameType == CNameTypeEnum::CNAME_TYPE_DATA_MODULE)
         flags = 0;
     else
         flags = JS_WRITE_OBJ_BYTECODE;
-    if (byte_swap)
+    if (byteSwap)
         flags |= JS_WRITE_OBJ_BSWAP;
-    out_buf = ctx->WriteObject(&out_buf_len, obj, flags);
+    out_buf = context->WriteObject(&outBufferLength, object, flags);
     if (!out_buf) {
-        js_std_dump_error(ctx);
+        jsStdDumpError(context);
         exit(1);
     }
 
-    namelist_add(&cname_list, c_name, NULL, (int)c_name_type);
+    namelistAdd(&cnameList, cName, NULL, (int)cNameType);
 
     fprintf(fo, "const uint32_t %s_size = %u;\n\n",
-            c_name, (unsigned int)out_buf_len);
+            cName, (unsigned int)outBufferLength);
     fprintf(fo, "const uint8_t %s[%u] = {\n",
-            c_name, (unsigned int)out_buf_len);
-    dump_hex(fo, out_buf, out_buf_len);
+            cName, (unsigned int)outBufferLength);
+    dump_hex(fo, out_buf, outBufferLength);
     fprintf(fo, "};\n\n");
 
-    js_free(ctx, out_buf);
+    jsFree(context, out_buf);
 }
 
-static int js_module_dummy_init(JSContext *ctx, JSModuleDef *m)
+static int jsModuleDummyInitialize(JSContext *context, JSModuleDef *m)
 {
     /* should never be called when compiling JS code */
     abort();
 }
 
-static void find_unique_cname(char *cname, size_t cname_size)
+static void findUniqueCname(char *cname, size_t cnameSize)
 {
     char cname1[1024];
-    int suffix_num;
-    size_t len, max_len;
-    assert(cname_size >= 32);
+    int suffixNumber;
+    size_t length, max_len;
+    assert(cnameSize >= 32);
     /* find a C name not matching an existing module C name by
        adding a numeric suffix */
-    len = strlen(cname);
-    max_len = cname_size - 16;
-    if (len > max_len)
+    length = strlen(cname);
+    max_len = cnameSize - 16;
+    if (length > max_len)
         cname[max_len] = '\0';
-    suffix_num = 1;
+    suffixNumber = 1;
     for(;;) {
-        snprintf(cname1, sizeof(cname1), "%s_%d", cname, suffix_num);
-        if (!namelist_find(&cname_list, cname1))
+        snprintf(cname1, sizeof(cname1), "%s_%d", cname, suffixNumber);
+        if (!namelistFind(&cnameList, cname1))
             break;
-        suffix_num++;
+        suffixNumber++;
     }
-    pstrcpy(cname, cname_size, cname1);
+    pstrcpy(cname, cnameSize, cname1);
 }
 
-JSModuleDef *jsc_module_loader(JSContext *ctx,
+JSModuleDef *jscModuleLoader(JSContext *context,
                                const char *module_name, void *opaque,
                                JSValueConst attributes)
 {
     JSModuleDef *m;
-    namelist_entry_t *e;
+    namelistEntryT *e;
 
     /* check if it is a declared C or system module */
-    e = namelist_find(&cmodule_list, module_name);
+    e = namelistFind(&cmoduleList, module_name);
     if (e) {
         /* add in the static init module list */
-        namelist_add(&init_module_list, e->name, e->short_name, 0);
+        namelistAdd(&initializeModuleList, e->name, e->short_name, 0);
         /* create a dummy module */
-        m = ctx->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), js_module_dummy_init);
-    } else if (has_suffix(module_name, ".so")) {
+        m = context->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), jsModuleDummyInitialize);
+    } else if (hasSuffix(module_name, ".so")) {
         fprintf(stderr, "Warning: binary module '%s' will be dynamically loaded\n", module_name);
         /* create a dummy module */
-        m = ctx->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), js_module_dummy_init);
+        m = context->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), jsModuleDummyInitialize);
         /* the resulting executable will export its symbols for the
            dynamic library */
-        dynamic_export = TRUE;
+        dynamicExport = TRUE;
     } else {
-        size_t buf_len;
-        uint8_t *buf;
+        size_t bufferLength;
+        uint8_t *buffer;
         char cname[1024];
         int type;
-        JSValue val;
+        JSValue value;
         
-        type = js_module_import_type(ctx, attributes);
+        type = jsModuleImportType(context, attributes);
         if (type < 0)
             return NULL;
 
-        buf = js_load_file(ctx, &buf_len, module_name);
-        if (!buf) {
-            ctx->ThrowReferenceError("could not load module filename '%s'",
+        buffer = jsLoadFile(context, &bufferLength, module_name);
+        if (!buffer) {
+            context->ThrowReferenceError("could not load module filename '%s'",
                                    module_name);
             return NULL;
         }
 
         if (type == JS_IMPORT_TYPE_JS) {
-            if (has_suffix(module_name, ".json"))
+            if (hasSuffix(module_name, ".json"))
                 type = JS_IMPORT_TYPE_JSON;
         }
         
         switch(type) {
         case JS_IMPORT_TYPE_JS:
-            val = ctx->Eval((char *)buf, buf_len, module_name,
+            value = context->Eval((char *)buffer, bufferLength, module_name,
                           JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
             break;
         case JS_IMPORT_TYPE_JSON:
@@ -304,44 +304,44 @@ JSModuleDef *jsc_module_loader(JSContext *ctx,
                     flags = JS_PARSE_JSON_EXT;
                 else
                     flags = 0;
-                val = ctx->ParseJSON2((char *)buf, buf_len, module_name, flags);
+                value = context->ParseJSON2((char *)buffer, bufferLength, module_name, flags);
             }
             break;
         case JS_IMPORT_TYPE_TEXT:
-            val = ctx->NewStringLen((char *)buf, buf_len);
+            value = context->NewStringLen((char *)buffer, bufferLength);
             break;
         case JS_IMPORT_TYPE_BYTES:
-            val = ctx->NewUint8ArrayCopy2((uint8_t *)buf, buf_len, TRUE);
+            value = context->NewUint8ArrayCopy2((uint8_t *)buffer, bufferLength, TRUE);
             break;
         default:
-            val = ctx->ThrowInternalError("unhandled import type");
+            value = context->ThrowInternalError("unhandled import type");
             break;
         }
-        js_free(ctx, buf);
-        if (JS_IsException(val))
+        jsFree(context, buffer);
+        if (JS_IsException(value))
             return NULL;
 
         if (type == JS_IMPORT_TYPE_JS) {
-            get_c_name(cname, sizeof(cname), module_name);
-            if (namelist_find(&cname_list, cname)) {
-                find_unique_cname(cname, sizeof(cname));
+            getCName(cname, sizeof(cname), module_name);
+            if (namelistFind(&cnameList, cname)) {
+                findUniqueCname(cname, sizeof(cname));
             }
-            output_object_code(ctx, outfile, val, cname, CNameTypeEnum::CNAME_TYPE_MODULE);
+            outputObjectCode(context, outfile, value, cname, CNameTypeEnum::CNAME_TYPE_MODULE);
             
             /* the module is already referenced, so we must free it */
-            m = (JSModuleDef *)val.as_ptr();
-            ctx->FreeValue(val);
+            m = (JSModuleDef *)value.asPointer();
+            context->FreeValue(value);
         } else {
             /* create a dummy module */
-            m = ctx->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), js_module_dummy_init);
+            m = context->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), jsModuleDummyInitialize);
             if (!m) {
-                ctx->FreeValue(val);
+                context->FreeValue(value);
                 return NULL;
             }
 
-            get_c_name(cname, sizeof(cname), module_name);
-            if (namelist_find(&cname_list, cname)) {
-                find_unique_cname(cname, sizeof(cname));
+            getCName(cname, sizeof(cname), module_name);
+            if (namelistFind(&cnameList, cname)) {
+                findUniqueCname(cname, sizeof(cname));
             }
 
             /* output the module name */
@@ -350,69 +350,69 @@ JSModuleDef *jsc_module_loader(JSContext *ctx,
             dump_hex(outfile, (const uint8_t *)module_name, strlen(module_name) + 1);
             fprintf(outfile, "};\n\n");
 
-            output_object_code(ctx, outfile, val, cname, CNameTypeEnum::CNAME_TYPE_DATA_MODULE);
-            ctx->FreeValue(val);
+            outputObjectCode(context, outfile, value, cname, CNameTypeEnum::CNAME_TYPE_DATA_MODULE);
+            context->FreeValue(value);
         }
     }
     return m;
 }
 
-static void compile_file(JSContext *ctx, FILE *fo,
+static void compileFile(JSContext *context, FILE *fo,
                          const char *filename,
-                         const char *c_name1,
+                         const char *cName1,
                          int module)
 {
-    uint8_t *buf;
-    char c_name[1024];
-    int eval_flags;
-    JSValue obj;
-    size_t buf_len;
+    uint8_t *buffer;
+    char cName[1024];
+    int evalFlags;
+    JSValue object;
+    size_t bufferLength;
 
-    buf = js_load_file(ctx, &buf_len, filename);
-    if (!buf) {
+    buffer = jsLoadFile(context, &bufferLength, filename);
+    if (!buffer) {
         fprintf(stderr, "Could not load '%s'\n", filename);
         exit(1);
     }
-    eval_flags = JS_EVAL_FLAG_COMPILE_ONLY;
+    evalFlags = JS_EVAL_FLAG_COMPILE_ONLY;
     if (module < 0) {
-        module = (has_suffix(filename, ".mjs") ||
-                  JS_DetectModule((const char *)buf, buf_len));
+        module = (hasSuffix(filename, ".mjs") ||
+                  JS_DetectModule((const char *)buffer, bufferLength));
     }
     if (module)
-        eval_flags |= JS_EVAL_TYPE_MODULE;
+        evalFlags |= JS_EVAL_TYPE_MODULE;
     else
-        eval_flags |= JS_EVAL_TYPE_GLOBAL;
-    obj = ctx->Eval((const char *)buf, buf_len, filename, eval_flags);
-    if (JS_IsException(obj)) {
-        js_std_dump_error(ctx);
+        evalFlags |= JS_EVAL_TYPE_GLOBAL;
+    object = context->Eval((const char *)buffer, bufferLength, filename, evalFlags);
+    if (JS_IsException(object)) {
+        jsStdDumpError(context);
         exit(1);
     }
-    js_free(ctx, buf);
-    if (c_name1) {
-        pstrcpy(c_name, sizeof(c_name), c_name1);
+    jsFree(context, buffer);
+    if (cName1) {
+        pstrcpy(cName, sizeof(cName), cName1);
     } else {
-        get_c_name(c_name, sizeof(c_name), filename);
-        if (namelist_find(&cname_list, c_name)) {
-            find_unique_cname(c_name, sizeof(c_name));
+        getCName(cName, sizeof(cName), filename);
+        if (namelistFind(&cnameList, cName)) {
+            findUniqueCname(cName, sizeof(cName));
         }
     }
-    output_object_code(ctx, fo, obj, c_name, CNameTypeEnum::CNAME_TYPE_SCRIPT);
-    ctx->FreeValue(obj);
+    outputObjectCode(context, fo, object, cName, CNameTypeEnum::CNAME_TYPE_SCRIPT);
+    context->FreeValue(object);
 }
 
-static const char main_c_template1[] =
+static const char mainCTemplate1[] =
     "int main(int argc, char **argv)\n"
     "{\n"
     "  JSRuntime *rt;\n"
     "  JSContext *ctx;\n"
     "  rt = JS_NewRuntime();\n"
-    "  js_std_set_worker_new_context_func(JS_NewCustomContext);\n"
-    "  js_std_init_handlers(rt);\n"
+    "  jsStdSetWorkerNewContextFunction(JS_NewCustomContext);\n"
+    "  jsStdInitializeHandlers(rt);\n"
     ;
 
-static const char main_c_template2[] =
-    "  js_std_loop(ctx);\n"
-    "  js_std_free_handlers(rt);\n"
+static const char mainCTemplate2[] =
+    "  jsStdLoop(ctx);\n"
+    "  jsStdFreeHandlers(rt);\n"
     "  JS_FreeContext(ctx);\n"
     "  rt->FreeRuntime();\n"
     "  return 0;\n"
@@ -447,10 +447,10 @@ void help(void)
         int i;
         printf("-flto       use link time optimization\n");
         printf("-fno-[");
-        for(i = 0; i < countof(feature_list); i++) {
+        for(i = 0; i < countof(featureList); i++) {
             if (i != 0)
                 printf("|");
-            printf("%s", feature_list[i].option_name);
+            printf("%s", featureList[i].option_name);
         }
         printf("]\n"
                "            disable selected language features (smaller code size)\n");
@@ -461,107 +461,107 @@ void help(void)
 
 #if defined(CONFIG_CC) && !defined(_WIN32)
 
-int exec_cmd(char **argv)
+int execCmd(char **argumentValues)
 {
-    int pid, status, ret;
+    int pid, status, returnValue;
 
     pid = fork();
     if (pid == 0) {
-        execvp(argv[0], argv);
+        execvp(argumentValues[0], argumentValues);
         exit(1);
     }
 
     for(;;) {
-        ret = waitpid(pid, &status, 0);
-        if (ret == pid && WIFEXITED(status))
+        returnValue = waitpid(pid, &status, 0);
+        if (returnValue == pid && WIFEXITED(status))
             break;
     }
     return WEXITSTATUS(status);
 }
 
-static int output_executable(const char *out_filename, const char *cfilename,
-                             BOOL use_lto, BOOL verbose, const char *exename)
+static int outputExecutable(const char *outFilename, const char *cfilename,
+                             BOOL useLto, BOOL verbose, const char *exename)
 {
-    const char *argv[64];
-    const char **arg, *bn_suffix, *lto_suffix;
+    const char *argumentValues[64];
+    const char **argument, *bnSuffix, *ltoSuffix;
     char libjsname[1024];
-    char exe_dir[1024], inc_dir[1024], lib_dir[1024], buf[1024], *p;
-    int ret;
+    char exeDirectory[1024], incrementDirectory[1024], libDirectory[1024], buffer[1024], *p;
+    int returnValue;
 
     /* get the directory of the executable */
-    pstrcpy(exe_dir, sizeof(exe_dir), exename);
-    p = strrchr(exe_dir, '/');
+    pstrcpy(exeDirectory, sizeof(exeDirectory), exename);
+    p = strrchr(exeDirectory, '/');
     if (p) {
         *p = '\0';
     } else {
-        pstrcpy(exe_dir, sizeof(exe_dir), ".");
+        pstrcpy(exeDirectory, sizeof(exeDirectory), ".");
     }
 
     /* if 'src/quickjs.h' is present next to the executable, we use the
        source tree as include directory and the executable directory as
        lib directory */
-    snprintf(buf, sizeof(buf), "%s/src/quickjs.h", exe_dir);
-    if (access(buf, R_OK) == 0) {
-        snprintf(inc_dir, sizeof(inc_dir), "%s/src", exe_dir);
-        pstrcpy(lib_dir, sizeof(lib_dir), exe_dir);
+    snprintf(buffer, sizeof(buffer), "%s/src/quickjs.h", exeDirectory);
+    if (access(buffer, R_OK) == 0) {
+        snprintf(incrementDirectory, sizeof(incrementDirectory), "%s/src", exeDirectory);
+        pstrcpy(libDirectory, sizeof(libDirectory), exeDirectory);
     } else {
-        snprintf(inc_dir, sizeof(inc_dir), "%s/include/quickjs", CONFIG_PREFIX);
-        snprintf(lib_dir, sizeof(lib_dir), "%s/lib/quickjs", CONFIG_PREFIX);
+        snprintf(incrementDirectory, sizeof(incrementDirectory), "%s/include/quickjs", CONFIG_PREFIX);
+        snprintf(libDirectory, sizeof(libDirectory), "%s/lib/quickjs", CONFIG_PREFIX);
     }
 
-    lto_suffix = "";
-    bn_suffix = "";
+    ltoSuffix = "";
+    bnSuffix = "";
 
-    arg = argv;
-    *arg++ = CONFIG_CC;
-    *arg++ = "-O2";
-    *arg++ = "-std=gnu++17";
-    *arg++ = "-fno-exceptions";
-    *arg++ = "-fno-rtti";
+    argument = argumentValues;
+    *argument++ = CONFIG_CC;
+    *argument++ = "-O2";
+    *argument++ = "-std=gnu++17";
+    *argument++ = "-fno-exceptions";
+    *argument++ = "-fno-rtti";
 #ifdef CONFIG_LTO
-    if (use_lto) {
-        *arg++ = "-flto";
-        lto_suffix = ".lto";
+    if (useLto) {
+        *argument++ = "-flto";
+        ltoSuffix = ".lto";
     }
 #endif
     /* XXX: use the executable path to find the includes files and
        libraries */
-    *arg++ = "-D";
-    *arg++ = "_GNU_SOURCE";
+    *argument++ = "-D";
+    *argument++ = "_GNU_SOURCE";
 #ifdef CONFIG_TEMPORAL_INTL
-    if (enable_experimental) {
-        *arg++ = "-D";
-        *arg++ = "CONFIG_TEMPORAL_INTL";
+    if (enableExperimental) {
+        *argument++ = "-D";
+        *argument++ = "CONFIG_TEMPORAL_INTL";
     }
 #endif
-    *arg++ = "-I";
-    *arg++ = inc_dir;
-    *arg++ = "-o";
-    *arg++ = out_filename;
-    if (dynamic_export)
-        *arg++ = "-rdynamic";
-    *arg++ = cfilename;
+    *argument++ = "-I";
+    *argument++ = incrementDirectory;
+    *argument++ = "-o";
+    *argument++ = outFilename;
+    if (dynamicExport)
+        *argument++ = "-rdynamic";
+    *argument++ = cfilename;
     snprintf(libjsname, sizeof(libjsname), "%s/libquickjs%s%s.a",
-             lib_dir, bn_suffix, lto_suffix);
-    *arg++ = libjsname;
-    *arg++ = "-lm";
-    *arg++ = "-ldl";
-    *arg++ = "-lpthread";
-    *arg = NULL;
+             libDirectory, bnSuffix, ltoSuffix);
+    *argument++ = libjsname;
+    *argument++ = "-lm";
+    *argument++ = "-ldl";
+    *argument++ = "-lpthread";
+    *argument = NULL;
 
     if (verbose) {
-        for(arg = argv; *arg != NULL; arg++)
-            printf("%s ", *arg);
+        for(argument = argumentValues; *argument != NULL; argument++)
+            printf("%s ", *argument);
         printf("\n");
     }
 
-    ret = exec_cmd((char **)argv);
+    returnValue = execCmd((char **)argumentValues);
     unlink(cfilename);
-    return ret;
+    return returnValue;
 }
 #else
-static int output_executable(const char *out_filename, const char *cfilename,
-                             BOOL use_lto, BOOL verbose, const char *exename)
+static int outputExecutable(const char *outFilename, const char *cfilename,
+                             BOOL useLto, BOOL verbose, const char *exename)
 {
     fprintf(stderr, "Executable output is not supported for this target\n");
     exit(1);
@@ -569,7 +569,7 @@ static int output_executable(const char *out_filename, const char *cfilename,
 }
 #endif
 
-static size_t get_suffixed_size(const char *str)
+static size_t getSuffixedSize(const char *str)
 {
     char *p;
     size_t v;
@@ -601,14 +601,14 @@ enum class OutputTypeEnum {
     OUTPUT_EXECUTABLE,
 };
 
-static const char *get_short_optarg(int *poptind, int opt,
-                                    const char *arg, int argc, char **argv)
+static const char *getShortOptarg(int *poptind, int opt,
+                                    const char *argument, int argumentCount, char **argumentValues)
 {
     const char *optarg;
-    if (*arg) {
-        optarg = arg;
-    } else if (*poptind < argc) {
-        optarg = argv[(*poptind)++];
+    if (*argument) {
+        optarg = argument;
+    } else if (*poptind < argumentCount) {
+        optarg = argumentValues[(*poptind)++];
     } else {
         fprintf(stderr, "qjsc: expecting parameter for -%c\n", opt);
         exit(1);
@@ -616,63 +616,63 @@ static const char *get_short_optarg(int *poptind, int opt,
     return optarg;
 }
 
-int main(int argc, char **argv)
+int main(int argumentCount, char **argumentValues)
 {
-    int i, verbose, strip_flags;
+    int i, verbose, stripFlags;
     int optind;
-    const char *out_filename, *cname;
+    const char *outFilename, *cname;
     char cfilename[1024];
     FILE *fo;
-    JSRuntime *rt;
-    JSContext *ctx;
-    BOOL use_lto;
+    JSRuntime *runtime;
+    JSContext *context;
+    BOOL useLto;
     int module;
     OutputTypeEnum output_type;
-    size_t stack_size;
-    namelist_t dynamic_module_list;
+    size_t stackSize;
+    namelistT dynamicModuleList;
 
-    out_filename = NULL;
+    outFilename = NULL;
     output_type = OutputTypeEnum::OUTPUT_EXECUTABLE;
     cname = NULL;
-    feature_bitmap = FE_ALL;
+    featureBitmap = FE_ALL;
     module = -1;
-    byte_swap = FALSE;
+    byteSwap = FALSE;
     verbose = 0;
-    strip_flags = JS_STRIP_SOURCE;
-    use_lto = FALSE;
-    stack_size = 0;
-    memset(&dynamic_module_list, 0, sizeof(dynamic_module_list));
+    stripFlags = JS_STRIP_SOURCE;
+    useLto = FALSE;
+    stackSize = 0;
+    memset(&dynamicModuleList, 0, sizeof(dynamicModuleList));
 
     /* add system modules */
-    namelist_add(&cmodule_list, "std", "std", 0);
-    namelist_add(&cmodule_list, "os", "os", 0);
+    namelistAdd(&cmoduleList, "std", "std", 0);
+    namelistAdd(&cmoduleList, "os", "os", 0);
 
     optind = 1;
-    while (optind < argc && *argv[optind] == '-') {
-        char *arg = argv[optind] + 1;
+    while (optind < argumentCount && *argumentValues[optind] == '-') {
+        char *argument = argumentValues[optind] + 1;
         const char *longopt = "";
         const char *optarg;
         /* a single - is not an option, it also stops argument scanning */
-        if (!*arg)
+        if (!*argument)
             break;
         optind++;
-        if (*arg == '-') {
-            longopt = arg + 1;
-            arg += strlen(arg);
+        if (*argument == '-') {
+            longopt = argument + 1;
+            argument += strlen(argument);
             /* -- stops argument scanning */
             if (!*longopt)
                 break;
         }
-        for (; *arg || *longopt; longopt = "") {
-            char opt = *arg;
+        for (; *argument || *longopt; longopt = "") {
+            char opt = *argument;
             if (opt)
-                arg++;
+                argument++;
             if (opt == 'h' || opt == '?' || !strcmp(longopt, "help")) {
                 help();
                 continue;
             }
             if (opt == 'o') {
-                out_filename = get_short_optarg(&optind, opt, arg, argc, argv);
+                outFilename = getShortOptarg(&optind, opt, argument, argumentCount, argumentValues);
                 break;
             }
             if (opt == 'c') {
@@ -684,27 +684,27 @@ int main(int argc, char **argv)
                 continue;
             }
             if (opt == 'N') {
-                cname = get_short_optarg(&optind, opt, arg, argc, argv);
+                cname = getShortOptarg(&optind, opt, argument, argumentCount, argumentValues);
                 break;
             }
             if (opt == 'f') {
                 const char *p;
-                optarg = get_short_optarg(&optind, opt, arg, argc, argv);
+                optarg = getShortOptarg(&optind, opt, argument, argumentCount, argumentValues);
                 p = optarg;
                 if (!strcmp(p, "lto")) {
-                    use_lto = TRUE;
+                    useLto = TRUE;
                 } else if (strstart(p, "no-", &p)) {
-                    use_lto = TRUE;
-                    for(i = 0; i < countof(feature_list); i++) {
-                        if (!strcmp(p, feature_list[i].option_name)) {
-                            feature_bitmap &= ~((uint64_t)1 << i);
+                    useLto = TRUE;
+                    for(i = 0; i < countof(featureList); i++) {
+                        if (!strcmp(p, featureList[i].option_name)) {
+                            featureBitmap &= ~((uint64_t)1 << i);
                             break;
                         }
                     }
-                    if (i == countof(feature_list))
-                        goto bad_feature;
+                    if (i == countof(featureList))
+                        goto badFeature;
                 } else {
-                bad_feature:
+                badFeature:
                     fprintf(stderr, "unsupported feature: %s\n", optarg);
                     exit(1);
                 }
@@ -719,25 +719,25 @@ int main(int argc, char **argv)
                 char path[1024];
                 char cname[1024];
 
-                optarg = get_short_optarg(&optind, opt, arg, argc, argv);
+                optarg = getShortOptarg(&optind, opt, argument, argumentCount, argumentValues);
                 pstrcpy(path, sizeof(path), optarg);
                 p = strchr(path, ',');
                 if (p) {
                     *p = '\0';
                     pstrcpy(cname, sizeof(cname), p + 1);
                 } else {
-                    get_c_name(cname, sizeof(cname), path);
+                    getCName(cname, sizeof(cname), path);
                 }
-                namelist_add(&cmodule_list, path, cname, 0);
+                namelistAdd(&cmoduleList, path, cname, 0);
                 break;
             }
             if (opt == 'D') {
-                optarg = get_short_optarg(&optind, opt, arg, argc, argv);
-                namelist_add(&dynamic_module_list, optarg, NULL, 0);
+                optarg = getShortOptarg(&optind, opt, argument, argumentCount, argumentValues);
+                namelistAdd(&dynamicModuleList, optarg, NULL, 0);
                 break;
             }
             if (opt == 'x') {
-                byte_swap = 1;
+                byteSwap = 1;
                 continue;
             }
             if (opt == 'v') {
@@ -745,25 +745,25 @@ int main(int argc, char **argv)
                 continue;
             }
             if (opt == 'p') {
-                c_ident_prefix = get_short_optarg(&optind, opt, arg, argc, argv);
+                cIdentifierPrefix = getShortOptarg(&optind, opt, argument, argumentCount, argumentValues);
                 break;
             }
             if (opt == 'S') {
-                optarg = get_short_optarg(&optind, opt, arg, argc, argv);
-                stack_size = get_suffixed_size(optarg);
+                optarg = getShortOptarg(&optind, opt, argument, argumentCount, argumentValues);
+                stackSize = getSuffixedSize(optarg);
                 break;
             }
             if (opt == 's') {
-                strip_flags = JS_STRIP_DEBUG;
+                stripFlags = JS_STRIP_DEBUG;
                 continue;
             }
             if (!strcmp(longopt, "keep-source")) {
-                strip_flags = 0;
+                stripFlags = 0;
                 continue;
             }
 #ifdef CONFIG_TEMPORAL_INTL
             if (!strcmp(longopt, "experimental")) {
-                enable_experimental = TRUE;
+                enableExperimental = TRUE;
                 continue;
             }
 #endif            
@@ -776,14 +776,14 @@ int main(int argc, char **argv)
         }
     }
 
-    if (optind >= argc)
+    if (optind >= argumentCount)
         help();
 
-    if (!out_filename) {
+    if (!outFilename) {
         if (output_type == OutputTypeEnum::OUTPUT_EXECUTABLE) {
-            out_filename = "a.out";
+            outFilename = "a.out";
         } else {
-            out_filename = output_type == OutputTypeEnum::OUTPUT_C ? "out.c" : "out.cpp";
+            outFilename = output_type == OutputTypeEnum::OUTPUT_C ? "out.c" : "out.cpp";
         }
     }
 
@@ -795,7 +795,7 @@ int main(int argc, char **argv)
         snprintf(cfilename, sizeof(cfilename), "/tmp/out%d.cpp", getpid());
 #endif
     } else {
-        pstrcpy(cfilename, sizeof(cfilename), out_filename);
+        pstrcpy(cfilename, sizeof(cfilename), outFilename);
     }
 
     fo = fopen(cfilename, "w");
@@ -805,14 +805,14 @@ int main(int argc, char **argv)
     }
     outfile = fo;
 
-    rt = JS_NewRuntime();
-    if (rt && getenv("QJS_IRDUMP")) rt->dump_ir = 1;
-    ctx = rt->NewContext();
+    runtime = JS_NewRuntime();
+    if (runtime && getenv("QJS_IRDUMP")) runtime->dumpIr = 1;
+    context = runtime->NewContext();
 
-    rt->SetStripInfo(strip_flags);
+    runtime->SetStripInfo(stripFlags);
 
     /* loader for ES6 modules */
-    rt->SetModuleLoaderFunc2(NULL, jsc_module_loader, NULL, NULL);
+    runtime->SetModuleLoaderFunc2(NULL, jscModuleLoader, NULL, NULL);
 
     fprintf(fo, "/* File generated automatically by the QuickJS compiler. */\n"
             "\n"
@@ -830,24 +830,24 @@ int main(int argc, char **argv)
                 );
     }
 
-    for(i = optind; i < argc; i++) {
-        const char *filename = argv[i];
-        compile_file(ctx, fo, filename, cname, module);
+    for(i = optind; i < argumentCount; i++) {
+        const char *filename = argumentValues[i];
+        compileFile(context, fo, filename, cname, module);
         cname = NULL;
     }
 
-    for(i = 0; i < dynamic_module_list.count; i++) {
-        if (!jsc_module_loader(ctx, dynamic_module_list.array[i].name, NULL, JS_UNDEFINED)) {
+    for(i = 0; i < dynamicModuleList.count; i++) {
+        if (!jscModuleLoader(context, dynamicModuleList.array[i].name, NULL, JS_UNDEFINED)) {
             fprintf(stderr, "Could not load dynamic module '%s'\n",
-                    dynamic_module_list.array[i].name);
+                    dynamicModuleList.array[i].name);
             exit(1);
         }
     }
 
     if (output_type != OutputTypeEnum::OUTPUT_C) {
-        for(i = 0; i < init_module_list.count; i++) {
+        for(i = 0; i < initializeModuleList.count; i++) {
             fprintf(fo, "extern \"C\" JSModuleDef *js_init_module_%s(JSContext *ctx, const char *name);\n",
-                    init_module_list.array[i].short_name);
+                    initializeModuleList.array[i].short_name);
         }
         fprintf(fo,
                 "static JSContext *JS_NewCustomContext(JSRuntime *rt)\n"
@@ -857,24 +857,24 @@ int main(int argc, char **argv)
                 "    return NULL;\n");
         /* add the basic objects */
         fprintf(fo, "  ctx->AddIntrinsicBaseObjects();\n");
-        for(i = 0; i < countof(feature_list); i++) {
-            if ((feature_bitmap & ((uint64_t)1 << i)) &&
-                feature_list[i].init_name) {
+        for(i = 0; i < countof(featureList); i++) {
+            if ((featureBitmap & ((uint64_t)1 << i)) &&
+                featureList[i].initializeName) {
                 fprintf(fo, "  ctx->AddIntrinsic%s();\n",
-                        feature_list[i].init_name);
+                        featureList[i].initializeName);
             }
         }
         
 #ifdef CONFIG_TEMPORAL_INTL
-        if (enable_experimental) {
+        if (enableExperimental) {
             fprintf(fo, "  ctx->AddIntrinsicTemporal();\n");
             fprintf(fo, "  ctx->AddIntrinsicIntl();\n");
         }
 #endif
         /* add the precompiled modules (XXX: could modify the module
            loader instead) */
-        for(i = 0; i < init_module_list.count; i++) {
-            namelist_entry_t *e = &init_module_list.array[i];
+        for(i = 0; i < initializeModuleList.count; i++) {
+            namelistEntryT *e = &initializeModuleList.array[i];
             /* initialize the static C modules */
 
             fprintf(fo,
@@ -883,13 +883,13 @@ int main(int argc, char **argv)
                     "  }\n",
                     e->short_name, e->name);
         }
-        for(i = 0; i < cname_list.count; i++) {
-            namelist_entry_t *e = &cname_list.array[i];
+        for(i = 0; i < cnameList.count; i++) {
+            namelistEntryT *e = &cnameList.array[i];
             if (e->flags == (int)CNameTypeEnum::CNAME_TYPE_MODULE) {
-                fprintf(fo, "  js_std_eval_binary(ctx, %s, %s_size, 1);\n",
+                fprintf(fo, "  jsStdEvalBinary(ctx, %s, %s_size, 1);\n",
                         e->name, e->name);
             } else if (e->flags == (int)CNameTypeEnum::CNAME_TYPE_DATA_MODULE) {
-                fprintf(fo, "  js_std_eval_binary_data_module(ctx, %s, %s_size, (const char *)%s_module_name);\n",
+                fprintf(fo, "  jsStdEvalBinaryDataModule(ctx, %s, %s_size, (const char *)%s_module_name);\n",
                         e->name, e->name, e->name);
             }
         }
@@ -897,43 +897,43 @@ int main(int argc, char **argv)
                 "  return ctx;\n"
                 "}\n\n");
 
-        fputs(main_c_template1, fo);
+        fputs(mainCTemplate1, fo);
 
-        if (stack_size != 0) {
+        if (stackSize != 0) {
             fprintf(fo, "  rt->SetMaxStackSize(%u);\n",
-                    (unsigned int)stack_size);
+                    (unsigned int)stackSize);
         }
 
         /* add the module loader if necessary */
-        if (feature_bitmap & (1 << FE_MODULE_LOADER)) {
-            fprintf(fo, "  rt->SetModuleLoaderFunc2(NULL, js_module_loader, js_module_check_attributes, NULL);\n");
+        if (featureBitmap & (1 << FE_MODULE_LOADER)) {
+            fprintf(fo, "  rt->SetModuleLoaderFunc2(NULL, jsModuleLoader, jsModuleCheckAttributes, NULL);\n");
         }
 
         fprintf(fo,
                 "  ctx = JS_NewCustomContext(rt);\n"
-                "  js_std_add_helpers(ctx, argc, argv);\n");
+                "  jsStdAddHelpers(ctx, argc, argv);\n");
 
-        for(i = 0; i < cname_list.count; i++) {
-            namelist_entry_t *e = &cname_list.array[i];
+        for(i = 0; i < cnameList.count; i++) {
+            namelistEntryT *e = &cnameList.array[i];
             if (e->flags == (int)CNameTypeEnum::CNAME_TYPE_SCRIPT) {
-                fprintf(fo, "  js_std_eval_binary(ctx, %s, %s_size, 0);\n",
+                fprintf(fo, "  jsStdEvalBinary(ctx, %s, %s_size, 0);\n",
                         e->name, e->name);
             }
         }
-        fputs(main_c_template2, fo);
+        fputs(mainCTemplate2, fo);
     }
 
-    JS_FreeContext(ctx);
-    rt->FreeRuntime();
+    JS_FreeContext(context);
+    runtime->FreeRuntime();
 
     fclose(fo);
 
     if (output_type == OutputTypeEnum::OUTPUT_EXECUTABLE) {
-        return output_executable(out_filename, cfilename, use_lto, verbose,
-                                 argv[0]);
+        return outputExecutable(outFilename, cfilename, useLto, verbose,
+                                 argumentValues[0]);
     }
-    namelist_free(&cname_list);
-    namelist_free(&cmodule_list);
-    namelist_free(&init_module_list);
+    namelistFree(&cnameList);
+    namelistFree(&cmoduleList);
+    namelistFree(&initializeModuleList);
     return 0;
 }

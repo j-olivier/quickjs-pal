@@ -12,127 +12,127 @@
 #include "../intl/intl_private.h"
 #include "timezone.h"
 
-JSClassID js_zoneddatetime_class_id;
+JSClassID jsZoneddatetimeClassId;
 
 /* Public helper to extract timespec from a ZonedDateTime without toString conversion */
-int js_zoneddatetime_get_timespec(JSContext *ctx, JSValueConst val, JSTimeSpec *ts)
+int jsZoneddatetimeGetTimespec(JSContext *context, JSValueConst value, JSTimeSpec *ts)
 {
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)JS_GetOpaque(val, js_zoneddatetime_class_id);
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)JS_GetOpaque(value, jsZoneddatetimeClassId);
     if (!s)
         return -1;
     *ts = s->ts;
     return 0;
 }
 
-static void js_zoneddatetime_finalizer(JSRuntime *rt, JSValue val)
+static void jsZoneddatetimeFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)JS_GetOpaque(val, js_zoneddatetime_class_id);
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)JS_GetOpaque(value, jsZoneddatetimeClassId);
     if (s)
-        rt->Free(s);
+        runtime->Free(s);
 }
 
-static const JSClassDef js_zoneddatetime_class = {
+static const JSClassDef jsZoneddatetimeClass = {
     "Temporal.ZonedDateTime",
-    .finalizer = js_zoneddatetime_finalizer,
+    .finalizer = jsZoneddatetimeFinalizer,
 };
 
-static JSValue js_create_zoneddatetime2(JSContext *ctx, JSValueConst new_target, const JSTimeSpec *ts,
+static JSValue jsCreateZoneddatetime2(JSContext *context, JSValueConst new_target, const JSTimeSpec *ts,
                                         const char *timeZone, CalendarType calendar)
 {
     JSZonedDateTimeData *s;
-    JSValue obj;
-    if (!is_valid_epoch_timespec(ts))
-        return ctx->ThrowRangeError("epoch nanoseconds outside valid limits");
-    s = (JSZonedDateTimeData*)js_mallocz(ctx, sizeof(*s));
+    JSValue object;
+    if (!isValidEpochTimespec(ts))
+        return context->ThrowRangeError("epoch nanoseconds outside valid limits");
+    s = (JSZonedDateTimeData*)jsMallocz(context, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
     s->ts = *ts;
     pstrcpy(s->timeZone, sizeof(s->timeZone), timeZone);
     s->calendar = calendar;
-    obj = ctx->CreateFromConstructor(new_target, js_zoneddatetime_class_id);
-    if (JS_IsException(obj)) {
-        js_free(ctx, s);
+    object = context->CreateFromConstructor(new_target, jsZoneddatetimeClassId);
+    if (JS_IsException(object)) {
+        jsFree(context, s);
         return JS_EXCEPTION;
     }
-    JS_SetOpaque(obj, s);
-    return obj;
+    JS_SetOpaque(object, s);
+    return object;
 }
 
-JSValue js_create_zoneddatetime(JSContext *ctx, const JSTimeSpec *ts,
+JSValue jsCreateZoneddatetime(JSContext *context, const JSTimeSpec *ts,
                                 const char *timeZone, CalendarType calendar)
 {
-    return js_create_zoneddatetime2(ctx, JS_UNDEFINED, ts, timeZone, calendar);
+    return jsCreateZoneddatetime2(context, JS_UNDEFINED, ts, timeZone, calendar);
 }
     
 /* Apply timezone offset to UTC epoch seconds to get local wall-clock time */
 /* Create a ZonedDateTime from prepared fields */
-JSValue ti_create_zoneddatetime_from_fields(JSContext *ctx, TIPreparedFields *fields,
-                                             int overflow_constrain, JSValueConst options)
+JSValue tiCreateZoneddatetimeFromFields(JSContext *context, TIPreparedFields *fields,
+                                             int overflowConstrain, JSValueConst options)
 {
     int year, month, day, hour, minute, second, ms, us, ns;
-    int64_t offset_ns = 0;
+    int64_t offsetNanoseconds = 0;
     const char *timeZone = "UTC";
     JSTimeSpec ts;
-    int has_offset = 0;
+    int hasOffset = 0;
 
     if (fields->calendar == CAL_ISO8601 || fields->calendar == CAL_GREGORY) {
-        if (!(fields->present_mask & TI_FIELD_YEAR))
-            return ctx->ThrowTypeError("missing required property");
-        if (!(fields->present_mask & TI_FIELD_DAY))
-            return ctx->ThrowTypeError("missing required property");
-        if (!(fields->present_mask & (TI_FIELD_MONTH | TI_FIELD_MONTH_CODE)))
-            return ctx->ThrowTypeError("missing required property");
+        if (!(fields->presentMask & TI_FIELD_YEAR))
+            return context->ThrowTypeError("missing required property");
+        if (!(fields->presentMask & TI_FIELD_DAY))
+            return context->ThrowTypeError("missing required property");
+        if (!(fields->presentMask & (TI_FIELD_MONTH | TI_FIELD_MONTH_CODE)))
+            return context->ThrowTypeError("missing required property");
     }
 
     year = (int)fields->year;
-    month = (fields->present_mask & TI_FIELD_MONTH) ? fields->month : 0;
+    month = (fields->presentMask & TI_FIELD_MONTH) ? fields->month : 0;
     day = fields->day;
 
-    if (fields->present_mask & TI_FIELD_MONTH_CODE) {
+    if (fields->presentMask & TI_FIELD_MONTH_CODE) {
         if (fields->calendar == CAL_ISO8601) {
-            if (fields->month_from_code < 1 || fields->month_from_code > 12)
-                return ctx->ThrowRangeError("monthCode is not valid for ISO 8601 calendar");
-            if (fields->month_code_has_l)
-                return ctx->ThrowRangeError("monthCode is not valid for ISO 8601 calendar");
-            month = fields->month_from_code;
+            if (fields->monthFromCode < 1 || fields->monthFromCode > 12)
+                return context->ThrowRangeError("monthCode is not valid for ISO 8601 calendar");
+            if (fields->monthCodeHasL)
+                return context->ThrowRangeError("monthCode is not valid for ISO 8601 calendar");
+            month = fields->monthFromCode;
         } else {
-            if (!ti_calendar_validate_month_code(fields->calendar, fields->month_from_code, fields->month_code_has_l))
-                return ctx->ThrowRangeError("monthCode is not valid for this calendar");
-            if (!(fields->present_mask & TI_FIELD_MONTH))
-                month = fields->month_from_code;
+            if (!tiCalendarValidateMonthCode(fields->calendar, fields->monthFromCode, fields->monthCodeHasL))
+                return context->ThrowRangeError("monthCode is not valid for this calendar");
+            if (!(fields->presentMask & TI_FIELD_MONTH))
+                month = fields->monthFromCode;
         }
     }
 
     if ((fields->calendar == CAL_ISO8601 || fields->calendar == CAL_GREGORY) &&
-        (fields->present_mask & TI_FIELD_MONTH_CODE) && (fields->present_mask & TI_FIELD_MONTH) &&
-        fields->month != fields->month_from_code)
-        return ctx->ThrowRangeError("month and monthCode must agree");
+        (fields->presentMask & TI_FIELD_MONTH_CODE) && (fields->presentMask & TI_FIELD_MONTH) &&
+        fields->month != fields->monthFromCode)
+        return context->ThrowRangeError("month and monthCode must agree");
 
     if (month <= 0)
-        return ctx->ThrowRangeError("month must be positive");
+        return context->ThrowRangeError("month must be positive");
     if (day <= 0)
-        return ctx->ThrowRangeError("day must be positive");
+        return context->ThrowRangeError("day must be positive");
 
-    hour = (fields->present_mask & TI_FIELD_HOUR) ? fields->hour : 0;
-    minute = (fields->present_mask & TI_FIELD_MINUTE) ? fields->minute : 0;
-    second = (fields->present_mask & TI_FIELD_SECOND) ? fields->second : 0;
-    ms = (fields->present_mask & TI_FIELD_MILLISECOND) ? fields->millisecond : 0;
-    us = (fields->present_mask & TI_FIELD_MICROSECOND) ? fields->microsecond : 0;
-    ns = (fields->present_mask & TI_FIELD_NANOSECOND) ? fields->nanosecond : 0;
+    hour = (fields->presentMask & TI_FIELD_HOUR) ? fields->hour : 0;
+    minute = (fields->presentMask & TI_FIELD_MINUTE) ? fields->minute : 0;
+    second = (fields->presentMask & TI_FIELD_SECOND) ? fields->second : 0;
+    ms = (fields->presentMask & TI_FIELD_MILLISECOND) ? fields->millisecond : 0;
+    us = (fields->presentMask & TI_FIELD_MICROSECOND) ? fields->microsecond : 0;
+    ns = (fields->presentMask & TI_FIELD_NANOSECOND) ? fields->nanosecond : 0;
 
-    if (!overflow_constrain) {
+    if (!overflowConstrain) {
         if (hour < 0 || hour > 23)
-            return ctx->ThrowRangeError("invalid hour");
+            return context->ThrowRangeError("invalid hour");
         if (minute < 0 || minute > 59)
-            return ctx->ThrowRangeError("invalid minute");
+            return context->ThrowRangeError("invalid minute");
         if (second < 0 || second > 59)
-            return ctx->ThrowRangeError("invalid second");
+            return context->ThrowRangeError("invalid second");
         if (ms < 0 || ms > 999)
-            return ctx->ThrowRangeError("invalid millisecond");
+            return context->ThrowRangeError("invalid millisecond");
         if (us < 0 || us > 999)
-            return ctx->ThrowRangeError("invalid microsecond");
+            return context->ThrowRangeError("invalid microsecond");
         if (ns < 0 || ns > 999)
-            return ctx->ThrowRangeError("invalid nanosecond");
+            return context->ThrowRangeError("invalid nanosecond");
     } else {
         if (hour > 23) hour = 23; else if (hour < 0) hour = 0;
         if (minute > 59) minute = 59; else if (minute < 0) minute = 0;
@@ -142,129 +142,129 @@ JSValue ti_create_zoneddatetime_from_fields(JSContext *ctx, TIPreparedFields *fi
         if (ns > 999) ns = 999; else if (ns < 0) ns = 0;
     }
 
-    if (!pd_is_valid_date(year, month, day)) {
-        if (!overflow_constrain)
-            return ctx->ThrowRangeError("invalid ZonedDateTime");
+    if (!plainDateIsValidDate(year, month, day)) {
+        if (!overflowConstrain)
+            return context->ThrowRangeError("invalid ZonedDateTime");
         if (month > 12) month = 12;
         else if (month < 1) month = 1;
         {
-            int dim = pd_days_in_month(year, month);
+            int dim = plainDateDaysInMonth(year, month);
             if (day > dim) day = dim;
             else if (day < 1) day = 1;
         }
     }
 
     /* Get timeZone */
-    if (fields->present_mask & TI_FIELD_TIMEZONE) {
+    if (fields->presentMask & TI_FIELD_TIMEZONE) {
         if (fields->time_zone[0])
             timeZone = fields->time_zone;
     }
 
     /* Use offset if present */
-    if (fields->present_mask & TI_FIELD_OFFSET) {
-        offset_ns = fields->offset_ns;
-        has_offset = 1;
+    if (fields->presentMask & TI_FIELD_OFFSET) {
+        offsetNanoseconds = fields->offsetNanoseconds;
+        hasOffset = 1;
     }
 
     /* Compute local seconds */
     {
-        int64_t days = pdt_to_ordinal_days(year, month, day);
-        int64_t local_sec = (days - 719162) * 86400LL + hour * 3600LL + minute * 60LL + second;
-        int local_nsec = ms * 1000000 + us * 1000 + ns;
-        int64_t tz_offset_ns = 0;
+        int64_t days = plainDateTimeToOrdinalDays(year, month, day);
+        int64_t localSecond = (days - 719162) * 86400LL + hour * 3600LL + minute * 60LL + second;
+        int localNanosecond = ms * 1000000 + us * 1000 + ns;
+        int64_t timeZoneOffsetNanoseconds = 0;
 
         /* Get timezone offset */
         {
-            int ret = ti_parse_temporal_timezone_string(timeZone, &tz_offset_ns);
-            if (ret < 0)
-                return ctx->ThrowRangeError("invalid timeZone");
+            int returnValue = tiParseTemporalTimezoneString(timeZone, &timeZoneOffsetNanoseconds);
+            if (returnValue < 0)
+                return context->ThrowRangeError("invalid timeZone");
         }
 
         /* For named timezones, look up the exact offset */
         {
-            int tz_id = ti_tz_find_id(timeZone);
-            if (tz_id >= 0) {
-                int iter;
-                ts.secs = local_sec;
-                for (iter = 0; iter < 4; iter++) {
-                    int offset_sec = ti_tz_offset_at_sec(tz_id, ts.secs);
-                    int64_t new_sec = local_sec - offset_sec;
-                    if (new_sec == ts.secs)
+            int timeZoneId = tiTimeZoneFindId(timeZone);
+            if (timeZoneId >= 0) {
+                int iterator;
+                ts.secs = localSecond;
+                for (iterator = 0; iterator < 4; iterator++) {
+                    int offset_sec = tiTimeZoneOffsetAtSecond(timeZoneId, ts.secs);
+                    int64_t newSecond = localSecond - offset_sec;
+                    if (newSecond == ts.secs)
                         break;
-                    ts.secs = new_sec;
+                    ts.secs = newSecond;
                 }
-                tz_offset_ns = ti_tz_offset_at_sec(tz_id, ts.secs) * 1000000000LL;
+                timeZoneOffsetNanoseconds = tiTimeZoneOffsetAtSecond(timeZoneId, ts.secs) * 1000000000LL;
             }
         }
 
         /* Apply offset: UTC = local - offset */
-        if (has_offset) {
+        if (hasOffset) {
             /* If options say "use", use property offset; otherwise validate */
-            int use_prop_offset = 0;
+            int usePropertyOffset = 0;
             if (!JS_IsUndefined(options) && !JS_IsNull(options)) {
-                JSValue opt_offset = ctx->GetPropertyStr(options, CSTR("offset"));
-                if (JS_IsException(opt_offset))
+                JSValue optOffset = context->GetPropertyStr(options, CSTR("offset"));
+                if (JS_IsException(optOffset))
                     return JS_EXCEPTION;
-                if (!JS_IsUndefined(opt_offset)) {
-                    const char *ostr = ctx->ToCString(opt_offset);
+                if (!JS_IsUndefined(optOffset)) {
+                    const char *ostr = context->ToCString(optOffset);
                     if (ostr) {
                         if (strcmp(ostr, "use") == 0)
-                            use_prop_offset = 1;
-                        ctx->FreeCString(ostr);
+                            usePropertyOffset = 1;
+                        context->FreeCString(ostr);
                     }
                 }
-                ctx->FreeValue(opt_offset);
+                context->FreeValue(optOffset);
             }
-            if (use_prop_offset) {
-                tz_offset_ns = offset_ns;
+            if (usePropertyOffset) {
+                timeZoneOffsetNanoseconds = offsetNanoseconds;
             } else {
                 /* Validate property bag offset against timezone (default = exact reject) */
-                if (offset_ns != tz_offset_ns)
-                    return ctx->ThrowRangeError("offset does not match time zone");
+                if (offsetNanoseconds != timeZoneOffsetNanoseconds)
+                    return context->ThrowRangeError("offset does not match time zone");
             }
         }
 
         {
-            int64_t offset_sec = tz_offset_ns / 1000000000LL;
-            int offset_nsec = (int)(tz_offset_ns % 1000000000LL);
-            ts.secs = local_sec - offset_sec;
+            int64_t offset_sec = timeZoneOffsetNanoseconds / 1000000000LL;
+            int offsetNanosecond = (int)(timeZoneOffsetNanoseconds % 1000000000LL);
+            ts.secs = localSecond - offset_sec;
             {
-                int new_nsec = local_nsec - offset_nsec;
-                if (new_nsec < 0) {
-                    new_nsec += 1000000000;
+                int newNanosecond = localNanosecond - offsetNanosecond;
+                if (newNanosecond < 0) {
+                    newNanosecond += 1000000000;
                     ts.secs -= 1;
-                } else if (new_nsec >= 1000000000) {
-                    new_nsec -= 1000000000;
+                } else if (newNanosecond >= 1000000000) {
+                    newNanosecond -= 1000000000;
                     ts.secs += 1;
                 }
-                ts.nsecs = (uint32_t)new_nsec;
+                ts.nsecs = (uint32_t)newNanosecond;
             }
         }
     }
 
-    return js_create_zoneddatetime(ctx, &ts, timeZone, fields->calendar);
+    return jsCreateZoneddatetime(context, &ts, timeZone, fields->calendar);
 }
-static void zdt_apply_timezone_offset(JSContext *ctx, JSZonedDateTimeData *s,
-                                       int64_t *epoch_sec, int *epoch_nsec)
+static void zonedDateTimeApplyTimezoneOffset(JSContext *context, JSZonedDateTimeData *s,
+                                       int64_t *epochSecond, int *epochNanosecond)
 {
-    int tz_id = ti_tz_find_id(s->timeZone);
-    if (tz_id >= 0) {
-        int offset_sec = ti_tz_offset_at_sec(tz_id, *epoch_sec);
-        *epoch_sec += offset_sec;
+    int timeZoneId = tiTimeZoneFindId(s->timeZone);
+    if (timeZoneId >= 0) {
+        int offset_sec = tiTimeZoneOffsetAtSecond(timeZoneId, *epochSecond);
+        *epochSecond += offset_sec;
     } else {
-        int64_t offset_ns = 0;
-        int ret = ti_parse_temporal_timezone_string(s->timeZone, &offset_ns);
-        if (ret == 0) {
-            int64_t offset_sec = offset_ns / 1000000000LL;
-            int offset_nsec = (int)(offset_ns % 1000000000LL);
-            *epoch_sec += offset_sec;
-            *epoch_nsec += offset_nsec;
-            if (*epoch_nsec >= 1000000000) {
-                *epoch_nsec -= 1000000000;
-                *epoch_sec += 1;
-            } else if (*epoch_nsec < 0) {
-                *epoch_nsec += 1000000000;
-                *epoch_sec -= 1;
+        int64_t offsetNanoseconds = 0;
+        int returnValue = tiParseTemporalTimezoneString(s->timeZone, &offsetNanoseconds);
+        if (returnValue == 0) {
+            int64_t offset_sec = offsetNanoseconds / 1000000000LL;
+            int offsetNanosecond = (int)(offsetNanoseconds % 1000000000LL);
+            *epochSecond += offset_sec;
+            *epochNanosecond += offsetNanosecond;
+            if (*epochNanosecond >= 1000000000) {
+                *epochNanosecond -= 1000000000;
+                *epochSecond += 1;
+            } else if (*epochNanosecond < 0) {
+                *epochNanosecond += 1000000000;
+                *epochSecond -= 1;
             }
         }
     }
@@ -273,407 +273,407 @@ static void zdt_apply_timezone_offset(JSContext *ctx, JSZonedDateTimeData *s,
 /* Convert local wall-clock time to UTC epoch by subtracting timezone offset.
    For named timezones, iterates to find the correct epoch. */
 /* Temporal.ZonedDateTime constructor */
-static JSValue js_zoneddatetime_constructor(JSContext *ctx, JSValueConst new_target,
-                                             int argc, JSValueConst *argv)
+static JSValue jsZoneddatetimeConstructor(JSContext *context, JSValueConst new_target,
+                                             int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj;
+    JSValue object;
     JSTimeSpec ts;
     const char *timeZone = "UTC";
     CalendarType calendar = CAL_ISO8601;
-    int tz_allocated = 0;
-    if (ti_bigint_to_timespec(ctx, argv[0], &ts) < 0)
+    int timeZoneAllocated = 0;
+    if (tiBigintToTimespec(context, argumentValues[0], &ts) < 0)
         return JS_EXCEPTION;
-    if (!is_valid_epoch_timespec(&ts))
-        return ctx->ThrowRangeError("epochNanoseconds out of range");
+    if (!isValidEpochTimespec(&ts))
+        return context->ThrowRangeError("epochNanoseconds out of range");
     {
-        int tz_res = ti_validate_timezone_identifier(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, &timeZone);
-        if (tz_res < 0)
+        int timeZoneResult = tiValidateTimezoneIdentifier(context, argumentCount > 1 ? argumentValues[1] : JS_UNDEFINED, &timeZone);
+        if (timeZoneResult < 0)
             return JS_EXCEPTION;
-        if (tz_res == 1)
-            tz_allocated = 1;
+        if (timeZoneResult == 1)
+            timeZoneAllocated = 1;
     }
-    if (argc > 2) {
-        int cal_res = ti_validate_constructor_calendar(ctx, argv[2], &calendar);
-        if (cal_res < 0) {
-            if (tz_allocated) ctx->FreeCString(timeZone);
+    if (argumentCount > 2) {
+        int calendarResult = tiValidateConstructorCalendar(context, argumentValues[2], &calendar);
+        if (calendarResult < 0) {
+            if (timeZoneAllocated) context->FreeCString(timeZone);
             return JS_EXCEPTION;
         }
     }
-    obj = js_create_zoneddatetime2(ctx, new_target, &ts, timeZone, calendar);
-    if (tz_allocated) ctx->FreeCString(timeZone);
-    return obj;
+    object = jsCreateZoneddatetime2(context, new_target, &ts, timeZone, calendar);
+    if (timeZoneAllocated) context->FreeCString(timeZone);
+    return object;
 }
 
 /* Getters for epoch values */
-static JSValue js_zoneddatetime_get_epochNanoseconds(JSContext *ctx, JSValueConst this_val)
+static JSValue js_zoneddatetime_get_epochNanoseconds(JSContext *context, JSValueConst thisValue)
 {
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
     if (!s)
         return JS_EXCEPTION;
-    return ti_timespec_to_bigint(ctx, &s->ts);
+    return tiTimespecToBigint(context, &s->ts);
 }
 
-static JSValue js_zoneddatetime_get_epochMilliseconds(JSContext *ctx, JSValueConst this_val)
+static JSValue js_zoneddatetime_get_epochMilliseconds(JSContext *context, JSValueConst thisValue)
 {
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
-    js_int128_t total_ns;
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
+    jsInt128T totalNanoseconds;
     int64_t ms;
     if (!s)
         return JS_EXCEPTION;
-    total_ns = ti_timespec_to_ns(&s->ts);
-    ms = (int64_t)(total_ns / 1000000);
-    if (total_ns < 0 && total_ns % 1000000 != 0)
+    totalNanoseconds = tiTimespecToNanoseconds(&s->ts);
+    ms = (int64_t)(totalNanoseconds / 1000000);
+    if (totalNanoseconds < 0 && totalNanoseconds % 1000000 != 0)
         ms -= 1;
-    return ctx->NewInt64(ms);
+    return context->NewInt64(ms);
 }
 
-static JSValue js_zoneddatetime_get_timeZoneId(JSContext *ctx, JSValueConst this_val)
+static JSValue js_zoneddatetime_get_timeZoneId(JSContext *context, JSValueConst thisValue)
 {
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewString(CString::FromArray(s->timeZone));
+    return context->NewString(CString::FromArray(s->timeZone));
 }
 
-static JSValue js_zoneddatetime_get_calendarId(JSContext *ctx, JSValueConst this_val)
+static JSValue js_zoneddatetime_get_calendarId(JSContext *context, JSValueConst thisValue)
 {
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewString(ti_calendar_name(s->calendar));
+    return context->NewString(tiCalendarName(s->calendar));
 }
 
 /* Getters for date/time components (apply timezone offset for local wall-clock time) */
 /* Getters for date/time components (apply timezone offset for local wall-clock time) */
-static BOOL zdt_get_local_fields(JSContext *ctx, JSValueConst this_val,
+static BOOL zonedDateTimeGetLocalFields(JSContext *context, JSValueConst thisValue,
                                  int64_t *year, int *month, int *day,
                                  int *hour, int *minute, int *second,
                                  JSZonedDateTimeData **ps)
 {
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
-    int64_t epoch_sec;
-    int epoch_nsec;
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
+    int64_t epochSecond;
+    int epochNanosecond;
     if (!s)
         return FALSE;
-    epoch_sec = s->ts.secs;
-    epoch_nsec = (int)s->ts.nsecs;
-    zdt_apply_timezone_offset(ctx, s, &epoch_sec, &epoch_nsec);
-    ti_epoch_sec_to_date(epoch_sec, year, month, day, hour, minute, second);
+    epochSecond = s->ts.secs;
+    epochNanosecond = (int)s->ts.nsecs;
+    zonedDateTimeApplyTimezoneOffset(context, s, &epochSecond, &epochNanosecond);
+    tiEpochSecondToDate(epochSecond, year, month, day, hour, minute, second);
     if (ps)
         *ps = s;
     return TRUE;
 }
 
-static JSValue js_zoneddatetime_get_year(JSContext *ctx, JSValueConst this_val)
+static JSValue jsZoneddatetimeGetYear(JSContext *context, JSValueConst thisValue)
 {
     int64_t year;
     int month, day, hour, minute, second;
     JSZonedDateTimeData *s;
-    int cal_year, cal_month, cal_day;
-    if (!zdt_get_local_fields(ctx, this_val, &year, &month, &day, &hour, &minute, &second, &s))
+    int calendarYear, calendarMonth, calendarDay;
+    if (!zonedDateTimeGetLocalFields(context, thisValue, &year, &month, &day, &hour, &minute, &second, &s))
         return JS_EXCEPTION;
-    cal_year = (int)year; cal_month = month; cal_day = day;
-    ti_iso_to_calendar_date(s->calendar, (int)year, month, day, &cal_year, &cal_month, &cal_day);
-    return ctx->NewInt64(cal_year);
+    calendarYear = (int)year; calendarMonth = month; calendarDay = day;
+    tiIsoToCalendarDate(s->calendar, (int)year, month, day, &calendarYear, &calendarMonth, &calendarDay);
+    return context->NewInt64(calendarYear);
 }
 
 
-static JSValue js_zoneddatetime_get_month(JSContext *ctx, JSValueConst this_val)
+static JSValue jsZoneddatetimeGetMonth(JSContext *context, JSValueConst thisValue)
 {
     int64_t year;
     int month, day, hour, minute, second;
     JSZonedDateTimeData *s;
-    int cal_year, cal_month, cal_day;
-    if (!zdt_get_local_fields(ctx, this_val, &year, &month, &day, &hour, &minute, &second, &s))
+    int calendarYear, calendarMonth, calendarDay;
+    if (!zonedDateTimeGetLocalFields(context, thisValue, &year, &month, &day, &hour, &minute, &second, &s))
         return JS_EXCEPTION;
-    cal_year = (int)year; cal_month = month; cal_day = day;
-    ti_iso_to_calendar_date(s->calendar, (int)year, month, day, &cal_year, &cal_month, &cal_day);
-    return ctx->NewInt32(cal_month);
+    calendarYear = (int)year; calendarMonth = month; calendarDay = day;
+    tiIsoToCalendarDate(s->calendar, (int)year, month, day, &calendarYear, &calendarMonth, &calendarDay);
+    return context->NewInt32(calendarMonth);
 }
 
 
-static JSValue js_zoneddatetime_get_day(JSContext *ctx, JSValueConst this_val)
+static JSValue jsZoneddatetimeGetDay(JSContext *context, JSValueConst thisValue)
 {
     int64_t year;
     int month, day, hour, minute, second;
     JSZonedDateTimeData *s;
-    int cal_year, cal_month, cal_day;
-    if (!zdt_get_local_fields(ctx, this_val, &year, &month, &day, &hour, &minute, &second, &s))
+    int calendarYear, calendarMonth, calendarDay;
+    if (!zonedDateTimeGetLocalFields(context, thisValue, &year, &month, &day, &hour, &minute, &second, &s))
         return JS_EXCEPTION;
-    cal_year = (int)year; cal_month = month; cal_day = day;
-    ti_iso_to_calendar_date(s->calendar, (int)year, month, day, &cal_year, &cal_month, &cal_day);
-    return ctx->NewInt32(cal_day);
+    calendarYear = (int)year; calendarMonth = month; calendarDay = day;
+    tiIsoToCalendarDate(s->calendar, (int)year, month, day, &calendarYear, &calendarMonth, &calendarDay);
+    return context->NewInt32(calendarDay);
 }
 
 
-static JSValue js_zoneddatetime_get_hour(JSContext *ctx, JSValueConst this_val)
+static JSValue jsZoneddatetimeGetHour(JSContext *context, JSValueConst thisValue)
 {
     int64_t year;
     int month, day, hour, minute, second;
-    if (!zdt_get_local_fields(ctx, this_val, &year, &month, &day, &hour, &minute, &second, NULL))
+    if (!zonedDateTimeGetLocalFields(context, thisValue, &year, &month, &day, &hour, &minute, &second, NULL))
         return JS_EXCEPTION;
-    return ctx->NewInt32(hour);
+    return context->NewInt32(hour);
 }
 
 
-static JSValue js_zoneddatetime_get_minute(JSContext *ctx, JSValueConst this_val)
+static JSValue jsZoneddatetimeGetMinute(JSContext *context, JSValueConst thisValue)
 {
     int64_t year;
     int month, day, hour, minute, second;
-    if (!zdt_get_local_fields(ctx, this_val, &year, &month, &day, &hour, &minute, &second, NULL))
+    if (!zonedDateTimeGetLocalFields(context, thisValue, &year, &month, &day, &hour, &minute, &second, NULL))
         return JS_EXCEPTION;
-    return ctx->NewInt32(minute);
+    return context->NewInt32(minute);
 }
 
 
-static JSValue js_zoneddatetime_get_second(JSContext *ctx, JSValueConst this_val)
+static JSValue jsZoneddatetimeGetSecond(JSContext *context, JSValueConst thisValue)
 {
     int64_t year;
     int month, day, hour, minute, second;
-    if (!zdt_get_local_fields(ctx, this_val, &year, &month, &day, &hour, &minute, &second, NULL))
+    if (!zonedDateTimeGetLocalFields(context, thisValue, &year, &month, &day, &hour, &minute, &second, NULL))
         return JS_EXCEPTION;
-    return ctx->NewInt32(second);
+    return context->NewInt32(second);
 }
 
 
-static JSValue js_zoneddatetime_get_millisecond(JSContext *ctx, JSValueConst this_val)
+static JSValue jsZoneddatetimeGetMillisecond(JSContext *context, JSValueConst thisValue)
 {
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewInt32(s->ts.nsecs / 1000000);
+    return context->NewInt32(s->ts.nsecs / 1000000);
 }
 
 
-static JSValue js_zoneddatetime_get_microsecond(JSContext *ctx, JSValueConst this_val)
+static JSValue jsZoneddatetimeGetMicrosecond(JSContext *context, JSValueConst thisValue)
 {
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewInt32((s->ts.nsecs / 1000) % 1000);
+    return context->NewInt32((s->ts.nsecs / 1000) % 1000);
 }
 
 
-static JSValue js_zoneddatetime_get_nanosecond(JSContext *ctx, JSValueConst this_val)
+static JSValue jsZoneddatetimeGetNanosecond(JSContext *context, JSValueConst thisValue)
 {
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewInt32(s->ts.nsecs % 1000);
+    return context->NewInt32(s->ts.nsecs % 1000);
 }
 
 
-static JSValue js_zoneddatetime_get_offset(JSContext *ctx, JSValueConst this_val)
+static JSValue jsZoneddatetimeGetOffset(JSContext *context, JSValueConst thisValue)
 {
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
-    int64_t offset_ns;
-    int tz_id;
-    char buf[16];
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
+    int64_t offsetNanoseconds;
+    int timeZoneId;
+    char buffer[16];
     if (!s)
         return JS_EXCEPTION;
-    tz_id = ti_tz_find_id(s->timeZone);
-    if (tz_id >= 0) {
-        int offset_sec = ti_tz_offset_at_sec(tz_id, s->ts.secs);
-        offset_ns = (int64_t)offset_sec * 1000000000LL;
+    timeZoneId = tiTimeZoneFindId(s->timeZone);
+    if (timeZoneId >= 0) {
+        int offset_sec = tiTimeZoneOffsetAtSecond(timeZoneId, s->ts.secs);
+        offsetNanoseconds = (int64_t)offset_sec * 1000000000LL;
     } else {
-        int ret = ti_parse_temporal_timezone_string(s->timeZone, &offset_ns);
-        if (ret != 0)
-            offset_ns = 0;
+        int returnValue = tiParseTemporalTimezoneString(s->timeZone, &offsetNanoseconds);
+        if (returnValue != 0)
+            offsetNanoseconds = 0;
     }
     {
-        int64_t off_sec = offset_ns / 1000000000LL;
-        int64_t abs_sec = off_sec >= 0 ? off_sec : -off_sec;
-        int hours = (int)(abs_sec / 3600);
-        int mins = (int)((abs_sec % 3600) / 60);
-        int secs = (int)(abs_sec % 60);
+        int64_t offSecond = offsetNanoseconds / 1000000000LL;
+        int64_t absSecond = offSecond >= 0 ? offSecond : -offSecond;
+        int hours = (int)(absSecond / 3600);
+        int mins = (int)((absSecond % 3600) / 60);
+        int secs = (int)(absSecond % 60);
         if (secs)
-            snprintf(buf, sizeof(buf), "%c%02d:%02d:%02d",
-                     off_sec >= 0 ? '+' : '-', hours, mins, secs);
+            snprintf(buffer, sizeof(buffer), "%c%02d:%02d:%02d",
+                     offSecond >= 0 ? '+' : '-', hours, mins, secs);
         else
-            snprintf(buf, sizeof(buf), "%c%02d:%02d",
-                     off_sec >= 0 ? '+' : '-', hours, mins);
-        return ctx->NewString(CString::FromArray(buf));
+            snprintf(buffer, sizeof(buffer), "%c%02d:%02d",
+                     offSecond >= 0 ? '+' : '-', hours, mins);
+        return context->NewString(CString::FromArray(buffer));
     }
 }
 
-static JSValue js_zoneddatetime_get_offsetNanoseconds(JSContext *ctx, JSValueConst this_val)
+static JSValue js_zoneddatetime_get_offsetNanoseconds(JSContext *context, JSValueConst thisValue)
 {
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
-    int64_t offset_ns;
-    int tz_id;
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
+    int64_t offsetNanoseconds;
+    int timeZoneId;
     if (!s)
         return JS_EXCEPTION;
-    tz_id = ti_tz_find_id(s->timeZone);
-    if (tz_id >= 0) {
-        int offset_sec = ti_tz_offset_at_sec(tz_id, s->ts.secs);
-        offset_ns = (int64_t)offset_sec * 1000000000LL;
+    timeZoneId = tiTimeZoneFindId(s->timeZone);
+    if (timeZoneId >= 0) {
+        int offset_sec = tiTimeZoneOffsetAtSecond(timeZoneId, s->ts.secs);
+        offsetNanoseconds = (int64_t)offset_sec * 1000000000LL;
     } else {
-        int ret = ti_parse_temporal_timezone_string(s->timeZone, &offset_ns);
-        if (ret != 0)
-            offset_ns = 0;
+        int returnValue = tiParseTemporalTimezoneString(s->timeZone, &offsetNanoseconds);
+        if (returnValue != 0)
+            offsetNanoseconds = 0;
     }
-    return ctx->NewInt64(offset_ns);
+    return context->NewInt64(offsetNanoseconds);
 }
 
-static JSValue js_zoneddatetime_get_era(JSContext *ctx, JSValueConst this_val)
+static JSValue jsZoneddatetimeGetEra(JSContext *context, JSValueConst thisValue)
 {
     int64_t year;
     int month, day, hour, minute, second;
     JSZonedDateTimeData *s;
-    int cal_year, cal_m, cal_d;
+    int calendarYear, calendarM, calendarDirect;
     TIEra era;
-    int dummy_era_year;
-    if (!zdt_get_local_fields(ctx, this_val, &year, &month, &day, &hour, &minute, &second, &s))
+    int dummyEraYear;
+    if (!zonedDateTimeGetLocalFields(context, thisValue, &year, &month, &day, &hour, &minute, &second, &s))
         return JS_EXCEPTION;
     if (s->calendar == CAL_ISO8601)
         return JS_UNDEFINED;
-    cal_year = (int)year; cal_m = month; cal_d = day;
-    ti_iso_to_calendar_date(s->calendar, (int)year, month, day, &cal_year, &cal_m, &cal_d);
-    ti_calendar_era_and_era_year(s->calendar, (int)year, month, day, cal_year, &era, &dummy_era_year);
+    calendarYear = (int)year; calendarM = month; calendarDirect = day;
+    tiIsoToCalendarDate(s->calendar, (int)year, month, day, &calendarYear, &calendarM, &calendarDirect);
+    tiCalendarEraAndEraYear(s->calendar, (int)year, month, day, calendarYear, &era, &dummyEraYear);
     if (era != TI_ERA_UNKNOWN)
-        return ctx->NewString(ti_era_name(era));
+        return context->NewString(tiEraName(era));
     return JS_UNDEFINED;
 }
 
 
-static JSValue js_zoneddatetime_get_eraYear(JSContext *ctx, JSValueConst this_val)
+static JSValue js_zoneddatetime_get_eraYear(JSContext *context, JSValueConst thisValue)
 {
     int64_t year;
     int month, day, hour, minute, second;
     JSZonedDateTimeData *s;
-    int cal_year, cal_m, cal_d;
+    int calendarYear, calendarM, calendarDirect;
     TIEra era;
-    int era_year;
-    if (!zdt_get_local_fields(ctx, this_val, &year, &month, &day, &hour, &minute, &second, &s))
+    int eraYear;
+    if (!zonedDateTimeGetLocalFields(context, thisValue, &year, &month, &day, &hour, &minute, &second, &s))
         return JS_EXCEPTION;
     if (s->calendar == CAL_ISO8601)
         return JS_UNDEFINED;
-    cal_year = (int)year; cal_m = month; cal_d = day;
-    ti_iso_to_calendar_date(s->calendar, (int)year, month, day, &cal_year, &cal_m, &cal_d);
-    ti_calendar_era_and_era_year(s->calendar, (int)year, month, day, cal_year, &era, &era_year);
+    calendarYear = (int)year; calendarM = month; calendarDirect = day;
+    tiIsoToCalendarDate(s->calendar, (int)year, month, day, &calendarYear, &calendarM, &calendarDirect);
+    tiCalendarEraAndEraYear(s->calendar, (int)year, month, day, calendarYear, &era, &eraYear);
     if (era != TI_ERA_UNKNOWN)
-        return ctx->NewInt32(era_year);
+        return context->NewInt32(eraYear);
     return JS_UNDEFINED;
 }
 
 
-static JSValue js_zoneddatetime_get_monthCode(JSContext *ctx, JSValueConst this_val)
+static JSValue js_zoneddatetime_get_monthCode(JSContext *context, JSValueConst thisValue)
 {
     int64_t year;
     int month, day, hour, minute, second;
     JSZonedDateTimeData *s;
-    int cal_year, cal_m, cal_d;
-    if (!zdt_get_local_fields(ctx, this_val, &year, &month, &day, &hour, &minute, &second, &s))
+    int calendarYear, calendarM, calendarDirect;
+    if (!zonedDateTimeGetLocalFields(context, thisValue, &year, &month, &day, &hour, &minute, &second, &s))
         return JS_EXCEPTION;
-    cal_year = (int)year; cal_m = month; cal_d = day;
-    ti_iso_to_calendar_date(s->calendar, (int)year, month, day, &cal_year, &cal_m, &cal_d);
-    return ti_get_month_code(ctx, s->calendar, cal_year, cal_m);
+    calendarYear = (int)year; calendarM = month; calendarDirect = day;
+    tiIsoToCalendarDate(s->calendar, (int)year, month, day, &calendarYear, &calendarM, &calendarDirect);
+    return tiGetMonthCode(context, s->calendar, calendarYear, calendarM);
 }
 
 
 
-static JSValue js_zoneddatetime_get_inLeapYear(JSContext *ctx, JSValueConst this_val)
+static JSValue js_zoneddatetime_get_inLeapYear(JSContext *context, JSValueConst thisValue)
 {
     int64_t year;
     int month, day, hour, minute, second;
     JSZonedDateTimeData *s;
-    int cal_year, cal_m, cal_d;
-    if (!zdt_get_local_fields(ctx, this_val, &year, &month, &day, &hour, &minute, &second, &s))
+    int calendarYear, calendarM, calendarDirect;
+    if (!zonedDateTimeGetLocalFields(context, thisValue, &year, &month, &day, &hour, &minute, &second, &s))
         return JS_EXCEPTION;
-    cal_year = (int)year; cal_m = month; cal_d = day;
-    ti_iso_to_calendar_date(s->calendar, (int)year, month, day, &cal_year, &cal_m, &cal_d);
-    return ctx->NewBool(ti_calendar_is_leap_year(s->calendar, cal_year));
+    calendarYear = (int)year; calendarM = month; calendarDirect = day;
+    tiIsoToCalendarDate(s->calendar, (int)year, month, day, &calendarYear, &calendarM, &calendarDirect);
+    return context->NewBool(tiCalendarIsLeapYear(s->calendar, calendarYear));
 }
 
 
-static JSValue js_zoneddatetime_get_daysInYear(JSContext *ctx, JSValueConst this_val)
+static JSValue js_zoneddatetime_get_daysInYear(JSContext *context, JSValueConst thisValue)
 {
     int64_t year;
     int month, day, hour, minute, second;
     JSZonedDateTimeData *s;
-    int cal_year, cal_m, cal_d;
-    if (!zdt_get_local_fields(ctx, this_val, &year, &month, &day, &hour, &minute, &second, &s))
+    int calendarYear, calendarM, calendarDirect;
+    if (!zonedDateTimeGetLocalFields(context, thisValue, &year, &month, &day, &hour, &minute, &second, &s))
         return JS_EXCEPTION;
-    cal_year = (int)year; cal_m = month; cal_d = day;
-    ti_iso_to_calendar_date(s->calendar, (int)year, month, day, &cal_year, &cal_m, &cal_d);
-    return ctx->NewInt32(ti_calendar_days_in_year(s->calendar, cal_year));
+    calendarYear = (int)year; calendarM = month; calendarDirect = day;
+    tiIsoToCalendarDate(s->calendar, (int)year, month, day, &calendarYear, &calendarM, &calendarDirect);
+    return context->NewInt32(tiCalendarDaysInYear(s->calendar, calendarYear));
 }
 
 
-static JSValue js_zoneddatetime_get_daysInWeek(JSContext *ctx, JSValueConst this_val)
+static JSValue js_zoneddatetime_get_daysInWeek(JSContext *context, JSValueConst thisValue)
 {
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
     if (!s)
         return JS_EXCEPTION;
-    return ctx->NewInt32(7);
+    return context->NewInt32(7);
 }
 
-static JSValue js_zoneddatetime_get_monthsInYear(JSContext *ctx, JSValueConst this_val)
+static JSValue js_zoneddatetime_get_monthsInYear(JSContext *context, JSValueConst thisValue)
 {
     int64_t year;
     int month, day, hour, minute, second;
     JSZonedDateTimeData *s;
-    int cal_year, cal_m, cal_d;
-    if (!zdt_get_local_fields(ctx, this_val, &year, &month, &day, &hour, &minute, &second, &s))
+    int calendarYear, calendarM, calendarDirect;
+    if (!zonedDateTimeGetLocalFields(context, thisValue, &year, &month, &day, &hour, &minute, &second, &s))
         return JS_EXCEPTION;
-    cal_year = (int)year; cal_m = month; cal_d = day;
-    ti_iso_to_calendar_date(s->calendar, (int)year, month, day, &cal_year, &cal_m, &cal_d);
-    return ctx->NewInt32(ti_calendar_months_in_year(s->calendar, cal_year));
+    calendarYear = (int)year; calendarM = month; calendarDirect = day;
+    tiIsoToCalendarDate(s->calendar, (int)year, month, day, &calendarYear, &calendarM, &calendarDirect);
+    return context->NewInt32(tiCalendarMonthsInYear(s->calendar, calendarYear));
 }
 
 
-static JSValue js_zoneddatetime_get_hoursInDay(JSContext *ctx, JSValueConst this_val)
+static JSValue js_zoneddatetime_get_hoursInDay(JSContext *context, JSValueConst thisValue)
 {
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
     int64_t offset_sec;
-    int64_t local_sec, day_number;
-    int64_t start_today_utc, start_tomorrow_utc;
-    JSTimeSpec today_ts, tomorrow_ts;
-    int tz_id;
+    int64_t localSecond, dayNumber;
+    int64_t startTodayUtc, startTomorrowUtc;
+    JSTimeSpec todayTs, tomorrowTs;
+    int timeZoneId;
 
     if (!s)
         return JS_EXCEPTION;
 
-    tz_id = ti_tz_find_id(s->timeZone);
-    if (tz_id >= 0) {
-        offset_sec = ti_tz_offset_at_sec(tz_id, s->ts.secs);
+    timeZoneId = tiTimeZoneFindId(s->timeZone);
+    if (timeZoneId >= 0) {
+        offset_sec = tiTimeZoneOffsetAtSecond(timeZoneId, s->ts.secs);
     } else {
-        int64_t offset_ns = 0;
-        int ret = ti_parse_temporal_timezone_string(s->timeZone, &offset_ns);
-        if (ret < 0)
-            return ctx->ThrowRangeError("invalid time zone");
-        offset_sec = offset_ns / 1000000000LL;
+        int64_t offsetNanoseconds = 0;
+        int returnValue = tiParseTemporalTimezoneString(s->timeZone, &offsetNanoseconds);
+        if (returnValue < 0)
+            return context->ThrowRangeError("invalid time zone");
+        offset_sec = offsetNanoseconds / 1000000000LL;
     }
 
-    local_sec = s->ts.secs + offset_sec;
-    day_number = floor_div64(local_sec, 86400LL);
+    localSecond = s->ts.secs + offset_sec;
+    dayNumber = floorDiv64(localSecond, 86400LL);
 
-    if (tz_id >= 0) {
-        start_today_utc = ti_get_start_of_day_sec(tz_id, day_number * 86400LL);
-        if (start_today_utc == INT64_MIN)
-            return ctx->ThrowRangeError("multiple instants found");
-        start_tomorrow_utc = ti_get_start_of_day_sec(tz_id, (day_number + 1) * 86400LL);
-        if (start_tomorrow_utc == INT64_MIN)
-            return ctx->ThrowRangeError("multiple instants found");
+    if (timeZoneId >= 0) {
+        startTodayUtc = tiGetStartOfDaySecond(timeZoneId, dayNumber * 86400LL);
+        if (startTodayUtc == INT64_MIN)
+            return context->ThrowRangeError("multiple instants found");
+        startTomorrowUtc = tiGetStartOfDaySecond(timeZoneId, (dayNumber + 1) * 86400LL);
+        if (startTomorrowUtc == INT64_MIN)
+            return context->ThrowRangeError("multiple instants found");
     } else {
-        start_today_utc = day_number * 86400LL - offset_sec;
-        start_tomorrow_utc = (day_number + 1) * 86400LL - offset_sec;
+        startTodayUtc = dayNumber * 86400LL - offset_sec;
+        startTomorrowUtc = (dayNumber + 1) * 86400LL - offset_sec;
     }
 
-    today_ts.secs = start_today_utc;
-    today_ts.nsecs = 0;
-    tomorrow_ts.secs = start_tomorrow_utc;
-    tomorrow_ts.nsecs = 0;
+    todayTs.secs = startTodayUtc;
+    todayTs.nsecs = 0;
+    tomorrowTs.secs = startTomorrowUtc;
+    tomorrowTs.nsecs = 0;
 
-    if (!is_valid_epoch_timespec(&today_ts) || !is_valid_epoch_timespec(&tomorrow_ts))
-        return ctx->ThrowRangeError("hoursInDay out of range");
+    if (!isValidEpochTimespec(&todayTs) || !isValidEpochTimespec(&tomorrowTs))
+        return context->ThrowRangeError("hoursInDay out of range");
 
-    return ctx->NewFloat64((double)(start_tomorrow_utc - start_today_utc) / 3600.0);
+    return context->NewFloat64((double)(startTomorrowUtc - startTodayUtc) / 3600.0);
 }
 
 
 /* ISO day of week: 1=Monday, 7=Sunday */
-static int zdt_iso_day_of_week(int year, int month, int day)
+static int zonedDateTimeIsoDayOfWeek(int year, int month, int day)
 {
     /* Using Zeller's congruence variant for Gregorian calendar */
     int a = (14 - month) / 12;
@@ -685,22 +685,22 @@ static int zdt_iso_day_of_week(int year, int month, int day)
 }
 
 /* ISO week computation: week 1 contains the first Thursday */
-static void zdt_iso_week(int year, int month, int day, int *weekYear, int *weekNumber)
+static void zonedDateTimeIsoWeek(int year, int month, int day, int *weekYear, int *weekNumber)
 {
-    int dow = zdt_iso_day_of_week(year, month, day);
+    int dow = zonedDateTimeIsoDayOfWeek(year, month, day);
     int ordinal = day;
     int m;
     for (m = 1; m < month; m++) {
-        ordinal += pd_days_in_month(year, m);
+        ordinal += plainDateDaysInMonth(year, m);
     }
     /* Find Thursday of current week */
     int thursdayOrdinal = ordinal + (4 - dow);
     /* Year of the Thursday */
     int y = year;
-    int daysInY = pd_is_leap_year(y) ? 366 : 365;
+    int daysInY = plainDateIsLeapYear(y) ? 366 : 365;
     if (thursdayOrdinal <= 0) {
         y = year - 1;
-        daysInY = pd_is_leap_year(y) ? 366 : 365;
+        daysInY = plainDateIsLeapYear(y) ? 366 : 365;
         thursdayOrdinal += daysInY;
     } else if (thursdayOrdinal > daysInY) {
         thursdayOrdinal -= daysInY;
@@ -710,519 +710,519 @@ static void zdt_iso_week(int year, int month, int day, int *weekYear, int *weekN
     *weekNumber = (thursdayOrdinal - 1) / 7 + 1;
 }
 
-static JSValue js_zoneddatetime_get_weekOfYear(JSContext *ctx, JSValueConst this_val)
+static JSValue js_zoneddatetime_get_weekOfYear(JSContext *context, JSValueConst thisValue)
 {
     int64_t year;
     int month, day, hour, minute, second;
     int weekYear, weekNumber;
     JSZonedDateTimeData *s;
-    if (!zdt_get_local_fields(ctx, this_val, &year, &month, &day, &hour, &minute, &second, &s))
+    if (!zonedDateTimeGetLocalFields(context, thisValue, &year, &month, &day, &hour, &minute, &second, &s))
         return JS_EXCEPTION;
     if (s->calendar != CAL_ISO8601)
         return JS_UNDEFINED;
     if (year < 1 || year > 9999)
         return JS_UNDEFINED;
-    zdt_iso_week((int)year, month, day, &weekYear, &weekNumber);
-    return ctx->NewInt32(weekNumber);
+    zonedDateTimeIsoWeek((int)year, month, day, &weekYear, &weekNumber);
+    return context->NewInt32(weekNumber);
 }
 
 
-static JSValue js_zoneddatetime_get_yearOfWeek(JSContext *ctx, JSValueConst this_val)
+static JSValue js_zoneddatetime_get_yearOfWeek(JSContext *context, JSValueConst thisValue)
 {
     int64_t year;
     int month, day, hour, minute, second;
     int weekYear, weekNumber;
     JSZonedDateTimeData *s;
-    if (!zdt_get_local_fields(ctx, this_val, &year, &month, &day, &hour, &minute, &second, &s))
+    if (!zonedDateTimeGetLocalFields(context, thisValue, &year, &month, &day, &hour, &minute, &second, &s))
         return JS_EXCEPTION;
     if (s->calendar != CAL_ISO8601)
         return JS_UNDEFINED;
     if (year < 1 || year > 9999)
         return JS_UNDEFINED;
-    zdt_iso_week((int)year, month, day, &weekYear, &weekNumber);
-    return ctx->NewInt64(weekYear);
+    zonedDateTimeIsoWeek((int)year, month, day, &weekYear, &weekNumber);
+    return context->NewInt64(weekYear);
 }
 
 
-static JSValue js_zoneddatetime_get_daysInMonth(JSContext *ctx, JSValueConst this_val)
+static JSValue js_zoneddatetime_get_daysInMonth(JSContext *context, JSValueConst thisValue)
 {
     int64_t year;
     int month, day, hour, minute, second;
     JSZonedDateTimeData *s;
-    int cal_year, cal_m, cal_d;
-    if (!zdt_get_local_fields(ctx, this_val, &year, &month, &day, &hour, &minute, &second, &s))
+    int calendarYear, calendarM, calendarDirect;
+    if (!zonedDateTimeGetLocalFields(context, thisValue, &year, &month, &day, &hour, &minute, &second, &s))
         return JS_EXCEPTION;
-    cal_year = (int)year; cal_m = month; cal_d = day;
-    ti_iso_to_calendar_date(s->calendar, (int)year, month, day, &cal_year, &cal_m, &cal_d);
-    return ctx->NewInt32(ti_calendar_days_in_month(s->calendar, cal_year, cal_m));
+    calendarYear = (int)year; calendarM = month; calendarDirect = day;
+    tiIsoToCalendarDate(s->calendar, (int)year, month, day, &calendarYear, &calendarM, &calendarDirect);
+    return context->NewInt32(tiCalendarDaysInMonth(s->calendar, calendarYear, calendarM));
 }
 
 
-static JSValue js_zoneddatetime_get_dayOfYear(JSContext *ctx, JSValueConst this_val)
+static JSValue js_zoneddatetime_get_dayOfYear(JSContext *context, JSValueConst thisValue)
 {
     int64_t year;
     int month, day, hour, minute, second;
     JSZonedDateTimeData *s;
-    int cal_year, cal_m, cal_d;
-    if (!zdt_get_local_fields(ctx, this_val, &year, &month, &day, &hour, &minute, &second, &s))
+    int calendarYear, calendarM, calendarDirect;
+    if (!zonedDateTimeGetLocalFields(context, thisValue, &year, &month, &day, &hour, &minute, &second, &s))
         return JS_EXCEPTION;
-    cal_year = (int)year; cal_m = month; cal_d = day;
-    ti_iso_to_calendar_date(s->calendar, (int)year, month, day, &cal_year, &cal_m, &cal_d);
-    return ctx->NewInt32(ti_calendar_day_of_year(s->calendar, cal_year, cal_m, cal_d));
+    calendarYear = (int)year; calendarM = month; calendarDirect = day;
+    tiIsoToCalendarDate(s->calendar, (int)year, month, day, &calendarYear, &calendarM, &calendarDirect);
+    return context->NewInt32(tiCalendarDayOfYear(s->calendar, calendarYear, calendarM, calendarDirect));
 }
 
 
-static JSValue js_zoneddatetime_get_dayOfWeek(JSContext *ctx, JSValueConst this_val)
+static JSValue js_zoneddatetime_get_dayOfWeek(JSContext *context, JSValueConst thisValue)
 {
     int64_t year;
     int month, day, hour, minute, second;
     int a, y, m, d;
-    if (!zdt_get_local_fields(ctx, this_val, &year, &month, &day, &hour, &minute, &second, NULL))
+    if (!zonedDateTimeGetLocalFields(context, thisValue, &year, &month, &day, &hour, &minute, &second, NULL))
         return JS_EXCEPTION;
     a = (14 - month) / 12;
     y = (int)year - a;
     m = month + 12 * a - 2;
     d = (day + y + y / 4 - y / 100 + y / 400 + (31 * m) / 12) % 7;
-    return ctx->NewInt32((d == 0) ? 7 : d);
+    return context->NewInt32((d == 0) ? 7 : d);
 }
 
 
-JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
-                                      int argc, JSValueConst *argv);
+JSValue jsZoneddatetimeFrom(JSContext *context, JSValueConst thisValue,
+                                      int argumentCount, JSValueConst *argumentValues);
 
-static JSValue js_zoneddatetime_compare(JSContext *ctx, JSValueConst this_val,
-                                         int argc, JSValueConst *argv)
+static JSValue jsZoneddatetimeCompare(JSContext *context, JSValueConst thisValue,
+                                         int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    (void)this_val;
-    JSValue a_val, b_val;
+    (void)argumentCount;
+    (void)thisValue;
+    JSValue aValue, bValue;
     JSZonedDateTimeData *a, *b;
-    js_int128_t ns_a, ns_b;
-    a_val = js_zoneddatetime_from(ctx, JS_UNDEFINED, 1, argv);
-    if (JS_IsException(a_val))
+    jsInt128T nanosecondsA, nanosecondsB;
+    aValue = jsZoneddatetimeFrom(context, JS_UNDEFINED, 1, argumentValues);
+    if (JS_IsException(aValue))
         return JS_EXCEPTION;
-    b_val = js_zoneddatetime_from(ctx, JS_UNDEFINED, 1, &argv[1]);
-    if (JS_IsException(b_val)) {
-        ctx->FreeValue(a_val);
+    bValue = jsZoneddatetimeFrom(context, JS_UNDEFINED, 1, &argumentValues[1]);
+    if (JS_IsException(bValue)) {
+        context->FreeValue(aValue);
         return JS_EXCEPTION;
     }
-    a = (JSZonedDateTimeData*)JS_GetOpaque(a_val, js_zoneddatetime_class_id);
-    b = (JSZonedDateTimeData*)JS_GetOpaque(b_val, js_zoneddatetime_class_id);
+    a = (JSZonedDateTimeData*)JS_GetOpaque(aValue, jsZoneddatetimeClassId);
+    b = (JSZonedDateTimeData*)JS_GetOpaque(bValue, jsZoneddatetimeClassId);
     if (!a || !b) {
-        ctx->FreeValue(a_val);
-        ctx->FreeValue(b_val);
-        return ctx->ThrowTypeError("invalid ZonedDateTime");
+        context->FreeValue(aValue);
+        context->FreeValue(bValue);
+        return context->ThrowTypeError("invalid ZonedDateTime");
     }
-    ns_a = ti_timespec_to_ns(&a->ts);
-    ns_b = ti_timespec_to_ns(&b->ts);
-    ctx->FreeValue(a_val);
-    ctx->FreeValue(b_val);
-    if (ns_a < ns_b)
-        return ctx->NewInt32(-1);
-    if (ns_a > ns_b)
-        return ctx->NewInt32(1);
-    return ctx->NewInt32(0);
+    nanosecondsA = tiTimespecToNanoseconds(&a->ts);
+    nanosecondsB = tiTimespecToNanoseconds(&b->ts);
+    context->FreeValue(aValue);
+    context->FreeValue(bValue);
+    if (nanosecondsA < nanosecondsB)
+        return context->NewInt32(-1);
+    if (nanosecondsA > nanosecondsB)
+        return context->NewInt32(1);
+    return context->NewInt32(0);
 }
 
-static JSValue js_zoneddatetime_withCalendar(JSContext *ctx, JSValueConst this_val,
-                                                int argc, JSValueConst *argv)
+static JSValue js_zoneddatetime_withCalendar(JSContext *context, JSValueConst thisValue,
+                                                int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
+    (void)argumentCount;
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
     JSZonedDateTimeData *t;
-    JSValue obj;
+    JSValue object;
     CalendarType cal;
     if (!s)
         return JS_EXCEPTION;
-    if (ti_resolve_calendar_value(ctx, argv[0], &cal) < 0)
+    if (tiResolveCalendarValue(context, argumentValues[0], &cal) < 0)
         return JS_EXCEPTION;
-    t = (JSZonedDateTimeData*)js_mallocz(ctx, sizeof(*t));
+    t = (JSZonedDateTimeData*)jsMallocz(context, sizeof(*t));
     if (!t)
         return JS_EXCEPTION;
     *t = *s;
     t->calendar = cal;
-    obj = ctx->NewObjectClass((int)js_zoneddatetime_class_id);
-    if (JS_IsException(obj)) {
-        js_free(ctx, t);
+    object = context->NewObjectClass((int)jsZoneddatetimeClassId);
+    if (JS_IsException(object)) {
+        jsFree(context, t);
         return JS_EXCEPTION;
     }
-    JS_SetOpaque(obj, t);
-    return obj;
+    JS_SetOpaque(object, t);
+    return object;
 }
 
-static JSValue js_zoneddatetime_startOfDay(JSContext *ctx, JSValueConst this_val,
-                                             int argc, JSValueConst *argv)
+static JSValue js_zoneddatetime_startOfDay(JSContext *context, JSValueConst thisValue,
+                                             int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    (void)argv;
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
-    int64_t local_sec;
+    (void)argumentCount;
+    (void)argumentValues;
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
+    int64_t localSecond;
     JSTimeSpec ts;
     int64_t offset_sec = 0;
-    int tz_id;
+    int timeZoneId;
     if (!s)
         return JS_EXCEPTION;
     /* Apply timezone offset to get local wall-clock time */
-    tz_id = ti_tz_find_id(s->timeZone);
-    if (tz_id >= 0) {
-        offset_sec = ti_tz_offset_at_sec(tz_id, s->ts.secs);
+    timeZoneId = tiTimeZoneFindId(s->timeZone);
+    if (timeZoneId >= 0) {
+        offset_sec = tiTimeZoneOffsetAtSecond(timeZoneId, s->ts.secs);
     } else {
-        int64_t offset_ns = 0;
-        int ret = ti_parse_temporal_timezone_string(s->timeZone, &offset_ns);
-        if (ret == 0)
-            offset_sec = offset_ns / 1000000000LL;
+        int64_t offsetNanoseconds = 0;
+        int returnValue = tiParseTemporalTimezoneString(s->timeZone, &offsetNanoseconds);
+        if (returnValue == 0)
+            offset_sec = offsetNanoseconds / 1000000000LL;
     }
-    local_sec = s->ts.secs + offset_sec;
+    localSecond = s->ts.secs + offset_sec;
     /* Floor local time to start of local day */
     {
-        int64_t days = local_sec / 86400LL;
-        if (local_sec < 0 && local_sec % 86400LL != 0)
+        int64_t days = localSecond / 86400LL;
+        if (localSecond < 0 && localSecond % 86400LL != 0)
             days--;
         ts.secs = days * 86400LL;
         ts.nsecs = 0;
     }
     /* Convert local day start back to UTC, handling DST transitions at midnight */
-    if (tz_id >= 0) {
-        int64_t utc_sec = ti_get_start_of_day_sec(tz_id, ts.secs);
-        if (utc_sec == INT64_MIN)
-            return ctx->ThrowRangeError("multiple instants found");
-        ts.secs = utc_sec;
+    if (timeZoneId >= 0) {
+        int64_t utcSecond = tiGetStartOfDaySecond(timeZoneId, ts.secs);
+        if (utcSecond == INT64_MIN)
+            return context->ThrowRangeError("multiple instants found");
+        ts.secs = utcSecond;
     } else {
         ts.secs -= offset_sec;
     }
-    return js_create_zoneddatetime(ctx, &ts, s->timeZone, s->calendar);
+    return jsCreateZoneddatetime(context, &ts, s->timeZone, s->calendar);
 }
 
-static JSValue js_zoneddatetime_getTimeZoneTransition(JSContext *ctx, JSValueConst this_val,
-                                                        int argc, JSValueConst *argv)
+static JSValue js_zoneddatetime_getTimeZoneTransition(JSContext *context, JSValueConst thisValue,
+                                                        int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
-    JSValue direction_val;
+    (void)argumentCount;
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
+    JSValue directionValue;
     const char *str;
-    size_t len;
-    int is_next = -1;
-    int64_t trans_sec;
-    int tz_id;
+    size_t length;
+    int isNext = -1;
+    int64_t transSecond;
+    int timeZoneId;
     JSTimeSpec ts;
     if (!s)
         return JS_EXCEPTION;
-    if (JS_IsUndefined(argv[0]))
-        return ctx->ThrowTypeError("getTimeZoneTransition requires a direction argument");
-    if (JS_IsString(argv[0])) {
-        str = ctx->ToCStringLen(&len, argv[0]);
+    if (JS_IsUndefined(argumentValues[0]))
+        return context->ThrowTypeError("getTimeZoneTransition requires a direction argument");
+    if (JS_IsString(argumentValues[0])) {
+        str = context->ToCStringLen(&length, argumentValues[0]);
         if (!str)
             return JS_EXCEPTION;
-        if (len == strlen(str) && strcmp(str, "next") == 0)
-            is_next = 1;
-        else if (len == strlen(str) && strcmp(str, "previous") == 0)
-            is_next = 0;
-        ctx->FreeCString(str);
-        if (is_next < 0)
-            return ctx->ThrowRangeError("invalid direction");
-    } else if (JS_IsObject(argv[0])) {
-        direction_val = ctx->GetPropertyStr(argv[0], CSTR("direction"));
-        if (JS_IsException(direction_val))
+        if (length == strlen(str) && strcmp(str, "next") == 0)
+            isNext = 1;
+        else if (length == strlen(str) && strcmp(str, "previous") == 0)
+            isNext = 0;
+        context->FreeCString(str);
+        if (isNext < 0)
+            return context->ThrowRangeError("invalid direction");
+    } else if (JS_IsObject(argumentValues[0])) {
+        directionValue = context->GetPropertyStr(argumentValues[0], CSTR("direction"));
+        if (JS_IsException(directionValue))
             return JS_EXCEPTION;
-        if (JS_IsUndefined(direction_val))
-            return ctx->ThrowRangeError("invalid direction");
-        str = ctx->ToCStringLen(&len, direction_val);
-        ctx->FreeValue(direction_val);
+        if (JS_IsUndefined(directionValue))
+            return context->ThrowRangeError("invalid direction");
+        str = context->ToCStringLen(&length, directionValue);
+        context->FreeValue(directionValue);
         if (!str)
             return JS_EXCEPTION;
-        if (len == strlen(str) && strcmp(str, "next") == 0)
-            is_next = 1;
-        else if (len == strlen(str) && strcmp(str, "previous") == 0)
-            is_next = 0;
-        ctx->FreeCString(str);
-        if (is_next < 0)
-            return ctx->ThrowRangeError("invalid direction");
+        if (length == strlen(str) && strcmp(str, "next") == 0)
+            isNext = 1;
+        else if (length == strlen(str) && strcmp(str, "previous") == 0)
+            isNext = 0;
+        context->FreeCString(str);
+        if (isNext < 0)
+            return context->ThrowRangeError("invalid direction");
     } else {
-        return ctx->ThrowTypeError("options must be an object");
+        return context->ThrowTypeError("options must be an object");
     }
-    tz_id = ti_tz_find_id(s->timeZone);
-    if (tz_id < 0)
+    timeZoneId = tiTimeZoneFindId(s->timeZone);
+    if (timeZoneId < 0)
         return JS_NULL;
-    if (is_next)
-        trans_sec = ti_tz_next_transition_at(tz_id, s->ts.secs, (int)s->ts.nsecs);
+    if (isNext)
+        transSecond = tiTimeZoneNextTransitionAt(timeZoneId, s->ts.secs, (int)s->ts.nsecs);
     else
-        trans_sec = ti_tz_prev_transition_at(tz_id, s->ts.secs, (int)s->ts.nsecs);
-    if (trans_sec == INT64_MIN)
+        transSecond = tiTimeZonePreviousTransitionAt(timeZoneId, s->ts.secs, (int)s->ts.nsecs);
+    if (transSecond == INT64_MIN)
         return JS_NULL;
-    ts.secs = trans_sec;
+    ts.secs = transSecond;
     ts.nsecs = 0;
-    return js_create_zoneddatetime(ctx, &ts, s->timeZone, s->calendar);
+    return jsCreateZoneddatetime(context, &ts, s->timeZone, s->calendar);
 }
 
-static void zdt_epoch_to_datetime(int64_t epoch_sec, int epoch_nsec,
+static void zonedDateTimeEpochToDatetime(int64_t epochSecond, int epochNanosecond,
                                    int *year, int *month, int *day,
                                    int *hour, int *minute, int *second,
                                    int *ms, int *us, int *ns)
 {
-    int64_t days = epoch_sec / 86400;
-    int64_t sec_of_day = epoch_sec % 86400;
-    if (sec_of_day < 0) {
-        sec_of_day += 86400;
+    int64_t days = epochSecond / 86400;
+    int64_t secondOfDay = epochSecond % 86400;
+    if (secondOfDay < 0) {
+        secondOfDay += 86400;
         days -= 1;
     }
-    int64_t ordinal_1970 = pdt_to_ordinal_days(1970, 1, 1);
-    int64_t ordinal = ordinal_1970 + days;
-    pdt_from_ordinal_days(ordinal, year, month, day);
-    *hour = (int)(sec_of_day / 3600);
-    sec_of_day %= 3600;
-    *minute = (int)(sec_of_day / 60);
-    *second = (int)(sec_of_day % 60);
-    *ms = epoch_nsec / 1000000;
-    epoch_nsec %= 1000000;
-    *us = epoch_nsec / 1000;
-    *ns = epoch_nsec % 1000;
+    int64_t ordinal1970 = plainDateTimeToOrdinalDays(1970, 1, 1);
+    int64_t ordinal = ordinal1970 + days;
+    plainDateTimeFromOrdinalDays(ordinal, year, month, day);
+    *hour = (int)(secondOfDay / 3600);
+    secondOfDay %= 3600;
+    *minute = (int)(secondOfDay / 60);
+    *second = (int)(secondOfDay % 60);
+    *ms = epochNanosecond / 1000000;
+    epochNanosecond %= 1000000;
+    *us = epochNanosecond / 1000;
+    *ns = epochNanosecond % 1000;
 }
 
 /* Convert a ZonedDateTime instant to local wall-clock ISO date/time */
-void ti_zoneddatetime_to_local(const char *timeZone, int64_t epoch_sec, int epoch_nsec,
-                                      int64_t *out_year, int *out_month, int *out_day,
-                                      int *out_hour, int *out_minute, int *out_second,
-                                      int *out_ms, int *out_us, int *out_ns)
+void tiZoneddatetimeToLocal(const char *timeZone, int64_t epochSecond, int epochNanosecond,
+                                      int64_t *outYear, int *outMonth, int *outDay,
+                                      int *outHour, int *outMinute, int *outSecond,
+                                      int *outMilliseconds, int *outMicroseconds, int *outNanoseconds)
 {
-    int64_t local_sec = epoch_sec;
-    int local_nsec = epoch_nsec;
-    int tz_id = ti_tz_find_id(timeZone);
-    if (tz_id >= 0) {
-        int offset_sec = ti_tz_offset_at_sec(tz_id, epoch_sec);
-        local_sec += offset_sec;
+    int64_t localSecond = epochSecond;
+    int localNanosecond = epochNanosecond;
+    int timeZoneId = tiTimeZoneFindId(timeZone);
+    if (timeZoneId >= 0) {
+        int offset_sec = tiTimeZoneOffsetAtSecond(timeZoneId, epochSecond);
+        localSecond += offset_sec;
     } else {
-        int64_t offset_ns = 0;
-        if (ti_parse_temporal_timezone_string(timeZone, &offset_ns) == 0) {
-            int64_t offset_sec = offset_ns / 1000000000LL;
-            int offset_nsec = (int)(offset_ns % 1000000000LL);
-            local_sec += offset_sec;
-            local_nsec += offset_nsec;
-            if (local_nsec >= 1000000000) {
-                local_nsec -= 1000000000;
-                local_sec += 1;
-            } else if (local_nsec < 0) {
-                local_nsec += 1000000000;
-                local_sec -= 1;
+        int64_t offsetNanoseconds = 0;
+        if (tiParseTemporalTimezoneString(timeZone, &offsetNanoseconds) == 0) {
+            int64_t offset_sec = offsetNanoseconds / 1000000000LL;
+            int offsetNanosecond = (int)(offsetNanoseconds % 1000000000LL);
+            localSecond += offset_sec;
+            localNanosecond += offsetNanosecond;
+            if (localNanosecond >= 1000000000) {
+                localNanosecond -= 1000000000;
+                localSecond += 1;
+            } else if (localNanosecond < 0) {
+                localNanosecond += 1000000000;
+                localSecond -= 1;
             }
         }
     }
-    ti_epoch_sec_to_date(local_sec, out_year, out_month, out_day, out_hour, out_minute, out_second);
-    if (out_ms)
-        *out_ms = local_nsec / 1000000;
-    if (out_us)
-        *out_us = (local_nsec / 1000) % 1000;
-    if (out_ns)
-        *out_ns = local_nsec % 1000;
+    tiEpochSecondToDate(localSecond, outYear, outMonth, outDay, outHour, outMinute, outSecond);
+    if (outMilliseconds)
+        *outMilliseconds = localNanosecond / 1000000;
+    if (outMicroseconds)
+        *outMicroseconds = (localNanosecond / 1000) % 1000;
+    if (outNanoseconds)
+        *outNanoseconds = localNanosecond % 1000;
 }
 
 /* Spec AddZonedDateTime for ISO-like calendars.
    Returns 0 on success, -1 on error. */
-int ti_zoneddatetime_add_duration_iso(const char *timeZone, CalendarType calendar,
+int tiZoneddatetimeAddDurationIso(const char *timeZone, CalendarType calendar,
                                        JSTimeSpec origin, JSDurationData *duration,
-                                       int overflow_constrain, JSTimeSpec *out)
+                                       int overflowConstrain, JSTimeSpec *out)
 {
     /* Time-only path: exact instant arithmetic (AddInstant) */
     if (duration->years == 0 && duration->months == 0 && duration->weeks == 0 && duration->days == 0) {
-        js_int128_t total_ns = ti_timespec_to_ns(&origin);
-        total_ns += ti_duration_time_fields_to_ns(duration);
-        js_int128_t limit = (js_int128_t)INSTANT_MAX_SECS * 1000000000LL;
-        if (total_ns < -limit || total_ns > limit)
+        jsInt128T totalNanoseconds = tiTimespecToNanoseconds(&origin);
+        totalNanoseconds += tiDurationTimeFieldsToNanoseconds(duration);
+        jsInt128T limit = (jsInt128T)INSTANT_MAX_SECS * 1000000000LL;
+        if (totalNanoseconds < -limit || totalNanoseconds > limit)
             return -1;
-        ti_ns_to_timespec(total_ns, out);
+        tiNanosecondsToTimespec(totalNanoseconds, out);
         return 0;
     }
 
     /* Extract local wall-clock date/time */
     int64_t year64;
-    int y, m, d, h, min, sec, ms, us, ns;
-    ti_zoneddatetime_to_local(timeZone, origin.secs, (int)origin.nsecs, &year64, &m, &d, &h, &min, &sec, &ms, &us, &ns);
+    int y, m, d, h, minimum, sec, ms, us, ns;
+    tiZoneddatetimeToLocal(timeZone, origin.secs, (int)origin.nsecs, &year64, &m, &d, &h, &minimum, &sec, &ms, &us, &ns);
     y = (int)year64;
 
     /* Add date portion in ISO-like calendar space */
     int ay, am, ad;
-    if (ti_iso_calendar_date_add(y, m, d,
+    if (tiIsoCalendarDateAdd(y, m, d,
                                   duration->years, duration->months, duration->weeks, duration->days,
                                   &ay, &am, &ad) < 0) {
         return -1;
     }
-    if (!ti_is_date_within_iso_limits(ay, am, ad))
+    if (!tiIsDateWithinIsoLimits(ay, am, ad))
         return -1;
 
     /* Combine new date with original local time */
-    int64_t days = pdt_to_ordinal_days(ay, am, ad);
-    int64_t local_sec = (days - 719162) * 86400LL + h * 3600LL + min * 60LL + sec;
-    int local_nsec = ms * 1000000 + us * 1000 + ns;
+    int64_t days = plainDateTimeToOrdinalDays(ay, am, ad);
+    int64_t localSecond = (days - 719162) * 86400LL + h * 3600LL + minimum * 60LL + sec;
+    int localNanosecond = ms * 1000000 + us * 1000 + ns;
 
     /* Convert local back to UTC with compatible disambiguation */
-    int tz_id = ti_tz_find_id(timeZone);
-    int64_t utc_sec;
-    if (tz_id >= 0) {
+    int timeZoneId = tiTimeZoneFindId(timeZone);
+    int64_t utcSecond;
+    if (timeZoneId >= 0) {
         int offset_sec;
-        if (ti_tz_local_to_utc(tz_id, local_sec, 2, &utc_sec, &offset_sec) < 0)
+        if (tiTimeZoneLocalToUtc(timeZoneId, localSecond, 2, &utcSecond, &offset_sec) < 0)
             return -1;
     } else {
-        int64_t offset_ns = 0;
-        if (ti_parse_temporal_timezone_string(timeZone, &offset_ns) < 0)
+        int64_t offsetNanoseconds = 0;
+        if (tiParseTemporalTimezoneString(timeZone, &offsetNanoseconds) < 0)
             return -1;
-        int64_t offset_sec = offset_ns / 1000000000LL;
-        int offset_nsec = (int)(offset_ns % 1000000000LL);
-        utc_sec = local_sec - offset_sec;
-        local_nsec -= offset_nsec;
-        if (local_nsec < 0) {
-            local_nsec += 1000000000;
-            utc_sec -= 1;
-        } else if (local_nsec >= 1000000000) {
-            local_nsec -= 1000000000;
-            utc_sec += 1;
+        int64_t offset_sec = offsetNanoseconds / 1000000000LL;
+        int offsetNanosecond = (int)(offsetNanoseconds % 1000000000LL);
+        utcSecond = localSecond - offset_sec;
+        localNanosecond -= offsetNanosecond;
+        if (localNanosecond < 0) {
+            localNanosecond += 1000000000;
+            utcSecond -= 1;
+        } else if (localNanosecond >= 1000000000) {
+            localNanosecond -= 1000000000;
+            utcSecond += 1;
         }
     }
 
     /* Add time portion via instant arithmetic (AddInstant) */
-    js_int128_t total_ns = ti_sec_nsec_to_ns(utc_sec, (uint32_t)local_nsec);
-    total_ns += ti_duration_time_fields_to_ns(duration);
+    jsInt128T totalNanoseconds = tiSecondNanosecondToNanoseconds(utcSecond, (uint32_t)localNanosecond);
+    totalNanoseconds += tiDurationTimeFieldsToNanoseconds(duration);
 
-    js_int128_t limit = (js_int128_t)INSTANT_MAX_SECS * 1000000000LL;
-    if (total_ns < -limit || total_ns > limit)
+    jsInt128T limit = (jsInt128T)INSTANT_MAX_SECS * 1000000000LL;
+    if (totalNanoseconds < -limit || totalNanoseconds > limit)
         return -1;
 
-    ti_ns_to_timespec(total_ns, out);
+    tiNanosecondsToTimespec(totalNanoseconds, out);
     return 0;
 }
 
 /* Spec DifferenceZonedDateTime for ISO-like calendars.
    Returns 0 on success, -1 on error. */
-int ti_zoneddatetime_difference_iso(const char *timeZone, CalendarType calendar,
+int tiZoneddatetimeDifferenceIso(const char *timeZone, CalendarType calendar,
                                      JSTimeSpec start, JSTimeSpec end,
                                      TIUnit largestUnit, JSDurationData *out)
 {
     memset(out, 0, sizeof(*out));
 
     /* Convert to wall-clock PlainDateTimes */
-    int64_t y1_64, y2_64;
+    int64_t y164, y264;
     int y1, m1, d1, h1, min1, sec1, ms1, us1, ns1;
     int y2, m2, d2, h2, min2, sec2, ms2, us2, ns2;
-    ti_zoneddatetime_to_local(timeZone, start.secs, (int)start.nsecs, &y1_64, &m1, &d1, &h1, &min1, &sec1, &ms1, &us1, &ns1);
-    ti_zoneddatetime_to_local(timeZone, end.secs, (int)end.nsecs, &y2_64, &m2, &d2, &h2, &min2, &sec2, &ms2, &us2, &ns2);
-    y1 = (int)y1_64;
-    y2 = (int)y2_64;
+    tiZoneddatetimeToLocal(timeZone, start.secs, (int)start.nsecs, &y164, &m1, &d1, &h1, &min1, &sec1, &ms1, &us1, &ns1);
+    tiZoneddatetimeToLocal(timeZone, end.secs, (int)end.nsecs, &y264, &m2, &d2, &h2, &min2, &sec2, &ms2, &us2, &ns2);
+    y1 = (int)y164;
+    y2 = (int)y264;
 
-    js_int128_t ns1_128 = ti_timespec_to_ns(&start);
-    js_int128_t ns2_128 = ti_timespec_to_ns(&end);
-    js_int128_t nsDiff = ns2_128 - ns1_128;
+    jsInt128T ns1128 = tiTimespecToNanoseconds(&start);
+    jsInt128T ns2128 = tiTimespecToNanoseconds(&end);
+    jsInt128T nsDiff = ns2128 - ns1128;
 
     if (largestUnit <= TI_UNIT_DAY) {
         if (nsDiff == 0)
             return 0;
 
-        int polyfill_sign = (nsDiff < 0) ? 1 : -1;
+        int polyfillSign = (nsDiff < 0) ? 1 : -1;
 
         if (y1 == y2 && m1 == m2 && d1 == d2) {
             /* Same wall-clock calendar day: return instant difference */
             int sign = (nsDiff < 0) ? -1 : 1;
-            int64_t abs_ns = (int64_t)(nsDiff >= 0 ? nsDiff : -nsDiff);
-            int64_t total_seconds = abs_ns / 1000000000LL;
-            int64_t ns = abs_ns % 1000000000LL;
-            int64_t total_minutes = total_seconds / 60;
-            int64_t seconds = total_seconds % 60;
-            int64_t total_hours = total_minutes / 60;
-            int64_t minutes = total_minutes % 60;
-            int64_t hours = total_hours;
+            int64_t absNanoseconds = (int64_t)(nsDiff >= 0 ? nsDiff : -nsDiff);
+            int64_t totalSeconds = absNanoseconds / 1000000000LL;
+            int64_t ns = absNanoseconds % 1000000000LL;
+            int64_t totalMinutes = totalSeconds / 60;
+            int64_t seconds = totalSeconds % 60;
+            int64_t totalHours = totalMinutes / 60;
+            int64_t minutes = totalMinutes % 60;
+            int64_t hours = totalHours;
             out->hours = sign * hours;
             out->minutes = sign * minutes;
             out->seconds = sign * seconds;
             out->milliseconds = sign * (ns / 1000000LL);
             ns %= 1000000LL;
-            out->microseconds.int128_value = sign * (ns / 1000LL);
-            out->nanoseconds.int128_value = sign * (ns % 1000LL);
+            out->microseconds.int128Value = sign * (ns / 1000LL);
+            out->nanoseconds.int128Value = sign * (ns % 1000LL);
         } else {
             /* dayCorrection algorithm per spec */
             int dayCorrection = 0;
-            int maxDayCorrection = (polyfill_sign == -1) ? 2 : 1;
+            int maxDayCorrection = (polyfillSign == -1) ? 2 : 1;
             int64_t timeDiffNs = ((h2 - h1) * 3600LL + (min2 - min1) * 60LL + (sec2 - sec1)) * 1000000000LL
                                + (ms2 - ms1) * 1000000LL + (us2 - us1) * 1000LL + (ns2 - ns1);
             int timeSign = (timeDiffNs < 0) ? -1 : (timeDiffNs > 0) ? 1 : 0;
-            if (timeSign == polyfill_sign)
+            if (timeSign == polyfillSign)
                 dayCorrection++;
 
-            int int_y = y2, int_m = m2, int_d = d2;
+            int intY = y2, intM = m2, intDirect = d2;
             int64_t remNs = 0;
-            int tz_id = ti_tz_find_id(timeZone);
+            int timeZoneId = tiTimeZoneFindId(timeZone);
 
             for (; dayCorrection <= maxDayCorrection; dayCorrection++) {
-                int64_t end_days = pdt_to_ordinal_days(y2, m2, d2);
-                int64_t int_days = end_days + dayCorrection * polyfill_sign;
-                int64_t int_epoch_sec = (int_days - 719162) * 86400LL;
-                int64_t tmp_y64;
-                int tmp_h, tmp_min, tmp_sec;
-                ti_epoch_sec_to_date(int_epoch_sec, &tmp_y64, &int_m, &int_d, &tmp_h, &tmp_min, &tmp_sec);
-                int_y = (int)tmp_y64;
+                int64_t endDays = plainDateTimeToOrdinalDays(y2, m2, d2);
+                int64_t intDays = endDays + dayCorrection * polyfillSign;
+                int64_t intEpochSecond = (intDays - 719162) * 86400LL;
+                int64_t temporaryY64;
+                int temporaryH, temporaryMinimum, temporarySecond;
+                tiEpochSecondToDate(intEpochSecond, &temporaryY64, &intM, &intDirect, &temporaryH, &temporaryMinimum, &temporarySecond);
+                intY = (int)temporaryY64;
 
-                int64_t local_sec = (int_days - 719162) * 86400LL
+                int64_t localSecond = (intDays - 719162) * 86400LL
                                   + h1 * 3600LL + min1 * 60LL + sec1;
-                int local_nsec = ms1 * 1000000 + us1 * 1000 + ns1;
+                int localNanosecond = ms1 * 1000000 + us1 * 1000 + ns1;
 
-                int64_t utc_sec;
-                if (tz_id >= 0) {
+                int64_t utcSecond;
+                if (timeZoneId >= 0) {
                     int offset_sec;
-                    if (ti_tz_local_to_utc(tz_id, local_sec, 2, &utc_sec, &offset_sec) < 0)
+                    if (tiTimeZoneLocalToUtc(timeZoneId, localSecond, 2, &utcSecond, &offset_sec) < 0)
                         return -1;
                 } else {
-                    int64_t offset_ns = 0;
-                    if (ti_parse_temporal_timezone_string(timeZone, &offset_ns) < 0)
+                    int64_t offsetNanoseconds = 0;
+                    if (tiParseTemporalTimezoneString(timeZone, &offsetNanoseconds) < 0)
                         return -1;
-                    int64_t offset_sec = offset_ns / 1000000000LL;
-                    utc_sec = local_sec - offset_sec;
+                    int64_t offset_sec = offsetNanoseconds / 1000000000LL;
+                    utcSecond = localSecond - offset_sec;
                 }
 
-                js_int128_t intermediateNs = ti_sec_nsec_to_ns(utc_sec, (uint32_t)local_nsec);
-                remNs = (int64_t)(ns2_128 - intermediateNs);
+                jsInt128T intermediateNs = tiSecondNanosecondToNanoseconds(utcSecond, (uint32_t)localNanosecond);
+                remNs = (int64_t)(ns2128 - intermediateNs);
                 int remSign = (remNs < 0) ? -1 : (remNs > 0) ? 1 : 0;
-                if (remSign != polyfill_sign) {
+                if (remSign != polyfillSign) {
                     break;
                 }
             }
 
             TIUnit dateLargestUnit = (largestUnit <= TI_UNIT_DAY) ? largestUnit : TI_UNIT_DAY;
-            int64_t date_years = 0, date_months = 0, date_weeks = 0, date_days = 0;
-            ti_iso_calendar_date_until(y1, m1, d1, int_y, int_m, int_d,
+            int64_t dateYears = 0, dateMonths = 0, dateWeeks = 0, dateDays = 0;
+            tiIsoCalendarDateUntil(y1, m1, d1, intY, intM, intDirect,
                                         dateLargestUnit,
-                                        &date_years, &date_months, &date_weeks, &date_days);
+                                        &dateYears, &dateMonths, &dateWeeks, &dateDays);
 
-            out->years = date_years;
-            out->months = date_months;
-            out->weeks = date_weeks;
-            out->days = date_days;
+            out->years = dateYears;
+            out->months = dateMonths;
+            out->weeks = dateWeeks;
+            out->days = dateDays;
 
             int sign = (remNs < 0) ? -1 : 1;
-            int64_t abs_ns = remNs >= 0 ? remNs : -remNs;
-            int64_t total_seconds = abs_ns / 1000000000LL;
-            int64_t ns = abs_ns % 1000000000LL;
-            int64_t total_minutes = total_seconds / 60;
-            int64_t seconds = total_seconds % 60;
-            int64_t total_hours = total_minutes / 60;
-            int64_t minutes = total_minutes % 60;
-            int64_t hours = total_hours;
+            int64_t absNanoseconds = remNs >= 0 ? remNs : -remNs;
+            int64_t totalSeconds = absNanoseconds / 1000000000LL;
+            int64_t ns = absNanoseconds % 1000000000LL;
+            int64_t totalMinutes = totalSeconds / 60;
+            int64_t seconds = totalSeconds % 60;
+            int64_t totalHours = totalMinutes / 60;
+            int64_t minutes = totalMinutes % 60;
+            int64_t hours = totalHours;
             out->hours = sign * hours;
             out->minutes = sign * minutes;
             out->seconds = sign * seconds;
             out->milliseconds = sign * (ns / 1000000LL);
             ns %= 1000000LL;
-            out->microseconds.int128_value = sign * (ns / 1000LL);
-            out->nanoseconds.int128_value = sign * (ns % 1000LL);
+            out->microseconds.int128Value = sign * (ns / 1000LL);
+            out->nanoseconds.int128Value = sign * (ns % 1000LL);
         }
     } else {
         /* Time units: instant difference */
-        out->nanoseconds.int128_value = nsDiff;
-        ti_balance_time_duration(out, largestUnit);
+        out->nanoseconds.int128Value = nsDiff;
+        tiBalanceTimeDuration(out, largestUnit);
     }
     return 0;
 }
 
-static JSValue js_zoneddatetime_difference(JSContext *ctx, JSValueConst this_val,
-                                            int argc, JSValueConst *argv, int is_until)
+static JSValue jsZoneddatetimeDifference(JSContext *context, JSValueConst thisValue,
+                                            int argumentCount, JSValueConst *argumentValues, int isUntil)
 {
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
-    JSValue other_val;
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
+    JSValue otherValue;
     JSZonedDateTimeData *other;
     JSDurationData d = {0};
     TIUnit largestUnit = TI_UNIT_INVALID;
@@ -1231,36 +1231,36 @@ static JSValue js_zoneddatetime_difference(JSContext *ctx, JSValueConst this_val
     TIRoundingMode roundingMode = ROUND_TRUNC;
     if (!s)
         return JS_EXCEPTION;
-    other_val = js_zoneddatetime_from(ctx, JS_UNDEFINED, 1, argv);
-    if (JS_IsException(other_val))
+    otherValue = jsZoneddatetimeFrom(context, JS_UNDEFINED, 1, argumentValues);
+    if (JS_IsException(otherValue))
         return JS_EXCEPTION;
-    other = (JSZonedDateTimeData*)JS_GetOpaque(other_val, js_zoneddatetime_class_id);
+    other = (JSZonedDateTimeData*)JS_GetOpaque(otherValue, jsZoneddatetimeClassId);
     if (!other) {
-        ctx->FreeValue(other_val);
-        return ctx->ThrowTypeError("invalid ZonedDateTime");
+        context->FreeValue(otherValue);
+        return context->ThrowTypeError("invalid ZonedDateTime");
     }
     if (s->calendar != other->calendar) {
-        ctx->FreeValue(other_val);
-        return ctx->ThrowRangeError("calendars must be the same");
+        context->FreeValue(otherValue);
+        return context->ThrowRangeError("calendars must be the same");
     }
-    JSTimeSpec other_ts = other->ts;
-    char other_tz[64];
-    pstrcpy(other_tz, sizeof(other_tz), other->timeZone);
-    ctx->FreeValue(other_val);
+    JSTimeSpec otherTs = other->ts;
+    char otherTimeZone[64];
+    pstrcpy(otherTimeZone, sizeof(otherTimeZone), other->timeZone);
+    context->FreeValue(otherValue);
     other = NULL;
-    if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+    if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
         return JS_EXCEPTION;
-    if (argc >= 2 && !JS_IsUndefined(argv[1])) {
-        if (ti_parse_unit_option(ctx, argv[1], CSTR("largestUnit"), &largestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED | TI_UNIT_OPT_ALLOW_AUTO, TI_UNIT_INVALID) < 0)
+    if (argumentCount >= 2 && !JS_IsUndefined(argumentValues[1])) {
+        if (tiParseUnitOption(context, argumentValues[1], CSTR("largestUnit"), &largestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED | TI_UNIT_OPT_ALLOW_AUTO, TI_UNIT_INVALID) < 0)
             return JS_EXCEPTION;
 
-        if (ti_get_rounding_increment_option(ctx, argv[1], &roundingIncrement) < 0)
+        if (tiGetRoundingIncrementOption(context, argumentValues[1], &roundingIncrement) < 0)
             return JS_EXCEPTION;
 
-        if (ti_get_rounding_mode_option_default(ctx, argv[1], &roundingMode, ROUND_TRUNC) < 0)
+        if (tiGetRoundingModeOptionDefault(context, argumentValues[1], &roundingMode, ROUND_TRUNC) < 0)
             return JS_EXCEPTION;
 
-        if (ti_parse_unit_option(ctx, argv[1], CSTR("smallestUnit"), &smallestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0)
+        if (tiParseUnitOption(context, argumentValues[1], CSTR("smallestUnit"), &smallestUnit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0)
             return JS_EXCEPTION;
     }
     if (smallestUnit == TI_UNIT_INVALID)
@@ -1269,11 +1269,11 @@ static JSValue js_zoneddatetime_difference(JSContext *ctx, JSValueConst this_val
         largestUnit = (smallestUnit < TI_UNIT_HOUR) ? smallestUnit : TI_UNIT_HOUR;
 
     if (largestUnit > smallestUnit) {
-        return ctx->ThrowRangeError("invalid unit combination");
+        return context->ThrowRangeError("invalid unit combination");
     }
-    if (largestUnit <= TI_UNIT_DAY && (s->ts.secs != other_ts.secs || s->ts.nsecs != other_ts.nsecs) &&
-        !ti_timezones_are_equal(s->timeZone, other_tz)) {
-        return ctx->ThrowRangeError("cannot compute difference between different time zones");
+    if (largestUnit <= TI_UNIT_DAY && (s->ts.secs != otherTs.secs || s->ts.nsecs != otherTs.nsecs) &&
+        !tiTimezonesAreEqual(s->timeZone, otherTimeZone)) {
+        return context->ThrowRangeError("cannot compute difference between different time zones");
     }
 
     /* roundingIncrement validation for time units */
@@ -1289,100 +1289,100 @@ static JSValue js_zoneddatetime_difference(JSContext *ctx, JSValueConst this_val
         default: break;
         }
         if (maximum > 0 && (roundingIncrement >= maximum || maximum % roundingIncrement != 0))
-            return ctx->ThrowRangeError("roundingIncrement does not divide evenly into the unit");
+            return context->ThrowRangeError("roundingIncrement does not divide evenly into the unit");
     }
 
     /* Convert to wall-clock PlainDateTimes */
-    int64_t epoch_sec1 = s->ts.secs;
-    int epoch_nsec1 = (int)s->ts.nsecs;
-    zdt_apply_timezone_offset(ctx, s, &epoch_sec1, &epoch_nsec1);
+    int64_t epochSec1 = s->ts.secs;
+    int epochNsec1 = (int)s->ts.nsecs;
+    zonedDateTimeApplyTimezoneOffset(context, s, &epochSec1, &epochNsec1);
     int y1, m1, d1, h1, min1, sec1, ms1, us1, ns1;
-    zdt_epoch_to_datetime(epoch_sec1, epoch_nsec1, &y1, &m1, &d1, &h1, &min1, &sec1, &ms1, &us1, &ns1);
+    zonedDateTimeEpochToDatetime(epochSec1, epochNsec1, &y1, &m1, &d1, &h1, &min1, &sec1, &ms1, &us1, &ns1);
 
-    int64_t epoch_sec2 = other_ts.secs;
-    int epoch_nsec2 = (int)other_ts.nsecs;
-    JSZonedDateTimeData other_tmp = {0};
-    other_tmp.ts = other_ts;
-    pstrcpy(other_tmp.timeZone, sizeof(other_tmp.timeZone), other_tz);
-    zdt_apply_timezone_offset(ctx, &other_tmp, &epoch_sec2, &epoch_nsec2);
+    int64_t epochSec2 = otherTs.secs;
+    int epochNsec2 = (int)otherTs.nsecs;
+    JSZonedDateTimeData otherTemporary = {0};
+    otherTemporary.ts = otherTs;
+    pstrcpy(otherTemporary.timeZone, sizeof(otherTemporary.timeZone), otherTimeZone);
+    zonedDateTimeApplyTimezoneOffset(context, &otherTemporary, &epochSec2, &epochNsec2);
     int y2, m2, d2, h2, min2, sec2, ms2, us2, ns2;
-    zdt_epoch_to_datetime(epoch_sec2, epoch_nsec2, &y2, &m2, &d2, &h2, &min2, &sec2, &ms2, &us2, &ns2);
+    zonedDateTimeEpochToDatetime(epochSec2, epochNsec2, &y2, &m2, &d2, &h2, &min2, &sec2, &ms2, &us2, &ns2);
 
-    js_int128_t diff_ns = ti_timespec_to_ns(&other_ts)
-                     - ti_timespec_to_ns(&s->ts);
+    jsInt128T diffNanoseconds = tiTimespecToNanoseconds(&otherTs)
+                     - tiTimespecToNanoseconds(&s->ts);
 
     if (largestUnit <= TI_UNIT_DAY) {
         if (s->calendar == CAL_ISO8601 || s->calendar == CAL_GREGORY ||
             s->calendar == CAL_BUDDHIST || s->calendar == CAL_ROC || s->calendar == CAL_JAPANESE) {
             /* Spec DifferenceZonedDateTime algorithm for ISO-like calendars */
-            js_int128_t ns1_128 = ti_timespec_to_ns(&s->ts);
-            js_int128_t ns2_128 = ti_timespec_to_ns(&other_ts);
-            js_int128_t nsDiff = ns2_128 - ns1_128;
+            jsInt128T ns1128 = tiTimespecToNanoseconds(&s->ts);
+            jsInt128T ns2128 = tiTimespecToNanoseconds(&otherTs);
+            jsInt128T nsDiff = ns2128 - ns1128;
             if (nsDiff == 0) {
                 memset(&d, 0, sizeof(d));
             } else {
-                int polyfill_sign = (nsDiff < 0) ? 1 : -1;
+                int polyfillSign = (nsDiff < 0) ? 1 : -1;
                 if (y1 == y2 && m1 == m2 && d1 == d2) {
                     /* Same wall-clock calendar day: return instant difference */
                     int sign = (nsDiff < 0) ? -1 : 1;
-                    int64_t abs_ns = (int64_t)(nsDiff >= 0 ? nsDiff : -nsDiff);
-                    int64_t total_seconds = abs_ns / 1000000000LL;
-                    int64_t ns = abs_ns % 1000000000LL;
-                    int64_t total_minutes = total_seconds / 60;
-                    int64_t seconds = total_seconds % 60;
-                    int64_t total_hours = total_minutes / 60;
-                    int64_t minutes = total_minutes % 60;
-                    int64_t hours = total_hours;
+                    int64_t absNanoseconds = (int64_t)(nsDiff >= 0 ? nsDiff : -nsDiff);
+                    int64_t totalSeconds = absNanoseconds / 1000000000LL;
+                    int64_t ns = absNanoseconds % 1000000000LL;
+                    int64_t totalMinutes = totalSeconds / 60;
+                    int64_t seconds = totalSeconds % 60;
+                    int64_t totalHours = totalMinutes / 60;
+                    int64_t minutes = totalMinutes % 60;
+                    int64_t hours = totalHours;
                     memset(&d, 0, sizeof(d));
                     d.hours = sign * hours;
                     d.minutes = sign * minutes;
                     d.seconds = sign * seconds;
                     d.milliseconds = sign * (ns / 1000000LL);
                     ns %= 1000000LL;
-                    d.microseconds.int128_value = sign * (ns / 1000LL);
-                    d.nanoseconds.int128_value = sign * (ns % 1000LL);
+                    d.microseconds.int128Value = sign * (ns / 1000LL);
+                    d.nanoseconds.int128Value = sign * (ns % 1000LL);
                 } else {
                     /* dayCorrection algorithm */
                     int dayCorrection = 0;
-                    int maxDayCorrection = (polyfill_sign == -1) ? 2 : 1;
+                    int maxDayCorrection = (polyfillSign == -1) ? 2 : 1;
                     int64_t timeDiffNs = ((h2 - h1) * 3600LL + (min2 - min1) * 60LL + (sec2 - sec1)) * 1000000000LL
                                        + (ms2 - ms1) * 1000000LL + (us2 - us1) * 1000LL + (ns2 - ns1);
                     int timeSign = (timeDiffNs < 0) ? -1 : (timeDiffNs > 0) ? 1 : 0;
-                    if (timeSign == polyfill_sign) {
+                    if (timeSign == polyfillSign) {
                         dayCorrection++;
                     }
-                    int int_y = y2, int_m = m2, int_d = d2;
+                    int intY = y2, intM = m2, intDirect = d2;
                     int64_t remNs = 0;
                     int found = 0;
                     for (; dayCorrection <= maxDayCorrection; dayCorrection++) {
-                        int64_t end_days = pdt_to_ordinal_days(y2, m2, d2);
-                        int64_t int_days = end_days + dayCorrection * polyfill_sign;
-                        int64_t int_epoch_sec = (int_days - 719162) * 86400LL;
-                        int64_t tmp_y64;
-                        int tmp_h, tmp_min, tmp_sec;
-                        ti_epoch_sec_to_date(int_epoch_sec, &tmp_y64, &int_m, &int_d,
-                                             &tmp_h, &tmp_min, &tmp_sec);
-                        int_y = (int)tmp_y64;
-                        int64_t local_sec = (int_days - 719162) * 86400LL
+                        int64_t endDays = plainDateTimeToOrdinalDays(y2, m2, d2);
+                        int64_t intDays = endDays + dayCorrection * polyfillSign;
+                        int64_t intEpochSecond = (intDays - 719162) * 86400LL;
+                        int64_t temporaryY64;
+                        int temporaryH, temporaryMinimum, temporarySecond;
+                        tiEpochSecondToDate(intEpochSecond, &temporaryY64, &intM, &intDirect,
+                                             &temporaryH, &temporaryMinimum, &temporarySecond);
+                        intY = (int)temporaryY64;
+                        int64_t localSecond = (intDays - 719162) * 86400LL
                                           + h1 * 3600LL + min1 * 60LL + sec1;
-                        int local_nsec = ms1 * 1000000 + us1 * 1000 + ns1;
-                        int tz_id = ti_tz_find_id(s->timeZone);
-                        int64_t utc_sec;
-                        if (tz_id >= 0) {
+                        int localNanosecond = ms1 * 1000000 + us1 * 1000 + ns1;
+                        int timeZoneId = tiTimeZoneFindId(s->timeZone);
+                        int64_t utcSecond;
+                        if (timeZoneId >= 0) {
                             int offset_sec;
-                            if (ti_tz_local_to_utc(tz_id, local_sec, 2, &utc_sec, &offset_sec) < 0)
-                                return ctx->ThrowRangeError("multiple instants found");
+                            if (tiTimeZoneLocalToUtc(timeZoneId, localSecond, 2, &utcSecond, &offset_sec) < 0)
+                                return context->ThrowRangeError("multiple instants found");
                         } else {
-                            int64_t offset_ns = 0;
-                            if (ti_parse_temporal_timezone_string(s->timeZone, &offset_ns) < 0)
-                                return ctx->ThrowRangeError("unsupported time zone for difference");
-                            int64_t offset_sec = offset_ns / 1000000000LL;
-                            utc_sec = local_sec - offset_sec;
+                            int64_t offsetNanoseconds = 0;
+                            if (tiParseTemporalTimezoneString(s->timeZone, &offsetNanoseconds) < 0)
+                                return context->ThrowRangeError("unsupported time zone for difference");
+                            int64_t offset_sec = offsetNanoseconds / 1000000000LL;
+                            utcSecond = localSecond - offset_sec;
                         }
-                        js_int128_t intermediateNs = ti_sec_nsec_to_ns(utc_sec, (uint32_t)local_nsec);
-                        remNs = (int64_t)(ns2_128 - intermediateNs);
+                        jsInt128T intermediateNs = tiSecondNanosecondToNanoseconds(utcSecond, (uint32_t)localNanosecond);
+                        remNs = (int64_t)(ns2128 - intermediateNs);
                         int remSign = (remNs < 0) ? -1 : (remNs > 0) ? 1 : 0;
-                        if (remSign != polyfill_sign) {
+                        if (remSign != polyfillSign) {
                             found = 1;
                             break;
                         }
@@ -1391,53 +1391,53 @@ static JSValue js_zoneddatetime_difference(JSContext *ctx, JSValueConst this_val
                         /* Should not happen per spec; use last remNs */
                     }
                     TIUnit dateLargestUnit = (largestUnit <= TI_UNIT_DAY) ? largestUnit : TI_UNIT_DAY;
-                    int64_t date_years = 0, date_months = 0, date_weeks = 0, date_days = 0;
-                    ti_iso_calendar_date_until(y1, m1, d1, int_y, int_m, int_d,
+                    int64_t dateYears = 0, dateMonths = 0, dateWeeks = 0, dateDays = 0;
+                    tiIsoCalendarDateUntil(y1, m1, d1, intY, intM, intDirect,
                                                 dateLargestUnit,
-                                                &date_years, &date_months, &date_weeks, &date_days);
+                                                &dateYears, &dateMonths, &dateWeeks, &dateDays);
                     memset(&d, 0, sizeof(d));
-                    d.years = date_years;
-                    d.months = date_months;
-                    d.weeks = date_weeks;
-                    d.days = date_days;
+                    d.years = dateYears;
+                    d.months = dateMonths;
+                    d.weeks = dateWeeks;
+                    d.days = dateDays;
                     int sign = (remNs < 0) ? -1 : 1;
-                    int64_t abs_ns = remNs >= 0 ? remNs : -remNs;
-                    int64_t total_seconds = abs_ns / 1000000000LL;
-                    int64_t ns = abs_ns % 1000000000LL;
-                    int64_t total_minutes = total_seconds / 60;
-                    int64_t seconds = total_seconds % 60;
-                    int64_t total_hours = total_minutes / 60;
-                    int64_t minutes = total_minutes % 60;
-                    int64_t hours = total_hours;
+                    int64_t absNanoseconds = remNs >= 0 ? remNs : -remNs;
+                    int64_t totalSeconds = absNanoseconds / 1000000000LL;
+                    int64_t ns = absNanoseconds % 1000000000LL;
+                    int64_t totalMinutes = totalSeconds / 60;
+                    int64_t seconds = totalSeconds % 60;
+                    int64_t totalHours = totalMinutes / 60;
+                    int64_t minutes = totalMinutes % 60;
+                    int64_t hours = totalHours;
                     d.hours = sign * hours;
                     d.minutes = sign * minutes;
                     d.seconds = sign * seconds;
                     d.milliseconds = sign * (ns / 1000000LL);
                     ns %= 1000000LL;
-                    d.microseconds.int128_value = sign * (ns / 1000LL);
-                    d.nanoseconds.int128_value = sign * (ns % 1000LL);
+                    d.microseconds.int128Value = sign * (ns / 1000LL);
+                    d.nanoseconds.int128Value = sign * (ns % 1000LL);
                 }
             }
         } else {
             /* Non-ISO calendar: fallback to wall-clock PlainDateTime difference */
             if (largestUnit == TI_UNIT_YEAR || largestUnit == TI_UNIT_MONTH) {
-                int s_cal_y, s_cal_m, s_cal_d;
-                int o_cal_y, o_cal_m, o_cal_d;
-                ti_iso_to_calendar_date(s->calendar, y1, m1, d1, &s_cal_y, &s_cal_m, &s_cal_d);
-                ti_iso_to_calendar_date(s->calendar, y2, m2, d2, &o_cal_y, &o_cal_m, &o_cal_d);
-                ti_calendar_datetime_difference(s->calendar,
-                    s_cal_y, s_cal_m, s_cal_d, h1, min1, sec1, ms1, us1, ns1,
-                    o_cal_y, o_cal_m, o_cal_d, h2, min2, sec2, ms2, us2, ns2,
+                int sCalendarY, sCalendarM, sCalendarDirect;
+                int oCalendarY, oCalendarM, oCalendarDirect;
+                tiIsoToCalendarDate(s->calendar, y1, m1, d1, &sCalendarY, &sCalendarM, &sCalendarDirect);
+                tiIsoToCalendarDate(s->calendar, y2, m2, d2, &oCalendarY, &oCalendarM, &oCalendarDirect);
+                tiCalendarDatetimeDifference(s->calendar,
+                    sCalendarY, sCalendarM, sCalendarDirect, h1, min1, sec1, ms1, us1, ns1,
+                    oCalendarY, oCalendarM, oCalendarDirect, h2, min2, sec2, ms2, us2, ns2,
                     largestUnit, &d);
             } else {
-                ti_iso_datetime_difference(y1, m1, d1, h1, min1, sec1, ms1, us1, ns1,
+                tiIsoDatetimeDifference(y1, m1, d1, h1, min1, sec1, ms1, us1, ns1,
                                             y2, m2, d2, h2, min2, sec2, ms2, us2, ns2,
                                             largestUnit, &d);
             }
         }
         if (smallestUnit != TI_UNIT_NANOSECOND || roundingIncrement != 1) {
-            TIRoundingMode rm = is_until ? roundingMode : ti_negate_rounding_mode(roundingMode);
-            if (ti_round_relative_duration_iso(ctx,
+            TIRoundingMode rm = isUntil ? roundingMode : tiNegateRoundingMode(roundingMode);
+            if (tiRoundRelativeDurationIso(context,
                                                 y1, m1, d1, h1, min1, sec1, ms1, us1, ns1,
                                                 &d, largestUnit, smallestUnit, roundingIncrement,
                                                 rm, TRUE, &d) < 0)
@@ -1445,29 +1445,29 @@ static JSValue js_zoneddatetime_difference(JSContext *ctx, JSValueConst this_val
         }
         if (s->calendar != CAL_ISO8601 && s->calendar != CAL_GREGORY &&
             s->calendar != CAL_BUDDHIST && s->calendar != CAL_ROC && s->calendar != CAL_JAPANESE) {
-            ti_balance_time_duration(&d, largestUnit);
+            tiBalanceTimeDuration(&d, largestUnit);
         }
     } else {
         /* Time units: use instant difference */
         if (smallestUnit != TI_UNIT_NANOSECOND || roundingIncrement != 1) {
-            js_int128_t unit_ns = 1;
+            jsInt128T unitNanoseconds = 1;
             switch (smallestUnit) {
-            case TI_UNIT_HOUR:        unit_ns = 3600000000000LL; break;
-            case TI_UNIT_MINUTE:      unit_ns = 60000000000LL; break;
-            case TI_UNIT_SECOND:      unit_ns = 1000000000LL; break;
-            case TI_UNIT_MILLISECOND: unit_ns = 1000000LL; break;
-            case TI_UNIT_MICROSECOND: unit_ns = 1000LL; break;
-            case TI_UNIT_NANOSECOND:  unit_ns = 1LL; break;
+            case TI_UNIT_HOUR:        unitNanoseconds = 3600000000000LL; break;
+            case TI_UNIT_MINUTE:      unitNanoseconds = 60000000000LL; break;
+            case TI_UNIT_SECOND:      unitNanoseconds = 1000000000LL; break;
+            case TI_UNIT_MILLISECOND: unitNanoseconds = 1000000LL; break;
+            case TI_UNIT_MICROSECOND: unitNanoseconds = 1000LL; break;
+            case TI_UNIT_NANOSECOND:  unitNanoseconds = 1LL; break;
             default: break;
             }
-            TIRoundingMode rm = is_until ? roundingMode : ti_negate_rounding_mode(roundingMode);
-            diff_ns = ti_round_to_increment128(diff_ns, unit_ns * roundingIncrement, rm);
+            TIRoundingMode rm = isUntil ? roundingMode : tiNegateRoundingMode(roundingMode);
+            diffNanoseconds = tiRoundToIncrement128(diffNanoseconds, unitNanoseconds * roundingIncrement, rm);
         }
-        d.nanoseconds.int128_value = diff_ns;
-        ti_balance_time_duration(&d, largestUnit);
+        d.nanoseconds.int128Value = diffNanoseconds;
+        tiBalanceTimeDuration(&d, largestUnit);
     }
 
-    if (!is_until) {
+    if (!isUntil) {
         d.years = -d.years;
         d.months = -d.months;
         d.weeks = -d.weeks;
@@ -1476,76 +1476,76 @@ static JSValue js_zoneddatetime_difference(JSContext *ctx, JSValueConst this_val
         d.minutes = -d.minutes;
         d.seconds = -d.seconds;
         d.milliseconds = -d.milliseconds;
-        js_int128_t us = d.microseconds.int128_value;
-        d.microseconds.int128_value = -us;
-        js_int128_t ns = d.nanoseconds.int128_value;
-        d.nanoseconds.int128_value = -ns;
+        jsInt128T us = d.microseconds.int128Value;
+        d.microseconds.int128Value = -us;
+        jsInt128T ns = d.nanoseconds.int128Value;
+        d.nanoseconds.int128Value = -ns;
     }
 
-    return js_create_duration(ctx, &d);
+    return jsCreateDuration(context, &d);
 }
 
-static JSValue js_zoneddatetime_round(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv)
+static JSValue jsZoneddatetimeRound(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
+    (void)argumentCount;
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
     JSValue options;
-    const char *unit_str;
-    int64_t unit_ns, increment = 1;
+    const char *unitString;
+    int64_t unitNanoseconds, increment = 1;
     TIRoundingMode mode = ROUND_TRUNC;
-    js_int128_t total_ns, rounded_ns;
+    jsInt128T totalNanoseconds, roundedNanoseconds;
     JSTimeSpec result;
     
     if (!s)
         return JS_EXCEPTION;
-    if (JS_IsUndefined(argv[0]))
-        return ctx->ThrowTypeError("round requires an options object");
+    if (JS_IsUndefined(argumentValues[0]))
+        return context->ThrowTypeError("round requires an options object");
 
-    if (JS_IsString(argv[0])) {
+    if (JS_IsString(argumentValues[0])) {
         TIUnit unit;
-        size_t len;
-        unit_str = ctx->ToCStringLen(&len, argv[0]);
-        if (!unit_str)
+        size_t length;
+        unitString = context->ToCStringLen(&length, argumentValues[0]);
+        if (!unitString)
             return JS_EXCEPTION;
-        unit = ti_string_to_unit(unit_str, len);
-        ctx->FreeCString(unit_str);
+        unit = tiStringToUnit(unitString, length);
+        context->FreeCString(unitString);
         if (unit == TI_UNIT_INVALID)
-            return ctx->ThrowRangeError("invalid smallestUnit");
-        unit_ns = ti_unit_to_ns(unit);
+            return context->ThrowRangeError("invalid smallestUnit");
+        unitNanoseconds = tiUnitToNanoseconds(unit);
         options = JS_NULL;
         mode = ROUND_HALF_EXPAND;
-    } else if (JS_IsObject(argv[0])) {
+    } else if (JS_IsObject(argumentValues[0])) {
         TIUnit unit;
-        options = ctx->DupValue(argv[0]);
+        options = context->DupValue(argumentValues[0]);
         
-        if (ti_get_rounding_increment_option(ctx, options, &increment) < 0) {
-            ctx->FreeValue(options);
+        if (tiGetRoundingIncrementOption(context, options, &increment) < 0) {
+            context->FreeValue(options);
             return JS_EXCEPTION;
         }
-        if (ti_get_rounding_mode_option(ctx, options, &mode) < 0) {
-            ctx->FreeValue(options);
+        if (tiGetRoundingModeOption(context, options, &mode) < 0) {
+            context->FreeValue(options);
             return JS_EXCEPTION;
         }
         
-        if (ti_parse_unit_option(ctx, options, CSTR("smallestUnit"), &unit, 0, (TIUnit)0) < 0) {
-            ctx->FreeValue(options);
+        if (tiParseUnitOption(context, options, CSTR("smallestUnit"), &unit, 0, (TIUnit)0) < 0) {
+            context->FreeValue(options);
             return JS_EXCEPTION;
         }
-        unit_ns = ti_unit_to_ns(unit);
+        unitNanoseconds = tiUnitToNanoseconds(unit);
         
-        ctx->FreeValue(options);
+        context->FreeValue(options);
     } else {
-        return ctx->ThrowTypeError("round requires an options object");
+        return context->ThrowTypeError("round requires an options object");
     }
     
-    if (unit_ns == 0)
-        return ctx->ThrowRangeError("invalid smallestUnit");
+    if (unitNanoseconds == 0)
+        return context->ThrowRangeError("invalid smallestUnit");
     
     {
         int64_t maximum;
         int inclusive;
-        switch (unit_ns) {
+        switch (unitNanoseconds) {
         case 86400000000000LL: maximum = 1; inclusive = 1; break;
         case 3600000000000LL: maximum = 24; inclusive = 0; break;
         case 60000000000LL:   maximum = 60; inclusive = 0; break;
@@ -1556,156 +1556,156 @@ static JSValue js_zoneddatetime_round(JSContext *ctx, JSValueConst this_val,
         default:              maximum = 0; inclusive = 0; break;
         }
         if ((inclusive ? increment > maximum : increment >= maximum) || maximum % increment != 0) {
-            return ctx->ThrowRangeError("roundingIncrement does not divide evenly into the unit");
+            return context->ThrowRangeError("roundingIncrement does not divide evenly into the unit");
         }
     }
 
-    if (unit_ns == 86400000000000LL) {
+    if (unitNanoseconds == 86400000000000LL) {
         /* Day rounding: use GetStartOfDay for day boundaries */
         int64_t offset_sec = 0;
-        int64_t local_sec, day_number;
-        int64_t start_today_utc, start_tomorrow_utc;
-        int64_t day_length_ns;
-        int64_t diff_ns;
-        int tz_id = ti_tz_find_id(s->timeZone);
-        if (tz_id >= 0) {
-            offset_sec = ti_tz_offset_at_sec(tz_id, s->ts.secs);
+        int64_t localSecond, dayNumber;
+        int64_t startTodayUtc, startTomorrowUtc;
+        int64_t dayLengthNanoseconds;
+        int64_t diffNanoseconds;
+        int timeZoneId = tiTimeZoneFindId(s->timeZone);
+        if (timeZoneId >= 0) {
+            offset_sec = tiTimeZoneOffsetAtSecond(timeZoneId, s->ts.secs);
         } else {
-            int64_t offset_ns = 0;
-            int ret = ti_parse_temporal_timezone_string(s->timeZone, &offset_ns);
-            if (ret != 0)
-                return ctx->ThrowRangeError("unsupported time zone");
-            offset_sec = (int)(offset_ns / 1000000000LL);
+            int64_t offsetNanoseconds = 0;
+            int returnValue = tiParseTemporalTimezoneString(s->timeZone, &offsetNanoseconds);
+            if (returnValue != 0)
+                return context->ThrowRangeError("unsupported time zone");
+            offset_sec = (int)(offsetNanoseconds / 1000000000LL);
         }
-        local_sec = s->ts.secs + offset_sec;
-        day_number = floor_div64(local_sec, 86400LL);
-        if (tz_id >= 0) {
-            start_today_utc = ti_get_start_of_day_sec(tz_id, day_number * 86400LL);
-            start_tomorrow_utc = ti_get_start_of_day_sec(tz_id, (day_number + 1) * 86400LL);
+        localSecond = s->ts.secs + offset_sec;
+        dayNumber = floorDiv64(localSecond, 86400LL);
+        if (timeZoneId >= 0) {
+            startTodayUtc = tiGetStartOfDaySecond(timeZoneId, dayNumber * 86400LL);
+            startTomorrowUtc = tiGetStartOfDaySecond(timeZoneId, (dayNumber + 1) * 86400LL);
         } else {
-            start_today_utc = day_number * 86400LL - offset_sec;
-            start_tomorrow_utc = (day_number + 1) * 86400LL - offset_sec;
+            startTodayUtc = dayNumber * 86400LL - offset_sec;
+            startTomorrowUtc = (dayNumber + 1) * 86400LL - offset_sec;
         }
         {
-            JSTimeSpec today_ts, tomorrow_ts;
-            today_ts.secs = start_today_utc;
-            today_ts.nsecs = 0;
-            tomorrow_ts.secs = start_tomorrow_utc;
-            tomorrow_ts.nsecs = 0;
-            if (!is_valid_epoch_timespec(&today_ts) || !is_valid_epoch_timespec(&tomorrow_ts))
-                return ctx->ThrowRangeError("outside representable range");
+            JSTimeSpec todayTs, tomorrowTs;
+            todayTs.secs = startTodayUtc;
+            todayTs.nsecs = 0;
+            tomorrowTs.secs = startTomorrowUtc;
+            tomorrowTs.nsecs = 0;
+            if (!isValidEpochTimespec(&todayTs) || !isValidEpochTimespec(&tomorrowTs))
+                return context->ThrowRangeError("outside representable range");
         }
-        day_length_ns = (start_tomorrow_utc - start_today_utc) * 1000000000LL;
+        dayLengthNanoseconds = (startTomorrowUtc - startTodayUtc) * 1000000000LL;
         {
-            js_int128_t instant_ns = ti_timespec_to_ns(&s->ts);
-            js_int128_t end_ns = (js_int128_t)start_tomorrow_utc * 1000000000LL;
+            jsInt128T instantNanoseconds = tiTimespecToNanoseconds(&s->ts);
+            jsInt128T endNanoseconds = (jsInt128T)startTomorrowUtc * 1000000000LL;
             /* Handle the case where a transition starts after midnight and falls back
                to before midnight, and pieces of two calendar days are interleaved.
                https://github.com/tc39/proposal-temporal/issues/3312 */
-            if (instant_ns >= end_ns) {
-                instant_ns = end_ns - 1;
+            if (instantNanoseconds >= endNanoseconds) {
+                instantNanoseconds = endNanoseconds - 1;
             }
-            diff_ns = (int64_t)(instant_ns - (js_int128_t)start_today_utc * 1000000000LL);
+            diffNanoseconds = (int64_t)(instantNanoseconds - (jsInt128T)startTodayUtc * 1000000000LL);
         }
-        if (day_length_ns > 0) {
-            int64_t rounded_diff = ti_round_to_increment_as_if_positive(diff_ns, day_length_ns, mode);
-            rounded_ns = (js_int128_t)start_today_utc * 1000000000LL + rounded_diff;
+        if (dayLengthNanoseconds > 0) {
+            int64_t roundedDiff = tiRoundToIncrementAsIfPositive(diffNanoseconds, dayLengthNanoseconds, mode);
+            roundedNanoseconds = (jsInt128T)startTodayUtc * 1000000000LL + roundedDiff;
         } else {
-            rounded_ns = ti_timespec_to_ns(&s->ts);
+            roundedNanoseconds = tiTimespecToNanoseconds(&s->ts);
         }
     } else {
         /* Round in local time: apply offset, round, subtract offset */
-        int64_t offset_ns = 0;
+        int64_t offsetNanoseconds = 0;
         {
-            int ret = ti_parse_temporal_timezone_string(s->timeZone, &offset_ns);
-            if (ret == 0) {
-                total_ns = ti_timespec_to_ns(&s->ts);
-                total_ns += offset_ns;
+            int returnValue = tiParseTemporalTimezoneString(s->timeZone, &offsetNanoseconds);
+            if (returnValue == 0) {
+                totalNanoseconds = tiTimespecToNanoseconds(&s->ts);
+                totalNanoseconds += offsetNanoseconds;
                 {
-                    js_int128_t inc_ns = unit_ns * increment;
-                    rounded_ns = ti_round_to_increment_as_if_positive128(total_ns, inc_ns, mode);
+                    jsInt128T incrementNanoseconds = unitNanoseconds * increment;
+                    roundedNanoseconds = tiRoundToIncrementAsIfPositive128(totalNanoseconds, incrementNanoseconds, mode);
                 }
-                rounded_ns -= offset_ns;
+                roundedNanoseconds -= offsetNanoseconds;
             } else {
-                total_ns = ti_timespec_to_ns(&s->ts);
+                totalNanoseconds = tiTimespecToNanoseconds(&s->ts);
                 {
-                    js_int128_t inc_ns = unit_ns * increment;
-                    rounded_ns = ti_round_to_increment_as_if_positive128(total_ns, inc_ns, mode);
+                    jsInt128T incrementNanoseconds = unitNanoseconds * increment;
+                    roundedNanoseconds = tiRoundToIncrementAsIfPositive128(totalNanoseconds, incrementNanoseconds, mode);
                 }
             }
         }
     }
 
-    ti_ns_to_timespec(rounded_ns, &result);
+    tiNanosecondsToTimespec(roundedNanoseconds, &result);
 
-    return js_create_zoneddatetime(ctx, &result, s->timeZone, s->calendar);
+    return jsCreateZoneddatetime(context, &result, s->timeZone, s->calendar);
 }
 
-static JSValue js_zoneddatetime_withTimeZone(JSContext *ctx, JSValueConst this_val,
-                                               int argc, JSValueConst *argv)
+static JSValue js_zoneddatetime_withTimeZone(JSContext *context, JSValueConst thisValue,
+                                               int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
+    (void)argumentCount;
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
     JSZonedDateTimeData *t;
-    JSValue obj;
+    JSValue object;
     const char *str;
-    int64_t offset_ns;
-    int ret;
+    int64_t offsetNanoseconds;
+    int returnValue;
     if (!s)
         return JS_EXCEPTION;
-    if (!JS_IsString(argv[0]))
-        return ctx->ThrowTypeError("timeZone must be a string");
-    str = ctx->ToCString(argv[0]);
+    if (!JS_IsString(argumentValues[0]))
+        return context->ThrowTypeError("timeZone must be a string");
+    str = context->ToCString(argumentValues[0]);
     if (!str)
         return JS_EXCEPTION;
     /* Validate timezone string */
-    ret = ti_parse_temporal_timezone_string(str, &offset_ns);
-    if (ret < 0) {
-        ctx->FreeCString(str);
-        return ctx->ThrowRangeError("unsupported time zone");
+    returnValue = tiParseTemporalTimezoneString(str, &offsetNanoseconds);
+    if (returnValue < 0) {
+        context->FreeCString(str);
+        return context->ThrowRangeError("unsupported time zone");
     }
-    t = (JSZonedDateTimeData*)js_mallocz(ctx, sizeof(*t));
+    t = (JSZonedDateTimeData*)jsMallocz(context, sizeof(*t));
     if (!t) {
-        ctx->FreeCString(str);
+        context->FreeCString(str);
         return JS_EXCEPTION;
     }
     *t = *s;
     {
-        size_t len = strlen(str);
-        const char *bracket_open = strchr(str, '[');
-        if (bracket_open) {
-            const char *bracket_close = strchr(bracket_open, ']');
-            if (bracket_close && bracket_close[1] == '\0') {
-                int inner_len = (int)(bracket_close - bracket_open - 1);
-                if (inner_len > 0 && inner_len < (int)sizeof(t->timeZone)) {
-                    memcpy(t->timeZone, bracket_open + 1, (size_t)inner_len);
-                    t->timeZone[inner_len] = '\0';
+        size_t length = strlen(str);
+        const char *bracketOpen = strchr(str, '[');
+        if (bracketOpen) {
+            const char *bracketClose = strchr(bracketOpen, ']');
+            if (bracketClose && bracketClose[1] == '\0') {
+                int innerLength = (int)(bracketClose - bracketOpen - 1);
+                if (innerLength > 0 && innerLength < (int)sizeof(t->timeZone)) {
+                    memcpy(t->timeZone, bracketOpen + 1, (size_t)innerLength);
+                    t->timeZone[innerLength] = '\0';
                 }
             }
         } else {
-            int is_utc = (len == 3 && (str[0] == 'U' || str[0] == 'u') &&
+            int isUtc = (length == 3 && (str[0] == 'U' || str[0] == 'u') &&
                           (str[1] == 'T' || str[1] == 't') &&
                           (str[2] == 'C' || str[2] == 'c'));
-            int is_iso = 0;
+            int isIso = 0;
             if (strchr(str, ':') != NULL) {
-                is_iso = 1;
+                isIso = 1;
             } else {
                 const char *p = str;
                 while ((p = strchr(p, 'T')) != NULL) {
                     if (p > str && isdigit((unsigned char)p[-1]) && isdigit((unsigned char)p[1])) {
-                        is_iso = 1;
+                        isIso = 1;
                         break;
                     }
                     p++;
                 }
             }
-            if (!is_utc && is_iso && len > 1 && str[len - 1] == 'Z')
-                is_utc = 1;
-            if (!is_utc && !is_iso && str[0] != '+' && str[0] != '-') {
+            if (!isUtc && isIso && length > 1 && str[length - 1] == 'Z')
+                isUtc = 1;
+            if (!isUtc && !isIso && str[0] != '+' && str[0] != '-') {
                 /* IANA name: preserve as-is */
                 pstrcpy(t->timeZone, sizeof(t->timeZone), str);
             } else {
-                ti_format_canonical_timezone(offset_ns, is_utc, t->timeZone, sizeof(t->timeZone));
+                tiFormatCanonicalTimezone(offsetNanoseconds, isUtc, t->timeZone, sizeof(t->timeZone));
             }
         }
         /* Canonicalize UTC */
@@ -1715,65 +1715,65 @@ static JSValue js_zoneddatetime_withTimeZone(JSContext *ctx, JSValueConst this_v
                 pstrcpy(t->timeZone, sizeof(t->timeZone), "UTC");
         }
     }
-    ctx->FreeCString(str);
-    obj = ctx->NewObjectClass((int)js_zoneddatetime_class_id);
-    if (JS_IsException(obj)) {
-        js_free(ctx, t);
+    context->FreeCString(str);
+    object = context->NewObjectClass((int)jsZoneddatetimeClassId);
+    if (JS_IsException(object)) {
+        jsFree(context, t);
         return JS_EXCEPTION;
     }
-    JS_SetOpaque(obj, t);
-    return obj;
+    JS_SetOpaque(object, t);
+    return object;
 }
 
-static JSValue js_zoneddatetime_with(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv)
+static JSValue jsZoneddatetimeWith(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues)
 {
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
     int64_t year;
     int month, day, hour, minute, second, ms, us, ns;
-    int has_year_prop = 0;
-    int has_month_prop = 0;
-    int has_month_code = 0;
-    int month_from_code = 0;
-    int mc_has_l = 0;
-    int overflow_constrain = 1;
-    int64_t parsed_offset_ns = 0;
-    int64_t original_offset_sec = 0;
-    int offset_idx = 3; /* default reject */
-    int dis_idx = 2; /* default compatible */
+    int hasYearProperty = 0;
+    int hasMonthProperty = 0;
+    int hasMonthCode = 0;
+    int monthFromCode = 0;
+    int mcHasL = 0;
+    int overflowConstrain = 1;
+    int64_t parsedOffsetNanoseconds = 0;
+    int64_t originalOffsetSecond = 0;
+    int offsetIndex = 3; /* default reject */
+    int disIndex = 2; /* default compatible */
     JSTimeSpec ts;
     TIPreparedFields fields;
     if (!s)
         return JS_EXCEPTION;
     {
         int64_t offset_sec = 0;
-        int tz_id = ti_tz_find_id(s->timeZone);
-        if (tz_id >= 0) {
-            offset_sec = ti_tz_offset_at_sec(tz_id, s->ts.secs);
+        int timeZoneId = tiTimeZoneFindId(s->timeZone);
+        if (timeZoneId >= 0) {
+            offset_sec = tiTimeZoneOffsetAtSecond(timeZoneId, s->ts.secs);
         } else {
-            int64_t offset_ns = 0;
-            int ret = ti_parse_temporal_timezone_string(s->timeZone, &offset_ns);
-            if (ret < 0)
-                return ctx->ThrowRangeError("invalid timeZone");
-            offset_sec = offset_ns / 1000000000LL;
+            int64_t offsetNanoseconds = 0;
+            int returnValue = tiParseTemporalTimezoneString(s->timeZone, &offsetNanoseconds);
+            if (returnValue < 0)
+                return context->ThrowRangeError("invalid timeZone");
+            offset_sec = offsetNanoseconds / 1000000000LL;
         }
-        original_offset_sec = offset_sec;
+        originalOffsetSecond = offset_sec;
         {
-            int64_t local_sec = s->ts.secs + offset_sec;
-            int local_nsec = (int)s->ts.nsecs;
-            if (local_nsec < 0) {
-                local_sec -= 1;
-                local_nsec += 1000000000;
+            int64_t localSecond = s->ts.secs + offset_sec;
+            int localNanosecond = (int)s->ts.nsecs;
+            if (localNanosecond < 0) {
+                localSecond -= 1;
+                localNanosecond += 1000000000;
             }
-            ti_epoch_sec_to_date(local_sec, &year, &month, &day, &hour, &minute, &second);
-            ms = local_nsec / 1000000;
-            us = (local_nsec / 1000) % 1000;
-            ns = local_nsec % 1000;
+            tiEpochSecondToDate(localSecond, &year, &month, &day, &hour, &minute, &second);
+            ms = localNanosecond / 1000000;
+            us = (localNanosecond / 1000) % 1000;
+            ns = localNanosecond % 1000;
         }
     }
-    if (ti_is_partial_temporal_object(ctx, argv[0]) < 0)
+    if (tiIsPartialTemporalObject(context, argumentValues[0]) < 0)
         return JS_EXCEPTION;
-    if (ti_prepare_calendar_fields(ctx, argv[0],
+    if (tiPrepareCalendarFields(context, argumentValues[0],
                                     TI_FIELD_DAY | TI_FIELD_MONTH | TI_FIELD_MONTH_CODE |
                                     TI_FIELD_YEAR | TI_FIELD_HOUR | TI_FIELD_MINUTE |
                                     TI_FIELD_SECOND | TI_FIELD_MILLISECOND | TI_FIELD_MICROSECOND |
@@ -1781,148 +1781,148 @@ static JSValue js_zoneddatetime_with(JSContext *ctx, JSValueConst this_val,
                                     0, 1, &fields, s->calendar) < 0)
         return JS_EXCEPTION;
     /* Convert current ISO date to calendar space */
-    int cal_year = (int)year, cal_month = month, cal_day = day;
-    int orig_cal_year, orig_cal_month;
-    ti_iso_to_calendar_date(s->calendar, (int)year, month, day, &cal_year, &cal_month, &cal_day);
-    orig_cal_year = cal_year;
-    orig_cal_month = cal_month;
+    int calendarYear = (int)year, calendarMonth = month, calendarDay = day;
+    int originalCalendarYear, originalCalendarMonth;
+    tiIsoToCalendarDate(s->calendar, (int)year, month, day, &calendarYear, &calendarMonth, &calendarDay);
+    originalCalendarYear = calendarYear;
+    originalCalendarMonth = calendarMonth;
 
     /* Merge fields in calendar space */
-    if (fields.present_mask & TI_FIELD_DAY) {
-        cal_day = fields.day;
+    if (fields.presentMask & TI_FIELD_DAY) {
+        calendarDay = fields.day;
     }
-    if (fields.present_mask & TI_FIELD_HOUR) {
+    if (fields.presentMask & TI_FIELD_HOUR) {
         hour = fields.hour;
     }
-    if (fields.present_mask & TI_FIELD_MICROSECOND) {
+    if (fields.presentMask & TI_FIELD_MICROSECOND) {
         us = fields.microsecond;
     }
-    if (fields.present_mask & TI_FIELD_MILLISECOND) {
+    if (fields.presentMask & TI_FIELD_MILLISECOND) {
         ms = fields.millisecond;
     }
-    if (fields.present_mask & TI_FIELD_MINUTE) {
+    if (fields.presentMask & TI_FIELD_MINUTE) {
         minute = fields.minute;
     }
-    if (fields.present_mask & TI_FIELD_MONTH) {
-        has_month_prop = 1;
-        cal_month = fields.month;
+    if (fields.presentMask & TI_FIELD_MONTH) {
+        hasMonthProperty = 1;
+        calendarMonth = fields.month;
     }
-    if (fields.present_mask & TI_FIELD_MONTH_CODE) {
-        has_month_code = 1;
-        month_from_code = fields.month_from_code;
-        mc_has_l = fields.month_code_has_l;
+    if (fields.presentMask & TI_FIELD_MONTH_CODE) {
+        hasMonthCode = 1;
+        monthFromCode = fields.monthFromCode;
+        mcHasL = fields.monthCodeHasL;
     }
-    if (fields.present_mask & TI_FIELD_NANOSECOND) {
+    if (fields.presentMask & TI_FIELD_NANOSECOND) {
         ns = fields.nanosecond;
     }
-    if (fields.present_mask & TI_FIELD_OFFSET) {
-        parsed_offset_ns = fields.offset_ns;
+    if (fields.presentMask & TI_FIELD_OFFSET) {
+        parsedOffsetNanoseconds = fields.offsetNanoseconds;
     } else {
-        parsed_offset_ns = original_offset_sec * 1000000000LL;
+        parsedOffsetNanoseconds = originalOffsetSecond * 1000000000LL;
     }
-    if (fields.present_mask & TI_FIELD_SECOND) {
+    if (fields.presentMask & TI_FIELD_SECOND) {
         second = fields.second;
     }
-    if (fields.present_mask & TI_FIELD_YEAR) {
-        has_year_prop = 1;
-        cal_year = (int)fields.year;
+    if (fields.presentMask & TI_FIELD_YEAR) {
+        hasYearProperty = 1;
+        calendarYear = (int)fields.year;
     }
     /* era/eraYear processing */
-    if (fields.present_mask & (TI_FIELD_ERA | TI_FIELD_ERA_YEAR)) {
-        if (!ti_calendar_requires_era(s->calendar))
-            return ctx->ThrowTypeError("era and eraYear are invalid for this calendar");
-        if (!(fields.present_mask & TI_FIELD_ERA) || !(fields.present_mask & TI_FIELD_ERA_YEAR))
-            return ctx->ThrowTypeError("era and eraYear must both be present");
+    if (fields.presentMask & (TI_FIELD_ERA | TI_FIELD_ERA_YEAR)) {
+        if (!tiCalendarRequiresEra(s->calendar))
+            return context->ThrowTypeError("era and eraYear are invalid for this calendar");
+        if (!(fields.presentMask & TI_FIELD_ERA) || !(fields.presentMask & TI_FIELD_ERA_YEAR))
+            return context->ThrowTypeError("era and eraYear must both be present");
         {
-            int cal_year_from_era;
-            if (fields.era == TI_ERA_UNKNOWN || ti_calendar_era_to_calendar_year(s->calendar, fields.era, (int)fields.era_year, &cal_year_from_era) < 0)
-                return ctx->ThrowRangeError("invalid era");
-            if (has_year_prop) {
-                if (cal_year != cal_year_from_era)
-                    return ctx->ThrowRangeError("year and era/eraYear must agree");
+            int calendarYearFromEra;
+            if (fields.era == TI_ERA_UNKNOWN || tiCalendarEraToCalendarYear(s->calendar, fields.era, (int)fields.eraYear, &calendarYearFromEra) < 0)
+                return context->ThrowRangeError("invalid era");
+            if (hasYearProperty) {
+                if (calendarYear != calendarYearFromEra)
+                    return context->ThrowRangeError("year and era/eraYear must agree");
             } else {
-                cal_year = cal_year_from_era;
+                calendarYear = calendarYearFromEra;
             }
         }
     }
     /* Validate options type */
-    if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+    if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
         return JS_EXCEPTION;
-    if (argc >= 2 && !JS_IsUndefined(argv[1])) {
-        static const CString dis_values[] = { CSTR("earlier"), CSTR("later"), CSTR("compatible"), CSTR("reject") };
-        static const CString offset_values[] = { CSTR("use"), CSTR("ignore"), CSTR("prefer"), CSTR("reject") };
-        dis_idx = ti_get_string_option(ctx, argv[1], CSTR("disambiguation"), dis_values, 4, 2);
-        if (dis_idx < 0)
+    if (argumentCount >= 2 && !JS_IsUndefined(argumentValues[1])) {
+        static const CString disValues[] = { CSTR("earlier"), CSTR("later"), CSTR("compatible"), CSTR("reject") };
+        static const CString offsetValues[] = { CSTR("use"), CSTR("ignore"), CSTR("prefer"), CSTR("reject") };
+        disIndex = tiGetStringOption(context, argumentValues[1], CSTR("disambiguation"), disValues, 4, 2);
+        if (disIndex < 0)
             return JS_EXCEPTION;
-        offset_idx = ti_get_string_option(ctx, argv[1], CSTR("offset"), offset_values, 4, 3);
-        if (offset_idx < 0)
+        offsetIndex = tiGetStringOption(context, argumentValues[1], CSTR("offset"), offsetValues, 4, 3);
+        if (offsetIndex < 0)
             return JS_EXCEPTION;
-        if (ti_get_overflow_option(ctx, argv[1], &overflow_constrain) < 0)
+        if (tiGetOverflowOption(context, argumentValues[1], &overflowConstrain) < 0)
             return JS_EXCEPTION;
     }
     /* monthCode processing */
-    if (has_month_code) {
+    if (hasMonthCode) {
         if (s->calendar == CAL_ISO8601 || s->calendar == CAL_GREGORY) {
-            if (month_from_code < 1 || month_from_code > 12 || mc_has_l)
-                return ctx->ThrowRangeError("monthCode is not valid for ISO 8601 calendar");
+            if (monthFromCode < 1 || monthFromCode > 12 || mcHasL)
+                return context->ThrowRangeError("monthCode is not valid for ISO 8601 calendar");
         } else {
-            if (!ti_calendar_validate_month_code(s->calendar, month_from_code, mc_has_l))
-                return ctx->ThrowRangeError("monthCode is not valid for this calendar");
+            if (!tiCalendarValidateMonthCode(s->calendar, monthFromCode, mcHasL))
+                return context->ThrowRangeError("monthCode is not valid for this calendar");
         }
     }
     {
-        int resolved_month = 0;
-        if (has_month_code)
-            resolved_month = ti_calendar_month_code_to_month(s->calendar, cal_year, month_from_code, mc_has_l);
-        if (has_month_prop && has_month_code) {
-            if (resolved_month >= 0 && cal_month != resolved_month)
-                return ctx->ThrowRangeError("month and monthCode must agree");
+        int resolvedMonth = 0;
+        if (hasMonthCode)
+            resolvedMonth = tiCalendarMonthCodeToMonth(s->calendar, calendarYear, monthFromCode, mcHasL);
+        if (hasMonthProperty && hasMonthCode) {
+            if (resolvedMonth >= 0 && calendarMonth != resolvedMonth)
+                return context->ThrowRangeError("month and monthCode must agree");
         }
-        if (has_month_code)
-            cal_month = resolved_month;
+        if (hasMonthCode)
+            calendarMonth = resolvedMonth;
     }
     /* If monthCode was preserved from source but year changed, re-resolve */
-    if (!has_month_code && !has_month_prop && cal_year != orig_cal_year) {
-        int orig_mc, orig_has_l;
-        int result_mc, result_has_l;
-        int resolved_month;
-        ti_calendar_month_to_month_code(s->calendar, orig_cal_year, orig_cal_month, &orig_mc, &orig_has_l);
-        resolved_month = ti_calendar_month_code_to_month(s->calendar, cal_year, orig_mc, orig_has_l);
-        if (resolved_month < 0) {
-            if (!overflow_constrain)
-                return ctx->ThrowRangeError("invalid ZonedDateTime date");
-            resolved_month = ti_calendar_month_code_to_month(s->calendar, cal_year, orig_mc, 0);
+    if (!hasMonthCode && !hasMonthProperty && calendarYear != originalCalendarYear) {
+        int originalMc, originalHasL;
+        int resultMc, resultHasL;
+        int resolvedMonth;
+        tiCalendarMonthToMonthCode(s->calendar, originalCalendarYear, originalCalendarMonth, &originalMc, &originalHasL);
+        resolvedMonth = tiCalendarMonthCodeToMonth(s->calendar, calendarYear, originalMc, originalHasL);
+        if (resolvedMonth < 0) {
+            if (!overflowConstrain)
+                return context->ThrowRangeError("invalid ZonedDateTime date");
+            resolvedMonth = tiCalendarMonthCodeToMonth(s->calendar, calendarYear, originalMc, 0);
         }
-        cal_month = resolved_month;
-        ti_calendar_month_to_month_code(s->calendar, cal_year, cal_month, &result_mc, &result_has_l);
-        if (!overflow_constrain && (result_mc != orig_mc || result_has_l != orig_has_l))
-            return ctx->ThrowRangeError("invalid ZonedDateTime date");
+        calendarMonth = resolvedMonth;
+        tiCalendarMonthToMonthCode(s->calendar, calendarYear, calendarMonth, &resultMc, &resultHasL);
+        if (!overflowConstrain && (resultMc != originalMc || resultHasL != originalHasL))
+            return context->ThrowRangeError("invalid ZonedDateTime date");
     }
-    if (!overflow_constrain) {
-        if (cal_month < 1 || cal_month > ti_calendar_months_in_year(s->calendar, cal_year))
-            return ctx->ThrowRangeError("invalid month");
-        if (cal_day < 1 || cal_day > ti_calendar_days_in_month(s->calendar, cal_year, cal_month))
-            return ctx->ThrowRangeError("invalid day");
+    if (!overflowConstrain) {
+        if (calendarMonth < 1 || calendarMonth > tiCalendarMonthsInYear(s->calendar, calendarYear))
+            return context->ThrowRangeError("invalid month");
+        if (calendarDay < 1 || calendarDay > tiCalendarDaysInMonth(s->calendar, calendarYear, calendarMonth))
+            return context->ThrowRangeError("invalid day");
         if (hour < 0 || hour > 23)
-            return ctx->ThrowRangeError("invalid hour");
+            return context->ThrowRangeError("invalid hour");
         if (minute < 0 || minute > 59)
-            return ctx->ThrowRangeError("invalid minute");
+            return context->ThrowRangeError("invalid minute");
         if (second < 0 || second > 59)
-            return ctx->ThrowRangeError("invalid second");
+            return context->ThrowRangeError("invalid second");
         if (ms < 0 || ms > 999)
-            return ctx->ThrowRangeError("invalid millisecond");
+            return context->ThrowRangeError("invalid millisecond");
         if (us < 0 || us > 999)
-            return ctx->ThrowRangeError("invalid microsecond");
+            return context->ThrowRangeError("invalid microsecond");
         if (ns < 0 || ns > 999)
-            return ctx->ThrowRangeError("invalid nanosecond");
+            return context->ThrowRangeError("invalid nanosecond");
     } else {
-        if (cal_month > ti_calendar_months_in_year(s->calendar, cal_year))
-            cal_month = ti_calendar_months_in_year(s->calendar, cal_year);
-        else if (cal_month < 1) cal_month = 1;
+        if (calendarMonth > tiCalendarMonthsInYear(s->calendar, calendarYear))
+            calendarMonth = tiCalendarMonthsInYear(s->calendar, calendarYear);
+        else if (calendarMonth < 1) calendarMonth = 1;
         {
-            int dim = ti_calendar_days_in_month(s->calendar, cal_year, cal_month);
-            if (cal_day > dim) cal_day = dim;
-            else if (cal_day < 1) cal_day = 1;
+            int dim = tiCalendarDaysInMonth(s->calendar, calendarYear, calendarMonth);
+            if (calendarDay > dim) calendarDay = dim;
+            else if (calendarDay < 1) calendarDay = 1;
         }
         if (hour > 23) hour = 23; else if (hour < 0) hour = 0;
         if (minute > 59) minute = 59; else if (minute < 0) minute = 0;
@@ -1932,288 +1932,288 @@ static JSValue js_zoneddatetime_with(JSContext *ctx, JSValueConst this_val,
         if (ns > 999) ns = 999; else if (ns < 0) ns = 0;
     }
     {
-        int iso_year, iso_month, iso_day;
-        ti_calendar_date_to_iso(s->calendar, cal_year, cal_month, cal_day, &iso_year, &iso_month, &iso_day);
-        year = iso_year;
-        month = iso_month;
-        day = iso_day;
+        int isoYear, isoMonth, isoDay;
+        tiCalendarDateToIso(s->calendar, calendarYear, calendarMonth, calendarDay, &isoYear, &isoMonth, &isoDay);
+        year = isoYear;
+        month = isoMonth;
+        day = isoDay;
     }
     {
-        int64_t days = pdt_to_ordinal_days((int)year, month, day);
-        int64_t local_sec = (days - 719162) * 86400LL + hour * 3600LL + minute * 60LL + second;
-        int local_nsec = ms * 1000000 + us * 1000 + ns;
-        int tz_id = ti_tz_find_id(s->timeZone);
-        if (tz_id >= 0) {
-            if (offset_idx == 0) { /* use */
-                int64_t offset_sec = parsed_offset_ns / 1000000000LL;
-                int offset_nsec = (int)(parsed_offset_ns % 1000000000LL);
-                ts.secs = local_sec - offset_sec;
+        int64_t days = plainDateTimeToOrdinalDays((int)year, month, day);
+        int64_t localSecond = (days - 719162) * 86400LL + hour * 3600LL + minute * 60LL + second;
+        int localNanosecond = ms * 1000000 + us * 1000 + ns;
+        int timeZoneId = tiTimeZoneFindId(s->timeZone);
+        if (timeZoneId >= 0) {
+            if (offsetIndex == 0) { /* use */
+                int64_t offset_sec = parsedOffsetNanoseconds / 1000000000LL;
+                int offsetNanosecond = (int)(parsedOffsetNanoseconds % 1000000000LL);
+                ts.secs = localSecond - offset_sec;
                 {
-                    int new_nsec = local_nsec - offset_nsec;
-                    if (new_nsec < 0) {
-                        new_nsec += 1000000000;
+                    int newNanosecond = localNanosecond - offsetNanosecond;
+                    if (newNanosecond < 0) {
+                        newNanosecond += 1000000000;
                         ts.secs -= 1;
-                    } else if (new_nsec >= 1000000000) {
-                        new_nsec -= 1000000000;
+                    } else if (newNanosecond >= 1000000000) {
+                        newNanosecond -= 1000000000;
                         ts.secs += 1;
                     }
-                    ts.nsecs = (uint32_t)new_nsec;
+                    ts.nsecs = (uint32_t)newNanosecond;
                 }
-            } else if (offset_idx == 1) { /* ignore */
-                int64_t utc_sec;
+            } else if (offsetIndex == 1) { /* ignore */
+                int64_t utcSecond;
                 int offset_sec;
-                if (ti_tz_local_to_utc(tz_id, local_sec, dis_idx, &utc_sec, &offset_sec) < 0)
-                    return ctx->ThrowRangeError("multiple instants found");
-                ts.secs = utc_sec;
-                ts.nsecs = (uint32_t)local_nsec;
+                if (tiTimeZoneLocalToUtc(timeZoneId, localSecond, disIndex, &utcSecond, &offset_sec) < 0)
+                    return context->ThrowRangeError("multiple instants found");
+                ts.secs = utcSecond;
+                ts.nsecs = (uint32_t)localNanosecond;
             } else { /* prefer / reject */
-                int64_t cand1_utc, cand2_utc;
-                int cand1_off, cand2_off;
-                if (ti_tz_local_to_utc(tz_id, local_sec, 0, &cand1_utc, &cand1_off) < 0)
-                    return ctx->ThrowRangeError("multiple instants found");
-                if (ti_tz_local_to_utc(tz_id, local_sec, 1, &cand2_utc, &cand2_off) < 0)
-                    return ctx->ThrowRangeError("multiple instants found");
+                int64_t cand1Utc, cand2Utc;
+                int cand1Off, cand2Off;
+                if (tiTimeZoneLocalToUtc(timeZoneId, localSecond, 0, &cand1Utc, &cand1Off) < 0)
+                    return context->ThrowRangeError("multiple instants found");
+                if (tiTimeZoneLocalToUtc(timeZoneId, localSecond, 1, &cand2Utc, &cand2Off) < 0)
+                    return context->ThrowRangeError("multiple instants found");
                 {
-                    int64_t cand1_off_ns = (int64_t)cand1_off * 1000000000LL;
-                    int64_t cand2_off_ns = (int64_t)cand2_off * 1000000000LL;
-                    int64_t utc_sec;
+                    int64_t cand1OffNanoseconds = (int64_t)cand1Off * 1000000000LL;
+                    int64_t cand2OffNanoseconds = (int64_t)cand2Off * 1000000000LL;
+                    int64_t utcSecond;
                     int offset_sec;
-                    if (parsed_offset_ns == cand1_off_ns) {
-                        utc_sec = cand1_utc;
-                        offset_sec = cand1_off;
-                    } else if (parsed_offset_ns == cand2_off_ns) {
-                        utc_sec = cand2_utc;
-                        offset_sec = cand2_off;
-                    } else if (offset_idx == 3) { /* reject: no match */
-                        return ctx->ThrowRangeError("offset does not match time zone");
+                    if (parsedOffsetNanoseconds == cand1OffNanoseconds) {
+                        utcSecond = cand1Utc;
+                        offset_sec = cand1Off;
+                    } else if (parsedOffsetNanoseconds == cand2OffNanoseconds) {
+                        utcSecond = cand2Utc;
+                        offset_sec = cand2Off;
+                    } else if (offsetIndex == 3) { /* reject: no match */
+                        return context->ThrowRangeError("offset does not match time zone");
                     } else { /* prefer: fallback to disambiguation */
-                        if (ti_tz_local_to_utc(tz_id, local_sec, dis_idx, &utc_sec, &offset_sec) < 0)
-                            return ctx->ThrowRangeError("multiple instants found");
+                        if (tiTimeZoneLocalToUtc(timeZoneId, localSecond, disIndex, &utcSecond, &offset_sec) < 0)
+                            return context->ThrowRangeError("multiple instants found");
                     }
-                    ts.secs = utc_sec;
-                    ts.nsecs = (uint32_t)local_nsec;
+                    ts.secs = utcSecond;
+                    ts.nsecs = (uint32_t)localNanosecond;
                 }
             }
         } else {
-            int64_t offset_ns = 0;
-            int ret = ti_parse_temporal_timezone_string(s->timeZone, &offset_ns);
-            if (ret < 0)
-                return ctx->ThrowRangeError("invalid timeZone");
-            if (offset_idx == 0)
-                offset_ns = parsed_offset_ns;
+            int64_t offsetNanoseconds = 0;
+            int returnValue = tiParseTemporalTimezoneString(s->timeZone, &offsetNanoseconds);
+            if (returnValue < 0)
+                return context->ThrowRangeError("invalid timeZone");
+            if (offsetIndex == 0)
+                offsetNanoseconds = parsedOffsetNanoseconds;
             {
-                int64_t offset_sec = offset_ns / 1000000000LL;
-                int offset_nsec = (int)(offset_ns % 1000000000LL);
-                ts.secs = local_sec - offset_sec;
+                int64_t offset_sec = offsetNanoseconds / 1000000000LL;
+                int offsetNanosecond = (int)(offsetNanoseconds % 1000000000LL);
+                ts.secs = localSecond - offset_sec;
                 {
-                    int new_nsec = local_nsec - offset_nsec;
-                    if (new_nsec < 0) {
-                        new_nsec += 1000000000;
+                    int newNanosecond = localNanosecond - offsetNanosecond;
+                    if (newNanosecond < 0) {
+                        newNanosecond += 1000000000;
                         ts.secs -= 1;
-                    } else if (new_nsec >= 1000000000) {
-                        new_nsec -= 1000000000;
+                    } else if (newNanosecond >= 1000000000) {
+                        newNanosecond -= 1000000000;
                         ts.secs += 1;
                     }
-                    ts.nsecs = (uint32_t)new_nsec;
+                    ts.nsecs = (uint32_t)newNanosecond;
                 }
             }
         }
     }
-    return js_create_zoneddatetime(ctx, &ts, s->timeZone, s->calendar);
+    return jsCreateZoneddatetime(context, &ts, s->timeZone, s->calendar);
 }
 
-static JSValue js_zoneddatetime_withPlainTime(JSContext *ctx, JSValueConst this_val,
-                                               int argc, JSValueConst *argv)
+static JSValue js_zoneddatetime_withPlainTime(JSContext *context, JSValueConst thisValue,
+                                               int argumentCount, JSValueConst *argumentValues)
 {
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
     int64_t year;
     int month, day;
     JSTimeSpec ts;
     JSPlainTimeData *pt;
-    JSValue pt_val;
-    int has_plainTime = (argc >= 1 && !JS_IsUndefined(argv[0]));
+    JSValue plainTimeValue;
+    int has_plainTime = (argumentCount >= 1 && !JS_IsUndefined(argumentValues[0]));
     if (!s)
         return JS_EXCEPTION;
     /* Extract local ISO date from the ZDT */
     {
         int64_t offset_sec = 0;
-        int tz_id = ti_tz_find_id(s->timeZone);
-        if (tz_id >= 0) {
-            offset_sec = ti_tz_offset_at_sec(tz_id, s->ts.secs);
+        int timeZoneId = tiTimeZoneFindId(s->timeZone);
+        if (timeZoneId >= 0) {
+            offset_sec = tiTimeZoneOffsetAtSecond(timeZoneId, s->ts.secs);
         } else {
-            int64_t offset_ns = 0;
-            int ret = ti_parse_temporal_timezone_string(s->timeZone, &offset_ns);
-            if (ret < 0)
-                return ctx->ThrowRangeError("invalid timeZone");
-            offset_sec = offset_ns / 1000000000LL;
+            int64_t offsetNanoseconds = 0;
+            int returnValue = tiParseTemporalTimezoneString(s->timeZone, &offsetNanoseconds);
+            if (returnValue < 0)
+                return context->ThrowRangeError("invalid timeZone");
+            offset_sec = offsetNanoseconds / 1000000000LL;
         }
         {
-            int64_t local_sec = s->ts.secs + offset_sec;
+            int64_t localSecond = s->ts.secs + offset_sec;
             int h = 0, m = 0, sec = 0;
-            ti_epoch_sec_to_date(local_sec, &year, &month, &day, &h, &m, &sec);
+            tiEpochSecondToDate(localSecond, &year, &month, &day, &h, &m, &sec);
         }
     }
     /* Get time from argument, default to midnight */
     if (has_plainTime) {
-        pt_val = js_plaintime_from(ctx, JS_UNDEFINED, 1, argv);
+        plainTimeValue = jsPlaintimeFrom(context, JS_UNDEFINED, 1, argumentValues);
     } else {
-        JSPlainTimeData tmp = {0};
-        pt_val = js_create_plaintime(ctx, &tmp);
+        JSPlainTimeData temporary = {0};
+        plainTimeValue = jsCreatePlaintime(context, &temporary);
     }
-    if (JS_IsException(pt_val))
-        return pt_val;
-    pt = (JSPlainTimeData*)JS_GetOpaque(pt_val, js_plaintime_class_id);
+    if (JS_IsException(plainTimeValue))
+        return plainTimeValue;
+    pt = (JSPlainTimeData*)JS_GetOpaque(plainTimeValue, jsPlaintimeClassId);
     if (!pt) {
-        ctx->FreeValue(pt_val);
-        return ctx->ThrowTypeError("invalid PlainTime");
+        context->FreeValue(plainTimeValue);
+        return context->ThrowTypeError("invalid PlainTime");
     }
     {
-        int64_t days = pdt_to_ordinal_days((int)year, month, day);
-        int64_t local_sec = (days - 719162) * 86400LL + pt->hour * 3600LL + pt->minute * 60LL + pt->second;
-        int local_nsec = pt->millisecond * 1000000 + pt->microsecond * 1000 + pt->nanosecond;
-        int tz_id = ti_tz_find_id(s->timeZone);
-        if (tz_id >= 0) {
+        int64_t days = plainDateTimeToOrdinalDays((int)year, month, day);
+        int64_t localSecond = (days - 719162) * 86400LL + pt->hour * 3600LL + pt->minute * 60LL + pt->second;
+        int localNanosecond = pt->millisecond * 1000000 + pt->microsecond * 1000 + pt->nanosecond;
+        int timeZoneId = tiTimeZoneFindId(s->timeZone);
+        if (timeZoneId >= 0) {
             if (has_plainTime) {
                 /* withPlainTime(plainTime): use compatible disambiguation */
-                int64_t utc_sec;
+                int64_t utcSecond;
                 int offset_sec;
-                if (ti_tz_local_to_utc(tz_id, local_sec, 2, &utc_sec, &offset_sec) < 0)
-                    return ctx->ThrowRangeError("multiple instants found");
-                ts.secs = utc_sec;
-                ts.nsecs = (uint32_t)local_nsec;
+                if (tiTimeZoneLocalToUtc(timeZoneId, localSecond, 2, &utcSecond, &offset_sec) < 0)
+                    return context->ThrowRangeError("multiple instants found");
+                ts.secs = utcSecond;
+                ts.nsecs = (uint32_t)localNanosecond;
             } else {
                 /* withPlainTime(): use GetStartOfDay semantics */
-                int64_t utc_sec = ti_get_start_of_day_sec(tz_id, local_sec);
-                ts.secs = utc_sec;
-                ts.nsecs = (uint32_t)local_nsec;
+                int64_t utcSecond = tiGetStartOfDaySecond(timeZoneId, localSecond);
+                ts.secs = utcSecond;
+                ts.nsecs = (uint32_t)localNanosecond;
             }
         } else {
-            int64_t offset_ns = 0;
-            int ret = ti_parse_temporal_timezone_string(s->timeZone, &offset_ns);
-            if (ret < 0)
-                return ctx->ThrowRangeError("invalid timeZone");
+            int64_t offsetNanoseconds = 0;
+            int returnValue = tiParseTemporalTimezoneString(s->timeZone, &offsetNanoseconds);
+            if (returnValue < 0)
+                return context->ThrowRangeError("invalid timeZone");
             {
-                int64_t offset_sec = offset_ns / 1000000000LL;
-                int offset_nsec = (int)(offset_ns % 1000000000LL);
-                ts.secs = local_sec - offset_sec;
+                int64_t offset_sec = offsetNanoseconds / 1000000000LL;
+                int offsetNanosecond = (int)(offsetNanoseconds % 1000000000LL);
+                ts.secs = localSecond - offset_sec;
                 {
-                    int new_nsec = local_nsec - offset_nsec;
-                    if (new_nsec < 0) {
-                        new_nsec += 1000000000;
+                    int newNanosecond = localNanosecond - offsetNanosecond;
+                    if (newNanosecond < 0) {
+                        newNanosecond += 1000000000;
                         ts.secs -= 1;
-                    } else if (new_nsec >= 1000000000) {
-                        new_nsec -= 1000000000;
+                    } else if (newNanosecond >= 1000000000) {
+                        newNanosecond -= 1000000000;
                         ts.secs += 1;
                     }
-                    ts.nsecs = (uint32_t)new_nsec;
+                    ts.nsecs = (uint32_t)newNanosecond;
                 }
             }
         }
     }
-    ctx->FreeValue(pt_val);
-    return js_create_zoneddatetime(ctx, &ts, s->timeZone, s->calendar);
+    context->FreeValue(plainTimeValue);
+    return jsCreateZoneddatetime(context, &ts, s->timeZone, s->calendar);
 }
 
 /* equals */
-static JSValue js_zoneddatetime_equals(JSContext *ctx, JSValueConst this_val,
-                                        int argc, JSValueConst *argv)
+static JSValue jsZoneddatetimeEquals(JSContext *context, JSValueConst thisValue,
+                                        int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
+    (void)argumentCount;
     JSZonedDateTimeData *s, *other;
-    JSValue other_val;
-    s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
+    JSValue otherValue;
+    s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
     if (!s)
         return JS_EXCEPTION;
-    other_val = js_zoneddatetime_from(ctx, JS_UNDEFINED, 1, argv);
-    if (JS_IsException(other_val))
+    otherValue = jsZoneddatetimeFrom(context, JS_UNDEFINED, 1, argumentValues);
+    if (JS_IsException(otherValue))
         return JS_EXCEPTION;
-    other = (JSZonedDateTimeData*)JS_GetOpaque(other_val, js_zoneddatetime_class_id);
+    other = (JSZonedDateTimeData*)JS_GetOpaque(otherValue, jsZoneddatetimeClassId);
     if (!other) {
-        ctx->FreeValue(other_val);
-        return ctx->NewBool(0);
+        context->FreeValue(otherValue);
+        return context->NewBool(0);
     }
     if (s->ts.secs != other->ts.secs || s->ts.nsecs != other->ts.nsecs ||
-        !ti_timezones_are_equal(s->timeZone, other->timeZone) || s->calendar != other->calendar) {
-        ctx->FreeValue(other_val);
-        return ctx->NewBool(0);
+        !tiTimezonesAreEqual(s->timeZone, other->timeZone) || s->calendar != other->calendar) {
+        context->FreeValue(otherValue);
+        return context->NewBool(0);
     }
-    ctx->FreeValue(other_val);
-    return ctx->NewBool(1);
+    context->FreeValue(otherValue);
+    return context->NewBool(1);
 }
 
 /* toString - minimal ISO format */
-static JSValue js_zoneddatetime_toString(JSContext *ctx, JSValueConst this_val,
-                                          int argc, JSValueConst *argv)
+static JSValue js_zoneddatetime_toString(JSContext *context, JSValueConst thisValue,
+                                          int argumentCount, JSValueConst *argumentValues)
 {
     JSZonedDateTimeData *s;
-    char buf[256];
-    int pos = 0;
-    int64_t year, local_sec;
+    char buffer[256];
+    int position = 0;
+    int64_t year, localSecond;
     int month, day, hour, minute, second;
-    int frac_ms, frac_us, frac_ns;
-    int64_t offset_ns = 0;
+    int fracMilliseconds, fracMicroseconds, fracNanoseconds;
+    int64_t offsetNanoseconds = 0;
     int offset_sec;
     int calendarName = 0; /* 0=auto (no annotation for ISO), 1=always, 2=critical */
     int timeZoneName = 0; /* 0=auto, 1=never, 2=critical */
-    int offset_opt = 0;   /* 0=auto, 1=never */
+    int offsetOpt = 0;   /* 0=auto, 1=never */
     int precision_type = -1; /* -1=auto, 0=second, 1-9=digits, 10=minute, 11=second, 12=ms, 13=us, 14=ns */
-    int fsd_is_auto = 1;
-    int fsd_value = 0;
+    int fsdIsAuto = 1;
+    int fsdValue = 0;
     TIUnit smallestUnit = TI_UNIT_INVALID;
     int has_smallestUnit = 0;
-    TIRoundingMode rounding_mode = ROUND_TRUNC;
-    if (argc >= 1 && ti_validate_options_object(ctx, argv[0]) < 0)
+    TIRoundingMode roundingMode = ROUND_TRUNC;
+    if (argumentCount >= 1 && tiValidateOptionsObject(context, argumentValues[0]) < 0)
         return JS_EXCEPTION;
-    s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
+    s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
     if (!s)
         return JS_EXCEPTION;
     /* Parse options first */
-    if (argc >= 1 && JS_IsObject(argv[0])) {
+    if (argumentCount >= 1 && JS_IsObject(argumentValues[0])) {
         /* Step 1: calendarName */
-        if (ti_get_calendar_name_option(ctx, argv[0], &calendarName) < 0)
+        if (tiGetCalendarNameOption(context, argumentValues[0], &calendarName) < 0)
             return JS_EXCEPTION;
         /* Step 2: fractionalSecondDigits */
         {
-            int fsd = ti_get_fractional_second_digits_option(ctx, argv[0], &fsd_value);
+            int fsd = tiGetFractionalSecondDigitsOption(context, argumentValues[0], &fsdValue);
             if (fsd < 0)
                 return JS_EXCEPTION;
-            if (fsd_value != -1)
-                fsd_is_auto = 0;
+            if (fsdValue != -1)
+                fsdIsAuto = 0;
         }
         /* Step 3: offset */
         {
-            JSValue v = ctx->GetPropertyStr(argv[0], CSTR("offset"));
+            JSValue v = context->GetPropertyStr(argumentValues[0], CSTR("offset"));
             if (!JS_IsUndefined(v)) {
-                size_t len;
-                const char *str = ctx->ToCStringLen(&len, v);
+                size_t length;
+                const char *str = context->ToCStringLen(&length, v);
                 if (!str) {
-                    ctx->FreeValue(v);
+                    context->FreeValue(v);
                     return JS_EXCEPTION;
                 }
-                if (len == strlen(str) && !strcmp(str, "never")) {
-                    offset_opt = 1;
-                } else if (len == strlen(str) && !strcmp(str, "auto")) {
-                    offset_opt = 0;
+                if (length == strlen(str) && !strcmp(str, "never")) {
+                    offsetOpt = 1;
+                } else if (length == strlen(str) && !strcmp(str, "auto")) {
+                    offsetOpt = 0;
                 } else {
-                    ctx->FreeCString(str);
-                    ctx->FreeValue(v);
-                    return ctx->ThrowRangeError("invalid offset");
+                    context->FreeCString(str);
+                    context->FreeValue(v);
+                    return context->ThrowRangeError("invalid offset");
                 }
-                ctx->FreeCString(str);
+                context->FreeCString(str);
             }
-            ctx->FreeValue(v);
+            context->FreeValue(v);
         }
         /* Step 4: roundingMode */
         {
             TIRoundingMode mode;
-            if (ti_get_rounding_mode_option_default(ctx, argv[0], &mode, ROUND_TRUNC) < 0)
+            if (tiGetRoundingModeOptionDefault(context, argumentValues[0], &mode, ROUND_TRUNC) < 0)
                 return JS_EXCEPTION;
-            rounding_mode = mode;
+            roundingMode = mode;
         }
         /* Step 5: smallestUnit */
         {
             TIUnit unit;
-            if (ti_parse_unit_option(ctx, argv[0], CSTR("smallestUnit"), &unit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0)
+            if (tiParseUnitOption(context, argumentValues[0], CSTR("smallestUnit"), &unit, TI_UNIT_OPT_ALLOW_UNDEFINED, TI_UNIT_INVALID) < 0)
                 return JS_EXCEPTION;
             if (unit != TI_UNIT_INVALID) {
                 smallestUnit = unit;
@@ -2222,115 +2222,115 @@ static JSValue js_zoneddatetime_toString(JSContext *ctx, JSValueConst this_val,
         }
         /* Step 6: timeZoneName */
         {
-            JSValue v = ctx->GetPropertyStr(argv[0], CSTR("timeZoneName"));
+            JSValue v = context->GetPropertyStr(argumentValues[0], CSTR("timeZoneName"));
             if (!JS_IsUndefined(v)) {
-                size_t len;
-                const char *str = ctx->ToCStringLen(&len, v);
+                size_t length;
+                const char *str = context->ToCStringLen(&length, v);
                 if (!str) {
-                    ctx->FreeValue(v);
+                    context->FreeValue(v);
                     return JS_EXCEPTION;
                 }
-                if (len == strlen(str) && !strcmp(str, "never")) {
+                if (length == strlen(str) && !strcmp(str, "never")) {
                     timeZoneName = 1;
-                } else if (len == strlen(str) && !strcmp(str, "auto")) {
+                } else if (length == strlen(str) && !strcmp(str, "auto")) {
                     timeZoneName = 0;
-                } else if (len == strlen(str) && !strcmp(str, "critical")) {
+                } else if (length == strlen(str) && !strcmp(str, "critical")) {
                     timeZoneName = 2;
                 } else {
-                    ctx->FreeCString(str);
-                    ctx->FreeValue(v);
-                    return ctx->ThrowRangeError("invalid timeZoneName");
+                    context->FreeCString(str);
+                    context->FreeValue(v);
+                    return context->ThrowRangeError("invalid timeZoneName");
                 }
-                ctx->FreeCString(str);
+                context->FreeCString(str);
             }
-            ctx->FreeValue(v);
+            context->FreeValue(v);
         }
     }
     /* Validation */
     if (has_smallestUnit && (smallestUnit == TI_UNIT_INVALID || smallestUnit < TI_UNIT_MINUTE || smallestUnit > TI_UNIT_NANOSECOND))
-        return ctx->ThrowRangeError("invalid smallestUnit");
+        return context->ThrowRangeError("invalid smallestUnit");
     /* Determine precision */
     if (has_smallestUnit) {
-        precision_type = ti_precision_from_smallest_unit(smallestUnit);
-    } else if (!fsd_is_auto) {
-        precision_type = fsd_value;
+        precision_type = tiPrecisionFromSmallestUnit(smallestUnit);
+    } else if (!fsdIsAuto) {
+        precision_type = fsdValue;
     } else {
         precision_type = -1; /* auto */
     }
     /* Apply rounding to UTC instant, then compute local time */
     {
-        js_int128_t total_ns = ti_timespec_to_ns(&s->ts);
-        js_int128_t increment_ns = 1;
-        int64_t rounded_sec;
-        int rounded_nsec;
+        jsInt128T totalNanoseconds = tiTimespecToNanoseconds(&s->ts);
+        jsInt128T incrementNanoseconds = 1;
+        int64_t roundedSecond;
+        int roundedNanosecond;
         if (precision_type == 10)
-            increment_ns = 60000000000LL;
+            incrementNanoseconds = 60000000000LL;
         else if (precision_type == 11)
-            increment_ns = 1000000000LL;
+            incrementNanoseconds = 1000000000LL;
         else if (precision_type == 12)
-            increment_ns = 1000000LL;
+            incrementNanoseconds = 1000000LL;
         else if (precision_type == 13)
-            increment_ns = 1000LL;
+            incrementNanoseconds = 1000LL;
         else if (precision_type == 14)
-            increment_ns = 1LL;
+            incrementNanoseconds = 1LL;
         else if (precision_type == 0)
-            increment_ns = 1000000000LL;
+            incrementNanoseconds = 1000000000LL;
         else if (precision_type >= 1 && precision_type <= 9)
-            increment_ns = (js_int128_t)pow(10, 9 - precision_type);
-        if (increment_ns > 1 || precision_type == 0) {
-            total_ns = ti_round_to_increment_as_if_positive128(total_ns, increment_ns, rounding_mode);
+            incrementNanoseconds = (jsInt128T)pow(10, 9 - precision_type);
+        if (incrementNanoseconds > 1 || precision_type == 0) {
+            totalNanoseconds = tiRoundToIncrementAsIfPositive128(totalNanoseconds, incrementNanoseconds, roundingMode);
         }
-        rounded_sec = (int64_t)(total_ns / 1000000000LL);
-        rounded_nsec = (int)(total_ns % 1000000000LL);
-        if (rounded_nsec < 0) {
-            rounded_nsec += 1000000000;
-            rounded_sec--;
+        roundedSecond = (int64_t)(totalNanoseconds / 1000000000LL);
+        roundedNanosecond = (int)(totalNanoseconds % 1000000000LL);
+        if (roundedNanosecond < 0) {
+            roundedNanosecond += 1000000000;
+            roundedSecond--;
         }
         /* Compute offset at rounded UTC time */
         {
-            int tz_id = ti_tz_find_id(s->timeZone);
-            if (tz_id >= 0) {
-                offset_sec = ti_tz_offset_at_sec(tz_id, rounded_sec);
+            int timeZoneId = tiTimeZoneFindId(s->timeZone);
+            if (timeZoneId >= 0) {
+                offset_sec = tiTimeZoneOffsetAtSecond(timeZoneId, roundedSecond);
             } else {
-                int ret = ti_parse_temporal_timezone_string(s->timeZone, &offset_ns);
-                if (ret != 0)
-                    return ctx->ThrowRangeError("unsupported time zone");
-                offset_sec = (int)(offset_ns / 1000000000LL);
+                int returnValue = tiParseTemporalTimezoneString(s->timeZone, &offsetNanoseconds);
+                if (returnValue != 0)
+                    return context->ThrowRangeError("unsupported time zone");
+                offset_sec = (int)(offsetNanoseconds / 1000000000LL);
             }
         }
-        local_sec = rounded_sec + offset_sec;
+        localSecond = roundedSecond + offset_sec;
         /* Handle nanosecond carry */
         {
-            int64_t nsec = rounded_nsec;
+            int64_t nsec = roundedNanosecond;
             if (nsec < 0) {
                 nsec += 1000000000LL;
-                local_sec--;
+                localSecond--;
             } else if (nsec >= 1000000000LL) {
                 nsec -= 1000000000LL;
-                local_sec++;
+                localSecond++;
             }
-            frac_ms = (int)(nsec / 1000000);
-            frac_us = (int)((nsec / 1000) % 1000);
-            frac_ns = (int)(nsec % 1000);
+            fracMilliseconds = (int)(nsec / 1000000);
+            fracMicroseconds = (int)((nsec / 1000) % 1000);
+            fracNanoseconds = (int)(nsec % 1000);
         }
-        ti_epoch_sec_to_date(local_sec, &year, &month, &day, &hour, &minute, &second);
+        tiEpochSecondToDate(localSecond, &year, &month, &day, &hour, &minute, &second);
     }
     /* Format date */
     if (year < 0)
-        pos += snprintf(buf + pos, sizeof(buf) - (size_t)pos, "-%06d-%02d-%02d",
+        position += snprintf(buffer + position, sizeof(buffer) - (size_t)position, "-%06d-%02d-%02d",
                         (int)(-year), month, day);
     else if (year >= 10000)
-        pos += snprintf(buf + pos, sizeof(buf) - (size_t)pos, "+%06d-%02d-%02d",
+        position += snprintf(buffer + position, sizeof(buffer) - (size_t)position, "+%06d-%02d-%02d",
                         (int)year, month, day);
     else
-        pos += snprintf(buf + pos, sizeof(buf) - (size_t)pos, "%04d-%02d-%02d",
+        position += snprintf(buffer + position, sizeof(buffer) - (size_t)position, "%04d-%02d-%02d",
                         (int)year, month, day);
     /* Format time */
     if (precision_type == 10)
-        pos += snprintf(buf + pos, sizeof(buf) - (size_t)pos, "T%02d:%02d",
+        position += snprintf(buffer + position, sizeof(buffer) - (size_t)position, "T%02d:%02d",
                         hour, minute);
     else
-        pos += snprintf(buf + pos, sizeof(buf) - (size_t)pos, "T%02d:%02d:%02d",
+        position += snprintf(buffer + position, sizeof(buffer) - (size_t)position, "T%02d:%02d:%02d",
                         hour, minute, second);
     /* Format fractional seconds */
     if (precision_type == 10) {
@@ -2340,17 +2340,17 @@ static JSValue js_zoneddatetime_toString(JSContext *ctx, JSValueConst this_val,
     } else if (precision_type >= 1 && precision_type <= 9) {
         char frac[16];
         (void)snprintf(frac, sizeof(frac), "%09d",
-                       frac_ms * 1000000 + frac_us * 1000 + frac_ns);
+                       fracMilliseconds * 1000000 + fracMicroseconds * 1000 + fracNanoseconds);
         frac[precision_type] = '\0';
-        pos += snprintf(buf + pos, sizeof(buf) - (size_t)pos, ".%s", frac);
-    } else if (precision_type == -1 && (frac_ms != 0 || frac_us != 0 || frac_ns != 0)) {
+        position += snprintf(buffer + position, sizeof(buffer) - (size_t)position, ".%s", frac);
+    } else if (precision_type == -1 && (fracMilliseconds != 0 || fracMicroseconds != 0 || fracNanoseconds != 0)) {
         char frac[16];
-        int frac_len = snprintf(frac, sizeof(frac), "%03d%03d%03d", frac_ms, frac_us, frac_ns);
-        while (frac_len > 0 && frac[frac_len - 1] == '0')
-            frac_len--;
-        frac[frac_len] = '\0';
-        if (frac_len > 0)
-            pos += snprintf(buf + pos, sizeof(buf) - (size_t)pos, ".%s", frac);
+        int fracLength = snprintf(frac, sizeof(frac), "%03d%03d%03d", fracMilliseconds, fracMicroseconds, fracNanoseconds);
+        while (fracLength > 0 && frac[fracLength - 1] == '0')
+            fracLength--;
+        frac[fracLength] = '\0';
+        if (fracLength > 0)
+            position += snprintf(buffer + position, sizeof(buffer) - (size_t)position, ".%s", frac);
     } else if (precision_type >= 11) {
         int digits = 0;
         if (precision_type == 11) digits = 0;
@@ -2358,272 +2358,272 @@ static JSValue js_zoneddatetime_toString(JSContext *ctx, JSValueConst this_val,
         else if (precision_type == 13) digits = 6;
         else if (precision_type == 14) digits = 9;
         if (digits > 0) {
-            char fmt[8];
-            snprintf(fmt, sizeof(fmt), "%%0%dd", digits);
-            int frac_val = 0;
-            if (digits == 3) frac_val = frac_ms;
-            else if (digits == 6) frac_val = frac_ms * 1000 + frac_us;
-            else if (digits == 9) frac_val = frac_ms * 1000000 + frac_us * 1000 + frac_ns;
-            pos += snprintf(buf + pos, sizeof(buf) - (size_t)pos, ".");
-            pos += snprintf(buf + pos, sizeof(buf) - (size_t)pos, fmt, frac_val);
+            char format[8];
+            snprintf(format, sizeof(format), "%%0%dd", digits);
+            int fracValue = 0;
+            if (digits == 3) fracValue = fracMilliseconds;
+            else if (digits == 6) fracValue = fracMilliseconds * 1000 + fracMicroseconds;
+            else if (digits == 9) fracValue = fracMilliseconds * 1000000 + fracMicroseconds * 1000 + fracNanoseconds;
+            position += snprintf(buffer + position, sizeof(buffer) - (size_t)position, ".");
+            position += snprintf(buffer + position, sizeof(buffer) - (size_t)position, format, fracValue);
         }
     }
     /* Format timezone offset */
-    if (offset_opt == 0) {
-        int offset_min = offset_sec / 60;
+    if (offsetOpt == 0) {
+        int offsetMinimum = offset_sec / 60;
         /* Round to nearest minute (half-expand away from zero) */
         {
             int rem = offset_sec % 60;
             if (offset_sec >= 0) {
-                if (rem >= 30) offset_min++;
+                if (rem >= 30) offsetMinimum++;
             } else {
-                if (rem <= -30) offset_min--;
+                if (rem <= -30) offsetMinimum--;
             }
         }
-        int offset_abs = offset_min >= 0 ? offset_min : -offset_min;
-        int offset_h = offset_abs / 60;
-        int offset_m = offset_abs % 60;
-        pos += snprintf(buf + pos, sizeof(buf) - (size_t)pos, "%c%02d:%02d",
-                        offset_min >= 0 ? '+' : '-', offset_h, offset_m);
+        int offsetAbs = offsetMinimum >= 0 ? offsetMinimum : -offsetMinimum;
+        int offsetH = offsetAbs / 60;
+        int offsetM = offsetAbs % 60;
+        position += snprintf(buffer + position, sizeof(buffer) - (size_t)position, "%c%02d:%02d",
+                        offsetMinimum >= 0 ? '+' : '-', offsetH, offsetM);
     }
     /* Format timezone name */
     if (timeZoneName != 1) {
         if (timeZoneName == 2)
-            pos += snprintf(buf + pos, sizeof(buf) - (size_t)pos, "[!%s]", s->timeZone);
+            position += snprintf(buffer + position, sizeof(buffer) - (size_t)position, "[!%s]", s->timeZone);
         else
-            pos += snprintf(buf + pos, sizeof(buf) - (size_t)pos, "[%s]", s->timeZone);
+            position += snprintf(buffer + position, sizeof(buffer) - (size_t)position, "[%s]", s->timeZone);
     }
     /* Calendar annotation */
     if (calendarName == 1 || calendarName == 2 || (calendarName == 0 && s->calendar != CAL_ISO8601)) {
-        const char *cal_str = ti_calendar_enum_to_string(s->calendar);
-        if (cal_str) {
+        const char *calendarString = tiCalendarEnumToString(s->calendar);
+        if (calendarString) {
             if (calendarName == 2)
-                pos += snprintf(buf + pos, sizeof(buf) - (size_t)pos, "[!u-ca=%s]", cal_str);
+                position += snprintf(buffer + position, sizeof(buffer) - (size_t)position, "[!u-ca=%s]", calendarString);
             else
-                pos += snprintf(buf + pos, sizeof(buf) - (size_t)pos, "[u-ca=%s]", cal_str);
+                position += snprintf(buffer + position, sizeof(buffer) - (size_t)position, "[u-ca=%s]", calendarString);
         }
     }
-    return ctx->NewString(CString::FromArray(buf));
+    return context->NewString(CString::FromArray(buffer));
 }
 
-static JSValue js_zoneddatetime_toJSON(JSContext *ctx, JSValueConst this_val,
-                                        int argc, JSValueConst *argv)
+static JSValue js_zoneddatetime_toJSON(JSContext *context, JSValueConst thisValue,
+                                        int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    (void)argv;
-    return js_zoneddatetime_toString(ctx, this_val, 0, NULL);
+    (void)argumentCount;
+    (void)argumentValues;
+    return js_zoneddatetime_toString(context, thisValue, 0, NULL);
 }
 
-static JSValue js_zoneddatetime_toLocaleString(JSContext *ctx, JSValueConst this_val,
-                                                int argc, JSValueConst *argv)
+static JSValue js_zoneddatetime_toLocaleString(JSContext *context, JSValueConst thisValue,
+                                                int argumentCount, JSValueConst *argumentValues)
 {
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
-    JSValue ctor, dtf, method, ret;
-    JSValue new_argv[2];
-    JSValue date_val;
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
+    JSValue constructor, dtf, method, returnValue;
+    JSValue newArgumentValues[2];
+    JSValue dateValue;
     if (!s)
         return JS_EXCEPTION;
 
     /* timeZone option is not allowed in toLocaleString for ZonedDateTime */
-    if (argc > 1 && JS_IsObject(argv[1])) {
-        JSAtom tz_atom = ctx->NewAtom(CSTR("timeZone"));
-        int has_tz = ctx->HasProperty(argv[1], tz_atom);
-        ctx->FreeAtom(tz_atom);
-        if (has_tz > 0)
-            return ctx->ThrowTypeError("timeZone option disallowed");
-        if (has_tz < 0)
+    if (argumentCount > 1 && JS_IsObject(argumentValues[1])) {
+        JSAtom timeZoneAtom = context->NewAtom(CSTR("timeZone"));
+        int hasTimeZone = context->HasProperty(argumentValues[1], timeZoneAtom);
+        context->FreeAtom(timeZoneAtom);
+        if (hasTimeZone > 0)
+            return context->ThrowTypeError("timeZone option disallowed");
+        if (hasTimeZone < 0)
             return JS_EXCEPTION;
     }
 
-    ctor = ctx->GetContextValue(JS_INTL_CTOR_DATETIMEFORMAT);
-    if (JS_IsNull(ctor) || JS_IsUndefined(ctor)) {
-        ctx->FreeValue(ctor);
-        return js_zoneddatetime_toString(ctx, this_val, 0, NULL);
+    constructor = context->GetContextValue(JS_INTL_CTOR_DATETIMEFORMAT);
+    if (JS_IsNull(constructor) || JS_IsUndefined(constructor)) {
+        context->FreeValue(constructor);
+        return js_zoneddatetime_toString(context, thisValue, 0, NULL);
     }
 
-    new_argv[0] = argc >= 1 ? ctx->DupValue(argv[0]) : JS_UNDEFINED;
-    if (argc >= 2 && JS_IsObject(argv[1])) {
-        new_argv[1] = ctx->DupValue(argv[1]);
-    } else if (argc >= 2 && JS_IsUndefined(argv[1])) {
-        new_argv[1] = ctx->NewObject();
-    } else if (argc >= 2) {
+    newArgumentValues[0] = argumentCount >= 1 ? context->DupValue(argumentValues[0]) : JS_UNDEFINED;
+    if (argumentCount >= 2 && JS_IsObject(argumentValues[1])) {
+        newArgumentValues[1] = context->DupValue(argumentValues[1]);
+    } else if (argumentCount >= 2 && JS_IsUndefined(argumentValues[1])) {
+        newArgumentValues[1] = context->NewObject();
+    } else if (argumentCount >= 2) {
         /* Non-object, non-undefined options - let DateTimeFormat constructor throw */
-        new_argv[1] = ctx->DupValue(argv[1]);
+        newArgumentValues[1] = context->DupValue(argumentValues[1]);
     } else {
-        new_argv[1] = ctx->NewObject();
+        newArgumentValues[1] = context->NewObject();
     }
-    if (JS_IsException(new_argv[1])) {
-        ctx->FreeValue(new_argv[0]);
-        ctx->FreeValue(ctor);
-        return new_argv[1];
+    if (JS_IsException(newArgumentValues[1])) {
+        context->FreeValue(newArgumentValues[0]);
+        context->FreeValue(constructor);
+        return newArgumentValues[1];
     }
 
-    if (JS_IsObject(new_argv[1])) {
-        const char *canon_tz = ti_canonicalize_timezone_alias(s->timeZone);
-        JSValue tz_val = ctx->NewString(CString::FromNul(canon_tz, CSTRING_MAX_LEN));
-        int has_date, has_time;
-        if (JS_IsException(tz_val)) {
-            ctx->FreeValue(new_argv[0]);
-            ctx->FreeValue(new_argv[1]);
-            ctx->FreeValue(ctor);
-            return tz_val;
+    if (JS_IsObject(newArgumentValues[1])) {
+        const char *canonTimeZone = tiCanonicalizeTimezoneAlias(s->timeZone);
+        JSValue timeZoneValue = context->NewString(CString::FromNul(canonTimeZone, CSTRING_MAX_LEN));
+        int hasDate, hasTime;
+        if (JS_IsException(timeZoneValue)) {
+            context->FreeValue(newArgumentValues[0]);
+            context->FreeValue(newArgumentValues[1]);
+            context->FreeValue(constructor);
+            return timeZoneValue;
         }
-        ctx->SetPropertyStr(new_argv[1], CSTR("timeZone"), tz_val);
+        context->SetPropertyStr(newArgumentValues[1], CSTR("timeZone"), timeZoneValue);
         {
-            JSValue ds_val = ctx->GetPropertyStr(new_argv[1], CSTR("dateStyle"));
-            if (JS_IsException(ds_val)) {
-                ctx->FreeValue(ds_val);
-                ctx->FreeValue(new_argv[0]);
-                ctx->FreeValue(new_argv[1]);
-                ctx->FreeValue(ctor);
+            JSValue dsValue = context->GetPropertyStr(newArgumentValues[1], CSTR("dateStyle"));
+            if (JS_IsException(dsValue)) {
+                context->FreeValue(dsValue);
+                context->FreeValue(newArgumentValues[0]);
+                context->FreeValue(newArgumentValues[1]);
+                context->FreeValue(constructor);
                 return JS_EXCEPTION;
             }
-            JSValue ts_val = ctx->GetPropertyStr(new_argv[1], CSTR("timeStyle"));
-            if (JS_IsException(ts_val)) {
-                ctx->FreeValue(ds_val);
-                ctx->FreeValue(ts_val);
-                ctx->FreeValue(new_argv[0]);
-                ctx->FreeValue(new_argv[1]);
-                ctx->FreeValue(ctor);
+            JSValue tsValue = context->GetPropertyStr(newArgumentValues[1], CSTR("timeStyle"));
+            if (JS_IsException(tsValue)) {
+                context->FreeValue(dsValue);
+                context->FreeValue(tsValue);
+                context->FreeValue(newArgumentValues[0]);
+                context->FreeValue(newArgumentValues[1]);
+                context->FreeValue(constructor);
                 return JS_EXCEPTION;
             }
-            BOOL has_ds = !JS_IsUndefined(ds_val);
-            BOOL has_ts = !JS_IsUndefined(ts_val);
-            ctx->FreeValue(ds_val);
-            ctx->FreeValue(ts_val);
-            has_date = js_intl_options_has_date_fields(ctx, new_argv[1]);
-            has_time = js_intl_options_has_time_fields(ctx, new_argv[1]);
-            if (has_date < 0 || has_time < 0) {
-                ctx->FreeValue(new_argv[0]);
-                ctx->FreeValue(new_argv[1]);
-                ctx->FreeValue(ctor);
+            BOOL hasDs = !JS_IsUndefined(dsValue);
+            BOOL hasTs = !JS_IsUndefined(tsValue);
+            context->FreeValue(dsValue);
+            context->FreeValue(tsValue);
+            hasDate = jsIntlOptionsHasDateFields(context, newArgumentValues[1]);
+            hasTime = jsIntlOptionsHasTimeFields(context, newArgumentValues[1]);
+            if (hasDate < 0 || hasTime < 0) {
+                context->FreeValue(newArgumentValues[0]);
+                context->FreeValue(newArgumentValues[1]);
+                context->FreeValue(constructor);
                 return JS_EXCEPTION;
             }
-            if (!has_ds && !has_ts && !has_date && !has_time) {
-                ctx->DefinePropertyValueStr(new_argv[1], CSTR("year"),
-                                           ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
-                ctx->DefinePropertyValueStr(new_argv[1], CSTR("month"),
-                                           ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
-                ctx->DefinePropertyValueStr(new_argv[1], CSTR("day"),
-                                           ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
-                ctx->DefinePropertyValueStr(new_argv[1], CSTR("hour"),
-                                           ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
-                ctx->DefinePropertyValueStr(new_argv[1], CSTR("minute"),
-                                           ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
-                ctx->DefinePropertyValueStr(new_argv[1], CSTR("second"),
-                                           ctx->NewString(CSTR("numeric")), JS_PROP_C_W_E);
+            if (!hasDs && !hasTs && !hasDate && !hasTime) {
+                context->DefinePropertyValueStr(newArgumentValues[1], CSTR("year"),
+                                           context->NewString(CSTR("numeric")), JS_PROP_C_W_E);
+                context->DefinePropertyValueStr(newArgumentValues[1], CSTR("month"),
+                                           context->NewString(CSTR("numeric")), JS_PROP_C_W_E);
+                context->DefinePropertyValueStr(newArgumentValues[1], CSTR("day"),
+                                           context->NewString(CSTR("numeric")), JS_PROP_C_W_E);
+                context->DefinePropertyValueStr(newArgumentValues[1], CSTR("hour"),
+                                           context->NewString(CSTR("numeric")), JS_PROP_C_W_E);
+                context->DefinePropertyValueStr(newArgumentValues[1], CSTR("minute"),
+                                           context->NewString(CSTR("numeric")), JS_PROP_C_W_E);
+                context->DefinePropertyValueStr(newArgumentValues[1], CSTR("second"),
+                                           context->NewString(CSTR("numeric")), JS_PROP_C_W_E);
             }
-            if (!has_ds && !has_ts) {
-                JSAtom tzn_atom = ctx->NewAtom(CSTR("timeZoneName"));
-                int has_tzn = ctx->HasProperty(new_argv[1], tzn_atom);
-                ctx->FreeAtom(tzn_atom);
-                if (has_tzn <= 0) {
-                    ctx->DefinePropertyValueStr(new_argv[1], CSTR("timeZoneName"),
-                                               ctx->NewString(CSTR("short")), JS_PROP_C_W_E);
+            if (!hasDs && !hasTs) {
+                JSAtom tznAtom = context->NewAtom(CSTR("timeZoneName"));
+                int hasTzn = context->HasProperty(newArgumentValues[1], tznAtom);
+                context->FreeAtom(tznAtom);
+                if (hasTzn <= 0) {
+                    context->DefinePropertyValueStr(newArgumentValues[1], CSTR("timeZoneName"),
+                                               context->NewString(CSTR("short")), JS_PROP_C_W_E);
                 }
             }
         }
     }
 
-    dtf = ctx->CallConstructor(ctor, 2, new_argv);
-    ctx->FreeValue(ctor);
-    ctx->FreeValue(new_argv[0]);
-    ctx->FreeValue(new_argv[1]);
+    dtf = context->CallConstructor(constructor, 2, newArgumentValues);
+    context->FreeValue(constructor);
+    context->FreeValue(newArgumentValues[0]);
+    context->FreeValue(newArgumentValues[1]);
     if (JS_IsException(dtf))
         return dtf;
 
     /* Calendar mismatch check */
     {
-        JSValue resolved = ctx->GetPropertyStr(dtf, CSTR("resolvedOptions"));
+        JSValue resolved = context->GetPropertyStr(dtf, CSTR("resolvedOptions"));
         if (!JS_IsException(resolved)) {
-            JSValue opts = ctx->Call(resolved, dtf, 0, NULL);
-            ctx->FreeValue(resolved);
+            JSValue opts = context->Call(resolved, dtf, 0, NULL);
+            context->FreeValue(resolved);
             if (!JS_IsException(opts)) {
-                JSValue dtf_cal_val = ctx->GetPropertyStr(opts, CSTR("calendar"));
-                JSValue obj_cal_val = ctx->GetPropertyStr(this_val, CSTR("calendarId"));
-                ctx->FreeValue(opts);
-                if (!JS_IsException(dtf_cal_val) && !JS_IsException(obj_cal_val)) {
-                    const char *dtf_cal = ctx->ToCString(dtf_cal_val);
-                    const char *obj_cal = ctx->ToCString(obj_cal_val);
-                    if (dtf_cal && obj_cal && strcmp(obj_cal, "iso8601") != 0 &&
-                        strcmp(dtf_cal, "iso8601") != 0 && strcmp(obj_cal, dtf_cal) != 0) {
-                        ctx->FreeCString(dtf_cal);
-                        ctx->FreeCString(obj_cal);
-                        ctx->FreeValue(dtf_cal_val);
-                        ctx->FreeValue(obj_cal_val);
-                        ctx->FreeValue(dtf);
-                        return ctx->ThrowRangeError("calendar mismatch");
+                JSValue dateTimeFormatCalendarValue = context->GetPropertyStr(opts, CSTR("calendar"));
+                JSValue objectCalendarValue = context->GetPropertyStr(thisValue, CSTR("calendarId"));
+                context->FreeValue(opts);
+                if (!JS_IsException(dateTimeFormatCalendarValue) && !JS_IsException(objectCalendarValue)) {
+                    const char *dateTimeFormatCalendar = context->ToCString(dateTimeFormatCalendarValue);
+                    const char *objectCalendar = context->ToCString(objectCalendarValue);
+                    if (dateTimeFormatCalendar && objectCalendar && strcmp(objectCalendar, "iso8601") != 0 &&
+                        strcmp(dateTimeFormatCalendar, "iso8601") != 0 && strcmp(objectCalendar, dateTimeFormatCalendar) != 0) {
+                        context->FreeCString(dateTimeFormatCalendar);
+                        context->FreeCString(objectCalendar);
+                        context->FreeValue(dateTimeFormatCalendarValue);
+                        context->FreeValue(objectCalendarValue);
+                        context->FreeValue(dtf);
+                        return context->ThrowRangeError("calendar mismatch");
                     }
-                    ctx->FreeCString(dtf_cal);
-                    ctx->FreeCString(obj_cal);
+                    context->FreeCString(dateTimeFormatCalendar);
+                    context->FreeCString(objectCalendar);
                 }
-                ctx->FreeValue(dtf_cal_val);
-                ctx->FreeValue(obj_cal_val);
+                context->FreeValue(dateTimeFormatCalendarValue);
+                context->FreeValue(objectCalendarValue);
             }
         }
     }
 
     /* Format as epoch milliseconds to avoid dtf_check_temporal_overlap rejection */
-    date_val = ctx->NewFloat64(timespec_to_ms(&s->ts));
-    if (JS_IsException(date_val)) {
-        ctx->FreeValue(dtf);
-        return date_val;
+    dateValue = context->NewFloat64(timespecToMilliseconds(&s->ts));
+    if (JS_IsException(dateValue)) {
+        context->FreeValue(dtf);
+        return dateValue;
     }
 
-    method = ctx->GetPropertyStr(dtf, CSTR("format"));
+    method = context->GetPropertyStr(dtf, CSTR("format"));
     if (JS_IsException(method)) {
-        ctx->FreeValue(dtf);
-        ctx->FreeValue(date_val);
+        context->FreeValue(dtf);
+        context->FreeValue(dateValue);
         return method;
     }
 
-    ret = ctx->Call(method, dtf, 1, &date_val);
-    ctx->FreeValue(method);
-    ctx->FreeValue(dtf);
-    ctx->FreeValue(date_val);
-    return ret;
+    returnValue = context->Call(method, dtf, 1, &dateValue);
+    context->FreeValue(method);
+    context->FreeValue(dtf);
+    context->FreeValue(dateValue);
+    return returnValue;
 }
 
-static JSValue js_zoneddatetime_valueOf(JSContext *ctx, JSValueConst this_val,
-                                         int argc, JSValueConst *argv)
+static JSValue js_zoneddatetime_valueOf(JSContext *context, JSValueConst thisValue,
+                                         int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    (void)argv;
-    (void)this_val;
-    return ctx->ThrowTypeError("cannot compare Temporal.ZonedDateTime with < or >");
+    (void)argumentCount;
+    (void)argumentValues;
+    (void)thisValue;
+    return context->ThrowTypeError("cannot compare Temporal.ZonedDateTime with < or >");
 }
 
 /* toInstant */
-static JSValue js_zoneddatetime_toInstant(JSContext *ctx, JSValueConst this_val,
-                                           int argc, JSValueConst *argv)
+static JSValue js_zoneddatetime_toInstant(JSContext *context, JSValueConst thisValue,
+                                           int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    (void)argv;
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
+    (void)argumentCount;
+    (void)argumentValues;
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
     if (!s)
         return JS_EXCEPTION;
-    return js_create_instant(ctx, &s->ts);
+    return jsCreateInstant(context, &s->ts);
 }
 
-static JSValue js_zoneddatetime_add_subtract(JSContext *ctx, JSValueConst this_val,
-                                              int argc, JSValueConst *argv, int is_add)
+static JSValue jsZoneddatetimeAddSubtract(JSContext *context, JSValueConst thisValue,
+                                              int argumentCount, JSValueConst *argumentValues, int isAdd)
 {
-    JSZonedDateTimeData *s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
+    JSZonedDateTimeData *s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
     JSDurationData d = {0};
     int64_t year64;
     int year;
     int month, day, hour, minute, second, ms, us, ns;
-    int overflow_constrain = 1;
+    int overflowConstrain = 1;
     JSTimeSpec ts;
-    int sign = is_add ? 1 : -1;
+    int sign = isAdd ? 1 : -1;
     if (!s)
         return JS_EXCEPTION;
-    if (js_to_temporal_duration(ctx, argv[0], &d))
+    if (jsToTemporalDuration(context, argumentValues[0], &d))
         return JS_EXCEPTION;
-    if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+    if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
         return JS_EXCEPTION;
-    if (argc >= 2 && !JS_IsUndefined(argv[1])) {
-        if (ti_get_overflow_option(ctx, argv[1], &overflow_constrain) < 0)
+    if (argumentCount >= 2 && !JS_IsUndefined(argumentValues[1])) {
+        if (tiGetOverflowOption(context, argumentValues[1], &overflowConstrain) < 0)
             return JS_EXCEPTION;
     }
     /* Validate duration fields fit in int before casting */
@@ -2631,232 +2631,232 @@ static JSValue js_zoneddatetime_add_subtract(JSContext *ctx, JSValueConst this_v
         (int64_t)(int)d.months != d.months ||
         (int64_t)(int)d.weeks != d.weeks ||
         (int64_t)(int)d.days != d.days)
-        return ctx->ThrowRangeError("duration out of range");
+        return context->ThrowRangeError("duration out of range");
     /* Time-only path: exact instant arithmetic (AddInstant) per spec */
     if (d.years == 0 && d.months == 0 && d.weeks == 0 && d.days == 0) {
-        js_int128_t total_ns = ti_timespec_to_ns(&s->ts);
-        total_ns += sign * ti_duration_time_fields_to_ns(&d);
-        ti_ns_to_timespec(total_ns, &ts);
+        jsInt128T totalNanoseconds = tiTimespecToNanoseconds(&s->ts);
+        totalNanoseconds += sign * tiDurationTimeFieldsToNanoseconds(&d);
+        tiNanosecondsToTimespec(totalNanoseconds, &ts);
     } else {
         /* Date+time path per spec AddZonedDateTime */
         /* Get local ISO date/time from the UTC instant */
         {
-            int64_t local_sec = s->ts.secs;
-            int local_nsec = (int)s->ts.nsecs;
-            zdt_apply_timezone_offset(ctx, s, &local_sec, &local_nsec);
-            ti_epoch_sec_to_date(local_sec, &year64, &month, &day, &hour, &minute, &second);
-            ms = (int)(local_nsec / 1000000);
-            us = (int)((local_nsec / 1000) % 1000);
-            ns = (int)(local_nsec % 1000);
+            int64_t localSecond = s->ts.secs;
+            int localNanosecond = (int)s->ts.nsecs;
+            zonedDateTimeApplyTimezoneOffset(context, s, &localSecond, &localNanosecond);
+            tiEpochSecondToDate(localSecond, &year64, &month, &day, &hour, &minute, &second);
+            ms = (int)(localNanosecond / 1000000);
+            us = (int)((localNanosecond / 1000) % 1000);
+            ns = (int)(localNanosecond % 1000);
         }
         year = (int)year64;
         /* Add date part in calendar space */
         {
-            int cal_y = year, cal_m = month, cal_d = day;
-            int orig_mc = 0, orig_has_l = 0;
-            ti_iso_to_calendar_date(s->calendar, year, month, day, &cal_y, &cal_m, &cal_d);
-            year = cal_y; month = cal_m; day = cal_d;
-            ti_calendar_month_to_month_code(s->calendar, year, month, &orig_mc, &orig_has_l);
+            int calendarY = year, calendarM = month, calendarDirect = day;
+            int originalMc = 0, originalHasL = 0;
+            tiIsoToCalendarDate(s->calendar, year, month, day, &calendarY, &calendarM, &calendarDirect);
+            year = calendarY; month = calendarM; day = calendarDirect;
+            tiCalendarMonthToMonthCode(s->calendar, year, month, &originalMc, &originalHasL);
             year += sign * (int)d.years;
-            month = ti_calendar_month_code_to_month(s->calendar, year, orig_mc, orig_has_l);
+            month = tiCalendarMonthCodeToMonth(s->calendar, year, originalMc, originalHasL);
             if (month < 0) {
-                if (!overflow_constrain)
-                    return ctx->ThrowRangeError("invalid ZonedDateTime");
-                month = ti_calendar_month_code_to_month(s->calendar, year, orig_mc, 0);
-            } else if (!overflow_constrain) {
-                int result_mc, result_has_l;
-                ti_calendar_month_to_month_code(s->calendar, year, month, &result_mc, &result_has_l);
-                if (result_mc != orig_mc || result_has_l != orig_has_l)
-                    return ctx->ThrowRangeError("invalid ZonedDateTime");
+                if (!overflowConstrain)
+                    return context->ThrowRangeError("invalid ZonedDateTime");
+                month = tiCalendarMonthCodeToMonth(s->calendar, year, originalMc, 0);
+            } else if (!overflowConstrain) {
+                int resultMc, resultHasL;
+                tiCalendarMonthToMonthCode(s->calendar, year, month, &resultMc, &resultHasL);
+                if (resultMc != originalMc || resultHasL != originalHasL)
+                    return context->ThrowRangeError("invalid ZonedDateTime");
             }
             month += sign * (int)d.months;
-            pdt_balance_month_calendar(&year, &month, s->calendar);
+            plainDateTimeBalanceMonthCalendar(&year, &month, s->calendar);
             {
-                int dim = ti_calendar_days_in_month(s->calendar, year, month);
+                int dim = tiCalendarDaysInMonth(s->calendar, year, month);
                 if (day > dim) {
-                    if (!overflow_constrain)
-                        return ctx->ThrowRangeError("invalid ZonedDateTime");
+                    if (!overflowConstrain)
+                        return context->ThrowRangeError("invalid ZonedDateTime");
                     day = dim;
                 }
             }
             day += sign * (int)(d.weeks * 7 + d.days);
-            pdt_balance_date_calendar(&year, &month, &day, s->calendar);
+            plainDateTimeBalanceDateCalendar(&year, &month, &day, s->calendar);
             {
-                int iso_y, iso_m, iso_d;
-                ti_calendar_date_to_iso(s->calendar, year, month, day, &iso_y, &iso_m, &iso_d);
-                year = iso_y; month = iso_m; day = iso_d;
+                int isoY, isoM, isoDirect;
+                tiCalendarDateToIso(s->calendar, year, month, day, &isoY, &isoM, &isoDirect);
+                year = isoY; month = isoM; day = isoDirect;
             }
         }
         /* Combine new date with original local time */
         {
-            int64_t days = pdt_to_ordinal_days(year, month, day);
+            int64_t days = plainDateTimeToOrdinalDays(year, month, day);
             ts.secs = (days - 719162) * 86400LL + hour * 3600LL + minute * 60LL + second;
             ts.nsecs = (uint32_t)(ms * 1000000 + us * 1000 + ns);
         }
         /* Convert local back to UTC with compatible disambiguation */
         {
-            int tz_id = ti_tz_find_id(s->timeZone);
-            if (tz_id >= 0) {
-                int64_t utc_sec;
+            int timeZoneId = tiTimeZoneFindId(s->timeZone);
+            if (timeZoneId >= 0) {
+                int64_t utcSecond;
                 int offset_sec;
-                if (ti_tz_local_to_utc(tz_id, ts.secs, 2, &utc_sec, &offset_sec) < 0)
-                    return ctx->ThrowRangeError("multiple instants found");
-                ts.secs = utc_sec;
+                if (tiTimeZoneLocalToUtc(timeZoneId, ts.secs, 2, &utcSecond, &offset_sec) < 0)
+                    return context->ThrowRangeError("multiple instants found");
+                ts.secs = utcSecond;
             } else {
-                int64_t offset_ns = 0;
-                int ret2 = ti_parse_temporal_timezone_string(s->timeZone, &offset_ns);
+                int64_t offsetNanoseconds = 0;
+                int ret2 = tiParseTemporalTimezoneString(s->timeZone, &offsetNanoseconds);
                 if (ret2 == 0) {
-                    int64_t offset_sec = offset_ns / 1000000000LL;
-                    int offset_nsec = (int)(offset_ns % 1000000000LL);
+                    int64_t offset_sec = offsetNanoseconds / 1000000000LL;
+                    int offsetNanosecond = (int)(offsetNanoseconds % 1000000000LL);
                     ts.secs -= offset_sec;
                     {
-                        int new_nsec = (int)ts.nsecs - offset_nsec;
-                        if (new_nsec < 0) {
-                            new_nsec += 1000000000;
+                        int newNanosecond = (int)ts.nsecs - offsetNanosecond;
+                        if (newNanosecond < 0) {
+                            newNanosecond += 1000000000;
                             ts.secs -= 1;
-                        } else if (new_nsec >= 1000000000) {
-                            new_nsec -= 1000000000;
+                        } else if (newNanosecond >= 1000000000) {
+                            newNanosecond -= 1000000000;
                             ts.secs += 1;
                         }
-                        ts.nsecs = (uint32_t)new_nsec;
+                        ts.nsecs = (uint32_t)newNanosecond;
                     }
                 }
             }
         }
         /* Add time part using exact instant arithmetic (AddInstant) */
         {
-            js_int128_t total_ns = ti_timespec_to_ns(&ts);
-            total_ns += sign * ti_duration_time_fields_to_ns(&d);
-            ti_ns_to_timespec(total_ns, &ts);
+            jsInt128T totalNanoseconds = tiTimespecToNanoseconds(&ts);
+            totalNanoseconds += sign * tiDurationTimeFieldsToNanoseconds(&d);
+            tiNanosecondsToTimespec(totalNanoseconds, &ts);
         }
     }
-    return js_create_zoneddatetime(ctx, &ts, s->timeZone, s->calendar);
+    return jsCreateZoneddatetime(context, &ts, s->timeZone, s->calendar);
 }
 
-JSValue js_zoneddatetime_add(JSContext *ctx, JSValueConst this_val,
-                                    int argc, JSValueConst *argv)
+JSValue jsZoneddatetimeAdd(JSContext *context, JSValueConst thisValue,
+                                    int argumentCount, JSValueConst *argumentValues)
 {
-    return js_zoneddatetime_add_subtract(ctx, this_val, argc, argv, 1);
+    return jsZoneddatetimeAddSubtract(context, thisValue, argumentCount, argumentValues, 1);
 }
 
 /* toPlainDateTime */
-static JSValue js_zoneddatetime_toPlainDateTime(JSContext *ctx, JSValueConst this_val,
-                                                 int argc, JSValueConst *argv)
+static JSValue js_zoneddatetime_toPlainDateTime(JSContext *context, JSValueConst thisValue,
+                                                 int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    (void)argv;
+    (void)argumentCount;
+    (void)argumentValues;
     JSZonedDateTimeData *s;
     int64_t year;
     int month, day, hour, minute, second;
     int ms, us, ns;
-    s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
+    s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
     if (!s)
         return JS_EXCEPTION;
     {
-        int64_t epoch_sec = s->ts.secs;
-        int epoch_nsec = (int)s->ts.nsecs;
-        zdt_apply_timezone_offset(ctx, s, &epoch_sec, &epoch_nsec);
-        ti_epoch_sec_to_date(epoch_sec, &year, &month, &day, &hour, &minute, &second);
-        ms = epoch_nsec / 1000000;
-        us = (epoch_nsec % 1000000) / 1000;
-        ns = epoch_nsec % 1000;
+        int64_t epochSecond = s->ts.secs;
+        int epochNanosecond = (int)s->ts.nsecs;
+        zonedDateTimeApplyTimezoneOffset(context, s, &epochSecond, &epochNanosecond);
+        tiEpochSecondToDate(epochSecond, &year, &month, &day, &hour, &minute, &second);
+        ms = epochNanosecond / 1000000;
+        us = (epochNanosecond % 1000000) / 1000;
+        ns = epochNanosecond % 1000;
     }
-    return js_create_plaindatetime_with_calendar(ctx, (int)year, month, day, hour, minute, second, ms, us, ns, s->calendar);
+    return jsCreatePlaindatetimeWithCalendar(context, (int)year, month, day, hour, minute, second, ms, us, ns, s->calendar);
 }
 
 /* toPlainDate */
-static JSValue js_zoneddatetime_toPlainDate(JSContext *ctx, JSValueConst this_val,
-                                             int argc, JSValueConst *argv)
+static JSValue js_zoneddatetime_toPlainDate(JSContext *context, JSValueConst thisValue,
+                                             int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    (void)argv;
+    (void)argumentCount;
+    (void)argumentValues;
     JSZonedDateTimeData *s;
     int64_t year;
     int month, day, hour, minute, second;
-    s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
+    s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
     if (!s)
         return JS_EXCEPTION;
     {
-        int64_t epoch_sec = s->ts.secs;
-        int epoch_nsec = (int)s->ts.nsecs;
-        zdt_apply_timezone_offset(ctx, s, &epoch_sec, &epoch_nsec);
-        ti_epoch_sec_to_date(epoch_sec, &year, &month, &day, &hour, &minute, &second);
+        int64_t epochSecond = s->ts.secs;
+        int epochNanosecond = (int)s->ts.nsecs;
+        zonedDateTimeApplyTimezoneOffset(context, s, &epochSecond, &epochNanosecond);
+        tiEpochSecondToDate(epochSecond, &year, &month, &day, &hour, &minute, &second);
     }
-    return js_create_plaindate_with_calendar(ctx, (int)year, month, day, s->calendar);
+    return jsCreatePlaindateWithCalendar(context, (int)year, month, day, s->calendar);
 }
 
 /* toPlainTime */
-static JSValue js_zoneddatetime_toPlainTime(JSContext *ctx, JSValueConst this_val,
-                                             int argc, JSValueConst *argv)
+static JSValue js_zoneddatetime_toPlainTime(JSContext *context, JSValueConst thisValue,
+                                             int argumentCount, JSValueConst *argumentValues)
 {
-    (void)argc;
-    (void)argv;
+    (void)argumentCount;
+    (void)argumentValues;
     JSZonedDateTimeData *s;
     int64_t year;
     int month, day, hour, minute, second;
     int ms, us, ns;
-    s = (JSZonedDateTimeData*)ctx->GetOpaque2(this_val, js_zoneddatetime_class_id);
+    s = (JSZonedDateTimeData*)context->GetOpaque2(thisValue, jsZoneddatetimeClassId);
     if (!s)
         return JS_EXCEPTION;
     {
-        int64_t epoch_sec = s->ts.secs;
-        int epoch_nsec = (int)s->ts.nsecs;
-        zdt_apply_timezone_offset(ctx, s, &epoch_sec, &epoch_nsec);
-        ti_epoch_sec_to_date(epoch_sec, &year, &month, &day, &hour, &minute, &second);
-        ms = epoch_nsec / 1000000;
-        us = (epoch_nsec % 1000000) / 1000;
-        ns = epoch_nsec % 1000;
+        int64_t epochSecond = s->ts.secs;
+        int epochNanosecond = (int)s->ts.nsecs;
+        zonedDateTimeApplyTimezoneOffset(context, s, &epochSecond, &epochNanosecond);
+        tiEpochSecondToDate(epochSecond, &year, &month, &day, &hour, &minute, &second);
+        ms = epochNanosecond / 1000000;
+        us = (epochNanosecond % 1000000) / 1000;
+        ns = epochNanosecond % 1000;
     }
     {
         JSPlainTimeData t = {hour, minute, second, ms, us, ns};
-        return js_create_plaintime(ctx, &t);
+        return jsCreatePlaintime(context, &t);
     }
 }
 
 /* Temporal.ZonedDateTime.from */
-JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
-                                      int argc, JSValueConst *argv)
+JSValue jsZoneddatetimeFrom(JSContext *context, JSValueConst thisValue,
+                                      int argumentCount, JSValueConst *argumentValues)
 {
-    if (JS_IsObject(argv[0])) {
-        JSZonedDateTimeData *s = (JSZonedDateTimeData*)JS_GetOpaque(argv[0], js_zoneddatetime_class_id);
+    if (JS_IsObject(argumentValues[0])) {
+        JSZonedDateTimeData *s = (JSZonedDateTimeData*)JS_GetOpaque(argumentValues[0], jsZoneddatetimeClassId);
         if (s) {
-            int overflow_dummy = 1;
-            if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+            int overflowDummy = 1;
+            if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
                 return JS_EXCEPTION;
-            if (argc >= 2) {
-                static const CString dis_values[] = { CSTR("earlier"), CSTR("later"), CSTR("compatible"), CSTR("reject") };
-                if (ti_get_string_option(ctx, argv[1], CSTR("disambiguation"), dis_values, 4, 2) < 0)
+            if (argumentCount >= 2) {
+                static const CString disValues[] = { CSTR("earlier"), CSTR("later"), CSTR("compatible"), CSTR("reject") };
+                if (tiGetStringOption(context, argumentValues[1], CSTR("disambiguation"), disValues, 4, 2) < 0)
                     return JS_EXCEPTION;
-                static const CString offset_values[] = { CSTR("use"), CSTR("ignore"), CSTR("prefer"), CSTR("reject") };
-                if (ti_get_string_option(ctx, argv[1], CSTR("offset"), offset_values, 4, 3) < 0)
+                static const CString offsetValues[] = { CSTR("use"), CSTR("ignore"), CSTR("prefer"), CSTR("reject") };
+                if (tiGetStringOption(context, argumentValues[1], CSTR("offset"), offsetValues, 4, 3) < 0)
                     return JS_EXCEPTION;
             }
-            if (argc >= 2 && ti_get_overflow_option(ctx, argv[1], &overflow_dummy) < 0)
+            if (argumentCount >= 2 && tiGetOverflowOption(context, argumentValues[1], &overflowDummy) < 0)
                 return JS_EXCEPTION;
-            return js_create_zoneddatetime(ctx, &s->ts, s->timeZone, s->calendar);
+            return jsCreateZoneddatetime(context, &s->ts, s->timeZone, s->calendar);
         }
         /* Property bag */
         {
             TIPreparedFields fields;
             int year = 0, month = 0, day = 0;
-            int month_from_code = 0;
-            int mc_has_l = 0;
+            int monthFromCode = 0;
+            int mcHasL = 0;
             int hour = 0, minute = 0, second = 0, ms = 0, us = 0, ns = 0;
-            int has_year = 0, has_month = 0, has_month_code = 0, has_day = 0;
-            int has_time_zone = 0;
-            int has_offset_prop = 0;
-            int64_t prop_offset_ns = 0;
-            int is_iso_calendar = 1;
+            int hasYear = 0, hasMonth = 0, hasMonthCode = 0, hasDay = 0;
+            int hasTimeZone = 0;
+            int hasOffsetProperty = 0;
+            int64_t propertyOffsetNanoseconds = 0;
+            int isIsoCalendar = 1;
             char timeZone[TI_TIMEZONE_BUF_SIZE] = "UTC";
             CalendarType calendar = CAL_ISO8601;
             JSTimeSpec ts;
 
-            if (ti_resolve_calendar_from_object(ctx, argv[0], &calendar) < 0)
+            if (tiResolveCalendarFromObject(context, argumentValues[0], &calendar) < 0)
                 return JS_EXCEPTION;
             if (calendar != CAL_ISO8601 && calendar != CAL_GREGORY)
-                is_iso_calendar = 0;
+                isIsoCalendar = 0;
 
-            if (ti_prepare_calendar_fields(ctx, argv[0],
+            if (tiPrepareCalendarFields(context, argumentValues[0],
                                             TI_FIELD_DAY | TI_FIELD_MONTH | TI_FIELD_MONTH_CODE |
                                             TI_FIELD_YEAR | TI_FIELD_HOUR | TI_FIELD_MINUTE |
                                             TI_FIELD_SECOND | TI_FIELD_MILLISECOND | TI_FIELD_MICROSECOND |
@@ -2865,65 +2865,65 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
                 return JS_EXCEPTION;
 
             /* Merge fields */
-            if (fields.present_mask & TI_FIELD_DAY) {
+            if (fields.presentMask & TI_FIELD_DAY) {
                 day = fields.day;
-                has_day = 1;
+                hasDay = 1;
             }
-            if (fields.present_mask & TI_FIELD_HOUR) hour = fields.hour;
-            if (fields.present_mask & TI_FIELD_MICROSECOND) us = fields.microsecond;
-            if (fields.present_mask & TI_FIELD_MILLISECOND) ms = fields.millisecond;
-            if (fields.present_mask & TI_FIELD_MINUTE) minute = fields.minute;
-            if (fields.present_mask & TI_FIELD_MONTH) {
+            if (fields.presentMask & TI_FIELD_HOUR) hour = fields.hour;
+            if (fields.presentMask & TI_FIELD_MICROSECOND) us = fields.microsecond;
+            if (fields.presentMask & TI_FIELD_MILLISECOND) ms = fields.millisecond;
+            if (fields.presentMask & TI_FIELD_MINUTE) minute = fields.minute;
+            if (fields.presentMask & TI_FIELD_MONTH) {
                 month = fields.month;
-                has_month = 1;
+                hasMonth = 1;
             }
-            if (fields.present_mask & TI_FIELD_MONTH_CODE) {
-                month_from_code = fields.month_from_code;
-                mc_has_l = fields.month_code_has_l;
-                has_month_code = 1;
+            if (fields.presentMask & TI_FIELD_MONTH_CODE) {
+                monthFromCode = fields.monthFromCode;
+                mcHasL = fields.monthCodeHasL;
+                hasMonthCode = 1;
             }
-            if (fields.present_mask & TI_FIELD_NANOSECOND) ns = fields.nanosecond;
-            if (fields.present_mask & TI_FIELD_OFFSET) {
-                prop_offset_ns = fields.offset_ns;
-                has_offset_prop = 1;
+            if (fields.presentMask & TI_FIELD_NANOSECOND) ns = fields.nanosecond;
+            if (fields.presentMask & TI_FIELD_OFFSET) {
+                propertyOffsetNanoseconds = fields.offsetNanoseconds;
+                hasOffsetProperty = 1;
             }
-            if (fields.present_mask & TI_FIELD_SECOND) second = fields.second;
-            if (fields.present_mask & TI_FIELD_YEAR) {
+            if (fields.presentMask & TI_FIELD_SECOND) second = fields.second;
+            if (fields.presentMask & TI_FIELD_YEAR) {
                 year = (int)fields.year;
-                has_year = 1;
+                hasYear = 1;
             }
 
             /* Handle timezone */
-            if (fields.present_mask & TI_FIELD_TIMEZONE) {
+            if (fields.presentMask & TI_FIELD_TIMEZONE) {
                 if (fields.time_zone[0]) {
                     const char *tz = fields.time_zone;
-                    const char *bracket_open = strchr(tz, '[');
-                    if (bracket_open) {
-                        const char *bracket_close = strchr(bracket_open, ']');
-                        if (bracket_close && bracket_close[1] == '\0') {
-                            int inner_len = (int)(bracket_close - bracket_open - 1);
-                            if (inner_len > 0 && inner_len < (int)sizeof(timeZone)) {
-                                memcpy(timeZone, bracket_open + 1, (size_t)inner_len);
-                                timeZone[inner_len] = '\0';
+                    const char *bracketOpen = strchr(tz, '[');
+                    if (bracketOpen) {
+                        const char *bracketClose = strchr(bracketOpen, ']');
+                        if (bracketClose && bracketClose[1] == '\0') {
+                            int innerLength = (int)(bracketClose - bracketOpen - 1);
+                            if (innerLength > 0 && innerLength < (int)sizeof(timeZone)) {
+                                memcpy(timeZone, bracketOpen + 1, (size_t)innerLength);
+                                timeZone[innerLength] = '\0';
                                 ;
                             }
                         }
                     } else {
-                        size_t tz_len = strlen(tz);
-                        int is_utc = (tz_len == 3 && (tz[0] == 'U' || tz[0] == 'u') &&
+                        size_t timeZoneLength = strlen(tz);
+                        int isUtc = (timeZoneLength == 3 && (tz[0] == 'U' || tz[0] == 'u') &&
                                       (tz[1] == 'T' || tz[1] == 't') &&
                                       (tz[2] == 'C' || tz[2] == 'c'));
-                        if (!is_utc && tz_len > 0 && tz[tz_len - 1] == 'Z')
-                            is_utc = 1;
+                        if (!isUtc && timeZoneLength > 0 && tz[timeZoneLength - 1] == 'Z')
+                            isUtc = 1;
                         {
-                            int64_t offset_ns = 0;
-                            int ret = ti_parse_temporal_timezone_string(tz, &offset_ns);
-                            if (ret == 0) {
-                                if (ti_tz_find_id(tz) >= 0) {
+                            int64_t offsetNanoseconds = 0;
+                            int returnValue = tiParseTemporalTimezoneString(tz, &offsetNanoseconds);
+                            if (returnValue == 0) {
+                                if (tiTimeZoneFindId(tz) >= 0) {
                                     /* Known IANA timezone name - preserve it */
                                     pstrcpy(timeZone, sizeof(timeZone), tz);
                                 } else {
-                                    ti_format_canonical_timezone(offset_ns, is_utc, timeZone, sizeof(timeZone));
+                                    tiFormatCanonicalTimezone(offsetNanoseconds, isUtc, timeZone, sizeof(timeZone));
                                 }
                             }
                         }
@@ -2934,240 +2934,240 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
                             (timeZone[2] == 'c' || timeZone[2] == 'C') && timeZone[3] == '\0')
                             pstrcpy(timeZone, sizeof(timeZone), "UTC");
                     }
-                    has_time_zone = 1;
+                    hasTimeZone = 1;
                 } else {
-                    JSValue tz_v = ctx->GetPropertyStr(argv[0], CSTR("timeZone"));
-                    if (JS_IsException(tz_v)) {
-                        ctx->FreeValue(tz_v);
+                    JSValue timeZoneV = context->GetPropertyStr(argumentValues[0], CSTR("timeZone"));
+                    if (JS_IsException(timeZoneV)) {
+                        context->FreeValue(timeZoneV);
                         return JS_EXCEPTION;
                     }
-                    if (!JS_IsUndefined(tz_v)) {
-                        JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(tz_v, js_zoneddatetime_class_id);
+                    if (!JS_IsUndefined(timeZoneV)) {
+                        JSZonedDateTimeData *zdt = (JSZonedDateTimeData*)JS_GetOpaque(timeZoneV, jsZoneddatetimeClassId);
                         if (zdt) {
                             pstrcpy(timeZone, sizeof(timeZone), zdt->timeZone);
-                            has_time_zone = 1;
+                            hasTimeZone = 1;
                         }
-                        ctx->FreeValue(tz_v);
+                        context->FreeValue(timeZoneV);
                     }
                 }
             }
 
             /* era/eraYear handling */
-            if (ti_calendar_requires_era(calendar) && (fields.present_mask & (TI_FIELD_ERA | TI_FIELD_ERA_YEAR))) {
-                if (!(fields.present_mask & TI_FIELD_ERA) || !(fields.present_mask & TI_FIELD_ERA_YEAR))
-                    return ctx->ThrowTypeError("era and eraYear must both be present");
+            if (tiCalendarRequiresEra(calendar) && (fields.presentMask & (TI_FIELD_ERA | TI_FIELD_ERA_YEAR))) {
+                if (!(fields.presentMask & TI_FIELD_ERA) || !(fields.presentMask & TI_FIELD_ERA_YEAR))
+                    return context->ThrowTypeError("era and eraYear must both be present");
                 {
-                    int cal_year_from_era;
-                    if (fields.era == TI_ERA_UNKNOWN || ti_calendar_era_to_calendar_year(calendar, fields.era, (int)fields.era_year, &cal_year_from_era) < 0)
-                        return ctx->ThrowRangeError("invalid era");
-                    if (has_year) {
-                        if (year != cal_year_from_era)
-                            return ctx->ThrowRangeError("year and era/eraYear must agree");
+                    int calendarYearFromEra;
+                    if (fields.era == TI_ERA_UNKNOWN || tiCalendarEraToCalendarYear(calendar, fields.era, (int)fields.eraYear, &calendarYearFromEra) < 0)
+                        return context->ThrowRangeError("invalid era");
+                    if (hasYear) {
+                        if (year != calendarYearFromEra)
+                            return context->ThrowRangeError("year and era/eraYear must agree");
                     } else {
-                        year = cal_year_from_era;
-                        has_year = 1;
+                        year = calendarYearFromEra;
+                        hasYear = 1;
                     }
                 }
             }
 
-            if (!has_time_zone)
-                return ctx->ThrowTypeError("missing timeZone");
+            if (!hasTimeZone)
+                return context->ThrowTypeError("missing timeZone");
             {
-                int overflow_constrain = 1;
-                int offset_idx = 3; /* default reject */
+                int overflowConstrain = 1;
+                int offsetIndex = 3; /* default reject */
                 /* Validate options before algorithmic validation */
-                if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+                if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
                     return JS_EXCEPTION;
-                int dis_idx = 2; /* default compatible */
-                if (argc >= 2) {
-                    static const CString dis_values[] = { CSTR("earlier"), CSTR("later"), CSTR("compatible"), CSTR("reject") };
-                    dis_idx = ti_get_string_option(ctx, argv[1], CSTR("disambiguation"), dis_values, 4, 2);
-                    if (dis_idx < 0)
+                int disIndex = 2; /* default compatible */
+                if (argumentCount >= 2) {
+                    static const CString disValues[] = { CSTR("earlier"), CSTR("later"), CSTR("compatible"), CSTR("reject") };
+                    disIndex = tiGetStringOption(context, argumentValues[1], CSTR("disambiguation"), disValues, 4, 2);
+                    if (disIndex < 0)
                         return JS_EXCEPTION;
-                    static const CString offset_values[] = { CSTR("use"), CSTR("ignore"), CSTR("prefer"), CSTR("reject") };
-                    offset_idx = ti_get_string_option(ctx, argv[1], CSTR("offset"), offset_values, 4, 3);
-                    if (offset_idx < 0)
+                    static const CString offsetValues[] = { CSTR("use"), CSTR("ignore"), CSTR("prefer"), CSTR("reject") };
+                    offsetIndex = tiGetStringOption(context, argumentValues[1], CSTR("offset"), offsetValues, 4, 3);
+                    if (offsetIndex < 0)
                         return JS_EXCEPTION;
                 }
-                if (argc >= 2 && ti_get_overflow_option(ctx, argv[1], &overflow_constrain) < 0)
+                if (argumentCount >= 2 && tiGetOverflowOption(context, argumentValues[1], &overflowConstrain) < 0)
                     return JS_EXCEPTION;
-                if (!has_year || !has_day || (!has_month && !has_month_code))
-                    return ctx->ThrowTypeError("missing required property");
+                if (!hasYear || !hasDay || (!hasMonth && !hasMonthCode))
+                    return context->ThrowTypeError("missing required property");
                 {
-                    int resolved_month = 0;
-                    if (has_month_code)
-                        resolved_month = ti_calendar_month_code_to_month(calendar, year, month_from_code, mc_has_l);
-                    if (has_month && has_month_code && month != resolved_month)
-                        return ctx->ThrowRangeError("monthCode and month conflict");
-                    if (has_month_code && !has_month)
-                        month = resolved_month;
+                    int resolvedMonth = 0;
+                    if (hasMonthCode)
+                        resolvedMonth = tiCalendarMonthCodeToMonth(calendar, year, monthFromCode, mcHasL);
+                    if (hasMonth && hasMonthCode && month != resolvedMonth)
+                        return context->ThrowRangeError("monthCode and month conflict");
+                    if (hasMonthCode && !hasMonth)
+                        month = resolvedMonth;
                 }
                 /* Validate monthCode suitability */
-                if (has_month_code) {
-                    if (is_iso_calendar) {
-                        if (month < 1 || month > 12 || mc_has_l)
-                            return ctx->ThrowRangeError("invalid monthCode");
+                if (hasMonthCode) {
+                    if (isIsoCalendar) {
+                        if (month < 1 || month > 12 || mcHasL)
+                            return context->ThrowRangeError("invalid monthCode");
                     } else {
-                        if (!ti_calendar_validate_month_code(calendar, month_from_code, mc_has_l))
-                            return ctx->ThrowRangeError("invalid monthCode");
+                        if (!tiCalendarValidateMonthCode(calendar, monthFromCode, mcHasL))
+                            return context->ThrowRangeError("invalid monthCode");
                     }
                 }
                 if (day < 1)
-                    return ctx->ThrowRangeError("invalid day");
+                    return context->ThrowRangeError("invalid day");
                 if (month < 1)
-                    return ctx->ThrowRangeError("invalid month");
+                    return context->ThrowRangeError("invalid month");
                 if (hour < 0 || minute < 0 || second < 0 ||
                     ms < 0 || us < 0 || ns < 0)
-                    return ctx->ThrowRangeError("invalid time");
+                    return context->ThrowRangeError("invalid time");
                 /* Apply overflow handling for month and day in calendar space */
                 if (calendar != CAL_ISO8601 && calendar != CAL_GREGORY) {
-                    int max_month = ti_calendar_months_in_year(calendar, year);
-                    if (month > max_month) {
-                        if (!overflow_constrain)
-                            return ctx->ThrowRangeError("invalid ZonedDateTime");
-                        month = max_month;
+                    int maximumMonth = tiCalendarMonthsInYear(calendar, year);
+                    if (month > maximumMonth) {
+                        if (!overflowConstrain)
+                            return context->ThrowRangeError("invalid ZonedDateTime");
+                        month = maximumMonth;
                     }
                     {
-                        int dim = ti_calendar_days_in_month(calendar, year, month);
+                        int dim = tiCalendarDaysInMonth(calendar, year, month);
                         if (day > dim) {
-                            if (!overflow_constrain)
-                                return ctx->ThrowRangeError("invalid ZonedDateTime");
+                            if (!overflowConstrain)
+                                return context->ThrowRangeError("invalid ZonedDateTime");
                             day = dim;
                         }
                     }
                     {
-                        int iso_year, iso_month, iso_day;
-                        ti_calendar_date_to_iso(calendar, year, month, day, &iso_year, &iso_month, &iso_day);
-                        year = iso_year; month = iso_month; day = iso_day;
+                        int isoYear, isoMonth, isoDay;
+                        tiCalendarDateToIso(calendar, year, month, day, &isoYear, &isoMonth, &isoDay);
+                        year = isoYear; month = isoMonth; day = isoDay;
                     }
                 } else {
                     int dim;
                     if (month > 12) {
-                        if (!overflow_constrain)
-                            return ctx->ThrowRangeError("invalid ZonedDateTime");
+                        if (!overflowConstrain)
+                            return context->ThrowRangeError("invalid ZonedDateTime");
                         month = 12;
                     }
-                    dim = pd_days_in_month(year, month);
+                    dim = plainDateDaysInMonth(year, month);
                     if (day > dim) {
-                        if (!overflow_constrain)
-                            return ctx->ThrowRangeError("invalid ZonedDateTime");
+                        if (!overflowConstrain)
+                            return context->ThrowRangeError("invalid ZonedDateTime");
                         day = dim;
                     }
                 }
-                int64_t days = pdt_to_ordinal_days(year, month, day);
+                int64_t days = plainDateTimeToOrdinalDays(year, month, day);
                 ts.secs = (days - 719162) * 86400LL + hour * 3600LL + minute * 60LL + second;
                 ts.nsecs = (uint32_t)(ms * 1000000 + us * 1000 + ns);
                 /* Adjust for timezone offset: UTC = local - offset */
                 {
-                    int64_t computed_offset_ns = 0;
-                    int64_t local_sec = ts.secs;
-                    int tz_id = ti_tz_find_id(timeZone);
-                    if (tz_id >= 0) {
-                        int64_t utc_sec;
+                    int64_t computedOffsetNanoseconds = 0;
+                    int64_t localSecond = ts.secs;
+                    int timeZoneId = tiTimeZoneFindId(timeZone);
+                    if (timeZoneId >= 0) {
+                        int64_t utcSecond;
                         int offset_sec;
-                        if (offset_idx == 2 && has_offset_prop) {
+                        if (offsetIndex == 2 && hasOffsetProperty) {
                             /* prefer: check both candidates for matching offset */
-                            int64_t cand1_utc, cand2_utc;
-                            int cand1_off, cand2_off;
-                            if (ti_tz_local_to_utc(tz_id, local_sec, 0, &cand1_utc, &cand1_off) < 0)
-                                return ctx->ThrowRangeError("multiple instants found");
-                            if (ti_tz_local_to_utc(tz_id, local_sec, 1, &cand2_utc, &cand2_off) < 0)
-                                return ctx->ThrowRangeError("multiple instants found");
+                            int64_t cand1Utc, cand2Utc;
+                            int cand1Off, cand2Off;
+                            if (tiTimeZoneLocalToUtc(timeZoneId, localSecond, 0, &cand1Utc, &cand1Off) < 0)
+                                return context->ThrowRangeError("multiple instants found");
+                            if (tiTimeZoneLocalToUtc(timeZoneId, localSecond, 1, &cand2Utc, &cand2Off) < 0)
+                                return context->ThrowRangeError("multiple instants found");
                             {
-                                int64_t cand1_off_ns = (int64_t)cand1_off * 1000000000LL;
-                                int64_t cand2_off_ns = (int64_t)cand2_off * 1000000000LL;
-                                if (prop_offset_ns == cand1_off_ns) {
-                                    utc_sec = cand1_utc;
-                                    offset_sec = cand1_off;
-                                } else if (prop_offset_ns == cand2_off_ns) {
-                                    utc_sec = cand2_utc;
-                                    offset_sec = cand2_off;
+                                int64_t cand1OffNanoseconds = (int64_t)cand1Off * 1000000000LL;
+                                int64_t cand2OffNanoseconds = (int64_t)cand2Off * 1000000000LL;
+                                if (propertyOffsetNanoseconds == cand1OffNanoseconds) {
+                                    utcSecond = cand1Utc;
+                                    offset_sec = cand1Off;
+                                } else if (propertyOffsetNanoseconds == cand2OffNanoseconds) {
+                                    utcSecond = cand2Utc;
+                                    offset_sec = cand2Off;
                                 } else {
-                                    if (ti_tz_local_to_utc(tz_id, local_sec, dis_idx, &utc_sec, &offset_sec) < 0)
-                                        return ctx->ThrowRangeError("multiple instants found");
+                                    if (tiTimeZoneLocalToUtc(timeZoneId, localSecond, disIndex, &utcSecond, &offset_sec) < 0)
+                                        return context->ThrowRangeError("multiple instants found");
                                 }
                             }
                         } else {
-                            if (ti_tz_local_to_utc(tz_id, local_sec, dis_idx, &utc_sec, &offset_sec) < 0)
-                                return ctx->ThrowRangeError("multiple instants found");
+                            if (tiTimeZoneLocalToUtc(timeZoneId, localSecond, disIndex, &utcSecond, &offset_sec) < 0)
+                                return context->ThrowRangeError("multiple instants found");
                         }
-                        ts.secs = utc_sec;
-                        computed_offset_ns = (int64_t)offset_sec * 1000000000LL;
+                        ts.secs = utcSecond;
+                        computedOffsetNanoseconds = (int64_t)offset_sec * 1000000000LL;
                     } else {
-                        int64_t offset_ns = 0;
-                        int ret2 = ti_parse_temporal_timezone_string(timeZone, &offset_ns);
+                        int64_t offsetNanoseconds = 0;
+                        int ret2 = tiParseTemporalTimezoneString(timeZone, &offsetNanoseconds);
                         if (ret2 == 0) {
-                            int64_t offset_sec = offset_ns / 1000000000LL;
-                            int offset_nsec = (int)(offset_ns % 1000000000LL);
+                            int64_t offset_sec = offsetNanoseconds / 1000000000LL;
+                            int offsetNanosecond = (int)(offsetNanoseconds % 1000000000LL);
                             ts.secs -= offset_sec;
                             {
-                                int new_nsec = (int)ts.nsecs - offset_nsec;
-                                if (new_nsec < 0) {
-                                    new_nsec += 1000000000;
+                                int newNanosecond = (int)ts.nsecs - offsetNanosecond;
+                                if (newNanosecond < 0) {
+                                    newNanosecond += 1000000000;
                                     ts.secs -= 1;
-                                } else if (new_nsec >= 1000000000) {
-                                    new_nsec -= 1000000000;
+                                } else if (newNanosecond >= 1000000000) {
+                                    newNanosecond -= 1000000000;
                                     ts.secs += 1;
                                 }
-                                ts.nsecs = (uint32_t)new_nsec;
+                                ts.nsecs = (uint32_t)newNanosecond;
                             }
-                            computed_offset_ns = offset_ns;
+                            computedOffsetNanoseconds = offsetNanoseconds;
                         }
                     }
-                    if (has_offset_prop) {
-                        if (offset_idx == 0) { /* use */
+                    if (hasOffsetProperty) {
+                        if (offsetIndex == 0) { /* use */
                             /* Use the property bag offset, overriding loop result */
-                            int64_t offset_sec = prop_offset_ns / 1000000000LL;
-                            int offset_nsec = (int)(prop_offset_ns % 1000000000LL);
-                            ts.secs = local_sec - offset_sec;
+                            int64_t offset_sec = propertyOffsetNanoseconds / 1000000000LL;
+                            int offsetNanosecond = (int)(propertyOffsetNanoseconds % 1000000000LL);
+                            ts.secs = localSecond - offset_sec;
                             {
-                                int new_nsec = (int)(ms * 1000000 + us * 1000 + ns) - offset_nsec;
-                                if (new_nsec < 0) {
-                                    new_nsec += 1000000000;
+                                int newNanosecond = (int)(ms * 1000000 + us * 1000 + ns) - offsetNanosecond;
+                                if (newNanosecond < 0) {
+                                    newNanosecond += 1000000000;
                                     ts.secs -= 1;
-                                } else if (new_nsec >= 1000000000) {
-                                    new_nsec -= 1000000000;
+                                } else if (newNanosecond >= 1000000000) {
+                                    newNanosecond -= 1000000000;
                                     ts.secs += 1;
                                 }
-                                ts.nsecs = (uint32_t)new_nsec;
+                                ts.nsecs = (uint32_t)newNanosecond;
                             }
-                        } else if (offset_idx == 3) { /* reject */
-                            if (computed_offset_ns != prop_offset_ns)
-                                return ctx->ThrowRangeError("offset does not match time zone");
+                        } else if (offsetIndex == 3) { /* reject */
+                            if (computedOffsetNanoseconds != propertyOffsetNanoseconds)
+                                return context->ThrowRangeError("offset does not match time zone");
                         }
                     }
                 }
-                return js_create_zoneddatetime(ctx, &ts, timeZone, calendar);
+                return jsCreateZoneddatetime(context, &ts, timeZone, calendar);
             }
         }
     }
-    if (JS_IsString(argv[0])) {
+    if (JS_IsString(argumentValues[0])) {
         /* Parse ISO string using shared parser */
-        const char *str = ctx->ToCString(argv[0]);
+        const char *str = context->ToCString(argumentValues[0]);
         TISODateTimeParseResult r;
         char timeZone[TI_TIMEZONE_BUF_SIZE] = "UTC";
         JSTimeSpec ts;
-        int overflow_constrain = 1;
-        int offset_idx = 3; /* default reject */
-        int64_t tz_offset_ns = 0;
-        int has_computed_utc = 0;
+        int overflowConstrain = 1;
+        int offsetIndex = 3; /* default reject */
+        int64_t timeZoneOffsetNanoseconds = 0;
+        int hasComputedUtc = 0;
         if (!str)
             return JS_EXCEPTION;
-        if (ti_parse_iso_datetime_string(ctx, str, &r, TI_PARSE_DEFAULT) < 0) {
-            ctx->FreeCString(str);
-            return ctx->ThrowRangeError("invalid ZonedDateTime string");
+        if (tiParseIsoDatetimeString(context, str, &r, TI_PARSE_DEFAULT) < 0) {
+            context->FreeCString(str);
+            return context->ThrowRangeError("invalid ZonedDateTime string");
         }
-        ctx->FreeCString(str);
+        context->FreeCString(str);
         /* ZonedDateTime strings must have a bracket timezone annotation */
-        if (!r.has_tz_annotation)
-            return ctx->ThrowRangeError("invalid ZonedDateTime string");
+        if (!r.hasTimeZoneAnnotation)
+            return context->ThrowRangeError("invalid ZonedDateTime string");
         /* ZonedDateTime must have date */
-        if (!r.has_date)
-            return ctx->ThrowRangeError("invalid ZonedDateTime string");
+        if (!r.hasDate)
+            return context->ThrowRangeError("invalid ZonedDateTime string");
         /* UTC designator or prefix offset requires time component */
-        if ((r.has_utc || r.has_tz_offset) && !r.has_time)
-            return ctx->ThrowRangeError("invalid ZonedDateTime string");
-        pstrcpy(timeZone, sizeof(timeZone), r.tz_annotation);
+        if ((r.hasUtc || r.hasTimeZoneOffset) && !r.hasTime)
+            return context->ThrowRangeError("invalid ZonedDateTime string");
+        pstrcpy(timeZone, sizeof(timeZone), r.timeZoneAnnotation);
         /* Canonicalize UTC */
         if (timeZone[0] == 'u' || timeZone[0] == 'U') {
             if ((timeZone[1] == 't' || timeZone[1] == 'T') &&
@@ -3175,33 +3175,33 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
                 pstrcpy(timeZone, sizeof(timeZone), "UTC");
         }
         /* Read options in spec order: disambiguation, offset, overflow */
-        int dis_idx = 2; /* default compatible */
-        if (argc >= 2 && ti_validate_options_object(ctx, argv[1]) < 0)
+        int disIndex = 2; /* default compatible */
+        if (argumentCount >= 2 && tiValidateOptionsObject(context, argumentValues[1]) < 0)
             return JS_EXCEPTION;
-        if (argc >= 2) {
-            static const CString dis_values[] = { CSTR("earlier"), CSTR("later"), CSTR("compatible"), CSTR("reject") };
-            dis_idx = ti_get_string_option(ctx, argv[1], CSTR("disambiguation"), dis_values, 4, 2);
-            if (dis_idx < 0)
+        if (argumentCount >= 2) {
+            static const CString disValues[] = { CSTR("earlier"), CSTR("later"), CSTR("compatible"), CSTR("reject") };
+            disIndex = tiGetStringOption(context, argumentValues[1], CSTR("disambiguation"), disValues, 4, 2);
+            if (disIndex < 0)
                 return JS_EXCEPTION;
-            static const CString offset_values[] = { CSTR("use"), CSTR("ignore"), CSTR("prefer"), CSTR("reject") };
-            offset_idx = ti_get_string_option(ctx, argv[1], CSTR("offset"), offset_values, 4, 3);
-            if (offset_idx < 0)
+            static const CString offsetValues[] = { CSTR("use"), CSTR("ignore"), CSTR("prefer"), CSTR("reject") };
+            offsetIndex = tiGetStringOption(context, argumentValues[1], CSTR("offset"), offsetValues, 4, 3);
+            if (offsetIndex < 0)
                 return JS_EXCEPTION;
         }
-        if (argc >= 2 && ti_get_overflow_option(ctx, argv[1], &overflow_constrain) < 0)
+        if (argumentCount >= 2 && tiGetOverflowOption(context, argumentValues[1], &overflowConstrain) < 0)
             return JS_EXCEPTION;
         /* Compute epoch seconds from parsed fields */
         {
-            int64_t days = pdt_to_ordinal_days(r.year, r.month, r.day);
+            int64_t days = plainDateTimeToOrdinalDays(r.year, r.month, r.day);
             {
                 /* CheckISODaysRange: validate local date if needed */
-                int check_local = r.has_utc;
-                if (!check_local && (offset_idx == 2 || offset_idx == 3))
-                    check_local = 1;
-                if (check_local) {
-                    int64_t epoch_days = days - 719162;
-                    if (epoch_days < -100000000LL || epoch_days > 100000000LL)
-                        return ctx->ThrowRangeError("invalid ZonedDateTime string");
+                int checkLocal = r.hasUtc;
+                if (!checkLocal && (offsetIndex == 2 || offsetIndex == 3))
+                    checkLocal = 1;
+                if (checkLocal) {
+                    int64_t epochDays = days - 719162;
+                    if (epochDays < -100000000LL || epochDays > 100000000LL)
+                        return context->ThrowRangeError("invalid ZonedDateTime string");
                 }
             }
             ts.secs = (days - 719162) * 86400LL + r.hour * 3600LL + r.minute * 60LL + r.second;
@@ -3209,191 +3209,191 @@ JSValue js_zoneddatetime_from(JSContext *ctx, JSValueConst this_val,
         }
         /* Determine timezone offset to subtract */
         {
-            int64_t prefix_offset_ns = 0;
-            int64_t timezone_offset_ns = 0;
-            int has_timezone_offset = 0;
-            int tz_id = -1;
+            int64_t prefixOffsetNanoseconds = 0;
+            int64_t timezoneOffsetNanoseconds = 0;
+            int hasTimezoneOffset = 0;
+            int timeZoneId = -1;
 
-            if (r.has_tz_offset) {
-                prefix_offset_ns = (int64_t)r.tz_offset_seconds * 1000000000LL + r.tz_offset_nanoseconds;
+            if (r.hasTimeZoneOffset) {
+                prefixOffsetNanoseconds = (int64_t)r.timeZoneOffsetSeconds * 1000000000LL + r.timeZoneOffsetNanoseconds;
             }
 
             /* Compute timezone offset from bracket annotation */
             {
-                size_t tz_len = strlen(timeZone);
+                size_t timeZoneLength = strlen(timeZone);
                 if ((timeZone[0] == '+' || timeZone[0] == '-') &&
-                    (tz_len == 3 || tz_len == 5 || (tz_len == 6 && timeZone[3] == ':'))) {
-                    int tz_sign = (timeZone[0] == '-') ? -1 : 1;
-                    int tz_hour = (timeZone[1] - '0') * 10 + (timeZone[2] - '0');
-                    int tz_minute = 0;
-                    if (tz_len == 5)
-                        tz_minute = (timeZone[3] - '0') * 10 + (timeZone[4] - '0');
-                    else if (tz_len == 6)
-                        tz_minute = (timeZone[4] - '0') * 10 + (timeZone[5] - '0');
-                    timezone_offset_ns = tz_sign * ((int64_t)tz_hour * 3600 + tz_minute * 60) * 1000000000LL;
-                    has_timezone_offset = 1;
+                    (timeZoneLength == 3 || timeZoneLength == 5 || (timeZoneLength == 6 && timeZone[3] == ':'))) {
+                    int timeZoneSign = (timeZone[0] == '-') ? -1 : 1;
+                    int timeZoneHour = (timeZone[1] - '0') * 10 + (timeZone[2] - '0');
+                    int timeZoneMinute = 0;
+                    if (timeZoneLength == 5)
+                        timeZoneMinute = (timeZone[3] - '0') * 10 + (timeZone[4] - '0');
+                    else if (timeZoneLength == 6)
+                        timeZoneMinute = (timeZone[4] - '0') * 10 + (timeZone[5] - '0');
+                    timezoneOffsetNanoseconds = timeZoneSign * ((int64_t)timeZoneHour * 3600 + timeZoneMinute * 60) * 1000000000LL;
+                    hasTimezoneOffset = 1;
                 }
             }
 
-            tz_id = ti_tz_find_id(timeZone);
+            timeZoneId = tiTimeZoneFindId(timeZone);
 
             {
-                int is_fixed_or_utc = has_timezone_offset || strcmp(timeZone, "UTC") == 0;
-                if (r.has_utc) {
-                    tz_offset_ns = 0;
-                } else if (r.has_tz_offset) {
+                int isFixedOrUtc = hasTimezoneOffset || strcmp(timeZone, "UTC") == 0;
+                if (r.hasUtc) {
+                    timeZoneOffsetNanoseconds = 0;
+                } else if (r.hasTimeZoneOffset) {
                     /* Both prefix offset and bracket timezone present */
-                    if (tz_id >= 0) {
+                    if (timeZoneId >= 0) {
                         /* For reject and prefer-match-check, compute offset using
                            prefix as a rough guess. For ignore/prefer-mismatch, use
                            ti_tz_local_to_utc with disambiguation. */
-                        int64_t guess_sec = ts.secs - prefix_offset_ns / 1000000000LL;
-                        int offset_sec = ti_tz_offset_at_sec(tz_id, guess_sec);
-                        int64_t computed_offset_ns = (int64_t)offset_sec * 1000000000LL;
+                        int64_t guessSecond = ts.secs - prefixOffsetNanoseconds / 1000000000LL;
+                        int offset_sec = tiTimeZoneOffsetAtSecond(timeZoneId, guessSecond);
+                        int64_t computedOffsetNanoseconds = (int64_t)offset_sec * 1000000000LL;
                         /* Check for ambiguous local time near transitions (e.g. Pacific/Niue).
                            Only when an earlier candidate has an offset within 60 seconds
                            of the prefix offset (minute-rounded match). */
-                        if (!r.tz_offset_has_seconds) {
-                            int prev_offset_sec = ti_tz_prev_offset_at_sec(tz_id, guess_sec);
-                            int64_t prev_offset_ns = (int64_t)prev_offset_sec * 1000000000LL;
-                            int64_t diff = prefix_offset_ns - prev_offset_ns;
+                        if (!r.timeZoneOffsetHasSeconds) {
+                            int previousOffsetSecond = tiTimeZonePreviousOffsetAtSecond(timeZoneId, guessSecond);
+                            int64_t previousOffsetNanoseconds = (int64_t)previousOffsetSecond * 1000000000LL;
+                            int64_t diff = prefixOffsetNanoseconds - previousOffsetNanoseconds;
                             if (diff < 0) diff = -diff;
                             if (diff < 60 * 1000000000LL) {
-                                int64_t cand1 = ts.secs - computed_offset_ns / 1000000000LL;
-                                int64_t cand2 = ts.secs - prev_offset_ns / 1000000000LL;
+                                int64_t cand1 = ts.secs - computedOffsetNanoseconds / 1000000000LL;
+                                int64_t cand2 = ts.secs - previousOffsetNanoseconds / 1000000000LL;
                                 if (cand2 < cand1 &&
-                                    ti_tz_offset_at_sec(tz_id, cand2) == prev_offset_sec &&
-                                    ti_tz_offset_at_sec(tz_id, cand1) == offset_sec) {
-                                    computed_offset_ns = prev_offset_ns;
+                                    tiTimeZoneOffsetAtSecond(timeZoneId, cand2) == previousOffsetSecond &&
+                                    tiTimeZoneOffsetAtSecond(timeZoneId, cand1) == offset_sec) {
+                                    computedOffsetNanoseconds = previousOffsetNanoseconds;
                                 }
                             }
                         }
-                        if (offset_idx == 3) { /* reject */
-                            if (r.tz_offset_has_seconds) {
-                                if (prefix_offset_ns != computed_offset_ns)
-                                    return ctx->ThrowRangeError("offset does not match time zone");
-                                tz_offset_ns = prefix_offset_ns;
+                        if (offsetIndex == 3) { /* reject */
+                            if (r.timeZoneOffsetHasSeconds) {
+                                if (prefixOffsetNanoseconds != computedOffsetNanoseconds)
+                                    return context->ThrowRangeError("offset does not match time zone");
+                                timeZoneOffsetNanoseconds = prefixOffsetNanoseconds;
                             } else {
-                                int64_t diff_ns = prefix_offset_ns - computed_offset_ns;
-                                if (diff_ns < 0)
-                                    diff_ns = -diff_ns;
-                                if (diff_ns >= 60 * 1000000000LL)
-                                    return ctx->ThrowRangeError("offset does not match time zone");
-                                tz_offset_ns = computed_offset_ns;
+                                int64_t diffNanoseconds = prefixOffsetNanoseconds - computedOffsetNanoseconds;
+                                if (diffNanoseconds < 0)
+                                    diffNanoseconds = -diffNanoseconds;
+                                if (diffNanoseconds >= 60 * 1000000000LL)
+                                    return context->ThrowRangeError("offset does not match time zone");
+                                timeZoneOffsetNanoseconds = computedOffsetNanoseconds;
                             }
-                        } else if (offset_idx == 0) { /* use */
-                            tz_offset_ns = prefix_offset_ns;
-                        } else if (offset_idx == 1) { /* ignore */
-                            int64_t utc_sec;
-                            int act_offset_sec;
-                            if (ti_tz_local_to_utc(tz_id, ts.secs, dis_idx, &utc_sec, &act_offset_sec) < 0)
-                                return ctx->ThrowRangeError("multiple instants found");
-                            ts.secs = utc_sec;
-                            tz_offset_ns = (int64_t)act_offset_sec * 1000000000LL;
-                            has_computed_utc = 1;
+                        } else if (offsetIndex == 0) { /* use */
+                            timeZoneOffsetNanoseconds = prefixOffsetNanoseconds;
+                        } else if (offsetIndex == 1) { /* ignore */
+                            int64_t utcSecond;
+                            int actOffsetSecond;
+                            if (tiTimeZoneLocalToUtc(timeZoneId, ts.secs, disIndex, &utcSecond, &actOffsetSecond) < 0)
+                                return context->ThrowRangeError("multiple instants found");
+                            ts.secs = utcSecond;
+                            timeZoneOffsetNanoseconds = (int64_t)actOffsetSecond * 1000000000LL;
+                            hasComputedUtc = 1;
                         } else { /* prefer */
                             /* prefer only uses the prefix offset when it exactly
                                matches the computed offset. Minute-rounded offsets
                                that are within 60s but not exact are treated like ignore. */
-                            if (prefix_offset_ns == computed_offset_ns) {
-                                tz_offset_ns = prefix_offset_ns;
+                            if (prefixOffsetNanoseconds == computedOffsetNanoseconds) {
+                                timeZoneOffsetNanoseconds = prefixOffsetNanoseconds;
                             } else {
-                                int64_t utc_sec;
-                                int act_offset_sec;
-                                if (ti_tz_local_to_utc(tz_id, ts.secs, dis_idx, &utc_sec, &act_offset_sec) < 0)
-                                    return ctx->ThrowRangeError("multiple instants found");
-                                ts.secs = utc_sec;
-                                tz_offset_ns = (int64_t)act_offset_sec * 1000000000LL;
-                                has_computed_utc = 1;
+                                int64_t utcSecond;
+                                int actOffsetSecond;
+                                if (tiTimeZoneLocalToUtc(timeZoneId, ts.secs, disIndex, &utcSecond, &actOffsetSecond) < 0)
+                                    return context->ThrowRangeError("multiple instants found");
+                                ts.secs = utcSecond;
+                                timeZoneOffsetNanoseconds = (int64_t)actOffsetSecond * 1000000000LL;
+                                hasComputedUtc = 1;
                             }
                         }
-                    } else if (!is_fixed_or_utc) {
+                    } else if (!isFixedOrUtc) {
                         /* Unsupported IANA timezone: can't verify agreement, use prefix offset */
-                        tz_offset_ns = prefix_offset_ns;
-                    } else if (offset_idx == 3) { /* reject */
-                        if (prefix_offset_ns != timezone_offset_ns)
-                            return ctx->ThrowRangeError("offset does not match time zone");
-                        tz_offset_ns = prefix_offset_ns;
-                    } else if (offset_idx == 0) { /* use */
-                        tz_offset_ns = prefix_offset_ns;
-                    } else if (offset_idx == 1) { /* ignore */
-                        tz_offset_ns = has_timezone_offset ? timezone_offset_ns : 0;
+                        timeZoneOffsetNanoseconds = prefixOffsetNanoseconds;
+                    } else if (offsetIndex == 3) { /* reject */
+                        if (prefixOffsetNanoseconds != timezoneOffsetNanoseconds)
+                            return context->ThrowRangeError("offset does not match time zone");
+                        timeZoneOffsetNanoseconds = prefixOffsetNanoseconds;
+                    } else if (offsetIndex == 0) { /* use */
+                        timeZoneOffsetNanoseconds = prefixOffsetNanoseconds;
+                    } else if (offsetIndex == 1) { /* ignore */
+                        timeZoneOffsetNanoseconds = hasTimezoneOffset ? timezoneOffsetNanoseconds : 0;
                     } else { /* prefer */
-                        if (prefix_offset_ns == timezone_offset_ns)
-                            tz_offset_ns = prefix_offset_ns;
+                        if (prefixOffsetNanoseconds == timezoneOffsetNanoseconds)
+                            timeZoneOffsetNanoseconds = prefixOffsetNanoseconds;
                         else
-                            tz_offset_ns = has_timezone_offset ? timezone_offset_ns : 0;
+                            timeZoneOffsetNanoseconds = hasTimezoneOffset ? timezoneOffsetNanoseconds : 0;
                     }
                 } else {
                     /* Only bracket timezone (no prefix offset) */
-                    if (tz_id >= 0) {
-                        if (!r.has_time) {
+                    if (timeZoneId >= 0) {
+                        if (!r.hasTime) {
                             /* Date-only string: use GetStartOfDay semantics */
-                            int64_t utc_sec = ti_get_start_of_day_sec(tz_id, ts.secs);
-                            if (utc_sec == INT64_MIN)
-                                return ctx->ThrowRangeError("multiple instants found");
-                            ts.secs = utc_sec;
-                            tz_offset_ns = (int64_t)ti_tz_offset_at_sec(tz_id, utc_sec) * 1000000000LL;
-                            has_computed_utc = 1;
+                            int64_t utcSecond = tiGetStartOfDaySecond(timeZoneId, ts.secs);
+                            if (utcSecond == INT64_MIN)
+                                return context->ThrowRangeError("multiple instants found");
+                            ts.secs = utcSecond;
+                            timeZoneOffsetNanoseconds = (int64_t)tiTimeZoneOffsetAtSecond(timeZoneId, utcSecond) * 1000000000LL;
+                            hasComputedUtc = 1;
                         } else {
-                            int64_t utc_sec;
+                            int64_t utcSecond;
                             int offset_sec;
-                            if (ti_tz_local_to_utc(tz_id, ts.secs, dis_idx, &utc_sec, &offset_sec) < 0)
-                                return ctx->ThrowRangeError("multiple instants found");
-                            ts.secs = utc_sec;
-                            tz_offset_ns = (int64_t)offset_sec * 1000000000LL;
-                            has_computed_utc = 1;
+                            if (tiTimeZoneLocalToUtc(timeZoneId, ts.secs, disIndex, &utcSecond, &offset_sec) < 0)
+                                return context->ThrowRangeError("multiple instants found");
+                            ts.secs = utcSecond;
+                            timeZoneOffsetNanoseconds = (int64_t)offset_sec * 1000000000LL;
+                            hasComputedUtc = 1;
                         }
                     } else {
-                        tz_offset_ns = has_timezone_offset ? timezone_offset_ns : 0;
+                        timeZoneOffsetNanoseconds = hasTimezoneOffset ? timezoneOffsetNanoseconds : 0;
                     }
                 }
             }
         }
         /* Apply offset: UTC = local - offset */
-        if (!has_computed_utc) {
-            int64_t offset_sec = tz_offset_ns / 1000000000LL;
-            int offset_nsec = (int)(tz_offset_ns % 1000000000LL);
+        if (!hasComputedUtc) {
+            int64_t offset_sec = timeZoneOffsetNanoseconds / 1000000000LL;
+            int offsetNanosecond = (int)(timeZoneOffsetNanoseconds % 1000000000LL);
             ts.secs -= offset_sec;
             {
-                int new_nsec = (int)ts.nsecs - offset_nsec;
-                if (new_nsec < 0) {
-                    new_nsec += 1000000000;
+                int newNanosecond = (int)ts.nsecs - offsetNanosecond;
+                if (newNanosecond < 0) {
+                    newNanosecond += 1000000000;
                     ts.secs -= 1;
-                } else if (new_nsec >= 1000000000) {
-                    new_nsec -= 1000000000;
+                } else if (newNanosecond >= 1000000000) {
+                    newNanosecond -= 1000000000;
                     ts.secs += 1;
                 }
-                ts.nsecs = (uint32_t)new_nsec;
+                ts.nsecs = (uint32_t)newNanosecond;
             }
         }
         {
-            CalendarType cal = r.has_calendar ? r.calendar : CAL_ISO8601;
+            CalendarType cal = r.hasCalendar ? r.calendar : CAL_ISO8601;
             if (cal == CAL_UNKNOWN)
-                return ctx->ThrowRangeError("invalid calendar ID");
-            return js_create_zoneddatetime(ctx, &ts, timeZone, cal);
+                return context->ThrowRangeError("invalid calendar ID");
+            return jsCreateZoneddatetime(context, &ts, timeZone, cal);
         }
     }
-    return ctx->ThrowTypeError("unsupported argument type for Temporal.ZonedDateTime.from");
+    return context->ThrowTypeError("unsupported argument type for Temporal.ZonedDateTime.from");
 }
 
-static const JSCFunctionListEntry js_zoneddatetime_proto_funcs[] = {
+static const JSCFunctionListEntry jsZoneddatetimePrototypeFunctions[] = {
     JS_CGETSET_DEF("epochNanoseconds", js_zoneddatetime_get_epochNanoseconds, NULL),
     JS_CGETSET_DEF("epochMilliseconds", js_zoneddatetime_get_epochMilliseconds, NULL),
     JS_CGETSET_DEF("timeZoneId", js_zoneddatetime_get_timeZoneId, NULL),
     JS_CGETSET_DEF("calendarId", js_zoneddatetime_get_calendarId, NULL),
-    JS_CGETSET_DEF("year", js_zoneddatetime_get_year, NULL),
-    JS_CGETSET_DEF("month", js_zoneddatetime_get_month, NULL),
-    JS_CGETSET_DEF("day", js_zoneddatetime_get_day, NULL),
-    JS_CGETSET_DEF("hour", js_zoneddatetime_get_hour, NULL),
-    JS_CGETSET_DEF("minute", js_zoneddatetime_get_minute, NULL),
-    JS_CGETSET_DEF("second", js_zoneddatetime_get_second, NULL),
-    JS_CGETSET_DEF("millisecond", js_zoneddatetime_get_millisecond, NULL),
-    JS_CGETSET_DEF("microsecond", js_zoneddatetime_get_microsecond, NULL),
-    JS_CGETSET_DEF("nanosecond", js_zoneddatetime_get_nanosecond, NULL),
-    JS_CGETSET_DEF("offset", js_zoneddatetime_get_offset, NULL),
+    JS_CGETSET_DEF("year", jsZoneddatetimeGetYear, NULL),
+    JS_CGETSET_DEF("month", jsZoneddatetimeGetMonth, NULL),
+    JS_CGETSET_DEF("day", jsZoneddatetimeGetDay, NULL),
+    JS_CGETSET_DEF("hour", jsZoneddatetimeGetHour, NULL),
+    JS_CGETSET_DEF("minute", jsZoneddatetimeGetMinute, NULL),
+    JS_CGETSET_DEF("second", jsZoneddatetimeGetSecond, NULL),
+    JS_CGETSET_DEF("millisecond", jsZoneddatetimeGetMillisecond, NULL),
+    JS_CGETSET_DEF("microsecond", jsZoneddatetimeGetMicrosecond, NULL),
+    JS_CGETSET_DEF("nanosecond", jsZoneddatetimeGetNanosecond, NULL),
+    JS_CGETSET_DEF("offset", jsZoneddatetimeGetOffset, NULL),
     JS_CGETSET_DEF("offsetNanoseconds", js_zoneddatetime_get_offsetNanoseconds, NULL),
-    JS_CGETSET_DEF("era", js_zoneddatetime_get_era, NULL),
+    JS_CGETSET_DEF("era", jsZoneddatetimeGetEra, NULL),
     JS_CGETSET_DEF("eraYear", js_zoneddatetime_get_eraYear, NULL),
     JS_CGETSET_DEF("monthCode", js_zoneddatetime_get_monthCode, NULL),
     JS_CGETSET_DEF("inLeapYear", js_zoneddatetime_get_inLeapYear, NULL),
@@ -3406,15 +3406,15 @@ static const JSCFunctionListEntry js_zoneddatetime_proto_funcs[] = {
     JS_CGETSET_DEF("daysInMonth", js_zoneddatetime_get_daysInMonth, NULL),
     JS_CGETSET_DEF("dayOfYear", js_zoneddatetime_get_dayOfYear, NULL),
     JS_CGETSET_DEF("dayOfWeek", js_zoneddatetime_get_dayOfWeek, NULL),
-    JS_CFUNC_MAGIC_DEF("add", 1, js_zoneddatetime_add_subtract, 1),
-    JS_CFUNC_MAGIC_DEF("subtract", 1, js_zoneddatetime_add_subtract, 0),
-    JS_CFUNC_DEF("round", 1, js_zoneddatetime_round),
-    JS_CFUNC_MAGIC_DEF("until", 1, js_zoneddatetime_difference, 1),
-    JS_CFUNC_MAGIC_DEF("since", 1, js_zoneddatetime_difference, 0),
+    JS_CFUNC_MAGIC_DEF("add", 1, jsZoneddatetimeAddSubtract, 1),
+    JS_CFUNC_MAGIC_DEF("subtract", 1, jsZoneddatetimeAddSubtract, 0),
+    JS_CFUNC_DEF("round", 1, jsZoneddatetimeRound),
+    JS_CFUNC_MAGIC_DEF("until", 1, jsZoneddatetimeDifference, 1),
+    JS_CFUNC_MAGIC_DEF("since", 1, jsZoneddatetimeDifference, 0),
     JS_CFUNC_DEF("startOfDay", 0, js_zoneddatetime_startOfDay),
     JS_CFUNC_DEF("getTimeZoneTransition", 1, js_zoneddatetime_getTimeZoneTransition),
-    JS_CFUNC_DEF("equals", 1, js_zoneddatetime_equals),
-    JS_CFUNC_DEF("with", 1, js_zoneddatetime_with),
+    JS_CFUNC_DEF("equals", 1, jsZoneddatetimeEquals),
+    JS_CFUNC_DEF("with", 1, jsZoneddatetimeWith),
     JS_CFUNC_DEF("withCalendar", 1, js_zoneddatetime_withCalendar),
     JS_CFUNC_DEF("withPlainTime", 0, js_zoneddatetime_withPlainTime),
     JS_CFUNC_DEF("withTimeZone", 1, js_zoneddatetime_withTimeZone),
@@ -3429,28 +3429,28 @@ static const JSCFunctionListEntry js_zoneddatetime_proto_funcs[] = {
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Temporal.ZonedDateTime", JS_PROP_CONFIGURABLE),
 };
 
-static const JSCFunctionListEntry js_zoneddatetime_static_funcs[] = {
-    JS_CFUNC_DEF("from", 1, js_zoneddatetime_from),
-    JS_CFUNC_DEF("compare", 2, js_zoneddatetime_compare),
+static const JSCFunctionListEntry jsZoneddatetimeStaticFunctions[] = {
+    JS_CFUNC_DEF("from", 1, jsZoneddatetimeFrom),
+    JS_CFUNC_DEF("compare", 2, jsZoneddatetimeCompare),
 };
 
-int js_add_zoneddatetime(JSContext *ctx, JSValue temporal_obj)
+int jsAddZoneddatetime(JSContext *context, JSValue temporalObject)
 {
-    JSValue ctor;
+    JSValue constructor;
     
-    JS_NewClassID(&js_zoneddatetime_class_id, ctx->GetRuntime()->GetRuntimePal());
-    ctx->GetRuntime()->NewClass(js_zoneddatetime_class_id, &js_zoneddatetime_class);
+    JS_NewClassID(&jsZoneddatetimeClassId, context->GetRuntime()->GetRuntimePal());
+    context->GetRuntime()->NewClass(jsZoneddatetimeClassId, &jsZoneddatetimeClass);
     
-    ctor = ctx->NewCConstructor((int)js_zoneddatetime_class_id, CSTR("ZonedDateTime"),
-                               (JSCFunction *)js_zoneddatetime_constructor, 2,
+    constructor = context->NewCConstructor((int)jsZoneddatetimeClassId, CSTR("ZonedDateTime"),
+                               (JSCFunction *)jsZoneddatetimeConstructor, 2,
                                JS_CFUNC_constructor, 0,
                                JS_UNDEFINED,
-                               js_zoneddatetime_static_funcs, countof(js_zoneddatetime_static_funcs),
-                               js_zoneddatetime_proto_funcs, countof(js_zoneddatetime_proto_funcs),
+                               jsZoneddatetimeStaticFunctions, countof(jsZoneddatetimeStaticFunctions),
+                               jsZoneddatetimePrototypeFunctions, countof(jsZoneddatetimePrototypeFunctions),
                                JS_NEW_CTOR_NO_GLOBAL);
-    if (JS_IsException(ctor))
+    if (JS_IsException(constructor))
         return -1;
-    if (ctx->DefinePropertyValueStr(temporal_obj, CSTR("ZonedDateTime"), ctor,
+    if (context->DefinePropertyValueStr(temporalObject, CSTR("ZonedDateTime"), constructor,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
         return -1;
     return 0;

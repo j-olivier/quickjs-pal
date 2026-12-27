@@ -7,266 +7,266 @@
  * compiled on its own (see quickjs.c for the license).
  */
 
-static void push_break_entry(JSFunctionDef *fd, BlockEnv *be,
-                             JSAtom label_name,
-                             int label_break, int label_cont,
-                             int drop_count)
+static void pushBreakEntry(JSFunctionDef *functionDefinition, BlockEnv *be,
+                             JSAtom labelName,
+                             int labelBreak, int labelCont,
+                             int dropCount)
 {
-    be->prev = fd->top_break;
-    fd->top_break = be;
-    be->label_name = label_name;
-    be->label_break = label_break;
-    be->label_cont = label_cont;
-    be->drop_count = drop_count;
-    be->label_finally = -1;
-    be->scope_level = fd->scope_level;
-    be->has_iterator = FALSE;
-    be->is_async_iterator = FALSE;
-    be->is_regular_stmt = FALSE;
-    be->has_using = FALSE;
-    be->is_await_using = FALSE;
-    be->using_label_catch = -1;
-    be->using_label_end = -1;
+    be->prev = functionDefinition->topBreak;
+    functionDefinition->topBreak = be;
+    be->labelName = labelName;
+    be->labelBreak = labelBreak;
+    be->labelCont = labelCont;
+    be->dropCount = dropCount;
+    be->labelFinally = -1;
+    be->scopeLevel = functionDefinition->scopeLevel;
+    be->hasIterator = FALSE;
+    be->isAsyncIterator = FALSE;
+    be->isRegularStatement = FALSE;
+    be->hasUsing = FALSE;
+    be->isAwaitUsing = FALSE;
+    be->usingLabelCatch = -1;
+    be->usingLabelEnd = -1;
 }
 
-static void js_emit_dispose_scope(JSParseState *s, int scope,
-                                  BOOL is_await_using)
+static void jsEmitDisposeScope(JSParseState *s, int scope,
+                                  BOOL isAwaitUsing)
 {
-    JSFunctionDef *fd = s->cur_func;
-    int scope_idx;
+    JSFunctionDef *functionDefinition = s->currentFunction;
+    int scopeIndex;
     
-    for(scope_idx = fd->scopes[scope].first; scope_idx >= 0;) {
-        JSVarDef *vd = &fd->vars[scope_idx];
-        if (vd->scope_level != scope)
+    for(scopeIndex = functionDefinition->scopes[scope].first; scopeIndex >= 0;) {
+        JSVarDef *variableDefinition = &functionDefinition->variables[scopeIndex];
+        if (variableDefinition->scopeLevel != scope)
             break;
-        if (vd->var_kind == JSVarKindEnum::JS_VAR_USING) {
-            if (is_await_using) {
-                int label_catch, label_end;
+        if (variableDefinition->variableKind == JSVarKindEnum::JS_VAR_USING) {
+            if (isAwaitUsing) {
+                int labelCatch, labelEnd;
                 
-                label_catch = emit_goto(s, OP_catch, -1);
+                labelCatch = emitGoto(s, OP_catch, -1);
                             
-                emit_u16(s, scope_idx);
+                emitU16(s, scopeIndex);
                 
-                emit_other(s);
-                emit_other(s);
-                emit_other(s);
+                emitOther(s);
+                emitOther(s);
+                emitOther(s);
                             
-                label_end = emit_goto(s, OP_goto, -1);
+                labelEnd = emitGoto(s, OP_goto, -1);
 
-                emit_label(s, label_catch);
-                emit_other(s);
+                emit_label(s, labelCatch);
+                emitOther(s);
 
-                emit_label(s, label_end);
+                emit_label(s, labelEnd);
             } else {
-                emit_u16(s, scope_idx);
+                emitU16(s, scopeIndex);
             }
         }
-        scope_idx = vd->scope_next;
+        scopeIndex = variableDefinition->scopeNext;
     }
 }
 
-static void pop_break_entry(JSParseState *s)
+static void popBreakEntry(JSParseState *s)
 {
-    JSFunctionDef *fd = s->cur_func;
+    JSFunctionDef *functionDefinition = s->currentFunction;
     BlockEnv *be;
 
-    be = fd->top_break;
-    if (be->has_using) {
+    be = functionDefinition->topBreak;
+    if (be->hasUsing) {
         /* Normal exit: drop catch_offset, dispose */
-        if (js_is_live_code(s)) {
-            emit_other(s);
-            emit_other(s);
-            js_emit_dispose_scope(s, fd->scope_level, be->is_await_using);
-            emit_other(s);
-            emit_goto(s, OP_goto, be->using_label_end);
+        if (jsIsLiveCode(s)) {
+            emitOther(s);
+            emitOther(s);
+            jsEmitDisposeScope(s, functionDefinition->scopeLevel, be->isAwaitUsing);
+            emitOther(s);
+            emitGoto(s, OP_goto, be->usingLabelEnd);
         }
         /* Catch handler: exception on stack */
-        emit_label(s, be->using_label_catch);
-        js_emit_dispose_scope(s, fd->scope_level, be->is_await_using);
-        emit_op(s, OP_throw);
-        emit_label(s, be->using_label_end);
+        emit_label(s, be->usingLabelCatch);
+        jsEmitDisposeScope(s, functionDefinition->scopeLevel, be->isAwaitUsing);
+        emitOperation(s, OP_throw);
+        emit_label(s, be->usingLabelEnd);
     }
     
-    fd->top_break = be->prev;
+    functionDefinition->topBreak = be->prev;
 }
 
-static void emit_iterator_close(JSParseState *s, BOOL is_async,
-                                BOOL preserve_completion)
+static void emitIteratorClose(JSParseState *s, BOOL isAsync,
+                                BOOL preserveCompletion)
 {
-    int label_no_return, label_done;
+    int labelNoReturn, labelDone;
 
-    if (!is_async) {
-        if (preserve_completion) {
-            emit_other(s);
-            emit_other(s); /* dummy catch offset */
+    if (!isAsync) {
+        if (preserveCompletion) {
+            emitOther(s);
+            emitOther(s); /* dummy catch offset */
         }
-        emit_other(s);
+        emitOther(s);
         return;
     }
 
-    if (preserve_completion) {
+    if (preserveCompletion) {
         /* iter_obj next completion -> completion iter_obj */
-        emit_other(s);
-        emit_other(s);
+        emitOther(s);
+        emitOther(s);
     } else {
         /* iter_obj next catch_offset -> iter_obj */
-        emit_other(s);
-        emit_other(s);
+        emitOther(s);
+        emitOther(s);
     }
 
-    emit_other(s);
-    emit_other(s);
-    label_done = emit_goto(s, OP_if_true, -1);
+    emitOther(s);
+    emitOther(s);
+    labelDone = emitGoto(s, OP_if_true, -1);
 
-    emit_op(s, OP_get_field2);
-    emit_atom(s, JS_ATOM_return);
+    emitOperation(s, OP_get_field2);
+    emitAtom(s, JS_ATOM_return);
     /* completion? iter_obj return_func */
-    emit_other(s);
-    emit_other(s);
-    label_no_return = emit_goto(s, OP_if_true, -1);
-    emit_op(s, OP_call_method);
-    emit_u16(s, 0);
-    emit_other(s);
-    emit_goto(s, OP_goto, label_done);
-    emit_label(s, label_no_return);
-    emit_other(s);
+    emitOther(s);
+    emitOther(s);
+    labelNoReturn = emitGoto(s, OP_if_true, -1);
+    emitOperation(s, OP_call_method);
+    emitU16(s, 0);
+    emitOther(s);
+    emitGoto(s, OP_goto, labelDone);
+    emit_label(s, labelNoReturn);
+    emitOther(s);
 
-    emit_label(s, label_done);
-    emit_other(s);
+    emit_label(s, labelDone);
+    emitOther(s);
 }
 
-static __exception int emit_break(JSParseState *s, JSAtom name, int is_cont)
+static __exception int emitBreak(JSParseState *s, JSAtom name, int isCont)
 {
     BlockEnv *top;
-    int i, scope_level;
+    int i, scopeLevel;
 
-    scope_level = s->cur_func->scope_level;
-    top = s->cur_func->top_break;
+    scopeLevel = s->currentFunction->scopeLevel;
+    top = s->currentFunction->topBreak;
     while (top != NULL) {
-        close_scopes(s, scope_level, top->scope_level);
-        scope_level = top->scope_level;
-        if (is_cont &&
-            top->label_cont != -1 &&
-            (name == JS_ATOM_NULL || top->label_name == name)) {
+        closeScopes(s, scopeLevel, top->scopeLevel);
+        scopeLevel = top->scopeLevel;
+        if (isCont &&
+            top->labelCont != -1 &&
+            (name == JS_ATOM_NULL || top->labelName == name)) {
             /* continue stays inside the same block */
-            emit_goto(s, OP_goto, top->label_cont);
+            emitGoto(s, OP_goto, top->labelCont);
             return 0;
         }
-        if (!is_cont &&
-            top->label_break != -1 &&
-            ((name == JS_ATOM_NULL && !top->is_regular_stmt) ||
-             top->label_name == name)) {
-            emit_goto(s, OP_goto, top->label_break);
+        if (!isCont &&
+            top->labelBreak != -1 &&
+            ((name == JS_ATOM_NULL && !top->isRegularStatement) ||
+             top->labelName == name)) {
+            emitGoto(s, OP_goto, top->labelBreak);
             return 0;
         }
         i = 0;
-        if (top->has_iterator) {
-            emit_iterator_close(s, top->is_async_iterator, FALSE);
+        if (top->hasIterator) {
+            emitIteratorClose(s, top->isAsyncIterator, FALSE);
             i += 3;
         }
-        for(; i < top->drop_count; i++)
-            emit_op(s, OP_drop);
-        if (top->has_using) {
-            emit_other(s);
-            js_emit_dispose_scope(s, top->scope_level, top->is_await_using);
-            emit_other(s);
+        for(; i < top->dropCount; i++)
+            emitOperation(s, OP_drop);
+        if (top->hasUsing) {
+            emitOther(s);
+            jsEmitDisposeScope(s, top->scopeLevel, top->isAwaitUsing);
+            emitOther(s);
         }
-        if (top->label_finally != -1) {
+        if (top->labelFinally != -1) {
             /* must push dummy value to keep same stack depth */
-            emit_other(s);
-            emit_goto(s, OP_gosub, top->label_finally);
-            emit_other(s);
+            emitOther(s);
+            emitGoto(s, OP_gosub, top->labelFinally);
+            emitOther(s);
         }
         top = top->prev;
     }
     if (name == JS_ATOM_NULL) {
-        if (is_cont)
-            return js_parse_error(s, "continue must be inside loop");
+        if (isCont)
+            return jsParseError(s, "continue must be inside loop");
         else
-            return js_parse_error(s, "break must be inside loop or switch");
+            return jsParseError(s, "break must be inside loop or switch");
     } else {
-        return js_parse_error(s, "break/continue label not found");
+        return jsParseError(s, "break/continue label not found");
     }
 }
 
 /* execute the finally blocks before return */
-static void emit_return(JSParseState *s, BOOL hasval)
+static void emitReturn(JSParseState *s, BOOL hasval)
 {
     BlockEnv *top;
 
-    if (s->cur_func->ret_type != JSStaticType::JS_TYPE_NONE) {
+    if (s->currentFunction->returnValueType != JSStaticType::JS_TYPE_NONE) {
         /* typed return value: a missing value is a TypeError at run time */
         if (!hasval) {
-            emit_other(s);
+            emitOther(s);
             hasval = TRUE;
         }
     }
 
-    if (s->cur_func->func_kind != JS_FUNC_NORMAL) {
+    if (s->currentFunction->functionKind != JS_FUNC_NORMAL) {
         if (!hasval) {
             /* no value: direct return in case of async generator */
-            emit_other(s);
+            emitOther(s);
             hasval = TRUE;
-        } else if (s->cur_func->func_kind == JS_FUNC_ASYNC_GENERATOR) {
+        } else if (s->currentFunction->functionKind == JS_FUNC_ASYNC_GENERATOR) {
             /* the await must be done before handling the "finally" in
                case it raises an exception */
-            emit_other(s);
+            emitOther(s);
         }
     }
 
-    top = s->cur_func->top_break;
+    top = s->currentFunction->topBreak;
     while (top != NULL) {
-        if (top->has_iterator || top->label_finally != -1 ||
-            top->has_using) {
+        if (top->hasIterator || top->labelFinally != -1 ||
+            top->hasUsing) {
             if (!hasval) {
-                emit_other(s);
+                emitOther(s);
                 hasval = TRUE;
             }
             /* Remove the stack elements up to and including the catch
                offset. When 'yield' is used in an expression we have
                no easy way to count them, so we use this specific
                instruction instead. */
-            emit_other(s);
+            emitOther(s);
             /* stack: iter_obj next ret_val */
-            if (top->has_iterator) {
-                emit_iterator_close(s, top->is_async_iterator, TRUE);
-            } else if (top->has_using) {
+            if (top->hasIterator) {
+                emitIteratorClose(s, top->isAsyncIterator, TRUE);
+            } else if (top->hasUsing) {
                 /* Dispose using variables. The return value is on TOS.
                    stack: ret_val */
-                emit_other(s);  /* initial error_state */
-                js_emit_dispose_scope(s, top->scope_level, top->is_await_using);
-                emit_other(s);
+                emitOther(s);  /* initial error_state */
+                jsEmitDisposeScope(s, top->scopeLevel, top->isAwaitUsing);
+                emitOther(s);
                 /* stack: ret_val */
             } else {
                 /* execute the "finally" block */
-                emit_goto(s, OP_gosub, top->label_finally);
+                emitGoto(s, OP_gosub, top->labelFinally);
             }
         }
         top = top->prev;
     }
-    if (s->cur_func->is_derived_class_constructor) {
-        int label_return;
+    if (s->currentFunction->isDerivedClassConstructor) {
+        int labelReturn;
 
         /* 'this' can be uninitialized, so it may be accessed only if
            the derived class constructor does not return an object */
         if (hasval) {
-            emit_other(s);
-            label_return = emit_goto(s, OP_if_false, -1);
-            emit_other(s);
+            emitOther(s);
+            labelReturn = emitGoto(s, OP_if_false, -1);
+            emitOther(s);
         } else {
-            label_return = -1;
+            labelReturn = -1;
         }
 
         /* The error should be raised in the caller context, so we use
            a specific opcode */
-        emit_u16(s, 0);
+        emitU16(s, 0);
 
-        emit_label(s, label_return);
-        emit_op(s, OP_return);
-    } else if (s->cur_func->func_kind != JS_FUNC_NORMAL) {
-        emit_op(s, OP_return_async);
+        emit_label(s, labelReturn);
+        emitOperation(s, OP_return);
+    } else if (s->currentFunction->functionKind != JS_FUNC_NORMAL) {
+        emitOperation(s, OP_return_async);
     } else {
-        emit_op(s, hasval ? OP_return : OP_return_undef);
+        emitOperation(s, hasval ? OP_return : OP_return_undef);
     }
 }
 
@@ -277,59 +277,59 @@ static void emit_return(JSParseState *s, BOOL hasval)
 #define DECL_MASK_OTHER (1 << 3) /* all other declarations */
 #define DECL_MASK_ALL   (DECL_MASK_FUNC | DECL_MASK_FUNC_WITH_LABEL | DECL_MASK_USING | DECL_MASK_OTHER)
 
-static __exception int js_parse_statement_or_decl(JSParseState *s,
-                                                  int decl_mask);
+static __exception int jsParseStatementOrDeclaration(JSParseState *s,
+                                                  int declarationMask);
 
-static __exception int js_parse_statement(JSParseState *s)
+static __exception int jsParseStatement(JSParseState *s)
 {
-    return js_parse_statement_or_decl(s, 0);
+    return jsParseStatementOrDeclaration(s, 0);
 }
 
-static __exception int js_parse_export(JSParseState *s);
-static __exception int js_parse_block(JSParseState *s)
+static __exception int jsParseExport(JSParseState *s);
+static __exception int jsParseBlock(JSParseState *s)
 {
-    if (js_parse_expect(s, '{'))
+    if (jsParseExpect(s, '{'))
         return -1;
-    if (s->token.val != '}') {
-        BlockEnv using_be;
+    if (s->token.value != '}') {
+        BlockEnv usingBe;
         if (push_scope(s) < 0)
             return -1;
         /* new BlockEnv for potential 'using' declarations */
-        push_break_entry(s->cur_func, &using_be,
+        pushBreakEntry(s->currentFunction, &usingBe,
                          JS_ATOM_NULL, -1, -1, 0);
         for(;;) {
-            if (js_parse_statement_or_decl(s, DECL_MASK_ALL))
+            if (jsParseStatementOrDeclaration(s, DECL_MASK_ALL))
                 return -1;
-            if (s->token.val == '}')
+            if (s->token.value == '}')
                 break;
         }
-        pop_break_entry(s);
+        popBreakEntry(s);
         pop_scope(s);
     }
-    if (next_token(s))
+    if (nextToken(s))
         return -1;
     return 0;
 }
 
 /* compute the name of the hidden variable which stores the 'using' method */
-static JSAtom js_get_using_method_name(JSContext *ctx, JSAtom name)
+static JSAtom jsGetUsingMethodName(JSContext *context, JSAtom name)
 {
-    JSValue v = ctx->AtomToString(name);
-    JSAtom ret;
-    v = JS_ConcatString(ctx, ctx->NewString(CSTR("<dispose>")), v);
+    JSValue v = context->AtomToString(name);
+    JSAtom returnValue;
+    v = JS_ConcatString(context, context->NewString(CSTR("<dispose>")), v);
     if (JS_IsException(v))
         return JS_ATOM_NULL;
-    ret = ctx->ValueToAtom(v);
-    ctx->FreeValue(v);
-    return ret;
+    returnValue = context->ValueToAtom(v);
+    context->FreeValue(v);
+    return returnValue;
 }
 
-static __exception int js_add_using_method_var(JSParseState *s, JSAtom name)
+static __exception int jsAddUsingMethodVariable(JSParseState *s, JSAtom name)
 {
-    JSContext *ctx = s->ctx;
-    JSFunctionDef *fd = s->cur_func;
-    JSAtom using_method_name;
-    int using_method_idx;
+    JSContext *context = s->context;
+    JSFunctionDef *functionDefinition = s->currentFunction;
+    JSAtom usingMethodName;
+    int usingMethodIndex;
     
     /* Allocate a paired hidden local for the cached dispose
        method. Must be allocated immediately after the value
@@ -337,215 +337,215 @@ static __exception int js_add_using_method_var(JSParseState *s, JSAtom name)
     */
     /* XXX: could relax the constraint by using the
        func_pool_idx field or by looking up the variable name */
-    using_method_name = js_get_using_method_name(ctx, name);
-    if (using_method_name == JS_ATOM_NULL)
+    usingMethodName = jsGetUsingMethodName(context, name);
+    if (usingMethodName == JS_ATOM_NULL)
         return -1;
-    using_method_idx = add_scope_var(ctx, fd, using_method_name,
+    usingMethodIndex = addScopeVariable(context, functionDefinition, usingMethodName,
                                      JSVarKindEnum::JS_VAR_USING_METHOD);
-    ctx->FreeAtom(using_method_name);
-    if (using_method_idx < 0)
+    context->FreeAtom(usingMethodName);
+    if (usingMethodIndex < 0)
         return -1;
-    fd->vars[using_method_idx].is_lexical = 1;
-    fd->vars[using_method_idx].is_const = 1;
-    return using_method_idx;
+    functionDefinition->variables[usingMethodIndex].isLexical = 1;
+    functionDefinition->variables[usingMethodIndex].is_const = 1;
+    return usingMethodIndex;
 }
 
-static void js_add_using_catch(JSParseState *s, BOOL is_await_using)
+static void jsAddUsingCatch(JSParseState *s, BOOL isAwaitUsing)
 {
-    JSFunctionDef *fd = s->cur_func;
-    BlockEnv *be = fd->top_break;
+    JSFunctionDef *functionDefinition = s->currentFunction;
+    BlockEnv *be = functionDefinition->topBreak;
     assert(be != NULL); /* must be in a blockenv */
-    if (!be->has_using) {
-        be->using_label_catch = new_label(s);
-        be->using_label_end = new_label(s);
-        emit_goto(s, OP_catch, be->using_label_catch);
-        be->has_using = TRUE;
-        be->drop_count++;
+    if (!be->hasUsing) {
+        be->usingLabelCatch = newLabel(s);
+        be->usingLabelEnd = newLabel(s);
+        emitGoto(s, OP_catch, be->usingLabelCatch);
+        be->hasUsing = TRUE;
+        be->dropCount++;
     }
-    if (is_await_using)
-        be->is_await_using = TRUE;
+    if (isAwaitUsing)
+        be->isAwaitUsing = TRUE;
 }
 
 /* allowed parse_flags: PF_IN_ACCEPTED */
-static __exception int js_parse_var(JSParseState *s, int parse_flags, int tok,
-                                    BOOL export_flag, BOOL is_await_using)
+static __exception int jsParseVariable(JSParseState *s, int parseFlags, int token,
+                                    BOOL exportFlag, BOOL isAwaitUsing)
 {
-    JSContext *ctx = s->ctx;
-    JSFunctionDef *fd = s->cur_func;
+    JSContext *context = s->context;
+    JSFunctionDef *functionDefinition = s->currentFunction;
     JSAtom name = JS_ATOM_NULL;
-    int using_method_idx = -1; /* avoid warning */
+    int usingMethodIndex = -1; /* avoid warning */
     
     for (;;) {
-        if (s->token.val == TOK_IDENT) {
-            if (s->token.u.ident.is_reserved) {
-                return js_parse_error_reserved_identifier(s);
+        if (s->token.value == TOK_IDENT) {
+            if (s->token.u.identifier.isReserved) {
+                return jsParseErrorReservedIdentifier(s);
             }
-            name = ctx->DupAtom(s->token.u.ident.atom);
-            if (name == JS_ATOM_let && (tok == TOK_LET || tok == TOK_CONST || tok == TOK_USING)) {
-                js_parse_error(s, "'let' is not a valid lexical identifier");
-                goto var_error;
+            name = context->DupAtom(s->token.u.identifier.atom);
+            if (name == JS_ATOM_let && (token == TOK_LET || token == TOK_CONST || token == TOK_USING)) {
+                jsParseError(s, "'let' is not a valid lexical identifier");
+                goto variableError;
             }
-            if (next_token(s))
-                goto var_error;
-            if (js_define_var(s, name, tok))
-                goto var_error;
-            if (tok == TOK_USING) {
-                using_method_idx = js_add_using_method_var(s, name);
-                if (using_method_idx < 0)
-                    goto var_error;
+            if (nextToken(s))
+                goto variableError;
+            if (jsDefineVariable(s, name, token))
+                goto variableError;
+            if (token == TOK_USING) {
+                usingMethodIndex = jsAddUsingMethodVariable(s, name);
+                if (usingMethodIndex < 0)
+                    goto variableError;
             }
-            if (export_flag) {
-                if (!add_export_entry(s, s->cur_func->module, name, name,
+            if (exportFlag) {
+                if (!addExportEntry(s, s->currentFunction->module, name, name,
                                       JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL))
-                    goto var_error;
+                    goto variableError;
             }
 
-            if (s->token.val == '!' && (s->cur_func->js_mode & JS_MODE_TYPES) && !s->got_lf &&
-                peek_token(s, FALSE) == ':' && next_token(s))
-                goto var_error; /* definite assignment 'let x!: T' */
-            if (s->token.val == ':') {
+            if (s->token.value == '!' && (s->currentFunction->jsMode & JS_MODE_TYPES) && !s->gotLf &&
+                peekToken(s, FALSE) == ':' && nextToken(s))
+                goto variableError; /* definite assignment 'let x!: T' */
+            if (s->token.value == ':') {
                 /* type annotation ("use types" mode) */
-                if (js_parse_var_type(s, tok, name))
-                    goto var_error;
+                if (jsParseVariableType(s, token, name))
+                    goto variableError;
             }
 
-            if (s->token.val == '=') {
-                const uint8_t *source_ptr = s->token.ptr;
-                if (next_token(s))
-                    goto var_error;
-                if (need_var_reference(s, tok)) {
+            if (s->token.value == '=') {
+                const uint8_t *sourcePointer = s->token.pointer;
+                if (nextToken(s))
+                    goto variableError;
+                if (needVariableReference(s, token)) {
                     /* Must make a reference for proper `with` semantics */
                     int opcode, scope, label;
                     JSAtom name1;
 
-                    emit_op(s, OP_scope_get_var);
-                    emit_atom(s, name);
-                    emit_u16(s, fd->scope_level);
+                    emitOperation(s, OP_scope_get_var);
+                    emitAtom(s, name);
+                    emitU16(s, functionDefinition->scopeLevel);
                     if (get_lvalue(s, &opcode, &scope, &name1, &label, NULL, FALSE, '=') < 0)
-                        goto var_error;
-                    if (js_parse_assign_expr2(s, parse_flags)) {
-                        ctx->FreeAtom(name1);
-                        goto var_error;
+                        goto variableError;
+                    if (jsParseAssignExpr2(s, parseFlags)) {
+                        context->FreeAtom(name1);
+                        goto variableError;
                     }
-                    set_object_name(s, name);
-                    emit_source_pos(s, source_ptr);
-                    put_lvalue(s, opcode, scope, name1, label,
+                    setObjectName(s, name);
+                    emitSourcePosition(s, sourcePointer);
+                    putLvalue(s, opcode, scope, name1, label,
                                PutLValueEnum::PUT_LVALUE_NOKEEP, FALSE);
                 } else {
-                    if (tok == TOK_USING) {
-                        js_add_using_catch(s, is_await_using);
+                    if (token == TOK_USING) {
+                        jsAddUsingCatch(s, isAwaitUsing);
                     }
-                    if (js_parse_assign_expr2(s, parse_flags))
-                        goto var_error;
-                    set_object_name(s, name);
+                    if (jsParseAssignExpr2(s, parseFlags))
+                        goto variableError;
+                    setObjectName(s, name);
 
-                    if (tok == TOK_USING) {
-                        emit_u8(s, is_await_using);
-                        emit_u16(s, using_method_idx);
+                    if (token == TOK_USING) {
+                        emitU8(s, isAwaitUsing);
+                        emitU16(s, usingMethodIndex);
                     }
 
-                    emit_source_pos(s, source_ptr);
-                    emit_op(s, (tok == TOK_CONST || tok == TOK_LET || tok == TOK_USING) ?
+                    emitSourcePosition(s, sourcePointer);
+                    emitOperation(s, (token == TOK_CONST || token == TOK_LET || token == TOK_USING) ?
                         OP_scope_put_var_init : OP_scope_put_var);
-                    emit_atom(s, name);
-                    emit_u16(s, fd->scope_level);
+                    emitAtom(s, name);
+                    emitU16(s, functionDefinition->scopeLevel);
                 }
             } else {
-                if (tok == TOK_CONST || tok == TOK_USING) {
-                    js_parse_error(s, "missing initializer for const variable");
-                    goto var_error;
+                if (token == TOK_CONST || token == TOK_USING) {
+                    jsParseError(s, "missing initializer for const variable");
+                    goto variableError;
                 }
-                if (tok == TOK_LET) {
+                if (token == TOK_LET) {
                     /* initialize lexical variable upon entering its scope */
-                    emit_other(s);
-                    emit_u16(s, fd->scope_level);
+                    emitOther(s);
+                    emitU16(s, functionDefinition->scopeLevel);
                 }
             }
-            ctx->FreeAtom(name);
+            context->FreeAtom(name);
         } else {
-            int skip_bits;
-            if ((s->token.val == '[' || s->token.val == '{')
-            &&  js_parse_skip_parens_token(s, &skip_bits, FALSE) == '=') {
+            int skipBits;
+            if ((s->token.value == '[' || s->token.value == '{')
+            &&  jsParseSkipParensToken(s, &skipBits, FALSE) == '=') {
                 /* using declarations do not allow binding patterns */
-                if (tok == TOK_USING) {
-                    return js_parse_error(s, "binding patterns are not allowed in using declarations");
+                if (token == TOK_USING) {
+                    return jsParseError(s, "binding patterns are not allowed in using declarations");
                 }
-                emit_other(s);
-                if (js_parse_destructuring_element(s, tok, 0, TRUE, skip_bits & SKIP_HAS_ELLIPSIS, TRUE, export_flag) < 0)
+                emitOther(s);
+                if (jsParseDestructuringElement(s, token, 0, TRUE, skipBits & SKIP_HAS_ELLIPSIS, TRUE, exportFlag) < 0)
                     return -1;
             } else {
-                return js_parse_error(s, "variable name expected");
+                return jsParseError(s, "variable name expected");
             }
         }
-        if (s->token.val != ',')
+        if (s->token.value != ',')
             break;
-        if (next_token(s))
+        if (nextToken(s))
             return -1;
     }
     return 0;
 
- var_error:
-    ctx->FreeAtom(name);
+ variableError:
+    context->FreeAtom(name);
     return -1;
 }
 
 /* test if the current token is a label. Use simplistic look-ahead scanner */
-static BOOL is_label(JSParseState *s)
+static BOOL isLabel(JSParseState *s)
 {
-    return (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved &&
-            peek_token(s, FALSE) == ':');
+    return (s->token.value == TOK_IDENT && !s->token.u.identifier.isReserved &&
+            peekToken(s, FALSE) == ':');
 }
 
 /* test if the current token is a let keyword. Use simplistic look-ahead scanner */
-static int is_let(JSParseState *s, int decl_mask)
+static int isLet(JSParseState *s, int declarationMask)
 {
-    int res = FALSE;
-    const uint8_t *last_token_ptr;
+    int result = FALSE;
+    const uint8_t *lastTokenPointer;
     
-    if (token_is_pseudo_keyword(s, JS_ATOM_let)) {
-        JSParsePos pos;
-        js_parse_get_pos(s, &pos);
+    if (tokenIsPseudoKeyword(s, JS_ATOM_let)) {
+        JSParsePos position;
+        jsParseGetPosition(s, &position);
         for (;;) {
-            last_token_ptr = s->token.ptr;
-            if (next_token(s)) {
-                res = -1;
+            lastTokenPointer = s->token.pointer;
+            if (nextToken(s)) {
+                result = -1;
                 break;
             }
-            if (s->token.val == '[') {
+            if (s->token.value == '[') {
                 /* let [ is a syntax restriction:
                    it never introduces an ExpressionStatement */
-                res = TRUE;
+                result = TRUE;
                 break;
             }
-            if (s->token.val == '{' ||
-                (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) ||
-                s->token.val == TOK_LET ||
-                s->token.val == TOK_YIELD ||
-                s->token.val == TOK_AWAIT) {
+            if (s->token.value == '{' ||
+                (s->token.value == TOK_IDENT && !s->token.u.identifier.isReserved) ||
+                s->token.value == TOK_LET ||
+                s->token.value == TOK_YIELD ||
+                s->token.value == TOK_AWAIT) {
                 /* Check for possible ASI if not scanning for Declaration */
                 /* XXX: should also check that `{` introduces a BindingPattern,
                    but Firefox does not and rejects eval("let=1;let\n{if(1)2;}") */
-                if (!has_lf_in_range(last_token_ptr, s->token.ptr) ||
-                    (decl_mask & DECL_MASK_OTHER)) {
-                    res = TRUE;
+                if (!hasLfInRange(lastTokenPointer, s->token.pointer) ||
+                    (declarationMask & DECL_MASK_OTHER)) {
+                    result = TRUE;
                     break;
                 }
                 break;
             }
             break;
         }
-        if (js_parse_seek_token(s, &pos)) {
-            res = -1;
+        if (jsParseSeekToken(s, &position)) {
+            result = -1;
         }
     }
-    return res;
+    return result;
 }
 
 /* check the presence of 'using <binding>' */
-static BOOL is_using(JSParseState *s)
+static BOOL isUsing(JSParseState *s)
 {
-    if (token_is_pseudo_keyword(s, JS_ATOM_using)) {
-        int tok1 = peek_token(s, TRUE);
+    if (tokenIsPseudoKeyword(s, JS_ATOM_using)) {
+        int tok1 = peekToken(s, TRUE);
         if (tok1 == TOK_IDENT || tok1 == TOK_OF)
             return TRUE;
     }
@@ -553,19 +553,19 @@ static BOOL is_using(JSParseState *s)
 }
 
 /* Return -1, 0, or 1. The next token is 'using' */
-static int check_await_using(JSParseState *s)
+static int checkAwaitUsing(JSParseState *s)
 {
-    JSParsePos pos;
-    if (!(s->cur_func->func_kind & JS_FUNC_ASYNC))
+    JSParsePos position;
+    if (!(s->currentFunction->functionKind & JS_FUNC_ASYNC))
         return 0;
-    js_parse_get_pos(s, &pos);
-    if (next_token(s)) /* skip 'await' */
+    jsParseGetPosition(s, &position);
+    if (nextToken(s)) /* skip 'await' */
         return -1;
-    if (is_using(s)) {
+    if (isUsing(s)) {
         return 1;
     } else {
         /* Not 'await using': restore to parse as expression */
-        if (js_parse_seek_token(s, &pos))
+        if (jsParseSeekToken(s, &position))
             return -1;
         return 0;
     }
@@ -573,26 +573,26 @@ static int check_await_using(JSParseState *s)
 
 /* XXX: handle IteratorClose when exiting the loop before the
    enumeration is done */
-static __exception int js_parse_for_in_of(JSParseState *s, int label_name,
-                                          BOOL is_async)
+static __exception int jsParseForInOf(JSParseState *s, int labelName,
+                                          BOOL isAsync)
 {
-    JSContext *ctx = s->ctx;
-    JSFunctionDef *fd = s->cur_func;
+    JSContext *context = s->context;
+    JSFunctionDef *functionDefinition = s->currentFunction;
     JSAtom var_name;
-    BOOL has_initializer, is_for_of, has_destructuring;
-    int tok, tok1, opcode, scope, block_scope_level;
-    int label_next, label_expr, label_cont, label_body, label_break;
-    BlockEnv break_entry;
-    BOOL is_await_using = FALSE;
+    BOOL has_initializer, isForOf, hasDestructuring;
+    int token, tok1, opcode, scope, blockScopeLevel;
+    int labelNext, labelExpression, labelCont, labelBody, labelBreak;
+    BlockEnv breakEntry;
+    BOOL isAwaitUsing = FALSE;
     
     has_initializer = FALSE;
-    has_destructuring = FALSE;
-    is_for_of = FALSE;
-    block_scope_level = fd->scope_level;
-    label_cont = new_label(s);
-    label_body = new_label(s);
-    label_break = new_label(s);
-    label_next = new_label(s);
+    hasDestructuring = FALSE;
+    isForOf = FALSE;
+    blockScopeLevel = functionDefinition->scopeLevel;
+    labelCont = newLabel(s);
+    labelBody = newLabel(s);
+    labelBreak = newLabel(s);
+    labelNext = newLabel(s);
 
     /* create scope for the lexical variables declared in the enumeration
        expressions. XXX: Not completely correct because of weird capturing
@@ -602,18 +602,18 @@ static __exception int js_parse_for_in_of(JSParseState *s, int label_name,
 
     /* local for_in scope starts here so individual elements
        can be closed in statement. */
-    push_break_entry(s->cur_func, &break_entry,
-                     label_name, label_break, label_cont, 1);
-    break_entry.scope_level = block_scope_level;
+    pushBreakEntry(s->currentFunction, &breakEntry,
+                     labelName, labelBreak, labelCont, 1);
+    breakEntry.scopeLevel = blockScopeLevel;
 
-    label_expr = emit_goto(s, OP_goto, -1);
+    labelExpression = emitGoto(s, OP_goto, -1);
 
-    emit_label(s, label_next);
+    emit_label(s, labelNext);
 
-    tok = s->token.val;
-    switch (is_let(s, DECL_MASK_OTHER)) {
+    token = s->token.value;
+    switch (isLet(s, DECL_MASK_OTHER)) {
     case TRUE:
-        tok = TOK_LET;
+        token = TOK_LET;
         break;
     case FALSE:
         break;
@@ -621,258 +621,258 @@ static __exception int js_parse_for_in_of(JSParseState *s, int label_name,
         return -1;
     }
 
-    if (tok == TOK_AWAIT && (s->cur_func->func_kind & JS_FUNC_ASYNC)) {
-        if (next_token(s))
+    if (token == TOK_AWAIT && (s->currentFunction->functionKind & JS_FUNC_ASYNC)) {
+        if (nextToken(s))
             return -1;
-        if (is_using(s)) {
-            tok = TOK_USING;
-            is_await_using = TRUE;
-            s->cur_func->has_await = TRUE;
+        if (isUsing(s)) {
+            token = TOK_USING;
+            isAwaitUsing = TRUE;
+            s->currentFunction->hasAwait = TRUE;
         } else {
-            return js_parse_error(s, "'using' expected");
+            return jsParseError(s, "'using' expected");
         }
-    } else if (tok == TOK_IDENT && token_is_pseudo_keyword(s, JS_ATOM_using)) {
-        int tok1 = peek_token(s, TRUE);
+    } else if (token == TOK_IDENT && tokenIsPseudoKeyword(s, JS_ATOM_using)) {
+        int tok1 = peekToken(s, TRUE);
         if (tok1 != '\n' && tok1 != TOK_OF) {
-            tok = TOK_USING;
+            token = TOK_USING;
         }
     }
     
-    if (tok == TOK_VAR || tok == TOK_LET || tok == TOK_CONST || tok == TOK_USING) {
-        if (next_token(s))
+    if (token == TOK_VAR || token == TOK_LET || token == TOK_CONST || token == TOK_USING) {
+        if (nextToken(s))
             return -1;
 
-        if (!(s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved)) {
-            if (s->token.val == '[' || s->token.val == '{') {
-                if (js_parse_destructuring_element(s, tok, 0, TRUE, -1, FALSE, FALSE) < 0)
+        if (!(s->token.value == TOK_IDENT && !s->token.u.identifier.isReserved)) {
+            if (s->token.value == '[' || s->token.value == '{') {
+                if (jsParseDestructuringElement(s, token, 0, TRUE, -1, FALSE, FALSE) < 0)
                     return -1;
-                has_destructuring = TRUE;
+                hasDestructuring = TRUE;
             } else {
-                return js_parse_error(s, "variable name expected");
+                return jsParseError(s, "variable name expected");
             }
             var_name = JS_ATOM_NULL;
         } else {
-            var_name = ctx->DupAtom(s->token.u.ident.atom);
+            var_name = context->DupAtom(s->token.u.identifier.atom);
             if (var_name == JS_ATOM_let &&
-                (tok == TOK_LET || tok == TOK_CONST || tok == TOK_USING)) {
-                s->ctx->FreeAtom(var_name);
-                return js_parse_error(s, "'let' is not a valid lexical identifier");
+                (token == TOK_LET || token == TOK_CONST || token == TOK_USING)) {
+                s->context->FreeAtom(var_name);
+                return jsParseError(s, "'let' is not a valid lexical identifier");
             }
-            if (next_token(s)) {
-                s->ctx->FreeAtom(var_name);
+            if (nextToken(s)) {
+                s->context->FreeAtom(var_name);
                 return -1;
             }
-            if (js_define_var(s, var_name, tok)) {
-                s->ctx->FreeAtom(var_name);
+            if (jsDefineVariable(s, var_name, token)) {
+                s->context->FreeAtom(var_name);
                 return -1;
             }
-            if (tok == TOK_USING) {
-                int using_method_idx = js_add_using_method_var(s, var_name);
-                if (using_method_idx < 0) {
-                    s->ctx->FreeAtom(var_name);
+            if (token == TOK_USING) {
+                int usingMethodIndex = jsAddUsingMethodVariable(s, var_name);
+                if (usingMethodIndex < 0) {
+                    s->context->FreeAtom(var_name);
                     return -1;
                 }
-                emit_u8(s, is_await_using);
-                emit_u16(s, using_method_idx);
+                emitU8(s, isAwaitUsing);
+                emitU16(s, usingMethodIndex);
             }
-            emit_op(s, (tok == TOK_CONST || tok == TOK_LET || tok == TOK_USING) ?
+            emitOperation(s, (token == TOK_CONST || token == TOK_LET || token == TOK_USING) ?
                     OP_scope_put_var_init : OP_scope_put_var);
-            emit_atom(s, var_name);
-            emit_u16(s, fd->scope_level);
+            emitAtom(s, var_name);
+            emitU16(s, functionDefinition->scopeLevel);
         }
-    } else if (!is_async && token_is_pseudo_keyword(s, JS_ATOM_async) &&
-               peek_token(s, FALSE) == TOK_OF) {
-        return js_parse_error(s, "'for of' expression cannot start with 'async'");
+    } else if (!isAsync && tokenIsPseudoKeyword(s, JS_ATOM_async) &&
+               peekToken(s, FALSE) == TOK_OF) {
+        return jsParseError(s, "'for of' expression cannot start with 'async'");
     } else {
-        int skip_bits;
-        if ((s->token.val == '[' || s->token.val == '{')
-        &&  ((tok1 = js_parse_skip_parens_token(s, &skip_bits, FALSE)) == TOK_IN || tok1 == TOK_OF)) {
-            if (js_parse_destructuring_element(s, 0, 0, TRUE, skip_bits & SKIP_HAS_ELLIPSIS, TRUE, FALSE) < 0)
+        int skipBits;
+        if ((s->token.value == '[' || s->token.value == '{')
+        &&  ((tok1 = jsParseSkipParensToken(s, &skipBits, FALSE)) == TOK_IN || tok1 == TOK_OF)) {
+            if (jsParseDestructuringElement(s, 0, 0, TRUE, skipBits & SKIP_HAS_ELLIPSIS, TRUE, FALSE) < 0)
                 return -1;
         } else {
-            int lvalue_label;
-            if (js_parse_left_hand_side_expr(s))
+            int lvalueLabel;
+            if (jsParseLeftHandSideExpression(s))
                 return -1;
-            if (get_lvalue(s, &opcode, &scope, &var_name, &lvalue_label,
+            if (get_lvalue(s, &opcode, &scope, &var_name, &lvalueLabel,
                            NULL, FALSE, TOK_FOR))
                 return -1;
-            put_lvalue(s, opcode, scope, var_name, lvalue_label,
+            putLvalue(s, opcode, scope, var_name, lvalueLabel,
                        PutLValueEnum::PUT_LVALUE_NOKEEP_BOTTOM, FALSE);
         }
         var_name = JS_ATOM_NULL;
     }
-    emit_goto(s, OP_goto, label_body);
+    emitGoto(s, OP_goto, labelBody);
 
-    emit_label(s, label_expr);
-    if (s->token.val == '=') {
-        const uint8_t *source_ptr = s->token.ptr;
+    emit_label(s, labelExpression);
+    if (s->token.value == '=') {
+        const uint8_t *sourcePointer = s->token.pointer;
         /* XXX: potential scoping issue if inside `with` statement */
         has_initializer = TRUE;
         /* parse and evaluate initializer prior to evaluating the
            object (only used with "for in" with a non lexical variable
            in non strict mode */
-        if (next_token(s) || js_parse_assign_expr2(s, 0)) {
-            ctx->FreeAtom(var_name);
+        if (nextToken(s) || jsParseAssignExpr2(s, 0)) {
+            context->FreeAtom(var_name);
             return -1;
         }
-        set_object_name(s, var_name);
-        emit_source_pos(s, source_ptr);
+        setObjectName(s, var_name);
+        emitSourcePosition(s, sourcePointer);
         if (var_name != JS_ATOM_NULL) {
-            emit_u16(s, fd->scope_level);
+            emitU16(s, functionDefinition->scopeLevel);
         }
     }
-    ctx->FreeAtom(var_name);
+    context->FreeAtom(var_name);
 
-    if (token_is_pseudo_keyword(s, JS_ATOM_of)) {
-        is_for_of = TRUE;
+    if (tokenIsPseudoKeyword(s, JS_ATOM_of)) {
+        isForOf = TRUE;
         if (has_initializer)
-            goto initializer_error;
-    } else if (s->token.val == TOK_IN) {
-        if (is_async)
-            return js_parse_error(s, "'for await' loop should be used with 'of'");
-        if (tok == TOK_USING)
-            return js_parse_error(s, "using declaration not allowed in for-in");
+            goto initializerError;
+    } else if (s->token.value == TOK_IN) {
+        if (isAsync)
+            return jsParseError(s, "'for await' loop should be used with 'of'");
+        if (token == TOK_USING)
+            return jsParseError(s, "using declaration not allowed in for-in");
         if (has_initializer &&
-            (tok != TOK_VAR || (fd->js_mode & JS_MODE_STRICT) ||
-             has_destructuring)) {
-        initializer_error:
-            return js_parse_error(s, "a declaration in the head of a for-%s loop can't have an initializer",
-                                  is_for_of ? "of" : "in");
+            (token != TOK_VAR || (functionDefinition->jsMode & JS_MODE_STRICT) ||
+             hasDestructuring)) {
+        initializerError:
+            return jsParseError(s, "a declaration in the head of a for-%s loop can't have an initializer",
+                                  isForOf ? "of" : "in");
         }
     } else {
-        return js_parse_error(s, "expected 'of' or 'in' in for control expression");
+        return jsParseError(s, "expected 'of' or 'in' in for control expression");
     }
-    if (next_token(s))
+    if (nextToken(s))
         return -1;
-    if (is_for_of) {
-        if (js_parse_assign_expr(s))
+    if (isForOf) {
+        if (jsParseAssignExpression(s))
             return -1;
     } else {
-        if (js_parse_expr(s))
+        if (jsParseExpression(s))
             return -1;
     }
     /* close the scope after having evaluated the expression so that
        the TDZ values are in the closures */
-    close_scopes(s, s->cur_func->scope_level, block_scope_level);
-    if (is_for_of) {
+    closeScopes(s, s->currentFunction->scopeLevel, blockScopeLevel);
+    if (isForOf) {
         /* set has_iterator after the iterable expression is parsed so
            that a yield in the expression does not try to close a
            not-yet-created iterator */
-        break_entry.has_iterator = TRUE;
-        break_entry.is_async_iterator = is_async;
-        break_entry.drop_count += 2;
-        if (is_async)
-            emit_op(s, OP_for_await_of_start);
+        breakEntry.hasIterator = TRUE;
+        breakEntry.isAsyncIterator = isAsync;
+        breakEntry.dropCount += 2;
+        if (isAsync)
+            emitOperation(s, OP_for_await_of_start);
         else
-            emit_op(s, OP_for_of_start);
+            emitOperation(s, OP_for_of_start);
         /* on stack: enum_rec */
     } else {
-        emit_other(s);
+        emitOther(s);
         /* on stack: enum_obj */
     }
-    emit_goto(s, OP_goto, label_cont);
+    emitGoto(s, OP_goto, labelCont);
 
-    if (js_parse_expect(s, ')'))
+    if (jsParseExpect(s, ')'))
         return -1;
 
-    emit_label(s, label_body);
+    emit_label(s, labelBody);
 
     {
-        BlockEnv using_be;
+        BlockEnv usingBe;
 
-        if (tok == TOK_USING) {
-            push_break_entry(fd, &using_be, JS_ATOM_NULL, -1, -1, 0);
-            js_add_using_catch(s, is_await_using);
+        if (token == TOK_USING) {
+            pushBreakEntry(functionDefinition, &usingBe, JS_ATOM_NULL, -1, -1, 0);
+            jsAddUsingCatch(s, isAwaitUsing);
         }
 
-        if (js_parse_statement(s))
+        if (jsParseStatement(s))
             return -1;
 
-        if (tok == TOK_USING) {
-            pop_break_entry(s);
+        if (token == TOK_USING) {
+            popBreakEntry(s);
         }
     }
     
-    close_scopes(s, s->cur_func->scope_level, block_scope_level);
+    closeScopes(s, s->currentFunction->scopeLevel, blockScopeLevel);
 
-    emit_label(s, label_cont);
-    if (is_for_of) {
-        if (is_async) {
+    emit_label(s, labelCont);
+    if (isForOf) {
+        if (isAsync) {
             /* stack: iter_obj next catch_offset */
             /* call the next method */
-            emit_other(s); 
+            emitOther(s); 
             /* get the result of the promise */
-            emit_other(s);
+            emitOther(s);
             /* unwrap the value and done values */
-            emit_other(s);
+            emitOther(s);
         } else {
-            emit_u8(s, 0);
+            emitU8(s, 0);
         }
     } else {
-        emit_other(s);
+        emitOther(s);
     }
     /* on stack: enum_rec / enum_obj value bool */
-    emit_goto(s, OP_if_false, label_next);
+    emitGoto(s, OP_if_false, labelNext);
     /* drop the undefined value from for_xx_next */
-    emit_other(s);
+    emitOther(s);
 
-    emit_label(s, label_break);
-    if (is_for_of) {
+    emit_label(s, labelBreak);
+    if (isForOf) {
         /* close and drop enum_rec */
-        emit_iterator_close(s, is_async, FALSE);
+        emitIteratorClose(s, isAsync, FALSE);
     } else {
-        emit_other(s);
+        emitOther(s);
     }
-    pop_break_entry(s);
+    popBreakEntry(s);
     pop_scope(s);
     return 0;
 }
 
-static void set_eval_ret_undefined(JSParseState *s)
+static void setEvalReturnValueUndefined(JSParseState *s)
 {
-    if (s->cur_func->eval_ret_idx >= 0) {
-        emit_other(s);
-        emit_u16(s, s->cur_func->eval_ret_idx);
+    if (s->currentFunction->evalReturnValueIndex >= 0) {
+        emitOther(s);
+        emitU16(s, s->currentFunction->evalReturnValueIndex);
     }
 }
 
 /* after the declaration of exported names inside a namespace body: copy the
    variables created since 'first' onto the namespace object (argument 0) */
-static __exception int js_namespace_export_sync(JSParseState *s, int first)
+static __exception int jsNamespaceExportSync(JSParseState *s, int first)
 {
-    JSFunctionDef *fd = s->cur_func;
+    JSFunctionDef *functionDefinition = s->currentFunction;
     int i;
-    for (i = first; i < fd->var_count; i++) {
-        JSAtom a = fd->vars[i].var_name;
+    for (i = first; i < functionDefinition->variableCount; i++) {
+        JSAtom a = functionDefinition->variables[i].var_name;
         int j;
         BOOL dup = FALSE;
         if (a == JS_ATOM_NULL || a == JS_ATOM__default_ || a == JS_ATOM_this ||
             a == JS_ATOM_new_target || a == JS_ATOM_arguments  ||
-            fd->vars[i].is_enum_member)
+            functionDefinition->variables[i].isEnumMember)
             continue;
         {
-            char buf[8];
-            const char *nm = JS_AtomGetStr(s->ctx, buf, sizeof(buf), a);
+            char buffer[8];
+            const char *nm = JS_AtomGetStr(s->context, buffer, sizeof(buffer), a);
             /* hidden compiler variables: <class_fields_init>, <brand>, #private, *default* */
             if (nm[0] == '<' || nm[0] == '#' || nm[0] == '*')
                 continue;
         }
         for (j = first; j < i; j++)
-            if (fd->vars[j].var_name == a)
+            if (functionDefinition->variables[j].var_name == a)
                 dup = TRUE;
         if (dup)
             continue;
-        fd->vars[i].is_ns_export = 1;
-        if (fd->ns_name != JS_ATOM_NULL && s->ns_count < 64) {
-            s->ns_owner[s->ns_count] = s->ctx->DupAtom(fd->ns_name);
-            s->ns_member[s->ns_count++] = s->ctx->DupAtom(a);
+        functionDefinition->variables[i].isNanosecondsExport = 1;
+        if (functionDefinition->nanosecondsName != JS_ATOM_NULL && s->nanosecondsCount < 64) {
+            s->nanosecondsOwner[s->nanosecondsCount] = s->context->DupAtom(functionDefinition->nanosecondsName);
+            s->nanosecondsMember[s->nanosecondsCount++] = s->context->DupAtom(a);
         }
-        emit_u16(s, 0);
-        emit_op(s, OP_scope_get_var);
-        emit_atom(s, a);
-        emit_u16(s, fd->scope_level);
-        emit_atom(s, a);
-        emit_other(s);
+        emitU16(s, 0);
+        emitOperation(s, OP_scope_get_var);
+        emitAtom(s, a);
+        emitU16(s, functionDefinition->scopeLevel);
+        emitAtom(s, a);
+        emitOther(s);
     }
     return 0;
 }
@@ -881,52 +881,52 @@ static __exception int js_namespace_export_sync(JSParseState *s, int first)
    arrow function taking N || (N = {}). The current token is the name N. Dotted
    names are handled by the function parser. Exported declarations of the body
    are copied onto the namespace object. */
-static __exception int js_parse_namespace_decl(JSParseState *s, BOOL export_flag)
+static __exception int jsParseNamespaceDeclaration(JSParseState *s, BOOL exportFlag)
 {
-    JSContext *ctx = s->ctx;
-    JSFunctionDef *fd = s->cur_func;
+    JSContext *context = s->context;
+    JSFunctionDef *functionDefinition = s->currentFunction;
     JSAtom name;
-    int label_have;
+    int labelHave;
 
-    if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
-        return js_parse_error(s, "namespace name expected");
-    name = ctx->DupAtom(s->token.u.ident.atom);
-    if (js_define_var(s, name, TOK_VAR)) {
-        ctx->FreeAtom(name);
+    if (s->token.value != TOK_IDENT || s->token.u.identifier.isReserved)
+        return jsParseError(s, "namespace name expected");
+    name = context->DupAtom(s->token.u.identifier.atom);
+    if (jsDefineVariable(s, name, TOK_VAR)) {
+        context->FreeAtom(name);
         return -1;
     }
-    s->ns_pending = TRUE;
-    s->ns_pending_name = name;
-    if (js_parse_function_decl2(s, JSParseFunctionEnum::JS_PARSE_FUNC_ARROW, JS_FUNC_NORMAL,
-                                JS_ATOM_NULL, s->token.ptr,
+    s->nanosecondsPending = TRUE;
+    s->nanosecondsPendingName = name;
+    if (jsParseFunctionDecl2(s, JSParseFunctionEnum::JS_PARSE_FUNC_ARROW, JS_FUNC_NORMAL,
+                                JS_ATOM_NULL, s->token.pointer,
                                 JSParseExportEnum::JS_PARSE_EXPORT_NONE, NULL)) {
-        s->ns_pending = FALSE;
-        ctx->FreeAtom(name);
+        s->nanosecondsPending = FALSE;
+        context->FreeAtom(name);
         return -1;
     }
-    label_have = new_label(s);
-    emit_op(s, OP_scope_get_var);
-    emit_atom(s, name);
-    emit_u16(s, fd->scope_level);
-    emit_other(s);
-    emit_goto(s, OP_if_true, label_have);
-    emit_other(s);
-    emit_other(s);
-    emit_other(s);
-    emit_u16(s, fd->scope_level);
-    emit_label(s, label_have);
-    emit_op(s, OP_call);
-    emit_u16(s, 1);
-    emit_other(s);
-    if (export_flag) {
-        emit_u16(s, 0);
-        emit_op(s, OP_scope_get_var);
-        emit_atom(s, name);
-        emit_u16(s, fd->scope_level);
-        emit_atom(s, name);
-        emit_other(s);
+    labelHave = newLabel(s);
+    emitOperation(s, OP_scope_get_var);
+    emitAtom(s, name);
+    emitU16(s, functionDefinition->scopeLevel);
+    emitOther(s);
+    emitGoto(s, OP_if_true, labelHave);
+    emitOther(s);
+    emitOther(s);
+    emitOther(s);
+    emitU16(s, functionDefinition->scopeLevel);
+    emit_label(s, labelHave);
+    emitOperation(s, OP_call);
+    emitU16(s, 1);
+    emitOther(s);
+    if (exportFlag) {
+        emitU16(s, 0);
+        emitOperation(s, OP_scope_get_var);
+        emitAtom(s, name);
+        emitU16(s, functionDefinition->scopeLevel);
+        emitAtom(s, name);
+        emitOther(s);
     }
-    ctx->FreeAtom(name);
+    context->FreeAtom(name);
     return 0;
 }
 
@@ -936,281 +936,281 @@ static __exception int js_parse_namespace_decl(JSParseState *s, BOOL export_flag
    reverse mapping (E[E["A"] = 0] = "A"): always for a literal or implicit
    value, decided at run time with typeof for a computed value, never for a
    string literal. The current token is 'enum'. */
-static __exception int js_parse_enum_decl(JSParseState *s, BOOL export_flag)
+static __exception int jsParseEnumDeclaration(JSParseState *s, BOOL exportFlag)
 {
-    JSContext *ctx = s->ctx;
-    JSFunctionDef *fd = s->cur_func;
+    JSContext *context = s->context;
+    JSFunctionDef *functionDefinition = s->currentFunction;
     JSAtom name = JS_ATOM_NULL, member;
     BOOL known = TRUE;
     int rev, ord;
-    int32_t next_val = 0;
+    int32_t nextValue = 0;
 
-    if (next_token(s))
+    if (nextToken(s))
         return -1;
-    if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
-        return js_parse_error(s, "enum name expected");
-    name = ctx->DupAtom(s->token.u.ident.atom);
+    if (s->token.value != TOK_IDENT || s->token.u.identifier.isReserved)
+        return jsParseError(s, "enum name expected");
+    name = context->DupAtom(s->token.u.identifier.atom);
     /* a 'var' like in TypeScript: a later declaration of the same name adds members to the
        same object */
-    if (next_token(s) || js_define_var(s, name, TOK_VAR))
+    if (nextToken(s) || jsDefineVariable(s, name, TOK_VAR))
         goto fail;
-    if (export_flag &&
-        !add_export_entry(s, fd->module, name, name, JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL))
+    if (exportFlag &&
+        !addExportEntry(s, functionDefinition->module, name, name, JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL))
         goto fail;
-    if (js_parse_expect(s, '{'))
+    if (jsParseExpect(s, '{'))
         goto fail;
     {
-        int label_have = new_label(s);
-        emit_op(s, OP_scope_get_var);
-        emit_atom(s, name);
-        emit_u16(s, fd->scope_level);
-        emit_other(s);
-        emit_goto(s, OP_if_true, label_have);
-        emit_other(s);
-        emit_other(s);
-        emit_other(s);
-        emit_u16(s, fd->scope_level);
-        emit_label(s, label_have);
+        int labelHave = newLabel(s);
+        emitOperation(s, OP_scope_get_var);
+        emitAtom(s, name);
+        emitU16(s, functionDefinition->scopeLevel);
+        emitOther(s);
+        emitGoto(s, OP_if_true, labelHave);
+        emitOther(s);
+        emitOther(s);
+        emitOther(s);
+        emitU16(s, functionDefinition->scopeLevel);
+        emit_label(s, labelHave);
     }
     /* the members are constants of a scope around the initializers: a member names the earlier ones */
     if (push_scope(s) < 0)
         goto fail;
-    ord = fd->enum_blocks++;
-    for (int ri = 0; ri < fd->enum_reg_count; ri++) {
+    ord = functionDefinition->enumBlocks++;
+    for (int ri = 0; ri < functionDefinition->enumRegisterCount; ri++) {
         /* the members of earlier blocks of the same enum */
-        if (fd->enum_reg[ri].ord < ord && fd->enum_reg[ri].name == name &&
-            js_define_var(s, fd->enum_reg[ri].member, TOK_CONST) == 0) {
-            fd->vars[fd->var_count - 1].is_enum_member = 1;
-            emit_op(s, OP_scope_put_var_init);
-            emit_atom(s, fd->enum_reg[ri].member);
-            emit_u16(s, fd->scope_level);
+        if (functionDefinition->enumRegister[ri].ord < ord && functionDefinition->enumRegister[ri].name == name &&
+            jsDefineVariable(s, functionDefinition->enumRegister[ri].member, TOK_CONST) == 0) {
+            functionDefinition->variables[functionDefinition->variableCount - 1].isEnumMember = 1;
+            emitOperation(s, OP_scope_put_var_init);
+            emitAtom(s, functionDefinition->enumRegister[ri].member);
+            emitU16(s, functionDefinition->scopeLevel);
         }
     }
-    while (s->token.val != '}') {
-        BOOL is_id = FALSE;
-        if (s->token.val == TOK_IDENT) {
-            is_id = !s->token.u.ident.is_reserved && s->token.u.ident.atom != JS_ATOM_eval &&
-                    s->token.u.ident.atom != JS_ATOM_arguments;
-            member = ctx->DupAtom(s->token.u.ident.atom);
-        } else if (s->token.val == TOK_STRING) {
-            member = ctx->ValueToAtom(s->token.u.str.str);
+    while (s->token.value != '}') {
+        BOOL isId = FALSE;
+        if (s->token.value == TOK_IDENT) {
+            isId = !s->token.u.identifier.isReserved && s->token.u.identifier.atom != JS_ATOM_eval &&
+                    s->token.u.identifier.atom != JS_ATOM_arguments;
+            member = context->DupAtom(s->token.u.identifier.atom);
+        } else if (s->token.value == TOK_STRING) {
+            member = context->ValueToAtom(s->token.u.str.str);
             if (member == JS_ATOM_NULL)
                 goto fail;
         } else {
-            js_parse_error(s, "enum member name expected");
+            jsParseError(s, "enum member name expected");
             goto fail;
         }
-        if (next_token(s)) {
-            ctx->FreeAtom(member);
+        if (nextToken(s)) {
+            context->FreeAtom(member);
             goto fail;
         }
         rev = 1;
-        if (s->token.val == '=') {
-            if (next_token(s)) {
-                ctx->FreeAtom(member);
+        if (s->token.value == '=') {
+            if (nextToken(s)) {
+                context->FreeAtom(member);
                 goto fail;
             }
             known = FALSE;
             rev = 2;
-            if (s->token.val == TOK_STRING) {
-                int t2 = peek_token(s, FALSE);
+            if (s->token.value == TOK_STRING) {
+                int t2 = peekToken(s, FALSE);
                 if (t2 == ',' || t2 == '}')
                     rev = 0;
             }
-            if (s->token.val == TOK_NUMBER && s->token.u.num.val.tag() == JS_TAG_INT) {
-                int t = peek_token(s, FALSE);
+            if (s->token.value == TOK_NUMBER && s->token.u.number.value.tag() == JS_TAG_INT) {
+                int t = peekToken(s, FALSE);
                 if (t == ',' || t == '}') {
                     known = TRUE;
                     rev = 1;
-                    next_val = s->token.u.num.val.as_int();
+                    nextValue = s->token.u.number.value.as_int();
                 }
             }
-            if (js_parse_assign_expr(s)) {
-                ctx->FreeAtom(member);
+            if (jsParseAssignExpression(s)) {
+                context->FreeAtom(member);
                 goto fail;
             }
         } else {
             if (!known) {
-                ctx->FreeAtom(member);
-                js_parse_error(s, "an enum member after a computed value needs an initializer");
+                context->FreeAtom(member);
+                jsParseError(s, "an enum member after a computed value needs an initializer");
                 goto fail;
             }
-            emit_u32(s, next_val);
+            emitU32(s, nextValue);
         }
-        if (is_id) {
-            if (js_define_var(s, member, TOK_CONST)) {
-                ctx->FreeAtom(member);
+        if (isId) {
+            if (jsDefineVariable(s, member, TOK_CONST)) {
+                context->FreeAtom(member);
                 goto fail;
             }
-            fd->vars[fd->var_count - 1].is_enum_member = 1;
-            emit_op(s, OP_scope_put_var_init);
-            emit_atom(s, member);
-            emit_u16(s, fd->scope_level);
-            if (js_expand_array(ctx, &fd->enum_reg, &fd->enum_reg_size, fd->enum_reg_count + 1)) {
-                ctx->FreeAtom(member);
+            functionDefinition->variables[functionDefinition->variableCount - 1].isEnumMember = 1;
+            emitOperation(s, OP_scope_put_var_init);
+            emitAtom(s, member);
+            emitU16(s, functionDefinition->scopeLevel);
+            if (jsExpandArray(context, &functionDefinition->enumRegister, &functionDefinition->enumRegisterSize, functionDefinition->enumRegisterCount + 1)) {
+                context->FreeAtom(member);
                 goto fail;
             }
-            fd->enum_reg[fd->enum_reg_count].ord = ord;
-            fd->enum_reg[fd->enum_reg_count].name = ctx->DupAtom(name);
-            fd->enum_reg[fd->enum_reg_count++].member = ctx->DupAtom(member);
+            functionDefinition->enumRegister[functionDefinition->enumRegisterCount].ord = ord;
+            functionDefinition->enumRegister[functionDefinition->enumRegisterCount].name = context->DupAtom(name);
+            functionDefinition->enumRegister[functionDefinition->enumRegisterCount++].member = context->DupAtom(member);
         }
         if (known) {
-            if (next_val == INT32_MAX)
+            if (nextValue == INT32_MAX)
                 known = FALSE;
             else
-                next_val++;
+                nextValue++;
         }
         if (rev == 1) {
             /* obj val -> obj val ; obj[val] = "member" */
-            emit_atom(s, member);
-            emit_other(s);
+            emitAtom(s, member);
+            emitOther(s);
         } else if (rev == 2) {
-            int label_skip = new_label(s);
-            emit_other(s);
-            emit_other(s);
-            emit_atom(s, JS_ATOM_number);
-            emit_other(s);
-            emit_goto(s, OP_if_false, label_skip);
-            emit_atom(s, member);
-            emit_other(s);
-            emit_label(s, label_skip);
+            int labelSkip = newLabel(s);
+            emitOther(s);
+            emitOther(s);
+            emitAtom(s, JS_ATOM_number);
+            emitOther(s);
+            emitGoto(s, OP_if_false, labelSkip);
+            emitAtom(s, member);
+            emitOther(s);
+            emit_label(s, labelSkip);
         }
-        emit_atom(s, member);
-        ctx->FreeAtom(member);
-        if (s->token.val != ',')
+        emitAtom(s, member);
+        context->FreeAtom(member);
+        if (s->token.value != ',')
             break;
-        if (next_token(s))
+        if (nextToken(s))
             goto fail;
     }
-    if (js_parse_expect(s, '}'))
+    if (jsParseExpect(s, '}'))
         goto fail;
     pop_scope(s);
-    emit_other(s);
-    ctx->FreeAtom(name);
+    emitOther(s);
+    context->FreeAtom(name);
     return 0;
  fail:
-    ctx->FreeAtom(name);
+    context->FreeAtom(name);
     return -1;
 }
 
-static __exception int js_parse_statement_or_decl(JSParseState *s,
-                                                  int decl_mask)
+static __exception int jsParseStatementOrDeclaration(JSParseState *s,
+                                                  int declarationMask)
 {
-    JSContext *ctx = s->ctx;
-    JSAtom label_name;
-    int tok;
+    JSContext *context = s->context;
+    JSAtom labelName;
+    int token;
 
     /* specific label handling */
     /* XXX: support multiple labels on loop statements */
-    label_name = JS_ATOM_NULL;
-    if (is_label(s)) {
+    labelName = JS_ATOM_NULL;
+    if (isLabel(s)) {
         BlockEnv *be;
 
-        label_name = ctx->DupAtom(s->token.u.ident.atom);
+        labelName = context->DupAtom(s->token.u.identifier.atom);
 
-        for (be = s->cur_func->top_break; be; be = be->prev) {
-            if (be->label_name == label_name) {
-                js_parse_error(s, "duplicate label name");
+        for (be = s->currentFunction->topBreak; be; be = be->prev) {
+            if (be->labelName == labelName) {
+                jsParseError(s, "duplicate label name");
                 goto fail;
             }
         }
 
-        if (next_token(s))
+        if (nextToken(s))
             goto fail;
-        if (js_parse_expect(s, ':'))
+        if (jsParseExpect(s, ':'))
             goto fail;
-        if (s->token.val != TOK_FOR
-        &&  s->token.val != TOK_DO
-        &&  s->token.val != TOK_WHILE) {
+        if (s->token.value != TOK_FOR
+        &&  s->token.value != TOK_DO
+        &&  s->token.value != TOK_WHILE) {
             /* labelled regular statement */
-            int label_break, mask;
-            BlockEnv break_entry;
+            int labelBreak, mask;
+            BlockEnv breakEntry;
 
-            label_break = new_label(s);
-            push_break_entry(s->cur_func, &break_entry,
-                             label_name, label_break, -1, 0);
-            break_entry.is_regular_stmt = TRUE;
-            if (!(s->cur_func->js_mode & JS_MODE_STRICT) &&
-                (decl_mask & DECL_MASK_FUNC_WITH_LABEL)) {
+            labelBreak = newLabel(s);
+            pushBreakEntry(s->currentFunction, &breakEntry,
+                             labelName, labelBreak, -1, 0);
+            breakEntry.isRegularStatement = TRUE;
+            if (!(s->currentFunction->jsMode & JS_MODE_STRICT) &&
+                (declarationMask & DECL_MASK_FUNC_WITH_LABEL)) {
                 mask = DECL_MASK_FUNC | DECL_MASK_FUNC_WITH_LABEL;
             } else {
                 mask = 0;
             }
-            if (js_parse_statement_or_decl(s, mask))
+            if (jsParseStatementOrDeclaration(s, mask))
                 goto fail;
-            emit_label(s, label_break);
-            pop_break_entry(s);
+            emit_label(s, labelBreak);
+            popBreakEntry(s);
             goto done;
         }
     }
 
-    switch(tok = s->token.val) {
+    switch(token = s->token.value) {
     case '{':
-        if (js_parse_block(s))
+        if (jsParseBlock(s))
             goto fail;
         break;
     case TOK_RETURN:
         {
-            const uint8_t *op_token_ptr;
-            if (s->cur_func->is_eval) {
-                js_parse_error(s, "return not in a function");
+            const uint8_t *operationTokenPointer;
+            if (s->currentFunction->isEval) {
+                jsParseError(s, "return not in a function");
                 goto fail;
             }
-            if (s->cur_func->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_STATIC_INIT) {
-                js_parse_error(s, "return in a static initializer block");
+            if (s->currentFunction->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_STATIC_INIT) {
+                jsParseError(s, "return in a static initializer block");
                 goto fail;
             }
-            op_token_ptr = s->token.ptr;
-            if (next_token(s))
+            operationTokenPointer = s->token.pointer;
+            if (nextToken(s))
                 goto fail;
-            if (s->token.val != ';' && s->token.val != '}' && !s->got_lf) {
-                if (js_parse_expr(s))
+            if (s->token.value != ';' && s->token.value != '}' && !s->gotLf) {
+                if (jsParseExpression(s))
                     goto fail;
-                emit_source_pos(s, op_token_ptr);
-                emit_return(s, TRUE);
+                emitSourcePosition(s, operationTokenPointer);
+                emitReturn(s, TRUE);
             } else {
-                emit_source_pos(s, op_token_ptr);
-                emit_return(s, FALSE);
+                emitSourcePosition(s, operationTokenPointer);
+                emitReturn(s, FALSE);
             }
-            if (js_parse_expect_semi(s))
+            if (jsParseExpectSemi(s))
                 goto fail;
         }
         break;
     case TOK_THROW:
         {
-            const uint8_t *op_token_ptr;
-            op_token_ptr = s->token.ptr;
-            if (next_token(s))
+            const uint8_t *operationTokenPointer;
+            operationTokenPointer = s->token.pointer;
+            if (nextToken(s))
                 goto fail;
-            if (s->got_lf) {
-                js_parse_error(s, "line terminator not allowed after throw");
+            if (s->gotLf) {
+                jsParseError(s, "line terminator not allowed after throw");
                 goto fail;
             }
-            if (js_parse_expr(s))
+            if (jsParseExpression(s))
                 goto fail;
-            emit_source_pos(s, op_token_ptr);
-            emit_op(s, OP_throw);
-            if (js_parse_expect_semi(s))
+            emitSourcePosition(s, operationTokenPointer);
+            emitOperation(s, OP_throw);
+            if (jsParseExpectSemi(s))
                 goto fail;
         }
         break;
     case TOK_AWAIT:
         /* Check for 'await using' declaration */
         {
-            int ret = check_await_using(s);
-            if (ret < 0)
+            int returnValue = checkAwaitUsing(s);
+            if (returnValue < 0)
                 goto fail;
-            if (ret) {
-                if (!(decl_mask & DECL_MASK_USING)) {
-                    js_parse_error(s, "using declaration is not allowed in this context");
+            if (returnValue) {
+                if (!(declarationMask & DECL_MASK_USING)) {
+                    jsParseError(s, "using declaration is not allowed in this context");
                     goto fail;
                 }
-                s->cur_func->has_await = TRUE;
-                if (next_token(s)) /* skip 'using' */
+                s->currentFunction->hasAwait = TRUE;
+                if (nextToken(s)) /* skip 'using' */
                     goto fail;
-                if (js_parse_var(s, PF_IN_ACCEPTED, TOK_USING, /*export_flag*/FALSE, TRUE))
+                if (jsParseVariable(s, PF_IN_ACCEPTED, TOK_USING, /*export_flag*/FALSE, TRUE))
                     goto fail;
-                if (js_parse_expect_semi(s))
+                if (jsParseExpectSemi(s))
                     goto fail;
                 break;
             }
@@ -1218,58 +1218,58 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
         goto hasexpr;
     case TOK_LET:
     case TOK_CONST:
-        if (tok == TOK_CONST && (s->cur_func->js_mode & JS_MODE_TYPES) &&
-            peek_token(s, FALSE) == TOK_ENUM) {
+        if (token == TOK_CONST && (s->currentFunction->jsMode & JS_MODE_TYPES) &&
+            peekToken(s, FALSE) == TOK_ENUM) {
             /* 'const enum' is treated as a plain enum */
-            if (!(decl_mask & DECL_MASK_OTHER)) {
-                js_parse_error(s, "lexical declarations can't appear in single-statement context");
+            if (!(declarationMask & DECL_MASK_OTHER)) {
+                jsParseError(s, "lexical declarations can't appear in single-statement context");
                 goto fail;
             }
-            if (next_token(s) || js_parse_enum_decl(s, FALSE))
+            if (nextToken(s) || jsParseEnumDeclaration(s, FALSE))
                 goto fail;
             break;
         }
     haslet:
-        if (!(decl_mask & DECL_MASK_OTHER)) {
-            js_parse_error(s, "lexical declarations can't appear in single-statement context");
+        if (!(declarationMask & DECL_MASK_OTHER)) {
+            jsParseError(s, "lexical declarations can't appear in single-statement context");
             goto fail;
         }
         /* fall thru */
     case TOK_VAR:
-        if (next_token(s))
+        if (nextToken(s))
             goto fail;
-        if (js_parse_var(s, TRUE, tok, FALSE, FALSE))
+        if (jsParseVariable(s, TRUE, token, FALSE, FALSE))
             goto fail;
-        if (js_parse_expect_semi(s))
+        if (jsParseExpectSemi(s))
             goto fail;
         break;
     case TOK_IF:
         {
             int label1, label2, mask;
-            if (next_token(s))
+            if (nextToken(s))
                 goto fail;
             /* create a new scope for `let f;if(1) function f(){}` */
             if (push_scope(s) < 0)
                 goto fail;
-            set_eval_ret_undefined(s);
-            if (js_parse_expr_paren(s))
+            setEvalReturnValueUndefined(s);
+            if (jsParseExpressionParen(s))
                 goto fail;
-            label1 = emit_goto(s, OP_if_false, -1);
-            if (s->cur_func->js_mode & JS_MODE_STRICT)
+            label1 = emitGoto(s, OP_if_false, -1);
+            if (s->currentFunction->jsMode & JS_MODE_STRICT)
                 mask = 0;
             else
                 mask = DECL_MASK_FUNC; /* Annex B.3.4 */
 
-            if (js_parse_statement_or_decl(s, mask))
+            if (jsParseStatementOrDeclaration(s, mask))
                 goto fail;
 
-            if (s->token.val == TOK_ELSE) {
-                label2 = emit_goto(s, OP_goto, -1);
-                if (next_token(s))
+            if (s->token.value == TOK_ELSE) {
+                label2 = emitGoto(s, OP_goto, -1);
+                if (nextToken(s))
                     goto fail;
 
                 emit_label(s, label1);
-                if (js_parse_statement_or_decl(s, mask))
+                if (jsParseStatementOrDeclaration(s, mask))
                     goto fail;
 
                 label1 = label2;
@@ -1280,512 +1280,512 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
         break;
     case TOK_WHILE:
         {
-            int label_cont, label_break;
-            BlockEnv break_entry;
+            int labelCont, labelBreak;
+            BlockEnv breakEntry;
 
-            label_cont = new_label(s);
-            label_break = new_label(s);
+            labelCont = newLabel(s);
+            labelBreak = newLabel(s);
 
-            push_break_entry(s->cur_func, &break_entry,
-                             label_name, label_break, label_cont, 0);
+            pushBreakEntry(s->currentFunction, &breakEntry,
+                             labelName, labelBreak, labelCont, 0);
 
-            if (next_token(s))
+            if (nextToken(s))
                 goto fail;
 
-            set_eval_ret_undefined(s);
+            setEvalReturnValueUndefined(s);
 
-            emit_label(s, label_cont);
-            if (js_parse_expr_paren(s))
+            emit_label(s, labelCont);
+            if (jsParseExpressionParen(s))
                 goto fail;
-            emit_goto(s, OP_if_false, label_break);
+            emitGoto(s, OP_if_false, labelBreak);
 
-            if (js_parse_statement(s))
+            if (jsParseStatement(s))
                 goto fail;
-            emit_goto(s, OP_goto, label_cont);
+            emitGoto(s, OP_goto, labelCont);
 
-            emit_label(s, label_break);
+            emit_label(s, labelBreak);
 
-            pop_break_entry(s);
+            popBreakEntry(s);
         }
         break;
     case TOK_DO:
         {
-            int label_cont, label_break, label1;
-            BlockEnv break_entry;
+            int labelCont, labelBreak, label1;
+            BlockEnv breakEntry;
 
-            label_cont = new_label(s);
-            label_break = new_label(s);
-            label1 = new_label(s);
+            labelCont = newLabel(s);
+            labelBreak = newLabel(s);
+            label1 = newLabel(s);
 
-            push_break_entry(s->cur_func, &break_entry,
-                             label_name, label_break, label_cont, 0);
+            pushBreakEntry(s->currentFunction, &breakEntry,
+                             labelName, labelBreak, labelCont, 0);
 
-            if (next_token(s))
+            if (nextToken(s))
                 goto fail;
 
             emit_label(s, label1);
 
-            set_eval_ret_undefined(s);
+            setEvalReturnValueUndefined(s);
 
-            if (js_parse_statement(s))
+            if (jsParseStatement(s))
                 goto fail;
 
-            emit_label(s, label_cont);
-            if (js_parse_expect(s, TOK_WHILE))
+            emit_label(s, labelCont);
+            if (jsParseExpect(s, TOK_WHILE))
                 goto fail;
-            if (js_parse_expr_paren(s))
+            if (jsParseExpressionParen(s))
                 goto fail;
             /* Insert semicolon if missing */
-            if (s->token.val == ';') {
-                if (next_token(s))
+            if (s->token.value == ';') {
+                if (nextToken(s))
                     goto fail;
             }
-            emit_goto(s, OP_if_true, label1);
+            emitGoto(s, OP_if_true, label1);
 
-            emit_label(s, label_break);
+            emit_label(s, labelBreak);
 
-            pop_break_entry(s);
+            popBreakEntry(s);
         }
         break;
     case TOK_FOR:
         {
-            int label_cont, label_break, label_body, label_test;
-            int block_scope_level, is_await_using = FALSE;
-            BlockEnv break_entry;
-            int tok, bits;
-            BOOL is_async;
+            int labelCont, labelBreak, labelBody, labelTest;
+            int blockScopeLevel, isAwaitUsing = FALSE;
+            BlockEnv breakEntry;
+            int token, bits;
+            BOOL isAsync;
 
-            if (next_token(s))
+            if (nextToken(s))
                 goto fail;
 
-            set_eval_ret_undefined(s);
+            setEvalReturnValueUndefined(s);
             bits = 0;
-            is_async = FALSE;
-            if (s->token.val == '(') {
-                js_parse_skip_parens_token(s, &bits, FALSE);
-            } else if (s->token.val == TOK_AWAIT) {
-                if (!(s->cur_func->func_kind & JS_FUNC_ASYNC)) {
-                    js_parse_error(s, "for await is only valid in asynchronous functions");
+            isAsync = FALSE;
+            if (s->token.value == '(') {
+                jsParseSkipParensToken(s, &bits, FALSE);
+            } else if (s->token.value == TOK_AWAIT) {
+                if (!(s->currentFunction->functionKind & JS_FUNC_ASYNC)) {
+                    jsParseError(s, "for await is only valid in asynchronous functions");
                     goto fail;
                 }
-                is_async = TRUE;
-                if (next_token(s))
+                isAsync = TRUE;
+                if (nextToken(s))
                     goto fail;
-                s->cur_func->has_await = TRUE;
+                s->currentFunction->hasAwait = TRUE;
             }
-            if (js_parse_expect(s, '('))
+            if (jsParseExpect(s, '('))
                 goto fail;
 
             if (!(bits & SKIP_HAS_SEMI)) {
                 /* parse for/in or for/of */
-                if (js_parse_for_in_of(s, label_name, is_async))
+                if (jsParseForInOf(s, labelName, isAsync))
                     goto fail;
                 break;
             }
-            block_scope_level = s->cur_func->scope_level;
+            blockScopeLevel = s->currentFunction->scopeLevel;
 
             /* create scope for the lexical variables declared in the initial,
                test and increment expressions */
             if (push_scope(s) < 0)
                 goto fail;
 
-            label_cont = new_label(s);
-            label_break = new_label(s);
-            push_break_entry(s->cur_func, &break_entry,
-                             label_name, label_break, label_cont, 0);
+            labelCont = newLabel(s);
+            labelBreak = newLabel(s);
+            pushBreakEntry(s->currentFunction, &breakEntry,
+                             labelName, labelBreak, labelCont, 0);
 
             /* initial expression */
-            tok = s->token.val;
-            if (tok != ';') {
-                switch (is_let(s, DECL_MASK_OTHER)) {
+            token = s->token.value;
+            if (token != ';') {
+                switch (isLet(s, DECL_MASK_OTHER)) {
                 case TRUE:
-                    tok = TOK_LET;
+                    token = TOK_LET;
                     break;
                 case FALSE:
                     break;
                 default:
                     goto fail;
                 }
-                if (tok == TOK_AWAIT) {
-                    int ret = check_await_using(s);
-                    if (ret < 0)
+                if (token == TOK_AWAIT) {
+                    int returnValue = checkAwaitUsing(s);
+                    if (returnValue < 0)
                         goto fail;
-                    if (ret) {
-                        tok = TOK_USING;
-                        is_await_using = TRUE;
-                        s->cur_func->has_await = TRUE;
+                    if (returnValue) {
+                        token = TOK_USING;
+                        isAwaitUsing = TRUE;
+                        s->currentFunction->hasAwait = TRUE;
                     }
-                } else if (tok == TOK_IDENT && is_using(s)) {
-                    tok = TOK_USING;
+                } else if (token == TOK_IDENT && isUsing(s)) {
+                    token = TOK_USING;
                 }
                 
-                if (tok == TOK_VAR || tok == TOK_LET || tok == TOK_CONST || tok == TOK_USING) {
-                    if (next_token(s))
+                if (token == TOK_VAR || token == TOK_LET || token == TOK_CONST || token == TOK_USING) {
+                    if (nextToken(s))
                         goto fail;
-                    if (js_parse_var(s, FALSE, tok, FALSE, is_await_using))
+                    if (jsParseVariable(s, FALSE, token, FALSE, isAwaitUsing))
                         goto fail;
                 } else {
-                    if (js_parse_expr2(s, FALSE))
+                    if (jsParseExpr2(s, FALSE))
                         goto fail;
-                    emit_other(s);
+                    emitOther(s);
                 }
 
                 /* close the closures before the first iteration */
-                close_scopes(s, s->cur_func->scope_level, block_scope_level);
+                closeScopes(s, s->currentFunction->scopeLevel, blockScopeLevel);
             }
-            if (js_parse_expect(s, ';'))
+            if (jsParseExpect(s, ';'))
                 goto fail;
 
-            label_test = new_label(s);
-            label_body = new_label(s);
+            labelTest = newLabel(s);
+            labelBody = newLabel(s);
 
             /* test expression */
-            if (s->token.val == ';') {
+            if (s->token.value == ';') {
                 /* no test expression */
-                label_test = label_body;
+                labelTest = labelBody;
             } else {
-                emit_label(s, label_test);
-                if (js_parse_expr(s))
+                emit_label(s, labelTest);
+                if (jsParseExpression(s))
                     goto fail;
-                emit_goto(s, OP_if_false, label_break);
+                emitGoto(s, OP_if_false, labelBreak);
             }
-            if (js_parse_expect(s, ';'))
+            if (jsParseExpect(s, ';'))
                 goto fail;
 
-            if (s->token.val == ')') {
+            if (s->token.value == ')') {
                 /* no end expression */
-                break_entry.label_cont = label_cont = label_test;
+                breakEntry.labelCont = labelCont = labelTest;
             } else {
                 /* skip the end expression */
-                emit_goto(s, OP_goto, label_body);
+                emitGoto(s, OP_goto, labelBody);
 
-                emit_label(s, label_cont);
-                if (js_parse_expr(s))
+                emit_label(s, labelCont);
+                if (jsParseExpression(s))
                     goto fail;
-                emit_other(s);
-                if (label_test != label_body)
-                    emit_goto(s, OP_goto, label_test);
+                emitOther(s);
+                if (labelTest != labelBody)
+                    emitGoto(s, OP_goto, labelTest);
             }
-            if (js_parse_expect(s, ')'))
+            if (jsParseExpect(s, ')'))
                 goto fail;
 
-            emit_label(s, label_body);
-            if (js_parse_statement(s))
+            emit_label(s, labelBody);
+            if (jsParseStatement(s))
                 goto fail;
 
             /* close the closures before the next iteration */
             /* XXX: check continue case */
-            close_scopes(s, s->cur_func->scope_level, block_scope_level);
+            closeScopes(s, s->currentFunction->scopeLevel, blockScopeLevel);
 
-            emit_goto(s, OP_goto, label_cont);
+            emitGoto(s, OP_goto, labelCont);
 
-            emit_label(s, label_break);
+            emit_label(s, labelBreak);
 
-            pop_break_entry(s);
+            popBreakEntry(s);
             pop_scope(s);
         }
         break;
     case TOK_BREAK:
     case TOK_CONTINUE:
         {
-            int is_cont = s->token.val - TOK_BREAK;
+            int isCont = s->token.value - TOK_BREAK;
             int label;
 
-            if (next_token(s))
+            if (nextToken(s))
                 goto fail;
-            if (!s->got_lf && s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved)
-                label = s->token.u.ident.atom;
+            if (!s->gotLf && s->token.value == TOK_IDENT && !s->token.u.identifier.isReserved)
+                label = s->token.u.identifier.atom;
             else
                 label = JS_ATOM_NULL;
-            if (emit_break(s, label, is_cont))
+            if (emitBreak(s, label, isCont))
                 goto fail;
             if (label != JS_ATOM_NULL) {
-                if (next_token(s))
+                if (nextToken(s))
                     goto fail;
             }
-            if (js_parse_expect_semi(s))
+            if (jsParseExpectSemi(s))
                 goto fail;
         }
         break;
     case TOK_SWITCH:
         {
-            int label_case, label_break, label1;
-            int default_label_pos;
-            BlockEnv break_entry;
+            int labelCase, labelBreak, label1;
+            int defaultLabelPosition;
+            BlockEnv breakEntry;
 
-            if (next_token(s))
+            if (nextToken(s))
                 goto fail;
 
-            set_eval_ret_undefined(s);
-            if (js_parse_expr_paren(s))
+            setEvalReturnValueUndefined(s);
+            if (jsParseExpressionParen(s))
                 goto fail;
 
             if (push_scope(s) < 0)
                 goto fail;
-            label_break = new_label(s);
-            push_break_entry(s->cur_func, &break_entry,
-                             label_name, label_break, -1, 1);
+            labelBreak = newLabel(s);
+            pushBreakEntry(s->currentFunction, &breakEntry,
+                             labelName, labelBreak, -1, 1);
 
-            if (js_parse_expect(s, '{'))
+            if (jsParseExpect(s, '{'))
                 goto fail;
 
-            default_label_pos = -1;
-            label_case = -1;
-            while (s->token.val != '}') {
-                if (s->token.val == TOK_CASE) {
+            defaultLabelPosition = -1;
+            labelCase = -1;
+            while (s->token.value != '}') {
+                if (s->token.value == TOK_CASE) {
                     label1 = -1;
-                    if (label_case >= 0) {
+                    if (labelCase >= 0) {
                         /* skip the case if needed */
-                        label1 = emit_goto(s, OP_goto, -1);
+                        label1 = emitGoto(s, OP_goto, -1);
                     }
-                    emit_label(s, label_case);
-                    label_case = -1;
+                    emit_label(s, labelCase);
+                    labelCase = -1;
                     for (;;) {
                         /* parse a sequence of case clauses */
-                        if (next_token(s))
+                        if (nextToken(s))
                             goto fail;
-                        emit_other(s);
-                        if (js_parse_expr(s))
+                        emitOther(s);
+                        if (jsParseExpression(s))
                             goto fail;
-                        if (js_parse_expect(s, ':'))
+                        if (jsParseExpect(s, ':'))
                             goto fail;
-                        emit_other(s);
-                        if (s->token.val == TOK_CASE) {
-                            label1 = emit_goto(s, OP_if_true, label1);
+                        emitOther(s);
+                        if (s->token.value == TOK_CASE) {
+                            label1 = emitGoto(s, OP_if_true, label1);
                         } else {
-                            label_case = emit_goto(s, OP_if_false, -1);
+                            labelCase = emitGoto(s, OP_if_false, -1);
                             emit_label(s, label1);
                             break;
                         }
                     }
-                } else if (s->token.val == TOK_DEFAULT) {
-                    if (next_token(s))
+                } else if (s->token.value == TOK_DEFAULT) {
+                    if (nextToken(s))
                         goto fail;
-                    if (js_parse_expect(s, ':'))
+                    if (jsParseExpect(s, ':'))
                         goto fail;
-                    if (default_label_pos >= 0) {
-                        js_parse_error(s, "duplicate default");
+                    if (defaultLabelPosition >= 0) {
+                        jsParseError(s, "duplicate default");
                         goto fail;
                     }
-                    if (label_case < 0) {
+                    if (labelCase < 0) {
                         /* falling thru direct from switch expression */
-                        label_case = emit_goto(s, OP_goto, -1);
+                        labelCase = emitGoto(s, OP_goto, -1);
                     }
                     /* Emit a dummy label opcode. Label will be patched after
                        the end of the switch body. Do not use emit_label(s, 0)
                        because it would clobber label 0 address, preventing
                        proper optimizer operation.
                      */
-                    emit_op(s, OP_label);
-                    emit_u32(s, 0);
-                    default_label_pos = 1;
+                    emitOperation(s, OP_label);
+                    emitU32(s, 0);
+                    defaultLabelPosition = 1;
                 } else {
-                    if (label_case < 0) {
+                    if (labelCase < 0) {
                         /* falling thru direct from switch expression */
-                        js_parse_error(s, "invalid switch statement");
+                        jsParseError(s, "invalid switch statement");
                         goto fail;
                     }
-                    if (js_parse_statement_or_decl(s, DECL_MASK_ALL & ~DECL_MASK_USING))
+                    if (jsParseStatementOrDeclaration(s, DECL_MASK_ALL & ~DECL_MASK_USING))
                         goto fail;
                 }
             }
-            if (js_parse_expect(s, '}'))
+            if (jsParseExpect(s, '}'))
                 goto fail;
-            if (default_label_pos >= 0) {
-                s->cur_func->label_slots[label_case].pos = 0;
+            if (defaultLabelPosition >= 0) {
+                s->currentFunction->labelSlots[labelCase].position = 0;
             } else {
-                emit_label(s, label_case);
+                emit_label(s, labelCase);
             }
-            emit_label(s, label_break);
-            emit_other(s); /* drop the switch expression */
+            emit_label(s, labelBreak);
+            emitOther(s); /* drop the switch expression */
 
-            pop_break_entry(s);
+            popBreakEntry(s);
             pop_scope(s);
         }
         break;
     case TOK_TRY:
         {
-            int label_catch, label_catch2, label_finally, label_end;
+            int labelCatch, labelCatch2, labelFinally, labelEnd;
             JSAtom name;
-            BlockEnv block_env;
+            BlockEnv blockEnv;
 
-            if (next_token(s))
+            if (nextToken(s))
                 goto fail;
-            label_catch = new_label(s);
-            label_catch2 = new_label(s);
-            label_finally = new_label(s);
-            label_end = new_label(s);
+            labelCatch = newLabel(s);
+            labelCatch2 = newLabel(s);
+            labelFinally = newLabel(s);
+            labelEnd = newLabel(s);
 
-            emit_goto(s, OP_catch, label_catch);
+            emitGoto(s, OP_catch, labelCatch);
 
-            push_break_entry(s->cur_func, &block_env,
+            pushBreakEntry(s->currentFunction, &blockEnv,
                              JS_ATOM_NULL, -1, -1, 1);
-            block_env.label_finally = label_finally;
+            blockEnv.labelFinally = labelFinally;
 
-            set_eval_ret_undefined(s);
-            if (js_parse_block(s))
+            setEvalReturnValueUndefined(s);
+            if (jsParseBlock(s))
                 goto fail;
 
-            pop_break_entry(s);
+            popBreakEntry(s);
 
-            if (js_is_live_code(s)) {
+            if (jsIsLiveCode(s)) {
                 /* drop the catch offset */
-                emit_other(s);
+                emitOther(s);
                 /* must push dummy value to keep same stack size */
-                emit_other(s);
-                emit_goto(s, OP_gosub, label_finally);
-                emit_other(s);
+                emitOther(s);
+                emitGoto(s, OP_gosub, labelFinally);
+                emitOther(s);
 
-                emit_goto(s, OP_goto, label_end);
+                emitGoto(s, OP_goto, labelEnd);
             }
 
-            if (s->token.val == TOK_CATCH) {
-                if (next_token(s))
+            if (s->token.value == TOK_CATCH) {
+                if (nextToken(s))
                     goto fail;
 
                 if (push_scope(s) < 0)  /* catch variable */
                     goto fail;
-                emit_label(s, label_catch);
+                emit_label(s, labelCatch);
 
-                if (s->token.val == '{') {
+                if (s->token.value == '{') {
                     /* support optional-catch-binding feature */
-                    emit_other(s);    /* pop the exception object */
+                    emitOther(s);    /* pop the exception object */
                 } else {
-                    if (js_parse_expect(s, '('))
+                    if (jsParseExpect(s, '('))
                         goto fail;
-                    if (!(s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved)) {
-                        if (s->token.val == '[' || s->token.val == '{') {
+                    if (!(s->token.value == TOK_IDENT && !s->token.u.identifier.isReserved)) {
+                        if (s->token.value == '[' || s->token.value == '{') {
                             /* XXX: TOK_LET is not completely correct */
-                            if (js_parse_destructuring_element(s, TOK_LET, 0, TRUE, -1, TRUE, FALSE) < 0)
+                            if (jsParseDestructuringElement(s, TOK_LET, 0, TRUE, -1, TRUE, FALSE) < 0)
                                 goto fail;
                         } else {
-                            js_parse_error(s, "identifier expected");
+                            jsParseError(s, "identifier expected");
                             goto fail;
                         }
                     } else {
-                        name = ctx->DupAtom(s->token.u.ident.atom);
-                        if (next_token(s)
-                        ||  ((s->cur_func->js_mode & JS_MODE_TYPES) && s->token.val == ':' &&
-                             js_skip_colon_type(s))
-                        ||  js_define_var(s, name, TOK_CATCH) < 0) {
-                            ctx->FreeAtom(name);
+                        name = context->DupAtom(s->token.u.identifier.atom);
+                        if (nextToken(s)
+                        ||  ((s->currentFunction->jsMode & JS_MODE_TYPES) && s->token.value == ':' &&
+                             jsSkipColonType(s))
+                        ||  jsDefineVariable(s, name, TOK_CATCH) < 0) {
+                            context->FreeAtom(name);
                             goto fail;
                         }
                         /* store the exception value in the catch variable */
-                        emit_u16(s, s->cur_func->scope_level);
+                        emitU16(s, s->currentFunction->scopeLevel);
                     }
-                    if (js_parse_expect(s, ')'))
+                    if (jsParseExpect(s, ')'))
                         goto fail;
                 }
                 /* XXX: should keep the address to nop it out if there is no finally block */
-                emit_goto(s, OP_catch, label_catch2);
+                emitGoto(s, OP_catch, labelCatch2);
 
                 if (push_scope(s) < 0)  /* catch block */
                     goto fail;
-                push_break_entry(s->cur_func, &block_env, JS_ATOM_NULL,
+                pushBreakEntry(s->currentFunction, &blockEnv, JS_ATOM_NULL,
                                  -1, -1, 1);
-                block_env.label_finally = label_finally;
+                blockEnv.labelFinally = labelFinally;
 
-                set_eval_ret_undefined(s);
-                if (js_parse_block(s))
+                setEvalReturnValueUndefined(s);
+                if (jsParseBlock(s))
                     goto fail;
 
-                pop_break_entry(s);
+                popBreakEntry(s);
                 pop_scope(s);  /* catch block */
                 pop_scope(s);  /* catch variable */
 
-                if (js_is_live_code(s)) {
+                if (jsIsLiveCode(s)) {
                     /* drop the catch2 offset */
-                    emit_other(s);
+                    emitOther(s);
                     /* XXX: should keep the address to nop it out if there is no finally block */
                     /* must push dummy value to keep same stack size */
-                    emit_other(s);
-                    emit_goto(s, OP_gosub, label_finally);
-                    emit_other(s);
-                    emit_goto(s, OP_goto, label_end);
+                    emitOther(s);
+                    emitGoto(s, OP_gosub, labelFinally);
+                    emitOther(s);
+                    emitGoto(s, OP_goto, labelEnd);
                 }
                 /* catch exceptions thrown in the catch block to execute the
                  * finally clause and rethrow the exception */
-                emit_label(s, label_catch2);
+                emit_label(s, labelCatch2);
                 /* catch value is at TOS, no need to push undefined */
-                emit_goto(s, OP_gosub, label_finally);
-                emit_op(s, OP_throw);
+                emitGoto(s, OP_gosub, labelFinally);
+                emitOperation(s, OP_throw);
 
-            } else if (s->token.val == TOK_FINALLY) {
+            } else if (s->token.value == TOK_FINALLY) {
                 /* finally without catch : execute the finally clause
                  * and rethrow the exception */
-                emit_label(s, label_catch);
+                emit_label(s, labelCatch);
                 /* catch value is at TOS, no need to push undefined */
-                emit_goto(s, OP_gosub, label_finally);
-                emit_op(s, OP_throw);
+                emitGoto(s, OP_gosub, labelFinally);
+                emitOperation(s, OP_throw);
             } else {
-                js_parse_error(s, "expecting catch or finally");
+                jsParseError(s, "expecting catch or finally");
                 goto fail;
             }
-            emit_label(s, label_finally);
-            if (s->token.val == TOK_FINALLY) {
-                int saved_eval_ret_idx = 0; /* avoid warning */
+            emit_label(s, labelFinally);
+            if (s->token.value == TOK_FINALLY) {
+                int savedEvalReturnValueIndex = 0; /* avoid warning */
 
-                if (next_token(s))
+                if (nextToken(s))
                     goto fail;
                 /* on the stack: ret_value gosub_ret_value */
-                push_break_entry(s->cur_func, &block_env, JS_ATOM_NULL,
+                pushBreakEntry(s->currentFunction, &blockEnv, JS_ATOM_NULL,
                                  -1, -1, 2);
 
-                if (s->cur_func->eval_ret_idx >= 0) {
+                if (s->currentFunction->evalReturnValueIndex >= 0) {
                     /* 'finally' updates eval_ret only if not a normal
                        termination */
-                    saved_eval_ret_idx =
-                        add_var(s->ctx, s->cur_func, JS_ATOM__ret_);
-                    if (saved_eval_ret_idx < 0)
+                    savedEvalReturnValueIndex =
+                        addVariable(s->context, s->currentFunction, JS_ATOM__ret_);
+                    if (savedEvalReturnValueIndex < 0)
                         goto fail;
-                    emit_u16(s, s->cur_func->eval_ret_idx);
-                    emit_u16(s, saved_eval_ret_idx);
-                    set_eval_ret_undefined(s);
+                    emitU16(s, s->currentFunction->evalReturnValueIndex);
+                    emitU16(s, savedEvalReturnValueIndex);
+                    setEvalReturnValueUndefined(s);
                 }
 
-                if (js_parse_block(s))
+                if (jsParseBlock(s))
                     goto fail;
 
-                if (s->cur_func->eval_ret_idx >= 0) {
-                    emit_u16(s, saved_eval_ret_idx);
-                    emit_u16(s, s->cur_func->eval_ret_idx);
+                if (s->currentFunction->evalReturnValueIndex >= 0) {
+                    emitU16(s, savedEvalReturnValueIndex);
+                    emitU16(s, s->currentFunction->evalReturnValueIndex);
                 }
-                pop_break_entry(s);
+                popBreakEntry(s);
             }
-            emit_op(s, OP_ret);
-            emit_label(s, label_end);
+            emitOperation(s, OP_ret);
+            emit_label(s, labelEnd);
         }
         break;
     case ';':
         /* empty statement */
-        if (next_token(s))
+        if (nextToken(s))
             goto fail;
         break;
     case TOK_WITH:
-        if (s->cur_func->js_mode & JS_MODE_STRICT) {
-            js_parse_error(s, "invalid keyword: with");
+        if (s->currentFunction->jsMode & JS_MODE_STRICT) {
+            jsParseError(s, "invalid keyword: with");
             goto fail;
         } else {
-            int with_idx;
+            int withIndex;
 
-            if (next_token(s))
+            if (nextToken(s))
                 goto fail;
 
-            if (js_parse_expr_paren(s))
+            if (jsParseExpressionParen(s))
                 goto fail;
 
             if (push_scope(s) < 0)
                 goto fail;
-            with_idx = define_var(s, s->cur_func, JS_ATOM__with_,
+            withIndex = defineVariable(s, s->currentFunction, JS_ATOM__with_,
                                   JSVarDefEnum::JS_VAR_DEF_WITH);
-            if (with_idx < 0)
+            if (withIndex < 0)
                 goto fail;
-            emit_other(s);
-            emit_u16(s, with_idx);
+            emitOther(s);
+            emitU16(s, withIndex);
 
-            set_eval_ret_undefined(s);
-            if (js_parse_statement(s))
+            setEvalReturnValueUndefined(s);
+            if (jsParseStatement(s))
                 goto fail;
 
             /* Popping scope drops lexical context for the with object variable */
@@ -1794,213 +1794,213 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
         break;
     case TOK_FUNCTION:
         /* ES6 Annex B.3.2 and B.3.3 semantics */
-        if (!(decl_mask & DECL_MASK_FUNC))
-            goto func_decl_error;
-        if (!(decl_mask & DECL_MASK_OTHER) && peek_token(s, FALSE) == '*')
-            goto func_decl_error;
-        goto parse_func_var;
+        if (!(declarationMask & DECL_MASK_FUNC))
+            goto functionDeclarationError;
+        if (!(declarationMask & DECL_MASK_OTHER) && peekToken(s, FALSE) == '*')
+            goto functionDeclarationError;
+        goto parseFunctionVariable;
     case TOK_INTERFACE:
         /* a strict mode reserved word: only 'interface Name' in "use types" mode */
-        if (!(s->cur_func->js_mode & JS_MODE_TYPES) || peek_token(s, TRUE) != TOK_IDENT) {
-            js_parse_error(s, "unexpected token in expression: 'interface'");
+        if (!(s->currentFunction->jsMode & JS_MODE_TYPES) || peekToken(s, TRUE) != TOK_IDENT) {
+            jsParseError(s, "unexpected token in expression: 'interface'");
             goto fail;
         }
-        if (js_parse_interface_decl(s))
+        if (jsParseInterfaceDeclaration(s))
             goto fail;
         break;
     case TOK_IDENT:
-        if ((s->cur_func->js_mode & JS_MODE_TYPES) && peek_token(s, TRUE) == TOK_IDENT) {
+        if ((s->currentFunction->jsMode & JS_MODE_TYPES) && peekToken(s, TRUE) == TOK_IDENT) {
             /* declarations that only exist for the type system */
-            if (s->token.u.ident.atom == JS_ATOM_type) {
-                if (js_parse_type_alias_decl(s))
+            if (s->token.u.identifier.atom == JS_ATOM_type) {
+                if (jsParseTypeAliasDeclaration(s))
                     goto fail;
                 break;
             }
-            if (s->token.u.ident.atom == JS_ATOM_interface) {
-                if (js_parse_interface_decl(s))
+            if (s->token.u.identifier.atom == JS_ATOM_interface) {
+                if (jsParseInterfaceDeclaration(s))
                     goto fail;
                 break;
             }
-            if (s->token.u.ident.atom == JS_ATOM_abstract) {
+            if (s->token.u.identifier.atom == JS_ATOM_abstract) {
                 /* abstract class: the modifier is erased */
-                const uint8_t *save_ptr = s->token.ptr;
-                (void)save_ptr;
-                if (!(decl_mask & DECL_MASK_OTHER)) {
-                    js_parse_error(s, "class declarations can't appear in single-statement context");
+                const uint8_t *savePointer = s->token.pointer;
+                (void)savePointer;
+                if (!(declarationMask & DECL_MASK_OTHER)) {
+                    jsParseError(s, "class declarations can't appear in single-statement context");
                     goto fail;
                 }
-                if (next_token(s))
+                if (nextToken(s))
                     goto fail;
-                if (s->token.val != TOK_CLASS) {
-                    js_parse_error(s, "'class' expected after 'abstract'");
+                if (s->token.value != TOK_CLASS) {
+                    jsParseError(s, "'class' expected after 'abstract'");
                     goto fail;
                 }
-                if (js_parse_class(s, FALSE, JSParseExportEnum::JS_PARSE_EXPORT_NONE))
+                if (jsParseClass(s, FALSE, JSParseExportEnum::JS_PARSE_EXPORT_NONE))
                     return -1;
                 break;
             }
         }
-        if ((s->cur_func->js_mode & JS_MODE_TYPES) &&
-            s->token.u.ident.atom == JS_ATOM_namespace &&
-            peek_token(s, TRUE) == TOK_IDENT) {
-            if (next_token(s) || js_parse_namespace_decl(s, FALSE))
+        if ((s->currentFunction->jsMode & JS_MODE_TYPES) &&
+            s->token.u.identifier.atom == JS_ATOM_namespace &&
+            peekToken(s, TRUE) == TOK_IDENT) {
+            if (nextToken(s) || jsParseNamespaceDeclaration(s, FALSE))
                 goto fail;
             break;
         }
-        if ((s->cur_func->js_mode & JS_MODE_TYPES) &&
-            s->token.u.ident.atom == JS_ATOM_declare) {
-            int t = peek_token(s, TRUE);
+        if ((s->currentFunction->jsMode & JS_MODE_TYPES) &&
+            s->token.u.identifier.atom == JS_ATOM_declare) {
+            int t = peekToken(s, TRUE);
             if (t == TOK_IDENT || t == TOK_FUNCTION || t == TOK_CONST ||
                 t == TOK_VAR || t == TOK_CLASS || t == TOK_ENUM ||
                 t == TOK_INTERFACE) {
-                if (js_parse_declare(s))
+                if (jsParseDeclare(s))
                     goto fail;
                 break;
             }
         }
-        if (s->token.u.ident.is_reserved) {
-            js_parse_error_reserved_identifier(s);
+        if (s->token.u.identifier.isReserved) {
+            jsParseErrorReservedIdentifier(s);
             goto fail;
         }
         /* Determine if `let` introduces a Declaration or an ExpressionStatement */
-        switch (is_let(s, decl_mask)) {
+        switch (isLet(s, declarationMask)) {
         case TRUE:
-            tok = TOK_LET;
+            token = TOK_LET;
             goto haslet;
         case FALSE:
             break;
         default:
             goto fail;
         }
-        if (token_is_pseudo_keyword(s, JS_ATOM_async) &&
-            peek_token(s, TRUE) == TOK_FUNCTION) {
-            if (!(decl_mask & DECL_MASK_OTHER)) {
-            func_decl_error:
-                js_parse_error(s, "function declarations can't appear in single-statement context");
+        if (tokenIsPseudoKeyword(s, JS_ATOM_async) &&
+            peekToken(s, TRUE) == TOK_FUNCTION) {
+            if (!(declarationMask & DECL_MASK_OTHER)) {
+            functionDeclarationError:
+                jsParseError(s, "function declarations can't appear in single-statement context");
                 goto fail;
             }
-        parse_func_var:
-            if (js_parse_function_decl(s, JSParseFunctionEnum::JS_PARSE_FUNC_VAR,
+        parseFunctionVariable:
+            if (jsParseFunctionDeclaration(s, JSParseFunctionEnum::JS_PARSE_FUNC_VAR,
                                        JS_FUNC_NORMAL, JS_ATOM_NULL,
-                                       s->token.ptr))
+                                       s->token.pointer))
                 goto fail;
             break;
-        } else if (is_using(s)) {
-            JSFunctionDef *fd = s->cur_func;
-            if (!(decl_mask & DECL_MASK_USING)) {
-                js_parse_error(s, "using declaration is not allowed in this context");
+        } else if (isUsing(s)) {
+            JSFunctionDef *functionDefinition = s->currentFunction;
+            if (!(declarationMask & DECL_MASK_USING)) {
+                jsParseError(s, "using declaration is not allowed in this context");
                 goto fail;
             }
-            if (fd->is_eval &&
-                (fd->eval_type == JS_EVAL_TYPE_GLOBAL ||
-                 fd->eval_type == JS_EVAL_TYPE_DIRECT ||
-                 fd->eval_type == JS_EVAL_TYPE_INDIRECT) &&
-                fd->scope_level == fd->body_scope) {
-                js_parse_error(s, "using declaration is not allowed at the top level of a script");
+            if (functionDefinition->isEval &&
+                (functionDefinition->evalType == JS_EVAL_TYPE_GLOBAL ||
+                 functionDefinition->evalType == JS_EVAL_TYPE_DIRECT ||
+                 functionDefinition->evalType == JS_EVAL_TYPE_INDIRECT) &&
+                functionDefinition->scopeLevel == functionDefinition->bodyScope) {
+                jsParseError(s, "using declaration is not allowed at the top level of a script");
                 goto fail;
             }
-            if (next_token(s))
+            if (nextToken(s))
                 goto fail;
-            if (js_parse_var(s, PF_IN_ACCEPTED, TOK_USING, /*export_flag*/FALSE, FALSE))
+            if (jsParseVariable(s, PF_IN_ACCEPTED, TOK_USING, /*export_flag*/FALSE, FALSE))
                 goto fail;
-            if (js_parse_expect_semi(s))
+            if (jsParseExpectSemi(s))
                 goto fail;
             break;
         }
         goto hasexpr;
 
     case '@':
-        if (s->cur_func->js_mode & JS_MODE_TYPES) {
-            if (js_parse_decorators(s))
+        if (s->currentFunction->jsMode & JS_MODE_TYPES) {
+            if (jsParseDecorators(s))
                 goto fail;
-            if (s->token.val != TOK_CLASS) {
-                if (s->token.val == TOK_EXPORT && s->cur_func->module) {
-                    if (js_parse_export(s))
+            if (s->token.value != TOK_CLASS) {
+                if (s->token.value == TOK_EXPORT && s->currentFunction->module) {
+                    if (jsParseExport(s))
                         goto fail;
                     break;
                 }
-                js_parse_error(s, "a decorator must be followed by a class");
+                jsParseError(s, "a decorator must be followed by a class");
                 goto fail;
             }
         }
         /* fall through */
     case TOK_CLASS:
-        if (!(decl_mask & DECL_MASK_OTHER)) {
-            js_parse_error(s, "class declarations can't appear in single-statement context");
+        if (!(declarationMask & DECL_MASK_OTHER)) {
+            jsParseError(s, "class declarations can't appear in single-statement context");
             goto fail;
         }
-        if (js_parse_class(s, FALSE, JSParseExportEnum::JS_PARSE_EXPORT_NONE))
+        if (jsParseClass(s, FALSE, JSParseExportEnum::JS_PARSE_EXPORT_NONE))
             return -1;
         break;
 
     case TOK_DEBUGGER:
         /* currently no debugger, so just skip the keyword */
-        if (next_token(s))
+        if (nextToken(s))
             goto fail;
-        if (js_parse_expect_semi(s))
+        if (jsParseExpectSemi(s))
             goto fail;
         break;
 
     case TOK_ENUM:
-        if (s->cur_func->js_mode & JS_MODE_TYPES) {
-            if (!(decl_mask & DECL_MASK_OTHER)) {
-                js_parse_error(s, "lexical declarations can't appear in single-statement context");
+        if (s->currentFunction->jsMode & JS_MODE_TYPES) {
+            if (!(declarationMask & DECL_MASK_OTHER)) {
+                jsParseError(s, "lexical declarations can't appear in single-statement context");
                 goto fail;
             }
-            if (js_parse_enum_decl(s, FALSE))
+            if (jsParseEnumDeclaration(s, FALSE))
                 goto fail;
             break;
         }
-        js_unsupported_keyword(s, s->token.u.ident.atom);
+        jsUnsupportedKeyword(s, s->token.u.identifier.atom);
         goto fail;
     case TOK_EXPORT:
-        if ((s->cur_func->js_mode & JS_MODE_TYPES) && s->cur_func->is_namespace) {
-            int first = s->cur_func->var_count;
-            if (next_token(s))
+        if ((s->currentFunction->jsMode & JS_MODE_TYPES) && s->currentFunction->is_namespace) {
+            int first = s->currentFunction->variableCount;
+            if (nextToken(s))
                 goto fail;
-            if (s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_namespace &&
-                peek_token(s, TRUE) == TOK_IDENT) {
-                if (next_token(s) || js_parse_namespace_decl(s, TRUE))
+            if (s->token.value == TOK_IDENT && s->token.u.identifier.atom == JS_ATOM_namespace &&
+                peekToken(s, TRUE) == TOK_IDENT) {
+                if (nextToken(s) || jsParseNamespaceDeclaration(s, TRUE))
                     goto fail;
                 break;
             }
-            if (js_parse_statement_or_decl(s, DECL_MASK_ALL))
+            if (jsParseStatementOrDeclaration(s, DECL_MASK_ALL))
                 goto fail;
-            if (js_namespace_export_sync(s, first))
+            if (jsNamespaceExportSync(s, first))
                 goto fail;
-            if (js_expand_array(s->ctx, &s->cur_func->ns_ranges, &s->cur_func->ns_range_size,
-                                2 * s->cur_func->ns_range_count + 2))
+            if (jsExpandArray(s->context, &s->currentFunction->nanosecondsRanges, &s->currentFunction->nanosecondsRangeSize,
+                                2 * s->currentFunction->nanosecondsRangeCount + 2))
                 goto fail;
-            s->cur_func->ns_ranges[2 * s->cur_func->ns_range_count] = first;
-            s->cur_func->ns_ranges[2 * s->cur_func->ns_range_count + 1] = s->cur_func->var_count;
-            s->cur_func->ns_range_count++;
+            s->currentFunction->nanosecondsRanges[2 * s->currentFunction->nanosecondsRangeCount] = first;
+            s->currentFunction->nanosecondsRanges[2 * s->currentFunction->nanosecondsRangeCount + 1] = s->currentFunction->variableCount;
+            s->currentFunction->nanosecondsRangeCount++;
             break;
         }
-        return js_parse_error(s, "export is only valid at the top level of a module");
+        return jsParseError(s, "export is only valid at the top level of a module");
     case TOK_EXTENDS:
-        js_unsupported_keyword(s, s->token.u.ident.atom);
+        jsUnsupportedKeyword(s, s->token.u.identifier.atom);
         goto fail;
 
     default:
     hasexpr:
-        emit_source_pos(s, s->token.ptr);
-        if (js_parse_expr(s))
+        emitSourcePosition(s, s->token.pointer);
+        if (jsParseExpression(s))
             goto fail;
-        if (s->cur_func->eval_ret_idx >= 0) {
+        if (s->currentFunction->evalReturnValueIndex >= 0) {
             /* store the expression value so that it can be returned
                by eval() */
-            emit_u16(s, s->cur_func->eval_ret_idx);
+            emitU16(s, s->currentFunction->evalReturnValueIndex);
         } else {
-            emit_other(s); /* drop the result */
+            emitOther(s); /* drop the result */
         }
-        if (js_parse_expect_semi(s))
+        if (jsParseExpectSemi(s))
             goto fail;
         break;
     }
 done:
-    ctx->FreeAtom(label_name);
+    context->FreeAtom(labelName);
     return 0;
 fail:
-    ctx->FreeAtom(label_name);
+    context->FreeAtom(labelName);
     return -1;
 }

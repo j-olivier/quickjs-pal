@@ -26,73 +26,73 @@
 #define JS_HOST_BUILD
 #include "internal.h"
 
-static JSValue js_bjson_read(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv)
+static JSValue jsBjsonRead(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues)
 {
-    uint8_t *buf;
-    uint64_t pos, len;
-    JSValue obj;
+    uint8_t *buffer;
+    uint64_t position, length;
+    JSValue object;
     size_t size;
     int flags;
 
-    if (ctx->ToIndex(&pos, argv[1]))
+    if (context->ToIndex(&position, argumentValues[1]))
         return JS_EXCEPTION;
-    if (ctx->ToIndex(&len, argv[2]))
+    if (context->ToIndex(&length, argumentValues[2]))
         return JS_EXCEPTION;
-    buf = ctx->GetArrayBuffer(&size, argv[0]);
-    if (!buf)
+    buffer = context->GetArrayBuffer(&size, argumentValues[0]);
+    if (!buffer)
         return JS_EXCEPTION;
-    if (pos + len > size)
-        return JS_ThrowRangeError(ctx, "array buffer overflow");
+    if (position + length > size)
+        return JS_ThrowRangeError(context, "array buffer overflow");
     flags = 0;
-    if (ctx->ToBool(argv[3]))
+    if (context->ToBool(argumentValues[3]))
         flags |= JS_READ_OBJ_REFERENCE;
-    obj = ctx->ReadObject(buf + pos, len, flags);
-    return obj;
+    object = context->ReadObject(buffer + position, length, flags);
+    return object;
 }
 
-static JSValue js_bjson_write(JSContext *ctx, JSValueConst this_val,
-                              int argc, JSValueConst *argv)
+static JSValue jsBjsonWrite(JSContext *context, JSValueConst thisValue,
+                              int argumentCount, JSValueConst *argumentValues)
 {
-    size_t len;
-    uint8_t *buf;
+    size_t length;
+    uint8_t *buffer;
     JSValue array;
     int flags;
 
     flags = 0;
-    if (ctx->ToBool(argv[1]))
+    if (context->ToBool(argumentValues[1]))
         flags |= JS_WRITE_OBJ_REFERENCE;
-    buf = ctx->WriteObject(&len, argv[0], flags);
-    if (!buf)
+    buffer = context->WriteObject(&length, argumentValues[0], flags);
+    if (!buffer)
         return JS_EXCEPTION;
-    array = ctx->NewArrayBufferCopy(buf, len);
-    js_free(ctx, buf);
+    array = context->NewArrayBufferCopy(buffer, length);
+    jsFree(context, buffer);
     return array;
 }
 
-static const JSCFunctionListEntry js_bjson_funcs[] = {
-    JS_CFUNC_DEF("read", 4, js_bjson_read ),
-    JS_CFUNC_DEF("write", 2, js_bjson_write ),
+static const JSCFunctionListEntry jsBjsonFunctions[] = {
+    JS_CFUNC_DEF("read", 4, jsBjsonRead ),
+    JS_CFUNC_DEF("write", 2, jsBjsonWrite ),
 };
 
-static int js_bjson_init(JSContext *ctx, JSModuleDef *m)
+static int jsBjsonInitialize(JSContext *context, JSModuleDef *m)
 {
-    return ctx->SetModuleExportList(m, js_bjson_funcs,
-                                  countof(js_bjson_funcs));
+    return context->SetModuleExportList(m, jsBjsonFunctions,
+                                  countof(jsBjsonFunctions));
 }
 
 #ifdef JS_SHARED_LIBRARY
-#define JS_INIT_MODULE js_init_module
+#define JS_INIT_MODULE jsInitializeModule
 #else
-#define JS_INIT_MODULE js_init_module_bjson
+#define JS_INIT_MODULE jsInitializeModuleBjson
 #endif
 
-extern "C" JSModuleDef *JS_INIT_MODULE(JSContext *ctx, const char *module_name)
+extern "C" JSModuleDef *JS_INIT_MODULE(JSContext *context, const char *module_name)
 {
     JSModuleDef *m;
-    m = ctx->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), js_bjson_init);
+    m = context->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), jsBjsonInitialize);
     if (!m)
         return NULL;
-    ctx->AddModuleExportList(m, js_bjson_funcs, countof(js_bjson_funcs));
+    context->AddModuleExportList(m, jsBjsonFunctions, countof(jsBjsonFunctions));
     return m;
 }

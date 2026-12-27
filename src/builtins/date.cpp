@@ -10,68 +10,68 @@
 
 /* Date */
 
-static int64_t math_mod(int64_t a, int64_t b) {
+static int64_t mathMod(int64_t a, int64_t b) {
     /* return positive modulo */
     int64_t m = a % b;
     return m + (m < 0) * b;
 }
 
-static int64_t floor_div(int64_t a, int64_t b) {
+static int64_t floorDivide(int64_t a, int64_t b) {
     /* integer division rounding toward -Infinity */
     int64_t m = a % b;
     return (a - (m + (m < 0) * b)) / b;
 }
 
-static JSValue js_Date_parse(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv);
+static JSValue js_Date_parse(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues);
 
-__exception int JSContext::ThisDateValue(double *valp, JSValueConst this_val)
+__exception int JSContext::ThisDateValue(double *valp, JSValueConst thisValue)
 {
-    JSContext *ctx = this;
-    if (this_val.tag() == JS_TAG_OBJECT) {
-        JSObject *p = JS_VALUE_GET_OBJ(this_val);
-        if (p->class_id == JS_CLASS_DATE && JS_IsNumber(p->u.object_data))
-            return ctx->ToFloat64(valp, p->u.object_data);
+    JSContext *context = this;
+    if (thisValue.tag() == JS_TAG_OBJECT) {
+        JSObject *p = JS_VALUE_GET_OBJ(thisValue);
+        if (p->class_id == JS_CLASS_DATE && JS_IsNumber(p->u.objectData))
+            return context->ToFloat64(valp, p->u.objectData);
     }
-    ctx->ThrowTypeError("not a Date object");
+    context->ThrowTypeError("not a Date object");
     return -1;
 }
 
-static JSValue JS_SetThisDateValue(JSContext *ctx, JSValueConst this_val, double v)
+static JSValue JS_SetThisDateValue(JSContext *context, JSValueConst thisValue, double v)
 {
-    if (this_val.tag() == JS_TAG_OBJECT) {
-        JSObject *p = JS_VALUE_GET_OBJ(this_val);
+    if (thisValue.tag() == JS_TAG_OBJECT) {
+        JSObject *p = JS_VALUE_GET_OBJ(thisValue);
         if (p->class_id == JS_CLASS_DATE) {
-            ctx->FreeValue(p->u.object_data);
-            p->u.object_data = ctx->NewFloat64(v);
-            return ctx->DupValue(p->u.object_data);
+            context->FreeValue(p->u.objectData);
+            p->u.objectData = context->NewFloat64(v);
+            return context->DupValue(p->u.objectData);
         }
     }
-    return ctx->ThrowTypeError("not a Date object");
+    return context->ThrowTypeError("not a Date object");
 }
 
-static int64_t days_from_year(int64_t y) {
-    return 365 * (y - 1970) + floor_div(y - 1969, 4) -
-        floor_div(y - 1901, 100) + floor_div(y - 1601, 400);
+static int64_t daysFromYear(int64_t y) {
+    return 365 * (y - 1970) + floorDivide(y - 1969, 4) -
+        floorDivide(y - 1901, 100) + floorDivide(y - 1601, 400);
 }
 
-static int64_t days_in_year(int64_t y) {
+static int64_t daysInYear(int64_t y) {
     return 365 + !(y % 4) - !(y % 100) + !(y % 400);
 }
 
 /* return the year, update days */
-static int64_t year_from_days(int64_t *days) {
+static int64_t yearFromDays(int64_t *days) {
     int64_t y, d1, nd, d = *days;
-    y = floor_div(d * 10000, 3652425) + 1970;
+    y = floorDivide(d * 10000, 3652425) + 1970;
     /* the initial approximation is very good, so only a few
        iterations are necessary */
     for(;;) {
-        d1 = d - days_from_year(y);
+        d1 = d - daysFromYear(y);
         if (d1 < 0) {
             y--;
-            d1 += days_in_year(y);
+            d1 += daysInYear(y);
         } else {
-            nd = days_in_year(y);
+            nd = daysInYear(y);
             if (d1 < nd)
                 break;
             d1 -= nd;
@@ -82,17 +82,17 @@ static int64_t year_from_days(int64_t *days) {
     return y;
 }
 
-static int const month_days[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
-static char const month_names[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
-static char const day_names[] = "SunMonTueWedThuFriSat";
+static int const monthDays[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+static char const monthNames[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
+static char const dayNames[] = "SunMonTueWedThuFriSat";
 
-static __exception int get_date_fields(JSContext *ctx, JSValueConst obj,
-                                       double fields[minimum_length(9)], int is_local, int force)
+static __exception int getDateFields(JSContext *context, JSValueConst object,
+                                       double fields[minimumLength(9)], int is_local, int force)
 {
     double dval;
     int64_t d, days, wd, y, i, md, h, m, s, ms, tz = 0;
 
-    if (ctx->ThisDateValue(&dval, obj))
+    if (context->ThisDateValue(&dval, object))
         return -1;
 
     if (isnan(dval)) {
@@ -102,13 +102,13 @@ static __exception int get_date_fields(JSContext *ctx, JSValueConst obj,
     } else {
         d = dval;     /* assuming -8.64e15 <= dval <= -8.64e15 */
         if (is_local) {
-            tz = -getTimezoneOffset(d, ctx->rt->pal);
+            tz = -getTimezoneOffset(d, context->runtime->pal);
             d += tz * 60000;
         }
     }
 
     /* result is >= 0, we can use % */
-    h = math_mod(d, 86400000);
+    h = mathMod(d, 86400000);
     days = (d - h) / 86400000;
     ms = h % 1000;
     h = (h - ms) / 1000;
@@ -116,13 +116,13 @@ static __exception int get_date_fields(JSContext *ctx, JSValueConst obj,
     h = (h - s) / 60;
     m = h % 60;
     h = (h - m) / 60;
-    wd = math_mod(days + 4, 7); /* week day */
-    y = year_from_days(&days);
+    wd = mathMod(days + 4, 7); /* week day */
+    y = yearFromDays(&days);
 
     for(i = 0; i < 11; i++) {
-        md = month_days[i];
+        md = monthDays[i];
         if (i == 1)
-            md += days_in_year(y) - 365;
+            md += daysInYear(y) - 365;
         if (days < md)
             break;
         days -= md;
@@ -139,7 +139,7 @@ static __exception int get_date_fields(JSContext *ctx, JSValueConst obj,
     return TRUE;
 }
 
-static double time_clip(double t) {
+static double timeClip(double t) {
     if (t >= -8.64e15 && t <= 8.64e15)
         return trunc(t) + 0.0;  /* convert -0 to +0 */
     else
@@ -148,11 +148,11 @@ static double time_clip(double t) {
 
 /* The spec mandates the use of 'double' and it specifies the order
    of the operations */
-static double set_date_fields(double fields[minimum_length(7)], int is_local, JSPal *pal) {
+static double setDateFields(double fields[minimumLength(7)], int is_local, JSPal *pal) {
     double y, m, dt, ym, mn, day, h, s, milli, time, tv;
     int yi, mi, i;
     int64_t days;
-    volatile double temp;  /* enforce evaluation order */
+    volatile double temporary;  /* enforce evaluation order */
 
     /* emulate 21.4.1.15 MakeDay ( year, month, date ) */
     y = fields[0];
@@ -167,11 +167,11 @@ static double set_date_fields(double fields[minimum_length(7)], int is_local, JS
 
     yi = ym;
     mi = mn;
-    days = days_from_year(yi);
+    days = daysFromYear(yi);
     for(i = 0; i < mi; i++) {
-        days += month_days[i];
+        days += monthDays[i];
         if (i == 1)
-            days += days_in_year(yi) - 365;
+            days += daysInYear(yi) - 365;
     }
     day = days + dt - 1;
 
@@ -188,12 +188,12 @@ static double set_date_fields(double fields[minimum_length(7)], int is_local, JS
      * that produce a different result such as FMA (float multiply and add).
      */
     time = h * 3600000;
-    time += (temp = m * 60000);
-    time += (temp = s * 1000);
+    time += (temporary = m * 60000);
+    time += (temporary = s * 1000);
     time += milli;
 
     /* emulate 21.4.1.16 MakeDate ( day, time ) */
-    tv = (temp = day * 86400000) + time;   /* prevent generation of FMA */
+    tv = (temporary = day * 86400000) + time;   /* prevent generation of FMA */
     if (!isfinite(tv))
         return NAN;
 
@@ -202,10 +202,10 @@ static double set_date_fields(double fields[minimum_length(7)], int is_local, JS
         int64_t ti = tv < INT64_MIN ? INT64_MIN : tv >= 0x1p63 ? INT64_MAX : (int64_t)tv;
         tv += getTimezoneOffset(ti, pal) * 60000;
     }
-    return time_clip(tv);
+    return timeClip(tv);
 }
 
-static double set_date_fields_checked(double fields[minimum_length(7)], int is_local, JSPal *pal)
+static double setDateFieldsChecked(double fields[minimumLength(7)], int is_local, JSPal *pal)
 {
     int i;
     double a;
@@ -217,65 +217,65 @@ static double set_date_fields_checked(double fields[minimum_length(7)], int is_l
         if (i == 0 && fields[0] >= 0 && fields[0] < 100)
             fields[0] += 1900;
     }
-    return set_date_fields(fields, is_local, pal);
+    return setDateFields(fields, is_local, pal);
 }
 
-static JSValue get_date_field(JSContext *ctx, JSValueConst this_val,
-                              int argc, JSValueConst *argv, int magic)
+static JSValue getDateField(JSContext *context, JSValueConst thisValue,
+                              int argumentCount, JSValueConst *argumentValues, int magic)
 {
     // get_date_field(obj, n, is_local)
     double fields[9];
-    int res, n, is_local;
+    int result, n, is_local;
 
     is_local = magic & 0x0F;
     n = (magic >> 4) & 0x0F;
-    res = get_date_fields(ctx, this_val, fields, is_local, 0);
-    if (res < 0)
+    result = getDateFields(context, thisValue, fields, is_local, 0);
+    if (result < 0)
         return JS_EXCEPTION;
-    if (!res)
+    if (!result)
         return JS_NAN;
 
     if (magic & 0x100) {    // getYear
         fields[0] -= 1900;
     }
-    return ctx->NewFloat64(fields[n]);
+    return context->NewFloat64(fields[n]);
 }
 
-static JSValue set_date_field(JSContext *ctx, JSValueConst this_val,
-                              int argc, JSValueConst *argv, int magic)
+static JSValue setDateField(JSContext *context, JSValueConst thisValue,
+                              int argumentCount, JSValueConst *argumentValues, int magic)
 {
     // _field(obj, first_field, end_field, args, is_local)
     double fields[9];
-    int res, first_field, end_field, is_local, i, n, res1;
+    int result, first_field, endField, is_local, i, n, res1;
     double d, a;
 
     d = NAN;
     first_field = (magic >> 8) & 0x0F;
-    end_field = (magic >> 4) & 0x0F;
+    endField = (magic >> 4) & 0x0F;
     is_local = magic & 0x0F;
 
-    res = get_date_fields(ctx, this_val, fields, is_local, first_field == 0);
-    if (res < 0)
+    result = getDateFields(context, thisValue, fields, is_local, first_field == 0);
+    if (result < 0)
         return JS_EXCEPTION;
-    res1 = res;
+    res1 = result;
     
     // Argument coercion is observable and must be done unconditionally.
-    n = min_int(argc, end_field - first_field);
+    n = minimumInt(argumentCount, endField - first_field);
     for(i = 0; i < n; i++) {
-        if (ctx->ToFloat64(&a, argv[i]))
+        if (context->ToFloat64(&a, argumentValues[i]))
             return JS_EXCEPTION;
         if (!isfinite(a))
-            res = FALSE;
+            result = FALSE;
         fields[first_field + i] = trunc(a);
     }
 
     if (!res1)
         return JS_NAN; /* thisTimeValue is NaN */
 
-    if (res && argc > 0)
-        d = set_date_fields(fields, is_local, ctx->rt->pal);
+    if (result && argumentCount > 0)
+        d = setDateFields(fields, is_local, context->runtime->pal);
 
-    return JS_SetThisDateValue(ctx, this_val, d);
+    return JS_SetThisDateValue(context, thisValue, d);
 }
 
 /* fmt:
@@ -286,32 +286,32 @@ static JSValue set_date_field(JSContext *ctx, JSValueConst this_val,
    part: 1=date, 2=time 3=all
    XXX: should use a variant of strftime().
  */
-JSValue get_date_string(JSContext *ctx, JSValueConst this_val,
-                               int argc, JSValueConst *argv, int magic)
+JSValue getDateString(JSContext *context, JSValueConst thisValue,
+                               int argumentCount, JSValueConst *argumentValues, int magic)
 {
     // _string(obj, fmt, part)
-    char buf[64];
+    char buffer[64];
     double fields[9];
-    int res, fmt, part, pos;
+    int result, format, part, position;
     int y, mon, d, h, m, s, ms, wd, tz;
 
-    fmt = (magic >> 4) & 0x0F;
+    format = (magic >> 4) & 0x0F;
     part = magic & 0x0F;
 
-    if (fmt == 3) {
-        const JSLocaleCallbacks *lc = ctx->locale_callbacks;
+    if (format == 3) {
+        const JSLocaleCallbacks *lc = context->localeCallbacks;
         if (lc && lc->date_toLocaleString)
-            return lc->date_toLocaleString(ctx, this_val, argc, argv, part);
+            return lc->date_toLocaleString(context, thisValue, argumentCount, argumentValues, part);
     }
 
-    res = get_date_fields(ctx, this_val, fields, fmt & 1, 0);
-    if (res < 0)
+    result = getDateFields(context, thisValue, fields, format & 1, 0);
+    if (result < 0)
         return JS_EXCEPTION;
-    if (!res) {
-        if (fmt == 2)
-            return ctx->ThrowRangeError("Date value is NaN");
+    if (!result) {
+        if (format == 2)
+            return context->ThrowRangeError("Date value is NaN");
         else
-            return js_new_string8(ctx, CSTR("Invalid Date"));
+            return jsNewString8(context, CSTR("Invalid Date"));
     }
 
     y = fields[0];
@@ -324,181 +324,181 @@ JSValue get_date_string(JSContext *ctx, JSValueConst this_val,
     wd = fields[7];
     tz = fields[8];
 
-    pos = 0;
+    position = 0;
 
     if (part & 1) { /* date part */
-        switch(fmt) {
+        switch(format) {
         case 0:
-            pos += snprintf(buf + pos, sizeof(buf) - pos,
+            position += snprintf(buffer + position, sizeof(buffer) - position,
                             "%.3s, %02d %.3s %0*d ",
-                            day_names + wd * 3, d,
-                            month_names + mon * 3, 4 + (y < 0), y);
+                            dayNames + wd * 3, d,
+                            monthNames + mon * 3, 4 + (y < 0), y);
             break;
         case 1:
-            pos += snprintf(buf + pos, sizeof(buf) - pos,
+            position += snprintf(buffer + position, sizeof(buffer) - position,
                             "%.3s %.3s %02d %0*d",
-                            day_names + wd * 3,
-                            month_names + mon * 3, d, 4 + (y < 0), y);
+                            dayNames + wd * 3,
+                            monthNames + mon * 3, d, 4 + (y < 0), y);
             if (part == 3) {
-                buf[pos++] = ' ';
+                buffer[position++] = ' ';
             }
             break;
         case 2:
             if (y >= 0 && y <= 9999) {
-                pos += snprintf(buf + pos, sizeof(buf) - pos,
+                position += snprintf(buffer + position, sizeof(buffer) - position,
                                 "%04d", y);
             } else {
-                pos += snprintf(buf + pos, sizeof(buf) - pos,
+                position += snprintf(buffer + position, sizeof(buffer) - position,
                                 "%+07d", y);
             }
-            pos += snprintf(buf + pos, sizeof(buf) - pos,
+            position += snprintf(buffer + position, sizeof(buffer) - position,
                             "-%02d-%02dT", mon + 1, d);
             break;
         case 3:
-            pos += snprintf(buf + pos, sizeof(buf) - pos,
+            position += snprintf(buffer + position, sizeof(buffer) - position,
                             "%02d/%02d/%0*d", mon + 1, d, 4 + (y < 0), y);
             if (part == 3) {
-                buf[pos++] = ',';
-                buf[pos++] = ' ';
+                buffer[position++] = ',';
+                buffer[position++] = ' ';
             }
             break;
         }
     }
     if (part & 2) { /* time part */
-        switch(fmt) {
+        switch(format) {
         case 0:
-            pos += snprintf(buf + pos, sizeof(buf) - pos,
+            position += snprintf(buffer + position, sizeof(buffer) - position,
                             "%02d:%02d:%02d GMT", h, m, s);
             break;
         case 1:
-            pos += snprintf(buf + pos, sizeof(buf) - pos,
+            position += snprintf(buffer + position, sizeof(buffer) - position,
                             "%02d:%02d:%02d GMT", h, m, s);
             if (tz < 0) {
-                buf[pos++] = '-';
+                buffer[position++] = '-';
                 tz = -tz;
             } else {
-                buf[pos++] = '+';
+                buffer[position++] = '+';
             }
             /* tz is >= 0, can use % */
-            pos += snprintf(buf + pos, sizeof(buf) - pos,
+            position += snprintf(buffer + position, sizeof(buffer) - position,
                             "%02d%02d", tz / 60, tz % 60);
             /* XXX: tack the time zone code? */
             break;
         case 2:
-            pos += snprintf(buf + pos, sizeof(buf) - pos,
+            position += snprintf(buffer + position, sizeof(buffer) - position,
                             "%02d:%02d:%02d.%03dZ", h, m, s, ms);
             break;
         case 3:
-            pos += snprintf(buf + pos, sizeof(buf) - pos,
+            position += snprintf(buffer + position, sizeof(buffer) - position,
                             "%02d:%02d:%02d %cM", (h + 11) % 12 + 1, m, s,
                             (h < 12) ? 'A' : 'P');
             break;
         }
     }
-    return ctx->NewStringLen(buf, pos);
+    return context->NewStringLen(buffer, position);
 }
 
 /* OS dependent: return the UTC time in ms since 1970. */
-static int64_t date_now(JSRuntime *rt) {
+static int64_t dateNow(JSRuntime *runtime) {
     JSPalTime tv;
-    jspal_get_time(rt->pal, &tv);
+    jspal_get_time(runtime->pal, &tv);
     return (int64_t)tv.tv_sec * 1000 + (tv.tv_usec / 1000);
 }
 
-static JSValue js_date_constructor(JSContext *ctx, JSValueConst new_target,
-                                   int argc, JSValueConst *argv)
+static JSValue jsDateConstructor(JSContext *context, JSValueConst new_target,
+                                   int argumentCount, JSValueConst *argumentValues)
 {
     // Date(y, mon, d, h, m, s, ms)
     JSValue rv;
     int i, n;
-    double val;
+    double value;
 
     if (JS_IsUndefined(new_target)) {
         /* invoked as function */
-        argc = 0;
+        argumentCount = 0;
     }
-    n = argc;
+    n = argumentCount;
     if (n == 0) {
-        val = date_now(ctx->rt);
+        value = dateNow(context->runtime);
     } else if (n == 1) {
         JSValue v, dv;
-        if (argv[0].tag() == JS_TAG_OBJECT) {
-            JSObject *p = JS_VALUE_GET_OBJ(argv[0]);
-            if (p->class_id == JS_CLASS_DATE && JS_IsNumber(p->u.object_data)) {
-                if (ctx->ToFloat64(&val, p->u.object_data))
+        if (argumentValues[0].tag() == JS_TAG_OBJECT) {
+            JSObject *p = JS_VALUE_GET_OBJ(argumentValues[0]);
+            if (p->class_id == JS_CLASS_DATE && JS_IsNumber(p->u.objectData)) {
+                if (context->ToFloat64(&value, p->u.objectData))
                     return JS_EXCEPTION;
-                val = time_clip(val);
-                goto has_val;
+                value = timeClip(value);
+                goto hasValue;
             }
         }
-        v = ctx->ToPrimitive(argv[0], JS_HINT_NONE);
+        v = context->ToPrimitive(argumentValues[0], JS_HINT_NONE);
         if (JS_IsString(v)) {
-            dv = js_Date_parse(ctx, JS_UNDEFINED, 1, (JSValueConst *)&v);
-            ctx->FreeValue(v);
+            dv = js_Date_parse(context, JS_UNDEFINED, 1, (JSValueConst *)&v);
+            context->FreeValue(v);
             if (JS_IsException(dv))
                 return JS_EXCEPTION;
-            if (JS_ToFloat64Free(ctx, &val, dv))
+            if (JS_ToFloat64Free(context, &value, dv))
                 return JS_EXCEPTION;
         } else {
-            if (JS_ToFloat64Free(ctx, &val, v))
+            if (JS_ToFloat64Free(context, &value, v))
                 return JS_EXCEPTION;
         }
-        val = time_clip(val);
+        value = timeClip(value);
     } else {
         double fields[] = { 0, 0, 1, 0, 0, 0, 0 };
         if (n > 7)
             n = 7;
         for(i = 0; i < n; i++) {
-            if (ctx->ToFloat64(&fields[i], argv[i]))
+            if (context->ToFloat64(&fields[i], argumentValues[i]))
                 return JS_EXCEPTION;
         }
-        val = set_date_fields_checked(fields, 1, ctx->rt->pal);
+        value = setDateFieldsChecked(fields, 1, context->runtime->pal);
     }
-has_val:
+hasValue:
 #if 0
-    JSValueConst args[3];
-    args[0] = new_target;
-    args[1] = ctx->class_proto[JS_CLASS_DATE];
-    args[2] = ctx->NewFloat64(val);
-    rv = js___date_create(ctx, JS_UNDEFINED, 3, args);
+    JSValueConst arguments[3];
+    arguments[0] = new_target;
+    arguments[1] = context->classPrototype[JS_CLASS_DATE];
+    arguments[2] = context->NewFloat64(value);
+    rv = jsDateCreate(context, JS_UNDEFINED, 3, arguments);
 #else
-    rv = ctx->CreateFromConstructor(new_target, JS_CLASS_DATE);
+    rv = context->CreateFromConstructor(new_target, JS_CLASS_DATE);
     if (!JS_IsException(rv))
-        JS_SetObjectData(ctx, rv, ctx->NewFloat64(val));
+        JS_SetObjectData(context, rv, context->NewFloat64(value));
 #endif
     if (!JS_IsException(rv) && JS_IsUndefined(new_target)) {
         /* invoked as a function, return (new Date()).toString(); */
         JSValue s;
-        s = get_date_string(ctx, rv, 0, NULL, 0x13);
-        ctx->FreeValue(rv);
+        s = getDateString(context, rv, 0, NULL, 0x13);
+        context->FreeValue(rv);
         rv = s;
     }
     return rv;
 }
 
-static JSValue js_Date_UTC(JSContext *ctx, JSValueConst this_val,
-                           int argc, JSValueConst *argv)
+static JSValue js_Date_UTC(JSContext *context, JSValueConst thisValue,
+                           int argumentCount, JSValueConst *argumentValues)
 {
     // UTC(y, mon, d, h, m, s, ms)
     double fields[] = { 0, 0, 1, 0, 0, 0, 0 };
     int i, n;
 
-    n = argc;
+    n = argumentCount;
     if (n == 0)
         return JS_NAN;
     if (n > 7)
         n = 7;
     for(i = 0; i < n; i++) {
-        if (ctx->ToFloat64(&fields[i], argv[i]))
+        if (context->ToFloat64(&fields[i], argumentValues[i]))
             return JS_EXCEPTION;
     }
-    return ctx->NewFloat64(set_date_fields_checked(fields, 0, ctx->rt->pal));
+    return context->NewFloat64(setDateFieldsChecked(fields, 0, context->runtime->pal));
 }
 
 /* Date string parsing */
 
-static BOOL string_skip_char(const uint8_t *sp, int *pp, int c) {
-    if (sp[*pp] == c) {
+static BOOL stringSkipChar(const uint8_t *stackPointer, int *pp, int c) {
+    if (stackPointer[*pp] == c) {
         *pp += 1;
         return TRUE;
     } else {
@@ -507,70 +507,70 @@ static BOOL string_skip_char(const uint8_t *sp, int *pp, int c) {
 }
 
 /* skip spaces, update offset, return next char */
-static int string_skip_spaces(const uint8_t *sp, int *pp) {
+static int stringSkipSpaces(const uint8_t *stackPointer, int *pp) {
     int c;
-    while ((c = sp[*pp]) == ' ')
+    while ((c = stackPointer[*pp]) == ' ')
         *pp += 1;
     return c;
 }
 
 /* skip dashes dots and commas */
-static int string_skip_separators(const uint8_t *sp, int *pp) {
+static int stringSkipSeparators(const uint8_t *stackPointer, int *pp) {
     int c;
-    while ((c = sp[*pp]) == '-' || c == '/' || c == '.' || c == ',')
+    while ((c = stackPointer[*pp]) == '-' || c == '/' || c == '.' || c == ',')
         *pp += 1;
     return c;
 }
 
 /* skip a word, stop on spaces, digits and separators, update offset */
-static int string_skip_until(const uint8_t *sp, int *pp, const char *stoplist) {
+static int stringSkipUntil(const uint8_t *stackPointer, int *pp, const char *stoplist) {
     int c;
-    while (!strchr(stoplist, c = sp[*pp]))
+    while (!strchr(stoplist, c = stackPointer[*pp]))
         *pp += 1;
     return c;
 }
 
 /* parse a numeric field (max_digits = 0 -> no maximum) */
-static BOOL string_get_digits(const uint8_t *sp, int *pp, int *pval,
-                              int min_digits, int max_digits)
+static BOOL stringGetDigits(const uint8_t *stackPointer, int *pp, int *pval,
+                              int min_digits, int maximumDigits)
 {
     int v = 0;
-    int c, p = *pp, p_start;
+    int c, p = *pp, pStart;
 
-    p_start = p;
-    while ((c = sp[p]) >= '0' && c <= '9') {
+    pStart = p;
+    while ((c = stackPointer[p]) >= '0' && c <= '9') {
         /* arbitrary limit to 9 digits */
         if (v >= 100000000)
             return FALSE;
         v = v * 10 + c - '0';
         p++;
-        if (p - p_start == max_digits)
+        if (p - pStart == maximumDigits)
             break;
     }
-    if (p - p_start < min_digits)
+    if (p - pStart < min_digits)
         return FALSE;
     *pval = v;
     *pp = p;
     return TRUE;
 }
 
-static BOOL string_get_milliseconds(const uint8_t *sp, int *pp, int *pval) {
+static BOOL stringGetMilliseconds(const uint8_t *stackPointer, int *pp, int *pval) {
     /* parse optional fractional part as milliseconds and truncate. */
     /* spec does not indicate which rounding should be used */
-    int mul = 100, ms = 0, c, p_start, p = *pp;
+    int mul = 100, ms = 0, c, pStart, p = *pp;
 
-    c = sp[p];
+    c = stackPointer[p];
     if (c == '.' || c == ',') {
         p++;
-        p_start = p;
-        while ((c = sp[p]) >= '0' && c <= '9') {
+        pStart = p;
+        while ((c = stackPointer[p]) >= '0' && c <= '9') {
             ms += (c - '0') * mul;
             mul /= 10;
             p++;
-            if (p - p_start == 9)
+            if (p - pStart == 9)
                 break;
         }
-        if (p > p_start) {
+        if (p > pStart) {
             /* only consume the separator if digits are present */
             *pval = ms;
             *pp = p;
@@ -579,17 +579,17 @@ static BOOL string_get_milliseconds(const uint8_t *sp, int *pp, int *pval) {
     return TRUE;
 }
 
-static uint8_t upper_ascii(uint8_t c) {
+static uint8_t upperAscii(uint8_t c) {
     return c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c;
 }
 
-static BOOL string_get_tzoffset(const uint8_t *sp, int *pp, int *tzp, BOOL strict) {
+static BOOL stringGetTzoffset(const uint8_t *stackPointer, int *pp, int *tzp, BOOL strict) {
     int tz = 0, sgn, hh, mm, p = *pp;
 
-    sgn = sp[p++];
+    sgn = stackPointer[p++];
     if (sgn == '+' || sgn == '-') {
         int n = p;
-        if (!string_get_digits(sp, &p, &hh, 1, 0))
+        if (!stringGetDigits(stackPointer, &p, &hh, 1, 0))
             return FALSE;
         n = p - n;
         if (strict && n != 2 && n != 4)
@@ -603,9 +603,9 @@ static BOOL string_get_tzoffset(const uint8_t *sp, int *pp, int *tzp, BOOL stric
             hh = hh / 100;
         } else {
             mm = 0;
-            if (string_skip_char(sp, &p, ':')) {
+            if (stringSkipChar(stackPointer, &p, ':')) {
                 /* optional separator */
-                if (!string_get_digits(sp, &p, &mm, 2, 2))
+                if (!stringGetDigits(stackPointer, &p, &mm, 2, 2))
                     return FALSE;
             } else {
                 if (strict)
@@ -626,10 +626,10 @@ static BOOL string_get_tzoffset(const uint8_t *sp, int *pp, int *tzp, BOOL stric
     return TRUE;
 }
 
-static BOOL string_match(const uint8_t *sp, int *pp, const char *s) {
+static BOOL stringMatch(const uint8_t *stackPointer, int *pp, const char *s) {
     int p = *pp;
     while (*s != '\0') {
-        if (upper_ascii(sp[p]) != upper_ascii(*s++))
+        if (upperAscii(stackPointer[p]) != upperAscii(*s++))
             return FALSE;
         p++;
     }
@@ -637,12 +637,12 @@ static BOOL string_match(const uint8_t *sp, int *pp, const char *s) {
     return TRUE;
 }
 
-static int find_abbrev(const uint8_t *sp, int p, const char *list, int count) {
+static int findAbbrev(const uint8_t *stackPointer, int p, const char *list, int count) {
     int n, i;
 
     for (n = 0; n < count; n++) {
         for (i = 0;; i++) {
-            if (upper_ascii(sp[p + i]) != upper_ascii(list[n * 3 + i]))
+            if (upperAscii(stackPointer[p + i]) != upperAscii(list[n * 3 + i]))
                 break;
             if (i == 2)
                 return n;
@@ -651,10 +651,10 @@ static int find_abbrev(const uint8_t *sp, int p, const char *list, int count) {
     return -1;
 }
 
-static BOOL string_get_month(const uint8_t *sp, int *pp, int *pval) {
+static BOOL stringGetMonth(const uint8_t *stackPointer, int *pp, int *pval) {
     int n;
 
-    n = find_abbrev(sp, *pp, month_names, 12);
+    n = findAbbrev(stackPointer, *pp, monthNames, 12);
     if (n < 0)
         return FALSE;
 
@@ -664,7 +664,7 @@ static BOOL string_get_month(const uint8_t *sp, int *pp, int *pval) {
 }
 
 /* parse toISOString format */
-static BOOL js_date_parse_isostring(const uint8_t *sp, int fields[9], BOOL *is_local) {
+static BOOL jsDateParseIsostring(const uint8_t *stackPointer, int fields[9], BOOL *is_local) {
     int sgn, i, p = 0;
 
     /* initialize fields to the beginning of the Epoch */
@@ -674,10 +674,10 @@ static BOOL js_date_parse_isostring(const uint8_t *sp, int fields[9], BOOL *is_l
     *is_local = FALSE;
 
     /* year is either yyyy digits or [+-]yyyyyy */
-    sgn = sp[p];
+    sgn = stackPointer[p];
     if (sgn == '-' || sgn == '+') {
         p++;
-        if (!string_get_digits(sp, &p, &fields[0], 6, 6))
+        if (!stringGetDigits(stackPointer, &p, &fields[0], 6, 6))
             return FALSE;
         if (sgn == '-') {
             if (fields[0] == 0)
@@ -685,50 +685,50 @@ static BOOL js_date_parse_isostring(const uint8_t *sp, int fields[9], BOOL *is_l
             fields[0] = -fields[0];
         }
     } else {
-        if (!string_get_digits(sp, &p, &fields[0], 4, 4))
+        if (!stringGetDigits(stackPointer, &p, &fields[0], 4, 4))
             return FALSE;
     }
-    if (string_skip_char(sp, &p, '-')) {
-        if (!string_get_digits(sp, &p, &fields[1], 2, 2))  /* month */
+    if (stringSkipChar(stackPointer, &p, '-')) {
+        if (!stringGetDigits(stackPointer, &p, &fields[1], 2, 2))  /* month */
             return FALSE;
         if (fields[1] < 1)
             return FALSE;
         fields[1] -= 1;
-        if (string_skip_char(sp, &p, '-')) {
-            if (!string_get_digits(sp, &p, &fields[2], 2, 2))  /* day */
+        if (stringSkipChar(stackPointer, &p, '-')) {
+            if (!stringGetDigits(stackPointer, &p, &fields[2], 2, 2))  /* day */
                 return FALSE;
             if (fields[2] < 1)
                 return FALSE;
         }
     }
-    if (string_skip_char(sp, &p, 'T')) {
+    if (stringSkipChar(stackPointer, &p, 'T')) {
         *is_local = TRUE;
-        if (!string_get_digits(sp, &p, &fields[3], 2, 2)  /* hour */
-        ||  !string_skip_char(sp, &p, ':')
-        ||  !string_get_digits(sp, &p, &fields[4], 2, 2)) {  /* minute */
+        if (!stringGetDigits(stackPointer, &p, &fields[3], 2, 2)  /* hour */
+        ||  !stringSkipChar(stackPointer, &p, ':')
+        ||  !stringGetDigits(stackPointer, &p, &fields[4], 2, 2)) {  /* minute */
             fields[3] = 100;  // reject unconditionally
             return TRUE;
         }
-        if (string_skip_char(sp, &p, ':')) {
-            if (!string_get_digits(sp, &p, &fields[5], 2, 2))  /* second */
+        if (stringSkipChar(stackPointer, &p, ':')) {
+            if (!stringGetDigits(stackPointer, &p, &fields[5], 2, 2))  /* second */
                 return FALSE;
-            string_get_milliseconds(sp, &p, &fields[6]);
+            stringGetMilliseconds(stackPointer, &p, &fields[6]);
         }
     }
     /* parse the time zone offset if present: [+-]HH:mm or [+-]HHmm */
-    if (sp[p]) {
+    if (stackPointer[p]) {
         *is_local = FALSE;
-        if (!string_get_tzoffset(sp, &p, &fields[8], TRUE))
+        if (!stringGetTzoffset(stackPointer, &p, &fields[8], TRUE))
             return FALSE;
     }
     /* error if extraneous characters */
-    return sp[p] == '\0';
+    return stackPointer[p] == '\0';
 }
 
 static struct {
     char name[6];
     int16_t offset;
-} const js_tzabbr[] = {
+} const jsTzabbr[] = {
     { "GMT",   0 },         // Greenwich Mean Time
     { "UTC",   0 },         // Coordinated Universal Time
     { "UT",    0 },         // Universal Time
@@ -749,10 +749,10 @@ static struct {
     { "EEST", +3 * 60 },    // Eastern European Summer Time
 };
 
-static BOOL string_get_tzabbr(const uint8_t *sp, int *pp, int *offset) {
-    for (size_t i = 0; i < countof(js_tzabbr); i++) {
-        if (string_match(sp, pp, js_tzabbr[i].name)) {
-            *offset = js_tzabbr[i].offset;
+static BOOL stringGetTzabbr(const uint8_t *stackPointer, int *pp, int *offset) {
+    for (size_t i = 0; i < countof(jsTzabbr); i++) {
+        if (stringMatch(stackPointer, pp, jsTzabbr[i].name)) {
+            *offset = jsTzabbr[i].offset;
             return TRUE;
         }
     }
@@ -760,15 +760,15 @@ static BOOL string_get_tzabbr(const uint8_t *sp, int *pp, int *offset) {
 }
 
 /* parse toString, toUTCString and other formats */
-static BOOL js_date_parse_otherstring(const uint8_t *sp,
-                                      int fields[minimum_length(9)],
+static BOOL jsDateParseOtherstring(const uint8_t *stackPointer,
+                                      int fields[minimumLength(9)],
                                       BOOL *is_local) {
-    int c, i, val, p = 0, p_start;
-    int num[3];
-    BOOL has_year = FALSE;
-    BOOL has_mon = FALSE;
-    BOOL has_time = FALSE;
-    int num_index = 0;
+    int c, i, value, p = 0, pStart;
+    int number[3];
+    BOOL hasYear = FALSE;
+    BOOL hasMon = FALSE;
+    BOOL hasTime = FALSE;
+    int numberIndex = 0;
 
     /* initialize fields to the beginning of 2001-01-01 */
     fields[0] = 2001;
@@ -779,76 +779,76 @@ static BOOL js_date_parse_otherstring(const uint8_t *sp,
     }
     *is_local = TRUE;
 
-    while (string_skip_spaces(sp, &p)) {
-        p_start = p;
-        if ((c = sp[p]) == '+' || c == '-') {
-            if (has_time && string_get_tzoffset(sp, &p, &fields[8], FALSE)) {
+    while (stringSkipSpaces(stackPointer, &p)) {
+        pStart = p;
+        if ((c = stackPointer[p]) == '+' || c == '-') {
+            if (hasTime && stringGetTzoffset(stackPointer, &p, &fields[8], FALSE)) {
                 *is_local = FALSE;
             } else {
                 p++;
-                if (string_get_digits(sp, &p, &val, 1, 0)) {
+                if (stringGetDigits(stackPointer, &p, &value, 1, 0)) {
                     if (c == '-') {
-                        if (val == 0)
+                        if (value == 0)
                             return FALSE;
-                        val = -val;
+                        value = -value;
                     }
-                    fields[0] = val;
-                    has_year = TRUE;
+                    fields[0] = value;
+                    hasYear = TRUE;
                 }
             }
         } else
-        if (string_get_digits(sp, &p, &val, 1, 0)) {
-            if (string_skip_char(sp, &p, ':')) {
+        if (stringGetDigits(stackPointer, &p, &value, 1, 0)) {
+            if (stringSkipChar(stackPointer, &p, ':')) {
                 /* time part */
-                fields[3] = val;
-                if (!string_get_digits(sp, &p, &fields[4], 1, 2))
+                fields[3] = value;
+                if (!stringGetDigits(stackPointer, &p, &fields[4], 1, 2))
                     return FALSE;
-                if (string_skip_char(sp, &p, ':')) {
-                    if (!string_get_digits(sp, &p, &fields[5], 1, 2))
+                if (stringSkipChar(stackPointer, &p, ':')) {
+                    if (!stringGetDigits(stackPointer, &p, &fields[5], 1, 2))
                         return FALSE;
-                    string_get_milliseconds(sp, &p, &fields[6]);
+                    stringGetMilliseconds(stackPointer, &p, &fields[6]);
                 }
-                has_time = TRUE;
-                if ((sp[p] == '+' || sp[p] == '-') &&
-                    string_get_tzoffset(sp, &p, &fields[8], FALSE)) {
+                hasTime = TRUE;
+                if ((stackPointer[p] == '+' || stackPointer[p] == '-') &&
+                    stringGetTzoffset(stackPointer, &p, &fields[8], FALSE)) {
                     *is_local = FALSE;
                 }
             } else {
-                if (p - p_start > 2 && !has_year) {
-                    fields[0] = val;
-                    has_year = TRUE;
+                if (p - pStart > 2 && !hasYear) {
+                    fields[0] = value;
+                    hasYear = TRUE;
                 } else
-                if ((val < 1 || val > 31) && !has_year) {
-                    fields[0] = val + (val < 100) * 1900 + (val < 50) * 100;
-                    has_year = TRUE;
+                if ((value < 1 || value > 31) && !hasYear) {
+                    fields[0] = value + (value < 100) * 1900 + (value < 50) * 100;
+                    hasYear = TRUE;
                 } else {
-                    if (num_index == 3)
+                    if (numberIndex == 3)
                         return FALSE;
-                    num[num_index++] = val;
+                    number[numberIndex++] = value;
                 }
             }
         } else
-        if (string_get_month(sp, &p, &fields[1])) {
-            has_mon = TRUE;
-            string_skip_until(sp, &p, "0123456789 -/(");
+        if (stringGetMonth(stackPointer, &p, &fields[1])) {
+            hasMon = TRUE;
+            stringSkipUntil(stackPointer, &p, "0123456789 -/(");
         } else
-        if (has_time && string_match(sp, &p, "PM")) {
+        if (hasTime && stringMatch(stackPointer, &p, "PM")) {
             if (fields[3] < 12)
                 fields[3] += 12;
             continue;
         } else
-        if (has_time && string_match(sp, &p, "AM")) {
+        if (hasTime && stringMatch(stackPointer, &p, "AM")) {
             if (fields[3] == 12)
                 fields[3] -= 12;
             continue;
         } else
-        if (string_get_tzabbr(sp, &p, &fields[8])) {
+        if (stringGetTzabbr(stackPointer, &p, &fields[8])) {
             *is_local = FALSE;
             continue;
         } else
         if (c == '(') {  /* skip parenthesized phrase */
             int level = 0;
-            while ((c = sp[p]) != '\0') {
+            while ((c = stackPointer[p]) != '\0') {
                 p++;
                 level += (c == '(');
                 level -= (c == ')');
@@ -861,44 +861,44 @@ static BOOL js_date_parse_otherstring(const uint8_t *sp,
         if (c == ')') {
             return FALSE;
         } else {
-            if (has_year + has_mon + has_time + num_index)
+            if (hasYear + hasMon + hasTime + numberIndex)
                 return FALSE;
             /* skip a word */
-            string_skip_until(sp, &p, " -/(");
+            stringSkipUntil(stackPointer, &p, " -/(");
         }
-        string_skip_separators(sp, &p);
+        stringSkipSeparators(stackPointer, &p);
     }
-    if (num_index + has_year + has_mon > 3)
+    if (numberIndex + hasYear + hasMon > 3)
         return FALSE;
 
-    switch (num_index) {
+    switch (numberIndex) {
     case 0:
-        if (!has_year)
+        if (!hasYear)
             return FALSE;
         break;
     case 1:
-        if (has_mon)
-            fields[2] = num[0];
+        if (hasMon)
+            fields[2] = number[0];
         else
-            fields[1] = num[0];
+            fields[1] = number[0];
         break;
     case 2:
-        if (has_year) {
-            fields[1] = num[0];
-            fields[2] = num[1];
+        if (hasYear) {
+            fields[1] = number[0];
+            fields[2] = number[1];
         } else
-        if (has_mon) {
-            fields[0] = num[1] + (num[1] < 100) * 1900 + (num[1] < 50) * 100;
-            fields[2] = num[0];
+        if (hasMon) {
+            fields[0] = number[1] + (number[1] < 100) * 1900 + (number[1] < 50) * 100;
+            fields[2] = number[0];
         } else {
-            fields[1] = num[0];
-            fields[2] = num[1];
+            fields[1] = number[0];
+            fields[2] = number[1];
         }
         break;
     case 3:
-        fields[0] = num[2] + (num[2] < 100) * 1900 + (num[2] < 50) * 100;
-        fields[1] = num[0];
-        fields[2] = num[1];
+        fields[0] = number[2] + (number[2] < 100) * 1900 + (number[2] < 50) * 100;
+        fields[1] = number[0];
+        fields[2] = number[1];
         break;
     default:
         return FALSE;
@@ -909,40 +909,40 @@ static BOOL js_date_parse_otherstring(const uint8_t *sp,
     return TRUE;
 }
 
-static JSValue js_Date_parse(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv)
+static JSValue js_Date_parse(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues)
 {
     JSValue s, rv;
     int fields[9];
     double fields1[9];
     double d;
     int i, c;
-    JSString *sp;
-    uint8_t buf[128];
+    JSString *stackPointer;
+    uint8_t buffer[128];
     BOOL is_local;
 
     rv = JS_NAN;
 
-    s = ctx->ToString(argv[0]);
+    s = context->ToString(argumentValues[0]);
     if (JS_IsException(s))
         return JS_EXCEPTION;
 
-    sp = JS_VALUE_GET_STRING(s);
+    stackPointer = JS_VALUE_GET_STRING(s);
     /* convert the string as a byte array */
-    for (i = 0; i < sp->len && i < (int)countof(buf) - 1; i++) {
-        c = string_get(sp, i);
+    for (i = 0; i < stackPointer->length && i < (int)countof(buffer) - 1; i++) {
+        c = stringGet(stackPointer, i);
         if (c > 255)
             c = (c == 0x2212) ? '-' : 'x';
-        buf[i] = c;
+        buffer[i] = c;
     }
-    buf[i] = '\0';
-    if (js_date_parse_isostring(buf, fields, &is_local)
-    ||  js_date_parse_otherstring(buf, fields, &is_local)) {
-        static int const field_max[6] = { 0, 11, 31, 24, 59, 59 };
+    buffer[i] = '\0';
+    if (jsDateParseIsostring(buffer, fields, &is_local)
+    ||  jsDateParseOtherstring(buffer, fields, &is_local)) {
+        static int const fieldMaximum[6] = { 0, 11, 31, 24, 59, 59 };
         BOOL valid = TRUE;
         /* check field maximum values */
         for (i = 1; i < 6; i++) {
-            if (fields[i] > field_max[i])
+            if (fields[i] > fieldMaximum[i])
                 valid = FALSE;
         }
         /* special case 24:00:00.000 */
@@ -951,98 +951,98 @@ static JSValue js_Date_parse(JSContext *ctx, JSValueConst this_val,
         if (valid) {
             for(i = 0; i < 7; i++)
                 fields1[i] = fields[i];
-            d = set_date_fields(fields1, is_local, ctx->rt->pal) - fields[8] * 60000;
-            rv = ctx->NewFloat64(d);
+            d = setDateFields(fields1, is_local, context->runtime->pal) - fields[8] * 60000;
+            rv = context->NewFloat64(d);
         }
     }
-    ctx->FreeValue(s);
+    context->FreeValue(s);
     return rv;
 }
 
-static JSValue js_Date_now(JSContext *ctx, JSValueConst this_val,
-                           int argc, JSValueConst *argv)
+static JSValue js_Date_now(JSContext *context, JSValueConst thisValue,
+                           int argumentCount, JSValueConst *argumentValues)
 {
     // now()
-    return ctx->NewInt64(date_now(ctx->rt));
+    return context->NewInt64(dateNow(context->runtime));
 }
 
-static JSValue js_date_Symbol_toPrimitive(JSContext *ctx, JSValueConst this_val,
-                                          int argc, JSValueConst *argv)
+static JSValue js_date_Symbol_toPrimitive(JSContext *context, JSValueConst thisValue,
+                                          int argumentCount, JSValueConst *argumentValues)
 {
     // Symbol_toPrimitive(hint)
-    JSValueConst obj = this_val;
+    JSValueConst object = thisValue;
     JSAtom hint = JS_ATOM_NULL;
-    int hint_num;
+    int hintNumber;
 
-    if (!JS_IsObject(obj))
-        return ctx->ThrowTypeErrorNotAnObject();
+    if (!JS_IsObject(object))
+        return context->ThrowTypeErrorNotAnObject();
 
-    if (JS_IsString(argv[0])) {
-        hint = ctx->ValueToAtom(argv[0]);
+    if (JS_IsString(argumentValues[0])) {
+        hint = context->ValueToAtom(argumentValues[0]);
         if (hint == JS_ATOM_NULL)
             return JS_EXCEPTION;
-        ctx->FreeAtom(hint);
+        context->FreeAtom(hint);
     }
     switch (hint) {
     case JS_ATOM_number:
     case JS_ATOM_integer:
-        hint_num = JS_HINT_NUMBER;
+        hintNumber = JS_HINT_NUMBER;
         break;
     case JS_ATOM_string:
     case JS_ATOM_default:
-        hint_num = JS_HINT_STRING;
+        hintNumber = JS_HINT_STRING;
         break;
     default:
-        return ctx->ThrowTypeError("invalid hint");
+        return context->ThrowTypeError("invalid hint");
     }
-    return ctx->ToPrimitive(obj, hint_num | JS_HINT_FORCE_ORDINARY);
+    return context->ToPrimitive(object, hintNumber | JS_HINT_FORCE_ORDINARY);
 }
 
-static JSValue js_date_getTimezoneOffset(JSContext *ctx, JSValueConst this_val,
-                                         int argc, JSValueConst *argv)
+static JSValue js_date_getTimezoneOffset(JSContext *context, JSValueConst thisValue,
+                                         int argumentCount, JSValueConst *argumentValues)
 {
     // getTimezoneOffset()
     double v;
 
-    if (ctx->ThisDateValue(&v, this_val))
+    if (context->ThisDateValue(&v, thisValue))
         return JS_EXCEPTION;
     if (isnan(v))
         return JS_NAN;
     else
         /* assuming -8.64e15 <= v <= -8.64e15 */
-        return ctx->NewInt64(getTimezoneOffset((int64_t)trunc(v), ctx->rt->pal));
+        return context->NewInt64(getTimezoneOffset((int64_t)trunc(v), context->runtime->pal));
 }
 
-static JSValue js_date_getTime(JSContext *ctx, JSValueConst this_val,
-                               int argc, JSValueConst *argv)
+static JSValue js_date_getTime(JSContext *context, JSValueConst thisValue,
+                               int argumentCount, JSValueConst *argumentValues)
 {
     // getTime()
     double v;
 
-    if (ctx->ThisDateValue(&v, this_val))
+    if (context->ThisDateValue(&v, thisValue))
         return JS_EXCEPTION;
-    return ctx->NewFloat64(v);
+    return context->NewFloat64(v);
 }
 
-static JSValue js_date_setTime(JSContext *ctx, JSValueConst this_val,
-                               int argc, JSValueConst *argv)
+static JSValue js_date_setTime(JSContext *context, JSValueConst thisValue,
+                               int argumentCount, JSValueConst *argumentValues)
 {
     // setTime(v)
     double v;
 
-    if (ctx->ThisDateValue(&v, this_val) || ctx->ToFloat64(&v, argv[0]))
+    if (context->ThisDateValue(&v, thisValue) || context->ToFloat64(&v, argumentValues[0]))
         return JS_EXCEPTION;
-    return JS_SetThisDateValue(ctx, this_val, time_clip(v));
+    return JS_SetThisDateValue(context, thisValue, timeClip(v));
 }
 
-static JSValue js_date_setYear(JSContext *ctx, JSValueConst this_val,
-                               int argc, JSValueConst *argv)
+static JSValue js_date_setYear(JSContext *context, JSValueConst thisValue,
+                               int argumentCount, JSValueConst *argumentValues)
 {
     // setYear(y)
     double y;
-    JSValueConst args[1];
+    JSValueConst arguments[1];
 
-    if (ctx->ThisDateValue(&y, this_val) || ctx->ToFloat64(&y, argv[0]))
+    if (context->ThisDateValue(&y, thisValue) || context->ToFloat64(&y, argumentValues[0]))
         return JS_EXCEPTION;
     y = +y;
     if (isfinite(y)) {
@@ -1050,128 +1050,128 @@ static JSValue js_date_setYear(JSContext *ctx, JSValueConst this_val,
         if (y >= 0 && y < 100)
             y += 1900;
     }
-    args[0] = ctx->NewFloat64(y);
-    return set_date_field(ctx, this_val, 1, args, 0x011);
+    arguments[0] = context->NewFloat64(y);
+    return setDateField(context, thisValue, 1, arguments, 0x011);
 }
 
-static JSValue js_date_toJSON(JSContext *ctx, JSValueConst this_val,
-                              int argc, JSValueConst *argv)
+static JSValue js_date_toJSON(JSContext *context, JSValueConst thisValue,
+                              int argumentCount, JSValueConst *argumentValues)
 {
     // toJSON(key)
-    JSValue obj, tv, method, rv;
+    JSValue object, tv, method, rv;
     double d;
 
     rv = JS_EXCEPTION;
     tv = JS_UNDEFINED;
 
-    obj = ctx->ToObject(this_val);
-    tv = ctx->ToPrimitive(obj, JS_HINT_NUMBER);
+    object = context->ToObject(thisValue);
+    tv = context->ToPrimitive(object, JS_HINT_NUMBER);
     if (JS_IsException(tv))
         goto exception;
     if (JS_IsNumber(tv)) {
-        if (ctx->ToFloat64(&d, tv) < 0)
+        if (context->ToFloat64(&d, tv) < 0)
             goto exception;
         if (!isfinite(d)) {
             rv = JS_NULL;
             goto done;
         }
     }
-    method = ctx->GetProperty(obj, JS_ATOM_toISOString);
+    method = context->GetProperty(object, JS_ATOM_toISOString);
     if (JS_IsException(method))
         goto exception;
-    if (!JS_IsFunction(ctx, method)) {
-        ctx->ThrowTypeError("object needs toISOString method");
-        ctx->FreeValue(method);
+    if (!JS_IsFunction(context, method)) {
+        context->ThrowTypeError("object needs toISOString method");
+        context->FreeValue(method);
         goto exception;
     }
-    rv = JS_CallFree(ctx, method, obj, 0, NULL);
+    rv = JS_CallFree(context, method, object, 0, NULL);
 exception:
 done:
-    ctx->FreeValue(obj);
-    ctx->FreeValue(tv);
+    context->FreeValue(object);
+    context->FreeValue(tv);
     return rv;
 }
 
-static const JSCFunctionListEntry js_date_funcs[] = {
+static const JSCFunctionListEntry jsDateFunctions[] = {
     JS_CFUNC_DEF("now", 0, js_Date_now ),
     JS_CFUNC_DEF("parse", 1, js_Date_parse ),
     JS_CFUNC_DEF("UTC", 7, js_Date_UTC ),
 };
 
-static const JSCFunctionListEntry js_date_proto_funcs[] = {
+static const JSCFunctionListEntry jsDatePrototypeFunctions[] = {
     JS_CFUNC_DEF("valueOf", 0, js_date_getTime ),
-    JS_CFUNC_MAGIC_DEF("toString", 0, get_date_string, 0x13 ),
+    JS_CFUNC_MAGIC_DEF("toString", 0, getDateString, 0x13 ),
     JS_CFUNC_DEF("[Symbol.toPrimitive]", 1, js_date_Symbol_toPrimitive ),
-    JS_CFUNC_MAGIC_DEF("toUTCString", 0, get_date_string, 0x03 ),
+    JS_CFUNC_MAGIC_DEF("toUTCString", 0, getDateString, 0x03 ),
     JS_ALIAS_DEF("toGMTString", "toUTCString" ),
-    JS_CFUNC_MAGIC_DEF("toISOString", 0, get_date_string, 0x23 ),
-    JS_CFUNC_MAGIC_DEF("toDateString", 0, get_date_string, 0x11 ),
-    JS_CFUNC_MAGIC_DEF("toTimeString", 0, get_date_string, 0x12 ),
-    JS_CFUNC_MAGIC_DEF("toLocaleString", 0, get_date_string, 0x33 ),
-    JS_CFUNC_MAGIC_DEF("toLocaleDateString", 0, get_date_string, 0x31 ),
-    JS_CFUNC_MAGIC_DEF("toLocaleTimeString", 0, get_date_string, 0x32 ),
+    JS_CFUNC_MAGIC_DEF("toISOString", 0, getDateString, 0x23 ),
+    JS_CFUNC_MAGIC_DEF("toDateString", 0, getDateString, 0x11 ),
+    JS_CFUNC_MAGIC_DEF("toTimeString", 0, getDateString, 0x12 ),
+    JS_CFUNC_MAGIC_DEF("toLocaleString", 0, getDateString, 0x33 ),
+    JS_CFUNC_MAGIC_DEF("toLocaleDateString", 0, getDateString, 0x31 ),
+    JS_CFUNC_MAGIC_DEF("toLocaleTimeString", 0, getDateString, 0x32 ),
     JS_CFUNC_DEF("getTimezoneOffset", 0, js_date_getTimezoneOffset ),
     JS_CFUNC_DEF("getTime", 0, js_date_getTime ),
-    JS_CFUNC_MAGIC_DEF("getYear", 0, get_date_field, 0x101 ),
-    JS_CFUNC_MAGIC_DEF("getFullYear", 0, get_date_field, 0x01 ),
-    JS_CFUNC_MAGIC_DEF("getUTCFullYear", 0, get_date_field, 0x00 ),
-    JS_CFUNC_MAGIC_DEF("getMonth", 0, get_date_field, 0x11 ),
-    JS_CFUNC_MAGIC_DEF("getUTCMonth", 0, get_date_field, 0x10 ),
-    JS_CFUNC_MAGIC_DEF("getDate", 0, get_date_field, 0x21 ),
-    JS_CFUNC_MAGIC_DEF("getUTCDate", 0, get_date_field, 0x20 ),
-    JS_CFUNC_MAGIC_DEF("getHours", 0, get_date_field, 0x31 ),
-    JS_CFUNC_MAGIC_DEF("getUTCHours", 0, get_date_field, 0x30 ),
-    JS_CFUNC_MAGIC_DEF("getMinutes", 0, get_date_field, 0x41 ),
-    JS_CFUNC_MAGIC_DEF("getUTCMinutes", 0, get_date_field, 0x40 ),
-    JS_CFUNC_MAGIC_DEF("getSeconds", 0, get_date_field, 0x51 ),
-    JS_CFUNC_MAGIC_DEF("getUTCSeconds", 0, get_date_field, 0x50 ),
-    JS_CFUNC_MAGIC_DEF("getMilliseconds", 0, get_date_field, 0x61 ),
-    JS_CFUNC_MAGIC_DEF("getUTCMilliseconds", 0, get_date_field, 0x60 ),
-    JS_CFUNC_MAGIC_DEF("getDay", 0, get_date_field, 0x71 ),
-    JS_CFUNC_MAGIC_DEF("getUTCDay", 0, get_date_field, 0x70 ),
+    JS_CFUNC_MAGIC_DEF("getYear", 0, getDateField, 0x101 ),
+    JS_CFUNC_MAGIC_DEF("getFullYear", 0, getDateField, 0x01 ),
+    JS_CFUNC_MAGIC_DEF("getUTCFullYear", 0, getDateField, 0x00 ),
+    JS_CFUNC_MAGIC_DEF("getMonth", 0, getDateField, 0x11 ),
+    JS_CFUNC_MAGIC_DEF("getUTCMonth", 0, getDateField, 0x10 ),
+    JS_CFUNC_MAGIC_DEF("getDate", 0, getDateField, 0x21 ),
+    JS_CFUNC_MAGIC_DEF("getUTCDate", 0, getDateField, 0x20 ),
+    JS_CFUNC_MAGIC_DEF("getHours", 0, getDateField, 0x31 ),
+    JS_CFUNC_MAGIC_DEF("getUTCHours", 0, getDateField, 0x30 ),
+    JS_CFUNC_MAGIC_DEF("getMinutes", 0, getDateField, 0x41 ),
+    JS_CFUNC_MAGIC_DEF("getUTCMinutes", 0, getDateField, 0x40 ),
+    JS_CFUNC_MAGIC_DEF("getSeconds", 0, getDateField, 0x51 ),
+    JS_CFUNC_MAGIC_DEF("getUTCSeconds", 0, getDateField, 0x50 ),
+    JS_CFUNC_MAGIC_DEF("getMilliseconds", 0, getDateField, 0x61 ),
+    JS_CFUNC_MAGIC_DEF("getUTCMilliseconds", 0, getDateField, 0x60 ),
+    JS_CFUNC_MAGIC_DEF("getDay", 0, getDateField, 0x71 ),
+    JS_CFUNC_MAGIC_DEF("getUTCDay", 0, getDateField, 0x70 ),
     JS_CFUNC_DEF("setTime", 1, js_date_setTime ),
-    JS_CFUNC_MAGIC_DEF("setMilliseconds", 1, set_date_field, 0x671 ),
-    JS_CFUNC_MAGIC_DEF("setUTCMilliseconds", 1, set_date_field, 0x670 ),
-    JS_CFUNC_MAGIC_DEF("setSeconds", 2, set_date_field, 0x571 ),
-    JS_CFUNC_MAGIC_DEF("setUTCSeconds", 2, set_date_field, 0x570 ),
-    JS_CFUNC_MAGIC_DEF("setMinutes", 3, set_date_field, 0x471 ),
-    JS_CFUNC_MAGIC_DEF("setUTCMinutes", 3, set_date_field, 0x470 ),
-    JS_CFUNC_MAGIC_DEF("setHours", 4, set_date_field, 0x371 ),
-    JS_CFUNC_MAGIC_DEF("setUTCHours", 4, set_date_field, 0x370 ),
-    JS_CFUNC_MAGIC_DEF("setDate", 1, set_date_field, 0x231 ),
-    JS_CFUNC_MAGIC_DEF("setUTCDate", 1, set_date_field, 0x230 ),
-    JS_CFUNC_MAGIC_DEF("setMonth", 2, set_date_field, 0x131 ),
-    JS_CFUNC_MAGIC_DEF("setUTCMonth", 2, set_date_field, 0x130 ),
+    JS_CFUNC_MAGIC_DEF("setMilliseconds", 1, setDateField, 0x671 ),
+    JS_CFUNC_MAGIC_DEF("setUTCMilliseconds", 1, setDateField, 0x670 ),
+    JS_CFUNC_MAGIC_DEF("setSeconds", 2, setDateField, 0x571 ),
+    JS_CFUNC_MAGIC_DEF("setUTCSeconds", 2, setDateField, 0x570 ),
+    JS_CFUNC_MAGIC_DEF("setMinutes", 3, setDateField, 0x471 ),
+    JS_CFUNC_MAGIC_DEF("setUTCMinutes", 3, setDateField, 0x470 ),
+    JS_CFUNC_MAGIC_DEF("setHours", 4, setDateField, 0x371 ),
+    JS_CFUNC_MAGIC_DEF("setUTCHours", 4, setDateField, 0x370 ),
+    JS_CFUNC_MAGIC_DEF("setDate", 1, setDateField, 0x231 ),
+    JS_CFUNC_MAGIC_DEF("setUTCDate", 1, setDateField, 0x230 ),
+    JS_CFUNC_MAGIC_DEF("setMonth", 2, setDateField, 0x131 ),
+    JS_CFUNC_MAGIC_DEF("setUTCMonth", 2, setDateField, 0x130 ),
     JS_CFUNC_DEF("setYear", 1, js_date_setYear ),
-    JS_CFUNC_MAGIC_DEF("setFullYear", 3, set_date_field, 0x031 ),
-    JS_CFUNC_MAGIC_DEF("setUTCFullYear", 3, set_date_field, 0x030 ),
+    JS_CFUNC_MAGIC_DEF("setFullYear", 3, setDateField, 0x031 ),
+    JS_CFUNC_MAGIC_DEF("setUTCFullYear", 3, setDateField, 0x030 ),
     JS_CFUNC_DEF("toJSON", 1, js_date_toJSON ),
 };
 
-JSValue JSContext::NewDate(double epoch_ms)
+JSValue JSContext::NewDate(double epochMilliseconds)
 {
-    JSContext *ctx = this;
-    JSValue obj = ctx->CreateFromConstructor(JS_UNDEFINED, JS_CLASS_DATE);
-    if (JS_IsException(obj))
+    JSContext *context = this;
+    JSValue object = context->CreateFromConstructor(JS_UNDEFINED, JS_CLASS_DATE);
+    if (JS_IsException(object))
         return JS_EXCEPTION;
-    JS_SetObjectData(ctx, obj, __JS_NewFloat64(ctx, time_clip(epoch_ms)));
-    return obj;
+    JS_SetObjectData(context, object, __JS_NewFloat64(context, timeClip(epochMilliseconds)));
+    return object;
 }
 
 int JSContext::AddIntrinsicDate()
 {
-    JSContext *ctx = this;
-    JSValue obj;
+    JSContext *context = this;
+    JSValue object;
 
     /* Date */
-    obj = ctx->NewCConstructor(JS_CLASS_DATE, CSTR("Date"),
-                                    js_date_constructor, 7, JS_CFUNC_constructor_or_func, 0,
+    object = context->NewCConstructor(JS_CLASS_DATE, CSTR("Date"),
+                                    jsDateConstructor, 7, JS_CFUNC_constructor_or_func, 0,
                                     JS_UNDEFINED,
-                                    js_date_funcs, countof(js_date_funcs),
-                                    js_date_proto_funcs, countof(js_date_proto_funcs),
+                                    jsDateFunctions, countof(jsDateFunctions),
+                                    jsDatePrototypeFunctions, countof(jsDatePrototypeFunctions),
                                     0);
-    if (JS_IsException(obj))
+    if (JS_IsException(object))
         return -1;
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return 0;
 }

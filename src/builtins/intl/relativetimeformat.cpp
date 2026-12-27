@@ -9,7 +9,7 @@
 #include "util/cutils.h"
 #include "intl_private.h"
 
-static int is_valid_locale_type(const char *str)
+static int isValidLocaleType(const char *str)
 {
     int seg_len = 0;
     const char *p = str;
@@ -33,55 +33,55 @@ static int is_valid_locale_type(const char *str)
     return 1;
 }
 
-static JSClassID js_relativetimeformat_class_id;
+static JSClassID jsRelativetimeformatClassId;
 
 typedef struct {
     char *locale;
-    char *locale_canonical;
+    char *localeCanonical;
     int numberingSystem;
     int has_numberingSystem_option;
     char *style;
     char *numeric;
 } JSRelativeTimeFormatData;
 
-static void js_relativetimeformat_finalizer(JSRuntime *rt, JSValue val)
+static void jsRelativetimeformatFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSRelativeTimeFormatData *s = (JSRelativeTimeFormatData*)JS_GetOpaque(val, js_relativetimeformat_class_id);
+    JSRelativeTimeFormatData *s = (JSRelativeTimeFormatData*)JS_GetOpaque(value, jsRelativetimeformatClassId);
     if (s) {
-        rt->Free(s->locale);
-        rt->Free(s->locale_canonical);
-        rt->Free(s->style);
-        rt->Free(s->numeric);
-        rt->Free(s);
+        runtime->Free(s->locale);
+        runtime->Free(s->localeCanonical);
+        runtime->Free(s->style);
+        runtime->Free(s->numeric);
+        runtime->Free(s);
     }
 }
 
-static JSClassDef js_relativetimeformat_class = {
+static JSClassDef jsRelativetimeformatClass = {
     "RelativeTimeFormat",
-    .finalizer = js_relativetimeformat_finalizer,
+    .finalizer = jsRelativetimeformatFinalizer,
 };
 
-static JSValue js_relativetimeformat_constructor(JSContext *ctx,
+static JSValue jsRelativetimeformatConstructor(JSContext *context,
                                                     JSValueConst new_target,
-                                                    int argc, JSValueConst *argv)
+                                                    int argumentCount, JSValueConst *argumentValues)
 {
     JSRelativeTimeFormatData *s;
-    JSValue obj = JS_UNDEFINED;
+    JSValue object = JS_UNDEFINED;
 
-    s = (JSRelativeTimeFormatData*)js_mallocz(ctx, sizeof(*s));
+    s = (JSRelativeTimeFormatData*)jsMallocz(context, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
 
-    s->locale = ctx->Strdup(CSTR("en-US"));
+    s->locale = context->Strdup(CSTR("en-US"));
     s->numberingSystem = NS_LATN;
-    s->style = ctx->Strdup(CSTR("long"));
-    s->numeric = ctx->Strdup(CSTR("always"));
+    s->style = context->Strdup(CSTR("long"));
+    s->numeric = context->Strdup(CSTR("always"));
 
     {
-        char *loc = js_intl_extract_locale(ctx, argc, argv);
+        char *loc = jsIntlExtractLocale(context, argumentCount, argumentValues);
         if (!loc)
             goto fail;
-        js_free(ctx, s->locale);
+        jsFree(context, s->locale);
         s->locale = loc;
     }
 
@@ -89,203 +89,203 @@ static JSValue js_relativetimeformat_constructor(JSContext *ctx,
        numberingSystem from the Unicode extension. */
     {
         char *canonical = NULL;
-        if (js_canonicalizeLocaleList_first(ctx, argc > 0 ? argv[0] : JS_UNDEFINED, &canonical) < 0)
+        if (js_canonicalizeLocaleList_first(context, argumentCount > 0 ? argumentValues[0] : JS_UNDEFINED, &canonical) < 0)
             goto fail;
-        s->locale_canonical = canonical;
+        s->localeCanonical = canonical;
         if (canonical) {
-            char *ns_str = js_intl_locale_get_numbering_system(ctx, canonical);
-            if (ns_str) {
-                int ns = js_intl_string_to_numbering_system(ns_str);
+            char *nanosecondsString = jsIntlLocaleGetNumberingSystem(context, canonical);
+            if (nanosecondsString) {
+                int ns = jsIntlStringToNumberingSystem(nanosecondsString);
                 if (ns != NS_UNKNOWN)
                     s->numberingSystem = ns;
-                js_free(ctx, ns_str);
+                jsFree(context, nanosecondsString);
             }
         }
     }
 
-    if (argc > 1 && !JS_IsUndefined(argv[1])) {
-        JSValue options = ctx->ToObject(argv[1]);
+    if (argumentCount > 1 && !JS_IsUndefined(argumentValues[1])) {
+        JSValue options = context->ToObject(argumentValues[1]);
         if (JS_IsException(options))
             goto fail;
         /* localeMatcher (read for spec order) */
         {
-            JSValue v = ctx->GetPropertyStr(options, CSTR("localeMatcher"));
+            JSValue v = context->GetPropertyStr(options, CSTR("localeMatcher"));
             if (JS_IsException(v)) {
-                ctx->FreeValue(options);
+                context->FreeValue(options);
                 goto fail;
             }
             if (!JS_IsUndefined(v)) {
-                const char *str = ctx->ToCStringNZ(v);
-                ctx->FreeValue(v);
+                const char *str = context->ToCStringNZ(v);
+                context->FreeValue(v);
                 if (!str) {
-                    ctx->FreeValue(options);
+                    context->FreeValue(options);
                     goto fail;
                 }
                 if (strcmp(str, "lookup") && strcmp(str, "best fit")) {
-                    ctx->ThrowRangeError("invalid localeMatcher option");
-                    ctx->FreeCString(str);
-                    ctx->FreeValue(options);
+                    context->ThrowRangeError("invalid localeMatcher option");
+                    context->FreeCString(str);
+                    context->FreeValue(options);
                     goto fail;
                 }
-                ctx->FreeCString(str);
+                context->FreeCString(str);
             } else {
-                ctx->FreeValue(v);
+                context->FreeValue(v);
             }
         }
         /* numberingSystem (read for spec order) */
         {
-            JSValue v = ctx->GetPropertyStr(options, CSTR("numberingSystem"));
+            JSValue v = context->GetPropertyStr(options, CSTR("numberingSystem"));
             if (JS_IsException(v)) {
-                ctx->FreeValue(options);
+                context->FreeValue(options);
                 goto fail;
             }
             if (!JS_IsUndefined(v)) {
-                const char *str = ctx->ToCStringNZ(v);
-                ctx->FreeValue(v);
+                const char *str = context->ToCStringNZ(v);
+                context->FreeValue(v);
                 if (!str) {
-                    ctx->FreeValue(options);
+                    context->FreeValue(options);
                     goto fail;
                 }
-                if (!is_valid_locale_type(str)) {
-                    ctx->ThrowRangeError("invalid numberingSystem option");
-                    ctx->FreeCString(str);
-                    ctx->FreeValue(options);
+                if (!isValidLocaleType(str)) {
+                    context->ThrowRangeError("invalid numberingSystem option");
+                    context->FreeCString(str);
+                    context->FreeValue(options);
                     goto fail;
                 }
                 {
-                    int ns = js_intl_string_to_numbering_system(str);
+                    int ns = jsIntlStringToNumberingSystem(str);
                     if (ns != NS_UNKNOWN) {
                         s->has_numberingSystem_option = 1;
                         s->numberingSystem = ns;
                     }
                 }
-                ctx->FreeCString(str);
+                context->FreeCString(str);
             } else {
-                ctx->FreeValue(v);
+                context->FreeValue(v);
             }
         }
         {
-            JSValue v = ctx->GetPropertyStr(options, CSTR("style"));
+            JSValue v = context->GetPropertyStr(options, CSTR("style"));
             if (JS_IsException(v)) {
-                ctx->FreeValue(options);
+                context->FreeValue(options);
                 goto fail;
             }
             if (!JS_IsUndefined(v)) {
-                const char *str = ctx->ToCStringNZ(v);
-                ctx->FreeValue(v);
+                const char *str = context->ToCStringNZ(v);
+                context->FreeValue(v);
                 if (!str) {
-                    ctx->FreeValue(options);
+                    context->FreeValue(options);
                     goto fail;
                 }
                 if (strcmp(str, "long") && strcmp(str, "short") && strcmp(str, "narrow")) {
-                    ctx->ThrowRangeError("invalid style option");
-                    ctx->FreeCString(str);
-                    ctx->FreeValue(options);
+                    context->ThrowRangeError("invalid style option");
+                    context->FreeCString(str);
+                    context->FreeValue(options);
                     goto fail;
                 }
-                js_free(ctx, s->style);
-                s->style = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
-                ctx->FreeCString(str);
+                jsFree(context, s->style);
+                s->style = context->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
+                context->FreeCString(str);
                 if (!s->style) {
-                    ctx->FreeValue(options);
+                    context->FreeValue(options);
                     goto fail;
                 }
             } else {
-                ctx->FreeValue(v);
+                context->FreeValue(v);
             }
         }
         {
-            JSValue v = ctx->GetPropertyStr(options, CSTR("numeric"));
+            JSValue v = context->GetPropertyStr(options, CSTR("numeric"));
             if (JS_IsException(v)) {
-                ctx->FreeValue(options);
+                context->FreeValue(options);
                 goto fail;
             }
             if (!JS_IsUndefined(v)) {
-                const char *str = ctx->ToCStringNZ(v);
-                ctx->FreeValue(v);
+                const char *str = context->ToCStringNZ(v);
+                context->FreeValue(v);
                 if (!str) {
-                    ctx->FreeValue(options);
+                    context->FreeValue(options);
                     goto fail;
                 }
                 if (strcmp(str, "always") && strcmp(str, "auto")) {
-                    ctx->ThrowRangeError("invalid numeric option");
-                    ctx->FreeCString(str);
-                    ctx->FreeValue(options);
+                    context->ThrowRangeError("invalid numeric option");
+                    context->FreeCString(str);
+                    context->FreeValue(options);
                     goto fail;
                 }
-                js_free(ctx, s->numeric);
-                s->numeric = ctx->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
-                ctx->FreeCString(str);
+                jsFree(context, s->numeric);
+                s->numeric = context->Strdup(CString::FromNul(str, CSTRING_MAX_LEN));
+                context->FreeCString(str);
                 if (!s->numeric) {
-                    ctx->FreeValue(options);
+                    context->FreeValue(options);
                     goto fail;
                 }
             } else {
-                ctx->FreeValue(v);
+                context->FreeValue(v);
             }
         }
-        ctx->FreeValue(options);
+        context->FreeValue(options);
     }
 
     /* Rebuild locale with preserved Unicode extensions */
-    if (s->locale_canonical) {
-        int preserve_nu = 0;
+    if (s->localeCanonical) {
+        int preserveNu = 0;
 
-        if (js_intl_locale_has_key(s->locale_canonical, "nu")) {
-            char *ext_val = js_intl_locale_get_unicode_key(ctx, s->locale_canonical, "nu");
-            if (ext_val) {
-                int ext_ns = js_intl_string_to_numbering_system(ext_val);
-                if (!s->has_numberingSystem_option || ext_ns == s->numberingSystem)
-                    preserve_nu = 1;
-                js_free(ctx, ext_val);
+        if (jsIntlLocaleHasKey(s->localeCanonical, "nu")) {
+            char *extensionValue = jsIntlLocaleGetUnicodeKey(context, s->localeCanonical, "nu");
+            if (extensionValue) {
+                int extensionNanoseconds = jsIntlStringToNumberingSystem(extensionValue);
+                if (!s->has_numberingSystem_option || extensionNanoseconds == s->numberingSystem)
+                    preserveNu = 1;
+                jsFree(context, extensionValue);
             }
         }
 
-        if (preserve_nu) {
+        if (preserveNu) {
             DynBuf db;
-            js_intl_dbuf_init(ctx, &db);
-            dbuf_putstr(&db, s->locale);
-            dbuf_put(&db, (uint8_t *)"-u", 2);
+            jsIntlDynamicBufferInitialize(context, &db);
+            dynamicBufferPutstr(&db, s->locale);
+            dynamicBufferPut(&db, (uint8_t *)"-u", 2);
             {
-                char *v = js_intl_locale_get_unicode_key(ctx, s->locale_canonical, "nu");
+                char *v = jsIntlLocaleGetUnicodeKey(context, s->localeCanonical, "nu");
                 if (v) {
-                    dbuf_put(&db, (uint8_t *)"-nu-", 4);
-                    dbuf_putstr(&db, v);
-                    js_free(ctx, v);
+                    dynamicBufferPut(&db, (uint8_t *)"-nu-", 4);
+                    dynamicBufferPutstr(&db, v);
+                    jsFree(context, v);
                 }
             }
-            dbuf_put(&db, (uint8_t *)"", 1);
-            if (dbuf_error(&db)) {
-                dbuf_free(&db);
+            dynamicBufferPut(&db, (uint8_t *)"", 1);
+            if (dynamicBufferError(&db)) {
+                dynamicBufferFree(&db);
                 return JS_EXCEPTION;
             }
-            js_free(ctx, s->locale);
-            s->locale = ctx->Strdup(CString::FromNul((char *)db.buf, CSTRING_MAX_LEN));
-            dbuf_free(&db);
+            jsFree(context, s->locale);
+            s->locale = context->Strdup(CString::FromNul((char *)db.buffer, CSTRING_MAX_LEN));
+            dynamicBufferFree(&db);
         }
     }
 
-    obj = ctx->CreateFromConstructor(new_target, js_relativetimeformat_class_id);
-    if (JS_IsException(obj))
+    object = context->CreateFromConstructor(new_target, jsRelativetimeformatClassId);
+    if (JS_IsException(object))
         goto fail;
-    JS_SetOpaque(obj, s);
-    return obj;
+    JS_SetOpaque(object, s);
+    return object;
  fail:
-    if (s->locale) js_free(ctx, s->locale);
-    if (s->locale_canonical) js_free(ctx, s->locale_canonical);
-    if (s->style) js_free(ctx, s->style);
-    if (s->numeric) js_free(ctx, s->numeric);
-    js_free(ctx, s);
-    ctx->FreeValue(obj);
+    if (s->locale) jsFree(context, s->locale);
+    if (s->localeCanonical) jsFree(context, s->localeCanonical);
+    if (s->style) jsFree(context, s->style);
+    if (s->numeric) jsFree(context, s->numeric);
+    jsFree(context, s);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-static const CString relativetimeformat_units[] = {
+static const CString relativetimeformatUnits[] = {
     CSTR("second"), CSTR("minute"), CSTR("hour"), CSTR("day"), CSTR("week"), CSTR("month"), CSTR("quarter"), CSTR("year")
 };
 
-static int js_relativetimeformat_validate(JSContext *ctx, int argc, JSValueConst *argv,
-                                            double *pvalue, char *unit_buf, int unit_buf_size)
+static int jsRelativetimeformatValidate(JSContext *context, int argumentCount, JSValueConst *argumentValues,
+                                            double *pvalue, char *unitBuffer, int unitBufferSize)
 {
     double d;
     int valid = 0;
@@ -293,73 +293,73 @@ static int js_relativetimeformat_validate(JSContext *ctx, int argc, JSValueConst
     const char *str;
 
     /* ToNumber(value) */
-    if (ctx->ToFloat64(&d, argv[0]) < 0)
+    if (context->ToFloat64(&d, argumentValues[0]) < 0)
         return -1;
     if (!isfinite(d))
-        return ctx->ThrowRangeError("invalid value"), -1;
+        return context->ThrowRangeError("invalid value"), -1;
     *pvalue = d;
 
     /* Validate unit */
     {
         size_t slen;
-        str = ctx->ToCStringLen(&slen, argv[1]);
+        str = context->ToCStringLen(&slen, argumentValues[1]);
         if (!str)
             return -1;
         if (strlen(str) != slen) {
-            ctx->FreeCString(str);
-            goto invalid_unit;
+            context->FreeCString(str);
+            goto invalidUnit;
         }
-        pstrcpy(unit_buf, unit_buf_size, str);
-        ctx->FreeCString(str);
+        pstrcpy(unitBuffer, unitBufferSize, str);
+        context->FreeCString(str);
     }
 
     /* normalize plural forms to singular by stripping trailing 's' */
     {
-        int len = (int)strlen(unit_buf);
-        if (len > 0 && unit_buf[len - 1] == 's') {
-            unit_buf[len - 1] = '\0';
-            len--;
+        int length = (int)strlen(unitBuffer);
+        if (length > 0 && unitBuffer[length - 1] == 's') {
+            unitBuffer[length - 1] = '\0';
+            length--;
         }
     }
 
-    for (i = 0; i < (int)countof(relativetimeformat_units); i++) {
-        if (relativetimeformat_units[i].EqualsNul(unit_buf)) {
+    for (i = 0; i < (int)countof(relativetimeformatUnits); i++) {
+        if (relativetimeformatUnits[i].EqualsNul(unitBuffer)) {
             valid = 1;
             break;
         }
     }
     if (!valid)
-        goto invalid_unit;
+        goto invalidUnit;
     return 0;
 
-invalid_unit:
-    return ctx->ThrowRangeError("invalid unit"), -1;
+invalidUnit:
+    return context->ThrowRangeError("invalid unit"), -1;
 }
 
 /* --- Relative time formatting helpers --- */
 
-static int rtf_unit_idx(const char *unit)
+static int relativeTimeFormatUnitIndex(const char *unit)
 {
     int i;
-    for (i = 0; i < (int)countof(relativetimeformat_units); i++) {
-        if (relativetimeformat_units[i].EqualsNul(unit))
+    for (i = 0; i < (int)countof(relativetimeformatUnits); i++) {
+        if (relativetimeformatUnits[i].EqualsNul(unit))
             return i;
     }
     return -1;
 }
 
-static int rtf_plural_en(double n)
+static int relativeTimeFormatPluralEn(double n)
 {
-    double abs_n = n < 0 ? -n : n;
-    if (abs_n == 1.0) return PLURAL_ONE;
+    double absN = n < 0 ? -n : n;
+    if (absN == 1.0) return PLURAL_ONE;
     return PLURAL_OTHER;
 }
 
-static int rtf_plural_pl(double n)
+static int relativeTimeFormatPluralPl(double n)
 {
-    double abs_n = n < 0 ? -n : n;
-    int int_n = (int)abs_n;
-    if (abs_n != int_n) return PLURAL_OTHER;
+    double absN = n < 0 ? -n : n;
+    int int_n = (int)absN;
+    if (absN != int_n) return PLURAL_OTHER;
     if (int_n == 1) return PLURAL_ONE;
     if (int_n % 10 >= 2 && int_n % 10 <= 4 && (int_n % 100 < 12 || int_n % 100 > 14))
         return PLURAL_FEW;
@@ -372,17 +372,17 @@ static int rtf_plural_pl(double n)
 
 typedef struct {
     const char *locale;
-    const char *long_one[8];
-    const char *long_other[8];
-    const char *short_one[8];
-    const char *short_other[8];
-    const char *future_prefix;
-    const char *future_suffix;
-    const char *past_prefix;
-    const char *past_suffix;
+    const char *longOne[8];
+    const char *longOther[8];
+    const char *shortOne[8];
+    const char *shortOther[8];
+    const char *futurePrefix;
+    const char *futureSuffix;
+    const char *pastPrefix;
+    const char *pastSuffix;
 } RTFLocaleUnits;
 
-static const RTFLocaleUnits rtf_en = {
+static const RTFLocaleUnits relativeTimeFormatEn = {
     "en",
     {"second","minute","hour","day","week","month","quarter","year"},
     {"seconds","minutes","hours","days","weeks","months","quarters","years"},
@@ -391,7 +391,7 @@ static const RTFLocaleUnits rtf_en = {
     "in ", "", "", " ago"
 };
 
-static const RTFLocaleUnits rtf_de = {
+static const RTFLocaleUnits relativeTimeFormatDe = {
     "de",
     {"Sekunde","Minute","Stunde","Tag","Woche","Monat","Quartal","Jahr"},
     {"Sekunden","Minuten","Stunden","Tagen","Wochen","Monaten","Quartalen","Jahren"},
@@ -400,7 +400,7 @@ static const RTFLocaleUnits rtf_de = {
     "in ", "", "vor ", ""
 };
 
-static const RTFLocaleUnits rtf_fr = {
+static const RTFLocaleUnits relativeTimeFormatFr = {
     "fr",
     {"seconde","minute","heure","jour","semaine","mois","trimestre","an"},
     {"secondes","minutes","heures","jours","semaines","mois","trimestres","ans"},
@@ -409,7 +409,7 @@ static const RTFLocaleUnits rtf_fr = {
     "dans ", "", "il y a ", ""
 };
 
-static const RTFLocaleUnits rtf_es = {
+static const RTFLocaleUnits relativeTimeFormatEs = {
     "es",
     {"segundo","minuto","hora","día","semana","mes","trimestre","año"},
     {"segundos","minutos","horas","días","semanas","meses","trimestres","años"},
@@ -418,7 +418,7 @@ static const RTFLocaleUnits rtf_es = {
     "dentro de ", "", "hace ", ""
 };
 
-static const RTFLocaleUnits rtf_ja = {
+static const RTFLocaleUnits relativeTimeFormatJa = {
     "ja",
     {"秒","分","時間","日","週間","か月","四半期","年"},
     {"秒","分","時間","日","週間","か月","四半期","年"},
@@ -427,7 +427,7 @@ static const RTFLocaleUnits rtf_ja = {
     "", "後", "", "前"
 };
 
-static const RTFLocaleUnits rtf_zh = {
+static const RTFLocaleUnits relativeTimeFormatZh = {
     "zh",
     {"秒","分钟","小时","天","周","个月","个季度","年"},
     {"秒","分钟","小时","天","周","个月","个季度","年"},
@@ -436,7 +436,7 @@ static const RTFLocaleUnits rtf_zh = {
     "", "后", "", "前"
 };
 
-static const RTFLocaleUnits rtf_pl = {
+static const RTFLocaleUnits relativeTimeFormatPl = {
     "pl",
     {"sekunda","minuta","godzina","dzień","tydzień","miesiąc","kwartał","rok"},
     {"sekundy","minuty","godziny","dni","tygodnie","miesiące","kwartały","lata"},
@@ -445,7 +445,7 @@ static const RTFLocaleUnits rtf_pl = {
     "za ", "", "", " temu"
 };
 
-static const RTFLocaleUnits rtf_ru = {
+static const RTFLocaleUnits relativeTimeFormatRu = {
     "ru",
     {"секунда","минута","час","день","неделя","месяц","квартал","год"},
     {"секунды","минуты","часа","дня","недели","месяца","квартала","года"},
@@ -454,7 +454,7 @@ static const RTFLocaleUnits rtf_ru = {
     "через ", "", "", " назад"
 };
 
-static const RTFLocaleUnits rtf_pt = {
+static const RTFLocaleUnits relativeTimeFormatPlainTime = {
     "pt",
     {"segundo","minuto","hora","dia","semana","mês","trimestre","ano"},
     {"segundos","minutos","horas","dias","semanas","meses","trimestres","anos"},
@@ -463,7 +463,7 @@ static const RTFLocaleUnits rtf_pt = {
     "em ", "", "há ", ""
 };
 
-static const RTFLocaleUnits rtf_ko = {
+static const RTFLocaleUnits relativeTimeFormatKo = {
     "ko",
     {"초","분","시간","일","주","개월","분기","년"},
     {"초","분","시간","일","주","개월","분기","년"},
@@ -472,7 +472,7 @@ static const RTFLocaleUnits rtf_ko = {
     "", " 후", "", " 전"
 };
 
-static const RTFLocaleUnits rtf_it = {
+static const RTFLocaleUnits relativeTimeFormatIt = {
     "it",
     {"secondo","minuto","ora","giorno","settimana","mese","trimestre","anno"},
     {"secondi","minuti","ore","giorni","settimane","mesi","trimestri","anni"},
@@ -481,34 +481,34 @@ static const RTFLocaleUnits rtf_it = {
     "tra ", "", "", " fa"
 };
 
-static const RTFLocaleUnits *rtf_all_locales[] = {
-    &rtf_en, &rtf_de, &rtf_fr, &rtf_es, &rtf_ja, &rtf_zh, &rtf_pl, &rtf_ru, &rtf_pt, &rtf_ko, &rtf_it
+static const RTFLocaleUnits *relativeTimeFormatAllLocales[] = {
+    &relativeTimeFormatEn, &relativeTimeFormatDe, &relativeTimeFormatFr, &relativeTimeFormatEs, &relativeTimeFormatJa, &relativeTimeFormatZh, &relativeTimeFormatPl, &relativeTimeFormatRu, &relativeTimeFormatPlainTime, &relativeTimeFormatKo, &relativeTimeFormatIt
 };
 
-static const RTFLocaleUnits *rtf_find_locale(const char *locale)
+static const RTFLocaleUnits *relativeTimeFormatFindLocale(const char *locale)
 {
     int i;
-    for (i = 0; i < (int)countof(rtf_all_locales); i++) {
-        if (strstart(locale, rtf_all_locales[i]->locale, NULL))
-            return rtf_all_locales[i];
+    for (i = 0; i < (int)countof(relativeTimeFormatAllLocales); i++) {
+        if (strstart(locale, relativeTimeFormatAllLocales[i]->locale, NULL))
+            return relativeTimeFormatAllLocales[i];
     }
-    return &rtf_en;
+    return &relativeTimeFormatEn;
 }
 
-static const char *rtf_auto_exception(const char *locale, int unit_idx, int ivalue)
+static const char *relativeTimeFormatAutoException(const char *locale, int unitIndex, int ivalue)
 {
     if (strstart(locale, "pl", NULL)) return NULL;
 
     if (strstart(locale, "de", NULL)) {
         if (ivalue == -1) {
-            switch (unit_idx) {
+            switch (unitIndex) {
             case 3: return "gestern";
             case 4: return "letzte Woche";
             case 5: return "letzten Monat";
             case 7: return "letztes Jahr";
             }
         } else if (ivalue == 1) {
-            switch (unit_idx) {
+            switch (unitIndex) {
             case 3: return "morgen";
             case 4: return "nächste Woche";
             case 5: return "nächsten Monat";
@@ -520,14 +520,14 @@ static const char *rtf_auto_exception(const char *locale, int unit_idx, int ival
 
     if (strstart(locale, "fr", NULL)) {
         if (ivalue == -1) {
-            switch (unit_idx) {
+            switch (unitIndex) {
             case 3: return "hier";
             case 4: return "la semaine dernière";
             case 5: return "le mois dernier";
             case 7: return "l’année dernière";
             }
         } else if (ivalue == 1) {
-            switch (unit_idx) {
+            switch (unitIndex) {
             case 3: return "demain";
             case 4: return "la semaine prochaine";
             case 5: return "le mois prochain";
@@ -539,14 +539,14 @@ static const char *rtf_auto_exception(const char *locale, int unit_idx, int ival
 
     if (strstart(locale, "es", NULL)) {
         if (ivalue == -1) {
-            switch (unit_idx) {
+            switch (unitIndex) {
             case 3: return "ayer";
             case 4: return "la semana pasada";
             case 5: return "el mes pasado";
             case 7: return "el año pasado";
             }
         } else if (ivalue == 1) {
-            switch (unit_idx) {
+            switch (unitIndex) {
             case 3: return "mañana";
             case 4: return "la próxima semana";
             case 5: return "el próximo mes";
@@ -558,14 +558,14 @@ static const char *rtf_auto_exception(const char *locale, int unit_idx, int ival
 
     if (strstart(locale, "ja", NULL)) {
         if (ivalue == -1) {
-            switch (unit_idx) {
+            switch (unitIndex) {
             case 3: return "昨日";
             case 4: return "先週";
             case 5: return "先月";
             case 7: return "昨年";
             }
         } else if (ivalue == 1) {
-            switch (unit_idx) {
+            switch (unitIndex) {
             case 3: return "明日";
             case 4: return "来週";
             case 5: return "来月";
@@ -577,7 +577,7 @@ static const char *rtf_auto_exception(const char *locale, int unit_idx, int ival
 
     /* English auto exceptions */
     if (ivalue == 0) {
-        switch (unit_idx) {
+        switch (unitIndex) {
         case 0: return "now";
         case 1: return "this minute";
         case 2: return "this hour";
@@ -588,7 +588,7 @@ static const char *rtf_auto_exception(const char *locale, int unit_idx, int ival
         case 7: return "this year";
         }
     } else if (ivalue == 1) {
-        switch (unit_idx) {
+        switch (unitIndex) {
         case 3: return "tomorrow";
         case 4: return "next week";
         case 5: return "next month";
@@ -596,7 +596,7 @@ static const char *rtf_auto_exception(const char *locale, int unit_idx, int ival
         case 7: return "next year";
         }
     } else if (ivalue == -1) {
-        switch (unit_idx) {
+        switch (unitIndex) {
         case 3: return "yesterday";
         case 4: return "last week";
         case 5: return "last month";
@@ -607,16 +607,16 @@ static const char *rtf_auto_exception(const char *locale, int unit_idx, int ival
     return NULL;
 }
 
-static const char *rtf_unit_form(const char *locale, const char *style, int unit_idx, int plural)
+static const char *relativeTimeFormatUnitForm(const char *locale, const char *style, int unitIndex, int plural)
 {
-    const RTFLocaleUnits *lu = rtf_find_locale(locale);
-    int is_short = !strcmp(style, "short");
-    int is_narrow = !strcmp(style, "narrow");
+    const RTFLocaleUnits *lu = relativeTimeFormatFindLocale(locale);
+    int isShort = !strcmp(style, "short");
+    int isNarrow = !strcmp(style, "narrow");
     int is_one = (plural == PLURAL_ONE);
 
-    if (strstart(locale, "pl", NULL) && !is_short && !is_narrow) {
+    if (strstart(locale, "pl", NULL) && !isShort && !isNarrow) {
         /* Polish has few/many forms not in the simple table */
-        switch (unit_idx) {
+        switch (unitIndex) {
         case 0:
             if (is_one) return "sekundę";
             if (plural == PLURAL_FEW) return "sekundy";
@@ -661,105 +661,105 @@ static const char *rtf_unit_form(const char *locale, const char *style, int unit
         return "";
     }
 
-    if (is_narrow && strstart(locale, "en", NULL)) {
-        static const char *en_narrow[8] = {"s","m","h","d","w","mo","q","y"};
-        return en_narrow[unit_idx];
+    if (isNarrow && strstart(locale, "en", NULL)) {
+        static const char *enNarrow[8] = {"s","m","h","d","w","mo","q","y"};
+        return enNarrow[unitIndex];
     }
 
-    if (is_short || is_narrow) {
+    if (isShort || isNarrow) {
         if (strstart(locale, "pl", NULL)) {
-            if (unit_idx == 3) {
+            if (unitIndex == 3) {
                 if (is_one) return "dzień";
                 if (plural == PLURAL_FEW || plural == PLURAL_MANY) return "dni";
                 return "dnia";
             }
-            if (unit_idx == 4) {
-                if (is_one) return is_narrow ? "tydz." : "tydz.";
+            if (unitIndex == 4) {
+                if (is_one) return isNarrow ? "tydz." : "tydz.";
                 return "tyg.";
             }
-            if (unit_idx == 7) {
+            if (unitIndex == 7) {
                 if (is_one) return "rok";
                 if (plural == PLURAL_FEW) return "lata";
                 if (plural == PLURAL_MANY) return "lat";
                 return "roku";
             }
-            if (is_narrow) {
-                static const char *pl_narrow[8] = {"s","min","g.","d","tyg.","mies.","kw.","lat"};
-                return pl_narrow[unit_idx];
+            if (isNarrow) {
+                static const char *plNarrow[8] = {"s","min","g.","d","tyg.","mies.","kw.","lat"};
+                return plNarrow[unitIndex];
             } else {
-                static const char *pl_short[8] = {"sek.","min","godz.","dni","tyg.","mies.","kw.","lat"};
-                return pl_short[unit_idx];
+                static const char *plShort[8] = {"sek.","min","godz.","dni","tyg.","mies.","kw.","lat"};
+                return plShort[unitIndex];
             }
         }
-        return is_one ? lu->short_one[unit_idx] : lu->short_other[unit_idx];
+        return is_one ? lu->shortOne[unitIndex] : lu->shortOther[unitIndex];
     }
 
-    return is_one ? lu->long_one[unit_idx] : lu->long_other[unit_idx];
+    return is_one ? lu->longOne[unitIndex] : lu->longOther[unitIndex];
 }
 
-static JSValue rtf_format_number_value(JSContext *ctx, JSRelativeTimeFormatData *s, double value)
+static JSValue relativeTimeFormatFormatNumberValue(JSContext *context, JSRelativeTimeFormatData *s, double value)
 {
-    JSValue argv[2];
-    JSValue ret;
+    JSValue argumentValues[2];
+    JSValue returnValue;
 
-    argv[0] = ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN));
-    if (JS_IsException(argv[0]))
-        return argv[0];
+    argumentValues[0] = context->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN));
+    if (JS_IsException(argumentValues[0]))
+        return argumentValues[0];
 
-    argv[1] = ctx->NewObject();
-    if (JS_IsException(argv[1])) {
-        ctx->FreeValue(argv[0]);
-        return argv[1];
+    argumentValues[1] = context->NewObject();
+    if (JS_IsException(argumentValues[1])) {
+        context->FreeValue(argumentValues[0]);
+        return argumentValues[1];
     }
 
-    ctx->SetPropertyStr(argv[1], CSTR("numberingSystem"), ctx->NewString(js_intl_numbering_system_to_string(s->numberingSystem)));
+    context->SetPropertyStr(argumentValues[1], CSTR("numberingSystem"), context->NewString(jsIntlNumberingSystemToString(s->numberingSystem)));
     /* Some locales use min2 grouping by default (e.g. Polish) */
     if (strstart(s->locale, "pl", NULL)) {
-        ctx->SetPropertyStr(argv[1], CSTR("useGrouping"), ctx->NewString(CSTR("min2")));
+        context->SetPropertyStr(argumentValues[1], CSTR("useGrouping"), context->NewString(CSTR("min2")));
     }
 
-    ret = js_numberformat_format_number(ctx, value, 2, argv);
-    ctx->FreeValue(argv[0]);
-    ctx->FreeValue(argv[1]);
-    return ret;
+    returnValue = jsNumberformatFormatNumber(context, value, 2, argumentValues);
+    context->FreeValue(argumentValues[0]);
+    context->FreeValue(argumentValues[1]);
+    return returnValue;
 }
 
-static int rtf_add_number_parts(JSContext *ctx, JSValue arr, int *pidx, const char *num_str,
-                                CString unit_name, const char *decimal_sep, const char *group_sep)
+static int relativeTimeFormatAddNumberParts(JSContext *context, JSValue array, int *pidx, const char *numberString,
+                                CString unitName, const char *decimalSep, const char *groupSep)
 {
-    const char *p = num_str;
-    int decimal_len = decimal_sep ? (int)strlen(decimal_sep) : 0;
-    int group_len = group_sep ? (int)strlen(group_sep) : 0;
-    int in_fraction = 0;
+    const char *p = numberString;
+    int decimalLength = decimalSep ? (int)strlen(decimalSep) : 0;
+    int groupLength = groupSep ? (int)strlen(groupSep) : 0;
+    int inFraction = 0;
 
     while (*p) {
-        if (group_len > 0 && !memcmp(p, group_sep, (size_t)group_len)) {
-            JSValue part = ctx->NewObject();
+        if (groupLength > 0 && !memcmp(p, groupSep, (size_t)groupLength)) {
+            JSValue part = context->NewObject();
             if (JS_IsException(part)) return -1;
-            ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("group")));
-            ctx->SetPropertyStr(part, CSTR("value"), ctx->NewStringLen(p, (size_t)group_len));
-            ctx->SetPropertyStr(part, CSTR("unit"), ctx->NewString(unit_name));
-            ctx->DefinePropertyValueUint32(arr, (uint32_t)(*pidx)++, part, JS_PROP_C_W_E);
-            p += group_len;
-        } else if (decimal_len > 0 && !memcmp(p, decimal_sep, (size_t)decimal_len)) {
-            JSValue part = ctx->NewObject();
+            context->SetPropertyStr(part, CSTR("type"), context->NewString(CSTR("group")));
+            context->SetPropertyStr(part, CSTR("value"), context->NewStringLen(p, (size_t)groupLength));
+            context->SetPropertyStr(part, CSTR("unit"), context->NewString(unitName));
+            context->DefinePropertyValueUint32(array, (uint32_t)(*pidx)++, part, JS_PROP_C_W_E);
+            p += groupLength;
+        } else if (decimalLength > 0 && !memcmp(p, decimalSep, (size_t)decimalLength)) {
+            JSValue part = context->NewObject();
             if (JS_IsException(part)) return -1;
-            ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("decimal")));
-            ctx->SetPropertyStr(part, CSTR("value"), ctx->NewStringLen(p, (size_t)decimal_len));
-            ctx->SetPropertyStr(part, CSTR("unit"), ctx->NewString(unit_name));
-            ctx->DefinePropertyValueUint32(arr, (uint32_t)(*pidx)++, part, JS_PROP_C_W_E);
-            p += decimal_len;
-            in_fraction = 1;
+            context->SetPropertyStr(part, CSTR("type"), context->NewString(CSTR("decimal")));
+            context->SetPropertyStr(part, CSTR("value"), context->NewStringLen(p, (size_t)decimalLength));
+            context->SetPropertyStr(part, CSTR("unit"), context->NewString(unitName));
+            context->DefinePropertyValueUint32(array, (uint32_t)(*pidx)++, part, JS_PROP_C_W_E);
+            p += decimalLength;
+            inFraction = 1;
         } else if (*p >= '0' && *p <= '9') {
             const char *start = p;
             while (*p >= '0' && *p <= '9') p++;
             {
-                JSValue part = ctx->NewObject();
+                JSValue part = context->NewObject();
                 if (JS_IsException(part)) return -1;
-                ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(in_fraction ? CSTR("fraction") : CSTR("integer")));
-                ctx->SetPropertyStr(part, CSTR("value"), ctx->NewStringLen(start, (size_t)(p - start)));
-                ctx->SetPropertyStr(part, CSTR("unit"), ctx->NewString(unit_name));
-                ctx->DefinePropertyValueUint32(arr, (uint32_t)(*pidx)++, part, JS_PROP_C_W_E);
+                context->SetPropertyStr(part, CSTR("type"), context->NewString(inFraction ? CSTR("fraction") : CSTR("integer")));
+                context->SetPropertyStr(part, CSTR("value"), context->NewStringLen(start, (size_t)(p - start)));
+                context->SetPropertyStr(part, CSTR("unit"), context->NewString(unitName));
+                context->DefinePropertyValueUint32(array, (uint32_t)(*pidx)++, part, JS_PROP_C_W_E);
             }
         } else {
             p++;
@@ -768,30 +768,30 @@ static int rtf_add_number_parts(JSContext *ctx, JSValue arr, int *pidx, const ch
     return 0;
 }
 
-static JSValue js_relativetimeformat_format(JSContext *ctx, JSValueConst this_val,
-                                             int argc, JSValueConst *argv)
+static JSValue jsRelativetimeformatFormat(JSContext *context, JSValueConst thisValue,
+                                             int argumentCount, JSValueConst *argumentValues)
 {
-    JSRelativeTimeFormatData *s = (JSRelativeTimeFormatData*)ctx->GetOpaque2(this_val, js_relativetimeformat_class_id);
+    JSRelativeTimeFormatData *s = (JSRelativeTimeFormatData*)context->GetOpaque2(thisValue, jsRelativetimeformatClassId);
     double value;
-    char unit_buf[16];
-    JSValue num_val;
-    const char *num_str;
-    const char *unit_str;
-    const char *auto_exc;
-    const char *fut_pre, *fut_suf, *past_pre, *past_suf;
+    char unitBuffer[16];
+    JSValue numberValue;
+    const char *numberString;
+    const char *unitString;
+    const char *autoExc;
+    const char *futPre, *futSuf, *pastPre, *pastSuf;
     int plural;
-    int unit_idx;
+    int unitIndex;
     int ivalue;
     DynBuf db;
 
     if (!s)
         return JS_EXCEPTION;
-    if (js_relativetimeformat_validate(ctx, argc, argv, &value, unit_buf, sizeof(unit_buf)) < 0)
+    if (jsRelativetimeformatValidate(context, argumentCount, argumentValues, &value, unitBuffer, sizeof(unitBuffer)) < 0)
         return JS_EXCEPTION;
 
-    unit_idx = rtf_unit_idx(unit_buf);
-    if (unit_idx < 0)
-        return ctx->ThrowRangeError("invalid unit"), JS_EXCEPTION;
+    unitIndex = relativeTimeFormatUnitIndex(unitBuffer);
+    if (unitIndex < 0)
+        return context->ThrowRangeError("invalid unit"), JS_EXCEPTION;
 
     ivalue = 999;
     if (value == 1.0) ivalue = 1;
@@ -800,104 +800,104 @@ static JSValue js_relativetimeformat_format(JSContext *ctx, JSValueConst this_va
 
     /* Check auto exceptions */
     if (!strcmp(s->numeric, "auto") && (ivalue == -1 || ivalue == 0 || ivalue == 1)) {
-        auto_exc = rtf_auto_exception(s->locale, unit_idx, ivalue);
-        if (auto_exc)
-            return ctx->NewString(CString::FromNul(auto_exc, CSTRING_MAX_LEN));
+        autoExc = relativeTimeFormatAutoException(s->locale, unitIndex, ivalue);
+        if (autoExc)
+            return context->NewString(CString::FromNul(autoExc, CSTRING_MAX_LEN));
     }
 
     /* Determine plural */
     if (strstart(s->locale, "pl", NULL))
-        plural = rtf_plural_pl(value);
+        plural = relativeTimeFormatPluralPl(value);
     else
-        plural = rtf_plural_en(value);
+        plural = relativeTimeFormatPluralEn(value);
 
-    unit_str = rtf_unit_form(s->locale, s->style, unit_idx, plural);
+    unitString = relativeTimeFormatUnitForm(s->locale, s->style, unitIndex, plural);
 
     {
-        const RTFLocaleUnits *lu = rtf_find_locale(s->locale);
-        fut_pre = lu->future_prefix;
-        fut_suf = lu->future_suffix;
-        past_pre = lu->past_prefix;
-        past_suf = lu->past_suffix;
+        const RTFLocaleUnits *lu = relativeTimeFormatFindLocale(s->locale);
+        futPre = lu->futurePrefix;
+        futSuf = lu->futureSuffix;
+        pastPre = lu->pastPrefix;
+        pastSuf = lu->pastSuffix;
     }
 
     /* Format the absolute number */
     {
-        double abs_val = value < 0 ? -value : value;
-        if (value == 0.0) abs_val = 0.0;
-        num_val = rtf_format_number_value(ctx, s, abs_val);
-        if (JS_IsException(num_val))
-            return num_val;
+        double absValue = value < 0 ? -value : value;
+        if (value == 0.0) absValue = 0.0;
+        numberValue = relativeTimeFormatFormatNumberValue(context, s, absValue);
+        if (JS_IsException(numberValue))
+            return numberValue;
     }
 
-    num_str = ctx->ToCString(num_val);
-    if (!num_str) {
-        ctx->FreeValue(num_val);
+    numberString = context->ToCString(numberValue);
+    if (!numberString) {
+        context->FreeValue(numberValue);
         return JS_EXCEPTION;
     }
 
-    js_intl_dbuf_init(ctx, &db);
+    jsIntlDynamicBufferInitialize(context, &db);
     if (value > 0 || (value == 0.0 && !signbit(value))) {
-        dbuf_putstr(&db, fut_pre);
-        dbuf_putstr(&db, num_str);
-        dbuf_putc(&db, ' ');
-        dbuf_putstr(&db, unit_str);
-        dbuf_putstr(&db, fut_suf);
+        dynamicBufferPutstr(&db, futPre);
+        dynamicBufferPutstr(&db, numberString);
+        dynamicBufferPutc(&db, ' ');
+        dynamicBufferPutstr(&db, unitString);
+        dynamicBufferPutstr(&db, futSuf);
     } else {
-        dbuf_putstr(&db, past_pre);
-        dbuf_putstr(&db, num_str);
-        dbuf_putc(&db, ' ');
-        dbuf_putstr(&db, unit_str);
-        dbuf_putstr(&db, past_suf);
+        dynamicBufferPutstr(&db, pastPre);
+        dynamicBufferPutstr(&db, numberString);
+        dynamicBufferPutc(&db, ' ');
+        dynamicBufferPutstr(&db, unitString);
+        dynamicBufferPutstr(&db, pastSuf);
     }
-    dbuf_putc(&db, '\0');
-    if (dbuf_error(&db)) {
-        dbuf_free(&db);
-        ctx->FreeCString(num_str);
-        ctx->FreeValue(num_val);
+    dynamicBufferPutc(&db, '\0');
+    if (dynamicBufferError(&db)) {
+        dynamicBufferFree(&db);
+        context->FreeCString(numberString);
+        context->FreeValue(numberValue);
         return JS_EXCEPTION;
     }
 
-    ctx->FreeCString(num_str);
-    ctx->FreeValue(num_val);
+    context->FreeCString(numberString);
+    context->FreeValue(numberValue);
 
     {
-        JSValue ret = ctx->NewString(CString::FromNul((const char *)db.buf, db.size));
-        dbuf_free(&db);
-        return ret;
+        JSValue returnValue = context->NewString(CString::FromNul((const char *)db.buffer, db.size));
+        dynamicBufferFree(&db);
+        return returnValue;
     }
 }
 
-static JSValue js_relativetimeformat_formatToParts(JSContext *ctx, JSValueConst this_val,
-                                                    int argc, JSValueConst *argv)
+static JSValue js_relativetimeformat_formatToParts(JSContext *context, JSValueConst thisValue,
+                                                    int argumentCount, JSValueConst *argumentValues)
 {
-    JSRelativeTimeFormatData *s = (JSRelativeTimeFormatData*)ctx->GetOpaque2(this_val, js_relativetimeformat_class_id);
+    JSRelativeTimeFormatData *s = (JSRelativeTimeFormatData*)context->GetOpaque2(thisValue, jsRelativetimeformatClassId);
     double value;
-    char unit_buf[16];
-    JSValue arr, num_val;
-    const char *num_str;
-    const char *unit_str;
-    const char *auto_exc;
-    const char *fut_pre, *fut_suf, *past_pre, *past_suf;
+    char unitBuffer[16];
+    JSValue array, numberValue;
+    const char *numberString;
+    const char *unitString;
+    const char *autoExc;
+    const char *futPre, *futSuf, *pastPre, *pastSuf;
     int plural;
     const LocaleData *ldata;
-    int unit_idx;
+    int unitIndex;
     int ivalue;
-    int idx = 0;
+    int index = 0;
 
     if (!s)
         return JS_EXCEPTION;
-    if (js_relativetimeformat_validate(ctx, argc, argv, &value, unit_buf, sizeof(unit_buf)) < 0)
+    if (jsRelativetimeformatValidate(context, argumentCount, argumentValues, &value, unitBuffer, sizeof(unitBuffer)) < 0)
         return JS_EXCEPTION;
 
-    arr = ctx->NewArray();
-    if (JS_IsException(arr))
-        return arr;
+    array = context->NewArray();
+    if (JS_IsException(array))
+        return array;
 
-    unit_idx = rtf_unit_idx(unit_buf);
-    if (unit_idx < 0) {
-        ctx->FreeValue(arr);
-        return ctx->ThrowRangeError("invalid unit"), JS_EXCEPTION;
+    unitIndex = relativeTimeFormatUnitIndex(unitBuffer);
+    if (unitIndex < 0) {
+        context->FreeValue(array);
+        return context->ThrowRangeError("invalid unit"), JS_EXCEPTION;
     }
 
     ivalue = 999;
@@ -907,171 +907,171 @@ static JSValue js_relativetimeformat_formatToParts(JSContext *ctx, JSValueConst 
 
     /* Check auto exceptions */
     if (!strcmp(s->numeric, "auto") && (ivalue == -1 || ivalue == 0 || ivalue == 1)) {
-        auto_exc = rtf_auto_exception(s->locale, unit_idx, ivalue);
-        if (auto_exc) {
-            JSValue part = ctx->NewObject();
+        autoExc = relativeTimeFormatAutoException(s->locale, unitIndex, ivalue);
+        if (autoExc) {
+            JSValue part = context->NewObject();
             if (JS_IsException(part)) {
-                ctx->FreeValue(arr);
+                context->FreeValue(array);
                 return part;
             }
-            ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("literal")));
-            ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromNul(auto_exc, CSTRING_MAX_LEN)));
-            ctx->DefinePropertyValueUint32(arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
-            return arr;
+            context->SetPropertyStr(part, CSTR("type"), context->NewString(CSTR("literal")));
+            context->SetPropertyStr(part, CSTR("value"), context->NewString(CString::FromNul(autoExc, CSTRING_MAX_LEN)));
+            context->DefinePropertyValueUint32(array, (uint32_t)index++, part, JS_PROP_C_W_E);
+            return array;
         }
     }
 
     /* Determine plural */
     if (strstart(s->locale, "pl", NULL))
-        plural = rtf_plural_pl(value);
+        plural = relativeTimeFormatPluralPl(value);
     else
-        plural = rtf_plural_en(value);
+        plural = relativeTimeFormatPluralEn(value);
 
-    unit_str = rtf_unit_form(s->locale, s->style, unit_idx, plural);
-    ldata = js_intl_find_locale_data(s->locale);
+    unitString = relativeTimeFormatUnitForm(s->locale, s->style, unitIndex, plural);
+    ldata = jsIntlFindLocaleData(s->locale);
 
     {
-        const RTFLocaleUnits *lu = rtf_find_locale(s->locale);
-        fut_pre = lu->future_prefix;
-        fut_suf = lu->future_suffix;
-        past_pre = lu->past_prefix;
-        past_suf = lu->past_suffix;
+        const RTFLocaleUnits *lu = relativeTimeFormatFindLocale(s->locale);
+        futPre = lu->futurePrefix;
+        futSuf = lu->futureSuffix;
+        pastPre = lu->pastPrefix;
+        pastSuf = lu->pastSuffix;
     }
 
     /* Format the absolute number */
     {
-        double abs_val = value < 0 ? -value : value;
-        if (value == 0.0) abs_val = 0.0;
-        num_val = rtf_format_number_value(ctx, s, abs_val);
-        if (JS_IsException(num_val)) {
-            ctx->FreeValue(arr);
-            return num_val;
+        double absValue = value < 0 ? -value : value;
+        if (value == 0.0) absValue = 0.0;
+        numberValue = relativeTimeFormatFormatNumberValue(context, s, absValue);
+        if (JS_IsException(numberValue)) {
+            context->FreeValue(array);
+            return numberValue;
         }
     }
 
-    num_str = ctx->ToCString(num_val);
-    if (!num_str) {
-        ctx->FreeValue(num_val);
-        ctx->FreeValue(arr);
+    numberString = context->ToCString(numberValue);
+    if (!numberString) {
+        context->FreeValue(numberValue);
+        context->FreeValue(array);
         return JS_EXCEPTION;
     }
 
     if (value > 0 || (value == 0.0 && !signbit(value))) {
-        if (fut_pre[0]) {
-            JSValue part = ctx->NewObject();
+        if (futPre[0]) {
+            JSValue part = context->NewObject();
             if (!JS_IsException(part)) {
-                ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("literal")));
-                ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromNul(fut_pre, CSTRING_MAX_LEN)));
-                ctx->DefinePropertyValueUint32(arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
+                context->SetPropertyStr(part, CSTR("type"), context->NewString(CSTR("literal")));
+                context->SetPropertyStr(part, CSTR("value"), context->NewString(CString::FromNul(futPre, CSTRING_MAX_LEN)));
+                context->DefinePropertyValueUint32(array, (uint32_t)index++, part, JS_PROP_C_W_E);
             }
         }
-        if (rtf_add_number_parts(ctx, arr, &idx, num_str, CString::FromNul(unit_buf, CSTRING_MAX_LEN),
+        if (relativeTimeFormatAddNumberParts(context, array, &index, numberString, CString::FromNul(unitBuffer, CSTRING_MAX_LEN),
                                  NS_DECIMAL(ldata->symbols), NS_GROUP(ldata->symbols)) < 0) {
-            ctx->FreeCString(num_str);
-            ctx->FreeValue(num_val);
-            ctx->FreeValue(arr);
+            context->FreeCString(numberString);
+            context->FreeValue(numberValue);
+            context->FreeValue(array);
             return JS_EXCEPTION;
         }
         {
-            char lit_buf[64];
-            snprintf(lit_buf, sizeof(lit_buf), " %s%s", unit_str, fut_suf);
+            char litBuffer[64];
+            snprintf(litBuffer, sizeof(litBuffer), " %s%s", unitString, futSuf);
             {
-                JSValue part = ctx->NewObject();
+                JSValue part = context->NewObject();
                 if (!JS_IsException(part)) {
-                    ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("literal")));
-                    ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromArray(lit_buf)));
-                    ctx->DefinePropertyValueUint32(arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
+                    context->SetPropertyStr(part, CSTR("type"), context->NewString(CSTR("literal")));
+                    context->SetPropertyStr(part, CSTR("value"), context->NewString(CString::FromArray(litBuffer)));
+                    context->DefinePropertyValueUint32(array, (uint32_t)index++, part, JS_PROP_C_W_E);
                 }
             }
         }
     } else {
-        if (past_pre[0]) {
-            JSValue part = ctx->NewObject();
+        if (pastPre[0]) {
+            JSValue part = context->NewObject();
             if (!JS_IsException(part)) {
-                ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("literal")));
-                ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromNul(past_pre, CSTRING_MAX_LEN)));
-                ctx->DefinePropertyValueUint32(arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
+                context->SetPropertyStr(part, CSTR("type"), context->NewString(CSTR("literal")));
+                context->SetPropertyStr(part, CSTR("value"), context->NewString(CString::FromNul(pastPre, CSTRING_MAX_LEN)));
+                context->DefinePropertyValueUint32(array, (uint32_t)index++, part, JS_PROP_C_W_E);
             }
         }
-        if (rtf_add_number_parts(ctx, arr, &idx, num_str, CString::FromNul(unit_buf, CSTRING_MAX_LEN),
+        if (relativeTimeFormatAddNumberParts(context, array, &index, numberString, CString::FromNul(unitBuffer, CSTRING_MAX_LEN),
                                  NS_DECIMAL(ldata->symbols), NS_GROUP(ldata->symbols)) < 0) {
-            ctx->FreeCString(num_str);
-            ctx->FreeValue(num_val);
-            ctx->FreeValue(arr);
+            context->FreeCString(numberString);
+            context->FreeValue(numberValue);
+            context->FreeValue(array);
             return JS_EXCEPTION;
         }
         {
-            char lit_buf[64];
-            snprintf(lit_buf, sizeof(lit_buf), " %s%s", unit_str, past_suf);
+            char litBuffer[64];
+            snprintf(litBuffer, sizeof(litBuffer), " %s%s", unitString, pastSuf);
             {
-                JSValue part = ctx->NewObject();
+                JSValue part = context->NewObject();
                 if (!JS_IsException(part)) {
-                    ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("literal")));
-                    ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromArray(lit_buf)));
-                    ctx->DefinePropertyValueUint32(arr, (uint32_t)idx++, part, JS_PROP_C_W_E);
+                    context->SetPropertyStr(part, CSTR("type"), context->NewString(CSTR("literal")));
+                    context->SetPropertyStr(part, CSTR("value"), context->NewString(CString::FromArray(litBuffer)));
+                    context->DefinePropertyValueUint32(array, (uint32_t)index++, part, JS_PROP_C_W_E);
                 }
             }
         }
     }
 
-    ctx->FreeCString(num_str);
-    ctx->FreeValue(num_val);
-    return arr;
+    context->FreeCString(numberString);
+    context->FreeValue(numberValue);
+    return array;
 }
 
-static JSValue js_relativetimeformat_resolvedOptions(JSContext *ctx, JSValueConst this_val,
-                                                      int argc, JSValueConst *argv)
+static JSValue js_relativetimeformat_resolvedOptions(JSContext *context, JSValueConst thisValue,
+                                                      int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj;
-    JSRelativeTimeFormatData *s = (JSRelativeTimeFormatData*)ctx->GetOpaque2(this_val, js_relativetimeformat_class_id);
+    JSValue object;
+    JSRelativeTimeFormatData *s = (JSRelativeTimeFormatData*)context->GetOpaque2(thisValue, jsRelativetimeformatClassId);
     if (!s)
         return JS_EXCEPTION;
 
-    obj = ctx->NewObject();
-    if (JS_IsException(obj))
+    object = context->NewObject();
+    if (JS_IsException(object))
         return JS_EXCEPTION;
 
-    ctx->DefinePropertyValueStr(obj, CSTR("locale"),
-                               ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, CSTR("style"),
-                               ctx->NewString(CString::FromNul(s->style, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, CSTR("numeric"),
-                               ctx->NewString(CString::FromNul(s->numeric, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, CSTR("numberingSystem"),
-                               ctx->NewString(js_intl_numbering_system_to_string(s->numberingSystem)), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("locale"),
+                               context->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("style"),
+                               context->NewString(CString::FromNul(s->style, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("numeric"),
+                               context->NewString(CString::FromNul(s->numeric, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("numberingSystem"),
+                               context->NewString(jsIntlNumberingSystemToString(s->numberingSystem)), JS_PROP_C_W_E);
 
-    return obj;
+    return object;
 }
 
-static JSValue js_relativetimeformat_supportedLocalesOf(JSContext *ctx, JSValueConst this_val,
-                                                   int argc, JSValueConst *argv)
+static JSValue js_relativetimeformat_supportedLocalesOf(JSContext *context, JSValueConst thisValue,
+                                                   int argumentCount, JSValueConst *argumentValues)
 {
-    return js_intl_supportedLocalesOf(ctx, this_val, argc, argv);
+    return js_intl_supportedLocalesOf(context, thisValue, argumentCount, argumentValues);
 }
 
-static const JSCFunctionListEntry js_relativetimeformat_proto_funcs[] = {
+static const JSCFunctionListEntry jsRelativetimeformatPrototypeFunctions[] = {
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Intl.RelativeTimeFormat", JS_PROP_CONFIGURABLE),
-    JS_CFUNC_DEF("format", 2, js_relativetimeformat_format),
+    JS_CFUNC_DEF("format", 2, jsRelativetimeformatFormat),
     JS_CFUNC_DEF("formatToParts", 2, js_relativetimeformat_formatToParts),
     JS_CFUNC_DEF("resolvedOptions", 0, js_relativetimeformat_resolvedOptions),
 };
 
-static const JSCFunctionListEntry js_relativetimeformat_static_funcs[] = {
+static const JSCFunctionListEntry jsRelativetimeformatStaticFunctions[] = {
     JS_CFUNC_DEF("supportedLocalesOf", 1, js_relativetimeformat_supportedLocalesOf),
 };
 
-int js_add_relativetimeformat(JSContext *ctx, JSValue intl_obj)
+int jsAddRelativetimeformat(JSContext *context, JSValue intlObject)
 {
-    JS_NewClassID(&js_relativetimeformat_class_id, ctx->GetRuntime()->GetRuntimePal());
-    ctx->GetRuntime()->NewClass(js_relativetimeformat_class_id, &js_relativetimeformat_class);
+    JS_NewClassID(&jsRelativetimeformatClassId, context->GetRuntime()->GetRuntimePal());
+    context->GetRuntime()->NewClass(jsRelativetimeformatClassId, &jsRelativetimeformatClass);
 
-    if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
+    if (JS_IsException(jsIntlNewConstructor(context, intlObject,
                                                 -1,
-                                                js_relativetimeformat_class_id, CSTR("RelativeTimeFormat"),
-                                                (JSCFunction *)js_relativetimeformat_constructor, 0,
+                                                jsRelativetimeformatClassId, CSTR("RelativeTimeFormat"),
+                                                (JSCFunction *)jsRelativetimeformatConstructor, 0,
                                                 JS_CFUNC_constructor, 0,
-                                                js_relativetimeformat_static_funcs, countof(js_relativetimeformat_static_funcs),
-                                                js_relativetimeformat_proto_funcs, countof(js_relativetimeformat_proto_funcs))))
+                                                jsRelativetimeformatStaticFunctions, countof(jsRelativetimeformatStaticFunctions),
+                                                jsRelativetimeformatPrototypeFunctions, countof(jsRelativetimeformatPrototypeFunctions))))
         return -1;
 
     return 0;

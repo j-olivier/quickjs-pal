@@ -10,262 +10,262 @@
 
 /* Function class */
 
-JSValue js_function_proto(JSContext *ctx, JSValueConst this_val,
-                                 int argc, JSValueConst *argv)
+JSValue jsFunctionPrototype(JSContext *context, JSValueConst thisValue,
+                                 int argumentCount, JSValueConst *argumentValues)
 {
     return JS_UNDEFINED;
 }
 
 /* XXX: add a specific eval mode so that Function("}), ({") is rejected */
-JSValue js_function_constructor(JSContext *ctx, JSValueConst new_target,
-                                       int argc, JSValueConst *argv, int magic)
+JSValue jsFunctionConstructor(JSContext *context, JSValueConst new_target,
+                                       int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    JSFunctionKindEnum func_kind = (JSFunctionKindEnum)magic;
-    int i, n, ret;
-    JSValue s, proto, obj = JS_UNDEFINED;
-    StringBuffer b_s, *b = &b_s;
+    JSFunctionKindEnum functionKind = (JSFunctionKindEnum)magic;
+    int i, n, returnValue;
+    JSValue s, prototype, object = JS_UNDEFINED;
+    StringBuffer bS, *b = &bS;
 
-    string_buffer_init(ctx, b, 0);
-    string_buffer_putc8(b, '(');
+    stringBufferInitialize(context, b, 0);
+    stringBufferPutc8(b, '(');
 
-    if (func_kind == JS_FUNC_ASYNC || func_kind == JS_FUNC_ASYNC_GENERATOR) {
-        string_buffer_puts8(b, CSTR("async "));
+    if (functionKind == JS_FUNC_ASYNC || functionKind == JS_FUNC_ASYNC_GENERATOR) {
+        stringBufferPuts8(b, CSTR("async "));
     }
-    string_buffer_puts8(b, CSTR("function"));
+    stringBufferPuts8(b, CSTR("function"));
 
-    if (func_kind == JS_FUNC_GENERATOR || func_kind == JS_FUNC_ASYNC_GENERATOR) {
-        string_buffer_putc8(b, '*');
+    if (functionKind == JS_FUNC_GENERATOR || functionKind == JS_FUNC_ASYNC_GENERATOR) {
+        stringBufferPutc8(b, '*');
     }
-    string_buffer_puts8(b, CSTR(" anonymous("));
+    stringBufferPuts8(b, CSTR(" anonymous("));
 
-    n = argc - 1;
+    n = argumentCount - 1;
     for(i = 0; i < n; i++) {
         if (i != 0) {
-            string_buffer_putc8(b, ',');
+            stringBufferPutc8(b, ',');
         }
-        if (string_buffer_concat_value(b, argv[i]))
+        if (stringBufferConcatValue(b, argumentValues[i]))
             goto fail;
     }
-    string_buffer_puts8(b, CSTR("\n) {\n"));
+    stringBufferPuts8(b, CSTR("\n) {\n"));
     if (n >= 0) {
-        if (string_buffer_concat_value(b, argv[n]))
+        if (stringBufferConcatValue(b, argumentValues[n]))
             goto fail;
     }
-    string_buffer_puts8(b, CSTR("\n})"));
-    s = string_buffer_end(b);
+    stringBufferPuts8(b, CSTR("\n})"));
+    s = stringBufferEnd(b);
     if (JS_IsException(s))
         goto fail1;
 
-    obj = JS_EvalObject(ctx, ctx->global_obj, s, JS_EVAL_TYPE_INDIRECT, -1);
-    ctx->FreeValue(s);
-    if (JS_IsException(obj))
+    object = JS_EvalObject(context, context->globalObject, s, JS_EVAL_TYPE_INDIRECT, -1);
+    context->FreeValue(s);
+    if (JS_IsException(object))
         goto fail1;
     if (!JS_IsUndefined(new_target)) {
         /* set the prototype */
-        proto = ctx->GetProperty(new_target, JS_ATOM_prototype);
-        if (JS_IsException(proto))
+        prototype = context->GetProperty(new_target, JS_ATOM_prototype);
+        if (JS_IsException(prototype))
             goto fail1;
-        if (!JS_IsObject(proto)) {
+        if (!JS_IsObject(prototype)) {
             JSContext *realm;
-            ctx->FreeValue(proto);
-            realm = JS_GetFunctionRealm(ctx, new_target);
+            context->FreeValue(prototype);
+            realm = JS_GetFunctionRealm(context, new_target);
             if (!realm)
                 goto fail1;
-            proto = ctx->DupValue(realm->class_proto[func_kind_to_class_id[func_kind]]);
+            prototype = context->DupValue(realm->classPrototype[functionKindToClassId[functionKind]]);
         }
-        ret = JS_SetPrototypeInternal(ctx, obj, proto, TRUE);
-        ctx->FreeValue(proto);
-        if (ret < 0)
+        returnValue = JS_SetPrototypeInternal(context, object, prototype, TRUE);
+        context->FreeValue(prototype);
+        if (returnValue < 0)
             goto fail1;
     }
-    return obj;
+    return object;
 
  fail:
-    string_buffer_free(b);
+    stringBufferFree(b);
  fail1:
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
 /* never use except where 'obj' is an Array or a string */
-__exception int js_get_length32(JSContext *ctx, uint32_t *pres,
-                                       JSValueConst obj)
+__exception int jsGetLength32(JSContext *context, uint32_t *pres,
+                                       JSValueConst object)
 {
-    JSValue len_val;
-    len_val = ctx->GetProperty(obj, JS_ATOM_length);
-    if (JS_IsException(len_val)) {
+    JSValue lengthValue;
+    lengthValue = context->GetProperty(object, JS_ATOM_length);
+    if (JS_IsException(lengthValue)) {
         *pres = 0;
         return -1;
     }
-    return JS_ToUint32Free(ctx, pres, len_val);
+    return JS_ToUint32Free(context, pres, lengthValue);
 }
 
-__exception int js_get_length64(JSContext *ctx, int64_t *pres,
-                                       JSValueConst obj)
+__exception int jsGetLength64(JSContext *context, int64_t *pres,
+                                       JSValueConst object)
 {
-    JSValue len_val;
-    len_val = ctx->GetProperty(obj, JS_ATOM_length);
-    if (JS_IsException(len_val)) {
+    JSValue lengthValue;
+    lengthValue = context->GetProperty(object, JS_ATOM_length);
+    if (JS_IsException(lengthValue)) {
         *pres = 0;
         return -1;
     }
-    return JS_ToLengthFree(ctx, pres, len_val);
+    return JS_ToLengthFree(context, pres, lengthValue);
 }
 
-void free_arg_list(JSContext *ctx, JSValue *tab, uint32_t len)
+void freeArgumentList(JSContext *context, JSValue *tab, uint32_t length)
 {
     uint32_t i;
-    for(i = 0; i < len; i++) {
-        ctx->FreeValue(tab[i]);
+    for(i = 0; i < length; i++) {
+        context->FreeValue(tab[i]);
     }
-    ctx->Free(tab);
+    context->Free(tab);
 }
 
 /* XXX: should use ValueArray */
-JSValue *build_arg_list(JSContext *ctx, uint32_t *plen,
-                               JSValueConst array_arg)
+JSValue *buildArgumentList(JSContext *context, uint32_t *plen,
+                               JSValueConst arrayArgument)
 {
-    uint32_t len, i;
+    uint32_t length, i;
     int64_t len64;
-    JSValue *tab, ret;
+    JSValue *tab, returnValue;
     JSObject *p;
 
-    if (array_arg.tag() != JS_TAG_OBJECT) {
-        ctx->ThrowTypeError("not a object");
+    if (arrayArgument.tag() != JS_TAG_OBJECT) {
+        context->ThrowTypeError("not a object");
         return NULL;
     }
-    if (js_get_length64(ctx, &len64, array_arg))
+    if (jsGetLength64(context, &len64, arrayArgument))
         return NULL;
     if (len64 > JS_MAX_LOCAL_VARS) {
         // XXX: check for stack overflow?
-        ctx->ThrowRangeError("too many arguments in function call (only %d allowed)",
+        context->ThrowRangeError("too many arguments in function call (only %d allowed)",
                            JS_MAX_LOCAL_VARS);
         return NULL;
     }
-    len = len64;
+    length = len64;
     /* avoid allocating 0 bytes */
-    tab = (JSValue *)ctx->MalloczArray(max_uint32(1, len), sizeof(tab[0]));
+    tab = (JSValue *)context->MalloczArray(maximumUint32(1, length), sizeof(tab[0]));
     if (!tab)
         return NULL;
-    p = JS_VALUE_GET_OBJ(array_arg);
+    p = JS_VALUE_GET_OBJ(arrayArgument);
     if ((p->class_id == JS_CLASS_ARRAY || p->class_id == JS_CLASS_ARGUMENTS || p->class_id == JS_CLASS_MAPPED_ARGUMENTS) &&
-        p->fast_array &&
-        len == p->u.array.count) {
+        p->fastArray &&
+        length == p->u.array.count) {
         if (p->class_id == JS_CLASS_MAPPED_ARGUMENTS) {
-            for(i = 0; i < len; i++) {
-                tab[i] = ctx->DupValue(*p->u.array.u.var_refs[i]->pvalue);
+            for(i = 0; i < length; i++) {
+                tab[i] = context->DupValue(*p->u.array.u.variableReferences[i]->pvalue);
             }
         } else {
-            for(i = 0; i < len; i++) {
-                tab[i] = ctx->DupValue(p->u.array.u.values[i]);
+            for(i = 0; i < length; i++) {
+                tab[i] = context->DupValue(p->u.array.u.values[i]);
             }
         }
     } else {
-        for(i = 0; i < len; i++) {
-            ret = ctx->GetPropertyUint32(array_arg, i);
-            if (JS_IsException(ret)) {
-                free_arg_list(ctx, tab, i);
+        for(i = 0; i < length; i++) {
+            returnValue = context->GetPropertyUint32(arrayArgument, i);
+            if (JS_IsException(returnValue)) {
+                freeArgumentList(context, tab, i);
                 return NULL;
             }
-            tab[i] = ret;
+            tab[i] = returnValue;
         }
     }
-    *plen = len;
+    *plen = length;
     return tab;
 }
 
 /* magic value: 0 = normal apply, 1 = apply for constructor, 2 =
    Reflect.apply */
-JSValue js_function_apply(JSContext *ctx, JSValueConst this_val,
-                                 int argc, JSValueConst *argv, int magic)
+JSValue jsFunctionApply(JSContext *context, JSValueConst thisValue,
+                                 int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    JSValueConst this_arg, array_arg;
-    uint32_t len;
-    JSValue *tab, ret;
+    JSValueConst thisArgument, arrayArgument;
+    uint32_t length;
+    JSValue *tab, returnValue;
 
-    if (check_function(ctx, this_val))
+    if (checkFunction(context, thisValue))
         return JS_EXCEPTION;
-    this_arg = argv[0];
-    array_arg = argv[1];
-    if ((array_arg.tag() == JS_TAG_UNDEFINED ||
-         array_arg.tag() == JS_TAG_NULL) && magic != 2) {
-        return ctx->Call(this_val, this_arg, 0, NULL);
+    thisArgument = argumentValues[0];
+    arrayArgument = argumentValues[1];
+    if ((arrayArgument.tag() == JS_TAG_UNDEFINED ||
+         arrayArgument.tag() == JS_TAG_NULL) && magic != 2) {
+        return context->Call(thisValue, thisArgument, 0, NULL);
     }
-    tab = build_arg_list(ctx, &len, array_arg);
+    tab = buildArgumentList(context, &length, arrayArgument);
     if (!tab)
         return JS_EXCEPTION;
     if (magic & 1) {
-        ret = ctx->CallConstructor2(this_val, this_arg, len, (JSValueConst *)tab);
+        returnValue = context->CallConstructor2(thisValue, thisArgument, length, (JSValueConst *)tab);
     } else {
-        ret = ctx->Call(this_val, this_arg, len, (JSValueConst *)tab);
+        returnValue = context->Call(thisValue, thisArgument, length, (JSValueConst *)tab);
     }
-    free_arg_list(ctx, tab, len);
-    return ret;
+    freeArgumentList(context, tab, length);
+    return returnValue;
 }
 
-static JSValue js_function_call(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv)
+static JSValue jsFunctionCall(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues)
 {
-    if (argc <= 0) {
-        return ctx->Call(this_val, JS_UNDEFINED, 0, NULL);
+    if (argumentCount <= 0) {
+        return context->Call(thisValue, JS_UNDEFINED, 0, NULL);
     } else {
-        return ctx->Call(this_val, argv[0], argc - 1, argv + 1);
+        return context->Call(thisValue, argumentValues[0], argumentCount - 1, argumentValues + 1);
     }
 }
 
-static JSValue js_function_bind(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv)
+static JSValue jsFunctionBind(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues)
 {
     JSBoundFunction *bf;
-    JSValue func_obj, name1, len_val, proto;
+    JSValue functionObject, name1, lengthValue, prototype;
     JSObject *p;
-    int arg_count, i, ret;
+    int arg_count, i, returnValue;
 
-    if (check_function(ctx, this_val))
+    if (checkFunction(context, thisValue))
         return JS_EXCEPTION;
 
-    proto = ctx->GetPrototype(this_val);
-    if (JS_IsException(proto))
+    prototype = context->GetPrototype(thisValue);
+    if (JS_IsException(prototype))
         return JS_EXCEPTION;
-    func_obj = ctx->NewObjectProtoClass(proto,
+    functionObject = context->NewObjectProtoClass(prototype,
                                  JS_CLASS_BOUND_FUNCTION);
-    ctx->FreeValue(proto);
-    if (JS_IsException(func_obj))
+    context->FreeValue(prototype);
+    if (JS_IsException(functionObject))
         return JS_EXCEPTION;
-    p = JS_VALUE_GET_OBJ(func_obj);
-    p->is_constructor = JS_IsConstructor(ctx, this_val);
-    arg_count = max_int(0, argc - 1);
-    bf = (JSBoundFunction *)ctx->Malloc(js_flex_size(sizeof(*bf), arg_count, sizeof(JSValue)));
+    p = JS_VALUE_GET_OBJ(functionObject);
+    p->is_constructor = JS_IsConstructor(context, thisValue);
+    arg_count = maximumInt(0, argumentCount - 1);
+    bf = (JSBoundFunction *)context->Malloc(jsFlexSize(sizeof(*bf), arg_count, sizeof(JSValue)));
     if (!bf)
         goto exception;
-    bf->func_obj = ctx->DupValue(this_val);
-    bf->this_val = ctx->DupValue(argv[0]);
-    bf->argc = arg_count;
+    bf->functionObject = context->DupValue(thisValue);
+    bf->thisValue = context->DupValue(argumentValues[0]);
+    bf->argumentCount = arg_count;
     for(i = 0; i < arg_count; i++) {
-        bf->argv[i] = ctx->DupValue(argv[i + 1]);
+        bf->argumentValues[i] = context->DupValue(argumentValues[i + 1]);
     }
-    p->u.bound_function = bf;
+    p->u.boundFunction = bf;
 
     /* XXX: the spec could be simpler by only using GetOwnProperty */
-    ret = ctx->GetOwnProperty(NULL, this_val, JS_ATOM_length);
-    if (ret < 0)
+    returnValue = context->GetOwnProperty(NULL, thisValue, JS_ATOM_length);
+    if (returnValue < 0)
         goto exception;
-    if (!ret) {
-        len_val = ctx->NewInt32(0);
+    if (!returnValue) {
+        lengthValue = context->NewInt32(0);
     } else {
-        len_val = ctx->GetProperty(this_val, JS_ATOM_length);
-        if (JS_IsException(len_val))
+        lengthValue = context->GetProperty(thisValue, JS_ATOM_length);
+        if (JS_IsException(lengthValue))
             goto exception;
-        if (len_val.tag() == JS_TAG_INT) {
+        if (lengthValue.tag() == JS_TAG_INT) {
             /* most common case */
-            int len1 = len_val.as_int();
+            int len1 = lengthValue.as_int();
             if (len1 <= arg_count)
                 len1 = 0;
             else
                 len1 -= arg_count;
-            len_val = ctx->NewInt32(len1);
-        } else if (len_val.norm_tag() == JS_TAG_FLOAT64) {
-            double d = len_val.as_float64();
+            lengthValue = context->NewInt32(len1);
+        } else if (lengthValue.normTag() == JS_TAG_FLOAT64) {
+            double d = lengthValue.asFloat64();
             if (isnan(d)) {
                 d = 0.0;
             } else {
@@ -275,57 +275,57 @@ static JSValue js_function_bind(JSContext *ctx, JSValueConst this_val,
                 else
                     d -= (double)arg_count; /* also converts -0 to +0 */
             }
-            len_val = ctx->NewFloat64(d);
+            lengthValue = context->NewFloat64(d);
         } else {
-            ctx->FreeValue(len_val);
-            len_val = ctx->NewInt32(0);
+            context->FreeValue(lengthValue);
+            lengthValue = context->NewInt32(0);
         }
     }
-    if (ctx->DefinePropertyValue(func_obj, JS_ATOM_length,
-                               len_val, JS_PROP_CONFIGURABLE) < 0)
+    if (context->DefinePropertyValue(functionObject, JS_ATOM_length,
+                               lengthValue, JS_PROP_CONFIGURABLE) < 0)
         goto exception;
 
-    name1 = ctx->GetProperty(this_val, JS_ATOM_name);
+    name1 = context->GetProperty(thisValue, JS_ATOM_name);
     if (JS_IsException(name1))
         goto exception;
     if (!JS_IsString(name1)) {
-        ctx->FreeValue(name1);
-        name1 = ctx->AtomToString(JS_ATOM_empty_string);
+        context->FreeValue(name1);
+        name1 = context->AtomToString(JS_ATOM_empty_string);
     }
-    name1 = JS_ConcatString3(ctx, CSTR("bound "), name1, CSTR(""));
+    name1 = JS_ConcatString3(context, CSTR("bound "), name1, CSTR(""));
     if (JS_IsException(name1))
         goto exception;
-    if (ctx->DefinePropertyValue(func_obj, JS_ATOM_name, name1,
+    if (context->DefinePropertyValue(functionObject, JS_ATOM_name, name1,
                                JS_PROP_CONFIGURABLE) < 0)
         goto exception;
-    return func_obj;
+    return functionObject;
  exception:
-    ctx->FreeValue(func_obj);
+    context->FreeValue(functionObject);
     return JS_EXCEPTION;
 }
 
-static JSValue js_function_toString(JSContext *ctx, JSValueConst this_val,
-                                    int argc, JSValueConst *argv)
+static JSValue js_function_toString(JSContext *context, JSValueConst thisValue,
+                                    int argumentCount, JSValueConst *argumentValues)
 {
     JSObject *p;
-    JSFunctionKindEnum func_kind = JS_FUNC_NORMAL;
+    JSFunctionKindEnum functionKind = JS_FUNC_NORMAL;
 
-    if (check_function(ctx, this_val))
+    if (checkFunction(context, thisValue))
         return JS_EXCEPTION;
 
-    p = JS_VALUE_GET_OBJ(this_val);
-    if (js_class_has_bytecode(p->class_id)) {
-        JSFunctionBytecode *b = p->u.func.function_bytecode;
-        if (b->has_debug && b->debug.source) {
-            return ctx->NewStringLen(b->debug.source, b->debug.source_len);
+    p = JS_VALUE_GET_OBJ(thisValue);
+    if (jsClassHasBytecode(p->class_id)) {
+        JSFunctionBytecode *b = p->u.func.functionBytecode;
+        if (b->hasDebug && b->debug.source) {
+            return context->NewStringLen(b->debug.source, b->debug.sourceLength);
         }
-        func_kind = (JSFunctionKindEnum)b->func_kind;
+        functionKind = (JSFunctionKindEnum)b->functionKind;
     }
     {
         JSValue name;
         CString pref, suff;
 
-        switch(func_kind) {
+        switch(functionKind) {
         default:
         case JS_FUNC_NORMAL:
             pref = CSTR("function ");
@@ -344,28 +344,28 @@ static JSValue js_function_toString(JSContext *ctx, JSValueConst this_val,
         if (p->class_id == JS_CLASS_PROXY)
             name = JS_UNDEFINED;
         else
-            name = ctx->GetProperty(this_val, JS_ATOM_name);
+            name = context->GetProperty(thisValue, JS_ATOM_name);
         if (JS_IsUndefined(name))
-            name = ctx->AtomToString(JS_ATOM_empty_string);
-        return JS_ConcatString3(ctx, pref, name, suff);
+            name = context->AtomToString(JS_ATOM_empty_string);
+        return JS_ConcatString3(context, pref, name, suff);
     }
 }
 
-JSValue js_function_hasInstance(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv)
+JSValue js_function_hasInstance(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues)
 {
-    int ret;
-    ret = ctx->OrdinaryIsInstanceOf(argv[0], this_val);
-    if (ret < 0)
+    int returnValue;
+    returnValue = context->OrdinaryIsInstanceOf(argumentValues[0], thisValue);
+    if (returnValue < 0)
         return JS_EXCEPTION;
     else
-        return ctx->NewBool(ret);
+        return context->NewBool(returnValue);
 }
 
-const JSCFunctionListEntry js_function_proto_funcs[] = {
-    JS_CFUNC_DEF("call", 1, js_function_call ),
-    JS_CFUNC_MAGIC_DEF("apply", 2, js_function_apply, 0 ),
-    JS_CFUNC_DEF("bind", 1, js_function_bind ),
+const JSCFunctionListEntry jsFunctionPrototypeFunctions[] = {
+    JS_CFUNC_DEF("call", 1, jsFunctionCall ),
+    JS_CFUNC_MAGIC_DEF("apply", 2, jsFunctionApply, 0 ),
+    JS_CFUNC_DEF("bind", 1, jsFunctionBind ),
     JS_CFUNC_DEF("toString", 0, js_function_toString ),
     JS_CFUNC_DEF("[Symbol.hasInstance]", 1, js_function_hasInstance ),
     JS_CGETSET_DEF("fileName", js_function_proto_fileName, NULL ),

@@ -37,38 +37,38 @@ static int fib(int n)
         return fib(n - 1) + fib(n - 2);
 }
 
-static JSValue js_fib(JSContext *ctx, JSValueConst this_val,
-                      int argc, JSValueConst *argv)
+static JSValue jsFib(JSContext *context, JSValueConst thisValue,
+                      int argumentCount, JSValueConst *argumentValues)
 {
-    int n, res;
-    if (ctx->ToInt32(&n, argv[0]))
+    int n, result;
+    if (context->ToInt32(&n, argumentValues[0]))
         return JS_EXCEPTION;
-    res = fib(n);
-    return ctx->NewInt32(res);
+    result = fib(n);
+    return context->NewInt32(result);
 }
 
-static const JSCFunctionListEntry js_fib_funcs[] = {
-    JS_CFUNC_DEF("fib", 1, js_fib ),
+static const JSCFunctionListEntry jsFibFunctions[] = {
+    JS_CFUNC_DEF("fib", 1, jsFib ),
 };
 
-static int js_fib_init(JSContext *ctx, JSModuleDef *m)
+static int jsFibInitialize(JSContext *context, JSModuleDef *m)
 {
-    return ctx->SetModuleExportList(m, js_fib_funcs,
-                                  countof(js_fib_funcs));
+    return context->SetModuleExportList(m, jsFibFunctions,
+                                  countof(jsFibFunctions));
 }
 
 #ifdef JS_SHARED_LIBRARY
-#define JS_INIT_MODULE js_init_module
+#define JS_INIT_MODULE jsInitializeModule
 #else
-#define JS_INIT_MODULE js_init_module_fib
+#define JS_INIT_MODULE jsInitializeModuleFib
 #endif
 
-extern "C" JSModuleDef *JS_INIT_MODULE(JSContext *ctx, const char *module_name)
+extern "C" JSModuleDef *JS_INIT_MODULE(JSContext *context, const char *module_name)
 {
     JSModuleDef *m;
-    m = ctx->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), js_fib_init);
+    m = context->NewCModule(CString::FromNul(module_name, CSTRING_MAX_LEN), jsFibInitialize);
     if (!m)
         return NULL;
-    ctx->AddModuleExportList(m, js_fib_funcs, countof(js_fib_funcs));
+    context->AddModuleExportList(m, jsFibFunctions, countof(jsFibFunctions));
     return m;
 }

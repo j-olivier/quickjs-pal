@@ -3131,7 +3131,7 @@ static const TZTransition tz_trans_UTC[] = {
     { INT64_MIN, 0 }, /* before first transition */
 };
 
-const TZAlias ti_tz_aliases[] = {
+const TZAlias tiTimeZoneAliases[] = {
     { "America/Nipigon", 13 },
     { "Arctic/Longyearbyen", 47 },
     { "Asia/Calcutta", 16 },
@@ -3169,9 +3169,9 @@ const TZAlias ti_tz_aliases[] = {
     { "W-SU", 49 },
     { "Zulu", 58 },
 };
-const int ti_tz_alias_count = countof(ti_tz_aliases);
+const int tiTimeZoneAliasCount = countof(tiTimeZoneAliases);
 
-const TZData ti_tz_zone_data[] = {
+const TZData tiTimeZoneZoneData[] = {
     { "Africa/Monrovia", tz_trans_Africa_Monrovia, 4 },
     { "Africa/Tunis", tz_trans_Africa_Tunis, 35 },
     { "America/Anchorage", tz_trans_America_Anchorage, 146 },
@@ -3233,10 +3233,10 @@ const TZData ti_tz_zone_data[] = {
     { "UTC", tz_trans_UTC, 1 },
 };
 
-const int ti_tz_zone_count = countof(ti_tz_zone_data);
+const int tiTimeZoneZoneCount = countof(tiTimeZoneZoneData);
 
 /* All available named time zone identifiers (canonical names and links) */
-const char * const ti_tz_names[] = {
+const char * const tiTimeZoneNames[] = {
     "Africa/Abidjan",
     "Africa/Accra",
     "Africa/Addis_Ababa",
@@ -3836,10 +3836,10 @@ const char * const ti_tz_names[] = {
     "WET",
     "Zulu",
 };
-const int ti_tz_name_count = countof(ti_tz_names);
+const int tiTimeZoneNameCount = countof(tiTimeZoneNames);
 
 /* Zone identifiers commonly used in each region, sorted and zero separated */
-const TiTzRegion ti_tz_region_tab[] = {
+const TiTzRegion tiTimeZoneRegionTable[] = {
     { "AD", "Europe/Andorra" },
     { "AE", "Asia/Dubai" },
     { "AF", "Asia/Kabul" },
@@ -4088,4 +4088,4 @@ const TiTzRegion ti_tz_region_tab[] = {
     { "ZM", "Africa/Lusaka" },
     { "ZW", "Africa/Harare" },
 };
-const int ti_tz_region_count = countof(ti_tz_region_tab);
+const int tiTimeZoneRegionCount = countof(tiTimeZoneRegionTable);

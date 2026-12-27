@@ -59,13 +59,13 @@
 int jspal_printf(JSPal *opaque, const char *format, ...)
 {
     va_list ap;
-    int ret;
+    int returnValue;
 
     (void)opaque;
     va_start(ap, format);
-    ret = vprintf(format, ap);
+    returnValue = vprintf(format, ap);
     va_end(ap);
-    return ret;
+    return returnValue;
 }
 
 /*----------------------------------------------------------------------*/
@@ -77,15 +77,15 @@ void jspal_get_time(JSPal *opaque, JSPalTime *t)
 #if defined(_MSC_VER)
     FILETIME ft;
     ULARGE_INTEGER uli;
-    uint64_t epoch_us;
+    uint64_t epochMicroseconds;
 
     /* FILETIME is 100ns ticks since 1601; convert to Unix time. */
     GetSystemTimePreciseAsFileTime(&ft);
     uli.LowPart = ft.dwLowDateTime;
     uli.HighPart = ft.dwHighDateTime;
-    epoch_us = uli.QuadPart / 10 - UINT64_C(11644473600000000);
-    t->tv_sec = (int64_t)(epoch_us / 1000000);
-    t->tv_usec = (int64_t)(epoch_us % 1000000);
+    epochMicroseconds = uli.QuadPart / 10 - UINT64_C(11644473600000000);
+    t->tv_sec = (int64_t)(epochMicroseconds / 1000000);
+    t->tv_usec = (int64_t)(epochMicroseconds % 1000000);
 #else
     struct timeval tv;
     gettimeofday(&tv, NULL);
@@ -118,7 +118,7 @@ int jspal_get_timezone_offset(JSPal *opaque, int64_t time)
 {
     (void)opaque;
     time_t ti;
-    int res;
+    int result;
 
     time /= 1000; /* convert to seconds */
 #if defined(_WIN32)
@@ -152,28 +152,28 @@ int jspal_get_timezone_offset(JSPal *opaque, int64_t time)
 #if defined(_WIN32)
     {
         struct tm *tm;
-        time_t gm_ti, loc_ti;
+        time_t gmTi, locTi;
 
         tm = gmtime(&ti);
         if (!tm)
             return 0;
-        gm_ti = mktime(tm);
+        gmTi = mktime(tm);
 
         tm = localtime(&ti);
         if (!tm)
             return 0;
-        loc_ti = mktime(tm);
+        locTi = mktime(tm);
 
-        res = (gm_ti - loc_ti) / 60;
+        result = (gmTi - locTi) / 60;
     }
 #else
     {
         struct tm tm;
         localtime_r(&ti, &tm);
-        res = -tm.tm_gmtoff / 60;
+        result = -tm.tm_gmtoff / 60;
     }
 #endif
-    return res;
+    return result;
 }
 
 /*----------------------------------------------------------------------*/
@@ -186,32 +186,32 @@ void *jspal_malloc(JSPal *opaque, size_t size)
     return malloc(size);
 }
 
-void jspal_free(JSPal *opaque, void *ptr)
+void jspal_free(JSPal *opaque, void *pointer)
 {
     (void)opaque;
-    free(ptr);
+    free(pointer);
 }
 
-void *jspal_realloc(JSPal *opaque, void *ptr, size_t size)
+void *jspal_realloc(JSPal *opaque, void *pointer, size_t size)
 {
     (void)opaque;
-    return realloc(ptr, size);
+    return realloc(pointer, size);
 }
 
-size_t jspal_malloc_usable_size(JSPal *opaque, const void *ptr)
+size_t jspal_malloc_usable_size(JSPal *opaque, const void *pointer)
 {
     (void)opaque;
 #if defined(__APPLE__)
-    return malloc_size(ptr);
+    return mallocSize(pointer);
 #elif defined(_WIN32)
-    return _msize((void *)ptr);
+    return _msize((void *)pointer);
 #elif defined(__EMSCRIPTEN__)
     return 0;
 #elif defined(__linux__) || defined(__GLIBC__)
-    return malloc_usable_size((void *)ptr);
+    return malloc_usable_size((void *)pointer);
 #else
     /* return 0 here if this does not compile */
-    return malloc_usable_size((void *)ptr);
+    return malloc_usable_size((void *)pointer);
 #endif
 }
 
@@ -221,7 +221,7 @@ size_t jspal_malloc_usable_size(JSPal *opaque, const void *ptr)
 #if defined(_MSC_VER)
 /* Windows condition variables can wake without a signal; wakeNbr counts real ones. */
 typedef struct {
-    CONDITION_VARIABLE cv;
+    CONDITION_VARIABLE closureVariableEntry;
     volatile LONG wakeNbr;
 } JSPAL_CONDITION;
 
@@ -275,63 +275,63 @@ void jspal_mutex_unlock(JSPal *opaque, JSPalMutex *mutex)
 #endif
 }
 
-void jspal_cond_init(JSPal *opaque, JSPalCond *cond)
+void jspal_cond_init(JSPal *opaque, JSPalCond *condition)
 {
     (void)opaque;
 #if defined(_MSC_VER)
-    JSPAL_CONDITION *c = (JSPAL_CONDITION *)cond;
-    InitializeConditionVariable(&c->cv);
+    JSPAL_CONDITION *c = (JSPAL_CONDITION *)condition;
+    InitializeConditionVariable(&c->closureVariableEntry);
     c->wakeNbr = 0;
 #else
-    pthread_cond_init((pthread_cond_t *)cond, NULL);
+    pthread_cond_init((pthread_cond_t *)condition, NULL);
 #endif
 }
 
-void jspal_cond_destroy(JSPal *opaque, JSPalCond *cond)
+void jspal_cond_destroy(JSPal *opaque, JSPalCond *condition)
 {
     (void)opaque;
 #if defined(_MSC_VER)
     /* CONDITION_VARIABLE requires no destruction. */
-    (void)cond;
+    (void)condition;
 #else
-    pthread_cond_destroy((pthread_cond_t *)cond);
+    pthread_cond_destroy((pthread_cond_t *)condition);
 #endif
 }
 
-void jspal_cond_wait(JSPal *opaque, JSPalCond *cond, JSPalMutex *mutex)
+void jspal_cond_wait(JSPal *opaque, JSPalCond *condition, JSPalMutex *mutex)
 {
     (void)opaque;
 #if defined(_MSC_VER)
-    JSPAL_CONDITION *c = (JSPAL_CONDITION *)cond;
+    JSPAL_CONDITION *c = (JSPAL_CONDITION *)condition;
     const LONG wakeNbr = c->wakeNbr;
 
     do {
-        SleepConditionVariableSRW(&c->cv, (PSRWLOCK)mutex, INFINITE, 0);
+        SleepConditionVariableSRW(&c->closureVariableEntry, (PSRWLOCK)mutex, INFINITE, 0);
         /* re-check: the wake may not come from a signal */
     } while (c->wakeNbr == wakeNbr);
 #else
-    pthread_cond_wait((pthread_cond_t *)cond, (pthread_mutex_t *)mutex);
+    pthread_cond_wait((pthread_cond_t *)condition, (pthread_mutex_t *)mutex);
 #endif
 }
 
-int jspal_cond_timedwait(JSPal *opaque, JSPalCond *cond, JSPalMutex *mutex, const JSPalTime *abstime)
+int jspal_cond_timedwait(JSPal *opaque, JSPalCond *condition, JSPalMutex *mutex, const JSPalTime *abstime)
 {
 #if defined(_MSC_VER)
-    JSPAL_CONDITION *c = (JSPAL_CONDITION *)cond;
+    JSPAL_CONDITION *c = (JSPAL_CONDITION *)condition;
     const LONG wakeNbr = c->wakeNbr;
     JSPalTime now;
-    DWORD timeout_ms;
+    DWORD timeoutMilliseconds;
     BOOL woken;
 
     for (;;) {
-        int64_t delta_us;
+        int64_t deltaMicroseconds;
         jspal_get_time(opaque, &now);
-        delta_us = (abstime->tv_sec - now.tv_sec) * 1000000 + (abstime->tv_usec - now.tv_usec);
-        if (delta_us <= 0)
+        deltaMicroseconds = (abstime->tv_sec - now.tv_sec) * 1000000 + (abstime->tv_usec - now.tv_usec);
+        if (deltaMicroseconds <= 0)
             return ETIMEDOUT; /* absolute deadline reached */
         /* round the wait up to whole milliseconds */
-        timeout_ms = (DWORD)((delta_us + 999) / 1000);
-        woken = SleepConditionVariableSRW(&c->cv, (PSRWLOCK)mutex, timeout_ms, 0);
+        timeoutMilliseconds = (DWORD)((deltaMicroseconds + 999) / 1000);
+        woken = SleepConditionVariableSRW(&c->closureVariableEntry, (PSRWLOCK)mutex, timeoutMilliseconds, 0);
         if (c->wakeNbr != wakeNbr)
             return 0; /* a real signal/broadcast happened, even if it raced with a timeout */
         if (!woken && GetLastError() != ERROR_TIMEOUT)
@@ -343,59 +343,59 @@ int jspal_cond_timedwait(JSPal *opaque, JSPalCond *cond, JSPalMutex *mutex, cons
     (void)opaque;
     ts.tv_sec = abstime->tv_sec;
     ts.tv_nsec = abstime->tv_usec * 1000;
-    return pthread_cond_timedwait((pthread_cond_t *)cond, (pthread_mutex_t *)mutex, &ts);
+    return pthread_cond_timedwait((pthread_cond_t *)condition, (pthread_mutex_t *)mutex, &ts);
 #endif
 }
 
-void jspal_cond_signal(JSPal *opaque, JSPalCond *cond)
+void jspal_cond_signal(JSPal *opaque, JSPalCond *condition)
 {
     (void)opaque;
 #if defined(_MSC_VER)
-    JSPAL_CONDITION *c = (JSPAL_CONDITION *)cond;
+    JSPAL_CONDITION *c = (JSPAL_CONDITION *)condition;
     InterlockedIncrement(&c->wakeNbr);
-    WakeConditionVariable(&c->cv);
+    WakeConditionVariable(&c->closureVariableEntry);
 #else
-    pthread_cond_signal((pthread_cond_t *)cond);
+    pthread_cond_signal((pthread_cond_t *)condition);
 #endif
 }
 
-void jspal_cond_broadcast(JSPal *opaque, JSPalCond *cond)
+void jspal_cond_broadcast(JSPal *opaque, JSPalCond *condition)
 {
     (void)opaque;
 #if defined(_MSC_VER)
-    JSPAL_CONDITION *c = (JSPAL_CONDITION *)cond;
+    JSPAL_CONDITION *c = (JSPAL_CONDITION *)condition;
     InterlockedIncrement(&c->wakeNbr);
-    WakeAllConditionVariable(&c->cv);
+    WakeAllConditionVariable(&c->closureVariableEntry);
 #else
-    pthread_cond_broadcast((pthread_cond_t *)cond);
+    pthread_cond_broadcast((pthread_cond_t *)condition);
 #endif
 }
 
 /*----------------------------------------------------------------------*/
 /* threads */
 
-int jspal_thread_create(JSPal *opaque, JSPalThread *thread, void *(*start)(void *arg), void *arg,
-                              size_t stack_size)
+int jspal_thread_create(JSPal *opaque, JSPalThread *thread, void *(*start)(void *argument), void *argument,
+                              size_t stackSize)
 {
     (void)opaque;
 #if defined(_MSC_VER)
     HANDLE h;
 
-    h = CreateThread(NULL, stack_size, (LPTHREAD_START_ROUTINE)start, arg, 0, NULL);
+    h = CreateThread(NULL, stackSize, (LPTHREAD_START_ROUTINE)start, argument, 0, NULL);
     if (!h) return -1;
 
     *(HANDLE *)thread = h;
     return 0;
 #else
-    pthread_attr_t attr;
-    int ret;
+    pthread_attr_t attribute;
+    int returnValue;
 
-    pthread_attr_init(&attr);
-    if (stack_size != 0)
-        pthread_attr_setstacksize(&attr, stack_size);
-    ret = pthread_create((pthread_t *)thread, &attr, start, arg);
-    pthread_attr_destroy(&attr);
-    return ret;
+    pthread_attr_init(&attribute);
+    if (stackSize != 0)
+        pthread_attr_setstacksize(&attribute, stackSize);
+    returnValue = pthread_create((pthread_t *)thread, &attribute, start, argument);
+    pthread_attr_destroy(&attribute);
+    return returnValue;
 #endif
 }
 
@@ -426,39 +426,39 @@ int jspal_thread_detach(JSPal *opaque, JSPalThread *thread)
 /* atomics: sequentially consistent wrappers on the GCC/clang builtins (they
    work from C and C++, unlike _Atomic). */
 
-uint8_t  jspal_atomic_load_8(uint8_t *ptr) { return __atomic_load_n(ptr, __ATOMIC_SEQ_CST); }
-uint16_t jspal_atomic_load_16(uint16_t *ptr) { return __atomic_load_n(ptr, __ATOMIC_SEQ_CST); }
-uint32_t jspal_atomic_load_32(uint32_t *ptr) { return __atomic_load_n(ptr, __ATOMIC_SEQ_CST); }
-uint64_t jspal_atomic_load_64(uint64_t *ptr)  { return __atomic_load_n(ptr, __ATOMIC_SEQ_CST); }
-void jspal_atomic_store_8(uint8_t *ptr, uint8_t v) { __atomic_store_n(ptr, v, __ATOMIC_SEQ_CST); }
-void jspal_atomic_store_16(uint16_t *ptr, uint16_t v) { __atomic_store_n(ptr, v, __ATOMIC_SEQ_CST); }
-void jspal_atomic_store_32(uint32_t *ptr, uint32_t v) { __atomic_store_n(ptr, v, __ATOMIC_SEQ_CST); }
-void jspal_atomic_store_64(uint64_t *ptr, uint64_t v)  { __atomic_store_n(ptr, v, __ATOMIC_SEQ_CST); }
-uint8_t  jspal_atomic_exchange_8(uint8_t *ptr, uint8_t v) { return __atomic_exchange_n(ptr, v, __ATOMIC_SEQ_CST); }
-uint16_t jspal_atomic_exchange_16(uint16_t *ptr, uint16_t v) { return __atomic_exchange_n(ptr, v, __ATOMIC_SEQ_CST); }
-uint32_t jspal_atomic_exchange_32(uint32_t *ptr, uint32_t v) { return __atomic_exchange_n(ptr, v, __ATOMIC_SEQ_CST); }
-uint64_t jspal_atomic_exchange_64(uint64_t *ptr, uint64_t v)  { return __atomic_exchange_n(ptr, v, __ATOMIC_SEQ_CST); }
-JS_BOOL jspal_atomic_compare_exchange_8(uint8_t *ptr, uint8_t *expected, uint8_t desired) { return __atomic_compare_exchange_n(ptr, expected, desired, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }
-JS_BOOL jspal_atomic_compare_exchange_16(uint16_t *ptr, uint16_t *expected, uint16_t desired) { return __atomic_compare_exchange_n(ptr, expected, desired, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }
-JS_BOOL jspal_atomic_compare_exchange_32(uint32_t *ptr, uint32_t *expected, uint32_t desired) { return __atomic_compare_exchange_n(ptr, expected, desired, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }
-JS_BOOL jspal_atomic_compare_exchange_64(uint64_t *ptr, uint64_t *expected, uint64_t desired)  { return __atomic_compare_exchange_n(ptr, expected, desired, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }
-uint8_t  jspal_atomic_fetch_add_8(uint8_t *ptr, uint8_t v) { return __atomic_fetch_add(ptr, v, __ATOMIC_SEQ_CST); }
-uint16_t jspal_atomic_fetch_add_16(uint16_t *ptr, uint16_t v) { return __atomic_fetch_add(ptr, v, __ATOMIC_SEQ_CST); }
-uint32_t jspal_atomic_fetch_add_32(uint32_t *ptr, uint32_t v) { return __atomic_fetch_add(ptr, v, __ATOMIC_SEQ_CST); }
-uint64_t jspal_atomic_fetch_add_64(uint64_t *ptr, uint64_t v)  { return __atomic_fetch_add(ptr, v, __ATOMIC_SEQ_CST); }
-uint8_t  jspal_atomic_fetch_sub_8(uint8_t *ptr, uint8_t v) { return __atomic_fetch_sub(ptr, v, __ATOMIC_SEQ_CST); }
-uint16_t jspal_atomic_fetch_sub_16(uint16_t *ptr, uint16_t v) { return __atomic_fetch_sub(ptr, v, __ATOMIC_SEQ_CST); }
-uint32_t jspal_atomic_fetch_sub_32(uint32_t *ptr, uint32_t v) { return __atomic_fetch_sub(ptr, v, __ATOMIC_SEQ_CST); }
-uint64_t jspal_atomic_fetch_sub_64(uint64_t *ptr, uint64_t v)  { return __atomic_fetch_sub(ptr, v, __ATOMIC_SEQ_CST); }
-uint8_t  jspal_atomic_fetch_and_8(uint8_t *ptr, uint8_t v) { return __atomic_fetch_and(ptr, v, __ATOMIC_SEQ_CST); }
-uint16_t jspal_atomic_fetch_and_16(uint16_t *ptr, uint16_t v) { return __atomic_fetch_and(ptr, v, __ATOMIC_SEQ_CST); }
-uint32_t jspal_atomic_fetch_and_32(uint32_t *ptr, uint32_t v) { return __atomic_fetch_and(ptr, v, __ATOMIC_SEQ_CST); }
-uint64_t jspal_atomic_fetch_and_64(uint64_t *ptr, uint64_t v)  { return __atomic_fetch_and(ptr, v, __ATOMIC_SEQ_CST); }
-uint8_t  jspal_atomic_fetch_or_8(uint8_t *ptr, uint8_t v) { return __atomic_fetch_or(ptr, v, __ATOMIC_SEQ_CST); }
-uint16_t jspal_atomic_fetch_or_16(uint16_t *ptr, uint16_t v) { return __atomic_fetch_or(ptr, v, __ATOMIC_SEQ_CST); }
-uint32_t jspal_atomic_fetch_or_32(uint32_t *ptr, uint32_t v) { return __atomic_fetch_or(ptr, v, __ATOMIC_SEQ_CST); }
-uint64_t jspal_atomic_fetch_or_64(uint64_t *ptr, uint64_t v)  { return __atomic_fetch_or(ptr, v, __ATOMIC_SEQ_CST); }
-uint8_t  jspal_atomic_fetch_xor_8(uint8_t *ptr, uint8_t v) { return __atomic_fetch_xor(ptr, v, __ATOMIC_SEQ_CST); }
-uint16_t jspal_atomic_fetch_xor_16(uint16_t *ptr, uint16_t v) { return __atomic_fetch_xor(ptr, v, __ATOMIC_SEQ_CST); }
-uint32_t jspal_atomic_fetch_xor_32(uint32_t *ptr, uint32_t v) { return __atomic_fetch_xor(ptr, v, __ATOMIC_SEQ_CST); }
-uint64_t jspal_atomic_fetch_xor_64(uint64_t *ptr, uint64_t v) { return __atomic_fetch_xor(ptr, v, __ATOMIC_SEQ_CST); }
+uint8_t  jspal_atomic_load_8(uint8_t *pointer) { return __atomic_load_n(pointer, __ATOMIC_SEQ_CST); }
+uint16_t jspal_atomic_load_16(uint16_t *pointer) { return __atomic_load_n(pointer, __ATOMIC_SEQ_CST); }
+uint32_t jspal_atomic_load_32(uint32_t *pointer) { return __atomic_load_n(pointer, __ATOMIC_SEQ_CST); }
+uint64_t jspal_atomic_load_64(uint64_t *pointer)  { return __atomic_load_n(pointer, __ATOMIC_SEQ_CST); }
+void jspal_atomic_store_8(uint8_t *pointer, uint8_t v) { __atomic_store_n(pointer, v, __ATOMIC_SEQ_CST); }
+void jspal_atomic_store_16(uint16_t *pointer, uint16_t v) { __atomic_store_n(pointer, v, __ATOMIC_SEQ_CST); }
+void jspal_atomic_store_32(uint32_t *pointer, uint32_t v) { __atomic_store_n(pointer, v, __ATOMIC_SEQ_CST); }
+void jspal_atomic_store_64(uint64_t *pointer, uint64_t v)  { __atomic_store_n(pointer, v, __ATOMIC_SEQ_CST); }
+uint8_t  jspal_atomic_exchange_8(uint8_t *pointer, uint8_t v) { return __atomic_exchange_n(pointer, v, __ATOMIC_SEQ_CST); }
+uint16_t jspal_atomic_exchange_16(uint16_t *pointer, uint16_t v) { return __atomic_exchange_n(pointer, v, __ATOMIC_SEQ_CST); }
+uint32_t jspal_atomic_exchange_32(uint32_t *pointer, uint32_t v) { return __atomic_exchange_n(pointer, v, __ATOMIC_SEQ_CST); }
+uint64_t jspal_atomic_exchange_64(uint64_t *pointer, uint64_t v)  { return __atomic_exchange_n(pointer, v, __ATOMIC_SEQ_CST); }
+JS_BOOL jspal_atomic_compare_exchange_8(uint8_t *pointer, uint8_t *expected, uint8_t desired) { return __atomic_compare_exchange_n(pointer, expected, desired, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }
+JS_BOOL jspal_atomic_compare_exchange_16(uint16_t *pointer, uint16_t *expected, uint16_t desired) { return __atomic_compare_exchange_n(pointer, expected, desired, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }
+JS_BOOL jspal_atomic_compare_exchange_32(uint32_t *pointer, uint32_t *expected, uint32_t desired) { return __atomic_compare_exchange_n(pointer, expected, desired, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }
+JS_BOOL jspal_atomic_compare_exchange_64(uint64_t *pointer, uint64_t *expected, uint64_t desired)  { return __atomic_compare_exchange_n(pointer, expected, desired, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }
+uint8_t  jspal_atomic_fetch_add_8(uint8_t *pointer, uint8_t v) { return __atomic_fetch_add(pointer, v, __ATOMIC_SEQ_CST); }
+uint16_t jspal_atomic_fetch_add_16(uint16_t *pointer, uint16_t v) { return __atomic_fetch_add(pointer, v, __ATOMIC_SEQ_CST); }
+uint32_t jspal_atomic_fetch_add_32(uint32_t *pointer, uint32_t v) { return __atomic_fetch_add(pointer, v, __ATOMIC_SEQ_CST); }
+uint64_t jspal_atomic_fetch_add_64(uint64_t *pointer, uint64_t v)  { return __atomic_fetch_add(pointer, v, __ATOMIC_SEQ_CST); }
+uint8_t  jspal_atomic_fetch_sub_8(uint8_t *pointer, uint8_t v) { return __atomic_fetch_sub(pointer, v, __ATOMIC_SEQ_CST); }
+uint16_t jspal_atomic_fetch_sub_16(uint16_t *pointer, uint16_t v) { return __atomic_fetch_sub(pointer, v, __ATOMIC_SEQ_CST); }
+uint32_t jspal_atomic_fetch_sub_32(uint32_t *pointer, uint32_t v) { return __atomic_fetch_sub(pointer, v, __ATOMIC_SEQ_CST); }
+uint64_t jspal_atomic_fetch_sub_64(uint64_t *pointer, uint64_t v)  { return __atomic_fetch_sub(pointer, v, __ATOMIC_SEQ_CST); }
+uint8_t  jspal_atomic_fetch_and_8(uint8_t *pointer, uint8_t v) { return __atomic_fetch_and(pointer, v, __ATOMIC_SEQ_CST); }
+uint16_t jspal_atomic_fetch_and_16(uint16_t *pointer, uint16_t v) { return __atomic_fetch_and(pointer, v, __ATOMIC_SEQ_CST); }
+uint32_t jspal_atomic_fetch_and_32(uint32_t *pointer, uint32_t v) { return __atomic_fetch_and(pointer, v, __ATOMIC_SEQ_CST); }
+uint64_t jspal_atomic_fetch_and_64(uint64_t *pointer, uint64_t v)  { return __atomic_fetch_and(pointer, v, __ATOMIC_SEQ_CST); }
+uint8_t  jspal_atomic_fetch_or_8(uint8_t *pointer, uint8_t v) { return __atomic_fetch_or(pointer, v, __ATOMIC_SEQ_CST); }
+uint16_t jspal_atomic_fetch_or_16(uint16_t *pointer, uint16_t v) { return __atomic_fetch_or(pointer, v, __ATOMIC_SEQ_CST); }
+uint32_t jspal_atomic_fetch_or_32(uint32_t *pointer, uint32_t v) { return __atomic_fetch_or(pointer, v, __ATOMIC_SEQ_CST); }
+uint64_t jspal_atomic_fetch_or_64(uint64_t *pointer, uint64_t v)  { return __atomic_fetch_or(pointer, v, __ATOMIC_SEQ_CST); }
+uint8_t  jspal_atomic_fetch_xor_8(uint8_t *pointer, uint8_t v) { return __atomic_fetch_xor(pointer, v, __ATOMIC_SEQ_CST); }
+uint16_t jspal_atomic_fetch_xor_16(uint16_t *pointer, uint16_t v) { return __atomic_fetch_xor(pointer, v, __ATOMIC_SEQ_CST); }
+uint32_t jspal_atomic_fetch_xor_32(uint32_t *pointer, uint32_t v) { return __atomic_fetch_xor(pointer, v, __ATOMIC_SEQ_CST); }
+uint64_t jspal_atomic_fetch_xor_64(uint64_t *pointer, uint64_t v) { return __atomic_fetch_xor(pointer, v, __ATOMIC_SEQ_CST); }

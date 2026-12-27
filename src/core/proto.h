@@ -8,111 +8,111 @@
  */
 
 
-static JSAtom __JS_NewAtomInit(JSRuntime *rt, const char *str, int len,
-                               int atom_type);
-static void free_function_bytecode(JSRuntime *rt, JSFunctionBytecode *b);
-static JSValue js_call_c_function(JSContext *ctx, JSValueConst func_obj,
+static JSAtom __JS_NewAtomInit(JSRuntime *runtime, const char *str, int length,
+                               int atomType);
+static void freeFunctionBytecode(JSRuntime *runtime, JSFunctionBytecode *b);
+static JSValue jsCallCFunction(JSContext *context, JSValueConst functionObject,
                                   JSValueConst this_obj,
-                                  int argc, JSValueConst *argv, int flags);
-static JSValue js_call_bound_function(JSContext *ctx, JSValueConst func_obj,
+                                  int argumentCount, JSValueConst *argumentValues, int flags);
+static JSValue jsCallBoundFunction(JSContext *context, JSValueConst functionObject,
                                       JSValueConst this_obj,
-                                      int argc, JSValueConst *argv, int flags);
-static JSValue JS_CallInternal(JSContext *ctx, JSValueConst func_obj,
+                                      int argumentCount, JSValueConst *argumentValues, int flags);
+static JSValue JS_CallInternal(JSContext *context, JSValueConst functionObject,
                                JSValueConst this_obj, JSValueConst new_target,
-                               int argc, JSValue *argv, int flags);
-static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
+                               int argumentCount, JSValue *argumentValues, int flags);
+static JSValue jsVmCall(JSContext *callerContext, JSValueConst functionObject,
                            JSObject *p, JSFunctionBytecode *b,
                            JSValueConst this_obj, JSValueConst new_target,
-                           int argc, JSValue *argv, int steal,
+                           int argumentCount, JSValue *argumentValues, int steal,
                            JSAsyncFunctionState *as = NULL,
                            const uint16_t *aidx = NULL, const JSValue *aregs = NULL);
-JSValue js_function_hasInstance(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv);
-static JSValue js_vm_resume(JSContext *ctx, JSAsyncFunctionState *s);
-static BOOL js_vm_ready(JSContext *ctx, JSFunctionBytecode *b);
-static JSValue js_module_init_call(JSContext *ctx, JSValueConst func_obj);
-static void js_vm_free(JSRuntime *rt, JSFunctionBytecode *b);
-static void js_vm_mark(JSRuntime *rt, JSFunctionBytecode *b, JS_MarkFunc *mark_func);
-static JSValue JS_CallConstructorInternal(JSContext *ctx,
-                                          JSValueConst func_obj,
+JSValue js_function_hasInstance(JSContext *context, JSValueConst thisValue, int argumentCount, JSValueConst *argumentValues);
+static JSValue jsVmResume(JSContext *context, JSAsyncFunctionState *s);
+static BOOL jsVmReady(JSContext *context, JSFunctionBytecode *b);
+static JSValue jsModuleInitializeCall(JSContext *context, JSValueConst functionObject);
+static void jsVmFree(JSRuntime *runtime, JSFunctionBytecode *b);
+static void jsVmMark(JSRuntime *runtime, JSFunctionBytecode *b, JS_MarkFunc *markFunction);
+static JSValue JS_CallConstructorInternal(JSContext *context,
+                                          JSValueConst functionObject,
                                           JSValueConst new_target,
-                                          int argc, JSValue *argv, int flags);
-static void js_array_finalizer(JSRuntime *rt, JSValue val);
-static void js_array_mark(JSRuntime *rt, JSValueConst val, JS_MarkFunc *mark_func);
-static void js_mapped_arguments_finalizer(JSRuntime *rt, JSValue val);
-static void js_mapped_arguments_mark(JSRuntime *rt, JSValueConst val, JS_MarkFunc *mark_func);
-static void js_object_data_finalizer(JSRuntime *rt, JSValue val);
-static void js_object_data_mark(JSRuntime *rt, JSValueConst val, JS_MarkFunc *mark_func);
-static void js_c_function_finalizer(JSRuntime *rt, JSValue val);
-static void js_c_function_mark(JSRuntime *rt, JSValueConst val, JS_MarkFunc *mark_func);
-static void js_bound_function_finalizer(JSRuntime *rt, JSValue val);
-static void js_bound_function_mark(JSRuntime *rt, JSValueConst val,
-                                JS_MarkFunc *mark_func);
-static void js_for_in_iterator_finalizer(JSRuntime *rt, JSValue val);
-static void js_for_in_iterator_mark(JSRuntime *rt, JSValueConst val,
-                                JS_MarkFunc *mark_func);
-static void js_generator_finalizer(JSRuntime *rt, JSValue obj);
-static void js_generator_mark(JSRuntime *rt, JSValueConst val,
-                                JS_MarkFunc *mark_func);
-static void js_global_object_finalizer(JSRuntime *rt, JSValue obj);
-static void js_global_object_mark(JSRuntime *rt, JSValueConst val,
-                                  JS_MarkFunc *mark_func);
+                                          int argumentCount, JSValue *argumentValues, int flags);
+static void jsArrayFinalizer(JSRuntime *runtime, JSValue value);
+static void jsArrayMark(JSRuntime *runtime, JSValueConst value, JS_MarkFunc *markFunction);
+static void jsMappedArgumentsFinalizer(JSRuntime *runtime, JSValue value);
+static void jsMappedArgumentsMark(JSRuntime *runtime, JSValueConst value, JS_MarkFunc *markFunction);
+static void jsObjectDataFinalizer(JSRuntime *runtime, JSValue value);
+static void jsObjectDataMark(JSRuntime *runtime, JSValueConst value, JS_MarkFunc *markFunction);
+static void jsCFunctionFinalizer(JSRuntime *runtime, JSValue value);
+static void jsCFunctionMark(JSRuntime *runtime, JSValueConst value, JS_MarkFunc *markFunction);
+static void jsBoundFunctionFinalizer(JSRuntime *runtime, JSValue value);
+static void jsBoundFunctionMark(JSRuntime *runtime, JSValueConst value,
+                                JS_MarkFunc *markFunction);
+static void jsForInIteratorFinalizer(JSRuntime *runtime, JSValue value);
+static void jsForInIteratorMark(JSRuntime *runtime, JSValueConst value,
+                                JS_MarkFunc *markFunction);
+static void jsGeneratorFinalizer(JSRuntime *runtime, JSValue object);
+static void jsGeneratorMark(JSRuntime *runtime, JSValueConst value,
+                                JS_MarkFunc *markFunction);
+static void jsGlobalObjectFinalizer(JSRuntime *runtime, JSValue object);
+static void jsGlobalObjectMark(JSRuntime *runtime, JSValueConst value,
+                                  JS_MarkFunc *markFunction);
 
-static int JS_ToFloat64Free(JSContext *ctx, double *pres, JSValue val);
-static void gc_decref(JSRuntime *rt);
+static int JS_ToFloat64Free(JSContext *context, double *pres, JSValue value);
+static void gcDecref(JSRuntime *runtime);
 
-static BOOL js_strict_eq(JSContext *ctx, JSValueConst op1, JSValueConst op2);
-static JSProperty *add_property(JSContext *ctx,
-                                JSObject *p, JSAtom prop, int prop_flags);
-static void free_property(JSRuntime *rt, JSProperty *pr, int prop_flags);
-static int JS_ToBigInt64Free(JSContext *ctx, int64_t *pres, JSValue val);
+static BOOL jsStrictEq(JSContext *context, JSValueConst op1, JSValueConst op2);
+static JSProperty *addProperty(JSContext *context,
+                                JSObject *p, JSAtom property, int propertyFlags);
+static void freeProperty(JSRuntime *runtime, JSProperty *propertySlot, int propertyFlags);
+static int JS_ToBigInt64Free(JSContext *context, int64_t *pres, JSValue value);
 
-static int JS_CreateProperty(JSContext *ctx, JSObject *p,
-                             JSAtom prop, JSValueConst val,
+static int JS_CreateProperty(JSContext *context, JSObject *p,
+                             JSAtom property, JSValueConst value,
                              JSValueConst getter, JSValueConst setter,
                              int flags);
-static int js_string_memcmp(const JSString *p1, int pos1, const JSString *p2,
-                            int pos2, int len);
-static JSVarRef *js_create_var_ref(JSContext *ctx, BOOL is_lexical);
-static JSVarRef *get_var_ref(JSContext *ctx, JSStackFrame *sf, int var_idx,
-                             BOOL is_arg);
-static void __async_func_free(JSRuntime *rt, JSAsyncFunctionState *s);
-static void async_func_free(JSRuntime *rt, JSAsyncFunctionState *s);
-static JSValue js_generator_function_call(JSContext *ctx, JSValueConst func_obj,
+static int jsStringMemcmp(const JSString *p1, int pos1, const JSString *p2,
+                            int pos2, int length);
+static JSVarRef *jsCreateVariableReference(JSContext *context, BOOL isLexical);
+static JSVarRef *getVariableReference(JSContext *context, JSStackFrame *frame, int variableIndex,
+                             BOOL isArgument);
+static void __async_func_free(JSRuntime *runtime, JSAsyncFunctionState *s);
+static void asyncFunctionFree(JSRuntime *runtime, JSAsyncFunctionState *s);
+static JSValue jsGeneratorFunctionCall(JSContext *context, JSValueConst functionObject,
                                           JSValueConst this_obj,
-                                          int argc, JSValueConst *argv,
+                                          int argumentCount, JSValueConst *argumentValues,
                                           int flags);
-static JSValue JS_EvalInternal(JSContext *ctx, JSValueConst this_obj,
-                               const char *input, size_t input_len,
-                               const char *filename, int flags, int scope_idx);
-static JSValue js_import_meta(JSContext *ctx);
-static JSValue js_dynamic_import(JSContext *ctx, JSValueConst specifier, JSValueConst options);
-static void free_var_ref(JSRuntime *rt, JSVarRef *var_ref);
-static BOOL js_string_eq(JSContext *ctx,
+static JSValue JS_EvalInternal(JSContext *context, JSValueConst this_obj,
+                               const char *input, size_t inputLength,
+                               const char *filename, int flags, int scopeIndex);
+static JSValue jsImportMeta(JSContext *context);
+static JSValue jsDynamicImport(JSContext *context, JSValueConst specifier, JSValueConst options);
+static void freeVariableReference(JSRuntime *runtime, JSVarRef *variableReference);
+static BOOL jsStringEq(JSContext *context,
                          const JSString *p1, const JSString *p2);
-static BOOL JS_NumberIsNegativeOrMinusZero(JSContext *ctx, JSValueConst val);
-static JSValue JS_ToNumberFree(JSContext *ctx, JSValue val);
-static int js_shape_prepare_update(JSContext *ctx, JSObject *p,
+static BOOL JS_NumberIsNegativeOrMinusZero(JSContext *context, JSValueConst value);
+static JSValue JS_ToNumberFree(JSContext *context, JSValue value);
+static int jsShapePrepareUpdate(JSContext *context, JSObject *p,
                                    JSShapeProperty **pprs);
-static int init_shape_hash(JSRuntime *rt);
-static void js_c_function_data_finalizer(JSRuntime *rt, JSValue val);
-static void js_c_function_data_mark(JSRuntime *rt, JSValueConst val,
-                                    JS_MarkFunc *mark_func);
-static JSValue js_c_function_data_call(JSContext *ctx, JSValueConst func_obj,
-                                       JSValueConst this_val,
-                                       int argc, JSValueConst *argv, int flags);
-static JSAtom js_symbol_to_atom(JSContext *ctx, JSValueConst val);
-static void add_gc_object(JSRuntime *rt, JSGCObjectHeader *h,
+static int initializeShapeHash(JSRuntime *runtime);
+static void jsCFunctionDataFinalizer(JSRuntime *runtime, JSValue value);
+static void jsCFunctionDataMark(JSRuntime *runtime, JSValueConst value,
+                                    JS_MarkFunc *markFunction);
+static JSValue jsCFunctionDataCall(JSContext *context, JSValueConst functionObject,
+                                       JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues, int flags);
+static JSAtom jsSymbolToAtom(JSContext *context, JSValueConst value);
+static void addGcObject(JSRuntime *runtime, JSGCObjectHeader *h,
                           JSGCObjectTypeEnum type);
-static void remove_gc_object(JSGCObjectHeader *h);
-static JSValue js_instantiate_prototype(JSContext *ctx, JSObject *p, JSAtom atom, void *opaque);
-static JSValue js_module_ns_autoinit(JSContext *ctx, JSObject *p, JSAtom atom,
+static void removeGcObject(JSGCObjectHeader *h);
+static JSValue jsInstantiatePrototype(JSContext *context, JSObject *p, JSAtom atom, void *opaque);
+static JSValue jsModuleNanosecondsAutoinit(JSContext *context, JSObject *p, JSAtom atom,
                                  void *opaque);
-static JSValue JS_InstantiateFunctionListItem2(JSContext *ctx, JSObject *p,
+static JSValue JS_InstantiateFunctionListItem2(JSContext *context, JSObject *p,
                                                JSAtom atom, void *opaque);
-static JSVarRef *js_global_object_find_uninitialized_var(JSContext *ctx, JSObject *p,
-                                                         JSAtom atom, BOOL is_lexical);
+static JSVarRef *jsGlobalObjectFindUninitializedVariable(JSContext *context, JSObject *p,
+                                                         JSAtom atom, BOOL isLexical);
 
 
-JS_FWD_STATIC_CONST JSClassExoticMethods js_arguments_exotic_methods;
-JS_FWD_STATIC_CONST JSClassExoticMethods js_module_ns_exotic_methods;
-static JSClassID js_class_id_alloc = JS_CLASS_INIT_COUNT;
+JS_FWD_STATIC_CONST JSClassExoticMethods jsArgumentsExoticMethods;
+JS_FWD_STATIC_CONST JSClassExoticMethods jsModuleNanosecondsExoticMethods;
+static JSClassID jsClassIdAllocate = JS_CLASS_INIT_COUNT;

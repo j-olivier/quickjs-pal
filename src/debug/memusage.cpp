@@ -11,72 +11,72 @@
 /* Compute memory used by various object types */
 /* XXX: poor man's approach to handling multiply referenced objects */
 typedef struct JSMemoryUsage_helper {
-    double memory_used_count;
-    double str_count;
+    double memoryUsedCount;
+    double stringCount;
     double str_size;
-    int64_t js_func_count;
-    double js_func_size;
-    int64_t js_func_code_size;
-    int64_t js_func_pc2line_count;
-    int64_t js_func_pc2line_size;
+    int64_t jsFunctionCount;
+    double jsFunctionSize;
+    int64_t jsFunctionCodeSize;
+    int64_t jsFunctionPc2lineCount;
+    int64_t jsFunctionPc2lineSize;
 } JSMemoryUsage_helper;
 
-static void compute_value_size(JSValueConst val, JSMemoryUsage_helper *hp);
+static void computeValueSize(JSValueConst value, JSMemoryUsage_helper *hp);
 
-static void compute_jsstring_size(JSString *str, JSMemoryUsage_helper *hp)
+static void computeJsstringSize(JSString *str, JSMemoryUsage_helper *hp)
 {
-    if (!str->atom_type) {  /* atoms are handled separately */
-        double s_ref_count = js_rc(str)->ref_count;
-        hp->str_count += 1 / s_ref_count;
-        hp->str_size += ((sizeof(*str) + (str->len << str->is_wide_char) +
-                          1 - str->is_wide_char) / s_ref_count);
+    if (!str->atomType) {  /* atoms are handled separately */
+        double sReferenceCount = jsRegisterCode(str)->ref_count;
+        hp->stringCount += 1 / sReferenceCount;
+        hp->str_size += ((sizeof(*str) + (str->length << str->isWideChar) +
+                          1 - str->isWideChar) / sReferenceCount);
     }
 }
 
-static void compute_bytecode_size(JSFunctionBytecode *b, JSMemoryUsage_helper *hp)
+static void computeBytecodeSize(JSFunctionBytecode *b, JSMemoryUsage_helper *hp)
 {
-    int memory_used_count, js_func_size, i;
+    int memoryUsedCount, jsFunctionSize, i;
 
-    memory_used_count = 0;
-    js_func_size = offsetof(JSFunctionBytecode, debug);
+    memoryUsedCount = 0;
+    jsFunctionSize = offsetof(JSFunctionBytecode, debug);
     if (b->vardefs) {
-        js_func_size += (b->arg_count + b->var_count) * sizeof(*b->vardefs);
+        jsFunctionSize += (b->arg_count + b->variableCount) * sizeof(*b->vardefs);
     }
-    if (b->cpool) {
-        js_func_size += b->cpool_count * sizeof(*b->cpool);
-        for (i = 0; i < b->cpool_count; i++) {
-            JSValueConst val = b->cpool[i];
-            compute_value_size(val, hp);
+    if (b->constantPool) {
+        jsFunctionSize += b->constantPoolCount * sizeof(*b->constantPool);
+        for (i = 0; i < b->constantPoolCount; i++) {
+            JSValueConst value = b->constantPool[i];
+            computeValueSize(value, hp);
         }
     }
-    if (b->closure_var) {
-        js_func_size += b->closure_var_count * sizeof(*b->closure_var);
+    if (b->closureVariable) {
+        jsFunctionSize += b->closureVariableCount * sizeof(*b->closureVariable);
     }
-    if (!b->read_only_bytecode && b->byte_code_buf) {
-        hp->js_func_code_size += b->byte_code_len;
+    if (!b->readOnlyBytecode && b->byteCodeBuffer) {
+        hp->jsFunctionCodeSize += b->byteCodeLength;
     }
-    if (b->has_debug) {
-        js_func_size += sizeof(*b) - offsetof(JSFunctionBytecode, debug);
+    if (b->hasDebug) {
+        jsFunctionSize += sizeof(*b) - offsetof(JSFunctionBytecode, debug);
         if (b->debug.source) {
-            memory_used_count++;
-            js_func_size += b->debug.source_len + 1;
+            memoryUsedCount++;
+            jsFunctionSize += b->debug.sourceLength + 1;
         }
-        if (b->debug.pc2line_len) {
-            memory_used_count++;
-            hp->js_func_pc2line_count += 1;
-            hp->js_func_pc2line_size += b->debug.pc2line_len;
+        if (b->debug.pc2lineLength) {
+            memoryUsedCount++;
+            hp->jsFunctionPc2lineCount += 1;
+            hp->jsFunctionPc2lineSize += b->debug.pc2lineLength;
         }
     }
-    hp->js_func_size += js_func_size;
-    hp->js_func_count += 1;
-    hp->memory_used_count += memory_used_count;
+    hp->jsFunctionSize += jsFunctionSize;
+    hp->jsFunctionCount += 1;
+    hp->memoryUsedCount += memoryUsedCount;
 }
 
-static void compute_value_size(JSValueConst val, JSMemoryUsage_helper *hp)
+static void computeValueSize(JSValueConst value, JSMemoryUsage_helper *hp)
 {
-    switch(val.tag()) {
+    switch(value.tag()) {
     case JS_TAG_STRING:
-        compute_jsstring_size(JS_VALUE_GET_STRING(val), hp);
+        computeJsstringSize(JS_VALUE_GET_STRING(value), hp);
         break;
     case JS_TAG_BIG_INT:
         /* should track JSBigInt usage */
@@ -86,130 +86,130 @@ static void compute_value_size(JSValueConst val, JSMemoryUsage_helper *hp)
 
 void JSRuntime::ComputeMemoryUsage(JSMemoryUsage *s)
 {
-    JSRuntime *rt = this;
-    struct list_head *el, *el1;
+    JSRuntime *runtime = this;
+    struct listHead *el, *el1;
     int i;
-    JSMemoryUsage_helper mem = { 0 }, *hp = &mem;
+    JSMemoryUsage_helper memory = { 0 }, *hp = &memory;
 
     memset(s, 0, sizeof(*s));
-    s->malloc_count = rt->malloc_ctx.malloc_state.malloc_count;
-    s->malloc_size = rt->malloc_ctx.malloc_state.malloc_size;
-    s->malloc_limit = rt->malloc_ctx.malloc_state.malloc_limit;
+    s->mallocCount = runtime->mallocContext.mallocState.mallocCount;
+    s->mallocSize = runtime->mallocContext.mallocState.mallocSize;
+    s->mallocLimit = runtime->mallocContext.mallocState.mallocLimit;
 
-    s->memory_used_count = 2; /* rt + rt->class_array */
-    s->memory_used_size = sizeof(JSRuntime) + sizeof(JSValue) * rt->class_count;
+    s->memoryUsedCount = 2; /* rt + rt->class_array */
+    s->memoryUsedSize = sizeof(JSRuntime) + sizeof(JSValue) * runtime->class_count;
 
-    list_for_each(el, &rt->context_list) {
-        JSContext *ctx = list_entry(el, JSContext, link);
-        JSShape *sh = ctx->array_shape;
-        s->memory_used_count += 2; /* ctx + ctx->class_proto */
-        s->memory_used_size += sizeof(JSContext) +
-            sizeof(JSValue) * rt->class_count;
-        s->binary_object_count += ctx->binary_object_count;
-        s->binary_object_size += ctx->binary_object_size;
+    listForEach(el, &runtime->contextList) {
+        JSContext *context = listEntry(el, JSContext, link);
+        JSShape *shape = context->arrayShape;
+        s->memoryUsedCount += 2; /* ctx + ctx->class_proto */
+        s->memoryUsedSize += sizeof(JSContext) +
+            sizeof(JSValue) * runtime->class_count;
+        s->binaryObjectCount += context->binaryObjectCount;
+        s->binaryObjectSize += context->binaryObjectSize;
 
         /* the hashed shapes are counted separately */
-        if (sh && !sh->is_hashed) {
-            int hash_size = sh->prop_hash_mask + 1;
-            s->shape_count++;
-            s->shape_size += get_shape_size(hash_size, sh->prop_size);
+        if (shape && !shape->isHashed) {
+            int hashSize = shape->propertyHashMask + 1;
+            s->shapeCount++;
+            s->shapeSize += getShapeSize(hashSize, shape->propertySize);
         }
-        list_for_each(el1, &ctx->loaded_modules) {
-            JSModuleDef *m = list_entry(el1, JSModuleDef, link);
-            s->memory_used_count += 1;
-            s->memory_used_size += sizeof(*m);
-            if (m->req_module_entries) {
-                s->memory_used_count += 1;
-                s->memory_used_size += m->req_module_entries_count * sizeof(*m->req_module_entries);
+        listForEach(el1, &context->loadedModules) {
+            JSModuleDef *m = listEntry(el1, JSModuleDef, link);
+            s->memoryUsedCount += 1;
+            s->memoryUsedSize += sizeof(*m);
+            if (m->reqModuleEntries) {
+                s->memoryUsedCount += 1;
+                s->memoryUsedSize += m->reqModuleEntriesCount * sizeof(*m->reqModuleEntries);
             }
-            if (m->export_entries) {
-                s->memory_used_count += 1;
-                s->memory_used_size += m->export_entries_count * sizeof(*m->export_entries);
-                for (i = 0; i < m->export_entries_count; i++) {
-                    JSExportEntry *me = &m->export_entries[i];
-                    if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL && me->u.local.var_ref) {
+            if (m->exportEntries) {
+                s->memoryUsedCount += 1;
+                s->memoryUsedSize += m->exportEntriesCount * sizeof(*m->exportEntries);
+                for (i = 0; i < m->exportEntriesCount; i++) {
+                    JSExportEntry *me = &m->exportEntries[i];
+                    if (me->exportType == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL && me->u.local.variableReference) {
                         /* potential multiple count */
-                        s->memory_used_count += 1;
-                        compute_value_size(me->u.local.var_ref->value, hp);
+                        s->memoryUsedCount += 1;
+                        computeValueSize(me->u.local.variableReference->value, hp);
                     }
                 }
             }
-            if (m->star_export_entries) {
-                s->memory_used_count += 1;
-                s->memory_used_size += m->star_export_entries_count * sizeof(*m->star_export_entries);
+            if (m->starExportEntries) {
+                s->memoryUsedCount += 1;
+                s->memoryUsedSize += m->starExportEntriesCount * sizeof(*m->starExportEntries);
             }
-            if (m->import_entries) {
-                s->memory_used_count += 1;
-                s->memory_used_size += m->import_entries_count * sizeof(*m->import_entries);
+            if (m->importEntries) {
+                s->memoryUsedCount += 1;
+                s->memoryUsedSize += m->importEntriesCount * sizeof(*m->importEntries);
             }
-            compute_value_size(m->module_ns, hp);
-            compute_value_size(m->func_obj, hp);
+            computeValueSize(m->moduleNanoseconds, hp);
+            computeValueSize(m->functionObject, hp);
         }
     }
 
-    list_for_each(el, &rt->gc_obj_list) {
-        JSGCObjectHeader *gp = list_entry(el, JSGCObjectHeader, link);
+    listForEach(el, &runtime->gcObjectList) {
+        JSGCObjectHeader *gp = listEntry(el, JSGCObjectHeader, link);
         JSObject *p;
-        JSShape *sh;
-        JSShapeProperty *prs;
+        JSShape *shape;
+        JSShapeProperty *shapeProperty;
 
         /* XXX: could count the other GC object types too */
-        if (js_rc(gp)->gc_obj_type == JS_GC_OBJ_TYPE_FUNCTION_BYTECODE) {
-            compute_bytecode_size((JSFunctionBytecode *)gp, hp);
+        if (jsRegisterCode(gp)->gcObjectType == JS_GC_OBJ_TYPE_FUNCTION_BYTECODE) {
+            computeBytecodeSize((JSFunctionBytecode *)gp, hp);
             continue;
-        } else if (js_rc(gp)->gc_obj_type != JS_GC_OBJ_TYPE_JS_OBJECT) {
+        } else if (jsRegisterCode(gp)->gcObjectType != JS_GC_OBJ_TYPE_JS_OBJECT) {
             continue;
         }
         p = (JSObject *)gp;
-        sh = p->shape;
-        s->obj_count++;
-        if (p->prop) {
-            s->memory_used_count++;
-            s->prop_size += sh->prop_size * sizeof(*p->prop);
-            s->prop_count += sh->prop_count;
-            prs = get_shape_prop(sh);
-            for(i = 0; i < sh->prop_count; i++) {
-                JSProperty *pr = &p->prop[i];
-                if (prs->atom != JS_ATOM_NULL && !(prs->flags & JS_PROP_TMASK)) {
-                    compute_value_size(pr->u.value, hp);
+        shape = p->shape;
+        s->objectCount++;
+        if (p->property) {
+            s->memoryUsedCount++;
+            s->propertySize += shape->propertySize * sizeof(*p->property);
+            s->prop_count += shape->prop_count;
+            shapeProperty = getShapeProperty(shape);
+            for(i = 0; i < shape->prop_count; i++) {
+                JSProperty *propertySlot = &p->property[i];
+                if (shapeProperty->atom != JS_ATOM_NULL && !(shapeProperty->flags & JS_PROP_TMASK)) {
+                    computeValueSize(propertySlot->u.value, hp);
                 }
-                prs++;
+                shapeProperty++;
             }
         }
         /* the hashed shapes are counted separately */
-        if (!sh->is_hashed) {
-            int hash_size = sh->prop_hash_mask + 1;
-            s->shape_count++;
-            s->shape_size += get_shape_size(hash_size, sh->prop_size);
+        if (!shape->isHashed) {
+            int hashSize = shape->propertyHashMask + 1;
+            s->shapeCount++;
+            s->shapeSize += getShapeSize(hashSize, shape->propertySize);
         }
 
         switch(p->class_id) {
         case JS_CLASS_ARRAY:             /* u.array | length */
         case JS_CLASS_ARGUMENTS:         /* u.array | length */
             s->array_count++;
-            if (p->fast_array) {
-                s->fast_array_count++;
+            if (p->fastArray) {
+                s->fastArrayCount++;
                 if (p->u.array.u.values) {
-                    s->memory_used_count++;
-                    s->memory_used_size += p->u.array.count *
+                    s->memoryUsedCount++;
+                    s->memoryUsedSize += p->u.array.count *
                         sizeof(*p->u.array.u.values);
-                    s->fast_array_elements += p->u.array.count;
+                    s->fastArrayElements += p->u.array.count;
                     for (i = 0; i < p->u.array.count; i++) {
-                        compute_value_size(p->u.array.u.values[i], hp);
+                        computeValueSize(p->u.array.u.values[i], hp);
                     }
                 }
             }
             break;
         case JS_CLASS_MAPPED_ARGUMENTS:         /* u.array | length */
-            if (p->fast_array) {
-                s->fast_array_count++;
+            if (p->fastArray) {
+                s->fastArrayCount++;
                 if (p->u.array.u.values) {
-                    s->memory_used_count++;
-                    s->memory_used_size += p->u.array.count *
-                        sizeof(*p->u.array.u.var_refs);
-                    s->fast_array_elements += p->u.array.count;
+                    s->memoryUsedCount++;
+                    s->memoryUsedSize += p->u.array.count *
+                        sizeof(*p->u.array.u.variableReferences);
+                    s->fastArrayElements += p->u.array.count;
                     for (i = 0; i < p->u.array.count; i++) {
-                        compute_value_size(*p->u.array.u.var_refs[i]->pvalue, hp);
+                        computeValueSize(*p->u.array.u.variableReferences[i]->pvalue, hp);
                     }
                 }
             }
@@ -221,28 +221,28 @@ void JSRuntime::ComputeMemoryUsage(JSMemoryUsage *s)
         case JS_CLASS_SYMBOL:            /* u.object_data */
         case JS_CLASS_DATE:              /* u.object_data */
         case JS_CLASS_BIG_INT:           /* u.object_data */
-            compute_value_size(p->u.object_data, hp);
+            computeValueSize(p->u.objectData, hp);
             break;
         case JS_CLASS_C_FUNCTION:        /* u.cfunc */
-            s->c_func_count++;
+            s->cFunctionCount++;
             break;
         case JS_CLASS_BYTECODE_FUNCTION: /* u.func */
             {
-                JSFunctionBytecode *b = p->u.func.function_bytecode;
-                JSVarRef **var_refs = p->u.func.var_refs;
+                JSFunctionBytecode *b = p->u.func.functionBytecode;
+                JSVarRef **variableReferences = p->u.func.variableReferences;
                 /* home_object: object will be accounted for in list scan */
-                if (var_refs) {
-                    s->memory_used_count++;
-                    s->js_func_size += b->closure_var_count * sizeof(*var_refs);
-                    for (i = 0; i < b->closure_var_count; i++) {
-                        if (var_refs[i]) {
-                            double ref_count = js_rc(var_refs[i])->ref_count;
-                            s->memory_used_count += 1 / ref_count;
-                            s->js_func_size += sizeof(*var_refs[i]) / ref_count;
+                if (variableReferences) {
+                    s->memoryUsedCount++;
+                    s->jsFunctionSize += b->closureVariableCount * sizeof(*variableReferences);
+                    for (i = 0; i < b->closureVariableCount; i++) {
+                        if (variableReferences[i]) {
+                            double ref_count = jsRegisterCode(variableReferences[i])->ref_count;
+                            s->memoryUsedCount += 1 / ref_count;
+                            s->jsFunctionSize += sizeof(*variableReferences[i]) / ref_count;
                             /* handle non object closed values */
-                            if (var_refs[i]->pvalue == &var_refs[i]->value) {
+                            if (variableReferences[i]->pvalue == &variableReferences[i]->value) {
                                 /* potential multiple count */
-                                compute_value_size(var_refs[i]->value, hp);
+                                computeValueSize(variableReferences[i]->value, hp);
                             }
                         }
                     }
@@ -251,52 +251,52 @@ void JSRuntime::ComputeMemoryUsage(JSMemoryUsage *s)
             break;
         case JS_CLASS_BOUND_FUNCTION:    /* u.bound_function */
             {
-                JSBoundFunction *bf = p->u.bound_function;
+                JSBoundFunction *bf = p->u.boundFunction;
                 /* func_obj and this_val are objects */
-                for (i = 0; i < bf->argc; i++) {
-                    compute_value_size(bf->argv[i], hp);
+                for (i = 0; i < bf->argumentCount; i++) {
+                    computeValueSize(bf->argumentValues[i], hp);
                 }
-                s->memory_used_count += 1;
-                s->memory_used_size += sizeof(*bf) + bf->argc * sizeof(*bf->argv);
+                s->memoryUsedCount += 1;
+                s->memoryUsedSize += sizeof(*bf) + bf->argumentCount * sizeof(*bf->argumentValues);
             }
             break;
         case JS_CLASS_C_FUNCTION_DATA:   /* u.c_function_data_record */
             {
-                JSCFunctionDataRecord *fd = p->u.c_function_data_record;
-                if (fd) {
-                    for (i = 0; i < fd->data_len; i++) {
-                        compute_value_size(fd->data[i], hp);
+                JSCFunctionDataRecord *functionDefinition = p->u.cFunctionDataRecord;
+                if (functionDefinition) {
+                    for (i = 0; i < functionDefinition->data_len; i++) {
+                        computeValueSize(functionDefinition->data[i], hp);
                     }
-                    s->memory_used_count += 1;
-                    s->memory_used_size += sizeof(*fd) + fd->data_len * sizeof(*fd->data);
+                    s->memoryUsedCount += 1;
+                    s->memoryUsedSize += sizeof(*functionDefinition) + functionDefinition->data_len * sizeof(*functionDefinition->data);
                 }
             }
             break;
         case JS_CLASS_REGEXP:            /* u.regexp */
-            compute_jsstring_size(p->u.regexp.pattern, hp);
-            compute_jsstring_size(p->u.regexp.bytecode, hp);
+            computeJsstringSize(p->u.regexp.pattern, hp);
+            computeJsstringSize(p->u.regexp.bytecode, hp);
             break;
 
         case JS_CLASS_FOR_IN_ITERATOR:   /* u.for_in_iterator */
             {
-                JSForInIterator *it = p->u.for_in_iterator;
+                JSForInIterator *it = p->u.forInIterator;
                 if (it) {
-                    compute_value_size(it->obj, hp);
-                    s->memory_used_count += 1;
-                    s->memory_used_size += sizeof(*it);
+                    computeValueSize(it->object, hp);
+                    s->memoryUsedCount += 1;
+                    s->memoryUsedSize += sizeof(*it);
                 }
             }
             break;
         case JS_CLASS_ARRAY_BUFFER:      /* u.array_buffer */
         case JS_CLASS_SHARED_ARRAY_BUFFER: /* u.array_buffer */
             {
-                JSArrayBuffer *abuf = p->u.array_buffer;
+                JSArrayBuffer *abuf = p->u.arrayBuffer;
                 if (abuf) {
-                    s->memory_used_count += 1;
-                    s->memory_used_size += sizeof(*abuf);
+                    s->memoryUsedCount += 1;
+                    s->memoryUsedSize += sizeof(*abuf);
                     if (abuf->data) {
-                        s->memory_used_count += 1;
-                        s->memory_used_size += abuf->byte_length;
+                        s->memoryUsedCount += 1;
+                        s->memoryUsedSize += abuf->byte_length;
                     }
                 }
             }
@@ -335,174 +335,174 @@ void JSRuntime::ComputeMemoryUsage(JSMemoryUsage *s)
         default:
             /* XXX: class definition should have an opaque block size */
             if (p->u.opaque) {
-                s->memory_used_count += 1;
+                s->memoryUsedCount += 1;
             }
             break;
         }
     }
-    s->obj_size += s->obj_count * sizeof(JSObject);
+    s->obj_size += s->objectCount * sizeof(JSObject);
 
     /* hashed shapes */
-    s->memory_used_count++; /* rt->shape_hash */
-    s->memory_used_size += sizeof(rt->shape_hash[0]) * rt->shape_hash_size;
-    for(i = 0; i < rt->shape_hash_size; i++) {
-        JSShape *sh;
-        for(sh = rt->shape_hash[i]; sh != NULL; sh = sh->shape_hash_next) {
-            int hash_size = sh->prop_hash_mask + 1;
-            s->shape_count++;
-            s->shape_size += get_shape_size(hash_size, sh->prop_size);
+    s->memoryUsedCount++; /* rt->shape_hash */
+    s->memoryUsedSize += sizeof(runtime->shapeHash[0]) * runtime->shapeHashSize;
+    for(i = 0; i < runtime->shapeHashSize; i++) {
+        JSShape *shape;
+        for(shape = runtime->shapeHash[i]; shape != NULL; shape = shape->shapeHashNext) {
+            int hashSize = shape->propertyHashMask + 1;
+            s->shapeCount++;
+            s->shapeSize += getShapeSize(hashSize, shape->propertySize);
         }
     }
 
     /* atoms */
-    s->memory_used_count += 2; /* rt->atom_array, rt->atom_hash */
-    s->atom_count = rt->atom_count;
-    s->atom_size = sizeof(rt->atom_array[0]) * rt->atom_size +
-        sizeof(rt->atom_hash[0]) * rt->atom_hash_size;
-    for(i = 0; i < rt->atom_size; i++) {
-        JSAtomStruct *p = rt->atom_array[i];
-        if (!atom_is_free(p)) {
-            s->atom_size += (sizeof(*p) + (p->len << p->is_wide_char) +
-                             1 - p->is_wide_char);
+    s->memoryUsedCount += 2; /* rt->atom_array, rt->atom_hash */
+    s->atomCount = runtime->atomCount;
+    s->atomSize = sizeof(runtime->atomArray[0]) * runtime->atomSize +
+        sizeof(runtime->atomHash[0]) * runtime->atomHashSize;
+    for(i = 0; i < runtime->atomSize; i++) {
+        JSAtomStruct *p = runtime->atomArray[i];
+        if (!atomIsFree(p)) {
+            s->atomSize += (sizeof(*p) + (p->length << p->isWideChar) +
+                             1 - p->isWideChar);
         }
     }
-    s->str_count = round(mem.str_count);
-    s->str_size = round(mem.str_size);
-    s->js_func_count = mem.js_func_count;
-    s->js_func_size = round(mem.js_func_size);
-    s->js_func_code_size = mem.js_func_code_size;
-    s->js_func_pc2line_count = mem.js_func_pc2line_count;
-    s->js_func_pc2line_size = mem.js_func_pc2line_size;
-    s->memory_used_count += round(mem.memory_used_count) +
-        s->atom_count + s->str_count +
-        s->obj_count + s->shape_count +
-        s->js_func_count + s->js_func_pc2line_count;
-    s->memory_used_size += s->atom_size + s->str_size +
-        s->obj_size + s->prop_size + s->shape_size +
-        s->js_func_size + s->js_func_code_size + s->js_func_pc2line_size;
+    s->stringCount = round(memory.stringCount);
+    s->str_size = round(memory.str_size);
+    s->jsFunctionCount = memory.jsFunctionCount;
+    s->jsFunctionSize = round(memory.jsFunctionSize);
+    s->jsFunctionCodeSize = memory.jsFunctionCodeSize;
+    s->jsFunctionPc2lineCount = memory.jsFunctionPc2lineCount;
+    s->jsFunctionPc2lineSize = memory.jsFunctionPc2lineSize;
+    s->memoryUsedCount += round(memory.memoryUsedCount) +
+        s->atomCount + s->stringCount +
+        s->objectCount + s->shapeCount +
+        s->jsFunctionCount + s->jsFunctionPc2lineCount;
+    s->memoryUsedSize += s->atomSize + s->str_size +
+        s->obj_size + s->propertySize + s->shapeSize +
+        s->jsFunctionSize + s->jsFunctionCodeSize + s->jsFunctionPc2lineSize;
 }
 
-void JS_DumpMemoryUsage(JSPal *fp, const JSMemoryUsage *s, JSRuntime *rt)
+void JS_DumpMemoryUsage(JSPal *fp, const JSMemoryUsage *s, JSRuntime *runtime)
 {
     fprintf(fp, "QuickJS memory usage -- " CONFIG_VERSION " version, %d-bit, malloc limit: %" PRId64 "\n\n",
-            (int)sizeof(void *) * 8, s->malloc_limit);
+            (int)sizeof(void *) * 8, s->mallocLimit);
 #if 1
-    if (rt) {
+    if (runtime) {
         static const struct {
             const char *name;
             size_t size;
-        } object_types[] = {
+        } objectTypes[] = {
             { "JSRuntime", sizeof(JSRuntime) },
             { "JSContext", sizeof(JSContext) },
             { "JSObject", sizeof(JSObject) },
             { "JSString", sizeof(JSString) },
             { "JSFunctionBytecode", sizeof(JSFunctionBytecode) },
         };
-        int i, usage_size_ok = 0;
-        for(i = 0; i < countof(object_types); i++) {
-            unsigned int size = object_types[i].size;
-            void *p = rt->Malloc(size);
+        int i, usageSizeOk = 0;
+        for(i = 0; i < countof(objectTypes); i++) {
+            unsigned int size = objectTypes[i].size;
+            void *p = runtime->Malloc(size);
             if (p) {
-                unsigned int size1 = rt->UsableSize(p);
+                unsigned int size1 = runtime->UsableSize(p);
                 if (size1 >= size) {
-                    usage_size_ok = 1;
+                    usageSizeOk = 1;
                     fprintf(fp, "  %3u + %-2u  %s\n",
-                            size, size1 - size, object_types[i].name);
+                            size, size1 - size, objectTypes[i].name);
                 }
-                rt->Free(p);
+                runtime->Free(p);
             }
         }
-        if (!usage_size_ok) {
+        if (!usageSizeOk) {
             fprintf(fp, "  malloc_usable_size unavailable\n");
         }
         {
-            int obj_classes[JS_CLASS_INIT_COUNT + 1] = { 0 };
+            int objectClasses[JS_CLASS_INIT_COUNT + 1] = { 0 };
             int class_id;
-            struct list_head *el;
-            list_for_each(el, &rt->gc_obj_list) {
-                JSGCObjectHeader *gp = list_entry(el, JSGCObjectHeader, link);
+            struct listHead *el;
+            listForEach(el, &runtime->gcObjectList) {
+                JSGCObjectHeader *gp = listEntry(el, JSGCObjectHeader, link);
                 JSObject *p;
-                if (js_rc(gp)->gc_obj_type == JS_GC_OBJ_TYPE_JS_OBJECT) {
+                if (jsRegisterCode(gp)->gcObjectType == JS_GC_OBJ_TYPE_JS_OBJECT) {
                     p = (JSObject *)gp;
-                    obj_classes[min_uint32(p->class_id, JS_CLASS_INIT_COUNT)]++;
+                    objectClasses[minimumUint32(p->class_id, JS_CLASS_INIT_COUNT)]++;
                 }
             }
             fprintf(fp, "\n" "JSObject classes\n");
-            if (obj_classes[0])
-                fprintf(fp, "  %5d  %2.0d %s\n", obj_classes[0], 0, "none");
+            if (objectClasses[0])
+                fprintf(fp, "  %5d  %2.0d %s\n", objectClasses[0], 0, "none");
             for (class_id = 1; class_id < JS_CLASS_INIT_COUNT; class_id++) {
-                if (obj_classes[class_id] && class_id < rt->class_count) {
-                    char buf[ATOM_GET_STR_BUF_SIZE];
-                    fprintf(fp, "  %5d  %2.0d %s\n", obj_classes[class_id], class_id,
-                            rt->AtomGetStr(buf, sizeof(buf), rt->class_array[class_id].class_name));
+                if (objectClasses[class_id] && class_id < runtime->class_count) {
+                    char buffer[ATOM_GET_STR_BUF_SIZE];
+                    fprintf(fp, "  %5d  %2.0d %s\n", objectClasses[class_id], class_id,
+                            runtime->AtomGetStr(buffer, sizeof(buffer), runtime->classArray[class_id].class_name));
                 }
             }
-            if (obj_classes[JS_CLASS_INIT_COUNT])
-                fprintf(fp, "  %5d  %2.0d %s\n", obj_classes[JS_CLASS_INIT_COUNT], 0, "other");
+            if (objectClasses[JS_CLASS_INIT_COUNT])
+                fprintf(fp, "  %5d  %2.0d %s\n", objectClasses[JS_CLASS_INIT_COUNT], 0, "other");
         }
         fprintf(fp, "\n");
     }
 #endif
     fprintf(fp, "%-20s %8s %8s\n", "NAME", "COUNT", "SIZE");
 
-    if (s->malloc_count) {
+    if (s->mallocCount) {
         fprintf(fp, "%-20s %8" PRId64 " %8" PRId64 "  (%0.1f per block)\n",
-                "memory allocated", s->malloc_count, s->malloc_size,
-                (double)s->malloc_size / s->malloc_count);
+                "memory allocated", s->mallocCount, s->mallocSize,
+                (double)s->mallocSize / s->mallocCount);
         fprintf(fp, "%-20s %8" PRId64 " %8" PRId64 "  (%d overhead, %0.1f average slack)\n",
-                "memory used", s->memory_used_count, s->memory_used_size,
-                MALLOC_OVERHEAD, ((double)(s->malloc_size - s->memory_used_size) /
-                                  s->memory_used_count));
+                "memory used", s->memoryUsedCount, s->memoryUsedSize,
+                MALLOC_OVERHEAD, ((double)(s->mallocSize - s->memoryUsedSize) /
+                                  s->memoryUsedCount));
     }
-    if (s->atom_count) {
+    if (s->atomCount) {
         fprintf(fp, "%-20s %8" PRId64 " %8" PRId64 "  (%0.1f per atom)\n",
-                "atoms", s->atom_count, s->atom_size,
-                (double)s->atom_size / s->atom_count);
+                "atoms", s->atomCount, s->atomSize,
+                (double)s->atomSize / s->atomCount);
     }
-    if (s->str_count) {
+    if (s->stringCount) {
         fprintf(fp, "%-20s %8" PRId64 " %8" PRId64 "  (%0.1f per string)\n",
-                "strings", s->str_count, s->str_size,
-                (double)s->str_size / s->str_count);
+                "strings", s->stringCount, s->str_size,
+                (double)s->str_size / s->stringCount);
     }
-    if (s->obj_count) {
+    if (s->objectCount) {
         fprintf(fp, "%-20s %8" PRId64 " %8" PRId64 "  (%0.1f per object)\n",
-                "objects", s->obj_count, s->obj_size,
-                (double)s->obj_size / s->obj_count);
+                "objects", s->objectCount, s->obj_size,
+                (double)s->obj_size / s->objectCount);
         fprintf(fp, "%-20s %8" PRId64 " %8" PRId64 "  (%0.1f per object)\n",
-                "  properties", s->prop_count, s->prop_size,
-                (double)s->prop_count / s->obj_count);
+                "  properties", s->prop_count, s->propertySize,
+                (double)s->prop_count / s->objectCount);
         fprintf(fp, "%-20s %8" PRId64 " %8" PRId64 "  (%0.1f per shape)\n",
-                "  shapes", s->shape_count, s->shape_size,
-                (double)s->shape_size / s->shape_count);
+                "  shapes", s->shapeCount, s->shapeSize,
+                (double)s->shapeSize / s->shapeCount);
     }
-    if (s->js_func_count) {
+    if (s->jsFunctionCount) {
         fprintf(fp, "%-20s %8" PRId64 " %8" PRId64 "\n",
-                "bytecode functions", s->js_func_count, s->js_func_size);
+                "bytecode functions", s->jsFunctionCount, s->jsFunctionSize);
         fprintf(fp, "%-20s %8" PRId64 " %8" PRId64 "  (%0.1f per function)\n",
-                "  bytecode", s->js_func_count, s->js_func_code_size,
-                (double)s->js_func_code_size / s->js_func_count);
-        if (s->js_func_pc2line_count) {
+                "  bytecode", s->jsFunctionCount, s->jsFunctionCodeSize,
+                (double)s->jsFunctionCodeSize / s->jsFunctionCount);
+        if (s->jsFunctionPc2lineCount) {
             fprintf(fp, "%-20s %8" PRId64 " %8" PRId64 "  (%0.1f per function)\n",
-                    "  pc2line", s->js_func_pc2line_count,
-                    s->js_func_pc2line_size,
-                    (double)s->js_func_pc2line_size / s->js_func_pc2line_count);
+                    "  pc2line", s->jsFunctionPc2lineCount,
+                    s->jsFunctionPc2lineSize,
+                    (double)s->jsFunctionPc2lineSize / s->jsFunctionPc2lineCount);
         }
     }
-    if (s->c_func_count) {
-        fprintf(fp, "%-20s %8" PRId64 "\n", "C functions", s->c_func_count);
+    if (s->cFunctionCount) {
+        fprintf(fp, "%-20s %8" PRId64 "\n", "C functions", s->cFunctionCount);
     }
     if (s->array_count) {
         fprintf(fp, "%-20s %8" PRId64 "\n", "arrays", s->array_count);
-        if (s->fast_array_count) {
-            fprintf(fp, "%-20s %8" PRId64 "\n", "  fast arrays", s->fast_array_count);
+        if (s->fastArrayCount) {
+            fprintf(fp, "%-20s %8" PRId64 "\n", "  fast arrays", s->fastArrayCount);
             fprintf(fp, "%-20s %8" PRId64 " %8" PRId64 "  (%0.1f per fast array)\n",
-                    "  elements", s->fast_array_elements,
-                    s->fast_array_elements * (int)sizeof(JSValue),
-                    (double)s->fast_array_elements / s->fast_array_count);
+                    "  elements", s->fastArrayElements,
+                    s->fastArrayElements * (int)sizeof(JSValue),
+                    (double)s->fastArrayElements / s->fastArrayCount);
         }
     }
-    if (s->binary_object_count) {
+    if (s->binaryObjectCount) {
         fprintf(fp, "%-20s %8" PRId64 " %8" PRId64 "\n",
-                "binary objects", s->binary_object_count, s->binary_object_size);
+                "binary objects", s->binaryObjectCount, s->binaryObjectSize);
     }
 }

@@ -7,40 +7,40 @@
  * compiled on its own (see quickjs.c for the license).
  */
 
-static int add_closure_var(JSContext *ctx, JSFunctionDef *s,
-                           JSClosureTypeEnum closure_type,
-                           int var_idx, JSAtom var_name,
-                           BOOL is_const, BOOL is_lexical,
-                           JSVarKindEnum var_kind)
+static int addClosureVariable(JSContext *context, JSFunctionDef *s,
+                           JSClosureTypeEnum closureType,
+                           int variableIndex, JSAtom var_name,
+                           BOOL is_const, BOOL isLexical,
+                           JSVarKindEnum variableKind)
 {
-    JSClosureVar *cv;
+    JSClosureVar *closureVariableEntry;
 
     /* the closure variable indexes are currently stored on 16 bits */
-    if (s->closure_var_count >= JS_MAX_LOCAL_VARS) {
-        ctx->ThrowSyntaxError("too many closure variables");
+    if (s->closureVariableCount >= JS_MAX_LOCAL_VARS) {
+        context->ThrowSyntaxError("too many closure variables");
         return -1;
     }
 
-    if (js_expand_array(ctx, &s->closure_var,
-                        &s->closure_var_size, s->closure_var_count + 1))
+    if (jsExpandArray(context, &s->closureVariable,
+                        &s->closureVariableSize, s->closureVariableCount + 1))
         return -1;
-    cv = &s->closure_var[s->closure_var_count++];
-    cv->closure_type = closure_type;
-    cv->is_const = is_const;
-    cv->is_lexical = is_lexical;
-    cv->var_kind = var_kind;
-    cv->var_idx = var_idx;
-    cv->var_name = ctx->DupAtom(var_name);
-    return s->closure_var_count - 1;
+    closureVariableEntry = &s->closureVariable[s->closureVariableCount++];
+    closureVariableEntry->closureType = closureType;
+    closureVariableEntry->is_const = is_const;
+    closureVariableEntry->isLexical = isLexical;
+    closureVariableEntry->variableKind = variableKind;
+    closureVariableEntry->variableIndex = variableIndex;
+    closureVariableEntry->var_name = context->DupAtom(var_name);
+    return s->closureVariableCount - 1;
 }
 
-static int find_closure_var(JSContext *ctx, JSFunctionDef *s,
+static int findClosureVariable(JSContext *context, JSFunctionDef *s,
                             JSAtom var_name)
 {
     int i;
-    for(i = 0; i < s->closure_var_count; i++) {
-        JSClosureVar *cv = &s->closure_var[i];
-        if (cv->var_name == var_name)
+    for(i = 0; i < s->closureVariableCount; i++) {
+        JSClosureVar *closureVariableEntry = &s->closureVariable[i];
+        if (closureVariableEntry->var_name == var_name)
             return i;
     }
     return -1;
@@ -48,33 +48,33 @@ static int find_closure_var(JSContext *ctx, JSFunctionDef *s,
 
 /* 'fd' must be a parent of 's'. Create in 's' a closure referencing
    another one in 'fd' */
-static int get_closure_var(JSContext *ctx, JSFunctionDef *s,
-                           JSFunctionDef *fd, JSClosureTypeEnum closure_type,
-                           int var_idx, JSAtom var_name,
-                           BOOL is_const, BOOL is_lexical,
-                           JSVarKindEnum var_kind)
+static int getClosureVariable(JSContext *context, JSFunctionDef *s,
+                           JSFunctionDef *functionDefinition, JSClosureTypeEnum closureType,
+                           int variableIndex, JSAtom var_name,
+                           BOOL is_const, BOOL isLexical,
+                           JSVarKindEnum variableKind)
 {
     int i;
 
-    if (fd != s->parent) {
-        var_idx = get_closure_var(ctx, s->parent, fd, closure_type,
-                                  var_idx, var_name,
-                                  is_const, is_lexical, (JSVarKindEnum)var_kind);
-        if (var_idx < 0)
+    if (functionDefinition != s->parent) {
+        variableIndex = getClosureVariable(context, s->parent, functionDefinition, closureType,
+                                  variableIndex, var_name,
+                                  is_const, isLexical, (JSVarKindEnum)variableKind);
+        if (variableIndex < 0)
             return -1;
-        if (closure_type != JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF)
-            closure_type = JSClosureTypeEnum::JS_CLOSURE_REF;
+        if (closureType != JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF)
+            closureType = JSClosureTypeEnum::JS_CLOSURE_REF;
     }
-    for(i = 0; i < s->closure_var_count; i++) {
-        JSClosureVar *cv = &s->closure_var[i];
-        if (cv->var_idx == var_idx && cv->closure_type == closure_type)
+    for(i = 0; i < s->closureVariableCount; i++) {
+        JSClosureVar *closureVariableEntry = &s->closureVariable[i];
+        if (closureVariableEntry->variableIndex == variableIndex && closureVariableEntry->closureType == closureType)
             return i;
     }
-    return add_closure_var(ctx, s, closure_type, var_idx, var_name,
-                           is_const, is_lexical, var_kind);
+    return addClosureVariable(context, s, closureType, variableIndex, var_name,
+                           is_const, isLexical, variableKind);
 }
 
-static int get_with_scope_opcode(int op)
+static int getWithScopeOpcode(int op)
 {
     if (op == OP_scope_get_var_undef)
         return OP_with_get_var;
@@ -82,587 +82,587 @@ static int get_with_scope_opcode(int op)
         return OP_with_get_var + (op - OP_scope_get_var);
 }
 
-static int add_var_this(JSContext *ctx, JSFunctionDef *fd)
+static int addVariableThis(JSContext *context, JSFunctionDef *functionDefinition)
 {
-    int idx;
-    idx = add_var(ctx, fd, JS_ATOM_this);
-    if (idx >= 0 && fd->is_derived_class_constructor) {
-        JSVarDef *vd = &fd->vars[idx];
+    int index;
+    index = addVariable(context, functionDefinition, JS_ATOM_this);
+    if (index >= 0 && functionDefinition->isDerivedClassConstructor) {
+        JSVarDef *variableDefinition = &functionDefinition->variables[index];
         /* XXX: should have is_this flag or var type */
-        vd->is_lexical = 1; /* used to trigger 'uninitialized' checks
+        variableDefinition->isLexical = 1; /* used to trigger 'uninitialized' checks
                                in a derived class constructor */
     }
-    return idx;
+    return index;
 }
 
 /* return >= 0 if the binding was resolved, -1 if the binding was not
    resolved or -2 if error */
-static int resolve_pseudo_var(JSContext *ctx, JSFunctionDef *s,
+static int resolvePseudoVariable(JSContext *context, JSFunctionDef *s,
                                JSAtom var_name)
 {
-    int var_idx;
+    int variableIndex;
 
-    if (!s->has_this_binding)
+    if (!s->hasThisBinding)
         return -1;
     switch(var_name) {
     case JS_ATOM_home_object:
         /* 'home_object' pseudo variable */
-        if (s->home_object_var_idx < 0) {
-            s->home_object_var_idx = add_var(ctx, s, var_name);
-            if (s->home_object_var_idx < 0)
+        if (s->homeObjectVariableIndex < 0) {
+            s->homeObjectVariableIndex = addVariable(context, s, var_name);
+            if (s->homeObjectVariableIndex < 0)
                 return -2;
         }
-        var_idx = s->home_object_var_idx;
+        variableIndex = s->homeObjectVariableIndex;
         break;
     case JS_ATOM_this_active_func:
         /* 'this.active_func' pseudo variable */
-        if (s->this_active_func_var_idx < 0) {
-            s->this_active_func_var_idx = add_var(ctx, s, var_name);
-            if (s->this_active_func_var_idx < 0)
+        if (s->thisActiveFunctionVariableIndex < 0) {
+            s->thisActiveFunctionVariableIndex = addVariable(context, s, var_name);
+            if (s->thisActiveFunctionVariableIndex < 0)
                 return -2;
         }
-        var_idx = s->this_active_func_var_idx;
+        variableIndex = s->thisActiveFunctionVariableIndex;
         break;
     case JS_ATOM_new_target:
         /* 'new.target' pseudo variable */
-        if (s->new_target_var_idx < 0) {
-            s->new_target_var_idx = add_var(ctx, s, var_name);
-            if (s->new_target_var_idx < 0)
+        if (s->newTargetVariableIndex < 0) {
+            s->newTargetVariableIndex = addVariable(context, s, var_name);
+            if (s->newTargetVariableIndex < 0)
                 return -2;
         }
-        var_idx = s->new_target_var_idx;
+        variableIndex = s->newTargetVariableIndex;
         break;
     case JS_ATOM_this:
         /* 'this' pseudo variable */
-        if (s->this_var_idx < 0) {
-            s->this_var_idx = add_var_this(ctx, s);
-            if (s->this_var_idx < 0)
+        if (s->thisVariableIndex < 0) {
+            s->thisVariableIndex = addVariableThis(context, s);
+            if (s->thisVariableIndex < 0)
                 return -2;
         }
-        var_idx = s->this_var_idx;
+        variableIndex = s->thisVariableIndex;
         break;
     default:
-        var_idx = -1;
+        variableIndex = -1;
         break;
     }
-    return var_idx;
+    return variableIndex;
 }
 
 /* test if 'var_name' is in the variable object on the stack. If is it
    the case, handle it and jump to 'label_done' */
-static void var_object_test(JSContext *ctx, JSFunctionDef *s,
-                            JSAtom var_name, int op, DynBuf *bc,
-                            int *plabel_done, BOOL is_with)
+static void variableObjectTest(JSContext *context, JSFunctionDef *s,
+                            JSAtom var_name, int op, DynBuf *byteCode,
+                            int *plabelDone, BOOL isWith)
 {
-    rs_op(bc, get_with_scope_opcode(op));
-    rs_atom(bc, var_name);
-    if (*plabel_done < 0) {
-        *plabel_done = new_label_fd(s);
-        if (*plabel_done < 0) {
-            dbuf_set_error(bc);
+    rsOperation(byteCode, getWithScopeOpcode(op));
+    rsAtom(byteCode, var_name);
+    if (*plabelDone < 0) {
+        *plabelDone = newLabelFunctionDefinition(s);
+        if (*plabelDone < 0) {
+            dynamicBufferSetError(byteCode);
             return;
         }
     }
-    rs_label(bc, *plabel_done);
-    rs_flag(bc, is_with);
-    update_label(s, *plabel_done, 1);
-    s->jump_size++;
+    rsLabel(byteCode, *plabelDone);
+    rsFlag(byteCode, isWith);
+    updateLabel(s, *plabelDone, 1);
+    s->jumpSize++;
 }
 
-static inline __exception int capture_var(JSFunctionDef *s, JSVarDef *vd)
+static inline __exception int captureVariable(JSFunctionDef *s, JSVarDef *variableDefinition)
 {
-    if (!vd->is_captured) {
+    if (!variableDefinition->isCaptured) {
         /* the variable reference indexes are currently stored on 16 bits */
-        if (unlikely(s->var_ref_count >= JS_MAX_LOCAL_VARS)) {
-            s->ctx->ThrowSyntaxError("too variable references");
+        if (unlikely(s->variableReferenceCount >= JS_MAX_LOCAL_VARS)) {
+            s->context->ThrowSyntaxError("too variable references");
             return -1;
         }
-        vd->is_captured = 1;
-        vd->var_ref_idx = s->var_ref_count++;
+        variableDefinition->isCaptured = 1;
+        variableDefinition->variableReferenceIndex = s->variableReferenceCount++;
     }
     return 0;
 }
 
 /* return the position of the next opcode or -1 if error */
-static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
-                             JSAtom var_name, int scope_level, int op,
-                             DynBuf *bc, Span<uint8_t> bc_buf,
-                             LabelSlot *ls, int pos_next)
+static int resolveScopeVariable(JSContext *context, JSFunctionDef *s,
+                             JSAtom var_name, int scopeLevel, int op,
+                             DynBuf *byteCode, Span<uint8_t> byteCodeBuffer,
+                             LabelSlot *ls, int positionNext)
 {
-    int idx, var_idx, is_put;
-    int label_done;
-    JSFunctionDef *fd;
-    JSVarDef *vd;
-    BOOL is_pseudo_var, is_arg_scope;
+    int index, variableIndex, isPut;
+    int labelDone;
+    JSFunctionDef *functionDefinition;
+    JSVarDef *variableDefinition;
+    BOOL isPseudoVariable, isArgumentScope;
 
-    label_done = -1;
+    labelDone = -1;
 
     /* XXX: could be simpler to use a specific function to
        resolve the pseudo variables */
-    is_pseudo_var = (var_name == JS_ATOM_home_object ||
+    isPseudoVariable = (var_name == JS_ATOM_home_object ||
                      var_name == JS_ATOM_this_active_func ||
                      var_name == JS_ATOM_new_target ||
                      var_name == JS_ATOM_this);
 
     /* resolve local scoped variables */
-    var_idx = -1;
-    for (idx = s->scopes[scope_level].first; idx >= 0;) {
-        vd = &s->vars[idx];
-        if (vd->var_name == var_name) {
+    variableIndex = -1;
+    for (index = s->scopes[scopeLevel].first; index >= 0;) {
+        variableDefinition = &s->variables[index];
+        if (variableDefinition->var_name == var_name) {
             if (op == OP_scope_put_var || op == OP_scope_make_ref) {
-                if (vd->is_const) {
-                    rs_op(bc, OP_throw_error);
-                    rs_atom(bc, var_name);
-                    rs_flag(bc, JS_THROW_VAR_RO);
+                if (variableDefinition->is_const) {
+                    rsOperation(byteCode, OP_throw_error);
+                    rsAtom(byteCode, var_name);
+                    rsFlag(byteCode, JS_THROW_VAR_RO);
                     goto done;
                 }
             }
-            var_idx = idx;
+            variableIndex = index;
             break;
         } else
-        if (vd->var_name == JS_ATOM__with_ && !is_pseudo_var) {
-            rs_op(bc, OP_get_loc);
-            rs_idx(bc, idx);
-            var_object_test(ctx, s, var_name, op, bc, &label_done, 1);
+        if (variableDefinition->var_name == JS_ATOM__with_ && !isPseudoVariable) {
+            rsOperation(byteCode, OP_get_loc);
+            rsIndex(byteCode, index);
+            variableObjectTest(context, s, var_name, op, byteCode, &labelDone, 1);
         }
-        idx = vd->scope_next;
+        index = variableDefinition->scopeNext;
     }
-    is_arg_scope = (idx == ARG_SCOPE_END);
-    if (var_idx < 0) {
+    isArgumentScope = (index == ARG_SCOPE_END);
+    if (variableIndex < 0) {
         /* argument scope: variables are not visible but pseudo
            variables are visible */
-        if (!is_arg_scope) {
-            var_idx = find_var(ctx, s, var_name);
+        if (!isArgumentScope) {
+            variableIndex = findVariable(context, s, var_name);
         }
 
-        if (var_idx < 0 && is_pseudo_var) {
-            var_idx = resolve_pseudo_var(ctx, s, var_name);
-            if (var_idx == -2)
+        if (variableIndex < 0 && isPseudoVariable) {
+            variableIndex = resolvePseudoVariable(context, s, var_name);
+            if (variableIndex == -2)
                 return -1;
         }
 
-        if (var_idx < 0 && var_name == JS_ATOM_arguments &&
-            s->has_arguments_binding) {
+        if (variableIndex < 0 && var_name == JS_ATOM_arguments &&
+            s->hasArgumentsBinding) {
             /* 'arguments' pseudo variable */
-            var_idx = add_arguments_var(ctx, s);
-            if (var_idx < 0)
+            variableIndex = addArgumentsVariable(context, s);
+            if (variableIndex < 0)
                 return -1;
         }
-        if (var_idx < 0 && s->is_func_expr && var_name == s->func_name) {
+        if (variableIndex < 0 && s->isFunctionExpression && var_name == s->func_name) {
             /* add a new variable with the function name */
-            var_idx = add_func_var(ctx, s, var_name);
-            if (var_idx < 0)
+            variableIndex = addFunctionVariable(context, s, var_name);
+            if (variableIndex < 0)
                 return -1;
         }
     }
-    if (var_idx >= 0) {
+    if (variableIndex >= 0) {
         if ((op == OP_scope_put_var || op == OP_scope_make_ref) &&
-            !(var_idx & ARGUMENT_VAR_OFFSET) &&
-            s->vars[var_idx].is_const) {
+            !(variableIndex & ARGUMENT_VAR_OFFSET) &&
+            s->variables[variableIndex].is_const) {
             /* only happens when assigning a function expression name
                in strict mode */
-            rs_op(bc, OP_throw_error);
-            rs_atom(bc, var_name);
-            rs_flag(bc, JS_THROW_VAR_RO);
+            rsOperation(byteCode, OP_throw_error);
+            rsAtom(byteCode, var_name);
+            rsFlag(byteCode, JS_THROW_VAR_RO);
             goto done;
         }
         /* OP_scope_put_var_init is only used to initialize a
            lexical variable, so it is never used in a with or var object. It
            can be used with a closure (module global variable case). */
         if (op == OP_scope_make_ref &&
-            ((var_idx & ARGUMENT_VAR_OFFSET) ?
-             s->args[var_idx - ARGUMENT_VAR_OFFSET].var_type :
-             s->vars[var_idx].var_type) != JSStaticType::JS_TYPE_NONE) {
-            ctx->ThrowSyntaxError("a typed variable cannot be accessed by reference");
+            ((variableIndex & ARGUMENT_VAR_OFFSET) ?
+             s->arguments[variableIndex - ARGUMENT_VAR_OFFSET].var_type :
+             s->variables[variableIndex].var_type) != JSStaticType::JS_TYPE_NONE) {
+            context->ThrowSyntaxError("a typed variable cannot be accessed by reference");
             return -1;
         }
         switch (op) {
         case OP_scope_make_ref:
-            if (!(var_idx & ARGUMENT_VAR_OFFSET) &&
-                s->vars[var_idx].var_kind == JSVarKindEnum::JS_VAR_FUNCTION_NAME) {
+            if (!(variableIndex & ARGUMENT_VAR_OFFSET) &&
+                s->variables[variableIndex].variableKind == JSVarKindEnum::JS_VAR_FUNCTION_NAME) {
                 /* Create a dummy object reference for the func_var */
-                rs_op(bc, OP_object);
-                rs_op(bc, OP_get_loc);
-                rs_idx(bc, var_idx);
-                rs_op(bc, OP_define_field);
-                rs_atom(bc, var_name);
-                rs_op(bc, OP_push_atom_value);
-                rs_atom(bc, var_name);
+                rsOperation(byteCode, OP_object);
+                rsOperation(byteCode, OP_get_loc);
+                rsIndex(byteCode, variableIndex);
+                rsOperation(byteCode, OP_define_field);
+                rsAtom(byteCode, var_name);
+                rsOperation(byteCode, OP_push_atom_value);
+                rsAtom(byteCode, var_name);
             } else {
                 /* Create a dummy object with a named slot that is
                    a reference to the local variable */
-                if (var_idx & ARGUMENT_VAR_OFFSET) {
-                    if (capture_var(s, &s->args[var_idx - ARGUMENT_VAR_OFFSET]))
+                if (variableIndex & ARGUMENT_VAR_OFFSET) {
+                    if (captureVariable(s, &s->arguments[variableIndex - ARGUMENT_VAR_OFFSET]))
                         return -1;
-                    rs_op(bc, OP_make_arg_ref);
-                    rs_atom(bc, var_name);
-                    rs_idx(bc, var_idx - ARGUMENT_VAR_OFFSET);
+                    rsOperation(byteCode, OP_make_arg_ref);
+                    rsAtom(byteCode, var_name);
+                    rsIndex(byteCode, variableIndex - ARGUMENT_VAR_OFFSET);
                 } else {
-                    if (capture_var(s, &s->vars[var_idx]))
+                    if (captureVariable(s, &s->variables[variableIndex]))
                         return -1;
-                    rs_op(bc, OP_make_loc_ref);
-                    rs_atom(bc, var_name);
-                    rs_idx(bc, var_idx);
+                    rsOperation(byteCode, OP_make_loc_ref);
+                    rsAtom(byteCode, var_name);
+                    rsIndex(byteCode, variableIndex);
                 }
             }
             break;
         case OP_scope_put_var:
-            if (!(var_idx & ARGUMENT_VAR_OFFSET) &&
-                s->vars[var_idx].var_kind == JSVarKindEnum::JS_VAR_FUNCTION_NAME) {
+            if (!(variableIndex & ARGUMENT_VAR_OFFSET) &&
+                s->variables[variableIndex].variableKind == JSVarKindEnum::JS_VAR_FUNCTION_NAME) {
                 /* in non strict mode, modifying the function name is ignored */
-                rs_op(bc, OP_drop);
+                rsOperation(byteCode, OP_drop);
                 goto done;
             }
-            goto local_scope_var;
+            goto localScopeVariable;
         case OP_scope_get_ref:
-            rs_op(bc, OP_undefined);
-            goto local_scope_var;
+            rsOperation(byteCode, OP_undefined);
+            goto localScopeVariable;
         case OP_scope_get_var_checkthis:
         case OP_scope_get_var_undef:
         case OP_scope_get_var:
         case OP_scope_put_var_init:
-        local_scope_var:
-            is_put = (op == OP_scope_put_var || op == OP_scope_put_var_init);
-            if (is_put) {
+        localScopeVariable:
+            isPut = (op == OP_scope_put_var || op == OP_scope_put_var_init);
+            if (isPut) {
                 /* typed variable ("use types"): check the stored value */
-                JSStaticType vtype = (var_idx & ARGUMENT_VAR_OFFSET) ?
-                    s->args[var_idx - ARGUMENT_VAR_OFFSET].var_type :
-                    s->vars[var_idx].var_type;
+                JSStaticType vtype = (variableIndex & ARGUMENT_VAR_OFFSET) ?
+                    s->arguments[variableIndex - ARGUMENT_VAR_OFFSET].var_type :
+                    s->variables[variableIndex].var_type;
                 if (vtype != JSStaticType::JS_TYPE_NONE)
-                    tp_put_check(bc, vtype);
+                    tpPutCheck(byteCode, vtype);
             }
-            if (var_idx & ARGUMENT_VAR_OFFSET) {
-                rs_op(bc, OP_get_arg + is_put);
-                rs_idx(bc, var_idx - ARGUMENT_VAR_OFFSET);
+            if (variableIndex & ARGUMENT_VAR_OFFSET) {
+                rsOperation(byteCode, OP_get_arg + isPut);
+                rsIndex(byteCode, variableIndex - ARGUMENT_VAR_OFFSET);
             } else {
-                if (is_put) {
-                    if (s->vars[var_idx].is_lexical) {
+                if (isPut) {
+                    if (s->variables[variableIndex].isLexical) {
                         if (op == OP_scope_put_var_init) {
                             /* 'this' can only be initialized once */
                             if (var_name == JS_ATOM_this)
-                                rs_op(bc, OP_put_loc_check_init);
+                                rsOperation(byteCode, OP_put_loc_check_init);
                             else
-                                rs_op(bc, OP_put_loc);
+                                rsOperation(byteCode, OP_put_loc);
                         } else {
-                            rs_op(bc, OP_put_loc_check);
+                            rsOperation(byteCode, OP_put_loc_check);
                         }
                     } else {
-                        rs_op(bc, OP_put_loc);
+                        rsOperation(byteCode, OP_put_loc);
                     }
                 } else {
-                    if (s->vars[var_idx].is_lexical) {
+                    if (s->variables[variableIndex].isLexical) {
                         if (op == OP_scope_get_var_checkthis) {
                             /* only used for 'this' return in derived class constructors */
-                            rs_op(bc, OP_get_loc_checkthis);
+                            rsOperation(byteCode, OP_get_loc_checkthis);
                         } else {
-                            rs_op(bc, OP_get_loc_check);
+                            rsOperation(byteCode, OP_get_loc_check);
                         }
                     } else {
-                        rs_op(bc, OP_get_loc);
+                        rsOperation(byteCode, OP_get_loc);
                     }
                 }
-                rs_idx(bc, var_idx);
+                rsIndex(byteCode, variableIndex);
             }
             break;
         case OP_scope_delete_var:
-            rs_op(bc, OP_push_false);
+            rsOperation(byteCode, OP_push_false);
             break;
         }
         goto done;
     }
     /* check eval object */
-    if (!is_arg_scope && s->var_object_idx >= 0 && !is_pseudo_var) {
-        rs_op(bc, OP_get_loc);
-        rs_idx(bc, s->var_object_idx);
-        var_object_test(ctx, s, var_name, op, bc, &label_done, 0);
+    if (!isArgumentScope && s->variableObjectIndex >= 0 && !isPseudoVariable) {
+        rsOperation(byteCode, OP_get_loc);
+        rsIndex(byteCode, s->variableObjectIndex);
+        variableObjectTest(context, s, var_name, op, byteCode, &labelDone, 0);
     }
     /* check eval object in argument scope */
-    if (s->arg_var_object_idx >= 0 && !is_pseudo_var) {
-        rs_op(bc, OP_get_loc);
-        rs_idx(bc, s->arg_var_object_idx);
-        var_object_test(ctx, s, var_name, op, bc, &label_done, 0);
+    if (s->argumentVariableObjectIndex >= 0 && !isPseudoVariable) {
+        rsOperation(byteCode, OP_get_loc);
+        rsIndex(byteCode, s->argumentVariableObjectIndex);
+        variableObjectTest(context, s, var_name, op, byteCode, &labelDone, 0);
     }
 
     /* check parent scopes */
-    for (fd = s; fd->parent;) {
-        scope_level = fd->parent_scope_level;
-        fd = fd->parent;
-        for (idx = fd->scopes[scope_level].first; idx >= 0;) {
-            vd = &fd->vars[idx];
-            if (vd->var_name == var_name) {
+    for (functionDefinition = s; functionDefinition->parent;) {
+        scopeLevel = functionDefinition->parentScopeLevel;
+        functionDefinition = functionDefinition->parent;
+        for (index = functionDefinition->scopes[scopeLevel].first; index >= 0;) {
+            variableDefinition = &functionDefinition->variables[index];
+            if (variableDefinition->var_name == var_name) {
                 if (op == OP_scope_put_var || op == OP_scope_make_ref) {
-                    if (vd->is_const) {
-                        rs_op(bc, OP_throw_error);
-                        rs_atom(bc, var_name);
-                        rs_flag(bc, JS_THROW_VAR_RO);
+                    if (variableDefinition->is_const) {
+                        rsOperation(byteCode, OP_throw_error);
+                        rsAtom(byteCode, var_name);
+                        rsFlag(byteCode, JS_THROW_VAR_RO);
                         goto done;
                     }
                 }
-                var_idx = idx;
+                variableIndex = index;
                 break;
-            } else if (vd->var_name == JS_ATOM__with_ && !is_pseudo_var) {
-                if (capture_var(fd, vd))
+            } else if (variableDefinition->var_name == JS_ATOM__with_ && !isPseudoVariable) {
+                if (captureVariable(functionDefinition, variableDefinition))
                     return -1;
-                idx = get_closure_var(ctx, s, fd, JSClosureTypeEnum::JS_CLOSURE_LOCAL, idx, vd->var_name, FALSE, FALSE, JSVarKindEnum::JS_VAR_NORMAL);
-                if (idx >= 0) {
-                    rs_op(bc, OP_get_var_ref);
-                    rs_idx(bc, idx);
-                    var_object_test(ctx, s, var_name, op, bc, &label_done, 1);
+                index = getClosureVariable(context, s, functionDefinition, JSClosureTypeEnum::JS_CLOSURE_LOCAL, index, variableDefinition->var_name, FALSE, FALSE, JSVarKindEnum::JS_VAR_NORMAL);
+                if (index >= 0) {
+                    rsOperation(byteCode, OP_get_var_ref);
+                    rsIndex(byteCode, index);
+                    variableObjectTest(context, s, var_name, op, byteCode, &labelDone, 1);
                 }
             }
-            idx = vd->scope_next;
+            index = variableDefinition->scopeNext;
         }
-        is_arg_scope = (idx == ARG_SCOPE_END);
-        if (var_idx >= 0)
+        isArgumentScope = (index == ARG_SCOPE_END);
+        if (variableIndex >= 0)
             break;
 
-        if (!is_arg_scope) {
-            var_idx = find_var(ctx, fd, var_name);
-            if (var_idx >= 0)
+        if (!isArgumentScope) {
+            variableIndex = findVariable(context, functionDefinition, var_name);
+            if (variableIndex >= 0)
                 break;
         }
-        if (is_pseudo_var) {
-            var_idx = resolve_pseudo_var(ctx, fd, var_name);
-            if (var_idx == -2)
+        if (isPseudoVariable) {
+            variableIndex = resolvePseudoVariable(context, functionDefinition, var_name);
+            if (variableIndex == -2)
                 return -1;
-            if (var_idx >= 0)
+            if (variableIndex >= 0)
                 break;
         }
-        if (var_name == JS_ATOM_arguments && fd->has_arguments_binding) {
-            var_idx = add_arguments_var(ctx, fd);
-            if (var_idx < 0)
+        if (var_name == JS_ATOM_arguments && functionDefinition->hasArgumentsBinding) {
+            variableIndex = addArgumentsVariable(context, functionDefinition);
+            if (variableIndex < 0)
                 return -1;
             break;
         }
-        if (fd->is_func_expr && fd->func_name == var_name) {
+        if (functionDefinition->isFunctionExpression && functionDefinition->func_name == var_name) {
             /* add a new variable with the function name */
-            var_idx = add_func_var(ctx, fd, var_name);
-            if (var_idx < 0)
+            variableIndex = addFunctionVariable(context, functionDefinition, var_name);
+            if (variableIndex < 0)
                 return -1;
             break;
         }
 
         /* check eval object */
-        if (!is_arg_scope && fd->var_object_idx >= 0 && !is_pseudo_var) {
-            vd = &fd->vars[fd->var_object_idx];
-            if (capture_var(fd, vd))
+        if (!isArgumentScope && functionDefinition->variableObjectIndex >= 0 && !isPseudoVariable) {
+            variableDefinition = &functionDefinition->variables[functionDefinition->variableObjectIndex];
+            if (captureVariable(functionDefinition, variableDefinition))
                 return -1;
-            idx = get_closure_var(ctx, s, fd, JSClosureTypeEnum::JS_CLOSURE_LOCAL,
-                                  fd->var_object_idx, vd->var_name,
+            index = getClosureVariable(context, s, functionDefinition, JSClosureTypeEnum::JS_CLOSURE_LOCAL,
+                                  functionDefinition->variableObjectIndex, variableDefinition->var_name,
                                   FALSE, FALSE, JSVarKindEnum::JS_VAR_NORMAL);
-            rs_op(bc, OP_get_var_ref);
-            rs_idx(bc, idx);
-            var_object_test(ctx, s, var_name, op, bc, &label_done, 0);
+            rsOperation(byteCode, OP_get_var_ref);
+            rsIndex(byteCode, index);
+            variableObjectTest(context, s, var_name, op, byteCode, &labelDone, 0);
         }
 
         /* check eval object in argument scope */
-        if (fd->arg_var_object_idx >= 0 && !is_pseudo_var) {
-            vd = &fd->vars[fd->arg_var_object_idx];
-            if (capture_var(fd, vd))
+        if (functionDefinition->argumentVariableObjectIndex >= 0 && !isPseudoVariable) {
+            variableDefinition = &functionDefinition->variables[functionDefinition->argumentVariableObjectIndex];
+            if (captureVariable(functionDefinition, variableDefinition))
                 return -1;
-            idx = get_closure_var(ctx, s, fd, JSClosureTypeEnum::JS_CLOSURE_LOCAL,
-                                  fd->arg_var_object_idx, vd->var_name,
+            index = getClosureVariable(context, s, functionDefinition, JSClosureTypeEnum::JS_CLOSURE_LOCAL,
+                                  functionDefinition->argumentVariableObjectIndex, variableDefinition->var_name,
                                   FALSE, FALSE, JSVarKindEnum::JS_VAR_NORMAL);
-            rs_op(bc, OP_get_var_ref);
-            rs_idx(bc, idx);
-            var_object_test(ctx, s, var_name, op, bc, &label_done, 0);
+            rsOperation(byteCode, OP_get_var_ref);
+            rsIndex(byteCode, index);
+            variableObjectTest(context, s, var_name, op, byteCode, &labelDone, 0);
         }
 
-        if (fd->is_eval)
+        if (functionDefinition->isEval)
             break; /* it it necessarily the top level function */
     }
 
     /* check direct eval scope (in the closure of the eval function
        which is necessarily at the top level) */
-    if (!fd)
-        fd = s;
-    if (var_idx < 0 && fd->is_eval) {
+    if (!functionDefinition)
+        functionDefinition = s;
+    if (variableIndex < 0 && functionDefinition->isEval) {
         int idx1;
-        for (idx1 = 0; idx1 < fd->closure_var_count; idx1++) {
-            JSClosureVar *cv = &fd->closure_var[idx1];
-            if (var_name == cv->var_name) {
-                if (fd != s) {
-                    JSClosureTypeEnum closure_type;
-                    if (cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL ||
-                        cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL ||
-                        cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF)
-                        closure_type = JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF;
+        for (idx1 = 0; idx1 < functionDefinition->closureVariableCount; idx1++) {
+            JSClosureVar *closureVariableEntry = &functionDefinition->closureVariable[idx1];
+            if (var_name == closureVariableEntry->var_name) {
+                if (functionDefinition != s) {
+                    JSClosureTypeEnum closureType;
+                    if (closureVariableEntry->closureType == JSClosureTypeEnum::JS_CLOSURE_GLOBAL ||
+                        closureVariableEntry->closureType == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL ||
+                        closureVariableEntry->closureType == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF)
+                        closureType = JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF;
                     else
-                        closure_type = JSClosureTypeEnum::JS_CLOSURE_REF;
-                    idx = get_closure_var(ctx, s, fd,
-                                          closure_type,
+                        closureType = JSClosureTypeEnum::JS_CLOSURE_REF;
+                    index = getClosureVariable(context, s, functionDefinition,
+                                          closureType,
                                           idx1,
-                                          cv->var_name, cv->is_const,
-                                          cv->is_lexical, (JSVarKindEnum)cv->var_kind);
+                                          closureVariableEntry->var_name, closureVariableEntry->is_const,
+                                          closureVariableEntry->isLexical, (JSVarKindEnum)closureVariableEntry->variableKind);
                 } else {
-                    idx = idx1;
+                    index = idx1;
                 }
-                if (cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL ||
-                    cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL ||
-                    cv->closure_type == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF)
-                    goto has_global_idx;
+                if (closureVariableEntry->closureType == JSClosureTypeEnum::JS_CLOSURE_GLOBAL ||
+                    closureVariableEntry->closureType == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL ||
+                    closureVariableEntry->closureType == JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF)
+                    goto hasGlobalIndex;
                 else
-                    goto has_idx;
-            } else if ((cv->var_name == JS_ATOM__var_ ||
-                        cv->var_name == JS_ATOM__arg_var_ ||
-                        cv->var_name == JS_ATOM__with_) && !is_pseudo_var) {
-                int is_with = (cv->var_name == JS_ATOM__with_);
-                if (fd != s) {
-                    idx = get_closure_var(ctx, s, fd,
+                    goto hasIndex;
+            } else if ((closureVariableEntry->var_name == JS_ATOM__var_ ||
+                        closureVariableEntry->var_name == JS_ATOM__arg_var_ ||
+                        closureVariableEntry->var_name == JS_ATOM__with_) && !isPseudoVariable) {
+                int isWith = (closureVariableEntry->var_name == JS_ATOM__with_);
+                if (functionDefinition != s) {
+                    index = getClosureVariable(context, s, functionDefinition,
                                           JSClosureTypeEnum::JS_CLOSURE_REF,
                                           idx1,
-                                          cv->var_name, FALSE, FALSE,
+                                          closureVariableEntry->var_name, FALSE, FALSE,
                                           JSVarKindEnum::JS_VAR_NORMAL);
                 } else {
-                    idx = idx1;
+                    index = idx1;
                 }
-                rs_op(bc, OP_get_var_ref);
-                rs_idx(bc, idx);
-                var_object_test(ctx, s, var_name, op, bc, &label_done, is_with);
+                rsOperation(byteCode, OP_get_var_ref);
+                rsIndex(byteCode, index);
+                variableObjectTest(context, s, var_name, op, byteCode, &labelDone, isWith);
             }
         }
 
         /* not found: add a closure for a global variable access */
-        idx1 = add_closure_var(ctx, fd, JSClosureTypeEnum::JS_CLOSURE_GLOBAL, 0, var_name,
+        idx1 = addClosureVariable(context, functionDefinition, JSClosureTypeEnum::JS_CLOSURE_GLOBAL, 0, var_name,
                               FALSE, FALSE, JSVarKindEnum::JS_VAR_NORMAL);
         if (idx1 < 0)
             return -1;
-        if (fd != s) {
-            idx = get_closure_var(ctx, s, fd,
+        if (functionDefinition != s) {
+            index = getClosureVariable(context, s, functionDefinition,
                                   JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF,
                                   idx1,
                                   var_name, FALSE, FALSE, 
                                   JSVarKindEnum::JS_VAR_NORMAL);
         } else {
-            idx = idx1;
+            index = idx1;
         }
-    has_global_idx:
+    hasGlobalIndex:
         /* global variable access */
         switch (op) {
         case OP_scope_make_ref:
-            rs_op(bc, OP_make_var_ref);
-            rs_atom(bc, var_name);
+            rsOperation(byteCode, OP_make_var_ref);
+            rsAtom(byteCode, var_name);
             break;
         case OP_scope_get_ref:
             /* XXX: should create a dummy object with a named slot that is
                a reference to the global variable */
-            rs_op(bc, OP_undefined);
-            rs_op(bc, OP_get_var);
-            rs_idx(bc, idx);
+            rsOperation(byteCode, OP_undefined);
+            rsOperation(byteCode, OP_get_var);
+            rsIndex(byteCode, index);
             break;
         case OP_scope_get_var_undef:
         case OP_scope_get_var:
         case OP_scope_put_var:
-            rs_op(bc, OP_get_var_undef + (op - OP_scope_get_var_undef));
-            rs_idx(bc, idx);
+            rsOperation(byteCode, OP_get_var_undef + (op - OP_scope_get_var_undef));
+            rsIndex(byteCode, index);
             break;
         case OP_scope_put_var_init:
-            rs_op(bc, OP_put_var_init);
-            rs_idx(bc, idx);
+            rsOperation(byteCode, OP_put_var_init);
+            rsIndex(byteCode, index);
             break;
         case OP_scope_delete_var:
-            rs_op(bc, OP_delete_var);
-            rs_atom(bc, var_name);
+            rsOperation(byteCode, OP_delete_var);
+            rsAtom(byteCode, var_name);
             break;
         }
     } else {
         /* find the corresponding closure variable */
         if ((op == OP_scope_put_var || op == OP_scope_make_ref) &&
-            ((var_idx & ARGUMENT_VAR_OFFSET) ?
-             fd->args[var_idx - ARGUMENT_VAR_OFFSET].var_type :
-             fd->vars[var_idx].var_type) != JSStaticType::JS_TYPE_NONE) {
-            char buf[ATOM_GET_STR_BUF_SIZE];
-            ctx->ThrowSyntaxError("cannot assign to the typed variable '%s' from a nested function",
-                                JS_AtomGetStr(ctx, buf, sizeof(buf), var_name));
+            ((variableIndex & ARGUMENT_VAR_OFFSET) ?
+             functionDefinition->arguments[variableIndex - ARGUMENT_VAR_OFFSET].var_type :
+             functionDefinition->variables[variableIndex].var_type) != JSStaticType::JS_TYPE_NONE) {
+            char buffer[ATOM_GET_STR_BUF_SIZE];
+            context->ThrowSyntaxError("cannot assign to the typed variable '%s' from a nested function",
+                                JS_AtomGetStr(context, buffer, sizeof(buffer), var_name));
             return -1;
         }
-        if (var_idx & ARGUMENT_VAR_OFFSET) {
-            if (capture_var(fd, &fd->args[var_idx - ARGUMENT_VAR_OFFSET]))
+        if (variableIndex & ARGUMENT_VAR_OFFSET) {
+            if (captureVariable(functionDefinition, &functionDefinition->arguments[variableIndex - ARGUMENT_VAR_OFFSET]))
                 return -1;
-            idx = get_closure_var(ctx, s, fd,
-                                  JSClosureTypeEnum::JS_CLOSURE_ARG, var_idx - ARGUMENT_VAR_OFFSET,
+            index = getClosureVariable(context, s, functionDefinition,
+                                  JSClosureTypeEnum::JS_CLOSURE_ARG, variableIndex - ARGUMENT_VAR_OFFSET,
                                   var_name, FALSE, FALSE, JSVarKindEnum::JS_VAR_NORMAL);
         } else {
-            if (capture_var(fd, &fd->vars[var_idx]))
+            if (captureVariable(functionDefinition, &functionDefinition->variables[variableIndex]))
                 return -1;
-            idx = get_closure_var(ctx, s, fd,
-                                  JSClosureTypeEnum::JS_CLOSURE_LOCAL, var_idx,
+            index = getClosureVariable(context, s, functionDefinition,
+                                  JSClosureTypeEnum::JS_CLOSURE_LOCAL, variableIndex,
                                   var_name,
-                                  fd->vars[var_idx].is_const,
-                                  fd->vars[var_idx].is_lexical,
-                                  (JSVarKindEnum)fd->vars[var_idx].var_kind);
+                                  functionDefinition->variables[variableIndex].is_const,
+                                  functionDefinition->variables[variableIndex].isLexical,
+                                  (JSVarKindEnum)functionDefinition->variables[variableIndex].variableKind);
         }
-        if (idx >= 0) {
-        has_idx:
+        if (index >= 0) {
+        hasIndex:
             if ((op == OP_scope_put_var || op == OP_scope_make_ref) &&
-                s->closure_var[idx].is_const) {
-                rs_op(bc, OP_throw_error);
-                rs_atom(bc, var_name);
-                rs_flag(bc, JS_THROW_VAR_RO);
+                s->closureVariable[index].is_const) {
+                rsOperation(byteCode, OP_throw_error);
+                rsAtom(byteCode, var_name);
+                rsFlag(byteCode, JS_THROW_VAR_RO);
                 goto done;
             }
             switch (op) {
             case OP_scope_make_ref:
-                if (s->closure_var[idx].var_kind == JSVarKindEnum::JS_VAR_FUNCTION_NAME) {
+                if (s->closureVariable[index].variableKind == JSVarKindEnum::JS_VAR_FUNCTION_NAME) {
                     /* Create a dummy object reference for the func_var */
-                    rs_op(bc, OP_object);
-                    rs_op(bc, OP_get_var_ref);
-                    rs_idx(bc, idx);
-                    rs_op(bc, OP_define_field);
-                    rs_atom(bc, var_name);
-                    rs_op(bc, OP_push_atom_value);
-                    rs_atom(bc, var_name);
+                    rsOperation(byteCode, OP_object);
+                    rsOperation(byteCode, OP_get_var_ref);
+                    rsIndex(byteCode, index);
+                    rsOperation(byteCode, OP_define_field);
+                    rsAtom(byteCode, var_name);
+                    rsOperation(byteCode, OP_push_atom_value);
+                    rsAtom(byteCode, var_name);
                 } else {
                     /* Create a dummy object with a named slot that is
                        a reference to the closure variable */
-                    rs_op(bc, OP_make_var_ref_ref);
-                    rs_atom(bc, var_name);
-                    rs_idx(bc, idx);
+                    rsOperation(byteCode, OP_make_var_ref_ref);
+                    rsAtom(byteCode, var_name);
+                    rsIndex(byteCode, index);
                 }
                 break;
             case OP_scope_put_var:
-                if (s->closure_var[idx].var_kind == JSVarKindEnum::JS_VAR_FUNCTION_NAME) {
+                if (s->closureVariable[index].variableKind == JSVarKindEnum::JS_VAR_FUNCTION_NAME) {
                     /* in non strict mode, modifying the function name is ignored */
-                    rs_op(bc, OP_drop);
+                    rsOperation(byteCode, OP_drop);
                     goto done;
                 }
-                goto closure_scope_var;
+                goto closureScopeVariable;
             case OP_scope_get_ref:
                 /* XXX: should create a dummy object with a named slot that is
                    a reference to the closure variable */
-                rs_op(bc, OP_undefined);
-                goto closure_scope_var;
+                rsOperation(byteCode, OP_undefined);
+                goto closureScopeVariable;
             case OP_scope_get_var_undef:
             case OP_scope_get_var:
             case OP_scope_put_var_init:
-            closure_scope_var:
-                is_put = (op == OP_scope_put_var ||
+            closureScopeVariable:
+                isPut = (op == OP_scope_put_var ||
                           op == OP_scope_put_var_init);
-                if (is_put) {
-                    if (s->closure_var[idx].is_lexical) {
+                if (isPut) {
+                    if (s->closureVariable[index].isLexical) {
                         if (op == OP_scope_put_var_init) {
                             /* 'this' can only be initialized once */
                             if (var_name == JS_ATOM_this)
-                                rs_op(bc, OP_put_var_ref_check_init);
+                                rsOperation(byteCode, OP_put_var_ref_check_init);
                             else
-                                rs_op(bc, OP_put_var_ref);
+                                rsOperation(byteCode, OP_put_var_ref);
                         } else {
-                            rs_op(bc, OP_put_var_ref_check);
+                            rsOperation(byteCode, OP_put_var_ref_check);
                         }
                     } else {
-                        rs_op(bc, OP_put_var_ref);
+                        rsOperation(byteCode, OP_put_var_ref);
                     }
                 } else {
-                    if (s->closure_var[idx].is_lexical) {
-                        rs_op(bc, OP_get_var_ref_check);
+                    if (s->closureVariable[index].isLexical) {
+                        rsOperation(byteCode, OP_get_var_ref_check);
                     } else {
-                        rs_op(bc, OP_get_var_ref);
+                        rsOperation(byteCode, OP_get_var_ref);
                     }
                 }
-                rs_idx(bc, idx);
+                rsIndex(byteCode, index);
                 break;
             case OP_scope_delete_var:
-                rs_op(bc, OP_push_false);
+                rsOperation(byteCode, OP_push_false);
                 break;
             }
             goto done;
@@ -670,71 +670,71 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
     }
 
 done:
-    if (label_done >= 0) {
-        rs_op(bc, OP_label);
-        rs_label(bc, label_done);
+    if (labelDone >= 0) {
+        rsOperation(byteCode, OP_label);
+        rsLabel(byteCode, labelDone);
     }
-    return pos_next;
+    return positionNext;
 }
 
 /* search in all scopes */
-static int find_private_class_field_all(JSContext *ctx, JSFunctionDef *fd,
-                                        JSAtom name, int scope_level)
+static int findPrivateClassFieldAll(JSContext *context, JSFunctionDef *functionDefinition,
+                                        JSAtom name, int scopeLevel)
 {
-    int idx;
+    int index;
 
-    idx = fd->scopes[scope_level].first;
-    while (idx >= 0) {
-        if (fd->vars[idx].var_name == name)
-            return idx;
-        idx = fd->vars[idx].scope_next;
+    index = functionDefinition->scopes[scopeLevel].first;
+    while (index >= 0) {
+        if (functionDefinition->variables[index].var_name == name)
+            return index;
+        index = functionDefinition->variables[index].scopeNext;
     }
     return -1;
 }
 
-static int resolve_scope_private_field1(JSContext *ctx,
-                                        BOOL *pis_ref, JSVarKindEnum *pvar_kind,
+static int resolveScopePrivateField1(JSContext *context,
+                                        BOOL *pisReference, JSVarKindEnum *pvarKind,
                                         JSFunctionDef *s,
-                                        JSAtom var_name, int scope_level)
+                                        JSAtom var_name, int scopeLevel)
 {
-    int idx;
-    JSVarKindEnum var_kind;
-    JSFunctionDef *fd;
-    BOOL is_ref;
+    int index;
+    JSVarKindEnum variableKind;
+    JSFunctionDef *functionDefinition;
+    BOOL isReference;
 
-    fd = s;
-    is_ref = FALSE;
+    functionDefinition = s;
+    isReference = FALSE;
     for(;;) {
-        idx = find_private_class_field_all(ctx, fd, var_name, scope_level);
-        if (idx >= 0) {
-            var_kind = fd->vars[idx].var_kind;
-            if (is_ref) {
-                if (capture_var(fd, &fd->vars[idx]))
+        index = findPrivateClassFieldAll(context, functionDefinition, var_name, scopeLevel);
+        if (index >= 0) {
+            variableKind = functionDefinition->variables[index].variableKind;
+            if (isReference) {
+                if (captureVariable(functionDefinition, &functionDefinition->variables[index]))
                     return -1;
-                idx = get_closure_var(ctx, s, fd, JSClosureTypeEnum::JS_CLOSURE_LOCAL, idx, var_name,
+                index = getClosureVariable(context, s, functionDefinition, JSClosureTypeEnum::JS_CLOSURE_LOCAL, index, var_name,
                                       TRUE, TRUE, JSVarKindEnum::JS_VAR_NORMAL);
-                if (idx < 0)
+                if (index < 0)
                     return -1;
             }
             break;
         }
-        scope_level = fd->parent_scope_level;
-        if (!fd->parent) {
-            if (fd->is_eval) {
+        scopeLevel = functionDefinition->parentScopeLevel;
+        if (!functionDefinition->parent) {
+            if (functionDefinition->isEval) {
                 /* closure of the eval function (top level) */
-                for (idx = 0; idx < fd->closure_var_count; idx++) {
-                    JSClosureVar *cv = &fd->closure_var[idx];
-                    if (cv->var_name == var_name) {
-                        var_kind = cv->var_kind;
-                        is_ref = TRUE;
-                        if (fd != s) {
-                            idx = get_closure_var(ctx, s, fd,
+                for (index = 0; index < functionDefinition->closureVariableCount; index++) {
+                    JSClosureVar *closureVariableEntry = &functionDefinition->closureVariable[index];
+                    if (closureVariableEntry->var_name == var_name) {
+                        variableKind = closureVariableEntry->variableKind;
+                        isReference = TRUE;
+                        if (functionDefinition != s) {
+                            index = getClosureVariable(context, s, functionDefinition,
                                                   JSClosureTypeEnum::JS_CLOSURE_REF,
-                                                  idx,
-                                                  cv->var_name, cv->is_const,
-                                                  cv->is_lexical,
-                                                  (JSVarKindEnum)cv->var_kind);
-                            if (idx < 0)
+                                                  index,
+                                                  closureVariableEntry->var_name, closureVariableEntry->is_const,
+                                                  closureVariableEntry->isLexical,
+                                                  (JSVarKindEnum)closureVariableEntry->variableKind);
+                            if (index < 0)
                                 return -1;
                         }
                         goto done;
@@ -742,121 +742,121 @@ static int resolve_scope_private_field1(JSContext *ctx,
                 }
             }
             /* XXX: no line number info */
-            ctx->ThrowSyntaxErrorAtom("undefined private field '%s'",
+            context->ThrowSyntaxErrorAtom("undefined private field '%s'",
                                     var_name);
             return -1;
         } else {
-            fd = fd->parent;
+            functionDefinition = functionDefinition->parent;
         }
-        is_ref = TRUE;
+        isReference = TRUE;
     }
  done:
-    *pis_ref = is_ref;
-    *pvar_kind = var_kind;
-    return idx;
+    *pisReference = isReference;
+    *pvarKind = variableKind;
+    return index;
 }
 
-static __exception int mark_eval_captured_variables(JSContext *ctx, JSFunctionDef *s,
-                                                    int scope_level)
+static __exception int markEvalCapturedVariables(JSContext *context, JSFunctionDef *s,
+                                                    int scopeLevel)
 {
-    int idx;
-    JSVarDef *vd;
+    int index;
+    JSVarDef *variableDefinition;
 
-    for (idx = s->scopes[scope_level].first; idx >= 0;) {
-        vd = &s->vars[idx];
-        if (capture_var(s, vd))
+    for (index = s->scopes[scopeLevel].first; index >= 0;) {
+        variableDefinition = &s->variables[index];
+        if (captureVariable(s, variableDefinition))
             return -1;
-        idx = vd->scope_next;
+        index = variableDefinition->scopeNext;
     }
     return 0;
 }
 
 /* XXX: should handle the argument scope generically */
-static BOOL is_var_in_arg_scope(JSAtom var_name, JSVarKindEnum var_kind)
+static BOOL isVariableInArgumentScope(JSAtom var_name, JSVarKindEnum variableKind)
 {
     return (var_name == JS_ATOM_home_object ||
             var_name == JS_ATOM_this_active_func ||
             var_name == JS_ATOM_new_target ||
             var_name == JS_ATOM_this ||
             var_name == JS_ATOM__arg_var_ ||
-            var_kind == JSVarKindEnum::JS_VAR_FUNCTION_NAME);
+            variableKind == JSVarKindEnum::JS_VAR_FUNCTION_NAME);
 }
 
-static __exception int add_eval_variables(JSContext *ctx, JSFunctionDef *s)
+static __exception int addEvalVariables(JSContext *context, JSFunctionDef *s)
 {
-    JSFunctionDef *fd;
-    JSVarDef *vd;
-    int i, scope_level, scope_idx;
-    BOOL has_arguments_binding, has_this_binding, is_arg_scope;
+    JSFunctionDef *functionDefinition;
+    JSVarDef *variableDefinition;
+    int i, scopeLevel, scopeIndex;
+    BOOL hasArgumentsBinding, hasThisBinding, isArgumentScope;
 
     /* in non strict mode, variables are created in the caller's
        environment object */
-    if (!s->is_eval && !(s->js_mode & JS_MODE_STRICT)) {
-        s->var_object_idx = add_var(ctx, s, JS_ATOM__var_);
-        if (s->var_object_idx < 0)
+    if (!s->isEval && !(s->jsMode & JS_MODE_STRICT)) {
+        s->variableObjectIndex = addVariable(context, s, JS_ATOM__var_);
+        if (s->variableObjectIndex < 0)
             return -1;
-        if (s->has_parameter_expressions) {
+        if (s->hasParameterExpressions) {
             /* an additional variable object is needed for the
                argument scope */
-            s->arg_var_object_idx = add_var(ctx, s, JS_ATOM__arg_var_);
-            if (s->arg_var_object_idx < 0)
+            s->argumentVariableObjectIndex = addVariable(context, s, JS_ATOM__arg_var_);
+            if (s->argumentVariableObjectIndex < 0)
                 return -1;
         }
     }
 
     /* eval can potentially use 'arguments' so we must define it */
-    has_this_binding = s->has_this_binding;
-    if (has_this_binding) {
-        if (s->this_var_idx < 0) {
-            s->this_var_idx = add_var_this(ctx, s);
-            if (s->this_var_idx < 0)
+    hasThisBinding = s->hasThisBinding;
+    if (hasThisBinding) {
+        if (s->thisVariableIndex < 0) {
+            s->thisVariableIndex = addVariableThis(context, s);
+            if (s->thisVariableIndex < 0)
                 return -1;
         }
-        if (s->new_target_var_idx < 0) {
-            s->new_target_var_idx = add_var(ctx, s, JS_ATOM_new_target);
-            if (s->new_target_var_idx < 0)
+        if (s->newTargetVariableIndex < 0) {
+            s->newTargetVariableIndex = addVariable(context, s, JS_ATOM_new_target);
+            if (s->newTargetVariableIndex < 0)
                 return -1;
         }
-        if (s->is_derived_class_constructor && s->this_active_func_var_idx < 0) {
-            s->this_active_func_var_idx = add_var(ctx, s, JS_ATOM_this_active_func);
-            if (s->this_active_func_var_idx < 0)
+        if (s->isDerivedClassConstructor && s->thisActiveFunctionVariableIndex < 0) {
+            s->thisActiveFunctionVariableIndex = addVariable(context, s, JS_ATOM_this_active_func);
+            if (s->thisActiveFunctionVariableIndex < 0)
                 return -1;
         }
-        if (s->has_home_object && s->home_object_var_idx < 0) {
-            s->home_object_var_idx = add_var(ctx, s, JS_ATOM_home_object);
-            if (s->home_object_var_idx < 0)
+        if (s->hasHomeObject && s->homeObjectVariableIndex < 0) {
+            s->homeObjectVariableIndex = addVariable(context, s, JS_ATOM_home_object);
+            if (s->homeObjectVariableIndex < 0)
                 return -1;
         }
     }
-    has_arguments_binding = s->has_arguments_binding;
-    if (has_arguments_binding) {
-        if (add_arguments_var(ctx, s) < 0)
+    hasArgumentsBinding = s->hasArgumentsBinding;
+    if (hasArgumentsBinding) {
+        if (addArgumentsVariable(context, s) < 0)
             return -1;
         /* also add an arguments binding in the argument scope to
            raise an error if a direct eval in the argument scope tries
            to redefine it */
-        if (s->has_parameter_expressions && !(s->js_mode & JS_MODE_STRICT)) {
-            if (add_arguments_arg(ctx, s) < 0)
+        if (s->hasParameterExpressions && !(s->jsMode & JS_MODE_STRICT)) {
+            if (addArgumentsArgument(context, s) < 0)
                 return -1;
         }
     }
-    if (s->is_func_expr && s->func_name != JS_ATOM_NULL) {
-        if (add_func_var(ctx, s, s->func_name) < 0)
+    if (s->isFunctionExpression && s->func_name != JS_ATOM_NULL) {
+        if (addFunctionVariable(context, s, s->func_name) < 0)
             return -1;
     }
 
     for(i = 0; i < s->arg_count; i++) {
-        vd = &s->args[i];
-        if (capture_var(s, vd))
+        variableDefinition = &s->arguments[i];
+        if (captureVariable(s, variableDefinition))
             return -1;
     }
-    for(i = 0; i < s->var_count; i++) {
-        vd = &s->vars[i];
+    for(i = 0; i < s->variableCount; i++) {
+        variableDefinition = &s->variables[i];
         /* do not close top level last result */
-        if (vd->scope_level == 0 &&
-            vd->var_name != JS_ATOM__ret_ &&
-            vd->var_name != JS_ATOM_NULL) {
-            if (capture_var(s, vd))
+        if (variableDefinition->scopeLevel == 0 &&
+            variableDefinition->var_name != JS_ATOM__ret_ &&
+            variableDefinition->var_name != JS_ATOM_NULL) {
+            if (captureVariable(s, variableDefinition))
                 return -1;
         }
     }
@@ -865,120 +865,120 @@ static __exception int add_eval_variables(JSContext *ctx, JSFunctionDef *s)
        they must be all put in the closure. The closure variables are
        ordered by scope. It works only because no closure are created
        before. */
-    assert(s->is_eval || s->closure_var_count == 0);
+    assert(s->isEval || s->closureVariableCount == 0);
 
     /* XXX: inefficient, but eval performance is less critical */
-    fd = s;
+    functionDefinition = s;
     for(;;) {
-        scope_level = fd->parent_scope_level;
-        fd = fd->parent;
-        if (!fd)
+        scopeLevel = functionDefinition->parentScopeLevel;
+        functionDefinition = functionDefinition->parent;
+        if (!functionDefinition)
             break;
         /* add 'this' if it was not previously added */
-        if (!has_this_binding && fd->has_this_binding) {
-            if (fd->this_var_idx < 0) {
-                fd->this_var_idx = add_var_this(ctx, fd);
-                if (fd->this_var_idx < 0)
+        if (!hasThisBinding && functionDefinition->hasThisBinding) {
+            if (functionDefinition->thisVariableIndex < 0) {
+                functionDefinition->thisVariableIndex = addVariableThis(context, functionDefinition);
+                if (functionDefinition->thisVariableIndex < 0)
                     return -1;
             }
-            if (fd->new_target_var_idx < 0) {
-                fd->new_target_var_idx = add_var(ctx, fd, JS_ATOM_new_target);
-                if (fd->new_target_var_idx < 0)
+            if (functionDefinition->newTargetVariableIndex < 0) {
+                functionDefinition->newTargetVariableIndex = addVariable(context, functionDefinition, JS_ATOM_new_target);
+                if (functionDefinition->newTargetVariableIndex < 0)
                     return -1;
             }
-            if (fd->is_derived_class_constructor && fd->this_active_func_var_idx < 0) {
-                fd->this_active_func_var_idx = add_var(ctx, fd, JS_ATOM_this_active_func);
-                if (fd->this_active_func_var_idx < 0)
+            if (functionDefinition->isDerivedClassConstructor && functionDefinition->thisActiveFunctionVariableIndex < 0) {
+                functionDefinition->thisActiveFunctionVariableIndex = addVariable(context, functionDefinition, JS_ATOM_this_active_func);
+                if (functionDefinition->thisActiveFunctionVariableIndex < 0)
                     return -1;
             }
-            if (fd->has_home_object && fd->home_object_var_idx < 0) {
-                fd->home_object_var_idx = add_var(ctx, fd, JS_ATOM_home_object);
-                if (fd->home_object_var_idx < 0)
+            if (functionDefinition->hasHomeObject && functionDefinition->homeObjectVariableIndex < 0) {
+                functionDefinition->homeObjectVariableIndex = addVariable(context, functionDefinition, JS_ATOM_home_object);
+                if (functionDefinition->homeObjectVariableIndex < 0)
                     return -1;
             }
-            has_this_binding = TRUE;
+            hasThisBinding = TRUE;
         }
         /* add 'arguments' if it was not previously added */
-        if (!has_arguments_binding && fd->has_arguments_binding) {
-            if (add_arguments_var(ctx, fd) < 0)
+        if (!hasArgumentsBinding && functionDefinition->hasArgumentsBinding) {
+            if (addArgumentsVariable(context, functionDefinition) < 0)
                 return -1;
-            has_arguments_binding = TRUE;
+            hasArgumentsBinding = TRUE;
         }
         /* add function name */
-        if (fd->is_func_expr && fd->func_name != JS_ATOM_NULL) {
-            if (add_func_var(ctx, fd, fd->func_name) < 0)
+        if (functionDefinition->isFunctionExpression && functionDefinition->func_name != JS_ATOM_NULL) {
+            if (addFunctionVariable(context, functionDefinition, functionDefinition->func_name) < 0)
                 return -1;
         }
         
         /* add lexical variables */
-        scope_idx = fd->scopes[scope_level].first;
-        while (scope_idx >= 0) {
-            vd = &fd->vars[scope_idx];
-            if (capture_var(fd, vd))
+        scopeIndex = functionDefinition->scopes[scopeLevel].first;
+        while (scopeIndex >= 0) {
+            variableDefinition = &functionDefinition->variables[scopeIndex];
+            if (captureVariable(functionDefinition, variableDefinition))
                 return -1;
-            if (get_closure_var(ctx, s, fd, JSClosureTypeEnum::JS_CLOSURE_LOCAL, scope_idx,
-                                vd->var_name, vd->is_const, vd->is_lexical, (JSVarKindEnum)vd->var_kind) < 0)
+            if (getClosureVariable(context, s, functionDefinition, JSClosureTypeEnum::JS_CLOSURE_LOCAL, scopeIndex,
+                                variableDefinition->var_name, variableDefinition->is_const, variableDefinition->isLexical, (JSVarKindEnum)variableDefinition->variableKind) < 0)
                 return -1;
-            scope_idx = vd->scope_next;
+            scopeIndex = variableDefinition->scopeNext;
         }
-        is_arg_scope = (scope_idx == ARG_SCOPE_END);
-        if (!is_arg_scope) {
+        isArgumentScope = (scopeIndex == ARG_SCOPE_END);
+        if (!isArgumentScope) {
             /* add unscoped variables */
             /* XXX: propagate is_const and var_kind too ? */
-            for(i = 0; i < fd->arg_count; i++) {
-                vd = &fd->args[i];
-                if (vd->var_name != JS_ATOM_NULL) {
-                    if (capture_var(fd, vd))
+            for(i = 0; i < functionDefinition->arg_count; i++) {
+                variableDefinition = &functionDefinition->arguments[i];
+                if (variableDefinition->var_name != JS_ATOM_NULL) {
+                    if (captureVariable(functionDefinition, variableDefinition))
                         return -1;
-                    if (get_closure_var(ctx, s, fd,
-                                        JSClosureTypeEnum::JS_CLOSURE_ARG, i, vd->var_name, FALSE,
-                                        vd->is_lexical, JSVarKindEnum::JS_VAR_NORMAL) < 0)
+                    if (getClosureVariable(context, s, functionDefinition,
+                                        JSClosureTypeEnum::JS_CLOSURE_ARG, i, variableDefinition->var_name, FALSE,
+                                        variableDefinition->isLexical, JSVarKindEnum::JS_VAR_NORMAL) < 0)
                         return -1;
                 }
             }
-            for(i = 0; i < fd->var_count; i++) {
-                vd = &fd->vars[i];
+            for(i = 0; i < functionDefinition->variableCount; i++) {
+                variableDefinition = &functionDefinition->variables[i];
                 /* do not close top level last result */
-                if (vd->scope_level == 0 &&
-                    vd->var_name != JS_ATOM__ret_ &&
-                    vd->var_name != JS_ATOM_NULL) {
-                    if (capture_var(fd, vd))
+                if (variableDefinition->scopeLevel == 0 &&
+                    variableDefinition->var_name != JS_ATOM__ret_ &&
+                    variableDefinition->var_name != JS_ATOM_NULL) {
+                    if (captureVariable(functionDefinition, variableDefinition))
                         return -1;
-                    if (get_closure_var(ctx, s, fd,
-                                        JSClosureTypeEnum::JS_CLOSURE_LOCAL, i, vd->var_name, FALSE,
-                                        vd->is_lexical, JSVarKindEnum::JS_VAR_NORMAL) < 0)
+                    if (getClosureVariable(context, s, functionDefinition,
+                                        JSClosureTypeEnum::JS_CLOSURE_LOCAL, i, variableDefinition->var_name, FALSE,
+                                        variableDefinition->isLexical, JSVarKindEnum::JS_VAR_NORMAL) < 0)
                         return -1;
                 }
             }
         } else {
-            for(i = 0; i < fd->var_count; i++) {
-                vd = &fd->vars[i];
+            for(i = 0; i < functionDefinition->variableCount; i++) {
+                variableDefinition = &functionDefinition->variables[i];
                 /* do not close top level last result */
-                if (vd->scope_level == 0 && is_var_in_arg_scope(vd->var_name, (JSVarKindEnum)vd->var_kind)) {
-                    if (capture_var(fd, vd))
+                if (variableDefinition->scopeLevel == 0 && isVariableInArgumentScope(variableDefinition->var_name, (JSVarKindEnum)variableDefinition->variableKind)) {
+                    if (captureVariable(functionDefinition, variableDefinition))
                         return -1;
-                    if (get_closure_var(ctx, s, fd,
-                                        JSClosureTypeEnum::JS_CLOSURE_LOCAL, i, vd->var_name, FALSE,
-                                        vd->is_lexical, JSVarKindEnum::JS_VAR_NORMAL) < 0)
+                    if (getClosureVariable(context, s, functionDefinition,
+                                        JSClosureTypeEnum::JS_CLOSURE_LOCAL, i, variableDefinition->var_name, FALSE,
+                                        variableDefinition->isLexical, JSVarKindEnum::JS_VAR_NORMAL) < 0)
                         return -1;
                 }
             }
         }
-        if (fd->is_eval) {
-            int idx;
+        if (functionDefinition->isEval) {
+            int index;
             /* add direct eval variables (we are necessarily at the
                top level). */
-            for (idx = 0; idx < fd->closure_var_count; idx++) {
-                JSClosureVar *cv = &fd->closure_var[idx];
+            for (index = 0; index < functionDefinition->closureVariableCount; index++) {
+                JSClosureVar *closureVariableEntry = &functionDefinition->closureVariable[index];
                 /* Global variables are removed but module
                    definitions are kept. */
-                if (cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF &&
-                    cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL &&
-                    cv->closure_type != JSClosureTypeEnum::JS_CLOSURE_GLOBAL) {
-                    get_closure_var(ctx, s, fd,
+                if (closureVariableEntry->closureType != JSClosureTypeEnum::JS_CLOSURE_GLOBAL_REF &&
+                    closureVariableEntry->closureType != JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL &&
+                    closureVariableEntry->closureType != JSClosureTypeEnum::JS_CLOSURE_GLOBAL) {
+                    getClosureVariable(context, s, functionDefinition,
                                     JSClosureTypeEnum::JS_CLOSURE_REF,
-                                    idx, cv->var_name, cv->is_const,
-                                    cv->is_lexical, (JSVarKindEnum)cv->var_kind);
+                                    index, closureVariableEntry->var_name, closureVariableEntry->is_const,
+                                    closureVariableEntry->isLexical, (JSVarKindEnum)closureVariableEntry->variableKind);
                 }
             }
         }
@@ -986,80 +986,80 @@ static __exception int add_eval_variables(JSContext *ctx, JSFunctionDef *s)
     return 0;
 }
 
-static void set_closure_from_var(JSContext *ctx, JSClosureVar *cv,
-                                 JSBytecodeVarDef *vd, int var_idx)
+static void setClosureFromVariable(JSContext *context, JSClosureVar *closureVariableEntry,
+                                 JSBytecodeVarDef *variableDefinition, int variableIndex)
 {
-    cv->closure_type = JSClosureTypeEnum::JS_CLOSURE_LOCAL;
-    cv->is_const = vd->is_const;
-    cv->is_lexical = vd->is_lexical;
-    cv->var_kind = vd->var_kind;
-    cv->var_idx = var_idx;
-    cv->var_name = ctx->DupAtom(vd->var_name);
+    closureVariableEntry->closureType = JSClosureTypeEnum::JS_CLOSURE_LOCAL;
+    closureVariableEntry->is_const = variableDefinition->is_const;
+    closureVariableEntry->isLexical = variableDefinition->isLexical;
+    closureVariableEntry->variableKind = variableDefinition->variableKind;
+    closureVariableEntry->variableIndex = variableIndex;
+    closureVariableEntry->var_name = context->DupAtom(variableDefinition->var_name);
 }
 
 /* for direct eval compilation: add references to the variables of the
    calling function */
-static __exception int add_closure_variables(JSContext *ctx, JSFunctionDef *s,
-                                             JSFunctionBytecode *b, int scope_idx)
+static __exception int addClosureVariables(JSContext *context, JSFunctionDef *s,
+                                             JSFunctionBytecode *b, int scopeIndex)
 {
     int i, count;
-    JSBytecodeVarDef *vd;
-    BOOL is_arg_scope;
+    JSBytecodeVarDef *variableDefinition;
+    BOOL isArgumentScope;
 
-    count = b->arg_count + b->var_count + b->closure_var_count;
-    s->closure_var = NULL;
-    s->closure_var_count = 0;
-    s->closure_var_size = count;
+    count = b->arg_count + b->variableCount + b->closureVariableCount;
+    s->closureVariable = NULL;
+    s->closureVariableCount = 0;
+    s->closureVariableSize = count;
     if (count == 0)
         return 0;
-    s->closure_var = (JSClosureVar *)ctx->MallocArray(count, sizeof(s->closure_var[0]));
-    if (!s->closure_var)
+    s->closureVariable = (JSClosureVar *)context->MallocArray(count, sizeof(s->closureVariable[0]));
+    if (!s->closureVariable)
         return -1;
     /* Add lexical variables in scope at the point of evaluation */
-    for (i = scope_idx; i >= 0;) {
-        vd = &b->vardefs[b->arg_count + i];
-        if (vd->has_scope) {
-            JSClosureVar *cv = &s->closure_var[s->closure_var_count++];
-            set_closure_from_var(ctx, cv, vd, i);
+    for (i = scopeIndex; i >= 0;) {
+        variableDefinition = &b->vardefs[b->arg_count + i];
+        if (variableDefinition->hasScope) {
+            JSClosureVar *closureVariableEntry = &s->closureVariable[s->closureVariableCount++];
+            setClosureFromVariable(context, closureVariableEntry, variableDefinition, i);
         }
-        i = vd->scope_next;
+        i = variableDefinition->scopeNext;
     }
-    is_arg_scope = (i == ARG_SCOPE_END);
-    if (!is_arg_scope) {
+    isArgumentScope = (i == ARG_SCOPE_END);
+    if (!isArgumentScope) {
         /* Add argument variables */
         for(i = 0; i < b->arg_count; i++) {
-            JSClosureVar *cv = &s->closure_var[s->closure_var_count++];
-            vd = &b->vardefs[i];
-            cv->closure_type = JSClosureTypeEnum::JS_CLOSURE_ARG;
-            cv->is_const = FALSE;
-            cv->is_lexical = FALSE;
-            cv->var_kind = JSVarKindEnum::JS_VAR_NORMAL;
-            cv->var_idx = i;
-            cv->var_name = ctx->DupAtom(vd->var_name);
+            JSClosureVar *closureVariableEntry = &s->closureVariable[s->closureVariableCount++];
+            variableDefinition = &b->vardefs[i];
+            closureVariableEntry->closureType = JSClosureTypeEnum::JS_CLOSURE_ARG;
+            closureVariableEntry->is_const = FALSE;
+            closureVariableEntry->isLexical = FALSE;
+            closureVariableEntry->variableKind = JSVarKindEnum::JS_VAR_NORMAL;
+            closureVariableEntry->variableIndex = i;
+            closureVariableEntry->var_name = context->DupAtom(variableDefinition->var_name);
         }
         /* Add local non lexical variables */
-        for(i = 0; i < b->var_count; i++) {
-            vd = &b->vardefs[b->arg_count + i];
-            if (!vd->has_scope && vd->var_name != JS_ATOM__ret_) {
-                JSClosureVar *cv = &s->closure_var[s->closure_var_count++];
-                set_closure_from_var(ctx, cv, vd, i);
+        for(i = 0; i < b->variableCount; i++) {
+            variableDefinition = &b->vardefs[b->arg_count + i];
+            if (!variableDefinition->hasScope && variableDefinition->var_name != JS_ATOM__ret_) {
+                JSClosureVar *closureVariableEntry = &s->closureVariable[s->closureVariableCount++];
+                setClosureFromVariable(context, closureVariableEntry, variableDefinition, i);
             }
         }
     } else {
         /* only add pseudo variables */
-        for(i = 0; i < b->var_count; i++) {
-            vd = &b->vardefs[b->arg_count + i];
-            if (!vd->has_scope && is_var_in_arg_scope(vd->var_name, (JSVarKindEnum)vd->var_kind)) {
-                JSClosureVar *cv = &s->closure_var[s->closure_var_count++];
-                set_closure_from_var(ctx, cv, vd, i);
+        for(i = 0; i < b->variableCount; i++) {
+            variableDefinition = &b->vardefs[b->arg_count + i];
+            if (!variableDefinition->hasScope && isVariableInArgumentScope(variableDefinition->var_name, (JSVarKindEnum)variableDefinition->variableKind)) {
+                JSClosureVar *closureVariableEntry = &s->closureVariable[s->closureVariableCount++];
+                setClosureFromVariable(context, closureVariableEntry, variableDefinition, i);
             }
         }
     }
-    for(i = 0; i < b->closure_var_count; i++) {
-        JSClosureVar *cv0 = &b->closure_var[i];
-        JSClosureVar *cv;
+    for(i = 0; i < b->closureVariableCount; i++) {
+        JSClosureVar *cv0 = &b->closureVariable[i];
+        JSClosureVar *closureVariableEntry;
 
-        switch(cv0->closure_type) {
+        switch(cv0->closureType) {
         case JSClosureTypeEnum::JS_CLOSURE_LOCAL:
         case JSClosureTypeEnum::JS_CLOSURE_ARG:
         case JSClosureTypeEnum::JS_CLOSURE_REF:
@@ -1071,23 +1071,23 @@ static __exception int add_closure_variables(JSContext *ctx, JSFunctionDef *s,
         case JSClosureTypeEnum::JS_CLOSURE_GLOBAL:
             continue; /* not necessary to add global variables */
         default:
-            ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "add_closure_variables: unhandled closure_type");
+            context->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "add_closure_variables: unhandled closure_type");
             return -1;
         }
-        cv = &s->closure_var[s->closure_var_count++];
-        cv->closure_type = JSClosureTypeEnum::JS_CLOSURE_REF;
-        cv->is_const = cv0->is_const;
-        cv->is_lexical = cv0->is_lexical;
-        cv->var_kind = cv0->var_kind;
-        cv->var_idx = i;
-        cv->var_name = ctx->DupAtom(cv0->var_name);
+        closureVariableEntry = &s->closureVariable[s->closureVariableCount++];
+        closureVariableEntry->closureType = JSClosureTypeEnum::JS_CLOSURE_REF;
+        closureVariableEntry->is_const = cv0->is_const;
+        closureVariableEntry->isLexical = cv0->isLexical;
+        closureVariableEntry->variableKind = cv0->variableKind;
+        closureVariableEntry->variableIndex = i;
+        closureVariableEntry->var_name = context->DupAtom(cv0->var_name);
     }
     // same limit as add_closure_var(): the indexes and the count are
     // stored on 16 bits. The arguments, variables and closure variables
     // of the calling function are limited separately, so their sum can
     // exceed it.
-    if (s->closure_var_count > JS_MAX_LOCAL_VARS) {
-        ctx->ThrowSyntaxError("too many closure variables used (only %d allowed)",
+    if (s->closureVariableCount > JS_MAX_LOCAL_VARS) {
+        context->ThrowSyntaxError("too many closure variables used (only %d allowed)",
                             JS_MAX_LOCAL_VARS - 1);
         return -1;
     }
@@ -1095,14 +1095,14 @@ static __exception int add_closure_variables(JSContext *ctx, JSFunctionDef *s,
 }
 
 typedef struct CodeContext {
-    ByteSpan bc_buf; /* code buffer */
-    int bc_len;   /* length of the code buffer */
-    int pos;      /* position past the matched code pattern */
+    ByteSpan byteCodeBuffer; /* code buffer */
+    int byteCodeLength;   /* length of the code buffer */
+    int position;      /* position past the matched code pattern */
     int line_num; /* last visited OP_line_num parameter or -1 */
     int op;
-    int idx;
+    int index;
     int label;
-    int val;
+    int value;
     JSAtom atom;
 } CodeContext;
 
@@ -1121,55 +1121,55 @@ typedef struct CodeContext {
    bytes. Alternatively, get_line_col_cached() could be issued in
    emit_source_pos() so that the deltas are more likely to be
    small. */
-static void compute_pc2line_info(JSFunctionDef *s)
+static void computePc2lineInfo(JSFunctionDef *s)
 {
-    if (!s->strip_debug) {
-        int last_line_num, last_col_num;
-        uint32_t last_pc = 0;
-        int i, line_num, col_num;
-        const uint8_t *buf_start = s->get_line_col_cache->buf_start;
-        js_dbuf_init(s->ctx, &s->pc2line);
+    if (!s->stripDebug) {
+        int lastLineNumber, lastColNumber;
+        uint32_t lastProgramCounter = 0;
+        int i, line_num, colNumber;
+        const uint8_t *buf_start = s->getLineColCache->buf_start;
+        jsDynamicBufferInitialize(s->context, &s->pc2line);
 
-        last_line_num = get_line_col_cached(s->get_line_col_cache,
-                                            &last_col_num,
-                                            buf_start + s->source_pos);
-        dbuf_put_leb128(&s->pc2line, last_line_num); /* line number minus 1 */
-        dbuf_put_leb128(&s->pc2line, last_col_num); /* column number minus 1 */
+        lastLineNumber = getLineColCached(s->getLineColCache,
+                                            &lastColNumber,
+                                            buf_start + s->sourcePosition);
+        dynamicBufferPutLeb128(&s->pc2line, lastLineNumber); /* line number minus 1 */
+        dynamicBufferPutLeb128(&s->pc2line, lastColNumber); /* column number minus 1 */
 
-        for (i = 0; i < s->line_number_count; i++) {
-            uint32_t pc = s->line_number_slots[i].pc;
-            uint32_t source_pos = s->line_number_slots[i].source_pos;
-            int diff_pc, diff_line, diff_col;
+        for (i = 0; i < s->lineNumberCount; i++) {
+            uint32_t programCounter = s->lineNumberSlots[i].programCounter;
+            uint32_t sourcePosition = s->lineNumberSlots[i].sourcePosition;
+            int diffProgramCounter, diffLine, diffCol;
 
-            if (source_pos == -1)
+            if (sourcePosition == -1)
                 continue;
-            diff_pc = pc - last_pc;
-            if (diff_pc < 0)
-                continue;
-
-            line_num = get_line_col_cached(s->get_line_col_cache, &col_num,
-                                           buf_start + source_pos);
-            diff_line = line_num - last_line_num;
-            diff_col = col_num - last_col_num;
-            if (diff_line == 0 && diff_col == 0)
+            diffProgramCounter = programCounter - lastProgramCounter;
+            if (diffProgramCounter < 0)
                 continue;
 
-            if (diff_line >= PC2LINE_BASE &&
-                diff_line < PC2LINE_BASE + PC2LINE_RANGE &&
-                diff_pc <= PC2LINE_DIFF_PC_MAX) {
-                dbuf_putc(&s->pc2line, (diff_line - PC2LINE_BASE) +
-                          diff_pc * PC2LINE_RANGE + PC2LINE_OP_FIRST);
+            line_num = getLineColCached(s->getLineColCache, &colNumber,
+                                           buf_start + sourcePosition);
+            diffLine = line_num - lastLineNumber;
+            diffCol = colNumber - lastColNumber;
+            if (diffLine == 0 && diffCol == 0)
+                continue;
+
+            if (diffLine >= PC2LINE_BASE &&
+                diffLine < PC2LINE_BASE + PC2LINE_RANGE &&
+                diffProgramCounter <= PC2LINE_DIFF_PC_MAX) {
+                dynamicBufferPutc(&s->pc2line, (diffLine - PC2LINE_BASE) +
+                          diffProgramCounter * PC2LINE_RANGE + PC2LINE_OP_FIRST);
             } else {
                 /* longer encoding */
-                dbuf_putc(&s->pc2line, 0);
-                dbuf_put_leb128(&s->pc2line, diff_pc);
-                dbuf_put_sleb128(&s->pc2line, diff_line);
+                dynamicBufferPutc(&s->pc2line, 0);
+                dynamicBufferPutLeb128(&s->pc2line, diffProgramCounter);
+                dynamicBufferPutSleb128(&s->pc2line, diffLine);
             }
-            dbuf_put_sleb128(&s->pc2line, diff_col);
+            dynamicBufferPutSleb128(&s->pc2line, diffCol);
                 
-            last_pc = pc;
-            last_line_num = line_num;
-            last_col_num = col_num;
+            lastProgramCounter = programCounter;
+            lastLineNumber = line_num;
+            lastColNumber = colNumber;
         }
     }
 }
@@ -1180,31 +1180,31 @@ static void compute_pc2line_info(JSFunctionDef *s)
 /* compute the maximum stack size needed by the function */
 
 typedef struct StackSizeState {
-    int bc_len;
-    int stack_len_max;
-    uint16_t *stack_level_tab;
-    int32_t *catch_pos_tab;
-    int *pc_stack;
-    int pc_stack_len;
-    int pc_stack_size;
+    int byteCodeLength;
+    int stackLengthMaximum;
+    uint16_t *stackLevelTable;
+    int32_t *catchPositionTable;
+    int *programCounterStack;
+    int programCounterStackLength;
+    int programCounterStackSize;
 } StackSizeState;
 
-static int find_import_local(JSFunctionDef *fd, JSModuleDef *m, JSAtom name)
+static int findImportLocal(JSFunctionDef *functionDefinition, JSModuleDef *m, JSAtom name)
 {
     int i;
-    for(i = 0; i < m->import_entries_count; i++) {
-        JSImportEntry *mi = &m->import_entries[i];
-        if (fd->closure_var[mi->var_idx].var_name == name)
+    for(i = 0; i < m->importEntriesCount; i++) {
+        JSImportEntry *mi = &m->importEntries[i];
+        if (functionDefinition->closureVariable[mi->variableIndex].var_name == name)
             return i;
     }
     return -1;
 }
 
-static int add_global_variables(JSContext *ctx, JSFunctionDef *fd)
+static int addGlobalVariables(JSContext *context, JSFunctionDef *functionDefinition)
 {
-    int i, idx;
+    int i, index;
     JSGlobalVar *hf;
-    BOOL need_global_closures;
+    BOOL needGlobalClosures;
     
     /* Script: add the defined global variables. In the non strict
        direct eval not in global scope, the global variables are
@@ -1214,77 +1214,77 @@ static int add_global_variables(JSContext *ctx, JSFunctionDef *fd)
        In modules, the imported global variables were added as closure
        global variables in js_parse_import().
     */
-    need_global_closures = TRUE;
-    if (fd->eval_type == JS_EVAL_TYPE_DIRECT && !(fd->js_mode & JS_MODE_STRICT)) {
+    needGlobalClosures = TRUE;
+    if (functionDefinition->evalType == JS_EVAL_TYPE_DIRECT && !(functionDefinition->jsMode & JS_MODE_STRICT)) {
         /* XXX: add a flag ? */
-        for(idx = 0; idx < fd->closure_var_count; idx++) {
-            JSClosureVar *cv = &fd->closure_var[idx];
-            if (cv->var_name == JS_ATOM__var_ ||
-                cv->var_name == JS_ATOM__arg_var_) {
-                need_global_closures = FALSE;
+        for(index = 0; index < functionDefinition->closureVariableCount; index++) {
+            JSClosureVar *closureVariableEntry = &functionDefinition->closureVariable[index];
+            if (closureVariableEntry->var_name == JS_ATOM__var_ ||
+                closureVariableEntry->var_name == JS_ATOM__arg_var_) {
+                needGlobalClosures = FALSE;
                 break;
             }
         }
     }
 
-    if (need_global_closures) {
-        JSClosureTypeEnum closure_type;
-        if (fd->module)
-            closure_type = JSClosureTypeEnum::JS_CLOSURE_MODULE_DECL;
+    if (needGlobalClosures) {
+        JSClosureTypeEnum closureType;
+        if (functionDefinition->module)
+            closureType = JSClosureTypeEnum::JS_CLOSURE_MODULE_DECL;
         else
-            closure_type = JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL;
-        for(i = 0; i < fd->global_var_count; i++) {
-            JSVarKindEnum var_kind;
-            hf = &fd->global_vars[i];
-            if (hf->cpool_idx >= 0 && !hf->is_lexical) {
-                var_kind = JSVarKindEnum::JS_VAR_GLOBAL_FUNCTION_DECL;
+            closureType = JSClosureTypeEnum::JS_CLOSURE_GLOBAL_DECL;
+        for(i = 0; i < functionDefinition->globalVariableCount; i++) {
+            JSVarKindEnum variableKind;
+            hf = &functionDefinition->globalVariables[i];
+            if (hf->constantPoolIndex >= 0 && !hf->isLexical) {
+                variableKind = JSVarKindEnum::JS_VAR_GLOBAL_FUNCTION_DECL;
             } else {
-                var_kind = JSVarKindEnum::JS_VAR_NORMAL;
+                variableKind = JSVarKindEnum::JS_VAR_NORMAL;
             }
-            if (add_closure_var(ctx, fd, closure_type, i, hf->var_name, hf->is_const,
-                                hf->is_lexical, var_kind) < 0)
+            if (addClosureVariable(context, functionDefinition, closureType, i, hf->var_name, hf->is_const,
+                                hf->isLexical, variableKind) < 0)
                 return -1;
         }
     }
 
-    if (fd->module) {
-        JSModuleDef *m = fd->module;
+    if (functionDefinition->module) {
+        JSModuleDef *m = functionDefinition->module;
         JSExportEntry *me;
 
         /* Convert local exports to indirect if the local name was imported */
-        for(i = 0; i < m->export_entries_count; i++) {
-            me = &m->export_entries[i];
-            if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL) {
+        for(i = 0; i < m->exportEntriesCount; i++) {
+            me = &m->exportEntries[i];
+            if (me->exportType == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL) {
                 JSImportEntry *mi;
-                int import_idx;
-                import_idx = find_import_local(fd, m, me->local_name);
-                if (import_idx >= 0) {
-                    mi = &m->import_entries[import_idx];
-                    me->export_type = JSExportTypeEnum::JS_EXPORT_TYPE_INDIRECT;
-                    me->u.req_module_idx = mi->req_module_idx;
-                    ctx->FreeAtom(me->local_name);
-                    if (mi->is_star) {
+                int importIndex;
+                importIndex = findImportLocal(functionDefinition, m, me->local_name);
+                if (importIndex >= 0) {
+                    mi = &m->importEntries[importIndex];
+                    me->exportType = JSExportTypeEnum::JS_EXPORT_TYPE_INDIRECT;
+                    me->u.reqModuleIndex = mi->reqModuleIndex;
+                    context->FreeAtom(me->local_name);
+                    if (mi->isStar) {
                         /* namespace import re-exported */
-                        me->local_name = ctx->DupAtom(JS_ATOM__star_);
+                        me->local_name = context->DupAtom(JS_ATOM__star_);
                     } else {
                         /* XXX: check */
-                        me->local_name = ctx->DupAtom(mi->import_name);
+                        me->local_name = context->DupAtom(mi->importName);
                     }
                 }
             }
         }
         
         /* resolve the variable names of the local exports */
-        for(i = 0; i < m->export_entries_count; i++) {
-            me = &m->export_entries[i];
-            if (me->export_type == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL) {
-                idx = find_closure_var(ctx, fd, me->local_name);
-                if (idx < 0) {
-                    ctx->ThrowSyntaxErrorAtom("exported variable '%s' does not exist",
+        for(i = 0; i < m->exportEntriesCount; i++) {
+            me = &m->exportEntries[i];
+            if (me->exportType == JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL) {
+                index = findClosureVariable(context, functionDefinition, me->local_name);
+                if (index < 0) {
+                    context->ThrowSyntaxErrorAtom("exported variable '%s' does not exist",
                                             me->local_name);
                     return -1;
                 }
-                me->u.local.var_idx = idx;
+                me->u.local.variableIndex = index;
             }
         }
     }

@@ -11,70 +11,70 @@
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     if (size < 2) return 0;
     
-    JSRuntime* rt = JS_NewRuntime();
-    if (!rt) return 0;
+    JSRuntime* runtime = JS_NewRuntime();
+    if (!runtime) return 0;
     
-    JSContext* ctx = JS_NewContext(rt);
-    if (!ctx) {
-        JS_FreeRuntime(rt);
+    JSContext* context = JS_NewContext(runtime);
+    if (!context) {
+        JS_FreeRuntime(runtime);
         return 0;
     }
     
-    size_t pattern_len = size / 2;
-    size_t flags_len = size - pattern_len;
+    size_t patternLength = size / 2;
+    size_t flagsLength = size - patternLength;
     
-    if (pattern_len == 0 || flags_len == 0) {
-        JS_FreeContext(ctx);
-        JS_FreeRuntime(rt);
+    if (patternLength == 0 || flagsLength == 0) {
+        JS_FreeContext(context);
+        JS_FreeRuntime(runtime);
         return 0;
     }
     
-    char* pattern = malloc(pattern_len + 1);
-    char* flags = malloc(flags_len + 1);
+    char* pattern = malloc(patternLength + 1);
+    char* flags = malloc(flagsLength + 1);
     
     if (!pattern || !flags) {
         free(pattern);
         free(flags);
-        JS_FreeContext(ctx);
-        JS_FreeRuntime(rt);
+        JS_FreeContext(context);
+        JS_FreeRuntime(runtime);
         return 0;
     }
     
-    memcpy(pattern, data, pattern_len);
-    pattern[pattern_len] = '\0';
+    memcpy(pattern, data, patternLength);
+    pattern[patternLength] = '\0';
     
-    memcpy(flags, data + pattern_len, flags_len);
-    flags[flags_len] = '\0';
+    memcpy(flags, data + patternLength, flagsLength);
+    flags[flagsLength] = '\0';
     
-    char valid_flags[16];
-    size_t valid_idx = 0;
+    char validFlags[16];
+    size_t validIndex = 0;
     const char* valid = "gimsuy";
-    for (size_t i = 0; i < flags_len && valid_idx < sizeof(valid_flags) - 1; i++) {
-        if (strchr(valid, flags[i]) && !strchr(valid_flags, flags[i])) {
-            valid_flags[valid_idx++] = flags[i];
+    for (size_t i = 0; i < flagsLength && validIndex < sizeof(validFlags) - 1; i++) {
+        if (strchr(valid, flags[i]) && !strchr(validFlags, flags[i])) {
+            validFlags[validIndex++] = flags[i];
         }
     }
-    valid_flags[valid_idx] = '\0';
+    validFlags[validIndex] = '\0';
     
     char script[8192];
-    char escaped_pattern[4096];
-    size_t esc_idx = 0;
-    for (size_t i = 0; i < pattern_len && esc_idx < sizeof(escaped_pattern) - 2; i++) {
+    char escapedPattern[4096];
+    size_t escIndex = 0;
+    for (size_t i = 0; i < patternLength && escIndex < sizeof(escapedPattern) - 2; i++) {
         if (pattern[i] == '\\' || pattern[i] == '"' || pattern[i] == '\n' || 
             pattern[i] == '\r' || pattern[i] == '\t') {
-            escaped_pattern[esc_idx++] = '\\';
+            escapedPattern[escIndex++] = '\\';
         }
-        escaped_pattern[esc_idx++] = pattern[i];
+        escapedPattern[escIndex++] = pattern[i];
     }
-    escaped_pattern[esc_idx] = '\0';
+    escapedPattern[escIndex] = '\0';
     
     snprintf(script, sizeof(script), "new RegExp(\"%s\", \"%s\")", 
-             escaped_pattern, valid_flags);
+             escapedPattern, validFlags);
     
-    JSValue regexp_result = JS_Eval(ctx, script, strlen(script), "<regexp>", 0);
+    JSValue regexpResult = JS_Eval(context, script, strlen(script), "<regexp>", 0);
     
-    if (!JS_IsException(regexp_result)) {
-        const char* test_strings[] = {
+    if (!JS_IsException(regexpResult)) {
+        const char* testStrings[] = {
             "'test string'",
             "''",
             "'aaaaaaaaaa'",
@@ -82,75 +82,75 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
             "'!@#$%^&*()'",
         };
         
-        for (size_t i = 0; i < sizeof(test_strings) / sizeof(test_strings[0]); i++) {
-            char match_script[4096];
-            snprintf(match_script, sizeof(match_script),
+        for (size_t i = 0; i < sizeof(testStrings) / sizeof(testStrings[0]); i++) {
+            char matchScript[4096];
+            snprintf(matchScript, sizeof(matchScript),
                      "var re = %s; re.test(%s); re.exec(%s); %s.match(re);",
-                     script, test_strings[i], test_strings[i], test_strings[i]);
+                     script, testStrings[i], testStrings[i], testStrings[i]);
             
-            JSValue match_result = JS_Eval(ctx, match_script, strlen(match_script), 
+            JSValue matchResult = JS_Eval(context, matchScript, strlen(matchScript), 
                                            "<regexp-match>", 0);
-            if (!JS_IsException(match_result)) {
-                JS_FreeValue(ctx, match_result);
+            if (!JS_IsException(matchResult)) {
+                JS_FreeValue(context, matchResult);
             } else {
-                JS_GetException(ctx);
+                JS_GetException(context);
             }
         }
         
-        const char* split_test = "'a,b,c,d'.split(/,/)";
-        JSValue split_result = JS_Eval(ctx, split_test, strlen(split_test), 
+        const char* splitTest = "'a,b,c,d'.split(/,/)";
+        JSValue splitResult = JS_Eval(context, splitTest, strlen(splitTest), 
                                        "<regexp-split>", 0);
-        if (!JS_IsException(split_result)) {
-            JS_FreeValue(ctx, split_result);
+        if (!JS_IsException(splitResult)) {
+            JS_FreeValue(context, splitResult);
         } else {
-            JS_GetException(ctx);
+            JS_GetException(context);
         }
         
-        const char* replace_test = "'hello world'.replace(/world/, 'universe')";
-        JSValue replace_result = JS_Eval(ctx, replace_test, strlen(replace_test),
+        const char* replaceTest = "'hello world'.replace(/world/, 'universe')";
+        JSValue replaceResult = JS_Eval(context, replaceTest, strlen(replaceTest),
                                           "<regexp-replace>", 0);
-        if (!JS_IsException(replace_result)) {
-            JS_FreeValue(ctx, replace_result);
+        if (!JS_IsException(replaceResult)) {
+            JS_FreeValue(context, replaceResult);
         } else {
-            JS_GetException(ctx);
+            JS_GetException(context);
         }
         
-        const char* search_test = "'abc123def'.search(/[0-9]+/)";
-        JSValue search_result = JS_Eval(ctx, search_test, strlen(search_test),
+        const char* searchTest = "'abc123def'.search(/[0-9]+/)";
+        JSValue searchResult = JS_Eval(context, searchTest, strlen(searchTest),
                                          "<regexp-search>", 0);
-        if (!JS_IsException(search_result)) {
-            JS_FreeValue(ctx, search_result);
+        if (!JS_IsException(searchResult)) {
+            JS_FreeValue(context, searchResult);
         } else {
-            JS_GetException(ctx);
+            JS_GetException(context);
         }
         
-        JS_FreeValue(ctx, regexp_result);
+        JS_FreeValue(context, regexpResult);
     } else {
-        JS_GetException(ctx);
+        JS_GetException(context);
     }
     
-    char literal_script[4096];
-    char slash_escaped[2048];
-    size_t slash_idx = 0;
-    for (size_t i = 0; i < pattern_len && slash_idx < sizeof(slash_escaped) - 2; i++) {
+    char literalScript[4096];
+    char slashEscaped[2048];
+    size_t slashIndex = 0;
+    for (size_t i = 0; i < patternLength && slashIndex < sizeof(slashEscaped) - 2; i++) {
         if (pattern[i] == '/') {
-            slash_escaped[slash_idx++] = '\\';
+            slashEscaped[slashIndex++] = '\\';
         }
-        slash_escaped[slash_idx++] = pattern[i];
+        slashEscaped[slashIndex++] = pattern[i];
     }
-    slash_escaped[slash_idx] = '\0';
+    slashEscaped[slashIndex] = '\0';
     
-    snprintf(literal_script, sizeof(literal_script), "/%s/%s.test('test')", slash_escaped, valid_flags);
+    snprintf(literalScript, sizeof(literalScript), "/%s/%s.test('test')", slashEscaped, validFlags);
     
-    JSValue literal_result = JS_Eval(ctx, literal_script, strlen(literal_script),
+    JSValue literalResult = JS_Eval(context, literalScript, strlen(literalScript),
                                       "<regexp-literal>", 0);
-    if (!JS_IsException(literal_result)) {
-        JS_FreeValue(ctx, literal_result);
+    if (!JS_IsException(literalResult)) {
+        JS_FreeValue(context, literalResult);
     } else {
-        JS_GetException(ctx);
+        JS_GetException(context);
     }
     
-    const char* builtin_tests[] = {
+    const char* builtinTests[] = {
         "RegExp.prototype.compile",
         "/a/g[Symbol.match]('a')",
         "/a/g[Symbol.replace]('a', 'b')",
@@ -158,20 +158,20 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         "/a/g[Symbol.split]('a,b,a')",
     };
     
-    for (size_t i = 0; i < sizeof(builtin_tests) / sizeof(builtin_tests[0]); i++) {
-        JSValue r = JS_Eval(ctx, builtin_tests[i], strlen(builtin_tests[i]),
+    for (size_t i = 0; i < sizeof(builtinTests) / sizeof(builtinTests[0]); i++) {
+        JSValue r = JS_Eval(context, builtinTests[i], strlen(builtinTests[i]),
                             "<regexp-builtin>", 0);
         if (!JS_IsException(r)) {
-            JS_FreeValue(ctx, r);
+            JS_FreeValue(context, r);
         } else {
-            JS_GetException(ctx);
+            JS_GetException(context);
         }
     }
     
     free(pattern);
     free(flags);
-    JS_FreeContext(ctx);
-    JS_FreeRuntime(rt);
+    JS_FreeContext(context);
+    JS_FreeRuntime(runtime);
     
     return 0;
 }

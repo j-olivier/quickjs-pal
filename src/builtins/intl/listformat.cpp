@@ -8,7 +8,7 @@
 #include "util/cutils.h"
 #include "intl_private.h"
 
-static JSClassID js_listformat_class_id;
+static JSClassID jsListformatClassId;
 
 typedef enum {
     LF_TYPE_CONJUNCTION = 0,
@@ -28,104 +28,104 @@ typedef struct {
     char *style;
 } JSListFormatData;
 
-static const CString lf_type_names[] = {CSTR("conjunction"), CSTR("disjunction"), CSTR("unit")};
-static const CString lf_style_names[] = {CSTR("long"), CSTR("short"), CSTR("narrow")};
+static const CString lfTypeNames[] = {CSTR("conjunction"), CSTR("disjunction"), CSTR("unit")};
+static const CString lfStyleNames[] = {CSTR("long"), CSTR("short"), CSTR("narrow")};
 
-static void js_listformat_finalizer(JSRuntime *rt, JSValue val)
+static void jsListformatFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSListFormatData *s = (JSListFormatData*)JS_GetOpaque(val, js_listformat_class_id);
+    JSListFormatData *s = (JSListFormatData*)JS_GetOpaque(value, jsListformatClassId);
     if (s) {
-        rt->Free(s->locale);
-        rt->Free(s->type);
-        rt->Free(s->style);
-        rt->Free(s);
+        runtime->Free(s->locale);
+        runtime->Free(s->type);
+        runtime->Free(s->style);
+        runtime->Free(s);
     }
 }
 
-static JSClassDef js_listformat_class = {
+static JSClassDef jsListformatClass = {
     "ListFormat",
-    .finalizer = js_listformat_finalizer,
+    .finalizer = jsListformatFinalizer,
 };
 
-static JSValue js_listformat_constructor(JSContext *ctx,
+static JSValue jsListformatConstructor(JSContext *context,
                                           JSValueConst new_target,
-                                          int argc, JSValueConst *argv)
+                                          int argumentCount, JSValueConst *argumentValues)
 {
     JSListFormatData *s;
-    JSValue obj = JS_UNDEFINED;
+    JSValue object = JS_UNDEFINED;
     JSValue options = JS_UNDEFINED;
 
-    s = (JSListFormatData*)js_mallocz(ctx, sizeof(*s));
+    s = (JSListFormatData*)jsMallocz(context, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
 
-    s->locale = ctx->Strdup(CSTR("en-US"));
-    s->type = ctx->Strdup(CSTR("conjunction"));
-    s->style = ctx->Strdup(CSTR("long"));
+    s->locale = context->Strdup(CSTR("en-US"));
+    s->type = context->Strdup(CSTR("conjunction"));
+    s->style = context->Strdup(CSTR("long"));
 
     {
-        char *loc = js_intl_extract_locale(ctx, argc, argv);
+        char *loc = jsIntlExtractLocale(context, argumentCount, argumentValues);
         if (!loc)
             goto fail;
-        js_free(ctx, s->locale);
+        jsFree(context, s->locale);
         s->locale = loc;
     }
 
-    if (argc > 1) {
-        options = js_intl_get_options_object(ctx, argv[1]);
+    if (argumentCount > 1) {
+        options = jsIntlGetOptionsObject(context, argumentValues[1]);
         if (JS_IsException(options))
             goto fail;
         /* localeMatcher first (spec order) */
         {
-            int idx = js_intl_get_string_option(ctx, options, CSTR("localeMatcher"),
+            int index = jsIntlGetStringOption(context, options, CSTR("localeMatcher"),
                                                  intl_localeMatcher_names,
                                                  countof(intl_localeMatcher_names),
                                                  INTL_LOCALEMATCHER_BESTFIT);
-            if (idx < 0)
-                goto fail_options;
+            if (index < 0)
+                goto failOptions;
         }
         /* type */
         {
-            int idx = js_intl_get_string_option(ctx, options, CSTR("type"),
-                                                 lf_type_names,
-                                                 countof(lf_type_names),
+            int index = jsIntlGetStringOption(context, options, CSTR("type"),
+                                                 lfTypeNames,
+                                                 countof(lfTypeNames),
                                                  LF_TYPE_CONJUNCTION);
-            if (idx < 0)
-                goto fail_options;
-            js_free(ctx, s->type);
-            s->type = ctx->Strdup(lf_type_names[idx]);
+            if (index < 0)
+                goto failOptions;
+            jsFree(context, s->type);
+            s->type = context->Strdup(lfTypeNames[index]);
             if (!s->type)
-                goto fail_options;
+                goto failOptions;
         }
         /* style */
         {
-            int idx = js_intl_get_string_option(ctx, options, CSTR("style"),
-                                                 lf_style_names,
-                                                 countof(lf_style_names),
+            int index = jsIntlGetStringOption(context, options, CSTR("style"),
+                                                 lfStyleNames,
+                                                 countof(lfStyleNames),
                                                  LF_STYLE_LONG);
-            if (idx < 0)
-                goto fail_options;
-            js_free(ctx, s->style);
-            s->style = ctx->Strdup(lf_style_names[idx]);
+            if (index < 0)
+                goto failOptions;
+            jsFree(context, s->style);
+            s->style = context->Strdup(lfStyleNames[index]);
             if (!s->style)
-                goto fail_options;
+                goto failOptions;
         }
-        ctx->FreeValue(options);
+        context->FreeValue(options);
     }
 
-    obj = ctx->CreateFromConstructor(new_target, js_listformat_class_id);
-    if (JS_IsException(obj))
+    object = context->CreateFromConstructor(new_target, jsListformatClassId);
+    if (JS_IsException(object))
         goto fail;
-    JS_SetOpaque(obj, s);
-    return obj;
- fail_options:
-    ctx->FreeValue(options);
+    JS_SetOpaque(object, s);
+    return object;
+ failOptions:
+    context->FreeValue(options);
  fail:
-    if (s->locale) js_free(ctx, s->locale);
-    if (s->type) js_free(ctx, s->type);
-    if (s->style) js_free(ctx, s->style);
-    js_free(ctx, s);
-    ctx->FreeValue(obj);
+    if (s->locale) jsFree(context, s->locale);
+    if (s->type) jsFree(context, s->type);
+    if (s->style) jsFree(context, s->style);
+    jsFree(context, s);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
@@ -134,24 +134,24 @@ typedef struct {
     int count;
 } StringList;
 
-static void free_string_list(JSContext *ctx, StringList *list)
+static void freeStringList(JSContext *context, StringList *list)
 {
     int i;
     for(i = 0; i < list->count; i++) {
         if (list->items[i])
-            ctx->FreeCString(list->items[i]);
+            context->FreeCString(list->items[i]);
     }
-    js_free(ctx, list->items);
+    jsFree(context, list->items);
 }
 
 /* StringListFromIterable abstract operation.
    Return 0 if OK, -1 if ERROR.
    Uses JS_GetIterator / JS_IteratorNext / JS_IteratorClose.  */
-static int string_list_from_iterable(JSContext *ctx, StringList *list, JSValueConst iterable)
+static int stringListFromIterable(JSContext *context, StringList *list, JSValueConst iterable)
 {
-    JSValue iter = JS_UNDEFINED;
-    JSValue next_method = JS_UNDEFINED;
-    int ret;
+    JSValue iterator = JS_UNDEFINED;
+    JSValue nextMethod = JS_UNDEFINED;
+    int returnValue;
     JSValue v;
     BOOL done;
     uint32_t list_size;
@@ -164,168 +164,168 @@ static int string_list_from_iterable(JSContext *ctx, StringList *list, JSValueCo
     if (JS_IsUndefined(iterable))
         return 0;
 
-    iter = ctx->GetIterator(iterable, FALSE);
-    if (JS_IsException(iter))
+    iterator = context->GetIterator(iterable, FALSE);
+    if (JS_IsException(iterator))
         goto exception;
-    next_method = ctx->GetPropertyStr(iter, CSTR("next"));
-    if (JS_IsException(next_method))
+    nextMethod = context->GetPropertyStr(iterator, CSTR("next"));
+    if (JS_IsException(nextMethod))
         goto exception;
 
     for (;;) {
-        v = ctx->IteratorNext(iter, next_method, &done);
+        v = context->IteratorNext(iterator, nextMethod, &done);
         if (JS_IsException(v))
             goto exception;
         if (done) {
-            ctx->FreeValue(v);
+            context->FreeValue(v);
             break;
         }
         if (!JS_IsString(v)) {
-            ctx->FreeValue(v);
-            ctx->ThrowTypeError("iterable yielded non-string value");
-            goto exception_close;
+            context->FreeValue(v);
+            context->ThrowTypeError("iterable yielded non-string value");
+            goto exceptionClose;
         }
         if ((list->count + 1) > list_size) {
-            const char **new_items;
+            const char **newItems;
             if (list_size == 0)
                 list_size = 4;
             else
                 list_size = list_size + list_size / 2;
             if (list_size > INT32_MAX) {
-                ctx->FreeValue(v);
-                ctx->ThrowOutOfMemory();
-                goto exception_close;
+                context->FreeValue(v);
+                context->ThrowOutOfMemory();
+                goto exceptionClose;
             }
-            new_items = (const char**)js_realloc(ctx, list->items, js_array_size(list_size, sizeof(new_items[0])));
-            if (!new_items) {
-                ctx->FreeValue(v);
-                goto exception_close;
+            newItems = (const char**)jsReallocate(context, list->items, jsArraySize(list_size, sizeof(newItems[0])));
+            if (!newItems) {
+                context->FreeValue(v);
+                goto exceptionClose;
             }
-            list->items = new_items;
+            list->items = newItems;
         }
-        str = ctx->ToCString(v);
-        ctx->FreeValue(v);
+        str = context->ToCString(v);
+        context->FreeValue(v);
         if (!str)
-            goto exception_close;
+            goto exceptionClose;
         list->items[list->count++] = str;
     }
-    ret = 0;
+    returnValue = 0;
  done:
-    ctx->FreeValue(next_method);
-    ctx->FreeValue(iter);
-    return ret;
- exception_close:
-    ctx->IteratorClose(iter, TRUE);
+    context->FreeValue(nextMethod);
+    context->FreeValue(iterator);
+    return returnValue;
+ exceptionClose:
+    context->IteratorClose(iterator, TRUE);
  exception:
-    free_string_list(ctx, list);
-    ret = -1;
+    freeStringList(context, list);
+    returnValue = -1;
     goto done;
 }
 
 /* Helpers for list formatting */
 
-static int is_locale_spanish(const char *locale)
+static int isLocaleSpanish(const char *locale)
 {
     return strstart(locale, "es", NULL);
 }
 
-static int is_locale_british(const char *locale)
+static int isLocaleBritish(const char *locale)
 {
     return strstart(locale, "en-GB", NULL);
 }
 
-static int js_listformat_get_separators(JSContext *ctx, JSListFormatData *s,
-                                        const char **p_start_sep,
-                                        const char **p_middle_sep,
-                                        const char **p_end_sep,
-                                        const char **p_pair_sep)
+static int jsListformatGetSeparators(JSContext *context, JSListFormatData *s,
+                                        const char **pStartSep,
+                                        const char **pMiddleSep,
+                                        const char **pEndSep,
+                                        const char **pPairSep)
 {
-    int is_es = is_locale_spanish(s->locale);
-    int is_en_gb = is_locale_british(s->locale);
-    int is_conjunction = !strcmp(s->type, "conjunction");
-    int is_disjunction = !strcmp(s->type, "disjunction");
-    int is_short = !strcmp(s->style, "short");
-    int is_narrow = !strcmp(s->style, "narrow");
+    int isEs = isLocaleSpanish(s->locale);
+    int isEnGb = isLocaleBritish(s->locale);
+    int isConjunction = !strcmp(s->type, "conjunction");
+    int isDisjunction = !strcmp(s->type, "disjunction");
+    int isShort = !strcmp(s->style, "short");
+    int isNarrow = !strcmp(s->style, "narrow");
 
-    if (is_narrow) {
-        *p_start_sep = "";
-        *p_middle_sep = " ";
-        *p_end_sep = " ";
-        *p_pair_sep = " ";
+    if (isNarrow) {
+        *pStartSep = "";
+        *pMiddleSep = " ";
+        *pEndSep = " ";
+        *pPairSep = " ";
         return 0;
     }
 
-    if (is_es) {
-        if (is_conjunction || is_disjunction) {
+    if (isEs) {
+        if (isConjunction || isDisjunction) {
             /* Spanish conjunction/disjunction not explicitly tested,
                default to English-like with 'y' for conjunction */
-            if (is_short) {
-                *p_start_sep = "";
-                *p_middle_sep = ", ";
-                *p_end_sep = ", ";
-                *p_pair_sep = " y ";
+            if (isShort) {
+                *pStartSep = "";
+                *pMiddleSep = ", ";
+                *pEndSep = ", ";
+                *pPairSep = " y ";
             } else {
-                *p_start_sep = "";
-                *p_middle_sep = ", ";
-                *p_end_sep = " y ";
-                *p_pair_sep = " y ";
+                *pStartSep = "";
+                *pMiddleSep = ", ";
+                *pEndSep = " y ";
+                *pPairSep = " y ";
             }
         } else { /* unit */
-            if (is_short) {
-                *p_start_sep = "";
-                *p_middle_sep = ", ";
-                *p_end_sep = ", ";
-                *p_pair_sep = " y ";
+            if (isShort) {
+                *pStartSep = "";
+                *pMiddleSep = ", ";
+                *pEndSep = ", ";
+                *pPairSep = " y ";
             } else {
-                *p_start_sep = "";
-                *p_middle_sep = ", ";
-                *p_end_sep = " y ";
-                *p_pair_sep = " y ";
+                *pStartSep = "";
+                *pMiddleSep = ", ";
+                *pEndSep = " y ";
+                *pPairSep = " y ";
             }
         }
         return 0;
     }
 
     /* English / default */
-    if (is_conjunction) {
-        if (is_short) {
-            *p_start_sep = "";
-            *p_middle_sep = ", ";
-            *p_end_sep = ", & ";
-            *p_pair_sep = " & ";
-        } else if (is_en_gb) {
-            *p_start_sep = "";
-            *p_middle_sep = ", ";
-            *p_end_sep = " and ";
-            *p_pair_sep = " and ";
+    if (isConjunction) {
+        if (isShort) {
+            *pStartSep = "";
+            *pMiddleSep = ", ";
+            *pEndSep = ", & ";
+            *pPairSep = " & ";
+        } else if (isEnGb) {
+            *pStartSep = "";
+            *pMiddleSep = ", ";
+            *pEndSep = " and ";
+            *pPairSep = " and ";
         } else {
-            *p_start_sep = "";
-            *p_middle_sep = ", ";
-            *p_end_sep = ", and ";
-            *p_pair_sep = " and ";
+            *pStartSep = "";
+            *pMiddleSep = ", ";
+            *pEndSep = ", and ";
+            *pPairSep = " and ";
         }
-    } else if (is_disjunction) {
-        if (is_short) {
-            *p_start_sep = "";
-            *p_middle_sep = ", ";
-            *p_end_sep = ", or ";
-            *p_pair_sep = " or ";
+    } else if (isDisjunction) {
+        if (isShort) {
+            *pStartSep = "";
+            *pMiddleSep = ", ";
+            *pEndSep = ", or ";
+            *pPairSep = " or ";
         } else {
-            *p_start_sep = "";
-            *p_middle_sep = ", ";
-            *p_end_sep = ", or ";
-            *p_pair_sep = " or ";
+            *pStartSep = "";
+            *pMiddleSep = ", ";
+            *pEndSep = ", or ";
+            *pPairSep = " or ";
         }
     } else { /* unit */
-        if (is_short) {
-            *p_start_sep = "";
-            *p_middle_sep = ", ";
-            *p_end_sep = ", ";
-            *p_pair_sep = ", ";
+        if (isShort) {
+            *pStartSep = "";
+            *pMiddleSep = ", ";
+            *pEndSep = ", ";
+            *pPairSep = ", ";
         } else {
-            *p_start_sep = "";
-            *p_middle_sep = ", ";
-            *p_end_sep = ", ";
-            *p_pair_sep = ", ";
+            *pStartSep = "";
+            *pMiddleSep = ", ";
+            *pEndSep = ", ";
+            *pPairSep = ", ";
         }
     }
     return 0;
@@ -333,210 +333,210 @@ static int js_listformat_get_separators(JSContext *ctx, JSListFormatData *s,
 
 /* Format a list into a DynBuf string.
    Does NOT null-terminate. */
-static void js_listformat_format_to_dbuf(JSContext *ctx, JSListFormatData *s,
+static void jsListformatFormatToDynamicBuffer(JSContext *context, JSListFormatData *s,
                                           StringList *list, DynBuf *db)
 {
-    const char *start_sep, *middle_sep, *end_sep, *pair_sep;
+    const char *startSep, *middleSep, *endSep, *pairSep;
     int i;
 
-    js_listformat_get_separators(ctx, s, &start_sep, &middle_sep, &end_sep, &pair_sep);
+    jsListformatGetSeparators(context, s, &startSep, &middleSep, &endSep, &pairSep);
 
     if (list->count == 0)
         return;
     if (list->count == 1) {
-        dbuf_putstr(db, list->items[0]);
+        dynamicBufferPutstr(db, list->items[0]);
         return;
     }
     if (list->count == 2) {
-        dbuf_putstr(db, list->items[0]);
-        dbuf_putstr(db, pair_sep);
-        dbuf_putstr(db, list->items[1]);
+        dynamicBufferPutstr(db, list->items[0]);
+        dynamicBufferPutstr(db, pairSep);
+        dynamicBufferPutstr(db, list->items[1]);
         return;
     }
     /* 3+ items */
     for (i = 0; i < list->count; i++) {
         if (i > 0) {
             if (i == list->count - 1)
-                dbuf_putstr(db, end_sep);
+                dynamicBufferPutstr(db, endSep);
             else
-                dbuf_putstr(db, middle_sep);
+                dynamicBufferPutstr(db, middleSep);
         }
-        dbuf_putstr(db, list->items[i]);
+        dynamicBufferPutstr(db, list->items[i]);
     }
 }
 
 /* Format a list into a JS array of parts.
    Each part is {type: "element"|"literal", value: string}. */
-static JSValue js_listformat_format_to_parts(JSContext *ctx, JSListFormatData *s,
+static JSValue jsListformatFormatToParts(JSContext *context, JSListFormatData *s,
                                               StringList *list)
 {
-    const char *start_sep, *middle_sep, *end_sep, *pair_sep;
-    JSValue arr = JS_UNDEFINED;
+    const char *startSep, *middleSep, *endSep, *pairSep;
+    JSValue array = JS_UNDEFINED;
     int i;
-    uint32_t idx = 0;
+    uint32_t index = 0;
 
-    js_listformat_get_separators(ctx, s, &start_sep, &middle_sep, &end_sep, &pair_sep);
+    jsListformatGetSeparators(context, s, &startSep, &middleSep, &endSep, &pairSep);
 
-    arr = ctx->NewArray();
-    if (JS_IsException(arr))
-        return arr;
+    array = context->NewArray();
+    if (JS_IsException(array))
+        return array;
 
     if (list->count == 0)
-        return arr;
+        return array;
     if (list->count == 1) {
-        JSValue part = ctx->NewObject();
+        JSValue part = context->NewObject();
         if (JS_IsException(part)) goto fail;
-        ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("element")));
-        ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromNul(list->items[0], CSTRING_MAX_LEN)));
-        ctx->DefinePropertyValueUint32(arr, idx++, part, JS_PROP_C_W_E);
-        return arr;
+        context->SetPropertyStr(part, CSTR("type"), context->NewString(CSTR("element")));
+        context->SetPropertyStr(part, CSTR("value"), context->NewString(CString::FromNul(list->items[0], CSTRING_MAX_LEN)));
+        context->DefinePropertyValueUint32(array, index++, part, JS_PROP_C_W_E);
+        return array;
     }
     if (list->count == 2) {
         JSValue part;
-        part = ctx->NewObject();
+        part = context->NewObject();
         if (JS_IsException(part)) goto fail;
-        ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("element")));
-        ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromNul(list->items[0], CSTRING_MAX_LEN)));
-        ctx->DefinePropertyValueUint32(arr, idx++, part, JS_PROP_C_W_E);
+        context->SetPropertyStr(part, CSTR("type"), context->NewString(CSTR("element")));
+        context->SetPropertyStr(part, CSTR("value"), context->NewString(CString::FromNul(list->items[0], CSTRING_MAX_LEN)));
+        context->DefinePropertyValueUint32(array, index++, part, JS_PROP_C_W_E);
 
-        part = ctx->NewObject();
+        part = context->NewObject();
         if (JS_IsException(part)) goto fail;
-        ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("literal")));
-        ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromNul(pair_sep, CSTRING_MAX_LEN)));
-        ctx->DefinePropertyValueUint32(arr, idx++, part, JS_PROP_C_W_E);
+        context->SetPropertyStr(part, CSTR("type"), context->NewString(CSTR("literal")));
+        context->SetPropertyStr(part, CSTR("value"), context->NewString(CString::FromNul(pairSep, CSTRING_MAX_LEN)));
+        context->DefinePropertyValueUint32(array, index++, part, JS_PROP_C_W_E);
 
-        part = ctx->NewObject();
+        part = context->NewObject();
         if (JS_IsException(part)) goto fail;
-        ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("element")));
-        ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromNul(list->items[1], CSTRING_MAX_LEN)));
-        ctx->DefinePropertyValueUint32(arr, idx++, part, JS_PROP_C_W_E);
-        return arr;
+        context->SetPropertyStr(part, CSTR("type"), context->NewString(CSTR("element")));
+        context->SetPropertyStr(part, CSTR("value"), context->NewString(CString::FromNul(list->items[1], CSTRING_MAX_LEN)));
+        context->DefinePropertyValueUint32(array, index++, part, JS_PROP_C_W_E);
+        return array;
     }
     /* 3+ items */
     for (i = 0; i < list->count; i++) {
         JSValue part;
-        part = ctx->NewObject();
+        part = context->NewObject();
         if (JS_IsException(part)) goto fail;
-        ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("element")));
-        ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromNul(list->items[i], CSTRING_MAX_LEN)));
-        ctx->DefinePropertyValueUint32(arr, idx++, part, JS_PROP_C_W_E);
+        context->SetPropertyStr(part, CSTR("type"), context->NewString(CSTR("element")));
+        context->SetPropertyStr(part, CSTR("value"), context->NewString(CString::FromNul(list->items[i], CSTRING_MAX_LEN)));
+        context->DefinePropertyValueUint32(array, index++, part, JS_PROP_C_W_E);
 
         if (i < list->count - 1) {
-            const char *sep = (i == list->count - 2) ? end_sep : middle_sep;
-            part = ctx->NewObject();
+            const char *sep = (i == list->count - 2) ? endSep : middleSep;
+            part = context->NewObject();
             if (JS_IsException(part)) goto fail;
-            ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(CSTR("literal")));
-            ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(CString::FromNul(sep, CSTRING_MAX_LEN)));
-            ctx->DefinePropertyValueUint32(arr, idx++, part, JS_PROP_C_W_E);
+            context->SetPropertyStr(part, CSTR("type"), context->NewString(CSTR("literal")));
+            context->SetPropertyStr(part, CSTR("value"), context->NewString(CString::FromNul(sep, CSTRING_MAX_LEN)));
+            context->DefinePropertyValueUint32(array, index++, part, JS_PROP_C_W_E);
         }
     }
-    return arr;
+    return array;
  fail:
-    ctx->FreeValue(arr);
+    context->FreeValue(array);
     return JS_EXCEPTION;
 }
 
-static JSValue js_listformat_format(JSContext *ctx, JSValueConst this_val,
-                                     int argc, JSValueConst *argv)
+static JSValue jsListformatFormat(JSContext *context, JSValueConst thisValue,
+                                     int argumentCount, JSValueConst *argumentValues)
 {
-    JSListFormatData *s = (JSListFormatData*)ctx->GetOpaque2(this_val, js_listformat_class_id);
-    JSValue ret = JS_UNDEFINED;
+    JSListFormatData *s = (JSListFormatData*)context->GetOpaque2(thisValue, jsListformatClassId);
+    JSValue returnValue = JS_UNDEFINED;
     StringList list;
     DynBuf db;
 
     if (!s)
         return JS_EXCEPTION;
 
-    if (string_list_from_iterable(ctx, &list, argv[0]))
+    if (stringListFromIterable(context, &list, argumentValues[0]))
         return JS_EXCEPTION;
 
-    js_intl_dbuf_init(ctx, &db);
-    js_listformat_format_to_dbuf(ctx, s, &list, &db);
-    dbuf_putc(&db, '\0');
+    jsIntlDynamicBufferInitialize(context, &db);
+    jsListformatFormatToDynamicBuffer(context, s, &list, &db);
+    dynamicBufferPutc(&db, '\0');
 
-    if (dbuf_error(&db)) {
-        dbuf_free(&db);
-        ret = JS_EXCEPTION;
+    if (dynamicBufferError(&db)) {
+        dynamicBufferFree(&db);
+        returnValue = JS_EXCEPTION;
         goto fail;
     }
-    ret = ctx->NewString(CString::FromNul((const char *)db.buf, db.size));
-    dbuf_free(&db);
+    returnValue = context->NewString(CString::FromNul((const char *)db.buffer, db.size));
+    dynamicBufferFree(&db);
 
  fail:
-    free_string_list(ctx, &list);
-    return ret;
+    freeStringList(context, &list);
+    return returnValue;
 }
 
-static JSValue js_listformat_formatToParts(JSContext *ctx, JSValueConst this_val,
-                                            int argc, JSValueConst *argv)
+static JSValue js_listformat_formatToParts(JSContext *context, JSValueConst thisValue,
+                                            int argumentCount, JSValueConst *argumentValues)
 {
-    JSListFormatData *s = (JSListFormatData*)ctx->GetOpaque2(this_val, js_listformat_class_id);
-    JSValue ret = JS_UNDEFINED;
+    JSListFormatData *s = (JSListFormatData*)context->GetOpaque2(thisValue, jsListformatClassId);
+    JSValue returnValue = JS_UNDEFINED;
     StringList list;
 
     if (!s)
         return JS_EXCEPTION;
 
-    if (string_list_from_iterable(ctx, &list, argv[0]))
+    if (stringListFromIterable(context, &list, argumentValues[0]))
         return JS_EXCEPTION;
 
-    ret = js_listformat_format_to_parts(ctx, s, &list);
+    returnValue = jsListformatFormatToParts(context, s, &list);
 
-    free_string_list(ctx, &list);
-    return ret;
+    freeStringList(context, &list);
+    return returnValue;
 }
 
-static JSValue js_listformat_resolvedOptions(JSContext *ctx, JSValueConst this_val,
-                                              int argc, JSValueConst *argv)
+static JSValue js_listformat_resolvedOptions(JSContext *context, JSValueConst thisValue,
+                                              int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj;
-    JSListFormatData *s = (JSListFormatData*)ctx->GetOpaque2(this_val, js_listformat_class_id);
+    JSValue object;
+    JSListFormatData *s = (JSListFormatData*)context->GetOpaque2(thisValue, jsListformatClassId);
     if (!s)
         return JS_EXCEPTION;
 
-    obj = ctx->NewObject();
-    if (JS_IsException(obj))
+    object = context->NewObject();
+    if (JS_IsException(object))
         return JS_EXCEPTION;
 
-    ctx->DefinePropertyValueStr(obj, CSTR("locale"),
-                               ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, CSTR("type"),
-                               ctx->NewString(CString::FromNul(s->type, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, CSTR("style"),
-                               ctx->NewString(CString::FromNul(s->style, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("locale"),
+                               context->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("type"),
+                               context->NewString(CString::FromNul(s->type, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("style"),
+                               context->NewString(CString::FromNul(s->style, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
 
-    return obj;
+    return object;
 }
 
-static JSValue js_listformat_supportedLocalesOf(JSContext *ctx, JSValueConst this_val,
-                                                   int argc, JSValueConst *argv)
+static JSValue js_listformat_supportedLocalesOf(JSContext *context, JSValueConst thisValue,
+                                                   int argumentCount, JSValueConst *argumentValues)
 {
-    return js_intl_supportedLocalesOf(ctx, this_val, argc, argv);
+    return js_intl_supportedLocalesOf(context, thisValue, argumentCount, argumentValues);
 }
 
-static const JSCFunctionListEntry js_listformat_proto_funcs[] = {
+static const JSCFunctionListEntry jsListformatPrototypeFunctions[] = {
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Intl.ListFormat", JS_PROP_CONFIGURABLE),
-    JS_CFUNC_DEF("format", 1, js_listformat_format),
+    JS_CFUNC_DEF("format", 1, jsListformatFormat),
     JS_CFUNC_DEF("formatToParts", 1, js_listformat_formatToParts),
     JS_CFUNC_DEF("resolvedOptions", 0, js_listformat_resolvedOptions),
 };
 
-static const JSCFunctionListEntry js_listformat_static_funcs[] = {
+static const JSCFunctionListEntry jsListformatStaticFunctions[] = {
     JS_CFUNC_DEF("supportedLocalesOf", 1, js_listformat_supportedLocalesOf),
 };
 
-int js_add_listformat(JSContext *ctx, JSValue intl_obj)
+int jsAddListformat(JSContext *context, JSValue intlObject)
 {
-    JS_NewClassID(&js_listformat_class_id, ctx->GetRuntime()->GetRuntimePal());
-    ctx->GetRuntime()->NewClass(js_listformat_class_id, &js_listformat_class);
+    JS_NewClassID(&jsListformatClassId, context->GetRuntime()->GetRuntimePal());
+    context->GetRuntime()->NewClass(jsListformatClassId, &jsListformatClass);
 
-    if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
+    if (JS_IsException(jsIntlNewConstructor(context, intlObject,
                                                 JS_INTL_CTOR_LISTFORMAT,
-                                                js_listformat_class_id, CSTR("ListFormat"),
-                                                (JSCFunction *)js_listformat_constructor, 0,
+                                                jsListformatClassId, CSTR("ListFormat"),
+                                                (JSCFunction *)jsListformatConstructor, 0,
                                                 JS_CFUNC_constructor, 0,
-                                                js_listformat_static_funcs, countof(js_listformat_static_funcs),
-                                                js_listformat_proto_funcs, countof(js_listformat_proto_funcs))))
+                                                jsListformatStaticFunctions, countof(jsListformatStaticFunctions),
+                                                jsListformatPrototypeFunctions, countof(jsListformatPrototypeFunctions))))
         return -1;
 
     return 0;

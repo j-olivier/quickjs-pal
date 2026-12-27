@@ -10,65 +10,65 @@
 
 /* Array */
 
-static int JS_CopySubArray(JSContext *ctx,
-                           JSValueConst obj, int64_t to_pos,
-                           int64_t from_pos, int64_t count, int dir)
+static int JS_CopySubArray(JSContext *context,
+                           JSValueConst object, int64_t toPosition,
+                           int64_t fromPosition, int64_t count, int dir)
 {
     JSObject *p;
-    int64_t i, from, to, len;
-    JSValue val;
+    int64_t i, from, to, length;
+    JSValue value;
     int fromPresent;
 
     p = NULL;
-    if (obj.tag() == JS_TAG_OBJECT) {
-        p = JS_VALUE_GET_OBJ(obj);
-        if (p->class_id != JS_CLASS_ARRAY || !p->fast_array) {
+    if (object.tag() == JS_TAG_OBJECT) {
+        p = JS_VALUE_GET_OBJ(object);
+        if (p->class_id != JS_CLASS_ARRAY || !p->fastArray) {
             p = NULL;
         }
     }
 
     for (i = 0; i < count; ) {
         if (dir < 0) {
-            from = from_pos + count - i - 1;
-            to = to_pos + count - i - 1;
+            from = fromPosition + count - i - 1;
+            to = toPosition + count - i - 1;
         } else {
-            from = from_pos + i;
-            to = to_pos + i;
+            from = fromPosition + i;
+            to = toPosition + i;
         }
-        if (p && p->fast_array &&
-            from >= 0 && from < (len = p->u.array.count)  &&
-            to >= 0 && to < len) {
+        if (p && p->fastArray &&
+            from >= 0 && from < (length = p->u.array.count)  &&
+            to >= 0 && to < length) {
             int64_t l, j;
             /* Fast path for fast arrays. Since we don't look at the
                prototype chain, we can optimize only the cases where
                all the elements are present in the array. */
             l = count - i;
             if (dir < 0) {
-                l = min_int64(l, from + 1);
-                l = min_int64(l, to + 1);
+                l = minimumInt64(l, from + 1);
+                l = minimumInt64(l, to + 1);
                 for(j = 0; j < l; j++) {
-                    set_value(ctx, &p->u.array.u.values[to - j],
-                              ctx->DupValue(p->u.array.u.values[from - j]));
+                    set_value(context, &p->u.array.u.values[to - j],
+                              context->DupValue(p->u.array.u.values[from - j]));
                 }
             } else {
-                l = min_int64(l, len - from);
-                l = min_int64(l, len - to);
+                l = minimumInt64(l, length - from);
+                l = minimumInt64(l, length - to);
                 for(j = 0; j < l; j++) {
-                    set_value(ctx, &p->u.array.u.values[to + j],
-                              ctx->DupValue(p->u.array.u.values[from + j]));
+                    set_value(context, &p->u.array.u.values[to + j],
+                              context->DupValue(p->u.array.u.values[from + j]));
                 }
             }
             i += l;
         } else {
-            fromPresent = JS_TryGetPropertyInt64(ctx, obj, from, &val);
+            fromPresent = JS_TryGetPropertyInt64(context, object, from, &value);
             if (fromPresent < 0)
                 goto exception;
 
             if (fromPresent) {
-                if (ctx->SetPropertyInt64(obj, to, val) < 0)
+                if (context->SetPropertyInt64(object, to, value) < 0)
                     goto exception;
             } else {
-                if (JS_DeletePropertyInt64(ctx, obj, to, JS_PROP_THROW) < 0)
+                if (JS_DeletePropertyInt64(context, object, to, JS_PROP_THROW) < 0)
                     goto exception;
             }
             i++;
@@ -80,149 +80,149 @@ static int JS_CopySubArray(JSContext *ctx,
     return -1;
 }
 
-JSValue js_array_constructor(JSContext *ctx, JSValueConst new_target,
-                                    int argc, JSValueConst *argv)
+JSValue jsArrayConstructor(JSContext *context, JSValueConst new_target,
+                                    int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj;
+    JSValue object;
     int i;
 
-    obj = ctx->CreateFromConstructor(new_target, JS_CLASS_ARRAY);
-    if (JS_IsException(obj))
-        return obj;
-    if (argc == 1 && JS_IsNumber(argv[0])) {
-        uint32_t len;
-        if (JS_ToArrayLengthFree(ctx, &len, ctx->DupValue(argv[0]), TRUE))
+    object = context->CreateFromConstructor(new_target, JS_CLASS_ARRAY);
+    if (JS_IsException(object))
+        return object;
+    if (argumentCount == 1 && JS_IsNumber(argumentValues[0])) {
+        uint32_t length;
+        if (JS_ToArrayLengthFree(context, &length, context->DupValue(argumentValues[0]), TRUE))
             goto fail;
-        if (ctx->SetProperty(obj, JS_ATOM_length, ctx->NewUint32(len)) < 0)
+        if (context->SetProperty(object, JS_ATOM_length, context->NewUint32(length)) < 0)
             goto fail;
     } else {
-        for(i = 0; i < argc; i++) {
-            if (JS_CreateDataPropertyUint32(ctx, obj, i, ctx->DupValue(argv[i]), JS_PROP_THROW) < 0)
+        for(i = 0; i < argumentCount; i++) {
+            if (JS_CreateDataPropertyUint32(context, object, i, context->DupValue(argumentValues[i]), JS_PROP_THROW) < 0)
                 goto fail;
         }
     }
-    return obj;
+    return object;
 fail:
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-static JSValue js_array_from(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv)
+static JSValue jsArrayFrom(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues)
 {
     // from(items, mapfn = void 0, this_arg = void 0)
-    JSValueConst items = argv[0], mapfn, this_arg;
-    JSValueConst args[2];
-    JSValue iter, r, v, v2, arrayLike, next_method, enum_obj;
-    int64_t k, len;
+    JSValueConst items = argumentValues[0], mapfn, thisArgument;
+    JSValueConst arguments[2];
+    JSValue iterator, r, v, v2, arrayLike, nextMethod, enum_obj;
+    int64_t k, length;
     int done, mapping;
 
     mapping = FALSE;
     mapfn = JS_UNDEFINED;
-    this_arg = JS_UNDEFINED;
+    thisArgument = JS_UNDEFINED;
     r = JS_UNDEFINED;
     arrayLike = JS_UNDEFINED;
-    iter = JS_UNDEFINED;
+    iterator = JS_UNDEFINED;
     enum_obj = JS_UNDEFINED;
-    next_method = JS_UNDEFINED;
+    nextMethod = JS_UNDEFINED;
 
-    if (argc > 1) {
-        mapfn = argv[1];
+    if (argumentCount > 1) {
+        mapfn = argumentValues[1];
         if (!JS_IsUndefined(mapfn)) {
-            if (check_function(ctx, mapfn))
+            if (checkFunction(context, mapfn))
                 goto exception;
             mapping = 1;
-            if (argc > 2)
-                this_arg = argv[2];
+            if (argumentCount > 2)
+                thisArgument = argumentValues[2];
         }
     }
-    iter = ctx->GetProperty(items, JS_ATOM_Symbol_iterator);
-    if (JS_IsException(iter))
+    iterator = context->GetProperty(items, JS_ATOM_Symbol_iterator);
+    if (JS_IsException(iterator))
         goto exception;
-    if (!JS_IsUndefined(iter) && !JS_IsNull(iter)) {
-        if (!JS_IsFunction(ctx, iter)) {
-            ctx->ThrowTypeError("value is not iterable");
+    if (!JS_IsUndefined(iterator) && !JS_IsNull(iterator)) {
+        if (!JS_IsFunction(context, iterator)) {
+            context->ThrowTypeError("value is not iterable");
             goto exception;
         }
-        if (JS_IsConstructor(ctx, this_val))
-            r = ctx->CallConstructor(this_val, 0, NULL);
+        if (JS_IsConstructor(context, thisValue))
+            r = context->CallConstructor(thisValue, 0, NULL);
         else
-            r = ctx->NewArray();
+            r = context->NewArray();
         if (JS_IsException(r))
             goto exception;
-        enum_obj = JS_GetIterator2(ctx, items, iter);
+        enum_obj = JS_GetIterator2(context, items, iterator);
         if (JS_IsException(enum_obj))
             goto exception;
-        next_method = ctx->GetProperty(enum_obj, JS_ATOM_next);
-        if (JS_IsException(next_method))
+        nextMethod = context->GetProperty(enum_obj, JS_ATOM_next);
+        if (JS_IsException(nextMethod))
             goto exception;
         for (k = 0;; k++) {
-            v = ctx->IteratorNext(enum_obj, next_method, &done);
+            v = context->IteratorNext(enum_obj, nextMethod, &done);
             if (JS_IsException(v))
                 goto exception;
             if (done)
                 break;
             if (mapping) {
-                args[0] = v;
-                args[1] = ctx->NewInt32(k);
-                v2 = ctx->Call(mapfn, this_arg, 2, args);
-                ctx->FreeValue(v);
+                arguments[0] = v;
+                arguments[1] = context->NewInt32(k);
+                v2 = context->Call(mapfn, thisArgument, 2, arguments);
+                context->FreeValue(v);
                 v = v2;
                 if (JS_IsException(v))
-                    goto exception_close;
+                    goto exceptionClose;
             }
-            if (JS_DefinePropertyValueInt64(ctx, r, k, v,
+            if (JS_DefinePropertyValueInt64(context, r, k, v,
                                             JS_PROP_C_W_E | JS_PROP_THROW) < 0)
-                goto exception_close;
+                goto exceptionClose;
         }
     } else {
-        arrayLike = ctx->ToObject(items);
+        arrayLike = context->ToObject(items);
         if (JS_IsException(arrayLike))
             goto exception;
-        if (js_get_length64(ctx, &len, arrayLike) < 0)
+        if (jsGetLength64(context, &length, arrayLike) < 0)
             goto exception;
-        v = ctx->NewInt64(len);
-        args[0] = v;
-        if (JS_IsConstructor(ctx, this_val)) {
-            r = ctx->CallConstructor(this_val, 1, args);
+        v = context->NewInt64(length);
+        arguments[0] = v;
+        if (JS_IsConstructor(context, thisValue)) {
+            r = context->CallConstructor(thisValue, 1, arguments);
         } else {
-            r = js_array_constructor(ctx, JS_UNDEFINED, 1, args);
+            r = jsArrayConstructor(context, JS_UNDEFINED, 1, arguments);
         }
-        ctx->FreeValue(v);
+        context->FreeValue(v);
         if (JS_IsException(r))
             goto exception;
-        for(k = 0; k < len; k++) {
-            v = JS_GetPropertyInt64(ctx, arrayLike, k);
+        for(k = 0; k < length; k++) {
+            v = JS_GetPropertyInt64(context, arrayLike, k);
             if (JS_IsException(v))
                 goto exception;
             if (mapping) {
-                args[0] = v;
-                args[1] = ctx->NewInt32(k);
-                v2 = ctx->Call(mapfn, this_arg, 2, args);
-                ctx->FreeValue(v);
+                arguments[0] = v;
+                arguments[1] = context->NewInt32(k);
+                v2 = context->Call(mapfn, thisArgument, 2, arguments);
+                context->FreeValue(v);
                 v = v2;
                 if (JS_IsException(v))
                     goto exception;
             }
-            if (JS_DefinePropertyValueInt64(ctx, r, k, v,
+            if (JS_DefinePropertyValueInt64(context, r, k, v,
                                             JS_PROP_C_W_E | JS_PROP_THROW) < 0)
                 goto exception;
         }
     }
-    if (ctx->SetProperty(r, JS_ATOM_length, ctx->NewUint32(k)) < 0)
+    if (context->SetProperty(r, JS_ATOM_length, context->NewUint32(k)) < 0)
         goto exception;
     goto done;
 
- exception_close:
-    ctx->IteratorClose(enum_obj, TRUE);
+ exceptionClose:
+    context->IteratorClose(enum_obj, TRUE);
  exception:
-    ctx->FreeValue(r);
+    context->FreeValue(r);
     r = JS_EXCEPTION;
  done:
-    ctx->FreeValue(arrayLike);
-    ctx->FreeValue(iter);
-    ctx->FreeValue(enum_obj);
-    ctx->FreeValue(next_method);
+    context->FreeValue(arrayLike);
+    context->FreeValue(iterator);
+    context->FreeValue(enum_obj);
+    context->FreeValue(nextMethod);
     return r;
 }
 
@@ -242,987 +242,987 @@ enum {
     AFS_STATE_CLOSE,       /* resumed after closing the iterator */
 };
 
-void js_array_from_async_finalizer(JSRuntime *rt, JSValue val)
+void jsArrayFromAsyncFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSArrayFromAsyncData *s = JS_VALUE_GET_OBJ(val)->u.array_from_async_data;
+    JSArrayFromAsyncData *s = JS_VALUE_GET_OBJ(value)->u.arrayFromAsyncData;
     int i;
 
     if (!s)
         return;
-    rt->FreeValue(s->promise);
+    runtime->FreeValue(s->promise);
     for (i = 0; i < 2; i++)
-        rt->FreeValue(s->resolving_funcs[i]);
-    rt->FreeValue(s->items);
-    rt->FreeValue(s->ctor);
-    rt->FreeValue(s->mapper);
-    rt->FreeValue(s->this_arg);
-    rt->FreeValue(s->iterator);
-    rt->FreeValue(s->next_method);
-    rt->FreeValue(s->array);
-    rt->FreeValue(s->array_like);
-    rt->FreeValue(s->value);
-    rt->FreeValue(s->error);
-    rt->Free(s);
+        runtime->FreeValue(s->resolvingFunctions[i]);
+    runtime->FreeValue(s->items);
+    runtime->FreeValue(s->constructor);
+    runtime->FreeValue(s->mapper);
+    runtime->FreeValue(s->thisArgument);
+    runtime->FreeValue(s->iterator);
+    runtime->FreeValue(s->nextMethod);
+    runtime->FreeValue(s->array);
+    runtime->FreeValue(s->arrayLike);
+    runtime->FreeValue(s->value);
+    runtime->FreeValue(s->error);
+    runtime->Free(s);
 }
 
-void js_array_from_async_mark(JSRuntime *rt, JSValueConst val,
-                                     JS_MarkFunc *mark_func)
+void jsArrayFromAsyncMark(JSRuntime *runtime, JSValueConst value,
+                                     JS_MarkFunc *markFunction)
 {
-    JSArrayFromAsyncData *s = JS_VALUE_GET_OBJ(val)->u.array_from_async_data;
+    JSArrayFromAsyncData *s = JS_VALUE_GET_OBJ(value)->u.arrayFromAsyncData;
     int i;
 
     if (!s)
         return;
-    rt->MarkValue(s->promise, mark_func);
+    runtime->MarkValue(s->promise, markFunction);
     for (i = 0; i < 2; i++)
-        rt->MarkValue(s->resolving_funcs[i], mark_func);
-    rt->MarkValue(s->items, mark_func);
-    rt->MarkValue(s->ctor, mark_func);
-    rt->MarkValue(s->mapper, mark_func);
-    rt->MarkValue(s->this_arg, mark_func);
-    rt->MarkValue(s->iterator, mark_func);
-    rt->MarkValue(s->next_method, mark_func);
-    rt->MarkValue(s->array, mark_func);
-    rt->MarkValue(s->array_like, mark_func);
-    rt->MarkValue(s->value, mark_func);
-    rt->MarkValue(s->error, mark_func);
+        runtime->MarkValue(s->resolvingFunctions[i], markFunction);
+    runtime->MarkValue(s->items, markFunction);
+    runtime->MarkValue(s->constructor, markFunction);
+    runtime->MarkValue(s->mapper, markFunction);
+    runtime->MarkValue(s->thisArgument, markFunction);
+    runtime->MarkValue(s->iterator, markFunction);
+    runtime->MarkValue(s->nextMethod, markFunction);
+    runtime->MarkValue(s->array, markFunction);
+    runtime->MarkValue(s->arrayLike, markFunction);
+    runtime->MarkValue(s->value, markFunction);
+    runtime->MarkValue(s->error, markFunction);
 }
 
-static void array_from_async_resolve(JSContext *ctx, JSArrayFromAsyncData *s,
+static void arrayFromAsyncResolve(JSContext *context, JSArrayFromAsyncData *s,
                                      JSValueConst value)
 {
-    JSValue ret;
+    JSValue returnValue;
 
-    ret = ctx->Call(s->resolving_funcs[0], JS_UNDEFINED, 1, &value);
-    ctx->FreeValue(ret);
+    returnValue = context->Call(s->resolvingFunctions[0], JS_UNDEFINED, 1, &value);
+    context->FreeValue(returnValue);
 }
 
-static void array_from_async_reject(JSContext *ctx, JSArrayFromAsyncData *s,
+static void arrayFromAsyncReject(JSContext *context, JSArrayFromAsyncData *s,
                                     JSValueConst error)
 {
-    JSValue ret;
+    JSValue returnValue;
 
-    ret = ctx->Call(s->resolving_funcs[1], JS_UNDEFINED, 1, &error);
-    ctx->FreeValue(ret);
+    returnValue = context->Call(s->resolvingFunctions[1], JS_UNDEFINED, 1, &error);
+    context->FreeValue(returnValue);
 }
 
-static void js_array_from_async_resume(JSContext *ctx, JSValueConst obj,
+static void jsArrayFromAsyncResume(JSContext *context, JSValueConst object,
                                        JSArrayFromAsyncData *s);
 
-static JSValue array_from_async_handler(JSContext *ctx,
-                                        JSValueConst this_val,
-                                        int argc, JSValueConst *argv,
-                                        int magic, JSValue *func_data);
+static JSValue arrayFromAsyncHandler(JSContext *context,
+                                        JSValueConst thisValue,
+                                        int argumentCount, JSValueConst *argumentValues,
+                                        int magic, JSValue *functionData);
 
 /* Await(value): resume the state machine with the awaited value. */
-static int array_from_async_await(JSContext *ctx, JSValueConst obj,
-                                  JSValueConst value, int next_state)
+static int arrayFromAsyncAwait(JSContext *context, JSValueConst object,
+                                  JSValueConst value, int nextState)
 {
     JSArrayFromAsyncData *s =
-(JSArrayFromAsyncData *)        ctx->GetOpaque2(obj, JS_CLASS_ARRAY_FROM_ASYNC);
+(JSArrayFromAsyncData *)        context->GetOpaque2(object, JS_CLASS_ARRAY_FROM_ASYNC);
     JSValue promise, funcs[2], undef[2];
-    int i, res;
+    int i, result;
 
-    promise = js_promise_resolve(ctx, ctx->promise_ctor, 1, &value, 0);
+    promise = jsPromiseResolve(context, context->promiseConstructor, 1, &value, 0);
     if (JS_IsException(promise))
         return -1;
-    s->state = next_state;
+    s->state = nextState;
     for (i = 0; i < 2; i++) {
-        funcs[i] = ctx->NewCFunctionData(array_from_async_handler, 1,
-                                       i, 1, (JSValueConst *)&obj);
+        funcs[i] = context->NewCFunctionData(arrayFromAsyncHandler, 1,
+                                       i, 1, (JSValueConst *)&object);
         if (JS_IsException(funcs[i])) {
-            ctx->FreeValue(promise);
+            context->FreeValue(promise);
             while (--i >= 0)
-                ctx->FreeValue(funcs[i]);
+                context->FreeValue(funcs[i]);
             return -1;
         }
         undef[i] = JS_UNDEFINED;
     }
-    res = perform_promise_then(ctx, promise, (JSValueConst *)funcs,
+    result = performPromiseThen(context, promise, (JSValueConst *)funcs,
                                (JSValueConst *)undef);
-    ctx->FreeValue(promise);
+    context->FreeValue(promise);
     for (i = 0; i < 2; i++)
-        ctx->FreeValue(funcs[i]);
-    return res;
+        context->FreeValue(funcs[i]);
+    return result;
 }
 
 /* An abrupt completion occurred: close the iterator if there is one
    (AsyncIteratorClose) and reject the promise. The original error is
    not replaced by the errors of the closing. */
-static void array_from_async_fail(JSContext *ctx, JSValueConst obj,
+static void arrayFromAsyncFail(JSContext *context, JSValueConst object,
                                   JSValueConst error)
 {
     JSArrayFromAsyncData *s =
-(JSArrayFromAsyncData *)        ctx->GetOpaque2(obj, JS_CLASS_ARRAY_FROM_ASYNC);
-    JSValue method, ret;
-    int res;
+(JSArrayFromAsyncData *)        context->GetOpaque2(object, JS_CLASS_ARRAY_FROM_ASYNC);
+    JSValue method, returnValue;
+    int result;
 
-    if (!s->has_iterator) {
-        array_from_async_reject(ctx, s, error);
+    if (!s->hasIterator) {
+        arrayFromAsyncReject(context, s, error);
         return;
     }
-    ctx->FreeValue(s->error);
-    s->error = ctx->DupValue(error);
-    method = ctx->GetProperty(s->iterator, JS_ATOM_return);
+    context->FreeValue(s->error);
+    s->error = context->DupValue(error);
+    method = context->GetProperty(s->iterator, JS_ATOM_return);
     if (JS_IsException(method))
         method = JS_UNDEFINED;
     if (JS_IsUndefined(method) || JS_IsNull(method)) {
-        ctx->FreeValue(method);
-        array_from_async_reject(ctx, s, error);
+        context->FreeValue(method);
+        arrayFromAsyncReject(context, s, error);
         return;
     }
-    ret = ctx->Call(method, s->iterator, 0, NULL);
-    ctx->FreeValue(method);
-    if (JS_IsException(ret) || !JS_IsObject(ret)) {
-        ctx->FreeValue(ret);
-        array_from_async_reject(ctx, s, error);
+    returnValue = context->Call(method, s->iterator, 0, NULL);
+    context->FreeValue(method);
+    if (JS_IsException(returnValue) || !JS_IsObject(returnValue)) {
+        context->FreeValue(returnValue);
+        arrayFromAsyncReject(context, s, error);
         return;
     }
     /* Await(returnResult), then reject with the original error */
-    res = array_from_async_await(ctx, obj, ret, AFS_STATE_CLOSE);
-    ctx->FreeValue(ret);
-    if (res < 0)
-        array_from_async_reject(ctx, s, error);
+    result = arrayFromAsyncAwait(context, object, returnValue, AFS_STATE_CLOSE);
+    context->FreeValue(returnValue);
+    if (result < 0)
+        arrayFromAsyncReject(context, s, error);
 }
 
 /* an exception is pending: close the iterator if needed and reject */
-static void array_from_async_throw(JSContext *ctx, JSValueConst obj)
+static void arrayFromAsyncThrow(JSContext *context, JSValueConst object)
 {
     JSArrayFromAsyncData *s =
-(JSArrayFromAsyncData *)        ctx->GetOpaque2(obj, JS_CLASS_ARRAY_FROM_ASYNC);
+(JSArrayFromAsyncData *)        context->GetOpaque2(object, JS_CLASS_ARRAY_FROM_ASYNC);
     JSValue error;
 
-    error = ctx->GetException();
-    if (s->has_iterator)
-        array_from_async_fail(ctx, obj, error);
+    error = context->GetException();
+    if (s->hasIterator)
+        arrayFromAsyncFail(context, object, error);
     else
-        array_from_async_reject(ctx, s, error);
-    ctx->FreeValue(error);
+        arrayFromAsyncReject(context, s, error);
+    context->FreeValue(error);
 }
 
 /* an exception is pending: reject without closing (no iterator) */
-static void array_from_async_throw_plain(JSContext *ctx,
+static void arrayFromAsyncThrowPlain(JSContext *context,
                                          JSArrayFromAsyncData *s)
 {
     JSValue error;
 
-    error = ctx->GetException();
-    array_from_async_reject(ctx, s, error);
-    ctx->FreeValue(error);
+    error = context->GetException();
+    arrayFromAsyncReject(context, s, error);
+    context->FreeValue(error);
 }
 
-static void js_array_from_async_resume(JSContext *ctx, JSValueConst obj,
+static void jsArrayFromAsyncResume(JSContext *context, JSValueConst object,
                                        JSArrayFromAsyncData *s)
 {
-    JSValue val, method, args[2], ret;
-    int64_t len;
+    JSValue value, method, arguments[2], returnValue;
+    int64_t length;
     int done;
 
     for (;;) {
         switch (s->state) {
 
         case AFS_STATE_START:
-            method = ctx->GetProperty(s->items, JS_ATOM_Symbol_asyncIterator);
+            method = context->GetProperty(s->items, JS_ATOM_Symbol_asyncIterator);
             if (JS_IsException(method))
-                goto reject_start;
+                goto rejectStart;
             if (!JS_IsUndefined(method) && !JS_IsNull(method)) {
-                s->iterator = JS_GetIterator2(ctx, s->items, method);
-                ctx->FreeValue(method);
+                s->iterator = JS_GetIterator2(context, s->items, method);
+                context->FreeValue(method);
                 if (JS_IsException(s->iterator)) {
                     s->iterator = JS_UNDEFINED;
-                    goto reject_start;
+                    goto rejectStart;
                 }
-                s->has_iterator = TRUE;
+                s->hasIterator = TRUE;
             } else {
-                method = ctx->GetProperty(s->items, JS_ATOM_Symbol_iterator);
+                method = context->GetProperty(s->items, JS_ATOM_Symbol_iterator);
                 if (JS_IsException(method))
-                    goto reject_start;
+                    goto rejectStart;
                 if (!JS_IsUndefined(method) && !JS_IsNull(method)) {
-                    JSValue sync_iter;
-                    sync_iter = JS_GetIterator2(ctx, s->items, method);
-                    ctx->FreeValue(method);
-                    if (JS_IsException(sync_iter))
-                        goto reject_start;
+                    JSValue syncIterator;
+                    syncIterator = JS_GetIterator2(context, s->items, method);
+                    context->FreeValue(method);
+                    if (JS_IsException(syncIterator))
+                        goto rejectStart;
                     s->iterator =
-                        JS_CreateAsyncFromSyncIterator(ctx, sync_iter);
-                    ctx->FreeValue(sync_iter);
+                        JS_CreateAsyncFromSyncIterator(context, syncIterator);
+                    context->FreeValue(syncIterator);
                     if (JS_IsException(s->iterator)) {
                         s->iterator = JS_UNDEFINED;
-                        goto reject_start;
+                        goto rejectStart;
                     }
-                    s->has_iterator = TRUE;
+                    s->hasIterator = TRUE;
                 }
             }
-            if (s->has_iterator) {
-                s->next_method = ctx->GetProperty(s->iterator,
+            if (s->hasIterator) {
+                s->nextMethod = context->GetProperty(s->iterator,
                                                 JS_ATOM_next);
-                if (JS_IsException(s->next_method)) {
-                    s->next_method = JS_UNDEFINED;
-                    goto throw_close;
+                if (JS_IsException(s->nextMethod)) {
+                    s->nextMethod = JS_UNDEFINED;
+                    goto throwClose;
                 }
-                if (JS_IsConstructor(ctx, s->ctor)) {
-                    val = ctx->CallConstructor(s->ctor, 0, NULL);
+                if (JS_IsConstructor(context, s->constructor)) {
+                    value = context->CallConstructor(s->constructor, 0, NULL);
                 } else {
-                    val = ctx->NewArray();
+                    value = context->NewArray();
                 }
-                if (JS_IsException(val))
-                    goto throw_close;
-                s->array = val;
+                if (JS_IsException(value))
+                    goto throwClose;
+                s->array = value;
                 s->state = AFS_STATE_CALL_NEXT;
                 continue;
             }
             /* neither an async nor a sync iterable: array like path */
-            s->array_like = ctx->ToObject(s->items);
-            if (JS_IsException(s->array_like)) {
-                s->array_like = JS_UNDEFINED;
-                goto reject_start;
+            s->arrayLike = context->ToObject(s->items);
+            if (JS_IsException(s->arrayLike)) {
+                s->arrayLike = JS_UNDEFINED;
+                goto rejectStart;
             }
-            if (js_get_length64(ctx, &len, s->array_like) < 0)
-                goto reject_start;
-            s->length = len;
-            args[0] = ctx->NewInt64(len);
-            if (JS_IsConstructor(ctx, s->ctor)) {
-                val = ctx->CallConstructor(s->ctor, 1, (JSValueConst *)args);
+            if (jsGetLength64(context, &length, s->arrayLike) < 0)
+                goto rejectStart;
+            s->length = length;
+            arguments[0] = context->NewInt64(length);
+            if (JS_IsConstructor(context, s->constructor)) {
+                value = context->CallConstructor(s->constructor, 1, (JSValueConst *)arguments);
             } else {
-                val = js_array_constructor(ctx, JS_UNDEFINED, 1, (JSValueConst *)args);
+                value = jsArrayConstructor(context, JS_UNDEFINED, 1, (JSValueConst *)arguments);
             }
-            ctx->FreeValue(args[0]);
-            if (JS_IsException(val))
-                goto throw_close;
-            s->array = val;
+            context->FreeValue(arguments[0]);
+            if (JS_IsException(value))
+                goto throwClose;
+            s->array = value;
             s->k = 0;
             s->state = AFS_STATE_KVALUE_CALL;
             continue;
 
         case AFS_STATE_CALL_NEXT:
-            ret = ctx->Call(s->next_method, s->iterator, 0, NULL);
-            if (JS_IsException(ret))
-                goto throw_close;
-            done = array_from_async_await(ctx, obj, ret,
+            returnValue = context->Call(s->nextMethod, s->iterator, 0, NULL);
+            if (JS_IsException(returnValue))
+                goto throwClose;
+            done = arrayFromAsyncAwait(context, object, returnValue,
                                           AFS_STATE_NEXT_RESULT);
-            ctx->FreeValue(ret);
+            context->FreeValue(returnValue);
             if (done < 0)
-                goto throw_close;
+                goto throwClose;
             return;
 
         case AFS_STATE_NEXT_RESULT:
-            val = s->value;
+            value = s->value;
             s->value = JS_UNDEFINED;
-            if (!JS_IsObject(val)) {
-                ctx->FreeValue(val);
-                ctx->ThrowTypeError("iterator result is not an object");
-                goto throw_close;
+            if (!JS_IsObject(value)) {
+                context->FreeValue(value);
+                context->ThrowTypeError("iterator result is not an object");
+                goto throwClose;
             }
-            ret = ctx->GetProperty(val, JS_ATOM_done);
-            if (JS_IsException(ret)) {
-                ctx->FreeValue(val);
-                goto throw_close;
+            returnValue = context->GetProperty(value, JS_ATOM_done);
+            if (JS_IsException(returnValue)) {
+                context->FreeValue(value);
+                goto throwClose;
             }
-            done = JS_ToBoolFree(ctx, ret);
+            done = JS_ToBoolFree(context, returnValue);
             if (done) {
-                ctx->FreeValue(val);
-                if (ctx->SetProperty(s->array, JS_ATOM_length,
-                                   ctx->NewInt64(s->k)) < 0)
-                    goto throw_close;
-                array_from_async_resolve(ctx, s, s->array);
+                context->FreeValue(value);
+                if (context->SetProperty(s->array, JS_ATOM_length,
+                                   context->NewInt64(s->k)) < 0)
+                    goto throwClose;
+                arrayFromAsyncResolve(context, s, s->array);
                 return;
             }
-            ret = ctx->GetProperty(val, JS_ATOM_value);
-            ctx->FreeValue(val);
-            if (JS_IsException(ret))
-                goto throw_close;
+            returnValue = context->GetProperty(value, JS_ATOM_value);
+            context->FreeValue(value);
+            if (JS_IsException(returnValue))
+                goto throwClose;
             if (s->mapping) {
-                args[0] = ret;
-                args[1] = ctx->NewInt64(s->k);
-                val = ctx->Call(s->mapper, s->this_arg, 2, (JSValueConst *)args);
-                ctx->FreeValue(ret);
-                ctx->FreeValue(args[1]);
-                if (JS_IsException(val))
-                    goto throw_close;
-                done = array_from_async_await(ctx, obj, val,
+                arguments[0] = returnValue;
+                arguments[1] = context->NewInt64(s->k);
+                value = context->Call(s->mapper, s->thisArgument, 2, (JSValueConst *)arguments);
+                context->FreeValue(returnValue);
+                context->FreeValue(arguments[1]);
+                if (JS_IsException(value))
+                    goto throwClose;
+                done = arrayFromAsyncAwait(context, object, value,
                                               AFS_STATE_MAPPED);
-                ctx->FreeValue(val);
+                context->FreeValue(value);
                 if (done < 0)
-                    goto throw_close;
+                    goto throwClose;
                 return;
             }
-            done = JS_DefinePropertyValueInt64(ctx, s->array, s->k, ret,
+            done = JS_DefinePropertyValueInt64(context, s->array, s->k, returnValue,
                                                JS_PROP_C_W_E | JS_PROP_THROW);
             if (done < 0)
-                goto throw_close;
+                goto throwClose;
             s->k++;
             s->state = AFS_STATE_CALL_NEXT;
             continue;
 
         case AFS_STATE_MAPPED:
-            val = s->value;
+            value = s->value;
             s->value = JS_UNDEFINED;
-            done = JS_DefinePropertyValueInt64(ctx, s->array, s->k, val,
+            done = JS_DefinePropertyValueInt64(context, s->array, s->k, value,
                                                JS_PROP_C_W_E | JS_PROP_THROW);
             if (done < 0)
-                goto throw_close;
+                goto throwClose;
             s->k++;
             s->state = AFS_STATE_CALL_NEXT;
             continue;
 
         case AFS_STATE_KVALUE_CALL:
             if (s->k >= s->length) {
-                if (ctx->SetProperty(s->array, JS_ATOM_length,
-                                   ctx->NewInt64(s->length)) < 0)
-                    goto throw_close;
-                array_from_async_resolve(ctx, s, s->array);
+                if (context->SetProperty(s->array, JS_ATOM_length,
+                                   context->NewInt64(s->length)) < 0)
+                    goto throwClose;
+                arrayFromAsyncResolve(context, s, s->array);
                 return;
             }
-            val = JS_GetPropertyInt64(ctx, s->array_like, s->k);
-            if (JS_IsException(val))
-                goto throw_plain;
-            done = array_from_async_await(ctx, obj, val,
+            value = JS_GetPropertyInt64(context, s->arrayLike, s->k);
+            if (JS_IsException(value))
+                goto throwPlain;
+            done = arrayFromAsyncAwait(context, object, value,
                                           AFS_STATE_KVALUE);
-            ctx->FreeValue(val);
+            context->FreeValue(value);
             if (done < 0)
-                goto throw_plain;
+                goto throwPlain;
             return;
 
         case AFS_STATE_KVALUE:
-            val = s->value;
+            value = s->value;
             s->value = JS_UNDEFINED;
             if (s->mapping) {
-                args[0] = val;
-                args[1] = ctx->NewInt64(s->k);
-                ret = ctx->Call(s->mapper, s->this_arg, 2, (JSValueConst *)args);
-                ctx->FreeValue(val);
-                ctx->FreeValue(args[1]);
-                if (JS_IsException(ret))
-                    goto throw_plain;
-                done = array_from_async_await(ctx, obj, ret,
+                arguments[0] = value;
+                arguments[1] = context->NewInt64(s->k);
+                returnValue = context->Call(s->mapper, s->thisArgument, 2, (JSValueConst *)arguments);
+                context->FreeValue(value);
+                context->FreeValue(arguments[1]);
+                if (JS_IsException(returnValue))
+                    goto throwPlain;
+                done = arrayFromAsyncAwait(context, object, returnValue,
                                               AFS_STATE_MAPPED_LIKE);
-                ctx->FreeValue(ret);
+                context->FreeValue(returnValue);
                 if (done < 0)
-                    goto throw_plain;
+                    goto throwPlain;
                 return;
             }
-            done = JS_DefinePropertyValueInt64(ctx, s->array, s->k, val,
+            done = JS_DefinePropertyValueInt64(context, s->array, s->k, value,
                                                JS_PROP_C_W_E | JS_PROP_THROW);
             if (done < 0)
-                goto throw_plain;
+                goto throwPlain;
             s->k++;
             s->state = AFS_STATE_KVALUE_CALL;
             continue;
 
         case AFS_STATE_MAPPED_LIKE:
-            val = s->value;
+            value = s->value;
             s->value = JS_UNDEFINED;
-            done = JS_DefinePropertyValueInt64(ctx, s->array, s->k, val,
+            done = JS_DefinePropertyValueInt64(context, s->array, s->k, value,
                                                JS_PROP_C_W_E | JS_PROP_THROW);
             if (done < 0)
-                goto throw_plain;
+                goto throwPlain;
             s->k++;
             s->state = AFS_STATE_KVALUE_CALL;
             continue;
 
         case AFS_STATE_CLOSE:
             /* the iterator was closed: reject with the original error */
-            array_from_async_reject(ctx, s, s->error);
+            arrayFromAsyncReject(context, s, s->error);
             return;
 
         default:
-            ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "invalid Array.fromAsync state");
-            goto throw_plain;
+            context->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "invalid Array.fromAsync state");
+            goto throwPlain;
         }
 
-    throw_close:
-        array_from_async_throw(ctx, obj);
+    throwClose:
+        arrayFromAsyncThrow(context, object);
         return;
-    throw_plain:
-    reject_start:
-        array_from_async_throw_plain(ctx, s);
+    throwPlain:
+    rejectStart:
+        arrayFromAsyncThrowPlain(context, s);
         return;
     }
 }
 
-static JSValue array_from_async_handler(JSContext *ctx,
-                                        JSValueConst this_val,
-                                        int argc, JSValueConst *argv,
-                                        int magic, JSValue *func_data)
+static JSValue arrayFromAsyncHandler(JSContext *context,
+                                        JSValueConst thisValue,
+                                        int argumentCount, JSValueConst *argumentValues,
+                                        int magic, JSValue *functionData)
 {
     JSArrayFromAsyncData *s =
-(JSArrayFromAsyncData *)        JS_GetOpaque(func_data[0], JS_CLASS_ARRAY_FROM_ASYNC);
+(JSArrayFromAsyncData *)        JS_GetOpaque(functionData[0], JS_CLASS_ARRAY_FROM_ASYNC);
 
     if (!s)
         return JS_UNDEFINED;
     if (magic & 1) {
         /* the Await was rejected */
         if (s->state == AFS_STATE_CLOSE) {
-            array_from_async_reject(ctx, s, s->error);
+            arrayFromAsyncReject(context, s, s->error);
         } else {
-            array_from_async_fail(ctx, func_data[0],
-                                  argc > 0 ? argv[0] : JS_UNDEFINED);
+            arrayFromAsyncFail(context, functionData[0],
+                                  argumentCount > 0 ? argumentValues[0] : JS_UNDEFINED);
         }
     } else {
-        ctx->FreeValue(s->value);
-        s->value = ctx->DupValue(argc > 0 ? argv[0] : JS_UNDEFINED);
-        js_array_from_async_resume(ctx, func_data[0], s);
+        context->FreeValue(s->value);
+        s->value = context->DupValue(argumentCount > 0 ? argumentValues[0] : JS_UNDEFINED);
+        jsArrayFromAsyncResume(context, functionData[0], s);
     }
     return JS_UNDEFINED;
 }
 
-static JSValue js_array_from_async(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv)
+static JSValue jsArrayFromAsync(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues)
 {
     JSArrayFromAsyncData *s;
-    JSValue promise, resolving_funcs[2], obj;
+    JSValue promise, resolvingFunctions[2], object;
 
-    promise = ctx->NewPromiseCapability(resolving_funcs);
+    promise = context->NewPromiseCapability(resolvingFunctions);
     if (JS_IsException(promise))
         return JS_EXCEPTION;
-    obj = ctx->NewObjectClass(JS_CLASS_ARRAY_FROM_ASYNC);
-    if (JS_IsException(obj))
-        goto fail_capability;
-    s = (JSArrayFromAsyncData *)ctx->Mallocz(sizeof(*s));
+    object = context->NewObjectClass(JS_CLASS_ARRAY_FROM_ASYNC);
+    if (JS_IsException(object))
+        goto failCapability;
+    s = (JSArrayFromAsyncData *)context->Mallocz(sizeof(*s));
     if (!s) {
-        ctx->FreeValue(obj);
-        goto fail_capability;
+        context->FreeValue(object);
+        goto failCapability;
     }
-    s->promise = ctx->DupValue(promise);
-    s->resolving_funcs[0] = resolving_funcs[0];
-    s->resolving_funcs[1] = resolving_funcs[1];
-    s->items = ctx->DupValue(argc > 0 ? argv[0] : JS_UNDEFINED);
-    s->ctor = ctx->DupValue(this_val);
+    s->promise = context->DupValue(promise);
+    s->resolvingFunctions[0] = resolvingFunctions[0];
+    s->resolvingFunctions[1] = resolvingFunctions[1];
+    s->items = context->DupValue(argumentCount > 0 ? argumentValues[0] : JS_UNDEFINED);
+    s->constructor = context->DupValue(thisValue);
     s->mapper = JS_UNDEFINED;
-    s->this_arg = JS_UNDEFINED;
+    s->thisArgument = JS_UNDEFINED;
     s->iterator = JS_UNDEFINED;
-    s->next_method = JS_UNDEFINED;
+    s->nextMethod = JS_UNDEFINED;
     s->array = JS_UNDEFINED;
-    s->array_like = JS_UNDEFINED;
+    s->arrayLike = JS_UNDEFINED;
     s->value = JS_UNDEFINED;
     s->error = JS_UNDEFINED;
     s->state = AFS_STATE_START;
-    JS_SetOpaque(obj, s);
+    JS_SetOpaque(object, s);
 
-    if (argc > 1 && !JS_IsUndefined(argv[1])) {
-        if (!JS_IsFunction(ctx, argv[1])) {
-            ctx->ThrowTypeError("mapfn is not callable");
-            array_from_async_throw_plain(ctx, s);
-            ctx->FreeValue(obj);
+    if (argumentCount > 1 && !JS_IsUndefined(argumentValues[1])) {
+        if (!JS_IsFunction(context, argumentValues[1])) {
+            context->ThrowTypeError("mapfn is not callable");
+            arrayFromAsyncThrowPlain(context, s);
+            context->FreeValue(object);
             return promise;
         }
         s->mapping = TRUE;
-        s->mapper = ctx->DupValue(argv[1]);
-        s->this_arg = ctx->DupValue(argc > 2 ? argv[2] : JS_UNDEFINED);
+        s->mapper = context->DupValue(argumentValues[1]);
+        s->thisArgument = context->DupValue(argumentCount > 2 ? argumentValues[2] : JS_UNDEFINED);
     }
     /* run synchronously until the first Await */
-    js_array_from_async_resume(ctx, obj, s);
-    ctx->FreeValue(obj);
+    jsArrayFromAsyncResume(context, object, s);
+    context->FreeValue(object);
     return promise;
 
- fail_capability:
-    ctx->FreeValue(promise);
-    ctx->FreeValue(resolving_funcs[0]);
-    ctx->FreeValue(resolving_funcs[1]);
+ failCapability:
+    context->FreeValue(promise);
+    context->FreeValue(resolvingFunctions[0]);
+    context->FreeValue(resolvingFunctions[1]);
     return JS_EXCEPTION;
 }
 
-static JSValue js_array_of(JSContext *ctx, JSValueConst this_val,
-                           int argc, JSValueConst *argv)
+static JSValue jsArrayOf(JSContext *context, JSValueConst thisValue,
+                           int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj, args[1];
+    JSValue object, arguments[1];
     int i;
 
-    if (JS_IsConstructor(ctx, this_val)) {
-        args[0] = ctx->NewInt32(argc);
-        obj = ctx->CallConstructor(this_val, 1, (JSValueConst *)args);
+    if (JS_IsConstructor(context, thisValue)) {
+        arguments[0] = context->NewInt32(argumentCount);
+        object = context->CallConstructor(thisValue, 1, (JSValueConst *)arguments);
     } else {
-        obj = ctx->NewArray();
+        object = context->NewArray();
     }
-    if (JS_IsException(obj))
+    if (JS_IsException(object))
         return JS_EXCEPTION;
-    for(i = 0; i < argc; i++) {
-        if (JS_CreateDataPropertyUint32(ctx, obj, i, ctx->DupValue(argv[i]),
+    for(i = 0; i < argumentCount; i++) {
+        if (JS_CreateDataPropertyUint32(context, object, i, context->DupValue(argumentValues[i]),
                                         JS_PROP_THROW) < 0) {
             goto fail;
         }
     }
-    if (ctx->SetProperty(obj, JS_ATOM_length, ctx->NewUint32(argc)) < 0) {
+    if (context->SetProperty(object, JS_ATOM_length, context->NewUint32(argumentCount)) < 0) {
     fail:
-        ctx->FreeValue(obj);
+        context->FreeValue(object);
         return JS_EXCEPTION;
     }
-    return obj;
+    return object;
 }
 
-static JSValue js_array_isArray(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv)
+static JSValue js_array_isArray(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues)
 {
-    int ret;
-    ret = ctx->IsArray(argv[0]);
-    if (ret < 0)
+    int returnValue;
+    returnValue = context->IsArray(argumentValues[0]);
+    if (returnValue < 0)
         return JS_EXCEPTION;
     else
-        return ctx->NewBool(ret);
+        return context->NewBool(returnValue);
 }
 
-JSValue js_get_this(JSContext *ctx,
-                           JSValueConst this_val)
+JSValue jsGetThis(JSContext *context,
+                           JSValueConst thisValue)
 {
-    return ctx->DupValue(this_val);
+    return context->DupValue(thisValue);
 }
 
 /* XXX: optimize */
-static JSValue JS_ArraySpeciesGetCtor(JSContext *ctx, JSValueConst obj)
+static JSValue JS_ArraySpeciesGetCtor(JSContext *context, JSValueConst object)
 {
-    JSValue ctor, species;
-    int res;
+    JSValue constructor, species;
+    int result;
     JSContext *realm;
 
-    res = ctx->IsArray(obj);
-    if (res < 0)
+    result = context->IsArray(object);
+    if (result < 0)
         return JS_EXCEPTION;
-    if (!res)
+    if (!result)
         return JS_UNDEFINED;
-    ctor = ctx->GetProperty(obj, JS_ATOM_constructor);
-    if (JS_IsException(ctor))
-        return ctor;
-    if (JS_IsConstructor(ctx, ctor)) {
+    constructor = context->GetProperty(object, JS_ATOM_constructor);
+    if (JS_IsException(constructor))
+        return constructor;
+    if (JS_IsConstructor(context, constructor)) {
         /* legacy web compatibility */
-        realm = JS_GetFunctionRealm(ctx, ctor);
+        realm = JS_GetFunctionRealm(context, constructor);
         if (!realm) {
-            ctx->FreeValue(ctor);
+            context->FreeValue(constructor);
             return JS_EXCEPTION;
         }
-        if (realm != ctx &&
-            js_same_value(ctx, ctor, realm->array_ctor)) {
-            ctx->FreeValue(ctor);
-            ctor = JS_UNDEFINED;
+        if (realm != context &&
+            jsSameValue(context, constructor, realm->arrayConstructor)) {
+            context->FreeValue(constructor);
+            constructor = JS_UNDEFINED;
         }
     }
-    if (JS_IsObject(ctor)) {
-        species = ctx->GetProperty(ctor, JS_ATOM_Symbol_species);
-        ctx->FreeValue(ctor);
+    if (JS_IsObject(constructor)) {
+        species = context->GetProperty(constructor, JS_ATOM_Symbol_species);
+        context->FreeValue(constructor);
         if (JS_IsException(species))
             return species;
-        ctor = species;
-        if (JS_IsNull(ctor))
-            ctor = JS_UNDEFINED;
+        constructor = species;
+        if (JS_IsNull(constructor))
+            constructor = JS_UNDEFINED;
     }
-    if (!JS_IsUndefined(ctor) &&
-        js_same_value(ctx, ctor, ctx->array_ctor)) {
-        ctx->FreeValue(ctor);
-        ctor = JS_UNDEFINED;
+    if (!JS_IsUndefined(constructor) &&
+        jsSameValue(context, constructor, context->arrayConstructor)) {
+        context->FreeValue(constructor);
+        constructor = JS_UNDEFINED;
     }
-    return ctor;
+    return constructor;
 }
 
-static JSValue JS_ArrayCreateFromCtor(JSContext *ctx, JSValueConst ctor, int64_t len)
+static JSValue JS_ArrayCreateFromCtor(JSContext *context, JSValueConst constructor, int64_t length)
 {
-    JSValue len_val, ret;
+    JSValue lengthValue, returnValue;
 
-    len_val = ctx->NewInt64(len);
-    if (JS_IsUndefined(ctor)) {
-        ret = js_array_constructor(ctx, JS_UNDEFINED, 1, (JSValueConst *)&len_val);
+    lengthValue = context->NewInt64(length);
+    if (JS_IsUndefined(constructor)) {
+        returnValue = jsArrayConstructor(context, JS_UNDEFINED, 1, (JSValueConst *)&lengthValue);
     } else {
-        ret = ctx->CallConstructor(ctor, 1, (JSValueConst *)&len_val);
+        returnValue = context->CallConstructor(constructor, 1, (JSValueConst *)&lengthValue);
     }
-    ctx->FreeValue(len_val);
-    return ret;
+    context->FreeValue(lengthValue);
+    return returnValue;
 }
 
 /* len must be >= 0 */
-static JSValue JS_ArraySpeciesCreate(JSContext *ctx, JSValueConst obj, int64_t len)
+static JSValue JS_ArraySpeciesCreate(JSContext *context, JSValueConst object, int64_t length)
 {
-    JSValue ctor, ret;
+    JSValue constructor, returnValue;
 
-    ctor = JS_ArraySpeciesGetCtor(ctx, obj);
-    if (JS_IsException(ctor))
-        return ctor;
-    ret = JS_ArrayCreateFromCtor(ctx, ctor, len);
-    ctx->FreeValue(ctor);
-    return ret;
+    constructor = JS_ArraySpeciesGetCtor(context, object);
+    if (JS_IsException(constructor))
+        return constructor;
+    returnValue = JS_ArrayCreateFromCtor(context, constructor, length);
+    context->FreeValue(constructor);
+    return returnValue;
 }
 
-const JSCFunctionListEntry js_array_funcs[] = {
+const JSCFunctionListEntry jsArrayFunctions[] = {
     JS_CFUNC_DEF("isArray", 1, js_array_isArray ),
-    JS_CFUNC_DEF("from", 1, js_array_from ),
-    JS_CFUNC_DEF("fromAsync", 1, js_array_from_async ),
-    JS_CFUNC_DEF("of", 0, js_array_of ),
-    JS_CGETSET_DEF("[Symbol.species]", js_get_this, NULL ),
+    JS_CFUNC_DEF("from", 1, jsArrayFrom ),
+    JS_CFUNC_DEF("fromAsync", 1, jsArrayFromAsync ),
+    JS_CFUNC_DEF("of", 0, jsArrayOf ),
+    JS_CGETSET_DEF("[Symbol.species]", jsGetThis, NULL ),
 };
 
-static int JS_isConcatSpreadable(JSContext *ctx, JSValueConst obj)
+static int JS_isConcatSpreadable(JSContext *context, JSValueConst object)
 {
-    JSValue val;
+    JSValue value;
 
-    if (!JS_IsObject(obj))
+    if (!JS_IsObject(object))
         return FALSE;
-    val = ctx->GetProperty(obj, JS_ATOM_Symbol_isConcatSpreadable);
-    if (JS_IsException(val))
+    value = context->GetProperty(object, JS_ATOM_Symbol_isConcatSpreadable);
+    if (JS_IsException(value))
         return -1;
-    if (!JS_IsUndefined(val))
-        return JS_ToBoolFree(ctx, val);
-    return ctx->IsArray(obj);
+    if (!JS_IsUndefined(value))
+        return JS_ToBoolFree(context, value);
+    return context->IsArray(object);
 }
 
-JSValue js_array_at(JSContext *ctx, JSValueConst this_val,
-                           int argc, JSValueConst *argv)
+JSValue jsArrayAt(JSContext *context, JSValueConst thisValue,
+                           int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj, ret;
-    int64_t len, idx;
+    JSValue object, returnValue;
+    int64_t length, index;
     JSValue *arrp;
     uint32_t count;
 
-    obj = ctx->ToObject(this_val);
-    if (js_get_length64(ctx, &len, obj))
+    object = context->ToObject(thisValue);
+    if (jsGetLength64(context, &length, object))
         goto exception;
 
-    if (JS_ToInt64Sat(ctx, &idx, argv[0]))
+    if (JS_ToInt64Sat(context, &index, argumentValues[0]))
         goto exception;
 
-    if (idx < 0)
-        idx = len + idx;
-    if (idx < 0 || idx >= len) {
-        ret = JS_UNDEFINED;
-    } else if (js_get_fast_array(ctx, obj, &arrp, &count) && idx < count) {
-        ret = ctx->DupValue(arrp[idx]);
+    if (index < 0)
+        index = length + index;
+    if (index < 0 || index >= length) {
+        returnValue = JS_UNDEFINED;
+    } else if (jsGetFastArray(context, object, &arrp, &count) && index < count) {
+        returnValue = context->DupValue(arrp[index]);
     } else {
-        ret = JS_GetPropertyInt64(ctx, obj, idx);
+        returnValue = JS_GetPropertyInt64(context, object, index);
     }
-    ctx->FreeValue(obj);
-    return ret;
+    context->FreeValue(object);
+    return returnValue;
  exception:
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-JSValue js_array_with(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv)
+JSValue jsArrayWith(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue arr, obj, ret, *arrp, *pval;
+    JSValue array, object, returnValue, *arrp, *pval;
     JSObject *p;
-    int64_t i, len, idx;
+    int64_t i, length, index;
     uint32_t count32;
 
-    ret = JS_EXCEPTION;
-    arr = JS_UNDEFINED;
-    obj = ctx->ToObject(this_val);
-    if (js_get_length64(ctx, &len, obj))
+    returnValue = JS_EXCEPTION;
+    array = JS_UNDEFINED;
+    object = context->ToObject(thisValue);
+    if (jsGetLength64(context, &length, object))
         goto exception;
 
-    if (JS_ToInt64Sat(ctx, &idx, argv[0]))
+    if (JS_ToInt64Sat(context, &index, argumentValues[0]))
         goto exception;
 
-    if (idx < 0)
-        idx = len + idx;
+    if (index < 0)
+        index = length + index;
 
-    if (idx < 0 || idx >= len) {
-        ctx->ThrowRangeError("invalid array index: %" PRId64, idx);
+    if (index < 0 || index >= length) {
+        context->ThrowRangeError("invalid array index: %" PRId64, index);
         goto exception;
     }
 
-    arr = js_allocate_fast_array(ctx, len);
-    if (JS_IsException(arr))
+    array = jsAllocateFastArray(context, length);
+    if (JS_IsException(array))
         goto exception;
 
-    p = JS_VALUE_GET_OBJ(arr);
+    p = JS_VALUE_GET_OBJ(array);
     i = 0;
     pval = p->u.array.u.values;
-    if (js_get_fast_array(ctx, obj, &arrp, &count32) && count32 == len) {
-        for (; i < idx; i++, pval++)
-            *pval = ctx->DupValue(arrp[i]);
-        *pval = ctx->DupValue(argv[1]);
-        for (i++, pval++; i < len; i++, pval++)
-            *pval = ctx->DupValue(arrp[i]);
+    if (jsGetFastArray(context, object, &arrp, &count32) && count32 == length) {
+        for (; i < index; i++, pval++)
+            *pval = context->DupValue(arrp[i]);
+        *pval = context->DupValue(argumentValues[1]);
+        for (i++, pval++; i < length; i++, pval++)
+            *pval = context->DupValue(arrp[i]);
     } else {
-        JSValue val;
-        for (; i < idx; i++, pval++) {
-            val = JS_GetPropertyInt64(ctx, obj, i);
-            if (JS_IsException(val))
+        JSValue value;
+        for (; i < index; i++, pval++) {
+            value = JS_GetPropertyInt64(context, object, i);
+            if (JS_IsException(value))
                 goto exception;
-            *pval = val;
+            *pval = value;
         }
-        *pval = ctx->DupValue(argv[1]);
-        for (i++, pval++; i < len; i++, pval++) {
-            val = JS_GetPropertyInt64(ctx, obj, i);
-            if (JS_IsException(val))
+        *pval = context->DupValue(argumentValues[1]);
+        for (i++, pval++; i < length; i++, pval++) {
+            value = JS_GetPropertyInt64(context, object, i);
+            if (JS_IsException(value))
                 goto exception;
-            *pval = val;
+            *pval = value;
         }
     }
 
-    ret = arr;
-    arr = JS_UNDEFINED;
+    returnValue = array;
+    array = JS_UNDEFINED;
 
 exception:
-    ctx->FreeValue(arr);
-    ctx->FreeValue(obj);
-    return ret;
+    context->FreeValue(array);
+    context->FreeValue(object);
+    return returnValue;
 }
 
-JSValue js_array_concat(JSContext *ctx, JSValueConst this_val,
-                               int argc, JSValueConst *argv)
+JSValue jsArrayConcat(JSContext *context, JSValueConst thisValue,
+                               int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj, arr, val;
+    JSValue object, array, value;
     JSValueConst e;
-    int64_t len, k, n;
-    int i, res;
+    int64_t length, k, n;
+    int i, result;
 
-    arr = JS_UNDEFINED;
-    obj = ctx->ToObject(this_val);
-    if (JS_IsException(obj))
+    array = JS_UNDEFINED;
+    object = context->ToObject(thisValue);
+    if (JS_IsException(object))
         goto exception;
 
-    arr = JS_ArraySpeciesCreate(ctx, obj, 0);
-    if (JS_IsException(arr))
+    array = JS_ArraySpeciesCreate(context, object, 0);
+    if (JS_IsException(array))
         goto exception;
     n = 0;
-    for (i = -1; i < argc; i++) {
+    for (i = -1; i < argumentCount; i++) {
         if (i < 0)
-            e = obj;
+            e = object;
         else
-            e = argv[i];
+            e = argumentValues[i];
 
-        res = JS_isConcatSpreadable(ctx, e);
-        if (res < 0)
+        result = JS_isConcatSpreadable(context, e);
+        if (result < 0)
             goto exception;
-        if (res) {
-            if (js_get_length64(ctx, &len, e))
+        if (result) {
+            if (jsGetLength64(context, &length, e))
                 goto exception;
-            if (n + len > MAX_SAFE_INTEGER) {
-                ctx->ThrowTypeError("Array loo long");
+            if (n + length > MAX_SAFE_INTEGER) {
+                context->ThrowTypeError("Array loo long");
                 goto exception;
             }
-            for (k = 0; k < len; k++, n++) {
-                res = JS_TryGetPropertyInt64(ctx, e, k, &val);
-                if (res < 0)
+            for (k = 0; k < length; k++, n++) {
+                result = JS_TryGetPropertyInt64(context, e, k, &value);
+                if (result < 0)
                     goto exception;
-                if (res) {
-                    if (JS_DefinePropertyValueInt64(ctx, arr, n, val,
+                if (result) {
+                    if (JS_DefinePropertyValueInt64(context, array, n, value,
                                                     JS_PROP_C_W_E | JS_PROP_THROW) < 0)
                         goto exception;
                 }
             }
         } else {
             if (n >= MAX_SAFE_INTEGER) {
-                ctx->ThrowTypeError("Array loo long");
+                context->ThrowTypeError("Array loo long");
                 goto exception;
             }
-            if (JS_DefinePropertyValueInt64(ctx, arr, n, ctx->DupValue(e),
+            if (JS_DefinePropertyValueInt64(context, array, n, context->DupValue(e),
                                             JS_PROP_C_W_E | JS_PROP_THROW) < 0)
                 goto exception;
             n++;
         }
     }
-    if (ctx->SetProperty(arr, JS_ATOM_length, ctx->NewInt64(n)) < 0)
+    if (context->SetProperty(array, JS_ATOM_length, context->NewInt64(n)) < 0)
         goto exception;
 
-    ctx->FreeValue(obj);
-    return arr;
+    context->FreeValue(object);
+    return array;
 
 exception:
-    ctx->FreeValue(arr);
-    ctx->FreeValue(obj);
+    context->FreeValue(array);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-JSValue js_array_every(JSContext *ctx, JSValueConst this_val,
-                              int argc, JSValueConst *argv, int special)
+JSValue jsArrayEvery(JSContext *context, JSValueConst thisValue,
+                              int argumentCount, JSValueConst *argumentValues, int special)
 {
-    JSValue obj, val, index_val, res, ret;
-    JSValueConst args[3];
-    JSValueConst func, this_arg;
-    int64_t len, k, n;
+    JSValue object, value, indexValue, result, returnValue;
+    JSValueConst arguments[3];
+    JSValueConst func, thisArgument;
+    int64_t length, k, n;
     int present;
 
-    ret = JS_UNDEFINED;
-    val = JS_UNDEFINED;
+    returnValue = JS_UNDEFINED;
+    value = JS_UNDEFINED;
     if (special & special_TA) {
-        obj = ctx->DupValue(this_val);
-        len = js_typed_array_get_length_unsafe(ctx, obj);
-        if (len < 0)
+        object = context->DupValue(thisValue);
+        length = jsTypedArrayGetLengthUnsafe(context, object);
+        if (length < 0)
             goto exception;
     } else {
-        obj = ctx->ToObject(this_val);
-        if (js_get_length64(ctx, &len, obj))
+        object = context->ToObject(thisValue);
+        if (jsGetLength64(context, &length, object))
             goto exception;
     }
-    func = argv[0];
-    this_arg = JS_UNDEFINED;
-    if (argc > 1)
-        this_arg = argv[1];
+    func = argumentValues[0];
+    thisArgument = JS_UNDEFINED;
+    if (argumentCount > 1)
+        thisArgument = argumentValues[1];
 
-    if (check_function(ctx, func))
+    if (checkFunction(context, func))
         goto exception;
 
     switch (special) {
-    case special_every:
-    case special_every | special_TA:
-        ret = JS_TRUE;
+    case specialEvery:
+    case specialEvery | special_TA:
+        returnValue = JS_TRUE;
         break;
-    case special_some:
-    case special_some | special_TA:
-        ret = JS_FALSE;
+    case specialSome:
+    case specialSome | special_TA:
+        returnValue = JS_FALSE;
         break;
-    case special_map:
-        ret = JS_ArraySpeciesCreate(ctx, obj, len);
-        if (JS_IsException(ret))
+    case specialMap:
+        returnValue = JS_ArraySpeciesCreate(context, object, length);
+        if (JS_IsException(returnValue))
             goto exception;
         break;
-    case special_filter:
-        ret = JS_ArraySpeciesCreate(ctx, obj, 0);
-        if (JS_IsException(ret))
+    case specialFilter:
+        returnValue = JS_ArraySpeciesCreate(context, object, 0);
+        if (JS_IsException(returnValue))
             goto exception;
         break;
-    case special_map | special_TA:
-        args[0] = obj;
-        args[1] = ctx->NewInt32(len);
-        ret = js_typed_array___speciesCreate(ctx, JS_UNDEFINED, 2, args, TRUE);
-        if (JS_IsException(ret))
+    case specialMap | special_TA:
+        arguments[0] = object;
+        arguments[1] = context->NewInt32(length);
+        returnValue = js_typed_array___speciesCreate(context, JS_UNDEFINED, 2, arguments, TRUE);
+        if (JS_IsException(returnValue))
             goto exception;
         break;
-    case special_filter | special_TA:
-        ret = ctx->NewArray();
-        if (JS_IsException(ret))
+    case specialFilter | special_TA:
+        returnValue = context->NewArray();
+        if (JS_IsException(returnValue))
             goto exception;
         break;
     }
     n = 0;
 
-    for(k = 0; k < len; k++) {
-        if (js_poll_interrupts(ctx))
+    for(k = 0; k < length; k++) {
+        if (jsPollInterrupts(context))
             goto exception;
         if (special & special_TA) {
-            val = JS_GetPropertyInt64(ctx, obj, k);
-            if (JS_IsException(val))
+            value = JS_GetPropertyInt64(context, object, k);
+            if (JS_IsException(value))
                 goto exception;
             present = TRUE;
         } else {
-            present = JS_TryGetPropertyInt64(ctx, obj, k, &val);
+            present = JS_TryGetPropertyInt64(context, object, k, &value);
             if (present < 0)
                 goto exception;
         }
         if (present) {
-            index_val = ctx->NewInt64(k);
-            if (JS_IsException(index_val))
+            indexValue = context->NewInt64(k);
+            if (JS_IsException(indexValue))
                 goto exception;
-            args[0] = val;
-            args[1] = index_val;
-            args[2] = obj;
-            res = ctx->Call(func, this_arg, 3, args);
-            ctx->FreeValue(index_val);
-            if (JS_IsException(res))
+            arguments[0] = value;
+            arguments[1] = indexValue;
+            arguments[2] = object;
+            result = context->Call(func, thisArgument, 3, arguments);
+            context->FreeValue(indexValue);
+            if (JS_IsException(result))
                 goto exception;
             switch (special) {
-            case special_every:
-            case special_every | special_TA:
-                if (!JS_ToBoolFree(ctx, res)) {
-                    ret = JS_FALSE;
+            case specialEvery:
+            case specialEvery | special_TA:
+                if (!JS_ToBoolFree(context, result)) {
+                    returnValue = JS_FALSE;
                     goto done;
                 }
                 break;
-            case special_some:
-            case special_some | special_TA:
-                if (JS_ToBoolFree(ctx, res)) {
-                    ret = JS_TRUE;
+            case specialSome:
+            case specialSome | special_TA:
+                if (JS_ToBoolFree(context, result)) {
+                    returnValue = JS_TRUE;
                     goto done;
                 }
                 break;
-            case special_map:
-                if (JS_DefinePropertyValueInt64(ctx, ret, k, res,
+            case specialMap:
+                if (JS_DefinePropertyValueInt64(context, returnValue, k, result,
                                                 JS_PROP_C_W_E | JS_PROP_THROW) < 0)
                     goto exception;
                 break;
-            case special_map | special_TA:
-                if (JS_SetPropertyValue(ctx, ret, ctx->NewInt32(k), res, JS_PROP_THROW) < 0)
+            case specialMap | special_TA:
+                if (JS_SetPropertyValue(context, returnValue, context->NewInt32(k), result, JS_PROP_THROW) < 0)
                     goto exception;
                 break;
-            case special_filter:
-            case special_filter | special_TA:
-                if (JS_ToBoolFree(ctx, res)) {
-                    if (JS_DefinePropertyValueInt64(ctx, ret, n++, ctx->DupValue(val),
+            case specialFilter:
+            case specialFilter | special_TA:
+                if (JS_ToBoolFree(context, result)) {
+                    if (JS_DefinePropertyValueInt64(context, returnValue, n++, context->DupValue(value),
                                                     JS_PROP_C_W_E | JS_PROP_THROW) < 0)
                         goto exception;
                 }
                 break;
             default:
-                ctx->FreeValue(res);
+                context->FreeValue(result);
                 break;
             }
-            ctx->FreeValue(val);
-            val = JS_UNDEFINED;
+            context->FreeValue(value);
+            value = JS_UNDEFINED;
         }
     }
 done:
-    if (special == (special_filter | special_TA)) {
-        JSValue arr;
-        args[0] = obj;
-        args[1] = ctx->NewInt32(n);
-        arr = js_typed_array___speciesCreate(ctx, JS_UNDEFINED, 2, args, TRUE);
-        if (JS_IsException(arr))
+    if (special == (specialFilter | special_TA)) {
+        JSValue array;
+        arguments[0] = object;
+        arguments[1] = context->NewInt32(n);
+        array = js_typed_array___speciesCreate(context, JS_UNDEFINED, 2, arguments, TRUE);
+        if (JS_IsException(array))
             goto exception;
-        args[0] = ret;
-        res = ctx->Invoke(arr, JS_ATOM_set, 1, args);
-        if (check_exception_free(ctx, res)) {
-            ctx->FreeValue(arr);
+        arguments[0] = returnValue;
+        result = context->Invoke(array, JS_ATOM_set, 1, arguments);
+        if (checkExceptionFree(context, result)) {
+            context->FreeValue(array);
             goto exception;
         }
-        ctx->FreeValue(ret);
-        ret = arr;
+        context->FreeValue(returnValue);
+        returnValue = array;
     }
-    ctx->FreeValue(val);
-    ctx->FreeValue(obj);
-    return ret;
+    context->FreeValue(value);
+    context->FreeValue(object);
+    return returnValue;
 
 exception:
-    ctx->FreeValue(ret);
-    ctx->FreeValue(val);
-    ctx->FreeValue(obj);
+    context->FreeValue(returnValue);
+    context->FreeValue(value);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-JSValue js_array_reduce(JSContext *ctx, JSValueConst this_val,
-                               int argc, JSValueConst *argv, int special)
+JSValue jsArrayReduce(JSContext *context, JSValueConst thisValue,
+                               int argumentCount, JSValueConst *argumentValues, int special)
 {
-    JSValue obj, val, index_val, acc, acc1;
-    JSValueConst args[4];
+    JSValue object, value, indexValue, acc, acc1;
+    JSValueConst arguments[4];
     JSValueConst func;
-    int64_t len, k, k1;
+    int64_t length, k, k1;
     int present;
 
     acc = JS_UNDEFINED;
-    val = JS_UNDEFINED;
+    value = JS_UNDEFINED;
     if (special & special_TA) {
-        obj = ctx->DupValue(this_val);
-        len = js_typed_array_get_length_unsafe(ctx, obj);
-        if (len < 0)
+        object = context->DupValue(thisValue);
+        length = jsTypedArrayGetLengthUnsafe(context, object);
+        if (length < 0)
             goto exception;
     } else {
-        obj = ctx->ToObject(this_val);
-        if (js_get_length64(ctx, &len, obj))
+        object = context->ToObject(thisValue);
+        if (jsGetLength64(context, &length, object))
             goto exception;
     }
-    func = argv[0];
+    func = argumentValues[0];
 
-    if (check_function(ctx, func))
+    if (checkFunction(context, func))
         goto exception;
 
     k = 0;
-    if (argc > 1) {
-        acc = ctx->DupValue(argv[1]);
+    if (argumentCount > 1) {
+        acc = context->DupValue(argumentValues[1]);
     } else {
         for(;;) {
-            if (js_poll_interrupts(ctx))
+            if (jsPollInterrupts(context))
                 goto exception;
-            if (k >= len) {
-                ctx->ThrowTypeError("empty array");
+            if (k >= length) {
+                context->ThrowTypeError("empty array");
                 goto exception;
             }
-            k1 = (special & special_reduceRight) ? len - k - 1 : k;
+            k1 = (special & special_reduceRight) ? length - k - 1 : k;
             k++;
             if (special & special_TA) {
-                acc = JS_GetPropertyInt64(ctx, obj, k1);
+                acc = JS_GetPropertyInt64(context, object, k1);
                 if (JS_IsException(acc))
                     goto exception;
                 break;
             } else {
-                present = JS_TryGetPropertyInt64(ctx, obj, k1, &acc);
+                present = JS_TryGetPropertyInt64(context, object, k1, &acc);
                 if (present < 0)
                     goto exception;
                 if (present)
@@ -1230,520 +1230,520 @@ JSValue js_array_reduce(JSContext *ctx, JSValueConst this_val,
             }
         }
     }
-    for (; k < len; k++) {
-        if (js_poll_interrupts(ctx))
+    for (; k < length; k++) {
+        if (jsPollInterrupts(context))
             goto exception;
-        k1 = (special & special_reduceRight) ? len - k - 1 : k;
+        k1 = (special & special_reduceRight) ? length - k - 1 : k;
         if (special & special_TA) {
-            val = JS_GetPropertyInt64(ctx, obj, k1);
-            if (JS_IsException(val))
+            value = JS_GetPropertyInt64(context, object, k1);
+            if (JS_IsException(value))
                 goto exception;
             present = TRUE;
         } else {
-            present = JS_TryGetPropertyInt64(ctx, obj, k1, &val);
+            present = JS_TryGetPropertyInt64(context, object, k1, &value);
             if (present < 0)
                 goto exception;
         }
         if (present) {
-            index_val = ctx->NewInt64(k1);
-            if (JS_IsException(index_val))
+            indexValue = context->NewInt64(k1);
+            if (JS_IsException(indexValue))
                 goto exception;
-            args[0] = acc;
-            args[1] = val;
-            args[2] = index_val;
-            args[3] = obj;
-            acc1 = ctx->Call(func, JS_UNDEFINED, 4, args);
-            ctx->FreeValue(index_val);
-            ctx->FreeValue(val);
-            val = JS_UNDEFINED;
+            arguments[0] = acc;
+            arguments[1] = value;
+            arguments[2] = indexValue;
+            arguments[3] = object;
+            acc1 = context->Call(func, JS_UNDEFINED, 4, arguments);
+            context->FreeValue(indexValue);
+            context->FreeValue(value);
+            value = JS_UNDEFINED;
             if (JS_IsException(acc1))
                 goto exception;
-            ctx->FreeValue(acc);
+            context->FreeValue(acc);
             acc = acc1;
         }
     }
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return acc;
 
 exception:
-    ctx->FreeValue(acc);
-    ctx->FreeValue(val);
-    ctx->FreeValue(obj);
+    context->FreeValue(acc);
+    context->FreeValue(value);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-JSValue js_array_fill(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv)
+JSValue jsArrayFill(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj;
-    int64_t len, start, end;
+    JSValue object;
+    int64_t length, start, end;
 
-    obj = ctx->ToObject(this_val);
-    if (js_get_length64(ctx, &len, obj))
+    object = context->ToObject(thisValue);
+    if (jsGetLength64(context, &length, object))
         goto exception;
 
     start = 0;
-    if (argc > 1 && !JS_IsUndefined(argv[1])) {
-        if (JS_ToInt64Clamp(ctx, &start, argv[1], 0, len, len))
+    if (argumentCount > 1 && !JS_IsUndefined(argumentValues[1])) {
+        if (JS_ToInt64Clamp(context, &start, argumentValues[1], 0, length, length))
             goto exception;
     }
 
-    end = len;
-    if (argc > 2 && !JS_IsUndefined(argv[2])) {
-        if (JS_ToInt64Clamp(ctx, &end, argv[2], 0, len, len))
+    end = length;
+    if (argumentCount > 2 && !JS_IsUndefined(argumentValues[2])) {
+        if (JS_ToInt64Clamp(context, &end, argumentValues[2], 0, length, length))
             goto exception;
     }
 
     /* XXX: should special case fast arrays */
     while (start < end) {
-        if (ctx->SetPropertyInt64(obj, start,
-                                ctx->DupValue(argv[0])) < 0)
+        if (context->SetPropertyInt64(object, start,
+                                context->DupValue(argumentValues[0])) < 0)
             goto exception;
         start++;
     }
-    return obj;
+    return object;
 
  exception:
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-JSValue js_array_includes(JSContext *ctx, JSValueConst this_val,
-                                 int argc, JSValueConst *argv)
+JSValue jsArrayIncludes(JSContext *context, JSValueConst thisValue,
+                                 int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj, val;
-    int64_t len, n;
+    JSValue object, value;
+    int64_t length, n;
     JSValue *arrp;
     uint32_t count;
-    int res;
+    int result;
 
-    obj = ctx->ToObject(this_val);
-    if (js_get_length64(ctx, &len, obj))
+    object = context->ToObject(thisValue);
+    if (jsGetLength64(context, &length, object))
         goto exception;
 
-    res = FALSE;
-    if (len > 0) {
+    result = FALSE;
+    if (length > 0) {
         n = 0;
-        if (argc > 1) {
-            if (JS_ToInt64Clamp(ctx, &n, argv[1], 0, len, len))
+        if (argumentCount > 1) {
+            if (JS_ToInt64Clamp(context, &n, argumentValues[1], 0, length, length))
                 goto exception;
         }
-        if (js_get_fast_array(ctx, obj, &arrp, &count)) {
-            if (count > len)
-                count = len;
+        if (jsGetFastArray(context, object, &arrp, &count)) {
+            if (count > length)
+                count = length;
             for (; n < count; n++) {
-                if (js_strict_eq2(ctx, argv[0], arrp[n],
+                if (jsStrictEq2(context, argumentValues[0], arrp[n],
                                   JSStrictEqModeEnum::JS_EQ_SAME_VALUE_ZERO)) {
-                    res = TRUE;
+                    result = TRUE;
                     goto done;
                 }
             }
         }
-        for (; n < len; n++) {
-            if (js_poll_interrupts(ctx))
+        for (; n < length; n++) {
+            if (jsPollInterrupts(context))
                 goto exception;
-            val = JS_GetPropertyInt64(ctx, obj, n);
-            if (JS_IsException(val))
+            value = JS_GetPropertyInt64(context, object, n);
+            if (JS_IsException(value))
                 goto exception;
-            if (js_strict_eq2(ctx, argv[0], val,
+            if (jsStrictEq2(context, argumentValues[0], value,
                               JSStrictEqModeEnum::JS_EQ_SAME_VALUE_ZERO)) {
-                ctx->FreeValue(val);
-                res = TRUE;
+                context->FreeValue(value);
+                result = TRUE;
                 break;
             }
-            ctx->FreeValue(val);
+            context->FreeValue(value);
         }
     }
  done:
-    ctx->FreeValue(obj);
-    return ctx->NewBool(res);
+    context->FreeValue(object);
+    return context->NewBool(result);
 
  exception:
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-JSValue js_array_indexOf(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv)
+JSValue js_array_indexOf(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj, val;
-    int64_t len, n, res;
+    JSValue object, value;
+    int64_t length, n, result;
     JSValue *arrp;
     uint32_t count;
 
-    obj = ctx->ToObject(this_val);
-    if (js_get_length64(ctx, &len, obj))
+    object = context->ToObject(thisValue);
+    if (jsGetLength64(context, &length, object))
         goto exception;
 
-    res = -1;
-    if (len > 0) {
+    result = -1;
+    if (length > 0) {
         n = 0;
-        if (argc > 1) {
-            if (JS_ToInt64Clamp(ctx, &n, argv[1], 0, len, len))
+        if (argumentCount > 1) {
+            if (JS_ToInt64Clamp(context, &n, argumentValues[1], 0, length, length))
                 goto exception;
         }
-        if (js_get_fast_array(ctx, obj, &arrp, &count)) {
-            if (count > len)
-                count = len;
+        if (jsGetFastArray(context, object, &arrp, &count)) {
+            if (count > length)
+                count = length;
             for (; n < count; n++) {
-                if (js_strict_eq2(ctx, argv[0], arrp[n], JSStrictEqModeEnum::JS_EQ_STRICT)) {
-                    res = n;
+                if (jsStrictEq2(context, argumentValues[0], arrp[n], JSStrictEqModeEnum::JS_EQ_STRICT)) {
+                    result = n;
                     goto done;
                 }
             }
         }
-        for (; n < len; n++) {
-            if (js_poll_interrupts(ctx))
+        for (; n < length; n++) {
+            if (jsPollInterrupts(context))
                 goto exception;
-            int present = JS_TryGetPropertyInt64(ctx, obj, n, &val);
+            int present = JS_TryGetPropertyInt64(context, object, n, &value);
             if (present < 0)
                 goto exception;
             if (present) {
-                if (js_strict_eq2(ctx, argv[0], val, JSStrictEqModeEnum::JS_EQ_STRICT)) {
-                    ctx->FreeValue(val);
-                    res = n;
+                if (jsStrictEq2(context, argumentValues[0], value, JSStrictEqModeEnum::JS_EQ_STRICT)) {
+                    context->FreeValue(value);
+                    result = n;
                     break;
                 }
-                ctx->FreeValue(val);
+                context->FreeValue(value);
             }
         }
     }
  done:
-    ctx->FreeValue(obj);
-    return ctx->NewInt64(res);
+    context->FreeValue(object);
+    return context->NewInt64(result);
 
  exception:
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-JSValue js_array_lastIndexOf(JSContext *ctx, JSValueConst this_val,
-                                    int argc, JSValueConst *argv)
+JSValue js_array_lastIndexOf(JSContext *context, JSValueConst thisValue,
+                                    int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj, val;
-    int64_t len, n, res;
+    JSValue object, value;
+    int64_t length, n, result;
     int present;
 
-    obj = ctx->ToObject(this_val);
-    if (js_get_length64(ctx, &len, obj))
+    object = context->ToObject(thisValue);
+    if (jsGetLength64(context, &length, object))
         goto exception;
 
-    res = -1;
-    if (len > 0) {
-        n = len - 1;
-        if (argc > 1) {
-            if (JS_ToInt64Clamp(ctx, &n, argv[1], -1, len - 1, len))
+    result = -1;
+    if (length > 0) {
+        n = length - 1;
+        if (argumentCount > 1) {
+            if (JS_ToInt64Clamp(context, &n, argumentValues[1], -1, length - 1, length))
                 goto exception;
         }
         /* XXX: should special case fast arrays */
         for (; n >= 0; n--) {
-            if (js_poll_interrupts(ctx))
+            if (jsPollInterrupts(context))
                 goto exception;
-            present = JS_TryGetPropertyInt64(ctx, obj, n, &val);
+            present = JS_TryGetPropertyInt64(context, object, n, &value);
             if (present < 0)
                 goto exception;
             if (present) {
-                if (js_strict_eq2(ctx, argv[0], val, JSStrictEqModeEnum::JS_EQ_STRICT)) {
-                    ctx->FreeValue(val);
-                    res = n;
+                if (jsStrictEq2(context, argumentValues[0], value, JSStrictEqModeEnum::JS_EQ_STRICT)) {
+                    context->FreeValue(value);
+                    result = n;
                     break;
                 }
-                ctx->FreeValue(val);
+                context->FreeValue(value);
             }
         }
     }
-    ctx->FreeValue(obj);
-    return ctx->NewInt64(res);
+    context->FreeValue(object);
+    return context->NewInt64(result);
 
  exception:
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-JSValue js_array_find(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv, int mode)
+JSValue jsArrayFind(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues, int mode)
 {
-    JSValueConst func, this_arg;
-    JSValueConst args[3];
-    JSValue obj, val, index_val, res;
-    int64_t len, k, end;
+    JSValueConst func, thisArgument;
+    JSValueConst arguments[3];
+    JSValue object, value, indexValue, result;
+    int64_t length, k, end;
     int dir;
 
-    index_val = JS_UNDEFINED;
-    val = JS_UNDEFINED;
-    obj = ctx->ToObject(this_val);
-    if (js_get_length64(ctx, &len, obj))
+    indexValue = JS_UNDEFINED;
+    value = JS_UNDEFINED;
+    object = context->ToObject(thisValue);
+    if (jsGetLength64(context, &length, object))
         goto exception;
 
-    func = argv[0];
-    if (check_function(ctx, func))
+    func = argumentValues[0];
+    if (checkFunction(context, func))
         goto exception;
 
-    this_arg = JS_UNDEFINED;
-    if (argc > 1)
-        this_arg = argv[1];
+    thisArgument = JS_UNDEFINED;
+    if (argumentCount > 1)
+        thisArgument = argumentValues[1];
 
     k = 0;
     dir = 1;
-    end = len;
+    end = length;
     if (mode == ArrayFindLast || mode == ArrayFindLastIndex) {
-        k = len - 1;
+        k = length - 1;
         dir = -1;
         end = -1;
     }
 
     // TODO(bnoordhuis) add fast path for fast arrays
     for(; k != end; k += dir) {
-        if (js_poll_interrupts(ctx))
+        if (jsPollInterrupts(context))
             goto exception;
-        index_val = ctx->NewInt64(k);
-        if (JS_IsException(index_val))
+        indexValue = context->NewInt64(k);
+        if (JS_IsException(indexValue))
             goto exception;
-        val = JS_GetPropertyValue(ctx, obj, index_val);
-        if (JS_IsException(val))
+        value = JS_GetPropertyValue(context, object, indexValue);
+        if (JS_IsException(value))
             goto exception;
-        args[0] = val;
-        args[1] = index_val;
-        args[2] = this_val;
-        res = ctx->Call(func, this_arg, 3, args);
-        if (JS_IsException(res))
+        arguments[0] = value;
+        arguments[1] = indexValue;
+        arguments[2] = thisValue;
+        result = context->Call(func, thisArgument, 3, arguments);
+        if (JS_IsException(result))
             goto exception;
-        if (JS_ToBoolFree(ctx, res)) {
+        if (JS_ToBoolFree(context, result)) {
             if (mode == ArrayFindIndex || mode == ArrayFindLastIndex) {
-                ctx->FreeValue(val);
-                ctx->FreeValue(obj);
-                return index_val;
+                context->FreeValue(value);
+                context->FreeValue(object);
+                return indexValue;
             } else {
-                ctx->FreeValue(index_val);
-                ctx->FreeValue(obj);
-                return val;
+                context->FreeValue(indexValue);
+                context->FreeValue(object);
+                return value;
             }
         }
-        ctx->FreeValue(val);
-        ctx->FreeValue(index_val);
+        context->FreeValue(value);
+        context->FreeValue(indexValue);
     }
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     if (mode == ArrayFindIndex || mode == ArrayFindLastIndex)
-        return ctx->NewInt32(-1);
+        return context->NewInt32(-1);
     else
         return JS_UNDEFINED;
 
 exception:
-    ctx->FreeValue(index_val);
-    ctx->FreeValue(val);
-    ctx->FreeValue(obj);
+    context->FreeValue(indexValue);
+    context->FreeValue(value);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-JSValue js_array_toString(JSContext *ctx, JSValueConst this_val,
-                                 int argc, JSValueConst *argv)
+JSValue js_array_toString(JSContext *context, JSValueConst thisValue,
+                                 int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj, method, ret;
+    JSValue object, method, returnValue;
 
-    obj = ctx->ToObject(this_val);
-    if (JS_IsException(obj))
+    object = context->ToObject(thisValue);
+    if (JS_IsException(object))
         return JS_EXCEPTION;
-    method = ctx->GetProperty(obj, JS_ATOM_join);
+    method = context->GetProperty(object, JS_ATOM_join);
     if (JS_IsException(method)) {
-        ret = JS_EXCEPTION;
+        returnValue = JS_EXCEPTION;
     } else
-    if (!JS_IsFunction(ctx, method)) {
+    if (!JS_IsFunction(context, method)) {
         /* Use intrinsic Object.prototype.toString */
-        ctx->FreeValue(method);
-        ret = js_object_toString(ctx, obj, 0, NULL);
+        context->FreeValue(method);
+        returnValue = js_object_toString(context, object, 0, NULL);
     } else {
-        ret = JS_CallFree(ctx, method, obj, 0, NULL);
+        returnValue = JS_CallFree(context, method, object, 0, NULL);
     }
-    ctx->FreeValue(obj);
-    return ret;
+    context->FreeValue(object);
+    return returnValue;
 }
 
-JSValue js_array_join(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv, int toLocaleString)
+JSValue jsArrayJoin(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues, int toLocaleString)
 {
-    JSValue obj, sep = JS_UNDEFINED, el;
-    StringBuffer b_s, *b = &b_s;
+    JSValue object, sep = JS_UNDEFINED, el;
+    StringBuffer bS, *b = &bS;
     JSString *p = NULL;
     int64_t i, n;
     int c;
 
-    obj = ctx->ToObject(this_val);
-    if (js_get_length64(ctx, &n, obj))
+    object = context->ToObject(thisValue);
+    if (jsGetLength64(context, &n, object))
         goto exception;
 
     c = ',';    /* default separator */
-    if (!toLocaleString && argc > 0 && !JS_IsUndefined(argv[0])) {
-        sep = ctx->ToString(argv[0]);
+    if (!toLocaleString && argumentCount > 0 && !JS_IsUndefined(argumentValues[0])) {
+        sep = context->ToString(argumentValues[0]);
         if (JS_IsException(sep))
             goto exception;
         p = JS_VALUE_GET_STRING(sep);
-        if (p->len == 1 && !p->is_wide_char)
+        if (p->length == 1 && !p->isWideChar)
             c = p->u.str8[0];
         else
             c = -1;
     }
-    string_buffer_init(ctx, b, 0);
+    stringBufferInitialize(context, b, 0);
 
     for(i = 0; i < n; i++) {
         if (i > 0) {
             if (c >= 0) {
-                string_buffer_putc8(b, c);
+                stringBufferPutc8(b, c);
             } else {
-                string_buffer_concat(b, p, 0, p->len);
+                stringBufferConcat(b, p, 0, p->length);
             }
         }
-        el = ctx->GetPropertyUint32(obj, i);
+        el = context->GetPropertyUint32(object, i);
         if (JS_IsException(el))
             goto fail;
         if (!JS_IsNull(el) && !JS_IsUndefined(el)) {
             if (toLocaleString) {
-                el = JS_ToLocaleStringFree(ctx, el, argc, argv);
+                el = JS_ToLocaleStringFree(context, el, argumentCount, argumentValues);
             }
-            if (string_buffer_concat_value_free(b, el))
+            if (stringBufferConcatValueFree(b, el))
                 goto fail;
         }
     }
-    ctx->FreeValue(sep);
-    ctx->FreeValue(obj);
-    return string_buffer_end(b);
+    context->FreeValue(sep);
+    context->FreeValue(object);
+    return stringBufferEnd(b);
 
 fail:
-    string_buffer_free(b);
-    ctx->FreeValue(sep);
+    stringBufferFree(b);
+    context->FreeValue(sep);
 exception:
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-JSValue js_array_pop(JSContext *ctx, JSValueConst this_val,
-                            int argc, JSValueConst *argv, int shift)
+JSValue jsArrayPop(JSContext *context, JSValueConst thisValue,
+                            int argumentCount, JSValueConst *argumentValues, int shift)
 {
-    JSValue obj, res = JS_UNDEFINED;
-    int64_t len, newLen;
+    JSValue object, result = JS_UNDEFINED;
+    int64_t length, newLen;
     JSValue *arrp;
     uint32_t count32;
 
-    obj = ctx->ToObject(this_val);
-    if (js_get_length64(ctx, &len, obj))
+    object = context->ToObject(thisValue);
+    if (jsGetLength64(context, &length, object))
         goto exception;
     newLen = 0;
-    if (len > 0) {
-        newLen = len - 1;
+    if (length > 0) {
+        newLen = length - 1;
         /* Special case fast arrays */
-        if (js_get_fast_array(ctx, obj, &arrp, &count32) && count32 == len) {
-            JSObject *p = JS_VALUE_GET_OBJ(obj);
+        if (jsGetFastArray(context, object, &arrp, &count32) && count32 == length) {
+            JSObject *p = JS_VALUE_GET_OBJ(object);
             if (shift) {
-                res = arrp[0];
+                result = arrp[0];
                 memmove(arrp, arrp + 1, (count32 - 1) * sizeof(*arrp));
                 p->u.array.count--;
             } else {
-                res = arrp[count32 - 1];
+                result = arrp[count32 - 1];
                 p->u.array.count--;
             }
         } else {
             if (shift) {
-                res = JS_GetPropertyInt64(ctx, obj, 0);
-                if (JS_IsException(res))
+                result = JS_GetPropertyInt64(context, object, 0);
+                if (JS_IsException(result))
                     goto exception;
-                if (JS_CopySubArray(ctx, obj, 0, 1, len - 1, +1))
+                if (JS_CopySubArray(context, object, 0, 1, length - 1, +1))
                     goto exception;
             } else {
-                res = JS_GetPropertyInt64(ctx, obj, newLen);
-                if (JS_IsException(res))
+                result = JS_GetPropertyInt64(context, object, newLen);
+                if (JS_IsException(result))
                     goto exception;
             }
-            if (JS_DeletePropertyInt64(ctx, obj, newLen, JS_PROP_THROW) < 0)
+            if (JS_DeletePropertyInt64(context, object, newLen, JS_PROP_THROW) < 0)
                 goto exception;
         }
     }
-    if (ctx->SetProperty(obj, JS_ATOM_length, ctx->NewInt64(newLen)) < 0)
+    if (context->SetProperty(object, JS_ATOM_length, context->NewInt64(newLen)) < 0)
         goto exception;
 
-    ctx->FreeValue(obj);
-    return res;
+    context->FreeValue(object);
+    return result;
 
  exception:
-    ctx->FreeValue(res);
-    ctx->FreeValue(obj);
+    context->FreeValue(result);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-JSValue js_array_push(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv, int unshift)
+JSValue jsArrayPush(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues, int unshift)
 {
-    JSValue obj;
+    JSValue object;
     int i;
-    int64_t len, from, newLen;
+    int64_t length, from, newLen;
 
-    if (likely(this_val.tag() == JS_TAG_OBJECT && !unshift)) {
-        JSObject *p = JS_VALUE_GET_OBJ(this_val);
-        if (likely(p->class_id == JS_CLASS_ARRAY && p->fast_array &&
-                   can_extend_fast_array(p) &&
-                   p->prop[0].u.value.tag() == JS_TAG_INT &&
-                   p->prop[0].u.value.as_int() == p->u.array.count &&
-                   (get_shape_prop(p->shape)->flags & JS_PROP_WRITABLE) != 0)) {
+    if (likely(thisValue.tag() == JS_TAG_OBJECT && !unshift)) {
+        JSObject *p = JS_VALUE_GET_OBJ(thisValue);
+        if (likely(p->class_id == JS_CLASS_ARRAY && p->fastArray &&
+                   canExtendFastArray(p) &&
+                   p->property[0].u.value.tag() == JS_TAG_INT &&
+                   p->property[0].u.value.as_int() == p->u.array.count &&
+                   (getShapeProperty(p->shape)->flags & JS_PROP_WRITABLE) != 0)) {
             /* fast case */
             uint32_t new_len;
-            new_len = p->u.array.count + argc;
+            new_len = p->u.array.count + argumentCount;
             if (likely(new_len <= INT32_MAX)) {
                 if (unlikely(new_len > p->u.array.u1.size)) {
-                    if (expand_fast_array(ctx, p, new_len))
+                    if (expandFastArray(context, p, new_len))
                         return JS_EXCEPTION;
                 }
-                for(i = 0; i < argc; i++)
-                    p->u.array.u.values[p->u.array.count + i] = ctx->DupValue(argv[i]);
-                p->prop[0].u.value = ctx->NewInt32(new_len);
+                for(i = 0; i < argumentCount; i++)
+                    p->u.array.u.values[p->u.array.count + i] = context->DupValue(argumentValues[i]);
+                p->property[0].u.value = context->NewInt32(new_len);
                 p->u.array.count = new_len;
-                return ctx->NewInt32(new_len);
+                return context->NewInt32(new_len);
             }
         }
     }
-    obj = ctx->ToObject(this_val);
-    if (js_get_length64(ctx, &len, obj))
+    object = context->ToObject(thisValue);
+    if (jsGetLength64(context, &length, object))
         goto exception;
-    newLen = len + argc;
+    newLen = length + argumentCount;
     if (newLen > MAX_SAFE_INTEGER) {
-        ctx->ThrowTypeError("Array loo long");
+        context->ThrowTypeError("Array loo long");
         goto exception;
     }
-    from = len;
-    if (unshift && argc > 0) {
-        if (JS_CopySubArray(ctx, obj, argc, 0, len, -1))
+    from = length;
+    if (unshift && argumentCount > 0) {
+        if (JS_CopySubArray(context, object, argumentCount, 0, length, -1))
             goto exception;
         from = 0;
     }
-    for(i = 0; i < argc; i++) {
-        if (ctx->SetPropertyInt64(obj, from + i,
-                                ctx->DupValue(argv[i])) < 0)
+    for(i = 0; i < argumentCount; i++) {
+        if (context->SetPropertyInt64(object, from + i,
+                                context->DupValue(argumentValues[i])) < 0)
             goto exception;
     }
-    if (ctx->SetProperty(obj, JS_ATOM_length, ctx->NewInt64(newLen)) < 0)
+    if (context->SetProperty(object, JS_ATOM_length, context->NewInt64(newLen)) < 0)
         goto exception;
 
-    ctx->FreeValue(obj);
-    return ctx->NewInt64(newLen);
+    context->FreeValue(object);
+    return context->NewInt64(newLen);
 
  exception:
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-JSValue js_array_reverse(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv)
+JSValue jsArrayReverse(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj, lval, hval;
+    JSValue object, lval, hval;
     JSValue *arrp;
-    int64_t len, l, h;
-    int l_present, h_present;
+    int64_t length, l, h;
+    int lPresent, hPresent;
     uint32_t count32;
 
     lval = JS_UNDEFINED;
-    obj = ctx->ToObject(this_val);
-    if (js_get_length64(ctx, &len, obj))
+    object = context->ToObject(thisValue);
+    if (jsGetLength64(context, &length, object))
         goto exception;
 
     /* Special case fast arrays */
-    if (js_get_fast_array(ctx, obj, &arrp, &count32) && count32 == len) {
+    if (jsGetFastArray(context, object, &arrp, &count32) && count32 == length) {
         uint32_t ll, hh;
 
         if (count32 > 1) {
@@ -1753,35 +1753,35 @@ JSValue js_array_reverse(JSContext *ctx, JSValueConst this_val,
                 arrp[hh] = lval;
             }
         }
-        return obj;
+        return object;
     }
 
-    for (l = 0, h = len - 1; l < h; l++, h--) {
-        l_present = JS_TryGetPropertyInt64(ctx, obj, l, &lval);
-        if (l_present < 0)
+    for (l = 0, h = length - 1; l < h; l++, h--) {
+        lPresent = JS_TryGetPropertyInt64(context, object, l, &lval);
+        if (lPresent < 0)
             goto exception;
-        h_present = JS_TryGetPropertyInt64(ctx, obj, h, &hval);
-        if (h_present < 0)
+        hPresent = JS_TryGetPropertyInt64(context, object, h, &hval);
+        if (hPresent < 0)
             goto exception;
-        if (h_present) {
-            if (ctx->SetPropertyInt64(obj, l, hval) < 0)
+        if (hPresent) {
+            if (context->SetPropertyInt64(object, l, hval) < 0)
                 goto exception;
 
-            if (l_present) {
-                if (ctx->SetPropertyInt64(obj, h, lval) < 0) {
+            if (lPresent) {
+                if (context->SetPropertyInt64(object, h, lval) < 0) {
                     lval = JS_UNDEFINED;
                     goto exception;
                 }
                 lval = JS_UNDEFINED;
             } else {
-                if (JS_DeletePropertyInt64(ctx, obj, h, JS_PROP_THROW) < 0)
+                if (JS_DeletePropertyInt64(context, object, h, JS_PROP_THROW) < 0)
                     goto exception;
             }
         } else {
-            if (l_present) {
-                if (JS_DeletePropertyInt64(ctx, obj, l, JS_PROP_THROW) < 0)
+            if (lPresent) {
+                if (JS_DeletePropertyInt64(context, object, l, JS_PROP_THROW) < 0)
                     goto exception;
-                if (ctx->SetPropertyInt64(obj, h, lval) < 0) {
+                if (context->SetPropertyInt64(object, h, lval) < 0) {
                     lval = JS_UNDEFINED;
                     goto exception;
                 }
@@ -1789,11 +1789,11 @@ JSValue js_array_reverse(JSContext *ctx, JSValueConst this_val,
             }
         }
     }
-    return obj;
+    return object;
 
  exception:
-    ctx->FreeValue(lval);
-    ctx->FreeValue(obj);
+    context->FreeValue(lval);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
@@ -1801,364 +1801,364 @@ JSValue js_array_reverse(JSContext *ctx, JSValueConst this_val,
 // leaves holes in sparse arrays intact whereas a.toReversed() replaces them
 // with undefined, thus in effect creating a dense array.
 // Does not use Array[@@species], always returns a base Array.
-JSValue js_array_toReversed(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv)
+JSValue js_array_toReversed(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue arr, obj, ret, *arrp, *pval;
+    JSValue array, object, returnValue, *arrp, *pval;
     JSObject *p;
-    int64_t i, len;
+    int64_t i, length;
     uint32_t count32;
 
-    ret = JS_EXCEPTION;
-    arr = JS_UNDEFINED;
-    obj = ctx->ToObject(this_val);
-    if (js_get_length64(ctx, &len, obj))
+    returnValue = JS_EXCEPTION;
+    array = JS_UNDEFINED;
+    object = context->ToObject(thisValue);
+    if (jsGetLength64(context, &length, object))
         goto exception;
 
-    arr = js_allocate_fast_array(ctx, len);
-    if (JS_IsException(arr))
+    array = jsAllocateFastArray(context, length);
+    if (JS_IsException(array))
         goto exception;
 
-    if (len > 0) {
-        p = JS_VALUE_GET_OBJ(arr);
+    if (length > 0) {
+        p = JS_VALUE_GET_OBJ(array);
 
-        i = len - 1;
+        i = length - 1;
         pval = p->u.array.u.values;
-        if (js_get_fast_array(ctx, obj, &arrp, &count32) && count32 == len) {
+        if (jsGetFastArray(context, object, &arrp, &count32) && count32 == length) {
             for (; i >= 0; i--, pval++)
-                *pval = ctx->DupValue(arrp[i]);
+                *pval = context->DupValue(arrp[i]);
         } else {
             // Query order is observable; test262 expects descending order.
             for (; i >= 0; i--, pval++) {
-                JSValue val;
-                val = JS_GetPropertyInt64(ctx, obj, i);
-                if (JS_IsException(val))
+                JSValue value;
+                value = JS_GetPropertyInt64(context, object, i);
+                if (JS_IsException(value))
                     goto exception;
-                *pval = val;
+                *pval = value;
             }
         }
     }
 
-    ret = arr;
-    arr = JS_UNDEFINED;
+    returnValue = array;
+    array = JS_UNDEFINED;
 
 exception:
-    ctx->FreeValue(arr);
-    ctx->FreeValue(obj);
-    return ret;
+    context->FreeValue(array);
+    context->FreeValue(object);
+    return returnValue;
 }
 
-JSValue js_array_slice(JSContext *ctx, JSValueConst this_val,
-                              int argc, JSValueConst *argv)
+JSValue jsArraySlice(JSContext *context, JSValueConst thisValue,
+                              int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj, arr, val, ctor;
-    int64_t len, start, k, final, n, count;
+    JSValue object, array, value, constructor;
+    int64_t length, start, k, final, n, count;
     int kPresent;
     JSValue *arrp;
     uint32_t count32;
 
-    arr = JS_UNDEFINED;
-    obj = ctx->ToObject(this_val);
-    if (js_get_length64(ctx, &len, obj))
+    array = JS_UNDEFINED;
+    object = context->ToObject(thisValue);
+    if (jsGetLength64(context, &length, object))
         goto exception;
 
-    if (JS_ToInt64Clamp(ctx, &start, argv[0], 0, len, len))
+    if (JS_ToInt64Clamp(context, &start, argumentValues[0], 0, length, length))
         goto exception;
 
-    final = len;
-    if (!JS_IsUndefined(argv[1])) {
-        if (JS_ToInt64Clamp(ctx, &final, argv[1], 0, len, len))
+    final = length;
+    if (!JS_IsUndefined(argumentValues[1])) {
+        if (JS_ToInt64Clamp(context, &final, argumentValues[1], 0, length, length))
             goto exception;
     }
-    count = max_int64(final - start, 0);
+    count = maximumInt64(final - start, 0);
 
-    ctor = JS_ArraySpeciesGetCtor(ctx, obj);
-    if (JS_IsException(ctor))
+    constructor = JS_ArraySpeciesGetCtor(context, object);
+    if (JS_IsException(constructor))
         goto exception;
 
     final = start + count;
-    if (JS_IsUndefined(ctor) &&
-        js_get_fast_array(ctx, obj, &arrp, &count32) &&
+    if (JS_IsUndefined(constructor) &&
+        jsGetFastArray(context, object, &arrp, &count32) &&
         final <= count32) {
         /* fast case */
-        arr = js_create_array(ctx, count, (JSValueConst *)arrp + start);
+        array = jsCreateArray(context, count, (JSValueConst *)arrp + start);
     } else {
-        arr = JS_ArrayCreateFromCtor(ctx, ctor, count);
-        ctx->FreeValue(ctor);
-        if (JS_IsException(arr))
+        array = JS_ArrayCreateFromCtor(context, constructor, count);
+        context->FreeValue(constructor);
+        if (JS_IsException(array))
             goto exception;
 
         n = 0;
         for (k = start; k < final; k++, n++) {
-            kPresent = JS_TryGetPropertyInt64(ctx, obj, k, &val);
+            kPresent = JS_TryGetPropertyInt64(context, object, k, &value);
             if (kPresent < 0)
                 goto exception;
             if (kPresent) {
-                if (JS_CreateDataPropertyUint32(ctx, arr, n, val, JS_PROP_THROW) < 0)
+                if (JS_CreateDataPropertyUint32(context, array, n, value, JS_PROP_THROW) < 0)
                     goto exception;
             }
         }
-        if (ctx->SetProperty(arr, JS_ATOM_length, ctx->NewInt64(n)) < 0)
+        if (context->SetProperty(array, JS_ATOM_length, context->NewInt64(n)) < 0)
             goto exception;
     }
-    ctx->FreeValue(obj);
-    return arr;
+    context->FreeValue(object);
+    return array;
 
  exception:
-    ctx->FreeValue(obj);
-    ctx->FreeValue(arr);
+    context->FreeValue(object);
+    context->FreeValue(array);
     return JS_EXCEPTION;
 }
 
-JSValue js_array_splice(JSContext *ctx, JSValueConst this_val,
-                              int argc, JSValueConst *argv)
+JSValue jsArraySplice(JSContext *context, JSValueConst thisValue,
+                              int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj, arr, val, ctor;
-    int64_t len, start, k, final, n, del_count, new_len;
+    JSValue object, array, value, constructor;
+    int64_t length, start, k, final, n, delCount, new_len;
     int kPresent;
-    uint32_t i, item_count;
+    uint32_t i, itemCount;
     JSObject *p;
     
-    arr = JS_UNDEFINED;
-    obj = ctx->ToObject(this_val);
-    if (js_get_length64(ctx, &len, obj))
+    array = JS_UNDEFINED;
+    object = context->ToObject(thisValue);
+    if (jsGetLength64(context, &length, object))
         goto exception;
 
-    if (JS_ToInt64Clamp(ctx, &start, argv[0], 0, len, len))
+    if (JS_ToInt64Clamp(context, &start, argumentValues[0], 0, length, length))
         goto exception;
 
-    if (argc == 0) {
-        item_count = 0;
-        del_count = 0;
-    } else if (argc == 1) {
-        item_count = 0;
-        del_count = len - start;
+    if (argumentCount == 0) {
+        itemCount = 0;
+        delCount = 0;
+    } else if (argumentCount == 1) {
+        itemCount = 0;
+        delCount = length - start;
     } else {
-        item_count = argc - 2;
-        if (JS_ToInt64Clamp(ctx, &del_count, argv[1], 0, len - start, 0))
+        itemCount = argumentCount - 2;
+        if (JS_ToInt64Clamp(context, &delCount, argumentValues[1], 0, length - start, 0))
             goto exception;
     }
-    if (len + item_count - del_count > MAX_SAFE_INTEGER) {
-        ctx->ThrowTypeError("Array loo long");
+    if (length + itemCount - delCount > MAX_SAFE_INTEGER) {
+        context->ThrowTypeError("Array loo long");
         goto exception;
     }
-    final = start + del_count;
+    final = start + delCount;
     /* warning: 'len' may be different from the actual array length
        because it may have been modified */
-    new_len = len + item_count - del_count;
+    new_len = length + itemCount - delCount;
     
-    ctor = JS_ArraySpeciesGetCtor(ctx, obj);
-    if (JS_IsException(ctor))
+    constructor = JS_ArraySpeciesGetCtor(context, object);
+    if (JS_IsException(constructor))
         goto exception;
 
-    p = (JSObject *)obj.as_ptr();
-    if (JS_IsUndefined(ctor) &&
+    p = (JSObject *)object.asPointer();
+    if (JS_IsUndefined(constructor) &&
         p->class_id == JS_CLASS_ARRAY &&
-        p->fast_array &&
+        p->fastArray &&
         final <= p->u.array.count && 
-        (get_shape_prop(p->shape)->flags & JS_PROP_WRITABLE) && /* writable array length */
-        can_extend_fast_array(p)) {
+        (getShapeProperty(p->shape)->flags & JS_PROP_WRITABLE) && /* writable array length */
+        canExtendFastArray(p)) {
         uint32_t count32 = p->u.array.count;
         JSValue *arrp = p->u.array.u.values;
 
         /* fast case */
-        arr = js_create_array(ctx, del_count, (JSValueConst *)arrp + start);
-        if (JS_IsException(arr))
+        array = jsCreateArray(context, delCount, (JSValueConst *)arrp + start);
+        if (JS_IsException(array))
             goto exception;
         
-        if (item_count != del_count) {
+        if (itemCount != delCount) {
             /* resize */
-            uint32_t new_count32;
-            new_count32 = count32 + item_count - del_count;
-            if (del_count > item_count) {
-                for(i = 0; i < del_count - item_count; i++)
-                    ctx->FreeValue(arrp[start + item_count + i]);
-                memmove(arrp + start + item_count, arrp + final,
+            uint32_t newCount32;
+            newCount32 = count32 + itemCount - delCount;
+            if (delCount > itemCount) {
+                for(i = 0; i < delCount - itemCount; i++)
+                    context->FreeValue(arrp[start + itemCount + i]);
+                memmove(arrp + start + itemCount, arrp + final,
                         (count32 - final) * sizeof(arrp[0]));
             } else {
-                if (unlikely(new_count32 > p->u.array.u1.size)) {
-                    if (expand_fast_array(ctx, p, new_count32))
+                if (unlikely(newCount32 > p->u.array.u1.size)) {
+                    if (expandFastArray(context, p, newCount32))
                         goto exception;
                     arrp = p->u.array.u.values;
                 }
-                memmove(arrp + start + item_count, arrp + final,
+                memmove(arrp + start + itemCount, arrp + final,
                         (count32 - final) * sizeof(arrp[0]));
-                for(i = 0; i < item_count - del_count; i++)
-                    arrp[start + del_count + i] = JS_UNDEFINED;
+                for(i = 0; i < itemCount - delCount; i++)
+                    arrp[start + delCount + i] = JS_UNDEFINED;
             }
-            p->u.array.count = new_count32;
+            p->u.array.count = newCount32;
         }
-        for(i = 0; i < item_count; i++)
-            set_value(ctx, &arrp[start + i], ctx->DupValue(argv[i + 2]));
+        for(i = 0; i < itemCount; i++)
+            set_value(context, &arrp[start + i], context->DupValue(argumentValues[i + 2]));
     } else {
-        arr = JS_ArrayCreateFromCtor(ctx, ctor, del_count);
-        ctx->FreeValue(ctor);
-        if (JS_IsException(arr))
+        array = JS_ArrayCreateFromCtor(context, constructor, delCount);
+        context->FreeValue(constructor);
+        if (JS_IsException(array))
             goto exception;
         
         n = 0;
         for (k = start; k < final; k++, n++) {
-            kPresent = JS_TryGetPropertyInt64(ctx, obj, k, &val);
+            kPresent = JS_TryGetPropertyInt64(context, object, k, &value);
             if (kPresent < 0)
                 goto exception;
             if (kPresent) {
-                if (JS_CreateDataPropertyUint32(ctx, arr, n, val, JS_PROP_THROW) < 0)
+                if (JS_CreateDataPropertyUint32(context, array, n, value, JS_PROP_THROW) < 0)
                     goto exception;
             }
         }
-        if (ctx->SetProperty(arr, JS_ATOM_length, ctx->NewInt64(n)) < 0)
+        if (context->SetProperty(array, JS_ATOM_length, context->NewInt64(n)) < 0)
             goto exception;
         
-        if (item_count != del_count) {
-            if (JS_CopySubArray(ctx, obj, start + item_count,
-                                start + del_count, len - (start + del_count),
-                                item_count <= del_count ? +1 : -1) < 0)
+        if (itemCount != delCount) {
+            if (JS_CopySubArray(context, object, start + itemCount,
+                                start + delCount, length - (start + delCount),
+                                itemCount <= delCount ? +1 : -1) < 0)
                 goto exception;
 
-            for (k = len; k-- > new_len; ) {
-                if (JS_DeletePropertyInt64(ctx, obj, k, JS_PROP_THROW) < 0)
+            for (k = length; k-- > new_len; ) {
+                if (JS_DeletePropertyInt64(context, object, k, JS_PROP_THROW) < 0)
                     goto exception;
             }
         }
-        for (i = 0; i < item_count; i++) {
-            if (ctx->SetPropertyInt64(obj, start + i, ctx->DupValue(argv[i + 2])) < 0)
+        for (i = 0; i < itemCount; i++) {
+            if (context->SetPropertyInt64(object, start + i, context->DupValue(argumentValues[i + 2])) < 0)
                 goto exception;
         }
     }
-    if (ctx->SetProperty(obj, JS_ATOM_length, ctx->NewInt64(new_len)) < 0)
+    if (context->SetProperty(object, JS_ATOM_length, context->NewInt64(new_len)) < 0)
         goto exception;
-    ctx->FreeValue(obj);
-    return arr;
+    context->FreeValue(object);
+    return array;
 
  exception:
-    ctx->FreeValue(obj);
-    ctx->FreeValue(arr);
+    context->FreeValue(object);
+    context->FreeValue(array);
     return JS_EXCEPTION;
 }
 
-JSValue js_array_toSpliced(JSContext *ctx, JSValueConst this_val,
-                                  int argc, JSValueConst *argv)
+JSValue js_array_toSpliced(JSContext *context, JSValueConst thisValue,
+                                  int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue arr, obj, ret, *arrp, *pval, *last;
+    JSValue array, object, returnValue, *arrp, *pval, *last;
     JSObject *p;
-    int64_t i, j, len, newlen, start, add, del;
+    int64_t i, j, length, newlen, start, add, del;
     uint32_t count32;
 
     pval = NULL;
     last = NULL;
-    ret = JS_EXCEPTION;
-    arr = JS_UNDEFINED;
+    returnValue = JS_EXCEPTION;
+    array = JS_UNDEFINED;
 
-    obj = ctx->ToObject(this_val);
-    if (js_get_length64(ctx, &len, obj))
+    object = context->ToObject(thisValue);
+    if (jsGetLength64(context, &length, object))
         goto exception;
 
     start = 0;
-    if (argc > 0)
-        if (JS_ToInt64Clamp(ctx, &start, argv[0], 0, len, len))
+    if (argumentCount > 0)
+        if (JS_ToInt64Clamp(context, &start, argumentValues[0], 0, length, length))
             goto exception;
 
     del = 0;
-    if (argc > 0)
-        del = len - start;
-    if (argc > 1)
-        if (JS_ToInt64Clamp(ctx, &del, argv[1], 0, del, 0))
+    if (argumentCount > 0)
+        del = length - start;
+    if (argumentCount > 1)
+        if (JS_ToInt64Clamp(context, &del, argumentValues[1], 0, del, 0))
             goto exception;
 
     add = 0;
-    if (argc > 2)
-        add = argc - 2;
+    if (argumentCount > 2)
+        add = argumentCount - 2;
 
-    newlen = len + add - del;
+    newlen = length + add - del;
     if (newlen > MAX_SAFE_INTEGER) {
-        ctx->ThrowTypeError("invalid array length");
+        context->ThrowTypeError("invalid array length");
         goto exception;
     }
 
-    arr = js_allocate_fast_array(ctx, newlen);
-    if (JS_IsException(arr))
+    array = jsAllocateFastArray(context, newlen);
+    if (JS_IsException(array))
         goto exception;
 
     if (newlen <= 0)
         goto done;
 
-    p = JS_VALUE_GET_OBJ(arr);
+    p = JS_VALUE_GET_OBJ(array);
     pval = &p->u.array.u.values[0];
     last = &p->u.array.u.values[newlen];
 
-    if (js_get_fast_array(ctx, obj, &arrp, &count32) && count32 == len) {
+    if (jsGetFastArray(context, object, &arrp, &count32) && count32 == length) {
         for (i = 0; i < start; i++, pval++)
-            *pval = ctx->DupValue(arrp[i]);
+            *pval = context->DupValue(arrp[i]);
         for (j = 0; j < add; j++, pval++)
-            *pval = ctx->DupValue(argv[2 + j]);
-        for (i += del; i < len; i++, pval++)
-            *pval = ctx->DupValue(arrp[i]);
+            *pval = context->DupValue(argumentValues[2 + j]);
+        for (i += del; i < length; i++, pval++)
+            *pval = context->DupValue(arrp[i]);
     } else {
-        JSValue val;
+        JSValue value;
         for (i = 0; i < start; i++, pval++) {
-            val = JS_GetPropertyInt64(ctx, obj, i);
-            if (JS_IsException(val))
+            value = JS_GetPropertyInt64(context, object, i);
+            if (JS_IsException(value))
                 goto exception;
-            *pval = val;
+            *pval = value;
         }
         for (j = 0; j < add; j++, pval++)
-            *pval = ctx->DupValue(argv[2 + j]);
-        for (i += del; i < len; i++, pval++) {
-            val = JS_GetPropertyInt64(ctx, obj, i);
-            if (JS_IsException(val))
+            *pval = context->DupValue(argumentValues[2 + j]);
+        for (i += del; i < length; i++, pval++) {
+            value = JS_GetPropertyInt64(context, object, i);
+            if (JS_IsException(value))
                 goto exception;
-            *pval = val;
+            *pval = value;
         }
     }
 
     assert(pval == last);
 
 done:
-    ret = arr;
-    arr = JS_UNDEFINED;
+    returnValue = array;
+    array = JS_UNDEFINED;
 
 exception:
-    ctx->FreeValue(arr);
-    ctx->FreeValue(obj);
-    return ret;
+    context->FreeValue(array);
+    context->FreeValue(object);
+    return returnValue;
 }
 
-JSValue js_array_copyWithin(JSContext *ctx, JSValueConst this_val,
-                                   int argc, JSValueConst *argv)
+JSValue js_array_copyWithin(JSContext *context, JSValueConst thisValue,
+                                   int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj;
-    int64_t len, from, to, final, count;
+    JSValue object;
+    int64_t length, from, to, final, count;
 
-    obj = ctx->ToObject(this_val);
-    if (js_get_length64(ctx, &len, obj))
+    object = context->ToObject(thisValue);
+    if (jsGetLength64(context, &length, object))
         goto exception;
 
-    if (JS_ToInt64Clamp(ctx, &to, argv[0], 0, len, len))
+    if (JS_ToInt64Clamp(context, &to, argumentValues[0], 0, length, length))
         goto exception;
 
-    if (JS_ToInt64Clamp(ctx, &from, argv[1], 0, len, len))
+    if (JS_ToInt64Clamp(context, &from, argumentValues[1], 0, length, length))
         goto exception;
 
-    final = len;
-    if (argc > 2 && !JS_IsUndefined(argv[2])) {
-        if (JS_ToInt64Clamp(ctx, &final, argv[2], 0, len, len))
+    final = length;
+    if (argumentCount > 2 && !JS_IsUndefined(argumentValues[2])) {
+        if (JS_ToInt64Clamp(context, &final, argumentValues[2], 0, length, length))
             goto exception;
     }
 
-    count = min_int64(final - from, len - to);
+    count = minimumInt64(final - from, length - to);
 
-    if (JS_CopySubArray(ctx, obj, to, from, count,
+    if (JS_CopySubArray(context, object, to, from, count,
                         (from < to && to < from + count) ? -1 : +1))
         goto exception;
 
-    return obj;
+    return object;
 
  exception:
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
-static int64_t JS_FlattenIntoArray(JSContext *ctx, JSValueConst target,
+static int64_t JS_FlattenIntoArray(JSContext *context, JSValueConst target,
                                    JSValueConst source, int64_t sourceLen,
                                    int64_t targetIndex, int depth,
                                    JSValueConst mapperFunction,
@@ -2168,47 +2168,47 @@ static int64_t JS_FlattenIntoArray(JSContext *ctx, JSValueConst target,
     int64_t sourceIndex, elementLen;
     int present, is_array;
 
-    if (ctx->rt->CheckStackOverflow(0)) {
-        ctx->ThrowStackOverflow();
+    if (context->runtime->CheckStackOverflow(0)) {
+        context->ThrowStackOverflow();
         return -1;
     }
 
     for (sourceIndex = 0; sourceIndex < sourceLen; sourceIndex++) {
-        present = JS_TryGetPropertyInt64(ctx, source, sourceIndex, &element);
+        present = JS_TryGetPropertyInt64(context, source, sourceIndex, &element);
         if (present < 0)
             return -1;
         if (!present)
             continue;
         if (!JS_IsUndefined(mapperFunction)) {
-            JSValueConst args[3] = { element, ctx->NewInt64(sourceIndex), source };
-            element = ctx->Call(mapperFunction, thisArg, 3, args);
-            ctx->FreeValue((JSValue)args[0]);
-            ctx->FreeValue((JSValue)args[1]);
+            JSValueConst arguments[3] = { element, context->NewInt64(sourceIndex), source };
+            element = context->Call(mapperFunction, thisArg, 3, arguments);
+            context->FreeValue((JSValue)arguments[0]);
+            context->FreeValue((JSValue)arguments[1]);
             if (JS_IsException(element))
                 return -1;
         }
         if (depth > 0) {
-            is_array = ctx->IsArray(element);
+            is_array = context->IsArray(element);
             if (is_array < 0)
                 goto fail;
             if (is_array) {
-                if (js_get_length64(ctx, &elementLen, element) < 0)
+                if (jsGetLength64(context, &elementLen, element) < 0)
                     goto fail;
-                targetIndex = JS_FlattenIntoArray(ctx, target, element,
+                targetIndex = JS_FlattenIntoArray(context, target, element,
                                                   elementLen, targetIndex,
                                                   depth - 1,
                                                   JS_UNDEFINED, JS_UNDEFINED);
                 if (targetIndex < 0)
                     goto fail;
-                ctx->FreeValue(element);
+                context->FreeValue(element);
                 continue;
             }
         }
         if (targetIndex >= MAX_SAFE_INTEGER) {
-            ctx->ThrowTypeError("Array too long");
+            context->ThrowTypeError("Array too long");
             goto fail;
         }
-        if (JS_DefinePropertyValueInt64(ctx, target, targetIndex, element,
+        if (JS_DefinePropertyValueInt64(context, target, targetIndex, element,
                                         JS_PROP_C_W_E | JS_PROP_THROW) < 0)
             return -1;
         targetIndex++;
@@ -2216,74 +2216,74 @@ static int64_t JS_FlattenIntoArray(JSContext *ctx, JSValueConst target,
     return targetIndex;
 
 fail:
-    ctx->FreeValue(element);
+    context->FreeValue(element);
     return -1;
 }
 
-JSValue js_array_flatten(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv, int map)
+JSValue jsArrayFlatten(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues, int map)
 {
-    JSValue obj, arr;
+    JSValue object, array;
     JSValueConst mapperFunction, thisArg;
     int64_t sourceLen;
     int depthNum;
 
-    arr = JS_UNDEFINED;
-    obj = ctx->ToObject(this_val);
-    if (js_get_length64(ctx, &sourceLen, obj))
+    array = JS_UNDEFINED;
+    object = context->ToObject(thisValue);
+    if (jsGetLength64(context, &sourceLen, object))
         goto exception;
 
     depthNum = 1;
     mapperFunction = JS_UNDEFINED;
     thisArg = JS_UNDEFINED;
     if (map) {
-        mapperFunction = argv[0];
-        if (argc > 1) {
-            thisArg = argv[1];
+        mapperFunction = argumentValues[0];
+        if (argumentCount > 1) {
+            thisArg = argumentValues[1];
         }
-        if (check_function(ctx, mapperFunction))
+        if (checkFunction(context, mapperFunction))
             goto exception;
     } else {
-        if (argc > 0 && !JS_IsUndefined(argv[0])) {
-            if (ctx->ToInt32Sat(&depthNum, argv[0]) < 0)
+        if (argumentCount > 0 && !JS_IsUndefined(argumentValues[0])) {
+            if (context->ToInt32Sat(&depthNum, argumentValues[0]) < 0)
                 goto exception;
         }
     }
-    arr = JS_ArraySpeciesCreate(ctx, obj, 0);
-    if (JS_IsException(arr))
+    array = JS_ArraySpeciesCreate(context, object, 0);
+    if (JS_IsException(array))
         goto exception;
-    if (JS_FlattenIntoArray(ctx, arr, obj, sourceLen, 0, depthNum,
+    if (JS_FlattenIntoArray(context, array, object, sourceLen, 0, depthNum,
                             mapperFunction, thisArg) < 0)
         goto exception;
-    ctx->FreeValue(obj);
-    return arr;
+    context->FreeValue(object);
+    return array;
 
 exception:
-    ctx->FreeValue(obj);
-    ctx->FreeValue(arr);
+    context->FreeValue(object);
+    context->FreeValue(array);
     return JS_EXCEPTION;
 }
 
 /* Array sort */
 
 typedef struct ValueSlot {
-    JSValue val;
+    JSValue value;
     JSString *str;
-    int64_t pos;
+    int64_t position;
 } ValueSlot;
 
-struct array_sort_context {
-    JSContext *ctx;
+struct arraySortContext {
+    JSContext *context;
     int exception;
-    int has_method;
+    int hasMethod;
     JSValueConst method;
 };
 
-static int js_array_cmp_generic(const void *a, const void *b, void *opaque) {
-    struct array_sort_context *psc = (struct array_sort_context *)opaque;
-    JSContext *ctx = psc->ctx;
-    JSValueConst argv[2];
-    JSValue res;
+static int jsArrayCompareGeneric(const void *a, const void *b, void *opaque) {
+    struct arraySortContext *psc = (struct arraySortContext *)opaque;
+    JSContext *context = psc->context;
+    JSValueConst argumentValues[2];
+    JSValue result;
     ValueSlot *ap = (ValueSlot *)(void *)a;
     ValueSlot *bp = (ValueSlot *)(void *)b;
     int cmp;
@@ -2291,128 +2291,128 @@ static int js_array_cmp_generic(const void *a, const void *b, void *opaque) {
     if (psc->exception)
         return 0;
 
-    if (psc->has_method) {
-        argv[0] = ap->val;
-        argv[1] = bp->val;
-        res = ctx->Call(psc->method, JS_UNDEFINED, 2, argv);
-        if (JS_IsException(res))
+    if (psc->hasMethod) {
+        argumentValues[0] = ap->value;
+        argumentValues[1] = bp->value;
+        result = context->Call(psc->method, JS_UNDEFINED, 2, argumentValues);
+        if (JS_IsException(result))
             goto exception;
-        if (res.tag() == JS_TAG_INT) {
-            int val = res.as_int();
-            cmp = (val > 0) - (val < 0);
+        if (result.tag() == JS_TAG_INT) {
+            int value = result.as_int();
+            cmp = (value > 0) - (value < 0);
         } else {
-            double val;
-            if (JS_ToFloat64Free(ctx, &val, res) < 0)
+            double value;
+            if (JS_ToFloat64Free(context, &value, result) < 0)
                 goto exception;
-            cmp = (val > 0) - (val < 0);
+            cmp = (value > 0) - (value < 0);
         }
     } else {
         /* Not supposed to bypass ToString even for identical objects as
          * tested in test262/test/built-ins/Array/prototype/sort/bug_596_1.js
          */
         if (!ap->str) {
-            JSValue str = ctx->ToString(ap->val);
+            JSValue str = context->ToString(ap->value);
             if (JS_IsException(str))
                 goto exception;
             ap->str = JS_VALUE_GET_STRING(str);
         }
         if (!bp->str) {
-            JSValue str = ctx->ToString(bp->val);
+            JSValue str = context->ToString(bp->value);
             if (JS_IsException(str))
                 goto exception;
             bp->str = JS_VALUE_GET_STRING(str);
         }
-        cmp = js_string_compare(ctx, ap->str, bp->str);
+        cmp = jsStringCompare(context, ap->str, bp->str);
     }
     if (cmp != 0)
         return cmp;
     /* make sort stable: compare array offsets */
-    return (ap->pos > bp->pos) - (ap->pos < bp->pos);
+    return (ap->position > bp->position) - (ap->position < bp->position);
 
 exception:
     psc->exception = 1;
     return 0;
 }
 
-JSValue js_array_sort(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv)
+JSValue jsArraySort(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues)
 {
-    struct array_sort_context asc = { ctx, 0, 0, argv[0] };
-    JSValue obj = JS_UNDEFINED;
+    struct arraySortContext asc = { context, 0, 0, argumentValues[0] };
+    JSValue object = JS_UNDEFINED;
     ValueSlot *array = NULL;
-    size_t array_size = 0, pos = 0, n = 0;
-    int64_t i, len, undefined_count = 0;
+    size_t array_size = 0, position = 0, n = 0;
+    int64_t i, length, undefinedCount = 0;
     int present;
 
     if (!JS_IsUndefined(asc.method)) {
-        if (check_function(ctx, asc.method))
+        if (checkFunction(context, asc.method))
             goto exception;
-        asc.has_method = 1;
+        asc.hasMethod = 1;
     }
-    obj = ctx->ToObject(this_val);
-    if (js_get_length64(ctx, &len, obj))
+    object = context->ToObject(thisValue);
+    if (jsGetLength64(context, &length, object))
         goto exception;
 
     /* XXX: should special case fast arrays */
-    for (i = 0; i < len; i++) {
-        if (pos >= array_size) {
+    for (i = 0; i < length; i++) {
+        if (position >= array_size) {
             size_t new_size, slack;
             ValueSlot *new_array;
             new_size = (array_size + (array_size >> 1) + 31) & ~15;
-            new_array = (ValueSlot *)ctx->ReallocArray(array, new_size, sizeof(*array), &slack);
+            new_array = (ValueSlot *)context->ReallocArray(array, new_size, sizeof(*array), &slack);
             if (new_array == NULL)
                 goto exception;
             new_size += slack;
             array = new_array;
             array_size = new_size;
         }
-        present = JS_TryGetPropertyInt64(ctx, obj, i, &array[pos].val);
+        present = JS_TryGetPropertyInt64(context, object, i, &array[position].value);
         if (present < 0)
             goto exception;
         if (present == 0)
             continue;
-        if (JS_IsUndefined(array[pos].val)) {
-            undefined_count++;
+        if (JS_IsUndefined(array[position].value)) {
+            undefinedCount++;
             continue;
         }
-        array[pos].str = NULL;
-        array[pos].pos = i;
-        pos++;
+        array[position].str = NULL;
+        array[position].position = i;
+        position++;
     }
-    rqsort(array, pos, sizeof(*array), js_array_cmp_generic, &asc);
+    rqsort(array, position, sizeof(*array), jsArrayCompareGeneric, &asc);
     if (asc.exception)
         goto exception;
 
     /* XXX: should special case fast arrays */
-    while (n < pos) {
+    while (n < position) {
         if (array[n].str)
-            ctx->FreeValue(JS_MKPTR(JS_TAG_STRING, array[n].str));
-        if (ctx->SetPropertyInt64(obj, n, array[n].val) < 0) {
+            context->FreeValue(JS_MKPTR(JS_TAG_STRING, array[n].str));
+        if (context->SetPropertyInt64(object, n, array[n].value) < 0) {
             n++;
             goto exception;
         }
         n++;
     }
-    ctx->Free(array);
-    for (i = n; undefined_count-- > 0; i++) {
-        if (ctx->SetPropertyInt64(obj, i, JS_UNDEFINED) < 0)
+    context->Free(array);
+    for (i = n; undefinedCount-- > 0; i++) {
+        if (context->SetPropertyInt64(object, i, JS_UNDEFINED) < 0)
             goto fail;
     }
-    for (; i < len; i++) {
-        if (JS_DeletePropertyInt64(ctx, obj, i, JS_PROP_THROW) < 0)
+    for (; i < length; i++) {
+        if (JS_DeletePropertyInt64(context, object, i, JS_PROP_THROW) < 0)
             goto fail;
     }
-    return obj;
+    return object;
 
 exception:
-    for (; n < pos; n++) {
-        ctx->FreeValue(array[n].val);
+    for (; n < position; n++) {
+        context->FreeValue(array[n].value);
         if (array[n].str)
-            ctx->FreeValue(JS_MKPTR(JS_TAG_STRING, array[n].str));
+            context->FreeValue(JS_MKPTR(JS_TAG_STRING, array[n].str));
     }
-    ctx->Free(array);
+    context->Free(array);
 fail:
-    ctx->FreeValue(obj);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
@@ -2420,85 +2420,85 @@ fail:
 // leaves holes in sparse arrays intact whereas a.toSorted() replaces them
 // with undefined, thus in effect creating a dense array.
 // Does not use Array[@@species], always returns a base Array.
-JSValue js_array_toSorted(JSContext *ctx, JSValueConst this_val,
-                                 int argc, JSValueConst *argv)
+JSValue js_array_toSorted(JSContext *context, JSValueConst thisValue,
+                                 int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue arr, obj, ret, *arrp, *pval;
+    JSValue array, object, returnValue, *arrp, *pval;
     JSObject *p;
-    int64_t i, len;
+    int64_t i, length;
     uint32_t count32;
     int ok;
 
-    ok = JS_IsUndefined(argv[0]) || JS_IsFunction(ctx, argv[0]);
+    ok = JS_IsUndefined(argumentValues[0]) || JS_IsFunction(context, argumentValues[0]);
     if (!ok)
-        return ctx->ThrowTypeError("not a function");
+        return context->ThrowTypeError("not a function");
 
-    ret = JS_EXCEPTION;
-    arr = JS_UNDEFINED;
-    obj = ctx->ToObject(this_val);
-    if (js_get_length64(ctx, &len, obj))
+    returnValue = JS_EXCEPTION;
+    array = JS_UNDEFINED;
+    object = context->ToObject(thisValue);
+    if (jsGetLength64(context, &length, object))
         goto exception;
 
-    arr = js_allocate_fast_array(ctx, len);
-    if (JS_IsException(arr))
+    array = jsAllocateFastArray(context, length);
+    if (JS_IsException(array))
         goto exception;
 
-    if (len > 0) {
-        p = JS_VALUE_GET_OBJ(arr);
+    if (length > 0) {
+        p = JS_VALUE_GET_OBJ(array);
         i = 0;
         pval = p->u.array.u.values;
-        if (js_get_fast_array(ctx, obj, &arrp, &count32) && count32 == len) {
-            for (; i < len; i++, pval++)
-                *pval = ctx->DupValue(arrp[i]);
+        if (jsGetFastArray(context, object, &arrp, &count32) && count32 == length) {
+            for (; i < length; i++, pval++)
+                *pval = context->DupValue(arrp[i]);
         } else {
-            for (; i < len; i++, pval++) {
-                JSValue val;
-                val = JS_GetPropertyInt64(ctx, obj, i);
-                if (JS_IsException(val))
+            for (; i < length; i++, pval++) {
+                JSValue value;
+                value = JS_GetPropertyInt64(context, object, i);
+                if (JS_IsException(value))
                     goto exception;
-                *pval = val;
+                *pval = value;
             }
         }
     }
 
-    ret = js_array_sort(ctx, arr, argc, argv);
-    if (JS_IsException(ret))
+    returnValue = jsArraySort(context, array, argumentCount, argumentValues);
+    if (JS_IsException(returnValue))
         goto exception;
-    ctx->FreeValue(ret);
+    context->FreeValue(returnValue);
 
-    ret = arr;
-    arr = JS_UNDEFINED;
+    returnValue = array;
+    array = JS_UNDEFINED;
 
 exception:
-    ctx->FreeValue(arr);
-    ctx->FreeValue(obj);
-    return ret;
+    context->FreeValue(array);
+    context->FreeValue(object);
+    return returnValue;
 }
 
-void js_array_iterator_finalizer(JSRuntime *rt, JSValue val)
+void jsArrayIteratorFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSObject *p = JS_VALUE_GET_OBJ(val);
-    JSArrayIteratorData *it = p->u.array_iterator_data;
+    JSObject *p = JS_VALUE_GET_OBJ(value);
+    JSArrayIteratorData *it = p->u.arrayIteratorData;
     if (it) {
-        rt->FreeValue(it->obj);
-        rt->Free(it);
+        runtime->FreeValue(it->object);
+        runtime->Free(it);
     }
 }
 
-void js_array_iterator_mark(JSRuntime *rt, JSValueConst val,
-                                   JS_MarkFunc *mark_func)
+void jsArrayIteratorMark(JSRuntime *runtime, JSValueConst value,
+                                   JS_MarkFunc *markFunction)
 {
-    JSObject *p = JS_VALUE_GET_OBJ(val);
-    JSArrayIteratorData *it = p->u.array_iterator_data;
+    JSObject *p = JS_VALUE_GET_OBJ(value);
+    JSArrayIteratorData *it = p->u.arrayIteratorData;
     if (it) {
-        rt->MarkValue(it->obj, mark_func);
+        runtime->MarkValue(it->object, markFunction);
     }
 }
 
-JSValue js_create_array_iterator(JSContext *ctx, JSValueConst this_val,
-                                        int argc, JSValueConst *argv, int magic)
+JSValue jsCreateArrayIterator(JSContext *context, JSValueConst thisValue,
+                                        int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    JSValue enum_obj, arr;
+    JSValue enum_obj, array;
     JSArrayIteratorData *it;
     JSIteratorKindEnum kind;
     int class_id;
@@ -2506,97 +2506,97 @@ JSValue js_create_array_iterator(JSContext *ctx, JSValueConst this_val,
     kind = (JSIteratorKindEnum)(magic & 3);
     if (magic & 4) {
         /* string iterator case */
-        arr = JS_ToStringCheckObject(ctx, this_val);
+        array = JS_ToStringCheckObject(context, thisValue);
         class_id = JS_CLASS_STRING_ITERATOR;
     } else {
-        arr = ctx->ToObject(this_val);
+        array = context->ToObject(thisValue);
         class_id = JS_CLASS_ARRAY_ITERATOR;
     }
-    if (JS_IsException(arr))
+    if (JS_IsException(array))
         goto fail;
-    enum_obj = ctx->NewObjectClass(class_id);
+    enum_obj = context->NewObjectClass(class_id);
     if (JS_IsException(enum_obj))
         goto fail;
-    it = (JSArrayIteratorData *)ctx->Malloc(sizeof(*it));
+    it = (JSArrayIteratorData *)context->Malloc(sizeof(*it));
     if (!it)
         goto fail1;
-    it->obj = arr;
+    it->object = array;
     it->kind = kind;
-    it->idx = 0;
+    it->index = 0;
     JS_SetOpaque(enum_obj, it);
     return enum_obj;
  fail1:
-    ctx->FreeValue(enum_obj);
+    context->FreeValue(enum_obj);
  fail:
-    ctx->FreeValue(arr);
+    context->FreeValue(array);
     return JS_EXCEPTION;
 }
 
-JSValue js_array_iterator_next(JSContext *ctx, JSValueConst this_val,
-                                      int argc, JSValueConst *argv,
+JSValue jsArrayIteratorNext(JSContext *context, JSValueConst thisValue,
+                                      int argumentCount, JSValueConst *argumentValues,
                                       BOOL *pdone, int magic)
 {
     JSArrayIteratorData *it;
-    int64_t len, idx;
-    JSValue val, arr;
+    int64_t length, index;
+    JSValue value, array;
     JSObject *p;
 
-    it = (JSArrayIteratorData *)ctx->GetOpaque2(this_val, JS_CLASS_ARRAY_ITERATOR);
+    it = (JSArrayIteratorData *)context->GetOpaque2(thisValue, JS_CLASS_ARRAY_ITERATOR);
     if (!it)
         goto fail1;
     
-    idx = it->idx;
-    arr = ctx->DupValue(it->obj);
-    if (JS_IsUndefined(arr))
+    index = it->index;
+    array = context->DupValue(it->object);
+    if (JS_IsUndefined(array))
         goto done;
-    p = JS_VALUE_GET_OBJ(arr);
+    p = JS_VALUE_GET_OBJ(array);
     if (p->class_id >= JS_CLASS_UINT8C_ARRAY &&
         p->class_id <= JS_CLASS_FLOAT64_ARRAY) {
-        if (typed_array_is_oob(p)) {
-            ctx->ThrowTypeErrorArrayBufferOOB();
+        if (typedArrayIsOob(p)) {
+            context->ThrowTypeErrorArrayBufferOOB();
             goto fail;
         }
-        len = p->u.array.count;
+        length = p->u.array.count;
     } else {
         /* warning: can modify it->idx and it->obj */
-        if (js_get_length64(ctx, &len, arr)) {
+        if (jsGetLength64(context, &length, array)) {
         fail:
-            ctx->FreeValue(arr);
+            context->FreeValue(array);
         fail1:
             *pdone = FALSE;
             return JS_EXCEPTION;
         }
     }
-    if (idx >= len) {
-        ctx->FreeValue(it->obj);
-        it->obj = JS_UNDEFINED;
+    if (index >= length) {
+        context->FreeValue(it->object);
+        it->object = JS_UNDEFINED;
     done:
-        ctx->FreeValue(arr);
+        context->FreeValue(array);
         *pdone = TRUE;
         return JS_UNDEFINED;
     }
-    it->idx = idx + 1;
+    it->index = index + 1;
     *pdone = FALSE;
     if (it->kind == JS_ITERATOR_KIND_KEY) {
-        ctx->FreeValue(arr);
-        return ctx->NewInt64(idx);
+        context->FreeValue(array);
+        return context->NewInt64(index);
     } else {
-        val = JS_GetPropertyInt64(ctx, arr, idx);
-        ctx->FreeValue(arr);
-        if (JS_IsException(val))
+        value = JS_GetPropertyInt64(context, array, index);
+        context->FreeValue(array);
+        if (JS_IsException(value))
             return JS_EXCEPTION;
         if (it->kind == JS_ITERATOR_KIND_VALUE) {
-            return val;
+            return value;
         } else {
-            JSValueConst args[2];
-            JSValue num, obj;
-            num = ctx->NewInt64(idx);
-            args[0] = num;
-            args[1] = val;
-            obj = js_create_array(ctx, 2, args);
-            ctx->FreeValue(val);
-            ctx->FreeValue(num);
-            return obj;
+            JSValueConst arguments[2];
+            JSValue number, object;
+            number = context->NewInt64(index);
+            arguments[0] = number;
+            arguments[1] = value;
+            object = jsCreateArray(context, 2, arguments);
+            context->FreeValue(value);
+            context->FreeValue(number);
+            return object;
         }
     }
 }

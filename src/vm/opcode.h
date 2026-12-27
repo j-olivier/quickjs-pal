@@ -23,7 +23,7 @@ enum class IRType : uint8_t {
     ref,   /* object pointer, reference counted */
 };
 
-constexpr bool type_is_counted(IRType t)
+constexpr bool typeIsCounted(IRType t)
 {
     return t == IRType::any || t == IRType::ref;
 }
@@ -46,16 +46,16 @@ struct Operand {
 
 /* A read of an `any` operand accepts a register that holds a plain number: an
    i32, f64 or boolean register holds a NaN-boxed value with no reference. */
-constexpr bool type_accepts(const Operand &want, IRType have)
+constexpr bool typeAccepts(const Operand &want, IRType have)
 {
     return have == want.type ||
            (want.type == IRType::any && want.role == OperandRole::use &&
             (have == IRType::i32 || have == IRType::f64 || have == IRType::boolean));
 }
 
-template <IRType T> constexpr Operand reg_def() { return Operand(OperandRole::def, T); }
-template <IRType T> constexpr Operand reg_use() { return Operand(OperandRole::use, T); }
-template <IRType T> constexpr Operand reg_take() { return Operand(OperandRole::take, T); }
+template <IRType T> constexpr Operand registerDefinition() { return Operand(OperandRole::def, T); }
+template <IRType T> constexpr Operand registerUse() { return Operand(OperandRole::use, T); }
+template <IRType T> constexpr Operand registerTake() { return Operand(OperandRole::take, T); }
 
 /* encoding class: fixes the layout and the length of the instruction.
    Word 0 is always [B:8][A:8][opcode:16] from the top bit down, i.e. the
@@ -101,7 +101,7 @@ enum RegOpFlags : uint16_t {
 struct RegAllocator {
     void *opaque;
     /* realloc semantics: size 0 frees, ptr NULL allocates; NULL on failure */
-    void *(*realloc_fn)(void *opaque, void *ptr, size_t size);
+    void *(*reallocateFunction)(void *opaque, void *pointer, size_t size);
 };
 
 struct RegOpInfo {
@@ -112,7 +112,7 @@ struct RegOpInfo {
     Operand a, b, c;
 };
 
-constexpr int class_reg_operands(InstClass c)
+constexpr int classRegisterOperands(InstClass c)
 {
     switch (c) {
     case InstClass::N: case InstClass::J:                       return 0;
@@ -129,7 +129,7 @@ constexpr int class_reg_operands(InstClass c)
 /* length in 32-bit words of the fixed part of a class. A wide instruction
    (opcode bit 15) carries A and B as 16-bit fields in one extra word, and C
    and the call arguments are 16-bit. */
-constexpr int class_words(InstClass c)
+constexpr int classWords(InstClass c)
 {
     switch (c) {
     case InstClass::N: case InstClass::R1: case InstClass::R2: return 1;
@@ -148,39 +148,39 @@ enum class IROp : uint16_t {
 };
 
 /* table, index is the IROp value */
-extern const RegOpInfo op_table[(size_t)IROp::count];
+extern const RegOpInfo operationTable[(size_t)IROp::count];
 
 /* calls that carry a second register word: callm (this) and callnewt (new.target) */
-inline bool op_has_this(uint16_t op)
+inline bool operationHasThis(uint16_t op)
 {
     uint16_t o = op & ~REG_OP_WIDE;
     return o == (uint16_t)IROp::callm || o == (uint16_t)IROp::callnewt;
 }
 
-inline bool op_valid(uint16_t op)
+inline bool operationValid(uint16_t op)
 {
     return (op & ~REG_OP_WIDE) < (uint16_t)IROp::count;
 }
 
 inline const RegOpInfo &op_info(uint16_t op)
 {
-    return op_table[op & ~REG_OP_WIDE];
+    return operationTable[op & ~REG_OP_WIDE];
 }
 
 /* number of words of an instruction, argc is only used by CALL. Returns 0 for
    an undefined opcode, so a caller bounds-checks with one comparison. */
-inline uint32_t inst_words(uint16_t op, uint32_t argc)
+inline uint32_t instructionWords(uint16_t op, uint32_t argumentCount)
 {
-    if (!op_valid(op))
+    if (!operationValid(op))
         return 0;
     const RegOpInfo &oi = op_info(op);
     bool wide = (op & REG_OP_WIDE) != 0;
-    uint32_t n = (uint32_t)class_words(oi.cls);
+    uint32_t n = (uint32_t)classWords(oi.cls);
     if (wide)
         n += 1;
     if (oi.cls == InstClass::CALL) {
-        uint32_t per_word = wide ? 2 : 4;
-        n += (argc + per_word - 1) / per_word;
+        uint32_t perWord = wide ? 2 : 4;
+        n += (argumentCount + perWord - 1) / perWord;
         if (oi.kconst != ConstKind::none)
             n += 1; /* direct call: constant index word */
     }
@@ -191,6 +191,6 @@ inline uint32_t inst_words(uint16_t op, uint32_t argc)
 
 /* compile-time and run-time validation of the table, returns 0 if consistent
    or the index+1 of the first bad row */
-int op_table_check(void);
+int operationTableCheck(void);
 
 #endif /* REGCODE_H */

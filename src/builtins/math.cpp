@@ -11,7 +11,7 @@
 /* Math */
 
 /* precondition: a and b are not NaN */
-static double js_fmin(double a, double b)
+static double jsFmin(double a, double b)
 {
     if (a == 0 && b == 0) {
         JSFloat64Union a1, b1;
@@ -25,7 +25,7 @@ static double js_fmin(double a, double b)
 }
 
 /* precondition: a and b are not NaN */
-static double js_fmax(double a, double b)
+static double jsFmax(double a, double b)
 {
     if (a == 0 && b == 0) {
         JSFloat64Union a1, b1;
@@ -38,56 +38,56 @@ static double js_fmax(double a, double b)
     }
 }
 
-static JSValue js_math_min_max(JSContext *ctx, JSValueConst this_val,
-                               int argc, JSValueConst *argv, int magic)
+static JSValue jsMathMinimumMaximum(JSContext *context, JSValueConst thisValue,
+                               int argumentCount, JSValueConst *argumentValues, int magic)
 {
-    BOOL is_max = magic;
+    BOOL isMaximum = magic;
     double r, a;
     int i;
     uint32_t tag;
 
-    if (unlikely(argc == 0)) {
-        return __JS_NewFloat64(ctx, is_max ? -1.0 / 0.0 : 1.0 / 0.0);
+    if (unlikely(argumentCount == 0)) {
+        return __JS_NewFloat64(context, isMaximum ? -1.0 / 0.0 : 1.0 / 0.0);
     }
 
-    tag = argv[0].tag();
+    tag = argumentValues[0].tag();
     if (tag == JS_TAG_INT) {
-        int a1, r1 = argv[0].as_int();
-        for(i = 1; i < argc; i++) {
-            tag = argv[i].tag();
+        int a1, r1 = argumentValues[0].as_int();
+        for(i = 1; i < argumentCount; i++) {
+            tag = argumentValues[i].tag();
             if (tag != JS_TAG_INT) {
                 r = r1;
-                goto generic_case;
+                goto genericCase;
             }
-            a1 = argv[i].as_int();
-            if (is_max)
-                r1 = max_int(r1, a1);
+            a1 = argumentValues[i].as_int();
+            if (isMaximum)
+                r1 = maximumInt(r1, a1);
             else
-                r1 = min_int(r1, a1);
+                r1 = minimumInt(r1, a1);
 
         }
-        return ctx->NewInt32(r1);
+        return context->NewInt32(r1);
     } else {
-        if (ctx->ToFloat64(&r, argv[0]))
+        if (context->ToFloat64(&r, argumentValues[0]))
             return JS_EXCEPTION;
         i = 1;
-    generic_case:
-        while (i < argc) {
-            if (ctx->ToFloat64(&a, argv[i]))
+    genericCase:
+        while (i < argumentCount) {
+            if (context->ToFloat64(&a, argumentValues[i]))
                 return JS_EXCEPTION;
             if (!isnan(r)) {
                 if (isnan(a)) {
                     r = a;
                 } else {
-                    if (is_max)
-                        r = js_fmax(r, a);
+                    if (isMaximum)
+                        r = jsFmax(r, a);
                     else
-                        r = js_fmin(r, a);
+                        r = jsFmin(r, a);
                 }
             }
             i++;
         }
-        return ctx->NewFloat64(r);
+        return context->NewFloat64(r);
     }
 }
 
@@ -104,7 +104,7 @@ static double js_math_sign(double a)
 static double js_math_round(double a)
 {
     JSFloat64Union u;
-    uint64_t frac_mask, one;
+    uint64_t fracMask, one;
     unsigned int e, s;
 
     u.d = a;
@@ -121,36 +121,36 @@ static double js_math_round(double a)
     } else if (e < (1023 + 52)) {
         s = u.u64 >> 63;
         one = (uint64_t)1 << (52 - (e - 1023));
-        frac_mask = one - 1;
+        fracMask = one - 1;
         u.u64 += (one >> 1) - s;
-        u.u64 &= ~frac_mask; /* truncate to an integer */
+        u.u64 &= ~fracMask; /* truncate to an integer */
     }
     /* otherwise: abs(a) >= 2^52, or NaN, +/-Infinity: no change */
     return u.d;
 }
 
-static JSValue js_math_hypot(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv)
+static JSValue jsMathHypot(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues)
 {
     double r, a;
     int i;
 
     r = 0;
-    if (argc > 0) {
-        if (ctx->ToFloat64(&r, argv[0]))
+    if (argumentCount > 0) {
+        if (context->ToFloat64(&r, argumentValues[0]))
             return JS_EXCEPTION;
-        if (argc == 1) {
+        if (argumentCount == 1) {
             r = fabs(r);
         } else {
             /* use the built-in function to minimize precision loss */
-            for (i = 1; i < argc; i++) {
-                if (ctx->ToFloat64(&a, argv[i]))
+            for (i = 1; i < argumentCount; i++) {
+                if (context->ToFloat64(&a, argumentValues[i]))
                     return JS_EXCEPTION;
                 r = hypot(r, a);
             }
         }
     }
-    return ctx->NewFloat64(r);
+    return context->NewFloat64(r);
 }
 
 static double js_math_f16round(double a)
@@ -163,33 +163,33 @@ static double js_math_fround(double a)
     return (float)a;
 }
 
-static JSValue js_math_imul(JSContext *ctx, JSValueConst this_val,
-                            int argc, JSValueConst *argv)
+static JSValue jsMathImul(JSContext *context, JSValueConst thisValue,
+                            int argumentCount, JSValueConst *argumentValues)
 {
     uint32_t a, b, c;
     int32_t d;
 
-    if (ctx->ToUint32(&a, argv[0]))
+    if (context->ToUint32(&a, argumentValues[0]))
         return JS_EXCEPTION;
-    if (ctx->ToUint32(&b, argv[1]))
+    if (context->ToUint32(&b, argumentValues[1]))
         return JS_EXCEPTION;
     c = a * b;
     memcpy(&d, &c, sizeof(d));
-    return ctx->NewInt32(d);
+    return context->NewInt32(d);
 }
 
-static JSValue js_math_clz32(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv)
+static JSValue jsMathClz32(JSContext *context, JSValueConst thisValue,
+                             int argumentCount, JSValueConst *argumentValues)
 {
     uint32_t a, r;
 
-    if (ctx->ToUint32(&a, argv[0]))
+    if (context->ToUint32(&a, argumentValues[0]))
         return JS_EXCEPTION;
     if (a == 0)
         r = 32;
     else
         r = clz32(a);
-    return ctx->NewInt32(r);
+    return context->NewInt32(r);
 }
 
 enum class SumPreciseStateEnum {
@@ -209,44 +209,44 @@ enum class SumPreciseStateEnum {
 typedef struct {
     SumPreciseStateEnum state;
     uint32_t counter;
-    int n_limbs; /* 'acc' contains n_limbs and is not necessarily
+    int nLimbs; /* 'acc' contains n_limbs and is not necessarily
                     acc[n_limb - 1] may be 0. 0 indicates minus zero
                     result when state = SumPreciseStateEnum::SUM_PRECISE_STATE_FINITE */
     int64_t acc[SUM_PRECISE_ACC_LEN];
 } SumPreciseState;
 
-static void sum_precise_init(SumPreciseState *s)
+static void sumPreciseInitialize(SumPreciseState *s)
 {
     memset(s->acc, 0, sizeof(s->acc));
     s->state = SumPreciseStateEnum::SUM_PRECISE_STATE_FINITE;
     s->counter = SUM_PRECISE_COUNTER_INIT;
-    s->n_limbs = 0;
+    s->nLimbs = 0;
 }
 
-static void sum_precise_renorm(SumPreciseState *s)
+static void sumPreciseRenorm(SumPreciseState *s)
 {
     int64_t v, carry;
     int i;
     
     carry = 0;
-    for(i = 0; i < s->n_limbs; i++) {
+    for(i = 0; i < s->nLimbs; i++) {
         v = s->acc[i] + carry;
         s->acc[i] = v & (((uint64_t)1 << SP_LIMB_BITS) - 1);
         carry = v >> SP_LIMB_BITS;
     }
     /* we add a failsafe but it should be never reached in a
        reasonnable amount of time */
-    if (carry != 0 && s->n_limbs < SUM_PRECISE_ACC_LEN)
-        s->acc[s->n_limbs++] = carry;
+    if (carry != 0 && s->nLimbs < SUM_PRECISE_ACC_LEN)
+        s->acc[s->nLimbs++] = carry;
 }
 
-static void sum_precise_add(SumPreciseState *s, double d)
+static void sumPreciseAdd(SumPreciseState *s, double d)
 {
     uint64_t a, m, a0, a1;
     int sgn, e, p;
     unsigned int shift;
     
-    a = float64_as_uint64(d);
+    a = float64AsUint64(d);
     sgn = a >> 63;
     e = (a >> 52) & ((1 << 11) - 1);
     m = a & (((uint64_t)1 << 52) - 1);
@@ -267,8 +267,8 @@ static void sum_precise_add(SumPreciseState *s, double d)
     } else if (e == 0) {
         if (likely(m == 0)) {
             /* zero */
-            if (s->n_limbs == 0 && !sgn)
-                s->n_limbs = 1;
+            if (s->nLimbs == 0 && !sgn)
+                s->nLimbs = 1;
         } else {
             /* subnormal */
             p = 0;
@@ -294,16 +294,16 @@ static void sum_precise_add(SumPreciseState *s, double d)
             s->acc[p] -= a0;
             s->acc[p + 1] -= a1;
         }
-        s->n_limbs = max_int(s->n_limbs, p + 2);
+        s->nLimbs = maximumInt(s->nLimbs, p + 2);
 
         if (unlikely(--s->counter == 0)) {
             s->counter = SUM_PRECISE_COUNTER_INIT;
-            sum_precise_renorm(s);
+            sumPreciseRenorm(s);
         }
     }
 }
 
-static double sum_precise_get_result(SumPreciseState *s)
+static double sumPreciseGetResult(SumPreciseState *s)
 {
     int n, shift, e, p, is_neg;
     uint64_t m, addend;
@@ -320,19 +320,19 @@ static double sum_precise_get_result(SumPreciseState *s)
         }
     }
 
-    sum_precise_renorm(s);
+    sumPreciseRenorm(s);
 
     /* extract the sign and absolute value */
 #if 0
     {
         int i;
-        printf("len=%d:", s->n_limbs);
-        for(i = s->n_limbs - 1; i >= 0; i--)
+        printf("len=%d:", s->nLimbs);
+        for(i = s->nLimbs - 1; i >= 0; i--)
             printf(" %014lx", s->acc[i]);
         printf("\n");
     }
 #endif
-    n = s->n_limbs;
+    n = s->nLimbs;
     /* minus zero result */
     if (n == 0)
         return -0.0;
@@ -361,7 +361,7 @@ static double sum_precise_get_result(SumPreciseState *s)
     }
     /* subnormal case */
     if (n == 1 && s->acc[0] < ((uint64_t)1 << 52))
-        return uint64_as_float64(((uint64_t)is_neg << 63) | s->acc[0]); 
+        return uint64AsFloat64(((uint64_t)is_neg << 63) | s->acc[0]); 
     /* normal case */
     e = n * SP_LIMB_BITS;
     p = n - 1;
@@ -397,54 +397,54 @@ static double sum_precise_get_result(SumPreciseState *s)
         e++;
     if (unlikely(e >= 2047)) {
         /* infinity */
-        return uint64_as_float64(((uint64_t)is_neg << 63) | ((uint64_t)2047 << 52));
+        return uint64AsFloat64(((uint64_t)is_neg << 63) | ((uint64_t)2047 << 52));
     } else {
         m &= (((uint64_t)1 << 52) - 1);
-        return uint64_as_float64(((uint64_t)is_neg << 63) | ((uint64_t)e << 52) | m);
+        return uint64AsFloat64(((uint64_t)is_neg << 63) | ((uint64_t)e << 52) | m);
     }
 }
 
-static JSValue js_math_sumPrecise(JSContext *ctx, JSValueConst this_val,
-                                  int argc, JSValueConst *argv)
+static JSValue js_math_sumPrecise(JSContext *context, JSValueConst thisValue,
+                                  int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue iter, next, item, ret;
+    JSValue iterator, next, item, returnValue;
     uint32_t tag;
     int done;
     double d;
-    SumPreciseState s_s, *s = &s_s;
+    SumPreciseState sS, *s = &sS;
 
-    iter = ctx->GetIterator(argv[0], FALSE);
-    if (JS_IsException(iter))
+    iterator = context->GetIterator(argumentValues[0], FALSE);
+    if (JS_IsException(iterator))
         return JS_EXCEPTION;
-    ret = JS_EXCEPTION;
-    next = ctx->GetProperty(iter, JS_ATOM_next);
+    returnValue = JS_EXCEPTION;
+    next = context->GetProperty(iterator, JS_ATOM_next);
     if (JS_IsException(next))
         goto fail;
-    sum_precise_init(s);
+    sumPreciseInitialize(s);
     for (;;) {
-        item = ctx->IteratorNext(iter, next, &done);
+        item = context->IteratorNext(iterator, next, &done);
         if (JS_IsException(item))
             goto fail;
         if (done)
             break;
         tag = item.tag();
         if (JS_TAG_IS_FLOAT64(tag)) {
-            d = item.as_float64();
+            d = item.asFloat64();
         } else if (tag == JS_TAG_INT) {
             d = item.as_int();
         } else {
-            ctx->FreeValue(item);
-            ctx->ThrowTypeError("not a number");
-            ctx->IteratorClose(iter, TRUE);
+            context->FreeValue(item);
+            context->ThrowTypeError("not a number");
+            context->IteratorClose(iterator, TRUE);
             goto fail;
         }
-        sum_precise_add(s, d);
+        sumPreciseAdd(s, d);
     }
-    ret = __JS_NewFloat64(ctx, sum_precise_get_result(s));
+    returnValue = __JS_NewFloat64(context, sumPreciseGetResult(s));
 fail:
-    ctx->FreeValue(iter);
-    ctx->FreeValue(next);
-    return ret;
+    context->FreeValue(iterator);
+    context->FreeValue(next);
+    return returnValue;
 }
 
 /* xorshift* random number generator by Marsaglia */
@@ -459,31 +459,31 @@ static uint64_t xorshift64star(uint64_t *pstate)
     return x * 0x2545F4914F6CDD1D;
 }
 
-void js_random_init(JSContext *ctx)
+void jsRandomInitialize(JSContext *context)
 {
     JSPalTime tv;
-    jspal_get_time(ctx->rt->pal, &tv);
-    ctx->random_state = ((int64_t)tv.tv_sec * 1000000) + tv.tv_usec;
+    jspal_get_time(context->runtime->pal, &tv);
+    context->randomState = ((int64_t)tv.tv_sec * 1000000) + tv.tv_usec;
     /* the state must be non zero */
-    if (ctx->random_state == 0)
-        ctx->random_state = 1;
+    if (context->randomState == 0)
+        context->randomState = 1;
 }
 
-static JSValue js_math_random(JSContext *ctx, JSValueConst this_val,
-                              int argc, JSValueConst *argv)
+static JSValue jsMathRandom(JSContext *context, JSValueConst thisValue,
+                              int argumentCount, JSValueConst *argumentValues)
 {
     JSFloat64Union u;
     uint64_t v;
 
-    v = xorshift64star(&ctx->random_state);
+    v = xorshift64star(&context->randomState);
     /* 1.0 <= u.d < 2 */
     u.u64 = ((uint64_t)0x3ff << 52) | (v >> 12);
-    return __JS_NewFloat64(ctx, u.d - 1.0);
+    return __JS_NewFloat64(context, u.d - 1.0);
 }
 
-static const JSCFunctionListEntry js_math_funcs[] = {
-    JS_CFUNC_MAGIC_DEF("min", 2, js_math_min_max, 0 ),
-    JS_CFUNC_MAGIC_DEF("max", 2, js_math_min_max, 1 ),
+static const JSCFunctionListEntry jsMathFunctions[] = {
+    JS_CFUNC_MAGIC_DEF("min", 2, jsMathMinimumMaximum, 0 ),
+    JS_CFUNC_MAGIC_DEF("max", 2, jsMathMinimumMaximum, 1 ),
     JS_CFUNC_SPECIAL_DEF("abs", 1, f_f, fabs ),
     JS_CFUNC_SPECIAL_DEF("floor", 1, f_f, floor ),
     JS_CFUNC_SPECIAL_DEF("ceil", 1, f_f, ceil ),
@@ -514,12 +514,12 @@ static const JSCFunctionListEntry js_math_funcs[] = {
     JS_CFUNC_SPECIAL_DEF("log2", 1, f_f, log2 ),
     JS_CFUNC_SPECIAL_DEF("log10", 1, f_f, log10 ),
     JS_CFUNC_SPECIAL_DEF("cbrt", 1, f_f, cbrt ),
-    JS_CFUNC_DEF("hypot", 2, js_math_hypot ),
-    JS_CFUNC_DEF("random", 0, js_math_random ),
+    JS_CFUNC_DEF("hypot", 2, jsMathHypot ),
+    JS_CFUNC_DEF("random", 0, jsMathRandom ),
     JS_CFUNC_SPECIAL_DEF("f16round", 1, f_f, js_math_f16round ),
     JS_CFUNC_SPECIAL_DEF("fround", 1, f_f, js_math_fround ),
-    JS_CFUNC_DEF("imul", 2, js_math_imul ),
-    JS_CFUNC_DEF("clz32", 1, js_math_clz32 ),
+    JS_CFUNC_DEF("imul", 2, jsMathImul ),
+    JS_CFUNC_DEF("clz32", 1, jsMathClz32 ),
     JS_CFUNC_DEF("sumPrecise", 1, js_math_sumPrecise ),
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Math", JS_PROP_CONFIGURABLE ),
     JS_PROP_DOUBLE_DEF("E", 2.718281828459045, 0 ),
@@ -532,8 +532,8 @@ static const JSCFunctionListEntry js_math_funcs[] = {
     JS_PROP_DOUBLE_DEF("SQRT2", 1.4142135623730951, 0 ),
 };
 
-const JSCFunctionListEntry js_math_obj[] = {
-    JS_OBJECT_DEF("Math", js_math_funcs, countof(js_math_funcs), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE ),
+const JSCFunctionListEntry jsMathObject[] = {
+    JS_OBJECT_DEF("Math", jsMathFunctions, countof(jsMathFunctions), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE ),
 };
 
 /* Date */
@@ -546,45 +546,45 @@ int getTimezoneOffset(int64_t time, JSPal *pal)
 }
 
 #if 0
-static JSValue js___date_getTimezoneOffset(JSContext *ctx, JSValueConst this_val,
-                                           int argc, JSValueConst *argv)
+static JSValue js___date_getTimezoneOffset(JSContext *context, JSValueConst thisValue,
+                                           int argumentCount, JSValueConst *argumentValues)
 {
     double dd;
 
-    if (ctx->ToFloat64(&dd, argv[0]))
+    if (context->ToFloat64(&dd, argumentValues[0]))
         return JS_EXCEPTION;
     if (isnan(dd))
-        return __JS_NewFloat64(ctx, dd);
+        return __JS_NewFloat64(context, dd);
     else
-        return ctx->NewInt32(getTimezoneOffset((int64_t)dd, ctx->rt->pal));
+        return context->NewInt32(getTimezoneOffset((int64_t)dd, context->runtime->pal));
 }
 
-static JSValue js_get_prototype_from_ctor(JSContext *ctx, JSValueConst ctor,
-                                          JSValueConst def_proto)
+static JSValue jsGetPrototypeFromConstructor(JSContext *context, JSValueConst constructor,
+                                          JSValueConst definitionPrototype)
 {
-    JSValue proto;
-    proto = ctx->GetProperty(ctor, JS_ATOM_prototype);
-    if (JS_IsException(proto))
-        return proto;
-    if (!JS_IsObject(proto)) {
-        ctx->FreeValue(proto);
-        proto = ctx->DupValue(def_proto);
+    JSValue prototype;
+    prototype = context->GetProperty(constructor, JS_ATOM_prototype);
+    if (JS_IsException(prototype))
+        return prototype;
+    if (!JS_IsObject(prototype)) {
+        context->FreeValue(prototype);
+        prototype = context->DupValue(definitionPrototype);
     }
-    return proto;
+    return prototype;
 }
 
 /* create a new date object */
-JSValue js___date_create(JSContext *ctx, JSValueConst this_val,
-                                int argc, JSValueConst *argv)
+JSValue jsDateCreate(JSContext *context, JSValueConst thisValue,
+                                int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj, proto;
-    proto = js_get_prototype_from_ctor(ctx, argv[0], argv[1]);
-    if (JS_IsException(proto))
-        return proto;
-    obj = ctx->NewObjectProtoClass(proto, JS_CLASS_DATE);
-    ctx->FreeValue(proto);
-    if (!JS_IsException(obj))
-        JS_SetObjectData(ctx, obj, ctx->DupValue(argv[2]));
-    return obj;
+    JSValue object, prototype;
+    prototype = jsGetPrototypeFromConstructor(context, argumentValues[0], argumentValues[1]);
+    if (JS_IsException(prototype))
+        return prototype;
+    object = context->NewObjectProtoClass(prototype, JS_CLASS_DATE);
+    context->FreeValue(prototype);
+    if (!JS_IsException(object))
+        JS_SetObjectData(context, object, context->DupValue(argumentValues[2]));
+    return object;
 }
 #endif

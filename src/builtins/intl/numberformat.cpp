@@ -10,7 +10,7 @@
 #include "util/cutils.h"
 #include "intl_private.h"
 
-JSClassID js_numberformat_class_id;
+JSClassID jsNumberformatClassId;
 /* ---- Forward declarations ---- */
 typedef struct JSNumberFormatData JSNumberFormatData;
 
@@ -32,7 +32,7 @@ typedef struct {
 } IntlMV;
 
 /* Sanctioned simple unit identifiers per ECMA-402 Table 2 */
-const CString sanctioned_simple_units[] = {
+const CString sanctionedSimpleUnits[] = {
     CSTR("acre"), CSTR("bit"), CSTR("byte"), CSTR("celsius"), CSTR("centimeter"), CSTR("day"), CSTR("degree"),
     CSTR("fahrenheit"), CSTR("fluid-ounce"), CSTR("foot"), CSTR("gallon"), CSTR("gigabit"), CSTR("gigabyte"),
     CSTR("gram"), CSTR("hectare"), CSTR("hour"), CSTR("inch"), CSTR("kilobit"), CSTR("kilobyte"), CSTR("kilogram"),
@@ -41,24 +41,24 @@ const CString sanctioned_simple_units[] = {
     CSTR("minute"), CSTR("month"), CSTR("nanosecond"), CSTR("ounce"), CSTR("percent"), CSTR("petabyte"),
     CSTR("pound"), CSTR("second"), CSTR("stone"), CSTR("terabit"), CSTR("terabyte"), CSTR("week"), CSTR("yard"), CSTR("year"),
 };
-const int sanctioned_simple_units_count = countof(sanctioned_simple_units);
+const int sanctionedSimpleUnitsCount = countof(sanctionedSimpleUnits);
 
-static int is_sanctioned_simple_unit(const char *str)
+static int isSanctionedSimpleUnit(const char *str)
 {
-    int i, n = countof(sanctioned_simple_units);
+    int i, n = countof(sanctionedSimpleUnits);
     for (i = 0; i < n; i++) {
-        if (sanctioned_simple_units[i].EqualsNul(str))
+        if (sanctionedSimpleUnits[i].EqualsNul(str))
             return 1;
     }
     return 0;
 }
 
 /* Validate unit identifier per ECMA-402 IsWellFormedUnitIdentifier */
-static int is_well_formed_unit_identifier(const char *str)
+static int isWellFormedUnitIdentifier(const char *str)
 {
     const char *p = str;
-    char buf[64];
-    int len;
+    char buffer[64];
+    int length;
     
     if (!str || !str[0])
         return 0;
@@ -66,23 +66,23 @@ static int is_well_formed_unit_identifier(const char *str)
     /* Check for compound unit: split on -per- */
     p = strstr(str, "-per-");
     if (p) {
-        len = (int)(p - str);
-        if ((size_t)len >= sizeof(buf)) return 0;
-        memcpy(buf, str, (size_t)len);
-        buf[len] = '\0';
-        if (!is_sanctioned_simple_unit(buf))
+        length = (int)(p - str);
+        if ((size_t)length >= sizeof(buffer)) return 0;
+        memcpy(buffer, str, (size_t)length);
+        buffer[length] = '\0';
+        if (!isSanctionedSimpleUnit(buffer))
             return 0;
-        if (!is_sanctioned_simple_unit(p + 5))
+        if (!isSanctionedSimpleUnit(p + 5))
             return 0;
         return 1;
     }
     
-    return is_sanctioned_simple_unit(str);
+    return isSanctionedSimpleUnit(str);
 }
 
-static void intl_mv_free(JSContext *ctx, IntlMV *mv)
+static void intlMathValueFree(JSContext *context, IntlMV *mv)
 {
-    js_free(ctx, mv->digits);
+    jsFree(context, mv->digits);
     mv->digits = NULL;
 }
 
@@ -90,12 +90,12 @@ static void intl_mv_free(JSContext *ctx, IntlMV *mv)
    into normalized IntlMV form.  Handles forms like:
      "0", "123", "1.23", "1.23e+10", "1.23e-10", "-1.5e+3"
    Returns 0 on success, -1 on parse error. */
-static int intl_mv_parse(JSContext *ctx, IntlMV *mv, const char *str)
+static int intlMathValueParse(JSContext *context, IntlMV *mv, const char *str)
 {
     const char *p = str;
     int neg = 0;
-    char *buf;
-    int buf_len;
+    char *buffer;
+    int bufferLength;
     int exp = 0;
 
     /* Skip leading whitespace */
@@ -118,31 +118,31 @@ static int intl_mv_parse(JSContext *ctx, IntlMV *mv, const char *str)
     /* Read integer part (including leading zeros) */
     const char *int_start = p;
     while (isdigit((unsigned char)*p)) p++;
-    int int_len = (int)(p - int_start);
+    int intLength = (int)(p - int_start);
 
     /* Read fraction part */
-    int frac_count = 0;
-    const char *frac_start = NULL;
+    int fracCount = 0;
+    const char *fracStart = NULL;
     if (*p == '.') {
         p++;
-        frac_start = p;
+        fracStart = p;
         while (isdigit((unsigned char)*p)) p++;
-        frac_count = (int)(p - frac_start);
+        fracCount = (int)(p - fracStart);
     }
 
     /* Read optional exponent */
     if (*p == 'e' || *p == 'E') {
         p++;
-        int exp_neg = 0;
+        int expNegative = 0;
         if (*p == '+') p++;
-        else if (*p == '-') { exp_neg = 1; p++; }
-        int exp_val = 0;
+        else if (*p == '-') { expNegative = 1; p++; }
+        int expValue = 0;
         while (isdigit((unsigned char)*p)) {
-            exp_val = exp_val * 10 + (*p - '0');
+            expValue = expValue * 10 + (*p - '0');
             p++;
         }
-        if (exp_neg) exp_val = -exp_val;
-        exp += exp_val;
+        if (expNegative) expValue = -expValue;
+        exp += expValue;
     }
 
     /* Skip trailing whitespace */
@@ -154,71 +154,71 @@ static int intl_mv_parse(JSContext *ctx, IntlMV *mv, const char *str)
     }
 
     /* Build full digit buffer (integer + fraction, no stripping yet) */
-    buf_len = int_len + frac_count;
-    if (buf_len == 0) {
+    bufferLength = intLength + fracCount;
+    if (bufferLength == 0) {
         mv->sign = neg;
-        mv->digits = ctx->Strdup(CSTR("0"));
+        mv->digits = context->Strdup(CSTR("0"));
         mv->num_digits = 1;
         mv->exponent = 0;
         return 0;
     }
 
-    buf = (char*)js_malloc(ctx, (size_t)buf_len + 1);
-    if (!buf) return -1;
-    memcpy(buf, int_start, (size_t)int_len);
-    if (frac_count > 0)
-        memcpy(buf + int_len, frac_start, (size_t)frac_count);
-    buf[buf_len] = '\0';
+    buffer = (char*)jsMalloc(context, (size_t)bufferLength + 1);
+    if (!buffer) return -1;
+    memcpy(buffer, int_start, (size_t)intLength);
+    if (fracCount > 0)
+        memcpy(buffer + intLength, fracStart, (size_t)fracCount);
+    buffer[bufferLength] = '\0';
 
     /* Base exponent: decimal point is after int_len digits */
-    exp -= frac_count;
+    exp -= fracCount;
 
     /* Strip leading zeros (no exponent adjustment needed) */
     {
         int i = 0;
-        while (i < buf_len && buf[i] == '0') i++;
-        if (i == buf_len) {
+        while (i < bufferLength && buffer[i] == '0') i++;
+        if (i == bufferLength) {
             /* All zeros */
-            js_free(ctx, buf);
+            jsFree(context, buffer);
             mv->sign = neg;
-            mv->digits = ctx->Strdup(CSTR("0"));
+            mv->digits = context->Strdup(CSTR("0"));
             mv->num_digits = 1;
             mv->exponent = 0;
             return 0;
         }
         if (i > 0) {
-            memmove(buf, buf + i, (size_t)(buf_len - i + 1));
-            buf_len -= i;
+            memmove(buffer, buffer + i, (size_t)(bufferLength - i + 1));
+            bufferLength -= i;
         }
     }
 
     /* Strip trailing zeros (adjust exponent) */
     {
-        int k = (int)(buf_len - 1);
-        while (k > 0 && buf[k] == '0') k--;
-        if (k < buf_len - 1) {
-            int dropped = (int)(buf_len - 1 - k);
-            buf[k + 1] = '\0';
-            buf_len = k + 1;
+        int k = (int)(bufferLength - 1);
+        while (k > 0 && buffer[k] == '0') k--;
+        if (k < bufferLength - 1) {
+            int dropped = (int)(bufferLength - 1 - k);
+            buffer[k + 1] = '\0';
+            bufferLength = k + 1;
             exp += dropped;
         }
     }
 
     mv->sign = neg;
-    mv->digits = buf;
-    mv->num_digits = buf_len;
+    mv->digits = buffer;
+    mv->num_digits = bufferLength;
     mv->exponent = exp;
     return 0;
 }
 
 /* Initialize IntlMV from a JSValue following ToIntlMathematicalValue.
    Returns 0 on success, -1 on error (exception set in ctx). */
-static int intl_mv_init_from_value(JSContext *ctx, JSValueConst val, IntlMV *mv)
+static int intlMathValueInitializeFromValue(JSContext *context, JSValueConst value, IntlMV *mv)
 {
     JSValue prim;
     const char *str;
     double d;
-    int ret;
+    int returnValue;
 
     mv->kind = INTL_MV_NORMAL;
     mv->sign = 0;
@@ -227,52 +227,52 @@ static int intl_mv_init_from_value(JSContext *ctx, JSValueConst val, IntlMV *mv)
     mv->exponent = 0;
 
     /* Step 1: ToPrimitive(value, number) */
-    prim = ctx->ToPrimitive(val, JS_HINT_NUMBER);
+    prim = context->ToPrimitive(value, JS_HINT_NUMBER);
     if (JS_IsException(prim))
         return -1;
 
-    if (ctx->IsBigInt(prim)) {
+    if (context->IsBigInt(prim)) {
         /* Step 2: BigInt path */
-        str = ctx->ToCString(prim);
-        ctx->FreeValue(prim);
+        str = context->ToCString(prim);
+        context->FreeValue(prim);
         if (!str) return -1;
-        ret = intl_mv_parse(ctx, mv, str);
-        ctx->FreeCString(str);
-        return ret;
+        returnValue = intlMathValueParse(context, mv, str);
+        context->FreeCString(str);
+        return returnValue;
     }
 
     if (JS_IsString(prim)) {
         /* Step 3: String path */
-        str = ctx->ToCString(prim);
-        ctx->FreeValue(prim);
+        str = context->ToCString(prim);
+        context->FreeValue(prim);
         if (!str) return -1;
         if (strcmp(str, "NaN") == 0) {
             mv->kind = INTL_MV_NAN;
-            ctx->FreeCString(str);
+            context->FreeCString(str);
             return 0;
         }
         if (strcmp(str, "Infinity") == 0) {
             mv->kind = INTL_MV_INFINITY;
-            ctx->FreeCString(str);
+            context->FreeCString(str);
             return 0;
         }
         if (strcmp(str, "-Infinity") == 0) {
             mv->kind = INTL_MV_INFINITY;
             mv->sign = 1;
-            ctx->FreeCString(str);
+            context->FreeCString(str);
             return 0;
         }
-        ret = intl_mv_parse(ctx, mv, str);
-        ctx->FreeCString(str);
-        return ret;
+        returnValue = intlMathValueParse(context, mv, str);
+        context->FreeCString(str);
+        return returnValue;
     }
 
     /* Step 4: ToNumber(primValue) then Number::toString(x, 10) */
-    if (ctx->ToFloat64(&d, prim)) {
-        ctx->FreeValue(prim);
+    if (context->ToFloat64(&d, prim)) {
+        context->FreeValue(prim);
         return -1;
     }
-    ctx->FreeValue(prim);
+    context->FreeValue(prim);
 
     if (isnan(d)) {
         mv->kind = INTL_MV_NAN;
@@ -287,7 +287,7 @@ static int intl_mv_init_from_value(JSContext *ctx, JSValueConst val, IntlMV *mv)
     /* Detect negative zero */
     if (signbit(d) && d == 0.0) {
         mv->sign = 1;
-        mv->digits = ctx->Strdup(CSTR("0"));
+        mv->digits = context->Strdup(CSTR("0"));
         if (!mv->digits)
             return -1;
         mv->num_digits = 1;
@@ -296,13 +296,13 @@ static int intl_mv_init_from_value(JSContext *ctx, JSValueConst val, IntlMV *mv)
     }
 
     {
-        JSValue tmp = ctx->NewFloat64(d);
-        str = ctx->ToCString(tmp);
-        ctx->FreeValue(tmp);
+        JSValue temporary = context->NewFloat64(d);
+        str = context->ToCString(temporary);
+        context->FreeValue(temporary);
         if (!str) return -1;
-        ret = intl_mv_parse(ctx, mv, str);
-        ctx->FreeCString(str);
-        return ret;
+        returnValue = intlMathValueParse(context, mv, str);
+        context->FreeCString(str);
+        return returnValue;
     }
 }
 
@@ -310,7 +310,7 @@ static int intl_mv_init_from_value(JSContext *ctx, JSValueConst val, IntlMV *mv)
    Returns a JSValue string on success, JS_EXCEPTION on error. */
 
 /* Compute N mod M where N is a decimal digit string.  M must be positive. */
-static int64_t intl_mv_mod_string(const char *digits, int num_digits, int64_t M)
+static int64_t intlMathValueModString(const char *digits, int num_digits, int64_t M)
 {
     int64_t rem = 0;
     int i;
@@ -322,10 +322,10 @@ static int64_t intl_mv_mod_string(const char *digits, int num_digits, int64_t M)
 
 /* Add small positive integer v to a digit string (in-place).
    Returns 0 on success, -1 if overflow (all 9s → would need an extra digit). */
-static int intl_mv_add_small_inplace(char *d, int len, int64_t v)
+static int intlMathValueAddSmallInplace(char *d, int length, int64_t v)
 {
     int i;
-    for (i = len - 1; i >= 0 && v > 0; i--) {
+    for (i = length - 1; i >= 0 && v > 0; i--) {
         int digit = (int)(d[i] - '0');
         int add = (int)(v % 10);
         v /= 10;
@@ -339,7 +339,7 @@ static int intl_mv_add_small_inplace(char *d, int len, int64_t v)
         d[i] = (char)(digit + '0');
     }
     /* Propagate carries leftwards */
-    for (i = len - 1; i >= 0; i--) {
+    for (i = length - 1; i >= 0; i--) {
         if (d[i] > '9') {
             if (i == 0)
                 return -1;
@@ -352,10 +352,10 @@ static int intl_mv_add_small_inplace(char *d, int len, int64_t v)
 
 /* Subtract small positive integer v from a digit string (in-place).
    Returns 0 on success, -1 if underflow (would go negative). */
-static int intl_mv_sub_small_inplace(char *d, int len, int64_t v)
+static int intlMathValueSubtractSmallInplace(char *d, int length, int64_t v)
 {
     int i;
-    for (i = len - 1; i >= 0 && v > 0; i--) {
+    for (i = length - 1; i >= 0 && v > 0; i--) {
         int digit = (int)(d[i] - '0');
         int sub = (int)(v % 10);
         v /= 10;
@@ -369,7 +369,7 @@ static int intl_mv_sub_small_inplace(char *d, int len, int64_t v)
         d[i] = (char)(digit + '0');
     }
     /* Propagate borrows leftwards */
-    for (i = len - 1; i >= 0; i--) {
+    for (i = length - 1; i >= 0; i--) {
         if (d[i] < '0') {
             if (i == 0)
                 return -1;
@@ -386,7 +386,7 @@ enum {
     NF_STYLE_CURRENCY,
     NF_STYLE_UNIT,
 };
-static const CString nf_style_names[] = {CSTR("decimal"), CSTR("percent"), CSTR("currency"), CSTR("unit")};
+static const CString numberFormatStyleNames[] = {CSTR("decimal"), CSTR("percent"), CSTR("currency"), CSTR("unit")};
 
 enum {
     NF_GROUPING_AUTO = 0,
@@ -394,7 +394,7 @@ enum {
     NF_GROUPING_ALWAYS,
     NF_GROUPING_FALSE_BOOL,
 };
-static const CString nf_grouping_names[] = {CSTR("auto"), CSTR("min2"), CSTR("always")};
+static const CString numberFormatGroupingNames[] = {CSTR("auto"), CSTR("min2"), CSTR("always")};
 
 enum {
     NF_NOTATION_STANDARD = 0,
@@ -402,7 +402,7 @@ enum {
     NF_NOTATION_ENGINEERING,
     NF_NOTATION_COMPACT,
 };
-static const CString nf_notation_names[] = {CSTR("standard"), CSTR("scientific"), CSTR("engineering"), CSTR("compact")};
+static const CString numberFormatNotationNames[] = {CSTR("standard"), CSTR("scientific"), CSTR("engineering"), CSTR("compact")};
 
 enum {
     NF_CURRENCYDISPLAY_CODE = 0,
@@ -410,20 +410,20 @@ enum {
     NF_CURRENCYDISPLAY_NARROW,
     NF_CURRENCYDISPLAY_NAME,
 };
-static const CString nf_currencydisplay_names[] = {CSTR("code"), CSTR("symbol"), CSTR("narrowSymbol"), CSTR("name")};
+static const CString numberFormatCurrencydisplayNames[] = {CSTR("code"), CSTR("symbol"), CSTR("narrowSymbol"), CSTR("name")};
 
 enum {
     NF_CURRENCYSIGN_STANDARD = 0,
     NF_CURRENCYSIGN_ACCOUNTING,
 };
-static const CString nf_currencysign_names[] = {CSTR("standard"), CSTR("accounting")};
+static const CString numberFormatCurrencysignNames[] = {CSTR("standard"), CSTR("accounting")};
 
 enum {
     NF_UNITDISPLAY_SHORT = 0,
     NF_UNITDISPLAY_NARROW,
     NF_UNITDISPLAY_LONG,
 };
-static const CString nf_unitdisplay_names[] = {CSTR("short"), CSTR("narrow"), CSTR("long")};
+static const CString numberFormatUnitdisplayNames[] = {CSTR("short"), CSTR("narrow"), CSTR("long")};
 
 enum {
     NF_SIGNDISPLAY_AUTO = 0,
@@ -432,7 +432,7 @@ enum {
     NF_SIGNDISPLAY_EXCEPTZERO,
     NF_SIGNDISPLAY_NEGATIVE,
 };
-static const CString nf_signdisplay_names[] = {CSTR("auto"), CSTR("never"), CSTR("always"), CSTR("exceptZero"), CSTR("negative")};
+static const CString numberFormatSigndisplayNames[] = {CSTR("auto"), CSTR("never"), CSTR("always"), CSTR("exceptZero"), CSTR("negative")};
 
 enum {
     NF_ROUNDINGMODE_CEIL = 0,
@@ -445,55 +445,55 @@ enum {
     NF_ROUNDINGMODE_HALFTRUNC,
     NF_ROUNDINGMODE_HALFEVEN,
 };
-static const CString nf_roundingmode_names[] = {CSTR("ceil"), CSTR("floor"), CSTR("expand"), CSTR("trunc"), CSTR("halfCeil"), CSTR("halfFloor"), CSTR("halfExpand"), CSTR("halfTrunc"), CSTR("halfEven")};
+static const CString numberFormatRoundingmodeNames[] = {CSTR("ceil"), CSTR("floor"), CSTR("expand"), CSTR("trunc"), CSTR("halfCeil"), CSTR("halfFloor"), CSTR("halfExpand"), CSTR("halfTrunc"), CSTR("halfEven")};
 
 enum {
     NF_ROUNDINGPRIORITY_AUTO = 0,
     NF_ROUNDINGPRIORITY_MOREPRECISION,
     NF_ROUNDINGPRIORITY_LESSPRECISION,
 };
-static const CString nf_roundingpriority_names[] = {CSTR("auto"), CSTR("morePrecision"), CSTR("lessPrecision")};
+static const CString numberFormatRoundingpriorityNames[] = {CSTR("auto"), CSTR("morePrecision"), CSTR("lessPrecision")};
 
 enum {
     NF_TRAILINGZERO_AUTO = 0,
     NF_TRAILINGZERO_STRIPIFINTEGER,
 };
-static const CString nf_trailingzero_names[] = {CSTR("auto"), CSTR("stripIfInteger")};
+static const CString numberFormatTrailingzeroNames[] = {CSTR("auto"), CSTR("stripIfInteger")};
 
 enum {
     NF_COMPACT_SHORT = 0,
     NF_COMPACT_LONG,
     NF_COMPACT_UNSET,
 };
-static const CString nf_compact_names[] = {CSTR("short"), CSTR("long")};
+static const CString numberFormatCompactNames[] = {CSTR("short"), CSTR("long")};
 
 /* Compute parity of last quotient digit when dividing decimal string by divisor.
    Used for half-even rounding tie-breaking. */
-static int string_quotient_parity(const char *str, int len, int64_t divisor)
+static int stringQuotientParity(const char *str, int length, int64_t divisor)
 {
     int64_t rem = 0;
     int i;
-    int q_parity = 0;
-    for (i = 0; i < len; i++) {
+    int qParity = 0;
+    for (i = 0; i < length; i++) {
         rem = rem * 10 + (str[i] - '0');
-        int64_t q_digit = rem / divisor;
+        int64_t qDigit = rem / divisor;
         rem = rem % divisor;
-        q_parity = q_digit & 1;
+        qParity = qDigit & 1;
     }
-    return q_parity;
+    return qParity;
 }
 
 /* Round IntlMV to fraction-digit constraints.
    Handles maxFD/minFD, roundingIncrement, and all rounding modes.
    Returns 0 on success, -1 on error. */
-static int intl_mv_round_fraction(JSContext *ctx, IntlMV *mv, int maxFD, int minFD,
+static int intlMathValueRoundFraction(JSContext *context, IntlMV *mv, int maxFD, int minFD,
                                    int roundingIncrement, int roundingMode)
 {
-    int64_t M, rem, add_val;
+    int64_t M, rem, addValue;
     int scale, k, i, round_up;
-    char *scaled_digits;
-    int scaled_len;
-    int is_positive;
+    char *scaledDigits;
+    int scaledLength;
+    int isPositive;
 
     if (mv->kind != INTL_MV_NORMAL)
         return 0;
@@ -502,23 +502,23 @@ static int intl_mv_round_fraction(JSContext *ctx, IntlMV *mv, int maxFD, int min
         return 0;
     }
 
-    is_positive = !mv->sign;
+    isPositive = !mv->sign;
     scale = mv->exponent + maxFD;
 
     if (scale >= 0) {
         k = 0;
-        scaled_len = mv->num_digits + scale;
-        scaled_digits = (char*)js_malloc(ctx, (size_t)scaled_len + 1);
-        if (!scaled_digits) return -1;
-        memcpy(scaled_digits, mv->digits, (size_t)mv->num_digits);
+        scaledLength = mv->num_digits + scale;
+        scaledDigits = (char*)jsMalloc(context, (size_t)scaledLength + 1);
+        if (!scaledDigits) return -1;
+        memcpy(scaledDigits, mv->digits, (size_t)mv->num_digits);
         for (i = 0; i < scale; i++)
-            scaled_digits[mv->num_digits + i] = '0';
-        scaled_digits[scaled_len] = '\0';
+            scaledDigits[mv->num_digits + i] = '0';
+        scaledDigits[scaledLength] = '\0';
     } else {
         k = -scale;
-        scaled_len = mv->num_digits;
-        scaled_digits = ctx->Strdup(CString::FromNul(mv->digits, CSTRING_MAX_LEN));
-        if (!scaled_digits) return -1;
+        scaledLength = mv->num_digits;
+        scaledDigits = context->Strdup(CString::FromNul(mv->digits, CSTRING_MAX_LEN));
+        if (!scaledDigits) return -1;
     }
 
     /* Compute M = roundingIncrement * 10^k */
@@ -526,59 +526,59 @@ static int intl_mv_round_fraction(JSContext *ctx, IntlMV *mv, int maxFD, int min
     for (i = 0; i < k; i++) {
         if (M > INT64_MAX / 10) {
             /* M overflows int64_t: handle with string logic */
-            if (roundingIncrement > 1 || scaled_len < k) {
+            if (roundingIncrement > 1 || scaledLength < k) {
                 /* Number is tiny compared to rounding unit: round to zero */
-                js_free(ctx, scaled_digits);
-                js_free(ctx, mv->digits);
-                mv->digits = ctx->Strdup(CSTR("0"));
+                jsFree(context, scaledDigits);
+                jsFree(context, mv->digits);
+                mv->digits = context->Strdup(CSTR("0"));
                 mv->num_digits = 1;
                 mv->exponent = -maxFD;
                 return 0;
             }
             /* roundingIncrement == 1 and scaled_len >= k */
             {
-                int prefix_len = (int)(scaled_len - k);
-                const char *rem_start = scaled_digits + prefix_len;
-                int rem_is_zero = 1;
-                int rem_is_greater = 0;
-                int rem_is_tie = 0;
+                int prefix_len = (int)(scaledLength - k);
+                const char *remainderStart = scaledDigits + prefix_len;
+                int remainderIsZero = 1;
+                int remainderIsGreater = 0;
+                int remainderIsTie = 0;
                 int j;
                 for (j = 0; j < k; j++) {
-                    if (rem_start[j] != '0') {
-                        rem_is_zero = 0;
+                    if (remainderStart[j] != '0') {
+                        remainderIsZero = 0;
                         break;
                     }
                 }
-                if (!rem_is_zero) {
-                    if (rem_start[0] > '5') {
-                        rem_is_greater = 1;
-                    } else if (rem_start[0] < '5') {
-                        rem_is_greater = 0;
+                if (!remainderIsZero) {
+                    if (remainderStart[0] > '5') {
+                        remainderIsGreater = 1;
+                    } else if (remainderStart[0] < '5') {
+                        remainderIsGreater = 0;
                     } else {
                         /* first digit is '5', check remaining */
-                        int later_nonzero = 0;
+                        int laterNonzero = 0;
                         for (j = 1; j < k; j++) {
-                            if (rem_start[j] != '0') {
-                                later_nonzero = 1;
+                            if (remainderStart[j] != '0') {
+                                laterNonzero = 1;
                                 break;
                             }
                         }
-                        if (later_nonzero)
-                            rem_is_greater = 1;
+                        if (laterNonzero)
+                            remainderIsGreater = 1;
                         else
-                            rem_is_tie = 1;
+                            remainderIsTie = 1;
                     }
                 }
                 /* Determine round_up based on roundingMode */
-                if (rem_is_zero) {
+                if (remainderIsZero) {
                     round_up = 0;
                 } else {
                     switch (roundingMode) {
                     case NF_ROUNDINGMODE_CEIL:
-                        round_up = is_positive;
+                        round_up = isPositive;
                         break;
                     case NF_ROUNDINGMODE_FLOOR:
-                        round_up = !is_positive;
+                        round_up = !isPositive;
                         break;
                     case NF_ROUNDINGMODE_EXPAND:
                         round_up = 1;
@@ -587,34 +587,34 @@ static int intl_mv_round_fraction(JSContext *ctx, IntlMV *mv, int maxFD, int min
                         round_up = 0;
                         break;
                     case NF_ROUNDINGMODE_HALFCEIL:
-                        if (rem_is_greater) round_up = 1;
-                        else if (rem_is_tie) round_up = is_positive;
+                        if (remainderIsGreater) round_up = 1;
+                        else if (remainderIsTie) round_up = isPositive;
                         else round_up = 0;
                         break;
                     case NF_ROUNDINGMODE_HALFFLOOR:
-                        if (rem_is_greater) round_up = 1;
-                        else if (rem_is_tie) round_up = !is_positive;
+                        if (remainderIsGreater) round_up = 1;
+                        else if (remainderIsTie) round_up = !isPositive;
                         else round_up = 0;
                         break;
                     case NF_ROUNDINGMODE_HALFEXPAND:
-                        if (rem_is_greater || rem_is_tie) round_up = 1;
+                        if (remainderIsGreater || remainderIsTie) round_up = 1;
                         else round_up = 0;
                         break;
                     case NF_ROUNDINGMODE_HALFTRUNC:
-                        if (rem_is_greater) round_up = 1;
+                        if (remainderIsGreater) round_up = 1;
                         else round_up = 0;
                         break;
                     case NF_ROUNDINGMODE_HALFEVEN:
-                        if (rem_is_greater) round_up = 1;
-                        else if (rem_is_tie) {
+                        if (remainderIsGreater) round_up = 1;
+                        else if (remainderIsTie) {
                             /* q = floor(scaled_value / M). M = 10^k, q = prefix as integer. */
                             /* Check if prefix is odd */
-                            int prefix_odd = 0;
+                            int prefixOdd = 0;
                             if (prefix_len > 0) {
                                 /* check last digit of prefix */
-                                prefix_odd = (scaled_digits[prefix_len - 1] - '0') & 1;
+                                prefixOdd = (scaledDigits[prefix_len - 1] - '0') & 1;
                             }
-                            round_up = prefix_odd;
+                            round_up = prefixOdd;
                         } else {
                             round_up = 0;
                         }
@@ -625,55 +625,55 @@ static int intl_mv_round_fraction(JSContext *ctx, IntlMV *mv, int maxFD, int min
                 }
                 if (round_up) {
                     /* Add 10^k - rem: zero out suffix, increment prefix */
-                    char *new_digits;
+                    char *newDigits;
                     int j2;
                     if (prefix_len == 0) {
-                        new_digits = (char*)js_malloc(ctx, 2);
-                        if (!new_digits) { js_free(ctx, scaled_digits); return -1; }
-                        new_digits[0] = '1';
-                        new_digits[1] = '\0';
+                        newDigits = (char*)jsMalloc(context, 2);
+                        if (!newDigits) { jsFree(context, scaledDigits); return -1; }
+                        newDigits[0] = '1';
+                        newDigits[1] = '\0';
                     } else {
-                        new_digits = (char*)js_malloc(ctx, (size_t)prefix_len + 1);
-                        if (!new_digits) { js_free(ctx, scaled_digits); return -1; }
-                        memcpy(new_digits, scaled_digits, (size_t)prefix_len);
-                        new_digits[prefix_len] = '\0';
+                        newDigits = (char*)jsMalloc(context, (size_t)prefix_len + 1);
+                        if (!newDigits) { jsFree(context, scaledDigits); return -1; }
+                        memcpy(newDigits, scaledDigits, (size_t)prefix_len);
+                        newDigits[prefix_len] = '\0';
                         for (j2 = prefix_len - 1; j2 >= 0; j2--) {
-                            if (new_digits[j2] == '9') {
-                                new_digits[j2] = '0';
+                            if (newDigits[j2] == '9') {
+                                newDigits[j2] = '0';
                             } else {
-                                new_digits[j2]++;
+                                newDigits[j2]++;
                                 break;
                             }
                         }
                         if (j2 < 0) {
-                            js_free(ctx, new_digits);
-                            new_digits = (char*)js_malloc(ctx, (size_t)prefix_len + 2);
-                            if (!new_digits) { js_free(ctx, scaled_digits); return -1; }
-                            new_digits[0] = '1';
+                            jsFree(context, newDigits);
+                            newDigits = (char*)jsMalloc(context, (size_t)prefix_len + 2);
+                            if (!newDigits) { jsFree(context, scaledDigits); return -1; }
+                            newDigits[0] = '1';
                             for (j2 = 0; j2 < prefix_len; j2++)
-                                new_digits[j2 + 1] = '0';
-                            new_digits[prefix_len + 1] = '\0';
+                                newDigits[j2 + 1] = '0';
+                            newDigits[prefix_len + 1] = '\0';
                         }
                     }
-                    js_free(ctx, scaled_digits);
-                    js_free(ctx, mv->digits);
-                    mv->digits = new_digits;
-                    mv->num_digits = (int)strlen(new_digits);
+                    jsFree(context, scaledDigits);
+                    jsFree(context, mv->digits);
+                    mv->digits = newDigits;
+                    mv->num_digits = (int)strlen(newDigits);
                     mv->exponent = -maxFD;
                 } else {
-                    char *new_digits;
+                    char *newDigits;
                     if (prefix_len == 0) {
-                        new_digits = ctx->Strdup(CSTR("0"));
+                        newDigits = context->Strdup(CSTR("0"));
                     } else {
-                        new_digits = (char*)js_malloc(ctx, (size_t)prefix_len + 1);
-                        if (!new_digits) { js_free(ctx, scaled_digits); return -1; }
-                        memcpy(new_digits, scaled_digits, (size_t)prefix_len);
-                        new_digits[prefix_len] = '\0';
+                        newDigits = (char*)jsMalloc(context, (size_t)prefix_len + 1);
+                        if (!newDigits) { jsFree(context, scaledDigits); return -1; }
+                        memcpy(newDigits, scaledDigits, (size_t)prefix_len);
+                        newDigits[prefix_len] = '\0';
                     }
-                    js_free(ctx, scaled_digits);
-                    js_free(ctx, mv->digits);
-                    mv->digits = new_digits;
-                    mv->num_digits = (int)strlen(new_digits);
+                    jsFree(context, scaledDigits);
+                    jsFree(context, mv->digits);
+                    mv->digits = newDigits;
+                    mv->num_digits = (int)strlen(newDigits);
                     if (mv->num_digits == 1 && mv->digits[0] == '0')
                         mv->exponent = 0;
                     else
@@ -685,27 +685,27 @@ static int intl_mv_round_fraction(JSContext *ctx, IntlMV *mv, int maxFD, int min
         M *= 10;
     }
 
-    rem = intl_mv_mod_string(scaled_digits, scaled_len, M);
+    rem = intlMathValueModString(scaledDigits, scaledLength, M);
 
     if (rem == 0) {
         round_up = 0;
     } else {
-        int is_greater, is_tie;
+        int isGreater, isTie;
         /* Safe comparison without overflow */
         if (M % 2 == 1) {
             /* M is odd: tie is impossible */
-            is_tie = 0;
-            is_greater = (rem > M / 2);
+            isTie = 0;
+            isGreater = (rem > M / 2);
         } else {
-            is_tie = (rem == M / 2);
-            is_greater = (rem > M / 2);
+            isTie = (rem == M / 2);
+            isGreater = (rem > M / 2);
         }
         switch (roundingMode) {
         case NF_ROUNDINGMODE_CEIL:
-            round_up = is_positive;
+            round_up = isPositive;
             break;
         case NF_ROUNDINGMODE_FLOOR:
-            round_up = !is_positive;
+            round_up = !isPositive;
             break;
         case NF_ROUNDINGMODE_EXPAND:
             round_up = 1;
@@ -714,29 +714,29 @@ static int intl_mv_round_fraction(JSContext *ctx, IntlMV *mv, int maxFD, int min
             round_up = 0;
             break;
         case NF_ROUNDINGMODE_HALFCEIL:
-            if (is_greater) round_up = 1;
-            else if (is_tie) round_up = is_positive;
+            if (isGreater) round_up = 1;
+            else if (isTie) round_up = isPositive;
             else round_up = 0;
             break;
         case NF_ROUNDINGMODE_HALFFLOOR:
-            if (is_greater) round_up = 1;
-            else if (is_tie) round_up = !is_positive;
+            if (isGreater) round_up = 1;
+            else if (isTie) round_up = !isPositive;
             else round_up = 0;
             break;
         case NF_ROUNDINGMODE_HALFEXPAND:
-            if (is_greater || is_tie) round_up = 1;
+            if (isGreater || isTie) round_up = 1;
             else round_up = 0;
             break;
         case NF_ROUNDINGMODE_HALFTRUNC:
-            if (is_greater) round_up = 1;
+            if (isGreater) round_up = 1;
             else round_up = 0;
             break;
         case NF_ROUNDINGMODE_HALFEVEN:
-            if (is_greater) {
+            if (isGreater) {
                 round_up = 1;
-            } else if (is_tie) {
-                int q_parity = string_quotient_parity(scaled_digits, scaled_len, M);
-                round_up = q_parity;
+            } else if (isTie) {
+                int qParity = stringQuotientParity(scaledDigits, scaledLength, M);
+                round_up = qParity;
             } else {
                 round_up = 0;
             }
@@ -747,21 +747,21 @@ static int intl_mv_round_fraction(JSContext *ctx, IntlMV *mv, int maxFD, int min
     }
 
     if (round_up) {
-        add_val = M - rem;
-        if (intl_mv_add_small_inplace(scaled_digits, scaled_len, add_val) < 0) {
-            js_free(ctx, scaled_digits);
-            scaled_len++;
-            scaled_digits = (char*)js_malloc(ctx, (size_t)scaled_len + 1);
-            if (!scaled_digits) return -1;
-            scaled_digits[0] = '1';
-            for (i = 1; i < scaled_len; i++)
-                scaled_digits[i] = '0';
-            scaled_digits[scaled_len] = '\0';
+        addValue = M - rem;
+        if (intlMathValueAddSmallInplace(scaledDigits, scaledLength, addValue) < 0) {
+            jsFree(context, scaledDigits);
+            scaledLength++;
+            scaledDigits = (char*)jsMalloc(context, (size_t)scaledLength + 1);
+            if (!scaledDigits) return -1;
+            scaledDigits[0] = '1';
+            for (i = 1; i < scaledLength; i++)
+                scaledDigits[i] = '0';
+            scaledDigits[scaledLength] = '\0';
         }
     } else {
         if (rem > 0) {
-            if (intl_mv_sub_small_inplace(scaled_digits, scaled_len, rem) < 0) {
-                js_free(ctx, scaled_digits);
+            if (intlMathValueSubtractSmallInplace(scaledDigits, scaledLength, rem) < 0) {
+                jsFree(context, scaledDigits);
                 return -1;
             }
         }
@@ -769,46 +769,46 @@ static int intl_mv_round_fraction(JSContext *ctx, IntlMV *mv, int maxFD, int min
 
     /* Strip leading zeros */
     i = 0;
-    while (i < scaled_len && scaled_digits[i] == '0') i++;
-    if (i == scaled_len) {
-        js_free(ctx, scaled_digits);
-        js_free(ctx, mv->digits);
-        mv->digits = ctx->Strdup(CSTR("0"));
+    while (i < scaledLength && scaledDigits[i] == '0') i++;
+    if (i == scaledLength) {
+        jsFree(context, scaledDigits);
+        jsFree(context, mv->digits);
+        mv->digits = context->Strdup(CSTR("0"));
         mv->num_digits = 1;
         mv->exponent = -maxFD;
         return 0;
     }
     if (i > 0) {
-        memmove(scaled_digits, scaled_digits + i, (size_t)(scaled_len - i + 1));
-        scaled_len -= i;
+        memmove(scaledDigits, scaledDigits + i, (size_t)(scaledLength - i + 1));
+        scaledLength -= i;
     }
 
     /* For scale < 0, drop last k zeros (result is multiple of 10^k) */
     if (k > 0) {
-        scaled_len -= k;
-        scaled_len = max_int(scaled_len, 0); /* XXX: fail safe */
-        scaled_digits[scaled_len] = '\0';
+        scaledLength -= k;
+        scaledLength = maximumInt(scaledLength, 0); /* XXX: fail safe */
+        scaledDigits[scaledLength] = '\0';
     }
 
-    js_free(ctx, mv->digits);
-    mv->digits = scaled_digits;
-    mv->num_digits = scaled_len;
+    jsFree(context, mv->digits);
+    mv->digits = scaledDigits;
+    mv->num_digits = scaledLength;
     mv->exponent = -maxFD;
 
     /* Pad to minimumFractionDigits */
     {
-        int current_frac = (mv->exponent < 0) ? -mv->exponent : 0;
-        if (current_frac < minFD) {
-            int pad = (int)(minFD - current_frac);
+        int currentFrac = (mv->exponent < 0) ? -mv->exponent : 0;
+        if (currentFrac < minFD) {
+            int pad = (int)(minFD - currentFrac);
             int new_len = mv->num_digits + pad;
-            char *new_d = (char*)js_malloc(ctx, (size_t)new_len + 1);
-            if (!new_d) return -1;
-            memcpy(new_d, mv->digits, (size_t)mv->num_digits);
+            char *newDirect = (char*)jsMalloc(context, (size_t)new_len + 1);
+            if (!newDirect) return -1;
+            memcpy(newDirect, mv->digits, (size_t)mv->num_digits);
             for (i = 0; i < pad; i++)
-                new_d[mv->num_digits + i] = '0';
-            new_d[new_len] = '\0';
-            js_free(ctx, mv->digits);
-            mv->digits = new_d;
+                newDirect[mv->num_digits + i] = '0';
+            newDirect[new_len] = '\0';
+            jsFree(context, mv->digits);
+            mv->digits = newDirect;
             mv->num_digits = new_len;
             mv->exponent = -minFD;
         }
@@ -820,15 +820,15 @@ static int intl_mv_round_fraction(JSContext *ctx, IntlMV *mv, int maxFD, int min
 /* Round IntlMV to significant-digit constraints.
    Handles maxSD/minSD and all rounding modes.
    Returns 0 on success, -1 on error. */
-static int intl_mv_round_significant(JSContext *ctx, IntlMV *mv, int maxSD, int minSD,
+static int intlMathValueRoundSignificant(JSContext *context, IntlMV *mv, int maxSD, int minSD,
                                       int roundingMode)
 {
-    int64_t M, rem, add_val;
+    int64_t M, rem, addValue;
     int drop, i, round_up;
-    char *scaled_digits;
-    int scaled_len;
-    int is_positive;
-    int big_drop = 0;
+    char *scaledDigits;
+    int scaledLength;
+    int isPositive;
+    int bigDrop = 0;
 
     if (mv->kind != INTL_MV_NORMAL)
         return 0;
@@ -837,21 +837,21 @@ static int intl_mv_round_significant(JSContext *ctx, IntlMV *mv, int maxSD, int 
         if (minSD > 1) {
             int pad = (int)(minSD - 1);
             int new_len = 1 + pad;
-            char *new_d = (char*)js_malloc(ctx, (size_t)new_len + 1);
-            if (!new_d) return -1;
-            new_d[0] = '0';
+            char *newDirect = (char*)jsMalloc(context, (size_t)new_len + 1);
+            if (!newDirect) return -1;
+            newDirect[0] = '0';
             for (i = 0; i < pad; i++)
-                new_d[1 + i] = '0';
-            new_d[new_len] = '\0';
-            js_free(ctx, mv->digits);
-            mv->digits = new_d;
+                newDirect[1 + i] = '0';
+            newDirect[new_len] = '\0';
+            jsFree(context, mv->digits);
+            mv->digits = newDirect;
             mv->num_digits = new_len;
             mv->exponent = -(minSD - 1);
         }
         return 0;
     }
 
-    is_positive = !mv->sign;
+    isPositive = !mv->sign;
     drop = mv->num_digits - maxSD;
 
     if (drop <= 0) {
@@ -859,14 +859,14 @@ static int intl_mv_round_significant(JSContext *ctx, IntlMV *mv, int maxSD, int 
         if (mv->num_digits < minSD) {
             int pad = (int)(minSD - mv->num_digits);
             int new_len = mv->num_digits + pad;
-            char *new_d = (char*)js_malloc(ctx, (size_t)new_len + 1);
-            if (!new_d) return -1;
-            memcpy(new_d, mv->digits, (size_t)mv->num_digits);
+            char *newDirect = (char*)jsMalloc(context, (size_t)new_len + 1);
+            if (!newDirect) return -1;
+            memcpy(newDirect, mv->digits, (size_t)mv->num_digits);
             for (i = 0; i < pad; i++)
-                new_d[mv->num_digits + i] = '0';
-            new_d[new_len] = '\0';
-            js_free(ctx, mv->digits);
-            mv->digits = new_d;
+                newDirect[mv->num_digits + i] = '0';
+            newDirect[new_len] = '\0';
+            jsFree(context, mv->digits);
+            mv->digits = newDirect;
             mv->num_digits = new_len;
             mv->exponent = mv->exponent - pad;
         }
@@ -874,63 +874,63 @@ static int intl_mv_round_significant(JSContext *ctx, IntlMV *mv, int maxSD, int 
     }
 
     /* Round the coefficient to nearest multiple of 10^drop */
-    scaled_len = mv->num_digits;
-    scaled_digits = ctx->Strdup(CString::FromNul(mv->digits, CSTRING_MAX_LEN));
-    if (!scaled_digits) return -1;
+    scaledLength = mv->num_digits;
+    scaledDigits = context->Strdup(CString::FromNul(mv->digits, CSTRING_MAX_LEN));
+    if (!scaledDigits) return -1;
 
     M = 1;
     for (i = 0; i < drop; i++) {
         if (M > INT64_MAX / 10) {
             /* M overflows int64_t */
-            int prefix_len = (int)(scaled_len - drop);
+            int prefix_len = (int)(scaledLength - drop);
             if (prefix_len <= 0) {
-                js_free(ctx, scaled_digits);
-                js_free(ctx, mv->digits);
-                mv->digits = ctx->Strdup(CSTR("0"));
+                jsFree(context, scaledDigits);
+                jsFree(context, mv->digits);
+                mv->digits = context->Strdup(CSTR("0"));
                 mv->num_digits = 1;
                 mv->exponent = 0;
                 return 0;
             }
             {
-                const char *rem_start = scaled_digits + prefix_len;
-                int rem_is_zero = 1;
-                int rem_is_greater = 0;
-                int rem_is_tie = 0;
+                const char *remainderStart = scaledDigits + prefix_len;
+                int remainderIsZero = 1;
+                int remainderIsGreater = 0;
+                int remainderIsTie = 0;
                 int j;
                 for (j = 0; j < drop; j++) {
-                    if (rem_start[j] != '0') {
-                        rem_is_zero = 0;
+                    if (remainderStart[j] != '0') {
+                        remainderIsZero = 0;
                         break;
                     }
                 }
-                if (!rem_is_zero) {
-                    if (rem_start[0] > '5') {
-                        rem_is_greater = 1;
-                    } else if (rem_start[0] < '5') {
-                        rem_is_greater = 0;
+                if (!remainderIsZero) {
+                    if (remainderStart[0] > '5') {
+                        remainderIsGreater = 1;
+                    } else if (remainderStart[0] < '5') {
+                        remainderIsGreater = 0;
                     } else {
-                        int later_nonzero = 0;
+                        int laterNonzero = 0;
                         for (j = 1; j < drop; j++) {
-                            if (rem_start[j] != '0') {
-                                later_nonzero = 1;
+                            if (remainderStart[j] != '0') {
+                                laterNonzero = 1;
                                 break;
                             }
                         }
-                        if (later_nonzero)
-                            rem_is_greater = 1;
+                        if (laterNonzero)
+                            remainderIsGreater = 1;
                         else
-                            rem_is_tie = 1;
+                            remainderIsTie = 1;
                     }
                 }
-                if (rem_is_zero) {
+                if (remainderIsZero) {
                     round_up = 0;
                 } else {
                     switch (roundingMode) {
                     case NF_ROUNDINGMODE_CEIL:
-                        round_up = is_positive;
+                        round_up = isPositive;
                         break;
                     case NF_ROUNDINGMODE_FLOOR:
-                        round_up = !is_positive;
+                        round_up = !isPositive;
                         break;
                     case NF_ROUNDINGMODE_EXPAND:
                         round_up = 1;
@@ -939,31 +939,31 @@ static int intl_mv_round_significant(JSContext *ctx, IntlMV *mv, int maxSD, int 
                         round_up = 0;
                         break;
                     case NF_ROUNDINGMODE_HALFCEIL:
-                        if (rem_is_greater) round_up = 1;
-                        else if (rem_is_tie) round_up = is_positive;
+                        if (remainderIsGreater) round_up = 1;
+                        else if (remainderIsTie) round_up = isPositive;
                         else round_up = 0;
                         break;
                     case NF_ROUNDINGMODE_HALFFLOOR:
-                        if (rem_is_greater) round_up = 1;
-                        else if (rem_is_tie) round_up = !is_positive;
+                        if (remainderIsGreater) round_up = 1;
+                        else if (remainderIsTie) round_up = !isPositive;
                         else round_up = 0;
                         break;
                     case NF_ROUNDINGMODE_HALFEXPAND:
-                        if (rem_is_greater || rem_is_tie) round_up = 1;
+                        if (remainderIsGreater || remainderIsTie) round_up = 1;
                         else round_up = 0;
                         break;
                     case NF_ROUNDINGMODE_HALFTRUNC:
-                        if (rem_is_greater) round_up = 1;
+                        if (remainderIsGreater) round_up = 1;
                         else round_up = 0;
                         break;
                     case NF_ROUNDINGMODE_HALFEVEN:
-                        if (rem_is_greater) {
+                        if (remainderIsGreater) {
                             round_up = 1;
-                        } else if (rem_is_tie) {
-                            int prefix_odd = 0;
+                        } else if (remainderIsTie) {
+                            int prefixOdd = 0;
                             if (prefix_len > 0)
-                                prefix_odd = (scaled_digits[prefix_len - 1] - '0') & 1;
-                            round_up = prefix_odd;
+                                prefixOdd = (scaledDigits[prefix_len - 1] - '0') & 1;
+                            round_up = prefixOdd;
                         } else {
                             round_up = 0;
                         }
@@ -973,88 +973,88 @@ static int intl_mv_round_significant(JSContext *ctx, IntlMV *mv, int maxSD, int 
                     }
                 }
                 if (round_up) {
-                    char *new_digits;
+                    char *newDigits;
                     int j2;
                     if (prefix_len == 0) {
-                        new_digits = (char*)js_malloc(ctx, 2);
-                        if (!new_digits) { js_free(ctx, scaled_digits); return -1; }
-                        new_digits[0] = '1';
-                        new_digits[1] = '\0';
+                        newDigits = (char*)jsMalloc(context, 2);
+                        if (!newDigits) { jsFree(context, scaledDigits); return -1; }
+                        newDigits[0] = '1';
+                        newDigits[1] = '\0';
                     } else {
-                        new_digits = (char*)js_malloc(ctx, (size_t)prefix_len + 1);
-                        if (!new_digits) { js_free(ctx, scaled_digits); return -1; }
-                        memcpy(new_digits, scaled_digits, (size_t)prefix_len);
-                        new_digits[prefix_len] = '\0';
+                        newDigits = (char*)jsMalloc(context, (size_t)prefix_len + 1);
+                        if (!newDigits) { jsFree(context, scaledDigits); return -1; }
+                        memcpy(newDigits, scaledDigits, (size_t)prefix_len);
+                        newDigits[prefix_len] = '\0';
                         for (j2 = prefix_len - 1; j2 >= 0; j2--) {
-                            if (new_digits[j2] == '9') {
-                                new_digits[j2] = '0';
+                            if (newDigits[j2] == '9') {
+                                newDigits[j2] = '0';
                             } else {
-                                new_digits[j2]++;
+                                newDigits[j2]++;
                                 break;
                             }
                         }
                         if (j2 < 0) {
-                            js_free(ctx, new_digits);
-                            new_digits = (char*)js_malloc(ctx, (size_t)prefix_len + 2);
-                            if (!new_digits) { js_free(ctx, scaled_digits); return -1; }
-                            new_digits[0] = '1';
+                            jsFree(context, newDigits);
+                            newDigits = (char*)jsMalloc(context, (size_t)prefix_len + 2);
+                            if (!newDigits) { jsFree(context, scaledDigits); return -1; }
+                            newDigits[0] = '1';
                             for (j2 = 0; j2 < prefix_len; j2++)
-                                new_digits[j2 + 1] = '0';
-                            new_digits[prefix_len + 1] = '\0';
+                                newDigits[j2 + 1] = '0';
+                            newDigits[prefix_len + 1] = '\0';
                         }
                     }
-                    js_free(ctx, scaled_digits);
-                    js_free(ctx, mv->digits);
-                    mv->digits = new_digits;
-                    mv->num_digits = (int)strlen(new_digits);
+                    jsFree(context, scaledDigits);
+                    jsFree(context, mv->digits);
+                    mv->digits = newDigits;
+                    mv->num_digits = (int)strlen(newDigits);
                     mv->exponent = mv->exponent + drop;
                 } else {
-                    char *new_digits;
+                    char *newDigits;
                     if (prefix_len == 0) {
-                        new_digits = ctx->Strdup(CSTR("0"));
+                        newDigits = context->Strdup(CSTR("0"));
                     } else {
-                        new_digits = (char*)js_malloc(ctx, (size_t)prefix_len + 1);
-                        if (!new_digits) { js_free(ctx, scaled_digits); return -1; }
-                        memcpy(new_digits, scaled_digits, (size_t)prefix_len);
-                        new_digits[prefix_len] = '\0';
+                        newDigits = (char*)jsMalloc(context, (size_t)prefix_len + 1);
+                        if (!newDigits) { jsFree(context, scaledDigits); return -1; }
+                        memcpy(newDigits, scaledDigits, (size_t)prefix_len);
+                        newDigits[prefix_len] = '\0';
                     }
-                    js_free(ctx, scaled_digits);
-                    js_free(ctx, mv->digits);
-                    mv->digits = new_digits;
-                    mv->num_digits = (int)strlen(new_digits);
+                    jsFree(context, scaledDigits);
+                    jsFree(context, mv->digits);
+                    mv->digits = newDigits;
+                    mv->num_digits = (int)strlen(newDigits);
                     if (mv->num_digits == 1 && mv->digits[0] == '0')
                         mv->exponent = 0;
                     else
                         mv->exponent = mv->exponent + drop;
                 }
             }
-            big_drop = 1;
+            bigDrop = 1;
             break;
         }
         M *= 10;
     }
-    if (big_drop)
+    if (bigDrop)
         goto finalize;
 
-    rem = intl_mv_mod_string(scaled_digits, scaled_len, M);
+    rem = intlMathValueModString(scaledDigits, scaledLength, M);
 
     if (rem == 0) {
         round_up = 0;
     } else {
-        int is_greater, is_tie;
+        int isGreater, isTie;
         if (M % 2 == 1) {
-            is_tie = 0;
-            is_greater = (rem > M / 2);
+            isTie = 0;
+            isGreater = (rem > M / 2);
         } else {
-            is_tie = (rem == M / 2);
-            is_greater = (rem > M / 2);
+            isTie = (rem == M / 2);
+            isGreater = (rem > M / 2);
         }
         switch (roundingMode) {
         case NF_ROUNDINGMODE_CEIL:
-            round_up = is_positive;
+            round_up = isPositive;
             break;
         case NF_ROUNDINGMODE_FLOOR:
-            round_up = !is_positive;
+            round_up = !isPositive;
             break;
         case NF_ROUNDINGMODE_EXPAND:
             round_up = 1;
@@ -1063,29 +1063,29 @@ static int intl_mv_round_significant(JSContext *ctx, IntlMV *mv, int maxSD, int 
             round_up = 0;
             break;
         case NF_ROUNDINGMODE_HALFCEIL:
-            if (is_greater) round_up = 1;
-            else if (is_tie) round_up = is_positive;
+            if (isGreater) round_up = 1;
+            else if (isTie) round_up = isPositive;
             else round_up = 0;
             break;
         case NF_ROUNDINGMODE_HALFFLOOR:
-            if (is_greater) round_up = 1;
-            else if (is_tie) round_up = !is_positive;
+            if (isGreater) round_up = 1;
+            else if (isTie) round_up = !isPositive;
             else round_up = 0;
             break;
         case NF_ROUNDINGMODE_HALFEXPAND:
-            if (is_greater || is_tie) round_up = 1;
+            if (isGreater || isTie) round_up = 1;
             else round_up = 0;
             break;
         case NF_ROUNDINGMODE_HALFTRUNC:
-            if (is_greater) round_up = 1;
+            if (isGreater) round_up = 1;
             else round_up = 0;
             break;
         case NF_ROUNDINGMODE_HALFEVEN:
-            if (is_greater) {
+            if (isGreater) {
                 round_up = 1;
-            } else if (is_tie) {
-                int q_parity = string_quotient_parity(scaled_digits, scaled_len, M);
-                round_up = q_parity;
+            } else if (isTie) {
+                int qParity = stringQuotientParity(scaledDigits, scaledLength, M);
+                round_up = qParity;
             } else {
                 round_up = 0;
             }
@@ -1096,21 +1096,21 @@ static int intl_mv_round_significant(JSContext *ctx, IntlMV *mv, int maxSD, int 
     }
 
     if (round_up) {
-        add_val = M - rem;
-        if (intl_mv_add_small_inplace(scaled_digits, scaled_len, add_val) < 0) {
-            js_free(ctx, scaled_digits);
-            scaled_len++;
-            scaled_digits = (char*)js_malloc(ctx, (size_t)scaled_len + 1);
-            if (!scaled_digits) return -1;
-            scaled_digits[0] = '1';
-            for (i = 1; i < scaled_len; i++)
-                scaled_digits[i] = '0';
-            scaled_digits[scaled_len] = '\0';
+        addValue = M - rem;
+        if (intlMathValueAddSmallInplace(scaledDigits, scaledLength, addValue) < 0) {
+            jsFree(context, scaledDigits);
+            scaledLength++;
+            scaledDigits = (char*)jsMalloc(context, (size_t)scaledLength + 1);
+            if (!scaledDigits) return -1;
+            scaledDigits[0] = '1';
+            for (i = 1; i < scaledLength; i++)
+                scaledDigits[i] = '0';
+            scaledDigits[scaledLength] = '\0';
         }
     } else {
         if (rem > 0) {
-            if (intl_mv_sub_small_inplace(scaled_digits, scaled_len, rem) < 0) {
-                js_free(ctx, scaled_digits);
+            if (intlMathValueSubtractSmallInplace(scaledDigits, scaledLength, rem) < 0) {
+                jsFree(context, scaledDigits);
                 return -1;
             }
         }
@@ -1118,28 +1118,28 @@ static int intl_mv_round_significant(JSContext *ctx, IntlMV *mv, int maxSD, int 
 
     /* Strip leading zeros */
     i = 0;
-    while (i < scaled_len && scaled_digits[i] == '0') i++;
-    if (i == scaled_len) {
-        js_free(ctx, scaled_digits);
-        js_free(ctx, mv->digits);
-        mv->digits = ctx->Strdup(CSTR("0"));
+    while (i < scaledLength && scaledDigits[i] == '0') i++;
+    if (i == scaledLength) {
+        jsFree(context, scaledDigits);
+        jsFree(context, mv->digits);
+        mv->digits = context->Strdup(CSTR("0"));
         mv->num_digits = 1;
         mv->exponent = 0;
         return 0;
     }
     if (i > 0) {
-        memmove(scaled_digits, scaled_digits + i, (size_t)(scaled_len - i + 1));
-        scaled_len -= i;
+        memmove(scaledDigits, scaledDigits + i, (size_t)(scaledLength - i + 1));
+        scaledLength -= i;
     }
 
     /* Drop the last 'drop' zeros */
-    scaled_len -= drop;
-    scaled_len = max_int(scaled_len, 0); /* XXX: fail safe */
-    scaled_digits[scaled_len] = '\0';
+    scaledLength -= drop;
+    scaledLength = maximumInt(scaledLength, 0); /* XXX: fail safe */
+    scaledDigits[scaledLength] = '\0';
 
-    js_free(ctx, mv->digits);
-    mv->digits = scaled_digits;
-    mv->num_digits = scaled_len;
+    jsFree(context, mv->digits);
+    mv->digits = scaledDigits;
+    mv->num_digits = scaledLength;
     mv->exponent = mv->exponent + drop;
 
 finalize:
@@ -1156,14 +1156,14 @@ finalize:
     if (mv->num_digits < minSD) {
         int pad = (int)(minSD - mv->num_digits);
         int new_len = mv->num_digits + pad;
-        char *new_d = (char*)js_malloc(ctx, (size_t)new_len + 1);
-        if (!new_d) return -1;
-        memcpy(new_d, mv->digits, (size_t)mv->num_digits);
+        char *newDirect = (char*)jsMalloc(context, (size_t)new_len + 1);
+        if (!newDirect) return -1;
+        memcpy(newDirect, mv->digits, (size_t)mv->num_digits);
         for (i = 0; i < pad; i++)
-            new_d[mv->num_digits + i] = '0';
-        new_d[new_len] = '\0';
-        js_free(ctx, mv->digits);
-        mv->digits = new_d;
+            newDirect[mv->num_digits + i] = '0';
+        newDirect[new_len] = '\0';
+        jsFree(context, mv->digits);
+        mv->digits = newDirect;
         mv->num_digits = new_len;
         mv->exponent -= pad;
     }
@@ -1175,7 +1175,7 @@ finalize:
 
 typedef struct JSNumberFormatData {
     char *locale;
-    char *locale_canonical;
+    char *localeCanonical;
     int numberingSystem;
     int has_numberingSystem_option;
     int style;
@@ -1201,88 +1201,88 @@ typedef struct JSNumberFormatData {
     int trailingZeroDisplay;
 } JSNumberFormatData;
 
-static void js_numberformat_finalizer(JSRuntime *rt, JSValue val)
+static void jsNumberformatFinalizer(JSRuntime *runtime, JSValue value)
 {
-    JSNumberFormatData *s = (JSNumberFormatData*)JS_GetOpaque(val, js_numberformat_class_id);
+    JSNumberFormatData *s = (JSNumberFormatData*)JS_GetOpaque(value, jsNumberformatClassId);
     if (s) {
-        rt->Free(s->locale);
-        rt->Free(s->locale_canonical);
-        rt->Free(s->currency);
-        rt->Free(s->unit);
-        rt->Free(s);
+        runtime->Free(s->locale);
+        runtime->Free(s->localeCanonical);
+        runtime->Free(s->currency);
+        runtime->Free(s->unit);
+        runtime->Free(s);
     }
 }
 
-static JSClassDef js_numberformat_class = {
+static JSClassDef jsNumberformatClass = {
     "NumberFormat",
-    .finalizer = js_numberformat_finalizer,
+    .finalizer = jsNumberformatFinalizer,
 };
 
 /* UnwrapNumberFormat: handle fallback symbol for cross-realm objects */
-static JSValue js_numberformat_unwrap(JSContext *ctx, JSValueConst this_val)
+static JSValue jsNumberformatUnwrap(JSContext *context, JSValueConst thisValue)
 {
     JSNumberFormatData *s;
-    JSValue ctor, sym, unwrapped;
-    int is_instance;
+    JSValue constructor, symbol, unwrapped;
+    int isInstance;
 
-    if (!JS_IsObject(this_val))
-        return ctx->ThrowTypeError("NumberFormat object expected");
+    if (!JS_IsObject(thisValue))
+        return context->ThrowTypeError("NumberFormat object expected");
 
-    s = (JSNumberFormatData*)JS_GetOpaque(this_val, js_numberformat_class_id);
+    s = (JSNumberFormatData*)JS_GetOpaque(thisValue, jsNumberformatClassId);
     if (s)
-        return ctx->DupValue(this_val);
+        return context->DupValue(thisValue);
 
     /* No internal slot; check if it's an instance of NumberFormat */
-    ctor = ctx->GetContextValue(JS_INTL_CTOR_NUMBERFORMAT);
-    is_instance = ctx->OrdinaryIsInstanceOf(this_val, ctor);
-    ctx->FreeValue(ctor);
-    if (is_instance < 0)
+    constructor = context->GetContextValue(JS_INTL_CTOR_NUMBERFORMAT);
+    isInstance = context->OrdinaryIsInstanceOf(thisValue, constructor);
+    context->FreeValue(constructor);
+    if (isInstance < 0)
         return JS_EXCEPTION;
-    if (!is_instance)
-        return ctx->ThrowTypeError("NumberFormat object expected");
+    if (!isInstance)
+        return context->ThrowTypeError("NumberFormat object expected");
 
     /* Return the fallback symbol value */
-    sym = ctx->GetContextValue(JS_INTL_FALLBACK_SYMBOL);
-    if (JS_IsException(sym))
-        return sym;
+    symbol = context->GetContextValue(JS_INTL_FALLBACK_SYMBOL);
+    if (JS_IsException(symbol))
+        return symbol;
     {
-        JSAtom sym_atom = ctx->ValueToAtom(sym);
-        unwrapped = ctx->GetProperty(this_val, sym_atom);
-        ctx->FreeAtom(sym_atom);
+        JSAtom symbolAtom = context->ValueToAtom(symbol);
+        unwrapped = context->GetProperty(thisValue, symbolAtom);
+        context->FreeAtom(symbolAtom);
     }
-    ctx->FreeValue(sym);
+    context->FreeValue(symbol);
     return unwrapped;
 }
 
 /* Helper: read number option with range validation */
-JSValue js_numberformat_constructor(JSContext *ctx,
-                                            JSValueConst func_obj,
-                                            JSValueConst this_val,
-                                            int argc, JSValueConst *argv,
+JSValue jsNumberformatConstructor(JSContext *context,
+                                            JSValueConst functionObject,
+                                            JSValueConst thisValue,
+                                            int argumentCount, JSValueConst *argumentValues,
                                             int flags)
 {
 
     JSNumberFormatData *s;
-    JSValue obj = JS_UNDEFINED;
+    JSValue object = JS_UNDEFINED;
     JSValue options = JS_UNDEFINED;
     JSValueConst new_target;
-    int is_new;
+    int isNew;
 
-    is_new = (flags & JS_CALL_FLAG_CONSTRUCTOR) != 0;
+    isNew = (flags & JS_CALL_FLAG_CONSTRUCTOR) != 0;
 
-    if (is_new) {
-        new_target = this_val;
+    if (isNew) {
+        new_target = thisValue;
     } else {
         /* Function call: implement ChainNumberFormat */
-        new_target = func_obj;
+        new_target = functionObject;
     }
 
-    s = (JSNumberFormatData*)js_mallocz(ctx, sizeof(*s));
+    s = (JSNumberFormatData*)jsMallocz(context, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
 
     /* defaults */
-    s->locale = ctx->Strdup(CSTR("en-US"));
+    s->locale = context->Strdup(CSTR("en-US"));
     s->numberingSystem = NS_LATN;
     s->style = NF_STYLE_DECIMAL;
     s->currencyDisplay = NF_CURRENCYDISPLAY_SYMBOL;
@@ -1306,21 +1306,21 @@ JSValue js_numberformat_constructor(JSContext *ctx,
 
     {
         char *canonical = NULL;
-        if (js_canonicalizeLocaleList_first(ctx, argc > 0 ? argv[0] : JS_UNDEFINED, &canonical) < 0)
+        if (js_canonicalizeLocaleList_first(context, argumentCount > 0 ? argumentValues[0] : JS_UNDEFINED, &canonical) < 0)
             goto fail;
-        s->locale_canonical = canonical;
+        s->localeCanonical = canonical;
         if (canonical) {
-            char *ns_str = js_intl_locale_get_numbering_system(ctx, canonical);
-            if (ns_str) {
-                int ns = js_intl_string_to_numbering_system(ns_str);
+            char *nanosecondsString = jsIntlLocaleGetNumberingSystem(context, canonical);
+            if (nanosecondsString) {
+                int ns = jsIntlStringToNumberingSystem(nanosecondsString);
                 if (ns != NS_UNKNOWN)
                     s->numberingSystem = ns;
-                js_free(ctx, ns_str);
+                jsFree(context, nanosecondsString);
             }
             {
-                char *stripped = js_intl_strip_unicode_extensions(ctx, canonical);
+                char *stripped = jsIntlStripUnicodeExtensions(context, canonical);
                 if (stripped) {
-                    js_free(ctx, s->locale);
+                    jsFree(context, s->locale);
                     s->locale = stripped;
                 }
             }
@@ -1328,37 +1328,37 @@ JSValue js_numberformat_constructor(JSContext *ctx,
     }
 
     /* parse options */
-    if (argc > 1 && !JS_IsUndefined(argv[1])) {
-        options = ctx->ToObject(argv[1]);
+    if (argumentCount > 1 && !JS_IsUndefined(argumentValues[1])) {
+        options = context->ToObject(argumentValues[1]);
         if (JS_IsException(options))
             goto fail;
 
         /* ResolveOptions reads: localeMatcher, numberingSystem */
         {
-            int idx = js_intl_get_string_option(ctx, options, CSTR("localeMatcher"),
+            int index = jsIntlGetStringOption(context, options, CSTR("localeMatcher"),
                                                  intl_localeMatcher_names,
                                                  countof(intl_localeMatcher_names),
                                                  INTL_LOCALEMATCHER_BESTFIT);
-            if (idx < 0)
+            if (index < 0)
                 goto fail;
         }
 
         {
-            JSValue ns_val = ctx->GetPropertyStr(options, CSTR("numberingSystem"));
-            if (JS_IsException(ns_val))
+            JSValue nanosecondsValue = context->GetPropertyStr(options, CSTR("numberingSystem"));
+            if (JS_IsException(nanosecondsValue))
                 goto fail;
-            if (!JS_IsUndefined(ns_val)) {
-                const char *ns_str = ctx->ToCString(ns_val);
-                ctx->FreeValue(ns_val);
-                if (ns_str) {
+            if (!JS_IsUndefined(nanosecondsValue)) {
+                const char *nanosecondsString = context->ToCString(nanosecondsValue);
+                context->FreeValue(nanosecondsValue);
+                if (nanosecondsString) {
                     int valid = 1;
-                    int len = (int)strlen(ns_str);
+                    int length = (int)strlen(nanosecondsString);
                     int i = 0;
-                    if (len == 0) valid = 0;
-                    while (i < len && valid) {
+                    if (length == 0) valid = 0;
+                    while (i < length && valid) {
                         int seg_len = 0;
-                        while (i < len && ns_str[i] != '-') {
-                            if (!isalnum((unsigned char)ns_str[i])) {
+                        while (i < length && nanosecondsString[i] != '-') {
+                            if (!isalnum((unsigned char)nanosecondsString[i])) {
                                 valid = 0;
                                 break;
                             }
@@ -1366,63 +1366,63 @@ JSValue js_numberformat_constructor(JSContext *ctx,
                             i++;
                         }
                         if (seg_len < 3 || seg_len > 8) valid = 0;
-                        if (i < len && ns_str[i] == '-') {
+                        if (i < length && nanosecondsString[i] == '-') {
                             i++;
-                            if (i >= len) valid = 0;
+                            if (i >= length) valid = 0;
                         }
                     }
                     if (!valid) {
-                        ctx->FreeCString(ns_str);
-                        ctx->ThrowRangeError("invalid numberingSystem option");
+                        context->FreeCString(nanosecondsString);
+                        context->ThrowRangeError("invalid numberingSystem option");
                         goto fail;
                     }
                     {
-                        int ns = js_intl_string_to_numbering_system(ns_str);
+                        int ns = jsIntlStringToNumberingSystem(nanosecondsString);
                         if (ns != NS_UNKNOWN) {
                             s->has_numberingSystem_option = 1;
                             s->numberingSystem = ns;
                         }
                     }
-                    ctx->FreeCString(ns_str);
+                    context->FreeCString(nanosecondsString);
                 }
             }
         }
 
         /* SetNumberFormatUnitOptions order: style, currency, currencyDisplay, currencySign, unit, unitDisplay */
         {
-            int idx = js_intl_get_string_option(ctx, options, CSTR("style"),
-                                                 nf_style_names,
-                                                 countof(nf_style_names),
+            int index = jsIntlGetStringOption(context, options, CSTR("style"),
+                                                 numberFormatStyleNames,
+                                                 countof(numberFormatStyleNames),
                                                  NF_STYLE_DECIMAL);
-            if (idx < 0)
+            if (index < 0)
                 goto fail;
-            s->style = idx;
+            s->style = index;
         }
 
         {
-            JSValue currency_val = ctx->GetPropertyStr(options, CSTR("currency"));
-            if (JS_IsException(currency_val))
+            JSValue currencyValue = context->GetPropertyStr(options, CSTR("currency"));
+            if (JS_IsException(currencyValue))
                 goto fail;
-            if (!JS_IsUndefined(currency_val)) {
+            if (!JS_IsUndefined(currencyValue)) {
                 size_t slen;
-                const char *currency_str = ctx->ToCStringLen(&slen, currency_val);
-                ctx->FreeValue(currency_val);
-                if (currency_str) {
-                    if (slen == 3 && strlen(currency_str) == slen &&
-                        isalpha((unsigned char)currency_str[0]) &&
-                        isalpha((unsigned char)currency_str[1]) &&
-                        isalpha((unsigned char)currency_str[2])) {
-                        char upper_currency[4];
-                        upper_currency[0] = (char)toupper((unsigned char)currency_str[0]);
-                        upper_currency[1] = (char)toupper((unsigned char)currency_str[1]);
-                        upper_currency[2] = (char)toupper((unsigned char)currency_str[2]);
-                        upper_currency[3] = '\0';
-                        js_free(ctx, s->currency);
-                        s->currency = ctx->Strdup(CString::FromNul(upper_currency, CSTRING_MAX_LEN));
-                        ctx->FreeCString(currency_str);
+                const char *currencyString = context->ToCStringLen(&slen, currencyValue);
+                context->FreeValue(currencyValue);
+                if (currencyString) {
+                    if (slen == 3 && strlen(currencyString) == slen &&
+                        isalpha((unsigned char)currencyString[0]) &&
+                        isalpha((unsigned char)currencyString[1]) &&
+                        isalpha((unsigned char)currencyString[2])) {
+                        char upperCurrency[4];
+                        upperCurrency[0] = (char)toupper((unsigned char)currencyString[0]);
+                        upperCurrency[1] = (char)toupper((unsigned char)currencyString[1]);
+                        upperCurrency[2] = (char)toupper((unsigned char)currencyString[2]);
+                        upperCurrency[3] = '\0';
+                        jsFree(context, s->currency);
+                        s->currency = context->Strdup(CString::FromNul(upperCurrency, CSTRING_MAX_LEN));
+                        context->FreeCString(currencyString);
                     } else {
-                        ctx->FreeCString(currency_str);
-                        ctx->ThrowRangeError("invalid currency code");
+                        context->FreeCString(currencyString);
+                        context->ThrowRangeError("invalid currency code");
                         goto fail;
                     }
                 }
@@ -1430,146 +1430,146 @@ JSValue js_numberformat_constructor(JSContext *ctx,
         }
 
         {
-            int idx = js_intl_get_string_option(ctx, options, CSTR("currencyDisplay"),
-                                                 nf_currencydisplay_names,
-                                                 countof(nf_currencydisplay_names),
+            int index = jsIntlGetStringOption(context, options, CSTR("currencyDisplay"),
+                                                 numberFormatCurrencydisplayNames,
+                                                 countof(numberFormatCurrencydisplayNames),
                                                  NF_CURRENCYDISPLAY_SYMBOL);
-            if (idx < 0)
+            if (index < 0)
                 goto fail;
-            s->currencyDisplay = idx;
+            s->currencyDisplay = index;
         }
 
         {
-            int idx = js_intl_get_string_option(ctx, options, CSTR("currencySign"),
-                                                 nf_currencysign_names,
-                                                 countof(nf_currencysign_names),
+            int index = jsIntlGetStringOption(context, options, CSTR("currencySign"),
+                                                 numberFormatCurrencysignNames,
+                                                 countof(numberFormatCurrencysignNames),
                                                  NF_CURRENCYSIGN_STANDARD);
-            if (idx < 0)
+            if (index < 0)
                 goto fail;
-            s->currencySign = idx;
+            s->currencySign = index;
         }
 
         /* Validate currency is present when style is currency */
         if (s->style == NF_STYLE_CURRENCY && !s->currency) {
-            ctx->ThrowTypeError("currency option is required when style is currency");
+            context->ThrowTypeError("currency option is required when style is currency");
             goto fail;
         }
 
         /* Only store currency when style is currency */
         if (s->style != NF_STYLE_CURRENCY) {
-            js_free(ctx, s->currency);
+            jsFree(context, s->currency);
             s->currency = NULL;
         }
 
         {
-            JSValue unit_val = ctx->GetPropertyStr(options, CSTR("unit"));
-            if (JS_IsException(unit_val))
+            JSValue unitValue = context->GetPropertyStr(options, CSTR("unit"));
+            if (JS_IsException(unitValue))
                 goto fail;
-            if (!JS_IsUndefined(unit_val)) {
-                const char *unit_str = ctx->ToCString(unit_val);
-                ctx->FreeValue(unit_val);
-                if (unit_str) {
-                    js_free(ctx, s->unit);
-                    s->unit = ctx->Strdup(CString::FromNul(unit_str, CSTRING_MAX_LEN));
-                    ctx->FreeCString(unit_str);
+            if (!JS_IsUndefined(unitValue)) {
+                const char *unitString = context->ToCString(unitValue);
+                context->FreeValue(unitValue);
+                if (unitString) {
+                    jsFree(context, s->unit);
+                    s->unit = context->Strdup(CString::FromNul(unitString, CSTRING_MAX_LEN));
+                    context->FreeCString(unitString);
                 }
             }
         }
 
         /* Validate unit is present when style is unit, and well-formed */
         if (s->style == NF_STYLE_UNIT && !s->unit) {
-            ctx->ThrowTypeError("unit option is required when style is unit");
+            context->ThrowTypeError("unit option is required when style is unit");
             goto fail;
         }
-        if (s->unit && !is_well_formed_unit_identifier(s->unit)) {
-            ctx->ThrowRangeError("invalid unit identifier");
+        if (s->unit && !isWellFormedUnitIdentifier(s->unit)) {
+            context->ThrowRangeError("invalid unit identifier");
             goto fail;
         }
 
         {
-            int idx = js_intl_get_string_option(ctx, options, CSTR("unitDisplay"),
-                                                 nf_unitdisplay_names,
-                                                 countof(nf_unitdisplay_names),
+            int index = jsIntlGetStringOption(context, options, CSTR("unitDisplay"),
+                                                 numberFormatUnitdisplayNames,
+                                                 countof(numberFormatUnitdisplayNames),
                                                  NF_UNITDISPLAY_SHORT);
-            if (idx < 0)
+            if (index < 0)
                 goto fail;
-            s->unitDisplay = idx;
+            s->unitDisplay = index;
         }
 
         /* notation */
         {
-            int idx = js_intl_get_string_option(ctx, options, CSTR("notation"),
-                                                 nf_notation_names,
-                                                 countof(nf_notation_names),
+            int index = jsIntlGetStringOption(context, options, CSTR("notation"),
+                                                 numberFormatNotationNames,
+                                                 countof(numberFormatNotationNames),
                                                  NF_NOTATION_STANDARD);
-            if (idx < 0)
+            if (index < 0)
                 goto fail;
-            s->notation = idx;
+            s->notation = index;
         }
 
         /* Default fraction digits for currency and percent styles */
-        int default_mnfd = s->minimumFractionDigits;
-        int default_mxfd = s->maximumFractionDigits;
+        int defaultMnfd = s->minimumFractionDigits;
+        int defaultMxfd = s->maximumFractionDigits;
 
         if (s->style == NF_STYLE_CURRENCY && s->currency) {
             if (s->notation == NF_NOTATION_STANDARD) {
-                int digits = js_intl_get_currency_digits(s->currency);
-                default_mnfd = digits;
-                default_mxfd = digits;
+                int digits = jsIntlGetCurrencyDigits(s->currency);
+                defaultMnfd = digits;
+                defaultMxfd = digits;
             } else {
-                default_mnfd = 0;
+                defaultMnfd = 0;
                 if (s->notation == NF_NOTATION_COMPACT)
-                    default_mxfd = 0;
+                    defaultMxfd = 0;
                 else
-                    default_mxfd = 3;
+                    defaultMxfd = 3;
             }
         } else if (s->style == NF_STYLE_PERCENT) {
-            default_mnfd = 0;
-            default_mxfd = 0;
+            defaultMnfd = 0;
+            defaultMxfd = 0;
         }
 
-        s->minimumFractionDigits = default_mnfd;
-        s->maximumFractionDigits = default_mxfd;
+        s->minimumFractionDigits = defaultMnfd;
+        s->maximumFractionDigits = defaultMxfd;
 
         /* SetNumberFormatDigitOptions order: mnid, mnfd, mxfd, mnsd, mxsd, roundingIncrement, roundingMode, roundingPriority, trailingZeroDisplay */
         {
-            int v, ret;
-            int has_mnfd = 0, has_mxfd = 0;
-            ret = js_intl_get_number_option(ctx, options, CSTR("minimumIntegerDigits"), &v, 1, 21);
-            if (ret < 0) goto fail;
-            if (ret > 0) s->minimumIntegerDigits = v;
+            int v, returnValue;
+            int hasMnfd = 0, hasMxfd = 0;
+            returnValue = jsIntlGetNumberOption(context, options, CSTR("minimumIntegerDigits"), &v, 1, 21);
+            if (returnValue < 0) goto fail;
+            if (returnValue > 0) s->minimumIntegerDigits = v;
 
-            ret = js_intl_get_number_option(ctx, options, CSTR("minimumFractionDigits"), &v, 0, 100);
-            if (ret < 0) goto fail;
-            if (ret > 0) {
+            returnValue = jsIntlGetNumberOption(context, options, CSTR("minimumFractionDigits"), &v, 0, 100);
+            if (returnValue < 0) goto fail;
+            if (returnValue > 0) {
                 s->minimumFractionDigits = v;
-                has_mnfd = 1;
+                hasMnfd = 1;
             }
 
-            ret = js_intl_get_number_option(ctx, options, CSTR("maximumFractionDigits"), &v, 0, 100);
-            if (ret < 0) goto fail;
-            if (ret > 0) {
+            returnValue = jsIntlGetNumberOption(context, options, CSTR("maximumFractionDigits"), &v, 0, 100);
+            if (returnValue < 0) goto fail;
+            if (returnValue > 0) {
                 s->maximumFractionDigits = v;
-                has_mxfd = 1;
+                hasMxfd = 1;
             }
 
             /* Apply spec adjustment when only one of mnfd/mxfd is provided */
-            if (has_mxfd && !has_mnfd) {
-                s->minimumFractionDigits = s->maximumFractionDigits < default_mnfd ? s->maximumFractionDigits : default_mnfd;
-            } else if (has_mnfd && !has_mxfd) {
-                s->maximumFractionDigits = s->minimumFractionDigits > default_mxfd ? s->minimumFractionDigits : default_mxfd;
+            if (hasMxfd && !hasMnfd) {
+                s->minimumFractionDigits = s->maximumFractionDigits < defaultMnfd ? s->maximumFractionDigits : defaultMnfd;
+            } else if (hasMnfd && !hasMxfd) {
+                s->maximumFractionDigits = s->minimumFractionDigits > defaultMxfd ? s->minimumFractionDigits : defaultMxfd;
             }
 
-            ret = js_intl_get_number_option(ctx, options, CSTR("minimumSignificantDigits"), &v, 1, 21);
-            if (ret < 0) goto fail;
-            if (ret > 0) {
+            returnValue = jsIntlGetNumberOption(context, options, CSTR("minimumSignificantDigits"), &v, 1, 21);
+            if (returnValue < 0) goto fail;
+            if (returnValue > 0) {
                 s->minimumSignificantDigits = v;
                 s->hasMinimumSignificantDigits = 1;
             }
 
-            ret = js_intl_get_number_option(ctx, options, CSTR("maximumSignificantDigits"), &v, 1, 21);
-            if (ret < 0) goto fail;
-            if (ret > 0) {
+            returnValue = jsIntlGetNumberOption(context, options, CSTR("maximumSignificantDigits"), &v, 1, 21);
+            if (returnValue < 0) goto fail;
+            if (returnValue > 0) {
                 s->maximumSignificantDigits = v;
                 s->hasMaximumSignificantDigits = 1;
             }
@@ -1579,74 +1579,74 @@ JSValue js_numberformat_constructor(JSContext *ctx,
                 int mnsd = s->hasMinimumSignificantDigits ? s->minimumSignificantDigits : 1;
                 int mxsd = s->hasMaximumSignificantDigits ? s->maximumSignificantDigits : 21;
                 if (mxsd < mnsd) {
-                    ctx->ThrowRangeError("maximumSignificantDigits must be >= minimumSignificantDigits");
+                    context->ThrowRangeError("maximumSignificantDigits must be >= minimumSignificantDigits");
                     goto fail;
                 }
                 s->minimumSignificantDigits = mnsd;
                 s->maximumSignificantDigits = mxsd;
             }
 
-            ret = js_intl_get_number_option(ctx, options, CSTR("roundingIncrement"), &v, 1, 5000);
-            if (ret < 0) goto fail;
-            if (ret > 0) {
-                static const int valid_increments[] = {1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000};
+            returnValue = jsIntlGetNumberOption(context, options, CSTR("roundingIncrement"), &v, 1, 5000);
+            if (returnValue < 0) goto fail;
+            if (returnValue > 0) {
+                static const int validIncrements[] = {1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000};
                 int valid = 0;
                 int j;
                 for (j = 0; j < 15; j++) {
-                    if (valid_increments[j] == v) {
+                    if (validIncrements[j] == v) {
                         valid = 1;
                         break;
                     }
                 }
                 if (!valid) {
-                    ctx->ThrowRangeError("roundingIncrement out of range");
+                    context->ThrowRangeError("roundingIncrement out of range");
                     goto fail;
                 }
                 s->roundingIncrement = v;
             }
 
-            ret = js_intl_get_string_option(ctx, options, CSTR("roundingMode"),
-                                            nf_roundingmode_names,
-                                            countof(nf_roundingmode_names),
+            returnValue = jsIntlGetStringOption(context, options, CSTR("roundingMode"),
+                                            numberFormatRoundingmodeNames,
+                                            countof(numberFormatRoundingmodeNames),
                                             NF_ROUNDINGMODE_HALFEXPAND);
-            if (ret < 0) goto fail;
-            s->roundingMode = ret;
+            if (returnValue < 0) goto fail;
+            s->roundingMode = returnValue;
 
-            ret = js_intl_get_string_option(ctx, options, CSTR("roundingPriority"),
-                                            nf_roundingpriority_names,
-                                            countof(nf_roundingpriority_names),
+            returnValue = jsIntlGetStringOption(context, options, CSTR("roundingPriority"),
+                                            numberFormatRoundingpriorityNames,
+                                            countof(numberFormatRoundingpriorityNames),
                                             NF_ROUNDINGPRIORITY_AUTO);
-            if (ret < 0) goto fail;
-            s->roundingPriority = ret;
+            if (returnValue < 0) goto fail;
+            s->roundingPriority = returnValue;
 
             /* Validate roundingIncrement constraints */
             if (s->roundingIncrement > 1) {
                 if (s->roundingPriority != NF_ROUNDINGPRIORITY_AUTO) {
-                    ctx->ThrowTypeError("roundingIncrement cannot be used with morePrecision or lessPrecision");
+                    context->ThrowTypeError("roundingIncrement cannot be used with morePrecision or lessPrecision");
                     goto fail;
                 }
                 if (s->hasMinimumSignificantDigits || s->hasMaximumSignificantDigits) {
-                    ctx->ThrowTypeError("roundingIncrement cannot be used with significant digits");
+                    context->ThrowTypeError("roundingIncrement cannot be used with significant digits");
                     goto fail;
                 }
                 if (s->maximumFractionDigits != s->minimumFractionDigits) {
-                    ctx->ThrowRangeError("maximumFractionDigits must equal minimumFractionDigits when roundingIncrement is used");
+                    context->ThrowRangeError("maximumFractionDigits must equal minimumFractionDigits when roundingIncrement is used");
                     goto fail;
                 }
             }
 
-            ret = js_intl_get_string_option(ctx, options, CSTR("trailingZeroDisplay"),
-                                            nf_trailingzero_names,
-                                            countof(nf_trailingzero_names),
+            returnValue = jsIntlGetStringOption(context, options, CSTR("trailingZeroDisplay"),
+                                            numberFormatTrailingzeroNames,
+                                            countof(numberFormatTrailingzeroNames),
                                             NF_TRAILINGZERO_AUTO);
-            if (ret < 0) goto fail;
-            s->trailingZeroDisplay = ret;
+            if (returnValue < 0) goto fail;
+            s->trailingZeroDisplay = returnValue;
 
             /* Compact notation default digit options per SetNumberFormatDigitOptions */
             if (s->notation == NF_NOTATION_COMPACT &&
                 s->roundingPriority == NF_ROUNDINGPRIORITY_AUTO &&
                 !s->hasMinimumSignificantDigits && !s->hasMaximumSignificantDigits &&
-                !has_mnfd && !has_mxfd) {
+                !hasMnfd && !hasMxfd) {
                 s->minimumFractionDigits = 0;
                 s->maximumFractionDigits = 0;
                 s->minimumSignificantDigits = 1;
@@ -1657,46 +1657,46 @@ JSValue js_numberformat_constructor(JSContext *ctx,
 
         /* Back to constructor: compactDisplay, useGrouping, signDisplay */
         {
-            int idx = js_intl_get_string_option(ctx, options, CSTR("compactDisplay"),
-                                                 nf_compact_names,
-                                                 countof(nf_compact_names),
+            int index = jsIntlGetStringOption(context, options, CSTR("compactDisplay"),
+                                                 numberFormatCompactNames,
+                                                 countof(numberFormatCompactNames),
                                                  NF_COMPACT_UNSET);
-            if (idx < 0)
+            if (index < 0)
                 goto fail;
-            s->compactDisplay = idx;
+            s->compactDisplay = index;
         }
 
         /* useGrouping: GetBooleanOrStringNumberFormatOption */
         {
-            static const CString ug_string_values[] = {CSTR("min2"), CSTR("auto"), CSTR("always"), CSTR("true"), CSTR("false")};
-            JSValue v = ctx->GetPropertyStr(options, CSTR("useGrouping"));
+            static const CString ugStringValues[] = {CSTR("min2"), CSTR("auto"), CSTR("always"), CSTR("true"), CSTR("false")};
+            JSValue v = context->GetPropertyStr(options, CSTR("useGrouping"));
             if (JS_IsException(v))
                 goto fail;
             if (JS_IsUndefined(v)) {
-                ctx->FreeValue(v);
+                context->FreeValue(v);
                 s->useGrouping = (s->notation == NF_NOTATION_COMPACT) ? NF_GROUPING_MIN2 : NF_GROUPING_AUTO;
-            } else if (JS_IsBool(v) && ctx->ToBool(v)) {
-                ctx->FreeValue(v);
+            } else if (JS_IsBool(v) && context->ToBool(v)) {
+                context->FreeValue(v);
                 s->useGrouping = NF_GROUPING_ALWAYS;
-            } else if (ctx->ToBool(v) == 0) {
-                ctx->FreeValue(v);
+            } else if (context->ToBool(v) == 0) {
+                context->FreeValue(v);
                 s->useGrouping = NF_GROUPING_FALSE_BOOL;
             } else {
                 {
                     int i, found = 0;
-                    const char *str = ctx->ToCString(v);
-                    ctx->FreeValue(v);
+                    const char *str = context->ToCString(v);
+                    context->FreeValue(v);
                     if (!str)
                         goto fail;
                     for (i = 0; i < 5; i++) {
-                        if (ug_string_values[i].EqualsNul(str)) {
+                        if (ugStringValues[i].EqualsNul(str)) {
                             found = 1;
                             break;
                         }
                     }
-                    ctx->FreeCString(str);
+                    context->FreeCString(str);
                     if (!found) {
-                        ctx->ThrowRangeError("invalid useGrouping option");
+                        context->ThrowRangeError("invalid useGrouping option");
                         goto fail;
                     }
                     if (i == 3 || i == 4) { /* "true" or "false" -> fallback */
@@ -1713,16 +1713,16 @@ JSValue js_numberformat_constructor(JSContext *ctx,
         }
 
         {
-            int idx = js_intl_get_string_option(ctx, options, CSTR("signDisplay"),
-                                                 nf_signdisplay_names,
-                                                 countof(nf_signdisplay_names),
+            int index = jsIntlGetStringOption(context, options, CSTR("signDisplay"),
+                                                 numberFormatSigndisplayNames,
+                                                 countof(numberFormatSigndisplayNames),
                                                  NF_SIGNDISPLAY_AUTO);
-            if (idx < 0)
+            if (index < 0)
                 goto fail;
-            s->signDisplay = idx;
+            s->signDisplay = index;
         }
 
-        ctx->FreeValue(options);
+        context->FreeValue(options);
         options = JS_UNDEFINED;
     }
 
@@ -1732,104 +1732,104 @@ JSValue js_numberformat_constructor(JSContext *ctx,
 
     /* currency style must have currency option */
     if (s->style == NF_STYLE_CURRENCY && !s->currency) {
-        ctx->ThrowTypeError("currency code is required with currency style");
+        context->ThrowTypeError("currency code is required with currency style");
         goto fail;
     }
 
     /* Rebuild locale with preserved Unicode extensions */
-    if (s->locale_canonical) {
-        int preserve_nu = 0;
+    if (s->localeCanonical) {
+        int preserveNu = 0;
 
-        if (js_intl_locale_has_key(s->locale_canonical, "nu")) {
-            char *ext_val = js_intl_locale_get_unicode_key(ctx, s->locale_canonical, "nu");
-            if (ext_val) {
-                int ext_ns = js_intl_string_to_numbering_system(ext_val);
-                if (!s->has_numberingSystem_option || ext_ns == s->numberingSystem)
-                    preserve_nu = 1;
-                js_free(ctx, ext_val);
+        if (jsIntlLocaleHasKey(s->localeCanonical, "nu")) {
+            char *extensionValue = jsIntlLocaleGetUnicodeKey(context, s->localeCanonical, "nu");
+            if (extensionValue) {
+                int extensionNanoseconds = jsIntlStringToNumberingSystem(extensionValue);
+                if (!s->has_numberingSystem_option || extensionNanoseconds == s->numberingSystem)
+                    preserveNu = 1;
+                jsFree(context, extensionValue);
             }
         }
 
-        if (preserve_nu) {
+        if (preserveNu) {
             DynBuf db;
-            js_intl_dbuf_init(ctx, &db);
-            dbuf_putstr(&db, s->locale);
-            dbuf_put(&db, (uint8_t *)"-u", (size_t)2);
+            jsIntlDynamicBufferInitialize(context, &db);
+            dynamicBufferPutstr(&db, s->locale);
+            dynamicBufferPut(&db, (uint8_t *)"-u", (size_t)2);
             {
-                char *v = js_intl_locale_get_unicode_key(ctx, s->locale_canonical, "nu");
+                char *v = jsIntlLocaleGetUnicodeKey(context, s->localeCanonical, "nu");
                 if (v) {
-                    dbuf_put(&db, (uint8_t *)"-nu-", (size_t)4);
-                    dbuf_putstr(&db, v);
-                    js_free(ctx, v);
+                    dynamicBufferPut(&db, (uint8_t *)"-nu-", (size_t)4);
+                    dynamicBufferPutstr(&db, v);
+                    jsFree(context, v);
                 }
             }
-            dbuf_put(&db, (uint8_t *)"", (size_t)1);
-            if (dbuf_error(&db)) {
-                dbuf_free(&db);
+            dynamicBufferPut(&db, (uint8_t *)"", (size_t)1);
+            if (dynamicBufferError(&db)) {
+                dynamicBufferFree(&db);
                 return JS_EXCEPTION;
             }
-            js_free(ctx, s->locale);
-            s->locale = ctx->Strdup(CString::FromNul((char *)db.buf, CSTRING_MAX_LEN));
-            dbuf_free(&db);
+            jsFree(context, s->locale);
+            s->locale = context->Strdup(CString::FromNul((char *)db.buffer, CSTRING_MAX_LEN));
+            dynamicBufferFree(&db);
         }
     }
 
-    obj = ctx->CreateFromConstructor(new_target, js_numberformat_class_id);
-    if (JS_IsException(obj))
+    object = context->CreateFromConstructor(new_target, jsNumberformatClassId);
+    if (JS_IsException(object))
         goto fail;
-    JS_SetOpaque(obj, s);
+    JS_SetOpaque(object, s);
 
-    if (!is_new) {
+    if (!isNew) {
         /* ChainNumberFormat: if this is a NumberFormat instance, define fallback symbol */
-        JSValue ctor = ctx->GetContextValue(JS_INTL_CTOR_NUMBERFORMAT);
-        int is_instance = ctx->OrdinaryIsInstanceOf(this_val, ctor);
-        ctx->FreeValue(ctor);
-        if (is_instance < 0) {
-            ctx->FreeValue(obj);
+        JSValue constructor = context->GetContextValue(JS_INTL_CTOR_NUMBERFORMAT);
+        int isInstance = context->OrdinaryIsInstanceOf(thisValue, constructor);
+        context->FreeValue(constructor);
+        if (isInstance < 0) {
+            context->FreeValue(object);
             return JS_EXCEPTION;
         }
-        if (is_instance) {
-            JSValue sym = ctx->GetContextValue(JS_INTL_FALLBACK_SYMBOL);
-            if (JS_IsException(sym)) {
-                ctx->FreeValue(obj);
+        if (isInstance) {
+            JSValue symbol = context->GetContextValue(JS_INTL_FALLBACK_SYMBOL);
+            if (JS_IsException(symbol)) {
+                context->FreeValue(object);
                 return JS_EXCEPTION;
             }
-            if (!JS_IsUndefined(sym)) {
-                JSAtom sym_atom = ctx->ValueToAtom(sym);
-                ctx->DefinePropertyValue(this_val, sym_atom, ctx->DupValue(obj), 0);
-                ctx->FreeAtom(sym_atom);
+            if (!JS_IsUndefined(symbol)) {
+                JSAtom symbolAtom = context->ValueToAtom(symbol);
+                context->DefinePropertyValue(thisValue, symbolAtom, context->DupValue(object), 0);
+                context->FreeAtom(symbolAtom);
             }
-            ctx->FreeValue(sym);
-            ctx->FreeValue(obj);
-            return ctx->DupValue(this_val);
+            context->FreeValue(symbol);
+            context->FreeValue(object);
+            return context->DupValue(thisValue);
         }
     }
-    return obj;
+    return object;
  fail:
-    ctx->FreeValue(options);
-    if (s->locale) js_free(ctx, s->locale);
-    if (s->locale_canonical) js_free(ctx, s->locale_canonical);
-    if (s->currency) js_free(ctx, s->currency);
-    if (s->unit) js_free(ctx, s->unit);
-    js_free(ctx, s);
-    ctx->FreeValue(obj);
+    context->FreeValue(options);
+    if (s->locale) jsFree(context, s->locale);
+    if (s->localeCanonical) jsFree(context, s->localeCanonical);
+    if (s->currency) jsFree(context, s->currency);
+    if (s->unit) jsFree(context, s->unit);
+    jsFree(context, s);
+    context->FreeValue(object);
     return JS_EXCEPTION;
 }
 
 /* Helper: format integer part with grouping */
 
 typedef struct {
-    const char *locale_prefix;
+    const char *localePrefix;
     const char *unit;
-    const char *short_pattern;
-    const char *short_singular;
-    const char *narrow_pattern;
-    const char *narrow_singular;
-    const char *long_pattern;
-    const char *long_singular;
+    const char *shortPattern;
+    const char *shortSingular;
+    const char *narrowPattern;
+    const char *narrowSingular;
+    const char *longPattern;
+    const char *longSingular;
 } UnitPatternEntry;
 
-static const UnitPatternEntry unit_patterns[] = {
+static const UnitPatternEntry unitPatterns[] = {
     {"en", "percent", "{number}%", NULL, "{number}%", NULL, "{number} percent", NULL},
     {"en", "kilometer-per-hour", "{number} km/h", NULL, "{number}km/h", NULL, "{number} kilometers per hour", NULL},
     {"en", "day", "{number} days", "{number} day", "{number}d", NULL, "{number} days", "{number} day"},
@@ -1860,7 +1860,7 @@ static const UnitPatternEntry unit_patterns[] = {
     {"zh-Hant", "second", "{number} 秒", NULL, "{number}s", NULL, "{number} 秒", NULL},
 };
 
-static int unit_value_is_one(const IntlMV *mv)
+static int unitValueIsOne(const IntlMV *mv)
 {
     int i;
     if (mv->num_digits == 0)
@@ -1874,34 +1874,34 @@ static int unit_value_is_one(const IntlMV *mv)
     return mv->exponent + mv->num_digits - 1 == 0;
 }
 
-static const char *get_unit_pattern(const UnitPatternEntry *e, int unitDisplay, int is_one)
+static const char *getUnitPattern(const UnitPatternEntry *e, int unitDisplay, int is_one)
 {
     const char *pat;
     if (unitDisplay == NF_UNITDISPLAY_NARROW) {
-        pat = is_one && e->narrow_singular ? e->narrow_singular : e->narrow_pattern;
+        pat = is_one && e->narrowSingular ? e->narrowSingular : e->narrowPattern;
     } else if (unitDisplay == NF_UNITDISPLAY_LONG) {
-        pat = is_one && e->long_singular ? e->long_singular : e->long_pattern;
+        pat = is_one && e->longSingular ? e->longSingular : e->longPattern;
     } else {
-        pat = is_one && e->short_singular ? e->short_singular : e->short_pattern;
+        pat = is_one && e->shortSingular ? e->shortSingular : e->shortPattern;
     }
     return pat;
 }
 
-static const UnitPatternEntry *find_unit_pattern(const char *locale, const char *unit)
+static const UnitPatternEntry *findUnitPattern(const char *locale, const char *unit)
 {
     int i;
-    int locale_len = (int)strlen(locale);
+    int localeLength = (int)strlen(locale);
     /* First pass: exact match */
-    for (i = 0; i < (int)countof(unit_patterns); i++) {
-        const UnitPatternEntry *e = &unit_patterns[i];
-        if (!strcmp(locale, e->locale_prefix) && !strcmp(unit, e->unit))
+    for (i = 0; i < (int)countof(unitPatterns); i++) {
+        const UnitPatternEntry *e = &unitPatterns[i];
+        if (!strcmp(locale, e->localePrefix) && !strcmp(unit, e->unit))
             return e;
     }
     /* Second pass: prefix match (only if remainder is '\0' or '-') */
-    for (i = 0; i < (int)countof(unit_patterns); i++) {
-        const UnitPatternEntry *e = &unit_patterns[i];
-        int prefix_len = (int)strlen(e->locale_prefix);
-        if (locale_len >= prefix_len && !memcmp(locale, e->locale_prefix, (size_t)prefix_len) &&
+    for (i = 0; i < (int)countof(unitPatterns); i++) {
+        const UnitPatternEntry *e = &unitPatterns[i];
+        int prefix_len = (int)strlen(e->localePrefix);
+        if (localeLength >= prefix_len && !memcmp(locale, e->localePrefix, (size_t)prefix_len) &&
             !strcmp(unit, e->unit)) {
             char next = locale[prefix_len];
             if (next == '\0' || next == '-')
@@ -1911,357 +1911,357 @@ static const UnitPatternEntry *find_unit_pattern(const char *locale, const char 
     return NULL;
 }
 
-static JSValue nf_finish_with_digits(JSContext *ctx, DynBuf *db, int numberingSystem)
+static JSValue numberFormatFinishWithDigits(JSContext *context, DynBuf *db, int numberingSystem)
 {
-    char *new_buf;
+    char *newBuffer;
     int i, j;
-    int len;
-    JSValue ret;
+    int length;
+    JSValue returnValue;
 
-    if (dbuf_error(db)) {
-        dbuf_free(db);
+    if (dynamicBufferError(db)) {
+        dynamicBufferFree(db);
         return JS_EXCEPTION;
     }
 
     if (numberingSystem == NS_LATN) {
-        ret = ctx->NewString(CString::FromNul((const char *)db->buf, db->size));
-        dbuf_free(db);
-        return ret;
+        returnValue = context->NewString(CString::FromNul((const char *)db->buffer, db->size));
+        dynamicBufferFree(db);
+        return returnValue;
     }
 
-    len = (int)db->size - 1; /* exclude '\0' */
-    new_buf = (char*)js_malloc(ctx, (size_t)(len * 4 + 1));
-    if (!new_buf) {
-        dbuf_free(db);
+    length = (int)db->size - 1; /* exclude '\0' */
+    newBuffer = (char*)jsMalloc(context, (size_t)(length * 4 + 1));
+    if (!newBuffer) {
+        dynamicBufferFree(db);
         return JS_EXCEPTION;
     }
 
     j = 0;
-    for (i = 0; i < len; i++) {
-        unsigned char c = db->buf[i];
+    for (i = 0; i < length; i++) {
+        unsigned char c = db->buffer[i];
         if (c >= '0' && c <= '9') {
-            uint32_t cp = nf_get_digit(numberingSystem, c - '0');
+            uint32_t cp = numberFormatGetDigit(numberingSystem, c - '0');
             if (cp != 0) {
-                j += unicode_to_utf8((uint8_t *)new_buf + j, cp);
+                j += unicodeToUtf8((uint8_t *)newBuffer + j, cp);
             } else {
-                new_buf[j++] = (char)c;
+                newBuffer[j++] = (char)c;
             }
         } else {
-            new_buf[j++] = (char)c;
+            newBuffer[j++] = (char)c;
         }
     }
-    new_buf[j] = '\0';
-    dbuf_free(db);
-    ret = ctx->NewString(CString::FromNul(new_buf, CSTRING_MAX_LEN));
-    js_free(ctx, new_buf);
-    return ret;
+    newBuffer[j] = '\0';
+    dynamicBufferFree(db);
+    returnValue = context->NewString(CString::FromNul(newBuffer, CSTRING_MAX_LEN));
+    jsFree(context, newBuffer);
+    return returnValue;
 }
 
-static void add_grouping(DynBuf *db, const char *digits, int len, const char *group_sep, int min2,
-                         int group_size1, int group_size2)
+static void addGrouping(DynBuf *db, const char *digits, int length, const char *groupSep, int min2,
+                         int groupSize1, int groupSize2)
 {
-    int first_group;
+    int firstGroup;
     int i;
-    int remaining = len;
+    int remaining = length;
     int groups[20];
-    int num_groups = 0;
+    int numberGroups = 0;
     int gi;
 
     /* Determine group boundaries from right to left */
     if (remaining > 0) {
-        int gs1 = group_size1 > 0 ? group_size1 : 3;
-        int gs2 = group_size2 > 0 ? group_size2 : gs1;
+        int gs1 = groupSize1 > 0 ? groupSize1 : 3;
+        int gs2 = groupSize2 > 0 ? groupSize2 : gs1;
         int first = remaining > gs1 ? gs1 : remaining;
-        groups[num_groups++] = first;
+        groups[numberGroups++] = first;
         remaining -= first;
         while (remaining > 0) {
             int g = remaining > gs2 ? gs2 : remaining;
-            if (num_groups >= countof(groups))
+            if (numberGroups >= countof(groups))
                 break; /* XXX: return an error or dynamic groups alloc ? */
-            groups[num_groups++] = g;
+            groups[numberGroups++] = g;
             remaining -= g;
         }
     }
 
-    if (num_groups == 0) {
-        dbuf_put(db, (const uint8_t *)digits, (size_t)len);
+    if (numberGroups == 0) {
+        dynamicBufferPut(db, (const uint8_t *)digits, (size_t)length);
         return;
     }
 
     /* The most significant group is at the end of groups[] */
-    first_group = groups[num_groups - 1];
+    firstGroup = groups[numberGroups - 1];
 
-    if (min2 && num_groups == 2 && first_group < 2) {
+    if (min2 && numberGroups == 2 && firstGroup < 2) {
         /* min2: don't group if there are exactly 2 groups and the most significant group has < 2 digits */
-        dbuf_put(db, (const uint8_t *)digits, (size_t)len);
+        dynamicBufferPut(db, (const uint8_t *)digits, (size_t)length);
         return;
     }
 
     /* Output groups from left to right */
     i = 0;
-    for (gi = num_groups - 1; gi >= 0; gi--) {
-        if (gi < num_groups - 1)
-            dbuf_putstr(db, group_sep);
-        dbuf_put(db, (const uint8_t *)digits + i, (size_t)groups[gi]);
+    for (gi = numberGroups - 1; gi >= 0; gi--) {
+        if (gi < numberGroups - 1)
+            dynamicBufferPutstr(db, groupSep);
+        dynamicBufferPut(db, (const uint8_t *)digits + i, (size_t)groups[gi]);
         i += groups[gi];
     }
 }
 
-static void nf_add_part(JSContext *ctx, JSValue parts, CString type, CString value)
+static void numberFormatAddPart(JSContext *context, JSValue parts, CString type, CString value)
 {
     JSValue part;
-    int32_t len = 0;
+    int32_t length = 0;
     JSValue lv;
 
     if (JS_IsUndefined(parts))
         return;
 
-    part = ctx->NewObject();
+    part = context->NewObject();
     if (JS_IsException(part))
         return;
-    ctx->SetPropertyStr(part, CSTR("type"), ctx->NewString(type));
-    ctx->SetPropertyStr(part, CSTR("value"), ctx->NewString(value));
+    context->SetPropertyStr(part, CSTR("type"), context->NewString(type));
+    context->SetPropertyStr(part, CSTR("value"), context->NewString(value));
 
-    lv = ctx->GetPropertyStr(parts, CSTR("length"));
+    lv = context->GetPropertyStr(parts, CSTR("length"));
     if (!JS_IsException(lv)) {
-        ctx->ToInt32(&len, lv);
-        ctx->FreeValue(lv);
+        context->ToInt32(&length, lv);
+        context->FreeValue(lv);
     }
-    ctx->DefinePropertyValueUint32(parts, (uint32_t)len, part, JS_PROP_C_W_E);
+    context->DefinePropertyValueUint32(parts, (uint32_t)length, part, JS_PROP_C_W_E);
 }
 
-static void nf_add_grouped_integer_parts(JSContext *ctx, JSValue parts, const char *digits, int len,
-                                          const char *group_sep, int min2,
-                                          int group_size1, int group_size2)
+static void numberFormatAddGroupedIntegerParts(JSContext *context, JSValue parts, const char *digits, int length,
+                                          const char *groupSep, int min2,
+                                          int groupSize1, int groupSize2)
 {
-    int remaining = len;
+    int remaining = length;
     int groups[20];
-    int num_groups = 0;
+    int numberGroups = 0;
     int gi;
-    int first_group;
-    char *tmp;
+    int firstGroup;
+    char *temporary;
     int i;
 
     if (remaining > 0) {
-        int gs1 = group_size1 > 0 ? group_size1 : 3;
-        int gs2 = group_size2 > 0 ? group_size2 : gs1;
+        int gs1 = groupSize1 > 0 ? groupSize1 : 3;
+        int gs2 = groupSize2 > 0 ? groupSize2 : gs1;
         int first = remaining > gs1 ? gs1 : remaining;
-        groups[num_groups++] = first;
+        groups[numberGroups++] = first;
         remaining -= first;
         while (remaining > 0) {
             int g = remaining > gs2 ? gs2 : remaining;
-            if (num_groups >= countof(groups))
+            if (numberGroups >= countof(groups))
                 break; /* XXX: return an error or dynamic groups alloc ? */
-            groups[num_groups++] = g;
+            groups[numberGroups++] = g;
             remaining -= g;
         }
     }
 
-    if (num_groups == 0) {
-        tmp = (char*)js_malloc(ctx, (size_t)len + 1);
-        if (!tmp) return;
-        memcpy(tmp, digits, (size_t)len);
-        tmp[len] = '\0';
-        nf_add_part(ctx, parts, CSTR("integer"), CString::FromNul(tmp, CSTRING_MAX_LEN));
-        js_free(ctx, tmp);
+    if (numberGroups == 0) {
+        temporary = (char*)jsMalloc(context, (size_t)length + 1);
+        if (!temporary) return;
+        memcpy(temporary, digits, (size_t)length);
+        temporary[length] = '\0';
+        numberFormatAddPart(context, parts, CSTR("integer"), CString::FromNul(temporary, CSTRING_MAX_LEN));
+        jsFree(context, temporary);
         return;
     }
 
-    first_group = groups[num_groups - 1];
+    firstGroup = groups[numberGroups - 1];
 
-    if (min2 && num_groups == 2 && first_group < 2) {
-        tmp = (char*)js_malloc(ctx, (size_t)len + 1);
-        if (!tmp) return;
-        memcpy(tmp, digits, (size_t)len);
-        tmp[len] = '\0';
-        nf_add_part(ctx, parts, CSTR("integer"), CString::FromNul(tmp, CSTRING_MAX_LEN));
-        js_free(ctx, tmp);
+    if (min2 && numberGroups == 2 && firstGroup < 2) {
+        temporary = (char*)jsMalloc(context, (size_t)length + 1);
+        if (!temporary) return;
+        memcpy(temporary, digits, (size_t)length);
+        temporary[length] = '\0';
+        numberFormatAddPart(context, parts, CSTR("integer"), CString::FromNul(temporary, CSTRING_MAX_LEN));
+        jsFree(context, temporary);
         return;
     }
 
     i = 0;
-    for (gi = num_groups - 1; gi >= 0; gi--) {
-        if (gi < num_groups - 1)
-            nf_add_part(ctx, parts, CSTR("group"), CString::FromNul(group_sep, CSTRING_MAX_LEN));
-        tmp = (char*)js_malloc(ctx, (size_t)(groups[gi] + 1));
-        if (!tmp) continue;
-        memcpy(tmp, digits + i, (size_t)groups[gi]);
-        tmp[groups[gi]] = '\0';
-        nf_add_part(ctx, parts, CSTR("integer"), CString::FromNul(tmp, CSTRING_MAX_LEN));
-        js_free(ctx, tmp);
+    for (gi = numberGroups - 1; gi >= 0; gi--) {
+        if (gi < numberGroups - 1)
+            numberFormatAddPart(context, parts, CSTR("group"), CString::FromNul(groupSep, CSTRING_MAX_LEN));
+        temporary = (char*)jsMalloc(context, (size_t)(groups[gi] + 1));
+        if (!temporary) continue;
+        memcpy(temporary, digits + i, (size_t)groups[gi]);
+        temporary[groups[gi]] = '\0';
+        numberFormatAddPart(context, parts, CSTR("integer"), CString::FromNul(temporary, CSTRING_MAX_LEN));
+        jsFree(context, temporary);
         i += groups[gi];
     }
 }
 
-static JSValue intl_mv_format_standard(JSContext *ctx, IntlMV *mv, JSNumberFormatData *s,
-                                        const LocaleData *ldata, int strip_trailing_zeros,
+static JSValue intlMathValueFormatStandard(JSContext *context, IntlMV *mv, JSNumberFormatData *s,
+                                        const LocaleData *ldata, int stripTrailingZeros,
                                         JSValue parts)
 {
     DynBuf db;
-    JSValue ret;
+    JSValue returnValue;
     const char *pattern;
     int is_negative = mv->sign;
     int is_zero = (mv->num_digits == 1 && mv->digits[0] == '0');
-    char *int_str = NULL;
-    char *frac_str = NULL;
-    int int_len = 0;
-    int frac_len = 0;
+    char *intString = NULL;
+    char *fracString = NULL;
+    int intLength = 0;
+    int fracLength = 0;
     int i;
-    int sig_digits;
+    int signatureDigits;
 
-    js_intl_dbuf_init(ctx, &db);
+    jsIntlDynamicBufferInitialize(context, &db);
 
-    sig_digits = (s->roundingPriority == NF_ROUNDINGPRIORITY_AUTO &&
+    signatureDigits = (s->roundingPriority == NF_ROUNDINGPRIORITY_AUTO &&
                   (s->hasMinimumSignificantDigits || s->hasMaximumSignificantDigits));
 
     /* Build integer and fraction strings */
     if (mv->exponent >= 0) {
         /* Pure integer: digits followed by exponent zeros */
-        int_len = mv->num_digits + mv->exponent;
-        int_str = (char*)js_malloc(ctx, (size_t)int_len + 1);
-        if (!int_str) goto fail;
-        memcpy(int_str, mv->digits, (size_t)mv->num_digits);
+        intLength = mv->num_digits + mv->exponent;
+        intString = (char*)jsMalloc(context, (size_t)intLength + 1);
+        if (!intString) goto fail;
+        memcpy(intString, mv->digits, (size_t)mv->num_digits);
         for (i = 0; i < mv->exponent; i++)
-            int_str[mv->num_digits + i] = '0';
-        int_str[int_len] = '\0';
-        frac_len = 0;
+            intString[mv->num_digits + i] = '0';
+        intString[intLength] = '\0';
+        fracLength = 0;
     } else {
         int int_part = mv->num_digits + mv->exponent; /* may be <= 0 */
         if (int_part > 0) {
-            int_len = int_part;
-            int_str = (char*)js_malloc(ctx, (size_t)int_len + 1);
-            if (!int_str) goto fail;
-            memcpy(int_str, mv->digits, (size_t)int_len);
-            int_str[int_len] = '\0';
-            frac_len = -mv->exponent;
-            frac_str = (char*)js_malloc(ctx, (size_t)frac_len + 1);
-            if (!frac_str) goto fail;
-            memcpy(frac_str, mv->digits + int_part, (size_t)frac_len);
-            frac_str[frac_len] = '\0';
+            intLength = int_part;
+            intString = (char*)jsMalloc(context, (size_t)intLength + 1);
+            if (!intString) goto fail;
+            memcpy(intString, mv->digits, (size_t)intLength);
+            intString[intLength] = '\0';
+            fracLength = -mv->exponent;
+            fracString = (char*)jsMalloc(context, (size_t)fracLength + 1);
+            if (!fracString) goto fail;
+            memcpy(fracString, mv->digits + int_part, (size_t)fracLength);
+            fracString[fracLength] = '\0';
         } else if (int_part == 0) {
-            int_len = 1;
-            int_str = ctx->Strdup(CSTR("0"));
-            if (!int_str) goto fail;
-            frac_len = mv->num_digits;
-            frac_str = (char*)js_malloc(ctx, (size_t)frac_len + 1);
-            if (!frac_str) goto fail;
-            memcpy(frac_str, mv->digits, (size_t)frac_len);
-            frac_str[frac_len] = '\0';
+            intLength = 1;
+            intString = context->Strdup(CSTR("0"));
+            if (!intString) goto fail;
+            fracLength = mv->num_digits;
+            fracString = (char*)jsMalloc(context, (size_t)fracLength + 1);
+            if (!fracString) goto fail;
+            memcpy(fracString, mv->digits, (size_t)fracLength);
+            fracString[fracLength] = '\0';
         } else {
             /* int_part < 0: leading zeros in fraction */
-            int leading_zeros = (int)(-mv->exponent - mv->num_digits);
-            int_len = 1;
-            int_str = ctx->Strdup(CSTR("0"));
-            if (!int_str) goto fail;
-            frac_len = -mv->exponent;
-            frac_str = (char*)js_malloc(ctx, (size_t)frac_len + 1);
-            if (!frac_str) goto fail;
-            for (i = 0; i < leading_zeros; i++)
-                frac_str[i] = '0';
-            memcpy(frac_str + leading_zeros, mv->digits, (size_t)mv->num_digits);
-            frac_str[frac_len] = '\0';
+            int leadingZeros = (int)(-mv->exponent - mv->num_digits);
+            intLength = 1;
+            intString = context->Strdup(CSTR("0"));
+            if (!intString) goto fail;
+            fracLength = -mv->exponent;
+            fracString = (char*)jsMalloc(context, (size_t)fracLength + 1);
+            if (!fracString) goto fail;
+            for (i = 0; i < leadingZeros; i++)
+                fracString[i] = '0';
+            memcpy(fracString + leadingZeros, mv->digits, (size_t)mv->num_digits);
+            fracString[fracLength] = '\0';
         }
     }
 
     /* ToRawPrecision step 7: remove the trailing zeros of the fraction which
        are not needed to satisfy minimumSignificantDigits */
-    if (frac_len > 0 && sig_digits) {
+    if (fracLength > 0 && signatureDigits) {
         int allowed = mv->num_digits - s->minimumSignificantDigits;
         if (allowed < 0)
             allowed = 0;
-        while (allowed > 0 && frac_str[frac_len - 1] == '0') {
-            frac_len--;
+        while (allowed > 0 && fracString[fracLength - 1] == '0') {
+            fracLength--;
             allowed--;
         }
-        if (frac_len == 0) {
-            js_free(ctx, frac_str);
-            frac_str = NULL;
+        if (fracLength == 0) {
+            jsFree(context, fracString);
+            fracString = NULL;
         } else {
-            frac_str[frac_len] = '\0';
+            fracString[fracLength] = '\0';
         }
     }
 
     /* Strip trailing zeros down to minimumFractionDigits */
-    if (frac_len > 0 && strip_trailing_zeros) {
-        while (frac_len > s->minimumFractionDigits && frac_str[frac_len - 1] == '0')
-            frac_len--;
-        if (frac_len == 0) {
-            js_free(ctx, frac_str);
-            frac_str = NULL;
+    if (fracLength > 0 && stripTrailingZeros) {
+        while (fracLength > s->minimumFractionDigits && fracString[fracLength - 1] == '0')
+            fracLength--;
+        if (fracLength == 0) {
+            jsFree(context, fracString);
+            fracString = NULL;
         } else {
-            frac_str[frac_len] = '\0';
+            fracString[fracLength] = '\0';
         }
     }
 
     /* Pad integer part to minimumIntegerDigits */
-    if (int_len < s->minimumIntegerDigits) {
-        int pad = (int)(s->minimumIntegerDigits - int_len);
-        char *padded = (char*)js_malloc(ctx, (size_t)(s->minimumIntegerDigits + 1));
+    if (intLength < s->minimumIntegerDigits) {
+        int pad = (int)(s->minimumIntegerDigits - intLength);
+        char *padded = (char*)jsMalloc(context, (size_t)(s->minimumIntegerDigits + 1));
         if (!padded) goto fail;
         memset(padded, '0', (size_t)pad);
-        memcpy(padded + pad, int_str, (size_t)int_len);
+        memcpy(padded + pad, intString, (size_t)intLength);
         padded[s->minimumIntegerDigits] = '\0';
-        js_free(ctx, int_str);
-        int_str = padded;
-        int_len = s->minimumIntegerDigits;
+        jsFree(context, intString);
+        intString = padded;
+        intLength = s->minimumIntegerDigits;
     }
 
     /* Select pattern based on signDisplay */
     {
-        int use_negative_pattern = 0;
-        int prepend_plus = 0;
+        int useNegativePattern = 0;
+        int prependPlus = 0;
         if (s->signDisplay == NF_SIGNDISPLAY_NEVER) {
-            use_negative_pattern = 0;
+            useNegativePattern = 0;
         } else if (s->signDisplay == NF_SIGNDISPLAY_NEGATIVE) {
-            use_negative_pattern = is_negative && !is_zero;
+            useNegativePattern = is_negative && !is_zero;
         } else if (s->signDisplay == NF_SIGNDISPLAY_EXCEPTZERO) {
-            use_negative_pattern = is_negative && !is_zero;
-            prepend_plus = !is_negative && !is_zero;
+            useNegativePattern = is_negative && !is_zero;
+            prependPlus = !is_negative && !is_zero;
         } else if (s->signDisplay == NF_SIGNDISPLAY_ALWAYS) {
-            use_negative_pattern = is_negative;
-            prepend_plus = !is_negative;
+            useNegativePattern = is_negative;
+            prependPlus = !is_negative;
         } else {
             /* auto */
-            use_negative_pattern = is_negative;
+            useNegativePattern = is_negative;
         }
-        if (prepend_plus) {
-            dbuf_putstr(&db, NS_PLUS(ldata->symbols));
+        if (prependPlus) {
+            dynamicBufferPutstr(&db, NS_PLUS(ldata->symbols));
             if (!JS_IsUndefined(parts))
-                nf_add_part(ctx, parts, CSTR("plusSign"), CString::FromNul(NS_PLUS(ldata->symbols), CSTRING_MAX_LEN));
+                numberFormatAddPart(context, parts, CSTR("plusSign"), CString::FromNul(NS_PLUS(ldata->symbols), CSTRING_MAX_LEN));
         }
         if (s->style == NF_STYLE_PERCENT) {
-            pattern = use_negative_pattern ? NP_PCT_NEG(ldata->patterns) : NP_PCT_POS(ldata->patterns);
+            pattern = useNegativePattern ? NP_PCT_NEG(ldata->patterns) : NP_PCT_POS(ldata->patterns);
         } else if (s->style == NF_STYLE_CURRENCY) {
             if (s->currencySign == NF_CURRENCYSIGN_ACCOUNTING) {
-                pattern = use_negative_pattern ? NP_ACC_NEG(ldata->patterns) : NP_ACC_POS(ldata->patterns);
+                pattern = useNegativePattern ? NP_ACC_NEG(ldata->patterns) : NP_ACC_POS(ldata->patterns);
             } else {
-                pattern = use_negative_pattern ? NP_CUR_NEG(ldata->patterns) : NP_CUR_POS(ldata->patterns);
+                pattern = useNegativePattern ? NP_CUR_NEG(ldata->patterns) : NP_CUR_POS(ldata->patterns);
             }
         } else {
-            pattern = use_negative_pattern ? NP_DEC_NEG(ldata->patterns) : NP_DEC_POS(ldata->patterns);
+            pattern = useNegativePattern ? NP_DEC_NEG(ldata->patterns) : NP_DEC_POS(ldata->patterns);
         }
     }
 
     /* Build grouped integer string */
     {
-        char *ungrouped_int_str = int_str;
-        int ungrouped_int_len = int_len;
-        DynBuf group_db;
-        js_intl_dbuf_init(ctx, &group_db);
+        char *ungroupedIntString = intString;
+        int ungroupedIntLength = intLength;
+        DynBuf groupDb;
+        jsIntlDynamicBufferInitialize(context, &groupDb);
         if (s->useGrouping != NF_GROUPING_FALSE_BOOL) {
             int min2 = (s->useGrouping == NF_GROUPING_MIN2);
-            add_grouping(&group_db, int_str, int_len, NS_GROUP(ldata->symbols), min2,
+            addGrouping(&groupDb, intString, intLength, NS_GROUP(ldata->symbols), min2,
                          ldata->groupSize1, ldata->groupSize2);
         } else {
-            dbuf_putstr(&group_db, int_str);
+            dynamicBufferPutstr(&groupDb, intString);
         }
-        dbuf_putc(&group_db, '\0');
+        dynamicBufferPutc(&groupDb, '\0');
         /* Don't free int_str; keep ungrouped copy for parts */
-        int_str = (char *)group_db.buf;
-        int_len = (int)group_db.size - 1;
+        intString = (char *)groupDb.buffer;
+        intLength = (int)groupDb.size - 1;
         /* group_db.buf is now owned by int_str, don't free group_db separately */
-        group_db.buf = NULL;
-        group_db.size = 0;
+        groupDb.buffer = NULL;
+        groupDb.size = 0;
 
         /* Apply pattern */
         {
@@ -2269,22 +2269,22 @@ static JSValue intl_mv_format_standard(JSContext *ctx, IntlMV *mv, JSNumberForma
             const char *next;
             while (*p) {
                 if (strstart(p, "{number}", &next)) {
-                    dbuf_putstr(&db, int_str);
+                    dynamicBufferPutstr(&db, intString);
                     if (!JS_IsUndefined(parts)) {
                         if (s->useGrouping != NF_GROUPING_FALSE_BOOL) {
                             int min2 = (s->useGrouping == NF_GROUPING_MIN2);
-                            nf_add_grouped_integer_parts(ctx, parts, ungrouped_int_str, ungrouped_int_len, NS_GROUP(ldata->symbols), min2,
+                            numberFormatAddGroupedIntegerParts(context, parts, ungroupedIntString, ungroupedIntLength, NS_GROUP(ldata->symbols), min2,
                                                          ldata->groupSize1, ldata->groupSize2);
                         } else {
-                            nf_add_part(ctx, parts, CSTR("integer"), CString::FromNul(ungrouped_int_str, CSTRING_MAX_LEN));
+                            numberFormatAddPart(context, parts, CSTR("integer"), CString::FromNul(ungroupedIntString, CSTRING_MAX_LEN));
                         }
                     }
-                    if (frac_len > 0) {
-                        dbuf_putstr(&db, NS_DECIMAL(ldata->symbols));
-                        dbuf_putstr(&db, frac_str);
+                    if (fracLength > 0) {
+                        dynamicBufferPutstr(&db, NS_DECIMAL(ldata->symbols));
+                        dynamicBufferPutstr(&db, fracString);
                         if (!JS_IsUndefined(parts)) {
-                            nf_add_part(ctx, parts, CSTR("decimal"), CString::FromNul(NS_DECIMAL(ldata->symbols), CSTRING_MAX_LEN));
-                            nf_add_part(ctx, parts, CSTR("fraction"), CString::FromNul(frac_str, CSTRING_MAX_LEN));
+                            numberFormatAddPart(context, parts, CSTR("decimal"), CString::FromNul(NS_DECIMAL(ldata->symbols), CSTRING_MAX_LEN));
+                            numberFormatAddPart(context, parts, CSTR("fraction"), CString::FromNul(fracString, CSTRING_MAX_LEN));
                         }
                     }
                     p = next;
@@ -2292,9 +2292,9 @@ static JSValue intl_mv_format_standard(JSContext *ctx, IntlMV *mv, JSNumberForma
                     if (!is_negative) {
                         if (s->signDisplay == NF_SIGNDISPLAY_ALWAYS ||
                             (s->signDisplay == NF_SIGNDISPLAY_EXCEPTZERO && !is_zero)) {
-                            dbuf_putstr(&db, NS_PLUS(ldata->symbols));
+                            dynamicBufferPutstr(&db, NS_PLUS(ldata->symbols));
                             if (!JS_IsUndefined(parts))
-                                nf_add_part(ctx, parts, CSTR("plusSign"), CString::FromNul(NS_PLUS(ldata->symbols), CSTRING_MAX_LEN));
+                                numberFormatAddPart(context, parts, CSTR("plusSign"), CString::FromNul(NS_PLUS(ldata->symbols), CSTRING_MAX_LEN));
                         }
                     }
                     p = next;
@@ -2306,48 +2306,48 @@ static JSValue intl_mv_format_standard(JSContext *ctx, IntlMV *mv, JSNumberForma
                         else if (s->signDisplay == NF_SIGNDISPLAY_EXCEPTZERO && !is_zero) show = 1;
                         else if (s->signDisplay == NF_SIGNDISPLAY_NEGATIVE && !is_zero) show = 1;
                         if (show) {
-                            dbuf_putstr(&db, NS_MINUS(ldata->symbols));
+                            dynamicBufferPutstr(&db, NS_MINUS(ldata->symbols));
                             if (!JS_IsUndefined(parts))
-                                nf_add_part(ctx, parts, CSTR("minusSign"), CString::FromNul(NS_MINUS(ldata->symbols), CSTRING_MAX_LEN));
+                                numberFormatAddPart(context, parts, CSTR("minusSign"), CString::FromNul(NS_MINUS(ldata->symbols), CSTRING_MAX_LEN));
                         }
                     }
                     p = next;
                 } else if (strstart(p, "{percentSign}", &next)) {
-                    dbuf_putstr(&db, NS_PERCENT(ldata->symbols));
+                    dynamicBufferPutstr(&db, NS_PERCENT(ldata->symbols));
                     if (!JS_IsUndefined(parts))
-                        nf_add_part(ctx, parts, CSTR("percentSign"), CString::FromNul(NS_PERCENT(ldata->symbols), CSTRING_MAX_LEN));
+                        numberFormatAddPart(context, parts, CSTR("percentSign"), CString::FromNul(NS_PERCENT(ldata->symbols), CSTRING_MAX_LEN));
                     p = next;
                 } else if (strstart(p, "{currency}", &next)) {
                     if (s->currency) {
-                        const char *currency_str;
+                        const char *currencyString;
                         if (s->currencyDisplay == NF_CURRENCYDISPLAY_CODE)
-                            currency_str = s->currency;
+                            currencyString = s->currency;
                         else
-                            currency_str = js_intl_get_currency_symbol(s->currency, s->locale);
-                        dbuf_putstr(&db, currency_str);
+                            currencyString = jsIntlGetCurrencySymbol(s->currency, s->locale);
+                        dynamicBufferPutstr(&db, currencyString);
                         if (!JS_IsUndefined(parts))
-                            nf_add_part(ctx, parts, CSTR("currency"), CString::FromNul(currency_str, CSTRING_MAX_LEN));
+                            numberFormatAddPart(context, parts, CSTR("currency"), CString::FromNul(currencyString, CSTRING_MAX_LEN));
                     }
                     p = next;
                 } else {
-                    const char *lit_start = p;
+                    const char *litStart = p;
                     while (*p && !strstart(p, "{", &next)) {
                         p++;
                     }
                     if (*p) {
-                        dbuf_put(&db, (const uint8_t *)lit_start, (size_t)(p - lit_start));
+                        dynamicBufferPut(&db, (const uint8_t *)litStart, (size_t)(p - litStart));
                     } else {
-                        dbuf_putstr(&db, lit_start);
+                        dynamicBufferPutstr(&db, litStart);
                     }
                     if (!JS_IsUndefined(parts)) {
-                        int lit_len = (int)(p - lit_start);
-                        if (lit_len > 0) {
-                            char *lit = (char*)js_malloc(ctx, (size_t)lit_len + 1);
+                        int litLength = (int)(p - litStart);
+                        if (litLength > 0) {
+                            char *lit = (char*)jsMalloc(context, (size_t)litLength + 1);
                             if (lit) {
-                                memcpy(lit, lit_start, (size_t)lit_len);
-                                lit[lit_len] = '\0';
-                                nf_add_part(ctx, parts, CSTR("literal"), CString::FromNul(lit, CSTRING_MAX_LEN));
-                                js_free(ctx, lit);
+                                memcpy(lit, litStart, (size_t)litLength);
+                                lit[litLength] = '\0';
+                                numberFormatAddPart(context, parts, CSTR("literal"), CString::FromNul(lit, CSTRING_MAX_LEN));
+                                jsFree(context, lit);
                             }
                         }
                     }
@@ -2355,188 +2355,188 @@ static JSValue intl_mv_format_standard(JSContext *ctx, IntlMV *mv, JSNumberForma
             }
         }
 
-        dbuf_putc(&db, '\0');
-        ret = nf_finish_with_digits(ctx, &db, s->numberingSystem);
-        js_free(ctx, ungrouped_int_str);
+        dynamicBufferPutc(&db, '\0');
+        returnValue = numberFormatFinishWithDigits(context, &db, s->numberingSystem);
+        jsFree(context, ungroupedIntString);
         goto cleanup;
     }
 
 fail:
-    ret = JS_EXCEPTION;
+    returnValue = JS_EXCEPTION;
 cleanup:
-    dbuf_free(&db);
-    js_free(ctx, frac_str);
-    js_free(ctx, int_str);
-    return ret;
+    dynamicBufferFree(&db);
+    jsFree(context, fracString);
+    jsFree(context, intString);
+    return returnValue;
 }
 
 /* Format scientific or engineering notation */
-static JSValue intl_mv_format_scientific(JSContext *ctx, IntlMV *mv, JSNumberFormatData *s,
-                                          const LocaleData *ldata, int is_engineering,
+static JSValue intlMathValueFormatScientific(JSContext *context, IntlMV *mv, JSNumberFormatData *s,
+                                          const LocaleData *ldata, int isEngineering,
                                           JSValue parts)
 {
     DynBuf db;
-    JSValue ret;
-    int total_exp = (int)(mv->exponent + mv->num_digits - 1);
-    int eng_exp;
-    int digits_before;
+    JSValue returnValue;
+    int totalExp = (int)(mv->exponent + mv->num_digits - 1);
+    int engExp;
+    int digitsBefore;
     int is_negative = mv->sign;
     int is_zero = (mv->num_digits == 1 && mv->digits[0] == '0');
-    const char *sign_str = "";
+    const char *signString = "";
     int i;
 
-    js_intl_dbuf_init(ctx, &db);
+    jsIntlDynamicBufferInitialize(context, &db);
 
-    if (is_engineering) {
-        if (total_exp >= 0) {
-            eng_exp = (total_exp / 3) * 3;
+    if (isEngineering) {
+        if (totalExp >= 0) {
+            engExp = (totalExp / 3) * 3;
         } else {
-            eng_exp = ((total_exp - 2) / 3) * 3;
+            engExp = ((totalExp - 2) / 3) * 3;
         }
-        digits_before = total_exp - eng_exp + 1;
+        digitsBefore = totalExp - engExp + 1;
     } else {
-        eng_exp = total_exp;
-        digits_before = 1;
+        engExp = totalExp;
+        digitsBefore = 1;
     }
 
     /* Determine sign */
     if (s->signDisplay == NF_SIGNDISPLAY_NEVER) {
-        sign_str = "";
+        signString = "";
     } else if (s->signDisplay == NF_SIGNDISPLAY_ALWAYS) {
-        sign_str = is_negative ? NS_MINUS(ldata->symbols) : NS_PLUS(ldata->symbols);
+        signString = is_negative ? NS_MINUS(ldata->symbols) : NS_PLUS(ldata->symbols);
     } else if (s->signDisplay == NF_SIGNDISPLAY_EXCEPTZERO) {
         if (!is_zero)
-            sign_str = is_negative ? NS_MINUS(ldata->symbols) : NS_PLUS(ldata->symbols);
+            signString = is_negative ? NS_MINUS(ldata->symbols) : NS_PLUS(ldata->symbols);
     } else if (s->signDisplay == NF_SIGNDISPLAY_NEGATIVE) {
         if (is_negative && !is_zero)
-            sign_str = NS_MINUS(ldata->symbols);
+            signString = NS_MINUS(ldata->symbols);
     } else {
         /* auto */
         if (is_negative)
-            sign_str = NS_MINUS(ldata->symbols);
+            signString = NS_MINUS(ldata->symbols);
     }
 
-    if (sign_str[0]) {
-        dbuf_putstr(&db, sign_str);
+    if (signString[0]) {
+        dynamicBufferPutstr(&db, signString);
         if (!JS_IsUndefined(parts))
-            nf_add_part(ctx, parts, is_negative ? CSTR("minusSign") : CSTR("plusSign"), CString::FromNul(sign_str, CSTRING_MAX_LEN));
+            numberFormatAddPart(context, parts, is_negative ? CSTR("minusSign") : CSTR("plusSign"), CString::FromNul(signString, CSTRING_MAX_LEN));
     }
 
     /* Integer part of mantissa */
     {
-        char *int_buf = (char*)js_malloc(ctx, (size_t)digits_before + 1);
+        char *intBuffer = (char*)jsMalloc(context, (size_t)digitsBefore + 1);
         int n;
-        if (!int_buf) goto sci_fail;
-        n = min_int(digits_before, mv->num_digits);
-        memcpy(int_buf, mv->digits, n);
-        while (n < digits_before)
-            int_buf[n++] = '0';
-        int_buf[n] = '\0';
-        dbuf_putstr(&db, int_buf);
+        if (!intBuffer) goto sciFail;
+        n = minimumInt(digitsBefore, mv->num_digits);
+        memcpy(intBuffer, mv->digits, n);
+        while (n < digitsBefore)
+            intBuffer[n++] = '0';
+        intBuffer[n] = '\0';
+        dynamicBufferPutstr(&db, intBuffer);
         if (!JS_IsUndefined(parts))
-            nf_add_part(ctx, parts, CSTR("integer"), CString::FromNul(int_buf, CSTRING_MAX_LEN));
-        js_free(ctx, int_buf);
+            numberFormatAddPart(context, parts, CSTR("integer"), CString::FromNul(intBuffer, CSTRING_MAX_LEN));
+        jsFree(context, intBuffer);
     }
 
     /* Fraction part */
-    if (mv->num_digits > digits_before) {
-        int frac_len = (int)(mv->num_digits - digits_before);
-        char *frac_buf = (char*)js_malloc(ctx, (size_t)frac_len + 1);
-        if (!frac_buf) goto sci_fail;
-        memcpy(frac_buf, mv->digits + digits_before, (size_t)frac_len);
-        frac_buf[frac_len] = '\0';
+    if (mv->num_digits > digitsBefore) {
+        int fracLength = (int)(mv->num_digits - digitsBefore);
+        char *fracBuffer = (char*)jsMalloc(context, (size_t)fracLength + 1);
+        if (!fracBuffer) goto sciFail;
+        memcpy(fracBuffer, mv->digits + digitsBefore, (size_t)fracLength);
+        fracBuffer[fracLength] = '\0';
 
         /* Strip trailing zeros down to minimumFractionDigits */
-        if (frac_len > s->minimumFractionDigits) {
-            while (frac_len > s->minimumFractionDigits && frac_buf[frac_len - 1] == '0')
-                frac_len--;
-            frac_buf[frac_len] = '\0';
+        if (fracLength > s->minimumFractionDigits) {
+            while (fracLength > s->minimumFractionDigits && fracBuffer[fracLength - 1] == '0')
+                fracLength--;
+            fracBuffer[fracLength] = '\0';
         }
 
-        if (frac_len > 0) {
-            dbuf_putstr(&db, NS_DECIMAL(ldata->symbols));
-            dbuf_putstr(&db, frac_buf);
+        if (fracLength > 0) {
+            dynamicBufferPutstr(&db, NS_DECIMAL(ldata->symbols));
+            dynamicBufferPutstr(&db, fracBuffer);
             if (!JS_IsUndefined(parts)) {
-                nf_add_part(ctx, parts, CSTR("decimal"), CString::FromNul(NS_DECIMAL(ldata->symbols), CSTRING_MAX_LEN));
-                nf_add_part(ctx, parts, CSTR("fraction"), CString::FromNul(frac_buf, CSTRING_MAX_LEN));
+                numberFormatAddPart(context, parts, CSTR("decimal"), CString::FromNul(NS_DECIMAL(ldata->symbols), CSTRING_MAX_LEN));
+                numberFormatAddPart(context, parts, CSTR("fraction"), CString::FromNul(fracBuffer, CSTRING_MAX_LEN));
             }
         }
-        js_free(ctx, frac_buf);
+        jsFree(context, fracBuffer);
     }
 
     /* Exponent */
-    dbuf_putstr(&db, "E");
+    dynamicBufferPutstr(&db, "E");
     if (!JS_IsUndefined(parts))
-        nf_add_part(ctx, parts, CSTR("exponentSeparator"), CSTR("E"));
+        numberFormatAddPart(context, parts, CSTR("exponentSeparator"), CSTR("E"));
 
-    if (eng_exp < 0) {
-        dbuf_putstr(&db, "-");
+    if (engExp < 0) {
+        dynamicBufferPutstr(&db, "-");
         if (!JS_IsUndefined(parts))
-            nf_add_part(ctx, parts, CSTR("exponentMinusSign"), CSTR("-"));
-        eng_exp = -eng_exp;
+            numberFormatAddPart(context, parts, CSTR("exponentMinusSign"), CSTR("-"));
+        engExp = -engExp;
     }
 
     {
-        char exp_buf[32];
-        int n = eng_exp;
+        char expBuffer[32];
+        int n = engExp;
         int exp_len = 0;
         if (n == 0) {
-            exp_buf[0] = '0';
+            expBuffer[0] = '0';
             exp_len = 1;
         } else {
             while (n > 0) {
-                exp_buf[exp_len++] = (char)('0' + (n % 10));
+                expBuffer[exp_len++] = (char)('0' + (n % 10));
                 n /= 10;
             }
             for (i = 0; i < exp_len / 2; i++) {
-                char t = exp_buf[i];
-                exp_buf[i] = exp_buf[exp_len - 1 - i];
-                exp_buf[exp_len - 1 - i] = t;
+                char t = expBuffer[i];
+                expBuffer[i] = expBuffer[exp_len - 1 - i];
+                expBuffer[exp_len - 1 - i] = t;
             }
         }
-        exp_buf[exp_len] = '\0';
-        dbuf_putstr(&db, exp_buf);
+        expBuffer[exp_len] = '\0';
+        dynamicBufferPutstr(&db, expBuffer);
         if (!JS_IsUndefined(parts))
-            nf_add_part(ctx, parts, CSTR("exponentInteger"), CString::FromNul(exp_buf, CSTRING_MAX_LEN));
+            numberFormatAddPart(context, parts, CSTR("exponentInteger"), CString::FromNul(expBuffer, CSTRING_MAX_LEN));
     }
 
-    dbuf_putc(&db, '\0');
-    ret = nf_finish_with_digits(ctx, &db, s->numberingSystem);
-    goto sci_cleanup;
+    dynamicBufferPutc(&db, '\0');
+    returnValue = numberFormatFinishWithDigits(context, &db, s->numberingSystem);
+    goto sciCleanup;
 
-sci_fail:
-    ret = JS_EXCEPTION;
-sci_cleanup:
-    dbuf_free(&db);
-    return ret;
+sciFail:
+    returnValue = JS_EXCEPTION;
+sciCleanup:
+    dynamicBufferFree(&db);
+    return returnValue;
 }
 
-static int intl_mv_is_at_least_scale(IntlMV *mv, int scale_exp)
+static int intlMathValueIsAtLeastScale(IntlMV *mv, int scaleExp)
 {
-    int exp_diff = (int)(mv->exponent - scale_exp);
-    if (exp_diff >= 0)
+    int expDiff = (int)(mv->exponent - scaleExp);
+    if (expDiff >= 0)
         return 1;
-    int threshold_digit_count = -exp_diff + 1; /* number of digits in 10^(-exp_diff) */
-    if (mv->num_digits > threshold_digit_count)
+    int thresholdDigitCount = -expDiff + 1; /* number of digits in 10^(-exp_diff) */
+    if (mv->num_digits > thresholdDigitCount)
         return 1;
-    if (mv->num_digits < threshold_digit_count)
+    if (mv->num_digits < thresholdDigitCount)
         return 0;
     return 1;
 }
 
-static JSValue intl_mv_format_compact(JSContext *ctx, IntlMV *mv, JSNumberFormatData *s,
+static JSValue intlMathValueFormatCompact(JSContext *context, IntlMV *mv, JSNumberFormatData *s,
                                        const LocaleData *ldata, JSValue parts)
 {
     const CompactDecimalPattern *cp = NULL;
-    const char *pat_str = NULL;
-    int scale_exp = 0;
+    const char *patString = NULL;
+    int scaleExp = 0;
     int i;
     JSNumberFormatData s2;
-    IntlMV scaled_mv = {};
-    JSValue num_str = JS_UNDEFINED;
-    const char *num_cstr = NULL;
-    const char *suffix_start = NULL;
-    JSValue ret = JS_EXCEPTION;
+    IntlMV scaledMathValue = {};
+    JSValue numberString = JS_UNDEFINED;
+    const char *numberCString = NULL;
+    const char *suffixStart = NULL;
+    JSValue returnValue = JS_EXCEPTION;
     DynBuf db;
 
     for (i = ldata->numCompactPatterns - 1; i >= 0; i--) {
@@ -2547,31 +2547,31 @@ static JSValue intl_mv_format_compact(JSContext *ctx, IntlMV *mv, JSNumberFormat
         } else {
             if (p->shortPattern) use = 1;
         }
-        if (use && intl_mv_is_at_least_scale(mv, p->scale_exp)) {
+        if (use && intlMathValueIsAtLeastScale(mv, p->scaleExp)) {
             cp = p;
-            scale_exp = p->scale_exp;
-            pat_str = (s->compactDisplay == NF_COMPACT_LONG) ? p->longPattern : p->shortPattern;
+            scaleExp = p->scaleExp;
+            patString = (s->compactDisplay == NF_COMPACT_LONG) ? p->longPattern : p->shortPattern;
             break;
         }
     }
 
     if (!cp) {
-        return intl_mv_format_standard(ctx, mv, s, ldata, 1, parts);
+        return intlMathValueFormatStandard(context, mv, s, ldata, 1, parts);
     }
 
-    scaled_mv.kind = mv->kind;
-    scaled_mv.sign = mv->sign;
-    scaled_mv.digits = ctx->Strdup(CString::FromNul(mv->digits, CSTRING_MAX_LEN));
-    if (!scaled_mv.digits)
+    scaledMathValue.kind = mv->kind;
+    scaledMathValue.sign = mv->sign;
+    scaledMathValue.digits = context->Strdup(CString::FromNul(mv->digits, CSTRING_MAX_LEN));
+    if (!scaledMathValue.digits)
         return JS_EXCEPTION;
-    scaled_mv.num_digits = mv->num_digits;
-    scaled_mv.exponent = mv->exponent - scale_exp;
+    scaledMathValue.num_digits = mv->num_digits;
+    scaledMathValue.exponent = mv->exponent - scaleExp;
 
     {
-        int int_digits = scaled_mv.num_digits + scaled_mv.exponent;
+        int intDigits = scaledMathValue.num_digits + scaledMathValue.exponent;
         int compact_maxFD, compact_minFD;
-        if (int_digits <= 0) int_digits = 0;
-        if (int_digits == 1) {
+        if (intDigits <= 0) intDigits = 0;
+        if (intDigits == 1) {
             compact_maxFD = 1;
             compact_minFD = 0;
         } else {
@@ -2586,164 +2586,164 @@ static JSValue intl_mv_format_compact(JSContext *ctx, IntlMV *mv, JSNumberFormat
         s2.maximumFractionDigits = compact_maxFD;
         s2.minimumFractionDigits = compact_minFD;
 
-        if (intl_mv_round_fraction(ctx, &scaled_mv, compact_maxFD, compact_minFD, 1, s->roundingMode)) {
-            intl_mv_free(ctx, &scaled_mv);
+        if (intlMathValueRoundFraction(context, &scaledMathValue, compact_maxFD, compact_minFD, 1, s->roundingMode)) {
+            intlMathValueFree(context, &scaledMathValue);
             return JS_EXCEPTION;
         }
     }
 
-    if (scaled_mv.num_digits == 1 && scaled_mv.digits[0] == '0') {
-        intl_mv_free(ctx, &scaled_mv);
-        return intl_mv_format_standard(ctx, mv, s, ldata, 1, parts);
+    if (scaledMathValue.num_digits == 1 && scaledMathValue.digits[0] == '0') {
+        intlMathValueFree(context, &scaledMathValue);
+        return intlMathValueFormatStandard(context, mv, s, ldata, 1, parts);
     }
 
-    num_str = intl_mv_format_standard(ctx, &scaled_mv, &s2, ldata, 1, parts);
-    if (JS_IsException(num_str)) {
-        intl_mv_free(ctx, &scaled_mv);
-        return num_str;
+    numberString = intlMathValueFormatStandard(context, &scaledMathValue, &s2, ldata, 1, parts);
+    if (JS_IsException(numberString)) {
+        intlMathValueFree(context, &scaledMathValue);
+        return numberString;
     }
-    num_cstr = ctx->ToCString(num_str);
-    if (!num_cstr) {
-        intl_mv_free(ctx, &scaled_mv);
-        ctx->FreeValue(num_str);
+    numberCString = context->ToCString(numberString);
+    if (!numberCString) {
+        intlMathValueFree(context, &scaledMathValue);
+        context->FreeValue(numberString);
         return JS_EXCEPTION;
     }
 
-    js_intl_dbuf_init(ctx, &db);
+    jsIntlDynamicBufferInitialize(context, &db);
 
     {
-        const char *p = pat_str;
+        const char *p = patString;
         while (*p) {
             if (p[0] == '{' && p[1] == '0' && p[2] == '}') {
-                suffix_start = p + 3;
+                suffixStart = p + 3;
                 break;
             }
             p++;
         }
-        if (suffix_start) {
-            dbuf_put(&db, (const uint8_t *)pat_str, (size_t)(suffix_start - pat_str - 3));
-            dbuf_putstr(&db, num_cstr);
-            dbuf_putstr(&db, suffix_start);
+        if (suffixStart) {
+            dynamicBufferPut(&db, (const uint8_t *)patString, (size_t)(suffixStart - patString - 3));
+            dynamicBufferPutstr(&db, numberCString);
+            dynamicBufferPutstr(&db, suffixStart);
         } else {
-            dbuf_putstr(&db, pat_str);
-            dbuf_putstr(&db, num_cstr);
+            dynamicBufferPutstr(&db, patString);
+            dynamicBufferPutstr(&db, numberCString);
         }
     }
 
-    dbuf_putc(&db, '\0');
-    ret = nf_finish_with_digits(ctx, &db, s->numberingSystem);
+    dynamicBufferPutc(&db, '\0');
+    returnValue = numberFormatFinishWithDigits(context, &db, s->numberingSystem);
 
-    if (!JS_IsUndefined(parts) && suffix_start) {
-        const char *p = suffix_start;
+    if (!JS_IsUndefined(parts) && suffixStart) {
+        const char *p = suffixStart;
         while (*p) {
             if (*p == ' ') {
-                nf_add_part(ctx, parts, CSTR("literal"), CSTR(" "));
+                numberFormatAddPart(context, parts, CSTR("literal"), CSTR(" "));
                 p++;
             } else if ((unsigned char)p[0] == 0xC2 && (unsigned char)p[1] == 0xA0) {
-                nf_add_part(ctx, parts, CSTR("literal"), CSTR("\xC2\xA0"));
+                numberFormatAddPart(context, parts, CSTR("literal"), CSTR("\xC2\xA0"));
                 p += 2;
             } else {
                 break;
             }
         }
         if (*p) {
-            nf_add_part(ctx, parts, CSTR("compact"), CString::FromNul(p, CSTRING_MAX_LEN));
+            numberFormatAddPart(context, parts, CSTR("compact"), CString::FromNul(p, CSTRING_MAX_LEN));
         }
     }
 
-    ctx->FreeCString(num_cstr);
-    ctx->FreeValue(num_str);
-    intl_mv_free(ctx, &scaled_mv);
-    return ret;
+    context->FreeCString(numberCString);
+    context->FreeValue(numberString);
+    intlMathValueFree(context, &scaledMathValue);
+    return returnValue;
 }
 
-static JSValue intl_mv_format_unit(JSContext *ctx, IntlMV *mv, JSNumberFormatData *s,
+static JSValue intlMathValueFormatUnit(JSContext *context, IntlMV *mv, JSNumberFormatData *s,
                                     const LocaleData *ldata, JSValue parts)
 {
-    const UnitPatternEntry *entry = find_unit_pattern(s->locale, s->unit);
-    const char *unit_pattern;
-    const char *num_pos;
+    const UnitPatternEntry *entry = findUnitPattern(s->locale, s->unit);
+    const char *unitPattern;
+    const char *numberPosition;
     const char *prefix;
     int prefix_len;
     const char *suffix;
-    JSValue num_str = JS_UNDEFINED;
+    JSValue numberString = JS_UNDEFINED;
     DynBuf db;
-    JSValue ret = JS_UNDEFINED;
-    int has_parts = !JS_IsUndefined(parts);
+    JSValue returnValue = JS_UNDEFINED;
+    int hasParts = !JS_IsUndefined(parts);
 
     if (entry)
-        unit_pattern = get_unit_pattern(entry, s->unitDisplay, unit_value_is_one(mv));
+        unitPattern = getUnitPattern(entry, s->unitDisplay, unitValueIsOne(mv));
     else
-        unit_pattern = NULL;
+        unitPattern = NULL;
 
-    if (!unit_pattern) {
+    if (!unitPattern) {
         /* Fallback: decimal + " " + unit identifier */
         JSNumberFormatData s2 = *s;
         s2.style = NF_STYLE_DECIMAL;
-        num_str = intl_mv_format_standard(ctx, mv, &s2, ldata, 1, parts);
-        if (JS_IsException(num_str))
-            return num_str;
+        numberString = intlMathValueFormatStandard(context, mv, &s2, ldata, 1, parts);
+        if (JS_IsException(numberString))
+            return numberString;
 
-        js_intl_dbuf_init(ctx, &db);
+        jsIntlDynamicBufferInitialize(context, &db);
         {
-            const char *str = ctx->ToCString(num_str);
+            const char *str = context->ToCString(numberString);
             if (str) {
-                dbuf_putstr(&db, str);
-                dbuf_putstr(&db, " ");
-                dbuf_putstr(&db, s->unit);
-                ctx->FreeCString(str);
+                dynamicBufferPutstr(&db, str);
+                dynamicBufferPutstr(&db, " ");
+                dynamicBufferPutstr(&db, s->unit);
+                context->FreeCString(str);
             }
         }
-        dbuf_putc(&db, '\0');
-        if (dbuf_error(&db)) {
-            dbuf_free(&db);
-            ctx->FreeValue(num_str);
+        dynamicBufferPutc(&db, '\0');
+        if (dynamicBufferError(&db)) {
+            dynamicBufferFree(&db);
+            context->FreeValue(numberString);
             return JS_EXCEPTION;
         }
-        ret = ctx->NewString(CString::FromNul((const char *)db.buf, db.size));
-        dbuf_free(&db);
-        ctx->FreeValue(num_str);
+        returnValue = context->NewString(CString::FromNul((const char *)db.buffer, db.size));
+        dynamicBufferFree(&db);
+        context->FreeValue(numberString);
 
-        if (has_parts) {
-            nf_add_part(ctx, parts, CSTR("literal"), CSTR(" "));
-            nf_add_part(ctx, parts, CSTR("unit"), CString::FromNul(s->unit, CSTRING_MAX_LEN));
+        if (hasParts) {
+            numberFormatAddPart(context, parts, CSTR("literal"), CSTR(" "));
+            numberFormatAddPart(context, parts, CSTR("unit"), CString::FromNul(s->unit, CSTRING_MAX_LEN));
         }
-        return ret;
+        return returnValue;
     }
 
-    num_pos = strstr(unit_pattern, "{number}");
-    if (!num_pos) {
+    numberPosition = strstr(unitPattern, "{number}");
+    if (!numberPosition) {
         JSNumberFormatData s2 = *s;
         s2.style = NF_STYLE_DECIMAL;
-        return intl_mv_format_standard(ctx, mv, &s2, ldata, 1, parts);
+        return intlMathValueFormatStandard(context, mv, &s2, ldata, 1, parts);
     }
 
-    prefix = unit_pattern;
-    prefix_len = (int)(num_pos - unit_pattern);
-    suffix = num_pos + (sizeof("{number}") - 1);
+    prefix = unitPattern;
+    prefix_len = (int)(numberPosition - unitPattern);
+    suffix = numberPosition + (sizeof("{number}") - 1);
 
-    js_intl_dbuf_init(ctx, &db);
+    jsIntlDynamicBufferInitialize(context, &db);
 
     /* Prefix */
     if (prefix_len > 0)
-        dbuf_put(&db, (const uint8_t *)prefix, (size_t)prefix_len);
+        dynamicBufferPut(&db, (const uint8_t *)prefix, (size_t)prefix_len);
 
-    if (has_parts && prefix_len > 0) {
-        const char *prefix_unit = prefix + prefix_len;
-        while (prefix_unit > prefix && prefix_unit[-1] == ' ') prefix_unit--;
-        int prefix_space_len = (int)(prefix_len - (prefix_unit - prefix));
-        if (prefix_unit > prefix) {
-            char *unit_str = ctx->Strdup(CString(prefix, (size_t)(prefix_unit - prefix)));
-            if (unit_str) {
-                nf_add_part(ctx, parts, CSTR("unit"), CString::FromNul(unit_str, CSTRING_MAX_LEN));
-                js_free(ctx, unit_str);
+    if (hasParts && prefix_len > 0) {
+        const char *prefixUnit = prefix + prefix_len;
+        while (prefixUnit > prefix && prefixUnit[-1] == ' ') prefixUnit--;
+        int prefixSpaceLength = (int)(prefix_len - (prefixUnit - prefix));
+        if (prefixUnit > prefix) {
+            char *unitString = context->Strdup(CString(prefix, (size_t)(prefixUnit - prefix)));
+            if (unitString) {
+                numberFormatAddPart(context, parts, CSTR("unit"), CString::FromNul(unitString, CSTRING_MAX_LEN));
+                jsFree(context, unitString);
             }
         }
-        if (prefix_space_len > 0) {
-            char *space_str = ctx->Strdup(CString(prefix_unit, (size_t)prefix_space_len));
-            if (space_str) {
-                nf_add_part(ctx, parts, CSTR("literal"), CString::FromNul(space_str, CSTRING_MAX_LEN));
-                js_free(ctx, space_str);
+        if (prefixSpaceLength > 0) {
+            char *spaceString = context->Strdup(CString(prefixUnit, (size_t)prefixSpaceLength));
+            if (spaceString) {
+                numberFormatAddPart(context, parts, CSTR("literal"), CString::FromNul(spaceString, CSTRING_MAX_LEN));
+                jsFree(context, spaceString);
             }
         }
     }
@@ -2752,117 +2752,117 @@ static JSValue intl_mv_format_unit(JSContext *ctx, IntlMV *mv, JSNumberFormatDat
     {
         JSNumberFormatData s2 = *s;
         s2.style = NF_STYLE_DECIMAL;
-        num_str = intl_mv_format_standard(ctx, mv, &s2, ldata, 1, has_parts ? parts : JS_UNDEFINED);
-        if (JS_IsException(num_str)) {
-            dbuf_free(&db);
-            return num_str;
+        numberString = intlMathValueFormatStandard(context, mv, &s2, ldata, 1, hasParts ? parts : JS_UNDEFINED);
+        if (JS_IsException(numberString)) {
+            dynamicBufferFree(&db);
+            return numberString;
         }
         {
-            const char *str = ctx->ToCString(num_str);
+            const char *str = context->ToCString(numberString);
             if (str) {
-                dbuf_putstr(&db, str);
-                ctx->FreeCString(str);
+                dynamicBufferPutstr(&db, str);
+                context->FreeCString(str);
             }
         }
-        ctx->FreeValue(num_str);
+        context->FreeValue(numberString);
     }
 
     /* Suffix */
     if (*suffix)
-        dbuf_putstr(&db, suffix);
-    dbuf_putc(&db, '\0');
-    if (dbuf_error(&db)) {
-        dbuf_free(&db);
+        dynamicBufferPutstr(&db, suffix);
+    dynamicBufferPutc(&db, '\0');
+    if (dynamicBufferError(&db)) {
+        dynamicBufferFree(&db);
         return JS_EXCEPTION;
     }
-    ret = ctx->NewString(CString::FromNul((const char *)db.buf, db.size));
-    dbuf_free(&db);
+    returnValue = context->NewString(CString::FromNul((const char *)db.buffer, db.size));
+    dynamicBufferFree(&db);
 
-    if (has_parts && *suffix) {
-        const char *unit_text = suffix;
-        while (*unit_text == ' ') unit_text++;
-        int space_len = (int)(unit_text - suffix);
-        if (space_len > 0) {
-            char *space_str = ctx->Strdup(CString(suffix, (size_t)space_len));
-            if (space_str) {
-                nf_add_part(ctx, parts, CSTR("literal"), CString::FromNul(space_str, CSTRING_MAX_LEN));
-                js_free(ctx, space_str);
+    if (hasParts && *suffix) {
+        const char *unitText = suffix;
+        while (*unitText == ' ') unitText++;
+        int spaceLength = (int)(unitText - suffix);
+        if (spaceLength > 0) {
+            char *spaceString = context->Strdup(CString(suffix, (size_t)spaceLength));
+            if (spaceString) {
+                numberFormatAddPart(context, parts, CSTR("literal"), CString::FromNul(spaceString, CSTRING_MAX_LEN));
+                jsFree(context, spaceString);
             }
         }
-        if (*unit_text) {
-            nf_add_part(ctx, parts, CSTR("unit"), CString::FromNul(unit_text, CSTRING_MAX_LEN));
+        if (*unitText) {
+            numberFormatAddPart(context, parts, CSTR("unit"), CString::FromNul(unitText, CSTRING_MAX_LEN));
         }
     }
 
-    return ret;
+    return returnValue;
 }
 
 /* Internal format helper: returns JSValue string.
    If out_parts is non-NULL, also fills the parts array. */
-static JSValue js_numberformat_format_internal2(JSContext *ctx, JSNumberFormatData *s,
-                                                 int argc, JSValueConst *argv,
-                                                 JSValue *out_parts)
+static JSValue jsNumberformatFormatInternal2(JSContext *context, JSNumberFormatData *s,
+                                                 int argumentCount, JSValueConst *argumentValues,
+                                                 JSValue *outParts)
 {
     const LocaleData *ldata;
     IntlMV mv = {};
-    JSValue ret;
+    JSValue returnValue;
     DynBuf db;
-    const char *sign_str = "";
+    const char *signString = "";
     int is_negative, is_zero;
-    int strip_trailing_zeros = 1;
+    int stripTrailingZeros = 1;
 
     if (!s)
         return JS_EXCEPTION;
 
-    ldata = js_intl_find_locale_data(s->locale);
+    ldata = jsIntlFindLocaleData(s->locale);
 
-    if (argc == 0) {
+    if (argumentCount == 0) {
         mv.kind = INTL_MV_NAN;
     } else {
-        if (intl_mv_init_from_value(ctx, argv[0], &mv))
+        if (intlMathValueInitializeFromValue(context, argumentValues[0], &mv))
             return JS_EXCEPTION;
     }
 
     JSValue parts = JS_UNDEFINED;
-    if (out_parts) {
-        parts = *out_parts;
+    if (outParts) {
+        parts = *outParts;
     }
 
     /* Handle NaN and Infinity */
     if (mv.kind == INTL_MV_NAN || mv.kind == INTL_MV_INFINITY) {
-        js_intl_dbuf_init(ctx, &db);
+        jsIntlDynamicBufferInitialize(context, &db);
         is_negative = mv.sign;
         if (s->signDisplay == NF_SIGNDISPLAY_ALWAYS) {
-            sign_str = is_negative ? NS_MINUS(ldata->symbols) : NS_PLUS(ldata->symbols);
+            signString = is_negative ? NS_MINUS(ldata->symbols) : NS_PLUS(ldata->symbols);
         } else if (s->signDisplay == NF_SIGNDISPLAY_EXCEPTZERO) {
             if (mv.kind != INTL_MV_NAN)
-                sign_str = is_negative ? NS_MINUS(ldata->symbols) : NS_PLUS(ldata->symbols);
+                signString = is_negative ? NS_MINUS(ldata->symbols) : NS_PLUS(ldata->symbols);
         } else if (s->signDisplay == NF_SIGNDISPLAY_NEGATIVE) {
             if (is_negative)
-                sign_str = NS_MINUS(ldata->symbols);
+                signString = NS_MINUS(ldata->symbols);
         } else if (s->signDisplay == NF_SIGNDISPLAY_NEVER) {
-            sign_str = "";
+            signString = "";
         } else {
             if (is_negative)
-                sign_str = NS_MINUS(ldata->symbols);
+                signString = NS_MINUS(ldata->symbols);
         }
-        if (sign_str[0]) {
-            dbuf_putstr(&db, sign_str);
+        if (signString[0]) {
+            dynamicBufferPutstr(&db, signString);
             if (!JS_IsUndefined(parts))
-                nf_add_part(ctx, parts, is_negative ? CSTR("minusSign") : CSTR("plusSign"), CString::FromNul(sign_str, CSTRING_MAX_LEN));
+                numberFormatAddPart(context, parts, is_negative ? CSTR("minusSign") : CSTR("plusSign"), CString::FromNul(signString, CSTRING_MAX_LEN));
         }
         {
-            const char *sym = (mv.kind == INTL_MV_NAN) ?
+            const char *symbol = (mv.kind == INTL_MV_NAN) ?
                 (NS_NAN(ldata->symbols) ? NS_NAN(ldata->symbols) : "NaN") :
                 (NS_INFINITY(ldata->symbols) ? NS_INFINITY(ldata->symbols) : "∞");
-            dbuf_putstr(&db, sym);
+            dynamicBufferPutstr(&db, symbol);
             if (!JS_IsUndefined(parts))
-                nf_add_part(ctx, parts, mv.kind == INTL_MV_NAN ? CSTR("nan") : CSTR("infinity"), CString::FromNul(sym, CSTRING_MAX_LEN));
+                numberFormatAddPart(context, parts, mv.kind == INTL_MV_NAN ? CSTR("nan") : CSTR("infinity"), CString::FromNul(symbol, CSTRING_MAX_LEN));
         }
-        dbuf_putc(&db, '\0');
-        ret = nf_finish_with_digits(ctx, &db, s->numberingSystem);
-        intl_mv_free(ctx, &mv);
-        return ret;
+        dynamicBufferPutc(&db, '\0');
+        returnValue = numberFormatFinishWithDigits(context, &db, s->numberingSystem);
+        intlMathValueFree(context, &mv);
+        return returnValue;
     }
 
     is_negative = mv.sign;
@@ -2877,91 +2877,91 @@ static JSValue js_numberformat_format_internal2(JSContext *ctx, JSNumberFormatDa
     if (s->roundingPriority == NF_ROUNDINGPRIORITY_AUTO &&
         (s->hasMinimumSignificantDigits || s->hasMaximumSignificantDigits)) {
         /* auto with significant digits: ignore fraction digits */
-        strip_trailing_zeros = 0;
-        if (intl_mv_round_significant(ctx, &mv, s->maximumSignificantDigits,
+        stripTrailingZeros = 0;
+        if (intlMathValueRoundSignificant(context, &mv, s->maximumSignificantDigits,
                                        s->minimumSignificantDigits,
                                        s->roundingMode)) {
-            intl_mv_free(ctx, &mv);
+            intlMathValueFree(context, &mv);
             return JS_EXCEPTION;
         }
     } else if (s->roundingPriority == NF_ROUNDINGPRIORITY_MOREPRECISION ||
                s->roundingPriority == NF_ROUNDINGPRIORITY_LESSPRECISION) {
         /* Compute both and pick based on RoundingMagnitude */
-        IntlMV mv_sig = {}, mv_frac = {};
-        int rm_sig, rm_frac;
-        int fixed_is_more_precise;
-        int use_frac;
+        IntlMV mathValueSignature = {}, mathValueFrac = {};
+        int rmSignature, rmFrac;
+        int fixedIsMorePrecise;
+        int useFrac;
 
         /* Copy mv for significant-digit rounding */
-        mv_sig.kind = mv.kind;
-        mv_sig.sign = mv.sign;
-        mv_sig.digits = ctx->Strdup(CString::FromNul(mv.digits, CSTRING_MAX_LEN));
-        if (!mv_sig.digits) goto precision_fail;
-        mv_sig.num_digits = mv.num_digits;
-        mv_sig.exponent = mv.exponent;
+        mathValueSignature.kind = mv.kind;
+        mathValueSignature.sign = mv.sign;
+        mathValueSignature.digits = context->Strdup(CString::FromNul(mv.digits, CSTRING_MAX_LEN));
+        if (!mathValueSignature.digits) goto precisionFail;
+        mathValueSignature.num_digits = mv.num_digits;
+        mathValueSignature.exponent = mv.exponent;
 
-        if (intl_mv_round_significant(ctx, &mv_sig, s->maximumSignificantDigits,
+        if (intlMathValueRoundSignificant(context, &mathValueSignature, s->maximumSignificantDigits,
                                        s->minimumSignificantDigits,
                                        s->roundingMode)) {
-            intl_mv_free(ctx, &mv_sig);
-            goto precision_fail;
+            intlMathValueFree(context, &mathValueSignature);
+            goto precisionFail;
         }
 
         /* Copy mv for fraction-digit rounding */
-        mv_frac.kind = mv.kind;
-        mv_frac.sign = mv.sign;
-        mv_frac.digits = ctx->Strdup(CString::FromNul(mv.digits, CSTRING_MAX_LEN));
-        if (!mv_frac.digits) {
-            intl_mv_free(ctx, &mv_sig);
-            goto precision_fail;
+        mathValueFrac.kind = mv.kind;
+        mathValueFrac.sign = mv.sign;
+        mathValueFrac.digits = context->Strdup(CString::FromNul(mv.digits, CSTRING_MAX_LEN));
+        if (!mathValueFrac.digits) {
+            intlMathValueFree(context, &mathValueSignature);
+            goto precisionFail;
         }
-        mv_frac.num_digits = mv.num_digits;
-        mv_frac.exponent = mv.exponent;
+        mathValueFrac.num_digits = mv.num_digits;
+        mathValueFrac.exponent = mv.exponent;
 
-        if (intl_mv_round_fraction(ctx, &mv_frac, s->maximumFractionDigits,
+        if (intlMathValueRoundFraction(context, &mathValueFrac, s->maximumFractionDigits,
                                     s->minimumFractionDigits, s->roundingIncrement,
                                     s->roundingMode)) {
-            intl_mv_free(ctx, &mv_sig);
-            intl_mv_free(ctx, &mv_frac);
-            goto precision_fail;
+            intlMathValueFree(context, &mathValueSignature);
+            intlMathValueFree(context, &mathValueFrac);
+            goto precisionFail;
         }
 
         /* RoundingMagnitude for ToRawPrecision: e - p + 1 = exponent + num_digits - maxSD */
-        rm_sig = mv_sig.exponent + mv_sig.num_digits - s->maximumSignificantDigits;
+        rmSignature = mathValueSignature.exponent + mathValueSignature.num_digits - s->maximumSignificantDigits;
         /* RoundingMagnitude for ToRawFixed: -maxFD */
-        rm_frac = -s->maximumFractionDigits;
+        rmFrac = -s->maximumFractionDigits;
 
-        fixed_is_more_precise = (rm_frac < rm_sig);
+        fixedIsMorePrecise = (rmFrac < rmSignature);
 
         if (s->roundingPriority == NF_ROUNDINGPRIORITY_MOREPRECISION)
-            use_frac = fixed_is_more_precise;
+            useFrac = fixedIsMorePrecise;
         else
-            use_frac = !fixed_is_more_precise;
+            useFrac = !fixedIsMorePrecise;
 
-        if (use_frac) {
-            intl_mv_free(ctx, &mv_sig);
-            intl_mv_free(ctx, &mv);
-            mv = mv_frac;
-            strip_trailing_zeros = 1;
+        if (useFrac) {
+            intlMathValueFree(context, &mathValueSignature);
+            intlMathValueFree(context, &mv);
+            mv = mathValueFrac;
+            stripTrailingZeros = 1;
         } else {
-            intl_mv_free(ctx, &mv_frac);
-            intl_mv_free(ctx, &mv);
-            mv = mv_sig;
-            strip_trailing_zeros = 0;
+            intlMathValueFree(context, &mathValueFrac);
+            intlMathValueFree(context, &mv);
+            mv = mathValueSignature;
+            stripTrailingZeros = 0;
         }
-        goto precision_done;
-    precision_fail:
-        intl_mv_free(ctx, &mv);
+        goto precisionDone;
+    precisionFail:
+        intlMathValueFree(context, &mv);
         return JS_EXCEPTION;
-    precision_done:
+    precisionDone:
         ;
     } else {
         /* fraction digits only */
         if (s->notation != NF_NOTATION_SCIENTIFIC && s->notation != NF_NOTATION_ENGINEERING) {
-            if (intl_mv_round_fraction(ctx, &mv, s->maximumFractionDigits,
+            if (intlMathValueRoundFraction(context, &mv, s->maximumFractionDigits,
                                         s->minimumFractionDigits, s->roundingIncrement,
                                         s->roundingMode)) {
-                intl_mv_free(ctx, &mv);
+                intlMathValueFree(context, &mv);
                 return JS_EXCEPTION;
             }
         }
@@ -2972,389 +2972,389 @@ static JSValue js_numberformat_format_internal2(JSContext *ctx, JSNumberFormatDa
 
     /* For scientific/engineering notation, round mantissa to desired significant digits */
     if (s->notation == NF_NOTATION_SCIENTIFIC || s->notation == NF_NOTATION_ENGINEERING) {
-        int total_exp = (int)(mv.exponent + mv.num_digits - 1);
-        int eng_exp;
-        int digits_before;
-        int desired_sig_digits;
+        int totalExp = (int)(mv.exponent + mv.num_digits - 1);
+        int engExp;
+        int digitsBefore;
+        int desiredSignatureDigits;
 
         if (s->notation == NF_NOTATION_ENGINEERING) {
-            if (total_exp >= 0) {
-                eng_exp = (total_exp / 3) * 3;
+            if (totalExp >= 0) {
+                engExp = (totalExp / 3) * 3;
             } else {
-                eng_exp = ((total_exp - 2) / 3) * 3;
+                engExp = ((totalExp - 2) / 3) * 3;
             }
-            digits_before = total_exp - eng_exp + 1;
+            digitsBefore = totalExp - engExp + 1;
         } else {
-            digits_before = 1;
+            digitsBefore = 1;
         }
 
         if (s->hasMaximumSignificantDigits || s->hasMinimumSignificantDigits) {
-            desired_sig_digits = s->maximumSignificantDigits;
+            desiredSignatureDigits = s->maximumSignificantDigits;
         } else {
-            desired_sig_digits = digits_before + s->maximumFractionDigits;
+            desiredSignatureDigits = digitsBefore + s->maximumFractionDigits;
         }
 
-        if (desired_sig_digits > 0 && desired_sig_digits < 100) {
-            if (intl_mv_round_significant(ctx, &mv, desired_sig_digits,
+        if (desiredSignatureDigits > 0 && desiredSignatureDigits < 100) {
+            if (intlMathValueRoundSignificant(context, &mv, desiredSignatureDigits,
                                            s->minimumSignificantDigits,
                                            s->roundingMode)) {
-                intl_mv_free(ctx, &mv);
+                intlMathValueFree(context, &mv);
                 return JS_EXCEPTION;
             }
         }
         /* Re-check zero after re-rounding */
         is_zero = (mv.num_digits == 1 && mv.digits[0] == '0');
-        ret = intl_mv_format_scientific(ctx, &mv, s, ldata,
+        returnValue = intlMathValueFormatScientific(context, &mv, s, ldata,
                                          s->notation == NF_NOTATION_ENGINEERING,
                                          parts);
-        intl_mv_free(ctx, &mv);
-        return ret;
+        intlMathValueFree(context, &mv);
+        return returnValue;
     }
 
     if (s->notation == NF_NOTATION_COMPACT) {
-        ret = intl_mv_format_compact(ctx, &mv, s, ldata, parts);
-        intl_mv_free(ctx, &mv);
-        return ret;
+        returnValue = intlMathValueFormatCompact(context, &mv, s, ldata, parts);
+        intlMathValueFree(context, &mv);
+        return returnValue;
     }
 
     if (s->style == NF_STYLE_UNIT && s->unit) {
-        ret = intl_mv_format_unit(ctx, &mv, s, ldata, parts);
-        intl_mv_free(ctx, &mv);
-        return ret;
+        returnValue = intlMathValueFormatUnit(context, &mv, s, ldata, parts);
+        intlMathValueFree(context, &mv);
+        return returnValue;
     }
 
     /* Format using intl_mv_format_standard */
-    ret = intl_mv_format_standard(ctx, &mv, s, ldata, strip_trailing_zeros, parts);
-    intl_mv_free(ctx, &mv);
-    return ret;
+    returnValue = intlMathValueFormatStandard(context, &mv, s, ldata, stripTrailingZeros, parts);
+    intlMathValueFree(context, &mv);
+    return returnValue;
 }
 
-static JSValue js_numberformat_format_internal(JSContext *ctx, JSNumberFormatData *s,
-                                                int argc, JSValueConst *argv)
+static JSValue jsNumberformatFormatInternal(JSContext *context, JSNumberFormatData *s,
+                                                int argumentCount, JSValueConst *argumentValues)
 {
-    return js_numberformat_format_internal2(ctx, s, argc, argv, NULL);
+    return jsNumberformatFormatInternal2(context, s, argumentCount, argumentValues, NULL);
 }
 
 /* Number format function - called via JS_NewCFunctionData */
-static JSValue js_numberformat_bound_format(JSContext *ctx, JSValueConst this_val,
-                                             int argc, JSValueConst *argv,
-                                             int magic, JSValue *func_data)
+static JSValue jsNumberformatBoundFormat(JSContext *context, JSValueConst thisValue,
+                                             int argumentCount, JSValueConst *argumentValues,
+                                             int magic, JSValue *functionData)
 {
-    (void)this_val;
+    (void)thisValue;
     (void)magic;
-    JSNumberFormatData *s = (JSNumberFormatData*)ctx->GetOpaque2(func_data[0], js_numberformat_class_id);
+    JSNumberFormatData *s = (JSNumberFormatData*)context->GetOpaque2(functionData[0], jsNumberformatClassId);
     if (!s)
         return JS_EXCEPTION;
-    return js_numberformat_format_internal(ctx, s, argc, argv);
+    return jsNumberformatFormatInternal(context, s, argumentCount, argumentValues);
 }
 
 /* getter for Intl.NumberFormat.prototype.format */
-static JSValue js_numberformat_get_format(JSContext *ctx, JSValueConst this_val)
+static JSValue jsNumberformatGetFormat(JSContext *context, JSValueConst thisValue)
 {
     JSValue bound;
     JSNumberFormatData *s;
-    JSValue unwrapped = js_numberformat_unwrap(ctx, this_val);
+    JSValue unwrapped = jsNumberformatUnwrap(context, thisValue);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    s = (JSNumberFormatData*)ctx->GetOpaque2(unwrapped, js_numberformat_class_id);
+    s = (JSNumberFormatData*)context->GetOpaque2(unwrapped, jsNumberformatClassId);
     if (!s) {
-        ctx->FreeValue(unwrapped);
+        context->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
 
     /* Check cached bound function */
-    bound = ctx->GetPropertyStr(unwrapped, CSTR("__boundFormat__"));
-    if (!JS_IsUndefined(bound) && JS_IsFunction(ctx, bound)) {
-        ctx->FreeValue(unwrapped);
+    bound = context->GetPropertyStr(unwrapped, CSTR("__boundFormat__"));
+    if (!JS_IsUndefined(bound) && JS_IsFunction(context, bound)) {
+        context->FreeValue(unwrapped);
         return bound;
     }
-    ctx->FreeValue(bound);
+    context->FreeValue(bound);
 
     /* Create bound function using func_data to store the instance */
     {
         JSValue data[1];
-        JSValue ret;
+        JSValue returnValue;
         data[0] = unwrapped;
-        bound = ctx->NewCFunctionData(js_numberformat_bound_format, 1, 0, 1, data);
+        bound = context->NewCFunctionData(jsNumberformatBoundFormat, 1, 0, 1, data);
         if (JS_IsException(bound)) {
-            ctx->FreeValue(unwrapped);
+            context->FreeValue(unwrapped);
             return bound;
         }
         /* Cache it */
-        ctx->SetPropertyStr(unwrapped, CSTR("__boundFormat__"),
-                          ctx->DupValue(bound));
-        ret = ctx->DupValue(bound);
-        ctx->FreeValue(bound);
-        ctx->FreeValue(unwrapped);
-        return ret;
+        context->SetPropertyStr(unwrapped, CSTR("__boundFormat__"),
+                          context->DupValue(bound));
+        returnValue = context->DupValue(bound);
+        context->FreeValue(bound);
+        context->FreeValue(unwrapped);
+        return returnValue;
     }
 }
 
 /* prototype method: formatToParts */
-static JSValue js_numberformat_formatToParts(JSContext *ctx, JSValueConst this_val,
-                                              int argc, JSValueConst *argv)
+static JSValue js_numberformat_formatToParts(JSContext *context, JSValueConst thisValue,
+                                              int argumentCount, JSValueConst *argumentValues)
 {
     JSValue parts, str;
     JSNumberFormatData *s;
-    JSValue unwrapped = js_numberformat_unwrap(ctx, this_val);
+    JSValue unwrapped = jsNumberformatUnwrap(context, thisValue);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    s = (JSNumberFormatData*)ctx->GetOpaque2(unwrapped, js_numberformat_class_id);
+    s = (JSNumberFormatData*)context->GetOpaque2(unwrapped, jsNumberformatClassId);
     if (!s) {
-        ctx->FreeValue(unwrapped);
+        context->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
 
-    parts = ctx->NewArray();
+    parts = context->NewArray();
     if (JS_IsException(parts)) {
-        ctx->FreeValue(unwrapped);
+        context->FreeValue(unwrapped);
         return parts;
     }
 
-    str = js_numberformat_format_internal2(ctx, s, argc, argv, &parts);
+    str = jsNumberformatFormatInternal2(context, s, argumentCount, argumentValues, &parts);
     if (JS_IsException(str)) {
-        ctx->FreeValue(parts);
-        ctx->FreeValue(unwrapped);
+        context->FreeValue(parts);
+        context->FreeValue(unwrapped);
         return str;
     }
-    ctx->FreeValue(str);
-    ctx->FreeValue(unwrapped);
+    context->FreeValue(str);
+    context->FreeValue(unwrapped);
     return parts;
 }
 
 /* prototype method: formatRange */
-static int js_numberformat_formatRange_validate(JSContext *ctx, int argc, JSValueConst *argv)
+static int js_numberformat_formatRange_validate(JSContext *context, int argumentCount, JSValueConst *argumentValues)
 {
     int i;
     IntlMV mv;
 
-    if (JS_IsUndefined(argv[0]) || JS_IsUndefined(argv[1]))
-        return ctx->ThrowTypeError("start and end must be defined"), -1;
+    if (JS_IsUndefined(argumentValues[0]) || JS_IsUndefined(argumentValues[1]))
+        return context->ThrowTypeError("start and end must be defined"), -1;
 
     for (i = 0; i < 2; i++) {
-        JSValue prim = ctx->ToPrimitive(argv[i], JS_HINT_NUMBER);
+        JSValue prim = context->ToPrimitive(argumentValues[i], JS_HINT_NUMBER);
         if (JS_IsException(prim))
             return -1;
         if (JS_IsSymbol(prim)) {
-            ctx->FreeValue(prim);
-            return ctx->ThrowTypeError("cannot convert symbol to number"), -1;
+            context->FreeValue(prim);
+            return context->ThrowTypeError("cannot convert symbol to number"), -1;
         }
-        ctx->FreeValue(prim);
+        context->FreeValue(prim);
     }
 
     /* Check for NaN per PartitionNumberRangePattern */
     for (i = 0; i < 2; i++) {
-        if (intl_mv_init_from_value(ctx, argv[i], &mv))
+        if (intlMathValueInitializeFromValue(context, argumentValues[i], &mv))
             return -1;
         if (mv.kind == INTL_MV_NAN) {
-            intl_mv_free(ctx, &mv);
-            return ctx->ThrowRangeError("cannot format range with NaN"), -1;
+            intlMathValueFree(context, &mv);
+            return context->ThrowRangeError("cannot format range with NaN"), -1;
         }
-        intl_mv_free(ctx, &mv);
+        intlMathValueFree(context, &mv);
     }
 
     return 0;
 }
 
-static JSValue js_numberformat_formatRangeToParts(JSContext *ctx, JSValueConst this_val,
-                                                   int argc, JSValueConst *argv);
+static JSValue js_numberformat_formatRangeToParts(JSContext *context, JSValueConst thisValue,
+                                                   int argumentCount, JSValueConst *argumentValues);
 
-static JSValue js_numberformat_formatRange(JSContext *ctx, JSValueConst this_val,
-                                            int argc, JSValueConst *argv)
+static JSValue js_numberformat_formatRange(JSContext *context, JSValueConst thisValue,
+                                            int argumentCount, JSValueConst *argumentValues)
 {
     JSNumberFormatData *s;
-    JSValue unwrapped = js_numberformat_unwrap(ctx, this_val);
-    JSValue start_parts = JS_UNDEFINED, end_parts = JS_UNDEFINED;
-    JSValue start_str_val = JS_UNDEFINED, end_str_val = JS_UNDEFINED;
+    JSValue unwrapped = jsNumberformatUnwrap(context, thisValue);
+    JSValue startParts = JS_UNDEFINED, endParts = JS_UNDEFINED;
+    JSValue startStringValue = JS_UNDEFINED, endStringValue = JS_UNDEFINED;
     DynBuf db;
-    int start_len = 0, end_len = 0;
+    int startLength = 0, endLength = 0;
     int i;
     int prefix_len = 0, suffix_len = 0;
-    int share_prefix = 0, share_suffix = 0;
-    const char *start_cstr = NULL, *end_cstr = NULL;
+    int sharePrefix = 0, shareSuffix = 0;
+    const char *startCString = NULL, *endCString = NULL;
     const char *sep;
 
     if (JS_IsException(unwrapped))
         return unwrapped;
-    s = (JSNumberFormatData*)ctx->GetOpaque2(unwrapped, js_numberformat_class_id);
+    s = (JSNumberFormatData*)context->GetOpaque2(unwrapped, jsNumberformatClassId);
     if (!s) {
-        ctx->FreeValue(unwrapped);
+        context->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
-    if (js_numberformat_formatRange_validate(ctx, argc, argv) < 0) {
-        ctx->FreeValue(unwrapped);
+    if (js_numberformat_formatRange_validate(context, argumentCount, argumentValues) < 0) {
+        context->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
 
-    start_parts = ctx->NewArray();
-    if (JS_IsException(start_parts))
-        goto fail_range;
-    end_parts = ctx->NewArray();
-    if (JS_IsException(end_parts))
-        goto fail_range;
+    startParts = context->NewArray();
+    if (JS_IsException(startParts))
+        goto failRange;
+    endParts = context->NewArray();
+    if (JS_IsException(endParts))
+        goto failRange;
 
-    start_str_val = js_numberformat_format_internal2(ctx, s, 1, &argv[0], &start_parts);
-    if (JS_IsException(start_str_val))
-        goto fail_range;
-    end_str_val = js_numberformat_format_internal2(ctx, s, 1, &argv[1], &end_parts);
-    if (JS_IsException(end_str_val))
-        goto fail_range;
+    startStringValue = jsNumberformatFormatInternal2(context, s, 1, &argumentValues[0], &startParts);
+    if (JS_IsException(startStringValue))
+        goto failRange;
+    endStringValue = jsNumberformatFormatInternal2(context, s, 1, &argumentValues[1], &endParts);
+    if (JS_IsException(endStringValue))
+        goto failRange;
 
-    start_cstr = ctx->ToCString(start_str_val);
-    end_cstr = ctx->ToCString(end_str_val);
-    if (!start_cstr || !end_cstr)
-        goto fail_range;
+    startCString = context->ToCString(startStringValue);
+    endCString = context->ToCString(endStringValue);
+    if (!startCString || !endCString)
+        goto failRange;
 
-    if (strcmp(start_cstr, end_cstr) == 0) {
-        js_intl_dbuf_init(ctx, &db);
-        dbuf_putstr(&db, "~");
-        dbuf_putstr(&db, start_cstr);
-        dbuf_putc(&db, '\0');
-        if (dbuf_error(&db))
-            goto fail_range;
+    if (strcmp(startCString, endCString) == 0) {
+        jsIntlDynamicBufferInitialize(context, &db);
+        dynamicBufferPutstr(&db, "~");
+        dynamicBufferPutstr(&db, startCString);
+        dynamicBufferPutc(&db, '\0');
+        if (dynamicBufferError(&db))
+            goto failRange;
         {
-            JSValue ret = ctx->NewString(CString::FromNul((const char *)db.buf, db.size));
-            dbuf_free(&db);
-            ctx->FreeCString(start_cstr);
-            ctx->FreeCString(end_cstr);
-            ctx->FreeValue(start_str_val);
-            ctx->FreeValue(end_str_val);
-            ctx->FreeValue(start_parts);
-            ctx->FreeValue(end_parts);
-            ctx->FreeValue(unwrapped);
-            return ret;
+            JSValue returnValue = context->NewString(CString::FromNul((const char *)db.buffer, db.size));
+            dynamicBufferFree(&db);
+            context->FreeCString(startCString);
+            context->FreeCString(endCString);
+            context->FreeValue(startStringValue);
+            context->FreeValue(endStringValue);
+            context->FreeValue(startParts);
+            context->FreeValue(endParts);
+            context->FreeValue(unwrapped);
+            return returnValue;
         }
     }
 
     {
-        JSValue len_val = ctx->GetPropertyStr(start_parts, CSTR("length"));
-        if (!JS_IsException(len_val)) {
+        JSValue lengthValue = context->GetPropertyStr(startParts, CSTR("length"));
+        if (!JS_IsException(lengthValue)) {
             int64_t v;
-            if (ctx->ToInt64(&v, len_val) == 0)
-                start_len = (int)v;
-            ctx->FreeValue(len_val);
+            if (context->ToInt64(&v, lengthValue) == 0)
+                startLength = (int)v;
+            context->FreeValue(lengthValue);
         }
     }
     {
-        JSValue len_val = ctx->GetPropertyStr(end_parts, CSTR("length"));
-        if (!JS_IsException(len_val)) {
+        JSValue lengthValue = context->GetPropertyStr(endParts, CSTR("length"));
+        if (!JS_IsException(lengthValue)) {
             int64_t v;
-            if (ctx->ToInt64(&v, len_val) == 0)
-                end_len = (int)v;
-            ctx->FreeValue(len_val);
+            if (context->ToInt64(&v, lengthValue) == 0)
+                endLength = (int)v;
+            context->FreeValue(lengthValue);
         }
     }
 
-    for (i = 0; i < start_len && i < end_len; i++) {
-        JSValue sp = ctx->GetPropertyUint32(start_parts, (uint32_t)i);
-        JSValue ep = ctx->GetPropertyUint32(end_parts, (uint32_t)i);
+    for (i = 0; i < startLength && i < endLength; i++) {
+        JSValue stackPointer = context->GetPropertyUint32(startParts, (uint32_t)i);
+        JSValue ep = context->GetPropertyUint32(endParts, (uint32_t)i);
         int eq = 0;
-        if (!JS_IsException(sp) && !JS_IsException(ep)) {
-            JSValue st = ctx->GetPropertyStr(sp, CSTR("type"));
-            JSValue et = ctx->GetPropertyStr(ep, CSTR("type"));
-            JSValue sv = ctx->GetPropertyStr(sp, CSTR("value"));
-            JSValue ev = ctx->GetPropertyStr(ep, CSTR("value"));
+        if (!JS_IsException(stackPointer) && !JS_IsException(ep)) {
+            JSValue st = context->GetPropertyStr(stackPointer, CSTR("type"));
+            JSValue et = context->GetPropertyStr(ep, CSTR("type"));
+            JSValue sv = context->GetPropertyStr(stackPointer, CSTR("value"));
+            JSValue ev = context->GetPropertyStr(ep, CSTR("value"));
             if (!JS_IsException(st) && !JS_IsException(et) &&
                 !JS_IsException(sv) && !JS_IsException(ev)) {
-                const char *sct = ctx->ToCString(st);
-                const char *ect = ctx->ToCString(et);
-                const char *scv = ctx->ToCString(sv);
-                const char *ecv = ctx->ToCString(ev);
+                const char *sct = context->ToCString(st);
+                const char *ect = context->ToCString(et);
+                const char *scv = context->ToCString(sv);
+                const char *ecv = context->ToCString(ev);
                 if (sct && ect && scv && ecv) {
                     if (!strcmp(sct, ect) && !strcmp(scv, ecv))
                         eq = 1;
                 }
-                ctx->FreeCString(sct);
-                ctx->FreeCString(ect);
-                ctx->FreeCString(scv);
-                ctx->FreeCString(ecv);
+                context->FreeCString(sct);
+                context->FreeCString(ect);
+                context->FreeCString(scv);
+                context->FreeCString(ecv);
             }
-            ctx->FreeValue(st);
-            ctx->FreeValue(et);
-            ctx->FreeValue(sv);
-            ctx->FreeValue(ev);
+            context->FreeValue(st);
+            context->FreeValue(et);
+            context->FreeValue(sv);
+            context->FreeValue(ev);
         }
-        ctx->FreeValue(sp);
-        ctx->FreeValue(ep);
+        context->FreeValue(stackPointer);
+        context->FreeValue(ep);
         if (!eq)
             break;
         prefix_len++;
     }
 
-    for (i = 0; i < start_len - prefix_len && i < end_len - prefix_len; i++) {
-        JSValue sp = ctx->GetPropertyUint32(start_parts, (uint32_t)(start_len - 1 - i));
-        JSValue ep = ctx->GetPropertyUint32(end_parts, (uint32_t)(end_len - 1 - i));
+    for (i = 0; i < startLength - prefix_len && i < endLength - prefix_len; i++) {
+        JSValue stackPointer = context->GetPropertyUint32(startParts, (uint32_t)(startLength - 1 - i));
+        JSValue ep = context->GetPropertyUint32(endParts, (uint32_t)(endLength - 1 - i));
         int eq = 0;
-        if (!JS_IsException(sp) && !JS_IsException(ep)) {
-            JSValue st = ctx->GetPropertyStr(sp, CSTR("type"));
-            JSValue et = ctx->GetPropertyStr(ep, CSTR("type"));
-            JSValue sv = ctx->GetPropertyStr(sp, CSTR("value"));
-            JSValue ev = ctx->GetPropertyStr(ep, CSTR("value"));
+        if (!JS_IsException(stackPointer) && !JS_IsException(ep)) {
+            JSValue st = context->GetPropertyStr(stackPointer, CSTR("type"));
+            JSValue et = context->GetPropertyStr(ep, CSTR("type"));
+            JSValue sv = context->GetPropertyStr(stackPointer, CSTR("value"));
+            JSValue ev = context->GetPropertyStr(ep, CSTR("value"));
             if (!JS_IsException(st) && !JS_IsException(et) &&
                 !JS_IsException(sv) && !JS_IsException(ev)) {
-                const char *sct = ctx->ToCString(st);
-                const char *ect = ctx->ToCString(et);
-                const char *scv = ctx->ToCString(sv);
-                const char *ecv = ctx->ToCString(ev);
+                const char *sct = context->ToCString(st);
+                const char *ect = context->ToCString(et);
+                const char *scv = context->ToCString(sv);
+                const char *ecv = context->ToCString(ev);
                 if (sct && ect && scv && ecv) {
                     if (!strcmp(sct, ect) && !strcmp(scv, ecv))
                         eq = 1;
                 }
-                ctx->FreeCString(sct);
-                ctx->FreeCString(ect);
-                ctx->FreeCString(scv);
-                ctx->FreeCString(ecv);
+                context->FreeCString(sct);
+                context->FreeCString(ect);
+                context->FreeCString(scv);
+                context->FreeCString(ecv);
             }
-            ctx->FreeValue(st);
-            ctx->FreeValue(et);
-            ctx->FreeValue(sv);
-            ctx->FreeValue(ev);
+            context->FreeValue(st);
+            context->FreeValue(et);
+            context->FreeValue(sv);
+            context->FreeValue(ev);
         }
-        ctx->FreeValue(sp);
-        ctx->FreeValue(ep);
+        context->FreeValue(stackPointer);
+        context->FreeValue(ep);
         if (!eq)
             break;
         suffix_len++;
     }
 
     for (i = 0; i < prefix_len; i++) {
-        JSValue sp = ctx->GetPropertyUint32(start_parts, (uint32_t)i);
-        if (!JS_IsException(sp)) {
-            JSValue st = ctx->GetPropertyStr(sp, CSTR("type"));
+        JSValue stackPointer = context->GetPropertyUint32(startParts, (uint32_t)i);
+        if (!JS_IsException(stackPointer)) {
+            JSValue st = context->GetPropertyStr(stackPointer, CSTR("type"));
             if (!JS_IsException(st)) {
-                const char *sct = ctx->ToCString(st);
+                const char *sct = context->ToCString(st);
                 if (sct) {
                     if (!strcmp(sct, "plusSign") || !strcmp(sct, "minusSign"))
-                        share_prefix = 1;
+                        sharePrefix = 1;
                 }
-                ctx->FreeCString(sct);
+                context->FreeCString(sct);
             }
-            ctx->FreeValue(st);
+            context->FreeValue(st);
         }
-        ctx->FreeValue(sp);
+        context->FreeValue(stackPointer);
     }
 
     for (i = 0; i < suffix_len; i++) {
-        JSValue sp = ctx->GetPropertyUint32(start_parts, (uint32_t)(start_len - suffix_len + i));
-        if (!JS_IsException(sp)) {
-            JSValue st = ctx->GetPropertyStr(sp, CSTR("type"));
+        JSValue stackPointer = context->GetPropertyUint32(startParts, (uint32_t)(startLength - suffix_len + i));
+        if (!JS_IsException(stackPointer)) {
+            JSValue st = context->GetPropertyStr(stackPointer, CSTR("type"));
             if (!JS_IsException(st)) {
-                const char *sct = ctx->ToCString(st);
+                const char *sct = context->ToCString(st);
                 if (sct) {
                     if (!strcmp(sct, "currency") || !strcmp(sct, "percentSign") || !strcmp(sct, "unit"))
-                        share_suffix = 1;
+                        shareSuffix = 1;
                 }
-                ctx->FreeCString(sct);
+                context->FreeCString(sct);
             }
-            ctx->FreeValue(st);
+            context->FreeValue(st);
         }
-        ctx->FreeValue(sp);
+        context->FreeValue(stackPointer);
     }
 
     if (strstart(s->locale, "pt", NULL) || strstart(s->locale, "pt-", NULL)) {
         sep = " - ";
     } else {
-        if (share_prefix || share_suffix) {
+        if (sharePrefix || shareSuffix) {
             sep = "\u2013";
         } else {
             if (s->style == NF_STYLE_CURRENCY || s->style == NF_STYLE_UNIT || s->style == NF_STYLE_PERCENT) {
@@ -3365,482 +3365,482 @@ static JSValue js_numberformat_formatRange(JSContext *ctx, JSValueConst this_val
         }
     }
 
-    js_intl_dbuf_init(ctx, &db);
+    jsIntlDynamicBufferInitialize(context, &db);
 
     for (i = 0; i < prefix_len; i++) {
-        if (share_prefix) {
-            JSValue sp = ctx->GetPropertyUint32(start_parts, (uint32_t)i);
-            if (!JS_IsException(sp)) {
-                JSValue sv = ctx->GetPropertyStr(sp, CSTR("value"));
+        if (sharePrefix) {
+            JSValue stackPointer = context->GetPropertyUint32(startParts, (uint32_t)i);
+            if (!JS_IsException(stackPointer)) {
+                JSValue sv = context->GetPropertyStr(stackPointer, CSTR("value"));
                 if (!JS_IsException(sv)) {
-                    const char *scv = ctx->ToCString(sv);
+                    const char *scv = context->ToCString(sv);
                     if (scv)
-                        dbuf_putstr(&db, scv);
-                    ctx->FreeCString(scv);
+                        dynamicBufferPutstr(&db, scv);
+                    context->FreeCString(scv);
                 }
-                ctx->FreeValue(sv);
+                context->FreeValue(sv);
             }
-            ctx->FreeValue(sp);
+            context->FreeValue(stackPointer);
         }
     }
 
-    for (i = share_prefix ? prefix_len : 0; i < start_len - (share_suffix ? suffix_len : 0); i++) {
-        JSValue sp = ctx->GetPropertyUint32(start_parts, (uint32_t)i);
-        if (!JS_IsException(sp)) {
-            JSValue sv = ctx->GetPropertyStr(sp, CSTR("value"));
+    for (i = sharePrefix ? prefix_len : 0; i < startLength - (shareSuffix ? suffix_len : 0); i++) {
+        JSValue stackPointer = context->GetPropertyUint32(startParts, (uint32_t)i);
+        if (!JS_IsException(stackPointer)) {
+            JSValue sv = context->GetPropertyStr(stackPointer, CSTR("value"));
             if (!JS_IsException(sv)) {
-                const char *scv = ctx->ToCString(sv);
+                const char *scv = context->ToCString(sv);
                 if (scv)
-                    dbuf_putstr(&db, scv);
-                ctx->FreeCString(scv);
+                    dynamicBufferPutstr(&db, scv);
+                context->FreeCString(scv);
             }
-            ctx->FreeValue(sv);
+            context->FreeValue(sv);
         }
-        ctx->FreeValue(sp);
+        context->FreeValue(stackPointer);
     }
 
-    dbuf_putstr(&db, sep);
+    dynamicBufferPutstr(&db, sep);
 
-    for (i = share_prefix ? prefix_len : 0; i < end_len - (share_suffix ? suffix_len : 0); i++) {
-        JSValue ep = ctx->GetPropertyUint32(end_parts, (uint32_t)i);
+    for (i = sharePrefix ? prefix_len : 0; i < endLength - (shareSuffix ? suffix_len : 0); i++) {
+        JSValue ep = context->GetPropertyUint32(endParts, (uint32_t)i);
         if (!JS_IsException(ep)) {
-            JSValue ev = ctx->GetPropertyStr(ep, CSTR("value"));
+            JSValue ev = context->GetPropertyStr(ep, CSTR("value"));
             if (!JS_IsException(ev)) {
-                const char *ecv = ctx->ToCString(ev);
+                const char *ecv = context->ToCString(ev);
                 if (ecv)
-                    dbuf_putstr(&db, ecv);
-                ctx->FreeCString(ecv);
+                    dynamicBufferPutstr(&db, ecv);
+                context->FreeCString(ecv);
             }
-            ctx->FreeValue(ev);
+            context->FreeValue(ev);
         }
-        ctx->FreeValue(ep);
+        context->FreeValue(ep);
     }
 
     for (i = 0; i < suffix_len; i++) {
-        if (share_suffix) {
-            JSValue sp = ctx->GetPropertyUint32(start_parts, (uint32_t)(start_len - suffix_len + i));
-            if (!JS_IsException(sp)) {
-                JSValue sv = ctx->GetPropertyStr(sp, CSTR("value"));
+        if (shareSuffix) {
+            JSValue stackPointer = context->GetPropertyUint32(startParts, (uint32_t)(startLength - suffix_len + i));
+            if (!JS_IsException(stackPointer)) {
+                JSValue sv = context->GetPropertyStr(stackPointer, CSTR("value"));
                 if (!JS_IsException(sv)) {
-                    const char *scv = ctx->ToCString(sv);
+                    const char *scv = context->ToCString(sv);
                     if (scv)
-                        dbuf_putstr(&db, scv);
-                    ctx->FreeCString(scv);
+                        dynamicBufferPutstr(&db, scv);
+                    context->FreeCString(scv);
                 }
-                ctx->FreeValue(sv);
+                context->FreeValue(sv);
             }
-            ctx->FreeValue(sp);
+            context->FreeValue(stackPointer);
         }
     }
 
-    dbuf_putc(&db, '\0');
-    if (dbuf_error(&db)) {
-        dbuf_free(&db);
-        goto fail_range;
+    dynamicBufferPutc(&db, '\0');
+    if (dynamicBufferError(&db)) {
+        dynamicBufferFree(&db);
+        goto failRange;
     }
     {
-        JSValue ret = ctx->NewString(CString::FromNul((const char *)db.buf, db.size));
-        dbuf_free(&db);
-        ctx->FreeCString(start_cstr);
-        ctx->FreeCString(end_cstr);
-        ctx->FreeValue(start_str_val);
-        ctx->FreeValue(end_str_val);
-        ctx->FreeValue(start_parts);
-        ctx->FreeValue(end_parts);
-        ctx->FreeValue(unwrapped);
-        return ret;
+        JSValue returnValue = context->NewString(CString::FromNul((const char *)db.buffer, db.size));
+        dynamicBufferFree(&db);
+        context->FreeCString(startCString);
+        context->FreeCString(endCString);
+        context->FreeValue(startStringValue);
+        context->FreeValue(endStringValue);
+        context->FreeValue(startParts);
+        context->FreeValue(endParts);
+        context->FreeValue(unwrapped);
+        return returnValue;
     }
 
-fail_range:
-    ctx->FreeCString(start_cstr);
-    ctx->FreeCString(end_cstr);
-    ctx->FreeValue(start_str_val);
-    ctx->FreeValue(end_str_val);
-    ctx->FreeValue(start_parts);
-    ctx->FreeValue(end_parts);
-    ctx->FreeValue(unwrapped);
+failRange:
+    context->FreeCString(startCString);
+    context->FreeCString(endCString);
+    context->FreeValue(startStringValue);
+    context->FreeValue(endStringValue);
+    context->FreeValue(startParts);
+    context->FreeValue(endParts);
+    context->FreeValue(unwrapped);
     return JS_EXCEPTION;
 }
 
 /* prototype method: formatRangeToParts */
-static JSValue js_numberformat_formatRangeToParts(JSContext *ctx, JSValueConst this_val,
-                                                   int argc, JSValueConst *argv)
+static JSValue js_numberformat_formatRangeToParts(JSContext *context, JSValueConst thisValue,
+                                                   int argumentCount, JSValueConst *argumentValues)
 {
     JSNumberFormatData *s;
-    JSValue unwrapped = js_numberformat_unwrap(ctx, this_val);
-    JSValue start_parts = JS_UNDEFINED, end_parts = JS_UNDEFINED, result = JS_EXCEPTION;
-    int start_len = 0, end_len = 0;
+    JSValue unwrapped = jsNumberformatUnwrap(context, thisValue);
+    JSValue startParts = JS_UNDEFINED, endParts = JS_UNDEFINED, result = JS_EXCEPTION;
+    int startLength = 0, endLength = 0;
     int i;
-    int all_equal = 1;
+    int allEqual = 1;
 
     if (JS_IsException(unwrapped))
         return unwrapped;
-    s = (JSNumberFormatData*)ctx->GetOpaque2(unwrapped, js_numberformat_class_id);
+    s = (JSNumberFormatData*)context->GetOpaque2(unwrapped, jsNumberformatClassId);
     if (!s) {
-        ctx->FreeValue(unwrapped);
+        context->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
-    if (js_numberformat_formatRange_validate(ctx, argc, argv) < 0) {
-        ctx->FreeValue(unwrapped);
+    if (js_numberformat_formatRange_validate(context, argumentCount, argumentValues) < 0) {
+        context->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
 
-    start_parts = ctx->NewArray();
-    if (JS_IsException(start_parts))
-        goto fail_parts;
-    end_parts = ctx->NewArray();
-    if (JS_IsException(end_parts))
-        goto fail_parts;
+    startParts = context->NewArray();
+    if (JS_IsException(startParts))
+        goto failParts;
+    endParts = context->NewArray();
+    if (JS_IsException(endParts))
+        goto failParts;
 
     {
-        JSValue str1 = js_numberformat_format_internal2(ctx, s, 1, &argv[0], &start_parts);
+        JSValue str1 = jsNumberformatFormatInternal2(context, s, 1, &argumentValues[0], &startParts);
         if (JS_IsException(str1))
-            goto fail_parts;
-        ctx->FreeValue(str1);
+            goto failParts;
+        context->FreeValue(str1);
     }
     {
-        JSValue str2 = js_numberformat_format_internal2(ctx, s, 1, &argv[1], &end_parts);
+        JSValue str2 = jsNumberformatFormatInternal2(context, s, 1, &argumentValues[1], &endParts);
         if (JS_IsException(str2))
-            goto fail_parts;
-        ctx->FreeValue(str2);
+            goto failParts;
+        context->FreeValue(str2);
     }
 
     {
-        JSValue len_val = ctx->GetPropertyStr(start_parts, CSTR("length"));
-        if (!JS_IsException(len_val)) {
+        JSValue lengthValue = context->GetPropertyStr(startParts, CSTR("length"));
+        if (!JS_IsException(lengthValue)) {
             int64_t v;
-            if (ctx->ToInt64(&v, len_val) == 0)
-                start_len = (int)v;
-            ctx->FreeValue(len_val);
+            if (context->ToInt64(&v, lengthValue) == 0)
+                startLength = (int)v;
+            context->FreeValue(lengthValue);
         }
     }
     {
-        JSValue len_val = ctx->GetPropertyStr(end_parts, CSTR("length"));
-        if (!JS_IsException(len_val)) {
+        JSValue lengthValue = context->GetPropertyStr(endParts, CSTR("length"));
+        if (!JS_IsException(lengthValue)) {
             int64_t v;
-            if (ctx->ToInt64(&v, len_val) == 0)
-                end_len = (int)v;
-            ctx->FreeValue(len_val);
+            if (context->ToInt64(&v, lengthValue) == 0)
+                endLength = (int)v;
+            context->FreeValue(lengthValue);
         }
     }
 
-    if (start_len != end_len)
-        all_equal = 0;
+    if (startLength != endLength)
+        allEqual = 0;
     else {
-        for (i = 0; i < start_len; i++) {
-            JSValue sp = ctx->GetPropertyUint32(start_parts, (uint32_t)i);
-            JSValue ep = ctx->GetPropertyUint32(end_parts, (uint32_t)i);
+        for (i = 0; i < startLength; i++) {
+            JSValue stackPointer = context->GetPropertyUint32(startParts, (uint32_t)i);
+            JSValue ep = context->GetPropertyUint32(endParts, (uint32_t)i);
             int eq = 0;
-            if (!JS_IsException(sp) && !JS_IsException(ep)) {
-                JSValue st = ctx->GetPropertyStr(sp, CSTR("type"));
-                JSValue et = ctx->GetPropertyStr(ep, CSTR("type"));
-                JSValue sv = ctx->GetPropertyStr(sp, CSTR("value"));
-                JSValue ev = ctx->GetPropertyStr(ep, CSTR("value"));
+            if (!JS_IsException(stackPointer) && !JS_IsException(ep)) {
+                JSValue st = context->GetPropertyStr(stackPointer, CSTR("type"));
+                JSValue et = context->GetPropertyStr(ep, CSTR("type"));
+                JSValue sv = context->GetPropertyStr(stackPointer, CSTR("value"));
+                JSValue ev = context->GetPropertyStr(ep, CSTR("value"));
                 if (!JS_IsException(st) && !JS_IsException(et) &&
                     !JS_IsException(sv) && !JS_IsException(ev)) {
-                    const char *sct = ctx->ToCString(st);
-                    const char *ect = ctx->ToCString(et);
-                    const char *scv = ctx->ToCString(sv);
-                    const char *ecv = ctx->ToCString(ev);
+                    const char *sct = context->ToCString(st);
+                    const char *ect = context->ToCString(et);
+                    const char *scv = context->ToCString(sv);
+                    const char *ecv = context->ToCString(ev);
                     if (sct && ect && scv && ecv) {
                         if (!strcmp(sct, ect) && !strcmp(scv, ecv))
                             eq = 1;
                     }
-                    ctx->FreeCString(sct);
-                    ctx->FreeCString(ect);
-                    ctx->FreeCString(scv);
-                    ctx->FreeCString(ecv);
+                    context->FreeCString(sct);
+                    context->FreeCString(ect);
+                    context->FreeCString(scv);
+                    context->FreeCString(ecv);
                 }
-                ctx->FreeValue(st);
-                ctx->FreeValue(et);
-                ctx->FreeValue(sv);
-                ctx->FreeValue(ev);
+                context->FreeValue(st);
+                context->FreeValue(et);
+                context->FreeValue(sv);
+                context->FreeValue(ev);
             }
-            ctx->FreeValue(sp);
-            ctx->FreeValue(ep);
+            context->FreeValue(stackPointer);
+            context->FreeValue(ep);
             if (!eq) {
-                all_equal = 0;
+                allEqual = 0;
                 break;
             }
         }
     }
 
-    result = ctx->NewArray();
+    result = context->NewArray();
     if (JS_IsException(result))
-        goto fail_parts;
+        goto failParts;
 
-    if (all_equal && start_len > 0) {
-        JSValue part = ctx->NewObject();
+    if (allEqual && startLength > 0) {
+        JSValue part = context->NewObject();
         if (JS_IsException(part))
-            goto fail_parts;
-        ctx->DefinePropertyValueStr(part, CSTR("type"), ctx->NewString(CSTR("approximatelySign")), JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(part, CSTR("value"), ctx->NewString(CSTR("~")), JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(part, CSTR("source"), ctx->NewString(CSTR("shared")), JS_PROP_C_W_E);
-        ctx->DefinePropertyValueUint32(result, (uint32_t)0, part, JS_PROP_C_W_E);
+            goto failParts;
+        context->DefinePropertyValueStr(part, CSTR("type"), context->NewString(CSTR("approximatelySign")), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(part, CSTR("value"), context->NewString(CSTR("~")), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(part, CSTR("source"), context->NewString(CSTR("shared")), JS_PROP_C_W_E);
+        context->DefinePropertyValueUint32(result, (uint32_t)0, part, JS_PROP_C_W_E);
 
-        for (i = 0; i < start_len; i++) {
-            JSValue sp = ctx->GetPropertyUint32(start_parts, (uint32_t)i);
-            JSValue type_val = ctx->GetPropertyStr(sp, CSTR("type"));
-            JSValue value_val = ctx->GetPropertyStr(sp, CSTR("value"));
-            JSValue part2 = ctx->NewObject();
+        for (i = 0; i < startLength; i++) {
+            JSValue stackPointer = context->GetPropertyUint32(startParts, (uint32_t)i);
+            JSValue typeValue = context->GetPropertyStr(stackPointer, CSTR("type"));
+            JSValue valueValue = context->GetPropertyStr(stackPointer, CSTR("value"));
+            JSValue part2 = context->NewObject();
             if (JS_IsException(part2)) {
-                ctx->FreeValue(type_val);
-                ctx->FreeValue(value_val);
-                ctx->FreeValue(sp);
-                goto fail_parts;
+                context->FreeValue(typeValue);
+                context->FreeValue(valueValue);
+                context->FreeValue(stackPointer);
+                goto failParts;
             }
-            ctx->DefinePropertyValueStr(part2, CSTR("type"), type_val, JS_PROP_C_W_E);
-            ctx->DefinePropertyValueStr(part2, CSTR("value"), value_val, JS_PROP_C_W_E);
-            ctx->DefinePropertyValueStr(part2, CSTR("source"), ctx->NewString(CSTR("shared")), JS_PROP_C_W_E);
-            ctx->DefinePropertyValueUint32(result, (uint32_t)(i + 1), part2, JS_PROP_C_W_E);
-            ctx->FreeValue(sp);
+            context->DefinePropertyValueStr(part2, CSTR("type"), typeValue, JS_PROP_C_W_E);
+            context->DefinePropertyValueStr(part2, CSTR("value"), valueValue, JS_PROP_C_W_E);
+            context->DefinePropertyValueStr(part2, CSTR("source"), context->NewString(CSTR("shared")), JS_PROP_C_W_E);
+            context->DefinePropertyValueUint32(result, (uint32_t)(i + 1), part2, JS_PROP_C_W_E);
+            context->FreeValue(stackPointer);
         }
     } else {
-        for (i = 0; i < start_len; i++) {
-            JSValue sp = ctx->GetPropertyUint32(start_parts, (uint32_t)i);
-            JSValue type_val = ctx->GetPropertyStr(sp, CSTR("type"));
-            JSValue value_val = ctx->GetPropertyStr(sp, CSTR("value"));
-            JSValue part2 = ctx->NewObject();
+        for (i = 0; i < startLength; i++) {
+            JSValue stackPointer = context->GetPropertyUint32(startParts, (uint32_t)i);
+            JSValue typeValue = context->GetPropertyStr(stackPointer, CSTR("type"));
+            JSValue valueValue = context->GetPropertyStr(stackPointer, CSTR("value"));
+            JSValue part2 = context->NewObject();
             if (JS_IsException(part2)) {
-                ctx->FreeValue(type_val);
-                ctx->FreeValue(value_val);
-                ctx->FreeValue(sp);
-                goto fail_parts;
+                context->FreeValue(typeValue);
+                context->FreeValue(valueValue);
+                context->FreeValue(stackPointer);
+                goto failParts;
             }
-            ctx->DefinePropertyValueStr(part2, CSTR("type"), type_val, JS_PROP_C_W_E);
-            ctx->DefinePropertyValueStr(part2, CSTR("value"), value_val, JS_PROP_C_W_E);
-            ctx->DefinePropertyValueStr(part2, CSTR("source"), ctx->NewString(CSTR("startRange")), JS_PROP_C_W_E);
-            ctx->DefinePropertyValueUint32(result, (uint32_t)i, part2, JS_PROP_C_W_E);
-            ctx->FreeValue(sp);
+            context->DefinePropertyValueStr(part2, CSTR("type"), typeValue, JS_PROP_C_W_E);
+            context->DefinePropertyValueStr(part2, CSTR("value"), valueValue, JS_PROP_C_W_E);
+            context->DefinePropertyValueStr(part2, CSTR("source"), context->NewString(CSTR("startRange")), JS_PROP_C_W_E);
+            context->DefinePropertyValueUint32(result, (uint32_t)i, part2, JS_PROP_C_W_E);
+            context->FreeValue(stackPointer);
         }
 
         {
-            JSValue sep_part = ctx->NewObject();
+            JSValue sepPart = context->NewObject();
             const char *sep = (strstart(s->locale, "pt", NULL) || strstart(s->locale, "pt-", NULL)) ? " - " : " \u2013 ";
-            if (JS_IsException(sep_part))
-                goto fail_parts;
-            ctx->DefinePropertyValueStr(sep_part, CSTR("type"), ctx->NewString(CSTR("literal")), JS_PROP_C_W_E);
-            ctx->DefinePropertyValueStr(sep_part, CSTR("value"), ctx->NewString(CString::FromNul(sep, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
-            ctx->DefinePropertyValueStr(sep_part, CSTR("source"), ctx->NewString(CSTR("shared")), JS_PROP_C_W_E);
-            ctx->DefinePropertyValueUint32(result, (uint32_t)start_len, sep_part, JS_PROP_C_W_E);
+            if (JS_IsException(sepPart))
+                goto failParts;
+            context->DefinePropertyValueStr(sepPart, CSTR("type"), context->NewString(CSTR("literal")), JS_PROP_C_W_E);
+            context->DefinePropertyValueStr(sepPart, CSTR("value"), context->NewString(CString::FromNul(sep, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+            context->DefinePropertyValueStr(sepPart, CSTR("source"), context->NewString(CSTR("shared")), JS_PROP_C_W_E);
+            context->DefinePropertyValueUint32(result, (uint32_t)startLength, sepPart, JS_PROP_C_W_E);
         }
 
-        for (i = 0; i < end_len; i++) {
-            JSValue ep = ctx->GetPropertyUint32(end_parts, (uint32_t)i);
-            JSValue type_val = ctx->GetPropertyStr(ep, CSTR("type"));
-            JSValue value_val = ctx->GetPropertyStr(ep, CSTR("value"));
-            JSValue part2 = ctx->NewObject();
+        for (i = 0; i < endLength; i++) {
+            JSValue ep = context->GetPropertyUint32(endParts, (uint32_t)i);
+            JSValue typeValue = context->GetPropertyStr(ep, CSTR("type"));
+            JSValue valueValue = context->GetPropertyStr(ep, CSTR("value"));
+            JSValue part2 = context->NewObject();
             if (JS_IsException(part2)) {
-                ctx->FreeValue(type_val);
-                ctx->FreeValue(value_val);
-                ctx->FreeValue(ep);
-                goto fail_parts;
+                context->FreeValue(typeValue);
+                context->FreeValue(valueValue);
+                context->FreeValue(ep);
+                goto failParts;
             }
-            ctx->DefinePropertyValueStr(part2, CSTR("type"), type_val, JS_PROP_C_W_E);
-            ctx->DefinePropertyValueStr(part2, CSTR("value"), value_val, JS_PROP_C_W_E);
-            ctx->DefinePropertyValueStr(part2, CSTR("source"), ctx->NewString(CSTR("endRange")), JS_PROP_C_W_E);
-            ctx->DefinePropertyValueUint32(result, (uint32_t)(start_len + 1 + i), part2, JS_PROP_C_W_E);
-            ctx->FreeValue(ep);
+            context->DefinePropertyValueStr(part2, CSTR("type"), typeValue, JS_PROP_C_W_E);
+            context->DefinePropertyValueStr(part2, CSTR("value"), valueValue, JS_PROP_C_W_E);
+            context->DefinePropertyValueStr(part2, CSTR("source"), context->NewString(CSTR("endRange")), JS_PROP_C_W_E);
+            context->DefinePropertyValueUint32(result, (uint32_t)(startLength + 1 + i), part2, JS_PROP_C_W_E);
+            context->FreeValue(ep);
         }
     }
 
-    ctx->FreeValue(start_parts);
-    ctx->FreeValue(end_parts);
-    ctx->FreeValue(unwrapped);
+    context->FreeValue(startParts);
+    context->FreeValue(endParts);
+    context->FreeValue(unwrapped);
     return result;
 
-fail_parts:
-    ctx->FreeValue(start_parts);
-    ctx->FreeValue(end_parts);
-    ctx->FreeValue(result);
-    ctx->FreeValue(unwrapped);
+failParts:
+    context->FreeValue(startParts);
+    context->FreeValue(endParts);
+    context->FreeValue(result);
+    context->FreeValue(unwrapped);
     return JS_EXCEPTION;
 }
 
 /* prototype method: resolvedOptions */
-static JSValue js_numberformat_resolvedOptions(JSContext *ctx, JSValueConst this_val,
-                                                int argc, JSValueConst *argv)
+static JSValue js_numberformat_resolvedOptions(JSContext *context, JSValueConst thisValue,
+                                                int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue obj;
+    JSValue object;
     JSNumberFormatData *s;
-    JSValue unwrapped = js_numberformat_unwrap(ctx, this_val);
+    JSValue unwrapped = jsNumberformatUnwrap(context, thisValue);
     if (JS_IsException(unwrapped))
         return unwrapped;
-    s = (JSNumberFormatData*)ctx->GetOpaque2(unwrapped, js_numberformat_class_id);
+    s = (JSNumberFormatData*)context->GetOpaque2(unwrapped, jsNumberformatClassId);
     if (!s) {
-        ctx->FreeValue(unwrapped);
+        context->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
 
-    obj = ctx->NewObject();
-    if (JS_IsException(obj)) {
-        ctx->FreeValue(unwrapped);
+    object = context->NewObject();
+    if (JS_IsException(object)) {
+        context->FreeValue(unwrapped);
         return JS_EXCEPTION;
     }
 
-    ctx->DefinePropertyValueStr(obj, CSTR("locale"),
-                               ctx->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, CSTR("numberingSystem"),
-                               ctx->NewString(js_intl_numbering_system_to_string(s->numberingSystem)), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, CSTR("style"),
-                               ctx->NewString(nf_style_names[s->style]), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("locale"),
+                               context->NewString(CString::FromNul(s->locale, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("numberingSystem"),
+                               context->NewString(jsIntlNumberingSystemToString(s->numberingSystem)), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("style"),
+                               context->NewString(numberFormatStyleNames[s->style]), JS_PROP_C_W_E);
 
     if (s->style == NF_STYLE_CURRENCY && s->currency) {
-        ctx->DefinePropertyValueStr(obj, CSTR("currency"),
-                                   ctx->NewString(CString::FromNul(s->currency, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, CSTR("currencyDisplay"),
-                                   ctx->NewString(nf_currencydisplay_names[s->currencyDisplay]), JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, CSTR("currencySign"),
-                                   ctx->NewString(nf_currencysign_names[s->currencySign]), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("currency"),
+                                   context->NewString(CString::FromNul(s->currency, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("currencyDisplay"),
+                                   context->NewString(numberFormatCurrencydisplayNames[s->currencyDisplay]), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("currencySign"),
+                                   context->NewString(numberFormatCurrencysignNames[s->currencySign]), JS_PROP_C_W_E);
     }
     if (s->style == NF_STYLE_UNIT && s->unit) {
-        ctx->DefinePropertyValueStr(obj, CSTR("unit"),
-                                   ctx->NewString(CString::FromNul(s->unit, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, CSTR("unitDisplay"),
-                                   ctx->NewString(nf_unitdisplay_names[s->unitDisplay]), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("unit"),
+                                   context->NewString(CString::FromNul(s->unit, CSTRING_MAX_LEN)), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("unitDisplay"),
+                                   context->NewString(numberFormatUnitdisplayNames[s->unitDisplay]), JS_PROP_C_W_E);
     }
 
-    ctx->DefinePropertyValueStr(obj, CSTR("minimumIntegerDigits"),
-                               ctx->NewInt32(s->minimumIntegerDigits), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, CSTR("minimumFractionDigits"),
-                               ctx->NewInt32(s->minimumFractionDigits), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, CSTR("maximumFractionDigits"),
-                               ctx->NewInt32(s->maximumFractionDigits), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("minimumIntegerDigits"),
+                               context->NewInt32(s->minimumIntegerDigits), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("minimumFractionDigits"),
+                               context->NewInt32(s->minimumFractionDigits), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("maximumFractionDigits"),
+                               context->NewInt32(s->maximumFractionDigits), JS_PROP_C_W_E);
 
     if (s->hasMinimumSignificantDigits || s->hasMaximumSignificantDigits) {
-        ctx->DefinePropertyValueStr(obj, CSTR("minimumSignificantDigits"),
-                                   ctx->NewInt32(s->minimumSignificantDigits), JS_PROP_C_W_E);
-        ctx->DefinePropertyValueStr(obj, CSTR("maximumSignificantDigits"),
-                                   ctx->NewInt32(s->maximumSignificantDigits), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("minimumSignificantDigits"),
+                                   context->NewInt32(s->minimumSignificantDigits), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("maximumSignificantDigits"),
+                                   context->NewInt32(s->maximumSignificantDigits), JS_PROP_C_W_E);
     }
 
     if (s->useGrouping == NF_GROUPING_FALSE_BOOL) {
-        ctx->DefinePropertyValueStr(obj, CSTR("useGrouping"),
-                                   ctx->NewBool(0), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("useGrouping"),
+                                   context->NewBool(0), JS_PROP_C_W_E);
     } else {
-        ctx->DefinePropertyValueStr(obj, CSTR("useGrouping"),
-                                   ctx->NewString(nf_grouping_names[s->useGrouping]), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("useGrouping"),
+                                   context->NewString(numberFormatGroupingNames[s->useGrouping]), JS_PROP_C_W_E);
     }
-    ctx->DefinePropertyValueStr(obj, CSTR("notation"),
-                               ctx->NewString(nf_notation_names[s->notation]), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("notation"),
+                               context->NewString(numberFormatNotationNames[s->notation]), JS_PROP_C_W_E);
 
     if (s->notation == NF_NOTATION_COMPACT) {
-        ctx->DefinePropertyValueStr(obj, CSTR("compactDisplay"),
-                                   ctx->NewString(nf_compact_names[s->compactDisplay]), JS_PROP_C_W_E);
+        context->DefinePropertyValueStr(object, CSTR("compactDisplay"),
+                                   context->NewString(numberFormatCompactNames[s->compactDisplay]), JS_PROP_C_W_E);
     }
 
-    ctx->DefinePropertyValueStr(obj, CSTR("signDisplay"),
-                               ctx->NewString(nf_signdisplay_names[s->signDisplay]), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, CSTR("roundingIncrement"),
-                               ctx->NewInt32(s->roundingIncrement), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, CSTR("roundingMode"),
-                               ctx->NewString(nf_roundingmode_names[s->roundingMode]), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, CSTR("roundingPriority"),
-                               ctx->NewString(nf_roundingpriority_names[s->roundingPriority]), JS_PROP_C_W_E);
-    ctx->DefinePropertyValueStr(obj, CSTR("trailingZeroDisplay"),
-                               ctx->NewString(nf_trailingzero_names[s->trailingZeroDisplay]), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("signDisplay"),
+                               context->NewString(numberFormatSigndisplayNames[s->signDisplay]), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("roundingIncrement"),
+                               context->NewInt32(s->roundingIncrement), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("roundingMode"),
+                               context->NewString(numberFormatRoundingmodeNames[s->roundingMode]), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("roundingPriority"),
+                               context->NewString(numberFormatRoundingpriorityNames[s->roundingPriority]), JS_PROP_C_W_E);
+    context->DefinePropertyValueStr(object, CSTR("trailingZeroDisplay"),
+                               context->NewString(numberFormatTrailingzeroNames[s->trailingZeroDisplay]), JS_PROP_C_W_E);
 
-    ctx->FreeValue(unwrapped);
-    return obj;
+    context->FreeValue(unwrapped);
+    return object;
 }
 
 /* static method: supportedLocalesOf */
-static JSValue js_numberformat_supportedLocalesOf(JSContext *ctx, JSValueConst this_val,
-                                                   int argc, JSValueConst *argv)
+static JSValue js_numberformat_supportedLocalesOf(JSContext *context, JSValueConst thisValue,
+                                                   int argumentCount, JSValueConst *argumentValues)
 {
-    return js_intl_supportedLocalesOf(ctx, this_val, argc, argv);
+    return js_intl_supportedLocalesOf(context, thisValue, argumentCount, argumentValues);
 }
 
-static const JSCFunctionListEntry js_numberformat_proto_funcs[] = {
+static const JSCFunctionListEntry jsNumberformatPrototypeFunctions[] = {
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Intl.NumberFormat", JS_PROP_CONFIGURABLE),
-    JS_CGETSET_DEF("format", js_numberformat_get_format, NULL),
+    JS_CGETSET_DEF("format", jsNumberformatGetFormat, NULL),
     JS_CFUNC_DEF("formatToParts", 1, js_numberformat_formatToParts),
     JS_CFUNC_DEF("formatRange", 2, js_numberformat_formatRange),
     JS_CFUNC_DEF("formatRangeToParts", 2, js_numberformat_formatRangeToParts),
     JS_CFUNC_DEF("resolvedOptions", 0, js_numberformat_resolvedOptions),
 };
 
-static const JSCFunctionListEntry js_numberformat_static_funcs[] = {
+static const JSCFunctionListEntry jsNumberformatStaticFunctions[] = {
     JS_CFUNC_DEF("supportedLocalesOf", 1, js_numberformat_supportedLocalesOf),
 };
 
-int js_add_numberformat(JSContext *ctx, JSValue intl_obj)
+int jsAddNumberformat(JSContext *context, JSValue intlObject)
 {
-    JS_NewClassID(&js_numberformat_class_id, ctx->GetRuntime()->GetRuntimePal());
-    ctx->GetRuntime()->NewClass(js_numberformat_class_id, &js_numberformat_class);
+    JS_NewClassID(&jsNumberformatClassId, context->GetRuntime()->GetRuntimePal());
+    context->GetRuntime()->NewClass(jsNumberformatClassId, &jsNumberformatClass);
 
-    JSCFunctionType ft = { .constructor_or_func_flags = js_numberformat_constructor };
+    JSCFunctionType ft = { .constructor_or_func_flags = jsNumberformatConstructor };
     
-    if (JS_IsException(js_intl_new_constructor(ctx, intl_obj,
+    if (JS_IsException(jsIntlNewConstructor(context, intlObject,
                                                 JS_INTL_CTOR_NUMBERFORMAT,
-                                                js_numberformat_class_id, CSTR("NumberFormat"),
+                                                jsNumberformatClassId, CSTR("NumberFormat"),
                                                 ft.generic, 0,
                                                 JS_CFUNC_constructor_or_func_flags, 0,
-                                                js_numberformat_static_funcs, countof(js_numberformat_static_funcs),
-                                                js_numberformat_proto_funcs, countof(js_numberformat_proto_funcs))))
+                                                jsNumberformatStaticFunctions, countof(jsNumberformatStaticFunctions),
+                                                jsNumberformatPrototypeFunctions, countof(jsNumberformatPrototypeFunctions))))
         return -1;
 
     return 0;
 }
 
-JSValue js_numberformat_format_number(JSContext *ctx, double d, int argc, JSValueConst *argv)
+JSValue jsNumberformatFormatNumber(JSContext *context, double d, int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue ctor, obj, val, ret;
+    JSValue constructor, object, value, returnValue;
 
-    ctor = ctx->GetContextValue(JS_INTL_CTOR_NUMBERFORMAT);
-    if (JS_IsUndefined(ctor))
-        return ctx->ThrowTypeError("NumberFormat not available");
+    constructor = context->GetContextValue(JS_INTL_CTOR_NUMBERFORMAT);
+    if (JS_IsUndefined(constructor))
+        return context->ThrowTypeError("NumberFormat not available");
 
-    obj = ctx->CallConstructor(ctor, argc, argv);
-    ctx->FreeValue(ctor);
-    if (JS_IsException(obj))
-        return obj;
+    object = context->CallConstructor(constructor, argumentCount, argumentValues);
+    context->FreeValue(constructor);
+    if (JS_IsException(object))
+        return object;
 
     {
-        JSNumberFormatData *s = (JSNumberFormatData*)JS_GetOpaque(obj, js_numberformat_class_id);
+        JSNumberFormatData *s = (JSNumberFormatData*)JS_GetOpaque(object, jsNumberformatClassId);
         if (!s) {
-            ctx->FreeValue(obj);
+            context->FreeValue(object);
             return JS_EXCEPTION;
         }
-        val = __JS_NewFloat64(ctx, d);
-        ret = js_numberformat_format_internal(ctx, s, 1, &val);
-        ctx->FreeValue(val);
+        value = __JS_NewFloat64(context, d);
+        returnValue = jsNumberformatFormatInternal(context, s, 1, &value);
+        context->FreeValue(value);
     }
-    ctx->FreeValue(obj);
-    return ret;
+    context->FreeValue(object);
+    return returnValue;
 }
 
-JSValue js_intl_number_toLocaleString(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv)
+JSValue js_intl_number_toLocaleString(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues)
 {
     double d;
-    if (ctx->ToFloat64(&d, this_val))
+    if (context->ToFloat64(&d, thisValue))
         return JS_EXCEPTION;
-    return js_numberformat_format_number(ctx, d, argc, argv);
+    return jsNumberformatFormatNumber(context, d, argumentCount, argumentValues);
 }
 
-JSValue js_intl_bigint_toLocaleString(JSContext *ctx, JSValueConst this_val,
-                                       int argc, JSValueConst *argv)
+JSValue js_intl_bigint_toLocaleString(JSContext *context, JSValueConst thisValue,
+                                       int argumentCount, JSValueConst *argumentValues)
 {
-    JSValue ctor, obj, func, ret;
+    JSValue constructor, object, func, returnValue;
 
-    ctor = ctx->GetContextValue(JS_INTL_CTOR_NUMBERFORMAT);
-    if (JS_IsUndefined(ctor))
-        return ctx->ThrowTypeError("NumberFormat not available");
+    constructor = context->GetContextValue(JS_INTL_CTOR_NUMBERFORMAT);
+    if (JS_IsUndefined(constructor))
+        return context->ThrowTypeError("NumberFormat not available");
 
-    obj = ctx->CallConstructor(ctor, argc, argv);
-    ctx->FreeValue(ctor);
-    if (JS_IsException(obj))
-        return obj;
+    object = context->CallConstructor(constructor, argumentCount, argumentValues);
+    context->FreeValue(constructor);
+    if (JS_IsException(object))
+        return object;
 
-    func = ctx->GetPropertyStr(obj, CSTR("format"));
+    func = context->GetPropertyStr(object, CSTR("format"));
     if (JS_IsException(func)) {
-        ctx->FreeValue(obj);
+        context->FreeValue(object);
         return func;
     }
 
-    ret = ctx->Call(func, obj, 1, &this_val);
-    ctx->FreeValue(func);
-    ctx->FreeValue(obj);
-    return ret;
+    returnValue = context->Call(func, object, 1, &thisValue);
+    context->FreeValue(func);
+    context->FreeValue(object);
+    return returnValue;
 }
