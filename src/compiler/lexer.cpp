@@ -329,6 +329,8 @@ typedef struct JSFunctionDef {
 
     DynBuf byte_code;
     int last_opcode_pos; /* -1 if no last opcode */
+    JSAtom scratch_atoms[8]; /* atoms referenced by the last instructions */
+    int scratch_natoms;
     const uint8_t *last_opcode_source_ptr;
     BOOL use_short_opcodes; /* true if short opcodes are used in byte_code */
 

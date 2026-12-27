@@ -55,6 +55,28 @@ static void emit_source_pos(JSParseState *s, const uint8_t *source_ptr)
     }
 }
 
+static void js_free_scratch_atoms(JSContext *ctx, JSFunctionDef *fd)
+{
+    while (fd->scratch_natoms > 0)
+        ctx->FreeAtom(fd->scratch_atoms[--fd->scratch_natoms]);
+}
+
+/* the atoms of the last instructions are kept alive (the parser reads them
+   back); the oldest ones are released when the list is full */
+static JSAtom js_scratch_atom(JSContext *ctx, JSFunctionDef *fd, JSAtom name)
+{
+    int i;
+    if (fd->scratch_natoms == 8) {
+        for (i = 0; i < 4; i++)
+            ctx->FreeAtom(fd->scratch_atoms[i]);
+        for (i = 4; i < 8; i++)
+            fd->scratch_atoms[i - 4] = fd->scratch_atoms[i];
+        fd->scratch_natoms = 4;
+    }
+    fd->scratch_atoms[fd->scratch_natoms++] = ctx->DupAtom(name);
+    return name;
+}
+
 static void emit_op(JSParseState *s, uint8_t val)
 {
     JSFunctionDef *fd = s->cur_func;
@@ -67,12 +89,19 @@ static void emit_op(JSParseState *s, uint8_t val)
     dbuf_putc(bc, val);
 }
 
+/* an instruction nobody inspects: it only hides the previous one */
+static void emit_other(JSParseState *s)
+{
+    s->cur_func->last_opcode_pos = -1;
+}
+
 static void emit_atom(JSParseState *s, JSAtom name)
 {
-    DynBuf *bc = &s->cur_func->byte_code;
+    JSFunctionDef *fd = s->cur_func;
+    DynBuf *bc = &fd->byte_code;
     if (dbuf_claim(bc, 4))
         return; /* not enough memory : don't duplicate the atom */
-    put_u32(bc->buf + bc->size, s->ctx->DupAtom(name));
+    put_u32(bc->buf + bc->size, js_scratch_atom(s->ctx, fd, name));
     bc->size += 4;
 }
 

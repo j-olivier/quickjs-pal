@@ -45,21 +45,19 @@ static void js_emit_dispose_scope(JSParseState *s, int scope,
                 
                 label_catch = emit_goto(s, OP_catch, -1);
                             
-                emit_op(s, OP_using_dispose_async);
                 emit_u16(s, scope_idx);
                 
-                emit_op(s, OP_await);
-                emit_op(s, OP_drop);
-                emit_op(s, OP_drop);
+                emit_other(s);
+                emit_other(s);
+                emit_other(s);
                             
                 label_end = emit_goto(s, OP_goto, -1);
 
                 emit_label(s, label_catch);
-                emit_op(s, OP_using_dispose_merge);
+                emit_other(s);
 
                 emit_label(s, label_end);
             } else {
-                emit_op(s, OP_using_dispose);
                 emit_u16(s, scope_idx);
             }
         }
@@ -76,10 +74,10 @@ static void pop_break_entry(JSParseState *s)
     if (be->has_using) {
         /* Normal exit: drop catch_offset, dispose */
         if (js_is_live_code(s)) {
-            emit_op(s, OP_drop);
-            emit_op(s, OP_using_dispose_init);
+            emit_other(s);
+            emit_other(s);
             js_emit_dispose_scope(s, fd->scope_level, be->is_await_using);
-            emit_op(s, OP_using_dispose_end);
+            emit_other(s);
             emit_goto(s, OP_goto, be->using_label_end);
         }
         /* Catch handler: exception on stack */
@@ -99,42 +97,42 @@ static void emit_iterator_close(JSParseState *s, BOOL is_async,
 
     if (!is_async) {
         if (preserve_completion) {
-            emit_op(s, OP_rot3r);
-            emit_op(s, OP_undefined); /* dummy catch offset */
+            emit_other(s);
+            emit_other(s); /* dummy catch offset */
         }
-        emit_op(s, OP_iterator_close);
+        emit_other(s);
         return;
     }
 
     if (preserve_completion) {
         /* iter_obj next completion -> completion iter_obj */
-        emit_op(s, OP_nip);
-        emit_op(s, OP_swap);
+        emit_other(s);
+        emit_other(s);
     } else {
         /* iter_obj next catch_offset -> iter_obj */
-        emit_op(s, OP_drop);
-        emit_op(s, OP_drop);
+        emit_other(s);
+        emit_other(s);
     }
 
-    emit_op(s, OP_dup);
-    emit_op(s, OP_is_undefined);
+    emit_other(s);
+    emit_other(s);
     label_done = emit_goto(s, OP_if_true, -1);
 
     emit_op(s, OP_get_field2);
     emit_atom(s, JS_ATOM_return);
     /* completion? iter_obj return_func */
-    emit_op(s, OP_dup);
-    emit_op(s, OP_is_undefined_or_null);
+    emit_other(s);
+    emit_other(s);
     label_no_return = emit_goto(s, OP_if_true, -1);
     emit_op(s, OP_call_method);
     emit_u16(s, 0);
-    emit_op(s, OP_await);
+    emit_other(s);
     emit_goto(s, OP_goto, label_done);
     emit_label(s, label_no_return);
-    emit_op(s, OP_drop);
+    emit_other(s);
 
     emit_label(s, label_done);
-    emit_op(s, OP_drop);
+    emit_other(s);
 }
 
 static __exception int emit_break(JSParseState *s, JSAtom name, int is_cont)
@@ -169,15 +167,15 @@ static __exception int emit_break(JSParseState *s, JSAtom name, int is_cont)
         for(; i < top->drop_count; i++)
             emit_op(s, OP_drop);
         if (top->has_using) {
-            emit_op(s, OP_using_dispose_init);
+            emit_other(s);
             js_emit_dispose_scope(s, top->scope_level, top->is_await_using);
-            emit_op(s, OP_using_dispose_end);
+            emit_other(s);
         }
         if (top->label_finally != -1) {
             /* must push dummy value to keep same stack depth */
-            emit_op(s, OP_undefined);
+            emit_other(s);
             emit_goto(s, OP_gosub, top->label_finally);
-            emit_op(s, OP_drop);
+            emit_other(s);
         }
         top = top->prev;
     }
@@ -199,7 +197,7 @@ static void emit_return(JSParseState *s, BOOL hasval)
     if (s->cur_func->ret_type != JSStaticType::JS_TYPE_NONE) {
         /* typed return value: a missing value is a TypeError at run time */
         if (!hasval) {
-            emit_op(s, OP_undefined);
+            emit_other(s);
             hasval = TRUE;
         }
         tp_put_check(&s->cur_func->byte_code, s->cur_func->ret_type);
@@ -208,12 +206,12 @@ static void emit_return(JSParseState *s, BOOL hasval)
     if (s->cur_func->func_kind != JS_FUNC_NORMAL) {
         if (!hasval) {
             /* no value: direct return in case of async generator */
-            emit_op(s, OP_undefined);
+            emit_other(s);
             hasval = TRUE;
         } else if (s->cur_func->func_kind == JS_FUNC_ASYNC_GENERATOR) {
             /* the await must be done before handling the "finally" in
                case it raises an exception */
-            emit_op(s, OP_await);
+            emit_other(s);
         }
     }
 
@@ -222,23 +220,23 @@ static void emit_return(JSParseState *s, BOOL hasval)
         if (top->has_iterator || top->label_finally != -1 ||
             top->has_using) {
             if (!hasval) {
-                emit_op(s, OP_undefined);
+                emit_other(s);
                 hasval = TRUE;
             }
             /* Remove the stack elements up to and including the catch
                offset. When 'yield' is used in an expression we have
                no easy way to count them, so we use this specific
                instruction instead. */
-            emit_op(s, OP_nip_catch);
+            emit_other(s);
             /* stack: iter_obj next ret_val */
             if (top->has_iterator) {
                 emit_iterator_close(s, top->is_async_iterator, TRUE);
             } else if (top->has_using) {
                 /* Dispose using variables. The return value is on TOS.
                    stack: ret_val */
-                emit_op(s, OP_using_dispose_init);  /* initial error_state */
+                emit_other(s);  /* initial error_state */
                 js_emit_dispose_scope(s, top->scope_level, top->is_await_using);
-                emit_op(s, OP_using_dispose_end);
+                emit_other(s);
                 /* stack: ret_val */
             } else {
                 /* execute the "finally" block */
@@ -253,17 +251,15 @@ static void emit_return(JSParseState *s, BOOL hasval)
         /* 'this' can be uninitialized, so it may be accessed only if
            the derived class constructor does not return an object */
         if (hasval) {
-            emit_op(s, OP_check_ctor_return);
+            emit_other(s);
             label_return = emit_goto(s, OP_if_false, -1);
-            emit_op(s, OP_drop);
+            emit_other(s);
         } else {
             label_return = -1;
         }
 
         /* The error should be raised in the caller context, so we use
            a specific opcode */
-        emit_op(s, OP_scope_get_var_checkthis);
-        emit_atom(s, JS_ATOM_this);
         emit_u16(s, 0);
 
         emit_label(s, label_return);
@@ -442,9 +438,7 @@ static __exception int js_parse_var(JSParseState *s, int parse_flags, int tok,
                     set_object_name(s, name);
 
                     if (tok == TOK_USING) {
-                        emit_op(s, OP_using_check);
                         emit_u8(s, is_await_using);
-                        emit_op(s, OP_put_loc);
                         emit_u16(s, using_method_idx);
                     }
 
@@ -461,7 +455,7 @@ static __exception int js_parse_var(JSParseState *s, int parse_flags, int tok,
                 }
                 if (tok == TOK_LET) {
                     /* initialize lexical variable upon entering its scope */
-                    emit_op(s, OP_undefined);
+                    emit_other(s);
                     emit_op(s, OP_scope_put_var_init);
                     emit_atom(s, name);
                     emit_u16(s, fd->scope_level);
@@ -476,7 +470,7 @@ static __exception int js_parse_var(JSParseState *s, int parse_flags, int tok,
                 if (tok == TOK_USING) {
                     return js_parse_error(s, "binding patterns are not allowed in using declarations");
                 }
-                emit_op(s, OP_undefined);
+                emit_other(s);
                 if (js_parse_destructuring_element(s, tok, 0, TRUE, skip_bits & SKIP_HAS_ELLIPSIS, TRUE, export_flag) < 0)
                     return -1;
             } else {
@@ -678,9 +672,7 @@ static __exception int js_parse_for_in_of(JSParseState *s, int label_name,
                     s->ctx->FreeAtom(var_name);
                     return -1;
                 }
-                emit_op(s, OP_using_check);
                 emit_u8(s, is_await_using);
-                emit_op(s, OP_put_loc);
                 emit_u16(s, using_method_idx);
             }
             emit_op(s, (tok == TOK_CONST || tok == TOK_LET || tok == TOK_USING) ?
@@ -777,7 +769,7 @@ static __exception int js_parse_for_in_of(JSParseState *s, int label_name,
             emit_op(s, OP_for_of_start);
         /* on stack: enum_rec */
     } else {
-        emit_op(s, OP_for_in_start);
+        emit_other(s);
         /* on stack: enum_obj */
     }
     emit_goto(s, OP_goto, label_cont);
@@ -810,29 +802,28 @@ static __exception int js_parse_for_in_of(JSParseState *s, int label_name,
         if (is_async) {
             /* stack: iter_obj next catch_offset */
             /* call the next method */
-            emit_op(s, OP_for_await_of_next); 
+            emit_other(s); 
             /* get the result of the promise */
-            emit_op(s, OP_await);
+            emit_other(s);
             /* unwrap the value and done values */
-            emit_op(s, OP_iterator_get_value_done);
+            emit_other(s);
         } else {
-            emit_op(s, OP_for_of_next);
             emit_u8(s, 0);
         }
     } else {
-        emit_op(s, OP_for_in_next);
+        emit_other(s);
     }
     /* on stack: enum_rec / enum_obj value bool */
     emit_goto(s, OP_if_false, label_next);
     /* drop the undefined value from for_xx_next */
-    emit_op(s, OP_drop);
+    emit_other(s);
 
     emit_label(s, label_break);
     if (is_for_of) {
         /* close and drop enum_rec */
         emit_iterator_close(s, is_async, FALSE);
     } else {
-        emit_op(s, OP_drop);
+        emit_other(s);
     }
     pop_break_entry(s);
     pop_scope(s);
@@ -842,8 +833,7 @@ static __exception int js_parse_for_in_of(JSParseState *s, int label_name,
 static void set_eval_ret_undefined(JSParseState *s)
 {
     if (s->cur_func->eval_ret_idx >= 0) {
-        emit_op(s, OP_undefined);
-        emit_op(s, OP_put_loc);
+        emit_other(s);
         emit_u16(s, s->cur_func->eval_ret_idx);
     }
 }
@@ -874,14 +864,12 @@ static __exception int js_namespace_export_sync(JSParseState *s, int first)
         if (dup)
             continue;
         fd->vars[i].is_ns_export = 1;
-        emit_op(s, OP_get_arg);
         emit_u16(s, 0);
         emit_op(s, OP_scope_get_var);
         emit_atom(s, a);
         emit_u16(s, fd->scope_level);
-        emit_op(s, OP_define_field);
         emit_atom(s, a);
-        emit_op(s, OP_drop);
+        emit_other(s);
     }
     return 0;
 }
@@ -916,27 +904,25 @@ static __exception int js_parse_namespace_decl(JSParseState *s, BOOL export_flag
     emit_op(s, OP_scope_get_var);
     emit_atom(s, name);
     emit_u16(s, fd->scope_level);
-    emit_op(s, OP_dup);
+    emit_other(s);
     emit_goto(s, OP_if_true, label_have);
-    emit_op(s, OP_drop);
-    emit_op(s, OP_object);
-    emit_op(s, OP_dup);
+    emit_other(s);
+    emit_other(s);
+    emit_other(s);
     emit_op(s, OP_scope_put_var);
     emit_atom(s, name);
     emit_u16(s, fd->scope_level);
     emit_label(s, label_have);
     emit_op(s, OP_call);
     emit_u16(s, 1);
-    emit_op(s, OP_drop);
+    emit_other(s);
     if (export_flag) {
-        emit_op(s, OP_get_arg);
         emit_u16(s, 0);
         emit_op(s, OP_scope_get_var);
         emit_atom(s, name);
         emit_u16(s, fd->scope_level);
-        emit_op(s, OP_define_field);
         emit_atom(s, name);
-        emit_op(s, OP_drop);
+        emit_other(s);
     }
     ctx->FreeAtom(name);
     return 0;
@@ -976,11 +962,11 @@ static __exception int js_parse_enum_decl(JSParseState *s, BOOL export_flag)
         emit_op(s, OP_scope_get_var);
         emit_atom(s, name);
         emit_u16(s, fd->scope_level);
-        emit_op(s, OP_dup);
+        emit_other(s);
         emit_goto(s, OP_if_true, label_have);
-        emit_op(s, OP_drop);
-        emit_op(s, OP_object);
-        emit_op(s, OP_dup);
+        emit_other(s);
+        emit_other(s);
+        emit_other(s);
         emit_op(s, OP_scope_put_var);
         emit_atom(s, name);
         emit_u16(s, fd->scope_level);
@@ -1032,7 +1018,6 @@ static __exception int js_parse_enum_decl(JSParseState *s, BOOL export_flag)
                 js_parse_error(s, "an enum member after a computed value needs an initializer");
                 goto fail;
             }
-            emit_op(s, OP_push_i32);
             emit_u32(s, next_val);
         }
         if (known) {
@@ -1043,23 +1028,19 @@ static __exception int js_parse_enum_decl(JSParseState *s, BOOL export_flag)
         }
         if (rev == 1) {
             /* obj val -> obj val ; obj[val] = "member" */
-            emit_op(s, OP_push_atom_value);
             emit_atom(s, member);
-            emit_op(s, OP_define_array_el);
+            emit_other(s);
         } else if (rev == 2) {
             int label_skip = new_label(s);
-            emit_op(s, OP_dup);
-            emit_op(s, OP_typeof);
-            emit_op(s, OP_push_atom_value);
+            emit_other(s);
+            emit_other(s);
             emit_atom(s, JS_ATOM_number);
-            emit_op(s, OP_strict_eq);
+            emit_other(s);
             emit_goto(s, OP_if_false, label_skip);
-            emit_op(s, OP_push_atom_value);
             emit_atom(s, member);
-            emit_op(s, OP_define_array_el);
+            emit_other(s);
             emit_label(s, label_skip);
         }
-        emit_op(s, OP_define_field);
         emit_atom(s, member);
         ctx->FreeAtom(member);
         if (s->token.val != ',')
@@ -1069,7 +1050,7 @@ static __exception int js_parse_enum_decl(JSParseState *s, BOOL export_flag)
     }
     if (js_parse_expect(s, '}'))
         goto fail;
-    emit_op(s, OP_drop);
+    emit_other(s);
     ctx->FreeAtom(name);
     return 0;
  fail:
@@ -1411,7 +1392,7 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
                 } else {
                     if (js_parse_expr2(s, FALSE))
                         goto fail;
-                    emit_op(s, OP_drop);
+                    emit_other(s);
                 }
 
                 /* close the closures before the first iteration */
@@ -1446,7 +1427,7 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
                 emit_label(s, label_cont);
                 if (js_parse_expr(s))
                     goto fail;
-                emit_op(s, OP_drop);
+                emit_other(s);
                 if (label_test != label_body)
                     emit_goto(s, OP_goto, label_test);
             }
@@ -1528,12 +1509,12 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
                         /* parse a sequence of case clauses */
                         if (next_token(s))
                             goto fail;
-                        emit_op(s, OP_dup);
+                        emit_other(s);
                         if (js_parse_expr(s))
                             goto fail;
                         if (js_parse_expect(s, ':'))
                             goto fail;
-                        emit_op(s, OP_strict_eq);
+                        emit_other(s);
                         if (s->token.val == TOK_CASE) {
                             label1 = emit_goto(s, OP_if_true, label1);
                         } else {
@@ -1581,7 +1562,7 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
                 emit_label(s, label_case);
             }
             emit_label(s, label_break);
-            emit_op(s, OP_drop); /* drop the switch expression */
+            emit_other(s); /* drop the switch expression */
 
             pop_break_entry(s);
             pop_scope(s);
@@ -1614,11 +1595,11 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
 
             if (js_is_live_code(s)) {
                 /* drop the catch offset */
-                emit_op(s, OP_drop);
+                emit_other(s);
                 /* must push dummy value to keep same stack size */
-                emit_op(s, OP_undefined);
+                emit_other(s);
                 emit_goto(s, OP_gosub, label_finally);
-                emit_op(s, OP_drop);
+                emit_other(s);
 
                 emit_goto(s, OP_goto, label_end);
             }
@@ -1633,7 +1614,7 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
 
                 if (s->token.val == '{') {
                     /* support optional-catch-binding feature */
-                    emit_op(s, OP_drop);    /* pop the exception object */
+                    emit_other(s);    /* pop the exception object */
                 } else {
                     if (js_parse_expect(s, '('))
                         goto fail;
@@ -1682,12 +1663,12 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
 
                 if (js_is_live_code(s)) {
                     /* drop the catch2 offset */
-                    emit_op(s, OP_drop);
+                    emit_other(s);
                     /* XXX: should keep the address to nop it out if there is no finally block */
                     /* must push dummy value to keep same stack size */
-                    emit_op(s, OP_undefined);
+                    emit_other(s);
                     emit_goto(s, OP_gosub, label_finally);
-                    emit_op(s, OP_drop);
+                    emit_other(s);
                     emit_goto(s, OP_goto, label_end);
                 }
                 /* catch exceptions thrown in the catch block to execute the
@@ -1725,9 +1706,7 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
                         add_var(s->ctx, s->cur_func, JS_ATOM__ret_);
                     if (saved_eval_ret_idx < 0)
                         goto fail;
-                    emit_op(s, OP_get_loc);
                     emit_u16(s, s->cur_func->eval_ret_idx);
-                    emit_op(s, OP_put_loc);
                     emit_u16(s, saved_eval_ret_idx);
                     set_eval_ret_undefined(s);
                 }
@@ -1736,9 +1715,7 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
                     goto fail;
 
                 if (s->cur_func->eval_ret_idx >= 0) {
-                    emit_op(s, OP_get_loc);
                     emit_u16(s, saved_eval_ret_idx);
-                    emit_op(s, OP_put_loc);
                     emit_u16(s, s->cur_func->eval_ret_idx);
                 }
                 pop_break_entry(s);
@@ -1771,8 +1748,7 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
                                   JSVarDefEnum::JS_VAR_DEF_WITH);
             if (with_idx < 0)
                 goto fail;
-            emit_op(s, OP_to_object);
-            emit_op(s, OP_put_loc);
+            emit_other(s);
             emit_u16(s, with_idx);
 
             set_eval_ret_undefined(s);
@@ -1980,10 +1956,9 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
         if (s->cur_func->eval_ret_idx >= 0) {
             /* store the expression value so that it can be returned
                by eval() */
-            emit_op(s, OP_put_loc);
             emit_u16(s, s->cur_func->eval_ret_idx);
         } else {
-            emit_op(s, OP_drop); /* drop the result */
+            emit_other(s); /* drop the result */
         }
         if (js_parse_expect_semi(s))
             goto fail;

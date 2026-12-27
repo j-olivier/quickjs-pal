@@ -93,7 +93,7 @@ static __exception int js_parse_template(JSParseState *s, int call, int *argc)
                     if (s->token.u.str.sep == '`')
                         goto done1;
                 } else {
-                    emit_op(s, OP_add);
+                    emit_other(s);
                 }
                 depth++;
             } else {
@@ -112,8 +112,8 @@ static __exception int js_parse_template(JSParseState *s, int call, int *argc)
             /* ToString right away, before the next substitution is evaluated
                (ECMA-262 13.2.8.6). OP_to_propkey keeps a symbol, which
                OP_add then rejects, as ToString does. */
-            emit_op(s, OP_to_propkey);
-            emit_op(s, OP_add);
+            emit_other(s);
+            emit_other(s);
         }
         depth++;
         if (s->token.val != '}') {
@@ -637,7 +637,7 @@ static __exception int js_parse_object_literal(JSParseState *s)
     if (next_token(s))
         goto fail;
     /* XXX: add an initial length that will be patched back */
-    emit_op(s, OP_object);
+    emit_other(s);
     has_proto = FALSE;
     while (s->token.val != '}') {
         /* specific case for getter/setter */
@@ -648,11 +648,10 @@ static __exception int js_parse_object_literal(JSParseState *s)
                 return -1;
             if (js_parse_assign_expr(s))
                 return -1;
-            emit_op(s, OP_null);  /* dummy excludeList */
-            emit_op(s, OP_copy_data_properties);
+            emit_other(s);  /* dummy excludeList */
             emit_u8(s, 2 | (1 << 2) | (0 << 5));
-            emit_op(s, OP_drop); /* pop excludeList */
-            emit_op(s, OP_drop); /* pop src object */
+            emit_other(s); /* pop excludeList */
+            emit_other(s); /* pop src object */
             goto next;
         }
 
@@ -668,7 +667,6 @@ static __exception int js_parse_object_literal(JSParseState *s)
             emit_op(s, OP_scope_get_var);
             emit_atom(s, name);
             emit_u16(s, s->cur_func->scope_level);
-            emit_op(s, OP_define_field);
             emit_atom(s, name);
         } else if (s->token.val == '(') {
             BOOL is_getset = (prop_type == PROP_TYPE_GET ||
@@ -693,9 +691,8 @@ static __exception int js_parse_object_literal(JSParseState *s)
                                        start_ptr))
                 goto fail;
             if (name == JS_ATOM_NULL) {
-                emit_op(s, OP_define_method_computed);
+                emit_other(s);
             } else {
-                emit_op(s, OP_define_method);
                 emit_atom(s, name);
             }
             if (is_getset) {
@@ -708,7 +705,7 @@ static __exception int js_parse_object_literal(JSParseState *s)
         } else {
             if (name == JS_ATOM_NULL) {
                 /* must be done before evaluating expr */
-                emit_op(s, OP_to_propkey);
+                emit_other(s);
             }
             if (js_parse_expect(s, ':'))
                 goto fail;
@@ -716,18 +713,17 @@ static __exception int js_parse_object_literal(JSParseState *s)
                 goto fail;
             if (name == JS_ATOM_NULL) {
                 set_object_name_computed(s);
-                emit_op(s, OP_define_array_el);
-                emit_op(s, OP_drop);
+                emit_other(s);
+                emit_other(s);
             } else if (name == JS_ATOM___proto__) {
                 if (has_proto) {
                     js_parse_error(s, "duplicate __proto__ property name");
                     goto fail;
                 }
-                emit_op(s, OP_set_proto);
+                emit_other(s);
                 has_proto = TRUE;
             } else {
                 set_object_name(s, name);
-                emit_op(s, OP_define_field);
                 emit_atom(s, name);
             }
         }
@@ -808,7 +804,7 @@ static __exception int js_parse_class_default_ctor(JSParseState *s,
         fd->arguments_allowed = TRUE;
         fd->has_arguments_binding = TRUE;
         func_type = JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR;
-        emit_op(s, OP_init_ctor);
+        emit_other(s);
         // TODO(bnoordhuis) roll into OP_init_ctor
         emit_op(s, OP_scope_put_var_init);
         emit_atom(s, JS_ATOM_this);
@@ -817,7 +813,7 @@ static __exception int js_parse_class_default_ctor(JSParseState *s,
     } else {
         func_type = JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR;
         /* error if not invoked as a constructor */
-        emit_op(s, OP_check_ctor);
+        emit_other(s);
         emit_class_field_init(s);
     }
 
@@ -874,10 +870,7 @@ static __exception int js_class_accessor_fd(JSParseState *s, BOOL is_set, JSAtom
     emit_atom(s, JS_ATOM_this);
     emit_u16(s, 0);
     if (is_set) {
-        emit_op(s, OP_get_arg);
         emit_u16(s, 0);
-        emit_op(s, OP_scope_put_private_field);
-        emit_atom(s, priv);
         emit_u16(s, fd->scope_level);
         emit_return(s, FALSE);
     } else {
@@ -891,7 +884,6 @@ static __exception int js_class_accessor_fd(JSParseState *s, BOOL is_set, JSAtom
         goto fail;
     idx = cpool_add(s, JS_NULL);
     fd->parent_cpool_idx = idx;
-    emit_op(s, OP_fclosure);
     emit_u32(s, idx);
     return 0;
  fail:
@@ -1076,7 +1068,6 @@ static void js_emit_dec_helper(JSParseState *s, JSCFunction *fn, int nargs)
     int idx = JS_IsException(f) ? -1 : cpool_add(s, f);
     if (idx < 0)
         return;
-    emit_op(s, OP_push_const);
     emit_u32(s, idx);
 }
 
@@ -1089,14 +1080,12 @@ static void js_emit_decorator_context(JSParseState *s, const char *kind, JSAtom 
     char nbuf[8];
     BOOL has_name = name != JS_ATOM_NULL && JS_AtomGetStr(ctx, nbuf, sizeof(nbuf), name)[0] != '#';
     js_emit_dec_helper(s, js_dec_context, 3);
-    emit_op(s, OP_push_atom_value);
     emit_atom(s, a);
     ctx->FreeAtom(a);
     if (has_name) {
-        emit_op(s, OP_push_atom_value);
         emit_atom(s, name);
     } else {
-        emit_op(s, OP_undefined);
+        emit_other(s);
     }
     emit_op(s, is_static ? OP_push_true : OP_push_false);
     emit_op(s, OP_call);
@@ -1113,11 +1102,11 @@ static void js_emit_decorators_apply(JSParseState *s, JSAtom *list, int n, const
         int label_keep = new_label(s), label_end = new_label(s);
         JSAtom cx = JS_ATOM_NULL;
         BOOL is_class = strcmp(kind, "class") == 0;
-        emit_op(s, OP_dup);
+        emit_other(s);
         emit_op(s, OP_scope_get_var);
         emit_atom(s, list[i]);
         emit_u16(s, s->cur_func->scope_level);
-        emit_op(s, OP_swap);
+        emit_other(s);
         js_emit_decorator_context(s, kind, name, is_static);
         if (is_class) {
             /* keep the context for the initializers */
@@ -1126,7 +1115,7 @@ static void js_emit_decorators_apply(JSParseState *s, JSAtom *list, int n, const
             cx = s->ctx->NewAtomLen(buf, strlen(buf));
             if (cx != JS_ATOM_NULL && define_var(s, s->cur_func, cx, JSVarDefEnum::JS_VAR_DEF_CONST) >= 0 &&
                 js_note_hidden(s->cur_func, cx) >= 0) {
-                emit_op(s, OP_dup);
+                emit_other(s);
                 emit_op(s, OP_scope_put_var_init);
                 emit_atom(s, cx);
                 emit_u16(s, s->cur_func->scope_level);
@@ -1134,22 +1123,22 @@ static void js_emit_decorators_apply(JSParseState *s, JSAtom *list, int n, const
         }
         emit_op(s, OP_call);
         emit_u16(s, 2);
-        emit_op(s, OP_dup);
-        emit_op(s, OP_is_undefined_or_null);
+        emit_other(s);
+        emit_other(s);
         emit_goto(s, OP_if_true, label_keep);
-        emit_op(s, OP_nip);
+        emit_other(s);
         emit_goto(s, OP_goto, label_end);
         emit_label(s, label_keep);
-        emit_op(s, OP_drop);
+        emit_other(s);
         emit_label(s, label_end);
         if (cx != JS_ATOM_NULL) {
             /* run the initializers added by this decorator with the class as this */
             js_emit_dec_helper(s, js_dec_run_inits, 2);
-            emit_op(s, OP_swap);
+            emit_other(s);
             emit_op(s, OP_scope_get_var);
             emit_atom(s, cx);
             emit_u16(s, s->cur_func->scope_level);
-            emit_op(s, OP_swap);
+            emit_other(s);
             emit_op(s, OP_call);
             emit_u16(s, 2);
             s->ctx->FreeAtom(cx);
@@ -1185,20 +1174,20 @@ static void emit_class_field_init(JSParseState *s)
     emit_u16(s, s->cur_func->scope_level);
 
     /* no need to call the class field initializer if not defined */
-    emit_op(s, OP_dup);
+    emit_other(s);
     label_next = emit_goto(s, OP_if_false, -1);
 
     emit_op(s, OP_scope_get_var);
     emit_atom(s, JS_ATOM_this);
     emit_u16(s, 0);
 
-    emit_op(s, OP_swap);
+    emit_other(s);
 
     emit_op(s, OP_call_method);
     emit_u16(s, 0);
 
     emit_label(s, label_next);
-    emit_op(s, OP_drop);
+    emit_other(s);
 }
 
 /* TypeScript parameter properties: 'constructor(public x: T)' assigns
@@ -1223,7 +1212,6 @@ static void emit_param_props(JSParseState *s)
         emit_op(s, OP_scope_get_var);
         emit_atom(s, name);
         emit_u16(s, s->cur_func->scope_level);
-        emit_op(s, OP_put_field);
         emit_atom(s, name);
     }
 }
@@ -1269,7 +1257,7 @@ static __exception int emit_class_init_start(JSParseState *s,
         emit_atom(s, JS_ATOM_home_object);
         emit_u16(s, 0);
 
-        emit_op(s, OP_add_brand);
+        emit_other(s);
 
         emit_label(s, label_add_brand);
     }
@@ -1292,9 +1280,8 @@ static int emit_class_init_end(JSParseState *s, ClassFieldsDef *cf)
 
     cpool_idx = cpool_add(s, JS_NULL);
     cf->fields_init_fd->parent_cpool_idx = cpool_idx;
-    emit_op(s, OP_fclosure);
     emit_u32(s, cpool_idx);
-    emit_op(s, OP_set_home_object);
+    emit_other(s);
     return 0;
 }
 
@@ -1360,7 +1347,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
         if (types && s->token.val == '<' && !s->got_lf && js_skip_type_args(s, 0))
             goto fail;
     } else {
-        emit_op(s, OP_undefined);
+        emit_other(s);
     }
     if (types && (s->token.val == TOK_IMPLEMENTS ||
                   (s->token.val == TOK_IDENT && s->token.u.ident.atom == JS_ATOM_implements))) {
@@ -1391,7 +1378,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
     if (push_scope(s) < 0)
         goto fail;
 
-    emit_op(s, OP_push_const);
+    emit_other(s);
     emit_u32(s, 0); /* will be patched at the end of the class parsing */
 
     if (class_name == JS_ATOM_NULL) {
@@ -1561,8 +1548,6 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                     ctx->FreeAtom(priv);
                     goto fail;
                 }
-                emit_op(s, OP_define_method);
-                emit_atom(s, name);
                 emit_u8(s, OP_DEFINE_METHOD_GETTER + k);
             }
             ctx->FreeAtom(name);
@@ -1613,7 +1598,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 goto fail;
             if (is_private) {
                 method_fd->need_home_object = TRUE; /* needed for brand check */
-                emit_op(s, OP_set_home_object);
+                emit_other(s);
                 /* XXX: missing function name */
                 emit_op(s, OP_scope_put_var_init);
                 if (is_set) {
@@ -1643,9 +1628,8 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                                              name, is_static);
                 }
                 if (name == JS_ATOM_NULL) {
-                    emit_op(s, OP_define_method_computed);
+                    emit_other(s);
                 } else {
-                    emit_op(s, OP_define_method);
                     emit_atom(s, name);
                 }
                 emit_u8(s, OP_DEFINE_METHOD_GETTER + is_set);
@@ -1687,7 +1671,6 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 if (add_private_class_field(s, fd, name,
                                             JSVarKindEnum::JS_VAR_PRIVATE_FIELD, is_static) < 0)
                     goto fail;
-                emit_op(s, OP_private_symbol);
                 emit_atom(s, name);
                 emit_op(s, OP_scope_put_var_init);
                 emit_atom(s, name);
@@ -1716,7 +1699,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                     emit_op(s, OP_scope_get_var);
                     emit_atom(s, mdec[k]);
                     emit_u16(s, fd->scope_level);
-                    emit_op(s, OP_undefined);
+                    emit_other(s);
                     js_emit_decorator_context(s, "field", name, is_static);
                     emit_op(s, OP_call);
                     emit_u16(s, 2);
@@ -1743,7 +1726,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                     ctx->FreeAtom(field_var_name);
                     goto fail;
                 }
-                emit_op(s, OP_to_propkey);
+                emit_other(s);
                 emit_op(s, OP_scope_put_var_init);
                 emit_atom(s, field_var_name);
                 emit_u16(s, s->cur_func->scope_level);
@@ -1774,7 +1757,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 if (js_parse_assign_expr(s))
                     goto fail;
             } else {
-                emit_op(s, OP_undefined);
+                emit_other(s);
             }
             /* stack: this value -> this value' */
             mark_fdec_count = finit_count;
@@ -1790,29 +1773,28 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 emit_atom(s, v);
                 emit_u16(s, s->cur_func->scope_level);
                 ctx->FreeAtom(v);
-                emit_op(s, OP_dup);
-                emit_op(s, OP_is_undefined_or_null);
+                emit_other(s);
+                emit_other(s);
                 emit_goto(s, OP_if_true, label_skip);
-                emit_op(s, OP_rot3l);
+                emit_other(s);
                 emit_op(s, OP_call_method);
                 emit_u16(s, 1);
                 emit_goto(s, OP_goto, label_end);
                 emit_label(s, label_skip);
-                emit_op(s, OP_drop);
-                emit_op(s, OP_drop);
+                emit_other(s);
+                emit_other(s);
                 emit_label(s, label_end);
             }
             finit_count = 0;
             if (is_private) {
                 set_object_name_computed(s);
-                emit_op(s, OP_define_private_field);
+                emit_other(s);
             } else if (name == JS_ATOM_NULL) {
                 set_object_name_computed(s);
-                emit_op(s, OP_define_array_el);
-                emit_op(s, OP_drop);
+                emit_other(s);
+                emit_other(s);
             } else {
                 set_object_name(s, name);
-                emit_op(s, OP_define_field);
                 emit_atom(s, name);
             }
             s->cur_func = s->cur_func->parent;
@@ -1899,7 +1881,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 if (add_private_class_field(s, fd, name,
                                             JSVarKindEnum::JS_VAR_PRIVATE_METHOD, is_static) < 0)
                     goto fail;
-                emit_op(s, OP_set_home_object);
+                emit_other(s);
                 emit_op(s, OP_set_name);
                 emit_atom(s, name);
                 emit_op(s, OP_scope_put_var_init);
@@ -1914,9 +1896,8 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                     js_emit_decorators_apply(s, mdec, mdec_count, "method", name, is_static);
                 }
                 if (name == JS_ATOM_NULL) {
-                    emit_op(s, OP_define_method_computed);
+                    emit_other(s);
                 } else {
-                    emit_op(s, OP_define_method);
                     emit_atom(s, name);
                 }
                 emit_u8(s, OP_DEFINE_METHOD_METHOD);
@@ -1962,10 +1943,10 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
 
         if (cf->need_brand) {
             /* add a private brand to the prototype */
-            emit_op(s, OP_dup);
-            emit_op(s, OP_null);
-            emit_op(s, OP_swap);
-            emit_op(s, OP_add_brand);
+            emit_other(s);
+            emit_other(s);
+            emit_other(s);
+            emit_other(s);
 
             /* define the brand field in 'this' of the initializer */
             if (!cf->fields_init_fd) {
@@ -1987,7 +1968,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             if (emit_class_init_end(s, cf))
                 goto fail;
         } else {
-            emit_op(s, OP_undefined);
+            emit_other(s);
         }
         emit_op(s, OP_scope_put_var_init);
         emit_atom(s, JS_ATOM_class_fields_init);
@@ -1995,20 +1976,20 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
     }
 
     /* drop the prototype */
-    emit_op(s, OP_drop);
+    emit_other(s);
 
     if (class_fields[1].need_brand) {
         /* add a private brand to the class */
-        emit_op(s, OP_dup);
-        emit_op(s, OP_dup);
-        emit_op(s, OP_add_brand);
+        emit_other(s);
+        emit_other(s);
+        emit_other(s);
     }
 
     if (class_name != JS_ATOM_NULL) {
         /* store the class name in the scoped class name variable (it
            is independent from the class statement variable
            definition) */
-        emit_op(s, OP_dup);
+        emit_other(s);
         emit_op(s, OP_scope_put_var_init);
         emit_atom(s, class_name);
         emit_u16(s, fd->scope_level);
@@ -2017,12 +1998,12 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
     /* initialize the static fields */
     if (class_fields[1].fields_init_fd != NULL) {
         ClassFieldsDef *cf = &class_fields[1];
-        emit_op(s, OP_dup);
+        emit_other(s);
         if (emit_class_init_end(s, cf))
             goto fail;
         emit_op(s, OP_call_method);
         emit_u16(s, 0);
-        emit_op(s, OP_drop);
+        emit_other(s);
     }
 
     pop_scope(s);
@@ -2097,7 +2078,6 @@ static __exception int js_parse_array_literal(JSParseState *s)
         if (s->token.val != ']')
             goto done;
     }
-    emit_op(s, OP_array_from);
     emit_u16(s, idx);
 
     /* larger arrays and holes are handled with explicit indices */
@@ -2109,7 +2089,6 @@ static __exception int js_parse_array_literal(JSParseState *s)
         if (s->token.val != ',') {
             if (js_parse_assign_expr(s))
                 return -1;
-            emit_op(s, OP_define_field);
             emit_u32(s, __JS_AtomFromUInt32(idx));
             need_length = FALSE;
         }
@@ -2126,17 +2105,14 @@ static __exception int js_parse_array_literal(JSParseState *s)
         if (need_length) {
             /* Set the length: Cannot use OP_define_field because
                length is not configurable */
-            emit_op(s, OP_dup);
-            emit_op(s, OP_push_i32);
+            emit_other(s);
             emit_u32(s, idx);
-            emit_op(s, OP_put_field);
             emit_atom(s, JS_ATOM_length);
         }
         goto done;
     }
 
     /* huge arrays and spread elements require a dynamic index on the stack */
-    emit_op(s, OP_push_i32);
     emit_u32(s, idx);
 
     /* stack has array, index */
@@ -2153,25 +2129,24 @@ static __exception int js_parse_array_literal(JSParseState *s)
             label_next = new_label(s);
             label_done = new_label(s);
             /* enumerate object */
-            emit_op(s, OP_for_of_start);
-            emit_op(s, OP_rot5l);
-            emit_op(s, OP_rot5l);
+            emit_other(s);
+            emit_other(s);
+            emit_other(s);
             emit_label(s, label_next);
             /* on stack: enum_rec array idx */
-            emit_op(s, OP_for_of_next);
             emit_u8(s, 2);
             emit_goto(s, OP_if_true, label_done);
             /* append element */
             /* enum_rec array idx val -> enum_rec array new_idx */
-            emit_op(s, OP_define_array_el);
-            emit_op(s, OP_inc);
+            emit_other(s);
+            emit_other(s);
             emit_goto(s, OP_goto, label_next);
             emit_label(s, label_done);
             /* close enumeration */
-            emit_op(s, OP_drop); /* drop undef val */
-            emit_op(s, OP_nip1); /* drop enum_rec */
-            emit_op(s, OP_nip1);
-            emit_op(s, OP_nip1);
+            emit_other(s); /* drop undef val */
+            emit_other(s); /* drop enum_rec */
+            emit_other(s);
+            emit_other(s);
 #endif
         } else {
             need_length = TRUE;
@@ -2179,10 +2154,10 @@ static __exception int js_parse_array_literal(JSParseState *s)
                 if (js_parse_assign_expr(s))
                     return -1;
                 /* a idx val */
-                emit_op(s, OP_define_array_el);
+                emit_other(s);
                 need_length = FALSE;
             }
-            emit_op(s, OP_inc);
+            emit_other(s);
         }
         if (s->token.val != ',')
             break;
@@ -2192,11 +2167,10 @@ static __exception int js_parse_array_literal(JSParseState *s)
     if (need_length) {
         /* Set the length: cannot use OP_define_field because
            length is not configurable */
-        emit_op(s, OP_dup1);    /* array length - array array length */
-        emit_op(s, OP_put_field);
+        emit_other(s);    /* array length - array array length */
         emit_atom(s, JS_ATOM_length);
     } else {
-        emit_op(s, OP_drop);    /* array length - array */
+        emit_other(s);    /* array length - array */
     }
 done:
     return js_parse_expect(s, ']');
@@ -2332,11 +2306,11 @@ static __exception int get_lvalue(JSParseState *s, int *popcode, int *pscope,
             emit_u16(s, scope);
             break;
         case OP_get_array_el:
-            emit_op(s, OP_get_array_el3);
+            emit_other(s);
             break;
         case OP_get_super_value:
-            emit_op(s, OP_to_propkey);
-            emit_op(s, OP_dup3);
+            emit_other(s);
+            emit_other(s);
             emit_op(s, OP_get_super_value);
             break;
         case OP_call:
@@ -2369,7 +2343,7 @@ static __exception int get_lvalue(JSParseState *s, int *popcode, int *pscope,
     *pscope = scope;
     /* name has refcount for OP_get_field and OP_get_ref_value,
        and JS_ATOM_NULL for other opcodes */
-    *pname = name;
+    *pname = s->ctx->DupAtom(name); /* the scratch keeps its own reference */
     *plabel = label;
     if (pdepth)
         *pdepth = depth;
@@ -2414,7 +2388,6 @@ static void js_namespace_mirror(JSParseState *s, JSAtom name)
     emit_op(s, OP_scope_get_var);
     emit_atom(s, name);
     emit_u16(s, s->cur_func->scope_level);
-    emit_op(s, OP_put_field);
     emit_atom(s, name);
 }
 
@@ -2434,7 +2407,7 @@ static void put_lvalue(JSParseState *s, int opcode, int scope,
         case PutLValueEnum::PUT_LVALUE_NOKEEP_BOTTOM:
             break;
         case PutLValueEnum::PUT_LVALUE_KEEP_TOP:
-            emit_op(s, OP_dup);
+            emit_other(s);
             break;
         default:
             s->ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "put_lvalue: unhandled special (depth 0)");
@@ -2449,13 +2422,13 @@ static void put_lvalue(JSParseState *s, int opcode, int scope,
         case PutLValueEnum::PUT_LVALUE_NOKEEP_DEPTH:
             break;
         case PutLValueEnum::PUT_LVALUE_KEEP_TOP:
-            emit_op(s, OP_insert2); /* obj v -> v obj v */
+            emit_other(s); /* obj v -> v obj v */
             break;
         case PutLValueEnum::PUT_LVALUE_KEEP_SECOND:
-            emit_op(s, OP_perm3); /* obj v0 v -> v0 obj v */
+            emit_other(s); /* obj v0 v -> v0 obj v */
             break;
         case PutLValueEnum::PUT_LVALUE_NOKEEP_BOTTOM:
-            emit_op(s, OP_swap);
+            emit_other(s);
             break;
         default:
             s->ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "put_lvalue: unhandled special (depth 1)");
@@ -2476,13 +2449,13 @@ static void put_lvalue(JSParseState *s, int opcode, int scope,
         case PutLValueEnum::PUT_LVALUE_NOKEEP_DEPTH:
             break;
         case PutLValueEnum::PUT_LVALUE_KEEP_TOP:
-            emit_op(s, OP_insert3); /* obj prop v -> v obj prop v */
+            emit_other(s); /* obj prop v -> v obj prop v */
             break;
         case PutLValueEnum::PUT_LVALUE_KEEP_SECOND:
-            emit_op(s, OP_perm4); /* obj prop v0 v -> v0 obj prop v */
+            emit_other(s); /* obj prop v0 v -> v0 obj prop v */
             break;
         case PutLValueEnum::PUT_LVALUE_NOKEEP_BOTTOM:
-            emit_op(s, OP_rot3l);
+            emit_other(s);
             break;
         default:
             s->ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "put_lvalue: unhandled special (depth 2)");
@@ -2496,13 +2469,13 @@ static void put_lvalue(JSParseState *s, int opcode, int scope,
         case PutLValueEnum::PUT_LVALUE_NOKEEP_DEPTH:
             break;
         case PutLValueEnum::PUT_LVALUE_KEEP_TOP:
-            emit_op(s, OP_insert4); /* this obj prop v -> v this obj prop v */
+            emit_other(s); /* this obj prop v -> v this obj prop v */
             break;
         case PutLValueEnum::PUT_LVALUE_KEEP_SECOND:
-            emit_op(s, OP_perm5); /* this obj prop v0 v -> v0 this obj prop v */
+            emit_other(s); /* this obj prop v0 v -> v0 this obj prop v */
             break;
         case PutLValueEnum::PUT_LVALUE_NOKEEP_BOTTOM:
-            emit_op(s, OP_rot4l);
+            emit_other(s);
             break;
         default:
             s->ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "put_lvalue: unhandled special (depth 3)");
@@ -2523,22 +2496,22 @@ static void put_lvalue(JSParseState *s, int opcode, int scope,
             js_namespace_mirror(s, name);
         break;
     case OP_get_field:
-        emit_op(s, OP_put_field);
+        emit_other(s);
         emit_u32(s, name);  /* name has refcount */
         break;
     case OP_scope_get_private_field:
-        emit_op(s, OP_scope_put_private_field);
+        emit_other(s);
         emit_u32(s, name);  /* name has refcount */
         emit_u16(s, scope);
         break;
     case OP_get_array_el:
-        emit_op(s, OP_put_array_el);
+        emit_other(s);
         break;
     case OP_get_ref_value:
-        emit_op(s, OP_put_ref_value);
+        emit_other(s);
         break;
     case OP_get_super_value:
-        emit_op(s, OP_put_super_value);
+        emit_other(s);
         break;
     case OP_call:
         break;
@@ -2615,22 +2588,19 @@ static void js_emit_spread_code(JSParseState *s, int depth)
        slice extraction. enumeration record and target array are in a
        different order from OP_append case. */
     /* enum_rec xxx -- enum_rec xxx array 0 */
-    emit_op(s, OP_array_from);
     emit_u16(s, 0);
-    emit_op(s, OP_push_i32);
     emit_u32(s, 0);
     emit_label(s, label_rest_next = new_label(s));
-    emit_op(s, OP_for_of_next);
     emit_u8(s, 2 + depth);
     label_rest_done = emit_goto(s, OP_if_true, -1);
     /* array idx val -- array idx */
-    emit_op(s, OP_define_array_el);
-    emit_op(s, OP_inc);
+    emit_other(s);
+    emit_other(s);
     emit_goto(s, OP_goto, label_rest_next);
     emit_label(s, label_rest_done);
     /* enum_rec xxx array idx undef -- enum_rec xxx array */
-    emit_op(s, OP_drop);
-    emit_op(s, OP_drop);
+    emit_other(s);
+    emit_other(s);
 }
 
 static int js_parse_check_duplicate_parameter(JSParseState *s, JSAtom name)
@@ -2715,26 +2685,26 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
 
     if (hasval) {
         /* consume value from the stack */
-        emit_op(s, OP_dup);
-        emit_op(s, OP_undefined);
-        emit_op(s, OP_strict_eq);
+        emit_other(s);
+        emit_other(s);
+        emit_other(s);
         emit_goto(s, OP_if_true, label_parse);
         emit_label(s, label_assign);
     } else {
         emit_goto(s, OP_goto, label_parse);
         emit_label(s, label_assign);
         /* leave value on the stack */
-        emit_op(s, OP_dup);
+        emit_other(s);
     }
     if (s->token.val == '{') {
         if (next_token(s))
             return -1;
         /* throw an exception if the value cannot be converted to an object */
-        emit_op(s, OP_to_object);
+        emit_other(s);
         if (has_ellipsis) {
             /* add excludeList on stack just below src object */
-            emit_op(s, OP_object);
-            emit_op(s, OP_swap);
+            emit_other(s);
+            emit_other(s);
         }
         while (s->token.val != '}') {
             int prop_type;
@@ -2774,8 +2744,7 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                     js_parse_error(s, "assignment rest property must be last");
                     goto var_error;
                 }
-                emit_op(s, OP_object);  /* target */
-                emit_op(s, OP_copy_data_properties);
+                emit_other(s);  /* target */
                 emit_u8(s, 0 | ((depth_lvalue + 1) << 2) | ((depth_lvalue + 2) << 5));
                 goto set_val;
             }
@@ -2793,11 +2762,11 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                         /* computed property name on stack */
                         if (has_ellipsis) {
                             /* define the property in excludeList */
-                            emit_op(s, OP_to_propkey); /* avoid calling ToString twice */
-                            emit_op(s, OP_perm3); /* TOS: src excludeList prop */
-                            emit_op(s, OP_null); /* TOS: src excludeList prop null */
-                            emit_op(s, OP_define_array_el); /* TOS: src excludeList prop */
-                            emit_op(s, OP_perm3); /* TOS: excludeList src prop */
+                            emit_other(s); /* avoid calling ToString twice */
+                            emit_other(s); /* TOS: src excludeList prop */
+                            emit_other(s); /* TOS: src excludeList prop null */
+                            emit_other(s); /* TOS: src excludeList prop */
+                            emit_other(s); /* TOS: excludeList src prop */
                         }
                         /* get the computed property from the source object */
                         emit_op(s, OP_get_array_el2);
@@ -2805,11 +2774,10 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                         /* named property */
                         if (has_ellipsis) {
                             /* define the property in excludeList */
-                            emit_op(s, OP_swap); /* TOS: src excludeList */
-                            emit_op(s, OP_null); /* TOS: src excludeList null */
-                            emit_op(s, OP_define_field); /* TOS: src excludeList */
+                            emit_other(s); /* TOS: src excludeList */
+                            emit_other(s); /* TOS: src excludeList null */
                             emit_atom(s, prop_name);
-                            emit_op(s, OP_swap); /* TOS: excludeList src */
+                            emit_other(s); /* TOS: excludeList src */
                         }
                         /* get the named property from the source object */
                         emit_op(s, OP_get_field2);
@@ -2825,27 +2793,26 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                     continue;
                 }
                 if (prop_name == JS_ATOM_NULL) {
-                    emit_op(s, OP_to_propkey);
+                    emit_other(s);
                     if (has_ellipsis) {
                         /* define the property in excludeList */
-                        emit_op(s, OP_perm3);
-                        emit_op(s, OP_null);
-                        emit_op(s, OP_define_array_el);
-                        emit_op(s, OP_perm3);
+                        emit_other(s);
+                        emit_other(s);
+                        emit_other(s);
+                        emit_other(s);
                     }
                     /* source prop -- source source prop */
-                    emit_op(s, OP_dup1);
+                    emit_other(s);
                 } else {
                     if (has_ellipsis) {
                         /* define the property in excludeList */
-                        emit_op(s, OP_swap);
-                        emit_op(s, OP_null);
-                        emit_op(s, OP_define_field);
+                        emit_other(s);
+                        emit_other(s);
                         emit_atom(s, prop_name);
-                        emit_op(s, OP_swap);
+                        emit_other(s);
                     }
                     /* source -- source source */
-                    emit_op(s, OP_dup);
+                    emit_other(s);
                 }
                 if (tok) {
                     var_name = js_parse_destructuring_var(s, tok, is_arg);
@@ -2879,16 +2846,16 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                             break;
                         case 1:
                             /* source prop x -> x source prop */
-                            emit_op(s, OP_rot3r);
+                            emit_other(s);
                             break;
                         case 2:
                             /* source prop x y -> x y source prop */
-                            emit_op(s, OP_swap2);   /* t p2 s p1 */
+                            emit_other(s);   /* t p2 s p1 */
                             break;
                         case 3:
                             /* source prop x y z -> x y z source prop */
-                            emit_op(s, OP_rot5l);
-                            emit_op(s, OP_rot5l);
+                            emit_other(s);
+                            emit_other(s);
                             break;
                         default:
                             s->ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_parse_destructuring_element: unhandled depth_lvalue (computed prop)");
@@ -2900,15 +2867,15 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                             break;
                         case 1:
                             /* source x -> x source */
-                            emit_op(s, OP_swap);
+                            emit_other(s);
                             break;
                         case 2:
                             /* source x y -> x y source */
-                            emit_op(s, OP_rot3l);
+                            emit_other(s);
                             break;
                         case 3:
                             /* source x y z -> x y z source */
-                            emit_op(s, OP_rot4l);
+                            emit_other(s);
                             break;
                         default:
                             s->ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_parse_destructuring_element: unhandled depth_lvalue");
@@ -2939,16 +2906,15 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                 }
                 if (has_ellipsis) {
                     /* define the property in excludeList */
-                    emit_op(s, OP_swap);
-                    emit_op(s, OP_null);
-                    emit_op(s, OP_define_field);
+                    emit_other(s);
+                    emit_other(s);
                     emit_atom(s, prop_name);
-                    emit_op(s, OP_swap);
+                    emit_other(s);
                 }
                 if (!tok || need_var_reference(s, tok)) {
                     /* generate reference */
                     /* source -- source source */
-                    emit_op(s, OP_dup);
+                    emit_other(s);
                     emit_op(s, OP_scope_get_var);
                     emit_atom(s, prop_name);
                     emit_u16(s, s->cur_func->scope_level);
@@ -2979,13 +2945,13 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
             }
             if (s->token.val == '=') {  /* handle optional default value */
                 int label_hasval;
-                emit_op(s, OP_dup);
-                emit_op(s, OP_undefined);
-                emit_op(s, OP_strict_eq);
+                emit_other(s);
+                emit_other(s);
+                emit_other(s);
                 label_hasval = emit_goto(s, OP_if_false, -1);
                 if (next_token(s))
                     goto var_error;
-                emit_op(s, OP_drop);
+                emit_other(s);
                 if (js_parse_assign_expr(s))
                     goto var_error;
                 if (opcode == OP_scope_get_var || opcode == OP_get_ref_value)
@@ -3003,9 +2969,9 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                 return -1;
         }
         /* drop the source object */
-        emit_op(s, OP_drop);
+        emit_other(s);
         if (has_ellipsis) {
-            emit_op(s, OP_drop); /* pop excludeList */
+            emit_other(s); /* pop excludeList */
         }
         if (next_token(s))
             return -1;
@@ -3021,7 +2987,7 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
         push_break_entry(s->cur_func, &block_env,
                          JS_ATOM_NULL, -1, -1, 2);
         block_env.has_iterator = TRUE;
-        emit_op(s, OP_for_of_start);
+        emit_other(s);
         has_spread = FALSE;
         while (s->token.val != ']') {
             /* get the next value */
@@ -3034,10 +3000,9 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
             }
             if (s->token.val == ',') {
                 /* do nothing, skip the value, has_spread is false */
-                emit_op(s, OP_for_of_next);
                 emit_u8(s, 0);
-                emit_op(s, OP_drop);
-                emit_op(s, OP_drop);
+                emit_other(s);
+                emit_other(s);
             } else if ((s->token.val == '[' || s->token.val == '{')
                    &&  ((tok1 = js_parse_skip_parens_token(s, &skip_bits, FALSE)) == ',' ||
                         tok1 == '=' || tok1 == ']')) {
@@ -3046,9 +3011,8 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                         return js_parse_error(s, "rest element cannot have a default value");
                     js_emit_spread_code(s, 0);
                 } else {
-                    emit_op(s, OP_for_of_next);
                     emit_u8(s, 0);
-                    emit_op(s, OP_drop);
+                    emit_other(s);
                 }
                 if (js_parse_destructuring_element(s, tok, is_arg, TRUE, skip_bits & SKIP_HAS_ELLIPSIS, TRUE, export_flag) < 0)
                     return -1;
@@ -3091,20 +3055,19 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                 if (has_spread) {
                     js_emit_spread_code(s, enum_depth);
                 } else {
-                    emit_op(s, OP_for_of_next);
                     emit_u8(s, enum_depth);
-                    emit_op(s, OP_drop);
+                    emit_other(s);
                 }
                 if (s->token.val == '=' && !has_spread) {
                     /* handle optional default value */
                     int label_hasval;
-                    emit_op(s, OP_dup);
-                    emit_op(s, OP_undefined);
-                    emit_op(s, OP_strict_eq);
+                    emit_other(s);
+                    emit_other(s);
+                    emit_other(s);
                     label_hasval = emit_goto(s, OP_if_false, -1);
                     if (next_token(s))
                         goto var_error;
-                    emit_op(s, OP_drop);
+                    emit_other(s);
                     if (js_parse_assign_expr(s))
                         goto var_error;
                     if (opcode == OP_scope_get_var || opcode == OP_get_ref_value)
@@ -3126,7 +3089,7 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
         }
         /* close iterator object:
            if completed, enum_obj has been replaced by undefined */
-        emit_op(s, OP_iterator_close);
+        emit_other(s);
         pop_break_entry(s);
         if (next_token(s))
             return -1;
@@ -3186,12 +3149,12 @@ static void optional_chain_test(JSParseState *s, int *poptional_chaining_label,
     if (*poptional_chaining_label < 0)
         *poptional_chaining_label = new_label(s);
    /* XXX: could be more efficient with a specific opcode */
-    emit_op(s, OP_dup);
-    emit_op(s, OP_is_undefined_or_null);
+    emit_other(s);
+    emit_other(s);
     label_next = emit_goto(s, OP_if_false, -1);
     for(i = 0; i < drop_count; i++)
         emit_op(s, OP_drop);
-    emit_op(s, OP_undefined);
+    emit_other(s);
     emit_goto(s, OP_goto, *poptional_chaining_label);
     emit_label(s, label_next);
 }
@@ -3212,13 +3175,11 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
             val = s->token.u.num.val;
 
             if (val.tag() == JS_TAG_INT) {
-                emit_op(s, OP_push_i32);
                 emit_u32(s, val.as_int());
             } else if (val.tag() == JS_TAG_SHORT_BIG_INT) {
                 int64_t v;
                 v = val.as_short_big_int();
                 if (v >= INT32_MIN && v <= INT32_MAX) {
-                    emit_op(s, OP_push_bigint_i32);
                     emit_u32(s, v);
                 } else {
                     goto large_number;
@@ -3275,7 +3236,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
             /* we use a specific opcode to be sure the correct
                function is called (otherwise the bytecode would have
                to be verified by the RegExp constructor) */
-            emit_op(s, OP_regexp);
+            emit_other(s);
             if (next_token(s))
                 return -1;
         }
@@ -3297,7 +3258,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
     case TOK_NULL:
         if (next_token(s))
             return -1;
-        emit_op(s, OP_null);
+        emit_other(s);
         break;
     case TOK_THIS:
         if (next_token(s))
@@ -3396,8 +3357,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
             if (s->token.val != '(') {
                 /* new operator on an object */
                 emit_source_pos(s, s->token.ptr);
-                emit_op(s, OP_dup);
-                emit_op(s, OP_call_constructor);
+                emit_other(s);
                 emit_u16(s, 0);
             } else {
                 call_type = FuncCallType::FUNC_CALL_NEW;
@@ -3437,7 +3397,6 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                 return js_parse_error(s, "import.meta only valid in module code");
             if (next_token(s))
                 return -1;
-            emit_op(s, OP_special_object);
             emit_u8(s, (uint8_t)OPSpecialObjectEnum::OP_SPECIAL_OBJECT_IMPORT_META);
         } else {
             if (js_parse_expect(s, '('))
@@ -3458,14 +3417,14 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                             return -1;
                     }
                 } else {
-                    emit_op(s, OP_undefined);
+                    emit_other(s);
                 }
             } else {
-                emit_op(s, OP_undefined);
+                emit_other(s);
             }
             if (js_parse_expect(s, ')'))
                 return -1;
-            emit_op(s, OP_import);
+            emit_other(s);
         }
         break;
     default:
@@ -3546,7 +3505,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                         /* need an additional undefined value for the
                            case where the optional field does not
                            exists */
-                        emit_op(s, OP_undefined);
+                        emit_other(s);
                         emit_label(s, next_label);
                         drop_count = 2;
                         opcode = OP_get_field;
@@ -3575,7 +3534,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                         /* need an additional undefined value for the
                            case where the optional field does not
                            exists */
-                        emit_op(s, OP_undefined);
+                        emit_other(s);
                         emit_label(s, next_label);
                         drop_count = 2;
                         opcode = OP_get_array_el;
@@ -3644,7 +3603,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                 emit_atom(s, JS_ATOM_new_target);
                 emit_u16(s, 0);
             } else if (call_type == FuncCallType::FUNC_CALL_NEW) {
-                emit_op(s, OP_dup); /* new.target = function */
+                emit_other(s); /* new.target = function */
             }
 
             /* parse arguments */
@@ -3665,9 +3624,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                     return -1;
             }
             if (s->token.val == TOK_ELLIPSIS) {
-                emit_op(s, OP_array_from);
                 emit_u16(s, arg_count);
-                emit_op(s, OP_push_i32);
                 emit_u32(s, arg_count);
 
                 /* on stack: array idx */
@@ -3679,38 +3636,37 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                             return -1;
 #if 1
                         /* XXX: could pass is_last indicator? */
-                        emit_op(s, OP_append);
+                        emit_other(s);
 #else
                         int label_next, label_done;
                         label_next = new_label(s);
                         label_done = new_label(s);
                         /* push enumerate object below array/idx pair */
-                        emit_op(s, OP_for_of_start);
-                        emit_op(s, OP_rot5l);
-                        emit_op(s, OP_rot5l);
+                        emit_other(s);
+                        emit_other(s);
+                        emit_other(s);
                         emit_label(s, label_next);
                         /* on stack: enum_rec array idx */
-                        emit_op(s, OP_for_of_next);
                         emit_u8(s, 2);
                         emit_goto(s, OP_if_true, label_done);
                         /* append element */
                         /* enum_rec array idx val -> enum_rec array new_idx */
-                        emit_op(s, OP_define_array_el);
-                        emit_op(s, OP_inc);
+                        emit_other(s);
+                        emit_other(s);
                         emit_goto(s, OP_goto, label_next);
                         emit_label(s, label_done);
                         /* close enumeration, drop enum_rec and idx */
-                        emit_op(s, OP_drop); /* drop undef */
-                        emit_op(s, OP_nip1); /* drop enum_rec */
-                        emit_op(s, OP_nip1);
-                        emit_op(s, OP_nip1);
+                        emit_other(s); /* drop undef */
+                        emit_other(s); /* drop enum_rec */
+                        emit_other(s);
+                        emit_other(s);
 #endif
                     } else {
                         if (js_parse_assign_expr(s))
                             return -1;
                         /* array idx val */
-                        emit_op(s, OP_define_array_el);
-                        emit_op(s, OP_inc);
+                        emit_other(s);
+                        emit_other(s);
                     }
                     if (s->token.val == ')')
                         break;
@@ -3721,7 +3677,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                 if (next_token(s))
                     return -1;
                 /* drop the index */
-                emit_op(s, OP_drop);
+                emit_other(s);
 
                 emit_source_pos(s, op_token_ptr);
                 /* apply function call */
@@ -3731,21 +3687,18 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                 case OP_get_array_el:
                 case OP_scope_get_ref:
                     /* obj func array -> func obj array */
-                    emit_op(s, OP_perm3);
-                    emit_op(s, OP_apply);
+                    emit_other(s);
                     emit_u16(s, call_type == FuncCallType::FUNC_CALL_NEW);
                     break;
                 case OP_eval:
-                    emit_op(s, OP_apply_eval);
                     emit_u16(s, fd->scope_level);
                     fd->has_eval_call = TRUE;
                     break;
                 default:
                     if (call_type == FuncCallType::FUNC_CALL_SUPER_CTOR) {
-                        emit_op(s, OP_apply);
                         emit_u16(s, 1);
                         /* set the 'this' value */
-                        emit_op(s, OP_dup);
+                        emit_other(s);
                         emit_op(s, OP_scope_put_var_init);
                         emit_atom(s, JS_ATOM_this);
                         emit_u16(s, 0);
@@ -3754,14 +3707,12 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                         emit_param_props(s);
                     } else if (call_type == FuncCallType::FUNC_CALL_NEW) {
                         /* obj func array -> func obj array */
-                        emit_op(s, OP_perm3);
-                        emit_op(s, OP_apply);
+                        emit_other(s);
                         emit_u16(s, 1);
                     } else {
                         /* func array -> func undef array */
-                        emit_op(s, OP_undefined);
-                        emit_op(s, OP_swap);
-                        emit_op(s, OP_apply);
+                        emit_other(s);
+                        emit_other(s);
                         emit_u16(s, 0);
                     }
                     break;
@@ -3787,11 +3738,10 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                     break;
                 default:
                     if (call_type == FuncCallType::FUNC_CALL_SUPER_CTOR) {
-                        emit_op(s, OP_call_constructor);
                         emit_u16(s, arg_count);
 
                         /* set the 'this' value */
-                        emit_op(s, OP_dup);
+                        emit_other(s);
                         emit_op(s, OP_scope_put_var_init);
                         emit_atom(s, JS_ATOM_this);
                         emit_u16(s, 0);
@@ -3799,7 +3749,6 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                         emit_class_field_init(s);
                         emit_param_props(s);
                     } else if (call_type == FuncCallType::FUNC_CALL_NEW) {
-                        emit_op(s, OP_call_constructor);
                         emit_u16(s, arg_count);
                     } else {
                         emit_op(s, OP_call);
@@ -3924,15 +3873,14 @@ static __exception int js_parse_delete(JSParseState *s)
             val = s->ctx->AtomToValue(name);
             ret = emit_push_const(s, val, 1);
             s->ctx->FreeValue(val);
-            s->ctx->FreeAtom(name);
             if (ret)
                 return ret;
-            emit_op(s, OP_delete);
+            emit_other(s);
             if (opt_chain_label >= 0) {
                 next_label = emit_goto(s, OP_goto, -1);
                 emit_label(s, opt_chain_label);
                 /* if the optional chain is not taken, return 'true' */
-                emit_op(s, OP_drop);
+                emit_other(s);
                 emit_op(s, OP_push_true);
                 emit_label(s, next_label);
             }
@@ -3942,7 +3890,7 @@ static __exception int js_parse_delete(JSParseState *s)
     case OP_get_array_el:
         fd->byte_code.size = fd->last_opcode_pos;
         fd->last_opcode_pos = -1;
-        emit_op(s, OP_delete);
+        emit_other(s);
         break;
     case OP_get_array_el_opt_chain:
         {
@@ -3950,11 +3898,11 @@ static __exception int js_parse_delete(JSParseState *s)
             opt_chain_label = get_u32(fd->byte_code.buf +
                                       fd->last_opcode_pos + 1 + 1);
             fd->byte_code.size = fd->last_opcode_pos;
-            emit_op(s, OP_delete);
+            emit_other(s);
             next_label = emit_goto(s, OP_goto, -1);
             emit_label(s, opt_chain_label);
             /* if the optional chain is not taken, return 'true' */
-            emit_op(s, OP_drop);
+            emit_other(s);
             emit_op(s, OP_push_true);
             emit_label(s, next_label);
             fd->last_opcode_pos = -1;
@@ -3982,7 +3930,7 @@ static __exception int js_parse_delete(JSParseState *s)
         break;
     default:
     ret_true:
-        emit_op(s, OP_drop);
+        emit_other(s);
         emit_op(s, OP_push_true);
         break;
     }
@@ -4027,22 +3975,22 @@ static __exception int js_parse_unary(JSParseState *s, int parse_flags)
         switch(op) {
         case '-':
             emit_source_pos(s, op_token_ptr);
-            emit_op(s, OP_neg);
+            emit_other(s);
             break;
         case '+':
             emit_source_pos(s, op_token_ptr);
-            emit_op(s, OP_plus);
+            emit_other(s);
             break;
         case '!':
-            emit_op(s, OP_lnot);
+            emit_other(s);
             break;
         case '~':
             emit_source_pos(s, op_token_ptr);
-            emit_op(s, OP_not);
+            emit_other(s);
             break;
         case TOK_VOID:
-            emit_op(s, OP_drop);
-            emit_op(s, OP_undefined);
+            emit_other(s);
+            emit_other(s);
             break;
         default:
             s->ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_parse_unary: unhandled op");
@@ -4082,7 +4030,7 @@ static __exception int js_parse_unary(JSParseState *s, int parse_flags)
             if (get_prev_opcode(fd) == OP_scope_get_var) {
                 fd->byte_code.buf[fd->last_opcode_pos] = OP_scope_get_var_undef;
             }
-            emit_op(s, OP_typeof);
+            emit_other(s);
             parse_flags = 0;
         }
         break;
@@ -4101,7 +4049,7 @@ static __exception int js_parse_unary(JSParseState *s, int parse_flags)
         if (js_parse_unary(s, PF_POW_FORBIDDEN))
             return -1;
         s->cur_func->has_await = TRUE;
-        emit_op(s, OP_await);
+        emit_other(s);
         parse_flags = 0;
         break;
     default:
@@ -4148,7 +4096,7 @@ static __exception int js_parse_unary(JSParseState *s, int parse_flags)
             if (js_parse_unary(s, PF_POW_ALLOWED))
                 return -1;
             emit_source_pos(s, op_token_ptr);
-            emit_op(s, OP_pow);
+            emit_other(s);
         }
     }
     return 0;
@@ -4178,8 +4126,6 @@ static __exception int js_parse_expr_binary(JSParseState *s, int level,
             s->ctx->FreeAtom(atom);
             return -1;
         }
-        emit_op(s, OP_scope_in_private_field);
-        emit_atom(s, atom);
         emit_u16(s, s->cur_func->scope_level);
         s->ctx->FreeAtom(atom);
         return 0;
@@ -4347,9 +4293,9 @@ static __exception int js_parse_logical_and_or(JSParseState *s, int op,
         for(;;) {
             if (next_token(s))
                 return -1;
-            emit_op(s, OP_dup);
+            emit_other(s);
             emit_goto(s, op == TOK_LAND ? OP_if_false : OP_if_true, label1);
-            emit_op(s, OP_drop);
+            emit_other(s);
 
             if (op == TOK_LAND) {
                 if (js_parse_expr_binary(s, 8, parse_flags))
@@ -4383,10 +4329,10 @@ static __exception int js_parse_coalesce_expr(JSParseState *s, int parse_flags)
             if (next_token(s))
                 return -1;
 
-            emit_op(s, OP_dup);
-            emit_op(s, OP_is_undefined_or_null);
+            emit_other(s);
+            emit_other(s);
             emit_goto(s, OP_if_false, label1);
-            emit_op(s, OP_drop);
+            emit_other(s);
 
             if (js_parse_expr_binary(s, 8, parse_flags))
                 return -1;
@@ -4456,7 +4402,7 @@ static __exception int js_parse_assign_expr2(JSParseState *s, int parse_flags)
             if (js_parse_assign_expr2(s, parse_flags))
                 return -1;
         } else {
-            emit_op(s, OP_undefined);
+            emit_other(s);
         }
         is_async = (s->cur_func->func_kind == JS_FUNC_ASYNC_GENERATOR);
 
@@ -4472,16 +4418,16 @@ static __exception int js_parse_assign_expr2(JSParseState *s, int parse_flags)
 
             /* remove the catch offset (XXX: could avoid pushing back
                undefined) */
-            emit_op(s, OP_drop);
-            emit_op(s, OP_undefined);
+            emit_other(s);
+            emit_other(s);
 
-            emit_op(s, OP_undefined); /* initial value */
+            emit_other(s); /* initial value */
 
             emit_label(s, label_loop);
-            emit_op(s, OP_iterator_next);
+            emit_other(s);
             if (is_async)
                 emit_op(s, OP_await);
-            emit_op(s, OP_iterator_check_object);
+            emit_other(s);
             emit_op(s, OP_get_field2);
             emit_atom(s, JS_ATOM_done);
             label_next = emit_goto(s, OP_if_true, -1); /* end of loop */
@@ -4490,31 +4436,29 @@ static __exception int js_parse_assign_expr2(JSParseState *s, int parse_flags)
                 /* OP_async_yield_star takes the value as parameter */
                 emit_op(s, OP_get_field);
                 emit_atom(s, JS_ATOM_value);
-                emit_op(s, OP_async_yield_star);
+                emit_other(s);
             } else {
                 /* OP_yield_star takes (value, done) as parameter */
-                emit_op(s, OP_yield_star);
+                emit_other(s);
             }
-            emit_op(s, OP_dup);
+            emit_other(s);
             label_return = emit_goto(s, OP_if_true, -1);
-            emit_op(s, OP_drop);
+            emit_other(s);
             emit_goto(s, OP_goto, label_loop);
 
             emit_label(s, label_return);
-            emit_op(s, OP_push_i32);
             emit_u32(s, 2);
-            emit_op(s, OP_strict_eq);
+            emit_other(s);
             label_throw = emit_goto(s, OP_if_true, -1);
 
             /* return handling */
             if (is_async)
                 emit_op(s, OP_await);
-            emit_op(s, OP_iterator_call);
             emit_u8(s, 0);
             label_return1 = emit_goto(s, OP_if_true, -1);
             if (is_async)
                 emit_op(s, OP_await);
-            emit_op(s, OP_iterator_check_object);
+            emit_other(s);
             emit_op(s, OP_get_field2);
             emit_atom(s, JS_ATOM_done);
             emit_goto(s, OP_if_false, label_yield);
@@ -4523,26 +4467,24 @@ static __exception int js_parse_assign_expr2(JSParseState *s, int parse_flags)
             emit_atom(s, JS_ATOM_value);
 
             emit_label(s, label_return1);
-            emit_op(s, OP_nip);
-            emit_op(s, OP_nip);
-            emit_op(s, OP_nip);
+            emit_other(s);
+            emit_other(s);
+            emit_other(s);
             emit_return(s, TRUE);
 
             /* throw handling */
             emit_label(s, label_throw);
-            emit_op(s, OP_iterator_call);
             emit_u8(s, 1);
             label_throw1 = emit_goto(s, OP_if_true, -1);
             if (is_async)
                 emit_op(s, OP_await);
-            emit_op(s, OP_iterator_check_object);
+            emit_other(s);
             emit_op(s, OP_get_field2);
             emit_atom(s, JS_ATOM_done);
             emit_goto(s, OP_if_false, label_yield);
             emit_goto(s, OP_goto, label_next);
             /* close the iterator and throw a type error exception */
             emit_label(s, label_throw1);
-            emit_op(s, OP_iterator_call);
             emit_u8(s, 2);
             label_throw2 = emit_goto(s, OP_if_true, -1);
             if (is_async)
@@ -4558,14 +4500,14 @@ static __exception int js_parse_assign_expr2(JSParseState *s, int parse_flags)
             emit_atom(s, JS_ATOM_value);
             emit_op(s, OP_nip); /* keep the value associated with
                                    done = true */
-            emit_op(s, OP_nip);
-            emit_op(s, OP_nip);
+            emit_other(s);
+            emit_other(s);
         } else {
             int label_next;
 
             if (is_async)
                 emit_op(s, OP_await);
-            emit_op(s, OP_yield);
+            emit_other(s);
             label_next = emit_goto(s, OP_if_false, -1);
             emit_return(s, TRUE);
             emit_label(s, label_next);
@@ -4662,12 +4604,12 @@ static __exception int js_parse_assign_expr2(JSParseState *s, int parse_flags)
                        &depth_lvalue, TRUE, op) < 0)
             return -1;
 
-        emit_op(s, OP_dup);
+        emit_other(s);
         if (op == TOK_DOUBLE_QUESTION_MARK_ASSIGN)
             emit_op(s, OP_is_undefined_or_null);
         label1 = emit_goto(s, op == TOK_LOR_ASSIGN ? OP_if_true : OP_if_false,
                            -1);
-        emit_op(s, OP_drop);
+        emit_other(s);
 
         if (js_parse_assign_expr2(s, parse_flags)) {
             s->ctx->FreeAtom(name);
@@ -4680,16 +4622,16 @@ static __exception int js_parse_assign_expr2(JSParseState *s, int parse_flags)
 
         switch(depth_lvalue) {
         case 0:
-            emit_op(s, OP_dup);
+            emit_other(s);
             break;
         case 1:
-            emit_op(s, OP_insert2);
+            emit_other(s);
             break;
         case 2:
-            emit_op(s, OP_insert3);
+            emit_other(s);
             break;
         case 3:
-            emit_op(s, OP_insert4);
+            emit_other(s);
             break;
         default:
             s->ctx->ThrowFatalError(JS_FATAL_ERROR_INTERNAL, "js_parse_assign_expr2: unhandled depth_lvalue");
@@ -4706,7 +4648,7 @@ static __exception int js_parse_assign_expr2(JSParseState *s, int parse_flags)
 
         /* remove the lvalue stack entries */
         while (depth_lvalue != 0) {
-            emit_op(s, OP_nip);
+            emit_other(s);
             depth_lvalue--;
         }
 
@@ -4740,7 +4682,7 @@ static __exception int js_parse_expr2(JSParseState *s, int parse_flags)
         comma = TRUE;
         if (next_token(s))
             return -1;
-        emit_op(s, OP_drop);
+        emit_other(s);
     }
     return 0;
 }
