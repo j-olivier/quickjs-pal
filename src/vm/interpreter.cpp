@@ -56,7 +56,7 @@ enum {
    it names: a shared (hashed) shape that has more than one reference is never
    modified in place, so a hit on the shape pointer proves the property layout.
    The collector sees these references through js_vm_mark(). */
-enum { JS_VM_IC_EMPTY = 0, JS_VM_IC_OWN, JS_VM_IC_PROTO, JS_VM_IC_OFF };
+enum { JS_VM_IC_EMPTY = 0, JS_VM_IC_OWN, JS_VM_IC_PROTO, JS_VM_IC_OFF, JS_VM_IC_ADD };
 struct RegIC {
     JSShape *sh;       /* receiver shape, NULL when empty or off */
     JSShape *hsh;      /* shape of the prototype that holds the property */
@@ -1082,14 +1082,47 @@ static no_inline JSValue js_vm_getf_slow(JSContext *ctx, RegIC *ic, RegIC *ic2, 
     return js_vm_get_field(ctx, o, atom);
 }
 
+/* no prototype of p can intercept the store of a new property 'atom' */
+static bool js_vm_add_clean(JSObject *p, JSAtom atom)
+{
+    JSProperty *pr;
+    if (p->is_exotic || !p->extensible || __JS_AtomIsTaggedInt(atom))
+        return false;
+    for (JSObject *h = p->shape->proto; h; h = h->shape->proto) {
+        if (h->is_exotic || find_own_property(&pr, h, atom))
+            return false;
+    }
+    return true;
+}
+
 static no_inline int js_vm_setf_slow(JSContext *ctx, RegIC *ic, RegIC *ic2, JSValueConst obj, JSAtom atom, JSValueConst val)
 {
     if (obj.tag() == JS_TAG_OBJECT) {
         JSProperty *pr;
         JSObject *po = JS_VALUE_GET_OBJ(obj);
-        if (po->shape == ic2->sh && ic2->kind == JS_VM_IC_OWN) {
-            set_value(ctx, &po->prop[ic2->idx].u.value, ctx->DupValue(val));
-            return 0;
+        if (po->shape == ic2->sh) {
+            if (ic2->kind == JS_VM_IC_OWN) {
+                set_value(ctx, &po->prop[ic2->idx].u.value, ctx->DupValue(val));
+                return 0;
+            }
+            if (ic2->kind == JS_VM_IC_ADD && js_vm_add_clean(po, atom)) {
+                /* same transition add_property() makes */
+                JSShape *sh = po->shape, *nsh = ic2->hsh;
+                bool ok = true;
+                if (nsh->prop_size != sh->prop_size) {
+                    JSProperty *np = (JSProperty *)ctx->Realloc(po->prop, js_array_size(nsh->prop_size, sizeof(po->prop[0])));
+                    if (np)
+                        po->prop = np;
+                    else
+                        ok = false;
+                }
+                if (ok) {
+                    po->shape = js_dup_shape(nsh);
+                    ctx->rt->FreeShape(sh);
+                    po->prop[nsh->prop_count - 1].u.value = ctx->DupValue(val);
+                    return 0;
+                }
+            }
         }
         JSShapeProperty *prs = find_own_property(&pr, po, atom);
         if (prs && (prs->flags & (JS_PROP_TMASK | JS_PROP_WRITABLE | JS_PROP_LENGTH)) == JS_PROP_WRITABLE) {
@@ -1097,6 +1130,31 @@ static no_inline int js_vm_setf_slow(JSContext *ctx, RegIC *ic, RegIC *ic2, JSVa
             if (ic->kind != JS_VM_IC_OFF)
                 js_vm_ic_fill_set(ctx->rt, ic, ic2, po, atom);
             return 0;
+        }
+        if (!prs && ic->kind != JS_VM_IC_OFF && po->shape->is_hashed && js_vm_add_clean(po, atom)) {
+            /* adding a property: remember the shape transition */
+            JSShape *old = js_dup_shape(po->shape);
+            int r = ctx->SetPropertyInternal(obj, atom, ctx->DupValue(val), obj, JS_PROP_THROW_STRICT);
+            JSShape *nsh = po->shape;
+            if (r >= 0 && nsh != old && nsh->is_hashed && nsh->prop_count == old->prop_count + 1 &&
+                nsh->proto == old->proto && nsh->prop_count > 0 &&
+                get_shape_prop(nsh)[nsh->prop_count - 1].atom == atom &&
+                (get_shape_prop(nsh)[nsh->prop_count - 1].flags & (JS_PROP_TMASK | JS_PROP_C_W_E)) == JS_PROP_C_W_E &&
+                js_vm_add_clean(po, atom)) {
+                if (ic2->kind != JS_VM_IC_EMPTY) {
+                    js_vm_ic_reset(ctx->rt, ic2);
+                    if (++ic->misses >= 16)
+                        js_vm_ic_off(ctx->rt, ic, ic2);
+                }
+                if (ic->kind != JS_VM_IC_OFF) {
+                    ic2->sh = old;
+                    ic2->hsh = js_dup_shape(nsh);
+                    ic2->kind = JS_VM_IC_ADD;
+                    return 0;
+                }
+            }
+            ctx->rt->FreeShape(old);
+            return r < 0 ? -1 : 0;
         }
     }
     return ctx->SetPropertyInternal(obj, atom, ctx->DupValue(val), obj, JS_PROP_THROW_STRICT) < 0 ? -1 : 0;
