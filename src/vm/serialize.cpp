@@ -283,67 +283,6 @@ static int bc_put_atom(BCWriterState *s, JSAtom atom)
     return 0;
 }
 
-static void bc_byte_swap(Span<uint8_t> bc)
-{
-    int pos, len, op, fmt;
-    int bc_len = (int)bc.size();
-
-    pos = 0;
-    while (pos < bc_len) {
-        op = bc[pos];
-        len = short_opcode_info(op).size;
-        fmt = short_opcode_info(op).fmt;
-        switch(fmt) {
-        case OP_FMT_u16:
-        case OP_FMT_i16:
-        case OP_FMT_label16:
-        case OP_FMT_npop:
-        case OP_FMT_loc:
-        case OP_FMT_arg:
-        case OP_FMT_var_ref:
-            span_put_u16(bc, pos + 1,
-                    bswap16(span_get_u16(bc, pos + 1)));
-            break;
-        case OP_FMT_i32:
-        case OP_FMT_u32:
-        case OP_FMT_const:
-        case OP_FMT_label:
-        case OP_FMT_atom:
-        case OP_FMT_atom_u8:
-            span_put_u32(bc, pos + 1,
-                    bswap32(span_get_u32(bc, pos + 1)));
-            break;
-        case OP_FMT_atom_u16:
-        case OP_FMT_label_u16:
-            span_put_u32(bc, pos + 1,
-                    bswap32(span_get_u32(bc, pos + 1)));
-            span_put_u16(bc, pos + 1 + 4,
-                    bswap16(span_get_u16(bc, pos + 1 + 4)));
-            break;
-        case OP_FMT_atom_label_u8:
-        case OP_FMT_atom_label_u16:
-            span_put_u32(bc, pos + 1,
-                    bswap32(span_get_u32(bc, pos + 1)));
-            span_put_u32(bc, pos + 1 + 4,
-                    bswap32(span_get_u32(bc, pos + 1 + 4)));
-            if (fmt == OP_FMT_atom_label_u16) {
-                span_put_u16(bc, pos + 1 + 4 + 4,
-                        bswap16(span_get_u16(bc, pos + 1 + 4 + 4)));
-            }
-            break;
-        case OP_FMT_npop_u16:
-            span_put_u16(bc, pos + 1,
-                    bswap16(span_get_u16(bc, pos + 1)));
-            span_put_u16(bc, pos + 1 + 2,
-                    bswap16(span_get_u16(bc, pos + 1 + 2)));
-            break;
-        default:
-            break;
-        }
-        pos += len;
-    }
-}
-
 /* The code of a function is its register IR (see compiler/ir.h). Registers, constants,
    instructions and labels are written in the order they were built, so the reader replays
    them through the checked IR builder: an ill-formed stream cannot produce an ill-typed IR,
@@ -393,53 +332,6 @@ static int bc_put_ir(BCWriterState *s, const IRFunc *f)
             bc_put_leb128(s, f->args[in->args_off + j]);
     }
     return 0;
-}
-
-static int JS_WriteFunctionBytecode(BCWriterState *s,
-                                    const uint8_t *bc_buf1, int bc_len)
-{
-    int pos, len, op;
-    JSAtom atom;
-    uint8_t *bc_buf;
-    uint32_t val;
-
-    bc_buf = (uint8_t *)s->ctx->Malloc(bc_len);
-    if (!bc_buf)
-        return -1;
-    memcpy(bc_buf, bc_buf1, bc_len);
-    Span<uint8_t> bc(bc_buf, bc_len);
-
-    pos = 0;
-    while (pos < bc_len) {
-        op = bc[pos];
-        len = short_opcode_info(op).size;
-        switch(short_opcode_info(op).fmt) {
-        case OP_FMT_atom:
-        case OP_FMT_atom_u8:
-        case OP_FMT_atom_u16:
-        case OP_FMT_atom_label_u8:
-        case OP_FMT_atom_label_u16:
-            atom = span_get_u32(bc, pos + 1);
-            if (bc_atom_to_idx(s, &val, atom))
-                goto fail;
-            span_put_u32(bc, pos + 1, val);
-            break;
-        default:
-            break;
-        }
-        pos += len;
-    }
-
-    if (is_be())
-        bc_byte_swap(bc);
-
-    dbuf_put(&s->dbuf, bc_buf, bc_len);
-
-    s->ctx->Free(bc_buf);
-    return 0;
- fail:
-    s->ctx->Free(bc_buf);
-    return -1;
 }
 
 static void JS_WriteString(BCWriterState *s, JSString *p)
@@ -1282,22 +1174,6 @@ static uint32_t bc_get_flags(uint32_t flags, int *pidx, int n)
 /* check that the bytecode is a sequence of valid opcodes whose operands
    are fully inside the buffer: the fixups below and the interpreter rely
    on it */
-static int bc_check_opcodes(BCReaderState *s, ByteSpan bc)
-{
-    size_t pos = 0;
-    size_t bc_len = bc.size();
-    int op;
-
-    while (pos < bc_len) {
-        op = bc[pos];
-        if (op >= OP_COUNT || short_opcode_info(op).size > bc_len - pos) {
-            s->ctx->ThrowSyntaxError("invalid bytecode");
-            return s->error_state = -1;
-        }
-        pos += short_opcode_info(op).size;
-    }
-    return 0;
-}
 
 static int bc_get_opnd(BCReaderState *s, uint32_t *pv)
 {
@@ -1481,73 +1357,6 @@ static int JS_ReadFunctionIR(BCReaderState *s, JSFunctionBytecode *b,
     }
     (void)v;
     return ret;
-}
-
-static int JS_ReadFunctionBytecode(BCReaderState *s, JSFunctionBytecode *b,
-                                   int byte_code_offset, uint32_t bc_len)
-{
-#ifdef DUMP_READ_OBJECT
-    JSRuntime *rt = s->ctx->rt;
-#endif
-    uint8_t *bc_buf;
-    int pos, len, op;
-    JSAtom atom;
-    uint32_t idx;
-
-    if (s->is_rom_data) {
-        /* directly use the input buffer */
-        ByteSpan sp;
-        if (unlikely(!s->rd.take(bc_len, &sp)))
-            return bc_read_error_end(s);
-        bc_buf = (uint8_t *)sp.data();
-    } else {
-        bc_buf = (uint8_t *)(void *)((uint8_t*)b + byte_code_offset);
-        if (bc_get_buf(s, bc_buf, bc_len))
-            return -1;
-    }
-    b->byte_code_buf = bc_buf;
-
-    if (bc_check_opcodes(s, ByteSpan(bc_buf, bc_len))) {
-        b->byte_code_len = 0; /* no atom reference was taken yet */
-        return -1;
-    }
-
-    if (is_be())
-        bc_byte_swap(Span<uint8_t>(bc_buf, bc_len));
-
-    Span<uint8_t> bc(bc_buf, bc_len);
-    pos = 0;
-    while (pos < bc_len) {
-        op = bc[pos];
-        len = short_opcode_info(op).size;
-        switch(short_opcode_info(op).fmt) {
-        case OP_FMT_atom:
-        case OP_FMT_atom_u8:
-        case OP_FMT_atom_u16:
-        case OP_FMT_atom_label_u8:
-        case OP_FMT_atom_label_u16:
-            idx = span_get_u32(bc, pos + 1);
-            if (s->is_rom_data) {
-                /* just increment the reference count of the atom */
-                s->ctx->DupAtom((JSAtom)idx);
-            } else {
-                if (bc_idx_to_atom(s, &atom, idx)) {
-                    /* Note: the atoms will be freed up to this position */
-                    b->byte_code_len = pos;
-                    return -1;
-                }
-                span_put_u32(bc, pos + 1, atom);
-#ifdef DUMP_READ_OBJECT
-                bc_read_trace(s, "at %d, fixup atom: ", pos + 1); print_atom(s->ctx, atom); printf("\n");
-#endif
-            }
-            break;
-        default:
-            break;
-        }
-        pos += len;
-    }
-    return 0;
 }
 
 static JSValue JS_ReadBigInt(BCReaderState *s)

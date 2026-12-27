@@ -6532,39 +6532,3 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
 /* Called while the line table slots of the stack bytecode are alive: the
    source offsets recorded in the IR become stack bytecode offsets so the
    backtrace and the line lookups work like they do for converted code. */
-static void js_direct_map_lines(JSFunctionDef *s)
-{
-    JSDirect *D = s->direct;
-    IRFunc *f;
-    if (!D || !D->ir)
-        return;
-    f = D->ir;
-    if (!s->line_number_slots || s->line_number_count <= 0) {
-        for (uint32_t i = 0; i < f->ninsts; i++)
-            f->insts[i].src_pc = 0;
-        return;
-    }
-    if ((uint64_t)f->ninsts * (uint64_t)s->line_number_count > 4000000u) {
-        for (uint32_t i = 0; i < f->ninsts; i++)
-            f->insts[i].src_pc = 0;
-        return;
-    }
-    for (uint32_t i = 0; i < f->ninsts; i++) {
-        uint32_t pos = f->insts[i].src_pc, best_pc = 0;
-        int64_t best = -1;
-        if (pos == 0)
-            continue;
-        pos--;
-        for (int j = 0; j < s->line_number_count; j++) {
-            uint32_t sp = s->line_number_slots[j].source_pos;
-            if (sp == (uint32_t)-1 || sp > pos)
-                continue;
-            if ((int64_t)sp >= best) {
-                best = sp;
-                best_pc = s->line_number_slots[j].pc;
-            }
-        }
-        /* the interpreter adds one to the offset */
-        f->insts[i].src_pc = best_pc;
-    }
-}
