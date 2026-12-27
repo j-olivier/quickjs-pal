@@ -589,6 +589,7 @@ test: qjs$(EXE) test_regcode$(EXE) test_ir$(EXE) test_regverify$(EXE) test_stack
 	$(WINE) ./qjs$(EXE) tests/test_direct_misc3.js
 	$(WINE) ./qjs$(EXE) tests/test_direct_misc4.js
 	$(WINE) ./qjs$(EXE) tests/test_direct_misc5.js
+	$(WINE) ./qjs$(EXE) tests/test_direct_misc6.js
 	$(WINE) ./qjs$(EXE) tests/test_direct_module.mjs
 	$(WINE) ./qjs$(EXE) tests/test_direct_modforms.mjs
 	$(WINE) ./qjs$(EXE) tests/test_direct_module2.mjs

@@ -4473,7 +4473,7 @@ static bool d_stmt(DCtx *c)
             JSParsePos hp;
             JSAtom hname = JS_ATOM_NULL;
             int htok = 0;
-            bool inof = false;
+            bool inof = false, husing = false;
             DInst *hblock = NULL;
             int hn = 0;
             js_parse_get_pos(s, &hp);
@@ -4486,6 +4486,12 @@ static bool d_stmt(DCtx *c)
             if (s->token.val == TOK_VAR || s->token.val == TOK_LET || s->token.val == TOK_CONST) {
                 htok = s->token.val;
                 if (!d_next(c)) { ok = false; break; }
+            } else if (token_is_pseudo_keyword(s, JS_ATOM_using) && peek_token(s, FALSE) == TOK_IDENT) {
+                /* for (using x of e): the resource is disposed at the end of each iteration */
+                husing = true;
+                htok = TOK_CONST;
+                if (!d_next(c)) { ok = false; break; }
+                if (token_is_pseudo_keyword(s, JS_ATOM_of)) { ok = d_bail(c, "for head name"); break; }
             }
             int lvh = 0;
             if (!htok && (s->token.val == TOK_THIS ||
@@ -4607,12 +4613,29 @@ static bool d_stmt(DCtx *c)
                 nx = d_new(c, (uint16_t)(is_of ? RegOp::forof_next : RegOp::forin_next), DK_PLAIN);
                 nx->a = d_temp(c, V); nx->b = d_temp(c, I); nx->label = ldone;
                 }
-                if (hname != JS_ATOM_NULL)
+                if (husing) {
+                    JSValue nv = c->ctx->AtomToString(hname);
+                    JSAtom mname;
+                    uint32_t m = d_temp(c, c->base);
+                    if (JS_IsException(nv)) { c->hard = true; ok = d_bail(c, "out of memory"); break; }
+                    nv = JS_ConcatString(c->ctx, c->ctx->NewString(CSTR("<dispose>")), nv);
+                    if (JS_IsException(nv)) { c->hard = true; ok = d_bail(c, "out of memory"); break; }
+                    mname = c->ctx->ValueToAtom(nv);
+                    c->ctx->FreeValue(nv);
+                    if (mname == JS_ATOM_NULL) { c->hard = true; ok = d_bail(c, "out of memory"); break; }
+                    d_atom(c, mname);
+                    c->ctx->FreeAtom(mname);
+                    d_imm(c, RegOp::usingchk_any, m, d_temp(c, V), 0);
+                    d_vput(c, m, mname, 1);
+                    d_vput(c, d_temp(c, V), hname, 1);
+                    if (!d_using_open(c, false)) { ok = false; break; }
+                } else if (hname != JS_ATOM_NULL)
                     d_vput(c, d_temp(c, V), hname, htok == TOK_LET || htok == TOK_CONST ? 1 : 0);
                 else if (!d_paste(c, hblock, hn)) { hblock = NULL; ok = false; break; }
                 ok = d_stmt(c);
                 c->nloops--;
                 if (!ok) break;
+                if (husing && !d_using_close(c)) { ok = false; break; }
                 d_leave(c, c->cur_scope);  /* the closures of the iteration */
                 d_jump(c, RegOp::jmp, IR_NO_REG, lcont);
                 d_bind(c, ldone);
