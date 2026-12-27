@@ -588,7 +588,6 @@ static __exception int js_parse_for_in_of(JSParseState *s, int label_name,
     BOOL has_initializer, is_for_of, has_destructuring;
     int tok, tok1, opcode, scope, block_scope_level;
     int label_next, label_expr, label_cont, label_body, label_break;
-    int pos_next, pos_expr;
     BlockEnv break_entry;
     BOOL is_await_using = FALSE;
     
@@ -615,7 +614,6 @@ static __exception int js_parse_for_in_of(JSParseState *s, int label_name,
 
     label_expr = emit_goto(s, OP_goto, -1);
 
-    pos_next = s->cur_func->byte_code.size;
     emit_label(s, label_next);
 
     tok = s->token.val;
@@ -713,7 +711,6 @@ static __exception int js_parse_for_in_of(JSParseState *s, int label_name,
     }
     emit_goto(s, OP_goto, label_body);
 
-    pos_expr = s->cur_func->byte_code.size;
     emit_label(s, label_expr);
     if (s->token.val == '=') {
         const uint8_t *source_ptr = s->token.ptr;
@@ -787,26 +784,6 @@ static __exception int js_parse_for_in_of(JSParseState *s, int label_name,
 
     if (js_parse_expect(s, ')'))
         return -1;
-
-    if (OPTIMIZE) {
-        /* move the `next` code here */
-        DynBuf *bc = &s->cur_func->byte_code;
-        int chunk_size = pos_expr - pos_next;
-        int offset = bc->size - pos_next;
-        int i;
-        if (dbuf_claim(bc, chunk_size))
-            return -1;
-        dbuf_put(bc, bc->buf + pos_next, chunk_size);
-        memset(bc->buf + pos_next, OP_nop, chunk_size);
-        /* `next` part ends with a goto */
-        s->cur_func->last_opcode_pos = bc->size - 5;
-        /* relocate labels */
-        for (i = label_cont; i < s->cur_func->label_count; i++) {
-            LabelSlot *ls = &s->cur_func->label_slots[i];
-            if (ls->pos >= pos_next && ls->pos < pos_expr)
-                ls->pos += offset;
-        }
-    }
 
     emit_label(s, label_body);
 
@@ -1357,7 +1334,7 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
     case TOK_FOR:
         {
             int label_cont, label_break, label_body, label_test;
-            int pos_cont, pos_body, block_scope_level, is_await_using = FALSE;
+            int block_scope_level, is_await_using = FALSE;
             BlockEnv break_entry;
             int tok, bits;
             BOOL is_async;
@@ -1462,12 +1439,10 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
             if (s->token.val == ')') {
                 /* no end expression */
                 break_entry.label_cont = label_cont = label_test;
-                pos_cont = 0; /* avoid warning */
             } else {
                 /* skip the end expression */
                 emit_goto(s, OP_goto, label_body);
 
-                pos_cont = s->cur_func->byte_code.size;
                 emit_label(s, label_cont);
                 if (js_parse_expr(s))
                     goto fail;
@@ -1478,7 +1453,6 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
             if (js_parse_expect(s, ')'))
                 goto fail;
 
-            pos_body = s->cur_func->byte_code.size;
             emit_label(s, label_body);
             if (js_parse_statement(s))
                 goto fail;
@@ -1487,27 +1461,7 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
             /* XXX: check continue case */
             close_scopes(s, s->cur_func->scope_level, block_scope_level);
 
-            if (OPTIMIZE && label_test != label_body && label_cont != label_test) {
-                /* move the increment code here */
-                DynBuf *bc = &s->cur_func->byte_code;
-                int chunk_size = pos_body - pos_cont;
-                int offset = bc->size - pos_cont;
-                int i;
-                if (dbuf_claim(bc, chunk_size))
-                    goto fail;
-                dbuf_put(bc, bc->buf + pos_cont, chunk_size);
-                memset(bc->buf + pos_cont, OP_nop, chunk_size);
-                /* increment part ends with a goto */
-                s->cur_func->last_opcode_pos = bc->size - 5;
-                /* relocate labels */
-                for (i = label_cont; i < s->cur_func->label_count; i++) {
-                    LabelSlot *ls = &s->cur_func->label_slots[i];
-                    if (ls->pos >= pos_cont && ls->pos < pos_body)
-                        ls->pos += offset;
-                }
-            } else {
-                emit_goto(s, OP_goto, label_cont);
-            }
+            emit_goto(s, OP_goto, label_cont);
 
             emit_label(s, label_break);
 
@@ -1608,7 +1562,7 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
                      */
                     emit_op(s, OP_label);
                     emit_u32(s, 0);
-                    default_label_pos = s->cur_func->byte_code.size - 4;
+                    default_label_pos = 1;
                 } else {
                     if (label_case < 0) {
                         /* falling thru direct from switch expression */
@@ -1622,10 +1576,7 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
             if (js_parse_expect(s, '}'))
                 goto fail;
             if (default_label_pos >= 0) {
-                /* Ugly patch for the `default` label, shameful and risky */
-                put_u32(s->cur_func->byte_code.buf + default_label_pos,
-                        label_case);
-                s->cur_func->label_slots[label_case].pos = default_label_pos + 4;
+                s->cur_func->label_slots[label_case].pos = 0;
             } else {
                 emit_label(s, label_case);
             }

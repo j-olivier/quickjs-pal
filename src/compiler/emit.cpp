@@ -60,7 +60,10 @@ static void emit_op(JSParseState *s, uint8_t val)
     JSFunctionDef *fd = s->cur_func;
     DynBuf *bc = &fd->byte_code;
 
-    fd->last_opcode_pos = bc->size;
+    /* the stack bytecode is never executed: only the last instruction is
+       kept, for the parser to inspect and rewrite it */
+    bc->size = 0;
+    fd->last_opcode_pos = 0;
     dbuf_putc(bc, val);
 }
 

@@ -607,17 +607,6 @@ static void set_object_name(JSParseState *s, JSAtom name)
         emit_op(s, OP_set_name);
         emit_atom(s, name);
     } else if (opcode == OP_set_class_name) {
-        int define_class_pos;
-        JSAtom atom;
-        define_class_pos = fd->last_opcode_pos + 1 -
-            get_u32(fd->byte_code.buf + fd->last_opcode_pos + 1);
-        assert(fd->byte_code.buf[define_class_pos] == OP_define_class);
-        /* for consistency we free the previous atom which is
-           JS_ATOM_empty_string */
-        atom = get_u32(fd->byte_code.buf + define_class_pos + 1);
-        s->ctx->FreeAtom(atom);
-        put_u32(fd->byte_code.buf + define_class_pos + 1,
-                s->ctx->DupAtom(name));
         fd->last_opcode_pos = -1;
     }
 }
@@ -634,11 +623,6 @@ static void set_object_name_computed(JSParseState *s)
         fd->last_opcode_pos = -1;
         emit_op(s, OP_set_name_computed);
     } else if (opcode == OP_set_class_name) {
-        int define_class_pos;
-        define_class_pos = fd->last_opcode_pos + 1 -
-            get_u32(fd->byte_code.buf + fd->last_opcode_pos + 1);
-        assert(fd->byte_code.buf[define_class_pos] == OP_define_class);
-        fd->byte_code.buf[define_class_pos] = OP_define_class_computed;
         fd->last_opcode_pos = -1;
     }
 }
@@ -1254,7 +1238,7 @@ typedef struct {
     JSFunctionDef *fields_init_fd;
     int computed_fields_count;
     BOOL need_brand;
-    int brand_push_pos;
+    BOOL has_brand;
     BOOL is_static;
 } ClassFieldsDef;
 
@@ -1274,7 +1258,7 @@ static __exception int emit_class_init_start(JSParseState *s,
         /* XXX: would be better to add the code only if needed, maybe in a
            later pass */
         emit_op(s, OP_push_false); /* will be patched later */
-        cf->brand_push_pos = cf->fields_init_fd->last_opcode_pos;
+        cf->has_brand = FALSE;
         label_add_brand = emit_goto(s, OP_if_false, -1);
 
         emit_op(s, OP_scope_get_var);
@@ -1303,7 +1287,7 @@ static int emit_class_init_end(JSParseState *s, ClassFieldsDef *cf)
     emit_op(s, OP_return_undef);
     s->cur_func = s->cur_func->parent;
     if (js_codegen_fields(s, cf->fields_init_fd,
-                         !cf->is_static && cf->fields_init_fd->byte_code.buf[cf->brand_push_pos] == OP_push_true) < 0)
+                         !cf->is_static && cf->has_brand) < 0)
         return -1;
 
     cpool_idx = cpool_add(s, JS_NULL);
@@ -1323,8 +1307,8 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
     JSAtom name = JS_ATOM_NULL, class_name = JS_ATOM_NULL, class_name1;
     JSAtom class_var_name = JS_ATOM_NULL;
     JSFunctionDef *method_fd, *ctor_fd;
-    int saved_js_mode, class_name_var_idx, prop_type, ctor_cpool_offset;
-    int class_flags = 0, i, define_class_offset;
+    int saved_js_mode, class_name_var_idx, prop_type;
+    int class_flags = 0, i;
     BOOL is_static, is_private, is_accessor;
     BOOL types = (fd->js_mode & JS_MODE_TYPES) != 0;
     int member_flags;
@@ -1408,7 +1392,6 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
         goto fail;
 
     emit_op(s, OP_push_const);
-    ctor_cpool_offset = fd->byte_code.size;
     emit_u32(s, 0); /* will be patched at the end of the class parsing */
 
     if (class_name == JS_ATOM_NULL) {
@@ -1423,7 +1406,6 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
     emit_op(s, OP_define_class);
     emit_atom(s, class_name1);
     emit_u8(s, class_flags);
-    define_class_offset = fd->last_opcode_pos;
 
     for(i = 0; i < 2; i++) {
         ClassFieldsDef *cf = &class_fields[i];
@@ -1959,7 +1941,6 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             goto fail;
     }
     /* patch the constant pool index for the constructor */
-    put_u32(fd->byte_code.buf + ctor_cpool_offset, ctor_fd->parent_cpool_idx);
 
     /* store the class source code in the constructor. */
     if (!fd->strip_source) {
@@ -1993,7 +1974,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             }
             /* patch the start of the function to enable the
                OP_add_brand_instance code */
-            cf->fields_init_fd->byte_code.buf[cf->brand_push_pos] = OP_push_true;
+            cf->has_brand = TRUE;
         }
 
         /* store the function to initialize the fields to that it can be
@@ -2066,7 +2047,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                must be defined before the static initializers are
                executed */
             emit_op(s, OP_set_class_name);
-            emit_u32(s, fd->last_opcode_pos + 1 - define_class_offset);
+            emit_u32(s, 0);
         }
     }
 
@@ -2719,7 +2700,6 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                                         BOOL allow_initializer, BOOL export_flag)
 {
     int label_parse, label_assign, label_done, label_lvalue, depth_lvalue;
-    int start_addr, assign_addr;
     JSAtom prop_name, var_name;
     int opcode, scope, tok1, skip_bits;
     BOOL has_initializer;
@@ -2733,7 +2713,6 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
     label_parse = new_label(s);
     label_assign = new_label(s);
 
-    start_addr = s->cur_func->byte_code.size;
     if (hasval) {
         /* consume value from the stack */
         emit_op(s, OP_dup);
@@ -2747,7 +2726,6 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
         /* leave value on the stack */
         emit_op(s, OP_dup);
     }
-    assign_addr = s->cur_func->byte_code.size;
     if (s->token.val == '{') {
         if (next_token(s))
             return -1;
@@ -3182,8 +3160,6 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
             return -1;
         }
         /* remove test and decrement label ref count */
-        memset(s->cur_func->byte_code.buf + start_addr, OP_nop,
-               assign_addr - start_addr);
         s->cur_func->label_slots[label_parse].ref_count--;
         has_initializer = FALSE;
     }
