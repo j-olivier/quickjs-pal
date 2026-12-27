@@ -4623,6 +4623,22 @@ static bool d_stmt(DCtx *c)
                         D_TRY(d_next(c));
                     }
                     D_TRY(d_next(c));
+                    {
+                        /* the alias is the "export=" value of the module, else its namespace */
+                        char nb[96], an[48];
+                        JSAtom hid;
+                        uint32_t r0 = d_temp(c, c->base), r1 = d_temp(c, c->base + 1), r2 = d_temp(c, c->base + 2);
+                        snprintf(nb, sizeof(nb), "<require:%s>", JS_AtomGetStr(c->ctx, an, sizeof(an), alias));
+                        hid = c->ctx->NewAtomLen(nb, strlen(nb));
+                        if (hid == JS_ATOM_NULL) { c->hard = true; return d_bail(c, "out of memory"); }
+                        d_dec_helper(c, r0, js_require_value, 1);
+                        d_vget(c, r1, hid, 0);
+                        c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+                        d_call(c, IROp::call, r2, r0, IR_NO_REG, r1, 1);
+                        d_vput(c, r2, alias, 0);
+                        for (int k = 0; k < 3; k++)
+                            d_setty(c, c->base + k, JSStaticType::JS_TYPE_NONE);
+                    }
                     return d_semi(c);
                 }
                 D_TRY(d_assign(c, c->base));

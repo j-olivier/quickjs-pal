@@ -1106,6 +1106,27 @@ static JSValue js_dec_acc_define(JSContext *ctx, JSValueConst this_val, int argc
     return r;
 }
 
+/* (namespace) -> the value of 'export =' when the module has one, else the namespace */
+static JSValue js_require_value(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv)
+{
+    JSAtom a = ctx->NewAtomLen("export=", 7);
+    int has;
+    if (a == JS_ATOM_NULL)
+        return JS_EXCEPTION;
+    has = ctx->HasProperty(argv[0], a);
+    if (has < 0) {
+        ctx->FreeAtom(a);
+        return JS_EXCEPTION;
+    }
+    if (has) {
+        JSValue v = ctx->GetProperty(argv[0], a);
+        ctx->FreeAtom(a);
+        return v;
+    }
+    ctx->FreeAtom(a);
+    return ctx->DupValue(argv[0]);
+}
+
 /* (context, class) -> class: runs the initializers added through the context */
 static JSValue js_dec_run_inits(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv)
 {

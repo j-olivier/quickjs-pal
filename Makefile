@@ -530,6 +530,7 @@ test: qjs$(EXE) test_opcode$(EXE) test_ir$(EXE) test_verify$(EXE) test_optimize$
 	$(WINE) ./qjs$(EXE) tests/test_language.js
 	$(WINE) ./qjs$(EXE) tests/test_types.js
 	$(WINE) ./qjs$(EXE) tests/test_types_mod.mjs
+	$(WINE) ./qjs$(EXE) tests/test_require_export_eq.mjs
 	$(WINE) ./qjs$(EXE) tests/test_typecheck.js
 	$(WINE) ./qjs$(EXE) tests/test_direct.js
 	QJS_VMOPT=1 QJS_DIRECT=2 $(WINE) ./qjs$(EXE) tests/test_direct.js

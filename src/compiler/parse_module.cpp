@@ -323,6 +323,17 @@ static __exception int js_parse_export(JSParseState *s)
         if (!add_export_entry(s, m, local_name, JS_ATOM_default,
                               JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL))
             return -1;
+        if (tok == '=') {
+            /* 'export =' is also exported as "export=", which 'import x = require()' looks for */
+            JSAtom en = ctx->NewAtomLen("export=", 7);
+            JSExportEntry *ee;
+            if (en == JS_ATOM_NULL)
+                return -1;
+            ee = add_export_entry(s, m, local_name, en, JSExportTypeEnum::JS_EXPORT_TYPE_LOCAL);
+            ctx->FreeAtom(en);
+            if (!ee)
+                return -1;
+        }
         break;
     case TOK_VAR:
     case TOK_LET:
@@ -430,8 +441,21 @@ static __exception int js_parse_import(JSParseState *s)
             }
             ridx = add_req_module_entry(ctx, m, module_name, JS_UNDEFINED);
             ctx->FreeAtom(module_name);
-            if (ridx < 0 || add_import(s, m, alias, JS_ATOM__star_, TRUE))
-                goto alias_fail;
+            {
+                /* the namespace goes to a hidden binding; the alias is a variable set from it */
+                char nb[96], an[48];
+                JSAtom hid;
+                snprintf(nb, sizeof(nb), "<require:%s>", JS_AtomGetStr(ctx, an, sizeof(an), alias));
+                hid = ctx->NewAtomLen(nb, strlen(nb));
+                if (ridx < 0 || hid == JS_ATOM_NULL || add_import(s, m, hid, JS_ATOM__star_, TRUE)) {
+                    if (hid != JS_ATOM_NULL)
+                        ctx->FreeAtom(hid);
+                    goto alias_fail;
+                }
+                ctx->FreeAtom(hid);
+                if (js_define_var(s, alias, TOK_VAR))
+                    goto alias_fail;
+            }
             m->import_entries[m->import_entries_count - 1].req_module_idx = ridx;
             ctx->FreeAtom(alias);
             return js_parse_expect_semi(s);

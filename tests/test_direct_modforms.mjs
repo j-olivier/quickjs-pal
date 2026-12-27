@@ -7,6 +7,6 @@ export declare function g(): void;
 export enum En { X, Y } export const enum Ce { P = 3 }
 export namespace NS { export const z = 9; }
 import Q = NS.z;
-const r = [K.v, typeof E, E2.default.v, Q, En.Y, NS.z, Ce.P].join();
+const r = [K.v, typeof E, E2.v, Q, En.Y, NS.z, Ce.P].join();
 if (r !== "5,object,4,9,1,9,3") throw Error("modforms: " + r);
 print("modforms OK");
