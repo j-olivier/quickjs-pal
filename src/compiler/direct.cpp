@@ -686,6 +686,13 @@ static bool d_skip_child(DCtx *c, JSFunctionDef *ch)
     return true;
 }
 
+/* a name read or written in the function: 'arguments' needs the arguments object */
+static void d_note_name(DCtx *c, JSAtom atom)
+{
+    if (atom == JS_ATOM_arguments && c->fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_ARROW)
+        c->D->uses_arguments = true;
+}
+
 /* function expression or arrow function at the current token */
 static bool d_closure(DCtx *c, int d)
 {
@@ -1350,8 +1357,7 @@ static bool d_primary(DCtx *c, int d)
                 }
                 d_name_anon(c, d + 1, key);
             } else if (shorthand_ok && (s->token.val == ',' || s->token.val == '}')) {
-                if (key == JS_ATOM_arguments || key == JS_ATOM_eval)
-                    return d_bail(c, "arguments or eval");
+                d_note_name(c, key);
                 d_vget(c, d_temp(c, d + 1), key, 0);
                 d_setty(c, d + 1, JSStaticType::JS_TYPE_NONE);
             } else {
@@ -2527,8 +2533,7 @@ static bool d_pat_target(DCtx *c, int V, int mode, JSAtom name)
         d_atom(c, name);
         D_TRY(d_next(c));
     }
-    if (name == JS_ATOM_arguments || name == JS_ATOM_eval)
-        return d_bail(c, "arguments or eval");
+    d_note_name(c, name);
     if (s->token.val == '=') {
         uint32_t lhas = d_label(c);
         d_op(c, RegOp::isundef_any, D_BT, d_temp(c, V));
@@ -2571,8 +2576,7 @@ static bool d_pat(DCtx *c, int d, int mode)
                 if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
                     return d_bail(c, "rest target");
                 name = s->token.u.ident.atom;
-                if (name == JS_ATOM_arguments || name == JS_ATOM_eval)
-                    return d_bail(c, "arguments or eval");
+                d_note_name(c, name);
                 d_atom(c, name);
                 D_TRY(d_next(c));
                 if (s->token.val != '}')
@@ -2603,8 +2607,8 @@ static bool d_pat(DCtx *c, int d, int mode)
                 D_TRY(d_next(c));
             } else if (shorthand == JS_ATOM_NULL) {
                 return d_bail(c, "pattern property");
-            } else if (shorthand == JS_ATOM_arguments || shorthand == JS_ATOM_eval) {
-                return d_bail(c, "arguments or eval");
+            } else {
+                d_note_name(c, shorthand);
             }
             if (computed) {
                 if (X >= 0) {
@@ -2707,8 +2711,7 @@ static bool d_var(DCtx *c, int tok)
         if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
             return d_bail(c, "unsupported declaration");
         atom = s->token.u.ident.atom;
-        if (atom == JS_ATOM_arguments || atom == JS_ATOM_eval)
-            return d_bail(c, "arguments or eval");
+        d_note_name(c, atom);
         d_atom(c, atom);
         D_TRY(d_next(c));
         if (s->token.val == ':') {
