@@ -200,7 +200,6 @@ static void emit_return(JSParseState *s, BOOL hasval)
             emit_other(s);
             hasval = TRUE;
         }
-        tp_put_check(&s->cur_func->byte_code, s->cur_func->ret_type);
     }
 
     if (s->cur_func->func_kind != JS_FUNC_NORMAL) {
@@ -456,8 +455,6 @@ static __exception int js_parse_var(JSParseState *s, int parse_flags, int tok,
                 if (tok == TOK_LET) {
                     /* initialize lexical variable upon entering its scope */
                     emit_other(s);
-                    emit_op(s, OP_scope_put_var_init);
-                    emit_atom(s, name);
                     emit_u16(s, fd->scope_level);
                 }
             }
@@ -718,8 +715,6 @@ static __exception int js_parse_for_in_of(JSParseState *s, int label_name,
         set_object_name(s, var_name);
         emit_source_pos(s, source_ptr);
         if (var_name != JS_ATOM_NULL) {
-            emit_op(s, OP_scope_put_var);
-            emit_atom(s, var_name);
             emit_u16(s, fd->scope_level);
         }
     }
@@ -909,8 +904,6 @@ static __exception int js_parse_namespace_decl(JSParseState *s, BOOL export_flag
     emit_other(s);
     emit_other(s);
     emit_other(s);
-    emit_op(s, OP_scope_put_var);
-    emit_atom(s, name);
     emit_u16(s, fd->scope_level);
     emit_label(s, label_have);
     emit_op(s, OP_call);
@@ -967,8 +960,6 @@ static __exception int js_parse_enum_decl(JSParseState *s, BOOL export_flag)
         emit_other(s);
         emit_other(s);
         emit_other(s);
-        emit_op(s, OP_scope_put_var);
-        emit_atom(s, name);
         emit_u16(s, fd->scope_level);
         emit_label(s, label_have);
     }
@@ -1637,8 +1628,6 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
                             goto fail;
                         }
                         /* store the exception value in the catch variable */
-                        emit_op(s, OP_scope_put_var);
-                        emit_u32(s, name);
                         emit_u16(s, s->cur_func->scope_level);
                     }
                     if (js_parse_expect(s, ')'))

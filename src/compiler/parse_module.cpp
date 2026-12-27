@@ -318,8 +318,6 @@ static __exception int js_parse_export(JSParseState *s)
         local_name = JS_ATOM__default_;
         if (define_var(s, s->cur_func, local_name, JSVarDefEnum::JS_VAR_DEF_LET) < 0)
             return -1;
-        emit_op(s, OP_scope_put_var_init);
-        emit_atom(s, local_name);
         emit_u16(s, 0);
 
         if (!add_export_entry(s, m, local_name, JS_ATOM_default,
@@ -440,8 +438,6 @@ static __exception int js_parse_import(JSParseState *s)
         }
         if (js_define_var(s, alias, TOK_VAR) || js_parse_assign_expr(s))
             goto alias_fail;
-        emit_op(s, OP_scope_put_var);
-        emit_atom(s, alias);
         emit_u16(s, s->cur_func->scope_level);
         ctx->FreeAtom(alias);
         return js_parse_expect_semi(s);

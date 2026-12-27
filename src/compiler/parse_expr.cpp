@@ -602,12 +602,11 @@ static void set_object_name(JSParseState *s, JSAtom name)
     opcode = get_prev_opcode(fd);
     if (opcode == OP_set_name) {
         /* XXX: should free atom after OP_set_name? */
-        fd->byte_code.size = fd->last_opcode_pos;
-        fd->last_opcode_pos = -1;
+        fd->last_op = -1;
         emit_op(s, OP_set_name);
         emit_atom(s, name);
     } else if (opcode == OP_set_class_name) {
-        fd->last_opcode_pos = -1;
+        fd->last_op = -1;
     }
 }
 
@@ -619,11 +618,10 @@ static void set_object_name_computed(JSParseState *s)
     opcode = get_prev_opcode(fd);
     if (opcode == OP_set_name) {
         /* XXX: should free atom after OP_set_name? */
-        fd->byte_code.size = fd->last_opcode_pos;
-        fd->last_opcode_pos = -1;
+        fd->last_op = -1;
         emit_op(s, OP_set_name_computed);
     } else if (opcode == OP_set_class_name) {
-        fd->last_opcode_pos = -1;
+        fd->last_op = -1;
     }
 }
 
@@ -925,8 +923,6 @@ static __exception int js_parse_decorators(JSParseState *s)
             ctx->FreeAtom(a);
             return -1;
         }
-        emit_op(s, OP_scope_put_var_init);
-        emit_atom(s, a);
         emit_u16(s, fd->scope_level);
         s->dec_atoms[s->dec_count++] = a;
     }
@@ -1116,8 +1112,6 @@ static void js_emit_decorators_apply(JSParseState *s, JSAtom *list, int n, const
             if (cx != JS_ATOM_NULL && define_var(s, s->cur_func, cx, JSVarDefEnum::JS_VAR_DEF_CONST) >= 0 &&
                 js_note_hidden(s->cur_func, cx) >= 0) {
                 emit_other(s);
-                emit_op(s, OP_scope_put_var_init);
-                emit_atom(s, cx);
                 emit_u16(s, s->cur_func->scope_level);
             }
         }
@@ -1245,7 +1239,7 @@ static __exception int emit_class_init_start(JSParseState *s,
         /* add the brand to the newly created instance */
         /* XXX: would be better to add the code only if needed, maybe in a
            later pass */
-        emit_op(s, OP_push_false); /* will be patched later */
+        emit_other(s); /* will be patched later */
         cf->has_brand = FALSE;
         label_add_brand = emit_goto(s, OP_if_false, -1);
 
@@ -1390,8 +1384,6 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
         class_name1 = class_name;
     }
 
-    emit_op(s, OP_define_class);
-    emit_atom(s, class_name1);
     emit_u8(s, class_flags);
 
     for(i = 0; i < 2; i++) {
@@ -1600,7 +1592,7 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 method_fd->need_home_object = TRUE; /* needed for brand check */
                 emit_other(s);
                 /* XXX: missing function name */
-                emit_op(s, OP_scope_put_var_init);
+                emit_other(s);
                 if (is_set) {
                     JSAtom setter_name;
                     int ret;
@@ -1672,8 +1664,6 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                                             JSVarKindEnum::JS_VAR_PRIVATE_FIELD, is_static) < 0)
                     goto fail;
                 emit_atom(s, name);
-                emit_op(s, OP_scope_put_var_init);
-                emit_atom(s, name);
                 emit_u16(s, s->cur_func->scope_level);
             }
 
@@ -1703,8 +1693,6 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                     js_emit_decorator_context(s, "field", name, is_static);
                     emit_op(s, OP_call);
                     emit_u16(s, 2);
-                    emit_op(s, OP_scope_put_var_init);
-                    emit_atom(s, v);
                     emit_u16(s, fd->scope_level);
                     if (finit_count < 8)
                         finit[finit_count++] = v;
@@ -1727,8 +1715,6 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                     goto fail;
                 }
                 emit_other(s);
-                emit_op(s, OP_scope_put_var_init);
-                emit_atom(s, field_var_name);
                 emit_u16(s, s->cur_func->scope_level);
                 mark_var = ctx->DupAtom(field_var_name);
             }
@@ -1884,8 +1870,6 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 emit_other(s);
                 emit_op(s, OP_set_name);
                 emit_atom(s, name);
-                emit_op(s, OP_scope_put_var_init);
-                emit_atom(s, name);
                 emit_u16(s, s->cur_func->scope_level);
             } else {
                 if (mdec_count) {
@@ -1970,8 +1954,6 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
         } else {
             emit_other(s);
         }
-        emit_op(s, OP_scope_put_var_init);
-        emit_atom(s, JS_ATOM_class_fields_init);
         emit_u16(s, s->cur_func->scope_level);
     }
 
@@ -1990,8 +1972,6 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
            is independent from the class statement variable
            definition) */
         emit_other(s);
-        emit_op(s, OP_scope_put_var_init);
-        emit_atom(s, class_name);
         emit_u16(s, fd->scope_level);
     }
 
@@ -2019,8 +1999,6 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
     if (class_var_name != JS_ATOM_NULL) {
         if (define_var(s, fd, class_var_name, JSVarDefEnum::JS_VAR_DEF_LET) < 0)
             goto fail;
-        emit_op(s, OP_scope_put_var_init);
-        emit_atom(s, class_var_name);
         emit_u16(s, fd->scope_level);
     } else {
         if (class_name == JS_ATOM_NULL) {
@@ -2212,8 +2190,8 @@ static __exception int get_lvalue(JSParseState *s, int *popcode, int *pscope,
     label = -1;
     switch(opcode = get_prev_opcode(fd)) {
     case OP_scope_get_var:
-        name = get_u32(fd->byte_code.buf + fd->last_opcode_pos + 1);
-        scope = get_u16(fd->byte_code.buf + fd->last_opcode_pos + 5);
+        name = fd->last_atom;
+        scope = fd->last_scope;
         if ((name == JS_ATOM_arguments || name == JS_ATOM_eval) &&
             (fd->js_mode & JS_MODE_STRICT)) {
             return js_parse_error(s, "invalid lvalue in strict mode");
@@ -2227,12 +2205,12 @@ static __exception int get_lvalue(JSParseState *s, int *popcode, int *pscope,
         }
         break;
     case OP_get_field:
-        name = get_u32(fd->byte_code.buf + fd->last_opcode_pos + 1);
+        name = fd->last_atom;
         depth = 1;
         break;
     case OP_scope_get_private_field:
-        name = get_u32(fd->byte_code.buf + fd->last_opcode_pos + 1);
-        scope = get_u16(fd->byte_code.buf + fd->last_opcode_pos + 5);
+        name = fd->last_atom;
+        scope = fd->last_scope;
         depth = 1;
         break;
     case OP_get_array_el:
@@ -2271,8 +2249,7 @@ static __exception int get_lvalue(JSParseState *s, int *popcode, int *pscope,
     }
     /* remove the last opcode */
     if (opcode != OP_call) {
-        fd->byte_code.size = fd->last_opcode_pos;
-        fd->last_opcode_pos = -1;
+        fd->last_op = -1;
     }
     
     if (keep) {
@@ -2283,9 +2260,6 @@ static __exception int get_lvalue(JSParseState *s, int *popcode, int *pscope,
                 label = new_label(s);
                 if (label < 0)
                     return -1;
-                emit_op(s, OP_scope_make_ref);
-                emit_atom(s, name);
-                emit_u32(s, label);
                 emit_u16(s, scope);
                 update_label(fd, label, 1);
                 emit_op(s, OP_get_ref_value);
@@ -2326,9 +2300,6 @@ static __exception int get_lvalue(JSParseState *s, int *popcode, int *pscope,
                 label = new_label(s);
                 if (label < 0)
                     return -1;
-                emit_op(s, OP_scope_make_ref);
-                emit_atom(s, name);
-                emit_u32(s, label);
                 emit_u16(s, scope);
                 update_label(fd, label, 1);
                 opcode = OP_get_ref_value;
@@ -2444,7 +2415,7 @@ static void put_lvalue(JSParseState *s, int opcode, int scope,
         }
         switch(special) {
         case PutLValueEnum::PUT_LVALUE_NOKEEP:
-            emit_op(s, OP_nop); /* will trigger optimization */
+            emit_other(s); /* will trigger optimization */
             break;
         case PutLValueEnum::PUT_LVALUE_NOKEEP_DEPTH:
             break;
@@ -2490,18 +2461,18 @@ static void put_lvalue(JSParseState *s, int opcode, int scope,
     switch(opcode) {
     case OP_scope_get_var:  /* val -- */
         emit_op(s, is_let ? OP_scope_put_var_init : OP_scope_put_var);
-        emit_u32(s, name);  /* has refcount */
+        emit_atom_owned(s, name);  /* has refcount */
         emit_u16(s, scope);
         if (!is_let && (s->cur_func->js_mode & JS_MODE_TYPES))
             js_namespace_mirror(s, name);
         break;
     case OP_get_field:
         emit_other(s);
-        emit_u32(s, name);  /* name has refcount */
+        emit_atom_owned(s, name);  /* name has refcount */
         break;
     case OP_scope_get_private_field:
         emit_other(s);
-        emit_u32(s, name);  /* name has refcount */
+        emit_atom_owned(s, name);  /* name has refcount */
         emit_u16(s, scope);
         break;
     case OP_get_array_el:
@@ -2781,7 +2752,7 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                         }
                         /* get the named property from the source object */
                         emit_op(s, OP_get_field2);
-                        emit_u32(s, prop_name);
+                        emit_atom_owned(s, prop_name);
                     }
                     if (js_parse_destructuring_element(s, tok, is_arg, TRUE, -1, TRUE, export_flag) < 0)
                         return -1;
@@ -2893,7 +2864,7 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                     /* XXX: should have OP_get_field2x with depth */
                     /* source -- val */
                     emit_op(s, OP_get_field);
-                    emit_u32(s, prop_name);
+                    emit_atom_owned(s, prop_name);
                 }
             } else {
                 /* prop_type = PROP_TYPE_VAR, cannot be a computed property */
@@ -2929,7 +2900,7 @@ static int js_parse_destructuring_element(JSParseState *s, int tok, int is_arg,
                     
                     /* source -- source val */
                     emit_op(s, OP_get_field2);
-                    emit_u32(s, prop_name);
+                    emit_atom_owned(s, prop_name);
                 }
             }
         set_val:
@@ -3270,12 +3241,12 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
     case TOK_FALSE:
         if (next_token(s))
             return -1;
-        emit_op(s, OP_push_false);
+        emit_other(s);
         break;
     case TOK_TRUE:
         if (next_token(s))
             return -1;
-        emit_op(s, OP_push_true);
+        emit_other(s);
         break;
     case TOK_IDENT:
         {
@@ -3312,7 +3283,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
             do_get_var:
                 emit_source_pos(s, source_ptr);
                 emit_op(s, OP_scope_get_var);
-                emit_u32(s, name);
+                emit_atom_owned(s, name);
                 emit_u16(s, s->cur_func->scope_level);
             }
         }
@@ -3489,17 +3460,15 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                 switch(opcode = get_prev_opcode(fd)) {
                 case OP_get_field:
                     /* keep the object on the stack */
-                    fd->byte_code.buf[fd->last_opcode_pos] = OP_get_field2;
+                    fd->last_op = OP_get_field2;
                     drop_count = 2;
                     break;
                 case OP_get_field_opt_chain:
                     {
                         int opt_chain_label, next_label;
-                        opt_chain_label = get_u32(fd->byte_code.buf +
-                                                  fd->last_opcode_pos + 1 + 4 + 1);
+                        opt_chain_label = fd->last_label;
                         /* keep the object on the stack */
-                        fd->byte_code.buf[fd->last_opcode_pos] = OP_get_field2;
-                        fd->byte_code.size = fd->last_opcode_pos + 1 + 4;
+                        fd->last_op = OP_get_field2;
                         next_label = emit_goto(s, OP_goto, -1);
                         emit_label(s, opt_chain_label);
                         /* need an additional undefined value for the
@@ -3513,22 +3482,20 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                     break;
                 case OP_scope_get_private_field:
                     /* keep the object on the stack */
-                    fd->byte_code.buf[fd->last_opcode_pos] = OP_scope_get_private_field2;
+                    fd->last_op = OP_scope_get_private_field2;
                     drop_count = 2;
                     break;
                 case OP_get_array_el:
                     /* keep the object on the stack */
-                    fd->byte_code.buf[fd->last_opcode_pos] = OP_get_array_el2;
+                    fd->last_op = OP_get_array_el2;
                     drop_count = 2;
                     break;
                 case OP_get_array_el_opt_chain:
                     {
                         int opt_chain_label, next_label;
-                        opt_chain_label = get_u32(fd->byte_code.buf +
-                                                  fd->last_opcode_pos + 1 + 1);
+                        opt_chain_label = fd->last_label;
                         /* keep the object on the stack */
-                        fd->byte_code.buf[fd->last_opcode_pos] = OP_get_array_el2;
-                        fd->byte_code.size = fd->last_opcode_pos + 1;
+                        fd->last_op = OP_get_array_el2;
                         next_label = emit_goto(s, OP_goto, -1);
                         emit_label(s, opt_chain_label);
                         /* need an additional undefined value for the
@@ -3544,8 +3511,8 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                     {
                         JSAtom name;
                         int scope;
-                        name = get_u32(fd->byte_code.buf + fd->last_opcode_pos + 1);
-                        scope = get_u16(fd->byte_code.buf + fd->last_opcode_pos + 5);
+                        name = fd->last_atom;
+                        scope = fd->last_scope;
                         drop_count = 1;
                         if (name == JS_ATOM_eval && call_type == FuncCallType::FUNC_CALL_NORMAL && !has_optional_chain) {
                             /* direct 'eval' */
@@ -3563,14 +3530,14 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                                pass ? */
                             if (has_with_scope(fd, scope)) {
                                 opcode = OP_scope_get_ref;
-                                fd->byte_code.buf[fd->last_opcode_pos] = opcode;
+                                fd->last_op = opcode;
                                 drop_count = 2;
                             }
                         }
                     }
                     break;
                 case OP_get_super_value:
-                    fd->byte_code.buf[fd->last_opcode_pos] = OP_get_array_el;
+                    fd->last_op = OP_get_array_el;
                     /* on stack: this func_obj */
                     opcode = OP_get_array_el;
                     drop_count = 2;
@@ -3699,8 +3666,6 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                         emit_u16(s, 1);
                         /* set the 'this' value */
                         emit_other(s);
-                        emit_op(s, OP_scope_put_var_init);
-                        emit_atom(s, JS_ATOM_this);
                         emit_u16(s, 0);
 
                         emit_class_field_init(s);
@@ -3742,8 +3707,6 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
 
                         /* set the 'this' value */
                         emit_other(s);
-                        emit_op(s, OP_scope_put_var_init);
-                        emit_atom(s, JS_ATOM_this);
                         emit_u16(s, 0);
 
                         emit_class_field_init(s);
@@ -3758,7 +3721,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                 }
                 if (call_type == FuncCallType::FUNC_CALL_TEMPLATE) {
                     /* annex B: syntax error if used as lvalue */
-                    s->cur_func->last_opcode_pos = -1;
+                    s->cur_func->last_op = -1;
                 }
             }
             call_type = FuncCallType::FUNC_CALL_NORMAL;
@@ -3838,9 +3801,9 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                 opcode = OP_get_field_opt_chain;
             else
                 opcode = OP_get_array_el_opt_chain;
-            fd->byte_code.buf[fd->last_opcode_pos] = opcode;
+            fd->last_op = opcode;
         } else {
-            fd->last_opcode_pos = -1;
+            fd->last_op = -1;
         }
     }
     return 0;
@@ -3863,13 +3826,11 @@ static __exception int js_parse_delete(JSParseState *s)
             JSValue val;
             int ret, opt_chain_label, next_label;
             if (opcode == OP_get_field_opt_chain) {
-                opt_chain_label = get_u32(fd->byte_code.buf +
-                                          fd->last_opcode_pos + 1 + 4 + 1);
+                opt_chain_label = fd->last_label;
             } else {
                 opt_chain_label = -1;
             }
-            name = get_u32(fd->byte_code.buf + fd->last_opcode_pos + 1);
-            fd->byte_code.size = fd->last_opcode_pos;
+            name = fd->last_atom;
             val = s->ctx->AtomToValue(name);
             ret = emit_push_const(s, val, 1);
             s->ctx->FreeValue(val);
@@ -3881,49 +3842,45 @@ static __exception int js_parse_delete(JSParseState *s)
                 emit_label(s, opt_chain_label);
                 /* if the optional chain is not taken, return 'true' */
                 emit_other(s);
-                emit_op(s, OP_push_true);
+                emit_other(s);
                 emit_label(s, next_label);
             }
-            fd->last_opcode_pos = -1;
+            fd->last_op = -1;
         }
         break;
     case OP_get_array_el:
-        fd->byte_code.size = fd->last_opcode_pos;
-        fd->last_opcode_pos = -1;
+        fd->last_op = -1;
         emit_other(s);
         break;
     case OP_get_array_el_opt_chain:
         {
             int opt_chain_label, next_label;
-            opt_chain_label = get_u32(fd->byte_code.buf +
-                                      fd->last_opcode_pos + 1 + 1);
-            fd->byte_code.size = fd->last_opcode_pos;
+            opt_chain_label = fd->last_label;
             emit_other(s);
             next_label = emit_goto(s, OP_goto, -1);
             emit_label(s, opt_chain_label);
             /* if the optional chain is not taken, return 'true' */
             emit_other(s);
-            emit_op(s, OP_push_true);
+            emit_other(s);
             emit_label(s, next_label);
-            fd->last_opcode_pos = -1;
+            fd->last_op = -1;
         }
         break;
     case OP_scope_get_var:
         /* 'delete this': this is not a reference */
-        name = get_u32(fd->byte_code.buf + fd->last_opcode_pos + 1);
+        name = fd->last_atom;
         if (name == JS_ATOM_this || name == JS_ATOM_new_target)
             goto ret_true;
         if (fd->js_mode & JS_MODE_STRICT) {
             return js_parse_error(s, "cannot delete a direct reference in strict mode");
         } else {
-            fd->byte_code.buf[fd->last_opcode_pos] = OP_scope_delete_var;
+            fd->last_op = OP_scope_delete_var;
         }
         break;
     case OP_scope_get_private_field:
         return js_parse_error(s, "cannot delete a private class field");
     case OP_get_super_value:
-        fd->byte_code.size = fd->last_opcode_pos;
-        fd->last_opcode_pos = -1;
+        fd->last_op = -1;
         emit_op(s, OP_throw_error);
         emit_atom(s, JS_ATOM_NULL);
         emit_u8(s, JS_THROW_ERROR_DELETE_SUPER);
@@ -3931,7 +3888,7 @@ static __exception int js_parse_delete(JSParseState *s)
     default:
     ret_true:
         emit_other(s);
-        emit_op(s, OP_push_true);
+        emit_other(s);
         break;
     }
     return 0;
@@ -4028,7 +3985,7 @@ static __exception int js_parse_unary(JSParseState *s, int parse_flags)
                patch the get_var */
             fd = s->cur_func;
             if (get_prev_opcode(fd) == OP_scope_get_var) {
-                fd->byte_code.buf[fd->last_opcode_pos] = OP_scope_get_var_undef;
+                fd->last_op = OP_scope_get_var_undef;
             }
             emit_other(s);
             parse_flags = 0;
@@ -4675,7 +4632,7 @@ static __exception int js_parse_expr2(JSParseState *s, int parse_flags)
                of get_var to get_ref for method lookup in function
                call inside `with` statement.
              */
-            s->cur_func->last_opcode_pos = -1;
+            s->cur_func->last_op = -1;
         }
         if (s->token.val != ',')
             break;

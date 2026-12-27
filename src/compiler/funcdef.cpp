@@ -38,7 +38,7 @@ static JSFunctionDef *js_new_function_def(JSContext *ctx,
     fd->is_eval = is_eval;
     fd->is_func_expr = is_func_expr;
     js_dbuf_bytecode_init(ctx, &fd->byte_code);
-    fd->last_opcode_pos = -1;
+    fd->last_op = -1;
     fd->scratch_natoms = 0;
     fd->func_name = JS_ATOM_NULL;
     fd->var_object_idx = -1;

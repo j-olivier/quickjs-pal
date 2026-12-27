@@ -28,31 +28,29 @@ static BOOL js_is_live_code(JSParseState *s) {
     }
 }
 
+/* the parser only remembers the last instruction (see get_prev_opcode): the
+   operands that are read back are the atom, the scope and the label */
 static void emit_u8(JSParseState *s, uint8_t val)
 {
-    dbuf_putc(&s->cur_func->byte_code, val);
+    (void)s; (void)val;
 }
 
 static void emit_u16(JSParseState *s, uint16_t val)
 {
-    dbuf_put_u16(&s->cur_func->byte_code, val);
+    /* only the first operand counts: the others belong to dropped instructions */
+    if (s->cur_func->last_nu16++ == 0)
+        s->cur_func->last_scope = val;
 }
 
 static void emit_u32(JSParseState *s, uint32_t val)
 {
-    dbuf_put_u32(&s->cur_func->byte_code, val);
+    (void)s; (void)val;
 }
 
 static void emit_source_pos(JSParseState *s, const uint8_t *source_ptr)
 {
     JSFunctionDef *fd = s->cur_func;
-    DynBuf *bc = &fd->byte_code;
-
-    if (unlikely(fd->last_opcode_source_ptr != source_ptr)) {
-        dbuf_putc(bc, OP_line_num);
-        dbuf_put_u32(bc, source_ptr - s->buf_start);
-        fd->last_opcode_source_ptr = source_ptr;
-    }
+    fd->last_opcode_source_ptr = source_ptr;
 }
 
 static void js_free_scratch_atoms(JSContext *ctx, JSFunctionDef *fd)
@@ -77,32 +75,44 @@ static JSAtom js_scratch_atom(JSContext *ctx, JSFunctionDef *fd, JSAtom name)
     return name;
 }
 
+/* the instruction takes the reference of 'name' (it is kept alive until the
+   atoms of the last instructions are released) */
+static void emit_atom_owned(JSParseState *s, JSAtom name);
+
 static void emit_op(JSParseState *s, uint8_t val)
 {
-    JSFunctionDef *fd = s->cur_func;
-    DynBuf *bc = &fd->byte_code;
-
-    /* the stack bytecode is never executed: only the last instruction is
-       kept, for the parser to inspect and rewrite it */
-    bc->size = 0;
-    fd->last_opcode_pos = 0;
-    dbuf_putc(bc, val);
+    s->cur_func->last_op = val;
+    s->cur_func->last_nu16 = 0;
+    s->cur_func->last_natoms = 0;
 }
 
 /* an instruction nobody inspects: it only hides the previous one */
 static void emit_other(JSParseState *s)
 {
-    s->cur_func->last_opcode_pos = -1;
+    s->cur_func->last_op = -1;
+}
+
+static void emit_atom_owned(JSParseState *s, JSAtom name)
+{
+    JSFunctionDef *fd = s->cur_func;
+    int i;
+    if (fd->scratch_natoms == 8) {
+        for (i = 0; i < 4; i++)
+            s->ctx->FreeAtom(fd->scratch_atoms[i]);
+        for (i = 4; i < 8; i++)
+            fd->scratch_atoms[i - 4] = fd->scratch_atoms[i];
+        fd->scratch_natoms = 4;
+    }
+    fd->scratch_atoms[fd->scratch_natoms++] = name;
+    if (fd->last_natoms++ == 0)
+        fd->last_atom = name;
 }
 
 static void emit_atom(JSParseState *s, JSAtom name)
 {
-    JSFunctionDef *fd = s->cur_func;
-    DynBuf *bc = &fd->byte_code;
-    if (dbuf_claim(bc, 4))
-        return; /* not enough memory : don't duplicate the atom */
-    put_u32(bc->buf + bc->size, js_scratch_atom(s->ctx, fd, name));
-    bc->size += 4;
+    JSAtom a = js_scratch_atom(s->ctx, s->cur_func, name);
+    if (s->cur_func->last_natoms++ == 0)
+        s->cur_func->last_atom = a;
 }
 
 static int update_label(JSFunctionDef *s, int label, int delta)
@@ -138,18 +148,14 @@ static int new_label(JSParseState *s)
 {
     int label;
     label = new_label_fd(s->cur_func);
-    if (unlikely(label < 0)) {
-        dbuf_set_error(&s->cur_func->byte_code);
-    }
     return label;
 }
 
 /* don't update the last opcode and don't emit line number info */
 static void emit_label_raw(JSParseState *s, int label)
 {
-    emit_u8(s, OP_label);
-    emit_u32(s, label);
-    s->cur_func->label_slots[label].pos = s->cur_func->byte_code.size;
+    s->cur_func->last_label = label;
+    s->cur_func->label_slots[label].pos = 0;
 }
 
 /* return the label ID offset */
@@ -157,9 +163,9 @@ static int emit_label(JSParseState *s, int label)
 {
     if (label >= 0) {
         emit_op(s, OP_label);
-        emit_u32(s, label);
-        s->cur_func->label_slots[label].pos = s->cur_func->byte_code.size;
-        return s->cur_func->byte_code.size - 4;
+        s->cur_func->last_label = label;
+        s->cur_func->label_slots[label].pos = 0;
+        return 0;
     } else {
         return -1;
     }
@@ -208,7 +214,7 @@ static __exception int emit_push_const(JSParseState *s, JSValueConst val,
         atom = JS_NewAtomStr(s->ctx, JS_VALUE_GET_STRING(val));
         if (atom != JS_ATOM_NULL && !__JS_AtomIsTaggedInt(atom)) {
             emit_op(s, OP_push_atom_value);
-            emit_u32(s, atom);
+            s->ctx->FreeAtom(atom);
             return 0;
         }
     }

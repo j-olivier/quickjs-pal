@@ -3764,7 +3764,7 @@ static bool d_class_body(DCtx *c, int d, bool is_expr)
         return d_bail(c, "class too deep");
     D_TRY(d_next(c));
     if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) {
-        cname = s->token.u.ident.atom;
+        cname = d_atom(c, s->token.u.ident.atom);
         D_TRY(d_next(c));
     } else if (s->token.val == TOK_IDENT) {
         return d_bail(c, "class name");
@@ -4806,6 +4806,7 @@ static bool d_stmt(DCtx *c)
                 inof = true;
             } else if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) {
                 hname = s->token.u.ident.atom;
+                d_atom(c, hname);  /* the function keeps it: the token drops its reference */
                 if (!d_next(c)) { ok = false; break; }
                 if (htok == TOK_VAR && s->token.val == '=') {
                     /* Annex B: for (var a = e in o) */

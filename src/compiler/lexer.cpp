@@ -328,7 +328,11 @@ typedef struct JSFunctionDef {
     uint64_t *gsig;
 
     DynBuf byte_code;
-    int last_opcode_pos; /* -1 if no last opcode */
+    int last_op; /* last instruction emitted by the parser, -1 if none */
+    JSAtom last_atom; /* its operands, when the parser reads them back */
+    int last_scope;
+    int last_nu16, last_natoms; /* operands seen since the last instruction */
+    int last_label;
     JSAtom scratch_atoms[8]; /* atoms referenced by the last instructions */
     int scratch_natoms;
     const uint8_t *last_opcode_source_ptr;
@@ -2036,8 +2040,5 @@ BOOL JS_DetectModule(const char *input, size_t input_len)
 }
 
 static inline int get_prev_opcode(JSFunctionDef *fd) {
-    if (fd->last_opcode_pos < 0 || dbuf_error(&fd->byte_code))
-        return OP_invalid;
-    else
-        return fd->byte_code.buf[fd->last_opcode_pos];
+    return fd->last_op < 0 ? OP_invalid : fd->last_op;
 }

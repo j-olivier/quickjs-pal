@@ -1052,8 +1052,6 @@ static __exception int js_parse_function_decl2(JSParseState *s,
                                    codegen_has_pstart ? &codegen_pstart : NULL, codegen_arg_scope, TRUE) < 0)
                 goto fail;
 
-            if (fd->ret_type != JSStaticType::JS_TYPE_NONE)
-                tp_put_check(&fd->byte_code, fd->ret_type);
             if (func_kind != JS_FUNC_NORMAL)
                 emit_op(s, OP_return_async);
             else

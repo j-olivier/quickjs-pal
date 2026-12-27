@@ -579,12 +579,11 @@ static void js_emit_cast(JSParseState *s, JSStaticType type, BOOL convert, const
     if (!convert) {
         /* erased */
     } else if (type == JSStaticType::JS_TYPE_I32) {
-        emit_op(s, OP_push_i32);
         emit_u32(s, 0);
         emit_source_pos(s, as_ptr);
-        emit_op(s, OP_or);
+        emit_other(s);
     } else if (type == JSStaticType::JS_TYPE_F64) {
-        emit_op(s, OP_plus);
+        emit_other(s);
     }
 }
 
@@ -658,10 +657,7 @@ static int js_parse_typed_prologue(JSParseState *s, JSFunctionDef *fd)
         JSStaticType type = fd->args[i].var_type;
         if (type == JSStaticType::JS_TYPE_NONE)
             continue;
-        emit_op(s, OP_get_arg);
         emit_u16(s, i);
-        tp_put_check(&fd->byte_code, type);
-        emit_op(s, OP_put_arg);
         emit_u16(s, i);
     }
     return 0;
