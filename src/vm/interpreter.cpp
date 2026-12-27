@@ -45,7 +45,7 @@ struct RXInst {
 
 /* constant loads are split by kind when predecoding */
 enum {
-    RX_LDK_INT = 0x2000,
+    RX_LDK_INT = (uint16_t)IROp::count,
     RX_LDK_CPOOL,
     RX_LDK_BOOL,
     RX_LDK_ATOM,
