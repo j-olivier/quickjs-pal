@@ -1069,8 +1069,9 @@ static bool d_primary(DCtx *c, int d)
         } else {
             d_op(c, RegOp::ldthis, t);
             c->D->uses_this = true;
-            c->D->uses_home = true;
         }
+        if (c->fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR)
+            c->D->uses_home = true; /* an arrow function finds the home object through its closure */
         d_vget(c, d_temp(c, d + 1), JS_ATOM_home_object, 0);
         c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
         d_op(c, RegOp::getsuper_any, d_temp(c, d + 1), d_temp(c, d + 1));
