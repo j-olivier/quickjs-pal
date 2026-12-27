@@ -391,7 +391,7 @@ JSRuntime *JS_NewRuntime2(const JSMallocFunctions *mf, void *opaque, JSPal *pal)
     if (!rt)
         return NULL;
     memset(rt, 0, sizeof(*rt));
-    rt->reg_vm = 1;  /* the register VM runs every function it can convert */
+    rt->vm_opt = 1;  /* the register VM runs every function it can convert */
     js_malloc_init(&rt->malloc_ctx);
     rt->malloc_ctx.mf = *mf;
     rt->malloc_ctx.malloc_state = ms;

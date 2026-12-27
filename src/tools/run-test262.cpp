@@ -655,7 +655,7 @@ static void *agent_start(void *arg)
     int64_t delay;
     
     rt = JS_NewRuntime();
-    if (rt && getenv("QJS_REGVM")) rt->reg_vm = atoi(getenv("QJS_REGVM"));
+    if (rt && getenv("QJS_VMOPT")) rt->vm_opt = atoi(getenv("QJS_VMOPT"));
     if (rt && getenv("QJS_IRDUMP")) rt->reg_dump_ir = 1;
     if (rt == NULL) {
         fatal(1, "JS_NewRuntime failure");
@@ -1916,7 +1916,7 @@ int run_test_buf(ThreadLocalStorage *tls,
     int i, ret;
 
     rt = JS_NewRuntime();
-    if (rt && getenv("QJS_REGVM")) rt->reg_vm = atoi(getenv("QJS_REGVM"));
+    if (rt && getenv("QJS_VMOPT")) rt->vm_opt = atoi(getenv("QJS_VMOPT"));
     if (rt && getenv("QJS_IRDUMP")) rt->reg_dump_ir = 1;
     if (rt == NULL) {
         fatal(1, "JS_NewRuntime failure");
@@ -2228,7 +2228,7 @@ int run_test262_harness_test(ThreadLocalStorage *tls,
     outfile = stdout; /* for js_print */
 
     rt = JS_NewRuntime();
-    if (rt && getenv("QJS_REGVM")) rt->reg_vm = atoi(getenv("QJS_REGVM"));
+    if (rt && getenv("QJS_VMOPT")) rt->vm_opt = atoi(getenv("QJS_VMOPT"));
     if (rt && getenv("QJS_IRDUMP")) rt->reg_dump_ir = 1;
     if (rt == NULL) {
         fatal(1, "JS_NewRuntime failure");
@@ -2893,8 +2893,8 @@ int main(int argc, char **argv)
     zip_close(&harness_zip);
     zip_close(&test_zip);
 
-    if (getenv("QJS_REGSTAT"))
-        JS_RegDumpStats(pal_rt);
+    if (getenv("QJS_VMSTAT"))
+        JS_VMDumpStats(pal_rt);
     pal_rt->FreeRuntime();
 
     /* Signal that the error file is out of date. */

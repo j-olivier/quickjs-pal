@@ -198,7 +198,7 @@
     <ClCompile Include="src\compiler\resolve.cpp">
       <Filter>src\compiler</Filter>
     </ClCompile>
-    <ClCompile Include="src\compiler\direct.cpp">
+    <ClCompile Include="src\compiler\codegen.cpp">
       <Filter>src\compiler</Filter>
     </ClCompile>
     <ClCompile Include="src\compiler\types.cpp">
@@ -273,10 +273,10 @@
     <ClCompile Include="src\vm\generator.cpp">
       <Filter>src\vm</Filter>
     </ClCompile>
-    <ClCompile Include="src\vm\interpreter.cpp">
+    <ClCompile Include="src\vm\call.cpp">
       <Filter>src\vm</Filter>
     </ClCompile>
-    <ClCompile Include="src\vm\reginterp.cpp">
+    <ClCompile Include="src\vm\interpreter.cpp">
       <Filter>src\vm</Filter>
     </ClCompile>
     <ClCompile Include="src\vm\module.cpp">

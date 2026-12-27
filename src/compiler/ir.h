@@ -86,8 +86,8 @@ struct IRFunc {
 
 void ir_free_words(const IRAllocator &al, uint32_t *words);
 
-#ifndef JS_REG_MAX_HANDLERS
-#define JS_REG_MAX_HANDLERS 64 /* active exception handlers of one register frame */
+#ifndef JS_VM_MAX_HANDLERS
+#define JS_VM_MAX_HANDLERS 64 /* active exception handlers of one register frame */
 #endif
 
 /* Value constants (ConstKind::value) carry a tag in bits 32..39 and data in the low 32 bits. */

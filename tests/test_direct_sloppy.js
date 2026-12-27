@@ -1,5 +1,5 @@
 /* Sloppy mode functions: this coercion, implicit globals, hoisted block functions
-   and the mapped arguments object, checked in every QJS_DIRECT / QJS_REGVM mode. */
+   and the mapped arguments object, checked in every QJS_DIRECT / QJS_VMOPT mode. */
 function assert(a, b, m) { if (a !== b) throw Error("assertion failed: " + a + " !== " + b + (m ? " " + m : "")); }
 
 function s1() { return typeof this; }

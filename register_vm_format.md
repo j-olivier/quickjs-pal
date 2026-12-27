@@ -197,10 +197,10 @@ Findings to build on later:
 
 - The cost is code generation, not the cache logic. NavierStokes reads almost
   no properties in its hot loops, yet it lost 14% when the cache hit path and
-  the miss handling (fill, `js_reg_get_field` inlined) lived in the
+  the miss handling (fill, `js_vm_get_field` inlined) lived in the
   interpreter function. Making only the fill functions `noinline` changed
   nothing. Compiling the hit paths out recovered about half. Moving the whole
-  miss path into `js_reg_getf_slow` / `js_reg_setf_slow` recovered most of
+  miss path into `js_vm_getf_slow` / `js_vm_setf_slow` recovered most of
   the rest (1580 -> 1730). About 6% is still unexplained, probably layout or
   register pressure in the dispatch function.
 - Any code added to a case of the big dispatch function can slow unrelated

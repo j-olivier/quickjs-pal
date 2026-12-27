@@ -7,10 +7,10 @@
  * pass cannot handle (or whose IR is rejected later) runs through the
  * stack to register conversion exactly as before.
  *
- * Phase 1 (js_direct_function, at the end of the function body): re-lexes
+ * Phase 1 (js_codegen_function, at the end of the function body): re-lexes
  * the body and records abstract instructions. Names are not resolved yet
  * because the enclosing function is still being parsed.
- * Phase 2 (js_direct_build, in js_create_function before the variables are
+ * Phase 2 (js_codegen_build, in js_create_function before the variables are
  * resolved): resolves every name with the real resolver (the oracle), so
  * scoping, closures and globals behave exactly as in the stack path, then
  * builds the IRFunc.
@@ -44,7 +44,7 @@ struct DConst {
     uint64_t payload;
 };
 
-struct JSDirect {
+struct JSCodegen {
     DInst *insts; int ninsts, insts_size;
     DConst *consts; int nconsts, consts_size;
     uint32_t *args; int nargs_used, args_size;
@@ -56,7 +56,7 @@ struct JSDirect {
     IRFunc *ir;
 };
 
-static void js_direct_free(JSContext *ctx, JSDirect *D, bool keep_atoms)
+static void js_codegen_free(JSContext *ctx, JSCodegen *D, bool keep_atoms)
 {
     if (!D)
         return;
@@ -96,7 +96,7 @@ struct DCtx {
     JSParseState *s;
     JSContext *ctx;
     JSFunctionDef *fd;
-    JSDirect *D;
+    JSCodegen *D;
     const char *why;
     bool hard;
     int chain_kind; /* last_kind when the last optional chain ended: a property access */
@@ -201,7 +201,7 @@ static inline void d_setty(DCtx *c, int d, JSStaticType t)
 
 static DInst *d_new(DCtx *c, uint16_t op, uint8_t kind)
 {
-    JSDirect *D = c->D;
+    JSCodegen *D = c->D;
     DInst *in;
     if (D->ninsts >= (1 << 20)) {
         d_bail(c, "function too large");
@@ -283,7 +283,7 @@ static void d_bind(DCtx *c, uint32_t label)
 static void d_call(DCtx *c, RegOp op, uint32_t dst, uint32_t callee, uint32_t thisreg,
                    uint32_t first, uint32_t argc)
 {
-    JSDirect *D = c->D;
+    JSCodegen *D = c->D;
     uint32_t off = (uint32_t)D->nargs_used;
     if (argc > 1024) {
         d_bail(c, "too many arguments");
@@ -303,7 +303,7 @@ static void d_call(DCtx *c, RegOp op, uint32_t dst, uint32_t callee, uint32_t th
 
 static uint32_t d_const(DCtx *c, ConstKind kind, uint64_t payload)
 {
-    JSDirect *D = c->D;
+    JSCodegen *D = c->D;
     if (js_expand_array(c->ctx, &D->consts, &D->consts_size, D->nconsts + 1)) {
         c->hard = true;
         d_bail(c, "out of memory");
@@ -317,7 +317,7 @@ static uint32_t d_const(DCtx *c, ConstKind kind, uint64_t payload)
 /* the function keeps a reference on every atom it names */
 static JSAtom d_atom(DCtx *c, JSAtom atom)
 {
-    JSDirect *D = c->D;
+    JSCodegen *D = c->D;
     if (js_expand_array(c->ctx, &D->atoms, &D->atoms_size, D->natoms + 1)) {
         c->hard = true;
         d_bail(c, "out of memory");
@@ -835,7 +835,7 @@ static bool d_semi(DCtx *c)
    that has just been boxed jumps on its boolean directly. */
 static void d_cond_jump(DCtx *c, int d, bool if_true, uint32_t label, bool fuse = true)
 {
-    JSDirect *D = c->D;
+    JSCodegen *D = c->D;
     uint32_t t = d_temp(c, d);
     if (fuse && D->ninsts > 0 && D->ninsts != c->bound_at) {
         DInst *last = &D->insts[D->ninsts - 1];
@@ -1872,7 +1872,7 @@ static bool d_postfix(DCtx *c, int d)
                 d_setty(c, d, JSStaticType::JS_TYPE_NONE);
             if (c->lv.kind == 1) {
                 /* VGET t; t = ToNumeric(t); u = t + 1; store u */
-                JSDirect *D = c->D;
+                JSCodegen *D = c->D;
                 DInst *g = &D->insts[D->ninsts - 1];
                 JSAtom atom = (JSAtom)g->imm;
                 if (has_with_scope(c->fd, (int)g->b)) {
@@ -1927,7 +1927,7 @@ static bool d_postfix(DCtx *c, int d)
         uint32_t lend = d_label(c);
         if (del) {
             /* 'delete a?.b': the last access is the deletion, true when the chain is cut short */
-            JSDirect *D = c->D;
+            JSCodegen *D = c->D;
             DInst *g = D->ninsts > 0 ? &D->insts[D->ninsts - 1] : NULL;
             if (d_lv_valid(c, d) && c->lv.kind == 2 && g && g->kind == DK_PLAIN &&
                 g->op == (uint16_t)RegOp::getf_any && g->a == t && g->b == t) {
@@ -2016,7 +2016,7 @@ static bool d_unary(DCtx *c, int d)
         if (!d_next(c)) { ok = false; break; }
         if (!d_unary(c, d)) { ok = false; break; }
         {
-            JSDirect *D = c->D;
+            JSCodegen *D = c->D;
             DInst *last = D->ninsts > 0 ? &D->insts[D->ninsts - 1] : NULL;
             JSStaticType ot = d_ty(c, d);
             if (tok == '-' && last && last->kind == DK_PLAIN && last->op == (uint16_t)RegOp::ldk_any &&
@@ -2057,7 +2057,7 @@ static bool d_unary(DCtx *c, int d)
         break;
     case TOK_TYPEOF: {
         if (!d_next(c) || !d_unary(c, d)) { ok = false; break; }
-        JSDirect *D = c->D;
+        JSCodegen *D = c->D;
         if (d_lv_valid(c, d) && c->lv.kind == 1 && D->ninsts > 0 &&
             D->insts[D->ninsts - 1].kind == DK_VGET) {
             D->insts[D->ninsts - 1].c = 1; /* typeof of an unresolvable name does not throw */
@@ -2085,7 +2085,7 @@ static bool d_unary(DCtx *c, int d)
         }
         c->pos = oppos;
         if (c->lv.kind == 1) {
-            JSDirect *D = c->D;
+            JSCodegen *D = c->D;
             JSAtom atom = (JSAtom)D->insts[D->ninsts - 1].imm;
             if (has_with_scope(c->fd, (int)D->insts[D->ninsts - 1].b)) {
                 D->insts[D->ninsts - 1].c = 3;
@@ -2123,7 +2123,7 @@ static bool d_unary(DCtx *c, int d)
         break;
     }
     case TOK_DELETE: {
-        JSDirect *D;
+        JSCodegen *D;
         DInst *g;
         if (!d_next(c)) { ok = false; break; }
         c->delete_next = s->token.val == TOK_IDENT || s->token.val == TOK_THIS || s->token.val == '(' || s->token.val == '[' ||
@@ -2389,7 +2389,7 @@ static RegOp d_compound_op(int tok)
 /* the last instruction reads an element with the generic path: the object and the index stay in place */
 static DInst *d_last_getidx(DCtx *c, int d)
 {
-    JSDirect *D = c->D;
+    JSCodegen *D = c->D;
     DInst *g = D->ninsts > 0 ? &D->insts[D->ninsts - 1] : NULL;
     if (g && g->kind == DK_PLAIN && g->op == (uint16_t)RegOp::getidx_any && g->a == d_temp(c, d) &&
         g->b == g->a && g->c == d_temp(c, d + 1))
@@ -2400,7 +2400,7 @@ static DInst *d_last_getidx(DCtx *c, int d)
 /* the read of an element that is read and then written: the key is converted once, before the read */
 static DInst *d_getidx_rmw(DCtx *c, int d)
 {
-    JSDirect *D = c->D;
+    JSCodegen *D = c->D;
     if (c->types && c->lv_idx == JSStaticType::JS_TYPE_I32 && D->ninsts >= 3 &&
         (c->lv_obj == JSStaticType::JS_TYPE_F64ARR || c->lv_obj == JSStaticType::JS_TYPE_I32ARR) &&
         D->insts[D->ninsts - 3].op == (uint16_t)RegOp::unbox_i32 &&
@@ -2529,7 +2529,7 @@ static bool d_assign(DCtx *c, int d)
     uint32_t oppos = (uint32_t)(s->token.ptr - s->buf_start) + 1;
     if (ok && (tok == '=' || (tok >= TOK_MUL_ASSIGN && tok <= TOK_DOUBLE_QUESTION_MARK_ASSIGN))) {
         RegOp cop = d_compound_op(tok);
-        JSDirect *D = c->D;
+        JSCodegen *D = c->D;
         uint32_t saved_sp = c->store_pos;
         c->store_pos = c->lv.kind >= 1 ? c->lv.pos : 0;
         struct SpRestore { DCtx *c; uint32_t v; ~SpRestore() { c->store_pos = v; } } sp_restore = { c, saved_sp };
@@ -5451,7 +5451,7 @@ static bool d_params(DCtx *c, const JSParsePos *pstart, int arg_scope)
 
 /* which functions go through the direct pass (QJS_DIRECT: 1 = "use types"
    functions, 2 = every strict function) */
-static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
+static bool js_codegen_eligible(JSContext *ctx, JSFunctionDef *fd)
 {
     const char *why = NULL;
     if (fd->is_eval && ((fd->func_kind != JS_FUNC_NORMAL && fd->func_kind != JS_FUNC_ASYNC) || (fd->eval_ret_idx < 0 && !fd->module)))
@@ -5476,7 +5476,7 @@ static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
     else if ((uint8_t)fd->ret_type > (uint8_t)JSStaticType::JS_TYPE_OBJECT)
         why = "ineligible: return type";
     if (why) {
-        js_reg_note_direct(NULL, why);
+        js_vm_note_codegen(NULL, why);
         return false;
     }
     return true;
@@ -5485,7 +5485,7 @@ static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
 /* Runs at the end of the function body, before the closing '}' is consumed.
    `start` is the position of the first token of the body. Returns -1 only on
    a hard error (the exception is set). */
-static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
+static int js_codegen_function(JSParseState *s, JSFunctionDef *fd,
                               const JSParsePos *start, int scope_count0,
                               const JSParsePos *pstart, int arg_scope, bool expr_body)
 {
@@ -5493,13 +5493,13 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
     DCtx c;
     JSParsePos endpos;
     const uint8_t *last_ptr = s->last_ptr;
-    JSDirect *D;
+    JSCodegen *D;
     int ret = 0;
     bool top = fd->is_eval && (fd->eval_ret_idx >= 0 || fd->module);
 
-    if (!js_direct_eligible(ctx, fd))
+    if (!js_codegen_eligible(ctx, fd))
         return 0;
-    D = (JSDirect *)ctx->Mallocz(sizeof(*D));
+    D = (JSCodegen *)ctx->Mallocz(sizeof(*D));
     if (!D)
         return -1;
     memset(&c, 0, sizeof(c)); c.using_scope = -1;
@@ -5517,7 +5517,7 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
 
     js_parse_get_pos(s, &endpos);
     if (js_parse_seek_token(s, start)) {
-        js_direct_free(ctx, D, false);
+        js_codegen_free(ctx, D, false);
         return -1;
     }
     if (fd->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR ||
@@ -5592,30 +5592,30 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
         c.hard = true;
     s->last_ptr = last_ptr;
     if (c.hard) {
-        js_direct_free(ctx, D, false);
+        js_codegen_free(ctx, D, false);
         return -1;
     }
     if (c.why) {
-        js_reg_note_direct(NULL, c.why);
-        js_direct_free(ctx, D, false);
+        js_vm_note_codegen(NULL, c.why);
+        js_codegen_free(ctx, D, false);
         return 0;
     }
-    fd->direct = D;
+    fd->codegen = D;
     return ret;
 }
 
 /* a function without source: the implicit constructor of a class (kind 0 base, 1 derived)
    or the getter (2) or setter (3) of an auto-accessor reading the private storage 'priv' */
-static int js_direct_synth(JSParseState *s, JSFunctionDef *fd, int kind, JSAtom priv)
+static int js_codegen_synth(JSParseState *s, JSFunctionDef *fd, int kind, JSAtom priv)
 {
     JSContext *ctx = s->ctx;
     DCtx c;
-    JSDirect *D;
+    JSCodegen *D;
     bool derived = kind == 1;
 
-    if (!js_direct_eligible(ctx, fd))
+    if (!js_codegen_eligible(ctx, fd))
         return 0;
-    D = (JSDirect *)ctx->Mallocz(sizeof(*D));
+    D = (JSCodegen *)ctx->Mallocz(sizeof(*D));
     if (!D)
         return -1;
     memset(&c, 0, sizeof(c)); c.using_scope = -1;
@@ -5658,34 +5658,34 @@ static int js_direct_synth(JSParseState *s, JSFunctionDef *fd, int kind, JSAtom 
         d_ret_void(&c);
 done:
     if (c.hard) {
-        js_direct_free(ctx, D, false);
+        js_codegen_free(ctx, D, false);
         return -1;
     }
     if (c.why) {
-        js_reg_note_direct(NULL, c.why);
-        js_direct_free(ctx, D, false);
+        js_vm_note_codegen(NULL, c.why);
+        js_codegen_free(ctx, D, false);
         return 0;
     }
-    fd->direct = D;
+    fd->codegen = D;
     return 0;
 }
 
 /* the function that defines the fields of a class: no source of its own, each initializer is read
    from where it appears in the class body (the marks that the parser recorded) */
-static int js_direct_fields(JSParseState *s, JSFunctionDef *fd, bool brand)
+static int js_codegen_fields(JSParseState *s, JSFunctionDef *fd, bool brand)
 {
     JSContext *ctx = s->ctx;
     JSFunctionDef *pf = fd->parent;
     DCtx c;
-    JSDirect *D;
+    JSCodegen *D;
     JSParsePos endpos;
     const uint8_t *last_ptr = s->last_ptr;
 
-    if (!js_direct_eligible(ctx, fd))
+    if (!js_codegen_eligible(ctx, fd))
         return 0;
     for (int i = 0; i < pf->field_mark_count; i++) {
     }
-    D = (JSDirect *)ctx->Mallocz(sizeof(*D));
+    D = (JSCodegen *)ctx->Mallocz(sizeof(*D));
     if (!D)
         return -1;
     memset(&c, 0, sizeof(c)); c.using_scope = -1;
@@ -5776,15 +5776,15 @@ static int js_direct_fields(JSParseState *s, JSFunctionDef *fd, bool brand)
         c.hard = true;
     s->last_ptr = last_ptr;
     if (c.hard) {
-        js_direct_free(ctx, D, false);
+        js_codegen_free(ctx, D, false);
         return -1;
     }
     if (c.why) {
-        js_reg_note_direct(NULL, c.why);
-        js_direct_free(ctx, D, false);
+        js_vm_note_codegen(NULL, c.why);
+        js_codegen_free(ctx, D, false);
         return 0;
     }
-    fd->direct = D;
+    fd->codegen = D;
     return 0;
 }
 
@@ -5856,12 +5856,12 @@ static void d_emit_check(IRFunc *f, uint32_t r, JSStaticType t, uint32_t ti0, ui
 }
 
 /* Builds the IR of the function. Returns -1 on a hard error, else 0; the IR
-   is left in fd->direct->ir or the direct form is dropped. */
-static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
+   is left in fd->codegen->ir or the direct form is dropped. */
+static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
 {
-    JSDirect *D = fd->direct;
+    JSCodegen *D = fd->codegen;
     JSRuntime *rt = ctx->rt;
-    RegAllocator al = { rt, js_reg_alloc_cb };
+    RegAllocator al = { rt, js_vm_alloc_cb };
     IRFunc *f = NULL;
     uint32_t *labels = NULL;
     uint32_t nfixed, ntemp0, bt, ti0 = 0, tf0 = 0, privk = 0, privt = 0, thisreg = IR_NO_REG;
@@ -6506,7 +6506,7 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
     ctx->Free(labels);
     if (!f->ok()) {
         if (rt->reg_dump_ir) jspal_printf(rt->pal, "DIRERR %s kind=%d op=%s\n", f->error ? f->error : "?", fail_n >= 0 ? (int)D->insts[fail_n].kind : -1, fail_n >= 0 ? reg_op_info(D->insts[fail_n].op).name : "-");
-        js_reg_note_direct(NULL, "ir error");
+        js_vm_note_codegen(NULL, "ir error");
         D->ir->destroy();
         ctx->Free(D->ir);
         D->ir = NULL;
@@ -6515,7 +6515,7 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
     return 0;
 
  drop:
-    js_reg_note_direct(NULL, why ? why : "dropped");
+    js_vm_note_codegen(NULL, why ? why : "dropped");
  drop_silent:
     ctx->Free(labels);
     if (D->ir) {
@@ -6524,8 +6524,8 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
         D->ir = NULL;
     }
  dropped:
-    js_direct_free(ctx, D, false);
-    fd->direct = NULL;
+    js_codegen_free(ctx, D, false);
+    fd->codegen = NULL;
     return ret;
 }
 

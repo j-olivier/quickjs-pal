@@ -9,9 +9,9 @@
 
 /* a function compiled by the direct pass needs none of the stack code passes: its line table
    is built from the positions of the register instructions (the index is the pc) */
-static int js_direct_finish(JSContext *ctx, JSFunctionDef *fd)
+static int js_codegen_finish(JSContext *ctx, JSFunctionDef *fd)
 {
-    IRFunc *f = fd->direct->ir;
+    IRFunc *f = fd->codegen->ir;
     int n = 0;
     LineNumberSlot *sl = (LineNumberSlot *)ctx->Malloc(js_array_size(f->ninsts + 1, sizeof(*sl)));
     if (!sl)
@@ -113,15 +113,15 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
         fd->cpool[cpool_idx] = func_obj;
     }
 
-    if (js_direct_build(ctx, fd) < 0)
+    if (js_codegen_build(ctx, fd) < 0)
         goto fail;
 
-    if (!(fd->direct && fd->direct->ir && fd->var_count == fd->direct->nlocals && fd->arg_count == fd->direct->nargs)) {
+    if (!(fd->codegen && fd->codegen->ir && fd->var_count == fd->codegen->nlocals && fd->arg_count == fd->codegen->nargs)) {
         /* there is no other code generator: a construct direct emission cannot compile is an error */
-        ctx->ThrowSyntaxError("unsupported construct in direct emission (%s)", js_reg_stats.last_why ? js_reg_stats.last_why : "?");
+        ctx->ThrowSyntaxError("unsupported construct in direct emission (%s)", js_vm_stats.last_why ? js_vm_stats.last_why : "?");
         goto fail;
     }
-    if (js_direct_finish(ctx, fd))
+    if (js_codegen_finish(ctx, fd))
         goto fail;
     stack_size = 0;
 
@@ -254,24 +254,24 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
     ctx->Free(fd->closure_var);
     fd->closure_var = NULL;
 
-    if (fd->direct) {
-        JSDirect *D = fd->direct;
+    if (fd->codegen) {
+        JSCodegen *D = fd->codegen;
         if (D->ir && D->nlocals == fd->var_count && D->nargs == fd->arg_count) {
-            b->direct_ir = D->ir;
+            b->ir = D->ir;
             D->ir = NULL;
-            b->direct_atoms = (uint32_t *)D->atoms;
-            b->direct_natoms = (uint32_t)D->natoms;
+            b->ir_atoms = (uint32_t *)D->atoms;
+            b->ir_natoms = (uint32_t)D->natoms;
             D->atoms = NULL;
             D->natoms = 0;
         }
-        js_direct_free(ctx, D, false);
-        fd->direct = NULL;
+        js_codegen_free(ctx, D, false);
+        fd->codegen = NULL;
     }
 
-    if (!b->direct_ir) {
+    if (!b->ir) {
         /* census of the functions that run from converted stack code */
         static const char *kn[] = { "stack: stmt", "stack: var", "stack: expr", "stack: arrow", "stack: getter", "stack: setter", "stack: method", "stack: static init", "stack: constructor", "stack: derived constructor" };
-        js_reg_note_direct(NULL, fd->is_eval ? "stack: eval code" : !fd->parent ? "stack: top level" : fd->parent_cpool_idx < 0 ? "stack: no parent slot" : kn[(int)fd->func_type]);
+        js_vm_note_codegen(NULL, fd->is_eval ? "stack: eval code" : !fd->parent ? "stack: top level" : fd->parent_cpool_idx < 0 ? "stack: no parent slot" : kn[(int)fd->func_type]);
     }
 
     b->has_prototype = fd->has_prototype;
@@ -315,14 +315,14 @@ static void free_function_bytecode(JSRuntime *rt, JSFunctionBytecode *b)
                rt->AtomGetStr(buf, sizeof(buf), b->func_name));
     }
 #endif
-    js_reg_free(rt, b);
-    if (b->direct_ir) {
-        b->direct_ir->destroy();
-        rt->Free(b->direct_ir);
+    js_vm_free(rt, b);
+    if (b->ir) {
+        b->ir->destroy();
+        rt->Free(b->ir);
     }
-    for (i = 0; i < (int)b->direct_natoms; i++)
-        rt->FreeAtom(b->direct_atoms[i]);
-    rt->Free(b->direct_atoms);
+    for (i = 0; i < (int)b->ir_natoms; i++)
+        rt->FreeAtom(b->ir_atoms[i]);
+    rt->Free(b->ir_atoms);
     if (b->byte_code_buf)
         free_bytecode_atoms(rt, ByteSpan(b->byte_code_buf, b->byte_code_len), TRUE);
 
@@ -547,10 +547,10 @@ static __exception int js_parse_function_decl2(JSParseState *s,
     BOOL is_expr;
     int func_idx, lexical_func_idx = -1;
     BOOL has_opt_arg;
-    JSParsePos direct_start = {};
-    JSParsePos direct_pstart = {};
-    BOOL direct_has_pstart = FALSE;
-    int direct_arg_scope = 0;
+    JSParsePos codegen_start = {};
+    JSParsePos codegen_pstart = {};
+    BOOL codegen_has_pstart = FALSE;
+    int codegen_arg_scope = 0;
     int direct_scope0 = 0;
     BOOL create_func_var = FALSE;
 
@@ -773,14 +773,14 @@ static __exception int js_parse_function_decl2(JSParseState *s,
             if (js_parse_expect(s, '('))
                 goto fail;
         }
-        js_parse_get_pos(s, &direct_pstart);
-        direct_has_pstart = TRUE;
+        js_parse_get_pos(s, &codegen_pstart);
+        codegen_has_pstart = TRUE;
 
         if (fd->has_parameter_expressions) {
             fd->scope_level = -1; /* force no parent scope */
             if (push_scope(s) < 0)
                 return -1;
-            direct_arg_scope = fd->scope_level;
+            codegen_arg_scope = fd->scope_level;
         }
 
         while (s->token.val != ')') {
@@ -1044,12 +1044,12 @@ static __exception int js_parse_function_decl2(JSParseState *s,
             if (js_parse_typed_prologue(s, fd))
                 goto fail;
 
-            js_parse_get_pos(s, &direct_start);
+            js_parse_get_pos(s, &codegen_start);
             direct_scope0 = fd->scope_count;
             if (js_parse_assign_expr(s))
                 goto fail;
-            if (js_direct_function(s, fd, &direct_start, direct_scope0,
-                                   direct_has_pstart ? &direct_pstart : NULL, direct_arg_scope, TRUE) < 0)
+            if (js_codegen_function(s, fd, &codegen_start, direct_scope0,
+                                   codegen_has_pstart ? &codegen_pstart : NULL, codegen_arg_scope, TRUE) < 0)
                 goto fail;
 
             if (fd->ret_type != JSStaticType::JS_TYPE_NONE)
@@ -1076,12 +1076,12 @@ static __exception int js_parse_function_decl2(JSParseState *s,
         /* 'namespace A.B { }': B is an exported namespace inside A */
         if (next_token(s))
             goto fail;
-        js_parse_get_pos(s, &direct_start);
+        js_parse_get_pos(s, &codegen_start);
         direct_scope0 = fd->scope_count;
         if (js_parse_namespace_decl(s, TRUE))
             goto fail;
         fd->ns_dotted = TRUE;
-        if (js_direct_function(s, fd, &direct_start, direct_scope0, NULL, 0, FALSE) < 0)
+        if (js_codegen_function(s, fd, &codegen_start, direct_scope0, NULL, 0, FALSE) < 0)
             goto fail;
         goto namespace_dotted;
     }
@@ -1102,7 +1102,7 @@ static __exception int js_parse_function_decl2(JSParseState *s,
     {
         BlockEnv using_be;
         
-        js_parse_get_pos(s, &direct_start);
+        js_parse_get_pos(s, &codegen_start);
         direct_scope0 = fd->scope_count;
         /* new BlockEnv for potential 'using' declarations */
         push_break_entry(s->cur_func, &using_be,
@@ -1122,8 +1122,8 @@ static __exception int js_parse_function_decl2(JSParseState *s,
             goto fail;
     }
 
-    if (js_direct_function(s, fd, &direct_start, direct_scope0,
-                           direct_has_pstart ? &direct_pstart : NULL, direct_arg_scope, FALSE) < 0)
+    if (js_codegen_function(s, fd, &codegen_start, direct_scope0,
+                           codegen_has_pstart ? &codegen_pstart : NULL, codegen_arg_scope, FALSE) < 0)
         goto fail;
 
     if (next_token(s)) {
@@ -1300,7 +1300,7 @@ static __exception int js_parse_program(JSParseState *s)
 {
     JSFunctionDef *fd = s->cur_func;
     BlockEnv using_be;
-    JSParsePos direct_start = {};
+    JSParsePos codegen_start = {};
     int idx, direct_scope0;
 
     if (next_token(s))
@@ -1323,13 +1323,13 @@ static __exception int js_parse_program(JSParseState *s)
     /* new BlockEnv for potential 'using' declarations */
     push_break_entry(s->cur_func, &using_be,
                      JS_ATOM_NULL, -1, -1, 0);
-    js_parse_get_pos(s, &direct_start);
+    js_parse_get_pos(s, &codegen_start);
     direct_scope0 = fd->scope_count;
     while (s->token.val != TOK_EOF) {
         if (js_parse_source_element(s))
             return -1;
     }
-    if (js_direct_function(s, fd, &direct_start, direct_scope0, NULL, 0, false) < 0)
+    if (js_codegen_function(s, fd, &codegen_start, direct_scope0, NULL, 0, false) < 0)
         return -1;
 
     pop_break_entry(s);

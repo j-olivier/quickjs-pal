@@ -1,6 +1,6 @@
 /* conversions added to the register VM: arguments objects, new.target, home
    object, array literals, compound element assignment, typeof tests
-   (run with QJS_REGVM=1; also valid on the stack VM) */
+   (run with QJS_VMOPT=1; also valid on the stack VM) */
 function assert(actual, expected, message) {
     if (actual !== expected)
         throw Error("assertion failed: got |" + actual + "|, expected |" + expected + "|" +

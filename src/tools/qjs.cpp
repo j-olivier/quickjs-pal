@@ -498,7 +498,7 @@ int main(int argc, char **argv)
         rt = JS_NewRuntime2(&trace_mf, &trace_data, NULL);
     } else {
         rt = JS_NewRuntime();
-        if (rt && getenv("QJS_REGVM")) rt->reg_vm = atoi(getenv("QJS_REGVM"));
+        if (rt && getenv("QJS_VMOPT")) rt->vm_opt = atoi(getenv("QJS_VMOPT"));
         if (rt && getenv("QJS_IRDUMP")) rt->reg_dump_ir = 1;
     }
     if (!rt) {
@@ -578,7 +578,7 @@ int main(int argc, char **argv)
         rt->ComputeMemoryUsage(&stats);
         JS_DumpMemoryUsage(rt->GetRuntimePal(), &stats, rt);
     }
-    if (getenv("QJS_REGSTAT")) JS_RegDumpStats(rt);
+    if (getenv("QJS_VMSTAT")) JS_VMDumpStats(rt);
     js_std_free_handlers(rt);
     JS_FreeContext(ctx);
     rt->FreeRuntime();
@@ -590,7 +590,7 @@ int main(int argc, char **argv)
         for (i = 0; i < 100; i++) {
             t[0] = clock();
             rt = JS_NewRuntime();
-            if (rt && getenv("QJS_REGVM")) rt->reg_vm = atoi(getenv("QJS_REGVM"));
+            if (rt && getenv("QJS_VMOPT")) rt->vm_opt = atoi(getenv("QJS_VMOPT"));
         if (rt && getenv("QJS_IRDUMP")) rt->reg_dump_ir = 1;
             t[1] = clock();
             ctx = rt->NewContext();

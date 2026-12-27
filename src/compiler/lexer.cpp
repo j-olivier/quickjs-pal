@@ -368,7 +368,7 @@ typedef struct JSFunctionDef {
     char *source;  /* raw source, utf-8 encoded */
     int source_len;
 
-    struct JSDirect *direct; /* register IR emitted directly (compiler/direct.cpp) */
+    struct JSCodegen *codegen; /* register IR emitted directly (compiler/codegen.cpp) */
 
     JSModuleDef *module; /* != NULL when parsing a module */
     BOOL has_await; /* TRUE if await is used (used in module eval) */

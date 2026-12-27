@@ -15,7 +15,7 @@ static JSAsyncFunctionState *async_func_init_reg(JSContext *ctx,
     JSAsyncFunctionState *s;
     JSObject *p = JS_VALUE_GET_OBJ(func_obj);
     JSFunctionBytecode *b = p->u.func.function_bytecode;
-    JSRegCode *rc = b->reg_code;
+    JSVMCode *rc = b->vm_code;
     JSStackFrame *sf;
     size_t nvals = (size_t)rc->nregs + (size_t)argc + 2;
     int i;
@@ -60,7 +60,7 @@ static JSAsyncFunctionState *async_func_init(JSContext *ctx,
 {
     JSFunctionBytecode *b = JS_VALUE_GET_OBJ(func_obj)->u.func.function_bytecode;
 
-    if (js_reg_ready(ctx, b))
+    if (js_vm_ready(ctx, b))
         return async_func_init_reg(ctx, func_obj, this_obj, argc, argv);
     ctx->ThrowInternalError("the function cannot run on the register VM");
     return NULL;

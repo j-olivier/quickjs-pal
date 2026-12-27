@@ -1,4 +1,4 @@
-/* inline caches of the register VM (run with QJS_REGVM=1; also valid on the stack VM) */
+/* inline caches of the register VM (run with QJS_VMOPT=1; also valid on the stack VM) */
 function assert(actual, expected, message) {
     if (actual !== expected)
         throw Error("assertion failed: got |" + actual + "|, expected |" + expected + "|" +

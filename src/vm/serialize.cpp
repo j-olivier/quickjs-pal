@@ -462,12 +462,12 @@ static int JS_WriteFunctionTag(BCWriterState *s, JSValueConst obj)
         bc_put_u16(s, flags);
     }
 
-    if (!b->direct_ir) {
+    if (!b->ir) {
         /* the register code is consumed when the function first runs */
         s->ctx->ThrowTypeError("cannot serialize a function that has already run");
         goto fail;
     }
-    if (bc_put_ir(s, b->direct_ir))
+    if (bc_put_ir(s, b->ir))
         goto fail;
 
     if (b->has_debug) {
@@ -1197,7 +1197,7 @@ static int JS_ReadFunctionIR(BCReaderState *s, JSFunctionBytecode *b,
 {
     JSContext *ctx = s->ctx;
     JSRuntime *rt = ctx->rt;
-    RegAllocator al = { rt, js_reg_alloc_cb };
+    RegAllocator al = { rt, js_vm_alloc_cb };
     IRFunc *f;
     uint32_t n, i, j, v;
     uint8_t v8;
@@ -1237,13 +1237,13 @@ static int JS_ReadFunctionIR(BCReaderState *s, JSFunctionBytecode *b,
             uint32_t *na;
             if (bc_get_atom(s, &atom))
                 goto fail;
-            na = (uint32_t *)rt->Realloc(b->direct_atoms, ((size_t)b->direct_natoms + 1) * sizeof(uint32_t));
+            na = (uint32_t *)rt->Realloc(b->ir_atoms, ((size_t)b->ir_natoms + 1) * sizeof(uint32_t));
             if (!na) {
                 ctx->FreeAtom(atom);
                 goto fail;
             }
-            b->direct_atoms = na;
-            b->direct_atoms[b->direct_natoms++] = atom;
+            b->ir_atoms = na;
+            b->ir_atoms[b->ir_natoms++] = atom;
             if (bc_get_leb128(s, &hi))
                 goto fail;
             payload = (uint64_t)atom | ((uint64_t)hi << 32);
@@ -1342,7 +1342,7 @@ static int JS_ReadFunctionIR(BCReaderState *s, JSFunctionBytecode *b,
         goto bad;
     memset(b->byte_code_buf, OP_return_undef, bc_len);
     b->byte_code_len = (int)bc_len;
-    b->direct_ir = f;
+    b->ir = f;
     f = NULL;
     ret = 0;
     goto done;

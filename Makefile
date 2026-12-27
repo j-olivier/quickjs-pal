@@ -532,8 +532,8 @@ test: qjs$(EXE) test_regcode$(EXE) test_ir$(EXE) test_regverify$(EXE) test_regop
 	$(WINE) ./qjs$(EXE) tests/test_types_mod.mjs
 	$(WINE) ./qjs$(EXE) tests/test_typecheck.js
 	$(WINE) ./qjs$(EXE) tests/test_direct.js
-	QJS_REGVM=1 QJS_DIRECT=2 $(WINE) ./qjs$(EXE) tests/test_direct.js
-	QJS_REGVM=1 QJS_DIRECT=2 $(WINE) ./qjs$(EXE) tests/test_direct_sloppy.js
+	QJS_VMOPT=1 QJS_DIRECT=2 $(WINE) ./qjs$(EXE) tests/test_direct.js
+	QJS_VMOPT=1 QJS_DIRECT=2 $(WINE) ./qjs$(EXE) tests/test_direct_sloppy.js
 	$(WINE) ./qjs$(EXE) tests/test_direct_types.js
 	$(WINE) ./qjs$(EXE) tests/test_direct_finally.js
 	$(WINE) ./qjs$(EXE) tests/test_direct_yieldstar.js
@@ -598,7 +598,7 @@ test: qjs$(EXE) test_regcode$(EXE) test_ir$(EXE) test_regverify$(EXE) test_regop
 	$(WINE) ./qjs$(EXE) tests/test_direct_modforms.mjs
 	$(WINE) ./qjs$(EXE) tests/test_direct_module2.mjs
 	$(WINE) ./qjs$(EXE) tests/test_direct_static.js
-	QJS_REGVM=1 QJS_DIRECT=1 $(WINE) ./qjs$(EXE) tests/test_direct_types.js
+	QJS_VMOPT=1 QJS_DIRECT=1 $(WINE) ./qjs$(EXE) tests/test_direct_types.js
 	$(WINE) ./qjs$(EXE) --std tests/test_builtin.js
 	$(WINE) ./qjs$(EXE) tests/test_loop.js
 	$(WINE) ./qjs$(EXE) tests/test_bigint.js

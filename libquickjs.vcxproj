@@ -222,7 +222,7 @@
     <ClCompile Include="src\compiler\resolve.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\compiler\direct.cpp">
+    <ClCompile Include="src\compiler\codegen.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="src\compiler\types.cpp">
@@ -273,10 +273,10 @@
     <ClCompile Include="src\vm\generator.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\vm\interpreter.cpp">
+    <ClCompile Include="src\vm\call.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\vm\reginterp.cpp">
+    <ClCompile Include="src\vm\interpreter.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="src\vm\module.cpp">

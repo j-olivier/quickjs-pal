@@ -20,8 +20,8 @@
 #define realloc(p,s) realloc_is_forbidden(p,s)
 #endif
 
-#ifndef JS_REG_MAX_HANDLERS
-#define JS_REG_MAX_HANDLERS 64 /* active exception handlers of one register frame */
+#ifndef JS_VM_MAX_HANDLERS
+#define JS_VM_MAX_HANDLERS 64 /* active exception handlers of one register frame */
 #endif
 #define OPTIMIZE         1
 #define SHORT_OPCODES    1
@@ -451,7 +451,7 @@ struct JSRuntime {
     char fatal_error_msg[256]; /* fixed size: may be set when memory is low */
 
     struct JSStackFrame *current_stack_frame;
-    int reg_vm; /* 1: optimize the register code, 2: run it unoptimized */
+    int vm_opt; /* 1: optimize the register code, 2: run it unoptimized */
     int reg_dump_ir; /* nonzero: print the final register IR of each converted function */
 
     JSInterruptHandler *interrupt_handler;
@@ -1071,13 +1071,13 @@ typedef struct JSFunctionBytecode {
     JSValue *cpool; /* constant pool (self pointer) */
     int cpool_count;
     int closure_var_count;
-    /* register VM translation, created on the first call (see vm/reginterp.cpp) */
-    struct JSRegCode *reg_code;
-    uint8_t reg_state; /* JSRegState */
-    /* register IR emitted by the compiler (compiler/direct.cpp), consumed by the first call */
-    struct IRFunc *direct_ir;
-    uint32_t *direct_atoms; /* atoms the direct code names, owned */
-    uint32_t direct_natoms;
+    /* register VM translation, created on the first call (see vm/interpreter.cpp) */
+    struct JSVMCode *vm_code;
+    uint8_t vm_state; /* JSRegState */
+    /* register IR emitted by the compiler (compiler/codegen.cpp), consumed by the first call */
+    struct IRFunc *ir;
+    uint32_t *ir_atoms; /* atoms the direct code names, owned */
+    uint32_t ir_natoms;
     struct {
         /* debug info, move to separate structure to save memory? */
         JSAtom filename;
@@ -1162,7 +1162,7 @@ typedef struct JSAsyncFunctionState {
     uint32_t reg_ip; /* index of the instruction to resume at */
     uint8_t is_reg;
     uint8_t reg_nhandlers;
-    uint32_t reg_handlers[JS_REG_MAX_HANDLERS]; /* instruction index of the active handlers */
+    uint32_t reg_handlers[JS_VM_MAX_HANDLERS]; /* instruction index of the active handlers */
     JSStackFrame frame;
     /* arg_buf, var_buf, stack_buf and var_refs follow */
 } JSAsyncFunctionState;
