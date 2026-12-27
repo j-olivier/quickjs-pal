@@ -1782,6 +1782,36 @@ enum OPCodeEnum : int {
     OP_line_num,
 };
 
+/* one step of what the variable resolver found for a name: an access, a test of a with
+   object, an error to throw... The resolver appends them to a DynBuf; the code generator
+   reads them back as an array. */
+struct ResIns {
+    uint8_t op;     /* OP_xxx */
+    uint8_t flag;   /* error type, is_with, or the static type of a checked store */
+    uint16_t idx;   /* variable, argument or closure variable index */
+    uint32_t atom;
+    uint32_t label;
+};
+
+static inline void rs_op(DynBuf *b, int op)
+{
+    ResIns r;
+    memset(&r, 0, sizeof(r));
+    r.op = (uint8_t)op;
+    dbuf_put(b, (const uint8_t *)&r, sizeof(r));
+}
+static inline ResIns *rs_last(DynBuf *b)
+{
+    static ResIns dummy;
+    if (b->error || b->size < sizeof(ResIns))
+        return &dummy;
+    return (ResIns *)(void *)(b->buf + b->size - sizeof(ResIns));
+}
+static inline void rs_flag(DynBuf *b, int v) { rs_last(b)->flag = (uint8_t)v; }
+static inline void rs_idx(DynBuf *b, int v) { rs_last(b)->idx = (uint16_t)v; }
+static inline void rs_atom(DynBuf *b, uint32_t v) { rs_last(b)->atom = v; }
+static inline void rs_label(DynBuf *b, uint32_t v) { rs_last(b)->label = v; }
+
 /* macros shared by the fragments, moved out of the .c files */
 /* from core/runtime.c */
 #define js_expand_array(ctx, parray, psize, req_size) __js_expand_array(ctx, (void **)(parray), sizeof(**(parray)), psize, req_size, 1)

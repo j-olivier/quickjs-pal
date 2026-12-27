@@ -601,11 +601,11 @@ static int js_parse_as_cast(JSParseState *s, BOOL convert)
 static inline void tp_put_check(DynBuf *bc, JSStaticType t)
 {
     switch (t) {
-    case JSStaticType::JS_TYPE_I32: dbuf_putc(bc, OP_check_i32); break;
-    case JSStaticType::JS_TYPE_F64: dbuf_putc(bc, OP_check_f64); break;
+    case JSStaticType::JS_TYPE_I32: rs_op(bc, OP_check_i32); break;
+    case JSStaticType::JS_TYPE_F64: rs_op(bc, OP_check_f64); break;
     default:
-        dbuf_putc(bc, OP_check_type);
-        dbuf_putc(bc, (uint8_t)t);
+        rs_op(bc, OP_check_type);
+        rs_flag(bc, (uint8_t)t);
         break;
     }
 }

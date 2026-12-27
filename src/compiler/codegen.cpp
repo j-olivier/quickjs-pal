@@ -5809,24 +5809,22 @@ static uint32_t d_map(uint32_t v, uint32_t ntemp0, uint32_t bt, uint32_t ti0, ui
 /* decode what the resolver produced for one name. Returns 0 if it is a
    form the direct code cannot express. */
 
-static int d_decode(const uint8_t *buf, int len, int *idx, int *op, int *chk)
+static int d_decode(const ResIns *t, int n, int *idx, int *op, int *chk)
 {
-    int off = 0;
     *chk = 0;
     /* a store into a typed variable starts with a check of the value */
-    if (len == 4 && buf[0] == OP_check_i32) {
-        *chk = (int)JSStaticType::JS_TYPE_I32; off = 1;
-    } else if (len == 4 && buf[0] == OP_check_f64) {
-        *chk = (int)JSStaticType::JS_TYPE_F64; off = 1;
-    } else if (len == 5 && buf[0] == OP_check_type) {
-        *chk = buf[1]; off = 2;
+    if (n == 2 && t[0].op == OP_check_i32) {
+        *chk = (int)JSStaticType::JS_TYPE_I32; t++; n--;
+    } else if (n == 2 && t[0].op == OP_check_f64) {
+        *chk = (int)JSStaticType::JS_TYPE_F64; t++; n--;
+    } else if (n == 2 && t[0].op == OP_check_type) {
+        *chk = t[0].flag; t++; n--;
     }
-    if (len - off != 3)
+    if (n != 1)
         return DR_NONE;
-    buf += off;
-    *op = buf[0];
-    *idx = buf[1] | (buf[2] << 8);
-    switch (buf[0]) {
+    *op = t[0].op;
+    *idx = t[0].idx;
+    switch (t[0].op) {
     case OP_get_loc: case OP_put_loc: return DR_LOC;
     case OP_get_loc_check: case OP_put_loc_check: case OP_put_loc_check_init: return DR_LOC_CHECK;
     case OP_get_arg: case OP_put_arg: return DR_ARG;
@@ -6177,17 +6175,17 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
             memset(&ls, 0, sizeof(ls));
             js_dbuf_init(ctx, &bc);
             r = resolve_scope_var(ctx, fd, atom, (int)in->b, scope_op, &bc, Span<uint8_t>(), &ls, 0);
-            const uint8_t *tb = bc.buf;
-            int tl = (int)bc.size, wpos = 0;
+            const ResIns *tb = (const ResIns *)(const void *)bc.buf;
+            int tl = r < 0 ? 0 : (int)(bc.size / sizeof(ResIns)), wpos = 0;
             uint32_t lend = IR_NO_LABEL;
             if (r >= 0) {
                 /* tests of with objects: [get_loc|get_var_ref idx; with_xxx_var atom label flag]* then the access */
                 uint32_t sc = reg + 1;
-                while (wpos + 13 <= tl && (tb[wpos] == OP_get_loc || tb[wpos] == OP_get_var_ref) &&
-                       (tb[wpos + 3] == OP_with_get_var || tb[wpos + 3] == OP_with_put_var ||
-                        tb[wpos + 3] == OP_with_get_ref || tb[wpos + 3] == OP_with_delete_var ||
-                        tb[wpos + 3] == OP_with_make_ref)) {
-                    int widx = tb[wpos + 1] | (tb[wpos + 2] << 8), wop = tb[wpos + 3];
+                while (wpos + 2 <= tl && (tb[wpos].op == OP_get_loc || tb[wpos].op == OP_get_var_ref) &&
+                       (tb[wpos + 1].op == OP_with_get_var || tb[wpos + 1].op == OP_with_put_var ||
+                        tb[wpos + 1].op == OP_with_get_ref || tb[wpos + 1].op == OP_with_delete_var ||
+                        tb[wpos + 1].op == OP_with_make_ref)) {
+                    int widx = tb[wpos].idx, wop = tb[wpos + 1].op;
                     uint32_t obj = (is_put || get_ref || del) ? sc : reg;
                     uint32_t lnot;
                     if (mkref != (wop == OP_with_make_ref) || in->a >= 0x100) {
@@ -6196,7 +6194,7 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
                     }
                     if (mkref) {
                         /* the binding is resolved now; its key is kept for the store */
-                        if (tb[wpos] == OP_get_loc) {
+                        if (tb[wpos].op == OP_get_loc) {
                             if (widx >= D->nlocals) { why = "variable index"; goto drop; }
                             f->emit(IROp::mov_any, obj, (uint32_t)D->nargs + (uint32_t)widx);
                         } else {
@@ -6206,19 +6204,19 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
                         if (lend == IR_NO_LABEL)
                             lend = f->new_label();
                         lnot = f->new_label();
-                        f->emit_k(IROp::withhas_any, bt, obj, f->add_const(ConstKind::atom, (uint64_t)atom | ((uint64_t)tb[wpos + 12] << 32)));
+                        f->emit_k(IROp::withhas_any, bt, obj, f->add_const(ConstKind::atom, (uint64_t)atom | ((uint64_t)tb[wpos + 1].flag << 32)));
                         f->emit_jump(IROp::jfalse_boolean, bt, IR_NO_REG, lnot);
                         f->emit_k(IROp::ldk_any, reg + 1, IR_NO_REG, f->add_const(ConstKind::value, ir_val(IR_VAL_ATOM, (uint64_t)atom)));
                         f->emit_jump(IROp::jmp, IR_NO_REG, IR_NO_REG, lend);
                         f->bind(lnot);
-                        wpos += 13;
+                        wpos += 2;
                         continue;
                     }
                     if (in->a >= 0x100 || (is_put ? wop != OP_with_put_var : get_ref ? wop != OP_with_get_ref : del ? wop != OP_with_delete_var : wop != OP_with_get_var)) {
                         why = "with access";
                         goto drop;
                     }
-                    if (tb[wpos] == OP_get_loc) {
+                    if (tb[wpos].op == OP_get_loc) {
                         if (widx >= D->nlocals) { why = "variable index"; goto drop; }
                         f->emit(IROp::mov_any, obj, (uint32_t)D->nargs + (uint32_t)widx);
                     } else {
@@ -6228,7 +6226,7 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
                     if (lend == IR_NO_LABEL)
                         lend = f->new_label();
                     lnot = f->new_label();
-                    f->emit_k(IROp::withhas_any, bt, obj, f->add_const(ConstKind::atom, (uint64_t)atom | ((uint64_t)tb[wpos + 12] << 32)));
+                    f->emit_k(IROp::withhas_any, bt, obj, f->add_const(ConstKind::atom, (uint64_t)atom | ((uint64_t)tb[wpos + 1].flag << 32)));
                     f->emit_jump(IROp::jfalse_boolean, bt, IR_NO_REG, lnot);
                     {
                         uint32_t kc = f->add_const(ConstKind::atom, (uint64_t)atom);
@@ -6246,28 +6244,28 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
                     }
                     f->emit_jump(IROp::jmp, IR_NO_REG, IR_NO_REG, lend);
                     f->bind(lnot);
-                    wpos += 13;
+                    wpos += 2;
                 }
                 if (lend != IR_NO_LABEL) {
-                    if (tl - wpos < 5 || tb[tl - 5] != OP_label) { why = "with access"; goto drop; }
-                    tl -= 5;
+                    if (tl - wpos < 1 || tb[tl - 1].op != OP_label) { why = "with access"; goto drop; }
+                    tl -= 1;
                 }
                 if (get_ref) {
-                    if (wpos >= tl || tb[wpos] != OP_undefined) { why = "with access"; goto drop; }
+                    if (wpos >= tl || tb[wpos].op != OP_undefined) { why = "with access"; goto drop; }
                     wpos++;
                     f->emit(IROp::ld_undef, reg + 1);
                 }
             }
             if (del && r >= 0 && fd->var_count == nvars_before) {
-                if (tl - wpos == 1 && tb[wpos] == OP_push_false) {
+                if (tl - wpos == 1 && tb[wpos].op == OP_push_false) {
                     f->emit_k(IROp::ldk_any, reg, IR_NO_REG, f->add_const(ConstKind::value, ir_val(IR_VAL_BOOL, 0)));
                     dbuf_free(&bc);
                     if (lend != IR_NO_LABEL)
                         f->bind(lend);
                     break;
                 }
-                if (tl - wpos == 5 && tb[wpos] == OP_delete_var) {
-                    f->emit_k(IROp::delglobal, reg, IR_NO_REG, f->add_const(ConstKind::atom, (uint64_t)get_u32(tb + wpos + 1)));
+                if (tl - wpos == 1 && tb[wpos].op == OP_delete_var) {
+                    f->emit_k(IROp::delglobal, reg, IR_NO_REG, f->add_const(ConstKind::atom, (uint64_t)tb[wpos].atom));
                     dbuf_free(&bc);
                     if (lend != IR_NO_LABEL)
                         f->bind(lend);
@@ -6278,12 +6276,12 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
                 /* the reference of a variable that is not in a with object */
                 int rk = -1;
                 uint32_t kc = 0;
-                if (tl - wpos == 7 && (tb[wpos] == OP_make_loc_ref || tb[wpos] == OP_make_arg_ref || tb[wpos] == OP_make_var_ref_ref)) {
-                    uint32_t mode = tb[wpos] == OP_make_loc_ref ? 0 : tb[wpos] == OP_make_arg_ref ? 1 : 2;
-                    kc = f->add_const(ConstKind::atom, (uint64_t)get_u32(tb + wpos + 1) | ((uint64_t)((mode << 16) | get_u16(tb + wpos + 5)) << 32));
+                if (tl - wpos == 1 && (tb[wpos].op == OP_make_loc_ref || tb[wpos].op == OP_make_arg_ref || tb[wpos].op == OP_make_var_ref_ref)) {
+                    uint32_t mode = tb[wpos].op == OP_make_loc_ref ? 0 : tb[wpos].op == OP_make_arg_ref ? 1 : 2;
+                    kc = f->add_const(ConstKind::atom, (uint64_t)tb[wpos].atom | ((uint64_t)((mode << 16) | tb[wpos].idx) << 32));
                     rk = 0;
-                } else if (tl - wpos == 5 && tb[wpos] == OP_make_var_ref) {
-                    kc = f->add_const(ConstKind::atom, (uint64_t)get_u32(tb + wpos + 1));
+                } else if (tl - wpos == 1 && tb[wpos].op == OP_make_var_ref) {
+                    kc = f->add_const(ConstKind::atom, (uint64_t)tb[wpos].atom);
                     rk = 1;
                 }
                 if (rk >= 0) {
@@ -6295,9 +6293,9 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
                 }
             }
             kind = r < 0 ? DR_NONE : d_decode(tb + wpos, tl - wpos, &idx, &op, &chk);
-            int dbg_op = tl > wpos ? (int)tb[wpos] : -1, dbg_len = tl - wpos;
+            int dbg_op = tl > wpos ? (int)tb[wpos].op : -1, dbg_len = tl - wpos;
             uint32_t terr_atom = 0; int terr_type = 0;
-            if (dbg_len == 6 && dbg_op == OP_throw_error) { terr_atom = get_u32(tb + wpos + 1); terr_type = tb[wpos + 5]; }
+            if (dbg_len == 1 && dbg_op == OP_throw_error) { terr_atom = tb[wpos].atom; terr_type = tb[wpos].flag; }
             dbuf_free(&bc);
             if (r < 0) {
                 ret = -1;
@@ -6308,7 +6306,7 @@ static int js_codegen_build(JSContext *ctx, JSFunctionDef *fd)
                     f->bind(lend);
                 break;  /* a store which is silently ignored */
             }
-            if (fd->var_count == nvars_before && kind == DR_NONE && dbg_len == 6 && dbg_op == OP_throw_error &&
+            if (fd->var_count == nvars_before && kind == DR_NONE && dbg_len == 1 && dbg_op == OP_throw_error &&
                 terr_atom == (uint32_t)atom) {
                 uint32_t kc = f->add_const(ConstKind::atom, (uint64_t)atom | ((uint64_t)terr_type << 32));
                 f->emit_k(IROp::throwerr, reg, IR_NO_REG, kc);

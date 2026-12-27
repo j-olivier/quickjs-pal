@@ -154,8 +154,8 @@ static void var_object_test(JSContext *ctx, JSFunctionDef *s,
                             JSAtom var_name, int op, DynBuf *bc,
                             int *plabel_done, BOOL is_with)
 {
-    dbuf_putc(bc, get_with_scope_opcode(op));
-    dbuf_put_u32(bc, var_name);
+    rs_op(bc, get_with_scope_opcode(op));
+    rs_atom(bc, var_name);
     if (*plabel_done < 0) {
         *plabel_done = new_label_fd(s);
         if (*plabel_done < 0) {
@@ -163,8 +163,8 @@ static void var_object_test(JSContext *ctx, JSFunctionDef *s,
             return;
         }
     }
-    dbuf_put_u32(bc, *plabel_done);
-    dbuf_putc(bc, is_with);
+    rs_label(bc, *plabel_done);
+    rs_flag(bc, is_with);
     update_label(s, *plabel_done, 1);
     s->jump_size++;
 }
@@ -211,9 +211,9 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
         if (vd->var_name == var_name) {
             if (op == OP_scope_put_var || op == OP_scope_make_ref) {
                 if (vd->is_const) {
-                    dbuf_putc(bc, OP_throw_error);
-                    dbuf_put_u32(bc, var_name);
-                    dbuf_putc(bc, JS_THROW_VAR_RO);
+                    rs_op(bc, OP_throw_error);
+                    rs_atom(bc, var_name);
+                    rs_flag(bc, JS_THROW_VAR_RO);
                     goto done;
                 }
             }
@@ -221,8 +221,8 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
             break;
         } else
         if (vd->var_name == JS_ATOM__with_ && !is_pseudo_var) {
-            dbuf_putc(bc, OP_get_loc);
-            dbuf_put_u16(bc, idx);
+            rs_op(bc, OP_get_loc);
+            rs_idx(bc, idx);
             var_object_test(ctx, s, var_name, op, bc, &label_done, 1);
         }
         idx = vd->scope_next;
@@ -261,9 +261,9 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
             s->vars[var_idx].is_const) {
             /* only happens when assigning a function expression name
                in strict mode */
-            dbuf_putc(bc, OP_throw_error);
-            dbuf_put_u32(bc, var_name);
-            dbuf_putc(bc, JS_THROW_VAR_RO);
+            rs_op(bc, OP_throw_error);
+            rs_atom(bc, var_name);
+            rs_flag(bc, JS_THROW_VAR_RO);
             goto done;
         }
         /* OP_scope_put_var_init is only used to initialize a
@@ -281,28 +281,28 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
             if (!(var_idx & ARGUMENT_VAR_OFFSET) &&
                 s->vars[var_idx].var_kind == JSVarKindEnum::JS_VAR_FUNCTION_NAME) {
                 /* Create a dummy object reference for the func_var */
-                dbuf_putc(bc, OP_object);
-                dbuf_putc(bc, OP_get_loc);
-                dbuf_put_u16(bc, var_idx);
-                dbuf_putc(bc, OP_define_field);
-                dbuf_put_u32(bc, var_name);
-                dbuf_putc(bc, OP_push_atom_value);
-                dbuf_put_u32(bc, var_name);
+                rs_op(bc, OP_object);
+                rs_op(bc, OP_get_loc);
+                rs_idx(bc, var_idx);
+                rs_op(bc, OP_define_field);
+                rs_atom(bc, var_name);
+                rs_op(bc, OP_push_atom_value);
+                rs_atom(bc, var_name);
             } else {
                 /* Create a dummy object with a named slot that is
                    a reference to the local variable */
                 if (var_idx & ARGUMENT_VAR_OFFSET) {
                     if (capture_var(s, &s->args[var_idx - ARGUMENT_VAR_OFFSET]))
                         return -1;
-                    dbuf_putc(bc, OP_make_arg_ref);
-                    dbuf_put_u32(bc, var_name);
-                    dbuf_put_u16(bc, var_idx - ARGUMENT_VAR_OFFSET);
+                    rs_op(bc, OP_make_arg_ref);
+                    rs_atom(bc, var_name);
+                    rs_idx(bc, var_idx - ARGUMENT_VAR_OFFSET);
                 } else {
                     if (capture_var(s, &s->vars[var_idx]))
                         return -1;
-                    dbuf_putc(bc, OP_make_loc_ref);
-                    dbuf_put_u32(bc, var_name);
-                    dbuf_put_u16(bc, var_idx);
+                    rs_op(bc, OP_make_loc_ref);
+                    rs_atom(bc, var_name);
+                    rs_idx(bc, var_idx);
                 }
             }
             break;
@@ -310,12 +310,12 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
             if (!(var_idx & ARGUMENT_VAR_OFFSET) &&
                 s->vars[var_idx].var_kind == JSVarKindEnum::JS_VAR_FUNCTION_NAME) {
                 /* in non strict mode, modifying the function name is ignored */
-                dbuf_putc(bc, OP_drop);
+                rs_op(bc, OP_drop);
                 goto done;
             }
             goto local_scope_var;
         case OP_scope_get_ref:
-            dbuf_putc(bc, OP_undefined);
+            rs_op(bc, OP_undefined);
             goto local_scope_var;
         case OP_scope_get_var_checkthis:
         case OP_scope_get_var_undef:
@@ -332,54 +332,54 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
                     tp_put_check(bc, vtype);
             }
             if (var_idx & ARGUMENT_VAR_OFFSET) {
-                dbuf_putc(bc, OP_get_arg + is_put);
-                dbuf_put_u16(bc, var_idx - ARGUMENT_VAR_OFFSET);
+                rs_op(bc, OP_get_arg + is_put);
+                rs_idx(bc, var_idx - ARGUMENT_VAR_OFFSET);
             } else {
                 if (is_put) {
                     if (s->vars[var_idx].is_lexical) {
                         if (op == OP_scope_put_var_init) {
                             /* 'this' can only be initialized once */
                             if (var_name == JS_ATOM_this)
-                                dbuf_putc(bc, OP_put_loc_check_init);
+                                rs_op(bc, OP_put_loc_check_init);
                             else
-                                dbuf_putc(bc, OP_put_loc);
+                                rs_op(bc, OP_put_loc);
                         } else {
-                            dbuf_putc(bc, OP_put_loc_check);
+                            rs_op(bc, OP_put_loc_check);
                         }
                     } else {
-                        dbuf_putc(bc, OP_put_loc);
+                        rs_op(bc, OP_put_loc);
                     }
                 } else {
                     if (s->vars[var_idx].is_lexical) {
                         if (op == OP_scope_get_var_checkthis) {
                             /* only used for 'this' return in derived class constructors */
-                            dbuf_putc(bc, OP_get_loc_checkthis);
+                            rs_op(bc, OP_get_loc_checkthis);
                         } else {
-                            dbuf_putc(bc, OP_get_loc_check);
+                            rs_op(bc, OP_get_loc_check);
                         }
                     } else {
-                        dbuf_putc(bc, OP_get_loc);
+                        rs_op(bc, OP_get_loc);
                     }
                 }
-                dbuf_put_u16(bc, var_idx);
+                rs_idx(bc, var_idx);
             }
             break;
         case OP_scope_delete_var:
-            dbuf_putc(bc, OP_push_false);
+            rs_op(bc, OP_push_false);
             break;
         }
         goto done;
     }
     /* check eval object */
     if (!is_arg_scope && s->var_object_idx >= 0 && !is_pseudo_var) {
-        dbuf_putc(bc, OP_get_loc);
-        dbuf_put_u16(bc, s->var_object_idx);
+        rs_op(bc, OP_get_loc);
+        rs_idx(bc, s->var_object_idx);
         var_object_test(ctx, s, var_name, op, bc, &label_done, 0);
     }
     /* check eval object in argument scope */
     if (s->arg_var_object_idx >= 0 && !is_pseudo_var) {
-        dbuf_putc(bc, OP_get_loc);
-        dbuf_put_u16(bc, s->arg_var_object_idx);
+        rs_op(bc, OP_get_loc);
+        rs_idx(bc, s->arg_var_object_idx);
         var_object_test(ctx, s, var_name, op, bc, &label_done, 0);
     }
 
@@ -392,9 +392,9 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
             if (vd->var_name == var_name) {
                 if (op == OP_scope_put_var || op == OP_scope_make_ref) {
                     if (vd->is_const) {
-                        dbuf_putc(bc, OP_throw_error);
-                        dbuf_put_u32(bc, var_name);
-                        dbuf_putc(bc, JS_THROW_VAR_RO);
+                        rs_op(bc, OP_throw_error);
+                        rs_atom(bc, var_name);
+                        rs_flag(bc, JS_THROW_VAR_RO);
                         goto done;
                     }
                 }
@@ -405,8 +405,8 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
                     return -1;
                 idx = get_closure_var(ctx, s, fd, JSClosureTypeEnum::JS_CLOSURE_LOCAL, idx, vd->var_name, FALSE, FALSE, JSVarKindEnum::JS_VAR_NORMAL);
                 if (idx >= 0) {
-                    dbuf_putc(bc, OP_get_var_ref);
-                    dbuf_put_u16(bc, idx);
+                    rs_op(bc, OP_get_var_ref);
+                    rs_idx(bc, idx);
                     var_object_test(ctx, s, var_name, op, bc, &label_done, 1);
                 }
             }
@@ -450,8 +450,8 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
             idx = get_closure_var(ctx, s, fd, JSClosureTypeEnum::JS_CLOSURE_LOCAL,
                                   fd->var_object_idx, vd->var_name,
                                   FALSE, FALSE, JSVarKindEnum::JS_VAR_NORMAL);
-            dbuf_putc(bc, OP_get_var_ref);
-            dbuf_put_u16(bc, idx);
+            rs_op(bc, OP_get_var_ref);
+            rs_idx(bc, idx);
             var_object_test(ctx, s, var_name, op, bc, &label_done, 0);
         }
 
@@ -463,8 +463,8 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
             idx = get_closure_var(ctx, s, fd, JSClosureTypeEnum::JS_CLOSURE_LOCAL,
                                   fd->arg_var_object_idx, vd->var_name,
                                   FALSE, FALSE, JSVarKindEnum::JS_VAR_NORMAL);
-            dbuf_putc(bc, OP_get_var_ref);
-            dbuf_put_u16(bc, idx);
+            rs_op(bc, OP_get_var_ref);
+            rs_idx(bc, idx);
             var_object_test(ctx, s, var_name, op, bc, &label_done, 0);
         }
 
@@ -516,8 +516,8 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
                 } else {
                     idx = idx1;
                 }
-                dbuf_putc(bc, OP_get_var_ref);
-                dbuf_put_u16(bc, idx);
+                rs_op(bc, OP_get_var_ref);
+                rs_idx(bc, idx);
                 var_object_test(ctx, s, var_name, op, bc, &label_done, is_with);
             }
         }
@@ -540,29 +540,29 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
         /* global variable access */
         switch (op) {
         case OP_scope_make_ref:
-            dbuf_putc(bc, OP_make_var_ref);
-            dbuf_put_u32(bc, var_name);
+            rs_op(bc, OP_make_var_ref);
+            rs_atom(bc, var_name);
             break;
         case OP_scope_get_ref:
             /* XXX: should create a dummy object with a named slot that is
                a reference to the global variable */
-            dbuf_putc(bc, OP_undefined);
-            dbuf_putc(bc, OP_get_var);
-            dbuf_put_u16(bc, idx);
+            rs_op(bc, OP_undefined);
+            rs_op(bc, OP_get_var);
+            rs_idx(bc, idx);
             break;
         case OP_scope_get_var_undef:
         case OP_scope_get_var:
         case OP_scope_put_var:
-            dbuf_putc(bc, OP_get_var_undef + (op - OP_scope_get_var_undef));
-            dbuf_put_u16(bc, idx);
+            rs_op(bc, OP_get_var_undef + (op - OP_scope_get_var_undef));
+            rs_idx(bc, idx);
             break;
         case OP_scope_put_var_init:
-            dbuf_putc(bc, OP_put_var_init);
-            dbuf_put_u16(bc, idx);
+            rs_op(bc, OP_put_var_init);
+            rs_idx(bc, idx);
             break;
         case OP_scope_delete_var:
-            dbuf_putc(bc, OP_delete_var);
-            dbuf_put_u32(bc, var_name);
+            rs_op(bc, OP_delete_var);
+            rs_atom(bc, var_name);
             break;
         }
     } else {
@@ -596,41 +596,41 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
         has_idx:
             if ((op == OP_scope_put_var || op == OP_scope_make_ref) &&
                 s->closure_var[idx].is_const) {
-                dbuf_putc(bc, OP_throw_error);
-                dbuf_put_u32(bc, var_name);
-                dbuf_putc(bc, JS_THROW_VAR_RO);
+                rs_op(bc, OP_throw_error);
+                rs_atom(bc, var_name);
+                rs_flag(bc, JS_THROW_VAR_RO);
                 goto done;
             }
             switch (op) {
             case OP_scope_make_ref:
                 if (s->closure_var[idx].var_kind == JSVarKindEnum::JS_VAR_FUNCTION_NAME) {
                     /* Create a dummy object reference for the func_var */
-                    dbuf_putc(bc, OP_object);
-                    dbuf_putc(bc, OP_get_var_ref);
-                    dbuf_put_u16(bc, idx);
-                    dbuf_putc(bc, OP_define_field);
-                    dbuf_put_u32(bc, var_name);
-                    dbuf_putc(bc, OP_push_atom_value);
-                    dbuf_put_u32(bc, var_name);
+                    rs_op(bc, OP_object);
+                    rs_op(bc, OP_get_var_ref);
+                    rs_idx(bc, idx);
+                    rs_op(bc, OP_define_field);
+                    rs_atom(bc, var_name);
+                    rs_op(bc, OP_push_atom_value);
+                    rs_atom(bc, var_name);
                 } else {
                     /* Create a dummy object with a named slot that is
                        a reference to the closure variable */
-                    dbuf_putc(bc, OP_make_var_ref_ref);
-                    dbuf_put_u32(bc, var_name);
-                    dbuf_put_u16(bc, idx);
+                    rs_op(bc, OP_make_var_ref_ref);
+                    rs_atom(bc, var_name);
+                    rs_idx(bc, idx);
                 }
                 break;
             case OP_scope_put_var:
                 if (s->closure_var[idx].var_kind == JSVarKindEnum::JS_VAR_FUNCTION_NAME) {
                     /* in non strict mode, modifying the function name is ignored */
-                    dbuf_putc(bc, OP_drop);
+                    rs_op(bc, OP_drop);
                     goto done;
                 }
                 goto closure_scope_var;
             case OP_scope_get_ref:
                 /* XXX: should create a dummy object with a named slot that is
                    a reference to the closure variable */
-                dbuf_putc(bc, OP_undefined);
+                rs_op(bc, OP_undefined);
                 goto closure_scope_var;
             case OP_scope_get_var_undef:
             case OP_scope_get_var:
@@ -643,26 +643,26 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
                         if (op == OP_scope_put_var_init) {
                             /* 'this' can only be initialized once */
                             if (var_name == JS_ATOM_this)
-                                dbuf_putc(bc, OP_put_var_ref_check_init);
+                                rs_op(bc, OP_put_var_ref_check_init);
                             else
-                                dbuf_putc(bc, OP_put_var_ref);
+                                rs_op(bc, OP_put_var_ref);
                         } else {
-                            dbuf_putc(bc, OP_put_var_ref_check);
+                            rs_op(bc, OP_put_var_ref_check);
                         }
                     } else {
-                        dbuf_putc(bc, OP_put_var_ref);
+                        rs_op(bc, OP_put_var_ref);
                     }
                 } else {
                     if (s->closure_var[idx].is_lexical) {
-                        dbuf_putc(bc, OP_get_var_ref_check);
+                        rs_op(bc, OP_get_var_ref_check);
                     } else {
-                        dbuf_putc(bc, OP_get_var_ref);
+                        rs_op(bc, OP_get_var_ref);
                     }
                 }
-                dbuf_put_u16(bc, idx);
+                rs_idx(bc, idx);
                 break;
             case OP_scope_delete_var:
-                dbuf_putc(bc, OP_push_false);
+                rs_op(bc, OP_push_false);
                 break;
             }
             goto done;
@@ -671,9 +671,8 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
 
 done:
     if (label_done >= 0) {
-        dbuf_putc(bc, OP_label);
-        dbuf_put_u32(bc, label_done);
-        s->label_slots[label_done].pos2 = bc->size;
+        rs_op(bc, OP_label);
+        rs_label(bc, label_done);
     }
     return pos_next;
 }
