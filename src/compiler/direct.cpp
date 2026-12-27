@@ -2212,10 +2212,28 @@ static bool d_assign(DCtx *c, int d)
         return ok && !c->why && !c->hard;
     }
     if ((s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved && peek_token(s, FALSE) == TOK_ARROW) ||
-        (s->token.val == '(' && js_parse_skip_parens_token(s, NULL, FALSE) == TOK_ARROW)) {
+        (s->token.val == '(' && js_parse_skip_parens_token(s, NULL, FALSE) == TOK_ARROW) ||
+        (c->types && (s->token.val == '(' || s->token.val == '<') && js_is_arrow_params(s))) {
         ok = d_closure(c, d);
         c->depth--;
         return ok && !c->why && !c->hard;
+    }
+    if (token_is_pseudo_keyword(s, JS_ATOM_async)) {
+        int nt = peek_token(s, TRUE);
+        if (nt != TOK_FUNCTION && nt != '\n') {
+            JSParsePos pos;
+            bool arrow;
+            js_parse_get_pos(s, &pos);
+            if (next_token(s)) { c->hard = true; c->depth--; return d_bail(c, "lexer error"); }
+            arrow = ((s->token.val == '(' || (c->types && s->token.val == '<')) && js_is_arrow_params(s)) ||
+                    (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved && peek_token(s, TRUE) == TOK_ARROW);
+            if (js_parse_seek_token(s, &pos)) { c->hard = true; c->depth--; return d_bail(c, "lexer error"); }
+            if (arrow) {
+                ok = d_closure(c, d);
+                c->depth--;
+                return ok && !c->why && !c->hard;
+            }
+        }
     }
     if (s->token.val == '[' || s->token.val == '{') {
         int bits;
