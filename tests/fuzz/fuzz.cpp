@@ -20,7 +20,7 @@ static int poll_count;
 
 static int interrupt_cb(JSRuntime *rt, void *opaque)
 {
-    return ++poll_count > 20000;
+    return ++poll_count > 3000;
 }
 
 static JSContext *new_ctx(void)
