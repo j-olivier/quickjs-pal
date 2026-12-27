@@ -177,8 +177,8 @@ Known gaps:
 - namespace: reassigning an exported `let` or `var` is not copied to the namespace
   object, and a later merged block sees earlier exports as read-only copies taken when
   the block starts (at most 64 exported names per script).
-- decorators: classes, methods, getters, setters and public fields, without
-  `addInitializer`, without `access` in the context object, no decorators on
+- decorators: classes, methods, getters, setters and public fields, with `access` in the context object; `addInitializer` runs only for class
+  decorators (initializers added by member decorators are dropped); no decorators on
   accessors, private or computed members and class expressions; all decorator
   expressions of a class run at the member position instead of before the class.
 - `import x = require()`, `export =` and `export as namespace` (CommonJS forms).
