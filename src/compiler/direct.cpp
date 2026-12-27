@@ -102,10 +102,13 @@ struct DCtx {
     int chain_kind; /* last_kind when the last optional chain ended: a property access */
     bool expr_comma; /* the last expression was a comma list */
     bool delete_next, delete_done; /* 'delete a?.b': the operand chain performs the deletion */
+    const uint8_t *noin_ptr;  /* the 'in' token that ends a for-in head initializer */
+    uint32_t call_end;     /* instruction count where the last call expression ended */
     uint32_t chain_end_at; /* instruction count where the last optional chain ended, 0 if none */
     int cur_scope, next_scope;
     DLoop loops[16];
     int nloops;
+    bool nolet;               /* the statement is a sub-statement: 'let' then a line break is an identifier */
     int nfinally; /* finally blocks seen (script completion value) */
     struct list_head *child_it; /* next child function in source order */
     int anon_class = -1;      /* the defclass instruction of an anonymous class expression, or -1 */
@@ -665,7 +668,28 @@ static int d_for_head_kind(DCtx *c, const JSParsePos *hp)
         c->hard = true;
     return res;
 }
+/* the first 'in' outside brackets, from the current token; the position is restored */
+static const uint8_t *d_find_in(DCtx *c)
+{
+    JSParseState *s = c->s;
+    JSParsePos pos;
+    int depth = 0;
+    const uint8_t *r = NULL;
+    js_parse_get_pos(s, &pos);
+    for (int n = 0; n < 2000; n++) {
+        int t = s->token.val;
+        if (t == TOK_EOF) break;
+        if (t == '(' || t == '[' || t == '{') depth++;
+        else if (t == ')' || t == ']' || t == '}') { if (--depth < 0) break; }
+        else if (depth == 0 && (t == ';' || t == ',')) break;
+        else if (depth == 0 && t == TOK_IN) { r = s->token.ptr; break; }
+        if (next_token(s)) break;
+    }
+    if (js_parse_seek_token(s, &pos)) c->hard = true;
+    return r;
+}
 static bool d_stmt(DCtx *c);
+static bool d_sub(DCtx *c);
 static bool d_yield_star(DCtx *c, int d);
 static bool d_class(DCtx *c, int d, bool is_expr);
 
@@ -745,6 +769,12 @@ static void d_set_lv(DCtx *c, int kind, int d)
     c->lv.end = c->D->ninsts;
     c->lv.d = d;
     c->lv.pos = c->pos;
+}
+
+static void d_call_target_throw(DCtx *c, uint32_t t)
+{
+    d_k(c, RegOp::throwerr, t, IR_NO_REG,
+        d_const(c, ConstKind::atom, (uint64_t)JS_ATOM_NULL | ((uint64_t)JS_THROW_ERROR_INVALID_LVALUE_CALL << 32)));
 }
 
 static bool d_lv_valid(DCtx *c, int d)
@@ -1776,8 +1806,16 @@ static bool d_postfix(DCtx *c, int d)
             }
             c->lv.kind = 0;
             c->last_kind = 0;
+            c->call_end = (uint32_t)c->D->ninsts;
         } else if ((tok == TOK_INC || tok == TOK_DEC) && !s->got_lf) {
             RegOp op = tok == TOK_INC ? RegOp::inc_any : RegOp::dec_any;
+            if (!d_lv_valid(c, d) && c->call_end == (uint32_t)c->D->ninsts) {
+                /* Annex B: a call as the operand throws a ReferenceError once evaluated */
+                d_call_target_throw(c, t);
+                d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+                if (!d_next(c)) return false;
+                continue;
+            }
             if (!d_lv_valid(c, d))
                 return d_bail(c, "bad postfix operand");
             if (!tp_is_num(d_ty(c, d)))
@@ -1955,6 +1993,11 @@ static bool d_unary(DCtx *c, int d)
     case TOK_INC: case TOK_DEC: {
         RegOp op = tok == TOK_INC ? RegOp::inc_any : RegOp::dec_any;
         if (!d_next(c) || !d_unary(c, d)) { ok = false; break; }
+        if (!d_lv_valid(c, d) && c->call_end == (uint32_t)c->D->ninsts) {
+            d_call_target_throw(c, d_temp(c, d));
+            d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+            break;
+        }
         if (!d_lv_valid(c, d)) { ok = d_bail(c, "bad prefix operand"); break; }
         {
             JSStaticType ot = d_ty(c, d);
@@ -2150,6 +2193,8 @@ static bool d_binary(DCtx *c, int d, int minprec)
         }
         if (!d_binop(c, &b) || b.prec < minprec)
             break;
+        if (c->noin_ptr && s->token.ptr == c->noin_ptr)
+            break;  /* the 'in' of a for-in head */
         uint32_t oppos = (uint32_t)(s->token.ptr - s->buf_start) + 1; /* errors are reported at the operator */
         /* in "use types" code '<' may open explicit type arguments */
         if (s->token.val == '<' && (c->fd->js_mode & JS_MODE_TYPES)) {
@@ -2344,7 +2389,7 @@ static bool d_assign(DCtx *c, int d)
             js_parse_get_pos(s, &pos);
             if (next_token(s)) { c->hard = true; c->depth--; return d_bail(c, "lexer error"); }
             arrow = ((s->token.val == '(' || (c->types && s->token.val == '<')) && js_is_arrow_params(s)) ||
-                    (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved && peek_token(s, TRUE) == TOK_ARROW);
+                    ((s->token.val == TOK_OF || (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved)) && peek_token(s, TRUE) == TOK_ARROW);
             if (js_parse_seek_token(s, &pos)) { c->hard = true; c->depth--; return d_bail(c, "lexer error"); }
             if (arrow) {
                 ok = d_closure(c, d);
@@ -2380,7 +2425,12 @@ static bool d_assign(DCtx *c, int d)
         uint32_t saved_sp = c->store_pos;
         c->store_pos = c->lv.kind >= 1 ? c->lv.pos : 0;
         struct SpRestore { DCtx *c; uint32_t v; ~SpRestore() { c->store_pos = v; } } sp_restore = { c, saved_sp };
-        if (!d_lv_valid(c, d)) {
+        if (!d_lv_valid(c, d) && c->call_end == (uint32_t)D->ninsts &&
+            (tok == '=' || tok == TOK_PLUS_ASSIGN || cop != RegOp::nop)) {
+            d_call_target_throw(c, t);
+            ok = d_next(c) && d_assign(c, d + 1);
+            d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+        } else if (!d_lv_valid(c, d)) {
             ok = d_bail(c, "bad assignment target");
         } else if (tok != '=' && cop == RegOp::nop) {
             /* a &&= b, a ||= b and a ??= b store only if the left side does not decide */
@@ -4223,10 +4273,18 @@ static bool d_namespace(DCtx *c, bool exported, bool keyword = true)
     return true;
 }
 
+static bool d_sub(DCtx *c)
+{
+    c->nolet = true;
+    return d_stmt(c);
+}
+
 static bool d_stmt(DCtx *c)
 {
     JSParseState *s = c->s;
     bool ok = true;
+    bool nolet = c->nolet;
+    c->nolet = false;
 
     d_here(c);
     if (c->types && s->token.val == '@') {
@@ -4423,11 +4481,11 @@ static bool d_stmt(DCtx *c)
         d_evalret_undef(c);
         if (!d_paren_expr(c, c->base)) { ok = false; break; }
         d_cond_jump(c, c->base, false, lelse);
-        if (!d_stmt(c)) { ok = false; break; }
+        if (!d_sub(c)) { ok = false; break; }
         if (s->token.val == TOK_ELSE) {
             d_jump(c, RegOp::jmp, IR_NO_REG, lend);
             d_bind(c, lelse);
-            if (!d_next(c) || !d_stmt(c)) { ok = false; break; }
+            if (!d_next(c) || !d_sub(c)) { ok = false; break; }
             d_bind(c, lend);
         } else {
             d_bind(c, lelse);
@@ -4444,7 +4502,7 @@ static bool d_stmt(DCtx *c)
         if (!d_paren_expr(c, c->base)) { ok = false; break; }
         d_cond_jump(c, c->base, false, lbrk);
         d_push_loop(c, lbrk, ltop);
-        ok = d_stmt(c);
+        ok = d_sub(c);
         c->nloops--;
         if (!ok) break;
         d_jump(c, RegOp::jmp, IR_NO_REG, ltop);
@@ -4458,7 +4516,7 @@ static bool d_stmt(DCtx *c)
         d_bind(c, ltop);
         d_evalret_undef(c);
         d_push_loop(c, lbrk, lcont);
-        ok = d_stmt(c);
+        ok = d_sub(c);
         c->nloops--;
         if (!ok) break;
         if (s->token.val != TOK_WHILE) { ok = d_bail(c, "do without while"); break; }
@@ -4525,7 +4583,7 @@ static bool d_stmt(DCtx *c)
             int lvh = 0;
             if (!htok && (s->token.val == TOK_THIS ||
                           (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved &&
-                           (peek_token(s, FALSE) == '.' || peek_token(s, FALSE) == '[' ||
+                           (peek_token(s, FALSE) == '.' || peek_token(s, FALSE) == '[' || peek_token(s, FALSE) == '(' ||
                             peek_token(s, FALSE) == TOK_QUESTION_MARK_DOT)))) {
                 lvh = d_for_head_kind(c, &hp);
                 if (c->hard) { ok = d_bail(c, "lexer error"); break; }
@@ -4541,10 +4599,15 @@ static bool d_stmt(DCtx *c)
                 tt = d_temp(c, X);
                 i0h = c->D->ninsts;
                 if (!d_postfix(c, X)) { ok = false; break; }
-                if (!(token_is_pseudo_keyword(s, JS_ATOM_of) || s->token.val == TOK_IN) || !d_lv_valid(c, X)) {
+                if (!(token_is_pseudo_keyword(s, JS_ATOM_of) || s->token.val == TOK_IN)) {
                     ok = d_bail(c, "for head target"); break;
                 }
-                if (c->lv.kind == 2) {
+                if (!d_lv_valid(c, X) && c->call_end == (uint32_t)c->D->ninsts) {
+                    /* Annex B: a call as the target throws a ReferenceError after each value is read */
+                    d_call_target_throw(c, tt);
+                } else if (!d_lv_valid(c, X)) {
+                    ok = d_bail(c, "for head target"); break;
+                } else if (c->lv.kind == 2) {
                     DInst *g = &c->D->insts[c->D->ninsts - 1];
                     uint32_t k = g->k; bool pv = g->op == (uint16_t)RegOp::getpriv_any;
                     c->D->ninsts--;
@@ -4564,7 +4627,22 @@ static bool d_stmt(DCtx *c)
             } else if (s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved) {
                 hname = s->token.u.ident.atom;
                 if (!d_next(c)) { ok = false; break; }
+                if (htok == TOK_VAR && s->token.val == '=') {
+                    /* Annex B: for (var a = e in o) */
+                    const uint8_t *ip = d_find_in(c);
+                    if (c->hard) { ok = d_bail(c, "lexer error"); break; }
+                    if (ip) {
+                        c->noin_ptr = ip;
+                        d_atom(c, hname);
+                        if (!d_next(c) || !d_assign(c, c->base)) { c->noin_ptr = NULL; ok = false; break; }
+                        c->noin_ptr = NULL;
+                        d_name_anon(c, c->base, hname);
+                        d_vput(c, d_temp(c, c->base), hname, 0);
+                    }
+                }
                 inof = token_is_pseudo_keyword(s, JS_ATOM_of) || s->token.val == TOK_IN;
+                if (inof && hname == JS_ATOM_async && token_is_pseudo_keyword(s, JS_ATOM_of) && peek_token(s, FALSE) == TOK_ARROW)
+                    inof = false;  /* for (async of => {}; ...) */
             } else if (s->token.val == '[' || s->token.val == '{') {
                 /* a destructuring head: the pattern is emitted now to keep the source order of
                    the functions it contains, and pasted after the next value is read */
@@ -4594,9 +4672,6 @@ static bool d_stmt(DCtx *c)
                 uint32_t lcont = d_label(c), lbrk = d_label(c), ldone = d_label(c), lexc = IR_NO_LABEL;
                 DLoop *l;
                 DInst *nx;
-                if (hname == JS_ATOM_arguments || hname == JS_ATOM_eval || hname == JS_ATOM_async || hname == JS_ATOM_using) {
-                    c->ctx->Free(hblock); ok = d_bail(c, "for head name"); break;
-                }
                 if (base0 > 130 || c->tdepth > 12 || c->nits >= 15) { ok = d_bail(c, "for-of too deep"); break; }
                 if (hname != JS_ATOM_NULL) d_atom(c, hname);
                 if (!d_next(c)) { c->ctx->Free(hblock); ok = false; break; }
@@ -4661,7 +4736,7 @@ static bool d_stmt(DCtx *c)
                 } else if (hname != JS_ATOM_NULL)
                     d_vput(c, d_temp(c, V), hname, htok == TOK_LET || htok == TOK_CONST ? 1 : 0);
                 else if (!d_paste(c, hblock, hn)) { hblock = NULL; ok = false; break; }
-                ok = d_stmt(c);
+                ok = d_sub(c);
                 c->nloops--;
                 if (!ok) break;
                 if (husing && !d_using_close(c)) { ok = false; break; }
@@ -4741,7 +4816,7 @@ static bool d_stmt(DCtx *c)
             }
         }
         d_push_loop(c, lbrk, lcont);
-        ok = d_stmt(c);
+        ok = d_sub(c);
         c->nloops--;
         if (ok) {
             d_leave(c, c->cur_scope);  /* the closures of the iteration */
@@ -4967,7 +5042,7 @@ static bool d_stmt(DCtx *c)
         d_op(c, RegOp::toobj_any, d_temp(c, c->base), d_temp(c, c->base));
         d_vput(c, d_temp(c, c->base), JS_ATOM__with_, 1);
         d_evalret_undef(c);
-        if (!d_stmt(c)) { ok = false; break; }
+        if (!d_sub(c)) { ok = false; break; }
         d_pop_scope(c, prev);
         break;
     }
@@ -4985,7 +5060,7 @@ static bool d_stmt(DCtx *c)
         }
         if (token_is_pseudo_keyword(s, JS_ATOM_let)) {
             /* sloppy mode: 'let' may be a declaration or an identifier */
-            int r = is_let(s, DECL_MASK_OTHER);
+            int r = is_let(s, nolet ? 0 : DECL_MASK_OTHER);
             if (r < 0) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
             if (r) {
                 ok = d_next(c) && d_var(c, TOK_LET) && d_semi(c);
@@ -5032,7 +5107,7 @@ static bool d_stmt(DCtx *c)
                 lbrk = d_label(c);
                 l = &c->loops[c->nloops++];
                 l->brk = lbrk; l->cont = IR_NO_LABEL; l->name = name; l->block = true; l->tdepth = l->ctdepth = c->tdepth; l->fin = c->fin; l->scope = c->cur_scope;
-                ok = d_stmt(c);
+                ok = d_sub(c);
                 c->nloops--;
                 if (ok)
                     d_bind(c, lbrk);
