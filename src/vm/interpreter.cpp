@@ -1838,7 +1838,7 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
         case RO(name): \
             if (cond) { \
                 ip = insts + in->x; \
-                if (unlikely(js_poll_interrupts(ctx))) { SETPC(); goto exception; } \
+                if (unlikely(ip <= in && js_poll_interrupts(ctx))) { SETPC(); goto exception; } \
             } \
             break;
         REG_JCMP(jlt_i32, RA.as_int() < RB.as_int()) REG_JCMP(jle_i32, RA.as_int() <= RB.as_int())
@@ -1924,7 +1924,7 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
         /* ---- control flow ---- */
         case RO(jmp):
             ip = insts + in->x;
-            if (unlikely(js_poll_interrupts(ctx))) {
+            if (unlikely(ip <= in && js_poll_interrupts(ctx))) {
                 SETPC();
                 goto exception;
             }
@@ -1934,11 +1934,12 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
             int res = RA.as_int();
             if (in->op == RO(jfalse_boolean))
                 res = !res;
-            if (res)
+            if (res) {
                 ip = insts + in->x;
-            if (unlikely(js_poll_interrupts(ctx))) {
-                SETPC();
-                goto exception;
+                if (unlikely(ip <= in && js_poll_interrupts(ctx))) {
+                    SETPC();
+                    goto exception;
+                }
             }
             break;
         }
@@ -1952,11 +1953,12 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
                 res = ctx->ToBool(v);
             if (in->op == RO(jfalse_any))
                 res = !res;
-            if (res)
+            if (res) {
                 ip = insts + in->x;
-            if (unlikely(js_poll_interrupts(ctx))) {
-                SETPC();
-                goto exception;
+                if (unlikely(ip <= in && js_poll_interrupts(ctx))) {
+                    SETPC();
+                    goto exception;
+                }
             }
             break;
         }

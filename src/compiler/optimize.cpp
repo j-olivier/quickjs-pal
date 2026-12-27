@@ -504,6 +504,32 @@ bool Opt::remove_dead()
                 if (removed[i])
                     continue;
                 IRInst *x = &fn->insts[i];
+                if (i > bl.start[b2] && !removed[i - 1]) {
+                    IRInst *p = &fn->insts[i - 1];
+                    if (x->op == (uint16_t)IROp::mov_any && x->b >= in->nfixed && x->b != x->a && stable(x->a) &&
+                        !(cur[x->b >> 6] & ((uint64_t)1 << (x->b & 63)))) {
+                        /* p: t = op ...; d = t where t is dead afterwards: p writes d directly */
+                        const RegOpInfo &pi = op_info(p->op);
+                        if (pi.cls != InstClass::CALL && pi.a.present() && pi.a.role == OperandRole::def &&
+                            !(pi.flags & (RF_TERM | RF_BRANCH)) && p->a == x->b &&
+                            pi.a.type == fn->reg_types[x->a]) {
+                            p->a = x->a;
+                            removed[i] = 1;
+                            stats->removed++;
+                            any = true;
+                            continue;
+                        }
+                    } else if ((x->op == (uint16_t)IROp::inc_any || x->op == (uint16_t)IROp::dec_any) &&
+                               p->op == (uint16_t)IROp::tonum_any && x->b == p->a && p->a >= in->nfixed &&
+                               p->b != IR_NO_REG && x->a != p->a &&
+                               !(cur[p->a >> 6] & ((uint64_t)1 << (p->a & 63)))) {
+                        /* tonum_any t, x; inc_any d, t with t dead afterwards: the increment converts by itself */
+                        x->b = p->b;
+                        removed[i - 1] = 1;
+                        stats->removed++;
+                        any = true;
+                    }
+                }
                 /* a store to a named variable stays even when it is never read again: it
                    releases the previous value, which a WeakRef or a finalizer can observe */
                 if (is_pure_any_def(x->op) && stable(x->a) && x->a >= in->nfixed &&
