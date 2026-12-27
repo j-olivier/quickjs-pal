@@ -1155,9 +1155,7 @@ static bool d_primary(DCtx *c, int d)
             d_set_lv(c, 1, d);
             return true;
         }
-        if (s->token.val != TOK_IDENT && s->token.val != '(')
-            return d_bail(c, "unsupported new");
-        D_TRY(d_primary(c, d));
+        D_TRY(d_primary(c, d)); /* any primary expression, including function, class and new */
         bool nprop = false;
         for (;;) {
             if (s->token.val == TOK_TEMPLATE) {
@@ -1382,8 +1380,8 @@ static bool d_primary(DCtx *c, int d)
                 D_TRY(d_next(c));
                 if (keyed) {
                     D_TRY(d_assign(c, d + 2));
-                    if (computed && c->anon_at == c->D->ninsts && c->anon_d == d + 2)
-                        return d_bail(c, "computed key naming an anonymous function");
+                    if (c->anon_at == c->D->ninsts && c->anon_d == d + 2)
+                        d_op(c, RegOp::setnamec_any, d_temp(c, d + 2), d_temp(c, d + 1)); /* named by the key */
                     d_op(c, RegOp::defidx_any, t, d_temp(c, d + 1), d_temp(c, d + 2));
                     goto next_member;
                 }
@@ -1414,6 +1412,8 @@ static bool d_primary(DCtx *c, int d)
         d_setty(c, d, JSStaticType::JS_TYPE_NONE);
         return !c->why && !c->hard;
     }
+    case TOK_CLASS:
+        return d_class(c, d, true);
     default:
         return d_bail(c, "unsupported expression");
     }
@@ -2684,8 +2684,6 @@ static bool d_pat_target(DCtx *c, int V, int mode, JSAtom name)
         d_atom(c, name);
         D_TRY(d_next(c));
     }
-    if (mode == 1 && (name == JS_ATOM_arguments || name == JS_ATOM_eval))
-        return d_bail(c, "arguments or eval"); /* a lexical declaration conflicts with a var of an eval */
     d_note_name(c, name);
     bool withref = mode == 0 && has_with_scope(c->fd, c->cur_scope);
     if (s->token.val == '=') {
@@ -2738,8 +2736,6 @@ static bool d_pat(DCtx *c, int d, int mode)
                 if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
                     return d_bail(c, "rest target");
                 name = s->token.u.ident.atom;
-                if (mode == 1 && (name == JS_ATOM_arguments || name == JS_ATOM_eval))
-                    return d_bail(c, "arguments or eval");
                 d_note_name(c, name);
                 d_atom(c, name);
                 D_TRY(d_next(c));
@@ -2772,8 +2768,6 @@ static bool d_pat(DCtx *c, int d, int mode)
             } else if (shorthand == JS_ATOM_NULL) {
                 return d_bail(c, "pattern property");
             } else {
-                if (mode == 1 && (shorthand == JS_ATOM_arguments || shorthand == JS_ATOM_eval))
-                    return d_bail(c, "arguments or eval");
                 d_note_name(c, shorthand);
             }
             if (computed) {
@@ -2885,8 +2879,6 @@ static bool d_var(DCtx *c, int tok)
         if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
             return d_bail(c, "unsupported declaration");
         atom = s->token.u.ident.atom;
-        if ((atom == JS_ATOM_arguments || atom == JS_ATOM_eval) && (c->fd->is_eval || tok != TOK_VAR))
-            return d_bail(c, "arguments or eval");
         d_note_name(c, atom);
         d_atom(c, atom);
         D_TRY(d_next(c));
@@ -4114,7 +4106,7 @@ static bool d_stmt(DCtx *c)
         if (s->token.val == TOK_IMPORT) {
             int nt = peek_token(s, FALSE);
             if (nt == '(' || nt == '.')
-                return d_bail(c, "import expression");
+                return d_expr_stmt(c); /* import(...) and import.meta */
             D_TRY(d_next(c));
             if (c->types && s->token.val == TOK_IDENT && !s->token.u.ident.is_reserved && peek_token(s, TRUE) == '=') {
                 /* 'import A = require("m")' is a namespace import (the stack parser recorded it), and
@@ -4639,6 +4631,11 @@ static bool d_stmt(DCtx *c)
             d_bind(c, lcatch);
             if (s->token.val != '{') {
                 if (!d_expect(c, '(')) { ok = false; break; }
+                if (s->token.val == '[' || s->token.val == '{') {
+                    /* the pattern takes its value from the exception in E */
+                    if (!d_pat(c, (int)c->base, 1) || !d_expect(c, ')')) { ok = false; break; }
+                    goto catch_body;
+                }
                 if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved) {
                     ok = d_bail(c, "catch destructuring"); break;
                 }
@@ -4651,6 +4648,7 @@ static bool d_stmt(DCtx *c)
                 if (!d_expect(c, ')')) { ok = false; break; }
                 d_vput(c, E, name, 1);
             }
+        catch_body:
             prev2 = d_push_scope(c);
             d_evalret_undef(c);
             if (!d_expect(c, '{') || !d_block_rest(c)) { ok = false; break; }
@@ -4845,8 +4843,15 @@ static bool d_stmt(DCtx *c)
     case TOK_AWAIT: case TOK_YIELD:
     case TOK_NUMBER: case TOK_STRING: case TOK_TEMPLATE: case '(': case '[': case TOK_NEW: case '-': case '+': case '!':
     case '~': case TOK_INC: case TOK_DEC: case TOK_TYPEOF: case TOK_VOID: case TOK_NULL: case TOK_DELETE: case '/':
-    case TOK_TRUE: case TOK_FALSE: case TOK_THIS: case TOK_SUPER:
+    case TOK_TRUE: case TOK_FALSE: case TOK_THIS: case TOK_SUPER: case TOK_DIV_ASSIGN:
         ok = d_expr_stmt(c);
+        break;
+    case TOK_IMPORT:
+        /* import(...) and import.meta; an import declaration is handled with the module code */
+        if (peek_token(s, FALSE) == '(' || peek_token(s, FALSE) == '.')
+            ok = d_expr_stmt(c);
+        else
+            ok = d_bail(c, "unsupported statement");
         break;
     default:
         ok = d_bail(c, "unsupported statement");
@@ -4916,7 +4921,6 @@ static bool d_params_in(DCtx *c, const JSParsePos *pstart, int arg_scope)
             JSAtom name = s->token.u.ident.atom;
             int idx = argi++;
             bool optional = false;
-            if (name == JS_ATOM_arguments || name == JS_ATOM_eval) return d_bail(c, "arguments or eval");
             d_atom(c, name);
             D_TRY(d_next(c));
             if (s->token.val == '?' && !rest && c->types) {

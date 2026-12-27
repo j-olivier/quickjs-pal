@@ -2896,6 +2896,8 @@ int main(int argc, char **argv)
     zip_close(&harness_zip);
     zip_close(&test_zip);
 
+    if (getenv("QJS_REGSTAT"))
+        JS_RegDumpStats(pal_rt);
     pal_rt->FreeRuntime();
 
     /* Signal that the error file is out of date. */
