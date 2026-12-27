@@ -1019,7 +1019,7 @@ static bool d_primary(DCtx *c, int d)
         JSAtom atom = s->token.u.ident.atom;
         if (s->token.u.ident.is_reserved)
             return d_bail(c, "reserved identifier");
-        if (atom == JS_ATOM_async && token_is_pseudo_keyword(s, JS_ATOM_async) && peek_token(s, FALSE) == TOK_FUNCTION) {
+        if (atom == JS_ATOM_async && token_is_pseudo_keyword(s, JS_ATOM_async) && peek_token(s, TRUE) == TOK_FUNCTION) {
             /* async function expression */
             D_TRY(d_next(c));
             return d_closure(c, d) && !c->why && !c->hard;
@@ -1358,6 +1358,13 @@ static bool d_primary(DCtx *c, int d)
                     d_ldk_int(c, d_temp(c, d + 1), v.as_int());
                 } else if (JS_TAG_IS_FLOAT64(v.tag())) {
                     int idx = cpool_add(s, v);
+                    if (idx < 0) {
+                        c->hard = true;
+                        return d_bail(c, "out of memory");
+                    }
+                    d_ldk_cpool(c, d_temp(c, d + 1), idx);
+                } else if (v.tag() == JS_TAG_BIG_INT || v.tag() == JS_TAG_SHORT_BIG_INT) {
+                    int idx = cpool_add(s, c->ctx->DupValue(v));
                     if (idx < 0) {
                         c->hard = true;
                         return d_bail(c, "out of memory");
@@ -1893,6 +1900,18 @@ static bool d_postfix(DCtx *c, int d)
             } else if (d_lv_valid(c, d) && c->lv.kind == 3 && d_last_getidx(c, d)) {
                 c->D->ninsts--;
                 d_op(c, RegOp::delete_any, D_BT, t, d_temp(c, d + 1));
+            } else if (!d_lv_valid(c, d) && c->call_end == (uint32_t)D->ninsts) {
+                /* 'delete a?.()': the call is evaluated and the result is true */
+                d_ldk_bool(c, t, true);
+                d_jump(c, RegOp::jmp, IR_NO_REG, lend);
+                d_bind(c, lchain);
+                d_ldk_bool(c, t, true);
+                d_bind(c, lend);
+                d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+                c->lv.kind = 0;
+                c->last_kind = 0;
+                c->delete_done = true;
+                return true;
             } else {
                 return d_bail(c, "delete of an optional chain");
             }
@@ -2049,7 +2068,8 @@ static bool d_unary(DCtx *c, int d)
         JSDirect *D;
         DInst *g;
         if (!d_next(c)) { ok = false; break; }
-        c->delete_next = s->token.val == TOK_IDENT || s->token.val == TOK_THIS;
+        c->delete_next = s->token.val == TOK_IDENT || s->token.val == TOK_THIS || s->token.val == '(' || s->token.val == '[' ||
+                         s->token.val == '{' || s->token.val == TOK_STRING || s->token.val == TOK_NUMBER;
         c->delete_done = false;
         if (!d_unary(c, d)) { c->delete_next = false; ok = false; break; }
         c->delete_next = false;
@@ -2753,6 +2773,13 @@ static void d_pat_preref(DCtx *c, int V, int mode, JSAtom name)
                 c->pt_ro = V + 1;
                 c->pt_kind = 3;
                 c->D->ninsts--;
+            } else if (d_lv_valid(c, V + 1) && c->lv.kind == 5 && g && g->kind == DK_PLAIN &&
+                       g->op == (uint16_t)RegOp::getsuperval_any) {
+                /* super.x or super[k]: the operands stay in V + 1 .. V + 3, the value goes to V + 4 */
+                c->pt_ro = V + 1;
+                c->pt_kind = 4;
+                c->D->ninsts--;
+                d_temp(c, V + 4);
             } else {
                 d_bail(c, "destructuring target");
             }
@@ -2800,9 +2827,15 @@ static bool d_pat_target(DCtx *c, int V, int mode, JSAtom name)
             d_op(c, RegOp::isundef_any, D_BT, d_temp(c, V));
             d_jump(c, RegOp::jfalse_boolean, D_BT, lhas);
             D_TRY(d_next(c));
-            D_TRY(d_assign(c, V + 3));
-            d_op(c, RegOp::mov_any, d_temp(c, V), d_temp(c, V + 3));
+            int dv = kind == 4 ? V + 5 : V + 3;
+            D_TRY(d_assign(c, dv));
+            d_op(c, RegOp::mov_any, d_temp(c, V), d_temp(c, dv));
             d_bind(c, lhas);
+        }
+        if (kind == 4) {
+            d_op(c, RegOp::mov_any, d_temp(c, c->pt_ro + 3), d_temp(c, V));
+            d_op(c, RegOp::putsuperval_any, d_temp(c, c->pt_ro));
+            return true;
         }
         if (kind == 1) {
             d_vput(c, d_temp(c, V), (JSAtom)c->pt_k, 0);
@@ -4152,6 +4185,20 @@ static bool d_func_decl(DCtx *c)
         found = c->fd->vars[i].func_pool_idx == ch->parent_cpool_idx;
     for (int i = 0; i < c->fd->global_var_count && !found; i++)
         found = c->fd->global_vars[i].cpool_idx == ch->parent_cpool_idx;
+    if (!found && ch->parent_cpool_idx >= 0 && ch->func_name != JS_ATOM_NULL &&
+        ch->func_type == JSParseFunctionEnum::JS_PARSE_FUNC_VAR) {
+        /* a function statement under a label: the closure is created and stored where it stands */
+        uint32_t t = d_temp(c, c->base);
+        int save = c->cur_scope;
+        d_k(c, RegOp::closure, t, IR_NO_REG, d_const(c, ConstKind::func, (uint64_t)ch->parent_cpool_idx));
+        D_TRY(d_skip_child(c, ch));
+        d_atom(c, ch->func_name);
+        c->cur_scope = 0;
+        d_vput(c, t, ch->func_name, 0);
+        c->cur_scope = save;
+        d_vput(c, t, ch->func_name, 1);
+        return !c->why && !c->hard;
+    }
     if (!found || ch->parent_cpool_idx < 0)
         return d_bail(c, "function declaration site");
     if (ch->annexb_var && !(c->fd->js_mode & JS_MODE_STRICT) && c->cur_scope != c->fd->body_scope) {
@@ -4171,17 +4218,19 @@ static bool d_skip_module_clause(DCtx *c)
 {
     JSParseState *s = c->s;
     int braces = 0;
-    bool seen_str = false;
+    bool seen_str = false, after_from = false, first = true;
     for (;;) {
         int tok = s->token.val;
         if (tok == TOK_EOF || tok == '=')
             return d_bail(c, "module clause");
         if (tok == '{') braces++;
         if (tok == '}') braces--;
-        if (tok == TOK_STRING && braces == 0) {
+        if (tok == TOK_IDENT && braces == 0 && s->token.u.ident.atom == JS_ATOM_from)
+            after_from = true;
+        if (tok == TOK_STRING && braces == 0 && (after_from || first)) {
             D_TRY(d_next(c));
             seen_str = true;
-            if (s->token.val == TOK_WITH && !s->got_lf) {
+            if (s->token.val == TOK_WITH) {
                 D_TRY(d_next(c));
                 if (s->token.val != '{')
                     return d_bail(c, "module clause");
@@ -4200,6 +4249,7 @@ static bool d_skip_module_clause(DCtx *c)
                 break;
             continue;
         }
+        first = false;
         D_TRY(d_next(c));
     }
     (void)seen_str;
