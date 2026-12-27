@@ -249,6 +249,8 @@ typedef struct JSFunctionDef {
         JSAtom fdec[8]; int fdec_count; /* the hidden variables holding the field decorator results */
     } *field_marks;
     int field_mark_count, field_mark_size;
+    struct JSEnumReg { int ord; JSAtom name, member; } *enum_reg; /* the identifier members of the enum blocks so far */
+    int enum_reg_count, enum_reg_size, enum_blocks;
     struct list_head child_list; /* list of JSFunctionDef.link */
     struct list_head link;
 

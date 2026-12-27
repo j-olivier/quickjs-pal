@@ -942,7 +942,7 @@ static __exception int js_parse_enum_decl(JSParseState *s, BOOL export_flag)
     JSFunctionDef *fd = s->cur_func;
     JSAtom name = JS_ATOM_NULL, member;
     BOOL known = TRUE;
-    int rev;
+    int rev, ord;
     int32_t next_val = 0;
 
     if (next_token(s))
@@ -975,6 +975,17 @@ static __exception int js_parse_enum_decl(JSParseState *s, BOOL export_flag)
     /* the members are constants of a scope around the initializers: a member names the earlier ones */
     if (push_scope(s) < 0)
         goto fail;
+    ord = fd->enum_blocks++;
+    for (int ri = 0; ri < fd->enum_reg_count; ri++) {
+        /* the members of earlier blocks of the same enum */
+        if (fd->enum_reg[ri].ord < ord && fd->enum_reg[ri].name == name &&
+            js_define_var(s, fd->enum_reg[ri].member, TOK_CONST) == 0) {
+            fd->vars[fd->var_count - 1].is_enum_member = 1;
+            emit_op(s, OP_scope_put_var_init);
+            emit_atom(s, fd->enum_reg[ri].member);
+            emit_u16(s, fd->scope_level);
+        }
+    }
     while (s->token.val != '}') {
         BOOL is_id = FALSE;
         if (s->token.val == TOK_IDENT) {
@@ -1035,6 +1046,13 @@ static __exception int js_parse_enum_decl(JSParseState *s, BOOL export_flag)
             emit_op(s, OP_scope_put_var_init);
             emit_atom(s, member);
             emit_u16(s, fd->scope_level);
+            if (js_expand_array(ctx, &fd->enum_reg, &fd->enum_reg_size, fd->enum_reg_count + 1)) {
+                ctx->FreeAtom(member);
+                goto fail;
+            }
+            fd->enum_reg[fd->enum_reg_count].ord = ord;
+            fd->enum_reg[fd->enum_reg_count].name = ctx->DupAtom(name);
+            fd->enum_reg[fd->enum_reg_count++].member = ctx->DupAtom(member);
         }
         if (known) {
             if (next_val == INT32_MAX)

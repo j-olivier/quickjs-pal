@@ -182,4 +182,3 @@ Known gaps:
   of before the class. A replacement for a decorated private method must be a bytecode function (it takes the
   original home object).
 - computed names in auto-accessors.
-- a re-opened `enum E` block cannot name members of an earlier block bare.

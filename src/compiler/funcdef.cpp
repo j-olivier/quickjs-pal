@@ -99,6 +99,11 @@ static void js_free_function_def(JSContext *ctx, JSFunctionDef *fd)
         ctx->FreeAtom(fd->field_marks[i].dec_ctx);
     }
     ctx->Free(fd->field_marks);
+    for (int i = 0; i < fd->enum_reg_count; i++) {
+        ctx->FreeAtom(fd->enum_reg[i].name);
+        ctx->FreeAtom(fd->enum_reg[i].member);
+    }
+    ctx->Free(fd->enum_reg);
     for (int i = 0; i < fd->hid_count; i++)
         ctx->FreeAtom(fd->hid[i]);
     ctx->Free(fd->hid);

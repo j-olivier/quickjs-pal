@@ -116,6 +116,7 @@ struct DCtx {
     int anon_at, anon_d;      /* an anonymous function was just created in temp anon_d, ninsts == anon_at */
     int anon_k;               /* index of the instruction to name it */
     int ns_ri;                /* next exported statement of a namespace body */
+    int enum_ord;             /* the enum blocks walked so far */
     int tdepth;               /* active exception handlers */
     int fin;                  /* of which belong to a try with a finally block */
     DFin fins[8];             /* the try-finally statements being compiled, innermost last */
@@ -4311,6 +4312,19 @@ static bool d_enum(DCtx *c)
     d_vput(c, t, name, 0);
     d_bind(c, lhave);
     int prev_scope = d_push_scope(c);
+    int eord = c->enum_ord++;
+    for (int ri = 0; ri < c->fd->enum_reg_count; ri++) {
+        /* the members of earlier blocks of the same enum */
+        if (c->fd->enum_reg[ri].ord < eord && c->fd->enum_reg[ri].name == name) {
+            JSAtom ma = d_atom(c, c->fd->enum_reg[ri].member), mb = d_atom(c, ma);
+            d_vget(c, k, name, 0);
+            c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+            d_k(c, IROp::getf_any, v, k, d_const(c, ConstKind::atom, (uint64_t)ma));
+            d_vput(c, v, mb, 1);
+            d_setty(c, d + 1, JSStaticType::JS_TYPE_NONE);
+            d_setty(c, d + 2, JSStaticType::JS_TYPE_NONE);
+        }
+    }
     while (s->token.val != '}') {
         JSAtom member;
         JSValue kv;
